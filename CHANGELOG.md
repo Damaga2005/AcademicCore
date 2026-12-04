@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b: el código de `distinguir` es la extracción de la demostración
+
+- `tools/coq_a_python.py`: compila `formal/coq/Distinguir.v` (falla si aparece un axioma), lo
+  extrae con la extracción estándar de Coq a JSON y lo traduce a Python sin optimizar; genera
+  `src/academic_core/domain/digital/seq/_distinguir_extraido.py` (no editar a mano).
+- `verificar_distincion` y `_distinguir_bfs` dejan de tener lógica de decisión escrita a mano:
+  validan, pasan las máquinas a tablas y llaman al código extraído. Se quitan las huellas
+  SHA-256 del código.
+- `tests/test_dl8b_distinguir_coq.py`: regeneración desde cero idéntica al archivo del
+  repositorio; el traductor falla cerrado; diferencial extracción Python vs extracción OCaml vs
+  código anterior (todas las parejas de 1–2 estados y 0–1 bits; 3000 aleatorias): coincide.
+- Coste: el código extraído es unas 20 veces más lento; `test_dl8b_distinguir_exhaustivo.py`
+  pasa a minutos (marcado `slow`).
+- **No demostrado (no se puede reducir a cero)**: núcleo y extracción de Coq, el traductor,
+  el puente de tablas, CPython y que la definición de libro sea la que se quiere.
+- Mutantes del traductor: argumentos del patrón al revés y etiqueta comparada al revés, los
+  detecta el diferencial (además de la regeneración); cambiar el orden de las ramas es
+  equivalente (etiquetas distintas) y pasa, como debe.
+- Lista de `digital.yml` (offscreen, -n 4): 1837 passed, 5 xfailed; suite amplia: 2828 passed,
+  3 skipped, 5 xfailed. Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-8b: búsqueda de `distinguir` y especificación demostradas en Coq
 
 - `_distinguir_bfs` pasa a ser por capas, con la secuencia testigo de cada par (`camino`); da

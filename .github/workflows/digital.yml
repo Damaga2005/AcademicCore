@@ -21,6 +21,7 @@ on:
       - "tests/test_dl*"
       - "tests/spice/sky130/**"
       - "formal/**"
+      - "tools/coq_a_python.py"
       - ".github/workflows/digital.yml"
   workflow_dispatch:
 

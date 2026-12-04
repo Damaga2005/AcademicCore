@@ -19,22 +19,25 @@ Pruebas (``external``: se saltan sin ``coqc``/``ocamlfind``):
 
 1. La demostración compila y ``Print Assumptions`` dice que ningún teorema depende de un
    axioma (ni ``Admitted``).
-2. El código Python es el que se modeló: huella SHA-256 de ``verificar_distincion`` y
-   ``_distinguir_bfs`` (si cambian sin cambiar el modelo, falla).
-3. Diferencial: el modelo Coq **extraído a OCaml** (mecanismo estándar de Coq) y el código
-   Python dan la misma respuesta (búsqueda y comprobador) en **todas** las parejas de
-   máquinas de 1 y 2 estados con 0 o 1 bit de entrada y 1 de salida (107 572 parejas; todos
-   los conjuntos de pares y todas las secuencias hasta longitud 3 como certificados) y en
-   3000 parejas aleatorias de 1–6 estados y 0–2 bits.
-4. La búsqueda por capas da lo mismo que la búsqueda con cola de antes (copiada aquí).
+2. El código que usa ``fsm`` (``_distinguir_extraido.py``) es **la extracción de la
+   demostración**: se regenera (``coqc`` + extracción JSON de Coq + ``tools/coq_a_python.py``)
+   y tiene que salir idéntico; ``verificar_distincion`` y ``_distinguir_bfs`` solo pasan las
+   máquinas a tablas y llaman a ese código.
+3. Diferencial entre las dos extracciones (OCaml, el traductor estándar de Coq, y Python,
+   el nuestro): búsqueda y comprobador dan lo mismo en **todas** las parejas de máquinas de
+   1 y 2 estados con 0 o 1 bit de entrada y 1 de salida (107 572 parejas; todos los conjuntos
+   de pares y todas las secuencias hasta longitud 3 como certificados) y en 3000 parejas
+   aleatorias de 1–6 estados y 0–2 bits.
+4. El resultado es el mismo que el del código escrito a mano antes (comprobador y búsqueda
+   con cola, copiados aquí como referencia) en todas esas parejas.
 
-Lo que no se demuestra: que Python ejecute el código como dice el modelo (no hay semántica
-formal de Python); lo cubren 2–4.
+Lo que no se demuestra (y no se puede: véase ``formal/README.md``): el núcleo de Coq, su
+extracción, el traductor JSON → Python (pequeño y genérico; lo contrasta 3), el puente de
+tablas de ``fsm`` (lo contrastan 4 y ``test_dl8b_distinguir_exhaustivo.py``) y CPython.
 """
 
 from __future__ import annotations
 
-import hashlib
 import inspect
 import random
 import re
@@ -60,11 +63,6 @@ _TEOREMAS = ("check_none_sound", "check_none_complete", "check_seq_correct", "bf
              "bfs_termina", "spec_equivalentes", "spec_mas_corta", "check_none_libro",
              "check_seq_libro")
 
-#: huella del código modelado en Distinguir.v (actualizar SOLO junto con el modelo)
-_HUELLAS = {
-    "verificar_distincion": "bb6d4af144f65bc7489d6933c6c052d53d7ed2220d66d01f40f348062b79dc08",
-    "_distinguir_bfs": "39aa92a0d8da871a3ad6e275b464195a968c378b989db9fa75b1b3f17f31f877",
-}
 
 _EXTRAER = """From AC Require Import Distinguir.
 From Coq Require Import Extraction ExtrOcamlBasic ExtrOcamlNatInt.
@@ -154,16 +152,41 @@ def test_la_demostracion_compila_sin_axiomas(compilado):
         assert f"Print Assumptions {t}." in sin_comentarios
 
 
-def _huella(f) -> str:
-    return hashlib.sha256(inspect.getsource(f).encode("utf-8")).hexdigest()
+def test_el_codigo_es_la_extraccion_de_la_demostracion():
+    """``_distinguir_extraido.py`` (el código que usa ``fsm``) es exactamente lo que sale de
+    compilar la demostración actual, extraerla y traducirla: no hay código de decisión
+    escrito a mano entre la demostración y el programa."""
+    import sys
+    sys.path.insert(0, str(_V.parent.parent.parent / "tools"))
+    try:
+        import coq_a_python as T
+    finally:
+        sys.path.pop(0)
+    with tempfile.TemporaryDirectory() as d:
+        texto = T.genera(d)
+    assert T.DESTINO.read_text(encoding="utf-8") == texto, \
+        "regenerar con: python tools/coq_a_python.py"
+    # y fsm usa ese módulo, no otro código
+    fuente = inspect.getsource(F)
+    assert "from . import _distinguir_extraido as _X" in fuente
+    for f in (F.verificar_distincion, F._distinguir_bfs):
+        cuerpo = inspect.getsource(f)
+        assert "_X.tabla_" in cuerpo, f.__name__
 
 
-def test_el_codigo_es_el_modelado():
-    """Si esto falla, se ha cambiado el código Python de ``distinguir``: hay que cambiar el
-    modelo de ``formal/coq/Distinguir.v`` a la vez (y la demostración), y solo entonces
-    la huella."""
-    for nombre, h in _HUELLAS.items():
-        assert _huella(getattr(F, nombre)) == h, nombre
+def test_el_traductor_falla_cerrado():
+    import sys
+    sys.path.insert(0, str(_V.parent.parent.parent / "tools"))
+    try:
+        import coq_a_python as T
+    finally:
+        sys.path.pop(0)
+    with pytest.raises(ValueError):
+        T.Traductor().expr({"what": "expr:fix", "funs": []})
+    with pytest.raises(ValueError):
+        T.Traductor().expr({"what": "expr:case", "expr": {"what": "expr:rel", "name": "x"},
+                            "cases": [{"what": "case", "pat": {"what": "pat:wild"},
+                                       "body": {"what": "expr:rel", "name": "x"}}]})
 
 
 # --- diferencial ----------------------------------------------------------------------
@@ -260,6 +283,51 @@ def _bfs_con_cola(a, b, ea, eb):
     return None, frozenset(previo)
 
 
+def _verificar_a_mano(a, b, ea, eb, cx, pares) -> bool:
+    """El comprobador escrito a mano antes del 2026-12-04 (referencia)."""
+    moore = a.tipo == b.tipo == "moore"
+
+    def iguales(x, y, c=None):
+        if moore:
+            return a.salida[x] == b.salida[y]
+        return a.sal(x, c) == b.sal(y, c)
+
+    if cx is None:
+        if pares is None or (ea, eb) not in pares:
+            return False
+        for x, y in pares:
+            if moore and not iguales(x, y):
+                return False
+            for c in range(a.n_comb):
+                if not moore and not iguales(x, y, c):
+                    return False
+                if (a.siguiente[(x, c)], b.siguiente[(y, c)]) not in pares:
+                    return False
+        return True
+    if any(not (isinstance(c, int) and 0 <= c < a.n_comb) for c in cx):
+        return False
+    # minimalidad: ninguna secuencia de longitud < len(cx) distingue
+    capa = {(ea, eb)}
+    for k in range(len(cx)):
+        for x, y in capa:
+            if moore and not iguales(x, y):
+                return False
+            if not moore and k < len(cx) - 1 and any(not iguales(x, y, c)
+                                                    for c in range(a.n_comb)):
+                return False
+        capa = {(a.siguiente[(x, c)], b.siguiente[(y, c)]) for x, y in capa
+                for c in range(a.n_comb)}
+    # cx distingue: la última salida difiere
+    x, y = ea, eb
+    for c in cx[:-1]:
+        x, y = a.siguiente[(x, c)], b.siguiente[(y, c)]
+    if moore:
+        if cx:
+            x, y = a.siguiente[(x, cx[-1])], b.siguiente[(y, cx[-1])]
+        return not iguales(x, y)
+    return bool(cx) and not iguales(x, y, cx[-1])
+
+
 def _contrasta(drv: str, parejas) -> dict:
     """``parejas``: (a, b, ea, eb, certificados). Compara búsqueda y comprobador de Python
     con el modelo extraído; devuelve las cuentas."""
@@ -279,7 +347,9 @@ def _contrasta(drv: str, parejas) -> dict:
         assert (cx, pares) == _bfs_con_cola(a, b, ea, eb), (a, b, ea, eb)
         bfs = ("S", tuple(cx)) if cx is not None else \
             ("E", frozenset((pa[x], pb[y]) for x, y in pares))
-        esperado.append((bfs, [F.verificar_distincion(a, b, ea, eb, c, p) for c, p in certs]))
+        checks = [F.verificar_distincion(a, b, ea, eb, c, p) for c, p in certs]
+        assert checks == [_verificar_a_mano(a, b, ea, eb, c, p) for c, p in certs], (a, b)
+        esperado.append((bfs, checks))
     r = subprocess.run([drv], input="\n".join(entrada), capture_output=True, text=True,
                        timeout=1800, check=False)
     assert r.returncode == 0, r.stderr[-2000:]

@@ -30,11 +30,14 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from academic_core.errors import ValidationError
+
+from . import _distinguir_extraido as _X
 
 TIPOS = ("moore", "mealy")
 MAX_ESTADOS = 4096
@@ -434,8 +437,9 @@ def distinguir(a: FSM, b: FSM, ea: str | None = None, eb: str | None = None) -> 
     (prueba de que es la más corta). Si la comprobación falla, error (falla cerrado).
 
     Búsqueda, comprobador y especificación están demostrados en Coq
-    (``formal/coq/Distinguir.v``, sobre un modelo de este código): la comprobación no falla
-    nunca y la respuesta es la de la definición de libro."""
+    (``formal/coq/Distinguir.v``) y el código que se ejecuta es la extracción de esas
+    definiciones (``_distinguir_extraido``): la comprobación no falla nunca y la respuesta es
+    la de la definición de libro. Base de confianza restante: ``formal/README.md``."""
     cx, pares = _distinguir_bfs(a, b, ea, eb)
     ea = a.inicial if ea is None else ea
     eb = b.inicial if eb is None else eb
@@ -446,38 +450,93 @@ def distinguir(a: FSM, b: FSM, ea: str | None = None, eb: str | None = None) -> 
 
 
 def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
-    """Búsqueda en anchura por capas sobre la máquina producto.
-
-    Es, línea a línea, ``bfs`` de ``formal/coq/Distinguir.v`` (``exp_cs`` es el bucle de las
-    entradas, ``exp_F`` el de la frontera y ``loop`` el ``while``); allí está demostrado que
-    termina, que su secuencia es de las más cortas que distinguen y que, si no encuentra
-    ninguna, ``camino`` son exactamente los pares alcanzables. Si se cambia este código hay
-    que cambiar el modelo (lo vigila ``tests/test_dl8b_distinguir_coq.py``)."""
+    """Búsqueda en anchura por capas sobre la máquina producto: **es la extracción** de
+    ``bfs`` de ``formal/coq/Distinguir.v`` (``_distinguir_extraido``), donde está demostrado
+    que termina, que su secuencia distingue y es de las más cortas y que, si no hay ninguna,
+    devuelve exactamente los pares alcanzables. Aquí solo se valida la entrada y se pasan las
+    máquinas a tablas y el resultado a nombres (:func:`_a_tablas`)."""
     _compatibles(a, b)
     ea = a.inicial if ea is None else ea
     eb = b.inicial if eb is None else eb
     if ea not in a.estados or eb not in b.estados:
         raise _bad("estado de partida desconocido")
-    moore = a.tipo == b.tipo == "moore"
-    if moore and a.salida[ea] != b.salida[eb]:
-        return [], None
-    camino = {(ea, eb): []}          # par visitado → secuencia (de las más cortas) que lleva a él
-    frontera = [(ea, eb)]
-    while frontera:
-        nueva = []
-        for x, y in frontera:
-            for c in range(a.n_comb):
-                if not moore and a.sal(x, c) != b.sal(y, c):
-                    return camino[(x, y)] + [c], None
-                q = (a.siguiente[(x, c)], b.siguiente[(y, c)])
-                if q in camino:
-                    continue
-                camino[q] = camino[(x, y)] + [c]
-                if moore and a.salida[q[0]] != b.salida[q[1]]:
-                    return camino[q], None
-                nueva.append(q)
-        frontera = nueva
-    return None, frozenset(camino)
+    comun, pa, pb = _a_tablas(a, b)
+    r = _ejecuta(_X.tabla_bfs, *comun, _nat(len(a.estados)), _nat(len(b.estados)),
+                 ("Pair", _nat(pa[ea]), _nat(pb[eb])))
+    if r[0] == "BSeq":
+        return [_de_nat(c) for c in _de_lista(r[1])], None
+    if r[0] == "BEq":
+        return None, frozenset((a.estados[_de_nat(e[1][1])], b.estados[_de_nat(e[1][2])])
+                               for e in _de_lista(r[1]))
+    # imposible (bfs_termina); si pasara, falla cerrado
+    raise ValidationError("INTERNAL_FSM: la búsqueda de distinguir no terminó (error interno)")
+
+
+# --- puente con el código extraído de Coq --------------------------------------------
+# Lo único escrito a mano entre la demostración y el resultado: pasar de FSM a tablas de
+# enteros (índices de estado en el orden de ``estados``; cada salida distinta, un entero
+# distinto) y de enteros de Python a los naturales de Coq (tuplas), y vuelta.
+
+def _nat(k: int):
+    r = ("O",)
+    for _ in range(k):
+        r = ("S", r)
+    return r
+
+
+def _de_nat(t) -> int:
+    k = 0
+    while t[0] == "S":
+        k, t = k + 1, t[1]
+    return k
+
+
+def _lista(xs):
+    r = ("Nil",)
+    for x in reversed(list(xs)):
+        r = ("Cons", x, r)
+    return r
+
+
+def _de_lista(t) -> list:
+    out = []
+    while t[0] == "Cons":
+        out.append(t[1])
+        t = t[2]
+    return out
+
+
+def _a_tablas(a: FSM, b: FSM):
+    n = a.n_comb
+    ids: dict = {}
+
+    def i(v):
+        return ids.setdefault(v, len(ids))
+
+    def tab(m):
+        pos = {e: k for k, e in enumerate(m.estados)}
+        d = [pos[m.siguiente[(e, c)]] for e in m.estados for c in range(n)]
+        mo = [i(m.salida[e]) if m.tipo == "moore" else 0 for e in m.estados]
+        st = [i(m.sal(e, c)) for e in m.estados for c in range(n)]
+        return d, mo, st, pos
+    (dA, mA, sA, pa), (dB, mB, sB, pb) = tab(a), tab(b)
+    moore = ("True",) if a.tipo == b.tipo == "moore" else ("False",)
+    comun = [_nat(n), moore] + [_lista(_nat(x) for x in t) for t in (dA, dB, mA, mB, sA, sB)]
+    return comun, pa, pb
+
+
+def _ejecuta(f, *args):
+    """``f(a1)(a2)…``: el código extraído es recursivo (una llamada por elemento de lista o
+    por unidad de un natural), así que se sube el límite de recursión mientras corre."""
+    viejo = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(viejo, 1_000_000))
+    try:
+        r = f
+        for x in args:
+            r = r(x)
+        return r
+    finally:
+        sys.setrecursionlimit(viejo)
 
 
 # Demostración de :func:`verificar_distincion` (corrección y completitud).
@@ -507,63 +566,43 @@ def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
 # La comprobación exhaustiva en un alcance finito (todas las máquinas de 1 y 2 estados, 0 y 1
 # bits de entrada, 1 bit de salida, Moore, Mealy y mezcla; todos los conjuntos de pares y
 # todas las secuencias hasta |Qa|·|Qb|) está en ``tests/test_dl8b_distinguir_exhaustivo.py``.
-# Demostración mecanizada (Coq 8.18, sin cota de tamaño): ``formal/coq/Distinguir.v``, con
-# este comprobador y la búsqueda reescritos en Coq, y la especificación igualada a la de
-# libro (misma sucesión de salidas con toda sucesión de entradas). Que ese modelo sea este
-# código lo contrastan la huella del código y una prueba diferencial contra el modelo extraído
-# a OCaml (``tests/test_dl8b_distinguir_coq.py``), no una demostración (formal/README.md).
+# Demostración mecanizada (Coq 8.18, sin cota de tamaño): ``formal/coq/Distinguir.v``, con la
+# especificación igualada a la de libro (misma sucesión de salidas con toda sucesión de
+# entradas). El comprobador y la búsqueda que se ejecutan **son la extracción** de esas
+# definiciones (``tools/coq_a_python.py`` → ``_distinguir_extraido.py``); lo que queda sin
+# demostrar (núcleo y extracción de Coq, traductor, este puente, CPython) y cómo se contrasta
+# está en ``formal/README.md`` y ``tests/test_dl8b_distinguir_coq.py``.
 
 
 def verificar_distincion(a: FSM, b: FSM, ea: str, eb: str, cx, pares) -> bool:
-    """Comprueba una respuesta de :func:`distinguir` sin repetir la búsqueda.
+    """Comprueba una respuesta de :func:`distinguir` sin repetir la búsqueda: **es la
+    extracción** de ``check_none``/``check_seq`` de ``formal/coq/Distinguir.v``.
 
     - ``cx`` None: ``pares`` contiene (ea, eb), está cerrado por las transiciones y en cada
-      par las salidas coinciden (Moore: la del estado; Mealy: la de cada entrada). Entonces,
-      por inducción sobre la longitud, ninguna secuencia distingue.
-    - ``cx`` secuencia: al simularla, las salidas difieren en el último paso; y en las capas
-      L0 = {(ea, eb)}, L(k+1) = sucesores de Lk (todas las secuencias de longitud k), no
-      difieren antes, así que ninguna secuencia más corta distingue."""
-    moore = a.tipo == b.tipo == "moore"
+      par las salidas coinciden. Entonces ninguna secuencia distingue.
+    - ``cx`` secuencia: al simularla, las salidas difieren en el último paso, y ninguna
+      secuencia más corta distingue.
 
-    def iguales(x, y, c=None):
-        if moore:
-            return a.salida[x] == b.salida[y]
-        return a.sal(x, c) == b.sal(y, c)
-
-    if cx is None:
-        if pares is None or (ea, eb) not in pares:
-            return False
-        for x, y in pares:
-            if moore and not iguales(x, y):
-                return False
-            for c in range(a.n_comb):
-                if not moore and not iguales(x, y, c):
-                    return False
-                if (a.siguiente[(x, c)], b.siguiente[(y, c)]) not in pares:
-                    return False
-        return True
-    if any(not (isinstance(c, int) and 0 <= c < a.n_comb) for c in cx):
+    Aquí solo se rechaza lo que no se puede pasar a Coq (estados desconocidos, símbolos que no
+    son enteros o fuera de rango: ``False``, como haría el comprobador)."""
+    comun, pa, pb = _a_tablas(a, b)
+    if ea not in pa or eb not in pb:
         return False
-    # minimalidad: ninguna secuencia de longitud < len(cx) distingue
-    capa = {(ea, eb)}
-    for k in range(len(cx)):
-        for x, y in capa:
-            if moore and not iguales(x, y):
-                return False
-            if not moore and k < len(cx) - 1 and any(not iguales(x, y, c)
-                                                    for c in range(a.n_comb)):
-                return False
-        capa = {(a.siguiente[(x, c)], b.siguiente[(y, c)]) for x, y in capa
-                for c in range(a.n_comb)}
-    # cx distingue: la última salida difiere
-    x, y = ea, eb
-    for c in cx[:-1]:
-        x, y = a.siguiente[(x, c)], b.siguiente[(y, c)]
-    if moore:
-        if cx:
-            x, y = a.siguiente[(x, cx[-1])], b.siguiente[(y, cx[-1])]
-        return not iguales(x, y)
-    return bool(cx) and not iguales(x, y, cx[-1])
+    p0 = ("Pair", _nat(pa[ea]), _nat(pb[eb]))
+    if cx is None:
+        if pares is None:
+            return False
+        try:
+            ps = [("Pair", _nat(pa[x]), _nat(pb[y])) for x, y in pares]
+        except (KeyError, TypeError, ValueError):
+            return False
+        r = _ejecuta(_X.tabla_check_none, *comun, _nat(len(a.estados)), _nat(len(b.estados)),
+                     p0, _lista(ps))
+        return r == ("True",)
+    if any(not isinstance(c, int) or not 0 <= c < a.n_comb for c in cx):
+        return False
+    r = _ejecuta(_X.tabla_check_seq, *comun, p0, _lista(_nat(c) for c in cx))
+    return r == ("True",)
 
 
 def equivalentes(a: FSM, b: FSM) -> bool:

@@ -3,7 +3,7 @@
 ## `coq/Distinguir.v`: `distinguir` de DL-8b (búsqueda, comprobador y especificación)
 
 Coq 8.18 (`apt-get install coq` en Ubuntu 24.04; trae OCaml). Compilar:
-`cd formal/coq && coqc Distinguir.v`. Lo comprueba `tests/test_dl8b_distinguir_coq.py`
+`cd formal/coq && coqc -Q . AC Distinguir.v`. Lo comprueba `tests/test_dl8b_distinguir_coq.py`
 (`external`, se salta sin `coqc` u `ocamlfind`).
 
 ### Qué se demuestra
@@ -39,30 +39,58 @@ máquina producto ni «último paso». Dos máquinas son equivalentes si esas su
 coinciden con toda entrada. `spec_equivalentes` y `spec_mas_corta` demuestran que la
 definición de `dist` que usan el comprobador y la búsqueda dice exactamente eso.
 
-### Lo que hay que creerse (base de confianza)
+### El código que se ejecuta es la extracción de la demostración
+
+Desde el 2026-12-04 el comprobador y la búsqueda de `distinguir` **no están escritos a
+mano**: `src/academic_core/domain/digital/seq/_distinguir_extraido.py` lo genera
+`tools/coq_a_python.py` a partir de las mismas definiciones de `Distinguir.v` sobre las que
+están los teoremas (`tabla_check_none`, `tabla_check_seq`, `tabla_bfs`, que instancian el
+modelo con estados y salidas naturales y funciones dadas por tablas):
+
+1. `coqc` compila la demostración (y falla si aparece un axioma);
+2. la extracción estándar de Coq (`Extraction Language JSON`) escribe el programa;
+3. el traductor lo pasa a Python sin optimizar nada (cada valor es una tupla
+   `(constructor, args…)`, también naturales, booleanos y listas; funciones currificadas;
+   `match` y `let` como lambdas). Lo que no reconoce lo rechaza (falla cerrado).
+
+`verificar_distincion` y `_distinguir_bfs` solo validan las máquinas, las pasan a tablas
+(índices de estados y salidas), llaman al código extraído y traducen la respuesta.
+`test_el_codigo_es_la_extraccion_de_la_demostracion` regenera el archivo desde cero y exige
+que salga idéntico. Regenerar: `python tools/coq_a_python.py` (`--comprobar` solo compara).
+
+**Coste:** el código extraído es más lento (naturales unarios, tuplas): una llamada con 16
+estados tarda ~20 ms y con 64 estados y 8 combinaciones ~2 s; la prueba exhaustiva de
+`test_dl8b_distinguir_exhaustivo.py` pasa de ~13 s a varios minutos.
+
+### Lo que hay que creerse (base de confianza) y por qué no se puede reducir a cero
+
+«Que no quede nada sin demostrar» en sentido absoluto no es posible: toda demostración
+mecanizada descansa en algo que no demuestra ella misma (como mínimo, el comprobador de
+pruebas y la máquina que lo ejecuta). Lo que queda, y cómo se contrasta:
 
 1. **Las seis líneas de `wordM`/`wordS`** (la definición de libro) y el convenio de la
-   mezcla (`FSM.sal`). Ya no hace falta creerse `dist`: está demostrado igual a ellas.
-2. **Que el modelo Coq sea el código Python.** No hay semántica formal de Python, así que
-   esto no se puede demostrar; se contrasta así:
-   - el modelo sigue el código línea a línea (búsqueda por capas en los dos, con la
-     secuencia testigo de cada par: `camino` en Python, `V` en Coq);
-   - **huella** SHA-256 de `verificar_distincion` y `_distinguir_bfs`: si el código cambia
-     sin que cambie el modelo, la prueba falla;
-   - **diferencial contra el modelo extraído a OCaml** (la extracción estándar de Coq, con
-     los naturales como enteros de OCaml): búsqueda y comprobador dan lo mismo en **todas**
-     las parejas de máquinas de 1–2 estados, 0–1 bits de entrada y 1 de salida (107 572
-     parejas, 3 378 168 certificados: todos los conjuntos de pares y todas las secuencias
-     hasta longitud 3) y en 3000 parejas aleatorias de 1–6 estados y 0–2 bits (30 000
-     certificados; un tercio, copias renombradas, equivalentes o casi);
-   - la búsqueda por capas da lo mismo que la de cola anterior (copiada en la prueba) en
-     todas esas parejas.
-   Diferencias de modelo conocidas: estados y salidas como tipos abstractos en lugar de
-   cadenas; conjuntos como listas sin repetidos (misma pertenencia); `fuel` en el bucle
-   (demostrado que no se agota); Python además rechaza símbolos que no son enteros (`"0"`,
-   `True`) y valida las máquinas antes de buscar, cosa que en Coq no existe.
-3. La extracción a OCaml solo se usa para el diferencial (no para la demostración).
-4. Coq 8.18 y su biblioteca estándar.
+   mezcla (`FSM.sal`). `dist` ya no hay que creérsela: está demostrada igual a ellas. La
+   definición de libro es lo que se quiere decir; no hay nada «más arriba» contra lo que
+   demostrarla.
+2. **El núcleo de Coq 8.18 y su extracción.** Son software confiable de uso amplio, pero no
+   están verificados aquí.
+3. **El traductor JSON → Python** (~150 líneas, genérico: no sabe nada de máquinas). Se
+   contrasta con la extracción **a OCaml** (el traductor estándar de Coq, independiente del
+   nuestro): búsqueda y comprobador dan lo mismo en **todas** las parejas de máquinas de
+   1–2 estados, 0–1 bits de entrada y 1 de salida (107 572 parejas; todos los conjuntos de
+   pares y todas las secuencias hasta longitud 3 como certificados) y en 3000 parejas
+   aleatorias de 1–6 estados y 0–2 bits (un tercio, copias renombradas).
+4. **El puente de `fsm.py`** (máquinas → tablas, naturales ↔ enteros, respuesta → nombres
+   de estados). Se contrasta con el código escrito a mano anterior (comprobador y búsqueda
+   con cola, copiados en la prueba) en esas mismas parejas, y con el oráculo independiente
+   de `test_dl8b_distinguir_exhaustivo.py`. Python además rechaza antes símbolos que no son
+   enteros (`"0"`, `True`), estados desconocidos y máquinas incompatibles: eso no existe en
+   el modelo Coq.
+5. **CPython** (y el sistema).
+
+Diferencias de modelo conocidas: estados y salidas como índices (en el teorema general, de
+cualquier tipo con igualdad decidible); conjuntos como listas sin repetidos; `fuel` en el
+bucle (demostrado que no se agota: `bfs_termina`, y `tabla_bfs` usa `nA·nB + 1`).
 
 ### Evidencia de que las pruebas no son vacías (2026-12-04)
 
@@ -72,7 +100,6 @@ definición de `dist` que usan el comprobador y la búsqueda dice exactamente es
   Mealy sin la última entrada, testigo con otra entrada, no añadir a la frontera, no
   comparar el par inicial en Moore); definiciones, 3 de 3 (Moore sin la salida inicial,
   Mealy con la salida del estado siguiente, `dist` de Moore con el estado anterior).
-- Mutantes del código Python, que **detecta el diferencial** con el modelo extraído (sin la
-  comparación con la búsqueda antigua): búsqueda, 6 de 6; comprobador, 6 de 6 (4 por el
-  diferencial y 2 por una excepción antes de comparar). Además, cualquier cambio del código
-  lo detecta la huella.
+- Mutantes del código Python escrito a mano anterior (ronda del 2026-12-04, antes de
+  sustituirlo por la extracción), que detectaba el diferencial con el modelo extraído:
+  búsqueda, 6 de 6; comprobador, 6 de 6.

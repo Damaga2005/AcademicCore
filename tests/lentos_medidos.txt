@@ -124,3 +124,9 @@
 176	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[blanco]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04
 56	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[coloreado]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04
 81	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[1/f]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04
+413	tests/test_dl8b_distinguir_exhaustivo.py::test_comprobador_y_distinguir_exhaustivo[mealy-mealy-1]	código extraído de Coq (~20x más lento), 4 hilos, 2026-12-04
+189	tests/test_dl8b_distinguir_exhaustivo.py::test_comprobador_y_distinguir_exhaustivo[mealy-moore-1]	código extraído de Coq, 4 hilos, 2026-12-04
+117	tests/test_dl8b_distinguir_exhaustivo.py::test_comprobador_y_distinguir_exhaustivo[moore-mealy-1]	código extraído de Coq, 4 hilos, 2026-12-04
+173	tests/test_dl8b_distinguir_coq.py::test_exhaustivo_1_2_estados_contra_el_modelo[mealy-mealy-1]	diferencial Python extraído vs OCaml extraído, 4 hilos, 2026-12-04
+40	tests/test_dl8b_distinguir_coq.py::test_exhaustivo_1_2_estados_contra_el_modelo[mealy-moore-1]	diferencial Python extraído vs OCaml extraído, 4 hilos, 2026-12-04
+24	tests/test_dl8b_distinguir_coq.py::test_exhaustivo_1_2_estados_contra_el_modelo[moore-mealy-1]	diferencial (medido 2026-12-04 con -n 3)
