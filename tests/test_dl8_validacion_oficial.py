@@ -870,6 +870,92 @@ def _hh_xor(mejorado=False):
     return T.crear_red(regs + xs, ["E"], [], con + [("E", f"R{i}") for i in range(1, 5)])
 
 
+# --- Harris & Harris, DDCA 2.ª ed., soluciones impares, síntesis de FSM (cap. 3) ------
+# Los datos son la tabla codificada que imprime la solución; el motor sintetiza (D, sin
+# tocar el tratamiento de los códigos no usados: indiferentes) y se comparan sus
+# ecuaciones con las impresas.
+
+def _compara_ecuaciones(s, oficial: dict, nombres, cuenta=None):
+    """Filas (en ``nombres``, el primero el de más peso) en que una ecuación del motor no
+    coincide con la oficial. ``cuenta(fila)`` dice qué filas cuentan (por defecto todas)."""
+    malas = []
+    for f, txt in oficial.items():
+        e_of = parse_expr(txt)
+        for fila in range(1 << len(nombres)):
+            env = {n: (fila >> (len(nombres) - 1 - k)) & 1 for k, n in enumerate(nombres)}
+            if cuenta is not None and not cuenta(fila):
+                continue
+            if evaluate(e_of, env) != evaluate(s.ecuaciones[f], env):
+                malas.append((f, fila))
+    return malas
+
+
+def _literales(expr) -> int:
+    import re
+    return len(re.findall(r"[A-Z][0-9]*'?", str(expr)))
+
+
+def c_hh2e_3_23():
+    """Ej. 3.23: tres estados en dos bits; el código 11 no se usa. La solución imprime las
+    ecuaciones mínimas, que usan 11 como indiferente: se comparan en las 16 filas (también
+    las de 11) y con el mismo número de literales."""
+    m = F.desde_tabla("mealy", ["A", "B"], ["Q"], ["S0", "S1", "S2"], "S0",
+                      {"S0": ["S0", "S0", "S1", "S1"], "S1": ["S0", "S2", "S0", "S2"],
+                       "S2": ["S0", "S0", "S0", "S2"]},
+                      {"S0": "0000", "S1": "0000", "S2": "0001"})
+    s = S.sintetizar(m, {"S0": "00", "S1": "01", "S2": "10"}, "D", nombres_bits=["S1", "S0"])
+    oficial = {"D_S1": "S0*B + S1*A*B", "D_S0": "S1'*S0'*A", "Q": "S1*A*B"}
+    malas = _compara_ecuaciones(s, oficial, ("S1", "S0", "A", "B"))
+    malas += [(f, "literales", _literales(s.ecuaciones[f]), _literales(parse_expr(t)))
+              for f, t in oficial.items()
+              if _literales(s.ecuaciones[f]) != _literales(parse_expr(t))]
+    return [], malas
+
+
+def c_hh2e_3_25():
+    """Ej. 3.25: cinco estados en tres bits (011, 110 y 111 no se usan). La solución no
+    aprovecha esos códigos (sus ecuaciones no son las mínimas con indiferentes): se comparan
+    solo en los códigos usados, como T07-P2C."""
+    m = F.desde_tabla("mealy", ["A"], ["Q"], ["S0", "S1", "S2", "S3", "S4"], "S0",
+                      {"S0": ["S0", "S1"], "S1": ["S0", "S2"], "S2": ["S3", "S4"],
+                       "S3": ["S0", "S1"], "S4": ["S3", "S4"]},
+                      {"S0": "00", "S1": "00", "S2": "00", "S3": "01", "S4": "10"})
+    cod = {"S0": "000", "S1": "001", "S2": "010", "S3": "100", "S4": "101"}
+    s = S.sintetizar(m, cod, "D", nombres_bits=["S2", "S1", "S0"])
+    oficial = {"D_S2": "S2'*S1*S0' + S2*S1'*S0", "D_S1": "S2'*S1'*S0*A",
+               "D_S0": "A*(S2'*S0' + S2*S1')", "Q": "S2*S1'*S0'*A + S2*S1'*S0*A'"}
+    usados = {int(c, 2) for c in cod.values()}
+    return [], _compara_ecuaciones(s, oficial, ("S2", "S1", "S0", "A"),
+                                   lambda fila: (fila >> 1) in usados)
+
+
+def c_hh2e_3_27():
+    """Ej. 3.27: contador Gray de 3 bits (los 8 códigos usados); salidas = estado."""
+    orden = ["000", "001", "011", "010", "110", "111", "101", "100"]
+    est = [f"G{c}" for c in orden]
+    m = F.desde_tabla("moore", [], ["Q2", "Q1", "Q0"], est, est[0],
+                      {e: [est[(k + 1) % 8]] for k, e in enumerate(est)},
+                      {e: c for e, c in zip(est, orden, strict=True)})
+    s = S.sintetizar(m, {e: c for e, c in zip(est, orden, strict=True)}, "D",
+                     nombres_bits=["S2", "S1", "S0"])
+    oficial = {"D_S2": "S1*S0' + S2*S0", "D_S1": "S2'*S0 + S1*S0'", "D_S0": "(S2 ^ S1)'",
+               "Q2": "S2", "Q1": "S1", "Q0": "S0"}
+    return [], _compara_ecuaciones(s, oficial, ("S2", "S1", "S0"))
+
+
+def c_hh2e_3_29():
+    """Ej. 3.29(c): cuatro estados (los 4 códigos usados), entradas B y A, salida Z."""
+    m = F.desde_tabla("mealy", ["B", "A"], ["Z"], ["S0", "S1", "S2", "S3"], "S0",
+                      {"S0": ["S0", "S3", "S0", "S1"], "S1": ["S0", "S3", "S2", "S1"],
+                       "S2": ["S0", "S0", "S2", "S1"], "S3": ["S0", "S3", "S2", "S1"]},
+                      {"S0": "0001", "S1": "0111", "S2": "0001", "S3": "0111"})
+    s = S.sintetizar(m, {"S0": "00", "S1": "01", "S2": "10", "S3": "11"}, "D",
+                     nombres_bits=["S1", "S0"])
+    oficial = {"D_S1": "B'*A*(S1' + S0) + B*A'*(S1 + S0')", "D_S0": "A*(S1' + S0 + B)",
+               "Z": "B*A + S0*(A + B)"}
+    return [], _compara_ecuaciones(s, oficial, ("S1", "S0", "B", "A"))
+
+
 def c_hh2e_3_33a():
     return D(430), T.analizar(_hh_xor()).periodo_minimo
 
@@ -1146,7 +1232,12 @@ def c_wustl_ex2b_sta():
 
 
 #: Casos de DL-8 en los que el motor no coincide con la respuesta oficial.
-DL8_DISCREPAN = {"HH2E-5-57C-HOLD": (
+DL8_DISCREPAN = {"HH2E-3-29": (
+    "discrepa: la ecuación impresa S'1 = B'A(S1' + S0) + BA'(S1 + S0') contradice la tabla "
+    "3.6 de la propia solución en dos filas (estado 00 con BA = 10 va a 00, no a 1x; estado 01 "
+    "con BA = 10 va a 10) y el diagrama (S0 se queda con A'); con BA'(S1 + S0) cuadraría. La "
+    "edición RISC-V (2021) imprime la misma ecuación. El motor sigue la tabla; S'0 y Z coinciden"),
+    "HH2E-5-57C-HOLD": (
     "discrepa: la solución dice que 3 ns de desfase no violan el hold porque «3 ns is less "
     "than 826 ps»; 3 ns = 3000 ps > 826 ps y el motor (y la propia cota de la solución) dan "
     "hold incumplido"),
@@ -1187,6 +1278,8 @@ CASOS = {
     "KUPH-LAT-Q17": c_kuph_lat_q17, "KUPH-LAT-Q26": c_kuph_lat_q26,
     "KUPH-SR-Q13": c_kuph_sr_q13, "KUPH-SR-Q18": c_kuph_sr_q18, "KUPH-FF-Q22": c_kuph_ff_q22,
     "GT-SP09SW-F-D": c_gt_sp09sw_f_d, "GT-12ST-03": c_gt_12st_03,
+    "HH2E-3-23": c_hh2e_3_23, "HH2E-3-25": c_hh2e_3_25, "HH2E-3-27": c_hh2e_3_27,
+    "HH2E-3-29": c_hh2e_3_29,
     "HH2E-3-33A": c_hh2e_3_33a, "HH2E-3-33B": c_hh2e_3_33b, "HH2E-3-33C": c_hh2e_3_33c,
     "HH2E-3-33D": c_hh2e_3_33d, "HH2E-3-35A": c_hh2e_3_35a, "HH2E-3-35B": c_hh2e_3_35b,
     "HH2E-3-37": c_hh2e_3_37, "HH2E-3-39": c_hh2e_3_39, "HH2E-5-57B": c_hh2e_5_57b,

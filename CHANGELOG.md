@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8: síntesis de FSM contra Harris & Harris (regla 11)
+
+- 4 casos oficiales nuevos de síntesis (Harris & Harris, *DDCA* 2.ª ed., soluciones impares
+  3.23, 3.25, 3.27 y 3.29): el motor sintetiza desde la tabla codificada de la solución y se
+  comparan sus ecuaciones con las impresas. 3 coinciden; **1 discrepa** (HH2E-3-29: la
+  ecuación impresa de S'1 contradice la tabla 3.6 de la propia solución en dos filas, también
+  en la edición RISC-V; el motor sigue la tabla).
+- HH2E-3-23 es el primer caso oficial con indiferentes y respuesta mínima impresa (el código
+  de estado no usado): iguales en las 16 filas y con el mismo número de literales. No es un
+  mapa de Karnaugh con indiferentes explícitos: ese hueco sigue abierto.
+- Los casos detectan dos mutantes (códigos libres al estado inicial; salida negada).
+- Búsqueda sin resultado de casos de frecuencia máxima de rizado, maestro-esclavo de puertas
+  y RAM/ROM/FIFO ciclo a ciclo (detalle en `DIGITAL_VALIDACION_OFICIAL.md` §5).
+- Recuento: 426 en el alcance, 420 coinciden, 6 discrepan, 0 sin soporte. Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-8b: el código de `distinguir` es la extracción de la demostración
 
 - `tools/coq_a_python.py`: compila `formal/coq/Distinguir.v` (falla si aparece un axioma), lo

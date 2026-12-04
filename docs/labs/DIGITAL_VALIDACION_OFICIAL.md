@@ -396,9 +396,9 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 422 |
-| Con soporte y coinciden | 417 |
-| Con soporte y discrepan | 5 |
+| En el alcance | 426 |
+| Con soporte y coinciden | 420 |
+| Con soporte y discrepan | 6 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 37 grupos |
 
@@ -417,7 +417,11 @@ varias fases. En la sexta, 2 filas `-STA` más con el periodo solo por el lado d
 (`periodo_exacto(..., solo_setup=True)`): WUSTL-T-EX1 y HH2E-5-57C-TC. **Coinciden.** En la
 séptima tanda entran 5 de la nota de aplicación SDYA006 de Texas Instruments (MTBF, ajuste de
 τ y T0 a medidas reales, dos sincronizadores): 4 coinciden y 1 discrepa (TI-SDYA006-EQ16, un
-factor 10 en la propia nota); 1 grupo excluido más.
+factor 10 en la propia nota); 1 grupo excluido más. El 2026-12-04 (tarde) entran 4 de síntesis
+de FSM de Harris & Harris (ej. 3.23, 3.25, 3.27 y 3.29): 3 coinciden y 1 discrepa
+(HH2E-3-29: la ecuación impresa de S'1 contradice la tabla de la propia solución). HH2E-3-23 es
+el primer caso oficial con indiferentes **y** respuesta mínima impresa (el código no usado);
+HH2E-3-25 solo se compara en los códigos usados porque la solución no aprovecha los libres.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -886,6 +890,10 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `GT-FA08SL-F-C` | Georgia Tech ECE 2020/2030, fall 2008 (SL), final, problema .C | sistema 512M x 64 con chips 64M x 16 → `memorias.ampliacion` | 29 líneas de dirección, 4 chips por banco, 8 bancos, decodificador 3 a 8, 32 chips | lo mismo | DL-8b memorias | coincide |
 | `GT-SP09SW-F-D` | Georgia Tech ECE 2020/2030, spring 2009 (SW), final, problema D | 256M × 8 bytes con chips 16M × 32 → `memorias.ampliacion` | 28 líneas, 2 chips por banco, 16 bancos, decodificador 4 a 16, «2 GBytes» | lo mismo (2^31 bytes) | DL-8b memorias | coincide |
 | `GT-12ST-03` | Georgia Tech ECE 2020, problema de práctica `12st_03` (con solución) | acumulador: sumador 100 ns, biestables D (tpd 20, ts 5, th 2), puerta 10 ns → `temporizacion.analizar` | X estable de −105 a −98 ns; Z correcta a 30 ns; periodo mínimo 125 ns | −105, −98, 30, 125 | DL-8b temporización | coincide |
+| `HH2E-3-23` | Harris & Harris, *DDCA* 2.ª ed., soluciones impares, ej. 3.23 | tabla 3.2 de la solución (3 estados en 2 bits: 00, 01, 10; entradas A, B; salida Q de Mealy) → `sintesis.sintetizar` (D, códigos no usados como indiferentes) | S'1 = S0B + S1AB, S'0 = S̄1S̄0A, Q = S1AB (mínimas usando 11 como indiferente) | las mismas: iguales en las 16 filas (también las del código 11) y con el mismo número de literales | DL-8 síntesis con indiferentes | coincide |
+| `HH2E-3-25` | ídem, ej. 3.25 | tabla 3.4 (5 estados en 3 bits; 011, 110 y 111 libres; entrada A, salida Q de Mealy) → `sintetizar` | S'2 = S̄2S1S̄0 + S2S̄1S0, S'1 = S̄2S̄1S0A, S'0 = A(S̄2S̄0 + S2S̄1), Q = S2S̄1S̄0A + S2S̄1S0Ā | iguales en los 5 códigos usados (la solución no aprovecha los libres; el motor sí: sus ecuaciones son más cortas) | DL-8 síntesis | coincide |
+| `HH2E-3-27` | ídem, ej. 3.27 | tabla 3.5: contador Gray de 3 bits (8 estados, salidas = estado) → `sintetizar` | S'2 = S1S̄0 + S2S0, S'1 = S̄2S0 + S1S̄0, S'0 = NOT(S2 ⊕ S1), Q = S | iguales en las 8 filas | DL-8 síntesis | coincide |
+| `HH2E-3-29` | ídem, ej. 3.29(c) | tabla 3.6 (4 estados, entradas B, A; salida Z de Mealy) → `sintetizar` | S'1 = B̄A(S̄1 + S0) + BĀ(S1 + S̄0), S'0 = A(S̄1 + S0 + B), Z = BA + S0(A + B) | S'0 y Z iguales; S'1 distinta en 2 filas (00 y 01 con BA = 10), donde el motor sigue la tabla de la solución | DL-8 síntesis | discrepa |
 | `HH2E-3-33A` | Harris & Harris, *DDCA* 2.ª ed., soluciones impares, ej. 3.33(a) | red de biestables (tpcq 70, tccq 50, ts 60, th 20 ps) con caminos de 3 XOR y de 1 XOR (100/55 ps) → `temporizacion.analizar` | Tc = 430 ps | 430 | DL-8b temporización y metaestabilidad | coincide |
 | `HH2E-3-33B` | ídem, ej. 3.33(b) | la misma red a 2 GHz → `temporizacion.desfase_tolerable` (setup) | t_skew ≤ 70 ps | 70 | DL-8b temporización y metaestabilidad | coincide |
 | `HH2E-3-33C` | ídem, ej. 3.33(c) | la misma red → `desfase_tolerable` (hold) | t_skew < 85 ps | 85 | DL-8b temporización y metaestabilidad | coincide |
@@ -989,7 +997,7 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 | Georgia Tech, resto de los exámenes y PDF su13/su14 | otros temas (camino de datos, Karnaugh, ensamblador: otros laboratorios) y escaneos manuscritos |
 | WUSTL CSE 260M «Timing», ejemplo del comparador secuencial y transparencias «Question» | el comparador es un ejemplo resuelto cuya figura (puertas y conexiones) no se lee con seguridad en el PDF; las preguntas «Question» (tipo test y de razonar) no traen respuesta |
 | Weste y Harris, *CMOS VLSI Design*, 3.ª ed., soluciones impares 7.5, 7.9, 7.11 y 7.19 (latches y préstamo) | la solución está publicada pero el enunciado y la figura solo están en el libro: no se pueden transcribir los datos, y una respuesta sin enunciado no es un caso |
-| Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | máquinas de estados y circuitos dibujados (DL-8 ya tiene casos de 6.004 para eso), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
+| Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | diagramas de estados por dibujar (la respuesta es el dibujo; 3.23–3.29 sí entran por sus tablas y ecuaciones), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 | Texas Instruments SDYA006, tabla 1 (las otras nueve familias) y fig. 8 | constantes ajustadas por TI a las rectas de la figura sin cálculo mostrado: la única forma de contrastarlas sería leer la figura a ojo, y eso no es una respuesta oficial; tampoco se transcribe la ec. (12), que repite las constantes de la ec. (11) |
 
 ## 5. Pendiente
@@ -1057,7 +1065,10 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
   modos de entrada/salida), anillo, latches y el dimensionado y la ampliación de memorias sí
   tienen casos (Kuphaldt).
   Lo demás se valida solo con los oráculos internos de `tests/test_dl8b_secuencial.py`.
-- Ejercicios oficiales **con indiferentes** y respuesta impresa (la de Tut. 5 P3 no la trae).
+- Ejercicios oficiales **con indiferentes** y respuesta impresa: desde el 2026-12-04 hay uno,
+  HH2E-3-23 (indiferente por un código de estado no usado, en síntesis de FSM). Sigue sin
+  haber un mapa de Karnaugh oficial con indiferentes explícitos y respuesta impresa (la de
+  Tut. 5 P3 no la trae).
 - **Testabilidad (fallos stuck-at, ATPG)**: no se ha encontrado un ejercicio oficial resuelto
   verificable (búsqueda del 2026-11-28: solo enunciados sin solución o soluciones subidas por
   usuarios). La ATPG se valida solo con oráculos internos (simulación exhaustiva de fallos).
