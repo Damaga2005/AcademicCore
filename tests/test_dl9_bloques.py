@@ -328,3 +328,30 @@ def test_ayuda_de_cada_componente():
                                             for p in (*c.entradas, *c.salidas))
     with pytest.raises(ValidationError):
         M.ayuda("NOEXISTE")
+
+
+SECUENCIALES = [(t, p) for t, p in M.PLANTILLAS.items() if M.CATALOGO[t](**p).biestables]
+
+
+@pytest.mark.parametrize("tipo, params", SECUENCIALES, ids=[t for t, _p in SECUENCIALES])
+def test_bloques_secuenciales_en_el_esquema(tipo, params):
+    """El bloque con biestables, simulado por el esquema en el motor de eventos (modo en
+    vivo, ``evaluar_secuencial``), contra ``msi.simular_ciclos`` del componente: tras cada
+    ciclo (CLK a 0 con los datos y luego a 1), las salidas coinciden."""
+    d, b, c, ent, _sal = _con_bloque(tipo, params)
+    assert [h for h in d.drc() if h.gravedad == "error"] == []
+    rng = random.Random(tipo)
+    datos = [p for p in c.entradas if p.nombre != "CLK"]
+    pasos = [{p.nombre: rng.randrange(1 << p.anchura) for p in datos} for _ in range(25)]
+    historia = [{}]
+    for k, paso in enumerate(pasos):
+        base = {ent[n]: v for n, v in paso.items()}
+        historia += [{**base, ent["CLK"]: 0}, {**base, ent["CLK"]: 1}]
+        if k % 5 == 4 or k == len(pasos) - 1:
+            # salidas tras el flanco k: las de simular_ciclos en el paso k+1 con las mismas
+            # entradas (se leen antes del flanco siguiente)
+            esp = M.simular_ciclos(c, [*pasos[:k + 1], paso])[0][-1]
+            out = d.evaluar_secuencial(historia)
+            planos = {x: int(v) for x, v in out.items() if v in ("0", "1")}
+            obt = {p.nombre: d.valor_de_ref(f"{b}.{j}", planos) for j, p in enumerate(c.salidas)}
+            assert obt == esp, (k, obt, esp)

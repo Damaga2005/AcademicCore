@@ -387,14 +387,15 @@ def test_el_convenio_ajeno_discrepa_de_la_maquina():
 # significativos el doble es exacto, así que ``struct`` redondea el valor exacto.
 
 def _decimal_binario(signo: str, ent: str, frac: str):
-    from decimal import Decimal, getcontext
-    getcontext().prec = 60
-    v = Decimal(0)
-    for k, c in enumerate(reversed(ent)):
-        v += int(c) * Decimal(2) ** k
-    for k, c in enumerate(frac, start=1):
-        v += int(c) * Decimal(2) ** -k
-    return -v if signo == "-" else v
+    from decimal import Decimal, localcontext
+    with localcontext() as ctx:          # sin tocar el contexto global (lo usan otras pruebas)
+        ctx.prec = 60
+        v = Decimal(0)
+        for k, c in enumerate(reversed(ent)):
+            v += int(c) * Decimal(2) ** k
+        for k, c in enumerate(frac, start=1):
+            v += int(c) * Decimal(2) ** -k
+        return -v if signo == "-" else v
 
 
 def test_real_en_binario_con_subindice_contra_la_fpu():
