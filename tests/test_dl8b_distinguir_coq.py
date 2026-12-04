@@ -1,34 +1,48 @@
 # SPDX-License-Identifier: MIT
-"""DL-8b, 2026-12-04: demostración mecanizada (Coq) del comprobador de ``distinguir``
-(``fsm.verificar_distincion``) y contraste del modelo Coq con el código Python.
+"""DL-8b, 2026-12-04: demostración mecanizada (Coq) de ``distinguir`` —comprobador y
+búsqueda— y contraste del modelo Coq con el código Python.
 
-``formal/coq/Distinguir.v`` define el comprobador como funciones de Coq que siguen el código
-Python línea a línea y demuestra, para máquinas de **cualquier** número de estados, entradas
-y salidas (sin cota):
+``formal/coq/Distinguir.v`` escribe en Coq el comprobador (``verificar_distincion``) y la
+búsqueda (``_distinguir_bfs``) siguiendo el código Python línea a línea, y demuestra para
+máquinas de **cualquier** número de estados, entradas y salidas (sin cota):
 
-- ``check_none_sound``: si se acepta un conjunto de pares, ninguna secuencia distingue;
-- ``check_none_complete``: si ninguna distingue, el conjunto de pares alcanzables se acepta;
-- ``check_seq_correct``: se acepta una secuencia ⇔ es válida, distingue y ninguna más corta
-  distingue.
+- comprobador: ``check_none_sound``, ``check_none_complete``, ``check_seq_correct``;
+- búsqueda: ``bfs_correct`` (su secuencia la acepta el comprobador: distingue y es de las
+  más cortas; si no encuentra ninguna, devuelve exactamente los pares alcanzables y el
+  comprobador los acepta) y ``bfs_termina``;
+- especificación: ``spec_equivalentes`` y ``spec_mas_corta`` la igualan a la definición de
+  libro (las dos máquinas dan la misma sucesión de salidas con toda sucesión de entradas;
+  cada máquina por separado), y ``check_none_libro``/``check_seq_libro`` dan los resultados
+  en esos términos.
 
-Pruebas (``external``: se saltan sin ``coqc``):
+Pruebas (``external``: se saltan sin ``coqc``/``ocamlfind``):
 
-1. La demostración compila y ``Print Assumptions`` dice que los tres teoremas no dependen de
-   ningún axioma (ni ``Admitted``).
-2. Diferencial: el modelo Coq (evaluado por Coq con ``vm_compute``) y
-   ``verificar_distincion`` (Python) dan la misma respuesta en 1600 certificados sobre 200
-   pares de máquinas aleatorias (semilla fija; 1–4 estados, 0–2 bits de entrada, salidas de
-   3 valores, Moore, Mealy y mezcla). Es lo que une la demostración con el código que se
-   ejecuta; **no** demuestra que sean iguales fuera de esos casos.
+1. La demostración compila y ``Print Assumptions`` dice que ningún teorema depende de un
+   axioma (ni ``Admitted``).
+2. El código Python es el que se modeló: huella SHA-256 de ``verificar_distincion`` y
+   ``_distinguir_bfs`` (si cambian sin cambiar el modelo, falla).
+3. Diferencial: el modelo Coq **extraído a OCaml** (mecanismo estándar de Coq) y el código
+   Python dan la misma respuesta (búsqueda y comprobador) en **todas** las parejas de
+   máquinas de 1 y 2 estados con 0 o 1 bit de entrada y 1 de salida (107 572 parejas; todos
+   los conjuntos de pares y todas las secuencias hasta longitud 3 como certificados) y en
+   3000 parejas aleatorias de 1–6 estados y 0–2 bits.
+4. La búsqueda por capas da lo mismo que la búsqueda con cola de antes (copiada aquí).
+
+Lo que no se demuestra: que Python ejecute el código como dice el modelo (no hay semántica
+formal de Python); lo cubren 2–4.
 """
 
 from __future__ import annotations
 
+import hashlib
+import inspect
 import random
 import re
 import shutil
 import subprocess
 import tempfile
+from collections import deque
+from itertools import chain, combinations, product
 from pathlib import Path
 
 import pytest
@@ -36,24 +50,93 @@ import pytest
 from academic_core.domain.digital.seq import fsm as F
 
 _COQC = shutil.which("coqc")
+_OCAMLFIND = shutil.which("ocamlfind")
 pytestmark = [pytest.mark.external,
-              pytest.mark.skipif(_COQC is None, reason="Coq (coqc) no está instalado")]
+              pytest.mark.skipif(_COQC is None or _OCAMLFIND is None,
+                                 reason="Coq (coqc) u OCaml (ocamlfind) no está instalado")]
 
 _V = Path(__file__).resolve().parent.parent / "formal" / "coq" / "Distinguir.v"
-_TEOREMAS = ("check_none_sound", "check_none_complete", "check_seq_correct")
+_TEOREMAS = ("check_none_sound", "check_none_complete", "check_seq_correct", "bfs_correct",
+             "bfs_termina", "spec_equivalentes", "spec_mas_corta", "check_none_libro",
+             "check_seq_libro")
 
+#: huella del código modelado en Distinguir.v (actualizar SOLO junto con el modelo)
+_HUELLAS = {
+    "verificar_distincion": "bb6d4af144f65bc7489d6933c6c052d53d7ed2220d66d01f40f348062b79dc08",
+    "_distinguir_bfs": "39aa92a0d8da871a3ad6e275b464195a968c378b989db9fa75b1b3f17f31f877",
+}
 
-def _coqc(directorio: str, archivo: str) -> subprocess.CompletedProcess:
-    return subprocess.run([_COQC, "-Q", ".", "AC", archivo], capture_output=True, text=True,
-                          cwd=directorio, timeout=900, check=False)
+_EXTRAER = """From AC Require Import Distinguir.
+From Coq Require Import Extraction ExtrOcamlBasic ExtrOcamlNatInt.
+Extraction Language OCaml.
+Extraction "ext.ml" tabla_check_none tabla_check_seq tabla_bfs.
+"""
+
+# Entrada del programa (enteros separados por blancos), por pareja: n moore nA nB, las seis
+# tablas, el par de partida, el número de certificados y cada uno (0 k pares | 1 L símbolos).
+# Salida, una línea por pareja: la búsqueda (S L sec | E k pares | T) y una cifra por
+# certificado.
+_DRIVER = r"""
+let leer () = Scanf.scanf " %d" (fun x -> x)
+let lista k = List.init k (fun _ -> leer ())
+let () =
+  let parejas = leer () in
+  for _ = 1 to parejas do
+    let n = leer () in let moore = leer () = 1 in let na = leer () in let nb = leer () in
+    let da = lista (na * n) in let db = lista (nb * n) in
+    let ma = lista na in let mb = lista nb in
+    let sa = lista (na * n) in let sb = lista (nb * n) in
+    let x = leer () in let y = leer () in
+    (match Ext.tabla_bfs n moore da db ma mb sa sb na nb (x, y) with
+     | Ext.BSeq s ->
+         print_string ("S " ^ string_of_int (List.length s));
+         List.iter (fun c -> print_string (" " ^ string_of_int c)) s
+     | Ext.BEq v ->
+         print_string ("E " ^ string_of_int (List.length v));
+         List.iter (fun ((a, b), _) -> Printf.printf " %d %d" a b) v
+     | Ext.BTimeout -> print_string "T");
+    print_string " |";
+    let k = leer () in
+    for _ = 1 to k do
+      let t = leer () in
+      let r =
+        if t = 0 then
+          let m = leer () in
+          let ps = List.init m (fun _ -> let a = leer () in let b = leer () in (a, b)) in
+          Ext.tabla_check_none n moore da db ma mb sa sb na nb (x, y) ps
+        else
+          let l = leer () in
+          Ext.tabla_check_seq n moore da db ma mb sa sb (x, y) (lista l) in
+      print_string (if r then " 1" else " 0")
+    done;
+    print_newline ()
+  done
+"""
 
 
 @pytest.fixture(scope="module")
 def compilado():
     with tempfile.TemporaryDirectory() as d:
         shutil.copy(_V, Path(d) / "Distinguir.v")
-        r = _coqc(d, "Distinguir.v")
+        r = subprocess.run([_COQC, "-Q", ".", "AC", "Distinguir.v"], capture_output=True,
+                           text=True, cwd=d, timeout=900, check=False)
         yield d, r
+
+
+@pytest.fixture(scope="module")
+def programa(compilado):
+    d, r = compilado
+    assert r.returncode == 0, r.stdout + r.stderr
+    (Path(d) / "Extraer.v").write_text(_EXTRAER, encoding="utf-8")
+    e = subprocess.run([_COQC, "-Q", ".", "AC", "Extraer.v"], capture_output=True, text=True,
+                       cwd=d, timeout=900, check=False)
+    assert e.returncode == 0, e.stdout + e.stderr
+    (Path(d) / "driver.ml").write_text(_DRIVER, encoding="utf-8")
+    c = subprocess.run([_OCAMLFIND, "ocamlopt", "ext.mli",
+                        "ext.ml", "driver.ml", "-o", "drv"], capture_output=True, text=True,
+                       cwd=d, timeout=900, check=False)
+    assert c.returncode == 0, c.stdout + c.stderr
+    return str(Path(d) / "drv")
 
 
 def test_la_demostracion_compila_sin_axiomas(compilado):
@@ -67,11 +150,41 @@ def test_la_demostracion_compila_sin_axiomas(compilado):
     for prohibido in ("Admitted", "admit", "Axiom", "Parameter", "Conjecture"):
         assert prohibido not in sin_comentarios, prohibido
     for t in _TEOREMAS:
-        assert f"Theorem {t}" in sin_comentarios
+        assert re.search(rf"(Theorem|Corollary) {t}\b", sin_comentarios), t
         assert f"Print Assumptions {t}." in sin_comentarios
 
 
+def _huella(f) -> str:
+    return hashlib.sha256(inspect.getsource(f).encode("utf-8")).hexdigest()
+
+
+def test_el_codigo_es_el_modelado():
+    """Si esto falla, se ha cambiado el código Python de ``distinguir``: hay que cambiar el
+    modelo de ``formal/coq/Distinguir.v`` a la vez (y la demostración), y solo entonces
+    la huella."""
+    for nombre, h in _HUELLAS.items():
+        assert _huella(getattr(F, nombre)) == h, nombre
+
+
 # --- diferencial ----------------------------------------------------------------------
+
+def _maquinas_todas(tipo: str, bits: int):
+    """Todas las máquinas de 1 y 2 estados, 1 bit de salida (como el exhaustivo)."""
+    entradas = ("I",) if bits else ()
+    nc = 1 << bits
+    for n in (1, 2):
+        estados = tuple(f"S{i}" for i in range(n))
+        claves = [(e, c) for e in estados for c in range(nc)]
+        for destinos in product(estados, repeat=len(claves)):
+            sig = dict(zip(claves, destinos, strict=True))
+            if tipo == "moore":
+                salidas = (dict(zip(estados, o, strict=True)) for o in product("01", repeat=n))
+            else:
+                salidas = (dict(zip(claves, o, strict=True))
+                           for o in product("01", repeat=len(claves)))
+            for sal in salidas:
+                yield F.FSM(tipo, entradas, ("Z",), estados, estados[0], sig, sal)
+
 
 def _maquina(rng: random.Random, tipo: str, n_est: int, bits: int) -> F.FSM:
     estados = tuple(f"S{i}" for i in range(n_est))
@@ -85,8 +198,23 @@ def _maquina(rng: random.Random, tipo: str, n_est: int, bits: int) -> F.FSM:
                  sig, sal)
 
 
+def _copia(rng: random.Random, a: F.FSM, ea: str, cambia: bool):
+    nombres = [f"T{i}" for i in range(len(a.estados))]
+    rng.shuffle(nombres)
+    ren = dict(zip(a.estados, nombres, strict=True))
+    sig = {(ren[e], c): ren[d] for (e, c), d in a.siguiente.items()}
+    if a.tipo == "moore":
+        sal = {ren[e]: o for e, o in a.salida.items()}
+    else:
+        sal = {(ren[e], c): o for (e, c), o in a.salida.items()}
+    if cambia:
+        clave = rng.choice(sorted(sal))
+        sal[clave] = "012"[("012".index(sal[clave]) + 1) % 3]
+    estados = tuple(sorted(nombres))
+    return F.FSM(a.tipo, a.entradas, a.salidas, estados, estados[0], sig, sal), ren[ea]
+
+
 def _tablas(a: F.FSM, b: F.FSM):
-    """Las tablas de ``tabla_check_*`` (Distinguir.v): transición y salidas por índice."""
     n = a.n_comb
     ids: dict = {}
 
@@ -102,79 +230,129 @@ def _tablas(a: F.FSM, b: F.FSM):
     return n, tab(a), tab(b)
 
 
-def _lista(xs) -> str:
-    return "[" + "; ".join(str(x) for x in xs) + "]"
+def _bfs_con_cola(a, b, ea, eb):
+    """La búsqueda de antes del 2026-12-04 (cola y punteros al anterior), para comprobar
+    que la versión por capas, la que se demuestra, da lo mismo."""
+    moore = a.tipo == b.tipo == "moore"
+    if moore and a.salida[ea] != b.salida[eb]:
+        return [], None
+    previo = {(ea, eb): None}
+    cola = deque([(ea, eb)])
+
+    def camino(nodo):
+        out = []
+        while previo[nodo] is not None:
+            nodo, c = previo[nodo]
+            out.append(c)
+        return out[::-1]
+    while cola:
+        x, y = cola.popleft()
+        for c in range(a.n_comb):
+            if not moore and a.sal(x, c) != b.sal(y, c):
+                return camino((x, y)) + [c], None
+            nx, ny = a.siguiente[(x, c)], b.siguiente[(y, c)]
+            if (nx, ny) in previo:
+                continue
+            previo[(nx, ny)] = ((x, y), c)
+            if moore and a.salida[nx] != b.salida[ny]:
+                return camino((nx, ny)), None
+            cola.append((nx, ny))
+    return None, frozenset(previo)
 
 
-def _par(p) -> str:
-    return f"({p[0]}, {p[1]})"
+def _contrasta(drv: str, parejas) -> dict:
+    """``parejas``: (a, b, ea, eb, certificados). Compara búsqueda y comprobador de Python
+    con el modelo extraído; devuelve las cuentas."""
+    entrada, esperado = [str(len(parejas))], []
+    for a, b, ea, eb, certs in parejas:
+        n, (dA, mA, sA, pa), (dB, mB, sB, pb) = _tablas(a, b)
+        moore = int(a.tipo == b.tipo == "moore")
+        cab = [n, moore, len(a.estados), len(b.estados), *dA, *dB, *mA, *mB, *sA, *sB,
+               pa[ea], pb[eb], len(certs)]
+        for cx, pares in certs:
+            if cx is None:
+                cab += [0, len(pares)] + [v for x, y in sorted(pares) for v in (pa[x], pb[y])]
+            else:
+                cab += [1, len(cx), *cx]
+        entrada.append(" ".join(map(str, cab)))
+        cx, pares = F._distinguir_bfs(a, b, ea, eb)
+        assert (cx, pares) == _bfs_con_cola(a, b, ea, eb), (a, b, ea, eb)
+        bfs = ("S", tuple(cx)) if cx is not None else \
+            ("E", frozenset((pa[x], pb[y]) for x, y in pares))
+        esperado.append((bfs, [F.verificar_distincion(a, b, ea, eb, c, p) for c, p in certs]))
+    r = subprocess.run([drv], input="\n".join(entrada), capture_output=True, text=True,
+                       timeout=1800, check=False)
+    assert r.returncode == 0, r.stderr[-2000:]
+    lineas = r.stdout.splitlines()
+    assert len(lineas) == len(parejas)
+    cuenta = {"parejas": len(parejas), "S": 0, "E": 0, "certificados": 0, "aceptados": 0}
+    for k, (linea, (bfs, checks)) in enumerate(zip(lineas, esperado, strict=True)):
+        izq, der = linea.split("|")
+        t = izq.split()
+        if t[0] == "S":
+            obt = ("S", tuple(int(x) for x in t[2:]))
+        elif t[0] == "E":
+            v = [int(x) for x in t[2:]]
+            obt = ("E", frozenset(zip(v[0::2], v[1::2], strict=True)))
+        else:
+            obt = ("T", None)
+        assert obt == bfs, (k, parejas[k][:4], obt, bfs)
+        bits = [x == "1" for x in der.split()]
+        assert bits == checks, (k, parejas[k], bits, checks)
+        cuenta[bfs[0]] += 1
+        cuenta["certificados"] += len(checks)
+        cuenta["aceptados"] += sum(checks)
+    return cuenta
 
 
-def _casos():
+_TIPOS = [(ta, tb) for ta in ("moore", "mealy") for tb in ("moore", "mealy")]
+
+
+@pytest.mark.parametrize("bits", [0, 1])
+@pytest.mark.parametrize(("ta", "tb"), _TIPOS)
+def test_exhaustivo_1_2_estados_contra_el_modelo(programa, ta, tb, bits):
+    nc = 1 << bits
+    secs = [list(s) for L in range(4) for s in product(range(nc), repeat=L)]
+    parejas = []
+    for a in _maquinas_todas(ta, bits):
+        for b in _maquinas_todas(tb, bits):
+            todos = [(x, y) for x in a.estados for y in b.estados]
+            subconj = chain.from_iterable(combinations(todos, r) for r in range(len(todos) + 1))
+            certs = [(None, frozenset(p)) for p in subconj] + [(s, None) for s in secs]
+            certs.append(([nc], None))                    # símbolo fuera de rango
+            parejas.append((a, b, a.inicial, b.inicial, certs))
+    c = _contrasta(programa, parejas)
+    por_tipo = {("moore", 0): 2 + 4 * 4, ("mealy", 0): 2 + 4 * 4,
+                ("moore", 1): 2 + 16 * 4, ("mealy", 1): 4 + 16 * 16}
+    assert c["parejas"] == por_tipo[(ta, bits)] * por_tipo[(tb, bits)]
+    assert c["S"] > 0 and c["E"] > 0 and 0 < c["aceptados"] < c["certificados"], c
+
+
+def test_aleatorio_hasta_6_estados_contra_el_modelo(programa):
     rng = random.Random(20261204)
-    casos = []
-    for k in range(200):
-        ta, tb = (("moore", "moore"), ("mealy", "mealy"), ("moore", "mealy"),
-                  ("mealy", "moore"))[k % 4]
+    parejas = []
+    for k in range(3000):
+        ta, tb = _TIPOS[k % 4]
         bits = rng.choice((0, 1, 1, 2))
-        a = _maquina(rng, ta, rng.randint(1, 4), bits)
-        b = _maquina(rng, tb, rng.randint(1, 4), bits)
+        a = _maquina(rng, ta, rng.randint(1, 6), bits)
+        b = _maquina(rng, tb, rng.randint(1, 6), bits)
         ea, eb = rng.choice(a.estados), rng.choice(b.estados)
+        if k % 3 == 0:
+            # B: copia de A con los estados renombrados (equivalentes) y, la mitad de las
+            # veces, una salida cambiada (casi equivalentes: secuencias más largas)
+            b, eb = _copia(rng, a, ea, cambia=rng.random() < 0.5)
         todos = [(x, y) for x in a.estados for y in b.estados]
-        cx = F.distinguir(a, b, ea, eb)
-        alcanzables = F._distinguir_bfs(a, b, ea, eb)[1]
+        cx, alc = F._distinguir_bfs(a, b, ea, eb)
         certs = []
         if cx is None:
-            certs.append((None, alcanzables))
-            # quitar un par alcanzable (deja de ser cerrado o pierde el inicial)
-            certs.append((None, frozenset(list(alcanzables)[1:])))
+            certs += [(None, alc), (None, frozenset(list(alc)[1:]))]
         else:
-            certs.append((cx, None))
-            certs.append((cx[:-1], None))
-            certs.append((cx + [rng.randrange(a.n_comb)], None))
-            certs.append((None, frozenset(todos)))
-        for _ in range(3):
-            certs.append((None, frozenset(p for p in todos if rng.random() < 0.6)))
-        while len(certs) < 8:
-            L = rng.randint(0, 6)
-            s = [rng.randrange(a.n_comb + (1 if rng.random() < 0.05 else 0))
-                 for _ in range(L)]
-            certs.append((s, None))
-        casos.append((a, b, ea, eb, certs[:8]))
-    return casos
-
-
-def test_modelo_coq_coincide_con_verificar_distincion(compilado):
-    d, r = compilado
-    assert r.returncode == 0, r.stdout + r.stderr
-    esperado, terminos = [], []
-    for a, b, ea, eb, certs in _casos():
-        n, (dA, mA, sA, pa), (dB, mB, sB, pb) = _tablas(a, b)
-        moore = "true" if a.tipo == b.tipo == "moore" else "false"
-        comun = (f"{n} {moore} {_lista(dA)} {_lista(dB)} {_lista(mA)} {_lista(mB)} "
-                 f"{_lista(sA)} {_lista(sB)}")
-        p0 = _par((pa[ea], pb[eb]))
-        for cx, pares in certs:
-            esperado.append(F.verificar_distincion(a, b, ea, eb, cx, pares))
-            if cx is None:
-                pl = _lista(_par((pa[x], pb[y])) for x, y in sorted(pares))
-                terminos.append(f"tabla_check_none {comun} {len(a.estados)} "
-                                f"{len(b.estados)} {p0} {pl}")
-            else:
-                terminos.append(f"tabla_check_seq {comun} {p0} {_lista(cx)}")
-    texto = ("From AC Require Import Distinguir.\nFrom Coq Require Import List.\n"
-             "Import ListNotations.\n"
-             + "".join(f"Eval vm_compute in ({t}).\n" for t in terminos))
-    (Path(d) / "Casos.v").write_text(texto, encoding="utf-8")
-    rc = _coqc(d, "Casos.v")
-    assert rc.returncode == 0, rc.stdout[-3000:] + rc.stderr[-3000:]
-    obtenido = [x == "true" for x in re.findall(r"=\s*(true|false)\s*:\s*bool", rc.stdout)]
-    assert len(obtenido) == len(esperado) == 1600
-    distintos = [i for i, (x, y) in enumerate(zip(obtenido, esperado, strict=True)) if x != y]
-    assert not distintos, distintos[:10]
-    # los dos resultados aparecen muchas veces (el contraste no es trivial): con esta semilla,
-    # 260 aceptados y 1340 rechazados, de las dos ramas
-    assert sum(esperado) == 260, sum(esperado)
-    for rama in ("tabla_check_none", "tabla_check_seq"):
-        res = {e for t, e in zip(terminos, esperado, strict=True) if t.startswith(rama)}
-        assert res == {True, False}, rama
+            certs += [(cx, None), (cx[:-1], None), (cx + [rng.randrange(a.n_comb)], None),
+                      (None, frozenset(todos))]
+        certs += [(None, frozenset(p for p in todos if rng.random() < 0.6)) for _ in range(3)]
+        while len(certs) < 10:
+            certs.append(([rng.randrange(a.n_comb + (rng.random() < 0.05))
+                           for _ in range(rng.randint(0, 8))], None))
+        parejas.append((a, b, ea, eb, certs))
+    c = _contrasta(programa, parejas)
+    assert c["S"] > 1500 and c["E"] > 500 and 0 < c["aceptados"] < c["certificados"], c

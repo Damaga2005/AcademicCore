@@ -431,7 +431,11 @@ def distinguir(a: FSM, b: FSM, ea: str | None = None, eb: str | None = None) -> 
     código, sin la búsqueda): ``None`` con un conjunto de pares cerrado por las transiciones
     y con salidas iguales (prueba por inducción de que ninguna secuencia distingue); una
     secuencia, simulándola y con las capas de pares alcanzables por secuencias más cortas
-    (prueba de que es la más corta). Si la comprobación falla, error (falla cerrado)."""
+    (prueba de que es la más corta). Si la comprobación falla, error (falla cerrado).
+
+    Búsqueda, comprobador y especificación están demostrados en Coq
+    (``formal/coq/Distinguir.v``, sobre un modelo de este código): la comprobación no falla
+    nunca y la respuesta es la de la definición de libro."""
     cx, pares = _distinguir_bfs(a, b, ea, eb)
     ea = a.inicial if ea is None else ea
     eb = b.inicial if eb is None else eb
@@ -442,6 +446,13 @@ def distinguir(a: FSM, b: FSM, ea: str | None = None, eb: str | None = None) -> 
 
 
 def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
+    """Búsqueda en anchura por capas sobre la máquina producto.
+
+    Es, línea a línea, ``bfs`` de ``formal/coq/Distinguir.v`` (``exp_cs`` es el bucle de las
+    entradas, ``exp_F`` el de la frontera y ``loop`` el ``while``); allí está demostrado que
+    termina, que su secuencia es de las más cortas que distinguen y que, si no encuentra
+    ninguna, ``camino`` son exactamente los pares alcanzables. Si se cambia este código hay
+    que cambiar el modelo (lo vigila ``tests/test_dl8b_distinguir_coq.py``)."""
     _compatibles(a, b)
     ea = a.inicial if ea is None else ea
     eb = b.inicial if eb is None else eb
@@ -450,21 +461,23 @@ def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
     moore = a.tipo == b.tipo == "moore"
     if moore and a.salida[ea] != b.salida[eb]:
         return [], None
-    previo = {(ea, eb): None}
-    cola = deque([(ea, eb)])
-    while cola:
-        x, y = cola.popleft()
-        for c in range(a.n_comb):
-            if not moore and a.sal(x, c) != b.sal(y, c):
-                return _camino(previo, (x, y)) + [c], None
-            nx, ny = a.siguiente[(x, c)], b.siguiente[(y, c)]
-            if (nx, ny) in previo:
-                continue
-            previo[(nx, ny)] = ((x, y), c)
-            if moore and a.salida[nx] != b.salida[ny]:
-                return _camino(previo, (nx, ny)), None
-            cola.append((nx, ny))
-    return None, frozenset(previo)
+    camino = {(ea, eb): []}          # par visitado → secuencia (de las más cortas) que lleva a él
+    frontera = [(ea, eb)]
+    while frontera:
+        nueva = []
+        for x, y in frontera:
+            for c in range(a.n_comb):
+                if not moore and a.sal(x, c) != b.sal(y, c):
+                    return camino[(x, y)] + [c], None
+                q = (a.siguiente[(x, c)], b.siguiente[(y, c)])
+                if q in camino:
+                    continue
+                camino[q] = camino[(x, y)] + [c]
+                if moore and a.salida[q[0]] != b.salida[q[1]]:
+                    return camino[q], None
+                nueva.append(q)
+        frontera = nueva
+    return None, frozenset(camino)
 
 
 # Demostración de :func:`verificar_distincion` (corrección y completitud).
@@ -495,8 +508,10 @@ def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
 # bits de entrada, 1 bit de salida, Moore, Mealy y mezcla; todos los conjuntos de pares y
 # todas las secuencias hasta |Qa|·|Qb|) está en ``tests/test_dl8b_distinguir_exhaustivo.py``.
 # Demostración mecanizada (Coq 8.18, sin cota de tamaño): ``formal/coq/Distinguir.v``, con
-# el comprobador reescrito en Coq; que ese modelo sea este código lo contrasta una prueba
-# diferencial (``tests/test_dl8b_distinguir_coq.py``), no una demostración (formal/README.md).
+# este comprobador y la búsqueda reescritos en Coq, y la especificación igualada a la de
+# libro (misma sucesión de salidas con toda sucesión de entradas). Que ese modelo sea este
+# código lo contrastan la huella del código y una prueba diferencial contra el modelo extraído
+# a OCaml (``tests/test_dl8b_distinguir_coq.py``), no una demostración (formal/README.md).
 
 
 def verificar_distincion(a: FSM, b: FSM, ea: str, eb: str, cx, pares) -> bool:
@@ -549,14 +564,6 @@ def verificar_distincion(a: FSM, b: FSM, ea: str, eb: str, cx, pares) -> bool:
             x, y = a.siguiente[(x, cx[-1])], b.siguiente[(y, cx[-1])]
         return not iguales(x, y)
     return bool(cx) and not iguales(x, y, cx[-1])
-
-
-def _camino(previo, nodo) -> list[int]:
-    out = []
-    while previo[nodo] is not None:
-        nodo, c = previo[nodo]
-        out.append(c)
-    return out[::-1]
 
 
 def equivalentes(a: FSM, b: FSM) -> bool:

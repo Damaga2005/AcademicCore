@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b: búsqueda de `distinguir` y especificación demostradas en Coq
+
+- `_distinguir_bfs` pasa a ser por capas, con la secuencia testigo de cada par (`camino`); da
+  lo mismo que la búsqueda con cola de antes en todas las parejas probadas.
+- `formal/coq/Distinguir.v`, teoremas nuevos sin axiomas: la búsqueda termina y su respuesta
+  la acepta siempre el comprobador (si no distingue, devuelve exactamente los pares
+  alcanzables); la definición de «distinguir» es igual a la de libro (las dos máquinas dan la
+  misma sucesión de salidas con toda sucesión de entradas, definida sobre cada máquina).
+- Modelo = código, contrastado (no demostrable sin una semántica formal de Python): huella
+  SHA-256 de las dos funciones y diferencial contra el modelo extraído a OCaml, exhaustivo en
+  1–2 estados y 0–1 bits (107 572 parejas, 3 378 168 certificados) y en 3000 parejas
+  aleatorias de 1–6 estados; todo coincide.
+- Mutantes: 14 de 14 en el modelo Coq rompen la demostración; 6 de 6 en la búsqueda Python
+  los detecta el diferencial.
+- Lista de `digital.yml` (offscreen): 1836 passed, 5 xfailed; suite amplia: 2827 passed,
+  3 skipped, 5 xfailed. Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-8b: demostración mecanizada (Coq) del comprobador de `distinguir`
 
 - Con permiso del usuario. Lean no se pudo instalar (el instalador lo bloqueó el control de
