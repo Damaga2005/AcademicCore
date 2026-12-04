@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (quinta tanda): retardo por suceso, puntos de metaestabilidad y casos por `sta`
+
+- **Motor de eventos (DL-5)**: parámetro opcional `retardo_de` de `Simulador` (un retardo
+  propio en cada suceso; sin él, la traza no cambia). Con él, 416 simulaciones con retardos
+  sorteados suceso a suceso dentro del rango del análisis y relojes desplazados coinciden con
+  el modelo ideal en los circuitos que el análisis da por seguros; fuera del rango, 24 fallan.
+- **Metaestabilidad**: sigue fuera del análisis, pero `sta.puntos_de_metaestabilidad` y el
+  informe («⚠ Posible metaestabilidad en …») dicen dónde puede aparecer (elementos que
+  capturan entradas sin restricción) y si hay un sincronizador de dos etapas. Contrastado
+  con un recorrido de la red y con el motor de eventos.
+- **Casos oficiales por `sta`**: HH2E-3-33A, HH2E-5-57B y WUSTL-T-EX2B pasan también por
+  `periodo_exacto` (filas `-STA`, coinciden). No son ejercicios nuevos; latches y E/S externas
+  de `sta` siguen sin caso oficial.
+- **Prueba mecanizada del comprobador de `distinguir`**: se intentó instalar Lean y el
+  control de permisos del entorno lo bloqueó; sin hacer.
+- Resultados locales: lista de `digital.yml`, 1790 passed, 4 xfailed; suite amplia, 2781 passed,
+  3 skipped, 4 xfailed. Sin CI (facturación de GitHub).
+- Prueba nueva `test_dl8b_sta_metaestabilidad.py` (en `digital.yml`). Mutaciones 8 de 8 (1
+  equivalente quitado del código).
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (cuarta tanda): incertidumbre de reloj en la pestaña
 
 - La incertidumbre de reloj del análisis con fases se puede dar en el texto

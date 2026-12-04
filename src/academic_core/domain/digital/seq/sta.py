@@ -61,6 +61,9 @@ Alcance de lo que se demuestra (comentarios de las secciones de abajo):
   haya entre elementos de la red; cuando una holgura es negativa (o el dato viene de otro
   dominio sin restricción) no dice qué pasa. La probabilidad de fallo de un sincronizador la
   estima :mod:`metaestabilidad` (MTBF, un modelo estadístico).
+  :func:`puntos_de_metaestabilidad` dice **dónde** no hay garantía: los elementos que
+  capturan una entrada sin restricción, y si tienen la forma de un sincronizador de dos
+  etapas.
 - Tampoco: fases que se muevan entre sí con el periodo (se escalan juntas), retardos que
   dependan de la carga, del flanco o de la temperatura más allá del rango dado, y relojes
   con jitter distinto de ciclo a ciclo más allá de u.
@@ -333,6 +336,56 @@ def caminos(red: RedSTA) -> dict:
     return {d: juntar(red.preds[d], 0, 0) for d, e in els.items() if e.tipo != "comb"}
 
 
+@dataclass(frozen=True)
+class PuntoMetaestable:
+    """Un elemento secuencial que captura una entrada **sin restricción** (asíncrona para el
+    análisis): ahí el setup/hold no se puede garantizar y puede haber metaestabilidad.
+    ``sincronizador``: el elemento la recibe **directamente** (sin lógica) y alimenta
+    directamente a un biestable del mismo reloj y flanco (segunda etapa), que es la
+    estructura de un sincronizador de dos etapas; su fiabilidad la estima el MTBF
+    (:mod:`metaestabilidad`), no este análisis."""
+    elemento: str
+    entradas: tuple
+    directa: bool
+    sincronizador: bool
+
+
+def puntos_de_metaestabilidad(red: RedSTA) -> list[PuntoMetaestable]:
+    """Elementos secuenciales (biestables y latches) a los que llega, directamente o por
+    lógica combinacional, alguna entrada sin restricción. Es una lista de **dónde** el
+    análisis de tiempos no da garantías; no estima probabilidades."""
+    els = red.elementos
+    alcanza: dict = {}
+
+    def entradas_de(o):
+        if o in red.entradas:
+            return {o}
+        if els[o].tipo != "comb":
+            return set()
+        return alcanza[o]
+
+    for n in red.orden:
+        alcanza[n] = set().union(*(entradas_de(p) for p in red.preds[n]))
+    sale: dict = {}
+    for d, ps in red.preds.items():
+        for o in ps:
+            sale.setdefault(o, []).append(d)
+    out = []
+    for j, e in els.items():
+        if e.tipo not in ("ff", "latch"):
+            continue
+        ent = set().union(*(entradas_de(p) for p in red.preds[j]))
+        if not ent:
+            continue
+        directa = all(p in red.entradas for p in red.preds[j])
+        segunda = any(els[d].tipo == "ff" and els[d].reloj == e.reloj
+                      and els[d].modo == e.modo and red.preds[d] == (j,)
+                      for d in sale.get(j, []))
+        # un latch nunca es primera etapa: su modo (alto/bajo) no es el de un biestable
+        out.append(PuntoMetaestable(j, tuple(sorted(ent)), directa, directa and segunda))
+    return out
+
+
 def periodo_de(red: RedSTA, nombre: str, escala: Fraction = Fraction(1)) -> Fraction:
     return red.relojes[red.elementos[nombre].reloj].periodo * escala
 
@@ -533,7 +586,8 @@ def periodo_minimo(red: RedSTA, precision="0.001") -> tuple[Fraction, Fraction] 
 # argumentos. Con la incertidumbre, cada captura real está a ±u de la del modelo respecto al
 # lanzamiento, que es lo que se resta. Así que holgura ≥ 0 en el modelo ⇒ el dato real llega
 # antes del setup y no cambia antes del hold en cada captura. Lo prueba la simulación de
-# eventos con retardos distintos de subida y de bajada dentro del rango
+# eventos con retardos distintos de subida y de bajada dentro del rango y, desde la quinta
+# tanda, con un retardo sorteado **en cada suceso** (``Simulador(..., retardo_de=...)``)
 # (``tests/test_dl8b_sta_robustez.py``): es una muestra, el argumento es este párrafo.
 #
 # Corolario: si todo ts ≥ 0 (solo una salida externa con máximo negativo lo rompe), cada

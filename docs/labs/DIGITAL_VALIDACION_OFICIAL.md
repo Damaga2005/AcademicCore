@@ -382,8 +382,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 412 |
-| Con soporte y coinciden | 408 |
+| En el alcance | 415 |
+| Con soporte y coinciden | 411 |
 | Con soporte y discrepan | 4 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 36 grupos |
@@ -395,7 +395,11 @@ En la cuarta vuelta de DL-8b entran 29 casos de Georgia Tech (14 de organizació
 de Harris & Harris (temporización, desfase de reloj y MTBF): 12 coinciden y 1 discrepa; 1 grupo excluido más.
 En la duodécima (2026-12-04) entran 8 de WUSTL CSE 260M (periodo y hold con desfase de reloj,
 requisito de una entrada, cambio de una salida y MTBF): 7 coinciden y 1 discrepa
-(WUSTL-T-EX2C); 2 grupos excluidos más.
+(WUSTL-T-EX2C); 2 grupos excluidos más. En la quinta tanda del mismo día entran 3 filas
+`-STA`: los ejercicios HH2E-3-33A, HH2E-5-57B y WUSTL-T-EX2B otra vez, por el análisis con
+fases (`sta.periodo_exacto`, el último con incertidumbre de reloj 0,3). **Coinciden.** Son los
+mismos ejercicios por otra entrada del motor, no ejercicios nuevos, y no tienen latches ni
+varias fases.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -885,6 +889,9 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `WUSTL-T-EX3A` | ídem, ejercicio 3 | α = 50 µs, T0 = 3 ns, τ = 2 ns, T = 10 ns → `metaestabilidad.mtbf_periodos` | 24 735 × 10⁻⁶ s (tolerancia 1 × 10⁻⁶ s: la solución trunca la última cifra) | 0,0247355 s | DL-8b temporización y metaestabilidad | coincide |
 | `WUSTL-T-EX3B` | ídem, ejercicio 3 | los mismos datos, MTBF de 10 años, al ns → `metaestabilidad.periodo_para_mtbf` | unos 54 ns | 54 ns | DL-8b temporización y metaestabilidad | coincide |
 | `WUSTL-T-EX3C` | ídem, ejercicio 3 | ídem con 10 000 años | unos 67 ns | 67 ns | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-3-33A-STA` | ídem HH2E-3-33A, por otra entrada | la misma red con `sta.ff`/`sta.comb` y un reloj P de referencia → `sta.periodo_exacto` | Tc = 430 ps | 430 | DL-8b temporización con fases | coincide |
+| `HH2E-5-57B-STA` | ídem HH2E-5-57B, por otra entrada | el mismo camino con `sta` → `periodo_exacto` | Tc = 902 ps | 902 | DL-8b temporización con fases | coincide |
+| `WUSTL-T-EX2B-STA` | ídem WUSTL-T-EX2B, por otra entrada | la misma figura con `sta` e incertidumbre de reloj 0,3 → `periodo_exacto` | 10,3 ns | 10,3 | DL-8b temporización con fases | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -992,7 +999,8 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
   soluciones impares de Harris & Harris, 2.ª ed., no hay ejercicios de ese tipo; solo
   oráculos internos y el motor de eventos; en la duodécima vuelta WUSTL valida el requisito
   de una entrada y el cambio de una salida, pero en `temporizacion`, de un reloj y sin
-  restricción externa, no en `sta`), los **latches** (las únicas soluciones encontradas,
+  restricción externa, no en `sta`; desde la quinta tanda tres ejercicios de biestables
+  pasan también por `sta`, filas `-STA`, sin latches ni varias fases), los **latches** (las únicas soluciones encontradas,
   Weste y Harris 7.5–7.19, no traen enunciado; §4; búsqueda del 2026-12-04 por la tarde:
   la solución de Berkeley EE251B HW3 2024 sigue pidiendo inicio de sesión, la de Purdue
   ECE559 (2009, examen 2) y la de UC Davis EEC118 (2011, hw5) son de latches a nivel de

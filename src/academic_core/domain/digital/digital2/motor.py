@@ -28,6 +28,11 @@ Modelo (declarado):
 - **Arranque**: en t = 0 se aplican los valores iniciales de las redes (``U`` si no se dan),
   se evalúan todas las puertas en orden de id y se programan los estímulos.
 - **Orden canónico**: ``(tiempo, secuencia)``; la secuencia la asigna solo ``_programar``.
+- **Retardo por suceso** (opcional, para pruebas de robustez): ``Simulador(...,
+  retardo_de=f)`` llama a ``f(puerta, nuevo, nominal)`` en cada cambio que programa una
+  puerta inercial o de transporte o un biestable y usa el ``Decimal`` ≥ 0 que devuelva en vez
+  del retardo nominal (``nominal`` es ``tplh``/``tphl`` según ``nuevo``). Así cada suceso puede
+  tener su propio retardo dentro de un rango; sin ``retardo_de``, el modelo de siempre.
 - **Topes**: ``MAX_EVENTOS`` en total y ``MAX_DELTA`` en un mismo instante (bucle de
   retardo cero → ``DomainError`` ``INVALID_CYCLE``), así que ``ejecutar`` siempre termina.
 
@@ -309,8 +314,9 @@ class Anulacion:
 
 class Simulador:
     def __init__(self, circuito: Circuito, max_eventos: int = MAX_EVENTOS,
-                 max_delta: int = MAX_DELTA, registrar: bool = False):
+                 max_delta: int = MAX_DELTA, registrar: bool = False, retardo_de=None):
         self.c = circuito
+        self._retardo_de = retardo_de
         self.registrar = registrar
         self.registro: list[EventoMotor] = []
         self.anulaciones: list[Anulacion] = []
@@ -336,6 +342,15 @@ class Simulador:
         self._iniciado = False
         self._reloj_antes: dict[str, str] = {}                   # biestable → reloj que vio
         self._cierre: dict[str, object] = {}                     # latch → instante en que cerró
+
+    def _retardo(self, p: Puerta, nuevo: str) -> Decimal:
+        nominal = p.retardo(nuevo)
+        if self._retardo_de is None:
+            return nominal
+        d = self._retardo_de(p, nuevo, nominal)
+        if not isinstance(d, Decimal) or not d.is_finite() or d < 0:
+            raise _bad(f"{p.id}: retardo_de tiene que dar un Decimal finito ≥ 0, no {d!r}")
+        return d
 
     # -- cola --------------------------------------------------------------------------------
     def _programar(self, t: Decimal, conductor: str, v: str,
@@ -438,7 +453,7 @@ class Simulador:
                 nuevo = "X"
         if nuevo == q:
             return
-        t = self.ahora + p.retardo(nuevo)
+        t = self.ahora + self._retardo(p, nuevo)
         self._anular(p.id, desde=t)
         if nuevo != self._proyectado(p.id):
             self._programar(t, p.id, nuevo, datos + (clk,))
@@ -452,7 +467,7 @@ class Simulador:
             return
         ins = tuple(self.valor[r] for r in p.entradas)
         nuevo = p.evaluar(ins)
-        t = self.ahora + (p.tpd if p.modelo == "ventana" else p.retardo(nuevo))
+        t = self.ahora + (p.tpd if p.modelo == "ventana" else self._retardo(p, nuevo))
         if p.modelo in ("transporte", "ventana"):
             self._anular(p.id, desde=t)
             if nuevo != self._proyectado(p.id):

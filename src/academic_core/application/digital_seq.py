@@ -1003,6 +1003,12 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
             lin.append(f"Latch {j}: préstamo de tiempo {t(v)}" + (" (el mayor de sus ventanas)"
                                                                  if varios else ""))
         lin.append("Cumple." if inf.cumple else "No cumple: " + inf.motivo)
+    for pm in STA.puntos_de_metaestabilidad(red):
+        lin.append(f"⚠ Posible metaestabilidad en {pm.elemento}: captura "
+                   f"{', '.join(pm.entradas)} sin restricción (el análisis no garantiza su "
+                   "setup/hold; si cambia de forma asíncrona, "
+                   + ("es la primera etapa de un sincronizador de dos: estima su MTBF)"
+                      if pm.sincronizador else "pon un sincronizador y estima su MTBF)"))
     pe = STA.periodo_exacto(red)
     quien = f" del reloj {ref}" if varios else ""
     if pe.vacio:

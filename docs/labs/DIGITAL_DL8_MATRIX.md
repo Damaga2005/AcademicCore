@@ -80,6 +80,10 @@ vacío).
 | 2026-12-04 (tercera tanda): mutaciones | comprobador de `distinguir`: 8 de 8 detectadas por la prueba exhaustiva; `con_desfase`, requisitos por entrada, incertidumbre de `sta` y MTBF por periodos: 11 de 11 |
 | 2026-12-04 (tercera tanda): lista de `digital.yml` y suite amplia del §5 (`-o addopts="" -n 4`) | 1775 passed, 4 xfailed (95 s); 2766 passed, 3 skipped, 4 xfailed, 0 fallan (237 s). El xfail nuevo es WUSTL-T-EX2C (discrepancia de la solución). Local; la suite completa del repositorio no se ejecutó |
 | 2026-12-04 (cuarta tanda): incertidumbre en el texto, el lienzo y la pestaña (`test_incertidumbre_en_el_texto`, `test_incertidumbre_en_el_lienzo`, `test_incertidumbre_del_lienzo_en_la_pestana`) | el texto con `incertidumbre U` da lo mismo que construir la red en el dominio con u; B → B (autolazo) no pierde holgura y A → B sí; periodo mínimo 3,5 a mano; 5 entradas de error; 40 lienzos con u al azar iguales a la red del dominio; en la pestaña, con clics reales, u = 2 cambia la holgura de setup de 18 a 16 y deja el hold en −1 ✘. Mutaciones: 5 de 5 detectadas. Búsqueda de un caso oficial de latches: nada usable (ver `DIGITAL_VALIDACION_OFICIAL.md` §5) |
+| 2026-12-04 (quinta tanda): retardo distinto en cada suceso (`test_retardo_distinto_en_cada_suceso_contra_el_motor_de_eventos`, `test_retardo_de_*`) | el motor de eventos (DL-5) admite `retardo_de` (opcional; sin él, la traza es idéntica, comprobado por digest): cada cambio de cada puerta, latch o biestable toma su propio retardo, sorteado en el rango [lo, hi] que ve el análisis, con relojes desplazados hasta u. 150 circuitos, 52 seguros según el análisis, 8 sorteos cada uno (416 simulaciones): todas coinciden con el modelo ideal; estirando el rango hasta hi + T/2, 24 fallan (la prueba distingue) |
+| 2026-12-04 (quinta tanda): puntos de metaestabilidad (`tests/test_dl8b_sta_metaestabilidad.py`) | `sta.puntos_de_metaestabilidad`: elementos que capturan una entrada sin restricción (y si son la primera etapa de un sincronizador de dos); contra un recorrido hacia atrás en 400 redes; casos a mano; aviso «⚠ Posible metaestabilidad» en el informe; motor de eventos: la entrada que cambia justo en el flanco da X en el elemento señalado (si el motor procesa antes el dato que el reloj: el X del motor depende del orden de la cola), la misma a mitad de periodo no, y si no llega a ningún biestable, ninguno ve X |
+| 2026-12-04 (quinta tanda): los mismos ejercicios oficiales por `sta` (`HH2E-3-33A-STA`, `HH2E-5-57B-STA`, `WUSTL-T-EX2B-STA`) | `periodo_exacto` da 430, 902 y 10,3 (este con incertidumbre 0,3), los de la solución. Son ejercicios ya catalogados, por otra entrada del motor; sin latches ni varias fases |
+| 2026-12-04 (quinta tanda): mutaciones | 8 de 8 detectadas tras añadir 3 pruebas (vivían: retardo por suceso en un biestable, «directa» con una entrada directa y otra por lógica); 1 equivalente (latch como primera etapa) quitado del código. Lista de `digital.yml`: 1790 passed, 4 xfailed |
 | 2026-12-04: CI de GitHub | **no disponible**: los jobs de `digital.yml` no arrancan («recent account payments have failed or your spending limit needs to be increased»; el de macOS, «The configuration 'macos-14-arm64-us-xl' is not supported»). Las 100 últimas ejecuciones del repositorio: 69 fallidas y 31 canceladas, ninguna con éxito |
 | 2026-12-04: lista de pruebas de `digital.yml` | faltaban `test_dl8b_sta.py`, `test_dl8b_sta_periodos.py` y `test_dl8b_latch_lienzo.py` (el pipeline, aunque arrancase, no las habría ejecutado); añadidas, y `test_dl_pipeline_lista.py` falla si un `tests/test_dl*.py` no está en la lista (comprobado: falla con la lista anterior) |
 
@@ -298,10 +302,12 @@ Tras las dos pruebas: 24 de 25 detectados, y el que queda es equivalente.
   con retardos de subida y bajada distintos y relojes desplazados (una muestra, no la
   demostración). Lo que sigue **fuera**: la **metaestabilidad** (el análisis da condiciones
   suficientes para que no la haya; si una holgura es negativa o el dato viene de otro
-  dominio no dice qué pasa: eso es el MTBF, un modelo estadístico); el jitter de ciclo a
-  ciclo mayor que u; retardos que varíen suceso a suceso de forma distinta a subida/bajada
-  (el motor de eventos solo tiene un retardo por tipo de flanco, así que esa variación más
-  fina no se ha simulado); y la cota es conservadora (los caminos falsos cuentan). La
+  dominio no dice qué pasa: eso es el MTBF, un modelo estadístico; desde la quinta tanda
+  `puntos_de_metaestabilidad` y el informe dicen **dónde** puede pasar —elementos que
+  capturan entradas sin restricción— y si hay un sincronizador de dos etapas); el jitter de ciclo a
+  ciclo mayor que u; retardos fuera del rango declarado (la variación
+  suceso a suceso **dentro** del rango sí se ha simulado desde la quinta tanda: 416
+  simulaciones, una muestra; el argumento de que vale siempre es el comentario de `sta`); y la cota es conservadora (los caminos falsos cuentan). La
   incertidumbre está en el dominio (`crear_red`) y, desde la cuarta tanda, también en el
   texto de la pestaña (`incertidumbre U`) y en el lienzo (campo «Lienzo: incertidumbre de
   reloj»). Sin caso oficial de latches ni de las E/S externas de `sta`: el único problema
@@ -323,7 +329,9 @@ Tras las dos pruebas: 24 de 25 detectados, y el que queda es equivalente.
   y una verificación **exhaustiva en un alcance finito** (todas las máquinas de 1 y 2
   estados con 0 o 1 bit de entrada y 1 de salida, todos los certificados candidatos; 8
   mutantes más, todos detectados). No es una prueba **mecanizada** (Coq, Lean…): fuera de
-  ese alcance la garantía es el argumento escrito. No es
+  ese alcance la garantía es el argumento escrito. (2026-12-04, quinta tanda: se intentó
+  instalar Lean en el contenedor para escribirla y el control de permisos del entorno lo
+  bloqueó; queda pendiente de que el usuario lo autorice.) No es
   una demostración del código de la búsqueda: si estuviera mal, `distinguir` fallaría con
   error en vez de dar una respuesta falsa. Además, el veredicto se contrasta con el
   refinamiento por particiones y con la enumeración completa hasta |a| + |b| − 1.

@@ -382,3 +382,130 @@ def test_incertidumbre_en_el_lienzo():
                 [p.holgura for p in b.setup_ventanas + b.hold_ventanas]
     with pytest.raises(ValidationError, match="incertidumbre"):
         Q.red_sta_de_esquema(dr, "16", "0", "0", "", "1", "", "-1")
+
+
+# -- retardo distinto en cada suceso ------------------------------------------------------------
+
+def _por_suceso(rng, rangos, fuera=Fr(0)):
+    """``retardo_de`` del motor: cada cambio programado toma un retardo sorteado en el rango
+    [lo, hi] de su elemento (en cuartos), independiente del de cualquier otro suceso. Con
+    ``fuera`` > 0, el rango se estira hasta hi + fuera (para ver que la prueba distingue)."""
+    def f(p, _nuevo, nominal):
+        r = rangos.get(p.id.removeprefix("c_"))
+        if r is None:
+            return nominal
+        lo, hi = r[0], r[1] + fuera
+        x = lo + (hi - lo) * Fr(rng.randint(0, 8), 8)
+        return Decimal(x.numerator) / Decimal(x.denominator)
+    return f
+
+
+def _simula_por_suceso(dv, T_, ciclos, retardo_de):
+    from academic_core.domain.digital.digital2.motor import Simulador
+    from academic_core.domain.digital.digital2.puente import desde_plano
+    els, wires = dv.datos_planos()
+    c, _ = desde_plano(els, wires)
+    return Simulador(c, retardo_de=retardo_de).ejecutar(2 * T_ + (ciclos + 1) * T_)
+
+
+def test_retardo_distinto_en_cada_suceso_contra_el_motor_de_eventos():
+    """Cada suceso de cada puerta, latch o biestable con su propio retardo, sorteado dentro
+    del rango que ve el análisis, y relojes desplazados hasta u: si el análisis con u da
+    holguras > 0, la simulación captura como el modelo ideal (8 sorteos por circuito)."""
+    from academic_core.application import digital_seq as Q
+    rng = random.Random(4110)
+    seguros = simulaciones = fuera_falla = 0
+    for _ in range(150):
+        T_ = rng.choice((10, 12, 16, 20, 30))
+        ciclos = 8
+        u = Fr(rng.randint(0, 4), 2)
+        dr, dv, seq, _desf = _lienzos(rng, T_, ciclos, u)
+        rangos = {k: tuple(Fr(x) for x in e["retardo"]) for k, e in dr.elements.items()
+                  if "retardo" in e}
+        inf = S.analizar(_con_u(Q.red_sta_de_esquema(dr, str(T_), "0", "0"), u))
+        if not (inf.converge and all(p.holgura > 0 for p in inf.setup + inf.hold)):
+            continue
+        ideal = _ideal_cierres(dr, seq, T_, ciclos)
+        if ideal is None:
+            continue
+        seguros += 1
+
+        def coincide(tr, T_=T_, ideal=ideal, seq=seq):
+            def leer(f, t):
+                x = t + Fr(T_, 2) - Fr(1, 100)
+                return tr.valor_en(f, Decimal(x.numerator) / x.denominator)
+            return all(leer(f, t) == str(v) for f in seq for t, v in ideal[f] if t >= 3 * T_)
+
+        for _k in range(8):
+            simulaciones += 1
+            tr = _simula_por_suceso(dv, T_, ciclos, _por_suceso(rng, rangos))
+            assert coincide(tr), (T_, u, rangos)
+        # fuera del rango declarado (hasta T/2 más) a veces falla: la prueba distingue
+        tr = _simula_por_suceso(dv, T_, ciclos, _por_suceso(rng, rangos, Fr(T_, 2)))
+        fuera_falla += not coincide(tr)
+    assert seguros > 40 and simulaciones > 320
+    assert fuera_falla >= 5, "salirse del rango no se nota: la prueba no discrimina"
+
+
+def test_retardo_de_invalido_es_error():
+    from academic_core.domain.digital.digital2.motor import Simulador
+    from academic_core.domain.digital.digital2.puente import desde_plano
+    dr, _dv, _seq, _d = _lienzos(random.Random(3), 10, 2, Fr(0))
+    els, wires = dr.datos_planos()
+    c, _ = desde_plano(els, wires)
+    for malo in (-1, Decimal(-1), 1.5, Decimal("NaN")):
+        with pytest.raises(ValidationError, match="retardo_de"):
+            Simulador(c, retardo_de=lambda p, n, d, malo=malo: malo).ejecutar(40)
+
+
+def test_retardo_de_se_aplica_suceso_a_suceso():
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
+    c = Circuito()
+    c.red("a", "0")
+    c.red("y")
+    c.estimulo(Estimulo("ea", "a", ((Decimal(10), "1"), (Decimal(20), "0"), (Decimal(30), "1"))))
+    c.puerta(Puerta("n", "NOT", ("a",), "y", Decimal(2), Decimal(2)))
+    base = Simulador(c).ejecutar(50)
+    assert Simulador(c, retardo_de=None).ejecutar(50).digest == base.digest
+    vistos = []
+    seq = iter([Decimal(1), Decimal(5), Decimal(3), Decimal(4)])
+
+    def f(p, nuevo, nominal):
+        assert nominal == Decimal(2)
+        d = next(seq)
+        vistos.append((p.id, nuevo, d))
+        return d
+
+    tr = Simulador(c, retardo_de=f).ejecutar(50)
+    # arranque (y = 1 tras 1), luego 10 → 0 a los 5, 20 → 1 a los 3, 30 → 0 a los 4
+    assert [d for _p, _n, d in vistos] == [1, 5, 3, 4]
+    assert tr.valor_en("y", Decimal(14)) == "1" and tr.valor_en("y", Decimal(15)) == "0"
+    assert tr.valor_en("y", Decimal(22)) == "0" and tr.valor_en("y", Decimal(23)) == "1"
+    assert tr.valor_en("y", Decimal(33)) == "1" and tr.valor_en("y", Decimal(34)) == "0"
+
+
+def test_retardo_de_en_un_biestable():
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
+    c = Circuito()
+    for r in ("d", "clk"):
+        c.red(r, "0")
+    c.red("q", "0")
+    c.estimulo(Estimulo("ed", "d", ((Decimal(5), "1"), (Decimal(25), "0"))))
+    c.estimulo(Estimulo("ec", "clk", ((Decimal(10), "1"), (Decimal(20), "0"),
+                                      (Decimal(30), "1"))))
+    c.puerta(Puerta("f", "DFF", ("d", "clk"), "q", Decimal(1), Decimal(1)))
+    seq = iter([Decimal(4), Decimal(2)])
+    tr = Simulador(c, retardo_de=lambda p, n, nom: next(seq)).ejecutar(40)
+    # subida en 10 captura 1 (retardo 4: Q = 1 en 14); subida en 30 captura 0 (retardo 2)
+    assert tr.valor_en("q", Decimal(13)) == "0" and tr.valor_en("q", Decimal(14)) == "1"
+    assert tr.valor_en("q", Decimal(31)) == "1" and tr.valor_en("q", Decimal(32)) == "0"
