@@ -523,3 +523,42 @@ def test_incertidumbre_del_lienzo_en_la_pestana(qtbot):
     _escribir(qtbot, campo, "-1")
     qtbot.mouseClick(boton, L)
     assert vista.bloq_txt.toPlainText().startswith("✘")
+
+
+def test_resolucion_continua_y_metaestabilidad_del_lienzo_en_la_pestana(qtbot):
+    """Bloque «Sincronizador: resolución en tiempo continuo» y campo «Lienzo:
+    metaestabilidad» (2026-12-04, séptima tanda)."""
+    from PySide6.QtWidgets import QPushButton
+
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    a = d.add_input(0, 40)
+    clk = d.add_input(0, 0)
+    f1, f2 = d.add_gate("DFF", 100, 0), d.add_gate("DFF", 200, 0)
+    for f in (f1, f2):
+        d.connect(clk, f, 1)
+    d.connect(a, f1, 0)
+    d.connect(f1, f2, 0)
+    vista = V.DigitalSeqView(diseno=lambda: d)
+    qtbot.addWidget(vista)
+    vista.show()
+    qtbot.waitExposed(vista)
+    boton = next(b for b in vista.findChildren(QPushButton)
+                 if b.text() == "Sincronizador: resolución en tiempo continuo")
+    _escribir(qtbot, vista.sinc["cambios"], "30")
+    _escribir(qtbot, vista.sinc_c["ruido"], "0.01")
+    qtbot.mouseClick(boton, L)
+    texto = vista.bloq_txt.toPlainText()
+    assert "Flanco 3: Δ = 0, metaestable" in texto and "P(resuelve al nuevo) = 0.5000" in texto
+    _escribir(qtbot, vista.sinc_c["tau"], "-1")
+    qtbot.mouseClick(boton, L)
+    assert vista.bloq_txt.toPlainText().startswith("✘")
+    campo = vista.temp_lienzo["metaestabilidad"]
+    assert campo.accessibleName() == "Lienzo: metaestabilidad"
+    b_l = next(b for b in vista.findChildren(QPushButton)
+               if b.text() == "Temporización del circuito del lienzo")
+    qtbot.mouseClick(b_l, L)
+    assert "P(un cambio" not in vista.bloq_txt.toPlainText()
+    _escribir(qtbot, campo, "tau=2 t0=1 intervalo=100")
+    qtbot.mouseClick(b_l, L)
+    assert "P(un cambio no se resuelve a tiempo)" in vista.bloq_txt.toPlainText()

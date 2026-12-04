@@ -650,6 +650,20 @@ class DigitalSeqView(QWidget):
             self.sinc["flancos"].text(), self.sinc["etapas"].text(),
             self.sinc["ts"].text(), self.sinc["th"].text())))
         f.addRow("", b_sinc)
+        self.sinc_c = {k: QLineEdit(v) for k, v in (("tcq", "1"), ("tau", "0.5"), ("t0", "1"),
+                                                    ("ruido", ""))}
+        self.sinc_c["ruido"].setPlaceholderText("vacío = sin ruido; σ en unidades de tiempo")
+        nombres_c = {"tcq": "Continuo: tcq de la 1.ª etapa", "tau": "Continuo: τ",
+                     "t0": "Continuo: ventana T0", "ruido": "Continuo: ruido σ"}
+        for k, e in self.sinc_c.items():
+            e.setAccessibleName(nombres_c[k])
+            f.addRow(nombres_c[k], e)
+        b_cont = QPushButton("Sincronizador: resolución en tiempo continuo")
+        b_cont.clicked.connect(lambda: self._salida_bloque(lambda: Q.sincronizador_continuo(
+            self.sinc["inicial"].text(), self.sinc["cambios"].text(), self.sinc["periodo"].text(),
+            self.sinc["flancos"].text(), self.sinc_c["tcq"].text(), self.sinc["ts"].text(),
+            self.sinc_c["tau"].text(), self.sinc_c["t0"].text(), self.sinc_c["ruido"].text())))
+        f.addRow("", b_cont)
         self.temp_red = QPlainTextEdit(Q._EJEMPLO_TEMPORIZACION)
         self.temp_red.setAccessibleName("Temporización: red")
         self.temp_red.setFixedHeight(150)
@@ -673,7 +687,8 @@ class DigitalSeqView(QWidget):
         self.temp_lienzo = {k: QLineEdit(v) for k, v in (("periodo", "20"), ("ts", "1"),
                                                          ("th", "0"), ("fases", ""),
                                                          ("retardo", "1"), ("externas", ""),
-                                                         ("incertidumbre", ""))}
+                                                         ("incertidumbre", ""),
+                                                         ("metaestabilidad", ""))}
         self.temp_lienzo["fases"].setPlaceholderText("RELOJ=subida/bajada[@periodo]; vacío = "
                                                      "sube en 0, baja en T/2")
         self.temp_lienzo["externas"].setPlaceholderText(
@@ -682,7 +697,10 @@ class DigitalSeqView(QWidget):
                      "th": "Lienzo: t_hold de los biestables", "fases": "Lienzo: fases",
                      "retardo": "Lienzo: retardo sin dato propio",
                      "externas": "Lienzo: entradas y salidas externas",
-                     "incertidumbre": "Lienzo: incertidumbre de reloj"}
+                     "incertidumbre": "Lienzo: incertidumbre de reloj",
+                     "metaestabilidad": "Lienzo: metaestabilidad"}
+        self.temp_lienzo["metaestabilidad"].setPlaceholderText(
+            "tau=.. t0=.. intervalo=..; vacío = sin MTBF de los sincronizadores")
         self.temp_lienzo["incertidumbre"].setPlaceholderText("vacío = 0 (sin desfase entre "
                                                              "relojes)")
         for k, e in self.temp_lienzo.items():
@@ -858,7 +876,7 @@ class DigitalSeqView(QWidget):
         self._salida_bloque(lambda: Q.temporizacion_lienzo(
             self._diseno(), c["periodo"].text(), c["ts"].text(), c["th"].text(),
             c["fases"].text(), c["retardo"].text(), c["externas"].text(),
-            c["incertidumbre"].text()))
+            c["incertidumbre"].text(), c["metaestabilidad"].text()))
 
     def _salida_bloque(self, fn) -> None:
         try:

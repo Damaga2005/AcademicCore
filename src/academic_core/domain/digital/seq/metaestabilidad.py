@@ -58,13 +58,31 @@ class MTBF:
         return self.mtbf_s / Decimal(365 * 24 * 3600)
 
 
-def mtbf(t_resolucion, tau, t_w, f_clk, f_dato) -> MTBF:
+def _tau(tau, pendiente, tr: Decimal) -> Decimal | None:
+    """τ, o 1/``pendiente`` (la constante «T» de algunas hojas de datos, en 1/s: la pendiente
+    de ln MTBF frente al tiempo de espera). Exactamente uno de los dos, salvo con t_r = 0, en
+    que τ no interviene y puede faltar."""
+    if tau is not None and pendiente is not None:
+        raise _bad("da τ o la pendiente 1/τ, no los dos")
+    if tau is None and pendiente is None:
+        if tr == 0:
+            return None
+        raise _bad("falta τ (o la pendiente 1/τ)")
+    if tau is not None:
+        return _d(tau, "τ")
+    with localcontext() as ctx:
+        ctx.prec = 28
+        return 1 / _d(pendiente, "pendiente 1/τ")
+
+
+def mtbf(t_resolucion, tau, t_w, f_clk, f_dato, *, pendiente=None) -> MTBF:
     tr = _d(t_resolucion, "t_r", positivo=False)
-    tau, t_w = _d(tau, "τ"), _d(t_w, "T_w")
+    tau = _tau(tau, pendiente, tr)
+    t_w = _d(t_w, "T_w")
     f_clk, f_dato = _d(f_clk, "f_clk"), _d(f_dato, "f_dato")
     with localcontext() as ctx:
         ctx.prec = 28
-        x = tr / tau
+        x = Decimal(0) if tau is None else tr / tau
         if x > 10_000:
             raise _bad("t_r/τ > 10 000: el MTBF no cabe en ningún número útil")
         tasa = t_w * f_clk * f_dato
@@ -142,8 +160,36 @@ def resolucion_sincronizador(etapas: int, f_clk, tpd, t_setup) -> Decimal:
     return (etapas - 1) * holgura
 
 
-def mtbf_sincronizador(etapas: int, f_clk, f_dato, tpd, t_setup, tau, t_w) -> MTBF:
-    return mtbf(resolucion_sincronizador(etapas, f_clk, tpd, t_setup), tau, t_w, f_clk, f_dato)
+def mtbf_sincronizador(etapas: int, f_clk, f_dato, tpd, t_setup, tau, t_w, *,
+                       pendiente=None) -> MTBF:
+    return mtbf(resolucion_sincronizador(etapas, f_clk, tpd, t_setup), tau, t_w, f_clk, f_dato,
+                pendiente=pendiente)
+
+
+@dataclass(frozen=True)
+class Ajuste:
+    pendiente: Decimal     # 1/τ, en 1/s
+    tau: Decimal
+    t_w: Decimal           # ventana (la «T0» de la hoja de datos), en s
+
+
+def ajustar_mtbf(t1, mtbf1, t2, mtbf2, f_clk, f_dato) -> Ajuste:
+    """Constantes τ y T_w del modelo de :func:`mtbf` a partir de **dos medidas** (tiempo de
+    espera t_i, MTBF_i) con las mismas frecuencias, como se caracteriza un biestable real:
+    1/τ = (ln MTBF₂ − ln MTBF₁)/(t₂ − t₁) y T_w = e^(t₂/τ)/(MTBF₂·f_clk·f_dato)."""
+    a, b = _d(t1, "t₁", False), _d(t2, "t₂", False)
+    m1, m2 = _d(mtbf1, "MTBF₁"), _d(mtbf2, "MTBF₂")
+    f_clk, f_dato = _d(f_clk, "f_clk"), _d(f_dato, "f_dato")
+    if a == b:
+        raise _bad("las dos medidas tienen que ser a tiempos distintos")
+    with localcontext() as ctx:
+        ctx.prec = 28
+        k = (m2.ln() - m1.ln()) / (b - a)
+        if k <= 0:
+            raise _bad("el MTBF tiene que crecer con el tiempo de espera")
+        if k * b > 10_000:
+            raise _bad("t₂/τ > 10 000: fuera de rango")
+        return Ajuste(k, 1 / k, (k * b).exp() / (m2 * f_clk * f_dato))
 
 
 def etapas_necesarias(objetivo_s, f_clk, f_dato, tpd, t_setup, tau, t_w, maximo: int = 8
@@ -356,6 +402,68 @@ def probabilidad_sin_resolver(t, tau, t0, periodo) -> Decimal:
         if x > 10_000:
             return Decimal(0)
         return t0 / tc * (-x).exp()
+
+
+_PI = Decimal("3.14159265358979323846264338327950288419716939937510582097494")
+
+
+def _erfc(z: Decimal) -> Decimal:
+    """erfc en ``Decimal`` (60 cifras): serie de Taylor de erf para |z| < 3 y fracción
+    continua de erfc para z ≥ 3 (erfc(−z) = 2 − erfc(z))."""
+    with localcontext() as ctx:
+        ctx.prec = 60
+        if z < 0:
+            return 2 - _erfc(-z)
+        if z < 3:
+            term, suma, n, z2 = z, z, 0, z * z
+            while True:
+                n += 1
+                term *= -z2 / n
+                paso = term / (2 * n + 1)
+                suma += paso
+                if abs(paso) < Decimal("1e-45"):
+                    break
+            return 1 - 2 / _PI.sqrt() * suma
+        if z > 100:
+            return Decimal(0)
+        # erfc(z) = e^(−z²)/√π · 1/(z + (1/2)/(z + 1/(z + (3/2)/(z + …))))
+        f = z
+        for k in range(400, 0, -1):
+            f = z + Decimal(k) / 2 / f
+        return (-z * z).exp() / _PI.sqrt() / f
+
+
+def _phi(x: Decimal) -> Decimal:
+    """Función de distribución de la normal estándar."""
+    with localcontext() as ctx:
+        ctx.prec = 60
+        return _erfc(-x / Decimal(2).sqrt()) / 2
+
+
+@dataclass(frozen=True)
+class ResolucionConRuido:
+    p_nuevo: Decimal          # probabilidad de resolver al valor nuevo
+    p_sin_resolver: Decimal   # probabilidad de seguir sin resolver ``t`` después del flanco
+
+
+def resolucion_con_ruido(delta, tau, t0, sigma, t=0) -> ResolucionConRuido:
+    """:func:`resolucion` con **ruido**: el instante efectivo del cambio es Δ + n, con n
+    normal de media 0 y desviación ``sigma`` (el ruido de tensión del biestable referido a
+    tiempo). Entonces P(nuevo) = Φ(−Δ/σ) y P(t_res > t) = Φ((a − Δ)/σ) − Φ((−a − Δ)/σ) con
+    a = (T0/2)·e^(−t/τ). Con Δ = 0 ya no se queda metaestable para siempre: resuelve a cada
+    lado con probabilidad 1/2. Promediado en Δ uniforme sobre un intervalo que contenga la
+    ventana con holgura de varios σ, P(t_res > t) es la misma que sin ruido (el ruido mueve
+    los Δ, no cambia su medida): el MTBF no cambia. En ``Decimal`` (erfc propia, 60 cifras;
+    el resultado se redondea a 28)."""
+    d, tau, t0 = _ds(delta, "Δ"), _d(tau, "τ"), _d(t0, "T0")
+    sg, t = _d(sigma, "σ"), _d(t, "t", False)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        x = t / tau
+        a = t0 / 2 * (-x).exp() if x <= 10_000 else Decimal(0)
+        pn = _phi(-d / sg)
+        ps = max(Decimal(0), _phi((a - d) / sg) - _phi((-a - d) / sg))
+    return ResolucionConRuido(+pn, +ps)
 
 
 @dataclass(frozen=True)

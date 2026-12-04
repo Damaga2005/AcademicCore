@@ -432,7 +432,8 @@ COFACTORES = [
                      "Python); la conclusión «G es universal» sigue siendo cierta"))),
 ]
 #: Casos en los que el motor no coincide con la respuesta oficial (catálogo: «discrepa»).
-DISCREPAN = {"W17-P10-C", "OAK5736-HW1-P5-S6", "HH2E-5-57C-HOLD", "WUSTL-T-EX2C"}
+DISCREPAN = {"W17-P10-C", "OAK5736-HW1-P5-S6", "HH2E-5-57C-HOLD", "WUSTL-T-EX2C",
+             "TI-SDYA006-EQ16"}
 
 
 @pytest.mark.parametrize("cid,entrada,names,fijas,official", COFACTORES,

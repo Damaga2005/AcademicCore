@@ -22,7 +22,7 @@ import json
 import math
 import re
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from academic_core.domain.digital.seq import asincrono as A
@@ -739,6 +739,43 @@ def metaestabilidad(etapas: int, f_clk: str, f_dato: str, tpd: str, t_setup: str
     return "\n".join(lin)
 
 
+def sincronizador_continuo(inicial: str, cambios: str, periodo: str, flancos: str, tcq: str,
+                           t_setup: str, tau: str, t0: str, ruido: str = "") -> str:
+    """Sincronizador de dos etapas con el modelo **continuo** de resolución
+    (``META.sincronizador_continuo``; con ``ruido`` = σ, también ``resolucion_con_ruido``)."""
+    try:
+        ini, nf = int(inicial.strip()), int(flancos.strip())
+    except ValueError:
+        raise _bad("valor inicial y flancos: números enteros") from None
+    cs = [c for c in cambios.replace(",", " ").split() if c]
+    r = META.sincronizador_continuo(ini, cs, periodo, nf, tcq, t_setup, tau, t0)
+    disp = Decimal(periodo) - Decimal(tcq) - Decimal(t_setup)
+    lin = [(f"Flancos en {', '.join(str(x) for x in r.tiempos)}; la 2.ª etapa necesita la 1.ª "
+            f"resuelta en T − tcq − ts = {disp}"),
+           ("Modelo propio, sin caso oficial: t_res = τ·ln(T0/(2|Δ|)) si |Δ| < T0/2 (Δ = cambio − "
+            "flanco); resuelve al valor nuevo si Δ < 0 y al viejo si Δ > 0.")]
+    for k, res in enumerate(r.resoluciones):
+        if res is None:
+            continue
+        tr = "nunca (Δ = 0)" if res.t_resolucion is None else f"{res.t_resolucion:.6g}"
+        lin.append(f"  Flanco {k + 1}: Δ = {res.delta}, "
+                   + (f"metaestable, t_res = {tr}, resuelve a "
+                      f"{'—' if res.valor is None else res.valor}"
+                      + (" ✘ no llega a tiempo" if k in r.fallos else " ✔ a tiempo")
+                      if res.metaestable else "fuera de la ventana"))
+        if ruido.strip():
+            rr = META.resolucion_con_ruido(res.delta, tau, t0, ruido, disp)
+            lin.append(f"    con ruido σ = {ruido}: P(resuelve al nuevo) = {rr.p_nuevo:.4f}, "
+                       f"P(sin resolver a tiempo) = {rr.p_sin_resolver:.4E}")
+    lin.append(f"1.ª etapa tras cada flanco: {r.primera}")
+    lin.append(f"2.ª etapa (salida) tras cada flanco: {r.salida}"
+               + ("  (X: muestreó la 1.ª sin resolver)" if r.fallos else ""))
+    lin.append(f"Probabilidad por cambio uniforme en el periodo de no resolverse a tiempo: "
+               f"(T0/T)·e^(−(T − tcq − ts)/τ) = "
+               f"{META.probabilidad_sin_resolver(disp, tau, t0, periodo):.4E}")
+    return "\n".join(lin)
+
+
 def sincronizador(inicial: str, cambios: str, periodo: str, flancos: str, etapas: str,
                   t_setup: str, t_hold: str) -> str:
     """Salidas posibles de un sincronizador (``META.sincronizador_posibles``) en texto.
@@ -882,6 +919,8 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
             continue
         if low.startswith("salidas:"):
             continue                       # las salidas no se analizan con fases
+        if low.split()[0] == "metaestabilidad":
+            continue                       # la lee _meta_de_texto
         if low.replace("=", " ").split()[0] == "incertidumbre":
             pal = lin.replace("=", " ").split()
             if len(pal) != 2:
@@ -938,7 +977,63 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
     return STA.crear_red(rel, els, ent, cons, incertidumbre=incert or 0)
 
 
-def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
+def _meta_de_texto(texto: str) -> dict | None:
+    """Línea opcional ``metaestabilidad tau=.. t0=.. intervalo=..`` (en las unidades de la
+    red): constantes del biestable y tiempo medio entre cambios de las entradas asíncronas."""
+    meta = None
+    for n, bruta in enumerate(texto.splitlines(), 1):
+        lin = bruta.split("#", 1)[0].strip()
+        if not lin or lin.lower().split()[0] != "metaestabilidad":
+            continue
+        if meta is not None:
+            raise _bad(f"línea {n}: la metaestabilidad aparece dos veces")
+        meta = _meta_de_claves(lin.split()[1:], f"línea {n}: ")
+    return meta
+
+
+def _meta_de_claves(pares, donde: str = "") -> dict:
+    vals = {}
+    for kv in pares:
+        if "=" not in kv:
+            raise _bad(f"{donde}«{kv}» tiene que ser clave=valor")
+        k, v = kv.split("=", 1)
+        vals[k.strip().lower()] = v.strip()
+    if set(vals) != {"tau", "t0", "intervalo"}:
+        raise _bad(f"{donde}la metaestabilidad es «metaestabilidad tau=.. t0=.. intervalo=..»")
+    return vals
+
+
+def _dec(x: Fraction) -> Decimal:
+    with localcontext() as ctx:
+        ctx.prec = 28
+        return Decimal(x.numerator) / Decimal(x.denominator)
+
+
+def _lineas_sincronizador(red: STA.RedSTA, pm, escala: Fraction, meta: dict | None) -> list:
+    """Tiempo de resolución disponible y, con constantes, probabilidad y MTBF."""
+    t = STA.texto
+    tr = STA.resolucion_disponible(red, pm.elemento, escala)
+    if tr is None:
+        return []
+    e = red.elementos[pm.elemento]
+    T = red.relojes[e.reloj].periodo * escala
+    lin = [f"  {pm.elemento}: tiempo de resolución disponible t_r = T − tpd − ts de la 2.ª etapa"
+           + (" − u" if red.incertidumbre else "") + f" = {t(tr)}"]
+    if meta is None:
+        return lin
+    try:
+        Td = _dec(T)
+        p = META.probabilidad_sin_resolver(_dec(tr), meta["tau"], meta["t0"], Td)
+        m = META.mtbf_periodos(Td, meta["tau"], meta["t0"], meta["intervalo"], _dec(tr))
+    except ValidationError as exc:
+        return lin + [f"  {pm.elemento}: sin estimación ({re.sub(r'^[A-Z_]+: ', '', exc.message)})"]
+    lin.append(f"  {pm.elemento}: con τ = {meta['tau']}, T0 = {meta['t0']} y un cambio cada "
+               f"{meta['intervalo']}: P(un cambio no se resuelve a tiempo) = (T0/T)·e^(−t_r/τ) "
+               f"= {p:.4E}; MTBF = {m.mtbf_s:.4E} (unidades de la red; modelo estadístico)")
+    return lin
+
+
+def _informe_sta(red: STA.RedSTA, periodo: str = "", meta: dict | None = None) -> str:
     t = STA.texto
     escala = Fraction(1)
     if periodo.strip():
@@ -1009,6 +1104,10 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
                    "setup/hold; si cambia de forma asíncrona, "
                    + ("es la primera etapa de un sincronizador de dos: estima su MTBF)"
                       if pm.sincronizador else "pon un sincronizador y estima su MTBF)"))
+        lin += _lineas_sincronizador(red, pm, escala, meta)
+    if meta is not None and not any(pm.sincronizador for pm in STA.puntos_de_metaestabilidad(red)):
+        lin.append("Metaestabilidad: no hay ningún sincronizador de dos etapas al que aplicar "
+                   "τ y T0 (sin tiempo de resolución no se estima el MTBF).")
     pe = STA.periodo_exacto(red)
     quien = f" del reloj {ref}" if varios else ""
     if pe.vacio:
@@ -1205,13 +1304,17 @@ def _externas_de_texto(texto: str) -> dict:
 
 
 def temporizacion_lienzo(diseno, periodo: str, t_setup: str, t_hold: str, fases: str = "",
-                         retardo: str = "1", externas: str = "", incertidumbre: str = "") -> str:
-    """Análisis con fases (``seq.sta``) del esquema del lienzo (:func:`red_sta_de_esquema`)."""
+                         retardo: str = "1", externas: str = "", incertidumbre: str = "",
+                         metaestabilidad: str = "") -> str:
+    """Análisis con fases (``seq.sta``) del esquema del lienzo (:func:`red_sta_de_esquema`).
+    ``metaestabilidad``: «tau=.. t0=.. intervalo=..» (vacío: sin estimación del MTBF)."""
     red = red_sta_de_esquema(diseno, periodo, t_setup, t_hold, fases, retardo, externas,
                              incertidumbre)
+    meta = _meta_de_claves(metaestabilidad.replace(",", " ").split()) \
+        if metaestabilidad.strip() else None
     return ("Red leída del lienzo: " + ", ".join(
         f"{e.nombre} ({e.tipo})" for e in red.elementos.values()) + "\n"
-        + _informe_sta(red))
+        + _informe_sta(red, meta=meta))
 
 
 def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
@@ -1222,7 +1325,7 @@ def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
     if _es_sta(texto):
         if tcd_de.strip():
             raise _bad("el tcd mínimo solo está para la red de un reloj (reg/comb)")
-        return _informe_sta(red_sta_de_texto(texto), periodo)
+        return _informe_sta(red_sta_de_texto(texto), periodo, _meta_de_texto(texto))
     red = red_de_texto(texto)
     inf = T.analizar(red)
     per = None

@@ -1031,6 +1031,61 @@ def c_wustl_ex3c():
     return D("67e-9"), MT.periodo_para_mtbf(10_000, *_WUSTL_EX3, paso="1e-9", unidad="años")
 
 
+# --- Texas Instruments, SDYA006 «Metastable Response in 5-V Logic Circuits» (1997) ----------
+#
+# Nota de aplicación con **medidas de biestables reales** (MTBF frente al tiempo de espera tx,
+# figura 8) y ejemplos resueltos. Unidades: se transcriben en segundos y hercios (potencias de
+# diez); la constante «T» de TI es la pendiente 1/τ (en 1/ns: × 10⁹ en 1/s).
+
+
+def c_ti_eq2():
+    # ec. (1)–(2): MTBF = 1/(fin·fclk·td) con fclk = 1 MHz, fin = 1 kHz, td = 30 ps → 33,3 s.
+    # La ec. (1) no tiene tiempo de espera (t_r = 0, sin τ). La ec. (2) escribe «1 Hz» en el
+    # denominador; con fin = 1 kHz del enunciado sale su 33,3 s (errata tipográfica).
+    m = MT.mtbf(0, None, D("30e-12"), D("1e6"), D("1e3")).mtbf_s
+    return D("33.3"), D(f"{m:.3g}")
+
+
+def _ti_als():
+    # ec. (9): lecturas de la recta 74ALS de la figura 8 (fclk = 1 MHz, fin = 500 kHz):
+    # MTBF 10⁻² s a 10,5 ns y 10² s a 19,5 ns
+    return MT.ajustar_mtbf(D("10.5e-9"), D("1e-2"), D("19.5e-9"), D("1e2"), D("1e6"),
+                           D("500e3"))
+
+
+def c_ti_eq9():
+    # T = 1,02/ns (tres cifras)
+    return D("1.02e9"), D(f"{_ti_als().pendiente:.3g}")
+
+
+def c_ti_eq11():
+    # To = 8,7·10⁻⁶ s (ec. 11 y tabla 1). TI calcula To con T ya redondeado a 1,02/ns; con
+    # T exacto el motor da 9,28·10⁻⁶. Tolerancia relativa 11 %: el redondeo de T a tres cifras
+    # (± 0,005/ns) mueve e^(T·19,5 ns) hasta un factor e^(0,005·19,5) = 1,102, y el de To a dos
+    # cifras otro 0,6 %.
+    t_w = _ti_als().t_w
+    return True, abs(t_w / D("8.7e-6") - 1) <= D("0.11")
+
+
+#: ec. (14)–(16): sincronizador de interrupciones; las cuentas usan fclk = 25 MHz y tsu = 15 ns
+#: (la lista de datos dice 10 MHz y 25 ns, pero la ec. (15) y los dos resultados usan 25 MHz y
+#: 15 ns: se transcribe la ec. (15)); fin = 10 kHz; tx = 1/fclk − tsu, sin tpd (tpd = 0, el
+#: convenio de TI, como el de Harris & Harris); dos etapas: espera de un periodo.
+_TI_SINC = (2, D("25e6"), D("10e3"), 0, D("15e-9"), None)
+
+
+def c_ti_eq16():
+    # SN74ALS74: T = 1,0/ns, To = 8,8·10⁻⁶ s (así en la ec. 16; la tabla da 8,7) → 3273 s
+    m = MT.mtbf_sincronizador(*_TI_SINC, D("8.8e-6"), pendiente=D("1.0e9")).mtbf_s
+    return D(3273), D(f"{m:.4g}")
+
+
+def c_ti_as74():
+    # SN74AS74 (tabla 1: T = 4,0/ns, To = 1,4·10³ s), los mismos datos → 2,4·10²¹ años
+    m = MT.mtbf_sincronizador(*_TI_SINC, D("1.4e3"), pendiente=D("4.0e9")).mtbf_anios
+    return D("2.4e21"), D(f"{m:.2g}")
+
+
 # --- los mismos ejercicios por el análisis con fases (``seq.sta``, ``periodo_exacto``) --------
 #
 # No son ejercicios nuevos: la misma figura, transcrita con los constructores de ``sta`` (un
@@ -1098,7 +1153,10 @@ DL8_DISCREPAN = {"HH2E-5-57C-HOLD": (
     "WUSTL-T-EX2C": (
     "discrepa: la solución dice «Input B has a maximum delay path of 5 ns, so it must be stable "
     "by 3+2=5 ns before the clock rises»; con un camino de 5 ns y setup 2 el motor da 7 (5 + 2); "
-    "el 3 + 2 de la solución parece el camino de B por el bloque de abajo (3 ns)")}
+    "el 3 + 2 de la solución parece el camino de B por el bloque de abajo (3 ns)"),
+    "TI-SDYA006-EQ16": (
+    "discrepa: con los datos de la propia ec. (16), e^(1,0·25)/(25 MHz·10 kHz·8,8·10⁻⁶) = "
+    "32 729 s (unas 9 h); la nota da 3273 s ≈ 54 min, diez veces menos")}
 
 
 CASOS = {
@@ -1140,6 +1198,8 @@ CASOS = {
     "HH2E-3-33A-STA": c_hh2e_3_33a_sta, "HH2E-5-57B-STA": c_hh2e_5_57b_sta,
     "WUSTL-T-EX2B-STA": c_wustl_ex2b_sta, "WUSTL-T-EX1-STA": c_wustl_ex1_sta,
     "HH2E-5-57C-TC-STA": c_hh2e_5_57c_tc_sta,
+    "TI-SDYA006-EQ2": c_ti_eq2, "TI-SDYA006-EQ9": c_ti_eq9, "TI-SDYA006-EQ11": c_ti_eq11,
+    "TI-SDYA006-EQ16": c_ti_eq16, "TI-SDYA006-AS74": c_ti_as74,
 }
 CASOS.update({cid: (lambda p=p, w=w, o=o: _gt_cuadrado(p, w, o)) for cid, p, w, o in _GT_CUADRADO})
 CASOS.update({cid: (lambda s_=s_, c=c, o=o: _gt_sistema(s_, c, o))

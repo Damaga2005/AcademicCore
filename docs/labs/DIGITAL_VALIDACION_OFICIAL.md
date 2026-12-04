@@ -347,6 +347,20 @@ significativas y el valor del motor se redondea a dos.
 | `ddca2e_solutions_odd.pdf` | `b7786fc4f61969c1156e0d5449e013cff19d66b4160389d07eadc52e6d36f5ef` |
 | `DDCArv_solutions_odd.pdf` | `861d492bac16b89c6f7f84bbf2b714609d15abf51054ea144b8ba15d15319df5` |
 
+Séptima tanda de DL-8b (2026-12-04): nota de aplicación **SDYA006** de Texas Instruments,
+«Metastable Response in 5-V Logic Circuits» (febrero de 1997), <https://www.ti.com/lit/pdf/sdya006>
+(sin licencia abierta: no se archiva), SHA-256
+`1939be54b3a74938466bbbc28cd68202ae9d21fddceb26b4e7ed5d9178c76a0c`. Trae **medidas de
+biestables reales** de diez familias lógicas (fig. 8: MTBF frente al tiempo de espera tx con
+fclk = 1 MHz y fin = 500 kHz; tabla 1: las constantes ajustadas) y ejemplos resueltos: el MTBF
+sin espera (ec. 2), el ajuste de T y To de la familia ALS (ec. 9 y 11) y un sincronizador con
+SN74ALS74 y SN74AS74 (ec. 16). Erratas de la propia nota: la ec. (2) escribe «1 Hz» por 1 kHz;
+la lista de datos del sincronizador dice 10 MHz y 25 ns y la ec. (15) usa 25 MHz y 15 ns (se
+transcribe la ec. 15, con la que salen los resultados); la ec. (16) da 3273 s y sus propios
+datos dan 32 729 s (caso TI-SDYA006-EQ16, «discrepa»). Las fórmulas de la nota son las del
+MTBF; **no** miden el tiempo de resolución frente al instante del cambio del dato, así que
+no validan el modelo continuo de `sincronizador_continuo` (ver DL8-20 en la matriz).
+
 Duodécima vuelta (2026-12-04): transparencias «Timing» de **Washington University in St.
 Louis, CSE 260M** (otoño de 2013; autor en los metadatos del PDF: «Roger»), en
 <https://www.cse.wustl.edu/~roger/260M.f13/CSE260M-Timing> (sin licencia abierta: no se
@@ -382,11 +396,11 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 417 |
-| Con soporte y coinciden | 413 |
-| Con soporte y discrepan | 4 |
+| En el alcance | 422 |
+| Con soporte y coinciden | 417 |
+| Con soporte y discrepan | 5 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 36 grupos |
+| Excluidos (§4) | 37 grupos |
 
 Corrección del 2026-12-03: hasta ahora el recuento decía 25 grupos excluidos y la tabla de §4
 tenía 29 filas (no se contaban); la prueba de sincronía las cuenta desde entonces.
@@ -400,7 +414,10 @@ requisito de una entrada, cambio de una salida y MTBF): 7 coinciden y 1 discrepa
 fases (`sta.periodo_exacto`, el último con incertidumbre de reloj 0,3). **Coinciden.** Son los
 mismos ejercicios por otra entrada del motor, no ejercicios nuevos, y no tienen latches ni
 varias fases. En la sexta, 2 filas `-STA` más con el periodo solo por el lado del setup
-(`periodo_exacto(..., solo_setup=True)`): WUSTL-T-EX1 y HH2E-5-57C-TC. **Coinciden.**
+(`periodo_exacto(..., solo_setup=True)`): WUSTL-T-EX1 y HH2E-5-57C-TC. **Coinciden.** En la
+séptima tanda entran 5 de la nota de aplicación SDYA006 de Texas Instruments (MTBF, ajuste de
+τ y T0 a medidas reales, dos sincronizadores): 4 coinciden y 1 discrepa (TI-SDYA006-EQ16, un
+factor 10 en la propia nota); 1 grupo excluido más.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -895,6 +912,11 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `WUSTL-T-EX2B-STA` | ídem WUSTL-T-EX2B, por otra entrada | la misma figura con `sta` e incertidumbre de reloj 0,3 → `periodo_exacto` | 10,3 ns | 10,3 | DL-8b temporización con fases | coincide |
 | `WUSTL-T-EX1-STA` | ídem WUSTL-T-EX1, por otra entrada | la misma figura con `sta`, incertidumbre 0,5 → `periodo_exacto(..., solo_setup=True)` | 6,5 ns | 6,5 | DL-8b temporización con fases | coincide |
 | `HH2E-5-57C-TC-STA` | ídem HH2E-5-57C-TC, por otra entrada | el mismo camino con `sta`, incertidumbre 3000 ps → `periodo_exacto(..., solo_setup=True)` | Tc = 3,902 ns | 3902 ps | DL-8b temporización con fases | coincide |
+| `TI-SDYA006-EQ2` | Texas Instruments, SDYA006 «Metastable Response in 5-V Logic Circuits» (feb. 1997), ec. (1)–(2) | fclk = 1 MHz, fin = 1 kHz, td = 30 ps, sin tiempo de espera → `metaestabilidad.mtbf` (t_r = 0, sin τ) | 33,3 s (la ec. escribe «1 Hz»: errata; el resultado es el de 1 kHz) | 33,3 s | DL-8b temporización y metaestabilidad | coincide |
+| `TI-SDYA006-EQ9` | ídem, ec. (8)–(9) | lecturas de la recta 74ALS de la fig. 8 (medidas, fclk 1 MHz, fin 500 kHz): 10⁻² s a 10,5 ns y 10² s a 19,5 ns → `metaestabilidad.ajustar_mtbf` (pendiente) | T = 1,02/ns | 1,02/ns (1,0234 sin redondear) | DL-8b temporización y metaestabilidad | coincide |
+| `TI-SDYA006-EQ11` | ídem, ec. (10)–(11) y tabla 1 | las mismas lecturas → `ajustar_mtbf` (T0) | To = 8,7 × 10⁻⁶ s (tolerancia relativa 11 %: TI redondea T a 1,02 antes, lo que mueve To hasta un 10,2 %, más un 0,6 % de redondeo de To) | 9,28 × 10⁻⁶ s (6,7 %) | DL-8b temporización y metaestabilidad | coincide |
+| `TI-SDYA006-EQ16` | ídem, ec. (14)–(16) | SN74ALS74 (T = 1,0/ns, To = 8,8 × 10⁻⁶ s), fclk 25 MHz y tsu 15 ns como en la ec. (15), fin 10 kHz → `mtbf_sincronizador(..., pendiente=)` | 3273 s ≈ 54 min | 32 729 s | DL-8b temporización y metaestabilidad | discrepa |
+| `TI-SDYA006-AS74` | ídem, tras la ec. (16) | los mismos datos con SN74AS74 (tabla 1: T = 4,0/ns, To = 1,4 × 10³ s) | 2,4 × 10²¹ años | 2,4 × 10²¹ años (2,435) | DL-8b temporización y metaestabilidad | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -968,6 +990,7 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 | WUSTL CSE 260M «Timing», ejemplo del comparador secuencial y transparencias «Question» | el comparador es un ejemplo resuelto cuya figura (puertas y conexiones) no se lee con seguridad en el PDF; las preguntas «Question» (tipo test y de razonar) no traen respuesta |
 | Weste y Harris, *CMOS VLSI Design*, 3.ª ed., soluciones impares 7.5, 7.9, 7.11 y 7.19 (latches y préstamo) | la solución está publicada pero el enunciado y la figura solo están en el libro: no se pueden transcribir los datos, y una respuesta sin enunciado no es un caso |
 | Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | máquinas de estados y circuitos dibujados (DL-8 ya tiene casos de 6.004 para eso), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
+| Texas Instruments SDYA006, tabla 1 (las otras nueve familias) y fig. 8 | constantes ajustadas por TI a las rectas de la figura sin cálculo mostrado: la única forma de contrastarlas sería leer la figura a ojo, y eso no es una respuesta oficial; tampoco se transcribe la ec. (12), que repite las constantes de la ec. (11) |
 
 ## 5. Pendiente
 
@@ -993,7 +1016,9 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
   oficiales), estados transitorios con tiempos, maestro-esclavo de puertas (D y JK), el
   comportamiento de RAM/ROM/FIFO ciclo a ciclo, el modelo de salidas posibles
   del sincronizador, el modelo de resolución en tiempo continuo (`sincronizador_continuo`,
-  séptima tanda: modelo propio, solo comprobado contra la ley exponencial y el MTBF), las lecturas conservadora y enumerada de pulsos estrechos (la
+  séptima tanda: modelo propio, solo comprobado contra la ley exponencial y el MTBF; las
+  medidas de TI SDYA006 no miden el tiempo de resolución frente al instante del cambio) y
+  el modelo de ruido (`resolucion_con_ruido`), las lecturas conservadora y enumerada de pulsos estrechos (la
   séptima vuelta volvió a buscar la frecuencia máxima de rizado sin encontrar fuente
   oficial), la temporización con latches y fases (novena vuelta: el único problema
   resuelto encontrado, Berkeley EE251B 2024, pide inicio de sesión y no se usó), los

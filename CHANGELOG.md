@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 2.ª parte): medidas reales, ruido y metaestabilidad en el análisis
+
+- **Casos oficiales con medidas de biestables reales**: nota de aplicación SDYA006 de Texas
+  Instruments (1997). 5 casos por el motor: 4 coinciden y 1 discrepa (TI-SDYA006-EQ16: con
+  sus propios datos la nota se equivoca en un factor 10). Motor nuevo: `ajustar_mtbf` (τ y
+  T0 a partir de dos medidas) y la pendiente 1/τ como alternativa a τ. Las medidas son de MTBF
+  frente al tiempo de espera: confirman la ley exponencial en biestables reales, pero no
+  miden t_res frente al instante del cambio, así que el modelo continuo sigue sin contraste
+  real.
+- **Ruido**: `resolucion_con_ruido` (instante efectivo Δ + n, n gaussiano), en `Decimal`.
+  Contrastado con un Monte Carlo; el ruido no cambia el MTBF promediado. Modelo propio.
+- **Conexión con el análisis**: `sta.resolucion_disponible` (t_r de la primera etapa de un
+  sincronizador; igual a la holgura de setup de `analizar` en 300 redes). El informe da t_r
+  y, con `metaestabilidad tau=.. t0=.. intervalo=..` (texto) o el campo «Lienzo:
+  metaestabilidad», la probabilidad por cambio y el MTBF.
+- **Pestaña**: bloque «Sincronizador: resolución en tiempo continuo» (ruido opcional).
+- Mutaciones: 25 de 26 detectadas (1 equivalente). Lista de `digital.yml` (offscreen): 1818
+  passed, 5 xfailed; suite amplia: 2809 passed, 3 skipped, 5 xfailed. Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda): resolución de la metaestabilidad en tiempo continuo
 
 - `seq/metaestabilidad.py`: **modelo propio, sin caso oficial**. Si el dato cambia a Δ del

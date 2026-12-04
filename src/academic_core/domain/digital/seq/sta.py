@@ -386,6 +386,27 @@ def puntos_de_metaestabilidad(red: RedSTA) -> list[PuntoMetaestable]:
     return out
 
 
+def resolucion_disponible(red: RedSTA, primera: str,
+                          escala: Fraction = Fraction(1)) -> Fraction | None:
+    """Tiempo de resolución que la red deja a la **primera etapa** ``primera`` de un
+    sincronizador (ver :func:`puntos_de_metaestabilidad`): el periodo de su reloj menos su tpd,
+    el ts de la segunda etapa y la incertidumbre de reloj, t_r = T − tpd₁ − ts₂ − u (el peor
+    de sus segundas etapas). Las dos etapas tienen el mismo reloj y flanco y no hay lógica
+    entre ellas. ``None`` si ``primera`` no es la primera etapa de un sincronizador; 0 si no
+    queda tiempo. Es la t_r que pide el modelo del MTBF (``seq.metaestabilidad``). ``escala``
+    multiplica el periodo, como en :func:`analizar`."""
+    pm = next((p for p in puntos_de_metaestabilidad(red) if p.elemento == primera), None)
+    if pm is None or not pm.sincronizador:
+        return None
+    e = red.elementos[primera]
+    segundas = [d for d, ps in red.preds.items() if ps == (primera,)
+                and red.elementos[d].tipo == "ff" and red.elementos[d].reloj == e.reloj
+                and red.elementos[d].modo == e.modo]
+    T = red.relojes[e.reloj].periodo * Fraction(escala)
+    return max(Fraction(0), min(T - e.tpd - red.elementos[d].ts - red.incertidumbre
+                                for d in segundas))
+
+
 def periodo_de(red: RedSTA, nombre: str, escala: Fraction = Fraction(1)) -> Fraction:
     return red.relojes[red.elementos[nombre].reloj].periodo * escala
 
