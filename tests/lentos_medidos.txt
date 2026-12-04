@@ -119,3 +119,8 @@
 159.7	tests/test_circuits_ci2_diodos_sin_limites.py::test_senoide_mas_exponencial_sin_final_sigue_bajo_demanda_contra_rk4	call (perf)
 80	tests/test_dl8b_metaestabilidad_ngspice.py::test_ley_logaritmica_y_valor_por_el_lado	ngspice: bisección y 16 simulaciones del latch (el fixture del módulo cae aquí), 2026-12-04
 80	tests/test_dl8b_metaestabilidad_ngspice.py::test_ruido_contra_resolucion_con_ruido	ngspice: 300 simulaciones con ruido, 4 hilos, 2026-12-04
+26.5	tests/test_dl8b_metaestabilidad_sky130.py::test_ley_logaritmica_en_seis_latches_sky130	ngspice SKY130: seis latches, bisección y 10 simulaciones cada uno (fixture), 4 hilos, 2026-12-04
+16.2	tests/test_dl8b_metaestabilidad_sky130.py::test_ley_logaritmica_con_desajuste_temperatura_y_tension	ngspice SKY130: ocho instancias PVT (fixture), 4 hilos, 2026-12-04
+176	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[blanco]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04
+56	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[coloreado]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04
+81	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[1/f]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04

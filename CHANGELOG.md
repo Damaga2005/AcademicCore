@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 4.ª parte): el modelo continuo contra latches con modelos de un proceso real (SKY130)
+
+- Subconjunto de los modelos BSIM4 de SKY130 (SkyWater, Apache-2.0, esquina tt) en
+  `tests/spice/sky130/`, con su procedencia (commit y SHA-256) y el script que lo extrae
+  (`tools/sky130_subconjunto.py`). Prueba nueva `test_dl8b_metaestabilidad_sky130.py`
+  (`external`; en `digital.yml`; se salta sin ngspice).
+- Seis latches (puertas de transmisión con tres geometrías y con parásitos estimados, C²MOS y
+  SR de NAND): el valor capturado sigue al lado de Δ0 y el retardo sigue τ·ln(1/|Δ|) en
+  10⁻¹³ … 10⁻¹⁶ s, con una τ por circuito (27–244 ps).
+- Variación: ocho instancias con desajuste de Vth por transistor (σ = 15 mV), −40 … 125 °C y
+  1,62 … 1,98 V; τ de 22 a 45 ps; la ley se cumple en cada una con su τ y su Δ0.
+- Ruido blanco, coloreado y 1/f (síntesis espectral, semilla fija): `resolucion_con_ruido`
+  predice la proporción de capturas y la distribución de t_res en Δ0 en los tres.
+- Tolerancias medidas: ±5 % por década con BSIM4 (frente al 1,6 % del nivel 1). Mutantes del
+  motor detectados en todos los circuitos y espectros.
+- **Sigue sin demostrarse** con un biestable real: no se ha encontrado ninguna medida
+  publicada de t_res frente a Δ con datos numéricos. Sin esquinas ss/ff, desajuste de β,
+  parásitos extraídos ni ruido de los dispositivos. Lista de `digital.yml` (offscreen): 1825
+  passed, 5 xfailed; suite amplia: 2816 passed, 3 skipped, 5 xfailed. Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 3.ª parte): el modelo continuo contra un latch CMOS en ngspice
 
 - Con permiso del usuario se instala ngspice 42. Prueba nueva
