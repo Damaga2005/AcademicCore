@@ -847,12 +847,15 @@ C2 -> L1"""
 
 _CLAVES_STA = {"reloj": ("periodo", "subida", "bajada"),
                "ff": ("tcd", "tpd", "ts", "th", "reloj"),
-               "latch": ("tcd", "tpd", "tcdq", "tpdq", "ts", "th", "reloj")}
-_OPCIONALES_STA = {"reloj": (), "ff": ("flanco",), "latch": ("nivel",)}
+               "latch": ("tcd", "tpd", "tcdq", "tpdq", "ts", "th", "reloj"),
+               "entrada": ("reloj", "min", "max"),
+               "salida": ("reloj", "max")}
+_OPCIONALES_STA = {"reloj": (), "ff": ("flanco",), "latch": ("nivel",), "entrada": ("flanco",),
+                   "salida": ("min", "flanco")}
 
 
 def _es_sta(texto: str) -> bool:
-    return any(lin.split("#", 1)[0].strip().lower().split(" ", 1)[0] in ("reloj", "ff", "latch")
+    return any(lin.split("#", 1)[0].strip().lower().split(" ", 1)[0] in ("reloj", "ff", "latch", "entrada", "salida")
                for lin in texto.splitlines())
 
 
@@ -860,7 +863,10 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
     """Red con fases de reloj y latches desde texto: ``reloj P periodo=.. subida=..
     bajada=..``, ``ff F tcd=.. tpd=.. ts=.. th=.. reloj=P [flanco=asc|desc]``,
     ``latch L tcd=.. tpd=.. tcdq=.. tpdq=.. ts=.. th=.. reloj=P [nivel=alto|bajo]``,
-    ``comb C tcd=.. tpd=..``, ``entradas: ..`` y ``ORIGEN -> DESTINO``."""
+    ``comb C tcd=.. tpd=..``, ``entradas: ..`` (sin restricción) y ``ORIGEN -> DESTINO``.
+    Entradas y salidas externas con restricción: ``entrada E reloj=P min=.. max=..
+    [flanco=asc|desc]`` (cambia entre min y max tras el flanco) y ``salida O reloj=P max=..
+    [min=..] [flanco=asc|desc]`` (el dato max antes del flanco y estable hasta min antes)."""
     rel, els, ent, cons = [], [], [], []
     for n, bruta in enumerate(texto.splitlines(), 1):
         lin = bruta.split("#", 1)[0].strip()
@@ -884,7 +890,7 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
         if tipo == "reg":
             raise _bad(f"línea {n}: con relojes con nombre usa «ff» (biestable con su reloj y "
                        "flanco) en vez de «reg»")
-        if tipo not in ("reloj", "ff", "latch", "comb") or len(pal) < 2:
+        if tipo not in ("reloj", "ff", "latch", "comb", "entrada", "salida") or len(pal) < 2:
             raise _bad(f"línea {n}: no se entiende «{lin}»")
         vals = {}
         for kv in pal[2:]:
@@ -907,6 +913,12 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
                 els.append(STA.latch(pal[1], vals["tcd"], vals["tpd"], vals["tcdq"], vals["tpdq"],
                                      vals["ts"], vals["th"], vals["reloj"],
                                      vals.get("nivel", "alto")))
+            elif tipo == "entrada":
+                els.append(STA.entrada_ext(pal[1], vals["reloj"], vals["min"], vals["max"],
+                                           vals.get("flanco", "asc")))
+            elif tipo == "salida":
+                els.append(STA.salida_ext(pal[1], vals["reloj"], vals["max"], vals.get("min", 0),
+                                          vals.get("flanco", "asc")))
             else:
                 els.append(STA.comb(pal[1], vals["tcd"], vals["tpd"]))
         except ValidationError as exc:
@@ -943,6 +955,23 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
         def donde(p, cierre):
             return (f" (peor ventana: lanza en {t(p.lanzamiento)}, {cierre} en {t(p.cierre)})"
                     if varios else "")
+
+        def ventanas(lista, p):
+            mias = [q for q in lista if (q.origen, q.destino) == (p.origen, p.destino)]
+            malas = sum(q.holgura < 0 for q in mias)
+            return (f"; falla en {malas} de {len(mias)} ventanas"
+                    if varios and 0 < malas < len(mias) else "")
+
+        externas = [e for e in red.elementos.values() if e.tipo in ("ent", "sal")]
+        for e in externas:
+            r = red.relojes[e.reloj]
+            fl = "subida" if e.modo == "asc" else "bajada"
+            if e.tipo == "ent":
+                lin.append(f"  Entrada externa {e.nombre}: cambia entre {t(e.tcd)} y {t(e.tpd)} "
+                           f"tras la {fl} de {r.nombre}")
+            else:
+                lin.append(f"  Salida externa {e.nombre}: el dato {t(e.ts)} antes de la {fl} de "
+                           f"{r.nombre}, estable hasta {t(-e.th)} antes")
         lin.append("Setup (holgura = cierre de la ventana que captura − ts − llegada):")
         lin += [f"  {p.origen}→{p.destino}: holgura {t(p.holgura)} "
                 f"{'✔' if p.holgura >= 0 else '✘'}"
@@ -950,10 +979,11 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
                    f" (captura {p.k} periodo(s) después)" if p.k > 0 else
                    " (captura en el mismo periodo)" if p.k == 0
                    else f" (captura {-p.k} periodo(s) antes)")
+                + ventanas(inf.setup_ventanas, p)
                 for p in inf.setup]
         lin.append("Hold (holgura = salida más temprana − cierre anterior − th):")
         lin += [f"  {p.origen}→{p.destino}: holgura {t(p.holgura)} {'✔' if p.holgura >= 0 else '✘'}"
-                + donde(p, "cierre anterior") for p in inf.hold]
+                + donde(p, "cierre anterior") + ventanas(inf.hold_ventanas, p) for p in inf.hold]
         for j, v in inf.prestamo.items():
             lin.append(f"Latch {j}: préstamo de tiempo {t(v)}" + (" (el mayor de sus ventanas)"
                                                                  if varios else ""))

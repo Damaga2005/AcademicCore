@@ -131,6 +131,149 @@ def test_distinguir_es_correcto_y_minimo():
     assert vistos > 100
 
 
+def _equivalentes_por_particiones(a, b):
+    """Oráculo sin recorte de longitud: refinamiento de Moore sobre la unión disjunta.
+
+    No recorre la máquina producto (que es lo que hace ``distinguir``): parte los estados de
+    las dos máquinas por su salida (Moore) o por su fila de salidas (Mealy) y refina por el
+    bloque de los siguientes hasta que el número de bloques no cambia. Los iniciales son
+    equivalentes si y solo si acaban en el mismo bloque."""
+    estados = [("a", e) for e in a.estados] + [("b", e) for e in b.estados]
+    maq = {"a": a, "b": b}
+
+    def sal(s):
+        m = maq[s[0]]
+        if m.tipo == "moore":
+            return m.salida[s[1]]
+        return tuple(m.sal(s[1], c) for c in range(m.n_comb))
+
+    def renumerar(clave):
+        ids = {}
+        return {s: ids.setdefault(clave[s], len(ids)) for s in estados}
+
+    bloque = renumerar({s: sal(s) for s in estados})
+    while True:
+        nuevo = renumerar({s: (bloque[s], tuple(bloque[(s[0], maq[s[0]].siguiente[(s[1], c)])]
+                                                for c in range(a.n_comb))) for s in estados})
+        if len(set(nuevo.values())) == len(set(bloque.values())):
+            break
+        bloque = nuevo
+    return bloque[("a", a.inicial)] == bloque[("b", b.inicial)]
+
+
+def _distingue_hasta(a, b, longitud):
+    """¿Alguna secuencia de ``longitud`` entradas o menos distingue los iniciales?
+    Recorrido en profundidad de **todas** las secuencias (sin conjunto de visitados)."""
+    def rec(x, y, k):
+        if a.tipo == "moore" and a.salida[x] != b.salida[y]:
+            return True
+        if k == longitud:
+            return False
+        for c in range(a.n_comb):
+            if a.tipo == "mealy" and a.sal(x, c) != b.sal(y, c):
+                return True
+            if rec(a.siguiente[(x, c)], b.siguiente[(y, c)], k + 1):
+                return True
+        return False
+    return rec(a.inicial, b.inicial, 0)
+
+
+def test_distinguir_sin_recorte_de_longitud():
+    """Cierra el recorte en longitud 6 de la prueba anterior.
+
+    - Contra el refinamiento por particiones de la unión disjunta (sin longitud máxima), en
+      600 pares de 1–7 estados y 0–2 entradas.
+    - Contra la enumeración de **todas** las secuencias hasta la cota teórica
+      |a| + |b| − 1 (dos estados distinguibles de una máquina de n estados se distinguen con
+      una secuencia de longitud ≤ n − 1, teorema de Moore; aquí n = |a| + |b|, la unión), en
+      los pares en que esa enumeración cabe (≤ 2^16 secuencias de la longitud máxima)."""
+    rng = random.Random(91)
+    iguales = enumerados_iguales = 0
+    for _ in range(600):
+        tipo = rng.choice(F.TIPOS)
+        n_in = rng.randint(0, 2)
+        a = fsm_azar(rng, tipo, n_in=n_in)
+        # la mitad de las veces, b es a con los estados renombrados y uno duplicado: así hay
+        # muchos pares equivalentes que no son la misma tabla
+        if rng.random() < 0.5:
+            b = _copia_con_duplicado(rng, a)
+        else:
+            b = fsm_azar(rng, tipo, n_in=n_in)
+        cx = F.distinguir(a, b)
+        assert (cx is None) == _equivalentes_por_particiones(a, b)
+        cota = len(a.estados) + len(b.estados) - 1
+        if a.n_comb ** cota <= 1 << 16:
+            assert _distingue_hasta(a, b, cota) == (cx is not None)
+            if cx is not None:
+                assert len(cx) <= cota
+            else:
+                enumerados_iguales += 1
+        iguales += cx is None
+    assert iguales > 150 and enumerados_iguales > 100
+
+
+def _anillo(tipo, n, marca, con_entrada):
+    """Contador en anillo de n estados con salida 1 solo en ``marca`` (Mealy: al salir de
+    ella). Con entrada, X = 0 lo detiene. Dos anillos de longitudes distintas solo se
+    distinguen tras muchos pasos: son los contraejemplos largos que el azar no da."""
+    est = [f"S{i}" for i in range(n)]
+    nc = 2 if con_entrada else 1
+    sig = {e: ([e, est[(i + 1) % n]] if con_entrada else [est[(i + 1) % n]])
+           for i, e in enumerate(est)}
+    if tipo == "moore":
+        sal = {e: "1" if i == marca else "0" for i, e in enumerate(est)}
+    else:
+        sal = {e: ["1" if i == marca else "0"] * nc for i, e in enumerate(est)}
+    return F.desde_tabla(tipo, ["X"] if con_entrada else [], ["Z"], est, est[0], sig, sal)
+
+
+def test_distinguir_contraejemplos_largos():
+    """Anillos de 1–7 estados: la secuencia más corta llega a 11 pasos, por encima
+    del recorte 6 de la primera prueba (un `distinguir` que se rindiera antes de 11 pasos
+    falla aquí). Se compara con la enumeración completa hasta la cota
+    y la longitud exacta del contraejemplo con la primera longitud que distingue."""
+    largos = 0
+    for tipo in F.TIPOS:
+        for con_entrada in (False, True):
+            for na in range(1, 8):
+                for nb in range(1, 8):
+                    for ma in range(min(na, nb)):
+                        # la misma marca: la primera diferencia llega en ma + mín(na, nb)
+                        a = _anillo(tipo, na, ma, con_entrada)
+                        b = _anillo(tipo, nb, ma, con_entrada)
+                        cx = F.distinguir(a, b)
+                        assert (cx is None) == _equivalentes_por_particiones(a, b)
+                        cota = na + nb - 1
+                        if a.n_comb ** cota > 1 << 16:
+                            continue
+                        assert _distingue_hasta(a, b, cota) == (cx is not None)
+                        if cx is not None:
+                            assert salidas_de(a, a.inicial, cx) != salidas_de(b, b.inicial, cx)
+                            assert not _distingue_hasta(a, b, len(cx) - 1) if cx else True
+                            largos += len(cx) > 6
+    assert largos > 20
+
+
+def _copia_con_duplicado(rng, m):
+    """La misma máquina con los estados renombrados y un estado duplicado (equivalente)."""
+    nombre = {e: f"T{i}" for i, e in enumerate(m.estados)}
+    dup = rng.choice(m.estados)
+    est = [nombre[e] for e in m.estados] + ["D"]
+    rng.shuffle(est)
+    sig, sal = {}, {}
+    for e in m.estados:
+        fila = [nombre[m.siguiente[(e, c)]] for c in range(m.n_comb)]
+        # algunas transiciones hacia el estado duplicado van a su copia
+        fila = [("D" if (t == nombre[dup] and rng.random() < 0.5) else t) for t in fila]
+        sig[nombre[e]] = fila
+        sal[nombre[e]] = (m.salida[e] if m.tipo == "moore"
+                          else [m.sal(e, c) for c in range(m.n_comb)])
+    sig["D"] = list(sig[nombre[dup]])
+    sal["D"] = sal[nombre[dup]]
+    return F.desde_tabla(m.tipo, list(m.entradas), list(m.salidas), est, nombre[m.inicial],
+                         sig, sal)
+
+
 def test_diagnostico_de_buena_forma():
     arcos = [F.Arco("A", "1-", "B"), F.Arco("A", "-1", "A"), F.Arco("B", "--", "A")]
     d = F.diagnosticar("moore", ["X", "Y"], ["Z"], ["A", "B", "C"], "A", arcos,

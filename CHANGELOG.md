@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta: lo no demostrado (CI, `distinguir`, E/S externas y holgura por ventana)
+
+Rama `claude/peaceful-shannon-ge2ab1`: fusión de `claude/determined-goldberg-40feca` (DL-8b hasta
+la décima vuelta) con `main` (CI-6); el único conflicto, este fichero, se resolvió ordenando las
+entradas por fecha.
+
+- **CI**: el pipeline «Diseño Digital» no ha arrancado nunca sobre DL-8/DL-8b. Motivo leído en
+  las anotaciones de los jobs: «recent account payments have failed or your spending limit needs
+  to be increased» (Linux y Windows) y «The configuration 'macos-14-arm64-us-xl' is not supported»
+  (macOS). No se puede arreglar desde el repositorio.
+- **Defecto**: `digital.yml` no ejecutaba `test_dl8b_sta.py`, `test_dl8b_sta_periodos.py` ni
+  `test_dl8b_latch_lienzo.py`. Añadidas; `tests/test_dl_pipeline_lista.py` falla si un
+  `tests/test_dl*.py` no está en la lista (comprobado con la lista anterior).
+- **`distinguir` sin el recorte en longitud 6**: contraste con el refinamiento por particiones de
+  la unión disjunta (sin longitud máxima) y con la enumeración completa hasta la cota teórica
+  |a| + |b| − 1 donde cabe; familia de anillos con contraejemplos de hasta 11 pasos. Un
+  `distinguir` que se rinda a profundidad 5 pasaba las pruebas anteriores y ahora no.
+- **`seq/sta.py`**: entradas y salidas externas con restricción (`entrada_ext`, `salida_ext`,
+  como `set_input_delay`/`set_output_delay`; líneas `entrada` y `salida` en el texto de la
+  pestaña) y holgura de **cada ventana** (`setup_ventanas`, `hold_ventanas`; el informe dice
+  «falla en m de n ventanas» cuando un par cumple en unas y no en otras). Docstring del módulo
+  corregido (decía que no admitía periodos distintos).
+- Pruebas: `tests/test_dl8b_sta_externas.py` (contra `seq.temporizacion` en 300 redes de un
+  reloj; contra el desenrollado ventana a ventana en 200 redes con varios periodos y E/S
+  externas; caso a mano; errores; servicio) y la prueba del desenrollado de la décima vuelta,
+  ahora también ventana a ventana. Mutaciones: 12 de 12 detectadas.
+- **Sin hacer / no demostrado**: E/S externas solo en el texto (no en la red leída del lienzo) y
+  sin caso oficial; sin caso oficial de latches, de frecuencia máxima de rizado ni de RAM/FIFO
+  ciclo a ciclo (en las soluciones impares de Harris & Harris, 2.ª ed., buscadas el
+  2026-12-04, «latch» solo sale en el ejercicio 3.7, un latch SR por puertas, y en la pregunta
+  conceptual 3.3; ningún ejercicio de temporización de latches ni de contadores de rizado); periodo mínimo con fases sigue apoyado en el supuesto
+  de viabilidad monótona; Windows y macOS sin probar.
+- Comprobaciones locales: ver `docs/labs/DIGITAL_DL8_MATRIX.md` §1 y §5.
+
 ## 2026-12-03 - Diseño Digital, DL-8b décima vuelta: relojes de periodos distintos y latch D en el lienzo
 
 - `seq/sta.py`: relojes de periodos distintos sobre el hiperperiodo (mcm racional), con

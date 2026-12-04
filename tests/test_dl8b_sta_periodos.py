@@ -71,7 +71,7 @@ def _ventanas(red, hiper):
             continue
         r = red.relojes[e.reloj]
         T_ = r.periodo
-        if e.tipo == "ff":
+        if e.tipo in ("ff", "ent", "sal"):
             flanco = r.subida if e.modo == "asc" else r.bajada
             o = c = flanco
         else:
@@ -119,7 +119,7 @@ def _desenrollado(red, K):
 
 def test_periodos_distintos_contra_desenrollado():
     rng = random.Random(1010)
-    convergen = divergen = varias = prestan = varias_ventanas = 0
+    convergen = divergen = varias = prestan = varias_ventanas = mixtos = 0
     for _ in range(200):
         red = _red(rng)
         inf = S.analizar(red)
@@ -141,6 +141,7 @@ def test_periodos_distintos_contra_desenrollado():
         # del medio
         peor_s: dict = {}
         peor_h: dict = {}
+        por_ventana: dict = {}
         for (j, m), lista in entra.items():
             e = els_j = red.elementos[j]
             c = win[j][m][1]
@@ -151,10 +152,12 @@ def test_periodos_distintos_contra_desenrollado():
                     continue
                 ei = red.elementos[i]
                 hs = c - e.ts - (Q[(i, mi)] + L)
-                temprano = ei.tcd if ei.tipo == "ff" else min(ei.tcd, ei.tcdq)
+                temprano = min(ei.tcd, ei.tcdq) if ei.tipo == "latch" else ei.tcd
                 hh = win[i][mi][0] + temprano + S_ - (c0 + els_j.th)
                 peor_s[(i, j)] = min(peor_s.get((i, j), hs), hs)
                 peor_h[(i, j)] = min(peor_h.get((i, j), hh), hh)
+                N = len(win[j]) // K
+                por_ventana[(i, mi - mid * Ni, j, m % N)] = (hs, hh)
         # préstamo de cada latch: el mayor de sus ventanas del hiperperiodo del medio
         for j, v in inf.prestamo.items():
             N = len(win[j]) // K
@@ -165,11 +168,21 @@ def test_periodos_distintos_contra_desenrollado():
             varias_ventanas += N > 1 and len(set(pres)) > 1
         assert {(p.origen, p.destino): p.holgura for p in inf.setup} == peor_s
         assert {(p.origen, p.destino): p.holgura for p in inf.hold} == peor_h
+        # holgura de cada ventana (desde 2026-12-04): la misma lista, lanzamiento a lanzamiento
+        clave = lambda p: (p.origen, p.ventana_origen, p.destino, p.ventana_destino)
+        assert {clave(p): p.holgura for p in inf.setup_ventanas} == {
+            k: v[0] for k, v in por_ventana.items()}
+        assert {clave(p): p.holgura for p in inf.hold_ventanas} == {
+            k: v[1] for k, v in por_ventana.items()}
+        mixtos += any(min(v) < 0 for v in por_ventana.values()) and any(
+            len({por_ventana[k][0] < 0 for k in por_ventana if k[0] == i and k[2] == j}) > 1
+            for i, j in peor_s)
         for p in inf.setup + inf.hold:
             # la ventana señalada es real: el lanzamiento es una apertura de i
             assert any((p.lanzamiento - o) % H == 0 for o, _c in win[p.origen])
     assert convergen > 120 and divergen > 3 and varias > 100 and prestan > 10
     assert varias_ventanas > 5        # préstamo distinto según la ventana
+    assert mixtos > 5                 # pares que cumplen el setup en unas ventanas y no en otras
 
 
 def test_reloj_dividido_por_dos_a_mano():

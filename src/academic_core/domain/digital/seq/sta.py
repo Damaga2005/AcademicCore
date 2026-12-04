@@ -3,12 +3,20 @@
 
 Amplía :mod:`temporizacion` (un solo reloj, solo biestables de flanco de subida):
 
-- **Relojes**: varios, todos con el **mismo periodo** T; cada uno con su instante de subida y
-  de bajada dentro de [0, T). Así se modelan un reloj y su complemento, dos fases que no se
-  solapan o un biestable de flanco de bajada. Relojes de periodos distintos **no** se admiten.
+- **Relojes**: varios, cada uno con su periodo y su instante de subida y de bajada dentro de
+  [0, periodo). Así se modelan un reloj y su complemento, dos fases que no se solapan, un
+  biestable de flanco de bajada o un reloj dividido. Con periodos distintos se analiza el
+  **hiperperiodo** (mínimo común múltiplo, como mucho 64 ventanas de cada reloj): todas las
+  ventanas de cada elemento, con todas las ventanas que le lanzan datos.
 - **Elementos**: biestables (``ff``, flanco de subida o de bajada de su reloj), **latches**
   transparentes (``latch``, con el reloj alto o bajo) y bloques combinacionales (``comb``).
-  Entradas externas: alimentan, pero no se comprueban (no lanzan desde ningún flanco).
+- **Entradas y salidas externas con restricción** (como ``set_input_delay`` y
+  ``set_output_delay``): :func:`entrada_ext` lanza en un flanco de su reloj con retardo
+  entre ``minimo`` y ``maximo`` (es un biestable virtual con tcd = mínimo y tpd = máximo);
+  :func:`salida_ext` captura en un flanco de su reloj y exige el dato ``maximo`` antes del
+  flanco (setup = máximo) y que no cambie hasta ``minimo`` antes de él (hold = −mínimo; un
+  mínimo negativo pide mantenerlo después del flanco). Las entradas sin restricción
+  (``entradas`` de :func:`crear_red`) alimentan, pero no se comprueban.
   Un elemento secuencial puede tener varias entradas de dato (J y K, S y R): todas tienen
   que cumplir setup y hold.
 
@@ -35,9 +43,12 @@ prueba diferencial). :func:`periodo_minimo` escala T conservando las fases como
 intervalo (inviable, viable], con el supuesto, comprobado en pruebas pero no demostrado, de
 que la viabilidad es monótona en T.
 
-Límites: sin desfase de reloj por registro (se modela moviendo las fases), sin relojes de
-periodos distintos, sin caminos de entradas/salidas externas, retardos de latch D→Q y C→Q
-iguales para subida y bajada.
+Además de la peor holgura de cada par, el informe da la de **cada ventana** (``setup_ventanas``,
+``hold_ventanas``): con periodos distintos un par puede cumplir en unas ventanas y no en otras.
+
+Límites: sin desfase de reloj por registro (se modela moviendo las fases), fases fijas entre
+relojes (todos arrancan alineados como se dan), retardos de latch D→Q y C→Q iguales para
+subida y bajada.
 """
 
 from __future__ import annotations
@@ -50,7 +61,8 @@ from math import ceil, floor, gcd
 
 from academic_core.errors import ValidationError
 
-TIPOS = ("ff", "latch", "comb")
+TIPOS = ("ff", "latch", "comb", "ent", "sal")
+_FLANCO = ("ff", "ent", "sal")   # elementos que lanzan o capturan en un flanco
 MAX_INSTANCIAS = 64        # ventanas de un mismo reloj en un hiperperiodo
 
 
@@ -150,6 +162,31 @@ def latch(nombre, tcd, tpd, tcdq, tpdq, ts, th, reloj, nivel="alto") -> Elemento
     return e
 
 
+def entrada_ext(nombre, reloj, minimo, maximo, flanco="asc") -> Elemento:
+    """Entrada externa que cambia entre ``minimo`` y ``maximo`` después de un flanco de
+    ``reloj`` (``set_input_delay -min/-max``)."""
+    if flanco not in ("asc", "desc"):
+        raise _bad(f"{nombre}: flanco asc o desc")
+    e = Elemento(str(nombre), "ent", _f(minimo, f"retardo mínimo de {nombre}"),
+                 _f(maximo, f"retardo máximo de {nombre}"), reloj=str(reloj), modo=flanco)
+    if e.tcd > e.tpd:
+        raise _bad(f"{nombre}: retardo mínimo mayor que el máximo")
+    return e
+
+
+def salida_ext(nombre, reloj, maximo, minimo=0, flanco="asc") -> Elemento:
+    """Salida externa capturada en un flanco de ``reloj`` por un circuito que necesita el
+    dato ``maximo`` antes del flanco y estable hasta ``minimo`` antes de él
+    (``set_output_delay -max/-min``; los dos pueden ser negativos)."""
+    if flanco not in ("asc", "desc"):
+        raise _bad(f"{nombre}: flanco asc o desc")
+    mx = _f(maximo, f"retardo máximo de {nombre}", True)
+    mn = _f(minimo, f"retardo mínimo de {nombre}", True)
+    if mn > mx:
+        raise _bad(f"{nombre}: retardo mínimo mayor que el máximo")
+    return Elemento(str(nombre), "sal", Fraction(0), Fraction(0), mx, -mn, str(reloj), flanco)
+
+
 def comb(nombre, tcd, tpd) -> Elemento:
     e = Elemento(str(nombre), "comb", _f(tcd, f"tcd de {nombre}"), _f(tpd, f"tpd de {nombre}"))
     if e.tcd > e.tpd:
@@ -199,9 +236,13 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
             raise _bad(f"origen desconocido «{o}»")
         if d not in els:
             raise _bad(f"destino desconocido «{d}» (tiene que ser un elemento)")
+        if o in els and els[o].tipo == "sal":
+            raise _bad(f"«{o}» es una salida externa: no alimenta a nada")
+        if els[d].tipo == "ent":
+            raise _bad(f"«{d}» es una entrada externa: no se le conecta nada")
         preds[d].append(o)
     for n, ps in preds.items():
-        if not ps:
+        if not ps and els[n].tipo != "ent":
             raise _bad(f"«{n}» no tiene ninguna entrada conectada")
     combs = [n for n, e in els.items() if e.tipo == "comb"]
     grado = {n: sum(1 for p in preds[n] if p in els and els[p].tipo == "comb") for n in combs}
@@ -232,7 +273,7 @@ def ventana(red: RedSTA, nombre: str, escala: Fraction = Fraction(1)) -> tuple[F
     e = red.elementos[nombre]
     r = red.relojes[e.reloj]
     T, s, b = r.periodo * escala, r.subida * escala, r.bajada * escala
-    if e.tipo == "ff":
+    if e.tipo in _FLANCO:
         t = s if e.modo == "asc" else b
         return t, t
     o, c = (s, b) if e.modo == "alto" else (b, s)
@@ -297,6 +338,8 @@ class Par:
     holgura: Fraction          # la peor de todas las ventanas del hiperperiodo
     lanzamiento: Fraction = Fraction(0)   # de la ventana con la peor holgura
     cierre: Fraction = Fraction(0)        # cierre contra el que se mira
+    ventana_origen: int = 0               # m: ventana de i en el hiperperiodo
+    ventana_destino: int = 0              # n: ventana de j que captura
 
 
 @dataclass
@@ -309,6 +352,8 @@ class InformeSTA:
     salida: dict = field(default_factory=dict)      # elemento → Q tardía, 1.ª ventana
     prestamo: dict = field(default_factory=dict)    # latch → préstamo (el mayor)
     salidas: dict = field(default_factory=dict)     # (elemento, ventana) → Q tardía
+    setup_ventanas: list = field(default_factory=list)   # Par por (i, m) → (j, n)
+    hold_ventanas: list = field(default_factory=list)
     hiper: Fraction = Fraction(0)
     motivo: str = ""
 
@@ -365,15 +410,19 @@ def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
         for i, m, L, S, k, c, c0 in lista:
             ei = els[i]
             hs = c - e.ts - (Q[(i, m)] + L)
-            q = abre[(i, m)] + (ei.tcd if ei.tipo == "ff" else min(ei.tcd, ei.tcdq))
+            q = abre[(i, m)] + (min(ei.tcd, ei.tcdq) if ei.tipo == "latch" else ei.tcd)
             hh = q + S - (c0 + e.th)
             # cierres de j tras su primera ventana (con periodos iguales hay una sola
             # ventana por hiperperiodo y coincide con la k de siempre)
             ks = int((c - ventana(red, j, escala)[1]) / periodo_de(red, j, escala))
+            ps_ = Par(i, j, ks, hs, abre[(i, m)], c, m, n)
+            ph_ = Par(i, j, ks, hh, abre[(i, m)], c0, m, n)
+            inf.setup_ventanas.append(ps_)
+            inf.hold_ventanas.append(ph_)
             if (i, j) not in peor_s or hs < peor_s[(i, j)].holgura:
-                peor_s[(i, j)] = Par(i, j, ks, hs, abre[(i, m)], c)
+                peor_s[(i, j)] = ps_
             if (i, j) not in peor_h or hh < peor_h[(i, j)].holgura:
-                peor_h[(i, j)] = Par(i, j, ks, hh, abre[(i, m)], c0)
+                peor_h[(i, j)] = ph_
     orden = [(i, j) for j in seq for i in cam[j]]
     inf.setup = [peor_s[p] for p in orden]
     inf.hold = [peor_h[p] for p in orden]
@@ -420,8 +469,8 @@ def periodo_minimo(red: RedSTA, precision="0.001") -> tuple[Fraction, Fraction] 
     eps = _f(precision, "precisión")
     if eps <= 0:
         raise _bad("precisión: tiene que ser positiva")
-    total = sum((e.tpd + (e.ts or 0) + (e.th or 0) + (e.tpdq or 0) for e in red.elementos.values()),
-                Fraction(0))
+    total = sum((e.tpd + abs(e.ts or 0) + abs(e.th or 0) + (e.tpdq or 0)
+                 for e in red.elementos.values()), Fraction(0))
     T0 = red.periodo
     # con el periodo escalado, cada hueco positivo entre flancos (apertura de i → cierre de j
     # en setup; cierre anterior de j → apertura de i en hold) crece en proporción: se elige
