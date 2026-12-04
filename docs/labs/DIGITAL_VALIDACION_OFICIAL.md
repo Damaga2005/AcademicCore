@@ -392,15 +392,15 @@ desde `test_catalogo_sincronizado` de la prueba de DL-0.
 
 ## 2. Recuento (medido el 2026-12-03)
 
-Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py -q -p no:cacheprovider`
+Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -q -p no:cacheprovider`
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 432 |
-| Con soporte y coinciden | 426 |
+| En el alcance | 437 |
+| Con soporte y coinciden | 431 |
 | Con soporte y discrepan | 6 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 37 grupos |
+| Excluidos (§4) | 38 grupos |
 
 Corrección del 2026-12-03: hasta ahora el recuento decía 25 grupos excluidos y la tabla de §4
 tenía 29 filas (no se contaban); la prueba de sincronía las cuenta desde entonces.
@@ -427,6 +427,14 @@ En la misma tarde entran 6 de coma flotante de Harris & Harris (5.29 a–c y 5.3
 («−1101.1001₂»; antes no se podía escribir el dato sin convertirlo a mano). No tocan los
 huecos de DL-6 (división, otros modos de redondeo, subnormales, carga de NaN). 5.25, 5.27 y
 5.31 no entran: su enunciado (el número de partida) no está en el PDF de soluciones.
+Con DL-9 (2026-12-04) entran 5 casos de Harris & Harris, cap. 5 (5.7, 5.9, 5.11, 5.13 y
+5.15), de `tests/test_dl9_validacion_oficial.py`: **coinciden**. La respuesta oficial de
+estos ejercicios es un diseño (esquema y SystemVerilog), no un número: el caso transcribe
+ese código como función y lo compara con el componente de puertas del motor (exhaustivo en
+5.7 y 5.15; en la ALU y el desplazador de 32 bits, muestras con semilla fija y valores
+frontera). Validan esos cinco diseños en esos vectores, no la biblioteca entera. El caso 5.7
+no mira la salida V del motor (la solución no la tiene): 2 de los 26 mutantes de puerta del
+codificador, los de V, no los detecta.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -647,6 +655,11 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `HH2E-5-35A` | ídem, 5.35(a) | 0xC0D20004 + 0x72407020 en single → `ieee754.operacion` (el primero desaparece al alinear) | 0x72407020 | 0x72407020 | DL-6 calculadora | coincide |
 | `HH2E-5-35B` | ídem, 5.35(b) | 0xC0D20004 + 0x40DC0004 (cancelación) | 0x3EA00000 | 0x3EA00000 | DL-6 calculadora | coincide |
 | `HH2E-5-35C` | ídem, 5.35(c) | (0x5FBE4000 + 0x3FF80000) + 0xDFDE4000, en dos operaciones como en la solución | 0xDE800000 (el segundo sumando no cuenta) | 0xDE800000 | DL-6 calculadora | coincide |
+| `HH2E-5-7` | Harris & Harris, *DDCA* 2.ª ed., soluciones impares, ej. 5.7 | codificador de prioridad de 8 entradas → `msi.prioridad(3)` (puertas, simulado), las 256 entradas | módulo `priorityckt` de la solución (z = índice del 1 de más peso; 0 si no hay ninguno) | iguales en las 256 | DL-9 MSI | coincide |
+| `HH2E-5-9` | ídem, ej. 5.9 | ALU de 32 bits de la fig. 5.15 (F2 invierte B, F1:0 = AND, OR, suma, S31) → `msi.alu(32, slt="bit_signo")`, Y | módulo `alu32` de la solución | iguales en 17 248 vectores (16 000 aleatorios con semilla 55, 1152 de frontera y 96 cerca del desbordamiento, repartidos entre los 8 F) | DL-9 MSI | coincide |
+| `HH2E-5-11` | ídem, ej. 5.11 | la misma ALU con Zero y Overflow → `msi.alu(32, slt="bit_signo")`, Z y V | `alu32` de la solución (Zero = Y == 0; Overflow con F2:1 = 01 o 11) | iguales en los mismos vectores | DL-9 MSI | coincide |
+| `HH2E-5-13` | ídem, ej. 5.13 | desplazamiento fijo de 2 a la izquierda en 32 bits → `msi.desplazador(5, "logico")` con S = 2 | `assign y = {a[29:0], 2'b0}` | iguales en 5012 palabras (5000 aleatorias con semilla 513 y 12 de frontera) | DL-9 MSI | coincide |
+| `HH2E-5-15` | ídem, ej. 5.15 | desplazador a la izquierda de 8 bits (24 MUX 2:1) → `msi.desplazador(3, "logico", "izquierda")` | fig. 5.4 de la solución, etapa a etapa | iguales en las 2048 combinaciones | DL-9 MSI | coincide |
 | `CSUN222-Q3-P1` | CSUN COMP 222 Quiz 3, 1 | dato 0x57 en Hamming (12,8) | 0x536 | 0x536 | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P2` | CSUN COMP 222 Quiz 3, 2 | dato 0xAB | 0xA5F | 0xA5F | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P3` | CSUN COMP 222 Quiz 3, 3 | palabra 0x7C1 | error en el bit 6; dato corregido 0x7C | síndrome 6; 0x7C | DL-6 calculadora | coincide |
@@ -1010,6 +1023,7 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 | Weste y Harris, *CMOS VLSI Design*, 3.ª ed., soluciones impares 7.5, 7.9, 7.11 y 7.19 (latches y préstamo) | la solución está publicada pero el enunciado y la figura solo están en el libro: no se pueden transcribir los datos, y una respuesta sin enunciado no es un caso |
 | Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | diagramas de estados por dibujar (la respuesta es el dibujo; 3.23–3.29 sí entran por sus tablas y ecuaciones), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 | Texas Instruments SDYA006, tabla 1 (las otras nueve familias) y fig. 8 | constantes ajustadas por TI a las rectas de la figura sin cálculo mostrado: la única forma de contrastarlas sería leer la figura a ojo, y eso no es una respuesta oficial; tampoco se transcribe la ec. (12), que repite las constantes de la ec. (11) |
+| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.1, 5.3, 5.5, 5.17, 5.19, 5.21 y los de aritmética de 5.23 en adelante | 5.1 y 5.19 son retardos de sumadores y divisores con fórmulas de los libros: DL-9 **aún no** tiene modelo de retardo de componentes ni sumador de prefijos ni divisor como circuito (pendiente, no resuelto); 5.3 y 5.17 son texto; 5.5 es un dibujo (sumador de prefijos); 5.21 es un cableado (extensión de signo); de 5.23 a 5.39 son de números (5.29 y 5.35 entran por DL-6) |
 
 ## 5. Pendiente
 

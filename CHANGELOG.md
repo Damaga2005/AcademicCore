@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-9 (primer corte): biblioteca MSI y aritmética de puertas
+
+- DL-8 queda cerrada parcialmente: solo faltan casos oficiales que no se han encontrado.
+- `domain/digital/msi.py`: 21 componentes declarativos hechos de puertas (formato
+  `digital-design/1`, aridad ≤ 8, constantes propagadas, sin lógica muerta): multiplexor,
+  demultiplexor, decodificador con habilitación, codificador, prioridad, comparador,
+  generador/detector de paridad, binario ↔ Gray, BCD → exceso 3, desplazador de barril,
+  semisumador, sumador completo, rizado, anticipación de acarreo (G/P), selección de acarreo,
+  sumador/restador con V, multiplicador en matriz, ALU (tabla de H&H) con Z/N/C/V y
+  decodificador a 7 segmentos. Simulador puerta a puerta en paralelo.
+- `tests/test_dl9_msi.py` (500 pruebas): especificaciones enteras independientes (exhaustivas
+  hasta 17 bits de entrada, muestras por encima), segundo evaluador por expresiones con DRC,
+  todas las mutaciones de una puerta detectadas en 21 componentes.
+- 5 casos oficiales (H&H 2.ª ed., 5.7, 5.9, 5.11, 5.13, 5.15) en
+  `tests/test_dl9_validacion_oficial.py`: **coinciden**. Catálogo: 437 en el alcance, 431
+  coinciden, 6 discrepan.
+- Sin hacer: lienzo y «abrir», subcircuitos, PLA/PAL/ROM, Booth y divisor como circuito,
+  retardos (`DIGITAL_DL9_MATRIX.md` §4). Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-8: síntesis de FSM contra Harris & Harris (regla 11)
 
 - 4 casos oficiales nuevos de síntesis (Harris & Harris, *DDCA* 2.ª ed., soluciones impares

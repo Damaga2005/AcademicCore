@@ -1863,6 +1863,16 @@ def _dl8_ids() -> list[str]:
     return mod.DL8_IDS
 
 
+def _dl9_ids() -> list[str]:
+    """Casos de DL-9 (MSI y aritmética), en su propio fichero de pruebas."""
+    import importlib.util
+    ruta = pathlib.Path(__file__).with_name("test_dl9_validacion_oficial.py")
+    spec = importlib.util.spec_from_file_location("_dl9_oficial", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.DL9_IDS
+
+
 DL2_IDS = ({c[0] for c in MINIMAS}
            | {c.values[0] if hasattr(c, "marks") else c[0] for c in COFACTORES}
            | {"V17-KMAP", "W17-P3-LENIENT", "W17-P6-B", "T05-P2D", "T05-P2E", "W17-P8-A",
@@ -1870,7 +1880,7 @@ DL2_IDS = ({c[0] for c in MINIMAS}
            | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"}
            | DL4_IDS | DL3_IDS | set(DL6_IDS) | set(DL5_IDS)
            | {c[0] for c in E0_CANONICAS} | {c[0] for c in E0_TABLAS}
-           | set(_dl8_ids()))
+           | set(_dl8_ids()) | set(_dl9_ids()))
 
 
 # =====================================================================================
