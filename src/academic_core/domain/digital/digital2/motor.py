@@ -403,8 +403,9 @@ class Simulador:
     def _retirar_ciclo(self, conductor: str) -> tuple:
         """Retira lo que el conductor programó antes en este mismo ciclo delta (se calculó con
         parte de los cambios simultáneos; como en VHDL, se decide con todos). Devuelve la
-        clave del ciclo."""
-        ciclo = (self.ahora, self._nivel)
+        clave del ciclo. Lo del arranque va antes de todo ciclo delta (clave ``(0, -1)``): una
+        reevaluación en t = 0 no lo retira."""
+        ciclo = (self.ahora, self._nivel if self._en_evento else -1)
         prev = self._prog_ciclo.get(conductor)
         if prev is not None and prev[0] == ciclo and prev[1]:
             self._anular_seqs(conductor, set(prev[1]))

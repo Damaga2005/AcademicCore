@@ -25,6 +25,12 @@
   modelo de referencia reescrito por niveles delta, que cubre además retardos nulos mezclados
   con no nulos y la NOT de ventana (3200 muestras más, con dos y tres biestables). Hay una
   regresión que falla con el motor anterior.
+- Arranque: lo programado en t = 0 tiene su propia clave de ciclo y está comprometido. Un
+  lazo que oscila al arrancar ya no depende del orden de los ids de las puertas: da
+  `INVALID_CYCLE` si el valor inicial del latch recorre el lazo, o deja el latch en U si una
+  puerta del lazo aún en U lo cubre. Antes daba una cosa u otra según el orden. Regresión con
+  los dos órdenes; la prueba de carreras y lazos acepta los dos desenlaces declarados (nunca un
+  0/1 inventado).
 - Docstring de `motor._biestable` corregido: el flanco usa el Q interno (el último valor
   programado), no el Q visible de ese instante. El comportamiento no cambia.
 

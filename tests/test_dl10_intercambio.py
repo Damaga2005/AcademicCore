@@ -900,7 +900,7 @@ def _secuencial_libre(rng):
 
 
 _CUENTA_CARRERAS = {"exactos": 0, "sanos": 0, "x": 0, "oscila": 0, "oscila_al_arrancar": 0,
-                    "error_tras_carrera": 0}
+                    "error_tras_carrera": 0, "arranque_error": 0, "arranque_u": 0}
 _SEMILLAS_CARRERAS: set[int] = set()   # las que han terminado en este proceso
 
 
@@ -925,7 +925,7 @@ def test_secuencial_con_carreras_y_lazos(semilla):
         historia, hubo = [], False
         nx = dict(x)
         # al arrancar, un latch transparente dentro de su propio lazo no tiene valor
-        # conocido (el editor parte de U y un lazo en U se queda en U): {0, 1} y carrera
+        # conocido para el modelo de conjuntos: {0, 1} y carrera
         for k, el in d.elements.items():
             if el["type"] == "DLATCH" and k in _cono(d, next(s for s, t, p in d.wires
                                                              if t == k and p == 0)) and \
@@ -947,11 +947,24 @@ def test_secuencial_con_carreras_y_lazos(semilla):
                     _CUENTA_CARRERAS["oscila"] += 1
                     with pytest.raises(DomainError, match="INVALID_CYCLE"):
                         d.evaluar_secuencial(historia)
-                elif paso == 0:         # al arrancar el lazo parte de U: queda desconocido
+                elif paso == 0:
+                    # Al arrancar hay dos desenlaces declarados, sin depender del orden de la
+                    # cola (test_lazo_que_oscila_al_arrancar_no_depende_del_orden):
+                    # - si el valor inicial del latch recorre el lazo, oscila: INVALID_CYCLE;
+                    # - si la U del arranque lo cubre (una puerta del lazo aún en U), el
+                    #   latch queda desconocido.
+                    # Nunca un 0/1 inventado.
                     _CUENTA_CARRERAS["oscila_al_arrancar"] += 1
-                    sim = d.evaluar_secuencial(historia)
-                    latch = next(k for k, el in d.elements.items() if el["type"] == "DLATCH")
-                    assert sim[latch] not in ("0", "1"), (diseno_a_blif(d), sim)
+                    try:
+                        sim = d.evaluar_secuencial(historia)
+                    except DomainError as e:
+                        assert "INVALID_CYCLE" in str(e), e
+                        _CUENTA_CARRERAS["arranque_error"] += 1
+                    else:
+                        latch = next(k for k, el in d.elements.items()
+                                     if el["type"] == "DLATCH")
+                        assert sim[latch] not in ("0", "1"), (diseno_a_blif(d), sim)
+                        _CUENTA_CARRERAS["arranque_u"] += 1
                 break
             hubo |= c
             x = nx

@@ -136,8 +136,8 @@ def _referencia(spec, ini, dn, dff, cambios_a, cambios_clk, a0, clk0, modelo="in
     cierre: dict = {}                        # latch → instante en que se cerró
     st = {"s": 0, "L": 0, "evento": False}
 
-    def ciclo():
-        return (st["s"], st["L"])
+    def ciclo():                             # el arranque va antes del nivel 0
+        return (st["s"], st["L"] if st["evento"] else -1)
 
     def prog(cond, t, v):
         nivel = st["L"] + 1 if (st["evento"] and t == st["s"]) else 0
@@ -482,7 +482,8 @@ def test_retardos_nulos_y_ventana_no_son_vacios():
     assert c["casos"] == 3200, c
     assert c["nulos"] >= 2000 and c["ventana"] >= 800 and c["transporte"] >= 800, c
     assert c["tres"] >= 800 and c["coinciden"] >= 500 and c["x"] >= 300, c
-    assert c["oscila"] >= 1, c
+    # oscilar al azar es raro (hace falta un lazo de latches de retardo 0 con valores
+    # distintos): se cubre con test_lazo_de_retardo_cero_oscila_en_los_dos
 
 
 def test_las_muestras_tienen_carreras_con_retardo():
@@ -555,3 +556,45 @@ def test_lo_que_madura_en_el_ciclo_en_proceso_no_se_anula():
     assert mot == _referencia(*args)
     assert mot[1][26] == "X"                     # Q1: el 1 de t = 26 y después la X
     assert mot[0][26] == "1" and mot[0][27:] == ["X"] * (H - 26)
+
+
+def test_lazo_de_retardo_cero_oscila_en_los_dos():
+    """Dos latches transparentes desde el arranque, cada uno con D = el otro, Q = (0, 1) y
+    retardo 0: intercambian sus valores en cada nivel delta sin fin. El modelo por niveles
+    oscila y el motor da ``INVALID_CYCLE``. Con retardo 1 en los dos, intercambian sus
+    valores cada instante (sin error) hasta que el reloj los cierra en t = 20 mientras su D
+    cambia: X. Con 0 en uno y 1 en el otro se asientan en (1, 1). Las formas de onda
+    coinciden con el modelo."""
+    spec = (("DLATCH", "asc", ("otro",)), ("DLATCH", "asc", ("otro",)))
+    args = ((0, 1), (1, 1), ((0, 0), (0, 0)), [], [(20, 0)], 0, 1)
+    with pytest.raises(_OscilaRef):
+        _referencia(spec, *args)
+    assert _motor(spec, *args) == "oscila"
+    args = ((0, 1), (1, 1), ((1, 1), (1, 1)), [], [(20, 0)], 0, 1)
+    ref = _referencia(spec, *args)
+    assert _motor(spec, *args) == ref
+    assert "".join(ref[0][:21]) == "01" * 10 + "0"   # oscila con periodo 2
+    assert ref[0][21:] == ["X"] * (H - 20)           # se cierra con D cambiando: X
+    args = ((0, 1), (1, 1), ((0, 0), (1, 1)), [], [(20, 0)], 0, 1)
+    ref = _referencia(spec, *args)
+    assert _motor(spec, *args) == ref
+    assert ref[0][1:] == ["1"] * H and ref[1][1:] == ["1"] * H
+
+
+@pytest.mark.parametrize("orden", [("a_lat", "z_not"), ("z_lat", "a_not")])
+def test_lazo_que_oscila_al_arrancar_no_depende_del_orden(orden):
+    """Regresión: latch transparente desde t = 0 con D = NOT(Q), Q inicial 0, retardo 0.
+    Con el motor anterior, el resultado dependía del orden de los ids. Con el latch delante,
+    su U de arranque llegaba primero y una reevaluación borraba el valor de la NOT, aún en la
+    cola, y el lazo se quedaba en U. Con la NOT delante oscilaba: ``INVALID_CYCLE``. Ahora lo
+    del arranque está comprometido y es ``INVALID_CYCLE`` con los dos órdenes."""
+    from academic_core.domain.digital.digital2.motor import Circuito, Puerta
+    lat, nt = orden
+    c = Circuito()
+    c.red("en", "1")
+    c.red("q", "0")
+    c.red("nq", "U")
+    c.puerta(Puerta(lat, "DLATCH", ("nq", "en"), "q"))
+    c.puerta(Puerta(nt, "NOT", ("q",), "nq"))
+    with pytest.raises(DomainError, match="INVALID_CYCLE"):
+        Simulador(c, max_delta=2000).ejecutar()

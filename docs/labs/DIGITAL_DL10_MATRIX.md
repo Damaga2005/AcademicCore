@@ -183,9 +183,18 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
     nulo» de abajo (DL-5/DL-8b tienen además sus propias pruebas);
   - nada fuera de los diseños sorteados (hasta 3 datos, 3 biestables, 5 puertas y 1 latch).
 
-  Al arrancar, un latch transparente dentro de su propio lazo parte de U (el editor no
-  inventa su valor). Un lazo que oscila en t = 0 se queda en U y no da error. Se comprueba
-  (4 casos) que el latch queda desconocido y nunca con un 0/1 inventado.
+  Al arrancar, en t = 0 todas las puertas se evalúan a la vez con los valores iniciales (las
+  salidas de puerta en U). Un lazo que oscila con un latch transparente tiene entonces dos
+  desenlaces declarados:
+  - si el valor inicial del latch recorre el lazo, oscila: `INVALID_CYCLE`;
+  - si una puerta del lazo aún en U lo cubre, el latch queda en U.
+
+  Nunca da un 0/1 inventado. En las 24 semillas salen los dos desenlaces (2 con error y 1 en
+  U). **Corregido el 2026-12-05**: antes que el lazo se quedara en U o diera error dependía
+  del orden de los ids de las puertas, porque una reevaluación anulaba un valor del arranque
+  aún en la cola. Ahora lo del arranque está comprometido (clave de ciclo propia). Lo comprueba
+  `test_dl10_carreras_retardos.py::test_lazo_que_oscila_al_arrancar_no_depende_del_orden`
+  con los dos órdenes; con el motor anterior da U en uno y error en el otro (comprobado).
 - **Tres biestables, exhaustivo en un alcance finito y fuera de pytest**
   (`tests/herramientas/enumeracion_tres_biestables.py`):
   - tres elementos DFF/TFF/JKFF/DLATCH, asc/desc, con reloj común;
