@@ -239,13 +239,40 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   motor usa el Q interno (el último valor programado). Se ha corregido el docstring, no el
   comportamiento.
 
+  **Ampliación (quinta vuelta, segunda tanda)**. El mismo modelo, generalizado a n
+  biestables:
+  - `test_retardos_asimetricos_transporte_y_fracciones`: 6 × 500 muestras de dos
+    biestables con tplh ≠ tphl (de 1 a 3 cada uno; hacia X/U, el menor), la NOT inercial o
+    de transporte, y los instantes y retardos del motor divididos por 1, 2 o 4 (fracciones
+    exactas en `Decimal`; el modelo sigue en enteros);
+  - `test_tres_biestables_con_retardo`: 4 × 400 muestras de los 29 848 circuitos canónicos
+    de tres biestables, con lo mismo;
+  - `test_las_muestras_ampliadas_no_son_vacias`: 4600 casos en total, 1600 de tres
+    biestables, con recuentos mínimos de carreras, X, retardos asimétricos, transporte y
+    fracciones.
+
+  **Defecto del motor encontrado así (corregido).** Con tplh ≠ tphl, un biestable que se
+  reevaluaba dos veces en el mismo ciclo delta dejaba un impulso que dependía del orden de la
+  cola. Ejemplo: un latch se abre a la vez que D baja, con tplh = 2 y tphl = 3. Si iba
+  primero el reloj, programaba el 1 viejo en t + 2 y el 0 en t + 3, y «anular desde t + 3»
+  no quitaba el primero. Ahora lo que un biestable programó en el mismo ciclo delta se retira
+  al reevaluarlo (`Simulador._prog_ciclo`, `_anular_seqs`). Con retardos iguales o nulos el
+  resultado no cambia, porque el segundo cambio ya anulaba el primero. La regresión
+  `test_latch_que_se_abre_con_d_cambiando_y_retardos_asimetricos` (dos órdenes de la cola)
+  falla con el motor anterior en uno de los dos (comprobado).
+
+  **Limitación vista y no tocada (DL-5).** Una puerta combinacional de **transporte** con
+  varias entradas que cambian en el mismo instante y tplh ≠ tphl puede tener el mismo efecto
+  de orden. Aquí la única puerta es una NOT (una entrada), así que no se ejerce. Es el
+  modelo de transporte de DL-5 y queda anotado, no corregido ni probado aquí.
+
   Lo que **no** prueba:
   - que la semántica declarada (X ante setup/hold de ancho cero) sea la física: el modelo la
     comparte;
-  - retardos no enteros, asimétricos o nulos mezclados con no nulos, ni los modelos de
-    transporte o de ventana;
-  - circuitos de más de dos biestables con retardo;
-  - todos los estímulos: es un muestreo con semillas fijas, no una enumeración.
+  - retardos nulos mezclados con no nulos (lo nulo lo cubren las enumeraciones de retardo
+    0), el modelo de ventana, ni puertas de varias entradas con transporte;
+  - más de tres biestables con retardo;
+  - todos los estímulos y retardos: es un muestreo con semillas fijas, no una enumeración.
 - **Defecto del motor encontrado así (corregido).** Con un dato que cambia en el mismo
   instante que el flanco, el editor daba un valor seguro que dependía del orden de la cola.
   Ejemplo: T 1→0 en el flanco daba «se queda». Ahora numera los ciclos delta y prueba las dos

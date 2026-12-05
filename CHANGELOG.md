@@ -10,6 +10,11 @@
   por instantes escrito en la prueba: 4200 muestras iguales, 2170 con carrera de dato y
   reloj en el mismo instante. Tres mutaciones del motor la hacen fallar. Es un muestreo, no
   una enumeración, y comparte con el motor la semántica declarada.
+- **Defecto del motor corregido**: con tplh ≠ tphl, un biestable reevaluado dos veces en el
+  mismo ciclo delta dejaba un impulso que dependía del orden de la cola (latch que se abre
+  mientras D cambia). Ahora se retira lo que programó en ese ciclo. Hay una regresión que
+  falla con el motor anterior. Lo encontró la ampliación de la prueba con retardos:
+  asimétricos, NOT de transporte, fracciones y tres biestables (4600 muestras más).
 - Docstring de `motor._biestable` corregido: el flanco usa el Q interno (el último valor
   programado), no el Q visible de ese instante. El comportamiento no cambia.
 

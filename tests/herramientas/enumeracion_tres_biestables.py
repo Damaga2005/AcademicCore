@@ -11,7 +11,8 @@ Alcance finito, declarado:
 - un circuito por clase de equivalencia bajo las 6 permutaciones de los elementos:
   29 848 de 175 616;
 - sus 8 estados iniciales;
-- **todas** las transiciones de un paso de (``a``, reloj): 16.
+- **todas** las historias de ``PASOS`` pasos tras el arranque de (``a``, reloj): 16 con un
+  paso, 64 con dos.
 
 Como el estado inicial recorre los 8 estados, esto cubre todas las transiciones de un paso
 desde todos los estados. La excepción son los latches transparentes al arrancar, cuyo valor
@@ -26,7 +27,8 @@ Se compara el simulador del editor con el modelo de referencia de
 3. con el estado conocido, un lazo que no tiene ningún punto fijo da ``INVALID_CYCLE``;
 4. un error del editor solo se admite tras una carrera.
 
-Uso: ``PYTHONPATH=src python tests/herramientas/enumeracion_tres_biestables.py [procesos]``.
+Uso: ``PYTHONPATH=src python tests/herramientas/enumeracion_tres_biestables.py [procesos]
+[pasos]`` (pasos: 1 por defecto).
 Imprime los recuentos y sale con 1 al primer contraejemplo (que imprime).
 """
 
@@ -96,7 +98,10 @@ def _construir(spec, ini):
     return d, a, clk
 
 
-def comprobar(spec):
+PASOS = 1
+
+
+def comprobar(spec, pasos=None):
     import test_dl10_intercambio as T
 
     from academic_core.domain.entities import DomainError
@@ -105,16 +110,18 @@ def comprobar(spec):
     for ini in itertools.product((0, 1), repeat=3):
         d, a, clk = _construir(spec, ini)
         red = T.B.leer_blif(T.diseno_a_blif(d))
-        for bits in itertools.product((0, 1), repeat=4):
-            xs = [{a: bits[0], clk: bits[1]}, {a: bits[2], clk: bits[3]}]
+        n = PASOS if pasos is None else pasos
+        for bits in itertools.product((0, 1), repeat=2 * (n + 1)):
+            xs = [{a: bits[2 * k], clk: bits[2 * k + 1]} for k in range(n + 1)]
             c["historias"] += 1
             estado = {k: {el["inicial"]} for k, el in d.elements.items() if el["type"] in NP}
             hubo = False
             try:
                 estado, h = T._paso_modelo(d, red, clk, xs[0], xs[0], estado, arranque=True)
                 hubo |= h
-                estado, h = T._paso_modelo(d, red, clk, xs[0], xs[1], estado)
-                hubo |= h
+                for x_antes, x in itertools.pairwise(xs):
+                    estado, h = T._paso_modelo(d, red, clk, x_antes, x, estado)
+                    hubo |= h
             except T._Oscila:
                 if hubo:
                     c["oscila_tras_carrera"] += 1
@@ -133,7 +140,7 @@ def comprobar(spec):
                     return {"contraejemplo": ["error sin carrera", spec, ini, xs, str(e)]}
                 c["error_tras_carrera"] += 1
                 continue
-            pos = T._posibles(red, xs[1], estado)
+            pos = T._posibles(red, xs[-1], estado)
             for o in red.salidas:
                 if not hubo:
                     if not (sim[o] in ("0", "1") and {int(sim[o])} == pos[o]):
@@ -150,14 +157,21 @@ def comprobar(spec):
     return c
 
 
+def _fijar_pasos(n):
+    global PASOS
+    PASOS = n
+
+
 def main() -> int:
+    global PASOS
     procesos = int(sys.argv[1]) if len(sys.argv) > 1 else 4
+    PASOS = int(sys.argv[2]) if len(sys.argv) > 2 else 1
     t0 = time.time()
     lista = circuitos()
-    print("circuitos (salvo permutación):", len(lista), flush=True)
+    print("circuitos (salvo permutación):", len(lista), "| pasos:", PASOS, flush=True)
     total = dict.fromkeys(("circuitos", "historias", "exactos", "sanos", "x", "lazo_error",
                            "error_tras_carrera", "oscila_tras_carrera"), 0)
-    with Pool(procesos) as pool:
+    with Pool(procesos, initializer=_fijar_pasos, initargs=(PASOS,)) as pool:
         for i, r in enumerate(pool.imap_unordered(comprobar, lista, chunksize=20), 1):
             if "contraejemplo" in r:
                 print("CONTRAEJEMPLO:", json.dumps(r["contraejemplo"], default=str), flush=True)

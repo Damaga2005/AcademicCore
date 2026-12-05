@@ -350,6 +350,8 @@ class Simulador:
         self._en_evento = False
         self._previo: dict[str, tuple[Decimal, int, str]] = {}   # red → (t, nivel, valor de antes)
         self._flanco: dict[str, tuple] = {}                      # biestable → flanco de ahora
+        # biestable → ((t, nivel), seqs que programó en ese ciclo delta)
+        self._prog_ciclo: dict[str, tuple[tuple, list[int]]] = {}
 
     def _retardo(self, p: Puerta, nuevo: str) -> Decimal:
         nominal = p.retardo(nuevo)
@@ -380,6 +382,19 @@ class Simulador:
         quedan = []
         for t, s, v in self._pendientes.get(conductor, []):
             if (desde is not None and t >= desde) or (despues_de is not None and t > despues_de):
+                self._anulados.add(s)
+                if self.registrar:
+                    self.anulaciones.append(Anulacion(self.ahora, s, conductor, v, t, self._causa))
+                    self._origen.pop(s, None)
+            else:
+                quedan.append((t, s, v))
+        self._pendientes[conductor] = quedan
+
+    def _anular_seqs(self, conductor: str, seqs: set[int]) -> None:
+        """Anula los pendientes del conductor cuya secuencia está en ``seqs``."""
+        quedan = []
+        for t, s, v in self._pendientes.get(conductor, []):
+            if s in seqs:
                 self._anulados.add(s)
                 if self.registrar:
                     self.anulaciones.append(Anulacion(self.ahora, s, conductor, v, t, self._causa))
@@ -429,7 +444,9 @@ class Simulador:
         delta** que el reloj (violación de setup/hold con retardo nulo), antes o después de
         él en la cola, se prueba con su valor de antes y con el de ahora: si Q⁺ no coincide,
         ``X`` (ver :meth:`_alternativas`; no depende del orden de la cola). El cambio se
-        programa a ``ahora + retardo`` y anula lo pendiente posterior."""
+        programa a ``ahora + retardo`` y anula lo pendiente posterior. Si el biestable se
+        reevalúa en el mismo ciclo delta, antes se retira lo que programó en ese ciclo (con
+        tplh ≠ tphl no dejaría un impulso que dependiera del orden de la cola)."""
         nd = len(V.BIESTABLES[p.tipo])
         datos = tuple(self.valor[r] for r in p.entradas[:nd])
         rel = p.entradas[nd]
@@ -470,12 +487,26 @@ class Simulador:
             nuevo = self._alternativas(p, nd, q, antes, clk, pre, clr) if not asinc else \
                 V.biestable(p.tipo, q, datos, antes, clk, pre, clr, p.flanco)
             q = self._proyectado(p.id)
+        # Lo que este biestable programó antes en este mismo ciclo delta se calculó con parte
+        # de los cambios simultáneos: se retira y se decide con todos. Con tplh ≠ tphl, si no,
+        # quedaba un impulso que dependía del orden de la cola (el primer cambio maduraba antes
+        # que el instante desde el que el segundo anula).
+        ciclo = (self.ahora, self._nivel)
+        prev = self._prog_ciclo.get(p.id)
+        if prev is not None and prev[0] == ciclo and prev[1]:
+            self._anular_seqs(p.id, set(prev[1]))
+        q = self._proyectado(p.id)
         if nuevo == q:
             return
         t = self.ahora + self._retardo(p, nuevo)
         self._anular(p.id, desde=t)
         if nuevo != self._proyectado(p.id):
+            seq = self._seq
             self._programar(t, p.id, nuevo, datos + (clk,))
+            if prev is None or prev[0] != ciclo:
+                prev = (ciclo, [])
+                self._prog_ciclo[p.id] = prev
+            prev[1].append(seq)
 
     def _alternativas(self, p: Puerta, nd: int, q, antes, clk, pre, clr) -> str:
         """Q⁺ en un flanco. Un dato que cambia en el **mismo ciclo delta** que el reloj
