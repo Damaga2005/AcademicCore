@@ -37,7 +37,8 @@ jobs:
   dl:
     name: dl (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # 45 no bastaba: en el contenedor de tools/ci_local.py la suite en serie llegó al 82 %
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:

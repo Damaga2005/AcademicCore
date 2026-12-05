@@ -197,6 +197,25 @@ con_fpu = pytest.mark.skipif(PERFIL is None,
 _OPS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 
 
+def _orden_de_cpython(o: str) -> bool:
+    """¿Pone el binario de CPython el operando izquierdo como primer operando de la FPU?
+
+    Con dos NaN la FPU devuelve uno según su posición (x86: el registro destino), y en las
+    operaciones conmutativas (+, *) esa posición la decide el **compilador** de CPython, no
+    la FPU: la build de Ubuntu 24.04 de Python 3.12 la pone al revés que otras (encontrado
+    al ejecutar ``digital.yml`` en un contenedor). Sonda: dos NaN **silenciosos** de carga
+    distinta; con dos silenciosos, x86 y AArch64 devuelven los dos el primer operando, así
+    que la sonda no depende de la prioridad señalizador/silencioso que se prueba."""
+    qa, qb = 0x7FF8000000000AAA, 0x7FF8000000000BBB
+    r = _f2pat(_OPS[o](_pat2f(qa, "double"), _pat2f(qb, "double")), "double")
+    assert r in (qa, qb), hex(r)
+    return r == qa
+
+
+_EN_ORDEN = {o: _orden_de_cpython(o) for o in _OPS}
+assert _EN_ORDEN["-"] and _EN_ORDEN["/"]          # no conmutativas: el orden es el escrito
+
+
 def test_patrones_especiales_se_aceptan_tal_cual_y_sin_sello_falso():
     # antes: KeyError con un NaN señalizador
     for p, c in ((0x7F800001, "snan"), (0xFFC00123, "qnan"), (0xFF800000, "-inf"), (0x80000000, "-0")):
@@ -224,7 +243,8 @@ def test_propagacion_de_nan_en_double_como_la_maquina():
             if o == "/" and y == 0:
                 continue
             hw = _f2pat(fn(x, y), "double")
-            r = I.operacion(f"0x{pa:016X}", f"0x{pb:016X}", o, "double", nan_defecto=PERFIL[1],
+            a, b = (pa, pb) if _EN_ORDEN[o] else (pb, pa)       # orden real en la FPU
+            r = I.operacion(f"0x{a:016X}", f"0x{b:016X}", o, "double", nan_defecto=PERFIL[1],
                             nan_prioridad=PERFIL[0])
             assert r.datos["patron"] == hw, (_MAQ, o, hex(pa), hex(pb), hex(hw), hex(r.datos["patron"]))
             n += 1
@@ -371,14 +391,21 @@ def test_el_convenio_ajeno_discrepa_de_la_maquina():
     máquina debe coincidir con su convenio y discrepar del otro (si no, el test no distingue)."""
     ajeno = "senalizador" if PERFIL[0] == "primero" else "primero"
     rnd = random.Random(65)
+    distinguidas = 0
     for _ in range(500):
         pa = (rnd.getrandbits(1) << 63) | (0xFFF << 51) | rnd.randrange(1, 1 << 51)
         pb = (rnd.getrandbits(1) << 63) | (0x7FF << 52) | rnd.randrange(1, 1 << 51)
         for o, fn in _OPS.items():
             hw = _f2pat(fn(_pat2f(pa, "double"), _pat2f(pb, "double")), "double")
-            arg = (f"0x{pa:016X}", f"0x{pb:016X}", o, "double")
+            a, b = (pa, pb) if _EN_ORDEN[o] else (pb, pa)       # orden real en la FPU
+            arg = (f"0x{a:016X}", f"0x{b:016X}", o, "double")
             assert I.operacion(*arg, nan_prioridad=PERFIL[0]).datos["patron"] == hw
-            assert I.operacion(*arg, nan_prioridad=ajeno).datos["patron"] != hw
+            if _EN_ORDEN[o]:
+                # silencioso primero y señalizador después: los dos convenios se separan
+                # (con el orden invertido, el señalizador va primero y coinciden)
+                assert I.operacion(*arg, nan_prioridad=ajeno).datos["patron"] != hw
+                distinguidas += 1
+    assert distinguidas >= 1000            # al menos «-» y «/» siempre distinguen
 
 
 # --- reales escritos en binario con subíndice (2026-12-04) ---------------------------------
