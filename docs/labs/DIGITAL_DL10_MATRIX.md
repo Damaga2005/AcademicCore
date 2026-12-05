@@ -130,9 +130,9 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 
   | Caso | Recuento |
   |---|---|
-  | Salidas exactas (1) | 1041 |
-  | Salidas 0/1 tras carrera (2) | 2163 |
-  | X | 360 |
+  | Salidas exactas (1) | 996 |
+  | Salidas 0/1 tras carrera (2) | 2277 |
+  | X | 432 |
   | Lazos oscilantes | 3 |
 
   **Enumeración exhaustiva en un alcance finito**: `test_biestable_aislado_exhaustivo`
@@ -156,12 +156,12 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   | Caso | Recuento |
   |---|---|
   | Exactas sin carrera | 515 008 |
-  | 0/1 posibles tras carrera | 80 032 |
+  | 0/1 posibles tras carrera | 80 416 |
   | X tras carrera | 68 128 |
 
   - 0 errores del editor sin carrera y 0 lazos que oscilen con estado conocido;
-  - 192 historias se cuentan y no se comprueban: lazo de dos latches tras una carrera que
-    oscila solo en algunas posibilidades.
+  - ninguna historia queda sin comprobar. Si un lazo oscila solo en algunas posibilidades,
+    en esas los latches abiertos pueden valer cualquier cosa (sólido) y cuenta como carrera.
 
   Al construirla salieron dos defectos **del modelo de la prueba**, no del editor:
   - un latch que se cierra mientras otro de su cono se abre no se trataba como carrera;

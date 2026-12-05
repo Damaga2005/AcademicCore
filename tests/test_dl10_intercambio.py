@@ -824,6 +824,11 @@ def _paso_modelo(d, red, clk, x0, x, estado, arranque=False):
                     fijos.append(f)
             if not fijos:
                 oscilan += 1
+                for k in abiertos:          # esta posibilidad no se asienta: cualquier valor
+                    finales.setdefault(k, set()).update((0, 1))
+                for k, val in e.items():
+                    if k not in abiertos:
+                        finales.setdefault(k, set()).add(val)
             for f in fijos:
                 for k, val in f.items():
                     finales.setdefault(k, set()).add(val)
@@ -841,14 +846,15 @@ def _paso_modelo(d, red, clk, x0, x, estado, arranque=False):
             clave = tuple(sorted(sig.items()))
             if clave in vistos:
                 oscilan += 1
+                for k, val in e.items():    # no se asienta: los abiertos, cualquier valor
+                    finales.setdefault(k, set()).update((0, 1) if k in abiertos else (val,))
                 break
             vistos.add(clave)
             e = sig
     if oscilan == total:
         raise _Oscila
-    if oscilan:
-        raise ValueError("oscila solo en algunas completaciones")
-    return finales, carrera
+    # si oscila solo en algunas posibilidades, esas dan cualquier valor (y es carrera)
+    return finales, carrera or bool(oscilan)
 
 
 def _secuencial_libre(rng):
@@ -945,8 +951,6 @@ def test_secuencial_con_carreras_y_lazos(semilla):
                     sim = d.evaluar_secuencial(historia)
                     latch = next(k for k, el in d.elements.items() if el["type"] == "DLATCH")
                     assert sim[latch] not in ("0", "1"), (diseno_a_blif(d), sim)
-                break
-            except ValueError:
                 break
             hubo |= c
             x = nx
@@ -1132,9 +1136,6 @@ def test_dos_biestables_exhaustivo(t1):
                         cuenta["lazo_error"] += 1
                         with pytest.raises(DomainError, match="INVALID_CYCLE"):
                             d.evaluar_secuencial(xs)
-                    continue
-                except ValueError:          # oscila solo en algunas: el editor puede ambas
-                    cuenta["lazo"] += 1
                     continue
                 try:
                     sim = d.evaluar_secuencial(xs)
