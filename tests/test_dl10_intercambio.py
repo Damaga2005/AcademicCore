@@ -901,6 +901,7 @@ def _secuencial_libre(rng):
 
 _CUENTA_CARRERAS = {"exactos": 0, "sanos": 0, "x": 0, "oscila": 0, "oscila_al_arrancar": 0,
                     "error_tras_carrera": 0}
+_SEMILLAS_CARRERAS: set[int] = set()   # las que han terminado en este proceso
 
 
 @pytest.mark.parametrize("semilla", range(24))
@@ -971,14 +972,15 @@ def test_secuencial_con_carreras_y_lazos(semilla):
                     assert int(sim[o]) in posibles[o], (diseno_a_blif(d), historia, o)
                 else:
                     _CUENTA_CARRERAS["x"] += 1
+    _SEMILLAS_CARRERAS.add(semilla)
 
 
 def test_carreras_y_lazos_cubren_los_casos():
     """Que la prueba anterior no pase por vacío: tiene que haber pasado por todos los casos
-    (se ejecuta después: el orden de las pruebas de un fichero se respeta)."""
-    if not _CUENTA_CARRERAS["exactos"]:
-        for s in range(24):
-            test_secuencial_con_carreras_y_lazos(s)
+    (se ejecuta después). Con ``pytest -n`` este proceso puede haber visto solo algunas
+    semillas: se ejecutan aquí las que falten, para contar siempre las 24."""
+    for s in sorted(set(range(24)) - _SEMILLAS_CARRERAS):
+        test_secuencial_con_carreras_y_lazos(s)
     c = _CUENTA_CARRERAS
     assert c["exactos"] > 500 and c["sanos"] > 100 and c["x"] > 20 and c["oscila"] >= 3, c
     assert c["oscila_al_arrancar"] >= 1, c

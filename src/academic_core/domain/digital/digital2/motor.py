@@ -423,8 +423,9 @@ class Simulador:
     def _biestable(self, p: Puerta) -> None:
         """DL-8. Un biestable mira su reloj y sus asíncronas en cada cambio de entrada; si
         no hay flanco ni asíncrona activa, no hace nada (un cambio de dato entre flancos no
-        anula el cambio de Q ya programado). En el flanco, Q⁺ se calcula con los datos y Q
-        de este instante (``valores.biestable``). Un dato que cambia **en el mismo ciclo
+        anula el cambio de Q ya programado). En el flanco, Q⁺ se calcula con los datos de este
+        instante y con el Q **interno**: el último valor programado, aunque con retardo aún no
+        haya llegado a la salida (``valores.biestable``). Un dato que cambia **en el mismo ciclo
         delta** que el reloj (violación de setup/hold con retardo nulo), antes o después de
         él en la cola, se prueba con su valor de antes y con el de ahora: si Q⁺ no coincide,
         ``X`` (ver :meth:`_alternativas`; no depende del orden de la cola). El cambio se

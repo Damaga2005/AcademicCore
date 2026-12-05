@@ -32,6 +32,8 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 | Cuarta vuelta: herramientas reales | Resultado |
 |---|---|
 | `ACADEMICCORE_ESPRESSO=…/bin/espresso ACADEMICCORE_ESPRESSO_EJEMPLOS=…/espresso-logic ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex QT_QPA_PLATFORM=offscreen pytest tests/test_dl10_*.py tests/test_dl_pipeline_lista.py tests/test_dl8b_secuencial.py tests/test_dl8b_sta_robustez.py -rs` | **438 passed, 0 skipped** (63 s) |
+| La misma orden con `-n 4` en la quinta vuelta (con `test_dl10_carreras_retardos.py`) | **458 passed, 0 skipped** (114 s) |
+| `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python tests/herramientas/enumeracion_tres_biestables.py 4` | salida 0, sin contraejemplos (350 s; recuentos en §3) |
 | ABC `cec`: ida y vuelta de 20 diseños; 10 o más diseños con una puerta cambiada | «equivalentes» en los 20; «distintos» en todos los cambiados (control negativo) |
 | Yosys `read_blif` + `check -assert`: 10 BLIF nuestros; 2 BLIF rotos | aceptados los 10; rechazados los 2 |
 | Espresso: 20 PLA aleatorios nuestros | antes del arreglo, 1 error (PLA sin cubos, §3); después, la tabla coincide en las filas especificadas |
@@ -171,18 +173,79 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   Ahora un lazo de latches en transitorio admite cualquiera de sus puntos fijos (enumerados),
   y solo oscila seguro si no tiene ninguno. Pasa con el motor anterior también: el defecto
   antiguo (un valor posible dado como seguro) solo lo detecta la prueba exacta del biestable
-  aislado. Lo que sigue siendo por muestreo: circuitos de más de dos biestables o con más
-  puertas (`test_secuencial_con_carreras_y_lazos`).
+  aislado. Lo que sigue siendo por muestreo: circuitos de más de tres biestables, con más
+  puertas o historias de tres biestables de más de un paso (`test_secuencial_con_carreras_y_lazos`).
 
   Lo que **no** se afirma:
   - que la X sea mínima: tras una carrera el editor puede dar X donde el modelo da un
     valor, por pesimismo puerta a puerta;
-  - nada sobre circuitos con retardos (DL-5/DL-8b tienen sus propias pruebas);
+  - sobre circuitos con retardos, solo lo que dice el apartado «Carreras con retardo no
+    nulo» de abajo (DL-5/DL-8b tienen además sus propias pruebas);
   - nada fuera de los diseños sorteados (hasta 3 datos, 3 biestables, 5 puertas y 1 latch).
 
   Al arrancar, un latch transparente dentro de su propio lazo parte de U (el editor no
   inventa su valor). Un lazo que oscila en t = 0 se queda en U y no da error. Se comprueba
   (4 casos) que el latch queda desconocido y nunca con un 0/1 inventado.
+- **Tres biestables, exhaustivo en un alcance finito y fuera de pytest**
+  (`tests/herramientas/enumeracion_tres_biestables.py`):
+  - tres elementos DFF/TFF/JKFF/DLATCH, asc/desc, con reloj común;
+  - cada pin de dato a `a`, a NOT(`a`) o a uno de los otros dos;
+  - un circuito por clase de permutación: 29 848 de 175 616;
+  - sus 8 estados iniciales y las 16 transiciones de un paso de (`a`, reloj).
+
+  Se aplican las mismas afirmaciones que con dos biestables. Comando:
+  `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python tests/herramientas/enumeracion_tres_biestables.py 4`
+  sobre el árbol de este commit: **salida 0** en 350 s.
+
+  | Caso | Recuento |
+  |---|---|
+  | Historias | 3 820 544 |
+  | Exactas sin carrera | 9 933 312 |
+  | 0/1 posibles tras carrera | 1 042 900 |
+  | X tras carrera | 485 132 |
+  | Errores del editor tras carrera (admitidos) | 96 |
+  | Lazos sin punto fijo con estado conocido | 0 |
+
+  Es un solo paso tras el arranque, no dos como con dos biestables. Control con mutaciones
+  del motor (300 circuitos al azar):
+  - un latch que no copia D al abrirse: detectado;
+  - un flanco que ve solo el valor actual del dato, o que ignora un dato que cambia después
+    del reloj en el mismo instante: **no** detectado, porque el valor resultante es uno de
+    los posibles del modelo de conjuntos.
+
+  Esos dos defectos los detectan la prueba exacta del biestable aislado y la de carreras con
+  retardo (abajo). Esta enumeración prueba solidez y exactitud sin carrera, no la X mínima.
+- **Carreras con retardo no nulo** (`tests/test_dl10_carreras_retardos.py`). Son los mismos
+  1296 circuitos de dos biestables, ahora con un retardo entero de 1 a 3 en la NOT y en cada
+  biestable (`set_delay`). Pasan por el puente al motor de eventos con estímulos de `a` y del
+  reloj en instantes enteros. Se compara la forma de onda **entera** de las cinco redes,
+  instante a instante hasta t = 40, con un modelo de referencia escrito en la prueba:
+  - no usa cola ni ciclos delta: aplica a la vez todo lo que madura en un instante;
+  - lo escribe a partir del modelo declarado: NOT inercial, biestable que programa en t + d,
+    flanco con el dato de antes y el de ahora si cambia en ese instante, latch que se cierra
+    con D cambiando → X, completaciones de X/U.
+
+  Resultado: 6 semillas × 700 muestras = 4200 casos, todas iguales. En 2170 un dato cambia
+  en el mismo instante que el reloj (carrera con retardo) y en 1227 sale X o U tras el
+  arranque. Hay además un caso a mano: DFF → DFF con el flanco justo cuando llega Q1 da X, y
+  un instante después da 1.
+
+  Tres mutaciones del motor, probadas a mano y deshechas, hacen fallar la prueba:
+  - el flanco ve solo el valor actual del dato;
+  - el cierre del latch ignora el cambio simultáneo de D;
+  - el flanco usa el Q visible en vez del último programado.
+
+  Esta última dejó ver que el docstring de `_biestable` decía «Q de este instante» cuando el
+  motor usa el Q interno (el último valor programado). Se ha corregido el docstring, no el
+  comportamiento.
+
+  Lo que **no** prueba:
+  - que la semántica declarada (X ante setup/hold de ancho cero) sea la física: el modelo la
+    comparte;
+  - retardos no enteros, asimétricos o nulos mezclados con no nulos, ni los modelos de
+    transporte o de ventana;
+  - circuitos de más de dos biestables con retardo;
+  - todos los estímulos: es un muestreo con semillas fijas, no una enumeración.
 - **Defecto del motor encontrado así (corregido).** Con un dato que cambia en el mismo
   instante que el flanco, el editor daba un valor seguro que dependía del orden de la cola.
   Ejemplo: T 1→0 en el flanco daba «se queda». Ahora numera los ciclos delta y prueba las dos
