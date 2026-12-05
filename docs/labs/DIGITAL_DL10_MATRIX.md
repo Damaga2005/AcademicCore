@@ -174,7 +174,7 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   y solo oscila seguro si no tiene ninguno. Pasa con el motor anterior también: el defecto
   antiguo (un valor posible dado como seguro) solo lo detecta la prueba exacta del biestable
   aislado. Lo que sigue siendo por muestreo: circuitos de más de tres biestables, con más
-  puertas o historias de tres biestables de más de un paso (`test_secuencial_con_carreras_y_lazos`).
+  puertas o historias de tres biestables de más de dos pasos (`test_secuencial_con_carreras_y_lazos`).
 
   Lo que **no** se afirma:
   - que la X sea mínima: tras una carrera el editor puede dar X donde el modelo da un
@@ -206,7 +206,20 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   | Errores del editor tras carrera (admitidos) | 96 |
   | Lazos sin punto fijo con estado conocido | 0 |
 
-  Es un solo paso tras el arranque, no dos como con dos biestables. Control con mutaciones
+  **Dos pasos** (`… enumeracion_tres_biestables.py 4 2`, sobre el commit `3064e22`, con el
+  motor ya corregido): **salida 0** en 1494 s, sin contraejemplos. Un paso sobre ese mismo
+  commit: los mismos recuentos de arriba (337 s).
+
+  | Caso (dos pasos) | Recuento |
+  |---|---|
+  | Historias | 15 282 176 |
+  | Exactas sin carrera | 34 337 568 |
+  | 0/1 posibles tras carrera | 7 737 392 |
+  | X tras carrera | 3 770 224 |
+  | Errores del editor tras carrera (admitidos) | 448 |
+  | Lazos sin punto fijo con estado conocido | 0 |
+
+  Control con mutaciones
   del motor (300 circuitos al azar):
   - un latch que no copia D al abrirse: detectado;
   - un flanco que ve solo el valor actual del dato, o que ignora un dato que cambia después

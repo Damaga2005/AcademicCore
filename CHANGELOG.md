@@ -4,7 +4,7 @@
 
 - `tests/herramientas/enumeracion_tres_biestables.py` (fuera de pytest): todos los circuitos
   de tres biestables salvo permutación, con sus 8 estados iniciales y las 16 transiciones de
-  un paso, frente al modelo de referencia de conjuntos. Resultado: 29 848 circuitos, 3 820 544 historias de un paso, 9 933 312 salidas exactas sin carrera, 1 042 900 0/1 posibles tras carrera, 485 132 X, 96 errores del editor tras carrera (admitidos), 0 lazos sin error y ningún contraejemplo (350 s con 4 procesos).
+  un paso (y de dos: 15 282 176 historias, salida 0, sin contraejemplos), frente al modelo de referencia de conjuntos. Resultado con un paso: 29 848 circuitos, 3 820 544 historias de un paso, 9 933 312 salidas exactas sin carrera, 1 042 900 0/1 posibles tras carrera, 485 132 X, 96 errores del editor tras carrera (admitidos), 0 lazos sin error y ningún contraejemplo (350 s con 4 procesos).
 - `tests/test_dl10_carreras_retardos.py`: los 1296 circuitos de dos biestables con retardos
   enteros de 1 a 3 en el motor de eventos. Se compara la forma de onda entera con un modelo
   por instantes escrito en la prueba: 4200 muestras iguales, 2170 con carrera de dato y
