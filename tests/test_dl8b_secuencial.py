@@ -591,6 +591,65 @@ def test_motor_contador_sincrono_y_clear():
     assert (r[t1], r[t0]) == ("0", "0")
 
 
+@pytest.mark.parametrize("dato_primero", [True, False])
+@pytest.mark.parametrize("tipo, inicial, antes, ahora, esperado", [
+    # T 1→0 en el flanco: con el de antes conmuta (0), con el de ahora se queda (1) → X
+    ("TFF", 1, 1, 0, "X"),
+    # D 1→0 con Q = 0: con el de antes 1, con el de ahora 0 → X
+    ("DFF", 0, 1, 0, "X"),
+    ("DFF", 1, 0, 1, "X"),
+    # T 0→1 con Q = 1: se queda (1) o conmuta (0) → X
+    ("TFF", 1, 0, 1, "X"),
+])
+def test_carrera_dato_reloj_da_x_sea_cual_sea_el_orden(dato_primero, tipo, inicial, antes,
+                                                       ahora, esperado):
+    """Regresión DL-10: un dato que cambia en el mismo ciclo delta que el flanco puede verse
+    con su valor de antes o con el de ahora; si Q⁺ difiere, X. Antes el editor daba un valor
+    seguro que dependía del orden de la cola (p. ej. T 1→0: «se queda» si el dato iba
+    primero; «conmuta» si iba después). El orden se cambia creando las entradas al revés."""
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    if dato_primero:
+        dd, clk = d.add_input(0, 0), d.add_input(0, 40)
+    else:
+        clk, dd = d.add_input(0, 40), d.add_input(0, 0)
+    ff = d.add_gate(tipo, 60, 0)
+    d.set_flipflop(ff, inicial=inicial)
+    d.connect(dd, ff, 0)
+    d.connect(clk, ff, 1)
+    d.connect(ff, d.add_output(140, 0), 0)
+    h = [{dd: antes, clk: 0}, {dd: ahora, clk: 1}]
+    assert d.evaluar_secuencial(h)[ff] == esperado
+
+
+@pytest.mark.parametrize("dato_primero", [True, False])
+def test_carrera_que_no_cambia_el_resultado_y_dato_por_puerta(dato_primero):
+    """Sin X cuando las dos posibilidades coinciden (D que
+    llega por un NOT cambia en un ciclo delta posterior: el flanco ve el de antes)."""
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    if dato_primero:
+        dd, clk = d.add_input(0, 0), d.add_input(0, 40)
+    else:
+        clk, dd = d.add_input(0, 40), d.add_input(0, 0)
+    n = d.add_gate("NOT", 30, 0)
+    ff = d.add_gate("DFF", 60, 0)
+    jk = d.add_gate("JKFF", 60, 80)
+    d.connect(dd, n, 0)
+    d.connect(n, ff, 0)
+    d.connect(clk, ff, 1)
+    d.connect(dd, jk, 0)                      # J = dato, K = dato: con Q = 0, J manda
+    d.connect(dd, jk, 1)
+    d.connect(clk, jk, 2)
+    d.connect(ff, d.add_output(140, 0), 0)
+    d.connect(jk, d.add_output(140, 80), 0)
+    r = d.evaluar_secuencial([{dd: 0, clk: 0}, {dd: 1, clk: 1}])
+    assert r[ff] == "1"                       # NOT(0) de antes: 1, seguro
+    assert r[jk] == "X"                       # J=K 0→1 con Q=0: 0 (antes) o 1 (ahora)
+    r = d.evaluar_secuencial([{dd: 0, clk: 0}, {dd: 0, clk: 1}])
+    assert r[jk] == "0"                       # sin cambio de dato: sin X
+
+
 # --- E0 ---------------------------------------------------------------------------------
 
 

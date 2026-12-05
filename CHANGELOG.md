@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-05 - Diseño Digital, DL-10 (tercera vuelta): carreras, lazos, reloj global y LaTeX
+
+- **Defecto del motor del editor corregido** (`digital2/motor`): con un dato que cambia en el
+  mismo ciclo delta que el flanco, Q⁺ dependía del orden de la cola y podía salir un valor
+  seguro que no lo era (T 1→0 en el flanco → «se queda»). Ahora se numeran los ciclos delta
+  y se prueba el dato con su valor de antes y de ahora; si discrepan, X. Hay regresiones que
+  fallan con el motor anterior.
+- Las carreras y los lazos por latches ya no quedan fuera. Se comparan con un modelo de
+  referencia de conjuntos de valores posibles sobre el BLIF exportado: exacto sin carreras,
+  sólido con ellas, y `INVALID_CYCLE` ↔ oscilación. Lo comprueba
+  `test_secuencial_con_carreras_y_lazos`.
+- `blif_a_diseno`: un latch sin tipo o sin reloj (reloj global) es un **error** por defecto.
+  `reloj_global=True` (casilla en la pestaña) aplica la interpretación declarada, con aviso.
+- `test_latex_compila_con_pdflatex`: se salta sin TeX (no verificado en local). El pipeline
+  de Linux instala TeX Live y la exige.
+- `test_dl8b_sta_robustez`: la lectura tiene en cuenta el desfase del reloj de cada
+  biestable. Antes leía 0,01 antes de que Q cambiara en un caso límite permitido.
+- Sin verificar todavía: ABC, Yosys y Espresso reales, la compilación del LaTeX y la CI (el
+  pipeline no arranca).
+
 ## 2026-12-05 - Diseño Digital, DL-10 (segunda vuelta, cierre): esquema, informes, oráculos y pestaña
 
 - `ui/digital_svg` y `ui/digital_imagen`: el esquema en SVG (misma geometría que el lienzo,

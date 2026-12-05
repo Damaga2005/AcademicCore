@@ -23,6 +23,7 @@ from pathlib import Path
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QHBoxLayout,
@@ -77,7 +78,13 @@ class DigitalIntercambioView(QWidget):
         self.btn_al_editor = QPushButton("Al editor")
         self.btn_al_editor.setEnabled(False)
         self.btn_al_editor.setToolTip("Construye el circuito de la tabla importada")
-        for w in (self.fmt_in, self.btn_abrir, self.btn_importar, self.btn_al_editor):
+        self.reloj_global = QCheckBox("Latches sin reloj: reloj global nuevo")
+        self.reloj_global.setToolTip(
+            "BLIF permite latches sin tipo ni reloj («reloj global») sin decir cuál es. Por "
+            "defecto se rechazan; marcado, cada uno es un DFF de flanco ascendente con una "
+            "entrada de reloj nueva (elección declarada, con aviso).")
+        for w in (self.fmt_in, self.btn_abrir, self.btn_importar, self.btn_al_editor,
+                  self.reloj_global):
             f1.addWidget(w)
         f1.addStretch(1)
         lay.addLayout(f1)
@@ -142,7 +149,7 @@ class DigitalIntercambioView(QWidget):
         self.btn_al_editor.setEnabled(False)
         try:
             if formato == "blif":
-                imp = I.blif_a_diseno(texto)
+                imp = I.blif_a_diseno(texto, reloj_global=self.reloj_global.isChecked())
                 self.abrir_en_editor.emit(imp.diseno)
                 self.estado_in.setText(self._resumen(imp, "Circuito importado al editor"))
                 return imp

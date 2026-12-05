@@ -132,3 +132,13 @@ def test_la_pestana_esta_en_el_panel_y_lleva_al_editor(qtbot, tmp_path):
     p.intercambio.importar(".model m\n.inputs a\n.outputs y\n.names a y\n0 1\n.end\n", "blif")
     assert p.tabs.currentWidget() is p.editor
     assert p.editor.canvas.design.evaluar({"a": 0})["y"] == 1
+
+
+def test_reloj_global_solo_si_se_marca(vista):
+    texto = ".inputs d\n.outputs q\n.latch d q 0\n.end\n"
+    assert vista.importar(texto, "blif") is None
+    assert vista.recibidos == [] and "reloj global" in vista.estado_in.text()
+    vista.reloj_global.setChecked(True)
+    imp = vista.importar(texto, "blif")
+    assert imp is not None and len(vista.recibidos) == 1
+    assert "⚠" in vista.estado_in.text() and "reloj" in vista.estado_in.text()

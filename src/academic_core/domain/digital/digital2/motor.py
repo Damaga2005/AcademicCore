@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import hashlib
 import heapq
+import itertools
 import json
 import re
 from dataclasses import dataclass, field
@@ -342,6 +343,13 @@ class Simulador:
         self._iniciado = False
         self._reloj_antes: dict[str, str] = {}                   # biestable → reloj que vio
         self._cierre: dict[str, object] = {}                     # latch → instante en que cerró
+        # ciclos delta: un evento programado para el mismo instante por el proceso de otro
+        # va al nivel siguiente; los estímulos y los cambios de otro instante, al 0
+        self._nivel_de: dict[int, int] = {}                      # seq → nivel delta
+        self._nivel = 0                                          # nivel del evento en proceso
+        self._en_evento = False
+        self._previo: dict[str, tuple[Decimal, int, str]] = {}   # red → (t, nivel, valor de antes)
+        self._flanco: dict[str, tuple] = {}                      # biestable → flanco de ahora
 
     def _retardo(self, p: Puerta, nuevo: str) -> Decimal:
         nominal = p.retardo(nuevo)
@@ -360,6 +368,8 @@ class Simulador:
         if self.registrar:
             self._origen[self._seq] = (self._causa, entradas,
                                        self.ahora if self._causa is not None else None)
+        if self._en_evento and t == self.ahora:
+            self._nivel_de[self._seq] = self._nivel + 1
         heapq.heappush(self._cola, (t, self._seq, conductor, v))
         self._pendientes.setdefault(conductor, []).append((t, self._seq, v))
         self._seq += 1
@@ -414,9 +424,11 @@ class Simulador:
         """DL-8. Un biestable mira su reloj y sus asíncronas en cada cambio de entrada; si
         no hay flanco ni asíncrona activa, no hace nada (un cambio de dato entre flancos no
         anula el cambio de Q ya programado). En el flanco, Q⁺ se calcula con los datos y Q
-        de este instante (``valores.biestable``); si un dato cambió **en este mismo
-        instante** antes que el reloj (violación de setup con retardo nulo), Q⁺ es ``X``.
-        El cambio se programa a ``ahora + retardo`` y anula lo pendiente posterior."""
+        de este instante (``valores.biestable``). Un dato que cambia **en el mismo ciclo
+        delta** que el reloj (violación de setup/hold con retardo nulo), antes o después de
+        él en la cola, se prueba con su valor de antes y con el de ahora: si Q⁺ no coincide,
+        ``X`` (ver :meth:`_alternativas`; no depende del orden de la cola). El cambio se
+        programa a ``ahora + retardo`` y anula lo pendiente posterior."""
         nd = len(V.BIESTABLES[p.tipo])
         datos = tuple(self.valor[r] for r in p.entradas[:nd])
         rel = p.entradas[nd]
@@ -445,18 +457,42 @@ class Simulador:
             else:
                 nuevo = V.biestable(p.tipo, q, datos, antes, clk, pre, clr, p.flanco)
         else:
+            ahora = (self.ahora, self._nivel)
             if not asinc and antes == clk:
-                return
-            nuevo = V.biestable(p.tipo, q, datos, antes, clk, pre, clr, p.flanco)
-            if (not asinc and nuevo in "01" and antes != clk and dato_ahora
-                    and nuevo != V.biestable(p.tipo, q, datos, clk, clk, pre, clr, p.flanco)):
-                nuevo = "X"
+                f = self._flanco.get(p.id)
+                if f is None or f[0] != ahora:
+                    return
+                # un dato cambia en el mismo ciclo delta que el flanco, después de él
+                _, q, antes, clk = f
+            elif not asinc:
+                self._flanco[p.id] = (ahora, q, antes, clk)
+            nuevo = self._alternativas(p, nd, q, antes, clk, pre, clr) if not asinc else \
+                V.biestable(p.tipo, q, datos, antes, clk, pre, clr, p.flanco)
+            q = self._proyectado(p.id)
         if nuevo == q:
             return
         t = self.ahora + self._retardo(p, nuevo)
         self._anular(p.id, desde=t)
         if nuevo != self._proyectado(p.id):
             self._programar(t, p.id, nuevo, datos + (clk,))
+
+    def _alternativas(self, p: Puerta, nd: int, q, antes, clk, pre, clr) -> str:
+        """Q⁺ en un flanco. Un dato que cambia en el **mismo ciclo delta** que el reloj
+        (antes o después en la cola: el orden es arbitrario) puede verse con su valor de
+        antes o con el de ahora; si las dos dan lo mismo, ese valor; si no, ``X``. Un dato
+        que cambia en un ciclo delta posterior (p. ej. la salida de otro biestable del mismo
+        flanco) llega tarde: se ve el de antes (ya lo vio el flanco)."""
+        opciones = []
+        for r in p.entradas[:nd]:
+            pr = self._previo.get(r)
+            v = self.valor[r]
+            opciones.append((pr[2], v) if pr is not None and pr[:2] == (
+                self.ahora, self._nivel) and pr[2] != v else (v,))
+        res = {V.biestable(p.tipo, q, d, antes, clk, pre, clr, p.flanco)
+               for d in itertools.product(*opciones)}
+        if len(res) == 1:
+            return res.pop()
+        return "U" if "U" in res else "X"
 
     def _reevaluar(self, p: Puerta, red: str | None = None) -> None:
         if p.es_biestable:
@@ -533,6 +569,7 @@ class Simulador:
         self._delta = (t, n)
         self._procesados += 1
         self.ahora = t
+        self._nivel = self._nivel_de.pop(s, 0)
         self._pendientes[cond] = [x for x in self._pendientes.get(cond, []) if x[1] != s]
         causa, ins, prog = self._origen.pop(s, (None, None, None))
         red = self._red_de(cond)
@@ -551,15 +588,20 @@ class Simulador:
             self.registro.append(EventoMotor(self._procesados, t, s, cond, v, red, antes, nuevo,
                                              causa, ins, prog))
         if nuevo != self.valor[red]:
+            pr = self._previo.get(red)
+            if pr is None or pr[:2] != (t, self._nivel):
+                self._previo[red] = (t, self._nivel, self.valor[red])
             self.valor[red] = nuevo
             self._cambios[red].append((t, nuevo))
             self._ultimo[red] = t
             self._causa = s
+            self._en_evento = True
             try:
                 for p in self._lectores[red]:
                     self._reevaluar(p, red)
             finally:
                 self._causa = None
+                self._en_evento = False
         return True
 
     def ejecutar(self, hasta=None) -> Traza:

@@ -7,8 +7,10 @@
   (árbol igual) y, si la cubierta es del OFF-set, NOR/NOT al final. Un cubo de un literal o
   un OR de un término son la propia red (el editor no tiene BUF: se usa el cable). Los
   latches: ``re``/``fe`` → DFF de flanco ascendente/descendente; ``ah``/``al`` → DLATCH
-  activo a 1/0; sin tipo (reloj global) → DFF ascendente con una entrada de reloj nueva
-  (aviso). ``.exdc`` no tiene equivalente en el diseño: se ignora con aviso.
+  activo a 1/0. Un latch **sin tipo o sin reloj** («global clock» en la especificación, que
+  no dice cuál es ni qué flanco) se **rechaza** (falla cerrado) salvo que se pida
+  ``reloj_global=True``: entonces es un DFF ascendente con una entrada de reloj nueva y un
+  aviso (elección declarada, no de la especificación). ``.exdc`` no tiene equivalente en el diseño: se ignora con aviso.
 - :func:`diseno_a_blif`: un diseño → texto BLIF. Puertas → cubiertas; DFF/DLATCH →
   ``.latch``; TFF y JKFF → ``.latch`` con su función de siguiente estado como ``.names``;
   cada salida → un ``.names`` buffer. Falla cerrado con lo que BLIF genérico no expresa:
@@ -128,9 +130,17 @@ class _Constructor:
         return self.puerta("NOT", [self.puerta("OR", terminos)])
 
 
-def blif_a_diseno(texto: str) -> Importado:
-    """BLIF → diseño del editor (ver el módulo). Falla cerrado si el BLIF no es válido."""
+def blif_a_diseno(texto: str, *, reloj_global: bool = False) -> Importado:
+    """BLIF → diseño del editor (ver el módulo). Falla cerrado si el BLIF no es válido o
+    si tiene latches sin tipo o sin reloj y no se pide ``reloj_global``."""
+    if not isinstance(reloj_global, bool):
+        raise _bad("reloj_global: sí o no")
     red = B.leer_blif(texto)
+    sin_reloj = [la.salida for la in red.latches if la.tipo is None or la.control is None]
+    if sin_reloj and not reloj_global:
+        raise _bad(f"latch sin tipo o sin reloj ({', '.join(sin_reloj[:5])}): BLIF los ata "
+                   "a un reloj global que no define; para tomarlo como un DFF de flanco "
+                   "ascendente con una entrada de reloj nueva, impórtalo con «reloj global»")
     k = _Constructor(red.nombre if _ID.fullmatch(red.nombre) else "importado")
     d = k.d
     for i, s in enumerate((*red.entradas, *red.relojes)):

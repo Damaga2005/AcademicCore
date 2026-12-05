@@ -1,17 +1,22 @@
 # Diseño Digital, fase DL-10 (importar/exportar): matriz de trazabilidad
 
-Fecha: 2026-12-05 (segunda vuelta, cierre). Rama: `claude/peaceful-shannon-ge2ab1`.
+Fecha: 2026-12-05 (tercera vuelta: carreras, lazos, reloj global y LaTeX). Rama: `claude/peaceful-shannon-ge2ab1`.
 
 Alcance según `DIGITAL_DESIGN_LAB.md` §19: «BLIF, CSV, PLA, VCD, PNG/SVG/PDF, informes;
 oráculos externos opcionales».
 
-**Estado: hecha en su alcance, sin CI y con dos comprobaciones sin hacer** (§3 y §4): que
-las herramientas externas (ABC, Yosys, Espresso) acepten nuestros ficheros no se ha podido
-ejecutar (no están instaladas y su instalación se denegó en este entorno; el pipeline de
-Linux las instala y las exige, pero no arranca por la facturación de la cuenta). Todo lo de
-abajo es local.
+**Estado: hecha en su alcance, sin CI y con dos comprobaciones sin hacer** (§3 y §4):
+(1) que las herramientas externas (ABC, Yosys, Espresso) acepten nuestros ficheros y (2) que
+el informe LaTeX compile con `pdflatex`. Ninguna se ha podido ejecutar: las herramientas no
+están instaladas en este entorno y su instalación se denegó. El pipeline de Linux instala y
+exige Yosys/ABC y `pdflatex`, pero no arranca por la facturación de la cuenta. Espresso no
+está en el pipeline. Todo lo de abajo es local.
 
-Primera vuelta: BLIF, PLA y CSV. Segunda vuelta: imagen del esquema (SVG, PNG, PDF),
+Primera vuelta: BLIF, PLA y CSV. Tercera vuelta: las carreras y los lazos por latches
+pasan de «fuera» a probados frente a un modelo de referencia, y destapan un defecto del
+motor del editor (§3, corregido). Los latches sin reloj se rechazan salvo que se pida
+«reloj global». El LaTeX tiene una prueba de compilación (se salta sin `pdflatex`). Segunda
+vuelta: imagen del esquema (SVG, PNG, PDF),
 informes (Markdown, LaTeX, HTML, PDF), oráculos externos opcionales, pestaña «Importar /
 Exportar» y un defecto del enrutador del editor encontrado por las pruebas de la imagen
 (§3).
@@ -20,7 +25,8 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 
 | Comando (con `PYTHONPATH=src`, `-p no:cacheprovider`) | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen pytest tests/test_dl10_*.py tests/test_dl_pipeline_lista.py -p no:randomly -rs` | 194 passed, 3 skipped (8 s): intercambio 127, imagen 19, informe 20, externos 11 + 3 saltadas (ABC, Yosys y Espresso no instalados: **no verificado**), interfaz 8, casos oficiales 8, lista del pipeline 1 |
+| `QT_QPA_PLATFORM=offscreen pytest tests/test_dl10_*.py tests/test_dl_pipeline_lista.py -p no:randomly -rs` (tercera vuelta) | 223 passed, 4 skipped (11 s): intercambio 155, imagen 19, informe 20 + 1 saltada (`pdflatex` no instalado: **no verificado**), externos 11 + 3 saltadas (ABC, Yosys y Espresso no instalados: **no verificado**), interfaz 9, casos oficiales 8, lista del pipeline 1 |
+| `pytest tests/test_dl8b_secuencial.py tests/test_dl8b_sta_robustez.py` (por el cambio del motor) | pasan; las 8 regresiones de carrera fallan con el motor anterior (comprobado con `git stash`) |
 | `pytest tests/test_dl3_esquema.py tests/test_dl3_ui_editor.py` (por el cambio del enrutador) | 101 passed |
 | `pytest tests/test_ux_engineering.py tests/test_e01_explainable_expansion.py tests/test_dl7_comprobacion.py -n 4` (por la pestaña nueva en el panel) | 170 passed, 1 skipped |
 | Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py tests/test_dl10_validacion_oficial.py` | 491 passed, 10 xfailed (464 en el alcance, 454 coinciden, 10 discrepan) |
@@ -33,13 +39,14 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 |---|---|---|---|---|---|
 | BLIF: leer `.model`, `.inputs`, `.outputs`, `.clock`, `.end`, `#`, `\` | `formatos/blif.py` (`leer_blif`) | especificación de Berkeley de 2005; `.input`/`.output` en singular tolerados; E/S deducidas si no se declaran | `test_blif_continuacion_comentarios_y_constantes`, casos oficiales `BLIF-1-SIMPLE` | ejemplos de la especificación (regla 11) | hecho |
 | BLIF: `.names` (ON, OFF, constantes) | `Nodo`, `leer_blif`, `evaluar` | cubierta ON **o** OFF (mezclar = error); hasta 16 entradas por puerta | diferencial en todas las combinaciones (`test_blif_importado_coincide_con_el_evaluador_blif`, 180 redes aleatorias), `BLIF-2-SOP/CERO/UNO` | dos evaluadores (cubiertas tal cual frente al simulador del editor) y la respuesta impresa | hecho |
-| BLIF: `.latch` re/fe/ah/al, inicial 0/1/2/3, sin reloj | `Latch`; `blif_a_diseno` → DFF/DLATCH | 2 y 3 → «X»; sin tipo o `NIL` → DFF ascendente con reloj nuevo (la especificación deja abierto el reloj global: se avisa); `as` no se admite | `test_latch_sin_reloj_y_tipos`, `BLIF-4-FF`, diferencial secuencial (64 diseños, 18 pasos cada uno; el latch transparente toma su dato de entradas, puertas o biestables) con control negativo (17 de 20 flancos cambiados se notan); `test_carrera_del_latch_da_x` | evaluador BLIF paso a paso frente a `evaluar_secuencial` (motor ampliado) | hecho (limitado: ver §3) |
+| BLIF: `.latch` re/fe/ah/al, inicial 0/1/2/3, sin reloj | `Latch`; `blif_a_diseno` → DFF/DLATCH | 2 y 3 → «X»; sin tipo o `NIL` (reloj global, que la especificación no define) → **error** por defecto; con `reloj_global=True` (casilla en la pestaña), DFF ascendente con una entrada de reloj nueva y aviso; `as` no se admite | `test_latch_sin_reloj_se_rechaza_por_defecto` (3), `test_latch_sin_reloj_y_tipos`, `test_reloj_global_solo_si_se_marca` (interfaz), `BLIF-4-FF`, diferencial secuencial (64 diseños, 18 pasos cada uno; el latch transparente toma su dato de entradas, puertas o biestables) con control negativo (17 de 20 flancos cambiados se notan); `test_carrera_del_latch_da_x` | evaluador BLIF paso a paso frente a `evaluar_secuencial` (motor ampliado) | hecho (limitado: ver §3) |
 | BLIF: `.subckt` (jerarquía) | `_aplanar` | prefijo `instanciaK/`; tope de 8 niveles y 5000 nodos al aplanar; formales sin conectar = error | `test_blif_subcircuitos_anidados`, `test_blif_limites` (profundidad y explosión exponencial), `BLIF-3-EXDC` | tabla exhaustiva frente a la función a mano | hecho |
 | BLIF: `.exdc` | `RedBLIF.exdc` | solo salidas primarias en función de entradas primarias; el diseño no tiene indiferentes: se ignora con aviso al importar | `BLIF-3-EXDC`, `test_exdc_se_ignora_con_aviso` | respuesta impresa | hecho |
 | BLIF: comprobaciones (un conductor, nada sin definir, sin ciclos combinacionales) | `_comprobar`, `_orden` | «all feedback loops … through a generic-latch» | `test_blif_falla_cerrado` (22 entradas malas) | — | hecho |
 | BLIF: no admitidos (`.gate`, `.mlatch`, `.search`, kiss, tiempos) | `NO_ADMITIDAS` | error explícito | `test_blif_falla_cerrado` | — | fuera (declarado) |
 | BLIF → diseño del editor | `application/digital_intercambio.blif_a_diseno` | SOP: NOT por literal (compartido), AND por cubo, OR; árboles de ≤ 8; OFF → NOR/NOT; nombres saneados con aviso; Q realimentado directo → AND(Q, Q) | diferencial exhaustivo (arriba), `test_arbol_para_mas_de_ocho_literales` | evaluador BLIF | hecho |
 | Diseño → BLIF | `diseno_a_blif` | puertas → cubiertas; DFF/DLATCH → `.latch`; TFF/JK → `.latch` con su siguiente estado; salidas por un `.names` buffer; entradas que solo son reloj → `.clock` | `test_diseno_blif_diseno_es_equivalente` (100 diseños: miter + evaluador BLIF), `test_secuencial_exportado_sigue_al_simulador`, control negativo `test_equivalencia_detecta_una_puerta_cambiada` | `equivalencia_de_circuitos` y evaluador BLIF | hecho |
+| Secuencial con carreras y lazos (dato y reloj a la vez, latch que se cierra con su dato cambiando, lazos por el latch transparente) | motor del editor (`digital2/motor._biestable`, `_alternativas`) frente a un modelo de referencia escrito en la prueba sobre el BLIF exportado | retardo nulo con ciclos delta; el modelo da el **conjunto de valores posibles** de cada biestable (ver §3) | `test_secuencial_con_carreras_y_lazos` (24 semillas × 4 diseños × 15 pasos), `test_carreras_y_lazos_cubren_los_casos` (recuentos mínimos), regresiones del motor en `test_dl8b_secuencial.py` | modelo propio de conjuntos sobre el evaluador BLIF; no comparte código con el motor | hecho (con el alcance de §3) |
 | Diseño → BLIF: lo que no se expresa | `diseno_a_blif` | falla cerrado: tres estados, drenador abierto, pull-up, SR, PRE'/CLR', pines sueltos | `test_exportar_falla_cerrado` (5 casos) | — | hecho |
 | PLA: leer (`.i .o .ilb .ob .type .phase .p .e`, símbolos 0–4, `~`, `\|`) | `formatos/pla.py` (`leer_pla`) | espresso(5) v2.3; f, fd, fr, fdr, r, dr; ON ∩ OFF y DC ∩ OFF = error; `fdr` sin especificar = error; hasta 16 entradas | `test_pla_semantica_de_cada_tipo` (8), `test_pla_falla_cerrado` (17), `test_pla_limites`, `test_pla_espresso5_ejemplo1_sumador` | tabla de espresso(5) transcrita a mano; suma entera | hecho |
 | PLA: escribir (mintérminos o cubos de `espresso`) | `escribir_pla` | `fd` (el ON puede usar indiferentes) o `fr` (sin indiferentes al minimizar, para que la tabla releída sea la misma) | `test_pla_ida_y_vuelta_exacta` (160 tablas), `test_pla_minimizado_es_mas_corto` | ida y vuelta exacta | hecho |
@@ -51,7 +58,7 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 | Esquema en SVG | `ui/digital_svg.esquema_svg` (sin Qt) | misma geometría y enrutado que el lienzo; símbolos IEC; texto sin girar; sin estilo ANSI | `test_la_red_se_reconstruye_desde_el_svg` (12) y `test_barrido_de_reconstruccion` (200 diseños), `test_cajas_y_cables_no_atraviesan_elementos`, controles negativos (quitar o mover cada cable), escape de textos | la red se **reconstruye solo desde el dibujo** y se compara con los cables del diseño | hecho |
 | Esquema en PNG y PDF | `ui/digital_imagen` (Qt, `QSvgRenderer`) | PNG a `escala` (fondo blanco); PDF vectorial de una página del tamaño del dibujo | `test_png_dibuja_los_cables_y_deja_el_fondo_blanco` (píxel oscuro en el centro de cada tramo), `test_pdf_una_pagina_del_tamano_del_dibujo` (`/MediaBox`) | raster frente a las coordenadas del SVG | hecho |
 | Enrutador del editor: una rama no sale de un cruce con otra red | `digital_geometria._astar` | regla ya declarada («nunca en el codo o el extremo de otra»), que se incumplía al ramificar | `test_regresion_union_sobre_un_cruce`, barrido de 200 (fallan sin el arreglo, comprobado) | reconstrucción desde el SVG | hecho (defecto corregido) |
-| Informe Markdown / LaTeX / HTML | `application/digital_informe.informe` | resumen, DRC, biestables, variables, tabla, canónica y mínima de QM (dice si está certificada), figura; hasta 8 variables; escape por formato | `test_markdown_tabla_y_expresiones_frente_al_simulador` (15), `test_minima_es_minima_por_fuerza_bruta` (25 funciones), omisiones con motivo, `test_escape_en_los_tres_formatos`, `test_latex_estructura_y_figura` | tabla y expresiones **releídas del texto** frente a `DigitalDesign.evaluar`; mínima frente a fuerza bruta | hecho (el LaTeX no se compila: no hay `pdflatex`) |
+| Informe Markdown / LaTeX / HTML | `application/digital_informe.informe` | resumen, DRC, biestables, variables, tabla, canónica y mínima de QM (dice si está certificada), figura; hasta 8 variables; escape por formato | `test_markdown_tabla_y_expresiones_frente_al_simulador` (15), `test_minima_es_minima_por_fuerza_bruta` (25 funciones), omisiones con motivo, `test_escape_en_los_tres_formatos`, `test_latex_estructura_y_figura` | tabla y expresiones **releídas del texto** frente a `DigitalDesign.evaluar`; mínima frente a fuerza bruta | hecho; la compilación con `pdflatex` (`test_latex_compila_con_pdflatex`) **no verificada** en local (sin TeX; se salta con el motivo); exigida en el pipeline de Linux, que no ha arrancado |
 | Informe PDF | `ui/digital_informe_pdf.informe_pdf` (Qt, sin `pdflatex`) | A4, figura PNG como recurso | `test_pdf_tiene_texto_y_figura` (texto extraído con pypdf y una imagen) | — | hecho |
 | Oráculos externos opcionales | `formatos/externos.py`: `espresso_externo`, `abc_cec`, `yosys_acepta_blif` | `PATH` o `ACADEMICCORE_<HERRAMIENTA>`; sin shell; tiempo máximo; salida no reconocida, código ≠ 0 o tiempo agotado = `error` (nunca éxito) | envoltorio: 11 pruebas con `PATH` vacío y ejecutables falsos (todos los caminos); herramientas reales: 3 pruebas | ABC `cec`, Yosys `read_blif`/`check`, Espresso | envoltorio hecho; **herramientas reales no verificadas** (§3) |
 | Pestaña «Importar / Exportar» | `ui/digital_intercambio_view.py`, en `LogicAnalyzerPanel` | importar BLIF/PLA/CSV (PLA/CSV → tabla → circuito con `tabla_a_diseno`); exportar los 10 formatos con vista previa; guardar con `escribe_fichero` (sin sobrescribir sin confirmar) | `tests/test_dl10_ui_intercambio.py` (8: importar, errores, tabla al editor simulada, los 10 formatos releídos, guardar, integración en el panel) | lectores propios y simulador | hecho |
@@ -76,32 +83,76 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   código, pero los dos los escribimos nosotros y leen la misma especificación. Las redes y
   diseños son aleatorios con semilla fija (hasta 5 entradas y 15 puertas): la coincidencia
   vale para esas instancias.
-- Secuencial: el paso a paso del BLIF de la prueba es un modelo propio con retardo 0 (los
-  biestables de flanco capturan el valor de antes del instante; los latches transparentes
-  siguen a su dato mientras están activos). Quedan fuera, con motivo:
-  - las **carreras** (el dato de un latch cambia en el flanco que lo cierra, o datos y reloj
-    cambian a la vez): con retardo 0 no tienen un valor definido; el simulador del editor da
-    «X» (`test_carrera_del_latch_da_x`) y el BLIF no tiene tiempos para decidirlo;
-  - los **lazos a través de un latch transparente** (el dato depende de su propia salida):
-    mientras está abierto es un lazo combinacional y puede oscilar; la especificación no les
-    da semántica;
-  - el **reloj global** de los latches sin reloj: la especificación lo deja abierto
-    («may be interpreted differently by the various algorithms»); el importador elige un DFF
-    ascendente con una entrada de reloj nueva y lo avisa. Es una elección, no algo que se
-    pueda demostrar.
+- Secuencial sin carreras: el paso a paso del BLIF de la prueba es un modelo propio con
+  retardo 0 (los biestables de flanco capturan el valor de antes del instante; los latches
+  transparentes siguen a su dato mientras están activos). El editor coincide exactamente.
+- **Carreras y lazos** (tercera vuelta). El modelo de referencia está en la prueba y usa el
+  BLIF exportado para lo combinacional. Lleva un conjunto de valores posibles por biestable:
+  - un dato cableado a una entrada que cambia con el reloj vale «antes» o «ahora»;
+  - un latch que se cierra mientras su cono cambia vale su Q, su D de antes o su D de ahora
+    (sobreaproximación: el editor da X solo si la red llega a cambiar);
+  - un lazo por un latch transparente se resuelve por punto fijo en cada posibilidad. Si
+    además algo de su cono cambia, vale cualquier punto fijo (el transitorio entre ciclos
+    delta decide).
+
+  Lo que se afirma y se comprueba:
+  1. mientras no ha habido carrera, el editor da **exactamente** el valor del modelo;
+  2. siempre, un 0/1 del editor es uno de los posibles;
+  3. una X solo aparece tras una carrera;
+  4. un lazo que oscila en todas las posibilidades da `INVALID_CYCLE`.
+
+  Recuentos de la pasada local:
+
+  | Caso | Recuento |
+  |---|---|
+  | Salidas exactas (1) | 1041 |
+  | Salidas 0/1 tras carrera (2) | 2163 |
+  | X | 360 |
+  | Lazos oscilantes | 3 |
+
+  Lo que **no** se afirma:
+  - que la X sea mínima: tras una carrera el editor puede dar X donde el modelo da un
+    valor, por pesimismo puerta a puerta;
+  - nada sobre circuitos con retardos (DL-5/DL-8b tienen sus propias pruebas);
+  - nada fuera de los diseños sorteados (hasta 3 datos, 3 biestables, 5 puertas y 1 latch).
+
+  Al arrancar, un latch transparente dentro de su propio lazo parte de U (el editor no
+  inventa su valor). Un lazo que oscila en t = 0 se queda en U y no da error: se acepta como
+  conservador y no entra en la afirmación 4.
+- **Defecto del motor encontrado así (corregido).** Con un dato que cambia en el mismo
+  instante que el flanco, el editor daba un valor seguro que dependía del orden de la cola.
+  Ejemplo: T 1→0 en el flanco daba «se queda». Ahora numera los ciclos delta y prueba las dos
+  posibilidades. Las regresiones de `test_dl8b_secuencial.py` fallan con el motor anterior
+  (comprobado: 8 fallos). El diferencial de conjuntos **no** lo habría detectado solo, porque
+  el valor antiguo era uno de los posibles: lo encontró la comparación exacta de la primera
+  versión de la prueba.
+- **Cambio de muestreo en una prueba DL-8b.** El cambio del motor altera cuántas veces se
+  sortea un retardo, y eso destapó un caso límite en
+  `test_dl8b_sta_robustez.py::test_retardo_distinto_en_cada_suceso_contra_el_motor_de_eventos`:
+  - el biestable tenía el reloj desfasado 2 y un retardo de 3, con T/2 = 5;
+  - la prueba leía en t + T/2 − 0,01 sin sumar el desfase de su reloj.
+
+  Ahora lee justo antes del flanco siguiente de su propio reloj. Pasa con el motor anterior y
+  con el nuevo, y la parte «fuera de rango» sigue distinguiendo.
+- **Reloj global**: la especificación lo deja abierto («may be interpreted differently by the
+  various algorithms»). Ya no se elige en silencio: por defecto, error. La interpretación
+  (DFF ascendente con reloj nuevo) solo se aplica si se pide, y se avisa. Sigue siendo una
+  elección, no algo demostrable; lo que sí se comprueba es que no se aplica sin pedirla.
 - Imagen: la reconstrucción usa las marcas `data-*` para saber qué pin es cada círculo; se
   comprueba que el dibujo respeta la geometría del lienzo, no que la geometría sea legible.
   El PNG se comprueba en puntos (centros de tramo y fondo), no píxel a píxel contra otro
   rasterizador.
-- Informes: el LaTeX no se compila (no hay `pdflatex`). Del PDF los extractores de texto no
+- Informes: el LaTeX no se ha compilado (no hay `pdflatex`; la prueba existe y se salta;
+  el pipeline de Linux instala TeX Live y la exige, pero no ha arrancado). Del PDF los extractores de texto no
   recuperan los paréntesis ni «×» de la fuente Inter que incrusta Qt; rasterizado se ven
   bien (revisado a ojo una vez, no en una prueba).
 - Hostiles: mutaciones aleatorias con semilla fija, no un *fuzzer* guiado por cobertura.
 
 ## 4. Pendiente (DL-10)
 
-- Ejecutar las pruebas con las herramientas reales: requiere permitir instalar Yosys (y
-  Espresso) en el entorno o que arranque el pipeline (facturación de la cuenta).
+- Ejecutar las pruebas con las herramientas reales (ABC, Yosys, Espresso) y compilar el
+  LaTeX: requiere permitir instalarlas en el entorno o que arranque el pipeline (facturación
+  de la cuenta). Espresso no está en el pipeline.
 - CI: el pipeline no arranca (facturación de la cuenta).
 
 ## 5. Suite amplia

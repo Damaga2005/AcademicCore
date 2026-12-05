@@ -419,7 +419,7 @@ def test_retardo_distinto_en_cada_suceso_contra_el_motor_de_eventos():
         T_ = rng.choice((10, 12, 16, 20, 30))
         ciclos = 8
         u = Fr(rng.randint(0, 4), 2)
-        dr, dv, seq, _desf = _lienzos(rng, T_, ciclos, u)
+        dr, dv, seq, desf = _lienzos(rng, T_, ciclos, u)
         rangos = {k: tuple(Fr(x) for x in e["retardo"]) for k, e in dr.elements.items()
                   if "retardo" in e}
         inf = S.analizar(_con_u(Q.red_sta_de_esquema(dr, str(T_), "0", "0"), u))
@@ -430,9 +430,12 @@ def test_retardo_distinto_en_cada_suceso_contra_el_motor_de_eventos():
             continue
         seguros += 1
 
-        def coincide(tr, T_=T_, ideal=ideal, seq=seq):
+        def coincide(tr, T_=T_, ideal=ideal, seq=seq, desf=desf):
             def leer(f, t):
-                x = t + Fr(T_, 2) - Fr(1, 100)
+                # justo antes del flanco siguiente de **su** reloj (desfasado desf[f]): sin
+                # sumar el desfase, un biestable con desfase u y retardo T/2 − u cambiaba
+                # justo después de la lectura (caso límite que el análisis no excluye)
+                x = t + Fr(T_, 2) + desf[f] - Fr(1, 100)
                 return tr.valor_en(f, Decimal(x.numerator) / x.denominator)
             return all(leer(f, t) == str(v) for f in seq for t, v in ideal[f] if t >= 3 * T_)
 

@@ -53,11 +53,11 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-lock.txt
 
-      - name: Qt system libs, ngspice, Coq and Yosys/ABC (ubuntu only)
+      - name: Qt system libs, ngspice, Coq, Yosys/ABC and LaTeX (ubuntu only)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 ngspice coq yosys
-          echo "ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys" >> "$GITHUB_ENV"
+          sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 ngspice coq yosys texlive-latex-base texlive-latex-recommended texlive-fonts-recommended
+          echo "ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,pdflatex" >> "$GITHUB_ENV"
 
       - name: Install (pinned) + package + oracles
         run: |

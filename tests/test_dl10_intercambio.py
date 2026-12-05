@@ -559,10 +559,24 @@ def test_secuencial_exportado_sigue_al_simulador(semilla):
                     assert sim[o] == str(v[o]), (texto, historia, o)
 
 
+_SIN_RELOJ = (".model m\n.inputs d c\n.outputs q p r s t\n.latch d q 1\n"
+              ".latch d p fe c 0\n.latch d r ah c 2\n.latch d s al c 3\n"
+              ".latch d t re NIL 0\n.end\n")
+
+
+@pytest.mark.parametrize("texto", [_SIN_RELOJ, ".inputs d\n.outputs q\n.latch d q 0\n.end\n",
+                                   ".inputs d\n.outputs q\n.latch d q re NIL 0\n.end\n"])
+def test_latch_sin_reloj_se_rechaza_por_defecto(texto):
+    """El reloj global de BLIF no está definido: sin pedirlo, no se inventa (falla cerrado)."""
+    with pytest.raises(ValidationError, match="reloj global"):
+        blif_a_diseno(texto)
+    with pytest.raises(ValidationError):
+        blif_a_diseno(texto, reloj_global="sí")
+    assert blif_a_diseno(".inputs d c\n.outputs q\n.latch d q re c 0\n.end\n").avisos == ()
+
+
 def test_latch_sin_reloj_y_tipos():
-    r = blif_a_diseno(".model m\n.inputs d c\n.outputs q p r s t\n.latch d q 1\n"
-                      ".latch d p fe c 0\n.latch d r ah c 2\n.latch d s al c 3\n"
-                      ".latch d t re NIL 0\n.end\n")
+    r = blif_a_diseno(_SIN_RELOJ, reloj_global=True)
     els = r.diseno.elements
     q, p, rr, s, t = (r.nombres[k] for k in "qprst")
     assert (els[q]["type"], els[q]["flanco"], els[q]["inicial"]) == ("DFF", "asc", 1)
@@ -663,3 +677,258 @@ def test_carrera_del_latch_da_x():
     d.connect(lt, d.add_output(), 0)
     h = [{a: 1, clk: 0}, {a: 1, clk: 1}, {a: 1, clk: 0}]
     assert d.evaluar_secuencial(h)[lt] == "X"
+
+
+
+# ------------------------------------------------ secuencial con carreras y lazos por latches
+# Modelo de referencia del simulador del editor con retardo nulo, escrito aquí a partir de su
+# semántica declarada (ciclos delta) y no del motor: la parte combinacional se evalúa con el
+# BLIF exportado y el estado es un **conjunto de valores posibles** por biestable.
+#
+# - Flanco: Q⁺ con los datos de antes del instante, salvo un dato cableado directamente a una
+#   entrada que cambia a la vez que el reloj (mismo ciclo delta): ese dato vale «antes» o
+#   «ahora» (carrera). Un dato que llega por puertas, latches o biestables cambia en un ciclo
+#   delta posterior: el flanco ya vio el de antes.
+# - Latch transparente: punto fijo (admite lazos); si no lo hay, oscila (error).
+# - Latch que se cierra mientras su dato puede cambiar en el instante (su cono tiene una
+#   entrada o un biestable que cambia): carrera; Q⁺ ∈ {Q de antes, D de antes, D de ahora}.
+#   Es una sobreaproximación: el editor da X solo si la red de D llega a cambiar.
+# - Lazo por un latch transparente con algo que cambia en el instante (se abre, cambia una
+#   entrada o un biestable del cono): el valor final depende del transitorio entre ciclos
+#   delta; el modelo admite cualquier punto fijo (y lo cuenta como carrera).
+_SIG = {"DFF": lambda q, p: p[0], "TFF": lambda q, p: p[0] ^ q,
+        "JKFF": lambda q, p: p[0] & (1 - q) | (1 - p[1]) & q}
+
+
+class _Oscila(Exception):
+    pass
+
+
+def _completar(estado):
+    claves = sorted(estado)
+    for vals in itertools.product(*(sorted(estado[k]) for k in claves)):
+        yield dict(zip(claves, vals))
+
+
+def _posibles(red, x, estado):
+    """Valor posible de cada nodo: conjunto de 0/1 sobre todas las completaciones."""
+    out = {}
+    for e in _completar(estado):
+        for k, v in B.evaluar(red, x, e).items():
+            out.setdefault(k, set()).add(v)
+    return out
+
+
+def _cono(d, eid, memo=None):
+    """Fuentes primarias y biestables de los que depende ``eid`` (cruza puertas)."""
+    memo = {} if memo is None else memo
+    if eid in memo:
+        return memo[eid]
+    memo[eid] = set()
+    el = d.elements[eid]
+    if el["type"] == "INPUT" or el["type"] in ("DFF", "TFF", "JKFF", "DLATCH"):
+        memo[eid] = {eid}
+        return memo[eid]
+    r = set()
+    for s, t, _p in d.wires:
+        if t == eid:
+            r |= _cono(d, s, memo)
+    memo[eid] = r
+    return r
+
+
+def _paso_modelo(d, red, clk, x0, x, estado):
+    """Un paso del modelo. Devuelve (estado nuevo, ¿hubo carrera?); :class:`_Oscila` si el
+    punto fijo de los latches transparentes no existe en ninguna completación, y
+    ``ValueError`` si existe solo en algunas (el editor puede dar las dos cosas)."""
+    antes = _posibles(red, x0, estado)
+    pin = {}
+    for s, t, p in d.wires:
+        pin[(t, p)] = s
+    cambian = {e for e in x if x[e] != x0[e]}
+    nuevo = {k: set(v) for k, v in estado.items()}
+    carrera = False
+    for eid, el in d.elements.items():
+        if el["type"] not in _SIG:
+            continue
+        npin = 2 if el["type"] == "JKFF" else 1
+        activo = (0, 1) if el.get("flanco", "asc") == "asc" else (1, 0)
+        if (x0[clk], x[clk]) != activo:
+            continue
+        opciones = []
+        for p in range(npin):
+            s = pin[(eid, p)]
+            o = set(antes[s])
+            if s in cambian:
+                o.add(x[s])
+                carrera = True
+            opciones.append(sorted(o))
+        nuevo[eid] = {_SIG[el["type"]](q, ps) for q in estado[eid]
+                      for ps in itertools.product(*opciones)}
+    cambia_estado = {k for k in estado if nuevo[k] != estado[k]}
+    latches = [k for k, el in d.elements.items() if el["type"] == "DLATCH"]
+    for k in latches:
+        el = d.elements[k]
+        activo = 1 if el.get("flanco", "asc") == "asc" else 0
+        if x0[clk] == activo and x[clk] != activo:          # se cierra
+            cono = _cono(d, pin[(k, 0)])
+            if cono & (cambian | cambia_estado):
+                carrera = True
+                ahora = _posibles(red, x, nuevo)[pin[(k, 0)]]
+                nuevo[k] = set(estado[k]) | antes[pin[(k, 0)]] | ahora
+    # latches transparentes: punto fijo por completación
+    abiertos = [k for k in latches
+                if x[clk] == (1 if d.elements[k].get("flanco", "asc") == "asc" else 0)]
+    if not abiertos:
+        return nuevo, carrera
+    for k in abiertos:
+        # lazo por el latch con algo que cambia en el instante: el valor final depende del
+        # transitorio (orden de los ciclos delta), así que vale cualquier punto fijo
+        cono = _cono(d, pin[(k, 0)])
+        abre = x0[clk] != x[clk]
+        if k in cono and (abre or cono & (cambian | cambia_estado)):
+            nuevo[k], carrera = {0, 1}, True
+    finales, oscilan = {}, 0
+    for e in _completar(nuevo):
+        vistos = set()
+        while True:
+            v = B.evaluar(red, x, e)
+            sig = dict(e)
+            for k in abiertos:
+                sig[k] = v[pin[(k, 0)]]
+            if sig == e:
+                break
+            clave = tuple(sorted(sig.items()))
+            if clave in vistos:
+                oscilan += 1
+                break
+            vistos.add(clave)
+            e = sig
+        if sig == e:
+            for k, val in e.items():
+                finales.setdefault(k, set()).add(val)
+    total = 1
+    for v in nuevo.values():
+        total *= len(v)
+    if oscilan == total:
+        raise _Oscila
+    if oscilan:
+        raise ValueError("oscila solo en algunas completaciones")
+    return finales, carrera
+
+
+def _secuencial_libre(rng):
+    """Como :func:`_secuencial_aleatorio`, sin evitar carreras: datos cableados directamente
+    a entradas que cambian con el reloj, latch con dato de cualquier fuente (también de los
+    biestables del flanco que lo cierra) y, la mitad de las veces, lazo por el latch."""
+    d = DigitalDesign("libre")
+    datos = [d.add_input() for _ in range(rng.randint(1, 3))]
+    clk = d.add_input()
+    fuentes = list(datos)
+    ffs = []
+    for _ in range(rng.randint(1, 3)):
+        t = rng.choice(["DFF", "TFF", "JKFF"])
+        f = d.add_gate(t)
+        d.set_flipflop(f, flanco=rng.choice(["asc", "desc"]), inicial=rng.randint(0, 1))
+        ffs.append((f, t))
+        fuentes.append(f)
+    for _ in range(rng.randint(1, 4)):
+        g = d.add_gate(rng.choice(["AND", "OR", "XOR", "NAND"]))
+        for p in range(2):
+            d.connect(rng.choice(fuentes), g, p)
+        fuentes.append(g)
+    lt = d.add_gate("DLATCH")
+    d.set_flipflop(lt, flanco=rng.choice(["asc", "desc"]), inicial=rng.randint(0, 1))
+    d.connect(clk, lt, 1)
+    if rng.random() < .5:                                    # lazo por el latch
+        g = d.add_gate(rng.choice(["AND", "OR", "XOR", "NAND"]))
+        d.connect(lt, g, 0)
+        d.connect(rng.choice(fuentes), g, 1)
+        d.connect(g, lt, 0)
+        fuentes.append(g)
+    else:
+        d.connect(rng.choice(fuentes), lt, 0)
+    fuentes.append(lt)
+    for f, t in ffs:
+        npin = {"DFF": 1, "TFF": 1, "JKFF": 2}[t]
+        for p in range(npin):
+            d.connect(rng.choice([s for s in fuentes if s != f]), f, p)
+        d.connect(clk, f, npin)
+    for s in rng.sample(fuentes[len(datos):], min(3, len(fuentes) - len(datos))):
+        d.connect(s, d.add_output(), 0)
+    return d, datos, clk
+
+
+_CUENTA_CARRERAS = {"exactos": 0, "sanos": 0, "x": 0, "oscila": 0}
+
+
+@pytest.mark.parametrize("semilla", range(24))
+def test_secuencial_con_carreras_y_lazos(semilla):
+    """Datos que cambian con el reloj, latches que se cierran con su dato cambiando y lazos
+    por el latch transparente, frente al modelo de referencia de arriba.
+
+    Afirmaciones: (1) mientras no ha habido ninguna carrera, el editor da **exactamente** el
+    valor del modelo (definido); (2) siempre, un 0/1 del editor es uno de los valores
+    posibles del modelo (nunca afirma un valor imposible); (3) una X del editor solo aparece
+    tras alguna carrera; (4) si el lazo por el latch oscila en todas las posibilidades, el
+    editor da ``INVALID_CYCLE``, y si no oscila en ninguna, no lo da."""
+    from academic_core.domain.entities import DomainError
+    rng = random.Random(f"libre{semilla}")
+    for _ in range(4):
+        d, datos, clk = _secuencial_libre(rng)
+        red = B.leer_blif(diseno_a_blif(d))
+        x = {**{e: 0 for e in datos}, clk: 0}
+        estado = {k: {el.get("inicial", 0)} for k, el in d.elements.items()
+                  if el["type"] in ("DFF", "TFF", "JKFF", "DLATCH")}
+        historia, hubo = [], False
+        nx = dict(x)
+        # al arrancar, un latch transparente dentro de su propio lazo no tiene valor
+        # conocido (el editor parte de U y un lazo en U se queda en U): {0, 1} y carrera
+        for k, el in d.elements.items():
+            if el["type"] == "DLATCH" and k in _cono(d, next(s for s, t, p in d.wires
+                                                             if t == k and p == 0)) and \
+                    x[clk] == (1 if el.get("flanco", "asc") == "asc" else 0):
+                estado[k], hubo = {0, 1}, True
+        for paso in range(15):
+            if paso:
+                nx = dict(x)
+                for e in datos:
+                    if rng.random() < .4:
+                        nx[e] = 1 - nx[e]
+                if rng.random() < .5:
+                    nx[clk] = 1 - nx[clk]
+            historia.append(dict(nx))
+            try:
+                estado, c = _paso_modelo(d, red, clk, x, nx, estado)
+            except _Oscila:
+                if not hubo:            # con estado conocido, el lazo tiene que dar error
+                    _CUENTA_CARRERAS["oscila"] += 1
+                    with pytest.raises(DomainError, match="INVALID_CYCLE"):
+                        d.evaluar_secuencial(historia)
+                break
+            except ValueError:
+                break
+            hubo |= c
+            x = nx
+            sim = d.evaluar_secuencial(historia)
+            posibles = _posibles(red, x, estado)
+            for o in red.salidas:
+                if not hubo:
+                    _CUENTA_CARRERAS["exactos"] += 1
+                    assert sim[o] in ("0", "1") and {int(sim[o])} == posibles[o], (
+                        diseno_a_blif(d), historia, o, sim[o])
+                elif sim[o] in ("0", "1"):
+                    _CUENTA_CARRERAS["sanos"] += 1
+                    assert int(sim[o]) in posibles[o], (diseno_a_blif(d), historia, o)
+                else:
+                    _CUENTA_CARRERAS["x"] += 1
+
+
+def test_carreras_y_lazos_cubren_los_casos():
+    """Que la prueba anterior no pase por vacío: tiene que haber pasado por todos los casos
+    (se ejecuta después: el orden de las pruebas de un fichero se respeta)."""
+    if not _CUENTA_CARRERAS["exactos"]:
+        for s in range(24):
+            test_secuencial_con_carreras_y_lazos(s)
+    c = _CUENTA_CARRERAS
+    assert c["exactos"] > 500 and c["sanos"] > 100 and c["x"] > 20 and c["oscila"] >= 3, c

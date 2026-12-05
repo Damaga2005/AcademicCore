@@ -203,3 +203,30 @@ def test_pdf_tiene_texto_y_figura(qapp):
     assert minima.replace(" ", "") in texto.replace(" ", "")
     assert "Tabla de verdad" in texto
     assert sum(len(p.images) for p in r.pages) == 1
+
+
+def test_latex_compila_con_pdflatex(tmp_path, qapp):
+    """Compila el informe LaTeX con su figura (``esquema.pdf``). Si no hay ``pdflatex`` se
+    salta con el motivo (no verificado), salvo que ``ACADEMICCORE_EXIGIR_EXTERNOS`` incluya
+    ``pdflatex`` (pipeline de Linux): entonces es un fallo."""
+    import os
+    import shutil
+    import subprocess
+
+    from academic_core.ui.digital_imagen import esquema_pdf
+    exe = shutil.which("pdflatex")
+    if exe is None:
+        if "pdflatex" in os.environ.get("ACADEMICCORE_EXIGIR_EXTERNOS", "").split(","):
+            pytest.fail("pdflatex es obligatorio en este entorno y no está instalado")
+        pytest.skip("pdflatex no está instalado: compilación del LaTeX NO verificada")
+    d = _diseno(random.Random(2), 3, 4, 1)
+    d.name = 'a_b & c% <script> $x# ~^\\'
+    (tmp_path / "esquema.pdf").write_bytes(esquema_pdf(d))
+    (tmp_path / "informe.tex").write_text(informe(d, "tex", "esquema.pdf"), encoding="utf-8")
+    p = subprocess.run([exe, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape",
+                        "informe.tex"], cwd=tmp_path, capture_output=True, text=True,
+                       timeout=120, check=False)
+    assert p.returncode == 0, p.stdout[-3000:]
+    assert (tmp_path / "informe.pdf").read_bytes().startswith(b"%PDF-")
+    assert "Warning" not in "".join(ln for ln in p.stdout.splitlines()
+                                    if "Undefined" in ln or "Missing" in ln)
