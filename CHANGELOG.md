@@ -19,6 +19,12 @@
   entradas que cambian a la vez, con tplh ≠ tphl, daba un impulso según el orden de la cola.
   Ahora retira lo programado en el mismo ciclo delta, como en VHDL. Hay una regresión en
   `test_dl5_motor.py`.
+- **Tercer defecto del motor corregido**: una reevaluación anulaba un cambio del mismo
+  conductor que maduraba en el ciclo delta en proceso, si la cola aún no lo había sacado
+  (retardo 0 mezclado con no nulos). Ahora eso está comprometido, como en VHDL. Lo encontró el
+  modelo de referencia reescrito por niveles delta, que cubre además retardos nulos mezclados
+  con no nulos y la NOT de ventana (3200 muestras más, con dos y tres biestables). Hay una
+  regresión que falla con el motor anterior.
 - Docstring de `motor._biestable` corregido: el flanco usa el Q interno (el último valor
   programado), no el Q visible de ese instante. El comportamiento no cambia.
 

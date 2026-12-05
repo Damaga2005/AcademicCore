@@ -30,6 +30,8 @@ Modelo (declarado):
 - **Arranque**: en t = 0 se aplican los valores iniciales de las redes (``U`` si no se dan),
   se evalúan todas las puertas en orden de id y se programan los estímulos.
 - **Orden canónico**: ``(tiempo, secuencia)``; la secuencia la asigna solo ``_programar``.
+  Lo que madura en el ciclo delta en proceso está comprometido: ninguna reevaluación lo anula
+  aunque la cola aún no lo haya sacado (como en VHDL, un ciclo delta se aplica entero).
 - **Retardo por suceso** (opcional, para pruebas de robustez): ``Simulador(...,
   retardo_de=f)`` llama a ``f(puerta, nuevo, nominal)`` en cada cambio que programa una
   puerta inercial o de transporte o un biestable y usa el ``Decimal`` ≥ 0 que devuelva en vez
@@ -380,10 +382,16 @@ class Simulador:
 
     def _anular(self, conductor: str, desde: Decimal | None = None,
                 despues_de: Decimal | None = None) -> None:
-        """Anula los pendientes del conductor con instante ≥ ``desde`` o > ``despues_de``."""
+        """Anula los pendientes del conductor con instante ≥ ``desde`` o > ``despues_de``. Lo que
+        madura en este instante en el ciclo delta en proceso (o uno anterior) ya está
+        comprometido y no se anula aunque la cola aún no lo haya sacado: como en VHDL, lo de un
+        ciclo delta se aplica entero antes de reevaluar (si no, el resultado dependería del
+        orden de la cola)."""
         quedan = []
         for t, s, v in self._pendientes.get(conductor, []):
-            if (desde is not None and t >= desde) or (despues_de is not None and t > despues_de):
+            comprometido = t == self.ahora and self._nivel_de.get(s, 0) <= self._nivel
+            if not comprometido and ((desde is not None and t >= desde)
+                                     or (despues_de is not None and t > despues_de)):
                 self._anulados.add(s)
                 if self.registrar:
                     self.anulaciones.append(Anulacion(self.ahora, s, conductor, v, t, self._causa))

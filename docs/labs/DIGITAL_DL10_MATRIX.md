@@ -282,11 +282,37 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   `test_dl5_motor.py::test_transporte_con_entradas_simultaneas_no_depende_del_orden` falla
   con el motor anterior. Fila DL5-05 actualizada.
 
+  **Retardos nulos mezclados y ventana (quinta vuelta, tercera tanda).** El modelo de
+  referencia se ha reescrito por **niveles delta**: el nivel 0 trae estímulos y lo que
+  llega de antes, lo de retardo 0 va al nivel siguiente, y en cada nivel se aplica todo a la
+  vez y después se evalúa una vez, como en VHDL. Cubre además la NOT de **ventana**
+  (puntos de control en +tcd y +tpd) y la oscilación de un lazo de retardo cero
+  (↔ `INVALID_CYCLE`). Con él, las pruebas anteriores siguen pasando y se añaden:
+  - `test_retardos_nulos_mezclados_y_ventana`: 8 × 400 muestras;
+    - cada retardo de 0 a 3, el 0 con más peso;
+    - la NOT inercial, de transporte o de ventana (tcd de 0 a tpd);
+    - dos o tres biestables, con escala 1, 2 o 4;
+  - `test_retardos_nulos_y_ventana_no_son_vacios`: recuentos mínimos de nulos, ventana,
+    transporte, tres biestables, carreras, X y oscilaciones.
+
+  Con una mutación de la ventana (los dos puntos de control en tpd) falla 1 de las 8
+  semillas: la detecta, con poco margen.
+
+  **Tercer defecto del motor encontrado así (corregido).** Un biestable reevaluado en un
+  instante podía anular su propio cambio que maduraba **en ese mismo ciclo delta**, si la
+  cola aún no lo había sacado. Pasaba con «anular desde t», con t = ahora por un retardo 0.
+  Ejemplo: JK1 con J = K = a, tplh = 3 y tphl = 0, conmuta en t = 23 y el 1 madura en 26.
+  En 26 sube el reloj a la vez que baja `a`; JK1 da X con retardo 0 y borraba ese 1. Así
+  JK0, con K = Q1, no veía la carrera, y con el otro orden de la cola sí. Ahora lo que
+  madura en el ciclo en proceso está comprometido y no se anula (`Simulador._anular`).
+  La regresión `test_lo_que_madura_en_el_ciclo_en_proceso_no_se_anula` falla con el motor
+  anterior (comprobado).
+
   Lo que **no** prueba:
   - que la semántica declarada (X ante setup/hold de ancho cero) sea la física: el modelo la
     comparte;
-  - retardos nulos mezclados con no nulos (lo nulo lo cubren las enumeraciones de retardo
-    0), el modelo de ventana, ni puertas de varias entradas con transporte;
+  - puertas de varias entradas con retardo dentro de estos circuitos (la única es una NOT;
+    DL-5 tiene sus pruebas y la regresión de transporte);
   - más de tres biestables con retardo;
   - todos los estímulos y retardos: es un muestreo con semillas fijas, no una enumeración.
 - **Defecto del motor encontrado así (corregido).** Con un dato que cambia en el mismo
