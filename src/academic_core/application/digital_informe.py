@@ -105,7 +105,7 @@ class _Doc:
         if self.f == "md":
             self.l += [f"- `{nombre} = {to_text(e, 'ascii')}`"]
         elif self.f == "tex":
-            self.l.append(f"\\[ \\mathrm{{{self.esc(nombre)}}} = {_expr_tex(e)} \\]")
+            self.l.append(f"\\[ \\text{{{self.esc(nombre)}}} = {_expr_tex(e)} \\]")
         else:
             self.l.append(f"<p><code>{self.esc(nombre)} = {self.esc(to_text(e, 'ascii'))}"
                           "</code></p>")

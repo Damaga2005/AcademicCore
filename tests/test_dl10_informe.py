@@ -219,14 +219,49 @@ def test_latex_compila_con_pdflatex(tmp_path, qapp):
         if "pdflatex" in os.environ.get("ACADEMICCORE_EXIGIR_EXTERNOS", "").split(","):
             pytest.fail("pdflatex es obligatorio en este entorno y no está instalado")
         pytest.skip("pdflatex no está instalado: compilación del LaTeX NO verificada")
-    d = _diseno(random.Random(2), 3, 4, 1)
-    d.name = 'a_b & c% <script> $x# ~^\\'
-    (tmp_path / "esquema.pdf").write_bytes(esquema_pdf(d))
-    (tmp_path / "informe.tex").write_text(informe(d, "tex", "esquema.pdf"), encoding="utf-8")
-    p = subprocess.run([exe, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape",
-                        "informe.tex"], cwd=tmp_path, capture_output=True, text=True,
-                       timeout=120, check=False)
-    assert p.returncode == 0, p.stdout[-3000:]
-    assert (tmp_path / "informe.pdf").read_bytes().startswith(b"%PDF-")
-    assert "Warning" not in "".join(ln for ln in p.stdout.splitlines()
-                                    if "Undefined" in ln or "Missing" in ln)
+    disenos = [_diseno(random.Random(k), 3, 5, 2) for k in range(4)]
+    disenos[0].name = 'a_b & c% <script> $x# ~^\\ {}'
+    seq = DigitalDesign("seq")                 # biestables: tabla omitida con motivo
+    a, c = seq.add_input(), seq.add_input()
+    f = seq.add_gate("JKFF")
+    seq.connect(a, f, 0)
+    seq.connect(a, f, 1)
+    seq.connect(c, f, 2)
+    seq.connect(f, seq.add_output(), 0)
+    roto = DigitalDesign("roto")               # DRC con errores
+    g = roto.add_gate("AND")
+    roto.connect(roto.add_input(), g, 0)
+    grande = DigitalDesign("grande")           # 9 variables
+    g = grande.add_gate("AND")
+    grande.set_arity(g, 8)
+    for p_ in range(8):
+        grande.connect(grande.add_input(), g, p_)
+    g2 = grande.add_gate("OR")
+    grande.connect(g, g2, 0)
+    grande.connect(grande.add_input(), g2, 1)
+    grande.connect(g2, grande.add_output(), 0)
+    for k, d in enumerate([*disenos, seq, roto, grande]):
+        sub = tmp_path / f"i{k}"
+        sub.mkdir()
+        figura = None
+        if d is not roto:
+            (sub / "esquema.pdf").write_bytes(esquema_pdf(d))
+            figura = "esquema.pdf"
+        (sub / "informe.tex").write_text(informe(d, "tex", figura), encoding="utf-8")
+        p = subprocess.run([exe, "-interaction=nonstopmode", "-halt-on-error",
+                            "-no-shell-escape", "informe.tex"], cwd=sub, capture_output=True,
+                           timeout=120, check=False)
+        salida = p.stdout.decode("utf-8", errors="replace")   # el registro no es UTF-8
+        assert p.returncode == 0, (d.name, salida[-3000:])
+        assert (sub / "informe.pdf").read_bytes().startswith(b"%PDF-")
+        log = (sub / "informe.log").read_bytes().decode("utf-8", errors="replace")
+        assert "Missing character" not in log and "Undefined control" not in log, d.name
+        pypdf = pytest.importorskip("pypdf")
+        texto = " ".join(pg.extract_text() for pg in pypdf.PdfReader(sub / "informe.pdf").pages)
+        texto = re.sub(r"\s+", "", texto)
+        md = informe(d, "md")
+        for minima in re.findall(r"\(mínima\) = (.*)`", md):   # misma expresión, en el PDF
+            assert minima.replace(" ", "").replace("'", "") in texto.replace("′", "").replace(
+                "'", "").replace("’", ""), (d.name, minima)
+        if d in disenos:
+            assert "canónica" in texto and "Tabla de verdad".replace(" ", "") in texto

@@ -53,11 +53,16 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-lock.txt
 
-      - name: Qt system libs, ngspice, Coq, Yosys/ABC and LaTeX (ubuntu only)
+      - name: Qt system libs, ngspice, Coq, Yosys/ABC, LaTeX and Espresso (ubuntu only)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 ngspice coq yosys texlive-latex-base texlive-latex-recommended texlive-fonts-recommended
-          echo "ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,pdflatex" >> "$GITHUB_ENV"
+          git clone -q https://github.com/classabbyamp/espresso-logic.git "$RUNNER_TEMP/espresso"
+          git -C "$RUNNER_TEMP/espresso" checkout -q 85265139e9598852f9388d293658a1977a829a01
+          make -s -C "$RUNNER_TEMP/espresso/espresso-src"
+          echo "ACADEMICCORE_ESPRESSO=$RUNNER_TEMP/espresso/bin/espresso" >> "$GITHUB_ENV"
+          echo "ACADEMICCORE_ESPRESSO_EJEMPLOS=$RUNNER_TEMP/espresso" >> "$GITHUB_ENV"
+          echo "ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex" >> "$GITHUB_ENV"
 
       - name: Install (pinned) + package + oracles
         run: |

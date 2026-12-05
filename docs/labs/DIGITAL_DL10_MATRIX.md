@@ -5,12 +5,18 @@ Fecha: 2026-12-05 (tercera vuelta: carreras, lazos, reloj global y LaTeX). Rama:
 Alcance según `DIGITAL_DESIGN_LAB.md` §19: «BLIF, CSV, PLA, VCD, PNG/SVG/PDF, informes;
 oráculos externos opcionales».
 
-**Estado: hecha en su alcance, sin CI y con dos comprobaciones sin hacer** (§3 y §4):
-(1) que las herramientas externas (ABC, Yosys, Espresso) acepten nuestros ficheros y (2) que
-el informe LaTeX compile con `pdflatex`. Ninguna se ha podido ejecutar: las herramientas no
-están instaladas en este entorno y su instalación se denegó. El pipeline de Linux instala y
-exige Yosys/ABC y `pdflatex`, pero no arranca por la facturación de la cuenta. Espresso no
-está en el pipeline. Todo lo de abajo es local.
+**Estado: hecha en su alcance, verificada en local con las herramientas reales; sin CI**
+(§4). En la cuarta vuelta, con permiso para instalar, se instalaron Yosys 0.33 (con ABC) y
+TeX Live, y se compiló Espresso 2.3 desde `espresso-logic` (commit `85265139`). Las pruebas
+reales se ejecutaron exigiendo las cuatro herramientas
+(`ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex`): ninguna se salta.
+
+Encontraron dos defectos, los dos ya corregidos (§3):
+- un PLA sin cubos que Espresso rechaza;
+- letras acentuadas que se perdían en el PDF del LaTeX.
+
+El pipeline de Linux instala y exige las cuatro herramientas, pero no arranca por la
+facturación de la cuenta: **la CI sigue sin ejecutarse**.
 
 Primera vuelta: BLIF, PLA y CSV. Tercera vuelta: las carreras y los lazos por latches
 pasan de «fuera» a probados frente a un modelo de referencia, y destapan un defecto del
@@ -22,6 +28,15 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 (§3).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13; sin CI)
+
+| Cuarta vuelta: herramientas reales | Resultado |
+|---|---|
+| `ACADEMICCORE_ESPRESSO=…/bin/espresso ACADEMICCORE_ESPRESSO_EJEMPLOS=…/espresso-logic ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex QT_QPA_PLATFORM=offscreen pytest tests/test_dl10_*.py tests/test_dl_pipeline_lista.py tests/test_dl8b_secuencial.py tests/test_dl8b_sta_robustez.py -rs` | **438 passed, 0 skipped** (63 s) |
+| ABC `cec`: ida y vuelta de 20 diseños; 10 o más diseños con una puerta cambiada | «equivalentes» en los 20; «distintos» en todos los cambiados (control negativo) |
+| Yosys `read_blif` + `check -assert`: 10 BLIF nuestros; 2 BLIF rotos | aceptados los 10; rechazados los 2 |
+| Espresso: 20 PLA aleatorios nuestros | antes del arreglo, 1 error (PLA sin cubos, §3); después, la tabla coincide en las filas especificadas |
+| Espresso con los 142 ejemplos de su distribución (`examples/`, `hard_examples/`) | 84 leídos y coincidentes; 55 con más de 16 entradas (límite declarado); 3 mal formados rechazados con motivo. Mutación del lector («-» de salida como 0): detectada (`b10`) |
+| `pdflatex` sobre 7 informes (4 combinacionales, uno con caracteres especiales en el nombre, secuencial, DRC con errores, 9 variables) | compilan; el `.log` sin «Missing character» ni órdenes sin definir; las 8 expresiones mínimas están en el texto del PDF (pypdf) |
 
 | Comando (con `PYTHONPATH=src`, `-p no:cacheprovider`) | Resultado |
 |---|---|
@@ -58,22 +73,32 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 | Esquema en SVG | `ui/digital_svg.esquema_svg` (sin Qt) | misma geometría y enrutado que el lienzo; símbolos IEC; texto sin girar; sin estilo ANSI | `test_la_red_se_reconstruye_desde_el_svg` (12) y `test_barrido_de_reconstruccion` (200 diseños), `test_cajas_y_cables_no_atraviesan_elementos`, controles negativos (quitar o mover cada cable), escape de textos | la red se **reconstruye solo desde el dibujo** y se compara con los cables del diseño | hecho |
 | Esquema en PNG y PDF | `ui/digital_imagen` (Qt, `QSvgRenderer`) | PNG a `escala` (fondo blanco); PDF vectorial de una página del tamaño del dibujo | `test_png_dibuja_los_cables_y_deja_el_fondo_blanco` (píxel oscuro en el centro de cada tramo), `test_pdf_una_pagina_del_tamano_del_dibujo` (`/MediaBox`) | raster frente a las coordenadas del SVG | hecho |
 | Enrutador del editor: una rama no sale de un cruce con otra red | `digital_geometria._astar` | regla ya declarada («nunca en el codo o el extremo de otra»), que se incumplía al ramificar | `test_regresion_union_sobre_un_cruce`, barrido de 200 (fallan sin el arreglo, comprobado) | reconstrucción desde el SVG | hecho (defecto corregido) |
-| Informe Markdown / LaTeX / HTML | `application/digital_informe.informe` | resumen, DRC, biestables, variables, tabla, canónica y mínima de QM (dice si está certificada), figura; hasta 8 variables; escape por formato | `test_markdown_tabla_y_expresiones_frente_al_simulador` (15), `test_minima_es_minima_por_fuerza_bruta` (25 funciones), omisiones con motivo, `test_escape_en_los_tres_formatos`, `test_latex_estructura_y_figura` | tabla y expresiones **releídas del texto** frente a `DigitalDesign.evaluar`; mínima frente a fuerza bruta | hecho; la compilación con `pdflatex` (`test_latex_compila_con_pdflatex`) **no verificada** en local (sin TeX; se salta con el motivo); exigida en el pipeline de Linux, que no ha arrancado |
+| Informe Markdown / LaTeX / HTML | `application/digital_informe.informe` | resumen, DRC, biestables, variables, tabla, canónica y mínima de QM (dice si está certificada), figura; hasta 8 variables; escape por formato | `test_markdown_tabla_y_expresiones_frente_al_simulador` (15), `test_minima_es_minima_por_fuerza_bruta` (25 funciones), omisiones con motivo, `test_escape_en_los_tres_formatos`, `test_latex_estructura_y_figura` | tabla y expresiones **releídas del texto** frente a `DigitalDesign.evaluar`; mínima frente a fuerza bruta | hecho; compila con `pdflatex` (TeX Live 2023) los 7 informes de `test_latex_compila_con_pdflatex` (§1) |
 | Informe PDF | `ui/digital_informe_pdf.informe_pdf` (Qt, sin `pdflatex`) | A4, figura PNG como recurso | `test_pdf_tiene_texto_y_figura` (texto extraído con pypdf y una imagen) | — | hecho |
-| Oráculos externos opcionales | `formatos/externos.py`: `espresso_externo`, `abc_cec`, `yosys_acepta_blif` | `PATH` o `ACADEMICCORE_<HERRAMIENTA>`; sin shell; tiempo máximo; salida no reconocida, código ≠ 0 o tiempo agotado = `error` (nunca éxito) | envoltorio: 11 pruebas con `PATH` vacío y ejecutables falsos (todos los caminos); herramientas reales: 3 pruebas | ABC `cec`, Yosys `read_blif`/`check`, Espresso | envoltorio hecho; **herramientas reales no verificadas** (§3) |
+| Oráculos externos opcionales | `formatos/externos.py`: `espresso_externo`, `abc_cec`, `yosys_acepta_blif` | `PATH` o `ACADEMICCORE_<HERRAMIENTA>`; sin shell; tiempo máximo; salida no reconocida, código ≠ 0 o tiempo agotado = `error` (nunca éxito) | envoltorio: 11 pruebas con `PATH` vacío y ejecutables falsos (todos los caminos); herramientas reales: 6 pruebas (3 positivas, 2 controles negativos y los 142 ejemplos de Espresso) | ABC `cec`, Yosys `read_blif`/`check`, Espresso 2.3 | hecho, verificado en local con las herramientas reales (§1); en CI, no ejecutado |
 | Pestaña «Importar / Exportar» | `ui/digital_intercambio_view.py`, en `LogicAnalyzerPanel` | importar BLIF/PLA/CSV (PLA/CSV → tabla → circuito con `tabla_a_diseno`); exportar los 10 formatos con vista previa; guardar con `escribe_fichero` (sin sobrescribir sin confirmar) | `tests/test_dl10_ui_intercambio.py` (8: importar, errores, tabla al editor simulada, los 10 formatos releídos, guardar, integración en el panel) | lectores propios y simulador | hecho |
 | Tabla → circuito | `digital_intercambio.tabla_a_diseno` | SOP de `espresso` por salida, vía BLIF | `test_pla_y_csv_a_tabla_y_al_editor` | simulador del editor en las filas especificadas | hecho |
 | Logisim `.circ` | — | decisión D6 de `DIGITAL_DESIGN_LAB.md`: «después» (no está en el alcance de DL-10 de §19) | — | — | fuera de DL-10 (sin cambiar la decisión) |
 
 ## 3. Evidencia independiente y sus límites (qué **no** está demostrado)
 
-- **Herramientas externas: no verificado.** No se ha ejecutado ABC, Yosys ni Espresso (no
-  están en el entorno y su instalación con `apt-get` se denegó; no se buscó otro camino).
-  Que acepten nuestros BLIF/PLA y que ABC dé por equivalente la ida y vuelta no está
-  comprobado. Las tres pruebas existen y, en local, se saltan con ese motivo. El pipeline de
-  Linux instala Yosys (con ABC) y las exige (`ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys`), pero
-  no se ha ejecutado (CI sin arrancar). Espresso no está en el pipeline: queda sin verificar
-  también allí.
+- **Herramientas externas: verificadas en local (cuarta vuelta).** Versiones: Yosys 0.33 y
+  su ABC (paquete de Ubuntu), Espresso 2.3 compilado desde `espresso-logic` (commit
+  `85265139`). Lo que demuestran:
+  - ABC da por equivalentes las 20 idas y vueltas sorteadas y por distintos los diseños con
+    una puerta cambiada;
+  - Yosys acepta los 10 BLIF sorteados y rechaza los 2 rotos;
+  - Espresso coincide con nuestro lector en 84 PLA ajenos (los ejemplos de su distribución).
+
+  Son muestras y versiones concretas, no todas. Los ejemplos de Espresso no traen salida de
+  referencia: son un diferencial, no casos oficiales.
+  - **Defecto encontrado:** `escribir_pla` escribía la función 0 (o la toda indiferente en
+    `fr`) sin ningún cubo, y Espresso 2.3 la rechaza («Unable to find PLA»). Ahora lleva un
+    cubo `-…- ~…~` que no aporta nada; la regresión `test_pla_sin_cubos_lleva_un_cubo_neutro`
+    falla sin el arreglo.
+  - Los tres ejemplos que rechazamos sin pasar de 16 entradas están mal formados:
+    `newxcpla1` declara 23 salidas y nombra 15 (Espresso se traga `.p 43` y los cubos como
+    nombres); `test2` y `test3` empiezan por una línea suelta.
 - Casos oficiales: los 6 ejemplos resueltos de la especificación de BLIF coinciden. Son
   ejemplos de un formato, no exámenes: validan esos seis textos, no el lector entero. De
   espresso(5) no entra ningún caso (sin resultado aparte de la entrada, o multivaluados). Se
@@ -117,8 +142,8 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   - nada fuera de los diseños sorteados (hasta 3 datos, 3 biestables, 5 puertas y 1 latch).
 
   Al arrancar, un latch transparente dentro de su propio lazo parte de U (el editor no
-  inventa su valor). Un lazo que oscila en t = 0 se queda en U y no da error: se acepta como
-  conservador y no entra en la afirmación 4.
+  inventa su valor). Un lazo que oscila en t = 0 se queda en U y no da error. Se comprueba
+  (4 casos) que el latch queda desconocido y nunca con un 0/1 inventado.
 - **Defecto del motor encontrado así (corregido).** Con un dato que cambia en el mismo
   instante que el flanco, el editor daba un valor seguro que dependía del orden de la cola.
   Ejemplo: T 1→0 en el flanco daba «se queda». Ahora numera los ciclos delta y prueba las dos
@@ -142,17 +167,19 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   comprueba que el dibujo respeta la geometría del lienzo, no que la geometría sea legible.
   El PNG se comprueba en puntos (centros de tramo y fondo), no píxel a píxel contra otro
   rasterizador.
-- Informes: el LaTeX no se ha compilado (no hay `pdflatex`; la prueba existe y se salta;
-  el pipeline de Linux instala TeX Live y la exige, pero no ha arrancado). Del PDF los extractores de texto no
+- Informes: el LaTeX compila con TeX Live 2023 (7 informes). **Defecto encontrado al
+  compilar:** «canónica» y «mínima» iban en `\mathrm{…}`, que es modo matemático; las letras
+  acentuadas se perdían en silencio («Missing character» en el `.log`) y los espacios
+  también. Ahora van en `\text{…}` y la prueba exige un `.log` sin caracteres perdidos. Del PDF los extractores de texto no
   recuperan los paréntesis ni «×» de la fuente Inter que incrusta Qt; rasterizado se ven
   bien (revisado a ojo una vez, no en una prueba).
 - Hostiles: mutaciones aleatorias con semilla fija, no un *fuzzer* guiado por cobertura.
 
 ## 4. Pendiente (DL-10)
 
-- Ejecutar las pruebas con las herramientas reales (ABC, Yosys, Espresso) y compilar el
-  LaTeX: requiere permitir instalarlas en el entorno o que arranque el pipeline (facturación
-  de la cuenta). Espresso no está en el pipeline.
+- Que la CI ejecute lo mismo: `digital.yml` instala Yosys/ABC y TeX Live, compila Espresso
+  del commit fijado y exige las cuatro herramientas. No ha arrancado (facturación de la
+  cuenta). Lo de §1 es local.
 - CI: el pipeline no arranca (facturación de la cuenta).
 
 ## 5. Suite amplia

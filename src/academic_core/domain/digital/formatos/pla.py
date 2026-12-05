@@ -283,6 +283,10 @@ def escribir_pla(tabla: TruthTable, *, tipo: str = "fd", minimizar: bool = False
                 sal = ["~"] * m
                 sal[j] = simbolo
                 filas.append(f"{c} {''.join(sal)}")
+    if not filas:
+        # sin ningún cubo (todo 0 en fd, todo indiferente en fr) Espresso 2.3 rechaza el
+        # fichero («Unable to find PLA»): un cubo con todas las salidas «~» no aporta nada
+        filas.append(f"{'-' * n} {'~' * m}")
     lineas.append(f".p {len(filas)}")
     lineas += filas
     lineas.append(".e")

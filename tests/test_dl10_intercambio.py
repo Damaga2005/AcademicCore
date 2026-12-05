@@ -859,7 +859,7 @@ def _secuencial_libre(rng):
     return d, datos, clk
 
 
-_CUENTA_CARRERAS = {"exactos": 0, "sanos": 0, "x": 0, "oscila": 0}
+_CUENTA_CARRERAS = {"exactos": 0, "sanos": 0, "x": 0, "oscila": 0, "oscila_al_arrancar": 0}
 
 
 @pytest.mark.parametrize("semilla", range(24))
@@ -905,6 +905,11 @@ def test_secuencial_con_carreras_y_lazos(semilla):
                     _CUENTA_CARRERAS["oscila"] += 1
                     with pytest.raises(DomainError, match="INVALID_CYCLE"):
                         d.evaluar_secuencial(historia)
+                elif paso == 0:         # al arrancar el lazo parte de U: queda desconocido
+                    _CUENTA_CARRERAS["oscila_al_arrancar"] += 1
+                    sim = d.evaluar_secuencial(historia)
+                    latch = next(k for k, el in d.elements.items() if el["type"] == "DLATCH")
+                    assert sim[latch] not in ("0", "1"), (diseno_a_blif(d), sim)
                 break
             except ValueError:
                 break
@@ -932,3 +937,19 @@ def test_carreras_y_lazos_cubren_los_casos():
             test_secuencial_con_carreras_y_lazos(s)
     c = _CUENTA_CARRERAS
     assert c["exactos"] > 500 and c["sanos"] > 100 and c["x"] > 20 and c["oscila"] >= 3, c
+    assert c["oscila_al_arrancar"] >= 1, c
+
+
+
+@pytest.mark.parametrize("tipo", ["fd", "fr"])
+@pytest.mark.parametrize("minimizar", [False, True])
+def test_pla_sin_cubos_lleva_un_cubo_neutro(tipo, minimizar):
+    """Regresión, encontrada con Espresso 2.3 real, que rechaza un PLA sin cubos («Unable to
+    find PLA»): la función 0 (en fd) y la toda indiferente (en fr) salen con un cubo
+    «-…- ~…~» que no aporta nada, y se releen igual."""
+    for unos, dcs in (((0, 0), (0, 0)), ((0, 0), (15, 15))):
+        t = TruthTable(("A", "B"), ("F", "G"), unos, dcs)
+        texto = P.escribir_pla(t, tipo=tipo, minimizar=minimizar)
+        cubos = [ln for ln in texto.splitlines() if ln and ln[0] in "01-"]
+        assert cubos, texto
+        assert P.leer_pla(texto).tabla == t

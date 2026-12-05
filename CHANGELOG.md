@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-05 - Diseño Digital, DL-10 (cuarta vuelta): herramientas reales
+
+- Instalados Yosys/ABC y TeX Live; Espresso 2.3 compilado desde `espresso-logic`
+  (85265139). Las pruebas reales pasan, exigidas y sin saltos: ABC `cec` (con control
+  negativo), Yosys (con BLIF rotos), Espresso con los 142 ejemplos de su distribución (84
+  coinciden, el resto rechazado con motivo) y `pdflatex` sobre 7 informes.
+- Defecto: `escribir_pla` escribía un PLA sin cubos que Espresso rechaza; ahora lleva un
+  cubo neutro.
+- Defecto: el LaTeX perdía las letras acentuadas de «canónica»/«mínima» (`\mathrm`); ahora
+  usa `\text`.
+- `digital.yml` compila Espresso del commit fijado y exige las cuatro herramientas. La CI
+  sigue sin arrancar (facturación).
+
 ## 2026-12-05 - Diseño Digital, DL-10 (tercera vuelta): carreras, lazos, reloj global y LaTeX
 
 - **Defecto del motor del editor corregido** (`digital2/motor`): con un dato que cambia en el
