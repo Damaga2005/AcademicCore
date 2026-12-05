@@ -953,3 +953,72 @@ def test_pla_sin_cubos_lleva_un_cubo_neutro(tipo, minimizar):
         cubos = [ln for ln in texto.splitlines() if ln and ln[0] in "01-"]
         assert cubos, texto
         assert P.leer_pla(texto).tabla == t
+
+
+_PINES = {"DFF": 1, "TFF": 1, "JKFF": 2, "DLATCH": 1}
+
+
+@pytest.mark.parametrize("tipo", ["DFF", "TFF", "JKFF", "DLATCH"])
+@pytest.mark.parametrize("por_puerta", [False, True])
+def test_biestable_aislado_exhaustivo(tipo, por_puerta):
+    """Enumeración **exhaustiva** en un alcance finito: un biestable aislado de cada tipo,
+    los dos flancos, Q inicial 0 y 1, y **todas** las transiciones de un paso (datos y
+    reloj de antes y de ahora, 2^(2·(pines+1)) combinaciones), con los datos cableados
+    directamente a entradas o a través de una puerta (NOT NOT: dos ciclos delta más tarde).
+    Esperado según la regla escrita aquí, no según el motor:
+
+    - flanco activo: Q⁺ = f(Q, datos), donde un dato directo que cambia a la vez vale «antes» o
+      «ahora» (X si dan distinto) y uno por puertas vale «antes»;
+    - latch: transparente ahora → D de ahora; se cierra y su D cambia en el instante → X;
+      si no, conserva Q (que, si estaba transparente, es el D de antes).
+
+    Total: 4 tipos × 2 cableados × 2 flancos × 2 iniciales × todas las transiciones."""
+    from academic_core.application.digital_design import DigitalDesign
+    n = _PINES[tipo]
+    casos = 0
+    for flanco in ("asc", "desc"):
+        for q0 in (0, 1):
+            d = DigitalDesign("aislado")
+            datos = [d.add_input() for _ in range(n)]
+            clk = d.add_input()
+            f = d.add_gate(tipo)
+            d.set_flipflop(f, flanco=flanco, inicial=q0)
+            for p, e in enumerate(datos):
+                src = e
+                if por_puerta:
+                    for _ in range(2):
+                        g = d.add_gate("NOT")
+                        d.connect(src, g, 0)
+                        src = g
+                d.connect(src, f, p)
+            d.connect(clk, f, n)
+            d.connect(f, d.add_output(), 0)
+            activo = 1 if flanco == "asc" else 0
+            for bits in itertools.product((0, 1), repeat=2 * (n + 1)):
+                x0 = dict(zip([*datos, clk], bits[:n + 1]))
+                x1 = dict(zip([*datos, clk], bits[n + 1:]))
+                # Q tras el arranque (t = 0)
+                if tipo == "DLATCH" and x0[clk] == activo:
+                    q = x0[datos[0]]
+                else:
+                    q = q0
+                if tipo == "DLATCH":
+                    if x1[clk] == activo:
+                        esperado = {x1[datos[0]]}
+                    elif x0[clk] == activo and x0[datos[0]] != x1[datos[0]]:
+                        esperado = {0, 1}
+                    else:
+                        esperado = {q}
+                elif (x0[clk], x1[clk]) == ((0, 1) if flanco == "asc" else (1, 0)):
+                    ops = [sorted({x0[e], x1[e]}) if not por_puerta else [x0[e]]
+                           for e in datos]
+                    esperado = {_SIG[tipo](q, ps) for ps in itertools.product(*ops)}
+                else:
+                    esperado = {q}
+                sim = d.evaluar_secuencial([x0, x1])[f]
+                casos += 1
+                if len(esperado) == 1:
+                    assert sim == str(esperado.pop()), (tipo, flanco, q0, x0, x1, sim)
+                else:
+                    assert sim == "X", (tipo, flanco, q0, x0, x1, sim)
+    assert casos == 2 * 2 * (1 << (2 * (n + 1)))

@@ -135,6 +135,16 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   | X | 360 |
   | Lazos oscilantes | 3 |
 
+  **Enumeración exhaustiva en un alcance finito**: `test_biestable_aislado_exhaustivo`
+  cubre todos los casos de un biestable aislado:
+  - DFF, TFF, JKFF y DLATCH, con flanco o nivel asc/desc y Q inicial 0 y 1;
+  - todas las transiciones de un paso de datos y reloj;
+  - el dato directo o a través de dos puertas.
+
+  En total son 640 casos, frente a la regla escrita en la prueba. Con el motor anterior
+  fallan los tres tipos por flanco con el dato directo (comprobado). Esto cubre del todo la
+  regla de cada elemento. La composición en circuitos sigue siendo por muestreo.
+
   Lo que **no** se afirma:
   - que la X sea mínima: tras una carrera el editor puede dar X donde el modelo da un
     valor, por pesimismo puerta a puerta;
