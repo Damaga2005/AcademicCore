@@ -174,3 +174,42 @@ def test_cubre_todas_las_instancias_y_familias():
     todas = [i for g in F.GRUPOS.values() for i in g]
     assert len(todas) == 3000
     assert {i[0] for i in todas} == {i[0] for i in F._dominio()}
+
+
+#: Bits de entrada + estado hasta los que el contraste es **exhaustivo** (todos los puntos).
+MAX_EXHAUSTIVO = 14
+
+
+def _bits_totales(c):
+    return sum(p.anchura for p in c.entradas if p.nombre != "CLK") + len(_flops(c))
+
+
+@pytest.mark.parametrize("grupo", sorted(F.GRUPOS))
+def test_especificacion_exhaustiva_en_las_instancias_pequenas(grupo):
+    """En las instancias con ≤ ``MAX_EXHAUSTIVO`` bits de entrada y estado, la especificación
+    formal y el modelo entero coinciden en **todos** los puntos."""
+    malos = []
+    for inst in F.GRUPOS[grupo]:
+        c = F._crea(*inst)
+        if _bits_totales(c) > MAX_EXHAUSTIVO:
+            continue
+        pines = [p for p in c.entradas if p.nombre != "CLK"]
+        flops = _flops(c)
+        for v in range(1 << _bits_totales(c)):
+            x, k = {}, 0
+            for p in pines:
+                x[p.nombre] = v >> k & ((1 << p.anchura) - 1)
+                k += p.anchura
+            estado = {f: v >> (k + j) & 1 for j, f in enumerate(flops)}
+            if not _evalua(c, x, estado, *_modelo(c, x, estado)):
+                malos.append((inst, x, estado))
+                break
+    assert malos == [], malos[:3]
+
+
+def test_recuento_exhaustivo():
+    n = sum(_bits_totales(F._crea(*i)) <= MAX_EXHAUSTIVO for g in F.GRUPOS.values() for i in g)
+    assert n == N_EXHAUSTIVAS
+
+
+N_EXHAUSTIVAS = 1115
