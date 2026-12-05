@@ -18,7 +18,7 @@ Lo que queda abierto está en §4; lo que no está demostrado, en §3.
 | `pytest tests/test_dl9_validacion_oficial.py` | 24 passed, 4 xfailed (HH2E-5-19-EXACTO, HH2E-5-43, HH2E-5-53A, HH2E-5-53C: discrepancias catalogadas) |
 | Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 4` | 483 passed, 10 xfailed (458 en el alcance, 448 coinciden, 10 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
-| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 3166 passed, 10 xfailed, 1 warning (§5) |
+| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 3170 passed, 10 xfailed, 1 warning (§5) |
 
 ## 2. Inventario de alcance → implementación → pruebas
 
@@ -132,4 +132,4 @@ Leyenda:
 
 ## 5. Suite amplia
 
-`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <la lista de digital.yml> -q -rs -p no:cacheprovider -n 4 -o addopts=""` (local, 2026-12-05, quinta vuelta): **3166 passed, 10 xfailed, 1 warning** (las 10 discrepancias catalogadas; el aviso es un desbordamiento a infinito esperado en el oráculo numpy de DL-6), 26 min 53 s. En la cuarta vuelta: 3115 passed, 8 xfailed. No es CI. En la tercera vuelta fueron 2959 passed y 7 xfailed; una ejecución anterior falló en DL-8b por una prueba de DL-6 que dejaba la precisión global de `Decimal` en 60 dígitos (corregido con un contexto local).
+`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <la lista de digital.yml> -q -rs -p no:cacheprovider -n 4 -o addopts=""` (local, 2026-12-05, quinta vuelta, con la segunda pasada del CDCL): **3170 passed, 10 xfailed, 1 warning** (las 10 discrepancias catalogadas; el aviso es un desbordamiento a infinito esperado en el oráculo numpy de DL-6), 27 min 3 s. En la cuarta vuelta: 3115 passed, 8 xfailed. No es CI. En la tercera vuelta fueron 2959 passed y 7 xfailed; una ejecución anterior falló en DL-8b por una prueba de DL-6 que dejaba la precisión global de `Decimal` en 60 dígitos (corregido con un contexto local).
