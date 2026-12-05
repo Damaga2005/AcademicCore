@@ -73,7 +73,7 @@ def test_abc_falso(sin_herramientas, monkeypatch, tmp_path, salida, codigo, espe
 def test_tiempo_agotado_es_error(sin_herramientas, monkeypatch, tmp_path):
     exe = _falso(tmp_path, "abc", "time.sleep(5); print('Networks are equivalent')")
     monkeypatch.setenv("ACADEMICCORE_ABC", str(exe))
-    monkeypatch.setattr(X, "TIEMPO", 0.5)
+    monkeypatch.setattr(X, "TIEMPO", 1)
     r = X.abc_cec("", "")
     assert r.estado == "error" and "tiempo" in r.detalle
 

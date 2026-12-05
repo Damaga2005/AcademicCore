@@ -28,7 +28,7 @@ from academic_core.domain.digital.boolean.truth import TruthTable
 from academic_core.domain.digital.formatos.pla import leer_pla
 from academic_core.errors import ValidationError
 
-TIEMPO = 60.0
+TIEMPO = 60                 # segundos (entero: el dominio digital no usa float)
 NOMBRES = {"espresso": ("espresso",), "abc": ("abc", "yosys-abc", "berkeley-abc"),
            "yosys": ("yosys",)}
 ESTADOS = ("no_disponible", "error", "equivalentes", "distintos", "aceptado", "rechazado",
@@ -70,7 +70,7 @@ def _ejecutar(args, cwd) -> tuple[int | None, str]:
         p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=TIEMPO,
                            check=False)
     except subprocess.TimeoutExpired:
-        return None, f"tiempo agotado ({TIEMPO:g} s)"
+        return None, f"tiempo agotado ({TIEMPO} s)"
     except OSError as e:
         return None, f"no se pudo ejecutar: {e}"
     return p.returncode, (p.stdout or "") + (p.stderr or "")
