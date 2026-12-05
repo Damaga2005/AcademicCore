@@ -316,8 +316,11 @@ def _astar(arbol, meta, red, bloqueado, libres, aristas, puntos, reservado):
     y0, y1 = min(ys) - _MARGEN, max(ys) + _MARGEN
     # se puede ramificar desde cualquier punto del árbol de la red salvo desde un pin
     # (el extremo de otro cable de la red): la unión quedaría dentro de una caja
+    # ni desde un punto donde la cruza otra red: el punto de unión quedaría sobre el cruce y
+    # el dibujo uniría las dos redes (DL-10: lo encontró la reconstrucción desde el SVG)
     inicio = [p for p in arbol if x0 <= p[0] <= x1 and y0 <= p[1] <= y1
-              and (p not in libres or len(arbol) == 1)]
+              and (p not in libres or len(arbol) == 1)
+              and not any(r != red for r in puntos.get(p, {}))]
     heap, mejor, padre = [], {}, {}
     for p in sorted(inicio):
         mejor[(p, (0, 0))] = 0
