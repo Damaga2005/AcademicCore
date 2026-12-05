@@ -25,7 +25,7 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 | `pytest tests/test_ux_engineering.py tests/test_e01_explainable_expansion.py tests/test_dl7_comprobacion.py -n 4` (por la pestaña nueva en el panel) | 170 passed, 1 skipped |
 | Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py tests/test_dl10_validacion_oficial.py` | 491 passed, 10 xfailed (464 en el alcance, 454 coinciden, 10 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
-| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | ver §5 |
+| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 3437 passed, 3 skipped, 10 xfailed, 1 warning (21 min; §5) |
 
 ## 2. Inventario de alcance → implementación → pruebas
 
@@ -106,8 +106,15 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 
 ## 5. Suite amplia
 
-Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts="" -n 4`:
-**3370 passed, 10 xfailed, 1 warning** en 1635 s (local; no es CI). Los 10 xfailed son las
-discrepancias catalogadas; el aviso es el desbordamiento esperado de `numpy` al convertir a
-float16 en `test_dl6_ieee754.py`. La suite corrió antes de un último retoque de
-`test_exportar_falla_cerrado` (importaciones), que se volvió a ejecutar aparte: 118 passed.
+Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts="" -n 4`
+(local; no es CI):
+
+- Primera pasada del cierre: 1 failed, 3436 passed. El fallo era real:
+  `test_paquete_digital_puro_y_sin_float` encontró el literal `60.0` en
+  `formatos/externos.py`, y el dominio digital no usa float. Ahora el plazo es el entero 60.
+- Segunda pasada, tras el arreglo (`ee3a9f5`): **3437 passed, 3 skipped, 10 xfailed, 1 warning**
+  en 1280 s.
+  - Los 3 skipped son las herramientas externas no instaladas (no verificado, §3).
+  - Los 10 xfailed son las discrepancias catalogadas.
+  - El aviso es el desbordamiento esperado de `numpy` al convertir a float16 en
+    `test_dl6_ieee754.py`.
