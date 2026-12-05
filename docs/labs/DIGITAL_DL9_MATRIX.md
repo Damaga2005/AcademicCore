@@ -14,6 +14,7 @@ Lo que queda abierto está en §4; lo que no está demostrado, en §3.
 | Comando (con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src`, `-o addopts="" -p no:cacheprovider`) | Resultado |
 |---|---|
 | `pytest tests/test_dl9_msi.py tests/test_dl9_formal.py tests/test_dl9_formal_bdd2.py tests/test_dl9_formal_sat.py tests/test_dl9_bloques.py tests/test_dl9_retardos.py tests/test_dl9_visores.py tests/test_dl_pipeline_lista.py -n 4` | 1245 passed (102 s): msi 835, formal 113, segundo BDD 44, SAT 35, bloques 129, retardos 70, visores 18, lista del pipeline 1 |
+| `pytest tests/test_dl9_formal_spec.py -n 4` | 37 passed: la especificación formal cumple el modelo entero en 62 puntos de cada una de las 3000 instancias, con control negativo |
 | `pytest tests/test_dl9_formal_cdcl.py -n 4` | 50 passed (63 s): las 3000 instancias decididas (68 en la segunda pasada), ninguna sin decidir ni con contraejemplo |
 | `pytest tests/test_dl9_validacion_oficial.py` | 24 passed, 4 xfailed (HH2E-5-19-EXACTO, HH2E-5-43, HH2E-5-53A, HH2E-5-53C: discrepancias catalogadas) |
 | Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 4` | 483 passed, 10 xfailed (458 en el alcance, 448 coinciden, 10 discrepan) |
@@ -88,9 +89,16 @@ Leyenda:
 ## 3. Evidencia independiente y sus límites (qué **no** está demostrado)
 
 - **BDD y segundo demostrador**: las especificaciones por palabras están escritas en la
-  prueba, no salen de las puertas, y son **comunes** a los tres demostradores (BDD del
-  repositorio, segundo BDD, SAT): un error en la especificación misma no lo detectaría
-  ninguno; se contrasta con enteros en `test_la_biblioteca_de_la_prueba`. El segundo BDD
+  prueba, no salen de las puertas, y son **comunes** a los cuatro demostradores (BDD del
+  repositorio, segundo BDD, SAT de sympy, CDCL). Se contrastan con una especificación
+  **escrita aparte**: la biblioteca de palabras contra enteros en
+  `test_la_biblioteca_de_la_prueba`, y la especificación de cada instancia, evaluada en
+  puntos concretos, contra el modelo entero de `test_dl9_msi` (combinacionales) y modelos de
+  siguiente estado (secuenciales) en `test_dl9_formal_spec.py`: las 3000 instancias, 62
+  puntos cada una (los dos extremos y 60 aleatorios), con un control negativo (un bit
+  cambiado del modelo se nota). Son puntos, no todo el dominio: un error de especificación
+  que solo se manifestara fuera de esos puntos y que el modelo entero compartiera seguiría
+  sin verse. El segundo BDD
   cubre las 3000 instancias; el SAT de sympy, solo una o varias instancias por familia hasta
   8 bits (con 16 se queda sin memoria); el CDCL propio, las 3000 (68 de ellas solo con la
   segunda pasada: XOR canónicas y partición por casos, reescrituras correctas pero que ya no
