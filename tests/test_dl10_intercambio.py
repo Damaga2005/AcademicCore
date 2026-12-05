@@ -692,10 +692,13 @@ def test_carrera_del_latch_da_x():
 # - Latch transparente: punto fijo (admite lazos); si no lo hay, oscila (error).
 # - Latch que se cierra mientras su dato puede cambiar en el instante (su cono tiene una
 #   entrada o un biestable que cambia): carrera; Q⁺ ∈ {Q de antes, D de antes, D de ahora}.
-#   Es una sobreaproximación: el editor da X solo si la red de D llega a cambiar.
+#   Es una sobreaproximación: el editor da X solo si la red de D llega a cambiar. Si el
+#   cono pasa por otro latch transparente en ese instante, Q⁺ ∈ {0, 1}.
 # - Lazo por un latch transparente con algo que cambia en el instante (se abre, cambia una
 #   entrada o un biestable del cono): el valor final depende del transitorio entre ciclos
-#   delta; el modelo admite cualquier punto fijo (y lo cuenta como carrera).
+#   delta; el modelo admite cualquier punto fijo (y lo cuenta como carrera). Lo mismo con
+#   lazos a través de varios latches transparentes. Oscila seguro solo si no hay ningún
+#   punto fijo; en carrera, el editor puede además dar error (no asentarse).
 _SIG = {"DFF": lambda q, p: p[0], "TFF": lambda q, p: p[0] ^ q,
         "JKFF": lambda q, p: p[0] & (1 - q) | (1 - p[1]) & q}
 
@@ -737,7 +740,7 @@ def _cono(d, eid, memo=None):
     return r
 
 
-def _paso_modelo(d, red, clk, x0, x, estado):
+def _paso_modelo(d, red, clk, x0, x, estado, arranque=False):
     """Un paso del modelo. Devuelve (estado nuevo, ¿hubo carrera?); :class:`_Oscila` si el
     punto fijo de los latches transparentes no existe en ninguna completación, y
     ``ValueError`` si existe solo en algunas (el editor puede dar las dos cosas)."""
@@ -767,12 +770,19 @@ def _paso_modelo(d, red, clk, x0, x, estado):
                       for ps in itertools.product(*opciones)}
     cambia_estado = {k for k in estado if nuevo[k] != estado[k]}
     latches = [k for k, el in d.elements.items() if el["type"] == "DLATCH"]
+    transparentes = {k for k in latches
+                     if x[clk] == (1 if d.elements[k].get("flanco", "asc") == "asc" else 0)}
     for k in latches:
         el = d.elements[k]
         activo = 1 if el.get("flanco", "asc") == "asc" else 0
         if x0[clk] == activo and x[clk] != activo:          # se cierra
             cono = _cono(d, pin[(k, 0)])
-            if cono & (cambian | cambia_estado):
+            if cono & (transparentes - {k}):
+                # su dato pasa por otro latch que ahora es transparente y puede cambiar en
+                # el instante: carrera, y su valor final aún no se conoce aquí
+                carrera = True
+                nuevo[k] = {0, 1}
+            elif cono & (cambian | cambia_estado):
                 carrera = True
                 ahora = _posibles(red, x, nuevo)[pin[(k, 0)]]
                 nuevo[k] = set(estado[k]) | antes[pin[(k, 0)]] | ahora
@@ -781,22 +791,52 @@ def _paso_modelo(d, red, clk, x0, x, estado):
                 if x[clk] == (1 if d.elements[k].get("flanco", "asc") == "asc" else 0)]
     if not abiertos:
         return nuevo, carrera
-    for k in abiertos:
-        # lazo por el latch con algo que cambia en el instante: el valor final depende del
-        # transitorio (orden de los ciclos delta), así que vale cualquier punto fijo
-        cono = _cono(d, pin[(k, 0)])
-        abre = x0[clk] != x[clk]
-        if k in cono and (abre or cono & (cambian | cambia_estado)):
-            nuevo[k], carrera = {0, 1}, True
-    finales, oscilan = {}, 0
+    # lazos entre latches transparentes (directos o a través de otros transparentes): si
+    # alguno se abre ahora o su cono cambia, el valor final depende del transitorio entre
+    # ciclos delta y vale **cualquier** punto fijo; solo si no hay ninguno, oscila seguro
+    dep = {k: _cono(d, pin[(k, 0)]) & set(abiertos) for k in abiertos}
+
+    def ciclo(k):
+        pila, vistos = list(dep[k]), set()
+        while pila:
+            u = pila.pop()
+            if u == k:
+                return True
+            if u not in vistos:
+                vistos.add(u)
+                pila += dep[u]
+        return False
+
+    abre = x0[clk] != x[clk]
+    transitorio = [k for k in abiertos if ciclo(k) and (
+        arranque or abre or _cono(d, pin[(k, 0)]) & (cambian | cambia_estado))]
+    for k in transitorio:
+        nuevo[k], carrera = {0, 1}, True
+    finales, oscilan, total = {}, 0, 0
     for e in _completar(nuevo):
+        total += 1
+        if transitorio:
+            fijos = []
+            for vals in itertools.product((0, 1), repeat=len(abiertos)):
+                f = {**e, **dict(zip(abiertos, vals))}
+                v = B.evaluar(red, x, f)
+                if all(f[k] == v[pin[(k, 0)]] for k in abiertos):
+                    fijos.append(f)
+            if not fijos:
+                oscilan += 1
+            for f in fijos:
+                for k, val in f.items():
+                    finales.setdefault(k, set()).add(val)
+            continue
         vistos = set()
-        while True:
+        while True:                    # sin transitorio: se asienta desde el estado actual
             v = B.evaluar(red, x, e)
             sig = dict(e)
             for k in abiertos:
                 sig[k] = v[pin[(k, 0)]]
             if sig == e:
+                for k, val in e.items():
+                    finales.setdefault(k, set()).add(val)
                 break
             clave = tuple(sorted(sig.items()))
             if clave in vistos:
@@ -804,12 +844,6 @@ def _paso_modelo(d, red, clk, x0, x, estado):
                 break
             vistos.add(clave)
             e = sig
-        if sig == e:
-            for k, val in e.items():
-                finales.setdefault(k, set()).add(val)
-    total = 1
-    for v in nuevo.values():
-        total *= len(v)
     if oscilan == total:
         raise _Oscila
     if oscilan:
@@ -859,7 +893,8 @@ def _secuencial_libre(rng):
     return d, datos, clk
 
 
-_CUENTA_CARRERAS = {"exactos": 0, "sanos": 0, "x": 0, "oscila": 0, "oscila_al_arrancar": 0}
+_CUENTA_CARRERAS = {"exactos": 0, "sanos": 0, "x": 0, "oscila": 0, "oscila_al_arrancar": 0,
+                    "error_tras_carrera": 0}
 
 
 @pytest.mark.parametrize("semilla", range(24))
@@ -899,7 +934,7 @@ def test_secuencial_con_carreras_y_lazos(semilla):
                     nx[clk] = 1 - nx[clk]
             historia.append(dict(nx))
             try:
-                estado, c = _paso_modelo(d, red, clk, x, nx, estado)
+                estado, c = _paso_modelo(d, red, clk, x, nx, estado, arranque=paso == 0)
             except _Oscila:
                 if not hubo:            # con estado conocido, el lazo tiene que dar error
                     _CUENTA_CARRERAS["oscila"] += 1
@@ -915,7 +950,12 @@ def test_secuencial_con_carreras_y_lazos(semilla):
                 break
             hubo |= c
             x = nx
-            sim = d.evaluar_secuencial(historia)
+            try:
+                sim = d.evaluar_secuencial(historia)
+            except DomainError:
+                assert hubo, (diseno_a_blif(d), historia)   # solo tras una carrera
+                _CUENTA_CARRERAS["error_tras_carrera"] += 1
+                break
             posibles = _posibles(red, x, estado)
             for o in red.salidas:
                 if not hubo:
@@ -1022,3 +1062,99 @@ def test_biestable_aislado_exhaustivo(tipo, por_puerta):
                 else:
                     assert sim == "X", (tipo, flanco, q0, x0, x1, sim)
     assert casos == 2 * 2 * (1 << (2 * (n + 1)))
+
+
+_TIPOS_FF = ("DFF", "TFF", "JKFF", "DLATCH")
+
+
+def _dos_biestables():
+    for t1, t2 in itertools.product(_TIPOS_FF, repeat=2):
+        for f1, f2 in itertools.product(("asc", "desc"), repeat=2):
+            for s1 in itertools.product(("a", "na", "otro"), repeat=_PINES[t1]):
+                for s2 in itertools.product(("a", "na", "otro"), repeat=_PINES[t2]):
+                    yield (t1, f1, s1), (t2, f2, s2)
+
+
+def _construir_dos(spec, ini):
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign("dos")
+    a, clk = d.add_input(), d.add_input()
+    na = d.add_gate("NOT")
+    d.connect(a, na, 0)
+    ids = []
+    for (t, f, _s), q in zip(spec, ini):
+        e = d.add_gate(t)
+        d.set_flipflop(e, flanco=f, inicial=q)
+        ids.append(e)
+    for k, (t, _f, src) in enumerate(spec):
+        for p, s in enumerate(src):
+            d.connect({"a": a, "na": na, "otro": ids[1 - k]}[s], ids[k], p)
+        d.connect(clk, ids[k], _PINES[t])
+    for e in ids:
+        d.connect(e, d.add_output(), 0)
+    return d, a, clk
+
+
+@pytest.mark.parametrize("t1", _TIPOS_FF)
+def test_dos_biestables_exhaustivo(t1):
+    """Enumeración **exhaustiva** en un alcance finito: todos los circuitos de dos biestables
+    (DFF, TFF, JKFF o DLATCH cada uno, los dos flancos) con reloj común, cada pin de dato
+    cableado a la entrada ``a``, a NOT(``a``) o al otro biestable (1296 circuitos), sus 4
+    estados iniciales y **todas** las historias de dos pasos de (``a``, reloj) (64), frente al
+    modelo de referencia: exacto sin carrera, un 0/1 del editor siempre posible, X solo tras
+    una carrera. Los lazos (latch transparente que se alimenta del otro) se cuentan aparte
+    (con oscilación el modelo para; ver ``test_secuencial_con_carreras_y_lazos``)."""
+    from academic_core.domain.entities import DomainError
+    cuenta = dict.fromkeys(("circuitos", "exactos", "sanos", "x", "lazo", "lazo_error",
+                            "error_tras_carrera"), 0)
+    for spec in _dos_biestables():
+        if spec[0][0] != t1:
+            continue
+        cuenta["circuitos"] += 1
+        for ini in itertools.product((0, 1), repeat=2):
+            d, a, clk = _construir_dos(spec, ini)
+            red = B.leer_blif(diseno_a_blif(d))
+            for bits in itertools.product((0, 1), repeat=6):
+                xs = [{a: bits[2 * i], clk: bits[2 * i + 1]} for i in range(3)]
+                estado = {k: {el["inicial"]} for k, el in d.elements.items()
+                          if el["type"] in _PINES}
+                hubo = False
+                try:
+                    estado, c = _paso_modelo(d, red, clk, xs[0], xs[0], estado,
+                                             arranque=True)
+                    hubo |= c
+                    for i in (1, 2):
+                        estado, c = _paso_modelo(d, red, clk, xs[i - 1], xs[i], estado)
+                        hubo |= c
+                except _Oscila:
+                    cuenta["lazo"] += 1
+                    if not hubo:            # oscila en todas las posibilidades, estado conocido
+                        cuenta["lazo_error"] += 1
+                        with pytest.raises(DomainError, match="INVALID_CYCLE"):
+                            d.evaluar_secuencial(xs)
+                    continue
+                except ValueError:          # oscila solo en algunas: el editor puede ambas
+                    cuenta["lazo"] += 1
+                    continue
+                try:
+                    sim = d.evaluar_secuencial(xs)
+                except DomainError:
+                    # con un lazo en carrera el editor puede no asentarse: error (falla
+                    # cerrado), nunca un valor; sin carrera no se admite
+                    assert hubo, (spec, ini, xs)
+                    cuenta["error_tras_carrera"] += 1
+                    continue
+                pos = _posibles(red, xs[2], estado)
+                for o in red.salidas:
+                    if not hubo:
+                        cuenta["exactos"] += 1
+                        assert sim[o] in ("0", "1") and {int(sim[o])} == pos[o], (
+                            spec, ini, xs, o, sim[o], pos[o])
+                    elif sim[o] in ("0", "1"):
+                        cuenta["sanos"] += 1
+                        assert int(sim[o]) in pos[o], (spec, ini, xs, o, sim[o], pos[o])
+                    else:
+                        cuenta["x"] += 1
+    print(t1, cuenta)
+    assert cuenta["circuitos"] == {"JKFF": 648}.get(t1, 216)     # 3·216 + 648 = 1296
+    assert cuenta["exactos"] > 1000 and cuenta["sanos"] > 100 and cuenta["x"] > 100

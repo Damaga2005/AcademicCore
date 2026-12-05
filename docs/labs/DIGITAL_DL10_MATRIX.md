@@ -143,7 +143,36 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 
   En total son 640 casos, frente a la regla escrita en la prueba. Con el motor anterior
   fallan los tres tipos por flanco con el dato directo (comprobado). Esto cubre del todo la
-  regla de cada elemento. La composición en circuitos sigue siendo por muestreo.
+  regla de cada elemento.
+
+  **Composición, también exhaustiva en un alcance finito**: `test_dos_biestables_exhaustivo`
+  cubre todos los circuitos de dos biestables:
+  - DFF, TFF, JKFF o DLATCH cada uno, con los dos flancos y reloj común;
+  - cada pin de dato a `a`, a NOT(`a`) o al otro biestable: 1296 circuitos;
+  - sus 4 estados iniciales y todas las historias de dos pasos (64).
+
+  En total son 331 776 historias frente al modelo. Recuento de salidas:
+
+  | Caso | Recuento |
+  |---|---|
+  | Exactas sin carrera | 515 008 |
+  | 0/1 posibles tras carrera | 85 232 |
+  | X tras carrera | 68 128 |
+
+  - 0 errores del editor sin carrera y 0 lazos que oscilen con estado conocido;
+  - 192 historias se cuentan y no se comprueban: lazo de dos latches tras una carrera que
+    oscila solo en algunas posibilidades.
+
+  Al construirla salieron dos defectos **del modelo de la prueba**, no del editor:
+  - un latch que se cierra mientras otro de su cono se abre no se trataba como carrera;
+  - los lazos a través de varios latches se resolvían con iteración síncrona, que oscila
+    donde el editor (suceso a suceso) se asienta en un punto fijo.
+
+  Ahora un lazo de latches en transitorio admite cualquiera de sus puntos fijos (enumerados),
+  y solo oscila seguro si no tiene ninguno. Pasa con el motor anterior también: el defecto
+  antiguo (un valor posible dado como seguro) solo lo detecta la prueba exacta del biestable
+  aislado. Lo que sigue siendo por muestreo: circuitos de más de dos biestables o con más
+  puertas (`test_secuencial_con_carreras_y_lazos`).
 
   Lo que **no** se afirma:
   - que la X sea mínima: tras una carrera el editor puede dar X donde el modelo da un
