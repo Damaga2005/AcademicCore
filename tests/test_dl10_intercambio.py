@@ -476,6 +476,22 @@ def _paso_blif(red, x_antes, x, estado):
     return nuevo
 
 
+def _depende_de_flanco(d, ref, flanco):
+    """¿Depende ``ref`` (por la lógica combinacional) de un biestable de ese flanco?"""
+    vistos, pila = set(), [ref]
+    while pila:
+        e = pila.pop()
+        if e in vistos:
+            continue
+        vistos.add(e)
+        x = d.elements[e]
+        if x["type"] in ("DFF", "TFF", "JKFF") and x["flanco"] == flanco:
+            return True
+        if x["type"] in ("AND", "OR", "XOR", "NAND", "NOT", "NOR", "XNOR"):
+            pila += [s for s, dst, _p in d.wires if dst == e]
+    return False
+
+
 def _secuencial_aleatorio(rng):
     d = DigitalDesign("seq")
     datos = [d.add_input() for _ in range(rng.randint(1, 3))]
@@ -502,7 +518,13 @@ def _secuencial_aleatorio(rng):
     if rng.random() < .5:                                    # un latch transparente
         lt = d.add_gate("DLATCH")
         d.set_flipflop(lt, flanco=rng.choice(["asc", "desc"]), inicial=0)
-        d.connect(rng.choice(datos), lt, 0)
+        # su dato puede salir de entradas, puertas o biestables de flanco (nada depende aún
+        # del latch: no hay lazo a través de él), salvo de lo que cambia en el flanco que
+        # cierra el latch: eso es una carrera con retardo 0 (el simulador da «X», ver
+        # test_carrera_del_latch_da_x)
+        cierre = "desc" if d.elements[lt]["flanco"] == "asc" else "asc"
+        d.connect(rng.choice([f for f in fuentes if not _depende_de_flanco(d, f, cierre)]),
+                  lt, 0)
         d.connect(clk, lt, 1)
         fuentes.append(lt)
     for s in rng.sample(fuentes[len(datos):], min(3, len(fuentes) - len(datos))):
@@ -511,7 +533,7 @@ def _secuencial_aleatorio(rng):
     return d, datos, clk
 
 
-@pytest.mark.parametrize("semilla", range(8))
+@pytest.mark.parametrize("semilla", range(16))
 def test_secuencial_exportado_sigue_al_simulador(semilla):
     rng = random.Random(f"seq{semilla}")
     for _ in range(4):
@@ -621,3 +643,23 @@ def test_control_negativo_del_diferencial_secuencial():
                 distinto |= any(sim[o] != str(v[o]) for o in red.salidas)
         notadas += distinto
     assert probadas >= 15 and notadas >= probadas * 2 // 3, (probadas, notadas)
+
+
+def test_carrera_del_latch_da_x():
+    """Latch transparente a 1 cuyo dato lo cambia un biestable de flanco de bajada: al bajar
+    el reloj, el latch se cierra y su dato cambia en el mismo instante (retardo 0). El
+    simulador del editor da «X» (conservador); el BLIF no tiene tiempos para decidirlo, así
+    que estas carreras quedan fuera de la comparación secuencial (declarado en la matriz)."""
+    d = DigitalDesign("carrera")
+    a, clk = d.add_input(), d.add_input()
+    f = d.add_gate("TFF")
+    d.set_flipflop(f, flanco="desc", inicial=0)
+    d.connect(a, f, 0)
+    d.connect(clk, f, 1)
+    lt = d.add_gate("DLATCH")
+    d.set_flipflop(lt, flanco="asc", inicial=0)
+    d.connect(f, lt, 0)
+    d.connect(clk, lt, 1)
+    d.connect(lt, d.add_output(), 0)
+    h = [{a: 1, clk: 0}, {a: 1, clk: 1}, {a: 1, clk: 0}]
+    assert d.evaluar_secuencial(h)[lt] == "X"

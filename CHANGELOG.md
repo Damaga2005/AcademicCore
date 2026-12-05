@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-05 - Diseño Digital, DL-10 (segunda vuelta, cierre): esquema, informes, oráculos y pestaña
+
+- `ui/digital_svg` y `ui/digital_imagen`: el esquema en SVG (misma geometría que el lienzo,
+  IEC) y en PNG/PDF. Las pruebas reconstruyen la red **solo desde el SVG**.
+- Arreglo en `digital_geometria`: una rama de una red ya no sale del punto donde la cruza
+  otra (la unión quedaba sobre el cruce y el dibujo unía dos redes). Lo encontró la
+  reconstrucción; regresión y barrido de 200 diseños.
+- `application/digital_informe` y `ui/digital_informe_pdf`: informe en Markdown, LaTeX,
+  HTML y PDF (DRC, tabla, canónica y mínima de QM, biestables, esquema). Pruebas que releen
+  el informe y lo comparan con el simulador y con la mínima por fuerza bruta.
+- `formatos/externos`: Espresso, ABC y Yosys opcionales; el envoltorio falla cerrado. No se
+  han podido ejecutar (no instalados): **sin verificar**. El pipeline de Linux instala Yosys
+  y los exige.
+- Pestaña «Importar / Exportar» en el panel del laboratorio; `tabla_a_diseno` (PLA/CSV →
+  circuito).
+- Secuencial: el latch transparente toma su dato también de puertas y biestables; las
+  carreras de retardo 0 dan «X» y quedan fuera de la comparación (declarado).
+- Sin CI: el pipeline no arranca por la facturación de la cuenta.
+
 ## 2026-12-05 - Diseño Digital, DL-10 (primera vuelta): BLIF, PLA y CSV
 
 - `domain/digital/formatos`: `blif` (lee `.model`/`.names`/`.latch`/`.subckt`/`.exdc`,

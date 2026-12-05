@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: MIT
+"""Pestaña «Importar / Exportar» del laboratorio digital (DL-10).
+
+Vista sobre ``application.digital_intercambio`` y ``digital_informe``:
+
+- **Importar** BLIF, PLA de Espresso o tabla en CSV (pegado o desde un fichero): el BLIF se
+  convierte en circuito; la PLA y el CSV, en su tabla y, con «Al editor», en un circuito de
+  suma de productos. Los avisos de la conversión se muestran siempre.
+- **Exportar** el circuito del editor: BLIF, PLA, CSV, esquema (SVG, PNG, PDF) e informe
+  (Markdown, LaTeX, HTML, PDF). Los formatos de texto se ven antes de guardar. Guardar no
+  sobrescribe sin confirmación (``escribe_fichero``).
+- **Herramientas externas** (Espresso, ABC, Yosys): cuáles se han encontrado; son
+  opcionales.
+
+La lógica está en :meth:`importar` y :meth:`exportar` (sin diálogos), que es lo que prueban
+las pruebas; los botones solo abren el diálogo de fichero.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QFontDatabase
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from academic_core.application import digital_intercambio as I
+from academic_core.application.digital_informe import informe
+from academic_core.domain.digital.formatos import externos
+from academic_core.errors import AcademicCoreError
+
+IMPORTAR = (("blif", "BLIF"), ("pla", "PLA (Espresso)"), ("csv", "Tabla de verdad (CSV)"))
+EXPORTAR = (("blif", "BLIF", ".blif"), ("pla", "PLA (Espresso)", ".pla"),
+            ("csv", "Tabla de verdad (CSV)", ".csv"), ("svg", "Esquema SVG", ".svg"),
+            ("png", "Esquema PNG", ".png"), ("pdf", "Esquema PDF", ".pdf"),
+            ("md", "Informe Markdown", ".md"), ("tex", "Informe LaTeX", ".tex"),
+            ("html", "Informe HTML", ".html"), ("informe_pdf", "Informe PDF", ".pdf"))
+BINARIOS = ("png", "pdf", "informe_pdf")
+MAX_FICHERO = 8_000_000
+
+
+def _msg(exc: Exception) -> str:
+    texto = getattr(exc, "message", None) or str(exc)
+    return texto.split(": ", 1)[-1]
+
+
+class DigitalIntercambioView(QWidget):
+    #: un circuito importado que pasa al editor
+    abrir_en_editor = Signal(object)
+
+    def __init__(self, parent=None, diseno=None):
+        super().__init__(parent)
+        self._diseno = diseno            # callable → DigitalDesign del editor
+        self._tabla = None
+        mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        lay = QVBoxLayout(self)
+
+        lay.addWidget(QLabel("<b>Importar</b>"))
+        f1 = QHBoxLayout()
+        self.fmt_in = QComboBox()
+        for k, t in IMPORTAR:
+            self.fmt_in.addItem(t, k)
+        self.fmt_in.setAccessibleName("Formato que se importa")
+        self.btn_abrir = QPushButton("Abrir fichero…")
+        self.btn_importar = QPushButton("Importar")
+        self.btn_importar.setAccessibleName("Importar el texto")
+        self.btn_al_editor = QPushButton("Al editor")
+        self.btn_al_editor.setEnabled(False)
+        self.btn_al_editor.setToolTip("Construye el circuito de la tabla importada")
+        for w in (self.fmt_in, self.btn_abrir, self.btn_importar, self.btn_al_editor):
+            f1.addWidget(w)
+        f1.addStretch(1)
+        lay.addLayout(f1)
+        self.entrada = QPlainTextEdit()
+        self.entrada.setFont(mono)
+        self.entrada.setPlaceholderText("Pega aquí el BLIF, la PLA o el CSV…")
+        self.entrada.setAccessibleName("Texto que se importa")
+        lay.addWidget(self.entrada, 1)
+        self.estado_in = QLabel("")
+        self.estado_in.setWordWrap(True)
+        self.estado_in.setAccessibleName("Resultado de la importación")
+        lay.addWidget(self.estado_in)
+
+        lay.addWidget(QLabel("<b>Exportar el circuito del editor</b>"))
+        f2 = QHBoxLayout()
+        self.fmt_out = QComboBox()
+        for k, t, _ext in EXPORTAR:
+            self.fmt_out.addItem(t, k)
+        self.fmt_out.setAccessibleName("Formato de exportación")
+        self.btn_ver = QPushButton("Vista previa")
+        self.btn_guardar = QPushButton("Guardar…")
+        for w in (self.fmt_out, self.btn_ver, self.btn_guardar):
+            f2.addWidget(w)
+        f2.addStretch(1)
+        lay.addLayout(f2)
+        self.salida = QPlainTextEdit()
+        self.salida.setReadOnly(True)
+        self.salida.setFont(mono)
+        self.salida.setAccessibleName("Vista previa de la exportación")
+        lay.addWidget(self.salida, 1)
+        self.estado_out = QLabel("")
+        self.estado_out.setWordWrap(True)
+        self.estado_out.setAccessibleName("Resultado de la exportación")
+        lay.addWidget(self.estado_out)
+
+        self.externas = QLabel(self._texto_externas())
+        self.externas.setWordWrap(True)
+        self.externas.setAccessibleName("Herramientas externas encontradas")
+        lay.addWidget(self.externas)
+
+        self.btn_importar.clicked.connect(lambda: self.importar())
+        self.btn_al_editor.clicked.connect(self.tabla_al_editor)
+        self.btn_abrir.clicked.connect(self._abrir)
+        self.btn_ver.clicked.connect(self.vista_previa)
+        self.btn_guardar.clicked.connect(self._guardar)
+
+    @staticmethod
+    def _texto_externas() -> str:
+        inv = externos.herramientas()
+        partes = [f"{k}: {'sí' if v else 'no'}" for k, v in inv.items()]
+        return ("Herramientas externas (opcionales, para contrastar): " + ", ".join(partes)
+                + ". Sin ellas no se da nada por comprobado con ellas.")
+
+    # -- importar ------------------------------------------------------------------------
+    def importar(self, texto: str | None = None, formato: str | None = None):
+        """Importa ``texto`` (o el del cuadro) en ``formato`` (o el elegido). BLIF → circuito
+        al editor; PLA/CSV → tabla (con «Al editor» para el circuito). Devuelve el resultado
+        o ``None`` si hay error (el error se muestra)."""
+        texto = self.entrada.toPlainText() if texto is None else texto
+        formato = formato or self.fmt_in.currentData()
+        self._tabla = None
+        self.btn_al_editor.setEnabled(False)
+        try:
+            if formato == "blif":
+                imp = I.blif_a_diseno(texto)
+                self.abrir_en_editor.emit(imp.diseno)
+                self.estado_in.setText(self._resumen(imp, "Circuito importado al editor"))
+                return imp
+            if formato == "pla":
+                tabla, avisos = I.pla_a_tabla(texto)
+            else:
+                tabla, avisos = I.csv_a_tabla(texto), ()
+        except AcademicCoreError as e:
+            self.estado_in.setText(f"✘ {_msg(e)}")
+            return None
+        self._tabla = tabla
+        self.btn_al_editor.setEnabled(True)
+        self.estado_in.setText(f"✔ Tabla de {tabla.n} entradas y {len(tabla.outputs)} "
+                               "salidas importada." + "".join(f"\n⚠ {a}" for a in avisos))
+        return tabla
+
+    def tabla_al_editor(self):
+        if self._tabla is None:
+            return None
+        try:
+            imp = I.tabla_a_diseno(self._tabla)
+        except AcademicCoreError as e:
+            self.estado_in.setText(f"✘ {_msg(e)}")
+            return None
+        self.abrir_en_editor.emit(imp.diseno)
+        self.estado_in.setText(self._resumen(imp, "Circuito de la tabla en el editor"))
+        return imp
+
+    @staticmethod
+    def _resumen(imp, que) -> str:
+        return f"✔ {que} ({len(imp.diseno.elements)} elementos)." + "".join(
+            f"\n⚠ {a}" for a in imp.avisos)
+
+    def _abrir(self) -> None:
+        ruta, _ = QFileDialog.getOpenFileName(self, "Abrir", "",
+                                              "BLIF, PLA o CSV (*.blif *.pla *.csv);;Todos (*)")
+        if not ruta:
+            return
+        p = Path(ruta)
+        if p.stat().st_size > MAX_FICHERO:
+            self.estado_in.setText("✘ El fichero es demasiado grande.")
+            return
+        try:
+            texto = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            self.estado_in.setText(f"✘ No se pudo leer: {e}")
+            return
+        ext = p.suffix.lower().lstrip(".")
+        if ext in ("blif", "pla", "csv"):
+            self.fmt_in.setCurrentIndex(self.fmt_in.findData(ext))
+        self.entrada.setPlainText(texto)
+        self.importar()
+
+    # -- exportar ------------------------------------------------------------------------
+    def exportar(self, formato: str | None = None) -> str | bytes:
+        """El circuito del editor en ``formato``; lanza el error si no se puede."""
+        formato = formato or self.fmt_out.currentData()
+        d = self._diseno()
+        if formato == "blif":
+            return I.diseno_a_blif(d)
+        if formato in ("pla", "csv"):
+            t = d.tabla_de_verdad()
+            return I.tabla_a_pla(t) if formato == "pla" else I.tabla_a_csv(t)
+        if formato == "svg":
+            from academic_core.ui.digital_svg import esquema_svg
+            return esquema_svg(d)
+        if formato == "png":
+            from academic_core.ui.digital_imagen import esquema_png
+            return esquema_png(d)
+        if formato == "pdf":
+            from academic_core.ui.digital_imagen import esquema_pdf
+            return esquema_pdf(d)
+        if formato in ("md", "tex"):
+            return informe(d, formato, "esquema.svg" if formato == "md" else "esquema.pdf")
+        if formato == "html":
+            from academic_core.ui.digital_svg import esquema_svg
+            return informe(d, "html", esquema_svg(d))
+        if formato == "informe_pdf":
+            from academic_core.ui.digital_informe_pdf import informe_pdf
+            return informe_pdf(d)
+        raise ValueError(f"formato desconocido: {formato}")
+
+    def vista_previa(self) -> None:
+        formato = self.fmt_out.currentData()
+        try:
+            datos = self.exportar(formato)
+        except (AcademicCoreError, ValueError) as e:
+            self.salida.setPlainText("")
+            self.estado_out.setText(f"✘ {_msg(e)}")
+            return
+        if isinstance(datos, bytes):
+            self.salida.setPlainText(f"({len(datos)} bytes de {formato.upper()}; "
+                                     "sin vista previa de texto)")
+        else:
+            self.salida.setPlainText(datos)
+        self.estado_out.setText("✔ Listo para guardar.")
+
+    def guardar_en(self, ruta, formato: str | None = None, sobrescribir: bool = False) -> Path:
+        from academic_core.application.circuits_archivos import escribe_fichero
+        return escribe_fichero(ruta, self.exportar(formato), sobrescribir=sobrescribir)
+
+    def _guardar(self) -> None:
+        formato = self.fmt_out.currentData()
+        ext = next(e for k, _t, e in EXPORTAR if k == formato)
+        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar", f"circuito{ext}",
+                                              f"*{ext};;Todos (*)")
+        if not ruta:
+            return
+        try:
+            self.guardar_en(ruta, formato)
+        except FileExistsError:
+            r = QMessageBox.question(self, "Sobrescribir", "El fichero ya existe. ¿Sobrescribirlo?")
+            if r != QMessageBox.StandardButton.Yes:
+                return
+            try:
+                self.guardar_en(ruta, formato, sobrescribir=True)
+            except (AcademicCoreError, ValueError, OSError) as e:
+                self.estado_out.setText(f"✘ {_msg(e)}")
+                return
+        except (AcademicCoreError, ValueError, OSError) as e:
+            self.estado_out.setText(f"✘ {_msg(e)}")
+            return
+        self.estado_out.setText(f"✔ Guardado en {ruta}")
+
+
+__all__ = ["DigitalIntercambioView"]

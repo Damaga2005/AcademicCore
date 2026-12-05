@@ -266,6 +266,10 @@ class LogicAnalyzerPanel(QWidget):
         self.secuencial = DigitalSeqView(diseno=lambda: self.editor.canvas.design)
         self.secuencial.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.secuencial, "Secuencial")
+        from academic_core.ui.digital_intercambio_view import DigitalIntercambioView
+        self.intercambio = DigitalIntercambioView(diseno=lambda: self.editor.canvas.design)
+        self.intercambio.abrir_en_editor.connect(self._abrir_sintesis)
+        self.tabs.addTab(self.intercambio, "Importar / Exportar")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture

@@ -284,6 +284,23 @@ def diseno_a_blif(dis: DigitalDesign, nombre: str | None = None) -> str:
     return texto
 
 
+def tabla_a_diseno(tabla: TruthTable, nombre: str = "desde_tabla") -> Importado:
+    """Tabla de verdad → diseño del editor: cada salida, como suma de productos de
+    :func:`espresso` (las indiferentes se usan donde reducen), pasada por BLIF. El diseño
+    coincide con la tabla en las filas especificadas (las indiferentes quedan a lo que dé la
+    cobertura)."""
+    from academic_core.domain.digital.boolean.espresso import espresso
+    if tabla.n > B.MAX_ENTRADAS_NODO:
+        raise _bad(f"más de {B.MAX_ENTRADAS_NODO} entradas")
+    nodos = []
+    for o in tabla.outputs:
+        unos, indif = list(tabla.minterms(o)), list(tabla.dont_cares(o))
+        cubos = tuple(c.patron for c in espresso(tabla.n, unos, indif).implicantes) if unos \
+            else ()
+        nodos.append(B.Nodo(o, tuple(tabla.variables), cubos, True))
+    return blif_a_diseno(B.escribir_blif(nombre, tabla.variables, tabla.outputs, nodos))
+
+
 # --------------------------------------------------------------------------- PLA y CSV
 def tabla_a_pla(tabla: TruthTable, *, tipo: str = "fd", minimizar: bool = False) -> str:
     return escribir_pla(tabla, tipo=tipo, minimizar=minimizar)
@@ -302,5 +319,13 @@ def csv_a_tabla(texto: str, n_entradas: int | None = None) -> TruthTable:
     return leer_tabla_csv(texto, n_entradas)
 
 
-__all__ = ["Importado", "blif_a_diseno", "csv_a_tabla", "diseno_a_blif", "pla_a_tabla",
-           "tabla_a_csv", "tabla_a_pla"]
+__all__ = [
+    "Importado",
+    "blif_a_diseno",
+    "csv_a_tabla",
+    "diseno_a_blif",
+    "pla_a_tabla",
+    "tabla_a_csv",
+    "tabla_a_diseno",
+    "tabla_a_pla",
+]
