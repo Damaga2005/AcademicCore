@@ -374,3 +374,6 @@ Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts=
   3. Commit `948a36f` (con las pruebas exhaustivas de dos biestables y el oráculo de NaN de
      DL-6 corregido): **trabajo terminado sin fallos, código 0**. Pytest: **3499 passed,
      0 skipped, 10 xfailed** en 2834 s.
+  4. Commit `71b1d20` (tres biestables con dos pasos, carreras con retardo ampliadas y la
+     corrección del motor por ciclo delta): **trabajo terminado sin fallos, código 0**.
+     Pytest: **3520 passed, 0 skipped, 10 xfailed** en 2783 s.
