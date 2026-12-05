@@ -458,7 +458,12 @@ En la quinta vuelta entran 5.51 (X y Z) y 5.53 (a–c), cuyo enunciado **no** es
 de soluciones: se transcribe de listados de terceros encontrados por búsqueda (Vaia,
 «problem 51 … implement the following functions using a single 16 × 3 ROM»; Numerade,
 «Specify the size of a ROM that you could use to program each of the following combinational
-circuits»), que no se pudieron descargar (Vaia responde 403) y no tienen huella. Es una fuente
+circuits»), que no se pudieron descargar (Vaia responde 403) y no tienen huella. El de 5.53
+se leyó literal el 2026-12-05 en SolutionInn
+(https://www.solutioninn.com/study-help/digital-design-computer/specify-the-size-of-a-rom-that-you-could-use-826492:
+«(a) a 16-bit adder/subtractor with Cin and Cout (b) an 8 × 8 multiplier (c) a 16-bit priority
+encoder»), pero la página pide un captcha a una descarga directa y tampoco hay huella. El de
+5.51 no se pudo leer en ninguna página (403, 404 o 503). Es una fuente
 más débil que las demás filas. 5.51 trae `rom_de_funciones` y 5.53 `tamano_rom`; 3
 coinciden y **2 discrepan** (5.53 a y c: los componentes del motor sacan además la salida V,
 que la solución no cuenta). La Y de 5.51 queda excluida (§4).

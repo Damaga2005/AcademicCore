@@ -3,9 +3,8 @@
 ## 2026-12-05 - Diseño Digital, DL-9 (quinta vuelta): CDCL en todas las instancias, 5.51 y 5.53
 
 - `test_dl9_formal_cdcl.py`: SAT CDCL escrito en la prueba (contrastado con fuerza bruta,
-  sympy, palomar y contraejemplos simulados) sobre las 3000 instancias: 2932 decididas, 68 no
-  decididas con 2000 conflictos (lista fija: cadenas de XOR largas y sumadores grandes),
-  ninguna con contraejemplo.
+  sympy, palomar y contraejemplos simulados) sobre las 3000 instancias: todas decididas (68 en una segunda pasada con XOR canónicas,
+  partición por casos en las entradas de control y tope mayor), ninguna con contraejemplo.
 - `msi.rom_de_funciones` y `msi.tamano_rom`; casos H&H 5.51 (X, Z; coinciden) y 5.53
   (b coincide; a y c discrepan porque los componentes del motor sacan también V). El
   enunciado de 5.51/5.53 sale de listados de terceros (no está en el PDF de soluciones); la Y

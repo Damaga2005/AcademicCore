@@ -14,7 +14,7 @@ Lo que queda abierto está en §4; lo que no está demostrado, en §3.
 | Comando (con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src`, `-o addopts="" -p no:cacheprovider`) | Resultado |
 |---|---|
 | `pytest tests/test_dl9_msi.py tests/test_dl9_formal.py tests/test_dl9_formal_bdd2.py tests/test_dl9_formal_sat.py tests/test_dl9_bloques.py tests/test_dl9_retardos.py tests/test_dl9_visores.py tests/test_dl_pipeline_lista.py -n 4` | 1245 passed (102 s): msi 835, formal 113, segundo BDD 44, SAT 35, bloques 129, retardos 70, visores 18, lista del pipeline 1 |
-| `pytest tests/test_dl9_formal_cdcl.py -n 4` | 46 passed (47 s): 2932 instancias decididas, 68 no decididas (lista fija), ninguna con contraejemplo |
+| `pytest tests/test_dl9_formal_cdcl.py -n 4` | 50 passed (63 s): las 3000 instancias decididas (68 en la segunda pasada), ninguna sin decidir ni con contraejemplo |
 | `pytest tests/test_dl9_validacion_oficial.py` | 24 passed, 4 xfailed (HH2E-5-19-EXACTO, HH2E-5-43, HH2E-5-53A, HH2E-5-53C: discrepancias catalogadas) |
 | Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 4` | 483 passed, 10 xfailed (458 en el alcance, 448 coinciden, 10 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
@@ -35,11 +35,13 @@ Leyenda:
   (`test_dl9_formal_sat.py`), una o más instancias por familia hasta 8 bits. **C**: cuarto
   demostrador, un SAT CDCL escrito en la prueba (`test_dl9_formal_cdcl.py`; contrastado con
   fuerza bruta, con el DPLL de sympy, con el palomar y con contraejemplos de mutantes
-  comprobados simulando) sobre el mismo *miter*, en las **3000** instancias con un tope de
-  2000 conflictos: 1236 las iguala ya el AIG con *hashing* estructural, 1696 insatisfacibles,
-  **68 no decididas** (lista fija en la prueba: 22 Gray → binario, 28 sumador/restador de 5 a
-  32 bits, 11 CLA de dos niveles con bloque 1 y 21–32 bits, 5 Kogge-Stone de 27–32 bits y 2
-  rotadores de 5 bits) y ninguna con contraejemplo.
+  comprobados simulando) sobre el mismo *miter*, en las **3000** instancias: 1236 las iguala
+  ya el AIG con *hashing* estructural y 1696 son insatisfacibles con 2000 conflictos; las 68
+  restantes (Gray → binario, sumador/restador, CLA de dos niveles y Kogge-Stone grandes,
+  rotadores de 5 bits) se deciden en una segunda pasada con XOR en forma canónica, partición
+  por casos en las entradas de control (M del sumador/restador, S del desplazador; expansión
+  de Shannon) y tope de 100 000 conflictos. **Ninguna queda sin decidir y ninguna da
+  contraejemplo.** La segunda pasada tiene su propio contraste (tablas de verdad, mutantes).
 - **T**: simulación **exhaustiva** de todos los vectores (56 instancias con ≤ 16 bits de entrada
   cuyo BDD no se escribió) contra una especificación entera.
 - **E**: especificación entera de `tests/test_dl9_msi.py` (exhaustiva hasta 17 bits; por
@@ -90,12 +92,13 @@ Leyenda:
   repositorio, segundo BDD, SAT): un error en la especificación misma no lo detectaría
   ninguno; se contrasta con enteros en `test_la_biblioteca_de_la_prueba`. El segundo BDD
   cubre las 3000 instancias; el SAT de sympy, solo una o varias instancias por familia hasta
-  8 bits (con 16 se queda sin memoria); el CDCL propio, 2932 de las 3000. Las **68 que el
-  CDCL no decide** (cadenas de XOR largas: Gray → binario y sumador/restador; algunos
-  sumadores grandes) descansan solo en los dos BDD: un CDCL sin razonamiento de XOR es
-  exponencial ahí (el sumador/restador de 8 bits pasa de 15 min con 100 000 conflictos). z3 y Lean no se instalaron (rechazados en la sesión). Las relaciones
+  8 bits (con 16 se queda sin memoria); el CDCL propio, las 3000 (68 de ellas solo con la
+  segunda pasada: XOR canónicas y partición por casos, reescrituras correctas pero que ya no
+  son el *miter* tal cual). El CDCL y el segundo BDD son código escrito en las pruebas, no
+  de terceros; el único de terceros (sympy) llega a 8 bits. z3 y Lean no se instalaron (rechazados en la sesión). Las relaciones
   (divisor, Gray → binario, sumador/restador) se demuestran como relaciones.
-- **PLA/PAL/ROM/LUT**: el contenido es arbitrario, así que no hay «dominio entero»: lo que
+- **PLA/PAL/ROM/LUT**: el contenido es arbitrario (una ROM de 2^8 × 16 admite 2^4096
+  contenidos), así que no hay «dominio entero» enumerable: lo que
   está demostrado es (a) todas las funciones y contenidos en tamaños pequeños (§2) y (b) que
   **cada instancia que se construye** coincide con su tabla en todas sus entradas
   (autocomprobación; el constructor no devuelve nada si no). No está demostrado *a priori*
@@ -125,7 +128,6 @@ Leyenda:
 - Casos oficiales: 5.51 (X, Z) y 5.53 entran con el enunciado de listados de terceros
   (fuente más débil, sin huella); la Y de 5.51 queda fuera (la barra no se ve en esos
   listados); 5.3 y 5.17 son texto. 5.43 y 5.53 (a, c) discrepan (catalogado).
-- 68 instancias sin un SAT que las decida (§3); solo dos BDD.
 - Fuera de este alcance: exportar imagen del interior (DL-10).
 
 ## 5. Suite amplia

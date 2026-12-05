@@ -21,6 +21,7 @@ instancias del grupo exhaustivo (multiplicadores, divisor…) no están aquí: s
 from __future__ import annotations
 
 import heapq
+import itertools
 import random
 
 import pytest
@@ -280,109 +281,173 @@ def test_resolvedor_contra_sympy_y_palomar():
         assert resolver(cl[1:], n * h) is not None          # sin una paloma, cabe
 
 
-#: Tope de conflictos por instancia: el CDCL en Python no decide los *miters* de cadenas de
-#: XOR largas (Gray → binario, sumador/restador, que invierte B con XOR) ni algunos sumadores
-#: de 2 niveles grandes; con 100 000 conflictos el sumador/restador de 8 bits sigue sin decidir
-#: a los 15 min. Esas instancias quedan **sin demostrar por el SAT** (solo por los dos BDD).
-TOPE = 2000
+class TseitinX(S.Tseitin):
+    """El codificador Tseitin con dos añadidos, ambos reescrituras correctas:
 
-#: Las instancias que el CDCL no decide con ``TOPE`` (determinista). La prueba exige que sean
-#: exactamente estas: si el motor o el resolvedor cambian, la lista se revisa a mano.
-NO_DECIDIDAS = {
-    ('ADDSUB', 10),
-    ('ADDSUB', 11),
-    ('ADDSUB', 12),
-    ('ADDSUB', 13),
-    ('ADDSUB', 14),
-    ('ADDSUB', 15),
-    ('ADDSUB', 16),
-    ('ADDSUB', 17),
-    ('ADDSUB', 18),
-    ('ADDSUB', 19),
-    ('ADDSUB', 20),
-    ('ADDSUB', 21),
-    ('ADDSUB', 22),
-    ('ADDSUB', 23),
-    ('ADDSUB', 24),
-    ('ADDSUB', 25),
-    ('ADDSUB', 26),
-    ('ADDSUB', 27),
-    ('ADDSUB', 28),
-    ('ADDSUB', 29),
-    ('ADDSUB', 30),
-    ('ADDSUB', 31),
-    ('ADDSUB', 32),
-    ('ADDSUB', 5),
-    ('ADDSUB', 6),
-    ('ADDSUB', 7),
-    ('ADDSUB', 8),
-    ('ADDSUB', 9),
-    ('CLA', 21, 1, 2),
-    ('CLA', 23, 1, 2),
-    ('CLA', 24, 1, 2),
-    ('CLA', 25, 1, 2),
-    ('CLA', 26, 1, 2),
-    ('CLA', 27, 1, 2),
-    ('CLA', 28, 1, 2),
-    ('CLA', 29, 1, 2),
-    ('CLA', 30, 1, 2),
-    ('CLA', 31, 1, 2),
-    ('CLA', 32, 1, 2),
-    ('GRAY2BIN', 11),
-    ('GRAY2BIN', 12),
-    ('GRAY2BIN', 13),
-    ('GRAY2BIN', 14),
-    ('GRAY2BIN', 15),
-    ('GRAY2BIN', 16),
-    ('GRAY2BIN', 17),
-    ('GRAY2BIN', 18),
-    ('GRAY2BIN', 19),
-    ('GRAY2BIN', 20),
-    ('GRAY2BIN', 21),
-    ('GRAY2BIN', 22),
-    ('GRAY2BIN', 23),
-    ('GRAY2BIN', 24),
-    ('GRAY2BIN', 25),
-    ('GRAY2BIN', 26),
-    ('GRAY2BIN', 27),
-    ('GRAY2BIN', 28),
-    ('GRAY2BIN', 29),
-    ('GRAY2BIN', 30),
-    ('GRAY2BIN', 31),
-    ('GRAY2BIN', 32),
-    ('PREFIX', 27, 'kogge-stone'),
-    ('PREFIX', 29, 'kogge-stone'),
-    ('PREFIX', 30, 'kogge-stone'),
-    ('PREFIX', 31, 'kogge-stone'),
-    ('PREFIX', 32, 'kogge-stone'),
-    ('SHIFT', 5, 'rotar', 'derecha'),
-    ('SHIFT', 5, 'rotar', 'izquierda'),
-}
+    - ``fijos``: entradas sustituidas por constantes (para partir por casos: el *miter* es
+      insatisfacible si lo es con cada valor de esas entradas, expansión de Shannon);
+    - XOR en forma canónica: cada nodo XOR guarda el conjunto de sus hojas (lo que no es XOR)
+      y la paridad de las negaciones; como ⊕ es asociativa y conmutativa y x ⊕ x = 0, dos
+      XOR con las mismas hojas son la misma función y reciben el mismo literal. Sin esto el
+      CDCL es exponencial en las cadenas de XOR (Gray → binario).
+    """
+
+    def __init__(self, orden, fijos=None):
+        super().__init__(orden)
+        self.fijos = dict(fijos or {})
+        self._hojas: dict[int, frozenset] = {}
+        self._xs: dict[frozenset, int] = {}
+
+    def var(self, nombre):
+        return self.fijos[nombre] if nombre in self.fijos else super().var(nombre)
+
+    def _desc(self, a):
+        base = a & ~1
+        return self._hojas.get(base, frozenset([base])), a & 1
+
+    def xor(self, a, b):
+        if a in (0, 1):
+            return b ^ a
+        if b in (0, 1):
+            return a ^ b
+        (ha, pa), (hb, pb) = self._desc(a), self._desc(b)
+        h, p = ha ^ hb, pa ^ pb
+        if not h:
+            return p
+        if len(h) == 1:
+            return next(iter(h)) ^ p
+        if h not in self._xs:
+            hs = sorted(h)
+            r = hs[0]
+            for x in hs[1:]:
+                r = S.Tseitin.xor(self, r, x)
+            self._hojas[r & ~1] = h
+            self._xs[h] = r & ~1
+        return self._xs[h] ^ p
+
+
+#: Tope de conflictos de la primera pasada (Tseitin tal cual). Lo que no decide pasa a la
+#: segunda: XOR canónicas, partición por casos en las entradas de control de ``PARTIR`` y
+#: tope ``50 · TOPE``.
+TOPE = 2000
+PARTIR = {"ADDSUB": ("M",), "SHIFT": ("S",)}
+
+#: Lo que ni la segunda pasada decide (vacío hoy; la prueba exige que sea exactamente esto).
+NO_DECIDIDAS: set = set()
+
+
+def _miter_con(c, t):
+    val = F._bdd_circuito(c, t)
+    dif = 0
+    for obt, esp in F._spec(c, t, F.V(t), val):
+        for a, b in zip(obt, esp, strict=True):
+            dif = t.o(dif, t.xor(a, b))
+    return dif
+
+
+def _decide(t, dif, tope):
+    if dif == 0:
+        return "idénticos"
+    if dif == 1:
+        return "distintos"
+    m = resolver([list(x) for x in t.clausulas] + [[t._dimacs(dif)]], t._n, tope)
+    return "unsat" if m is None else ("no decidido" if m == NO_SE else "sat")
 
 
 def _resultado(inst):
-    t, dif = _miter(F._crea(*inst))
-    if dif == 0:
-        return "idénticos"                     # el AIG con hashing ya los iguala
-    if dif == 1:
-        return "distintos"
-    m = resolver([list(x) for x in t.clausulas] + [[t._dimacs(dif)]], t._n, TOPE)
-    return "unsat" if m is None else ("no decidido" if m == NO_SE else "sat")
+    """(pasada, resultado). Primera: Tseitin tal cual. Segunda, si la primera no decide."""
+    c = F._crea(*inst)
+    t, dif = _miter(c)
+    r = _decide(t, dif, TOPE)
+    if r != "no decidido":
+        return 1, r
+    bits = [b for p in PARTIR.get(c.tipo, ()) for b in c.bits(p)]
+    peor = "idénticos"
+    for vs in itertools.product((0, 1), repeat=len(bits)):
+        t = TseitinX(F._orden(c), dict(zip(bits, vs, strict=True)))
+        r = _decide(t, _miter_con(c, t), 50 * TOPE)
+        if r != "idénticos" and r != "unsat":
+            return 2, r
+        if r == "unsat":
+            peor = "unsat"
+    return 2, peor
 
 
 @pytest.mark.parametrize("grupo", sorted(F.GRUPOS))
 def test_cdcl_todas_las_instancias(grupo):
     res = {inst: _resultado(inst) for inst in F.GRUPOS[grupo]}
-    malos = [i for i, r in res.items() if r in ("sat", "distintos")]
+    malos = [i for i, (_, r) in res.items() if r in ("sat", "distintos")]
     assert malos == [], f"contraejemplo: {malos[:5]}"
-    sin = {i for i, r in res.items() if r == "no decidido"}
+    sin = {i for i, (_, r) in res.items() if r == "no decidido"}
     assert sin == {i for i in NO_DECIDIDAS if i in res}
+
+
+def test_xor_canonica_y_casos_contra_tablas_de_verdad():
+    """El codificador con XOR canónicas y entradas fijas, contra la tabla de verdad: para
+    cada función de 3 variables escrita con xor/y/o/no mezclados y cada entrada, el literal
+    con las entradas fijadas es la constante correcta (todo se pliega) y, sin fijarlas, el
+    SAT confirma el valor."""
+    rng = random.Random(7)
+    for _ in range(300):
+        prog = [(rng.choice("xyon"), rng.randrange(3 + k), rng.randrange(3 + k))
+                for k in range(rng.randint(1, 8))]
+
+        def construye(t, prog=prog):
+            nodos = [t.var(x) for x in "abc"]
+            for op, i, j in prog:
+                a, b = nodos[i], nodos[j]
+                nodos.append({"x": t.xor, "y": t.y, "o": t.o}[op](a, b) if op != "n"
+                             else t.no(a))
+            return nodos[-1]
+
+        def py(env, prog=prog):
+            nodos = [env[x] for x in "abc"]
+            for op, i, j in prog:
+                a, b = nodos[i], nodos[j]
+                nodos.append({"x": a ^ b, "y": a & b, "o": a | b, "n": 1 - a}[op])
+            return nodos[-1]
+
+        for vs in itertools.product((0, 1), repeat=3):
+            env = dict(zip("abc", vs, strict=True))
+            assert construye(TseitinX(list("abc"), env)) == py(env)
+            t = TseitinX(list("abc"))
+            f = construye(t)
+            if f in (0, 1):
+                assert f == py(env)
+                continue
+            fijar = [[t._vars[x] >> 1 if v else -(t._vars[x] >> 1)]
+                     for x, v in env.items() if x in t._vars]
+            otra = t.no(f) if py(env) else f            # ¿puede valer lo contrario?
+            assert resolver([list(x) for x in t.clausulas] + fijar + [[t._dimacs(otra)]],
+                            t._n) is None
+
+
+@pytest.mark.parametrize("inst", [("GRAY2BIN", 32), ("ADDSUB", 32), ("SHIFT", 5, "rotar",
+                                                                       "izquierda")],
+                         ids=lambda i: "-".join(map(str, i)))
+def test_segunda_pasada_detecta_mutantes(inst):
+    """La segunda pasada (XOR canónicas y casos) no da «equivalentes» a un mutante."""
+    rng = random.Random(str(inst))
+    c = F._crea(*inst)
+    puertas = [i for i, e in c.elements.items() if e["type"] in ("AND", "OR", "XOR")]
+    for g in rng.sample(puertas, min(6, len(puertas))):
+        mut = F._crea(*inst)
+        t_ = mut.elements[g]["type"]
+        mut.elements[g] = {**mut.elements[g], "type": {"AND": "OR", "OR": "AND", "XOR": "XNOR"}[t_]}
+        bits = [b for p in PARTIR.get(mut.tipo, ()) for b in mut.bits(p)]
+        algun = False
+        for vs in itertools.product((0, 1), repeat=len(bits)):
+            t = TseitinX(F._orden(mut), dict(zip(bits, vs, strict=True)))
+            r = _decide(t, _miter_con(mut, t), 50 * TOPE)
+            assert r != "no decidido"
+            algun |= r in ("sat", "distintos")
+        assert algun, g
 
 
 def test_recuento_de_lo_que_decide_el_sat():
     todas = [i for g in F.GRUPOS.values() for i in g]
     assert len(todas) == 3000 and NO_DECIDIDAS <= set(todas)
-    assert len(NO_DECIDIDAS) == 68
+    assert len(NO_DECIDIDAS) == 0
 
 
 @pytest.mark.parametrize("inst", [("RCA", 32), ("ALU", 32, "con_signo"), ("CLA", 32, 4, 2),
