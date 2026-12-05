@@ -1,6 +1,6 @@
 # Diseño Digital, fase DL-9 (biblioteca MSI y aritmética): matriz de trazabilidad
 
-Fecha: 2026-12-04 (cuarta vuelta). Rama: `claude/peaceful-shannon-ge2ab1`.
+Fecha: 2026-12-05 (quinta vuelta). Rama: `claude/peaceful-shannon-ge2ab1`.
 
 Alcance según `DIGITAL_DESIGN_LAB.md` §19: «Mux, decodificadores, comparadores, sumadores
 (ripple, lookahead), ALU, PLA/PAL, 7 segmentos; subcircuitos», con el detalle de §9.2–§9.6.
@@ -31,7 +31,14 @@ Leyenda:
   un segundo gestor de BDD escrito desde cero en la prueba (`test_dl9_formal_bdd2.py`,
   *apply* de Bryant recursivo, sin código común con `boolean/bdd.py`). **S**: tercer
   demostrador, SAT de sympy (DPLL, código de terceros) sobre un *miter* Tseitin
-  (`test_dl9_formal_sat.py`), una o más instancias por familia hasta 8 bits.
+  (`test_dl9_formal_sat.py`), una o más instancias por familia hasta 8 bits. **C**: cuarto
+  demostrador, un SAT CDCL escrito en la prueba (`test_dl9_formal_cdcl.py`; contrastado con
+  fuerza bruta, con el DPLL de sympy, con el palomar y con contraejemplos de mutantes
+  comprobados simulando) sobre el mismo *miter*, en las **3000** instancias con un tope de
+  2000 conflictos: 1236 las iguala ya el AIG con *hashing* estructural, 1696 insatisfacibles,
+  **68 no decididas** (lista fija en la prueba: 22 Gray → binario, 28 sumador/restador de 5 a
+  32 bits, 11 CLA de dos niveles con bloque 1 y 21–32 bits, 5 Kogge-Stone de 27–32 bits y 2
+  rotadores de 5 bits) y ninguna con contraejemplo.
 - **T**: simulación **exhaustiva** de todos los vectores (56 instancias con ≤ 16 bits de entrada
   cuyo BDD no se escribió) contra una especificación entera.
 - **E**: especificación entera de `tests/test_dl9_msi.py` (exhaustiva hasta 17 bits; por
@@ -59,12 +66,12 @@ Leyenda:
 | Paridad, Gray, exceso 3, BCD ↔ binario (9.2) | `generador_paridad`, `detector_paridad`, `binario_a_gray`, `gray_a_binario`, `bcd_a_exceso3`, `binario_a_bcd`, `bcd_a_binario` | B/T E X D M L | hecho (BCD → binario fuera de 0–9: documentado) |
 | Desplazador de barril: rotar, lógico, aritmético a la derecha (9.2) | `desplazador` | B E X D M O(5.13, 5.15) L | hecho |
 | Extensión de signo o de ceros (9.2) | `extension(n, m, signo)` | B O(5.21) L | hecho |
-| Semisumador, completo, rizado, CLA de uno y dos niveles, selección de acarreo, prefijos (Sklansky, Kogge-Stone), sumador/restador (9.3) | `semisumador` … `sumador_prefijo` | B B2 S E X D M V O(5.41b) L | hecho |
+| Semisumador, completo, rizado, CLA de uno y dos niveles, selección de acarreo, prefijos (Sklansky, Kogge-Stone), sumador/restador (9.3) | `semisumador` … `sumador_prefijo` | B B2 S C E X D M V O(5.41b) L | hecho |
 | Multiplicador en matriz, Booth, divisor restaurador (9.3) | `multiplicador`, `multiplicador_booth`, `divisor` | T (todo su dominio: n ≤ 8; divisor n ≤ 9) E X(n pequeños) D M V L | hecho |
 | División en coma fija (H&H 5.23) | `dividir_fijo` (sobre `divisor`, hasta 9 bits) | contra `Fraction` (todos los operandos de ≤ 4 bits con 0/1 cifras fraccionarias y 400 al azar), errores, O(5.23) | hecho |
 | Contadores: ascendente/descendente y con paso y carga (H&H 5.43, 5.45) | `contador(n)`, `contador_carga(n, paso)` | B B2 S L O(5.43 discrepa, 5.45) | hecho |
-| ALU con Z/N/C/V, SLT corregido o bit de signo (9.3) | `alu(n, slt)` | B B2 E X D M V O(5.9, 5.11) L | hecho |
-| ROM/LUT, PLA, PAL (9.4) | `rom`, `lut`, `pla`, `pal` | A (cada instancia construida); todas las funciones/contenidos en tamaños pequeños (ver §3) E D L | hecho |
+| ALU con Z/N/C/V, SLT corregido o bit de signo (9.3) | `alu(n, slt)` | B B2 S C E X D M V O(5.9, 5.11) L | hecho |
+| ROM/LUT, PLA, PAL (9.4); ROM de funciones y su tamaño (H&H 5.51, 5.53) | `rom`, `lut`, `pla`, `pal`, `rom_de_funciones`, `tamano_rom` | A (cada instancia construida); todas las funciones/contenidos en tamaños pequeños (ver §3) E D L; `rom_de_funciones` contra Python (60 juegos al azar), O(5.51X, 5.51Z, 5.53) | hecho |
 | RAM, banco de registros, LUT4 + biestable, registro de exploración (9.4) | `ram`, `banco_registros`, `celda_logica`, `registro_scan` | B (siguiente estado y salidas) E D L O(5.47) | hecho |
 | Retardos de componentes (H&H 5.1, 5.19, 5.41) | `msi_retardos`: STA simbólica, ec. 5.1/5.6/5.11, camino crítico | contra enumeración de caminos, contra DL-5, O(5.1, 5.19, 5.41c); segmentación (`ciclo_segmentado`) contra la STA por etapa y la enumeración de caminos, O(5.41d) | hecho; 1 discrepancia catalogada (5.19 exacto) |
 | Redes de prefijos de las figuras (5.5, 5.41a) | `celdas_prefijo` | O | hecho |
@@ -82,8 +89,10 @@ Leyenda:
   repositorio, segundo BDD, SAT): un error en la especificación misma no lo detectaría
   ninguno; se contrasta con enteros en `test_la_biblioteca_de_la_prueba`. El segundo BDD
   cubre las 3000 instancias; el SAT de sympy, solo una o varias instancias por familia hasta
-  8 bits (con 16 se queda sin memoria): por encima de 8 bits la demostración descansa en dos
-  BDD, no en un SAT. z3 y Lean no se instalaron (rechazados en la sesión). Las relaciones
+  8 bits (con 16 se queda sin memoria); el CDCL propio, 2932 de las 3000. Las **68 que el
+  CDCL no decide** (cadenas de XOR largas: Gray → binario y sumador/restador; algunos
+  sumadores grandes) descansan solo en los dos BDD: un CDCL sin razonamiento de XOR es
+  exponencial ahí (el sumador/restador de 8 bits pasa de 15 min con 100 000 conflictos). z3 y Lean no se instalaron (rechazados en la sesión). Las relaciones
   (divisor, Gray → binario, sumador/restador) se demuestran como relaciones.
 - **PLA/PAL/ROM/LUT**: el contenido es arbitrario, así que no hay «dominio entero»: lo que
   está demostrado es (a) todas las funciones y contenidos en tamaños pequeños (§2) y (b) que
@@ -95,8 +104,8 @@ Leyenda:
   PDF). La ecuación 5.6 del libro solo es cota del camino estructural si 4·t_FA ≥ t_puerta
   (comprobado). 5.41(c) toma 100 ps por puerta del enunciado, que no está en el PDF de
   soluciones (la solución es coherente con ese dato).
-- **Casos oficiales**: 21 filas de H&H cap. 5 por DL-9 (19 coinciden, 2 discrepan:
-  5.19-EXACTO y 5.43). Validan esos ejercicios, no la biblioteca. El caso 5.7 no mira la
+- **Casos oficiales**: 26 filas de H&H cap. 5 por DL-9 (22 coinciden, 4 discrepan:
+  5.19-EXACTO, 5.43, 5.53A y 5.53C; en 5.53 a y c el componente del motor saca también V). Validan esos ejercicios, no la biblioteca. El caso 5.7 no mira la
   salida V. La ALU de serie (SLT corregido) difiere de la de la 2.ª ed. cuando la resta
   desborda: elección documentada. 5.23: los operandos salen de la cuenta resuelta (el
   enunciado no está en el PDF). 5.43 y 5.45: las figuras no dicen si la puesta a 0 es
@@ -112,8 +121,10 @@ Leyenda:
 
 - CI: el pipeline no ha corrido (la cuenta de GitHub tiene la facturación bloqueada: los
   trabajos se cancelan antes de empezar). Hasta que corra, nada de esto está en CI.
-- Casos oficiales que no entran: 5.51 y 5.53 (el enunciado no está en el PDF de soluciones);
-  5.3 y 5.17 son texto.
+- Casos oficiales: 5.51 (X, Z) y 5.53 entran con el enunciado de listados de terceros
+  (fuente más débil, sin huella); la Y de 5.51 queda fuera (la barra no se ve en esos
+  listados); 5.3 y 5.17 son texto. 5.43 y 5.53 (a, c) discrepan (catalogado).
+- 68 instancias sin un SAT que las decida (§3); solo dos BDD.
 - Fuera de este alcance: exportar imagen del interior (DL-10).
 
 ## 5. Suite amplia
