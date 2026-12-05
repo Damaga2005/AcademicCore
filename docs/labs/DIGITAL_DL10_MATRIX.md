@@ -156,7 +156,7 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   | Caso | Recuento |
   |---|---|
   | Exactas sin carrera | 515 008 |
-  | 0/1 posibles tras carrera | 85 232 |
+  | 0/1 posibles tras carrera | 80 032 |
   | X tras carrera | 68 128 |
 
   - 0 errores del editor sin carrera y 0 lazos que oscilen con estado conocido;
