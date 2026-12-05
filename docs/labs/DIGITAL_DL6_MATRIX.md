@@ -184,3 +184,16 @@ Sigue sin demostrar:
   parece un bloqueo de la cuenta o de Actions, no de las pruebas, pero **no está
   comprobado**. Por tanto: sin evidencia en Windows ni en macOS, y el convenio de AArch64
   sigue **sin comparar con una máquina ARM**.
+
+**2026-12-05 (desde DL-10): oráculo de NaN y compilador.** Al ejecutar el trabajo de Linux
+de `digital.yml` en un contenedor Ubuntu 24.04 limpio (`tools/ci_local.py`), dos pruebas de
+NaN de DL6-16 fallaron. La causa no está en el motor sino en el oráculo:
+- el «hardware» es `x + y` de CPython;
+- con dos NaN en `+` o `*`, el operando que queda primero en la FPU lo elige el compilador
+  de CPython, y la build de Python 3.12 de Ubuntu lo invierte respecto de otras.
+
+Ahora una sonda con dos NaN silenciosos fija ese orden (`_EN_ORDEN`) y la comparación se hace
+en el orden real. La prioridad entre NaN señalizador y silencioso se sigue comprobando
+exactamente. Que el convenio ajeno discrepe se exige donde el orden es el escrito (siempre en
+`-` y `/`). Pasa con las dos builds: la de este entorno, con 3.13 en orden, y la de Ubuntu,
+con 3.12 y `+` invertido.

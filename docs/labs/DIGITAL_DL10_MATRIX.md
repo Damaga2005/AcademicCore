@@ -219,3 +219,23 @@ Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts=
   - Los trabajos de CI de esta rama no arrancan: la anotación de GitHub dice «recent account
     payments have failed or your spending limit needs to be increased». Windows y macOS no
     se han probado.
+- **CI local** (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt`). Ejecuta el
+  trabajo de Linux de `digital.yml` tal cual: sus pasos `run`, su `env`, `GITHUB_ENV` y su
+  límite de tiempo, en un contenedor `ubuntu:24.04` limpio, con Python 3.12 y un
+  `git archive` del commit.
+
+  Diferencias declaradas con GitHub:
+  - la imagen es la de Docker Hub, no la del runner;
+  - el Python 3.12 es el de Ubuntu, no el de `setup-python`;
+  - la red pasa por el proxy del entorno.
+
+  Ejecuciones:
+  1. Commit `db10c09`: **tiempo agotado** (45 min) al 82 %, con 2 fallos de DL-6 (oráculo de
+     NaN que dependía del compilador de CPython, corregido: ver la matriz de DL-6). Se sube
+     `timeout-minutes` a 120.
+  2. Commit `13d82da`: **trabajo terminado sin fallos, código 0**. Pytest: **3495 passed,
+     0 skipped, 10 xfailed** en 2782 s, con ABC, Yosys, Espresso y `pdflatex` instalados y
+     exigidos por el propio workflow.
+
+  No cubre Windows ni macOS: no hay máquina de esos sistemas en este entorno, y la CI de
+  GitHub no arranca (facturación).
