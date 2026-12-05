@@ -30,6 +30,9 @@ import test_dl9_formal_sat as S
 from academic_core.domain.digital import msi as M
 
 
+NO_SE = "no decidido"
+
+
 def _luby(i):
     k = 1
     while (1 << k) - 1 < i:
@@ -42,8 +45,9 @@ def _luby(i):
     return 1 << (k - 1)
 
 
-def resolver(clausulas, nvars):
-    """Modelo {var: bool} o None (insatisfacible)."""
+def resolver(clausulas, nvars, max_conflictos=None):
+    """Modelo {var: bool}, ``None`` (insatisfacible) o ``NO_SE`` si pasa de
+    ``max_conflictos`` conflictos sin decidir."""
     val = [0] * (nvars + 1)          # 0 sin asignar, 1 cierto, -1 falso
     nivel = [0] * (nvars + 1)
     razon = [None] * (nvars + 1)
@@ -131,6 +135,8 @@ def resolver(clausulas, nvars):
         conf = propagar()
         if conf is not None:
             conflictos += 1
+            if max_conflictos is not None and conflictos > max_conflictos:
+                return NO_SE
             if not lim:
                 return None
             # análisis 1UIP
