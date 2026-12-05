@@ -201,3 +201,11 @@ Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts=
   - Los 4 skipped son ABC, Yosys, Espresso y `pdflatex`, que no están instalados: no
     verificado (§3).
   - Antes de corregir la lectura de `test_dl8b_sta_robustez` hubo un fallo, explicado en §3.
+- Cuarta vuelta, con las herramientas reales exigidas
+  (`ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex`, Espresso y sus ejemplos por
+  variable de entorno): **3487 passed, 0 skipped, 10 xfailed, 1 warning** en 1750 s.
+  - Es la lista de `digital.yml` con el mismo entorno que exige el trabajo de Linux, pero
+    **en local, no en CI**.
+  - Los trabajos de CI de esta rama no arrancan: la anotación de GitHub dice «recent account
+    payments have failed or your spending limit needs to be increased». Windows y macOS no
+    se han probado.
