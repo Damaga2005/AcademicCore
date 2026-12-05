@@ -1,0 +1,623 @@
+# SPDX-License-Identifier: MIT
+"""DL-10: formatos de intercambio (PLA, CSV, BLIF) y la conversión BLIF ↔ diseño.
+
+Evidencia y sus límites:
+
+- PLA y CSV: ida y vuelta exacta (la ``TruthTable`` releída es la misma) en tablas
+  aleatorias con semilla fija, y la semántica de cada ``.type`` en casos pequeños escritos a
+  mano según espresso(5). Errores: ON ∩ OFF, filas sin especificar en ``fdr``, símbolos y
+  palabras clave no admitidos, límites.
+- BLIF: **dos evaluadores independientes**. ``formatos.blif.evaluar`` evalúa las cubiertas
+  tal cual; el diseño importado se evalúa con el simulador del editor
+  (``DigitalDesign.evaluar`` o ``evaluar_secuencial``), que no ve el BLIF. Se comparan en
+  **todas** las combinaciones de entrada de redes BLIF aleatorias (cubiertas ON y OFF,
+  constantes, varios niveles). La ida diseño → BLIF → diseño se comprueba con
+  ``equivalencia_de_circuitos`` (miter) y el BLIF escrito, con su propio evaluador.
+- Secuencial: diseños con DFF/TFF/JK/DLATCH aleatorios, exportados, comparados con el paso
+  a paso del BLIF (evaluador propio) en secuencias de entradas con semilla fija.
+- Entradas hostiles: texto aleatorio y mutaciones de BLIF/PLA válidos solo pueden dar
+  ``ValidationError`` (nunca otra excepción ni un resultado silencioso de algo inválido).
+
+No se demuestra: equivalencia general fuera de las instancias generadas; compatibilidad con
+herramientas externas (SIS, ABC, Espresso no están instalados: no se han ejecutado); la
+semántica de latches sin reloj (la especificación la deja abierta: se elige DFF ascendente
+con un reloj nuevo y se avisa).
+"""
+
+from __future__ import annotations
+
+import itertools
+import random
+
+import pytest
+
+from academic_core.application.digital_design import TRISTATE, DigitalDesign
+from academic_core.application.digital_intercambio import (
+    blif_a_diseno,
+    csv_a_tabla,
+    diseno_a_blif,
+    pla_a_tabla,
+    tabla_a_csv,
+    tabla_a_pla,
+)
+from academic_core.domain.digital.boolean.equiv import equivalencia_de_circuitos
+from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.domain.digital.drc import pines_biestable
+from academic_core.domain.digital.formatos import blif as B
+from academic_core.domain.digital.formatos import pla as P
+from academic_core.domain.digital.formatos.tabla_csv import leer_tabla_csv
+from academic_core.errors import ValidationError
+
+NOMBRES = "ABCDEFGHIJKL"
+
+
+def _tabla_aleatoria(rng, n, m):
+    full = (1 << (1 << n)) - 1
+    unos, dcs = [], []
+    for _ in range(m):
+        d = rng.getrandbits(1 << n) & rng.getrandbits(1 << n) if rng.random() < .6 else 0
+        unos.append(rng.getrandbits(1 << n) & ~d & full)
+        dcs.append(d & full)
+    return TruthTable(tuple(NOMBRES[:n]), tuple(f"F{j}" for j in range(m)), tuple(unos),
+                      tuple(dcs))
+
+
+# ------------------------------------------------------------------------------- PLA
+@pytest.mark.parametrize("tipo", ["fd", "fr"])
+@pytest.mark.parametrize("minimizar", [False, True])
+def test_pla_ida_y_vuelta_exacta(tipo, minimizar):
+    rng = random.Random(f"pla{tipo}{minimizar}")
+    for _ in range(40):
+        t = _tabla_aleatoria(rng, rng.randint(1, 6), rng.randint(1, 3))
+        texto = tabla_a_pla(t, tipo=tipo, minimizar=minimizar)
+        t2, avisos = pla_a_tabla(texto)
+        assert t2 == t and avisos == ()
+
+
+def test_pla_minimizado_es_mas_corto():
+    rng = random.Random(7)
+    t = _tabla_aleatoria(rng, 6, 1)
+    assert len(tabla_a_pla(t, minimizar=True)) < len(tabla_a_pla(t))
+
+
+def _pla(tipo, *cubos, i=2):
+    return P.leer_pla(f".i {i}\n.o 1\n.type {tipo}\n" + "\n".join(cubos) + "\n.e\n").tabla
+
+
+@pytest.mark.parametrize("tipo, cubos, unos, indif", [
+    # espresso(5): con f solo cuenta el ON; «-» y «0» no significan nada
+    ("f", ["11 1", "00 -", "01 0"], {3}, set()),
+    # fd: «-» es DC; un mintérmino en ON y DC es DC
+    ("fd", ["11 1", "1- -"], set(), {2, 3}),
+    ("fd", ["0- 1", "11 -"], {0, 1}, {3}),
+    # fr: lo que no es ON ni OFF es DC
+    ("fr", ["11 1", "00 0"], {3}, {1, 2}),
+    # r: el ON es el complemento del OFF
+    ("r", ["11 0", "00 1"], {0, 1, 2}, set()),
+    # dr: OFF y DC dados, ON el resto
+    ("dr", ["11 0", "10 -"], {0, 1}, {2}),
+    # fdr: todo especificado
+    ("fdr", ["11 1", "10 -", "0- 0"], {3}, {2}),
+    # «~» no significa nada en ningún tipo; «4» = 1, «2» = «-», «3» = «~»
+    ("fd", ["11 ~", "01 4", "10 2", "00 3"], {1}, {2}),
+])
+def test_pla_semantica_de_cada_tipo(tipo, cubos, unos, indif):
+    t = _pla(tipo, *cubos)
+    assert set(t.minterms("f1")) == unos
+    assert set(t.dont_cares("f1")) == indif
+
+
+@pytest.mark.parametrize("texto, mensaje", [
+    (".i 2\n.o 1\n.type fr\n1- 1\n11 0\n", "ON-set y en el OFF-set"),
+    (".i 2\n.o 1\n.type fdr\n11 1\n", "sin especificar"),
+    (".i 2\n.o 1\n.type dr\n11 0\n1- -\n", "DC-set y en el OFF-set"),
+    (".i 2\n.o 1\n.mv 3 2 2 2\n", "no se admite"),
+    (".i 2\n.o 1\n.pair 1 (a b)\n", "no se admite"),
+    (".i 2\n.o 1\n.raro\n", "desconocida"),
+    (".i 2\n.o 1\n1x 1\n", "plano de entrada"),
+    (".i 2\n.o 1\n11 7\n", "plano de salida"),
+    (".i 2\n.o 1\n111 1\n", "símbolos"),
+    ("11 1\n", "faltan .i y .o"),
+    (".i 17\n.o 1\n", ".i entre"),
+    (".i 2\n.o 65\n", ".o entre"),
+    (".i 2\n.i 2\n.o 1\n", "repetido"),
+    (".i 2\n.o 1\n.ilb a\n", "lleva 2 nombres"),
+    (".i 2\n.o 1\n11 1\n.type f\n", "antes de los cubos"),
+    (".i 2\n.o 1\n.type q\n", ".type"),
+    (".i 2\n.o 1\n.phase 11\n", ".phase"),
+])
+def test_pla_falla_cerrado(texto, mensaje):
+    with pytest.raises(ValidationError, match="INVALID_PLA") as e:
+        P.leer_pla(texto)
+    assert mensaje in str(e.value)
+
+
+def test_pla_limites():
+    with pytest.raises(ValidationError, match="demasiado grande"):
+        P.leer_pla("#" * (P.MAX_TEXTO + 1))
+    muchos = ".i 16\n.o 1\n" + "1" * 16 + " 1\n" * 1
+    assert P.leer_pla(muchos).tabla.n == 16
+    with pytest.raises(ValidationError, match="más de"):
+        P.leer_pla(".i 2\n.o 1\n" + "11 1\n" * (P.MAX_CUBOS + 1))
+
+
+def test_pla_nombres_no_validos_se_renombran_con_aviso():
+    p = P.leer_pla(".i 2\n.o 1\n.ilb carry_in b\n.ob s\n11 1\n")
+    assert p.entradas == ("x1", "b") and len(p.avisos) == 1 and "carry_in" in p.avisos[0]
+
+
+def test_pla_espresso5_ejemplo1_sumador():
+    """espresso(5), «Example 1»: el sumador de 2 bits en mintérminos (descriptivo: no trae
+    resultado que comprobar; se comprueba contra la suma entera)."""
+    filas = ["0000 000", "0001 001", "0010 010", "0011 011", "0100 001", "0101 010",
+             "0110 011", "0111 100", "1000 010", "1001 011", "1010 100", "1011 101",
+             "1100 011", "1101 100", "1110 101", "1111 110"]
+    t = P.leer_pla(".i 4\n.o 3\n.ilb a1 a0 b1 b0\n.ob s2 s1 s0\n.p 16\n"
+                   + "\n".join(filas) + "\n.e\n").tabla
+    for m in range(16):
+        s = (m >> 2) + (m & 3)
+        assert [int(m in t.minterms(o)) for o in t.outputs] == [s >> 2 & 1, s >> 1 & 1, s & 1]
+
+
+# ------------------------------------------------------------------------------- CSV
+def test_csv_ida_y_vuelta_exacta():
+    rng = random.Random("csv")
+    for _ in range(60):
+        t = _tabla_aleatoria(rng, rng.randint(1, 7), rng.randint(1, 4))
+        assert csv_a_tabla(tabla_a_csv(t)) == t
+        assert csv_a_tabla(t.to_csv("gray"), t.n) == t
+
+
+@pytest.mark.parametrize("texto, mensaje", [
+    ("", "vacío"),
+    ("a,b\n", "fila"),
+    ("fila,A,F\n0,0,1\n1,1,0\n2,1,0\n", "2^n"),
+    ("fila,A,F\n0,0,1\n", "de 1 a"),
+    ("fila,A,F\n0,0,1\n0,0,1\n", "repetida"),
+    ("fila,A,F\n0,0,1\n1,1,2\n", "valor de salida"),
+    ("fila,A,F\n1,0,1\n0,1,0\n", "«fila» dice"),
+    ("fila,A,F\n0,0,1\n1,1\n", "columnas"),
+    ("fila,A,F\n0,0,1\n1,x,0\n", "0 o 1"),
+    ("fila,A\n0,0\n1,1\n", "al menos una salida"),
+    ("fila,A,A\n0,0,1\n1,1,0\n", "repetidos"),
+])
+def test_csv_falla_cerrado(texto, mensaje):
+    with pytest.raises(ValidationError, match="INVALID_CSV") as e:
+        leer_tabla_csv(texto)
+    assert mensaje in str(e.value)
+
+
+# ------------------------------------------------------------------------------- BLIF
+def test_blif_continuacion_comentarios_y_constantes():
+    r = B.leer_blif(".model m  # comentario\n.inputs a \\\n b\n.outputs c k0 k1\n"
+                    ".names a b c\n11 1\n.names k0\n.names k1\n1\n.end\n")
+    assert r.entradas == ("a", "b") and r.salidas == ("c", "k0", "k1")
+    v = B.evaluar(r, {"a": 1, "b": 1})
+    assert (v["c"], v["k0"], v["k1"]) == (1, 0, 1)
+
+
+def test_blif_cubierta_del_off_set():
+    r = B.leer_blif(".model m\n.inputs a b\n.outputs y\n.names a b y\n11 0\n.end\n")
+    assert [B.evaluar(r, {"a": a, "b": b})["y"] for a in (0, 1) for b in (0, 1)] == [1, 1, 1, 0]
+
+
+def test_blif_subcircuitos_anidados():
+    texto = """.model top
+.inputs a b c
+.outputs y
+.subckt and2 x=a y=b z=t
+.subckt and2 x=t y=c z=y
+.end
+.model and2
+.inputs x y
+.outputs z
+.subckt inv i=n o=z
+.names x y n
+11 0
+.end
+.model inv
+.inputs i
+.outputs o
+.names i o
+0 1
+.end
+"""
+    r = B.leer_blif(texto)
+    for a, b, c in itertools.product((0, 1), repeat=3):
+        assert B.evaluar(r, {"a": a, "b": b, "c": c})["y"] == (a & b & c)
+
+
+@pytest.mark.parametrize("texto, mensaje", [
+    (".model m\n.inputs a\n.outputs y\n.names a y\n1 1\n0 0\n.end", "mezcla"),
+    (".model m\n.inputs a\n.outputs y\n.names a b y\n11 1\n.end", "sin definir"),
+    (".model m\n.inputs a\n.outputs y\n.names a y\n1 1\n.names a y\n0 1\n.end",
+     "dos conductores"),
+    (".model m\n.inputs a\n.outputs y\n.names a y\n1 1\n.latch a y re a 0\n.end",
+     "dos conductores"),
+    (".model m\n.inputs a\n.outputs y\n.names a z y\n11 1\n.names y z\n1 1\n.end",
+     "ciclo combinacional"),
+    (".model m\n.inputs a\n.outputs y\n.gate and2 a=a b=a O=y\n.end", "no se admite"),
+    (".model m\n.inputs a\n.outputs y\n.latch a y as a 0\n.end", "asíncronos"),
+    (".model m\n.inputs a\n.outputs y\n.latch a y re a 5\n.end", "valor inicial"),
+    (".model m\n.inputs a\n.outputs y\n.latch a y xx a 0\n.end", "tipo de latch"),
+    (".model m\n.inputs a\n.outputs y\n.subckt nada x=a\n.end", "no definido"),
+    (".model m\n.inputs a\n.outputs y\n.subckt m a=a y=y\n.end", "se contiene"),
+    ((".model m\n.inputs a\n.outputs y\n.subckt s q=a\n.end\n.model s\n.inputs x\n"
+      ".outputs z\n.names x z\n1 1\n.end"), "no tiene los terminales"),
+    ((".model m\n.inputs a\n.outputs y\n.subckt s\n.end\n.model s\n.inputs x\n"
+      ".outputs z\n.names x z\n1 1\n.end"), "sin conectar"),
+    (".model m\n.inputs a\n.outputs y\n.names a y\n1x 1\n.end", "plano de entrada"),
+    (".model m\n.inputs a\n.outputs y\n.names a y\n1 2\n.end", "plano de salida"),
+    (".model m\n.inputs a\n.outputs y\n.names y\n11\n.end", "constante"),
+    ("11 1\n", "fuera de una cubierta"),
+    (".model m\n.raro\n.end", "desconocida"),
+    (".model m\n.end\n.model m\n.end", "repetido"),
+    (".model m\n.inputs a a\n.outputs a\n.end", "repetidas"),
+    (".model m\n.inputs a\n.outputs y\n.names a y\n1 1\n.exdc\n.names b y\n1 1\n.end",
+     "entrada primaria"),
+    ("", "ningún modelo"),
+])
+def test_blif_falla_cerrado(texto, mensaje):
+    with pytest.raises(ValidationError, match="INVALID_BLIF") as e:
+        B.leer_blif(texto)
+    assert mensaje in str(e.value)
+
+
+def test_blif_limites():
+    with pytest.raises(ValidationError, match="demasiado grande"):
+        B.leer_blif("#" * (B.MAX_TEXTO + 1))
+    ins = " ".join(f"a{k}" for k in range(B.MAX_ENTRADAS_NODO + 1))
+    with pytest.raises(ValidationError, match="más de"):
+        B.leer_blif(f".model m\n.inputs {ins}\n.outputs y\n.names {ins} y\n.end")
+    # jerarquía demasiado profunda (cadena de modelos)
+    k = B.MAX_PROFUNDIDAD + 2
+    texto = "".join(f".model m{i}\n.inputs a\n.outputs y\n.subckt m{i + 1} a=a y=y\n.end\n"
+                    for i in range(k)) + f".model m{k}\n.inputs a\n.outputs y\n.names a y\n1 1\n.end\n"
+    with pytest.raises(ValidationError, match="jerarquía"):
+        B.leer_blif(texto)
+    # explosión exponencial al aplanar: cada nivel instancia el siguiente dos veces
+    texto = "".join(f".model m{i}\n.inputs a\n.outputs y z\n.subckt m{i + 1} a=a y=y z=p\n"
+                    f".subckt m{i + 1} a=a y=z z=q\n.end\n" for i in range(7))
+    texto += ".model m7\n.inputs a\n.outputs y z\n" + "".join(
+        f".names a t{j}\n1 1\n" for j in range(40)) + ".names a y\n1 1\n.names a z\n0 1\n.end\n"
+    with pytest.raises(ValidationError, match="nodos al aplanar"):
+        B.leer_blif(texto)
+
+
+# ------------------------------------------------------------- BLIF aleatorio → diseño
+def _blif_aleatorio(rng, n_in, n_nodos, n_out):
+    ins = [f"i{k}" for k in range(n_in)]
+    redes = list(ins)
+    lineas = [".model r", ".inputs " + " ".join(ins)]
+    cuerpo = []
+    for k in range(n_nodos):
+        nombre = f"n{k}" if rng.random() < .8 else f"n.{k}[x]"     # nombres a sanear
+        a = rng.randint(0, min(5, len(redes)))
+        ent = rng.sample(redes, a)
+        cuerpo.append(".names " + " ".join([*ent, nombre]))
+        if a == 0:
+            if rng.random() < .5:
+                cuerpo.append("1")
+        else:
+            sal = rng.choice("01")
+            for _ in range(rng.randint(0, 4)):
+                cuerpo.append("".join(rng.choice("01--") for _ in ent) + " " + sal)
+        redes.append(nombre)
+    outs = rng.sample(redes[n_in:], min(n_out, n_nodos))
+    if rng.random() < .3:
+        outs.append(ins[0])                                    # salida que es una entrada
+    lineas.append(".outputs " + " ".join(outs))
+    return "\n".join([*lineas, *cuerpo, ".end"]) + "\n", ins, outs
+
+
+@pytest.mark.parametrize("semilla", range(12))
+def test_blif_importado_coincide_con_el_evaluador_blif(semilla):
+    """Diferencial: cubiertas evaluadas tal cual frente al simulador del editor sobre el
+    diseño importado, en **todas** las combinaciones de entrada."""
+    rng = random.Random(semilla)
+    for _ in range(15):
+        texto, ins, outs = _blif_aleatorio(rng, rng.randint(1, 5), rng.randint(1, 12),
+                                           rng.randint(1, 4))
+        red = B.leer_blif(texto)
+        imp = blif_a_diseno(texto)
+        d = imp.diseno
+        assert d.problems() == []
+        for bits in itertools.product((0, 1), repeat=len(ins)):
+            x = dict(zip(ins, bits))
+            esperado = B.evaluar(red, x)
+            obtenido = d.evaluar({imp.nombres[k]: v for k, v in x.items()})
+            for o in outs:
+                oid = imp.nombres.get(f"{o}#salida", imp.nombres[o])
+                assert obtenido[oid] == esperado[o], (texto, x, o)
+
+
+@pytest.mark.parametrize("semilla", range(6))
+def test_blif_ida_y_vuelta_por_el_diseno(semilla):
+    """BLIF → diseño → BLIF: el segundo BLIF, con su propio evaluador, da lo mismo."""
+    rng = random.Random(100 + semilla)
+    for _ in range(10):
+        texto, ins, outs = _blif_aleatorio(rng, rng.randint(1, 5), rng.randint(1, 10), 3)
+        red = B.leer_blif(texto)
+        imp = blif_a_diseno(texto)
+        red2 = B.leer_blif(diseno_a_blif(imp.diseno))
+        for bits in itertools.product((0, 1), repeat=len(ins)):
+            x = dict(zip(ins, bits))
+            v1 = B.evaluar(red, x)
+            v2 = B.evaluar(red2, {imp.nombres[k]: v for k, v in x.items()})
+            for o in outs:
+                assert v2[imp.nombres.get(f"{o}#salida", imp.nombres[o])] == v1[o]
+
+
+# ------------------------------------------------------------- diseño aleatorio → BLIF
+def _diseno_aleatorio(rng, n_in, n_puertas, n_out):
+    d = DigitalDesign("aleatorio")
+    fuentes = [d.add_input() for _ in range(n_in)]
+    if rng.random() < .3:
+        fuentes.append(d.add_const(rng.randint(0, 1)))
+    for _ in range(n_puertas):
+        t = rng.choice(["NOT", "AND", "OR", "XOR", "NAND", "NOR", "XNOR"])
+        g = d.add_gate(t)
+        n = 1 if t == "NOT" else rng.randint(2, 4)
+        if t != "NOT":
+            d.set_arity(g, n)
+        for p in range(n):
+            d.connect(rng.choice(fuentes), g, p)
+        fuentes.append(g)
+    for _ in range(n_out):
+        o = d.add_output()
+        d.connect(rng.choice(fuentes[n_in:] or fuentes), o, 0)
+    return d
+
+
+@pytest.mark.parametrize("semilla", range(10))
+def test_diseno_blif_diseno_es_equivalente(semilla):
+    rng = random.Random(f"dis{semilla}")
+    for _ in range(10):
+        d = _diseno_aleatorio(rng, rng.randint(1, 5), rng.randint(1, 15), rng.randint(1, 3))
+        texto = diseno_a_blif(d)
+        imp = blif_a_diseno(texto)
+        r = equivalencia_de_circuitos(d.datos_planos(), imp.diseno.datos_planos())
+        assert r.equivalentes, (texto, r)
+        # y el BLIF escrito, con su propio evaluador, frente al simulador del editor
+        red = B.leer_blif(texto)
+        ins = list(red.entradas)
+        for bits in itertools.product((0, 1), repeat=len(ins)):
+            x = dict(zip(ins, bits))
+            v = d.evaluar(x)
+            e = B.evaluar(red, x)
+            assert all(v[o] == e[o] for o in red.salidas)
+
+
+def test_equivalencia_detecta_una_puerta_cambiada():
+    """Control negativo: cambiar una puerta del diseño importado tiene que notarse."""
+    rng = random.Random(5)
+    d = _diseno_aleatorio(rng, 3, 6, 2)
+    imp = blif_a_diseno(diseno_a_blif(d))
+    d2 = imp.diseno
+    puerta = next(e for e, x in d2.elements.items() if x["type"] in ("AND", "OR"))
+    d2.elements[puerta]["type"] = "OR" if d2.elements[puerta]["type"] == "AND" else "AND"
+    vistas = 0
+    for bits in itertools.product((0, 1), repeat=3):
+        x = dict(zip(sorted(e for e, v in d.elements.items() if v["type"] == "INPUT"), bits))
+        a, b = d.evaluar(x), d2.evaluar(x)
+        vistas += any(a[o] != b[o] for o in a if d.elements.get(o, {}).get("type") == "OUTPUT")
+    r = equivalencia_de_circuitos(d.datos_planos(), d2.datos_planos())
+    assert r.equivalentes == (vistas == 0)
+
+
+def test_arbol_para_mas_de_ocho_literales():
+    ins = [f"a{k}" for k in range(12)]
+    texto = (".model m\n.inputs " + " ".join(ins) + "\n.outputs y z\n.names "
+             + " ".join(ins) + " y\n" + "1" * 12 + " 1\n" + ".names " + " ".join(ins)
+             + " z\n" + "\n".join("-" * k + "1" + "-" * (11 - k) + " 0" for k in range(12))
+             + "\n.end\n")
+    imp = blif_a_diseno(texto)
+    assert all(x.get("n", 1) <= 8 for x in imp.diseno.elements.values())
+    red = B.leer_blif(texto)
+    rng = random.Random(1)
+    puntos = [[1] * 12, [0] * 12] + [[rng.randint(0, 1) for _ in ins] for _ in range(200)]
+    for bits in puntos:
+        x = dict(zip(ins, bits))
+        v = imp.diseno.evaluar(x)
+        e = B.evaluar(red, x)
+        assert (v["y"], v["z"]) == (e["y"], e["z"])
+
+
+@pytest.mark.parametrize("que, mensaje", [
+    ("od", "drenador abierto"),
+    ("tri", "no se puede exportar"),
+    ("sr", "SR"),
+    ("async", "asíncronas"),
+    ("suelto", "sin conectar"),
+])
+def test_exportar_falla_cerrado(que, mensaje):
+    d = DigitalDesign("x")
+    a, b = d.add_input(), d.add_input()
+    o = d.add_output()
+    if que == "od":
+        g = d.add("NAND_OD")
+        d.connect(a, g, 0)
+        d.connect(b, g, 1)
+    elif que == "tri":
+        g = d.add_gate(min(TRISTATE))
+        d.connect(a, g, 0)
+        d.connect(b, g, 1)
+    elif que in ("sr", "async"):
+        g = d.add_gate("SRFF" if que == "sr" else "DFF")
+        if que == "async":
+            d.set_flipflop(g, asincronas=True)
+        for p in range(len(pines_biestable(d.elements[g]))):
+            d.connect(a if p != 1 else b, g, p)
+    else:
+        g = d.add_gate("AND")
+        d.connect(a, g, 0)
+    d.connect(g, o, 0)
+    with pytest.raises(ValidationError) as e:
+        diseno_a_blif(d)
+    assert mensaje in str(e.value)
+
+
+# ------------------------------------------------------------------------------- secuencial
+def _paso_blif(red, x_antes, x, estado):
+    """Un instante del BLIF con retardo 0: los latches de flanco capturan el valor de su
+    entrada **antes** del instante si su control tiene el flanco; los transparentes siguen
+    a su entrada mientras están activos (sin lazos por ellos en estas pruebas)."""
+    antes = B.evaluar(red, x_antes, estado)
+    nuevo = dict(estado)
+    for la in red.latches:
+        c0, c1 = antes[la.control], B.evaluar(red, x, estado)[la.control]
+        if la.tipo == "re" and (c0, c1) == (0, 1) or la.tipo == "fe" and (c0, c1) == (1, 0):
+            nuevo[la.salida] = antes[la.entrada]
+    for _ in range(len(red.latches) + 1):
+        v = B.evaluar(red, x, nuevo)
+        for la in red.latches:
+            if la.tipo in ("ah", "al") and v[la.control] == (la.tipo == "ah"):
+                nuevo[la.salida] = v[la.entrada]
+    return nuevo
+
+
+def _secuencial_aleatorio(rng):
+    d = DigitalDesign("seq")
+    datos = [d.add_input() for _ in range(rng.randint(1, 3))]
+    clk = d.add_input()
+    fuentes = list(datos)
+    ffs = []
+    for _ in range(rng.randint(1, 3)):
+        t = rng.choice(["DFF", "TFF", "JKFF", "DFF"])
+        f = d.add_gate(t)
+        d.set_flipflop(f, flanco=rng.choice(["asc", "desc"]), inicial=rng.randint(0, 1))
+        ffs.append((f, t))
+        fuentes.append(f)
+    for _ in range(rng.randint(1, 5)):
+        t = rng.choice(["AND", "OR", "XOR", "NAND"])
+        g = d.add_gate(t)
+        for p in range(2):
+            d.connect(rng.choice(fuentes), g, p)
+        fuentes.append(g)
+    for f, t in ffs:
+        npin = {"DFF": 1, "TFF": 1, "JKFF": 2}[t]
+        for p in range(npin):
+            d.connect(rng.choice([s for s in fuentes if s != f]), f, p)
+        d.connect(clk, f, npin)
+    if rng.random() < .5:                                    # un latch transparente
+        lt = d.add_gate("DLATCH")
+        d.set_flipflop(lt, flanco=rng.choice(["asc", "desc"]), inicial=0)
+        d.connect(rng.choice(datos), lt, 0)
+        d.connect(clk, lt, 1)
+        fuentes.append(lt)
+    for s in rng.sample(fuentes[len(datos):], min(3, len(fuentes) - len(datos))):
+        o = d.add_output()
+        d.connect(s, o, 0)
+    return d, datos, clk
+
+
+@pytest.mark.parametrize("semilla", range(8))
+def test_secuencial_exportado_sigue_al_simulador(semilla):
+    rng = random.Random(f"seq{semilla}")
+    for _ in range(4):
+        d, datos, clk = _secuencial_aleatorio(rng)
+        texto = diseno_a_blif(d)
+        red = B.leer_blif(texto)
+        assert clk in red.relojes
+        historia = []
+        x = {**{e: 0 for e in datos}, clk: 0}
+        estado = {la.salida: la.inicial for la in red.latches}
+        historia.append(dict(x))
+        for _ in range(6):
+            pasos = [{**x, **{e: rng.randint(0, 1) for e in datos}}]
+            pasos.append({**pasos[-1], clk: 1})
+            pasos.append({**pasos[-1], clk: 0})
+            for nx in pasos:
+                estado = _paso_blif(red, x, nx, estado)
+                x = nx
+                historia.append(dict(x))
+                sim = d.evaluar_secuencial(historia)
+                v = B.evaluar(red, x, estado)
+                for o in red.salidas:
+                    assert sim[o] == str(v[o]), (texto, historia, o)
+
+
+def test_latch_sin_reloj_y_tipos():
+    r = blif_a_diseno(".model m\n.inputs d c\n.outputs q p r s t\n.latch d q 1\n"
+                      ".latch d p fe c 0\n.latch d r ah c 2\n.latch d s al c 3\n"
+                      ".latch d t re NIL 0\n.end\n")
+    els = r.diseno.elements
+    q, p, rr, s, t = (r.nombres[k] for k in "qprst")
+    assert (els[q]["type"], els[q]["flanco"], els[q]["inicial"]) == ("DFF", "asc", 1)
+    assert (els[p]["type"], els[p]["flanco"]) == ("DFF", "desc")
+    assert (els[rr]["type"], els[rr]["flanco"], els[rr]["inicial"]) == ("DLATCH", "asc", "X")
+    assert (els[s]["type"], els[s]["flanco"]) == ("DLATCH", "desc")
+    assert els[t]["type"] == "DFF"
+    assert any("reloj" in a for a in r.avisos)
+    assert r.diseno.source_of(q, 1) == r.diseno.source_of(t, 1)
+    texto = diseno_a_blif(r.diseno)
+    assert ".latch d r ah c 3" in texto.replace(r.nombres["r"], "r")
+
+
+def test_exdc_se_ignora_con_aviso():
+    r = blif_a_diseno(".model a\n.inputs x y\n.outputs j\n.names x y j\n11 1\n.exdc\n"
+                      ".names x j\n1 1\n.end\n")
+    assert any(".exdc" in a for a in r.avisos)
+
+
+# ------------------------------------------------------------------------------- hostiles
+def test_texto_hostil_solo_da_errores_de_validacion():
+    rng = random.Random("hostil")
+    base_blif = (".model m\n.inputs a b\n.outputs y\n.latch y q re a 0\n.names a b q y\n"
+                 "1-1 1\n01- 1\n.subckt s x=a\n.end\n.model s\n.inputs x\n.outputs z\n"
+                 ".names x z\n0 1\n.end\n")
+    base_pla = ".i 3\n.o 2\n.ilb a b c\n.ob f g\n.type fr\n1-0 10\n0-- 01\n.e\n"
+    alfabeto = list(".\\#-01~ \n=abxyz") + [".names", ".latch", ".subckt", ".model", ".end",
+                                             ".i", ".o", ".type", "re", "\x00", "é"]
+    for base, leer in ((base_blif, B.leer_blif), (base_pla, P.leer_pla),
+                       (base_blif, blif_a_diseno)):
+        for _ in range(400):
+            s = list(base)
+            for _ in range(rng.randint(1, 6)):
+                k = rng.randrange(len(s) + 1)
+                op = rng.random()
+                if op < .4 and s:
+                    del s[min(k, len(s) - 1)]
+                else:
+                    s.insert(k, rng.choice(alfabeto))
+            try:
+                leer("".join(s))
+            except ValidationError:
+                pass
+    for _ in range(200):
+        basura = "".join(rng.choice(alfabeto) for _ in range(rng.randint(0, 80)))
+        for leer in (B.leer_blif, P.leer_pla, leer_tabla_csv):
+            try:
+                leer(basura)
+            except ValidationError:
+                pass
+
+
+def test_control_negativo_del_diferencial_secuencial():
+    """Si el BLIF exportado tuviera el flanco cambiado, el paso a paso lo notaría (si no,
+    la comparación secuencial no estaría mirando los biestables)."""
+    rng = random.Random("neg")
+    notadas = probadas = 0
+    for _ in range(20):
+        d, datos, clk = _secuencial_aleatorio(rng)
+        texto = diseno_a_blif(d)
+        cambiado = texto.replace(" re ", " XX ").replace(" fe ", " re ").replace(" XX ", " fe ")
+        if cambiado == texto:
+            continue
+        red = B.leer_blif(cambiado)
+        probadas += 1
+        x = {**{e: 0 for e in datos}, clk: 0}
+        estado = {la.salida: la.inicial for la in red.latches}
+        historia, distinto = [dict(x)], False
+        for _ in range(6):
+            pasos = [{**x, **{e: rng.randint(0, 1) for e in datos}}]
+            pasos += [{**pasos[-1], clk: 1}, {**pasos[-1], clk: 0}]
+            for nx in pasos:
+                estado = _paso_blif(red, x, nx, estado)
+                x = nx
+                historia.append(dict(x))
+                sim = d.evaluar_secuencial(historia)
+                v = B.evaluar(red, x, estado)
+                distinto |= any(sim[o] != str(v[o]) for o in red.salidas)
+        notadas += distinto
+    assert probadas >= 15 and notadas >= probadas * 2 // 3, (probadas, notadas)

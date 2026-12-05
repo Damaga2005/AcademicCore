@@ -390,17 +390,30 @@ en el libro, así que no se pueden transcribir (§4).
 Prueba de DL-8: `tests/test_dl8_validacion_oficial.py` (`DL8_IDS`); el catálogo se sincroniza
 desde `test_catalogo_sincronizado` de la prueba de DL-0.
 
-## 2. Recuento (medido el 2026-12-03)
+Fuentes de DL-10 (formatos de intercambio), descargadas el 2026-12-05. Son las
+especificaciones de los formatos y sus ejemplos resueltos (el texto da la traducción del
+ejemplo), no exámenes:
 
-Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -q -p no:cacheprovider`
+| Documento | Contenido | SHA-256 |
+|---|---|---|
+| https://ddd.fit.cvut.cz/www/prj/BDS/blif.pdf | *Berkeley Logic Interchange Format (BLIF)*, University of California, Berkeley, 22 de febrero de 2005 (copia de la especificación) | `9563d675069d814226214ed63702ffaac84893cdeb1edecefcde97d647ec5b17` |
+| https://people.eecs.berkeley.edu/~alanmi/research/espresso/espresso_5.html | espresso(5), formato PLA de Espresso 2.3 (página de manual) | `c080fc0644a034a6c869c993a21e8befe1fef4ec7a8b557c70f3966181a9f73d` |
+
+Prueba de DL-10: `tests/test_dl10_validacion_oficial.py` (`DL10_IDS`). De espresso(5) no
+entra ningún caso: sus tres ejemplos no traen resultado aparte de la propia entrada o usan
+variables multivaluadas (§4).
+
+## 2. Recuento (medido el 2026-12-05)
+
+Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py tests/test_dl10_validacion_oficial.py -q -p no:cacheprovider`
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 458 |
-| Con soporte y coinciden | 448 |
+| En el alcance | 464 |
+| Con soporte y coinciden | 454 |
 | Con soporte y discrepan | 10 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 38 grupos |
+| Excluidos (§4) | 40 grupos |
 
 Corrección del 2026-12-03: hasta ahora el recuento decía 25 grupos excluidos y la tabla de §4
 tenía 29 filas (no se contaban); la prueba de sincronía las cuenta desde entonces.
@@ -537,6 +550,13 @@ pregunta dice «ASCII», que es de 7 bits; el «× 8» es de la respuesta), así
 la parte de direcciones; en FF-Q22 la respuesta habla de «propagation delay» y el motor usa
 el retardo de contaminación (tcd) para el hold; se toma tcd = tpd y se prueban valores a un
 lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «larger»).
+
+Con DL-10 (2026-12-05) entran 6 casos de la especificación de BLIF (Berkeley, 2005): la
+traducción a suma de productos de su puerta de muestra, las dos constantes, la equivalencia
+de sus dos modelos de ejemplo, la traducción del ejemplo de `.exdc` y el biestable de §4.
+**Coinciden.** Son ejemplos de un formato, no exámenes: validan esos seis textos, no el
+importador entero. 2 grupos excluidos más (el segundo ejemplo de latch, contradictorio en la
+fuente, y los ejemplos de espresso(5)).
 
 ## 3. Casos
 
@@ -713,6 +733,12 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `HH2E-5-53A` | ídem, ej. 5.53(a) (enunciado de listados de terceros) | ROM para un sumador/restador de 16 bits → `msi.tamano_rom(sumador_restador(16))` | 2^33 × 17 | 2^33 × 18: el del motor saca también V | DL-9 MSI | discrepa |
 | `HH2E-5-53B` | ídem, 5.53(b) | multiplicador de 8 × 8 → `tamano_rom(multiplicador(8))` | 2^16 × 16 | 2^16 × 16 | DL-9 MSI | coincide |
 | `HH2E-5-53C` | ídem, 5.53(c) | codificador de prioridad de 16 bits → `tamano_rom(prioridad(4))` | 2^16 × 4 | 2^16 × 5: el del motor saca también V | DL-9 MSI | discrepa |
+| `BLIF-1-SIMPLE` | BLIF (2005), §1, ejemplo de `.model simple` y del modelo sin nombre con `\` | los dos textos → `blif_a_diseno` → `equivalencia_de_circuitos` | «describe the same circuit» | equivalentes (miter) | DL-10 BLIF | coincide |
+| `BLIF-2-SOP` | ídem, §2, puerta de muestra `.names v3 v6 j u78 v13.15` | texto → `blif_a_diseno` → `evaluar` (16 combinaciones) | v13.15 = (v3 u78') + (v6 u78) + (v3' j u78) | la misma función | DL-10 BLIF | coincide |
+| `BLIF-2-CERO` | ídem, §2, `.names j` | texto → `blif_a_diseno` | j = 0 | 0 | DL-10 BLIF | coincide |
+| `BLIF-2-UNO` | ídem, §2, `.names j` / `1` | texto → `blif_a_diseno` | j = 1 | 1 | DL-10 BLIF | coincide |
+| `BLIF-3-EXDC` | ídem, §3, `.exdc` con `.subckt` | texto → `blif_a_diseno` (función) y `leer_blif` (indiferentes) | j = x * y; external d.c. for j = x | j = xy; exdc de j = x | DL-10 BLIF | coincide |
+| `BLIF-4-FF` | ídem, §4, `.latch d q re c 0` con `.clock c` | texto → `blif_a_diseno` | «a clocked flip-flop», flanco de subida, inicial 0 | DFF ascendente, Q₀ = 0, D = d, CLK = c | DL-10 BLIF | coincide |
 | `CSUN222-Q3-P1` | CSUN COMP 222 Quiz 3, 1 | dato 0x57 en Hamming (12,8) | 0x536 | 0x536 | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P2` | CSUN COMP 222 Quiz 3, 2 | dato 0xAB | 0xA5F | 0xA5F | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P3` | CSUN COMP 222 Quiz 3, 3 | palabra 0x7C1 | error en el bit 6; dato corregido 0x7C | síndrome 6; 0x7C | DL-6 calculadora | coincide |
@@ -1077,6 +1103,8 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 | Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.55 | diagramas de estados por dibujar (la respuesta es el dibujo; 3.23–3.29 sí entran por sus tablas y ecuaciones), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 | Texas Instruments SDYA006, tabla 1 (las otras nueve familias) y fig. 8 | constantes ajustadas por TI a las rectas de la figura sin cálculo mostrado: la única forma de contrastarlas sería leer la figura a ojo, y eso no es una respuesta oficial; tampoco se transcribe la ec. (12), que repite las constantes de la ec. (11) |
 | Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.3, 5.17 y la Y de 5.51 | 5.3 y 5.17 son texto; la función Y de 5.51 aparece en los listados de terceros como «AB + BD» sin que se vea si lleva barra (la figura corresponde a AB + B̄D): sin el libro no se puede transcribir (5.55, con el cap. 3, en la fila anterior). De 5.25 a 5.39 son de números (5.29 y 5.35 entran por DL-6). 5.1, 5.5, 5.7–5.15, 5.19, 5.21, 5.23, 5.41(a–d), 5.43, 5.45, 5.47, 5.51 (X, Z) y 5.53 entran por DL-9 |
+| BLIF (2005), §4, segundo ejemplo de `.latch` («a very simple sequential circuit») | contradictorio en la fuente: declara `in` en `.inputs` y a la vez lo conduce `.latch out in 0` (dos conductores para una red). El motor lo rechaza (falla cerrado; `test_ejemplo_del_lazo_se_rechaza`) |
+| espresso(5), ejemplos 1–3 | el 1 (sumador de 2 bits en mintérminos) no trae resultado aparte de la propia tabla de entrada (sacar la suma la haría el test); su variante con `.pair` y los ejemplos 2 y 3 (`.mv`, `.kiss`) usan variables multivaluadas, que el lector no admite (error explícito) |
 
 ## 5. Pendiente
 

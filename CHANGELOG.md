@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-05 - Diseño Digital, DL-10 (primera vuelta): BLIF, PLA y CSV
+
+- `domain/digital/formatos`: `blif` (lee `.model`/`.names`/`.latch`/`.subckt`/`.exdc`,
+  aplana, comprueba conductores y ciclos, evalúa y escribe), `pla` (espresso(5): tipos f, fd,
+  fr, fdr, r, dr; escribe mintérminos o cubos minimizados) y `tabla_csv` (inversa de
+  `TruthTable.to_csv`). Falla cerrado con límites ante texto no fiable.
+- `application/digital_intercambio`: BLIF → diseño del editor (suma de productos con puertas
+  del editor, latches como DFF/DLATCH) y diseño → BLIF (TFF/JK como `.latch` con su
+  siguiente estado; tres estados, drenador abierto, SR y asíncronas, error).
+- Pruebas: ida y vuelta exacta de PLA y CSV, diferencial exhaustivo entre el evaluador BLIF y
+  el simulador del editor, miter en la ida diseño → BLIF → diseño, secuencial paso a paso con
+  control negativo, entradas hostiles. 6 casos oficiales de la especificación de BLIF
+  (coinciden). Catálogo: 464 en el alcance, 454 coinciden, 10 discrepan.
+- Pendiente de DL-10: imagen del esquema, informes, oráculos externos, pestaña. Sin CI.
+
 ## 2026-12-05 - Diseño Digital, DL-9 (quinta vuelta): CDCL en todas las instancias, 5.51 y 5.53
 
 - `test_dl9_formal_cdcl.py`: SAT CDCL escrito en la prueba (contrastado con fuerza bruta,
