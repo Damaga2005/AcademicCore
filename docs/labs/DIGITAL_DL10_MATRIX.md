@@ -19,7 +19,7 @@ lo de abajo es local.
 | `pytest tests/test_dl10_intercambio.py tests/test_dl10_validacion_oficial.py tests/test_dl_pipeline_lista.py -p no:randomly` | 127 passed (3,7 s) |
 | Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py tests/test_dl10_validacion_oficial.py` | 491 passed, 10 xfailed (464 en el alcance, 454 coinciden, 10 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
-| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | ver §5 |
+| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 3370 passed, 10 xfailed, 1 warning (27 min; §5) |
 
 ## 2. Inventario de alcance → implementación → pruebas
 
@@ -75,4 +75,8 @@ lo de abajo es local.
 
 ## 5. Suite amplia
 
-Pendiente de anotar el resultado de la suite del laboratorio digital con los ficheros nuevos.
+Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts="" -n 4`:
+**3370 passed, 10 xfailed, 1 warning** en 1635 s (local; no es CI). Los 10 xfailed son las
+discrepancias catalogadas; el aviso es el desbordamiento esperado de `numpy` al convertir a
+float16 en `test_dl6_ieee754.py`. La suite corrió antes de un último retoque de
+`test_exportar_falla_cerrado` (importaciones), que se volvió a ejecutar aparte: 118 passed.
