@@ -129,13 +129,21 @@ Leyenda:
   todas las instancias de los dominios formal y exhaustivo y en muestras de los programables;
   la simulación del bloque dentro de un diseño, en las plantillas y algunos tamaños.
 
-## 4. Pendiente (DL-9)
+## 4. Cierre y pendiente (DL-9)
 
-- CI: el pipeline no ha corrido (la cuenta de GitHub tiene la facturación bloqueada: los
-  trabajos se cancelan antes de empezar). Hasta que corra, nada de esto está en CI.
-- Casos oficiales: 5.51 (X, Z) y 5.53 entran con el enunciado de listados de terceros
-  (fuente más débil, sin huella); la Y de 5.51 queda fuera (la barra no se ve en esos
-  listados); 5.3 y 5.17 son texto. 5.43 y 5.53 (a, c) discrepan (catalogado).
+**Cerrada el 2026-12-05 por decisión del usuario, validada solo en local, sin CI.** Decisiones
+del usuario en esa fecha:
+
+- CI: el pipeline no ha corrido (facturación de la cuenta). Se acepta el cierre sin CI; el CI
+  queda pendiente para cuando se desbloquee.
+- Discrepancias 5.43 y 5.53 (a, c): se quedan catalogadas como discrepancias (no se cambia el
+  diseño del motor para que coincida).
+- Enunciados de 5.51 y 5.53: se quedan con la procedencia de terceros documentada en el
+  catálogo; la Y de 5.51 sigue excluida.
+- Prueba general de los programables (cualquier contenido): no se hace (haría falta un
+  demostrador de código); queda como límite: cada instancia se comprueba al construirse.
+- Especificación común: contrastada con el modelo entero en todos los puntos de las 1115
+  instancias pequeñas y en 62 puntos de las demás (§3); no en todo el dominio.
 - Fuera de este alcance: exportar imagen del interior (DL-10).
 
 ## 5. Suite amplia
