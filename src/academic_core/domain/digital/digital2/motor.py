@@ -21,7 +21,9 @@ Modelo (declarado):
   de entrada más corto que el retardo no llega a la salida.
 - **Transporte**: cada reevaluación programa su cambio; se anulan los pendientes del mismo
   conductor programados en ese instante o después (semántica ``transport`` de VHDL). Pasan
-  todos los impulsos.
+  todos los impulsos. Si la puerta se reevalúa en el mismo ciclo delta (varias entradas que
+  cambian a la vez), antes se retira lo que programó en ese ciclo: como en VHDL, los cambios
+  simultáneos se ven juntos y el resultado no depende del orden de la cola.
 - **Ventana tcd/tpd** (6.004): la salida es una función de la historia de las entradas
   (``_salida_ventana``): válida cuando las entradas que la fijan (todas, si no es laxa) llevan
   estables y válidas al menos tpd; si no, ``X`` desde tcd después del cambio.
@@ -390,6 +392,17 @@ class Simulador:
                 quedan.append((t, s, v))
         self._pendientes[conductor] = quedan
 
+    def _retirar_ciclo(self, conductor: str) -> tuple:
+        """Retira lo que el conductor programó antes en este mismo ciclo delta (se calculó con
+        parte de los cambios simultáneos; como en VHDL, se decide con todos). Devuelve la
+        clave del ciclo."""
+        ciclo = (self.ahora, self._nivel)
+        prev = self._prog_ciclo.get(conductor)
+        if prev is not None and prev[0] == ciclo and prev[1]:
+            self._anular_seqs(conductor, set(prev[1]))
+        self._prog_ciclo[conductor] = (ciclo, [])
+        return ciclo
+
     def _anular_seqs(self, conductor: str, seqs: set[int]) -> None:
         """Anula los pendientes del conductor cuya secuencia está en ``seqs``."""
         quedan = []
@@ -491,22 +504,15 @@ class Simulador:
         # de los cambios simultáneos: se retira y se decide con todos. Con tplh ≠ tphl, si no,
         # quedaba un impulso que dependía del orden de la cola (el primer cambio maduraba antes
         # que el instante desde el que el segundo anula).
-        ciclo = (self.ahora, self._nivel)
-        prev = self._prog_ciclo.get(p.id)
-        if prev is not None and prev[0] == ciclo and prev[1]:
-            self._anular_seqs(p.id, set(prev[1]))
+        self._retirar_ciclo(p.id)
         q = self._proyectado(p.id)
         if nuevo == q:
             return
         t = self.ahora + self._retardo(p, nuevo)
         self._anular(p.id, desde=t)
         if nuevo != self._proyectado(p.id):
-            seq = self._seq
+            self._prog_ciclo[p.id][1].append(self._seq)
             self._programar(t, p.id, nuevo, datos + (clk,))
-            if prev is None or prev[0] != ciclo:
-                prev = (ciclo, [])
-                self._prog_ciclo[p.id] = prev
-            prev[1].append(seq)
 
     def _alternativas(self, p: Puerta, nd: int, q, antes, clk, pre, clr) -> str:
         """Q⁺ en un flanco. Un dato que cambia en el **mismo ciclo delta** que el reloj
@@ -536,7 +542,14 @@ class Simulador:
         ins = tuple(self.valor[r] for r in p.entradas)
         nuevo = p.evaluar(ins)
         t = self.ahora + (p.tpd if p.modelo == "ventana" else self._retardo(p, nuevo))
-        if p.modelo in ("transporte", "ventana"):
+        if p.modelo == "transporte":
+            self._retirar_ciclo(p.id)
+            self._anular(p.id, desde=t)
+            if nuevo != self._proyectado(p.id):
+                self._prog_ciclo[p.id][1].append(self._seq)
+                self._programar(t, p.id, nuevo, ins)
+            return
+        if p.modelo == "ventana":
             self._anular(p.id, desde=t)
             if nuevo != self._proyectado(p.id):
                 self._programar(t, p.id, nuevo, ins)

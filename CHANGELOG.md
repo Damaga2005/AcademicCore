@@ -15,6 +15,10 @@
   mientras D cambia). Ahora se retira lo que programó en ese ciclo. Hay una regresión que
   falla con el motor anterior. Lo encontró la ampliación de la prueba con retardos:
   asimétricos, NOT de transporte, fracciones y tres biestables (4600 muestras más).
+- **El mismo defecto en las puertas de transporte (DL-5), corregido.** Una puerta de varias
+  entradas que cambian a la vez, con tplh ≠ tphl, daba un impulso según el orden de la cola.
+  Ahora retira lo programado en el mismo ciclo delta, como en VHDL. Hay una regresión en
+  `test_dl5_motor.py`.
 - Docstring de `motor._biestable` corregido: el flanco usa el Q interno (el último valor
   programado), no el Q visible de ese instante. El comportamiento no cambia.
 

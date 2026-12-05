@@ -448,3 +448,23 @@ def test_equivalencia_exhaustiva_con_el_certificado_en_un_alcance_finito():
                     assert traza.valor_en(net.net_id, t) == str(int(net.state)), (puertas, ini, t)
             n += 1
     assert n == 4 * (26 + 26 * 57)
+
+
+@pytest.mark.parametrize("x_primero", [True, False])
+def test_transporte_con_entradas_simultaneas_no_depende_del_orden(x_primero):
+    """Regresión (encontrada en DL-10): AND de transporte con tplh = 1 y tphl = 3; x sube y y
+    baja en el mismo instante (01 → 10, la salida sigue en 0). Si la cola procesaba antes x,
+    la puerta programaba un 1 en t + 1 y el 0 en t + 3, y anular «desde t + 3» dejaba un
+    impulso de 1 que con el otro orden no salía. Como en VHDL (los cambios de un ciclo delta
+    se aplican juntos), ahora lo programado en el mismo ciclo se retira al reevaluar."""
+    c = Circuito()
+    c.red("x", "0")
+    c.red("y", "1")
+    c.red("o", "0")
+    c.puerta(Puerta("g", "AND", ("x", "y"), "o", tplh=Decimal(1), tphl=Decimal(3),
+                    modelo="transporte"))
+    primero, segundo = (("x", "1"), ("y", "0")) if x_primero else (("y", "0"), ("x", "1"))
+    c.estimulo(Estimulo("a_" + primero[0], primero[0], ((Decimal(5), primero[1]),)))
+    c.estimulo(Estimulo("b_" + segundo[0], segundo[0], ((Decimal(5), segundo[1]),)))
+    tr = Simulador(c).ejecutar()
+    assert [tr.valor_en("o", Decimal(t)) for t in range(12)] == ["0"] * 12

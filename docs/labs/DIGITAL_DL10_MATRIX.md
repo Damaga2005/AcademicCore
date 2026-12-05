@@ -274,10 +274,13 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   `test_latch_que_se_abre_con_d_cambiando_y_retardos_asimetricos` (dos órdenes de la cola)
   falla con el motor anterior en uno de los dos (comprobado).
 
-  **Limitación vista y no tocada (DL-5).** Una puerta combinacional de **transporte** con
-  varias entradas que cambian en el mismo instante y tplh ≠ tphl puede tener el mismo efecto
-  de orden. Aquí la única puerta es una NOT (una entrada), así que no se ejerce. Es el
-  modelo de transporte de DL-5 y queda anotado, no corregido ni probado aquí.
+  **El mismo defecto en las puertas de transporte (DL-5), corregido.** Una AND de
+  transporte con tplh = 1 y tphl = 3, con x subiendo y y bajando en el mismo instante (la
+  salida sigue en 0), daba un impulso de 1 solo si la cola procesaba antes x. Se ha
+  comprobado con los dos órdenes. Ahora la puerta de transporte también retira lo que
+  programó en el mismo ciclo delta, como en VHDL. La regresión
+  `test_dl5_motor.py::test_transporte_con_entradas_simultaneas_no_depende_del_orden` falla
+  con el motor anterior. Fila DL5-05 actualizada.
 
   Lo que **no** prueba:
   - que la semántica declarada (X ante setup/hold de ancho cero) sea la física: el modelo la
