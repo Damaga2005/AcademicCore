@@ -31,7 +31,7 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 | `pytest tests/test_ux_engineering.py tests/test_e01_explainable_expansion.py tests/test_dl7_comprobacion.py -n 4` (por la pestaña nueva en el panel) | 170 passed, 1 skipped |
 | Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py tests/test_dl10_validacion_oficial.py` | 491 passed, 10 xfailed (464 en el alcance, 454 coinciden, 10 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
-| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 3437 passed, 3 skipped, 10 xfailed, 1 warning (21 min; §5) |
+| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`), tercera vuelta | **3476 passed, 4 skipped, 10 xfailed, 1 warning** (29 min; §5) |
 
 ## 2. Inventario de alcance → implementación → pruebas
 
@@ -169,3 +169,8 @@ Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts=
   - Los 10 xfailed son las discrepancias catalogadas.
   - El aviso es el desbordamiento esperado de `numpy` al convertir a float16 en
     `test_dl6_ieee754.py`.
+- Tercera vuelta (tras el cambio del motor, el reloj global y la prueba de LaTeX):
+  **3476 passed, 4 skipped, 10 xfailed, 1 warning** en 1740 s.
+  - Los 4 skipped son ABC, Yosys, Espresso y `pdflatex`, que no están instalados: no
+    verificado (§3).
+  - Antes de corregir la lectura de `test_dl8b_sta_robustez` hubo un fallo, explicado en §3.
