@@ -268,3 +268,6 @@ Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts=
 
   No cubre Windows ni macOS: no hay máquina de esos sistemas en este entorno, y la CI de
   GitHub no arranca (facturación).
+  3. Commit `948a36f` (con las pruebas exhaustivas de dos biestables y el oráculo de NaN de
+     DL-6 corregido): **trabajo terminado sin fallos, código 0**. Pytest: **3499 passed,
+     0 skipped, 10 xfailed** en 2834 s.
