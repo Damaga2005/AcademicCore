@@ -14,8 +14,9 @@ Lo que queda abierto está en §4; lo que no está demostrado, en §3.
 | Comando (con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src`, `-o addopts="" -p no:cacheprovider`) | Resultado |
 |---|---|
 | `pytest tests/test_dl9_msi.py tests/test_dl9_formal.py tests/test_dl9_formal_bdd2.py tests/test_dl9_formal_sat.py tests/test_dl9_bloques.py tests/test_dl9_retardos.py tests/test_dl9_visores.py tests/test_dl_pipeline_lista.py -n 4` | 1245 passed (102 s): msi 835, formal 113, segundo BDD 44, SAT 35, bloques 129, retardos 70, visores 18, lista del pipeline 1 |
-| `pytest tests/test_dl9_validacion_oficial.py` | 21 passed, 2 xfailed (HH2E-5-19-EXACTO y HH2E-5-43, discrepancias catalogadas) |
-| Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 4` | 480 passed, 8 xfailed (453 en el alcance, 445 coinciden, 8 discrepan) |
+| `pytest tests/test_dl9_formal_cdcl.py -n 4` | 46 passed (47 s): 2932 instancias decididas, 68 no decididas (lista fija), ninguna con contraejemplo |
+| `pytest tests/test_dl9_validacion_oficial.py` | 24 passed, 4 xfailed (HH2E-5-19-EXACTO, HH2E-5-43, HH2E-5-53A, HH2E-5-53C: discrepancias catalogadas) |
+| Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 4` | 483 passed, 10 xfailed (458 en el alcance, 448 coinciden, 10 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
 | Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 3115 passed, 8 xfailed, 1 warning (§5) |
 
