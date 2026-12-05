@@ -33,7 +33,7 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 |---|---|
 | `ACADEMICCORE_ESPRESSO=…/bin/espresso ACADEMICCORE_ESPRESSO_EJEMPLOS=…/espresso-logic ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex QT_QPA_PLATFORM=offscreen pytest tests/test_dl10_*.py tests/test_dl_pipeline_lista.py tests/test_dl8b_secuencial.py tests/test_dl8b_sta_robustez.py -rs` | **438 passed, 0 skipped** (63 s) |
 | La misma orden con `-n 4` en la quinta vuelta (con `test_dl10_carreras_retardos.py`) | **458 passed, 0 skipped** (114 s) |
-| `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python tests/herramientas/enumeracion_tres_biestables.py 4` | salida 0, sin contraejemplos (350 s; recuentos en §3) |
+| `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python tests/herramientas/enumeracion_tres_biestables.py 4 1` y `… 4 2` sobre `3ae4896` | salida 0 las dos, sin contraejemplos (1374 s y 6276 s; recuentos en §3) |
 | ABC `cec`: ida y vuelta de 20 diseños; 10 o más diseños con una puerta cambiada | «equivalentes» en los 20; «distintos» en todos los cambiados (control negativo) |
 | Yosys `read_blif` + `check -assert`: 10 BLIF nuestros; 2 BLIF rotos | aceptados los 10; rechazados los 2 |
 | Espresso: 20 PLA aleatorios nuestros | antes del arreglo, 1 error (PLA sin cubos, §3); después, la tabla coincide en las filas especificadas |
@@ -202,31 +202,31 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   - un circuito por clase de permutación: 29 848 de 175 616;
   - sus 8 estados iniciales y las 16 transiciones de un paso de (`a`, reloj).
 
-  Se aplican las mismas afirmaciones que con dos biestables. Comando:
-  `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python tests/herramientas/enumeracion_tres_biestables.py 4`
-  sobre el árbol de este commit: **salida 0** en 350 s.
+  Se aplican las mismas afirmaciones que con dos biestables. Comandos, sobre el motor final
+  (commit `3ae4896`, con la retirada en el mismo ciclo, la regla de lo comprometido y la
+  clave de ciclo del arranque):
+  `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python tests/herramientas/enumeracion_tres_biestables.py 4 1`
+  (**salida 0** en 1374 s) y `… enumeracion_tres_biestables.py 4 2` (**salida 0** en 6276 s).
+  Ninguno da contraejemplos.
 
-  | Caso | Recuento |
-  |---|---|
-  | Historias | 3 820 544 |
-  | Exactas sin carrera | 9 933 312 |
-  | 0/1 posibles tras carrera | 1 042 900 |
-  | X tras carrera | 485 132 |
-  | Errores del editor tras carrera (admitidos) | 96 |
-  | Lazos sin punto fijo con estado conocido | 0 |
+  | Caso | Un paso | Dos pasos |
+  |---|---|---|
+  | Historias | 3 820 544 | 15 282 176 |
+  | Exactas sin carrera | 9 933 312 | 34 337 568 |
+  | 0/1 posibles tras carrera | 1 031 016 | 7 683 024 |
+  | X tras carrera | 485 928 | 3 772 848 |
+  | Errores del editor tras carrera (admitidos) | 3 792 | 17 696 |
+  | Lazos sin punto fijo con estado conocido | 0 | 0 |
 
-  **Dos pasos** (`… enumeracion_tres_biestables.py 4 2`, sobre el commit `3064e22`, con el
-  motor ya corregido): **salida 0** en 1494 s, sin contraejemplos. Un paso sobre ese mismo
-  commit: los mismos recuentos de arriba (337 s).
-
-  | Caso (dos pasos) | Recuento |
-  |---|---|
-  | Historias | 15 282 176 |
-  | Exactas sin carrera | 34 337 568 |
-  | 0/1 posibles tras carrera | 7 737 392 |
-  | X tras carrera | 3 770 224 |
-  | Errores del editor tras carrera (admitidos) | 448 |
-  | Lazos sin punto fijo con estado conocido | 0 |
+  Diferencia con las ejecuciones anteriores (commit `3064e22`: 1 042 900 / 7 737 392 0/1 tras
+  carrera, 485 132 / 3 770 224 X, 96 / 448 errores). Hay más errores tras carrera. Los
+  ejemplos examinados son latches transparentes al arrancar que se alimentan entre sí con
+  estados iniciales distintos y sin punto fijo con retardo cero, p. ej.
+  `(DLATCH desc ← 2º, DLATCH desc ← 1º, JKFF asc)` con inicial (0, 1, 0). Antes se asentaban
+  en un 0/1 que dependía del orden de la cola; ahora dan `INVALID_CYCLE`. Es el efecto
+  buscado con la clave de ciclo propia del arranque. El modelo de conjuntos marca esas
+  historias como carrera, así que el error se admite. No se han examinado una a una las
+  3 792 / 17 696.
 
   Control con mutaciones
   del motor (300 circuitos al azar):
