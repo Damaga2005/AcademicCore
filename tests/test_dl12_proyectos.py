@@ -386,3 +386,82 @@ def test_recuperacion_tras_cierre_desde_otra_instancia(tmp_path):
     b = DigitalProjectsService(DigitalProjectsRepository(Database(ruta)))
     assert b.abre("P", "d").to_json() == _diseno("A + B").to_json()
     assert [v.version for v in b.versiones("P", "d")] == [1]
+
+
+def test_enlace_con_asignatura_y_tema_existentes(tmp_path):
+    from academic_core.infrastructure.academic_store import PersonalRepository
+    from academic_core.infrastructure.repositories import AcademicRepository
+    db = Database(tmp_path / "a.db")
+    ac = AcademicRepository(db)
+    s = DigitalProjectsService(DigitalProjectsRepository(db), academic=ac)
+    with pytest.raises(ValidationError, match="no existe la asignatura"):
+        s.crea_proyecto("P", subject_id="subject:digital")
+    DigitalExercisesService().registra_conceptos(ac, PersonalRepository(db))
+    s.crea_proyecto("P", subject_id="subject:digital", topic_id="topic:digital:t02")
+    with pytest.raises(ValidationError, match="no es de la asignatura"):
+        s.enlaza("P", subject_id="subject:digital", topic_id="topic:digital:t99")
+    with pytest.raises(ValidationError, match="junto con su asignatura"):
+        s.enlaza("P", topic_id="topic:digital:t01")
+    s.enlaza("P", subject_id="subject:digital")
+    assert {p["name"]: p for p in s.proyectos()}["P"]["topic_id"] == ""
+
+
+_ESCRITOR = r"""
+import sys, itertools
+sys.path.insert(0, sys.argv[2])
+from test_dl12_validacion_oficial import dibujar
+from academic_core.application.digital_proyectos import DigitalProjectsService
+from academic_core.infrastructure.database import Database
+from academic_core.infrastructure.digital_store import DigitalProjectsRepository
+s = DigitalProjectsService(DigitalProjectsRepository(Database(sys.argv[1])))
+if not s.proyectos():
+    s.crea_proyecto("P")
+exprs = ["A*B + C", "A + B*C", "A*B*C", "A + B + C", "(A + B)*C", "A*(B + C)"]
+print("listo", flush=True)
+for k in itertools.count():
+    d = dibujar(exprs[k % len(exprs)], list("ABC"))
+    s.guarda("P", "d", d, nota=f"n{k}")
+    s.autoguarda("P", "d", d, intervalo_s=0)
+    s.borra("P", "d")
+    s.recupera("P", "d")
+"""
+
+
+def test_recuperacion_tras_matar_el_proceso_a_mitad(tmp_path):
+    """Cierre inesperado de verdad: un proceso escribe sin parar (guardar, autoguardar,
+    borrar, recuperar) y se mata con SIGKILL en instantes al azar. Tras cada muerte, otra
+    instancia abre la base: integridad de SQLite correcta, cada versión con su sha256 y el
+    diseño (si existe) uno de los escritos. Es un muestreo de instantes, no todos."""
+    import os
+    import pathlib
+    import signal
+    import subprocess
+    import sys
+    import time
+    ruta = tmp_path / "k.db"
+    validos = {dibujar(e, list("ABC")).to_json() for e in
+               ["A*B + C", "A + B*C", "A*B*C", "A + B + C", "(A + B)*C", "A*(B + C)"]}
+    rng = random.Random(5)
+    env = {**os.environ, "PYTHONPATH": str(pathlib.Path(__file__).resolve().parents[1] / "src")}
+    vistos = 0
+    for _ in range(8):
+        p = subprocess.Popen([sys.executable, "-c", _ESCRITOR, str(ruta),
+                              str(pathlib.Path(__file__).parent)],
+                             stdout=subprocess.PIPE, env=env)
+        assert p.stdout.readline().strip() == b"listo"
+        time.sleep(rng.uniform(0.05, 0.6))
+        p.send_signal(signal.SIGKILL)
+        p.wait()
+        cx = sqlite3.connect(ruta)
+        assert cx.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        cx.close()
+        s = DigitalProjectsService(DigitalProjectsRepository(Database(ruta)))
+        for v in s.versiones("P", "d"):
+            assert s.abre_version("P", "d", v.version).to_json() in validos
+        if "d" in s.disenos("P"):
+            assert s.abre("P", "d").to_json() in validos
+        else:                        # muerto entre borrar y recuperar: se recupera
+            assert s.borrados_recuperables("P") == ["d"]
+            assert s.recupera("P", "d").to_json() in validos
+        vistos += len(s.versiones("P", "d"))
+    assert vistos > 8

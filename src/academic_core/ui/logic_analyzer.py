@@ -277,7 +277,8 @@ class LogicAnalyzerPanel(QWidget):
         self.ejercicios = DigitalEjerciciosView(
             diseno=lambda: self.editor.canvas.design,
             repo=DigitalProjectsRepository(db) if db is not None else None,
-            maestria=self._maestria_digital if mastery is not None else None)
+            maestria=self._maestria_digital if mastery is not None else None,
+            academic=getattr(app, "academic", None))
         self.ejercicios.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.ejercicios, "Ejercicios y proyectos")
         layout.addWidget(self.tabs, 1)

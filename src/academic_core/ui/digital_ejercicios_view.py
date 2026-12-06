@@ -63,7 +63,7 @@ class DigitalEjerciciosView(QWidget):
     #: un circuito (solución o versión guardada) que pasa al editor
     abrir_en_editor = Signal(object)
 
-    def __init__(self, parent=None, diseno=None, repo=None, maestria=None):
+    def __init__(self, parent=None, diseno=None, repo=None, maestria=None, academic=None):
         """``diseno``: callable → ``DigitalDesign`` del editor. ``repo``: el
         ``DigitalProjectsRepository`` (sin él, la parte de proyectos queda desactivada).
         ``maestria``: callable(AttemptEvidence) que la aplica (opcional)."""
@@ -71,7 +71,7 @@ class DigitalEjerciciosView(QWidget):
         self._diseno = diseno
         self._maestria = maestria
         self.ex = DigitalExercisesService()
-        self.proy = DigitalProjectsService(repo) if repo is not None else None
+        self.proy = DigitalProjectsService(repo, academic) if repo is not None else None
         self.ejercicio: dict | None = None
         self.correccion: dict | None = None
         self.nivel_pista = 0

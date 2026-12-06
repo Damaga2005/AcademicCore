@@ -2,7 +2,8 @@
 """DL-12 §15.1: proyectos de Diseño Digital con versiones ligeras, sin Qt.
 
 - **Proyecto**: nombre, asignatura y tema (ids estables validados con
-  ``domain.identity``; vacíos si no se enlaza) y descripción.
+  ``domain.identity``; con el repositorio académico, además, la asignatura tiene que existir
+  y el tema ser suyo; vacíos si no se enlaza) y descripción.
 - **Diseño**: el JSON del editor (``DigitalDesign.to_json``), revalidado con
   ``DigitalDesign.from_json`` al guardar y al abrir (un contenido que no se puede leer no se
   guarda y, si aparece en la base, abrirlo da ``ValidationError``: falla cerrado). Puede
@@ -170,8 +171,23 @@ def compara_disenos(a: DigitalDesign, b: DigitalDesign) -> Comparacion:
 
 
 class DigitalProjectsService:
-    def __init__(self, repo):
+    def __init__(self, repo, academic=None):
+        """``academic``: el ``AcademicRepository`` (opcional). Con él, el enlace exige que la
+        asignatura exista y que el tema sea de esa asignatura; sin él solo se valida la
+        forma de los ids."""
         self.repo = repo
+        self.academic = academic
+
+    def _enlace(self, subject_id, topic_id) -> tuple[str, str]:
+        s, t = _id(subject_id, "subject"), _id(topic_id, "topic")
+        if t and not s:
+            raise _bad("un tema se enlaza junto con su asignatura")
+        if self.academic is not None and s:
+            if self.academic.get_subject(s) is None:
+                raise _bad(f"no existe la asignatura {s}")
+            if t and t not in {x.stable_id for x in self.academic.topics_of(s)}:
+                raise _bad(f"el tema {t} no es de la asignatura {s}")
+        return s, t
 
     # -- proyectos ------------------------------------------------------------------------
     def crea_proyecto(self, name: str, *, subject_id: str = "", topic_id: str = "",
@@ -179,8 +195,8 @@ class DigitalProjectsService:
         name = _nombre(name, "nombre del proyecto")
         if self.repo.get_project(name) is not None:
             raise _bad(f"el proyecto ya existe: {name}")
-        self.repo.put_project(name, _id(subject_id, "subject"), _id(topic_id, "topic"),
-                              _nota(description), _ahora().isoformat())
+        s, tp = self._enlace(subject_id, topic_id)
+        self.repo.put_project(name, s, tp, _nota(description), _ahora().isoformat())
         return name
 
     def proyectos(self) -> list[dict]:
@@ -195,8 +211,8 @@ class DigitalProjectsService:
     def enlaza(self, project: str, *, subject_id: str = "", topic_id: str = "") -> None:
         """Asocia (o desasocia, con "") el proyecto a una asignatura y un tema."""
         p = self._proyecto(project)
-        self.repo.update_project(project, _id(subject_id, "subject"), _id(topic_id, "topic"),
-                                 p["description"])
+        s, tp = self._enlace(subject_id, topic_id)
+        self.repo.update_project(project, s, tp, p["description"])
 
     def renombra_proyecto(self, project: str, new_name: str) -> str:
         new_name = _nombre(new_name, "nombre del proyecto")
