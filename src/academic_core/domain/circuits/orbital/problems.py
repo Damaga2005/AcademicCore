@@ -23,6 +23,7 @@ Diccionario de un planeta (todas las claves son texto con unidad):
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
@@ -45,20 +46,27 @@ from academic_core.domain.circuits.orbital.maneuvers import (
     CircularOrbit,
     HohmannPlaneChange,
     HyperbolicExcess,
+    LaunchBudget,
     OneTangentBurn,
+    OptimalPlaneSplit,
     PlaneAngle,
     PlaneChange,
     SphereOfInfluence,
     bielliptic_transfer,
     circular_orbit,
     circular_orbit_from_period,
+    hohmann_optimal_plane_split,
     hohmann_with_plane_change,
     hyperbolic_excess,
+    launch_budget,
     one_tangent_burn,
     plane_change,
     plane_change_angle,
     sphere_of_influence,
 )
+from academic_core.domain.circuits.orbital import lambert as LB
+from academic_core.domain.circuits.orbital import orbit_state as OS
+from academic_core.domain.circuits.orbital import rocket as RK
 from academic_core.domain.circuits.orbital.rocket import (
     MultistageRocket,
     RocketBurn,
@@ -467,4 +475,431 @@ def cohete_multietapa(*, stages: list, payload: str) -> MultistageRocket:
         ))
     res = multistage(tuple(parsed), S.parse_nonnegative(payload, "mass", label="carga útil"))
     require_verified(res.checks, "cohete multietapa")
+    return res
+
+
+def hohmann_reparto_optimo_plano(*, mu: str, inclination_1: str, inclination_2: str,
+                                 body_radius: str | None = None,
+                                 **orbits: str) -> OptimalPlaneSplit:
+    """Hohmann con el giro de plano repartido entre las dos maniobras para minimizar Δv."""
+    _only(orbits, {"r1", "altitude_1", "period_1", "r2", "altitude_2", "period_2"})
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    r1 = _orbit_kw(mu_v, _sfx(orbits, "1"), "", "órbita 1", body_radius)
+    r2 = _orbit_kw(mu_v, _sfx(orbits, "2"), "", "órbita 2", body_radius)
+    d = make_context().subtract(S.parse(inclination_1, "angle", label="inclinación inicial"),
+                                S.parse(inclination_2, "angle", label="inclinación final"))
+    res = hohmann_optimal_plane_split(r1, r2, mu_v, d)
+    if not res.verified:
+        require_verified(res.hohmann.checks + res.checks, "reparto óptimo del cambio de plano")
+    return res
+
+
+def presupuesto_lanzamiento(*, mu: str, body_radius: str, rotation_period: str, latitude: str,
+                            azimuth: str, r: str | None = None, altitude: str | None = None,
+                            gravity_loss: str | None = None, drag_loss: str | None = None,
+                            steering_loss: str | None = None) -> LaunchBudget:
+    """Δv de lanzamiento a una órbita circular desde un sitio que gira con la Tierra.
+
+    Las pérdidas (gravedad, arrastre, guiado) son datos opcionales del
+    enunciado; si no se dan, valen 0 y el resultado es el Δv ideal.
+    """
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    radius = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=None,
+                           body_radius=body_radius, who="órbita")
+
+    def loss(text, label):
+        return Decimal(0) if text is None else S.parse_nonnegative(text, "speed", label=label)
+
+    res = launch_budget(radius, mu_v,
+                        S.parse_positive(body_radius, "length", label="radio del cuerpo"),
+                        S.parse_positive(rotation_period, "time", label="periodo de rotación"),
+                        S.parse(latitude, "angle", label="latitud"),
+                        S.parse(azimuth, "angle", label="acimut"),
+                        loss(gravity_loss, "pérdida de gravedad"),
+                        loss(drag_loss, "pérdida de arrastre"),
+                        loss(steering_loss, "pérdida de guiado"))
+    require_verified(res.checks, "presupuesto de lanzamiento")
+    return res
+
+
+# -- AE estado orbital (corte «huecos») ------------------------------------------------------
+
+def _apsis_radius(mu_v, r, altitude, body_radius, who):
+    return _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=None, body_radius=body_radius,
+                         who=who)
+
+
+def _opt_mu(mu):
+    return None if mu is None else S.parse_positive(mu, "mu", label="mu")
+
+
+def _opt_radius(body_radius):
+    return None if body_radius is None else S.parse_positive(body_radius, "length",
+                                                             label="radio del cuerpo")
+
+
+def elipse_por_apsides(*, mu: str | None = None, body_radius: str | None = None,
+                       r_perigee: str | None = None, altitude_perigee: str | None = None,
+                       r_apogee: str | None = None, altitude_apogee: str | None = None) -> OS.Ellipse:
+    """Elipse por perigeo y apogeo (radio o altitud); velocidades si se da mu."""
+    mu_v = _opt_mu(mu)
+    res = OS.ellipse_from_apsides(
+        _apsis_radius(mu_v, r_perigee, altitude_perigee, body_radius, "perigeo"),
+        _apsis_radius(mu_v, r_apogee, altitude_apogee, body_radius, "apogeo"),
+        mu_v, _opt_radius(body_radius))
+    require_verified(res.checks, "elipse por ápsides")
+    return res
+
+
+def elipse_desde_perigeo(*, mu: str, v_perigee: str, body_radius: str | None = None,
+                         r_perigee: str | None = None,
+                         altitude_perigee: str | None = None) -> OS.Ellipse:
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    res = OS.ellipse_from_perigee(
+        _apsis_radius(mu_v, r_perigee, altitude_perigee, body_radius, "perigeo"),
+        S.parse_positive(v_perigee, "speed", label="v en el perigeo"), mu_v,
+        _opt_radius(body_radius))
+    require_verified(res.checks, "elipse desde el perigeo")
+    return res
+
+
+def elipse_desde_elementos(*, a: str, e: str, mu: str | None = None,
+                           body_radius: str | None = None) -> OS.Ellipse:
+    res = OS.ellipse_from_elements(S.parse_positive(a, "length", label="a"), _number(e, "e"),
+                                   _opt_mu(mu), _opt_radius(body_radius))
+    require_verified(res.checks, "elipse desde a y e")
+    return res
+
+
+def _number(text: str, label: str) -> Decimal:
+    try:
+        v = Decimal(str(text).strip())
+    except Exception:
+        raise ControlError(ControlStatus.INVALID, f"{label}: número no válido")
+    if not v.is_finite():
+        raise ControlError(ControlStatus.INVALID, f"{label}: debe ser finito")
+    return v
+
+
+def orbita_desde_apagado(*, mu: str, speed: str, zenith_angle: str,
+                         body_radius: str | None = None, r: str | None = None,
+                         altitude: str | None = None) -> OS.BurnoutOrbit:
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    res = OS.burnout_orbit(_apsis_radius(mu_v, r, altitude, body_radius, "apagado"),
+                           S.parse_positive(speed, "speed", label="v de apagado"),
+                           S.parse(zenith_angle, "angle", label="ángulo cenital"), mu_v,
+                           _opt_radius(body_radius))
+    if not res.verified:
+        require_verified(res.ellipse.checks + res.checks, "órbita desde el apagado")
+    return res
+
+
+_EPOCH = re.compile(r"^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s*UT\s*$")
+
+
+def _epoch_jd(text: str) -> Decimal:
+    m = _EPOCH.match(text) if isinstance(text, str) else None
+    if not m:
+        raise ControlError(ControlStatus.INVALID,
+                           f"época no válida {text!r} (formato «AAAA-MM-DD HH:MM UT»)")
+    y, mo, d, h, mi = (int(m.group(k)) for k in range(1, 6))
+    sec = Decimal(m.group(6)) if m.group(6) else Decimal(0)
+    return OS.julian_date(y, mo, d, h, mi, sec)
+
+
+def orientacion_lanzamiento(*, mu: str, speed: str, zenith_angle: str, latitude: str,
+                            longitude: str, azimuth: str, epoch: str | None = None,
+                            body_radius: str | None = None, r: str | None = None,
+                            altitude: str | None = None) -> OS.LaunchOrientation:
+    """i, ω y Ω de la órbita desde el apagado (posición, rumbo y, si se da, la época)."""
+    burn = orbita_desde_apagado(mu=mu, speed=speed, zenith_angle=zenith_angle,
+                                body_radius=body_radius, r=r, altitude=altitude)
+    res = OS.launch_orientation(S.parse(latitude, "angle", label="latitud"),
+                                S.parse(longitude, "angle", label="longitud"),
+                                S.parse(azimuth, "angle", label="acimut"),
+                                burn.true_anomaly_rad,
+                                None if epoch is None else _epoch_jd(epoch))
+    require_verified(res.checks, "orientación del lanzamiento")
+    return res
+
+
+def tiempo_entre_anomalias(*, mu: str, a: str, e: str, true_anomaly_0: str,
+                           true_anomaly: str) -> OS.KeplerTime:
+    res = OS.time_between_true_anomalies(S.parse_positive(a, "length", label="a"), _number(e, "e"),
+                                         S.parse(true_anomaly_0, "angle", label="ν0"),
+                                         S.parse(true_anomaly, "angle", label="ν"),
+                                         S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "tiempo entre anomalías")
+    return res
+
+
+def anomalia_tras(*, mu: str, a: str, e: str, true_anomaly_0: str, elapsed: str) -> OS.KeplerTime:
+    res = OS.propagate_true_anomaly(S.parse_positive(a, "length", label="a"), _number(e, "e"),
+                                    S.parse(true_anomaly_0, "angle", label="ν0"),
+                                    S.parse(elapsed, "time", label="Δt"),
+                                    S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "propagación de la anomalía")
+    return res
+
+
+def estado_en_anomalia(*, mu: str, a: str, e: str, true_anomaly: str) -> OS.ConicState:
+    res = OS.state_at_true_anomaly(S.parse(a, "length", label="a"), _number(e, "e"),
+                                   S.parse(true_anomaly, "angle", label="ν"),
+                                   S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "estado en una anomalía")
+    return res
+
+
+def perturbaciones_lunisolares(*, inclination: str, period: str) -> OS.LunisolarRates:
+    res = OS.lunisolar_rates(S.parse(inclination, "angle", label="i"),
+                             S.parse_positive(period, "time", label="periodo"))
+    require_verified(res.checks, "perturbaciones lunisolares")
+    return res
+
+
+def perturbaciones_j2(*, mu: str, body_radius: str, j2: str, a: str, e: str,
+                      inclination: str) -> OS.SecularRates:
+    res = OS.j2_rates(S.parse_positive(a, "length", label="a"), _number(e, "e"),
+                      S.parse(inclination, "angle", label="i"),
+                      S.parse_positive(mu, "mu", label="mu"),
+                      S.parse_positive(body_radius, "length", label="radio del cuerpo"),
+                      _number(j2, "J2"))
+    require_verified(res.checks, "perturbaciones J2")
+    return res
+
+
+def arrastre(*, mu: str, area: str, mass: str, drag_coefficient: str, density: str,
+             scale_height: str, body_radius: str | None = None, r: str | None = None,
+             altitude: str | None = None) -> OS.DragDecay:
+    """Arrastre en órbita circular con densidad y altura de escala dadas como datos."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    res = OS.drag_decay(_apsis_radius(mu_v, r, altitude, body_radius, "órbita"), mu_v,
+                        S.parse_positive(area, "area", label="área"),
+                        S.parse_positive(mass, "mass", label="masa"),
+                        _number(drag_coefficient, "C_D"),
+                        S.parse_positive(density, "density", label="densidad"),
+                        S.parse_positive(scale_height, "length", label="altura de escala"))
+    require_verified(res.checks, "arrastre")
+    return res
+
+
+def nodos_interseccion(*, inclination_1: str, raan_1: str, inclination_2: str,
+                       raan_2: str) -> OS.IntersectionNodes:
+    res = OS.intersection_nodes(S.parse(inclination_1, "angle", label="i1"),
+                                S.parse(raan_1, "angle", label="Ω1"),
+                                S.parse(inclination_2, "angle", label="i2"),
+                                S.parse(raan_2, "angle", label="Ω2"))
+    require_verified(res.checks, "nodos de intersección")
+    return res
+
+
+def hiperbola_desde_estado(*, mu: str, r: str, speed: str,
+                           flight_path_angle: str) -> OS.Hyperbola:
+    res = OS.hyperbola_from_state(S.parse_positive(r, "length", label="r"),
+                                  S.parse_positive(speed, "speed", label="v"),
+                                  S.parse(flight_path_angle, "angle", label="ángulo de trayectoria"),
+                                  S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "hipérbola")
+    return res
+
+
+def estado_en_hiperbola(*, mu: str, r: str, speed: str, flight_path_angle: str,
+                        true_anomaly: str) -> OS.ConicState:
+    """Estado en otra anomalía de la hipérbola definida por (r, v, ángulo de trayectoria)."""
+    hyp = hiperbola_desde_estado(mu=mu, r=r, speed=speed, flight_path_angle=flight_path_angle)
+    res = OS.state_at_true_anomaly(hyp.a_m, hyp.e, S.parse(true_anomaly, "angle", label="ν"),
+                                   hyp.mu_m3_s2)
+    require_verified(res.checks, "estado en la hipérbola")
+    return res
+
+
+def tiempo_hiperbolico(*, mu: str, a: str, e: str, true_anomaly_0: str,
+                       true_anomaly: str) -> OS.HyperbolicTime:
+    res = OS.hyperbolic_time(S.parse(a, "length", label="a"), _number(e, "e"),
+                             S.parse(true_anomaly_0, "angle", label="ν0"),
+                             S.parse(true_anomaly, "angle", label="ν"),
+                             S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "tiempo hiperbólico")
+    return res
+
+
+# -- AE propulsión: tobera, cámara, sólidos, aerodinámica (corte «huecos») ------------------
+
+def _adapted_pressure(exit_pressure, adapted_altitude):
+    if (exit_pressure is None) == (adapted_altitude is None):
+        raise ControlError(ControlStatus.INVALID,
+                           "da la presión de salida o la altitud a la que se adapta la tobera (uno de los dos)")
+    if exit_pressure is not None:
+        return S.parse_positive(exit_pressure, "pressure", label="presión de salida")
+    return RK.standard_atmosphere(S.parse_nonnegative(adapted_altitude, "length",
+                                                      label="altitud de adaptación")).pressure_pa
+
+
+def velocidad_salida_tobera(*, k: str, molar_mass: str, chamber_temperature: str,
+                            chamber_pressure: str, exit_pressure: str | None = None,
+                            adapted_altitude: str | None = None) -> RK.ExhaustVelocity:
+    """Velocidad de salida; la tobera adaptada a una altitud usa la atmósfera estándar."""
+    res = RK.exhaust_velocity(_number(k, "k"), _number(molar_mass, "masa molar"),
+                              _kelvin(chamber_temperature),
+                              S.parse_positive(chamber_pressure, "pressure", label="Pc"),
+                              _adapted_pressure(exit_pressure, adapted_altitude))
+    require_verified(res.checks, "velocidad de salida")
+    return res
+
+
+def _kelvin(text: str) -> Decimal:
+    m = re.match(r"^\s*([+-]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)\s*K\s*$", text) if isinstance(text, str) else None
+    if not m:
+        raise ControlError(ControlStatus.INVALID, f"temperatura no válida {text!r} (en K)")
+    v = Decimal(m.group(1))
+    if v <= 0:
+        raise ControlError(ControlStatus.INVALID, "la temperatura debe ser > 0 K")
+    return v
+
+
+def condiciones_garganta(*, chamber_pressure: str, chamber_temperature: str, k: str,
+                         molar_mass: str, mass_flow: str) -> RK.ThroatConditions:
+    res = RK.throat_conditions(S.parse_positive(chamber_pressure, "pressure", label="Pc"),
+                               _kelvin(chamber_temperature), _number(k, "k"),
+                               _number(molar_mass, "masa molar"),
+                               S.parse_positive(mass_flow, "mass_flow", label="caudal másico"))
+    require_verified(res.checks, "garganta")
+    return res
+
+
+def salida_tobera(*, chamber_pressure: str, chamber_temperature: str, k: str, molar_mass: str,
+                  mass_flow: str, adapted_altitude: str | None = None,
+                  exit_pressure: str | None = None) -> RK.NozzleExit:
+    """Área de salida de la tobera (la garganta se calcula con los datos de cámara)."""
+    th = condiciones_garganta(chamber_pressure=chamber_pressure,
+                              chamber_temperature=chamber_temperature, k=k,
+                              molar_mass=molar_mass, mass_flow=mass_flow)
+    res = RK.nozzle_exit(S.parse_positive(chamber_pressure, "pressure", label="Pc"),
+                         _adapted_pressure(exit_pressure, adapted_altitude), _number(k, "k"),
+                         th.throat_area_m2)
+    require_verified(res.checks, "salida de la tobera")
+    return res
+
+
+def camara_combustion(*, chamber_pressure: str, chamber_temperature: str, k: str, molar_mass: str,
+                      mass_flow: str, l_star: str, half_angle: str,
+                      chamber_length: str) -> RK.CombustionChamber:
+    th = condiciones_garganta(chamber_pressure=chamber_pressure,
+                              chamber_temperature=chamber_temperature, k=k,
+                              molar_mass=molar_mass, mass_flow=mass_flow)
+    res = RK.combustion_chamber(th.throat_area_m2,
+                                S.parse_positive(l_star, "length", label="L*"),
+                                S.parse_positive(half_angle, "angle", label="semiángulo"),
+                                S.parse_positive(chamber_length, "length", label="Lc"))
+    require_verified(res.checks, "cámara de combustión")
+    return res
+
+
+def combustion_solido(*, coefficient: str, exponent: str, chamber_pressure: str, density: str,
+                      channel_length: str, channel_diameter: str) -> RK.SolidBurn:
+    res = RK.solid_burn(_number(coefficient, "a"), _number(exponent, "n"),
+                        S.parse_positive(chamber_pressure, "pressure", label="Pc"),
+                        S.parse_positive(density, "density", label="densidad"),
+                        S.parse_positive(channel_length, "length", label="longitud del canal"),
+                        S.parse_positive(channel_diameter, "length", label="diámetro del canal"))
+    require_verified(res.checks, "combustión de sólido")
+    return res
+
+
+def densidad_propulsante(*, components: list) -> RK.MixtureDensity:
+    """Densidad ideal; cada componente es ``{"fraction": "0.68", "density": "1.95 g/ml"}``."""
+    if not isinstance(components, (list, tuple)) or not components:
+        raise ControlError(ControlStatus.INVALID, "hace falta al menos un componente")
+    ws, rs = [], []
+    for k, c in enumerate(components, 1):
+        ws.append(_number(_req(c, "fraction", f"componente {k}"), "fracción"))
+        rs.append(S.parse_positive(_req(c, "density", f"componente {k}"), "density", label="densidad"))
+    res = RK.mixture_density(tuple(ws), tuple(rs))
+    require_verified(res.checks, "densidad del propulsante")
+    return res
+
+
+def centro_de_presiones(*, nose: str, fins: int, **dims: str) -> RK.Barrowman:
+    """Barrowman: ``l_nose, d, d_front, d_rear, l_transition, x_transition, c_root, c_tip,
+    span, l_mid_chord, r_body, x_r, x_b`` como longitudes con unidad."""
+    keys = ("l_nose", "d", "d_front", "d_rear", "l_transition", "x_transition", "c_root", "c_tip",
+            "span", "l_mid_chord", "r_body", "x_r", "x_b")
+    _only(dims, set(keys))
+    vals = [S.parse(_req(dims, k, "Barrowman"), "length", label=k) for k in keys]
+    res = RK.barrowman(nose, *vals, fins)
+    require_verified(res.checks, "centro de presiones")
+    return res
+
+
+# -- AE vectores: Lambert, elementos, salida, aproximación, sobrevuelo -----------------------
+
+def _vector(v, kind: str, label: str, au: str | None = None) -> tuple:
+    if not isinstance(v, (list, tuple)) or len(v) != 3:
+        raise ControlError(ControlStatus.INVALID, f"{label}: se esperaban 3 componentes con unidad")
+    return tuple(S.parse(x, kind, label=f"{label}[{k}]", au=au) for k, x in enumerate(v))
+
+
+def lambert(*, mu: str, r1: list, r2: list, time_of_flight: str,
+            au: str | None = None) -> LB.LambertSolution:
+    res = LB.lambert_p_iteration(_vector(r1, "length", "r1", au), _vector(r2, "length", "r2", au),
+                                 S.parse_positive(time_of_flight, "time", label="tiempo de vuelo"),
+                                 S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "Lambert")
+    if au is not None:
+        import dataclasses
+        res = dataclasses.replace(res, au_m=S.parse_positive(au, "length", label="1 AU"))
+    return res
+
+
+def elementos_desde_estado(*, mu: str, r: list, v: list, au: str | None = None) -> LB.OrbitalElements:
+    res = LB.elements_from_state(_vector(r, "length", "r", au), _vector(v, "speed", "v"),
+                                 S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "elementos orbitales")
+    return res
+
+
+def elementos_transferencia_lambert(**lambert_data: str) -> LB.OrbitalElements:
+    """Elementos de la órbita de Lambert desde (r1, v1)."""
+    sol = lambert(**lambert_data)
+    res = LB.elements_from_state(sol.r1_vec, sol.v1_vec, sol.mu_m3_s2)
+    require_verified(res.checks, "elementos de la transferencia")
+    return res
+
+
+def salida_hiperbolica_lambert(*, v_planet: list, mu_planet: str, body_radius: str,
+                               parking_altitude: str, **lambert_data) -> LB.HyperbolicDeparture:
+    sol = lambert(**lambert_data)
+    r0 = make_context().add(S.parse_positive(body_radius, "length", label="radio del planeta"),
+                            S.parse_nonnegative(parking_altitude, "length", label="altitud de aparcamiento"))
+    res = LB.hyperbolic_departure(sol.v1_vec, _vector(v_planet, "speed", "V planeta"), sol.r1_vec,
+                                  S.parse_positive(mu_planet, "mu", label="mu del planeta"), r0)
+    require_verified(res.checks, "salida hiperbólica")
+    return res
+
+
+def aproximacion_lambert(*, v_planet: list, mu_planet: str, miss_distance: str,
+                         **lambert_data) -> LB.MissDistanceApproach:
+    sol = lambert(**lambert_data)
+    res = LB.miss_distance_approach(sol.v2_vec, _vector(v_planet, "speed", "V planeta"), sol.r2_vec,
+                                    S.parse(miss_distance, "length", label="distancia de paso"),
+                                    S.parse_positive(mu_planet, "mu", label="mu del planeta"))
+    require_verified(res.checks, "aproximación")
+    return res
+
+
+def sobrevuelo_plano(*, v_planet: str, gamma_planet: str, v_spacecraft: str,
+                     gamma_spacecraft: str, miss_distance: str, mu_planet: str) -> LB.PlanarFlyby:
+    res = LB.planar_flyby(S.parse_positive(v_planet, "speed", label="V planeta"),
+                          S.parse(gamma_planet, "angle", label="ángulo del planeta"),
+                          S.parse_positive(v_spacecraft, "speed", label="V nave"),
+                          S.parse(gamma_spacecraft, "angle", label="ángulo de la nave"),
+                          S.parse(miss_distance, "length", label="distancia de paso"),
+                          S.parse_positive(mu_planet, "mu", label="mu del planeta"))
+    require_verified(res.checks, "sobrevuelo")
+    return res
+
+
+def atmosfera_estandar(*, altitude: str) -> RK.StandardAtmosphere:
+    res = RK.standard_atmosphere(S.parse_nonnegative(altitude, "length", label="altitud"))
+    require_verified(res.checks, "atmósfera estándar")
     return res

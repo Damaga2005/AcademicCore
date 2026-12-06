@@ -7,7 +7,17 @@
 > L3 de `AEROSPACE_LAB.md` §2.8 queda **cubierta en su enumeración** (Hohmann, bielíptica, cambio de
 > plano, Δv total) y L10 **en parte** (ecuación del cohete sí; balance de Δv de lanzamiento con pérdidas
 > de gravedad y arrastre no). **No** es una fase cerrada ni certificada: la CI de GitHub no se ha
-> ejecutado y no hay traza E0, interfaz ni ejercicios.
+> ejecutado.
+>
+> **Actualización 2026-12-06 (corte «huecos»).** Se cierran los huecos que dejaba este corte: un impulso
+> tangente hacia dentro (rA > rB), reparto óptimo del cambio de plano en la Hohmann, presupuesto de Δv de
+> lanzamiento (rotación terrestre y pérdidas dadas como datos), caso publicado de bielíptica (parcial y no
+> oficial), revisión de `abs()` en `orbital` y `satcom` (sin usos de `abs()` de Python; `kepler.py` y
+> `orbits.py` pasan a `copy_abs`, comprobado por AST en `test_orbital_modules_no_bare_abs_or_dangerous_imports`),
+> traza E0 (`domain/execution/maneuvers.py`), sección «Transferencia» en la interfaz y banco de ejercicios
+> (`application/aero_exercises.py`). Elipses, apagado, Kepler, perturbaciones, Lambert, tobera y Barrowman
+> van en su propia matriz:
+> [`AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md`](AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md).
 >
 > Versión propia `MANEUVERS_VERSION = "ae-maneuvers/1"`; `ENGINE_VERSION = "f16-orbital/1"` no cambia.
 > Sin número de fase AE-n por el mismo motivo que el corte anterior (el spec del repositorio solo tiene
@@ -22,7 +32,12 @@
 | `src/academic_core/domain/circuits/orbital/problems.py` | Entradas de enunciado nuevas: `orbita_circular`, `cambio_de_plano`, `hohmann_con_cambio_de_plano`, `angulo_cambio_de_plano`, `un_impulso_tangente`, `fase_salida_un_impulso`, `transferencia_bieliptica`, `exceso_hiperbolico`, `esfera_de_influencia`, `empuje`, `impulso_especifico`, `delta_v_cohete`, `delta_v_encendido`, `propulsante_necesario`, `duracion_encendido`, `cohete_multietapa`. `hohmann_alrededor` admite además la órbita por periodo (`period_1`/`period_2`) |
 | `src/academic_core/domain/circuits/orbital/statement.py` | Unidades nuevas: `min`, `h`, `kg`, `t`, `kg/s`, `N`, `kN`, `MN`, `Pa`, `N/m^2`, `kPa`, `MPa`, `m^2`, `rad/s`, `deg/s`, `deg/day` |
 | `src/academic_core/domain/circuits/orbital/transfers.py` | Solo cambia `acos`/`asin`: la comprobación de dominio usa `ctx.abs` (antes `abs()` de Python, que redondea a 28 dígitos) |
-| `tests/test_aero_maniobras.py` | 48 pruebas de dominio |
+| `tests/test_aero_maniobras.py` | 51 pruebas de dominio |
+| `src/academic_core/domain/execution/maneuvers.py` | Traza E0 de 14 tipos de problema (entradas de enunciado) con reproducción |
+| `src/academic_core/application/aero_exercises.py` | Banco de 9 ejercicios originales: resuelve con el motor (y E0) y corrige respuestas |
+| `src/academic_core/ui/aerospace.py` | Sección «Transferencia» de `OrbitPanel` (Hohmann y bielíptica con las entradas de enunciado) |
+| `tests/test_aero_e0_ui_ejercicios.py` | 38 pruebas: E0, interfaz y ejercicios |
+| `tests/test_aero_validacion_bieliptica_publicada.py` | Ejemplo publicado de bielíptica (parcial, no oficial) |
 | `tests/test_aero_validacion_oficial_braeunig.py` | Validación con problemas resueltos publicados (regla 11) |
 | `docs/labs/AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md` | Catálogo de esa validación |
 
@@ -41,14 +56,19 @@ fórmula; las de solo **coherencia** se marcan).
 | AM-04 | Cambio de plano simple a módulo constante | `plane_change`, `problems.cambio_de_plano` | Impulsivo; 0 ≤ \|Δi\| ≤ 180° | `test_plane_change_limits_and_sign`, `test_plane_change_float_vectors` | **publicada** 4.21 (2); **float** (20 casos aleatorios); 2º camino: construcción vectorial | 2/2 | hecho |
 | AM-05 | Maniobra combinada (ley de cosenos) | `combined_burn` | Ángulo en [0°, 180°]; velocidades ≥ 0 | `test_combined_burn_limits` | 2º camino: construcción vectorial | pasa | hecho |
 | AM-06 | Ángulo entre planos orbitales desde (i, Ω) | `plane_change_angle`, `problems.angulo_cambio_de_plano` | i ∈ [0°, 180°] | `test_plane_angle_special_cases_and_float_oracle` (mismo plano, solo i, ecuatorial con Ω distinto, 20 aleatorios) | **publicada** 4.23; **float** con otra parametrización de la normal; 2º camino: atan2(\|a×b\|, a·b) y trigonometría esférica | 1/1 | hecho |
-| AM-07 | Hohmann con cambio de plano combinado en la segunda maniobra | `hohmann_with_plane_change`, `problems.hohmann_con_cambio_de_plano` | Todo el giro en r2 | `test_hohmann_with_plane_change_reduces_and_grows` (Δi = 0 ⇒ Hohmann; monotonía; combinar < separar) | **publicada** 4.22: 2 coinciden, 1 discrepa (suma de redondeos) | 2/3 | hecho en su alcance; **no** optimiza el reparto del giro entre las dos maniobras |
-| AM-08 | Un impulso tangente: e, ν, φ, velocidades, Δv, E, tiempo de vuelo; ángulo de fase de salida | `one_tangent_burn`, `OneTangentBurn.departure_phase_angle_*`, `problems.un_impulso_tangente`, `fase_salida_un_impulso` | Salida en el pericentro con rA < rB (rB < rA: `UNSUPPORTED`); la elipse debe llegar a rB | `test_one_tangent_*` (reduce a Hohmann con a = (rA+rB)/2, dominio), `test_phase_angle_identity` | **publicada** 4.20 (13), 5.1 (4 coinciden, 1 discrepa), 5.2 (1); **RK4** (r, ν, φ y v a la llegada, rel. 1e-7); 2º camino: r(ν) = rB, h conservado, E por otra fórmula, ν desde E, Δv_B vectorial | 18/19 | hecho en su alcance |
-| AM-09 | Bielíptica | `bielliptic_transfer`, `problems.transferencia_bieliptica` | rb ≥ max(r1, r2); r1 ≠ r2 | `test_bielliptic_*` (rb = r2 ⇒ Hohmann + media vuelta; umbrales de la literatura R = 11,5 y 16 lejos de 11,94/15,58; inválidos) | 2º camino: v en ápsides por momento angular. **Sin caso publicado** | pasa | hecho; **sin validación con solución publicada** |
+| AM-07 | Hohmann con cambio de plano combinado en la segunda maniobra | `hohmann_with_plane_change`, `problems.hohmann_con_cambio_de_plano` | Todo el giro en r2 | `test_hohmann_with_plane_change_reduces_and_grows` (Δi = 0 ⇒ Hohmann; monotonía; combinar < separar) | **publicada** 4.22: 2 coinciden, 1 discrepa (suma de redondeos) | 2/3 | hecho en su alcance |
+| AM-16 | Reparto óptimo del cambio de plano entre las dos maniobras de la Hohmann | `hohmann_optimal_plane_split`, `problems.hohmann_reparto_optimo_plano` | Malla de 64 pasos + bisección sobre la pendiente analítica hasta 1E-35 | `test_optimal_plane_split_properties` (no peor que «todo en r1»/«todo en r2»; vecinos peores; Δi = 0) | **float** (barrido denso independiente); 2º camino: pendiente nula en el mínimo interior | pasa | hecho; **sin cifra publicada** |
+| AM-17 | Presupuesto de Δv de lanzamiento: rotación terrestre por latitud y acimut, pérdidas dadas | `launch_budget`, `problems.presupuesto_lanzamiento` | Pérdidas de gravedad, arrastre y guiado **como datos** (no se simulan); cos i = cos φ·sin β | `test_launch_budget` (acimut 90° ⇒ Δv = v_orb − v_sitio e i = latitud; 270° ⇒ suma e i = 180° − latitud; pérdidas sumadas; polo ⇒ v_sitio = 0) | **float**; 2º camino: componentes norte/este | pasa | hecho en su alcance; **sin cifra publicada**; las pérdidas no se calculan |
+| AM-08 | Un impulso tangente: e, ν, φ, velocidades, Δv, E, tiempo de vuelo; ángulo de fase de salida | `one_tangent_burn`, `OneTangentBurn.departure_phase_angle_*`, `problems.un_impulso_tangente`, `fase_salida_un_impulso` | Hacia fuera: salida en el pericentro (rA < rB). Hacia dentro: salida en el apocentro (rA > rB), Δv como módulos; la elipse debe llegar a rB | `test_one_tangent_*` (reduce a Hohmann con a = (rA+rB)/2, dominio), `test_one_tangent_inward_reduces_to_hohmann_and_rk4`, `test_phase_angle_identity` | **publicada** 4.20 (13), 5.1 (4 coinciden, 1 discrepa), 5.2 (1); **RK4** (r, ν, φ y v a la llegada, rel. 1e-7); 2º camino: r(ν) = rB, h conservado, E por otra fórmula, ν desde E, Δv_B vectorial | 18/19 | hecho en su alcance |
+| AM-09 | Bielíptica | `bielliptic_transfer`, `problems.transferencia_bieliptica` | rb ≥ max(r1, r2); r1 ≠ r2 | `test_bielliptic_*` (rb = r2 ⇒ Hohmann + media vuelta; umbrales de la literatura R = 11,5 y 16 lejos de 11,94/15,58; inválidos) | 2º camino: v en ápsides por momento angular. **Ejemplo publicado no oficial** (Wikipedia, 15 cifras coinciden con μ elegido por el test: **parcial**) | 15/15 parcial | hecho; sin solución oficial |
 | AM-10 | Exceso hiperbólico desde la velocidad de apagado | `hyperbolic_excess`, `problems.exceso_hiperbolico` | v > v_esc | `test_hyperbolic_excess_domain_and_energy` | **publicada** 4.29; 2º camino: energía = V∞²/2 | 1/1 | hecho |
 | AM-11 | Esfera de influencia (Laplace) | `sphere_of_influence`, `problems.esfera_de_influencia` | m_p < m_s | `test_sphere_of_influence_exact_scalings` (2D ⇒ 2R; 32 m_p ⇒ 4R) | **publicada** 4.30 (discrepa por lectura estricta); 2º camino: (R/D)⁵ = (m_p/m_s)² | 0/1 | hecho; la única cifra publicada discrepa por los ceros finales |
 | AM-12 | Empuje e impulso específico | `thrust`, `specific_impulse`, `problems.empuje`, `impulso_especifico` | Flujo estacionario; g0 = 9,80665 m/s² | `test_thrust_and_isp` | **publicada** 1.1, 1.6; 2º camino de empuje: solo **coherencia** | 2/2 | hecho |
 | AM-13 | Ecuación del cohete: Δv, encendido por tiempo, propulsante para un Δv, duración para un Δv | `tsiolkovsky`, `burn_for_time`, `propellant_for_delta_v`, `burn_time_for_delta_v` y sus entradas | Sin gravedad ni arrastre; c constante | `test_tsiolkovsky_additivity_and_inverses`, `test_rocket_invalid` | **publicada** 1.2, 1.3 (2), 1.4; propiedad exacta: aditividad del logaritmo e inversas; 2º camino: exp/ln | 4/4 | hecho |
 | AM-14 | Cohete por etapas | `multistage`, `problems.cohete_multietapa` | Etapas en serie; Isp por etapa | `test_multistage_single_stage_equals_tsiolkovsky` | **publicada** 1.12 (5); 2º camino: masas (real) y suma de Δv (**coherencia**) | 5/5 | hecho |
+| AM-18 | Traza E0 de transferencias y maniobras | `domain/execution/maneuvers.py` (`explain_maneuver`, `replay_maneuver`), `ExplainService.explain_maneuver` y su replayer | 14 tipos fijos; entradas de texto; sin `getattr`/`eval`; las comprobaciones son las del propio motor | `test_aero_e0_ui_ejercicios.py`: resultado = entrada del motor, un CHECK por `Check`, replay EQUIVALENT, ida y vuelta JSON, ERROR sin RESULT si falla una comprobación o el enunciado; `test_e0_execution_trace` (política E0) | — | pasa | hecho |
+| AM-19 | Interfaz: sección «Transferencia» | `OrbitPanel.compute_transfer`, `solve_transfer` | Órbitas circulares terrestres; Hohmann y, con apocentro, bielíptica | `test_ui_transfer_*` (valores = motor; error marcado) | — | pasa | hecho; sin vista gráfica de la transferencia |
+| AM-20 | Ejercicios de maniobras | `application/aero_exercises.py` | 9 ejercicios **originales** (no oficiales); respuesta aceptada si error relativo ≤ 0,5 % | `test_exercise_*` (oráculo float vis-viva, todos verificados, tolerancia, entradas inválidas) | **float** | pasa | hecho; sin integrar en la pantalla de ejercicios ni en el banco persistente |
 | AM-15 | Fallo cerrado, arquitectura, determinismo | módulos nuevos | Sin Qt, red, ficheros, `eval` ni `abs()` | `test_fail_closed_when_a_check_does_not_hold` (7 entradas), `test_new_modules_no_dangerous_or_ui_imports`, `test_determinism`, `test_every_problem_verified_by_second_path` | — | pasa | hecho |
 
 ### Evidencia de que las pruebas detectan errores (mutación manual)
@@ -74,35 +94,23 @@ No es una campaña de mutación exhaustiva.
 
 | Hueco | Laguna | Nota |
 |---|---|---|
-| Balance de Δv de lanzamiento (pérdidas de gravedad, arrastre, rotación terrestre) | L10 | sin implementar |
-| Reparto óptimo del cambio de plano entre las dos maniobras de la Hohmann | L3 | solo «todo en r2» |
-| Un impulso tangente desde órbita exterior (rA > rB) | L3 | `UNSUPPORTED` |
-| Caso publicado de bielíptica | regla 11 | sin fuente todavía |
-| Tobera, cámara y propulsantes (Braeunig 1.5, 1.7–1.11) | — | fuera del alcance de este corte |
-| Elipse desde perigeo/apogeo, apagado con ángulo cenital, Kepler en el tiempo (Braeunig 4.4–4.15) | L1, L2, L12 | parte existe en F16 sin entrada de enunciado; no validado |
-| Perturbaciones (4.16–4.18), Lambert (5.3–5.5) | L4 | sin implementar |
-| Traza E0, interfaz, ejercicios | §15.2, §17, §13 | sin implementar |
-| `abs()` de Python en el resto de `orbital` (p. ej. `kepler.py`) y en `satcom` | — | **no revisado** |
+| Pérdidas de gravedad, arrastre y guiado calculadas (no dadas) | L10 | `launch_budget` las toma como datos |
+| Solución oficial de bielíptica | regla 11 | solo el ejemplo de Wikipedia (parcial) |
+| Vista gráfica de la transferencia en la interfaz | §17 | solo texto |
+| Ejercicios en la pantalla de ejercicios y en el banco persistente | §13 | servicio de aplicación sin pantalla |
+| Mutante superviviente: 11.ª cifra de la tasa del GMST | — | los ejemplos de Meeus solo tienen 10⁻⁶° |
 
 ## Comandos y resultados (local, Linux, Python 3.13, 2026-12-06)
 
-```
-python -m pytest -p no:cacheprovider tests/test_aero_maniobras.py
-```
-`48 passed`.
-
-```
-python -m pytest -p no:cacheprovider tests/test_aero_validacion_oficial_braeunig.py -rxX
-```
-`46 passed, 6 xfailed`.
-
-Tests relacionados con lo tocado (los dos ficheros nuevos, los dos del corte anterior, `test_f16_orbital`,
-`test_f8p5_satcom`, `test_architecture`, `test_product_aerospace`, `test_ux_engineering`):
+Historial: la primera entrega de este corte dio `48 passed` (dominio) y `46 passed, 6 xfailed`
+(Braeunig). Corte «huecos»:
 
 ```
 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider tests/test_aero_maniobras.py \
-  tests/test_aero_validacion_oficial_braeunig.py tests/test_aero_transfers.py \
-  tests/test_aero_validacion_oficial_tudelft.py tests/test_f16_orbital.py tests/test_f8p5_satcom.py \
-  tests/test_architecture.py tests/test_product_aerospace.py tests/test_ux_engineering.py
+  tests/test_aero_estado_lambert_propulsion.py tests/test_aero_e0_ui_ejercicios.py \
+  tests/test_aero_validacion_bieliptica_publicada.py
 ```
-`320 passed, 10 xfailed`. **Suite completa: no ejecutada en este corte. CI de GitHub: no ejecutada.**
+`51 passed`, `62 passed`, `38 passed`, `17 passed` (fichero a fichero).
+
+Relacionados: ver `CHANGELOG.md` (corte «huecos»). **Suite completa: no ejecutada. CI de GitHub: no
+ejecutada.**

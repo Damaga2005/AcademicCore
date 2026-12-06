@@ -1194,6 +1194,16 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 > bielíptica no tiene caso publicado. El estado de la familia **no cambia**: siguen sin implementar los
 > elementos ↔ vector de estado, la propagación, J2 y la visibilidad. Matriz:
 > `AEROSPACE_AE_MANIOBRAS_MATRIX.md`.
+>
+> 2026-12-06 (tercer corte, «huecos»): elementos desde el vector de estado (no la inversa), Kepler en el
+> tiempo (ν(t); no el vector (r, v) en el tiempo), hipérbolas, órbita desde el apagado, nodos, tasas J2,
+> lunisolares y arrastre (ρ y H como datos), Lambert, salida/aproximación hiperbólicas y sobrevuelo plano;
+> además tobera, cámara, sólidos, atmósfera 1976 y Barrowman. Braeunig: 150 coinciden, 22 discrepan
+> (`xfail` estricto), 17 parciales que no cuentan, 0 no soportados. Bielíptica: ejemplo publicado no
+> oficial (parcial). Traza E0 de 14 tipos, sección de interfaz y 9 ejercicios originales. El estado de la
+> familia **no cambia**: faltan elementos → estado, propagación vectorial, sol-síncrona/Molniya y
+> visibilidad. Sin CI de GitHub. Matrices: `AEROSPACE_AE_MANIOBRAS_MATRIX.md`,
+> `AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md`.
 
 - Kepler;
 - elementos orbitales;

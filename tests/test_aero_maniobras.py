@@ -101,7 +101,7 @@ def test_statement_angular_rate_degrees():
 
 @pytest.mark.parametrize("text,kind", [
     ("5 kg", "force"), ("1 N", "mass"), ("1 m", "area"), ("3 kg/h", "mass_flow"),
-    ("2 deg/h", "angular_rate"), ("1 atm", "pressure"), ("1 yr", "time"),
+    ("2 deg/h", "angular_rate"), ("1 psi", "pressure"), ("1 yr", "time"),
 ])
 def test_statement_new_units_rejections(text, kind):
     with pytest.raises(ControlError) as exc:
@@ -233,13 +233,81 @@ def test_one_tangent_rk4_oracle():
 
 
 def test_one_tangent_domain():
-    with pytest.raises(ControlError) as exc:
-        M.one_tangent_burn(D(8e6), D(7e6), D(9e6), MU_E)
-    assert exc.value.status == ControlStatus.UNSUPPORTED
+    with pytest.raises(ControlError):
+        M.one_tangent_burn(D(8e6), D(7e6), D(9e6), MU_E)  # hacia dentro con a > rA
+    with pytest.raises(ControlError):
+        M.one_tangent_burn(D(4e7), D(7e6), D(2e7) - 1, MU_E)  # a <= rA/2: no es elipse
+    with pytest.raises(ControlError):
+        M.one_tangent_burn(D(4e7), D(7e6), D(3.8e7), MU_E)  # pericentro 3,6e7 > rB: no baja
+    with pytest.raises(ControlError):
+        M.one_tangent_burn(D(7e6), D(7e6), D(9e6), MU_E)
     with pytest.raises(ControlError):
         M.one_tangent_burn(D(7e6), D(4e7), D(1e7), MU_E)  # no llega a rB
     with pytest.raises(ControlError):
         M.one_tangent_burn(D(7e6), D(4e7), D(7e6), MU_E)  # a = rA
+
+
+def test_one_tangent_inward_reduces_to_hohmann_and_rk4():
+    r1, r2 = D(42164170), D(6578140)
+    h = T.hohmann_transfer(r1, r2, MU_E)
+    t = M.one_tangent_burn(r1, r2, (r1 + r2) / 2, MU_E)
+    assert t.verified
+    assert abs(t.delta_true_anomaly_deg - 180) < D("1E-20")
+    assert _rel(t.dv_total_m_s, h.dv_total_m_s) < 1e-20
+    assert _rel(t.time_of_flight_s, h.transfer_time_s) < 1e-20
+    ra, rb, a = 4.2e7, 6.6e6, 2.3e7
+    t = M.one_tangent_burn(D(repr(ra)), D(repr(rb)), D(repr(a)), MU_E)
+    assert t.verified and t.flight_path_angle_rad < 0
+    assert 0 < t.delta_true_anomaly_rad < T.acos(D(-1))
+    (x, y), (vx, vy) = _rk4(float(MU_E), (-ra, 0.0), (0.0, -float(t.v_transfer_a_m_s)),
+                            float(t.time_of_flight_s), 40000)
+    r = math.hypot(x, y)
+    assert abs(r - rb) / rb < 1e-7
+    gamma = math.asin((x * vx + y * vy) / (r * math.hypot(vx, vy)))
+    assert abs(gamma - float(t.flight_path_angle_rad)) < 1e-7
+    swept = math.atan2(y, x) % (2 * math.pi) - math.pi
+    assert abs(swept - float(t.delta_true_anomaly_rad)) < 1e-7
+
+
+def test_optimal_plane_split_properties():
+    r1, r2 = D(6578140), D(42164170)
+    deg = T.acos(D(-1)) / 180
+    x = M.hohmann_optimal_plane_split(r1, r2, MU_E, 28 * deg)
+    assert x.verified
+    assert 0 < x.delta_i_1_rad < 28 * deg
+    assert x.dv_total_m_s < M.hohmann_with_plane_change(r1, r2, MU_E, 28 * deg).dv_total_m_s
+    # Oráculo en float: barrido fino del reparto.
+    h = T.hohmann_transfer(r1, r2, MU_E)
+    v1, vt1, vt2, v2 = (float(h.v_circ_1_m_s), float(h.v_transfer_1_m_s),
+                        float(h.v_transfer_2_m_s), float(h.v_circ_2_m_s))
+    d = math.radians(28)
+
+    def cost(s):
+        return (math.sqrt(v1 ** 2 + vt1 ** 2 - 2 * v1 * vt1 * math.cos(s))
+                + math.sqrt(vt2 ** 2 + v2 ** 2 - 2 * vt2 * v2 * math.cos(d - s)))
+    best = min((cost(d * k / 200000), d * k / 200000) for k in range(200001))
+    assert abs(best[0] - float(x.dv_total_m_s)) < 1e-6
+    assert abs(best[1] - float(x.delta_i_1_rad)) < 1e-4
+    zero = M.hohmann_optimal_plane_split(r1, r2, MU_E, D(0))
+    assert zero.delta_i_1_rad == 0 and _rel(zero.dv_total_m_s, h.dv_total_m_s) < 1e-30
+
+
+def test_launch_budget():
+    deg = T.acos(D(-1)) / 180
+    east = M.launch_budget(D(6578140), MU_E, D(6378140), D("86164.1"), 28 * deg, 90 * deg)
+    west = M.launch_budget(D(6578140), MU_E, D(6378140), D("86164.1"), 28 * deg, 270 * deg)
+    assert east.verified
+    assert abs(east.inclination_deg - 28) < D("1E-20")
+    assert abs(west.inclination_deg - 152) < D("1E-20")
+    assert _rel(east.dv_ideal_m_s, east.orbit_velocity_m_s - east.site_velocity_m_s) < 1e-30
+    assert _rel(west.dv_ideal_m_s, west.orbit_velocity_m_s + west.site_velocity_m_s) < 1e-30
+    lossy = M.launch_budget(D(6578140), MU_E, D(6378140), D("86164.1"), 28 * deg, 90 * deg,
+                            D(1500), D(100), D(50))
+    assert lossy.dv_total_m_s == east.dv_ideal_m_s + 1650
+    pole = M.launch_budget(D(6578140), MU_E, D(6378140), D("86164.1"), 90 * deg, 90 * deg)
+    assert pole.site_velocity_m_s < D("1E-40")
+    with pytest.raises(ControlError):
+        M.launch_budget(D(6578140), MU_E, D(6378140), D("86164.1"), 91 * deg, 0 * deg)
 
 
 def test_phase_angle_identity():

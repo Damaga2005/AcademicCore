@@ -56,6 +56,7 @@ from academic_core.domain.execution import control as control_trace
 from academic_core.domain.execution import digital as digital_trace
 from academic_core.domain.execution import equation as equation_trace
 from academic_core.domain.execution import newton as newton_trace
+from academic_core.domain.execution import maneuvers as maneuver_trace
 from academic_core.domain.execution import orbital as orbital_trace
 from academic_core.domain.execution import symbolic as symbolic_trace
 from academic_core.domain.execution import uncertainty as gum_trace
@@ -325,6 +326,18 @@ class ExplainService:
                   f"{kind} {view.outcome}/{view.verification} [cid={cid}]")
         return view
 
+    # -- AE transfers/maneuvers (statement entries, E0-integrated) -----------------
+    def maneuver_trace(self, kind: str, **statement: str) -> ExecutionTrace:
+        """Fixed dispatch over the maneuver kinds (statement texts, vectors as "x; y; z")."""
+        return maneuver_trace.explain_maneuver(kind, **statement)
+
+    def explain_maneuver(self, kind: str, **statement: str) -> ExplanationView:
+        cid = new_correlation_id()
+        view = build_view(self.maneuver_trace(kind, **statement))
+        log_event(logger, logging.INFO, "AC-OK-001", "application.explain", "explain_maneuver",
+                  f"{kind} {view.outcome}/{view.verification} [cid={cid}]")
+        return view
+
     def explain_transition(self, request: AnalyzerRequest, channel: str, index: int) -> TransitionExplanationView:
         """Explain the ``index``-th transition of ``channel`` in the capture of ``request``.
 
@@ -380,6 +393,8 @@ class ExplainService:
             return deep_trace.replay_deep
         if operation in orbital_trace.OPERATIONS:
             return orbital_trace.replay_orbital
+        if operation in maneuver_trace.OPERATIONS:
+            return maneuver_trace.replay_maneuver
         if operation in (analog_trace.LAB_RUN, detail_trace.LAB_DETAIL, deep_trace.LAB_ANALYSIS):
             raise ValidationError("UNSUPPORTED_OPERATION: a Virtual Lab run is replayed by the lab itself "
                                   "(LabService.replay compares result digests); its explanation is rebuilt from that run")

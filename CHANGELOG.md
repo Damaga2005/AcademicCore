@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-12-06 - AerospaceLab: tercer corte «huecos» (estado orbital, Lambert, propulsión, E0, interfaz, ejercicios)
+
+- **Motor nuevo** en `src/academic_core/domain/circuits/orbital/`:
+  - `orbit_state.py` (`ae-orbit-state/1`): elipses por ápsides, perigeo o (a, e); órbita desde el apagado;
+    fecha juliana y GMST; orientación del lanzamiento; Kepler en el tiempo; estado en una anomalía;
+    hipérbola y tiempo hiperbólico; nodos de intersección; tasas J2 y lunisolares; arrastre por vuelta.
+  - `lambert.py` (`ae-lambert/1`): elementos desde (r, v), Lambert por iteración en p, salida hiperbólica,
+    aproximación con distancia de paso, sobrevuelo plano.
+  - `rocket.py`: tobera isentrópica, cámara, combustión de sólido, densidad de mezcla, atmósfera estándar
+    1976 (0–86 km), Barrowman.
+  - `maneuvers.py`: impulso tangente hacia dentro, reparto óptimo del cambio de plano, presupuesto de Δv de
+    lanzamiento (pérdidas como datos).
+  - Entradas de enunciado para todo lo anterior; unidades `mm`, `cm`, `AU`, `day(s)`, `atm`, densidades.
+  - `__init__.py` reexporta los módulos nuevos.
+- **Defectos corregidos (con regresión)**: R* de la atmósfera 1976 (se usaba la CODATA: presión desviada
+  2,6×10⁻⁵ a 11 km); `burnout_orbit` con estado circular exacto daba `DivisionUndefined` (ahora
+  `UNSUPPORTED`); Lambert rechazaba transferencias en el plano de referencia (segundo camino cambiado a
+  vis-viva + conservación de h). `kepler.py` y `orbits.py` usan `copy_abs`; sin `abs()` de Python en
+  `orbital` ni en `satcom`.
+- **Validación Braeunig completa** (189 apartados con cifra impresa): 150 coinciden, 22 discrepan (`xfail`
+  estricto, diagnosticadas), 17 parciales que no cuentan (15 coinciden, 2 discrepan), 0 no soportados.
+  Bielíptica: ejemplo publicado de Wikipedia (no oficial, μ no impreso), 15/15 cifras, parcial.
+- **E0, interfaz y ejercicios**: `domain/execution/maneuvers.py` (14 tipos, reproducción),
+  `ExplainService.explain_maneuver`; sección «Transferencia» en `OrbitPanel`;
+  `application/aero_exercises.py` (9 ejercicios originales, corrección con tolerancia 0,5 %).
+- **Pruebas**: `test_aero_estado_lambert_propulsion.py` (62: RK4, Meeus, atmósfera tabulada, identidades),
+  `test_aero_e0_ui_ejercicios.py` (38), `test_aero_validacion_bieliptica_publicada.py` (17),
+  `test_aero_maniobras.py` (51), `test_aero_validacion_oficial_braeunig.py` (168 pasan, 24 `xfail`).
+  Mutación manual: 7 de 8 detectadas (sobrevive la 11.ª cifra de la tasa del GMST).
+- Tests relacionados ejecutados (aero, F16, satcom, arquitectura, producto, UX, E0, docs contra motor):
+  `860 passed, 2 skipped, 28 xfailed`. **Suite completa y CI de GitHub sin ejecutar.**
+- **No hecho**: elementos → estado y propagación vectorial; sol-síncrona/Molniya; pérdidas de lanzamiento
+  calculadas; solución oficial de bielíptica; ejercicios en Knowledge/`ExerciseService`; vista gráfica de la
+  transferencia. Matrices: `docs/labs/AEROSPACE_AE_MANIOBRAS_MATRIX.md`,
+  `docs/labs/AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md`.
+
 ## 2026-12-06 - AerospaceLab: segundo corte de motor «AE maniobras»
 
 - **Nuevo motor** en `src/academic_core/domain/circuits/orbital/`:

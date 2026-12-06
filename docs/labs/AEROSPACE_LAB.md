@@ -27,6 +27,32 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 > falta el balance de lanzamiento con pérdidas. Sin traza E0, interfaz ni ejercicios. **CI de GitHub no
 > ejecutada.**
 >
+> **Actualización 2026-12-06 — tercer corte: «huecos» (estado orbital, Lambert, propulsión, E0, UI,
+> ejercicios).** Matriz nueva:
+> [`AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md`](AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md);
+> la de maniobras se actualiza. Motor: `orbital/orbit_state.py` (elipses por ápsides, perigeo o elementos;
+> órbita desde el apagado; fecha juliana y GMST; orientación i, ω, Ω del lanzamiento; Kepler en el tiempo;
+> estado en una anomalía; hipérbola y tiempo hiperbólico; nodos de intersección; tasas J2 y lunisolares;
+> arrastre por vuelta), `orbital/lambert.py` (elementos desde (r, v), Lambert por iteración en p, salida
+> hiperbólica, aproximación con distancia de paso, sobrevuelo plano) y, en `orbital/rocket.py`, tobera
+> isentrópica, cámara, combustión de sólido, densidad de mezcla, atmósfera estándar 1976 (0–86 km) y
+> Barrowman. Maniobras nuevas: impulso tangente hacia dentro, reparto óptimo del cambio de plano y
+> presupuesto de lanzamiento. Traza E0 (`domain/execution/maneuvers.py`, 14 tipos), sección
+> «Transferencia» en `OrbitPanel` y 9 ejercicios originales (`application/aero_exercises.py`).
+> **Braeunig: los 189 apartados con cifra impresa están ya en el test**: 150 coinciden, 22 discrepan
+> (`xfail` estricto, redondeos encadenados de la fuente salvo 4.12-Ω y 4.16-ΩSun, de modelo), 17 parciales
+> que no cuentan (15 coinciden, 2 discrepan), 0 no soportados
+> ([`AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`](AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md)). Bielíptica:
+> ejemplo publicado de Wikipedia (no oficial, μ no impreso): 15/15 cifras, **parcial**. Lagunas: L3
+> cubierta; L1 en parte (ν(t) y |r|, |v|, φ en una anomalía; no el vector (r, v) en el tiempo); L2 en parte
+> (estado → elementos; no elementos → estado); L4 en parte (J2, lunisolares y arrastre con ρ y H dados; no
+> diseño sol-síncrono ni Molniya); L10 en parte (pérdidas como datos); L12 en parte (hipérbolas en
+> `orbit_state`, no en `ClassicalElements`); L28 en parte (las transferencias van por entradas de enunciado,
+> la órbita circular sigue en la UI); L30 en parte (banco en un servicio, no en Knowledge ni en
+> `ExerciseService`). Defectos del motor hallados y corregidos con regresión: R* de la atmósfera 1976,
+> estado circular en el apagado y Lambert en el plano de referencia. **CI de GitHub no ejecutada; suite
+> completa no ejecutada.**
+>
 > **Aviso sobre este documento.** El índice remite a §3–§24 (fases AE-R y AE-0…AE-9, decisiones
 > D1–D18), pero el fichero solo contiene §0–§2 y el bloque transversal desde que se añadió al repositorio
 > (433 líneas en toda su historia). Las secciones que faltan no están en el repositorio; el corte descrito arriba

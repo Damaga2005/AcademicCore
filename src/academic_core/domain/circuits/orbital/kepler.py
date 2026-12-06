@@ -79,7 +79,7 @@ def eccentric_from_mean_rad(mean_rad: Decimal, eccentricity: Decimal,
         fp = ctx.subtract(Decimal(1), ctx.multiply(e, decimal_cos(cur)))
         step = ctx.divide(f, fp)
         cur = ctx.subtract(cur, step)
-        if abs(step) <= tol and abs(f) <= tol:
+        if step.copy_abs() <= tol and f.copy_abs() <= tol:
             out = ctx.remainder(cur, two_pi)
             return ctx.add(out, two_pi) if out < 0 else out
     raise ControlError(ControlStatus.MAX_ITERATIONS,

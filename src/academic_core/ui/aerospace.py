@@ -200,6 +200,26 @@ class OrbitPanel(QWidget):
         self.page_header.set_status(self.status)
         left.addWidget(inputs)
 
+        transfer = Panel("Transferencia")
+        tip = QLabel("Desde la órbita circular de la altitud de arriba hasta otra circular. "
+                     "Con apocentro intermedio se compara además la bielíptica.")
+        tip.setObjectName("CardStatus")
+        tip.setWordWrap(True)
+        transfer.add(tip)
+        self.target_km = self._field(transfer, "Altitud de destino", "35786",
+                                     "Altitud de la órbita circular de destino, km >= 0")
+        self.rb_km = self._field(transfer, "Apocentro intermedio", "",
+                                 "Altitud del apocentro de la bielíptica, km; vacío = solo Hohmann",
+                                 placeholder="vacío = solo Hohmann")
+        self.btn_transfer = QPushButton("Calcular transferencia")
+        self.btn_transfer.setProperty("class", "subtle")
+        self.btn_transfer.setToolTip("Δv y tiempo de Hohmann (y bielíptica) con el motor de maniobras; "
+                                     "cada resultado lleva sus comprobaciones por segundo camino")
+        self.btn_transfer.clicked.connect(self.compute_transfer)
+        transfer.add(self.btn_transfer)
+        left.addWidget(transfer)
+        self.last_transfer: dict = {}
+
         runs = Panel("Ejecuciones")
         self.btn_replay = QPushButton("Repetir")
         self.btn_replay.setProperty("class", "subtle")
@@ -263,11 +283,82 @@ class OrbitPanel(QWidget):
         self.result_label.setWordWrap(True)
         self.result_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         results.add(self.result_label)
+        self.transfer_label = QLabel("")
+        self.transfer_label.setObjectName("CardStatus")
+        self.transfer_label.setWordWrap(True)
+        self.transfer_label.setAccessibleName("Resultado de la transferencia")
+        self.transfer_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.transfer_label.hide()
+        results.add(self.transfer_label)
         right.addWidget(results)
         splitter.addWidget(right_w)
         splitter.setStretchFactor(1, 1)
 
+    @staticmethod
+    def _field(panel, text: str, value: str, tip: str, placeholder: str = "") -> QLineEdit:
+        label = QLabel(text)
+        label.setProperty("role", "key")
+        edit = QLineEdit(value)
+        edit.setToolTip(tip)
+        edit.setAccessibleName(f"{text} en kilómetros")
+        if placeholder:
+            edit.setPlaceholderText(placeholder)
+        unit = QLabel("km")
+        unit.setProperty("role", "metric-unit")
+        label.setBuddy(edit)
+        panel.add(label)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(edit, 1)
+        row.addWidget(unit)
+        panel.body.addLayout(row)
+        return edit
+
     # -- computation (certified engine only) ---------------------------------------
+    @staticmethod
+    def solve_transfer(h1_km: str, h2_km: str, rb_km: str = "") -> dict:
+        """Hohmann (and bi-elliptic if ``rb_km``) between circular Earth orbits, via the
+        maneuvers statement entries (fail-closed: raises if an engine check fails)."""
+        from academic_core.domain.circuits.orbital import problems as P
+        kw = dict(mu=f"{EARTH.mu_m3_s2} m^3/s^2", body_radius=f"{EARTH.radius_m} m",
+                  altitude_1=f"{h1_km} km", altitude_2=f"{h2_km} km")
+        out = {"hohmann": P.hohmann_alrededor(**kw)}
+        if rb_km:
+            from academic_core.domain.circuits.orbital.orbits import km_to_m
+            rb_m = radius_from_altitude_m(km_to_m(Decimal(rb_km)), EARTH.radius_m)
+            out["bielliptic"] = P.transferencia_bieliptica(
+                mu=kw["mu"], body_radius=kw["body_radius"], altitude_1=kw["altitude_1"],
+                altitude_2=kw["altitude_2"], rb=f"{rb_m} m")
+        return out
+
+    def compute_transfer(self) -> None:
+        h1 = self.altitude_km.text().strip()
+        h2 = self.target_km.text().strip()
+        rb = self.rb_km.text().strip()
+        try:
+            res = self.solve_transfer(h1, h2, rb)
+        except (InvalidOperation, ValueError, ArithmeticError) as exc:
+            self.last_transfer = {}
+            self.transfer_label.setText(f"error: {str(exc)[:160]}")
+            self.transfer_label.show()
+            self._set_state(UiState.ERROR, "ERROR")
+            return
+        self.last_transfer = res
+        km = Decimal(1000)
+        h = res["hohmann"]
+        text = (f"Hohmann: Δv₁ = {h.dv1_m_s / km:.4f} km/s · Δv₂ = {h.dv2_m_s / km:.4f} km/s · "
+                f"Δv total = {h.dv_total_m_s / km:.4f} km/s · t = {h.transfer_time_s / 3600:.2f} h")
+        b = res.get("bielliptic")
+        if b is not None:
+            better = "menos" if b.dv_total_m_s < h.dv_total_m_s else "más"
+            text += (f"\nBielíptica: Δv total = {b.dv_total_m_s / km:.4f} km/s ({better} que Hohmann) · "
+                     f"t = {b.transfer_time_s / 86400:.2f} días")
+        n_checks = sum(len(r.checks) for r in res.values())
+        text += f"\n{n_checks} comprobaciones por segundo camino superadas (dos cuerpos, impulsos instantáneos)."
+        self.transfer_label.setText(text)
+        self.transfer_label.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO")
+
     @staticmethod
     def solve(h_km: Decimal) -> dict:
         """Circular-orbit state for an altitude in km (raises on invalid input)."""

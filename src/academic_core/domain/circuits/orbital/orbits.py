@@ -41,7 +41,7 @@ def _cbrt(value: Decimal) -> Decimal:
     for _ in range(500):
         nxt = ctx.divide(ctx.add(ctx.multiply(Decimal(2), cur),
                                  ctx.divide(value, ctx.multiply(cur, cur))), three)
-        if abs(ctx.subtract(nxt, cur)) <= abs(cur) * tol:
+        if ctx.subtract(nxt, cur).copy_abs() <= ctx.multiply(cur.copy_abs(), tol):
             return ctx.plus(nxt)
         cur = nxt
     raise ControlError(ControlStatus.MAX_ITERATIONS, "cbrt did not converge")

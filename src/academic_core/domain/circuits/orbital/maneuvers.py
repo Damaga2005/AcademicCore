@@ -349,10 +349,20 @@ class OneTangentBurn:
         "salida tangente en el pericentro de la elipse de transferencia (rA < rB)",
         "llegada a rB antes del apocentro; Δv_B combina el cambio de módulo y el ángulo φ",
     )
+    departure_true_anomaly_rad: Decimal = Decimal(0)
 
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
+
+    @property
+    def delta_true_anomaly_rad(self) -> Decimal:
+        return make_context().subtract(self.true_anomaly_rad, self.departure_true_anomaly_rad)
+
+    @property
+    def delta_true_anomaly_deg(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(ctx.multiply(self.delta_true_anomaly_rad, Decimal(180)), decimal_pi())
 
     @property
     def true_anomaly_deg(self) -> Decimal:
@@ -376,7 +386,7 @@ class OneTangentBurn:
         """Ángulo de fase en la salida: γ = Δν - ω_destino·TOF (destino en órbita circular)."""
         w = _pos(target_angular_velocity_rad_s, "velocidad angular del destino")
         ctx = make_context()
-        return ctx.subtract(self.true_anomaly_rad, ctx.multiply(w, self.time_of_flight_s))
+        return ctx.subtract(self.delta_true_anomaly_rad, ctx.multiply(w, self.time_of_flight_s))
 
     def departure_phase_angle_deg(self, target_angular_velocity_rad_s: Decimal) -> Decimal:
         ctx = make_context()
@@ -384,29 +394,65 @@ class OneTangentBurn:
                                        Decimal(180)), decimal_pi())
 
 
+def _unwrap(angle: Decimal, near: Decimal) -> Decimal:
+    """``angle`` + 2πk más cercano a ``near`` (para comparar ángulos módulo 2π)."""
+    ctx = make_context()
+    two_pi = ctx.multiply(Decimal(2), decimal_pi())
+    k = ctx.divide(ctx.subtract(near, angle), two_pi).to_integral_value()
+    return ctx.add(angle, ctx.multiply(k, two_pi))
+
+
+_INWARD_HYPOTHESES = IMPULSIVE_HYPOTHESES + (
+    "órbitas inicial y final circulares y coplanarias",
+    "salida tangente en el apocentro de la elipse de transferencia (rA > rB)",
+    "llegada a rB antes del pericentro; Δv_B combina el cambio de módulo y el ángulo φ",
+)
+
+
 def one_tangent_burn(r_a_m: Decimal, r_b_m: Decimal, a_transfer_m: Decimal,
                      mu_m3_s2: Decimal) -> OneTangentBurn:
-    """Transferencia de un impulso tangente de rA (pericentro) a rB > rA."""
+    """Transferencia de un impulso tangente de rA a rB.
+
+    Hacia fuera (rA < rB) la salida es el pericentro de la elipse (ν = 0);
+    hacia dentro (rA > rB), el apocentro (ν = π). ``true_anomaly_rad`` es
+    la anomalía verdadera de llegada medida desde el pericentro y
+    ``delta_true_anomaly_rad`` el ángulo barrido. Los Δv son módulos.
+    """
     ra = _pos(r_a_m, "rA")
     rb = _pos(r_b_m, "rB")
     a = _pos(a_transfer_m, "a de transferencia")
     mu = _pos(mu_m3_s2, "mu")
-    if rb <= ra:
-        raise ControlError(ControlStatus.UNSUPPORTED,
-                           "un impulso tangente: solo se trata rA < rB (salida en el pericentro)")
-    if a <= ra:
-        raise ControlError(ControlStatus.INVALID,
-                           "a de transferencia debe ser > rA para salir en el pericentro")
+    if rb == ra:
+        raise ControlError(ControlStatus.INVALID, "rA y rB son iguales: no hay transferencia")
     ctx = make_context()
-    apo = ctx.subtract(ctx.multiply(Decimal(2), a), ra)
-    if apo < rb:
-        raise ControlError(ControlStatus.INVALID,
-                           "la elipse de transferencia no llega a rB (apocentro < rB)")
-    e = ctx.subtract(Decimal(1), ctx.divide(ra, a))
+    pi = decimal_pi()
+    inward = rb < ra
+    if not inward:
+        if a <= ra:
+            raise ControlError(ControlStatus.INVALID,
+                               "a de transferencia debe ser > rA para salir en el pericentro")
+        if ctx.subtract(ctx.multiply(Decimal(2), a), ra) < rb:
+            raise ControlError(ControlStatus.INVALID,
+                               "la elipse de transferencia no llega a rB (apocentro < rB)")
+        e = ctx.subtract(Decimal(1), ctx.divide(ra, a))
+    else:
+        if a >= ra:
+            raise ControlError(ControlStatus.INVALID,
+                               "a de transferencia debe ser < rA para salir en el apocentro")
+        if ctx.subtract(ctx.multiply(Decimal(2), a), ra) > rb:
+            raise ControlError(ControlStatus.INVALID,
+                               "la elipse de transferencia no baja hasta rB (pericentro > rB)")
+        e = ctx.subtract(ctx.divide(ra, a), Decimal(1))
+        if e >= 1:
+            raise ControlError(ControlStatus.INVALID,
+                               "a de transferencia debe ser > rA/2 (elipse con apocentro rA)")
     p = ctx.multiply(a, ctx.subtract(Decimal(1), ctx.multiply(e, e)))
     cos_nu = ctx.divide(ctx.subtract(ctx.divide(p, rb), Decimal(1)), e)
-    cos_nu = max(Decimal(-1), cos_nu)
+    cos_nu = min(Decimal(1), max(Decimal(-1), cos_nu))
     nu = acos(cos_nu)
+    if inward:  # rama descendente: ν en (π, 2π)
+        nu = ctx.subtract(ctx.multiply(Decimal(2), pi), nu)
+    nu_dep = pi if inward else Decimal(0)
     sin_nu = decimal_sin(nu)
     one_e_cos = ctx.add(Decimal(1), ctx.multiply(e, cos_nu))
     phi = decimal_atan2(ctx.multiply(e, sin_nu), one_e_cos)
@@ -415,28 +461,38 @@ def one_tangent_burn(r_a_m: Decimal, r_b_m: Decimal, a_transfer_m: Decimal,
     vf = circular_velocity_m_s(rb, mu)
     vta = vis_viva_velocity_m_s(ra, a, mu)
     vtb = vis_viva_velocity_m_s(rb, a, mu)
-    dva = ctx.subtract(vta, vi)
-    dvb = _law_of_cosines(vtb, vf, phi)
+    dva = ctx.abs(ctx.subtract(vta, vi))
+    dvb = _law_of_cosines(vtb, vf, ctx.abs(phi))
 
+    two_pi = ctx.multiply(Decimal(2), pi)
     big_e = eccentric_from_true_rad(nu, e)
+    if inward and big_e < pi:  # llegada justo al pericentro: E = 2π, no 0
+        big_e = ctx.add(big_e, two_pi)
     mean = mean_from_eccentric_rad(big_e, e)
-    tof = ctx.multiply(mean, decimal_sqrt(ctx.divide(ctx.power(a, 3), mu)))
+    mean_dep = pi if inward else Decimal(0)
+    tof = ctx.multiply(ctx.subtract(mean, mean_dep),
+                       decimal_sqrt(ctx.divide(ctx.power(a, 3), mu)))
 
     # Segundos caminos.
     r_at_nu = ctx.divide(p, one_e_cos)
-    e_alt = acos(ctx.divide(ctx.add(e, cos_nu), one_e_cos))
+    e_alt = acos(min(Decimal(1), max(Decimal(-1), ctx.divide(ctx.add(e, cos_nu), one_e_cos))))
+    if inward:
+        e_alt = ctx.subtract(ctx.multiply(Decimal(2), pi), e_alt)
     checks = (
         compare("r(ν) por la ecuación de la órbita = rB", r_at_nu, rb),
         compare("momento angular rA·vA = rB·vB·cos φ",
                 ctx.multiply(ra, vta), ctx.multiply(ctx.multiply(rb, vtb), decimal_cos(phi))),
         compare_abs("E por acos((e + cos ν)/(1 + e cos ν))", big_e, e_alt, Decimal("1E-24")),
-        compare_abs("ν recuperada desde E", true_from_eccentric_rad(big_e, e), nu,
+        compare_abs("ν recuperada desde E", _unwrap(true_from_eccentric_rad(big_e, e), nu), nu,
                     Decimal("1E-24")),
-        compare_abs("Δv_B por construcción vectorial", dvb, _vector_difference(vtb, vf, phi),
+        compare_abs("Δv_B por construcción vectorial", dvb,
+                    _vector_difference(vtb, vf, ctx.abs(phi)),
                     ctx.multiply(vf, Decimal("1E-24"))),
     )
     return OneTangentBurn(mu, ra, rb, a, e, nu, phi, vi, vf, vta, vtb, dva, dvb,
-                          ctx.add(dva, dvb), big_e, tof, checks)
+                          ctx.add(dva, dvb), big_e, tof, checks,
+                          hypotheses=_INWARD_HYPOTHESES if inward else OneTangentBurn.hypotheses,
+                          departure_true_anomaly_rad=nu_dep)
 
 
 # -- bielíptica -----------------------------------------------------------------
@@ -583,3 +639,188 @@ def sphere_of_influence(distance_m: Decimal, mass_planet_kg: Decimal,
     checks = (compare("(R/D)^5 = (m_p/m_s)^2", ctx.power(q, 5), ctx.power(ratio, 2),
                       Decimal("1E-28")),)
     return SphereOfInfluence(d, mp, ms, radius, checks)
+
+
+# -- Hohmann con el cambio de plano repartido óptimamente ---------------------------
+
+@dataclass(frozen=True)
+class OptimalPlaneSplit:
+    hohmann: HohmannTransfer
+    delta_i_rad: Decimal
+    delta_i_1_rad: Decimal
+    delta_i_2_rad: Decimal
+    dv1_m_s: Decimal
+    dv2_m_s: Decimal
+    dv_total_m_s: Decimal
+    dv_all_at_2_m_s: Decimal
+    checks: tuple
+    hypotheses: tuple = IMPULSIVE_HYPOTHESES + (
+        "Hohmann entre órbitas circulares; el giro total Δi se reparte entre las dos maniobras",
+        "cada maniobra combina cambio de módulo y giro (ley de cosenos)",
+    )
+
+    @property
+    def verified(self) -> bool:
+        return self.hohmann.verified and _verified(self.checks)
+
+    @property
+    def delta_i_1_deg(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(ctx.multiply(self.delta_i_1_rad, Decimal(180)), decimal_pi())
+
+    @property
+    def delta_i_2_deg(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(ctx.multiply(self.delta_i_2_rad, Decimal(180)), decimal_pi())
+
+
+def _split_cost(h: HohmannTransfer, d: Decimal, s: Decimal) -> tuple:
+    ctx = make_context()
+    dv1 = _law_of_cosines(h.v_circ_1_m_s, h.v_transfer_1_m_s, s)
+    dv2 = _law_of_cosines(h.v_transfer_2_m_s, h.v_circ_2_m_s, ctx.subtract(d, s))
+    return dv1, dv2
+
+
+def _split_slope(h: HohmannTransfer, d: Decimal, s: Decimal) -> Decimal:
+    """dΔv/ds analítica: v1·vT1·sin s/Δv1 - vT2·v2·sin(Δi - s)/Δv2."""
+    ctx = make_context()
+    dv1, dv2 = _split_cost(h, d, s)
+    t1 = Decimal(0) if dv1 == 0 else ctx.divide(
+        ctx.multiply(ctx.multiply(h.v_circ_1_m_s, h.v_transfer_1_m_s), decimal_sin(s)), dv1)
+    t2 = Decimal(0) if dv2 == 0 else ctx.divide(
+        ctx.multiply(ctx.multiply(h.v_transfer_2_m_s, h.v_circ_2_m_s),
+                     decimal_sin(ctx.subtract(d, s))), dv2)
+    return ctx.subtract(t1, t2)
+
+
+def hohmann_optimal_plane_split(r1_m: Decimal, r2_m: Decimal, mu_m3_s2: Decimal,
+                                delta_i_rad: Decimal) -> OptimalPlaneSplit:
+    """Reparto del giro Δi entre las dos maniobras de una Hohmann que minimiza el Δv total.
+
+    Barrido de 64 tramos de la derivada analítica para acotar el mínimo y
+    bisección hasta 1E-35 rad. Si el mínimo está en un extremo (todo el
+    giro en una maniobra) se devuelve ese extremo.
+    """
+    h = hohmann_transfer(r1_m, r2_m, mu_m3_s2)
+    ctx = make_context()
+    d = ctx.abs(_dec(delta_i_rad, "Δi"))
+    if d > decimal_pi():
+        raise ControlError(ControlStatus.INVALID, "|Δi| debe ser <= 180°")
+    if d == 0:
+        s_opt = Decimal(0)
+    else:
+        n = 64
+        grid = [ctx.divide(ctx.multiply(d, Decimal(k)), Decimal(n)) for k in range(n + 1)]
+        costs = [ctx.add(*_split_cost(h, d, s)) for s in grid]
+        k_min = min(range(n + 1), key=lambda k: costs[k])
+        lo = grid[max(0, k_min - 1)]
+        hi = grid[min(n, k_min + 1)]
+        if _split_slope(h, d, lo) >= 0:
+            s_opt = lo
+        elif _split_slope(h, d, hi) <= 0:
+            s_opt = hi
+        else:
+            tol = Decimal("1E-35")
+            for _ in range(400):
+                mid = ctx.divide(ctx.add(lo, hi), Decimal(2))
+                if _split_slope(h, d, mid) > 0:
+                    hi = mid
+                else:
+                    lo = mid
+                if ctx.subtract(hi, lo) <= tol:
+                    break
+            s_opt = ctx.divide(ctx.add(lo, hi), Decimal(2))
+    dv1, dv2 = _split_cost(h, d, s_opt)
+    total = ctx.add(dv1, dv2)
+    all_at_2 = ctx.add(*_split_cost(h, d, Decimal(0)))
+    step = ctx.multiply(d, Decimal("1E-6"))
+    neighbours = [s for s in (ctx.subtract(s_opt, step), ctx.add(s_opt, step)) if 0 <= s <= d]
+    interior = 0 < s_opt < d
+    slope = _split_slope(h, d, s_opt) if d > 0 else Decimal(0)
+    checks = (
+        Check("mínimo frente a los vecinos ±1E-6·Δi",
+              all(ctx.add(*_split_cost(h, d, s)) >= total for s in neighbours),
+              Decimal(0), Decimal(0)),
+        Check("no peor que todo el giro en r2 ni que todo en r1",
+              total <= all_at_2 and total <= ctx.add(*_split_cost(h, d, d)),
+              Decimal(0), Decimal(0)),
+        compare_abs("derivada nula en un mínimo interior", slope if interior else Decimal(0),
+                    Decimal(0), Decimal("1E-20")),
+    )
+    return OptimalPlaneSplit(h, d, s_opt, ctx.subtract(d, s_opt), dv1, dv2, total, all_at_2,
+                             checks)
+
+
+# -- presupuesto de Δv de lanzamiento -------------------------------------------------
+
+@dataclass(frozen=True)
+class LaunchBudget:
+    orbit_velocity_m_s: Decimal
+    site_velocity_m_s: Decimal
+    azimuth_rad: Decimal
+    latitude_rad: Decimal
+    inclination_rad: Decimal
+    dv_ideal_m_s: Decimal
+    gravity_loss_m_s: Decimal
+    drag_loss_m_s: Decimal
+    steering_loss_m_s: Decimal
+    dv_total_m_s: Decimal
+    checks: tuple
+    hypotheses: tuple = (
+        "inyección horizontal en órbita circular de radio r (sin fase de transferencia)",
+        "Tierra esférica que gira con periodo sidéreo dado; lanzamiento a la latitud del sitio",
+        "las pérdidas de gravedad, arrastre y guiado son datos (estimaciones), no se calculan",
+    )
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def inclination_deg(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(ctx.multiply(self.inclination_rad, Decimal(180)), decimal_pi())
+
+
+def launch_budget(r_orbit_m: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,
+                  rotation_period_s: Decimal, latitude_rad: Decimal, azimuth_rad: Decimal,
+                  gravity_loss_m_s: Decimal = Decimal(0), drag_loss_m_s: Decimal = Decimal(0),
+                  steering_loss_m_s: Decimal = Decimal(0)) -> LaunchBudget:
+    """Δv de lanzamiento: velocidad orbital menos la del sitio (vectorial) más pérdidas dadas.
+
+    El acimut se mide desde el norte hacia el este. La inclinación
+    resultante sale de ``cos i = cos(latitud)·sin(acimut)``.
+    """
+    r = _pos(r_orbit_m, "radio de la órbita")
+    mu = _pos(mu_m3_s2, "mu")
+    rb = _pos(body_radius_m, "radio del cuerpo")
+    t = _pos(rotation_period_s, "periodo de rotación")
+    lat = _dec(latitude_rad, "latitud")
+    az = _dec(azimuth_rad, "acimut")
+    losses = [_nonneg(v, n) for v, n in ((gravity_loss_m_s, "pérdida de gravedad"),
+                                          (drag_loss_m_s, "pérdida de arrastre"),
+                                          (steering_loss_m_s, "pérdida de guiado"))]
+    ctx = make_context()
+    pi = decimal_pi()
+    half_pi = ctx.divide(pi, Decimal(2))
+    if lat < ctx.minus(half_pi) or lat > half_pi:
+        raise ControlError(ControlStatus.INVALID, "la latitud debe estar en [-90°, 90°]")
+    if r < rb:
+        raise ControlError(ControlStatus.INVALID, "el radio de la órbita es menor que el del cuerpo")
+    v_orb = circular_velocity_m_s(r, mu)
+    v_site = ctx.divide(ctx.multiply(ctx.multiply(Decimal(2), pi), ctx.multiply(rb, decimal_cos(lat))),
+                        t)
+    dv = _law_of_cosines(v_orb, v_site, ctx.subtract(half_pi, az))
+    cos_i = ctx.multiply(decimal_cos(lat), decimal_sin(az))
+    inc = acos(min(Decimal(1), max(Decimal(-1), cos_i)))
+    total = ctx.add(dv, ctx.add(losses[0], ctx.add(losses[1], losses[2])))
+    # Segundo camino: componentes norte y este del Δv.
+    east = ctx.subtract(ctx.multiply(v_orb, decimal_sin(az)), v_site)
+    north = ctx.multiply(v_orb, decimal_cos(az))
+    checks = (
+        compare_abs("Δv ideal por componentes norte/este", dv,
+                    decimal_sqrt(ctx.add(ctx.multiply(east, east), ctx.multiply(north, north))),
+                    ctx.multiply(v_orb, Decimal("1E-24"))),
+    )
+    return LaunchBudget(v_orb, v_site, az, lat, inc, dv, losses[0], losses[1], losses[2], total,
+                        checks)
