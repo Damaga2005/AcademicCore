@@ -13,7 +13,8 @@ F9 -> assessment / attempts / correction (not here)
 
 Design notes (binding):
 
-- Pure domain: stdlib + ``entities.DomainError`` + ``identity.slugify``.
+- Pure domain: stdlib + ``entities.DomainError`` + ``identity.slugify`` (and, for the
+  ``digital_circuit`` type only, ``domain.digital.ejercicios`` to validate the exercise).
   No Qt, no SQL, no network, no clock, no filesystem (see D5/arch gates).
 - ``schema_version`` is the contract version (``1``); ``content_version``
   is the bank content revision (``>= 1``). Unknown ``schema_version``
@@ -58,6 +59,7 @@ QUESTION_TYPES = (
     "short_text",
     "structured",
     "circuit",
+    "digital_circuit",          # DL-12: ejercicio digital-exercise/1 (combinacional)
 )
 
 DIFFICULTIES = ("easy", "medium", "hard", "unspecified")
@@ -228,6 +230,35 @@ def _check_provenance(v: object) -> dict:
     if ch is not None and not _HEX64_RE.match(ch):
         raise _dom("provenance content_hash must be sha256 hex")
     return dict(v)
+
+
+MAX_DIGITAL_EXERCISE_LEN = 64 * 1024
+
+
+def digital_exercise_text(spec: object) -> str:
+    """``answer_spec`` de ``digital_circuit`` → el ejercicio como texto JSON canónico."""
+    import json as _json
+
+    from academic_core.domain.digital import ejercicios as _EJ
+    if not isinstance(spec, dict) or set(spec) != {"ejercicio"}:
+        raise _dom("digital_circuit needs exactly {ejercicio}")
+    ej = spec["ejercicio"]
+    try:
+        if isinstance(ej, str):
+            if len(ej) > MAX_DIGITAL_EXERCISE_LEN:
+                raise _dom("digital_circuit: exercise text too long")
+            ej = _json.loads(ej)
+        if not isinstance(ej, dict):
+            raise _dom("digital_circuit: the exercise must be an object")
+        _EJ.cargar(ej)
+        texto = _json.dumps(ej, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    except DomainError:
+        raise
+    except (TypeError, ValueError, RecursionError) as e:   # ValidationError es ValueError
+        raise _dom(f"digital_circuit: {e}") from None
+    if len(texto) > MAX_DIGITAL_EXERCISE_LEN:
+        raise _dom("digital_circuit: exercise text too long")
+    return texto
 
 
 def _check_json_value(v: object, depth: int, where: str) -> None:
@@ -453,6 +484,12 @@ def _check_answer_spec(qtype: str, spec: object) -> dict:
                 norm.append(nq)
             out["quantities"] = norm
         return out
+    if qtype == "digital_circuit":
+        # DL-12 §15.3: el ejercicio va entero, validado, y guardado como **texto** JSON
+        # canónico (claves ordenadas): así no choca con MAX_DEPTH del banco. Se admite
+        # dado como objeto o como ese texto. Solo combinacional: el secuencial necesita
+        # simular el diseño (capa de aplicación).
+        return {"ejercicio": digital_exercise_text(spec)}
     raise _dom(f"unknown qtype: {qtype!r}")  # pragma: no cover
 
 

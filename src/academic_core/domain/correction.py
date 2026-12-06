@@ -52,6 +52,7 @@ REASONS = (
     "field_ratio", "field_set_mismatch",
     "quantity_match", "quantity_mismatch", "quantity_set_mismatch",
     "simulation_match", "simulation_mismatch", "simulation_unsupported",
+    "digital_correct", "digital_incorrect", "digital_constraint",
 )
 
 _NUM_POINTS = (Decimal("0.7"), Decimal("1.3"), Decimal("2.9"))
@@ -172,7 +173,50 @@ def correct_answer(question: object, answer: object) -> Verdict:
         if not isinstance(a["quantities"], dict):
             raise _dom("quantities must be a dict")
         return _correct_circuit(q, a["quantities"])
+    if q.qtype == "digital_circuit":
+        if not isinstance(answer, dict) or set(answer) not in ({"expression"}, {"circuit"}):
+            raise _dom("digital_circuit answer needs exactly ['expression'] or ['circuit']")
+        return _correct_digital(q, answer)
     raise _dom(f"unknown qtype: {q.qtype!r}")  # pragma: no cover
+
+
+def _correct_digital(q: QB.Question, answer: dict) -> Verdict:
+    """DL-12: ``digital-exercise/1`` (``domain/digital/ejercicios``). ``correcto`` →
+    acierto; ``incorrecto`` → fallo; ``incumple`` → fallo por restricción; ``ilegible`` y
+    ``sin_verificar`` → ``needs_review`` (sin veredicto: falla cerrado)."""
+    import json
+
+    from academic_core.domain.digital import ejercicios as EJ
+    ej = EJ.cargar(json.loads(q.answer_spec["ejercicio"]))
+    if "expression" in answer:
+        if not isinstance(answer["expression"], str):
+            raise _dom("expression must be a string")
+        if ej.entrega != "expresion":
+            raise _dom("this digital exercise is answered with a circuit")
+        c = EJ.corregir_expresion(ej, answer["expression"])
+        norm = answer["expression"].strip()
+    else:
+        circ = answer["circuit"]
+        if ej.entrega != "circuito":
+            raise _dom("this digital exercise is answered with an expression")
+        if not isinstance(circ, dict) or set(circ) - {"elements", "wires"} \
+                or not isinstance(circ.get("elements"), dict) \
+                or not isinstance(circ.get("wires"), list):
+            c = EJ.ilegible(ej, "el circuito es {elements: {...}, wires: [...]}")
+        else:
+            try:
+                c = EJ.corregir_circuito(ej, circ["elements"],
+                                         [tuple(w) for w in circ["wires"]])
+            except (KeyError, TypeError, ValueError, AttributeError) as e:
+                c = EJ.ilegible(ej, f"el circuito no se puede leer ({type(e).__name__})")
+        norm = c.digest
+    if c.veredicto == "correcto":
+        return Verdict(q.question_id, q.qtype, True, Decimal(1), "digital_correct", norm)
+    if c.veredicto == "incorrecto":
+        return Verdict(q.question_id, q.qtype, False, Decimal(0), "digital_incorrect", norm)
+    if c.veredicto == "incumple":
+        return Verdict(q.question_id, q.qtype, False, Decimal(0), "digital_constraint", norm)
+    return Verdict(q.question_id, q.qtype, None, None, "needs_review", norm)
 
 
 def _unit_of(symbol: str, what: str):
