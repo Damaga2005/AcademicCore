@@ -6,66 +6,68 @@ Alcance según `DIGITAL_DESIGN_LAB.md` §19: «Proyectos, versionado, autoguarda
 pregunta "circuito digital", corrector por equivalencia, generador sembrado, enlace con
 maestría». El detalle está en §15.1–§15.4.
 
-**Estado: hecha en parte.** El corrector, el generador, la evidencia de maestría y los
-proyectos con versiones están implementados y probados en local, y la CI local (trabajo de Linux de `digital.yml`
-en Docker) termina con código 0. La CI de GitHub no arranca por la facturación de la cuenta
-(como en DL-10). Lo que no
-está hecho o está a medias se lista en §2 y §4, sin rebajar su estado.
+**Estado: implementada en todo el alcance de §15.1–§15.4 y probada en local en Linux.**
+Cada elemento tiene implementación y pruebas (§2). Eso **no** demuestra que sea correcta
+en general (§4). La CI de GitHub no se ha ejecutado (facturación de la cuenta). Tampoco
+hay pruebas en Windows ni en macOS.
 
-## 1. Comprobaciones (local, Linux, Python 3.13; sin CI)
+## 1. Comprobaciones (local, Linux, Python 3.13)
 
 | Orden | Resultado |
 |---|---|
-| `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -q -o addopts="" -p no:cacheprovider tests/test_dl12_*.py` | **157 passed** (12 s) |
-| La misma orden con `test_dl0_validacion_oficial_mit6004.py`, `test_dl_pipeline_lista.py`, `test_persistence.py`, `test_circuits_ci15_persistencia.py` y `test_circuits_ci15_migracion_backup.py` (migración 033) | **532 passed, 2 xfailed** (53 s) |
-| Suites de UI: `test_dl12_ui_ejercicios.py`, `test_dl10_ui_intercambio.py`, `test_ux_engineering.py`, `test_product_navigation.py`, `test_ui.py`, `test_ux_shell.py`, `test_single_primary.py` | 117 passed, **1 failed**: `test_digital_logic_circuit_selector_lives_in_configuration`, que **ya fallaba antes** de DL-12 (comprobado en `ac68b6f`) porque esperaba solo las pestañas de DL-6. Corregida la lista en `7d77bb8`; pasa |
-| CI local (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt --commit 7d77bb8`): el trabajo de Linux de `digital.yml` en `ubuntu:24.04` limpio (mismas diferencias declaradas que en `DIGITAL_DL10_MATRIX.md`) | **código 0; 3694 passed, 0 skipped, 10 xfailed** en 3085 s |
-| Validación oficial (regla 11): `tests/test_dl12_validacion_oficial.py` | 32 casos de MIT 6.004 (2009 y 2017): 32 coinciden, 0 discrepan, 0 sin soporte (catálogo en `DIGITAL_VALIDACION_OFICIAL.md` §3) |
-| Mutaciones del corrector (a mano, 8) | 7 detectadas; la 8.ª («mínima» comparando solo literales) es **equivalente** en 3 variables: la búsqueda exhaustiva de las 256 funciones (con sus indiferentes) no encuentra ninguna con dos mínimos en literales y distinto número de términos. En 4 variables no se ha demostrado (§4) |
-| Mutaciones del servicio de proyectos (`digital_proyectos.py`, 15, con un script de un solo uso fuera del repositorio) | 15 detectadas. La única que sobrevivió en la primera pasada (renombrar sobre un nombre borrado que aún tiene historial) destapó un hueco de prueba, ya cubierto con `test_renombrar_sobre_un_borrado_con_historial_no_mezcla` |
+| `QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider tests/test_dl12_*.py tests/test_architecture.py` (antes del último corte) | 245 passed: corrector 59, generador y maestría 36, validación oficial combinacional 35, contenidos 27, secuencial 22, proyectos 21, UI 13, adaptativo 6, banco 6, validación oficial secuencial 6, arquitectura 14. El último corte añadió 3 pruebas (comparación secuencial ×2 y buses) más los cambios en las de UI; esas pasan en la orden de la fila siguiente |
+| La misma orden con `test_dl12_proyectos.py`, `test_dl12_secuencial.py` y `test_dl12_ui_ejercicios.py` tras el último corte | pasa (código 0) |
+| Núcleo tocado (banco D6, corrector F9, práctica, migraciones): `tests/test_d6_question_bank.py`, `test_f9_*.py`, `test_f11_adaptive.py`, `test_f12_tutor.py`, `test_practice_service.py`, `test_ux_practice.py`, `test_migration.py`, `test_persistence.py`, `test_circuits_ci15_*` y `test_circuits_ci6_enlaces_bd.py`, junto con las de DL-12 | 462 passed en la primera tanda; `test_migration.py` pasa tras corregir la cuenta de migraciones (§3) |
+| Suite completa del repositorio (`pytest -n 4 tests`) sobre `71e35bb` | ver el informe final de la sesión (se ejecuta al cerrar) |
+| CI local (`tools/ci_local.py`, trabajo de Linux de `digital.yml` en Docker) | la última vez, sobre `7d77bb8`: código 0; 3694 passed, 0 skipped, 10 xfailed. **No se ha repetido** con los cortes posteriores |
+| Validación oficial combinacional (regla 11): `tests/test_dl12_validacion_oficial.py` | 32 casos de MIT 6.004: 32 coinciden, 0 discrepan, 0 sin soporte |
+| Validación oficial secuencial (regla 11): `tests/test_dl12_validacion_oficial_seq.py` | 4 en alcance (MIT 6.004 T07-P2C; Harris & Harris 3.23, 3.25 y 3.27): 4 coinciden, 0 discrepan, 0 sin soporte. Hay 1 excluido: HH2E-3-29, cuya solución se contradice a sí misma. Catálogo: `DIGITAL_VALIDACION_OFICIAL.md` |
+| Mutación manual (scripts de un solo uso fuera del repositorio) | Servicio de proyectos: 15/15. Corrector secuencial: 12/12. Contenidos: 17/17. Diferencias en el lienzo: 7/7. Comparación secuencial: 5/5. Corrector F9 `digital_circuit`: 13/15; las 2 restantes son equivalentes en el veredicto (los guardas de forma del circuito repiten lo que ya cubre el `except`, y solo cambia el texto del motivo). Validador del banco: 5/6; la restante es equivalente, porque `cargar` ya rechaza lo que no es un objeto |
+| Búsqueda de empates de «mínima» en 4 variables: `python tests/herramientas/empates_minima_4v.py` | Sin indiferentes, 0 de 65 534 funciones. Con indiferentes, 1920 de los 3^16 pares. La mutación «mínima comparando solo literales» **no** es equivalente en 4 variables: la detecta `test_minima_exige_tambien_los_terminos_con_indiferentes` |
 
 ## 2. Matriz: alcance → implementación → pruebas → estado
 
-| § | Elemento del alcance | Implementación | Pruebas / evidencia | Estado |
+| § | Elemento | Implementación | Pruebas / evidencia | Estado |
 |---|---|---|---|---|
-| 15.1 | Diseños guardados en proyectos | `infrastructure/digital_store.py`, migración `033_digital_projects.sql`, `application/digital_proyectos.py` | `test_dl12_proyectos.py` | hecho. **Desviación**: tablas propias (`digital_projects`…), no `engineering_projects`, para no cambiar lo que lista y borra Circuitos (otra Lab) |
-| 15.1 | Versionado ligero con nota | `guarda`, `anota`, `versiones`; sha256 por versión, comprobado al abrir | `test_guardar_versiona_solo_si_cambia`, `test_version_alterada_falla_cerrado`, `test_restaurar_no_reescribe_el_historial` | hecho |
-| 15.1 | Autoguardado y recuperación tras cierre | `autoguarda` (estado actual siempre; versión con intervalo y poda); temporizador de 60 s en la pestaña | `test_autoguardado_intervalo_y_limite`, `test_marca_de_tiempo_rota_o_futura_no_bloquea`, `test_recuperacion_tras_cierre_desde_otra_instancia` | hecho para el almacén. No se ha probado matando el proceso de verdad; la prueba abre el fichero con otra instancia |
-| 15.1 | Borrar y recuperar | `borra` («antes de borrar»), `recupera` (nunca pisa) | `test_borrar_y_recuperar` | hecho |
-| 15.1 | Duplicar, renombrar, mover | `duplica`, `renombra`, `mueve`, `renombra_proyecto` | `test_duplicar_renombrar_mover`, `test_renombrar_sobre_un_borrado_con_historial_no_mezcla`, `test_renombrar_y_borrar_proyecto`, `test_transaccion_atomica` | hecho |
-| 15.1 | Comparar dos versiones | `compara`/`compara_disenos`: diferencia estructural y equivalencia por tabla completa (≤ 16 entradas) con la primera fila distinta; `sin_verificar` si no se decide | `test_comparacion_estructural`, `test_equivalencia_frente_al_oraculo` (oráculo puerta a puerta escrito en la prueba; dos caminos de construcción; mutantes), `test_equivalencia_sin_verificar` | **parcial**: la diferencia es textual, no visual en el lienzo; los secuenciales y los buses no se comparan funcionalmente |
-| 15.1 | El proyecto contiene expresiones, bancos de pruebas, FSM, informes y calculadoras | — | — | **no hecho**: solo diseños y su ejercicio asociado |
-| 15.2 | Enlace con asignaturas y temas | `crea_proyecto(subject_id, topic_id)`, `enlaza` | `test_proyecto_enlazado_y_validado` | **parcial**: se valida la forma del id (`domain.identity`), no que la asignatura o el tema existan |
-| 15.2 | Abrir ejercicios del banco en el laboratorio | pestaña «Ejercicios y proyectos»: `abrir_ejercicio` (JSON `digital-exercise/1` pegado o desde un fichero); `asocia_ejercicio` | `test_ejercicio_del_banco`, `test_ejercicio_asociado_se_reabre` | **parcial**: no está conectado al banco de preguntas general (qbank); el ejercicio llega como fichero |
-| 15.2 | Correlación con la maestría | `DigitalExercisesService.evidencia` → `MasteryService.apply_evidence`; conceptos en `domain/digital/conceptos.py`; política de pistas de Circuitos | `test_evidencia_llega_a_la_maestria`, `test_veredicto_de_la_evidencia`, `test_la_pestana_esta_en_el_panel_y_mueve_la_maestria` | hecho (alumno local `"alumno"`, como Circuitos) |
-| 15.3 | Tipo de pregunta «circuito digital» | esquema `digital-exercise/1` (`domain/digital/ejercicios.py`) | `test_dl12_corrector.py` | **parcial**: no está dado de alta como tipo del motor de evaluación general |
-| 15.3 | Equivalencia con la solución | `corregir_circuito`, `corregir_expresion` | oráculo de circuitos aleatorios en `test_dl12_corrector.py`; 32 casos oficiales | hecho (combinacional, ≤ 10 variables) |
-| 15.3 | Restricciones: máximo de puertas, solo NAND, fan-in, sin bucles | `Restricciones` (`tipos`, `max_puertas`, `max_fan_in`, `max_niveles`, `forma`) | pruebas de cada restricción en `test_dl12_corrector.py`; los bucles dan «ilegible» por el DRC | hecho |
-| 15.3 | Veredicto + contraejemplo + pistas | `Correccion` (contraejemplo = fila mínima distinta; 3 niveles de pista) | `test_dl12_corrector.py`, `test_generar_y_corregir_expresion_con_pistas` | hecho |
-| 15.4 | Generador sembrado y reproducible | `domain/digital/generador.py` | `test_reproducible_y_sensible_a_la_semilla`, valor congelado `test_semilla_fija_da_el_mismo_ejercicio_en_cualquier_maquina` | hecho para 5 plantillas combinacionales |
-| 15.4 | Dificultad ajustable | niveles 1–3 | `test_generado_es_valido_y_su_solucion_es_la_funcion` | hecho (fija, no adaptativa) |
-| 15.4 | Solución paso a paso | pasos de Quine-McCluskey o de la síntesis | la solución pasa por el corrector al generar (falla cerrado); mínimo de 3 variables frente a búsqueda exhaustiva | hecho |
-| 15.4 | Contador módulo M, FSM | — | — | **no hecho** (el corrector es combinacional) |
-| — | UI | `ui/digital_ejercicios_view.py`, pestaña «Ejercicios y proyectos» en `logic_analyzer.py` | `test_dl12_ui_ejercicios.py` (offscreen, sin diálogos de fichero) | hecho; los diálogos no se prueban |
+| 15.1 | Diseños guardados en proyectos | `infrastructure/digital_store.py`, migración 033, `application/digital_proyectos.py` | `test_dl12_proyectos.py` | hecho. Tablas propias, no `engineering_projects`, para no cambiar la Lab de Circuitos |
+| 15.1 | Versionado ligero con nota | `guarda`, `anota`, `versiones`; sha256 comprobado al abrir | `test_guardar_versiona_solo_si_cambia`, `test_version_alterada_falla_cerrado`, `test_restaurar_no_reescribe_el_historial` | hecho |
+| 15.1 | Autoguardado y recuperación tras un cierre inesperado | `autoguarda`; temporizador de 60 s en la pestaña; transacciones `BEGIN IMMEDIATE` | `test_autoguardado_intervalo_y_limite`, `test_recuperacion_tras_cierre_desde_otra_instancia`, `test_recuperacion_tras_matar_el_proceso_a_mitad` (SIGKILL real a un proceso escritor en 8 instantes al azar; después, `integrity_check`, el sha256 de cada versión y el diseño recuperado) | hecho. Los instantes son una muestra, no todos |
+| 15.1 | Borrar y recuperar; duplicar, renombrar, mover | `borra`, `recupera`, `duplica`, `renombra`, `mueve`, `renombra_proyecto` | `test_borrar_y_recuperar`, `test_duplicar_renombrar_mover`, `test_renombrar_sobre_un_borrado_con_historial_no_mezcla`, `test_transaccion_atomica` | hecho |
+| 15.1 | Comparar dos versiones | `compara_disenos`: diferencia estructural. Para la función: tabla completa en combinacional (buses por bits) o FSM desde el estado inicial en secuencial (`fsm_de_esquema` + `fsm.distinguir`, con la secuencia más corta como contraejemplo). Da `sin_verificar` si no se puede decidir | `test_comparacion_estructural`, `test_equivalencia_frente_al_oraculo`, `test_equivalencia_con_buses`, `test_comparar_disenos_secuenciales_frente_al_oraculo` (oráculo de ecuaciones características hasta 6 pasos; 10 equivalentes y 45 distintos por plantilla), `test_comparar_secuencial_sin_verificar_cuando_no_se_decide` | hecho. Si un diseño es secuencial y el otro no, el resultado es `sin_verificar` |
+| 15.1 | Diferencia visual en el lienzo | «Diferencias en el lienzo»: abre el diseño en el editor y marca con `canvas.resaltar` lo añadido o cambiado y los destinos de los cables nuevos. Del lado de la versión marca lo quitado o cambiado | `test_diferencias_en_el_lienzo_del_panel` (con el panel real: elementos nuevos, movidos y recableados; los dos lados; sin cambios) | hecho. Lo quitado solo se ve abriendo la versión: el estado actual no lo tiene |
+| 15.1 | El proyecto contiene expresiones, bancos de pruebas, FSM, informes y calculadoras | Migración 035 (`digital_project_items`). `guarda_contenido` valida cada tipo con el formato de su pestaña (parser booleano, `testbench.leer_csv`, `Diagrama.desde_json`, `digital_informe.FORMATOS`, `digital_calc`) y lo guarda con sha256, que se comprueba al abrir. `prueba` (banco sobre un diseño, F8-Q), `recalcula`, `guarda_informe`. En la pestaña: «Otros contenidos»; una FSM se abre en «Secuencial» | `test_dl12_contenidos.py` (27: cada tipo de ida y vuelta, 21 entradas inválidas, contenido alterado, banco contra una tabla escrita a mano, calculadora sobre el circuito, arrastre al renombrar y borrar), `test_otros_contenidos_desde_la_pestana` | hecho. **Límite**: los contenidos no tienen historial de versiones (solo lo tienen los diseños). Las calculadoras se guardan como entrada y se recalculan, sin guardar el resultado |
+| 15.2 | Enlace con asignaturas y temas | `crea_proyecto`, `enlaza`; con el repositorio académico, la asignatura tiene que existir y el tema tiene que ser suyo | `test_proyecto_enlazado_y_validado`, `test_enlace_con_asignatura_y_tema_existentes` | hecho |
+| 15.2 | Abrir ejercicios del banco en el laboratorio | En la pestaña: `abrir_ejercicio`, «Siguiente nuevo», «Siguiente según mis resultados». En el banco general: tipo `digital_circuit` (fila 15.3) | `test_ejercicio_del_banco`, `test_siguiente_nuevo_y_adaptado_guardan_intentos`, `test_dl12_banco.py` | hecho |
+| 15.2 | Correlación con la maestría | evidencia F9 → `MasteryService.apply_evidence`; conceptos `c:00001`–`c:00007` (incluidos contador y detector) | `test_evidencia_llega_a_la_maestria`, `test_la_pestana_esta_en_el_panel_y_mueve_la_maestria`, `test_servicio_y_maestria` | hecho |
+| 15.3 | Tipo de pregunta «circuito digital» en el motor de evaluación general | `digital_circuit` en `domain/question_bank.py`: el ejercicio va como texto JSON canónico, para no chocar con `MAX_DEPTH`. Corrector F9 `_correct_digital`: `digital_correct`/`digital_incorrect`/`digital_constraint`; lo ilegible da `needs_review`. Formulario de práctica (expresión o JSON del diseño) | `test_dl12_banco.py` (validación, veredictos, ilegibles, formulario, intento de práctica de extremo a extremo) | hecho para ejercicios **combinacionales**. Los secuenciales no entran en el banco: corregirlos exige simular, y el dominio no puede (capas). Se corrigen en el laboratorio |
+| 15.3 | Equivalencia con la solución; restricciones; veredicto, contraejemplo y pistas | `domain/digital/ejercicios.py`; secuencial en `application/digital_ejercicios_seq.py` | `test_dl12_corrector.py`, `test_dl12_secuencial.py`; 32 + 4 casos oficiales | hecho (combinacional ≤ 10 variables; secuencial ≤ 10 bits entre biestables y entradas) |
+| 15.4 | Generador sembrado y reproducible; dificultad 1–3; solución paso a paso | `domain/digital/generador.py` (5 plantillas combinacionales); `digital_ejercicios_seq.generar` (contador y detector). La solución pasa por el corrector antes de entregarse | `test_dl12_generador_maestria.py`, `test_solucion_generada_correcta_segun_el_oraculo`, `test_generador_no_entrega_si_el_corrector_rechaza` | hecho |
+| 15.4 | Contador módulo M, FSM | plantillas `contador` y `detector` | `test_dl12_secuencial.py` (oráculo propio + mutantes), validación oficial secuencial | hecho |
+| 15.4 | No repetir lo ya entregado | migración 034; `siguiente` busca, entre las semillas `base:k`, un ejercicio de contenido nuevo (`contenido_de`, sin id ni solución) y, si no queda ninguno, falla cerrado con «no quedan» | `test_no_repite_contenido_y_se_agota_sin_repetir`, `test_misma_funcion_con_otra_semilla_es_el_mismo_ejercicio` | hecho. El nivel 1 del detector tiene solo 2 ejercicios distintos y el del contador 3: se agotan enseguida, y está probado que se agotan sin repetir |
+| 15.4 | Dificultad adaptativa | `domain/digital/adaptativo.recomienda` (regla determinista: repasa el último fallo, si no, la plantilla menos practicada; sube o baja de nivel tras dos aciertos o dos fallos). Con una pista ≥ 2, un acierto no cuenta como éxito | `test_regla_frente_al_oraculo_exhaustivo` (los 219 661 historiales de hasta 3 intentos con 2 plantillas), `test_intentos_y_siguiente_adaptado` | hecho. La regla es una decisión de diseño, no está validada con alumnos |
+| — | UI | `ui/digital_ejercicios_view.py`; pestaña en `logic_analyzer.py` | `test_dl12_ui_ejercicios.py` (offscreen) | hecho. Los diálogos de fichero no se prueban |
+| — | Capas | el oráculo externo pasa a `application/digital_externos.py`; la UI construye los servicios con las fábricas de aplicación | `tests/test_architecture.py` | hecho |
 
 ## 3. Defectos encontrados
 
-- Corrector: `niveles` contaba puertas muertas. Ahora solo cuentan los caminos que llegan a una salida.
-- Servicio de ejercicios: un JSON del editor sin el campo `mode` lanzaba `KeyError`. Ahora da «ilegible».
-- Evidencia F9: faltaba `items`, así que la maestría no recibía nada. Corregido; hay una prueba de extremo a extremo.
-- Proyectos: renombrar sobre un nombre borrado que aún tenía historial mezclaba los dos historiales. La comprobación existía, pero ninguna prueba la ejercitaba; ahora tiene su regresión.
+- Corrector: `niveles` contaba puertas muertas. Corregido.
+- Servicio de ejercicios: un JSON sin `mode` lanzaba `KeyError`. Ahora da «ilegible».
+- Evidencia F9: faltaba `items`. Corregido, con prueba de extremo a extremo.
+- Proyectos: renombrar sobre un nombre borrado mezclaba historiales. Hay regresión.
+- Corrector secuencial: un bucle combinacional daba `DomainError` sin capturar. Ahora da «ilegible». La comparación secuencial lo trata igual y da `sin_verificar`.
+- La afirmación previa «la mínima solo en literales es equivalente» era falsa en 4 variables con indiferentes. Hay regresión.
+- Capas (`test_architecture.py`): la UI importaba la infraestructura (DL-12) y el dominio lanzaba procesos (`externos.py`, DL-10). Las dos cosas están corregidas.
+- `test_single_primary.py` tenía una lista de pestañas vieja, que ya fallaba antes de DL-12. Corregida.
+- `test_migration.py` fijaba 32 migraciones: 033 y 034 de DL-12 lo rompían sin que se viera, porque `digital.yml` no lo ejecuta. La cuenta está actualizada a 35.
+- DL-8b (misma Lab): «Nueva» en «Secuencial» dejaba escapar un `ValidationError` cuando el diagrama estaba vacío. Ahora lo muestra en el diagnóstico (`test_nueva_sin_estados_no_lanza_y_lo_dice`).
+- Matriz anterior: decía que los buses no se comparaban. Sí se comparaban, por bits; ahora hay una prueba que lo fija.
 
 ## 4. Lo que NO está demostrado
 
-- Corrección general del corrector o del generador: los 32 casos oficiales y los oráculos validan solo lo que ejercitan (reglas 1–2).
-- Que la mutación «mínima solo en literales» sea inocua en 4 variables. Solo está comprobado que es equivalente en 3.
-- Que la recuperación funcione tras matar el proceso a mitad de una escritura. SQLite con WAL y transacciones lo hace verosímil, pero no se ha provocado.
-- Equivalencia de diseños secuenciales o con buses en `compara`: da «sin verificar», nunca «equivalentes».
-- «No repetir lo ya entregado» y la dificultad adaptativa: no hay almacén de entregas digitales.
+- La corrección general del corrector, del generador, de la comparación o de la regla adaptativa. Los 36 casos oficiales validan esos 36 ejercicios. Los oráculos están acotados: 6 pasos en secuencial, 3 intentos en la regla adaptativa, ≤ 16 entradas en la tabla.
+- La recuperación tras matar el proceso en **cualquier** instante: solo se han probado 8 instantes al azar por ejecución.
+- La equivalencia de un diseño secuencial con uno combinacional, de diseños con latches o con varios relojes, y de diseños de más de 10 bits: dan `sin_verificar`.
+- Ejercicios secuenciales dentro del banco de preguntas general: no se admiten (motivo en §2, fila 15.3).
+- El efecto pedagógico de la regla adaptativa: no se ha medido con alumnos.
 - Windows y macOS: sin máquina ni CI.
-- CI de GitHub: no se ha ejecutado (facturación). Solo hay CI local de Linux.
-
-## 5. CI
-
-La CI de GitHub no arranca (facturación de la cuenta). La «CI local» de §1 reproduce el
-trabajo de Linux, no la plataforma de GitHub, y no cubre Windows ni macOS.
+- CI de GitHub: no se ha ejecutado (facturación). La CI local no se ha repetido después de `7d77bb8`.
