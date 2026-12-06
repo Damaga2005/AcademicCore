@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-06 - Diseño Digital, DL-12 (ejercicios y persistencia), hecha en parte
+
+- Corrector «circuito digital» (`domain/digital/ejercicios.py`, esquema `digital-exercise/1`). Corrige circuitos del editor o expresiones. Veredictos: correcto, incorrecto, incumple, ilegible y sin verificar. Da el contraejemplo de la fila mínima y tres niveles de pista. Restricciones: tipos de puerta, máximo de puertas, fan-in, niveles y forma (SOP/POS, mínima según el mínimo certificado de Quine-McCluskey). Validación oficial: 32 casos de MIT 6.004, los 32 coinciden. Además, oráculos independientes en las pruebas; de 8 mutaciones se detectan 7, y la 8.ª es equivalente en 3 variables.
+- Generador sembrado y reproducible (`domain/digital/generador.py`): 5 plantillas combinacionales, 3 niveles y solución paso a paso. Cada ejercicio pasa por el corrector antes de entregarse (falla cerrado).
+- Evidencia de maestría: `DigitalExercisesService.evidencia` produce una `AttemptEvidence` de F9 y aplica la política de pistas de Circuitos. Los conceptos y temas propios están en `domain/digital/conceptos.py`.
+- Proyectos digitales: migración 033 con tablas propias, sin cambios en los proyectos de Circuitos. Incluye historial de versiones con nota y sha256 (una versión alterada no se abre), autoguardado con intervalo y poda, borrar/recuperar, duplicar/renombrar/mover, enlace a asignatura y tema, ejercicio asociado y comparación estructural más funcional (por tabla completa; «sin verificar» si no se puede decidir). De 15 mutaciones se detectan las 15.
+- Pestaña «Ejercicios y proyectos» en el laboratorio digital.
+- Pendiente (ver `docs/labs/DIGITAL_DL12_MATRIX.md`): ejercicios secuenciales, alta en el banco de preguntas general, diferencia visual, dificultad adaptativa y CI.
+
 ## 2026-12-05 - Diseño Digital, DL-10 (quinta vuelta): tres biestables y carreras con retardo
 
 - X pesimista medida: con el modelo de conjuntos corregido, ninguna X del editor cae donde el modelo admite un solo valor. Es 0 con dos biestables (exhaustivo) y 0 con tres biestables a uno y dos pasos (salida 0, 1316 s y 5263 s). Al medirlo apareció un defecto del modelo de referencia, ya corregido. El cierre de una cadena de latches no veía la carrera del latch alimentado por otro latch en carrera; ahora se itera hasta un punto fijo. Tiene una regresión que falla con el modelo anterior. La enumeración de tres biestables admite un registro JSONL para reanudarse.

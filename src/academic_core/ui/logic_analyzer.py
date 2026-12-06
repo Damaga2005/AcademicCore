@@ -270,6 +270,16 @@ class LogicAnalyzerPanel(QWidget):
         self.intercambio = DigitalIntercambioView(diseno=lambda: self.editor.canvas.design)
         self.intercambio.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.intercambio, "Importar / Exportar")
+        from academic_core.infrastructure.digital_store import DigitalProjectsRepository
+        from academic_core.ui.digital_ejercicios_view import DigitalEjerciciosView
+        db = getattr(app, "db", None)
+        mastery = getattr(app, "mastery", None)
+        self.ejercicios = DigitalEjerciciosView(
+            diseno=lambda: self.editor.canvas.design,
+            repo=DigitalProjectsRepository(db) if db is not None else None,
+            maestria=self._maestria_digital if mastery is not None else None)
+        self.ejercicios.abrir_en_editor.connect(self._abrir_sintesis)
+        self.tabs.addTab(self.ejercicios, "Ejercicios y proyectos")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture
@@ -308,6 +318,17 @@ class LogicAnalyzerPanel(QWidget):
         c.flush_drc()                     # valores en vivo ya, sin esperar al DRC aplazado
         c.resaltar(ids)
         self.tabs.setCurrentWidget(self.editor)
+
+    def _maestria_digital(self, evidencia) -> dict:
+        """DL-12: aplica la evidencia de un ejercicio digital; la primera vez da de alta la
+        asignatura, los temas y los conceptos del laboratorio (idempotente)."""
+        if not getattr(self, "_conceptos_digitales", False):
+            from academic_core.application.digital_ejercicios import (
+                DigitalExercisesService,
+            )
+            DigitalExercisesService().registra_conceptos(self.app.academic, self.app.personal)
+            self._conceptos_digitales = True
+        return self.app.mastery.apply_evidence(evidencia)
 
     def _abrir_sintesis(self, design) -> None:
         """La red sintetizada (DL-2) pasa al editor de circuito, que queda visible."""

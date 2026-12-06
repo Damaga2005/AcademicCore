@@ -372,3 +372,17 @@ def test_renombrar_sobre_un_borrado_con_historial_no_mezcla(svc):
         svc.renombra("P", "nuevo", "viejo")
     assert [v.version for v in svc.versiones("P", "viejo")] == [2, 1]
     assert svc.recupera("P", "viejo").to_json() == _diseno("A").to_json()
+
+
+def test_recuperacion_tras_cierre_desde_otra_instancia(tmp_path):
+    """Cierre inesperado: lo autoguardado lo lee una instancia nueva sobre el mismo fichero
+    (otra conexión, ningún estado en memoria compartido)."""
+    ruta = tmp_path / "x.db"
+    a = DigitalProjectsService(DigitalProjectsRepository(Database(ruta)))
+    a.crea_proyecto("P")
+    a.autoguarda("P", "d", _diseno(), ahora=T0)
+    a.autoguarda("P", "d", _diseno("A + B"), ahora=T0 + timedelta(seconds=5))  # sin versión
+    del a
+    b = DigitalProjectsService(DigitalProjectsRepository(Database(ruta)))
+    assert b.abre("P", "d").to_json() == _diseno("A + B").to_json()
+    assert [v.version for v in b.versiones("P", "d")] == [1]

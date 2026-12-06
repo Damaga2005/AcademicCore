@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: MIT
+"""DL-12: pestaña «Ejercicios y proyectos» (offscreen).
+
+Lo que se comprueba: generar es reproducible y muestra el enunciado; una expresión se
+corrige con veredicto, contraejemplo y pistas una a una; la solución de circuito llega al
+editor y, corregida desde el editor, es «correcto»; un ejercicio del banco inválido no se
+abre; guardar crea versiones con nota y el autoguardado escribe; abrir, restaurar, comparar,
+borrar, recuperar, duplicar, renombrar y mover desde la vista; el ejercicio asociado se
+reabre con el diseño; la pestaña está en el panel y una corrección cambia la maestría del
+alumno local. No se prueban los diálogos de fichero.
+"""
+
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+
+import pytest
+from test_dl12_validacion_oficial import dibujar
+
+from academic_core.application.digital_design import DigitalDesign
+from academic_core.domain.digital import conceptos as CO
+from academic_core.infrastructure.database import Database
+from academic_core.infrastructure.digital_store import DigitalProjectsRepository
+from academic_core.ui.digital_ejercicios_view import ALUMNO, DigitalEjerciciosView
+
+
+@pytest.fixture
+def vista(qtbot, tmp_path):
+    estado = {"d": dibujar("A*B + C", list("ABC"))}
+    ev = []
+    v = DigitalEjerciciosView(diseno=lambda: estado["d"],
+                              repo=DigitalProjectsRepository(Database(tmp_path / "d.db")),
+                              maestria=ev.append)
+    qtbot.addWidget(v)
+    v.estado_editor, v.evidencias, v.recibidos = estado, ev, []
+    v.abrir_en_editor.connect(v.recibidos.append)
+    return v
+
+
+def test_generar_y_corregir_expresion_con_pistas(vista):
+    c = vista.generar("reducir_sop", 1, 7)
+    assert c == vista.generar("reducir_sop", 1, 7)
+    assert vista.enunciado.text() == c["enunciado"] and vista.respuesta.isEnabled()
+    r = vista.corregir("A")
+    assert r["veredicto"] == "incorrecto" and "Contraejemplo" in vista.resultado.toPlainText()
+    assert vista.evidencias[-1].items[0].is_correct is False
+    p1 = vista.pista()
+    p2 = vista.pista()
+    assert p1 == r["pistas"][0] and p2 == r["pistas"][1] and vista.nivel_pista == 2
+    r = vista.corregir(c["solucion"]["expresion"])
+    assert r["veredicto"] == "correcto"
+    # con la pista 2 ya vista, el acierto no cuenta (política de pistas)
+    assert vista.evidencias[-1].items[0].is_correct is None
+
+
+def test_ilegible_no_registra_y_semilla_de_texto(vista):
+    vista.semilla.setText("examen")
+    vista.plantilla.setCurrentIndex(vista.plantilla.findData("reducir_pos"))
+    c = vista.generar()
+    assert c["id"] == "gen:reducir_pos:1:examen"
+    n = len(vista.evidencias)
+    assert vista.corregir("A +")["veredicto"] == "ilegible"
+    assert len(vista.evidencias) == n
+
+
+def test_solucion_de_circuito_al_editor_y_corregida(vista):
+    vista.generar("solo_nand", 1, 3)
+    assert not vista.respuesta.isEnabled()
+    d = vista.ver_solucion()
+    assert vista.recibidos == [d] and vista.nivel_pista == 3
+    vista.estado_editor["d"] = d
+    assert vista.corregir()["veredicto"] == "correcto"
+    assert vista.evidencias[-1].items[0].is_correct is None     # solución vista
+
+
+def test_ejercicio_del_banco(vista):
+    assert vista.abrir_ejercicio("{roto") is None and vista.enunciado.text().startswith("✘")
+    assert vista.abrir_ejercicio("[1, 2]") is None
+    assert vista.abrir_ejercicio(json.dumps({"esquema": "otro"})) is None
+    ej = {"esquema": "digital-exercise/1", "id": "banco-1", "enunciado": "Haz A·B + C",
+          "variables": ["A", "B", "C"], "salidas": [{"nombre": "F", "expresion": "A*B + C"}],
+          "restricciones": {"max_puertas": 2}}
+    assert vista.abrir_ejercicio(json.dumps(ej)) == ej
+    assert not vista.btn_solucion.isEnabled()
+    assert vista.corregir()["veredicto"] == "correcto"
+    vista.estado_editor["d"] = dibujar("A*B + C*1", list("ABC"))
+    r = vista.corregir()
+    assert r["veredicto"] in ("incumple", "ilegible")
+
+
+def test_proyecto_versiones_y_comparacion(vista):
+    assert vista.nuevo_proyecto("P") and vista.proyecto.currentText() == "P"
+    assert not vista.nuevo_proyecto("P") and vista.estado.text().startswith("✘")
+    assert vista.guardar("d", "primera") == 1
+    assert vista.guardar("d", "") is None              # sin cambios
+    vista.estado_editor["d"] = dibujar("A + B*C", list("ABC"))
+    assert vista.autoguardar() == 2
+    assert vista.versiones.count() == 2
+    c = vista.comparar(1)
+    assert c.funcional == "distintos" and "distintas" in vista.comparacion.toPlainText()
+    vista.estado_editor["d"] = dibujar("C + A*B", list("ABC"))
+    vista.guardar()
+    c = vista.comparar(1)
+    assert c.funcional == "equivalentes"
+    assert vista.restaurar(2) == 4 and vista.recibidos
+    d = vista.abrir_version(1)
+    assert isinstance(d, DigitalDesign) and vista.recibidos[-1] is d
+    assert vista.abrir("d") is not None
+
+
+def test_borrar_recuperar_duplicar_renombrar_mover(vista):
+    vista.nuevo_proyecto("P")
+    vista.nuevo_proyecto("Q")
+    vista.refrescar("P")
+    vista.guardar("d", "")
+    assert vista.duplicar("d2")
+    assert vista.renombrar("e") and vista.nombre.text() == "e"
+    assert vista.borrar()
+    textos = [vista.disenos.item(i).text() for i in range(vista.disenos.count())]
+    assert "e (borrado)" in textos
+    assert vista.recuperar("e")
+    vista.nombre.setText("d2")
+    assert vista.mover("Q")
+    assert vista.proy.disenos("Q") == ["d2"]
+    assert not vista.mover("NO") and vista.estado.text().startswith("✘")
+
+
+def test_ejercicio_asociado_se_reabre(vista):
+    vista.nuevo_proyecto("P")
+    c = vista.generar("implementar", 1, 2)
+    vista.guardar("sol", "")
+    assert vista.asociar()
+    vista.generar("reducir_sop", 1, 1)
+    vista.abrir("sol")
+    assert vista.ejercicio == c
+
+
+def test_sin_almacen_la_parte_de_proyectos_esta_desactivada(qtbot):
+    v = DigitalEjerciciosView(diseno=lambda: None)
+    qtbot.addWidget(v)
+    assert v.proy is None and v.autoguardar() is None
+    assert v.generar("reducir_sop", 1, 1) is not None
+
+
+def test_la_pestana_esta_en_el_panel_y_mueve_la_maestria(qtbot, tmp_path):
+    from test_ux_engineering import _core
+
+    from academic_core.ui.logic_analyzer import LogicAnalyzerPanel
+    core = _core(tmp_path)
+    p = LogicAnalyzerPanel(core)
+    qtbot.addWidget(p)
+    titulos = [p.tabs.tabText(i) for i in range(p.tabs.count())]
+    assert "Ejercicios y proyectos" in titulos
+    v = p.ejercicios
+    c = v.generar("reducir_sop", 1, 11)
+    v.corregir(c["solucion"]["expresion"])
+    m = core.mastery.get_mastery(ALUMNO, CO.concepto_de("reducir_sop"))
+    assert m is not None and m.alpha > Decimal(1)
+    v.generar("solo_nand", 1, 3)
+    v.ver_solucion()
+    assert p.tabs.currentWidget() is p.editor
+    assert v.corregir()["veredicto"] == "correcto"         # corrige lo que hay en el lienzo
+    assert v.nuevo_proyecto("P") and v.guardar("d", "") == 1
