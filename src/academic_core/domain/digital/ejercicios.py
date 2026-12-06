@@ -322,6 +322,12 @@ def _ilegible(ej: Ejercicio, motivo: str, entrega_canon) -> Correccion:
                       _sha([ej.digest, entrega_canon, "ilegible", motivo]), ej.id)
 
 
+def ilegible(ej: Ejercicio, motivo: str) -> Correccion:
+    """Corrección «ilegible» para una entrega que ni siquiera se puede leer (p. ej. un JSON
+    del editor roto): la capa de aplicación la usa antes de llegar al corrector."""
+    return _ilegible(ej, motivo, ["sin leer", motivo])
+
+
 def _comparar(ej: Ejercicio, exprs: Mapping[str, BoolExpr]):
     """Filas erróneas por salida y el contraejemplo mínimo."""
     errores = []
