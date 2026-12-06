@@ -2,6 +2,7 @@
 
 ## 2026-12-05 - Diseño Digital, DL-10 (quinta vuelta): tres biestables y carreras con retardo
 
+- X pesimista medida: con el modelo de conjuntos corregido, ninguna X del editor cae donde el modelo admite un solo valor. Es 0 con dos biestables (exhaustivo) y 0 con tres biestables a uno y dos pasos (salida 0, 1316 s y 5263 s). Al medirlo apareció un defecto del modelo de referencia, ya corregido. El cierre de una cadena de latches no veía la carrera del latch alimentado por otro latch en carrera; ahora se itera hasta un punto fijo. Tiene una regresión que falla con el modelo anterior. La enumeración de tres biestables admite un registro JSONL para reanudarse.
 - `tests/herramientas/enumeracion_ventana.py` (fuera de pytest): el modelo de ventana tcd/tpd con retardos nulos, exhaustivo en un alcance finito. Abarca los 1296 circuitos de dos biestables y sus 4 estados iniciales, tpd ∈ {0, 1, 2} con tcd ≤ tpd, los biestables con retardo ∈ {0, 1, 2} y 64 historias de dos instantes. Resultado: 17 915 904 simulaciones, 17 914 560 iguales al modelo por niveles, 1344 en que oscilan los dos, salida 0 (2034 s). Detecta tres mutaciones de la ventana del motor.
 - `tests/herramientas/enumeracion_tres_biestables.py` (fuera de pytest): todos los circuitos
   de tres biestables salvo permutación, con sus 8 estados iniciales y las 16 transiciones de

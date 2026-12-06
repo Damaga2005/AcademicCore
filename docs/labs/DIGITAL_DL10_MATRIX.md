@@ -217,6 +217,28 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   | X tras carrera | 485 928 | 3 772 848 |
   | Errores del editor tras carrera (admitidos) | 3 792 | 17 696 |
   | Lazos sin punto fijo con estado conocido | 0 | 0 |
+  | X con un solo valor en el modelo (`x_un_valor`, X pesimista) | 0 | 0 |
+
+  **X pesimista** (medido el 2026-12-06, con el modelo corregido de abajo; un paso en 1316 s,
+  dos pasos en 5263 s con la herramienta reanudable `… 4 2 registro.jsonl`, salida 0 las
+  dos). Ninguna X del editor cae donde el modelo de conjuntos admite un solo valor. Con dos
+  biestables (`test_dos_biestables_exhaustivo`) también 0 de 68 192. Los demás recuentos no
+  cambian.
+
+  **Defecto del modelo de referencia encontrado al medirlo (corregido).** La primera medición
+  dio 384 X «pesimistas» con dos biestables, todas en cadenas de latches que se cierran a la
+  vez. Ejemplo: L1 = latch(`a`) y L2 = latch(L1), con (`a`, reloj) de (0, 1) a (1, 0). L1 se
+  cierra en carrera y L2 se cierra con el dato tomado de L1, así que con desfase L2 puede
+  valer 1. El modelo daba L2 = {0} porque calculaba «qué cambia en el paso» antes de cerrar
+  los latches. Ahora el cierre se itera hasta un punto fijo (`_paso_modelo`). Regresión:
+  `test_modelo_cadena_de_latches_que_se_cierran_a_la_vez` (2 órdenes de creación), que falla
+  con el modelo anterior en los dos. El defecto hacía el modelo más estricto, no más
+  permisivo, así que no ocultaba fallos de solidez del editor.
+
+  Límite de esta medida: el modelo de conjuntos sobreaproxima (todos los órdenes, cada
+  biestable por separado, sin correlaciones). «0 X pesimistas» significa que donde el
+  editor da X el modelo admite 0 y 1. No prueba que los dos valores se alcancen a la vez en
+  un mismo circuito físico.
 
   Diferencia con las ejecuciones anteriores (commit `3064e22`: 1 042 900 / 7 737 392 0/1 tras
   carrera, 485 132 / 3 770 224 X, 96 / 448 errores). Hay más errores tras carrera. Los
@@ -392,8 +414,10 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
 - No demostrable con pruebas, y así queda declarado:
   - que la X (y la U) del editor y del motor coincidan con el circuito físico. Las
     referencias comparten la semántica declarada. Lo demostrado: sin carrera, valor exacto;
-    tras una carrera, todo 0/1 del editor es posible en el modelo de conjuntos. No se
-    demuestra que la X sea la mínima;
+    tras una carrera, todo 0/1 del editor es posible en el modelo de conjuntos, y toda X
+    del editor cae donde ese modelo admite 0 y 1 (0 X pesimistas con dos y tres biestables,
+    retardo 0). No se demuestra que la X sea la mínima físicamente, porque el modelo pierde
+    las correlaciones entre biestables;
   - circuitos de cualquier tamaño e historias de cualquier longitud. Lo exhaustivo llega a
     tres biestables con dos pasos (retardo 0) y a dos biestables con ventana, retardos ≤ 2
     y dos instantes de estímulo; el resto son muestras.
