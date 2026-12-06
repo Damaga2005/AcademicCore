@@ -415,3 +415,8 @@ Orden de `digital.yml` con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src -o addopts=
   4. Commit `71b1d20` (tres biestables con dos pasos, carreras con retardo ampliadas y la
      corrección del motor por ciclo delta): **trabajo terminado sin fallos, código 0**.
      Pytest: **3520 passed, 0 skipped, 10 xfailed** en 2783 s.
+  5. Commit `80614d2` (motor final: retirada en el mismo ciclo, regla de lo comprometido,
+     clave de ciclo del arranque, transporte de DL-5; retardos nulos y ventana en el modelo):
+     **trabajo terminado sin fallos, código 0**. Pytest: **3535 passed, 0 skipped,
+     10 xfailed** en 3170 s. La comprobación previa de la CI no se ejecutó (Docker estaba
+     parado); se relanzó al arrancarlo.
