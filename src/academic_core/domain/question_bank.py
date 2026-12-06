@@ -59,7 +59,7 @@ QUESTION_TYPES = (
     "short_text",
     "structured",
     "circuit",
-    "digital_circuit",          # DL-12: ejercicio digital-exercise/1 (combinacional)
+    "digital_circuit",          # DL-12: digital-exercise/1 o digital-seq-exercise/1
 )
 
 DIFFICULTIES = ("easy", "medium", "hard", "unspecified")
@@ -240,6 +240,7 @@ def digital_exercise_text(spec: object) -> str:
     import json as _json
 
     from academic_core.domain.digital import ejercicios as _EJ
+    from academic_core.domain.digital import ejercicios_seq as _SQ
     if not isinstance(spec, dict) or set(spec) != {"ejercicio"}:
         raise _dom("digital_circuit needs exactly {ejercicio}")
     ej = spec["ejercicio"]
@@ -250,7 +251,7 @@ def digital_exercise_text(spec: object) -> str:
             ej = _json.loads(ej)
         if not isinstance(ej, dict):
             raise _dom("digital_circuit: the exercise must be an object")
-        _EJ.cargar(ej)
+        (_SQ.cargar if ej.get("esquema") == _SQ.ESQUEMA else _EJ.cargar)(ej)
         texto = _json.dumps(ej, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     except DomainError:
         raise
@@ -487,8 +488,9 @@ def _check_answer_spec(qtype: str, spec: object) -> dict:
     if qtype == "digital_circuit":
         # DL-12 §15.3: el ejercicio va entero, validado, y guardado como **texto** JSON
         # canónico (claves ordenadas): así no choca con MAX_DEPTH del banco. Se admite
-        # dado como objeto o como ese texto. Solo combinacional: el secuencial necesita
-        # simular el diseño (capa de aplicación).
+        # dado como objeto o como ese texto. Combinacional (``digital-exercise/1``) o
+        # secuencial (``digital-seq-exercise/1``; su corrección simula el diseño y la
+        # registra la capa de aplicación: ``correction.registrar_corrector_secuencial``).
         return {"ejercicio": digital_exercise_text(spec)}
     raise _dom(f"unknown qtype: {qtype!r}")  # pragma: no cover
 

@@ -3,7 +3,7 @@
 ## 2026-12-06 - Diseño Digital, DL-12 (segunda vuelta): lo que quedaba pendiente
 
 - Ejercicios secuenciales (`digital-seq-exercise/1`, `application/digital_ejercicios_seq.py`): plantillas «contador» y «detector», corrector por FSM (`fsm_de_esquema` + `distinguir_esquema`) con un oráculo propio y mutantes (12/12). Validación oficial (regla 11): 4 ejercicios con las ecuaciones impresas en la solución (MIT 6.004 T07-P2C; Harris & Harris 3.23, 3.25 y 3.27). Coinciden los 4; HH2E-3-29 queda excluido porque la solución se contradice.
-- Tipo de pregunta `digital_circuit` en el banco D6 y en el corrector F9 (solo combinacional). Lo ilegible da `needs_review`.
+- Tipo de pregunta `digital_circuit` en el banco D6 y en el corrector F9, combinacional y secuencial. El enunciado secuencial se valida en el dominio (`domain/digital/ejercicios_seq.py`); la aplicación registra su corrector (`registrar_corrector_secuencial`) y, sin él, la respuesta va a `needs_review`. Contrastado con un oráculo independiente sobre soluciones y mutantes; mutación 9/9. Lo ilegible da `needs_review`.
 - «No repetir» y «siguiente según mis resultados» (migración 034; regla de `domain/digital/adaptativo.py`, contrastada con un oráculo exhaustivo hasta 3 intentos).
 - Proyectos: enlace con una asignatura y un tema que existan; recuperación tras SIGKILL real; otros contenidos (migración 035: expresiones, bancos de pruebas, FSM, informes, calculadoras); diferencias marcadas en el lienzo; comparación funcional de diseños secuenciales (FSM desde el estado inicial) y, probada ahora, de buses.
 - Empates de «mínima» en 4 variables: 1920 pares con indiferentes. La mutación «solo literales» no era equivalente; ahora la detecta una regresión.

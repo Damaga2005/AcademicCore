@@ -180,14 +180,32 @@ def correct_answer(question: object, answer: object) -> Verdict:
     raise _dom(f"unknown qtype: {q.qtype!r}")  # pragma: no cover
 
 
+# DL-12: el corrector de ejercicios **secuenciales** simula el circuito con el motor de la
+# capa de aplicación, que el dominio no puede importar (capas). La aplicación lo registra
+# aquí (``application/correction`` al importarse); sin él, la respuesta va a
+# ``needs_review``: nunca se inventa un veredicto.
+_CORRECTOR_SECUENCIAL = None
+
+
+def registrar_corrector_secuencial(f) -> None:
+    """``f(ejercicio: dict, circuito: dict) -> objeto con .veredicto y .digest``."""
+    global _CORRECTOR_SECUENCIAL
+    _CORRECTOR_SECUENCIAL = f
+
+
 def _correct_digital(q: QB.Question, answer: dict) -> Verdict:
-    """DL-12: ``digital-exercise/1`` (``domain/digital/ejercicios``). ``correcto`` →
-    acierto; ``incorrecto`` → fallo; ``incumple`` → fallo por restricción; ``ilegible`` y
-    ``sin_verificar`` → ``needs_review`` (sin veredicto: falla cerrado)."""
+    """DL-12: ``digital-exercise/1`` (``domain/digital/ejercicios``) o
+    ``digital-seq-exercise/1`` (corrector registrado). ``correcto`` → acierto;
+    ``incorrecto`` → fallo; ``incumple`` → fallo por restricción; ``ilegible``,
+    ``sin_verificar`` o sin corrector secuencial → ``needs_review`` (falla cerrado)."""
     import json
 
     from academic_core.domain.digital import ejercicios as EJ
-    ej = EJ.cargar(json.loads(q.answer_spec["ejercicio"]))
+    from academic_core.domain.digital import ejercicios_seq as SQ
+    crudo = json.loads(q.answer_spec["ejercicio"])
+    if crudo.get("esquema") == SQ.ESQUEMA:
+        return _correct_digital_seq(q, SQ.cargar(crudo), crudo, answer)
+    ej = EJ.cargar(crudo)
     if "expression" in answer:
         if not isinstance(answer["expression"], str):
             raise _dom("expression must be a string")
@@ -217,6 +235,27 @@ def _correct_digital(q: QB.Question, answer: dict) -> Verdict:
     if c.veredicto == "incumple":
         return Verdict(q.question_id, q.qtype, False, Decimal(0), "digital_constraint", norm)
     return Verdict(q.question_id, q.qtype, None, None, "needs_review", norm)
+
+
+def _correct_digital_seq(q: QB.Question, ej, crudo: dict, answer: dict) -> Verdict:
+    if "circuit" not in answer:
+        raise _dom("this digital exercise is answered with a circuit")
+    circ = answer["circuit"]
+    if _CORRECTOR_SECUENCIAL is None:
+        return Verdict(q.question_id, q.qtype, None, None, "needs_review", ej.digest)
+    if not isinstance(circ, dict) or set(circ) - {"elements", "wires"} \
+            or not isinstance(circ.get("elements"), dict) \
+            or not isinstance(circ.get("wires"), list):
+        return Verdict(q.question_id, q.qtype, None, None, "needs_review", ej.digest)
+    c = _CORRECTOR_SECUENCIAL(crudo, circ)
+    if c.veredicto == "correcto":
+        return Verdict(q.question_id, q.qtype, True, Decimal(1), "digital_correct", c.digest)
+    if c.veredicto == "incorrecto":
+        return Verdict(q.question_id, q.qtype, False, Decimal(0), "digital_incorrect", c.digest)
+    if c.veredicto == "incumple":
+        return Verdict(q.question_id, q.qtype, False, Decimal(0), "digital_constraint",
+                       c.digest)
+    return Verdict(q.question_id, q.qtype, None, None, "needs_review", c.digest)
 
 
 def _unit_of(symbol: str, what: str):
