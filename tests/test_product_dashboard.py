@@ -88,9 +88,19 @@ def test_subject_without_activity_says_nothing_to_continue(qtbot, tmp_path):
     _with_subject(core)
     dash = _dash(qtbot, core)
     assert dash.continue_title.text() == "Nada que continuar todavía"
-    assert dash.continue_button.text() == "Abrir Aprender"
+    assert dash.continue_button.text() == "Abrir Asignaturas"
     assert "Nada pendiente" in dash.deadlines_empty.text()
     assert "Sin actividad reciente" in dash.recent_label.text()
+
+
+def test_open_subjects_button_opens_subjects_grid(qtbot, tmp_path):
+    core = _core(tmp_path)
+    _with_subject(core)
+    dash = _dash(qtbot, core)
+    destinations = []
+    dash.navigate.connect(destinations.append)
+    dash.continue_button.click()
+    assert destinations == ["learn/subjects"]
 
 
 # -- continue + recent are real -----------------------------------------------------

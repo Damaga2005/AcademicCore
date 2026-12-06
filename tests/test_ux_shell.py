@@ -41,7 +41,7 @@ def _pick_subject(win):
 
 def test_pages_stay_pinned_and_tab_strip_is_hidden(qtbot, tmp_path):
     win = _win(qtbot, _core(tmp_path))
-    assert win.tabs.count() == 20  # one page per route (spec visual-shell §8.0)
+    assert win.tabs.count() == 21  # one page per route (spec visual-shell §8.0)
     assert win.tabs.tabBar().isHidden()
     assert win.tabs.currentWidget() is win.dashboard_panel  # starts on Home
 
@@ -78,7 +78,7 @@ def test_sections_context_panel_and_actions_follow_the_area(qtbot, tmp_path):
     assert win.context_panel.isHidden() and win.subject_header.isHidden()
     assert not win.rail.subitems["home"]  # Home has no sections
     win.navigate_to("learn/subject/grades")
-    assert len(win.rail.subitems["learn"]) == 9 and win.rail.items["learn/subject/grades"].isChecked()
+    assert len(win.rail.subitems["learn"]) == 10 and win.rail.items["learn/subject/grades"].isChecked()
     assert all(b.isVisible() for b in win.rail.subitems["learn"])
     # the subject pages share a header with «Nuevo» and «Registrar nota» (visual-shell §6.5)
     assert win.context_panel.isVisible() and win.subject_header.isVisible()
@@ -123,7 +123,7 @@ def test_subject_context_chip_and_actions(qtbot, tmp_path):
     assert win.topbar.context_chip.text() == item.text(0)
     assert all(b.isEnabled() for b in win._subject_buttons)
     win.navigate_to("learn/subject/grades")
-    assert win.subject_header.crumb_texts == ["Aprender", item.text(0), "Notas"]  # §6.4/§6.5: the subject header
+    assert win.subject_header.crumb_texts == ["Asignaturas", item.text(0), "Notas"]  # §6.4/§6.5: the subject header
 
 
 def test_keyboard_shortcuts_are_bound(qtbot, tmp_path):

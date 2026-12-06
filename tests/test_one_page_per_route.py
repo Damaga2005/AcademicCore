@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """One page per route (spec visual-shell §8.0.3).
 
-Each of the 20 routes resolves to its own page widget; no page hosts another
+Each of the 21 routes resolves to its own page widget; no page hosts another
 route's page, so a page never inherits another one's minimum width.
 """
 
@@ -24,15 +24,23 @@ def _win(qtbot, tmp_path):
     return win
 
 
-def test_twenty_routes_resolve_to_twenty_distinct_pages(qtbot, tmp_path):
+def test_all_routes_resolve_to_distinct_pages(qtbot, tmp_path):
     from academic_core.ui import routes
     win = _win(qtbot, tmp_path)
-    assert len(routes.ROUTES) == 20
+    assert len(routes.ROUTES) == 21
     pages = [win._pages[r.target] for r in routes.ROUTES]
-    assert len({id(p) for p in pages}) == 20
+    assert len({id(p) for p in pages}) == 21
     for r in routes.ROUTES:
         win.navigate_to(r.id)
         assert win.tabs.currentWidget() is win._pages[r.target], r.id
+
+
+def test_twentyone_routes_resolve_to_twentyone_distinct_pages(qtbot, tmp_path):
+    from academic_core.ui import routes
+    win = _win(qtbot, tmp_path)
+    assert len(routes.ROUTES) == 21
+    pages = [win._pages[r.target] for r in routes.ROUTES]
+    assert len({id(p) for p in pages}) == 21
 
 
 def test_no_page_contains_another_routes_page(qtbot, tmp_path):

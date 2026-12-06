@@ -27,7 +27,7 @@ def win(qtbot, tmp_path):
     return w
 
 
-def test_all_20_routes_are_reachable_from_the_rail(win, qtbot):
+def test_all_21_routes_are_reachable_from_the_rail(win, qtbot):
     from academic_core.ui import routes
     assert set(win.rail.items) == {r.id for r in routes.ROUTES}
     for r in routes.ROUTES:
@@ -35,6 +35,37 @@ def test_all_20_routes_are_reachable_from_the_rail(win, qtbot):
         win.rail.items[r.id].click()
         assert win._route.id == r.id, r.id
         assert win.tabs.currentWidget() is win._pages[r.target]
+
+
+def _add_subject(win, name="Circuitos I"):
+    term = next(sid for kind, sid in win._index.values() if kind == "term")
+    return win.app.svc.create_subject(name, term, acronym="C1", credits=6.0)
+
+
+def test_subjects_page_refreshes_on_route_change(win, qtbot):
+    subject = _add_subject(win)
+    win.navigate_to("learn/subjects")
+    assert [c.info.stable_id for c in win.subjects_panel.cards()] == [subject.stable_id]
+
+
+def test_subjects_page_is_reachable_and_opens_the_selected_subject(win, qtbot):
+    subject = _add_subject(win)
+    win._refresh_tree()  # the service writes do not refresh the tree by themselves
+    win.navigate_to("learn/subjects")
+    assert win._route.id == "learn/subjects"
+    assert win.tabs.currentWidget() is win._pages["subjects"]
+    [card] = win.subjects_panel.cards()
+    assert card.info.stable_id == subject.stable_id
+    # Real Qt click on the card itself, at its top-left corner (inside the frame margin,
+    # away from any child label). This exercises the card -> view relay end to end.
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    win.subjects_panel.show()
+    qtbot.wait(10)  # let the scroll area lay out the card before clicking
+    QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
+    assert win._route.id == "learn/subject/summary"
+    assert win._subject_id() == subject.stable_id
+    assert win.tabs.currentWidget() is win._pages["overview"]
 
 
 def test_active_rows_are_208_wide_when_expanded(win, qtbot):

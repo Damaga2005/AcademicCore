@@ -334,7 +334,7 @@ def test_aerospace_and_circuits_are_separate_pages(qtbot, tmp_path):
     assert win.tabs.currentWidget() is win.aerospace_panel
     win.navigate_to("engineering/circuits")
     assert win.tabs.currentWidget() is win.engineering_panel
-    assert win.tabs.count() == 20  # 17 + Aerospace + Sessions/Plan/Mastery split from Practice (§8.0)
+    assert win.tabs.count() == 21  # 17 + Aerospace + Sessions/Plan/Mastery split from Practice + Asignaturas (§8.0)
 
 
 # -- digital logic ---------------------------------------------------------------------------------

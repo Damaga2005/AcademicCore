@@ -7,6 +7,7 @@ Tabs: Overview · Activities · Grades · Planning · Resources.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -107,6 +108,11 @@ class AcademicMainWindow(QMainWindow):
         self.tabs = QTabWidget()
         from academic_core.ui.subject_views import ActivitiesView, GradesView, OverviewView, PlanningView
         self.tab_overview = OverviewView()
+        from academic_core.ui.subjects_view import SubjectsView
+        self.subjects_panel = SubjectsView(app.queries)
+        self.subjects_panel.open_subject.connect(self._open_subject)
+        self.subjects_panel.change_course.connect(self._change_subject_course)
+        self.tabs.addTab(self.subjects_panel, "Asignaturas")
         self.tab_activities = ActivitiesView()
         self.tab_grades = GradesView()
         self.tab_planning = PlanningView()
@@ -481,6 +487,7 @@ class AcademicMainWindow(QMainWindow):
         self._last_section: dict[str, str] = {}
         self._route: routes.Route = routes.resolve("home")
         self._pages = {
+            "subjects": self.subjects_panel,
             "dashboard": self.dashboard_panel, "overview": self.tab_overview,
             "activities": self.tab_activities, "grades": self.tab_grades,
             "planning": self.tab_planning, "library": self.resources_panel,
@@ -492,7 +499,7 @@ class AcademicMainWindow(QMainWindow):
             "math": self.math_panel, "physics": self.physics_panel, "signals": self.signals_panel,
             "aerospace": self.aerospace_panel, "settings": self.settings_panel,
         }
-        standard = {"dashboard", "overview", "activities", "grades", "planning", "library",
+        standard = {"subjects", "dashboard", "overview", "activities", "grades", "planning", "library",
                     "documents", "settings"}  # spec §4.3; every other page is compact
         for key, page in self._pages.items():
             page.setProperty("density", "standard" if key in standard else "compact")
@@ -566,6 +573,39 @@ class AcademicMainWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Esa asignatura ya no existe", 4000)
 
+    def _change_subject_course(self, stable_id: str) -> None:
+        try:
+            subject = self.app.academic.get_subject(stable_id)
+            if subject is None:
+                raise ValueError("Esa asignatura ya no existe")
+            values = prompt_form(
+                self, "Cambiar curso",
+                [("course", "Curso (0 = sin especificar)", str(subject.course), "text")],
+                context=f"Cambiar el curso de {subject.name}.")
+            if values is None:
+                return
+            course_text = values["course"].strip()
+            if not course_text.isdecimal():
+                raise ValueError("El curso debe ser un número entero no negativo")
+            course = int(course_text)
+            # The modal dialog runs an event loop: other edits can happen while it is open.
+            subject = self.app.academic.get_subject(stable_id)
+            if subject is None:
+                raise ValueError("Esa asignatura ya no existe")
+            self.app.svc.update_subject(replace(subject, course=course))
+        except Exception as e:
+            show_ui_error(self, e, "Cambiar curso")
+            return
+        try:
+            self.subjects_panel.refresh()
+            selected = self.subjects_panel.course_box.currentData()
+            if selected is not None and selected != course:
+                self.subjects_panel.course_box.setCurrentIndex(0)
+            self.statusBar().showMessage("Curso actualizado", 4000)
+        except Exception as e:
+            self.statusBar().showMessage("Curso guardado; no se pudo actualizar la lista", 8000)
+            show_ui_error(self, e, "Actualizar lista")
+
     def _focus_context(self) -> None:
         self.navigate_to("learn/subject/summary")
         self.tree.setFocus()
@@ -608,7 +648,7 @@ class AcademicMainWindow(QMainWindow):
         self.tabs.setCurrentWidget(page)
         if changed_page and self.isVisible():
             motion.fade_in(page)  # the context changed: ease in, never snap
-        if route.target in ("sessions", "plan", "mastery"):
+        if route.target in ("subjects", "sessions", "plan", "mastery"):
             page.refresh()
         self._fit_page(page)
         self._route = route
@@ -789,8 +829,9 @@ class AcademicMainWindow(QMainWindow):
         (control or panel).setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _open_area(self, area: str) -> None:
-        """Rail/Ctrl+N: land on the area's last visited section."""
-        self._show_route(routes.area_default(area, self._last_section.get(area)))
+        """Open the subject grid for Learn, or the last section for other areas."""
+        last = None if area == "learn" else self._last_section.get(area)
+        self._show_route(routes.area_default(area, last))
 
     def _build_go_menu(self) -> None:
         from PySide6.QtWidgets import QMenu
@@ -798,7 +839,8 @@ class AcademicMainWindow(QMainWindow):
         self.menuBar().addMenu(self.go_menu)
         groups: tuple = (
             ("Inicio", (("Inicio", "home"),)),
-            ("Aprender", (("Resumen", "overview"), ("Biblioteca", "resources"))),
+            ("Asignaturas", (("Asignaturas", "learn/subjects"), ("Resumen", "overview"),
+                             ("Biblioteca", "resources"))),
             ("Practicar", (("Ejercicios", "exercises"),)),
             ("Circuitos electrónicos", (("Circuitos electrónicos", "engineering"), ("Simulación", "simulation"),
                              ("Laboratorio virtual", "lab"), ("Analizador lógico", "logic"))),
@@ -868,6 +910,8 @@ class AcademicMainWindow(QMainWindow):
                             self._index[id(leaf)] = ("subject", s.stable_id)
                             t.addChild(leaf)
         self.tree.expandAll()
+        if getattr(getattr(self, "_route", None), "target", None) == "subjects":
+            self.subjects_panel.refresh()
 
     def _selection(self) -> tuple[str | None, str | None]:
         items = self.tree.selectedItems()
@@ -961,11 +1005,15 @@ class AcademicMainWindow(QMainWindow):
                                 [("name", "Nombre", "", "text"),
                                  ("code", "Código", "", "text"),
                                  ("acronym", "Siglas", "", "text"),
-                                 ("credits", "Créditos", "6.0", "text")])
+                                 ("credits", "Créditos", "6.0", "text"),
+                                 ("course", "Curso (0 = sin especificar)", 0, "int")])
                 if v:
+                    course = int(v.get("course", 0))
+                    if course < 0:
+                        raise ValueError("El curso no puede ser negativo")
                     svc.create_subject(v["name"], sid, code=v["code"],
                                        acronym=v["acronym"],
-                                       credits=float(v["credits"] or 0))
+                                       credits=float(v["credits"] or 0), course=course)
             else:
                 dialogs.information(self, "Añadir", "Usa la fila de acciones para los elementos de la asignatura")
                 return
