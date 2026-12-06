@@ -43,8 +43,11 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application.digital_ejercicios import DigitalExercisesService
-from academic_core.application.digital_proyectos import DigitalProjectsService
-from academic_core.errors import AcademicCoreError
+from academic_core.application.digital_proyectos import (
+    TIPOS_CONTENIDO,
+    DigitalProjectsService,
+)
+from academic_core.errors import AcademicCoreError, ValidationError
 
 ALUMNO = "alumno"
 AUTOGUARDADO_MS = 60_000
@@ -62,16 +65,22 @@ def _msg(exc: Exception) -> str:
 class DigitalEjerciciosView(QWidget):
     #: un circuito (solución o versión guardada) que pasa al editor
     abrir_en_editor = Signal(object)
+    abrir_fsm = Signal(object)          # un Diagrama guardado → pestaña Secuencial
 
     def __init__(self, parent=None, diseno=None, repo=None, maestria=None, academic=None,
-                 proyectos=None, ejercicios=None):
+                 proyectos=None, ejercicios=None, resaltar=None, fsm=None):
         """``diseno``: callable → ``DigitalDesign`` del editor. ``proyectos``: el
         ``DigitalProjectsService`` (o ``repo``, su repositorio; sin ninguno, la parte de
         proyectos queda desactivada). ``ejercicios``: el ``DigitalExercisesService`` (con
         repositorio de entregados, «siguiente nuevo» y «según mis resultados» funcionan).
-        ``maestria``: callable(AttemptEvidence) que la aplica (opcional)."""
+        ``maestria``: callable(AttemptEvidence) que la aplica (opcional). ``resaltar``:
+        callable(ids) que marca elementos en el lienzo del editor (diferencias en el
+        lienzo). ``fsm``: callable → el ``Diagrama`` de la pestaña Secuencial (para guardarlo
+        como contenido del proyecto)."""
         super().__init__(parent)
         self._diseno = diseno
+        self._resaltar = resaltar
+        self._fsm = fsm
         self._maestria = maestria
         self.ex = ejercicios if ejercicios is not None else DigitalExercisesService()
         self.proy = proyectos if proyectos is not None else (
@@ -184,7 +193,11 @@ class DigitalEjerciciosView(QWidget):
         self.btn_ver_version = QPushButton("Abrir versión")
         self.btn_restaurar = QPushButton("Restaurar")
         self.btn_comparar = QPushButton("Comparar con el actual")
-        for w in (self.btn_ver_version, self.btn_restaurar, self.btn_comparar):
+        self.btn_dif_despues = QPushButton("Diferencias en el lienzo (actual)")
+        self.btn_dif_antes = QPushButton("… (versión)")
+        self.btn_dif_antes.setToolTip("Abre la versión elegida y marca lo que se quitó o cambió")
+        for w in (self.btn_ver_version, self.btn_restaurar, self.btn_comparar,
+                  self.btn_dif_despues, self.btn_dif_antes):
             f6.addWidget(w)
         ld.addLayout(f6)
         self.estado = QLabel("")
@@ -194,6 +207,41 @@ class DigitalEjerciciosView(QWidget):
         self.comparacion.setReadOnly(True)
         self.comparacion.setFont(mono)
         ld.addWidget(self.comparacion, 1)
+        # otros contenidos del proyecto (expresiones, bancos, FSM, informes, calculadoras)
+        ld.addWidget(QLabel("<b>Otros contenidos del proyecto</b>"))
+        self.contenidos = QListWidget()
+        self.contenidos.setAccessibleName("Otros contenidos del proyecto")
+        ld.addWidget(self.contenidos)
+        f7 = QHBoxLayout()
+        self.tipo_contenido = QComboBox()
+        self.tipo_contenido.setAccessibleName("Tipo de contenido")
+        for t, ayuda in TIPOS_CONTENIDO.items():
+            self.tipo_contenido.addItem(t, t)
+            self.tipo_contenido.setItemData(self.tipo_contenido.count() - 1, ayuda, 3)
+        self.nombre_contenido = QLineEdit()
+        self.nombre_contenido.setPlaceholderText("nombre del contenido")
+        self.btn_guardar_cont = QPushButton("Guardar")
+        self.btn_abrir_cont = QPushButton("Abrir")
+        self.btn_borrar_cont = QPushButton("Borrar")
+        for w in (self.tipo_contenido, self.nombre_contenido, self.btn_guardar_cont,
+                  self.btn_abrir_cont, self.btn_borrar_cont):
+            f7.addWidget(w)
+        ld.addLayout(f7)
+        f8 = QHBoxLayout()
+        self.btn_fsm_actual = QPushButton("Guardar la FSM de «Secuencial»")
+        self.btn_probar = QPushButton("Ejecutar banco sobre el diseño")
+        self.btn_informe = QPushButton("Guardar informe del diseño")
+        self.btn_recalcular = QPushButton("Recalcular")
+        for w in (self.btn_fsm_actual, self.btn_probar, self.btn_informe, self.btn_recalcular):
+            f8.addWidget(w)
+        ld.addLayout(f8)
+        self.btn_fsm_actual.setEnabled(fsm is not None)
+        self.texto_contenido = QPlainTextEdit()
+        self.texto_contenido.setAccessibleName("Texto del contenido")
+        self.texto_contenido.setFont(mono)
+        self.texto_contenido.setPlaceholderText(
+            "expresión: texto («F = A*B + C», una por línea); los demás tipos: JSON")
+        ld.addWidget(self.texto_contenido, 1)
         split.addWidget(der)
         der.setEnabled(self.proy is not None)
 
@@ -219,6 +267,16 @@ class DigitalEjerciciosView(QWidget):
         self.btn_ver_version.clicked.connect(lambda: self.abrir_version())
         self.btn_restaurar.clicked.connect(lambda: self.restaurar())
         self.btn_comparar.clicked.connect(lambda: self.comparar())
+        self.btn_dif_despues.clicked.connect(lambda: self.diferencias_en_lienzo())
+        self.btn_dif_antes.clicked.connect(lambda: self.diferencias_en_lienzo(lado="antes"))
+        self.contenidos.currentItemChanged.connect(lambda *_: self._contenido_elegido())
+        self.btn_guardar_cont.clicked.connect(lambda: self.guardar_contenido())
+        self.btn_abrir_cont.clicked.connect(lambda: self.abrir_contenido())
+        self.btn_borrar_cont.clicked.connect(lambda: self.borrar_contenido())
+        self.btn_fsm_actual.clicked.connect(lambda: self.guardar_fsm_actual())
+        self.btn_probar.clicked.connect(lambda: self.probar_banco())
+        self.btn_informe.clicked.connect(lambda: self.guardar_informe())
+        self.btn_recalcular.clicked.connect(lambda: self.recalcular())
 
         self.timer = QTimer(self)
         self.timer.setInterval(AUTOGUARDADO_MS)
@@ -418,6 +476,7 @@ class DigitalEjerciciosView(QWidget):
                 it = QListWidgetItem(f"{n} (borrado)")
                 it.setData(256, n)
                 self.disenos.addItem(it)
+        self._lista_contenidos()
         self._versiones()
 
     def _elegido(self) -> None:
@@ -550,6 +609,140 @@ class DigitalEjerciciosView(QWidget):
             lin.append(f"Función: sin verificar ({c.motivo})")
         self.comparacion.setPlainText("\n".join(lin))
         return c
+
+    def diferencias_en_lienzo(self, n: int | None = None, lado: str = "despues"):
+        """Diferencia **visual**: abre en el editor el estado guardado actual (``despues``)
+        o la versión ``n`` (``antes``) y marca en el lienzo, con el color de aviso, lo
+        añadido o cambiado (o lo quitado o cambiado) y el destino de los cables nuevos (o
+        quitados). Devuelve los ids marcados."""
+        n = self._version_elegida() if n is None else n
+        if n is None or self.proy is None:
+            return None
+        c = self.comparar(n)
+        if c is None:
+            return None
+        try:
+            d = self.proy.abre(self._p(), self.nombre.text()) if lado == "despues" else \
+                self.proy.abre_version(self._p(), self.nombre.text(), n)
+        except AcademicCoreError as e:
+            self._fallo(e)
+            return None
+        cambiados = [x for x, _campos in c.elementos_cambiados]
+        if lado == "despues":
+            ids = [*c.elementos_anadidos, *cambiados, *(dd for _s, dd, _p in c.cables_anadidos)]
+        else:
+            ids = [*c.elementos_quitados, *cambiados, *(dd for _s, dd, _p in c.cables_quitados)]
+        marcados = sorted({i for i in ids if i in d.elements})
+        self.abrir_en_editor.emit(d)
+        if self._resaltar is not None:
+            self._resaltar(marcados)
+        que = "actual" if lado == "despues" else f"versión {n}"
+        self._hecho(f"{que} en el editor; {len(marcados)} elemento(s) marcados"
+                    if marcados else f"{que} en el editor; nada que marcar")
+        return marcados
+
+    # -- otros contenidos ---------------------------------------------------------------------
+    def _lista_contenidos(self) -> None:
+        self.contenidos.clear()
+        if self.proy is None or not self._p():
+            return
+        for t, n in self.proy.contenidos(self._p()):
+            it = QListWidgetItem(f"{t} · {n}")
+            it.setData(256, (t, n))
+            self.contenidos.addItem(it)
+
+    def _contenido_elegido(self) -> None:
+        it = self.contenidos.currentItem()
+        if it is not None:
+            t, n = it.data(256)
+            self.tipo_contenido.setCurrentIndex(self.tipo_contenido.findData(t))
+            self.nombre_contenido.setText(n)
+
+    def _tipo_nombre(self, tipo, nombre):
+        return (tipo or self.tipo_contenido.currentData(),
+                (nombre if nombre is not None else self.nombre_contenido.text()).strip())
+
+    def guardar_contenido(self, tipo: str | None = None, nombre: str | None = None,
+                          texto: str | None = None) -> bool:
+        tipo, nombre = self._tipo_nombre(tipo, nombre)
+        texto = self.texto_contenido.toPlainText() if texto is None else texto
+        try:
+            if tipo in ("expresion", "fsm"):
+                valor = texto
+            else:
+                try:
+                    valor = json.loads(texto)
+                except ValueError as e:
+                    raise ValidationError(f"INVALID_INPUT: JSON no válido ({e})") from None
+            self.proy.guarda_contenido(self._p(), tipo, nombre, valor)
+        except AcademicCoreError as e:
+            self._fallo(e)
+            return False
+        self._lista_contenidos()
+        self._hecho(f"{tipo} «{nombre}» guardado")
+        return True
+
+    def abrir_contenido(self, tipo: str | None = None, nombre: str | None = None):
+        tipo, nombre = self._tipo_nombre(tipo, nombre)
+        try:
+            v = self.proy.abre_contenido(self._p(), tipo, nombre)
+        except AcademicCoreError as e:
+            self._fallo(e)
+            return None
+        if tipo == "expresion":
+            self.texto_contenido.setPlainText(v)
+        elif tipo == "fsm":
+            self.texto_contenido.setPlainText(v.a_json())
+            self.abrir_fsm.emit(v)
+        else:
+            self.texto_contenido.setPlainText(json.dumps(v, ensure_ascii=False, indent=1))
+        self._hecho(f"{tipo} «{nombre}» abierto")
+        return v
+
+    def borrar_contenido(self, tipo: str | None = None, nombre: str | None = None) -> bool:
+        tipo, nombre = self._tipo_nombre(tipo, nombre)
+        return self._accion(lambda: self.proy.borra_contenido(self._p(), tipo, nombre),
+                            f"{tipo} «{nombre}» borrado")
+
+    def guardar_fsm_actual(self, nombre: str | None = None) -> bool:
+        if self._fsm is None:
+            return False
+        _t, nombre = self._tipo_nombre("fsm", nombre)
+        return self.guardar_contenido("fsm", nombre, self._fsm().a_json())
+
+    def probar_banco(self, banco: str | None = None, diseno: str | None = None):
+        _t, banco = self._tipo_nombre("banco_pruebas", banco)
+        diseno = diseno or self.nombre.text()
+        try:
+            r = self.proy.prueba(self._p(), banco, diseno)
+        except AcademicCoreError as e:
+            self._fallo(e)
+            return None
+        self.comparacion.setPlainText(f"Banco «{banco}» sobre «{diseno}»\n{r.sello}\n\n"
+                                      + r.tabla())
+        self._hecho(r.sello)
+        return r
+
+    def guardar_informe(self, formato: str = "md"):
+        try:
+            n = self.proy.guarda_informe(self._p(), self.nombre.text(), formato)
+        except AcademicCoreError as e:
+            self._fallo(e)
+            return None
+        self._lista_contenidos()
+        self._hecho(f"informe «{n}» guardado")
+        return n
+
+    def recalcular(self, nombre: str | None = None):
+        _t, nombre = self._tipo_nombre("calculadora", nombre)
+        try:
+            r = self.proy.recalcula(self._p(), nombre, self.nombre.text() or None)
+        except AcademicCoreError as e:
+            self._fallo(e)
+            return None
+        self.comparacion.setPlainText(f"{r.titulo}\n= {r.valor}\n\n" + "\n".join(r.pasos))
+        self._hecho(f"{r.titulo} = {r.valor}")
+        return r
 
     def _accion(self, f, texto: str) -> bool:
         try:

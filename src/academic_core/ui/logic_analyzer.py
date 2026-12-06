@@ -280,8 +280,11 @@ class LogicAnalyzerPanel(QWidget):
             proyectos=_dpr.servicio(db, getattr(app, "academic", None)) if db is not None
             else None,
             ejercicios=_dej.servicio(db),
-            maestria=self._maestria_digital if mastery is not None else None)
+            maestria=self._maestria_digital if mastery is not None else None,
+            resaltar=lambda ids: self.editor.canvas.resaltar(ids),
+            fsm=lambda: self.secuencial.diagrama.diagrama)
         self.ejercicios.abrir_en_editor.connect(self._abrir_sintesis)
+        self.ejercicios.abrir_fsm.connect(self._abrir_fsm)
         self.tabs.addTab(self.ejercicios, "Ejercicios y proyectos")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
@@ -337,6 +340,11 @@ class LogicAnalyzerPanel(QWidget):
         """La red sintetizada (DL-2) pasa al editor de circuito, que queda visible."""
         self.editor.canvas.set_design(design)
         self.tabs.setCurrentWidget(self.editor)
+
+    def _abrir_fsm(self, diagrama) -> None:
+        """DL-12: una FSM guardada en un proyecto se abre en la pestaña Secuencial."""
+        self.secuencial.poner_diagrama(diagrama)
+        self.tabs.setCurrentWidget(self.secuencial)
 
     def _bits_al_circuito(self, bits: str) -> None:
         """DL-6: un resultado en bits pasa al editor como entrada con ese patrón de estímulo."""

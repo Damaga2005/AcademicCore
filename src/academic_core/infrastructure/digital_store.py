@@ -63,12 +63,12 @@ class DigitalProjectsRepository:
     def rename_project(self, old, new) -> None:
         with self._tx() as cx:
             cx.execute("UPDATE digital_projects SET name=? WHERE name=?", (new, old))
-            for t in ("digital_designs", "digital_design_versions"):
+            for t in ("digital_designs", "digital_design_versions", "digital_project_items"):
                 cx.execute(f"UPDATE {t} SET project=? WHERE project=?", (new, old))
 
     def delete_project(self, name) -> None:
         with self._tx() as cx:
-            for t in ("digital_designs", "digital_design_versions"):
+            for t in ("digital_designs", "digital_design_versions", "digital_project_items"):
                 cx.execute(f"DELETE FROM {t} WHERE project=?", (name,))
             cx.execute("DELETE FROM digital_projects WHERE name=?", (name,))
 
@@ -143,6 +143,26 @@ class DigitalProjectsRepository:
             for t in ("digital_designs", "digital_design_versions"):
                 cx.execute(f"UPDATE {t} SET project=?, name=? WHERE project=? AND name=?",
                            (to_project, new_name, project, name))
+
+    # -- otros contenidos (migración 035) -------------------------------------------------
+    def put_item(self, project, tipo, name, contenido, sha, modificado) -> None:
+        with self._tx() as cx:
+            cx.execute("INSERT OR REPLACE INTO digital_project_items(project, tipo, name,"
+                       " contenido, sha, modificado) VALUES (?,?,?,?,?,?)",
+                       (project, tipo, name, contenido, sha, modificado))
+
+    def get_item(self, project, tipo, name) -> dict | None:
+        return self._uno("SELECT * FROM digital_project_items WHERE project=? AND tipo=? AND"
+                         " name=?", (project, tipo, name))
+
+    def items_of(self, project) -> list[dict]:
+        return self._todos("SELECT tipo, name, sha, modificado FROM digital_project_items"
+                           " WHERE project=? ORDER BY tipo, name", (project,))
+
+    def delete_item(self, project, tipo, name) -> None:
+        with self._tx() as cx:
+            cx.execute("DELETE FROM digital_project_items WHERE project=? AND tipo=? AND"
+                       " name=?", (project, tipo, name))
 
 
 class DigitalExercisesRepository:

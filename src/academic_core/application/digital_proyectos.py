@@ -26,6 +26,14 @@
   difiere. Si no se puede decidir (secuencial, buses, nombres distintos, demasiadas
   entradas, DRC) el resultado es ``sin_verificar`` con el motivo, nunca «equivalentes».
 
+- **Otros contenidos** (``guarda_contenido``): expresiones, bancos de pruebas, FSM,
+  informes y calculadoras, cada uno validado con el formato de su pestaña (ver
+  :data:`TIPOS_CONTENIDO`) y guardado como texto canónico con sha256 (comprobado al abrir:
+  falla cerrado). No llevan historial de versiones (solo los diseños lo tienen); se
+  renombran y borran con el proyecto. ``prueba`` ejecuta un banco guardado sobre un
+  diseño del proyecto (motor F8-Q); ``recalcula`` repite una calculadora guardada;
+  ``guarda_informe`` guarda el informe de un diseño del proyecto.
+
 No hace: ramas ni fusión de versiones, sincronización entre equipos, ni la UI.
 """
 
@@ -33,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -40,6 +49,17 @@ from academic_core.application.digital_design import DigitalDesign
 from academic_core.errors import ValidationError
 
 ETIQUETAS = ("manual", "autoguardado", "antes de borrar", "restaurada")
+#: tipo → qué es (y con qué se valida)
+TIPOS_CONTENIDO = {
+    "expresion": "expresiones booleanas, una por línea, «F = …» o sueltas (parser DL-0)",
+    "banco_pruebas": "{entradas, salidas, csv}: vectores en CSV (testbench.leer_csv, DL-4)",
+    "fsm": "diagrama de estados digital-fsm/1 (pestaña Secuencial, DL-8)",
+    "informe": "{formato: md|tex|html, texto} (informes DL-10)",
+    "calculadora": "{calculadora, valores}: una calculadora de DL-6 y sus campos",
+}
+MAX_CONTENIDO = 512 * 1024
+MAX_LINEAS_EXPR = 64
+_CON_NOMBRE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=(?!>)(.*)$")
 MAX_NOMBRE = 120
 MAX_NOTA = 2000
 MAX_ENTRADAS_EQUIV = 16
@@ -170,6 +190,83 @@ def compara_disenos(a: DigitalDesign, b: DigitalDesign) -> Comparacion:
                        funcional, motivo, cx)
 
 
+def _contenido_tipado(tipo: str, valor) -> str:
+    """Valida ``valor`` según ``tipo`` y devuelve su texto canónico (falla cerrado)."""
+    if tipo not in TIPOS_CONTENIDO:
+        raise _bad(f"tipo de contenido desconocido «{tipo}»: {', '.join(TIPOS_CONTENIDO)}")
+    if tipo == "expresion":
+        from academic_core.domain.digital.boolean.parse import parse_expr
+        if not isinstance(valor, str):
+            raise _bad("las expresiones van como texto")
+        lineas = [x.strip() for x in valor.strip().splitlines() if x.strip()]
+        if not lineas or len(lineas) > MAX_LINEAS_EXPR:
+            raise _bad(f"de 1 a {MAX_LINEAS_EXPR} expresiones")
+        nombres = set()
+        for x in lineas:
+            m = _CON_NOMBRE.match(x)               # «F = …» («=>» es la implicación)
+            nombre, expr = (m.group(1), m.group(2)) if m else ("", x)
+            if nombre:
+                if nombre in nombres:
+                    raise _bad(f"salida repetida: «{nombre}»")
+                nombres.add(nombre)
+            parse_expr(expr)                       # BoolParseError es ValidationError
+        texto = "\n".join(lineas)
+    elif tipo == "fsm":
+        from academic_core.application.digital_seq import Diagrama
+        t = valor.a_json() if hasattr(valor, "a_json") else \
+            valor if isinstance(valor, str) else json.dumps(valor)
+        texto = Diagrama.desde_json(t).a_json()
+    else:
+        if not isinstance(valor, dict):
+            raise _bad(f"el contenido «{tipo}» es un objeto")
+        if tipo == "banco_pruebas":
+            from academic_core.domain.digital.testbench import leer_csv
+            if set(valor) != {"entradas", "salidas", "csv"}:
+                raise _bad("el banco de pruebas es {entradas, salidas, csv}")
+            ent, sal, csv = valor["entradas"], valor["salidas"], valor["csv"]
+            if not (isinstance(ent, list) and isinstance(sal, list) and isinstance(csv, str)
+                    and ent and all(isinstance(x, str) and x for x in ent + sal)
+                    and len(set(ent + sal)) == len(ent) + len(sal)):
+                raise _bad("entradas y salidas: listas de nombres distintos; csv: texto")
+            leer_csv(csv, ent, sal)
+            canon = {"entradas": ent, "salidas": sal, "csv": csv.strip()}
+        elif tipo == "informe":
+            from academic_core.application.digital_informe import FORMATOS
+            if set(valor) != {"formato", "texto"} or valor["formato"] not in FORMATOS \
+                    or not isinstance(valor["texto"], str) or not valor["texto"].strip():
+                raise _bad(f"el informe es {{formato: {'|'.join(FORMATOS)}, texto}}")
+            canon = dict(valor)
+        else:                                       # calculadora
+            from academic_core.application.digital_calc import calculadora
+            if set(valor) != {"calculadora", "valores"} or \
+                    not isinstance(valor["valores"], dict):
+                raise _bad("la calculadora es {calculadora, valores}")
+            try:
+                c = calculadora(str(valor["calculadora"]))
+            except ValueError as e:
+                raise _bad(str(e)) from None
+            claves = {campo[0] for campo in c.campos}
+            for k, v in valor["valores"].items():
+                if k not in claves:
+                    raise _bad(f"la calculadora {c.id} no tiene el campo «{k}»")
+                if not isinstance(v, (str, int, bool)):
+                    raise _bad(f"valor no admitido en «{k}»")
+            canon = {"calculadora": c.id, "valores": dict(valor["valores"])}
+        texto = json.dumps(canon, sort_keys=True, ensure_ascii=False)
+    if len(texto) > MAX_CONTENIDO:
+        raise _bad(f"el contenido pasa de {MAX_CONTENIDO} caracteres")
+    return texto
+
+
+def _valor_de(tipo: str, texto: str):
+    if tipo == "expresion":
+        return texto
+    if tipo == "fsm":
+        from academic_core.application.digital_seq import Diagrama
+        return Diagrama.desde_json(texto)
+    return json.loads(texto)
+
+
 class DigitalProjectsService:
     def __init__(self, repo, academic=None):
         """``academic``: el ``AcademicRepository`` (opcional). Con él, el enlace exige que la
@@ -226,8 +323,9 @@ class DigitalProjectsService:
     def borra_proyecto(self, project: str) -> None:
         """Solo un proyecto sin diseños vivos (los borrados y su historial se van con él)."""
         self._proyecto(project)
-        if self.repo.designs_of(project):
-            raise _bad(f"el proyecto {project} tiene diseños; bórralos o muévelos antes")
+        if self.repo.designs_of(project) or self.repo.items_of(project):
+            raise _bad(f"el proyecto {project} tiene diseños o contenidos; bórralos o "
+                       "muévelos antes")
         self.repo.delete_project(project)
 
     def disenos(self, project: str) -> list[str]:
@@ -408,6 +506,60 @@ class DigitalProjectsService:
         if crudo is None:
             raise _bad(f"el diseño {name} no tiene un ejercicio asociado")
         return DigitalExercisesService().corrige(crudo, self._fila(project, name)["contenido"])
+
+    # -- otros contenidos -----------------------------------------------------------------
+    def guarda_contenido(self, project: str, tipo: str, name: str, valor) -> str:
+        """Guarda (o sustituye) un contenido; devuelve su sha256."""
+        self._proyecto(project)
+        name = _nombre(name, "nombre del contenido")
+        texto = _contenido_tipado(tipo, valor)
+        self.repo.put_item(project, tipo, name, texto, _sha(texto), _ahora().isoformat())
+        return _sha(texto)
+
+    def contenidos(self, project: str) -> list[tuple[str, str]]:
+        """(tipo, nombre), por tipo y nombre."""
+        self._proyecto(project)
+        return [(r["tipo"], r["name"]) for r in self.repo.items_of(project)]
+
+    def abre_contenido(self, project: str, tipo: str, name: str):
+        """El contenido: texto (expresión), ``Diagrama`` (fsm) o dict (los demás)."""
+        f = self.repo.get_item(project, tipo, name)
+        if f is None:
+            raise _bad(f"no existe el contenido {tipo} «{name}» en {project}")
+        if _sha(f["contenido"]) != f["sha"]:
+            raise _bad(f"el contenido {tipo} «{name}» está alterado (sha256 distinto)")
+        if _contenido_tipado(tipo, _valor_de(tipo, f["contenido"])) != f["contenido"]:
+            raise _bad(f"el contenido {tipo} «{name}» no es canónico")
+        return _valor_de(tipo, f["contenido"])
+
+    def borra_contenido(self, project: str, tipo: str, name: str) -> None:
+        if self.repo.get_item(project, tipo, name) is None:
+            raise _bad(f"no existe el contenido {tipo} «{name}» en {project}")
+        self.repo.delete_item(project, tipo, name)
+
+    def prueba(self, project: str, banco: str, diseno: str):
+        """Ejecuta el banco guardado sobre un diseño del proyecto (motor F8-Q)."""
+        from academic_core.domain.digital.testbench import ejecutar_diseno, leer_csv
+        b = self.abre_contenido(project, "banco_pruebas", banco)
+        d = self.abre(project, diseno)
+        return ejecutar_diseno(d.elements, d.wires,
+                               leer_csv(b["csv"], b["entradas"], b["salidas"]))
+
+    def recalcula(self, project: str, name: str, diseno: str | None = None):
+        """Repite la calculadora guardada (con un diseño del proyecto si la necesita)."""
+        from academic_core.application.digital_calc import calculadora, calcular
+        c = self.abre_contenido(project, "calculadora", name)
+        d = self.abre(project, diseno) if diseno and \
+            calculadora(c["calculadora"]).circuito else None
+        return calcular(c["calculadora"], c["valores"], d)
+
+    def guarda_informe(self, project: str, diseno: str, formato: str = "md",
+                       name: str | None = None) -> str:
+        from academic_core.application.digital_informe import informe
+        texto = informe(self.abre(project, diseno), formato)
+        n = name or f"{diseno}.{formato}"
+        self.guarda_contenido(project, "informe", n, {"formato": formato, "texto": texto})
+        return n
 
 
 def servicio(db, academic=None) -> DigitalProjectsService:

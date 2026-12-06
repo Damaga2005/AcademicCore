@@ -562,3 +562,13 @@ def test_resolucion_continua_y_metaestabilidad_del_lienzo_en_la_pestana(qtbot):
     _escribir(qtbot, campo, "tau=2 t0=1 intervalo=100")
     qtbot.mouseClick(b_l, L)
     assert "P(un cambio no se resuelve a tiempo)" in vista.bloq_txt.toPlainText()
+
+
+def test_nueva_sin_estados_no_lanza_y_lo_dice(qtbot):
+    """Regresión (hallada en DL-12): «Nueva» dejaba escapar el ValidationError de un
+    diagrama sin estados desde el slot del botón."""
+    vista = V.DigitalSeqView()
+    qtbot.addWidget(vista)
+    vista.nueva()
+    assert vista.diag.text().startswith("✘") and "estado" in vista.diag.text()
+    assert vista.tabla.toPlainText() == ""

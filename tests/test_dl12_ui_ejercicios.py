@@ -209,3 +209,91 @@ def test_siguiente_nuevo_y_adaptado_guardan_intentos(qtbot, tmp_path):
     qtbot.addWidget(sin)
     assert not sin.btn_nuevo_ej.isEnabled()
     assert sin.siguiente("reducir_sop", 1) is None and sin.enunciado.text().startswith("✘")
+
+
+def test_diferencias_en_el_lienzo_del_panel(qtbot, tmp_path):
+    from test_ux_engineering import _core
+
+    from academic_core.ui.logic_analyzer import LogicAnalyzerPanel
+    p = LogicAnalyzerPanel(_core(tmp_path))
+    qtbot.addWidget(p)
+    v = p.ejercicios
+    assert v.nuevo_proyecto("P")
+    antes = dibujar("A*B + C", list("ABC"))
+    p.editor.canvas.set_design(antes)
+    assert v.guardar("d", "") == 1
+    despues = DigitalDesign.from_json(antes.to_json())
+    g = despues.add_gate("NOT")
+    despues.connect("C", g, 0)
+    and_ = next(k for k, e in despues.elements.items() if e["type"] == "AND")
+    despues.elements[and_]["x"] += 3                       # cambia un campo
+    p.editor.canvas.set_design(despues)
+    assert v.guardar("d", "") == 2
+    # lo nuevo (puerta NOT) y lo cambiado (la AND movida) quedan marcados en el lienzo
+    marcados = v.diferencias_en_lienzo(1)
+    assert set(marcados) == {g, and_}
+    assert p.tabs.currentWidget() is p.editor
+    assert p.editor.canvas.resaltados == frozenset(marcados)
+    assert set(p.editor.canvas.design.elements) == set(despues.elements)
+    # del lado de la versión antigua: la NOT no existe; queda la AND cambiada
+    assert v.diferencias_en_lienzo(1, lado="antes") == [and_]
+    assert set(p.editor.canvas.design.elements) == set(antes.elements)
+    # sin cambios: nada marcado
+    assert v.diferencias_en_lienzo(2) == []
+    assert p.editor.canvas.resaltados == frozenset()
+    # solo cambia el cableado (A y B intercambian pines en la AND): se marca la AND, a
+    # los dos lados (cable nuevo / cable quitado)
+    cruzado = DigitalDesign.from_json(despues.to_json())
+    cruzado.wires = [(("B" if s == "A" else "A" if s == "B" else s), d, pp)
+                     if d == and_ else (s, d, pp) for s, d, pp in cruzado.wires]
+    p.editor.canvas.set_design(cruzado)
+    assert v.guardar("d", "") == 3
+    assert v.diferencias_en_lienzo(2) == [and_]
+    assert v.diferencias_en_lienzo(2, lado="antes") == [and_]
+
+
+def test_otros_contenidos_desde_la_pestana(qtbot, tmp_path):
+    from test_ux_engineering import _core
+
+    from academic_core.ui.logic_analyzer import LogicAnalyzerPanel
+    p = LogicAnalyzerPanel(_core(tmp_path))
+    qtbot.addWidget(p)
+    v = p.ejercicios
+    v.nuevo_proyecto("P")
+    d = dibujar("A*B + C", list("ABC"))
+    p.editor.canvas.set_design(d)
+    v.guardar("d", "")
+    assert v.guardar_contenido("expresion", "e", "F = A*B + C")
+    assert not v.guardar_contenido("expresion", "e2", "F = A +")
+    assert v.estado.text().startswith("✘")
+    assert not v.guardar_contenido("banco_pruebas", "b", "{roto")
+    out = next(k for k, e in d.elements.items() if e["type"] == "OUTPUT")
+    banco = {"entradas": list("ABC"), "salidas": [out],
+             "csv": f"A,B,C,{out}\n0,0,1,1\n1,1,0,1\n1,0,0,0"}
+    assert v.guardar_contenido("banco_pruebas", "b", json.dumps(banco))
+    r = v.probar_banco("b", "d")
+    assert r.fallan == 0 and "✔ 3/3" in v.comparacion.toPlainText()
+    assert v.guardar_informe() == "d.md"
+    assert v.guardar_contenido("calculadora", "c",
+                               json.dumps({"calculadora": "bases",
+                                           "valores": {"numero": "5", "origen": 10}}))
+    assert v.recalcular("c").valor == "101"
+    # la FSM de «Secuencial» se guarda y vuelve a abrirse allí
+    p.secuencial.plantilla.setCurrentIndex(0)
+    p.secuencial.cargar_plantilla()
+    original = p.secuencial.diagrama.diagrama.a_json()
+    assert v.guardar_fsm_actual("m")
+    p.secuencial.nueva()
+    assert p.secuencial.diagrama.diagrama.a_json() != original
+    v.abrir_contenido("fsm", "m")
+    assert p.tabs.currentWidget() is p.secuencial
+    assert p.secuencial.diagrama.diagrama.a_json() == original
+    textos = [v.contenidos.item(i).text() for i in range(v.contenidos.count())]
+    assert textos == ["banco_pruebas · b", "calculadora · c", "expresion · e", "fsm · m",
+                      "informe · d.md"]
+    v.contenidos.setCurrentRow(2)
+    assert v.nombre_contenido.text() == "e" and v.tipo_contenido.currentData() == "expresion"
+    assert v.abrir_contenido() == "F = A*B + C"
+    assert v.texto_contenido.toPlainText() == "F = A*B + C"
+    assert v.borrar_contenido()
+    assert v.contenidos.count() == 4

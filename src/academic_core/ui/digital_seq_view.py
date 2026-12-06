@@ -756,8 +756,20 @@ class DigitalSeqView(QWidget):
         self.tabla.setPlainText("")
         self._diagrama_cambiado()
 
+    def poner_diagrama(self, diagrama) -> None:
+        """DL-12: abre en el editor de estados un diagrama (p. ej. guardado en un proyecto)."""
+        self.diagrama.diagrama = diagrama
+        self.diagrama.activo = None
+        self._diagrama_cambiado()
+
     def _diagrama_cambiado(self) -> None:
-        m, diag = Q.fsm_de_diagrama(self.diagrama.diagrama)
+        try:
+            m, diag = Q.fsm_de_diagrama(self.diagrama.diagrama)
+        except AcademicCoreError as exc:      # p. ej. «Nueva»: sin estados todavía
+            self.diag.setText("✘ " + _msg(exc))
+            self.tabla.setPlainText("")
+            self.diagrama.update()
+            return
         self.diag.setText(Q.diagnostico_texto(diag))
         if m is not None:
             self.tabla.setPlainText(a_texto(m))
