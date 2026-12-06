@@ -234,19 +234,37 @@ def test_zoom_encajar_y_clics_tras_el_zoom(page, qtbot):
 
 
 def test_minimapa_aparece_y_recentra(page, qtbot):
+    """Contenido que a zoom 1 no cabe, pero que «ajustar» sí encuadra con cualquier
+    lienzo de más de ~140 px de alto (zoom necesario ≈ alto / (66·20) ≫ zoom mínimo).
+    Antes el segundo elemento estaba en (400, 300): con el lienzo a 598 px el zoom
+    necesario (0,097) quedaba por debajo del mínimo (0,1) y el minimapa seguía, con razón;
+    la prueba dependía del alto que diera el gestor de ventanas."""
     c = page.canvas
     c.place("AND", 1, 1)
-    c.place("AND", 400, 300)
+    c.place("AND", 100, 60)
     c.vp.zoom = 1.0
     c.vp.pan_x = c.vp.pan_y = 0
+    assert c.height() / (c.vp.grid * 66) > c.vp.min_zoom      # precondición explícita
     mm = c._minimap()
     assert mm is not None
     x, y, w, h = mm.rect
     qtbot.mouseClick(c, L, pos=QPoint(int(x + w - 3), int(y + h - 3)))
     view = c.vp.visible_grid_box(c.width(), c.height())
-    assert view.x1 > 200                              # la vista se fue al otro extremo
+    assert view.y1 > 60 and view.x1 > 100          # la vista se fue al otro extremo
     c.fit()
     assert c._minimap() is None
+
+
+def test_minimapa_sigue_si_ni_ajustando_cabe(page):
+    """Límite: si el zoom mínimo no deja encuadrar el contenido, «ajustar» no lo
+    encuadra entero y el minimapa se mantiene (no es un fallo: es lo que se ve)."""
+    c = page.canvas
+    c.place("AND", 1, 1)
+    alto = int(c.height() / (c.vp.grid * c.vp.min_zoom)) + 20     # no cabe ni al mínimo
+    c.place("AND", 1, alto)
+    c.fit()
+    assert c.vp.zoom == c.vp.min_zoom
+    assert c._minimap() is not None
 
 
 def test_estilos_iec_y_ansi_pintan(page):
