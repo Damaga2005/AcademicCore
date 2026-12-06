@@ -33,7 +33,9 @@ sobreaproximación (todos los órdenes, cada biestable por separado), así que e
 valor está determinado y la X sobra. Que admita los dos no prueba que los dos se alcancen.
 
 Uso: ``PYTHONPATH=src python tests/herramientas/enumeracion_tres_biestables.py [procesos]
-[pasos]`` (pasos: 1 por defecto).
+[pasos] [registro]`` (pasos: 1 por defecto). Con ``registro`` (un fichero JSONL), cada
+circuito terminado se apunta allí y, si se relanza, los ya apuntados se suman sin repetirlos
+(para ejecuciones largas que se interrumpen).
 Imprime los recuentos y sale con 1 al primer contraejemplo (que imprime).
 """
 
@@ -168,27 +170,54 @@ def _fijar_pasos(n):
     PASOS = n
 
 
+def _con_spec(spec):
+    return spec, comprobar(spec)
+
+
 def main() -> int:
     global PASOS
     procesos = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     PASOS = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    registro = Path(sys.argv[3]) if len(sys.argv) > 3 else None
     t0 = time.time()
     lista = circuitos()
     print("circuitos (salvo permutación):", len(lista), "| pasos:", PASOS, flush=True)
     total = dict.fromkeys(("circuitos", "historias", "exactos", "sanos", "x", "x_un_valor",
-                           "lazo_error",
-                           "error_tras_carrera", "oscila_tras_carrera"), 0)
+                           "lazo_error", "error_tras_carrera", "oscila_tras_carrera"), 0)
+    hechos: dict[str, dict] = {}
+    if registro is not None and registro.exists():
+        for linea in registro.read_text().splitlines():
+            try:
+                e = json.loads(linea)
+            except json.JSONDecodeError:        # última línea cortada por la interrupción
+                continue
+            if e["pasos"] == PASOS:
+                hechos[e["spec"]] = e["cuenta"]
+    validos = {repr(s_) for s_ in lista}
+    for clave, r in hechos.items():
+        if clave in validos:
+            total["circuitos"] += 1
+            for k, v in r.items():
+                total[k] += v
+    pendientes = [s_ for s_ in lista if repr(s_) not in hechos]
+    print("ya hechos:", len(lista) - len(pendientes), "| pendientes:", len(pendientes),
+          flush=True)
+    f = registro.open("a") if registro is not None else None
     with Pool(procesos, initializer=_fijar_pasos, initargs=(PASOS,)) as pool:
-        for i, r in enumerate(pool.imap_unordered(comprobar, lista, chunksize=20), 1):
+        for i, (spec, r) in enumerate(pool.imap_unordered(_con_spec, pendientes,
+                                                          chunksize=5), 1):
             if "contraejemplo" in r:
                 print("CONTRAEJEMPLO:", json.dumps(r["contraejemplo"], default=str), flush=True)
                 pool.terminate()
                 return 1
+            if f is not None:
+                f.write(json.dumps({"pasos": PASOS, "spec": repr(spec), "cuenta": r}) + "\n")
+                f.flush()
             total["circuitos"] += 1
             for k, v in r.items():
                 total[k] += v
             if i % 2000 == 0:
-                print(f"{i}/{len(lista)} ({time.time() - t0:.0f} s)", flush=True)
+                print(f"{i}/{len(pendientes)} ({time.time() - t0:.0f} s)", flush=True)
     print(json.dumps(total), f"{time.time() - t0:.0f} s", flush=True)
     return 0
 
