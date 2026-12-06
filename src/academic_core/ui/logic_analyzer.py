@@ -270,15 +270,17 @@ class LogicAnalyzerPanel(QWidget):
         self.intercambio = DigitalIntercambioView(diseno=lambda: self.editor.canvas.design)
         self.intercambio.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.intercambio, "Importar / Exportar")
-        from academic_core.infrastructure.digital_store import DigitalProjectsRepository
+        from academic_core.application import digital_ejercicios as _dej
+        from academic_core.application import digital_proyectos as _dpr
         from academic_core.ui.digital_ejercicios_view import DigitalEjerciciosView
         db = getattr(app, "db", None)
         mastery = getattr(app, "mastery", None)
         self.ejercicios = DigitalEjerciciosView(
             diseno=lambda: self.editor.canvas.design,
-            repo=DigitalProjectsRepository(db) if db is not None else None,
-            maestria=self._maestria_digital if mastery is not None else None,
-            academic=getattr(app, "academic", None))
+            proyectos=_dpr.servicio(db, getattr(app, "academic", None)) if db is not None
+            else None,
+            ejercicios=_dej.servicio(db),
+            maestria=self._maestria_digital if mastery is not None else None)
         self.ejercicios.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.ejercicios, "Ejercicios y proyectos")
         layout.addWidget(self.tabs, 1)

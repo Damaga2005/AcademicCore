@@ -24,9 +24,9 @@ import sys
 import pytest
 from test_dl10_intercambio import _diseno_aleatorio, _tabla_aleatoria
 
+from academic_core.application import digital_externos as X
 from academic_core.application.digital_intercambio import blif_a_diseno, diseno_a_blif
 from academic_core.domain.digital.boolean.truth import TruthTable
-from academic_core.domain.digital.formatos import externos as X
 from academic_core.domain.digital.formatos.pla import escribir_pla
 
 _SIN_SHEBANG = pytest.mark.skipif(sys.platform == "win32",

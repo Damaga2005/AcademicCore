@@ -408,3 +408,9 @@ class DigitalProjectsService:
         if crudo is None:
             raise _bad(f"el diseño {name} no tiene un ejercicio asociado")
         return DigitalExercisesService().corrige(crudo, self._fila(project, name)["contenido"])
+
+
+def servicio(db, academic=None) -> DigitalProjectsService:
+    """El servicio con su repositorio SQLite (la UI no importa infraestructura)."""
+    from academic_core.infrastructure.digital_store import DigitalProjectsRepository
+    return DigitalProjectsService(DigitalProjectsRepository(db), academic)

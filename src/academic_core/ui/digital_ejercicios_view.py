@@ -63,15 +63,20 @@ class DigitalEjerciciosView(QWidget):
     #: un circuito (solución o versión guardada) que pasa al editor
     abrir_en_editor = Signal(object)
 
-    def __init__(self, parent=None, diseno=None, repo=None, maestria=None, academic=None):
-        """``diseno``: callable → ``DigitalDesign`` del editor. ``repo``: el
-        ``DigitalProjectsRepository`` (sin él, la parte de proyectos queda desactivada).
+    def __init__(self, parent=None, diseno=None, repo=None, maestria=None, academic=None,
+                 proyectos=None, ejercicios=None):
+        """``diseno``: callable → ``DigitalDesign`` del editor. ``proyectos``: el
+        ``DigitalProjectsService`` (o ``repo``, su repositorio; sin ninguno, la parte de
+        proyectos queda desactivada). ``ejercicios``: el ``DigitalExercisesService`` (con
+        repositorio de entregados, «siguiente nuevo» y «según mis resultados» funcionan).
         ``maestria``: callable(AttemptEvidence) que la aplica (opcional)."""
         super().__init__(parent)
         self._diseno = diseno
         self._maestria = maestria
-        self.ex = DigitalExercisesService()
-        self.proy = DigitalProjectsService(repo, academic) if repo is not None else None
+        self.ex = ejercicios if ejercicios is not None else DigitalExercisesService()
+        self.proy = proyectos if proyectos is not None else (
+            DigitalProjectsService(repo, academic) if repo is not None else None)
+        self._entregado = False         # el ejercicio abierto se entregó con «siguiente»
         self.ejercicio: dict | None = None
         self.correccion: dict | None = None
         self.nivel_pista = 0
@@ -104,6 +109,15 @@ class DigitalEjerciciosView(QWidget):
         for w in (self.plantilla, self.nivel, self.semilla, self.btn_generar, self.btn_banco):
             f.addWidget(w)
         li.addLayout(f)
+        f1 = QHBoxLayout()
+        self.btn_nuevo_ej = QPushButton("Siguiente nuevo")
+        self.btn_nuevo_ej.setToolTip("Uno de la plantilla y el nivel elegidos que no hayas "
+                                     "recibido ya")
+        self.btn_adaptado = QPushButton("Siguiente según mis resultados")
+        for w in (self.btn_nuevo_ej, self.btn_adaptado):
+            w.setEnabled(self.ex.repo is not None)
+            f1.addWidget(w)
+        li.addLayout(f1)
         self.enunciado = QLabel("Genera un ejercicio o abre uno del banco.")
         self.enunciado.setWordWrap(True)
         li.addWidget(self.enunciado)
@@ -184,6 +198,8 @@ class DigitalEjerciciosView(QWidget):
         der.setEnabled(self.proy is not None)
 
         self.btn_generar.clicked.connect(lambda: self.generar())
+        self.btn_nuevo_ej.clicked.connect(lambda: self.siguiente())
+        self.btn_adaptado.clicked.connect(lambda: self.siguiente_adaptado())
         self.btn_banco.clicked.connect(self._banco)
         self.btn_corregir.clicked.connect(lambda: self.corregir())
         self.respuesta.returnPressed.connect(lambda: self.corregir())
@@ -214,6 +230,7 @@ class DigitalEjerciciosView(QWidget):
     # -- ejercicios -------------------------------------------------------------------------
     def _mostrar_ejercicio(self, crudo: dict) -> None:
         self.ejercicio, self.correccion, self.nivel_pista = crudo, None, 0
+        self._entregado = False
         self._intento = 0
         es_texto = crudo.get("entrega", "circuito") == "expresion"
         self.respuesta.setEnabled(es_texto)
@@ -240,6 +257,33 @@ class DigitalEjerciciosView(QWidget):
             return None
         self._mostrar_ejercicio(c)
         return c
+
+    def siguiente(self, plantilla: str | None = None, nivel: int | None = None) -> dict | None:
+        """Un ejercicio que el alumno no ha recibido; sus intentos se guardan."""
+        try:
+            r = self.ex.siguiente(ALUMNO, plantilla or self.plantilla.currentData(),
+                                  nivel or self.nivel.value())
+        except AcademicCoreError as e:
+            self.enunciado.setText("✘ " + _msg(e))
+            return None
+        self._mostrar_ejercicio(r["ejercicio"])
+        self._entregado = True
+        return r
+
+    def siguiente_adaptado(self) -> dict | None:
+        try:
+            r = self.ex.siguiente_adaptado(ALUMNO)
+        except AcademicCoreError as e:
+            self.enunciado.setText("✘ " + _msg(e))
+            return None
+        self._mostrar_ejercicio(r["ejercicio"])
+        self._entregado = True
+        i = self.plantilla.findData(r["plantilla"])
+        if i >= 0:
+            self.plantilla.setCurrentIndex(i)
+        self.nivel.setValue(r["nivel"])
+        self.enunciado.setText(f"({r['motivo']}) " + self.enunciado.text())
+        return r
 
     def abrir_ejercicio(self, texto: str) -> dict | None:
         """Un ejercicio del banco (JSON ``digital-exercise/1``), validado antes de abrirlo."""
@@ -273,7 +317,8 @@ class DigitalEjerciciosView(QWidget):
         else:
             entrega = self._diseno()
         try:
-            r = self.ex.corrige(self.ejercicio, entrega)
+            r = (self.ex.corrige_entregado(ALUMNO, self.ejercicio, entrega, self.nivel_pista)
+                 if self._entregado else self.ex.corrige(self.ejercicio, entrega))
         except AcademicCoreError as e:
             self.resultado.setPlainText("✘ " + _msg(e))
             return None

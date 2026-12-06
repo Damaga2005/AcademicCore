@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 
 from academic_core.application import digital_intercambio as I
 from academic_core.application.digital_informe import informe
-from academic_core.domain.digital.formatos import externos
+from academic_core.application import digital_externos as externos
 from academic_core.errors import AcademicCoreError
 
 IMPORTAR = (("blif", "BLIF"), ("pla", "PLA (Espresso)"), ("csv", "Tabla de verdad (CSV)"))

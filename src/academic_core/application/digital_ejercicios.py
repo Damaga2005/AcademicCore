@@ -17,8 +17,9 @@ Une, sin lógica de corrección propia, lo que hay en el dominio:
 - ``registra_conceptos``: da de alta la asignatura, los temas y los conceptos de
   ``domain/digital/conceptos`` sin pisar lo que ya exista.
 
-No hace: «no repetir lo ya entregado» (no hay almacén de entregas digitales), adaptar la
-dificultad a los fallos, ni abrir el ejercicio en el laboratorio (UI).
+- ``siguiente`` / ``corrige_entregado`` / ``siguiente_adaptado`` (con el repositorio de la
+  migración 034): no repetir un contenido ya entregado al alumno y elegir plantilla y nivel
+  con la regla de ``domain/digital/adaptativo``.
 """
 
 from __future__ import annotations
@@ -74,7 +75,85 @@ def _corregir_comb(ej: EJ.Ejercicio, entrega) -> EJ.Correccion:
     return EJ.corregir_circuito(ej, *planos)
 
 
+MAX_SEMILLAS = 300
+
+
+def contenido_de(crudo: dict) -> str:
+    """Huella del ejercicio sin id, solución ni fuente: dos semillas que dan la misma
+    función (o la misma FSM) con el mismo enunciado son el mismo ejercicio."""
+    import json as _json
+    base = {k: v for k, v in crudo.items() if k not in ("id", "solucion", "fuente")}
+    return hashlib.sha256(_json.dumps(base, sort_keys=True, ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()
+
+
 class DigitalExercisesService:
+    def __init__(self, repo=None):
+        """``repo``: ``DigitalExercisesRepository`` (entregados e intentos); sin él no hay
+        «no repetir» ni siguiente adaptado."""
+        self.repo = repo
+
+    def _repo(self, que: str):
+        if self.repo is None:
+            raise ValidationError(f"{que} necesita el repositorio de ejercicios entregados")
+        return self.repo
+
+    @staticmethod
+    def _alumno(student_id) -> str:
+        if not isinstance(student_id, str) or not student_id.strip():
+            raise ValidationError("student_id obligatorio")
+        return student_id
+
+    def siguiente(self, student_id: str, plantilla: str, nivel: int = 1,
+                  semilla_base=None) -> dict:
+        """El primer ejercicio de ``plantilla``/``nivel`` (semillas ``base:0``, ``base:1``…)
+        cuyo contenido no se le ha entregado ya a ``student_id``; se registra como
+        entregado. Si en ``MAX_SEMILLAS`` no hay ninguno nuevo, error (no se repite)."""
+        from datetime import UTC, datetime
+        repo = self._repo("siguiente()")
+        self._alumno(student_id)
+        base = student_id if semilla_base is None else str(semilla_base)
+        vistos = repo.contenidos(student_id)
+        for k in range(MAX_SEMILLAS):
+            semilla = f"{base}:{k}"
+            c = self.genera(plantilla, semilla, nivel)
+            h = contenido_de(c)
+            if h not in vistos:
+                repo.registra(student_id, h, plantilla, nivel, semilla,
+                              datetime.now(UTC).isoformat())
+                return {"ejercicio": c, "contenido": h, "plantilla": plantilla,
+                        "nivel": nivel, "semilla": semilla}
+        raise ValidationError(f"no quedan ejercicios nuevos de {plantilla} (nivel {nivel}) "
+                              f"en {MAX_SEMILLAS} semillas")
+
+    def corrige_entregado(self, student_id: str, crudo: dict, entrega, pista: int = 0) -> dict:
+        """Corrige y guarda el intento si el ejercicio se le entregó a ese alumno (si no,
+        se rehúsa: no se puede atribuir el intento a una plantilla y un nivel)."""
+        from datetime import UTC, datetime
+        repo = self._repo("corrige_entregado()")
+        self._alumno(student_id)
+        if isinstance(pista, bool) or pista not in (0, 1, 2, 3):
+            raise ValidationError("pista: 0 (ninguna), 1, 2 o 3")
+        h = contenido_de(crudo)
+        e = repo.entrega(student_id, h)
+        if e is None:
+            raise ValidationError("ese ejercicio no consta como entregado a este alumno")
+        r = self.corrige(crudo, entrega)
+        repo.registra_intento(student_id, h, r["digest"], e["plantilla"], e["nivel"],
+                              r["veredicto"], pista, datetime.now(UTC).isoformat())
+        return r
+
+    def recomienda(self, student_id: str) -> dict:
+        from academic_core.domain.digital.adaptativo import recomienda
+        return recomienda(self._repo("recomienda()").intentos(self._alumno(student_id)),
+                          [k for k, _ in self.plantillas()])
+
+    def siguiente_adaptado(self, student_id: str, semilla_base=None) -> dict:
+        r = self.recomienda(student_id)
+        out = self.siguiente(student_id, r["plantilla"], r["nivel"], semilla_base)
+        out["motivo"] = r["motivo"]
+        return out
+
     def carga(self, crudo: dict):
         """``digital-exercise/1`` (combinacional) o ``digital-seq-exercise/1``."""
         if _es_seq(crudo):
@@ -183,3 +262,11 @@ class DigitalExercisesService:
             attempt_number=attempt_number, outcome="scored", total_score=ratio,
             max_possible=Decimal(1), percentage=ratio * 100, passed=bool(verdict),
             items=(item,))
+
+
+def servicio(db=None) -> DigitalExercisesService:
+    """El servicio con el repositorio de entregados e intentos (migración 034) si hay base."""
+    if db is None:
+        return DigitalExercisesService()
+    from academic_core.infrastructure.digital_store import DigitalExercisesRepository
+    return DigitalExercisesService(DigitalExercisesRepository(db))

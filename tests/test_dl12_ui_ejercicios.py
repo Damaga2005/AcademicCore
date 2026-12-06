@@ -186,3 +186,26 @@ def test_ejercicio_secuencial_en_la_pestana(vista):
     vista.guardar("fsm", "")
     assert vista.asociar()
     assert vista.proy.corrige("P", "fsm")["veredicto"] == "incorrecto"
+
+
+def test_siguiente_nuevo_y_adaptado_guardan_intentos(qtbot, tmp_path):
+    from academic_core.application import digital_ejercicios as DEJ
+    ex = DEJ.servicio(Database(tmp_path / "x.db"))
+    v = DigitalEjerciciosView(diseno=lambda: None, ejercicios=ex)
+    qtbot.addWidget(v)
+    assert v.btn_nuevo_ej.isEnabled() and v.btn_adaptado.isEnabled()
+    a = v.siguiente("reducir_sop", 1)["ejercicio"]
+    b = v.siguiente("reducir_sop", 1)["ejercicio"]
+    assert DEJ.contenido_de(a) != DEJ.contenido_de(b)
+    v.corregir("A")
+    assert [i["veredicto"] for i in ex.repo.intentos("alumno")] == ["incorrecto"]
+    r = v.siguiente_adaptado()
+    assert r["plantilla"] == "reducir_sop" and "fallaste" in v.enunciado.text()
+    # un ejercicio generado a mano (no entregado) se corrige sin guardar intento
+    v.generar("reducir_pos", 1, 1)
+    v.corregir("A")
+    assert len(ex.repo.intentos("alumno")) == 1
+    sin = DigitalEjerciciosView(diseno=lambda: None)
+    qtbot.addWidget(sin)
+    assert not sin.btn_nuevo_ej.isEnabled()
+    assert sin.siguiente("reducir_sop", 1) is None and sin.enunciado.text().startswith("✘")

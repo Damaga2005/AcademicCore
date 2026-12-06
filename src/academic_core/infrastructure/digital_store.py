@@ -143,3 +143,59 @@ class DigitalProjectsRepository:
             for t in ("digital_designs", "digital_design_versions"):
                 cx.execute(f"UPDATE {t} SET project=?, name=? WHERE project=? AND name=?",
                            (to_project, new_name, project, name))
+
+
+class DigitalExercisesRepository:
+    """Entregados e intentos de ejercicios digitales (migración 034)."""
+
+    def __init__(self, db):
+        self.db = db
+
+    def contenidos(self, student_id: str) -> set[str]:
+        cx = self.db.connect()
+        try:
+            return {r[0] for r in cx.execute(
+                "SELECT contenido FROM digital_exercises_delivered WHERE student_id=?",
+                (student_id,))}
+        finally:
+            cx.close()
+
+    def entrega(self, student_id: str, contenido: str) -> dict | None:
+        cx = self.db.connect()
+        try:
+            r = cx.execute("SELECT * FROM digital_exercises_delivered WHERE student_id=? AND"
+                           " contenido=?", (student_id, contenido)).fetchone()
+            return dict(r) if r else None
+        finally:
+            cx.close()
+
+    def registra(self, student_id, contenido, plantilla, nivel, semilla, entregado) -> bool:
+        cx = self.db.connect()
+        try:
+            n = cx.execute("INSERT OR IGNORE INTO digital_exercises_delivered VALUES"
+                           " (?,?,?,?,?,?)", (student_id, contenido, plantilla, nivel,
+                                              str(semilla), entregado)).rowcount
+            return n == 1
+        finally:
+            cx.close()
+
+    def registra_intento(self, student_id, contenido, correccion, plantilla, nivel,
+                         veredicto, pista, creado) -> bool:
+        cx = self.db.connect()
+        try:
+            n = cx.execute("INSERT OR IGNORE INTO digital_exercise_attempts VALUES"
+                           " (?,?,?,?,?,?,?,?)", (student_id, contenido, correccion, plantilla,
+                                                  nivel, veredicto, pista, creado)).rowcount
+            return n == 1
+        finally:
+            cx.close()
+
+    def intentos(self, student_id: str) -> list[dict]:
+        """En orden de creación (el más antiguo primero)."""
+        cx = self.db.connect()
+        try:
+            return [dict(r) for r in cx.execute(
+                "SELECT * FROM digital_exercise_attempts WHERE student_id=?"
+                " ORDER BY creado, rowid", (student_id,))]
+        finally:
+            cx.close()
