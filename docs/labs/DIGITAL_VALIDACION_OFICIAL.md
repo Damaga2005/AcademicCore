@@ -403,14 +403,14 @@ Prueba de DL-10: `tests/test_dl10_validacion_oficial.py` (`DL10_IDS`). De espres
 entra ningún caso: sus tres ejemplos no traen resultado aparte de la propia entrada o usan
 variables multivaluadas (§4).
 
-## 2. Recuento (medido el 2026-12-05)
+## 2. Recuento (medido el 2026-12-06)
 
-Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py tests/test_dl10_validacion_oficial.py -q -p no:cacheprovider`
+Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py tests/test_dl10_validacion_oficial.py tests/test_dl12_validacion_oficial.py -q -p no:cacheprovider`
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 464 |
-| Con soporte y coinciden | 454 |
+| En el alcance | 496 |
+| Con soporte y coinciden | 486 |
 | Con soporte y discrepan | 10 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 40 grupos |
@@ -1028,6 +1028,43 @@ fuente, y los ejemplos de espresso(5)).
 | `TI-SDYA006-EQ11` | ídem, ec. (10)–(11) y tabla 1 | las mismas lecturas → `ajustar_mtbf` (T0) | To = 8,7 × 10⁻⁶ s (tolerancia relativa 11 %: TI redondea T a 1,02 antes, lo que mueve To hasta un 10,2 %, más un 0,6 % de redondeo de To) | 9,28 × 10⁻⁶ s (6,7 %) | DL-8b temporización y metaestabilidad | coincide |
 | `TI-SDYA006-EQ16` | ídem, ec. (14)–(16) | SN74ALS74 (T = 1,0/ns, To = 8,8 × 10⁻⁶ s), fclk 25 MHz y tsu 15 ns como en la ec. (15), fin 10 kHz → `mtbf_sincronizador(..., pendiente=)` | 3273 s ≈ 54 min | 32 729 s | DL-8b temporización y metaestabilidad | discrepa |
 | `TI-SDYA006-AS74` | ídem, tras la ec. (16) | los mismos datos con SN74AS74 (tabla 1: T = 4,0/ns, To = 1,4 × 10³ s) | 2,4 × 10²¹ años | 2,4 × 10²¹ años (2,435) | DL-8b temporización y metaestabilidad | coincide |
+
+DL-12 (corrector «circuito digital», `domain/digital/ejercicios.py`; prueba `tests/test_dl12_validacion_oficial.py`). Las transcripciones son las de DL-0, DL-1 y DL-2 (se importan). En los circuitos el esquema del enunciado se entrega como circuito y la salida pedida es la respuesta oficial; en las expresiones el dato del enunciado es la salida pedida y la respuesta oficial es la entrega, con forma mínima. Coincide = veredicto «correcto».
+
+| Id | Fuente / ejercicio | Entrada al motor | Oficial | Motor | Tipo | Resultado |
+|---|---|---|---|---|---|---|
+| `T04-P1A-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P1.A | esquema `NAND(NOR(NOR(A, B'), AND(A, B)), OR(A, B))` dibujado puerta a puerta → `corregir_circuito` | 1101 | correcto (6 puertas) | DL-12 corrector | coincide |
+| `T05-P1C-DL12` | MIT 6.004 S09, tutorial 5 (Synthesis of combinational logic) sol. P1.C (MUX 4:1, selección A,B; datos C', C, 1, C) | esquema `A'*B'*C' + A'*B*C + A*B'*1 + A*B*C` dibujado puerta a puerta → `corregir_circuito` | 10011101 | correcto (10 puertas) | DL-12 corrector | coincide |
+| `T04-P2D-a-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P2.D (a) | esquema `NAND(NAND(A', B), AND(B, C'))` dibujado puerta a puerta → `corregir_circuito` | A'*B + B' + C | correcto (5 puertas) | DL-12 corrector | coincide |
+| `T04-P2D-b-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P2.D (b) | esquema `NAND(NAND(A', C), NAND(B', C))` dibujado puerta a puerta → `corregir_circuito` | A'*C + B'*C | correcto (5 puertas) | DL-12 corrector | coincide |
+| `T04-P2D-c-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P2.D (c) | esquema `OR(NAND(A', C)', NAND(B, C')')` dibujado puerta a puerta → `corregir_circuito` | A'*C + B*C' | correcto (7 puertas) | DL-12 corrector | coincide |
+| `T04-P2D-d-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P2.D (d) | esquema `OR(AND(A', B), AND(A, C', D), AND(A, B', C))` dibujado puerta a puerta → `corregir_circuito` | A'*B + A*C'*D + A*B'*C | correcto (7 puertas) | DL-12 corrector | coincide |
+| `T04-P2D-e-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P2.D (e) | esquema `OR(AND(A', D'), OR(AND(B, C), AND(D', B)))` dibujado puerta a puerta → `corregir_circuito` | A'*D' + B*C + B*D' | correcto (7 puertas) | DL-12 corrector | coincide |
+| `T03-P2B-DL12` | MIT 6.004 S09, tutorial 3 (CMOS) sol. P2.B (desconexión PARALLEL(SERIES(A,D),SERIES(B,C))) | esquema `NOT(OR(AND(A, D), AND(B, C)))` dibujado puerta a puerta → `corregir_circuito` | A'*B' + A'*C' + B'*D' + C'*D' | correcto (4 puertas) | DL-12 corrector | coincide |
+| `T03-P2B-POS-DL12` | MIT 6.004 S09, tutorial 3 (CMOS) sol. P2.B (forma producto) | esquema `NOT(OR(AND(A, D), AND(B, C)))` dibujado puerta a puerta → `corregir_circuito` | (A' + D')*(B' + C') | correcto (4 puertas) | DL-12 corrector | coincide |
+| `T03-P3A-DL12` | MIT 6.004 S09, tutorial 3 (CMOS) sol. P3.A (desconexión SERIES(A,B) en paralelo con C) | esquema `NOT(OR(AND(A, B), C))` dibujado puerta a puerta → `corregir_circuito` | A'*C' + B'*C' | correcto (3 puertas) | DL-12 corrector | coincide |
+| `W17-P1-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P1 (tabla de 16 filas) | dato `T:1111111111101010`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A' + D' + B'*C' | correcto (4 literales) | DL-12 corrector | coincide |
+| `W17-P3-F-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P3 (F) | dato `T:11011001`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*B' + B*C + B'*C' | correcto (6 literales) | DL-12 corrector | coincide |
+| `W17-P3-G-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P3 (G) | dato `T:11101010`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*B' + C' | correcto (3 literales) | DL-12 corrector | coincide |
+| `W17-P5-C-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P5.C (forma simplificada) | dato `(A + B*C)'`; entrega la respuesta oficial, forma `pos_minima` → `corregir_expresion` | A'*(B' + C') | correcto (3 literales) | DL-12 corrector | coincide |
+| `W17-P5-E-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P5.E (forma simplificada) | dato `(A + B)' + (B + C)' + (A + C)'`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*B' + B'*C' + A'*C' | correcto (6 literales) | DL-12 corrector | coincide |
+| `W17-P5-F-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P5.F (forma simplificada) | dato `((A + C)*B)'`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*C' + B' | correcto (3 literales) | DL-12 corrector | coincide |
+| `W17-P6-A-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P6.A | dato `A' + B'*C' + A*B*C'`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A' + C' | correcto (2 literales) | DL-12 corrector | coincide |
+| `W17-P7-A-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P7.A (puerta de minoría) | dato `T:11101000`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*B' + A'*C' + B'*C' | correcto (6 literales) | DL-12 corrector | coincide |
+| `W17-P8-B-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P8.B | dato `T:00100110`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A*B'*C + B*C' | correcto (5 literales) | DL-12 corrector | coincide |
+| `W17-P9-A-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P9.A (B = B_IN) | dato `T:01110001`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | X'*B + Y*B + X'*Y | correcto (6 literales) | DL-12 corrector | coincide |
+| `W17-P10-B-DL12` | MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas P10.B | dato `A'*C' + A*B' + B'*C'`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*C' + A*B' | correcto (4 literales) | DL-12 corrector | coincide |
+| `T05-P1B-DL12` | MIT 6.004 S09, tutorial 5 (Synthesis of combinational logic) sol. P1.B | dato `Σ:10011101`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | B'*C' + A*B' + B*C | correcto (6 literales) | DL-12 corrector | coincide |
+| `T05-P1D-DL12` | MIT 6.004 S09, tutorial 5 (Synthesis of combinational logic) sol. P1.D (NOT F) | dato `Σ:01100010`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | B*C' + A'*B'*C | correcto (5 literales) | DL-12 corrector | coincide |
+| `T05-P2A-A-DL12` | MIT 6.004 S09, tutorial 5 (Synthesis of combinational logic) sol. P2.A (A) | dato `(A + B)'`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*B' | correcto (2 literales) | DL-12 corrector | coincide |
+| `T05-P2A-B-DL12` | MIT 6.004 S09, tutorial 5 (Synthesis of combinational logic) sol. P2.A (B) | dato `A*B*C + A'*B*C + A'*B'*C + A'*B*C' + A*B'*C + A*B*C'`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | B + C | correcto (2 literales) | DL-12 corrector | coincide |
+| `T04-P6A-MIN-P4-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P6.A (SOP mínima de P4) | dato `Σ:0000000000110010`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A2*B2*B1' + A2*A1'*B2 | correcto (6 literales) | DL-12 corrector | coincide |
+| `T04-P6A-MIN-P2-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P6.A (SOP mínima de P2) | dato `Σ:0000001101010110`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A2*B2'*B1 + A2*A1'*B1 + A1*B2*B1' + A2'*A1*B2 | correcto (12 literales) | DL-12 corrector | coincide |
+| `T04-P3B-P1-SIMP-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P3.B (P1 = A + B) | dato `Σ:00111111`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A + B | correcto (2 literales) | DL-12 corrector | coincide |
+| `T04-P3B-P0-SIMP-DL12` | MIT 6.004 S09, tutorial 4 (Gates and Boolean logic) sol. P3.B (P0 = A + B'C) | dato `Σ:01001111`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A + B'*C | correcto (3 literales) | DL-12 corrector | coincide |
+| `T03-P2B-SOP-DL12` | MIT 6.004 S09, tutorial 3 (CMOS) sol. P2.B (de la forma producto a la SOP) | dato `(A' + D')*(B' + C')`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*B' + A'*C' + B'*D' + C'*D' | correcto (8 literales) | DL-12 corrector | coincide |
+| `T03-P3A-SOP-DL12` | MIT 6.004 S09, tutorial 3 (CMOS) sol. P3.A | dato `NOT(OR(AND(A, B), C))`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*C' + B'*C' | correcto (4 literales) | DL-12 corrector | coincide |
+| `T05-P4B-DL12` | MIT 6.004 S09, tutorial 5 (Synthesis of combinational logic) sol. P4.B (red de desconexión A·(B+C) en paralelo con C·D) | dato `NOT(OR(AND(A, OR(B, C)), AND(C, D)))`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*C' + A'*D' + B'*C' | correcto (6 literales) | DL-12 corrector | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).

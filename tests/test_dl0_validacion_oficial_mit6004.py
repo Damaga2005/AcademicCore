@@ -1873,6 +1873,17 @@ def _dl9_ids() -> list[str]:
     return mod.DL9_IDS
 
 
+def _dl12_ids() -> list[str]:
+    import importlib.util
+    import sys
+    ruta = pathlib.Path(__file__).with_name("test_dl12_validacion_oficial.py")
+    sys.path.insert(0, str(ruta.parent))
+    spec = importlib.util.spec_from_file_location("_dl12_oficial", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.DL12_IDS
+
+
 def _dl10_ids() -> list[str]:
     """Casos de DL-10 (formatos de intercambio), en su propio fichero de pruebas."""
     import importlib.util
@@ -1890,7 +1901,7 @@ DL2_IDS = ({c[0] for c in MINIMAS}
            | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"}
            | DL4_IDS | DL3_IDS | set(DL6_IDS) | set(DL5_IDS)
            | {c[0] for c in E0_CANONICAS} | {c[0] for c in E0_TABLAS}
-           | set(_dl8_ids()) | set(_dl9_ids()) | set(_dl10_ids()))
+           | set(_dl8_ids()) | set(_dl9_ids()) | set(_dl10_ids()) | set(_dl12_ids()))
 
 
 # =====================================================================================
