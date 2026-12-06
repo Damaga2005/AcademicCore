@@ -7,15 +7,19 @@ pregunta "circuito digital", corrector por equivalencia, generador sembrado, enl
 maestría». El detalle está en §15.1–§15.4.
 
 **Estado: hecha en parte.** El corrector, el generador, la evidencia de maestría y los
-proyectos con versiones están implementados y probados en local. La CI no se ha ejecutado
-porque la facturación de la cuenta de GitHub no la deja arrancar (como en DL-10). Lo que no
+proyectos con versiones están implementados y probados en local, y la CI local (trabajo de Linux de `digital.yml`
+en Docker) termina con código 0. La CI de GitHub no arranca por la facturación de la cuenta
+(como en DL-10). Lo que no
 está hecho o está a medias se lista en §2 y §4, sin rebajar su estado.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13; sin CI)
 
 | Orden | Resultado |
 |---|---|
-| `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -q -o addopts="" -p no:cacheprovider tests/test_dl12_*.py` | ver §5 |
+| `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -q -o addopts="" -p no:cacheprovider tests/test_dl12_*.py` | **157 passed** (12 s) |
+| La misma orden con `test_dl0_validacion_oficial_mit6004.py`, `test_dl_pipeline_lista.py`, `test_persistence.py`, `test_circuits_ci15_persistencia.py` y `test_circuits_ci15_migracion_backup.py` (migración 033) | **532 passed, 2 xfailed** (53 s) |
+| Suites de UI: `test_dl12_ui_ejercicios.py`, `test_dl10_ui_intercambio.py`, `test_ux_engineering.py`, `test_product_navigation.py`, `test_ui.py`, `test_ux_shell.py`, `test_single_primary.py` | 117 passed, **1 failed**: `test_digital_logic_circuit_selector_lives_in_configuration`, que **ya fallaba antes** de DL-12 (comprobado en `ac68b6f`) porque esperaba solo las pestañas de DL-6. Corregida la lista en `7d77bb8`; pasa |
+| CI local (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt --commit 7d77bb8`): el trabajo de Linux de `digital.yml` en `ubuntu:24.04` limpio (mismas diferencias declaradas que en `DIGITAL_DL10_MATRIX.md`) | **código 0; 3694 passed, 0 skipped, 10 xfailed** en 3085 s |
 | Validación oficial (regla 11): `tests/test_dl12_validacion_oficial.py` | 32 casos de MIT 6.004 (2009 y 2017): 32 coinciden, 0 discrepan, 0 sin soporte (catálogo en `DIGITAL_VALIDACION_OFICIAL.md` §3) |
 | Mutaciones del corrector (a mano, 8) | 7 detectadas; la 8.ª («mínima» comparando solo literales) es **equivalente** en 3 variables: la búsqueda exhaustiva de las 256 funciones (con sus indiferentes) no encuentra ninguna con dos mínimos en literales y distinto número de términos. En 4 variables no se ha demostrado (§4) |
 | Mutaciones del servicio de proyectos (`digital_proyectos.py`, 15, con un script de un solo uso fuera del repositorio) | 15 detectadas. La única que sobrevivió en la primera pasada (renombrar sobre un nombre borrado que aún tiene historial) destapó un hueco de prueba, ya cubierto con `test_renombrar_sobre_un_borrado_con_historial_no_mezcla` |
@@ -59,8 +63,9 @@ está hecho o está a medias se lista en §2 y §4, sin rebajar su estado.
 - Equivalencia de diseños secuenciales o con buses en `compara`: da «sin verificar», nunca «equivalentes».
 - «No repetir lo ya entregado» y la dificultad adaptativa: no hay almacén de entregas digitales.
 - Windows y macOS: sin máquina ni CI.
-- CI: no se ha ejecutado (facturación de GitHub).
+- CI de GitHub: no se ha ejecutado (facturación). Solo hay CI local de Linux.
 
-## 5. Resultados de la última ejecución
+## 5. CI
 
-Ver la sección final, que se rellena con las órdenes exactas y sus resultados.
+La CI de GitHub no arranca (facturación de la cuenta). La «CI local» de §1 reproduce el
+trabajo de Linux, no la plataforma de GitHub, y no cubre Windows ni macOS.
