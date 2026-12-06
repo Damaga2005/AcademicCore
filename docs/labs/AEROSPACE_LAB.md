@@ -4,6 +4,23 @@ Documento de **especificación**: no describe código escrito, describe lo que s
 
 Fecha de la inspección de código y guías de origen: **2026-10-01** (histórica; no equivale a verificación del estado actual). Esta ficha sigue siendo una **especificación de diseño**, no una certificación global de AerospaceLab. Cualquier módulo o demostración aeroespacial individual que exista debe documentarse y validarse por separado, sin inferir de ello que todo el laboratorio está implementado. Revisión documental: 2026-10-18.
 
+> **Actualización 2026-12-06 — primer corte de motor: «AE transfers».** Transferencia de Hohmann
+> alrededor de un cuerpo, Hohmann interplanetaria con cónicas acopladas, periodo sinódico, épocas de salida
+> y llegada, misión de ida y vuelta y asistencia gravitatoria, en `domain/circuits/orbital/`
+> (`statement.py`, `transfers.py`, `interplanetary.py`, `problems.py`). Matriz:
+> [`AEROSPACE_AE_TRANSFERS_MATRIX.md`](AEROSPACE_AE_TRANSFERS_MATRIX.md). Primera validación oficial
+> del laboratorio (regla 11), con TU Delft OCW AE2104: **60 de 60 apartados en alcance coinciden**, 12 no
+> soportados (no numéricos), 8 cifras parciales (4 coinciden y 4 discrepan como `xfail` estricto) y
+> 2 ejemplos excluidos ([`AEROSPACE_VALIDACION_OFICIAL.md`](AEROSPACE_VALIDACION_OFICIAL.md)). Cierra L3
+> **solo en parte** (falta la bielíptica, el cambio de plano y el Δv combinado); L1, L2 y L4–L30 siguen
+> abiertas. Sin traza E0, interfaz ni ejercicios para este contenido. Probado en local; **la CI de GitHub
+> no se ha ejecutado**. No es una fase cerrada.
+>
+> **Aviso sobre este documento.** El índice remite a §3–§24 (fases AE-R y AE-0…AE-9, decisiones
+> D1–D18), pero el fichero solo contiene §0–§2 y el bloque transversal desde que se añadió al repositorio
+> (433 líneas en toda su historia). Las secciones que faltan no están en el repositorio; el corte descrito arriba
+> no usa numeración de fase para no inventarla.
+
 Fuentes: guía docente `guias_upc\cuatrimestre_7\telecomunicacion-espacial.pdf` (230257 TELESP, 6 ECTS, optativa); `guias_upc\cuatrimestre_5\sistemas-de-control.pdf`, `guias_upc\cuatrimestre_5\sistemas-de-medida.pdf` y `guias_upc\cuatrimestre_7\sensores-actuadores-y-microcontroladores-en-robots-moviles.pdf` solo por lo espacial o de navegación; informe `math_catalog\extra_electromagnetismo.md` (sección 6, Telecomunicación espacial); `MATH_LAB.md` (bloques 18 y 19, decisión D12); `CIRCUITS_LAB.md` (§3.3.1, §3.7, §3.8, §11, fase CI-R); `SIGNALS_LAB.md` (§3.1, D8); y el código real de `domain\circuits\{orbital,satcom,structural,comms,rf}`, `ui\aerospace.py`, `ui\routes.py`, `ui\engineering.py`, `ui\main_window.py`, `ui\modules.py`, `ui\dashboard.py`, `application\engineering.py`, `application\explain_service.py`, `domain\execution\orbital.py` y los tests relacionados.
 
 ---

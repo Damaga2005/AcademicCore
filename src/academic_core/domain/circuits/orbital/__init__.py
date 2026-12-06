@@ -55,6 +55,26 @@ from academic_core.domain.circuits.orbital.orbits import (
     vis_viva_velocity_m_s,
 )
 
+# AE transfers (additive): Hohmann, vuelo interplanetario con cónicas
+# acopladas y entradas de enunciado. Versión propia; ENGINE_VERSION no cambia.
+from academic_core.domain.circuits.orbital.transfers import (  # noqa: E402
+    TRANSFERS_VERSION,
+    HohmannTransfer,
+    hohmann_transfer,
+)
+from academic_core.domain.circuits.orbital.interplanetary import (  # noqa: E402
+    GravityAssist,
+    HohmannPhasing,
+    InterplanetaryHohmann,
+    RoundTrip,
+    SynodicResult,
+    gravity_assist,
+    hohmann_phasing,
+    interplanetary_hohmann,
+    round_trip,
+    synodic_period,
+)
+
 ENGINE_VERSION = "f16-orbital/1"
 
 __all__ = [
@@ -72,4 +92,8 @@ __all__ = [
     "true_from_eccentric_rad", "eccentric_from_true_rad",
     "ClassicalElements", "FRAMES", "ELEMENTS_SCHEMA",
     "km_to_m", "m_to_km", "day_to_s", "hour_to_s", "minute_to_s", "deg_to_rad",
+    "TRANSFERS_VERSION", "HohmannTransfer", "hohmann_transfer",
+    "InterplanetaryHohmann", "interplanetary_hohmann", "SynodicResult", "synodic_period",
+    "HohmannPhasing", "hohmann_phasing", "RoundTrip", "round_trip",
+    "GravityAssist", "gravity_assist",
 ]

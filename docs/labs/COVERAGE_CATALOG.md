@@ -1181,6 +1181,13 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 ## A-01 Mecánica orbital
 **Estado: ESPECIFICADO/PARCIAL.**
 
+> 2026-12-06: Hohmann (alrededor de un cuerpo e interplanetaria con cónicas acopladas), periodo sinódico,
+> épocas de salida/llegada, ida y vuelta y asistencia gravitatoria implementados y validados con TU Delft
+> AE2104 (60/60 apartados en alcance; `AEROSPACE_VALIDACION_OFICIAL.md`). El estado de la familia **no
+> cambia**: siguen sin implementar los elementos ↔ vector de estado, la propagación en el tiempo, J2, la
+> bielíptica, el cambio de plano, la ecuación del cohete y la visibilidad. Sin traza E0, interfaz ni
+> ejercicios; sin CI de GitHub. Matriz: `AEROSPACE_AE_TRANSFERS_MATRIX.md`.
+
 - Kepler;
 - elementos orbitales;
 - anomalías;

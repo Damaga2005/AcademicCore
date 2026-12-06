@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-06 - AerospaceLab: primer corte de motor «AE transfers» y primera validación oficial
+
+- **Nuevo motor** en `src/academic_core/domain/circuits/orbital/`: `statement.py` (datos de enunciado
+  «valor unidad» → SI, conjunto cerrado de unidades, la UA sin valor por defecto), `transfers.py`
+  (Hohmann alrededor de un cuerpo), `interplanetary.py` (Hohmann interplanetaria con cónicas acopladas,
+  periodo sinódico, épocas de salida y llegada, ida y vuelta, asistencia gravitatoria) y `problems.py`
+  (entradas de enunciado que fallan cerradas con `INCONSISTENT` si la verificación por segundo camino no
+  cuadra). `ENGINE_VERSION = "f16-orbital/1"` no cambia; versión propia `ae-transfers/1`.
+- **Validación oficial (regla 11)** con TU Delft OCW AE2104 (Noomen, «Interplanetary flight»):
+  60/60 apartados en alcance coinciden (tolerancia: una unidad del último dígito impreso), 12 no
+  soportados (no numéricos), 8 cifras parciales (4 coinciden y 4 discrepan como `xfail` estricto) y
+  2 ejemplos excluidos. Catálogo: `docs/labs/AEROSPACE_VALIDACION_OFICIAL.md`.
+- **Defecto encontrado y evitado**: `abs()` y el menos unario de Python redondean con el contexto Decimal
+  global (28 dígitos), no con el de 50 del motor; los módulos nuevos usan `ctx.abs`/`ctx.minus`. No se ha
+  revisado el resto de `orbital` ni `satcom`.
+- **Pruebas**: `tests/test_aero_transfers.py` (49, con un oráculo RK4 independiente de las fórmulas
+  cerradas) y `tests/test_aero_validacion_oficial_tudelft.py` (66 pasan, 4 `xfail`). 8 mutaciones
+  manuales del motor, todas detectadas.
+- **No hecho**: bielíptica, cambio de plano, ecuación del cohete, propagación, J2, huella, visibilidad,
+  traza E0, interfaz y ejercicios. CI de GitHub sin ejecutar. Matriz:
+  `docs/labs/AEROSPACE_AE_TRANSFERS_MATRIX.md`.
+
 ## 2026-12-06 - CI-16 F13: `calc_perdidas_magneticos` por debajo de 50 ms
 
 - **Defecto de rendimiento**: los dos contrastes numéricos gastaban casi todo el tiempo. El
