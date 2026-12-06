@@ -1124,8 +1124,8 @@ def test_dos_biestables_exhaustivo(t1):
     una carrera. Los lazos (latch transparente que se alimenta del otro) se cuentan aparte
     (con oscilación el modelo para; ver ``test_secuencial_con_carreras_y_lazos``)."""
     from academic_core.domain.entities import DomainError
-    cuenta = dict.fromkeys(("circuitos", "exactos", "sanos", "x", "lazo", "lazo_error",
-                            "error_tras_carrera"), 0)
+    cuenta = dict.fromkeys(("circuitos", "exactos", "sanos", "x", "x_un_valor", "lazo",
+                            "lazo_error", "error_tras_carrera"), 0)
     for spec in _dos_biestables():
         if spec[0][0] != t1:
             continue
@@ -1171,6 +1171,9 @@ def test_dos_biestables_exhaustivo(t1):
                         assert int(sim[o]) in pos[o], (spec, ini, xs, o, sim[o], pos[o])
                     else:
                         cuenta["x"] += 1
+                        # X pesimista: el modelo de conjuntos (sobreaproximación) admite un
+                        # solo valor. Solo se mide; no es un error de solidez
+                        cuenta["x_un_valor"] += len(pos[o]) == 1
     print(t1, cuenta)
     assert cuenta["circuitos"] == {"JKFF": 648}.get(t1, 216)     # 3·216 + 648 = 1296
     assert cuenta["exactos"] > 1000 and cuenta["sanos"] > 100 and cuenta["x"] > 100

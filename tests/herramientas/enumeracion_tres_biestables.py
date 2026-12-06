@@ -27,6 +27,11 @@ Se compara el simulador del editor con el modelo de referencia de
 3. con el estado conocido, un lazo que no tiene ningún punto fijo da ``INVALID_CYCLE``;
 4. un error del editor solo se admite tras una carrera.
 
+Además cuenta lo pesimista de la X (``x_un_valor``): las X del editor tras una carrera en
+las que el modelo de conjuntos admite **un solo** valor. El modelo de conjuntos es una
+sobreaproximación (todos los órdenes, cada biestable por separado), así que en esas el
+valor está determinado y la X sobra. Que admita los dos no prueba que los dos se alcancen.
+
 Uso: ``PYTHONPATH=src python tests/herramientas/enumeracion_tres_biestables.py [procesos]
 [pasos]`` (pasos: 1 por defecto).
 Imprime los recuentos y sale con 1 al primer contraejemplo (que imprime).
@@ -105,7 +110,7 @@ def comprobar(spec, pasos=None):
     import test_dl10_intercambio as T
 
     from academic_core.domain.entities import DomainError
-    c = dict.fromkeys(("historias", "exactos", "sanos", "x", "lazo_error",
+    c = dict.fromkeys(("historias", "exactos", "sanos", "x", "x_un_valor", "lazo_error",
                        "error_tras_carrera", "oscila_tras_carrera"), 0)
     for ini in itertools.product((0, 1), repeat=3):
         d, a, clk = _construir(spec, ini)
@@ -154,6 +159,7 @@ def comprobar(spec, pasos=None):
                     c["sanos"] += 1
                 else:
                     c["x"] += 1
+                    c["x_un_valor"] += len(pos[o]) == 1   # X pesimista: el modelo da un valor
     return c
 
 
@@ -169,7 +175,8 @@ def main() -> int:
     t0 = time.time()
     lista = circuitos()
     print("circuitos (salvo permutación):", len(lista), "| pasos:", PASOS, flush=True)
-    total = dict.fromkeys(("circuitos", "historias", "exactos", "sanos", "x", "lazo_error",
+    total = dict.fromkeys(("circuitos", "historias", "exactos", "sanos", "x", "x_un_valor",
+                           "lazo_error",
                            "error_tras_carrera", "oscila_tras_carrera"), 0)
     with Pool(procesos, initializer=_fijar_pasos, initargs=(PASOS,)) as pool:
         for i, r in enumerate(pool.imap_unordered(comprobar, lista, chunksize=20), 1):
