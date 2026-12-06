@@ -1098,7 +1098,8 @@ class DigitalEditorView(QWidget):
             visibles = []
         if self.resaltados:
             halo = QColor(tk.warning_ink)
-            fondo = QColor(tk.warning_bg)
+            fondo = QColor(tk.warning_ink)      # translúcido: token de texto ya clasificado
+            fondo.setAlpha(48)
             for eid in visibles:
                 if eid in self.resaltados:
                     b = G.caja(els[eid])

@@ -28,16 +28,15 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
+from academic_core.application import digital_externos as externos
 from academic_core.application import digital_intercambio as I
 from academic_core.application.digital_informe import informe
-from academic_core.application import digital_externos as externos
 from academic_core.errors import AcademicCoreError
 
 IMPORTAR = (("blif", "BLIF"), ("pla", "PLA (Espresso)"), ("csv", "Tabla de verdad (CSV)"))
@@ -261,8 +260,9 @@ class DigitalIntercambioView(QWidget):
         try:
             self.guardar_en(ruta, formato)
         except FileExistsError:
-            r = QMessageBox.question(self, "Sobrescribir", "El fichero ya existe. ¿Sobrescribirlo?")
-            if r != QMessageBox.StandardButton.Yes:
+            from academic_core.ui.dialogs import confirm
+            if not confirm(self, "El fichero ya existe. ¿Sobrescribirlo?", title="Sobrescribir",
+                           confirm_text="Sobrescribir", destructive=True):
                 return
             try:
                 self.guardar_en(ruta, formato, sobrescribir=True)
