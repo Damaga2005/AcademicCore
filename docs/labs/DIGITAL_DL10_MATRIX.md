@@ -307,6 +307,30 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   Con una mutación de la ventana (los dos puntos de control en tpd) falla 1 de las 8
   semillas: la detecta, con poco margen.
 
+  **Ventana, exhaustiva en un alcance finito** (`tests/herramientas/enumeracion_ventana.py`,
+  fuera de pytest). Alcance:
+  - los 1296 circuitos de dos biestables con sus 4 estados iniciales;
+  - la NOT de ventana con tpd ∈ {0, 1, 2} y tcd ∈ {0, …, tpd}. El modelo solo usa
+    tpd = max(tplh, tphl), así que esto cubre también los pares asimétricos de máximo ≤ 2;
+  - cada biestable con retardo simétrico ∈ {0, 1, 2};
+  - todas las historias con el valor inicial de (`a`, reloj) y sus valores en dos instantes
+    consecutivos (64).
+
+  Comando: `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python tests/herramientas/enumeracion_ventana.py 4`
+  sobre `6851e26`: **salida 0** en 2034 s. De 17 915 904 simulaciones, 17 914 560 tienen la
+  forma de onda entera igual al modelo y en 1344 oscilan los dos. Ningún contraejemplo. Hay
+  4 073 520 con X o U tras el inicio, 7 759 688 con un dato que cambia en el mismo instante
+  que su reloj y 11 279 040 con algún retardo 0.
+
+  Mutaciones del motor, sobre 33 circuitos (uno de cada 40); las tres se detectan en el
+  primero:
+  - estable solo si lleva **más** de tpd;
+  - la ventana nunca da X;
+  - sin el punto de control en tcd.
+
+  No cubre retardos > 2, más de dos instantes de estímulo, tres biestables con ventana (solo
+  muestras) ni la NOT inercial o de transporte (muestras).
+
   **Tercer defecto del motor encontrado así (corregido).** Un biestable reevaluado en un
   instante podía anular su propio cambio que maduraba **en ese mismo ciclo delta**, si la
   cola aún no lo había sacado. Pasaba con «anular desde t», con t = ahora por un retardo 0.
@@ -361,6 +385,18 @@ Exportar» y un defecto del enrutador del editor encontrado por las pruebas de l
   del commit fijado y exige las cuatro herramientas. No ha arrancado (facturación de la
   cuenta). Lo de §1 es local.
 - CI: el pipeline no arranca (facturación de la cuenta).
+  Comprobado de nuevo el 2026-12-06 en la ejecución de `3ae4896`: Ubuntu y Windows no
+  arrancan por facturación; macOS se cancela («The configuration 'macos-14-arm64-us-xl' is
+  not supported»). No hay ningún ordenador del usuario conectado a la sesión
+  (`list_computer_folders` vacío). **Windows y macOS: no verificados.**
+- No demostrable con pruebas, y así queda declarado:
+  - que la X (y la U) del editor y del motor coincidan con el circuito físico. Las
+    referencias comparten la semántica declarada. Lo demostrado: sin carrera, valor exacto;
+    tras una carrera, todo 0/1 del editor es posible en el modelo de conjuntos. No se
+    demuestra que la X sea la mínima;
+  - circuitos de cualquier tamaño e historias de cualquier longitud. Lo exhaustivo llega a
+    tres biestables con dos pasos (retardo 0) y a dos biestables con ventana, retardos ≤ 2
+    y dos instantes de estímulo; el resto son muestras.
 
 ## 5. Suite amplia
 
