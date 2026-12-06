@@ -768,24 +768,31 @@ def _paso_modelo(d, red, clk, x0, x, estado, arranque=False):
             opciones.append(sorted(o))
         nuevo[eid] = {_SIG[el["type"]](q, ps) for q in estado[eid]
                       for ps in itertools.product(*opciones)}
-    cambia_estado = {k for k in estado if nuevo[k] != estado[k]}
     latches = [k for k, el in d.elements.items() if el["type"] == "DLATCH"]
     transparentes = {k for k in latches
                      if x[clk] == (1 if d.elements[k].get("flanco", "asc") == "asc" else 0)}
-    for k in latches:
-        el = d.elements[k]
-        activo = 1 if el.get("flanco", "asc") == "asc" else 0
-        if x0[clk] == activo and x[clk] != activo:          # se cierra
-            cono = _cono(d, pin[(k, 0)])
-            if cono & (transparentes - {k}):
-                # su dato pasa por otro latch que ahora es transparente y puede cambiar en
-                # el instante: carrera, y su valor final aún no se conoce aquí
-                carrera = True
-                nuevo[k] = {0, 1}
-            elif cono & (cambian | cambia_estado):
-                carrera = True
-                ahora = _posibles(red, x, nuevo)[pin[(k, 0)]]
-                nuevo[k] = set(estado[k]) | antes[pin[(k, 0)]] | ahora
+    # hasta un punto fijo: un latch que se cierra con el dato tomado de otro latch que también
+    # se cierra en carrera (cambia en este paso) también está en carrera, en cualquier orden
+    # de recorrido (antes solo se veía si el otro iba primero)
+    while True:
+        cambia_estado = {k for k in estado if nuevo[k] != estado[k]}
+        previo = {k: set(v) for k, v in nuevo.items()}
+        for k in latches:
+            el = d.elements[k]
+            activo = 1 if el.get("flanco", "asc") == "asc" else 0
+            if x0[clk] == activo and x[clk] != activo:          # se cierra
+                cono = _cono(d, pin[(k, 0)])
+                if cono & (transparentes - {k}):
+                    # su dato pasa por otro latch que ahora es transparente y puede cambiar
+                    # en el instante: carrera, y su valor final aún no se conoce aquí
+                    carrera = True
+                    nuevo[k] = {0, 1}
+                elif cono & (cambian | cambia_estado):
+                    carrera = True
+                    ahora = _posibles(red, x, nuevo)[pin[(k, 0)]]
+                    nuevo[k] = nuevo[k] | set(estado[k]) | antes[pin[(k, 0)]] | ahora
+        if nuevo == previo:
+            break
     # latches transparentes: punto fijo por completación
     abiertos = [k for k in latches
                 if x[clk] == (1 if d.elements[k].get("flanco", "asc") == "asc" else 0)]
@@ -1112,6 +1119,27 @@ def _construir_dos(spec, ini):
     for e in ids:
         d.connect(e, d.add_output(), 0)
     return d, a, clk
+
+
+@pytest.mark.parametrize("primero", [0, 1])
+def test_modelo_cadena_de_latches_que_se_cierran_a_la_vez(primero):
+    """Regresión del modelo de referencia. L1 = latch(a) y L2 = latch(L1), transparentes con
+    reloj 1. Con (a, reloj) de (0, 1) a (1, 0), L1 se cierra en carrera con su dato, y L2 se
+    cierra a la vez con el dato tomado de L1: con desfase, L1 puede pasar a 1 y llegar a L2
+    antes de que se cierre. L2 tiene que valer {0, 1} y contar como carrera. Antes solo
+    pasaba si L1 se recorría primero; ``primero`` cambia el orden de creación."""
+    spec = [("DLATCH", "asc", ("a",)), ("DLATCH", "asc", ("otro",))]
+    if primero:
+        spec = spec[::-1]
+    d, a, clk = _construir_dos(tuple(spec), (0, 0))
+    red = B.leer_blif(diseno_a_blif(d))
+    ids = [k for k, el in d.elements.items() if el["type"] == "DLATCH"]
+    l2 = ids[1 - primero]
+    estado = {k: {0} for k in ids}
+    x0, x1 = {a: 0, clk: 1}, {a: 1, clk: 0}
+    estado, _ = _paso_modelo(d, red, clk, x0, x0, estado, arranque=True)
+    estado, carrera = _paso_modelo(d, red, clk, x0, x1, estado)
+    assert carrera and estado[l2] == {0, 1}, estado
 
 
 @pytest.mark.parametrize("t1", _TIPOS_FF)
