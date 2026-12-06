@@ -1021,11 +1021,20 @@ def calc_vt_cuerpo(vt0: str, gamma: str, phi2: str, vbs: str):
                          if VBS > 0 else "con V_BS < 0 (inversa) sube el umbral"))
         vfb = VT0 - P2 - G * decimal_sqrt(P2)
         objetivo = P2 - VBS
-        lo, hi = vfb - 10, vfb + 10 + objetivo + G * decimal_sqrt(objetivo)
+        # La comprobación es una doble bisección: para cada V_GB candidato se busca ψ_s y se
+        # compara con 2φ_F − V_BS. Antes se gastaban 250×200 iteraciones fijas, muy por encima
+        # de las 50 cifras del contexto (a partir de ~166 pasos el intervalo ya es menor que un
+        # ulp). Ahora cada bucle para al llegar a 1e-20 relativo, cinco órdenes por debajo de la
+        # tolerancia 1e-15 con la que se compara el resultado; el veredicto es el mismo.
+        lo, hi = vfb, vfb + objetivo + G * decimal_sqrt(objetivo)
+        tope = abs(hi) * Decimal("1e-20")
         for _ in range(250):          # V_GB que lleva ψ_s a 2φ_F − V_BS
             mid = (lo + hi) / 2
-            lo_p, hi_p = Decimal(0), objetivo * 2 + 10
+            lo_p, hi_p = Decimal(0), objetivo
+            tope_p = objetivo * Decimal("1e-20")
             for _ in range(200):
+                if hi_p - lo_p <= tope_p:
+                    break
                 m2 = (lo_p + hi_p) / 2
                 if vfb + m2 + G * decimal_sqrt(m2) < mid:
                     lo_p = m2
@@ -1035,6 +1044,8 @@ def calc_vt_cuerpo(vt0: str, gamma: str, phi2: str, vbs: str):
                 lo = mid
             else:
                 hi = mid
+            if hi - lo <= tope:
+                break
         vt2 = (lo + hi) / 2 + VBS                  # V_GS = V_GB + V_BS
         ok = _cerca(vt2, vt, Decimal("1e-15"))
     return _res(calc, "V_T = V_T0 + γ(√(2φ_F − V_BS) − √(2φ_F))", {"Vt": vt, "dVt": vt - VT0},

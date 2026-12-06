@@ -14,6 +14,7 @@ que el recortador destapó:
 from __future__ import annotations
 
 import math
+import time
 from decimal import Decimal
 from fractions import Fraction
 
@@ -220,3 +221,19 @@ class TestRegresionesDelMotor:
                    "D2": ModeloDiodo("D2", "VGAMMA", Fraction(7, 10), Fraction(0))}
         sol = solve_piecewise(c, modelos)
         assert sol.estados == {"D1": "ON", "D2": "OFF"} and sol.solucion.tension("out") == Fraction(27, 10)
+
+
+@pytest.mark.perf
+def test_el_sujetador_baja_de_50_ms():
+    """F13 (§19.3): la simulación tabula 400 senos en vez de repetir 1200 a 50 cifras.
+
+    El 2026-12-02, con el seno recalculado en cada una de las 1200 muestras, la peor
+    entrada de las pruebas tardaba 55 ms en el equipo de referencia; ahora 23,6 ms.
+    Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        R.calc_sujetador("negativo", "4 V", "0.7 V", "1 V")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor

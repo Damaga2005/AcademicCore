@@ -452,8 +452,27 @@ def _q_con_tabla(vth, rth, RE, tabla, vbe=Decimal("0.7")) -> tuple:
     def icq(b):
         return (vth - vbe) / (rth / b + (b + 1) * RE / b)
 
-    def g(ic):
-        return ic - icq(beta_de(tabla, ic)[0])
+    # Los logaritmos de los puntos de la tabla son constantes de la llamada: antes se
+    # recalculaban en cada muestra y en cada paso de la bisección (dos de los tres
+    # logaritmos de cada evaluación). El muestreo ya conoce ln(x) al construir
+    # x = exp(la + (lb−la)·k/400), así que la exploración de signos no repite ln.
+    logs = tuple(x.ln() for x, _b in tabla)
+
+    def beta_en(ic, ln_ic):
+        if ic <= tabla[0][0]:
+            return tabla[0][1], ic < tabla[0][0]
+        if ic >= tabla[-1][0]:
+            return tabla[-1][1], ic > tabla[-1][0]
+        for i in range(len(tabla) - 1):
+            x0, b0 = tabla[i]
+            x1, b1 = tabla[i + 1]
+            if x0 <= ic <= x1:
+                t = (ln_ic - logs[i]) / (logs[i + 1] - logs[i])
+                return b0 + t * (b1 - b0), False
+        raise AssertionError("no se llega")
+
+    def g(ic, ln_ic=None):
+        return ic - icq(beta_en(ic, ic.ln() if ln_ic is None else ln_ic)[0])
     betas = [b for _ic, b in tabla]
     lo, hi = icq(min(betas)), icq(max(betas))
     if hi <= lo:
@@ -462,12 +481,17 @@ def _q_con_tabla(vth, rth, RE, tabla, vbe=Decimal("0.7")) -> tuple:
     muestras = []
     for a, b in zip(xs, xs[1:]):
         la, lb = a.ln(), b.ln()
-        muestras += [(la + (lb - la) * k / 400).exp() for k in range(400)]
-    muestras.append(hi)
+        for k in range(400):
+            ln_x = la + (lb - la) * k / 400
+            muestras.append((ln_x.exp(), ln_x))
+    muestras.append((hi, hi.ln()))
     raices = []
     previo = None
-    for x in muestras:
-        gx = g(x)
+    for x, ln_x in muestras:
+        gx = g(x, ln_x)
+        if abs(gx) <= abs(x) * Decimal("1e-30"):
+            # muestra en el entorno del cero: decidir con el logaritmo exacto de x
+            gx = g(x)
         if gx == 0:
             raices.append(x)
         elif previo is not None and (previo[1] < 0) != (gx < 0) and previo[1] != 0:
@@ -606,7 +630,9 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
                          despues=(f"β·IB = {B * ib} A ≥ IC = {ic} A: se cumple, saturación"
                                   if cumple else f"β·IB = {B * ib} A < IC = {ic} A: no se cumple"),
                          motivo="en saturación la β forzada IC/IB es menor que β")
-    ok, det = _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region, VBE, ic)
+    ok, det = _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region, VBE, ic,
+                             x0={"V(b)": vb, "V(c)": vc, "V(e)": ve,
+                                 "V(vcc)": Vcc, "I(V1)": Decimal(0)})
     salida = {"VB": vb, "VE": ve if ve > 0 else Decimal(0),
               "IE": ie if ie is not None else Decimal(0), "IC": ic,
               "VC": vc, "VCE": vce, "region": region}
@@ -623,11 +649,17 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
 
 
 def _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region,
-                   vbe=Decimal("0.7"), ic=None) -> tuple:
-    """Mismo divisor con Ebers-Moll: región + VCE al 25 %."""
+                   vbe=Decimal("0.7"), ic=None, x0=None) -> tuple:
+    """Mismo divisor con Ebers-Moll: región + VCE al 25 %.
+
+    ``x0`` (opcional) es el arranque de Newton con las tensiones del divisor; el
+    motor sigue resolviendo el sistema no lineal completo y solo se acepta si
+    converge. Sin él, o si no converge, se usa el arranque certificado en cero.
+    """
     from academic_core.domain.circuits.mna.nonlinear import (
-        NonlinearStatus, solve_nonlinear_dc,
+        NonlinearStatus, build_mna_problem, solve_nonlinear_dc,
     )
+    from academic_core.domain.circuits.mna.problem import unknown_labels
     try:
         is_q = Decimal("1e-14")
         if vbe != Decimal("0.7") and ic is not None and ic > 0:
@@ -657,7 +689,18 @@ def _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region,
                          "Nr": Quantity(Decimal(1), parse_unit("1")),
                          "Vt": Quantity(Decimal("0.02585"),
                                         parse_unit("V"))}))
-        sol = solve_nonlinear_dc(c)
+        sol = None
+        if x0 is not None:
+            try:
+                etiquetas = unknown_labels(build_mna_problem(
+                    c, allow_diodes=True, allow_bjts=True, allow_mosfets=True,
+                    allow_jfets=True, allow_diode_variants=True))
+                sol = solve_nonlinear_dc(
+                    c, x_init=tuple(x0[e] for e in etiquetas))
+            except Exception:  # noqa: BLE001 - sin arranque válido se resuelve en cero
+                sol = None
+        if sol is None or sol.status != NonlinearStatus.CONVERGED:
+            sol = solve_nonlinear_dc(c)
         if sol.status != NonlinearStatus.CONVERGED:
             return False, f"Newton: {sol.status}"
         v = {n.node: n.voltage.to_base() for n in sol.node_voltages}

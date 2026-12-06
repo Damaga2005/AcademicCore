@@ -18,6 +18,8 @@ No cubre notch activos, op-amp real ni carga en la salida.
 
 from __future__ import annotations
 
+import time
+
 import mpmath as mp
 import pytest
 
@@ -127,3 +129,19 @@ def test_una_h_sin_ceros_en_el_eje_no_es_notch():
 def test_twin_t_entradas_malas_se_rechazan(args, kw):
     with pytest.raises(EntradaInvalida):
         calc_twin_t(*args, **kw)
+
+
+@pytest.mark.perf
+def test_el_twin_t_desajustado_baja_de_50_ms():
+    """F13 (§19.3): el valle finito se busca con 400 puntos y 240 secciones áureas
+    que solo comparan `|H|`; calcular la fase con `decimal_atan2` en cada una era
+    la mayor parte del tiempo. En esta máquina (2026-12-03, 1,5–2× más lenta que
+    la pasada de referencia) pasó de 129,6 a 40,2 ms; bajo carga puede superar los
+    50 ms. La pasada de referencia no se ha repetido. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_twin_t("10 kohm", "10 nF", "0.05")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor

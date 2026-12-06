@@ -26,7 +26,7 @@ from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
 from academic_core.domain.circuits.math.trig import (
-    decimal_atan2, decimal_pi, decimal_sqrt,
+    decimal_pi, decimal_sqrt,
 )
 from academic_core.domain.circuits.units import Quantity, parse_unit
 
@@ -148,7 +148,13 @@ registra(Calculadora(
     "evaluación exacta de N(jω_n) y barrido del mínimo de |H|", "AC"))
 
 
-def _modulo_fase(num, den, w: Decimal):
+def _modulo(num, den, w: Decimal) -> Decimal:
+    """``|H(jω)|`` con coeficientes en potencias descendentes.
+
+    No calcula la fase: todos los usos de esta función (barrido del mínimo y
+    contrastes con el MNA) solo comparan módulos, y el ``decimal_atan2`` de 50
+    cifras era la mayor parte del tiempo del barrido del Twin-T.
+    """
     def horner(p):
         re, im = Decimal(0), Decimal(0)
         for c in p:
@@ -158,7 +164,7 @@ def _modulo_fase(num, den, w: Decimal):
     dr, di = horner(den)
     d2 = dr * dr + di * di
     hr, hi = (nr * dr + ni * di) / d2, (ni * dr - nr * di) / d2
-    return decimal_sqrt(hr * hr + hi * hi), decimal_atan2(hi, hr)
+    return decimal_sqrt(hr * hr + hi * hi)
 
 
 def _minimo_modulo(num, den, w_lo: Decimal, w_hi: Decimal) -> tuple:
@@ -166,18 +172,18 @@ def _minimo_modulo(num, den, w_lo: Decimal, w_hi: Decimal) -> tuple:
     n = 400
     razon = (w_hi / w_lo) ** (Decimal(1) / n)
     pts = [w_lo * razon ** k for k in range(n + 1)]
-    mods = [_modulo_fase(num, den, w)[0] for w in pts]
+    mods = [_modulo(num, den, w) for w in pts]
     i = min(range(len(mods)), key=lambda k: mods[k])
     a, b = pts[max(i - 1, 0)], pts[min(i + 1, n)]
     phi = (decimal_sqrt(5) - 1) / 2
     for _ in range(120):
         c, d = b - phi * (b - a), a + phi * (b - a)
-        if _modulo_fase(num, den, c)[0] < _modulo_fase(num, den, d)[0]:
+        if _modulo(num, den, c) < _modulo(num, den, d):
             b = d
         else:
             a = c
     w = (a + b) / 2
-    return w, _modulo_fase(num, den, w)[0]
+    return w, _modulo(num, den, w)
 
 
 def calc_notch(num, den):
@@ -209,7 +215,7 @@ def calc_notch(num, den):
         hinf = (N[0] / Dn[0]) if len(N) == len(Dn) else Fraction(0)
         valores = []
         for w in ceros:
-            mod, _ = _modulo_fase(N, Dn, w)
+            mod = _modulo(N, Dn, w)
             valores.append(mod)
         profundidad = None
         if not ceros and len(N) >= 3:
@@ -228,7 +234,7 @@ def calc_notch(num, den):
             x = w * w
             re = sum(_dec(c) * x ** (len(e) - 1 - i) for i, c in enumerate(e))
             im = sum(_dec(c) * x ** (len(o) - 1 - i) for i, c in enumerate(o))
-            den_mod, _ = _modulo_fase(Dn, [Fraction(1)], w)
+            den_mod = _modulo(Dn, [Fraction(1)], w)
             if abs(re) > Decimal("1e-30") * max(Decimal(1), abs(_dec(e[0]))) \
                     or abs(im) > Decimal("1e-30") * max(Decimal(1), abs(_dec(o[0]))) or den_mod == 0:
                 ok, det = False, f"DIFIERE: N(jω_n) = {re} + j{im}"
@@ -350,7 +356,7 @@ def _twin_t_vs_mna(circ, num, den) -> tuple:
             f = w / (2 * decimal_pi())
             s = solve_ac(circ, Quantity(f, parse_unit("Hz")))
             mod_mna = magnitude(s.voltage_of("out"))
-            mod_h, _ = _modulo_fase(num, den, w)
+            mod_h = _modulo(num, den, w)
             peor = max(peor, abs(mod_mna - mod_h) / max(Decimal("1e-3"), mod_h, mod_mna))
         ok = peor <= Decimal("1e-15")
         return ok, (f"solve_ac coincide con la H(s) exacta (desviación máxima {peor})" if ok
@@ -485,7 +491,7 @@ def _sk_vs_mna(R1, R2, C1, C2, R3, R4, K, a2, a1) -> tuple:
             f = w / (2 * decimal_pi())
             s = solve_ac(circ, Quantity(f, parse_unit("Hz")))
             mod_mna = magnitude(s.voltage_of("out"))
-            mod_h, _ = _modulo_fase([Fraction(K)], [Fraction(a2), Fraction(a1), Fraction(1)], w)
+            mod_h = _modulo([Fraction(K)], [Fraction(a2), Fraction(a1), Fraction(1)], w)
             peor = max(peor, abs(mod_mna - mod_h) / max(Decimal("1e-3"), mod_h))
         ok = peor <= Decimal("1e-15")
         return ok, (f"solve_ac con op-amp ideal coincide (desviación máxima {peor})" if ok

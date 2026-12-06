@@ -290,7 +290,9 @@ def _h_jw(N, Dn, w: Decimal):
     if den == 0:
         raise EntradaInvalida(f"H(jω) no está definida en ω = {w} (polo sobre el eje)")
     hr, hi = (nr * dr + ni * di) / den, (ni * dr - nr * di) / den
-    return decimal_sqrt(hr * hr + hi * hi), decimal_atan2(hi, hr)
+    # (mod, fase) para el sello y las trazas; (hr, hi) = H(jω) para muestrear la serie
+    # sin pasar por seno y coseno de la fase (ver _muestras).
+    return decimal_sqrt(hr * hr + hi * hi), decimal_atan2(hi, hr), hr, hi
 
 
 def _armonico(forma: str, n: int, A: Decimal) -> tuple:
@@ -329,12 +331,22 @@ def calc_fourier_filtro(forma: str, amplitud, periodo, num, den,
         # H(0) real: cociente de los términos independientes (el sistema es estable, den(0) ≠ 0)
         dc_out = dc * _dec(N[-1] / Dn[-1]) if fm == "triangular" else Decimal(0)
         armon, acum = [], dc * dc
+        # Los ocho muestreos son t_j = (2j+1)T/16, así que n·ω₀·t_j + φ = n(2j+1)·π/8 + φ:
+        # seno y coseno dependen solo de n(2j+1) módulo 16. Sumando por n mod 16, cada
+        # muestra es una combinación de 16 sumas parciales con senos y cosenos tabulados,
+        # en vez de 200 evaluaciones trigonométricas por muestra.
+        re_in = [Decimal(0)] * 16
+        re_out, im_out = [Decimal(0)] * 16, [Decimal(0)] * 16
         K = None
         for n in range(1, max_armonicos + 1):
             c, tipo = _armonico(fm, n, A)
             if c == 0:
                 continue
-            mod, fase = _h_jw(N, Dn, n * w0)
+            mod, fase, hr, hi = _h_jw(N, Dn, n * w0)
+            b = n % 16
+            re_in[b] += c
+            re_out[b] += c * hr
+            im_out[b] += c * hi
             acum += c * c / 2
             armon.append({"n": n, "f": n / T, "c_in": c, "tipo": tipo, "H_mod": mod,
                           "H_fase": fase, "c_out": c * mod, "fase_out": fase,
@@ -351,9 +363,8 @@ def calc_fourier_filtro(forma: str, amplitud, periodo, num, den,
         tr.anade("truncado", f"potencia acumulada ≥ {pmin}",
                  despues="K = " + str(K), motivo="criterio declarado: se corta cuando la serie "
                  "recoge esa fracción de la potencia total de la entrada")
-        muestras_t = [(Decimal(2 * j + 1) / 16) * T for j in range(8)]        # lejos de los saltos
-        salida = [(t, _suma_salida(fm, armon, dc_out, w0, t, "out")) for t in muestras_t]
-        entrada = [(t, _suma_salida(fm, armon, dc, w0, t, "in")) for t in muestras_t]
+        salida = _muestras(fm, re_out, im_out, dc_out, T)                     # lejos de los saltos
+        entrada = _muestras(fm, re_in, _CERO16, dc, T)
         ok, det = _simulacion(N, Dn, fm, A, T, salida)
         p_ok = _parseval(fm, A, T, p_total)
     if K is None:
@@ -369,14 +380,43 @@ def calc_fourier_filtro(forma: str, amplitud, periodo, num, den,
         f"{fm}, A={amplitud}, T={periodo}", (), calc.validez)
 
 
-def _suma_salida(fm, armon, dc, w0, t, cual):
-    s = dc
-    for a in armon:
-        c = a["c_in"] if cual == "in" else a["c_out"]
-        ph = Decimal(0) if cual == "in" else a["H_fase"]
-        arg = a["n"] * w0 * t + ph
-        s += c * (decimal_sin(arg) if a["tipo"] == "sin" else decimal_cos(arg))
-    return s
+_CERO16 = (Decimal(0),) * 16
+_OCTAVOS: tuple | None = None
+
+
+def _octavos():
+    """``(sin, cos)`` de ``r·π/8`` para ``r = 0..15``: la rejilla de los ocho muestreos."""
+    global _OCTAVOS
+    if _OCTAVOS is None:
+        pi = decimal_pi()
+        _OCTAVOS = (tuple(decimal_sin(pi * r / 8) for r in range(16)),
+                    tuple(decimal_cos(pi * r / 8) for r in range(16)))
+    return _OCTAVOS
+
+
+def _muestras(fm, real, imag, dc, T):
+    """Los ocho muestreos ``t_j = (2j+1)T/16`` de la serie truncada.
+
+    ``real[r]`` e ``imag[r]`` suman ``c·Re H(jnω₀)`` y ``c·Im H(jnω₀)`` de los armónicos
+    con ``n ≡ r (mod 16)``.  Como ``n·ω₀·t_j = n(2j+1)π/8`` solo depende de ``n(2j+1)``
+    módulo 16, cada muestra es una suma de 16 términos con senos y cosenos tabulados:
+    ``c·sen(nθ+φ) = c[Re H·sen(nθ) + Im H·cos(nθ)]`` y análogo para el coseno.
+    """
+    sen, cos = _octavos()
+    salida = []
+    for j in range(8):
+        m = 2 * j + 1
+        s = dc
+        if fm == "cuadrada":
+            for r in range(16):
+                k = (r * m) % 16
+                s += real[r] * sen[k] + imag[r] * cos[k]
+        else:
+            for r in range(16):
+                k = (r * m) % 16
+                s += real[r] * cos[k] - imag[r] * sen[k]
+        salida.append(((Decimal(m) / 16) * T, s))
+    return salida
 
 
 def _parseval(fm, A, T, p_total) -> bool:
@@ -411,18 +451,57 @@ def _simulacion(N, Dn, fm, A, T, salida):
             return A if ph < Decimal("0.5") else -A
         return A * abs(1 - 2 * ph)
 
-    previo, ultimo = None, None
-    for periodo in range(400):
+    def un_periodo(x):
         ys = []
         for k in range(m):
             u = entrada(k)
             ys.append(sum(ss.c[0][i] * x[i] for i in range(n)) + ss.d[0][0] * u)
             x = [sum(z.phi[i][j] * x[j] for j in range(n)) + z.gamma[i][0] * u for i in range(n)]
-        if previo is not None and max(abs(a - b) for a, b in zip(ys, previo)) <= \
-                Decimal("1e-12") * max(Decimal(1), max(abs(v) for v in ys)):
-            ultimo = ys
+        return ys, x
+
+    # El régimen permanente es el punto fijo del mapa de un periodo, x(T) = A_p·x + b_p:
+    # el límite de iterar periodo a periodo. Se propaga el periodo una sola vez con las n
+    # columnas de A_p y la de b_p y se resuelve (I − A_p)x = b_p; un transitorio lento, que
+    # antes agotaba los 400 periodos sin converger, ya no cuesta 400 periodos.
+    X = [[Decimal(1) if i == c else Decimal(0) for c in range(n + 1)] for i in range(n)]
+    for k in range(m):
+        u = entrada(k)
+        X = [[sum(z.phi[i][j] * X[j][c] for j in range(n)) +
+              (z.gamma[i][0] * u if c == n else Decimal(0)) for c in range(n + 1)]
+             for i in range(n)]
+    # (I − A_p)x = b_p por eliminación de Gauss con pivoteo parcial.
+    M = [[(Decimal(1) if i == j else Decimal(0)) - X[i][j] for j in range(n)] + [X[i][n]]
+         for i in range(n)]
+    x, resoluble = [Decimal(0)] * n, True
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(M[r][col]))
+        if M[piv][col] == 0:
+            resoluble = False
             break
-        previo = ys
+        M[col], M[piv] = M[piv], M[col]
+        for r in range(col + 1, n):
+            f = M[r][col] / M[col][col]
+            for j in range(col, n + 1):
+                M[r][j] -= f * M[col][j]
+    if resoluble:
+        for i in reversed(range(n)):
+            x[i] = (M[i][n] - sum(M[i][j] * x[j] for j in range(i + 1, n))) / M[i][i]
+    ultimo = None
+    if resoluble:
+        ys, x_fin = un_periodo(x)
+        escala_x = max([Decimal(1)] + [abs(v) for v in x])
+        # si el punto fijo no se reproduce (mapa mal condicionado), se cae a la iteración
+        if max(abs(a - b) for a, b in zip(x_fin, x)) <= Decimal("1e-25") * escala_x:
+            ultimo = ys
+    if ultimo is None:
+        x, previo = [Decimal(0)] * n, None
+        for periodo in range(400):
+            ys, x = un_periodo(x)
+            if previo is not None and max(abs(a - b) for a, b in zip(ys, previo)) <= \
+                    Decimal("1e-12") * max(Decimal(1), max(abs(v) for v in ys)):
+                ultimo = ys
+                break
+            previo = ys
     if ultimo is None:
         return None, "la simulación no llegó a régimen permanente en 400 periodos"
     escala = max(Decimal(1), max(abs(v) for v in ultimo))

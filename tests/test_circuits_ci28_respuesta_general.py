@@ -13,12 +13,15 @@ El dominio no usa ``float``; estos tests sí, a propósito, para no compartir ca
 from __future__ import annotations
 
 import math
+import time
 from decimal import Decimal
 
 import pytest
 
 from academic_core.domain.circuits.circuits import respuesta_general as R
-from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida, con_precision
+
+W3_EXAMEN = "355305758439217"          # round((2π·3 MHz)²), sintonía del ejercicio F1617-P5
 
 np = pytest.importorskip("numpy")
 signal = pytest.importorskip("scipy.signal")
@@ -260,3 +263,58 @@ class TestFourierFiltro:
         with pytest.raises(EntradaInvalida, match="no se alcanza"):
             R.calc_fourier_filtro("cuadrada", "1", "0.002", ("1",), ("0.0005", "1"),
                                   potencia_min="0.999", max_armonicos=9)
+
+    @pytest.mark.parametrize("args", [
+        ("cuadrada", "2", "0.002", ("1",), ("0.0005", "1")),
+        ("triangular", "2", "0.002", ("1",), ("0.0005", "1")),
+        ("cuadrada", "1", "0.002", ("1", "0"), ("1", "3000", "5000000")),
+        ("triangular", "1", "1e-6", ("100000", "0"), ("1", "100000", "355305758439217")),
+    ])
+    def test_muestras_contra_la_suma_directa(self, args):
+        # Oráculo independiente del agrupamiento por n mod 16: la serie se vuelve a sumar
+        # término a término con `decimal_sin`/`decimal_cos`, que es el camino anterior.
+        from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin
+
+        r = R.calc_fourier_filtro(*args)
+        with con_precision():
+            w0 = r.valor["w0"]
+            for campo, cual in (("entrada", "in"), ("salida", "out")):
+                dc = r.valor["dc_in"] if cual == "in" else r.valor["dc_out"]
+                for t, y in r.valor[campo]:
+                    s = dc
+                    for a in r.valor["armonicos"]:
+                        c = a["c_in"] if cual == "in" else a["c_out"]
+                        ph = D(0) if cual == "in" else a["H_fase"]
+                        arg = a["n"] * w0 * t + ph
+                        s += c * (decimal_sin(arg) if a["tipo"] == "sin" else decimal_cos(arg))
+                    assert abs(s - y) <= D("1e-40") * max(D(1), abs(s)), (campo, t)
+
+
+@pytest.mark.perf
+def test_el_filtro_por_fourier_baja_de_50_ms():
+    """F13 (§19.3): la serie truncada de la salida se muestreaba término a término (8 muestras ×
+    2 sumas × ~200 armónicos = 3 200 `decimal_sin`/`decimal_cos` por llamada, cada uno con
+    reducción de ángulo y serie de Taylor), y la comprobación ZOH gastaba hasta 400 periodos de
+    400 pasos esperando el régimen permanente (un transitorio con τ = 20·T no llega a 1e-12 en
+    400 periodos: el ejercicio de 1 MHz se quedaba en «no llegó a régimen»).
+
+    Ahora los ocho muestreos son t_j = (2j+1)T/16, así que n·ω₀·t_j = n(2j+1)π/8 y seno y coseno
+    solo dependen de n(2j+1) módulo 16: sumando por n mod 16 quedan 16 términos por muestra con una
+    tabla de 16 senos y cosenos, y `(Re H, Im H)` sale gratis de `_h_jw`. El régimen permanente se
+    resuelve como el punto fijo del mapa de un periodo, (I − A_p)x = b_p, en vez de iterarlo.
+
+    Aquí (2026-12-06, 1,5–2× más lenta que la pasada de referencia) la peor llamada pasa de
+    ~1 544 ms (ejercicio de 1 MHz) y ~797 ms (R18-P3) a ~17–25 ms en caliente; la referencia era
+    752 ms. Las 8 muestras de entrada y salida difieren de las anteriores en ≤ 2,8e-48 relativo
+    (el oráculo `test_muestras_contra_la_suma_directa` las comprueba contra la suma término a
+    término a 1e-40). Mejor de 3.
+    """
+    for args in (("triangular", "1", "1e-6", ("100000", "0"), ("1", "100000", W3_EXAMEN)),
+                 ("cuadrada", "1/2", "1/500", ("1112", "0"), ("1", "113", "39478418")),
+                 ("cuadrada", "1", "0.002", ("1",), ("0.0005", "1"))):
+        mejor = float("inf")
+        for _ in range(3):
+            t0 = time.perf_counter()
+            R.calc_fourier_filtro(*args)
+            mejor = min(mejor, time.perf_counter() - t0)
+        assert mejor < 0.050, (args, mejor)

@@ -285,10 +285,19 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
         vpd = D(Vp.numerator) / D(Vp.denominator)
         dos_pi = 2 * decimal_pi()
         n = 2000
+        # PWM: la comprobación muestreada solo necesita cuántos unos hay, no la
+        # lista. Con D = 0,000005 la malla pedía 200 000 puntos y construir y
+        # sumar la lista costaba ~350 ms; el conteo es O(1) y exacto.
+        pwm_unos = None
         if f in ("seno", "senoide"):
             vrms = vpd / D(2).sqrt()
             vmed = vpd * 2 / decimal_pi()
             ff, fc = "pi/(2√2)", "√2"
+            # La comprobación muestreada acepta 1e-3 relativo. Con 400 puntos el
+            # medio muestreado se desvía 2,1e-5 (49 veces menos) y el eficaz es
+            # exacto por la suma de senos; 2000 puntos costaban ~100 ms sin
+            # mejorar ninguna cifra publicada (que sale de las formas cerradas).
+            n = 400
             vals = [abs(decimal_sin(dos_pi * D(i) / D(n), ctx))
                     for i in range(n)]
         elif f in ("cuadrada",):
@@ -321,8 +330,9 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
                 vals = []
             else:
                 n *= k
-                vals = [D(1) if Fraction(i, n) < Dd else D(0)
-                        for i in range(n)]
+                # Nº de muestras i/n < D (la malla está alineada con D).
+                pwm_unos = -(-(n * Dd).numerator // (n * Dd).denominator)
+                vals = None
         else:
             raise EntradaInvalida(
                 "forma: seno, cuadrada, triangular, diente o pwm")
@@ -338,15 +348,19 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
     # alinea con D; si no cabe en PWM_N_MAX puntos, o una forma no coincide,
     # falla cerrado, nunca se da por bueno.
     unit = vrms / vpd
-    if not vals:
+    if pwm_unos is None and not vals:
         return _res(calc, f"eficaz ({f})",
                     {"Vrms": vrms, "Vmed": vmed, "Ff": ff_num, "Fc": fc_num,
                      "Ff_forma": ff, "Fc_forma": fc},
                     f"{vp} {f}", t, False,
                     f"SIN VERIFICAR: D necesita {n_excede} puntos de muestreo "
                     f"(máximo {PWM_N_MAX})", "V")
-    rms_num = (sum(v * v for v in vals) / n).sqrt()
-    med_num = sum(vals) / n
+    if pwm_unos is None:
+        rms_num = (sum(v * v for v in vals) / n).sqrt()
+        med_num = sum(vals) / n
+    else:
+        med_num = D(pwm_unos) / D(n)
+        rms_num = med_num.sqrt()
     tol = D("1e-3")
     ok = (abs(rms_num - unit) <= abs(unit) * tol + D("1e-12")
           and abs(med_num - vmed / vpd) <= abs(vmed / vpd) * tol + D("1e-12")

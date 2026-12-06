@@ -20,6 +20,8 @@ estadísticas ni la variante KHN.
 
 from __future__ import annotations
 
+import time
+
 import mpmath as mp
 import pytest
 
@@ -241,3 +243,37 @@ def test_tow_thomas_r4_no_cambia_la_respuesta_porque_el_inversor_es_de_ganancia_
 def test_tow_thomas_entradas_malas_se_rechazan(args):
     with pytest.raises(EntradaInvalida):
         calc_biquad_estado(*args)
+
+
+@pytest.mark.perf
+def test_el_biquad_de_estado_baja_de_50_ms():
+    """F13 (§19.3): paso banda y paso bajo salen de la misma resolución del MNA.
+
+    Antes se llamaba a `_contra_mna` dos veces con el mismo circuito y las mismas
+    frecuencias (16 `solve_ac`); ahora se resuelve una vez por frecuencia y se leen
+    las dos tensiones (8). En esta máquina (2026-12-03, 1,5–2× más lenta que la
+    pasada de referencia) pasó de 93,1 a 43,1 ms; bajo carga puede rozar los 50 ms.
+    La pasada de referencia no se ha repetido. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_biquad_estado("10 kohm", "50 kohm", "10 kohm", "10 kohm", "10 nF", "10 nF", "10 kohm")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
+
+
+@pytest.mark.perf
+def test_el_mfb_pasabanda_baja_de_50_ms():
+    """F13 (§19.3): el contraste con el MNA solo necesita el módulo de H(jω).
+
+    `_h` calculaba también la fase con `decimal_atan2` a 50 cifras en cada una de
+    las 8 frecuencias, y ningún llamador usaba la fase. El 2026-12-03 quedó por
+    debajo de 50 ms con la misma salida. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_mfb_pasabanda("1 kohm", "47 kohm", "2 kohm", "10 nF", "22 nF")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor

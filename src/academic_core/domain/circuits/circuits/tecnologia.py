@@ -16,7 +16,6 @@ from academic_core.domain.circuits.circuits.calc_dispositivos import K_B, Q_C, _
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca
-from academic_core.domain.circuits.circuits.semiconductores import _gauss5
 from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, decimal_sin, decimal_sqrt
 
 D0 = Decimal(0)
@@ -694,7 +693,15 @@ def calc_filtro_emi(l: str | None = None, c: str | None = None, rs: str = "50 oh
                 else:
                     # con ESR el pico de |Z| (anti-resonancia) se localiza en una rejilla logarítmica y se afina
                     N_ = 600
-                    fr_ = [lo * (hi / lo) ** (Decimal(k) / N_) for k in range(N_ + 1)]
+                    # La rejilla es geométrica: se construye multiplicando por la razón
+                    # (una sola potencia) en vez de elevar a Decimal(k)/N_ 601 veces.
+                    # Cada paso redondea a 50 cifras; el máximo se afina después por
+                    # sección áurea y la salida coincide en las pruebas (ver docs).
+                    razon_ = (hi / lo) ** (Decimal(1) / N_)
+                    fr_ = [lo]
+                    for _ in range(N_):
+                        fr_.append(fr_[-1] * razon_)
+                    fr_[-1] = hi
                     zz = [Zpar(x_).abs() for x_ in fr_]
                     k_ = max(range(N_ + 1), key=lambda j: zz[j])
                     hay = 0 < k_ < N_
@@ -772,6 +779,65 @@ def _R(est, t, lam):
     return (-lam[est] * t).exp()
 
 
+def _poli_r(est, hojas, idx):
+    """R(t) como polinomio en ``r_i = e^{−λ_i t}``: ``{exponentes: coeficiente}``."""
+    cero = tuple(0 for _ in hojas)
+    if not isinstance(est, tuple):
+        e = [0] * len(hojas)
+        e[idx[est]] = 1
+        return {tuple(e): Decimal(1)}
+    tipo, hijos = est
+    partes = [_poli_r(h, hojas, idx) for h in hijos]
+
+    def multiplica(a, b):
+        out = {}
+        for ka, ca in a.items():
+            for kb, cb in b.items():
+                k = tuple(x + y for x, y in zip(ka, kb))
+                out[k] = out.get(k, Decimal(0)) + ca * cb
+        return out
+
+    if tipo == "serie":
+        out = {cero: Decimal(1)}
+        for parte in partes:
+            out = multiplica(out, parte)
+        return out
+    # paralelo: 1 − Π(1 − R_i)
+    prod_ = {cero: Decimal(1)}
+    for parte in partes:
+        q = {k: -v for k, v in parte.items()}
+        q[cero] = q.get(cero, Decimal(0)) + 1
+        prod_ = multiplica(prod_, q)
+    out = {k: -v for k, v in prod_.items()}
+    out[cero] = out.get(cero, Decimal(0)) + 1
+    return out
+
+
+def _mtbf_exacto(est, lam) -> Decimal:
+    """``∫₀^∞ R(t)dt`` exacta: se expande ``R`` en exponenciales y se integra término a término.
+
+    La cuadratura de Gauss que había antes necesitaba 400 intervalos para acercarse a
+    este valor y aun así se desviaba con tasas de fallo de escalas muy distintas (la
+    integral se vuelve un escalón). La expansión es exacta para cualquier árbol y
+    cuesta una fracción del tiempo: 2ⁿ términos como mucho (n ≤ 14).
+    """
+    hojas = list(dict.fromkeys(_hojas(est, [])))
+    idx = {h: i for i, h in enumerate(hojas)}
+    poli = _poli_r(est, hojas, idx)
+    cero = tuple(0 for _ in hojas)
+    if poli.get(cero, Decimal(0)) != 0:
+        raise EntradaInvalida("R(t) no decae a 0: el MTBF sería infinito")
+    tot = Decimal(0)
+    for exp, c in poli.items():
+        s = Decimal(0)
+        for e, h in zip(exp, hojas):
+            if e:
+                s += e * lam[h]
+        if s:
+            tot += c / s
+    return tot
+
+
 def _R_estados(est, t, lam):
     """Fiabilidad por enumeración de los 2ⁿ estados (independiente de las fórmulas serie/paralelo)."""
     hojas = _hojas(est, [])
@@ -818,11 +884,10 @@ def calc_fiabilidad(estructura, lambdas: dict, t: str, ea: str | None = None, tu
         tr = Traza()
         R = _R(estructura, T, lam)
         out = {"R": R, "lambdas_h": lam}
-        # MTBF: serie = 1/Σλ exacto; en general ∫R dt (la R decae exponencialmente: se integra hasta 40 constantes de tiempo)
-        lam_min = min(lam.values())
-        tmax = 60 / lam_min
-        # cambio de variable t = tmax·u^2 para suavizar el origen
-        mtbf = _gauss5(lambda u: _R(estructura, tmax * u * u, lam) * 2 * tmax * u, D0, Decimal(1), 400)
+        # MTBF = ∫R(t)dt exacta: R es un polinomio en e^{−λ_i t} y cada término se integra
+        # en cerrado. La cuadratura anterior (400 intervalos de Gauss) era aproximada y se
+        # desviaba mucho con tasas de escalas muy distintas.
+        mtbf = _mtbf_exacto(estructura, lam)
         out["MTBF"] = mtbf
         if isinstance(estructura, tuple) and estructura[0] == "serie" and all(not isinstance(h, tuple) for h in estructura[1]):
             out["lambda_equiv"] = sum((lam[h] for h in estructura[1]), D0)

@@ -19,6 +19,7 @@ cifras; los recálculos con mpmath, a 1e-25.
 
 from __future__ import annotations
 
+import time
 from decimal import Decimal
 
 import pytest
@@ -332,6 +333,22 @@ def test_e_dev_11_m_de_otro_perfil_se_avisa():
     assert any("E-DEV-11" in a for a in r.valor["avisos"])
 
 
+@pytest.mark.perf
+def test_la_union_gradual_baja_de_50_ms():
+    """F13 (§19.3): la bisección de V_bi termina al agotar la precisión, no a 300 vueltas.
+
+    El 2026-12-02, con 300 iteraciones fijas, la peor entrada de las pruebas (gradual con
+    a = 1e20 cm⁻⁴) tardaba 54,7 ms en el equipo de referencia; ahora 33,8 ms. Mejor de 3.
+    """
+    kw = {"a": "1e20 cm-4", "m": "0.5"}
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_union_perfil("gradual", None, None, **kw)
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
+
+
 def test_union_entradas_invalidas():
     with pytest.raises(EntradaInvalida):
         calc_union_perfil("escalon")
@@ -411,3 +428,19 @@ def test_capacidad_de_difusion_del_diodo_corto():
                                    l_difusion="50 um")
     with pytest.raises(EntradaInvalida):
         dx.calc_capacidad_difusion(None, "1 mA", ancho_neutro="2 um")
+
+
+@pytest.mark.perf
+def test_el_cristal_baja_de_50_ms():
+    """F13 (§19.3): el conteo de nodos del plano usa enteros, no ~26 000 Fraction.
+
+    El 2026-12-02, con una Fraction por cada nodo de la ventana en el bucle, la peor
+    entrada de las pruebas (bcc (211) con a = 1 nm) tardaba 168 ms en el equipo de
+    referencia; ahora 23 ms. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_cristal("bcc", 2, 1, 1, "1 nm")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor

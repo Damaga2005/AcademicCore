@@ -16,6 +16,7 @@ más estrechos que la rejilla de muestreo.
 from __future__ import annotations
 
 import math
+import time
 from fractions import Fraction as Fr
 
 import numpy as np
@@ -99,6 +100,23 @@ def test_rectificador_sin_id_no_da_absolutos():
 def test_rectificador_rechaza(malo):
     with pytest.raises(EntradaInvalida):
         PC.calc_rectificador_linea(*malo)
+
+
+@pytest.mark.perf
+def test_el_rectificador_linea_baja_de_50_ms():
+    """F13 (§19.3): los coeficientes de Fourier de la onda de línea se integraban
+    con 16 paneles de Gauss por tramo de 30°. El integrando es la onda (constante
+    por tramos) por un seno o un coseno, así que 3 paneles dejan el error medido de
+    I₁ en 9,4e-21 (tolerancia 1e-15) y de DPF en 1e-49, y cuestan ~3,4× menos. En
+    esta máquina (2026-12-04, 1,5–2× más lenta que la pasada de referencia) pasó de
+    ~113 a ~31 ms; en la referencia la entrada era de 71 ms. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        PC.calc_rectificador_linea("3", "1 A", "30", v="230 V")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
 
 
 # ------------------------------------------------------------------ armónicos y buck
@@ -566,6 +584,26 @@ def test_diodo_tramos_en_equilibrio_vab_cero_y_boltzmann():
         FIS.calc_diodo_tramos_polarizado("-1e-6:1e22;1e-6:1e22", "-0.1 um", "0.1 um", ni="1e16")
 
 
+@pytest.mark.perf
+def test_el_diodo_tramos_polarizado_baja_de_50_ms():
+    """F13 (§19.3): el segundo camino del salto en la zona neutra muestreaba 4 000 puntos
+    de d ln|N| con dos logaritmos de 50 cifras cada uno (8 000 por llamada). En cada tramo
+    del perfil N es lineal, así que ln|N| es una primitiva exacta y la suma telescopa a
+    ln|N(XP)| − ln|N(x0)| sea cual sea el muestreo: los puntos intermedios se cancelaban
+    entre sí y no añadían precisión. Se recorre cada tramo del perfil (la misma integral
+    exacta) y quedan dos logaritmos por tramo. En esta máquina (2026-12-05, 1,5–2× más lenta que la
+    pasada de referencia) la peor llamada pasó de 112 a ~6 ms. Se toma el mejor de 3.
+    """
+    perfil = "-2e-6:-1e23;-1e-6:-1e23;1e-6:1e23;2e-6:1e23"
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        FIS.calc_diodo_tramos_polarizado(perfil, "-0.5 um", "0.5 um", ni="1e16", eps_s="1e-10",
+                                         regla_60mv=True)
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
+
+
 # ------------------------------------------------------------------ recurrencias con condiciones iniciales
 from academic_core.domain.circuits.circuits.sfg_discreto import recurrencia_cerrada  # noqa: E402
 
@@ -673,3 +711,20 @@ def test_vias_termicas_unidades_y_rechazo():
     assert float(a.valor["R_via"]) == pytest.approx(float(b.valor["R_via"]), rel=1e-12)
     with pytest.raises(EntradaInvalida):
         PC.calc_vias_termicas("1.6 mm", "1 cm2", "435 °C·cm/W", "0.05 mm", "35 um", "0.25 °C·cm/W", "25")
+
+
+@pytest.mark.perf
+def test_el_buck_entrada_armonico_baja_de_50_ms():
+    """F13 (§19.3): la malla del caso peor solo necesita la fila I_L = I_L,max.
+
+    El armónico es lineal en I_L, así que las otras 10 filas no podían cambiar el
+    máximo y costaban 10 senos a 50 cifras por cada D. El 2026-12-02, con la malla
+    completa (11x201), esta entrada tardaba 73 ms en el equipo de referencia; ahora
+    17,4 ms con el medidor de F13. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        PC.calc_buck_entrada_armonico("25 V", "50 V", "10 V", "10 W", "20 W", "2")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor

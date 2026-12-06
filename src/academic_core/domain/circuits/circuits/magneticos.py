@@ -251,11 +251,43 @@ def _dowell_por_difusion(delta: Decimal, capas: int) -> Decimal:
 
             def f(x, A=A, B=B):
                 g = Z(delta * x, delta * x)
-                return (gh * (A * g.exp() - B * (-g).exp())).mod2()
+                m, c, s = g.r.exp(), decimal_cos(g.i), decimal_sin(g.i)
+                # e^{±g} comparten exp(Δx), cos(Δx) y sin(Δx); 1/e^g = e^{−g} con la misma parte real
+                eps = Z(m * c, m * s)
+                eminus = Z(c / m, -s / m)
+                return (gh * (A * eps - B * eminus)).mod2()
 
-            paneles = 40 + int(delta * 8)
+            # 5 puntos de Gauss por panel: 3 paneles ya dan ≤ 7e-12 para Δ = 2 y ⌈1.5Δ⌉ deja
+            # el error en ~1e-11 hasta Δ = 20 (el contraste acepta 1e-9; barrido en
+            # CIRCUITS_CI16_RENDIMIENTO.md y en la prueba perf). El factor 40 + 8Δ anterior
+            # era ~20× más fino de lo que la tolerancia pide.
+            paneles = max(3, int((delta * Decimal("1.5")).to_integral_value(rounding="ROUND_CEILING")))
             total += _gauss5(f, Decimal(0), Decimal(1), paneles)
         return total / capas
+
+
+def _gauss5_tres(f, a: Decimal, b: Decimal, paneles: int) -> tuple:
+    """Regla de 5 puntos de Gauss por panel para un integrando de tres componentes.
+
+    Los tres integrandos de la verificación pelicular comparten ``J₀(γr)/J₀(γa)``: una sola
+    evaluación por nodo en vez de tres, con los mismos nodos, pesos y orden de suma.
+    """
+    r = decimal_sqrt(Decimal(10) / 7)
+    x1, x2 = decimal_sqrt(5 - 2 * r) / 3, decimal_sqrt(5 + 2 * r) / 3
+    s70 = decimal_sqrt(70)
+    nodos = ((Decimal(0), Decimal(128) / 225), (x1, (322 + 13 * s70) / 900),
+             (-x1, (322 + 13 * s70) / 900), (x2, (322 - 13 * s70) / 900),
+             (-x2, (322 - 13 * s70) / 900))
+    h = (b - a) / paneles
+    t0 = t1 = t2 = Decimal(0)
+    for k in range(paneles):
+        c = a + (k + Decimal("0.5")) * h
+        for x, w in nodos:
+            p, q, t = f(c + x * h / 2)
+            t0 += w * p
+            t1 += w * q
+            t2 += w * t
+    return t0 * h / 2, t1 * h / 2, t2 * h / 2
 
 
 def _jn(n: int, z: Z) -> Z:
@@ -273,7 +305,7 @@ def _jn(n: int, z: Z) -> Z:
         s = s + term
         k += 1
         term = -term * q / (k * (k + n))
-        if term.abs() < Decimal("1e-50") and k > 5:
+        if term.mod2() < Decimal("1e-100") and k > 5:
             break
         if k > 3000:
             break
@@ -362,7 +394,8 @@ def calc_perdidas_magneticos(datos: list | None = None, f: str | None = None, b:
                     raise EntradaInvalida("el radio a debe ser > 0")
                 gam = Z(1, 1) / delta
                 x = gam * aa
-                fr = (x / 2 * _jn(0, x) / _jn(1, x)).r
+                j0a = _jn(0, x)
+                fr = (x / 2 * j0a / _jn(1, x)).r
                 out["FR"] = fr
                 out["FR_asintotico"] = aa / (2 * delta) + Decimal("0.25")
                 tr.anade("pelicular", "R_ac/R_dc = Re[(γa/2)·J₀(γa)/J₁(γa)]",
@@ -372,9 +405,14 @@ def calc_perdidas_magneticos(datos: list | None = None, f: str | None = None, b:
                     I, R0 = _q(idc, "A", "Irms"), _q(rdc, "ohm", "Rdc")
                     out["Pcu"] = I * I * R0 * fr
                 # segundo camino: R_ac/R_dc = π a² ∫|J|² dA / |I|² con J(r) = J₀(γr)/J₀(γa) integrada numéricamente
-                num = _gauss5(lambda rr: (_jn(0, gam * rr) / _jn(0, x)).mod2() * rr, D0, aa, 60)
-                re_int = _gauss5(lambda rr: (_jn(0, gam * rr) / _jn(0, x)).r * rr, D0, aa, 60)
-                im_int = _gauss5(lambda rr: (_jn(0, gam * rr) / _jn(0, x)).i * rr, D0, aa, 60)
+                def integrando(rr):
+                    j = _jn(0, gam * rr) / j0a
+                    return j.mod2() * rr, j.r * rr, j.i * rr
+                # 5 puntos de Gauss convergen de sobra: el error frente a una referencia de 400
+                # paneles es ≤ 7e-12 hasta a/δ = 40 y ≤ 4e-10 hasta 60 (el contraste acepta 1e-8).
+                rel = (aa / delta).to_integral_value(rounding="ROUND_CEILING")
+                paneles = max(16, min(60, 2 * int(rel)))
+                num, re_int, im_int = _gauss5_tres(integrando, D0, aa, paneles)
                 fr_num = aa * aa * num / (2 * (re_int ** 2 + im_int ** 2))
                 ok = ok and _cerca(fr, fr_num, Decimal("1e-8"))
                 partes.append("R_ac/R_dc por integral numérica de |J(r)|² coincide")

@@ -191,11 +191,13 @@ def calc_rectificador_linea(fases: str, id_: str | None = None, alfa: str = "0",
         f = _onda_linea(nf, Id, a)
         cortes = [k * pi / 6 + a for k in range(13)]
         rms2 = sum(_gauss5(lambda t: f(t) ** 2, cortes[k], cortes[k + 1], 2) for k in range(12)) / (2 * pi)
-        b1 = sum(_gauss5(lambda t: f(t) * decimal_sin(t), cortes[k], cortes[k + 1], 16) for k in range(12)) / pi
-        a1 = sum(_gauss5(lambda t: f(t) * decimal_cos(t), cortes[k], cortes[k + 1], 16) for k in range(12)) / pi
+        # El integrando es la onda (constante por tramos) por un seno o un coseno: dentro
+        # de cada tramo de 30° es suave. Con 3 paneles por tramo el error medido de I₁ es
+        # ≤ 9,4e-21 (tolerancia 1e-15) y el de DPF ≤ 1e-49; el coste total baja ~3,4×.
+        b1 = sum(_gauss5(lambda t: f(t) * decimal_sin(t), cortes[k], cortes[k + 1], 3) for k in range(12)) / pi
+        a1 = sum(_gauss5(lambda t: f(t) * decimal_cos(t), cortes[k], cortes[k + 1], 3) for k in range(12)) / pi
         i1_num = decimal_sqrt((a1 * a1 + b1 * b1) / 2)
         dpf_num = b1 / decimal_sqrt(a1 * a1 + b1 * b1)
-        # Gauss de 5 puntos con 16 paneles por tramo de 30°: error ~1e-20 en funciones suaves
         ok = (_cerca(decimal_sqrt(rms2), irms, Decimal("1e-15")) and _cerca(i1_num, i1, Decimal("1e-15"))
               and _cerca(dpf_num, dpf, Decimal("1e-15")))
     return _res(calc, "PF = (I₁/I_rms)·cos α",
@@ -279,8 +281,11 @@ def calc_buck_entrada_armonico(v1_min: str, v1_max: str, v2: str, po_min: str, p
                  motivo="balance de voltios-segundo en L y de potencia en la salida")
         tr.anade("peor", "|I_x,n| = (2I_L/(nπ))|sen(nπD)|", despues=f"D = {dpeor}, I_L = {ilmax} A: {peor} A",
                  motivo="crece con I_L y con |sen(nπD)|: I_L máxima y D lo más cerca de un máximo del seno")
-        malla = max(_armonico(ilmin + (ilmax - ilmin) * i / 200, dmin + (dmax - dmin) * j / 200, k)
-                    for i in range(0, 201, 20) for j in range(201))
+        # El armónico crece con I_L (es lineal en A > 0): el máximo de la malla está
+        # siempre en la fila I_L = I_L,max, así que recorrer las otras 10 filas no
+        # podía cambiarlo y costaba 10 senos a 50 cifras por cada D.
+        malla = max(_armonico(ilmax, dmin + (dmax - dmin) * j / 200, k)
+                    for j in range(201))
         ok = malla <= peor * (1 + Decimal("1e-30"))
     return _res(calc, "|I_x,n| = (2I_L/(nπ))|sen(nπD)|",
                 {"D_min": dmin, "D_max": dmax, "IL_min": ilmin, "IL_max": ilmax, "D_peor": dpeor,

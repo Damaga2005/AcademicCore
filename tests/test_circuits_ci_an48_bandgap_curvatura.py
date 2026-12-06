@@ -21,6 +21,8 @@ con el mismo I_s0 y la misma corriente en T₀. Sin caso oficial resuelto (regla
 
 from __future__ import annotations
 
+import time
+
 import mpmath as mp
 import pytest
 
@@ -133,3 +135,19 @@ def test_metamorfica_el_resto_escala_con_is_sobre_ic():
 def test_entradas_invalidas(kw):
     with pytest.raises(EntradaInvalida):
         calc_bandgap_curvatura(**kw)
+
+
+@pytest.mark.perf
+def test_la_peor_entrada_baja_de_50_ms():
+    """F13 (§19.3): la entrada más lenta de las pruebas, xti=3.5 y α=2, por debajo de 50 ms.
+
+    Sin la memoria de I_s y V_BE por temperatura, el 2026-12-02 tardaba 51,5 ms en el equipo de
+    referencia; con ella, 10,2-11,4 ms según la pasada. Se toma el mejor de 3.
+    """
+    kw = {"xti": "3.5", "alfa": "2"}
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_bandgap_curvatura(**kw)
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor

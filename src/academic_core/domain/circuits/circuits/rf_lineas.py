@@ -634,15 +634,38 @@ def calc_multiseccion(z0: str, zl: str, gamma_m: str, tipo: str = "binomial", bw
                 return zs_, thm, kappa
 
             def rizado_exacto(zs_, thm):
-                muestras_ = [thm + (pi - 2 * thm) * Decimal(k) / 200 for k in range(201)]
-                return max(_gamma_mod(zs_, Z0, ZL, th) for th in muestras_)
+                # |Γ(θ)| = |Γ(π−θ)| en el diseño Chebyshev simétrico (Z_1·Z_N = Z_0·Z_L):
+                # se evalúan los 101 puntos de media banda y se reflejan; la malla
+                # sigue teniendo 201 puntos. El punto reflejado del máximo se recalcula
+                # directo para que el rizado (y el diseño) no cambien en el último dígito.
+                muestras_ = [thm + (pi - 2 * thm) * Decimal(k) / 200 for k in range(101)]
+                mitad = [_gamma_mod(zs_, Z0, ZL, th) for th in muestras_]
+                vals_ = mitad + mitad[-2::-1]
+                # la mitad reflejada difiere de su pareja directa en ~1e-49: para que el
+                # máximo sea el mismo que el de los 201 puntos directos, se recalculan
+                # directos los candidatos empatados a menos de 1e-40 (normalmente uno).
+                tope = max(mitad)
+                candidatos = [k for k, v in enumerate(mitad) if v >= tope - Decimal("1e-40")]
+                mejores = [tope]
+                for k in candidatos:
+                    idx = 200 - k
+                    if idx == k:
+                        continue
+                    th_esp = thm + (pi - 2 * thm) * Decimal(idx) / 200
+                    v = _gamma_mod(zs_, Z0, ZL, th_esp)
+                    vals_[idx] = v
+                    mejores.append(v)
+                return max(mejores), vals_
 
             Gm_d = Gm
             zs, th_m, kappa = disenyo_cheb(Gm_d)
             iteraciones = 0
+            convergido = False
+            R_ex = vals_ex = None
             for iteraciones in range(1, 9):
-                R_ex = rizado_exacto(zs, th_m)
+                R_ex, vals_ex = rizado_exacto(zs, th_m)
                 if abs(R_ex - Gm) / Gm < Decimal("0.002"):
+                    convergido = True
                     break
                 Gm_d = Gm_d * Gm / R_ex                  # corrige el diseño para que el rizado exacto sea Γ_m
                 zs, th_m, kappa = disenyo_cheb(Gm_d)
@@ -670,11 +693,14 @@ def calc_multiseccion(z0: str, zl: str, gamma_m: str, tipo: str = "binomial", bw
                     hi = mid
             borde = (lo + hi) / 2
         else:
-            # el rizado exacto máximo en la banda no pasa mucho de Γ_m
-            muestras = [th_m + (pi - 2 * th_m) * Decimal(k) / 200 for k in range(201)]
-            rizado = max(_gamma_mod(zs, Z0, ZL, th) for th in muestras)
+            # el rizado exacto máximo en la banda no pasa mucho de Γ_m. Si el
+            # refinado convergió, zs/th_m son los mismos que evaluó su última
+            # pasada: se reutilizan en vez de repetir 201 cascados.
+            if convergido:
+                rizado, vals_ = R_ex, vals_ex
+            else:
+                rizado, vals_ = rizado_exacto(zs, th_m)
             # las crestas de |Γ| en la banda: N como máximo (equirrizado)
-            vals_ = [_gamma_mod(zs, Z0, ZL, th) for th in muestras]
             crestas = sum(1 for i_ in range(1, len(vals_) - 1) if vals_[i_] > vals_[i_ - 1] and vals_[i_] > vals_[i_ + 1] and vals_[i_] > Gm * Decimal("0.9"))
             borde = th_m
         if tp == "binomial":

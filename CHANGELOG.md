@@ -1,5 +1,363 @@
 # Changelog
 
+## 2026-12-06 - CI-16 F13: `calc_perdidas_magneticos` por debajo de 50 ms
+
+- **Defecto de rendimiento**: los dos contrastes numéricos gastaban casi todo el tiempo. El
+  pelicular evaluaba **tres integrales radiales de J₀** con 60 paneles de Gauss × 5 puntos × 2
+  Bessel por nodo (el mismo J₀(γr) se recalculaba tres veces y J₀(γa) en cada nodo), y la serie de
+  J_n llamaba a `abs()` —una raíz— solo para comprobar la convergencia del término (**73 188
+  raíces** en la peor llamada). La difusión de Dowell resolvía `H'' = γ²H` con **40 + 8Δ paneles
+  por capa** y dos `exp` complejas (cada una con su seno y coseno) por nodo. La peor entrada tardaba
+  **630 ms** en la pasada de referencia y **1 239,4 ms** aquí.
+- **Arreglo**: las tres integrales radiales comparten la evaluación de J₀ y una sola pasada de
+  Gauss (`_gauss5_tres`, mismos nodos, pesos y orden de suma); la serie compara el módulo al
+  cuadrado (`term.mod2() < 1e-100`, equivalente a `abs(term) < 1e-50` sin la raíz); y la difusión
+  calcula e^{±g} con un único `exp`/`seno`/`coseno` (e^{−g} = e^{−Δx}(cos Δx − j sen Δx)). Los
+  paneles bajan a **16** en la radial (`max(16, min(60, 2⌈a/δ⌉))`) y a **⌈1,5Δ⌉** en la difusión:
+  un barrido contra 300 y 160 paneles, para a/δ de 0,01 a 40 (y hasta 60 con el tope de 60
+  paneles) y Δ de 0,02 a 20 con m = 1, 5 y 10, deja el error en **≤ 7e-12** y **≤ 1e-11** frente a
+  tolerancias de contraste de **1e-8** y **1e-9**; no se recorta la verificación por debajo de lo que esas tolerancias piden. Medido
+  contra `HEAD` en esta máquina: **441,6–1 239,4 → 8,9–24,1 ms** (mejor de 3); el medidor de F13 da
+  **33,9 ms** de máximo en caliente con 26 llamadas (la primera, 19,2 ms).
+- **Salida**: **20 casos válidos idénticos** en valor, veredicto, método, detalle y traza, y los
+  **10 rechazos** lanzan el mismo error (comparados contra `HEAD` con el mismo banco). No cambia
+  ningún Decimal visible: `FR`, `FR_asintotico`, `FR_dowell` y sus partes, `Delta`, `Pcu`, `Pv`,
+  `Pnucleo` y los coeficientes de Steinmetz.
+- **Prueba de regresión**: `test_las_perdidas_magneticas_bajan_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci40_magneticos_tecnologia.py`. Los dos ficheros de pruebas
+  (`test_circuits_ci40_magneticos_tecnologia.py` y `test_circuits_ci_pw17_dowell.py`) pasan
+  enteros, con y sin `perf`.
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a **20**.
+  No se declara cumplido hasta repetir la pasada de referencia.
+
+## 2026-12-06 - CI-16 F13: `calc_fourier_filtro` por debajo de 50 ms
+
+- **Defecto de rendimiento**: la serie truncada de la salida se muestreaba término a término
+  (8 muestras × 2 sumas × ~200 armónicos = **3 200 `decimal_sin`/`decimal_cos` por llamada**, con
+  reducción de ángulo y serie de Taylor a 50 cifras) y la comprobación ZOH iteraba **hasta 400
+  periodos de 400 pasos** esperando el régimen permanente. La peor llamada de las pruebas (ejercicio
+  de 1 MHz, τ = 20·T) tardaba **752 ms** en la pasada de referencia y **1 543,9 ms** aquí, y ni
+  siquiera llegaba a régimen: se quedaba en «fuera de rango».
+- **Arreglo**: los muestreos son t_j = (2j+1)T/16, así que n·ω₀·t_j = n(2j+1)π/8 y seno y coseno
+  solo dependen de n(2j+1) módulo 16; sumando por n mod 16, cada muestra es una combinación de **16
+  sumas parciales** con una tabla de 16 senos y cosenos, y (Re H, Im H) se toma de `_h_jw` sin pasar
+  por |H| y la fase. El régimen permanente se resuelve como el **punto fijo del mapa de un periodo**
+  ((I − A_p)x = b_p, con respaldo a la iteración si el punto fijo no se reproduce). Medido contra
+  `HEAD` en esta máquina: **1 543,9 → 21,4 ms** (mejor de 9); el medidor de F13 da **33,8 ms** de
+  máximo en caliente con las 31 llamadas (la primera, 20,1 ms).
+- **Salida**: `armonicos`, `K`, `w0`, `dc_in`, `dc_out`, método y traza son **idénticos** en los 10
+  casos comparados (llamadas de las pruebas y variantes de `potencia_min` y `max_armonicos`); las 8
+  muestras de `entrada` y `salida` cambian **≤ 2,8e-48 relativo** (oráculo nuevo
+  `test_muestras_contra_la_suma_directa`, que vuelve a sumar término a término a 1e-40); la
+  `desviación` del sello cambia en sus últimas cifras (≤ 2,6e-4 relativa a un valor de ~2e-8, siempre
+  muy por debajo del umbral 5e-3). **Cambio de veredicto**: el ejercicio de 1 MHz pasa de
+  `fuera_de_rango` («no llegó a régimen en 400 periodos») a `verificado` (desviación 7,8e-6); el pasa
+  alto de las pruebas sigue en `difiere` (5,0059e-3). No se copió ni forzó ninguna respuesta.
+- **Prueba de regresión**: `test_el_filtro_por_fourier_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci28_respuesta_general.py`, más el oráculo `test_muestras_contra_la_suma_directa`.
+  El fichero pasa entero (46 pruebas) y también `test_circuits_examenes_tc_resueltos.py`,
+  `test_circuits_upc_discrepancias_oficial_tc.py` y `test_circuits_ci6_ruido_fourier.py`.
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a **21**.
+  No se declara cumplido hasta repetir la pasada de referencia.
+
+## 2026-12-05 - CI-16 F13: `calc_potencia_armonicos` por debajo de 50 ms
+
+- **Defecto de rendimiento**: el segundo camino de contraste integraba v·i e i² en un periodo con
+  **60 paneles por armónico de orden máximo** (480 paneles y 2 400 nodos para los 4 armónicos de
+  las pruebas). En cada nodo recalculaba √2, π y la fase de cada armónico: más de **21 000
+  `decimal_sin`** por llamada. La peor llamada de las pruebas tardaba **887 ms** en la pasada de
+  referencia (773,8 ms aquí).
+- **Arreglo**: la onda es una suma finita de armónicos (i² llega al orden 2·n_máx y v·i a
+  n_máx+1), y la regla del trapecio con **M = 4·n_máx+2 puntos espaciados** es exacta para todo
+  armónico de orden |k| < M. Integra los dos integrandos sin error de cuadratura (el contraste
+  medido queda ≥30 órdenes por debajo de la tolerancia 1e-12 en 132 juegos de armónicos, 1–40
+  órdenes y fases de 0 a 180°) y evalúa la corriente una sola vez por punto. Amplitud y fase de
+  cada armónico se calculan una vez por llamada en vez de en cada nodo. Medido contra `HEAD` en
+  esta máquina: **773,8 → 10,1 ms** (el A/B en el mismo proceso da ~30×; la máquina oscila 1,5–2×
+  entre estados); el medidor de F13 da **11,2–17,0 ms** de máximo en caliente.
+- **Salida**: los **6 casos comparados** (los de las pruebas y variantes de 1 a 25 armónicos) dan
+  **valor, veredicto, método, detalle y traza idénticos**.
+- **Prueba de regresión**: `test_la_potencia_con_armonicos_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci39_potencia_ac.py`. Las 17 pruebas del fichero pasan.
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a
+  **22**. No se declara cumplido hasta repetir la pasada de referencia.
+
+## 2026-12-05 - CI-16 F13: `calc_diodo_tramos_polarizado` por debajo de 50 ms
+
+- **Defecto de rendimiento**: el segundo camino del salto de potencial en la zona neutra p
+  integraba d ln|N| con **4 000 muestras** y dos logaritmos de 50 cifras por muestra, **8 000
+  `ln` por llamada**. La peor llamada de las pruebas tardaba **112 ms** en la pasada de
+  referencia (115,4 ms aquí).
+- **Arreglo**: en cada tramo del perfil N es lineal, así que ln|N| es una primitiva exacta de
+  N′/N y la suma de los saltos telescopa a ln|N(XP)| − ln|N(x0)| **sea cual sea el muestreo**:
+  los puntos intermedios se cancelaban entre sí y no añadían precisión. Se recorre cada tramo
+  del perfil (extremos y nudos), que es la misma integral exacta con dos logaritmos por tramo.
+  Medido contra `HEAD` en esta máquina: **115,4 → 11,1 ms**; el medidor de F13 da **11,1 ms**
+  de máximo en caliente.
+- **Salida**: los **12 casos comparados** (los 3 de las pruebas y 9 variantes de perfil,
+  polarización, `ni`, `eps_s`, `vt` y regla de 60 mV) dan **valor, veredicto, método, detalle y
+  traza idénticos**.
+- **Prueba de regresión**: `test_el_diodo_tramos_polarizado_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_capacidades_2026_11_30.py`. Las pruebas no `perf` de ese fichero y del de
+  MIT 6.012 pasan.
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a
+  **23**. No se declara cumplido hasta repetir la pasada de referencia.
+
+## 2026-12-05 - CI-16 F13: `calc_multiseccion` (Chebyshev) por debajo de 50 ms
+
+- **Defecto de rendimiento**: el rizado exacto del diseño Chebyshev se comprobaba con **201
+  cascados exactos de líneas** por pasada: cuatro pasadas del refinado más otros dos barridos
+  completos en el segundo camino, **1 207 `_gamma_mod` por llamada**. El peor caso de las pruebas
+  (Chebyshev, N = 3) tardaba **132 ms** en la pasada de referencia (128,3 ms aquí).
+- **Arreglo**: la red Chebyshev es simétrica (`Z_1·Z_N = Z_0·Z_L`), así que
+  `|Γ(θ)| = |Γ(π−θ)|`. Se evalúan los **101 puntos de media banda** y se reflejan para reconstruir
+  la malla de 201; el candidato al máximo se recalcula directo para que el rizado (y por tanto
+  `Gm_diseno`, las impedancias y el resto del diseño) no cambie en el último dígito. Además, si el
+  refinado converge, su última pasada ya es el rizado que comprueba el segundo camino y se
+  reutiliza en vez de repetir 201 cascados. Medido contra `HEAD` en esta máquina: **128,3 → 41,9
+  ms**; el medidor de F13 da **43,2 ms** de máximo en caliente.
+- **Salida**: los **7 diseños comparados** (N = 2, 3 y 4, ambos sentidos y la rama de BW) dan
+  **valor, detalle y digest idénticos**. La simetría se comprobó en 8 diseños con diferencia
+  absoluta ≤ 1,5e-49 antes de usarla.
+- **Prueba de regresión**: `test_el_transformador_multiseccion_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci44_rf.py`. Las pruebas no `perf` del fichero pasan (45).
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a
+  **24**. No se declara cumplido hasta repetir la pasada de referencia.
+
+## 2026-12-04 - CI-16 F13: `calc_vt_cuerpo` (efecto cuerpo) por debajo de 50 ms
+
+- **Defecto de rendimiento**: la comprobación del efecto cuerpo era una **doble bisección de
+  250×200 iteraciones fijas** (50 000 raíces cuadradas a 50 cifras) para comparar la forma
+  cerrada con una inversión numérica de la misma ecuación. A partir de ~166 pasos el intervalo ya
+  es menor que un ulp del contexto de 50 cifras: las iteraciones sobrantes no añadían precisión.
+  La peor llamada de las pruebas tardaba **216 ms** en la pasada de referencia (372,7 ms aquí).
+- **Arreglo**: cada bucle para al llegar a **1e-20 relativo** (cinco órdenes por debajo de la
+  tolerancia 1e-15 con la que se emite el veredicto) y el intervalo inicial es el físico
+  [V_FB, V_FB + 2φ_F − V_BS + γ√(2φ_F − V_BS)] en vez de ±10 V. Sigue siendo una bisección
+  independiente de la forma cerrada; lo único que cambia es cuándo se detiene. Medido contra
+  `HEAD` en esta máquina: **372,7 → 35,6 ms** (la peor de las 10 llamadas); el medidor de F13 da
+  **34,9 ms** de máximo en caliente.
+- **Salida**: las **10 llamadas** de las pruebas (`test_circuits_ci34_mos_cuerpo_vaciamiento.py`
+  y el caso de MIT OCW 6012) dan **resultado idéntico** (valor `Vt`/`dVt`, veredicto y detalle).
+- **Prueba de regresión**: `test_el_efecto_cuerpo_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci34_mos_cuerpo_vaciamiento.py`. Las pruebas no `perf` de los dos ficheros
+  que usan `calc_vt_cuerpo` pasan: **32 passed, 3 xfailed** (los `xfail` esperados del MIT OCW) y
+  la prueba `perf` deseleccionada.
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a
+  **25**. No se declara cumplido hasta repetir la pasada de referencia.
+## 2026-12-04 - CI-16 F13: `calc_bjt_q` con tabla β(IC) por debajo de 50 ms
+
+- **Defecto de rendimiento**: el peor caso de las pruebas (tabla β(IC) de cinco puntos, IC ≈ 13 mA)
+  tardaba **92 ms** en la pasada de referencia. El muestreo del punto fijo recalculaba **tres
+  logaritmos por muestra** (los dos extremos del tramo son constantes de la llamada y el de la
+  muestra ya se conoce al generarla como `x = exp(la + (lb−la)·k/400)`), y el contraste de
+  Ebers-Moll arrancaba Newton en cero (14 iteraciones).
+- **Arreglo**: el muestreo reutiliza los logaritmos de los extremos y el de la muestra (si la
+  muestra cae en el entorno del cero se decide con el logaritmo exacto, como antes); el contraste
+  arranca en las tensiones del divisor y vuelve al arranque certificado en cero si no converge.
+  Newton sigue resolviendo el **mismo** sistema no lineal completo y con el mismo certificado de
+  residual y paso; lo único que cambia es el punto de arranque. Medido contra `HEAD` en esta
+  máquina: **108,3 → 45,8 ms** (mejor de 5); el medidor de F13 da **47,3 ms** de máximo en
+  caliente (pasa por poco).
+- **Salida**: en **361 casos capturados** (las 32 llamadas de las pruebas y una rejilla con
+  tablas, PNP, `vbe` y corte/saturación) los valores publicados son **idénticos**. El VCE del
+  sello Ebers-Moll cambia en los últimos dígitos (≤ 3,3e-14 relativo) porque Newton certifica en
+  otro punto a 50 cifras. **5 casos sintéticos de saturación** que antes daban `Newton:
+  DIVERGED` (sello no verificado) ahora convergen y verifican; no están en las pruebas.
+- **Prueba de regresión**: `test_el_punto_q_con_tabla_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ola53_beta_ic.py`. Las pruebas no `perf` de los 7 ficheros que usan
+  `calc_bjt_q` pasan (144).
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a
+  **26**. No se declara cumplido hasta repetir la pasada de referencia.
+## 2026-12-04 - CI-16 F13: `calc_rectificador_3f` con solape por debajo de 50 ms
+
+- **Defecto de rendimiento**: el contraste de solape resolvía `μ` con **120 bisecciones** sobre el
+  área de Gauss de conmutación, y cada bisección volvía a integrar 4 paneles (unas 480
+  cuadraturas por llamada además de la principal). La entrada más lenta de las pruebas tardaba
+  **93 ms** en la pasada de referencia del 2026-12-02.
+- **Arreglo**: **10 bisecciones y Newton acotado** sobre la misma área, con derivada
+  `(√2·V_LL/2)·sen(α+μ)`. No se quita ningún punto de contraste: `μ` coincide con el de las 120
+  bisecciones a **1,2e-36** y con la fórmula cerrada a **3e-19** (tolerancia del contraste 1e-20)
+  en 945 casos del dominio (α = 0–90°, I = 1–200 A, L_c = 0,05–2 mH). Medido contra `HEAD` en
+  esta máquina (1,5–2× más lenta que la referencia): **169,9 → 31,9 ms**; el medidor de F13 da
+  **37,2 ms** de máximo en caliente. Los valores publicados son **idénticos en los 20 casos
+  capturados**, incluidos los de fuera de rango (μ > 60°) y error de conmutación; solo cambia el
+  texto del sello, que ahora dice «μ por bisección y Newton acotado» en vez de «por bisección».
+- **Prueba de regresión**: `test_el_rectificador_3f_con_solape_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci39_potencia_ac.py`. Las pruebas no `perf` del fichero pasan (15).
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a
+  **27**. No se declara cumplido hasta repetir la pasada de referencia.
+## 2026-12-04 - CI-16 F13: `calc_rectificador_linea` por debajo de 50 ms
+
+- **Defecto de rendimiento**: los coeficientes de Fourier de la onda de línea se integraban con
+  **16 paneles de Gauss por cada tramo de 30°** (960 evaluaciones de seno y 960 de coseno por
+  llamada). La entrada más lenta de las pruebas tardaba **71 ms** en la pasada de referencia del
+  2026-12-02. El integrando es la onda (constante por tramos) por un seno o un coseno, así que
+  dentro de cada tramo es suave.
+- **Arreglo**: **3 paneles por tramo** en lugar de 16. Con eso el error medido de `I₁` frente a la
+  fórmula cerrada es **≤ 9,4e-21** (la tolerancia del contraste es 1e-15) y el de `DPF`
+  **≤ 1e-49**, comprobado en α = 0–178° con 1 y 3 fases. Medido contra `HEAD` en esta máquina
+  (1,5–2× más lenta que la referencia): **112,9 → 31,4 ms**; el medidor de F13 da **38,6 ms** de
+  máximo en caliente. Las cifras publicadas son **idénticas en los 10 casos capturados**.
+- **Prueba de regresión**: `test_el_rectificador_linea_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_capacidades_2026_11_30.py`. Las pruebas no `perf` del fichero y las de
+  `tests/test_circuits_mit_ocw_6622_ps03_ps07_motor.py` pasan (85).
+- **Recuento**: la tabla de referencia sigue en **35**; con este arreglo la proyección baja a
+  **28**. No se declara cumplido hasta repetir la pasada de referencia.
+## 2026-12-03 - CI-16 F13: seis calculadoras con reducción medida contra `HEAD`
+
+- **Contexto**: la pasada de referencia del 2026-12-02 no se ha repetido. Esta máquina está
+  1,5–2× más lenta (F11/F12 fallan; ver `docs/labs/CIRCUITS_CI16_RENDIMIENTO.md`), así que las
+  cifras absolutas no son comparables con la tabla. Lo que se midió es el antes/después con el
+  mismo código y las mismas entradas (mejor de 3), `HEAD` frente al árbol actual.
+
+| Calculadora (peor entrada de las pruebas) | `HEAD` (ms) | Ahora (ms) | Salida |
+|---|---:|---:|---|
+| `calc_valor_eficaz` (PWM D = 0,000005, 200 000 puntos) | 365,1 | 0,07 | idéntica |
+| `calc_filtro_emi` (con ESR) | 128,5 | 23,3 | 5 de 7 casos idénticos; 2 con diferencia relativa ≤ 2,8e-27 |
+| `calc_fiabilidad` (serie + Arrhenius) | 134,6 | 0,34 | idéntica en 7 estructuras |
+| `calc_biquad_estado` (Tow-Thomas) | 93,1 | 43,1 | idéntica en 44 casos |
+| `calc_twin_t` (δ = 0,05) | 129,6 | 40,2 | idéntica en 44 casos |
+| `calc_diseno_tow_thomas` (1 kHz, Q = 5) | 93,3 | 44,9 | idéntica en 44 casos |
+
+- **`calc_valor_eficaz`**: el seno muestreaba 2 000 senos a 50 cifras para un contraste que
+  acepta 1e-3; con 400 el medio se desvía 2,1e-5 y el eficaz sigue exacto (**124,2 → 21,5 ms**).
+  El PWM de 200 000 puntos construía y sumaba la lista de unos; ahora cuenta los unos en O(1)
+  sobre la malla alineada (**365,1 → 0,07 ms**). Las cifras publicadas son idénticas en los 9
+  casos capturados; solo cambia el texto del sello del seno («400 puntos» en vez de «2000»).
+- **`calc_filtro_emi`**: la rejilla geométrica de 601 puntos elevaba `Decimal(k)/600` en cada
+  punto; ahora se construye multiplicando por la razón (una sola potencia). La diferencia es
+  solo de redondeo de la rejilla: `f_antiresonancia` relativa ≤ 2,8e-27 y `Zpico` 6,1e-50.
+- **`calc_fiabilidad`**: el MTBF se integraba con 400 intervalos de Gauss (~6 000
+  `Decimal.exp`); ahora `R(t)` se expande como polinomio en `e^{−λ_i t}` y se integra término a
+  término, exacto para λ constante. En las 7 estructuras capturadas `R`, `MTBF` y `AF`
+  coinciden dígito a dígito con `HEAD`; con λ de escalas muy dispares el valor puede diferir
+  del anterior, porque el nuevo es el exacto y la cuadratura era la aproximada. El peor caso de
+  14 componentes sigue en ~1,2 s (no es una entrada de F13).
+- **`calc_biquad_estado` / `calc_diseno_tow_thomas`**: el contraste con el MNA resolvía 8
+  frecuencias dos veces (16 `solve_ac`) sobre el mismo circuito; ahora se resuelve una vez por
+  frecuencia y se leen las dos tensiones de la misma solución.
+- **`calc_twin_t` / `calc_notch`**: `_minimo_modulo` calculaba `decimal_atan2` a 50 cifras en
+  cada una de las 400 + 2×120 evaluaciones y ningún llamador usaba la fase; ahora `_modulo`
+  devuelve solo `|H(jω)|`. `calc_notch` usa el mismo barrido y su caso de valle ya era barato
+  (0,2 ms), así que no estaba en las 40.
+- **`calc_mfb_pasabanda`**: también bajó **35,8 → 18,5 ms** al quitar el `decimal_atan2` de
+  `_h`, pero en esta máquina `HEAD` ya estaba por debajo de 50 ms: el 98 ms de la referencia no
+  se reproduce y **no se cuenta** como arreglo.
+- **Pruebas**: `test_el_valor_eficaz_del_seno_baja_de_50_ms`,
+  `test_el_valor_eficaz_del_pwm_en_el_borde_baja_de_50_ms`,
+  `test_el_filtro_emi_con_esr_baja_de_50_ms`, `test_la_fiabilidad_baja_de_50_ms`,
+  `test_el_biquad_de_estado_baja_de_50_ms`, `test_el_twin_t_desajustado_baja_de_50_ms` y
+  `test_el_diseno_tow_thomas_baja_de_50_ms` (marca `perf`); el MTBF de un árbol de cuatro
+  componentes se contrasta con `scipy.integrate.quad` en
+  `test_fiabilidad_mtbf_de_un_arbol_contra_integral_numerica`. Las pruebas no `perf` de los
+  siete ficheros tocados pasan (357); en esta máquina lenta, las `perf` de biquad, Tow-Thomas
+  y Twin-T superaron los 50 ms en algunas repeticiones (51–67 ms): una pasada dio 8/8 y las
+  demás 5/8.
+- **Recuento**: la tabla de referencia sigue en **35**; si se mantiene la reducción relativa
+  medida aquí, la proyección es **29**. El medidor F13 (máximo en caliente) en esta máquina
+  lenta da 69,2 / 64,7 / 58,4 ms para biquad / Twin-T / Tow-Thomas: siguen por encima de 50 ms
+  en esta pasada, así que no se declara cumplido hasta repetir la pasada de referencia.
+
+## 2026-12-02 - CI-16 F13: `calc_buck_entrada_armonico` por debajo de 50 ms
+
+- **Defecto de rendimiento**: con `V1 ∈ [25, 50] V`, `V2 = 10 V`, `P_o ∈ [10, 20] W` y `n = 2`
+  tardaba **73 ms** y superaba el objetivo de 50 ms de §19.3 (F13). La malla de comprobación
+  recorría 11 filas de `I_L` × 201 de `D` y evaluaba el armónico 2211 veces, cada una con un
+  seno a 50 cifras.
+- **Arreglo**: el armónico es lineal en `I_L` (amplitud positiva), así que el máximo de la
+  malla está siempre en la fila `I_L = I_L,max`; se recorren solo esas 201 evaluaciones.
+  Medido: **17,4 ms** con el medidor de F13 (antes 73 ms, equipo de referencia). La salida es
+  **idéntica** en las 3 llamadas de las pruebas (`D_peor`, `IL_peor`, `Ix_n_peor` y el sello).
+- **Prueba de regresión**: `test_el_buck_entrada_armonico_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_capacidades_2026_11_30.py`; los dos ficheros afectados pasan enteros.
+- F13 queda en **35** calculadoras por encima de 50 ms de las 192 medidas en caliente.
+
+## 2026-12-02 - CI-16 F13: `calc_cristal` por debajo de 50 ms
+
+- **Defecto de rendimiento**: en `bcc (211)` con `a = 1 nm` tardaba **168 ms** y superaba el
+  objetivo de 50 ms de §19.3 (F13). El conteo de nodos del plano creaba una `Fraction` por
+  cada nodo de la ventana (13³ celdas × base, dos veces, ~26 000 objetos) solo para comprobar
+  la ecuación entera `hx + ky + lz = 0`.
+- **Arreglo**: llevar los desplazamientos de la base a una escala entera común, comprobar la
+  ecuación con enteros y construir `Fraction` solo para los nodos que caen en el plano.
+  Medido: **10,4 ms** con el medidor de F13 (antes 168 ms, equipo de referencia). La salida
+  es **idéntica** en las 21 llamadas de las pruebas, incluidos `sigma` y `contado`.
+- **Prueba de regresión**: `test_el_cristal_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci9_1_semiconductores.py`; el fichero entero pasa (51 pruebas).
+- F13 queda en **36** calculadoras por encima de 50 ms de las 192 medidas en caliente.
+
+## 2026-12-02 - CI-16 F13: `calc_sujetador` por debajo de 50 ms
+
+- **Defecto de rendimiento**: la peor entrada de las pruebas (`negativo`, `V_p = 4 V`,
+  `V_γ = 0,7 V`, `V_ref = 1 V`) tardaba **55 ms** y superaba el objetivo de 50 ms de §19.3
+  (F13). La simulación evaluaba `decimal_sin(2πk/400)` a 50 cifras en cada una de las
+  1200 muestras (3 periodos), aunque la señal solo tiene **400** valores distintos.
+- **Arreglo**: tabular un periodo de la senoide y recorrerlo con `k % n`; `2π` también se
+  calcula una vez. Medido: **23,6 ms** con el medidor de F13 (antes 55 ms, equipo de
+  referencia). La salida es la misma en las 12 llamadas de las pruebas; las muestras
+  intermedias de los periodos 2 y 3 difieren como mucho ~5e-49 (redondeo de `k/n`),
+  muy por debajo de la tolerancia de 1e-20 de la comprobación.
+- **Prueba de regresión**: `test_el_sujetador_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci31_recortadores.py`; el fichero entero pasa (39 pruebas).
+- F13 queda en **37** calculadoras por encima de 50 ms de las 192 medidas en caliente.
+
+## 2026-12-02 - CI-16 F13: `calc_union_perfil` por debajo de 50 ms
+
+- **Defecto de rendimiento**: en perfil gradual con `a = 1e20 cm-4` tardaba **54,7 ms** y
+  superaba el objetivo de 50 ms de §19.3 (F13). La bisección de `V_bi` hacía 300 vueltas
+  fijas sobre `[1 µV, 10 V]`, pero a 50 cifras el intervalo se agota en 187: desde ahí
+  `mid` cae siempre en un extremo y `lo`/`hi` ya no cambian.
+- **Arreglo**: salir de la bisección al detectar ese punto fijo y reutilizar `w0` en la
+  comprobación final, que recalculaba la misma raíz cúbica. Misma aritmética: la salida es
+  **idéntica bit a bit** (comprobada contra `HEAD` en las 13 llamadas de las pruebas y en 200
+  combinaciones de `a`, `ε_r`, `n_i` y `T`). Medido: **33,8 ms** con el medidor de F13
+  (antes 54,7 ms, equipo de referencia).
+- **Prueba de regresión**: `test_la_union_gradual_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci9_1_semiconductores.py`; el fichero entero pasa (50 pruebas).
+- F13 queda en **38** calculadoras por encima de 50 ms de las 192 medidas en caliente.
+
+## 2026-12-02 - CI-16 F13: `calc_bandgap_curvatura` por debajo de 50 ms
+
+- **Defecto de rendimiento**: con la peor entrada de las pruebas (`xti=3.5`, `α=2`) tardaba
+  **51,5 ms** y superaba el objetivo de 50 ms de §19.3 (F13). Recalculaba `I_s` y `V_BE` tres
+  veces por cada una de las 41 temperaturas (curva sin compensar, curva compensada, filas del
+  segundo camino y `δ`).
+- **Arreglo**: memoria por temperatura de `I_s` y de `V_BE(T, α)` dentro de la propia función.
+  Misma aritmética y mismo orden: la salida es **idéntica bit a bit** en las 17 llamadas de las
+  pruebas (comparadas antes y después). Medido: **10,3 ms** con el medidor de F13
+  (10,2–11,4 ms en las llamadas medidas, equipo de referencia).
+- **Prueba de regresión**: `test_la_peor_entrada_baja_de_50_ms` (marca `perf`) en
+  `tests/test_circuits_ci_an48_bandgap_curvatura.py`; el fichero entero pasa (25 pruebas).
+- F13 queda en **39** calculadoras por encima de 50 ms de las 192 medidas en caliente
+  (**38** con el arreglo de `calc_union_perfil` de la entrada anterior).
+
+## 2026-12-02 - CI-16: rendimiento de §19.3 medido en el equipo de referencia
+
+Documentación: `docs/labs/CIRCUITS_CI16_RENDIMIENTO.md` (bloque nuevo al principio) y
+`docs/labs/CIRCUITS_CI16_MATRIX.md` (§F y G3). Sin cambios de código.
+
+- **Máquina** (la que el usuario declara equipo de referencia): Intel Core i5-12500H (12C/16T,
+  2,5 GHz), 16 GB RAM, Windows 11 Home, Python 3.12.10, PySide6 6.11.2, Qt `offscreen`.
+  Umbrales del spec **sin relajar**.
+- **Medido**: `pytest -m perf tests/test_circuits_ci16_rendimiento.py` (**11/11 pasan**);
+  `tools/ci16_mide_motor.py` (F1–F5); `tools/ci16_mide_transformaciones.py` (F8, 41 ficheros);
+  `tools/ci16_mide_calculadoras.py` (F13, 107 ficheros).
+- **Cumplen** (referencia): F1 escalera 200 nudos 35 ms · F3 AC 471 ms · F5 MC 534 ms ·
+  F6 0,9–2,2 ms · F7 24,5 ms · F8 peor 6,4 ms por paso (11/11 modos) · F11 56,2 ms ·
+  F12 176/285/673 ms · F14 240/240, peor 145 ms · F15 961 ms.
+- **No cumplen** (referencia): **F1 rejilla 10×20 405 ms** (< 100 ms); **F2 50 BJT 6 517 ms**
+  (< 1 s, una pasada); **F4 transitorio 100 000 pasos 3 754 775 ms** (~62,6 min, una pasada,
+  con el motor exacto que elige «auto»; no es la cifra de 8,8 s con `motor=rapido`);
+  **F13: 40 de 192** calculadoras en caliente por encima de 50 ms (misma lista y mismas 8 por
+  encima de 1 s que el contenedor).
+- **Fallos de entorno del pytest de F8** (no de umbral): 4 `symlink` sin privilegio
+  (`WinError 1314`), `pypdf` con texto vacío y diferencia de color del GIF con Qt `offscreen`.
+  El pytest de F13 terminó con código 0.
+- **No medido aquí**: `tests/test_circuits_ci16_rendimiento_motor.py` (las filas F1–F5 salen
+  del medidor, no de sus `xfail(strict=True)`), las pruebas `external` (pintado en pantalla
+  real) y la CI de GitHub. F9 y F10 siguen sin medida en este equipo.
+
 ## 2026-12-02 - CI-6: huecos de la simulación cerrados (reanudación, línea de transmisión, régimen permanente, enlace desde la UI)
 
 Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.

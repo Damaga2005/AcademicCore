@@ -6,6 +6,7 @@ microstrip, ejemplos numéricos del spec y propagación de potencia de ruido.
 """
 import math
 import re
+import time
 from decimal import Decimal
 
 import numpy as np
@@ -154,6 +155,27 @@ def test_multiseccion_invalidos():
         rl.calc_multiseccion("50 ohm", "200 ohm", "1.5", "binomial", None, "3")
     with pytest.raises(EntradaInvalida):
         rl.calc_multiseccion("50 ohm", "200 ohm", "0.05", "otra", None, "3")
+
+
+@pytest.mark.perf
+def test_el_transformador_multiseccion_baja_de_50_ms():
+    """F13 (§19.3): el peor caso de las pruebas (Chebyshev, N = 3) tardaba **132 ms** en la
+    pasada de referencia. El coste era el rizado exacto: 201 cascados de líneas por pasada,
+    cuatro pasadas de refinado más otros dos barridos completos en el segundo camino. La red
+    Chebyshev es simétrica (Z_1·Z_N = Z_0·Z_L), así que |Γ(θ)| = |Γ(π−θ)|: se evalúan los 101
+    puntos de media banda y se reflejan (la malla sigue teniendo 201 puntos; el candidato al
+    máximo se recalcula directo para no mover el último dígito). Además, si el refinado
+    converge, su última pasada ya es el rizado que comprueba el segundo camino y se reutiliza
+    en vez de repetir 201 cascados. En esta máquina (2026-12-05) pasó de **128,3 a 41,9 ms**;
+    los siete diseños comparados (N = 2, 3 y 4, ambos sentidos y la rama de BW) dan valor,
+    detalle y digest idénticos. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        rl.calc_multiseccion("50 ohm", "200 ohm", "0.05", "chebyshev", None, "3")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
 
 
 # --- RF-17 -----------------------------------------------------------------------------------

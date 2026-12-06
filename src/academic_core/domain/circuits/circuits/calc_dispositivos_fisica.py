@@ -725,13 +725,15 @@ def calc_diodo_tramos_polarizado(dopado: str, xp: str, xn: str, ni: str | None =
                  motivo="en una zona neutra con dopado variable el potencial sigue a ln N (Boltzmann)")
         tr.anade("VAB", "V_AB = φ_b − (Δφ_qn,p + Δφ_vac + Δφ_qn,n)", despues=f"Δφ_vac = {dvac} V, V_AB = {vab} V",
                  motivo="la tensión aplicada reparte φ_b − V_AB entre las tres zonas")
-        # segundo camino: integral de E = −(kT/q)·N′/N en la zona neutra p (trapecios finos de d ln|N|)
-        m = 4000
+        # segundo camino: integral de E = −(kT/q)·N′/N en la zona neutra p. En cada tramo del
+        # perfil N es lineal, así que ln|N| es una primitiva exacta de N′/N: la suma de los
+        # saltos telescopa a ln|N(XP)| − ln|N(x0)| sea cual sea el muestreo. Recorrer 4 000
+        # puntos intermedios solo añadía 8 000 logaritmos (los mismos que se cancelan); se
+        # recorre cada tramo del perfil, que es la misma integral exacta.
+        cortes = [x0, *[p[0] for p in pts if x0 < p[0] < XP], XP]
         acc = Decimal(0)
-        for i in range(m):
-            a = x0 + (XP - x0) * i / m
-            b = x0 + (XP - x0) * (i + 1) / m
-            acc += (abs(_n_en(pts, b)).ln() - abs(_n_en(pts, a)).ln())
+        for a, b in zip(cortes, cortes[1:]):
+            acc += abs(_n_en(pts, b)).ln() - abs(_n_en(pts, a)).ln()
         # φ(xp) − φ(x0) = −(kT/q)·[ln|N(xp)| − ln|N(x0)|] en la zona p
         ref = -(acc / Decimal(10).ln() * Decimal("0.06") if regla_60mv else acc * VT)
         ok = abs(ref - dqp) <= max(abs(dqp), Decimal("1e-30")) * Decimal("1e-20") and vac.sello.veredicto == "verificado"

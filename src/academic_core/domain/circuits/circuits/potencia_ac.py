@@ -5,8 +5,9 @@
 * ``calc_potencia_armonicos`` PW-04: P, Q, D, THD, PF y condensador de corrección.
 * ``calc_spwm``               PW-13: inversor con modulación sinusoidal, armónicos y filtro LC.
 
-Segundos caminos: integración numérica de la forma de onda (Gauss–Legendre), ecuación del solape
-resuelta por bisección sobre la integral, y la serie doble de Fourier con funciones de Bessel.
+Segundos caminos: integración numérica de la forma de onda (Gauss–Legendre y trapecio para
+señales periódicas), ecuación del solape resuelta por bisección y Newton acotado sobre la
+integral, y la serie doble de Fourier con funciones de Bessel.
 """
 
 from __future__ import annotations
@@ -45,7 +46,7 @@ registra(Calculadora(
     ("Vdc0", "Vdc", "dV", "mu", "modo"),
     "V_dc = (3√2/π)·V_LL·cos α − 3ωL_c·I_dc/π; cos α − cos(α+μ) = 2ωL_c·I_dc/(√2·V_LL)",
     "conducción continua, corriente constante; solape μ < 60°; red simétrica e ideal",
-    "integral numérica de la onda de salida y μ resuelto por bisección sobre la integral de conmutación", "PW"))
+    "integral numérica de la onda de salida y μ resuelto por bisección y Newton acotado sobre la integral de conmutación", "PW"))
 
 
 def calc_rectificador_3f(vll: str, alfa: str = "0", idc: str | None = None, lc: str | None = None,
@@ -101,16 +102,32 @@ def calc_rectificador_3f(vll: str, alfa: str = "0", idc: str | None = None, lc: 
             if area(hi) < objetivo:
                 ok, det = False, "no hay solape que cumpla la ecuación de conmutación antes de θ = π (fallo de conmutación)"
             else:
-                for _ in range(120):
-                    mid = (lo + hi) / 2
-                    if area(mid) < objetivo:
-                        lo = mid
-                    else:
-                        hi = mid
+                # 120 bisecciones daban μ a 2^-120 del ancho, muy por debajo de lo que
+                # necesita el contraste; 10 bisecciones y Newton acotado sobre la misma
+                # área (derivada = (√2V_LL/2)·sen(α+μ)) dejan |μ − μ_fórmula| ≤ 3e-19.
                 mu_b = (lo + hi) / 2
+                for _ in range(10):
+                    if area(mu_b) < objetivo:
+                        lo = mu_b
+                    else:
+                        hi = mu_b
+                    mu_b = (lo + hi) / 2
+                for _ in range(12):
+                    fv = area(mu_b) - objetivo
+                    if fv < 0:
+                        lo = mu_b
+                    else:
+                        hi = mu_b
+                    cand = mu_b - fv / (r2 * VLL / 2 * decimal_sin(a + mu_b))
+                    if not (lo < cand < hi):
+                        cand = (lo + hi) / 2
+                    if abs(cand - mu_b) < Decimal("1e-25"):
+                        mu_b = cand
+                        break
+                    mu_b = cand
                 dV_num = 3 / pi * area(mu_b)
                 ok = ok and _cerca(mu_b, mu, Decimal("1e-20")) and _cerca(dV_num, dV, Decimal("1e-20"))
-                det += "; μ por bisección sobre la integral y ΔV = (3/π)·área perdida coinciden"
+                det += "; μ por bisección y Newton acotado sobre la integral y ΔV = (3/π)·área perdida coinciden"
                 if mu > pi / 3:
                     ok, det = False, f"FUERA DE RANGO: μ = {mu * 180 / pi}° > 60°, la fórmula de conducción continua no vale; " + det
     return _res(calc, "V_dc = (3√2/π)V_LL cos α − 3ωL_cI_dc/π",
@@ -190,12 +207,34 @@ def calc_potencia_armonicos(v1: str, armonicos: list, f: str = "50 Hz", fp_objet
     # segundo camino: formas de onda en un periodo
     with con_precision():
         T = 1 / Fh
-        wt = lambda t: w * t
-        i_t = lambda t: sum((decimal_sqrt(Decimal(2)) * i * decimal_sin(n * wt(t) - _rad(ph)) for n, i, ph in lista), D0)
-        v_t = lambda t: decimal_sqrt(Decimal(2)) * V1 * decimal_sin(wt(t))
-        pan = 60 * max(n for n, _, _ in lista) + 60
-        Pn = _gauss5(lambda t: v_t(t) * i_t(t), D0, T, pan) / T
-        Irn = decimal_sqrt(_gauss5(lambda t: i_t(t) ** 2, D0, T, pan) / T)
+        r2 = decimal_sqrt(Decimal(2))
+        # amplitud y fase de cada armónico una sola vez por llamada: antes se recalculaban
+        # (con decimal_pi()) en cada uno de los miles de puntos de la cuadratura
+        terminos = tuple((n, r2 * i, _rad(ph)) for n, i, ph in lista)
+        v_amp = r2 * V1
+
+        def i_t(t):
+            wt = w * t
+            return sum((a * decimal_sin(n * wt - ph) for n, a, ph in terminos), D0)
+
+        def v_t(t):
+            return v_amp * decimal_sin(w * t)
+
+        # La onda es una suma finita de armónicos: i² tiene componentes hasta 2·n_máx y
+        # v·i hasta n_máx+1. La regla del trapecio con M puntos espaciados es exacta para
+        # todo armónico de orden |k| < M, así que M = 4·n_máx+2 integra ambos exactamente
+        # (el mayor orden es 2·n_máx): deja el contraste ≥30 órdenes por debajo de la
+        # tolerancia 1e-12 en 132 juegos de armónicos (1–40 órdenes, fases de 0 a 180°) y
+        # evalúa la corriente una sola vez por punto. Antes eran 60 paneles de Gauss por
+        # armónico (2 400 nodos).
+        M = 4 * max(n for n, _, _ in lista) + 2
+        sp = si = D0
+        for k in range(M):
+            t = T * k / M
+            it = i_t(t)
+            sp += v_t(t) * it
+            si += it ** 2
+        Pn, Irn = sp / M, decimal_sqrt(si / M)
         ok = _cerca(Pn, P, Decimal("1e-12")) and _cerca(Irn, Irms, Decimal("1e-12"))
     det = "P e I_rms por integración numérica en un periodo coinciden" if ok else "DIFIERE"
     # el desfase φ se toma como I retrasada respecto de V (inductiva): i = √2 I sen(nωt − φ)

@@ -6,6 +6,7 @@ fórmulas cerradas escritas aparte, enumeración con itertools y los ejemplos de
 """
 import itertools
 import math
+import time
 from decimal import Decimal
 
 import numpy as np
@@ -280,6 +281,29 @@ def test_fiabilidad_serie_paralelo_contra_enumeracion():
     assert v(r, "MTBF") == pytest.approx(mtbf, rel=1e-6)
 
 
+def test_fiabilidad_mtbf_de_un_arbol_contra_integral_numerica():
+    # Árbol de cuatro componentes: dos pares en paralelo, en serie. La integral
+    # de scipy es independiente de la expansión en exponenciales del dominio.
+    est = ("serie", [("paralelo", ["a", "b"]), ("paralelo", ["c", "d"])])
+    lam = {"a": 100, "b": 200, "c": 300, "d": 400}
+    r = tc.calc_fiabilidad(est, lam, "1000")
+    ok(r)
+    l = {k: x * 1e-9 for k, x in lam.items()}
+
+    def R(t):
+        pa = 1 - (1 - math.exp(-l["a"] * t)) * (1 - math.exp(-l["b"] * t))
+        pc = 1 - (1 - math.exp(-l["c"] * t)) * (1 - math.exp(-l["d"] * t))
+        return pa * pc
+
+    # Se integra en unidades de 1/λ_min para que el integrando no sea un
+    # exponencial de escala 10⁷ (quad no llega al decaimiento si no se escala).
+    s = min(l.values())
+    mtbf, err = integrate.quad(lambda u: R(u / s) / s, 0, np.inf,
+                               epsabs=1e-18, epsrel=1e-12, limit=200)
+    assert err < 1e-9 * mtbf
+    assert v(r, "MTBF") == pytest.approx(mtbf, rel=1e-10)
+
+
 def test_fiabilidad_serie_arrhenius_y_dominio():
     r = tc.calc_fiabilidad(("serie", ["a", "b"]), {"a": 100, "b": 50}, "8760", "0.7", "328", "398")
     ok(r)
@@ -300,3 +324,72 @@ def test_fiabilidad_serie_arrhenius_y_dominio():
         kw.update(malo)
         with pytest.raises(EntradaInvalida):
             tc.calc_fiabilidad(**kw)
+
+
+@pytest.mark.perf
+def test_el_filtro_emi_con_esr_baja_de_50_ms():
+    """F13 (§19.3): la rejilla logarítmica de 601 puntos elevaba a `Decimal(k)/600`
+    en cada punto; ahora se construye multiplicando por la razón (una potencia).
+    El 2026-12-03 la entrada con ESR tardaba 100 ms en el equipo de referencia;
+    con el cambio queda por debajo de 50 ms. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        tc.calc_filtro_emi(condensadores=[("10 uF", "10 mohm", "10 nH"),
+                                          ("100 nF", "50 mohm", "2 nH")])
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
+
+
+@pytest.mark.perf
+def test_la_fiabilidad_baja_de_50_ms():
+    """F13 (§19.3): el MTBF se integraba con 2 000 evaluaciones de Gauss y cada una
+    recalculaba `exp(−λt)` por componente. Ahora `R(t)` se expande en
+    exponenciales y se integra término a término, exacto y sin cuadratura.
+    El 2026-12-03 la entrada serie+Arrhenius tardaba 98 ms en el equipo de
+    referencia; ahora es una fracción de milisegundo. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        tc.calc_fiabilidad(("serie", ["a", "b"]), {"a": 100, "b": 50}, "8760", "0.7", "328", "398")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
+
+
+@pytest.mark.perf
+def test_las_perdidas_magneticas_bajan_de_50_ms():
+    """F13 (§19.3): los dos contrastes numéricos gastaban el 99 % del tiempo.
+
+    * Las tres integrales radiales de J₀ reconstruían el mismo J₀(γr) en cada nodo
+      (60 paneles × 5 puntos × 3 integrales × 2 Bessel por nodo) y la serie de J_n
+      llamaba a ``abs()`` —una raíz— solo para comprobar la convergencia del término.
+    * La integral de difusión de Dowell usaba 40 + 8Δ paneles por capa y dos
+      ``exp`` complejas (cada una con su seno y coseno) por nodo.
+
+    Ahora las tres integrales radiales comparten la evaluación y convergen con 16
+    paneles (error ≤ 7e-12 frente a 400, hasta a/δ = 40; el contraste acepta 1e-8),
+    la serie compara el módulo al cuadrado y la difusión usa ⌈1.5Δ⌉ paneles (error
+    ≲ 1e-11 frente a 160 para 0,02 ≤ Δ ≤ 20; acepta 1e-9) y un solo exp/seno/coseno.
+    Las 20 salidas comparadas son idénticas (valor, veredicto, detalle y traza).
+    El 2026-12-02 la peor entrada tardaba 630 ms en el equipo de referencia; aquí
+    ``HEAD`` tarda 441–1 239 ms y ahora 9–24 ms. Se toma el mejor de 3.
+    """
+    casos = (
+        dict(f="1 MHz", a="0.5 mm"),                                     # peor pelicular
+        dict(f="200 kHz", capas=5, diametro="0.4 mm", porosidad="0.7"),
+        dict(f="100 kHz", capas=3, espesor="0.4427 mm"),
+        dict(datos=[(str(a), str(b), str(c)) for a, b, c in
+                    [(20e3, 0.05, 3e4), (50e3, 0.1, 2.5e5), (100e3, 0.2, 4e6),
+                     (200e3, 0.1, 5e6), (400e3, 0.05, 1.2e7)]],
+             f="100 kHz", b="0.1", vol="2e-6", a="0.25 mm", idc="2 A", rdc="10 mohm"),
+    )
+    for kw in casos:
+        mejor = float("inf")
+        for _ in range(3):
+            t0 = time.perf_counter()
+            r = mg.calc_perdidas_magneticos(**kw)
+            mejor = min(mejor, time.perf_counter() - t0)
+        assert r.sello.veredicto == VERIFICADO, (kw, r.sello.detalle)
+        assert mejor < 0.050, (kw, mejor)

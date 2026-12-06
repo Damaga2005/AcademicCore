@@ -245,10 +245,14 @@ def _sujetador_vs_motor(tp, Vp, Vg, Vr, vc, nivel) -> tuple:
     with con_precision():
         # (1) simulación: C se carga cuando el diodo conduce; se parte de C descargado
         n, periodos = 400, 3
+        dos_pi = 2 * decimal_pi()
+        # La señal es periódica: sen(2πk/n) solo toma n valores distintos y se recorren
+        # 3 periodos, así que se tabula una vez en vez de repetir 1200 senos a 50 cifras.
+        senos = [decimal_sin(dos_pi * (Decimal(k) / n)) for k in range(n)]
         carga = Decimal(0)
         minimo = maximo = None
         for k in range(periodos * n):
-            x = Vp * decimal_sin(2 * decimal_pi() * (Decimal(k) / n))
+            x = Vp * senos[k % n]
             salida = x + carga
             if tp == "negativo" and salida < nivel:
                 carga += nivel - salida

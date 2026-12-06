@@ -24,6 +24,8 @@ componentes ni redondeo a series E (los valores devueltos son ideales).
 
 from __future__ import annotations
 
+import time
+
 import mpmath as mp
 import pytest
 
@@ -274,3 +276,19 @@ def test_escalar_c_divide_las_resistencias():
     a = calc_diseno_notch_activo("1 kHz", "7", "10 nF").valor
     b = calc_diseno_notch_activo("1 kHz", "7", "20 nF").valor
     assert _cerca(_mp(a["R"]) / 2, _mp(b["R"])) and a["k"] == b["k"]
+
+
+@pytest.mark.perf
+def test_el_diseno_tow_thomas_baja_de_50_ms():
+    """F13 (§19.3): el diseño llama a `calc_biquad_estado`, que ahora resuelve el MNA
+    una vez por frecuencia para las dos salidas. En esta máquina (2026-12-03,
+    1,5–2× más lenta que la pasada de referencia) pasó de 93,3 a 44,9 ms; bajo
+    carga puede rozar los 50 ms. La pasada de referencia no se ha repetido. Se
+    toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_diseno_tow_thomas("1 kHz", "5", "2", "10 nF", "20 kohm")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor

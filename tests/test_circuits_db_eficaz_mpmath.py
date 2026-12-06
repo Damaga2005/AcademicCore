@@ -16,6 +16,7 @@ ondas medidas, ruido ni formas definidas a trozos por el usuario.
 
 from __future__ import annotations
 
+import time
 from decimal import Decimal
 from fractions import Fraction
 
@@ -262,3 +263,35 @@ def test_pwm_con_d_que_no_cabe_en_la_malla_maxima_no_se_da_por_verificado(duty):
     r = calc_tiempo.calc_valor_eficaz("pwm", "10 V", duty=duty)
     assert not r.sello.ok
     assert "SIN VERIFICAR" in r.sello.detalle and str(calc_tiempo.PWM_N_MAX) in r.sello.detalle
+
+
+@pytest.mark.perf
+def test_el_valor_eficaz_del_seno_baja_de_50_ms():
+    """F13 (§19.3): la comprobación muestreada del seno usaba 2 000 senos a 50
+    cifras para un contraste que acepta 1e-3; con 400 puntos el medio se desvía
+    2,1e-5 y el eficaz sigue exacto. Las cifras publicadas salen de las formas
+    cerradas y no cambian. En esta máquina (2026-12-03) la entrada de seno tardaba
+    124 ms en `HEAD` y queda en 21,5 ms; se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_tiempo.calc_valor_eficaz("seno", "311 V")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
+
+
+@pytest.mark.perf
+def test_el_valor_eficaz_del_pwm_en_el_borde_baja_de_50_ms():
+    """F13 (§19.3): la entrada PWM de 200 000 puntos (D = 0,000005) era la que
+    fijaba el peor tiempo de la tabla de referencia (197 ms). La comprobación
+    muestreada solo necesita el número de unos, que se calcula en O(1) sobre la
+    malla alineada; ya no se construyen ni se suman 200 000 valores. En esta
+    máquina (2026-12-03) pasó de 365 ms a 0,07 ms. Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        calc_tiempo.calc_valor_eficaz("pwm", "10 V", duty="0.000005")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor

@@ -573,14 +573,23 @@ def _cuenta_en_plano(red: str, h: int, k: int, l: int, a: Decimal,
     from fractions import Fraction
     def en_plano(base_red):
         base = [tuple(Fraction(str(c)) for c in p) for p in base_red]
+        # Los desplazamientos de la base son múltiplos de una fracción fija (1/4 en
+        # el diamante): se comprueba la ecuación del plano con enteros y solo se
+        # construyen las Fraction de los nodos que caen en él. Antes se creaban
+        # ~26 000 Fraction dentro de los bucles (137 ms por llamada).
+        esc = 1
+        for p in base:
+            for c in p:
+                esc = esc * c.denominator // gcd(esc, c.denominator)
+        enteros = [tuple(int(c * esc) for c in p) for p in base]
         salida = set()
         for i in range(-radio, radio + 1):
             for j in range(-radio, radio + 1):
                 for m in range(-radio, radio + 1):
-                    for bx, by, bz in base:
-                        x, y, z = bx + i, by + j, bz + m
+                    for bx, by, bz in enteros:
+                        x, y, z = bx + i * esc, by + j * esc, bz + m * esc
                         if h * x + k * y + l * z == 0:
-                            salida.add((x, y, z))
+                            salida.add((Fraction(x, esc), Fraction(y, esc), Fraction(z, esc)))
         return salida
     puntos = en_plano(_BASES[red])
     # Los vectores de la celda del plano son traslaciones de la red de Bravais
@@ -695,6 +704,11 @@ def _vbi_gradual(a_grad: Decimal, eps: Decimal, n_i: Decimal, vt: Decimal) -> De
         raise EntradaInvalida("no hay V_bi de la unión gradual entre 1 µV y 10 V")
     for _ in range(300):
         mid = (lo + hi) / 2
+        if mid == lo or mid == hi:
+            # Intervalo ya al límite de la precisión (50 dígitos): a partir de aquí
+            # mid cae siempre en un extremo y lo/hi no cambian. Salir antes devuelve
+            # el mismo (lo + hi) / 2 y evita ~113 evaluaciones inútiles de g.
+            break
         if g(mid) < 0:
             lo = mid
         else:
@@ -835,8 +849,8 @@ def calc_union_perfil(perfil: str = "abrupta", na: str | None = "1e17 cm-3",
             # La caída es −(V_bi − V) con el convenio E = (1/ε)∫ρ desde el lado p.
             ok = _cerca(abs(caida), vbi - V, Decimal("1e-20"))
             if perfil == "gradual":
-                w00 = (12 * eps * vbi / (Q_C * AG)) ** (_UNO / 3)
-                ok = ok and _cerca(vbi, 2 * vt * (AG * w00 / (2 * NI)).ln(), Decimal("1e-30"))
+                # w0 es w_de(0), la misma expresion (12*eps*vbi/(q*a))^(1/3): se reutiliza.
+                ok = ok and _cerca(vbi, 2 * vt * (AG * w0 / (2 * NI)).ln(), Decimal("1e-30"))
     det = ("Poisson integrado reproduce V_bi − V" if ok and w is not None else
            "la recta de SPICE es continua con C_j(FC·V_bi)" if ok else "DIFIERE")
     return _res(calc, "Poisson en vaciamiento",

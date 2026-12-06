@@ -541,9 +541,23 @@ def calc_bandgap_curvatura(ic: str = "10 uA", is0: str = "1e-15 A", t0: str = "3
         raise EntradaInvalida("XTI ≥ 0 y 0 K < t_min < t_max")
     tr = Traza()
     with con_precision():
+        is_t: dict[Decimal, Decimal] = {}
+        vbe_t: dict[tuple[Decimal, Decimal], Decimal] = {}
+
+        def is_de(T: Decimal) -> Decimal:
+            valor = is_t.get(T)
+            if valor is None:
+                valor = Is0 * (T / T0) ** XTI * (-(Eg * Q_C / K_B) * (1 / T - 1 / T0)).exp()
+                is_t[T] = valor
+            return valor
+
         def vbe(T, a):
-            Is = Is0 * (T / T0) ** XTI * (-(Eg * Q_C / K_B) * (1 / T - 1 / T0)).exp()
-            return (K_B * T / Q_C) * (Ic * (T / T0) ** a / Is + 1).ln()
+            clave = (T, a)
+            valor = vbe_t.get(clave)
+            if valor is None:
+                valor = (K_B * T / Q_C) * (Ic * (T / T0) ** a / is_de(T) + 1).ln()
+                vbe_t[clave] = valor
+            return valor
         VT0 = K_B * T0 / Q_C
         V0 = vbe(T0, AL)
         K = (Eg - V0) / VT0
@@ -585,8 +599,7 @@ def calc_bandgap_curvatura(ic: str = "10 uA", is0: str = "1e-15 A", t0: str = "3
         # la forma cerrada desprecia el «+1» de ln(I_C/I_s + 1): el resto es del orden de δ = máx I_s/I_C
         # en el intervalo (en los dos transistores); tolerancia 10·δ relativa en K y λ y 10·δ·E_g en V_ref
         def _isic(T, a):
-            Is = Is0 * (T / T0) ** XTI * (-(Eg * Q_C / K_B) * (1 / T - 1 / T0)).exp()
-            return Is / (Ic * (T / T0) ** a)
+            return is_de(T) / (Ic * (T / T0) ** a)
         delta = max(_isic(T, a) for T in (Tmin, Tmax) for a in (AL, Decimal(0)))
         tol = max(10 * delta, Decimal("1e-30"))
         ok = (_cerca(K_ls, K, tol) and _cerca(lam_ls, lam, tol)

@@ -33,7 +33,7 @@ from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
 from academic_core.domain.circuits.math.trig import (
-    decimal_atan2, decimal_pi, decimal_sqrt,
+    decimal_pi, decimal_sqrt,
 )
 from academic_core.domain.circuits.units import Quantity, parse_unit
 
@@ -100,8 +100,8 @@ def circuito_tow_thomas(rg, rq, r2, r3, c1, c2, r4) -> Circuit:
     return ci
 
 
-def _h(num, den, w: Decimal):
-    """``H(jω)`` con coeficientes en potencias descendentes: devuelve ``(|H|, fase)``."""
+def _h(num, den, w: Decimal) -> Decimal:
+    """``|H(jω)|`` con coeficientes en potencias descendentes."""
     def horner(p):
         re, im = Decimal(0), Decimal(0)
         for c in p:
@@ -111,25 +111,43 @@ def _h(num, den, w: Decimal):
     dr, di = horner(den)
     d2 = dr * dr + di * di
     hr, hi = (nr * dr + ni * di) / d2, (ni * dr - nr * di) / d2
-    return decimal_sqrt(hr * hr + hi * hi), decimal_atan2(hi, hr)
+    return decimal_sqrt(hr * hr + hi * hi)
+
+
+def _desviaciones_mna(circ, salidas, frecuencias_w: list) -> tuple:
+    """Peor desviación relativa de cada salida contra el MNA, resolviendo una vez por frecuencia.
+
+    ``salidas`` es una lista de ``(nombre, nodo, num, den)``. ``solve_ac`` devuelve todas las
+    tensiones del circuito en la misma resolución, así que comprobar dos salidas (paso banda y
+    paso bajo del Tow-Thomas) no necesita resolver dos veces la misma matriz.
+    """
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
+    try:
+        peor = {nombre: Decimal(0) for nombre, _, _, _ in salidas}
+        for w in frecuencias_w:
+            s = solve_ac(circ, Quantity(w / (2 * decimal_pi()), parse_unit("Hz")))
+            for nombre, nodo, num, den in salidas:
+                v = s.voltage_of(nodo)
+                if v is None:
+                    return None, f"el MNA no dio tensión en {nodo}"
+                mod_h = _h(num, den, w)
+                peor[nombre] = max(peor[nombre], abs(magnitude(v) - mod_h) / max(Decimal("1e-6"), mod_h))
+        return peor, None
+    except Exception as exc:
+        return None, f"el MNA no resolvió el circuito: {exc}"
+
+
+def _texto_desviacion(peor: Decimal, n: int) -> tuple:
+    ok = peor <= Decimal("1e-12")
+    return ok, (f"solve_ac con op-amp ideal coincide en {n} frecuencias "
+                f"(desviación máxima {peor})" if ok else f"DIFIERE: desviación {peor}")
 
 
 def _contra_mna(circ, salida: str, num, den, frecuencias_w: list) -> tuple:
-    from academic_core.domain.circuits.ac import magnitude, solve_ac
-    try:
-        peor = Decimal(0)
-        for w in frecuencias_w:
-            s = solve_ac(circ, Quantity(w / (2 * decimal_pi()), parse_unit("Hz")))
-            v = s.voltage_of(salida)
-            if v is None:
-                return False, f"el MNA no dio tensión en {salida}"
-            mod_h, _ = _h(num, den, w)
-            peor = max(peor, abs(magnitude(v) - mod_h) / max(Decimal("1e-6"), mod_h))
-        ok = peor <= Decimal("1e-12")
-        return ok, (f"solve_ac con op-amp ideal coincide en {len(frecuencias_w)} frecuencias "
-                    f"(desviación máxima {peor})" if ok else f"DIFIERE: desviación {peor}")
-    except Exception as exc:
-        return False, f"el MNA no resolvió el circuito: {exc}"
+    peor, error = _desviaciones_mna(circ, [("salida", salida, num, den)], frecuencias_w)
+    if error:
+        return False, error
+    return _texto_desviacion(peor["salida"], len(frecuencias_w))
 
 
 def _cortes(w0: Decimal, q: Decimal) -> tuple:
@@ -222,10 +240,17 @@ def calc_biquad_estado(rg: str, rq: str, r2: str, r3: str, c1: str, c2: str, r4:
                  motivo="solo Rq y C1 fijan el ancho de banda, sin tocar ω₀")
         circ = circuito_tow_thomas(Rg, Rq, R2, R3, C1, C2, R4)
         fr = _frecuencias(w0, wl, wh)
-        ok_bp, det_bp = _contra_mna(circ, "bp", [-1 / (Rg * C1), Decimal(0)],
-                                    [Decimal(1), a1, a0], fr)
-        ok_lp, det_lp = _contra_mna(circ, "lp", [1 / (Rg * R2 * C1 * C2)],
-                                    [Decimal(1), a1, a0], fr)
+        salidas = [
+            ("bp", "bp", [-1 / (Rg * C1), Decimal(0)], [Decimal(1), a1, a0]),
+            ("lp", "lp", [1 / (Rg * R2 * C1 * C2)], [Decimal(1), a1, a0]),
+        ]
+        peor, error = _desviaciones_mna(circ, salidas, fr)
+        if error:
+            ok_bp = ok_lp = False
+            det_bp = det_lp = error
+        else:
+            ok_bp, det_bp = _texto_desviacion(peor["bp"], len(fr))
+            ok_lp, det_lp = _texto_desviacion(peor["lp"], len(fr))
         ok = ok_bp and ok_lp
         det = f"paso banda: {det_bp}; paso bajo: {det_lp}"
     return _res(calc, "ω₀ = 1/√(R2R3C1C2),  Q = Rq·C1·ω₀",

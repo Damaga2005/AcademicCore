@@ -9,6 +9,7 @@ V_T0, γ y 2φ_F (relación metamórfica). Fronteras: V_GB − V_FB ≤ 0 y 2φ_
 from __future__ import annotations
 
 import math
+import time
 
 import pytest
 
@@ -71,3 +72,21 @@ def test_umbral_fisico_coherente_con_el_efecto_cuerpo(vsb):
 def test_umbral_fisico_con_vsb_demasiado_negativo():
     with pytest.raises(EntradaInvalida, match="2φ_F \\+ V_SB"):
         X.calc_umbral_mos("1e17 cm-3", "15 nm", "-1 V", ni="1e10 cm-3")
+
+
+@pytest.mark.perf
+def test_el_efecto_cuerpo_baja_de_50_ms():
+    """F13 (§19.3): las 10 llamadas de las pruebas tardaban hasta **216 ms** en la pasada de
+    referencia. El coste era una doble bisección de 250×200 iteraciones fijas para comprobar el
+    resultado; a partir de ~166 pasos el intervalo ya es menor que un ulp del contexto de 50
+    cifras, así que las iteraciones sobrantes no mejoraban nada. Ahora cada bucle para al llegar
+    a 1e-20 relativo (cinco órdenes por debajo de la tolerancia 1e-15 del veredicto). En esta
+    máquina (2026-12-04) la peor de las 10 llamadas pasó de **372,7 a 35,6 ms**; los 10
+    resultados de las pruebas son idénticos (valor, veredicto y detalle). Se toma el mejor de 3.
+    """
+    mejor = float("inf")
+    for _ in range(3):
+        t0 = time.perf_counter()
+        X.calc_vt_cuerpo("0.6 V", "0.79", "0.8 V", "-5 V")
+        mejor = min(mejor, time.perf_counter() - t0)
+    assert mejor < 0.050, mejor
