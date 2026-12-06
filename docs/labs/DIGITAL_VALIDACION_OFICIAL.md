@@ -410,7 +410,7 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 | Categoría | Casos |
 |---|---:|
 | En el alcance | 496 |
-| Con soporte y coinciden | 486 |
+| Con soporte y coinciden | 490 |
 | Con soporte y discrepan | 10 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 40 grupos |

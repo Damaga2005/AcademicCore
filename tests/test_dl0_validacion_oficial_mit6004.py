@@ -1881,7 +1881,11 @@ def _dl12_ids() -> list[str]:
     spec = importlib.util.spec_from_file_location("_dl12_oficial", ruta)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.DL12_IDS
+    ruta = pathlib.Path(__file__).with_name("test_dl12_validacion_oficial_seq.py")
+    spec = importlib.util.spec_from_file_location("_dl12_oficial_seq", ruta)
+    seq = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(seq)
+    return mod.DL12_IDS + [c[0] for c in seq.CASOS]
 
 
 def _dl10_ids() -> list[str]:

@@ -1238,7 +1238,10 @@ class DigitalEditorView(QWidget):
         val = self.live_value(src) if (src and self.live) else None
         return V.mostrar(el, val)
 
-    LUZ = QColor(220, 40, 40)
+    @property
+    def LUZ(self) -> QColor:
+        """Color de un visor encendido: token ``error_ink`` del tema (rojo en todos)."""
+        return QColor(current_tokens().error_ink)
 
     def _paint_visor(self, p: QPainter, eid: str, el: dict, r: QRectF, u: float,
                      ink: QColor) -> None:
