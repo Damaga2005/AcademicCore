@@ -331,7 +331,7 @@ def test_equivalencia_sin_verificar(svc):
     o = seq.add_output()
     seq.connect(ff, o, 0)
     r = compara_disenos(a, seq)
-    assert r.funcional == "sin_verificar" and "secuencial" in r.motivo
+    assert (r.funcional, r.motivo) == ("sin_verificar", "uno es secuencial y el otro no")
     abierto = _diseno("A*B")
     (o,) = [k for k, e in abierto.elements.items() if e["type"] == "OUTPUT"]
     abierto.disconnect(o, 0)
@@ -465,3 +465,23 @@ def test_recuperacion_tras_matar_el_proceso_a_mitad(tmp_path):
             assert s.recupera("P", "d").to_json() in validos
         vistos += len(s.versiones("P", "d"))
     assert vistos > 8
+
+
+def test_equivalencia_con_buses():
+    """Los buses se comparan por bits (el esquema se aplana: A_0, A_1, S_0, S_1). Esperado
+    a mano: S_0 = A_0·A_1 frente a A_0 + A_1 difieren primero en A_0=0, A_1=1."""
+    from test_dl3_esquema import _inp
+    els = {"A": _inp(width=2), "sp": {"type": "SPLIT", "width": 2},
+           "g": {"type": "AND", "n": 2}, "j": {"type": "JOIN", "width": 2},
+           "k": {"type": "CONST1"}, "S": {"type": "OUTPUT", "width": 2}}
+    w = [("A", "sp", 0), ("sp.0", "g", 0), ("sp.1", "g", 1), ("g", "j", 0), ("k", "j", 1),
+         ("j", "S", 0)]
+    a, b = DigitalDesign(), DigitalDesign()
+    a.elements, a.wires = {k: dict(v) for k, v in els.items()}, list(w)
+    b.elements, b.wires = {k: dict(v) for k, v in els.items()}, list(w)
+    assert (compara_disenos(a, b).funcional, compara_disenos(a, b).metodo) == \
+        ("equivalentes", "tabla completa")
+    b.elements["g"]["type"] = "OR"
+    r = compara_disenos(a, b)
+    assert r.funcional == "distintos"
+    assert r.contraejemplo == ((("A_0", 0), ("A_1", 1)), (("S_0", 0, 1),))

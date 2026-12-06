@@ -1065,6 +1065,17 @@ DL-12 (corrector «circuito digital», `domain/digital/ejercicios.py`; prueba `t
 | `T03-P2B-SOP-DL12` | MIT 6.004 S09, tutorial 3 (CMOS) sol. P2.B (de la forma producto a la SOP) | dato `(A' + D')*(B' + C')`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*B' + A'*C' + B'*D' + C'*D' | correcto (8 literales) | DL-12 corrector | coincide |
 | `T03-P3A-SOP-DL12` | MIT 6.004 S09, tutorial 3 (CMOS) sol. P3.A | dato `NOT(OR(AND(A, B), C))`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*C' + B'*C' | correcto (4 literales) | DL-12 corrector | coincide |
 | `T05-P4B-DL12` | MIT 6.004 S09, tutorial 5 (Synthesis of combinational logic) sol. P4.B (red de desconexión A·(B+C) en paralelo con C·D) | dato `NOT(OR(AND(A, OR(B, C)), AND(C, D)))`; entrega la respuesta oficial, forma `sop_minima` → `corregir_expresion` | A'*C' + A'*D' + B'*C' | correcto (6 literales) | DL-12 corrector | coincide |
+
+DL-12, ejercicios **secuenciales** (`digital-seq-exercise/1`, `application/digital_ejercicios_seq.py`; prueba `tests/test_dl12_validacion_oficial_seq.py`). Enunciado: la FSM de la fuente (las mismas transcripciones que DL-8, escritas en texto). Entrega: el circuito de las ecuaciones oficiales de biestables D y salidas, una puerta por operador, con los biestables en el código que la solución da al estado inicial. Respuesta oficial: el circuito implementa la máquina (veredicto «correcto»); el corrector lo decide con `fsm_de_esquema` y `distinguir_esquema`. Hay además un control negativo (otro código inicial y otra ecuación de salida → «incorrecto»), que no es un caso oficial.
+
+| Id | Fuente / ejercicio | Entrada al motor | Oficial | Motor | Tipo | Resultado |
+|---|---|---|---|---|---|---|
+| `T07-P2C-DL12` | MIT 6.004 S09, tutorial 7, P2 (diagrama de P2.A, ecuaciones de P2.C) | FSM Moore N0/N1/N2 (entrada b, luz L) y circuito de L = S1'S0', S1' = S1'S0b' + S1S0'b, S0' = S1'S0'b + S1S0'b' (inicial 00) → `corregir` | correcto | correcto | DL-12 corrector secuencial | coincide |
+| `HH2E-3-23-DL12` | Harris & Harris, *DDCA* 2.ª ed., ej. 3.23 (soluciones impares) | FSM Mealy S0/S1/S2 (A, B; Q) y circuito de S'1 = S0B + S1AB, S'0 = S̄1S̄0A, Q = S1AB (inicial 00) → `corregir` | correcto | correcto | DL-12 corrector secuencial | coincide |
+| `HH2E-3-25-DL12` | ídem, ej. 3.25 (tabla 3.4) | FSM Mealy de 5 estados (A; Q) y circuito de S'2 = S̄2S1S̄0 + S2S̄1S0, S'1 = S̄2S̄1S0A, S'0 = A(S̄2S̄0 + S2S̄1), Q = S2S̄1S̄0A + S2S̄1S0Ā (inicial 000) → `corregir` | correcto | correcto | DL-12 corrector secuencial | coincide |
+| `HH2E-3-27-DL12` | ídem, ej. 3.27 (contador Gray de 3 bits) | FSM Moore de 8 estados sin entradas (Q2 Q1 Q0 = estado) y circuito de S'2 = S1S̄0 + S2S0, S'1 = S̄2S0 + S1S̄0, S'0 = (S2 ⊕ S1)' (inicial 000) → `corregir` | correcto | correcto | DL-12 corrector secuencial | coincide |
+
+Excluido: HH2E-3-29 (su ecuación impresa de S'1 contradice la tabla de la propia solución; no hay una respuesta oficial única). En alcance 4, coinciden 4, discrepan 0, sin soporte 0, excluido 1.
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).

@@ -183,7 +183,12 @@ def test_ejercicio_secuencial_en_la_pestana(vista):
     assert vista.evidencias[-1].items[0].is_correct is False
     assert vista.pista() == r["pistas"][0]
     vista.nuevo_proyecto("P")
+    vista.estado_editor["d"] = d
     vista.guardar("fsm", "")
+    vista.estado_editor["d"] = malo
+    vista.guardar("fsm", "")
+    c = vista.comparar(1)
+    assert c.funcional == "distintos" and "secuencia=" in vista.comparacion.toPlainText()
     assert vista.asociar()
     assert vista.proy.corrige("P", "fsm")["veredicto"] == "incorrecto"
 

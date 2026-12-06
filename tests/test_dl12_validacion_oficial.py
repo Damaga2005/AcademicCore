@@ -165,5 +165,6 @@ def test_catalogo_dl12_sincronizado():
     text = CATALOGO.read_text(encoding="utf-8")
     rows = dict(re.findall(r"^\| `([A-Za-z0-9-]+-DL12)` \|.*\| (coincide|discrepa) \|$",
                            text, re.MULTILINE))
-    assert set(rows) == set(DL12_IDS)
+    from test_dl12_validacion_oficial_seq import CASOS as SECUENCIALES
+    assert set(rows) == set(DL12_IDS) | {c[0] for c in SECUENCIALES}
     assert {k for k, v in rows.items() if v == "discrepa"} == set(DISCREPAN)

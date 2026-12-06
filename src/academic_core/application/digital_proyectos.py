@@ -23,8 +23,10 @@
   quitados y cambiados campo a campo; cables añadidos y quitados) y, si los dos son
   combinacionales y tienen las mismas entradas y salidas por nombre, equivalencia funcional
   por tabla completa (hasta ``MAX_ENTRADAS_EQUIV`` entradas) con la primera fila que
-  difiere. Si no se puede decidir (secuencial, buses, nombres distintos, demasiadas
-  entradas, DRC) el resultado es ``sin_verificar`` con el motivo, nunca «equivalentes».
+  difiere; si los dos son secuenciales (reloj ``CLK``), equivalencia de sus FSM desde el
+  estado inicial con la secuencia más corta que los distingue. Si no se puede decidir (uno
+  secuencial y el otro no, nombres distintos, demasiadas entradas o bits, DRC, latches,
+  varios relojes) el resultado es ``sin_verificar`` con el motivo, nunca «equivalentes».
 
 - **Otros contenidos** (``guarda_contenido``): expresiones, bancos de pruebas, FSM,
   informes y calculadoras, cada uno validado con el formato de su pestaña (ver
@@ -46,7 +48,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from academic_core.application.digital_design import DigitalDesign
-from academic_core.errors import ValidationError
+from academic_core.errors import AcademicCoreError, ValidationError
 
 ETIQUETAS = ("manual", "autoguardado", "antes de borrar", "restaurada")
 #: tipo → qué es (y con qué se valida)
@@ -135,6 +137,7 @@ class Comparacion:
     funcional: str                       # "equivalentes" | "distintos" | "sin_verificar"
     motivo: str = ""                     # por qué sin_verificar
     contraejemplo: tuple = ()            # ((entrada, valor)...), ((salida, a, b)...)
+    metodo: str = ""                     # cómo se decidió la equivalencia
 
     @property
     def iguales(self) -> bool:
@@ -151,8 +154,41 @@ def _funcion(d: DigitalDesign):
     return tuple(v for _i, v in f.variables), {s: f.exprs[s] for s in f.salidas}
 
 
+def _equivalencia_secuencial(a: DigitalDesign, b: DigitalDesign) -> tuple[str, str, tuple]:
+    """Dos esquemas con biestables y reloj ``CLK``: FSM de cada uno simulándolo
+    (``fsm_de_esquema``, desde el estado inicial) y secuencia más corta que los distingue
+    (``fsm.distinguir``, que comprueba su respuesta). Contraejemplo: la secuencia de
+    entradas y las salidas paso a paso de cada diseño."""
+    from academic_core.application.digital_ejercicios_seq import _traza
+    from academic_core.application.digital_seq import fsm_de_esquema
+    from academic_core.domain.digital.seq.fsm import distinguir
+    try:
+        ma, mb = fsm_de_esquema(a), fsm_de_esquema(b)
+    except AcademicCoreError as e:          # también INVALID_CYCLE del motor (bucles)
+        return "sin_verificar", str(e).split(": ", 1)[-1], ()
+    if list(ma.entradas) != list(mb.entradas):
+        return "sin_verificar", "las entradas no se llaman igual en los dos diseños", ()
+    if list(ma.salidas) != list(mb.salidas):
+        return "sin_verificar", "las salidas no se llaman igual en los dos diseños", ()
+    seq = distinguir(ma, mb)
+    if seq is None:
+        return "equivalentes", "", ()
+    ne = len(ma.entradas)
+    texto = " ".join(format(c, f"0{ne}b") if ne else "·" for c in seq) or "(arranque)"
+    mixto = ma.tipo != mb.tipo
+    ta = _traza(ma, seq, list(ma.salidas), None, mixto)
+    tb = _traza(mb, seq, list(mb.salidas), None, mixto)
+    return "distintos", "", ((("secuencia", texto),),
+                             (("salidas paso a paso", ",".join(ta), ",".join(tb)),))
+
+
 def _equivalencia(a: DigitalDesign, b: DigitalDesign) -> tuple[str, str, tuple]:
     from academic_core.domain.digital.boolean.expr import evaluate
+    sa, sb = a.es_secuencial(), b.es_secuencial()
+    if sa and sb:
+        return _equivalencia_secuencial(a, b)
+    if sa != sb:
+        return "sin_verificar", "uno es secuencial y el otro no", ()
     try:
         va, fa = _funcion(a)
         vb, fb = _funcion(b)
@@ -185,9 +221,11 @@ def compara_disenos(a: DigitalDesign, b: DigitalDesign) -> Comparacion:
             cambiados.append((k, campos))
     wa, wb = {tuple(w) for w in a.wires}, {tuple(w) for w in b.wires}
     funcional, motivo, cx = _equivalencia(a, b)
+    metodo = "" if funcional == "sin_verificar" else (
+        "FSM desde el estado inicial" if a.es_secuencial() else "tabla completa")
     return Comparacion(tuple(sorted(set(eb) - set(ea))), tuple(sorted(set(ea) - set(eb))),
                        tuple(cambiados), tuple(sorted(wb - wa)), tuple(sorted(wa - wb)),
-                       funcional, motivo, cx)
+                       funcional, motivo, cx, metodo)
 
 
 def _contenido_tipado(tipo: str, valor) -> str:

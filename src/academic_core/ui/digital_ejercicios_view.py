@@ -599,7 +599,7 @@ class DigitalEjerciciosView(QWidget):
         lin += [f"  + cable {s} → {d}.{p}" for s, d, p in c.cables_anadidos]
         lin += [f"  − cable {s} → {d}.{p}" for s, d, p in c.cables_quitados]
         if c.funcional == "equivalentes":
-            lin.append("Función: equivalentes (tabla completa)")
+            lin.append(f"Función: equivalentes ({c.metodo})")
         elif c.funcional == "distintos":
             env, dif = c.contraejemplo
             ent = ", ".join(f"{k}={v}" for k, v in env)

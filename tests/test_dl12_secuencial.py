@@ -301,3 +301,59 @@ def test_generador_no_entrega_si_el_corrector_rechaza(monkeypatch):
     monkeypatch.setattr(Q, "corregir", rechaza)
     with pytest.raises(ValidationError, match="no pasa el corrector"):
         Q.generar("contador", 1, 1)
+
+
+def _secuencia_de(c) -> list[int]:
+    texto = dict(c.contraejemplo[0])["secuencia"]
+    return [] if texto == "(arranque)" else [0 if t == "·" else int(t, 2) for t in texto.split()]
+
+
+@pytest.mark.parametrize("plantilla", list(Q.PLANTILLAS))
+def test_comparar_disenos_secuenciales_frente_al_oraculo(plantilla):
+    """``compara_disenos`` con dos esquemas secuenciales (DL-12 §15.1) contra el oráculo de
+    este fichero (ecuaciones características, otro código): «equivalentes» ⇒ el oráculo no
+    distingue ninguna secuencia de hasta L pasos; «distintos» ⇒ la secuencia dada distingue
+    según el oráculo y ninguna más corta lo hace. Acotado a L: no es una prueba general."""
+    from academic_core.application.digital_proyectos import compara_disenos
+    rng = random.Random(11)
+    vistos = {"equivalentes": 0, "distintos": 0, "sin_verificar": 0}
+    for s in range(4):
+        for nivel in (1, 2):
+            c = Q.generar(plantilla, s, nivel)
+            _t, ent, sal, *_ = _lee_fsm(c["fsm"])
+            dis = DigitalDesign.from_json(json.dumps(c["solucion"]["diseno"]))
+            ncomb = 1 << len(ent)
+            for m in [DigitalDesign.from_json(dis.to_json())] + _mutantes(dis, rng):
+                r = compara_disenos(dis, m)
+                vistos[r.funcional] += 1
+                if r.funcional == "equivalentes":
+                    for k in range(L + 1):
+                        for seq in itertools.product(range(ncomb), repeat=k):
+                            assert _sim_circuito(dis, ent, sal, seq, False) == \
+                                _sim_circuito(m, ent, sal, seq, False), (plantilla, seq)
+                elif r.funcional == "distintos":
+                    seq = _secuencia_de(r)
+                    assert _sim_circuito(dis, ent, sal, seq, True) != \
+                        _sim_circuito(m, ent, sal, seq, True), (plantilla, seq)
+                    for k in range(len(seq)):
+                        for corta in itertools.product(range(ncomb), repeat=k):
+                            assert _sim_circuito(dis, ent, sal, corta, False) == \
+                                _sim_circuito(m, ent, sal, corta, False), (plantilla, corta)
+    assert vistos["equivalentes"] >= 8 and vistos["distintos"] >= 5, vistos
+
+
+def test_comparar_secuencial_sin_verificar_cuando_no_se_decide():
+    from academic_core.application.digital_proyectos import compara_disenos
+    c = Q.generar("detector", 1, 2)
+    dis = DigitalDesign.from_json(json.dumps(c["solucion"]["diseno"]))
+    otro = DigitalDesign.from_json(dis.to_json())
+    ff = next(k for k, e in otro.elements.items() if e["type"] == "DFF")
+    otro.elements[ff]["inicial"] = "X"
+    assert compara_disenos(dis, otro).funcional == "sin_verificar"
+    igual = compara_disenos(dis, DigitalDesign.from_json(dis.to_json()))
+    assert (igual.funcional, igual.metodo) == ("equivalentes", "FSM desde el estado inicial")
+    renombrada = DigitalDesign.from_json(dis.to_json())
+    o = next(k for k, e in renombrada.elements.items() if e["type"] == "OUTPUT")
+    renombrada.rename(o, "out_Z")
+    r = compara_disenos(dis, renombrada)
+    assert r.funcional == "sin_verificar" and "salidas" in r.motivo
