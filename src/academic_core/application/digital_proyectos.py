@@ -23,10 +23,10 @@
   quitados y cambiados campo a campo; cables añadidos y quitados) y, si los dos son
   combinacionales y tienen las mismas entradas y salidas por nombre, equivalencia funcional
   por tabla completa (hasta ``MAX_ENTRADAS_EQUIV`` entradas) con la primera fila que
-  difiere; si los dos son secuenciales (reloj ``CLK``), equivalencia de sus FSM desde el
-  estado inicial con la secuencia más corta que los distingue. Si no se puede decidir (uno
-  secuencial y el otro no, nombres distintos, demasiadas entradas o bits, DRC, latches,
-  varios relojes) el resultado es ``sin_verificar`` con el motivo, nunca «equivalentes».
+  difiere; si alguno es secuencial (reloj ``CLK``), equivalencia de sus FSM desde el
+  estado inicial con la secuencia más corta que los distingue (un combinacional es una
+  máquina de Mealy de un estado). Si no se puede decidir (nombres distintos, demasiadas
+  entradas o bits, DRC, latches, varios relojes) el resultado es ``sin_verificar`` con el motivo, nunca «equivalentes».
 
 - **Otros contenidos** (``guarda_contenido``): expresiones, bancos de pruebas, FSM,
   informes y calculadoras, cada uno validado con el formato de su pestaña (ver
@@ -154,16 +154,42 @@ def _funcion(d: DigitalDesign):
     return tuple(v for _i, v in f.variables), {s: f.exprs[s] for s in f.salidas}
 
 
+def _fsm_de(d: DigitalDesign):
+    """FSM de un diseño para compararlo con uno secuencial. Secuencial: ``fsm_de_esquema``
+    (simulándolo). Combinacional: una máquina de Mealy de **un solo estado** cuya salida
+    en cada paso es la función del diseño (``design_to_exprs``, tabla completa hasta
+    ``MAX_ENTRADAS_EQUIV`` entradas). Entradas y salidas por id de elemento, en orden, como
+    ``fsm_de_esquema``, para que se emparejen igual."""
+    from academic_core.application.digital_seq import fsm_de_esquema
+    from academic_core.domain.digital.boolean.expr import evaluate
+    from academic_core.domain.digital.circuit_expr import design_to_exprs
+    from academic_core.domain.digital.seq import fsm as F
+    if d.es_secuencial():
+        return fsm_de_esquema(d)
+    f = design_to_exprs(*d.datos_planos())
+    var = dict(f.variables)                        # id de entrada → variable
+    entradas = sorted(var)
+    salidas = sorted(f.salidas)
+    if len(entradas) > MAX_ENTRADAS_EQUIV:
+        raise _bad(f"más de {MAX_ENTRADAS_EQUIV} entradas")
+    n = len(entradas)
+    filas = []
+    for c in range(1 << n):
+        env = {var[x]: (c >> (n - 1 - k)) & 1 for k, x in enumerate(entradas)}
+        filas.append("".join(str(int(evaluate(f.exprs[s], env))) for s in salidas))
+    return F.desde_tabla("mealy", entradas, salidas, ["C"], "C", {"C": ["C"] * (1 << n)},
+                         {"C": filas})
+
+
 def _equivalencia_secuencial(a: DigitalDesign, b: DigitalDesign) -> tuple[str, str, tuple]:
     """Dos esquemas con biestables y reloj ``CLK``: FSM de cada uno simulándolo
     (``fsm_de_esquema``, desde el estado inicial) y secuencia más corta que los distingue
     (``fsm.distinguir``, que comprueba su respuesta). Contraejemplo: la secuencia de
     entradas y las salidas paso a paso de cada diseño."""
     from academic_core.application.digital_ejercicios_seq import _traza
-    from academic_core.application.digital_seq import fsm_de_esquema
     from academic_core.domain.digital.seq.fsm import distinguir
     try:
-        ma, mb = fsm_de_esquema(a), fsm_de_esquema(b)
+        ma, mb = _fsm_de(a), _fsm_de(b)
     except AcademicCoreError as e:          # también INVALID_CYCLE del motor (bucles)
         return "sin_verificar", str(e).split(": ", 1)[-1], ()
     if list(ma.entradas) != list(mb.entradas):
@@ -185,10 +211,8 @@ def _equivalencia_secuencial(a: DigitalDesign, b: DigitalDesign) -> tuple[str, s
 def _equivalencia(a: DigitalDesign, b: DigitalDesign) -> tuple[str, str, tuple]:
     from academic_core.domain.digital.boolean.expr import evaluate
     sa, sb = a.es_secuencial(), b.es_secuencial()
-    if sa and sb:
+    if sa or sb:            # dos secuenciales, o uno secuencial frente a uno combinacional
         return _equivalencia_secuencial(a, b)
-    if sa != sb:
-        return "sin_verificar", "uno es secuencial y el otro no", ()
     try:
         va, fa = _funcion(a)
         vb, fb = _funcion(b)
@@ -222,7 +246,8 @@ def compara_disenos(a: DigitalDesign, b: DigitalDesign) -> Comparacion:
     wa, wb = {tuple(w) for w in a.wires}, {tuple(w) for w in b.wires}
     funcional, motivo, cx = _equivalencia(a, b)
     metodo = "" if funcional == "sin_verificar" else (
-        "FSM desde el estado inicial" if a.es_secuencial() else "tabla completa")
+        "FSM desde el estado inicial" if a.es_secuencial() or b.es_secuencial()
+        else "tabla completa")
     return Comparacion(tuple(sorted(set(eb) - set(ea))), tuple(sorted(set(ea) - set(eb))),
                        tuple(cambiados), tuple(sorted(wb - wa)), tuple(sorted(wa - wb)),
                        funcional, motivo, cx, metodo)

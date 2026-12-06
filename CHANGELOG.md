@@ -8,7 +8,9 @@
 - Proyectos: enlace con una asignatura y un tema que existan; recuperación tras SIGKILL real; otros contenidos (migración 035: expresiones, bancos de pruebas, FSM, informes, calculadoras); diferencias marcadas en el lienzo; comparación funcional de diseños secuenciales (FSM desde el estado inicial) y, probada ahora, de buses.
 - Empates de «mínima» en 4 variables: 1920 pares con indiferentes. La mutación «solo literales» no era equivalente; ahora la detecta una regresión.
 - Defectos corregidos: capas (UI → infraestructura; `externos.py` sale del dominio), «Nueva» en Secuencial con el diagrama vacío (DL-8b), cuenta de migraciones en `test_migration.py`, lista de pestañas en `test_single_primary.py`.
-- No demostrado: corrección general, Windows/macOS, CI de GitHub, y la CI local posterior a `7d77bb8` (ver `docs/labs/DIGITAL_DL12_MATRIX.md` §4).
+- Comparación de un diseño secuencial con uno combinacional (antes `sin_verificar`): el combinacional se trata como máquina de Mealy de un estado. Enumeración exhaustiva de las 512 máquinas de 1 biestable y 1 entrada frente a los 4 combinacionales de 1 entrada (2048 pares, oráculo que simula las tablas); mutación 8/8.
+- Suite completa: corregidos el catálogo DL-0 (no contaba los 4 casos secuenciales; 486 → 490), el color literal `LUZ` de los visores (DL-9; ahora `error_ink`) y la prueba del minimapa de DL-3, que dependía del alto del lienzo (el zoom mínimo 0,1 no deja encuadrar el contenido con 598 px).
+- No demostrado: corrección general (no se puede demostrar con pruebas), recuperación en cualquier instante (no enumerable), latches y varios relojes (fuera del modelo de FSM de un flanco), Windows/macOS, CI de GitHub (ver `docs/labs/DIGITAL_DL12_MATRIX.md` §4).
 
 ## 2026-12-06 - Diseño Digital, DL-12 (ejercicios y persistencia), hecha en parte
 
