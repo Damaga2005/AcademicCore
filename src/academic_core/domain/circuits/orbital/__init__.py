@@ -74,6 +74,43 @@ from academic_core.domain.circuits.orbital.interplanetary import (  # noqa: E402
     round_trip,
     synodic_period,
 )
+from academic_core.domain.circuits.orbital.maneuvers import (  # noqa: E402
+    MANEUVERS_VERSION,
+    BiellipticTransfer,
+    CircularOrbit,
+    CombinedBurn,
+    HohmannPlaneChange,
+    HyperbolicExcess,
+    OneTangentBurn,
+    PlaneAngle,
+    PlaneChange,
+    SphereOfInfluence,
+    bielliptic_transfer,
+    circular_orbit,
+    circular_orbit_from_period,
+    combined_burn,
+    hohmann_with_plane_change,
+    hyperbolic_excess,
+    one_tangent_burn,
+    plane_change,
+    plane_change_angle,
+    sphere_of_influence,
+)
+from academic_core.domain.circuits.orbital.rocket import (  # noqa: E402
+    G0_STANDARD,
+    MultistageRocket,
+    RocketBurn,
+    SpecificImpulse,
+    Stage,
+    Thrust,
+    burn_for_time,
+    burn_time_for_delta_v,
+    multistage,
+    propellant_for_delta_v,
+    specific_impulse,
+    thrust,
+    tsiolkovsky,
+)
 
 ENGINE_VERSION = "f16-orbital/1"
 
@@ -96,4 +133,12 @@ __all__ = [
     "InterplanetaryHohmann", "interplanetary_hohmann", "SynodicResult", "synodic_period",
     "HohmannPhasing", "hohmann_phasing", "RoundTrip", "round_trip",
     "GravityAssist", "gravity_assist",
+    "MANEUVERS_VERSION", "CircularOrbit", "circular_orbit", "circular_orbit_from_period",
+    "PlaneChange", "plane_change", "CombinedBurn", "combined_burn", "PlaneAngle", "plane_change_angle",
+    "HohmannPlaneChange", "hohmann_with_plane_change", "OneTangentBurn", "one_tangent_burn",
+    "BiellipticTransfer", "bielliptic_transfer", "HyperbolicExcess", "hyperbolic_excess",
+    "SphereOfInfluence", "sphere_of_influence",
+    "G0_STANDARD", "Thrust", "thrust", "SpecificImpulse", "specific_impulse", "RocketBurn",
+    "tsiolkovsky", "burn_for_time", "propellant_for_delta_v", "burn_time_for_delta_v",
+    "Stage", "MultistageRocket", "multistage",
 ]

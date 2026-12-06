@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-06 - AerospaceLab: segundo corte de motor «AE maniobras»
+
+- **Nuevo motor** en `src/academic_core/domain/circuits/orbital/`:
+  - `maneuvers.py`: órbita circular por radio o periodo, cambio de plano, maniobra combinada, ángulo
+    entre planos (i, Ω), Hohmann con cambio de plano en la segunda maniobra, un impulso tangente con
+    ángulo de fase de salida, bielíptica, exceso hiperbólico y esfera de influencia de Laplace;
+  - `rocket.py`: empuje, Isp con g0 = 9,80665 m/s², Tsiolkovsky, encendido por tiempo, propulsante y
+    duración para un Δv, cohete por etapas.
+  - Entradas de enunciado nuevas en `problems.py`; `hohmann_alrededor` admite la órbita por periodo.
+  - Unidades nuevas en `statement.py`: masa, caudal, fuerza, presión, área, `min`/`h` y velocidad
+    angular.
+  - Versión propia `ae-maneuvers/1`; `ENGINE_VERSION` no cambia.
+- **Validación (regla 11)** con los problemas resueltos de R. A. Braeunig, *Rocket & Space Technology*:
+  - 44 de 50 cifras en alcance coinciden;
+  - 6 discrepan como `xfail` estricto. El diagnóstico (redondeos intermedios de la fuente, o ceros finales
+    leídos como significativos) no está demostrado;
+  - 32 problemas con cifra impresa no soportados.
+  - Primer caso publicado de Hohmann alrededor de la Tierra (4.19).
+  - Catálogo: `docs/labs/AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`.
+- **Pruebas**:
+  - `tests/test_aero_maniobras.py`: 48 pruebas, con oráculo RK4 del impulso tangente, vectores en float
+    para los planos, reducciones exactas a Hohmann y umbrales de la literatura de la bielíptica;
+  - `tests/test_aero_validacion_oficial_braeunig.py`: 46 pasan, 6 `xfail`;
+  - 11 mutaciones manuales, todas detectadas.
+- `transfers.acos`/`asin` comprueban el dominio con `ctx.abs` en lugar de `abs()`.
+- **No hecho**:
+  - balance de Δv de lanzamiento con pérdidas;
+  - reparto óptimo del cambio de plano;
+  - caso publicado de bielíptica;
+  - traza E0, interfaz y ejercicios.
+  - Ejecutados solo los tests relacionados con lo tocado (`320 passed, 10 xfailed`). Suite completa y CI
+    de GitHub sin ejecutar. Matriz: `docs/labs/AEROSPACE_AE_MANIOBRAS_MATRIX.md`.
+
 ## 2026-12-06 - AerospaceLab: primer corte de motor «AE transfers» y primera validación oficial
 
 - **Nuevo motor** en `src/academic_core/domain/circuits/orbital/`: `statement.py` (datos de enunciado

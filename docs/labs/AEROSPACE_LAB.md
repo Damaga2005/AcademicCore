@@ -16,6 +16,17 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 > abiertas. Sin traza E0, interfaz ni ejercicios para este contenido. Probado en local; **la CI de GitHub
 > no se ha ejecutado**. No es una fase cerrada.
 >
+> **Actualización 2026-12-06 — segundo corte: «AE maniobras».** Cambio de plano, maniobra combinada,
+> ángulo entre planos, Hohmann con cambio de plano, un impulso tangente, bielíptica, escape, esfera de
+> influencia y propulsión de primer orden (empuje, Isp, Tsiolkovsky, cohete por etapas), en
+> `orbital/maneuvers.py` y `orbital/rocket.py`. Matriz: [`AEROSPACE_AE_MANIOBRAS_MATRIX.md`](AEROSPACE_AE_MANIOBRAS_MATRIX.md).
+> Validado con los problemas resueltos publicados de Braeunig: **44 de 50 cifras en alcance coinciden** y
+> 6 discrepan como `xfail` estricto, diagnosticadas como redondeos de la fuente; 32 problemas no
+> soportados ([`AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`](AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md)).
+> L3 queda cubierta en su enumeración, aunque la bielíptica no tiene caso publicado. L10 queda en parte:
+> falta el balance de lanzamiento con pérdidas. Sin traza E0, interfaz ni ejercicios. **CI de GitHub no
+> ejecutada.**
+>
 > **Aviso sobre este documento.** El índice remite a §3–§24 (fases AE-R y AE-0…AE-9, decisiones
 > D1–D18), pero el fichero solo contiene §0–§2 y el bloque transversal desde que se añadió al repositorio
 > (433 líneas en toda su historia). Las secciones que faltan no están en el repositorio; el corte descrito arriba

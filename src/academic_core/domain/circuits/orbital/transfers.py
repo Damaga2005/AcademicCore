@@ -107,17 +107,17 @@ def require_verified(checks: tuple, what: str) -> None:
 
 def acos(x: Decimal) -> Decimal:
     """acos en [0, π] por ``atan2(sqrt(1-x^2), x)``; exige |x| <= 1."""
-    if abs(x) > 1:
-        raise ControlError(ControlStatus.INVALID, "acos fuera de dominio (|x| > 1)")
     ctx = make_context()
+    if ctx.abs(x) > 1:
+        raise ControlError(ControlStatus.INVALID, "acos fuera de dominio (|x| > 1)")
     return decimal_atan2(decimal_sqrt(ctx.subtract(Decimal(1), ctx.multiply(x, x))), x)
 
 
 def asin(x: Decimal) -> Decimal:
     """asin en [-π/2, π/2] por ``atan2(x, sqrt(1-x^2))``; exige |x| <= 1."""
-    if abs(x) > 1:
-        raise ControlError(ControlStatus.INVALID, "asin fuera de dominio (|x| > 1)")
     ctx = make_context()
+    if ctx.abs(x) > 1:
+        raise ControlError(ControlStatus.INVALID, "asin fuera de dominio (|x| > 1)")
     return decimal_atan2(x, decimal_sqrt(ctx.subtract(Decimal(1), ctx.multiply(x, x))))
 
 

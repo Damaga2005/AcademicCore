@@ -42,7 +42,7 @@ Leyenda de la columna «Evidencia independiente»:
 | Id | Alcance | Implementación | Hipótesis / dominio | Pruebas | Evidencia independiente | Resultado 2026-12-06 | Estado |
 |---|---|---|---|---|---|---|---|
 | AT-01 | Datos de enunciado con unidad (m, km, AU con UA dada, km³/s², m/s, km/s, rad, deg, s, day) | `statement.parse*` | Conjunto cerrado; AU exige `au`; rechaza unidad cruzada, desconocida, no finita, signo inválido | `test_statement_*` (6 + 2 + 8 parametrizadas + rechazos) | — (conversión) | pasa | hecho |
-| AT-02 | Hohmann entre órbitas circulares coplanarias de un cuerpo: a, e, v_c, v_T, Δv1, Δv2, Δv total, T_H; subida y bajada | `transfers.hohmann_transfer`, `problems.hohmann_alrededor` | Dos cuerpos, circulares coplanarias, impulsivas; r1 ≠ r2; entradas Decimal finitas > 0 | `test_hohmann_*` (normal LEO→GEO, simetría subida/bajada, metamórfica de escala, 6 inválidos, entrada por altitud o radio) | **RK4** (llega a r2 a 180° con v_T(r2), rel. 1e-7); 2º camino: v en ápsides por h/r, energía −μ/2a; T_H = medio periodo (coherencia) | pasa | hecho; **sin caso oficial de órbita terrestre** (sí heliocéntrico: a, e, T_H de Q1, Q2, Q4, Q6, Q7, Ej38) |
+| AT-02 | Hohmann entre órbitas circulares coplanarias de un cuerpo: a, e, v_c, v_T, Δv1, Δv2, Δv total, T_H; subida y bajada | `transfers.hohmann_transfer`, `problems.hohmann_alrededor` | Dos cuerpos, circulares coplanarias, impulsivas; r1 ≠ r2; entradas Decimal finitas > 0 | `test_hohmann_*` (normal LEO→GEO, simetría subida/bajada, metamórfica de escala, 6 inválidos, entrada por altitud o radio) | **RK4** (llega a r2 a 180° con v_T(r2), rel. 1e-7); 2º camino: v en ápsides por h/r, energía −μ/2a; T_H = medio periodo (coherencia) | pasa | hecho; caso de órbita terrestre añadido después con Braeunig 4.19 (corte «maniobras», AM-03) |
 | AT-03 | Hohmann interplanetaria: V∞ en salida y llegada, v circular de aparcamiento, v en el pericentro de la hipérbola, Δv por planeta y total | `interplanetary.interplanetary_hohmann`, `problems.hohmann_interplanetario` | Planetas en órbitas circulares coplanarias; cónicas acopladas; maniobra impulsiva en el pericentro; aparcamiento circular | `test_interplanetary_*`, `test_hyperbol*` | **oficial** Q1 (12 cifras), Q2 (12 cifras); 2º camino: V0 por elementos de la hipérbola (e = 1 + r0·V∞²/μ); V∞ = Δv heliocéntrico (coherencia) | 24/24 coinciden | hecho en su alcance |
 | AT-04 | Periodo orbital circular y periodo sinódico | `interplanetary.synodic_period`, `synodic_period_s`, `problems.periodo_sinodico` | Órbitas circulares; T1 ≠ T2 | `test_synodic_*` (simetría, iguales rechazados, órbitas cercanas) | **oficial** Q3 (8 cifras); 2º camino: \|n1 − n2\|·T_syn = 2π | 8/8 coinciden | hecho en su alcance |
 | AT-05 | Época de salida y de llegada de una Hohmann desde posiciones en t0 | `interplanetary.hohmann_phasing`, `problems.fechas_hohmann` | Circulares coplanarias, mismo sentido; se devuelve la solución directa de la fórmula (puede ser negativa); otras ventanas t1 + k·T_syn | `test_phasing_*` (+2π en θ2 ⇒ +T_syn; destino interior; unidad de ángulo inválida) | **oficial** Q4 (4 cifras); parcial Ej40: 2 coinciden y 4 discrepan (`xfail` estricto, diagnóstico en el catálogo); 2º camino: propagar y comprobar θ_nave(t2) ≡ θ2(t2) | 4/4 en alcance; parciales 2 + 4 xfail | hecho en su alcance; **sin calendario** (Q4 «about October 28, 2009» no soportado) |
@@ -63,18 +63,18 @@ exhaustiva.
 
 | Hueco | Laguna del spec | Nota |
 |---|---|---|
-| Transferencia bielíptica | L3 | sin implementar |
-| Cambio de plano simple y maniobra combinada (ley de cosenos) | L3 | sin implementar; hay respuestas oficiales en las notas de AE1102, pero los enunciados están en imágenes |
-| Ecuación del cohete (Tsiolkovsky) y presupuesto de Δv de lanzamiento | L10 | sin implementar |
+| Transferencia bielíptica | L3 | **hecho en el corte «maniobras»** (`AEROSPACE_AE_MANIOBRAS_MATRIX.md`, AM-09), sin caso publicado |
+| Cambio de plano simple y maniobra combinada (ley de cosenos) | L3 | **hecho en el corte «maniobras»** (AM-04 a AM-07), validado con Braeunig 4.21–4.23 |
+| Ecuación del cohete (Tsiolkovsky) y presupuesto de Δv de lanzamiento | L10 | ecuación del cohete **hecha en el corte «maniobras»** (AM-12 a AM-14); el presupuesto de lanzamiento con pérdidas sigue sin implementar |
 | Transferencias rápidas (tipo I) y C3 | — | el mazo de TU Delft las trata; sin implementar |
-| Esfera de influencia | — | sin implementar |
+| Esfera de influencia | — | **hecho en el corte «maniobras»** (AM-11) |
 | Fechas de calendario (época → fecha) | — | Q4 c/d «fecha» no soportados |
 | Órbitas no circulares o no coplanarias de los planetas | — | fuera del modelo de primer orden |
 | Traza paso a paso (E0) de las transferencias | §15.2 | sin implementar |
 | Interfaz «Aeroespacial» para transferencias | §17 | sin implementar |
 | Ejercicios, generador y corrector | §13–§15 | sin implementar |
-| Caso oficial de Hohmann alrededor de la Tierra | regla 11 | sin fuente con enunciado y solución legibles todavía |
-| Precisión de `decimal_sqrt`, trigonometría y `abs()` | — | defecto encontrado en este corte: `abs()` y el menos unario de Python redondean con el contexto global (28 dígitos), no con el del motor; los módulos nuevos usan `ctx.abs`/`ctx.minus`. **No se ha revisado** si el resto del paquete `orbital` o `satcom` tiene el mismo problema |
+| Caso oficial de Hohmann alrededor de la Tierra | regla 11 | **añadido** con Braeunig 4.19 (6 cifras coinciden, 2 discrepan por sumas de redondeos; `AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`) |
+| Precisión de `decimal_sqrt`, trigonometría y `abs()` | — | defecto encontrado en este corte: `abs()` y el menos unario de Python redondean con el contexto global (28 dígitos), no con el del motor; los módulos nuevos usan `ctx.abs`/`ctx.minus` (y desde el corte «maniobras» también `acos`/`asin`). **No se ha revisado** si el resto del paquete `orbital` o `satcom` tiene el mismo problema |
 
 ## Comandos y resultados (local, Linux, Python 3.13, 2026-12-06)
 

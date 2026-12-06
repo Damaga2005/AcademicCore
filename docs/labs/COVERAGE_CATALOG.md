@@ -1187,6 +1187,13 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 > cambia**: siguen sin implementar los elementos ↔ vector de estado, la propagación en el tiempo, J2, la
 > bielíptica, el cambio de plano, la ecuación del cohete y la visibilidad. Sin traza E0, interfaz ni
 > ejercicios; sin CI de GitHub. Matriz: `AEROSPACE_AE_TRANSFERS_MATRIX.md`.
+>
+> 2026-12-06 (segundo corte): cambio de plano, maniobra combinada, un impulso tangente, bielíptica,
+> escape, esfera de influencia y ecuación del cohete implementados. Validación con Braeunig: 44/50 cifras
+> coinciden y 6 discrepan como `xfail` estricto (`AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`). La
+> bielíptica no tiene caso publicado. El estado de la familia **no cambia**: siguen sin implementar los
+> elementos ↔ vector de estado, la propagación, J2 y la visibilidad. Matriz:
+> `AEROSPACE_AE_MANIOBRAS_MATRIX.md`.
 
 - Kepler;
 - elementos orbitales;

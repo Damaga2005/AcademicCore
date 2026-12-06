@@ -14,7 +14,11 @@ Conjunto cerrado de unidades (nada se adivina):
 - parámetro gravitatorio: ``m^3/s^2``, ``km^3/s^2``;
 - velocidad: ``m/s``, ``km/s``;
 - ángulo: ``rad``, ``deg``;
-- tiempo: ``s``, ``day`` (86 400 s exactos).
+- tiempo: ``s``, ``min``, ``h``, ``day`` (86 400 s exactos);
+- masa: ``kg``, ``t`` (1000 kg); caudal másico: ``kg/s``;
+- fuerza: ``N``, ``kN``, ``MN``; presión: ``Pa``, ``N/m^2``, ``kPa``, ``MPa``;
+- área: ``m^2``;
+- velocidad angular: ``rad/s``, ``deg/s``, ``deg/day``.
 
 Una unidad fuera del conjunto, o de otra magnitud, es un error
 ``ControlError(INVALID)`` con el mensaje en castellano; nunca se
@@ -29,13 +33,21 @@ from decimal import Decimal, InvalidOperation
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import decimal_pi, make_context
 
-KINDS = ("length", "mu", "speed", "angle", "time")
+KINDS = ("length", "mu", "speed", "angle", "time", "mass", "mass_flow", "force",
+         "pressure", "area", "angular_rate")
 
 _FACTORS = {
     "length": {"m": Decimal(1), "km": Decimal(1000)},
     "mu": {"m^3/s^2": Decimal(1), "km^3/s^2": Decimal(10) ** 9},
     "speed": {"m/s": Decimal(1), "km/s": Decimal(1000)},
-    "time": {"s": Decimal(1), "day": Decimal(86400), "days": Decimal(86400)},
+    "time": {"s": Decimal(1), "min": Decimal(60), "h": Decimal(3600),
+             "day": Decimal(86400), "days": Decimal(86400)},
+    "mass": {"kg": Decimal(1), "t": Decimal(1000)},
+    "mass_flow": {"kg/s": Decimal(1)},
+    "force": {"N": Decimal(1), "kN": Decimal(1000), "MN": Decimal(10) ** 6},
+    "pressure": {"Pa": Decimal(1), "N/m^2": Decimal(1), "kPa": Decimal(1000),
+                 "MPa": Decimal(10) ** 6},
+    "area": {"m^2": Decimal(1)},
 }
 
 _QTY = re.compile(r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(\S+)\s*$")
@@ -76,6 +88,16 @@ def parse(text: str, kind: str, *, label: str = "dato",
             return ctx.divide(ctx.multiply(value, decimal_pi()), Decimal(180))
         raise ControlError(ControlStatus.INVALID,
                            f"{label}: unidad de ángulo no admitida {unit!r} (rad, deg)")
+    if kind == "angular_rate":
+        rates = {"rad/s": Decimal(1), "deg/s": Decimal(1), "deg/day": Decimal(86400)}
+        if unit not in rates:
+            raise ControlError(ControlStatus.INVALID,
+                               f"{label}: unidad de velocidad angular no admitida {unit!r} "
+                               "(rad/s, deg/s, deg/day)")
+        if unit == "rad/s":
+            return value
+        return ctx.divide(ctx.multiply(value, decimal_pi()),
+                          ctx.multiply(Decimal(180), rates[unit]))
     if kind == "length" and unit == "AU":
         if au is None:
             raise ControlError(ControlStatus.INVALID,
