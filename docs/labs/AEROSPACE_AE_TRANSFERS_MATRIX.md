@@ -88,5 +88,9 @@ python -m pytest -p no:cacheprovider tests/test_aero_validacion_oficial_tudelft.
 ```
 `66 passed, 4 xfailed`.
 
-La suite completa se lanzó al cerrar el corte; su resultado consta en el informe de la
-sesión. **CI de GitHub: no ejecutada.**
+La suite completa (`-m "not external"`) se lanzó al cerrar el corte, pero se detuvo por límite de
+tiempo del entorno hacia el 36 % de la recolección, sin fallos ni errores hasta ese punto.
+**No hay resultado de la suite completa**: el 64 % restante no se ha ejecutado tras este corte.
+Se ejecutaron aparte, y pasan, `test_f16_orbital`, `test_f8p5_satcom`, `test_architecture`,
+`test_product_aerospace`, `test_circuits_ci_r_sin_referencias`, `test_mathlab_docs_contra_motor` y
+`test_mathlab_validacion_oficial`. **CI de GitHub: no ejecutada.**
