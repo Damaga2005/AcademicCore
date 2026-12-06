@@ -128,7 +128,10 @@ def test_catalogo_de_conceptos_estable():
     assert ids[0] == "concept:digital:c:00001" and CO.tema_de("implementar") == "topic:digital:t05"
     assert all(identity.validate(i) == "concept" for i in ids)
     assert all(identity.validate(CO.tema_de(b)) == "topic" for b in CO.BLOQUES)
-    assert set(CO.BLOQUES) == set(G.PLANTILLAS) == set(CO.NOMBRES)
+    from academic_core.application import digital_ejercicios_seq as SQ
+    assert set(CO.BLOQUES) == set(G.PLANTILLAS) | set(SQ.PLANTILLAS) == set(CO.NOMBRES)
+    assert CO.BLOQUES[:5] == ("reducir_sop", "reducir_pos", "solo_nand", "solo_nor",
+                              "implementar")          # ids ya entregados: no cambian
     for malo in (None, "", "otra", 3):
         assert CO.concepto_de(malo) is None and CO.tema_de(malo) is None
 
@@ -162,7 +165,7 @@ def mundo(tmp_path):
 
 def test_registra_conceptos_idempotente(mundo):
     _db, ac, pe, svc = mundo
-    assert svc.registra_conceptos(ac, pe) == {"asignatura": 1, "temas": 5, "conceptos": 5}
+    assert svc.registra_conceptos(ac, pe) == {"asignatura": 1, "temas": 7, "conceptos": 7}
     assert svc.registra_conceptos(ac, pe) == {"asignatura": 0, "temas": 0, "conceptos": 0}
 
 

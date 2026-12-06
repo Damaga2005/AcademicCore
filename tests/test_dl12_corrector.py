@@ -422,3 +422,18 @@ def test_minima_frente_a_busqueda_exhaustiva():
         if not es_minima:
             lm, tm = _literales_minimos(unos, dc)
             assert f"la mínima tiene {E._lt(lm, tm)}" in r.pistas[1], (unos, dc, r.pistas)
+
+
+def test_minima_exige_tambien_los_terminos_con_indiferentes():
+    """Con 4 variables e indiferentes hay empates en literales con distinto número de
+    términos (búsqueda exhaustiva de los 3^16 pares función-indiferentes: 1920). Uno de
+    ellos: Σm(2, 6, 7) + d(0, 3, 4, 5, 8, 9, 10, 12, 13, 14, 15). «A'C» (2 literales, 1
+    término) es la mínima; «D' + B» (2 literales, 2 términos) hace la función, pero no es
+    mínima. Mata la mutación que compara solo los literales."""
+    ej = E.cargar({"esquema": E.ESQUEMA, "id": "empate", "variables": list("ABCD"),
+                   "entrega": "expresion", "restricciones": {"forma": "sop_minima"},
+                   "salidas": [{"nombre": "F", "unos": [2, 6, 7],
+                                "indiferentes": [0, 3, 4, 5, 8, 9, 10, 12, 13, 14, 15]}]})
+    assert E.corregir_expresion(ej, "A'C").veredicto == "correcto"
+    r = E.corregir_expresion(ej, "D' + B")
+    assert r.veredicto == "incumple" and r.funcion_correcta

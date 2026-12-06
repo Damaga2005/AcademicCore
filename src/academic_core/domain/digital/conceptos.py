@@ -12,7 +12,8 @@ from __future__ import annotations
 SUBJECT = "subject:digital"
 
 #: Orden fijo: no reordenar, solo añadir al final.
-BLOQUES = ("reducir_sop", "reducir_pos", "solo_nand", "solo_nor", "implementar")
+BLOQUES = ("reducir_sop", "reducir_pos", "solo_nand", "solo_nor", "implementar",
+           "contador", "detector")
 
 NOMBRES = {
     "reducir_sop": "Suma de productos mínima",
@@ -20,6 +21,8 @@ NOMBRES = {
     "solo_nand": "Lógica solo con NAND",
     "solo_nor": "Lógica solo con NOR",
     "implementar": "Implementación con pocas puertas",
+    "contador": "Contadores síncronos",
+    "detector": "Detectores de secuencia (FSM)",
 }
 
 

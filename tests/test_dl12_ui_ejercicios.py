@@ -162,3 +162,27 @@ def test_la_pestana_esta_en_el_panel_y_mueve_la_maestria(qtbot, tmp_path):
     assert p.tabs.currentWidget() is p.editor
     assert v.corregir()["veredicto"] == "correcto"         # corrige lo que hay en el lienzo
     assert v.nuevo_proyecto("P") and v.guardar("d", "") == 1
+
+
+def test_ejercicio_secuencial_en_la_pestana(vista):
+    c = vista.generar("detector", 1, 2)
+    assert c["esquema"] == "digital-seq-exercise/1" and not vista.respuesta.isEnabled()
+    d = vista.ver_solucion()
+    assert vista.recibidos[-1] is d and "Ecuaciones" in vista.resultado.toPlainText()
+    vista.estado_editor["d"] = d
+    assert vista.corregir()["veredicto"] == "correcto"
+    assert "Biestables" in vista.resultado.toPlainText()
+    malo = DigitalDesign.from_json(d.to_json())
+    ff = next(k for k, e in malo.elements.items() if e["type"] == "DFF")
+    malo.elements[ff]["inicial"] = 1
+    vista.estado_editor["d"] = malo
+    vista.nivel_pista = 0
+    r = vista.corregir()
+    assert r["veredicto"] == "incorrecto" and "Salidas de tu circuito" in \
+        vista.resultado.toPlainText()
+    assert vista.evidencias[-1].items[0].is_correct is False
+    assert vista.pista() == r["pistas"][0]
+    vista.nuevo_proyecto("P")
+    vista.guardar("fsm", "")
+    assert vista.asociar()
+    assert vista.proy.corrige("P", "fsm")["veredicto"] == "incorrecto"

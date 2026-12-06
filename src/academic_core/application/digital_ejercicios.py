@@ -3,7 +3,8 @@
 
 Une, sin lógica de corrección propia, lo que hay en el dominio:
 
-- ``corrige``: ejercicio ``digital-exercise/1`` + entrega (texto de la expresión, o el
+- ``corrige``: ejercicio ``digital-exercise/1`` (o ``digital-seq-exercise/1``, secuencial:
+  ``digital_ejercicios_seq``) + entrega (texto de la expresión, o el
   diseño del editor: ``DigitalDesign`` o su JSON) → diccionario serializable
   (``ejercicios.Correccion.a_dict``). Determinista; el modelo de lenguaje no califica.
 - ``genera``: el generador sembrado (``domain/digital/generador``).
@@ -23,6 +24,7 @@ dificultad a los fallos, ni abrir el ejercicio en el laboratorio (UI).
 from __future__ import annotations
 
 import hashlib
+import json
 from decimal import Decimal
 
 from academic_core.application.correction import AttemptEvidence, ItemEvidence
@@ -34,7 +36,22 @@ from academic_core.errors import ValidationError
 ENGINE = "digital-exercises/1"
 
 
-def _corregir(ej: EJ.Ejercicio, entrega) -> EJ.Correccion:
+def _es_seq(crudo) -> bool:
+    from academic_core.application import digital_ejercicios_seq as SQ
+    return isinstance(crudo, dict) and crudo.get("esquema") == SQ.ESQUEMA
+
+
+def _corregir(ej, entrega):
+    from academic_core.application import digital_ejercicios_seq as SQ
+    if isinstance(ej, SQ.EjercicioSeq):
+        from academic_core.application.digital_design import DigitalDesign
+        if not isinstance(entrega, (str, bytes, DigitalDesign)):
+            raise ValidationError("INVALID_EXERCISE: este ejercicio se entrega como circuito")
+        return SQ.corregir(ej, entrega)
+    return _corregir_comb(ej, entrega)
+
+
+def _corregir_comb(ej: EJ.Ejercicio, entrega) -> EJ.Correccion:
     """Corrige la entrega: texto (expresión) o el diseño del editor (``DigitalDesign``, su
     JSON o ``(elements, wires)``). Un diseño que no se puede leer o aplanar es ilegible."""
     if ej.entrega == "expresion":
@@ -58,7 +75,11 @@ def _corregir(ej: EJ.Ejercicio, entrega) -> EJ.Correccion:
 
 
 class DigitalExercisesService:
-    def carga(self, crudo: dict) -> EJ.Ejercicio:
+    def carga(self, crudo: dict):
+        """``digital-exercise/1`` (combinacional) o ``digital-seq-exercise/1``."""
+        if _es_seq(crudo):
+            from academic_core.application import digital_ejercicios_seq as SQ
+            return SQ.cargar(crudo)
         return EJ.cargar(crudo)
 
     def corrige(self, crudo: dict, entrega) -> dict:
@@ -69,6 +90,12 @@ class DigitalExercisesService:
         """La solución de un ejercicio de circuito generado, como diseño del editor (con
         los estímulos por defecto en las entradas), para abrirla en el lienzo."""
         from academic_core.application.digital_design import DigitalDesign, default_stim
+        if _es_seq(crudo):
+            dis = (crudo.get("solucion") or {}).get("diseno")
+            if not dis:
+                raise ValidationError("INVALID_EXERCISE: el ejercicio no trae un circuito "
+                                      "solución")
+            return DigitalDesign.from_json(json.dumps(dis))
         sol = (crudo.get("solucion") or {}).get("circuito")
         if not sol:
             raise ValidationError("INVALID_EXERCISE: el ejercicio no trae un circuito solución")
@@ -84,9 +111,13 @@ class DigitalExercisesService:
         return DigitalDesign.from_json(d.to_json())       # revalida como cualquier fichero
 
     def plantillas(self) -> list[tuple[str, str]]:
-        return list(GEN.PLANTILLAS.items())
+        from academic_core.application import digital_ejercicios_seq as SQ
+        return list(GEN.PLANTILLAS.items()) + list(SQ.PLANTILLAS.items())
 
     def genera(self, plantilla: str, semilla, nivel: int = 1) -> dict:
+        from academic_core.application import digital_ejercicios_seq as SQ
+        if plantilla in SQ.PLANTILLAS:
+            return SQ.generar(plantilla, semilla, nivel)
         return GEN.generar(plantilla, semilla, nivel)
 
     def registra_conceptos(self, academic, personal) -> dict:

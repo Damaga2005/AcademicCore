@@ -281,13 +281,19 @@ class DigitalEjerciciosView(QWidget):
         self._intento += 1
         lin = [_VEREDICTO.get(r["veredicto"], r["veredicto"]), r["mensaje"]]
         cx = r["contraejemplo"]
-        if cx:
+        if cx and "secuencia" in cx:                      # secuencial
+            lin.append(f"Secuencia: {' '.join(cx['secuencia']) or '(ninguna)'}")
+            lin.append(f"Salidas esperadas: {' '.join(cx['esperado'])}")
+            lin.append(f"Salidas de tu circuito: {' '.join(cx['dado'])}")
+        elif cx:
             ent = ", ".join(f"{k}={v}" for k, v in cx["entradas"].items())
             lin.append(f"Contraejemplo: {ent} → {cx['salida']} da {cx['dado']}, "
                        f"debería dar {cx['esperado']}")
         lin += [f"• {i}" for i in r["incumplimientos"]]
         m = r["medidas"]
-        if self.ejercicio.get("entrega", "circuito") == "circuito":
+        if "biestables" in m:
+            lin.append(f"Biestables {m['biestables']}, puertas {m['puertas']}")
+        elif self.ejercicio.get("entrega", "circuito") == "circuito":
             lin.append(f"Puertas {m['puertas']}, fan-in máx. {m['fan_in_max']}, "
                        f"niveles {m['niveles']}")
         else:
@@ -329,8 +335,10 @@ class DigitalEjerciciosView(QWidget):
         self.nivel_pista = 3
         sol = self.ejercicio["solucion"]
         pasos = "\n".join(f"  {p}" for p in sol.get("pasos", []))
-        self.resultado.appendPlainText(f"Solución: {sol.get('expresion', '')}\n{pasos}")
-        if sol.get("circuito"):
+        ecs = "\n".join(f"  {k} = {v}" for k, v in sol.get("ecuaciones", {}).items())
+        self.resultado.appendPlainText(f"Solución: {sol.get('expresion', '')}\n{pasos}"
+                                       + (f"\nEcuaciones:\n{ecs}" if ecs else ""))
+        if sol.get("circuito") or sol.get("diseno"):
             d = self.ex.solucion_como_diseno(self.ejercicio)
             self.abrir_en_editor.emit(d)
             return d

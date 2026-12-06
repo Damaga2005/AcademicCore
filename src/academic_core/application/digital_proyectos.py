@@ -370,13 +370,13 @@ class DigitalProjectsService:
 
     # -- ejercicio asociado ---------------------------------------------------------------
     def asocia_ejercicio(self, project: str, name: str, crudo: dict | None) -> None:
-        """Asocia un ejercicio ``digital-exercise/1`` de entrega «circuito» (validado) al
-        diseño; ``None`` lo quita."""
-        from academic_core.domain.digital import ejercicios as EJ
+        """Asocia al diseño un ejercicio de entrega «circuito» (``digital-exercise/1`` o
+        ``digital-seq-exercise/1``, validado); ``None`` lo quita."""
+        from academic_core.application.digital_ejercicios import DigitalExercisesService
         fila = self._fila(project, name)
         texto = ""
         if crudo is not None:
-            ej = EJ.cargar(crudo)
+            ej = DigitalExercisesService().carga(crudo)      # combinacional o secuencial
             if ej.entrega != "circuito":
                 raise _bad("solo se asocian ejercicios que se entregan como circuito")
             texto = json.dumps(crudo, sort_keys=True, ensure_ascii=False)
