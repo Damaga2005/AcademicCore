@@ -22,6 +22,8 @@
 | Rec. ITU-R P.839-4 (09/2013), `R-REC-P.839-4-201309-I!!PDF-E.pdf` | `9547be05cb1cc025ddaff56eed7c8d74389528cb325c4a30b4573dc3774672a2` |
 | P.839-4, mapa digital `R-REC-P.839-4-201309-I!!ZIP-E.zip` (h0.txt `a94d7369…cac3`, Lat.txt `62b555e7…af8a`, Lon.txt `e23c9749…5e02`) | `0e16ce47866ce3131ccfcd52a8a37877faa5323ceaf486f136e95c2d1ddeb611` |
 | Rec. ITU-R P.837-7 (06/2017, enmiendas editoriales de 2019), `R-REC-P.837-7-201706-S!!PDF-E.pdf` (el ZIP de mapas, 361 MB, no se ha descargado entero) | `b40647adb0e5435543b38af389cd832aa4039c093440a165950182499790f240` |
+| Rec. ITU-R P.1510-1 (06/2017), `R-REC-P.1510-1-201706-I!!PDF-E.pdf` | `1227b90b4ea140ab5a1d30533d3801490d848e93614f4fc07be37205f2f0bfc2` |
+| P.1510-1, mapas `R-REC-P.1510-1-201706-I!!ZIP-E.zip` (huella de cada fichero en `infrastructure/itu_maps.py`) | `3363eafc8e15969136c1e491e26819b5c2c027a64df7cdcdd3ff97fee481c4a5` |
 | Rec. ITU-R S.580-6 (01/2004), `R-REC-S.580-6-200401-I!!PDF-E.pdf` (solo texto; sin ejemplos numéricos) | `529186072dad7c8fad2e5df3f5d242832d84a9e2297ac82985f2230f086f7bec` |
 | «Validation examples for Study Group 3 Earth-space propagation prediction methods», v8.3.0 (2024-02-12), `CG-3M3J-13-ValEx-Rev8.3.0.xlsx` | `5d2f4b6789de111de50b2be0cc91d9518c873d0e97299e4328abce55088af768` |
 
@@ -68,6 +70,7 @@
 | P.839-4 «Rain_Height» (h0 por bilineal en el mapa de la Recomendación, h_R = h0 + 0,36; solo lat/lon como datos) | 8 × 2 | 16 | 0 | 0 | 0 | 1E-12 relativo |
 | P.837-7 «Rp» (Anexo 1 pasos 4-8: r_ii, P0_anual, R_p y P(R > R_p oficial); p, MT_ii y T_ii de la hoja como datos; 8 emplazamientos × 5 p) | 8 × 13 + 40 × 2 | 184 | 0 | 0 | 0 | 1E-12 relativo; R_p 2E-5 (criterio de parada de la hoja, ver texto) |
 | P.837-7 «Rp», lectura de los mapas MT_ii (P.837) y T_ii (P.1510) desde lat/lon | — | 0 | 0 | 8 (mapas no implementados) | 0 | — |
+| P.1510-1 «Surf_temp» (T anual y 12 mensuales por bilineal en los mapas oficiales; solo lat/lon como datos; **local**: mapas en caché, no en el repositorio) | 15 × 13 | 195 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «A_Scint_Shallow» (§2.4.3) — **PARCIAL, no cuenta como resuelto**: A2 y θ2 transcritos | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -94,6 +97,12 @@ Primer mapa de la UIT en el motor: `satcom/p839_h0.py` transcribe h0.txt línea 
 ## Intensidad de lluvia (P.837-7 Anexo 1)
 
 `satcom/rain_rate.py` (`ae-rain-rate/1`): pasos 4-8 con las doce MT_ii y T_ii como datos (los pasos 2 y 3 admiten datos locales en lugar de los mapas). La hoja da MT_ii como entrada y T_ii como resultado intermedio, en °C pese al rótulo (con 25,96 sale r = 5,813 como en la hoja); el motor acepta K o °C para que el test no convierta. Medido: r_ii ≤ 4,8E-15, P0_anual ≤ 1,9E-15, P(R > R_p oficial) frente a «Actual P» ≤ 8,9E-15 (comprobación exacta de las ecs. 4-5). R_p frente a la hoja ≤ 8,9E-6: la hoja para su bisección con |P/p − 1| < 1E-5, así que su R_p solo vale a ese nivel; tolerancia 2E-5, fijada tras leer ese criterio y tras una primera medida (no es ciega). El motor cumple |P(R > R_p)/p − 1| < 1E-30. El emplazamiento 23° N 30° E da R_p = 0 (p > P0_anual) en sus 5 filas. Ramas sin caso oficial (t < 0, tope de P0_ii = 70 %, sin lluvia) solo con propiedades; N_feb = 28,25 solo influye con el tope (N·P0_ii no depende de N), así que esa mutación solo la mata el test del tope. Mutaciones 9/9; cinco (N_feb, rama t < 0, las dos del tope del 70 % y la conversión desde K, que la hoja no usa) solo por propiedades. **Lectura de mapas no implementada**: el ZIP oficial pesa 361 MB y meterlo en el repositorio es una decisión pendiente. `tests/test_aero_propagacion_intensidad_lluvia.py`.
+
+## Mapas de la UIT fuera del repositorio
+
+Decisión del usuario (2026-12-07): los mapas grandes no van en el repositorio. `infrastructure/itu_maps.py` los descarga de itu.int la primera vez, comprueba la SHA-256 del ZIP y la de cada fichero (registradas en el módulo) y los guarda en `<user_data_dir>/itu_maps` (o `ACADEMIC_CORE_ITU_MAPS`). Huella distinta → `ItuMapsError` y no se usa; sin caché ni red → `ItuMapsUnavailable`. El dominio solo recibe texto (`satcom/itu_grid.py`, bilineal de P.1144 Anexo 1 §1b, filas convertidas bajo demanda). Los tests de hojas que usan mapas solo descargan con `ACADEMIC_CORE_ITU_MAPS_DOWNLOAD=1`; si no hay mapas se **saltan** con el motivo «NO VERIFICADO» (no cuentan como pasados). Su evidencia es local a la máquina donde se ejecutaron. La caché y el fallo cerrado se prueban sin red (`tests/test_aero_mapas_uit_cache.py`, 8 tests con un conjunto falso).
+
+P.1510-1 (`satcom/surface_temperature.py`, `ae-surface-temperature/1`): «Surf_temp» 15 puntos × 13 valores, incluidos ±89,5° y ±179,5°. `tests/test_aero_propagacion_temperatura_superficie.py`.
 
 ## Mutaciones
 
