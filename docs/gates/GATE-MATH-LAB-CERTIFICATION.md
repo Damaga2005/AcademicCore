@@ -1,10 +1,21 @@
 # GATE MATH LAB — Certificación
 
-Fecha: 2026-10-19, vuelto a ejecutar el 2026-10-23 · Rama: `main` · Fases: ML-0 … ML-22 (23 fases; §10 decía 24 por error de recuento) · Certificador: `pulido.py` (dominio, no la suite)
+Fecha: 2026-10-19, vuelto a ejecutar el 2026-10-23 · Rama: `main` · Fases: ML-0 … ML-22 en la versión original (23 fases; §10 decía 24 por error de recuento); ampliaciones fechadas ML-24 … ML-37 en las actualizaciones de abajo · Última revisión: auditoría del 2026-12-07 · Certificador: `pulido.py` (dominio, no la suite)
 
 ## Veredicto
 
 **MATH LAB: CERTIFICADO POR EL CERTIFICADOR DE DOMINIO (`pulido`) SOBRE LAS 131 OPERACIONES REGISTRADAS AL 2026-11-19 (ML-30), CON LIMITACIONES DOCUMENTADAS.** El veredicto de 125 operaciones del 2026-10-23 queda como evidencia fechada. El certificador comprueba cada operación con su muestra canónica; no demuestra que cada calculadora sea correcta para toda entrada (`AGENTS.md`, regla 1).
+
+> **Corrección de la auditoría del 2026-12-07.** Hasta esa fecha el certificador comprobaba
+> la **forma** de cada resultado (pasos, sello, accesibilidad, robustez, determinismo), no su
+> **valor**: una mutación de `derivar` que devolvía `999·x` certificaba. Tres operaciones
+> (`fasor`, `laurent`/`residuo`/`integral_contorno`, `armonicos`) daban resultados falsos con
+> sello «verificado» y estaban entre las 131 «certificadas». Se corrigieron y se añadió el
+> **criterio 10** (valor esperado). El veredicto de arriba significa «cumple la forma en las
+> 131 muestras»; el valor se contrasta en **123 de 131** (8 sin referencia, con motivo), así
+> que `certifica_valores` es **False**. En producción **no hay verificadores externos
+> registrados** (`contract.verificadores()` devuelve `()`): los sellos los pone cada
+> operación con su propia comprobación.
 
 Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**, no afirmaciones. Y desde la revisión del 2026-10-09 hay dos más, pedidas por el usuario: **todas las calculadoras muestran sus pasos y el porqué**, y **ninguna revienta con una petición mala**.
 
@@ -17,8 +28,9 @@ Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**,
 | **Pasos y porqué (§5.2, §5.5b)** | `audita_pasos`: traza no vacía, un «por qué» y un paso de método | **0 incompletas sobre 125** (2026-10-23) |
 | **Robustez** | `audita_robustez`: basura a todas y rechazo con motivo | **0 errores internos hallados** (2026-10-23) |
 | Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **125 comprobadas, 0 fallos, 0 sin muestra** (2026-10-23, con la regla del PR #7: no certifica si hay operaciones sin muestra) |
+| **Valor esperado (criterio 10, 2026-12-07)** | `audita` compara la salida de la muestra canónica con `mathlab/esperados.py` (referencias recalculadas con SymPy en `tests/test_mathlab_pulido_esperados.py`) | **123 de 131 contrastadas, 0 discrepancias; 8 sin valor esperado** (`pulido`, `campos`, `fisica`, `informacion`, `aprende`, `kalman`, `hilbert`, `proyeccion_l2`). Una muestra por operación: no prueba la operación para toda entrada. Son oráculos locales, no regla 11 |
 | **Banco D6 y Maestría F10 (§7)** | `mathlab_bridge` + `MasteryService.apply_evidence` | **Implementada**, con 4 pruebas (`tests/test_mathlab_mastery_bridge.py`) |
-| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **286 pruebas en 11 ficheros**, medidas con `pytest --collect-only -q` y reejecutadas el 2026-11-19 (286 passed, exit 0); el catálogo registra 19 casos trazables (14 originales + 2 de SVD + 3 añadidos el 2026-11-20: dos de discusión paramétrica resueltos por `EV.discusion_parametro` y uno de densidad por `VC.convolucion`; ninguno valida la operación hueca correspondiente). La cifra histórica de 240 en 8 ficheros no era reproducible desde el gate: el desglose y las exclusiones están en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`. Contrastan casos concretos de esas colecciones, no la colección entera |
+| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **286 pruebas en 11 ficheros**, medidas con `pytest --collect-only -q` y reejecutadas el 2026-11-19 (286 passed, exit 0); reejecutadas de nuevo el 2026-12-07 (286 passed, local). El catálogo registra 19 casos trazables, que la reclasificación del 2026-12-07 deja en **13 resueltos por el motor, 5 parciales y 1 no soportado** (antes «19 coinciden»): 14 originales + 2 de SVD + 3 añadidos el 2026-11-20: dos de discusión paramétrica resueltos por `EV.discusion_parametro` y uno de densidad por `VC.convolucion`; ninguno valida la operación hueca correspondiente). La cifra histórica de 240 en 8 ficheros no era reproducible desde el gate: el desglose y las exclusiones están en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`. Contrastan casos concretos de esas colecciones, no la colección entera |
 
 Reproducir:
 
@@ -203,6 +215,7 @@ lector de pantalla. Respeta los tres niveles de detalle (`resumen`, `paso`,
 | 7 | Convenciones declaradas y verificadas | `validar_forma` las valida | 80/80 |
 | 8 | Cumple el contrato de §5.9 | `validar_forma` entero | 80/80 |
 | 9 | Bloques E antes que G, ninguno recortado | **no se comprueba**: es de orden de entrega | fuera |
+| 10 | **El valor** de la muestra coincide con una referencia independiente (añadido el 2026-12-07) | `esperados.ESPERADOS[op].comprueba(resultado)` dentro de `audita` | 123/131 contrastadas, 0 fallos; 8 sin referencia → `certifica_valores = False` |
 
 **Sobre el criterio 3: la regla se endureció a petición del usuario.** §8.4
 solo lo exigía a derivar, integrar, límites, series, EDO y transformadas, y la
@@ -507,6 +520,13 @@ Certificación integral y resolución canónica deductiva de la colección compl
 - **Suite de pruebas de oráculo**: `tests/test_mathlab_problemes_probabilitat_processos_tematics.py` con 22 pruebas de oráculo analíticas y numéricas pasando al 100%.
 
 ## 7. Lo que NO se certifica aquí (y por qué)
+
+- **El valor de 8 operaciones** (criterio 10): `pulido`, `campos`, `fisica`,
+  `informacion`, `aprende`, `kalman`, `hilbert`, `proyeccion_l2` no tienen
+  referencia en `esperados.py`; los motivos están en `SIN_ESPERADO`.
+- **El valor fuera de la muestra canónica**: el criterio 10 compara una entrada
+  por operación.
+- **Verificación externa**: no hay verificadores registrados en producción.
 
 - **La interfaz**: el visor Qt (§6, §9) existe desde el 2026-10-10 y tiene sus
   pruebas de widget, pero se certifica en el gate de UX. Aquí se certifica que

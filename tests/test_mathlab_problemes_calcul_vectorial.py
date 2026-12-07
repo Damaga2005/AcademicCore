@@ -34,6 +34,7 @@ from academic_core.domain.circuits.mathlab import diferencial as DF
 from academic_core.domain.circuits.mathlab import multiple as MI
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import rn as RN
+from academic_core.errors import ValidationError
 from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
 from academic_core.domain.circuits.mathlab import varias as MV
 from academic_core.domain.circuits.mathlab import vectorial as VE
@@ -434,24 +435,24 @@ def test_seccio6_problema2_i_3_regions_i_canvi_ordre_fubini():
     assert abs(float(r_orig.numerico) - float(r_invert.numerico)) < 1e-6
 
 
-def test_seccio6_problema12_volum_elipsoide_canvi_variables():
-    """Secció 6 P12: Volum de l'el·lipsoide x^2/a^2 + y^2/b^2 + z^2/c^2 <= 1:
-    Mitjançant canvi a coordenades el·líptiques (x = a r cos theta sin phi, y = b r sin theta sin phi, z = c r cos phi):
-    Jacobiana J = a b c r^2 sin phi.
-    Volum = int_0^1 r^2 dr int_0^{2pi} dtheta int_0^pi sin phi dphi * (abc) = (1/3) * (2pi) * 2 * abc = (4/3) pi a b c."""
-    a, b, c = 2.0, 3.0, 4.0
-    vol_oficial = (4.0 / 3.0) * math.pi * a * b * c
-    # Abans es calculava la formula dins del test i es comparava amb el literal
-    # 100.5309649: una tautologia que no exercitava el motor (hallazgo 2,
-    # auditoria 2026-11-19). Ara la integral en coordenades el-liptiques la fa
-    # el motor per la seva entrada publica i es compara amb la cifra oficial.
-    r = C.calcular(C.Peticion("multiple", {
-        "calculo": "iterada",
-        "expr": f"{a * b * c}*r^2*sin(phi)",
-        "limites": [["r", 0, 1], ["phi", 0, "pi"], ["theta", 0, "2*pi"]],
-    }))
-    assert r.ok
-    assert abs(r.aproximado - vol_oficial) < 1e-9
+def test_seccio6_problema12_volum_elipsoide_no_suportat():
+    """Secció 6 P12: Volum de l'el·lipsoide x^2/a^2 + y^2/b^2 + z^2/c^2 <= 1.
+    Solució oficial: (4/3)·pi·a·b·c (simbòlica).
+
+    NO SUPORTAT (regla 11, auditoria 2026-12-07). Abans el test fixava
+    a, b, c = 2, 3, 4 i escrivia el jacobià a mà: substituïa una resposta
+    simbòlica per un valor numèric triat pel test. El motor no integra amb
+    paràmetres simbòlics; es transcriu l'enunciat i es comprova que ho diu
+    (rebuig amb motiu), en lloc d'inventar un pas. Catalogat com a no suportat
+    a MATHLAB_VALIDACION_OFICIAL.md §2."""
+    with pytest.raises(ValidationError, match="variables sin integrar"):
+        C.calcular(C.Peticion("multiple", {
+            "calculo": "iterada",
+            "expr": "1",
+            "limites": [["z", "-c*sqrt(1-x^2/a^2-y^2/b^2)", "c*sqrt(1-x^2/a^2-y^2/b^2)"],
+                        ["y", "-b*sqrt(1-x^2/a^2)", "b*sqrt(1-x^2/a^2)"],
+                        ["x", "-a", "a"]],
+        }))
 
 
 # ==============================================================================

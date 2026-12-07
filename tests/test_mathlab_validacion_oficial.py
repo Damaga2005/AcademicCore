@@ -49,7 +49,7 @@ def _llama_al_motor(func: ast.FunctionDef) -> bool:
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2016_06_20_problema_2_tangente_curvas"),
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2025_05_28_problema_1_circulacion_stokes"),
     ("tests/test_mathlab_problemes_calcul_vectorial.py",
-     "test_seccio6_problema12_volum_elipsoide_canvi_variables"),
+     "test_seccio6_problema12_volum_elipsoide_no_suportat"),
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2021_06_01_problema_1_inversa_local"),
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2023_06_12_problema_1_direccional"),
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2025_05_28_problema_3_gauss_cono"),
@@ -64,7 +64,8 @@ def test_el_caso_reparado_ejerce_el_motor(fichero: str, nombre: str) -> None:
 def test_el_catalogo_esta_sincronizado() -> None:
     texto = CATALOGO.read_text(encoding="utf-8")
     assert "286 passed" in texto
-    assert "19 casos en alcance, 19 coinciden" in texto
+    assert ("19 casos en alcance: 13 resueltos por el motor y coinciden, "
+            "5 parciales, 1 no soportado, 0 discrepancias") in texto
     assert texto.count("(reparado)") >= 7
     gate = (ROOT / "docs/gates/GATE-MATH-LAB-CERTIFICATION.md").read_text(encoding="utf-8")
     catalogo = (ROOT / "docs/labs/COVERAGE_CATALOG.md").read_text(encoding="utf-8")
@@ -84,15 +85,20 @@ def test_circulacion_stokes_contra_oficial() -> None:
     assert abs(r.aproximado - (-math.pi)) < 1e-12
 
 
-def test_volumen_elipsoide_contra_oficial() -> None:
-    """Cuaderno Càlcul Vectorial, secció 6 P12: (4/3)*pi*a*b*c."""
-    a, b, c = 2.0, 3.0, 4.0
-    r = C.calcular(C.Peticion("multiple", {
-        "calculo": "iterada", "expr": f"{a * b * c}*r^2*sin(phi)",
-        "limites": [["r", 0, 1], ["phi", 0, "pi"], ["theta", 0, "2*pi"]],
-    }))
-    assert r.ok
-    assert abs(r.aproximado - (4 / 3) * math.pi * a * b * c) < 1e-9
+def test_volumen_elipsoide_no_soportado() -> None:
+    """Cuaderno Càlcul Vectorial, secció 6 P12: (4/3)*pi*a*b*c (simbólica).
+
+    NO SOPORTADO (auditoría 2026-12-07): antes se fijaban a, b, c = 2, 3, 4 y
+    se escribía el jacobiano a mano. El motor no integra con parámetros
+    simbólicos y lo dice; no se cuenta como resuelto."""
+    from academic_core.errors import ValidationError
+
+    with pytest.raises(ValidationError, match="variables sin integrar"):
+        C.calcular(C.Peticion("multiple", {
+            "calculo": "iterada", "expr": "1",
+            "limites": [["z", "-c*sqrt(1-x^2/a^2-y^2/b^2)", "c*sqrt(1-x^2/a^2-y^2/b^2)"],
+                        ["y", "-b*sqrt(1-x^2/a^2)", "b*sqrt(1-x^2/a^2)"], ["x", "-a", "a"]],
+        }))
 
 
 def test_svd_valores_singulares_contra_oficial() -> None:
@@ -122,11 +128,11 @@ def test_angulo_tangentes_contra_oficial() -> None:
     t2 = DF.tangente_interseccion("4*y^2-4*x^2-4*y+1", "z",
                                   {"x": "sqrt(2)/4", "y": "(2+sqrt(2))/4", "z": 0})
     assert t1.regular and t2.regular
-    u = [float(mx.valor_real(mx.parse(str(v)), {})) for v in t1.vector]
-    v = [float(mx.valor_real(mx.parse(str(w)), {})) for w in t2.vector]
-    producto = sum(x * y for x, y in zip(u, v))
-    normas = math.sqrt(sum(x * x for x in u)) * math.sqrt(sum(y * y for y in v))
-    assert abs(math.acos(max(-1.0, min(1.0, producto / normas))) - math.pi / 2) < 1e-12
+    # el ángulo lo calcula el motor; sigue PARCIAL porque t0 = 1+√2 lo deduce el test
+    u = [mx.text(c) if isinstance(c, mx.Expr) else str(c) for c in t1.vector][:2]
+    v = [mx.text(c) if isinstance(c, mx.Expr) else str(c) for c in t2.vector][:2]
+    ang = C.calcular(C.Peticion("vectores", {"calculo": "angulo", "u": u, "v": v}))
+    assert abs(ang.aproximado.real - math.pi / 2) < 1e-12
 
 
 def test_inversa_local_contra_oficial() -> None:
@@ -141,9 +147,10 @@ def test_inversa_local_contra_oficial() -> None:
 
 def test_direccional_contra_oficial() -> None:
     """UPC 12-06-2023 P1: D_v f(1,0) = sqrt(2)/4 (f no es diferenciable)."""
-    cociente = ("(((t/sqrt(2))^3 * (t/sqrt(2))^2) / "
-                "((t/sqrt(2))^4 + (t/sqrt(2))^4)) / t")
-    r = C.calcular(C.Peticion("limite", {"expr": cociente, "var": "t", "punto": "0"}))
+    r = C.calcular(C.Peticion("multivar", {
+        "calculo": "direccional", "expr": "(x-1)^3*y^2/((x-1)^4+y^4)",
+        "vars": ["x", "y"], "punto": {"x": 1, "y": 0},
+        "direccion": ["1/sqrt(2)", "1/sqrt(2)"]}))
     assert r.ok and str(r.exacto) == "sqrt(2)/4"
 
 

@@ -72,15 +72,19 @@ def test_upc_2017_06_01_problema_3_extremos_triangulo():
 
 
 def test_upc_2017_06_01_problema_4_integral_cilindro():
-    """Problema 4: Integral de x^2+y^2+z^2 en x^2+y^2 < 1, 0 < z < 2 - r*cos(theta).
-    Resultado analítico oficial: 25*pi / 6."""
-    # Integral en r: int_0^1 ( 6*pi*r^3 + 16/3*pi*r ) dr = 6*pi/4 + 16/6*pi = (3/2 + 8/3)*pi = 25/6 * pi
+    """Problema 4: Integral de x^2+y^2+z^2 en x^2+y^2 < 1, 0 < z < 2 - x
+    (2 - r*cos(theta) en el enunciado). Resultado analítico oficial: 25*pi / 6.
+
+    Regla 11 (auditoría 2026-12-07): antes el test integraba a mano en theta y z
+    y solo pasaba al motor ∫(6πr³ + 16/3·πr)dr. Ahora se transcribe la región
+    del enunciado y el motor hace la integral triple entera."""
     valor_oficial = 25.0 * math.pi / 6.0
     r_int = _calc("multiple", {
         "calculo": "iterada",
-        "expr": "6*pi*r^3 + 16/3*pi*r",
-        "limites": [["r", 0, 1]],
+        "expr": "x^2+y^2+z^2",
+        "limites": [["z", 0, "2-x"], ["y", "-sqrt(1-x^2)", "sqrt(1-x^2)"], ["x", -1, 1]],
     })
+    assert str(r_int.exacto) == "25/6*pi ≈ 13.08996939"
     assert abs(r_int.aproximado - valor_oficial) < 1e-9
 
 
@@ -127,14 +131,15 @@ def test_upc_2016_06_20_problema_2_tangente_curvas():
                                       {"x": "sqrt(2)/4", "y": "(2+sqrt(2))/4", "z": 0})
     assert t_param.regular and t_impl.regular
 
-    def _numerico(vector):
-        return [float(mx.valor_real(mx.parse(str(c)), {})) for c in vector]
-
-    u, v = _numerico(t_param.vector), _numerico(t_impl.vector)
-    producto = sum(a * b for a, b in zip(u, v))
-    normas = math.sqrt(sum(a * a for a in u)) * math.sqrt(sum(b * b for b in v))
-    coseno = max(-1.0, min(1.0, producto / normas))
-    assert abs(math.acos(coseno) - math.pi / 2) < 1e-12
+    # Regla 11 (auditoría 2026-12-07): el ángulo lo calcula el motor
+    # («vectores», cálculo «angulo»), no aritmética del test. Sigue PARCIAL:
+    # el test deduce t0 = 1+√2 del punto P y escribe la curva implícita como
+    # intersección con z = 0; el motor no busca t0 a partir de P.
+    u = [mx.text(c) if isinstance(c, mx.Expr) else str(c) for c in t_param.vector][:2]
+    v = [mx.text(c) if isinstance(c, mx.Expr) else str(c) for c in t_impl.vector][:2]
+    ang = _calc("vectores", {"calculo": "angulo", "u": u, "v": v})
+    assert "θ = 1/2·π" in str(ang.exacto)
+    assert abs(ang.aproximado.real - math.pi / 2) < 1e-12
 
 
 def test_upc_2016_06_20_problema_3_criticos_3d():
@@ -148,14 +153,17 @@ def test_upc_2016_06_20_problema_3_criticos_3d():
 
 
 def test_upc_2016_06_20_problema_4_integrales():
-    """Problema 4: int_D xy dx dy dz en 0 <= z <= 4 - r^2, primer cuadrante.
-    Resultado oficial: 8/3."""
-    # int_0^(pi/2) cos th sin th dth int_0^2 r^3 (4-r^2) dr = (1/2) * (4*4 - 64/6) = 1/2 * (16 - 32/3) = 8/3
+    """Problema 4: int_D xy dx dy dz en 0 <= z <= 4 - x^2 - y^2, primer cuadrante.
+    Resultado oficial: 8/3.
+
+    Regla 11 (auditoría 2026-12-07): antes el test reducía a mano a
+    ∫ r³(4 − r²)/2 dr. Ahora el motor integra la región transcrita."""
     res = _calc("multiple", {
         "calculo": "iterada",
-        "expr": "1/2 * r^3 * (4 - r^2)",
-        "limites": [["r", 0, 2]],
+        "expr": "x*y",
+        "limites": [["z", 0, "4-x^2-y^2"], ["y", 0, "sqrt(4-x^2)"], ["x", 0, 2]],
     })
+    assert str(res.exacto).startswith("8/3")
     assert abs(res.aproximado - 8.0 / 3.0) < 1e-9
 
 
@@ -193,7 +201,12 @@ def test_upc_2018_01_15_problema_2_criticos_silla_orden_superior():
 
 
 def test_upc_2018_01_15_problema_3_integrales_triples():
-    """Problema 3: Integrales en semiesfera esféricas = pi/8, cilíndricas = 9pi/64."""
+    """Problema 3: Integrales en semiesfera esféricas = pi/8, cilíndricas = 9pi/64.
+
+    PARCIAL (regla 11, auditoría 2026-12-07): el enunciado (integrando y región)
+    no está transcrito en el repositorio y no se puede reconstruir sin el PDF;
+    el test pasa al motor una integral ya reducida a una variable. No cuenta
+    como resuelto por el motor (MATHLAB_VALIDACION_OFICIAL.md §2)."""
     # (a) int_0^1 r^3 dr * int_0^pi sin th dth * int_0^(pi/2) cos^2 phi dphi = (1/4)*(2)*(pi/4) = pi/8
     # (b) pi * int_{1/2}^1 r(1-r^2) dr = pi * [r^2/2 - r^4/4]_{1/2}^1 = pi * (1/4 - (1/8 - 1/64)) = 9pi/64
     val_b = math.pi * ((0.5 - 0.25) - (0.5 * 0.25 - 0.25**2 / 4))
@@ -269,27 +282,37 @@ def test_upc_2021_06_01_problema_3_conservativo_circulacion():
 def test_upc_2023_06_12_problema_1_direccional():
     """Problema 1: f(x,y) = (x-1)^3 * y^2 / ((x-1)^4 + y^4) con f(1,0)=0.
     Derivada direccional en (1,0) en direccion v = (1/sqrt(2), 1/sqrt(2)) da sqrt(2)/4."""
-    # Antes se escribía la diferencia finita a mano sobre la fórmula del
-    # enunciado (hallazgo 2, auditoría 2026-11-19). Aquí f no es diferenciable
-    # (∇f = (0,0)) y la operación «direccional» por gradiente no aplica: se
-    # pasa al motor el cociente de diferencia sobre la recta (x,y)=(1,0)+t·v.
-    cociente = ("(((t/sqrt(2))^3 * (t/sqrt(2))^2) / "
-                "((t/sqrt(2))^4 + (t/sqrt(2))^4)) / t")
-    r = _calc("limite", {"expr": cociente, "var": "t", "punto": "0"})
+    # Regla 11 (auditoría 2026-12-07): antes el test escribía a mano el
+    # cociente de diferencias. Ahora se pasa f, el punto y la dirección del
+    # enunciado; el motor detecta que ∇f·û no aplica (f no diferenciable) y usa
+    # la definición por límite él solo.
+    r = _calc("multivar", {"calculo": "direccional",
+                           "expr": "(x-1)^3*y^2/((x-1)^4+y^4)", "vars": ["x", "y"],
+                           "punto": {"x": 1, "y": 0},
+                           "direccion": ["1/sqrt(2)", "1/sqrt(2)"]})
     assert r.ok
     assert str(r.exacto) == "sqrt(2)/4"
 
 
 def test_upc_2023_06_12_problema_2_integral_cono_cilindro():
     """Problema 2: int_E x^2 dV en z^2 <= x^2+y^2 <= 4.
-    Resultado oficial: 64*pi / 5."""
-    # int_0^(2pi) cos^2 th dth * int_0^2 r^2 * (2r) * r dr = pi * 2 * [r^5 / 5]_0^2 = 64pi / 5
+    Resultado oficial: 64*pi / 5.
+
+    Regla 11 (auditoría 2026-12-07): antes el test pasaba ∫2πr⁴dr, ya reducido
+    a mano. Ahora la región se transcribe en cartesianas tal como la da el
+    enunciado. El motor **no** halla la forma exacta por ese camino: da un valor
+    solo numérico (sello `solo_numerico`) con error real ≈ 9e-7 relativo,
+    aunque declara ≈ 1.7e-9 (defecto abierto, MATHLAB-HUECOS-TEORICOS.md §8).
+    Tolerancia declarada: 1e-5 relativa, por ese error de cuadratura."""
+    oficial = 64.0 * math.pi / 5.0
     res = _calc("multiple", {
         "calculo": "iterada",
-        "expr": "2*pi * r^4",
-        "limites": [["r", 0, 2]],
+        "expr": "x^2",
+        "limites": [["z", "-sqrt(x^2+y^2)", "sqrt(x^2+y^2)"],
+                    ["y", "-sqrt(4-x^2)", "sqrt(4-x^2)"], ["x", -2, 2]],
     })
-    assert abs(res.aproximado - (64.0 * math.pi / 5.0)) < 1e-9
+    assert res.sello.verdict == "solo_numerico"
+    assert abs(res.aproximado - oficial) < 1e-5 * oficial
 
 
 def test_upc_2023_06_12_problema_3_stokes_conservativo():
@@ -313,7 +336,10 @@ def test_upc_2024_06_14_problema_1_inversa_tangente_criticos():
     f(x,y) = x^2*y + y^2*x + x^2*y^2/2 tiene puntos de silla en (0,0) y (-3,-3)."""
     res = _calc("multivar", {"calculo": "criticos", "expr": "x^2*y + y^2*x + (x^2*y^2)/2", "vars": ["x", "y"]})
     assert res.ok
-    assert "punto de silla" in res.exacto
+    # antes solo se buscaba «punto de silla» en el texto (auditoría 2026-12-07)
+    assert "(0, 0): punto de silla" in res.exacto
+    assert "(-3, -3): punto de silla" in res.exacto
+    assert res.exacto.count(":") == 2       # exactamente los dos críticos oficiales
 
 
 def test_upc_2024_06_14_problema_3_solenoidal_potencial_vectorial():

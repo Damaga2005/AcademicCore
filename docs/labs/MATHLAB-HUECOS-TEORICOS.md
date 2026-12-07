@@ -57,19 +57,19 @@ exige motivo en español y prohíbe el fallback silencioso); no hay `xfail` que 
 | EDO no lineales | `edo.py:1314-1317` | **Imposible en general** (no existe algoritmo de solución cerrada; la resolubilidad es indecidible); el rechazo es la respuesta correcta | Se añadió una familia exacta más: Lagrange/d'Alembert acotada `y = (2/3)·t·y′ + (λ/6)·(y′)²`, con hipótesis comprobada por derivación y solución verificada por sustitución. `λ=0`, coeficientes irracionales y otras formas siguen rechazados; la lista nunca será "completa" |
 | Integración, `integracion.py:323` | «sin primitiva de …» | **Imposible en general** en elementales (Liouville/Risch); factible por patrones | El caso Risch no elemental de `MATH_LAB.md:438` **ya está implementado** con la serie Ei (`integracion.py:1062-1128`, cableada en `:294-302`): el inventario estaba obsoleto |
 | Límites, Puiseux | `limite.py:768` | **Resuelto** | `_puiseux` cubre 0, ±∞, puntos finitos y laterales; el guardo de `:768` ya delega en la sustitución `x = p ± sᵈ` y devuelve una `_Serie` de orden fraccionario. Oráculo `decimal` a 60 cifras. Falla cerrado con raíces pares, exponentes no racionales o puntos no exactos |
-| Límites, `ln(ln(ln))` | `limite.py:1320` | **Decisión de alcance** | `ln(ln(x))` **sí funciona** (`:1314-1317`) y está testado; el inventario exageraba. Añadir una quinta escala `(ln ln ln)^t` tendría un radio de regresión alto en `_suma`, `_producto`, `_valor` y `_texto_termino`, con valor docente escaso |
+| Límites, `ln(ln(ln))` | `limite.py:1516` (`_no("ln(ln(ln)) no está implementado")`; línea medida el 2026-12-07) | **Decisión de alcance** | `ln(ln(x))` **sí funciona** y está testado; el inventario exageraba. Añadir una quinta escala `(ln ln ln)^t` tendría un radio de regresión alto en `_suma`, `_producto`, `_valor` y `_texto_termino`, con valor docente escaso |
 | Límites, superexponencial | `limite.py:1369`, `:1321` | **Parcialmente resuelto** | `_por_logaritmo` cubre el fondo, el `ln` de términos `sup` y ahora `f` con signo cambiante cuando `|f|→0` de forma decidible (se sigue el signo por separado). `ln` de una suma finita se resuelve factorsando el término dominante y probando que el resto es despreciable por comparación exacta de escalas. Falla cerrado con dominantes comparables o de signo no fijo, o cuando el término principal cancela con otro término externo; la escala sigue siendo de 4 dimensiones |
 | Γ exacta | `gamma.py:41` | **Imposible en el lenguaje actual** (ℚ + radicales + π + e + elementales) | Para `p/q`, `q≥3`, no hay forma cerrada conocida; Γ(1/3), Γ(1/4) se conjeturan trascendentes. Una constante simbólica Γ(p/q) con reflexión y multiplicación de Gauss sería un **cambio de lenguaje**, decisión de alcance, no una "forma cerrada" |
 | Distribuciones, δ·δ | `distribuciones.py:493` | **Indefinido por matemáticas** | En la teoría de Schwartz solo se define distribución × función suave. Adoptar Colombeau sería otra teoría; se mantiene el rechazo |
 | Distribuciones, convolución | `distribuciones.py:721` | **Resuelto para soporte compacto**, con límite permanente | `convolucion_distribuciones` aplica bilinealidad con δ⁽ⁿ⁾ e integración por tramos; verifica ∫(f∗g)=∫f·∫g, longitud de soporte y cuadratura. Trenes infinitos, `u∗u`, integrales divergentes o indecidibles y δ de orden > 4 siguen fallando cerrado |
 | Álgebra lineal, autovectores irracionales | `algebra.py:350` | **Resuelto para espectro cuadrático** | `diagonalizar` calcula `ker(A−λI)` sobre ℚ(√d) con `algebraico.Elem`, convierte a `mx.Root` y verifica `A·P = P·D` exactamente; 2×2, 3×3 mixto, repetidos y simétricos. Falla cerrado con espectro cúbico/cuártico, complejo o radicales anidados; sin fallback numérico |
-| Álgebra lineal, SVD exacta U,V | `algebra.py:745` | **Resuelto para espectro cuadrático** | `_svd_cuadratica` reutiliza las torres de `diagonalizar`: V por autoespacios, U = A·V·Σ⁻¹, Gram-Schmidt y normalización exactas. Verificado con `AᵀA·V = VΣ²`, `UᵀU=I`, `VᵀV=I` y `UΣVᵀ=A` (exacto más Decimal). Grado ≥3, complejo y raíces anidadas siguen fallando cerrado |
+| Álgebra lineal, SVD exacta U,V | `algebra.py:995` (`_svd_cuadratica`, medida el 2026-12-07) | **Resuelto para espectro cuadrático** | `_svd_cuadratica` reutiliza las torres de `diagonalizar`: V por autoespacios, U = A·V·Σ⁻¹, Gram-Schmidt y normalización exactas. Verificado con `AᵀA·V = VΣ²`, `UᵀU=I`, `VᵀV=I` y `UΣVᵀ=A` (exacto más Decimal). Grado ≥3, complejo y raíces anidadas siguen fallando cerrado |
 | `matrices_avanzadas.py:1201` | «descomposición espectral no disponible» | **No es un rechazo** | Es un invariante interno. El límite real es `:1348` (no diagonalizable sobre ℚ) y se reduce a la fila de autovectores |
 | Rango paramétrico | `espacios.py:722-723` | **Resuelto** | `rango_parametrico` interpola menores k×k, toma el rango genérico y calcula el lugar excepcional por gcd; cableado como `espacios`/`calculo: "rango_parametrico"`. Oráculo: Gauss exacto en puntos muestreados. Raíces irracionales o más de un parámetro fallan cerrado |
 | Operadores, cambio curvilíneo | `operadores.py:376-377` | **Resuelto en esta tanda** | Se compone por cartesianas con los mapas ya existentes; se conservan la invariancia de norma y `_comprueba_base`. Oráculo: ida y vuelta `a→de→a` e igualdad de norma |
 | Fases no π/2 en fasores | `fasores.py:326-332` | **Decisión de alcance** | Es un contrato de interfaz entre laboratorios con tests que lo fijan; relajarlo cambiaría la semántica de CIRCUITS_LAB, no es un fallo |
 | Guía en corte | `campos.py:447` | **Resuelto** | β = iα, campo ∝ e^{−αz}, H en cuadratura y ⟨Sz⟩ = 0. Verificación: dispersión β²+kc²=(ω/c)², residuo de Helmholtz y continuidad ω→ωc±. Rama propagante intacta; el caso exacto en corte usa una banda de tolerancia declarada |
-| Energía no confinada | `fisica.py:276` | **Resuelto como resultado declarado** | Sin órbita cerrada no hay período: se devuelve `tipo="escape"`, `periodo=None` con motivo, U∞ verificado y v∞ = √(2(E−U∞)/m) comprobada por conservación de energía. Falla cerrado si U∞ no existe o no converge (coseno, potencial no acotado); la rama confinada no cambia |
+| Energía no confinada | `fisica.py:303` (`_resultado_escape`, medida el 2026-12-07) | **Resuelto como resultado declarado** | Sin órbita cerrada no hay período: se devuelve `tipo="escape"`, `periodo=None` con motivo, U∞ verificado y v∞ = √(2(E−U∞)/m) comprobada por conservación de energía. Falla cerrado si U∞ no existe o no converge (coseno, potencial no acotado); la rama confinada no cambia |
 | Colas exponenciales en señales | `senales.py:576` | **Resuelto cuando la cola es integrable decidiblemente** | Se corrigió `_producto_txt` (factor muerto `0·(...)`), se integra la cola hasta t y se calcula `lim_{t→∞}` con el motor; el sello sube a `verificado` cuando todas las piezas son exactas. La cola indecidible sigue `solo_numerico` con aviso; la no integrable se rechaza |
 | Derivada direccional | `varias.py:506-536` | **Resuelto en esta tanda** | Se mantiene ∇f·û y, si falla, se usa la definición `(f(p+tû)−f(p))/t` con `C.calcular("limite")`. Caso oficial UPC √2/4 reproducible; el camino numérico sigue siendo solo verificación |
 
@@ -109,6 +109,33 @@ la línea equivocada. La contradicción con §17 se ha reconciliado en ese apart
 mantiene como decisión histórica y §17 se lee como implementación en alcance acotado,
 no como certificación general. Sigue fuera: variable compleja general (solo analítica),
 Laplace 3D, GCN, juegos de tablero y ejecución de MATLAB.
+
+## 8. Defectos de valor hallados en la auditoría del 2026-12-07
+
+No son huecos de syllabus sino **resultados falsos o sobreafirmados** de operaciones que sí
+existen. Se registran aquí para que no se pierdan (AGENTS.md, regla 8).
+
+**Corregidos (con regresión en `tests/test_mathlab_regresion_auditoria_2026_12.py`):**
+
+| Operación | Defecto | Corrección |
+|---|---|---|
+| `fasor` | ignoraba `expr` (3·cos(2t+π/4) → `1·cos(0)`), truncaba la amplitud con `int()` y tomaba un texto como fase | lee la senoide A·cos/sin(ωt+φ), rechaza claves desconocidas, argumentos no lineales y amplitudes no exactas |
+| `laurent`, `residuo`, `integral_contorno` | polo reconocido por la forma o por el **texto** del denominador: ∮1/(z−2) en \|z\|=3 daba 0, `laurent` dividía entre 0; sello «verificado» fijo | serie exacta en ℚ(i) para racionales, serie general truncada si no; orden del polo calculado; coeficientes contrastados por fórmula de Cauchy (trapecio, 256 puntos); contorno contrastado por cuadratura (2048 puntos); `discrepa` si no coincide |
+| `armonicos` | normalización redondeada a 4 decimales; fase de Condon-Shortley aplicada dos veces | normalización exacta √((2l+1)(l−\|m\|)!/(4π(l+\|m\|)!)); signo una vez; comprobación de la EDO de Legendre en 5 puntos y de la norma por Simpson |
+| `multivar` `direccional` | rechazaba direcciones con componentes irracionales (1/√2, 1/√2) | reduce direcciones proporcionales a un vector racional |
+| certificador `pulido` | no comparaba valores (una derivada falsa certificaba) | criterio 10 con `esperados.py` (123/131) |
+
+**Abiertos (no corregidos; fallan o sobreafirman hoy):**
+
+| Operación | Defecto | Evidencia |
+|---|---|---|
+| `multiple` `iterada` en cartesianas con raíces en los límites | sin forma exacta (64π/5 sale solo numérico) y la estimación de error es ≈ 500× optimista (declara ≈ 1.7e-9, real ≈ 9e-7 relativo) | `test_upc_2023_06_12_problema_2_integral_cono_cilindro` |
+| `multiple` con parámetros simbólicos | no integra (`variables sin integrar`): volumen del elipsoide (4/3)πabc no soportado | `test_seccio6_problema12_volum_elipsoide_no_suportat` |
+| `limite._laurent` (motor interno de series) | el último coeficiente pedido puede salir con relleno; `compleja` lo sortea pidiendo 3 términos más y truncando | latente: no hay caso público que lo muestre tras el parche |
+| `integral_contorno` | polos irracionales complejos o raíces de factores irreducibles de grado ≥3 → `UnsupportedError` (falla cerrado) | `test_contorno_falla_cerrado_sin_polos_exactos` |
+| `probabilidad` (Bayes) | etiqueta la evidencia «B» igual que la hipótesis B y escribe «P(B \| B)» | observado en la muestra; sin test |
+| `integrar` divergente | deja `exacto = None` y el paso de Fubini da un «porqué» falso | observado; sin test |
+| `bessel` | presenta una serie truncada como igualdad | observado; sin test |
 
 ## 7. Límites
 

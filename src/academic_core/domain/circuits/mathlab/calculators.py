@@ -4634,18 +4634,93 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
 # ---------------------------------------------------------------------------
 
 
+_FASOR_CLAVES = frozenset({"expr", "var", "forma", "amplitud", "fase", "frecuencia",
+                            "etiqueta"})
+
+
+def _fasor_dato(valor, nombre: str) -> mx.Expr:
+    """Un dato exacto del fasor: entero, texto exacto o expresión; un flotante
+    no exacto (2.5 sí es exacto como 5/2, 0.1 no) se rechaza en vez de truncarse."""
+    if isinstance(valor, bool) or valor is None:
+        raise C.error("BAD_INPUT", f"fasor: {nombre} no es un número")
+    if isinstance(valor, int):
+        return mx.Num(Fraction(valor))
+    if isinstance(valor, float):
+        q = Fraction(valor)
+        if q.denominator > 10 ** 6 or Fraction(repr(valor)) != q:
+            raise C.error("BAD_INPUT", f"fasor: {nombre} = {valor!r} no es exacto; "
+                          f"escríbelo como fracción o expresión (p. ej. «1/10»)")
+        return mx.Num(q)
+    if isinstance(valor, mx.Expr):
+        return valor
+    return mx.parse(str(valor))
+
+
+def _senoide_de_texto(texto: str, var: str) -> tuple[mx.Expr, mx.Expr, mx.Expr]:
+    """``A·cos(ωt + φ)`` o ``A·sen(ωt + φ)`` → (A, φ, ω), con ``sen = cos(· − π/2)``.
+
+    Solo se acepta un único término senoidal con argumento **lineal** en la
+    variable; cualquier otra forma se rechaza con motivo (no se adivina)."""
+    e = mx.parse(texto)
+    signo = 1
+    while isinstance(e, mx.Neg):
+        e, signo = e.arg, -signo
+    amp: mx.Expr = mx.Num(Fraction(1))
+    llamada = e
+    if isinstance(e, mx.Mul):
+        izq, der = e.left, e.right
+        if isinstance(der, mx.Call) and var not in mx.variables(izq):
+            amp, llamada = izq, der
+        elif isinstance(izq, mx.Call) and var not in mx.variables(der):
+            amp, llamada = der, izq
+    if not (isinstance(llamada, mx.Call) and llamada.name in ("cos", "sin", "sen")
+            and len(llamada.args) == 1):
+        raise UnsupportedError(
+            f"NO_RULE: «{texto}» no es una senoide A·cos(ωt + φ) o A·sen(ωt + φ) "
+            f"de un solo término")
+    if signo < 0:
+        amp = mx.Neg(amp)
+    arg = llamada.args[0]
+    phi = mx.substitute(arg, var, mx.Num(Fraction(0)))
+    omega = mx.Sub(mx.substitute(arg, var, mx.Num(Fraction(1))), phi)
+    # linealidad: arg(t) = ω·t + φ en tres puntos más (numérico, refuta)
+    for t in (2, 3, -1):
+        lado = mx.evaluate(mx.substitute(arg, var, mx.Num(Fraction(t))), {})
+        recta = mx.evaluate(mx.Add(mx.Mul(mx.Num(Fraction(t)), omega), phi), {})
+        if lado is None or recta is None or abs(complex(lado) - complex(recta)) > 1e-9:
+            raise UnsupportedError(
+                f"NO_RULE: el argumento de «{texto}» no es lineal en {var}: "
+                f"no es una senoide de frecuencia fija")
+    if llamada.name in ("sin", "sen"):
+        phi = mx.Sub(phi, mx.Div(mx.Const("pi"), mx.Num(Fraction(2))))
+    from academic_core.domain.circuits.mathlab import fasores as FA
+    return FA._normaliza(amp), FA._normaliza(phi), FA._normaliza(omega)
+
+
 def _fasor(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import fasores as FA
 
     entrada = peticion.entrada
-    if isinstance(entrada, dict):
-        forma = str(entrada.get("forma") or "senoidal")
+    if not isinstance(entrada, dict):
+        # un texto es la senoide entera («3*cos(2*t+pi/4)»); antes se tomaba
+        # como la fase y la amplitud quedaba en 1 sin decirlo
+        entrada = {"expr": entrada}
+    desconocidas = sorted(set(entrada) - _FASOR_CLAVES)
+    if desconocidas:
+        raise C.error("BAD_INPUT", f"fasor: clave(s) desconocida(s) {desconocidas}; "
+                      f"se aceptan {sorted(_FASOR_CLAVES)}")
+    forma = str(entrada.get("forma") or "senoidal")
+    etiqueta = str(entrada.get("etiqueta") or "")
+    if entrada.get("expr") is not None:
+        if any(k in entrada for k in ("amplitud", "fase", "frecuencia")):
+            raise C.error("BAD_INPUT", "fasor: da «expr» o amplitud/fase/frecuencia, "
+                          "no las dos cosas")
+        amplitud, fase, frecuencia = _senoide_de_texto(
+            str(entrada["expr"]), str(entrada.get("var") or "t"))
+    else:
         amplitud = entrada.get("amplitud", 1)
         fase = entrada.get("fase", 0)
         frecuencia = entrada.get("frecuencia")
-        etiqueta = str(entrada.get("etiqueta") or "")
-    else:
-        forma, amplitud, fase, frecuencia, etiqueta = "senoidal", 1, entrada, None, ""
     trace = Trace()
     _objetivo_declarado(trace, "fasores")
     trace.metodo(
@@ -4662,11 +4737,10 @@ def _fasor(peticion: C.Peticion) -> C.Resultado:
         ),
         before=f"{amplitud}·cos({fase}·t)",
     )
-    angulo = (mx.Num(Fraction(int(fase))) if isinstance(fase, int)
-              else mx.parse(str(fase)))
-    omega = (mx.Num(Fraction(int(frecuencia))) if isinstance(frecuencia, int)
-             else (mx.parse(str(frecuencia)) if frecuencia is not None else None))
-    fasor_ = FA.de_senoidal(int(amplitud), angulo, omega, etiqueta)
+    angulo = _fasor_dato(fase, "fase")
+    omega = _fasor_dato(frecuencia, "frecuencia") if frecuencia is not None else None
+    # antes `int(amplitud)`: 2.5 se truncaba a 2 sin aviso
+    fasor_ = FA.de_senoidal(_fasor_dato(amplitud, "amplitud"), angulo, omega, etiqueta)
 
     if forma == "senoidal":
         exacto, hipotesis = FA.a_senoidal(fasor_)
@@ -7143,7 +7217,7 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
 
     if calc_tipo in ("residuo", "compleja") and "polo" in e:
         polo = e.get("polo", "0")
-        orden = int(e.get("orden", 1))
+        orden = int(e["orden"]) if e.get("orden") is not None else None
         r = CP.residuo(expr, var=var, polo=polo, orden=orden, trace=trace)
         return _finalizar(peticion, trace, r.residuo, aproximado=r.residuo_num, sello=r.sello)
     elif calc_tipo in ("laurent", "serie_laurent"):
