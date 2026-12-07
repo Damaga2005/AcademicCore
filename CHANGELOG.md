@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: P.2145-0, los doce meses (A-03)
+
+- `itu_maps`: registrados enero, marzo, abril, junio, julio, septiembre, octubre y diciembre (Parts 02-13, 704
+  ficheros con huella); `load_p2145_monthly` admite 1-12.
+- **Sin caso oficial** para esos ocho meses: T anual = media mensual ponderada por días (≤ 8,3E-6), estacionalidad y
+  CCDF no creciente. Mutaciones de intercambio de meses 3/3.
+
 ## 2026-12-07 - AerospaceLab: ángulos de visión de P.1511-3 §3 (A-03)
 
 - Motor nuevo `satcom/look_angles.py` (`ae-look-angles/1`): ν, α y R entre dos puntos geodésicos (WGS 84).

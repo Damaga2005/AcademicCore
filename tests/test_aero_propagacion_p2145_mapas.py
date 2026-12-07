@@ -643,3 +643,60 @@ def test_ccdf_no_creciente_en_todos_los_mapas(maps, lat, lon):
                                  latitude_deg=_d(lat), longitude_deg=_d(lon), altitude_km=D(0))
                 for p, _ in ANNUAL_PROBABILITIES]
         assert all(a >= b for a, b in zip(vals, vals[1:])), q
+
+
+# --- los ocho meses sin caso oficial (enero, marzo, abril, junio, julio, septiembre, octubre, diciembre) ------
+
+DAYS = (31, D("28.25"), 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
+@pytest.fixture(scope="module")
+def all_months(maps):
+    from academic_core.infrastructure.itu_maps import ItuMapsUnavailable, load_p2145_monthly
+    download = os.environ.get("ACADEMIC_CORE_ITU_MAPS_DOWNLOAD") == "1"
+    try:
+        return {m: load_p2145_monthly(m, download=download) for m in range(1, 13)}
+    except ItuMapsUnavailable as exc:
+        pytest.skip(f"NO VERIFICADO: meses de P.2145-0 no disponibles ({exc})")
+
+
+def _mean_at(m, q, lat, lon):
+    f = m["fields"]
+    return surface_statistic(quantity=q, statistic="mean", grid=f[(q, "mean")], scale_height_grid=f[(q, "scale_height")],
+                             z_ground_grid=f["z_ground"], latitude_deg=_d(lat), longitude_deg=_d(lon), altitude_km=D(0))
+
+
+@pytest.mark.parametrize("lat, lon", [(51, 10), (-34, 151), (3, 102), (64, -22)])
+def test_temperatura_anual_es_la_media_ponderada_de_los_meses(maps, all_months, lat, lon):
+    """Sin caso oficial: T media anual ≈ Σ díasᵢ·T̄ᵢ/365,25 (medido ≤ 8,3E-6 relativo; tolerancia 2E-5).
+    Detecta, p. ej., febrero intercambiado con un mes de 31 días. Para ρ y V no vale (≈ 2E-3)."""
+    annual = _mean_at(maps[0], "T", lat, lon)
+    weighted = sum(_d(d) * _mean_at(all_months[m], "T", lat, lon) for d, m in zip(DAYS, range(1, 13))) / D("365.25")
+    assert abs(annual - weighted) / annual < D("2E-5")
+
+
+@pytest.mark.parametrize("lat, lon, warm, cold", [(51, 10, {7, 8}, {1, 2}), (64, -22, {7, 8}, {1, 2}),
+                                                  (-34, 151, {1, 2}, {7, 8})])
+def test_estacionalidad_de_la_temperatura(all_months, lat, lon, warm, cold):
+    """Sin caso oficial: el mes más cálido y el más frío caen en su estación (detecta meses cambiados)."""
+    t = {m: _mean_at(all_months[m], "T", lat, lon) for m in range(1, 13)}
+    assert max(t, key=t.get) in warm and min(t, key=t.get) in cold
+
+
+@pytest.mark.parametrize("month", [1, 3, 4, 6, 7, 9, 10, 12])
+def test_ccdf_no_creciente_meses_sin_caso_oficial(all_months, month):
+    m = all_months[month]
+    f = m["fields"]
+    for q in QUANTITIES:
+        vals = [surface_exceeded(quantity=q, probability_grids=m["exceeded"][q], probability_percent=D(p),
+                                 scale_height_grid=f[(q, "scale_height")], z_ground_grid=f["z_ground"],
+                                 latitude_deg=D(45), longitude_deg=D(7), altitude_km=D(0))
+                for p, _ in MONTHLY_PROBABILITIES]
+        assert all(a >= b for a, b in zip(vals, vals[1:])), q
+
+
+def test_mes_fuera_de_rango():
+    from academic_core.infrastructure.itu_maps import ItuMapsError, load_p2145_monthly
+    for m in (0, 13, "1"):
+        with pytest.raises(ItuMapsError):
+            load_p2145_monthly(m, download=False)
