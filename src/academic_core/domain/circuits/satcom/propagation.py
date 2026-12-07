@@ -597,3 +597,187 @@ def rain_xpd(*, percentage: object, frequency_ghz: object, elevation_deg: object
     xr = ctx.add(ctx.add(ctx.subtract(cf, ca), ctau), ctx.add(cth, cs))
     cice = ctx.divide(ctx.multiply(xr, ctx.add(_D("0.3"), ctx.multiply(_D("0.1"), ctx.log10(p)))), 2)
     return RainXpd(cf, v, ca, ctau, cth, cs, xr, cice, ctx.subtract(xr, cice))
+
+
+def xpd_frequency_polarization_scaling(*, xpd1_db: object, f1_ghz: object, tilt1_deg: object,
+                                       f2_ghz: object, tilt2_deg: object) -> Decimal:
+    """P.618-14 §4.3, ec. (79): XPD2 = XPD1 − 20·log[f2·√(1 − 0,484(1 + cos 4τ2)) /
+    (f1·√(1 − 0,484(1 + cos 4τ1)))], con 4 ≤ f1, f2 ≤ 30 GHz.
+
+    Sin caso oficial en el libro de validación de la UIT (no hay hoja de §4.3):
+    solo se verifican identidades y dominio.
+    """
+    x1 = _dec(xpd1_db, "XPD1")
+    f1 = _dec(f1_ghz, "f1")
+    f2 = _dec(f2_ghz, "f2")
+    t1 = _dec(tilt1_deg, "τ1")
+    t2 = _dec(tilt2_deg, "τ2")
+    for f in (f1, f2):
+        if not (4 <= f <= 30):
+            raise _fail(ControlStatus.UNSUPPORTED, "la ec. (79) vale para 4 ≤ f ≤ 30 GHz")
+    ctx = make_context()
+
+    def g(tau: Decimal) -> Decimal:
+        return ctx.sqrt(ctx.subtract(1, ctx.multiply(_D("0.484"), ctx.add(1, decimal_cos(_rad(ctx.multiply(4, tau)))))))
+
+    return ctx.subtract(x1, ctx.multiply(20, ctx.log10(ctx.divide(ctx.multiply(f2, g(t2)), ctx.multiply(f1, g(t1))))))
+
+
+# --- P.618-14 §2.4.2-2.4.3: centelleo/multitrayecto a θ < 5° ---------------------------------
+
+def _geoclimatic_kw(p_l: Decimal, c0: Decimal, lat: Decimal, ctx) -> Decimal:
+    """Ec. (50)-(53): K_w = pL^1,5 · 10^((C0 + C_Lat)/10)."""
+    a = ctx.abs(lat)
+    clat = _D(0) if a <= 53 else (ctx.add(-53, a) if a <= 60 else _D(7))
+    return ctx.multiply(ctx.power(p_l, _D("1.5")), ctx.power(10, ctx.divide(ctx.add(c0, clat), 10)))
+
+
+def _nu(lat: Decimal, ctx) -> Decimal:
+    """Ec. (55): ν = −1,8 − 5,6·log10(1,1 ± |cos 2ψ|^0,7); + si |ψ| ≤ 45°, − si > 45°."""
+    c = ctx.power(ctx.abs(decimal_cos(_rad(ctx.multiply(2, lat)))), _D("0.7"))
+    inner = ctx.add(_D("1.1"), c) if ctx.abs(lat) <= 45 else ctx.subtract(_D("1.1"), c)
+    return ctx.subtract(_D("-1.8"), ctx.multiply(_D("5.6"), ctx.log10(inner)))
+
+
+def _low_angle_inputs(latitude_deg, p_l_percent, c0, frequency_ghz, apparent_elevation_deg, percentage,
+                      cap_5deg: bool = True):
+    lat = _dec(latitude_deg, "latitud")
+    pl = _dec(p_l_percent, "pL")
+    c = _dec(c0, "C0")
+    f = _dec(frequency_ghz, "frecuencia")
+    th = _dec(apparent_elevation_deg, "ángulo aparente")
+    p = _dec(percentage, "porcentaje")
+    if not (-90 <= lat <= 90) or pl <= 0 or pl > 100:
+        raise _fail(ControlStatus.INVALID, "latitud en [−90°, 90°] y 0 < pL ≤ 100 %")
+    if not (70 <= c <= 82):
+        raise _fail(ControlStatus.INVALID, "C0 de la Tabla 3: entre 70 y 76 + 6 = 82")
+    if not (0 < p <= 50):
+        raise _fail(ControlStatus.UNSUPPORTED, "se exige 0 < p ≤ 50 %")
+    if f < 1 or f > 45:
+        raise _fail(ControlStatus.UNSUPPORTED, "§2.4.2-2.4.3: se espera validez de 1 a 45 GHz")
+    if th <= 0 or (cap_5deg and th > 5):
+        raise _fail(ControlStatus.UNSUPPORTED, "§2.4.2 es para ángulos aparentes en (0°, 5°]")
+    return lat, pl, c, f, th, p
+
+
+@dataclass(frozen=True)
+class DeepScintillation:
+    """§2.4.2: profundidad de desvanecimiento ≥ 25 dB a θ < 5°."""
+
+    apparent_elevation_mrad: Decimal
+    nu: Decimal
+    kw: Decimal
+    fade_depth_db: Decimal
+    worst_month: bool
+
+
+def scintillation_deep_fade(*, latitude_deg: object, p_l_percent: object, c0: object, frequency_ghz: object,
+                            apparent_elevation_deg: object, percentage: object,
+                            worst_month: bool = False) -> DeepScintillation:
+    """Ecs. (50)-(56). ``apparent_elevation_deg`` es el ángulo aparente (paso 1,
+    P.834 §4: dato, no se calcula); pL (P.453) y C0 (Tabla 3, tipo de trayecto)
+    son datos. Año medio (ec. 54) o mes peor (ec. 56). Si A(p) < 25 dB el método
+    no aplica (texto: válidas para A ≥ 25 dB): UNSUPPORTED.
+    """
+    lat, pl, c, f, th, p = _low_angle_inputs(latitude_deg, p_l_percent, c0, frequency_ghz,
+                                             apparent_elevation_deg, percentage)
+    ctx = make_context()
+    mrad = ctx.multiply(_rad(th), 1000)
+    kw = _geoclimatic_kw(pl, c, lat, ctx)
+    nu = _nu(lat, ctx)
+    base = ctx.add(ctx.multiply(10, ctx.log10(kw)), ctx.multiply(9, ctx.log10(f)))
+    if worst_month:
+        a = ctx.subtract(ctx.subtract(base, ctx.multiply(55, ctx.log10(ctx.add(1, mrad)))),
+                         ctx.multiply(10, ctx.log10(p)))
+    else:
+        a = ctx.subtract(ctx.subtract(ctx.subtract(base, nu), ctx.multiply(_D("59.5"), ctx.log10(ctx.add(1, mrad)))),
+                         ctx.multiply(10, ctx.log10(p)))
+    if a < 25:
+        raise _fail(ControlStatus.UNSUPPORTED, "A(p) < 25 dB: fuera del dominio de §2.4.2 (usar §2.4.3)")
+    return DeepScintillation(mrad, nu, kw, a, worst_month)
+
+
+@dataclass(frozen=True)
+class ShallowScintillation:
+    """§2.4.3: interpolación cúbica-exponencial entre (θ1, A1, A1') y (θ2, A2, A2')."""
+
+    theta1_mrad: Decimal
+    a1_prime: Decimal
+    g_prime: Decimal       # numerador de la ec. (61)
+    g: Decimal             # denominador de la ec. (61)
+    dx_dtheta: Decimal     # ec. (62), tal como está escrita (f en GHz)
+    a2_prime: Decimal
+    alpha: Decimal
+    beta: Decimal
+    gamma: Decimal
+    apparent_elevation_mrad: Decimal
+    fade_depth_db: Decimal
+
+
+def scintillation_shallow_fade(*, latitude_deg: object, p_l_percent: object, c0: object, frequency_ghz: object,
+                               apparent_elevation_deg: object, percentage: object, antenna_diameter_m: object,
+                               antenna_efficiency: object, a2_db: object, theta2_mrad: object,
+                               worst_month: bool = False) -> ShallowScintillation:
+    """Ecs. (57)-(64). ``a2_db`` (A_s(p) de §2.4.1 a 5° en espacio libre, que exige
+    Nwet de los mapas de P.453) y ``theta2_mrad`` (ángulo aparente de 5° por
+    P.834 ec. 12, que exige la altitud) son DATOS: el motor no los calcula, así
+    que un caso que los transcriba es parcial. Dominio: θ1 ≤ θ ≤ θ2, 0 < p ≤ 50 %.
+    """
+    # el ángulo aparente puede superar 5° (θ2 lo es de 5° en espacio libre): el tope es θ2
+    lat, pl, c, f, th, p = _low_angle_inputs(latitude_deg, p_l_percent, c0, frequency_ghz,
+                                             apparent_elevation_deg, percentage, cap_5deg=False)
+    d = _dec(antenna_diameter_m, "diámetro")
+    eta = _dec(antenna_efficiency, "eficiencia")
+    a2 = _dec(a2_db, "A2")
+    th2 = _dec(theta2_mrad, "θ2")
+    if d <= 0 or eta <= 0 or eta > 1 or a2 <= 0 or th2 <= 0:
+        raise _fail(ControlStatus.INVALID, "D > 0, 0 < η ≤ 1, A2 > 0 y θ2 > 0")
+    ctx = make_context()
+    a1 = _D(25)
+    kw = _geoclimatic_kw(pl, c, lat, ctx)
+    fp = ctx.power(f, _D("0.9"))
+    den = ctx.multiply(p, ctx.power(10, ctx.divide(a1, 10)))
+    log_e = ctx.log10(ctx.exp(1))
+    if worst_month:
+        th1 = ctx.subtract(ctx.power(ctx.divide(ctx.multiply(kw, fp), den), ctx.divide(1, _D("5.5"))), 1)
+        a1p = -ctx.divide(ctx.multiply(55, log_e), ctx.add(1, th1))
+    else:
+        nu = _nu(lat, ctx)
+        num = ctx.multiply(ctx.multiply(kw, ctx.power(10, -ctx.divide(nu, 10))), fp)
+        th1 = ctx.subtract(ctx.power(ctx.divide(num, den), ctx.divide(1, _D("5.95"))), 1)
+        a1p = -ctx.divide(ctx.multiply(_D("59.5"), log_e), ctx.add(1, th1))
+    # A2' a θ = 5° en espacio libre (ecs. 60-63) con x, Deff y hL de §2.4.1
+    s5 = decimal_sin(_rad(_D(5)))
+    c5 = decimal_cos(_rad(_D(5)))
+    root = ctx.sqrt(ctx.add(ctx.multiply(s5, s5), _D("2.35E-4")))
+    lpath = ctx.divide(ctx.multiply(2, TURBULENT_LAYER_M), ctx.add(root, s5))
+    deff2 = ctx.multiply(eta, ctx.multiply(d, d))
+    x = ctx.multiply(ctx.multiply(_D("1.22"), deff2), ctx.divide(f, lpath))
+    zeta = ctx.multiply(ctx.divide(11, 6), decimal_atan(ctx.divide(1, x)))
+    sz = decimal_sin(zeta)
+    cz = decimal_cos(zeta)
+    x2 = ctx.add(ctx.multiply(x, x), 1)
+    x16 = ctx.power(x, ctx.divide(1, 6))
+    x2_1112 = ctx.power(x2, ctx.divide(11, 12))
+    g_num = ctx.add(ctx.multiply(1770, x2),
+                    ctx.multiply(ctx.multiply(ctx.multiply(2123, x16), x2_1112), ctx.subtract(cz, ctx.multiply(x, sz))))
+    g_den = ctx.multiply(ctx.multiply(ctx.multiply(12, x16), x2),
+                         ctx.subtract(ctx.multiply(354, ctx.power(x, ctx.divide(5, 6))),
+                                      ctx.multiply(ctx.multiply(193, x2_1112), sz)))
+    dxdt = ctx.multiply(ctx.divide(ctx.multiply(ctx.multiply(_D("1.22"), deff2), f), ctx.multiply(2, TURBULENT_LAYER_M)),
+                        ctx.multiply(ctx.add(ctx.divide(s5, root), 1), c5))
+    a2p = ctx.divide(ctx.multiply(a2, ctx.subtract(ctx.multiply(ctx.divide(g_num, g_den), dxdt),
+                                                   ctx.divide(_D("1.2"), ctx.divide(s5, c5)))), 1000)
+    mrad = ctx.multiply(_rad(th), 1000)
+    if not (th1 <= mrad <= th2):
+        raise _fail(ControlStatus.UNSUPPORTED, "§2.4.3 solo interpola para θ1 ≤ θ ≤ θ2")
+    delta = ctx.subtract(th2, th1)
+    alpha = ctx.divide(a1p, a1)
+    beta = ctx.divide(ctx.subtract(ctx.ln(ctx.divide(a2, a1)), ctx.multiply(alpha, delta)), ctx.multiply(delta, delta))
+    gamma = ctx.divide(ctx.subtract(a2p, ctx.multiply(a2, ctx.add(alpha, ctx.multiply(ctx.multiply(2, beta), delta)))),
+                       ctx.multiply(a2, ctx.multiply(delta, delta)))
+    u = ctx.subtract(mrad, th1)
+    expo = ctx.add(ctx.add(ctx.multiply(alpha, u), ctx.multiply(beta, ctx.multiply(u, u))),
+                   ctx.multiply(gamma, ctx.multiply(ctx.multiply(u, u), ctx.subtract(mrad, th2))))
+    return ShallowScintillation(th1, a1p, g_num, g_den, dxdt, a2p, alpha, beta, gamma, mrad,
+                                ctx.multiply(a1, ctx.exp(expo)))

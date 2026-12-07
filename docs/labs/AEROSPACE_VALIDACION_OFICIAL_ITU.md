@@ -54,6 +54,11 @@
 | P.676-13 «A_Gas_A1_2.2.1a/b» (capas: atenuación y curvatura; 3 ejemplos) | 3 × 2 | 6 | 0 | 0 | 0 | A 1E-11, curvatura 1E-9 relativos (cancelación; ver test) |
 | P.676-13 «A_Gas_A1_2.2.1a», muestra de capas (P, T, ρ, p seco, e, n, γo, γw) | 26 × 8 | 208 | 0 | 0 | 0 | 1E-12 relativo; n 1E-15 absoluto |
 | P.618-14 «XPD» (§4.1: XPDrain, Cice, XPD(p); filas únicas con θ ≤ 60°) | 56 | 56 | 0 | 0 | 0 | 1E-12 relativo; Cice 1E-12 dB absoluto |
+| P.618-14 «Freq Scaling» (§2.2.1.3.1: μ1, σ1, μ2, σ2, ξ, σ2/1, 12 Q⁻¹, ejemplo 1; Pᵢ, Aᵢ y P_rain de la hoja como datos) | 19 | 19 | 0 | 0 | 0 | 1E-12 relativo (ejemplo 1E-11) |
+| P.618-14 «Freq Scaling», tabla 1 P(A2 > a2 \| A1 = a1) | 400 | 400 | 0 | 0 | 0 | 1E-11 relativo (colas hasta ~1E-29) |
+| P.618-14 «Freq Scaling», tabla 2 a2 para un riesgo P | 400 | 400 | 0 | 0 | 0 | 1E-12 relativo |
+| P.618-14 «A_scint_Deep» (§2.4.2: θ mrad, ν, Kw, A(p); θ aparente, pL y C0 de la hoja como datos) | 54 × 4 | 216 | 0 | 0 | 0 | 1E-12 relativo |
+| P.618-14 «A_Scint_Shallow» (§2.4.3) — **PARCIAL, no cuenta como resuelto**: A2 y θ2 transcritos | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
 
@@ -71,7 +76,19 @@ Las filas del libro repiten casos (la hoja de P.618 tiene 106 filas para 64 caso
 ## Mutaciones
 
 Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espectral un 0,1 % (oxígeno de
-60,306 GHz, vapor de 22,235 GHz, pseudolínea de 1780 GHz) hace fallar casos oficiales (6 tests).
+60,306 GHz, vapor de 22,235 GHz, pseudolínea de 1780 GHz) hace fallar casos oficiales (6 tests). Escalado en frecuencia (`satcom/rain_scaling.py`): 5/5 mutaciones
+detectadas (σ2/1 sin ξ, exponente 0,57 → 0,75, μ2/1 sin √(1−ξ²), pendiente invertida, Pᵢ/100 en vez de
+Pᵢ/P_rain). §2.2.1.3.2 (ecs. 24-26) implementado sin caso oficial: solo identidades, límite y dominio.
+Escalado de la XPD (P.618-14 §4.3, ec. 79, `xpd_frequency_polarization_scaling`): implementado sin caso
+oficial (no hay hoja); identidad, transitividad, inversa, periodo de 90° y segunda transcripción en float
+(`tests/test_aero_propagacion_xpd_escalado.py`).
+Centelleo a θ < 5° (`scintillation_deep_fade`, `scintillation_shallow_fade`): el profundo (§2.4.2) lo resuelve el
+motor con el ángulo aparente, pL y C0 como datos (C0 está en la columna intermedia de la hoja porque las entradas
+no dicen el tipo de trayecto: supuesto declarado). El poco profundo (§2.4.3) es **parcial**: A2 (§2.4.1 a 5°,
+exige Nwet de mapas P.453) y θ2 (P.834 ec. 12, exige la altitud) se transcriben de la hoja; el motor no calcula
+P.834. En A1' la hoja usa e = 2,7182818284 (10 decimales): diferencia 2,2E-11, registrada. Mutaciones 6/6
+(una sobrevivía —umbral de signo de ν en 45°— porque la hoja no tiene latitudes entre 45° y 50°; se añadió un
+test en float que la mata).
 
 ## Lo que no se ha validado
 

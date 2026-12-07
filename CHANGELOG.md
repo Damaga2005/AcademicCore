@@ -45,11 +45,23 @@
   oficial**: segunda transcripción en float (≤ 1E-12), P10/P72 contra `itur` 0.4.0 (terceros, solo sus
   constantes; la de P72 de baja latitud difiere 2,6E-6, parece truncada), saltos de T en los límites de tramo
   fijados como los da el texto, orden por ρ0 a 22,235 GHz. Supuesto: tramos de T cerrados por abajo.
-  `tests/test_aero_propagacion_atmosferas.py` 0 passed.
+  `tests/test_aero_propagacion_atmosferas.py` 33 passed.
+- Escalado en frecuencia de la lluvia (P.618-14 §2.2.1.3), motor nuevo `satcom/rain_scaling.py`
+  (`ae-rain-scaling/1`): ajuste log-normal por mínimos cuadrados, ξ, μ2/1, σ2/1, ecs. (22)-(23). Contra la hoja
+  «Freq Scaling»: 19 parámetros/intermedios + 400 + 400 valores, todos dentro de tolerancia (≤ 5,2E-13
+  medido). Las distribuciones Aᵢ y P_rain se transcriben como datos (la hoja no da la altura de lluvia).
+  §2.2.1.3.2 (ecs. 24-26) sin caso oficial. Mutaciones 5/5. `tests/test_aero_propagacion_escalado_frecuencia.py`.
+- Escalado de la XPD en frecuencia y polarización (P.618-14 §4.3, ec. 79) en `propagation.py`. **Sin caso
+  oficial**: identidad, transitividad 1→2→3 = 1→3 (≤ 1E-40), inversa, periodo 90° y float a 1E-12.
+  `tests/test_aero_propagacion_xpd_escalado.py`.
+- Centelleo/multitrayecto a θ < 5° (P.618-14 §2.4.2-2.4.3) en `propagation.py`. Profundo: 54/54 filas de
+  «A_scint_Deep» (θ mrad, ν, Kw, A) a ≤ 4,4E-15, con θ aparente, pL y C0 como datos. Poco profundo: 54 filas de
+  «A_Scint_Shallow» coinciden (A(p) ≤ 1,3E-11) pero son **parciales** (A2 y θ2 transcritos; sin P.834 ni mapas).
+  La hoja usa e con 10 decimales en A1' (2,2E-11). Mutaciones 6/6. `tests/test_aero_propagacion_centelleo_bajo.py`.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
-  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 714 passed.
+  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 928 passed.
   CI de GitHub sin arrancar (facturación).
 
 ## 2026-12-07 - Suite completa del repositorio (local, por fichero)
