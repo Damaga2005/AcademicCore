@@ -33,12 +33,17 @@
 - Gases por capas con refracción (P.676-13 Anexo 1 §2.2.1, §2.2.4-2.2.5), motor nuevo `satcom/gas_layers.py`
   (`ae-gas-layers/1`) con P.835-6 media anual global y n de P.453: los 3 ejemplos oficiales (0-100 km; 1,3-8 km;
   1,3-100 km) coinciden en atenuación (≤ 1,9E-12) y curvatura (≤ 3,2E-10); 26 capas muestreadas, perfil y γ a
-  ≤ 1,3E-13. P.835-6 tiene un salto de 0,079 K en 86 km (lo fija un test). Ángulos negativos: no implementados.
-  `tests/test_aero_propagacion_gases_capas.py` 37 passed.
+  ≤ 1,3E-13. P.835-6 tiene un salto de 0,079 K en 86 km (lo fija un test).   `tests/test_aero_propagacion_gases_capas.py` 37 passed.
+- Ángulos aparentes negativos (P.676-13 Anexo 1 §2.2.2: altura rasante por bisección de la ec. 20, trayectos 1 y
+  2 a 0°) y reciprocidad Espacio-Tierra (§2.2.3, ecs. 21a-21b) en `gas_layers.py`. **Sin caso oficial** (la hoja
+  UIT no los trae): verificado solo con el invariante de Snell (≤ 1E-25), la integral numérica de la ec. (11)
+  con scipy (diferencias 1,8 % y 1,1 %, tolerancia 3 %; solo independiente en la geometría, mismo perfil y γ),
+  el límite φ → 0⁻, la monotonía y la ida y vuelta de (21a)-(21b). `tests/test_aero_propagacion_gases_negativo.py`
+  32 passed.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
-  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 649 passed.
+  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 681 passed.
   CI de GitHub sin arrancar (facturación).
 
 ## 2026-12-07 - Suite completa del repositorio (local, por fichero)

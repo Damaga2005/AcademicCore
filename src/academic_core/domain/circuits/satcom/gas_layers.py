@@ -9,8 +9,11 @@ ec. 22) y §2.2.5 (exceso de camino, ec. 23), con:
   3,75·10⁵·e/T²);
 - γ de cada capa con ``gases.gas_specific_attenuation`` (Anexo 1 §1).
 
-Solo ángulos aparentes ≥ 0 (§2.2.1); el caso negativo (§2.2.2, altura
-rasante) no está implementado. Las otras cinco atmósferas de P.835 tampoco.
+También §2.2.2 (ángulos aparentes negativos desde una estación elevada: altura
+rasante por la ec. 20 y suma de los trayectos 1 y 2 a 0°) y §2.2.3
+(reciprocidad Espacio-Tierra, ecs. 21a-21b). Para §2.2.2-2.2.3 la hoja de
+validación ITU no trae ejemplos: se verifican con oráculos independientes, no
+contra soluciones oficiales. Las otras cinco atmósferas de P.835 no están.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
-from academic_core.domain.circuits.math.trig import decimal_asin
+from academic_core.domain.circuits.math.trig import decimal_acos, decimal_asin
 from academic_core.domain.circuits.satcom.gases import gas_specific_attenuation
 
 ENGINE_VERSION = "ae-gas-layers/1"
@@ -203,3 +206,117 @@ def slant_gas_attenuation_layers(*, frequency_ghz: object, apparent_elevation_de
         total = ctx.add(total, ctx.multiply(a, g))
         excess = ctx.add(excess, ctx.multiply(a, ctx.subtract(n, 1)))
     return LayeredSlantGas(len(rows), total, bending, excess, i_lo, i_hi_excl - 1)
+
+
+def _n_at(h: Decimal) -> Decimal:
+    atm = mean_annual_global(h)
+    return refractive_index(atm.dry_pressure_hpa, atm.vapour_pressure_hpa, atm.temperature_k)
+
+
+def grazing_height_km(*, station_height_km: object, apparent_elevation_deg: object) -> Decimal:
+    """Altura rasante h_G de la ec. (20): n(h_G)(R_E+h_G) = n(h1)(R_E+h1)·sen β1.
+
+    β1 = 90° − φ, con φ < 0. Se resuelve por bisección en [0, h1]: con las
+    atmósferas de P.835 n(h)(R_E+h) crece con h (no hay conductos, §2.2.1), lo
+    que se comprueba en los extremos. Si el invariante es menor que n(0)·R_E,
+    el rayo corta la Tierra antes de rasar: UNSUPPORTED.
+    """
+    h1 = _dec(station_height_km, "altura de la estación")
+    phi = _dec(apparent_elevation_deg, "ángulo aparente")
+    if not (-90 < phi < 0):
+        raise _fail(ControlStatus.INVALID, "§2.2.2 exige un ángulo aparente en (−90°, 0°)")
+    if not (0 < h1 <= TOP_KM):
+        raise _fail(ControlStatus.INVALID, "§2.2.2 exige una estación elevada: 0 < h1 ≤ 100 km")
+    ctx = make_context()
+    pi = decimal_pi()
+    k = ctx.multiply(ctx.multiply(_n_at(h1), ctx.add(EARTH_RADIUS_KM, h1)),
+                     decimal_cos(ctx.divide(ctx.multiply(phi, pi), 180)))
+
+    def g(h: Decimal) -> Decimal:
+        return ctx.subtract(ctx.multiply(_n_at(h), ctx.add(EARTH_RADIUS_KM, h)), k)
+
+    lo, hi = _D(0), h1
+    if g(lo) > 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "el rayo corta la superficie terrestre antes de rasar")
+    if g(hi) < 0:
+        raise _fail(ControlStatus.NUMERIC_ERROR, "invariante de Snell no acotado en [0, h1]")
+    tol = _D("1E-30")
+    for _ in range(200):
+        if ctx.subtract(hi, lo) <= tol:
+            break
+        mid = ctx.divide(ctx.add(lo, hi), 2)
+        if g(mid) > 0:
+            hi = mid
+        else:
+            lo = mid
+    else:
+        raise _fail(ControlStatus.MAX_ITERATIONS, "bisección de la altura rasante sin converger")
+    return ctx.divide(ctx.add(lo, hi), 2)
+
+
+@dataclass(frozen=True)
+class NegativeSlantGas:
+    """§2.2.2: trayecto 1 (h_G→h1 a 0°) + trayecto 2 (h_G→100 km a 0°)."""
+
+    grazing_height_km: Decimal
+    path1: LayeredSlantGas
+    path2: LayeredSlantGas
+    attenuation_db: Decimal
+    path1_reduced_accuracy: bool   # i_upper − i_lower < 50 en el trayecto 1 (aviso de la ec. 16)
+
+
+def slant_gas_attenuation_negative(*, frequency_ghz: object, station_height_km: object,
+                                   apparent_elevation_deg: object) -> NegativeSlantGas:
+    """A_gas para ángulo aparente negativo desde una estación a h1 (§2.2.2)."""
+    h1 = _dec(station_height_km, "altura de la estación")
+    hg = grazing_height_km(station_height_km=h1, apparent_elevation_deg=apparent_elevation_deg)
+    if not hg < h1:
+        raise _fail(ControlStatus.NUMERIC_ERROR, "altura rasante no inferior a la de la estación")
+    p1 = slant_gas_attenuation_layers(frequency_ghz=frequency_ghz, apparent_elevation_deg=0,
+                                      lower_height_km=hg, upper_height_km=h1)
+    p2 = slant_gas_attenuation_layers(frequency_ghz=frequency_ghz, apparent_elevation_deg=0,
+                                      lower_height_km=hg, upper_height_km=TOP_KM)
+    ctx = make_context()
+    return NegativeSlantGas(hg, p1, p2, ctx.add(p1.attenuation_db, p2.attenuation_db),
+                            p1.last_layer + 1 - p1.first_layer < 50)
+
+
+def _station_n(h: Decimal) -> Decimal:
+    return _D(1) if h > TOP_KM else _n_at(h)
+
+
+def space_station_elevation_deg(*, earth_height_km: object, earth_elevation_deg: object,
+                                space_height_km: object) -> Decimal:
+    """Ec. (21a): φ_s = −acos(r_e n_e /(r_s n_s) · cos φ_e); n_s = 1 si h_s > 100 km."""
+    he = _dec(earth_height_km, "altura de la estación terrena")
+    phe = _dec(earth_elevation_deg, "ángulo aparente en tierra")
+    hs = _dec(space_height_km, "altura de la estación espacial")
+    if not (0 <= he <= TOP_KM and hs > he and -90 <= phe <= 90):
+        raise _fail(ControlStatus.INVALID, "se exige 0 ≤ h_e ≤ 100 km, h_s > h_e y |φ_e| ≤ 90°")
+    ctx = make_context()
+    pi = decimal_pi()
+    x = ctx.divide(ctx.multiply(ctx.multiply(ctx.add(EARTH_RADIUS_KM, he), _n_at(he)),
+                                decimal_cos(ctx.divide(ctx.multiply(phe, pi), 180))),
+                   ctx.multiply(ctx.add(EARTH_RADIUS_KM, hs), _station_n(hs)))
+    if x > 1:
+        raise _fail(ControlStatus.UNSUPPORTED, "argumento del arcocoseno > 1 (rayo con conducto)")
+    return -ctx.divide(ctx.multiply(decimal_acos(x, ctx), 180), pi)
+
+
+def earth_station_elevation_deg(*, earth_height_km: object, space_height_km: object,
+                                space_elevation_deg: object) -> Decimal:
+    """Ec. (21b): φ_e = acos(r_s n_s /(r_e n_e) · cos φ_s); si el argumento > 1 el
+    trayecto Espacio-Tierra no intercepta la Tierra (UNSUPPORTED)."""
+    he = _dec(earth_height_km, "altura de la estación terrena")
+    hs = _dec(space_height_km, "altura de la estación espacial")
+    phs = _dec(space_elevation_deg, "ángulo aparente en el espacio")
+    if not (0 <= he <= TOP_KM and hs > he and -90 <= phs < 0):
+        raise _fail(ControlStatus.INVALID, "se exige 0 ≤ h_e ≤ 100 km, h_s > h_e y φ_s en [−90°, 0°)")
+    ctx = make_context()
+    pi = decimal_pi()
+    x = ctx.divide(ctx.multiply(ctx.multiply(ctx.add(EARTH_RADIUS_KM, hs), _station_n(hs)),
+                                decimal_cos(ctx.divide(ctx.multiply(phs, pi), 180))),
+                   ctx.multiply(ctx.add(EARTH_RADIUS_KM, he), _n_at(he)))
+    if x > 1:
+        raise _fail(ControlStatus.UNSUPPORTED, "el trayecto Espacio-Tierra no intercepta la Tierra")
+    return ctx.divide(ctx.multiply(decimal_acos(x, ctx), 180), pi)

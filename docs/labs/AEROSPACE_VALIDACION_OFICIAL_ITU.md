@@ -78,8 +78,11 @@ Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espect
 - Mapas P.837/P.839/P.1511 (no implementados).
 - Gases en trayecto oblicuo: hecho el método instantáneo del Anexo 2 (§1.1 y método 1 de §2.1). También hecho el método por capas
   con refracción (Anexo 1 §2.2.1, §2.2.4-2.2.5, `satcom/gas_layers.py`) con la atmósfera media anual global de
-  P.835-6; sin hacer: ángulos aparentes negativos (§2.2.2), las otras cinco atmósferas de P.835 y el exceso de
-  camino (ec. 23, calculado pero sin caso oficial). Sin hacer tampoco: el método 2 de vapor (§2.2,
+  P.835-6. Ángulos aparentes negativos (§2.2.2, altura rasante) y reciprocidad Espacio-Tierra (§2.2.3,
+  ecs. 21a-21b) implementados pero **no validados**: la hoja de la UIT no trae ejemplos de esos apartados.
+  Solo verificados bajo supuestos (`tests/test_aero_propagacion_gases_negativo.py`: invariante de Snell,
+  integral numérica de la ec. 11 a ≤ 3 % —medido 1,8 % y 1,1 %—, límite φ → 0⁻, monotonía, ida y vuelta).
+  Sin hacer: las otras cinco atmósferas de P.835. Exceso de camino (ec. 23): calculado pero sin caso oficial. Sin hacer tampoco: el método 2 de vapor (§2.2,
   instantáneo con V medido), implementado con la misma fórmula que §2.3 pero sin caso oficial propio. El
   estadístico (§1.2 + §2.3) y el Weibull (§2.4) sí están validados y la conversión de humedad
   relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.
