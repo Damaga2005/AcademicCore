@@ -1134,13 +1134,17 @@ def fraccion_eclipse(*, altitude: str, beta: str, body_radius: str, mu: str) -> 
 
 def ventanas_visibilidad(*, mu: str, r: list, v: list, jd_ut: str, latitude: str, longitude: str,
                          height: str, equatorial_radius: str, duration: str, step: str,
-                         min_elevation: str, flattening: str = "0") -> GR.Visibility:
+                         min_elevation: str, flattening: str = "0", j2: str | None = None) -> GR.Visibility:
+    """Ventanas de visibilidad; con ``j2`` propaga con J2 secular (radio = radio ecuatorial)."""
     site = _site(latitude, longitude, height, equatorial_radius, flattening)
+    extra = {} if j2 is None else dict(
+        body_radius_m=S.parse_positive(equatorial_radius, "length", label="radio ecuatorial"),
+        j2=_number(j2, "J2"))
     res = GR.visibility_windows(_vector(r, "length", "r"), _vector(v, "speed", "v"),
                                 _number(jd_ut, "fecha juliana UT"), site,
                                 S.parse_positive(duration, "time", label="duración"),
                                 S.parse_positive(step, "time", label="paso"),
                                 S.parse(min_elevation, "angle", label="máscara"),
-                                S.parse_positive(mu, "mu", label="mu"))
+                                S.parse_positive(mu, "mu", label="mu"), **extra)
     require_verified(res.checks, "ventanas de visibilidad")
     return res

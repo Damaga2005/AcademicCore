@@ -324,3 +324,161 @@ def test_statement_entries_and_fail_closed(monkeypatch):
         with pytest.raises(ControlError) as exc:
             call()
         assert exc.value.status is ControlStatus.INCONSISTENT
+
+
+# -- J2 secular (séptimo corte) -----------------------------------------------------------------
+
+J2_EARTH = D("0.00108263")
+
+
+def _kepler_float(m, e):
+    ea = m
+    for _ in range(60):
+        ea -= (ea - e * math.sin(ea) - m) / (1 - e * math.cos(ea))
+    return ea
+
+
+def test_j2_secular_against_float_element_propagation():
+    """Oráculo con otra formulación: elementos clásicos en float con Ω, ω y M lineales en t,
+    Kepler por Newton y rotación 3-1-3; el motor gira el vector de dos cuerpos."""
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    a, e, inc, raan, argp, nu0 = 7200000.0, 0.05, math.radians(63.0), 0.4, 1.1, 0.3
+    sv = SV.state_from_elements(MU, D(repr(e)), D(repr(inc)), D(repr(raan)), D(repr(argp)), D(repr(nu0)),
+                                a_m=D(repr(a)))
+    mu, re, j2 = float(MU), float(A_WGS), float(J2_EARTH)
+    n = math.sqrt(mu / a ** 3)
+    p = a * (1 - e * e)
+    k = n * j2 * (re / p) ** 2
+    ci = math.cos(inc)
+    e0 = 2 * math.atan(math.sqrt((1 - e) / (1 + e)) * math.tan(nu0 / 2))
+    m0 = e0 - e * math.sin(e0)
+    for t in (600.0, 7200.0, 86400.0, 172800.0):
+        om = raan - 1.5 * k * ci * t
+        w = argp + 0.75 * k * (5 * ci * ci - 1) * t
+        m = m0 + (n + 0.75 * k * math.sqrt(1 - e * e) * (3 * ci * ci - 1)) * t
+        ea = _kepler_float(m, e)
+        nu = 2 * math.atan2(math.sqrt(1 + e) * math.sin(ea / 2), math.sqrt(1 - e) * math.cos(ea / 2))
+        r = a * (1 - e * math.cos(ea))
+        u = w + nu
+        x = r * (math.cos(om) * math.cos(u) - math.sin(om) * math.sin(u) * ci)
+        y = r * (math.sin(om) * math.cos(u) + math.cos(om) * math.sin(u) * ci)
+        z = r * math.sin(u) * math.sin(inc)
+        st = G.propagate_j2_secular(sv.r_vec, sv.v_vec, D(repr(t)), MU, A_WGS, J2_EARTH)
+        assert st.verified
+        got = [float(c) for c in st.r_vec]
+        assert math.dist(got, (x, y, z)) < 0.05, (t, math.dist(got, (x, y, z)))
+
+
+def test_j2_secular_node_drift_against_numerical_full_j2():
+    """scipy DOP853 con la aceleración J2 completa: la deriva del nodo a 1 día coincide al 0,1 %.
+    La posición NO: el estado osculador se toma como medio y el periodo corto de a desplaza la
+    posición a lo largo de la traza (~900 km/día medidos aquí); el giro del plano sí es mejor que
+    el de dos cuerpos. Limitación documentada (TV-15)."""
+    from scipy.integrate import solve_ivp
+
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    sv = SV.state_from_elements(MU, D("0.01"), D(repr(math.radians(51.6))), D("0.3"), D("1.0"), D("0.5"),
+                                a_m=D("6778137"))
+    r0, v0 = [float(x) for x in sv.r_vec], [float(x) for x in sv.v_vec]
+    mu, re, j2 = float(MU), float(A_WGS), float(J2_EARTH)
+
+    def f(_t, y):
+        x, yy, z = y[:3]
+        r = math.sqrt(x * x + yy * yy + z * z)
+        kk = 1.5 * j2 * mu * re ** 2 / r ** 5
+        zz = 5 * z * z / r ** 2
+        return [*y[3:], -mu * x / r ** 3 + kk * x * (zz - 1), -mu * yy / r ** 3 + kk * yy * (zz - 1),
+                -mu * z / r ** 3 + kk * z * (zz - 3)]
+
+    sol = solve_ivp(f, (0, 86400), r0 + v0, method="DOP853", rtol=1e-12, atol=1e-6, dense_output=True)
+
+    def h_hat(r, v):
+        h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]]
+        nh = math.sqrt(sum(c * c for c in h))
+        return [c / nh for c in h]
+    y = sol.sol(86400)
+    st = G.propagate_j2_secular(sv.r_vec, sv.v_vec, D(86400), MU, A_WGS, J2_EARTH)
+    node = lambda h: math.atan2(h[0], -h[1])  # noqa: E731
+    d_num = node(h_hat(y[:3], y[3:])) - node(h_hat(r0, v0))
+    assert float(st.raan_drift_rad) == pytest.approx(d_num, rel=1e-3)
+    # El plano del motor (r(t) ⟂ ĥ girado) frente al numérico, y frente a dos cuerpos (plano fijo).
+    st_b = G.propagate_j2_secular(sv.r_vec, sv.v_vec, D(86340), MU, A_WGS, J2_EARTH)
+    pts = [[float(c) for c in st.r_vec], [float(c) for c in st_b.r_vec]]
+    n_eng = h_hat(pts[1], [pts[0][i] - pts[1][i] for i in range(3)])
+    n_num = h_hat(y[:3], y[3:])
+    ang = lambda u, v: math.acos(max(-1.0, min(1.0, sum(a * b for a, b in zip(u, v)))))  # noqa: E731
+    assert ang(n_eng, n_num) < 0.2 * ang(h_hat(r0, v0), n_num)
+    # Límite medido, no oculto: la posición diverge cientos de km en un día.
+    assert 100e3 < math.dist(pts[0], y[:3]) < 2000e3
+
+
+def test_visibility_windows_with_j2_against_analytic_circular_orbit():
+    """Órbita circular con J2 secular: u(t) = (n + ω̇ + Ṁ_J2)·t y Ω(t) = Ω̇·t en float, barrido fino."""
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    a, inc = 7000000.0, math.radians(60)
+    jd0 = OS.julian_date(2026, 12, 7, 0)
+    sv = SV.state_from_elements(MU, D(0), D(repr(inc)), D(0), None, None, a_m=D(repr(a)), arg_latitude_rad=D(0))
+    site = G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS)
+    mask = 10.0
+    vis = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(43200), D(60), rad(mask), MU,
+                               body_radius_m=A_WGS, j2=J2_EARTH)
+    assert vis.verified
+    mu, re, j2 = float(MU), float(A_WGS), float(J2_EARTH)
+    n = math.sqrt(mu / a ** 3)
+    k = n * j2 * (re / a) ** 2
+    ci = math.cos(inc)
+    du = n + 0.75 * k * (5 * ci * ci - 1) + 0.75 * k * (3 * ci * ci - 1)
+    dom = -1.5 * k * ci
+    th0 = math.radians(float(OS.gmst_deg(jd0)))
+    w_e = math.radians(360.98564736629) / 86400
+
+    def elev(t):
+        u, om = du * t, dom * t
+        x0, y0, z = a * math.cos(u), a * math.sin(u) * ci, a * math.sin(u) * math.sin(inc)
+        x, y = math.cos(om) * x0 - math.sin(om) * y0, math.sin(om) * x0 + math.cos(om) * y0
+        th = th0 + w_e * t
+        r_e = [math.cos(th) * x + math.sin(th) * y, -math.sin(th) * x + math.cos(th) * y, z]
+        return enu_oracle(r_e, math.radians(45), math.radians(20), 0.0)[2] - mask
+
+    events, prev, t = [], elev(0.0), 0.0
+    while t < 43200:
+        cur = elev(t + 0.5)
+        if (prev >= 0) != (cur >= 0):
+            events.append(t + 0.5 * prev / (prev - cur))
+        prev, t = cur, t + 0.5
+    engine = [x for p in vis.passes for x in (p.rise_s, p.set_s) if x is not None]
+    assert len(engine) == len(events) > 0
+    for e_, o in zip(engine, events):
+        assert float(e_) == pytest.approx(o, abs=0.05)
+    # J2 = 0 reproduce exactamente los dos cuerpos.
+    two = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(7200), D(60), rad(mask), MU)
+    zero = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(7200), D(60), rad(mask), MU,
+                                body_radius_m=A_WGS, j2=D(0))
+    assert [(p.rise_s, p.set_s) for p in two.passes] == [(p.rise_s, p.set_s) for p in zero.passes]
+
+
+def test_j2_secular_fails_closed():
+    r, v = (D(7000000), D(0), D(0)), (D(0), D(11000), D(0))
+    with pytest.raises(ControlError) as e:
+        G.propagate_j2_secular(r, v, D(10), MU, A_WGS, J2_EARTH)
+    assert e.value.status is ControlStatus.UNSUPPORTED
+    with pytest.raises(ControlError):
+        G.propagate_j2_secular(r, (D(0), D(7500), D(0)), D(10), MU, A_WGS, D(-1))
+    site = G.site_position(D(0), D(0), D(0), A_WGS, F_WGS)
+    with pytest.raises(ControlError):
+        G.visibility_windows(r, (D(0), D(7500), D(0)), D(2451545), site, D(100), D(10), D(0), MU, j2=J2_EARTH)
+
+
+def test_visibility_statement_entry_with_and_without_j2():
+    kw = dict(mu="3.986004418E14 m^3/s^2", r=["7000 km", "0 km", "0 km"], v=["0 m/s", "3773.6 m/s", "6535.9 m/s"],
+              jd_ut="2461381.5", latitude="45 deg", longitude="20 deg", height="0 m",
+              equatorial_radius="6378.137 km", duration="21600 s", step="60 s", min_elevation="10 deg",
+              flattening="0.0033528106647474805")
+    two = P.ventanas_visibilidad(**kw)
+    j2 = P.ventanas_visibilidad(**kw, j2="0.00108263")
+    site = G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS)
+    direct = G.visibility_windows((D(7000000), D(0), D(0)), (D(0), D("3773.6"), D("6535.9")), D("2461381.5"),
+                                  site, D(21600), D(60), rad(10), MU, body_radius_m=A_WGS, j2=J2_EARTH)
+    assert two.verified and j2.verified
+    assert [(p.rise_s, p.set_s) for p in j2.passes] == [(p.rise_s, p.set_s) for p in direct.passes]
+    assert [(p.rise_s, p.set_s) for p in j2.passes] != [(p.rise_s, p.set_s) for p in two.passes]

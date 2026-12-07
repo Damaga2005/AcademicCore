@@ -356,7 +356,8 @@ class Visibility:
     passes: tuple
     samples: int
     checks: tuple
-    hypotheses: tuple = ("dos cuerpos (propagate_state)", "barrido de paso fijo + bisección hasta 1E-6 s",
+    hypotheses: tuple = ("dos cuerpos (propagate_state) o J2 secular (propagate_j2_secular)",
+                         "barrido de paso fijo + bisección hasta 1E-6 s",
                          "un paso más corto que el barrido puede no detectarse")
 
     @property
@@ -364,19 +365,105 @@ class Visibility:
         return _verified(self.checks)
 
 
+@dataclass(frozen=True)
+class J2SecularState:
+    r_vec: tuple
+    raan_drift_rad: Decimal
+    perigee_drift_rad: Decimal
+    mean_anomaly_drift_rad: Decimal
+    checks: tuple
+    hypotheses: tuple = ("J2 secular de primer orden sobre dos cuerpos", "el estado inicial se toma como medio "
+                         "(sin quitar los términos de periodo corto, de amplitud ~J2·a)",
+                         "sin arrastre, otros armónicos ni terceros cuerpos")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def _rot_axis(v: tuple, k: tuple, ang: Decimal) -> tuple:
+    """Rodrigues: gira v un ángulo ang alrededor del eje unitario k."""
+    ctx = make_context()
+    c, s = decimal_cos(ang), decimal_sin(ang)
+    kxv = cross(k, v)
+    kv = dot(k, v)
+    return tuple(ctx.add(ctx.add(ctx.multiply(c, v[i]), ctx.multiply(s, kxv[i])),
+                         ctx.multiply(ctx.multiply(kv, ctx.subtract(Decimal(1), c)), k[i])) for i in range(3))
+
+
+def propagate_j2_secular(r0_eci: tuple, v0_eci: tuple, dt_s: Decimal, mu_m3_s2: Decimal,
+                         body_radius_m: Decimal, j2: Decimal) -> J2SecularState:
+    """Dos cuerpos + derivas seculares de J2: Ω̇ = −3/2·n·J2·(R/p)²·cos i,
+    ω̇ = 3/4·n·J2·(R/p)²·(5cos² i − 1), Ṁ − n = 3/4·n·J2·(R/p)²·√(1 − e²)·(3cos² i − 1).
+
+    La deriva de M se aplica como desplazamiento de tiempo del problema de dos cuerpos; la de ω
+    como giro en el plano inicial (alrededor de ĥ₀) y la de Ω como giro alrededor de ẑ. Así no hay
+    singularidad en e = 0 ni en i = 0 (sin nodo, Ω̇ y ω̇ se suman en el mismo giro alrededor de ẑ).
+    """
+    ctx = make_context()
+    r0, v0 = _vec(r0_eci, "r0"), _vec(v0_eci, "v0")
+    t = _dec(dt_s, "Δt")
+    mu, rb, j = _pos(mu_m3_s2, "mu"), _pos(body_radius_m, "radio del cuerpo"), _dec(j2, "J2")
+    if j < 0:
+        raise ControlError(ControlStatus.INVALID, "J2 debe ser ≥ 0")
+    rn = norm(r0)
+    energy = ctx.subtract(ctx.divide(dot(v0, v0), Decimal(2)), ctx.divide(mu, rn))
+    if energy >= 0:
+        raise ControlError(ControlStatus.UNSUPPORTED, "J2 secular solo para órbitas elípticas")
+    a = ctx.divide(ctx.minus(mu), ctx.multiply(Decimal(2), energy))
+    h = cross(r0, v0)
+    hn = norm(h)
+    k_hat = tuple(ctx.divide(x, hn) for x in h)
+    p = ctx.divide(ctx.multiply(hn, hn), mu)
+    e2 = ctx.subtract(Decimal(1), ctx.divide(p, a))
+    e2 = e2 if e2 > 0 else Decimal(0)
+    ci = k_hat[2]
+    n = decimal_sqrt(ctx.divide(mu, ctx.power(a, 3)))
+    kk = ctx.multiply(ctx.multiply(n, j), ctx.power(ctx.divide(rb, p), 2))
+    c2 = ctx.multiply(ci, ci)
+    raan_rate = ctx.multiply(Decimal("-1.5"), ctx.multiply(kk, ci))
+    argp_rate = ctx.multiply(Decimal("0.75"), ctx.multiply(kk, ctx.subtract(ctx.multiply(Decimal(5), c2), Decimal(1))))
+    m_rate = ctx.multiply(ctx.multiply(Decimal("0.75"), kk),
+                          ctx.multiply(decimal_sqrt(ctx.subtract(Decimal(1), e2)),
+                                       ctx.subtract(ctx.multiply(Decimal(3), c2), Decimal(1))))
+    d_raan, d_argp, d_m = (ctx.multiply(x, t) for x in (raan_rate, argp_rate, m_rate))
+    st = propagate_state(r0, v0, ctx.add(t, ctx.divide(d_m, n)), mu)
+    r = _rot_axis(st.r_vec, k_hat, d_argp)
+    r = _rot_axis(r, (Decimal(0), Decimal(0), Decimal(1)), d_raan)
+    # Segundo camino: el giro conserva |r| y la inclinación del plano (ĥ girado alrededor de ẑ).
+    h_new = _rot_axis(k_hat, (Decimal(0), Decimal(0), Decimal(1)), d_raan)
+    checks = (
+        compare("|r| conservado por los giros", norm(r), norm(st.r_vec)),
+        compare_abs("cos i conservado", ctx.subtract(h_new[2], ci), Decimal(0), Decimal("1E-30")),
+        compare_abs("r ⟂ ĥ(t)", dot(r, h_new), Decimal(0), ctx.multiply(Decimal("1E-25"), norm(r))),
+    )
+    return J2SecularState(r, d_raan, d_argp, d_m, checks)
+
+
 def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site, duration_s: Decimal,
-                       step_s: Decimal, min_elevation_rad: Decimal, mu_m3_s2: Decimal) -> Visibility:
+                       step_s: Decimal, min_elevation_rad: Decimal, mu_m3_s2: Decimal, *,
+                       body_radius_m: Decimal | None = None, j2: Decimal | None = None) -> Visibility:
+    """Pasos sobre la estación; con ``body_radius_m`` y ``j2`` propaga con J2 secular."""
     ctx = make_context()
     r0, v0 = _vec(r0_eci, "r0"), _vec(v0_eci, "v0")
     jd0, dur, step = _dec(jd0_ut, "fecha juliana UT"), _pos(duration_s, "duración"), _pos(step_s, "paso")
     mask, mu = _dec(min_elevation_rad, "máscara"), _pos(mu_m3_s2, "mu")
     if ctx.divide(dur, step) > 100000:
         raise ControlError(ControlStatus.INVALID, "demasiadas muestras (duración/paso > 100 000)")
+    if (body_radius_m is None) != (j2 is None):
+        raise ControlError(ControlStatus.INVALID, "para J2 dé el radio del cuerpo y J2 (los dos)")
+
+    def position(t):
+        if j2 is None:
+            return propagate_state(r0, v0, t, mu).r_vec
+        st = propagate_j2_secular(r0, v0, t, mu, body_radius_m, j2)
+        if not st.verified:
+            raise ControlError(ControlStatus.UNVERIFIED, "propagación J2 secular sin verificar")
+        return st.r_vec
 
     def elev(t):
-        st = propagate_state(r0, v0, t, mu)
         jd = ctx.add(jd0, ctx.divide(t, Decimal(86400)))
-        return ctx.subtract(look_angles(st.r_vec, jd, site).elevation_rad, mask)
+        return ctx.subtract(look_angles(position(t), jd, site).elevation_rad, mask)
 
     def root(a, fa, b):
         for _ in range(200):

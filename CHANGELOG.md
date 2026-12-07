@@ -22,6 +22,12 @@
     refracción media clásica. Mutación: 10/10 detectados.
   - Tests relacionados: `303 passed, 1 xfailed` (astrometría, E0 y UI, maniobras, transferencias,
     estado/Lambert, tierra, arquitectura).
+- **Ventanas de visibilidad con J2 secular** (`ground.propagate_j2_secular`, opción `j2` en
+  `visibility_windows` y `ventanas_visibilidad`). Evidencia:
+  - oráculo float con elementos;
+  - órbita circular analítica con J2;
+  - scipy con J2 completo: la deriva del nodo coincide al 0,1 %.
+  - Límite medido: la posición diverge unos 900 km/día porque el estado osculador se toma como medio.
 - Tests: `test_ui_own_exercise_form_saves_checks_and_deletes`. Ficheros de UI y aeroespaciales afectados:
   `132 passed, 1 skipped`, 0 fallos. Ascenso y E0: 78/78. Migraciones y persistencia: 72/72.
 
