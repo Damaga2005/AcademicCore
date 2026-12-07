@@ -909,6 +909,14 @@ def atmosfera_estandar(*, altitude: str) -> RK.StandardAtmosphere:
     return res
 
 
+def atmosfera_superior(*, altitude: str):
+    """Norma de 1976 entre 86 y 1000 km (difusión de N₂, O, O₂, Ar, He y H)."""
+    from academic_core.domain.circuits.orbital.us76_upper import upper_atmosphere
+    res = upper_atmosphere(S.parse_nonnegative(altitude, "length", label="altitud"))
+    require_verified(res.checks, "atmósfera superior")
+    return res
+
+
 # -- AE vector de estado: elementos → (r, v) y propagación ------------------------------------
 
 def _opt_angle(text, label):

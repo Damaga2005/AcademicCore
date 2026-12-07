@@ -165,6 +165,11 @@ def _spec():
             ("fraction", lambda r: r.fraction, "", "f = acos(√(h² + 2Rh)/((R + h) cos β))/π"),
             ("duration_s", lambda r: r.duration_s, "s", "t = f·T"),
             ("critical_beta_rad", lambda r: r.critical_beta_rad, "rad", "sin β* = R/(R + h)"))),
+        "upper-atmosphere": (P.atmosfera_superior, "Atmósfera estándar 1976 por encima de 86 km", (
+            ("temperature_k", lambda r: r.temperature_k, "K", "T(Z) por tramos (eqs. 25, 27, 29, 31)"),
+            ("pressure_pa", lambda r: r.pressure_pa, "Pa", "P = Σnᵢ·k·T (eq. 33c)"),
+            ("density_kg_m3", lambda r: r.density_kg_m3, "kg/m^3", "ρ = Σnᵢ·Mᵢ/N_A (eq. 42)"),
+            ("mean_molar_mass", lambda r: r.mean_molar_mass, "kg/kmol", "M = Σnᵢ·Mᵢ/Σnᵢ (eq. 20)"))),
     }
 
 

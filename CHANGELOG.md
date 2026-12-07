@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: sexto corte «huecos»
+
+- **Atmósfera 1976 entre 86 y 1000 km** (`orbital/us76_upper.py`, `ae-us76-upper/1`):
+  - qué calcula: temperatura por tramos, difusión de N₂, O, O₂, Ar y He (eqs. 35–38), H desde 150 km
+    (eqs. 39–40), presión y densidad;
+  - acceso: entrada `atmosfera_superior` y tipo E0 `upper-atmosphere`.
+- **Validación oficial** con las tablas I y VIII de la norma (NOAA-S/T 76-1562, NASA NTRS 19770009539):
+  - 84 de 88 cifras coinciden;
+  - 4 presiones impresas con 5 cifras discrepan entre 1,3E-5 y 5,1E-5 (`xfail` estricto, diagnóstico no
+    demostrado);
+  - 6 excluidas por ser datos de entrada.
+- **Defecto hallado por el oráculo scipy y corregido**: salto del integrando en 100 km (9,3E-5 en n(N₂)).
+  Mutación: 8/8 detectados.
+- **Sombra cónica** (`ground.conical_shadow`), comparada con una integración por bandas.
+- **Banco persistente** de ejercicios aeroespaciales:
+  - migración 033 y `AeroExercisesRepository`;
+  - un ejercicio propio solo se guarda si el motor lo resuelve y verifica;
+  - historial de intentos.
+- Tests relacionados: `868 passed, 1 skipped, 33 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, migraciones y persistencia, `ci15_migracion_backup`, `ci15_persistencia`, `ci6_enlaces_bd`, arquitectura, traza E0, F16, una página por ruta, producto aeroespacial, UX, docs contra motor y `ci_r_sin_referencias`; código de salida 0). CI de GitHub y suite completa: **no ejecutadas**.
+
 ## 2026-12-07 - AerospaceLab: quinto corte «tierra–satélite» y ascenso completo
 
 - **Motor nuevo** `orbital/ground.py` (`ae-ground/1`): `sun_position` (Meeus cap. 25), `site_position`,

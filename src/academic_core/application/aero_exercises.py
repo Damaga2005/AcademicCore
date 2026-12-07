@@ -196,7 +196,7 @@ class AeroExerciseService:
             raise ValidationError(f"invalid answer: {str(answer)[:40]!r}") from exc
         if not given.is_finite():
             raise ValidationError("invalid answer: must be finite")
-        value, verified, trace = _engine_value(ex)
+        value, verified, trace = self.engine_value(key, student_id)
         rel = (given - value).copy_abs() / value.copy_abs() if value != 0 else given.copy_abs()
         res = AeroAnswer(key, bool(verified and rel <= ANSWER_REL_TOL), value, ex.unit, rel,
                          verified, trace.to_json())

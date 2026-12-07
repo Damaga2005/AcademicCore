@@ -5,7 +5,7 @@
 > - L5, huella en tierra;
 > - L6, elevación, acimut, alcance y ventanas de visibilidad;
 > - L7, Doppler;
-> - L8, eclipses con sombra cilíndrica;
+> - L8, eclipses con sombra cilíndrica y cónica (penumbra);
 > - la cobertura de una estación y la posición aparente del Sol.
 >
 > **No** es una fase cerrada ni certificada: no se han ejecutado la CI de GitHub ni la suite completa.
@@ -33,6 +33,7 @@
 | TV-06 | Ventanas de visibilidad | `visibility_windows` | Dos cuerpos; barrido de paso fijo y bisección hasta 1E-6 s; un paso más corto que el barrido puede perderse; máximo 100 000 muestras | `test_visibility_windows_against_analytic_circular_orbit`, `test_visibility_invalid` | **float**: órbita circular analítica + barrido de 0,5 s (12 h, todos los cruces a 0,05 s); 2º camino: elevación = máscara en cada cruce | hecho |
 | TV-07 | Cobertura | `coverage` | Cuerpo esférico; 0 ≤ ε < 90° | `test_coverage_float_oracle` (5 casos, LEO a GEO) | **float** y distancia geométrica directa; 2º camino: ley de los cosenos | hecho |
 | TV-08 | Eclipse: estado y fracción | `eclipse_state`, `eclipse_fraction` | Sombra cilíndrica (sin penumbra); órbita circular; \|β\| ≤ 90° | `test_eclipse_fraction_against_numeric_scan` (5 casos, con β por encima del crítico) | **barrido numérico** de 200 000 puntos (2e-5); 2º camino: f(β = 0) = asin(R/r)/π | hecho |
+| TV-11 | Sombra cónica (sol, penumbra, umbra, anular) | `conical_shadow` | Discos uniformes (sin oscurecimiento al limbo); cuerpo esférico sin atmósfera; R☉ = 695 700 km | `test_conical_shadow_regions_and_penumbra_against_strip_integration` (12 posiciones, más el caso anular) | **integración por bandas** en float del disco solar tapado (2e-4); anular contra 1 − b²/a²; 2º camino: semicuerda común desde ambos discos y separación por acos frente a atan2 | hecho |
 | TV-09 | E0 | `maneuvers.py` | — | `test_aero_e0_ui_ejercicios.py` | — | hecho |
 | TV-10 | Fallo cerrado y arquitectura | `ground.py` | Sin `abs()`, Qt ni red | `test_statement_entries_and_fail_closed`, `test_orbital_modules_no_bare_abs_or_dangerous_imports` | — | hecho |
 
@@ -77,7 +78,7 @@ No es una campaña exhaustiva.
 | Hueco | Laguna |
 |---|---|
 | Caso oficial de ángulos de observación, visibilidad, cobertura o eclipse | regla 11 |
-| Precesión, nutación y movimiento del polo en ECI → ECEF; refracción; penumbra | — |
+| Precesión, nutación y movimiento del polo en ECI → ECEF; refracción; oscurecimiento al limbo y atmósfera en la sombra | — |
 | Ventanas con J2 o con propagación numérica; vista de la huella en la interfaz | L5, §17 |
 
 ## Comandos y resultados (local, Linux, Python 3.13, 2026-12-07)

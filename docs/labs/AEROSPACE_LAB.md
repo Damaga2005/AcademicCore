@@ -57,6 +57,18 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 >
 > **Actualización 2026-12-07 — quinto corte: «tierra–satélite» y ascenso completo.** Motor nuevo `orbital/ground.py` (`ae-ground/1`): posición del Sol (Meeus cap. 25), estación en el elipsoide e inversa geodésica, huella (subpunto por GMST), elevación, acimut, alcance y ρ̇, Doppler de primer orden, ventanas de visibilidad (barrido y bisección con `propagate_state`), cobertura y eclipse cilíndrico. Matriz: [`AEROSPACE_AE_TIERRA_VISIBILIDAD_MATRIX.md`](AEROSPACE_AE_TIERRA_VISIBILIDAD_MATRIX.md). `ascent.py` pasa a `ae-ascent/2`: cartesianas inerciales, rotación terrestre (velocidad relativa al aire, ω·cos φ), varias etapas en serie y pérdida de guiado calculada. E0 con 24 tipos y panel «Ejercicios» en la página aeroespacial. **Caso publicado**: Meeus 25.a (cifras tomadas de una fuente secundaria, la documentación del paquete R `oce`; libro no consultado): δ coincide; α discrepa en 1,5E-5° (`xfail` estricto, diagnóstico sin demostrar). Lagunas: L5–L8 implementadas con oráculos float/numéricos, solo 1 cifra oficial coincide; L10 en parte (modelo plano, sin guiado activo ni caso oficial); L4 sigue sin densidad > 86 km (la norma de 1976 por encima de 86 km exige integrar la difusión de especies; no hecho); L30 en parte (panel sí; banco persistente no). Tests relacionados: `1039 passed, 3 skipped, 29 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, arquitectura, `ci_r_sin_referencias`, E01–E04, traza E0, F16, satcom, docs contra motor, una página por ruta, producto aeroespacial y UX; código de salida 0). **CI de GitHub no ejecutada; suite completa no ejecutada.**
 >
+> **Actualización 2026-12-07 — sexto corte: «huecos» (atmósfera superior, penumbra, banco persistente).**
+> - **Atmósfera 1976 entre 86 y 1000 km**: nuevo `orbital/us76_upper.py` (`ae-us76-upper/1`), que resuelve las ecuaciones de difusión de la norma (N₂, O, O₂, Ar, He, H).
+>   - **Validación oficial** (regla 11) con las tablas I y VIII de la norma (NASA NTRS 19770009539): 84/88 cifras coinciden; 4 presiones impresas con 5 cifras discrepan entre 1,3E-5 y 5,1E-5 (`xfail` estricto, diagnóstico no demostrado). Catálogo: [`AEROSPACE_VALIDACION_OFICIAL_US76.md`](AEROSPACE_VALIDACION_OFICIAL_US76.md).
+>   - El oráculo independiente (scipy) encontró un defecto del motor en el salto de M en 100 km, corregido con regresión.
+> - **Sombra cónica** (`conical_shadow`: sol, penumbra, umbra y anular).
+> - **Banco persistente** de ejercicios propios e intentos (migración 033). La interfaz no tiene formulario de alta.
+> - **Lagunas**:
+>   - L4 en parte: densidad > 86 km hecha, pero el ascenso sigue con vacío por encima de 86 km;
+>   - L8: penumbra hecha;
+>   - L30: banco persistente en el servicio.
+> - Tests relacionados: `868 passed, 1 skipped, 33 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, migraciones y persistencia, `ci15_migracion_backup`, `ci15_persistencia`, `ci6_enlaces_bd`, arquitectura, traza E0, F16, una página por ruta, producto aeroespacial, UX, docs contra motor y `ci_r_sin_referencias`; código de salida 0). **CI de GitHub no ejecutada; suite completa no ejecutada.**
+>
 > **Aviso sobre este documento.** El índice remite a §3–§24 (fases AE-R y AE-0…AE-9, decisiones
 > D1–D18), pero el fichero solo contiene §0–§2 y el bloque transversal desde que se añadió al repositorio
 > (433 líneas en toda su historia). Las secciones que faltan no están en el repositorio; el corte descrito arriba

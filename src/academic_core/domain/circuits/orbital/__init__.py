@@ -210,6 +210,9 @@ from academic_core.domain.circuits.orbital.ground import (  # noqa: E402
     Visibility,
     coverage,
     doppler_shift,
+    ConicalShadow,
+    SUN_RADIUS_M,
+    conical_shadow,
     eclipse_fraction,
     eclipse_state,
     geodetic_from_ecef,
@@ -218,6 +221,11 @@ from academic_core.domain.circuits.orbital.ground import (  # noqa: E402
     site_position,
     sun_position,
     visibility_windows,
+)
+from academic_core.domain.circuits.orbital.us76_upper import (
+    UPPER_ATMOSPHERE_VERSION,
+    UpperAtmosphere,
+    upper_atmosphere,
 )
 
 ENGINE_VERSION = "f16-orbital/1"
@@ -271,5 +279,6 @@ __all__ = [
     "GROUND_VERSION", "SunPosition", "sun_position", "Site", "site_position", "Geodetic",
     "geodetic_from_ecef", "ground_track", "LookAngles", "look_angles", "doppler_shift", "Pass",
     "Visibility", "visibility_windows", "Coverage", "coverage", "eclipse_state", "EclipseFraction",
-    "eclipse_fraction",
+    "eclipse_fraction", "ConicalShadow", "conical_shadow", "SUN_RADIUS_M",
+    "UPPER_ATMOSPHERE_VERSION", "UpperAtmosphere", "upper_atmosphere",
 ]

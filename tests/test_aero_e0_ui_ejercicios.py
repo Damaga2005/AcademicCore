@@ -69,6 +69,7 @@ CASES = {
                          flattening="0.0033528106647474805"),
     "coverage": dict(altitude="800 km", min_elevation="10 deg", body_radius="6378.137 km"),
     "eclipse": dict(altitude="400 km", beta="30 deg", body_radius="6378.137 km", mu="3.986004418E14 m^3/s^2"),
+    "upper-atmosphere": dict(altitude="400 km"),
 }
 
 
@@ -267,8 +268,8 @@ def test_exercise_evidence_unverified_engine_gives_no_verdict(monkeypatch):
     svc = AX.AeroExerciseService()
     real = svc.engine_value
 
-    def unverified(key):
-        value, _verified, trace = real(key)
+    def unverified(key, student_id=None):
+        value, _verified, trace = real(key, student_id)
         return value, False, trace
 
     monkeypatch.setattr(svc, "engine_value", unverified)
