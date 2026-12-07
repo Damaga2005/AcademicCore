@@ -42,6 +42,9 @@
   - `test_aero_ascenso_giro.py`: 16/16. Mutación del guiado: 2/2 detectados.
   - Tierra, astrometría, E0/UI, maniobras, transferencias, estado/Lambert y arquitectura:
     `310 passed, 1 xfailed`.
+- **Re-guiado en vuelo (lazo cerrado)**, `closed_loop_linear_tangent`: con el empuje real un 3 % menor,
+  el lazo abierto falla por unos 51 km; con tres re-guiados desde el estado real el fallo baja a 89 m y
+  0,0018 rad. scipy reproduce el vuelo por tramos. Ascenso: 20/20.
 - **Vista de la huella en tierra** en la página aeroespacial: los puntos los calcula el motor y se comparan con
   la huella analítica de una órbita circular (1E-6°). UI y producto aeroespacial: `135 passed, 1 skipped`.
 - **Guiado con objetivo de órbita** (`target_linear_tangent`): calcula φ₀ y φ₁ por disparo para alcanzar

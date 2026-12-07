@@ -188,7 +188,18 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
     # Estado: x, y, vx, vy, ∫gravedad, ∫arrastre, ∫guiado, ∫T/m. Sitio en (R, 0), velocidad ω×r.
     s = (rb, Decimal(0), Decimal(0), ctx.multiply(w, rb), Decimal(0), Decimal(0), Decimal(0), Decimal(0))
     t, steps, kick_jump = Decimal(0), 0, Decimal(0)
+    if p.get("start") is not None:  # vuelo desde un estado intermedio (reajuste en vuelo)
+        s, t = p["start"]
+    t_stop = p.get("stop")
     for seg in p["segments"]:
+        if seg["t1"] <= t:
+            continue
+        if t_stop is not None and t >= t_stop:
+            break
+        if t_stop is not None and seg["t1"] > t_stop:
+            seg = {**seg, "t1": t_stop}
+        if seg.get("kick") and p.get("start") is not None:
+            seg = {**seg, "kick": False}  # el desvío ya ocurrió antes del estado intermedio
         if seg.get("kick"):
             wx, wy = ctx.add(s[2], ctx.multiply(w, s[1])), ctx.subtract(s[3], ctx.multiply(w, s[0]))
             ck, sk = decimal_cos(p["kick"]), decimal_sin(p["kick"])
@@ -210,13 +221,12 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
     return s, steps, t, kick_jump
 
 
-def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal,
+def _prepare(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal,
            kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,
            rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
            dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0,
-           guidance: LinearTangentGuidance | None = None) -> GravityTurn:
-    """Ascenso de varias etapas con rotación del cuerpo (ver el módulo); ``guidance`` sustituye el
-    giro gravitatorio por la ley de tangente lineal desde la etapa indicada."""
+           guidance: LinearTangentGuidance | None = None):
+    """Valida y construye el modelo (segmentos, Δv ideal, masa final) sin integrar."""
     ctx = make_context()
     if not isinstance(stages, (tuple, list)) or not stages:
         raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
@@ -280,6 +290,20 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
     final_mass = ctx.add(m, st[-1][3])  # sin soltar la última masa seca
     p = {"mu": mu, "rb": rb, "omega": ctx.multiply(omega, decimal_cos(lat)), "cd": cdv, "area": area,
          "kick": kick, "segments": segments}
+    return p, dt, ideal, final_mass, st, rb
+
+
+def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal,
+           kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,
+           rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
+           dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0,
+           guidance: LinearTangentGuidance | None = None) -> GravityTurn:
+    """Ascenso de varias etapas con rotación del cuerpo (ver el módulo); ``guidance`` sustituye el
+    giro gravitatorio por la ley de tangente lineal desde la etapa indicada."""
+    p, dt, ideal, final_mass, st, rb = _prepare(stages, payload_kg, cd, area_m2, pitch_time_s, kick_rad,
+                                                mu_m3_s2, body_radius_m, rotation_rate_rad_s, latitude_rad,
+                                                dt_s, g0, guidance)
+    ctx = make_context()
     s, steps, t_b, kick_jump = _integrate(p, dt)
     s2, _, _, _ = _integrate(p, dt / 2)
     w = p["omega"]
@@ -414,3 +438,156 @@ def target_linear_tangent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Dec
                            f"guiado con objetivo: no converge en {max_iterations} iteraciones "
                            f"(Δh = {h_err} m, Δγ = {g_err} rad)")
     return TargetedAscent(LinearTangentGuidance(from_stage, x[0], x[1]), res, it, h_err, g_err, checks)
+
+
+# -- guiado en lazo cerrado: re-guiado en vuelo frente a un empuje distinto del previsto -------------
+
+def _apply_law(p: dict, from_stage: int, ts: Decimal, tb: Decimal, phi0: Decimal, phi1: Decimal) -> None:
+    ctx = make_context()
+    tan0 = ctx.divide(decimal_sin(phi0), decimal_cos(phi0))
+    tan1 = ctx.divide(decimal_sin(phi1), decimal_cos(phi1))
+    for sg in p["segments"]:
+        if sg.get("stage", 0) >= from_stage:
+            sg.update(ts=ts, span=ctx.subtract(tb, ts), tan0=tan0, tan1=tan1)
+
+
+def _burnout(s: tuple) -> tuple:
+    """(r, |v|, γ) de un estado (x, y, vx, vy, ...)."""
+    ctx = make_context()
+    r = decimal_sqrt(ctx.add(ctx.multiply(s[0], s[0]), ctx.multiply(s[1], s[1])))
+    v = decimal_sqrt(ctx.add(ctx.multiply(s[2], s[2]), ctx.multiply(s[3], s[3])))
+    sin_g = ctx.divide(ctx.add(ctx.multiply(s[0], s[2]), ctx.multiply(s[1], s[3])), ctx.multiply(r, v))
+    cos_g = ctx.divide(ctx.subtract(ctx.multiply(s[0], s[3]), ctx.multiply(s[1], s[2])), ctx.multiply(r, v))
+    return r, v, decimal_atan2(sin_g, cos_g)
+
+
+def _newton2(fun, x0: list, max_iterations: int, tol: tuple) -> tuple:
+    """Raíz de fun: R² → R² (residuos ya escalados) por Newton con Jacobiano por diferencias y Broyden."""
+    ctx = make_context()
+    x = list(x0)
+    f = fun(x)
+    eps = Decimal("0.001")
+    cols = []
+    for k in range(2):
+        xk = list(x)
+        xk[k] = ctx.add(xk[k], eps)
+        fk = fun(xk)
+        cols.append([ctx.divide(ctx.subtract(fk[i], f[i]), eps) for i in range(2)])
+    J = [[cols[0][0], cols[1][0]], [cols[0][1], cols[1][1]]]
+    half_pi = ctx.divide(decimal_pi(), Decimal(2))
+    for it in range(max_iterations + 1):
+        if f[0].copy_abs() <= tol[0] and f[1].copy_abs() <= tol[1]:
+            return x, f, it
+        if it == max_iterations:
+            break
+        det = ctx.subtract(ctx.multiply(J[0][0], J[1][1]), ctx.multiply(J[0][1], J[1][0]))
+        if det == 0:
+            raise ControlError(ControlStatus.SINGULAR, "re-guiado: Jacobiano singular")
+        step = [ctx.minus(ctx.divide(ctx.subtract(ctx.multiply(J[1][1], f[0]), ctx.multiply(J[0][1], f[1])), det)),
+                ctx.minus(ctx.divide(ctx.subtract(ctx.multiply(J[0][0], f[1]), ctx.multiply(J[1][0], f[0])), det))]
+        big = max(step[0].copy_abs(), step[1].copy_abs())
+        if big > Decimal("0.2"):
+            step = [ctx.multiply(v, ctx.divide(Decimal("0.2"), big)) for v in step]
+        x_new = [ctx.add(x[0], step[0]), ctx.add(x[1], step[1])]
+        if any(v.copy_abs() >= half_pi for v in x_new):
+            raise ControlError(ControlStatus.DIVERGED, "re-guiado: φ sale de (−90°, 90°)")
+        f_new = fun(x_new)
+        df = [ctx.subtract(f_new[i], f[i]) for i in range(2)]
+        jd = [ctx.add(ctx.multiply(J[i][0], step[0]), ctx.multiply(J[i][1], step[1])) for i in range(2)]
+        ss = ctx.add(ctx.multiply(step[0], step[0]), ctx.multiply(step[1], step[1]))
+        for i in range(2):
+            for k in range(2):
+                J[i][k] = ctx.add(J[i][k], ctx.divide(ctx.multiply(ctx.subtract(df[i], jd[i]), step[k]), ss))
+        x, f = x_new, f_new
+    raise ControlError(ControlStatus.MAX_ITERATIONS, f"re-guiado: no converge en {max_iterations} iteraciones")
+
+
+@dataclass(frozen=True)
+class ClosedLoopAscent:
+    planned: TargetedAscent
+    updates: tuple                  # ((t, φ₀, φ₁), ...) leyes vigentes desde cada instante t
+    open_loop_altitude_error_m: Decimal
+    open_loop_gamma_error_rad: Decimal
+    altitude_error_m: Decimal
+    gamma_error_rad: Decimal
+    burnout_speed_m_s: Decimal
+    checks: tuple
+    hypotheses: tuple = ("vehículo «real» con empuje y Isp multiplicados por thrust_factor (mismo gasto másico)",
+                         "el guía no conoce el factor: re-planifica con el modelo nominal desde el estado real",
+                         "re-guiado en los instantes dados (sin ruido de medida); ley de tangente lineal")
+
+    @property
+    def verified(self) -> bool:
+        return bool(self.checks) and all(c.passed for c in self.checks)
+
+
+def closed_loop_linear_tangent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal,
+                               kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal, *, from_stage: int,
+                               target_altitude_m: Decimal, thrust_factor: Decimal, update_times_s: tuple,
+                               target_gamma_rad: Decimal = Decimal(0),
+                               rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
+                               dt_s: Decimal = Decimal(1), altitude_tol_m: Decimal = Decimal(2000),
+                               gamma_tol_rad: Decimal = Decimal("0.002"), max_iterations: int = 20) -> ClosedLoopAscent:
+    ctx = make_context()
+    k = _pos(thrust_factor, "factor de empuje")
+    h_t, g_t = _pos(target_altitude_m, "altitud objetivo"), _dec(target_gamma_rad, "γ objetivo")
+    common = (payload_kg, cd, area_m2, pitch_time_s, kick_rad, mu_m3_s2, body_radius_m, rotation_rate_rad_s,
+              latitude_rad, dt_s)
+    planned = target_linear_tangent(stages, *common[:7], from_stage=from_stage, target_altitude_m=h_t,
+                                    target_gamma_rad=g_t, rotation_rate_rad_s=rotation_rate_rad_s,
+                                    latitude_rad=latitude_rad, dt_s=dt_s, max_iterations=max_iterations)
+    true_stages = tuple(AscentStage(ctx.multiply(sg.thrust_n, k), ctx.multiply(sg.isp_s, k), sg.propellant_kg,
+                                    sg.dry_kg) for sg in stages)
+    g_plan = planned.guidance
+    # Lazo abierto: el vehículo real vuela la ley planificada sin corregir.
+    p_ol, dt, _, _, _, rb = _prepare(true_stages, *common, G0, g_plan)
+    s_ol, _, _, _ = _integrate(p_ol, dt)
+    r_ol, _, gam_ol = _burnout(s_ol)
+    tb = p_ol["segments"][-1]["t1"]
+    ts0 = next(sg["t0"] for sg in p_ol["segments"] if sg.get("stage") == from_stage)
+    times = []
+    for u in update_times_s:
+        uu = _dec(u, "instante de re-guiado")
+        if not ts0 < uu < tb:
+            raise ControlError(ControlStatus.INVALID, "re-guiado: instantes dentro de la fase guiada")
+        times.append(uu)
+    if times != sorted(times) or len(set(times)) != len(times):
+        raise ControlError(ControlStatus.INVALID, "re-guiado: instantes crecientes y distintos")
+    # Lazo cerrado.
+    p_true, _, _, _, _, _ = _prepare(true_stages, *common, G0, g_plan)
+    law = (ts0, g_plan.pitch_start_rad, g_plan.pitch_end_rad)
+    updates = [(ts0, law[1], law[2])]
+    s_true, t_now = None, Decimal(0)
+    for u in times + [None]:
+        p_true["start"] = None if s_true is None else (s_true, t_now)
+        p_true["stop"] = u
+        _apply_law(p_true, from_stage, law[0], tb, law[1], law[2])
+        s_true, _, t_now, _ = _integrate(p_true, dt)
+        if u is None:
+            break
+        here, t_here = s_true, t_now
+
+        def fun(x, here=here, t_here=t_here):
+            p_nom, _, _, _, _, _ = _prepare(stages, *common, G0, LinearTangentGuidance(from_stage, x[0], x[1]))
+            _apply_law(p_nom, from_stage, t_here, tb, x[0], x[1])
+            p_nom["start"] = (here, t_here)
+            s_end, _, _, _ = _integrate(p_nom, dt)
+            r_e, _, g_e = _burnout(s_end)
+            return (ctx.divide(ctx.subtract(ctx.subtract(r_e, rb), h_t), Decimal(100000)), ctx.subtract(g_e, g_t))
+
+        # Punto de partida: la ley vigente evaluada en este instante.
+        frac = ctx.divide(ctx.subtract(t_here, law[0]), ctx.subtract(tb, law[0]))
+        tan_now = ctx.add(ctx.divide(decimal_sin(law[1]), decimal_cos(law[1])), ctx.multiply(frac, ctx.subtract(
+            ctx.divide(decimal_sin(law[2]), decimal_cos(law[2])), ctx.divide(decimal_sin(law[1]), decimal_cos(law[1])))))
+        x0 = [decimal_atan2(tan_now, Decimal(1)), law[2]]
+        x, _, _ = _newton2(fun, x0, max_iterations, (Decimal("0.0001"), Decimal("1E-5")))
+        law = (t_here, x[0], x[1])
+        updates.append((t_here, x[0], x[1]))
+    r_f, v_f, gam_f = _burnout(s_true)
+    h_err = ctx.subtract(ctx.subtract(r_f, rb), h_t)
+    g_err = ctx.subtract(gam_f, g_t)
+    ol_h = ctx.subtract(ctx.subtract(r_ol, rb), h_t)
+    ol_g = ctx.subtract(gam_ol, g_t)
+    checks = (compare_abs("altitud de apagado (lazo cerrado) = objetivo", h_err, Decimal(0), altitude_tol_m),
+              compare_abs("γ de apagado (lazo cerrado) = objetivo", g_err, Decimal(0), gamma_tol_rad))
+    return ClosedLoopAscent(planned, tuple(updates), ol_h, ol_g, h_err, g_err, v_f, checks)

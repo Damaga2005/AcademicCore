@@ -385,3 +385,91 @@ def test_targeted_linear_tangent_fails_closed_when_unreachable():
                                 D(repr(MU)), D(repr(RE)), from_stage=2, target_altitude_m=D(3000000),
                                 max_iterations=2)
     assert exc.value.status in (ControlStatus.MAX_ITERATIONS, ControlStatus.DIVERGED)
+
+
+def oracle_piecewise(stages, payload, cd, area, pitch, kick, omega, from_stage, laws):
+    """Vuelo con leyes de tangente lineal por tramos: ``laws`` = [(t_inicio, φ₀, φ₁), ...]; cada ley va
+    de su t_inicio al apagado final. Integración scipy partida en los cambios de ley."""
+    w = omega
+    m_all = payload + sum(p + d for _, _, p, d in stages)
+    starts, t = [], 0.0
+    for thrust, isp, prop, _dry in stages:
+        starts.append(t)
+        t += prop / (thrust / (isp * 9.80665))
+    tb = t
+
+    def f(tt, s, thrust, mdot, m0, t0, mode, law):
+        x, y, vx, vy = s[:4]
+        r = math.hypot(x, y)
+        m = m0 - mdot * (tt - t0)
+        wx, wy = vx + w * y, vy - w * x
+        vrel = math.hypot(wx, wy)
+        if mode == "vertical":
+            ux, uy = x / r, y / r
+        elif mode == "guided":
+            ts, p0, p1 = law
+            phi = math.atan(math.tan(p0) + (math.tan(p1) - math.tan(p0)) * (tt - ts) / (tb - ts))
+            ux = math.sin(phi) * x / r - math.cos(phi) * y / r
+            uy = math.sin(phi) * y / r + math.cos(phi) * x / r
+        else:
+            ux, uy = wx / vrel, wy / vrel
+        d = 0.5 * rho76(r - RE) * vrel * vrel * cd * area / m
+        qx, qy = (wx / vrel, wy / vrel) if vrel else (0.0, 0.0)
+        g = MU / r ** 2
+        return [vx, vy, thrust / m * ux - d * qx - g * x / r, thrust / m * uy - d * qy - g * y / r]
+
+    opts = dict(method="DOP853", rtol=1e-12, atol=1e-9, max_step=0.25)
+    s = [RE, 0.0, 0.0, w * RE]
+    m = m_all
+    for k, (thrust, isp, prop, dry) in enumerate(stages):
+        mdot = thrust / (isp * 9.80665)
+        t0, t_end = starts[k], starts[k] + prop / mdot
+        if k == 0:
+            s = scipy_integrate.solve_ivp(f, (0, pitch), s, args=(thrust, mdot, m, 0.0, "vertical", None),
+                                          **opts).y[:, -1]
+            wx, wy = s[2] + w * s[1], s[3] - w * s[0]
+            c, sn = math.cos(math.radians(kick)), math.sin(math.radians(kick))
+            s = [s[0], s[1], c * wx - sn * wy - w * s[1], sn * wx + c * wy + w * s[0]]
+            t0_int = pitch
+        else:
+            t0_int = t0
+        if k + 1 < from_stage:
+            s = scipy_integrate.solve_ivp(f, (t0_int, t_end), s, args=(thrust, mdot, m, t0, "turn", None),
+                                          **opts).y[:, -1]
+        else:
+            cuts = [t0_int] + [lw[0] for lw in laws if t0_int < lw[0] < t_end] + [t_end]
+            for a, b in zip(cuts, cuts[1:]):
+                law = max((lw for lw in laws if lw[0] <= a + 1e-9), key=lambda lw: lw[0])
+                s = scipy_integrate.solve_ivp(f, (a, b), s, args=(thrust, mdot, m, t0, "guided", law),
+                                              **opts).y[:, -1]
+        m = m - prop - dry
+    return s
+
+
+def test_closed_loop_reguidance_against_thrust_error_and_scipy():
+    """Empuje real un 3 % menor de lo previsto. Sin corregir, el apagado falla por decenas de km; el
+    re-guiado en vuelo (3 instantes) lo deja en < 2 km y γ < 0,002 rad. scipy, con las leyes por tramos
+    que eligió el motor y el empuje real, reproduce el mismo apagado (integración independiente)."""
+    st = tuple(A.AscentStage(*(D(repr(v)) for v in sg)) for sg in STAGES)
+    res = A.closed_loop_linear_tangent(st, D(repr(PAYLOAD)), D("0.3"), D(10), D(10), D(repr(math.radians(2.0))),
+                                       D(repr(MU)), D(repr(RE)), from_stage=2, target_altitude_m=D(300000),
+                                       thrust_factor=D("0.97"), update_times_s=(D(180), D(280), D(315)),
+                                       rotation_rate_rad_s=D(repr(OMEGA)))
+    assert res.verified
+    assert res.open_loop_altitude_error_m.copy_abs() > 10 * res.altitude_error_m.copy_abs()
+    assert res.open_loop_gamma_error_rad.copy_abs() > 5 * res.gamma_error_rad.copy_abs()
+    true_stages = tuple((th * 0.97, isp * 0.97, p, d) for th, isp, p, d in STAGES)
+    laws = [(float(t), float(a), float(b)) for t, a, b in res.updates]
+    x, y, vx, vy = oracle_piecewise(true_stages, PAYLOAD, 0.3, 10.0, 10.0, 2.0, OMEGA, 2, laws)
+    assert math.hypot(x, y) - RE - 300000 == pytest.approx(float(res.altitude_error_m), abs=20.0)
+    assert math.atan2(x * vx + y * vy, x * vy - y * vx) == pytest.approx(float(res.gamma_error_rad), abs=2e-5)
+    assert math.hypot(vx, vy) == pytest.approx(float(res.burnout_speed_m_s), rel=2e-5)
+
+
+def test_closed_loop_invalid_update_times():
+    st = tuple(A.AscentStage(*(D(repr(v)) for v in sg)) for sg in STAGES)
+    for times in ((D(50),), (D(280), D(180))):
+        with pytest.raises(ControlError):
+            A.closed_loop_linear_tangent(st, D(repr(PAYLOAD)), D("0.3"), D(10), D(10), D(repr(math.radians(2.0))),
+                                         D(repr(MU)), D(repr(RE)), from_stage=2, target_altitude_m=D(300000),
+                                         thrust_factor=D("0.97"), update_times_s=times)
