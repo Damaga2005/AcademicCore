@@ -61,6 +61,7 @@
 | P.618-14 «A_scint_Deep» (§2.4.2: θ mrad, ν, Kw, A(p); θ aparente, pL y C0 de la hoja como datos) | 54 × 4 | 216 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «SD-Gain» (§2.2.4.2: a, b, Gd, Gf, Gθ, Gψ, G; A de un emplazamiento como dato de entrada de la hoja) | 21 × 7 | 147 | 0 | 0 | 0 | 1E-12 relativo (medido 3,2E-15) |
 | P.618-14 «SD-JP» (§2.2.4.1: ρA, ρR, R1, R2, σlnA, mlnA, Pr, Pa, P(A1 ≥ a1, A2 ≥ a2); P0, d y CDF de cada emplazamiento de la hoja como datos) | 12 × 11 | 132 | 0 | 0 | 0 | 1E-10 relativo (medido ≤ 1,7E-14) |
+| P.618-14 «PofA» (§2.2.1.2: α, ρ, d, c_B, P(A > 0); θ, P0 y L_S de la hoja como datos; 8 casos distintos en 30 filas) | 8 × 5 | 40 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «A_Scint_Shallow» (§2.4.3) — **PARCIAL, no cuenta como resuelto**: A2 y θ2 transcritos | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -75,6 +76,10 @@ mismas ecuaciones) coincide con el motor a 1E-14. Se registran, no se ocultan.
 
 Las filas del libro repiten casos (la hoja de P.618 tiene 106 filas para 64 casos distintos; la de P.838,
 64 para 16): se cuentan una vez.
+
+## Probabilidad de lluvia en trayecto oblicuo (§2.2.1.2)
+
+`satcom/rain_probability.py` (`ae-rain-probability/1`), ecs. (9)-(14), con la integral bivariante de `site_diversity.bivariate_normal_upper` (la misma validada con «SD-JP»). Entradas de la hoja: θ, P0 (P.837) y L_S (ec. 2); lat/lon, h_s y longitud del satélite son auxiliares y el motor no los usa. Discrepancia medida ≤ 9,7E-15 (d), ≤ 2,5E-15 (c_B), ≤ 2,3E-15 (P). Supuestos declarados: P0 = 0 → 0 y P0 = 100 → 100 (límites de (14)); θ = 90° → P0 (texto). Contraste: (14) reescrita en float con c_B de scipy (≤ 1E-6), c_B contra la integral directa, P0 < P(A > 0) < 100, L_S → 0 tiende a P0, monotonía en L_S. Mutaciones 8/8 (θ = 90° y P0 = 100 solo por propiedades). `tests/test_aero_propagacion_probabilidad_lluvia.py`.
 
 ## Mutaciones
 
