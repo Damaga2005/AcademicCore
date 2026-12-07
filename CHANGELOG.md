@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: navegación con sesgo, observabilidad y suite completa por trozos
+
+- Re-guiado con sesgo de navegación (`nav_radial_error_m`, `nav_speed_error_m_s`): el sesgo radial pasa
+  casi 1:1 al apagado (100 m → −111 m; 1000 m → −1111 m). Matriz AS-25f.
+- Test analítico: empuje × k y masa de etapa / k con la misma v_e dan lecturas de acelerómetro idénticas;
+  un error de masa no es observable con ese sensor (explica el caso de carga + 150 kg).
+- Corregido un sesgo relativo de 1E-10 en v_e estimada (dividía por el intervalo nominal y no el real).
+- Tests: `test_aero_ascenso_giro.py` 26 passed con el código final, más `navigation_bias` aparte: 1 passed.
+- TU Delft «Permanent sunlight (3)» catalogado como **excluido** (faltan J2 y año en el enunciado; respuesta
+  leída de una gráfica; cálculo float aparte 101,44–115,36° frente a 101,5–115,4°).
+
 ## 2026-12-07 - AerospaceLab: J2 numérico en el motor y re-guiado con estimación de empuje
 
 - **J2 numérico** (`orbital/j2_numeric.py`, `ae-j2-numeric/1`): Cowell con el campo J2 completo, RK4 de

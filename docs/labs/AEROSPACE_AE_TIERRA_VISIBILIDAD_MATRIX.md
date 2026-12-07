@@ -86,7 +86,7 @@ No es una campaña exhaustiva.
 
 | Hueco | Laguna |
 |---|---|
-| Caso oficial de visibilidad (ventanas) y cobertura: buscado (2026-12-07), **no localizado** con respuesta impresa; eclipse: TU Delft AE2104 (TV-19, 7/7, Q4d parcial); los ángulos de observación tienen el caso VT AOE 4134 (TV-16) | regla 11 |
+| Caso oficial de visibilidad (ventanas) y cobertura: buscado (2026-12-07), **no localizado** con respuesta impresa; eclipse: TU Delft AE2104 (TV-19, 7/7, Q4d parcial); el ejemplo de la misma serie «Permanent sunlight (3)» (diapositivas 32–33: heliosíncrona amanecer-anochecer sin eclipse para δ_sol = ±23,5° y 0°, respuesta 101,5–115,4°) queda **excluido**: el enunciado no da J2 ni la duración del año y la respuesta se lee de una gráfica; con μ y R_e del curso, J2 = 1,08263E-3 y año de 365,25 d, un cálculo float aparte da 101,44–115,36° (0,06° del extremo inferior); no hay entrada del motor para ese intervalo; los ángulos de observación tienen el caso VT AOE 4134 (TV-16) | regla 11 |
 | Precesión, nutación y refracción integradas en `look_angles` y en las ventanas (TV-17); falta el movimiento del polo, la aberración y la huella con GAST; oscurecimiento al limbo y atmósfera en la sombra; caso oficial de precesión y de refracción | — |
 | Teoría de Brouwer completa (periodo corto en e, i, Ω, ω); la propagación numérica con J2 ya está en el motor (TV-20), sin otros armónicos ni arrastre; vista de la huella con J2 o elípticas (la vista circular está hecha, TV-18; J2 secular con a medio, TV-15) | L5, §17 |
 

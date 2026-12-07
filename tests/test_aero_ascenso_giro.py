@@ -519,3 +519,46 @@ def test_closed_loop_new_options_validation():
                dict(update_period_s=D(400))):
         with pytest.raises(ControlError):
             _cl(**kw)
+
+
+def test_thrust_and_mass_errors_are_indistinguishable_with_accelerometer_only():
+    """Límite del sensor, no del código: con v_e igual, un empuje × k y una masa inicial de etapa / k dan
+    a(t) = T/m(t) idéntica en todo instante, luego el estimador devuelve lo mismo aunque los apagados
+    reales difieran. Por eso estimate_thrust supone la masa nominal y no corrige errores de masa."""
+    ve, k, prop, t0 = D(320) * D("9.80665"), D("0.95"), D(20000), D(150)
+
+    def seg(m0, thrust):
+        return {"m0": m0, "t0": t0, "t1": t0 + prop * ve / thrust, "mdot": thrust / ve, "thrust": thrust,
+                "vertical": False, "stage": 2}
+
+    a = {"segments": [seg(D(25000), D(300000) * k)]}
+    b = {"segments": [seg(D(25000) / k, D(300000))]}
+    st = tuple(A.AscentStage(*(D(repr(v)) for v in sg)) for sg in STAGES)
+    for t in (D(170), D(200), D(260)):
+        def rel(x, y):
+            return ((x - y) / y).copy_abs()
+        assert rel(A._sensed_acceleration(a, t)[0], A._sensed_acceleration(b, t)[0]) < D("1E-40")
+        ea, eb = A._estimate_stage(a, t, D(10), st), A._estimate_stage(b, t, D(10), st)
+        assert rel(ea["ve"], eb["ve"]) < D("1E-30") and rel(ea["a"], eb["a"]) < D("1E-40")
+        assert rel(ea["ve"], ve) < D("1E-25")  # v_e sí es observable (pendiente de 1/a)
+    assert a["segments"][0]["t1"] != b["segments"][0]["t1"]  # apagados reales distintos
+
+
+def test_nav_state_bias_geometry():
+    s = (D(6500000), D(1000000), D(100), D(7500), D(1), D(2), D(3), D(4))
+    n = A._nav_state(s, D(100), D(2))
+    r0, r1 = math.hypot(float(s[0]), float(s[1])), math.hypot(float(n[0]), float(n[1]))
+    v0, v1 = math.hypot(float(s[2]), float(s[3])), math.hypot(float(n[2]), float(n[3]))
+    assert r1 - r0 == pytest.approx(100, abs=1e-6) and v1 - v0 == pytest.approx(2, abs=1e-9)
+    assert n[4:] == s[4:] and A._nav_state(s, D(0), D(0)) is s
+
+
+def test_closed_loop_navigation_bias_passes_to_burnout_altitude():
+    """Sesgo de navegación de +100 m radial y +1 m/s: el guía apunta al objetivo con el estado que cree,
+    así que el apagado real queda ~100 m por debajo (el sesgo radial se transmite casi 1:1; medido:
+    −111 m con 100 m y −1111 m con 1000 m). γ sigue dentro de tolerancia."""
+    res = _cl(thrust_factor=D("0.97"), update_period_s=D(40), estimate_thrust=True,
+              nav_radial_error_m=D(100), nav_speed_error_m_s=D(1))
+    assert res.verified
+    assert -140 < float(res.altitude_error_m) < -80
+    assert abs(float(res.gamma_error_rad)) < 2e-4

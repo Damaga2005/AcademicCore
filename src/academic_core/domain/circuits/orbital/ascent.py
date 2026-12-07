@@ -502,6 +502,17 @@ def _newton2(fun, x0: list, max_iterations: int, tol: tuple) -> tuple:
     raise ControlError(ControlStatus.MAX_ITERATIONS, f"re-guiado: no converge en {max_iterations} iteraciones")
 
 
+def _nav_state(s: tuple, dr: Decimal, dv: Decimal) -> tuple:
+    """Estado con un sesgo de navegación: +dr en la dirección radial y +dv a lo largo de la velocidad."""
+    if dr == 0 and dv == 0:
+        return s
+    ctx = make_context()
+    r = decimal_sqrt(ctx.add(ctx.multiply(s[0], s[0]), ctx.multiply(s[1], s[1])))
+    v = decimal_sqrt(ctx.add(ctx.multiply(s[2], s[2]), ctx.multiply(s[3], s[3])))
+    return (ctx.add(s[0], ctx.multiply(dr, ctx.divide(s[0], r))), ctx.add(s[1], ctx.multiply(dr, ctx.divide(s[1], r))),
+            ctx.add(s[2], ctx.multiply(dv, ctx.divide(s[2], v))), ctx.add(s[3], ctx.multiply(dv, ctx.divide(s[3], v)))) + s[4:]
+
+
 def _sensed_acceleration(p: dict, t: Decimal) -> tuple:
     """Lectura de un acelerómetro ideal: (T/m en t, tramo propulsado que contiene t)."""
     ctx = make_context()
@@ -518,7 +529,8 @@ def _estimate_stage(p_true: dict, t_here: Decimal, sample_dt: Decimal, stages) -
     Devuelve None si las dos lecturas no caen en la misma etapa guiada."""
     ctx = make_context()
     t_a = ctx.subtract(t_here, sample_dt)
-    a2, sg2 = _sensed_acceleration(p_true, ctx.subtract(t_here, Decimal("1E-9")))
+    t_b = ctx.subtract(t_here, Decimal("1E-9"))  # justo antes de t: dentro del tramo aunque t sea un corte
+    a2, sg2 = _sensed_acceleration(p_true, t_b)
     if "stage" not in sg2 or t_a < sg2["t0"]:
         return None
     a1, sg1 = _sensed_acceleration(p_true, t_a)
@@ -527,8 +539,8 @@ def _estimate_stage(p_true: dict, t_here: Decimal, sample_dt: Decimal, stages) -
     inv_slope = ctx.subtract(ctx.divide(Decimal(1), a1), ctx.divide(Decimal(1), a2))
     if inv_slope <= 0:
         raise ControlError(ControlStatus.INCONSISTENT, "acelerómetro: la aceleración no crece en la etapa")
-    ve = ctx.divide(sample_dt, inv_slope)
-    return {"stage": sg2["stage"], "t0": sg2["t0"], "ve": ve, "a": a2, "t": t_here,
+    ve = ctx.divide(ctx.subtract(t_b, t_a), inv_slope)
+    return {"stage": sg2["stage"], "t0": sg2["t0"], "ve": ve, "a": a2, "t": t_b,
             "prop": stages[sg2["stage"] - 1].propellant_kg}
 
 
@@ -566,7 +578,11 @@ class ClosedLoopAscent:
                          "el guía re-planifica con el modelo nominal desde la posición y velocidad reales "
                          "(sin ruido de medida); la masa y los tiempos de etapa los toma del modelo nominal",
                          "ley de tangente lineal normalizada con los tiempos nominales; re-guiado en los "
-                         "instantes dados o periódico hasta freeze_before_s antes del apagado nominal")
+                         "instantes dados o periódico hasta freeze_before_s antes del apagado nominal",
+                         "navegación: sesgo fijo opcional (radial y de velocidad) en el estado que usa el guía; "
+                         "acelerómetro ideal",
+                         "con solo el acelerómetro, un error de empuje y uno de masa de la etapa con la misma v_e "
+                         "dan las mismas lecturas: estimate_thrust supone la masa nominal")
 
     @property
     def verified(self) -> bool:
@@ -580,6 +596,7 @@ def closed_loop_linear_tangent(stages, payload_kg: Decimal, cd: Decimal, area_m2
                                freeze_before_s: Decimal = Decimal(20), isp_factor: Decimal | None = None,
                                cd_factor: Decimal = Decimal(1), payload_delta_kg: Decimal = Decimal(0),
                                estimate_thrust: bool = False, sample_dt_s: Decimal = Decimal(10),
+                               nav_radial_error_m: Decimal = Decimal(0), nav_speed_error_m_s: Decimal = Decimal(0),
                                target_gamma_rad: Decimal = Decimal(0),
                                rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
                                dt_s: Decimal = Decimal(1), altitude_tol_m: Decimal = Decimal(2000),
@@ -641,6 +658,8 @@ def closed_loop_linear_tangent(stages, payload_kg: Decimal, cd: Decimal, area_m2
     law = (ts_law, g_plan.pitch_start_rad, g_plan.pitch_end_rad, tb_law)
     updates = [law]
     sdt = _pos(sample_dt_s, "intervalo del acelerómetro")
+    dr_nav, dv_nav = _dec(nav_radial_error_m, "error radial de navegación"), _dec(nav_speed_error_m_s,
+                                                                               "error de velocidad de navegación")
     s_true, t_now = None, Decimal(0)
     for u in times + [None]:
         p_true["start"] = None if s_true is None else (s_true, t_now)
@@ -649,7 +668,8 @@ def closed_loop_linear_tangent(stages, payload_kg: Decimal, cd: Decimal, area_m2
         s_true, _, t_now, _ = _integrate(p_true, dt)
         if u is None:
             break
-        here, t_here = s_true, t_now
+        t_here = t_now
+        here = _nav_state(s_true, dr_nav, dv_nav)  # lo que el guía cree (navegación con sesgo)
         est = _estimate_stage(p_true, t_here, sdt, stages) if estimate_thrust else None
         if est is not None:
             p_tmp, _, _, _, _, _ = _prepare(stages, *common, G0, g_plan)
