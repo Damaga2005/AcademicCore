@@ -924,6 +924,7 @@ def _deg_from(text: str, label: str) -> Decimal:
     return _deg(S.parse(text, "angle", label=label))
 
 
+_DAYFRAC_TD = re.compile(r"^\s*(\d{4})-(\d{1,2})-(\d{1,2}\.\d+)\s*(?:TD|TT)\s*$")
 _EPOCH_TD = re.compile(r"^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s*(?:TD|TT)\s*$")
 
 
@@ -933,6 +934,12 @@ def _jde_from(jde: str | None, date: str | None) -> Decimal:
         raise ControlError(ControlStatus.INVALID, "dé el JDE o la fecha «AAAA-MM-DD HH:MM TD» (solo uno)")
     if jde is not None:
         return _number(jde, "JDE")
+    fr = _DAYFRAC_TD.match(date) if isinstance(date, str) else None
+    if fr:  # «2028-11-13.19 TD»: día con fracción (Meeus)
+        day = Decimal(fr.group(3))
+        whole = int(day.to_integral_value(rounding="ROUND_FLOOR"))
+        return make_context().add(OS.julian_date(int(fr.group(1)), int(fr.group(2)), whole),
+                                  make_context().subtract(day, Decimal(whole)))
     m = _EPOCH_TD.match(date) if isinstance(date, str) else None
     if not m:
         raise ControlError(ControlStatus.INVALID, f"fecha no válida {date!r} (formato «AAAA-MM-DD HH:MM TD»)")
@@ -954,6 +961,19 @@ def precesion(*, right_ascension: str, declination: str, jde_from: str, jde_to: 
     res = precess_equatorial(_deg_from(right_ascension, "α"), _deg_from(declination, "δ"),
                              _number(jde_from, "JDE inicial"), _number(jde_to, "JDE final"))
     require_verified(res.checks, "precesión")
+    return res
+
+
+def lugar_aparente(*, right_ascension: str, declination: str, jde: str | None = None, date: str | None = None,
+                   proper_motion_ra: str = "0", proper_motion_dec: str = "0", epoch_jde: str = "2451545.0"):
+    """Lugar aparente de una estrella (Meeus 23.a): movimiento propio (``proper_motion_ra`` en segundos de
+    tiempo por año, ``proper_motion_dec`` en ″ por año), precesión, nutación y aberración anual."""
+    from academic_core.domain.circuits.orbital.astrometry import apparent_place
+    res = apparent_place(_deg_from(right_ascension, "α"), _deg_from(declination, "δ"), _jde_from(jde, date),
+                         proper_motion_ra_s_per_year=_number(proper_motion_ra, "μα"),
+                         proper_motion_dec_arcsec_per_year=_number(proper_motion_dec, "μδ"),
+                         epoch_jde=_number(epoch_jde, "época"))
+    require_verified(res.checks, "lugar aparente")
     return res
 
 

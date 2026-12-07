@@ -73,7 +73,8 @@ def _split(text: object, label: str) -> tuple:
     return value, m.group(2)
 
 
-_DEG_MIN = re.compile(r"^\s*([+-]?)(\d+)\s*deg\s+(\d+(?:\.\d+)?)\s*min\s*$")
+_DEG_MIN = re.compile(r"^\s*([+-]?)(\d+)\s*deg\s+(\d+(?:\.\d+)?)\s*min(?:\s+(\d+(?:\.\d+)?)\s*s)?\s*$")
+_RA_HMS = re.compile(r"^\s*(\d+)h\s*(\d+)m\s*(\d+(?:\.\d+)?)s\s*$")
 _HMS = re.compile(r"^\s*(\d+)\s*h\s*(\d+)\s*(?:m|min)\s*(\d+(?:\.\d+)?)\s*s\s*$")
 
 
@@ -89,13 +90,22 @@ def parse(text: str, kind: str, *, label: str = "dato",
     ctx = make_context()
     if kind == "angle" and isinstance(text, str):
         dm = _DEG_MIN.match(text)
-        if dm:  # «37 deg 12.8 min»: grados y minutos sexagesimales
+        if dm:  # «37 deg 12.8 min» o «49 deg 13 min 42.48 s»: grados, minutos y segundos sexagesimales
             minutes = Decimal(dm.group(3))
-            if minutes >= 60:
-                raise ControlError(ControlStatus.INVALID, f"{label}: minutos ≥ 60")
-            mag = ctx.add(Decimal(dm.group(2)), ctx.divide(minutes, Decimal(60)))
+            secs = Decimal(dm.group(4)) if dm.group(4) else Decimal(0)
+            if minutes >= 60 or secs >= 60 or (dm.group(4) and minutes != minutes.to_integral_value()):
+                raise ControlError(ControlStatus.INVALID, f"{label}: minutos o segundos fuera de rango")
+            mag = ctx.add(Decimal(dm.group(2)), ctx.divide(ctx.add(minutes, ctx.divide(secs, Decimal(60))),
+                                                            Decimal(60)))
             deg = ctx.minus(mag) if dm.group(1) == "-" else mag
             return ctx.divide(ctx.multiply(deg, decimal_pi()), Decimal(180))
+        ra = _RA_HMS.match(text)
+        if ra:  # «2h44m11.986s»: ascensión recta en horas (1 h = 15°)
+            mins, secs = Decimal(ra.group(2)), Decimal(ra.group(3))
+            if mins >= 60 or secs >= 60:
+                raise ControlError(ControlStatus.INVALID, f"{label}: minutos o segundos ≥ 60")
+            hours = ctx.add(Decimal(ra.group(1)), ctx.divide(ctx.add(mins, ctx.divide(secs, Decimal(60))), Decimal(60)))
+            return ctx.divide(ctx.multiply(ctx.multiply(hours, Decimal(15)), decimal_pi()), Decimal(180))
     if kind == "time" and isinstance(text, str):
         hms = _HMS.match(text)
         if hms:  # «23h56m4s» o «23 h 56 min 4 s»: horas, minutos y segundos

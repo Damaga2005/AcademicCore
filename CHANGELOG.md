@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: lugar aparente (Meeus 23.a) y cobertura frente a un ejemplo publicado
+
+- `astrometry.apparent_place` y `annual_aberration` (Meeus ec. 23.3, con segundo camino vectorial), entrada
+  `lugar_aparente`; `statement` admite «2h44m11.986s», «49 deg 13 min 42.48 s» y fechas «2028-11-13.19 TD».
+- Meeus 23.a (θ Persei, vía Astro-satpass `t/star.t`): α = 2h46m14,390s y δ = +49°21′07,45″ oficiales;
+  el motor da 2h46m14,3903s y +49°21′07,448″: coincide. Mutación 4/4. Matriz TV-21.
+- Cobertura: patente US 10,951,305 B2, λ «around 4.74°»; el motor da 4,7414°: coincide; el área queda
+  parcial. Matriz TV-22.
+- Tests: astrometría + tierra + estado/Lambert + E0/UI: `244 tests, 243 passed, 1 xfailed`; más el de la
+  patente aparte: 1 passed.
+
 ## 2026-12-07 - AerospaceLab: navegación con sesgo, observabilidad y suite completa por trozos
 
 - Re-guiado con sesgo de navegación (`nav_radial_error_m`, `nav_speed_error_m_s`): el sesgo radial pasa

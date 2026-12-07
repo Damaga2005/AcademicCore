@@ -208,6 +208,10 @@ from academic_core.domain.circuits.orbital.astrometry import (  # noqa: E402
     precess_equatorial,
     refraction_from_apparent,
     refraction_from_true,
+    Aberration,
+    ApparentPlace,
+    annual_aberration,
+    apparent_place,
 )
 from academic_core.domain.circuits.orbital.j2_numeric import (
     J2_NUMERIC_VERSION,
@@ -305,5 +309,6 @@ __all__ = [
     "propagate_j2_numeric",
     "ASTROMETRY_VERSION", "Nutation", "Precession", "Refraction", "mean_obliquity", "nutation",
     "precess_equatorial", "refraction_from_apparent", "refraction_from_true",
+    "Aberration", "ApparentPlace", "annual_aberration", "apparent_place",
     "UPPER_ATMOSPHERE_VERSION", "UpperAtmosphere", "upper_atmosphere",
 ]

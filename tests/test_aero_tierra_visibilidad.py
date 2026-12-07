@@ -831,3 +831,14 @@ def test_visibility_numeric_j2_unverified_ephemeris_fails_closed(monkeypatch):
                              G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS), D(600), D(60), rad(10), MU,
                              body_radius_m=A_WGS, j2=J2_EARTH, j2_model="numeric")
     assert ei.value.status is ControlStatus.INCONSISTENT
+
+
+def test_coverage_published_example_us10951305():
+    """Ejemplo publicado: patente US 10,951,305 B2 (texto en Google Patents), ec. 1
+    λ = acos(R_e cos ε_min/(R_e + h)) − ε_min: «For R_e = 6370 km, ε_min = 40 degrees, and h = 500 km,
+    the Earth central angle is around 4.74 degrees». Tolerancia: media unidad de la última cifra (0,005°).
+    El área «around 872,700 km²» queda parcial: el motor da la fracción de esfera y pasarla a km² sería
+    aritmética del test (y la patente parece usar el círculo plano π(R·λ)²)."""
+    c = P.cobertura(altitude="500 km", min_elevation="40 deg", body_radius="6370 km")
+    assert c.verified
+    assert float(c.central_angle_deg) == pytest.approx(4.74, abs=0.005)

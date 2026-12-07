@@ -469,3 +469,169 @@ def mean_j2000_to_true_of_date(r_vec: tuple, jde: Decimal) -> TrueOfDate:
                     sep, bound),
               *nut.checks)
     return TrueOfDate(out, eqeq, nut, (zeta, zz, theta), checks)
+
+
+# -- aberración anual y lugar aparente de una estrella (Meeus cap. 23) ------------------------
+
+_KAPPA_ARCSEC = Decimal("20.49552")      # constante de aberración (Meeus cap. 23)
+_C_AU_PER_DAY = Decimal("173.1446327")   # velocidad de la luz en UA/día
+
+
+def _sun_geometric(jde: Decimal) -> tuple:
+    """Longitud verdadera geométrica del Sol (grados, equinoccio medio de la fecha), distancia (UA),
+    excentricidad y longitud del perihelio terrestre (grados): Meeus cap. 25 y 23."""
+    ctx = make_context()
+    t = _centuries(jde)
+    l0 = _poly(t, (Decimal("280.46646"), Decimal("36000.76983"), Decimal("0.0003032")))
+    m = _poly(t, (Decimal("357.52911"), Decimal("35999.05029"), Decimal("-0.0001537")))
+    e = _poly(t, (Decimal("0.016708634"), Decimal("-0.000042037"), Decimal("-0.0000001267")))
+    mr = _rad(m)
+    c = ctx.add(ctx.add(
+        ctx.multiply(_poly(t, (Decimal("1.914602"), Decimal("-0.004817"), Decimal("-0.000014"))), decimal_sin(mr)),
+        ctx.multiply(_poly(t, (Decimal("0.019993"), Decimal("-0.000101"))), decimal_sin(ctx.multiply(Decimal(2), mr)))),
+        ctx.multiply(Decimal("0.000289"), decimal_sin(ctx.multiply(Decimal(3), mr))))
+    lon = _wrap360(ctx.add(l0, c))
+    nu = _rad(ctx.add(m, c))
+    r = ctx.divide(ctx.multiply(Decimal("1.000001018"), ctx.subtract(Decimal(1), ctx.multiply(e, e))),
+                   ctx.add(Decimal(1), ctx.multiply(e, decimal_cos(nu))))
+    varpi = _poly(t, (Decimal("102.93735"), Decimal("1.71946"), Decimal("0.00046")))
+    return lon, r, e, varpi
+
+
+@dataclass(frozen=True)
+class Aberration:
+    delta_ra_arcsec: Decimal
+    delta_dec_arcsec: Decimal
+    checks: tuple
+    hypotheses: tuple = ("aberración anual de Meeus ec. 23.3 (κ = 20,49552″, términos de excentricidad)",
+                         "Sol de Meeus cap. 25 (baja precisión); sin aberración diurna ni efecto relativista")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def annual_aberration(right_ascension_deg: Decimal, declination_deg: Decimal, jde: Decimal) -> Aberration:
+    """Δα, Δδ por aberración anual (ecuador y equinoccio verdaderos de la fecha)."""
+    ctx = make_context()
+    a, d, jd = _dec(right_ascension_deg, "α"), _dec(declination_deg, "δ"), _dec(jde, "JDE")
+    if d.copy_abs() >= 90:
+        raise ControlError(ControlStatus.UNSUPPORTED, "aberración en α: |δ| < 90°")
+    lon, r_au, e, varpi = _sun_geometric(jd)
+    eps = _rad(nutation(jd).true_obliquity_deg)
+    ar, dr, sr, pr = _rad(a), _rad(d), _rad(lon), _rad(varpi)
+    ca, sa, cd, sd = decimal_cos(ar), decimal_sin(ar), decimal_cos(dr), decimal_sin(dr)
+    ce, se = decimal_cos(eps), decimal_sin(eps)
+    te = ctx.divide(se, ce)
+    ek = ctx.multiply(e, _KAPPA_ARCSEC)
+
+    def term(ang):
+        c_, s_ = decimal_cos(ang), decimal_sin(ang)
+        ra = ctx.divide(ctx.add(ctx.multiply(ctx.multiply(ca, c_), ce), ctx.multiply(sa, s_)), cd)
+        de = ctx.add(ctx.multiply(ctx.multiply(c_, ce), ctx.subtract(ctx.multiply(te, cd), ctx.multiply(sa, sd))),
+                     ctx.multiply(ctx.multiply(ca, sd), s_))
+        return ra, de
+
+    ra_s, de_s = term(sr)
+    ra_p, de_p = term(pr)
+    dra = ctx.add(ctx.multiply(ctx.minus(_KAPPA_ARCSEC), ra_s), ctx.multiply(ek, ra_p))
+    ddec = ctx.add(ctx.multiply(ctx.minus(_KAPPA_ARCSEC), de_s), ctx.multiply(ek, de_p))
+    # Segundo camino: u' = u + V/c − (u·V/c)u con V = velocidad de la Tierra (−dS/dt, S = vector
+    # geocéntrico del Sol en la eclíptica de la fecha), por diferencias centradas de ±0,05 d.
+    h = Decimal("0.05")
+
+    def sun_vec(jj):
+        lo, rr, _, _ = _sun_geometric(jj)
+        lr = _rad(lo)
+        x, y = ctx.multiply(rr, decimal_cos(lr)), ctx.multiply(rr, decimal_sin(lr))
+        return (x, ctx.multiply(y, ce), ctx.multiply(y, se))
+
+    sp, sm = sun_vec(ctx.add(jd, h)), sun_vec(ctx.subtract(jd, h))
+    vel = tuple(ctx.divide(ctx.minus(ctx.subtract(sp[i], sm[i])), ctx.multiply(Decimal(2), h)) for i in range(3))
+    beta = tuple(ctx.divide(x, _C_AU_PER_DAY) for x in vel)
+    u = (ctx.multiply(cd, ca), ctx.multiply(cd, sa), sd)
+    ub = sum((ctx.multiply(u[i], beta[i]) for i in range(3)), Decimal(0))
+    u2 = tuple(ctx.add(u[i], ctx.subtract(beta[i], ctx.multiply(ub, u[i]))) for i in range(3))
+    n2 = norm(u2)
+    u2 = tuple(ctx.divide(x, n2) for x in u2)
+    a2 = decimal_atan2(u2[1], u2[0])
+    d2 = decimal_asin(u2[2])
+    dra2 = _deg(ctx.subtract(a2, ar))
+    dra2 = ctx.subtract(dra2, ctx.multiply(Decimal(360), (dra2 / Decimal(360)).to_integral_value()))
+    dra2 = ctx.multiply(dra2, _ARCSEC_PER_DEG)
+    ddec2 = ctx.multiply(_deg(ctx.subtract(d2, dr)), _ARCSEC_PER_DEG)
+    # Tolerancia: 23.3 usa κ medio y el Sol de baja precisión; la vectorial usa la velocidad real de
+    # esa misma órbita: difieren unas centésimas de segundo de arco (escalado con 1/cos δ en α).
+    tol = Decimal("0.05")
+    checks = (
+        compare_abs("Δα·cos δ (23.3) = vectorial", ctx.multiply(ctx.subtract(dra, dra2), cd), Decimal(0), tol),
+        compare_abs("Δδ (23.3) = vectorial", ctx.subtract(ddec, ddec2), Decimal(0), tol),
+    )
+    return Aberration(dra, ddec, checks)
+
+
+@dataclass(frozen=True)
+class ApparentPlace:
+    right_ascension_deg: Decimal
+    declination_deg: Decimal
+    mean_right_ascension_deg: Decimal    # tras movimiento propio y precesión
+    mean_declination_deg: Decimal
+    nutation: Nutation
+    aberration: Aberration
+    checks: tuple
+    hypotheses: tuple = ("movimiento propio lineal en α y δ (Meeus 21.b)", "precesión IAU 1976",
+                         "nutación IAU 1980 por rotación (R_x(ε)·R_z(Δψ)·R_x(−ε₀))",
+                         "aberración anual 23.3; sin paralaje anual, velocidad radial ni deflexión de la luz")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def apparent_place(right_ascension_deg: Decimal, declination_deg: Decimal, jde: Decimal, *,
+                   proper_motion_ra_s_per_year: Decimal = Decimal(0),
+                   proper_motion_dec_arcsec_per_year: Decimal = Decimal(0),
+                   epoch_jde: Decimal = Decimal("2451545.0")) -> ApparentPlace:
+    """Lugar aparente de una estrella dada en el ecuador y equinoccio medios de ``epoch_jde``."""
+    ctx = make_context()
+    a0, d0, jd, ep = (_dec(right_ascension_deg, "α"), _dec(declination_deg, "δ"), _dec(jde, "JDE"),
+                      _dec(epoch_jde, "época"))
+    mu_a, mu_d = _dec(proper_motion_ra_s_per_year, "μα"), _dec(proper_motion_dec_arcsec_per_year, "μδ")
+    years = ctx.divide(ctx.subtract(jd, ep), Decimal("365.25"))
+    # μα en segundos de tiempo por año: 1 s = 15″ = 15/3600 grados.
+    a1 = ctx.add(a0, ctx.divide(ctx.multiply(ctx.multiply(mu_a, Decimal(15)), years), _ARCSEC_PER_DEG))
+    d1 = ctx.add(d0, ctx.divide(ctx.multiply(mu_d, years), _ARCSEC_PER_DEG))
+    if d1.copy_abs() >= 90:
+        raise ControlError(ControlStatus.UNSUPPORTED, "el movimiento propio lleva |δ| a 90°")
+    prec = precess_equatorial(a1, d1, ep, jd)
+    nut = nutation(jd)
+    to_rad = lambda arcsec: _rad(ctx.divide(arcsec, _ARCSEC_PER_DEG))  # noqa: E731
+    ar, dr = _rad(prec.right_ascension_deg), _rad(prec.declination_deg)
+    u = (ctx.multiply(decimal_cos(dr), decimal_cos(ar)), ctx.multiply(decimal_cos(dr), decimal_sin(ar)),
+         decimal_sin(dr))
+    ut = _rx(_rz(_rx(u, ctx.minus(_rad(nut.mean_obliquity_deg))), to_rad(nut.nutation_longitude_arcsec)),
+             _rad(nut.true_obliquity_deg))
+    a_t = _wrap360(_deg(decimal_atan2(ut[1], ut[0])))
+    d_t = _deg(decimal_asin(ut[2]))
+    ab = annual_aberration(a_t, d_t, jd)
+    a_app = _wrap360(ctx.add(a_t, ctx.divide(ab.delta_ra_arcsec, _ARCSEC_PER_DEG)))
+    d_app = ctx.add(d_t, ctx.divide(ab.delta_dec_arcsec, _ARCSEC_PER_DEG))
+    # Segundo camino para la nutación: fórmulas de primer orden de Meeus 23.1 (≈ 0,01″ de acuerdo).
+    eps = _rad(nut.true_obliquity_deg)
+    td = ctx.divide(decimal_sin(dr), decimal_cos(dr))
+    dpsi, deps = nut.nutation_longitude_arcsec, nut.nutation_obliquity_arcsec
+    da1 = ctx.subtract(ctx.multiply(ctx.add(decimal_cos(eps), ctx.multiply(ctx.multiply(decimal_sin(eps),
+                                                                                    decimal_sin(ar)), td)), dpsi),
+                       ctx.multiply(ctx.multiply(decimal_cos(ar), td), deps))
+    dd1 = ctx.add(ctx.multiply(ctx.multiply(decimal_sin(eps), decimal_cos(ar)), dpsi),
+                  ctx.multiply(decimal_sin(ar), deps))
+    rot_da = ctx.subtract(a_t, prec.right_ascension_deg)
+    rot_da = ctx.subtract(rot_da, ctx.multiply(Decimal(360), (rot_da / Decimal(360)).to_integral_value()))
+    rot_dd = ctx.subtract(d_t, prec.declination_deg)
+    checks = (*prec.checks, *nut.checks, *ab.checks,
+              compare_abs("nutación en α: rotación = Meeus 23.1",
+                          ctx.multiply(ctx.subtract(ctx.multiply(rot_da, _ARCSEC_PER_DEG), da1), decimal_cos(dr)),
+                          Decimal(0), Decimal("0.01")),
+              compare_abs("nutación en δ: rotación = Meeus 23.1",
+                          ctx.subtract(ctx.multiply(rot_dd, _ARCSEC_PER_DEG), dd1), Decimal(0), Decimal("0.01")))
+    return ApparentPlace(a_app, d_app, prec.right_ascension_deg, prec.declination_deg, nut, ab, checks)

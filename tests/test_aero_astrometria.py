@@ -295,3 +295,49 @@ def test_look_angles_statement_entry_apparent_and_refraction():
     assert app.elevation_rad != base.elevation_rad
     with pytest.raises(ControlError):
         P.angulos_observacion(**kw, pressure="1010 hPa")
+
+
+# -- Regla 11: Meeus 23.a (lugar aparente de θ Persei) ----------------------------------------
+# Fuente: J. Meeus, «Astronomical Algorithms», 2.ª ed. (1998), ejemplos 21.b (datos J2000 y
+# movimiento propio) y 23.a (lugar aparente), transcritos en el test t/star.t (líneas 21–49) del módulo
+# Perl Astro-satpass 0.135 (Astro::Coord::ECI::Star). Respuesta: α = 2h46m14,390s, δ = +49°21′07,45″.
+# Tolerancia: media unidad de la última cifra impresa (0,0005 s y 0,005″).
+MEEUS_23A = {"source": "Meeus 1998, ej. 23.a (vía Astro-satpass t/star.t)",
+             "ra_s": 2 * 3600 + 46 * 60 + 14.390, "dec_arcsec": 49 * 3600 + 21 * 60 + 7.45}
+
+
+def test_meeus_23a_apparent_place_through_the_statement_entry():
+    r = P.lugar_aparente(right_ascension="2h44m11.986s", declination="49 deg 13 min 42.48 s",
+                         date="2028-11-13.19 TD", proper_motion_ra="0.03425", proper_motion_dec="-0.0895")
+    assert r.verified
+    ra_s = float(r.right_ascension_deg) / 15 * 3600
+    dec_as = float(r.declination_deg) * 3600
+    assert ra_s == pytest.approx(MEEUS_23A["ra_s"], abs=0.0005), (ra_s, MEEUS_23A)
+    assert dec_as == pytest.approx(MEEUS_23A["dec_arcsec"], abs=0.005), (dec_as, MEEUS_23A)
+
+
+@pytest.mark.parametrize("jde_offset", [0, 91.3, 182.6, 273.9])
+def test_aberration_at_ecliptic_pole_is_a_circle_of_radius_kappa(jde_offset):
+    """Oráculo clásico: una estrella en el polo de la eclíptica describe un círculo de radio κ ≈ 20,5″
+    (± e·κ ≈ 0,34″ por la excentricidad)."""
+    jde = D("2461000.5") + D(repr(jde_offset))
+    eps = float(A.nutation(jde).true_obliquity_deg)
+    ra, dec = D(270), D(repr(90 - eps))
+    ab = A.annual_aberration(ra, dec, jde)
+    assert ab.verified
+    shift = math.hypot(float(ab.delta_ra_arcsec) * math.cos(math.radians(90 - eps)), float(ab.delta_dec_arcsec))
+    assert 20.49552 * (1 - 0.0168) - 0.01 < shift < 20.49552 * (1 + 0.0168) + 0.01
+
+
+def test_apparent_place_parsing_and_validation():
+    from academic_core.domain.circuits.orbital import statement as S
+    assert float(S.parse("2h00m00s", "angle")) == pytest.approx(math.radians(30), rel=1e-30)
+    assert float(S.parse("49 deg 13 min 42.48 s", "angle")) == pytest.approx(
+        math.radians(49 + 13 / 60 + 42.48 / 3600), rel=1e-15)
+    for bad in ("2h60m0s", "49 deg 13.5 min 2 s", "49 deg 13 min 60 s"):
+        with pytest.raises(ControlError):
+            S.parse(bad, "angle")
+    j = P._jde_from(None, "2028-11-13.19 TD")
+    assert j == D("2462088.69")  # 2028-11-13 0h TD = 2462088.5
+    with pytest.raises(ControlError):
+        A.apparent_place(D(10), D("89.99999"), D("2462088.69"), proper_motion_dec_arcsec_per_year=D(100000))
