@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: N_wet de P.453-14 desde los mapas oficiales (A-03)
+
+- Motor nuevo `satcom/refractivity_maps.py` (`ae-refractivity-maps/1`); conjunto «p453-14» y `load_p453_annual`.
+- Validación (regla 11, «P.453-14 Nwet»): 8/8 a 1E-12 (solo p = 50 %). Mutaciones 3/3.
+
 ## 2026-12-07 - AerospaceLab: nubes P.840-9 desde los mapas oficiales (A-03)
 
 - Motor nuevo `satcom/cloud_maps.py` (`ae-cloud-maps/1`): L(p) anual y mensual (§4.2.1) y valores de mapa (§4.2.2).

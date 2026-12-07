@@ -95,6 +95,32 @@ DATASETS = {
             "R-REC-P1511-3-2.zip/EGM2008.txt": "47c4d7a45e171a50bb49cdc85f0444bbfbcfbda39d17951e86e9272f645b1baf",
         },
     ),
+    "p453-14": Dataset(
+        name="p453-14",
+        # suplemento de 249 MB (anual, mensual y otros datos); solo se extraen los N_wet anuales
+        url="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.453-14-201908-I!!ZIP-E.zip",
+        zip_sha256="b9eaf20c7f6a5ac657130d6ed74730fa42e182192e1c340e939f593282980ed6",
+        members={
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_01.TXT": "15cb3c6a39bb3e183cb8d4b2a38dd9fe8842d9c4f22d079c5af72cfcbb473c75",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_02.TXT": "e9286418fcb66fd73b2700bd5164e929b53093c1898b4ff5d9f529f831184613",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_03.TXT": "5956a07cc2ad5b688789bcc63fa2034e4aae0e5c64a7fb1d61ae7ebe4fc66536",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_05.TXT": "15cdc316cc5e5bc58583e63bb8f993ff6ffd1f11e7b1113f71299c9dd7031e33",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_1.TXT": "5e73b3de77802dad5aedde30fa1d05ce325190645b1afbd6265d9da5d13673ef",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_10.TXT": "9d839ec2019cffe655e94a31f48ef412006cc613ee989b039d99f4dabbe19987",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_2.TXT": "c4156229dcb1529252eaf7fa1a34cb2f2dfdf8842b72873d7df490d818f55c92",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_20.TXT": "a82d609966727da11ba643af88311ac812c308bd3df484ba8c871d74d1f73bcd",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_3.TXT": "88da02ed6b0accf06e93be5af878372b6a050db741174ab5882f5e4676cdadca",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_30.TXT": "2875a4f3f48e26b1a604db5c97e7ac18b552b5bb4851e089d03ade94e8947a45",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_5.TXT": "eba587be951a1392a3e2c016d54cc2e33fdd10fa5fde4aa31755bad2508d3e69",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_50.TXT": "37c4d0630a6f66d9d3e0de709ea80f0b7e71bcc091e8671988c93a04e7b36b85",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_60.TXT": "59eca31b4f33fad19179f68df319b7ab9509129a255862e2ae6ff71b4c187e19",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_70.TXT": "3885cf51f7f7bc9c9f4a65278bc9afb1500b42014bf59d9d45159518fd34f0bd",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_80.TXT": "1988cdd1f54b888a25982426c8390e25d7ae7fad6fb5be9dad88cdcb21ef14ea",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_90.TXT": "a6b892583b2bdd5cdee26dd8119d4944dd02a3ad0ff5b703a3d5c29e06de933e",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_95.TXT": "2042e138308294cde6ed7044d7670a3bc8888332dd697e119303637c35b64c4a",
+            "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/NWET_Annual_99.TXT": "451b5d261e0e785813e14a6ba60c5d39705b838c1ddb2448a099875bf12d2e9a",
+        },
+    ),
 }
 
 # P.840-9: cada mapa es una «parte» de la Recomendación (Part01 anual, Part02-13 meses, Part14 log-normal)
@@ -654,3 +680,17 @@ def load_p840_lognormal(*, download: bool = True) -> LazyGrids:
     def loader(member: str):
         return lambda: p840_grid(read_member_text(ds, member, download=download), f"{ds}/{member}")
     return LazyGrids({k: loader(f"{k}.TXT") for k in ("mL", "sL", "PL")})
+
+
+def load_p453_annual(*, download: bool = True) -> LazyGrids:
+    """P.453-14 N_wet anual: {p (Decimal, %) → ItuGrid}, leídos bajo demanda."""
+    from decimal import Decimal
+
+    from academic_core.domain.circuits.satcom.refractivity_maps import ANNUAL_PROBABILITIES, p453_grid
+    ds = "p453-14"
+    base = "P.453_NWET_Maps.zip/P.453_NWET_Maps_Annual.zip/"
+    ensure_member(ds, f"{base}NWET_Annual_50.TXT", download=download)
+
+    def loader(member: str):
+        return lambda: p453_grid(read_member_text(ds, member, download=download), f"{ds}/{member}")
+    return LazyGrids({Decimal(p): loader(f"{base}NWET_Annual_{s}.TXT") for p, s in ANNUAL_PROBABILITIES})
