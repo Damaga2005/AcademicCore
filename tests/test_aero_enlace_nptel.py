@@ -311,10 +311,31 @@ def test_propiedades_semana5():
                                     carrier_dbw=26) == 39
     # acoplador: 10 W acoplados y 0 dB → 10 dBW
     assert abs(LP.coupler_main_line_power_dbw(coupled_power_w=10, coupling_db=0) - 10) < D("1E-25")
-    # envolvente: 29 dBi a 1°, −3,5 dBi a 20° (29 − 25·log 20 = −3,526), decreciente
-    env = [LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=t, d_over_lambda=75) for t in (1, 2, 5, 10, 20)]
+    # envolvente (D/λ = 150, tramo desde 1°): 29 dBi a 1°, −3,5 dBi a 20° (29 − 25·log 20 = −3,526), decreciente
+    env = [LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=t, d_over_lambda=150) for t in (1, 2, 5, 10, 20)]
     assert env[0] == 29 and env == sorted(env, reverse=True)
     assert abs(env[-1] - (29 - 25 * D(20).log10())) < D("1E-25")
+
+
+def test_envolvente_s580_limite_inferior_100_lambda_sobre_d():
+    """S.580-6 recomienda 1: el tramo empieza en el mayor de 1° y 100λ/D (no siempre en 1°)."""
+    from academic_core.domain.circuits.control.errors import ControlError
+    f = LP.earth_station_sidelobe_envelope_dbi
+    # D/λ = 75 → 100λ/D = 1,333…°: 1,2° queda fuera; 1,34° dentro
+    with pytest.raises(ControlError):
+        f(off_axis_deg=D("1.2"), d_over_lambda=75)
+    assert abs(f(off_axis_deg=D("1.34"), d_over_lambda=75) - (29 - 25 * D("1.34").log10())) < D("1E-25")
+    # D/λ = 50 → 2°: frontera incluida, justo por debajo fuera
+    assert abs(f(off_axis_deg=2, d_over_lambda=50) - (29 - 25 * D(2).log10())) < D("1E-25")
+    with pytest.raises(ControlError):
+        f(off_axis_deg=D("1.999"), d_over_lambda=50)
+    # D/λ = 100 → 1°: coinciden los dos límites
+    assert f(off_axis_deg=1, d_over_lambda=100) == 29
+    with pytest.raises(ControlError):
+        f(off_axis_deg=D("0.999"), d_over_lambda=100)
+    # D/λ = 200 → 100λ/D = 0,5°, pero el límite es 1°: 0,8° fuera
+    with pytest.raises(ControlError):
+        f(off_axis_deg=D("0.8"), d_over_lambda=200)
 
 
 def test_propiedades_semana7():

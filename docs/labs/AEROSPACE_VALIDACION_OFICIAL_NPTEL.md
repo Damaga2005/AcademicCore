@@ -109,7 +109,8 @@ Excluidas:
   para θ = 1°: no se puede decidir sin θ.
 - S5-P10 (envolvente de lóbulos laterales, D/λ ≥ 50, 1°–20°): la respuesta es la fórmula misma
   (29 − 25·log θ); comparar el motor con ella sería circular. `earth_station_sidelobe_envelope_dbi` queda
-  **sin caso oficial** (solo dominio y propiedades).
+  **sin caso oficial** (solo dominio y propiedades). Su texto se contrastó después con S.580-6: el límite inferior
+  es max(1°, 100λ/D) (corregido; ver `AEROSPACE_VALIDACION_OFICIAL_ITU.md`).
 - S7-P8 (dos tonos con relación de amplitud 2:1, relación entre los dos productos de IMD3, aceptada
   18 dB): con la serie de Taylor los productos van como A1²A2 y A1A2², cuya relación es 2 (6 dB). No se
   encuentra un modelo justificable que dé 18 dB: no se codifica una regla para el ejercicio.

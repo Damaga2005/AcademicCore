@@ -409,20 +409,23 @@ def joint_site_attenuation_db(*, single_site_attenuation_db: object, diversity_g
 
 
 def earth_station_sidelobe_envelope_dbi(*, off_axis_deg: object, d_over_lambda: object) -> Decimal:
-    """Envolvente de lóbulos laterales de estación terrena (Rec. ITU-R S.580, D/λ ≥ 50):
-    G = 29 − 25·log10 φ dBi para 1° ≤ φ ≤ 20°, que no debe superar el 90 % de los picos.
+    """Envolvente de lóbulos laterales de estación terrena, Rec. ITU-R S.580-6 recomienda 1:
+    G = 29 − 25·log10 φ dBi (objetivo que no debe superar al menos el 90 % de los picos), para
+    φ entre max(1°, 100λ/D) y 20°; Nota 3: solo D/λ ≥ 50.
 
-    Solo ese tramo: fuera de 1°–20° o con D/λ < 50 → UNSUPPORTED (el resto de la máscara
-    no está implementado). Coeficientes según S.580 de memoria del autor: el texto de la
-    Recomendación **no** se ha contrastado aquí, y no hay caso oficial que lo valide (la
-    pregunta NPTEL S5-P10 pide la propia fórmula y queda excluida por circular)."""
+    Texto contrastado con S.580-6 (2003, SHA-256 en ``AEROSPACE_VALIDACION_OFICIAL_ITU.md``).
+    Fuera de ese tramo → UNSUPPORTED: la Recomendación remite a S.465 más allá de 20° (y su
+    Nota 5, −3,5 dBi en 20°–26,3°, es condicional a una discontinuidad con S.465) y a RR Ap. 7
+    por debajo; nada de eso está implementado. Sin caso oficial que lo valide (NPTEL S5-P10
+    pide la propia fórmula y queda excluida por circular)."""
     phi = _dec(off_axis_deg, "φ")
     dl = _pos(d_over_lambda, "D/λ")
     if dl < 50:
-        raise _fail(ControlStatus.UNSUPPORTED, "solo se implementa la envolvente para D/λ ≥ 50")
-    if not (1 <= phi <= 20):
-        raise _fail(ControlStatus.UNSUPPORTED, "solo se implementa el tramo 1° ≤ φ ≤ 20°")
+        raise _fail(ControlStatus.UNSUPPORTED, "S.580 Nota 3: solo D/λ ≥ 50")
     ctx = make_context()
+    lower = max(_D(1), ctx.divide(100, dl))
+    if not (lower <= phi <= 20):
+        raise _fail(ControlStatus.UNSUPPORTED, f"S.580: solo max(1°, 100λ/D) = {lower}° ≤ φ ≤ 20°")
     return ctx.subtract(29, ctx.multiply(25, ctx.log10(phi)))
 
 

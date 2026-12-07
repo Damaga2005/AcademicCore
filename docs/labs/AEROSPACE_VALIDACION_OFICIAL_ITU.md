@@ -19,6 +19,7 @@
 | P.676-13, fichero de datos «Part 2» (`R11010000020002TXTM.txt`) | `a57cb11235018c77a6ccea0bc985df6a1b2c6a841c6dfe9e65154e962ff2f95d` |
 | Rec. ITU-R P.835-6 (12/2017), `R-REC-P.835-6-201712-S!!PDF-E.pdf` | `490a51953dd20051e6f99204d2d76da42853e79c86ef8ca754216d68131d6765` |
 | Rec. ITU-R P.676-13 (08/2022), `R-REC-P.676-13-202208-I!!PDF-E.pdf` | `8c09b2d2c120bdae33f60c2a7abff873374d54075ce0dc71060de8a5507bbe2f` |
+| Rec. ITU-R S.580-6 (01/2004), `R-REC-S.580-6-200401-I!!PDF-E.pdf` (solo texto; sin ejemplos numéricos) | `529186072dad7c8fad2e5df3f5d242832d84a9e2297ac82985f2230f086f7bec` |
 | «Validation examples for Study Group 3 Earth-space propagation prediction methods», v8.3.0 (2024-02-12), `CG-3M3J-13-ValEx-Rev8.3.0.xlsx` | `5d2f4b6789de111de50b2be0cc91d9518c873d0e97299e4328abce55088af768` |
 
 ## Qué entra como dato (y por qué no es trabajo del test)
@@ -113,6 +114,7 @@ redondeo documentada (1 < x ≤ 1 + 1E-45 → x = 1) y el test pasó de tolerar 
 
 ## Lo que no se ha validado
 
+- Envolvente de lóbulos laterales S.580 (`link_problems.earth_station_sidelobe_envelope_dbi`): texto contrastado con S.580-6 (recomienda 1 y Nota 3), pero **sin caso oficial numérico**. El contraste destapó un defecto: el tramo empieza en max(1°, 100λ/D), no siempre en 1°; con 50 ≤ D/λ < 100 el motor aceptaba ángulos entre 1° y 100λ/D. Corregido; tests de frontera (D/λ = 50, 75, 100, 200) y mutaciones 3/3. Fuera del tramo (S.465 más allá de 20°, Nota 5 condicional, RR Ap. 7 por debajo) sigue UNSUPPORTED.
 - Mapas P.837/P.839/P.1511 (no implementados).
 - Gases en trayecto oblicuo: hecho el método instantáneo del Anexo 2 (§1.1 y método 1 de §2.1). También hecho el método por capas
   con refracción (Anexo 1 §2.2.1, §2.2.4-2.2.5, `satcom/gas_layers.py`) con la atmósfera media anual global de
