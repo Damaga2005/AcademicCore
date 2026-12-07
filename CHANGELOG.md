@@ -17,6 +17,11 @@
 - Tests: `test_aero_tierra_visibilidad.py` + `test_aero_estado_lambert_propulsion.py`: 47 passed (incluye
   los 9 de J2 numérico); `test_aero_ascenso_giro.py`: los 20 existentes pasan con el código nuevo, y los 4
   nuevos pasan (el de Isp tras corregir el oráculo, que no extrapolaba la primera ley).
+- **Batería amplia al cierre** (todos los `test_aero_*`, `test_product_aerospace`, `test_architecture`,
+  `test_circuits_ci15_migracion_backup`, `test_migration`, `test_html_docs`): `825 tests, 792 passed,
+  33 xfailed`, 0 fallos, código de salida 0. La suite completa del repositorio se paró al 21 % (sin fallos
+  hasta ahí) porque no cabía en su límite de tiempo y corría el código anterior: **sin resultado completo**.
+  CI de GitHub: bloqueada por facturación de la cuenta.
 
 ## 2026-12-07 - AerospaceLab: eclipses oficiales TU Delft AE2104 (regla 11)
 
