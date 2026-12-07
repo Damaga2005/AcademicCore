@@ -55,12 +55,15 @@ def sqrt_bounds(q: F, orden: int = 6) -> Enclosure:
     """Cota exacta de √q para q racional positivo, por bisección entera."""
     if q <= 0:
         raise ValueError("raíz cuadrada requiere un racional positivo")
+    # √(n/d) = √(n·d)/d. Hasta el 2026-12-07 faltaba dividir por d: √(1/4) salía 2
+    # y `cotas` llegó a «demostrar» √(1/4) > 1.
     escala = 10 ** max(1, orden)
     objetivo = q.numerator * q.denominator * escala * escala
     a = isqrt(objetivo)
+    den = escala * q.denominator
     if a * a == objetivo:
-        return Enclosure(F(a, escala), F(a, escala))
-    return Enclosure(F(a, escala), F(a + 1, escala))
+        return Enclosure(F(a, den), F(a, den))
+    return Enclosure(F(a, den), F(a + 1, den))
 
 
 def _atan_inv(k: int, terminos: int) -> Enclosure:
@@ -122,6 +125,62 @@ def ln_bounds(q: F, orden: int = 6) -> Enclosure:
     return Enclosure(2 * s - resto, 2 * s + resto)
 
 
+def _fuera(enc: Enclosure, digitos: int) -> Enclosure:
+    """Redondea hacia fuera a denominador 10^digitos (sigue siendo una cota)."""
+    d = 10 ** digitos
+    lo = F((enc.lo.numerator * d) // enc.lo.denominator, d)
+    hi = F(-((-enc.hi.numerator * d) // enc.hi.denominator), d)
+    return Enclosure(lo, hi)
+
+
+def _exp_racional(q: F, orden: int) -> Enclosure:
+    """e^q para q racional (2026-12-07): reducción q/2^m con |q/2^m| ≤ 1/2, Taylor
+    con resto |x|^N/N!·e^|x| ≤ 2·|x|^N/N!, y m cuadrados de intervalos positivos.
+    Se redondea hacia fuera en cada paso para no arrastrar fracciones enormes."""
+    digitos = orden + 12
+    m = 0
+    while abs(q) / 2 ** m > F(1, 2):
+        m += 1
+    x = q / 2 ** m
+    n = orden + 8
+    s, term = F(0), F(1)
+    for i in range(n):
+        s += term
+        term = term * x / (i + 1)
+    resto = 2 * abs(term)
+    enc = _fuera(Enclosure(s - resto, s + resto), digitos)
+    for _ in range(m):
+        enc = _fuera(enc * enc, digitos)
+    return enc
+
+
+def exp_bounds(a: Enclosure, orden: int = 6) -> Enclosure:
+    """e^x para x en un intervalo: exp es creciente."""
+    return Enclosure(_exp_racional(a.lo, orden).lo, _exp_racional(a.hi, orden).hi)
+
+
+def _monotona(f, a: Enclosure, orden: int, nombre: str) -> Enclosure:
+    if a.lo <= 0:
+        raise ValueError(f"{nombre} requiere un argumento positivo")
+    if a.exacto:
+        return f(a.lo, orden)
+    return _fuera(Enclosure(f(a.lo, orden).lo, f(a.hi, orden).hi), orden + 12)
+
+
+def potencia(a: Enclosure, b: Enclosure, orden: int = 6) -> Enclosure:
+    """a^b: exponente entero exacto por productos; si no, e^(b·ln a) con a > 0."""
+    if b.exacto and b.lo.denominator == 1:
+        k = int(b.lo)
+        r = Enclosure(F(1), F(1))
+        base = a if k >= 0 else Enclosure(F(1), F(1)) / a
+        for _ in range(abs(k)):
+            r = r * base
+        return r
+    if a.lo <= 0:
+        raise ValueError("potencia de exponente no entero requiere base positiva")
+    return exp_bounds(_fuera(b * _monotona(ln_bounds, a, orden, "ln"), orden + 12), orden)
+
+
 #: Cota de literatura, NO derivada por el motor. ``cotas`` lo declara en un aviso.
 GAMMA = Enclosure(F(5772156649, 10**10), F(577215665, 10**9))
 
@@ -155,11 +214,15 @@ def compara(a: Enclosure, b: Enclosure, op: str) -> bool | None:
 
 def enclosure(expr: str, orden: int = 6) -> Enclosure:
     """Evalúa una expresión acotada sobre la gramática de constantes del lab."""
-    nodo = ast.parse(expr, mode="eval").body
+    nodo = ast.parse(expr.replace("^", "**"), mode="eval").body
 
     def ev(n):
         if isinstance(n, ast.Constant) and isinstance(n.value, int):
             return Enclosure(F(n.value), F(n.value))
+        if isinstance(n, ast.Constant) and isinstance(n.value, float):
+            # literal decimal: su valor exacto es el decimal escrito (repr lo reproduce)
+            q = F(repr(n.value))
+            return Enclosure(q, q)
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
             return -ev(n.operand)
         if isinstance(n, ast.Name):
@@ -178,14 +241,16 @@ def enclosure(expr: str, orden: int = 6) -> Enclosure:
                 return a * b
             if isinstance(n.op, ast.Div):
                 return a / b
+            if isinstance(n.op, ast.Pow):
+                return potencia(a, b, orden)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and len(n.args) == 1:
             arg = ev(n.args[0])
-            if not arg.exacto:
-                raise ValueError("sqrt/ln requieren un argumento exacto")
             if n.func.id == "sqrt":
-                return sqrt_bounds(arg.lo, orden)
-            if n.func.id == "ln":
-                return ln_bounds(arg.lo, orden)
+                return _monotona(sqrt_bounds, arg, orden, "sqrt")
+            if n.func.id in ("ln", "log"):
+                return _monotona(ln_bounds, arg, orden, "ln")
+            if n.func.id == "exp":
+                return exp_bounds(arg, orden)
         raise ValueError(f"forma no reconocida: {ast.dump(n, include_attributes=False)}")
 
     return ev(nodo)

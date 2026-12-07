@@ -1155,3 +1155,173 @@ class Tren:
             why = "con ω, δ(f − f₀) = 2π·δ(ω − ω₀): aparece el 2π en el área"
         self.pasos.regla("tren.fourier", texto, why=why)
         return texto
+
+
+# ---------------------------------------------------------------------------
+# criba simbólica (2026-12-07): f ∗ Σ cᵢ·δ(t − τᵢ) = Σ cᵢ·f(t − τᵢ) con τᵢ
+# simbólicos y f concreta o abstracta («f(t)»)
+# ---------------------------------------------------------------------------
+
+_ABSTRACTA = re.compile(r"^\s*([A-Za-z])\s*\(\s*([A-Za-z]\w*)\s*\)\s*$")
+_MUESTRAS_CRIBA = (Fraction(1, 2), Fraction(3, 2), Fraction(7, 3))
+_PRUEBAS_ABSTRACTA = ("sin(3*{v}) + {v}^2", "exp(-{v}^2/2)")
+
+
+def funcion_abstracta(texto: str, var: str) -> str | None:
+    """Nombre F si ``texto`` es exactamente «F(var)» con F no registrada."""
+    m = _ABSTRACTA.match(str(texto))
+    if not m or m.group(2) != var:
+        return None
+    try:
+        mx.parse(str(texto))
+    except Exception:  # noqa: BLE001 - no registrada: es abstracta
+        return m.group(1)
+    return None
+
+
+def necesita_criba_simbolica(expr: str, f: str, var: str) -> bool:
+    if funcion_abstracta(f, var) is not None:
+        return True
+    try:
+        return bool(mx.variables(mx.parse(str(expr))) - {var})
+    except Exception:  # noqa: BLE001 - el camino normal dará el error
+        return False
+
+
+def _sumandos_criba(e: mx.Expr, signo: int = 1):
+    if isinstance(e, mx.Add):
+        return _sumandos_criba(e.left, signo) + _sumandos_criba(e.right, signo)
+    if isinstance(e, mx.Sub):
+        return _sumandos_criba(e.left, signo) + _sumandos_criba(e.right, -signo)
+    if isinstance(e, mx.Neg):
+        return _sumandos_criba(e.arg, -signo)
+    return [(signo, e)]
+
+
+def _impulso_criba(termino: mx.Expr, var: str):
+    """(coeficiente, τ) de c·δ(var − τ); None si no tiene esa forma."""
+    coef: mx.Expr = mx.num(1)
+    nodo = termino
+    if isinstance(nodo, mx.Mul):
+        if isinstance(nodo.right, mx.Call):
+            coef, nodo = nodo.left, nodo.right
+        elif isinstance(nodo.left, mx.Call):
+            coef, nodo = nodo.right, nodo.left
+    if not (isinstance(nodo, mx.Call) and nodo.name in ("delta", "dirac") and len(nodo.args) == 1):
+        return None
+    if mx.depends(coef, var):
+        return None
+    arg = nodo.args[0]
+    if isinstance(arg, mx.Sym) and arg.name == var:
+        return coef, mx.num(0)
+    if isinstance(arg, mx.Sub) and isinstance(arg.left, mx.Sym) and arg.left.name == var \
+            and not mx.depends(arg.right, var):
+        return coef, arg.right
+    if isinstance(arg, mx.Add) and isinstance(arg.left, mx.Sym) and arg.left.name == var \
+            and not mx.depends(arg.right, var):
+        return coef, mx.Neg(arg.right)
+    return None
+
+
+def criba_simbolica(expr: str, f: str, var: str = "t",
+                    trace: Trace | None = None) -> dict:
+    """f ∗ Σ cᵢ·δ(var − τᵢ) = Σ cᵢ·f(var − τᵢ) (propiedad de criba de δ).
+
+    ``expr``: suma de impulsos de orden 0 con desplazamientos τᵢ y pesos cᵢ que no
+    dependen de ``var`` (pueden ser letras). ``f``: una expresión en ``var`` o una
+    función abstracta «F(var)». Hipótesis declarada: f continua en cada var − τᵢ.
+    Segundo camino: con las letras sustituidas por valores racionales y la f
+    abstracta por dos funciones de prueba, el resultado debe coincidir con la
+    convolución concreta del motor (``convolucion_con_impulsos``) en varios puntos.
+    """
+    trace = trace if trace is not None else Trace()
+    try:
+        E = mx.parse(str(expr))
+    except Exception as exc:  # noqa: BLE001
+        raise _error("BAD_INPUT", f"expr no se lee: {exc}") from None
+    impulsos = []
+    for signo, t in _sumandos_criba(E):
+        par = _impulso_criba(t, var)
+        if par is None:
+            raise _no(f"la criba simbólica solo admite sumas de c·δ({var} − τ); "
+                      f"«{mx.text(t)}» no lo es")
+        coef, tau = par
+        impulsos.append((mx.Neg(coef) if signo < 0 else coef, tau))
+    letras = set()
+    for c, tau in impulsos:
+        letras |= mx.variables(c) | mx.variables(tau)
+    abstracta = funcion_abstracta(f, var)
+    if abstracta is None:
+        try:
+            F = mx.parse(str(f))
+        except Exception as exc:  # noqa: BLE001
+            raise _error("BAD_INPUT", f"f no se lee: {exc}") from None
+        if mx.variables(F) - {var}:
+            raise _no("f con letras además de la variable: fuera de alcance")
+    piezas_txt, piezas = [], []
+    for c, tau in impulsos:
+        if isinstance(tau, mx.Num) and tau.value == 0:
+            desplazado = mx.Sym(var)
+        elif isinstance(tau, mx.Neg):
+            desplazado = mx.Add(mx.Sym(var), tau.arg)
+        else:
+            desplazado = mx.Sub(mx.Sym(var), tau)
+        arg_txt = mx.text(desplazado)
+        if abstracta is not None:
+            cuerpo = f"{abstracta}({arg_txt})"
+        else:
+            piezas.append((c, mx.substitute(F, var, desplazado)))
+            cuerpo = mx.text(piezas[-1][1])
+        ct = mx.text(c)
+        if isinstance(c, mx.Neg):
+            ct2 = mx.text(c.arg)
+            piezas_txt.append("-" + (cuerpo if ct2 == "1" else f"{ct2}*({cuerpo})"))
+        else:
+            piezas_txt.append(cuerpo if ct == "1" else f"{ct}*({cuerpo})")
+    resultado = " + ".join(piezas_txt).replace("+ -", "- ")
+    trace.regla("distribucion.criba_simbolica",
+                f"{f} ∗ ({expr}) = {resultado}",
+                why="∫ f(t − λ)·δ(λ − τ) dλ = f(t − τ): la delta criba el integrando")
+    trace.hipotesis("distribucion.criba_continuidad",
+                    f"f continua en {var} − τ para cada impulso",
+                    "condición de la propiedad de criba")
+
+    # segundo camino: instancias concretas por el motor ordinario
+    pruebas = ([p.format(v=var) for p in _PRUEBAS_ABSTRACTA] if abstracta is not None
+               else [str(f)])
+    instancias = [dict(zip(sorted(letras), _MUESTRAS_CRIBA[i:] + _MUESTRAS_CRIBA[:i]))
+                  for i in range(len(_MUESTRAS_CRIBA))] if letras else [{}]
+    comprobadas = 0
+    for prueba in pruebas:
+        Fp = mx.parse(prueba)
+        for valores in instancias:
+            texto_d = " + ".join(
+                f"({_sust_criba(c, valores)})"
+                f"*delta({var} - ({_sust_criba(tau, valores)}))" for c, tau in impulsos)
+            D = leer(texto_d, var, Trace())
+            concreta = convolucion_con_impulsos(Fp, D, Trace())
+            for x in (-1.3, 0.4, 2.2):
+                esperado = sum(
+                    float(_sust_criba(c, valores, numero=True)) *
+                    mx.valor_real(Fp, {var: x - float(_sust_criba(tau, valores, numero=True))})
+                    for c, tau in impulsos)
+                if abs(mx.valor_real(concreta, {var: x}) - esperado) > 1e-9 * max(1, abs(esperado)):
+                    raise _error("DISCREPANT", "la criba simbólica no coincide con la "
+                                               "convolución concreta")
+                comprobadas += 1
+    trace.verificacion("distribucion.criba_contraste",
+                       f"{comprobadas} puntos: instancias concretas (letras = "
+                       f"{', '.join(map(str, _MUESTRAS_CRIBA))}"
+                       + ("; f = funciones de prueba" if abstracta else "")
+                       + ") coinciden con convolucion_con_impulsos")
+    return {"resultado": resultado, "abstracta": abstracta,
+            "parametros": sorted(letras),
+            "hipotesis": f"f continua en {var} − τ"}
+
+
+def _sust_criba(e: mx.Expr, valores: dict, numero: bool = False):
+    for k, v in valores.items():
+        e = mx.substitute(e, k, mx.num(v))
+    if numero:
+        return mx.valor_real(e, {})
+    return mx.text(e)

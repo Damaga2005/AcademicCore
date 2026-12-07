@@ -318,3 +318,178 @@ def test_induccion_suma_no_acepta_despues_falso() -> None:
     e["certificado"]["pasos"][0]["despues"] = "falso"
     r = C.calcular(C.Peticion("verifica_demostracion", e))
     assert r.sello.verdict == "discrepa"
+
+
+# =========================================== tercera pasada (2026-12-07, §5 sin no soportados)
+
+# ------------------------------------------- grandes_numeros: extremos_intervalo
+
+@pytest.mark.parametrize("mu,s2,a,b", [(7, 9, 4, 10), (0, 1, -2, 2), (5, 1, 3, 7), (0, 4, -1, 1)])
+def test_extremos_intervalo_testigos_cumplen_momentos(mu, s2, a, b) -> None:
+    """Oráculo: se recalculan a mano (Fraction) suma, media, varianza y P(a<X<b) de
+    cada ley testigo que da el motor; ínfimo = max(0, 1 − σ²/c²) (Chebyshev) cuando
+    hay testigo de dos puntos en ±c, y supremo 1 si σ² ≥ (b−μ)(μ−a) no se alcanza."""
+    r = _calc("grandes_numeros", {"calculo": "extremos_intervalo", "media": mu,
+                                  "varianza": s2, "a": a, "b": b})
+    leyes = [f["ley"] for f in r.exacto["familia_supremo"]]
+    if r.exacto["testigo_infimo"]:
+        leyes.append(r.exacto["testigo_infimo"])
+    if r.exacto["testigo_supremo"]:
+        leyes.append(r.exacto["testigo_supremo"])
+    for ley in leyes:
+        pts = [(Fraction(x), Fraction(p)) for x, p in
+               re.findall(r"P\(X = (-?[\d/]+)\) = ([\d/]+)", ley)]
+        assert pts and sum(p for _, p in pts) == 1
+        m = sum(x * p for x, p in pts)
+        assert m == mu and sum((x - m) ** 2 * p for x, p in pts) == s2
+    c = Fraction(b - a, 2)
+    assert Fraction(r.exacto["infimo"]) == max(Fraction(0), 1 - Fraction(s2) / c ** 2)
+    # el supremo nunca pasa de 1 y la familia se acerca a él por debajo
+    assert Fraction(r.exacto["supremo"]) <= 1
+    ps = [Fraction(f["P"]) for f in r.exacto["familia_supremo"]]
+    assert all(p <= Fraction(r.exacto["supremo"]) for p in ps)
+
+
+@pytest.mark.parametrize("entrada", [
+    {"media": 7, "varianza": 9, "a": 4, "b": 11},     # intervalo no simétrico
+    {"media": 12, "varianza": 9, "a": 4, "b": 10},    # media fuera
+    {"media": 7, "varianza": 0, "a": 4, "b": 10},     # varianza nula
+])
+def test_extremos_intervalo_fuera_de_alcance_falla_cerrado(entrada) -> None:
+    _falla("grandes_numeros", {"calculo": "extremos_intervalo", **entrada})
+
+
+# -------------------------------------------- verificador: induccion_producto
+
+def _cert_prod(termino, cota, relacion, base=1, inicio=0) -> dict:
+    return {"certificado": {"tesis": "verdadero", "pasos": [{
+        "regla": "induccion_producto", "despues": "verdadero",
+        "antes": {"var": "n", "indice": "k", "inicio": inicio, "base": base,
+                  "termino": termino, "cota": cota, "relacion": relacion}}]}}
+
+
+def _producto(termino: str, inicio: int, n: int) -> Fraction:
+    T, p = mx.parse(termino), Fraction(1)
+    for k in range(inicio, n + 1):
+        p *= Fraction(mx.valor_real(T, {"k": k})).limit_denominator(10 ** 6)
+    return p
+
+
+@pytest.mark.parametrize("termino,cota,rel,base,inicio", [
+    ("(2*k+1)/(2*k+2)", "1/(2*n+2)", ">=", 1, 0),
+    ("(k+1)/k", "n+1", "=", 1, 1),             # telescópico
+    ("(k+1)/k", "2", ">=", 1, 1),
+    ("(k+2)/k", "(n+1)*(n+2)/2", "=", 1, 1),
+])
+def test_induccion_producto_cierta(termino, cota, rel, base, inicio) -> None:
+    r = _calc("verifica_demostracion", _cert_prod(termino, cota, rel, base, inicio))
+    assert r.sello.verdict == "verificado"
+    # oráculo: producto por fuerza bruta hasta 30
+    F = mx.parse(cota)
+    for n in range(base, 31):
+        p = _producto(termino, inicio, n)
+        f = Fraction(mx.valor_real(F, {"n": n})).limit_denominator(10 ** 6)
+        assert p == f if rel == "=" else p >= f
+
+
+@pytest.mark.parametrize("termino,cota,rel,base,inicio", [
+    ("(2*k+1)/(2*k+2)", "1/(n+1)", ">=", 1, 0),          # falsa en la base
+    ("(2*k+1)/(2*k+2)", "1/(2*n+2)", "<=", 1, 0),        # falsa
+    ("(k+1)/k", "n", "=", 1, 1),                          # falsa
+    ("1/(k-2)", "1", "<=", 1, 1),                         # término con k = 2 en el polo
+    # cierta (n+1 ≥ (n+1)²/(n+2)) pero el paso inductivo no cierra: no se da por probada
+    ("(k+1)/k", "(n+1)^2/(n+2)", ">=", 1, 1),
+    # cierta (∏ 2 = 2^n) pero la cota no es racional en n: la regla no la cubre
+    ("2", "2^n", "=", 1, 1),
+])
+def test_induccion_producto_falsa_o_no_inductiva_se_rechaza(termino, cota, rel, base, inicio) -> None:
+    r = C.calcular(C.Peticion("verifica_demostracion",
+                              _cert_prod(termino, cota, rel, base, inicio)))
+    assert r.sello.verdict == "discrepa"
+
+
+def test_induccion_producto_no_acepta_despues_falso() -> None:
+    e = _cert_prod("(2*k+1)/(2*k+2)", "1/(2*n+2)", ">=")
+    e["certificado"]["pasos"][0]["despues"] = "falso"
+    assert C.calcular(C.Peticion("verifica_demostracion", e)).sello.verdict == "discrepa"
+
+
+# ------------------------------------------------------ campos: corte de guía
+
+@pytest.mark.parametrize("a,modo", [("a", 1), ("a", 2), ("d", 3), ("0.02", 1), ("3", 2)])
+def test_corte_guia_anula_la_dispersion(a, modo) -> None:
+    """Oráculo: β² = (ω/c)² − (nπ/a)² se anula en ω_c y f_c = ω_c/(2π)."""
+    r = _calc("campos", {"calculo": "corte", "a": a, "modo": modo})
+    w, f = mx.parse(r.exacto["omega_corte"]), mx.parse(r.exacto["f_corte"])
+    for av in ((0.01, 1.0, 7.5) if a.isalpha() else (float(Fraction(a)),)):
+        for c in (1.0, 3.0e8):
+            env = {"c": c, **({a: av} if a.isalpha() else {})}
+            wc = mx.valor_real(w, env)
+            assert abs(wc - modo * math.pi * c / av) <= 1e-12 * wc
+            assert abs(mx.valor_real(f, env) - wc / (2 * math.pi)) <= 1e-12 * wc
+
+
+@pytest.mark.parametrize("a", ["-1", "0", "c", "pi", "a+b"])
+def test_corte_guia_anchura_invalida(a) -> None:
+    _falla("campos", {"calculo": "corte", "a": a})
+
+
+# ---------------------------------------------- distribucion: criba simbólica
+
+@pytest.mark.parametrize("expr,f,oficial", [
+    ("delta(t-a)", "f(t)", "f(t-a)"),
+    ("delta(t)", "g(t)", "g(t)"),
+    ("delta(t-a)+2*delta(t+b)", "f(t)", "f(t-a)+2*(f(t+b))"),
+])
+def test_criba_simbolica(expr, f, oficial) -> None:
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": expr, "f": f})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto.replace(" ", "") == oficial
+
+
+@pytest.mark.parametrize("expr", ["delta(2*t-a)", "t*delta(t-a)"])
+def test_criba_simbolica_fuera_de_alcance(expr) -> None:
+    _falla("distribucion", {"calculo": "convolucion", "expr": expr, "f": "f(t)"})
+
+
+# ------------------------------------------------- cotas: exp, potencias, √
+
+@pytest.mark.parametrize("expr", ["e^pi", "pi^e", "exp(1)", "exp(-3/2)", "2^sqrt(2)",
+                                  "sqrt(1/4)", "sqrt(2)", "ln(2)", "exp(pi)"])
+def test_enclosure_contiene_el_valor_de_mpmath(expr) -> None:
+    """Oráculo: mpmath a 50 dígitos; el intervalo exacto (orden 14) tiene que
+    contenerlo y medir menos de 1e-9 relativo."""
+    mpmath = pytest.importorskip("mpmath")
+    from academic_core.domain.circuits.mathlab import cotas_racionales as CR
+
+    mpmath.mp.dps = 50
+    v = mpmath.mpmathify(eval(expr.replace("^", "**"), {
+        "e": mpmath.e, "pi": mpmath.pi, "exp": mpmath.exp, "sqrt": mpmath.sqrt,
+        "ln": mpmath.log}))
+    enc = CR.enclosure(expr, 14)
+    lo = mpmath.mpf(enc.lo.numerator) / enc.lo.denominator
+    hi = mpmath.mpf(enc.hi.numerator) / enc.hi.denominator
+    assert lo <= v <= hi and hi - lo < mpmath.mpf("1e-9") * max(1, abs(v))
+
+
+def test_cotas_sqrt_un_cuarto_regresion() -> None:
+    """Antes √(1/4) se acotaba mal y «sqrt(1/4) > 1» salía demostrada."""
+    assert "falsa" in _calc("cotas", {"expr": "sqrt(1/4) > 1"}).exacto
+    assert "demostrada" in _calc("cotas", {"expr": "sqrt(1/4) = 1/2"}).exacto
+
+
+def test_cotas_decimal_exacto_y_forma_desconocida() -> None:
+    assert "demostrada" in _calc("cotas", {"expr": "exp(1) > 2.718"}).exacto
+    assert "falsa" in _calc("cotas", {"expr": "exp(1) > 2.719"}).exacto
+    _falla("cotas", {"expr": "sin(1) < 1"})
+
+
+# ---------------------------------------------- limite: aviso de lado por dominio
+
+def test_limite_avisa_cuando_el_dominio_impone_un_lado() -> None:
+    r = _calc("limite", {"expr": "sqrt(x)", "punto": "0"})
+    assert r.exacto == "0" and any("por la derecha" in a for a in r.avisos)
+    r = _calc("limite", {"expr": "sqrt(x)", "punto": "4"})
+    assert r.exacto == "2" and not r.avisos
+    r = _calc("limite", {"expr": "sqrt(x)", "punto": "0", "lado": "+"})
+    assert not r.avisos

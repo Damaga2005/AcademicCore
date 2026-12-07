@@ -216,6 +216,36 @@ Ampliaciones del motor de esta segunda pasada (2026-12-07), cada una con sus tes
   base y paso F(n+1) = F(n) + t(n+1) re-derivados como identidad polinómica exacta.
 - `cotas`, sin `orden` explícito, afina las cotas (órdenes 6, 10, 14, 18) hasta decidir.
 
+Tercera pasada (2026-12-07): los 4 no soportados pasan a resolverse en el motor, y se añaden
+8 casos oficiales. Cada ampliación tiene tests propios con oráculo independiente en
+`tests/test_mathlab_ampliaciones_ml24_37.py`.
+- `grandes_numeros/extremos_intervalo`: ínfimo y supremo de P(a < X < b) dados E[X] y
+  var(X), con el intervalo simétrico respecto a la media.
+  - Las leyes testigo de dos o tres puntos se comprueban con aritmética exacta (suma 1,
+    media, varianza).
+  - El ínfimo es máx(0, 1 − σ²/c²), alcanzado en ±c. Si σ² ≥ (b − μ)(μ − a)
+    (Bhatia–Davis), el supremo es 1, no se alcanza, y una familia testigo se acerca a él.
+  - Intervalo no simétrico, μ fuera del intervalo o σ² = 0: fallo cerrado.
+- `verifica_demostracion`, regla 17 `induccion_producto`:
+  Π_{k=inicio}^{n} t(k) {=, ≤, ≥, <, >} F(n) con t y F racionales en n.
+  - Base: producto exacto.
+  - Paso: signo exacto de F(n)·t(n+1) − F(n+1) para todo entero n ≥ base, por cota de
+    Cauchy de las raíces. En las desigualdades se exige además t(n+1) > 0.
+  - Si la base o el paso no cierran, o F no es racional en n (p. ej. 2ⁿ), sale `discrepa`.
+- `campos/corte`: ω_corte = nπc/a y f_corte = nc/(2a) con la anchura a simbólica o numérica
+  (modo n). Un segundo camino comprueba numéricamente que β²(ω_c) = 0 con cambio de signo.
+- `distribucion/convolucion` con una función abstracta f(t) y una suma de c·δ(t − τ), con τ y
+  c independientes de t: criba simbólica f(t − τ), hipótesis «f continua en t − τ» y contraste
+  con instancias concretas por `convolucion_con_impulsos`. δ(2t − a) o t·δ(t − a): fallo
+  cerrado.
+- `cotas` acota `exp`, potencias x^y con base > 0 (como exp(y·ln x)) y literales decimales
+  exactos.
+  - Corrige un fallo previo de `sqrt_bounds`: con un radicando no entero (√(1/4)) daba un
+    intervalo erróneo y «sqrt(1/4) > 1» salía demostrada.
+  - Una forma no reconocida (sin(1)) pasa de `ValueError` crudo a `UNSUPPORTED`.
+- `limite` sin lado avisa «límite lateral por la derecha/izquierda» cuando el dominio solo
+  deja un lado (√x en 0).
+
 | Caso (fuente / ejercicio) | Oficial | Motor | Estado |
 |---|---|---|:---:|
 | MIT 18.100B Analysis I, Fall 2010, PS2 P3(a) — {\|x\|/(1+\|x\|) : x∈ℝ} | sup 1, inf 0 | `sup = 1 (no se alcanza); inf = 0 (se alcanza)` | **resuelto, coincide** |
@@ -251,10 +281,18 @@ Ampliaciones del motor de esta segunda pasada (2026-12-07), cada una con sus tes
 | MIT 6.042J Fall 2005, In-class problems week 3 (sol.) — 1³ + … + n³ = (n(n+1)/2)², n ≥ 1 | cierto para todo n ≥ 1 | `induccion_suma`: `probada` | **resuelto, coincide** |
 | MIT 6.042J Fall 2010, Recitation 2 (sol.) — Σ k(k+1) = n(n+1)(n+2)/3, n ≥ 1 | cierto para todo n ≥ 1 | `induccion_suma`: `probada` | **resuelto, coincide** |
 | Putnam 1968 A1 (MAA) — 22/7 − π = ∫₀¹ x⁴(1−x)⁴/(1+x²) dx | 22/7 − π (> 0, luego π < 22/7) | `cotas`: `pi < 22/7: demostrada` (orden 10); `integrar`: `-π + 22/7` | **resuelto, coincide** |
-| MIT 6.041, PS8 3(b) — mínimo y máximo de P(4 < X < 10) con media 7 y varianza 9 | 0 y arbitrariamente cerca de 1 | solo la cota de Chebyshev; no construye leyes extremas | **no soportado** |
-| MIT 6.042J Fall 2005, PS2 P1 — 1·3·5⋯(2n+1)/(2·4·6⋯(2n+2)) ≥ 1/(2n+2) | cierto para n ≥ 1 | ninguna regla del verificador trata productos ni desigualdades por inducción | **no soportado** |
-| MIT 8.03SC Vibrations and Waves, Fall 2016, Practice Final 1 (sol.), P1(c) — guía de anchura a | ω_corte = πc/a | `campos/guia` exige a y ω numéricos: `BAD_INPUT` | **no soportado** |
-| MIT 18.03SC Fall 2011, Practice Problems 26 (sol.), 3(b) — f(t) ∗ δ(t − a), f y a genéricos | f(t − a) en t > 0 | `distribucion/convolucion`: `UNSUPPORTED` (argumento con a) | **no soportado** |
+| MIT 6.041, PS8 3(b) — mínimo y máximo de P(4 < X < 10) con media 7 y varianza 9 | 0 (se alcanza) y arbitrariamente cerca de 1 (no se alcanza) | `extremos_intervalo`: ínfimo 0 alcanzado (½ en 4, ½ en 10); supremo 1 no alcanzado, familia 3/4, 99/100, 9999/10000 | **resuelto, coincide** |
+| MIT 6.042J Fall 2005, PS2 P1 — 1·3·5⋯(2n+1)/(2·4·6⋯(2n+2)) ≥ 1/(2n+2) | cierto para n ≥ 1 | `induccion_producto` (Π_{k=0}^{n} (2k+1)/(2k+2), base 1): `probada` | **resuelto, coincide** |
+| MIT 8.03SC Vibrations and Waves, Fall 2016, Practice Final 1 (sol.), P1(c) — guía de anchura a | ω_corte = πc/a, f = c/(2a) | `campos/corte`: `pi*c/a`, `c/(2*a)`, hipótesis a > 0 | **resuelto, coincide** |
+| MIT 18.03SC Fall 2011, Practice Problems 26 (sol.), 3(b) — f(t) ∗ δ(t − a), f y a genéricos | f(t − a) en t > 0 | `f(t - a)`, hipótesis f continua en t − a | **resuelto, coincide** |
+| MIT 18.01SC Fall 2010, «Limits and Discontinuity» (ex05sol), 1 — lím_{x→0} √x | lateral por la derecha: 0 | `0` + aviso «límite lateral por la derecha» | **resuelto, coincide** |
+| 18.01SC ex05sol, 2 — lím_{x→−1} 1/(x+1) | −∞ por la izquierda, ∞ por la derecha | `no existe: por la derecha +∞, por la izquierda −∞` | **resuelto, coincide** |
+| 18.01SC ex05sol, 3 — lím_{x→1} 1/(x−1)⁴ | ∞ | `+∞` | **resuelto, coincide** |
+| 18.01SC ex05sol, 4 — lím_{x→0} \|sin x\| | 0 (bilateral) | `0`, sin aviso de lado | **resuelto, coincide** |
+| 18.01SC ex05sol, 5 — lím_{x→0} \|x\|/x | 1 por la derecha, −1 por la izquierda | `no existe: por la derecha 1, por la izquierda -1` | **resuelto, coincide** |
+| MIT 18.01SC Fall 2010, «Limits at Infinity of eˣ/x and x/eˣ» (ex88sol), a) | ∞ | `+∞` | **resuelto, coincide** |
+| 18.01SC ex88sol, b) — lím x/eˣ | 0 | `0` | **resuelto, coincide** |
+| Notre Dame Math 10860 (Spring 2020), Homework 5 sol., ej. 4 — ¿e^π o π^e? | e^π > π^e | `cotas`: `e^pi > pi^e: demostrada`; `pi^e > e^pi: falsa` | **resuelto, coincide** |
 | MIT 6.003, HW5 P3 — qué par de a, b, c da cada convolución dibujada | elección gráfica | — | **excluido**: respuesta de identificación sobre figuras, no un valor calculable |
 | MIT 6.003 Spring 2010, Quiz 2 P1 — dibujar x₁ ∗ x₂ | gráfica | — | **excluido**: la respuesta oficial es una gráfica sin valores impresos |
 
@@ -262,14 +300,17 @@ En 6.041 PS8 se leen el enunciado (PS8) y la solución (PS8 sol.). La respuesta 
 1968 A1 está en el propio enunciado («Prove that … = 22/7 − π»); no hay solución oficial
 publicada por la MAA en abierto y se cita el enunciado tal como lo recoge el archivo Kalva. El
 caso de la UPC ya contaba en la §2 por `EV.discusion_parametro`; aquí cuenta por
-`rango_parametrico`, que es otra operación.
+`rango_parametrico`, que es otra operación. Los 7 límites de 18.01SC (ex05, ex88) son de
+`limite` (ML-2), no de ML-24…37; se añadieron aquí porque ejercen el aviso de lado nuevo y no
+se suman al recuento de la §1. En 6.042J PS2 P1 el test escribe el cociente del enunciado con
+la notación de producto Π (transcripción de la misma expresión, no un paso de la
+demostración).
 
-**Recuento de la §5 (2026-12-07):** 37 casos en alcance: 33 resueltos por el motor y coinciden, 0 discrepancias, 0 parciales, 4 no soportados; 2 excluidos (con motivo en la tabla).
+**Recuento de la §5 (2026-12-07, tercera pasada):** 45 casos en alcance: 45 resueltos por el motor y coinciden, 0 discrepancias, 0 parciales, 0 no soportados; 2 excluidos (con motivo en la tabla).
 
 Comando: `PYTHONPATH=src python -m pytest tests/test_mathlab_validacion_oficial_internacional.py -q -p no:cacheprovider`
-→ **36 passed** (25 funciones, algunas parametrizadas; local, 2026-12-07; CI no ejecutado). Los
-4 no soportados se comprueban fallando cerrados (`UnsupportedError`/`ValidationError`) o, en
-6.041 3(b), comprobando que la salida no contiene extremos. Los 2 excluidos no tienen test.
+→ **45 passed** (29 funciones, algunas parametrizadas; local, 2026-12-07; CI no ejecutado). Los
+2 excluidos no tienen test.
 
 Fuentes:
 [18.100B PS2 sol.](https://ocw.mit.edu/courses/18-100b-analysis-i-fall-2010/ebad7d7b82ee61ea72fbab92a3e5937f_MIT18_100BF10_pset2sol.pdf) ·
@@ -288,24 +329,28 @@ Fuentes:
 [6.042J F10 Rec. 2 sol.](https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/d428ae6b0f85ba4c6520e0830e5f3964_MIT6_042JF10_rec02_sol.pdf) ·
 [18.03SC Practice Problems 26 sol.](https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/99ff928b98e46f6cd996cedaf7f3e7a1_MIT18_03SCF11_rec_17s26_sol.pdf) ·
 [8.03SC F16 Practice Final 1 sol.](https://ocw.mit.edu/courses/8-03sc-physics-iii-vibrations-and-waves-fall-2016/1af043879ea3b10e385332f8cfc1f500_MIT8_03SCF16_PracticeFinalExam1_Solutions.pdf) ·
-[Putnam 1968 (archivo Kalva)](https://prase.cz/kalva/putnam/psoln/psol681.html).
+[Putnam 1968 (archivo Kalva)](https://prase.cz/kalva/putnam/psoln/psol681.html) ·
+[18.01SC ex05sol](https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/5014374a5054c09b52041b1fe02774ba_MIT18_01SCF10_ex05sol.pdf) ·
+[18.01SC ex88sol](https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/30e0d666646354593044bb9e2349bd02_MIT18_01SCF10_ex88sol.pdf) ·
+[Notre Dame Math 10860 HW5 sol.](https://www3.nd.edu/~dgalvin1/10860/10860_S20/10860-homework5_sols.pdf).
 
 **Sigue sin ejercicio oficial (gap de regla 11 declarado):**
-- `verifica_demostracion`: 2 de sus 16 reglas tienen ahora ejercicio oficial
-  (`induccion_suma`, dos casos); las otras 14 no. Las soluciones de 18.100B PS1 y PS2 P2 son
+- `verifica_demostracion`: 2 de sus 17 reglas tienen ahora ejercicio oficial
+  (`induccion_suma`, dos casos; `induccion_producto`, uno); las otras 15 no. Las soluciones de 18.100B PS1 y PS2 P2 son
   demostraciones en prosa; pasarlas a certificado sería trabajo del test, y no se ha hecho.
-- `cotas`: solo π < 22/7. `e^π > π^e` (sin fuente MIT; además `cotas` no acota `exp` de un
-  irracional) sigue fuera.
+- `cotas`: π < 22/7 y e^π > π^e. Las cotas de γ (literatura declarada) y las comparaciones con
+  funciones que `cotas` no acota (trigonométricas) no tienen ejercicio.
 - Las correcciones de ML-30.
-- Guía evanescente y resultado de escape (ML-31). La única guía oficial hallada en MathLab
-  (8.03) pide el corte simbólico y queda **no soportada**; Puiseux en puntos finitos sin
-  ejercicio.
+- Guía evanescente y resultado de escape (ML-31). La guía oficial hallada (8.03) solo pide el
+  corte; 8.01 F16 PS8 (escape) es un enunciado sin solución publicada. Puiseux en puntos
+  finitos sin ejercicio.
 - `D.convolucion_distribuciones` con datos concretos: solo se halló la identidad general de
-  18.03SC (no soportada) y ejercicios gráficos de 6.003 (excluidos).
+  18.03SC (ahora resuelta por la criba simbólica) y ejercicios gráficos de 6.003 (excluidos).
 - RealRoot de grado ≥ 5, Lagrange/d'Alembert y Puiseux fraccionario (ML-36).
 - `ln` de sumas dominantes y `sqrt(S²)` (ML-37).
 
 **Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
 `convolucion`, `sustitucion_euler`, `senales`, `rango_parametrico`, `verifica_demostracion`
-o `cotas` sean correctas en general. Los 33 casos validan solo esos 33 ejercicios (AGENTS.md,
+`cotas`, `campos/corte`, `distribucion` o `limite` sean correctas en general. Los 45 casos
+validan solo esos 45 ejercicios (AGENTS.md,
 reglas 1-2 y 11).

@@ -547,7 +547,8 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
 # solo momentos (2026-12-07, MIT 6.041 Spring 2006 PS8, problemas 3 y 5)
 # ----------------------------------------------------------------------------
 
-CALCULOS_MOMENTOS = ("chebyshev_intervalo", "tamano_desviacion", "tamano_chebyshev")
+CALCULOS_MOMENTOS = ("chebyshev_intervalo", "tamano_desviacion", "tamano_chebyshev",
+                     "extremos_intervalo")
 
 
 _UNIDADES = {"m": Fraction(1), "cm": Fraction(1, 100), "mm": Fraction(1, 1000),
@@ -651,4 +652,97 @@ def analiza_momentos(entrada: dict) -> dict:
                 "confianza": str(conf), "umbral": str(umbral), "n_minimo": n_min,
                 "detalle": f"1 − σ²/(n·ε²) ≥ {conf} ⇔ n ≥ σ²/(ε²·(1 − {conf})) = {umbral}; "
                            f"n mínimo = {n_min}"}
+    if calculo == "extremos_intervalo":
+        return _extremos_intervalo(entrada, s2)
     raise C.error("BAD_INPUT", f"calculo tiene que ser uno de {', '.join(CALCULOS_MOMENTOS)}")
+
+
+def _comprueba_ley(puntos: list[tuple[Fraction, Fraction]], mu: Fraction, s2: Fraction,
+                   a: Fraction, b: Fraction) -> Fraction:
+    """Comprobación exacta de un testigo: probabilidades ≥ 0 que suman 1, media μ,
+    varianza σ². Devuelve P(a < X < b)."""
+    if any(q < 0 for _, q in puntos) or sum(q for _, q in puntos) != 1:
+        raise C.error("INTERNAL", "testigo con probabilidades inválidas")
+    media = sum(x * q for x, q in puntos)
+    var = sum((x - mu) ** 2 * q for x, q in puntos)
+    if media != mu or var != s2:
+        raise C.error("INTERNAL", "el testigo no tiene la media o la varianza pedidas")
+    return sum(q for x, q in puntos if a < x < b)
+
+
+def _texto_ley(puntos) -> str:
+    return ", ".join(f"P(X = {x}) = {q}" for x, q in puntos if q)
+
+
+def _extremos_intervalo(entrada: dict, s2: Fraction) -> dict:
+    """Ínfimo y supremo de P(a < X < b) sobre TODAS las leyes con E[X] = μ y
+    Var(X) = σ² (2026-12-07). Intervalo abierto con a < μ < b y σ² > 0.
+
+    * Supremo = 1. Se alcanza si y solo si σ² < (b − μ)(μ − a): una ley con soporte
+      en [a, b] tiene Var ≤ (b − μ)(μ − a) (Bhatia–Davis), con igualdad solo si vive
+      en {a, b}, que está fuera del abierto. Si se alcanza, testigo de dos puntos
+      interiores; si no, familia μ ± L (L racional grande) con P = 1 − σ²/L² → 1.
+    * Ínfimo, solo con intervalo simétrico (c = μ − a = b − μ): máx(0, 1 − σ²/c²),
+      cota de Chebyshev, siempre alcanzada (masa en μ ± c o en dos puntos fuera).
+      El caso no simétrico falla cerrado.
+
+    Cada testigo se comprueba con aritmética exacta (suma 1, media, varianza).
+    """
+    mu = P.fraccion(entrada.get("media"), "media")
+    a = P.fraccion(entrada.get("a"), "a")
+    b = P.fraccion(entrada.get("b"), "b")
+    if entrada.get("cerrado"):
+        raise C.unsupported("extremos solo para el intervalo abierto (a, b)")
+    if not a < mu < b:
+        raise C.unsupported("extremos solo con la media dentro del intervalo")
+    if s2 <= 0:
+        raise C.unsupported("varianza nula: X = μ casi seguro, no hay nada que optimizar")
+    if mu - a != b - mu:
+        raise C.unsupported("ínfimo de P(a < X < b) con intervalo no simétrico respecto "
+                            "a la media: fuera de alcance")
+    c = mu - a
+    tope = (b - mu) * (mu - a)
+
+    # --- supremo
+    if s2 < tope:
+        r = s2 / tope
+        d1 = (mu - a) * (1 + r) / 2
+        d2 = s2 / d1
+        ley_sup = [(mu - d1, d2 / (d1 + d2)), (mu + d2, d1 / (d1 + d2))]
+        if _comprueba_ley(ley_sup, mu, s2, a, b) != 1:
+            raise C.error("INTERNAL", "el testigo del supremo no queda dentro")
+        sup_alcanzado, familia = True, []
+        testigo_sup = _texto_ley(ley_sup)
+    else:
+        sup_alcanzado, testigo_sup = False, None
+        familia = []
+        base = max(mu - a, b - mu)
+        for k in (2, 10, 100):
+            L = base * k
+            q = s2 / (2 * L * L)
+            ley = [(mu - L, q), (mu, 1 - 2 * q), (mu + L, q)]
+            familia.append({"L": str(L), "P": str(_comprueba_ley(ley, mu, s2, a, b)),
+                            "ley": _texto_ley(ley)})
+        if not all(Fraction(f["P"]) == 1 - s2 / Fraction(f["L"]) ** 2 for f in familia):
+            raise C.error("INTERNAL", "la familia del supremo no da 1 − σ²/L²")
+
+    # --- ínfimo (simétrico)
+    inf = max(Fraction(0), 1 - s2 / (c * c))
+    if s2 <= c * c:
+        q = s2 / (2 * c * c)
+        ley_inf = [(mu - c, q), (mu, 1 - 2 * q), (mu + c, q)]
+    else:
+        d2 = s2 / c
+        ley_inf = [(mu - c, d2 / (c + d2)), (mu + d2, c / (c + d2))]
+    if _comprueba_ley(ley_inf, mu, s2, a, b) != inf:
+        raise C.error("INTERNAL", "el testigo del ínfimo no da la cota de Chebyshev")
+
+    return {"calculo": "extremos_intervalo", "media": str(mu), "varianza": str(s2),
+            "intervalo": f"({a}, {b})",
+            "infimo": str(inf), "infimo_alcanzado": True, "testigo_infimo": _texto_ley(ley_inf),
+            "supremo": "1", "supremo_alcanzado": sup_alcanzado,
+            "testigo_supremo": testigo_sup, "familia_supremo": familia,
+            "detalle": (f"ínfimo {inf} (Chebyshev, alcanzado); supremo 1 "
+                        + ("alcanzado" if sup_alcanzado else
+                           f"no alcanzado: σ² = {s2} ≥ (b − μ)(μ − a) = {tope} "
+                           "(Bhatia–Davis); P = 1 − σ²/L² → 1"))}

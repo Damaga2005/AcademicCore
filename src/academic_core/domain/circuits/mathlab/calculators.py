@@ -1840,6 +1840,14 @@ def _distribucion(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     if "expr" not in e:
         raise C.error("BAD_INPUT", "falta 'expr'")
+    if calculo == "convolucion" and DS.necesita_criba_simbolica(
+            str(e["expr"]), str(e.get("f", "")), var):
+        r = DS.criba_simbolica(str(e["expr"]), DS.normaliza_escalon(str(e.get("f", ""))),
+                               var, trace)
+        sello = V.Seal(V.VERIFIED, "criba simbólica f * δ(t − τ) = f(t − τ)",
+                       "contrastada con instancias concretas")
+        return _finalizar(peticion, trace, r["resultado"], aproximado=None, sello=sello,
+                          avisos=(f"hipótesis: {r['hipotesis']}",))
     u0 = _fraccion(e, "u0") if e.get("u0") is not None else None
     D = DS.leer(str(e["expr"]), var, trace, u0=u0)
     if calculo == "leer":
@@ -2569,14 +2577,20 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
                         "numéricamente", ""))
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     infinito_ = punto.lstrip("+-") in ("oo", "inf", "∞")
+    aviso_dominio = ""
     try:
         try:
             r = LM.limite(expr, var, punto, lado, trace)
         except ValidationError as exc:
             if "UNDEFINED" not in str(exc):
                 raise
+            lado_pedido = lado
             r = _limite_en_borde(expr, var, punto, lado, infinito_, trace)
             lado = r.laterales[0] if r.laterales else lado
+            if not lado_pedido and lado and not infinito_:
+                aviso_dominio = (f"límite lateral por {'la derecha' if lado == '+' else 'la izquierda'}"
+                                 f": {mx.text(expr)} no está definida en ℝ al otro lado de "
+                                 f"{var} = {punto}")
             r = LM.Limite(r.valor, r.expr, (), r.indeterminacion)
     except LM.NoSe as exc:
         if not moivre:
@@ -2638,7 +2652,8 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
         else:
             sello = V.Seal(V.DISCREPANT, "evaluación numérica acercándose al punto",
                            "; ".join(d for _, d in veredictos))
-    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello,
+                      avisos=(aviso_dominio,) if aviso_dominio else ())
 
 
 def _grafica_estudio(f: mx.Expr, var: str, est, n_puntos: int = 240) -> C.Graph | None:

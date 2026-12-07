@@ -6,7 +6,7 @@ Operación registrada: ``verifica_demostracion``.
 * Con ``{"certificado": {...}}`` re-deriva cada paso en :mod:`pruebas` y, si
   todos pasan, devuelve un sello ``VERIFIED`` con el detalle del kernel.
   Un certificado rechazado se convierte en sello ``DISCREPANT`` (no se cae).
-  El kernel cubre dieciséis reglas (``induccion_suma``, 2026-12-07, más): ``identidad``, ``sustitucion``,
+  El kernel cubre diecisiete reglas (``induccion_suma`` e ``induccion_producto``, 2026-12-07, más): ``identidad``, ``sustitucion``,
   ``transitividad``, ``hipotesis``, ``teorema``, ``pertenencia_finita``,
   ``cuantificador_finito``, ``desigualdad_cadena`` (racionales, ≤16 términos),
   ``congruencia`` (enteros, 1 o 2 enunciados), ``por_casos`` (partición finita
@@ -56,6 +56,10 @@ _NOTAS_REGLA = {
         f"Σ_(k=base..n) t(k) = F(n), t y F polinomios de grado ≤ {PR.LIMITE_GRADO}, "
         f"una base en 0..{PR.LIMITE_BASE_VALOR}; base y paso F(n+1)=F(n)+t(n+1) "
         "re-derivados; no es probador general"),
+    "induccion_producto": (
+        f"Π_(k=inicio..n) t(k) R F(n), t y F cocientes de polinomios de grado ≤ "
+        f"{PR.LIMITE_GRADO_RACIONAL}; signo del paso decidido en todos los enteros "
+        "con la cota de Cauchy; no es probador general"),
     "absurdo": (
         f"contradicción de orden racional, 2..{PR.LIMITE_ABSURDO} cadenas, "
         f"≤{PR.LIMITE_CADENA} términos por cadena; no es refutación general"),

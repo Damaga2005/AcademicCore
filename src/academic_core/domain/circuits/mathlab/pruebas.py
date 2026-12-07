@@ -89,6 +89,12 @@ Reglas implementadas (re-derivación exacta en cada una)
                     cerrada}; base F(base) = t(base) y paso F(n+1) = F(n) + t(n+1)
                     como identidad polinómica exacta. t y F polinomios de grado ≤ 8,
                     una base entera en 0..8; «despues» y tesis sólo «verdadero».
+``induccion_producto`` (2026-12-07) re-deriva ``Π_{k=inicio}^{n} t(k) R F(n)``
+                    (R en = ≥ ≤ > <) para todo entero n ≥ base: base por producto
+                    exacto y paso decidiendo EXACTAMENTE el signo de
+                    G(n) = F(n)·t(n+1) − F(n+1) (y t(n+1) > 0 en las desigualdades)
+                    en todos los enteros n ≥ base, con la cota de Cauchy de las
+                    raíces. t y F cocientes de polinomios racionales de grado ≤ 16.
 ``absurdo``        re-deriva una contradicción de ORDEN RACIONAL EXACTO: ``antes``
                     es una lista de 2..8 cadenas con la sintaxis de
                     ``desigualdad_cadena`` (racionales exactos, 2..16 términos),
@@ -196,7 +202,7 @@ REGLAS = (
     "desigualdad_cadena", "congruencia", "por_casos",
     "induccion_polinomica", "absurdo",
     "recurrencia_lineal", "raiz_exacta", "division_polinomica",
-    "induccion_suma",
+    "induccion_suma", "induccion_producto",
 )
 
 #: topes duros del dominio de cada regla (no prueban corrección por sí solos).
@@ -732,6 +738,191 @@ def _induccion_suma_rederivada(antes, *, que: str) -> _InduccionSuma:
              mx.Add(cerrada, mx.substitute(termino, indice, n_mas_uno)),
              f"{que}: paso F({var}+1) = F({var}) + t({var}+1)")
     return _InduccionSuma(termino, cerrada, var, indice, base)
+
+
+#: induccion_producto: grados de los polinomios racionales y cota de Cauchy que
+#: se recorre entero a entero (coste, no corrección).
+LIMITE_GRADO_RACIONAL = 16
+LIMITE_COTA_SIGNO = 10 ** 5
+_RELACIONES_PRODUCTO = ("=", ">=", "<=", ">", "<")
+
+
+def _racional_de(e: mx.Expr, var: str, *, que: str) -> tuple[list, list]:
+    """(P, Q) con e = P/Q como polinomios en ``var`` con coeficientes racionales.
+
+    Solo + − · / potencias enteras, racionales y la variable; cualquier otra cosa
+    (constantes π/e/i, raíces, funciones) se rechaza.
+    """
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    uno = [Fraction(1)]
+
+    def rec(n):
+        if isinstance(n, mx.Num):
+            return [Fraction(n.value)], uno
+        if isinstance(n, mx.Sym):
+            if n.name != var:
+                _rechazar(f"{que}: «{n.name}» no es la variable «{var}»")
+            return [Fraction(0), Fraction(1)], uno
+        if isinstance(n, mx.Neg):
+            p, q = rec(n.arg)
+            return PA.escala(p, -1), q
+        if isinstance(n, (mx.Add, mx.Sub)):
+            (p1, q1), (p2, q2) = rec(n.left), rec(n.right)
+            a, b = PA.mul(p1, q2), PA.mul(p2, q1)
+            return (PA.suma(a, b) if isinstance(n, mx.Add) else PA.resta(a, b)), PA.mul(q1, q2)
+        if isinstance(n, mx.Mul):
+            (p1, q1), (p2, q2) = rec(n.left), rec(n.right)
+            return PA.mul(p1, p2), PA.mul(q1, q2)
+        if isinstance(n, mx.Div):
+            (p1, q1), (p2, q2) = rec(n.left), rec(n.right)
+            if PA.es_cero(p2):
+                _rechazar(f"{que}: división por cero")
+            return PA.mul(p1, q2), PA.mul(q1, p2)
+        if isinstance(n, mx.Pow) and isinstance(n.exponent, mx.Num) and \
+                Fraction(n.exponent.value).denominator == 1:
+            k = int(Fraction(n.exponent.value))
+            if abs(k) > LIMITE_GRADO_RACIONAL:
+                _rechazar(f"{que}: exponente {k} fuera de alcance")
+            p, q = rec(n.base)
+            if k < 0:
+                if PA.es_cero(p):
+                    _rechazar(f"{que}: división por cero")
+                p, q, k = q, p, -k
+            P_, Q_ = uno, uno
+            for _ in range(k):
+                P_, Q_ = PA.mul(P_, p), PA.mul(Q_, q)
+            return P_, Q_
+        _rechazar(f"{que}: solo cocientes de polinomios en «{var}» (llegó {mx.text(n)})")
+
+    P_, Q_ = rec(e)
+    P_, Q_ = PA.norm(P_), PA.norm(Q_)
+    if len(P_) - 1 > LIMITE_GRADO_RACIONAL or len(Q_) - 1 > LIMITE_GRADO_RACIONAL:
+        _rechazar(f"{que}: grado mayor que {LIMITE_GRADO_RACIONAL}")
+    return P_, Q_
+
+
+def _evalua_pol(p: list, x: Fraction) -> Fraction:
+    t = Fraction(0)
+    for c in reversed(p):
+        t = t * x + c
+    return t
+
+
+def _signo_entero_desde(H: list, desde: int, *, que: str) -> set:
+    """Conjunto de signos (−1, 0, 1) que toma el polinomio H en los enteros n ≥ desde.
+
+    Exacto: por encima de la cota de Cauchy de las raíces el signo es el del
+    coeficiente principal; por debajo se evalúa cada entero.
+    """
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    H = PA.norm(H)
+    if PA.es_cero(H):
+        return {0}
+    lider = H[-1]
+    cota = 1 + max((abs(c / lider) for c in H[:-1]), default=Fraction(0))
+    tope = int(cota) + 1
+    if tope - desde > LIMITE_COTA_SIGNO:
+        _rechazar(f"{que}: la cota de las raíces ({tope}) obliga a recorrer demasiados enteros")
+    signos = set()
+    for n in range(desde, max(desde, tope) + 1):
+        v = _evalua_pol(H, Fraction(n))
+        signos.add((v > 0) - (v < 0))
+    signos.add(1 if lider > 0 else -1)
+    return signos
+
+
+@dataclass(frozen=True)
+class _InduccionProducto:
+    """Π_{k=inicio}^{n} t(k) R F(n) para todo n ≥ base, re-derivada (2026-12-07)."""
+
+    relacion: str
+
+
+def _induccion_producto_rederivada(antes, *, que: str) -> _InduccionProducto:
+    """Re-deriva Π_{k=inicio}^{n} t(k) R F(n) (R en = ≥ ≤ > <) para todo entero n ≥ base.
+
+    ``antes`` = {var, indice, inicio, base, termino, cota, relacion}; t y F son
+    cocientes de polinomios racionales. Base: el producto de inicio a base se
+    calcula exactamente y se compara con F(base). Paso: con G(n) = F(n)·t(n+1) −
+    F(n+1), se decide EXACTAMENTE el signo de G en todos los enteros n ≥ base
+    (cota de Cauchy de las raíces + evaluación entera), y para las desigualdades
+    también t(n+1) > 0 (multiplicar por t no invierte la relación). «=» exige G ≡ 0.
+    """
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    claves = {"var", "indice", "inicio", "base", "termino", "cota", "relacion"}
+    if not isinstance(antes, dict) or set(antes) != claves:
+        _rechazar(f"{que}: «antes» debe tener exactamente {', '.join(sorted(claves))}")
+    var, indice = antes["var"], antes["indice"]
+    for nombre in (var, indice):
+        if not isinstance(nombre, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", nombre) \
+                or nombre in ("pi", "e", "i", "j", "gamma"):
+            _rechazar(f"{que}: «{nombre!r}» no es un nombre de variable válido")
+    if var == indice:
+        _rechazar(f"{que}: el índice y la variable deben ser distintos")
+    relacion = antes["relacion"]
+    if relacion not in _RELACIONES_PRODUCTO:
+        _rechazar(f"{que}: relación {relacion!r} no admitida")
+    inicio = _racional_python(antes["inicio"], que=f"{que} (inicio)")
+    (base,) = _bases_induccion([antes["base"]], que=f"{que} (base)")
+    if inicio.denominator != 1 or not 0 <= inicio <= base:
+        _rechazar(f"{que}: «inicio» debe ser un entero en 0..base")
+    for clave in ("termino", "cota"):
+        if not isinstance(antes[clave], str):
+            _rechazar(f"{que}: «{clave}» debe ser texto")
+    try:
+        t_expr, f_expr = mx.parse(antes["termino"]), mx.parse(antes["cota"])
+    except Exception as exc:  # noqa: BLE001 - un parseo ajeno no prueba nada
+        _rechazar(f"{que}: no se lee ({exc})")
+    tP, tQ = _racional_de(t_expr, indice, que=f"{que} (termino)")
+    fP, fQ = _racional_de(f_expr, var, que=f"{que} (cota)")
+
+    def val(P_, Q_, x):
+        d = _evalua_pol(Q_, Fraction(x))
+        if d == 0:
+            _rechazar(f"{que}: denominador nulo en {x}")
+        return _evalua_pol(P_, Fraction(x)) / d
+
+    # denominadores sin ceros en el dominio (t en k ≥ inicio, F en n ≥ base)
+    if 0 in _signo_entero_desde(tQ, int(inicio), que=f"{que} (termino)") or \
+            0 in _signo_entero_desde(fQ, base, que=f"{que} (cota)"):
+        _rechazar(f"{que}: un denominador se anula en el dominio")
+    # base
+    prod = Fraction(1)
+    for k in range(int(inicio), base + 1):
+        prod *= val(tP, tQ, k)
+    fb = val(fP, fQ, base)
+    ok_base = {"=": prod == fb, ">=": prod >= fb, "<=": prod <= fb,
+               ">": prod > fb, "<": prod < fb}[relacion]
+    if not ok_base:
+        _rechazar(f"{que}: base n={base}: producto {prod} no cumple {relacion} {fb}")
+    # paso: G(n) = F(n)·t(n+1) − F(n+1), como P/Q en n
+    n1 = [Fraction(1), Fraction(1)]                      # n + 1
+
+    def compone(p):                                      # p(n + 1)
+        out = [Fraction(0)]
+        for c in reversed(p):
+            out = PA.suma(PA.mul(out, n1), [c])
+        return out
+    tP1, tQ1 = compone(tP), compone(tQ)
+    fP1, fQ1 = compone(fP), compone(fQ)
+    num = PA.resta(PA.mul(PA.mul(fP, tP1), fQ1), PA.mul(fP1, PA.mul(fQ, tQ1)))
+    den = PA.mul(PA.mul(fQ, tQ1), fQ1)
+    signo_G = _signo_entero_desde(PA.mul(num, den), base, que=f"{que} (paso)")
+    if relacion == "=":
+        if not PA.es_cero(PA.norm(num)):
+            _rechazar(f"{que}: paso: F(n)·t(n+1) ≠ F(n+1)")
+    else:
+        signo_t = _signo_entero_desde(PA.mul(tP1, tQ1), base, que=f"{que} (termino)")
+        if signo_t != {1}:
+            _rechazar(f"{que}: t(n+1) no es positivo para todo n ≥ {base}")
+        if relacion in (">=", ">") and -1 in signo_G:
+            _rechazar(f"{que}: paso: F(n)·t(n+1) < F(n+1) para algún n ≥ {base}")
+        if relacion in ("<=", "<") and 1 in signo_G:
+            _rechazar(f"{que}: paso: F(n)·t(n+1) > F(n+1) para algún n ≥ {base}")
+    return _InduccionProducto(relacion)
 
 
 # --- helpers de division_polinomica -----------------------------------------
@@ -1851,6 +2042,14 @@ def verifica(certificado: object) -> dict:
                           f"«verdadero»/True")
             conclusiones.append(suma)
 
+        elif regla == "induccion_producto":
+            prod = _induccion_producto_rederivada(antes, que=f"paso {k} (induccion_producto)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de induccion_producto debe ser "
+                          f"«verdadero»/True")
+            conclusiones.append(prod)
+
         else:  # regla == "teorema": el llamador suministra el dato comprobado
             ref = paso.get("referencia", paso.get("teorema"))
             if not isinstance(ref, str) or ref not in teoremas:
@@ -1902,6 +2101,10 @@ def verifica(certificado: object) -> dict:
             _exactos(final.R, tesis[1], "la cadena no alcanza la tesis (R, lado derecho)")
         else:
             _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(final, _InduccionProducto):
+        if not isinstance(tesis, _Booleano) or tesis.valor is not True:
+            _rechazar("la cadena no alcanza la tesis (producto por inducción: se esperaba "
+                      "«verdadero»)")
     elif isinstance(final, _InduccionSuma):
         if not isinstance(tesis, _Booleano) or tesis.valor is not True:
             _rechazar("la cadena no alcanza la tesis (suma por inducción: se esperaba "

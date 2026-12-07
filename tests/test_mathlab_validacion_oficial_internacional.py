@@ -313,13 +313,18 @@ def test_mit_6041_ps8_3a_chebyshev_intervalo() -> None:
     assert r.exacto["informativa"] is False
 
 
-def test_mit_6041_ps8_3b_extremos_no_soportado() -> None:
-    """PS8 3(b): menor y mayor valor posibles de P(4 < X < 10) con esa media y
-    varianza (oficial: 0 y valores arbitrariamente cercanos a 1). El motor solo
-    da la cota de Chebyshev: no construye distribuciones extremas. No soportado."""
-    r = _calc("grandes_numeros", {"calculo": "chebyshev_intervalo", "media": 7,
+def test_mit_6041_ps8_3b_extremos() -> None:
+    """PS8 3(b): menor y mayor valor posibles de P(4 < X < 10) con E[X] = 7 y
+    var(X) = 9. Oficial: «can be as small as 0 and can be arbitrarily close to 1»;
+    0 se alcanza (½ en 4, ½ en 10) y 1 no («can not be made equal to 1»)."""
+    r = _calc("grandes_numeros", {"calculo": "extremos_intervalo", "media": 7,
                                   "varianza": 9, "a": 4, "b": 10})
-    assert not {"minimo", "maximo", "supremo", "infimo"} & set(r.exacto)
+    assert r.sello.verdict == "verificado"
+    assert Fraction(r.exacto["infimo"]) == 0 and r.exacto["infimo_alcanzado"] is True
+    assert Fraction(r.exacto["supremo"]) == 1 and r.exacto["supremo_alcanzado"] is False
+    # «arbitrarily close to 1»: la familia testigo del motor se acerca a 1
+    ps = [Fraction(f["P"]) for f in r.exacto["familia_supremo"]]
+    assert ps == sorted(ps) and ps[-1] > Fraction(999, 1000)
 
 
 def test_mit_6041_ps8_5b_desviacion_del_estimador() -> None:
@@ -397,6 +402,19 @@ def test_mit_6042_induccion_sobre_sumas(termino, cerrada) -> None:
     assert r.exacto["veredicto"] == "probada"
 
 
+def test_mit_6042_f05_ps2_p1_induccion_producto() -> None:
+    """6.042J Fall 2005, PS2 Problem 1: 1·3·5⋯(2n+1) / (2·4·6⋯(2n+2)) ≥ 1/(2n+2) para
+    todo n ≥ 1. El cociente se transcribe como Π_{k=0}^{n} (2k+1)/(2k+2) (la notación
+    de producto de los factores del enunciado). Oficial: cierto para todo n ≥ 1."""
+    cert = {"tesis": "verdadero", "pasos": [{
+        "regla": "induccion_producto", "despues": "verdadero",
+        "antes": {"var": "n", "indice": "k", "inicio": 0, "base": 1,
+                  "termino": "(2*k+1)/(2*k+2)", "cota": "1/(2*n+2)", "relacion": ">="}}]}
+    r = _calc("verifica_demostracion", {"certificado": cert})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto["veredicto"] == "probada"
+
+
 # ----------------------------------------------------- ML-24 cotas (Putnam 1968)
 
 def test_putnam_1968_a1_pi_menor_que_22_7() -> None:
@@ -412,20 +430,75 @@ def test_putnam_1968_a1_pi_menor_que_22_7() -> None:
 
 # ---------------------------------------------- ML-31 guía de ondas (8.03SC)
 
-def test_mit_803_pf1_p1c_corte_de_guia_no_soportado() -> None:
-    """8.03 Practice Final 1, P1(c): frecuencia mínima que propaga en la guía de
-    anchura a. Oficial: ω_corte = πc/a. ``campos/guia`` pide a y ω numéricos y
-    no despeja el corte simbólico: no soportado (falla cerrado)."""
-    with pytest.raises((UnsupportedError, ValidationError)):
-        C.calcular(C.Peticion("campos", {"calculo": "guia", "a": "a"}))
+def test_mit_803_pf1_p1c_corte_de_guia() -> None:
+    """8.03SC Fall 2016, Practice Final 1, P1(c): menor frecuencia que propaga en el
+    modo de la guía de anchura a. Oficial: ω_corte = πc/a, f_corte = c/(2a). Se
+    comparan las expresiones del motor evaluadas con varios a y c."""
+    r = _calc("campos", {"calculo": "corte", "a": "a"})
+    assert r.sello.verdict == "verificado"
+    w, f = mx.parse(r.exacto["omega_corte"]), mx.parse(r.exacto["f_corte"])
+    for a in (0.01, 0.5, 3.0):
+        for c in (1.0, 299792458.0):
+            assert abs(mx.valor_real(w, {"a": a, "c": c}) - math.pi * c / a) <= 1e-12 * c / a
+            assert abs(mx.valor_real(f, {"a": a, "c": c}) - c / (2 * a)) <= 1e-12 * c / a
 
 
 # ------------------------------------- ML-32 convolución con δ (18.03SC, rec. 26)
 
-def test_mit_1803sc_f_por_delta_desplazada_no_soportado() -> None:
+def test_mit_1803sc_f_por_delta_desplazada() -> None:
     """18.03SC Fall 2011, Practice Problems 26 (Convolution), 3(b): f(t) ∗ δ(t − a)
-    = f(t − a) en t > 0, con f continua cualquiera y a > 0 simbólico. El motor
-    convoluciona funciones concretas: con f y a simbólicos falla cerrado."""
-    with pytest.raises((UnsupportedError, ValidationError)):
-        C.calcular(C.Peticion("distribucion", {"calculo": "convolucion",
-                                               "expr": "delta(t-a)", "f": "f(t)"}))
+    = f(t − a) en t > 0, con f continua cualquiera y a > 0. Oficial: f(t − a)."""
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": "delta(t-a)", "f": "f(t)"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto.replace(" ", "") == "f(t-a)"
+
+
+# ------------------------------- ML-2 límites laterales (18.01SC, Fall 2010, ex05)
+
+@pytest.mark.parametrize("expr, punto, oficial, lateral_oficial", [
+    # 1. lím √x en 0: «we must use the one sided right hand limit» → 0
+    ("sqrt(x)", "0", "0", "derecha"),
+    # 2. lím 1/(x+1) en −1: −∞ por la izquierda, ∞ por la derecha
+    ("1/(x+1)", "-1", "no existe: por la derecha +∞, por la izquierda −∞", "ambos"),
+    # 3. lím 1/(x−1)⁴ en 1 = ∞ (bilateral)
+    ("1/(x-1)^4", "1", "+∞", None),
+    # 4. lím |sin x| en 0 = 0 (bilateral: «no need to use the one-sided limit»)
+    ("abs(sin(x))", "0", "0", None),
+    # 5. lím |x|/x en 0: 1 por la derecha y −1 por la izquierda
+    ("abs(x)/x", "0", "no existe: por la derecha 1, por la izquierda -1", "ambos"),
+])
+def test_mit_1801sc_ex05_limites_laterales(expr, punto, oficial, lateral_oficial) -> None:
+    """18.01SC Fall 2010, «Limits and Discontinuity» (ex05sol): ¿en cuáles hace falta
+    un límite lateral? y su valor. Se pide el límite sin lado; el motor dice el valor
+    y, si sólo hay un lado (dominio) o los laterales difieren, lo dice."""
+    r = _calc("limite", {"expr": expr, "punto": punto})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto == oficial
+    avisa_lateral = any(a.startswith("límite lateral por la derecha") for a in r.avisos)
+    if lateral_oficial == "derecha":
+        assert avisa_lateral
+    elif lateral_oficial == "ambos":
+        assert r.exacto.startswith("no existe: por la derecha")
+    else:
+        assert not avisa_lateral and not r.exacto.startswith("no existe")
+
+
+@pytest.mark.parametrize("expr, oficial", [("exp(x)/x", "+∞"), ("x/exp(x)", "0")])
+def test_mit_1801sc_ex88_limites_en_infinito(expr, oficial) -> None:
+    """18.01SC Fall 2010, «Limits at Infinity of eˣ/x and x/eˣ» (ex88sol):
+    a) lím_{x→+∞} eˣ/x = ∞; b) lím_{x→+∞} x/eˣ = 0."""
+    r = _calc("limite", {"expr": expr, "punto": "oo"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto == oficial
+
+
+# ------------------------------- ML-24 cotas (Notre Dame Math 10860, HW5 ej. 4)
+
+def test_notre_dame_10860_hw5_e_pi_mayor_que_pi_e() -> None:
+    """Notre Dame Math 10860 (Spring 2020), Homework 5, ej. 4: ¿cuál es mayor, e^π o
+    π^e? Oficial: e^π > π^e. El motor lo demuestra con cotas racionales."""
+    r = _calc("cotas", {"expr": "e^pi > pi^e"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto.startswith("e^pi > pi^e: demostrada")
+    r = _calc("cotas", {"expr": "pi^e > e^pi"})
+    assert "falsa" in r.exacto

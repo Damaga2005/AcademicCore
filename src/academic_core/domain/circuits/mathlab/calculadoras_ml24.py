@@ -12,7 +12,7 @@ from academic_core.domain.circuits.mathlab.cotas_racionales import compara, encl
 from academic_core.domain.circuits.mathlab.sup_inf import analiza as analiza_conjunto
 from academic_core.domain.circuits.mathlab.trace import Trace
 
-_OPS = r"<=|>=|==|!=|<|>"
+_OPS = r"<=|>=|==|!=|<|>|="
 #: tope del refinado automático de ``orden`` (coste de las cotas, no corrección).
 _ORDEN_MAX = 18
 
@@ -30,7 +30,10 @@ def _cotas(peticion: C.Peticion) -> C.Resultado:
                       "la desigualdad necesita un operador: <, <=, >, >=, =, !=")
     izq, op, der = (p.strip() for p in partes)
     op = {"=": "=", "==": "="}.get(op, op)
-    a, b = enclosure(izq, orden), enclosure(der, orden)
+    try:
+        a, b = enclosure(izq, orden), enclosure(der, orden)
+    except (ValueError, SyntaxError) as exc:
+        raise C.unsupported(f"cotas no sabe acotar {expr}: {exc}") from None
     decision = compara(a, b, op)
     refinado = []
     # 2026-12-07: sin «orden» explícito, una comparación indecisa se reintenta con
