@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: ángulos de visión de P.1511-3 §3 (A-03)
+
+- Motor nuevo `satcom/look_angles.py` (`ae-look-angles/1`): ν, α y R entre dos puntos geodésicos (WGS 84).
+- **Sin caso oficial**: con un satélite GSO a 35 786,063 km (ajustado, no es dato de las hojas) reproduce θ de
+  «A_Rain»/«Att_Tot» a ≤ 4,3E-14° (diagnóstico); θ sigue siendo dato. Oráculos: cénit, esfera cerrada, simetrías,
+  reciprocidad, horizonte. Mutaciones 5/5. `tests/test_aero_angulos_vision_p1511.py` 9 passed.
+
 ## 2026-12-07 - AerospaceLab: P.2145-0 y atenuación total P.618-14 desde lat/lon (A-03)
 
 - Motor nuevo `satcom/climatic_maps.py` (`ae-climatic-maps/1`): Ps, Ts, ρws, Vs (media, σ, excedido el p %) y
