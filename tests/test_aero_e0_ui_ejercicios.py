@@ -49,6 +49,17 @@ CASES = {
     "lambert": dict(mu="1.327124E20 m^3/s^2", au="149.597870E9 m", time_of_flight="207 days",
                     r1="0.473265 AU; -0.899215 AU; 0 AU",
                     r2="0.066842 AU; 1.561256 AU; 0.030948 AU"),
+    "state": dict(mu="398600.4418 km^3/s^2", e="0.1", inclination="30 deg", raan="40 deg",
+                  arg_perigee="60 deg", true_anomaly="10 deg", a="8000 km"),
+    "propagate": dict(mu="398600.4418 km^3/s^2", r="7000 km; 0 km; 0 km", v="0 m/s; 7500 m/s; 1000 m/s",
+                      time="3000 s"),
+    "sun-sync": dict(mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", j2="0.00108263",
+                     year="31556925.2 s", altitude="800 km"),
+    "molniya": dict(mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", j2="0.00108263",
+                    period="43082.05 s", perigee_altitude="500 km"),
+    "gravity-turn": dict(mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", mass="120 t",
+                         thrust="1.8 MN", isp="290 s", burn_time="150 s", cd="0.3", area="10 m^2",
+                         pitch_time="10 s", kick="2 deg"),
 }
 
 
@@ -201,3 +212,90 @@ def test_ui_transfer_bad_input_flags_error(qtbot, tmp_path):
     panel.compute_transfer()
     assert panel.status.text() == "ERROR" and panel.last_transfer == {}
     assert panel.transfer_label.text().startswith("error")
+
+
+# -- evidencia F9 → maestría F10 ---------------------------------------------------------------
+
+def test_exercise_evidence_reaches_mastery(tmp_path):
+    from academic_core.application.aero_exercises import AeroExerciseService
+    from academic_core.application.mastery import MasteryService
+    from academic_core.domain import entities as E
+    from academic_core.domain.planning import StudyConcept
+    from academic_core.infrastructure.academic_store import MasteryRepository, PersonalRepository
+    from academic_core.infrastructure.database import Database
+    from academic_core.infrastructure.repositories import AcademicRepository
+    db = Database(tmp_path / "a.db")
+    ac, pe = AcademicRepository(db), PersonalRepository(db)
+    ac.add_subject(E.Subject("subject:aero", "AE", "Aeroespacial", "AE"))
+    ac.add_topic(E.Topic("topic:aero:t01", "subject:aero", "01", "Maniobras"))
+    pe.add_concept(StudyConcept("concept:aero:c:00001", "subject:aero", "Hohmann"))
+    mastery = MasteryService(repo=MasteryRepository(db), academic=ac, personal=pe)
+    svc = AeroExerciseService()
+    value, _, _ = svc.engine_value("hohmann-leo-meo")
+    ok = svc.evidence("hohmann-leo-meo", f"{float(value):.4g}", student_id="al", session_id="s1",
+                      assessment_id="q", concepts=("concept:aero:c:00001",), topic_ref="topic:aero:t01")
+    assert ok.items[0].is_correct is True and ok.passed and ok.items[0].verified
+    assert mastery.apply_evidence(ok)["applied"] == 1
+    assert mastery.get_mastery("al", "concept:aero:c:00001").alpha > D(1)
+    bad = svc.evidence("hohmann-leo-meo", str(value * 2), student_id="al", session_id="s2",
+                       assessment_id="q", concepts=("concept:aero:c:00001",), topic_ref="topic:aero:t01")
+    assert bad.items[0].is_correct is False and not bad.passed
+    mastery.apply_evidence(bad)
+    assert mastery.get_mastery("al", "concept:aero:c:00001").beta > D(1)
+    # sin conceptos no se inventa ninguno; sin respuesta: omitido, sin veredicto
+    none = svc.evidence("hohmann-leo-meo", "123", student_id="al", session_id="s3", assessment_id="q")
+    assert none.items[0].concepts == () and mastery.apply_evidence(none)["applied"] == 0
+    omitted = svc.evidence("hohmann-leo-meo", "  ", student_id="al", session_id="s4", assessment_id="q",
+                           concepts=("concept:aero:c:00001",), topic_ref="topic:aero:t01")
+    with pytest.raises(Exception):  # conceptos sin tema: no se inventa el tema
+        svc.evidence("hohmann-leo-meo", "1", student_id="al", session_id="s5", assessment_id="q",
+                     concepts=("concept:aero:c:00001",))
+    assert omitted.items[0].reason == "omitted" and omitted.items[0].is_correct is None
+
+
+def test_exercise_evidence_unverified_engine_gives_no_verdict(monkeypatch):
+    from academic_core.application import aero_exercises as AX
+    svc = AX.AeroExerciseService()
+    real = svc.engine_value
+
+    def unverified(key):
+        value, _verified, trace = real(key)
+        return value, False, trace
+
+    monkeypatch.setattr(svc, "engine_value", unverified)
+    ev = svc.evidence("hohmann-leo-meo", "1", student_id="a", session_id="s", assessment_id="q")
+    assert ev.items[0].is_correct is None and ev.items[0].verified is False
+    assert ev.items[0].reason == "needs_review"
+
+
+def test_facade_exposes_aero_exercises(tmp_path):
+    core = _core(tmp_path)
+    assert core.aero_exercises.keys()[0] == "hohmann-leo-meo"
+
+
+# -- vista gráfica de la transferencia ------------------------------------------------------------
+
+def test_transfer_view_geometry_comes_from_engine_radii(qtbot, tmp_path):
+    from academic_core.ui.aerospace import OrbitPanel
+    panel = OrbitPanel(_core(tmp_path))
+    qtbot.addWidget(panel)
+    panel.altitude_km.setText("500")
+    panel.target_km.setText("93800")
+    panel.rb_km.setText("500000")
+    panel.compute_transfer()
+    h, b = panel.last_transfer["hohmann"], panel.last_transfer["bielliptic"]
+    g = panel.transfer_view.geometry()
+    assert g["circles"] == [h.r1_m, h.r2_m]
+    (a0, c0, s0), (a1, c1, _), (a2, c2, _) = g["arcs"]
+    # semielipse de Hohmann: perigeo en r1 (+x) y apogeo en r2 (−x) respecto al foco
+    assert a0 - c0 == h.r1_m and a0 + c0 == h.r2_m and s0 == 1
+    assert a1 - c1 == b.r1_m and a1 + c1 == b.rb_m      # r1 → rb
+    assert a2 - c2 == b.r2_m and a2 + c2 == b.rb_m      # rb → r2
+    assert g["extent_m"] == b.rb_m
+    panel.transfer_view.resize(400, 300)
+    img = panel.transfer_view.grab().toImage()
+    colours = {img.pixel(x, y) for x in range(0, 400, 7) for y in range(0, 300, 7)}
+    assert len(colours) > 2  # se ha pintado algo más que el fondo
+    panel.target_km.setText("muy lejos")
+    panel.compute_transfer()
+    assert panel.transfer_view.geometry()["circles"] == []

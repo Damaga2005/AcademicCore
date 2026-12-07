@@ -67,6 +67,9 @@ from academic_core.domain.circuits.orbital.maneuvers import (
 from academic_core.domain.circuits.orbital import lambert as LB
 from academic_core.domain.circuits.orbital import orbit_state as OS
 from academic_core.domain.circuits.orbital import rocket as RK
+from academic_core.domain.circuits.orbital import ascent as AS
+from academic_core.domain.circuits.orbital import orbit_design as OD
+from academic_core.domain.circuits.orbital import state_vector as SV
 from academic_core.domain.circuits.orbital.rocket import (
     MultistageRocket,
     RocketBurn,
@@ -902,4 +905,86 @@ def sobrevuelo_plano(*, v_planet: str, gamma_planet: str, v_spacecraft: str,
 def atmosfera_estandar(*, altitude: str) -> RK.StandardAtmosphere:
     res = RK.standard_atmosphere(S.parse_nonnegative(altitude, "length", label="altitud"))
     require_verified(res.checks, "atmósfera estándar")
+    return res
+
+
+# -- AE vector de estado: elementos → (r, v) y propagación ------------------------------------
+
+def _opt_angle(text, label):
+    return None if text is None else S.parse(text, "angle", label=label)
+
+
+def estado_desde_elementos(*, mu: str, e: str, inclination: str, raan: str | None = None,
+                           arg_perigee: str | None = None, true_anomaly: str | None = None,
+                           p: str | None = None, a: str | None = None,
+                           arg_latitude: str | None = None,
+                           true_longitude_of_perigee: str | None = None,
+                           true_longitude: str | None = None) -> SV.StateVector:
+    """(r, v) desde elementos clásicos (COE2RV); p o a, y los ángulos alternativos si e = 0 o i = 0."""
+    res = SV.state_from_elements(
+        S.parse_positive(mu, "mu", label="mu"), _number(e, "e"),
+        S.parse(inclination, "angle", label="i"), _opt_angle(raan, "Ω"),
+        _opt_angle(arg_perigee, "ω"), _opt_angle(true_anomaly, "ν"),
+        p_m=None if p is None else S.parse_positive(p, "length", label="p"),
+        a_m=None if a is None else S.parse(a, "length", label="a"),
+        arg_latitude_rad=_opt_angle(arg_latitude, "u"),
+        true_longitude_of_perigee_rad=_opt_angle(true_longitude_of_perigee, "ϖ"),
+        true_longitude_rad=_opt_angle(true_longitude, "λ"))
+    require_verified(res.checks, "estado desde elementos")
+    return res
+
+
+def propagar_estado(*, mu: str, r: list, v: list, time: str) -> SV.PropagatedState:
+    """(r, v) tras un tiempo (variables universales); time puede ser negativo (hacia atrás)."""
+    res = SV.propagate_state(_vector(r, "length", "r"), _vector(v, "speed", "v"),
+                             S.parse(time, "time", label="tiempo"),
+                             S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "propagación del estado")
+    return res
+
+
+# -- AE diseño con J2: sol-síncrona, inclinación crítica, Molniya -----------------------------
+
+def orbita_sol_sincrona(*, mu: str, body_radius: str, j2: str, year: str, e: str = "0",
+                        a: str | None = None, altitude: str | None = None) -> OD.SunSynchronous:
+    """Inclinación sol-síncrona para (a o altitud circular, e); el año lo fija el enunciado."""
+    rb = S.parse_positive(body_radius, "length", label="radio del cuerpo")
+    if (a is None) == (altitude is None):
+        raise ControlError(ControlStatus.INVALID, "da a o altitude (uno de los dos)")
+    a_m = (S.parse_positive(a, "length", label="a") if a is not None else
+           make_context().add(rb, S.parse_positive(altitude, "length", label="altitud")))
+    res = OD.sun_synchronous_inclination(a_m, _number(e, "e"), S.parse_positive(mu, "mu", label="mu"),
+                                         rb, _number(j2, "J2"),
+                                         S.parse_positive(year, "time", label="año"))
+    require_verified(res.checks, "órbita sol-síncrona")
+    return res
+
+
+def orbita_molniya(*, mu: str, body_radius: str, j2: str, period: str, perigee_altitude: str,
+                   retrograde: bool = False) -> OD.MolniyaDesign:
+    res = OD.molniya_design(S.parse_positive(period, "time", label="periodo"),
+                            S.parse_positive(perigee_altitude, "length", label="altitud del perigeo"),
+                            S.parse_positive(mu, "mu", label="mu"),
+                            S.parse_positive(body_radius, "length", label="radio del cuerpo"),
+                            _number(j2, "J2"), retrograde)
+    require_verified(res.checks, "órbita Molniya")
+    return res
+
+
+# -- AE ascenso: pérdidas calculadas por giro gravitatorio ------------------------------------
+
+def ascenso_giro_gravitatorio(*, mu: str, body_radius: str, mass: str, thrust: str, isp: str,
+                              burn_time: str, cd: str, area: str, pitch_time: str,
+                              kick: str) -> AS.GravityTurn:
+    """Pérdidas de gravedad y arrastre integradas (giro gravitatorio 2D, atmósfera 1976)."""
+    res = AS.gravity_turn(S.parse_positive(mass, "mass", label="masa inicial"),
+                          S.parse_positive(thrust, "force", label="empuje"),
+                          S.parse_positive(isp, "time", label="Isp"),
+                          S.parse_positive(burn_time, "time", label="tiempo de combustión"),
+                          _number(cd, "Cd"), S.parse_nonnegative(area, "area", label="área"),
+                          S.parse_positive(pitch_time, "time", label="instante del giro"),
+                          S.parse(kick, "angle", label="desvío"),
+                          S.parse_positive(mu, "mu", label="mu"),
+                          S.parse_positive(body_radius, "length", label="radio del cuerpo"))
+    require_verified(res.checks, "giro gravitatorio")
     return res

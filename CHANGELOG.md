@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: cuarto corte «lo no demostrado»
+
+- **Motor nuevo** en `src/academic_core/domain/circuits/orbital/`:
+  - `state_vector.py` (`ae-state-vector/1`): elementos → (r, v) (COE2RV con casos circular, ecuatorial y
+    retrógrado) y propagación de (r, v) con variables universales y Stumpff (elipse, casi parábola,
+    hipérbola, hacia atrás).
+  - `orbit_design.py` (`ae-orbit-design/1`): inclinación sol-síncrona (no existe si |cos i| > 1:
+    `UNSUPPORTED`), inclinación crítica, diseño Molniya.
+  - `ascent.py` (`ae-ascent/1`): giro gravitatorio 2D con la atmósfera 1976; pérdidas de gravedad y
+    arrastre **calculadas** (modelo sin rotación terrestre ni guiado, una etapa, RK4 con control de paso
+    mitad).
+  - Entradas `estado_desde_elementos`, `propagar_estado`, `orbita_sol_sincrona`, `orbita_molniya`,
+    `ascenso_giro_gravitatorio`; reexportados en `__init__` (162 nombres).
+- **E0**: tipos `state`, `propagate`, `sun-sync`, `molniya` y `gravity-turn` (19 en total).
+- **Interfaz**: `TransferView` dibuja a escala las órbitas y las semielipses de Hohmann y bielíptica con los
+  radios del motor.
+- **Ejercicios**: `AcademicApp.aero_exercises`; `AeroExerciseService.evidence()` emite evidencia F9 que
+  `MasteryService.apply_evidence` consume (no inventa conceptos ni tema; motor sin verificar ⇒ sin veredicto).
+  No se integran en `ExerciseService` (biblioteca de ecuaciones de circuitos) ni en `KnowledgeService`
+  (extracción de documentos): no son su sitio.
+- **Lo no demostrado, reforzado**: `test_aero_diagnostico_braeunig.py` pone a prueba los diagnósticos
+  (9 demostrados: redondeos de la fuente; 5.5, 4.12, 4.27, 5.3, 5.4, 5.7 y 5.8 siguen sin demostrar). Las
+  discrepancias siguen como `xfail` estricto. Mutante del GMST: diferencia de 1E-11 °/día, por debajo de
+  cualquier referencia accesible (equivalente en la práctica). Batería aleatoria contra RK4 (25 órbitas).
+  Mutación sobre los módulos nuevos: 14/15 y el superviviente era equivalente (código muerto eliminado).
+- **Sin caso oficial (regla 11)** para ninguno de los motores nuevos: no se encontró fuente accesible con
+  enunciado completo (Vallado ej. 2-6: entradas sin confirmar; spacerl.com caído para la bielíptica;
+  ScienceDirect 403).
+- **Pruebas nuevas**: `test_aero_estado_vectorial.py` (17), `test_aero_diseno_orbitas.py` (13),
+  `test_aero_ascenso_giro.py` (7, scipy DOP853 como oráculo), `test_aero_diagnostico_braeunig.py` (9);
+  `test_aero_e0_ui_ejercicios.py` pasa de 38 a 52.
+- Tests relacionados: `993 passed, 3 skipped, 28 xfailed` (24 ficheros aero, F16, satcom, arquitectura, producto, UX, E0 y E01–E04, docs contra motor y `ci_r_sin_referencias`; código de salida 0). **Suite completa y CI de GitHub sin ejecutar.** Ninguna batería demuestra
+  la corrección general ni que el modelo describa la realidad.
+
 ## 2026-12-06 - AerospaceLab: tercer corte «huecos» (estado orbital, Lambert, propulsión, E0, interfaz, ejercicios)
 
 - **Motor nuevo** en `src/academic_core/domain/circuits/orbital/`:

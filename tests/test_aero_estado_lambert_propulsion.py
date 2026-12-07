@@ -591,7 +591,8 @@ def test_orbital_modules_no_bare_abs_or_dangerous_imports():
                  "requests", "PySide6", "ctypes", "os", "threading", "pathlib", "sqlite3"}
     bad = []
     for name in ("orbit_state.py", "lambert.py", "rocket.py", "orbits.py", "kepler.py",
-                 "transfers.py", "maneuvers.py", "problems.py", "statement.py"):
+                 "transfers.py", "maneuvers.py", "problems.py", "statement.py", "state_vector.py",
+                 "orbit_design.py", "ascent.py"):
         p = root / name
         tree = ast.parse(p.read_text(encoding="utf-8"), str(p))
         for n in ast.walk(tree):

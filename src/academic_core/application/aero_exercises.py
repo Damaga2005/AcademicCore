@@ -15,13 +15,16 @@ Nada aquí calcula física: todo valor viene del motor.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
+from academic_core.application.correction import AttemptEvidence, ItemEvidence
 from academic_core.domain.execution import maneuvers as maneuver_trace
 from academic_core.errors import ConfigurationError, ValidationError
 
 ANSWER_REL_TOL = Decimal("0.005")
+ENGINE = "aero-exercises/1"
 _GM = "3.986004418E14 m^3/s^2"
 _RE = "6378.137 km"
 
@@ -132,3 +135,36 @@ class AeroExerciseService:
         rel = (given - value).copy_abs() / value.copy_abs() if value != 0 else given.copy_abs()
         return AeroAnswer(key, bool(verified and rel <= ANSWER_REL_TOL), value, ex.unit, rel,
                           verified, trace.to_json())
+
+    def evidence(self, key: str, answer: str | None, *, student_id: str, session_id: str,
+                 assessment_id: str, attempt_number: int = 1, concepts: tuple = (),
+                 topic_ref: str = "") -> AttemptEvidence:
+        """Corrige y empaqueta como evidencia F9 para ``MasteryService.apply_evidence``.
+
+        Los conceptos los pone quien llama: si no hay, no se inventa ninguno. Sin respuesta
+        (``None`` o vacía) → ítem omitido sin veredicto; un motor sin verificar → sin
+        veredicto (``needs_review``) y ``verified=False``: no actualiza la maestría.
+        """
+        ex = self.get(key)
+        if concepts and not topic_ref:
+            raise ValidationError("con conceptos hace falta topic_ref (la maestría lo exige)")
+        digest = hashlib.sha256(repr((ex.key, ex.kind, ex.data, ex.asked)).encode()).hexdigest()
+        raw = None if answer is None else str(answer)
+        if raw is None or not raw.strip():
+            verdict, ratio, reason, verified = None, Decimal(0), "omitted", True
+        else:
+            res = self.check(key, raw)
+            verified = res.verified
+            verdict = res.correct if verified else None
+            ratio = Decimal(1) if verdict else Decimal(0)
+            reason = ("aero:dentro_de_tolerancia" if verdict else "aero:fuera_de_tolerancia") \
+                if verified else "needs_review"
+        item = ItemEvidence(
+            question_id=f"aero-exercise:{ex.key}", qtype="numeric", content_version=1,
+            question_digest=digest, topic_ref=topic_ref, given_raw=raw,
+            given_normalized=(raw or "").strip() or None, is_correct=verdict, ratio=ratio,
+            score=ratio, reason=reason, engine=ENGINE, concepts=tuple(concepts), verified=verified)
+        return AttemptEvidence(
+            session_id=session_id, assessment_id=assessment_id, student_id=student_id,
+            attempt_number=attempt_number, outcome="scored", total_score=ratio,
+            max_possible=Decimal(1), percentage=ratio * 100, passed=bool(verdict), items=(item,))

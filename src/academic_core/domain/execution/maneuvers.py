@@ -30,7 +30,7 @@ from academic_core.domain.execution.model import (
 
 OPERATION = "physics.maneuvers"
 OPERATIONS = (OPERATION,)
-_VECTOR_KEYS = {"lambert": frozenset({"r1", "r2"})}  # datos vectoriales por tipo
+_VECTOR_KEYS = {"lambert": frozenset({"r1", "r2"}), "propagate": frozenset({"r", "v"})}  # datos vectoriales por tipo
 
 
 def _spec():
@@ -103,6 +103,41 @@ def _spec():
             ("delta_nu_rad", lambda r: r.delta_nu_rad, "rad", "cos Δν = r1·r2/(|r1||r2|)"),
             ("f", lambda r: r.f, "", "f = 1 - r2/p·(1 - cos Δν)"),
             ("g_s", lambda r: r.g_s, "s", "g = r1 r2 sin Δν/sqrt(μ p)"))),
+        "state": (P.estado_desde_elementos, "Vector de estado desde elementos", (
+            ("r_m", lambda r: r.r_m, "m", "r = p/(1 + e cos ν)"),
+            ("x_m", lambda r: r.r_vec[0], "m", "r_IJK = R3(−Ω)·R1(−i)·R3(−ω)·r_PQW"),
+            ("y_m", lambda r: r.r_vec[1], "m", "r_IJK = R3(−Ω)·R1(−i)·R3(−ω)·r_PQW"),
+            ("z_m", lambda r: r.r_vec[2], "m", "r_IJK = R3(−Ω)·R1(−i)·R3(−ω)·r_PQW"),
+            ("vx_m_s", lambda r: r.v_vec[0], "m/s", "v_PQW = sqrt(μ/p)·(−sin ν, e + cos ν, 0)"),
+            ("vy_m_s", lambda r: r.v_vec[1], "m/s", "v_PQW = sqrt(μ/p)·(−sin ν, e + cos ν, 0)"),
+            ("vz_m_s", lambda r: r.v_vec[2], "m/s", "v_PQW = sqrt(μ/p)·(−sin ν, e + cos ν, 0)"))),
+        "propagate": (P.propagar_estado, "Propagación de (r, v) con variables universales", (
+            ("r_m", lambda r: r.r_m, "m", "r = f·r0 + g·v0"),
+            ("chi", lambda r: r.chi, "m^0.5", "√μ·Δt = (r0·v_r0/√μ)χ²C + (1 − αr0)χ³S + r0χ (Newton)"),
+            ("f", lambda r: r.f, "", "f = 1 − χ²C/r0"),
+            ("g_s", lambda r: r.g_s, "s", "g = Δt − χ³S/√μ"),
+            ("x_m", lambda r: r.r_vec[0], "m", "r = f·r0 + g·v0"),
+            ("y_m", lambda r: r.r_vec[1], "m", "r = f·r0 + g·v0"),
+            ("z_m", lambda r: r.r_vec[2], "m", "r = f·r0 + g·v0"),
+            ("v_m_s", lambda r: r.v_m_s, "m/s", "v = ḟ·r0 + ġ·v0"))),
+        "sun-sync": (P.orbita_sol_sincrona, "Inclinación sol-síncrona", (
+            ("inclination_deg", lambda r: r.inclination_deg, "deg",
+             "cos i = −(2π/año)/[3/2·n·J2·(R/p)²]"),
+            ("raan_rate_deg_day", lambda r: r.raan_rate_deg_day, "deg/day", "Ω̇ = −3/2·n·J2·(R/p)²·cos i"))),
+        "molniya": (P.orbita_molniya, "Órbita Molniya", (
+            ("e", lambda r: r.e, "", "e = 1 − rp/a"),
+            ("a_m", lambda r: r.a_m, "m", "a = (μ·T²/4π²)^(1/3)"),
+            ("ra_m", lambda r: r.ra_m, "m", "ra = 2a − rp"),
+            ("inclination_deg", lambda r: r.inclination_deg, "deg", "sin² i = 4/5 (ω̇ = 0)"),
+            ("raan_rate_deg_day", lambda r: r.raan_rate_deg_day, "deg/day", "Ω̇ = −3/2·n·J2·(R/p)²·cos i"))),
+        "gravity-turn": (P.ascenso_giro_gravitatorio, "Ascenso por giro gravitatorio", (
+            ("burnout_speed_m_s", lambda r: r.burnout_speed_m_s, "m/s", "dv/dt = T/m − D/m − g sin γ (RK4)"),
+            ("gravity_loss_m_s", lambda r: r.gravity_loss_m_s, "m/s", "∫ g sin γ dt"),
+            ("drag_loss_m_s", lambda r: r.drag_loss_m_s, "m/s", "∫ D/m dt, D = ½ρv²CdA"),
+            ("ideal_dv_m_s", lambda r: r.ideal_dv_m_s, "m/s", "Δv = Isp·g0·ln(m0/mf)"),
+            ("burnout_altitude_m", lambda r: r.burnout_altitude_m, "m", "dh/dt = v sin γ"),
+            ("burnout_gamma_deg", lambda r: r.burnout_gamma_deg, "deg",
+             "dγ/dt = −(g − v²/r) cos γ / v"))),
     }
 
 

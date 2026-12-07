@@ -287,6 +287,21 @@ encadena resultados intermedios ya redondeados**, y la cifra final hereda ese re
 - **4.18-L** (parcial; «L ~ 3 600» frente a 3 602,6 vueltas): la propia solución lo da como estimación
   («~»); con la lectura estricta difiere 2,6.
 
+### Diagnósticos puestos a prueba (`tests/test_aero_diagnostico_braeunig.py`, no validación)
+
+Las discrepancias siguen como xfail estricto y no cuentan. Para comprobar la causa propuesta, el motor se
+ejecuta con los intermedios redondeados de la propia solución, o su valor se lee con las cifras
+significativas impresas:
+
+| Discrepancia | Prueba | Resultado |
+|---|---|---|
+| 4.3-r, 4.5-Ra, 4.8-Rp, 4.8-Ra, 4.30-R | valor del motor redondeado a las cifras significativas impresas | **demostrado**: sale la cifra impresa |
+| 4.19-dvT, 4.22-dvT | la fuente suma sus impulsos ya redondeados (2 455 + 1 478; 2 455 + 1 826), cada uno a ±1 del motor | **demostrado**: diferencia del total entre 1 y 2 |
+| 5.1-TOF_s | UA redondeada a 149,6·10⁹ m (a = 194,48·10⁹ m) | **demostrado**: 16 827 815 s, que a 6 cifras es 16 827 800 |
+| 4.16-ΩSun | n = 15,5 rev/día (1 436 min) | **demostrado**: −0,0000617 |
+| 5.5-e, 5.5-i, 5.5-ν0 | v1 redondeado a 0,1 m/s | **no demostrado**: e = 0,2307521, i = 2,25401°, ν0 = 0,2332° (impresas 0,230751; 2,255; 0,226). Hace falta además la cadena de h, n, e redondeados, que no se ha reproducido |
+| 4.12-Ω, 4.27-r, 5.3-Δν, 5.4-ġ, 5.7-θ/b/a, 5.8-b/a | — | **no demostrado**: diagnóstico plausible, sin reproducir |
+
 ## Hallazgos del motor durante este corte
 
 Al cerrar estos problemas las pruebas de dominio encontraron y se corrigieron (con regresión) tres

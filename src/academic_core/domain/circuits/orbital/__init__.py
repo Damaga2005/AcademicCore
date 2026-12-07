@@ -176,6 +176,26 @@ from academic_core.domain.circuits.orbital.lambert import (  # noqa: E402
     miss_distance_approach,
     planar_flyby,
 )
+from academic_core.domain.circuits.orbital.state_vector import (  # noqa: E402
+    STATE_VECTOR_VERSION,
+    PropagatedState,
+    StateVector,
+    propagate_state,
+    state_from_elements,
+)
+from academic_core.domain.circuits.orbital.orbit_design import (  # noqa: E402
+    ORBIT_DESIGN_VERSION,
+    MolniyaDesign,
+    SunSynchronous,
+    critical_inclination,
+    molniya_design,
+    sun_synchronous_inclination,
+)
+from academic_core.domain.circuits.orbital.ascent import (  # noqa: E402
+    ASCENT_VERSION,
+    GravityTurn,
+    gravity_turn,
+)
 
 ENGINE_VERSION = "f16-orbital/1"
 
@@ -221,4 +241,7 @@ __all__ = [
     "LAMBERT_VERSION", "OrbitalElements", "elements_from_state", "LambertSolution",
     "lambert_p_iteration", "HyperbolicDeparture", "hyperbolic_departure",
     "MissDistanceApproach", "miss_distance_approach", "PlanarFlyby", "planar_flyby",
+    "STATE_VECTOR_VERSION", "StateVector", "state_from_elements", "PropagatedState", "propagate_state",
+    "ORBIT_DESIGN_VERSION", "SunSynchronous", "sun_synchronous_inclination", "critical_inclination",
+    "MolniyaDesign", "molniya_design", "ASCENT_VERSION", "GravityTurn", "gravity_turn",
 ]

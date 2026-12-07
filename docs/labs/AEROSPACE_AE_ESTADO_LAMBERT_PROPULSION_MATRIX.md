@@ -20,8 +20,13 @@
 | `src/academic_core/domain/circuits/orbital/rocket.py` | Velocidad de salida de tobera, garganta, salida adaptada, cámara (L*, cono), combustión de sólido (ley de Saint-Robert), densidad ideal de mezcla, atmósfera estándar 1976 (0–86 km), Barrowman |
 | `src/academic_core/domain/circuits/orbital/problems.py` | Entradas de enunciado de todo lo anterior (`elipse_*`, `orbita_desde_apagado`, `orientacion_lanzamiento`, `tiempo_entre_anomalias`, `anomalia_tras`, `estado_en_anomalia`, `perturbaciones_*`, `arrastre`, `nodos_interseccion`, `hiperbola_desde_estado`, `estado_en_hiperbola`, `tiempo_hiperbolico`, `velocidad_salida_tobera`, `condiciones_garganta`, `salida_tobera`, `camara_combustion`, `combustion_solido`, `densidad_propulsante`, `centro_de_presiones`, `atmosfera_estandar`, `lambert`, `elementos_desde_estado`, `elementos_transferencia_lambert`, `salida_hiperbolica_lambert`, `aproximacion_lambert`, `sobrevuelo_plano`) |
 | `src/academic_core/domain/circuits/orbital/statement.py` | Unidades `mm`, `cm`, `AU` (con 1 AU fijada por el enunciado), `day(s)`, `atm`, `g/ml`, `g/cm^3`, `kg/m^3` |
-| `src/academic_core/domain/circuits/orbital/__init__.py` | Reexporta los módulos nuevos (148 nombres en `__all__`, todos resolubles) |
+| `src/academic_core/domain/circuits/orbital/__init__.py` | Reexporta los módulos nuevos (162 nombres en `__all__`, todos resolubles) |
 | `tests/test_aero_estado_lambert_propulsion.py` | 62 pruebas de dominio con oráculos independientes |
+| `src/academic_core/domain/circuits/orbital/state_vector.py` | (corte «lo no demostrado») Elementos → (r, v) (COE2RV, con casos circular/ecuatorial) y propagación de (r, v) con variables universales y Stumpff |
+| `src/academic_core/domain/circuits/orbital/orbit_design.py` | Inclinación sol-síncrona, inclinación crítica, diseño Molniya (J2 secular) |
+| `src/academic_core/domain/circuits/orbital/ascent.py` | Giro gravitatorio 2D con atmósfera 1976: pérdidas de gravedad y arrastre **calculadas** |
+| `tests/test_aero_estado_vectorial.py`, `tests/test_aero_diseno_orbitas.py`, `tests/test_aero_ascenso_giro.py` | 17, 13 y 7 pruebas |
+| `tests/test_aero_diagnostico_braeunig.py` | 9 pruebas de **diagnóstico** (no validación) de las discrepancias de Braeunig |
 
 ## Matriz
 
@@ -33,15 +38,15 @@ Evidencia independiente: **publicada** (cifra de Braeunig resuelta por el motor;
 |---|---|---|---|---|---|---|
 | AS-01 | Elipse por ápsides, perigeo o (a, e) | `ellipse_from_*` | 0 ≤ e < 1; ra ≥ rp; v_p entre circular y escape | `test_ellipse_*` | **publicada** 4.4–4.7 (4.5-Ra discrepa por redondeo); **float** vis-viva y momento angular | hecho |
 | AS-02 | Órbita desde el apagado (ζ cenital) | `burnout_orbit` | 0 < ζ < 180°; v < v_esc; e > 0 (circular exacta: `UNSUPPORTED`) | `test_burnout_*` | **publicada** 4.8–4.11; **RK4** (rp, ra en una vuelta, rel. 1e-6); **float** ν; 2º camino: ecuación 4.26 y 4.27 | hecho |
-| AS-03 | Fecha juliana y GMST | `julian_date`, `gmst_deg` | Gregoriano (≥ 1583); UT | `test_julian_date_*`, `test_gmst_published_examples` | **tabla**: Meeus ej. 7.a, 12.a, 12.b | hecho; mutación de la 11.ª cifra de la tasa **no detectada** (Meeus da 10⁻⁶°) |
+| AS-03 | Fecha juliana y GMST | `julian_date`, `gmst_deg` | Gregoriano (≥ 1583); UT | `test_julian_date_*`, `test_gmst_published_examples` | **tabla**: Meeus ej. 7.a, 12.a, 12.b | hecho; mutante superviviente 360,98564736629 → 360,9856473663 (1E-11 °/día): < 4E-7° a menos de ~110 años de J2000, por debajo de la precisión de Meeus; ningún oráculo accesible lo distingue (equivalente en la práctica) |
 | AS-04 | Orientación i, u, ω, Δλ, λ₁, Ω del lanzamiento | `launch_orientation` | Tierra esférica; sin rotación en el instante | `test_launch_orientation_float_vectors` | **publicada** 4.12 (Ω discrepa ~1 s de GMST); **float** normal r × t | hecho |
-| AS-05 | Kepler en el tiempo (tiempo entre anomalías, propagación, serie) | `time_between_true_anomalies`, `propagate_true_anomaly`, `true_anomaly_series` | 0 ≤ e < 1 | `test_kepler_*`, `test_true_anomaly_series_is_low_accuracy_only` | **publicada** 4.13, 4.14; **RK4** (ν tras 1 200 s, 1e-9); aditividad e ida y vuelta | hecho; no da el vector (r, v) en el tiempo |
+| AS-05 | Kepler en el tiempo (tiempo entre anomalías, propagación, serie) | `time_between_true_anomalies`, `propagate_true_anomaly`, `true_anomaly_series` | 0 ≤ e < 1 | `test_kepler_*`, `test_true_anomaly_series_is_low_accuracy_only` | **publicada** 4.13, 4.14; **RK4** (ν tras 1 200 s, 1e-9); aditividad e ida y vuelta | hecho; el vector (r, v) en el tiempo, en AS-21 |
 | AS-06 | Estado en una anomalía (elipse o hipérbola) | `state_at_true_anomaly` | Dentro de las asíntotas en hipérbola | `test_state_at_true_anomaly_identities` | **publicada** 4.15, 4.27 (r discrepa por redondeo); **float** perifocal | hecho |
 | AS-07 | Hipérbola desde (r, v, φ) y tiempo hiperbólico | `hyperbola_from_state`, `hyperbolic_time` | Energía > 0 | `test_hyperbola_*`, `test_hyperbolic_time_rk4_and_additivity` | **publicada** 4.26, 4.28; **RK4** (ν tras t, 1e-8); **float** energía y b = h/V∞ | hecho |
 | AS-08 | Nodos de intersección | `intersection_nodes` | Planos distintos | `test_intersection_nodes_*` | **publicada** 4.24; **float** (en ambos planos, antípodas) | hecho |
 | AS-09 | Tasas J2 y lunisolares | `j2_rates`, `lunisolar_rates` | Secular; n en rev/día solar (Braeunig usa 1 436 min: 4.16-ΩSun discrepa) | `test_j2_*`, `test_lunisolar_*` | **publicada** 4.16, 4.17; **float** Vallado; inclinaciones polar y crítica | hecho |
 | AS-10 | Arrastre por vuelta y vida estimada | `drag_decay` | Órbita circular; ρ y H **dados** | `test_drag_decay_scaling_and_lifetime` | **publicada** 4.18 (**parcial**: ρ, H y área del test); **float** | hecho en su alcance |
-| AS-11 | Elementos desde (r, v) | `elements_from_state` | No circular ni ecuatorial (`UNSUPPORTED`); no parabólica | `test_elements_from_state_*` | **publicada** 5.5 (e, i, ν0 discrepan por v1 redondeado en la fuente); **float** ida y vuelta desde elementos (3 órbitas) | hecho; **no** hay elementos → estado |
+| AS-11 | Elementos desde (r, v) | `elements_from_state` | No circular ni ecuatorial (`UNSUPPORTED`); no parabólica | `test_elements_from_state_*` | **publicada** 5.5 (e, i, ν0 discrepan por v1 redondeado en la fuente); **float** ida y vuelta desde elementos (3 órbitas) | hecho; elementos → estado en AS-20 |
 | AS-12 | Lambert por iteración en p | `lambert_p_iteration` | Directa, < 1 vuelta, Δν ≠ 0, 180° | `test_lambert_*` | **publicada** 5.3, 5.4; **RK4** (r1, v1 → r2 en 207 días, 1e-9); 2º camino: vis-viva en ambos extremos, h conservado, f ġ − ḟ g = 1 | hecho |
 | AS-13 | Salida hiperbólica, aproximación con distancia de paso, sobrevuelo plano | `hyperbolic_departure`, `miss_distance_approach`, `planar_flyby` | Cónicas acopladas; sobrevuelo en el plano | `test_hyperbolic_departure_energy`, `test_miss_distance_approach_identities`, `test_planar_flyby_*` | **publicada** 5.6, 5.7, 5.8; **float** \|V∞\| conservado y giro | hecho |
 | AS-14 | Tobera: Ve, garganta, salida adaptada | `exhaust_velocity`, `throat_conditions`, `nozzle_exit` | Isentrópica, gas ideal, k y M constantes | `test_exhaust_velocity_limits`, `test_throat_and_exit_isentropic_float` | **publicada** 1.5, 1.7, 1.8 (**parciales**: Tc, M, k de gráficas); **float** relaciones presión–Mach y área–Mach | hecho |
@@ -49,6 +54,12 @@ Evidencia independiente: **publicada** (cifra de Braeunig resuelta por el motor;
 | AS-16 | Combustión de sólido y densidad de mezcla | `solid_burn`, `mixture_density` | r = a·Pcⁿ (mm/s, Pc en Pa); fracciones que suman 1 | `test_solid_burn_and_mixture` | **publicada** 1.10, 1.11 (**parcial**) | hecho |
 | AS-17 | Atmósfera estándar 1976 | `standard_atmosphere` | 0–86 km; R* = 8 314,32 | `test_standard_atmosphere_*` | **tabla**: 7 cotas de la norma (rel. 2e-6) | hecho; corregida la R* durante el corte |
 | AS-18 | Barrowman | `barrowman` | Subsónico; ojiva cónica/ojival/parabólica; 3, 4 o 6 aletas | `test_barrowman_scaling_and_nose_only` | **publicada** 3.1; homotecia exacta | hecho |
+| AS-20 | Elementos → (r, v) | `state_from_elements`, `problems.estado_desde_elementos` | p o a; elipse, parábola (con p), hipérbola dentro de las asíntotas; circular inclinada (u), elíptica ecuatorial (ϖ), circular ecuatorial (λ), retrógrada ecuatorial | `test_state_from_elements_*` | **float/otro código**: ida y vuelta con `elements_from_state` (BMW) en 4 elipses y 1 hipérbola (1e-12); geometría r ⟂ h, z = 0, nodo en u = 0; 2º camino: \|r\| por la ecuación de la órbita, \|h\|, dirección de h, energía | hecho; **sin caso oficial** (Vallado ej. 2-6: la fe de erratas da el resultado pero no se encontró impreso el enunciado completo; con los datos recordados el motor queda a ~0,02 km, no cuenta) |
+| AS-21 | Propagación de (r, v) en el tiempo | `propagate_state`, `problems.propagar_estado` | Dos cuerpos; variables universales (elipse, casi parábola, hipérbola, hacia atrás); Newton en χ con presupuesto de 200 | `test_propagate_*`, `test_stumpff_*` | **RK4** float: 4 casos fijos (1e-7) y **batería aleatoria de 25 órbitas** con semilla fija (2e-6); **otro camino**: ν de `propagate_true_anomaly` (1e-25); periodo completo e ida y vuelta (1e-20 m); 2º camino: energía, h, f·ġ − ḟ·g = 1 | hecho; **sin caso oficial** |
+| AS-22 | Inclinación sol-síncrona | `sun_synchronous_inclination`, `problems.orbita_sol_sincrona` | J2 secular; año del enunciado; no existe si \|cos i\| > 1 (`UNSUPPORTED`) | `test_sun_synchronous_*` | **float** (6 órbitas, 1e-12); umbral de existencia (a·0,999 sí, a·1,001 no); monotonía; 2º camino: Ω̇ de `j2_rates` = 360°/año | hecho; **sin caso oficial** |
+| AS-23 | Inclinación crítica y Molniya | `critical_inclination`, `molniya_design`, `problems.orbita_molniya` | J2 secular; periodo y perigeo dados | `test_critical_inclination`, `test_molniya_*` | **float** a, e, ra, Ω̇ (prógrada y retrógrada); 2º camino: T, rp + ra = 2a, ω̇ de `j2_rates` = 0 | hecho; **sin caso oficial** |
+| AS-24 | E0 de los nuevos motores | `maneuvers.py`: tipos `state`, `propagate`, `sun-sync`, `molniya`, `gravity-turn` | — | `test_aero_e0_ui_ejercicios.py` (mismos tests que los 14 tipos previos) | — | hecho |
+| AS-25 | Pérdidas de lanzamiento calculadas | `gravity_turn`, `problems.ascenso_giro_gravitatorio` | Plano, Tierra esférica sin rotación, una etapa, empuje a lo largo de v (guiado 0 por construcción), atmósfera 1976 hasta 86 km y vacío encima, Cd constante, RK4 de paso fijo 0,5 s | `test_gravity_turn_*` | **scipy DOP853** con atmósfera 1976 reescrita en el test (4 casos, 2e-5; arrastre 1e-4); tendencias; 2º camino: ∫T/m = Isp·g0·ln(m0/mf) (1e-9) y paso mitad (1e-5, holgura documentada por las esquinas de la atmósfera) | hecho en el **modelo**; no dice nada de un lanzador real; **sin caso oficial** |
 | AS-19 | Fallo cerrado, arquitectura, regresión `copy_abs` | módulos nuevos y `orbits.py`, `kepler.py` | Sin `abs()`, `eval`, Qt ni red | `test_fail_closed_*`, `test_orbital_modules_no_bare_abs_or_dangerous_imports`, `test_copy_abs_negative_paths_still_converge` | — | hecho |
 
 ### Mutación manual (corte «huecos»)
@@ -58,15 +69,32 @@ GMST, factor de ojiva ojival, R* de la atmósfera, factor de la inyección hiper
 de Lambert); **7 detectados**. Superviviente: la 11.ª cifra de la tasa del GMST (360,98564736629 →
 …663), por debajo de la precisión de los ejemplos de Meeus. No es una campaña exhaustiva.
 
+### Mutación manual (corte «lo no demostrado»)
+
+Sobre los módulos nuevos, 15 defectos uno a uno: `state_vector` 8 (fila de la matriz de rotación, serie
+de Stumpff ×2, derivada de Newton, v perifocal, ġ con r0, tolerancia de Newton, signo de la 3.ª columna),
+`orbit_design` 3 (factor 3/2, sin² i = 3/4, ra), `ascent` 4 (½ del arrastre, término v²/r, techo de la
+atmósfera, paso de RK4). **14 detectados**; el no detectado (3.ª columna de la matriz) era un **mutante
+equivalente**: esa columna solo multiplicaba la componente z perifocal, que es 0. Se eliminó ese código
+muerto. No es una campaña exhaustiva.
+
 ## Huecos (no hechos)
 
 | Hueco | Laguna |
 |---|---|
-| Elementos → vector de estado; propagación del vector (r, v) en el tiempo | L1, L2 |
-| Diseño sol-síncrono, Molniya, densidad atmosférica por encima de 86 km | L4 |
+| Caso oficial con enunciado completo de elementos → estado, propagación, sol-síncrona, Molniya o giro gravitatorio (regla 11) | — |
+| Densidad atmosférica por encima de 86 km; rotación terrestre y guiado en el ascenso; varias etapas en `gravity_turn` | L4, L10 |
 | Hipérbolas en `ClassicalElements` | L12 |
 | Lambert de más de una vuelta o retrógrado; sobrevuelo 3D | — |
-| Traza E0 e interfaz de estado orbital, Lambert y propulsión (la E0 de maniobras cubre `burnout`, `kepler-time`, `hyperbola`, `hyperbolic-time`, `lambert`) | §15.2, §17 |
+| Interfaz de estado orbital, Lambert y propulsión (la E0 sí los cubre) | §17 |
+
+## Lo que no se puede demostrar
+
+Ninguna batería de pruebas demuestra la corrección general del motor: cubre los casos que ejecuta. Lo que
+hay es evidencia acumulada e independiente (cifras publicadas, RK4, scipy, tablas, identidades, mutación).
+Tampoco se demuestra que el modelo describa la realidad: dos cuerpos, J2 secular de primer orden,
+impulsos instantáneos, atmósfera estándar y un ascenso sin rotación ni guiado son aproximaciones con error
+propio que estas pruebas no miden.
 
 ## Comandos y resultados (local, Linux, Python 3.13, 2026-12-06)
 
@@ -74,3 +102,13 @@ de Lambert); **7 detectados**. Superviviente: la 11.ª cifra de la tasa del GMST
 python -m pytest -p no:cacheprovider tests/test_aero_estado_lambert_propulsion.py
 ```
 `62 passed`. Suite completa y CI de GitHub: **no ejecutadas**.
+
+Corte «lo no demostrado» (2026-12-07):
+
+```
+QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider tests/test_aero_estado_vectorial.py \
+  tests/test_aero_diseno_orbitas.py tests/test_aero_ascenso_giro.py tests/test_aero_diagnostico_braeunig.py \
+  tests/test_aero_e0_ui_ejercicios.py
+```
+`17 passed`, `13 passed`, `7 passed`, `9 passed`, `52 passed` (fichero a fichero). Relacionados: `993 passed, 3 skipped, 28 xfailed` (24 ficheros aero, F16, satcom, arquitectura, producto, UX, E0 y E01–E04, docs contra motor y `ci_r_sin_referencias`; código de salida 0).
+Suite completa y CI de GitHub: **no ejecutadas**.

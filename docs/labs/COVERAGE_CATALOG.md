@@ -1204,6 +1204,8 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 > familia **no cambia**: faltan elementos → estado, propagación vectorial, sol-síncrona/Molniya y
 > visibilidad. Sin CI de GitHub. Matrices: `AEROSPACE_AE_MANIOBRAS_MATRIX.md`,
 > `AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md`.
+>
+> 2026-12-07 (cuarto corte, «lo no demostrado»): elementos → estado, propagación de (r, v), sol-síncrona, inclinación crítica, Molniya y pérdidas de lanzamiento calculadas (giro gravitatorio 2D), con oráculos independientes (RK4, scipy, float) y **sin caso oficial**. Por eso el estado de la familia pasa a «implementado con evidencia independiente, sin validación oficial» para L1/L2, no a validado. Falta la visibilidad. Sin CI de GitHub.
 
 - Kepler;
 - elementos orbitales;

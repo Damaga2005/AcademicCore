@@ -112,6 +112,78 @@ class OrbitView(QWidget):
         p.end()
 
 
+class TransferView(QWidget):
+    """Transferencia a escala: órbitas inicial y final y las semielipses de transferencia.
+
+    Toda la geometría sale de los radios del motor (``r1_m``, ``r2_m``, ``rb_m``); el cuerpo
+    está en el foco común, los perigeos de partida en +x. ``geometry()`` devuelve las
+    primitivas (en metros) para poder comprobarlas sin pintar."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(240)
+        self.setAccessibleName("Vista de la transferencia")
+        self.setAccessibleDescription("Órbitas inicial y final y elipses de transferencia a escala")
+        self.transfer: dict = {}
+
+    def set_transfer(self, res: dict) -> None:
+        self.transfer = dict(res)
+        self.update()
+
+    def geometry(self) -> dict:
+        """{'circles': [r...], 'arcs': [(a, c, lado)]}: semielipse de semieje a con centro a
+        c metros del foco hacia −x; lado = +1 mitad superior (de +x a −x), −1 inferior."""
+        h = self.transfer.get("hohmann")
+        if h is None:
+            return {"circles": [], "arcs": [], "extent_m": Decimal(0)}
+        circles, arcs = [h.r1_m, h.r2_m], []
+        arcs.append((h.a_m, h.a_m - h.r1_m, 1))  # Hohmann: periapsis r1 (+x) → apoapsis r2 (−x)
+        extent = max(h.r1_m, h.r2_m)
+        b = self.transfer.get("bielliptic")
+        if b is not None:
+            arcs.append((b.a1_m, b.a1_m - b.r1_m, -1))     # r1 (+x) → rb (−x), mitad inferior
+            arcs.append((b.a2_m, b.a2_m - b.r2_m, -1))     # rb (−x) → r2 (+x)
+            extent = max(extent, b.rb_m)
+        return {"circles": circles, "arcs": arcs, "extent_m": extent}
+
+    def paintEvent(self, _event) -> None:
+        from academic_core.ui.theme import current_tokens
+        tk = current_tokens()
+        p = QPainter(self)
+        g = self.geometry()
+        if not g["circles"]:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter), "Calcula una transferencia para verla aquí.")
+            p.end()
+            return
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, hgt = self.width(), self.height()
+        right = max(float(r) for r in g["circles"])          # alcance hacia +x
+        left = max(float(g["extent_m"]), right)              # el apocentro bielíptico va a −x
+        half_h = max([right] + [(float(a) ** 2 - float(c) ** 2) ** 0.5 for a, c, _ in g["arcs"]])
+        scale = min((w - 32) / (left + right), (hgt - 40) / (2 * half_h))
+        cx = 16 + left * scale + ((w - 32) - (left + right) * scale) / 2
+        cy = 24 + (hgt - 32) / 2
+        body_r = max(float(EARTH.radius_m) * scale, 2.0)
+        p.setPen(QPen(QColor(tk.secondary), 1))
+        p.setBrush(QColor(tk.info_bg))
+        p.drawEllipse(QPointF(cx, cy), body_r, body_r)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for r, colour in zip(g["circles"], (tk.secondary, tk.ink)):
+            rr = float(r) * scale
+            p.setPen(QPen(QColor(colour), 1, Qt.PenStyle.DashLine))
+            p.drawEllipse(QPointF(cx, cy), rr, rr)
+        for k, (a, c, side) in enumerate(g["arcs"]):
+            af, cf = float(a) * scale, float(c) * scale
+            bf = max((af * af - cf * cf) ** 0.5, 1.0)
+            p.setPen(QPen(QColor(tk.accent if k == 0 else tk.warning_ink), 2))
+            p.drawArc(QRectF(cx - cf - af, cy - bf, 2 * af, 2 * bf), 0, side * 180 * 16)
+        p.setPen(QColor(tk.ink))
+        legend = "Hohmann (arriba)" + (" · bielíptica (abajo)" if len(g["arcs"]) > 1 else "")
+        p.drawText(QRectF(8, 4, w - 16, 18), int(Qt.AlignmentFlag.AlignLeft), f"A escala · {legend}")
+        p.end()
+
+
 class OrbitPanel(QWidget):
     """Altitude in, circular-orbit state out (Earth, two-body)."""
 
@@ -257,6 +329,9 @@ class OrbitPanel(QWidget):
         view_panel.add(self.view_empty, 1)
         view_panel.add(self.orbit_view, 1)
         right.addWidget(view_panel, 1)
+        self.transfer_view = TransferView()
+        self.transfer_view.hide()  # hasta la primera transferencia
+        view_panel.add(self.transfer_view, 1)
 
         results = Panel("Resultados")
         grid = QGridLayout()
@@ -339,11 +414,14 @@ class OrbitPanel(QWidget):
             res = self.solve_transfer(h1, h2, rb)
         except (InvalidOperation, ValueError, ArithmeticError) as exc:
             self.last_transfer = {}
+            self.transfer_view.set_transfer({})
             self.transfer_label.setText(f"error: {str(exc)[:160]}")
             self.transfer_label.show()
             self._set_state(UiState.ERROR, "ERROR")
             return
         self.last_transfer = res
+        self.transfer_view.set_transfer(res)
+        self.transfer_view.show()
         km = Decimal(1000)
         h = res["hohmann"]
         text = (f"Hohmann: Δv₁ = {h.dv1_m_s / km:.4f} km/s · Δv₂ = {h.dv2_m_s / km:.4f} km/s · "
