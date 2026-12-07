@@ -74,6 +74,11 @@
   conjunta, 4,47) y P9 (acoplador, 20 dBW) eligen la opción aceptada; P3 (sin θ) y P10 (respuesta = fórmula,
   circular) excluidas. Total NPTEL: 29 en alcance, 23 coinciden, 6 excluidas. Envolvente S.580
   (`earth_station_sidelobe_envelope_dbi`) sin caso oficial. Mutaciones de la semana 5: 4/4.
+- NPTEL semana 7 (no linealidad, sincronización, adquisición): funciones nuevas `intermodulation_products_mhz`,
+  `cascade_third_order_intercept`, `tdma_burst_transmit_offset_ms`, `doppler_search_bandwidth_hz` y
+  `spurious_free_output_backoff_db`. S7-P2, P3, P4, P5 y P9 eligen la opción aceptada (desviación ≤ 1,33 %); P8 y
+  P10 excluidas (la aceptada no se reproduce con un modelo justificable). Mutaciones 7/7 (una mata solo la segunda
+  transcripción en float). Total NPTEL: 36 en alcance, 28 coinciden, 8 excluidas.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los

@@ -1,7 +1,7 @@
 """AE-A04/A05/A06: problemas oficiales de enlace, ruido y acceso múltiple (regla 11).
 
 Fuente: NPTEL, curso «Satellite Communication», noc17-ec14 (código 117105131),
-tareas de las semanas 3, 4, 5 y 6 (2017), con la «Accepted Answer» oficial que
+tareas de las semanas 3 a 7 (2017), con la «Accepted Answer» oficial que
 muestra la propia página. PDFs del archivo de NPTEL:
 ``archive.nptel.ac.in/content/storage2/courses/downloads_new/117105131/
 noc17-ec14_Week_0N_Assignment_01.pdf`` (SHA-256 de los descargados en
@@ -21,7 +21,8 @@ Excluidas (con motivo en el catálogo): semana 4 pregunta 8 (opciones/respuesta
 ilegibles en la extracción), semana 6 preguntas 1, 7 y 8 (modelo no
 justificable / opciones incompletas / enunciado cortado), semana 5 pregunta 3
 (el enunciado no da θ) y 10 (la respuesta es la propia fórmula de la máscara:
-comparar el motor con ella sería circular). Las preguntas
+comparar el motor con ella sería circular), semana 7 preguntas 8 y 10 (la
+respuesta aceptada no se reproduce con ningún modelo que el motor pueda justificar). Las preguntas
 conceptuales sin número no entran.
 """
 
@@ -171,6 +172,43 @@ def test_s6_p5_eficiencia_de_trama_tdma():
     _check(v * 100, (80, 85, 90, 95), 95)
 
 
+# ---------------- Semana 7 ----------------
+
+def test_s7_p2_frecuencia_sin_intermodulacion_hasta_orden_5():
+    # opciones 3728, 3698, 3738, 3708 MHz; aceptada A 3728 (la única que no es producto)
+    prods = LP.intermodulation_products_mhz(f1_mhz=3718, f2_mhz=3728, max_order=5)
+    options = (3728, 3698, 3738, 3708)
+    free = [o for o in options if o not in prods]
+    assert free == [3728], (prods, free)
+
+
+def test_s7_p3_ancho_de_busqueda_doppler_y_deriva():
+    v = LP.doppler_search_bandwidth_hz(frequency_ghz=14, velocity_uncertainty_m_s=3, tx_drift_per_day=D("1E-9"),
+                                       rx_drift_per_day=D("1E-13"), days=30)
+    _check(v, (1120, 560, 420, 140), 1120)
+
+
+def test_s7_p4_ip3_de_la_cascada_lna_mezclador():
+    r = LP.cascade_third_order_intercept(first_gain_db=20, first_oip3_dbm=22, second_gain_db=-6, second_iip3_dbm=13)
+    got = (float(r.output_coherent_dbm), float(r.output_noncoherent_dbm))
+    options = {"A": (4.4, 4.9), "B": (6.4, 6.9), "C": (2.4, 9.2), "D": (4.2, 9.6)}
+    nearest = min(options, key=lambda k: sum(abs(g - o) for g, o in zip(got, options[k])))
+    assert nearest == "B", got
+    for g, o in zip(got, options["B"]):
+        assert abs(g - o) / o <= 0.05, got
+
+
+def test_s7_p5_instante_de_transmision_de_rafaga_tdma():
+    v = LP.tdma_burst_transmit_offset_ms(assigned_offset_ms=D("1.5"), frame_ms=4, one_hop_delay_ms=125)
+    _check(v, (1.5, 2.5, 3.5, 4.5), 3.5)
+
+
+def test_s7_p9_backoff_para_operacion_libre_de_espurios():
+    r = LP.spurious_free_output_backoff_db(noise_figure_db=4, p1db_output_dbm=15, oip3_dbm=25, gain_db=40,
+                                           antenna_temperature_k=150, bandwidth_mhz=1, snr_db=0)
+    _check(r.backoff_db, (11, 22, 33, 44), 22)
+
+
 # ---------------- Dominio y propiedades (no oficiales) ----------------
 
 @pytest.mark.parametrize("call", [
@@ -194,6 +232,13 @@ def test_s6_p5_eficiencia_de_trama_tdma():
     lambda: LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=D("0.9"), d_over_lambda=75),
     lambda: LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=21, d_over_lambda=75),
     lambda: LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=5, d_over_lambda=49),
+    lambda: LP.intermodulation_products_mhz(f1_mhz=1, f2_mhz=2, max_order=4),
+    lambda: LP.intermodulation_products_mhz(f1_mhz=1, f2_mhz=1, max_order=3),
+    lambda: LP.tdma_burst_transmit_offset_ms(assigned_offset_ms=4, frame_ms=4, one_hop_delay_ms=125),
+    lambda: LP.doppler_search_bandwidth_hz(frequency_ghz=14, velocity_uncertainty_m_s=-1, tx_drift_per_day=0,
+                                           rx_drift_per_day=0, days=1),
+    lambda: LP.spurious_free_output_backoff_db(noise_figure_db=4, p1db_output_dbm=15, oip3_dbm=-100, gain_db=40,
+                                               antenna_temperature_k=150, bandwidth_mhz=1),
 ])
 def test_dominio(call):
     from academic_core.domain.circuits.control.errors import ControlError
@@ -234,3 +279,42 @@ def test_propiedades_semana5():
     env = [LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=t, d_over_lambda=75) for t in (1, 2, 5, 10, 20)]
     assert env[0] == 29 and env == sorted(env, reverse=True)
     assert abs(env[-1] - (29 - 25 * D(20).log10())) < D("1E-25")
+
+
+def test_propiedades_semana7():
+    # IP3: con G1/IIP3₂ despreciable, la cascada tiende al IIP3 de la primera etapa
+    r = LP.cascade_third_order_intercept(first_gain_db=0, first_oip3_dbm=10, second_gain_db=0, second_iip3_dbm=200)
+    assert abs(r.input_coherent_dbm - 10) < D("1E-17") and abs(r.input_noncoherent_dbm - 10) < D("1E-17")
+    # no coherente ≥ coherente siempre (suma de potencias ≤ suma de tensiones)
+    r = LP.cascade_third_order_intercept(first_gain_db=15, first_oip3_dbm=20, second_gain_db=-7, second_iip3_dbm=10)
+    assert r.input_noncoherent_dbm > r.input_coherent_dbm
+    # dos contribuciones iguales (1/IIP3₁ = G₁/IIP3₂): coherente −3,01 dB (se suman los
+    # inversos) y no coherente −1,505 dB (se suman sus cuadrados) respecto a una sola etapa
+    r = LP.cascade_third_order_intercept(first_gain_db=10, first_oip3_dbm=20, second_gain_db=0, second_iip3_dbm=20)
+    assert abs(r.input_coherent_dbm - (10 - 10 * D(2).log10())) < D("1E-20")
+    assert abs(r.input_noncoherent_dbm - (10 - 5 * D(2).log10())) < D("1E-20")
+    # TDMA: sin retardo, transmite en el instante asignado; periodicidad en τ de T/2
+    assert LP.tdma_burst_transmit_offset_ms(assigned_offset_ms=1, frame_ms=4, one_hop_delay_ms=0) == 1
+    assert LP.tdma_burst_transmit_offset_ms(assigned_offset_ms=1, frame_ms=4, one_hop_delay_ms=2) == 1
+    # IMD orden 3: solo 2f1−f2 y 2f2−f1
+    assert LP.intermodulation_products_mhz(f1_mhz=100, f2_mhz=110, max_order=3) == (D(90), D(120))
+    # Doppler: sin derivas, 2·f·Δv/c
+    v = LP.doppler_search_bandwidth_hz(frequency_ghz=10, velocity_uncertainty_m_s=1, tx_drift_per_day=0,
+                                       rx_drift_per_day=0, days=5)
+    assert abs(v - D(2) * D("1E10") / D(299792458)) < D("1E-24")
+    # SFDR: +3 dB en OIP3 ⇒ +2 dB de SFDR
+    kw = dict(noise_figure_db=4, p1db_output_dbm=15, gain_db=40, antenna_temperature_k=150, bandwidth_mhz=1)
+    a = LP.spurious_free_output_backoff_db(oip3_dbm=25, **kw).sfdr_db
+    b = LP.spurious_free_output_backoff_db(oip3_dbm=28, **kw).sfdr_db
+    assert abs((b - a) - 2) < D("1E-20")
+
+
+def test_ruido_de_salida_sfdr_segunda_transcripcion():
+    # El caso oficial S7-P9 (22 dB, criterio 5 %) no distingue Te = T0(F − 1) de Te = T0·F
+    # (21,4 frente a 22,0 dB). Segunda transcripción en float de N_out = k(Ta + T0(F − 1))·B·G.
+    import math
+    r = LP.spurious_free_output_backoff_db(noise_figure_db=4, p1db_output_dbm=15, oip3_dbm=25, gain_db=40,
+                                           antenna_temperature_k=150, bandwidth_mhz=1)
+    n = 10 * math.log10(1.380649e-23 * (150 + 290 * (10 ** 0.4 - 1)) * 1e6) + 30 + 40
+    assert abs(float(r.output_noise_dbm) - n) < 1e-9
+    assert abs(float(r.sfdr_db) - 2 / 3 * (25 - n)) < 1e-9

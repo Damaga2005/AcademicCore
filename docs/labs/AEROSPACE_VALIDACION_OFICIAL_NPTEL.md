@@ -16,6 +16,7 @@ semanales de 2017. Cada PDF es la página de la tarea con la «Accepted Answer»
 | Semana 4 | `.../noc17-ec14_Week_04_Assignment_01.pdf` | `4ad22a64a2f620c0bd3ec11274b3c3053aa1b17c2e1bea250ca0fc3ae58ed9cb` |
 | Semana 5 | `.../noc17-ec14_Week_05_Assignment_01.pdf` | `4b272bcc50ba44e6ba03a5fbba651884429390228193d201f5f91b600410ae6b` |
 | Semana 6 | `.../noc17-ec14_Week_06_Assignment_01.pdf` | `4c5575a1b5a53bbd84a3ce2c6d1e20c502244da180d55c481702eb8870b7e26a` |
+| Semana 7 | `.../noc17-ec14_Week_07_Assignment_01.pdf` | `cb1540fa21d94686de75876757dfd1e270e8a84ff40cc756634288c41a4b8ae0` |
 
 Los enunciados, opciones y respuestas están como imágenes dentro del PDF: se extrajeron con
 `pdfimages` y se transcribieron leyéndolas. Riesgo declarado: error de lectura humana; algunas
@@ -55,9 +56,14 @@ decimales.
 | S6-P3 | ganancia de procesado DS-CDMA | 30 dB | 30 | 0,00 % | coincide |
 | S6-P4 | portadoras por transpondedor | 316 | 316 | 0 | coincide |
 | S6-P5 | eficiencia de trama TDMA | 95 % | 95,38 % | 0,40 % | coincide |
+| S7-P2 | frecuencia libre de IMD hasta orden 5 (3718/3728 MHz) | 3728 MHz | única opción fuera de {3698, 3708, 3738, 3748} | — | coincide |
+| S7-P3 | ancho de búsqueda (Doppler ± deriva de relojes, 30 días) | 1120 Hz | 1120,28 | 0,02 % | coincide |
+| S7-P4 | IP3 de salida de LNA + mezclador (coherente / no coherente) | 6,4 / 6,9 dBm | 6,485 / 6,966 | 1,33 % / 0,96 % | coincide |
+| S7-P5 | instante de transmisión de ráfaga TDMA | 3,5 ms | 3,5 | 0,00 % | coincide |
+| S7-P9 | back-off de salida para operación libre de espurios | 22 dB | 21,97 | 0,15 % | coincide |
 
-Recuento: 29 en alcance (preguntas numéricas de las semanas 3, 4, 5 y 6) · 23 resueltas y coincidentes ·
-0 discrepantes · 0 no soportadas · 6 excluidas.
+Recuento: 36 en alcance (preguntas numéricas de las semanas 3 a 7) · 28 resueltas y coincidentes ·
+0 discrepantes · 0 no soportadas · 8 excluidas.
 
 Excluidas:
 - S4-P8 (control de potencia por lluvia, FMT): en la extracción solo se leen dos opciones y no se
@@ -72,8 +78,14 @@ Excluidas:
 - S5-P10 (envolvente de lóbulos laterales, D/λ ≥ 50, 1°–20°): la respuesta es la fórmula misma
   (29 − 25·log θ); comparar el motor con ella sería circular. `earth_station_sidelobe_envelope_dbi` queda
   **sin caso oficial** (solo dominio y propiedades).
+- S7-P8 (dos tonos con relación de amplitud 2:1, relación entre los dos productos de IMD3, aceptada
+  18 dB): con la serie de Taylor los productos van como A1²A2 y A1A2², cuya relación es 2 (6 dB). No se
+  encuentra un modelo justificable que dé 18 dB: no se codifica una regla para el ejercicio.
+- S7-P10 (desfase máximo de llegada tras 45 días, aceptada 0,10648 s): la integración de la deriva
+  (½·10⁻⁹·t²) más la incertidumbre de velocidad da ≈ 87,5 ms; no se reconstruye el modelo de la
+  aceptada. El enunciado trae además una errata (deriva del receptor «±10¹⁰»).
 
-Las preguntas conceptuales (sin número: S5-P2, P5, P6, P8, entre otras) y las semanas 1-2, 7 y 8 no se han revisado para esta
+Las preguntas conceptuales (sin número: S5-P2, P5, P6, P8, entre otras) y las semanas 1-2 y 8 no se han revisado para esta
 validación.
 
 ## Supuestos e interpretaciones del motor
@@ -85,13 +97,23 @@ validación.
 - S5-P4: potencias de portadora sumadas linealmente en W, sin back-off ni intermodulación (transpondedor
   «linealizado» según el enunciado).
 - S5-P9: acoplador direccional ideal (sin pérdida de inserción).
+- S7-P2: solo productos de orden impar dentro de la banda (|m| − |n| = ±1); un tono no se cuenta como
+  producto de sí mismo.
+- S7-P3: la velocidad nominal (15 km/s) no entra; su Doppler se supone precompensado y solo cuenta la
+  incertidumbre (±3 m/s). Derivas de reloj acumuladas linealmente (Hz/Hz/día × días).
+- S7-P4: coherente = suma de inversos de los IP3 lineales; no coherente = suma de sus cuadrados.
+- S7-P5: el «retardo de un salto» se aplica dos veces (referencia recibida con τ y ráfaga propia con τ).
+- S7-P9: SFDR = ⅔(OIP3 − N_out) − SNR con N_out = k(Ta + T0(F − 1))·B·G; back-off desde P1dB.
 
 ## Mutaciones
 
 6/6 detectadas (pérdida de alimentador, n − 1 interferentes, OBO = IBO, Te del factor Y, redondeo de
 portadoras, eficiencia en el diámetro). Semana 5: 4/4 más (redondeo de portadoras VSAT, signo del
 acoplador, signo de la atenuación conjunta, constante 29 → 32 de la envolvente; esta última solo la detecta
-el test de propiedades, no un caso oficial). La del factor Y sobrevivía a los casos oficiales (respuesta
+el test de propiedades, no un caso oficial). Semana 7: 7/7 (signo de la IMD, G₁ en la cascada, raíz
+del caso no coherente, 2τ → τ, factor 2 del ancho de búsqueda, ⅔ → ½ del SFDR y Te = T0·F). La última
+sobrevivía al caso oficial (22 dB al 5 % no distingue 21,4 de 22,0) y la mata una segunda transcripción
+en float de N_out y del SFDR. La del factor Y sobrevivía a los casos oficiales (respuesta
 −60/−100 dBm demasiado gruesa) y la mata la identidad salida(T1) − salida(T2) = N1 − N2.
 
 ## Diagramas (A-07)
@@ -102,5 +124,5 @@ cuentan como casos nuevos: son los mismos ejercicios por otro camino.
 
 ## Lo que no prueba
 
-23 ejercicios de opción múltiple validan esas 23 combinaciones de datos a la resolución de las
+28 ejercicios de opción múltiple validan esas 28 combinaciones de datos a la resolución de las
 opciones; no prueban la corrección general del balance de enlace ni de la capa física.

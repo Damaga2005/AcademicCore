@@ -19,7 +19,7 @@ from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import decimal_pi, decimal_sin, make_context
 from academic_core.domain.circuits.satcom.antennas import gain_linear_from_aperture
-from academic_core.domain.circuits.satcom.constants import wavelength_m
+from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
 from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz
 from academic_core.domain.circuits.satcom.noise import friis_temperature, noise_psd_w_hz
 
@@ -424,3 +424,115 @@ def earth_station_sidelobe_envelope_dbi(*, off_axis_deg: object, d_over_lambda: 
         raise _fail(ControlStatus.UNSUPPORTED, "solo se implementa el tramo 1° ≤ φ ≤ 20°")
     ctx = make_context()
     return ctx.subtract(29, ctx.multiply(25, ctx.log10(phi)))
+
+
+# --- No linealidad, sincronización y adquisición (semana 7) ----------------------------------
+
+def intermodulation_products_mhz(*, f1_mhz: object, f2_mhz: object, max_order: int) -> tuple:
+    """Productos de intermodulación de dos tonos m·f1 + n·f2 de orden impar |m| + |n| ≤ max_order
+    que caen en la banda de los tonos (|m| − |n| = ±1, es decir, 2f1−f2, 3f1−2f2…). Devuelve los
+    valores ordenados, sin los propios tonos. max_order impar, 3 ≤ max_order ≤ 15."""
+    f1 = _pos(f1_mhz, "f1")
+    f2 = _pos(f2_mhz, "f2")
+    if isinstance(max_order, bool) or not isinstance(max_order, int) or max_order % 2 == 0 or not (3 <= max_order <= 15):
+        raise _fail(ControlStatus.INVALID, "orden máximo: entero impar entre 3 y 15")
+    if f1 == f2:
+        raise _fail(ControlStatus.INVALID, "los dos tonos deben ser distintos")
+    ctx = make_context()
+    out = set()
+    for k in range(1, (max_order - 1) // 2 + 1):   # orden 2k + 1
+        out.add(ctx.subtract(ctx.multiply(k + 1, f1), ctx.multiply(k, f2)))
+        out.add(ctx.subtract(ctx.multiply(k + 1, f2), ctx.multiply(k, f1)))
+    return tuple(sorted(v for v in out if v > 0))
+
+
+@dataclass(frozen=True)
+class CascadeIntercept:
+    input_coherent_dbm: Decimal
+    input_noncoherent_dbm: Decimal
+    output_coherent_dbm: Decimal
+    output_noncoherent_dbm: Decimal
+
+
+def cascade_third_order_intercept(*, first_gain_db: object, first_oip3_dbm: object, second_gain_db: object,
+                                  second_iip3_dbm: object) -> CascadeIntercept:
+    """IP3 de dos etapas. Coherente (suma de tensiones): 1/IIP3 = 1/IIP3₁ + G₁/IIP3₂.
+    No coherente (fase aleatoria, suma de potencias): 1/IIP3² = 1/IIP3₁² + (G₁/IIP3₂)².
+    IIP3₁ = OIP3₁ − G₁; salida = entrada + G₁ + G₂ (G₂ < 0 para una pérdida de conversión)."""
+    g1 = _dec(first_gain_db, "G1")
+    o1 = _dec(first_oip3_dbm, "OIP3_1")
+    g2 = _dec(second_gain_db, "G2")
+    i2 = _dec(second_iip3_dbm, "IIP3_2")
+    ctx = make_context()
+    a = ctx.divide(1, from_db10(ctx.subtract(o1, g1)))
+    b = ctx.divide(from_db10(g1), from_db10(i2))
+    coh = -to_db10(ctx.add(a, b))
+    nco = -to_db10(ctx.sqrt(ctx.add(ctx.multiply(a, a), ctx.multiply(b, b))))
+    gt = ctx.add(g1, g2)
+    return CascadeIntercept(coh, nco, ctx.add(coh, gt), ctx.add(nco, gt))
+
+
+def tdma_burst_transmit_offset_ms(*, assigned_offset_ms: object, frame_ms: object, one_hop_delay_ms: object) -> Decimal:
+    """Sincronización de ráfaga TDMA en bucle abierto: la estación transmite
+    (t_asignado − 2·τ_salto) mod T_trama después de recibir la ráfaga de referencia, para que su
+    ráfaga llegue al satélite en t_asignado. Supuesto: el «retardo de un salto» τ es el de
+    estación→satélite, y la referencia recibida llega con τ de retraso que la propia ráfaga
+    añade otra vez: corrección total 2τ."""
+    t = _nonneg(assigned_offset_ms, "t asignado")
+    tf = _pos(frame_ms, "T trama")
+    d = _nonneg(one_hop_delay_ms, "retardo de un salto")
+    if t >= tf:
+        raise _fail(ControlStatus.INVALID, "el instante asignado debe estar dentro de la trama")
+    ctx = make_context()
+    r = ctx.remainder(ctx.subtract(t, ctx.multiply(2, d)), tf)
+    return ctx.add(r, tf) if r < 0 else r
+
+
+def doppler_search_bandwidth_hz(*, frequency_ghz: object, velocity_uncertainty_m_s: object,
+                                tx_drift_per_day: object, rx_drift_per_day: object, days: object) -> Decimal:
+    """Ancho de búsqueda en frecuencia tras un silencio: 2·(f·Δv/c + f·(d_tx + d_rx)·días), con
+    Δv la incertidumbre de velocidad radial y d las derivas fraccionales de reloj (Hz/Hz/día)
+    acumuladas linealmente. La velocidad nominal no entra (su Doppler se precompensa)."""
+    f = _pos(frequency_ghz, "f")
+    dv = _nonneg(velocity_uncertainty_m_s, "Δv")
+    dt = _nonneg(tx_drift_per_day, "deriva Tx")
+    dr = _nonneg(rx_drift_per_day, "deriva Rx")
+    n = _nonneg(days, "días")
+    ctx = make_context()
+    fhz = ctx.multiply(f, _GHZ)
+    dop = ctx.divide(ctx.multiply(fhz, dv), speed_of_light())
+    clk = ctx.multiply(fhz, ctx.multiply(ctx.add(dt, dr), n))
+    return ctx.multiply(2, ctx.add(dop, clk))
+
+
+@dataclass(frozen=True)
+class SpuriousFreeBackoff:
+    output_noise_dbm: Decimal
+    sfdr_db: Decimal
+    max_output_dbm: Decimal
+    backoff_db: Decimal
+
+
+def spurious_free_output_backoff_db(*, noise_figure_db: object, p1db_output_dbm: object, oip3_dbm: object,
+                                    gain_db: object, antenna_temperature_k: object, bandwidth_mhz: object,
+                                    snr_db: object = 0, reference_temperature_k: object = 290) -> SpuriousFreeBackoff:
+    """Back-off de salida mínimo para operación libre de espurios:
+    N_out = k(Ta + T0(F − 1))·B·G, SFDR = ⅔(OIP3 − N_out) − SNR, P_max = N_out + SFDR,
+    back-off = P1dB − P_max (dB; potencias referidas a la salida, en dBm)."""
+    nf = _nonneg(noise_figure_db, "NF")
+    p1 = _dec(p1db_output_dbm, "P1dB")
+    o3 = _dec(oip3_dbm, "OIP3")
+    g = _dec(gain_db, "G")
+    ta = _nonneg(antenna_temperature_k, "Ta")
+    b = _pos(bandwidth_mhz, "B")
+    snr = _dec(snr_db, "SNR")
+    t0 = _pos(reference_temperature_k, "T0")
+    ctx = make_context()
+    te = ctx.multiply(t0, ctx.subtract(from_db10(nf), 1))
+    n_w = ctx.multiply(noise_psd_w_hz(ctx.add(ta, te)), ctx.multiply(b, _MHZ))
+    n_out = ctx.add(ctx.add(to_db10(n_w), 30), g)
+    if o3 <= n_out:
+        raise _fail(ControlStatus.INCONSISTENT, "OIP3 por debajo del ruido de salida")
+    sfdr = ctx.subtract(ctx.divide(ctx.multiply(2, ctx.subtract(o3, n_out)), 3), snr)
+    pmax = ctx.add(n_out, sfdr)
+    return SpuriousFreeBackoff(n_out, sfdr, pmax, ctx.subtract(p1, pmax))
