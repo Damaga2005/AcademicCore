@@ -1,0 +1,287 @@
+"""Propagación en trayecto Tierra-espacio: lluvia (``ae-propagation/1``).
+
+Implementa, en ``Decimal`` a 50 cifras:
+
+- Rec. ITU-R P.838-3: coeficientes k y α de la atenuación específica por
+  lluvia, ``γR = k·R^α`` (ecs. 1-5, tablas 1-4), de 1 a 1000 GHz.
+- Rec. ITU-R P.618-14 §2.2.1.1: atenuación por lluvia en trayecto oblicuo
+  excedida el p % de un año medio (pasos 2-10), hasta 55 GHz y para
+  0,001 % ≤ p ≤ 5 %.
+
+Lo que **no** hace (y se dice): no lee los mapas digitales de la UIT.
+La altura de lluvia hR (P.839), la intensidad R0.01 (P.837) y la altura de
+la estación hs (P.1511) son **datos de entrada**, como en un enunciado.
+
+Comprobaciones (``checks``): son invariantes internos del método
+(LR = min de sus dos ramas, A0.01 = γ·LR·ν, Ap(0,01 %) = A0.01, k entre kH
+y kV), no un segundo modelo físico. La evidencia independiente son los
+ejemplos de validación oficiales de la UIT, en los tests.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
+from academic_core.domain.circuits.math.trig import decimal_atan
+from academic_core.domain.circuits.orbital.transfers import Check, compare, require_verified
+
+ENGINE_VERSION = "ae-propagation/1"
+
+_D = Decimal
+INV_TOL = _D("1E-40")
+
+# P.838-3, tablas 1-4: (a_j, b_j, c_j) y (m, c).
+_KH = ((_D("-5.33980"), _D("-0.10008"), _D("1.13098")),
+       (_D("-0.35351"), _D("1.26970"), _D("0.45400")),
+       (_D("-0.23789"), _D("0.86036"), _D("0.15354")),
+       (_D("-0.94158"), _D("0.64552"), _D("0.16817")))
+_KH_MC = (_D("-0.18961"), _D("0.71147"))
+_KV = ((_D("-3.80595"), _D("0.56934"), _D("0.81061")),
+       (_D("-3.44965"), _D("-0.22911"), _D("0.51059")),
+       (_D("-0.39902"), _D("0.73042"), _D("0.11899")),
+       (_D("0.50167"), _D("1.07319"), _D("0.27195")))
+_KV_MC = (_D("-0.16398"), _D("0.63297"))
+_AH = ((_D("-0.14318"), _D("1.82442"), _D("-0.55187")),
+       (_D("0.29591"), _D("0.77564"), _D("0.19822")),
+       (_D("0.32177"), _D("0.63773"), _D("0.13164")),
+       (_D("-5.37610"), _D("-0.96230"), _D("1.47828")),
+       (_D("16.1721"), _D("-3.29980"), _D("3.43990")))
+_AH_MC = (_D("0.67849"), _D("-1.95537"))
+_AV = ((_D("-0.07771"), _D("2.33840"), _D("-0.76284")),
+       (_D("0.56727"), _D("0.95545"), _D("0.54039")),
+       (_D("-0.20238"), _D("1.14520"), _D("0.26809")),
+       (_D("-48.2991"), _D("0.791669"), _D("0.116226")),
+       (_D("48.5833"), _D("0.791459"), _D("0.116479")))
+_AV_MC = (_D("-0.053739"), _D("0.83433"))
+
+EARTH_EFFECTIVE_RADIUS_KM = _D(8500)
+
+
+def _fail(status: ControlStatus, message: str) -> ControlError:
+    return ControlError(status, message)
+
+
+def _dec(value: object, label: str) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
+        raise _fail(ControlStatus.INVALID, f"{label}: se espera Decimal o int")
+    v = _D(value)
+    if not v.is_finite():
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser finito")
+    return v
+
+
+def _rad(deg: Decimal) -> Decimal:
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(deg, decimal_pi()), 180)
+
+
+def _deg(rad: Decimal) -> Decimal:
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(rad, 180), decimal_pi())
+
+
+def _fit(lf: Decimal, table: tuple, mc: tuple) -> Decimal:
+    """Σ a_j·exp(-((log f - b_j)/c_j)²) + m·log f + c."""
+    ctx = make_context()
+    total = ctx.add(ctx.multiply(mc[0], lf), mc[1])
+    for a, b, c in table:
+        z = ctx.divide(ctx.subtract(lf, b), c)
+        total = ctx.add(total, ctx.multiply(a, ctx.exp(-ctx.multiply(z, z))))
+    return total
+
+
+@dataclass(frozen=True)
+class RainCoefficients:
+    """P.838-3: kH, αH, kV, αV a la frecuencia dada."""
+
+    frequency_ghz: Decimal
+    k_h: Decimal
+    alpha_h: Decimal
+    k_v: Decimal
+    alpha_v: Decimal
+
+
+def rain_coefficients(frequency_ghz: object) -> RainCoefficients:
+    """P.838-3 ecs. (2)-(3); dominio 1 ≤ f ≤ 1000 GHz (fuera: UNSUPPORTED)."""
+    f = _dec(frequency_ghz, "frecuencia")
+    if f < 1 or f > 1000:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "P.838-3 solo cubre 1 GHz ≤ f ≤ 1000 GHz")
+    ctx = make_context()
+    lf = ctx.log10(f)
+    ten = _D(10)
+    k_h = ctx.power(ten, _fit(lf, _KH, _KH_MC))
+    k_v = ctx.power(ten, _fit(lf, _KV, _KV_MC))
+    return RainCoefficients(f, k_h, _fit(lf, _AH, _AH_MC), k_v, _fit(lf, _AV, _AV_MC))
+
+
+@dataclass(frozen=True)
+class SpecificRainAttenuation:
+    """P.838-3 ecs. (1), (4), (5)."""
+
+    coefficients: RainCoefficients
+    k: Decimal
+    alpha: Decimal
+    rain_rate_mm_h: Decimal
+    gamma_db_km: Decimal
+    checks: tuple
+
+
+def _angles(elevation_deg: Decimal, tilt_deg: Decimal) -> None:
+    if elevation_deg < 0 or elevation_deg > 90:
+        raise _fail(ControlStatus.INVALID, "elevación fuera de [0°, 90°]")
+    if tilt_deg < -90 or tilt_deg > 90:
+        raise _fail(ControlStatus.INVALID, "inclinación de polarización fuera de [-90°, 90°]")
+
+
+def specific_rain_attenuation(rain_rate_mm_h: object, frequency_ghz: object,
+                              elevation_deg: object, tilt_deg: object) -> SpecificRainAttenuation:
+    """γR = k·R^α con k y α combinados por la geometría (P.838-3 ecs. 4-5).
+
+    ``tilt_deg`` es la inclinación de la polarización respecto a la
+    horizontal: 0 horizontal, 90 vertical, 45 circular.
+    """
+    r = _dec(rain_rate_mm_h, "intensidad de lluvia")
+    if r < 0:
+        raise _fail(ControlStatus.INVALID, "intensidad de lluvia negativa")
+    th = _dec(elevation_deg, "elevación")
+    tau = _dec(tilt_deg, "inclinación de polarización")
+    _angles(th, tau)
+    co = rain_coefficients(frequency_ghz)
+    ctx = make_context()
+    c = ctx.multiply(ctx.power(decimal_cos(_rad(th)), 2), decimal_cos(_rad(ctx.multiply(2, tau))))
+    k = ctx.divide(ctx.add(ctx.add(co.k_h, co.k_v), ctx.multiply(ctx.subtract(co.k_h, co.k_v), c)), 2)
+    kah = ctx.multiply(co.k_h, co.alpha_h)
+    kav = ctx.multiply(co.k_v, co.alpha_v)
+    alpha = ctx.divide(ctx.add(ctx.add(kah, kav), ctx.multiply(ctx.subtract(kah, kav), c)),
+                       ctx.multiply(2, k))
+    gamma = _D(0) if r == 0 else ctx.multiply(k, ctx.power(r, alpha))
+    lo, hi = min(co.k_h, co.k_v), max(co.k_h, co.k_v)
+    checks = (
+        Check("k entre kH y kV (invariante de la ec. 4)", lo <= k <= hi, _D(0), _D(0)),
+        compare("k·α = combinación de kH·αH y kV·αV (ec. 5 deshecha)",
+                ctx.multiply(k, alpha),
+                ctx.divide(ctx.add(ctx.add(kah, kav), ctx.multiply(ctx.subtract(kah, kav), c)), 2),
+                INV_TOL),
+    )
+    require_verified(checks, "atenuación específica por lluvia")
+    return SpecificRainAttenuation(co, k, alpha, r, gamma, checks)
+
+
+@dataclass(frozen=True)
+class SlantRainAttenuation:
+    """P.618-14 §2.2.1.1: pasos 2-10 y atenuación excedida el p %."""
+
+    slant_length_km: Decimal        # Ls
+    horizontal_length_km: Decimal   # LG
+    specific: SpecificRainAttenuation | None
+    r001: Decimal
+    zeta_deg: Decimal
+    lr_km: Decimal
+    chi_deg: Decimal
+    nu001: Decimal
+    effective_length_km: Decimal    # LE
+    a001_db: Decimal
+    beta: Decimal
+    percentage: Decimal
+    attenuation_db: Decimal         # Ap
+    zero_reason: str
+    checks: tuple
+
+
+def _zero(ls: Decimal, lg: Decimal, p: Decimal, why: str) -> SlantRainAttenuation:
+    z = _D(0)
+    return SlantRainAttenuation(ls, lg, None, z, z, z, z, z, z, z, z, p, z, why, ())
+
+
+def slant_path_rain_attenuation(*, latitude_deg: object, station_height_km: object,
+                                frequency_ghz: object, elevation_deg: object,
+                                tilt_deg: object, percentage: object,
+                                rain_height_km: object, r001_mm_h: object,
+                                earth_radius_km: object = EARTH_EFFECTIVE_RADIUS_KM
+                                ) -> SlantRainAttenuation:
+    """Atenuación por lluvia excedida el ``percentage`` % de un año medio.
+
+    Dominio: f ≤ 55 GHz y 0,001 % ≤ p ≤ 5 % (fuera: UNSUPPORTED, como dice
+    la Recomendación); elevación en (0°, 90°]. hR y R0.01 son datos.
+    """
+    phi = _dec(latitude_deg, "latitud")
+    hs = _dec(station_height_km, "altura de la estación")
+    f = _dec(frequency_ghz, "frecuencia")
+    th = _dec(elevation_deg, "elevación")
+    tau = _dec(tilt_deg, "inclinación de polarización")
+    p = _dec(percentage, "porcentaje")
+    hr = _dec(rain_height_km, "altura de lluvia")
+    r001 = _dec(r001_mm_h, "R0.01")
+    re = _dec(earth_radius_km, "radio efectivo")
+    if phi < -90 or phi > 90:
+        raise _fail(ControlStatus.INVALID, "latitud fuera de [-90°, 90°]")
+    _angles(th, tau)
+    if th == 0:
+        raise _fail(ControlStatus.INVALID, "elevación 0°: trayecto rasante fuera del método")
+    if f > 55:
+        raise _fail(ControlStatus.UNSUPPORTED, "P.618-14 §2.2.1.1 solo vale hasta 55 GHz")
+    if p < _D("0.001") or p > 5:
+        raise _fail(ControlStatus.UNSUPPORTED, "P.618-14 paso 10 solo vale para 0,001 % ≤ p ≤ 5 %")
+    if r001 < 0 or re <= 0:
+        raise _fail(ControlStatus.INVALID, "R0.01 negativa o radio efectivo no positivo")
+    ctx = make_context()
+    s = decimal_sin(_rad(th))
+    cth = decimal_cos(_rad(th))
+    dh = ctx.subtract(hr, hs)
+    if dh <= 0:
+        return _zero(_D(0), _D(0), p, "hR − hs ≤ 0: atenuación nula (paso 2)")
+    if th >= 5:
+        ls = ctx.divide(dh, s)
+    else:
+        root = ctx.sqrt(ctx.add(ctx.multiply(s, s), ctx.divide(ctx.multiply(2, dh), re)))
+        ls = ctx.divide(ctx.multiply(2, dh), ctx.add(root, s))
+    lg = ctx.multiply(ls, cth)
+    if r001 == 0:
+        return _zero(ls, lg, p, "R0.01 = 0: atenuación nula (paso 4)")
+    sp = specific_rain_attenuation(r001, f, th, tau)
+    g = sp.gamma_db_km
+    one = _D(1)
+    r = ctx.divide(one, ctx.subtract(
+        ctx.add(one, ctx.multiply(_D("0.78"), ctx.sqrt(ctx.divide(ctx.multiply(lg, g), f)))),
+        ctx.multiply(_D("0.38"), ctx.subtract(one, ctx.exp(ctx.multiply(-2, lg))))))
+    zeta = _deg(decimal_atan(ctx.divide(dh, ctx.multiply(lg, r))))
+    lr_a = ctx.divide(ctx.multiply(lg, r), cth)
+    lr_b = ctx.divide(dh, s)
+    lr = lr_a if zeta > th else lr_b
+    aphi = ctx.abs(phi)
+    chi = ctx.subtract(36, aphi) if aphi < 36 else _D(0)
+    e = ctx.exp(-ctx.divide(th, ctx.add(one, chi)))
+    inner = ctx.subtract(
+        ctx.divide(ctx.multiply(ctx.multiply(31, ctx.subtract(one, e)), ctx.sqrt(ctx.multiply(lr, g))),
+                   ctx.multiply(f, f)),
+        _D("0.45"))
+    nu = ctx.divide(one, ctx.add(one, ctx.multiply(ctx.sqrt(s), inner)))
+    le = ctx.multiply(lr, nu)
+    a001 = ctx.multiply(g, le)
+    if p >= 1 or aphi >= 36:
+        beta = _D(0)
+    elif th >= 25:
+        beta = ctx.multiply(_D("-0.005"), ctx.subtract(aphi, 36))
+    else:
+        beta = ctx.subtract(ctx.add(ctx.multiply(_D("-0.005"), ctx.subtract(aphi, 36)), _D("1.8")),
+                            ctx.multiply(_D("4.25"), s))
+
+    def _ap(pp: Decimal) -> Decimal:
+        expo = -ctx.subtract(ctx.add(_D("0.655"), ctx.multiply(_D("0.033"), ctx.ln(pp))),
+                             ctx.add(ctx.multiply(_D("0.045"), ctx.ln(a001)),
+                                     ctx.multiply(ctx.multiply(beta, ctx.subtract(one, pp)), s)))
+        return ctx.multiply(a001, ctx.power(ctx.divide(pp, _D("0.01")), expo))
+
+    ap = _ap(p)
+    checks = (
+        compare("LR = min(LG·r/cos θ, (hR−hs)/sin θ)", lr, min(lr_a, lr_b), INV_TOL),
+        compare("A0.01 = γR·LR·ν0.01", a001, ctx.multiply(ctx.multiply(g, lr), nu), INV_TOL),
+        compare("ec. (8) en p = 0,01 % devuelve A0.01", _ap(_D("0.01")), a001, INV_TOL),
+        Check("LE > 0 y A0.01 > 0", le > 0 and a001 > 0, _D(0), _D(0)),
+    )
+    require_verified(checks, "atenuación por lluvia en trayecto oblicuo")
+    return SlantRainAttenuation(ls, lg, sp, r, zeta, lr, chi, nu, le, a001, beta, p, ap, "", checks)

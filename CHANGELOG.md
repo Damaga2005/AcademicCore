@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: lluvia y gases (A-03) contra el libro de validación de la UIT
+
+- Motor nuevo `satcom/propagation.py` (`ae-propagation/1`): P.838-3 (k, α de 1 a 1000 GHz; γR = k·R^α con
+  polarización y elevación) y P.618-14 §2.2.1.1 (atenuación por lluvia en trayecto oblicuo, pasos 2-10, f ≤ 55 GHz,
+  0,001 % ≤ p ≤ 5 %; fuera, UNSUPPORTED). hR, R0.01 y hs son datos: los mapas UIT no están implementados.
+- Motor nuevo `satcom/gases.py` (`ae-gases/1`): P.676-13 Anexo 1 §1, suma línea a línea (44 líneas de O₂, 35 de
+  vapor con la pseudolínea de 1780 GHz) más continuo seco; de 1 a 1000 GHz. Sin trayecto oblicuo (§2.2).
+- Validación (regla 11, `docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md`): libro «Validation examples for SG 3»
+  v8.3.0: 64/64 casos de P.618 (Ap), 16 × 7 valores de P.838, 1050 valores de γ de P.676 (1-350 GHz) y 10 de N''
+  coinciden a 1E-12 (medido ≤ 1,3E-14). Tabla 5 de P.838-3: 461/464 al redondeo, 3 a una unidad de la última cifra
+  (registradas). Mutaciones: 6/6 detectadas.
+- Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_lluvia.py
+  tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py tests/test_architecture.py`: 188 passed
+  (lluvia 105, gases 25). CI de GitHub sin arrancar (facturación).
+
 ## 2026-12-07 - Suite completa del repositorio (local, por fichero)
 
 - Ejecutada fichero a fichero (1002 ficheros `test_*.py`, `-m "not external"`, 4 en paralelo, límite de 20 min
