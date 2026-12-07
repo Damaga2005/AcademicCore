@@ -1,0 +1,1111 @@
+# Pendientes del motor para el rediseño de la interfaz
+
+Lista de trabajo para el agente que implemente el motor de los laboratorios. Tiene dos partes:
+
+1. **Panorama por laboratorio**: qué falta según el motor actual, la especificación de cada laboratorio y lo previsto a futuro, con el documento donde está cada cosa.
+2. **Puntos apuntados al rediseñar las pantallas** (ids SS-, DG-, MA-, FI-, CI-, AE-, NX-): lo que necesitan las pantallas nuevas del prototipo HTML (fuera del repositorio), comparadas con el código real. **Nada de esta parte está implementado**; todos los puntos están *pendientes*.
+
+Fecha: 2026-12-07 · Rama: `claude/modest-cori-wu3566` · Fuente de las capturas y del prototipo: sesión de rediseño (no versionadas).
+
+## Cómo trabajar esta lista
+
+- Sigue `AGENTS.md`: un punto (o un grupo coherente) cada vez, con tests de regresión, de bordes y de casos no válidos.
+- **Fallo del motor**: escribe primero el test que lo reproduce (falla), luego arregla. No cambies el resultado esperado para que pase.
+- **Falta**: implementa en el dominio, no en la UI; la pantalla solo pinta lo que devuelve el servicio.
+- **Existe · falta conectarlo**: el cálculo está; falta exponerlo por un servicio de aplicación o unificar duplicados.
+- **Validar**: regla 11. El motor resuelve los ejercicios con solución oficial por sus entradas públicas; el test solo transcribe enunciado y respuesta oficial y compara. Cuenta por separado: resueltos y coinciden, no coinciden, no soportados, excluidos.
+- Al cerrar un punto, cambia su estado aquí (*hecho*, con el commit y los tests) o déjalo *parcial* explicando qué falta. No borres puntos.
+
+## Resumen de los puntos de la parte 2
+
+| Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
+|---|---|---|---|---|---|---|
+| Señales y sistemas | 18 | 2 | 12 | 2 | 2 | 0 |
+| Lógica digital (incluye CMOS) | 12 | 1 | 7 | 1 | 2 | 1 |
+| Matemáticas | 5 | 4 | 0 | 1 | 0 | 0 |
+| Física | 4 | 1 | 1 | 1 | 0 | 1 |
+| Circuitos y electrónica | 24 | 13 | 9 | 1 | 1 | 0 |
+| Aeroespacial (Telecomunicació Espacial) | 14 | 1 | 9 | 2 | 1 | 1 |
+| Secciones de la app (no son laboratorios) | 12 | 1 | 8 | 2 | 1 | 0 |
+| **Total** | **89** | 23 | 46 | 10 | 7 | 3 |
+
+## Panorama por laboratorio: motor, especificación y futuro
+
+Los puntos con id (SS-, DG-, MA-, FI-, CI-, AE-, NX-) de más abajo son solo lo que salió al rediseñar las pantallas. **No son todo lo que falta.** Cada laboratorio tiene además una especificación con fases, un catálogo de cobertura, documentos de huecos y propuestas a futuro. Esta sección dice dónde está cada cosa y en qué estado la dejan esos documentos.
+
+Reglas para usar esta sección:
+
+- **El documento propio del laboratorio prevalece** (`docs/labs/README.md`). Aquí solo hay un índice, con las fechas de lo que se cita.
+- **Que algo esté escrito en una especificación no significa que exista** (`COVERAGE_CATALOG.md` §1). Lo especificado y no hecho sigue siendo trabajo pendiente aunque no tenga id en esta lista.
+- **Los estados citados no se han vuelto a comprobar ahora** contra el código, salvo cuando se dice «medido 2026-12-07». Antes de trabajar en una familia, reconcilia su estado.
+- **«Futuro»** agrupa tres cosas: lo propuesto («lo que no se había pedido pero se incluye o se propone»), lo marcado como opcional o tardío y las decisiones abiertas. No está comprometido; se hace solo si el usuario lo prioriza.
+- **«Fuera de alcance decidido»** no es deuda. Solo se reabre si el usuario cambia la decisión.
+
+### Matemáticas
+
+| Qué | Dónde | Estado según el documento |
+|---|---|---|
+| Especificación | `docs/labs/MATH_LAB.md` (fases §10, riesgos y límites §12, decisiones §13, catálogo con exámenes §15, «qué va dónde» §16) | 23 fases, ML-0 a ML-22, todas con una sección «Capacidad implementada». La fila de ML-22 en la tabla de §10 no lo refleja, aunque su sección de 2026-10-07 sí (operación `fisica`) |
+| Cobertura | `docs/labs/COVERAGE_CATALOG.md` M-00 a M-19 | Reconciliado 2026-11-19. **Certificadas en alcance acotado: 2** (M-06, M-08). **Implementado sin certificar: 15**. **Implementado parcial: 3** (M-05, M-07, M-17). Hay 131 operaciones registradas a 2026-11-19 |
+| Huecos | `docs/labs/MATHLAB-HUECOS-TEORICOS.md` | De 6 huecos con nombre, 5 cerrados (alguno solo en alcance finito). Sigue parcial el **demostrador formal general** (verificador de 15 reglas). §4 separa lo imposible por matemáticas (Abel-Ruffini, EDO no lineales en general, primitivas no elementales, Γ exacta, δ·δ), que es límite permanente y no deuda |
+| Validación oficial (regla 11) | `docs/labs/MATHLAB_VALIDACION_OFICIAL.md` | 19 de 19 casos coinciden (2026-11-19). Cobertura parcial de las colecciones; las capacidades ML-31 a ML-35 no tienen ejercicio oficial trazable |
+
+- **Pendiente según la especificación:**
+  - certificar como familia las 18 familias no certificadas (gate propio y validación oficial por familia);
+  - poner al día la fila de ML-22 en la tabla de §10;
+  - el demostrador formal;
+  - validación oficial de las capacidades ML-31 a ML-35;
+  - CI remota (no ha corrido).
+- **Futuro:**
+  - el visor 3D propio (D2, a medir);
+  - GF(2ᵐ) en el motor lineal (D8, prioridad media);
+  - termodinámica del gas ideal, Planck y Stefan como opcionales (D10);
+  - una quinta escala de límites `(ln ln ln)^t` (decisión de alcance, `MATHLAB-HUECOS-TEORICOS.md` §4).
+- **Fuera de alcance decidido** (D11 y `MATHLAB-HUECOS-TEORICOS.md` §6): variable compleja general, Laplace 3D, GCN, juegos de tablero, ejecución de MATLAB y lectura de figuras sin OCR.
+
+### Física
+
+| Qué | Dónde | Estado según el documento |
+|---|---|---|
+| Especificación | `docs/labs/PHYSICS_LAB.md` (bloques PH-1 a PH-5 en §3, estado en §7, interfaz en §8) | §7 dice «138 operaciones, certificación 100 %»; §8 habla de 196 operaciones en 28 bloques |
+| Exámenes | `docs/labs/PHYSICS_EXAMS_UPC.md` (26 convocatorias, trampas, procedimientos, gráficas) | §5 dice «149 calculadoras certificadas» |
+| Datos obligatorios | `docs/specs/FISICA-DATOS-OBLIGATORIOS.md` | — |
+| Cobertura | **No está en `COVERAGE_CATALOG.md`**, que solo cubre cinco laboratorios | Sin familias ni estados |
+
+- **Contradicción a reconciliar:**
+  - **Recuentos:** los documentos dan 138, 149 y 196 operaciones. `audita_laboratorio_fisica()` devuelve **198** comprobadas y 0 fallos (medido 2026-12-07).
+  - **«Certificación»:** esa auditoría comprueba una muestra por operación. Según `AGENTS.md` (reglas 1, 2 y 7) eso no es certificación: hay que reescribir la afirmación como «198 operaciones con muestra canónica comprobada».
+- **Pendiente:**
+  - añadir Física a `COVERAGE_CATALOG.md` con familias y estados;
+  - la validación por regla 11 con trazabilidad (fuente, respuesta oficial, respuesta del motor y resultado por caso);
+  - los puntos FI-1 a FI-4 de abajo (menú con operaciones desconocidas, pasos, gráficas, detección del enunciado).
+- **Futuro:** los bloques PH-4 (ondas y óptica) y PH-5 (cuántica y estado sólido) están en la especificación, y §7 no dice si están completos. Hay que inventariarlos.
+
+### Señales y sistemas
+
+| Qué | Dónde | Estado según el documento |
+|---|---|---|
+| Especificación | `docs/labs/SIGNALS_LAB.md` (fases SG-0 a SG-17 en §30, riesgos §31, propuestas §33, casos de examen §22) | «Implementado; recuento y certificación pendientes de reconciliar» (91/91 histórico de 2026-10-16) |
+| Manual técnico | `docs/labs/SIGNALS_LAB_README.md` (inventario módulo a módulo) | — |
+| Cobertura | `COVERAGE_CATALOG.md` S-01 a S-12 (2026-10-25) | Ninguna implementada: 5 parciales, 6 pendientes, 1 solo especificada |
+
+- **Contradicción a reconciliar:**
+  - **Catálogo frente a código:** el catálogo marca como pendientes STFT (S-10), multirate (S-11), Parks-McClellan (S-09), muestreo (S-05) y modulación (S-06). Pero el código tiene `stft.py`, `multirate.py`, `fir_design.py`, `iir_design.py`, `sampling.py` y `modulation.py`.
+  - **Lagunas históricas:** §2.2 de la especificación aún lista como lagunas cosas que ya existen.
+  - **Fases:** la tabla de §30 no lleva estado por fase.
+  - Hay que medir y reconciliar todo esto antes de afirmar cobertura.
+- **Pendiente:**
+  - los puntos SS-1 a SS-18 de abajo;
+  - validar los 13 exámenes restantes (SS-17);
+  - poner estado por fase SG.
+- **Futuro** (§33, 22 propuestas), entre ellas:
+  - modo examen;
+  - generación de código MATLAB y Python equivalente;
+  - informes de práctica;
+  - asistente de relajación de plantillas;
+  - Yule-Walker;
+  - submuestreo de paso banda;
+  - escenas de TRS con Monte Carlo;
+  - sonificación;
+  - integración con el laboratorio virtual de circuitos.
+
+### Lógica digital (incluye CMOS)
+
+| Qué | Dónde | Estado según el documento |
+|---|---|---|
+| Especificación | `docs/labs/DIGITAL_DESIGN_LAB.md` (fases DL-0 a DL-13 en §19, riesgos y decisiones §20, propuestas §21, ampliación desde las guías §22, relación con otros labs §23) | «Especificación aprobada; implementación integral no acreditada» |
+| Cobertura | `COVERAGE_CATALOG.md` D-01 a D-12 (2026-10-25) | 11 «especificado/pendiente» y D-12 «parcial/pendiente» |
+
+- **Pendiente según la especificación:**
+  - las 14 fases DL, sin estado por fase en el documento. El orden decidido (D8) empieza por DL-0, DL-1, DL-2 y DL-4;
+  - lo secuencial: DL-8 y DG-2;
+  - la biblioteca MSI: DL-9;
+  - importar y exportar: DL-10;
+  - de imagen a circuito: DL-11 y DG-6;
+  - ejercicios: DL-12.
+- **CMOS a nivel de transistor:** no aparece como fase DL. Está en los puntos DG-7 a DG-11; hay que decidir en qué fase entra.
+- **Decisiones abiertas:**
+  - D7 (umbral de exactitud del reconocimiento) y D10 (modelo de visión, a medir);
+  - §22.12 (datos de familias lógicas, CPU educativa con ISA mínima);
+  - §22.13 (placa DE2 virtual, sin HDL).
+- **Futuro** (§21, entre otras):
+  - modo estudio;
+  - contraejemplos;
+  - hazards;
+  - camino crítico y setup/hold;
+  - ATPG;
+  - FSM completas;
+  - valores X/Z/U;
+  - subcircuitos;
+  - BLIF, PLA y VCD;
+  - informes;
+  - importar Logisim (D6, después de DL-10).
+- **Fuera de alcance decidido:** HDL, Icarus y Yosys (D3 y D11); cosimulación mixta analógico-digital (§20.2).
+
+### Circuitos
+
+| Qué | Dónde | Estado según el documento |
+|---|---|---|
+| Especificación | `docs/labs/CIRCUITS_LAB.md`. Las fases están en §21.2, con estado en §21.2.2, que es lo que prevalece | Cerradas: CI-0, CI-1, CI-2, CI-3, CI-5, y CI-R con salvedades. **No cerradas:** CI-4 y CI-6 a CI-16 |
+| Matrices | `CIRCUITS_MATRIX.md`, `CIRCUITS_CI7_MATRIX.md`, `CIRCUITS_CI12_2_MATRIX.md`, `CIRCUITS_CI12_3_MATRIX.md`, `CIRCUITS_CI15_MATRIX.md`, `CIRCUITS_CI16_MATRIX.md` | Por fila: hecho, parcial, hueco o fuera |
+| Límites y fuentes pendientes | `CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` (Altet, Boix-Rull, AC II), `CIRCUITS_MOTOR_HALLAZGOS_OCW.md`, `CIRCUITS_ORACULOS_TRIAJE.md` | Límites del motor hallados con oráculos (§2) |
+| Validación oficial | `CIRCUITS_VALIDACION_OFICIAL.md`, `CIRCUITS_REGLA11_AUDITORIA.md`, `CIRCUITS_UPC_CATALOGO.md` | — |
+| Gates | `docs/gates/GATE-CIRCUITS-LAB-*.md` (≈ 280 ficheros) | Ninguna fase tiene CI de GitHub ejecutada (`docs/labs/README.md`) |
+| Cobertura | `COVERAGE_CATALOG.md` C-01 a C-13 (2026-10-25) | Todo «especificado/parcial» o «especificado/pendiente» |
+
+- **Contradicción a reconciliar:** el catálogo C-xx (2026-10-25) es anterior a buena parte de lo que §21.2.2 da por hecho (semiconductores, analógico, RF, energía, control). Hay que reconciliarlo.
+- **Pendiente:**
+  - cerrar las fases abiertas según §21.3, con CI ejecutada;
+  - el conjunto dorado de exámenes reales de CI-13 (bloqueado);
+  - CI-15 en Windows, macOS y OneDrive y con ficheros de otras marcas;
+  - las filas parciales y sin hacer de CI-16;
+  - los límites de `CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §2.
+- **Interfaz (rediseño en el prototipo, 2026-12-07):** el laboratorio pasa a «Circuitos y electrónica»: Resolver, Transformar, Simular y medir, Dispositivos, Analógico y filtros, Control, Medida e incertidumbre, Alta frecuencia, Energía y tecnología y Calculadoras están rediseñadas en el prototipo; sesiones del Laboratorio virtual, importaciones y proyectos siguen sin rediseñar (CI-1 de abajo). Al rediseñar salieron 22 fallos y huecos del motor (CI-2 a CI-23) y una tarea de conexión (CI-24), comprobados con la API pública del motor.
+- **Futuro:** §21.4 (16 propuestas: modo «encuentra el error», «qué pasaría si», comparación de métodos, línea de tiempo del dibujo, Monte Carlo de cualquier circuito, informe de práctica, núcleo de lienzo compartido con Lógica digital…); §21.2.1 (sub-olas de CI-9 a CI-12); `docs/roadmap/ROADMAP.md` §6 (familia F8, cerrada).
+- **Fuera de alcance decidido:** piezas comerciales con nombre de §7.3 (licencia; se usan `.lib` de fabricante).
+
+### Aeroespacial (Telecomunicació Espacial)
+
+| Qué | Dónde | Estado según el documento |
+|---|---|---|
+| Especificación | `docs/labs/AEROSPACE_LAB.md` | **Incompleta en el repositorio:** el índice anuncia las partes 2 a 8 (§3–§24: órbitas, enlace, antenas, calculadoras, gráficas, ejercicios, interfaz, migración AE-R, fases AE-0 a AE-9, riesgos, decisiones D1–D18) y los anexos A–D, pero el fichero acaba en §2 (433 líneas). Pasa igual en las dos versiones del historial de git |
+| Lagunas y deuda | Mismo documento, §2.8 (L1–L30) y §2.9 (H1–H10) | L27 resuelta; el resto abiertas a 2026-10 |
+| Cobertura | `COVERAGE_CATALOG.md` A-01 a A-07 | 4 parciales (órbitas, traza en tierra, enlace, ruido) y 3 pendientes (antenas y propagación, capa física, diagramas de enlace) |
+| Arquitectura | `docs/architecture/F16-AEROSPACE.md` | La fase F16 consta como certificada en `ROADMAP.md`; según la misma nota, eso no cierra el laboratorio |
+
+- **Pendiente:**
+  - **recuperar o reescribir las partes 2 a 8 de la especificación**: sin ellas no hay fases ni decisiones escritas;
+  - los puntos AE-1 a AE-14 de abajo;
+  - las lagunas L1–L30 que no cubren (lluvia y gases, multicamino, transpondedor no lineal, acceso múltiple, codificación, espacio profundo, diagramas de bloques, ejercicios y generador);
+  - la migración de `domain/circuits/{orbital,satcom}` a un paquete propio (fase AE-R, U4).
+  - **Duplicado de órbitas:** MathLab ML-22 (operación `fisica`: `kepler`, `orbita`, `visibilidad`, `MATH_LAB.md` §«Capacidad implementada — ML-22») también calcula órbitas y visibilidad. Hay que decidir el reparto con `domain/circuits/orbital`, como en AE-12 para el balance de enlace.
+- **Futuro** (§1.4, fuera de esta asignatura pero mencionado):
+  - SGP4 como comprobador opcional;
+  - tres cuerpos y puntos de Lagrange (riesgo R-ALC);
+  - GNSS por pseudodistancias (BL-AE-16, opcional);
+  - tabla de servicios (DVB-S2, VSAT).
+- **Fuera de alcance decidido** (§1.4): dinámica de vuelo y actitud, estructuras aeroespaciales, propulsión más allá de Tsiolkovsky, misiones interplanetarias, redes y protocolos, y teoría de códigos avanzada.
+
+### Transversal (no es motor de laboratorio)
+
+`docs/post-implantacion-labs-roadmap.md` recoge el trabajo previsto **después** de implantar los laboratorios: Document Core, búsqueda, Knowledge Core, banco de preguntas, corrección, evaluación, maestría, aprendizaje adaptativo, tutor, sincronización, rendimiento, seguridad y pruebas extremo a extremo. Lo mismo hacen las fases F9 a F13 de `docs/roadmap/ROADMAP.md` §7. Nada de eso es motor de laboratorio, pero condiciona la Biblioteca, «Practicar» y los ejercicios que usan las pantallas.
+
+
+## Puntos apuntados al rediseñar las pantallas
+
+### Señales y sistemas
+
+Pantallas del rediseño:
+- Sistemas (ecuación, H(z), h[n])
+- Señales y Fourier
+- Convolución y correlación
+- Muestreo, modulación y FDM
+- Leer una DFT
+- Escuchar: aliasing y espectrograma
+- Biblioteca: Final 2024-25 T y Parcial 2025-26 T de SiS con cada apartado enlazado al laboratorio
+
+| Id | Tipo | Punto | Estado |
+|---|---|---|---|
+| SS-1 | Falta | Expresiones de señal | pendiente |
+| SS-2 | Falta | Sistema desde texto o diagrama | pendiente |
+| SS-3 | Fallo del motor | Propiedades razonadas, no por muestreo | pendiente |
+| SS-4 | Falta | Ceros y polos con multiplicidad | pendiente |
+| SS-5 | Falta | Σ|h[n]| exacto | pendiente |
+| SS-6 | Falta | h[n] en forma cerrada y sistema inverso general | pendiente |
+| SS-7 | Falta | Extremos de |H(F)| | pendiente |
+| SS-8 | Falta | Salida a sinusoides y a pulsos, con pasos | pendiente |
+| SS-9 | Falta | Señales periódicas en forma cerrada | pendiente |
+| SS-10 | Falta | Convolución y correlación: forma cerrada y N mínima | pendiente |
+| SS-11 | Falta | FDM y modulación general | pendiente |
+| SS-12 | Falta | Filtro ideal ↔ respuesta impulsional | pendiente |
+| SS-13 | Falta | Leer una DFT con el modelo del sistema | pendiente |
+| SS-14 | Fallo del motor | L de la DFT sin margen de error | pendiente |
+| SS-15 | Existe · falta conectarlo | Audio en vivo | pendiente |
+| SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | pendiente |
+| SS-17 | Validar | Validar con los 13 exámenes restantes | pendiente |
+| SS-18 | Validar | Catálogo ES de los tests | pendiente |
+
+#### SS-1 · Expresiones de señal
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Leer y evaluar δ, u, p_L, Π, Λ, sinc, exp, cos con desplazamientos, escalados y productos, en continuo y discreto. Base de todo lo demás.
+- **Evidencia / dónde:** Hoy las señales se construyen con funciones sueltas de library.py.
+- **Estado:** pendiente
+
+#### SS-2 · Sistema desde texto o diagrama
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Ecuación en diferencias, h[n] o H(z) escritos → coeficientes b, a. Después: diagrama de bloques dibujado o desde foto.
+- **Evidencia / dónde:** EchoFIR/ReverberatorIIR/TransferFunctionZ exigen los coeficientes ya separados.
+- **Estado:** pendiente
+
+#### SS-3 · Propiedades razonadas, no por muestreo
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** verify_discrete_system_properties prueba con 40 muestras aleatorias: con retardos > 40 no ejercita la realimentación y da «lineal, invariante» del sistema identidad. Debe razonar desde la ecuación (y avisar si no puede).
+- **Evidencia / dónde:** Final 9-1-2025 ej. 1.1 (y[n] = x[n] + 0,8y[n−50]).
+- **Estado:** pendiente
+
+#### SS-4 · Ceros y polos con multiplicidad
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** ReverberatorIIR no tiene zeros(); en general dar raíces agrupadas con multiplicidad y en forma r·e^{jθ}.
+- **Evidencia / dónde:** Final 2025 ej. 1.3 (ceros z = 0 ×50).
+- **Estado:** pendiente
+
+#### SS-5 · Σ|h[n]| exacto
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Suma exacta (geométrica o por residuos) para justificar la estabilidad, no una suma truncada.
+- **Evidencia / dónde:** Final 2025 ej. 1.5 (Σ|h| = 5).
+- **Estado:** pendiente
+
+#### SS-6 · h[n] en forma cerrada y sistema inverso general
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** residuez existe: falta componer la expresión final con pasos y el inverso 1/H(z) con su causalidad/estabilidad.
+- **Evidencia / dónde:** Final 2025 ej. 1.4 y 1.10.
+- **Estado:** pendiente
+
+#### SS-7 · Extremos de |H(F)|
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Máximo y mínimo exactos y en qué F (derivando la forma cerrada), no una búsqueda.
+- **Evidencia / dónde:** 2º parcial 23-12-2025 ej. 3.3 (mín 1/4 en F = 0, máx 9/4 en F = 0,05).
+- **Estado:** pendiente
+
+#### SS-8 · Salida a sinusoides y a pulsos, con pasos
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Régimen permanente componente a componente con H(F_i); salida a p_L[n+k] por convolución.
+- **Evidencia / dónde:** Final 2025 ej. 1.7; 2º parcial 2025 ej. 3.4.
+- **Estado:** pendiente
+
+#### SS-9 · Señales periódicas en forma cerrada
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Desde la señal base: X_b(f) por tablas y propiedades, a_k = X_b(k/T)/T exactos, densidad espectral, r_x(τ) como suma de triángulos, potencia exacta, periodo de una señal. FourierSeriesAnalyzer solo integra numéricamente.
+- **Evidencia / dónde:** 2º parcial 2025 ej. 2; final 2025 ej. 2.
+- **Estado:** pendiente
+
+#### SS-10 · Convolución y correlación: forma cerrada y N mínima
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Soporte, expresión por tramos, convolución continua, y la N mínima de la DFT para obtener r_y sin aliasing.
+- **Evidencia / dónde:** 2º parcial 2025 ej. 3.5–3.6 (N ≥ 29).
+- **Estado:** pendiente
+
+#### SS-11 · FDM y modulación general
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Dado el esquema (banda base, portadora libre, cos(πn)…): f_m mínima, márgenes de cada portadora, Y(F) y cadena de recuperación. check_fdm_spectral_overlap solo comprueba portadoras ya elegidas.
+- **Evidencia / dónde:** Final 2025 ej. 3.4 (f_m ≥ 120 kHz); 2º parcial 2025 ej. 1.3 (f_m ≥ 80 kHz).
+- **Estado:** pendiente
+
+#### SS-12 · Filtro ideal ↔ respuesta impulsional
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** H(f) = Π(f/2B) ⇒ h(t) = 2B·sinc(2Bt) y su versión discreta, con dibujo.
+- **Evidencia / dónde:** 2º parcial 2025 ej. 1.4.
+- **Estado:** pendiente
+
+#### SS-13 · Leer una DFT con el modelo del sistema
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** De picos y ceros leídos a las constantes del sistema (F₁, A, B, C…), no solo tonos sueltos; leer L del soporte de y_L[n] si no hay ceros.
+- **Evidencia / dónde:** Final 2025 ej. 3.8–3.10; 2º parcial 2025 ej. 1.6.
+- **Estado:** pendiente
+
+#### SS-14 · L de la DFT sin margen de error
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** solve_inverse_spectrum redondea L = N/Δk y no da el intervalo que permite la rejilla. En el final 2025 da 56 (la solución oficial 55; la figura se generó con L = 50).
+- **Evidencia / dónde:** Final 2025 ej. 3.9.
+- **Estado:** pendiente
+
+#### SS-15 · Audio en vivo
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** compute_spectrogram, generate_dtmf_tone/detect_dtmf_key y AcousticAliasingEngine existen; la pantalla los calcula aún en el navegador.
+- **Estado:** pendiente
+
+#### SS-16 · Pantallas para el resto del motor
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** Filtros FIR/IIR, biquads, ventanas, multitasa, cuantización, Welch, filtro adaptado, TRS, enlace y RF existen sin pantalla.
+- **Estado:** pendiente
+
+#### SS-17 · Validar con los 13 exámenes restantes
+
+- **Tipo:** Validar
+- **Qué hay que hacer:** Validados 2 de 16 PDF (uno de los 16 es copia del final 2025; quedan 13). 30 apartados: 16 cuadran, 2 no, 5 parciales, 7 no soportados). Repetir tras cada ampliación.
+- **Estado:** pendiente
+
+#### SS-18 · Catálogo ES de los tests
+
+- **Tipo:** Validar
+- **Qué hay que hacer:** La numeración ES del documento y la de los tests no coinciden; es07 elige sus propias portadoras (el test hace la solución); es24 no aparece en los PDF entregados.
+- **Evidencia / dónde:** docs/labs/SIGNALS_LAB.md, tests/test_signals_exam_acceptance.py
+- **Estado:** pendiente
+
+### Lógica digital (incluye CMOS)
+
+Pantallas del rediseño:
+- Logigrama, Cronogramas, Tabla de verdad → circuito, Desde una foto, Calculadoras
+- Transistores (CMOS): Desde una expresión, A mano / completar, Esquema y conmutación, Tabla de verdad, Retardos, Consumo, Cronograma, Inversor (eléctrico)
+- Biblioteca: 7 exámenes de Disseny Digital (QT23, QT24, QP24, QP25, QT25, QP26, Reav. QP26) con los apartados de transistores enlazados al laboratorio
+
+| Id | Tipo | Punto | Estado |
+|---|---|---|---|
+| DG-1 | Fallo del motor | explain_transition explica otra transición | pendiente |
+| DG-2 | Falta | Lógica secuencial | pendiente |
+| DG-3 | Falta | Minimización | pendiente |
+| DG-4 | Falta | Bases, Ca2, BCD/Gray y aritmética | pendiente |
+| DG-5 | Existe · falta conectarlo | Calculadoras en vivo | pendiente |
+| DG-6 | Fuera del alcance de esta fase | Logigrama desde una foto | pendiente |
+| DG-7 | Falta | CMOS: redes de transistores como interruptores | pendiente |
+| DG-8 | Falta | CMOS: retardos RC, consumo y dimensionado | pendiente |
+| DG-9 | Falta | CMOS: síntesis desde expresión y corrección de redes | pendiente |
+| DG-10 | Falta | CMOS: realimentación y oscilador en anillo | pendiente |
+| DG-11 | Validar | Validar CMOS contra el motor | pendiente |
+| DG-12 | Validar | Transcribir el resto de los exámenes de Disseny Digital | pendiente |
+
+#### DG-1 · explain_transition explica otra transición
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** En modo delta a veces devuelve la explicación de una transición posterior de la cadena (10 de 64 en el sumador completo, 3 de 36 en su cronograma).
+- **Evidencia / dónde:** Reproducido con un circuito de dos puertas (bug_g.py).
+- **Estado:** pendiente
+
+#### DG-2 · Lógica secuencial
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
+- **Estado:** pendiente
+
+#### DG-3 · Minimización
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Quine-McCluskey, Karnaugh, SOP/POS, montajes NAND-NAND/NOR-NOR y corrección de tablas a mano.
+- **Evidencia / dónde:** Hoy lo hace el prototipo.
+- **Estado:** pendiente
+
+#### DG-4 · Bases, Ca2, BCD/Gray y aritmética
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Conversiones y operaciones en Ca2 con desbordamiento.
+- **Estado:** pendiente
+
+#### DG-5 · Calculadoras en vivo
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** Paridad, CRC, Hamming, cotas, checksum, GF(2ᵐ), familias lógicas y ADC existen; la pantalla muestra un solo resultado guardado.
+- **Estado:** pendiente
+
+#### DG-6 · Logigrama desde una foto
+
+- **Tipo:** Fuera del alcance de esta fase
+- **Qué hay que hacer:** Visión artificial: módulo aparte (modelo o servicio), medir fiabilidad con fotos reales. El motor ya valida y simula lo reconocido.
+- **Estado:** pendiente
+
+#### DG-7 · CMOS: redes de transistores como interruptores
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Redes serie-paralelo NMOS/PMOS, tabla de verdad, salida flotante (retiene carga) o en cortocircuito, transistor de paso con «1 degradado».
+- **Evidencia / dónde:** Exámenes DD QT24, QT23, QP26, Reav. QP26, QP24.
+- **Estado:** pendiente
+
+#### DG-8 · CMOS: retardos RC, consumo y dimensionado
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** R = R_s·L/W y red equivalente, C de puertas + carga, retardo por camino y peor caso; consumo C·V²·f y peor caso; W_P para igualar t_PHL y t_PLH.
+- **Evidencia / dónde:** QT24 b–c, QT23 c–d, QP26 c–d, QP24 Q3, QT25 a.
+- **Estado:** pendiente
+
+#### DG-9 · CMOS: síntesis desde expresión y corrección de redes
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Red NMOS y PMOS dual desde F, con o sin inversor, NAND-NAND/NOR-NOR, nº de transistores; corregir redes dibujadas a mano.
+- **Evidencia / dónde:** QP24 Q4 (8 transistores).
+- **Estado:** pendiente
+
+#### DG-10 · CMOS: realimentación y oscilador en anillo
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Circuitos con lazo (oscilador en anillo, transistor de paso realimentado): periodo, conflicto de niveles.
+- **Evidencia / dónde:** QT25 b–d, QP25 (no soportados).
+- **Estado:** pendiente
+
+#### DG-11 · Validar CMOS contra el motor
+
+- **Tipo:** Validar
+- **Qué hay que hacer:** Los 18 apartados de examen CMOS se comprobaron con el modelo del prototipo (12 cuadran, 3 no cuadran por datos inconsistentes de QP26, 1 parcial, 2 no soportados). Hay que repetirlo cuando esté en el motor.
+- **Estado:** pendiente
+
+#### DG-12 · Transcribir el resto de los exámenes de Disseny Digital
+
+- **Tipo:** Validar
+- **Qué hay que hacer:** En la Biblioteca solo están por apartados los problemas de transistores (CMOS). Los demás problemas de los 7 exámenes (combinacional con bloques, MOD3/BCD, secuencial, máquinas de estados…) están como PDF y no se han pasado por el motor ni comparado con la solución.
+- **Estado:** pendiente
+
+### Matemáticas
+
+Pantallas del rediseño:
+- Laboratorio de Matemáticas (calculadoras por tema), Desde una gráfica, Ejercicios generados
+
+| Id | Tipo | Punto | Estado |
+|---|---|---|---|
+| MA-1 | Fallo del motor | Gráfica del área de una integral | pendiente |
+| MA-2 | Fallo del motor | La dificultad de los ejercicios no hace nada | pendiente |
+| MA-3 | Fallo del motor | El nivel de detalle no quita pasos | pendiente |
+| MA-4 | Fallo del motor | «pi» como respuesta da error | pendiente |
+| MA-5 | Existe · falta conectarlo | Calcular entradas nuevas en la pantalla | pendiente |
+
+#### MA-1 · Gráfica del área de una integral
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Para ∫₀¹ x² dx dibuja 4 puntos entre x = 0,59 y 0,78: reutiliza los puntos aleatorios de la verificación en vez de recorrer el intervalo. El valor numérico es correcto.
+- **Evidencia / dónde:** src/academic_core/domain/circuits/mathlab/calculators.py:6135-6139 (_grafica_area usa V.sampled_points en vez de recorrer [low, high]).
+- **Estado:** pendiente
+
+#### MA-2 · La dificultad de los ejercicios no hace nada
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Con 30 semillas en cada uno de los 7 temas, fácil, media y difícil dan el mismo enunciado.
+- **Estado:** pendiente
+
+#### MA-3 · El nivel de detalle no quita pasos
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Los 761 pasos de las 131 operaciones están en el nivel «paso»: «Resumen» solo esconde el porqué.
+- **Estado:** pendiente
+
+#### MA-4 · «pi» como respuesta da error
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Escribir pi en un ejercicio lanza un error en vez de corregirse.
+- **Estado:** pendiente
+
+#### MA-5 · Calcular entradas nuevas en la pantalla
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** El prototipo muestra la salida real de un ejemplo por operación; en la app, cada entrada nueva debe ir al motor.
+- **Estado:** pendiente
+
+### Física
+
+Pantallas del rediseño:
+- Laboratorio de Física por dominio, Datos medidos
+
+| Id | Tipo | Punto | Estado |
+|---|---|---|---|
+| FI-1 | Fallo del motor | Menús que apuntan a operaciones inexistentes | pendiente |
+| FI-2 | Falta | Paso a paso de verdad | pendiente |
+| FI-3 | Existe · falta conectarlo | Mostrar las gráficas | pendiente |
+| FI-4 | Fuera del alcance de esta fase | Detectar la operación desde el enunciado | pendiente |
+
+#### FI-1 · Menús que apuntan a operaciones inexistentes
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** 43 de 112 entradas dan UNKNOWN_OPERATION y 129 operaciones (p. ej. ciclo de Carnot, conducción de Fourier) no están en ningún menú.
+- **Estado:** pendiente
+
+#### FI-2 · Paso a paso de verdad
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Cada operación da como mucho 1 paso (194 con 1, 4 con ninguno). Matemáticas tiene una mediana de 5.
+- **Estado:** pendiente
+
+#### FI-3 · Mostrar las gráficas
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** 10 operaciones calculan una gráfica que el laboratorio real nunca enseña.
+- **Estado:** pendiente
+
+#### FI-4 · Detectar la operación desde el enunciado
+
+- **Tipo:** Fuera del alcance de esta fase
+- **Qué hay que hacer:** Reconocer magnitudes y unidades en texto libre y proponer operación: hoy son reglas del prototipo.
+- **Estado:** pendiente
+
+### Circuitos y electrónica
+
+Pantallas del rediseño:
+- Circuito: dibujarlo en el editor (R, C, L, fuentes, diodo, BJT, op-amp, cables, masa, nombres de nodo), subir un archivo SPICE (se dibuja solo), escribir la netlist o el enunciado; 11 circuitos típicos
+- En este punto: pulsar un nodo, un par de nodos o un componente da su tensión, corriente y potencia y ofrece calcular con pasos V, I, P, Thévenin, Norton, superposición, x(t), fasores…
+- Resolver: ¿qué quieres saber? (analisis_posibles) → respuestas con método, pasos, comprobaciones y teoría
+- Simular y medir: punto de trabajo, barrido DC, Bode, transitorio con sondas
+- Transformar: el circuito redibujado por modo (continua, media banda, pequeña señal, transitorio, Thévenin, fasores, Laplace, dos puertos, diodo por tramos), paso a paso con la regla de cada cambio y la pregunta «antes de verlo»
+- Simular y medir: punto de trabajo, barrido DC, Bode, transitorio con sondas, Monte Carlo y paramétrico
+- Dispositivos: punto Q de BJT y MOSFET sobre sus curvas, diodo con recta de carga, bandas de la unión PN; 74 calculadoras de dispositivos
+- Analógico y filtros: diseñador de filtros Butterworth/Chebyshev en etapas Sallen-Key; 43 calculadoras
+- Control: lazo T(s) libre → Routh, márgenes, lugar de las raíces, escalón; pasos de solve_estabilidad
+- Medida e incertidumbre: presupuesto GUM con cualquier modelo; 22 calculadoras de medida y unidades
+- Alta frecuencia: carta de Smith con trayectoria; 17 calculadoras de RF
+- Energía y tecnología: convertidor DC-DC con formas de onda; 30 calculadoras de potencia, magnéticos, EMC y baterías
+- Calculadoras: las 210 del motor, cada una con la salida real de un ejemplo de sus pruebas
+- Sin rediseñar: sesiones del Laboratorio virtual e importaciones (los proyectos están en «Secciones de la app»)
+
+| Id | Tipo | Punto | Estado |
+|---|---|---|---|
+| CI-1 | Validar | Pantallas de la app aún sin rediseñar | pendiente |
+| CI-2 | Fallo del motor | resolver() con un Circuit revienta | pendiente |
+| CI-3 | Falta | Op-amp ideal en la netlist | pendiente |
+| CI-4 | Fallo del motor | «V1 in 0 AC 1» da 1 V de continua | pendiente |
+| CI-5 | Fallo del motor | Continua con un condensador en serie: el circuito «flota» | pendiente |
+| CI-6 | Fallo del motor | P(R) en circuitos no lineales devuelve la corriente | pendiente |
+| CI-7 | Fallo del motor | analisis_posibles propone pedidos que luego fallan | pendiente |
+| CI-8 | Fallo del motor | Amplificador BJT: propone el raíl como salida | pendiente |
+| CI-9 | Fallo del motor | Zin en el nodo de la propia fuente da 0 Ω | pendiente |
+| CI-10 | Fallo del motor | Respuesta con letras en F/H: el símbolo cambia de signo | pendiente |
+| CI-11 | Falta | Diodo sin modelo: se pierde sin decirlo | pendiente |
+| CI-12 | Falta | Resonancia: f1 y f2 aproximadas sin aviso | pendiente |
+| CI-14 | Falta | Dibujo automático al importar una netlist | pendiente |
+| CI-15 | Falta | Subir una foto o captura del circuito | pendiente |
+| CI-16 | Fallo del motor | Transformar · Thévenin: el equivalente queda dibujado en paralelo | pendiente |
+| CI-17 | Fallo del motor | Transformar · dos puertos: se queda con la fuente independiente | pendiente |
+| CI-18 | Falta | Transformar · media banda con transistores | pendiente |
+| CI-19 | Falta | Transformar · fasores sin impedancias ni fasores | pendiente |
+| CI-20 | Fallo del motor | Transformar · los textos usan los nombres internos del importador | pendiente |
+| CI-21 | Fallo del motor | Calculadoras de RF: «» en resultados y pasos | pendiente |
+| CI-22 | Fallo del motor | «1M» significa mega en las calculadoras y mili en una netlist, sin aviso | pendiente |
+| CI-23 | Falta | Calculadoras: dos sin ejemplo ejecutable | pendiente |
+| CI-24 | Existe · falta conectarlo | Pestañas nuevas de electrónica: entrada libre por el motor | pendiente |
+| CI-13 | Falta | Exámenes de circuitos para la Biblioteca | pendiente |
+
+#### CI-1 · Pantallas de la app aún sin rediseñar
+
+- **Tipo:** Validar
+- **Qué hay que hacer:** El prototipo ya tiene Resolver (esquema, netlist o enunciado → qué quieres saber → pasos del motor), Simular y medir (punto de trabajo, barrido DC, Bode, transitorio con sondas) y Calculadoras (las 210). Falta rediseñar y auditar contra el motor: Transformar (los 10–11 modos de dibujo dinámico), Control (bloques, lugar de raíces, Nyquist), sesiones del Laboratorio virtual y su registro, Monte Carlo y peor caso, importar KiCad/LTspice/Falstad, proyectos.
+- **Evidencia / dónde:** docs/labs/CIRCUITS_GUIA_USUARIO.md; src/academic_core/ui/circuits.py, schematic.py, simulation.py, lab_view.py
+- **Estado:** pendiente
+
+#### CI-2 · resolver() con un Circuit revienta
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** El docstring dice que acepta una netlist o un Circuit, pero con un Circuit lanza ValueError («not enough values to unpack (expected 3, got 2)»): _circuito devuelve (c, []) y el llamador espera (c, avisos, renombrados). Es la vía que necesita el editor de esquemas (y los op-amp ideales, que solo se pueden meter por código). Repro: resolver(parse_spice(net)[0], "V(b)").
+- **Evidencia / dónde:** src/academic_core/domain/circuits/circuits/resolutor.py:222-224 (return c, []) frente a :296 (c, avisos, ren = _circuito(circuito))
+- **Estado:** pendiente
+
+#### CI-3 · Op-amp ideal en la netlist
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** No hay forma de escribir un op-amp ideal en texto: una línea «O1 + − o» acaba en LTRA o en «el macromodelo de op-amp no es ideal», y el resolutor no lo ve. Los exámenes de Teoria de Circuits con op-amp (R24-P4 Sallen-Key, F1314-P4, F1920-P5…) solo se resuelven porque el test añade Component("O") a mano. La entrada libre (netlist, enunciado, esquema) lo necesita: sintaxis propia documentada (p. ej. «O1 p n out» con 3 nodos) o subcircuito X con modelo ideal, aceptada también por analisis_posibles.
+- **Evidencia / dónde:** spice.py:811-813 y :867-868; tests/test_circuits_examenes_tc_resueltos.py:135-140 (red(..., opamps)); la maqueta usa E con ganancia 10⁶ como sustituto
+- **Estado:** pendiente
+
+#### CI-4 · «V1 in 0 AC 1» da 1 V de continua
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** En SPICE una fuente con solo AC vale 0 V en continua. El lector pone value = 1 V, así que el punto de trabajo y V, I, P en continua salen mal: «V1 in 0 AC 1 / R1 in out 1k / R2 out 0 1k» da V(in) = 1 V, V(out) = 0,5 V (deberían ser 0); en el amplificador BJT y en el RLC, Q dice V(in) = 1 V. Con «DC 0 AC 1» sale bien.
+- **Evidencia / dónde:** parse_spice: Component.value = 1 con parameters.ac_mag = 1 para «V1 in 0 AC 1»; resolutor.resolver(...,"V(in), V(out)")
+- **Estado:** pendiente
+
+#### CI-5 · Continua con un condensador en serie: el circuito «flota»
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** «V1 in 0 10 / R1 in out 1k / C1 out 0 1u» y V(out), V(in), I(R1), I(V1), P(R1), P(V1) lanzan FloatingCircuitError «fuente y R sin malla común». Al abrir el C, R1 queda colgando: debería llevar 0 A y dar V(out) = 10 V. Lo mismo en «V1 in 0 5 / C1 in a 1u / R1 a 0 1k». Son 6 de las 15 opciones que analisis_posibles propone para el RC.
+- **Evidencia / dónde:** resolutor.py:1044-1065 (_equivalente_continua) → metodo_reduccion.py:304 (_directa)
+- **Estado:** pendiente
+
+#### CI-6 · P(R) en circuitos no lineales devuelve la corriente
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Con diodos o transistores, P(R1) responde con la corriente en amperios: diodo + R da P(R1) = «0.00430711 A» (la potencia es 18,55 mW); en el emisor común P(RB1), P(RB2), P(RC), P(RE) también salen en A. La rama del punto de trabajo trata P igual que I.
+- **Evidencia / dónde:** resolutor.py:400-406 (corr = q["corrientes"] … f"{…:.6g} A")
+- **Estado:** pendiente
+
+#### CI-7 · analisis_posibles propone pedidos que luego fallan
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Ofrece Norton(n,0) en nodos fijados por una fuente de tensión ideal (Rth = 0: «Norton equivalent is not representable…») en 9 de los 11 circuitos del anexo; en el RLC serie propone x(C1) (decimal.Overflow) y x(L1) (InvarianteRota); en el RC y en el RC paso alto, los 6 de CI-5 en cada uno. Debe proponer solo lo que el motor resuelve o responder con el motivo («no existe: Rth = 0»).
+- **Evidencia / dónde:** resolutor.py:1314 (analisis_posibles); resolver(net, pedido) con cada pedido propuesto en los 11 circuitos del anexo: 189 opciones, 26 fallan
+- **Estado:** pendiente
+
+#### CI-8 · Amplificador BJT: propone el raíl como salida
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** En el emisor común (VCC, divisor de base, RC, RE con CE, C de acoplo) dice «salida probable vcc» y propone Av(in,vcc) y Zout(vcc,0), que valen 0. La salida es el colector (c) o el nodo tras el condensador de salida.
+- **Evidencia / dónde:** resolutor.py:1314 (salida probable); analisis_posibles(net_bjt)["salida"] = "vcc"
+- **Estado:** pendiente
+
+#### CI-9 · Zin en el nodo de la propia fuente da 0 Ω
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Zin(in,0)@1kHz en el RLC serie responde 0 ∠ 0° Ω: la fuente ideal queda en paralelo. Para la impedancia de entrada hay que retirar la fuente de señal (en el BJT, Zin(b,0) sí sale bien, 1698 ∠ −3,43° Ω, porque b no es el nodo de la fuente). Valor esperado en el RLC: 1,012 kΩ ∠ −8,69° (cálculo de la maqueta).
+- **Evidencia / dónde:** resolutor.py:1156-1210 (_medidas_ps)
+- **Estado:** pendiente
+
+#### CI-10 · Respuesta con letras en F/H: el símbolo cambia de signo
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Al leer SPICE, F y H se guardan con la ganancia negada (convenio canónico). Con simbolos={"F1": "K"}, el resultado usa K como −β: F1213-P3 da (1−K)·RCs/(…(3−K)…) y la oficial es (1+K)·RCs/(R²C²s² + (3+K)RCs + 1). Con K = 2 numérico coincide. Avisar o conservar el signo del símbolo.
+- **Evidencia / dónde:** tests/test_circuits_examenes_tc_resueltos.py:276-286 (comentario del test); resolver(net, "H(in,x)", {"F1": "K"})
+- **Estado:** pendiente
+
+#### CI-11 · Diodo sin modelo: se pierde sin decirlo
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** «D1 b 0» (sin nombre de modelo) se ignora como línea incompleta; analisis_posibles lo clasifica como red resistiva y resolver falla con «fuente y R sin malla común». Usar un modelo por defecto (Is = 1e-14) o rechazar diciendo que falta el modelo.
+- **Evidencia / dónde:** parse_spice: ignoradas = [("D1 b 0", "línea incompleta")]
+- **Estado:** pendiente
+
+#### CI-12 · Resonancia: f1 y f2 aproximadas sin aviso
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** CI-CALC-resonancia da f1, f2 = f0 ∓ BW/2 (banda estrecha) aunque Q sea bajo. Con R = 10 Ω, L = 1 mH, C = 1 µF (Q = 3,16) da 4237,1 y 5828,7 Hz; las exactas son 4299,7 y 5891,3 Hz (1,5 % de error). La validez lo declara, pero conviene dar las exactas o avisar si Q < 10.
+- **Evidencia / dónde:** calc_ac.py:427 (f1, f2 = f0 - bw / 2, f0 + bw / 2)
+- **Estado:** pendiente
+
+#### CI-14 · Dibujo automático al importar una netlist
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Una netlist SPICE no trae posiciones. Hoy application.schematic.layout coloca cada componente en una rejilla de 5 columnas, sin cables, así que un circuito subido no se lee como esquema. Hace falta una colocación legible (nodos en fila, masa abajo, ramas a masa colgando, el resto en arcos, con cables) que el editor pueda seguir editando; al cambiar solo valores, conservar el dibujo. La maqueta lo hace con esa heurística para redes de 2 terminales; transistores, op-amp y dependientes quedan en vista de nodos.
+- **Evidencia / dónde:** src/academic_core/application/schematic.py:105-123 (layout: rejilla de 5 columnas)
+- **Estado:** pendiente
+
+#### CI-15 · Subir una foto o captura del circuito
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Para trabajar un ejercicio en papel o en PDF, el alumno querrá subir la imagen del esquema y obtener la netlist, para revisarla antes de resolver. No existe en el motor de circuitos (sí se importan SPICE, KiCad, LTspice y Falstad). Debe fallar cerrado: proponer la lectura y pedir confirmación, nunca resolver una lectura sin revisar.
+- **Evidencia / dónde:** application/circuits.py:1156-1183 (importar_spice/kicad/ltspice/falstad); ningún importador de imagen en domain/circuits/circuits
+- **Estado:** pendiente
+
+#### CI-16 · Transformar · Thévenin: el equivalente queda dibujado en paralelo
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** El último estado de dibujo.pasos(c,"thevenin",polo_a,polo_b) pone la fuente y la resistencia entre los mismos dos nodos (V1 b–0 = Vth y R1 b–0 = Rth): una fuente ideal en paralelo con Rth, que no es el equivalente (Rth no hace nada). Debe ser Vth en serie con Rth hasta el puerto (un nodo interno). Los valores Vth y Rth sí son correctos (divisor 4 V y 3,333 kΩ; red con dos fuentes 7,5 V y 1 kΩ, comprobados a mano y con la maqueta). Las potencias que da ese paso (R1 0,0048 W, V1 −0,0048 W) son las del circuito en paralelo, no las del equivalente cargado.
+- **Evidencia / dónde:** dibujo.py a_thevenin (:1051) · repro: pasos(_circuito("V1 a 0 12\nR1 a b 10k\nR2 b 0 5k")[0],"thevenin",polo_a="b",polo_b="0")[-1].circuito
+- **Estado:** pendiente
+
+#### CI-17 · Transformar · dos puertos: se queda con la fuente independiente
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Con el RC paso alto (V1 in 0 AC 1, C1 in out 100n, R1 out 0 10k) y puertos in/0 → out/0 a 1 kHz, la matriz z sale con z11 = z12 = z21 = 0 y z22 = 247,0 − j1552 Ω (R ∥ Z_C): la fuente V1 sigue conectada y cortocircuita la puerta 1. Para un cuadripolo hay que anular las fuentes independientes (o rechazar el caso diciendo por qué). Lo correcto aquí: z11 = R + 1/(jωC), z12 = z21 = z22 = R.
+- **Evidencia / dónde:** dibujo.py a_dos_puertos (:1319) · datos["valores"] del último paso
+- **Estado:** pendiente
+
+#### CI-18 · Transformar · media banda con transistores
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** a_media_banda rechaza cualquier circuito con un BJT («Q1 (Q) pide su incremental: usa el modo pequena_senal»), justo el caso de uso (amplificador en emisor común). Y pequena_senal deja los condensadores de acoplo y desacoplo como están (C1, CE a 1 kHz) en vez de cortocircuitarlos en media banda. Hace falta el circuito de media banda completo: C de acoplo/desacoplo en corto, fuentes DC a tierra AC y el transistor por su incremental, en una sola secuencia de pasos.
+- **Evidencia / dónde:** dibujo.py a_media_banda (:382), a_pequena_senal (:701); circuito «bjt» del anexo
+- **Estado:** pendiente
+
+#### CI-19 · Transformar · fasores sin impedancias ni fasores
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** El modo fasores no hace ninguna sustitución ni anota nada: el resultado solo trae f y el convenio. Para enseñar el circuito fasorial hace falta Z de cada elemento (R, −j/(ωC), +jωL) y el fasor de cada fuente; la maqueta ya los pinta con sus propias reglas, sin el motor.
+- **Evidencia / dónde:** dibujo.py a_fasores (:1112); pasos de rc, rcpa y rlc
+- **Estado:** pendiente
+
+#### CI-20 · Transformar · los textos usan los nombres internos del importador
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Títulos, motivos y preguntas de dibujo.pasos dicen «V9200: fuente DC → tierra AC» o «Q1: BJT → R9101 + G9102» aunque el alumno escribió VCC, RB1…; los elementos nuevos (rπ, gm·vπ, rd, la fuente de la condición inicial) tampoco tienen nombre legible. El importador ya devuelve los renombrados: hay que usarlos en el texto y dar nombre a lo que crea cada sustitución.
+- **Evidencia / dónde:** resolutor._circuito devuelve renombrados; dibujo.pasos no los usa
+- **Estado:** pendiente
+
+#### CI-21 · Calculadoras de RF: «» en resultados y pasos
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** La clase de complejos interna no tiene representación de texto. linea-inversa, doble-stub, onda-plana, amplificador-rf y oscilador-rf devuelven en valor objetos Z (sin str legible) y escriben en sus pasos cosas como «Z_g = ». Hace falta __str__/__format__ (a + jb con unidades) y devolver números en el resultado.
+- **Evidencia / dónde:** src/academic_core/domain/circuits/circuits/_complejos.py:11 (class Z sin __repr__)
+- **Estado:** pendiente
+
+#### CI-22 · «1M» significa mega en las calculadoras y mili en una netlist, sin aviso
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** En calcular("mos-q", r1="1M", …) 1M son 10⁶ Ω; en resolver("V1 a 0 10\nR1 a b 1M\nR2 b 0 1M", "I(R1)") son 10⁻³ Ω (regla SPICE) y responde 5000 A sin avisar. Un alumno que escribe 1M en los dos sitios obtiene dos circuitos distintos. Al menos un aviso cuando un valor en M da un resultado absurdo o cuando la misma entrada se lee distinto según la vía; mejor una sola convención con MEG explícito.
+- **Evidencia / dónde:** resolutor.resolver (lector SPICE) frente a calc_dispositivos.calc_mos_q (lector de magnitudes)
+- **Estado:** pendiente
+
+#### CI-23 · Calculadoras: dos sin ejemplo ejecutable
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** polos-inferiores no se llama en ninguna prueba (no hay un caso con el que enseñar su salida). fiabilidad solo acepta su estructura como tuplas: con listas (lo que llega de una interfaz o de JSON) falla con TypeError «unhashable type: list». Añadir un caso a las pruebas de la primera y aceptar listas en la segunda.
+- **Evidencia / dónde:** resolutor.calcular("fiabilidad", estructura=["serie",["a","b"]], lambdas={"a":100,"b":50}, t="8760")
+- **Estado:** pendiente
+
+#### CI-24 · Pestañas nuevas de electrónica: entrada libre por el motor
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** El prototipo trae Transformar, Dispositivos, Analógico y filtros, Control, Medida e incertidumbre, Alta frecuencia y Energía. Con datos nuevos calcula la maqueta; la app debe llamar al motor: dibujo.pasos (Transformar, cualquier circuito); curvas y punto Q de diodo/BJT/MOS sobre la netlist (calc_bjt_polarizacion, calc_mos_q, solve del diodo) y diagrama_bandas con cualquier dopado y tensión; diseño de filtros por etapas (filtros_aprox, filtros_opamp, diseno_banda) con su Bode; solve_estabilidad con LGR dibujable (hoy da asíntotas, rupturas y cruces, no las ramas); evaluate_gum con cualquier modelo; trayectoria_smith y la adaptación; el convertidor DC-DC con sus formas de onda; sim_mc y sim_parametrico en Simular y medir. Las 210 calculadoras ya se pueden llamar con calcular(); lo que falta es devolver salidas uniformes (números, no objetos) para pintarlas.
+- **Evidencia / dónde:** Contraste de la maqueta con el motor en los ejemplos: bjt-q, bjt-polarizacion, zener, mos-q, orden-filtro, sallen-key, dcdc (todas las salidas coinciden); solve_estabilidad en 4 lazos (diagnóstico, MF y K crítica coinciden); evaluate_gum (u_c, k, U coinciden); trayectoria_smith (Γ en βl = 45° coincide); Transformar: mismas sustituciones que dibujo.pasos en 26 de 31 combinaciones circuito × modo (las 5 restantes: fasores, por CI-19, y Laplace con «AC 1», por CI-4; en media banda con BJT ninguno sustituye nada porque el motor no lo admite, CI-18); rd, rπ, gm, Vth y Rth coinciden donde se comparan. Nada de esto prueba las pestañas con otros datos.
+- **Estado:** pendiente
+
+#### CI-13 · Exámenes de circuitos para la Biblioteca
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Hay 101 grupos de exámenes UPC transcritos y comparados (51 coinciden, 30 discrepancias declaradas, 20 parciales), pero los PDF son material local y no están en el repositorio. Sin ellos no se puede montar «examen con herramientas» como en Señales o Disseny Digital. Además, los que usan op-amp necesitan CI-3 para abrirse desde la netlist.
+- **Evidencia / dónde:** docs/labs/CIRCUITS_UPC_CATALOGO.md; tests/test_circuits_examenes_tc_resueltos.py (cabecera: datos local-only, SHA-256)
+- **Estado:** pendiente
+
+### Aeroespacial (Telecomunicació Espacial)
+
+Pantallas del rediseño:
+- Órbitas: cuerpo y radio, órbita por altitudes, (a, e) o periodo, tiempo, J2, paso a paso
+- Maniobras y lanzamiento: Hohmann, cambio de plano, ecuación del cohete
+- Cobertura y visibilidad: cobertura según elevación, apuntamiento a un GEO, traza en tierra
+- Balance de enlace: subida, bajada y transpondedor transparente, diagrama de niveles, Friis, margen, Rb máx., Ptx mín.
+
+| Id | Tipo | Punto | Estado |
+|---|---|---|---|
+| AE-1 | Fallo del motor | C/N₀ y G/T no restan L_rx | pendiente |
+| AE-2 | Falta | Propagar la órbita en el tiempo | pendiente |
+| AE-3 | Falta | Órbita desde a y e o desde el periodo | pendiente |
+| AE-4 | Falta | Maniobras: Hohmann, cambio de plano y cohete | pendiente |
+| AE-5 | Falta | Perturbación J2 y órbitas especiales | pendiente |
+| AE-6 | Falta | Cobertura, visibilidad y traza en tierra | pendiente |
+| AE-7 | Falta | Otros cuerpos centrales | pendiente |
+| AE-8 | Falta | Convenciones seleccionables | pendiente |
+| AE-9 | Falta | Balance con plato, NF y cascada | pendiente |
+| AE-10 | Falta | Pasos del balance de enlace (traza E0) | pendiente |
+| AE-11 | Existe · falta conectarlo | Servicio de aplicación aeroespacial | pendiente |
+| AE-12 | Existe · falta conectarlo | Unificar los tres balances de enlace | pendiente |
+| AE-13 | Fuera del alcance de esta fase | Lluvia, gases y ruido de cielo según la UIT | pendiente |
+| AE-14 | Validar | Validar con problemas resueltos oficiales | pendiente |
+
+#### AE-1 · C/N₀ y G/T no restan L_rx
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** satcom.link.g_over_t_dbk llama a la G/T de noise.py sin restar lrx_db, aunque el docstring del módulo y de la función dicen G/T = Grx − Lrx − 10log Tsys. received_power_dbw sí resta Lrx, así que C/N₀ ≠ C − N₀ cuando Lrx > 0. Los tests de satcom solo usan lrx_db = 0, por eso no lo detectan. Arreglar y añadir un test con Lrx ≠ 0 (C/N₀ debe bajar dB a dB con Lrx).
+- **Evidencia / dónde:** src/academic_core/domain/circuits/satcom/link.py:217-221. Ejemplo: Ptx 100 W, Gtx 34 dBi, Ltx 1 dB, 12 GHz, 38 000 km, Grx 40 dBi, Tsys 150 K: con Lrx = 0, 3 y 10 dB el motor da C/N₀ = 94,21 dBHz las tres veces, mientras que C − N₀ = 94,21 / 91,21 / 84,21. Pantalla Balance de enlace: con el ejemplo por defecto (Lrx 0,5 dB) G/T, C/N₀ y Eb/N₀ difieren 0,5 dB del motor, y el C/N₀ total del transpondedor 0,29 dB.
+- **Estado:** pendiente
+
+#### AE-2 · Propagar la órbita en el tiempo
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Posición y velocidad en el instante t: M = n·t → E (Kepler, ya existe) → ν → r, v, ángulo de trayectoria; y elementos clásicos ↔ vector de estado (r, v). Pantalla Órbitas: deslizador de tiempo, tabla del instante y curvas de altitud y velocidad en una vuelta.
+- **Evidencia / dónde:** AEROSPACE_LAB.md L1, L2, L12. kepler.py solo tiene las conversiones E↔M↔ν sueltas.
+- **Estado:** pendiente
+
+#### AE-3 · Órbita desde a y e o desde el periodo
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Construir la órbita completa (rp, ra, a, e, b, T, vp, va, ε, h, v_esc) desde cualquiera de las tres entradas: altitudes, (a, e) o T. Rechazar perigeo bajo la superficie y e ∉ [0, 1). Hoy hay funciones sueltas y la composición vive en ui/aerospace.py (OrbitPanel.solve/solve_ellipse).
+- **Evidencia / dónde:** AEROSPACE_LAB.md H3, L28.
+- **Estado:** pendiente
+
+#### AE-4 · Maniobras: Hohmann, cambio de plano y cohete
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Δv₁, Δv₂, Δv total y duración de Hohmann entre dos circulares; cambio de plano combinado en el apogeo (ley del coseno) y comparación con girar en la órbita baja; ecuación de Tsiolkovsky en los dos sentidos (Δv ↔ masa de propulsante). Pantalla Maniobras y lanzamiento.
+- **Evidencia / dónde:** AEROSPACE_LAB.md L3, L10.
+- **Estado:** pendiente
+
+#### AE-5 · Perturbación J2 y órbitas especiales
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** dΩ/dt y dω/dt seculares por J2, comprobación de sol-síncrona (y la inclinación necesaria, o que es imposible con ese semieje) e inclinación crítica 63,4°. Pantalla Órbitas, tarjeta «Perturbación J2».
+- **Evidencia / dónde:** AEROSPACE_LAB.md L4, L9.
+- **Estado:** pendiente
+
+#### AE-6 · Cobertura, visibilidad y traza en tierra
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Ángulo nadir, ángulo central, radio y superficie de cobertura y distancia oblicua según la elevación mínima; apuntamiento a un GEO desde una estación (elevación, acimut, distancia, retardo); traza en tierra con la rotación terrestre y los tramos visibles desde la estación. Después: ventanas de paso y Doppler. Pantalla Cobertura y visibilidad.
+- **Evidencia / dónde:** AEROSPACE_LAB.md L5, L6, L7, L26.
+- **Estado:** pendiente
+
+#### AE-7 · Otros cuerpos centrales
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Presets de Luna y Marte (R, μ, día, J2) con su procedencia, como el de la Tierra. La pantalla Órbitas ya los ofrece.
+- **Evidencia / dónde:** AEROSPACE_LAB.md L11; bodies.py solo tiene EARTH.
+- **Estado:** pendiente
+
+#### AE-8 · Convenciones seleccionables
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Radio terrestre medio (6 371 km, el del motor) o ecuatorial (6 378,137 km) y día sidéreo, declarados en el resultado. Con el radio medio la altitud GEO sale 35 793 km y no 35 786 km.
+- **Evidencia / dónde:** AEROSPACE_LAB.md H1, H2.
+- **Estado:** pendiente
+
+#### AE-9 · Balance con plato, NF y cascada
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** El balance debe aceptar antena por ganancia o por (D, η) en tx y rx (ya existe en Antenna), la cascada de Friis con T o con NF por etapa (hoy solo T; NF→T = 290·(F−1)), la Rb máxima, la Ptx mínima para un margen y el C/N₀ de extremo a extremo de un transpondedor transparente. Casi todo existe en satcom; falta exponerlo junto y aceptar NF.
+- **Evidencia / dónde:** satcom/noise.py friis_temperature (solo T); synthesis.py (max_rb_bps, min_ptx_w, bent_pipe_cn0_dbhz).
+- **Estado:** pendiente
+
+#### AE-10 · Pasos del balance de enlace (traza E0)
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** explain_satcom con los pasos que muestra la pantalla: PIRE, pérdida en espacio libre con λ, G/T, C/N₀, Eb/N₀ y margen, cada uno con la fórmula y los números, y una comprobación independiente (p. ej. C − N₀ = C/N₀).
+- **Evidencia / dónde:** AEROSPACE_LAB.md L13; solo existe la traza de órbitas (domain/execution/orbital.py).
+- **Estado:** pendiente
+
+#### AE-11 · Servicio de aplicación aeroespacial
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** La UI no debe calcular: crear un servicio (como los de los otros laboratorios) que reciba la entrada de cada pantalla y devuelva el resultado del motor con sus pasos. Hoy AcademicApp no expone nada de orbital ni de satcom y satcom no tiene ningún consumidor fuera de sus tests.
+- **Evidencia / dónde:** AEROSPACE_LAB.md §2.5, L28.
+- **Estado:** pendiente
+
+#### AE-12 · Unificar los tres balances de enlace
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** Hay tres implementaciones de balance o cascada de ruido: satcom (Decimal), signals/trs_noise_link.py (float: compute_friis_cascade, compute_link_budget, compute_free_space_path_loss) y circuits/rf_sistemas.calc_ruido_rf (etapas con NF). Decidir cuál es la canónica y que las otras la reutilicen, comprobando que dan lo mismo.
+- **Evidencia / dónde:** src/academic_core/domain/circuits/signals/trs_noise_link.py:73-172; src/academic_core/domain/circuits/circuits/rf_sistemas.py:274.
+- **Estado:** pendiente
+
+#### AE-13 · Lluvia, gases y ruido de cielo según la UIT
+
+- **Tipo:** Fuera del alcance de esta fase
+- **Qué hay que hacer:** Hoy la lluvia y los gases se escriben a mano en dB. Calcularlos (P.838/P.618/P.676) y la temperatura de cielo con lluvia es de la siguiente fase; la pantalla no los necesita para funcionar.
+- **Evidencia / dónde:** AEROSPACE_LAB.md L14-L17.
+- **Estado:** pendiente
+
+#### AE-14 · Validar con problemas resueltos oficiales
+
+- **Tipo:** Validar
+- **Qué hay que hacer:** No hay exámenes de Telecomunicació Espacial en el repositorio ni en OneDrive (AEROSPACE_LAB.md §0.2). Para cumplir la regla 11 hacen falta problemas con solución oficial (exámenes de la asignatura o ejemplos resueltos de Maral-Bousquet / Pratt): pedirlos y pasarlos por el motor.
+- **Evidencia / dónde:** AGENTS.md regla 11.
+- **Estado:** pendiente
+
+### Secciones de la app (no son laboratorios)
+
+Pantallas del rediseño:
+- Buscar (Ctrl+K): paleta para buscar o ir a cualquier parte, con recientes, acciones y teclado
+- Proyectos: lista por estado, ficha con hitos, notas y enlaces, circuitos con historial y comparación de versiones, adjuntos por clase con sha256, proyecto nuevo
+- Informes y exportación: informe de práctica (PDF, HTML, Markdown, LaTeX) con la salida real del motor y secciones opcionales; paso a paso por modo (SVG, PDF, GIF, MP4) con la duración de cada paso; netlist de ngspice y lista de materiales
+- Proyectos (personalizar): pestañas Tareas (tablero por hacer, en curso, hecho), Checklist de entrega, Archivos (banco con subida, miniaturas, vista previa, etiquetas, portada, usar en el informe) y Personalizar (datos, miembros, icono, color, portada, pestañas visibles)
+- Informes: «Lo que piden» (subir el PDF del enunciado, lista de apartados con su estado, montar el informe desde el enunciado, numerar como el enunciado, páginas máximas y nombre del fichero) y «Personalizar diseño» (fuente, colores, márgenes, cabecera, pie, portada, índice, tablas, leyendas, código; guardar, exportar e importar diseños; diseño en blanco)
+- Informes con diseño: elegir entre 4 diseños sacados de informes reales del alumno (Lliurament, Memòria, Estudi previ, Pràctica CEM), idioma, portada, índice paginado, secciones propias con figuras y código, vista previa A4 paginada, imprimir a PDF y descargar HTML
+- Ajustes: apariencia, perfil, informes, proyectos, repaso, búsqueda, atajos, datos, componentes y acerca de
+- Practicar › Cuaderno de errores: fallos con tu respuesta, la correcta y su fuente, el paso donde te separaste, el motivo del corrector y la opción de rehacer con comprobación de unidades y tolerancia
+
+| Id | Tipo | Punto | Estado |
+|---|---|---|---|
+| NX-1 | Existe · falta conectarlo | Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra | pendiente |
+| NX-2 | Falta | Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos | pendiente |
+| NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | pendiente |
+| NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | pendiente |
+| NX-5 | Falta | Cuaderno de errores: juntar los fallos corregidos de toda la app | pendiente |
+| NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | pendiente |
+| NX-7 | Falta | Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas | pendiente |
+| NX-8 | Falta | Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas | pendiente |
+| NX-9 | Falta | Banco de archivos del proyecto con vista previa y etiquetas | pendiente |
+| NX-10 | Falta | Ajustes nuevos: perfil, informes, proyectos, repaso, búsqueda; densidad y animaciones | pendiente |
+| NX-11 | Falta | Leer el enunciado de la práctica y comprobar el informe contra lo que piden | pendiente |
+| NX-12 | Falta | Sacar del enunciado lo que hace falta para preparar la sesión y el informe | pendiente |
+
+#### NX-1 · Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** La paleta de la maqueta encuentra secciones de todos los laboratorios, asignaturas, exámenes de la Biblioteca, proyectos y sus circuitos, el cuaderno de errores, los 11 circuitos típicos, las 210 calculadoras y acciones. UnifiedSearchService.search solo busca asignaturas, profesores, tareas, hitos, notas, enlaces y documentos (texto completo). La etiqueta «proyecto» existe en KIND_LABEL, pero ningún proyecto entra en los resultados; «entrega» tampoco. El «Ir a» sale de la tabla de rutas (20 rutas): no llega a las subpestañas de los laboratorios. Hace falta un indexador por fuente en la capa de aplicación (proyectos, circuitos, calculadoras por id y título, apartados de examen, errores), rutas de las subpestañas y la lista de comandos (§6.6). Debe seguir siendo un solo buscador, sin acentos ni mayúsculas, y con un mínimo de 2 caracteres.
+- **Evidencia / dónde:** application/search.py:91 (UnifiedSearchService.search) · ui/search.py KIND_LABEL · ui/routes.py:34-53
+- **Estado:** pendiente
+
+#### NX-2 · Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Hay dos «proyectos». (1) Project de la asignatura (entities.py:343): título, hitos, enlaces, estado (planned, active, submitted, graded, cancelled, archived), peso y nota. (2) El proyecto de Circuitos: circuitos con historial de versiones (comparar, comparar_dos, hacer actual) y adjuntos inmutables con sha256 (cuaderno, ejercicio, informe, banco_medida). No hay pantalla que liste los proyectos ni nada que una los dos. Hace falta un servicio que devuelva, por proyecto: asignatura, estado, hitos y progreso, circuitos con la última versión y el número de versiones, adjuntos por clase y actividad reciente. «Guardar en el proyecto» debe existir en todos los laboratorios, no solo en Circuitos, y la comparación de versiones tiene que estar en el servicio, no solo en el diálogo.
+- **Evidencia / dónde:** domain/entities.py:343 (Project) · domain/circuits/circuits/proyecto_items.py (CLASES, valida) · ui/versions.py · ui/circuits_archivos.py (Exportar/Importar proyecto, Adjuntos)
+- **Estado:** pendiente
+
+#### NX-3 · Informe de práctica: textos ilegibles en Netlist y Pasos de transformación
+
+- **Tipo:** Fallo del motor
+- **Qué hay que hacer:** Salida real de salidas.informe_practica + render_informe con los circuitos de la maqueta. (a) La sección Netlist es el formato interno, con una línea «*@ V1 {"m":{},"p":{"ac_mag":{"$q":[…]}}}» que un lector no entiende; mejor el netlist de genera_spice_informe o quitar las líneas *@. (b) El último paso dice solo «datos del modo» (Laplace, pequeña señal) o «estado final verificado por el motor» (Thévenin), sin contenido. (c) En diodo por tramos sale la representación de Python: «sin estado supuesto: ['D1'] (ON, OFF o Vγ)». (d) En pequeña señal gm sale con unos 50 dígitos: «gm = 0.046928343518104693903161497367249801521447272244308 S». (e) Componentes, Netlist y Pasos usan los nombres internos R9200, V9200, G9102… (misma causa que CI-20). (f) En Laplace, la fuente «AC 1» se describe como «fuente DC → V1/s» (relacionado con CI-4).
+- **Evidencia / dónde:** repro: c = resolutor._circuito(net)[0] · doc = salidas.informe_practica(c, pasos=[p.descripcion for p in dibujo.pasos(c, modo)[1:]]) · salidas.render_informe(doc, "md"), con las netlists rcpa (laplace_simbolico), bjt (pequena_senal), diodo (diodo_tramos) y wheat (thevenin, polo_a=b, polo_b=c) del anexo
+- **Estado:** pendiente
+
+#### NX-4 · Informe en LaTeX: ¿compila con ∠, ₀ y ⁻?
+
+- **Tipo:** Validar
+- **Qué hay que hacer:** El motor escribe «∠» en los resultados de fasores y «V₀/s» o «v(0⁻)» en los pasos de Laplace. El preámbulo del .tex declara ✔, ≈, Ω, µ… pero no U+2220 (∠), U+2080 (₀) ni U+207B (⁻). Con inputenc, pdflatex aborta con los caracteres que no conoce. No está comprobado: pdflatex no estaba instalado en el entorno donde se vio. El test actual solo compila los símbolos de _UNICODE_LATEX. Añadir un test que compile el informe de un circuito con resultado fasorial y pasos de Laplace y, si falla, declarar los símbolos que falten.
+- **Evidencia / dónde:** tests/test_circuits_ci15_informe_ui.py:763 (solo símbolos declarados) · salidas._UNICODE_LATEX · informe del circuito rcpa con V(out)@1kHz y modo laplace_simbolico
+- **Estado:** pendiente
+
+#### NX-5 · Cuaderno de errores: juntar los fallos corregidos de toda la app
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Ya existe: el corrector (F9) da por apartado un motivo (value_mismatch, unit_mismatch, selected_mismatch, symbolic_mismatch, simulation_mismatch…), y los ejercicios de Circuitos guardan errores y pasos_fallados. Falta: (1) un servicio que junte los fallos de Practicar (intentos F9), de los ejercicios de Circuitos y de los exámenes con herramientas de la Biblioteca (hoy esos intentos no se registran), con el enunciado, tu respuesta, la respuesta correcta y de dónde sale (solución oficial, clave del banco o motor); (2) un tipo de error más fino que el motivo (signo, unidades, contar ±1, falta un término, modelo simplificado), solo si se puede deducir de forma comprobable y, si no, sin clasificar; (3) el paso donde el alumno se separó: hoy solo lo tiene Circuitos; (4) la programación del repaso (en la maqueta: superado con 2 aciertos seguidos, que deberían ser en días distintos); (5) al rehacer, comprobar con el mismo corrector (tolerancia y unidades de F9), no con un lector aparte.
+- **Evidencia / dónde:** application/correction.py:73 (AttemptEvidence) · domain/correction.py (motivos) · infrastructure/circuit_exercises.py:55 (errores, pasos_fallados) · application/practice.py:58 (Attempt)
+- **Estado:** pendiente
+
+#### NX-6 · Informes y exportación fuera de Circuitos; medidas y simulación en el informe
+
+- **Tipo:** Existe · falta conectarlo
+- **Qué hay que hacer:** El informe de práctica (informe_practica), el paso a paso exportado (SVG, PDF, GIF, MP4) y el netlist con la lista de materiales solo existen para Circuitos. Señales, Lógica digital y Aeroespacial no tienen informe ni exportación de pasos. Además, en «Comparación teoría–simulación–medida» las columnas se pasan a mano: la de simulación debería salir de la última ejecución de Simular y medir, y la de medida de las sesiones del banco f8n-lab/1 adjuntas al proyecto.
+- **Evidencia / dónde:** domain/circuits/circuits/salidas.py:166 (informe_practica: medidas = cuádruplas) · ui/exporta_pasos.py · ui/informe_pdf.py
+- **Estado:** pendiente
+
+#### NX-7 · Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** render_informe solo da un formato fijo (md, html, latex) y el PDF sale de QPdfWriter con un único estilo. Falta un modelo de plantilla de informe con: portada (título, subtítulo, autores, grupo, fecha, versión, recuadro de estado), índice con número de página real, cabecera y pie con número de página, numeración de apartados y subapartados, leyendas «Figura n» / «Taula n» / «Fig. n.» / «Tabla n.» arriba o abajo, estilo de tablas (tres rayas o con bordes), código con colores (VHDL, Python) y títulos en catalán o castellano. Cuatro diseños de referencia sacados de informes reales del alumno: Lliurament (Sistemes de Mesura, serif), Memòria y Estudi previ (Disseny Digital, sans), Pràctica (CEM). El informe del motor entra como una sección más, con secciones propias del alumno (texto, figuras y código del banco de archivos), Evidencias, Cuestiones abiertas (de las tareas) y Bibliografía. El texto del motor sale siempre en castellano aunque la plantilla esté en catalán.
+- **Evidencia / dónde:** domain/circuits/circuits/salidas.py (informe_practica, render_informe) · ui/informe_pdf.py (QPdfWriter A4). Maqueta: nx_tpl.js. Propuesta de esquema, exportable desde la maqueta como JSON {formato:"academiccore/diseno-informe",version:1,nombre,idioma,valores}: font, size, lh, just, hcol, h2col, h1, h2, num (1. / 1 / none), hrule, mt/ms/mb (márgenes en px a 96 ppp), hdr, hdrAlign, hdrRule, foot ({n}, {pag}, {tot}, {title}), footAlign, coverCounts, cover (lliurament, centrado, subtitulo, cem, izquierda), tocRule, tocDots, table (booktabs, grid, gridgray, soft), tabPos, tabLbl, tabSt, figPos, figLbl, figSt, code, codeCol. Al importar, cada valor de tipo distinto vuelve al valor por defecto. Comprobado en la maqueta (Chromium, impresión a PDF): 6 combinaciones de diseño, 198 comprobaciones con pdfinfo y pdftotext (número de páginas igual a la vista previa, A4 de 595×842 pt, cada entrada del índice en la página que dice, el pie de cada página), 0 fallos; con el índice desplazado una página a propósito, la prueba da 150 fallos. Solo cubre ese informe de ejemplo y Chromium: no cubre QPdfWriter, otras fuentes ni tablas o figuras que no quepan en una página (hoy se cortan)
+- **Estado:** pendiente
+
+#### NX-8 · Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** El Project del dominio solo tiene título, descripción, hitos (lista de textos), enlaces, estado, peso, nota y notas. Falta: tareas con estado (por hacer, en curso, hecho), prioridad, fecha y responsable; checklist de entrega con plantilla editable en Ajustes; miembros del grupo (autores del informe); icono, color e imagen de portada; qué pestañas se ven; archivar o borrar desde la ficha. Hay que ampliar la entidad, su almacenamiento y su exportación, sin romper los proyectos guardados.
+- **Evidencia / dónde:** domain/entities.py:343 (Project: milestones, links, status, weight, score, notes)
+- **Estado:** pendiente
+
+#### NX-9 · Banco de archivos del proyecto con vista previa y etiquetas
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Los adjuntos de proyecto (proyecto_items) solo admiten cuatro clases validadas (cuaderno, ejercicio, informe, banco_medida). Falta un banco de archivos libre: imágenes y capturas del osciloscopio, PDF, código (VHDL, Python, MATLAB), CSV; con miniatura, vista previa de imagen y de texto con colores, descripción que sirve de leyenda, etiquetas, filtro y búsqueda, límite de tamaño y tipos admitidos (Ajustes), y «usar en el informe» como figura o listado. Debe guardar el contenido con su sha256 como los demás adjuntos, no ejecutar nada, y decidir qué pasa con las figuras del informe al borrar un archivo.
+- **Evidencia / dónde:** proyecto_items (CLASES cuaderno, ejercicio, informe, banco_medida, con sha256)
+- **Estado:** pendiente
+
+#### NX-10 · Ajustes nuevos: perfil, informes, proyectos, repaso, búsqueda; densidad y animaciones
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** La app tiene Apariencia (tema del sistema, claro u oscuro; alto contraste; colores de series estándar o aptos para daltonismo), Datos, Acerca de y Diagnóstico. Faltan: perfil del alumno (nombre, escuela, grado, curso, grupo, compañeros) para portadas y autores; diseño e idioma por defecto del informe, portada, índice y fecha; checklist de entrega por defecto, tamaño máximo y tipos del banco de archivos, tablero o lista de tareas; regla de repaso del cuaderno de errores (aciertos para superar, días entre repasos); recientes de la búsqueda; densidad compacta y desactivar animaciones; exportar los ajustes. Guardarlos con QSettings como el tema.
+- **Evidencia / dónde:** ui/main_window.py:225-310 (paneles de Ajustes) y :421 (QSettings, APPEARANCE_KEY)
+- **Estado:** pendiente
+
+#### NX-11 · Leer el enunciado de la práctica y comprobar el informe contra lo que piden
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Leer el PDF del enunciado ya se puede: PDFEngine.extract_pages saca el texto con pypdf. Falta sacar de ese texto lo que piden: los apartados numerados (1, 1.1, a), Apartat/Apartado X) con el tipo de cada uno (figura, tabla, código, simulación, medida, cálculo, pregunta) y las condiciones de entrega (formato, nombre del fichero, páginas máximas, fecha límite, dónde se entrega y qué hay que adjuntar). Después, montar el informe con una sección por apartado (sin borrar lo que ya hay), numerar como el enunciado, pasar las condiciones a la checklist y marcar cada punto como cubierto, a medias o vacío. También avisar si el informe pasa de las páginas máximas y proponer el nombre del fichero. En la maqueta es una heurística con expresiones regulares (nx_req.js). Pruebas de la maqueta: (1) 2 enunciados inventados (catalán con 1/1.1/a); castellano con «Apartado A» y a)/b)), 14 y 6 puntos, correctos. (2) 3 enunciados reales de CEM (Práctica 1 LDR y zumbador, Práctica 2 PTC1000 y modelos térmicos, Práctica 3 condensadores; 13, 15 y 13 páginas). Con la primera versión de la heurística se encontraron 0 de sus 52 preguntas: usan etiquetas C1), P2.1), A1) agrupadas por «Estudio previo», «Parte I (45 min)», «Montaje práctico…:» o «(sesión 1: 2 horas)», y la teoría numerada 1.1/1.2 se tomaba por apartados. Se añadió un modo etiquetas (se activa con 3 o más etiquetas así). Comparado con una lista hecha a mano (real/gt.json, en el scratchpad, no en el repo porque los PDF son del usuario): 52/52 preguntas, 14/14 bloques con sus preguntas exactas, 18/18 etiquetas de bloque (antes de la sesión, minutos, sesión N, opcional), tabla 9/9, figura 11/11, foto o vídeo 2/2, simulación 17/17, «se puede hacer en casa» 1/1, referencias entre preguntas 4/4; 3 falsos positivos conocidos y contados aparte (P3-P2 simulación: dice «compare con las simulaciones»; P2-P2.6 tabla: el párrafo que sigue es la introducción de P2.7; P2-P1.1 figura: «representación gráfica» es un ajuste del simulador); igual con el texto de pdftotext y con el de pdf.js. Límites: la heurística se ajustó mirando estos mismos 3 enunciados, así que son números de ajuste, no de validación; la lista a mano la hizo el agente y tuvo 2 errores suyos corregidos al releer el PDF (A2 sí pide «grafique»; P1.4 pide tabla y curva más abajo de su primer párrafo); solo hay enunciados de una asignatura y un profesor. Para validarla de verdad hacen falta enunciados nuevos que no se hayan mirado al ajustar, de varias asignaturas y en catalán. En estos 3 enunciados no hay condiciones de entrega (páginas, nombre, fecha) y el lector no inventa ninguna, pero eso no está probado con enunciados que sí las tengan. Debe fallar con aviso, no en silencio, cuando no encuentra apartados.
+- **Evidencia / dónde:** pdf/engine.py (extract_pages, pypdf) · maqueta: nx_req.js (nxReqParse, nxReqLab, nxReqKinds2, nxReqState, nxReqBuild) · pruebas: rq_eval.js, tp_real.js, tp_real_flow.js
+- **Estado:** pendiente
+
+#### NX-12 · Sacar del enunciado lo que hace falta para preparar la sesión y el informe
+
+- **Tipo:** Falta
+- **Qué hay que hacer:** Hecho solo en la maqueta (modo etiquetas, enunciados de CEM); en la app no existe nada de esto. Qué hace la maqueta y cómo se ha comprobado (lista a mano real/gt.json, texto sacado con el pdf.js de la maqueta): (a) Tablas a rellenar: lee columnas y primera columna de la tabla del enunciado y crea en el informe una tabla editable con su leyenda; descarga de todas las tablas en un CSV (hoja de medidas). 9 tablas en los 3 enunciados: 6 exactas; 3 no (P1-C7: la columna λ sale sin nombre porque el símbolo no se extrae del PDF; P3-P3 y P3-P5: cabecera en dos líneas con nombres partidos, columnas 0/10, filas 5/9, se marcan «a medias, revísalas»). Columnas 37 bien, 3 de más, 21 no vistas; filas 43 bien, 8 no vistas. (b) Gráficas: hueco de figura con la leyenda sacada del enunciado (magnitud, en función de qué, ejes logarítmicos, ajuste exponencial); en el PDF sale un recuadro rojo «Falta gráfica» hasta que se elige la imagen. Ejes, escala y ajuste 21 bien y 2 no (λ y Δ no se extraen del PDF). (c) Fotos y vídeos (P1-C12, C14): hueco en el banco de archivos, hueco en el informe y tarea el día de la sesión; la pregunta no cuenta como hecha hasta que hay imagen. (d) Estudio previo con fecha: al poner la fecha de cada sesión se crea la tarea el día antes (el bloque sin número de sesión toma la del siguiente bloque) y sale en el Calendario de la maqueta; el Calendario de la maqueta solo enseña la semana 7-13 dic 2026. (e) Plan de la sesión: tabla de bloques con preguntas, minutos y parte opcional, con el total de minutos en el laboratorio. (f) Material: lista fija de equipos y programas más «datasheet del …» y el modelo del disipador, con casillas y enlace de búsqueda del datasheet: 21/21 sin falsos positivos, pero la lista fija solo conoce lo que sale en estos enunciados. (g) Avisos y notas: frases con MUY IMPORTANTE, nota importante, riesgo de, quemar, no desconecte, devolver: 9/9 sin falsos positivos. (h) Referencias entre preguntas: «usa el resultado de C8» en el editor lleva a esa sección; no se copia el valor. (i) Ecuaciones: ec. (N) citadas por pregunta 3/3; página donde se define cada ecuación (se abre el PDF en esa página): coincide con pdftotext y pdf.js, pero no se ha contrastado a mano página por página. Enlaces del enunciado: 6/6. Límites comunes: heurística ajustada mirando estos mismos 3 enunciados, de una sola asignatura y en castellano; son números de ajuste, no de validación. Para la app: el texto sale de PDFEngine.extract_pages (pypdf), que puede ordenar las líneas de otra forma que pdf.js, así que todo esto hay que volver a medir allí.
+- **Evidencia / dónde:** maqueta: nx_req.js (nxReqTable, nxReqPlot, nxReqMaterial, nxReqWarn, nxReqUrls, nxReqEqs, nxReqParts, nxReqTasks, nxReqCSV), nx_tpl.js (nxReqPrep, nxTblEd) · pruebas: rq_eval.js (SRC=.pdfjs.txt), tp_real2.js
+- **Estado:** pendiente
+
+## Anexo · Circuitos usados en CI-2 a CI-20
+
+Netlists con las que se han reproducido los puntos de Circuitos, llamando a la API pública `academic_core.domain.circuits.circuits.resolutor` (`analisis_posibles`, `resolver`, `resolver_enunciado`, `calcular`) con `PYTHONPATH=src`. Cada pedido se resolvió por separado.
+
+**divisor** (red resistiva lineal; 12 pedidos propuestos, 1 fallan)
+
+```
+V1 a 0 12
+R1 a b 10k
+R2 b 0 5k
+```
+
+**puente** (red resistiva lineal; 24 pedidos propuestos, 1 fallan)
+
+```
+V1 a 0 12
+R1 a b 2k
+R2 b 0 4k
+R3 b c 1k
+I1 0 c 2m
+R4 c 0 3k
+```
+
+**wheat** (red resistiva lineal; 21 pedidos propuestos, 1 fallan)
+
+```
+V1 a 0 10
+R1 a b 1k
+R2 b 0 2k
+R3 a c 1.5k
+R4 c 0 2.5k
+R5 b c 500
+```
+
+**rc** (circuito con condensadores o bobinas (transitorio o régimen permanente); 15 pedidos propuestos, 7 fallan)
+
+```
+V1 in 0 10
+R1 in out 1k
+C1 out 0 1u
+```
+
+**rl** (circuito con condensadores o bobinas (transitorio o régimen permanente); 15 pedidos propuestos, 2 fallan)
+
+```
+V1 in 0 10
+R1 in out 100
+L1 out 0 10m
+```
+
+**rcpa** (circuito en alterna / filtro; 20 pedidos propuestos, 7 fallan)
+
+```
+V1 in 0 AC 1
+C1 in out 100n
+R1 out 0 10k
+```
+
+**rlc** (circuito en alterna / filtro; 25 pedidos propuestos, 3 fallan)
+
+```
+V1 in 0 AC 1
+C1 in a 1u
+L1 a out 1m
+R1 out 0 1k
+```
+
+**diodo** (circuito con diodos; 6 pedidos propuestos, 0 fallan)
+
+```
+V1 a 0 5
+R1 a b 1k
+D1 b 0 DMOD
+.model DMOD D(Is=1e-14)
+```
+
+**bjt** (amplificador (BJT); 21 pedidos propuestos, 0 fallan)
+
+```
+VCC vcc 0 12
+RB1 vcc b 47k
+RB2 b 0 10k
+RC vcc c 2.2k
+RE e 0 1k
+Q1 c b e QN
+.model QN NPN(Bf=100)
+Vin in 0 AC 1
+C1 in b 10u
+CE e 0 100u
+```
+
+**opamp** (red resistiva lineal; 15 pedidos propuestos, 2 fallan)
+
+```
+V1 in 0 1
+R1 in n 1k
+R2 n out 10k
+E1 out 0 0 n 1e6
+```
+
+**noinv** (red resistiva lineal; 15 pedidos propuestos, 2 fallan)
+
+```
+V1 in 0 1
+R1 n 0 1k
+R2 n out 9k
+E1 out 0 in n 1e6
+```
+
+## Anexo · Reproducción de DG-1
+
+Script usado para reproducir DG-1 (ejecutar con `PYTHONPATH=src`):
+
+```python
+from academic_core.application.digital_service import DigitalAnalysisService, AnalyzerRequest
+from academic_core.application.digital_design import DigitalDesign
+from academic_core.application import explain_service as ES
+S=DigitalAnalysisService();E=ES.ExplainService(None,S)
+D=DigitalDesign('fa')
+for n,k in [('A','INPUT'),('B','INPUT'),('Cin','INPUT'),('P','XOR'),('G','AND'),('S','XOR'),('T','AND'),('Cout','OR')]:
+    e=D.add_input() if k=='INPUT' else D.add_gate(k);D.rename(e,n)
+for s,d,p in [('A','P',0),('B','P',1),('P','S',0),('Cin','S',1),('A','G',0),('B','G',1),('P','T',0),('Cin','T',1),('G','Cout',0),('T','Cout',1)]:D.connect(s,d,p)
+k=S.register_design(D);r=AnalyzerRequest(k,tuple(c.channel_id for c in S.channels(k)),'0','5')
+for ch in ['G','Cout']:
+    t=E.explain_transition(r,ch,0);print(ch,t.time,t.previous,'->',t.new,'| driver',t.driver,'| cause',t.cause,'| events',t.event_ids);print('   ',t.why)
+# minimal: two gates fed by same input
+D2=DigitalDesign('m');a=D2.add_input();g1=D2.add_gate('AND');g2=D2.add_gate('OR');b=D2.add_input()
+D2.connect(a,g1,0);D2.connect(b,g1,1);D2.connect(g1,g2,0);D2.connect(a,g2,1)
+k2=S.register_design(D2);r2=AnalyzerRequest(k2,tuple(c.channel_id for c in S.channels(k2)),'0','5')
+v=S.capture(r2)
+for c in v.channels:
+  for i,tr in enumerate(c.transitions[:2]):
+    t=E.explain_transition(r2,c.channel_id,i);print('MIN',c.channel_id,i,tr.time,t.driver,'|',t.cause)
+```
