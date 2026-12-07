@@ -1,0 +1,275 @@
+# SPDX-License-Identifier: MIT
+"""AE tierra–satélite (``ground``): Sol, sitio, huella, ángulos de observación, Doppler,
+ventanas de visibilidad, cobertura y eclipses.
+
+Evidencia:
+* **Publicada** (regla 11, fuente secundaria): Meeus, *Astronomical Algorithms*, 2.ª ed.,
+  ejemplo 25.a (24.a en la 1.ª): Sol aparente el 1992-10-13.0 TD. Cifras tal como las
+  transcribe la documentación del paquete R ``oce`` (CRAN, ``sunDeclinationRightAscension``):
+  δ = −7,78507°, α = −161,61919°. No se ha consultado el libro.
+* **Oráculos independientes** (float, escritos aquí): ángulos de observación por una matriz
+  ENU, cobertura y sombra por barrido numérico, ventanas por una órbita circular analítica,
+  ida y vuelta geodésica, diferencias finitas para ρ̇.
+"""
+
+from __future__ import annotations
+
+import decimal
+import math
+from decimal import Decimal as D
+
+import pytest
+
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.orbital import ground as G
+from academic_core.domain.circuits.orbital import orbit_state as OS
+from academic_core.domain.circuits.orbital import problems as P
+
+A_WGS, F_WGS = D("6378137"), D(1) / D("298.257223563")
+MU = D("3.986004418E14")
+
+
+@pytest.fixture(autouse=True)
+def _fifty_digits():
+    with decimal.localcontext() as ctx:
+        ctx.prec = 50
+        yield
+
+
+def rad(x):
+    return D(repr(math.radians(x)))
+
+
+# -- Sol: caso publicado ------------------------------------------------------------------------
+
+MEEUS_JDE = "2448908.5"  # 1992 octubre 13,0 TD
+
+
+def test_official_meeus_25a_declination():
+    res = P.posicion_sol(jde=MEEUS_JDE)
+    assert (res.declination_deg - D("-7.78507")).copy_abs() <= D("0.00001")
+
+
+@pytest.mark.xfail(strict=True, reason="α del motor −161,619175° frente a −161,61919° transcrito por oce "
+                                       "(1,5E-5°); ver catálogo")
+def test_official_meeus_25a_right_ascension():
+    res = P.posicion_sol(jde=MEEUS_JDE)
+    assert (res.right_ascension_signed_deg - D("-161.61919")).copy_abs() <= D("0.00001")
+
+
+def test_sun_properties():
+    s = G.sun_position(D(MEEUS_JDE))
+    assert s.verified and 0.98 < float(s.distance_au) < 1.02
+    # equinoccio de marzo de 2000 (20 mar, 07:35 UT aprox.): δ ≈ 0 y α ≈ 0 a la precisión del método
+    eq = G.sun_position(OS.julian_date(2000, 3, 20, 7, 35))
+    assert math.fabs(float(eq.declination_deg)) < 0.02
+    assert min(float(eq.right_ascension_deg), 360 - float(eq.right_ascension_deg)) < 0.05
+    # solsticio de junio: δ ≈ ε
+    sol = G.sun_position(OS.julian_date(2000, 6, 21, 1, 48))
+    assert float(sol.declination_deg) == pytest.approx(float(sol.obliquity_deg), abs=0.01)
+
+
+# -- sitio y geodesia ---------------------------------------------------------------------------
+
+def test_site_position_reference_points():
+    eq = G.site_position(D(0), D(0), D(0), A_WGS, F_WGS)
+    assert eq.ecef == (A_WGS, D(0), D(0))
+    pole = G.site_position(G.decimal_pi() / 2, D(0), D(0), A_WGS, F_WGS)
+    assert float(pole.ecef[2]) == pytest.approx(float(A_WGS * (1 - F_WGS)), rel=1e-15)
+    sph = G.site_position(rad(40), rad(-3.7), D(650), A_WGS, D(0))
+    r = 6378137 + 650
+    assert float(sph.ecef[2]) == pytest.approx(r * math.sin(math.radians(40)), rel=1e-14)
+
+
+@pytest.mark.parametrize("lat, lon, h", [(40.4, -3.7, 650), (-33.9, 151.2, 50), (89.9, 10, 0),
+                                         (0, 180, 400000), (-60, -70, 35786000)])
+def test_geodetic_roundtrip(lat, lon, h):
+    site = G.site_position(rad(lat), rad(lon), D(h), A_WGS, F_WGS)
+    g = G.geodetic_from_ecef(site.ecef, A_WGS, F_WGS)
+    assert g.verified
+    assert float(g.latitude_deg) == pytest.approx(lat, abs=1e-12)
+    assert math.remainder(float(g.longitude_deg) - lon, 360) == pytest.approx(0, abs=1e-12)
+    assert float(g.height_m) == pytest.approx(h, abs=1e-6)
+
+
+def test_ground_track_rotates_by_gmst():
+    jd = OS.julian_date(1987, 4, 10)  # GMST = 197,693195° (Meeus 12.a)
+    g = G.ground_track((D(7000000), D(0), D(0)), jd, A_WGS, F_WGS)
+    assert math.remainder(float(g.longitude_deg) + 197.693195, 360) == pytest.approx(0, abs=1e-5)
+    assert float(g.latitude_deg) == pytest.approx(0, abs=1e-20)
+    north = G.ground_track((D(0), D(0), D(7000000)), jd, A_WGS, F_WGS)
+    assert float(north.latitude_deg) == pytest.approx(90, abs=1e-12)
+
+
+# -- ángulos de observación -------------------------------------------------------------------
+
+def enu_oracle(r_ecef, lat, lon, h):
+    """Float: estación esférica/elipsoidal y matriz ENU (otra forma de escribirlo)."""
+    a, f = 6378137.0, 1 / 298.257223563
+    e2 = 2 * f - f * f
+    n = a / math.sqrt(1 - e2 * math.sin(lat) ** 2)
+    s = [(n + h) * math.cos(lat) * math.cos(lon), (n + h) * math.cos(lat) * math.sin(lon),
+         (n * (1 - e2) + h) * math.sin(lat)]
+    d = [r_ecef[i] - s[i] for i in range(3)]
+    e = -math.sin(lon) * d[0] + math.cos(lon) * d[1]
+    nn = (-math.sin(lat) * math.cos(lon) * d[0] - math.sin(lat) * math.sin(lon) * d[1]
+          + math.cos(lat) * d[2])
+    u = math.cos(lat) * math.cos(lon) * d[0] + math.cos(lat) * math.sin(lon) * d[1] + math.sin(lat) * d[2]
+    rng = math.sqrt(e * e + nn * nn + u * u)
+    return rng, math.degrees(math.atan2(e, nn)) % 360, math.degrees(math.asin(u / rng))
+
+
+def test_look_angles_against_enu_oracle():
+    jd = OS.julian_date(2026, 12, 7, 12)
+    theta = math.radians(float(OS.gmst_deg(jd)))
+    site = G.site_position(rad(40.4), rad(-3.7), D(650), A_WGS, F_WGS)
+    for r_eci in ((D(4000000), D(-3000000), D(5500000)), (D(-2000000), D(6500000), D(1000000)),
+                  (D(20000000), D(10000000), D(-5000000))):
+        la = G.look_angles(r_eci, jd, site)
+        assert la.verified
+        x, y, z = (float(v) for v in r_eci)
+        r_e = [math.cos(theta) * x + math.sin(theta) * y, -math.sin(theta) * x + math.cos(theta) * y, z]
+        rng, az, el = enu_oracle(r_e, math.radians(40.4), math.radians(-3.7), 650.0)
+        assert float(la.range_m) == pytest.approx(rng, rel=1e-12)
+        assert float(la.elevation_deg) == pytest.approx(el, abs=1e-9)
+        assert math.remainder(float(la.azimuth_deg) - az, 360) == pytest.approx(0, abs=1e-9)
+
+
+def test_look_angles_zenith_and_cardinal_points():
+    jd = OS.julian_date(1987, 4, 10)
+    theta = math.radians(float(OS.gmst_deg(jd)))
+    site = G.site_position(D(0), D(0), D(0), A_WGS, D(0))
+    # satélite justo encima: elevación 90°, alcance = altura
+    over = (D(repr(7000000 * math.cos(theta))), D(repr(7000000 * math.sin(theta))), D(0))
+    la = G.look_angles(over, jd, site)
+    assert float(la.elevation_deg) == pytest.approx(90, abs=1e-6)
+    assert float(la.range_m) == pytest.approx(7000000 - 6378137, rel=1e-12)
+    # al norte (z > 0, sobre el meridiano): acimut 0
+    north = (D(repr(6378137 * math.cos(theta))), D(repr(6378137 * math.sin(theta))), D(1000000))
+    assert math.remainder(float(G.look_angles(north, jd, site).azimuth_deg), 360) == pytest.approx(0, abs=1e-9)
+
+
+def test_range_rate_matches_finite_difference_and_doppler():
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    site = G.site_position(rad(40.4), rad(-3.7), D(650), A_WGS, F_WGS)
+    w = D("7.2921150E-5")
+    jd0 = OS.julian_date(2026, 12, 7, 12)
+    sv = SV.state_from_elements(MU, D("0.001"), rad(51.6), rad(30), rad(0), rad(10), a_m=D(6778000))
+    la = G.look_angles(sv.r_vec, jd0, site, sv.v_vec, w)
+    dt = D("0.01")
+    ahead = SV.propagate_state(sv.r_vec, sv.v_vec, dt, MU)
+    behind = SV.propagate_state(sv.r_vec, sv.v_vec, -dt, MU)
+    r1 = G.look_angles(ahead.r_vec, jd0 + dt / 86400, site).range_m
+    r0 = G.look_angles(behind.r_vec, jd0 - dt / 86400, site).range_m
+    # la diferencia finita usa el GMST (velocidad de giro implícita 360,9856°/día), la ρ̇ usa ω
+    assert float(la.range_rate_m_s) == pytest.approx(float((r1 - r0) / (2 * dt)), abs=2e-3)
+    df = G.doppler_shift(D("2.2E9"), la.range_rate_m_s)
+    assert (df < 0) == (la.range_rate_m_s > 0)
+    assert float(df) == pytest.approx(-2.2e9 * float(la.range_rate_m_s) / 299792458, rel=1e-14)
+
+
+# -- ventanas de visibilidad ------------------------------------------------------------------
+
+def test_visibility_windows_against_analytic_circular_orbit():
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    a, inc = 7000000.0, math.radians(60)
+    jd0 = OS.julian_date(2026, 12, 7, 0)
+    sv = SV.state_from_elements(MU, D(0), D(repr(inc)), D(0), None, None, a_m=D(repr(a)), arg_latitude_rad=D(0))
+    site = G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS)
+    mask = 10.0
+    vis = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(43200), D(60), rad(mask), MU)
+    assert vis.verified
+    # oráculo: órbita circular analítica y barrido fino en float (0,5 s)
+    n = math.sqrt(float(MU) / a ** 3)
+    th0 = math.radians(float(OS.gmst_deg(jd0)))
+    w_e = math.radians(360.98564736629) / 86400
+
+    def elev(t):
+        u = n * t
+        x, y, z = a * math.cos(u), a * math.sin(u) * math.cos(inc), a * math.sin(u) * math.sin(inc)
+        th = th0 + w_e * t
+        r_e = [math.cos(th) * x + math.sin(th) * y, -math.sin(th) * x + math.cos(th) * y, z]
+        return enu_oracle(r_e, math.radians(45), math.radians(20), 0.0)[2] - mask
+
+    events, prev, t = [], elev(0.0), 0.0
+    while t < 43200:
+        t2 = t + 0.5
+        cur = elev(t2)
+        if (prev >= 0) != (cur >= 0):
+            events.append(t + 0.5 * prev / (prev - cur))
+        prev, t = cur, t2
+    engine = [x for p in vis.passes for x in (p.rise_s, p.set_s) if x is not None]
+    assert len(engine) == len(events) > 0
+    for e_, o in zip(engine, events):
+        assert float(e_) == pytest.approx(o, abs=0.05)
+
+
+def test_visibility_invalid():
+    site = G.site_position(D(0), D(0), D(0), A_WGS, F_WGS)
+    r, v = (D(7000000), D(0), D(0)), (D(0), D(7500), D(0))
+    with pytest.raises(ControlError):
+        G.visibility_windows(r, v, D(2451545), site, D(10 ** 7), D(1), D(0), MU)
+    with pytest.raises(ControlError):
+        G.visibility_windows(r, v, D(2451545), "Madrid", D(100), D(10), D(0), MU)
+
+
+# -- cobertura y eclipses ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("h_km, eps", [(400, 0), (800, 10), (20200, 5), (35786, 0), (35786, 5)])
+def test_coverage_float_oracle(h_km, eps):
+    res = P.cobertura(altitude=f"{h_km} km", min_elevation=f"{eps} deg", body_radius="6378.137 km")
+    R, rs = 6378137.0, 6378137.0 + h_km * 1000
+    eta = math.asin(R * math.cos(math.radians(eps)) / rs)
+    lam = math.pi / 2 - math.radians(eps) - eta
+    assert float(res.central_angle_rad) == pytest.approx(lam, rel=1e-13)
+    # alcance por geometría: posición de la estación en el borde y distancia directa
+    d = math.dist((rs, 0.0), (R * math.cos(lam), R * math.sin(lam)))
+    assert float(res.max_range_m) == pytest.approx(d, rel=1e-12)
+    if eps == 0:
+        assert float(res.max_range_m) == pytest.approx(math.sqrt(rs * rs - R * R), rel=1e-12)
+
+
+@pytest.mark.parametrize("h_km, beta", [(400, 0), (400, 30), (800, 50), (800, 70), (35786, 5)])
+def test_eclipse_fraction_against_numeric_scan(h_km, beta):
+    res = P.fraccion_eclipse(altitude=f"{h_km} km", beta=f"{beta} deg", body_radius="6378.137 km",
+                             mu="3.986004418E14 m^3/s^2")
+    assert res.verified
+    R, rs, b = 6378137.0, 6378137.0 + h_km * 1000, math.radians(beta)
+    sun = (math.cos(b), 0.0, math.sin(b))  # plano orbital z = 0, Sol a β del plano
+    n, inside = 200000, 0
+    for k in range(n):
+        th = 2 * math.pi * (k + 0.5) / n
+        r = (rs * math.cos(th), rs * math.sin(th), 0.0)
+        along = sum(r[i] * sun[i] for i in range(3))
+        perp = math.sqrt(sum((r[i] - along * sun[i]) ** 2 for i in range(3)))
+        inside += along < 0 and perp < R
+    assert float(res.fraction) == pytest.approx(inside / n, abs=2e-5)
+    period = 2 * math.pi * math.sqrt(rs ** 3 / float(MU))
+    assert float(res.duration_s) == pytest.approx(float(res.fraction) * period, rel=1e-12)
+    # eclipse_state del motor en un punto de sombra y otro de día
+    mid = (D(repr(-rs)), D(0), D(0))
+    assert G.eclipse_state(mid, tuple(D(repr(x)) for x in sun), D(6378137)) == (res.fraction > 0)
+    assert not G.eclipse_state((D(repr(rs)), D(0), D(0)), tuple(D(repr(x)) for x in sun), D(6378137))
+
+
+def test_statement_entries_and_fail_closed(monkeypatch):
+    la = P.angulos_observacion(r=["4000 km", "-3000 km", "5500 km"], jd_ut="2461382.0",
+                               latitude="40.4 deg", longitude="-3.7 deg", height="650 m",
+                               equatorial_radius="6378.137 km", flattening="0.0033528106647474805")
+    assert la.verified and 0 <= float(la.azimuth_deg) < 360
+    tr = P.traza_en_tierra(r=["7000 km", "0 km", "0 km"], jd_ut="2446895.5", equatorial_radius="6378.137 km")
+    assert tr.verified
+    from academic_core.domain.circuits.orbital import transfers as T
+
+    def broken(name, value, reference, tol=T.CHECK_REL_TOL):
+        return T.Check(name, False, D(1), tol)
+
+    monkeypatch.setattr(G, "compare", broken)
+    for call in (lambda: P.posicion_sol(jde=MEEUS_JDE),
+                 lambda: P.cobertura(altitude="800 km", min_elevation="10 deg", body_radius="6378.137 km"),
+                 lambda: P.angulos_observacion(r=["4000 km", "-3000 km", "5500 km"], jd_ut="2461382.0",
+                                               latitude="40.4 deg", longitude="-3.7 deg", height="650 m",
+                                               equatorial_radius="6378.137 km")):
+        with pytest.raises(ControlError) as exc:
+            call()
+        assert exc.value.status is ControlStatus.INCONSISTENT

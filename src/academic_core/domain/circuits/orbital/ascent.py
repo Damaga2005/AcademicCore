@@ -1,24 +1,28 @@
 # SPDX-License-Identifier: MIT
-"""AE ascenso por giro gravitatorio: pérdidas de gravedad y arrastre CALCULADAS (NUEVO).
+"""AE ascenso por giro gravitatorio: pérdidas de gravedad, arrastre y guiado CALCULADAS.
 
-Modelo plano (2D) sobre Tierra esférica sin rotación, una etapa de empuje e Isp constantes,
-empuje siempre a lo largo de la velocidad (giro gravitatorio puro):
+Modelo plano en coordenadas cartesianas inerciales (x, y) con el centro del cuerpo en el origen:
 
-    dv/dt = T/m − D/m − g·sin γ          g = μ/r², r = R + h
-    dγ/dt = −(g − v²/r)·cos γ / v        (γ: ángulo de trayectoria desde la horizontal)
-    dh/dt = v·sin γ,   dθ/dt = v·cos γ / r,   m = m0 − ṁ·t,   ṁ = T/(Isp·g0)
-    D = ½·ρ(h)·v²·Cd·A,  ρ de la atmósfera estándar 1976 (0–86 km); por encima de 86 km ρ = 0.
+    a = (T/m)·û − (D/m)·v̂_rel − μ·r/r³,   v_rel = v − ω×r,   D = ½·ρ(h)·|v_rel|²·Cd·A
+    m = m_inicio_etapa − ṁ·(t − t_inicio_etapa),   ṁ = T/(Isp·g0)
 
-Fases: ascenso vertical hasta ``pitch_time`` y desvío instantáneo de ``kick`` grados; después
-giro gravitatorio hasta el apagado. Las pérdidas se integran junto al estado:
-gravedad = ∫ g·sin γ dt, arrastre = ∫ D/m dt; la de guiado es 0 por construcción (empuje
-alineado con v). Integrador RK4 de paso fijo en Decimal.
+* Empuje û: vertical (radial) hasta ``pitch_time``; en ese instante v_rel gira ``kick`` hacia
+  el este conservando su módulo; después û = v̂_rel (giro gravitatorio respecto del aire).
+* Rotación: la atmósfera y el sitio giran con ω_ef = ω·cos φ alrededor de la normal al plano
+  (lanzamiento hacia el este). Exacto en el ecuador; en otra latitud ignora la componente del
+  giro contenida en el plano. Con ω = 0 se recupera el modelo sin rotación.
+* Etapas en serie: cada una con (T, Isp, propulsante, masa seca); al agotarse se suelta su masa
+  seca y empieza la siguiente sin pausa. ρ: atmósfera estándar 1976 hasta 86 km; vacío encima.
 
-Comprobaciones (segundo camino):
-* ∫ T/m dt integrada contra la forma cerrada Isp·g0·ln(m0/mf) (exactitud del integrador);
-* el mismo problema con paso mitad: v, h y pérdidas finales deben coincidir (convergencia).
-Que ambas se cumplan dice que la integración es fiel al MODELO, no que el modelo describa un
-lanzador real (sin rotación terrestre, sin guiado, sin variación de Cd con Mach).
+Pérdidas (proyectando la aceleración sobre la velocidad inercial v̂):
+gravedad = ∫ g·(r̂·v̂) dt, arrastre = ∫ (D/m)·(v̂_rel·v̂) dt, guiado = ∫ (T/m)·(1 − û·v̂) dt;
+de modo que |v_f| − |v_0| = Δv_ideal − gravedad − arrastre − guiado + salto del desvío. Con
+rotación el guiado no es 0 (el empuje sigue al aire, no a v inercial) y el desvío instantáneo
+(idealización) cambia |v| inercial: ese salto se informa aparte (``kick_jump_m_s``).
+
+Comprobaciones (segundo camino): ∫T/m dt contra Σ Isp·g0·ln(m0/mf) de cada etapa; la identidad
+de velocidades de arriba (el estado se integra en cartesianas y las pérdidas por separado); y el
+mismo problema con paso mitad (convergencia). Fiel al MODELO; no a un lanzador real.
 """
 
 from __future__ import annotations
@@ -27,12 +31,18 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import decimal_cos, decimal_sin, make_context
+from academic_core.domain.circuits.math import (
+    decimal_atan2,
+    decimal_cos,
+    decimal_sin,
+    decimal_sqrt,
+    make_context,
+)
 from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.orbital.rocket import standard_atmosphere
 from academic_core.domain.circuits.orbital.transfers import compare
 
-ASCENT_VERSION = "ae-ascent/1"
+ASCENT_VERSION = "ae-ascent/2"
 G0 = Decimal("9.80665")
 _ATM_TOP = Decimal(86000)
 
@@ -51,6 +61,16 @@ def _pos(value: object, label: str) -> Decimal:
 
 
 @dataclass(frozen=True)
+class AscentStage:
+    """Una etapa: empuje (N), Isp (s), masa de propulsante y masa seca (kg)."""
+
+    thrust_n: Decimal
+    isp_s: Decimal
+    propellant_kg: Decimal
+    dry_kg: Decimal
+
+
+@dataclass(frozen=True)
 class GravityTurn:
     burnout_speed_m_s: Decimal
     burnout_gamma_rad: Decimal
@@ -63,8 +83,13 @@ class GravityTurn:
     final_mass_kg: Decimal
     steps: int
     checks: tuple
-    hypotheses: tuple = ("plano, Tierra esférica sin rotación", "una etapa, T e Isp constantes",
-                         "giro gravitatorio puro (empuje a lo largo de v): pérdida de guiado 0",
+    initial_speed_m_s: Decimal = Decimal(0)
+    relative_speed_m_s: Decimal = Decimal(0)
+    stage_count: int = 1
+    kick_jump_m_s: Decimal = Decimal(0)
+    hypotheses: tuple = ("plano, Tierra esférica; rotación con ω·cos φ (exacta en el ecuador)",
+                         "etapas en serie, T e Isp constantes, sin pausas",
+                         "giro gravitatorio respecto del aire tras un desvío instantáneo",
                          "atmósfera estándar 1976 hasta 86 km; vacío por encima",
                          "Cd y área constantes", "RK4 de paso fijo")
 
@@ -84,93 +109,172 @@ class GravityTurn:
 
 def _integrate(p: dict, dt: Decimal) -> tuple:
     ctx = make_context()
-    mu, rb, thrust, mdot = p["mu"], p["rb"], p["thrust"], p["mdot"]
+    mu, rb, w = p["mu"], p["rb"], p["omega"]
     cda_half = ctx.multiply(Decimal("0.5"), ctx.multiply(p["cd"], p["area"]))
-    half_pi = ctx.divide(decimal_pi(), Decimal(2))
 
-    def deriv(t, y, vertical):
-        v, gam, h = y[0], y[1], y[2]
+    def unit(x, y):
+        n = decimal_sqrt(ctx.add(ctx.multiply(x, x), ctx.multiply(y, y)))
+        return (ctx.divide(x, n), ctx.divide(y, n), n) if n != 0 else (Decimal(0), Decimal(0), n)
+
+    def deriv(t, s, seg):
+        x, y, vx, vy = s[0], s[1], s[2], s[3]
+        rx, ry, r = unit(x, y)
+        h = ctx.subtract(r, rb)
         if h < 0:
             raise ControlError(ControlStatus.INVALID, "el vehículo cae por debajo del suelo")
-        m = ctx.subtract(p["m0"], ctx.multiply(mdot, t))
-        r = ctx.add(rb, h)
-        g = ctx.divide(mu, ctx.multiply(r, r))
-        rho = standard_atmosphere(h).density_kg_m3 if h <= _ATM_TOP else Decimal(0)
-        drag = ctx.multiply(ctx.multiply(cda_half, rho), ctx.multiply(v, v))
-        sg, cg = (Decimal(1), Decimal(0)) if vertical else (decimal_sin(gam), decimal_cos(gam))
-        a_t, a_d, a_g = ctx.divide(thrust, m), ctx.divide(drag, m), ctx.multiply(g, sg)
-        dv = ctx.subtract(ctx.subtract(a_t, a_d), a_g)
-        if vertical or v == 0:
-            dgam = Decimal(0)
+        m = ctx.subtract(seg["m0"], ctx.multiply(seg["mdot"], ctx.subtract(t, seg["t0"])))
+        wx, wy = ctx.add(vx, ctx.multiply(w, y)), ctx.subtract(vy, ctx.multiply(w, x))  # v_rel
+        qx, qy, vrel = unit(wx, wy)
+        if seg["vertical"]:
+            ux, uy = rx, ry
         else:
-            dgam = ctx.minus(ctx.divide(ctx.multiply(ctx.subtract(g, ctx.divide(ctx.multiply(v, v), r)), cg), v))
-        return (dv, dgam, ctx.multiply(v, sg), ctx.divide(ctx.multiply(v, cg), r), a_g, a_d, a_t)
+            ux, uy = qx, qy
+        rho = standard_atmosphere(h).density_kg_m3 if h <= _ATM_TOP else Decimal(0)
+        d_m = ctx.divide(ctx.multiply(ctx.multiply(cda_half, rho), ctx.multiply(vrel, vrel)), m)
+        t_m = ctx.divide(seg["thrust"], m)
+        g = ctx.divide(mu, ctx.multiply(r, r))
+        ax = ctx.subtract(ctx.subtract(ctx.multiply(t_m, ux), ctx.multiply(d_m, qx)), ctx.multiply(g, rx))
+        ay = ctx.subtract(ctx.subtract(ctx.multiply(t_m, uy), ctx.multiply(d_m, qy)), ctx.multiply(g, ry))
+        ex, ey, v = unit(vx, vy)
+        if v == 0:
+            ex, ey = ux, uy
+        dot_uv = ctx.add(ctx.multiply(ux, ex), ctx.multiply(uy, ey))
+        return (vx, vy, ax, ay,
+                ctx.multiply(g, ctx.add(ctx.multiply(rx, ex), ctx.multiply(ry, ey))),
+                ctx.multiply(d_m, ctx.add(ctx.multiply(qx, ex), ctx.multiply(qy, ey))),
+                ctx.multiply(t_m, ctx.subtract(Decimal(1), dot_uv)),
+                t_m)
 
-    def rk4(t, y, h, vertical):
-        def mix(y0, k, c):
-            return tuple(ctx.add(y0[i], ctx.multiply(c, k[i])) for i in range(7))
-        k1 = deriv(t, y, vertical)
-        k2 = deriv(ctx.add(t, h / 2), mix(y, k1, h / 2), vertical)
-        k3 = deriv(ctx.add(t, h / 2), mix(y, k2, h / 2), vertical)
-        k4 = deriv(ctx.add(t, h), mix(y, k3, h), vertical)
-        return tuple(ctx.add(y[i], ctx.multiply(ctx.divide(h, Decimal(6)),
-                                                 ctx.add(ctx.add(k1[i], ctx.multiply(Decimal(2), k2[i])),
-                                                         ctx.add(ctx.multiply(Decimal(2), k3[i]), k4[i]))))
-                     for i in range(7))
+    def rk4(t, s, hh, seg):
+        def mix(k, c):
+            return tuple(ctx.add(s[i], ctx.multiply(c, k[i])) for i in range(8))
+        half = hh / 2
+        k1 = deriv(t, s, seg)
+        k2 = deriv(ctx.add(t, half), mix(k1, half), seg)
+        k3 = deriv(ctx.add(t, half), mix(k2, half), seg)
+        k4 = deriv(ctx.add(t, hh), mix(k3, hh), seg)
+        sixth = ctx.divide(hh, Decimal(6))
+        return tuple(ctx.add(s[i], ctx.multiply(sixth, ctx.add(ctx.add(k1[i], ctx.multiply(Decimal(2), k2[i])),
+                                                                 ctx.add(ctx.multiply(Decimal(2), k3[i]), k4[i]))))
+                     for i in range(8))
 
-    y = (Decimal(0), half_pi, Decimal(0), Decimal(0), Decimal(0), Decimal(0), Decimal(0))
-    t, steps = Decimal(0), 0
-    for t_end, vertical in ((p["t_pitch"], True), (p["t_burn"], False)):
-        span = ctx.subtract(t_end, t)
+    # Estado: x, y, vx, vy, ∫gravedad, ∫arrastre, ∫guiado, ∫T/m. Sitio en (R, 0), velocidad ω×r.
+    s = (rb, Decimal(0), Decimal(0), ctx.multiply(w, rb), Decimal(0), Decimal(0), Decimal(0), Decimal(0))
+    t, steps, kick_jump = Decimal(0), 0, Decimal(0)
+    for seg in p["segments"]:
+        if seg.get("kick"):
+            wx, wy = ctx.add(s[2], ctx.multiply(w, s[1])), ctx.subtract(s[3], ctx.multiply(w, s[0]))
+            ck, sk = decimal_cos(p["kick"]), decimal_sin(p["kick"])
+            # gira v_rel +kick: de la vertical (+x en el sitio) hacia el este (+y, avance +θ)
+            nx = ctx.subtract(ctx.multiply(ck, wx), ctx.multiply(sk, wy))
+            ny = ctx.add(ctx.multiply(sk, wx), ctx.multiply(ck, wy))
+            before = decimal_sqrt(ctx.add(ctx.multiply(s[2], s[2]), ctx.multiply(s[3], s[3])))
+            s = (s[0], s[1], ctx.subtract(nx, ctx.multiply(w, s[1])), ctx.add(ny, ctx.multiply(w, s[0]))) + s[4:]
+            after = decimal_sqrt(ctx.add(ctx.multiply(s[2], s[2]), ctx.multiply(s[3], s[3])))
+            kick_jump = ctx.subtract(after, before)  # con rotación el desvío cambia |v| inercial
+        span = ctx.subtract(seg["t1"], t)
         n = int((span / dt).to_integral_value(rounding="ROUND_CEILING")) if span > 0 else 0
-        if not vertical:
-            y = (y[0], ctx.subtract(half_pi, p["kick"])) + y[2:]
         for _ in range(n):
-            h = ctx.divide(span, Decimal(n))
-            y = rk4(t, y, h, vertical)
-            t = ctx.add(t, h)
+            hh = ctx.divide(span, Decimal(n))
+            s = rk4(t, s, hh, seg)
+            t = ctx.add(t, hh)
             steps += 1
-        t = t_end
-    return y, steps
+        t = seg["t1"]
+    return s, steps, t, kick_jump
+
+
+def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal,
+           kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,
+           rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
+           dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0) -> GravityTurn:
+    """Ascenso de varias etapas con rotación del cuerpo (ver el módulo)."""
+    ctx = make_context()
+    if not isinstance(stages, (tuple, list)) or not stages:
+        raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
+    st = []
+    for k, sg in enumerate(stages, start=1):
+        if not isinstance(sg, AscentStage):
+            raise ControlError(ControlStatus.INVALID, f"etapa {k}: se esperaba AscentStage")
+        st.append((_pos(sg.thrust_n, f"empuje etapa {k}"), _pos(sg.isp_s, f"Isp etapa {k}"),
+                   _pos(sg.propellant_kg, f"propulsante etapa {k}"), _dec(sg.dry_kg, f"masa seca etapa {k}")))
+        if st[-1][3] < 0:
+            raise ControlError(ControlStatus.INVALID, f"masa seca etapa {k} >= 0")
+    payload = _dec(payload_kg, "carga útil")
+    cdv, area = _dec(cd, "Cd"), _dec(area_m2, "área")
+    if payload < 0 or cdv < 0 or area < 0:
+        raise ControlError(ControlStatus.INVALID, "carga útil, Cd y área deben ser >= 0")
+    mu, rb = _pos(mu_m3_s2, "mu"), _pos(body_radius_m, "radio del cuerpo")
+    t_pitch, kick = _dec(pitch_time_s, "instante del giro"), _dec(kick_rad, "desvío")
+    omega, lat = _dec(rotation_rate_rad_s, "velocidad de rotación"), _dec(latitude_rad, "latitud")
+    g0v, dt = _pos(g0, "g0"), _pos(dt_s, "paso")
+    half_pi = ctx.divide(decimal_pi(), Decimal(2))
+    if lat.copy_abs() >= half_pi:
+        raise ControlError(ControlStatus.INVALID, "|latitud| < 90°")
+    if not 0 < kick < half_pi:
+        raise ControlError(ControlStatus.INVALID, "0 < desvío < 90°")
+    m = ctx.add(payload, sum((ctx.add(a[2], a[3]) for a in st), Decimal(0)))
+    m0_total = m
+    if st[0][0] <= ctx.multiply(m, ctx.divide(mu, ctx.multiply(rb, rb))):
+        raise ControlError(ControlStatus.INVALID, "T <= m0·g: el vehículo no despega")
+    segments, t, ideal = [], Decimal(0), Decimal(0)
+    for k, (thrust, isp, prop, dry) in enumerate(st):
+        mdot = ctx.divide(thrust, ctx.multiply(isp, g0v))
+        t_end = ctx.add(t, ctx.divide(prop, mdot))
+        mf = ctx.subtract(m, prop)
+        ideal = ctx.add(ideal, ctx.multiply(ctx.multiply(isp, g0v), ctx.ln(ctx.divide(m, mf))))
+        base = {"m0": m, "t0": t, "mdot": mdot, "thrust": thrust}
+        if k == 0:
+            if not 0 < t_pitch < t_end:
+                raise ControlError(ControlStatus.INVALID, "0 < instante del giro < fin de la 1.ª etapa")
+            segments.append({**base, "t1": t_pitch, "vertical": True})
+            segments.append({**base, "t1": t_end, "vertical": False, "kick": True})
+        else:
+            segments.append({**base, "t1": t_end, "vertical": False})
+        m, t = ctx.subtract(mf, dry), t_end
+    final_mass = ctx.add(m, st[-1][3])  # sin soltar la última masa seca
+    p = {"mu": mu, "rb": rb, "omega": ctx.multiply(omega, decimal_cos(lat)), "cd": cdv, "area": area,
+         "kick": kick, "segments": segments}
+    s, steps, t_b, kick_jump = _integrate(p, dt)
+    s2, _, _, _ = _integrate(p, dt / 2)
+    w = p["omega"]
+    v0 = ctx.multiply(w, rb)
+    vf = decimal_sqrt(ctx.add(ctx.multiply(s[2], s[2]), ctx.multiply(s[3], s[3])))
+    vf2 = decimal_sqrt(ctx.add(ctx.multiply(s2[2], s2[2]), ctx.multiply(s2[3], s2[3])))
+    r = decimal_sqrt(ctx.add(ctx.multiply(s[0], s[0]), ctx.multiply(s[1], s[1])))
+    r2 = decimal_sqrt(ctx.add(ctx.multiply(s2[0], s2[0]), ctx.multiply(s2[1], s2[1])))
+    sin_g = ctx.divide(ctx.add(ctx.multiply(s[0], s[2]), ctx.multiply(s[1], s[3])), ctx.multiply(r, vf))
+    cos_g = ctx.divide(ctx.subtract(ctx.multiply(s[0], s[3]), ctx.multiply(s[1], s[2])), ctx.multiply(r, vf))
+    gamma = decimal_atan2(sin_g, cos_g)
+    theta = decimal_atan2(s[1], s[0])
+    downrange = ctx.multiply(rb, ctx.subtract(theta, ctx.multiply(w, t_b)))
+    wx, wy = ctx.add(s[2], ctx.multiply(w, s[1])), ctx.subtract(s[3], ctx.multiply(w, s[0]))
+    vrel = decimal_sqrt(ctx.add(ctx.multiply(wx, wx), ctx.multiply(wy, wy)))
+    tol = Decimal("1E-5")  # esquinas de la atmósfera 1976 y salto a ρ = 0 en 86 km (ver ascent/1)
+    budget = ctx.add(ctx.subtract(ctx.subtract(ctx.subtract(s[7], s[4]), s[5]), s[6]), kick_jump)
+    checks = (
+        compare("∫T/m dt (RK4) = Σ Isp·g0·ln(m0/mf)", s[7], ideal, Decimal("1E-9")),
+        compare("|v_f| − |v_0| = Δv ideal − gravedad − arrastre − guiado + salto del desvío", ctx.subtract(vf, v0), budget,
+                Decimal("1E-9")),
+        compare("v de apagado con paso mitad", vf2, vf, tol),
+        compare("r de apagado con paso mitad", r2, r, tol),
+        compare("pérdida de gravedad con paso mitad", s2[4], s[4], tol),
+        compare("pérdida de arrastre con paso mitad", s2[5], s[5], tol) if s[5] != 0 else
+        compare("sin arrastre: pérdida nula en ambos pasos", s2[5] + 1, Decimal(1)),
+    )
+    return GravityTurn(vf, gamma, ctx.subtract(r, rb), downrange, ideal, s[4], s[5], s[6],
+                       final_mass, steps, checks, v0, vrel, len(st), kick_jump)
 
 
 def gravity_turn(m0_kg: Decimal, thrust_n: Decimal, isp_s: Decimal, burn_time_s: Decimal,
                  cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal, kick_rad: Decimal,
                  mu_m3_s2: Decimal, body_radius_m: Decimal, dt_s: Decimal = Decimal("0.5"),
                  g0: Decimal = G0) -> GravityTurn:
+    """Una etapa sin rotación (forma de ``ae-ascent/1``): masa inicial, empuje, Isp y duración."""
     ctx = make_context()
-    p = {"m0": _pos(m0_kg, "m0"), "thrust": _pos(thrust_n, "empuje"), "mu": _pos(mu_m3_s2, "mu"),
-         "rb": _pos(body_radius_m, "radio del cuerpo"), "t_burn": _pos(burn_time_s, "tiempo de combustión"),
-         "t_pitch": _dec(pitch_time_s, "instante del giro"), "kick": _dec(kick_rad, "desvío"),
-         "cd": _dec(cd, "Cd"), "area": _dec(area_m2, "área")}
-    isp, g0v, dt = _pos(isp_s, "Isp"), _pos(g0, "g0"), _pos(dt_s, "paso")
-    if p["cd"] < 0 or p["area"] < 0:
-        raise ControlError(ControlStatus.INVALID, "Cd y área deben ser >= 0")
-    if not 0 < p["t_pitch"] < p["t_burn"]:
-        raise ControlError(ControlStatus.INVALID, "0 < instante del giro < tiempo de combustión")
-    if not 0 < p["kick"] < ctx.divide(decimal_pi(), Decimal(2)):
-        raise ControlError(ControlStatus.INVALID, "0 < desvío < 90°")
-    p["mdot"] = ctx.divide(p["thrust"], ctx.multiply(isp, g0v))
-    mf = ctx.subtract(p["m0"], ctx.multiply(p["mdot"], p["t_burn"]))
-    if mf <= 0:
+    m0, thrust = _pos(m0_kg, "m0"), _pos(thrust_n, "empuje")
+    isp, burn, g0v = _pos(isp_s, "Isp"), _pos(burn_time_s, "tiempo de combustión"), _pos(g0, "g0")
+    prop = ctx.multiply(ctx.divide(thrust, ctx.multiply(isp, g0v)), burn)
+    if prop >= m0:
         raise ControlError(ControlStatus.INVALID, "el propulsante se agota antes del apagado (mf <= 0)")
-    g_surface = ctx.divide(p["mu"], ctx.multiply(p["rb"], p["rb"]))
-    if p["thrust"] <= ctx.multiply(p["m0"], g_surface):
-        raise ControlError(ControlStatus.INVALID, "T <= m0·g: el vehículo no despega")
-    y, steps = _integrate(p, dt)
-    y2, _ = _integrate(p, dt / 2)
-    ideal = ctx.multiply(ctx.multiply(isp, g0v), ctx.ln(ctx.divide(p["m0"], mf)))
-    # 1E-5: la atmósfera 1976 tiene esquinas entre capas y ρ salta a 0 en 86 km; eso baja el
-    # orden efectivo de RK4, y la diferencia entre pasos ronda 1E-7–1E-5 con el paso de 0,5 s.
-    tol = Decimal("1E-5")
-    checks = (
-        compare("∫T/m dt (RK4) = Isp·g0·ln(m0/mf)", y[6], ideal, Decimal("1E-9")),
-        compare("v de apagado con paso mitad", y2[0], y[0], tol),
-        compare("h de apagado con paso mitad", y2[2], y[2], tol),
-        compare("pérdida de gravedad con paso mitad", y2[4], y[4], tol),
-        compare("pérdida de arrastre con paso mitad", y2[5], y[5], tol) if y[5] != 0 else
-        compare("sin arrastre: pérdida nula en ambos pasos", y2[5] + 1, Decimal(1)),
-    )
-    steering = Decimal(0)  # empuje alineado con v: por construcción
-    return GravityTurn(y[0], y[1], y[2], ctx.multiply(p["rb"], y[3]), ideal, y[4], y[5],
-                       steering, mf, steps, checks)
+    return multistage_ascent((AscentStage(thrust, isp, prop, Decimal(0)),), ctx.subtract(m0, prop), cd, area_m2,
+                  pitch_time_s, kick_rad, mu_m3_s2, body_radius_m, dt_s=dt_s, g0=g0v)

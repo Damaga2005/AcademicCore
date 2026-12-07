@@ -104,7 +104,7 @@ def test_gravity_turn_identities_and_trends():
     # v_apagado = Δv ideal − pérdidas (empuje alineado con v): residuo del integrador
     assert float(base.burnout_speed_m_s) == pytest.approx(
         float(base.ideal_dv_m_s - base.gravity_loss_m_s - base.drag_loss_m_s), rel=1e-9)
-    assert base.steering_loss_m_s == 0
+    assert base.steering_loss_m_s.copy_abs() < D("1E-30")  # sin rotación: û = v̂ salvo redondeo
     vac = engine(cd=0.0)
     assert vac.drag_loss_m_s == 0 and vac.burnout_speed_m_s > base.burnout_speed_m_s
     assert engine(cd=0.6).drag_loss_m_s > base.drag_loss_m_s
@@ -141,3 +141,112 @@ def test_statement_entry_and_fail_closed(monkeypatch):
                                     mass="120 t", thrust="1.8 MN", isp="290 s", burn_time="150 s",
                                     cd="0.3", area="10 m^2", pitch_time="10 s", kick="2 deg")
     assert exc.value.status is ControlStatus.INCONSISTENT
+
+
+# -- varias etapas y rotación (ae-ascent/2) -------------------------------------------------------
+
+OMEGA = 7.2921150e-5
+STAGES = ((1.8e6, 280.0, 80000.0, 8000.0), (3.0e5, 320.0, 20000.0, 2000.0))
+PAYLOAD = 3000.0
+
+
+def oracle_cartesian(stages, payload, cd, area, pitch, kick, omega):
+    """Mismo modelo en cartesianas inerciales con scipy (código independiente del motor)."""
+    w = omega
+
+    def f(t, s, thrust, mdot, m0, t0, vertical):
+        x, y, vx, vy = s[:4]
+        r = math.hypot(x, y)
+        m = m0 - mdot * (t - t0)
+        wx, wy = vx + w * y, vy - w * x
+        vrel = math.hypot(wx, wy)
+        ux, uy = (x / r, y / r) if vertical else (wx / vrel, wy / vrel)
+        d = 0.5 * rho76(r - RE) * vrel * vrel * cd * area / m
+        g = MU / r ** 2
+        ax = thrust / m * ux - d * (wx / vrel if vrel else 0) - g * x / r
+        ay = thrust / m * uy - d * (wy / vrel if vrel else 0) - g * y / r
+        return [vx, vy, ax, ay]
+
+    opts = dict(method="DOP853", rtol=1e-12, atol=1e-9, max_step=0.25)
+    s = [RE, 0.0, 0.0, w * RE]
+    m = payload + sum(p + d for _, _, p, d in stages)
+    t = 0.0
+    for k, (thrust, isp, prop, dry) in enumerate(stages):
+        mdot = thrust / (isp * 9.80665)
+        t_end = t + prop / mdot
+        if k == 0:
+            s = scipy_integrate.solve_ivp(f, (0, pitch), s, args=(thrust, mdot, m, 0.0, True), **opts).y[:, -1]
+            wx, wy = s[2] + w * s[1], s[3] - w * s[0]
+            c, sn = math.cos(math.radians(kick)), math.sin(math.radians(kick))
+            nx, ny = c * wx - sn * wy, sn * wx + c * wy
+            s = [s[0], s[1], nx - w * s[1], ny + w * s[0]]
+            s = scipy_integrate.solve_ivp(f, (pitch, t_end), s, args=(thrust, mdot, m, 0.0, False),
+                                          **opts).y[:, -1]
+        else:
+            s = scipy_integrate.solve_ivp(f, (t, t_end), s, args=(thrust, mdot, m, t, False), **opts).y[:, -1]
+        m, t = m - prop - dry, t_end
+    return s
+
+
+def engine_multi(omega=OMEGA, lat=0.0, stages=STAGES, cd=0.3, area=10.0):
+    st = tuple(A.AscentStage(*(D(repr(v)) for v in sg)) for sg in stages)
+    return A.multistage_ascent(st, D(repr(PAYLOAD)), D(repr(cd)), D(repr(area)), D(10), D(repr(math.radians(2.0))),
+                    D(repr(MU)), D(repr(RE)), rotation_rate_rad_s=D(repr(omega)),
+                    latitude_rad=D(repr(math.radians(lat))))
+
+
+@pytest.mark.parametrize("omega", [0.0, OMEGA])
+def test_multistage_rotation_matches_cartesian_scipy(omega):
+    res = engine_multi(omega=omega)
+    assert res.verified, [(c.name, c.residual) for c in res.checks]
+    assert res.stage_count == 2
+    x, y, vx, vy = oracle_cartesian(STAGES, PAYLOAD, 0.3, 10.0, 10.0, 2.0, omega)
+    assert float(res.burnout_speed_m_s) == pytest.approx(math.hypot(vx, vy), rel=2e-5)
+    assert float(res.burnout_altitude_m) == pytest.approx(math.hypot(x, y) - RE, rel=2e-5)
+    assert float(res.initial_speed_m_s) == pytest.approx(omega * RE, rel=1e-15)
+
+
+def test_multistage_ideal_dv_and_rotation_effects():
+    res = engine_multi()
+    m0 = PAYLOAD + sum(p + d for _, _, p, d in STAGES)
+    ideal = (280 * 9.80665 * math.log(m0 / (m0 - 80000))
+             + 320 * 9.80665 * math.log((m0 - 88000) / (m0 - 108000)))
+    assert float(res.ideal_dv_m_s) == pytest.approx(ideal, rel=1e-14)
+    assert float(res.final_mass_kg) == pytest.approx(PAYLOAD + 2000, rel=1e-15)
+    still = engine_multi(omega=0.0)
+    assert res.burnout_speed_m_s > still.burnout_speed_m_s       # el sitio aporta ω·R hacia el este
+    assert res.steering_loss_m_s > 0 and still.steering_loss_m_s.copy_abs() < D("1E-30")
+    assert res.relative_speed_m_s < res.burnout_speed_m_s
+    high = engine_multi(lat=60.0)                                   # ω·cos φ: la mitad a 60°
+    assert float(high.initial_speed_m_s) == pytest.approx(OMEGA * math.cos(math.radians(60)) * RE, rel=1e-14)
+    assert high.burnout_speed_m_s < res.burnout_speed_m_s
+
+
+def test_multistage_invalid():
+    good = A.AscentStage(D("1.8E6"), D(280), D(80000), D(8000))
+    for bad in ((), ("etapa",), (A.AscentStage(D("1.8E6"), D(280), D(80000), D(-1)),)):
+        with pytest.raises(ControlError):
+            A.multistage_ascent(bad, D(3000), D("0.3"), D(10), D(10), D("0.03"), D(repr(MU)), D(repr(RE)))
+    with pytest.raises(ControlError):  # el giro debe caer en la 1.ª etapa
+        A.multistage_ascent((good,), D(3000), D("0.3"), D(10), D(1000), D("0.03"), D(repr(MU)), D(repr(RE)))
+    with pytest.raises(ControlError):
+        A.multistage_ascent((good,), D(3000), D("0.3"), D(10), D(10), D("0.03"), D(repr(MU)), D(repr(RE)),
+                 latitude_rad=D("1.6"))
+
+
+def test_multistage_statement_entry():
+    res = P.ascenso_varias_etapas(
+        mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", payload="3 t", cd="0.3", area="10 m^2",
+        pitch_time="10 s", kick="2 deg", rotation_rate="7.2921150E-5 rad/s", latitude="0 deg",
+        stages=[dict(thrust="1.8 MN", isp="280 s", propellant="80 t", dry="8 t"),
+                dict(thrust="300 kN", isp="320 s", propellant="20 t", dry="2 t")])
+    assert float(res.burnout_speed_m_s) == pytest.approx(float(engine_multi().burnout_speed_m_s), rel=1e-12)
+    with pytest.raises(ControlError):
+        P.ascenso_varias_etapas(mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", payload="3 t",
+                                cd="0.3", area="10 m^2", pitch_time="10 s", kick="2 deg",
+                                stages=[dict(thrust="1.8 MN", isp="280 s")])
+
+
+def test_kick_jump_only_with_rotation():
+    assert engine_multi(omega=0.0).kick_jump_m_s.copy_abs() < D("1E-40")
+    assert engine_multi().kick_jump_m_s != 0

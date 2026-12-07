@@ -1206,6 +1206,8 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 > `AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md`.
 >
 > 2026-12-07 (cuarto corte, «lo no demostrado»): elementos → estado, propagación de (r, v), sol-síncrona, inclinación crítica, Molniya y pérdidas de lanzamiento calculadas (giro gravitatorio 2D), con oráculos independientes (RK4, scipy, float) y **sin caso oficial**. Por eso el estado de la familia pasa a «implementado con evidencia independiente, sin validación oficial» para L1/L2, no a validado. Falta la visibilidad. Sin CI de GitHub.
+>
+> 2026-12-07 (quinto corte, «tierra–satélite»): huella, elevación/acimut/alcance, ρ̇ y Doppler, ventanas de visibilidad, cobertura, eclipse cilíndrico y posición del Sol (`AEROSPACE_AE_TIERRA_VISIBILIDAD_MATRIX.md`); ascenso con rotación terrestre y varias etapas. Evidencia: oráculos float, barrido numérico, diferencias finitas, scipy; caso publicado Meeus 25.a por fuente secundaria: 1 de 2 cifras coincide (α `xfail` estricto). Estado de L5–L8: «implementado con evidencia independiente», no validado. Sin densidad > 86 km ni banco persistente de ejercicios. Sin CI de GitHub.
 
 - Kepler;
 - elementos orbitales;

@@ -60,6 +60,15 @@ CASES = {
     "gravity-turn": dict(mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", mass="120 t",
                          thrust="1.8 MN", isp="290 s", burn_time="150 s", cd="0.3", area="10 m^2",
                          pitch_time="10 s", kick="2 deg"),
+    "sun": dict(jde="2448908.5"),
+    "look-angles": dict(r="4000 km; -3000 km; 5500 km", v="-5 km/s; -2 km/s; 4 km/s", jd_ut="2461382.0",
+                        latitude="40.4 deg", longitude="-3.7 deg", height="650 m",
+                        equatorial_radius="6378.137 km", flattening="0.0033528106647474805",
+                        rotation_rate="7.2921150E-5 rad/s"),
+    "ground-track": dict(r="4000 km; -3000 km; 5500 km", jd_ut="2461382.0", equatorial_radius="6378.137 km",
+                         flattening="0.0033528106647474805"),
+    "coverage": dict(altitude="800 km", min_elevation="10 deg", body_radius="6378.137 km"),
+    "eclipse": dict(altitude="400 km", beta="30 deg", body_radius="6378.137 km", mu="3.986004418E14 m^3/s^2"),
 }
 
 
@@ -299,3 +308,25 @@ def test_transfer_view_geometry_comes_from_engine_radii(qtbot, tmp_path):
     panel.target_km.setText("muy lejos")
     panel.compute_transfer()
     assert panel.transfer_view.geometry()["circles"] == []
+
+
+def test_ui_exercise_panel_uses_service(qtbot, tmp_path):
+    from academic_core.ui.aerospace import OrbitPanel
+    core = _core(tmp_path)
+    panel = OrbitPanel(core)
+    qtbot.addWidget(panel)
+    assert panel.exercise_combo.count() == len(core.aero_exercises.keys())
+    key = panel.exercise_combo.currentData()
+    assert core.aero_exercises.get(key).statement in panel.exercise_statement.text()
+    value, _, _ = core.aero_exercises.engine_value(key)
+    panel.exercise_answer.setText(f"{float(value):.5g}")
+    panel.check_exercise()
+    assert panel.last_exercise.correct and panel.exercise_result.text().startswith("Correcto")
+    panel.exercise_answer.setText(str(value * 2))
+    panel.check_exercise()
+    assert not panel.last_exercise.correct and "No coincide" in panel.exercise_result.text()
+    panel.exercise_answer.setText("mucho")
+    panel.check_exercise()
+    assert panel.last_exercise is None and panel.exercise_result.text().startswith("error")
+    panel.exercise_combo.setCurrentIndex(3)
+    assert panel.exercise_result.text() == "" and panel.exercise_answer.text() == ""

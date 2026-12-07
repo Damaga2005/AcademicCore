@@ -1,0 +1,510 @@
+# SPDX-License-Identifier: MIT
+"""AE geometría tierra–satélite: Sol, sitio, huella, visibilidad, Doppler, cobertura, eclipses.
+
+* ``sun_position``: posición aparente del Sol de baja precisión (Meeus, cap. 25 de la 2.ª ed.):
+  longitud aparente λ, ascensión recta α, declinación δ, distancia R y vector unitario ECI (del
+  equinoccio de la fecha). Precisión del método ~0,01°.
+* ``site_position``: estación en un elipsoide de revolución (a, f) a partir de latitud geodésica,
+  longitud y altura → vector fijo a la Tierra (ECEF). ``geodetic_from_ecef`` es la inversa
+  (iteración de punto fijo con tolerancia y presupuesto explícitos).
+* ``ground_track``: (r ECI, fecha juliana UT) → latitud geocéntrica y geodésica, longitud, altura
+  (ECI → ECEF con el GMST de ``orbit_state``; sin precesión/nutación ni movimiento del polo).
+* ``look_angles``: alcance, acimut (desde el norte hacia el este), elevación y velocidad radial
+  desde una estación (marco SEZ); ``doppler_shift``: f_r − f = −f·ρ̇/c (primer orden).
+* ``visibility_windows``: pasos sobre la estación (elevación ≥ máscara) propagando el estado con
+  ``state_vector.propagate_state``; barrido de paso fijo y bisección de los cruces.
+* ``coverage``: ángulo de nadir η, ángulo central λ y alcance máximo para una elevación mínima.
+* ``eclipse_state`` y ``eclipse_fraction``: sombra cilíndrica del cuerpo (sin penumbra).
+
+Segundo camino (comprobaciones): |SEZ| = alcance, sin(el) = ρ̂·ẑ_local por otro producto, ida y
+vuelta geodésica, ley de los cosenos en la cobertura, identidades de la sombra.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
+    decimal_atan2,
+    decimal_cos,
+    decimal_sin,
+    decimal_sqrt,
+    make_context,
+)
+from academic_core.domain.circuits.math.trig import decimal_acos, decimal_asin, decimal_pi
+from academic_core.domain.circuits.orbital.lambert import cross, dot, norm, scale, sub
+from academic_core.domain.circuits.orbital.orbit_state import gmst_deg
+from academic_core.domain.circuits.orbital.state_vector import propagate_state
+from academic_core.domain.circuits.orbital.transfers import compare, compare_abs
+
+GROUND_VERSION = "ae-ground/1"
+_TINY = Decimal("1E-30")
+
+
+def _dec(value: object, label: str) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, Decimal) or not value.is_finite():
+        raise ControlError(ControlStatus.INVALID, f"{label} debe ser un Decimal finito")
+    return value
+
+
+def _pos(value: object, label: str) -> Decimal:
+    v = _dec(value, label)
+    if v <= 0:
+        raise ControlError(ControlStatus.INVALID, f"{label} debe ser > 0")
+    return v
+
+
+def _vec(v: object, label: str) -> tuple:
+    if not isinstance(v, (tuple, list)) or len(v) != 3:
+        raise ControlError(ControlStatus.INVALID, f"{label}: vector de 3 componentes")
+    return tuple(_dec(x, f"{label}[{k}]") for k, x in enumerate(v))
+
+
+def _rad(deg: Decimal) -> Decimal:
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(deg, decimal_pi()), Decimal(180))
+
+
+def _deg(rad: Decimal) -> Decimal:
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(rad, Decimal(180)), decimal_pi())
+
+
+def _wrap360(deg: Decimal) -> Decimal:
+    ctx = make_context()
+    x = ctx.remainder(deg, Decimal(360))
+    return ctx.add(x, Decimal(360)) if x < 0 else x
+
+
+def _verified(checks: tuple) -> bool:
+    return bool(checks) and all(c.passed for c in checks)
+
+
+def _rot_z(v: tuple, ang: Decimal) -> tuple:
+    """Componentes de v en un marco girado +ang alrededor de z (ECI → ECEF con ang = GMST)."""
+    ctx = make_context()
+    c, s = decimal_cos(ang), decimal_sin(ang)
+    return (ctx.add(ctx.multiply(c, v[0]), ctx.multiply(s, v[1])),
+            ctx.subtract(ctx.multiply(c, v[1]), ctx.multiply(s, v[0])), v[2])
+
+
+# -- Sol --------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class SunPosition:
+    jde: Decimal
+    apparent_longitude_deg: Decimal
+    right_ascension_deg: Decimal
+    declination_deg: Decimal
+    distance_au: Decimal
+    obliquity_deg: Decimal
+    unit_eci: tuple
+    checks: tuple
+    hypotheses: tuple = ("Meeus cap. 25, baja precisión (~0,01°)", "equinoccio y ecuador de la fecha",
+                         "fecha en tiempo dinámico (JDE)")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def right_ascension_signed_deg(self) -> Decimal:
+        """α en (−180°, 180°], como la escriben algunas fuentes."""
+        a = self.right_ascension_deg
+        return a - 360 if a > 180 else a
+
+
+def sun_position(jde: Decimal) -> SunPosition:
+    ctx = make_context()
+    jd = _dec(jde, "JDE")
+    t = ctx.divide(ctx.subtract(jd, Decimal("2451545.0")), Decimal(36525))
+    t2 = ctx.multiply(t, t)
+    l0 = _wrap360(ctx.add(ctx.add(Decimal("280.46646"), ctx.multiply(Decimal("36000.76983"), t)),
+                          ctx.multiply(Decimal("0.0003032"), t2)))
+    m = _wrap360(ctx.subtract(ctx.add(Decimal("357.52911"), ctx.multiply(Decimal("35999.05029"), t)),
+                              ctx.multiply(Decimal("0.0001537"), t2)))
+    e = ctx.subtract(ctx.subtract(Decimal("0.016708634"), ctx.multiply(Decimal("0.000042037"), t)),
+                     ctx.multiply(Decimal("0.0000001267"), t2))
+    mr = _rad(m)
+    c = ctx.add(ctx.add(
+        ctx.multiply(ctx.subtract(ctx.subtract(Decimal("1.914602"), ctx.multiply(Decimal("0.004817"), t)),
+                                  ctx.multiply(Decimal("0.000014"), t2)), decimal_sin(mr)),
+        ctx.multiply(ctx.subtract(Decimal("0.019993"), ctx.multiply(Decimal("0.000101"), t)),
+                     decimal_sin(ctx.multiply(Decimal(2), mr)))),
+        ctx.multiply(Decimal("0.000289"), decimal_sin(ctx.multiply(Decimal(3), mr))))
+    true_lon = ctx.add(l0, c)
+    nu = ctx.add(m, c)
+    r_au = ctx.divide(ctx.multiply(Decimal("1.000001018"), ctx.subtract(Decimal(1), ctx.multiply(e, e))),
+                      ctx.add(Decimal(1), ctx.multiply(e, decimal_cos(_rad(nu)))))
+    omega = _rad(ctx.subtract(Decimal("125.04"), ctx.multiply(Decimal("1934.136"), t)))
+    lam = _wrap360(ctx.subtract(ctx.subtract(true_lon, Decimal("0.00569")),
+                                ctx.multiply(Decimal("0.00478"), decimal_sin(omega))))
+    eps0 = ctx.add(Decimal(23), ctx.divide(ctx.add(Decimal(26), ctx.divide(
+        ctx.add(ctx.subtract(ctx.subtract(Decimal("21.448"), ctx.multiply(Decimal("46.8150"), t)),
+                             ctx.multiply(Decimal("0.00059"), t2)),
+                ctx.multiply(Decimal("0.001813"), ctx.multiply(t2, t))), Decimal(60))), Decimal(60)))
+    eps = ctx.add(eps0, ctx.multiply(Decimal("0.00256"), decimal_cos(omega)))
+    lr, er = _rad(lam), _rad(eps)
+    sl, cl, se, ce = decimal_sin(lr), decimal_cos(lr), decimal_sin(er), decimal_cos(er)
+    alpha = _wrap360(_deg(decimal_atan2(ctx.multiply(ce, sl), cl)))
+    delta = _deg(decimal_asin(ctx.multiply(se, sl)))
+    u = (cl, ctx.multiply(ce, sl), ctx.multiply(se, sl))
+    ar, dr = _rad(alpha), _rad(delta)
+    u2 = (ctx.multiply(decimal_cos(dr), decimal_cos(ar)), ctx.multiply(decimal_cos(dr), decimal_sin(ar)),
+          decimal_sin(dr))
+    checks = (
+        compare("|û_Sol| = 1", norm(u), Decimal(1)),
+        compare_abs("û desde (λ, ε) = û desde (α, δ)", norm(sub(u, u2)), Decimal(0), Decimal("1E-30")),
+    )
+    return SunPosition(jd, lam, alpha, delta, r_au, eps, u, checks)
+
+
+# -- sitio y huella ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Site:
+    latitude_rad: Decimal      # geodésica
+    longitude_rad: Decimal     # este positivo
+    height_m: Decimal
+    equatorial_radius_m: Decimal
+    flattening: Decimal
+    ecef: tuple
+
+    @property
+    def latitude_deg(self) -> Decimal:
+        return _deg(self.latitude_rad)
+
+
+def site_position(latitude_rad: Decimal, longitude_rad: Decimal, height_m: Decimal,
+                  equatorial_radius_m: Decimal, flattening: Decimal = Decimal(0)) -> Site:
+    ctx = make_context()
+    lat, lon, h = _dec(latitude_rad, "latitud"), _dec(longitude_rad, "longitud"), _dec(height_m, "altura")
+    a, f = _pos(equatorial_radius_m, "radio ecuatorial"), _dec(flattening, "achatamiento")
+    if not 0 <= f < 1:
+        raise ControlError(ControlStatus.INVALID, "0 <= achatamiento < 1")
+    if lat.copy_abs() > ctx.divide(decimal_pi(), Decimal(2)):
+        raise ControlError(ControlStatus.INVALID, "|latitud| <= 90°")
+    e2 = ctx.subtract(ctx.multiply(Decimal(2), f), ctx.multiply(f, f))
+    sp, cp = decimal_sin(lat), decimal_cos(lat)
+    n = ctx.divide(a, decimal_sqrt(ctx.subtract(Decimal(1), ctx.multiply(e2, ctx.multiply(sp, sp)))))
+    nh = ctx.add(n, h)
+    ecef = (ctx.multiply(ctx.multiply(nh, cp), decimal_cos(lon)),
+            ctx.multiply(ctx.multiply(nh, cp), decimal_sin(lon)),
+            ctx.multiply(ctx.add(ctx.multiply(n, ctx.subtract(Decimal(1), e2)), h), sp))
+    return Site(lat, lon, h, a, f, ecef)
+
+
+@dataclass(frozen=True)
+class Geodetic:
+    latitude_rad: Decimal
+    geocentric_latitude_rad: Decimal
+    longitude_rad: Decimal
+    height_m: Decimal
+    iterations: int
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def latitude_deg(self) -> Decimal:
+        return _deg(self.latitude_rad)
+
+    @property
+    def geocentric_latitude_deg(self) -> Decimal:
+        return _deg(self.geocentric_latitude_rad)
+
+    @property
+    def longitude_deg(self) -> Decimal:
+        """Longitud en (−180°, 180°]."""
+        return _deg(self.longitude_rad)
+
+
+def geodetic_from_ecef(r_ecef: tuple, equatorial_radius_m: Decimal, flattening: Decimal = Decimal(0),
+                       max_iter: int = 100) -> Geodetic:
+    ctx = make_context()
+    x, y, z = _vec(r_ecef, "r ECEF")
+    a, f = _pos(equatorial_radius_m, "radio ecuatorial"), _dec(flattening, "achatamiento")
+    if not 0 <= f < 1:
+        raise ControlError(ControlStatus.INVALID, "0 <= achatamiento < 1")
+    e2 = ctx.subtract(ctx.multiply(Decimal(2), f), ctx.multiply(f, f))
+    rho = decimal_sqrt(ctx.add(ctx.multiply(x, x), ctx.multiply(y, y)))
+    r = norm((x, y, z))
+    if r == 0:
+        raise ControlError(ControlStatus.INVALID, "r no puede ser nulo")
+    lon = decimal_atan2(y, x) if rho != 0 else Decimal(0)
+    geoc = decimal_atan2(z, rho)
+    lat, it = geoc, 0
+    for it in range(1, max_iter + 1):
+        sp = decimal_sin(lat)
+        n = ctx.divide(a, decimal_sqrt(ctx.subtract(Decimal(1), ctx.multiply(e2, ctx.multiply(sp, sp)))))
+        new = decimal_atan2(ctx.add(z, ctx.multiply(ctx.multiply(n, e2), sp)), rho)
+        done = ctx.subtract(new, lat).copy_abs() < Decimal("1E-40")
+        lat = new
+        if done:
+            break
+    else:
+        raise ControlError(ControlStatus.MAX_ITERATIONS, "latitud geodésica sin converger")
+    sp, cp = decimal_sin(lat), decimal_cos(lat)
+    n = ctx.divide(a, decimal_sqrt(ctx.subtract(Decimal(1), ctx.multiply(e2, ctx.multiply(sp, sp)))))
+    if cp.copy_abs() > Decimal("1E-10"):
+        h = ctx.subtract(ctx.divide(rho, cp), n)
+    else:
+        h = ctx.subtract(ctx.divide(z.copy_abs(), sp.copy_abs()), ctx.multiply(n, ctx.subtract(Decimal(1), e2)))
+    back = site_position(lat, lon, h, a, f).ecef
+    checks = (compare_abs("ida y vuelta geodésica (|Δr|/|r|)", ctx.divide(norm(sub(back, (x, y, z))), r),
+                          Decimal(0), Decimal("1E-30")),)
+    return Geodetic(lat, geoc, lon, h, it, checks)
+
+
+def ground_track(r_eci: tuple, jd_ut: Decimal, equatorial_radius_m: Decimal,
+                 flattening: Decimal = Decimal(0)) -> Geodetic:
+    """Subpunto del satélite: ECI → ECEF girando el GMST (sin precesión/nutación ni polo)."""
+    r = _vec(r_eci, "r ECI")
+    theta = _rad(gmst_deg(_dec(jd_ut, "fecha juliana UT")))
+    return geodetic_from_ecef(_rot_z(r, theta), equatorial_radius_m, flattening)
+
+
+# -- ángulos de observación y Doppler ---------------------------------------------------------
+
+@dataclass(frozen=True)
+class LookAngles:
+    range_m: Decimal
+    azimuth_rad: Decimal
+    elevation_rad: Decimal
+    range_rate_m_s: Decimal | None
+    sez: tuple
+    checks: tuple
+    hypotheses: tuple = ("ECI → ECEF por el GMST (sin precesión/nutación ni movimiento del polo)",
+                         "acimut desde el norte hacia el este", "sin refracción")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def azimuth_deg(self) -> Decimal:
+        return _deg(self.azimuth_rad)
+
+    @property
+    def elevation_deg(self) -> Decimal:
+        return _deg(self.elevation_rad)
+
+
+def look_angles(r_eci: tuple, jd_ut: Decimal, site: Site, v_eci: tuple | None = None,
+                rotation_rate_rad_s: Decimal = Decimal(0)) -> LookAngles:
+    ctx = make_context()
+    if not isinstance(site, Site):
+        raise ControlError(ControlStatus.INVALID, "site: se esperaba Site")
+    r = _vec(r_eci, "r ECI")
+    theta = _rad(gmst_deg(_dec(jd_ut, "fecha juliana UT")))
+    r_e = _rot_z(r, theta)
+    rho = sub(r_e, site.ecef)
+    rng = norm(rho)
+    if rng == 0:
+        raise ControlError(ControlStatus.INVALID, "el satélite está en la estación")
+    sp, cp = decimal_sin(site.latitude_rad), decimal_cos(site.latitude_rad)
+    sl, cl = decimal_sin(site.longitude_rad), decimal_cos(site.longitude_rad)
+    south = (ctx.multiply(sp, cl), ctx.multiply(sp, sl), ctx.minus(cp))
+    east = (ctx.minus(sl), cl, Decimal(0))
+    up = (ctx.multiply(cp, cl), ctx.multiply(cp, sl), sp)
+    s_, e_, z_ = dot(rho, south), dot(rho, east), dot(rho, up)
+    el = decimal_asin(ctx.divide(z_, rng))
+    az = decimal_atan2(e_, ctx.minus(s_))
+    if az < 0:
+        az = ctx.add(az, ctx.multiply(Decimal(2), decimal_pi()))
+    rate = None
+    if v_eci is not None:
+        v = _vec(v_eci, "v ECI")
+        w = _dec(rotation_rate_rad_s, "velocidad de rotación")
+        v_e = sub(_rot_z(v, theta), cross((Decimal(0), Decimal(0), w), r_e))
+        rate = ctx.divide(dot(rho, v_e), rng)
+    checks = (
+        compare("|(S, E, Z)| = alcance", norm((s_, e_, z_)), rng),
+        compare_abs("sin(el) = ρ̂·(ẑ local) por la normal al elipsoide",
+                    ctx.subtract(decimal_sin(el), dot(scale(ctx.divide(Decimal(1), rng), rho), up)),
+                    Decimal(0), Decimal("1E-30")),
+    )
+    return LookAngles(rng, az, el, rate, (s_, e_, z_), checks)
+
+
+def doppler_shift(frequency_hz: Decimal, range_rate_m_s: Decimal,
+                  light_speed_m_s: Decimal = Decimal(299792458)) -> Decimal:
+    """f_recibida − f = −f·ρ̇/c (primer orden; ρ̇ > 0 alejándose)."""
+    ctx = make_context()
+    f = _pos(frequency_hz, "frecuencia")
+    return ctx.minus(ctx.divide(ctx.multiply(f, _dec(range_rate_m_s, "ρ̇")), _pos(light_speed_m_s, "c")))
+
+
+# -- ventanas de visibilidad ------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Pass:
+    rise_s: Decimal | None   # None: ya visible al empezar
+    set_s: Decimal | None    # None: sigue visible al terminar
+    max_elevation_deg: Decimal
+    max_elevation_s: Decimal
+
+
+@dataclass(frozen=True)
+class Visibility:
+    passes: tuple
+    samples: int
+    checks: tuple
+    hypotheses: tuple = ("dos cuerpos (propagate_state)", "barrido de paso fijo + bisección hasta 1E-6 s",
+                         "un paso más corto que el barrido puede no detectarse")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site, duration_s: Decimal,
+                       step_s: Decimal, min_elevation_rad: Decimal, mu_m3_s2: Decimal) -> Visibility:
+    ctx = make_context()
+    r0, v0 = _vec(r0_eci, "r0"), _vec(v0_eci, "v0")
+    jd0, dur, step = _dec(jd0_ut, "fecha juliana UT"), _pos(duration_s, "duración"), _pos(step_s, "paso")
+    mask, mu = _dec(min_elevation_rad, "máscara"), _pos(mu_m3_s2, "mu")
+    if ctx.divide(dur, step) > 100000:
+        raise ControlError(ControlStatus.INVALID, "demasiadas muestras (duración/paso > 100 000)")
+
+    def elev(t):
+        st = propagate_state(r0, v0, t, mu)
+        jd = ctx.add(jd0, ctx.divide(t, Decimal(86400)))
+        return ctx.subtract(look_angles(st.r_vec, jd, site).elevation_rad, mask)
+
+    def root(a, fa, b):
+        for _ in range(200):
+            if ctx.subtract(b, a) <= Decimal("1E-6"):
+                break
+            mid = ctx.divide(ctx.add(a, b), Decimal(2))
+            fm = elev(mid)
+            if (fm >= 0) == (fa >= 0):
+                a, fa = mid, fm
+            else:
+                b = mid
+        return ctx.divide(ctx.add(a, b), Decimal(2))
+
+    n = int((dur / step).to_integral_value(rounding="ROUND_CEILING"))
+    times = [min(ctx.multiply(step, Decimal(k)), dur) for k in range(n + 1)]
+    vals = [elev(t) for t in times]
+    passes, rise, best, best_t = [], None, None, None
+    up = vals[0] >= 0
+    if up:
+        best, best_t = vals[0], times[0]
+    for k in range(1, len(times)):
+        a, b, fa, fb = times[k - 1], times[k], vals[k - 1], vals[k]
+        if not up and fb >= 0:
+            rise, up, best, best_t = root(a, fa, b), True, fb, b
+        elif up and fb < 0:
+            passes.append(Pass(rise, root(a, fa, b), _deg(ctx.add(best, mask)), best_t))
+            up, rise = False, None
+        elif up and fb > best:
+            best, best_t = fb, b
+    if up:
+        passes.append(Pass(rise, None, _deg(ctx.add(best, mask)), best_t))
+    checks = []
+    for p in passes:
+        for t in (p.rise_s, p.set_s):
+            if t is not None:
+                checks.append(compare_abs("elevación = máscara en el cruce", elev(t), Decimal(0), Decimal("1E-8")))
+    if not checks:
+        checks.append(compare_abs("sin cruces: el signo no cambia en el barrido",
+                                  Decimal(0) if all((v >= 0) == up for v in vals) else Decimal(1),
+                                  Decimal(0), Decimal(0)))
+    return Visibility(tuple(passes), len(times), tuple(checks))
+
+
+# -- cobertura --------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Coverage:
+    nadir_angle_rad: Decimal
+    central_angle_rad: Decimal
+    max_range_m: Decimal
+    area_fraction: Decimal
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def nadir_angle_deg(self) -> Decimal:
+        return _deg(self.nadir_angle_rad)
+
+    @property
+    def central_angle_deg(self) -> Decimal:
+        return _deg(self.central_angle_rad)
+
+
+def coverage(altitude_m: Decimal, min_elevation_rad: Decimal, body_radius_m: Decimal) -> Coverage:
+    """Cuerpo esférico: sin η = R·cos ε/(R + h); λ = 90° − ε − η; D = R·sin λ/sin η."""
+    ctx = make_context()
+    h, eps, rb = _pos(altitude_m, "altitud"), _dec(min_elevation_rad, "elevación mínima"), _pos(body_radius_m, "radio")
+    half_pi = ctx.divide(decimal_pi(), Decimal(2))
+    if not 0 <= eps < half_pi:
+        raise ControlError(ControlStatus.INVALID, "0 <= elevación mínima < 90°")
+    rs = ctx.add(rb, h)
+    eta = decimal_asin(ctx.divide(ctx.multiply(rb, decimal_cos(eps)), rs))
+    lam = ctx.subtract(ctx.subtract(half_pi, eps), eta)
+    d = ctx.divide(ctx.multiply(rb, decimal_sin(lam)), decimal_sin(eta))
+    frac = ctx.divide(ctx.subtract(Decimal(1), decimal_cos(lam)), Decimal(2))
+    law = decimal_sqrt(ctx.subtract(ctx.add(ctx.multiply(rb, rb), ctx.multiply(rs, rs)),
+                                    ctx.multiply(ctx.multiply(Decimal(2), ctx.multiply(rb, rs)), decimal_cos(lam))))
+    checks = (compare("D por la ley de los cosenos", law, d),)
+    return Coverage(eta, lam, d, frac, checks)
+
+
+# -- eclipses (sombra cilíndrica) -------------------------------------------------------------
+
+def eclipse_state(r_eci: tuple, sun_unit_eci: tuple, body_radius_m: Decimal) -> bool:
+    """True si el satélite está en la sombra cilíndrica (lado nocturno y dentro del cilindro)."""
+    ctx = make_context()
+    r, s = _vec(r_eci, "r"), _vec(sun_unit_eci, "û Sol")
+    rb = _pos(body_radius_m, "radio")
+    sn = norm(s)
+    if sn == 0:
+        raise ControlError(ControlStatus.INVALID, "û Sol nulo")
+    s = scale(ctx.divide(Decimal(1), sn), s)
+    along = dot(r, s)
+    return bool(along < 0 and norm(sub(r, scale(along, s))) < rb)
+
+
+@dataclass(frozen=True)
+class EclipseFraction:
+    beta_rad: Decimal
+    critical_beta_rad: Decimal
+    fraction: Decimal
+    duration_s: Decimal
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def eclipse_fraction(altitude_m: Decimal, beta_rad: Decimal, body_radius_m: Decimal,
+                     mu_m3_s2: Decimal) -> EclipseFraction:
+    """Órbita circular, sombra cilíndrica: f = acos(sqrt(h² + 2Rh)/((R + h) cos β))/π si |β| < β*,
+    con sin β* = R/(R + h); 0 en otro caso."""
+    ctx = make_context()
+    h, beta, rb, mu = _pos(altitude_m, "altitud"), _dec(beta_rad, "β"), _pos(body_radius_m, "radio"), _pos(mu_m3_s2, "mu")
+    if beta.copy_abs() > ctx.divide(decimal_pi(), Decimal(2)):
+        raise ControlError(ControlStatus.INVALID, "|β| <= 90°")
+    rs = ctx.add(rb, h)
+    crit = decimal_asin(ctx.divide(rb, rs))
+    period = ctx.multiply(ctx.multiply(Decimal(2), decimal_pi()), decimal_sqrt(ctx.divide(ctx.power(rs, 3), mu)))
+    if beta.copy_abs() >= crit:
+        frac = Decimal(0)
+    else:
+        num = decimal_sqrt(ctx.add(ctx.multiply(h, h), ctx.multiply(Decimal(2), ctx.multiply(rb, h))))
+        frac = ctx.divide(decimal_acos(ctx.divide(num, ctx.multiply(rs, decimal_cos(beta)))), decimal_pi())
+    # Segundo camino: en β = 0 la sombra es el arco con |r sin θ| < R ⇒ f = asin(R/r)/π
+    checks = (compare("f(β=0) = asin(R/r)/π", ctx.divide(
+        decimal_acos(ctx.divide(decimal_sqrt(ctx.add(ctx.multiply(h, h), ctx.multiply(Decimal(2), ctx.multiply(rb, h)))), rs)),
+        decimal_pi()), ctx.divide(crit, decimal_pi())),)
+    return EclipseFraction(beta, crit, frac, ctx.multiply(frac, period), checks)

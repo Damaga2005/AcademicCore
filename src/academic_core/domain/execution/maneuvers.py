@@ -30,7 +30,8 @@ from academic_core.domain.execution.model import (
 
 OPERATION = "physics.maneuvers"
 OPERATIONS = (OPERATION,)
-_VECTOR_KEYS = {"lambert": frozenset({"r1", "r2"}), "propagate": frozenset({"r", "v"})}  # datos vectoriales por tipo
+_VECTOR_KEYS = {"lambert": frozenset({"r1", "r2"}), "propagate": frozenset({"r", "v"}),
+                "look-angles": frozenset({"r", "v"}), "ground-track": frozenset({"r"})}  # datos vectoriales por tipo
 
 
 def _spec():
@@ -138,6 +139,32 @@ def _spec():
             ("burnout_altitude_m", lambda r: r.burnout_altitude_m, "m", "dh/dt = v sin γ"),
             ("burnout_gamma_deg", lambda r: r.burnout_gamma_deg, "deg",
              "dγ/dt = −(g − v²/r) cos γ / v"))),
+        "sun": (P.posicion_sol, "Posición aparente del Sol (Meeus cap. 25)", (
+            ("declination_deg", lambda r: r.declination_deg, "deg", "sin δ = sin ε·sin λ"),
+            ("right_ascension_deg", lambda r: r.right_ascension_deg, "deg", "tan α = cos ε·sin λ / cos λ"),
+            ("apparent_longitude_deg", lambda r: r.apparent_longitude_deg, "deg",
+             "λ = L0 + C − 0,00569 − 0,00478·sin Ω"),
+            ("distance_au", lambda r: r.distance_au, "AU", "R = 1,000001018·(1 − e²)/(1 + e cos ν)"),
+            ("obliquity_deg", lambda r: r.obliquity_deg, "deg", "ε = ε0 + 0,00256·cos Ω"))),
+        "look-angles": (P.angulos_observacion, "Ángulos de observación desde una estación", (
+            ("elevation_deg", lambda r: r.elevation_deg, "deg", "sin el = Z/ρ (marco SEZ)"),
+            ("azimuth_deg", lambda r: r.azimuth_deg, "deg", "tan az = E/(−S)"),
+            ("range_m", lambda r: r.range_m, "m", "ρ = |r_ECEF − r_estación|"),
+            ("range_rate_m_s", lambda r: r.range_rate_m_s, "m/s", "ρ̇ = ρ·(v_ECEF − ω×r)/|ρ|"))),
+        "ground-track": (P.traza_en_tierra, "Subpunto del satélite", (
+            ("latitude_deg", lambda r: r.latitude_deg, "deg", "φ geodésica por iteración"),
+            ("longitude_deg", lambda r: r.longitude_deg, "deg", "λ = atan2(y_ECEF, x_ECEF), r_ECEF = R3(GMST)·r_ECI"),
+            ("geocentric_latitude_deg", lambda r: r.geocentric_latitude_deg, "deg", "φ' = atan2(z, √(x² + y²))"),
+            ("height_m", lambda r: r.height_m, "m", "h = ρ/cos φ − N"))),
+        "coverage": (P.cobertura, "Cobertura para una elevación mínima", (
+            ("central_angle_deg", lambda r: r.central_angle_deg, "deg", "λ = 90° − ε − η"),
+            ("nadir_angle_deg", lambda r: r.nadir_angle_deg, "deg", "sin η = R cos ε/(R + h)"),
+            ("max_range_m", lambda r: r.max_range_m, "m", "D = R sin λ / sin η"),
+            ("area_fraction", lambda r: r.area_fraction, "", "(1 − cos λ)/2"))),
+        "eclipse": (P.fraccion_eclipse, "Fracción de órbita en eclipse (sombra cilíndrica)", (
+            ("fraction", lambda r: r.fraction, "", "f = acos(√(h² + 2Rh)/((R + h) cos β))/π"),
+            ("duration_s", lambda r: r.duration_s, "s", "t = f·T"),
+            ("critical_beta_rad", lambda r: r.critical_beta_rad, "rad", "sin β* = R/(R + h)"))),
     }
 
 

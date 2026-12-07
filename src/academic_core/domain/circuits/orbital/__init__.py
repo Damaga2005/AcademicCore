@@ -193,8 +193,31 @@ from academic_core.domain.circuits.orbital.orbit_design import (  # noqa: E402
 )
 from academic_core.domain.circuits.orbital.ascent import (  # noqa: E402
     ASCENT_VERSION,
+    AscentStage,
     GravityTurn,
+    multistage_ascent,
     gravity_turn,
+)
+from academic_core.domain.circuits.orbital.ground import (  # noqa: E402
+    GROUND_VERSION,
+    Coverage,
+    EclipseFraction,
+    Geodetic,
+    LookAngles,
+    Pass,
+    Site,
+    SunPosition,
+    Visibility,
+    coverage,
+    doppler_shift,
+    eclipse_fraction,
+    eclipse_state,
+    geodetic_from_ecef,
+    ground_track,
+    look_angles,
+    site_position,
+    sun_position,
+    visibility_windows,
 )
 
 ENGINE_VERSION = "f16-orbital/1"
@@ -244,4 +267,9 @@ __all__ = [
     "STATE_VECTOR_VERSION", "StateVector", "state_from_elements", "PropagatedState", "propagate_state",
     "ORBIT_DESIGN_VERSION", "SunSynchronous", "sun_synchronous_inclination", "critical_inclination",
     "MolniyaDesign", "molniya_design", "ASCENT_VERSION", "GravityTurn", "gravity_turn",
+    "AscentStage", "multistage_ascent",
+    "GROUND_VERSION", "SunPosition", "sun_position", "Site", "site_position", "Geodetic",
+    "geodetic_from_ecef", "ground_track", "LookAngles", "look_angles", "doppler_shift", "Pass",
+    "Visibility", "visibility_windows", "Coverage", "coverage", "eclipse_state", "EclipseFraction",
+    "eclipse_fraction",
 ]

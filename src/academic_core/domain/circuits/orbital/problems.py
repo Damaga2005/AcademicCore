@@ -68,6 +68,7 @@ from academic_core.domain.circuits.orbital import lambert as LB
 from academic_core.domain.circuits.orbital import orbit_state as OS
 from academic_core.domain.circuits.orbital import rocket as RK
 from academic_core.domain.circuits.orbital import ascent as AS
+from academic_core.domain.circuits.orbital import ground as GR
 from academic_core.domain.circuits.orbital import orbit_design as OD
 from academic_core.domain.circuits.orbital import state_vector as SV
 from academic_core.domain.circuits.orbital.rocket import (
@@ -987,4 +988,95 @@ def ascenso_giro_gravitatorio(*, mu: str, body_radius: str, mass: str, thrust: s
                           S.parse_positive(mu, "mu", label="mu"),
                           S.parse_positive(body_radius, "length", label="radio del cuerpo"))
     require_verified(res.checks, "giro gravitatorio")
+    return res
+
+
+def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
+                          area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
+                          latitude: str = "0 deg") -> AS.GravityTurn:
+    """Ascenso de varias etapas con rotación. ``stages``: [{thrust, isp, propellant, dry}, ...]."""
+    if not isinstance(stages, (list, tuple)) or not stages:
+        raise ControlError(ControlStatus.INVALID, "stages: lista de etapas no vacía")
+    parsed = []
+    for k, sg in enumerate(stages, start=1):
+        if not isinstance(sg, dict) or set(sg) != {"thrust", "isp", "propellant", "dry"}:
+            raise ControlError(ControlStatus.INVALID, f"etapa {k}: claves thrust, isp, propellant, dry")
+        parsed.append(AS.AscentStage(S.parse_positive(sg["thrust"], "force", label=f"empuje {k}"),
+                                     S.parse_positive(sg["isp"], "time", label=f"Isp {k}"),
+                                     S.parse_positive(sg["propellant"], "mass", label=f"propulsante {k}"),
+                                     S.parse_nonnegative(sg["dry"], "mass", label=f"masa seca {k}")))
+    res = AS.multistage_ascent(tuple(parsed), S.parse_nonnegative(payload, "mass", label="carga útil"),
+                    _number(cd, "Cd"), S.parse_nonnegative(area, "area", label="área"),
+                    S.parse_positive(pitch_time, "time", label="instante del giro"),
+                    S.parse(kick, "angle", label="desvío"), S.parse_positive(mu, "mu", label="mu"),
+                    S.parse_positive(body_radius, "length", label="radio del cuerpo"),
+                    rotation_rate_rad_s=S.parse(rotation_rate, "angular_rate", label="rotación"),
+                    latitude_rad=S.parse(latitude, "angle", label="latitud"))
+    require_verified(res.checks, "ascenso de varias etapas")
+    return res
+
+
+# -- AE tierra–satélite: Sol, sitio, ángulos de observación, cobertura, eclipses, visibilidad -----
+
+def posicion_sol(*, jde: str) -> GR.SunPosition:
+    res = GR.sun_position(_number(jde, "JDE"))
+    require_verified(res.checks, "posición del Sol")
+    return res
+
+
+def _site(latitude, longitude, height, equatorial_radius, flattening):
+    return GR.site_position(S.parse(latitude, "angle", label="latitud"),
+                            S.parse(longitude, "angle", label="longitud"),
+                            S.parse(height, "length", label="altura"),
+                            S.parse_positive(equatorial_radius, "length", label="radio ecuatorial"),
+                            _number(flattening, "achatamiento"))
+
+
+def angulos_observacion(*, r: list, jd_ut: str, latitude: str, longitude: str, height: str,
+                        equatorial_radius: str, flattening: str = "0", v: list | None = None,
+                        rotation_rate: str = "0 rad/s") -> GR.LookAngles:
+    site = _site(latitude, longitude, height, equatorial_radius, flattening)
+    res = GR.look_angles(_vector(r, "length", "r"), _number(jd_ut, "fecha juliana UT"), site,
+                         None if v is None else _vector(v, "speed", "v"),
+                         S.parse(rotation_rate, "angular_rate", label="rotación"))
+    require_verified(res.checks, "ángulos de observación")
+    return res
+
+
+def traza_en_tierra(*, r: list, jd_ut: str, equatorial_radius: str, flattening: str = "0") -> GR.Geodetic:
+    res = GR.ground_track(_vector(r, "length", "r"), _number(jd_ut, "fecha juliana UT"),
+                          S.parse_positive(equatorial_radius, "length", label="radio ecuatorial"),
+                          _number(flattening, "achatamiento"))
+    require_verified(res.checks, "traza en tierra")
+    return res
+
+
+def cobertura(*, altitude: str, min_elevation: str, body_radius: str) -> GR.Coverage:
+    res = GR.coverage(S.parse_positive(altitude, "length", label="altitud"),
+                      S.parse(min_elevation, "angle", label="elevación mínima"),
+                      S.parse_positive(body_radius, "length", label="radio"))
+    require_verified(res.checks, "cobertura")
+    return res
+
+
+def fraccion_eclipse(*, altitude: str, beta: str, body_radius: str, mu: str) -> GR.EclipseFraction:
+    res = GR.eclipse_fraction(S.parse_positive(altitude, "length", label="altitud"),
+                              S.parse(beta, "angle", label="β"),
+                              S.parse_positive(body_radius, "length", label="radio"),
+                              S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "fracción de eclipse")
+    return res
+
+
+def ventanas_visibilidad(*, mu: str, r: list, v: list, jd_ut: str, latitude: str, longitude: str,
+                         height: str, equatorial_radius: str, duration: str, step: str,
+                         min_elevation: str, flattening: str = "0") -> GR.Visibility:
+    site = _site(latitude, longitude, height, equatorial_radius, flattening)
+    res = GR.visibility_windows(_vector(r, "length", "r"), _vector(v, "speed", "v"),
+                                _number(jd_ut, "fecha juliana UT"), site,
+                                S.parse_positive(duration, "time", label="duración"),
+                                S.parse_positive(step, "time", label="paso"),
+                                S.parse(min_elevation, "angle", label="máscara"),
+                                S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "ventanas de visibilidad")
     return res

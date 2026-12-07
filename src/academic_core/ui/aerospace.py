@@ -15,8 +15,8 @@ from decimal import Decimal, InvalidOperation
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
-    QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget,
 )
 
 from academic_core.domain.circuits.orbital import (
@@ -292,6 +292,40 @@ class OrbitPanel(QWidget):
         left.addWidget(transfer)
         self.last_transfer: dict = {}
 
+        # -- ejercicios: el servicio corrige con el motor; aquí no se calcula nada -----------
+        from academic_core.application.aero_exercises import AeroExerciseService
+        self.exercises = getattr(_core, "aero_exercises", None) or AeroExerciseService()
+        practice = Panel("Ejercicios")
+        self.exercise_combo = QComboBox()
+        self.exercise_combo.setAccessibleName("Ejercicio de maniobras")
+        for key in self.exercises.keys():
+            self.exercise_combo.addItem(key, key)
+        self.exercise_combo.currentIndexChanged.connect(self._exercise_selected)
+        practice.add(self.exercise_combo)
+        self.exercise_statement = QLabel("")
+        self.exercise_statement.setObjectName("CardStatus")
+        self.exercise_statement.setWordWrap(True)
+        self.exercise_statement.setAccessibleName("Enunciado del ejercicio")
+        practice.add(self.exercise_statement)
+        self.exercise_answer = QLineEdit("")
+        self.exercise_answer.setPlaceholderText("tu respuesta (número)")
+        self.exercise_answer.setAccessibleName("Respuesta al ejercicio")
+        self.exercise_answer.returnPressed.connect(self.check_exercise)
+        practice.add(self.exercise_answer)
+        self.btn_exercise = QPushButton("Corregir")
+        self.btn_exercise.setProperty("class", "subtle")
+        self.btn_exercise.setToolTip("Compara con el valor del motor (tolerancia relativa 0,5 %)")
+        self.btn_exercise.clicked.connect(self.check_exercise)
+        practice.add(self.btn_exercise)
+        self.exercise_result = QLabel("")
+        self.exercise_result.setObjectName("CardStatus")
+        self.exercise_result.setWordWrap(True)
+        self.exercise_result.setAccessibleName("Corrección del ejercicio")
+        practice.add(self.exercise_result)
+        self.last_exercise = None
+        left.addWidget(practice)
+        self._exercise_selected()
+
         runs = Panel("Ejecuciones")
         self.btn_replay = QPushButton("Repetir")
         self.btn_replay.setProperty("class", "subtle")
@@ -316,7 +350,16 @@ class OrbitPanel(QWidget):
         left_w = QWidget()
         left_w.setLayout(left)
         left_w.setMinimumWidth(220)
-        splitter.addWidget(left_w)
+        # La columna crece con los paneles (transferencia, ejercicios): se desplaza en vertical
+        # en lugar de aplastar los textos con salto de línea.
+        left_scroll = QScrollArea()
+        left_scroll.setWidgetResizable(True)
+        left_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        left_scroll.setWidget(left_w)
+        left_scroll.setMinimumWidth(240)
+        self.left_scroll = left_scroll
+        splitter.addWidget(left_scroll)
 
         # -- right: visualization + results --------------------------------------
         right_w = QWidget()
@@ -436,6 +479,33 @@ class OrbitPanel(QWidget):
         self.transfer_label.setText(text)
         self.transfer_label.show()
         self._set_state(UiState.SUCCESS, "ÉXITO")
+
+    def _exercise_selected(self, *_args) -> None:
+        key = self.exercise_combo.currentData()
+        if key is None:
+            return
+        ex = self.exercises.get(key)
+        self.exercise_statement.setText(f"{ex.statement}\nUnidad de la respuesta: {ex.unit}")
+        self.exercise_result.setText("")
+        self.exercise_answer.clear()
+
+    def check_exercise(self) -> None:
+        key = self.exercise_combo.currentData()
+        try:
+            res = self.exercises.check(key, self.exercise_answer.text())
+        except Exception as exc:  # respuesta no numérica u otra entrada inválida
+            self.last_exercise = None
+            self.exercise_result.setText(f"error: {str(exc)[:120]}")
+            return
+        self.last_exercise = res
+        if not res.verified:
+            self.exercise_result.setText("Sin veredicto: el motor no pudo verificar su resultado.")
+        elif res.correct:
+            self.exercise_result.setText(f"Correcto (error relativo {res.relative_error * 100:.2f} %).")
+        else:
+            self.exercise_result.setText(
+                f"No coincide: el motor da {res.engine_value:.6g} {res.unit} "
+                f"(error relativo {res.relative_error * 100:.2f} %, tolerancia 0,5 %).")
 
     @staticmethod
     def solve(h_km: Decimal) -> dict:

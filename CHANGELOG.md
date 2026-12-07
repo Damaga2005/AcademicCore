@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: quinto corte «tierra–satélite» y ascenso completo
+
+- **Motor nuevo** `orbital/ground.py` (`ae-ground/1`): `sun_position` (Meeus cap. 25), `site_position`,
+  `geodetic_from_ecef`, `ground_track`, `look_angles` (SEZ con ρ̇), `doppler_shift`, `visibility_windows`,
+  `coverage`, `eclipse_state`, `eclipse_fraction`; entradas de enunciado `posicion_sol`,
+  `angulos_observacion`, `traza_en_tierra`, `cobertura`, `fraccion_eclipse`, `ventanas_visibilidad`.
+- **`ascent.py` → `ae-ascent/2`**: `multistage_ascent` en cartesianas inerciales con rotación terrestre
+  (ω·cos φ), etapas en serie, pérdida de guiado calculada y salto de |v| del desvío instantáneo;
+  `gravity_turn` queda como envoltorio de una etapa. Entrada `ascenso_varias_etapas`.
+- **E0**: tipos `sun`, `look-angles`, `ground-track`, `coverage`, `eclipse` (24 en total).
+- **Interfaz**: panel «Ejercicios» (elige, muestra el enunciado, comprueba con `AeroExerciseService`);
+  columna izquierda con desplazamiento vertical.
+- **Validación**: Meeus 25.a, cifras de fuente secundaria (paquete R `oce`): δ coincide, α discrepa en
+  1,5E-5° (`xfail` estricto). Resto con oráculos float, barridos numéricos, diferencias finitas y scipy
+  DOP853 (ascenso de dos etapas con rotación). Mutación manual en `ground.py`: 9/9 detectados.
+- **No hecho**: densidad por encima de 86 km (difusión de especies de la norma 1976), banco persistente de
+  ejercicios, casos oficiales de visibilidad/eclipse/ascenso, precesión-nutación, refracción, penumbra.
+- Tests relacionados: `1039 passed, 3 skipped, 29 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, arquitectura, `ci_r_sin_referencias`, E01–E04, traza E0, F16, satcom, docs contra motor, una página por ruta, producto aeroespacial y UX; código de salida 0). CI de GitHub y suite completa: **no ejecutadas**.
+
 ## 2026-12-07 - AerospaceLab: cuarto corte «lo no demostrado»
 
 - **Motor nuevo** en `src/academic_core/domain/circuits/orbital/`:
