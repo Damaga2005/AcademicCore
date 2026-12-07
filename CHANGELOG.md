@@ -11,9 +11,11 @@
   v8.3.0: 64/64 casos de P.618 (Ap), 16 × 7 valores de P.838, 1050 valores de γ de P.676 (1-350 GHz) y 10 de N''
   coinciden a 1E-12 (medido ≤ 1,3E-14). Tabla 5 de P.838-3: 461/464 al redondeo, 3 a una unidad de la última cifra
   (registradas). Mutaciones: 6/6 detectadas.
-- Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_lluvia.py
-  tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py tests/test_architecture.py`: 188 passed
-  (lluvia 105, gases 25). CI de GitHub sin arrancar (facturación).
+- Centelleo troposférico (P.618-14 §2.4.1, θ ≥ 5°) en `propagation.py`: 48/48 casos de la hoja «A_Scint» a 1E-12.
+  El texto pide 0,01 % < p y la hoja usa p = 0,01 % (16 casos): se admite el borde y se documenta.
+- Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
+  tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
+  tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). CI de GitHub sin arrancar (facturación).
 
 ## 2026-12-07 - Suite completa del repositorio (local, por fichero)
 

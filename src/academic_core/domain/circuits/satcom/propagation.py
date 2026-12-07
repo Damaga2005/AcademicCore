@@ -285,3 +285,82 @@ def slant_path_rain_attenuation(*, latitude_deg: object, station_height_km: obje
     )
     require_verified(checks, "atenuación por lluvia en trayecto oblicuo")
     return SlantRainAttenuation(ls, lg, sp, r, zeta, lr, chi, nu, le, a001, beta, p, ap, "", checks)
+
+
+@dataclass(frozen=True)
+class Scintillation:
+    """P.618-14 §2.4.1: centelleo troposférico (θ ≥ 5°)."""
+
+    sigma_ref_db: Decimal
+    effective_path_m: Decimal       # L
+    effective_diameter_m: Decimal   # Deff
+    x: Decimal
+    g: Decimal
+    sigma_db: Decimal
+    a_p: Decimal
+    percentage: Decimal
+    fade_depth_db: Decimal          # A(p)
+    zero_reason: str
+    checks: tuple
+
+
+TURBULENT_LAYER_M = _D(1000)
+
+
+def scintillation_fade_depth(*, frequency_ghz: object, elevation_deg: object,
+                             antenna_diameter_m: object, antenna_efficiency: object,
+                             percentage: object, n_wet: object) -> Scintillation:
+    """Profundidad de desvanecimiento por centelleo excedida el p % (pasos 3-9).
+
+    ``n_wet`` es el término húmedo mediano de la refractividad (P.453): dato.
+    Dominio: 4 ≤ f ≤ 55 GHz, θ ≥ 5°, 0,01 ≤ p ≤ 50 % (fuera: UNSUPPORTED; el
+    borde 0,01 % lo usa el libro de validación de la UIT aunque el texto diga «<»);
+    0 < η ≤ 1, D > 0.
+    """
+    f = _dec(frequency_ghz, "frecuencia")
+    th = _dec(elevation_deg, "elevación")
+    d = _dec(antenna_diameter_m, "diámetro")
+    eta = _dec(antenna_efficiency, "eficiencia")
+    p = _dec(percentage, "porcentaje")
+    nw = _dec(n_wet, "Nwet")
+    if f < 4 or f > 55:
+        raise _fail(ControlStatus.UNSUPPORTED, "P.618-14 §2.4.1 solo vale para 4-55 GHz")
+    if th < 5:
+        raise _fail(ControlStatus.UNSUPPORTED, "θ < 5°: §2.4.1 no aplica (es §2.4.2/§2.4.3)")
+    if th > 90:
+        raise _fail(ControlStatus.INVALID, "elevación > 90°")
+    # El texto dice 0,01 % < p ≤ 50 %, pero el libro oficial de validación de la
+    # UIT (v8.3.0, hoja «P.618-14 A_Scint») evalúa p = 0,01 %: se admite el borde.
+    if p < _D("0.01") or p > 50:
+        raise _fail(ControlStatus.UNSUPPORTED, "§2.4.1 paso 8 solo vale para 0,01 % ≤ p ≤ 50 %")
+    if d <= 0 or eta <= 0 or eta > 1 or nw < 0:
+        raise _fail(ControlStatus.INVALID, "D > 0, 0 < η ≤ 1 y Nwet ≥ 0")
+    ctx = make_context()
+    s = decimal_sin(_rad(th))
+    sref = ctx.add(_D("3.6E-3"), ctx.multiply(_D("1E-4"), nw))
+    lpath = ctx.divide(ctx.multiply(2, TURBULENT_LAYER_M),
+                       ctx.add(ctx.sqrt(ctx.add(ctx.multiply(s, s), _D("2.35E-4"))), s))
+    deff = ctx.multiply(ctx.sqrt(eta), d)
+    x = ctx.multiply(ctx.multiply(_D("1.22"), ctx.multiply(deff, deff)), ctx.divide(f, lpath))
+    arg = ctx.subtract(
+        ctx.multiply(ctx.multiply(_D("3.86"), ctx.power(ctx.add(ctx.multiply(x, x), 1), ctx.divide(11, 12))),
+                     decimal_sin(ctx.multiply(ctx.divide(11, 6), decimal_atan(ctx.divide(1, x))))),
+        ctx.multiply(_D("7.08"), ctx.power(x, ctx.divide(5, 6))))
+    lp = ctx.log10(p)
+    a_p = ctx.add(ctx.add(ctx.multiply(_D("-0.061"), ctx.power(lp, 3)), ctx.multiply(_D("0.072"), ctx.multiply(lp, lp))),
+                  ctx.add(ctx.multiply(_D("-1.71"), lp), 3))
+    if arg < 0:
+        z = _D(0)
+        return Scintillation(sref, lpath, deff, x, z, z, a_p, p, z,
+                             "argumento de la raíz de g(x) negativo (x ≳ 7): centelleo nulo (paso 6)", ())
+    g = ctx.sqrt(arg)
+    sigma = ctx.divide(ctx.multiply(ctx.multiply(sref, ctx.power(f, ctx.divide(7, 12))), g), ctx.power(s, _D("1.2")))
+    a = ctx.multiply(a_p, sigma)
+    checks = (
+        compare("L·(√(sin²θ+2,35E-4)+sin θ) = 2·hL", ctx.multiply(lpath, ctx.add(ctx.sqrt(
+            ctx.add(ctx.multiply(s, s), _D("2.35E-4"))), s)), ctx.multiply(2, TURBULENT_LAYER_M), INV_TOL),
+        Check("0 < g(x) < 1 (g(0) = √(3,86·sin 165°) ≈ 0,9995 y g decrece)", 0 < g < 1, _D(0), _D(0)),
+        Check("A(p) > 0", a > 0, _D(0), _D(0)),
+    )
+    require_verified(checks, "centelleo troposférico")
+    return Scintillation(sref, lpath, deff, x, g, sigma, a_p, p, a, "", checks)

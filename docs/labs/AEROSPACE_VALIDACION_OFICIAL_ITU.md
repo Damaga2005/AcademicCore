@@ -22,6 +22,10 @@
 - **P.618:** latitud, hs, f, θ, τ, p, hR y R0.01 son las columnas «Input values» de la hoja. hR (P.839),
   R0.01 (P.837) y hs (P.1511) salen de mapas digitales de la UIT que el motor **no** implementa: son datos,
   como en un enunciado. La longitud y la del satélite no se usan (solo sirven en la hoja para obtener θ).
+- **Centelleo (P.618 §2.4.1):** f, θ, D, η, p y el Nwet mediano (columna «Median Nwet (P.453)») son
+  entradas; Nwet sale de un mapa de P.453 no implementado. El texto pide 0,01 % < p, pero la hoja evalúa
+  p = 0,01 % (16 de los 48 casos): el motor admite ese borde y lo documenta. Si se leyera el texto en
+  sentido estricto, esos 16 serían «fuera de dominio».
 - **P.676:** p = 1013,25 hPa (presión del aire seco), T = 288,15 K y ρ = 7,5 g/m³. El motor convierte ρ en e
   con la ec. (4); el valor oficial de e (9,97288878634056 hPa) se compara aparte.
 
@@ -34,6 +38,7 @@
 | P.838-3 Tabla 5 (116 frecuencias × 4) | 464 | 461 al redondeo; 3 a una unidad de la última cifra | 0 fuera de 1 unidad | 0 | 0 | 1 unidad de la última cifra |
 | P.676-13 «SpAtt» (γo, γw, γ de 1 a 350 GHz) | 1050 | 1050 | 0 | 0 | 0 | 1E-12 relativo |
 | P.676-13 «SpAtt» (N''O, N''W a 12, 20, 60, 90, 130 GHz) | 10 | 10 | 0 | 0 | 0 | 1E-12 relativo |
+| P.618-14 «A_Scint» (A(p) del centelleo, §2.4.1; filas únicas) | 48 | 48 | 0 | 0 | 0 | 1E-12 relativo |
 
 Discrepancia medida con el libro: ≤ 7,1E-15 (lluvia) y ≤ 1,3E-14 (gases). Los valores oficiales vienen en
 doble precisión; el motor calcula a 50 cifras.
@@ -56,6 +61,6 @@ Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espect
 - Mapas P.837/P.839/P.1511 (no implementados).
 - Atenuación por gases en trayecto oblicuo (P.676 §2.2, capas y refracción) y métodos del Anexo 2: no
   implementados; las hojas «A_Gas_*» del libro no se han usado.
-- Nubes (P.840), centelleo y atenuación total (P.618 §2.4-2.5), XPD, P(A>0) y escalado en frecuencia:
+- Centelleo a θ < 5° (§2.4.2-2.4.3), Nwet desde t y H (P.453), nubes (P.840), atenuación total (P.618 §2.5), XPD, P(A>0) y escalado en frecuencia:
   no implementados.
 - El salto de Ls en θ = 5° (ec. 1 frente a ec. 2) es del propio método; el test lo fija (2,2 % en un caso).
