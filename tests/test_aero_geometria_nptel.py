@@ -13,8 +13,8 @@ motor cae dentro del rango aceptado y fuera de los demás.
 Motor: ``orbital.satcom_geometry``. Excluidas: P1 (temperatura de ruido en
 conjunción solar: no se reconstruye el modelo de la aceptada), P3 («veces que
 pasa por encima en un día»: dos lecturas distintas dan 13, no se codifica una
-regla). No soportada: P6 (apsides dados por suma y diferencia de altitudes: el
-motor no tiene esa parametrización; el test tendría que resolver el sistema).
+regla). P6 (ápsides dados por suma y diferencia de alturas) se resuelve con
+``ellipse_from_apsis_altitude_sum_and_difference`` (añadida en ``ae-satcom-geometry/2``).
 """
 
 from __future__ import annotations
@@ -45,6 +45,46 @@ def test_s1_p2_relacion_de_velocidades_perigeo_apogeo():
 def test_s1_p5_altura_con_periodo_de_un_dia_sidereo():
     v = G.circular_altitude_from_period_km(period_s=G.SIDEREAL_DAY_S, body_radius_km=R_E)
     _check(v, (42164, 36712, 42379, 35786), 35786)
+
+
+def test_s1_p6_excentricidad_y_semieje_desde_suma_y_diferencia():
+    # «diferencia … 30000 Km, suma de las distancias 50000 Km, radio medio 6400 Km»
+    r = G.ellipse_from_apsis_altitude_sum_and_difference(altitude_sum_km=50000, altitude_difference_km=30000,
+                                                         body_radius_km=6400)
+    options = {"A": (0.32, 31500), "B": (0.48, 31400), "C": (0.61, 31500), "D": (0.27, 31400)}
+    got = (float(r.eccentricity), float(r.semimajor_km))
+    nearest = min(options, key=lambda k: sum(abs(g - o) / o for g, o in zip(got, options[k])))
+    assert nearest == "B", got
+    assert all(abs(g - o) / o <= 0.05 for g, o in zip(got, options["B"])), got
+
+
+def test_suma_y_diferencia_contra_otros_caminos():
+    """Oráculo: a y r_p → ``ellipse_from_semimajor_and_perigee``; r_a/r_p → ``apsis_velocity_ratio``."""
+    for s_, d_, re_ in [(50000, 30000, 6400), (40000, 0, 6378), (1000, 1000, 6378), (D("71572.5"), D("12.25"), 6371)]:
+        r = G.ellipse_from_apsis_altitude_sum_and_difference(altitude_sum_km=s_, altitude_difference_km=d_,
+                                                             body_radius_km=re_)
+        assert r.apogee_altitude_km + r.perigee_altitude_km == s_
+        assert r.apogee_altitude_km - r.perigee_altitude_km == d_
+        if r.perigee_altitude_km > 0:
+            o = G.ellipse_from_semimajor_and_perigee(semimajor_km=r.semimajor_km,
+                                                     perigee_radius_km=re_ + r.perigee_altitude_km,
+                                                     body_radius_km=re_)
+            assert abs(o.eccentricity - r.eccentricity) < D("1E-40")
+            assert abs(o.apogee_altitude_km - r.apogee_altitude_km) < D("1E-40")
+            ratio = G.apsis_velocity_ratio(perigee_altitude_km=r.perigee_altitude_km,
+                                           apogee_altitude_km=r.apogee_altitude_km, body_radius_km=re_)
+            assert abs(ratio - (1 + r.eccentricity) / (1 - r.eccentricity)) < D("1E-20")
+    assert G.ellipse_from_apsis_altitude_sum_and_difference(altitude_sum_km=800, altitude_difference_km=0,
+                                                            body_radius_km=6378).eccentricity == 0
+
+
+@pytest.mark.parametrize("kw", [dict(altitude_sum_km=100, altitude_difference_km=200),
+                                dict(altitude_sum_km=100, altitude_difference_km=-1),
+                                dict(altitude_sum_km=0, altitude_difference_km=0),
+                                dict(altitude_sum_km=100, altitude_difference_km=1.5)])
+def test_suma_y_diferencia_dominio(kw):
+    with pytest.raises(ControlError):
+        G.ellipse_from_apsis_altitude_sum_and_difference(body_radius_km=6400, **kw)
 
 
 def test_s1_p7_deriva_del_punto_subsatelite_con_24_h():

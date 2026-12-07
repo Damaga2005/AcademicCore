@@ -1,4 +1,4 @@
-"""Geometría orbital de comunicaciones por satélite al nivel del enunciado (``ae-satcom-geometry/1``).
+"""Geometría orbital de comunicaciones por satélite al nivel del enunciado (``ae-satcom-geometry/2``).
 
 Funciones que reciben los datos como los da un enunciado de un curso de
 comunicaciones por satélite (km, grados, GHz) y devuelven la magnitud pedida.
@@ -19,7 +19,7 @@ from academic_core.domain.circuits.control.errors import ControlError, ControlSt
 from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
 from academic_core.domain.circuits.math.trig import decimal_acos, decimal_atan
 
-ENGINE_VERSION = "ae-satcom-geometry/1"
+ENGINE_VERSION = "ae-satcom-geometry/2"
 
 _D = Decimal
 MU_EARTH_KM3_S2 = _D("398600.4418")
@@ -112,6 +112,33 @@ def ellipse_from_semimajor_and_perigee(*, semimajor_km: object, perigee_radius_k
     ctx = make_context()
     ra = ctx.subtract(ctx.multiply(2, a), rp)
     return ApogeeFromSemimajor(ra, ctx.subtract(ra, r_body), ctx.divide(ctx.subtract(ra, rp), ctx.add(ra, rp)))
+
+
+@dataclass(frozen=True)
+class EllipseFromApsisAltitudes:
+    apogee_altitude_km: Decimal
+    perigee_altitude_km: Decimal
+    semimajor_km: Decimal
+    eccentricity: Decimal
+
+
+def ellipse_from_apsis_altitude_sum_and_difference(*, altitude_sum_km: object, altitude_difference_km: object,
+                                                   body_radius_km: object) -> EllipseFromApsisAltitudes:
+    """Elipse a partir de S = h_a + h_p y Δ = h_a − h_p (alturas sobre la superficie).
+
+    h_a = (S + Δ)/2, h_p = (S − Δ)/2, a = R + S/2, e = (r_a − r_p)/(r_a + r_p) = Δ/(2R + S).
+    Exige 0 ≤ Δ ≤ S (perigeo no bajo la superficie)."""
+    total = _pos(altitude_sum_km, "h_a + h_p")
+    diff = _dec(altitude_difference_km, "h_a − h_p")
+    r_body = _pos(body_radius_km, "R")
+    if diff < 0 or diff > total:
+        raise _fail(ControlStatus.INVALID, "0 ≤ h_a − h_p ≤ h_a + h_p")
+    ctx = make_context()
+    ha = ctx.divide(ctx.add(total, diff), 2)
+    hp = ctx.divide(ctx.subtract(total, diff), 2)
+    a = ctx.add(r_body, ctx.divide(total, 2))
+    e = ctx.divide(diff, ctx.add(ctx.multiply(2, r_body), total))
+    return EllipseFromApsisAltitudes(ha, hp, a, e)
 
 
 def subsatellite_drift_deg_per_solar_day(*, period_s: object) -> Decimal:

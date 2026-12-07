@@ -3,7 +3,7 @@
 Regla 11 de `AGENTS.md`. Motor: `src/academic_core/domain/circuits/satcom/link_problems.py`
 (`ae-link-problems/1`), sobre las primitivas de `satcom` (λ = c/f, k exacta, G = 4πA/λ², Friis).
 Test: `tests/test_aero_enlace_nptel.py`; semana 1 (geometría orbital) en `tests/test_aero_geometria_nptel.py`,
-motor `orbital/satcom_geometry.py` (`ae-satcom-geometry/1`); (S5-P1, diversidad de emplazamiento P.618 §2.2.4.2, en
+motor `orbital/satcom_geometry.py` (`ae-satcom-geometry/2`); (S5-P1, diversidad de emplazamiento P.618 §2.2.4.2, en
 `tests/test_aero_propagacion_diversidad.py`, motor `satcom/propagation.py`).
 
 ## Fuente
@@ -39,6 +39,7 @@ decimales.
 |---|---|---:|---:|---:|---|
 | S1-P2 | v perigeo / v apogeo (400 / 20 000 km) | 3,89 | 3,8917 | 0,04 % | coincide |
 | S1-P5 | altura con periodo de un día sidéreo | 35 786 km | 35 786,17 | 0,0005 % | coincide |
+| S1-P6 | e y a desde h_a − h_p = 30 000 km, h_a + h_p = 50 000 km, R = 6400 km | 0,48 y 31 400 km | 0,47771 y 31 400 | 0,48 % y 0 | coincide |
 | S1-P7 | deriva del punto subsatélite con T = 24 h | 0,98°/día al oeste | −0,98565 | 0,58 % | coincide |
 | S1-P8 | arco de visibilidad desde 87° E (GEO) | 5,7° E – 168,3° E | 5,7003 – 168,2997 | ≤ 0,0003° | coincide |
 | S1-P9 | apogeo y e desde a = 24 571 km y rp = 6978 km | 35 786 km, 0,72 | 35 786, 0,71601 | 0 / 0,55 % | coincide |
@@ -79,14 +80,18 @@ decimales.
 | S8-P8 | RTT de arranque lento hasta ssthresh | 8 | 8 | 0 | coincide |
 | S8-P9 | sesgo de reloj GPS con posición conocida | 0,1 s | 0,1000001 | 0,0001 % | coincide |
 
-Recuento: 52 en alcance (preguntas numéricas de las semanas 1 y 3 a 8) · 41 resueltas y coincidentes ·
-0 discrepantes · 1 no soportada (S1-P6) · 10 excluidas. Fuera de alcance: las 10 preguntas numéricas de
+Recuento: 52 en alcance (preguntas numéricas de las semanas 1 y 3 a 8) · 42 resueltas y coincidentes ·
+0 discrepantes · 0 no soportadas · 10 excluidas. Fuera de alcance: las 10 preguntas numéricas de
 la semana 2 (subsistemas: paneles solares, fiabilidad, telemetría, baterías), que no están en el catálogo
 A-01…A-07.
 
-No soportada:
-- S1-P6 (ápsides dados por la diferencia y la suma de las distancias a la superficie): el motor no tiene
-  esa parametrización; el test tendría que resolver el sistema (regla 11), así que queda como hueco.
+S1-P6 era «no soportada» (el motor no admitía los ápsides por suma y diferencia de alturas y el test habría
+tenido que resolver el sistema). Desde `ae-satcom-geometry/2` lo resuelve
+`ellipse_from_apsis_altitude_sum_and_difference`; el test solo transcribe 30 000, 50 000 y 6400. La suma
+(50 000 km) se lee en la imagen completa del enunciado (en la página impresa queda cortada). Mutaciones 6/6;
+tres (alturas de los ápsides y la comprobación Δ ≤ S) no las ve el caso oficial, que solo pregunta e y a, y
+las matan las propiedades (S, Δ recuperados; contraste con `ellipse_from_semimajor_and_perigee` y con
+`apsis_velocity_ratio`) y el dominio.
 
 Excluidas:
 - S1-P1 (subida de la temperatura de antena en conjunción solar, 3 GHz, η = 60 %, haz de 4°, aceptada
