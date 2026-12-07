@@ -1,6 +1,12 @@
 # Changelog
 
-## 2026-12-07 - AerospaceLab: séptimo corte «lo que queda» (en curso)
+## 2026-12-07 - AerospaceLab: séptimo corte «lo que queda»
+
+- **Batería amplia al cierre** (23 ficheros: todos los `test_aero_*`, arquitectura, migraciones,
+  `ci15_migracion_backup`, UX, paneles, producto aeroespacial, labs funcionales y docs contra motor):
+  `829 passed, 1 skipped, 33 xfailed`, 0 fallos; código de salida 0.
+- **No ejecutado**: la suite completa del repositorio y la CI de GitHub (`ci.yml` solo corre con push a
+  `main`, con PR o a mano).
 
 - **Ascenso `ae-ascent/3`**: por encima de 86 km la resistencia usa la densidad de `us76_upper` hasta
   1000 km (antes, vacío); por encima de 1000 km, ρ = 0. El oráculo del test interpola en logaritmo la
