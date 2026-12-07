@@ -21,6 +21,7 @@
 | Rec. ITU-R P.676-13 (08/2022), `R-REC-P.676-13-202208-I!!PDF-E.pdf` | `8c09b2d2c120bdae33f60c2a7abff873374d54075ce0dc71060de8a5507bbe2f` |
 | Rec. ITU-R P.839-4 (09/2013), `R-REC-P.839-4-201309-I!!PDF-E.pdf` | `9547be05cb1cc025ddaff56eed7c8d74389528cb325c4a30b4573dc3774672a2` |
 | P.839-4, mapa digital `R-REC-P.839-4-201309-I!!ZIP-E.zip` (h0.txt `a94d7369…cac3`, Lat.txt `62b555e7…af8a`, Lon.txt `e23c9749…5e02`) | `0e16ce47866ce3131ccfcd52a8a37877faa5323ceaf486f136e95c2d1ddeb611` |
+| Rec. ITU-R P.837-7 (06/2017, enmiendas editoriales de 2019), `R-REC-P.837-7-201706-S!!PDF-E.pdf` (el ZIP de mapas, 361 MB, no se ha descargado entero) | `b40647adb0e5435543b38af389cd832aa4039c093440a165950182499790f240` |
 | Rec. ITU-R S.580-6 (01/2004), `R-REC-S.580-6-200401-I!!PDF-E.pdf` (solo texto; sin ejemplos numéricos) | `529186072dad7c8fad2e5df3f5d242832d84a9e2297ac82985f2230f086f7bec` |
 | «Validation examples for Study Group 3 Earth-space propagation prediction methods», v8.3.0 (2024-02-12), `CG-3M3J-13-ValEx-Rev8.3.0.xlsx` | `5d2f4b6789de111de50b2be0cc91d9518c873d0e97299e4328abce55088af768` |
 
@@ -65,6 +66,8 @@
 | P.618-14 «SD-JP» (§2.2.4.1: ρA, ρR, R1, R2, σlnA, mlnA, Pr, Pa, P(A1 ≥ a1, A2 ≥ a2); P0, d y CDF de cada emplazamiento de la hoja como datos) | 12 × 11 | 132 | 0 | 0 | 0 | 1E-10 relativo (medido ≤ 1,7E-14) |
 | P.618-14 «PofA» (§2.2.1.2: α, ρ, d, c_B, P(A > 0); θ, P0 y L_S de la hoja como datos; 8 casos distintos en 30 filas) | 8 × 5 | 40 | 0 | 0 | 0 | 1E-12 relativo |
 | P.839-4 «Rain_Height» (h0 por bilineal en el mapa de la Recomendación, h_R = h0 + 0,36; solo lat/lon como datos) | 8 × 2 | 16 | 0 | 0 | 0 | 1E-12 relativo |
+| P.837-7 «Rp» (Anexo 1 pasos 4-8: r_ii, P0_anual, R_p y P(R > R_p oficial); p, MT_ii y T_ii de la hoja como datos; 8 emplazamientos × 5 p) | 8 × 13 + 40 × 2 | 184 | 0 | 0 | 0 | 1E-12 relativo; R_p 2E-5 (criterio de parada de la hoja, ver texto) |
+| P.837-7 «Rp», lectura de los mapas MT_ii (P.837) y T_ii (P.1510) desde lat/lon | — | 0 | 0 | 8 (mapas no implementados) | 0 | — |
 | P.618-14 «A_Scint_Shallow» (§2.4.3) — **PARCIAL, no cuenta como resuelto**: A2 y θ2 transcritos | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -87,6 +90,10 @@ Las filas del libro repiten casos (la hoja de P.618 tiene 106 filas para 64 caso
 ## Altura de lluvia (P.839-4)
 
 Primer mapa de la UIT en el motor: `satcom/p839_h0.py` transcribe h0.txt línea a línea (un test reconstruye su SHA-256) y `satcom/rain_height.py` (`ae-rain-height/1`) interpola bilinealmente en la rejilla de 1,5° (comprobada regular contra Lat.txt y Lon.txt). La hoja solo da lat/lon: el motor hace todo lo demás. Discrepancia medida ≤ 2,0E-15. Propiedades: valor exacto en los nodos (incluidos los bordes 90° S y 360°), media en el centro de celda, lineal en un borde, longitud negativa ≡ +360°, continuidad. Mutaciones 7/7 (el tope de fila en 90° S solo por el test de nodos). `tests/test_aero_propagacion_altura_lluvia.py`.
+
+## Intensidad de lluvia (P.837-7 Anexo 1)
+
+`satcom/rain_rate.py` (`ae-rain-rate/1`): pasos 4-8 con las doce MT_ii y T_ii como datos (los pasos 2 y 3 admiten datos locales en lugar de los mapas). La hoja da MT_ii como entrada y T_ii como resultado intermedio, en °C pese al rótulo (con 25,96 sale r = 5,813 como en la hoja); el motor acepta K o °C para que el test no convierta. Medido: r_ii ≤ 4,8E-15, P0_anual ≤ 1,9E-15, P(R > R_p oficial) frente a «Actual P» ≤ 8,9E-15 (comprobación exacta de las ecs. 4-5). R_p frente a la hoja ≤ 8,9E-6: la hoja para su bisección con |P/p − 1| < 1E-5, así que su R_p solo vale a ese nivel; tolerancia 2E-5, fijada tras leer ese criterio y tras una primera medida (no es ciega). El motor cumple |P(R > R_p)/p − 1| < 1E-30. El emplazamiento 23° N 30° E da R_p = 0 (p > P0_anual) en sus 5 filas. Ramas sin caso oficial (t < 0, tope de P0_ii = 70 %, sin lluvia) solo con propiedades; N_feb = 28,25 solo influye con el tope (N·P0_ii no depende de N), así que esa mutación solo la mata el test del tope. **Lectura de mapas no implementada**: el ZIP oficial pesa 361 MB y meterlo en el repositorio es una decisión pendiente. `tests/test_aero_propagacion_intensidad_lluvia.py`.
 
 ## Mutaciones
 
@@ -127,7 +134,7 @@ redondeo documentada (1 < x ≤ 1 + 1E-45 → x = 1) y el test pasó de tolerar 
 ## Lo que no se ha validado
 
 - Envolvente de lóbulos laterales S.580 (`link_problems.earth_station_sidelobe_envelope_dbi`): texto contrastado con S.580-6 (recomienda 1 y Nota 3), pero **sin caso oficial numérico**. El contraste destapó un defecto: el tramo empieza en max(1°, 100λ/D), no siempre en 1°; con 50 ≤ D/λ < 100 el motor aceptaba ángulos entre 1° y 100λ/D. Corregido; tests de frontera (D/λ = 50, 75, 100, 200) y mutaciones 3/3. Fuera del tramo (S.465 más allá de 20°, Nota 5 condicional, RR Ap. 7 por debajo) sigue UNSUPPORTED.
-- Mapas P.837/P.1511 (no implementados). P.839 hecho (ver «Altura de lluvia»).
+- Mapas P.837 (MT_ii, R0,01), P.1510 (T_ii) y P.1511 (no implementados; el método de P.837 sí, con MT_ii y T_ii como datos). P.839 hecho (ver «Altura de lluvia»).
 - Gases en trayecto oblicuo: hecho el método instantáneo del Anexo 2 (§1.1 y método 1 de §2.1). También hecho el método por capas
   con refracción (Anexo 1 §2.2.1, §2.2.4-2.2.5, `satcom/gas_layers.py`) con la atmósfera media anual global de
   P.835-6. Ángulos aparentes negativos (§2.2.2, altura rasante) y reciprocidad Espacio-Tierra (§2.2.3,
