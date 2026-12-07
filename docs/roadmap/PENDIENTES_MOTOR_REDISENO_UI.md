@@ -1,11 +1,12 @@
-# Pendientes del motor para el rediseño de la interfaz
+# Pendientes para que la app tenga todo lo de la maqueta
 
-Lista de trabajo para el agente que implemente el motor de los laboratorios. Tiene dos partes:
+La maqueta HTML del rediseño define todo lo que tiene que tener la app; la app lo implementa en su propio formato (PySide6), no copiando el HTML. Este documento es la lista de trabajo para llegar ahí: se revisa y se va cerrando punto a punto. Tiene tres partes:
 
 1. **Panorama por laboratorio**: qué falta según el motor actual, la especificación de cada laboratorio y lo previsto a futuro, con el documento donde está cada cosa.
-2. **Puntos apuntados al rediseñar las pantallas** (ids SS-, DG-, MA-, FI-, CI-, AE-, NX-): lo que necesitan las pantallas nuevas del prototipo HTML (fuera del repositorio), comparadas con el código real. **Nada de esta parte está implementado**; todos los puntos están *pendientes*.
+2. **Pantallas** (ids UI-): cada pantalla de la maqueta frente a la app, con su estado.
+3. **Puntos apuntados al rediseñar las pantallas** (ids SS-, DG-, MA-, FI-, CI-, AE-, NX-): lo que necesitan las pantallas nuevas de la maqueta HTML (`docs/ux/maqueta/proto.html`), comparadas con el código real. **Nada de esta parte está implementado**; todos los puntos están *pendientes*.
 
-Fecha: 2026-12-07 · Rama: `claude/modest-cori-wu3566` · Fuente de las capturas y del prototipo: sesión de rediseño (no versionadas).
+Fecha: 2026-12-07 · Rama: `claude/modest-cori-wu3566` · Maqueta: `docs/ux/maqueta/proto.html`.
 
 ## Cómo trabajar esta lista
 
@@ -16,7 +17,7 @@ Fecha: 2026-12-07 · Rama: `claude/modest-cori-wu3566` · Fuente de las capturas
 - **Validar**: regla 11. El motor resuelve los ejercicios con solución oficial por sus entradas públicas; el test solo transcribe enunciado y respuesta oficial y compara. Cuenta por separado: resueltos y coinciden, no coinciden, no soportados, excluidos.
 - Al cerrar un punto, cambia su estado aquí (*hecho*, con el commit y los tests) o déjalo *parcial* explicando qué falta. No borres puntos.
 
-## Resumen de los puntos de la parte 2
+## Resumen de los puntos de la parte 3
 
 | Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
 |---|---|---|---|---|---|---|
@@ -190,6 +191,40 @@ Reglas para usar esta sección:
 
 `docs/post-implantacion-labs-roadmap.md` recoge el trabajo previsto **después** de implantar los laboratorios: Document Core, búsqueda, Knowledge Core, banco de preguntas, corrección, evaluación, maestría, aprendizaje adaptativo, tutor, sincronización, rendimiento, seguridad y pruebas extremo a extremo. Lo mismo hacen las fases F9 a F13 de `docs/roadmap/ROADMAP.md` §7. Nada de eso es motor de laboratorio, pero condiciona la Biblioteca, «Practicar» y los ejercicios que usan las pantallas.
 
+
+## Pantallas: la maqueta frente a la app
+
+**La maqueta HTML es una maqueta, no la app.** Sirve para fijar qué tiene que tener la app: todas sus pantallas, funciones y flujos. La app los implementa en su propio formato (PySide6, con sus widgets, su diseño y su arquitectura: dominio → servicio → pantalla), sin copiar el HTML ni su código. Lo que en la maqueta es una heurística o datos de ejemplo (se dice en cada punto) se hace de verdad en el dominio. Las pantallas «Lo que falta al motor» (`backlog/…`) de la maqueta no se construyen: su contenido es este documento.
+
+Cómo se ha medido (2026-12-07): las 204 rutas de la maqueta, agrupadas en pantallas, frente a las 19 rutas de `src/academic_core/ui/routes.py` y los paneles que abre `ui/main_window.py`. Se ha comprobado que la pantalla existe y qué pestañas tiene; **el contenido no se ha comparado elemento a elemento**: «existe» no quiere decir «igual que la maqueta». Antes de trabajar una pantalla, compara su contenido con la maqueta y anota aquí las diferencias.
+
+Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte de lo que enseña la maqueta), **Otra forma** (existe con otra organización; hay que rehacerla como la maqueta), **Por comparar** (existe; no se ha comparado el contenido).
+
+| Id | Pantalla de la maqueta (rutas de la maqueta) | En la app | Estado | Qué falta | Puntos relacionados |
+|---|---|---|---|---|---|
+| UI-1 | Navegación lateral: Inicio, Calendario, Asignaturas, Biblioteca, Practicar, Laboratorios, Proyectos, Ajustes; barra superior con buscador y «GREELEC · ETSETB · curso» | `ui/shell.py`, `ui/routes.py`: áreas Inicio, Aprender, Practicar, «Circuitos electrónicos», Ajustes | Otra forma | Rehacer las áreas y rutas como la maqueta (Laboratorios agrupa todos los laboratorios; Calendario, Asignaturas, Biblioteca y Proyectos son áreas propias); el área «Circuitos electrónicos» se llama así aunque contiene todos los laboratorios | — |
+| UI-2 | Inicio (`home`, `home/import`) | `ui/dashboard.py` (ruta `home`) | Por comparar | Comparar bloques de la portada; la importación inicial (`home/import`) no tiene ruta en la app | — |
+| UI-3 | Calendario: semana con clases, días A/B, festivos, no lectivos, clases anuladas, entregas y tareas; mes; importar (`calendar`, `calendar/jan`, `calendar/import`) | Servicio sí: `application/calendar.py` (tareas, series de clases, conflictos, importación .ics). Pantalla no: solo «Planificación» por asignatura | Falta | La pantalla semanal y mensual; días A/B y calendario ETSETB en el dominio (no aparecen); tareas de proyectos con fecha en el calendario (NX-12 d) | NX-12 |
+| UI-4 | Asignaturas: lista con filtros y ficha (resumen, actividades, notas, planificación, guía docente) (`subjects`, `subjects/a·b·c`, `subjects/sst/…`) | `ui/subject_views.py`: Resumen, Actividades, Notas, Planificación, solo con una asignatura elegida | Parcial | La lista de asignaturas con filtros; la pestaña de guía docente | — |
+| UI-5 | Biblioteca: por asignatura del plan GREELEC (≈55), por curso, favoritos; exámenes con cada apartado enlazado al laboratorio (`library`, `library/<código>`, `library/c1…c4`, `library/saved`); documentos (`documents`) | Pestaña «Recursos» (`resources_panel` en `ui/main_window.py`); «Documentos» abre el panel de autoría | Parcial | Organización por plan de estudios, curso y favoritos; exámenes con apartados enlazados al laboratorio | SS-, DG- (exámenes en Biblioteca) |
+| UI-6 | Practicar: ejercicios y hacer un ejercicio, exámenes (sesiones), plan para hoy, dominio (`exercises`, `exercises/do`, `sessions`, `plan`, `mastery`) | `ui/exercises.py`, `ui/practice.py` (Sesiones, Plan, Dominio) | Por comparar | Comparar contenido y flujo; en la maqueta «Sesiones» se llama «Exámenes» | — |
+| UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | No hay portada; el área abre Circuitos | Falta | La portada de laboratorios | — |
+| UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | `ui/math_lab.py`: pestañas Pasos, Gráfica, Gráfica 3D, Calculadoras, Ejercicios | Otra forma | Organizar por bloques de tema como la maqueta; «desde una gráfica» | MA- |
+| UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
+| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
+| UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | Las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py`: solo órbitas (`OrbitPanel`) | Parcial | Maniobras, cobertura y balance de enlace | AE- |
+| UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | Entidad `Project` mínima (`domain/entities.py`: título, hitos, enlaces, estado, peso, nota, notas); `Task` cuelga de asignatura, no de proyecto; enlace de circuitos a proyecto (`ui/enlace_proyecto.py`) | Falta | Pantallas; ampliar el modelo (tareas, checklist, archivos, portada, informe, enunciado) y guardarlo | NX- (sección app) |
+| UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | `ui/informe_pdf.py` (informe de una práctica de circuitos a PDF), `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Sección propia, plantillas y diseños, secciones libres, enunciado, preparación de la sesión | NX-7, NX-11, NX-12 |
+| UI-16 | Cuaderno de errores (`errors`) | Nada (solo el corrector de ejercicios de circuitos) | Falta | Pantalla, repaso por fechas, enlace con Practicar | NX- (sección app) |
+| UI-17 | Ajustes (`settings`) | Pestaña de ajustes en `ui/main_window.py` | Parcial | Perfil, informes, proyectos, repaso, búsqueda, densidad y animaciones | NX-10 |
+| UI-18 | Buscar (Ctrl+K) | `ui/search.py` (paleta con rutas y búsqueda de contenido) | Por comparar | Comparar recientes, acciones y teclado con la maqueta | NX- (sección app) |
+| UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
+
+Resumen: 19 pantallas o grupos; Falta 4 (UI-3, UI-7, UI-14, UI-16), Parcial 7, Otra forma 3, Por comparar 4, no se construye 1.
+
+**Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
 ## Puntos apuntados al rediseñar las pantallas
 
