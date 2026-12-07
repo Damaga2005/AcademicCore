@@ -1,7 +1,7 @@
 """AE-A04/A05/A06: problemas oficiales de enlace, ruido y acceso múltiple (regla 11).
 
 Fuente: NPTEL, curso «Satellite Communication», noc17-ec14 (código 117105131),
-tareas de las semanas 3 a 7 (2017), con la «Accepted Answer» oficial que
+tareas de las semanas 3 a 8 (2017), con la «Accepted Answer» oficial que
 muestra la propia página. PDFs del archivo de NPTEL:
 ``archive.nptel.ac.in/content/storage2/courses/downloads_new/117105131/
 noc17-ec14_Week_0N_Assignment_01.pdf`` (SHA-256 de los descargados en
@@ -209,6 +209,37 @@ def test_s7_p9_backoff_para_operacion_libre_de_espurios():
     _check(r.backoff_db, (11, 22, 33, 44), 22)
 
 
+# ---------------- Semana 8 ----------------
+
+def test_s8_p1_tiempo_hasta_caudal_tras_rto():
+    v = LP.tcp_time_to_throughput_after_timeout_s(cwnd_at_timeout_kb=64, target_throughput_kb_s=128,
+                                                  rtt_s=D("0.5"), segment_kb=D("0.5"))
+    _check(v, (32, 35, 3, 5), 35)
+
+
+def test_s8_p2_duracion_del_arranque_lento():
+    v = LP.tcp_slow_start_duration_s(ssthresh_kb=64, segment_kb=D("0.5"), rtt_s=D("0.5"))
+    _check(v, (0.0025, 3.5, 2, 0.003), 3.5)   # 2,5 ms / 3,5 s / 2 s / 3 ms, en segundos
+
+
+def test_s8_p6_caudal_limitado_por_ventana():
+    v = LP.tcp_window_limited_throughput_bps(window_kb=64, one_hop_delay_ms=300)
+    _check(v, (8.066e6, 0.8533e6, 8.066e3, 0.8533e3), 0.8533e6)
+
+
+def test_s8_p8_rtt_de_arranque_lento_hasta_ssthresh():
+    assert LP.tcp_slow_start_rtts(ssthresh_kb=128, segment_kb=D("0.5")) == 8   # aceptada D 8 (32, 16, 4, 8)
+
+
+def test_s8_p9_sesgo_de_reloj_gps_con_posicion_conocida():
+    sats = ((0, D("13280.5"), D("23002.5")), (0, D("-13280.5"), D("23002.5")),
+            (D("13280.5"), 0, D("23002.5")), (D("-13280.5"), 0, D("23002.5")))
+    v = LP.gnss_receiver_clock_offset_s(receiver_km=(0, 0, 6378), satellites_km=sats,
+                                        measured_delays_s=(D("0.17097528"),) * 4,
+                                        speed_of_light_km_s=D("2.99792458E5"))
+    _check(v, (0.1, 0.92356, 0.01e-3, 0.92356e-3), 0.1)
+
+
 # ---------------- Dominio y propiedades (no oficiales) ----------------
 
 @pytest.mark.parametrize("call", [
@@ -239,6 +270,11 @@ def test_s7_p9_backoff_para_operacion_libre_de_espurios():
                                            rx_drift_per_day=0, days=1),
     lambda: LP.spurious_free_output_backoff_db(noise_figure_db=4, p1db_output_dbm=15, oip3_dbm=-100, gain_db=40,
                                                antenna_temperature_k=150, bandwidth_mhz=1),
+    lambda: LP.tcp_slow_start_rtts(ssthresh_kb=64, segment_kb=0),
+    lambda: LP.tcp_slow_start_rtts(ssthresh_kb=64, segment_kb=1, initial_segments=0),
+    lambda: LP.tcp_window_limited_throughput_bps(window_kb=64, one_hop_delay_ms=0),
+    lambda: LP.gnss_receiver_clock_offset_s(receiver_km=(0, 0, 0), satellites_km=((1, 2, 3),), measured_delays_s=()),
+    lambda: LP.gnss_receiver_clock_offset_s(receiver_km=(0, 0), satellites_km=((1, 2, 3),), measured_delays_s=(1,)),
 ])
 def test_dominio(call):
     from academic_core.domain.circuits.control.errors import ControlError
@@ -318,3 +354,29 @@ def test_ruido_de_salida_sfdr_segunda_transcripcion():
     n = 10 * math.log10(1.380649e-23 * (150 + 290 * (10 ** 0.4 - 1)) * 1e6) + 30 + 40
     assert abs(float(r.output_noise_dbm) - n) < 1e-9
     assert abs(float(r.sfdr_db) - 2 / 3 * (25 - n)) < 1e-9
+
+
+def test_propiedades_semana8():
+    # arranque lento: ventana ya alcanzada ⇒ 0 rondas; justo por encima de una potencia de 2 ⇒ una más
+    assert LP.tcp_slow_start_rtts(ssthresh_kb=1, segment_kb=1) == 0
+    assert LP.tcp_slow_start_rtts(ssthresh_kb=D("4.001"), segment_kb=1) == 3
+    # objetivo dentro del arranque lento: solo rondas exponenciales (W = 4 segmentos ⇒ 2 RTT)
+    v = LP.tcp_time_to_throughput_after_timeout_s(cwnd_at_timeout_kb=64, target_throughput_kb_s=4, rtt_s=1,
+                                                  segment_kb=1)
+    assert v == 2
+    # caudal ∝ 1/RTT (S8-P5 cualitativa): doble retardo ⇒ mitad de caudal
+    a = LP.tcp_window_limited_throughput_bps(window_kb=64, one_hop_delay_ms=300)
+    b = LP.tcp_window_limited_throughput_bps(window_kb=64, one_hop_delay_ms=600)
+    assert abs(a - 2 * b) < D("1E-20")
+    # GPS: retardos = distancia/c exactos ⇒ sesgo 0
+    c = D("299792.458")
+    sats = ((20000, 0, 0), (0, 20000, 0), (0, 0, 20000))
+    taus = tuple(D(20000) / c for _ in sats)
+    assert abs(LP.gnss_receiver_clock_offset_s(receiver_km=(0, 0, 0), satellites_km=sats,
+                                               measured_delays_s=taus)) < D("1E-24")
+
+
+def test_convencion_kb_1000_bytes():
+    # S8-P6 al 5 % no distingue KB = 1000 de KB = 1024 (0,8533 frente a 0,8738 Mbps); la
+    # convención declarada (1000 B, la que hace salir S8-P8) se fija aquí.
+    assert LP.tcp_window_limited_throughput_bps(window_kb=1, one_hop_delay_ms=500) == 8000

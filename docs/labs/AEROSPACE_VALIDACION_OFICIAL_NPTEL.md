@@ -17,6 +17,7 @@ semanales de 2017. Cada PDF es la página de la tarea con la «Accepted Answer»
 | Semana 5 | `.../noc17-ec14_Week_05_Assignment_01.pdf` | `4b272bcc50ba44e6ba03a5fbba651884429390228193d201f5f91b600410ae6b` |
 | Semana 6 | `.../noc17-ec14_Week_06_Assignment_01.pdf` | `4c5575a1b5a53bbd84a3ce2c6d1e20c502244da180d55c481702eb8870b7e26a` |
 | Semana 7 | `.../noc17-ec14_Week_07_Assignment_01.pdf` | `cb1540fa21d94686de75876757dfd1e270e8a84ff40cc756634288c41a4b8ae0` |
+| Semana 8 | `.../noc17-ec14_Week_08_Assignment_01.pdf` | `89950a3bc762fca1bd375614674ed7c38827c9c255ae1f05603613eefd616c6f` |
 
 Los enunciados, opciones y respuestas están como imágenes dentro del PDF: se extrajeron con
 `pdfimages` y se transcribieron leyéndolas. Riesgo declarado: error de lectura humana; algunas
@@ -61,8 +62,13 @@ decimales.
 | S7-P4 | IP3 de salida de LNA + mezclador (coherente / no coherente) | 6,4 / 6,9 dBm | 6,485 / 6,966 | 1,33 % / 0,96 % | coincide |
 | S7-P5 | instante de transmisión de ráfaga TDMA | 3,5 ms | 3,5 | 0,00 % | coincide |
 | S7-P9 | back-off de salida para operación libre de espurios | 22 dB | 21,97 | 0,15 % | coincide |
+| S8-P1 | tiempo hasta 128 KB/s tras un RTO (TCP) | 35 s | 35 | 0,00 % | coincide |
+| S8-P2 | duración del arranque lento | 3,5 s | 3,5 | 0,00 % | coincide |
+| S8-P6 | caudal limitado por ventana de 64 KB (salto de 300 ms) | 0,8533 Mbps | 0,85333 | 0,004 % | coincide |
+| S8-P8 | RTT de arranque lento hasta ssthresh | 8 | 8 | 0 | coincide |
+| S8-P9 | sesgo de reloj GPS con posición conocida | 0,1 s | 0,1000001 | 0,0001 % | coincide |
 
-Recuento: 36 en alcance (preguntas numéricas de las semanas 3 a 7) · 28 resueltas y coincidentes ·
+Recuento: 41 en alcance (preguntas numéricas de las semanas 3 a 8) · 33 resueltas y coincidentes ·
 0 discrepantes · 0 no soportadas · 8 excluidas.
 
 Excluidas:
@@ -85,7 +91,7 @@ Excluidas:
   (½·10⁻⁹·t²) más la incertidumbre de velocidad da ≈ 87,5 ms; no se reconstruye el modelo de la
   aceptada. El enunciado trae además una errata (deriva del receptor «±10¹⁰»).
 
-Las preguntas conceptuales (sin número: S5-P2, P5, P6, P8, entre otras) y las semanas 1-2 y 8 no se han revisado para esta
+Las preguntas conceptuales (sin número: S5-P2, P5, P6, P8, entre otras) y las semanas 1-2 no se han revisado para esta
 validación.
 
 ## Supuestos e interpretaciones del motor
@@ -104,6 +110,11 @@ validación.
 - S7-P4: coherente = suma de inversos de los IP3 lineales; no coherente = suma de sus cuadrados.
 - S7-P5: el «retardo de un salto» se aplica dos veces (referencia recibida con τ y ráfaga propia con τ).
 - S7-P9: SFDR = ⅔(OIP3 − N_out) − SNR con N_out = k(Ta + T0(F − 1))·B·G; back-off desde P1dB.
+- Semana 8: 1 KB = 1000 bytes (con 1024, S8-P8 daría 9 RTT y no 8). TCP Reno/Tahoe idealizado: tras un RTO,
+  ssthresh = cwnd/2 y cwnd = 1 segmento; arranque lento duplicando por RTT y evitación de congestión
+  +1 segmento por RTT; sin pérdidas ni retardo de transmisión. S8-P6: RTT = 2 × salto de 300 ms.
+- S8-P9: con la posición del receptor dada, el sesgo es la media de τ − distancia/c (no se resuelve la
+  posición: los cuatro satélites son coplanares y el enunciado la da).
 
 ## Mutaciones
 
@@ -113,7 +124,9 @@ acoplador, signo de la atenuación conjunta, constante 29 → 32 de la envolvent
 el test de propiedades, no un caso oficial). Semana 7: 7/7 (signo de la IMD, G₁ en la cascada, raíz
 del caso no coherente, 2τ → τ, factor 2 del ancho de búsqueda, ⅔ → ½ del SFDR y Te = T0·F). La última
 sobrevivía al caso oficial (22 dB al 5 % no distingue 21,4 de 22,0) y la mata una segunda transcripción
-en float de N_out y del SFDR. La del factor Y sobrevivía a los casos oficiales (respuesta
+en float de N_out y del SFDR. Semana 8: 6/6 (ssthresh sin dividir entre 2, pendiente lineal, condición
+de parada del arranque lento, RTT = un salto, KB = 1024 y sesgo sin restar la distancia). La de KB = 1024
+sobrevivía a S8-P6 (2,4 % dentro del 5 %) y la mata un test que fija la convención. La del factor Y sobrevivía a los casos oficiales (respuesta
 −60/−100 dBm demasiado gruesa) y la mata la identidad salida(T1) − salida(T2) = N1 − N2.
 
 ## Diagramas (A-07)
@@ -124,5 +137,5 @@ cuentan como casos nuevos: son los mismos ejercicios por otro camino.
 
 ## Lo que no prueba
 
-28 ejercicios de opción múltiple validan esas 28 combinaciones de datos a la resolución de las
+33 ejercicios de opción múltiple validan esas 33 combinaciones de datos a la resolución de las
 opciones; no prueban la corrección general del balance de enlace ni de la capa física.

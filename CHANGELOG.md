@@ -79,6 +79,12 @@
   `spurious_free_output_backoff_db`. S7-P2, P3, P4, P5 y P9 eligen la opción aceptada (desviación ≤ 1,33 %); P8 y
   P10 excluidas (la aceptada no se reproduce con un modelo justificable). Mutaciones 7/7 (una mata solo la segunda
   transcripción en float). Total NPTEL: 36 en alcance, 28 coinciden, 8 excluidas.
+- NPTEL semana 8 (capa superior): `tcp_slow_start_rtts`, `tcp_slow_start_duration_s`,
+  `tcp_time_to_throughput_after_timeout_s`, `tcp_window_limited_throughput_bps` y `gnss_receiver_clock_offset_s`.
+  S8-P1, P2, P6, P8 y P9 eligen la opción aceptada. Convención 1 KB = 1000 B fijada por test. Mutaciones 6/6.
+  Total NPTEL: 41 en alcance, 33 coinciden, 8 excluidas; semanas 1-2 sin revisar.
+- Suite aero: la ejecución sin `QT_QPA_PLATFORM=offscreen` aborta el proceso al crear la `QApplication` (fixture
+  `qapp` de pytest-qt, sin pantalla); no es un fallo de test. Se repite con `offscreen`.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los

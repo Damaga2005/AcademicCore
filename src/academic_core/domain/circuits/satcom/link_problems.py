@@ -536,3 +536,83 @@ def spurious_free_output_backoff_db(*, noise_figure_db: object, p1db_output_dbm:
     sfdr = ctx.subtract(ctx.divide(ctx.multiply(2, ctx.subtract(o3, n_out)), 3), snr)
     pmax = ctx.add(n_out, sfdr)
     return SpuriousFreeBackoff(n_out, sfdr, pmax, ctx.subtract(p1, pmax))
+
+
+# --- Capa superior sobre satélite: TCP y reloj GNSS (semana 8) -------------------------------
+# Convención de unidades: 1 KB = 1000 bytes (la que reproduce los enunciados; con 1024 cambia
+# el número de rondas en los umbrales).
+
+def _rounds_to_double(start: Decimal, target: Decimal) -> int:
+    n = 0
+    w = start
+    while w < target:
+        w = w * 2
+        n += 1
+        if n > 200:
+            raise _fail(ControlStatus.MAX_ITERATIONS, "demasiadas rondas de arranque lento")
+    return n
+
+
+def tcp_slow_start_rtts(*, ssthresh_kb: object, segment_kb: object, initial_segments: int = 1) -> int:
+    """Rondas (RTT) de arranque lento hasta que cwnd = ``initial_segments``·2ⁿ segmentos alcanza
+    ssthresh/segmento, sin pérdidas: n = ⌈log2(ssthresh/(segmento·cwnd0))⌉."""
+    ss = _pos(ssthresh_kb, "ssthresh")
+    seg = _pos(segment_kb, "segmento")
+    if isinstance(initial_segments, bool) or not isinstance(initial_segments, int) or initial_segments < 1:
+        raise _fail(ControlStatus.INVALID, "ventana inicial: entero ≥ 1 segmentos")
+    return _rounds_to_double(_D(initial_segments), make_context().divide(ss, seg))
+
+
+def tcp_slow_start_duration_s(*, ssthresh_kb: object, segment_kb: object, rtt_s: object) -> Decimal:
+    """Duración del arranque lento sin pérdidas = rondas · RTT (cwnd inicial de 1 segmento)."""
+    rtt = _pos(rtt_s, "RTT")
+    return make_context().multiply(tcp_slow_start_rtts(ssthresh_kb=ssthresh_kb, segment_kb=segment_kb), rtt)
+
+
+def tcp_time_to_throughput_after_timeout_s(*, cwnd_at_timeout_kb: object, target_throughput_kb_s: object,
+                                           rtt_s: object, segment_kb: object) -> Decimal:
+    """Tras un RTO (Reno/Tahoe): ssthresh = cwnd/2, cwnd = 1 segmento; arranque lento hasta
+    ssthresh y luego evitación de congestión (+1 segmento por RTT) hasta la ventana
+    W = caudal·RTT. Tiempo = (rondas de arranque + rondas lineales)·RTT."""
+    cw = _pos(cwnd_at_timeout_kb, "cwnd")
+    thr = _pos(target_throughput_kb_s, "caudal objetivo")
+    rtt = _pos(rtt_s, "RTT")
+    seg = _pos(segment_kb, "segmento")
+    ctx = make_context()
+    ss_seg = ctx.divide(ctx.divide(cw, 2), seg)
+    w_seg = ctx.divide(ctx.multiply(thr, rtt), seg)
+    if w_seg <= ss_seg:
+        return ctx.multiply(_rounds_to_double(_D(1), w_seg), rtt)
+    n1 = _rounds_to_double(_D(1), ss_seg)
+    n2 = int(ctx.subtract(w_seg, ss_seg).to_integral_value(rounding="ROUND_CEILING"))
+    return ctx.multiply(n1 + n2, rtt)
+
+
+def tcp_window_limited_throughput_bps(*, window_kb: object, one_hop_delay_ms: object) -> Decimal:
+    """Caudal máximo limitado por ventana: W/RTT con RTT = 2·retardo de un salto (sin tiempo de
+    transmisión ni procesado); W en KB de 1000 bytes."""
+    w = _pos(window_kb, "ventana")
+    d = _pos(one_hop_delay_ms, "retardo")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(ctx.multiply(w, 1000), 8), ctx.divide(ctx.multiply(2, d), 1000))
+
+
+def gnss_receiver_clock_offset_s(*, receiver_km: tuple, satellites_km: tuple, measured_delays_s: tuple,
+                                 speed_of_light_km_s: object = None) -> Decimal:
+    """Sesgo de reloj del receptor con posición conocida: media por mínimos cuadrados de
+    τ_medido − |r_sat − r_rx|/c (una incógnita). c por defecto = 299 792,458 km/s."""
+    if not satellites_km or len(satellites_km) != len(measured_delays_s):
+        raise _fail(ControlStatus.INVALID, "un retardo por satélite y al menos un satélite")
+    c = _D("299792.458") if speed_of_light_km_s is None else _pos(speed_of_light_km_s, "c")
+    rx = tuple(_dec(v, "receptor") for v in receiver_km)
+    if len(rx) != 3:
+        raise _fail(ControlStatus.INVALID, "posición del receptor: 3 coordenadas")
+    ctx = make_context()
+    acc = _D(0)
+    for sat, tau in zip(satellites_km, measured_delays_s):
+        s = tuple(_dec(v, "satélite") for v in sat)
+        if len(s) != 3:
+            raise _fail(ControlStatus.INVALID, "posición de satélite: 3 coordenadas")
+        rng = ctx.sqrt(sum((ctx.multiply(ctx.subtract(a, b), ctx.subtract(a, b)) for a, b in zip(s, rx)), _D(0)))
+        acc = ctx.add(acc, ctx.subtract(_dec(tau, "retardo"), ctx.divide(rng, c)))
+    return ctx.divide(acc, len(satellites_km))
