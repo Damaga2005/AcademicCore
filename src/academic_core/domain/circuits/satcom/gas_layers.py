@@ -13,7 +13,7 @@ También §2.2.2 (ángulos aparentes negativos desde una estación elevada: altu
 rasante por la ec. 20 y suma de los trayectos 1 y 2 a 0°) y §2.2.3
 (reciprocidad Espacio-Tierra, ecs. 21a-21b). Para §2.2.2-2.2.3 la hoja de
 validación ITU no trae ejemplos: se verifican con oráculos independientes, no
-contra soluciones oficiales. Las otras cinco atmósferas de P.835 no están.
+contra soluciones oficiales. Las cinco atmósferas estacionales de P.835-6 (§2-§4) también, sin caso oficial.
 """
 
 from __future__ import annotations
@@ -109,6 +109,113 @@ def mean_annual_global(height_km: object) -> AtmospherePoint:
     return AtmospherePoint(h, p, t, rho, e, ctx.subtract(p, e))
 
 
+# P.835-6 §2-§4: perfiles estacionales. Cada tramo de T es (desde_km, tipo, parámetros) y
+# vale en [desde, siguiente desde); el último incluye 100 km. Tipos: "poly" (coeficientes
+# en h), "lin" (a + (h − h0)·s), "exp" (a·exp((h − h0)·k)), "sat" (a + (1 − exp((h − h0)·k))·c).
+# P: polinomio en [0, 10], P10·exp(−k1(h − 10)) en (10, 72] y P72·exp(−k2(h − 72)) en (72, 100].
+# ρ: c·exp(polinomio en h) en [0, h_ρ] y 0 por encima (sin el suelo de razón de mezcla de §1.2,
+# que la Recomendación solo da para la atmósfera media anual global).
+_S = _D
+_SEASONAL = {
+    "low_latitude": (
+        ((0, "poly", (_S("300.4222"), _S("-6.3533"), _S("0.005886"))),
+         (17, "lin", (194, 17, _S("2.533"))),
+         (47, "poly", (270,)),
+         (52, "lin", (270, 52, _S("-3.0714"))),
+         (80, "poly", (184,))),
+        (_S("1012.0306"), _S("-109.0338"), _S("3.6316")), _S("0.147"), _S("0.165"),
+        _S("19.6542"), (0, _S("-0.2313"), _S("-0.1122"), _S("0.01351"), _S("-0.0005923")), 15),
+    "mid_latitude_summer": (
+        ((0, "poly", (_S("294.9838"), _S("-5.2159"), _S("-0.07109"))),
+         (13, "poly", (_S("215.15"),)),
+         (17, "exp", (_S("215.15"), 17, _S("0.008128"))),
+         (47, "poly", (275,)),
+         (53, "sat", (275, 53, _S("0.06"), 20)),
+         (80, "poly", (175,))),
+        (_S("1012.8186"), _S("-111.5569"), _S("3.8646")), _S("0.147"), _S("0.165"),
+        _S("14.3542"), (0, _S("-0.4174"), _S("-0.02290"), _S("0.001007")), 15),
+    "mid_latitude_winter": (
+        ((0, "poly", (_S("272.7241"), _S("-3.6217"), _S("-0.1759"))),
+         (10, "poly", (218,)),
+         (33, "lin", (218, 33, _S("3.3571"))),
+         (47, "poly", (265,)),
+         (53, "lin", (265, 53, _S("-2.0370"))),
+         (80, "poly", (210,))),
+        (_S("1018.8627"), _S("-124.2954"), _S("4.8307")), _S("0.147"), _S("0.155"),
+        _S("3.4742"), (0, _S("-0.2697"), _S("-0.03604"), _S("0.0004489")), 10),
+    "high_latitude_summer": (
+        ((0, "poly", (_S("286.8374"), _S("-4.7805"), _S("-0.1402"))),
+         (10, "poly", (225,)),
+         (23, "exp", (225, 23, _S("0.008317"))),
+         (48, "poly", (277,)),
+         (53, "lin", (277, 53, _S("-4.0769"))),
+         (79, "poly", (171,))),
+        (_S("1008.0278"), _S("-113.2494"), _S("3.9408")), _S("0.140"), _S("0.165"),
+        _S("8.988"), (0, _S("-0.3614"), _S("-0.005402"), _S("-0.001955")), 15),
+    "high_latitude_winter": (
+        ((0, "poly", (_S("257.4345"), _S("2.3474"), _S("-1.5479"), _S("0.08473"))),
+         (_S("8.5"), "poly", (_S("217.5"),)),
+         (30, "lin", (_S("217.5"), 30, _S("2.125"))),
+         (50, "poly", (260,)),
+         (54, "lin", (260, 54, _S("-1.667")))),
+        (_S("1010.8828"), _S("-122.2411"), _S("4.554")), _S("0.147"), _S("0.150"),
+        _S("1.2319"), (0, _S("0.07481"), _S("-0.0981"), _S("0.00281")), 10),
+}
+ATMOSPHERES = ("mean_annual_global",) + tuple(_SEASONAL)
+
+
+def _poly(coeffs, h, ctx) -> Decimal:
+    acc = _D(0)
+    for c in reversed(coeffs):
+        acc = ctx.add(ctx.multiply(acc, h), c)
+    return acc
+
+
+def reference_atmosphere(atmosphere: str, height_km: object) -> AtmospherePoint:
+    """Perfil de referencia de P.835-6 a la altura geométrica h (0-100 km).
+
+    ``atmosphere``: uno de ``ATMOSPHERES``. La media anual global es
+    ``mean_annual_global`` (§1). Las estacionales (§2-§4) se evalúan tal como
+    las escribe la Recomendación, con saltos en algunos límites de tramo (p. ej.
+    18,9 K en 80 km en verano de latitud media), que los tests fijan.
+    """
+    if atmosphere == "mean_annual_global":
+        return mean_annual_global(height_km)
+    if atmosphere not in _SEASONAL:
+        raise _fail(ControlStatus.INVALID, f"atmósfera desconocida: {atmosphere!r}")
+    h = _dec(height_km, "altura")
+    if h < 0 or h > TOP_KM:
+        raise _fail(ControlStatus.UNSUPPORTED, "P.835-6 define los perfiles entre 0 y 100 km")
+    t_pieces, p_poly, k1, k2, rho0, rho_poly, h_rho = _SEASONAL[atmosphere]
+    ctx = make_context()
+    piece = t_pieces[0]
+    for candidate in t_pieces:
+        if h >= candidate[0]:
+            piece = candidate
+    _, kind, par = piece
+    if kind == "poly":
+        t = _poly(par, h, ctx)
+    elif kind == "lin":
+        t = ctx.add(par[0], ctx.multiply(ctx.subtract(h, par[1]), par[2]))
+    elif kind == "exp":
+        t = ctx.multiply(par[0], ctx.exp(ctx.multiply(ctx.subtract(h, par[1]), par[2])))
+    else:
+        t = ctx.add(par[0], ctx.multiply(ctx.subtract(1, ctx.exp(ctx.multiply(ctx.subtract(h, par[1]), par[2]))),
+                                         par[3]))
+    if h <= 10:
+        p = _poly(p_poly, h, ctx)
+    else:
+        p10 = _poly(p_poly, _D(10), ctx)
+        if h <= 72:
+            p = ctx.multiply(p10, ctx.exp(-ctx.multiply(k1, ctx.subtract(h, 10))))
+        else:
+            p72 = ctx.multiply(p10, ctx.exp(-ctx.multiply(k1, 62)))
+            p = ctx.multiply(p72, ctx.exp(-ctx.multiply(k2, ctx.subtract(h, 72))))
+    rho = ctx.multiply(rho0, ctx.exp(_poly(rho_poly, h, ctx))) if h <= h_rho else _D(0)
+    e = ctx.divide(ctx.multiply(rho, t), _D("216.7"))
+    return AtmospherePoint(h, p, t, rho, e, ctx.subtract(p, e))
+
+
 def refractive_index(dry_pressure_hpa: Decimal, vapour_pressure_hpa: Decimal, temperature_k: Decimal) -> Decimal:
     """P.453 ecs. (1)-(2): n = 1 + N·10⁻⁶."""
     ctx = make_context()
@@ -139,8 +246,8 @@ def _layer_index(h: Decimal, ctx, ceil: bool) -> int:
 
 
 def slant_gas_attenuation_layers(*, frequency_ghz: object, apparent_elevation_deg: object,
-                                 lower_height_km: object = 0, upper_height_km: object | None = None
-                                 ) -> LayeredSlantGas:
+                                 lower_height_km: object = 0, upper_height_km: object | None = None,
+                                 atmosphere: str = "mean_annual_global") -> LayeredSlantGas:
     """A_gas = Σ aᵢ·γᵢ (ec. 13), curvatura (ec. 22) y exceso de camino (ec. 23).
 
     Sin ``upper_height_km`` y con h_lower = 0: capas 1-922 (ecs. 14-15) hasta
@@ -182,7 +289,7 @@ def slant_gas_attenuation_layers(*, frequency_ghz: object, apparent_elevation_de
         hm = ctx.add(hi, ctx.divide(delta, 2))
         if hm > TOP_KM:
             raise _fail(ControlStatus.NUMERIC_ERROR, "una capa supera los 100 km del perfil")
-        atm = mean_annual_global(hm)
+        atm = reference_atmosphere(atmosphere, hm)
         n = refractive_index(atm.dry_pressure_hpa, atm.vapour_pressure_hpa, atm.temperature_k)
         g = gas_specific_attenuation(f, atm.dry_pressure_hpa, atm.temperature_k,
                                      vapour_pressure_hpa=atm.vapour_pressure_hpa).gamma_db_km
@@ -208,12 +315,13 @@ def slant_gas_attenuation_layers(*, frequency_ghz: object, apparent_elevation_de
     return LayeredSlantGas(len(rows), total, bending, excess, i_lo, i_hi_excl - 1)
 
 
-def _n_at(h: Decimal) -> Decimal:
-    atm = mean_annual_global(h)
+def _n_at(h: Decimal, atmosphere: str = "mean_annual_global") -> Decimal:
+    atm = reference_atmosphere(atmosphere, h)
     return refractive_index(atm.dry_pressure_hpa, atm.vapour_pressure_hpa, atm.temperature_k)
 
 
-def grazing_height_km(*, station_height_km: object, apparent_elevation_deg: object) -> Decimal:
+def grazing_height_km(*, station_height_km: object, apparent_elevation_deg: object,
+                      atmosphere: str = "mean_annual_global") -> Decimal:
     """Altura rasante h_G de la ec. (20): n(h_G)(R_E+h_G) = n(h1)(R_E+h1)·sen β1.
 
     β1 = 90° − φ, con φ < 0. Se resuelve por bisección en [0, h1]: con las
@@ -229,11 +337,11 @@ def grazing_height_km(*, station_height_km: object, apparent_elevation_deg: obje
         raise _fail(ControlStatus.INVALID, "§2.2.2 exige una estación elevada: 0 < h1 ≤ 100 km")
     ctx = make_context()
     pi = decimal_pi()
-    k = ctx.multiply(ctx.multiply(_n_at(h1), ctx.add(EARTH_RADIUS_KM, h1)),
+    k = ctx.multiply(ctx.multiply(_n_at(h1, atmosphere), ctx.add(EARTH_RADIUS_KM, h1)),
                      decimal_cos(ctx.divide(ctx.multiply(phi, pi), 180)))
 
     def g(h: Decimal) -> Decimal:
-        return ctx.subtract(ctx.multiply(_n_at(h), ctx.add(EARTH_RADIUS_KM, h)), k)
+        return ctx.subtract(ctx.multiply(_n_at(h, atmosphere), ctx.add(EARTH_RADIUS_KM, h)), k)
 
     lo, hi = _D(0), h1
     if g(lo) > 0:
@@ -266,27 +374,29 @@ class NegativeSlantGas:
 
 
 def slant_gas_attenuation_negative(*, frequency_ghz: object, station_height_km: object,
-                                   apparent_elevation_deg: object) -> NegativeSlantGas:
+                                   apparent_elevation_deg: object,
+                                   atmosphere: str = "mean_annual_global") -> NegativeSlantGas:
     """A_gas para ángulo aparente negativo desde una estación a h1 (§2.2.2)."""
     h1 = _dec(station_height_km, "altura de la estación")
-    hg = grazing_height_km(station_height_km=h1, apparent_elevation_deg=apparent_elevation_deg)
+    hg = grazing_height_km(station_height_km=h1, apparent_elevation_deg=apparent_elevation_deg,
+                           atmosphere=atmosphere)
     if not hg < h1:
         raise _fail(ControlStatus.NUMERIC_ERROR, "altura rasante no inferior a la de la estación")
     p1 = slant_gas_attenuation_layers(frequency_ghz=frequency_ghz, apparent_elevation_deg=0,
-                                      lower_height_km=hg, upper_height_km=h1)
+                                      lower_height_km=hg, upper_height_km=h1, atmosphere=atmosphere)
     p2 = slant_gas_attenuation_layers(frequency_ghz=frequency_ghz, apparent_elevation_deg=0,
-                                      lower_height_km=hg, upper_height_km=TOP_KM)
+                                      lower_height_km=hg, upper_height_km=TOP_KM, atmosphere=atmosphere)
     ctx = make_context()
     return NegativeSlantGas(hg, p1, p2, ctx.add(p1.attenuation_db, p2.attenuation_db),
                             p1.last_layer + 1 - p1.first_layer < 50)
 
 
-def _station_n(h: Decimal) -> Decimal:
-    return _D(1) if h > TOP_KM else _n_at(h)
+def _station_n(h: Decimal, atmosphere: str) -> Decimal:
+    return _D(1) if h > TOP_KM else _n_at(h, atmosphere)
 
 
 def space_station_elevation_deg(*, earth_height_km: object, earth_elevation_deg: object,
-                                space_height_km: object) -> Decimal:
+                                space_height_km: object, atmosphere: str = "mean_annual_global") -> Decimal:
     """Ec. (21a): φ_s = −acos(r_e n_e /(r_s n_s) · cos φ_e); n_s = 1 si h_s > 100 km."""
     he = _dec(earth_height_km, "altura de la estación terrena")
     phe = _dec(earth_elevation_deg, "ángulo aparente en tierra")
@@ -295,16 +405,16 @@ def space_station_elevation_deg(*, earth_height_km: object, earth_elevation_deg:
         raise _fail(ControlStatus.INVALID, "se exige 0 ≤ h_e ≤ 100 km, h_s > h_e y |φ_e| ≤ 90°")
     ctx = make_context()
     pi = decimal_pi()
-    x = ctx.divide(ctx.multiply(ctx.multiply(ctx.add(EARTH_RADIUS_KM, he), _n_at(he)),
+    x = ctx.divide(ctx.multiply(ctx.multiply(ctx.add(EARTH_RADIUS_KM, he), _n_at(he, atmosphere)),
                                 decimal_cos(ctx.divide(ctx.multiply(phe, pi), 180))),
-                   ctx.multiply(ctx.add(EARTH_RADIUS_KM, hs), _station_n(hs)))
+                   ctx.multiply(ctx.add(EARTH_RADIUS_KM, hs), _station_n(hs, atmosphere)))
     if x > 1:
         raise _fail(ControlStatus.UNSUPPORTED, "argumento del arcocoseno > 1 (rayo con conducto)")
     return -ctx.divide(ctx.multiply(decimal_acos(x, ctx), 180), pi)
 
 
 def earth_station_elevation_deg(*, earth_height_km: object, space_height_km: object,
-                                space_elevation_deg: object) -> Decimal:
+                                space_elevation_deg: object, atmosphere: str = "mean_annual_global") -> Decimal:
     """Ec. (21b): φ_e = acos(r_s n_s /(r_e n_e) · cos φ_s); si el argumento > 1 el
     trayecto Espacio-Tierra no intercepta la Tierra (UNSUPPORTED)."""
     he = _dec(earth_height_km, "altura de la estación terrena")
@@ -314,9 +424,9 @@ def earth_station_elevation_deg(*, earth_height_km: object, space_height_km: obj
         raise _fail(ControlStatus.INVALID, "se exige 0 ≤ h_e ≤ 100 km, h_s > h_e y φ_s en [−90°, 0°)")
     ctx = make_context()
     pi = decimal_pi()
-    x = ctx.divide(ctx.multiply(ctx.multiply(ctx.add(EARTH_RADIUS_KM, hs), _station_n(hs)),
+    x = ctx.divide(ctx.multiply(ctx.multiply(ctx.add(EARTH_RADIUS_KM, hs), _station_n(hs, atmosphere)),
                                 decimal_cos(ctx.divide(ctx.multiply(phs, pi), 180))),
-                   ctx.multiply(ctx.add(EARTH_RADIUS_KM, he), _n_at(he)))
+                   ctx.multiply(ctx.add(EARTH_RADIUS_KM, he), _n_at(he, atmosphere)))
     if x > 1:
         raise _fail(ControlStatus.UNSUPPORTED, "el trayecto Espacio-Tierra no intercepta la Tierra")
     return ctx.divide(ctx.multiply(decimal_acos(x, ctx), 180), pi)

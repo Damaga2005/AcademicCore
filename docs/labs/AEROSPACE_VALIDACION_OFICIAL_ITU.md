@@ -82,7 +82,11 @@ Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espect
   ecs. 21a-21b) implementados pero **no validados**: la hoja de la UIT no trae ejemplos de esos apartados.
   Solo verificados bajo supuestos (`tests/test_aero_propagacion_gases_negativo.py`: invariante de Snell,
   integral numérica de la ec. 11 a ≤ 3 % —medido 1,8 % y 1,1 %—, límite φ → 0⁻, monotonía, ida y vuelta).
-  Sin hacer: las otras cinco atmósferas de P.835. Exceso de camino (ec. 23): calculado pero sin caso oficial. Sin hacer tampoco: el método 2 de vapor (§2.2,
+  Las cinco atmósferas estacionales de P.835-6 (§2-§4, `reference_atmosphere`, parámetro `atmosphere` del
+  método por capas y de §2.2.2-2.2.3) están implementadas **sin caso oficial** (P.835 no publica tablas y la
+  hoja UIT solo usa la media anual global): segunda transcripción en float a 1E-12, P10/P72 contra las
+  constantes de la biblioteca de terceros `itur` 0.4.0 (≤ 2,6E-6), saltos de tramo fijados (p. ej. 18,9 K en
+  80 km, verano de latitud media) y orden metamórfico a 22,235 GHz (`tests/test_aero_propagacion_atmosferas.py`). Exceso de camino (ec. 23): calculado pero sin caso oficial. Sin hacer tampoco: el método 2 de vapor (§2.2,
   instantáneo con V medido), implementado con la misma fórmula que §2.3 pero sin caso oficial propio. El
   estadístico (§1.2 + §2.3) y el Weibull (§2.4) sí están validados y la conversión de humedad
   relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.

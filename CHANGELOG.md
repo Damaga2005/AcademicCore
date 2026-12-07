@@ -40,10 +40,16 @@
   con scipy (diferencias 1,8 % y 1,1 %, tolerancia 3 %; solo independiente en la geometría, mismo perfil y γ),
   el límite φ → 0⁻, la monotonía y la ida y vuelta de (21a)-(21b). `tests/test_aero_propagacion_gases_negativo.py`
   32 passed.
+- Atmósferas estacionales de P.835-6 (§2 baja latitud, §3 latitud media verano/invierno, §4 latitud alta
+  verano/invierno): `reference_atmosphere` y parámetro `atmosphere` en capas, §2.2.2 y §2.2.3. **Sin caso
+  oficial**: segunda transcripción en float (≤ 1E-12), P10/P72 contra `itur` 0.4.0 (terceros, solo sus
+  constantes; la de P72 de baja latitud difiere 2,6E-6, parece truncada), saltos de T en los límites de tramo
+  fijados como los da el texto, orden por ρ0 a 22,235 GHz. Supuesto: tramos de T cerrados por abajo.
+  `tests/test_aero_propagacion_atmosferas.py` 0 passed.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
-  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 681 passed.
+  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 714 passed.
   CI de GitHub sin arrancar (facturación).
 
 ## 2026-12-07 - Suite completa del repositorio (local, por fichero)
