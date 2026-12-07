@@ -70,6 +70,10 @@ CASES = {
     "coverage": dict(altitude="800 km", min_elevation="10 deg", body_radius="6378.137 km"),
     "eclipse": dict(altitude="400 km", beta="30 deg", body_radius="6378.137 km", mu="3.986004418E14 m^3/s^2"),
     "upper-atmosphere": dict(altitude="400 km"),
+    "nutation": dict(jde="2446895.5"),
+    "precession": dict(right_ascension="41.054063 deg", declination="49.227750 deg",
+                       jde_from="2451545.0", jde_to="2462088.69"),
+    "refraction": dict(apparent_altitude="0.5 deg"),
 }
 
 

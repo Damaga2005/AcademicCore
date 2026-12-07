@@ -11,6 +11,17 @@
   - guarda con `save_own` solo si el motor resuelve y verifica el ejercicio;
   - borra solo ejercicios propios;
   - las respuestas comprobadas se registran como intentos del alumno local.
+- **Astrometría** (`orbital/astrometry.py`, `ae-astrometry/1`):
+  - nutación IAU 1980 (63 términos de Meeus tabla 22.A) y oblicuidad media IAU 1976;
+  - precesión IAU 1976 (ζ, z, θ de Lieske);
+  - refracción de Bennett y de Sæmundsson con factor P/T;
+  - entradas `nutacion`, `precesion` y `refraccion`; tipos E0 `nutation`, `precession` y `refraction`;
+    `statement` admite `hPa`, `mbar` y `K`.
+  - Caso publicado: Meeus 22.a (Δψ = −3,788″, Δε = +9,443″, vía `nutate.pro`) coincide.
+  - Precesión y refracción sin caso oficial. Oráculos: p_A de Lieske, matrices numpy, ida y vuelta,
+    refracción media clásica. Mutación: 10/10 detectados.
+  - Tests relacionados: `303 passed, 1 xfailed` (astrometría, E0 y UI, maniobras, transferencias,
+    estado/Lambert, tierra, arquitectura).
 - Tests: `test_ui_own_exercise_form_saves_checks_and_deletes`. Ficheros de UI y aeroespaciales afectados:
   `132 passed, 1 skipped`, 0 fallos. Ascenso y E0: 78/78. Migraciones y persistencia: 72/72.
 

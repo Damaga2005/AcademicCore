@@ -170,6 +170,20 @@ def _spec():
             ("pressure_pa", lambda r: r.pressure_pa, "Pa", "P = Σnᵢ·k·T (eq. 33c)"),
             ("density_kg_m3", lambda r: r.density_kg_m3, "kg/m^3", "ρ = Σnᵢ·Mᵢ/N_A (eq. 42)"),
             ("mean_molar_mass", lambda r: r.mean_molar_mass, "kg/kmol", "M = Σnᵢ·Mᵢ/Σnᵢ (eq. 20)"))),
+        "nutation": (P.nutacion, "Nutación IAU 1980 y oblicuidad", (
+            ("nutation_longitude_arcsec", lambda r: r.nutation_longitude_arcsec, "arcsec",
+             "Δψ = Σ(S₀ + S₁T)·sin(arg) (Meeus 22.A)"),
+            ("nutation_obliquity_arcsec", lambda r: r.nutation_obliquity_arcsec, "arcsec",
+             "Δε = Σ(C₀ + C₁T)·cos(arg)"),
+            ("true_obliquity_deg", lambda r: r.true_obliquity_deg, "deg", "ε = ε₀ + Δε"))),
+        "precession": (P.precesion, "Precesión IAU 1976 de coordenadas ecuatoriales", (
+            ("right_ascension_deg", lambda r: r.right_ascension_deg, "deg", "α = atan2(A, B) + z"),
+            ("declination_deg", lambda r: r.declination_deg, "deg", "δ = asin(C)"))),
+        "refraction": (P.refraccion, "Refracción atmosférica (Bennett / Sæmundsson)", (
+            ("refraction_arcmin", lambda r: r.refraction_arcmin, "arcmin",
+             "R = cot(h₀ + 7,31/(h₀ + 4,4)) · (P/1010)(283/T)"),
+            ("true_altitude_deg", lambda r: r.true_altitude_deg, "deg", "h = h₀ − R"),
+            ("apparent_altitude_deg", lambda r: r.apparent_altitude_deg, "deg", "h₀"))),
     }
 
 

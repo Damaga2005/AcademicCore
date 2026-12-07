@@ -35,7 +35,7 @@ from academic_core.domain.circuits.control.errors import ControlError, ControlSt
 from academic_core.domain.circuits.math import decimal_pi, make_context
 
 KINDS = ("length", "mu", "speed", "angle", "time", "mass", "mass_flow", "force",
-         "pressure", "area", "angular_rate", "density")
+         "pressure", "area", "angular_rate", "density", "temperature")
 
 _FACTORS = {
     "length": {"m": Decimal(1), "km": Decimal(1000), "mm": Decimal("0.001"), "cm": Decimal("0.01")},
@@ -46,9 +46,10 @@ _FACTORS = {
     "mass": {"kg": Decimal(1), "t": Decimal(1000)},
     "mass_flow": {"kg/s": Decimal(1)},
     "force": {"N": Decimal(1), "kN": Decimal(1000), "MN": Decimal(10) ** 6},
-    "pressure": {"Pa": Decimal(1), "N/m^2": Decimal(1), "kPa": Decimal(1000),
+    "pressure": {"Pa": Decimal(1), "N/m^2": Decimal(1), "kPa": Decimal(1000), "hPa": Decimal(100), "mbar": Decimal(100),
                  "MPa": Decimal(10) ** 6, "atm": Decimal(101325)},
     "area": {"m^2": Decimal(1)},
+    "temperature": {"K": Decimal(1)},
     "density": {"kg/m^3": Decimal(1), "g/ml": Decimal(1000), "g/cm^3": Decimal(1000)},
 }
 

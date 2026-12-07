@@ -198,6 +198,17 @@ from academic_core.domain.circuits.orbital.ascent import (  # noqa: E402
     multistage_ascent,
     gravity_turn,
 )
+from academic_core.domain.circuits.orbital.astrometry import (  # noqa: E402
+    ASTROMETRY_VERSION,
+    Nutation,
+    Precession,
+    Refraction,
+    mean_obliquity,
+    nutation,
+    precess_equatorial,
+    refraction_from_apparent,
+    refraction_from_true,
+)
 from academic_core.domain.circuits.orbital.ground import (  # noqa: E402
     GROUND_VERSION,
     Coverage,
@@ -280,5 +291,7 @@ __all__ = [
     "geodetic_from_ecef", "ground_track", "LookAngles", "look_angles", "doppler_shift", "Pass",
     "Visibility", "visibility_windows", "Coverage", "coverage", "eclipse_state", "EclipseFraction",
     "eclipse_fraction", "ConicalShadow", "conical_shadow", "SUN_RADIUS_M",
+    "ASTROMETRY_VERSION", "Nutation", "Precession", "Refraction", "mean_obliquity", "nutation",
+    "precess_equatorial", "refraction_from_apparent", "refraction_from_true",
     "UPPER_ATMOSPHERE_VERSION", "UpperAtmosphere", "upper_atmosphere",
 ]

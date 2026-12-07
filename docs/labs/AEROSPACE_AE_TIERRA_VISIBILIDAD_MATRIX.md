@@ -35,6 +35,9 @@
 | TV-08 | Eclipse: estado y fracción | `eclipse_state`, `eclipse_fraction` | Sombra cilíndrica (sin penumbra); órbita circular; \|β\| ≤ 90° | `test_eclipse_fraction_against_numeric_scan` (5 casos, con β por encima del crítico) | **barrido numérico** de 200 000 puntos (2e-5); 2º camino: f(β = 0) = asin(R/r)/π | hecho |
 | TV-11 | Sombra cónica (sol, penumbra, umbra, anular) | `conical_shadow` | Discos uniformes (sin oscurecimiento al limbo); cuerpo esférico sin atmósfera; R☉ = 695 700 km | `test_conical_shadow_regions_and_penumbra_against_strip_integration` (12 posiciones, más el caso anular) | **integración por bandas** en float del disco solar tapado (2e-4); anular contra 1 − b²/a²; 2º camino: semicuerda común desde ambos discos y separación por acos frente a atan2 | hecho |
 | TV-09 | E0 | `maneuvers.py` | — | `test_aero_e0_ui_ejercicios.py` | — | hecho |
+| TV-12 | Nutación IAU 1980 y oblicuidad | `astrometry.nutation`, `mean_obliquity` (`ae-astrometry/1`), `problems.nutacion` (JDE o «AAAA-MM-DD HH:MM TD»), tipo E0 `nutation` | Serie de 63 términos de Meeus tabla 22.A (> 0,0003″), transcrita de `nutate.pro` (IDL Astronomy Library); no es IAU 2000A | `test_meeus_22a_nutation_through_the_statement_entry`, `test_nutation_*`, `test_mean_obliquity_*` | **caso publicado** Meeus 22.a (fuente secundaria): Δψ y Δε coinciden a 0,0005″; cota de la fórmula corta de 4 términos (0,5″/0,1″) en 41 fechas 1950–2050; periodicidad del nodo lunar | hecho; 1 caso publicado |
+| TV-13 | Precesión IAU 1976 de (α, δ) | `astrometry.precess_equatorial`, `problems.precesion`, tipo E0 `precession` | Lieske: ζ, z, θ entre dos equinoccios cualesquiera; ±5 siglos de J2000 (UNSUPPORTED fuera); sin movimiento propio, nutación ni aberración | `test_precession_*` (16 casos) | **p_A de Lieske** (5029,0966″t + 1,11113″t², otra expresión del modelo) en 4 longitudes × 3 intervalos (0,005″); matrices de rotación numpy (1e-10°); ida y vuelta (1e-9″) e invariancia del ángulo entre estrellas (1e-12 rad); 2º camino en el motor: R_z·R_y·R_z frente a A, B, C | hecho; **sin caso oficial** |
+| TV-14 | Refracción atmosférica | `astrometry.refraction_from_apparent` (Bennett) y `refraction_from_true` (Sæmundsson), `problems.refraccion`, tipo E0 `refraction` | Factor (P/1010 hPa)(283 K/T); validez [−1°, 90°] (UNSUPPORTED fuera); en el cénit Bennett deja −0,00135′ (sin corregir) | `test_bennett_against_classical_mean_refraction`, `test_refraction_*` | **fórmula clásica** 58,294″ tan z − 0,0668″ tan³ z en 8 alturas ≥ 15° (0,07′); escalado P y T exacto; monotonía; Bennett/Sæmundsson < 0,1′ (h ≥ 0) y < 0,6′ en [−1°, 0°) | hecho; **sin caso oficial**; no se aplica aún dentro de `look_angles` |
 | TV-10 | Fallo cerrado y arquitectura | `ground.py` | Sin `abs()`, Qt ni red | `test_statement_entries_and_fail_closed`, `test_orbital_modules_no_bare_abs_or_dangerous_imports` | — | hecho |
 
 ### Caso publicado (regla 11)
@@ -78,7 +81,7 @@ No es una campaña exhaustiva.
 | Hueco | Laguna |
 |---|---|
 | Caso oficial de ángulos de observación, visibilidad, cobertura o eclipse | regla 11 |
-| Precesión, nutación y movimiento del polo en ECI → ECEF; refracción; oscurecimiento al limbo y atmósfera en la sombra | — |
+| Precesión, nutación y refracción como funciones sueltas (TV-12–TV-14); **no integradas** en ECI → ECEF ni en `look_angles`; movimiento del polo; oscurecimiento al limbo y atmósfera en la sombra; caso oficial de precesión y de refracción | — |
 | Ventanas con J2 o con propagación numérica; vista de la huella en la interfaz | L5, §17 |
 
 ## Comandos y resultados (local, Linux, Python 3.13, 2026-12-07)

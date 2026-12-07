@@ -917,6 +917,62 @@ def atmosfera_superior(*, altitude: str):
     return res
 
 
+# -- AE astrometría: nutación, precesión y refracción ---------------------------------------
+
+def _deg_from(text: str, label: str) -> Decimal:
+    from academic_core.domain.circuits.orbital.astrometry import _deg
+    return _deg(S.parse(text, "angle", label=label))
+
+
+_EPOCH_TD = re.compile(r"^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s*(?:TD|TT)\s*$")
+
+
+def _jde_from(jde: str | None, date: str | None) -> Decimal:
+    """Fecha en tiempo dinámico: JDE numérico o «AAAA-MM-DD HH:MM TD» (calendario gregoriano)."""
+    if (jde is None) == (date is None):
+        raise ControlError(ControlStatus.INVALID, "dé el JDE o la fecha «AAAA-MM-DD HH:MM TD» (solo uno)")
+    if jde is not None:
+        return _number(jde, "JDE")
+    m = _EPOCH_TD.match(date) if isinstance(date, str) else None
+    if not m:
+        raise ControlError(ControlStatus.INVALID, f"fecha no válida {date!r} (formato «AAAA-MM-DD HH:MM TD»)")
+    y, mo, d, h, mi = (int(m.group(k)) for k in range(1, 6))
+    return OS.julian_date(y, mo, d, h, mi, Decimal(m.group(6)) if m.group(6) else Decimal(0))
+
+
+def nutacion(*, jde: str | None = None, date: str | None = None):
+    """Nutación IAU 1980 (Δψ, Δε) y oblicuidad verdadera para una fecha en tiempo dinámico."""
+    from academic_core.domain.circuits.orbital.astrometry import nutation
+    res = nutation(_jde_from(jde, date))
+    require_verified(res.checks, "nutación")
+    return res
+
+
+def precesion(*, right_ascension: str, declination: str, jde_from: str, jde_to: str):
+    """Precesión rigurosa IAU 1976 de (α, δ) entre dos equinoccios (sin movimiento propio)."""
+    from academic_core.domain.circuits.orbital.astrometry import precess_equatorial
+    res = precess_equatorial(_deg_from(right_ascension, "α"), _deg_from(declination, "δ"),
+                             _number(jde_from, "JDE inicial"), _number(jde_to, "JDE final"))
+    require_verified(res.checks, "precesión")
+    return res
+
+
+def refraccion(*, apparent_altitude: str | None = None, true_altitude: str | None = None,
+               pressure: str = "101000 Pa", temperature: str = "283 K"):
+    """Refracción: Bennett desde la altura aparente o Sæmundsson desde la verdadera (una de las dos)."""
+    from academic_core.domain.circuits.orbital import astrometry as AS
+    if (apparent_altitude is None) == (true_altitude is None):
+        raise ControlError(ControlStatus.INVALID, "dé la altura aparente o la verdadera (solo una)")
+    p_hpa = make_context().divide(S.parse(pressure, "pressure", label="presión"), Decimal(100))
+    t_k = S.parse(temperature, "temperature", label="temperatura")
+    if apparent_altitude is not None:
+        res = AS.refraction_from_apparent(_deg_from(apparent_altitude, "altura aparente"), p_hpa, t_k)
+    else:
+        res = AS.refraction_from_true(_deg_from(true_altitude, "altura verdadera"), p_hpa, t_k)
+    require_verified(res.checks, "refracción")
+    return res
+
+
 # -- AE vector de estado: elementos → (r, v) y propagación ------------------------------------
 
 def _opt_angle(text, label):

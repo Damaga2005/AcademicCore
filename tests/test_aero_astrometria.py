@@ -1,0 +1,219 @@
+# SPDX-License-Identifier: MIT
+"""AE astrometría (`orbital/astrometry.py`): nutación IAU 1980, precesión IAU 1976, refracción.
+
+Evidencia:
+
+* **Caso publicado (regla 11)**: Meeus, *Astronomical Algorithms* (2.ª ed., 1998), ejemplo 22.a,
+  nutación el 1987-04-10 a 0 h TD: Δψ = −3,788″, Δε = +9,443″. Cifras tomadas de una fuente
+  secundaria (cabecera de ``nutate.pro``, IDL Astronomy Library, NASA GSFC, que cita el ejemplo);
+  el libro no se ha consultado. Tolerancia: media unidad de la última cifra impresa (0,0005″).
+* Precesión: sin caso oficial localizado. Oráculos independientes de la forma A, B, C del motor:
+  la precesión general en longitud de Lieske (p_A = 5029,0966″t + 1,11113″t², otra expresión del
+  mismo modelo IAU 1976), matrices de rotación en coma flotante, ida y vuelta e invariancia del
+  ángulo entre dos estrellas (la precesión es una rotación).
+* Refracción: sin caso oficial. Oráculo: la refracción media clásica R ≈ 58,294″·tan z − 0,0668″·tan³ z
+  (fórmula distinta de la de Bennett), dentro de 0,07′ para h ≥ 15°; escalado P/T exacto;
+  coherencia Bennett/Sæmundsson; dominio.
+"""
+
+from __future__ import annotations
+
+import math
+from decimal import Decimal as D
+
+import numpy as np
+import pytest
+
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.orbital import astrometry as A
+from academic_core.domain.circuits.orbital import problems as P
+
+J2000 = D("2451545.0")
+
+# -- caso publicado ----------------------------------------------------------------------------
+
+MEEUS_22A = {"source": "Meeus 1998, ej. 22.a (vía nutate.pro, IDL Astronomy Library)",
+             "statement": dict(date="1987-04-10 00:00 TD"),
+             "dpsi_arcsec": D("-3.788"), "deps_arcsec": D("9.443"), "tol": D("0.0005")}
+
+
+def test_meeus_22a_nutation_through_the_statement_entry():
+    case = MEEUS_22A
+    res = P.nutacion(**case["statement"])
+    assert res.verified
+    assert (res.nutation_longitude_arcsec - case["dpsi_arcsec"]).copy_abs() <= case["tol"], \
+        res.nutation_longitude_arcsec
+    assert (res.nutation_obliquity_arcsec - case["deps_arcsec"]).copy_abs() <= case["tol"], \
+        res.nutation_obliquity_arcsec
+
+
+# -- nutación: propiedades ---------------------------------------------------------------------
+
+def test_nutation_dominant_term_and_short_formula_over_a_century():
+    """Barrido 1950–2050: la serie queda dentro de la precisión de la fórmula corta y la amplitud
+    de Δψ y Δε no supera la suma de los valores absolutos de los coeficientes."""
+    bound_psi = sum(abs(r[5]) + abs(r[6]) for r in A._NUTATION_1980) * 1e-4
+    bound_eps = sum(abs(r[7]) + abs(r[8]) for r in A._NUTATION_1980) * 1e-4
+    for k in range(41):
+        jd = D("2433282.5") + D(k) * D("913.1")
+        n = A.nutation(jd)
+        assert n.verified
+        assert abs(float(n.nutation_longitude_arcsec)) <= bound_psi
+        assert abs(float(n.nutation_obliquity_arcsec)) <= bound_eps
+        assert abs(float(n.true_obliquity_deg - n.mean_obliquity_deg) * 3600
+                   - float(n.nutation_obliquity_arcsec)) < 1e-9
+
+
+def test_nutation_period_is_dominated_by_the_lunar_node():
+    """Δψ(t) ≈ Δψ(t + 18,6 a) (periodo de Ω) mucho mejor que medio periodo después."""
+    jd = D("2451545.0")
+    period = D("6798.38")  # días, periodo nodal medio de la Luna (360°/1934,136°/siglo)
+    a = A.nutation(jd).nutation_longitude_arcsec
+    b = A.nutation(jd + period).nutation_longitude_arcsec
+    c = A.nutation(jd + period / 2).nutation_longitude_arcsec
+    assert abs(a - b) < D("3")  # quedan los términos de 2L (182 d) y 2L′
+    assert abs(a - c) > D("20")
+
+
+def test_mean_obliquity_j2000_is_the_iau_1976_constant():
+    assert A.mean_obliquity(J2000) * 3600 == D("84381.448")
+
+
+# -- precesión ---------------------------------------------------------------------------------
+
+def _ecl_to_eq(lam, beta, eps):
+    sl, cl = math.sin(lam), math.cos(lam)
+    a = math.atan2(sl * math.cos(eps) - math.tan(beta) * math.sin(eps), cl)
+    d = math.asin(math.sin(beta) * math.cos(eps) + math.cos(beta) * math.sin(eps) * sl)
+    return math.degrees(a) % 360, math.degrees(d)
+
+
+def _eq_to_ecl(a, d, eps):
+    a, d = math.radians(a), math.radians(d)
+    lam = math.atan2(math.sin(a) * math.cos(eps) + math.tan(d) * math.sin(eps), math.cos(a))
+    beta = math.asin(math.sin(d) * math.cos(eps) - math.cos(d) * math.sin(eps) * math.sin(a))
+    return math.degrees(lam), math.degrees(beta)
+
+
+@pytest.mark.parametrize("years", [25, 100, -100])
+@pytest.mark.parametrize("lam0", [0, 60, 135, 250])
+def test_precession_in_longitude_matches_lieske_p_a(lam0, years):
+    """Estrella en la eclíptica J2000: tras t siglos su longitud (eclíptica media de la fecha)
+    avanza p_A = 5029,0966″t + 1,11113″t² (Lieske 1977). La eclíptica también se mueve
+    (π_A ≈ 47″/siglo), lo que añade ~β·… < 0,005″ en estas pruebas."""
+    t = years / 100
+    jd1 = J2000 + D(years) * D("365.25")
+    e0 = math.radians(float(A.mean_obliquity(J2000)))
+    e1 = math.radians(float(A.mean_obliquity(jd1)))
+    a, d = _ecl_to_eq(math.radians(lam0), 0.0, e0)
+    p = A.precess_equatorial(D(repr(a)), D(repr(d)), J2000, jd1)
+    assert p.verified
+    lam, beta = _eq_to_ecl(float(p.right_ascension_deg), float(p.declination_deg), e1)
+    dlam = ((lam - lam0 + 180) % 360 - 180) * 3600
+    p_a = 5029.0966 * t + 1.11113 * t * t
+    assert dlam == pytest.approx(p_a, abs=0.005)
+    assert abs(beta) * 3600 < 47.1 * abs(t) + 0.1  # π_A·t acota el cambio de latitud
+
+
+def _rot(axis, ang):
+    c, s = math.cos(ang), math.sin(ang)
+    if axis == "z":
+        return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    return np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+
+
+def test_precession_against_float_rotation_matrices():
+    a0, d0, j0, j1 = 41.054063, 49.227750, J2000, D("2462088.69")
+    p = A.precess_equatorial(D("41.054063"), D("49.227750"), j0, j1)
+    asec = math.pi / 180 / 3600
+    zeta, z, theta = (float(x) * asec for x in (p.zeta_arcsec, p.z_arcsec, p.theta_arcsec))
+    m = _rot("z", z) @ _rot("y", theta) @ _rot("z", zeta)
+    u0 = np.array([math.cos(math.radians(d0)) * math.cos(math.radians(a0)),
+                   math.cos(math.radians(d0)) * math.sin(math.radians(a0)), math.sin(math.radians(d0))])
+    u = m @ u0
+    assert math.degrees(math.atan2(u[1], u[0])) % 360 == pytest.approx(float(p.right_ascension_deg), abs=1e-10)
+    assert math.degrees(math.asin(u[2])) == pytest.approx(float(p.declination_deg), abs=1e-10)
+    # Ángulos ζ, z, θ por la expresión de Meeus en coma flotante (t en siglos desde J2000).
+    t = (float(j1) - 2451545.0) / 36525
+    assert float(p.zeta_arcsec) == pytest.approx(2306.2181 * t + 0.30188 * t**2 + 0.017998 * t**3, abs=1e-9)
+    assert float(p.theta_arcsec) == pytest.approx(2004.3109 * t - 0.42665 * t**2 - 0.041833 * t**3, abs=1e-9)
+
+
+def test_precession_round_trip_and_angle_invariance():
+    stars = [(D("10.684708"), D("41.268750")), (D("279.234735"), D("38.783689")),
+             (D("37.954561"), D("89.264109")), (D("201.298247"), D("-11.161319"))]
+    j1 = D("2469807.5")
+    out = [A.precess_equatorial(a, d, J2000, j1) for a, d in stars]
+    for (a, d), p in zip(stars, out):
+        back = A.precess_equatorial(p.right_ascension_deg, p.declination_deg, j1, J2000)
+        assert abs(((back.right_ascension_deg - a + 180) % 360) - 180) * D(3600) < D("1E-9")
+        assert abs(back.declination_deg - d) * D(3600) < D("1E-9")
+
+    def unit(a, d):
+        a, d = math.radians(float(a)), math.radians(float(d))
+        return np.array([math.cos(d) * math.cos(a), math.cos(d) * math.sin(a), math.sin(d)])
+    for i in range(len(stars)):
+        for k in range(i + 1, len(stars)):
+            before = math.acos(np.clip(unit(*stars[i]) @ unit(*stars[k]), -1, 1))
+            after = math.acos(np.clip(unit(out[i].right_ascension_deg, out[i].declination_deg)
+                                      @ unit(out[k].right_ascension_deg, out[k].declination_deg), -1, 1))
+            assert after == pytest.approx(before, abs=1e-12)
+
+
+def test_precession_domain_fails_closed():
+    with pytest.raises(ControlError) as e:
+        A.precess_equatorial(D(0), D(0), J2000, J2000 + D(36525) * 6)
+    assert e.value.status is ControlStatus.UNSUPPORTED
+    with pytest.raises(ControlError):
+        A.precess_equatorial(D(0), D("90.1"), J2000, J2000)
+    with pytest.raises(ControlError):
+        A.precess_equatorial(0.0, D(0), J2000, J2000)
+    same = A.precess_equatorial(D("123.4"), D("-45.6"), J2000, J2000)
+    assert same.right_ascension_deg == pytest.approx(D("123.4"), abs=D("1E-40"))
+
+
+# -- refracción --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("h", [15, 20, 30, 45, 60, 75, 85, 89])
+def test_bennett_against_classical_mean_refraction(h):
+    r = float(A.refraction_from_apparent(D(h)).refraction_arcmin) * 60
+    z = math.radians(90 - h)
+    assert r == pytest.approx(58.294 * math.tan(z) - 0.0668 * math.tan(z) ** 3, abs=0.07 * 60)
+
+
+def test_refraction_monotonic_scaling_and_consistency():
+    prev = None
+    for k in range(-10, 901, 7):
+        h = D(k) / 10
+        a = A.refraction_from_apparent(h)
+        t = A.refraction_from_true(h)
+        assert a.verified and t.verified
+        if prev is not None:
+            assert a.refraction_arcmin < prev  # decrece con la altura
+        prev = a.refraction_arcmin
+    base = A.refraction_from_apparent(D(5)).refraction_arcmin
+    scaled = A.refraction_from_apparent(D(5), D(505), D(283)).refraction_arcmin
+    assert scaled * 2 == pytest.approx(base, rel=D("1E-25"))
+    cold = A.refraction_from_apparent(D(5), D(1010), D("141.5")).refraction_arcmin
+    assert cold == pytest.approx(base * 2, rel=D("1E-25"))
+    # En el cénit la fórmula de Bennett deja −0,00135′ (no se corrige; documentado).
+    assert A.refraction_from_apparent(D(90)).refraction_arcmin == pytest.approx(D("-0.0013515"), abs=D("1E-6"))
+
+
+def test_refraction_statement_entry_and_domain():
+    r = P.refraccion(apparent_altitude="0.5 deg", pressure="1010 hPa", temperature="283 K")
+    assert r.formula == "Bennett" and r.true_altitude_deg < D("0.5")
+    r2 = P.refraccion(true_altitude="10 deg")
+    assert r2.formula == "Sæmundsson" and r2.apparent_altitude_deg > D(10)
+    for bad in (dict(), dict(apparent_altitude="1 deg", true_altitude="1 deg")):
+        with pytest.raises(ControlError):
+            P.refraccion(**bad)
+    with pytest.raises(ControlError) as e:
+        A.refraction_from_apparent(D("-1.5"))
+    assert e.value.status is ControlStatus.UNSUPPORTED
+    with pytest.raises(ControlError):
+        A.refraction_from_apparent(D(5), D(1010), D(0))
+    with pytest.raises(ControlError):
+        P.nutacion(jde="2446895.5", date="1987-04-10 00:00 TD")
+    with pytest.raises(ControlError):
+        P.nutacion(date="1987-04-10 00:00 UT")
