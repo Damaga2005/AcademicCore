@@ -10,7 +10,7 @@ Criterio (el mismo que ``test_aero_enlace_nptel``): la opción más cercana al
 motor es la aceptada y la desviación relativa ≤ 5 %; para rangos, el valor del
 motor cae dentro del rango aceptado y fuera de los demás.
 
-Motor: ``satcom.orbit_geometry``. Excluidas: P1 (temperatura de ruido en
+Motor: ``orbital.satcom_geometry``. Excluidas: P1 (temperatura de ruido en
 conjunción solar: no se reconstruye el modelo de la aceptada), P3 («veces que
 pasa por encima en un día»: dos lecturas distintas dan 13, no se codifica una
 regla). No soportada: P6 (apsides dados por suma y diferencia de altitudes: el
@@ -24,7 +24,7 @@ from decimal import Decimal as D
 import pytest
 
 from academic_core.domain.circuits.control.errors import ControlError
-from academic_core.domain.circuits.satcom import orbit_geometry as G
+from academic_core.domain.circuits.orbital import satcom_geometry as G
 
 
 def _check(value, options, accepted, rel_tol=0.05):

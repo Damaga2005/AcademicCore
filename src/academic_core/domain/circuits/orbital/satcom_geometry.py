@@ -18,7 +18,6 @@ from decimal import Decimal
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
 from academic_core.domain.circuits.math.trig import decimal_acos, decimal_atan
-from academic_core.domain.circuits.satcom.constants import speed_of_light
 
 ENGINE_VERSION = "ae-satcom-geometry/1"
 
@@ -26,6 +25,7 @@ _D = Decimal
 MU_EARTH_KM3_S2 = _D("398600.4418")
 SIDEREAL_DAY_S = _D("86164.0905")
 SOLAR_DAY_S = _D(86400)
+SPEED_OF_LIGHT_M_S = _D(299792458)   # exacta (SI)
 
 
 def _fail(status: ControlStatus, message: str) -> ControlError:
@@ -215,7 +215,7 @@ def max_doppler_at_horizon_hz(*, altitude_km: object, frequency_ghz: object, bod
     r = ctx.add(r_body, h)
     v_km_s = ctx.sqrt(ctx.divide(mu, r))
     vr_m_s = ctx.multiply(ctx.multiply(v_km_s, ctx.divide(r_body, r)), 1000)
-    return ctx.divide(ctx.multiply(ctx.multiply(f, _D("1E9")), vr_m_s), speed_of_light())
+    return ctx.divide(ctx.multiply(ctx.multiply(f, _D("1E9")), vr_m_s), SPEED_OF_LIGHT_M_S)
 
 
 @dataclass(frozen=True)

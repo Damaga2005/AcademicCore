@@ -3,7 +3,7 @@
 Regla 11 de `AGENTS.md`. Motor: `src/academic_core/domain/circuits/satcom/link_problems.py`
 (`ae-link-problems/1`), sobre las primitivas de `satcom` (λ = c/f, k exacta, G = 4πA/λ², Friis).
 Test: `tests/test_aero_enlace_nptel.py`; semana 1 (geometría orbital) en `tests/test_aero_geometria_nptel.py`,
-motor `satcom/orbit_geometry.py` (`ae-satcom-geometry/1`); (S5-P1, diversidad de emplazamiento P.618 §2.2.4.2, en
+motor `orbital/satcom_geometry.py` (`ae-satcom-geometry/1`); (S5-P1, diversidad de emplazamiento P.618 §2.2.4.2, en
 `tests/test_aero_propagacion_diversidad.py`, motor `satcom/propagation.py`).
 
 ## Fuente

@@ -83,7 +83,7 @@
   `tcp_time_to_throughput_after_timeout_s`, `tcp_window_limited_throughput_bps` y `gnss_receiver_clock_offset_s`.
   S8-P1, P2, P6, P8 y P9 eligen la opción aceptada. Convención 1 KB = 1000 B fijada por test. Mutaciones 6/6.
   Total NPTEL hasta aquí: 41 en alcance, 33 coinciden, 8 excluidas.
-- NPTEL semana 1 (A-01/A-02): motor nuevo `satcom/orbit_geometry.py` (`ae-satcom-geometry/1`). S1-P2, P5, P7, P8, P9,
+- NPTEL semana 1 (A-01/A-02): motor nuevo `orbital/satcom_geometry.py` (`ae-satcom-geometry/1`). S1-P2, P5, P7, P8, P9,
   P10, P11 y P12 eligen la opción aceptada (desviación ≤ 0,58 %); P6 no soportada (ápsides por suma y diferencia),
   P1 y P3 excluidas. Ángulos GEO contra `orbital.ground.look_angles` (≤ 1E-20°). Mutaciones 10/10. Semana 2
   (subsistemas) fuera del catálogo. Total NPTEL: 52 en alcance, 41 coinciden, 0 discrepan, 1 no soportada,

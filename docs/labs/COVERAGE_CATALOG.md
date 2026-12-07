@@ -1226,7 +1226,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - visibilidad.
 
 ## A-02 Ground track y geometría
-**Estado: ESPECIFICADO/PARCIAL.** 2026-12-07: `satcom/orbit_geometry.py` (`ae-satcom-geometry/1`) resuelve 8 ejercicios oficiales NPTEL de la semana 1 (relación de velocidades, altura GEO, deriva de la traza, arco de visibilidad, apogeo desde a y rp, El/Az/distancia a un GEO, Doppler en el horizonte, Δv de inyección GTO); 1 no soportado (S1-P6) y 2 excluidos (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Ángulos GEO contrastados con `orbital.ground.look_angles`.
+**Estado: ESPECIFICADO/PARCIAL.** 2026-12-07: `orbital/satcom_geometry.py` (`ae-satcom-geometry/1`) resuelve 8 ejercicios oficiales NPTEL de la semana 1 (relación de velocidades, altura GEO, deriva de la traza, arco de visibilidad, apogeo desde a y rp, El/Az/distancia a un GEO, Doppler en el horizonte, Δv de inyección GTO); 1 no soportado (S1-P6) y 2 excluidos (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Ángulos GEO contrastados con `orbital.ground.look_angles`.
 
 - latitud/longitud;
 - huella;
