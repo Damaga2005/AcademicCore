@@ -63,6 +63,10 @@
   oficial): 19/19 eligen la opción aceptada, desviación ≤ 2,45 %; 4 excluidos con motivo. Criterio de opción
   múltiple, no tolerancia fina. Mutaciones 6/6. `docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`,
   `tests/test_aero_enlace_nptel.py`.
+- A-07: motor nuevo `satcom/link_diagram.py` (`ae-link-diagram/1`): diagrama de enlace como cadena tipada de
+  bloques con orden validado, niveles por bloque, C/N, C/N0, margen y SVG con el id de cada bloque. S3-P1 y
+  S3-P6 de NPTEL montados como diagrama dan la opción aceptada; correspondencia SVG↔modelo comprobada;
+  mutaciones 5/5. Sin LNA/cascada ni transpondedor en el diagrama, sin interfaz. `tests/test_aero_diagrama_enlace.py`.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los

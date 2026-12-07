@@ -77,6 +77,12 @@ validación.
 portadoras, eficiencia en el diámetro). La del factor Y sobrevivía a los casos oficiales (respuesta
 −60/−100 dBm demasiado gruesa) y la mata la identidad salida(T1) − salida(T2) = N1 − N2.
 
+## Diagramas (A-07)
+
+S3-P1 y S3-P6 se montan también como diagramas de bloques (`satcom/link_diagram.py`) y dan la opción
+aceptada; el SVG lleva una caja por bloque con su id y nivel (`tests/test_aero_diagrama_enlace.py`). No
+cuentan como casos nuevos: son los mismos ejercicios por otro camino.
+
 ## Lo que no prueba
 
 19 ejercicios de opción múltiple validan esas 19 combinaciones de datos a la resolución de las
