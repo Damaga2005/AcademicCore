@@ -8,6 +8,7 @@ Implementa, en ``Decimal`` a 50 cifras:
   excedida el p % de un año medio (pasos 2-10), hasta 55 GHz y para
   0,001 % ≤ p ≤ 5 %.
 - Rec. ITU-R P.618-14 §2.4.1: centelleo troposférico (θ ≥ 5°).
+- Rec. ITU-R P.618-14 §2.2.4.2: ganancia por diversidad de emplazamiento (d ≤ 20 km).
 - Rec. ITU-R P.840-9 §2-3: coeficiente de atenuación del agua líquida de
   nube (doble Debye) y atenuación por nubes en trayecto oblicuo (§3.1/3.2
   con L dado y §3.3 log-normal con mL, sL, PL dados).
@@ -781,3 +782,55 @@ def scintillation_shallow_fade(*, latitude_deg: object, p_l_percent: object, c0:
                    ctx.multiply(gamma, ctx.multiply(ctx.multiply(u, u), ctx.subtract(mrad, th2))))
     return ShallowScintillation(th1, a1p, g_num, g_den, dxdt, a2p, alpha, beta, gamma, mrad,
                                 ctx.multiply(a1, ctx.exp(expo)))
+
+
+# --- P.618-14 §2.2.4.2: ganancia por diversidad de emplazamiento -----------------------------
+
+@dataclass(frozen=True)
+class SiteDiversityGain:
+    """Términos de las ecs. del §2.2.4.2 y resultado (dB)."""
+
+    a: Decimal
+    b: Decimal
+    gd: Decimal
+    gf: Decimal
+    g_theta: Decimal
+    g_psi: Decimal
+    gain_db: Decimal
+    joint_attenuation_db: Decimal
+
+
+def site_diversity_gain(*, separation_km: object, single_site_attenuation_db: object, frequency_ghz: object,
+                        elevation_deg: object, baseline_angle_deg: object) -> SiteDiversityGain:
+    """P.618-14 §2.2.4.2 (método alternativo para separaciones < 20 km):
+
+    a = 0,78A − 1,94(1 − e^(−0,11A)), b = 0,59(1 − e^(−0,1A)), Gd = a(1 − e^(−bd)),
+    Gf = e^(−0,025f), Gθ = 1 + 0,006θ, Gψ = 1 + 0,002ψ, G = Gd·Gf·Gθ·Gψ (dB).
+
+    Devuelve además la atenuación conjunta A − G. Dominio: 0 < d ≤ 20 km (la hoja de
+    validación de la UIT evalúa d = 20 km, el extremo; el texto dice «menos de 20 km»),
+    A ≥ 0, f > 0, 0 < θ ≤ 90°, 0 ≤ ψ ≤ 90°. El intervalo de frecuencias en que la
+    Recomendación da por válido el método no se ha contrastado con su texto: no se
+    restringe f más allá de f > 0.
+    """
+    d = _dec(separation_km, "d")
+    a_db = _dec(single_site_attenuation_db, "A")
+    f = _dec(frequency_ghz, "f")
+    th = _dec(elevation_deg, "θ")
+    psi = _dec(baseline_angle_deg, "ψ")
+    if not (0 < d <= 20):
+        raise _fail(ControlStatus.UNSUPPORTED, "el método del §2.2.4.2 es para separaciones de hasta 20 km")
+    if a_db < 0 or f <= 0:
+        raise _fail(ControlStatus.INVALID, "A ≥ 0 dB y f > 0")
+    if not (0 < th <= 90) or not (0 <= psi <= 90):
+        raise _fail(ControlStatus.INVALID, "0 < θ ≤ 90° y 0 ≤ ψ ≤ 90°")
+    ctx = make_context()
+    a = ctx.subtract(ctx.multiply(_D("0.78"), a_db),
+                     ctx.multiply(_D("1.94"), ctx.subtract(1, ctx.exp(ctx.multiply(_D("-0.11"), a_db)))))
+    b = ctx.multiply(_D("0.59"), ctx.subtract(1, ctx.exp(ctx.multiply(_D("-0.1"), a_db))))
+    gd = ctx.multiply(a, ctx.subtract(1, ctx.exp(-ctx.multiply(b, d))))
+    gf = ctx.exp(ctx.multiply(_D("-0.025"), f))
+    gt = ctx.add(1, ctx.multiply(_D("0.006"), th))
+    gp = ctx.add(1, ctx.multiply(_D("0.002"), psi))
+    g = ctx.multiply(ctx.multiply(gd, gf), ctx.multiply(gt, gp))
+    return SiteDiversityGain(a, b, gd, gf, gt, gp, g, ctx.subtract(a_db, g))

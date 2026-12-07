@@ -1,7 +1,7 @@
 """AE-A04/A05/A06: problemas oficiales de enlace, ruido y acceso múltiple (regla 11).
 
 Fuente: NPTEL, curso «Satellite Communication», noc17-ec14 (código 117105131),
-tareas de las semanas 3, 4 y 6 (2017), con la «Accepted Answer» oficial que
+tareas de las semanas 3, 4, 5 y 6 (2017), con la «Accepted Answer» oficial que
 muestra la propia página. PDFs del archivo de NPTEL:
 ``archive.nptel.ac.in/content/storage2/courses/downloads_new/117105131/
 noc17-ec14_Week_0N_Assignment_01.pdf`` (SHA-256 de los descargados en
@@ -19,7 +19,9 @@ El test transcribe datos y respuesta y compara; el cálculo lo hace
 ``satcom.link_problems`` (y, por debajo, λ, k, Friis y G = 4πA/λ² de ``satcom``).
 Excluidas (con motivo en el catálogo): semana 4 pregunta 8 (opciones/respuesta
 ilegibles en la extracción), semana 6 preguntas 1, 7 y 8 (modelo no
-justificable / opciones incompletas / enunciado cortado). Las preguntas
+justificable / opciones incompletas / enunciado cortado), semana 5 pregunta 3
+(el enunciado no da θ) y 10 (la respuesta es la propia fórmula de la máscara:
+comparar el motor con ella sería circular). Las preguntas
 conceptuales sin número no entran.
 """
 
@@ -128,6 +130,24 @@ def test_s4_p7_c_n0_total_con_backoff():
     _check(r.total_cn0_dbhz, (92.5, 90.4, 96.2), 92.5)   # opción A no legible
 
 
+# ---------------- Semana 5 ----------------
+# (P1, ganancia por diversidad P.618, está en test_aero_propagacion_diversidad.py)
+
+def test_s5_p4_portadoras_vsat_en_transpondedor_linealizado():
+    n = LP.power_shared_carriers(transponder_power_dbw=42, fixed_carrier_dbw=36, fixed_carriers=2, carrier_dbw=26)
+    assert n == 19   # aceptada D 19 (opciones 20, 17, 21, 19)
+
+
+def test_s5_p7_atenuacion_conjunta_con_diversidad():
+    v = LP.joint_site_attenuation_db(single_site_attenuation_db=D("10.31"), diversity_gain_db=D("5.84"))
+    _check(v, (3.56, 4.47, 5.78, 9.40), 4.47)
+
+
+def test_s5_p9_potencia_del_amplificador_por_acoplador():
+    v = LP.coupler_main_line_power_dbw(coupled_power_w=1, coupling_db=20)
+    _check(v, (19, 20, 21, 22), 20)
+
+
 # ---------------- Semana 6 ----------------
 
 def test_s6_p2_ganancia_de_procesado_cdma_requerida():
@@ -165,6 +185,15 @@ def test_s6_p5_eficiencia_de_trama_tdma():
     lambda: LP.rain_attenuation_uniform_db(specific_attenuation_db_km=1, rain_height_km=3, elevation_deg=0),
     lambda: LP.combine_ratios_db(),
     lambda: LP.processing_gain_db(chip_rate=1.0, bit_rate=1),
+    lambda: LP.power_shared_carriers(transponder_power_dbw=30, fixed_carrier_dbw=30, fixed_carriers=2, carrier_dbw=20),
+    lambda: LP.power_shared_carriers(transponder_power_dbw=42, fixed_carrier_dbw=36, fixed_carriers=-1, carrier_dbw=26),
+    lambda: LP.power_shared_carriers(transponder_power_dbw=42, fixed_carrier_dbw=36, fixed_carriers=True, carrier_dbw=26),
+    lambda: LP.coupler_main_line_power_dbw(coupled_power_w=0, coupling_db=20),
+    lambda: LP.coupler_main_line_power_dbw(coupled_power_w=1, coupling_db=-1),
+    lambda: LP.joint_site_attenuation_db(single_site_attenuation_db=3, diversity_gain_db=4),
+    lambda: LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=D("0.9"), d_over_lambda=75),
+    lambda: LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=21, d_over_lambda=75),
+    lambda: LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=5, d_over_lambda=49),
 ])
 def test_dominio(call):
     from academic_core.domain.circuits.control.errors import ControlError
@@ -193,3 +222,15 @@ def test_factor_y_sustitucion():
     hot = LP.y_factor_output_noise_dbm(source_k=290, **kw).output_noise_dbm
     cold = LP.y_factor_output_noise_dbm(source_k=77, **kw).output_noise_dbm
     assert abs((hot - cold) - D("2.7")) < D("1E-25")
+
+
+def test_propiedades_semana5():
+    # sin portadoras fijas: ⌊P_T/P_c⌋ (42 − 26 = 16 dB → 39,8 → 39)
+    assert LP.power_shared_carriers(transponder_power_dbw=42, fixed_carrier_dbw=36, fixed_carriers=0,
+                                    carrier_dbw=26) == 39
+    # acoplador: 10 W acoplados y 0 dB → 10 dBW
+    assert abs(LP.coupler_main_line_power_dbw(coupled_power_w=10, coupling_db=0) - 10) < D("1E-25")
+    # envolvente: 29 dBi a 1°, −3,5 dBi a 20° (29 − 25·log 20 = −3,526), decreciente
+    env = [LP.earth_station_sidelobe_envelope_dbi(off_axis_deg=t, d_over_lambda=75) for t in (1, 2, 5, 10, 20)]
+    assert env[0] == 29 and env == sorted(env, reverse=True)
+    assert abs(env[-1] - (29 - 25 * D(20).log10())) < D("1E-25")

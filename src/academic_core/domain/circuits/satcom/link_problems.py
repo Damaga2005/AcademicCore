@@ -372,3 +372,55 @@ def tdma_frame_efficiency(*, bit_rate_mbps: object, frame_ms: object, overhead_b
     if oh > total:
         raise _fail(ControlStatus.INVALID, "la cabecera supera los bits de la trama")
     return ctx.subtract(1, ctx.divide(oh, total))
+
+
+def power_shared_carriers(*, transponder_power_dbw: object, fixed_carrier_dbw: object, fixed_carriers: int,
+                          carrier_dbw: object) -> int:
+    """Transpondedor linealizado repartido en potencia: tras reservar ``fixed_carriers``
+    portadoras de ``fixed_carrier_dbw``, ⌊(P_T − n_f·P_f)/P_c⌋ portadoras de ``carrier_dbw``
+    (potencias en W sumadas linealmente; sin back-off ni intermodulación)."""
+    pt = from_db10(_dec(transponder_power_dbw, "P transpondedor"))
+    pf = from_db10(_dec(fixed_carrier_dbw, "P portadora fija"))
+    pc = from_db10(_dec(carrier_dbw, "P portadora"))
+    if isinstance(fixed_carriers, bool) or not isinstance(fixed_carriers, int) or fixed_carriers < 0:
+        raise _fail(ControlStatus.INVALID, "número de portadoras fijas: entero ≥ 0")
+    ctx = make_context()
+    rest = ctx.subtract(pt, ctx.multiply(fixed_carriers, pf))
+    if rest < 0:
+        raise _fail(ControlStatus.INCONSISTENT, "las portadoras fijas superan la potencia del transpondedor")
+    return int(ctx.divide(rest, pc).to_integral_value(rounding="ROUND_FLOOR"))
+
+
+def coupler_main_line_power_dbw(*, coupled_power_w: object, coupling_db: object) -> Decimal:
+    """Potencia en la línea principal medida a través de un acoplador direccional:
+    P = P_acoplada(dBW) + acoplamiento (dB); acoplamiento ≥ 0, pérdida de inserción ignorada."""
+    p = _pos(coupled_power_w, "potencia acoplada")
+    c = _nonneg(coupling_db, "acoplamiento")
+    return make_context().add(to_db10(p), c)
+
+
+def joint_site_attenuation_db(*, single_site_attenuation_db: object, diversity_gain_db: object) -> Decimal:
+    """Atenuación conjunta con diversidad de emplazamiento: A_conj = A_1 − G_div (0 ≤ G ≤ A)."""
+    a = _nonneg(single_site_attenuation_db, "A")
+    g = _nonneg(diversity_gain_db, "G")
+    if g > a:
+        raise _fail(ControlStatus.INCONSISTENT, "la ganancia de diversidad no puede superar la atenuación")
+    return make_context().subtract(a, g)
+
+
+def earth_station_sidelobe_envelope_dbi(*, off_axis_deg: object, d_over_lambda: object) -> Decimal:
+    """Envolvente de lóbulos laterales de estación terrena (Rec. ITU-R S.580, D/λ ≥ 50):
+    G = 29 − 25·log10 φ dBi para 1° ≤ φ ≤ 20°, que no debe superar el 90 % de los picos.
+
+    Solo ese tramo: fuera de 1°–20° o con D/λ < 50 → UNSUPPORTED (el resto de la máscara
+    no está implementado). Coeficientes según S.580 de memoria del autor: el texto de la
+    Recomendación **no** se ha contrastado aquí, y no hay caso oficial que lo valide (la
+    pregunta NPTEL S5-P10 pide la propia fórmula y queda excluida por circular)."""
+    phi = _dec(off_axis_deg, "φ")
+    dl = _pos(d_over_lambda, "D/λ")
+    if dl < 50:
+        raise _fail(ControlStatus.UNSUPPORTED, "solo se implementa la envolvente para D/λ ≥ 50")
+    if not (1 <= phi <= 20):
+        raise _fail(ControlStatus.UNSUPPORTED, "solo se implementa el tramo 1° ≤ φ ≤ 20°")
+    ctx = make_context()
+    return ctx.subtract(29, ctx.multiply(25, ctx.log10(phi)))

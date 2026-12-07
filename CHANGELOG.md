@@ -67,6 +67,13 @@
   bloques con orden validado, niveles por bloque, C/N, C/N0, margen y SVG con el id de cada bloque. S3-P1 y
   S3-P6 de NPTEL montados como diagrama dan la opción aceptada; correspondencia SVG↔modelo comprobada;
   mutaciones 5/5. Sin LNA/cascada ni transpondedor en el diagrama, sin interfaz. `tests/test_aero_diagrama_enlace.py`.
+- Diversidad de emplazamiento (P.618-14 §2.2.4.2) en `propagation.py` (`site_diversity_gain`): 21/21 filas de
+  «SD-Gain» (a, b, Gd, Gf, Gθ, Gψ, G) a ≤ 3,2E-15; mutaciones 7/7. `tests/test_aero_propagacion_diversidad.py`.
+  Probabilidad conjunta (§2.2.4.1) sin implementar.
+- NPTEL semana 5: S5-P1 (diversidad, 5,805 frente a 5,84 aceptado), P4 (portadoras VSAT, 19), P7 (atenuación
+  conjunta, 4,47) y P9 (acoplador, 20 dBW) eligen la opción aceptada; P3 (sin θ) y P10 (respuesta = fórmula,
+  circular) excluidas. Total NPTEL: 29 en alcance, 23 coinciden, 6 excluidas. Envolvente S.580
+  (`earth_station_sidelobe_envelope_dbi`) sin caso oficial. Mutaciones de la semana 5: 4/4.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
