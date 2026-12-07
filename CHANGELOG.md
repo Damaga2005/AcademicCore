@@ -30,10 +30,15 @@
   `tests/test_aero_propagacion_vapor_weibull.py` 25 passed.
 - Gases en trayecto oblicuo, método estadístico (P.676-13 Anexo 2 §1.2 + §2.3): 77/77 filas distintas de
   «A_Gas_A2_STAT» (616 valores) a 1E-12. `tests/test_aero_propagacion_gases_estadistico.py` 83 passed.
+- Gases por capas con refracción (P.676-13 Anexo 1 §2.2.1, §2.2.4-2.2.5), motor nuevo `satcom/gas_layers.py`
+  (`ae-gas-layers/1`) con P.835-6 media anual global y n de P.453: los 3 ejemplos oficiales (0-100 km; 1,3-8 km;
+  1,3-100 km) coinciden en atenuación (≤ 1,9E-12) y curvatura (≤ 3,2E-10); 26 capas muestreadas, perfil y γ a
+  ≤ 1,3E-13. P.835-6 tiene un salto de 0,079 K en 86 km (lo fija un test). Ángulos negativos: no implementados.
+  `tests/test_aero_propagacion_gases_capas.py` 37 passed.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
-  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 612 passed.
+  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 649 passed.
   CI de GitHub sin arrancar (facturación).
 
 ## 2026-12-07 - Suite completa del repositorio (local, por fichero)

@@ -17,6 +17,7 @@
 | Rec. ITU-R P.840-9 (08/2023), `R-REC-P.840-9-202308-I!!PDF-E.pdf` | `cd554242549a4f3c5854133dce6f7f93dd86e04cfa8a20b5c1ff5fe9357f37b6` |
 | P.676-13, fichero de datos «Part 1» (`R11010000020001TXTM.txt`) | `9c38d278274d156c2c4dcacadff9d5a9d591e467acb3b04fd330c8b03694e7be` |
 | P.676-13, fichero de datos «Part 2» (`R11010000020002TXTM.txt`) | `a57cb11235018c77a6ccea0bc985df6a1b2c6a841c6dfe9e65154e962ff2f95d` |
+| Rec. ITU-R P.835-6 (12/2017), `R-REC-P.835-6-201712-S!!PDF-E.pdf` | `490a51953dd20051e6f99204d2d76da42853e79c86ef8ca754216d68131d6765` |
 | Rec. ITU-R P.676-13 (08/2022), `R-REC-P.676-13-202208-I!!PDF-E.pdf` | `8c09b2d2c120bdae33f60c2a7abff873374d54075ce0dc71060de8a5507bbe2f` |
 | «Validation examples for Study Group 3 Earth-space propagation prediction methods», v8.3.0 (2024-02-12), `CG-3M3J-13-ValEx-Rev8.3.0.xlsx` | `5d2f4b6789de111de50b2be0cc91d9518c873d0e97299e4328abce55088af768` |
 
@@ -50,6 +51,8 @@
 | P.676-13 «A_Gas_A2_INST» (Anexo 2 §1.1 y §2.1: es, ps, γo, ho, Ao, γw, hw, Aw, Agas) | 10 × 9 | 90 | 0 | 0 | 0 | 1E-12 relativo |
 | P.676-13 «A_Gas_A2_Weib» (§2.4: aV..dV, K_V, Aw cenital, Aw oblicuo si hay θ; 15 filas, 4 sin elevación) | 15 | 15 | 0 | 0 | 0 | 1E-12 relativo |
 | P.676-13 «A_Gas_A2_STAT» (§1.2 + §2.3: ē, p̄, γo, ho, Ao, K_V, Aw, Agas; filas distintas) | 77 × 8 | 616 | 0 | 0 | 0 | 1E-12 relativo |
+| P.676-13 «A_Gas_A1_2.2.1a/b» (capas: atenuación y curvatura; 3 ejemplos) | 3 × 2 | 6 | 0 | 0 | 0 | A 1E-11, curvatura 1E-9 relativos (cancelación; ver test) |
+| P.676-13 «A_Gas_A1_2.2.1a», muestra de capas (P, T, ρ, p seco, e, n, γo, γw) | 26 × 8 | 208 | 0 | 0 | 0 | 1E-12 relativo; n 1E-15 absoluto |
 | P.618-14 «XPD» (§4.1: XPDrain, Cice, XPD(p); filas únicas con θ ≤ 60°) | 56 | 56 | 0 | 0 | 0 | 1E-12 relativo; Cice 1E-12 dB absoluto |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -73,8 +76,10 @@ Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espect
 ## Lo que no se ha validado
 
 - Mapas P.837/P.839/P.1511 (no implementados).
-- Gases en trayecto oblicuo: hecho el método instantáneo del Anexo 2 (§1.1 y método 1 de §2.1). Sin hacer:
-  el método línea a línea por capas con refracción (Anexo 1 §2.2, hojas «A_Gas_A1_*»), el método 2 de vapor (§2.2,
+- Gases en trayecto oblicuo: hecho el método instantáneo del Anexo 2 (§1.1 y método 1 de §2.1). También hecho el método por capas
+  con refracción (Anexo 1 §2.2.1, §2.2.4-2.2.5, `satcom/gas_layers.py`) con la atmósfera media anual global de
+  P.835-6; sin hacer: ángulos aparentes negativos (§2.2.2), las otras cinco atmósferas de P.835 y el exceso de
+  camino (ec. 23, calculado pero sin caso oficial). Sin hacer tampoco: el método 2 de vapor (§2.2,
   instantáneo con V medido), implementado con la misma fórmula que §2.3 pero sin caso oficial propio. El
   estadístico (§1.2 + §2.3) y el Weibull (§2.4) sí están validados y la conversión de humedad
   relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.

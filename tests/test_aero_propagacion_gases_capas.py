@@ -1,0 +1,139 @@
+"""AE-A03 gases por capas: P.676-13 Anexo 1 §2.2.1, §2.2.4 con P.835-6 y P.453.
+
+Regla 11: se transcriben de las hojas «P.676-13 A_Gas_A1_2.2.1a» y «...b» las
+entradas (f, altura(s) y ángulo aparente) y las respuestas oficiales (curvatura
+total y atenuación). El motor construye las capas, el perfil P.835-6, n y γ.
+Además, una muestra de capas del ejemplo 1 compara el perfil (P, T, ρ, p seco,
+e), n y γo/γw a la altura de punto medio que da la hoja (dato de la capa).
+
+Fuente: «Validation examples for Study Group 3», v8.3.0 (2024-02-12);
+Rec. ITU-R P.835-6 (12/2017). Tolerancias (relativas): atenuación 1E-11
+(medido ≤ 1,9E-12; suma de 922 productos en doble precisión en la hoja);
+curvatura 1E-9 (medido ≤ 3,2E-10: es la suma de 921 diferencias de arcosenos
+casi iguales, ~1E-6 rad cada una, y la hoja la hace en doble precisión);
+perfil y γ 1E-12 (medido ≤ 1,3E-13); n absoluto 1E-15.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal as D
+
+import pytest
+
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.satcom.gas_layers import (
+    mean_annual_global,
+    refractive_index,
+    slant_gas_attenuation_layers,
+)
+from academic_core.domain.circuits.satcom.gases import gas_specific_attenuation
+
+# (hoja, f GHz, h_lower km, h_upper km o None, ángulo aparente °, curvatura oficial rad, A oficial dB)
+EXAMPLES = (
+    ("2.2.1a", 28, 0, None, 30, 0.0005479808091859439, 0.47081173472870474),
+    ("2.2.1b-1", 28, 1.3, 8, 30, 0.0002517972739610741, 0.24376211236218553),
+    ("2.2.1b-2", 28, 1.3, 100, 30, 0.00045579353223956787, 0.2774411060456813),
+)
+
+# (fila, capa, h punto medio km, P, T, ρ, p seco, e, n, γo, γw) oficiales
+P676_A1_LAYERS = (
+    (23, 1, 5e-05, 1013.2439934445522, 288.14967500000256, 7.4998125023437305, 1003.271365225303, 9.972628219249202, 1.000317717988766, 0.018331839318012747, 0.08251160823440566),
+    (24, 2, 0.0001505025083542084, 1013.2319200542782, 288.1490217337188, 7.499435636828456, 1003.2598155673973, 9.97210448688098, 1.000317713204524, 0.01833152957797432, 0.08250680589063135),
+    (62, 40, 0.004819847687159719, 1012.6711193416602, 288.11867101378783, 7.481947332686938, 1002.7233172092701, 9.947802132390011, 1.000317491064181, 0.01831714370028688, 0.08228399855636977),
+    (102, 80, 0.012084064545427882, 1011.7991689843138, 288.07145372976936, 7.454821380733853, 1001.8890571594695, 9.910111824844336, 1.0003171460013287, 0.018294781287716406, 0.08193857339073925),
+    (142, 120, 0.022921002663614395, 1010.4995056543968, 288.00101401989485, 7.414536900408381, 1000.6453563890274, 9.854149265369369, 1.0003166324155475, 0.01826146132721988, 0.08142596684466835),
+    (182, 160, 0.039087814595135155, 1008.563156866472, 287.89593076740573, 7.354843775511157, 998.7919081613513, 9.771248705120653, 1.0003158688660598, 0.01821184460838438, 0.08066723234523282),
+    (222, 200, 0.06320586391669938, 1005.6800675679807, 287.7391659694991, 7.266684160875124, 996.031199825415, 9.648867742565654, 1.0003147355974842, 0.018138027062648672, 0.07954851923886837),
+    (262, 240, 0.09918576555353918, 1001.391451380343, 287.505302583232, 7.137125739178963, 991.9223166539138, 9.469134726429262, 1.0003130577633306, 0.018028352807888975, 0.0779085042998908),
+    (302, 280, 0.15286147143408035, 995.0212126218568, 287.15642432824257, 6.94812809761018, 985.814015481643, 9.207197140213815, 1.0003105827860832, 0.017865733842511278, 0.07552480623954361),
+    (342, 320, 0.23293621513000046, 985.5791551326968, 286.635970081501, 6.675438619922513, 976.7493405293695, 8.829814603327208, 1.0003069515734766, 0.017625342426996597, 0.07210418761503477),
+    (382, 360, 0.3523936954328687, 971.6286590718623, 285.8595679520829, 6.28839689661631, 963.3333271845621, 8.295331887300218, 1.000301665675895, 0.01727160423539989, 0.06728808569456761),
+    (422, 400, 0.5306033148666832, 951.1154812746054, 284.7013663130213, 5.752309136260735, 943.5580734732749, 7.5574078013304415, 1.0002940576968842, 0.016754656465096034, 0.060696384805344575),
+    (462, 440, 0.7964608264952989, 921.1684995564757, 282.97365318987306, 5.036304642456611, 914.5919350744588, 6.576564482016911, 1.0002832814510865, 0.01600707292314364, 0.052045848984696594),
+    (502, 480, 1.19307362839632, 877.9203523337736, 280.39647664033663, 4.1303667576865895, 872.5759116965438, 5.344440637229769, 1.0002683496720017, 0.014943125339223824, 0.04137967008048675),
+    (542, 520, 1.7847504016729678, 816.4795759974671, 276.55237858252394, 3.0726114024132047, 812.5583116144622, 3.9212643830048752, 1.0002482496068812, 0.013465775822377827, 0.029388140964290443),
+    (582, 560, 2.6674284250677633, 731.3509752267067, 270.81898768265376, 1.9762256892446193, 728.8812039272435, 2.469771299463232, 1.0002221368226656, 0.011491294137247051, 0.017627180247055646),
+    (622, 600, 3.9842293004333014, 617.8710386689684, 262.2687311462953, 1.023050008895607, 616.6328567228112, 1.2381819461571617, 1.0001895393693088, 0.009005574342071864, 0.008200435695905329),
+    (662, 640, 5.948665368179249, 475.5027158461712, 249.51982524712932, 0.3831113260316825, 475.0615812309353, 0.4411346152359087, 1.000150527180185, 0.006158997632817617, 0.002595515510123425),
+    (702, 680, 8.879259610979961, 313.56179956139175, 230.51531782104828, 0.08850229589859755, 313.46765496117507, 0.0941446002166944, 1.0001062186329142, 0.0033615289644303224, 0.00045545114878557484),
+    (742, 720, 13.251192481155385, 159.38476508763145, 216.65, 0.009944921898649173, 159.37482246036177, 0.009942627269692401, 1.0000571678366457, 0.0010373450107248718, 2.898407878790944e-05),
+    (782, 760, 19.77334991331275, 57.29276988947905, 216.65, 0.00038135802111039684, 57.292388619450094, 0.0003812700289504729, 1.0000205242407085, 0.00013405416010046616, 4.0050095793354264e-07),
+    (822, 800, 29.503265452509694, 12.893852651168883, 226.016966365174, 2.472467367776181e-05, 12.89382686346358, 2.5787705302337766e-05, 1.000004427126085, 6.025889010010348e-06, 5.460032883856292e-09),
+    (862, 840, 44.01859375984728, 1.6909522107013872, 261.4544504276817, 2.803007127701159e-06, 1.6909488287969658, 3.381904421402774e-06, 1.0000005018951599, 7.678561369264929e-08, 6.405865809641259e-11),
+    (902, 880, 65.67291902310484, 0.09920423996643318, 231.44614207542952, 1.8576726842757137e-07, 0.09920404155795325, 1.9840847993286635e-07, 1.0000000332628978, 2.363617412958975e-09, 3.7747080146304397e-13),
+    (942, 920, 97.97737626158988, 0.00045233790013709835, 191.6909929345125, 1.0227045252271856e-09, 0.0004523369954612981, 9.046758002741965e-10, 1.0000000001831237, 1.487187571252845e-11, 8.438426059788103e-16),
+    (944, 922, 99.95685155939651, 0.0003224699088496863, 194.99808538009387, 7.167170806986861e-10, 0.0003224692639098686, 6.449398176993726e-10, 1.000000000128334, 1.0254486107230845e-11, 5.827552287682055e-16),
+)
+
+
+def _d(x):
+    return None if x is None else D(repr(x))
+
+
+def _rel(a, b):
+    return abs(a - b) / abs(b)
+
+
+@pytest.mark.parametrize("ex", EXAMPLES, ids=lambda e: e[0])
+def test_official_examples(ex):
+    _, f, hl, hu, phi, bend, att = ex
+    r = slant_gas_attenuation_layers(frequency_ghz=_d(f), apparent_elevation_deg=_d(phi),
+                                     lower_height_km=_d(hl), upper_height_km=_d(hu))
+    assert _rel(r.attenuation_db, _d(att)) <= D("1E-11")
+    assert _rel(r.bending_rad, _d(bend)) <= D("1E-9")
+
+
+def test_layer_indices_match_sheet():
+    """Hoja 2.2.1b: i_lower = 489 e i_upper = 671 / 923 (ecs. 16a-16b)."""
+    r = slant_gas_attenuation_layers(frequency_ghz=D(28), apparent_elevation_deg=D(30),
+                                     lower_height_km=D("1.3"), upper_height_km=D(8))
+    assert (r.first_layer, r.last_layer) == (489, 670)
+
+
+@pytest.mark.parametrize("row", P676_A1_LAYERS, ids=lambda r: f"capa{r[1]}")
+def test_profile_and_layer_gamma(row):
+    _, _layer, hm, p, t, rho, pd, e, n, go, gw = row
+    a = mean_annual_global(_d(hm))
+    for got, ref in ((a.pressure_hpa, p), (a.temperature_k, t), (a.vapour_density_g_m3, rho),
+                     (a.dry_pressure_hpa, pd), (a.vapour_pressure_hpa, e)):
+        assert _rel(got, _d(ref)) <= D("1E-12")
+    assert abs(refractive_index(a.dry_pressure_hpa, a.vapour_pressure_hpa, a.temperature_k) - _d(n)) <= D("1E-15")
+    g = gas_specific_attenuation(D(28), a.dry_pressure_hpa, a.temperature_k, vapour_pressure_hpa=a.vapour_pressure_hpa)
+    assert _rel(g.gamma_oxygen_db_km, _d(go)) <= D("1E-12")
+    assert _rel(g.gamma_water_db_km, _d(gw)) <= D("1E-12")
+
+
+def test_profile_86km_regime_step():
+    lo = mean_annual_global(D("85.999999"))
+    hi = mean_annual_global(D(86))
+    # P.835-6 tiene un salto propio en 86 km: (2g) en 84,852 km' da 214,65 − 2·13,852 = 186,946 K
+    # y (4a) da 186,8673 K. Se fija el salto (0,0786 K) para que no cambie sin que se note.
+    assert D("0.078") < lo.temperature_k - hi.temperature_k < D("0.079")
+    assert _rel(lo.pressure_hpa, hi.pressure_hpa) < D("1E-3")
+    sea = mean_annual_global(D(0))
+    assert sea.pressure_hpa == D("1013.25") and sea.temperature_k == D("288.15")
+
+
+def test_mixing_ratio_floor():
+    a = mean_annual_global(D(60))
+    assert abs(a.vapour_pressure_hpa / a.pressure_hpa - D("2E-6")) < D("1E-40")
+
+
+@pytest.mark.parametrize("kw,status", [
+    (dict(apparent_elevation_deg=D(-1)), ControlStatus.UNSUPPORTED),
+    (dict(lower_height_km=D(1)), ControlStatus.INVALID),
+    (dict(lower_height_km=D(5), upper_height_km=D(5)), ControlStatus.INVALID),
+    (dict(lower_height_km=D(0), upper_height_km=D(101)), ControlStatus.INVALID),
+])
+def test_rejections(kw, status):
+    args = dict(frequency_ghz=D(28), apparent_elevation_deg=D(30))
+    args.update(kw)
+    with pytest.raises(ControlError) as e:
+        slant_gas_attenuation_layers(**args)
+    assert e.value.status == status
+
+
+def test_profile_domain():
+    with pytest.raises(ControlError) as e:
+        mean_annual_global(D(101))
+    assert e.value.status == ControlStatus.UNSUPPORTED
