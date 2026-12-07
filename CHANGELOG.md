@@ -28,10 +28,12 @@
 - Vapor con contenido integrado (P.676-13 Anexo 2 §2.2-2.3, sin caso oficial propio) y Weibull (§2.4): K_V con el
   fichero «Part 2» (699 filas, nuevo `satcom/p676_part2.py`). 15/15 filas de «A_Gas_A2_Weib» a 1E-12.
   `tests/test_aero_propagacion_vapor_weibull.py` 25 passed.
+- Gases en trayecto oblicuo, método estadístico (P.676-13 Anexo 2 §1.2 + §2.3): 77/77 filas distintas de
+  «A_Gas_A2_STAT» (616 valores) a 1E-12. `tests/test_aero_propagacion_gases_estadistico.py` 83 passed.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
-  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 529 passed.
+  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 612 passed.
   CI de GitHub sin arrancar (facturación).
 
 ## 2026-12-07 - Suite completa del repositorio (local, por fichero)

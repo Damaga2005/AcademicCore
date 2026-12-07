@@ -422,3 +422,53 @@ def water_vapour_attenuation_weibull(*, frequency_ghz: object, total_pressure_hp
     v = ctx.multiply(lam, ctx.power(-ctx.ln(ctx.divide(p, 100)), ctx.divide(1, k)))
     zen = ctx.multiply(kv, v)
     return WaterVapourSlant(kv, v, zen, _slant(zen, elevation_deg))
+
+
+@dataclass(frozen=True)
+class SlantGasStatistical:
+    """P.676-13 Anexo 2 ecs. (32)-(34) (oxígeno) y (40)-(41) (vapor)."""
+
+    mean_vapour_pressure_hpa: Decimal
+    mean_dry_pressure_hpa: Decimal
+    gamma_oxygen_db_km: Decimal
+    oxygen_height_km: Decimal
+    oxygen_zenith_db: Decimal
+    oxygen_db: Decimal
+    k_v: Decimal
+    water_zenith_db: Decimal
+    water_db: Decimal
+    total_db: Decimal
+
+
+def slant_gas_attenuation_statistical(*, frequency_ghz: object, mean_pressure_hpa: object,
+                                      mean_temperature_k: object, mean_vapour_density_g_m3: object,
+                                      pressure_p_hpa: object, temperature_p_k: object,
+                                      vapour_density_p_g_m3: object, integrated_vapour_p_kg_m2: object,
+                                      elevation_deg: object) -> SlantGasStatistical:
+    """Atenuación por gases excedida el p %: γo con las medias, ho con los valores en p,
+    Aw = K_V(medias)·V(p)/sin θ. Las medias y los valores en p son datos (mapas P.2145)."""
+    f = _dec(frequency_ghz, "frecuencia")
+    pm = _dec(mean_pressure_hpa, "presión media")
+    tm = _dec(mean_temperature_k, "temperatura media")
+    rm = _dec(mean_vapour_density_g_m3, "densidad media de vapor")
+    pp = _dec(pressure_p_hpa, "presión en p")
+    tp = _dec(temperature_p_k, "temperatura en p")
+    rp = _dec(vapour_density_p_g_m3, "densidad de vapor en p")
+    em = water_vapour_pressure_hpa(rm, tm)
+    ctx = make_context()
+    dry = ctx.subtract(pm, em)
+    if dry < 0:
+        raise _fail(ControlStatus.INVALID, "presión de vapor media mayor que la total")
+    if pp <= 0 or tp <= 0 or rp < 0:
+        raise _fail(ControlStatus.INVALID, "P(p) > 0, T(p) > 0 y ρ(p) ≥ 0")
+    surf = gas_specific_attenuation(f, dry, tm, vapour_pressure_hpa=em)
+    ao, bo, co, do = oxygen_height_coefficients(f)
+    ho = ctx.add(ctx.add(ao, ctx.multiply(bo, tp)), ctx.add(ctx.multiply(co, pp), ctx.multiply(do, rp)))
+    oz = ctx.multiply(surf.gamma_oxygen_db_km, ho)
+    a_o = _slant(oz, elevation_deg)
+    w = water_vapour_attenuation_integrated(frequency_ghz=f, total_pressure_hpa=pm, temperature_k=tm,
+                                            vapour_density_g_m3=rm,
+                                            integrated_vapour_kg_m2=integrated_vapour_p_kg_m2,
+                                            elevation_deg=elevation_deg)
+    return SlantGasStatistical(em, dry, surf.gamma_oxygen_db_km, ho, oz, a_o, w.k_v, w.zenith_db, w.slant_db,
+                               ctx.add(a_o, w.slant_db))

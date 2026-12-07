@@ -49,6 +49,7 @@
 | P.618-14 «Att_Tot», solo combinación ecs. (65)-(66) con AG, AC, AR, AS de la hoja como datos | 68 | 68 | 0 | 0 | 0 | 1E-12 relativo |
 | P.676-13 «A_Gas_A2_INST» (Anexo 2 §1.1 y §2.1: es, ps, γo, ho, Ao, γw, hw, Aw, Agas) | 10 × 9 | 90 | 0 | 0 | 0 | 1E-12 relativo |
 | P.676-13 «A_Gas_A2_Weib» (§2.4: aV..dV, K_V, Aw cenital, Aw oblicuo si hay θ; 15 filas, 4 sin elevación) | 15 | 15 | 0 | 0 | 0 | 1E-12 relativo |
+| P.676-13 «A_Gas_A2_STAT» (§1.2 + §2.3: ē, p̄, γo, ho, Ao, K_V, Aw, Agas; filas distintas) | 77 × 8 | 616 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «XPD» (§4.1: XPDrain, Cice, XPD(p); filas únicas con θ ≤ 60°) | 56 | 56 | 0 | 0 | 0 | 1E-12 relativo; Cice 1E-12 dB absoluto |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -73,9 +74,9 @@ Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espect
 
 - Mapas P.837/P.839/P.1511 (no implementados).
 - Gases en trayecto oblicuo: hecho el método instantáneo del Anexo 2 (§1.1 y método 1 de §2.1). Sin hacer:
-  el método línea a línea por capas con refracción (Anexo 1 §2.2, hojas «A_Gas_A1_*»), el oxígeno estadístico (§1.2,
-  hoja «A_Gas_A2_STAT» sin usar). El método 2 y el estadístico de vapor (§2.2/§2.3, Aw = K_V·V/sin θ) están
-  implementados pero sin caso oficial propio; el Weibull (§2.4) sí está validado y la conversión de humedad
+  el método línea a línea por capas con refracción (Anexo 1 §2.2, hojas «A_Gas_A1_*»), el método 2 de vapor (§2.2,
+  instantáneo con V medido), implementado con la misma fórmula que §2.3 pero sin caso oficial propio. El
+  estadístico (§1.2 + §2.3) y el Weibull (§2.4) sí están validados y la conversión de humedad
   relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.
 - XPD: escalado en frecuencia y polarización (§4.3), estadística conjunta (§4.2) y la frontera de los tramos
   de Cf y V(f) en 9, 20, 36 y 40 GHz (el texto impreso no deja ver ≤/<; supuesto documentado en el módulo).
