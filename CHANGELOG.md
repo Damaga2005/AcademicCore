@@ -16,7 +16,7 @@
     `test_circuits_matriz_trazable.py` 10 passed.
   - `test_circuits_ci2_diodos_sin_limites.py` y `test_circuits_laplace_tramos_ondas.py`: agotaron los 20 min
     con la máquina cargada; repetidos sin ese límite: `diodos_sin_limites` 83 passed; `laplace_tramos_ondas`
-    pendiente al escribir esto.
+    21 passed (junit: 21 tests, 0 fallos, 0 errores).
 - CI de GitHub: sigue sin arrancar los jobs («recent account payments have failed or your spending limit
   needs to be increased»); no hay resultado de CI.
 
