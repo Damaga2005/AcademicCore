@@ -243,3 +243,94 @@ def gas_specific_attenuation(frequency_ghz: object, dry_pressure_hpa: object,
     )
     require_verified(checks, "atenuación específica por gases")
     return GasSpecificAttenuation(f, p, e, t, n_o, n_w, n_d, g_o, g_w, g, checks)
+
+
+# --- Anexo 2: trayecto oblicuo instantáneo (§1.1 oxígeno, §2.1 vapor) ---------
+
+def _part1() -> tuple:
+    from academic_core.domain.circuits.satcom.p676_part1 import P676_PART1
+    return tuple(tuple(_D(x) for x in row) for row in P676_PART1)
+
+
+_HW_A = _D("5.6585E-5")
+_HW_B = _D("1.8348")
+_HW_LINES = ((_D("22.235080"), _D("2.6846"), _D("2.7649")),
+             (_D("183.310087"), _D("5.8905"), _D("4.9219")),
+             (_D("325.152888"), _D("2.9810"), _D("3.0748")))
+
+
+def oxygen_height_coefficients(frequency_ghz: object) -> tuple:
+    """(ao, bo, co, do) por interpolación lineal en el fichero Part 1 (1-350 GHz)."""
+    f = _dec(frequency_ghz, "frecuencia")
+    if f < 1 or f > 350:
+        raise _fail(ControlStatus.UNSUPPORTED, "Part 1 de P.676-13 solo cubre 1-350 GHz")
+    table = _part1()
+    ctx = make_context()
+    for lo, hi in zip(table, table[1:]):
+        if lo[0] <= f <= hi[0]:
+            w = ctx.divide(ctx.subtract(f, lo[0]), ctx.subtract(hi[0], lo[0]))
+            return tuple(ctx.add(a, ctx.multiply(w, ctx.subtract(b, a))) for a, b in zip(lo[1:], hi[1:]))
+    raise _fail(ControlStatus.NUMERIC_ERROR, "frecuencia no encontrada en Part 1")
+
+
+def water_equivalent_height_km(frequency_ghz: object) -> Decimal:
+    """Ec. (37): hw(f) = A·f + B + Σ ai/((f − fi)² + bi), km."""
+    f = _dec(frequency_ghz, "frecuencia")
+    ctx = make_context()
+    h = ctx.add(ctx.multiply(_HW_A, f), _HW_B)
+    for fi, a, b in _HW_LINES:
+        d = ctx.subtract(f, fi)
+        h = ctx.add(h, ctx.divide(a, ctx.add(ctx.multiply(d, d), b)))
+    return h
+
+
+@dataclass(frozen=True)
+class SlantGasAttenuation:
+    """P.676-13 Anexo 2 ecs. (29)-(31) y (35)-(37)."""
+
+    vapour_pressure_hpa: Decimal
+    dry_pressure_hpa: Decimal
+    surface: GasSpecificAttenuation
+    oxygen_height_km: Decimal
+    water_height_km: Decimal
+    oxygen_zenith_db: Decimal
+    water_zenith_db: Decimal
+    oxygen_db: Decimal
+    water_db: Decimal
+    total_db: Decimal
+
+
+def slant_gas_attenuation_instantaneous(*, frequency_ghz: object, total_pressure_hpa: object,
+                                        temperature_k: object, vapour_density_g_m3: object,
+                                        elevation_deg: object) -> SlantGasAttenuation:
+    """Ao + Aw en trayecto oblicuo con datos de superficie instantáneos.
+
+    es = ρws·Ts/216,7; ps = Ps − es; γo y γw del Anexo 1 en superficie;
+    Ao = γo·ho/sin θ con ho de la ec. (31); Aw = γw·hw/sin θ (método 1).
+    Dominio: 1-350 GHz (Part 1); 0° < θ ≤ 90° (el Anexo 2 no da límite
+    inferior: con θ pequeño, 1/sin θ crece sin límite; se exige θ ≥ 5°,
+    como P.618/P.840, y fuera se responde UNSUPPORTED).
+    """
+    from academic_core.domain.circuits.math import decimal_pi, decimal_sin
+    f = _dec(frequency_ghz, "frecuencia")
+    ps_tot = _dec(total_pressure_hpa, "presión total")
+    t = _dec(temperature_k, "temperatura")
+    th = _dec(elevation_deg, "elevación")
+    if th < 5 or th > 90:
+        raise _fail(ControlStatus.UNSUPPORTED, "se exige 5° ≤ θ ≤ 90° (supuesto documentado)")
+    e = water_vapour_pressure_hpa(vapour_density_g_m3, t)
+    rho = _dec(vapour_density_g_m3, "densidad de vapor")
+    ctx = make_context()
+    p = ctx.subtract(ps_tot, e)
+    if p < 0:
+        raise _fail(ControlStatus.INVALID, "presión de vapor mayor que la total")
+    ao, bo, co, do = oxygen_height_coefficients(f)
+    surf = gas_specific_attenuation(f, p, t, vapour_pressure_hpa=e)
+    ho = ctx.add(ctx.add(ao, ctx.multiply(bo, t)), ctx.add(ctx.multiply(co, ps_tot), ctx.multiply(do, rho)))
+    hw = water_equivalent_height_km(f)
+    s = decimal_sin(ctx.divide(ctx.multiply(th, decimal_pi()), 180))
+    oz = ctx.multiply(surf.gamma_oxygen_db_km, ho)
+    wz = ctx.multiply(surf.gamma_water_db_km, hw)
+    a_o = ctx.divide(oz, s)
+    a_w = ctx.divide(wz, s)
+    return SlantGasAttenuation(e, p, surf, ho, hw, oz, wz, a_o, a_w, ctx.add(a_o, a_w))

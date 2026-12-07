@@ -15,6 +15,7 @@
 | Rec. ITU-R P.838-3 (03/2005), `R-REC-P.838-3-200503-I!!PDF-E.pdf` | `3ab7482993e51fc63c5127a72e9e8930614e73652ac614882760817e7c1469cb` |
 | Rec. ITU-R P.618-14 (08/2023), `R-REC-P.618-14-202308-I!!PDF-E.pdf` | `9812e7f34bd8ca0fe71827c1a7ef389761eefe758d0e8862a1c8de4b7065b249` |
 | Rec. ITU-R P.840-9 (08/2023), `R-REC-P.840-9-202308-I!!PDF-E.pdf` | `cd554242549a4f3c5854133dce6f7f93dd86e04cfa8a20b5c1ff5fe9357f37b6` |
+| P.676-13, fichero de datos «Part 1» (`R11010000020001TXTM.txt`) | `9c38d278274d156c2c4dcacadff9d5a9d591e467acb3b04fd330c8b03694e7be` |
 | Rec. ITU-R P.676-13 (08/2022), `R-REC-P.676-13-202208-I!!PDF-E.pdf` | `8c09b2d2c120bdae33f60c2a7abff873374d54075ce0dc71060de8a5507bbe2f` |
 | «Validation examples for Study Group 3 Earth-space propagation prediction methods», v8.3.0 (2024-02-12), `CG-3M3J-13-ValEx-Rev8.3.0.xlsx` | `5d2f4b6789de111de50b2be0cc91d9518c873d0e97299e4328abce55088af768` |
 
@@ -45,6 +46,7 @@
 | P.618-14 «A_Scint» (A(p) del centelleo, §2.4.1; filas únicas) | 48 | 48 | 0 | 0 | 0 | 1E-12 relativo |
 | P.840-9 «A_Clouds» (ε', ε'', η, K_L, Ac con L(p), Ac log-normal; 32 filas × 6) | 192 | 192 | 0 | 0 | 0 | 1E-12 relativo; 0 exacto si el oficial es 0 |
 | P.618-14 «Att_Tot», solo combinación ecs. (65)-(66) con AG, AC, AR, AS de la hoja como datos | 68 | 68 | 0 | 0 | 0 | 1E-12 relativo |
+| P.676-13 «A_Gas_A2_INST» (Anexo 2 §1.1 y §2.1: es, ps, γo, ho, Ao, γw, hw, Aw, Agas) | 10 × 9 | 90 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «XPD» (§4.1: XPDrain, Cice, XPD(p); filas únicas con θ ≤ 60°) | 56 | 56 | 0 | 0 | 0 | 1E-12 relativo; Cice 1E-12 dB absoluto |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -68,8 +70,10 @@ Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espect
 ## Lo que no se ha validado
 
 - Mapas P.837/P.839/P.1511 (no implementados).
-- Atenuación por gases en trayecto oblicuo (P.676 §2.2, capas y refracción) y métodos del Anexo 2: no
-  implementados; las hojas «A_Gas_*» del libro no se han usado.
+- Gases en trayecto oblicuo: hecho el método instantáneo del Anexo 2 (§1.1 y método 1 de §2.1). Sin hacer:
+  el método línea a línea por capas con refracción (Anexo 1 §2.2, hojas «A_Gas_A1_*»), el método 2 de vapor
+  (§2.2, contenido integrado), los estadísticos y Weibull (§1.2, §2.3-2.4) y la conversión de humedad
+  relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.
 - XPD: escalado en frecuencia y polarización (§4.3), estadística conjunta (§4.2) y la frontera de los tramos
   de Cf y V(f) en 9, 20, 36 y 40 GHz (el texto impreso no deja ver ≤/<; supuesto documentado en el módulo).
 - Centelleo a θ < 5° (§2.4.2-2.4.3), Nwet desde t y H (P.453), mapas de nubes (P.840 §4), cadena completa de la atenuación total (P.618 §2.5; la combinación sí), XPD, P(A>0) y escalado en frecuencia:
