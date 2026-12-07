@@ -639,3 +639,71 @@ def test_convolucion_con_escalon_no_se_toma_por_abstracta(f, expr, t0) -> None:
     if t0 is not None:
         e = mx.parse(r.exacto)
         assert mx.valor_real(e, {"t": t0 - 0.5}) == 0 and mx.valor_real(e, {"t": t0 + 0.5}) > 0
+
+
+# ============================== entrada abstracta ∗ núcleo a trozos; sumas con «∗»
+
+def _evalua_resultado_abstracto(texto: str, t0: float, x) -> float:
+    """Evalúa con scipy el texto del motor «Σ [c*]∫_{L}^{U} [(K)·]x(s) ds + c*x(t − p)»
+    sustituyendo x por una función concreta (oráculo independiente del motor)."""
+    integrate = pytest.importorskip("scipy.integrate")
+    total = 0.0
+    for signo, termino in re.findall(r"(^|[+-])\s*([^+-]*∫[^∫]*?ds|[^+-]*x\([^)]*\))", texto.replace(" - ", " -").replace(" + ", " +")):
+        sg = -1.0 if signo == "-" else 1.0
+        m = re.match(r"(?:([\d/]+)\*)?∫_\{(.+?)\}\^\{(.+?)\}\s*(?:\((.+)\)·)?x\(s\)\s*ds", termino.strip())
+        if m:
+            c = float(Fraction(m.group(1))) if m.group(1) else 1.0
+            lim = lambda q: {"-∞": -math.inf, "+∞": math.inf}.get(q, None)
+            L = lim(m.group(2)) if lim(m.group(2)) is not None else \
+                float(eval(m.group(2).replace("t", f"({t0})")))
+            U = lim(m.group(3)) if lim(m.group(3)) is not None else \
+                float(eval(m.group(3).replace("t", f"({t0})")))
+            K = (lambda s_: mx.valor_real(mx.parse(m.group(4)), {"t": t0, "s": s_})) \
+                if m.group(4) else (lambda s_: 1.0)
+            total += sg * c * integrate.quad(lambda s_: K(s_) * x(s_), L, U, limit=200)[0]
+            continue
+        m = re.match(r"x\(t(?: - ([\d/]+))?\)", termino.strip())
+        assert m, termino
+        total += sg * x(t0 - (float(Fraction(m.group(1))) if m.group(1) else 0.0))
+    return total
+
+
+@pytest.mark.parametrize("h, hfun, soporte", [
+    ("u(t)", lambda l: 1.0, (0, math.inf)),
+    ("u(t)-u(t-1)", lambda l: 1.0, (0, 1)),
+    ("exp(-t)*u(t)", lambda l: math.exp(-l), (0, math.inf)),
+    ("3*u(t-1)-3*u(t-2)", lambda l: 3.0, (1, 2)),
+    ("t*u(t)-t*u(t-2)", lambda l: l, (0, 2)),
+])
+def test_convolucion_entrada_abstracta_contra_definicion(h, hfun, soporte) -> None:
+    """Oráculo: (x ∗ h)(t) = ∫ h(λ) x(t − λ) dλ con scipy, para x concretas."""
+    integrate = pytest.importorskip("scipy.integrate")
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": h, "f": "x(t)"})
+    assert r.sello.verdict == "verificado" and "∫" in r.exacto
+    for x in (lambda s_: math.exp(-s_ * s_), lambda s_: 1.0 / (1.0 + s_ * s_) ** 2):
+        for t0 in (-0.7, 0.3, 2.5):
+            directo = integrate.quad(lambda l: hfun(l) * x(t0 - l), *soporte, limit=200)[0]
+            assert abs(_evalua_resultado_abstracto(r.exacto, t0, x) - directo) <= 1e-7
+
+
+def test_convolucion_entrada_abstracta_con_impulso_y_tramo() -> None:
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": "delta(t-1)+u(t)", "f": "x(t)"})
+    assert r.exacto.replace(" ", "") == "∫_{-∞}^{t}x(s)ds+x(t-1)"
+
+
+@pytest.mark.parametrize("expr, oficial", [
+    ("u(t) ∗ delta(t-3) - u(t-4) ∗ delta(t+1)", "0"),
+    ("(u(t)-u(t-1)) ∗ (u(t)-u(t-1))", "t en (0, 1) + -t + 2 en (1, 2)"),   # triángulo
+    ("(u(t)-u(t-2)) ∗ delta'(t)", "δ(t) − δ(t − 2)"),
+    ("-u(t) ∗ delta(t-3)", "-1 en (3, +∞)"),
+])
+def test_suma_de_convoluciones(expr, oficial) -> None:
+    """Oráculos: identidades conocidas (desplazamiento, pulso ∗ pulso = triángulo,
+    pulso ∗ δ′ = derivada del pulso)."""
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": expr})
+    assert r.sello.verdict == "verificado" and r.exacto == oficial
+
+
+@pytest.mark.parametrize("expr", ["u(t) ∗ delta(t-3) - u(t-4)", "u(t) ∗ u(t)", "∗ delta(t)"])
+def test_suma_de_convoluciones_falla_cerrada(expr) -> None:
+    _falla("distribucion", {"calculo": "convolucion", "expr": expr})

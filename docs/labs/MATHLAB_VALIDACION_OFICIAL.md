@@ -316,10 +316,10 @@ Tercera pasada (2026-12-07): los 4 no soportados pasan a resolverse en el motor,
 | Stanford EE102, P7(b) — h = δ | y = u (no hace nada) | `x(t)` (entrada renombrada) | **resuelto, coincide** |
 | Stanford EE102, P7(d) — h = δ′ | y = u′ (derivador) | `x'(t)` | **resuelto, coincide** |
 | Stanford EE102, P7(e) — h = δ(t − 1) | y = u(t − 1) (retardo) | `x(t - 1)` | **resuelto, coincide** |
-| Stanford EE102, P7(c) — h = escalón | y = ∫_{−∞}^{t} u (integrador) | `BAD_INPUT`: la criba no convoluciona una entrada abstracta con una función ordinaria | **no soportado** |
-| Stanford EE102, P7(f) — h = pulso en [0, 1] | y = ∫_{t−1}^{t} u | ídem | **no soportado** |
+| Stanford EE102, P7(c) — h = escalón | y = ∫_{−∞}^{t} u (integrador) | `∫_{-∞}^{t} x(s) ds` | **resuelto, coincide** |
+| Stanford EE102, P7(f) — h = pulso en [0, 1] | y = ∫_{t−1}^{t} u | `∫_{t - 1}^{t} x(s) ds` | **resuelto, coincide** |
 | Ulaby & Yagle, *Signals and Systems: Theory and Applications*, sol. Exercise 1-7 — derivada de x(t) = 2u(t − 3) − 2u(t − 4) (figura) | 2δ(t − 3) − 2δ(t − 4) | `2·δ(t − 3) + -2·δ(t − 4)` | **resuelto, coincide** |
-| Ulaby & Yagle, sol. Exercise 2-7 — u(t) ∗ δ(t − 3) − u(t − 4) ∗ δ(t + 1) | u(t − 3) y u(t − 3) (impresos); total 0 | las dos convoluciones: `heaviside(t - 3)`, `heaviside(t - -1 - 4)`; la resta no la hace el motor | **parcial** |
+| Ulaby & Yagle, sol. Exercise 2-7 — u(t) ∗ δ(t − 3) − u(t − 4) ∗ δ(t + 1) | 0 | `convolucion` con la expresión transcrita con «∗»: `0` | **resuelto, coincide** |
 | MIT 6.003, HW5 P3 — qué par de a, b, c da cada convolución dibujada | elección gráfica | — | **excluido**: respuesta de identificación sobre figuras, no un valor calculable |
 | MIT 6.003 Spring 2010, Quiz 2 P1 — dibujar x₁ ∗ x₂ | gráfica | — | **excluido**: la respuesta oficial es una gráfica sin valores impresos |
 
@@ -345,14 +345,31 @@ Cuarta pasada (2026-12-07), búsqueda de fuentes para los casos ampliados:
 - No se halló solución oficial para δ(αt − β) con α ≠ ±1, g(t)·δ ni intervalos acotados no
   simétricos: siguen validados solo por tests propios.
 
-**Recuento de la §5 (2026-12-07, cuarta pasada):** 56 casos en alcance: 53 resueltos por el motor y coinciden, 0 discrepancias, 1 parcial, 2 no soportados; 2 excluidos (con motivo en la tabla).
+Quinta pasada (2026-12-07), para el parcial y los no soportados de la cuarta:
+- `distribucion/convolucion` con una entrada abstracta x(t) y un núcleo concreto con tramos
+  (`DS.convolucion_abstracta`).
+  - Cada tramo (a, b) de h da ∫_{t−b}^{t−a} h(t − s)·x(s) ds, o c·∫ x(s) ds si h es
+    constante en el tramo. Cada impulso c·δ⁽ᵏ⁾(t − p) da c·x⁽ᵏ⁾(t − p).
+  - Hipótesis declarada: x localmente integrable y las integrales convergen.
+  - Contraste: con x gaussianas de prueba, la integral en λ coincide con el resultado en s
+    (Simpson; tolerancia 1e-6).
+  - Solo se usa cuando la criba simbólica (núcleos con solo deltas) no se aplica.
+- `distribucion/convolucion` sin `f` acepta una suma de convoluciones escrita con «∗» (liga
+  más que + y −), p. ej. `u(t) ∗ delta(t-3) - u(t-4) ∗ delta(t+1)`
+  (`DS.convolucion_combinada`).
+  - Cada producto se calcula con `convolucion_distribuciones` y la suma con `_normalizar`.
+  - Contraste: la suma, evaluada en puntos a ambos lados de cada corte, coincide con la
+    suma de los términos.
+  - Un término sin «∗» o un producto sin soporte compacto falla cerrado.
+  - `leer` sigue sin aceptar un factor que multiplica a una suma de escalones (3·(u(t−1) −
+    u(t−2))); hay que escribirlo desarrollado.
+
+**Recuento de la §5 (2026-12-07, quinta pasada):** 56 casos en alcance: 56 resueltos por el motor y coinciden, 0 discrepancias, 0 parciales, 0 no soportados; 2 excluidos (con motivo en la tabla).
 
 Comando: `PYTHONPATH=src python -m pytest tests/test_mathlab_validacion_oficial_internacional.py -q -p no:cacheprovider`
 → **56 passed** (36 funciones, algunas parametrizadas; local, 2026-12-07; CI no ejecutado). Los
-2 no soportados se comprueban fallando cerrados; el parcial (Ulaby 2-7) compara solo las dos
-convoluciones con los valores intermedios impresos y no cuenta como resuelto. Los 2 excluidos
-no tienen test. Tolerancia nueva: un escalón del motor se compara evaluándolo a ambos lados del
-salto (t₀ ± 0.5, t₀ − 5, t₀ + 7), con igualdad exacta 0/1.
+2 excluidos no tienen test. En Stanford P7 (c), (f) la variable muda de integración es s en el
+motor y τ en la fuente; se compara el texto.
 
 Fuentes:
 [18.100B PS2 sol.](https://ocw.mit.edu/courses/18-100b-analysis-i-fall-2010/ebad7d7b82ee61ea72fbab92a3e5937f_MIT18_100BF10_pset2sol.pdf) ·
@@ -391,8 +408,10 @@ Fuentes:
 - Guía evanescente y resultado de escape (ML-31). La guía oficial hallada (8.03) solo pide el
   corte; 8.01 F16 PS8 (escape) es un enunciado sin solución publicada. Puiseux en puntos
   finitos sin ejercicio.
-- `D.convolucion_distribuciones` con datos concretos: Ulaby 2-7 queda parcial (el motor no
-  combina dos convoluciones en una entrada); 6.003 sigue excluido (gráfico).
+- `D.convolucion_distribuciones` con datos concretos: Ulaby 2-7 resuelto (suma de
+  convoluciones con «∗»); 6.003 sigue excluido (gráfico). La convolución de una entrada
+  abstracta con un núcleo no constante por tramos (p. ej. e^(−t)u(t)) no tiene ejercicio
+  oficial.
 - Criba simbólica: δ(αt − β) con |α| ≠ 1, g(t)·δ y δ″/δ‴ sin ejercicio oficial; δ y δ′ sí
   (Stanford EE102). `extremos_intervalo` en intervalos acotados no simétricos o cerrados, sin
   ejercicio; semirrecta (Cantelli) sí (6.042 S02).
@@ -401,6 +420,6 @@ Fuentes:
 
 **Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
 `convolucion`, `sustitucion_euler`, `senales`, `rango_parametrico`, `verifica_demostracion`
-`cotas`, `campos/corte`, `distribucion` o `limite` sean correctas en general. Los 53 casos
-resueltos validan solo esos 53 ejercicios (AGENTS.md,
+`cotas`, `campos/corte`, `distribucion` o `limite` sean correctas en general. Los 56 casos
+resueltos validan solo esos 56 ejercicios (AGENTS.md,
 reglas 1-2 y 11).

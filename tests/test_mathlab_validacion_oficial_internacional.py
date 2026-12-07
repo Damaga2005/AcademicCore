@@ -561,13 +561,17 @@ def test_stanford_ee102_hw234_p7_sistemas_de_convolucion(apartado, h, entrada, o
     assert r.exacto.replace(" ", "") == oficial
 
 
-@pytest.mark.parametrize("apartado, h", [("c", "u(t)"), ("f", "u(t)-u(t-1)")])
-def test_stanford_ee102_hw234_p7_no_soportados(apartado, h) -> None:
-    """P7 (c) h = escalón (integrador ∫_{−∞}^t u) y (f) pulso [0, 1] (∫_{t−1}^t u): el motor
-    no convoluciona una entrada abstracta con una función ordinaria y falla cerrado."""
-    with pytest.raises((UnsupportedError, ValidationError)):
-        C.calcular(C.Peticion("distribucion", {"calculo": "convolucion", "expr": h,
-                                               "f": "x(t)"}))
+@pytest.mark.parametrize("apartado, h, oficial", [
+    ("c", "u(t)", "∫_{-∞}^{t}x(s)ds"),              # escalón: integrador
+    ("f", "u(t)-u(t-1)", "∫_{t-1}^{t}x(s)ds"),      # pulso [0, 1]: integral en ventana
+])
+def test_stanford_ee102_hw234_p7_integradores(apartado, h, oficial) -> None:
+    """P7 (c) h = escalón: y(t) = ∫_{−∞}^{t} u(τ) dτ; (f) h = pulso que vale 1 en [0, 1]:
+    y(t) = ∫_{t−1}^{t} u(τ) dτ. La variable muda de integración es s en el motor y τ en la
+    fuente; la entrada se llama x (véase arriba)."""
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": h, "f": "x(t)"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto.replace(" ", "") == oficial
 
 
 # ------------------------- distribuciones concretas (Ulaby & Yagle, soluciones de ejercicios)
@@ -580,19 +584,10 @@ def test_ulaby_yagle_ex_1_7_derivada_de_pulso() -> None:
     assert r.exacto.replace(" ", "").replace("+-", "-") == "2·δ(t−3)-2·δ(t−4)"
 
 
-def _es_escalon_en(texto: str, t0: float) -> bool:
-    """El texto del motor vale u(t − t0) (0 antes, 1 después) en puntos a ambos lados."""
-    e = mx.parse(texto)
-    return all(mx.valor_real(e, {"t": t0 + d}) == (1.0 if d > 0 else 0.0)
-               for d in (-5.0, -0.5, 0.5, 7.0))
-
-
-def test_ulaby_yagle_ex_2_7_parcial() -> None:
-    """Ulaby & Yagle, Exercise 2-7: u(t) ∗ δ(t − 3) − u(t − 4) ∗ δ(t + 1). La solución
-    oficial imprime u(t) ∗ δ(t − 3) = u(t − 3) y u(t − 4) ∗ δ(t + 1) = u(t − 3), y el total 0.
-    **Parcial**: el motor da las dos convoluciones (comparadas con esos valores impresos);
-    la resta final no la hace el motor y no se cuenta como resuelta."""
-    r1 = _calc("distribucion", {"calculo": "convolucion", "expr": "delta(t-3)", "f": "u(t)"})
-    r2 = _calc("distribucion", {"calculo": "convolucion", "expr": "delta(t+1)", "f": "u(t-4)"})
-    assert r1.sello.verdict == r2.sello.verdict == "verificado"
-    assert _es_escalon_en(r1.exacto, 3.0) and _es_escalon_en(r2.exacto, 3.0)
+def test_ulaby_yagle_ex_2_7_suma_de_convoluciones() -> None:
+    """Ulaby & Yagle, Exercise 2-7: evaluar u(t) ∗ δ(t − 3) − u(t − 4) ∗ δ(t + 1).
+    Oficial: 0. La expresión se transcribe tal cual, con «∗» para la convolución."""
+    r = _calc("distribucion", {"calculo": "convolucion",
+                               "expr": "u(t) ∗ delta(t-3) - u(t-4) ∗ delta(t+1)"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto == "0"

@@ -1340,7 +1340,7 @@ def criba_simbolica(expr: str, f: str, var: str = "t",
 
     trace = trace if trace is not None else Trace()
     try:
-        E = mx.parse(_con_primas(expr))
+        E = mx.parse(_con_primas(normaliza_escalon(expr)))
     except Exception as exc:  # noqa: BLE001
         raise _error("BAD_INPUT", f"expr no se lee: {exc}") from None
     impulsos = []          # (coef expr, coef racional, τ, orden)
@@ -1444,3 +1444,198 @@ def _sust_criba(e: mx.Expr, valores: dict, numero: bool = False):
     if numero:
         return mx.valor_real(e, {})
     return mx.text(e)
+
+
+# ---------------------------------------------------------------------------
+# entrada abstracta ∗ núcleo a trozos, y sumas de convoluciones (2026-12-07)
+# ---------------------------------------------------------------------------
+
+def _simpson(fun, a: float, b: float, n: int = 2000) -> float:
+    """∫ₐᵇ fun con Simpson compuesto; extremos infinitos con λ = c ± u/(1 − u)."""
+    if a == b:
+        return 0.0
+    if math.isinf(a) and math.isinf(b):
+        return _simpson(fun, a, 0.0, n) + _simpson(fun, 0.0, b, n)
+    if math.isinf(b):
+        g = lambda u: fun(a + u / (1 - u)) / (1 - u) ** 2
+        return _simpson(g, 0.0, 1.0 - 1e-9, n)
+    if math.isinf(a):
+        g = lambda u: fun(b - u / (1 - u)) / (1 - u) ** 2
+        return _simpson(g, 0.0, 1.0 - 1e-9, n)
+    h = (b - a) / n
+    total = fun(a) + fun(b)
+    for i in range(1, n):
+        total += (4 if i % 2 else 2) * fun(a + i * h)
+    return total * h / 3
+
+
+_PRUEBAS_INTEGRABLES = ("exp(-{v}^2)", "exp(-({v} - 1/3)^2)*(1 + {v}/2)")
+
+
+def _texto_limite(var: str, p: Punto | None, infinito: str) -> str:
+    if p is None:
+        return infinito
+    return _desplazado(var, p).replace("−", "-")
+
+
+def convolucion_abstracta(expr: str, f: str, var: str = "t",
+                          trace: Trace | None = None) -> dict:
+    """x ∗ h con x = «F(var)» abstracta y h una distribución concreta (tramos e impulsos).
+
+    Cada tramo (a, b) de h con expresión h(λ) aporta ∫_{var−b}^{var−a} h(var − s)·x(s) ds
+    (cambio s = var − λ); si h es constante en el tramo, c·∫ x(s) ds. Cada impulso
+    c·δ⁽ᵏ⁾(λ − p) aporta c·x⁽ᵏ⁾(var − p). Hipótesis declarada: x localmente integrable y
+    las integrales convergen (y x de clase Cᵏ si hay δ⁽ᵏ⁾). Segundo camino: con x
+    sustituida por dos funciones de prueba gaussianas, ∫ h(λ)·x(t − λ) dλ calculada en λ
+    (tramo a tramo, cuadratura de Simpson) coincide con el resultado calculado en s.
+    """
+    from academic_core.domain.circuits.mathlab import derive_mv as DMV
+
+    trace = trace if trace is not None else Trace()
+    nombre = funcion_abstracta(f, var)
+    if nombre is None:
+        raise _no("convolucion_abstracta necesita una entrada abstracta «x(t)»")
+    try:
+        D = leer(normaliza_escalon(str(expr)), var, Trace())
+    except (UnsupportedError, ValidationError) as exc:
+        raise _no(f"h no se lee como distribución concreta: {exc}") from None
+    if D.aproximada:
+        raise _no("posiciones solo numéricas: fuera de alcance con entrada abstracta")
+    s = "s" if var != "s" else "τ"
+    partes, terminos = [], []
+    orden_max = 0
+    for tr in D.tramos:
+        if _es_cero(tr.expr):
+            continue
+        lo = _texto_limite(var, tr.hasta, "-∞")
+        hi = _texto_limite(var, tr.desde, "+∞")
+        K = _limpio(mx.substitute(tr.expr, var, mx.Sub(mx.Sym(var), mx.Sym(s))))
+        integral = f"∫_{{{lo}}}^{{{hi}}} {nombre}({s}) d{s}"
+        if not mx.depends(K, var) and not mx.depends(K, s):
+            ct, sg = _texto_coef(K, Fraction(1))
+            partes.append(("-" if sg < 0 else "") + (f"{ct}*{integral}" if ct else integral))
+        else:
+            partes.append(f"∫_{{{lo}}}^{{{hi}}} ({mx.text(K)})·{nombre}({s}) d{s}")
+        terminos.append(("tramo", tr, K))
+    for imp in D.impulsos:
+        orden_max = max(orden_max, imp.orden)
+        cuerpo = f"{nombre}{chr(39) * imp.orden}({_desplazado(var, imp.posicion).replace('−', '-')})"
+        ct, sg = _texto_coef(imp.area, Fraction(1))
+        partes.append(("-" if sg < 0 else "") + (f"{ct}*({cuerpo})" if ct else cuerpo))
+        terminos.append(("impulso", imp, None))
+    if not partes:
+        return {"resultado": "0", "hipotesis": "ninguna"}
+    resultado = " + ".join(partes).replace("+ -", "- ")
+    hip = f"{nombre} localmente integrable y las integrales convergen"
+    if orden_max:
+        hip += f"; {nombre} de clase C^{orden_max}"
+    trace.regla("distribucion.conv_abstracta", f"{f} ∗ ({expr}) = {resultado}",
+                why="(x ∗ h)(t) = ∫ h(λ)·x(t − λ) dλ; con s = t − λ cada tramo (a, b) de h da "
+                    "∫_{t−b}^{t−a} h(t − s)·x(s) ds y cada δ⁽ᵏ⁾(λ − p) da x⁽ᵏ⁾(t − p)")
+    trace.hipotesis("distribucion.conv_abstracta_hip", hip, "existencia de la convolución")
+
+    comprobadas = 0
+    for prueba in _PRUEBAS_INTEGRABLES:
+        Fp = mx.parse(prueba.format(v=s))
+        dF = [Fp]
+        for _ in range(orden_max):
+            dF.append(DMV.differentiate(dF[-1], s))
+        xf = lambda y, k=0: mx.valor_real(dF[k], {s: y})
+        for t0 in (-1.3, 0.4, 2.2):
+            directo = en_s = 0.0
+            for tipo, obj, K in terminos:
+                if tipo == "tramo":
+                    a = -math.inf if obj.desde is None else obj.desde.x
+                    b = math.inf if obj.hasta is None else obj.hasta.x
+                    directo += _simpson(lambda lam: mx.valor_real(obj.expr, {var: lam}) *
+                                        xf(t0 - lam), a, b)
+                    en_s += _simpson(lambda y: mx.valor_real(K, {var: t0, s: y}) * xf(y),
+                                     t0 - b, t0 - a)
+                else:
+                    v = mx.valor_real(obj.area, {}) * xf(t0 - obj.posicion.x, obj.orden)
+                    directo += v
+                    en_s += v
+            if abs(directo - en_s) > 1e-6 * max(1.0, abs(directo)):
+                raise _error("DISCREPANT", "x ∗ h no coincide con la integral directa")
+            comprobadas += 1
+    trace.verificacion("distribucion.conv_abstracta_contraste",
+                       f"{comprobadas} puntos: ∫ h(λ)x(t − λ) dλ (Simpson) = resultado en s, "
+                       "con x gaussianas de prueba")
+    return {"resultado": resultado, "hipotesis": hip}
+
+
+def _partes_superiores(texto: str, ops: str) -> list[tuple[str, str]]:
+    """Corta ``texto`` por los operadores de ``ops`` fuera de paréntesis; devuelve
+    [(operador previo, trozo)]. Un «−»/«+» tras otro operador o al principio es unario."""
+    out, prof, actual, op_prev = [], 0, "", "+"
+    ultimo = ""
+    for ch in texto:
+        if ch == "(":
+            prof += 1
+        elif ch == ")":
+            prof -= 1
+        if prof == 0 and ch in ops and ultimo not in ("", "(", "*", "/", "^", "+", "-", "∗"):
+            out.append((op_prev, actual))
+            op_prev, actual = ch, ""
+            ultimo = ch
+            continue
+        actual += ch
+        if not ch.isspace():
+            ultimo = ch
+    out.append((op_prev, actual))
+    return out
+
+
+def _sin_parentesis_exteriores(t: str) -> str:
+    t = t.strip()
+    while t.startswith("(") and t.endswith(")"):
+        prof = 0
+        for i, ch in enumerate(t):
+            prof += ch == "("
+            prof -= ch == ")"
+            if prof == 0 and i < len(t) - 1:
+                return t
+        t = t[1:-1].strip()
+    return t
+
+
+def tiene_convoluciones(texto: str) -> bool:
+    return "∗" in str(texto)
+
+
+def convolucion_combinada(texto: str, var: str = "t",
+                          trace: Trace | None = None) -> Distribucion:
+    """Σ ±(Aᵢ ∗ Bᵢ) con Aᵢ, Bᵢ distribuciones concretas («∗» = convolución, liga más que
+    + y −). Cada producto por ``convolucion_distribuciones``; la suma por
+    ``_normalizar``. Segundo camino: la suma evaluada en puntos coincide con la suma
+    de los valores de cada convolución, y las áreas de los impulsos con la suma de áreas."""
+    trace = trace if trace is not None else Trace()
+    texto = normaliza_escalon(str(texto)).replace("−", "-")
+    piezas, impulsos, resultados = [], [], []
+    for op, termino in _partes_superiores(texto, "+-"):
+        if not termino.strip():
+            raise _error("BAD_INPUT", "término vacío en la suma de convoluciones")
+        factores = _partes_superiores(termino, "∗")
+        if len(factores) != 2:
+            raise _no(f"cada término tiene que ser A ∗ B; «{termino.strip()}» no lo es")
+        A = leer(_sin_parentesis_exteriores(factores[0][1]), var, Trace())
+        B = leer(_sin_parentesis_exteriores(factores[1][1]), var, Trace())
+        R = convolucion_distribuciones(A, B, trace)
+        signo = mx.num(-1 if op == "-" else 1)
+        resultados.append((op, R))
+        piezas += [Tramo(t.desde, t.hasta, _mul_esc(t.expr, signo)) for t in R.tramos]
+        impulsos += [Impulso(i.posicion, _mul_esc(i.area, signo), i.orden) for i in R.impulsos]
+        trace.regla("distribucion.conv_termino",
+                    f"{op} ({factores[0][1].strip()}) ∗ ({factores[1][1].strip()}) = {R.texto()}")
+    S = _normalizar(var, piezas, impulsos)
+    # segundo camino: evaluación puntual y áreas
+    cortes = sorted({p.x for X in [S] + [r for _, r in resultados] for t in X.tramos
+                     for p in (t.desde, t.hasta) if p is not None})
+    puntos = [c + d for c in cortes for d in (-0.37, 0.41)] or [0.0]
+    for x in puntos + [-50.3, 50.7]:
+        suma = sum((-1 if op == "-" else 1) * _valor_en(R, var, x) for op, R in resultados)
+        if abs(_valor_en(S, var, x) - suma) > 1e-9 * max(1.0, abs(suma)):
+            raise _error("DISCREPANT", "la suma de convoluciones no coincide punto a punto")
+    trace.verificacion("distribucion.conv_suma",
+                       f"{len(puntos) + 2} puntos: la suma coincide con la suma de los términos")
+    return S

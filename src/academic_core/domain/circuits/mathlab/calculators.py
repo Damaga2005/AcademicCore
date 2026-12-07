@@ -1840,12 +1840,25 @@ def _distribucion(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     if "expr" not in e:
         raise C.error("BAD_INPUT", "falta 'expr'")
+    if calculo == "convolucion" and DS.tiene_convoluciones(str(e["expr"])) and "f" not in e:
+        # suma de convoluciones escrita con «∗» (2026-12-07)
+        S = DS.convolucion_combinada(str(e["expr"]), var, trace)
+        sello = V.Seal(V.VERIFIED, "suma de convoluciones de distribuciones",
+                       "cada término por convolucion_distribuciones; suma comprobada en puntos")
+        return _finalizar(peticion, trace, S.texto(), aproximado=None, sello=sello)
     if calculo == "convolucion" and DS.necesita_criba_simbolica(
             str(e["expr"]), DS.normaliza_escalon(str(e.get("f", ""))), var):
-        r = DS.criba_simbolica(str(e["expr"]), DS.normaliza_escalon(str(e.get("f", ""))),
-                               var, trace)
-        sello = V.Seal(V.VERIFIED, "criba simbólica f * δ(t − τ) = f(t − τ)",
-                       "contrastada con instancias concretas")
+        f_txt = DS.normaliza_escalon(str(e.get("f", "")))
+        try:
+            r = DS.criba_simbolica(str(e["expr"]), f_txt, var, trace)
+            metodo = "criba simbólica f * δ(t − τ) = f(t − τ)"
+        except UnsupportedError:
+            if DS.funcion_abstracta(f_txt, var) is None:
+                raise
+            # entrada abstracta y núcleo con tramos: integrales en s (2026-12-07)
+            r = DS.convolucion_abstracta(str(e["expr"]), f_txt, var, trace)
+            metodo = "x ∗ h por tramos: ∫_{t−b}^{t−a} h(t − s)·x(s) ds"
+        sello = V.Seal(V.VERIFIED, metodo, "contrastada con instancias concretas")
         return _finalizar(peticion, trace, r["resultado"], aproximado=None, sello=sello,
                           avisos=(f"hipótesis: {r['hipotesis']}",))
     u0 = _fraccion(e, "u0") if e.get("u0") is not None else None
