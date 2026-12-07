@@ -37,7 +37,7 @@ from academic_core.domain.circuits.satcom.antennas import gain_linear_from_apert
 from academic_core.domain.circuits.satcom.constants import wavelength_m
 from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz
 
-ENGINE_VERSION = "ae-link-diagram/2"
+ENGINE_VERSION = "ae-link-diagram/3"
 
 _D = Decimal
 _GHZ = _D("1E9")
@@ -45,7 +45,8 @@ _MHZ = _D("1E6")
 _KM = _D(1000)
 
 KINDS = ("source_power", "source_eirp", "feeder", "tx_antenna", "contour", "free_space", "medium",
-         "rx_antenna", "rx_antenna_aperture", "amplifier", "antenna_noise", "receiver")
+         "rx_antenna", "rx_antenna_aperture", "amplifier", "antenna_noise", "source_flux", "transponder",
+         "receiver")
 _TX_SIDE = {"feeder", "tx_antenna", "contour"}
 _PATH = {"free_space", "medium"}
 _RX_SIDE = {"rx_antenna", "rx_antenna_aperture", "feeder", "amplifier"}
@@ -80,6 +81,12 @@ class Block:
     - feeder (lado Rx): loss_db[, physical_temperature_k = 290]
     - rx_antenna / rx_antenna_aperture: [noise_temperature_k] (T_a, para T_sys por la cadena)
     - antenna_noise: temperature_k (inicio de un diagrama solo de ruido)
+    - source_flux: flux_dbw_m2, frequency_ghz (densidad de flujo en el receptor: el diagrama empieza
+      ya tras el trayecto; nivel = Φ + 10·log10(λ²/4π), potencia de una antena isótropa)
+    - receiver con gt_dbk (G/T del terminal, antena incluida): C/N0 = P_iso + G/T − k; no admite antena
+      Rx previa; bandwidth_mhz opcional
+    - transponder: saturated_eirp_dbw, sfd_dbw_m2, output_backoff_per_input_db[, input_backoff_db]
+      (solo en ``evaluate_bent_pipe``; con IBO dada, Φ = SFD − IBO)
     """
 
     id: str
@@ -115,6 +122,7 @@ class DiagramResult:
     system_temperature_antenna_k: Decimal | None = None  # referida a los bornes de la antena
     chain_noise_temperature_k: Decimal | None = None     # T_e de la cadena (sin T_a), en la antena
     chain_noise_factor: Decimal | None = None            # 1 + T_e/T0
+    flux_dbw_m2: Decimal | None = None                   # densidad de flujo tras el trayecto
 
 
 def _validate_order(blocks: tuple) -> None:
@@ -133,13 +141,15 @@ def _validate_order(blocks: tuple) -> None:
         if blocks[-1].kind != "receiver":
             raise _fail(ControlStatus.INVALID, "un diagrama de ruido termina en el receptor")
         return
-    if blocks[0].kind not in ("source_power", "source_eirp"):
+    if blocks[0].kind not in ("source_power", "source_eirp", "source_flux"):
         raise _fail(ControlStatus.INVALID, "el primer bloque debe ser una fuente")
-    phase = "tx"
-    has_path = False
+    phase = "path" if blocks[0].kind == "source_flux" else "tx"
+    has_path = blocks[0].kind == "source_flux"
     for i, b in enumerate(blocks[1:], start=1):
-        if b.kind in ("source_power", "source_eirp"):
+        if b.kind in ("source_power", "source_eirp", "source_flux"):
             raise _fail(ControlStatus.INVALID, "solo puede haber una fuente")
+        if b.kind == "transponder":
+            raise _fail(ControlStatus.INVALID, "el transpondedor solo se usa en evaluate_bent_pipe")
         if b.kind == "receiver":
             if i != len(blocks) - 1:
                 raise _fail(ControlStatus.INVALID, "el receptor debe ser el último bloque")
@@ -205,6 +215,12 @@ def _delta(b: Block, ctx) -> Decimal:
     raise _fail(ControlStatus.INVALID, f"{b.id}: el bloque {b.kind} no aporta ganancia")
 
 
+def _iso_db(freq_ghz: Decimal, ctx) -> Decimal:
+    """10·log10(λ²/4π): área efectiva de una antena isótropa (dB·m²)."""
+    lam = wavelength_m(ctx.multiply(freq_ghz, _GHZ))
+    return to_db10(ctx.divide(ctx.multiply(lam, lam), ctx.multiply(4, decimal_pi())))
+
+
 def _noise_temperature(p: dict, bid: str, t_key: str, nf_key: str) -> Decimal:
     if (t_key in p) == (nf_key in p):
         raise _fail(ControlStatus.INVALID, f"{bid}: dé {t_key} o {nf_key} (uno)")
@@ -259,6 +275,11 @@ def evaluate(blocks: tuple) -> DiagramResult:
             raise _fail(ControlStatus.INVALID, f"{src.id}: temperatura de antena ≥ 0 K")
         level = None
         stages = [Stage(src.id, src.kind, _D(0), _D(0))]
+    elif src.kind == "source_flux":
+        f_src = _dec(src.params.get("frequency_ghz"), f"{src.id}.frequency_ghz")
+        if f_src <= 0:
+            raise _fail(ControlStatus.INVALID, f"{src.id}: frecuencia > 0")
+        level = ctx.add(_dec(src.params.get("flux_dbw_m2"), f"{src.id}.flux_dbw_m2"), _iso_db(f_src, ctx))
     elif src.kind == "source_eirp":
         level = _dec(src.params.get("eirp_dbw"), f"{src.id}.eirp_dbw")
     elif "power_w" in src.params:
@@ -274,6 +295,8 @@ def evaluate(blocks: tuple) -> DiagramResult:
     receiver = None
     rx_chain = []
     after_rx_antenna = noise_only
+    path_freq = f_src if src.kind == "source_flux" else None
+    p_iso = level if src.kind == "source_flux" else None
     for b in blocks[1:]:
         if b.kind == "receiver":
             receiver = b
@@ -294,12 +317,35 @@ def evaluate(blocks: tuple) -> DiagramResult:
         d = _delta(b, ctx)
         level = ctx.add(level, d)
         stages.append(Stage(b.id, b.kind, d, level))
-    if eirp is None and not noise_only:
+        if b.kind == "free_space":
+            path_freq = _dec(b.params.get("frequency_ghz"), f"{b.id}.frequency_ghz")
+        if b.kind in _PATH:
+            p_iso = level
+    if eirp is None and not noise_only and src.kind != "source_flux":
         eirp = level
+    flux = None
+    if p_iso is not None and path_freq is not None:
+        flux = ctx.subtract(p_iso, _iso_db(path_freq, ctx))
     if receiver is None:
         return DiagramResult(tuple(stages), eirp, level, None, None, None)
     p = receiver.params
     tsys_ant = te_chain = factor = None
+    if "gt_dbk" in p:
+        if after_rx_antenna or rx_chain:
+            raise _fail(ControlStatus.INVALID, f"{receiver.id}: con G/T no se admite antena ni cadena Rx previa")
+        if any(k in p for k in ("system_temperature_k", "receiver_temperature_k", "receiver_noise_figure_db")):
+            raise _fail(ControlStatus.INVALID, f"{receiver.id}: G/T o temperaturas, no ambas")
+        gt = _dec(p["gt_dbk"], f"{receiver.id}.gt_dbk")
+        cn0 = ctx.subtract(ctx.add(level, gt), k_dbw_per_k_hz())
+        noise = cn = margin = None
+        if "bandwidth_mhz" in p:
+            bw = _dec(p["bandwidth_mhz"], f"{receiver.id}.bandwidth_mhz")
+            if bw <= 0:
+                raise _fail(ControlStatus.INVALID, f"{receiver.id}: B > 0")
+            cn = ctx.subtract(cn0, to_db10(ctx.multiply(bw, _MHZ)))
+            if "threshold_cn_db" in p:
+                margin = ctx.subtract(cn, _dec(p["threshold_cn_db"], f"{receiver.id}.threshold_cn_db"))
+        return DiagramResult(tuple(stages), eirp, level, noise, cn, cn0, margin, flux_dbw_m2=flux)
     if "system_temperature_k" in p:
         if any(k in p for k in ("receiver_temperature_k", "receiver_noise_figure_db")):
             raise _fail(ControlStatus.INVALID, f"{receiver.id}: T_sys dada o cadena, no ambas")
@@ -329,19 +375,14 @@ def evaluate(blocks: tuple) -> DiagramResult:
     margin = None
     if "threshold_cn_db" in p:
         margin = ctx.subtract(cn, _dec(p["threshold_cn_db"], f"{receiver.id}.threshold_cn_db"))
-    return DiagramResult(tuple(stages), eirp, level, noise, cn, cn0, margin, t, tsys_ant, te_chain, factor)
+    return DiagramResult(tuple(stages), eirp, level, noise, cn, cn0, margin, t, tsys_ant, te_chain, factor, flux)
 
 
 def _fmt(v: Decimal) -> str:
     return format(v.quantize(_D("0.01")), "f")
 
 
-def to_svg(blocks: tuple, result: DiagramResult | None = None) -> str:
-    """Dibujo SVG: una caja por bloque, en orden, con ``data-block-id`` = id del modelo y,
-    si se da ``result``, el nivel tras el bloque. Sin dependencias externas."""
-    blocks = tuple(blocks)
-    _validate_order(blocks)
-    levels = {s.block_id: s.level_dbw for s in result.stages} if result else {}
+def _draw(blocks: tuple, levels: dict, footer: str | None) -> str:
     w, h, gap = 150, 70, 40
     width = len(blocks) * (w + gap) + gap
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{h + 80}" '
@@ -353,19 +394,103 @@ def to_svg(blocks: tuple, result: DiagramResult | None = None) -> str:
         parts.append(f'<g data-block-id="{b.id}" data-kind="{b.kind}">'
                      f'<rect x="{x}" y="20" width="{w}" height="{h}" rx="8" fill="#fff" stroke="#333"/>'
                      f'<text x="{x + w // 2}" y="50" text-anchor="middle" font-size="13">{label}</text>')
-        if b.id in levels and result is not None and result.carrier_dbw is not None:
+        if b.id in levels:
             parts.append(f'<text x="{x + w // 2}" y="72" text-anchor="middle" font-size="11">'
                          f'{_fmt(levels[b.id])} dBW</text>')
         parts.append('</g>')
         if i + 1 < len(blocks):
             parts.append(f'<line x1="{x + w}" y1="{20 + h // 2}" x2="{x + w + gap}" y2="{20 + h // 2}" '
                          f'stroke="#333" marker-end="url(#a)"/>')
-    if result is not None and result.cn_db is not None:
-        parts.append(f'<text x="{gap}" y="{h + 60}" font-size="13">C/N = {_fmt(result.cn_db)} dB · '
-                     f'C/N0 = {_fmt(result.cn0_dbhz)} dBHz</text>')
-    elif result is not None and result.system_temperature_k is not None:
-        parts.append(f'<text x="{gap}" y="{h + 60}" font-size="13">T_sys = {_fmt(result.system_temperature_k)} K'
-                     f'</text>')
+    if footer:
+        parts.append(f'<text x="{gap}" y="{h + 60}" font-size="13">{footer}</text>')
     parts.append('<defs><marker id="a" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">'
                  '<path d="M0,0 L8,4 L0,8 z"/></marker></defs></svg>')
     return "".join(parts)
+
+
+def to_svg(blocks: tuple, result: DiagramResult | None = None) -> str:
+    """Dibujo SVG: una caja por bloque, en orden, con ``data-block-id`` = id del modelo y,
+    si se da ``result``, el nivel tras el bloque. Sin dependencias externas."""
+    blocks = tuple(blocks)
+    _validate_order(blocks)
+    levels = {}
+    if result is not None and result.carrier_dbw is not None:
+        levels = {s.block_id: s.level_dbw for s in result.stages}
+    footer = None
+    if result is not None and result.cn_db is not None:
+        footer = f"C/N = {_fmt(result.cn_db)} dB · C/N0 = {_fmt(result.cn0_dbhz)} dBHz"
+    elif result is not None and result.cn0_dbhz is not None:
+        footer = f"C/N0 = {_fmt(result.cn0_dbhz)} dBHz"
+    elif result is not None and result.system_temperature_k is not None:
+        footer = f"T_sys = {_fmt(result.system_temperature_k)} K"
+    return _draw(blocks, levels, footer)
+
+
+@dataclass(frozen=True)
+class BentPipeResult:
+    uplink: DiagramResult
+    downlink: DiagramResult
+    input_backoff_db: Decimal
+    output_backoff_db: Decimal
+    downlink_eirp_dbw: Decimal
+    total_cn0_dbhz: Decimal
+
+
+def evaluate_bent_pipe(uplink: tuple, transponder: Block, downlink: tuple) -> BentPipeResult:
+    """Transpondedor transparente (bent pipe) con punto de trabajo por reducción de entrada.
+
+    Subida: un diagrama que termina en el receptor del satélite y del que sale la densidad de flujo
+    Φ en el satélite (``source_flux`` o fuente + espacio libre). IBO = SFD − Φ (≥ 0; con Φ > SFD el
+    transpondedor está sobreexcitado: UNSUPPORTED). OBO = (OBO/IBO)·IBO. PIRE de bajada =
+    PIRE_sat − OBO. Bajada: bloques desde el trayecto hasta el receptor de la estación (sin fuente:
+    la pone el transpondedor). (C/N0)_total = −10·log10(10^(−u/10) + 10^(−d/10)); sin
+    intermodulación ni interferencia."""
+    if not isinstance(transponder, Block) or transponder.kind != "transponder":
+        raise _fail(ControlStatus.INVALID, "se esperaba un Block de tipo transponder")
+    ctx = make_context()
+    p = transponder.params
+    sfd = _dec(p.get("sfd_dbw_m2"), f"{transponder.id}.sfd_dbw_m2")
+    uplink = tuple(uplink)
+    if "input_backoff_db" in p:
+        # Punto de trabajo dado por la IBO: la subida empieza en source_flux sin flujo y Φ = SFD − IBO.
+        ibo_given = _dec(p["input_backoff_db"], f"{transponder.id}.input_backoff_db")
+        if ibo_given < 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "IBO < 0 (sobreexcitado): no se modela")
+        if not uplink or not isinstance(uplink[0], Block) or uplink[0].kind != "source_flux" \
+                or "flux_dbw_m2" in uplink[0].params:
+            raise _fail(ControlStatus.INVALID, "con IBO dada, la subida empieza en source_flux sin flux_dbw_m2")
+        first = uplink[0]
+        uplink = (Block(first.id, "source_flux", first.label,
+                        {**first.params, "flux_dbw_m2": ctx.subtract(sfd, ibo_given)}),) + uplink[1:]
+    up = evaluate(uplink)
+    if up.cn0_dbhz is None or up.flux_dbw_m2 is None:
+        raise _fail(ControlStatus.INVALID, "la subida debe terminar en un receptor y dar la densidad de flujo")
+    eirp_sat = _dec(p.get("saturated_eirp_dbw"), f"{transponder.id}.saturated_eirp_dbw")
+    ratio = _dec(p.get("output_backoff_per_input_db"), f"{transponder.id}.output_backoff_per_input_db")
+    if ratio < 0:
+        raise _fail(ControlStatus.INVALID, f"{transponder.id}: OBO/IBO ≥ 0")
+    ibo = ctx.subtract(sfd, up.flux_dbw_m2)
+    if ibo < 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "flujo por encima de la saturación (IBO < 0): no se modela")
+    obo = ctx.multiply(ratio, ibo)
+    eirp_d = ctx.subtract(eirp_sat, obo)
+    down_blocks = (Block(transponder.id, "source_eirp", transponder.label, {"eirp_dbw": eirp_d}),) + tuple(downlink)
+    down = evaluate(down_blocks)
+    if down.cn0_dbhz is None:
+        raise _fail(ControlStatus.INVALID, "la bajada debe terminar en un receptor")
+    total = ctx.minus(to_db10(ctx.add(ctx.power(10, ctx.divide(ctx.minus(up.cn0_dbhz), 10)),
+                                      ctx.power(10, ctx.divide(ctx.minus(down.cn0_dbhz), 10)))))
+    return BentPipeResult(up, down, ibo, obo, eirp_d, total)
+
+
+def bent_pipe_svg(uplink: tuple, transponder: Block, downlink: tuple, result: BentPipeResult) -> str:
+    """Un solo dibujo: subida → transpondedor → bajada, con el id de cada bloque del modelo."""
+    blocks = tuple(uplink) + (transponder,) + tuple(downlink)
+    ids = [b.id for b in blocks]
+    if len(set(ids)) != len(ids):
+        raise _fail(ControlStatus.INVALID, "ids de bloque repetidos")
+    levels = {s.block_id: s.level_dbw for s in result.uplink.stages}
+    levels.update({s.block_id: s.level_dbw for s in result.downlink.stages})
+    footer = (f"(C/N0)u = {_fmt(result.uplink.cn0_dbhz)} · (C/N0)d = {_fmt(result.downlink.cn0_dbhz)} · "
+              f"total = {_fmt(result.total_cn0_dbhz)} dBHz")
+    return _draw(blocks, levels, footer)

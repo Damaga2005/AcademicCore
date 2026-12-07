@@ -172,6 +172,8 @@ receptor por T o NF) con T_sys por Friis, y diagramas solo de ruido. S3-P5 (T_sy
 primera etapa tiene g = 1 y en S3-P7 T_a = 0) y las mata una segunda transcripción en float de una cadena
 de tres etapas.
 
+`ae-link-diagram/3` añade el transpondedor transparente: un diagrama de subida que acaba en `transponder` (SFD, relación OBO/IBO, PIRE de saturación) y otro de bajada; IBO = SFD − Φ o dado, C/N0 total por suma de inversos. S4-P7 montado así da la opción aceptada (92,5 dBHz) y coincide con `link_problems.transponder_total_cn0_dbhz` a 1E-30; mismo ejercicio, no caso nuevo. Mutaciones 6/6: la del área efectiva isótropa λ²/4π no la ve S4-P7 (su subida usa IBO dado) y la mata una segunda transcripción con el IBO calculado desde el flujo.
+
 ## Lo que no prueba
 
 41 ejercicios de opción múltiple validan esas 41 combinaciones de datos a la resolución de las

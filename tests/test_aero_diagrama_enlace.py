@@ -217,3 +217,84 @@ def test_cn_invariante_al_punto_de_referencia():
 def test_cadena_fallo_cerrado(blocks):
     with pytest.raises(ControlError):
         evaluate(blocks)
+
+
+# ---------------- Transpondedor transparente (ae-link-diagram/3) ----------------
+
+from academic_core.domain.circuits.satcom.link_diagram import bent_pipe_svg, evaluate_bent_pipe  # noqa: E402
+
+S4_P7_UP = (Block("up", "source_flux", "Subida 6 GHz", {"frequency_ghz": 6}),
+            Block("sat_rx", "receiver", "Satélite G/T", {"gt_dbk": D("-11.6")}))
+S4_P7_TP = Block("tp", "transponder", "Transpondedor",
+                 {"sfd_dbw_m2": D("-67.5"), "saturated_eirp_dbw": D("26.6"), "input_backoff_db": 12,
+                  "output_backoff_per_input_db": D("0.5")})
+S4_P7_DOWN = (Block("fs_d", "free_space", "Bajada 4 GHz", {"distance_km": 40800, "frequency_ghz": 4}),
+              Block("es_rx", "receiver", "Estación G/T", {"gt_dbk": D("40.7")}))
+
+
+def test_s4_p7_transpondedor_como_diagrama():
+    r = evaluate_bent_pipe(S4_P7_UP, S4_P7_TP, S4_P7_DOWN)
+    _pick(r.total_cn0_dbhz, (92.5, 90.4, 96.2), 92.5)
+    svg = bent_pipe_svg(S4_P7_UP, S4_P7_TP, S4_P7_DOWN, r)
+    assert re.findall(r'data-block-id="([^"]+)"', svg) == ["up", "sat_rx", "tp", "fs_d", "es_rx"]
+    assert f"total = {r.total_cn0_dbhz.quantize(D('0.01'))}" in svg
+
+
+def test_transpondedor_coincide_con_link_problems():
+    r = evaluate_bent_pipe(S4_P7_UP, S4_P7_TP, S4_P7_DOWN)
+    ref = LP.transponder_total_cn0_dbhz(sfd_dbw_m2=D("-67.5"), saturated_eirp_dbw=D("26.6"), input_backoff_db=12,
+                                        output_backoff_per_input_db=D("0.5"), satellite_gt_dbk=D("-11.6"),
+                                        uplink_ghz=6, downlink_ghz=4, range_km=40800, earth_station_gt_dbk=D("40.7"))
+    assert abs(r.uplink.cn0_dbhz - ref.uplink_cn0_dbhz) < D("1E-30")
+    assert abs(r.downlink.cn0_dbhz - ref.downlink_cn0_dbhz) < D("1E-30")
+    assert abs(r.total_cn0_dbhz - ref.total_cn0_dbhz) < D("1E-30")
+
+
+def test_transpondedor_ibo_desde_el_flujo_y_segunda_transcripcion():
+    # Subida por PIRE + espacio libre: el motor deduce Φ e IBO. Segunda transcripción en float.
+    import math
+    up = (Block("es", "source_eirp", "ES", {"eirp_dbw": 70}),
+          Block("fs_u", "free_space", "FS", {"distance_km": 38000, "frequency_ghz": 14}),
+          Block("sat", "receiver", "Sat", {"gt_dbk": 2}))
+    tp = Block("tp", "transponder", "TP", {"sfd_dbw_m2": -80, "saturated_eirp_dbw": 50,
+                                          "output_backoff_per_input_db": D("0.8")})
+    down = (Block("fs_d", "free_space", "FS", {"distance_km": 38000, "frequency_ghz": 12}),
+            Block("es_rx", "receiver", "ES", {"gt_dbk": 30}))
+    r = evaluate_bent_pipe(up, tp, down)
+    flux = 70 - 10 * math.log10(4 * math.pi * 38e6 ** 2)
+    assert abs(float(r.uplink.flux_dbw_m2) - flux) < 1e-9
+    assert abs(float(r.input_backoff_db) - (-80 - flux)) < 1e-9
+    assert abs(float(r.downlink_eirp_dbw) - (50 - 0.8 * (-80 - flux))) < 1e-9
+    k = 10 * math.log10(1.380649e-23)
+    lam_u, lam_d = 299792458 / 14e9, 299792458 / 12e9
+    u = flux + 10 * math.log10(lam_u ** 2 / (4 * math.pi)) + 2 - k
+    d = float(r.downlink_eirp_dbw) - 20 * math.log10(4 * math.pi * 38e6 / lam_d) + 30 - k
+    assert abs(float(r.uplink.cn0_dbhz) - u) < 1e-9 and abs(float(r.downlink.cn0_dbhz) - d) < 1e-9
+    assert abs(float(r.total_cn0_dbhz) - (-10 * math.log10(10 ** (-u / 10) + 10 ** (-d / 10)))) < 1e-9
+
+
+@pytest.mark.parametrize("args", [
+    # sobreexcitado: flujo por encima del SFD
+    ((Block("f", "source_flux", "F", {"frequency_ghz": 6, "flux_dbw_m2": -60}), Block("s", "receiver", "S", {"gt_dbk": 0})),
+     Block("tp", "transponder", "T", {"sfd_dbw_m2": -70, "saturated_eirp_dbw": 30, "output_backoff_per_input_db": 1}),
+     (Block("d", "free_space", "D", {"distance_km": 36000, "frequency_ghz": 4}), Block("e", "receiver", "E", {"gt_dbk": 30}))),
+    # IBO dada pero la subida trae flujo
+    ((Block("f", "source_flux", "F", {"frequency_ghz": 6, "flux_dbw_m2": -80}), Block("s", "receiver", "S", {"gt_dbk": 0})),
+     Block("tp", "transponder", "T", {"sfd_dbw_m2": -70, "saturated_eirp_dbw": 30, "output_backoff_per_input_db": 1,
+                                      "input_backoff_db": 3}),
+     (Block("d", "free_space", "D", {"distance_km": 36000, "frequency_ghz": 4}), Block("e", "receiver", "E", {"gt_dbk": 30}))),
+    # receptor por G/T tras una antena receptora
+    ((Block("f", "source_flux", "F", {"frequency_ghz": 6, "flux_dbw_m2": -80}), Block("a", "rx_antenna", "A", {"gain_dbi": 30}),
+      Block("s", "receiver", "S", {"gt_dbk": 0})),
+     Block("tp", "transponder", "T", {"sfd_dbw_m2": -70, "saturated_eirp_dbw": 30, "output_backoff_per_input_db": 1}),
+     (Block("d", "free_space", "D", {"distance_km": 36000, "frequency_ghz": 4}), Block("e", "receiver", "E", {"gt_dbk": 30}))),
+])
+def test_transpondedor_fallo_cerrado(args):
+    with pytest.raises(ControlError):
+        evaluate_bent_pipe(*args)
+
+
+def test_transpondedor_fuera_de_bent_pipe():
+    with pytest.raises(ControlError):
+        evaluate((Block("es", "source_eirp", "ES", {"eirp_dbw": 50}), S4_P7_TP,
+                  Block("fs", "free_space", "FS", {"distance_km": 1000, "frequency_ghz": 1})))
