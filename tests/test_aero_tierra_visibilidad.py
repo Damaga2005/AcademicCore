@@ -684,3 +684,150 @@ def test_time_hms_and_eclipse_orbit_inputs():
         P.fraccion_eclipse(mu=TUD_MU, r="7000 km", altitude="600 km", body_radius="6378 km")
     with pytest.raises(ControlError):  # órbita dentro del cuerpo
         P.fraccion_eclipse(mu=TUD_MU, r="6000 km", body_radius="6378 km")
+
+
+# -- J2 numérico en el motor (Cowell + RK4, Richardson) ---------------------------------------
+
+def _scipy_j2(r0, v0, t_end):
+    from scipy.integrate import solve_ivp
+    mu, re, j2 = float(MU), float(A_WGS), float(J2_EARTH)
+
+    def f(_t, y):
+        x, yy, z = y[:3]
+        r = math.sqrt(x * x + yy * yy + z * z)
+        kk = 1.5 * j2 * mu * re ** 2 / r ** 5
+        zz = 5 * z * z / r ** 2
+        return [*y[3:], -mu * x / r ** 3 + kk * x * (zz - 1), -mu * yy / r ** 3 + kk * yy * (zz - 1),
+                -mu * z / r ** 3 + kk * z * (zz - 3)]
+
+    return solve_ivp(f, (0, t_end), [float(x) for x in r0] + [float(x) for x in v0],
+                     method="DOP853", rtol=1e-13, atol=1e-7, dense_output=True)
+
+
+@pytest.mark.parametrize("e, inc, a_km", [(0.001, 51.6, 7000), (0.1, 63.4, 8000), (0.0005, 98.0, 7078),
+                                          (0.02, 28.5, 6900)])
+def test_j2_numeric_against_scipy_full_j2(e, inc, a_km):
+    """El motor integra el mismo campo que scipy (DOP853, rtol 1E-13): < 1 m a 1 día, y la
+    estimación de Richardson del motor no queda por debajo del error real."""
+    from academic_core.domain.circuits.orbital import j2_numeric as JN
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    sv = SV.state_from_elements(MU, D(repr(e)), D(repr(math.radians(inc))), D("0.4"), D("1.1"), D("0.3"),
+                                a_m=D(a_km * 1000))
+    eph = JN.j2_numeric_ephemeris(sv.r_vec, sv.v_vec, D(86400), MU, A_WGS, J2_EARTH)
+    assert eph.verified
+    sol = _scipy_j2(sv.r_vec, sv.v_vec, 86400)
+    worst = 0.0
+    for t in (0, 1234.5, 21600, 50000.25, 86400):
+        d = math.dist([float(c) for c in eph.position(D(repr(t)))], sol.sol(t)[:3])
+        worst = max(worst, d)
+    assert worst < 1.0, worst
+    assert float(eph.error_estimate_m) >= 0.5 * worst  # estimación del orden del error real
+
+
+def test_j2_numeric_equatorial_circular_exact_solution():
+    """Órbita circular ecuatorial con J2: solución exacta r constante y ω² = μ/r³·(1 + 3/2·J2·(R/r)²)
+    (la fuerza es central en el ecuador)."""
+    from academic_core.domain.circuits.orbital import j2_numeric as JN
+    mu, re, j2, r = float(MU), float(A_WGS), float(J2_EARTH), 7200000.0
+    w = math.sqrt(mu / r ** 3 * (1 + 1.5 * j2 * (re / r) ** 2))
+    v = (D(0), D(repr(w * r)), D(0))
+    st = JN.propagate_j2_numeric((D(repr(r)), D(0), D(0)), v, D(43200), MU, A_WGS, J2_EARTH)
+    assert st.verified
+    ang = w * 43200
+    assert math.dist([float(c) for c in st.r_vec], [r * math.cos(ang), r * math.sin(ang), 0.0]) < 0.5
+    # con la velocidad kepleriana (sin J2) la órbita se aparta: el término J2 está en la ecuación
+    st2 = JN.propagate_j2_numeric((D(repr(r)), D(0), D(0)), (D(0), D(repr(math.sqrt(mu / r))), D(0)), D(43200),
+                                  MU, A_WGS, J2_EARTH)
+    assert math.dist([float(c) for c in st2.r_vec], [r * math.cos(ang), r * math.sin(ang), 0.0]) > 1e4
+
+
+def test_j2_numeric_with_zero_j2_matches_kepler():
+    from academic_core.domain.circuits.orbital import j2_numeric as JN
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    sv = SV.state_from_elements(MU, D("0.05"), D("1.0"), D("0.2"), D("0.7"), D("0.1"), a_m=D("7500000"))
+    st = JN.propagate_j2_numeric(sv.r_vec, sv.v_vec, D(20000), MU, A_WGS, D(0), step_s=D(10))
+    kep = SV.propagate_state(sv.r_vec, sv.v_vec, D(20000), MU)
+    assert st.verified
+    assert math.dist([float(c) for c in st.r_vec], [float(c) for c in kep.r_vec]) < 0.05
+
+
+def test_visibility_windows_numeric_j2_against_scipy():
+    """Con el modelo numérico los cruces coinciden con scipy (J2 completo) a < 0,05 s, frente a los
+    < 10 s del modelo secular en el mismo caso."""
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    jd0 = OS.julian_date(2026, 12, 7, 0)
+    sv = SV.state_from_elements(MU, D("0.001"), D(repr(math.radians(60))), D("0.3"), D("1.0"), D("0.5"),
+                                a_m=D("7000000"))
+    site = G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS)
+    vis = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(43200), D(60), rad(10), MU,
+                               body_radius_m=A_WGS, j2=J2_EARTH, j2_model="numeric")
+    assert vis.verified
+    sol = _scipy_j2(sv.r_vec, sv.v_vec, 43200)
+    th0 = math.radians(float(OS.gmst_deg(jd0)))
+    w_e = math.radians(360.98564736629) / 86400
+
+    def elev(t):
+        x, y, z = sol.sol(t)[:3]
+        th = th0 + w_e * t
+        r_e = [math.cos(th) * x + math.sin(th) * y, -math.sin(th) * x + math.cos(th) * y, z]
+        return enu_oracle(r_e, math.radians(45), math.radians(20), 0.0)[2] - 10.0
+
+    from scipy.optimize import brentq
+    events, t = [], 0.0
+    while t < 43200:
+        if (elev(t) >= 0) != (elev(t + 10) >= 0):
+            events.append(brentq(elev, t, t + 10, xtol=1e-6))
+        t += 10
+    eng = [float(x) for p in vis.passes for x in (p.rise_s, p.set_s) if x is not None]
+    assert len(eng) == len(events) > 0
+    assert max(abs(a - b) for a, b in zip(eng, events)) < 0.05
+
+
+def test_j2_numeric_fail_closed_and_entry():
+    from academic_core.domain.circuits.orbital import j2_numeric as JN
+    r, v = (D(7000000), D(0), D(0)), (D(0), D("3773.6"), D("6535.9"))
+    loose = JN.propagate_j2_numeric(r, v, D(86400), MU, A_WGS, J2_EARTH, step_s=D(120), tol_m=D(1))
+    assert not loose.verified  # paso grosero: Richardson supera la tolerancia
+    with pytest.raises(ControlError) as ei:
+        P.propagar_estado_j2(mu="3.986004418E14 m^3/s^2", r=["7000 km", "0 km", "0 km"],
+                             v=["0 km/s", "3.7736 km/s", "6.5359 km/s"], time="1 day",
+                             body_radius="6378.137 km", j2="0.00108263", step="120 s")
+    assert ei.value.status is ControlStatus.INCONSISTENT
+    ok = P.propagar_estado_j2(mu="3.986004418E14 m^3/s^2", r=["7000 km", "0 km", "0 km"],
+                              v=["0 km/s", "3.7736 km/s", "6.5359 km/s"], time="6 h",
+                              body_radius="6378.137 km", j2="0.00108263")
+    sec = P.propagar_estado_j2(mu="3.986004418E14 m^3/s^2", r=["7000 km", "0 km", "0 km"],
+                               v=["0 km/s", "3.7736 km/s", "6.5359 km/s"], time="6 h",
+                               body_radius="6378.137 km", j2="0.00108263", model="secular")
+    gap = math.dist([float(c) for c in ok.r_vec], [float(c) for c in sec.r_vec])
+    assert 10 < gap < 25e3  # el secular se aparta por el periodo corto, como mide TV-15
+    for bad in (dict(model="brouwer"),):
+        with pytest.raises(ControlError):
+            P.propagar_estado_j2(mu="3.986004418E14 m^3/s^2", r=["7000 km", "0 km", "0 km"],
+                                 v=["0 km/s", "3.7736 km/s", "6.5359 km/s"], time="6 h",
+                                 body_radius="6378.137 km", j2="0.00108263", **bad)
+    with pytest.raises(ControlError):
+        JN.propagate_j2_numeric((D(6000000), D(0), D(0)), v, D(100), MU, A_WGS, J2_EARTH)
+    with pytest.raises(ControlError):
+        JN.propagate_j2_numeric(r, v, D(100), MU, A_WGS, D(-1))
+    with pytest.raises(ControlError):
+        G.visibility_windows(r, v, D("2461000.5"), G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS),
+                             D(600), D(60), rad(10), MU, body_radius_m=A_WGS, j2=J2_EARTH, j2_model="x")
+
+
+def test_visibility_numeric_j2_unverified_ephemeris_fails_closed(monkeypatch):
+    from academic_core.domain.circuits.orbital import j2_numeric as JN
+    from academic_core.domain.circuits.orbital.transfers import Check
+    real = JN.j2_numeric_ephemeris
+
+    def bad(*a, **k):
+        e = real(*a, **k)
+        return JN.J2NumericEphemeris(e.times, e.states, e.step_s, e.error_estimate_m,
+                                     (Check("forzado", False, D(1), D(0)),), e.mu, e.body_radius_m, e.j2)
+
+    monkeypatch.setattr(JN, "j2_numeric_ephemeris", bad)
+    with pytest.raises(ControlError) as ei:
+        G.visibility_windows((D(7000000), D(0), D(0)), (D(0), D("3773.6"), D("6535.9")), D("2461000.5"),
+                             G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS), D(600), D(60), rad(10), MU,
+                             body_radius_m=A_WGS, j2=J2_EARTH, j2_model="numeric")
+    assert ei.value.status is ControlStatus.INCONSISTENT

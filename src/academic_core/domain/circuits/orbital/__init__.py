@@ -209,6 +209,13 @@ from academic_core.domain.circuits.orbital.astrometry import (  # noqa: E402
     refraction_from_apparent,
     refraction_from_true,
 )
+from academic_core.domain.circuits.orbital.j2_numeric import (
+    J2_NUMERIC_VERSION,
+    J2NumericEphemeris,
+    J2NumericState,
+    j2_numeric_ephemeris,
+    propagate_j2_numeric,
+)
 from academic_core.domain.circuits.orbital.ground import (  # noqa: E402
     GROUND_VERSION,
     Coverage,
@@ -294,6 +301,8 @@ __all__ = [
     "Visibility", "visibility_windows", "Coverage", "coverage", "eclipse_state", "EclipseFraction",
     "eclipse_fraction", "ConicalShadow", "conical_shadow", "SUN_RADIUS_M",
     "J2SecularState", "propagate_j2_secular",
+    "J2_NUMERIC_VERSION", "J2NumericEphemeris", "J2NumericState", "j2_numeric_ephemeris",
+    "propagate_j2_numeric",
     "ASTROMETRY_VERSION", "Nutation", "Precession", "Refraction", "mean_obliquity", "nutation",
     "precess_equatorial", "refraction_from_apparent", "refraction_from_true",
     "UPPER_ATMOSPHERE_VERSION", "UpperAtmosphere", "upper_atmosphere",

@@ -518,8 +518,10 @@ def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site
                        step_s: Decimal, min_elevation_rad: Decimal, mu_m3_s2: Decimal, *,
                        body_radius_m: Decimal | None = None, j2: Decimal | None = None,
                        j2_initial: str = "osculating", apparent: bool = False,
-                       delta_t_s: Decimal | None = None, refraction: tuple | None = None) -> Visibility:
-    """Pasos sobre la estación; con ``body_radius_m`` y ``j2`` propaga con J2 secular."""
+                       delta_t_s: Decimal | None = None, refraction: tuple | None = None,
+                       j2_model: str = "secular") -> Visibility:
+    """Pasos sobre la estación; con ``body_radius_m`` y ``j2`` propaga con J2: ``j2_model="secular"``
+    (derivas medias de primer orden) o ``"numeric"`` (campo J2 completo integrado, j2_numeric)."""
     ctx = make_context()
     r0, v0 = _vec(r0_eci, "r0"), _vec(v0_eci, "v0")
     jd0, dur, step = _dec(jd0_ut, "fecha juliana UT"), _pos(duration_s, "duración"), _pos(step_s, "paso")
@@ -528,8 +530,18 @@ def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site
         raise ControlError(ControlStatus.INVALID, "demasiadas muestras (duración/paso > 100 000)")
     if (body_radius_m is None) != (j2 is None):
         raise ControlError(ControlStatus.INVALID, "para J2 dé el radio del cuerpo y J2 (los dos)")
+    if j2_model not in ("secular", "numeric"):
+        raise ControlError(ControlStatus.INVALID, "j2_model: 'secular' o 'numeric'")
+    eph = None
+    if j2 is not None and j2_model == "numeric":
+        from academic_core.domain.circuits.orbital.j2_numeric import j2_numeric_ephemeris
+        eph = j2_numeric_ephemeris(r0, v0, dur, mu, body_radius_m, j2)
+        if not eph.verified:
+            raise ControlError(ControlStatus.INCONSISTENT, "propagación J2 numérica sin verificar")
 
     def position(t):
+        if eph is not None:
+            return eph.position(t)
         if j2 is None:
             return propagate_state(r0, v0, t, mu).r_vec
         st = propagate_j2_secular(r0, v0, t, mu, body_radius_m, j2, initial=j2_initial)

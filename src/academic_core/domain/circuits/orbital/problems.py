@@ -1166,14 +1166,34 @@ def fraccion_eclipse(*, body_radius: str, mu: str, beta: str = "0 deg",
     return res
 
 
+def propagar_estado_j2(*, mu: str, r: list, v: list, time: str, body_radius: str, j2: str,
+                       model: str = "numeric", step: str = "20 s"):
+    """Estado tras ``time`` con J2: ``model="numeric"`` (campo completo, RK4 + Richardson) o
+    ``"secular"`` (derivas medias de primer orden; solo devuelve la posición)."""
+    from academic_core.domain.circuits.orbital import j2_numeric as JN
+    args = (_vector(r, "length", "r"), _vector(v, "speed", "v"), S.parse_positive(time, "time", label="tiempo"),
+            S.parse_positive(mu, "mu", label="mu"), S.parse_positive(body_radius, "length", label="radio"),
+            _number(j2, "J2"))
+    if model == "numeric":
+        res = JN.propagate_j2_numeric(*args, step_s=S.parse_positive(step, "time", label="paso"))
+    elif model == "secular":
+        res = GR.propagate_j2_secular(*args)
+    else:
+        raise ControlError(ControlStatus.INVALID, "model: 'numeric' o 'secular'")
+    require_verified(res.checks, "propagación con J2")
+    return res
+
+
 def ventanas_visibilidad(*, mu: str, r: list, v: list, jd_ut: str, latitude: str, longitude: str,
                          height: str, equatorial_radius: str, duration: str, step: str,
-                         min_elevation: str, flattening: str = "0", j2: str | None = None) -> GR.Visibility:
-    """Ventanas de visibilidad; con ``j2`` propaga con J2 secular (radio = radio ecuatorial)."""
+                         min_elevation: str, flattening: str = "0", j2: str | None = None,
+                         j2_model: str = "secular") -> GR.Visibility:
+    """Ventanas de visibilidad; con ``j2`` propaga con J2 (radio = radio ecuatorial):
+    ``j2_model="secular"`` o ``"numeric"`` (campo J2 completo integrado)."""
     site = _site(latitude, longitude, height, equatorial_radius, flattening)
     extra = {} if j2 is None else dict(
         body_radius_m=S.parse_positive(equatorial_radius, "length", label="radio ecuatorial"),
-        j2=_number(j2, "J2"))
+        j2=_number(j2, "J2"), j2_model=j2_model)
     res = GR.visibility_windows(_vector(r, "length", "r"), _vector(v, "speed", "v"),
                                 _number(jd_ut, "fecha juliana UT"), site,
                                 S.parse_positive(duration, "time", label="duración"),
