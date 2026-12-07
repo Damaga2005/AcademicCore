@@ -2,8 +2,8 @@
 
 Entradas: las doce lluvias totales mensuales medias MT_ii (mm) y las doce temperaturas medias
 mensuales en superficie T_ii (en K o en °C), que el Anexo 1 (pasos 2 y 3) toma de datos locales
-fiables a largo plazo o, en su defecto, de los mapas de P.837-7 y P.1510. **Los mapas no están
-implementados**: el motor no lee lat/lon.
+fiables a largo plazo o, en su defecto, de los mapas de P.837-7 y P.1510. Con los mapas (descargados
+y verificados por ``infrastructure.itu_maps``) ``rain_rate_at_location`` hace el método desde lat/lon.
 
 Pasos 4-8: t_ii (°C); r_ii = 0,5874·e^(0,0883·t_ii) si t_ii ≥ 0 y 0,5874 si no (ec. 1);
 P0_ii = 100·MT_ii/(24·N_ii·r_ii) (ec. 2), con P0_ii ≤ 70 % y entonces r_ii = 100·MT_ii/(70·24·N_ii)
@@ -163,3 +163,42 @@ def _f_and_slope(params: MonthlyRainParameters, u: Decimal, p: Decimal) -> tuple
         phi = ctx.divide(ctx.exp(ctx.minus(ctx.divide(ctx.multiply(x, x), 2))), root2pi)
         slope = ctx.subtract(slope, ctx.divide(ctx.multiply(w, phi), _D("1.26")))
     return ctx.subtract(ctx.divide(total, _YEAR_DAYS), p), ctx.divide(slope, _YEAR_DAYS)
+
+
+# --- Mapas del Anexo 1 (el texto llega de ``infrastructure.itu_maps``) -----------------------
+
+def p837_mt_grid(text: str, month: int):
+    """Mapa MT_ii: latitud −90,125…90,125 y longitud −180,125…180,125 con paso 0,25° (722 × 1442)."""
+    from academic_core.domain.circuits.satcom.itu_grid import ItuGrid
+    return ItuGrid(text=text, lat_first=_D("-90.125"), lat_step=_D("0.25"), lon_first=_D("-180.125"),
+                   lon_step=_D("0.25"), rows=722, columns=1442, name=f"P.837 MT mes {month}")
+
+
+def p837_r001_grid(text: str):
+    """Mapa R0,01 precalculado: latitud −90…90 y longitud −180…180 con paso 0,125° (1441 × 2881)."""
+    from academic_core.domain.circuits.satcom.itu_grid import ItuGrid
+    return ItuGrid(text=text, lat_first=-90, lat_step=_D("0.125"), lon_first=-180, lon_step=_D("0.125"),
+                   rows=1441, columns=2881, name="P.837 R0,01")
+
+
+def monthly_total_rainfall_mm(*, mt_grids: tuple, latitude_deg: object, longitude_deg: object) -> tuple:
+    """Paso 3: MT_ii en (lat, lon) por bilineal en los doce mapas."""
+    if not isinstance(mt_grids, tuple) or len(mt_grids) != 12:
+        raise _fail(ControlStatus.INVALID, "P.837: doce mapas MT_ii")
+    return tuple(g.interpolate(latitude_deg, longitude_deg) for g in mt_grids)
+
+
+def rain_rate_r001_map_mm_h(*, r001_grid, latitude_deg: object, longitude_deg: object) -> Decimal:
+    """Nota 1: R0,01 del mapa precalculado (bilineal). La Recomendación lo da como aproximación del
+    método completo (|Δ| < 0,3 mm/h en > 99,9 % de la superficie)."""
+    return r001_grid.interpolate(latitude_deg, longitude_deg)
+
+
+def rain_rate_at_location(*, probability_percent: object, latitude_deg: object, longitude_deg: object,
+                          mt_grids: tuple, temperature_monthly_grids: tuple) -> RainRate:
+    """Anexo 1 completo desde (lat, lon): MT_ii de los mapas de P.837-7 y T_ii (K) de los de P.1510-1."""
+    mt = monthly_total_rainfall_mm(mt_grids=mt_grids, latitude_deg=latitude_deg, longitude_deg=longitude_deg)
+    if not isinstance(temperature_monthly_grids, tuple) or len(temperature_monthly_grids) != 12:
+        raise _fail(ControlStatus.INVALID, "P.1510: doce mapas mensuales de temperatura")
+    tk = tuple(g.interpolate(latitude_deg, longitude_deg) for g in temperature_monthly_grids)
+    return rain_rate_exceeded(probability_percent=probability_percent, monthly_total_mm=mt, monthly_temperature_k=tk)

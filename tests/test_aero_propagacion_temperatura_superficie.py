@@ -88,6 +88,8 @@ def test_rejilla_paso_negativo_y_longitud_desplazada():
     assert g.interpolate(1, -180) == 60 and g.interpolate(-1, 180) == 20
     h = _toy([[1, 2, 3], [4, 5, 6], [7, 8, 9]], lon_first=0, lon_step=180)   # 0…360
     assert h.interpolate(0, -90) == h.interpolate(0, 270)
+    g = _toy([[0, 10, 20], [30, 40, 50], [60, 70, 80]])                      # −180…180
+    assert g.interpolate(0, 270) == g.interpolate(0, -90) == 35
 
 
 @pytest.mark.parametrize("bad", [
