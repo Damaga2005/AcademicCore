@@ -828,7 +828,7 @@ def site_diversity_gain(*, separation_km: object, single_site_attenuation_db: ob
     a = ctx.subtract(ctx.multiply(_D("0.78"), a_db),
                      ctx.multiply(_D("1.94"), ctx.subtract(1, ctx.exp(ctx.multiply(_D("-0.11"), a_db)))))
     b = ctx.multiply(_D("0.59"), ctx.subtract(1, ctx.exp(ctx.multiply(_D("-0.1"), a_db))))
-    gd = ctx.multiply(a, ctx.subtract(1, ctx.exp(-ctx.multiply(b, d))))
+    gd = ctx.multiply(a, ctx.subtract(1, ctx.exp(ctx.minus(ctx.multiply(b, d)))))
     gf = ctx.exp(ctx.multiply(_D("-0.025"), f))
     gt = ctx.add(1, ctx.multiply(_D("0.006"), th))
     gp = ctx.add(1, ctx.multiply(_D("0.002"), psi))

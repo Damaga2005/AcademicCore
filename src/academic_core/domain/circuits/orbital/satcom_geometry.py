@@ -195,7 +195,7 @@ def geostationary_look_angles(*, station_latitude_deg: object, station_longitude
     # Acimut: ángulo en la estación del triángulo esférico con el polo norte.
     # sin A = sin Δλ / sin γ ; cos A = (−sin φ cos γ) / (cos φ sin γ) (lado del subsatélite en el ecuador).
     sa = ctx.divide(decimal_sin(_rad(dl)), sg)
-    ca = ctx.divide(-ctx.multiply(decimal_sin(_rad(phi)), cg), ctx.multiply(decimal_cos(_rad(phi)), sg))
+    ca = ctx.divide(ctx.minus(ctx.multiply(decimal_sin(_rad(phi)), cg)), ctx.multiply(decimal_cos(_rad(phi)), sg))
     az = _deg(decimal_acos(max(min(ca, _D(1)), _D(-1))))
     if sa < 0:
         az = ctx.subtract(360, az)

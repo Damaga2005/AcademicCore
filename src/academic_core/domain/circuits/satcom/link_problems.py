@@ -466,8 +466,8 @@ def cascade_third_order_intercept(*, first_gain_db: object, first_oip3_dbm: obje
     ctx = make_context()
     a = ctx.divide(1, from_db10(ctx.subtract(o1, g1)))
     b = ctx.divide(from_db10(g1), from_db10(i2))
-    coh = -to_db10(ctx.add(a, b))
-    nco = -to_db10(ctx.sqrt(ctx.add(ctx.multiply(a, a), ctx.multiply(b, b))))
+    coh = ctx.minus(to_db10(ctx.add(a, b)))
+    nco = ctx.minus(to_db10(ctx.sqrt(ctx.add(ctx.multiply(a, a), ctx.multiply(b, b)))))
     gt = ctx.add(g1, g2)
     return CascadeIntercept(coh, nco, ctx.add(coh, gt), ctx.add(nco, gt))
 

@@ -59,6 +59,7 @@
 | P.618-14 «Freq Scaling», tabla 2 a2 para un riesgo P | 400 | 400 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «A_scint_Deep» (§2.4.2: θ mrad, ν, Kw, A(p); θ aparente, pL y C0 de la hoja como datos) | 54 × 4 | 216 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «SD-Gain» (§2.2.4.2: a, b, Gd, Gf, Gθ, Gψ, G; A de un emplazamiento como dato de entrada de la hoja) | 21 × 7 | 147 | 0 | 0 | 0 | 1E-12 relativo (medido 3,2E-15) |
+| P.618-14 «SD-JP» (§2.2.4.1: ρA, ρR, R1, R2, σlnA, mlnA, Pr, Pa, P(A1 ≥ a1, A2 ≥ a2); P0, d y CDF de cada emplazamiento de la hoja como datos) | 12 × 11 | 132 | 0 | 0 | 0 | 1E-10 relativo (medido ≤ 1,7E-14) |
 | P.618-14 «A_Scint_Shallow» (§2.4.3) — **PARCIAL, no cuenta como resuelto**: A2 y θ2 transcritos | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -94,8 +95,17 @@ test en float que la mata).
 Diversidad de emplazamiento (`site_diversity_gain`, §2.2.4.2): 7/7 mutaciones detectadas (0,78, −0,11, 0,59,
 −0,025, 0,006, 0,002 y el signo de A − G). La hoja evalúa d = 20 km aunque el texto dice «menos de 20 km»: el
 motor acepta 0 < d ≤ 20. El intervalo de frecuencias del método no se ha contrastado con el texto de la
-Recomendación (no se restringe f). La probabilidad conjunta (§2.2.4.1, hoja «SD-JP») **no** está
-implementada.
+Recomendación (no se restringe f).
+Probabilidad conjunta de corte (`satcom/site_diversity.py`, §2.2.4.1): resuelta por el motor en las 12 filas
+de «SD-JP». El ajuste log-normal usa solo los pares de la CDF con Pᵢ ∈ {0,01 … 10} % y Pᵢ < P_k: ese
+conjunto reproduce la hoja (con todos los Pᵢ < P_k, hasta 0,001 %, mlnA sale 0,150 en vez de 0,165) y
+coincide con la biblioteca `itur` (leída, no ejecutada); el texto de P.618 **no** se ha contrastado. Integral
+bivariante por la fórmula de Plackett con Gauss–Legendre adaptativo a 50 cifras; contrastada con scipy
+(≤ 1E-9) y con la fórmula de Sheppard (h = k = 0, ≤ 1E-24). Mutaciones 8/8. Al escribirla apareció un
+defecto: el menos unario (`-x`) de `Decimal` redondea al contexto por defecto (28 cifras), no al de 50; se
+corrigió con `ctx.minus` en el código nuevo de hoy (diversidad, IP3 en cascada, acimut GEO). Quedan usos
+anteriores en `propagation.py` (pierden precisión a 28 cifras, muy por debajo de las tolerancias validadas);
+no se han tocado.
 
 ## Lo que no se ha validado
 

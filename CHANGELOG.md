@@ -88,6 +88,14 @@
   P1 y P3 excluidas. Ángulos GEO contra `orbital.ground.look_angles` (≤ 1E-20°). Mutaciones 10/10. Semana 2
   (subsistemas) fuera del catálogo. Total NPTEL: 52 en alcance, 41 coinciden, 0 discrepan, 1 no soportada,
   10 excluidas. `tests/test_aero_geometria_nptel.py`.
+- Probabilidad conjunta de corte con diversidad (P.618-14 §2.2.4.1), motor nuevo `satcom/site_diversity.py`
+  (`ae-site-diversity/1`): 12/12 filas de «SD-JP» × 11 magnitudes a ≤ 1,7E-14 (tolerancia 1E-10). Integral
+  normal bivariante a 50 cifras (Plackett + Gauss–Legendre adaptativo) contra scipy y Sheppard. Conjunto de Pᵢ
+  del ajuste confirmado con la hoja e `itur`, no con el texto de P.618. Mutaciones 8/8.
+  `tests/test_aero_propagacion_diversidad_conjunta.py`.
+- Defecto corregido: el menos unario de `Decimal` redondea a 28 cifras; sustituido por `ctx.minus` en el
+  código añadido hoy (`site_diversity_gain`, `cascade_third_order_intercept`, acimut GEO). Usos previos en
+  `propagation.py` sin tocar (pérdida a 28 cifras, por debajo de las tolerancias).
 - Suite aero: la ejecución sin `QT_QPA_PLATFORM=offscreen` aborta el proceso al crear la `QApplication` (fixture
   `qapp` de pytest-qt, sin pantalla); no es un fallo de test. Se repite con `offscreen`.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
