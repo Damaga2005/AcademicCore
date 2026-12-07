@@ -407,8 +407,9 @@ def oracle_piecewise(stages, payload, cd, area, pitch, kick, omega, from_stage, 
         if mode == "vertical":
             ux, uy = x / r, y / r
         elif mode == "guided":
-            ts, p0, p1 = law
-            phi = math.atan(math.tan(p0) + (math.tan(p1) - math.tan(p0)) * (tt - ts) / (tb - ts))
+            ts, p0, p1 = law[:3]
+            t_end = law[3] if len(law) > 3 else tb
+            phi = math.atan(math.tan(p0) + (math.tan(p1) - math.tan(p0)) * (tt - ts) / (t_end - ts))
             ux = math.sin(phi) * x / r - math.cos(phi) * y / r
             uy = math.sin(phi) * y / r + math.cos(phi) * x / r
         else:
@@ -439,7 +440,8 @@ def oracle_piecewise(stages, payload, cd, area, pitch, kick, omega, from_stage, 
         else:
             cuts = [t0_int] + [lw[0] for lw in laws if t0_int < lw[0] < t_end] + [t_end]
             for a, b in zip(cuts, cuts[1:]):
-                law = max((lw for lw in laws if lw[0] <= a + 1e-9), key=lambda lw: lw[0])
+                # antes del inicio de la primera ley (etapa real adelantada) se extrapola esa ley
+                law = max((lw for lw in laws if lw[0] <= a + 1e-9), key=lambda lw: lw[0], default=laws[0])
                 s = scipy_integrate.solve_ivp(f, (a, b), s, args=(thrust, mdot, m, t0, "guided", law),
                                               **opts).y[:, -1]
         m = m - prop - dry
@@ -459,7 +461,7 @@ def test_closed_loop_reguidance_against_thrust_error_and_scipy():
     assert res.open_loop_altitude_error_m.copy_abs() > 10 * res.altitude_error_m.copy_abs()
     assert res.open_loop_gamma_error_rad.copy_abs() > 5 * res.gamma_error_rad.copy_abs()
     true_stages = tuple((th * 0.97, isp * 0.97, p, d) for th, isp, p, d in STAGES)
-    laws = [(float(t), float(a), float(b)) for t, a, b in res.updates]
+    laws = [tuple(float(c) for c in law) for law in res.updates]
     x, y, vx, vy = oracle_piecewise(true_stages, PAYLOAD, 0.3, 10.0, 10.0, 2.0, OMEGA, 2, laws)
     assert math.hypot(x, y) - RE - 300000 == pytest.approx(float(res.altitude_error_m), abs=20.0)
     assert math.atan2(x * vx + y * vy, x * vy - y * vx) == pytest.approx(float(res.gamma_error_rad), abs=2e-5)
@@ -473,3 +475,47 @@ def test_closed_loop_invalid_update_times():
             A.closed_loop_linear_tangent(st, D(repr(PAYLOAD)), D("0.3"), D(10), D(10), D(repr(math.radians(2.0))),
                                          D(repr(MU)), D(repr(RE)), from_stage=2, target_altitude_m=D(300000),
                                          thrust_factor=D("0.97"), update_times_s=times)
+
+
+def _cl(**kw):
+    st = tuple(A.AscentStage(*(D(repr(v)) for v in sg)) for sg in STAGES)
+    return A.closed_loop_linear_tangent(st, D(repr(PAYLOAD)), D("0.3"), D(10), D(10), D(repr(math.radians(2.0))),
+                                        D(repr(MU)), D(repr(RE)), from_stage=2, target_altitude_m=D(300000),
+                                        rotation_rate_rad_s=D(repr(OMEGA)), **kw)
+
+
+def test_closed_loop_isp_error_needs_thrust_estimation():
+    """Isp real un 3 % menor (mismo empuje: más gasto, apagado ~6 s antes). Con el modelo nominal el guía
+    no sabe que el apagado se adelanta y el lazo cerrado no llega (sin verificar: falla cerrado). Con dos
+    lecturas de acelerómetro (1/a lineal en t ⇒ v_e y T con la masa nominal) sí llega; scipy, con las
+    leyes que eligió el motor y el vehículo real, reproduce el apagado."""
+    blind = _cl(isp_factor=D("0.97"), update_period_s=D(40))
+    assert not blind.verified
+    res = _cl(isp_factor=D("0.97"), update_period_s=D(40), estimate_thrust=True)
+    assert res.verified
+    assert res.altitude_error_m.copy_abs() < 50 and res.gamma_error_rad.copy_abs() < 1e-4
+    assert res.open_loop_altitude_error_m.copy_abs() > 5000
+    # la ley de cada re-guiado se normaliza al apagado estimado, que es el real (~6 s antes del nominal)
+    true_stages = tuple((th, isp * 0.97, p, d) for th, isp, p, d in STAGES)
+    tb_true = sum(p / (th / (isp * 9.80665)) for th, isp, p, _ in true_stages)
+    assert float(res.updates[-1][3]) == pytest.approx(tb_true, abs=1e-6)
+    laws = [tuple(float(c) for c in law) for law in res.updates]
+    x, y, vx, vy = oracle_piecewise(true_stages, PAYLOAD, 0.3, 10.0, 10.0, 2.0, OMEGA, 2, laws)
+    assert math.hypot(x, y) - RE - 300000 == pytest.approx(float(res.altitude_error_m), abs=20.0)
+    assert math.atan2(x * vx + y * vy, x * vy - y * vx) == pytest.approx(float(res.gamma_error_rad), abs=2e-5)
+
+
+@pytest.mark.parametrize("kw", [dict(cd_factor=D("1.5")), dict(thrust_factor=D("1.04"))], ids=["cd1.5", "thr1.04"])
+def test_closed_loop_periodic_reguidance_other_disturbances(kw):
+    res = _cl(update_period_s=D(40), **kw)
+    assert res.verified
+    assert res.open_loop_altitude_error_m.copy_abs() > 10 * res.altitude_error_m.copy_abs()
+    assert len(res.updates) - 1 == 4  # 40 s entre re-guiados, congelado 20 s antes del apagado nominal
+
+
+def test_closed_loop_new_options_validation():
+    for kw in (dict(update_times_s=(D(200),), update_period_s=D(40)), dict(),
+               dict(update_period_s=D(40), cd_factor=D(-1)), dict(update_period_s=D(40), payload_delta_kg=D(-4000)),
+               dict(update_period_s=D(400))):
+        with pytest.raises(ControlError):
+            _cl(**kw)

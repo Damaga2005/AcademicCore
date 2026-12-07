@@ -502,19 +502,71 @@ def _newton2(fun, x0: list, max_iterations: int, tol: tuple) -> tuple:
     raise ControlError(ControlStatus.MAX_ITERATIONS, f"re-guiado: no converge en {max_iterations} iteraciones")
 
 
+def _sensed_acceleration(p: dict, t: Decimal) -> tuple:
+    """Lectura de un acelerómetro ideal: (T/m en t, tramo propulsado que contiene t)."""
+    ctx = make_context()
+    for sg in p["segments"]:
+        if sg["t0"] <= t < sg["t1"]:
+            m = ctx.subtract(sg["m0"], ctx.multiply(sg["mdot"], ctx.subtract(t, sg["t0"])))
+            return ctx.divide(sg["thrust"], m), sg
+    raise ControlError(ControlStatus.INVALID, "acelerómetro: instante fuera del vuelo propulsado")
+
+
+def _estimate_stage(p_true: dict, t_here: Decimal, sample_dt: Decimal, stages) -> dict | None:
+    """Estima empuje y gasto de la etapa en curso con dos lecturas de acelerómetro y la masa nominal:
+    1/a = m₀/T − (t − t₀)/v_e ⇒ v_e por la pendiente y T con m₀ nominal; t₁ = t₀ + m_prop·v_e/T.
+    Devuelve None si las dos lecturas no caen en la misma etapa guiada."""
+    ctx = make_context()
+    t_a = ctx.subtract(t_here, sample_dt)
+    a2, sg2 = _sensed_acceleration(p_true, ctx.subtract(t_here, Decimal("1E-9")))
+    if "stage" not in sg2 or t_a < sg2["t0"]:
+        return None
+    a1, sg1 = _sensed_acceleration(p_true, t_a)
+    if sg1 is not sg2:
+        return None
+    inv_slope = ctx.subtract(ctx.divide(Decimal(1), a1), ctx.divide(Decimal(1), a2))
+    if inv_slope <= 0:
+        raise ControlError(ControlStatus.INCONSISTENT, "acelerómetro: la aceleración no crece en la etapa")
+    ve = ctx.divide(sample_dt, inv_slope)
+    return {"stage": sg2["stage"], "t0": sg2["t0"], "ve": ve, "a": a2, "t": t_here,
+            "prop": stages[sg2["stage"] - 1].propellant_kg}
+
+
+def _apply_estimate(p: dict, est: dict) -> Decimal:
+    """Sustituye en el modelo nominal la etapa estimada (empuje, gasto, inicio y fin) y desplaza las
+    siguientes; devuelve el apagado estimado."""
+    ctx = make_context()
+    shift = None
+    for sg in p["segments"]:
+        if sg.get("stage") == est["stage"]:
+            m0 = sg["m0"]
+            thrust = ctx.divide(m0, ctx.add(ctx.divide(Decimal(1), est["a"]),
+                                            ctx.divide(ctx.subtract(est["t"], est["t0"]), est["ve"])))
+            mdot = ctx.divide(thrust, est["ve"])
+            t1 = ctx.add(est["t0"], ctx.divide(est["prop"], mdot))
+            shift = ctx.subtract(t1, sg["t1"])
+            sg.update(t0=est["t0"], t1=t1, thrust=thrust, mdot=mdot)
+        elif shift is not None:
+            sg.update(t0=ctx.add(sg["t0"], shift), t1=ctx.add(sg["t1"], shift))
+    return p["segments"][-1]["t1"]
+
+
 @dataclass(frozen=True)
 class ClosedLoopAscent:
     planned: TargetedAscent
-    updates: tuple                  # ((t, φ₀, φ₁), ...) leyes vigentes desde cada instante t
+    updates: tuple                  # ((t, φ₀, φ₁, t_fin), ...) leyes vigentes desde t, normalizadas a t_fin
     open_loop_altitude_error_m: Decimal
     open_loop_gamma_error_rad: Decimal
     altitude_error_m: Decimal
     gamma_error_rad: Decimal
     burnout_speed_m_s: Decimal
     checks: tuple
-    hypotheses: tuple = ("vehículo «real» con empuje y Isp multiplicados por thrust_factor (mismo gasto másico)",
-                         "el guía no conoce el factor: re-planifica con el modelo nominal desde el estado real",
-                         "re-guiado en los instantes dados (sin ruido de medida); ley de tangente lineal")
+    hypotheses: tuple = ("vehículo «real» con empuje × thrust_factor, Isp × isp_factor, Cd × cd_factor y carga "
+                         "útil + payload_delta_kg; el guía no conoce estas diferencias",
+                         "el guía re-planifica con el modelo nominal desde la posición y velocidad reales "
+                         "(sin ruido de medida); la masa y los tiempos de etapa los toma del modelo nominal",
+                         "ley de tangente lineal normalizada con los tiempos nominales; re-guiado en los "
+                         "instantes dados o periódico hasta freeze_before_s antes del apagado nominal")
 
     @property
     def verified(self) -> bool:
@@ -523,66 +575,106 @@ class ClosedLoopAscent:
 
 def closed_loop_linear_tangent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal,
                                kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal, *, from_stage: int,
-                               target_altitude_m: Decimal, thrust_factor: Decimal, update_times_s: tuple,
+                               target_altitude_m: Decimal, thrust_factor: Decimal = Decimal(1),
+                               update_times_s: tuple | None = None, update_period_s: Decimal | None = None,
+                               freeze_before_s: Decimal = Decimal(20), isp_factor: Decimal | None = None,
+                               cd_factor: Decimal = Decimal(1), payload_delta_kg: Decimal = Decimal(0),
+                               estimate_thrust: bool = False, sample_dt_s: Decimal = Decimal(10),
                                target_gamma_rad: Decimal = Decimal(0),
                                rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
                                dt_s: Decimal = Decimal(1), altitude_tol_m: Decimal = Decimal(2000),
                                gamma_tol_rad: Decimal = Decimal("0.002"), max_iterations: int = 20) -> ClosedLoopAscent:
     ctx = make_context()
     k = _pos(thrust_factor, "factor de empuje")
+    k_isp = k if isp_factor is None else _pos(isp_factor, "factor de Isp")
+    k_cd = _dec(cd_factor, "factor de Cd")
+    if k_cd < 0:
+        raise ControlError(ControlStatus.INVALID, "factor de Cd >= 0")
+    payload_true = ctx.add(_dec(payload_kg, "carga útil"), _dec(payload_delta_kg, "Δ carga útil"))
+    if payload_true < 0:
+        raise ControlError(ControlStatus.INVALID, "carga útil real >= 0")
+    if (update_times_s is None) == (update_period_s is None):
+        raise ControlError(ControlStatus.INVALID, "re-guiado: da los instantes o el periodo (uno solo)")
     h_t, g_t = _pos(target_altitude_m, "altitud objetivo"), _dec(target_gamma_rad, "γ objetivo")
     common = (payload_kg, cd, area_m2, pitch_time_s, kick_rad, mu_m3_s2, body_radius_m, rotation_rate_rad_s,
               latitude_rad, dt_s)
+    common_true = (payload_true, ctx.multiply(_dec(cd, "Cd"), k_cd)) + common[2:]
     planned = target_linear_tangent(stages, *common[:7], from_stage=from_stage, target_altitude_m=h_t,
                                     target_gamma_rad=g_t, rotation_rate_rad_s=rotation_rate_rad_s,
                                     latitude_rad=latitude_rad, dt_s=dt_s, max_iterations=max_iterations)
-    true_stages = tuple(AscentStage(ctx.multiply(sg.thrust_n, k), ctx.multiply(sg.isp_s, k), sg.propellant_kg,
+    true_stages = tuple(AscentStage(ctx.multiply(sg.thrust_n, k), ctx.multiply(sg.isp_s, k_isp), sg.propellant_kg,
                                     sg.dry_kg) for sg in stages)
     g_plan = planned.guidance
+    # Tiempos de la ley: los del modelo nominal (el guía no conoce los del vehículo real).
+    p_nom0, _, _, _, _, _ = _prepare(stages, *common, G0, g_plan)
+    tb_law = p_nom0["segments"][-1]["t1"]
+    ts_law = next(sg["t0"] for sg in p_nom0["segments"] if sg.get("stage") == from_stage)
     # Lazo abierto: el vehículo real vuela la ley planificada sin corregir.
-    p_ol, dt, _, _, _, rb = _prepare(true_stages, *common, G0, g_plan)
+    p_ol, dt, _, _, _, rb = _prepare(true_stages, *common_true, G0, g_plan)
+    _apply_law(p_ol, from_stage, ts_law, tb_law, g_plan.pitch_start_rad, g_plan.pitch_end_rad)
     s_ol, _, _, _ = _integrate(p_ol, dt)
     r_ol, _, gam_ol = _burnout(s_ol)
-    tb = p_ol["segments"][-1]["t1"]
-    ts0 = next(sg["t0"] for sg in p_ol["segments"] if sg.get("stage") == from_stage)
-    times = []
-    for u in update_times_s:
-        uu = _dec(u, "instante de re-guiado")
-        if not ts0 < uu < tb:
-            raise ControlError(ControlStatus.INVALID, "re-guiado: instantes dentro de la fase guiada")
-        times.append(uu)
-    if times != sorted(times) or len(set(times)) != len(times):
-        raise ControlError(ControlStatus.INVALID, "re-guiado: instantes crecientes y distintos")
+    tb_true = p_ol["segments"][-1]["t1"]
+    ts_true = next(sg["t0"] for sg in p_ol["segments"] if sg.get("stage") == from_stage)
+    lo, hi = max(ts_law, ts_true), min(tb_law, tb_true)
+    if update_period_s is not None:
+        per, frz = _pos(update_period_s, "periodo de re-guiado"), _dec(freeze_before_s, "congelación")
+        if frz < 0:
+            raise ControlError(ControlStatus.INVALID, "congelación >= 0")
+        times, u = [], ctx.add(lo, per)
+        while u < ctx.subtract(tb_law, frz) and u < tb_true:
+            times.append(u)
+            u = ctx.add(u, per)
+        if not times:
+            raise ControlError(ControlStatus.INVALID, "re-guiado: el periodo no deja ningún instante")
+    else:
+        times = []
+        for u in update_times_s:
+            uu = _dec(u, "instante de re-guiado")
+            if not lo < uu < hi:
+                raise ControlError(ControlStatus.INVALID, "re-guiado: instantes dentro de la fase guiada")
+            times.append(uu)
+        if times != sorted(times) or len(set(times)) != len(times):
+            raise ControlError(ControlStatus.INVALID, "re-guiado: instantes crecientes y distintos")
     # Lazo cerrado.
-    p_true, _, _, _, _, _ = _prepare(true_stages, *common, G0, g_plan)
-    law = (ts0, g_plan.pitch_start_rad, g_plan.pitch_end_rad)
-    updates = [(ts0, law[1], law[2])]
+    p_true, _, _, _, _, _ = _prepare(true_stages, *common_true, G0, g_plan)
+    law = (ts_law, g_plan.pitch_start_rad, g_plan.pitch_end_rad, tb_law)
+    updates = [law]
+    sdt = _pos(sample_dt_s, "intervalo del acelerómetro")
     s_true, t_now = None, Decimal(0)
     for u in times + [None]:
         p_true["start"] = None if s_true is None else (s_true, t_now)
         p_true["stop"] = u
-        _apply_law(p_true, from_stage, law[0], tb, law[1], law[2])
+        _apply_law(p_true, from_stage, law[0], law[3], law[1], law[2])
         s_true, _, t_now, _ = _integrate(p_true, dt)
         if u is None:
             break
         here, t_here = s_true, t_now
+        est = _estimate_stage(p_true, t_here, sdt, stages) if estimate_thrust else None
+        if est is not None:
+            p_tmp, _, _, _, _, _ = _prepare(stages, *common, G0, g_plan)
+            tb_cur = _apply_estimate(p_tmp, est)
+        else:
+            tb_cur = law[3]
 
-        def fun(x, here=here, t_here=t_here):
+        def fun(x, here=here, t_here=t_here, est=est, tb_cur=tb_cur):
             p_nom, _, _, _, _, _ = _prepare(stages, *common, G0, LinearTangentGuidance(from_stage, x[0], x[1]))
-            _apply_law(p_nom, from_stage, t_here, tb, x[0], x[1])
+            if est is not None:
+                _apply_estimate(p_nom, est)
+            _apply_law(p_nom, from_stage, t_here, tb_cur, x[0], x[1])
             p_nom["start"] = (here, t_here)
             s_end, _, _, _ = _integrate(p_nom, dt)
             r_e, _, g_e = _burnout(s_end)
             return (ctx.divide(ctx.subtract(ctx.subtract(r_e, rb), h_t), Decimal(100000)), ctx.subtract(g_e, g_t))
 
         # Punto de partida: la ley vigente evaluada en este instante.
-        frac = ctx.divide(ctx.subtract(t_here, law[0]), ctx.subtract(tb, law[0]))
+        frac = ctx.divide(ctx.subtract(t_here, law[0]), ctx.subtract(law[3], law[0]))
         tan_now = ctx.add(ctx.divide(decimal_sin(law[1]), decimal_cos(law[1])), ctx.multiply(frac, ctx.subtract(
             ctx.divide(decimal_sin(law[2]), decimal_cos(law[2])), ctx.divide(decimal_sin(law[1]), decimal_cos(law[1])))))
         x0 = [decimal_atan2(tan_now, Decimal(1)), law[2]]
         x, _, _ = _newton2(fun, x0, max_iterations, (Decimal("0.0001"), Decimal("1E-5")))
-        law = (t_here, x[0], x[1])
-        updates.append((t_here, x[0], x[1]))
+        law = (t_here, x[0], x[1], tb_cur)
+        updates.append(law)
     r_f, v_f, gam_f = _burnout(s_true)
     h_err = ctx.subtract(ctx.subtract(r_f, rb), h_t)
     g_err = ctx.subtract(gam_f, g_t)

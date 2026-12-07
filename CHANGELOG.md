@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: J2 numérico en el motor y re-guiado con estimación de empuje
+
+- **J2 numérico** (`orbital/j2_numeric.py`, `ae-j2-numeric/1`): Cowell con el campo J2 completo, RK4 de
+  paso fijo (20 s) con estimación de error de Richardson (≤ 1 m) y comprobación de la energía del campo J2
+  y de h_z. Entradas `propagar_estado_j2(model=)` y `ventanas_visibilidad(j2_model="numeric")`.
+  Frente a scipy DOP853: < 1 m a 1 día (4 órbitas); solución exacta circular ecuatorial: < 0,5 m; J2 = 0
+  frente a Kepler: < 5 cm; cruces de visibilidad: < 0,05 s (el modelo secular: < 10 s). Mutación 5/5.
+  Matriz TV-20. Quita el residuo de periodo corto **del modelo J2 puro**; no hay otros armónicos ni arrastre.
+- **Re-guiado** (`closed_loop_linear_tangent`): perturbaciones de Isp, Cd y carga útil, re-guiado periódico
+  y `estimate_thrust` (dos lecturas ideales de acelerómetro ⇒ v_e, T y apagado de la etapa en curso).
+  La ley se normaliza con los tiempos nominales (antes usaba el apagado real, que el guía no conoce).
+  Isp − 3 %: sin estimación no llega (sin verificar); con estimación queda a 0,77 m. Con carga + 150 kg
+  la estimación empeora el resultado (sin verificar): sirve para errores de empuje/Isp, no de masa.
+  Matriz AS-25e. Sin caso oficial.
+- Tests: `test_aero_tierra_visibilidad.py` + `test_aero_estado_lambert_propulsion.py`: 47 passed (incluye
+  los 9 de J2 numérico); `test_aero_ascenso_giro.py`: los 20 existentes pasan con el código nuevo, y los 4
+  nuevos pasan (el de Isp tras corregir el oráculo, que no extrapolaba la primera ley).
+
 ## 2026-12-07 - AerospaceLab: eclipses oficiales TU Delft AE2104 (regla 11)
 
 - `fraccion_eclipse` acepta la órbita por altitud, radio `r` o periodo (uno solo), con β = 0 por defecto
