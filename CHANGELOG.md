@@ -11,10 +11,12 @@
     `PYTHONPATH`; repetido con `PYTHONPATH=src`: 15 passed.
   - `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia` (1 fallo): `CIRCUITS_MATRIX.md`
     desfasado (CI-AN-44 cuenta +16 ficheros y el documento dice +15). Lo introdujo el commit 2fe401d
-    («perf(circuits): optimize F13 calculators»), que ya está en `main`. **Preexistente y de otro Lab**; no se
-    regenera aquí (AGENTS.md: sin cambios entre Labs fuera de alcance).
+    («perf(circuits): optimize F13 calculators»), que ya está en `main`. Preexistente y de otro Lab;
+    regenerado a petición del usuario con `circuits_matriz_logica.py --write` (solo cambia esa fila):
+    `test_circuits_matriz_trazable.py` 10 passed.
   - `test_circuits_ci2_diodos_sin_limites.py` y `test_circuits_laplace_tramos_ondas.py`: agotaron los 20 min
-    con la máquina cargada; se repiten sin ese límite (resultado abajo cuando termine).
+    con la máquina cargada; repetidos sin ese límite: `diodos_sin_limites` 83 passed; `laplace_tramos_ondas`
+    pendiente al escribir esto.
 - CI de GitHub: sigue sin arrancar los jobs («recent account payments have failed or your spending limit
   needs to be increased»); no hay resultado de CI.
 
