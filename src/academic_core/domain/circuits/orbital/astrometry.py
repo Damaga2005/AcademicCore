@@ -407,3 +407,65 @@ def refraction_from_true(true_altitude_deg: Decimal, pressure_hpa: Decimal = Dec
                           ctx.multiply(ctx.subtract(h0, hb), Decimal(60)), Decimal(0),
                           ctx.multiply(tol, max(k, Decimal(1)))),)
     return Refraction(h0, h, r, "Sæmundsson", checks)
+
+
+# -- cadena J2000 → verdadero de la fecha (para ángulos de observación) -------------------------
+
+def _rx(v: tuple, ang: Decimal) -> tuple:
+    ctx = make_context()
+    c, s = decimal_cos(ang), decimal_sin(ang)
+    return (v[0], ctx.subtract(ctx.multiply(c, v[1]), ctx.multiply(s, v[2])),
+            ctx.add(ctx.multiply(s, v[1]), ctx.multiply(c, v[2])))
+
+
+@dataclass(frozen=True)
+class TrueOfDate:
+    r_vec: tuple
+    equation_of_equinoxes_rad: Decimal   # Δψ·cos ε (GAST − GMST)
+    nutation: Nutation
+    precession_angles_arcsec: tuple      # (ζ, z, θ)
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def mean_j2000_to_true_of_date(r_vec: tuple, jde: Decimal) -> TrueOfDate:
+    """r (ecuador y equinoccio medios J2000) → ecuador y equinoccio verdaderos de la fecha:
+    precesión IAU 1976 (R_z(z)·R_y(−θ)·R_z(ζ)) y nutación IAU 1980 (R_x(ε)·R_z(Δψ)·R_x(−ε₀))."""
+    ctx = make_context()
+    if not isinstance(r_vec, (tuple, list)) or len(r_vec) != 3:
+        raise ControlError(ControlStatus.INVALID, "r: tres componentes Decimal")
+    r = tuple(_dec(x, "r") for x in r_vec)
+    jd = _dec(jde, "JDE")
+    big_t = _centuries(jd)
+    if big_t.copy_abs() > 5:
+        raise ControlError(ControlStatus.UNSUPPORTED, "fuera de ±5 siglos de J2000")
+    # Ángulos de precesión desde J2000 (T = 0 en las ecs. 21.2–21.4).
+    t = big_t
+    t2, t3 = ctx.multiply(t, t), ctx.multiply(ctx.multiply(t, t), t)
+    zeta = _poly(t, (Decimal(0), Decimal("2306.2181"), Decimal("0.30188"), Decimal("0.017998")))
+    zz = _poly(t, (Decimal(0), Decimal("2306.2181"), Decimal("1.09468"), Decimal("0.018203")))
+    theta = _poly(t, (Decimal(0), Decimal("2004.3109"), Decimal("-0.42665"), Decimal("-0.041833")))
+    del t2, t3
+    to_rad = lambda arcsec: _rad(ctx.divide(arcsec, _ARCSEC_PER_DEG))  # noqa: E731
+    p = _rz(_ry(_rz(r, to_rad(zeta)), ctx.minus(to_rad(theta))), to_rad(zz))
+    nut = nutation(jd)
+    eps0 = _rad(nut.mean_obliquity_deg)
+    eps = _rad(nut.true_obliquity_deg)
+    dpsi = to_rad(nut.nutation_longitude_arcsec)
+    out = _rx(_rz(_rx(p, ctx.minus(eps0)), dpsi), eps)
+    eqeq = ctx.multiply(dpsi, decimal_cos(eps))
+    # Segundo camino: el ángulo con la dirección original cambia como mucho lo que mueven
+    # precesión + nutación (cota: |ζ| + |z| + |θ| + |Δψ| + |Δε|); y |r| se conserva.
+    bound = ctx.add(ctx.add(ctx.add(to_rad(zeta.copy_abs()), to_rad(zz.copy_abs())), to_rad(theta.copy_abs())),
+                    ctx.add(dpsi.copy_abs(), to_rad(nut.nutation_obliquity_arcsec.copy_abs())))
+    nr = norm(r)
+    sep = norm(sub(out, r))
+    checks = (compare("|r| conservado", norm(out), nr),
+              Check("separación ≤ cota de los giros", sep <= ctx.multiply(ctx.multiply(Decimal(2), nr),
+                                                                          decimal_sin(ctx.divide(bound, Decimal(2)))) * Decimal("1.0000001"),
+                    sep, bound),
+              *nut.checks)
+    return TrueOfDate(out, eqeq, nut, (zeta, zz, theta), checks)

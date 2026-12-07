@@ -36,6 +36,10 @@
   - `test_aero_ascenso_giro.py`: 16/16. Mutación del guiado: 2/2 detectados.
   - Tierra, astrometría, E0/UI, maniobras, transferencias, estado/Lambert y arquitectura:
     `310 passed, 1 xfailed`.
+- **Ángulos aparentes**: `look_angles` y las ventanas pueden pasar r de J2000 al verdadero de la fecha
+  (precesión, nutación, GAST) y refractar la elevación.
+  - Oráculo: Meeus 23.1, nutación en α y δ de primer orden (0,002″).
+  - Tests: `232 passed, 1 xfailed` (astrometría, tierra, E0 y UI, arquitectura, estado/Lambert).
 - **Ángulos de observación desde el ángulo sidéreo local** y latitud «D deg M min» en `statement`.
   - Caso de curso Virginia Tech AOE 4134 (geosíncrono desde Blacksburg): Az 238,83° y El 26,48° coinciden.
   - Eclipse, cobertura, ventanas y ascenso: caso oficial buscado y no localizado.

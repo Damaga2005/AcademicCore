@@ -280,8 +280,12 @@ class LookAngles:
     range_rate_m_s: Decimal | None
     sez: tuple
     checks: tuple
-    hypotheses: tuple = ("ECI → ECEF por el GMST (sin precesión/nutación ni movimiento del polo)",
-                         "acimut desde el norte hacia el este", "sin refracción")
+    geometric_elevation_rad: Decimal | None = None
+    refraction_arcmin: Decimal | None = None
+    hypotheses: tuple = ("ECI → ECEF por el GMST, o con apparent=True: J2000 → verdadero de la fecha "
+                         "(precesión IAU 1976 + nutación IAU 1980) y GAST; sin movimiento del polo",
+                         "acimut desde el norte hacia el este",
+                         "refracción solo si se pide (Sæmundsson, elevación en [−1°, 90°])")
 
     @property
     def verified(self) -> bool:
@@ -298,7 +302,8 @@ class LookAngles:
 
 def look_angles(r_eci: tuple, jd_ut: Decimal | None, site: Site, v_eci: tuple | None = None,
                 rotation_rate_rad_s: Decimal = Decimal(0), *,
-                local_sidereal_rad: Decimal | None = None) -> LookAngles:
+                local_sidereal_rad: Decimal | None = None, apparent: bool = False,
+                delta_t_s: Decimal | None = None, refraction: tuple | None = None) -> LookAngles:
     """Alcance, acimut y elevación. El giro ECI → ECEF sale de la fecha (GMST) o, si el enunciado
     da el ángulo sidéreo local del sitio θ_L (su ascensión recta), de θ = θ_L − λ (uno de los dos)."""
     ctx = make_context()
@@ -311,6 +316,22 @@ def look_angles(r_eci: tuple, jd_ut: Decimal | None, site: Site, v_eci: tuple | 
         theta = _rad(gmst_deg(_dec(jd_ut, "fecha juliana UT")))
     else:
         theta = ctx.subtract(_dec(local_sidereal_rad, "ángulo sidéreo local"), site.longitude_rad)
+    extra_checks = ()
+    if apparent:
+        from academic_core.domain.circuits.orbital.astrometry import mean_j2000_to_true_of_date
+        if jd_ut is None or delta_t_s is None:
+            raise ControlError(ControlStatus.INVALID, "apparent=True necesita la fecha juliana UT y ΔT = TT − UT")
+        jde = ctx.add(jd_ut, ctx.divide(_dec(delta_t_s, "ΔT"), Decimal(86400)))
+        tod = mean_j2000_to_true_of_date(r, jde)
+        if not tod.verified:
+            raise ControlError(ControlStatus.UNVERIFIED, "paso J2000 → verdadero de la fecha sin verificar")
+        r = tod.r_vec
+        theta = ctx.add(theta, tod.equation_of_equinoxes_rad)  # GAST = GMST + Δψ·cos ε
+        extra_checks = tod.checks
+        if v_eci is not None:
+            v_eci = mean_j2000_to_true_of_date(_vec(v_eci, "v ECI"), jde).r_vec
+    elif delta_t_s is not None:
+        raise ControlError(ControlStatus.INVALID, "ΔT solo tiene sentido con apparent=True")
     r_e = _rot_z(r, theta)
     rho = sub(r_e, site.ecef)
     rng = norm(rho)
@@ -337,8 +358,21 @@ def look_angles(r_eci: tuple, jd_ut: Decimal | None, site: Site, v_eci: tuple | 
         compare_abs("sin(el) = ρ̂·(ẑ local) por la normal al elipsoide",
                     ctx.subtract(decimal_sin(el), dot(scale(ctx.divide(Decimal(1), rng), rho), up)),
                     Decimal(0), Decimal("1E-30")),
-    )
-    return LookAngles(rng, az, el, rate, (s_, e_, z_), checks)
+    ) + tuple(extra_checks)
+    geometric, r_arcmin = el, None
+    if refraction is not None:
+        from academic_core.domain.circuits.orbital.astrometry import refraction_from_true
+        if not isinstance(refraction, (tuple, list)) or len(refraction) != 2:
+            raise ControlError(ControlStatus.INVALID, "refraction: (presión hPa, temperatura K)")
+        el_deg = _deg(el)
+        if el_deg >= -1:  # por debajo de −1° la fórmula no vale: se deja sin refractar
+            ref = refraction_from_true(el_deg, refraction[0], refraction[1])
+            if not ref.verified:
+                raise ControlError(ControlStatus.UNVERIFIED, "refracción sin verificar")
+            r_arcmin = ref.refraction_arcmin
+            el = _rad(ref.apparent_altitude_deg)
+            checks = checks + ref.checks
+    return LookAngles(rng, az, el, rate, (s_, e_, z_), checks, geometric, r_arcmin)
 
 
 def doppler_shift(frequency_hz: Decimal, range_rate_m_s: Decimal,
@@ -483,7 +517,8 @@ def propagate_j2_secular(r0_eci: tuple, v0_eci: tuple, dt_s: Decimal, mu_m3_s2: 
 def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site, duration_s: Decimal,
                        step_s: Decimal, min_elevation_rad: Decimal, mu_m3_s2: Decimal, *,
                        body_radius_m: Decimal | None = None, j2: Decimal | None = None,
-                       j2_initial: str = "osculating") -> Visibility:
+                       j2_initial: str = "osculating", apparent: bool = False,
+                       delta_t_s: Decimal | None = None, refraction: tuple | None = None) -> Visibility:
     """Pasos sobre la estación; con ``body_radius_m`` y ``j2`` propaga con J2 secular."""
     ctx = make_context()
     r0, v0 = _vec(r0_eci, "r0"), _vec(v0_eci, "v0")
@@ -504,7 +539,8 @@ def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site
 
     def elev(t):
         jd = ctx.add(jd0, ctx.divide(t, Decimal(86400)))
-        return ctx.subtract(look_angles(position(t), jd, site).elevation_rad, mask)
+        la = look_angles(position(t), jd, site, apparent=apparent, delta_t_s=delta_t_s, refraction=refraction)
+        return ctx.subtract(la.elevation_rad, mask)
 
     def root(a, fa, b):
         for _ in range(200):

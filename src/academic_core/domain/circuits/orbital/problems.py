@@ -1108,15 +1108,27 @@ def _site(latitude, longitude, height, equatorial_radius, flattening):
 def angulos_observacion(*, r: list, latitude: str, height: str, equatorial_radius: str,
                         jd_ut: str | None = None, longitude: str = "0 deg", flattening: str = "0",
                         v: list | None = None, rotation_rate: str = "0 rad/s",
-                        local_sidereal: str | None = None) -> GR.LookAngles:
-    """Ángulos de observación. Fecha juliana UT (y longitud) o ángulo sidéreo local del sitio."""
+                        local_sidereal: str | None = None, delta_t: str | None = None,
+                        pressure: str | None = None, temperature: str | None = None) -> GR.LookAngles:
+    """Ángulos de observación. Fecha juliana UT (y longitud) o ángulo sidéreo local del sitio.
+
+    Con ``delta_t`` (TT − UT) r se toma en J2000 y se pasa al verdadero de la fecha (precesión,
+    nutación, GAST). Con ``pressure`` y ``temperature`` se aplica la refracción a la elevación."""
+    if (pressure is None) != (temperature is None):
+        raise ControlError(ControlStatus.INVALID, "refracción: dé presión y temperatura")
+    refr = None if pressure is None else (
+        make_context().divide(S.parse(pressure, "pressure", label="presión"), Decimal(100)),
+        S.parse(temperature, "temperature", label="temperatura"))
     site = _site(latitude, longitude, height, equatorial_radius, flattening)
     res = GR.look_angles(_vector(r, "length", "r"),
                          None if jd_ut is None else _number(jd_ut, "fecha juliana UT"), site,
                          None if v is None else _vector(v, "speed", "v"),
                          S.parse(rotation_rate, "angular_rate", label="rotación"),
                          local_sidereal_rad=None if local_sidereal is None else
-                         S.parse(local_sidereal, "angle", label="ángulo sidéreo local"))
+                         S.parse(local_sidereal, "angle", label="ángulo sidéreo local"),
+                         apparent=delta_t is not None,
+                         delta_t_s=None if delta_t is None else S.parse(delta_t, "time", label="ΔT"),
+                         refraction=refr)
     require_verified(res.checks, "ángulos de observación")
     return res
 

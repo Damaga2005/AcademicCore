@@ -217,3 +217,81 @@ def test_refraction_statement_entry_and_domain():
         P.nutacion(jde="2446895.5", date="1987-04-10 00:00 TD")
     with pytest.raises(ControlError):
         P.nutacion(date="1987-04-10 00:00 UT")
+
+
+# -- cadena J2000 → verdadero de la fecha y ángulos aparentes --------------------------------------
+
+def _unit(a_deg, d_deg):
+    a, d = math.radians(a_deg), math.radians(d_deg)
+    return tuple(D(repr(x)) for x in (math.cos(d) * math.cos(a), math.cos(d) * math.sin(a), math.sin(d)))
+
+
+@pytest.mark.parametrize("star", [(41.054063, 49.227750), (279.234735, 38.783689), (101.287155, -16.716116),
+                                  (213.915300, 19.182409), (10.684708, 41.268750)])
+@pytest.mark.parametrize("jde", ["2433282.5", "2462088.69", "2488070.0"])
+def test_true_of_date_against_meeus_23_1_first_order(star, jde):
+    """Oráculo con otra formulación: precesión en (α, δ) y después la nutación en α y δ de primer orden
+    (Meeus ec. 23.1): Δα = (cos ε + sin ε sin α tan δ)Δψ − cos α tan δ Δε, Δδ = sin ε cos α Δψ + sin α Δε.
+    El resto de segundo orden es < 0,002″ (fuera del polo)."""
+    jd = D(jde)
+    tod = A.mean_j2000_to_true_of_date(_unit(*star), jd)
+    assert tod.verified
+    x, y, z = (float(c) for c in tod.r_vec)
+    a, d = math.degrees(math.atan2(y, x)) % 360, math.degrees(math.asin(z))
+    p = A.precess_equatorial(D(repr(star[0])), D(repr(star[1])), J2000, jd)
+    n = A.nutation(jd)
+    e = math.radians(float(n.true_obliquity_deg))
+    dpsi, deps = float(n.nutation_longitude_arcsec), float(n.nutation_obliquity_arcsec)
+    ap, dp = math.radians(float(p.right_ascension_deg)), math.radians(float(p.declination_deg))
+    da = (math.cos(e) + math.sin(e) * math.sin(ap) * math.tan(dp)) * dpsi - math.cos(ap) * math.tan(dp) * deps
+    dd = math.sin(e) * math.cos(ap) * dpsi + math.sin(ap) * deps
+    got_da = ((a - float(p.right_ascension_deg) + 180) % 360 - 180) * 3600
+    assert got_da * math.cos(dp) == pytest.approx(da * math.cos(dp), abs=0.002)
+    assert (d - float(p.declination_deg)) * 3600 == pytest.approx(dd, abs=0.002)
+    assert float(tod.equation_of_equinoxes_rad) == pytest.approx(math.radians(dpsi / 3600) * math.cos(e), rel=1e-12)
+
+
+def test_apparent_look_angles_compose_and_refraction():
+    from academic_core.domain.circuits.orbital import ground as G
+    from academic_core.domain.circuits.orbital import orbit_state as OS
+    a_wgs, f_wgs = D("6378137"), D(1) / D("298.257223563")
+    site = G.site_position(D("0.9"), D("0.8"), D(650), a_wgs, f_wgs)  # el ≈ 25°: visible
+    r = (D(4000000), D(-3000000), D(5500000))
+    jd, dt = D("2461382.0"), D("69.2")
+    app = G.look_angles(r, jd, site, apparent=True, delta_t_s=dt)
+    assert app.verified
+    # Composición: el mismo resultado girando r aquí y dando GAST como ángulo sidéreo local.
+    tod = A.mean_j2000_to_true_of_date(r, jd + dt / 86400)
+    gast = A._rad(OS.gmst_deg(jd)) + tod.equation_of_equinoxes_rad
+    comp = G.look_angles(tod.r_vec, None, site, local_sidereal_rad=gast + site.longitude_rad)
+    assert (app.azimuth_rad - comp.azimuth_rad).copy_abs() < D("1E-25")
+    assert (app.elevation_rad - comp.elevation_rad).copy_abs() < D("1E-25")
+    # Magnitud: 26 años de precesión (~0,36°) mueven la dirección de forma medible pero acotada.
+    mean = G.look_angles(r, jd, site)
+    sep = math.degrees(math.acos(min(1.0, sum(float(a) * float(b) for a, b in zip(
+        G.look_angles(r, jd, site).sez, app.sez)) / float(mean.range_m) / float(app.range_m))))
+    assert 0.05 < sep < 1.0
+    # Refracción: elevación aparente = geométrica + R de Sæmundsson.
+    ref = G.look_angles(r, jd, site, apparent=True, delta_t_s=dt, refraction=(D(1010), D(283)))
+    r_s = A.refraction_from_true(A._deg(app.elevation_rad)).refraction_arcmin
+    assert ref.refraction_arcmin == r_s
+    assert (A._deg(ref.elevation_rad) - A._deg(app.elevation_rad) - r_s / 60).copy_abs() < D("1E-30")
+    assert ref.geometric_elevation_rad == app.elevation_rad
+    low = G.look_angles(r, jd, G.site_position(D("0.7051"), D("-0.0646"), D(650), a_wgs, f_wgs),
+                        refraction=(D(1010), D(283)))  # el ≈ −15°: fuera de la fórmula, sin refractar
+    assert low.refraction_arcmin is None and low.elevation_rad == low.geometric_elevation_rad
+    with pytest.raises(ControlError):
+        G.look_angles(r, jd, site, apparent=True)
+    with pytest.raises(ControlError):
+        G.look_angles(r, jd, site, delta_t_s=dt)
+
+
+def test_look_angles_statement_entry_apparent_and_refraction():
+    kw = dict(r=["4000 km", "-3000 km", "5500 km"], jd_ut="2461382.0", latitude="0.9 rad", longitude="0.8 rad",
+              height="650 m", equatorial_radius="6378.137 km", flattening="0.0033528106647474805")
+    base = P.angulos_observacion(**kw)
+    app = P.angulos_observacion(**kw, delta_t="69.2 s", pressure="1010 hPa", temperature="283 K")
+    assert app.verified and app.refraction_arcmin is not None
+    assert app.elevation_rad != base.elevation_rad
+    with pytest.raises(ControlError):
+        P.angulos_observacion(**kw, pressure="1010 hPa")
