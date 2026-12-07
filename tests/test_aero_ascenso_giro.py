@@ -39,9 +39,21 @@ _LAYERS = ((0.0, -6.5e-3), (11000.0, 0.0), (20000.0, 1.0e-3), (32000.0, 2.8e-3),
 _GMR = 9.80665 * 28.9644 / 8314.32
 
 
+# Por encima de 86 km: interpolación logarítmica de la densidad impresa en la tabla I de la norma
+# (fuente independiente del motor, que integra la difusión). Su error (≲30 % entre nodos) no se
+# nota en estas pruebas: el arrastre por encima de 86 km es < 1E-8 relativo en la velocidad.
+_TABLE_I_RHO = ((86e3, 6.958e-6), (90e3, 3.416e-6), (100e3, 5.604e-7), (110e3, 9.708e-8),
+                (120e3, 2.222e-8), (150e3, 2.076e-9), (200e3, 2.541e-10), (300e3, 1.916e-11),
+                (500e3, 5.215e-13), (700e3, 3.070e-14), (1000e3, 3.561e-15))
+
+
 def rho76(z):
-    if z > 86000.0:
+    if z > 1000e3:
         return 0.0
+    if z > 86000.0:
+        for (z0, r0), (z1, r1) in zip(_TABLE_I_RHO, _TABLE_I_RHO[1:]):
+            if z <= z1:
+                return math.exp(math.log(r0) + (math.log(r1) - math.log(r0)) * (z - z0) / (z1 - z0))
     h = 6356766.0 * z / (6356766.0 + z)
     t, p = 288.15, 101325.0
     for (hb, lapse), (hn, _) in zip(_LAYERS, _LAYERS[1:]):
@@ -111,6 +123,20 @@ def test_gravity_turn_identities_and_trends():
     assert engine(kick=3.0).burnout_gamma_rad < base.burnout_gamma_rad  # más desvío → más tendido
     assert engine(kick=3.0).gravity_loss_m_s < base.gravity_loss_m_s
     assert 0 < float(base.gravity_loss_m_s) < 9.80665 * burn  # nunca más que g0·t (γ ≤ 90°, g ≤ g0)
+
+
+def test_drag_above_86_km_uses_upper_atmosphere(monkeypatch):
+    """ae-ascent/3: por encima de 86 km el arrastre usa la atmósfera superior (antes, vacío)."""
+    base = engine()
+    assert base.burnout_altitude_m > 86000  # el caso de referencia cruza los 86 km
+
+    class _Vacuum:
+        density_kg_m3 = D(0)
+
+    monkeypatch.setattr(A, "upper_atmosphere", lambda h: _Vacuum())
+    vac_top = engine()
+    assert base.drag_loss_m_s > vac_top.drag_loss_m_s  # el aire por encima de 86 km frena algo
+    assert (base.drag_loss_m_s - vac_top.drag_loss_m_s) < D("0.01") * base.drag_loss_m_s
 
 
 def test_gravity_turn_invalid_inputs():

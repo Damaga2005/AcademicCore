@@ -117,7 +117,7 @@ def _engine_value(ex: AeroExercise) -> tuple:
 class AeroExerciseService:
     """Carga, resuelve (motor + E0) y corrige ejercicios aeroespaciales.
 
-    Sin repositorio solo existe el banco fijo del código. Con ``repo`` (SQLite, migración 033)
+    Sin repositorio solo existe el banco fijo del código. Con ``repo`` (SQLite, migración 036)
     cada alumno puede guardar ejercicios propios —solo si el motor los resuelve y verifica— y
     sus intentos corregidos quedan registrados.
     """

@@ -62,7 +62,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 >   - **Validación oficial** (regla 11) con las tablas I y VIII de la norma (NASA NTRS 19770009539): 84/88 cifras coinciden; 4 presiones impresas con 5 cifras discrepan entre 1,3E-5 y 5,1E-5 (`xfail` estricto, diagnóstico no demostrado). Catálogo: [`AEROSPACE_VALIDACION_OFICIAL_US76.md`](AEROSPACE_VALIDACION_OFICIAL_US76.md).
 >   - El oráculo independiente (scipy) encontró un defecto del motor en el salto de M en 100 km, corregido con regresión.
 > - **Sombra cónica** (`conical_shadow`: sol, penumbra, umbra y anular).
-> - **Banco persistente** de ejercicios propios e intentos (migración 033). La interfaz no tiene formulario de alta.
+> - **Banco persistente** de ejercicios propios e intentos (migración 036). La interfaz no tiene formulario de alta.
 > - **Lagunas**:
 >   - L4 en parte: densidad > 86 km hecha, pero el ascenso sigue con vacío por encima de 86 km;
 >   - L8: penumbra hecha;

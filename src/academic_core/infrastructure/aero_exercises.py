@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""AerospaceLab: persistencia del banco de ejercicios propios y de los intentos (033)."""
+"""AerospaceLab: persistencia del banco de ejercicios propios y de los intentos (036)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
--- 033: AerospaceLab (additive): banco persistente de ejercicios aeroespaciales.
+-- 036: AerospaceLab (additive): banco persistente de ejercicios aeroespaciales.
 -- `aero_exercises_own`: ejercicios redactados por el alumno; la clave es (alumno, clave).
 -- `datos` es el JSON de las entradas de enunciado tal como las recibe el motor (E0).
 -- `aero_exercise_attempts`: respuestas corregidas por el motor (solo añadir).

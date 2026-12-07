@@ -15,7 +15,7 @@
   Mutación: 8/8 detectados.
 - **Sombra cónica** (`ground.conical_shadow`), comparada con una integración por bandas.
 - **Banco persistente** de ejercicios aeroespaciales:
-  - migración 033 y `AeroExercisesRepository`;
+  - migración 036 y `AeroExercisesRepository`;
   - un ejercicio propio solo se guarda si el motor lo resuelve y verifica;
   - historial de intentos.
 - Tests relacionados: `868 passed, 1 skipped, 33 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, migraciones y persistencia, `ci15_migracion_backup`, `ci15_persistencia`, `ci6_enlaces_bd`, arquitectura, traza E0, F16, una página por ruta, producto aeroespacial, UX, docs contra motor y `ci_r_sin_referencias`; código de salida 0). CI de GitHub y suite completa: **no ejecutadas**.

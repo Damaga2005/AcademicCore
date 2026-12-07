@@ -1209,7 +1209,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 >
 > 2026-12-07 (quinto corte, «tierra–satélite»): huella, elevación/acimut/alcance, ρ̇ y Doppler, ventanas de visibilidad, cobertura, eclipse cilíndrico y posición del Sol (`AEROSPACE_AE_TIERRA_VISIBILIDAD_MATRIX.md`); ascenso con rotación terrestre y varias etapas. Evidencia: oráculos float, barrido numérico, diferencias finitas, scipy; caso publicado Meeus 25.a por fuente secundaria: 1 de 2 cifras coincide (α `xfail` estricto). Estado de L5–L8: «implementado con evidencia independiente», no validado. Sin densidad > 86 km ni banco persistente de ejercicios. Sin CI de GitHub.
 >
-> 2026-12-07 (sexto corte): atmósfera 1976 entre 86 y 1000 km validada con las tablas I y VIII de la norma (84/88 coinciden, 4 presiones `xfail` estricto; `AEROSPACE_VALIDACION_OFICIAL_US76.md`); sombra cónica; banco persistente de ejercicios (migración 033). Sin CI de GitHub.
+> 2026-12-07 (sexto corte): atmósfera 1976 entre 86 y 1000 km validada con las tablas I y VIII de la norma (84/88 coinciden, 4 presiones `xfail` estricto; `AEROSPACE_VALIDACION_OFICIAL_US76.md`); sombra cónica; banco persistente de ejercicios (migración 036). Sin CI de GitHub.
 
 - Kepler;
 - elementos orbitales;

@@ -12,7 +12,8 @@ Modelo plano en coordenadas cartesianas inerciales (x, y) con el centro del cuer
   (lanzamiento hacia el este). Exacto en el ecuador; en otra latitud ignora la componente del
   giro contenida en el plano. Con ω = 0 se recupera el modelo sin rotación.
 * Etapas en serie: cada una con (T, Isp, propulsante, masa seca); al agotarse se suelta su masa
-  seca y empieza la siguiente sin pausa. ρ: atmósfera estándar 1976 hasta 86 km; vacío encima.
+  seca y empieza la siguiente sin pausa. ρ: atmósfera estándar 1976 hasta 86 km, su parte superior (difusión) hasta 1000 km y vacío
+  encima.
 
 Pérdidas (proyectando la aceleración sobre la velocidad inercial v̂):
 gravedad = ∫ g·(r̂·v̂) dt, arrastre = ∫ (D/m)·(v̂_rel·v̂) dt, guiado = ∫ (T/m)·(1 − û·v̂) dt;
@@ -40,11 +41,13 @@ from academic_core.domain.circuits.math import (
 )
 from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.orbital.rocket import standard_atmosphere
+from academic_core.domain.circuits.orbital.us76_upper import upper_atmosphere
 from academic_core.domain.circuits.orbital.transfers import compare
 
-ASCENT_VERSION = "ae-ascent/2"
+ASCENT_VERSION = "ae-ascent/3"
 G0 = Decimal("9.80665")
 _ATM_TOP = Decimal(86000)
+_UPPER_TOP = Decimal(1000000)
 
 
 def _dec(value: object, label: str) -> Decimal:
@@ -90,7 +93,7 @@ class GravityTurn:
     hypotheses: tuple = ("plano, Tierra esférica; rotación con ω·cos φ (exacta en el ecuador)",
                          "etapas en serie, T e Isp constantes, sin pausas",
                          "giro gravitatorio respecto del aire tras un desvío instantáneo",
-                         "atmósfera estándar 1976 hasta 86 km; vacío por encima",
+                         "atmósfera estándar 1976 hasta 1000 km (difusión por encima de 86 km); vacío por encima",
                          "Cd y área constantes", "RK4 de paso fijo")
 
     @property
@@ -129,7 +132,12 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
             ux, uy = rx, ry
         else:
             ux, uy = qx, qy
-        rho = standard_atmosphere(h).density_kg_m3 if h <= _ATM_TOP else Decimal(0)
+        if h <= _ATM_TOP:
+            rho = standard_atmosphere(h).density_kg_m3
+        elif h <= _UPPER_TOP:
+            rho = upper_atmosphere(h).density_kg_m3
+        else:
+            rho = Decimal(0)
         d_m = ctx.divide(ctx.multiply(ctx.multiply(cda_half, rho), ctx.multiply(vrel, vrel)), m)
         t_m = ctx.divide(seg["thrust"], m)
         g = ctx.divide(mu, ctx.multiply(r, r))
@@ -249,7 +257,7 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
     downrange = ctx.multiply(rb, ctx.subtract(theta, ctx.multiply(w, t_b)))
     wx, wy = ctx.add(s[2], ctx.multiply(w, s[1])), ctx.subtract(s[3], ctx.multiply(w, s[0]))
     vrel = decimal_sqrt(ctx.add(ctx.multiply(wx, wx), ctx.multiply(wy, wy)))
-    tol = Decimal("1E-5")  # esquinas de la atmósfera 1976 y salto a ρ = 0 en 86 km (ver ascent/1)
+    tol = Decimal("1E-5")  # esquinas de la atmósfera 1976 (pendiente de ρ discontinua en 86 km)
     budget = ctx.add(ctx.subtract(ctx.subtract(ctx.subtract(s[7], s[4]), s[5]), s[6]), kick_jump)
     checks = (
         compare("∫T/m dt (RK4) = Σ Isp·g0·ln(m0/mf)", s[7], ideal, Decimal("1E-9")),
