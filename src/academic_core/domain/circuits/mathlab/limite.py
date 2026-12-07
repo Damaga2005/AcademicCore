@@ -751,16 +751,27 @@ def _s_compone(coefs_f: list[mx.Expr], t: _Serie | None, n: int) -> _Serie | Non
     if t is None:
         return total if total is not None else None
     potencia = None
-    for k in range(1, n):
+    # Precisión absoluta: los términos omitidos de f (k ≥ len(coefs_f)) son
+    # O(t^k) = O(u^(k·t.m)). Antes el resultado conservaba coeficientes más allá de
+    # esa potencia, rellenos con 0: sen(u) con n = 3 daba u + 0·u² + 0·u³, y
+    # sen(u)/u⁴ perdía su −1/6·u⁻¹ (auditoría 2026-12-07).
+    limite = min(n, len(coefs_f)) * t.m
+    for k in range(1, min(n, len(coefs_f))):
         potencia = t if potencia is None else _s_mul(potencia, t)
         if potencia.m >= n + (total.m if total else 0) + 2:
+            limite = min(limite, potencia.m)
             break
         if _cero(coefs_f[k]):
             continue
         termino = _Serie(potencia.m, tuple(_sm(coefs_f[k], x) for x in potencia.c))
         total = _s_add(total, termino) if total is not None else _normaliza(termino.m,
                                                                            list(termino.c))
-    return total
+    if total is None:
+        return None
+    conocidos = limite - total.m
+    if conocidos <= 0:
+        raise _no("hace falta más precisión en la serie (composición)")
+    return _Serie(total.m, total.c[:conocidos]) if conocidos < len(total.c) else total
 
 
 def _s_pot(a: _Serie, q: Fraction, n: int) -> _Serie:
@@ -964,7 +975,42 @@ def _indices_puiseux(e: mx.Expr) -> set[int]:
     return indices
 
 
-def _laurent(e: mx.Expr, n: int = TERMINOS, var: str = U) -> _Serie | None:
+def _laurent(e: mx.Expr, n: int = TERMINOS, var: str = U,
+             minimo: int | None = None) -> _Serie | None:
+    """Serie de ``e`` con ``n`` coeficientes **todos exactos** desde el orden.
+
+    Las composiciones recortan los coeficientes que no conocen (ver
+    ``_s_compone``); aquí se piden más términos internos hasta tener ``n``, y si no
+    se llega se falla cerrado en vez de rellenar con ceros. Con ``minimo`` basta
+    con esa cantidad de coeficientes exactos (el término principal solo usa el
+    primero): se calcula con ``n`` términos internos y solo se reintenta si no se
+    llega al mínimo."""
+    return _laurent_una(e, n, var, n if minimo is None else minimo)
+
+
+def _laurent_entero(e: mx.Expr, n: int, var: str, minimo: int | None = None) -> _Serie | None:
+    """``_laurent_rec`` con reintentos hasta tener ``minimo`` (por omisión ``n``)
+    coeficientes exactos; devuelve como mucho ``n``."""
+    minimo = n if minimo is None else minimo
+    ultimo = None
+    for extra in (0, 2, 4, n + 4):
+        try:
+            s = _laurent_rec(e, n + extra, var)
+        except NoSe as exc:
+            if "precisión" not in str(exc):
+                raise
+            ultimo = exc
+            continue
+        if s is None:
+            return None
+        if len(s.c) >= minimo:
+            return s if len(s.c) <= n else _Serie(s.m, s.c[:n])
+    raise ultimo if ultimo is not None else _no(
+        "hace falta más precisión en la serie (no se alcanzan los términos pedidos)")
+
+
+def _laurent_una(e: mx.Expr, n: int = TERMINOS, var: str = U,
+                 minimo: int | None = None) -> _Serie | None:
     """Envoltorio de ``_laurent_rec``: si una potencia fraccionaria produce un
     orden no entero, rehace la serie con la misma sustitución v = s^d de
     ``_puiseux`` (v = U^(1/d), d = mcm de los denominadores). El orden y el
@@ -974,9 +1020,9 @@ def _laurent(e: mx.Expr, n: int = TERMINOS, var: str = U) -> _Serie | None:
     simplificable, ``_laurent_rec`` vuelve a levantar la señal y se falla
     cerrado."""
     try:
-        return _laurent_rec(e, n, var)
+        return _laurent_entero(e, n, var, minimo)
     except NoSe as exc:
-        if "Puiseux" not in str(exc):
+        if "Puiseux" not in str(exc) or "precisión" in str(exc):
             raise
         from academic_core.domain.circuits.mathlab import multiple as MI
 
@@ -991,7 +1037,7 @@ def _laurent(e: mx.Expr, n: int = TERMINOS, var: str = U) -> _Serie | None:
         if d == 1:
             # la simplificación eliminó las potencias fraccionarias
             # (p. ej. √u·√u → u): reintentar con la forma limpia
-            return _laurent_rec(limpio, n, var)
+            return _laurent_entero(limpio, n, var, minimo)
         s = "_s"
         nueva0 = mx.substitute(limpio, U, mx.Pow(mx.Sym(s), mx.Num(Fraction(d))))
         try:
@@ -999,7 +1045,17 @@ def _laurent(e: mx.Expr, n: int = TERMINOS, var: str = U) -> _Serie | None:
         except Exception:  # noqa: BLE001
             pass
         nueva = _potencia_entera(nueva0, s, d)
-        serie_s = _laurent_rec(nueva, n * d, var=s)
+        serie_s, ultimo = None, None
+        for extra in (0, 4, n * d):
+            try:
+                serie_s = _laurent_rec(nueva, n * d + extra, var=s)
+                break
+            except NoSe as exc2:
+                if "precisión" not in str(exc2):
+                    raise
+                ultimo = exc2
+        else:
+            raise ultimo
         if serie_s is None:
             return None
         M = Fraction(serie_s.m)
@@ -1007,8 +1063,10 @@ def _laurent(e: mx.Expr, n: int = TERMINOS, var: str = U) -> _Serie | None:
             raise _no("Puiseux: orden no entero tras la sustitución (fail closed)")
         m = M / d
         coefs = tuple(serie_s.c[k * d] for k in range(n) if k * d < len(serie_s.c))
-        if len(coefs) < n:
+        if not coefs:
             raise _no("Puiseux: precisión insuficiente al volver a U (fail closed)")
+        # solo se devuelven los coeficientes conocidos (antes se exigían n y los
+        # últimos podían ser relleno); el consumidor usa el principal
         return _Serie(m, coefs)
 
 
@@ -1016,7 +1074,7 @@ def _principal_laurent(e: mx.Expr) -> Termino | None:
     ultimo = None
     for n in (TERMINOS, 2 * TERMINOS):
         try:
-            serie = _laurent(e, n)
+            serie = _laurent(e, n, minimo=1)
         except NoSe as exc:
             ultimo = exc
             if "precisión" not in str(exc):

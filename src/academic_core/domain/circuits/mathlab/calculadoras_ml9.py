@@ -24,6 +24,7 @@ from academic_core.domain.circuits.mathlab import probabilidad as P
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculators import _finalizar, con_discrepancia
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def _dict(peticion: C.Peticion, que: str) -> dict:
@@ -97,7 +98,8 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
     calculo = str(e.get("calculo", "bayes"))
     trace = Trace()
     if calculo == "bayes":
-        r = B.bayes(e["previas"], e["verosimilitudes"], str(e.get("evidencia", "B")), trace,
+        r = B.bayes(e["previas"], e["verosimilitudes"],
+                    str(e["evidencia"]) if e.get("evidencia") is not None else None, trace,
                     peticion.semilla)
         arbol = r.arbol()
         trace.regla("bayes.arbol", "árbol: " + "; ".join(
@@ -388,7 +390,12 @@ def _densidad(peticion: C.Peticion, e: dict) -> C.Resultado:
                      "todas las preguntas salen del mismo sitio, y por eso "
                      "los tramos se integran de forma exacta cuando el "
                      "polinomio lo permite")
-    d = VC.lee_densidad(e["densidad"], var, e.get("constante"), trace)
+    parametros = e.get("parametros") or ()
+    if isinstance(parametros, str):
+        parametros = [parametros]
+    if parametros and _calc != "convolucion":
+        raise C.unsupported("parámetros simbólicos solo en «convolucion» (2026-12-07)")
+    d = VC.lee_densidad(e["densidad"], var, e.get("constante"), trace, parametros)
     calculo = _calc
     exacto: dict = {}
     if d.constante:
@@ -396,7 +403,11 @@ def _densidad(peticion: C.Peticion, e: dict) -> C.Resultado:
     a, b = d.soporte()
     va = a if math.isfinite(a) else -6.0
     vb = b if math.isfinite(b) else va + 8.0
-    series = [_serie(f"f({var})", d.f, va - 0.5, vb + 0.5)]
+    # con parámetros, la gráfica es la de una muestra declarada (todos = 1)
+    dibujo = {p: 1 for p in parametros}
+    sufijo = f" ({', '.join(f'{p} = 1' for p in sorted(dibujo))})" if dibujo else ""
+    series = [_serie(f"f({var}){sufijo}", d.instancia(dibujo).f if dibujo else d.f,
+                     va - 0.5, vb + 0.5)]
     aproximado = None
     if calculo in ("momentos", "chebyshov"):
         m = VC.momentos(d, trace)
@@ -438,20 +449,29 @@ def _densidad(peticion: C.Peticion, e: dict) -> C.Resultado:
         exacto[f"F_{clave}"] = "; ".join(f"{mx.text(F)} en [{'−∞' if lo is None else lo}, "
                                          f"{'+∞' if hi is None else hi}]" for lo, hi, F in r[clave])
     elif calculo == "convolucion":
-        d2 = VC.lee_densidad(e["densidad2"], str(e.get("var2", var)), e.get("constante2"), trace)
+        d2 = VC.lee_densidad(e["densidad2"], str(e.get("var2", var)), e.get("constante2"), trace,
+                             parametros)
         r = VC.convolucion(d, d2, trace)
         exacto["f_Z"] = "; ".join(f"{mx.text(f)} en [{'−∞' if lo is None else lo}, "
                                   f"{'+∞' if hi is None else hi}]" for lo, hi, f in r)
+        try:
+            mz = VC.momentos(VC.densidad_de_tramos(r, "z", parametros), trace)
+        except (UnsupportedError, ValidationError) as exc:
+            # sin momentos exactos (colas, primitiva no elemental): se dice, no se inventa
+            exacto["E[Z]"] = exacto["Var(Z)"] = f"no calculado ({exc})"
+        else:
+            exacto["E[Z]"] = mx.text(mz.media)
+            exacto["Var(Z)"] = mx.text(mz.varianza)
 
         def fz(zv):
             for lo, hi, f in r:
                 if (lo is None or zv >= lo) and (hi is None or zv <= hi):
-                    v = mx.valor_real(f, {"z": zv})
+                    v = mx.valor_real(VC._sustituye(f, dibujo), {"z": zv})
                     return 0.0 if v is None else float(v)
             return 0.0
         lo0 = r[0][0] if r[0][0] is not None else -6
         hi0 = r[-1][1] if r[-1][1] is not None else float(lo0) + 8
-        series = [_serie("f_Z(z)", fz, float(lo0) - 0.5, float(hi0) + 0.5)]
+        series = [_serie(f"f_Z(z){sufijo}", fz, float(lo0) - 0.5, float(hi0) + 0.5)]
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
     grafica = _grafica(series, var, "densidad", "la densidad (y lo que se pide) por tramos")

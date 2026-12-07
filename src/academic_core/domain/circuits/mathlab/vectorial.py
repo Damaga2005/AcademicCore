@@ -969,3 +969,197 @@ def parametriza(curva: dict, trace: Trace | None = None) -> dict:
                 "t": ["0", "1"]}
     raise _error("BAD_INPUT", "curva circunferencia, elipse o segmento "
                               "(una intersección general no se parametriza sola)")
+
+
+# ---------------------------------------------------------------------------
+# sólidos de revolución dados por desigualdades (auditoría 2026-12-07)
+# ---------------------------------------------------------------------------
+
+def _raiz_polinomio(c: list) -> list | None:
+    """q con q² = c (coeficientes exactos, grado 0 primero), o None."""
+    from fractions import Fraction
+    import math as _m
+
+    while len(c) > 1 and c[-1] == 0:
+        c = c[:-1]
+    if (len(c) - 1) % 2:
+        return None
+    lc = Fraction(c[-1])
+    if lc <= 0:
+        return None
+    rn, rd = _m.isqrt(lc.numerator), _m.isqrt(lc.denominator)
+    if rn * rn != lc.numerator or rd * rd != lc.denominator:
+        return None
+    d = (len(c) - 1) // 2
+    q = [Fraction(0)] * (d + 1)
+    q[d] = Fraction(rn, rd)
+    for k in range(d - 1, -1, -1):        # coeficiente de x^(d+k) en q²
+        s = sum(q[i] * q[d + k - i] for i in range(k + 1, d + 1))
+        q[k] = (Fraction(c[d + k]) - s) / (2 * q[d])
+    cuad = [Fraction(0)] * (2 * d + 1)
+    for i, a in enumerate(q):
+        for j, b in enumerate(q):
+            cuad[i + j] += a * b
+    return q if cuad == [Fraction(x) for x in c] + [Fraction(0)] * (2 * d + 1 - len(c)) else None
+
+
+def _raices_en_abierto(q: list, a, b) -> bool:
+    """¿Tiene q alguna raíz real en (a, b)? Sucesión de Sturm en aritmética exacta."""
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    q = PA.norm(q)
+    if len(q) == 1:
+        return False
+    sec = [q, PA.deriva(q)]
+    while len(sec[-1]) > 1 or sec[-1][0] != 0:
+        r = PA.divmod_(sec[-2], sec[-1])[1]
+        if PA.es_cero(r):
+            break
+        sec.append(PA.escala(r, -1))
+
+    def cambios(x) -> int:
+        vals = [sum(c * x ** i for i, c in enumerate(p)) for p in sec]
+        vals = [v for v in vals if v != 0]
+        return sum(1 for u, v in zip(vals, vals[1:]) if (u > 0) != (v > 0))
+    # raíces distintas en (a, b]; se quita b si es raíz
+    n = cambios(a) - cambios(b)
+    if sum(c * b ** i for i, c in enumerate(q)) == 0:
+        n -= 1
+    return n > 0
+
+
+def _texto_pol(q: list, z: str) -> str:
+    trozos = [f"({a})*{z}^{i}" for i, a in enumerate(q) if a != 0]
+    return " + ".join(trozos) or "0"
+
+
+def _radio(g: mx.Expr, z: str, a, b, trace: Trace) -> mx.Expr:
+    """√g(z) en [a, b]; si g = q² con q de signo fijo, el radio es ±q (exacto)."""
+    from fractions import Fraction
+
+    coefs = mx._coeficientes(g, z)
+    for zz in [a + (b - a) * k / 16 for k in range(17)]:
+        v = mx.valor_real(g, {z: zz})
+        if v is None or v < -1e-12:
+            raise _no(f"x² + y² ≤ {mx.text(g)} pide un radio² negativo en {z} = {zz:g}")
+    if coefs is not None:
+        q = _raiz_polinomio(coefs)
+        if q is not None and not _raices_en_abierto(q, Fraction(a), Fraction(b)):
+            # sin raíces en (a, b) (Sturm, exacto): q tiene signo fijo y √(q²) = ±q
+            zm = Fraction(a) + (Fraction(b) - Fraction(a)) / 2
+            signo = 1 if sum(c * zm ** i for i, c in enumerate(q)) >= 0 else -1
+            R = MI._limpio(mx.parse(_texto_pol([signo * c for c in q], z)))
+            trace.regla("vect.revolucion_radio", f"√({mx.text(g)}) = {mx.text(R)} en "
+                        f"[{a}, {b}]", why="g es un cuadrado perfecto q² y q no se anula "
+                        "dentro del intervalo (sucesión de Sturm exacta)")
+            return R
+    return MI._limpio(mx.Pow(g, mx.num(Fraction(1, 2))))
+
+
+def region_revolucion(desigualdades, trace: Trace | None = None) -> dict:
+    """Sólido {a ≤ z ≤ b, g_inf(z) ≤ x² + y² ≤ g_sup(z)} leído de sus desigualdades.
+
+    Devuelve los límites en cilíndricas ([r, t, z]) y las piezas de la frontera
+    parametrizadas con la normal EXTERIOR (comprobada en un punto de cada pieza):
+    ``{"limites": [...], "piezas": {nombre: superficie}}``. Otra forma de región
+    se declara no soportada."""
+    import re
+    from fractions import Fraction
+
+    trace = trace if trace is not None else Trace()
+    if isinstance(desigualdades, str):
+        desigualdades = [desigualdades]
+    pares = []
+    for d in desigualdades:
+        trozos = re.split(r"(<=|>=|<|>|≤|≥)", str(d))
+        if len(trozos) < 3 or len(trozos) % 2 == 0:
+            raise _error("BAD_INPUT", f"«{d}» no es una desigualdad")
+        for i in range(0, len(trozos) - 2, 2):
+            L, op, R = mx.parse(trozos[i]), trozos[i + 1], mx.parse(trozos[i + 2])
+            pares.append((L, R) if op in ("<", "<=", "≤") else (R, L))   # L ≤ R
+    z_lo, z_hi = [], []
+    g_sup, g_inf = [], []
+    for L, R in pares:
+        h = MI._limpio(mx.Sub(L, R))                  # h ≤ 0
+        libres = mx.variables(h)
+        if not libres <= {"x", "y", "z"}:
+            raise _error("BAD_INPUT", f"letras sin valor: {', '.join(sorted(libres))}")
+        h0 = MI._limpio(mx.substitute(mx.substitute(h, "x", mx.ZERO), "y", mx.ZERO))
+        if libres <= {"z"}:
+            c = mx._coeficientes(h, "z")
+            if c is None or len(c) != 2 or c[1] == 0:
+                raise _no(f"«{mx.text(h)} ≤ 0» no es una cota lineal de z")
+            v = -c[0] / c[1]
+            (z_hi if c[1] > 0 else z_lo).append(v)
+            continue
+        cx = mx._coeficientes(mx.substitute(mx.substitute(h, "y", mx.ZERO), "z", mx.ZERO), "x")
+        if cx is None or len(cx) != 3 or cx[1] != 0:
+            raise _no(f"«{mx.text(h)} ≤ 0» no es de revolución alrededor del eje z")
+        k = cx[2]
+        resto = MI._limpio(mx.Sub(h, mx.Add(h0, mx.Mul(mx.num(k), mx.parse("x^2+y^2")))))
+        from academic_core.domain.circuits.mathlab import poly as P
+        try:
+            ok = all(c == 0 for c in P.as_poly(resto).values())
+        except Exception:  # noqa: BLE001
+            ok = False
+        if not ok:
+            raise _no(f"«{mx.text(h)} ≤ 0» no depende de x, y solo a través de x² + y²")
+        g = MI._limpio(mx.Div(mx.Neg(h0), mx.num(k)))
+        (g_sup if k > 0 else g_inf).append(g)
+    if len(z_lo) != 1 or len(z_hi) != 1 or len(g_sup) != 1 or len(g_inf) > 1:
+        raise _no("se necesita exactamente a ≤ z ≤ b, una cota superior de x² + y² y, como "
+                  "mucho, una inferior")
+    a, b = float(z_lo[0]), float(z_hi[0])
+    if not a < b:
+        raise _error("BAD_INPUT", "la región es vacía: a ≥ b")
+    trace.regla("vect.revolucion", f"{z_lo[0]} ≤ z ≤ {z_hi[0]}, "
+                + (f"{mx.text(g_inf[0])} ≤ " if g_inf else "")
+                + f"x² + y² ≤ {mx.text(g_sup[0])}",
+                why="cada desigualdad depende de x, y solo por x² + y² (simetría de "
+                    "revolución): en cilíndricas el radio va entre las raíces de las cotas")
+    R_sup = _radio(g_sup[0], "z", a, b, trace)
+    R_inf = _radio(g_inf[0], "z", a, b, trace) if g_inf else mx.ZERO
+    for zz in [a + (b - a) * k / 16 for k in range(17)]:
+        if mx.valor_real(R_inf, {"z": zz}) > mx.valor_real(R_sup, {"z": zz}) + 1e-12:
+            raise _no("la cota inferior de x² + y² supera a la superior en parte de [a, b]")
+    zt_lo, zt_hi = str(z_lo[0]), str(z_hi[0])
+    limites = [["r", mx.text(R_inf), mx.text(R_sup)], ["t", "0", "2*pi"], ["z", zt_lo, zt_hi]]
+
+    def lateral(R, o):
+        Rt = mx.text(R)
+        return {"r": [f"({Rt})*cos(v)", f"({Rt})*sin(v)", "u"], "u": "u", "v": "v",
+                "limites": [["u", zt_lo, zt_hi], ["v", "0", "2*pi"]], "orientacion": o}
+
+    def tapa(zc, ri, rs, o):
+        return {"r": ["u*cos(v)", "u*sin(v)", zc], "u": "u", "v": "v",
+                "limites": [["u", ri, rs], ["v", "0", "2*pi"]], "orientacion": o}
+
+    piezas = {"lateral exterior": lateral(mx.substitute(R_sup, "z", mx.Sym("u")), -1)}
+    if g_inf and any(mx.valor_real(R_inf, {"z": a + (b - a) * k / 8}) > 1e-12
+                     for k in range(9)):
+        piezas["lateral interior"] = lateral(mx.substitute(R_inf, "z", mx.Sym("u")), 1)
+    for nombre, zc, o in (("tapa superior", zt_hi, 1), ("base inferior", zt_lo, -1)):
+        zf = float(Fraction(zc))
+        ri = mx.text(MI._limpio(mx.substitute(R_inf, "z", mx.parse(zc))))
+        rs = mx.text(MI._limpio(mx.substitute(R_sup, "z", mx.parse(zc))))
+        if mx.valor_real(mx.parse(rs), {}) - mx.valor_real(mx.parse(ri), {}) > 1e-12:
+            piezas[nombre] = tapa(zc, ri, rs, o)
+        else:
+            trace.regla("vect.revolucion_tapa", f"en z = {zf:g} la sección es un punto o "
+                        "una circunferencia: esa tapa tiene área 0 y no aporta flujo")
+    # la normal exterior se comprueba: N·(dirección hacia fuera) > 0 en un punto
+    for nombre, S in piezas.items():
+        Sd = _superficie(S)
+        N = _normal(Sd, Trace())
+        lu = [float(mx.valor_real(mx.parse(str(x)), {})) for x in S["limites"][0][1:]]
+        u0, v0 = lu[0] + 0.37 * (lu[1] - lu[0]), 0.83
+        Nv = [mx.valor_real(c, {"u": u0, "v": v0}) for c in N]
+        P0 = [mx.valor_real(c, {"u": u0, "v": v0}) for c in Sd["r"]]
+        fuera = ([P0[0], P0[1], 0.0] if nombre == "lateral exterior" else
+                 [-P0[0], -P0[1], 0.0] if nombre == "lateral interior" else
+                 [0.0, 0.0, 1.0] if nombre == "tapa superior" else [0.0, 0.0, -1.0])
+        if sum(n * w for n, w in zip(Nv, fuera)) <= 0:
+            raise _error("INTERNAL", f"la normal de «{nombre}» no apunta hacia fuera")
+    trace.verificacion("vect.revolucion_normal", "normal exterior comprobada en un punto de "
+                       "cada pieza: " + ", ".join(piezas))
+    return {"limites": limites, "piezas": piezas}

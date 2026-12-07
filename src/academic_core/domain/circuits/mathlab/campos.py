@@ -25,6 +25,7 @@ import cmath
 import math
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import polarizacion as PO
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -423,6 +424,66 @@ def maxwell_plana(E0, B0, k, omega, trace: Trace | None = None) -> dict:
     trace.verificacion("sen.maxwell_c", f"ω/k = {c_med:.6g} y E₀/B₀ = {E0 / B0:.6g} coinciden con "
                                         f"c = 1/√(μ₀ε₀) = {c_teo:.6g} m/s (±0,1 %)")
     return {"c": c_teo, "omega_k": c_med, "E_B": E0 / B0}
+
+
+def corte_guia(a, modo=1, trace: Trace | None = None) -> dict:
+    """Frecuencia de corte del modo TE_n de la guía de anchura a (2026-12-07).
+
+    De la dispersión β² = (ω/c)² − (nπ/a)², el modo n propaga (β real) si y solo si
+    ω > ω_n = nπc/a; la frecuencia mínima que propaga es la del modo 1. ``a``
+    puede ser simbólica (una letra, se supone a > 0) o un número; c es la
+    velocidad de la luz (símbolo ``c``; con a numérico también su valor).
+    Segundo camino: β²(ω_n) = 0 y cambio de signo alrededor de ω_n evaluando la
+    dispersión con c = 299792458 m/s y varios a.
+    """
+    trace = trace if trace is not None else Trace()
+    n = int(modo)
+    if n < 1:
+        raise _error("BAD_INPUT", "modo n ≥ 1")
+    texto_a = str(a).strip()
+    try:
+        expr_a = mx.parse(texto_a)
+    except Exception as exc:  # noqa: BLE001 - lo que no se lee se rechaza
+        raise _error("BAD_INPUT", f"a no se lee: {exc}") from None
+    libres = mx.variables(expr_a)
+    if libres - {texto_a} or (libres and not isinstance(expr_a, mx.Sym)):
+        raise _error("BAD_INPUT", "a tiene que ser un número o una sola letra")
+    if libres and texto_a in ("c", "pi", "e"):
+        raise _error("BAD_INPUT", "la anchura no puede llamarse c, pi ni e")
+    if not libres and not _f(texto_a) > 0:
+        raise _error("BAD_INPUT", "a > 0")
+    den = texto_a if libres else str(Fraction(texto_a))
+    den = den if libres or "/" not in den else f"({den})"
+    pref = "" if n == 1 else f"{n}*"
+    medio = Fraction(n, 2)
+    if libres:
+        omega = mx.parse(f"{pref}pi*c/{den}")
+        frec = mx.parse(f"c/(2*{den})" if medio == Fraction(1, 2) else
+                        (("" if medio == 1 else f"{medio}*") + f"c/{den}" if medio.denominator == 1
+                         else f"{n}*c/(2*{den})"))
+    else:
+        # anchura numérica: coeficientes exactos nπ/a y n/(2a)
+        q = Fraction(texto_a)
+        kw, kf = Fraction(n) / q, medio / q
+        omega = mx.parse(("" if kw == 1 else f"{kw}*") + "pi*c")
+        frec = mx.parse(("" if kf == 1 else f"{kf}*") + "c")
+    trace.metodo("sen.guia_corte_simbolico",
+                 "β² = (ω/c)² − (nπ/a)² ≥ 0 ⇔ ω ≥ nπc/a",
+                 why="el modo propaga si el número de onda axial es real")
+    if libres:
+        trace.hipotesis("sen.guia_a_positiva", f"{texto_a} > 0", "anchura de la guía")
+    # segundo camino numérico
+    for av in ((0.01, 0.3, 2.5) if libres else (_f(texto_a),)):
+        wc = mx.valor_real(omega, {"c": C0, **({texto_a: av} if libres else {})})
+        kc = n * math.pi / av
+        b2 = lambda w: (w / C0) ** 2 - kc ** 2
+        if abs(b2(wc)) > 1e-9 * kc ** 2 or not (b2(wc * 0.999) < 0 < b2(wc * 1.001)):
+            raise _error("DISCREPANT", f"ω_corte no anula la dispersión con a = {av}")
+    trace.verificacion("sen.guia_corte_ok",
+                       "β²(ω_c) = 0 y β² cambia de signo en ω_c (c = 299792458 m/s)")
+    return {"omega_corte": mx.text(omega), "f_corte": mx.text(frec), "modo": n,
+            "hipotesis": f"{texto_a} > 0" if libres else None,
+            "omega_corte_valor": None if libres else mx.valor_real(omega, {"c": C0})}
 
 
 def maxwell_guia(E0, a, omega, trace: Trace | None = None) -> dict:

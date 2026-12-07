@@ -497,6 +497,36 @@ def _camino(F: mx.Expr, ux: str, uy: str, nombre: str) -> mx.Expr:
 # ---------------------------------------------------------------------------
 
 
+def _direccion_racional(direccion: list, trace: Trace) -> list:
+    """Una dirección dada con radicales (``1/sqrt(2)``) proporcional a un vector
+    racional se reduce a ese vector: û no cambia y el resto del cálculo sigue
+    siendo exacto en ℚ. Si las razones entre componentes no son racionales, se
+    deja tal cual y el rechazo de siempre explica por qué."""
+    try:
+        return [_a_frac(d, "la dirección") for d in direccion]
+    except ValidationError:
+        pass
+    comps = [d if isinstance(d, mx.Expr) else mx.parse(str(d)) for d in direccion]
+    base = next((c for c in comps if mx.exact_value(c) != 0 and
+                 (mx.valor_real(c, {}) or 0) != 0), None)
+    if base is None:
+        return list(direccion)
+    signo = 1 if mx.valor_real(base, {}) > 0 else -1
+    razones = []
+    from academic_core.domain.circuits.mathlab import complejos as K
+
+    for c in comps:
+        # razón exacta con el plegado verificado de radicales (√8/2 → √2…)
+        q = mx.exact_value(K._fuerte(mx.Div(c, base)))
+        if q is None:
+            return list(direccion)
+        razones.append(Fraction(q) * signo)
+    trace.regla("mv.direccion_racional",
+                f"dirección {[mx.text(c) for c in comps]} ∝ {[str(r) for r in razones]}",
+                why="misma dirección unitaria û; se trabaja con el vector racional")
+    return razones
+
+
 def derivada_direccional(f: mx.Expr, vars: list[str], punto: dict, direccion: list,
                           trace: Trace | None = None):
     """Direccional: ∇f·û si el punto es diferenciable; si no, la definición.
@@ -508,6 +538,7 @@ def derivada_direccional(f: mx.Expr, vars: list[str], punto: dict, direccion: li
     da un valor, se rechaza con ambos motivos (fail closed).
     """
     trace = trace if trace is not None else Trace()
+    direccion = _direccion_racional(direccion, trace)
     try:
         return _derivada_direccional_grad(f, vars, punto, direccion, trace)
     except (UnsupportedError, ValidationError) as exc:

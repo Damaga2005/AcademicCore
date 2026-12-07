@@ -67,7 +67,10 @@ def test_diferencia_de_raices_misma_rama_por_derecha():
     # √h − √(h+h²) = −h²/(√h+√(h+h²)) → 0 (h = x−1 → 0⁺).
     traza = L.Trace()
     assert _exacto("sqrt(x-1)-sqrt(x-1+(x-1)^2)", "1", "+", traza) == Fraction(0)
-    assert "limite.puiseux" in _reglas(traza)
+    # desde el 2026-12-07 la serie de Puiseux de `limite._laurent` ya no rellena
+    # coeficientes y resuelve el caso por el término principal; la sustitución
+    # explícita x = p + sᵈ queda como respaldo
+    assert {"limite.puiseux", "limite.principal"} & set(_reglas(traza))
 
 
 def test_diferencia_de_raices_con_escala_da_menos_un_medio():
@@ -119,7 +122,11 @@ def test_dos_lados_en_punto_de_rama_coinciden():
     traza = L.Trace()
     assert _exacto("(x-1)^(1/3)-(x-1+(x-1)^2)^(1/3)", "1", "", traza) == Fraction(0)
     etiquetas = [paso.label for paso in traza.steps if paso.rule == "limite.puiseux"]
-    assert any("±" in texto and "ambos lados" in texto for texto in etiquetas), etiquetas
+    assert (any("±" in texto and "ambos lados" in texto for texto in etiquetas)
+            or "limite.principal" in _reglas(traza)), etiquetas
+    # el bilateral solo vale si los dos laterales coinciden
+    assert _exacto("(x-1)^(1/3)-(x-1+(x-1)^2)^(1/3)", "1", "+") == Fraction(0)
+    assert _exacto("(x-1)^(1/3)-(x-1+(x-1)^2)^(1/3)", "1", "-") == Fraction(0)
 
 
 def test_dos_lados_en_punto_de_rama_falla_cerrado():
@@ -202,7 +209,7 @@ def test_traza_puiseux_finito_sobrevive_a_serializar():
     _resolver("(sqrt(x-1)-sqrt(x-1+(x-1)^2))/(x-1)^(3/2)", "1", "+", traza)
     texto = traza.to_text()
     assert L.Trace.from_text(texto).to_text() == texto
-    assert any(paso.rule == "limite.puiseux" for paso in traza.steps)
+    assert any(paso.rule in ("limite.puiseux", "limite.principal") for paso in traza.steps)
 
 
 # ---------------------------------------------------------------------------

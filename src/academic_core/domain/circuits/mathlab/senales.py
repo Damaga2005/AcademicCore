@@ -442,6 +442,10 @@ def convolucion(x: list[Segmento], h: list[Segmento],
     xs = [s for s in x if isinstance(s, Segmento)]
     hs = [s for s in h if isinstance(s, Segmento)]
     for s in xs + hs:
+        if s.a is None:
+            # 2026-12-07: antes reventaba con TypeError al comparar b > None.
+            raise _no("trozo que empieza en −∞: la convolución solo admite "
+                      "señales con inicio finito")
         if s.b is not None and not s.b > s.a:
             raise _error("BAD_INPUT", "trozo con b ≤ a")
     trace.hipotesis("sen.conv_soporte",
@@ -493,7 +497,10 @@ def convolucion(x: list[Segmento], h: list[Segmento],
     rupturas = sorted(rup)
     rupturas = [r + des for r in rupturas]
     # valores exactos en puntos medios (trozos constantes → lineal a trozos)
-    solo_const = all(s.c1 == 0 and (s.r is None or s.r == 0) for s in base_x + base_h)
+    # trozos constantes de soporte FINITO: lineal a trozos por puntos medios; un
+    # escalón (cola constante infinita) va por la integración exacta por tramos
+    solo_const = all(s.c1 == 0 and (s.r is None or s.r == 0) and s.b is not None
+                     for s in base_x + base_h)
     tramos = []
     if rupturas:
         if solo_const:
@@ -541,8 +548,21 @@ def convolucion(x: list[Segmento], h: list[Segmento],
                     tramos.append({"a": a, "b": b, "expr": f"y({m:.4g}) = {ym:.6g}",
                                    "ya": None, "yb": None, "ym": ym})
     # integral y duración: ∫y = ∫x·∫h (exacta por familias)
-    int_x = _int_exacta(base_x, deltas_x)
-    int_h = _int_exacta(base_h, deltas_h)
+    try:
+        int_x = _int_exacta(base_x, deltas_x)
+        int_h = _int_exacta(base_h, deltas_h)
+    except UnsupportedError:
+        # señales causales no integrables (escalón): y existe punto a punto y sus
+        # tramos exactos se contrastan con la evaluadora; ∫y no existe y no se da
+        causales = all(sg.a is not None for sg in base_x + base_h)
+        if not (causales and tramos and all(t.get("exacto") for t in tramos)):
+            raise
+        trace.verificacion("sen.conv_no_integrable",
+                           "x y h causales no integrables: ∫y diverge; los tramos exactos "
+                           "se contrastaron punto a punto con la evaluadora numérica")
+        return {"rupturas": rupturas, "tramos": tramos, "integral": None,
+                "desplazamiento_deltas": des, "escala_deltas": esc,
+                "verificado": True}
     int_y = int_x * int_h
     # segundo camino: ∫y por cuadratura de la evaluadora + duración
     if tramos and solo_const:
@@ -752,10 +772,16 @@ def _conv_exacta(base_x, base_h, rupturas, des, esc):
                 LM_ = importlib.import_module(
                     "academic_core.domain.circuits.mathlab.limite")
                 rl = LM_.limite(expr, "t", "oo")
-                if rl.expr is None or rl.valor in ("+∞", "−∞", "no existe"):
+                causales = all(sg.a is not None for sg in base_x + base_h)
+                if rl.valor in ("+∞", "−∞") and causales:
+                    # dos señales causales (p. ej. u ∗ u): la convolución existe
+                    # punto a punto aunque no sea integrable; la cola crece
+                    limite = None
+                elif rl.expr is None or rl.valor in ("+∞", "−∞", "no existe"):
                     return None
-                limite = rl.expr
-                yb = limite                     # límite analítico t → ∞
+                else:
+                    limite = rl.expr
+                yb = limite                     # límite analítico t → ∞ (None si diverge)
                 _verifica_forma_cerrada_cola(expr, mx_, base_x, base_h, des, esc)
             except ValidationError:
                 raise
@@ -774,7 +800,7 @@ def _conv_exacta(base_x, base_h, rupturas, des, esc):
         tramo = {"a": a, "b": b, "expr": mx_.pretty(expr), "_expr": expr,
                  "ya": ya, "yb": yb, "ym": ym, "exacto": True}
         if b is None:
-            tramo["limite"] = mx_.pretty(limite)
+            tramo["limite"] = mx_.pretty(limite) if limite is not None else "∞ (no acotada)"
         tramos.append(tramo)
     # segundo camino: la evaluadora numérica independiente en 3 puntos por tramo
     for tr in tramos:

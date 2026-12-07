@@ -992,6 +992,74 @@ def svd(A, trace: Trace | None = None) -> dict:
     return {"sigma": sig, "U": Ut, "V": Vt, "rango": r}
 
 
+def svd_completa(A, trace: Trace | None = None) -> dict:
+    """SVD completa A = U·Σ·Vᵀ con U m×m y V n×n (2026-12-07, MIT 18.06SC Lect. 29).
+
+    Parte de la reducida (:func:`svd`) y completa V con una base ortonormal de
+    N(A) y U con una de N(Aᵀ). Los dos núcleos son racionales aunque el
+    espectro no lo sea (A es racional), así que se calculan exactos con
+    ``autovectores(AᵀA, 0)`` y ``autovectores(AAᵀ, 0)``, Gram-Schmidt exacto y
+    normalización con raíces. Los signos de las columnas nuevas son un convenio
+    (multiplican σ = 0). Comprobación: U, V ortogonales y U·Σ·Vᵀ = A, en coma
+    flotante sobre las expresiones exactas.
+    """
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+
+    trace = trace if trace is not None else Trace()
+    r = svd(A, trace)
+    A = _a_frac(A)
+    m, n = len(A), len(A[0])
+
+    def completa(M, dim: int) -> list[list[str]]:
+        if dim == 0:
+            return []
+        base = autovectores(M, 0, trace)
+        orto = gram_schmidt(base, trace=trace) if len(base) > 1 else base
+        if len(orto) != dim:
+            raise _error("INTERNAL", f"núcleo de dimensión {len(orto)}, se esperaba {dim}")
+        cols = []
+        for v in orto:
+            nv = sum(x * x for x in v)
+            cols.append([mx.text(MI._limpio(MI.leer(f"({x})/({_raiz_txt(nv)})"))) for x in v])
+        return cols
+
+    rango = r["rango"]
+    V_extra = completa(_prod(_t(A), A), n - rango)
+    U_extra = completa(_prod(A, _t(A)), m - rango)
+    U = r["U"] + U_extra
+    V = r["V"] + V_extra
+
+    def num(cols):
+        out = []
+        for c in cols:
+            fila = []
+            for t in c:
+                val = mx.valor_real(mx.parse(t), {})
+                if val is None:
+                    raise _error("DISCREPANT", f"columna no evaluable: {t}")
+                fila.append(float(val))
+            out.append(fila)
+        return out
+    Un, Vn = num(U), num(V)
+    sig = [float(mx.valor_real(mx.parse(s), {})) for s in r["sigma"]]
+    for X, d in ((Un, m), (Vn, n)):
+        if len(X) != d:
+            raise _error("INTERNAL", "la base completada no tiene la dimensión del espacio")
+        for a in range(d):
+            for b in range(d):
+                if abs(sum(x * y for x, y in zip(X[a], X[b])) - (1.0 if a == b else 0.0)) > 1e-9:
+                    raise _error("DISCREPANT", "U o V completas no son ortogonales")
+    for i in range(m):
+        for j in range(n):
+            val = sum(Un[k][i] * sig[k] * Vn[k][j] for k in range(rango))
+            if abs(val - float(A[i][j])) > 1e-9:
+                raise _error("DISCREPANT", "U·Σ·Vᵀ ≠ A con las bases completadas")
+    trace.verificacion("algebra.svd_completa_ok",
+                       f"U ({m}×{m}) y V ({n}×{n}) ortogonales; U·Σ·Vᵀ = A")
+    return {**r, "U": U, "V": V, "completa": True}
+
+
 def _svd_cuadratica(A, B, vals, trace) -> dict:
     """SVD reducida exacta cuando AᵀA tiene espectro real de grado ≤ 2.
 
@@ -2186,3 +2254,104 @@ def potencia_simbolica(A, trace=None):
     return MA.potencia_simbolica(A, trace=trace)
 
 
+
+
+# ---------------------------------------------------------------------------
+# curvas de nivel f(x, y) = k de un polinomio de grado 2 (auditoría 2026-12-07)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class CurvasNivel:
+    forma_canonica: str          # f = A(x − x₀)² + C(y − y₀)² + m  (B = 0) o con la rotación
+    centro: list[Fraction]
+    valor_centro: Fraction       # m = f(x₀, y₀)
+    familias: list[tuple[str, str]]   # (condición sobre k, tipo de curva)
+    radio: str | None            # √((k − m)/A) cuando son circunferencias
+    conica: "ConicaResultado"
+
+
+def curvas_nivel(f: str, variables=("x", "y"), k: str = "k",
+                 trace: Trace | None = None) -> CurvasNivel:
+    """Las curvas f(x, y) = k de un polinomio de grado 2 con centro (I₂ ≠ 0):
+    completa cuadrados (exacto), da el centro, el valor m = f(centro), el tipo de
+    curva según k y, si son circunferencias, el radio. La forma canónica se
+    comprueba como identidad de polinomios exacta. Sin centro (familias
+    parabólicas) se declara no soportado."""
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import sistemas as SI
+
+    trace = trace if trace is not None else Trace()
+    x, y = (str(v) for v in variables)
+    e = mx.parse(str(f))
+    libres = mx.variables(e) - {x, y}
+    if libres:
+        raise _error("BAD_INPUT", f"letras sin valor en f: {', '.join(sorted(libres))}")
+    try:
+        p = SI._a_exp(P.as_poly(e), [x, y])
+    except (ValidationError, UnsupportedError) as exc:
+        raise _no(f"f no es un polinomio en {x}, {y}: {exc}") from None
+    if any(sum(m) > 2 for m in p) or not any(sum(m) == 2 for m in p):
+        raise _no("f no es un polinomio de grado exactamente 2: sus curvas de nivel no son "
+                  "cónicas")
+    c = lambda i, j: p.get((i, j), Fraction(0))  # noqa: E731
+    A, B, C_ = c(2, 0), c(1, 1) / 2, c(0, 2)
+    D, E, F0 = c(1, 0) / 2, c(0, 1) / 2, c(0, 0)
+    trace.regla("nivel.coeficientes", f"f = {A}{x}² + {2 * B}{x}{y} + {C_}{y}² + {2 * D}{x} + "
+                                      f"{2 * E}{y} + {F0}",
+                why="f = k es la cónica A x² + 2B xy + C y² + 2D x + 2E y + (F − k) = 0: "
+                    "solo el término independiente depende de k")
+    con = clasificar_conica(A, B, C_, D, E, F0, trace=trace)
+    if con.centro is None:
+        raise _no("las curvas de nivel no tienen centro (I₂ = 0, familia parabólica): "
+                  "la forma canónica por completación de cuadrados no está implementada")
+    x0, y0 = con.centro
+    m = A * x0 ** 2 + 2 * B * x0 * y0 + C_ * y0 ** 2 + 2 * D * x0 + 2 * E * y0 + F0
+
+    def _t(v: Fraction) -> str:
+        return f"({v})" if v.denominator != 1 or v < 0 else str(v)
+
+    def _desp(var: str, v: Fraction) -> str:
+        return var if v == 0 else (f"({var} - {_t(v)})" if v > 0 else f"({var} + {_t(-v)})")
+
+    X, Y = _desp(x, x0), _desp(y, y0)
+    canon = ""
+    for coef, cuerpo in ((A, f"{X}^2"), (2 * B, f"{X}*{Y}"), (C_, f"{Y}^2"), (m, "")):
+        if coef == 0:
+            continue
+        mag = abs(coef)
+        termino = (str(mag) if not cuerpo else
+                   cuerpo if mag == 1 else
+                   f"{mag}*{cuerpo}" if mag.denominator == 1 else f"({mag})*{cuerpo}")
+        canon += (("-" if coef < 0 else "") + termino if not canon else
+                  (" - " if coef < 0 else " + ") + termino)
+    dif = P.as_poly(mx.Sub(mx.parse(canon), e))
+    if any(cf != 0 for cf in dif.values()):
+        raise _error("DISCREPANT", f"la forma canónica {canon} no coincide con f")
+    trace.regla("nivel.cuadrados", f"f = {canon}",
+                why="completar cuadrados es trasladar al centro, donde se anula el gradiente; "
+                    "el término que queda es m = f(centro)")
+    trace.verificacion("nivel.identidad", "f − (forma canónica) = 0 como polinomio (exacto)")
+    I2 = A * C_ - B * B
+    circ = A == C_ and B == 0
+    radio = None
+    if I2 > 0:
+        pos = A > 0
+        mayor, menor = (">", "<") if pos else ("<", ">")
+        nombre = "circunferencias" if circ else "elipses"
+        familias = [(f"{k} {mayor} {m}", nombre), (f"{k} = {m}", f"el punto ({x0}, {y0})"),
+                    (f"{k} {menor} {m}", "vacío")]
+        if circ:
+            dentro = f"{k} - {m}" if m > 0 else (f"{k} + {-m}" if m < 0 else k)
+            radio = f"sqrt({dentro})" if A == 1 else f"sqrt(({dentro})/{_t(A)})"
+            rv = mx.valor_real(mx.parse(radio), {k: float(m) + 7.0})
+            if rv is None or abs(rv * rv * float(A) - 7.0) > 1e-9:
+                raise _error("DISCREPANT", f"radio {radio} incoherente con la forma canónica")
+    else:
+        familias = [(f"{k} ≠ {m}", "hipérbolas"),
+                    (f"{k} = {m}", "dos rectas que se cortan en el centro")]
+    trace.regla("nivel.familias", "; ".join(f"{cond}: {tipo}" for cond, tipo in familias)
+                + (f"; radio = {radio}" if radio else ""),
+                why="en la forma canónica, f = k equivale a la cuadrática del centro igual a "
+                    "k − m: su signo frente a la signatura decide el tipo")
+    return CurvasNivel(canon, [x0, y0], m, familias, radio, con)

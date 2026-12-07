@@ -53,7 +53,7 @@ Una familia no puede declararse **CERTIFICADA** si falta cualquiera de los punto
 # 3. MATH_LAB
 
 ## M-00 Aritmética y álgebra elemental
-**Estado global: PARCIAL/pendiente de inventario exhaustivo.**
+**Estado global: IMPLEMENTADO_SIN_CERTIFICAR** (reconciliado el 2026-12-07 con `MATHLAB-HUECOS-TEORICOS.md` §5, que ya lo clasificaba así; antes ponía «PARCIAL/pendiente de inventario exhaustivo»). El inventario exhaustivo de esta familia sigue pendiente.
 
 - enteros, racionales y reales;
 - fracciones y simplificación;
@@ -201,7 +201,7 @@ periodo mínimo, y un periodo sin mínimo no lo usa una carta de signos.
 
 Lo que salió limpio: T-16 entero, las otras cinco familias de ramas de T-11, y el
 periodo, la frecuencia, la amplitud y los ceros de T-23. 159 comprobaciones nuevas
-en `tests/test_mathlab_auditoria.py`, que pasa de 326 a 485.
+en `tests/test_mathlab_auditoria.py`, que pasó de 326 a 485 en aquella revisión (hoy define 526, `pytest --collect-only`, 2026-12-07).
 
 **T-13: dos escrituras de la misma pregunta, y dos respuestas.** Cerrado el
 resto del hueco que quedaba, y con él tres bugs de respuesta falsa:
@@ -362,7 +362,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - condiciones y estabilidad numérica.
 
 ## M-06 Cálculo vectorial
-**Estado: CERTIFICADO EN ALCANCE ACOTADO (auditoría de 2026-10-14): muestras canónicas y 101+41 pruebas; no implica corrección para toda entrada ni CI ejecutado.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (auditoría de 2026-10-14): muestras canónicas y 101+39 pruebas (`teoremas_calculo` define 39, no 41: recuento del 2026-12-07); no implica corrección para toda entrada ni CI ejecutado.**
 
 El «PENDIENTE» que figuraba aquí era falso en el otro sentido: desde ML-5/6/7/13 hay
 código para casi todo el temario (`varias.py`, `multiple.py`, `vectorial.py`,
@@ -384,7 +384,7 @@ ejemplos y ejercicios con su número de página exacta (pp. 22–96), análisis 
 regularidad de rango jacobiano en múltiples ligaduras (Teorema 5.17), diferenciabilidad en ℝⁿ y
 trazabilidad axiomática de las 6 demostraciones formales del Capítulo 9.
 
-Pruebas de la suite: `tests/test_mathlab_m06_vectorial.py` (101 tests) y `tests/test_mathlab_teoremas_calculo.py` (41 tests).
+Pruebas de la suite: `tests/test_mathlab_m06_vectorial.py` (101 tests) y `tests/test_mathlab_teoremas_calculo.py` (39 tests; antes ponía 41).
 Oráculos independientes del motor: SymPy, SciPy, mpmath y formas analíticas cerradas con página exacta.
 
 | ID | cap. | familia | dónde | casos límite cubiertos | tests | estado |
@@ -423,7 +423,7 @@ hipótesis comprobadas por muestreo (C¹ en la región, inyectividad, continuida
 ∂f/∂t) se dicen como tales: el muestreo **refuta** con un contraejemplo y **no
 prueba** con su ausencia.
 
-**Estado global del bloque M-06:** **CERTIFICADO AL 100%**.
+**Estado global del bloque M-06:** CERTIFICADO EN ALCANCE ACOTADO (el mismo estado de la cabecera; antes esta línea decía «CERTIFICADO AL 100%», que contradecía la cabecera y no tiene evidencia de toda entrada). La auditoría del 2026-12-07 encontró que el volumen del elipsoide con a, b, c simbólicos no estaba soportado por `multiple` y que la integral 2023-P2 en cartesianas solo salía numérica con una estimación de error ≈ 500× optimista; en la segunda pasada del mismo día se corrigieron (parámetros positivos declarados con `parametros`; paso automático a polares; error declarado ya no optimista en 3 integrandos contrastados con SciPy, sin ser una cota demostrada) y se añadieron regiones de revolución por desigualdades, `angulo_curvas` y `curvas_nivel` (`MATHLAB-HUECOS-TEORICOS.md` §8). Ninguna fila de esta tabla se ha recertificado con el criterio 10 de valor.
 
 ## M-07 Ecuaciones diferenciales y transformadas
 **Estado: IMPLEMENTADO_PARCIAL (reconciliado 2026-11-19): operaciones registradas y probadas; quedan límites declarados en `MATHLAB-HUECOS-TEORICOS.md`.**
@@ -1280,15 +1280,22 @@ Además del contenido técnico, los cinco labs deben compartir el mismo catálog
 | Hipótesis | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Selección de método | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Pasos explicados | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Verificación independiente | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Verificación independiente | ◐¹ | ✓ | ✓ | ✓ | ✓ |
 | Incertidumbre/error | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Gráfica/diagrama | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Ejercicio paramétrico | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Semilla reproducible | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Corrección de errores | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Historial de intentos | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Exportación de informe | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Historial de intentos | ◐² | ✓ | ✓ | ✓ | ✓ |
+| Exportación de informe | ◐² | ✓ | ✓ | ✓ | ✓ |
 | Accesibilidad | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+Notas de la columna MATH (auditoría del 2026-12-07; las demás columnas no se han revisado
+aquí): ¹ cada operación sella con su propio segundo camino, pero en producción **no hay
+verificadores externos registrados** (`contract.verificadores()` devuelve `()`) y hasta esa
+fecha el certificador no comparaba valores. ² `mathlab_bridge` (banco D6 / maestría) existe y
+tiene 4 pruebas, pero la interfaz de MathLab no lo usa; la única exportación de la interfaz es
+la gráfica en PNG; no hay historial de intentos ni informe exportable en MathLab.
 
 ## 9. Regla de auditoría
 
@@ -1312,7 +1319,7 @@ Los documentos individuales conservan el detalle propio de cada laboratorio. Est
 ## Auditoría de la trigonometría
 
 Un barrido del motor entero buscando **respuestas falsas**, no capacidades
-faltantes. Vive en `tests/test_mathlab_auditoria.py` (326 comprobaciones) y
+faltantes. Vive en `tests/test_mathlab_auditoria.py` (326 comprobaciones en su origen; 526 al 2026-12-07) y
 comprueba cada cosa por un camino que no consulta el cálculo que la produjo:
 
 | familia | segundo camino |

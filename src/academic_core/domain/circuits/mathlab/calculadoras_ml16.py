@@ -161,6 +161,13 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
                    f"ω/k = {r['omega_k']:.6g} m/s; E₀/B₀ = {r['E_B']:.6g} m/s; "
                    f"c = {r['c']:.6g} m/s: es solución de Maxwell",
                    "Maxwell por sustitución", f"c = {r['c']:.6g} m/s")
+    if calculo == "corte":
+        r = F.corte_guia(e.get("a", "a"), e.get("modo", 1), trace)
+        txt = f"ω_corte = {r['omega_corte']}; f_corte = {r['f_corte']} (modo {r['modo']})"
+        if r["omega_corte_valor"] is not None:
+            txt += f"; ω_corte ≈ {r['omega_corte_valor']:.6g} rad/s"
+        return _ok(peticion, trace, {"texto": txt, **r}, "dispersión de la guía",
+                   "β²(ω_c) = 0 comprobado numéricamente")
     if calculo == "guia":
         r = F.maxwell_guia(e.get("E0", 1), e.get("a", "0.1"),
                            e.get("omega", "2e10"), trace)
