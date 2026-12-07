@@ -25,6 +25,57 @@ from academic_core.domain.circuits.orbital import ground as G
 from academic_core.domain.circuits.orbital import orbit_state as OS
 from academic_core.domain.circuits.orbital import problems as P
 
+
+def _disk_overlap_oracle(a, b, c, n=1500):
+    """Fracción visible del disco solar (radio a) tapado por el disco (radio b) a distancia c:
+    integración por bandas en float, sin la fórmula de los dos círculos."""
+    vis = 0.0
+    tot = 0.0
+    for i in range(n):
+        x = -a + (i + 0.5) * 2 * a / n
+        half = math.sqrt(max(0.0, a * a - x * x))
+        tot += 2 * half
+        # intervalo y ocultado por el círculo del cuerpo centrado en (c, 0)
+        dx = x - c
+        if b * b > dx * dx:
+            hb = math.sqrt(b * b - dx * dx)
+            lo, hi = max(-half, -hb), min(half, hb)
+            vis += 2 * half - max(0.0, hi - lo)
+        else:
+            vis += 2 * half
+    return vis / tot
+
+
+def test_conical_shadow_regions_and_penumbra_against_strip_integration():
+    re_, au = D("6378137"), D("149597870700")
+    sun = (au, D(0), D(0))
+    r_orbit = D("7000000")
+    seen = set()
+    # Satélite en el plano de la eclíptica, del lado nocturno, a distintas alturas sobre el eje.
+    # La penumbra ocupa una franja de ~27 km alrededor de y ≈ 6 378 km a esta altura.
+    for y_km in ("0", "3000", "6300", "6360", "6367", "6372", "6378", "6384", "6389", "6400",
+                 "6500", "6900"):
+        y = D(y_km) * 1000
+        x = -(r_orbit * r_orbit - y * y).sqrt()
+        res = G.conical_shadow((x, y, D(0)), sun, re_)
+        assert res.verified, y_km
+        seen.add(res.region)
+        oracle = _disk_overlap_oracle(float(res.sun_angular_radius_rad),
+                                      float(res.body_angular_radius_rad), float(res.separation_rad))
+        assert abs(float(res.illuminated_fraction) - oracle) < 2e-4, (y_km, res.region)
+    assert {"umbra", "penumbra", "sol"} <= seen
+    # Lado diurno: sol pleno; muy lejos (más allá del vértice de la umbra): anular.
+    assert G.conical_shadow((D("7000000"), D(0), D(0)), sun, re_).region == "sol"
+    far = G.conical_shadow((D("-3000000000"), D(0), D(0)), sun, re_)
+    assert far.region == "anular" and far.verified
+    a, b = float(far.sun_angular_radius_rad), float(far.body_angular_radius_rad)
+    assert abs(float(far.illuminated_fraction) - (1 - b * b / (a * a))) < 1e-12
+    # Coherencia con la sombra cilíndrica en el eje: umbra.
+    assert G.eclipse_state((-r_orbit, D(0), D(0)), (D(1), D(0), D(0)), re_)
+    with pytest.raises(ControlError):
+        G.conical_shadow((D(1000), D(0), D(0)), sun, re_)
+
+
 A_WGS, F_WGS = D("6378137"), D(1) / D("298.257223563")
 MU = D("3.986004418E14")
 

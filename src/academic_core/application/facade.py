@@ -72,7 +72,8 @@ class AcademicApp:
         from academic_core.infrastructure.circuit_exercises import CircuitExercisesRepository
         self.circuit_exercises = CircuitExercisesService(CircuitExercisesRepository(self.db))
         from academic_core.application.aero_exercises import AeroExerciseService
-        self.aero_exercises = AeroExerciseService()
+        from academic_core.infrastructure.aero_exercises import AeroExercisesRepository
+        self.aero_exercises = AeroExerciseService(AeroExercisesRepository(self.db))
         from academic_core.application.circuits_tutor import CircuitTutorService
         from academic_core.infrastructure.circuit_tutor import CircuitTutorRepository
         vision = None

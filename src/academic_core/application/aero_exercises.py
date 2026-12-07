@@ -16,6 +16,7 @@ Nada aquí calcula física: todo valor viene del motor.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -95,46 +96,114 @@ _BANK = (
 )
 
 
+_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+MAX_STATEMENT = 2000
+
+
+def _engine_value(ex: AeroExercise) -> tuple:
+    try:
+        trace = maneuver_trace.explain_maneuver(ex.kind, **dict(ex.data))
+    except Exception as exc:  # entrada inválida del enunciado: fallo cerrado
+        raise ValidationError(f"ENGINE_FAILED: el motor no resolvió {ex.key}: {exc}") from exc
+    steps = {name: val.number for e in trace.events for name, val in e.values
+             if e.kind.name == "STEP"}
+    failed = [e for e in trace.events if e.kind.name == "ERROR"]
+    if failed or ex.asked not in steps:
+        raise ValidationError(f"ENGINE_FAILED: el motor no resolvió {ex.key}")
+    verified = all(e.check.status.name == "PASS" for e in trace.checks()) and bool(trace.checks())
+    return steps[ex.asked], verified, trace
+
+
 class AeroExerciseService:
-    """Carga, resuelve (motor + E0) y corrige ejercicios de maniobras."""
+    """Carga, resuelve (motor + E0) y corrige ejercicios aeroespaciales.
 
-    def keys(self) -> tuple:
-        return tuple(e.key for e in _BANK)
+    Sin repositorio solo existe el banco fijo del código. Con ``repo`` (SQLite, migración 033)
+    cada alumno puede guardar ejercicios propios —solo si el motor los resuelve y verifica— y
+    sus intentos corregidos quedan registrados.
+    """
 
-    def get(self, key: str) -> AeroExercise:
-        for e in _BANK:
+    def __init__(self, repo=None):
+        self.repo = repo
+
+    def _own(self, student_id: str | None) -> tuple:
+        if self.repo is None or not student_id:
+            return ()
+        return tuple(AeroExercise(r["clave"], r["enunciado"], r["tipo"], r["datos"], r["pregunta"],
+                                  r["unidad"]) for r in self.repo.propios(student_id))
+
+    def keys(self, student_id: str | None = None) -> tuple:
+        return tuple(e.key for e in _BANK) + tuple(e.key for e in self._own(student_id))
+
+    def get(self, key: str, student_id: str | None = None) -> AeroExercise:
+        for e in _BANK + self._own(student_id):
             if e.key == key:
                 return e
         raise ConfigurationError(f"unknown aero exercise: {key}")
 
-    def solve(self, key: str):
+    def solve(self, key: str, student_id: str | None = None):
         """Traza E0 del motor para el ejercicio (resultado, pasos y comprobaciones)."""
-        ex = self.get(key)
-        return maneuver_trace.explain_maneuver(ex.kind, **dict(ex.data))
+        return _engine_value(self.get(key, student_id))[2]
 
-    def engine_value(self, key: str) -> tuple:
-        ex = self.get(key)
-        trace = self.solve(key)
-        steps = {name: val.number for e in trace.events for name, val in e.values
-                 if e.kind.name == "STEP"}
-        failed = [e for e in trace.events if e.kind.name == "ERROR"]
-        if failed or ex.asked not in steps:
-            raise ValidationError(f"ENGINE_FAILED: el motor no resolvió {key}")
-        verified = all(e.check.status.name == "PASS" for e in trace.checks()) and bool(trace.checks())
-        return steps[ex.asked], verified, trace
+    def engine_value(self, key: str, student_id: str | None = None) -> tuple:
+        return _engine_value(self.get(key, student_id))
 
-    def check(self, key: str, answer: str) -> AeroAnswer:
-        ex = self.get(key)
+    # -- banco persistente ------------------------------------------------------------------
+    def save_own(self, student_id: str, key: str, statement: str, kind: str, data: dict,
+                 asked: str, unit: str) -> AeroExercise:
+        """Guarda un ejercicio propio. Antes, el motor debe resolverlo y verificarlo."""
+        if self.repo is None:
+            raise ConfigurationError("banco persistente no disponible (sin repositorio)")
+        if not student_id:
+            raise ValidationError("student_id requerido")
+        if not isinstance(key, str) or not _KEY_RE.match(key):
+            raise ValidationError("clave: minúsculas, dígitos y guiones (1–64)")
+        if key in {e.key for e in _BANK}:
+            raise ValidationError(f"clave reservada por el banco fijo: {key}")
+        if not isinstance(statement, str) or not statement.strip() or len(statement) > MAX_STATEMENT:
+            raise ValidationError(f"enunciado: texto no vacío de hasta {MAX_STATEMENT} caracteres")
+        if kind not in maneuver_trace.MANEUVER_KINDS:
+            raise ValidationError(f"tipo desconocido: {kind!r}")
+        if not isinstance(data, dict) or not data or not all(
+                isinstance(k, str) and isinstance(v, str) for k, v in data.items()):
+            raise ValidationError("datos: diccionario no vacío de textos")
+        if not isinstance(asked, str) or not asked or not isinstance(unit, str):
+            raise ValidationError("pregunta y unidad requeridas")
+        ex = AeroExercise(key, statement.strip(), kind, tuple(sorted(data.items())), asked, unit)
+        _value, verified, _trace = _engine_value(ex)
+        if not verified:
+            raise ValidationError(f"ENGINE_UNVERIFIED: el motor no verificó {key}; no se guarda")
+        if not self.repo.guarda_propio(student_id, ex.key, ex.statement, ex.kind, ex.data,
+                                       ex.asked, ex.unit):
+            raise ValidationError(f"ya existe un ejercicio propio con la clave {key}")
+        return ex
+
+    def own(self, student_id: str) -> tuple:
+        return self._own(student_id)
+
+    def delete_own(self, student_id: str, key: str) -> bool:
+        if self.repo is None:
+            raise ConfigurationError("banco persistente no disponible (sin repositorio)")
+        return self.repo.borra_propio(student_id, key)
+
+    def attempts(self, student_id: str, limit: int = 50) -> list:
+        return [] if self.repo is None else self.repo.intentos(student_id, limit)
+
+    def check(self, key: str, answer: str, student_id: str | None = None) -> AeroAnswer:
+        ex = self.get(key, student_id)
         try:
             given = Decimal(str(answer).strip().replace(",", "."))
         except (InvalidOperation, ValueError) as exc:
             raise ValidationError(f"invalid answer: {str(answer)[:40]!r}") from exc
         if not given.is_finite():
             raise ValidationError("invalid answer: must be finite")
-        value, verified, trace = self.engine_value(key)
+        value, verified, trace = _engine_value(ex)
         rel = (given - value).copy_abs() / value.copy_abs() if value != 0 else given.copy_abs()
-        return AeroAnswer(key, bool(verified and rel <= ANSWER_REL_TOL), value, ex.unit, rel,
-                          verified, trace.to_json())
+        res = AeroAnswer(key, bool(verified and rel <= ANSWER_REL_TOL), value, ex.unit, rel,
+                         verified, trace.to_json())
+        if self.repo is not None and student_id:
+            self.repo.registra_intento(student_id, key, str(answer).strip(), res.correct, str(value),
+                                       str(rel), verified)
+        return res
 
     def evidence(self, key: str, answer: str | None, *, student_id: str, session_id: str,
                  assessment_id: str, attempt_number: int = 1, concepts: tuple = (),
@@ -145,7 +214,7 @@ class AeroExerciseService:
         (``None`` o vacía) → ítem omitido sin veredicto; un motor sin verificar → sin
         veredicto (``needs_review``) y ``verified=False``: no actualiza la maestría.
         """
-        ex = self.get(key)
+        ex = self.get(key, student_id)
         if concepts and not topic_ref:
             raise ValidationError("con conceptos hace falta topic_ref (la maestría lo exige)")
         digest = hashlib.sha256(repr((ex.key, ex.kind, ex.data, ex.asked)).encode()).hexdigest()
@@ -153,7 +222,7 @@ class AeroExerciseService:
         if raw is None or not raw.strip():
             verdict, ratio, reason, verified = None, Decimal(0), "omitted", True
         else:
-            res = self.check(key, raw)
+            res = self.check(key, raw, student_id)
             verified = res.verified
             verdict = res.correct if verified else None
             ratio = Decimal(1) if verdict else Decimal(0)

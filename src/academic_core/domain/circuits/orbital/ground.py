@@ -15,6 +15,8 @@
   ``state_vector.propagate_state``; barrido de paso fijo y bisección de los cruces.
 * ``coverage``: ángulo de nadir η, ángulo central λ y alcance máximo para una elevación mínima.
 * ``eclipse_state`` y ``eclipse_fraction``: sombra cilíndrica del cuerpo (sin penumbra).
+* ``conical_shadow``: sombra cónica por radios aparentes (sol, penumbra, umbra, anular) y
+  fracción visible del disco solar.
 
 Segundo camino (comprobaciones): |SEZ| = alcance, sin(el) = ρ̂·ẑ_local por otro producto, ida y
 vuelta geodésica, ley de los cosenos en la cobertura, identidades de la sombra.
@@ -37,7 +39,7 @@ from academic_core.domain.circuits.math.trig import decimal_acos, decimal_asin, 
 from academic_core.domain.circuits.orbital.lambert import cross, dot, norm, scale, sub
 from academic_core.domain.circuits.orbital.orbit_state import gmst_deg
 from academic_core.domain.circuits.orbital.state_vector import propagate_state
-from academic_core.domain.circuits.orbital.transfers import compare, compare_abs
+from academic_core.domain.circuits.orbital.transfers import Check, compare, compare_abs
 
 GROUND_VERSION = "ae-ground/1"
 _TINY = Decimal("1E-30")
@@ -508,3 +510,81 @@ def eclipse_fraction(altitude_m: Decimal, beta_rad: Decimal, body_radius_m: Deci
         decimal_acos(ctx.divide(decimal_sqrt(ctx.add(ctx.multiply(h, h), ctx.multiply(Decimal(2), ctx.multiply(rb, h)))), rs)),
         decimal_pi()), ctx.divide(crit, decimal_pi())),)
     return EclipseFraction(beta, crit, frac, ctx.multiply(frac, period), checks)
+
+
+# -- eclipses (sombra cónica: umbra, penumbra, anular) ----------------------------------------
+
+SUN_RADIUS_M = Decimal("695700000")  # radio solar nominal (IAU 2015, resolución B3)
+
+
+@dataclass(frozen=True)
+class ConicalShadow:
+    region: str               # "sol", "penumbra", "umbra" o "anular"
+    illuminated_fraction: Decimal  # fracción del disco solar visible (0..1)
+    sun_angular_radius_rad: Decimal
+    body_angular_radius_rad: Decimal
+    separation_rad: Decimal
+    checks: tuple
+    hypotheses: tuple = ("discos de brillo uniforme (sin oscurecimiento al limbo)",
+                         "cuerpo esférico sin atmósfera; Sol esférico",
+                         "solapamiento de discos planos en el cielo del satélite")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def conical_shadow(r_sat_m: tuple, r_sun_m: tuple, body_radius_m: Decimal,
+                   sun_radius_m: Decimal = SUN_RADIUS_M) -> ConicalShadow:
+    """Sombra cónica por radios aparentes (a: Sol, b: cuerpo, c: separación de los centros).
+
+    c >= a + b → sol; c <= b − a → umbra; c <= a − b → anular, ν = 1 − b²/a²; si no, penumbra
+    con el área de solapamiento de dos círculos A y ν = 1 − A/(π a²). Vectores desde el centro
+    del cuerpo, en metros.
+    """
+    ctx = make_context()
+    r, s = _vec(r_sat_m, "r satélite"), _vec(r_sun_m, "r Sol")
+    rb, rsun = _pos(body_radius_m, "radio del cuerpo"), _pos(sun_radius_m, "radio solar")
+    rn = norm(r)
+    if rn <= rb:
+        raise ControlError(ControlStatus.INVALID, "el satélite debe estar fuera del cuerpo")
+    d = sub(s, r)
+    dn = norm(d)
+    if dn <= rsun:
+        raise ControlError(ControlStatus.INVALID, "el satélite debe estar fuera del Sol")
+    a = decimal_asin(ctx.divide(rsun, dn))
+    b = decimal_asin(ctx.divide(rb, rn))
+    # c por atan2 (bien condicionado cerca de 0, donde está la sombra); acos queda como control.
+    c = decimal_atan2(norm(cross(r, d)), ctx.minus(dot(r, d)))
+    cosc = ctx.divide(ctx.minus(dot(r, d)), ctx.multiply(rn, dn))
+    pa2 = ctx.multiply(decimal_pi(), ctx.multiply(a, a))
+    checks: tuple = ()
+    if c >= ctx.add(a, b):
+        region, nu = "sol", Decimal(1)
+    elif c <= ctx.subtract(b, a):
+        region, nu = "umbra", Decimal(0)
+    elif c <= ctx.subtract(a, b):
+        region = "anular"
+        nu = ctx.subtract(Decimal(1), ctx.divide(ctx.multiply(b, b), ctx.multiply(a, a)))
+    else:
+        region = "penumbra"
+        x = ctx.divide(ctx.add(ctx.multiply(c, c), ctx.subtract(ctx.multiply(a, a), ctx.multiply(b, b))),
+                       ctx.multiply(Decimal(2), c))
+        y = decimal_sqrt(max(Decimal(0), ctx.subtract(ctx.multiply(a, a), ctx.multiply(x, x))))
+        ca = max(Decimal(-1), min(Decimal(1), ctx.divide(x, a)))
+        cb = max(Decimal(-1), min(Decimal(1), ctx.divide(ctx.subtract(c, x), b)))
+        area = ctx.subtract(ctx.add(ctx.multiply(ctx.multiply(a, a), decimal_acos(ca)),
+                                    ctx.multiply(ctx.multiply(b, b), decimal_acos(cb))),
+                            ctx.multiply(c, y))
+        nu = ctx.subtract(Decimal(1), ctx.divide(area, pa2))
+        # Segundo camino: la semicuerda común vista desde el disco del cuerpo.
+        y_b = decimal_sqrt(max(Decimal(0), ctx.subtract(ctx.multiply(b, b),
+                                                        ctx.multiply(ctx.subtract(c, x), ctx.subtract(c, x)))))
+        # (tolerancia 1E-20 rad: la raíz amplifica la cancelación cerca del contacto de discos)
+        checks = (compare_abs("semicuerda común desde ambos discos", y_b, y, Decimal("1E-20")),
+                  Check("0 < ν < 1 en penumbra", Decimal(0) < nu < Decimal(1), Decimal(0), Decimal(0)))
+    # Segundo camino general: c por acos del producto escalar (peor condicionado cerca de 0:
+    # error ~sqrt(1E-50) = 1E-25 rad, de ahí la tolerancia 1E-20 rad).
+    c2 = decimal_acos(max(Decimal(-1), min(Decimal(1), cosc)))
+    checks = checks + (compare_abs("separación por acos(−r·d/(|r||d|))", c2, c, Decimal("1E-20")),)
+    return ConicalShadow(region, nu, a, b, c, checks)
