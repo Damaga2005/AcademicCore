@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: lluvia de P.618-14 desde lat/lon (A-03)
+
+- Motor nuevo `satcom/rain_location.py` (`ae-rain-location/1`): h_s (P.1511-3), h_R (P.839-4) y R0,01 (P.837-7
+  Anexo 1 con mapas) calculados desde lat/lon y encadenados con §2.2.1.1. θ sigue siendo dato.
+- Validación (regla 11): «A_Rain» 64/64; h_s y h_R a 1E-12, R0,01 y A_p a 2E-5 (la hoja obtiene R_p por bisección
+  con 1E-3 %). Mutaciones 4/4. `tests/test_aero_propagacion_lluvia_desde_lat_lon.py` 65 passed (local, con mapas).
+- `satcom/itu_grid.py`: `interpolate_exceedance` (bilineal en dos mapas de probabilidad y lineal en log10 p).
+
 ## 2026-12-07 - AerospaceLab: topografía y geoide, Rec. ITU-R P.1511-3 (A-03)
 
 - `satcom/itu_grid.py` pasa a `ae-itu-grid/2`: `interpolate_bicubic`, P.1144-13 Anexo §2 (núcleo a = −0,5, 16 nodos),

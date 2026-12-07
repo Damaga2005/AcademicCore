@@ -168,3 +168,34 @@ class ItuGrid:
                 acc = ctx.add(acc, ctx.multiply(w_c, row[j0 + dj]))
             total = ctx.add(total, ctx.multiply(w_r, acc))
         return total
+
+
+def interpolate_exceedance(probability_grids: dict, probability_percent: object, latitude_deg: object,
+                           longitude_deg: object, *, label: str = "mapa") -> Decimal:
+    """Valor excedido el p %: bilineal en los dos mapas de probabilidad que rodean p y lineal en
+    el valor frente a log10 p (procedimiento común de P.840-9 §4.2.1, P.453-14 §2.2 y P.836-6
+    pasos a, c, g sin el escalado en altura). ``probability_grids`` = {p (Decimal, %) → ItuGrid}.
+    p fuera del rango de los mapas → UNSUPPORTED."""
+    if not isinstance(probability_grids, dict) or len(probability_grids) < 2 \
+            or not all(isinstance(k, Decimal) and isinstance(g, ItuGrid) for k, g in probability_grids.items()):
+        raise _fail(ControlStatus.INVALID, f"{label}: se espera {{p (Decimal) → ItuGrid}} con al menos dos mapas")
+    p = _dec(probability_percent, "probabilidad")
+    ps = sorted(probability_grids)
+    if not (ps[0] <= p <= ps[-1]):
+        raise _fail(ControlStatus.UNSUPPORTED, f"{label}: p fuera del rango de los mapas [{ps[0]}, {ps[-1]}] %")
+    if p in probability_grids:
+        return probability_grids[p].interpolate(latitude_deg, longitude_deg)
+    below = max(k for k in ps if k < p)
+    above = min(k for k in ps if k > p)
+    return log_probability_interpolation(p, below, above,
+                                         probability_grids[below].interpolate(latitude_deg, longitude_deg),
+                                         probability_grids[above].interpolate(latitude_deg, longitude_deg))
+
+
+def log_probability_interpolation(p: Decimal, p_below: Decimal, p_above: Decimal, v_below: Decimal,
+                                  v_above: Decimal) -> Decimal:
+    """Interpolación lineal de v frente a log10 p entre (p_below, v_below) y (p_above, v_above)."""
+    ctx = make_context()
+    w = ctx.divide(ctx.subtract(ctx.log10(p), ctx.log10(p_below)),
+                   ctx.subtract(ctx.log10(p_above), ctx.log10(p_below)))
+    return ctx.add(v_below, ctx.multiply(w, ctx.subtract(v_above, v_below)))
