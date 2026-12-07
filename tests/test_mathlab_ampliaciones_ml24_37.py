@@ -350,10 +350,67 @@ def test_extremos_intervalo_testigos_cumplen_momentos(mu, s2, a, b) -> None:
     assert all(p <= Fraction(r.exacto["supremo"]) for p in ps)
 
 
+def _lp_extremos(mu, s2, a, b, cerrado):
+    """Oráculo independiente: programa lineal sobre leyes discretas en una malla fina
+    (scipy.optimize.linprog). Toda ley de la malla es admisible, así que el LP da un
+    mínimo ≥ el ínfimo verdadero y un máximo ≤ el supremo verdadero."""
+    np = pytest.importorskip("numpy")
+    optimize = pytest.importorskip("scipy.optimize")
+
+    lo, hi = min(a, mu) - 40, max(b, mu) + 40
+    # malla de paso 1/120 (contiene tercios, cuartos, quintos…) más a, b, μ
+    xs = np.unique(np.concatenate([np.arange(lo * 120, hi * 120 + 1) / 120, [a, b, mu]]))
+    dentro = ((xs >= a) & (xs <= b)) if cerrado else ((xs > a) & (xs < b))
+    A = np.vstack([np.ones_like(xs), xs, (xs - mu) ** 2])
+    rhs = np.array([1.0, mu, s2])
+    res = []
+    for signo in (1, -1):
+        r = optimize.linprog(signo * dentro.astype(float), A_eq=A, b_eq=rhs,
+                             bounds=(0, None), method="highs")
+        assert r.status == 0
+        res.append(signo * r.fun)
+    return res  # [mínimo en la malla, máximo en la malla]
+
+
+@pytest.mark.parametrize("mu,s2,a,b,cerrado", [
+    (7, 9, 4, 11, False), (7, 1, 4, 11, False), (7, 1, 6, 20, False), (7, 4, 6, 20, False),
+    (7, 9, 4, 11, True), (7, 1, 4, 11, True), (12, 9, 4, 10, False), (12, 9, 4, 10, True),
+    (2, 3, 4, 10, False), (10, 9, 4, 10, False), (7, 12, 4, 11, True), (0, 1, -3, 1, False),
+])
+def test_extremos_intervalo_general_contra_lp(mu, s2, a, b, cerrado) -> None:
+    """Intervalo no simétrico, media fuera e intervalo cerrado: el motor da valores
+    exactos con certificado dual; el LP en malla tiene que quedar del lado correcto y
+    cerca (malla de paso 1/120 que incluye a, b y μ)."""
+    r = _calc("grandes_numeros", {"calculo": "extremos_intervalo", "media": mu,
+                                  "varianza": s2, "a": a, "b": b, "cerrado": cerrado})
+    assert r.sello.verdict == "verificado"
+    inf, sup = float(Fraction(r.exacto["infimo"])), float(Fraction(r.exacto["supremo"]))
+    lp_min, lp_max = _lp_extremos(mu, s2, a, b, cerrado)
+    assert lp_min >= inf - 1e-7 and lp_max <= sup + 1e-7
+    # alcanzado ⇒ el testigo está en la malla y el LP lo iguala; no alcanzado ⇒ cerca
+    assert abs(lp_min - inf) <= (1e-6 if r.exacto["infimo_alcanzado"] else 0.05)
+    assert abs(lp_max - sup) <= (1e-6 if r.exacto["supremo_alcanzado"] else 0.05)
+    for f in r.exacto["familia_infimo"]:
+        assert Fraction(f["P"]) > Fraction(r.exacto["infimo"])
+    for f in r.exacto["familia_supremo"]:
+        assert Fraction(f["P"]) < Fraction(r.exacto["supremo"])
+
+
+def test_extremos_intervalo_cantelli_y_selberg() -> None:
+    """Fórmulas cerradas conocidas: un lado (Cantelli) 1 − σ²/(σ² + d²) y dos lados
+    (Selberg) 1 − (4σ² + (d₂ − d₁)²)/(d₁ + d₂)²."""
+    r = _calc("grandes_numeros", {"calculo": "extremos_intervalo", "media": 7,
+                                  "varianza": 1, "a": 4, "b": 11})
+    assert Fraction(r.exacto["infimo"]) == 1 - Fraction(1, 1 + 9)
+    r = _calc("grandes_numeros", {"calculo": "extremos_intervalo", "media": 7,
+                                  "varianza": 9, "a": 4, "b": 11})
+    assert Fraction(r.exacto["infimo"]) == 1 - Fraction(4 * 9 + 1, 49)
+    assert r.exacto["certificados"]
+
+
 @pytest.mark.parametrize("entrada", [
-    {"media": 7, "varianza": 9, "a": 4, "b": 11},     # intervalo no simétrico
-    {"media": 12, "varianza": 9, "a": 4, "b": 10},    # media fuera
     {"media": 7, "varianza": 0, "a": 4, "b": 10},     # varianza nula
+    {"media": 7, "varianza": 9, "a": 10, "b": 4},     # intervalo vacío
 ])
 def test_extremos_intervalo_fuera_de_alcance_falla_cerrado(entrada) -> None:
     _falla("grandes_numeros", {"calculo": "extremos_intervalo", **entrada})
@@ -375,20 +432,36 @@ def _producto(termino: str, inicio: int, n: int) -> Fraction:
     return p
 
 
+def _cota_exacta(cota: str, n: int) -> Fraction:
+    """F(n) exacta con Fraction y math.factorial (independiente de mvexpr)."""
+    texto = re.sub(r"\(n([+-]\d+)?\)!", lambda m: f"factorial(n{m.group(1) or ''})", cota)
+    texto = texto.replace("n!", "factorial(n)").replace("^", "**")
+    return Fraction(eval(texto, {"factorial": lambda x: Fraction(math.factorial(int(x))),
+                                 "n": Fraction(n)}))
+
+
 @pytest.mark.parametrize("termino,cota,rel,base,inicio", [
     ("(2*k+1)/(2*k+2)", "1/(2*n+2)", ">=", 1, 0),
     ("(k+1)/k", "n+1", "=", 1, 1),             # telescópico
     ("(k+1)/k", "2", ">=", 1, 1),
     ("(k+2)/k", "(n+1)*(n+2)/2", "=", 1, 1),
+    ("2", "2^n", "=", 1, 1),
+    ("k", "n!", "=", 1, 1),
+    ("k", "2^(n-1)", ">=", 1, 1),              # n! >= 2^(n-1)
+    ("k", "2^n", ">=", 4, 1),                  # n! >= 2^n desde 4
+    ("2*k", "2^n*n!", "=", 1, 1),
+    ("k+1", "(n+1)!", "=", 1, 1),
+    ("1/2", "2^(-n)", "=", 1, 1),
+    ("4", "2^(2*n)", "=", 1, 1),
+    ("k/(k+1)", "n!/(n+1)!", "=", 1, 1),
 ])
 def test_induccion_producto_cierta(termino, cota, rel, base, inicio) -> None:
     r = _calc("verifica_demostracion", _cert_prod(termino, cota, rel, base, inicio))
     assert r.sello.verdict == "verificado"
     # oráculo: producto por fuerza bruta hasta 30
-    F = mx.parse(cota)
     for n in range(base, 31):
         p = _producto(termino, inicio, n)
-        f = Fraction(mx.valor_real(F, {"n": n})).limit_denominator(10 ** 6)
+        f = _cota_exacta(cota, n)
         assert p == f if rel == "=" else p >= f
 
 
@@ -399,8 +472,10 @@ def test_induccion_producto_cierta(termino, cota, rel, base, inicio) -> None:
     ("1/(k-2)", "1", "<=", 1, 1),                         # término con k = 2 en el polo
     # cierta (n+1 ≥ (n+1)²/(n+2)) pero el paso inductivo no cierra: no se da por probada
     ("(k+1)/k", "(n+1)^2/(n+2)", ">=", 1, 1),
-    # cierta (∏ 2 = 2^n) pero la cota no es racional en n: la regla no la cubre
-    ("2", "2^n", "=", 1, 1),
+    ("k", "2^n", ">=", 1, 1),                  # falsa en la base (1 < 2)
+    ("k", "2^n", "=", 1, 1),                   # falsa
+    ("k", "2^(n/2)", "=", 1, 1),               # exponente no entero: fuera de alcance
+    ("k", "(-2)^n", "=", 1, 1),                # base negativa: fuera de alcance
 ])
 def test_induccion_producto_falsa_o_no_inductiva_se_rechaza(termino, cota, rel, base, inicio) -> None:
     r = C.calcular(C.Peticion("verifica_demostracion",
@@ -440,6 +515,16 @@ def test_corte_guia_anchura_invalida(a) -> None:
     ("delta(t-a)", "f(t)", "f(t-a)"),
     ("delta(t)", "g(t)", "g(t)"),
     ("delta(t-a)+2*delta(t+b)", "f(t)", "f(t-a)+2*(f(t+b))"),
+    ("delta(2*t-a)", "f(t)", "1/2*(f(t-a/2))"),          # δ(αx) = δ(x)/|α|
+    ("-3*delta(-2*t+a)", "f(t)", "-3/2*(f(t-a/2))"),
+    ("delta(a-t)", "f(t)", "f(t-a)"),
+    ("t*delta(t-a)", "f(t)", "a*(f(t-a))"),              # g(t)δ(t−a) = g(a)δ(t−a)
+    ("exp(t)*delta(t-a)", "f(t)", "exp(a)*(f(t-a))"),
+    ("delta'(t-a)", "f(t)", "f'(t-a)"),                   # f ∗ δ′ = f′
+    ("delta''(t-a)", "f(t)", "f''(t-a)"),
+    ("t^2*delta'(t-a)", "f(t)", "a^2*(f'(t-a))-(2*a)*(f(t-a))"),   # Leibniz
+    ("(1/2)*delta''(3*t+b)", "f(t)", "1/54*(f''(t+b/3))"),         # 1/(|α|α²)
+    ("delta'(t-a)", "sin(t)", "cos(t-a)"),
 ])
 def test_criba_simbolica(expr, f, oficial) -> None:
     r = _calc("distribucion", {"calculo": "convolucion", "expr": expr, "f": f})
@@ -447,7 +532,8 @@ def test_criba_simbolica(expr, f, oficial) -> None:
     assert r.exacto.replace(" ", "") == oficial
 
 
-@pytest.mark.parametrize("expr", ["delta(2*t-a)", "t*delta(t-a)"])
+@pytest.mark.parametrize("expr", ["delta(t*a)", "delta(t^2-a)", "delta(t-a)*delta(t-b)",
+                                  "delta" + "'" * 4 + "(t-a)"])
 def test_criba_simbolica_fuera_de_alcance(expr) -> None:
     _falla("distribucion", {"calculo": "convolucion", "expr": expr, "f": "f(t)"})
 

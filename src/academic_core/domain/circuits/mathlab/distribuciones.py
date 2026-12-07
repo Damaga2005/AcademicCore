@@ -1179,11 +1179,26 @@ def funcion_abstracta(texto: str, var: str) -> str | None:
     return None
 
 
+_PRIMA = "zzprimaorden"
+
+
+def _con_primas(texto: str) -> str:
+    """«delta''(x)» → «zzprimaorden2*delta(x)»: mvexpr no lee el apóstrofo."""
+    return re.sub(r"\b(delta|dirac)('+)\s*\(",
+                  lambda m: f"{_PRIMA}{len(m.group(2))}*{m.group(1)}(", str(texto))
+
+
+def _sin_primas(texto: str) -> str:
+    return re.sub(_PRIMA + r"(\d+)\s*\*\s*(delta|dirac)\s*\(",
+                  lambda m: "delta" + "'" * int(m.group(1)) + "(", texto)
+
+
 def necesita_criba_simbolica(expr: str, f: str, var: str) -> bool:
     if funcion_abstracta(f, var) is not None:
         return True
     try:
-        return bool(mx.variables(mx.parse(str(expr))) - {var})
+        return bool(mx.variables(mx.parse(_con_primas(expr))) - {var}
+                    - {f"{_PRIMA}{k}" for k in range(1, 10)})
     except Exception:  # noqa: BLE001 - el camino normal dará el error
         return False
 
@@ -1198,58 +1213,150 @@ def _sumandos_criba(e: mx.Expr, signo: int = 1):
     return [(signo, e)]
 
 
-def _impulso_criba(termino: mx.Expr, var: str):
-    """(coeficiente, τ) de c·δ(var − τ); None si no tiene esa forma."""
-    coef: mx.Expr = mx.num(1)
-    nodo = termino
-    if isinstance(nodo, mx.Mul):
-        if isinstance(nodo.right, mx.Call):
-            coef, nodo = nodo.left, nodo.right
-        elif isinstance(nodo.left, mx.Call):
-            coef, nodo = nodo.right, nodo.left
-    if not (isinstance(nodo, mx.Call) and nodo.name in ("delta", "dirac") and len(nodo.args) == 1):
+def _factores_criba(e: mx.Expr):
+    """Factores de un producto (los divisores como 1/d)."""
+    if isinstance(e, mx.Mul):
+        return _factores_criba(e.left) + _factores_criba(e.right)
+    if isinstance(e, mx.Div):
+        return _factores_criba(e.left) + [mx.Div(mx.num(1), e.right)]
+    return [e]
+
+
+def _lineal_criba(arg: mx.Expr, var: str):
+    """(α, τ) con arg = α·(var − τ), α racional ≠ 0 y τ sin ``var``; None si no."""
+    def parte_var(x):
+        if isinstance(x, mx.Sym) and x.name == var:
+            return Fraction(1)
+        if isinstance(x, mx.Mul):
+            for a, b in ((x.left, x.right), (x.right, x.left)):
+                if isinstance(b, mx.Sym) and b.name == var:
+                    if isinstance(a, mx.Num):
+                        return Fraction(a.value)
+                    if isinstance(a, mx.Neg) and isinstance(a.arg, mx.Num):
+                        return -Fraction(a.arg.value)
+        if isinstance(x, mx.Neg):
+            v = parte_var(x.arg)
+            return -v if v is not None else None
         return None
-    if mx.depends(coef, var):
-        return None
-    arg = nodo.args[0]
-    if isinstance(arg, mx.Sym) and arg.name == var:
-        return coef, mx.num(0)
-    if isinstance(arg, mx.Sub) and isinstance(arg.left, mx.Sym) and arg.left.name == var \
-            and not mx.depends(arg.right, var):
-        return coef, arg.right
-    if isinstance(arg, mx.Add) and isinstance(arg.left, mx.Sym) and arg.left.name == var \
-            and not mx.depends(arg.right, var):
-        return coef, mx.Neg(arg.right)
+
+    def opuesto(r):
+        if isinstance(r, mx.Neg):
+            return r.arg
+        if isinstance(r, mx.Num):
+            return mx.num(-Fraction(r.value))
+        return mx.Neg(r)
+
+    def cociente(r, alfa):                 # r/α limpio
+        if alfa < 0:
+            r, alfa = opuesto(r), -alfa
+        return r if alfa == 1 else mx.Div(r, mx.num(alfa))
+
+    al = parte_var(arg)
+    if al is not None:
+        return (al, mx.num(0)) if al else None
+    if isinstance(arg, (mx.Add, mx.Sub)):
+        sg = 1 if isinstance(arg, mx.Add) else -1
+        al = parte_var(arg.left)
+        if al and not mx.depends(arg.right, var):
+            # α·t ± R = α·(t − (∓R/α))
+            r = arg.right if sg < 0 else mx.Neg(arg.right)
+            if isinstance(r, mx.Neg) and isinstance(r.arg, mx.Num):
+                r = mx.num(-Fraction(r.arg.value))
+            return al, cociente(r, al)
+        al = parte_var(arg.right)
+        if al and not mx.depends(arg.left, var):
+            # R ± α·t = (±α)·(t − (−R/(±α)))
+            al = al * sg
+            r = mx.Neg(arg.left) if not isinstance(arg.left, mx.Num) else \
+                mx.num(-Fraction(arg.left.value))
+            return al, cociente(r, al)
     return None
+
+
+def _impulsos_criba(termino: mx.Expr, var: str):
+    """Reduce g(var)·c·δ⁽ᵏ⁾(α·var − β) a Σ cⱼ·δ⁽ᵏ⁻ʲ⁾(var − τ) (escala y Leibniz).
+
+    δ⁽ᵏ⁾(α(t − τ)) = δ⁽ᵏ⁾(t − τ)/(|α|·αᵏ); g(t)·δ⁽ᵏ⁾(t − τ) =
+    Σⱼ (−1)ʲ·C(k, j)·g⁽ʲ⁾(τ)·δ⁽ᵏ⁻ʲ⁾(t − τ). None si no tiene esa forma.
+    """
+    from academic_core.domain.circuits.mathlab import derive_mv as DMV
+
+    deltas, orden, g = [], 0, []
+    for fac in _factores_criba(termino):
+        if isinstance(fac, mx.Call) and fac.name in ("delta", "dirac") and len(fac.args) == 1:
+            deltas.append(fac)
+        elif isinstance(fac, mx.Sym) and fac.name.startswith(_PRIMA):
+            orden += int(fac.name[len(_PRIMA):])
+        else:
+            g.append(fac)
+    if len(deltas) != 1 or orden > 3:
+        return None
+    lin = _lineal_criba(deltas[0].args[0], var)
+    if lin is None:
+        return None
+    alfa, tau = lin
+    escala = 1 / (abs(alfa) * alfa ** orden)
+    G = mx.num(1)
+    for fac in g:
+        G = fac if (isinstance(G, mx.Num) and G.value == 1) else mx.Mul(G, fac)
+    if not mx.depends(G, var):
+        return [(G, escala, tau, orden)], False
+    salida = []
+    dG = G
+    for j in range(orden + 1):
+        cj = Fraction(math.comb(orden, j)) * (-1) ** j * escala
+        salida.append((mx.substitute(dG, var, tau), cj, tau, orden - j))
+        dG = DMV.differentiate(dG, var)
+    return salida, True
+
+
+def _texto_coef(c: mx.Expr, k: Fraction) -> tuple[str, int]:
+    """Texto del coeficiente k·c (simplificado) sin el signo, y el signo."""
+    txt = mx.text(_limpio(mx.Mul(mx.num(k), c))).replace(" ", "")
+    signo = 1
+    if txt.startswith("-"):
+        signo, txt = -1, txt[1:]
+    if txt == "1":
+        return "", signo
+    return (txt if re.fullmatch(r"[\w./^]+(\([^()]*\))?", txt) else f"({txt})"), signo
 
 
 def criba_simbolica(expr: str, f: str, var: str = "t",
                     trace: Trace | None = None) -> dict:
-    """f ∗ Σ cᵢ·δ(var − τᵢ) = Σ cᵢ·f(var − τᵢ) (propiedad de criba de δ).
+    """f ∗ Σ gᵢ(var)·cᵢ·δ⁽ᵏⁱ⁾(αᵢ·var − βᵢ) por la propiedad de criba (2026-12-07).
 
-    ``expr``: suma de impulsos de orden 0 con desplazamientos τᵢ y pesos cᵢ que no
-    dependen de ``var`` (pueden ser letras). ``f``: una expresión en ``var`` o una
-    función abstracta «F(var)». Hipótesis declarada: f continua en cada var − τᵢ.
-    Segundo camino: con las letras sustituidas por valores racionales y la f
-    abstracta por dos funciones de prueba, el resultado debe coincidir con la
-    convolución concreta del motor (``convolucion_con_impulsos``) en varios puntos.
+    ``expr``: suma de impulsos de orden k ≤ 3, argumento lineal en ``var`` con α
+    racional ≠ 0 y β sin ``var`` (puede tener letras), pesos cᵢ sin ``var`` y
+    factores gᵢ(var) suaves. Reglas: δ⁽ᵏ⁾(α(t − τ)) = δ⁽ᵏ⁾(t − τ)/(|α|αᵏ),
+    g·δ⁽ᵏ⁾(t − τ) = Σⱼ (−1)ʲC(k,j)g⁽ʲ⁾(τ)δ⁽ᵏ⁻ʲ⁾(t − τ) y f ∗ δ⁽ᵐ⁾(t − τ) = f⁽ᵐ⁾(t − τ).
+    ``f``: expresión en ``var`` o función abstracta «F(var)» (resultado con F′, F″…).
+    Hipótesis declaradas: f de clase Cᵐ cerca de var − τ y g de clase Cᵏ cerca de τ.
+    Segundo camino: con las letras sustituidas por racionales y la f abstracta por
+    funciones de prueba, el resultado debe coincidir con la convolución concreta del
+    motor (``leer`` + ``convolucion_con_impulsos``, implementación independiente de
+    la escala y de Leibniz) en varios puntos.
     """
+    from academic_core.domain.circuits.mathlab import derive_mv as DMV
+
     trace = trace if trace is not None else Trace()
     try:
-        E = mx.parse(str(expr))
+        E = mx.parse(_con_primas(expr))
     except Exception as exc:  # noqa: BLE001
         raise _error("BAD_INPUT", f"expr no se lee: {exc}") from None
-    impulsos = []
+    impulsos = []          # (coef expr, coef racional, τ, orden)
+    con_g = False
     for signo, t in _sumandos_criba(E):
-        par = _impulso_criba(t, var)
-        if par is None:
-            raise _no(f"la criba simbólica solo admite sumas de c·δ({var} − τ); "
-                      f"«{mx.text(t)}» no lo es")
-        coef, tau = par
-        impulsos.append((mx.Neg(coef) if signo < 0 else coef, tau))
+        red = _impulsos_criba(t, var)
+        if red is None:
+            raise _no(f"la criba simbólica admite sumas de g({var})·c·δ⁽ᵏ⁾(α·{var} − β) con "
+                      f"α racional ≠ 0, k ≤ 3; «{_sin_primas(mx.text(t))}» no lo es")
+        lista, usa_g = red
+        con_g |= usa_g
+        impulsos += [(c, signo * k, tau, o) for c, k, tau, o in lista]
     letras = set()
-    for c, tau in impulsos:
+    for c, _, tau, _ in impulsos:
         letras |= mx.variables(c) | mx.variables(tau)
+    letras -= {var}
     abstracta = funcion_abstracta(f, var)
     if abstracta is None:
         try:
@@ -1258,33 +1365,42 @@ def criba_simbolica(expr: str, f: str, var: str = "t",
             raise _error("BAD_INPUT", f"f no se lee: {exc}") from None
         if mx.variables(F) - {var}:
             raise _no("f con letras además de la variable: fuera de alcance")
-    piezas_txt, piezas = [], []
-    for c, tau in impulsos:
+        derivadas = [F]
+        for _ in range(3):
+            derivadas.append(DMV.differentiate(derivadas[-1], var))
+    piezas_txt = []
+    orden_max = max(o for *_, o in impulsos)
+    for c, k, tau, o in impulsos:
+        if k == 0:
+            continue
+        menos = None                        # τ = −m: var + m
+        if isinstance(tau, mx.Num) and tau.value < 0:
+            menos = mx.num(-Fraction(tau.value))
+        elif isinstance(tau, mx.Neg):
+            menos = tau.arg
+        elif isinstance(tau, mx.Div) and isinstance(tau.left, mx.Neg):
+            menos = mx.Div(tau.left.arg, tau.right)
         if isinstance(tau, mx.Num) and tau.value == 0:
             desplazado = mx.Sym(var)
-        elif isinstance(tau, mx.Neg):
-            desplazado = mx.Add(mx.Sym(var), tau.arg)
+        elif menos is not None:
+            desplazado = mx.Add(mx.Sym(var), menos)
         else:
             desplazado = mx.Sub(mx.Sym(var), tau)
-        arg_txt = mx.text(desplazado)
         if abstracta is not None:
-            cuerpo = f"{abstracta}({arg_txt})"
+            cuerpo = f"{abstracta}{chr(39) * o}({mx.text(desplazado)})"
         else:
-            piezas.append((c, mx.substitute(F, var, desplazado)))
-            cuerpo = mx.text(piezas[-1][1])
-        ct = mx.text(c)
-        if isinstance(c, mx.Neg):
-            ct2 = mx.text(c.arg)
-            piezas_txt.append("-" + (cuerpo if ct2 == "1" else f"{ct2}*({cuerpo})"))
-        else:
-            piezas_txt.append(cuerpo if ct == "1" else f"{ct}*({cuerpo})")
-    resultado = " + ".join(piezas_txt).replace("+ -", "- ")
+            cuerpo = mx.text(mx.substitute(derivadas[o], var, desplazado))
+        ct, sg = _texto_coef(c, k)
+        piezas_txt.append(("-" if sg < 0 else "") + (cuerpo if not ct else f"{ct}*({cuerpo})"))
+    resultado = " + ".join(piezas_txt).replace("+ -", "- ") or "0"
     trace.regla("distribucion.criba_simbolica",
-                f"{f} ∗ ({expr}) = {resultado}",
-                why="∫ f(t − λ)·δ(λ − τ) dλ = f(t − τ): la delta criba el integrando")
-    trace.hipotesis("distribucion.criba_continuidad",
-                    f"f continua en {var} − τ para cada impulso",
-                    "condición de la propiedad de criba")
+                f"{f} ∗ ({_sin_primas(mx.text(E))}) = {resultado}",
+                why="∫ f(t − λ)·δ⁽ᵐ⁾(λ − τ) dλ = f⁽ᵐ⁾(t − τ); δ⁽ᵏ⁾(αx) = δ⁽ᵏ⁾(x)/(|α|αᵏ); "
+                    "g·δ⁽ᵏ⁾ por la regla de Leibniz")
+    hip = f"f de clase C^{orden_max} cerca de {var} − τ" if orden_max else f"f continua en {var} − τ"
+    if con_g:
+        hip += "; los factores g de clase C^k cerca de τ"
+    trace.hipotesis("distribucion.criba_continuidad", hip, "condición de la propiedad de criba")
 
     # segundo camino: instancias concretas por el motor ordinario
     pruebas = ([p.format(v=var) for p in _PRUEBAS_ABSTRACTA] if abstracta is not None
@@ -1294,17 +1410,20 @@ def criba_simbolica(expr: str, f: str, var: str = "t",
     comprobadas = 0
     for prueba in pruebas:
         Fp = mx.parse(prueba)
+        dFp = [Fp]
+        for _ in range(3):
+            dFp.append(DMV.differentiate(dFp[-1], var))
         for valores in instancias:
-            texto_d = " + ".join(
-                f"({_sust_criba(c, valores)})"
-                f"*delta({var} - ({_sust_criba(tau, valores)}))" for c, tau in impulsos)
-            D = leer(texto_d, var, Trace())
+            Ei = E
+            for kk, v in valores.items():
+                Ei = mx.substitute(Ei, kk, mx.num(v))
+            D = leer(_sin_primas(mx.text(Ei)), var, Trace())
             concreta = convolucion_con_impulsos(Fp, D, Trace())
             for x in (-1.3, 0.4, 2.2):
                 esperado = sum(
-                    float(_sust_criba(c, valores, numero=True)) *
-                    mx.valor_real(Fp, {var: x - float(_sust_criba(tau, valores, numero=True))})
-                    for c, tau in impulsos)
+                    float(k) * float(_sust_criba(c, valores, numero=True)) *
+                    mx.valor_real(dFp[o], {var: x - float(_sust_criba(tau, valores, numero=True))})
+                    for c, k, tau, o in impulsos)
                 if abs(mx.valor_real(concreta, {var: x}) - esperado) > 1e-9 * max(1, abs(esperado)):
                     raise _error("DISCREPANT", "la criba simbólica no coincide con la "
                                                "convolución concreta")
@@ -1313,10 +1432,9 @@ def criba_simbolica(expr: str, f: str, var: str = "t",
                        f"{comprobadas} puntos: instancias concretas (letras = "
                        f"{', '.join(map(str, _MUESTRAS_CRIBA))}"
                        + ("; f = funciones de prueba" if abstracta else "")
-                       + ") coinciden con convolucion_con_impulsos")
+                       + ") coinciden con leer + convolucion_con_impulsos")
     return {"resultado": resultado, "abstracta": abstracta,
-            "parametros": sorted(letras),
-            "hipotesis": f"f continua en {var} − τ"}
+            "parametros": sorted(letras), "hipotesis": hip}
 
 
 def _sust_criba(e: mx.Expr, valores: dict, numero: bool = False):

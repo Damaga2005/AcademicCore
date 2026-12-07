@@ -219,25 +219,41 @@ Ampliaciones del motor de esta segunda pasada (2026-12-07), cada una con sus tes
 Tercera pasada (2026-12-07): los 4 no soportados pasan a resolverse en el motor, y se añaden
 8 casos oficiales. Cada ampliación tiene tests propios con oráculo independiente en
 `tests/test_mathlab_ampliaciones_ml24_37.py`.
-- `grandes_numeros/extremos_intervalo`: ínfimo y supremo de P(a < X < b) dados E[X] y
-  var(X), con el intervalo simétrico respecto a la media.
-  - Las leyes testigo de dos o tres puntos se comprueban con aritmética exacta (suma 1,
-    media, varianza).
-  - El ínfimo es máx(0, 1 − σ²/c²), alcanzado en ±c. Si σ² ≥ (b − μ)(μ − a)
-    (Bhatia–Davis), el supremo es 1, no se alcanza, y una familia testigo se acerca a él.
-  - Intervalo no simétrico, μ fuera del intervalo o σ² = 0: fallo cerrado.
+- `grandes_numeros/extremos_intervalo`: ínfimo y supremo de P(X ∈ I) dados E[X] y var(X),
+  con I = (a, b) o [a, b] (`cerrado`), simétrico o no, y μ dentro o fuera de I (ampliado en la
+  cuarta pasada; antes solo intervalo abierto simétrico con μ dentro).
+  - Cada extremo tiene dos pruebas exactas: una ley testigo de dos o tres puntos comprobada
+    en `Fraction` (suma 1, media, varianza) y un certificado dual, una cuadrática g ≥ 0 con
+    g ≥ 1 en el conjunto y E[g] igual al valor. Si coinciden, el valor es el óptimo.
+  - μ dentro de I y σ² < (μ − a)(b − μ): la masa máxima fuera es σ²/(σ² + d²) por un lado
+    (Cantelli) o (4σ² + (d₂ − d₁)²)/(d₁ + d₂)² por los dos (Selberg). Si σ² ≥ (μ − a)(b − μ),
+    el ínfimo es 0 y el supremo 1 (Bhatia–Davis).
+  - μ fuera de I: ínfimo 0 alcanzado y supremo σ²/(σ² + d²) (Cantelli, d = distancia al borde).
+  - Si un extremo no se alcanza (por ser I abierto o cerrado), se da una familia de leyes que
+    se acerca a él.
+  - σ² = 0 o a ≥ b: fallo cerrado.
 - `verifica_demostracion`, regla 17 `induccion_producto`:
-  Π_{k=inicio}^{n} t(k) {=, ≤, ≥, <, >} F(n) con t y F racionales en n.
+  Π_{k=inicio}^{n} t(k) {=, ≤, ≥, <, >} F(n), con t racional en k y
+  F(n) = R(n)·b^(αn+β)·Π(n + cᵢ)! (R racional, b > 0 racional, α y β enteros, |cᵢ| ≤ 4,
+  como factores de primer nivel; 2ⁿ, n!, (n+1)! y 2^(−n) admitidos desde la cuarta pasada).
   - Base: producto exacto.
   - Paso: signo exacto de F(n)·t(n+1) − F(n+1) para todo entero n ≥ base, por cota de
     Cauchy de las raíces. En las desigualdades se exige además t(n+1) > 0.
-  - Si la base o el paso no cierran, o F no es racional en n (p. ej. 2ⁿ), sale `discrepa`.
+  - El factor común bⁿ·(n!)ᵐ > 0 se saca del paso y el signo se decide sobre la parte
+    racional.
+  - Si la base o el paso no cierran, o F sale de esa forma (2^(n/2), (−2)ⁿ, √n), sale
+    `discrepa`. Un término t(k) con potencias de k en el exponente no se admite.
 - `campos/corte`: ω_corte = nπc/a y f_corte = nc/(2a) con la anchura a simbólica o numérica
   (modo n). Un segundo camino comprueba numéricamente que β²(ω_c) = 0 con cambio de signo.
-- `distribucion/convolucion` con una función abstracta f(t) y una suma de c·δ(t − τ), con τ y
-  c independientes de t: criba simbólica f(t − τ), hipótesis «f continua en t − τ» y contraste
-  con instancias concretas por `convolucion_con_impulsos`. δ(2t − a) o t·δ(t − a): fallo
-  cerrado.
+- `distribucion/convolucion` con una función abstracta f(t) o letras en los impulsos: criba
+  simbólica de Σ g(t)·c·δ⁽ᵏ⁾(αt − β).
+  - Admite k ≤ 3, α racional ≠ 0, β y c sin t, y g(t) suave.
+  - Reglas: δ⁽ᵏ⁾(α(t − τ)) = δ⁽ᵏ⁾(t − τ)/(|α|αᵏ); g·δ⁽ᵏ⁾ se reduce por Leibniz;
+    f ∗ δ⁽ᵐ⁾(t − τ) = f⁽ᵐ⁾(t − τ).
+  - Hipótesis declaradas: f de clase Cᵐ y g de clase Cᵏ.
+  - Contraste: instancias concretas por `leer` + `convolucion_con_impulsos`, que reduce la
+    escala y Leibniz por su cuenta.
+  - Fallo cerrado: δ(a·t) con a simbólico, δ(t² − a), productos de deltas y k ≥ 4.
 - `cotas` acota `exp`, potencias x^y con base > 0 (como exp(y·ln x)) y literales decimales
   exactos.
   - Corrige un fallo previo de `sqrt_bounds`: con un radicando no entero (√(1/4)) daba un

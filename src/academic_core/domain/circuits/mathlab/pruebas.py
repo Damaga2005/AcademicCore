@@ -186,6 +186,7 @@ polinómico acotado declarado (una variable, coeficientes racionales, grado ≤ 
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from fractions import Fraction
@@ -833,6 +834,70 @@ def _signo_entero_desde(H: list, desde: int, *, que: str) -> set:
     return signos
 
 
+def _separa_cota(e: mx.Expr, var: str, *, que: str):
+    """F(n) = R(n)·bⁿ·(n!)ᵐ: separa de los factores de primer nivel (· / −) las
+    potencias b^(n + c) con b racional > 0 y c entero, y los factoriales n!
+    (2026-12-07). Devuelve (resto, b, m, constante) con F = resto·constante·bⁿ·(n!)ᵐ."""
+    b, m, cte = Fraction(1), 0, Fraction(1)
+
+    def es_n(x):
+        return isinstance(x, mx.Sym) and x.name == var
+
+    def rec(x, signo):
+        nonlocal b, m, cte
+        if isinstance(x, mx.Mul):
+            return mx.Mul(rec(x.left, signo), rec(x.right, signo))
+        if isinstance(x, mx.Div):
+            return mx.Div(rec(x.left, signo), rec(x.right, -signo))
+        if isinstance(x, mx.Neg):
+            return mx.Neg(rec(x.arg, signo))
+        if isinstance(x, mx.Pow) and isinstance(x.base, mx.Num) and var in mx.variables(x.exponent):
+            # b^(α·n + β) con α, β enteros = (b^α)ⁿ · b^β
+            try:
+                eP, eQ = _racional_de(x.exponent, var, que=que)
+            except Exception:  # noqa: BLE001
+                eP, eQ = [], []
+            if len(eQ) != 1 or len(eP) != 2 or any(Fraction(c / eQ[0]).denominator != 1
+                                                    for c in eP):
+                _rechazar(f"{que}: en b^(α·n + β) hacen falta α, β enteros")
+            beta, alfa = (int(c / eQ[0]) for c in eP)
+            base = Fraction(x.base.value)
+            if base <= 0:
+                _rechazar(f"{que}: en b^(α·n + β) hace falta b > 0")
+            b *= base ** (alfa * signo)
+            cte *= base ** (beta * signo)
+            return mx.Num(Fraction(1))
+        fact = x
+        k = 1
+        if isinstance(x, mx.Pow) and isinstance(x.exponent, mx.Num) and \
+                Fraction(x.exponent.value).denominator == 1:
+            fact, k = x.base, int(Fraction(x.exponent.value))
+        if isinstance(fact, mx.Call) and fact.name == "factorial" and len(fact.args) == 1 \
+                and var in mx.variables(fact.args[0]):
+            # (n + c)! = n!·(n+1)⋯(n+c) (c > 0) o n!/(n(n−1)⋯(n+c+1)) (c < 0)
+            try:
+                aP, aQ = _racional_de(fact.args[0], var, que=que)
+            except Exception:  # noqa: BLE001
+                aP, aQ = [], []
+            if aQ != [Fraction(1)] or len(aP) != 2 or aP[1] != 1 or aP[0].denominator != 1 \
+                    or abs(aP[0]) > 4:
+                _rechazar(f"{que}: solo (n + c)! con c entero, |c| ≤ 4")
+            c = int(aP[0])
+            m += k * signo
+            if abs(m) > 4 or abs(k) > 4:
+                _rechazar(f"{que}: (n!)^m con |m| > 4 fuera de alcance")
+            n_ = mx.Sym(var)
+            poli = mx.Num(Fraction(1))
+            for j in (range(1, c + 1) if c > 0 else range(0, c, -1)):
+                poli = mx.Mul(poli, mx.Add(n_, mx.Num(Fraction(j))))
+            exp_ = k if c >= 0 else -k
+            return mx.Pow(poli, mx.Num(Fraction(exp_))) if exp_ != 1 else poli
+        return x
+
+    resto = rec(e, 1)
+    return resto, b, m, cte
+
+
 @dataclass(frozen=True)
 class _InduccionProducto:
     """Π_{k=inicio}^{n} t(k) R F(n) para todo n ≥ base, re-derivada (2026-12-07)."""
@@ -843,8 +908,9 @@ class _InduccionProducto:
 def _induccion_producto_rederivada(antes, *, que: str) -> _InduccionProducto:
     """Re-deriva Π_{k=inicio}^{n} t(k) R F(n) (R en = ≥ ≤ > <) para todo entero n ≥ base.
 
-    ``antes`` = {var, indice, inicio, base, termino, cota, relacion}; t y F son
-    cocientes de polinomios racionales. Base: el producto de inicio a base se
+    ``antes`` = {var, indice, inicio, base, termino, cota, relacion}; t es cociente
+    de polinomios racionales y F(n) = R(n)·bⁿ·(n!)ᵐ con R racional, b > 0 racional
+    y m entero (|m| ≤ 4); bⁿ y n! solo como factores de primer nivel. Base: el producto de inicio a base se
     calcula exactamente y se compara con F(base). Paso: con G(n) = F(n)·t(n+1) −
     F(n+1), se decide EXACTAMENTE el signo de G en todos los enteros n ≥ base
     (cota de Cauchy de las raíces + evaluación entera), y para las desigualdades
@@ -877,7 +943,9 @@ def _induccion_producto_rederivada(antes, *, que: str) -> _InduccionProducto:
     except Exception as exc:  # noqa: BLE001 - un parseo ajeno no prueba nada
         _rechazar(f"{que}: no se lee ({exc})")
     tP, tQ = _racional_de(t_expr, indice, que=f"{que} (termino)")
-    fP, fQ = _racional_de(f_expr, var, que=f"{que} (cota)")
+    resto_f, b_exp, m_fact, cte_f = _separa_cota(f_expr, var, que=f"{que} (cota)")
+    fP, fQ = _racional_de(resto_f, var, que=f"{que} (cota)")
+    fP = PA.escala(fP, cte_f)
 
     def val(P_, Q_, x):
         d = _evalua_pol(Q_, Fraction(x))
@@ -893,7 +961,7 @@ def _induccion_producto_rederivada(antes, *, que: str) -> _InduccionProducto:
     prod = Fraction(1)
     for k in range(int(inicio), base + 1):
         prod *= val(tP, tQ, k)
-    fb = val(fP, fQ, base)
+    fb = val(fP, fQ, base) * b_exp ** base * Fraction(math.factorial(base)) ** m_fact
     ok_base = {"=": prod == fb, ">=": prod >= fb, "<=": prod <= fb,
                ">": prod > fb, "<": prod < fb}[relacion]
     if not ok_base:
@@ -908,6 +976,12 @@ def _induccion_producto_rederivada(antes, *, que: str) -> _InduccionProducto:
         return out
     tP1, tQ1 = compone(tP), compone(tQ)
     fP1, fQ1 = compone(fP), compone(fQ)
+    # F(n+1) = bⁿ(n!)ᵐ · [b·(n+1)ᵐ·R(n+1)]: el factor común bⁿ(n!)ᵐ > 0 no cambia el signo
+    fP1 = PA.escala(fP1, b_exp)
+    for _ in range(max(m_fact, 0)):
+        fP1 = PA.mul(fP1, n1)
+    for _ in range(max(-m_fact, 0)):
+        fQ1 = PA.mul(fQ1, n1)
     num = PA.resta(PA.mul(PA.mul(fP, tP1), fQ1), PA.mul(fP1, PA.mul(fQ, tQ1)))
     den = PA.mul(PA.mul(fQ, tQ1), fQ1)
     signo_G = _signo_entero_desde(PA.mul(num, den), base, que=f"{que} (paso)")

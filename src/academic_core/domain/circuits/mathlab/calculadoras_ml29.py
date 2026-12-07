@@ -57,8 +57,9 @@ _NOTAS_REGLA = {
         f"una base en 0..{PR.LIMITE_BASE_VALOR}; base y paso F(n+1)=F(n)+t(n+1) "
         "re-derivados; no es probador general"),
     "induccion_producto": (
-        f"Π_(k=inicio..n) t(k) R F(n), t y F cocientes de polinomios de grado ≤ "
-        f"{PR.LIMITE_GRADO_RACIONAL}; signo del paso decidido en todos los enteros "
+        f"Π_(k=inicio..n) t(k) R F(n), t cociente de polinomios de grado ≤ "
+        f"{PR.LIMITE_GRADO_RACIONAL} y F = R(n)·b^(αn+β)·(n + c)! (b > 0, α, β enteros); "
+        "signo del paso decidido en todos los enteros "
         "con la cota de Cauchy; no es probador general"),
     "absurdo": (
         f"contradicción de orden racional, 2..{PR.LIMITE_ABSURDO} cadenas, "
