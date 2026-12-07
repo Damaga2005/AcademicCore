@@ -100,7 +100,7 @@ def mean_annual_global(height_km: object) -> AtmospherePoint:
         for k, a in enumerate(_P86):
             expo = ctx.add(expo, ctx.multiply(a, ctx.power(h, k)))
         p = ctx.exp(expo)
-    rho = ctx.multiply(_D("7.5"), ctx.exp(-ctx.divide(h, 2)))
+    rho = ctx.multiply(_D("7.5"), ctx.exp(ctx.minus(ctx.divide(h, 2))))
     e = ctx.divide(ctx.multiply(rho, t), _D("216.7"))
     floor_e = ctx.multiply(_D("2E-6"), p)
     if e < floor_e:
@@ -207,10 +207,10 @@ def reference_atmosphere(atmosphere: str, height_km: object) -> AtmospherePoint:
     else:
         p10 = _poly(p_poly, _D(10), ctx)
         if h <= 72:
-            p = ctx.multiply(p10, ctx.exp(-ctx.multiply(k1, ctx.subtract(h, 10))))
+            p = ctx.multiply(p10, ctx.exp(ctx.minus(ctx.multiply(k1, ctx.subtract(h, 10)))))
         else:
-            p72 = ctx.multiply(p10, ctx.exp(-ctx.multiply(k1, 62)))
-            p = ctx.multiply(p72, ctx.exp(-ctx.multiply(k2, ctx.subtract(h, 72))))
+            p72 = ctx.multiply(p10, ctx.exp(ctx.minus(ctx.multiply(k1, 62))))
+            p = ctx.multiply(p72, ctx.exp(ctx.minus(ctx.multiply(k2, ctx.subtract(h, 72)))))
     rho = ctx.multiply(rho0, ctx.exp(_poly(rho_poly, h, ctx))) if h <= h_rho else _D(0)
     e = ctx.divide(ctx.multiply(rho, t), _D("216.7"))
     return AtmospherePoint(h, p, t, rho, e, ctx.subtract(p, e))
@@ -307,12 +307,26 @@ def slant_gas_attenuation_layers(*, frequency_ghz: object, apparent_elevation_de
         if prev_alpha is not None:
             bending = ctx.add(bending, ctx.subtract(beta, prev_alpha))
         cb = decimal_cos(beta)
-        a = ctx.add(-ctx.multiply(r, cb), ctx.sqrt(ctx.add(ctx.add(ctx.multiply(ctx.multiply(r, r), ctx.multiply(cb, cb)),
+        a = ctx.add(ctx.minus(ctx.multiply(r, cb)), ctx.sqrt(ctx.add(ctx.add(ctx.multiply(ctx.multiply(r, r), ctx.multiply(cb, cb)),
                                                                    ctx.multiply(ctx.multiply(2, r), d)), ctx.multiply(d, d))))
         prev_alpha = decimal_asin(ctx.divide(k, ctx.multiply(n, ctx.add(r, d))))
         total = ctx.add(total, ctx.multiply(a, g))
         excess = ctx.add(excess, ctx.multiply(a, ctx.subtract(n, 1)))
     return LayeredSlantGas(len(rows), total, bending, excess, i_lo, i_hi_excl - 1)
+
+
+_ACOS_LIMIT = _D("1." + "0" * 44 + "1")   # 1 + 1E-45 exacto (sin pasar por el contexto global)
+
+
+def _clamp_rounding(x: Decimal) -> Decimal:
+    """Argumento de arcocoseno: 1 < x ≤ 1 + 1E-45 se toma como 1 (φ = 0).
+
+    Con 50 cifras el ida y vuelta (21a)→(21b) en φ = 0 da x = 1 + 1E-49 por
+    redondeo; la cota 1E-45 deja margen de algunas operaciones y equivale a
+    |φ| ≲ 1,4E-21 rad. Por encima se mantiene el fallo cerrado."""
+    if 1 < x <= _ACOS_LIMIT:
+        return _D(1)
+    return x
 
 
 def _n_at(h: Decimal, atmosphere: str = "mean_annual_global") -> Decimal:
@@ -408,9 +422,10 @@ def space_station_elevation_deg(*, earth_height_km: object, earth_elevation_deg:
     x = ctx.divide(ctx.multiply(ctx.multiply(ctx.add(EARTH_RADIUS_KM, he), _n_at(he, atmosphere)),
                                 decimal_cos(ctx.divide(ctx.multiply(phe, pi), 180))),
                    ctx.multiply(ctx.add(EARTH_RADIUS_KM, hs), _station_n(hs, atmosphere)))
+    x = _clamp_rounding(x)
     if x > 1:
         raise _fail(ControlStatus.UNSUPPORTED, "argumento del arcocoseno > 1 (rayo con conducto)")
-    return -ctx.divide(ctx.multiply(decimal_acos(x, ctx), 180), pi)
+    return ctx.minus(ctx.divide(ctx.multiply(decimal_acos(x, ctx), 180), pi))
 
 
 def earth_station_elevation_deg(*, earth_height_km: object, space_height_km: object,
@@ -427,6 +442,7 @@ def earth_station_elevation_deg(*, earth_height_km: object, space_height_km: obj
     x = ctx.divide(ctx.multiply(ctx.multiply(ctx.add(EARTH_RADIUS_KM, hs), _station_n(hs, atmosphere)),
                                 decimal_cos(ctx.divide(ctx.multiply(phs, pi), 180))),
                    ctx.multiply(ctx.add(EARTH_RADIUS_KM, he), _n_at(he, atmosphere)))
+    x = _clamp_rounding(x)
     if x > 1:
         raise _fail(ControlStatus.UNSUPPORTED, "el trayecto Espacio-Tierra no intercepta la Tierra")
     return ctx.divide(ctx.multiply(decimal_acos(x, ctx), 180), pi)

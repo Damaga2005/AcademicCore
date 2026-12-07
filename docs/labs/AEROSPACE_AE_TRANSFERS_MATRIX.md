@@ -74,7 +74,7 @@ exhaustiva.
 | Interfaz «Aeroespacial» para transferencias | §17 | sin implementar |
 | Ejercicios, generador y corrector | §13–§15 | sin implementar |
 | Caso oficial de Hohmann alrededor de la Tierra | regla 11 | **añadido** con Braeunig 4.19 (6 cifras coinciden, 2 discrepan por sumas de redondeos; `AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`) |
-| Precisión de `decimal_sqrt`, trigonometría y `abs()` | — | defecto encontrado en este corte: `abs()` y el menos unario de Python redondean con el contexto global (28 dígitos), no con el del motor; los módulos nuevos usan `ctx.abs`/`ctx.minus` (y desde el corte «maniobras» también `acos`/`asin`). **No se ha revisado** si el resto del paquete `orbital` o `satcom` tiene el mismo problema |
+| Precisión de `decimal_sqrt`, trigonometría y `abs()` | — | defecto encontrado en este corte: `abs()` y el menos unario de Python redondean con el contexto global (28 dígitos), no con el del motor; los módulos nuevos usan `ctx.abs`/`ctx.minus` (y desde el corte «maniobras» también `acos`/`asin`). revisado (2026-12-07) por escaneo de la forma `-ctx.…(…)`: corregidos 18 usos en `satcom`, ninguno en `orbital`; guardia `tests/test_aero_precision_menos_unario.py` (textual, no cubre `-variable` en general) |
 
 ## Comandos y resultados (local, Linux, Python 3.13, 2026-12-06)
 

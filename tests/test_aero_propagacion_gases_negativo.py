@@ -143,9 +143,20 @@ def test_reciprocidad_ida_y_vuelta(he, phe, hs):
     ps = space_station_elevation_deg(earth_height_km=he, earth_elevation_deg=phe, space_height_km=hs)
     assert -90 <= ps < 0
     back = earth_station_elevation_deg(earth_height_km=he, space_height_km=hs, space_elevation_deg=ps)
-    # φ_e = 0: acos con argumento ≈ 1 está mal condicionado (error ~ sqrt(2·1E-28)
-    # rad ≈ 8E-13° con el contexto del motor); medido 9,2E-13°
-    assert abs(back - phe) < (D("1E-11") if phe == 0 else D("1E-20"))
+    # φ_e = 0: x = 1 en aritmética exacta; a 50 cifras sale 1 + 1E-49 y la cota de
+    # redondeo de gas_layers lo toma como 1. Antes del arreglo del menos unario el
+    # error era 9,2E-13° (redondeo a 28 cifras) y se toleraba 1E-11.
+    assert abs(back - phe) < D("1E-20")
+
+
+def test_cota_de_redondeo_del_arcocoseno():
+    from academic_core.domain.circuits.satcom.gas_layers import _clamp_rounding
+    assert _clamp_rounding(D("1." + "0" * 48 + "1")) == 1
+    assert _clamp_rounding(D("1." + "0" * 44 + "1")) == 1
+    assert _clamp_rounding(D("1." + "0" * 43 + "2")) > 1        # 1 + 2E-44: fuera de la cota
+    assert _clamp_rounding(D("0.999")) == D("0.999")
+    with pytest.raises(ControlError):                           # por encima de la cota sigue fallando
+        earth_station_elevation_deg(earth_height_km=0, space_height_km=35786, space_elevation_deg=D("-1"))
 
 
 def test_reciprocidad_ns_uno_por_encima_de_100km():

@@ -97,7 +97,7 @@ def _fit(lf: Decimal, table: tuple, mc: tuple) -> Decimal:
     total = ctx.add(ctx.multiply(mc[0], lf), mc[1])
     for a, b, c in table:
         z = ctx.divide(ctx.subtract(lf, b), c)
-        total = ctx.add(total, ctx.multiply(a, ctx.exp(-ctx.multiply(z, z))))
+        total = ctx.add(total, ctx.multiply(a, ctx.exp(ctx.minus(ctx.multiply(z, z)))))
     return total
 
 
@@ -262,7 +262,7 @@ def slant_path_rain_attenuation(*, latitude_deg: object, station_height_km: obje
     lr = lr_a if zeta > th else lr_b
     aphi = ctx.abs(phi)
     chi = ctx.subtract(36, aphi) if aphi < 36 else _D(0)
-    e = ctx.exp(-ctx.divide(th, ctx.add(one, chi)))
+    e = ctx.exp(ctx.minus(ctx.divide(th, ctx.add(one, chi))))
     inner = ctx.subtract(
         ctx.divide(ctx.multiply(ctx.multiply(31, ctx.subtract(one, e)), ctx.sqrt(ctx.multiply(lr, g))),
                    ctx.multiply(f, f)),
@@ -279,9 +279,9 @@ def slant_path_rain_attenuation(*, latitude_deg: object, station_height_km: obje
                             ctx.multiply(_D("4.25"), s))
 
     def _ap(pp: Decimal) -> Decimal:
-        expo = -ctx.subtract(ctx.add(_D("0.655"), ctx.multiply(_D("0.033"), ctx.ln(pp))),
+        expo = ctx.minus(ctx.subtract(ctx.add(_D("0.655"), ctx.multiply(_D("0.033"), ctx.ln(pp))),
                              ctx.add(ctx.multiply(_D("0.045"), ctx.ln(a001)),
-                                     ctx.multiply(ctx.multiply(beta, ctx.subtract(one, pp)), s)))
+                                     ctx.multiply(ctx.multiply(beta, ctx.subtract(one, pp)), s))))
         return ctx.multiply(a001, ctx.power(ctx.divide(pp, _D("0.01")), expo))
 
     ap = _ap(p)
@@ -427,7 +427,7 @@ def cloud_mass_absorption(frequency_ghz: object) -> Decimal:
     s = _KL_A[2]
     for a, f0, sg in ((_KL_A[0], _KL_F[0], _KL_S[0]), (_KL_A[1], _KL_F[1], _KL_S[1])):
         d = ctx.subtract(f, f0)
-        s = ctx.add(s, ctx.multiply(a, ctx.exp(-ctx.divide(ctx.multiply(d, d), sg))))
+        s = ctx.add(s, ctx.multiply(a, ctx.exp(ctx.minus(ctx.divide(ctx.multiply(d, d), sg)))))
     return ctx.multiply(co.k_l, s)
 
 
@@ -461,13 +461,13 @@ def inverse_q(prob: object) -> Decimal:
     root2pi = ctx.sqrt(ctx.multiply(2, decimal_pi()))
     x = _D(0)
     for _ in range(200):
-        phi = ctx.divide(ctx.exp(-ctx.divide(ctx.multiply(x, x), 2)), root2pi)
+        phi = ctx.divide(ctx.exp(ctx.minus(ctx.divide(ctx.multiply(x, x), 2))), root2pi)
         step = ctx.divide(ctx.subtract(q_function(x), y), phi)
         cap = _D(2)
         if step > cap:
             step = cap
         elif step < -cap:
-            step = -cap
+            step = ctx.minus(cap)
         x = ctx.add(x, step)
         if ctx.abs(step) < _D("1E-40"):
             break
@@ -592,8 +592,8 @@ def rain_xpd(*, percentage: object, frequency_ghz: object, elevation_deg: object
         cf = ctx.subtract(ctx.multiply(_D("35.9"), lf), _D("11.3"))
         v = _D("22.6") if f < 40 else ctx.multiply(_D("13.0"), ctx.power(f, _D("0.15")))
     ca = ctx.multiply(v, ctx.log10(ap))
-    ctau = -ctx.multiply(10, ctx.log10(ctx.subtract(1, ctx.multiply(_D("0.484"), ctx.add(1, decimal_cos(_rad(ctx.multiply(4, tau))))))))
-    cth = -ctx.multiply(40, ctx.log10(decimal_cos(_rad(th))))
+    ctau = ctx.minus(ctx.multiply(10, ctx.log10(ctx.subtract(1, ctx.multiply(_D("0.484"), ctx.add(1, decimal_cos(_rad(ctx.multiply(4, tau)))))))))
+    cth = ctx.minus(ctx.multiply(40, ctx.log10(decimal_cos(_rad(th)))))
     cs = ctx.multiply(_D("0.0053"), ctx.multiply(sigma, sigma))
     xr = ctx.add(ctx.add(ctx.subtract(cf, ca), ctau), ctx.add(cth, cs))
     cice = ctx.divide(ctx.multiply(xr, ctx.add(_D("0.3"), ctx.multiply(_D("0.1"), ctx.log10(p)))), 2)
@@ -741,12 +741,12 @@ def scintillation_shallow_fade(*, latitude_deg: object, p_l_percent: object, c0:
     log_e = ctx.log10(ctx.exp(1))
     if worst_month:
         th1 = ctx.subtract(ctx.power(ctx.divide(ctx.multiply(kw, fp), den), ctx.divide(1, _D("5.5"))), 1)
-        a1p = -ctx.divide(ctx.multiply(55, log_e), ctx.add(1, th1))
+        a1p = ctx.minus(ctx.divide(ctx.multiply(55, log_e), ctx.add(1, th1)))
     else:
         nu = _nu(lat, ctx)
-        num = ctx.multiply(ctx.multiply(kw, ctx.power(10, -ctx.divide(nu, 10))), fp)
+        num = ctx.multiply(ctx.multiply(kw, ctx.power(10, ctx.minus(ctx.divide(nu, 10)))), fp)
         th1 = ctx.subtract(ctx.power(ctx.divide(num, den), ctx.divide(1, _D("5.95"))), 1)
-        a1p = -ctx.divide(ctx.multiply(_D("59.5"), log_e), ctx.add(1, th1))
+        a1p = ctx.minus(ctx.divide(ctx.multiply(_D("59.5"), log_e), ctx.add(1, th1)))
     # A2' a θ = 5° en espacio libre (ecs. 60-63) con x, Deff y hL de §2.4.1
     s5 = decimal_sin(_rad(_D(5)))
     c5 = decimal_cos(_rad(_D(5)))

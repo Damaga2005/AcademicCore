@@ -103,9 +103,13 @@ coincide con la biblioteca `itur` (leída, no ejecutada); el texto de P.618 **no
 bivariante por la fórmula de Plackett con Gauss–Legendre adaptativo a 50 cifras; contrastada con scipy
 (≤ 1E-9) y con la fórmula de Sheppard (h = k = 0, ≤ 1E-24). Mutaciones 8/8. Al escribirla apareció un
 defecto: el menos unario (`-x`) de `Decimal` redondea al contexto por defecto (28 cifras), no al de 50; se
-corrigió con `ctx.minus` en el código nuevo de hoy (diversidad, IP3 en cascada, acimut GEO). Quedan usos
-anteriores en `propagation.py` (pierden precisión a 28 cifras, muy por debajo de las tolerancias validadas);
-no se han tocado.
+corrigió con `ctx.minus` en el código nuevo de hoy (diversidad, IP3 en cascada, acimut GEO). Los usos
+anteriores de la forma `-ctx.…(…)` en `satcom` (`propagation.py` 11, `gases.py` 1, `gas_layers.py` 6) se
+cambiaron después a `ctx.minus`; `tests/test_aero_precision_menos_unario.py` es un escaneo textual que lo
+vigila en `satcom` y `orbital` (no detecta `-variable` en general ni prueba precisión numérica). Al pasar a
+50 cifras, el ida y vuelta (21a)→(21b) de P.676 con φ_e = 0 dio un argumento de arcocoseno de 1 + 1E-49 y
+falló cerrado; antes pasaba solo porque el redondeo a 28 cifras caía por debajo de 1. Se añadió una cota de
+redondeo documentada (1 < x ≤ 1 + 1E-45 → x = 1) y el test pasó de tolerar 1E-11° a 1E-20°.
 
 ## Lo que no se ha validado
 

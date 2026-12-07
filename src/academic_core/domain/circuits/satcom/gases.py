@@ -419,7 +419,7 @@ def water_vapour_attenuation_weibull(*, frequency_ghz: object, total_pressure_hp
         raise _fail(ControlStatus.INVALID, "0 < p < 100, λ ≥ 0 y k > 0")
     kv = water_kv_coefficient(frequency_ghz, total_pressure_hpa, temperature_k, vapour_density_g_m3)[4]
     ctx = make_context()
-    v = ctx.multiply(lam, ctx.power(-ctx.ln(ctx.divide(p, 100)), ctx.divide(1, k)))
+    v = ctx.multiply(lam, ctx.power(ctx.minus(ctx.ln(ctx.divide(p, 100))), ctx.divide(1, k)))
     zen = ctx.multiply(kv, v)
     return WaterVapourSlant(kv, v, zen, _slant(zen, elevation_deg))
 
