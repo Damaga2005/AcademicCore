@@ -1,9 +1,9 @@
 # Pendientes para que la app tenga todo lo de la maqueta
 
-La maqueta HTML del rediseño define todo lo que tiene que tener la app; la app lo implementa en su propio formato (PySide6), no copiando el HTML. Este documento es la lista de trabajo para llegar ahí: se revisa y se va cerrando punto a punto. Tiene tres partes:
+La maqueta HTML del rediseño define todo lo que tiene que tener la app; la app lo implementa en Qt Quick / QML con PySide6, con la máxima fidelidad a la maqueta y como app nativa de Windows. Este documento es la lista de trabajo para llegar ahí: se revisa y se va cerrando punto a punto. Tiene tres partes:
 
 1. **Panorama por laboratorio**: qué falta según el motor actual, la especificación de cada laboratorio y lo previsto a futuro, con el documento donde está cada cosa.
-2. **Pantallas** (ids UI-): cada pantalla de la maqueta frente a la app, con su estado.
+2. **Pantallas** (ids UI-): la decisión de hacer la interfaz en QML, la base QML que hay que construir y cada pantalla de la maqueta frente a la app, con su estado.
 3. **Puntos apuntados al rediseñar las pantallas** (ids SS-, DG-, MA-, FI-, CI-, AE-, NX-): lo que necesitan las pantallas nuevas de la maqueta HTML (`docs/ux/maqueta/proto.html`), comparadas con el código real. **Nada de esta parte está implementado**; todos los puntos están *pendientes*.
 
 Fecha: 2026-12-07 · Rama: `claude/modest-cori-wu3566` · Maqueta: `docs/ux/maqueta/proto.html`.
@@ -194,7 +194,29 @@ Reglas para usar esta sección:
 
 ## Pantallas: la maqueta frente a la app
 
-**La maqueta HTML es una maqueta, no la app.** Sirve para fijar qué tiene que tener la app: todas sus pantallas, funciones y flujos. La app los implementa en su propio formato (PySide6, con sus widgets, su diseño y su arquitectura: dominio → servicio → pantalla), sin copiar el HTML ni su código. Lo que en la maqueta es una heurística o datos de ejemplo (se dice en cada punto) se hace de verdad en el dominio. Las pantallas «Lo que falta al motor» (`backlog/…`) de la maqueta no se construyen: su contenido es este documento.
+**La maqueta HTML es una maqueta, no la app.** Fija qué tiene que tener la app: todas sus pantallas, funciones y flujos, y también su aspecto. Lo que en la maqueta es una heurística o datos de ejemplo (se dice en cada punto) se hace de verdad en el dominio. Las pantallas «Lo que falta al motor» (`backlog/…`) de la maqueta no se construyen: su contenido es este documento.
+
+### Decisión de diseño (2026-12-07): interfaz en Qt Quick / QML, máxima fidelidad a la maqueta
+
+- **Toda la interfaz se hace en Qt Quick / QML con PySide6**, con la máxima fidelidad a la maqueta: mismos colores, tipografía, espacios, radios, sombras, estados (hover, foco, deshabilitado), animaciones, modo oscuro y adaptación al tamaño de la ventana. Todo lo que se pueda hacer en QML se hace en QML, incluidas las gráficas y el editor de esquemas.
+- **App nativa de Windows**: sin navegador dentro (no QtWebEngine para la interfaz). El motor no cambia: Python puro; QML solo pinta y llama a servicios.
+- **Arquitectura**: dominio → servicio de aplicación → objeto puente Python (`QObject` con propiedades, señales y modelos) → pantalla QML. Ningún cálculo en QML.
+- **Migración pantalla a pantalla**: mientras conviva con la interfaz actual (Qt Widgets), cada pantalla nueva se monta con `QQuickWidget` dentro de la ventana actual; cuando estén todas, la ventana principal pasa a ser QML (`QQmlApplicationEngine`) y se retira la interfaz de widgets. Una pantalla de widgets no se puede meter dentro de QML: el orden de migración tiene que tenerlo en cuenta.
+- **Fidelidad medible**: cada pantalla QML se compara con su ruta de la maqueta con capturas al mismo tamaño (1440×900 y una ventana estrecha, tema claro y oscuro); las diferencias se apuntan en su punto UI- y no se da la pantalla por terminada mientras queden diferencias sin justificar.
+
+Tokens de la maqueta (de su CSS) que la base QML tiene que reproducir: fondo `#F6F7F9`, tarjeta `#FFFFFF`, texto `#14171A` / `#5B6168` / `#8A9098`, línea `#E7E9EC`, acento `#3F72A7` (hover `#335F8D`, suave `#E8EFF7`), ok `#1E7F4F`, aviso `#9A6100`, error `#B3261E` (con sus fondos suaves), radio 14 px, sombra `0 1px 3px rgba(16,24,40,.06)` + borde de 1 px; tema oscuro: fondo `#15181C`, tarjeta `#1E2227`, texto `#E7E9EC`, acento `#7FA9D6`. Fuentes: Inter (texto), Cascadia Mono / JetBrains Mono (código), Latin Modern Math / STIX Two Math / Cambria Math (fórmulas); hay que incluirlas en el instalador y revisar su licencia (Inter y JetBrains Mono son OFL).
+
+| Id | Punto de la base QML | Qué hay que hacer | Estado |
+|---|---|---|---|
+| UI-20 | Base y componentes | Tokens anteriores en un singleton QML (claro/oscuro); componentes de la maqueta: tarjeta, pastilla, botón (normal, principal, pequeño, deshabilitado), selector segmentado, pestañas, campo, desplegable, casilla, tabla, barra de progreso, aviso (toast), visor a pantalla completa, menú, diálogo de confirmación | Falta |
+| UI-21 | Estructura y navegación | Barra lateral, barra superior (buscador, curso), migas, historial atrás/adelante; reutilizar `ui/routes.py` (datos puros) como única tabla de rutas, ampliada con las rutas de UI-1 | Falta |
+| UI-22 | Puente Python ↔ QML | Un objeto puente por servicio, con propiedades y señales; listas como modelos (`QAbstractListModel`); tareas largas en hilos sin bloquear la pantalla; errores al estilo de `ui/errors.py` | Falta |
+| UI-23 | Gráficas en QML | Todas las de la maqueta (forma de onda con cursores, Bode, Nyquist, lugar de raíces, órbitas, cronogramas, espectros, 3D) con Qt Graphs o dibujadas con `Shape`/`Canvas`; mismas funciones que `ui/plot.py` (cursores, medidas, zoom) | Falta |
+| UI-24 | Editor de esquemas en QML | El editor de Circuitos (dibujar, mover, cables, nombres de nodo, pulsar un nodo o componente) en QML; hasta entonces sigue el de widgets | Falta |
+| UI-25 | Informes a PDF | Decidir cómo se genera el PDF paginado del informe sin navegador (p. ej. `QPdfWriter`/`QPainter` con la maquetación hecha en el dominio) y que la vista previa QML y el PDF salgan iguales; comprobarlo con las pruebas de PDF de la maqueta (índice, números de página, cortes) | Decisión abierta |
+| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Falta |
+| UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Falta |
+| UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Falta |
 
 Cómo se ha medido (2026-12-07): las 204 rutas de la maqueta, agrupadas en pantallas, frente a las 19 rutas de `src/academic_core/ui/routes.py` y los paneles que abre `ui/main_window.py`. Se ha comprobado que la pantalla existe y qué pestañas tiene; **el contenido no se ha comparado elemento a elemento**: «existe» no quiere decir «igual que la maqueta». Antes de trabajar una pantalla, compara su contenido con la maqueta y anota aquí las diferencias.
 
@@ -222,7 +244,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-18 | Buscar (Ctrl+K) | `ui/search.py` (paleta con rutas y búsqueda de contenido) | Por comparar | Comparar recientes, acciones y teclado con la maqueta | NX- (sección app) |
 | UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
 
-Resumen: 19 pantallas o grupos; Falta 4 (UI-3, UI-7, UI-14, UI-16), Parcial 7, Otra forma 3, Por comparar 4, no se construye 1.
+Resumen de UI-1 a UI-19: 19 pantallas o grupos; Falta 4 (UI-3, UI-7, UI-14, UI-16), Parcial 7, Otra forma 3, Por comparar 4, no se construye 1.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
