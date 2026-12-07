@@ -334,3 +334,91 @@ def slant_gas_attenuation_instantaneous(*, frequency_ghz: object, total_pressure
     a_o = ctx.divide(oz, s)
     a_w = ctx.divide(wz, s)
     return SlantGasAttenuation(e, p, surf, ho, hw, oz, wz, a_o, a_w, ctx.add(a_o, a_w))
+
+
+# --- Anexo 2 §2.2-2.4: vapor con contenido integrado (K_V, fichero Part 2) ----
+
+def _part2() -> tuple:
+    from academic_core.domain.circuits.satcom.p676_part2 import P676_PART2
+    return tuple(tuple(_D(x) for x in row) for row in P676_PART2)
+
+
+def _interp(table: tuple, f: Decimal) -> tuple:
+    ctx = make_context()
+    for lo, hi in zip(table, table[1:]):
+        if lo[0] <= f <= hi[0]:
+            w = ctx.divide(ctx.subtract(f, lo[0]), ctx.subtract(hi[0], lo[0]))
+            return tuple(ctx.add(a, ctx.multiply(w, ctx.subtract(b, a))) for a, b in zip(lo[1:], hi[1:]))
+    raise _fail(ControlStatus.NUMERIC_ERROR, "frecuencia no encontrada en la tabla")
+
+
+def water_kv_coefficient(frequency_ghz: object, total_pressure_hpa: object, temperature_k: object,
+                         vapour_density_g_m3: object) -> tuple:
+    """K_V = aV + bV·ρ + cV·T + dV·P (ecs. 39/41/43); devuelve (aV, bV, cV, dV, K_V)."""
+    f = _dec(frequency_ghz, "frecuencia")
+    p = _dec(total_pressure_hpa, "presión total")
+    t = _dec(temperature_k, "temperatura")
+    rho = _dec(vapour_density_g_m3, "densidad de vapor")
+    if f < 1 or f > 350:
+        raise _fail(ControlStatus.UNSUPPORTED, "Part 2 de P.676-13 solo cubre 1-350 GHz")
+    if p <= 0 or t <= 0 or rho < 0:
+        raise _fail(ControlStatus.INVALID, "P > 0, T > 0 y ρ ≥ 0")
+    a, b, c, d = _interp(_part2(), f)
+    ctx = make_context()
+    kv = ctx.add(ctx.add(a, ctx.multiply(b, rho)), ctx.add(ctx.multiply(c, t), ctx.multiply(d, p)))
+    return a, b, c, d, kv
+
+
+@dataclass(frozen=True)
+class WaterVapourSlant:
+    """Aw cenital y en trayecto oblicuo (θ = None si no se da elevación)."""
+
+    k_v: Decimal
+    integrated_vapour_kg_m2: Decimal
+    zenith_db: Decimal
+    slant_db: Decimal | None
+
+
+def _slant(zen: Decimal, elevation_deg: object | None) -> Decimal | None:
+    if elevation_deg is None:
+        return None
+    from academic_core.domain.circuits.math import decimal_pi, decimal_sin
+    th = _dec(elevation_deg, "elevación")
+    if th < 5 or th > 90:
+        raise _fail(ControlStatus.UNSUPPORTED, "se exige 5° ≤ θ ≤ 90° (supuesto documentado)")
+    ctx = make_context()
+    return ctx.divide(zen, decimal_sin(ctx.divide(ctx.multiply(th, decimal_pi()), 180)))
+
+
+def water_vapour_attenuation_integrated(*, frequency_ghz: object, total_pressure_hpa: object,
+                                        temperature_k: object, vapour_density_g_m3: object,
+                                        integrated_vapour_kg_m2: object,
+                                        elevation_deg: object | None = None) -> WaterVapourSlant:
+    """Ecs. (38)/(40): Aw = K_V·V/sin θ (V instantáneo o V(p), en kg/m²)."""
+    v = _dec(integrated_vapour_kg_m2, "contenido integrado de vapor")
+    if v < 0:
+        raise _fail(ControlStatus.INVALID, "contenido integrado de vapor negativo")
+    kv = water_kv_coefficient(frequency_ghz, total_pressure_hpa, temperature_k, vapour_density_g_m3)[4]
+    zen = make_context().multiply(kv, v)
+    return WaterVapourSlant(kv, v, zen, _slant(zen, elevation_deg))
+
+
+def water_vapour_attenuation_weibull(*, frequency_ghz: object, total_pressure_hpa: object,
+                                     temperature_k: object, vapour_density_g_m3: object,
+                                     percentage: object, scale: object, shape: object,
+                                     elevation_deg: object | None = None) -> WaterVapourSlant:
+    """Ec. (42): Aw = λ·K_V·[−ln(p/100)]^(1/k) / sin θ; 0 < p < 100, λ ≥ 0, k > 0.
+
+    λ y k (parámetros de Weibull del vapor en superficie) son datos (mapas de
+    P.2145, no implementados). Sin elevación se devuelve solo el cenital.
+    """
+    p = _dec(percentage, "porcentaje")
+    lam = _dec(scale, "λ")
+    k = _dec(shape, "k")
+    if p <= 0 or p >= 100 or lam < 0 or k <= 0:
+        raise _fail(ControlStatus.INVALID, "0 < p < 100, λ ≥ 0 y k > 0")
+    kv = water_kv_coefficient(frequency_ghz, total_pressure_hpa, temperature_k, vapour_density_g_m3)[4]
+    ctx = make_context()
+    v = ctx.multiply(lam, ctx.power(-ctx.ln(ctx.divide(p, 100)), ctx.divide(1, k)))
+    zen = ctx.multiply(kv, v)
+    return WaterVapourSlant(kv, v, zen, _slant(zen, elevation_deg))
