@@ -362,3 +362,26 @@ def test_linear_tangent_guidance_invalid():
                                 stages=[dict(thrust="1.8 MN", isp="280 s", propellant="80 t", dry="8 t"),
                                         dict(thrust="300 kN", isp="320 s", propellant="20 t", dry="2 t")],
                                 guided_from_stage=2, pitch_start="30 deg")
+
+
+def test_targeted_linear_tangent_reaches_orbit_target_independently():
+    """Guiado con objetivo: el motor halla φ₀, φ₁ para apagar a 300 km con γ = 0; scipy, con esos φ
+    y su propia integración, llega al mismo objetivo (altitud a 50 m, γ a 1E-4 rad)."""
+    st = tuple(A.AscentStage(*(D(repr(v)) for v in sg)) for sg in STAGES)
+    res = A.target_linear_tangent(st, D(repr(PAYLOAD)), D("0.3"), D(10), D(10), D(repr(math.radians(2.0))),
+                                  D(repr(MU)), D(repr(RE)), from_stage=2, target_altitude_m=D(300000),
+                                  rotation_rate_rad_s=D(repr(OMEGA)))
+    assert res.verified and res.iterations <= 20
+    phi0, phi1 = float(res.guidance.pitch_start_rad), float(res.guidance.pitch_end_rad)
+    x, y, vx, vy = oracle_guided(STAGES, PAYLOAD, 0.3, 10.0, 10.0, 2.0, OMEGA, 2, phi0, phi1)
+    assert math.hypot(x, y) - RE == pytest.approx(300000.0, abs=50.0)
+    assert math.atan2(x * vx + y * vy, x * vy - y * vx) == pytest.approx(0.0, abs=1e-4)
+
+
+def test_targeted_linear_tangent_fails_closed_when_unreachable():
+    st = tuple(A.AscentStage(*(D(repr(v)) for v in sg)) for sg in STAGES)
+    with pytest.raises(ControlError) as exc:
+        A.target_linear_tangent(st, D(repr(PAYLOAD)), D("0.3"), D(10), D(10), D(repr(math.radians(2.0))),
+                                D(repr(MU)), D(repr(RE)), from_stage=2, target_altitude_m=D(3000000),
+                                max_iterations=2)
+    assert exc.value.status in (ControlStatus.MAX_ITERATIONS, ControlStatus.DIVERGED)

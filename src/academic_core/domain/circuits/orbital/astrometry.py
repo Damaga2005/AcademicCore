@@ -372,7 +372,7 @@ def _invert_bennett(h_true: Decimal, k: Decimal) -> Decimal:
         if ctx.subtract(nxt, h0).copy_abs() < Decimal("1E-40"):
             return nxt
         h0 = nxt
-    raise ControlError(ControlStatus.UNVERIFIED, "la inversión de Bennett no converge en 200 pasos")
+    raise ControlError(ControlStatus.MAX_ITERATIONS, "la inversión de Bennett no converge en 200 pasos")
 
 
 def refraction_from_apparent(apparent_altitude_deg: Decimal, pressure_hpa: Decimal = Decimal(1010),

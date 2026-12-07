@@ -324,7 +324,7 @@ def look_angles(r_eci: tuple, jd_ut: Decimal | None, site: Site, v_eci: tuple | 
         jde = ctx.add(jd_ut, ctx.divide(_dec(delta_t_s, "ΔT"), Decimal(86400)))
         tod = mean_j2000_to_true_of_date(r, jde)
         if not tod.verified:
-            raise ControlError(ControlStatus.UNVERIFIED, "paso J2000 → verdadero de la fecha sin verificar")
+            raise ControlError(ControlStatus.INCONSISTENT, "paso J2000 → verdadero de la fecha sin verificar")
         r = tod.r_vec
         theta = ctx.add(theta, tod.equation_of_equinoxes_rad)  # GAST = GMST + Δψ·cos ε
         extra_checks = tod.checks
@@ -368,7 +368,7 @@ def look_angles(r_eci: tuple, jd_ut: Decimal | None, site: Site, v_eci: tuple | 
         if el_deg >= -1:  # por debajo de −1° la fórmula no vale: se deja sin refractar
             ref = refraction_from_true(el_deg, refraction[0], refraction[1])
             if not ref.verified:
-                raise ControlError(ControlStatus.UNVERIFIED, "refracción sin verificar")
+                raise ControlError(ControlStatus.INCONSISTENT, "refracción sin verificar")
             r_arcmin = ref.refraction_arcmin
             el = _rad(ref.apparent_altitude_deg)
             checks = checks + ref.checks
@@ -534,7 +534,7 @@ def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site
             return propagate_state(r0, v0, t, mu).r_vec
         st = propagate_j2_secular(r0, v0, t, mu, body_radius_m, j2, initial=j2_initial)
         if not st.verified:
-            raise ControlError(ControlStatus.UNVERIFIED, "propagación J2 secular sin verificar")
+            raise ControlError(ControlStatus.INCONSISTENT, "propagación J2 secular sin verificar")
         return st.r_vec
 
     def elev(t):

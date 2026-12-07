@@ -42,7 +42,7 @@ from academic_core.domain.circuits.math import (
 from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.orbital.rocket import standard_atmosphere
 from academic_core.domain.circuits.orbital.us76_upper import upper_atmosphere
-from academic_core.domain.circuits.orbital.transfers import compare
+from academic_core.domain.circuits.orbital.transfers import compare, compare_abs
 
 ASCENT_VERSION = "ae-ascent/3"
 G0 = Decimal("9.80665")
@@ -324,3 +324,93 @@ def gravity_turn(m0_kg: Decimal, thrust_n: Decimal, isp_s: Decimal, burn_time_s:
         raise ControlError(ControlStatus.INVALID, "el propulsante se agota antes del apagado (mf <= 0)")
     return multistage_ascent((AscentStage(thrust, isp, prop, Decimal(0)),), ctx.subtract(m0, prop), cd, area_m2,
                   pitch_time_s, kick_rad, mu_m3_s2, body_radius_m, dt_s=dt_s, g0=g0v)
+
+
+# -- guiado con objetivo: φ₀, φ₁ de la tangente lineal por disparo ---------------------------------
+
+@dataclass(frozen=True)
+class TargetedAscent:
+    guidance: LinearTangentGuidance
+    ascent: GravityTurn
+    iterations: int
+    altitude_error_m: Decimal
+    gamma_error_rad: Decimal
+    checks: tuple
+    hypotheses: tuple = ("objetivo en el apagado: altitud y ángulo de trayectoria",
+                         "disparo (Newton con Jacobiano por diferencias y actualización de Broyden) "
+                         "sobre φ₀ y φ₁ de la ley de tangente lineal",
+                         "guiado calculado antes del vuelo: sin perturbaciones el lazo cerrado daría lo mismo; "
+                         "no se modela re-guiado en vuelo frente a perturbaciones")
+
+    @property
+    def verified(self) -> bool:
+        return bool(self.checks) and all(c.passed for c in self.checks) and self.ascent.verified
+
+
+def target_linear_tangent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal,
+                          kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal, *,
+                          from_stage: int, target_altitude_m: Decimal, target_gamma_rad: Decimal = Decimal(0),
+                          initial_pitch_rad: tuple = (Decimal("0.5"), Decimal("0")),
+                          rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
+                          dt_s: Decimal = Decimal(1), altitude_tol_m: Decimal = Decimal(10),
+                          gamma_tol_rad: Decimal = Decimal("1E-5"), max_iterations: int = 20) -> TargetedAscent:
+    ctx = make_context()
+    h_t = _pos(target_altitude_m, "altitud objetivo")
+    g_t = _dec(target_gamma_rad, "γ objetivo")
+
+    def run(x):
+        g = LinearTangentGuidance(from_stage, x[0], x[1])
+        res = multistage_ascent(stages, payload_kg, cd, area_m2, pitch_time_s, kick_rad, mu_m3_s2, body_radius_m,
+                                rotation_rate_rad_s=rotation_rate_rad_s, latitude_rad=latitude_rad, dt_s=dt_s,
+                                guidance=g)
+        # residuo escalado: altitud en unidades de 100 km para equilibrar con γ en radianes
+        return res, (ctx.divide(ctx.subtract(res.burnout_altitude_m, h_t), Decimal(100000)),
+                     ctx.subtract(res.burnout_gamma_rad, g_t))
+
+    x = [_dec(initial_pitch_rad[0], "φ₀ inicial"), _dec(initial_pitch_rad[1], "φ₁ inicial")]
+    res, f = run(x)
+    eps = Decimal("0.001")
+    jac = []
+    for k in range(2):
+        xk = list(x)
+        xk[k] = ctx.add(xk[k], eps)
+        _, fk = run(xk)
+        jac.append([ctx.divide(ctx.subtract(fk[i], f[i]), eps) for i in range(2)])
+    # jac[k][i] = ∂f_i/∂x_k → J = [[jac[0][0], jac[1][0]], [jac[0][1], jac[1][1]]]
+    J = [[jac[0][0], jac[1][0]], [jac[0][1], jac[1][1]]]
+    it = 0
+    half_pi = ctx.divide(decimal_pi(), Decimal(2))
+    while it < max_iterations:
+        if (ctx.multiply(f[0], Decimal(100000)).copy_abs() <= altitude_tol_m and f[1].copy_abs() <= gamma_tol_rad):
+            break
+        det = ctx.subtract(ctx.multiply(J[0][0], J[1][1]), ctx.multiply(J[0][1], J[1][0]))
+        if det == 0:
+            raise ControlError(ControlStatus.SINGULAR, "guiado con objetivo: Jacobiano singular")
+        dx0 = ctx.divide(ctx.subtract(ctx.multiply(J[1][1], f[0]), ctx.multiply(J[0][1], f[1])), det)
+        dx1 = ctx.divide(ctx.subtract(ctx.multiply(J[0][0], f[1]), ctx.multiply(J[1][0], f[0])), det)
+        step = [ctx.minus(dx0), ctx.minus(dx1)]
+        # limita el paso a 0,2 rad para no salir del dominio |φ| < 90°
+        big = max(step[0].copy_abs(), step[1].copy_abs())
+        if big > Decimal("0.2"):
+            step = [ctx.multiply(s_, ctx.divide(Decimal("0.2"), big)) for s_ in step]
+        x_new = [ctx.add(x[0], step[0]), ctx.add(x[1], step[1])]
+        if any(v.copy_abs() >= half_pi for v in x_new):
+            raise ControlError(ControlStatus.DIVERGED, "guiado con objetivo: φ sale de (−90°, 90°)")
+        res, f_new = run(x_new)
+        df = [ctx.subtract(f_new[i], f[i]) for i in range(2)]
+        jd = [ctx.add(ctx.multiply(J[i][0], step[0]), ctx.multiply(J[i][1], step[1])) for i in range(2)]
+        ss = ctx.add(ctx.multiply(step[0], step[0]), ctx.multiply(step[1], step[1]))
+        for i in range(2):
+            for k in range(2):
+                J[i][k] = ctx.add(J[i][k], ctx.divide(ctx.multiply(ctx.subtract(df[i], jd[i]), step[k]), ss))
+        x, f = x_new, f_new
+        it += 1
+    h_err = ctx.subtract(res.burnout_altitude_m, h_t)
+    g_err = ctx.subtract(res.burnout_gamma_rad, g_t)
+    checks = (compare_abs("altitud de apagado = objetivo", h_err, Decimal(0), altitude_tol_m),
+              compare_abs("γ de apagado = objetivo", g_err, Decimal(0), gamma_tol_rad))
+    if not all(c.passed for c in checks):
+        raise ControlError(ControlStatus.MAX_ITERATIONS,
+                           f"guiado con objetivo: no converge en {max_iterations} iteraciones "
+                           f"(Δh = {h_err} m, Δγ = {g_err} rad)")
+    return TargetedAscent(LinearTangentGuidance(from_stage, x[0], x[1]), res, it, h_err, g_err, checks)

@@ -36,6 +36,13 @@
   - `test_aero_ascenso_giro.py`: 16/16. Mutación del guiado: 2/2 detectados.
   - Tierra, astrometría, E0/UI, maniobras, transferencias, estado/Lambert y arquitectura:
     `310 passed, 1 xfailed`.
+- **Guiado con objetivo de órbita** (`target_linear_tangent`): calcula φ₀ y φ₁ por disparo para alcanzar
+  una altitud y un γ dados en el apagado (300 km y γ = 0 en 4 iteraciones). scipy lo comprueba con su
+  propia integración.
+- **Defecto corregido**: varias rutas de fallo cerrado usaban `ControlStatus.UNVERIFIED`, que no existe
+  (habrían lanzado `AttributeError`). Ahora usan `INCONSISTENT`, `MAX_ITERATIONS`, `SINGULAR` o `DIVERGED`,
+  con tests que pasan por ellas.
+- Tests: ascenso, tierra y astrometría `103 passed, 1 xfailed`.
 - **Ángulos aparentes**: `look_angles` y las ventanas pueden pasar r de J2000 al verdadero de la fecha
   (precesión, nutación, GAST) y refractar la elevación.
   - Oráculo: Meeus 23.1, nutación en α y δ de primer orden (0,002″).

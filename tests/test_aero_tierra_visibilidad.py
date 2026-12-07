@@ -610,3 +610,32 @@ def test_visibility_windows_with_j2_against_numerical_full_j2():
     assert err < 10.0, err
     if len(eng2) == len(events):
         assert max(abs(a - b) for a, b in zip(eng2, events)) > err
+
+
+def test_unverified_inner_steps_fail_closed(monkeypatch):
+    """Si la propagación J2 o el paso a verdadero de la fecha no verifican, las ventanas y los ángulos
+    fallan cerrados con INCONSISTENT (no se usan resultados sin verificar)."""
+    from academic_core.domain.circuits.orbital import astrometry as AS
+    site = G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS)
+    r, v = (D(7000000), D(0), D(0)), (D(0), D("3773.6"), D("6535.9"))
+    real = G.propagate_j2_secular
+
+    def bad_j2(*a, **k):
+        st = real(*a, **k)
+        return G.J2SecularState(st.r_vec, st.raan_drift_rad, st.perigee_drift_rad, st.mean_anomaly_drift_rad,
+                                (G.Check("forzado", False, D(1), D(0)),), st.mean_semi_major_axis_m)
+    monkeypatch.setattr(G, "propagate_j2_secular", bad_j2)
+    with pytest.raises(ControlError) as e:
+        G.visibility_windows(r, v, D("2461381.5"), site, D(600), D(60), rad(10), MU, body_radius_m=A_WGS,
+                             j2=J2_EARTH)
+    assert e.value.status is ControlStatus.INCONSISTENT
+    real_tod = AS.mean_j2000_to_true_of_date
+
+    def bad_tod(*a, **k):
+        t = real_tod(*a, **k)
+        return AS.TrueOfDate(t.r_vec, t.equation_of_equinoxes_rad, t.nutation, t.precession_angles_arcsec,
+                             (G.Check("forzado", False, D(1), D(0)),))
+    monkeypatch.setattr(AS, "mean_j2000_to_true_of_date", bad_tod)
+    with pytest.raises(ControlError) as e:
+        G.look_angles(r, D("2461381.5"), site, apparent=True, delta_t_s=D(69))
+    assert e.value.status is ControlStatus.INCONSISTENT
