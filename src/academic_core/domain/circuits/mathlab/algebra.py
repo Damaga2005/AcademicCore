@@ -992,6 +992,74 @@ def svd(A, trace: Trace | None = None) -> dict:
     return {"sigma": sig, "U": Ut, "V": Vt, "rango": r}
 
 
+def svd_completa(A, trace: Trace | None = None) -> dict:
+    """SVD completa A = U·Σ·Vᵀ con U m×m y V n×n (2026-12-07, MIT 18.06SC Lect. 29).
+
+    Parte de la reducida (:func:`svd`) y completa V con una base ortonormal de
+    N(A) y U con una de N(Aᵀ). Los dos núcleos son racionales aunque el
+    espectro no lo sea (A es racional), así que se calculan exactos con
+    ``autovectores(AᵀA, 0)`` y ``autovectores(AAᵀ, 0)``, Gram-Schmidt exacto y
+    normalización con raíces. Los signos de las columnas nuevas son un convenio
+    (multiplican σ = 0). Comprobación: U, V ortogonales y U·Σ·Vᵀ = A, en coma
+    flotante sobre las expresiones exactas.
+    """
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+
+    trace = trace if trace is not None else Trace()
+    r = svd(A, trace)
+    A = _a_frac(A)
+    m, n = len(A), len(A[0])
+
+    def completa(M, dim: int) -> list[list[str]]:
+        if dim == 0:
+            return []
+        base = autovectores(M, 0, trace)
+        orto = gram_schmidt(base, trace=trace) if len(base) > 1 else base
+        if len(orto) != dim:
+            raise _error("INTERNAL", f"núcleo de dimensión {len(orto)}, se esperaba {dim}")
+        cols = []
+        for v in orto:
+            nv = sum(x * x for x in v)
+            cols.append([mx.text(MI._limpio(MI.leer(f"({x})/({_raiz_txt(nv)})"))) for x in v])
+        return cols
+
+    rango = r["rango"]
+    V_extra = completa(_prod(_t(A), A), n - rango)
+    U_extra = completa(_prod(A, _t(A)), m - rango)
+    U = r["U"] + U_extra
+    V = r["V"] + V_extra
+
+    def num(cols):
+        out = []
+        for c in cols:
+            fila = []
+            for t in c:
+                val = mx.valor_real(mx.parse(t), {})
+                if val is None:
+                    raise _error("DISCREPANT", f"columna no evaluable: {t}")
+                fila.append(float(val))
+            out.append(fila)
+        return out
+    Un, Vn = num(U), num(V)
+    sig = [float(mx.valor_real(mx.parse(s), {})) for s in r["sigma"]]
+    for X, d in ((Un, m), (Vn, n)):
+        if len(X) != d:
+            raise _error("INTERNAL", "la base completada no tiene la dimensión del espacio")
+        for a in range(d):
+            for b in range(d):
+                if abs(sum(x * y for x, y in zip(X[a], X[b])) - (1.0 if a == b else 0.0)) > 1e-9:
+                    raise _error("DISCREPANT", "U o V completas no son ortogonales")
+    for i in range(m):
+        for j in range(n):
+            val = sum(Un[k][i] * sig[k] * Vn[k][j] for k in range(rango))
+            if abs(val - float(A[i][j])) > 1e-9:
+                raise _error("DISCREPANT", "U·Σ·Vᵀ ≠ A con las bases completadas")
+    trace.verificacion("algebra.svd_completa_ok",
+                       f"U ({m}×{m}) y V ({n}×{n}) ortogonales; U·Σ·Vᵀ = A")
+    return {**r, "U": U, "V": V, "completa": True}
+
+
 def _svd_cuadratica(A, B, vals, trace) -> dict:
     """SVD reducida exacta cuando AᵀA tiene espectro real de grado ≤ 2.
 

@@ -145,10 +145,70 @@ def test_rango_maximo_sin_excepciones():
     _oracle(M, res)
 
 
-def test_raiz_irracional_falla_cerrado():
-    """gcd = t²−2: raíz irracional no certificable -> UNSUPPORTED, no inventa rango."""
-    with pytest.raises(Exception, match="irracional"):
-        EV.rango_parametrico([["t^2-2", "0"], ["0", "1"]], "t")
+def _rango_flotante(M, tol=1e-9) -> int:
+    """Oráculo independiente: Gauss en coma flotante compleja con pivote máximo."""
+    A = [[complex(x) for x in f] for f in M]
+    rango, fila = 0, 0
+    for c in range(len(A[0])):
+        piv = max(range(fila, len(A)), key=lambda i: abs(A[i][c]), default=None)
+        if piv is None or abs(A[piv][c]) <= tol:
+            continue
+        A[fila], A[piv] = A[piv], A[fila]
+        for i in range(len(A)):
+            if i != fila:
+                k = A[i][c] / A[fila][c]
+                A[i] = [A[i][j] - k * A[fila][j] for j in range(len(A[0]))]
+        fila += 1
+        rango += 1
+        if fila == len(A):
+            break
+    return rango
+
+
+def test_raiz_irracional_ya_se_certifica():
+    """Antes fallaba cerrado (gcd = t²−2). Desde el 2026-12-07 el rango se calcula
+    en ℚ[x]/(t²−2); el oráculo evalúa la matriz en ±√2 en coma flotante."""
+    res = EV.rango_parametrico([["t^2-2", "0"], ["0", "1"]], "t")
+    (f,) = res.factores_algebraicos
+    assert f.rango == 1 and f.excepcional and f.reales and f.texto == "t = ±√2"
+    for z in (2 ** 0.5, -(2 ** 0.5)):
+        assert _rango_flotante([[z * z - 2, 0], [0, 1]]) == 1
+    assert sorted(round(z.real, 12) for z in f.raices) == [round(-(2 ** 0.5), 12),
+                                                           round(2 ** 0.5, 12)]
+
+
+def test_raices_complejas_segun_cuerpo():
+    """det = a²+1: sin raíces reales -> no excepcional sobre ℝ; sobre ℂ, rango 1 en ±j."""
+    M = [["a", "1"], ["-1", "a"]]
+    real = EV.rango_parametrico(M, "a")
+    (f,) = real.factores_algebraicos
+    assert not f.reales and not f.excepcional and f.rango == 1
+    compleja = EV.rango_parametrico(M, "a", cuerpo="C")
+    (g,) = compleja.factores_algebraicos
+    assert g.excepcional and g.texto == "a = ±j"
+    for z in (1j, -1j):
+        assert _rango_flotante([[z, 1], [-1, z]]) == 1
+
+
+def test_factor_cubico_irracional_y_mixto():
+    """a(a²−2) en una tridiagonal 3×3 y a³−2 (grado 3 sin raíz racional)."""
+    res = EV.rango_parametrico([["a", "1", "0"], ["1", "a", "1"], ["0", "1", "a"]], "a")
+    assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [(Fraction(0), 2)]
+    (f,) = res.factores_algebraicos
+    assert f.rango == 2
+    for z in (2 ** 0.5, -(2 ** 0.5)):
+        assert _rango_flotante([[z, 1, 0], [1, z, 1], [0, 1, z]]) == 2
+    cub = EV.rango_parametrico([["a^3-2", "0"], ["0", "1"]], "a")
+    (h,) = cub.factores_algebraicos
+    assert h.rango == 1 and h.reales
+    z = 2 ** (1 / 3)
+    assert _rango_flotante([[z ** 3 - 2, 0], [0, 1]]) == 1
+
+
+def test_factor_irracional_de_grado_cuatro_falla_cerrado():
+    """a⁴−2: no se certifica la irreducibilidad -> UNSUPPORTED, no inventa rango."""
+    with pytest.raises(Exception, match="grado 4"):
+        EV.rango_parametrico([["a^4-2", "0"], ["0", "1"]], "a")
 
 
 def test_mas_de_un_parametro_falla_cerrado():
@@ -213,7 +273,8 @@ def test_estructura_y_rango_para():
     assert res.rango_para(Fraction(0)) == 1           # excepcional
     assert res.rango_para(Fraction(5)) == 2           # genérico
     d = res.como_dict()
-    assert set(d) == {"parametro", "rango_generico", "puntos_excepcionales", "rango_en"}
+    assert set(d) == {"parametro", "rango_generico", "puntos_excepcionales", "rango_en",
+                      "factores_algebraicos"}
     assert d["rango_en"] == {Fraction(0): 1}
 
 

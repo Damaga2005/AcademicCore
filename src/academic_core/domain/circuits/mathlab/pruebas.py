@@ -84,6 +84,11 @@ Reglas implementadas (re-derivación exacta en cada una)
                     separado), y ``despues`` nunca se toma como prueba: se exige
                     «verdadero» o la propia igualdad re-derivada. No hay inducción
                     anidada ni cuantificadores infinitos.
+``induccion_suma``  (2026-12-07) re-deriva ``Σ_{k=base}^{n} t(k) = F(n)`` para
+                    todo entero n ≥ base: ``antes`` = {var, indice, base, termino,
+                    cerrada}; base F(base) = t(base) y paso F(n+1) = F(n) + t(n+1)
+                    como identidad polinómica exacta. t y F polinomios de grado ≤ 8,
+                    una base entera en 0..8; «despues» y tesis sólo «verdadero».
 ``absurdo``        re-deriva una contradicción de ORDEN RACIONAL EXACTO: ``antes``
                     es una lista de 2..8 cadenas con la sintaxis de
                     ``desigualdad_cadena`` (racionales exactos, 2..16 términos),
@@ -191,6 +196,7 @@ REGLAS = (
     "desigualdad_cadena", "congruencia", "por_casos",
     "induccion_polinomica", "absurdo",
     "recurrencia_lineal", "raiz_exacta", "division_polinomica",
+    "induccion_suma",
 )
 
 #: topes duros del dominio de cada regla (no prueban corrección por sí solos).
@@ -680,6 +686,52 @@ def _induccion_rederivada(antes, *, que: str) -> _Induccion:
     paso_R = mx.substitute(R, var, n_mas_uno)
     _exactos(paso_L, paso_R, f"{que}: paso n→n+1")
     return _Induccion(L, R, var)
+
+
+@dataclass(frozen=True)
+class _InduccionSuma:
+    """Σ_{k=base}^{n} t(k) = F(n) re-derivada por ``induccion_suma`` (2026-12-07)."""
+
+    termino: mx.Expr
+    cerrada: mx.Expr
+    var: str
+    indice: str
+    base: int
+
+
+def _induccion_suma_rederivada(antes, *, que: str) -> _InduccionSuma:
+    """Re-deriva Σ_{k=base}^{n} t(k) = F(n) para todo entero n ≥ base.
+
+    ``antes`` = {var, indice, base, termino, cerrada}. Caso base: F(base) = t(base)
+    por ruta exacta. Paso: F(n+1) = F(n) + t(n+1) como identidad polinómica en n
+    (comparador exacto de ``induccion_polinomica``). t y F son polinomios de
+    grado ≤ 8 con coeficientes racionales. Nunca lee ``despues``. No hay sumas
+    dobles, ni términos no polinómicos, ni límites superiores distintos de n.
+    """
+    if not isinstance(antes, dict):
+        _rechazar(f"{que}: «antes» debe ser un dict {{var, indice, base, termino, cerrada}}")
+    if set(antes) != {"var", "indice", "base", "termino", "cerrada"}:
+        _rechazar(f"{que}: «antes» debe tener exactamente var, indice, base, termino y "
+                  "cerrada")
+    var, indice = antes.get("var"), antes.get("indice")
+    for nombre in (var, indice):
+        if not isinstance(nombre, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", nombre):
+            _rechazar(f"{que}: «{nombre!r}» no es un nombre de variable válido")
+        if nombre in ("pi", "e", "i", "j", "gamma"):
+            _rechazar(f"{que}: «{nombre}» es un nombre reservado, no una variable")
+    if var == indice:
+        _rechazar(f"{que}: el índice de la suma y la variable deben ser distintos")
+    termino = _expr_polinomica(antes.get("termino"), indice, que=f"{que} (termino)")
+    cerrada = _expr_polinomica(antes.get("cerrada"), var, que=f"{que} (cerrada)")
+    (base,) = _bases_induccion([antes.get("base")], que=f"{que} (base)")
+    literal = mx.Num(Fraction(base))
+    _exactos(mx.substitute(cerrada, var, literal), mx.substitute(termino, indice, literal),
+             f"{que}: base {var}={base}")
+    n_mas_uno = mx.Add(mx.Sym(var), mx.Num(Fraction(1)))
+    _exactos(mx.substitute(cerrada, var, n_mas_uno),
+             mx.Add(cerrada, mx.substitute(termino, indice, n_mas_uno)),
+             f"{que}: paso F({var}+1) = F({var}) + t({var}+1)")
+    return _InduccionSuma(termino, cerrada, var, indice, base)
 
 
 # --- helpers de division_polinomica -----------------------------------------
@@ -1789,6 +1841,16 @@ def verifica(certificado: object) -> dict:
                           f"«verdadero»/True o la igualdad A = B·Q + R re-derivada")
             conclusiones.append(div)
 
+        elif regla == "induccion_suma":
+            # Todo se re-deriva en _induccion_suma_rederivada; sólo se acepta
+            # «verdadero» como «despues» (la suma no es una expresión del motor).
+            suma = _induccion_suma_rederivada(antes, que=f"paso {k} (induccion_suma)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de induccion_suma debe ser "
+                          f"«verdadero»/True")
+            conclusiones.append(suma)
+
         else:  # regla == "teorema": el llamador suministra el dato comprobado
             ref = paso.get("referencia", paso.get("teorema"))
             if not isinstance(ref, str) or ref not in teoremas:
@@ -1840,6 +1902,10 @@ def verifica(certificado: object) -> dict:
             _exactos(final.R, tesis[1], "la cadena no alcanza la tesis (R, lado derecho)")
         else:
             _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(final, _InduccionSuma):
+        if not isinstance(tesis, _Booleano) or tesis.valor is not True:
+            _rechazar("la cadena no alcanza la tesis (suma por inducción: se esperaba "
+                      "«verdadero»)")
     elif isinstance(final, _Absurdo):
         if isinstance(tesis, _Booleano):
             if tesis.valor is not False:

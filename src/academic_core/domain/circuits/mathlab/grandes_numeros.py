@@ -30,6 +30,7 @@ from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import probabilidad as P
 
 N_MAX = 2000
+N_MAX_CONTINUA = 20000        # tope de n para la uniforme continua (solo cotas si n > 300)
 MUESTRAS_MAX = 20000
 PRESUPUESTO = 2_000_000
 COSTE_MAX = 20_000_000        # coste total de simulación (n·muestras·coste por muestra)
@@ -38,7 +39,8 @@ BINOM_N_MAX = 20000           # tope de ensayos de la suma binomial exacta
 TOL_REL = 1e-12               # tolerancia relativa declarada para las cotas numéricas
 
 LEYES = ("bernoulli", "binomial", "uniforme_discreta",
-         "geometrica", "binomial_negativa", "poisson")
+         "geometrica", "binomial_negativa", "poisson", "uniforme")
+IRWIN_HALL_N_MAX = 300        # tope de n para la cola exacta de la uniforme continua
 
 _NOTA_NUMERICAS = ("Cotas analíticas calculadas con math.exp: valores NUMÉRICOS "
                    "aproximados, NO probabilidades racionales exactas. Se contrastan "
@@ -146,6 +148,32 @@ def _colas_uniforme(a: int, b: int, n: int, media: Fraction,
     return inf, sup
 
 
+def _irwin_hall_cdf(n: int, x: Fraction) -> Fraction:
+    """P(U₁ + … + Uₙ ≤ x), Uᵢ ~ U[0,1] iid: (1/n!)·Σ_{k ≤ ⌊x⌋} (−1)ᵏ·C(n,k)·(x − k)ⁿ.
+
+    Suma alterna exacta en ``Fraction`` (en coma flotante pierde todas las cifras
+    para n ≳ 30); solo se usa con n ≤ ``IRWIN_HALL_N_MAX``.
+    """
+    if x <= 0:
+        return Fraction(0)
+    if x >= n:
+        return Fraction(1)
+    total = Fraction(0)
+    for k in range(math.floor(x) + 1):
+        total += (-1) ** k * math.comb(n, k) * (x - k) ** n
+    return total / math.factorial(n)
+
+
+def _colas_uniforme_continua(a: Fraction, b: Fraction, n: int, centro: Fraction,
+                             eps: Fraction) -> tuple[Fraction, Fraction]:
+    """(P(X̄ₙ − centro ≤ −ε), P(X̄ₙ − centro ≥ ε)) con Xᵢ ~ U[a,b]: X̄ₙ = a + (b−a)·T/n,
+    T de Irwin–Hall. Ley continua: ≤ y < dan lo mismo."""
+    ancho = b - a
+    t_inf = n * (centro - eps - a) / ancho
+    t_sup = n * (centro + eps - a) / ancho
+    return _irwin_hall_cdf(n, t_inf), 1 - _irwin_hall_cdf(n, t_sup)
+
+
 def _colas_negbin(shift: int, alpha: int, p: Fraction, media: Fraction,
                   eps: Fraction, n: int) -> tuple[Fraction, Fraction]:
     """Colas de ``S = shift + M``, M ~ BinNeg(alpha, p), con comparación en ``Fraction``.
@@ -179,6 +207,13 @@ def _media_abs_X(ley: str, mu: Fraction, params: dict) -> Fraction | None:
         a, b = params["a"], params["b"]
         m = b - a + 1
         return sum((abs(k) for k in range(a, b + 1)), Fraction(0)) / m
+    if ley == "uniforme":
+        a, b = params["a"], params["b"]
+        if a >= 0:
+            return mu
+        if b <= 0:
+            return -mu
+        return (a * a + b * b) / (2 * (b - a))     # ∫|x| dx/(b−a) partido en 0
     return None
 
 
@@ -201,13 +236,18 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
             f"ley «{ley}» fuera de alcance; se demuestra la ley débil para: {', '.join(LEYES)}")
 
     n = P.fraccion(entrada.get("n"), "n")
-    if n.denominator != 1 or not 1 <= n <= N_MAX:
-        raise C.error("BAD_INPUT", f"n tiene que ser un entero entre 1 y {N_MAX}")
+    # la uniforme continua solo da cola exacta hasta IRWIN_HALL_N_MAX; por encima
+    # quedan las cotas, que no dependen de enumerar estados: se admite n mayor
+    tope = N_MAX_CONTINUA if ley == "uniforme" else N_MAX
+    if n.denominator != 1 or not 1 <= n <= tope:
+        raise C.error("BAD_INPUT", f"n tiene que ser un entero entre 1 y {tope}")
     n = int(n)
     eps = P.fraccion(entrada.get("eps"), "eps")
     if eps <= 0:
         raise C.error("BAD_INPUT", "eps tiene que ser positiva")
-    muestras = P.fraccion(entrada.get("muestras", 2000), "muestras")
+    # sin «muestras» explícitas se ajusta al presupuesto (nunca por debajo de 100)
+    muestras = P.fraccion(entrada.get("muestras", max(100, min(2000, PRESUPUESTO // n))),
+                          "muestras")
     if muestras.denominator != 1 or not 100 <= muestras <= MUESTRAS_MAX:
         raise C.error("BAD_INPUT", f"muestras tiene que ser un entero entre 100 y {MUESTRAS_MAX}")
     muestras = int(muestras)
@@ -292,6 +332,25 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
         avisos.append("cola de infinito soporte en forma cerrada: P(M≥k) = "
                       "P(Bin(k+α−1,p) ≤ α−1); es exacta, no hay resto truncado")
 
+    elif ley == "uniforme":
+        # continua en [a, b] (2026-12-07, Grinstead & Snell Ej. 8.5)
+        a = P.fraccion(entrada.get("a", 0), "a")
+        b = P.fraccion(entrada.get("b", 1), "b")
+        if b <= a:
+            raise C.error("BAD_INPUT", "la uniforme continua necesita b > a")
+        d = P.distribucion("uniforme", {"a": a, "b": b})
+        parametros = {"a": a, "b": b}
+        acotada = (a, b)
+        descripcion = f"U[{a}, {b}] continua iid"
+        if n <= IRWIN_HALL_N_MAX:
+            colas = _colas_uniforme_continua(a, b, n, d.media_f(), eps)
+            avisos.append("cola exacta por la distribución de Irwin–Hall (suma alterna en "
+                          "Fraction)")
+        else:
+            colas = None
+            avisos.append(C.NO_EXACT + f": n > {IRWIN_HALL_N_MAX}, la cola de Irwin–Hall no "
+                          "se calcula; solo cotas")
+
     else:  # poisson: contribución honesta y parcial
         lam = P.fraccion(entrada.get("lambda", entrada.get("λ", entrada.get("media"))), "lambda")
         if lam <= 0:
@@ -347,6 +406,9 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
             elif ley == "uniforme_discreta":
                 abs_inf, abs_sup = _colas_uniforme(parametros["a"], parametros["b"], n,
                                                    Fraction(0), eps)
+            elif ley == "uniforme":
+                abs_inf, abs_sup = _colas_uniforme_continua(parametros["a"], parametros["b"],
+                                                            n, Fraction(0), eps)
             else:  # geometrica / binomial_negativa
                 abs_inf, abs_sup = _colas_negbin(shift, alpha, p, Fraction(0), eps, n)
             cola_abs = abs_inf + abs_sup
@@ -479,3 +541,114 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
         "avisos": avisos,
         "detalle": detalle,
     }
+
+
+# ----------------------------------------------------------------------------
+# solo momentos (2026-12-07, MIT 6.041 Spring 2006 PS8, problemas 3 y 5)
+# ----------------------------------------------------------------------------
+
+CALCULOS_MOMENTOS = ("chebyshev_intervalo", "tamano_desviacion", "tamano_chebyshev")
+
+
+_UNIDADES = {"m": Fraction(1), "cm": Fraction(1, 100), "mm": Fraction(1, 1000),
+             "km": Fraction(1000)}
+
+
+def _con_unidad(valor, clave: str) -> tuple[Fraction, str | None]:
+    """``"1.5 m"`` → (3/2, "m"); ``"5 cm"`` → (1/20, "m"): las longitudes se pasan a
+    metros en el motor, para que la entrada transcriba el enunciado tal cual."""
+    if isinstance(valor, str):
+        partes = valor.strip().split()
+        if len(partes) == 2:
+            if partes[1] not in _UNIDADES:
+                raise C.error("BAD_INPUT", f"{clave}: unidad «{partes[1]}» no reconocida "
+                                           f"({', '.join(_UNIDADES)})")
+            return P.fraccion(partes[0], clave) * _UNIDADES[partes[1]], "m"
+    return P.fraccion(valor, clave), None
+
+
+def _positiva(entrada: dict, clave: str, unidades: set | None = None) -> Fraction:
+    v, u = _con_unidad(entrada.get(clave), clave)
+    if unidades is not None:
+        unidades.add(u)
+    if v <= 0:
+        raise C.error("BAD_INPUT", f"{clave} tiene que ser positiva")
+    return v
+
+
+def _sigma2(entrada: dict, unidades: set) -> Fraction:
+    """Varianza dada directamente o como cota de la desviación típica."""
+    if "varianza" in entrada:
+        return _positiva(entrada, "varianza")
+    if "desviacion" in entrada:
+        s = _positiva(entrada, "desviacion", unidades)
+        return s * s
+    raise C.error("BAD_INPUT", "hace falta «varianza» o «desviacion»")
+
+
+def _mismas_unidades(unidades: set) -> None:
+    """O todas las longitudes llevan unidad (y se pasan a metros) o ninguna."""
+    if len(unidades) > 1:
+        raise C.error("BAD_INPUT", "mezcla de cantidades con y sin unidad")
+
+
+def analiza_momentos(entrada: dict) -> dict:
+    """Cálculos que solo usan E[X] y Var(X) (o una cota de σ), sin ley:
+
+    * ``chebyshev_intervalo``: cota inferior de P(a ≤ X ≤ b) con μ ∈ (a, b).
+      Con c = mín(μ − a, b − μ), {|X − μ| < c} ⊆ [a, b] y Chebyshev da
+      P ≥ máx(0, 1 − σ²/c²). Si el intervalo no es simétrico la cota es la del
+      simétrico interior (se dice).
+    * ``tamano_desviacion``: menor n con σ/√n < objetivo ⇔ n > (σ/objetivo)².
+    * ``tamano_chebyshev``: menor n con 1 − σ²/(n·ε²) ≥ confianza
+      ⇔ n ≥ σ²/(ε²·(1 − confianza)).
+
+    Todo en ``Fraction``: los decimales de la entrada se leen exactos.
+    """
+    calculo = str(entrada.get("calculo"))
+    unidades: set = set()
+    s2 = _sigma2(entrada, unidades)
+    if calculo == "chebyshev_intervalo":
+        mu = P.fraccion(entrada.get("media"), "media")
+        a = P.fraccion(entrada.get("a"), "a")
+        b = P.fraccion(entrada.get("b"), "b")
+        if not a < mu < b:
+            raise C.unsupported("Chebyshev solo acota intervalos que contienen la media "
+                                "en su interior")
+        c = min(mu - a, b - mu)
+        cola = s2 / (c * c)
+        cota = max(Fraction(0), 1 - cola)
+        nota = ("" if mu - a == b - mu else
+                f"; intervalo no simétrico: se usa el simétrico ({mu - c}, {mu + c})")
+        return {"calculo": calculo, "media": str(mu), "varianza": str(s2), "c": str(c),
+                "cota_cola": str(cola), "cota_inferior": str(cota),
+                "informativa": cota > 0,
+                "detalle": f"P(|X − {mu}| ≥ {c}) ≤ {s2}/{c}² = {cola}; "
+                           f"P({a} ≤ X ≤ {b}) ≥ 1 − {cola} → {cota}"
+                           + (" (cota trivial, no informativa)" if cota == 0 else "") + nota}
+    if calculo == "tamano_desviacion":
+        t = _positiva(entrada, "objetivo", unidades)
+        _mismas_unidades(unidades)
+        umbral = s2 / (t * t)                  # n > umbral
+        n_min = math.floor(umbral) + 1
+        return {"calculo": calculo, "varianza": str(s2), "objetivo": str(t),
+                "umbral": str(umbral), "n_minimo": n_min,
+                "detalle": f"σ/√n < {t} ⇔ n > σ²/({t})² = {umbral}; n mínimo = {n_min}"}
+    if calculo == "tamano_chebyshev":
+        eps = _positiva(entrada, "eps", unidades)
+        _mismas_unidades(unidades)
+        conf = P.fraccion(entrada.get("confianza"), "confianza")
+        if not 0 < conf < 1:
+            raise C.error("BAD_INPUT", "confianza tiene que estar en (0, 1)")
+        umbral = s2 / (eps * eps * (1 - conf))  # n ≥ umbral
+        n_min = math.ceil(umbral)
+        # comprobación exacta: n_min cumple y n_min − 1 no
+        cumple = 1 - s2 / (n_min * eps * eps) >= conf
+        anterior = n_min - 1 < 1 or 1 - s2 / ((n_min - 1) * eps * eps) < conf
+        if not (cumple and anterior):
+            raise C.error("INTERNAL", "el n mínimo no es el mínimo")
+        return {"calculo": calculo, "varianza": str(s2), "eps": str(eps),
+                "confianza": str(conf), "umbral": str(umbral), "n_minimo": n_min,
+                "detalle": f"1 − σ²/(n·ε²) ≥ {conf} ⇔ n ≥ σ²/(ε²·(1 − {conf})) = {umbral}; "
+                           f"n mínimo = {n_min}"}
+    raise C.error("BAD_INPUT", f"calculo tiene que ser uno de {', '.join(CALCULOS_MOMENTOS)}")

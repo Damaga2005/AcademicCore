@@ -20,9 +20,11 @@ import pytest
 
 import academic_core.domain.circuits.mathlab as ML
 from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import senales as S
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import UnsupportedError
 
 mx = importlib.import_module("academic_core.domain.circuits.mathlab.mvexpr")
 
@@ -179,10 +181,26 @@ def test_calculadora_certifica_cola_con_soporte_finito():
 # falla cerrada: lo que no se puede probar no se certifica
 # ---------------------------------------------------------------------------
 
-def test_cola_no_integrable_se_rechaza():
+def test_cola_causal_no_integrable_ya_se_resuelve():
+    """Antes se rechazaba (2026-11-19). Desde el 2026-12-07 dos señales causales se
+    convolucionan aunque y no sea integrable: e^t·u(t) ∗ rect[0,1] da e^t − 1 en
+    [0,1] y e^t − e^(t−1) después (oráculo: la integral elemental a mano), con
+    ∫y declarada divergente (None), nunca inventada."""
     creciente = S.Segmento(Fraction(0), None, Fraction(1), Fraction(0), Fraction(1))
-    with pytest.raises(Exception, match="cola no integrable"):
-        S.convolucion([creciente], [S.rect(0, 1, 1)])
+    r = S.convolucion([creciente], [S.rect(0, 1, 1)])
+    assert r["integral"] is None
+    oraculo = lambda t: math.exp(t) - 1 if t <= 1 else math.exp(t) - math.exp(t - 1)
+    for t in (0.2, 0.9, 1.5, 3.0):
+        tramo = next(x for x in r["tramos"]
+                     if x["a"] <= t and (x["b"] is None or t <= x["b"]))
+        assert abs(mx.valor_real(mx.parse(tramo["expr"]), {"t": t}) - oraculo(t)) <= 1e-12
+
+
+def test_senal_desde_menos_infinito_falla_cerrado():
+    """Regresión: un trozo con inicio en −∞ reventaba con TypeError."""
+    anti = S.Segmento(None, Fraction(0), Fraction(1), Fraction(0), Fraction(-1))
+    with pytest.raises(UnsupportedError, match="−∞"):
+        S.convolucion([anti], [S.rect(0, 1, 1)])
 
 
 def test_cola_indecidida_permanece_numerica(monkeypatch):

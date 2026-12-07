@@ -186,9 +186,9 @@ def test_momentos_convolucion_contra_oficial() -> None:
 def test_catalogo_seccion_5_fuentes_externas() -> None:
     """El recuento de la §5 coincide con el fichero que la ejecuta."""
     texto = CATALOGO.read_text(encoding="utf-8")
-    assert ("20 casos en alcance: 13 resueltos por el motor y coinciden, 0 discrepancias, "
-            "0 parciales, 7 no soportados") in texto
+    assert ("37 casos en alcance: 33 resueltos por el motor y coinciden, 0 discrepancias, "
+            "0 parciales, 4 no soportados; 2 excluidos") in texto
     assert "tests/test_mathlab_validacion_oficial_internacional.py" in texto
     fuente = (ROOT / "tests/test_mathlab_validacion_oficial_internacional.py").read_text(
         encoding="utf-8")
-    assert fuente.count("def test_") == 13
+    assert fuente.count("def test_") == 25

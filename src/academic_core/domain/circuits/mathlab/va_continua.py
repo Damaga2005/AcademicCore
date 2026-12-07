@@ -395,6 +395,10 @@ def integra(f: mx.Expr, var: str, a, b) -> mx.Expr:
     f = combina_exp(f)
     if mx.exact_value(f) == 0:
         return mx.ZERO
+    if a in ("-oo", None) and b in ("oo", None):
+        g = _gaussiana(f, var)
+        if g is not None:
+            return g
     peticion = C.Peticion("integrar", {"integrando": f, "var": var, "desde": a, "hasta": b})
     r = C.calcular(peticion)
     if r.exacto_expr is not None and r.sello.verdict == "verificado":
@@ -405,6 +409,76 @@ def integra(f: mx.Expr, var: str, a, b) -> mx.Expr:
             return simplifica(mx.parse(texto.replace("·", "*").replace("π", "pi")
                                        .replace("√", "sqrt")))
     raise _no(f"no sé dar ∫ {mx.text(f)} d{var} en forma exacta")
+
+
+def _factores(e: mx.Expr, out: list) -> None:
+    if isinstance(e, mx.Mul):
+        _factores(e.left, out)
+        _factores(e.right, out)
+    elif isinstance(e, mx.Neg):
+        out.append(mx.num(Fraction(-1)))
+        _factores(e.arg, out)
+    elif isinstance(e, mx.Div):
+        _factores(e.left, out)
+        out.append(mx.Pow(e.right, mx.num(Fraction(-1))))
+    else:
+        out.append(e)
+
+
+def _gaussiana(f: mx.Expr, var: str) -> mx.Expr | None:
+    """``∫_ℝ C·exp(−α x² + β x + γ) dx = C·√(π/α)·exp(β²/(4α) + γ)`` (2026-12-07).
+
+    f se descompone en factores; exactamente uno puede depender de x y tiene que
+    ser ``exp(Q)`` con Q polinomio de grado 2 en x (coeficientes en otras
+    letras) y α = −Q''/2 constante racional positiva. Q se reconstruye con
+    Q(0), Q'(0) y Q''/2 y se compara con Q en una malla de puntos; si algo no
+    encaja se devuelve None y sigue el camino general (que falla cerrado).
+    """
+    from academic_core.domain.circuits.mathlab import euler as EU
+
+    fs: list[mx.Expr] = []
+    _factores(f, fs)
+    con_x = [g for g in fs if mx.depends(g, var)]
+    if not con_x:
+        return None
+    Q: mx.Expr | None = None
+    for ex in con_x:                     # todos los factores con x tienen que ser exp(·)
+        if isinstance(ex, mx.Call) and ex.name == "exp":
+            q = ex.args[0]
+        elif isinstance(ex, mx.Pow) and ex.base == mx.E:
+            q = ex.exponent
+        else:
+            return None
+        Q = q if Q is None else mx.Add(Q, q)
+    try:
+        d1 = EU._deriva(Q, var)
+        d2 = EU._deriva(d1, var)
+        d3 = EU._deriva(d2, var)
+    except Exception:  # noqa: BLE001
+        return None
+    cero = mx.num(Fraction(0))
+    alfa = mx.exact_value(simplifica(mx.Div(mx.substitute(d2, var, cero), mx.num(Fraction(-2)))))
+    if alfa is None or alfa <= 0:
+        return None
+    beta = simplifica(mx.substitute(d1, var, cero))
+    gamma = simplifica(mx.substitute(Q, var, cero))
+    otras = sorted(mx.variables(Q) - {var})
+    reconstruida = mx.Add(mx.Add(mx.Mul(mx.num(-alfa), mx.Pow(mx.Sym(var), mx.num(Fraction(2)))),
+                                 mx.Mul(beta, mx.Sym(var))), gamma)
+    for k, xv in enumerate((-1.3, 0.4, 2.2, 3.7)):
+        env = {var: xv, **{o: 0.3 + 0.9 * (k + j) for j, o in enumerate(otras)}}
+        q1, q2 = mx.valor_real(Q, env), mx.valor_real(reconstruida, env)
+        t3 = mx.valor_real(d3, env)
+        if q1 is None or q2 is None or t3 is None or abs(q1 - q2) > 1e-9 * max(1, abs(q1)) \
+                or abs(t3) > 1e-12:
+            return None
+    constante: mx.Expr = mx.ONE
+    for g in fs:
+        if not any(g is c for c in con_x):
+            constante = mx.Mul(constante, g)
+    exponente = mx.Add(mx.Div(mx.Pow(beta, mx.num(Fraction(2))), mx.num(4 * alfa)), gamma)
+    return simplifica(mx.Mul(mx.Mul(constante, mx.Root(2, mx.Div(mx.Const("pi"), mx.num(alfa)))),
+                             mx.Call("exp", (simplifica(exponente),))))
 
 
 def _num_integral(fun, a: float | None, b: float | None) -> float:
@@ -438,6 +512,12 @@ class Densidad:
     var: str
     constante: str | None = None
     valor_constante: mx.Expr | None = None
+    parametros: tuple[str, ...] = ()        # letras declaradas > 0 (2026-12-07)
+
+    def instancia(self, valores: dict) -> "Densidad":
+        """La densidad con los parámetros sustituidos por valores concretos."""
+        tr = [Tramo(simplifica(_sustituye(t.expr, valores)), t.a, t.b) for t in self.tramos]
+        return Densidad(tr, self.var, self.constante, self.valor_constante)
 
     def f(self, x: float) -> float:
         for t in self.tramos:
@@ -467,11 +547,38 @@ class Densidad:
         return total
 
 
+# Valores positivos con los que se contrasta numéricamente todo cálculo con
+# parámetros simbólicos: una identidad que falle en uno de ellos se rechaza.
+MUESTRAS_PARAMETRO = (Fraction(1, 2), Fraction(1), Fraction(7, 3))
+
+
+def _sustituye(e: mx.Expr, valores: dict) -> mx.Expr:
+    for k, v in valores.items():
+        e = mx.substitute(e, k, mx.num(Fraction(v)))
+    return e
+
+
+def instancias_parametros(parametros) -> list[dict]:
+    """Una asignación por muestra (todos los parámetros con el mismo valor y con
+    valores distintos), o ``[{}]`` sin parámetros."""
+    ps = sorted(parametros)
+    if not ps:
+        return [{}]
+    out = [{p: v for p in ps} for v in MUESTRAS_PARAMETRO]
+    if len(ps) > 1:
+        out.append({p: MUESTRAS_PARAMETRO[i % len(MUESTRAS_PARAMETRO)] for i, p in enumerate(ps)})
+    return out
+
+
 def lee_densidad(tramos, var: str = "x", constante: str | None = None,
-                 trace: Trace | None = None) -> Densidad:
+                 trace: Trace | None = None, parametros=None) -> Densidad:
     """``[["k*x^2", "0", "1"], ["k*(2-x)", "1", "2"]]``; la constante se despeja
-    de ``∫f = 1`` si se nombra (o si hay una única letra libre)."""
+    de ``∫f = 1`` si se nombra (o si hay una única letra libre). ``parametros``
+    nombra letras simbólicas declaradas positivas (p. ej. la λ de una
+    exponencial): no se despejan; las comprobaciones numéricas se repiten con
+    cada valor de ``MUESTRAS_PARAMETRO``."""
     trace = trace if trace is not None else Trace()
+    parametros = tuple(sorted(str(p) for p in (parametros or ())))
     lista = []
     libres: set[str] = set()
     for tr in tramos:
@@ -482,7 +589,7 @@ def lee_densidad(tramos, var: str = "x", constante: str | None = None,
         if a is not None and b is not None and b <= a:
             raise _error("BAD_INPUT", f"tramo vacío [{a}, {b}]")
         lista.append(Tramo(e, a, b))
-        libres |= mx.variables(e) - {var}
+        libres |= mx.variables(e) - {var} - set(parametros)
     lista.sort(key=lambda t: -math.inf if t.a is None else float(t.a))
     for t1, t2 in zip(lista, lista[1:]):
         if t1.b is None or (t2.a is not None and t2.a < t1.b):
@@ -491,7 +598,12 @@ def lee_densidad(tramos, var: str = "x", constante: str | None = None,
         constante = next(iter(libres))
     elif libres - ({constante} if constante else set()):
         raise _error("BAD_INPUT", f"letras sin valor en la densidad: {', '.join(sorted(libres))}")
-    d = Densidad(lista, var, constante)
+    if parametros and constante:
+        raise _no("constante por despejar junto con parámetros simbólicos")
+    d = Densidad(lista, var, constante, None, parametros)
+    if parametros:
+        trace.hipotesis("densidad.parametros", f"{', '.join(parametros)} > 0",
+                        "parámetros simbólicos declarados positivos en la entrada")
     if constante:
         d = _despeja_constante(d, trace)
     _comprueba_densidad(d, trace)
@@ -539,6 +651,13 @@ def _despeja_constante(d: Densidad, trace: Trace) -> Densidad:
 
 
 def _comprueba_densidad(d: Densidad, trace: Trace) -> None:
+    if d.parametros:
+        for valores in instancias_parametros(d.parametros):
+            _comprueba_densidad(d.instancia(valores), trace)
+        return
+    for t in d.tramos:
+        if mx.variables(t.expr) - {d.var}:
+            raise _error("BAD_INPUT", f"letras sin valor en {mx.text(t.expr)}")
     total = d.integral_numerica()
     if abs(total - 1) > 1e-7:
         raise _error("BAD_INPUT" if d.constante is None else "DISCREPANT",
@@ -568,14 +687,18 @@ def momentos(d: Densidad, trace: Trace) -> Momentos:
     trace.regla("va.momentos", f"E[X] = ∫x·f = {mx.text(m1)}; E[X²] = {mx.text(m2)}; "
                                f"Var X = E[X²] − E[X]² = {mx.text(var)}",
                 why="definición de esperanza de una variable continua")
-    n1 = d.integral_numerica(lambda t: t)
-    n2 = d.integral_numerica(lambda t: t * t)
-    for nombre, ex, nu in (("E[X]", m1, n1), ("E[X²]", m2, n2)):
-        v = mx.valor_real(ex, {})
-        if v is None or abs(v - nu) > 1e-7 * max(1, abs(nu)):
-            raise _error("DISCREPANT", f"{nombre} exacta {v} frente a cuadratura {nu}")
-    trace.verificacion("va.momentos_cuadratura", f"E[X] ≈ {n1:.10g} y E[X²] ≈ {n2:.10g} "
-                                                 "por cuadratura (coinciden)")
+    for valores in instancias_parametros(d.parametros):
+        di = d.instancia(valores) if valores else d
+        n1 = di.integral_numerica(lambda t: t)
+        n2 = di.integral_numerica(lambda t: t * t)
+        for nombre, ex, nu in (("E[X]", m1, n1), ("E[X²]", m2, n2)):
+            v = mx.valor_real(_sustituye(ex, valores), {})
+            if v is None or abs(v - nu) > 1e-7 * max(1, abs(nu)):
+                raise _error("DISCREPANT", f"{nombre} exacta {v} frente a cuadratura {nu}"
+                             + (f" con {valores}" if valores else ""))
+        trace.verificacion("va.momentos_cuadratura", f"E[X] ≈ {n1:.10g} y E[X²] ≈ {n2:.10g} "
+                                                     "por cuadratura (coinciden)"
+                           + (f" con {valores}" if valores else ""))
     return Momentos(m1, m2, var)
 
 
@@ -1024,21 +1147,27 @@ def convolucion(d1: Densidad, d2: Densidad, trace: Trace, z: str = "z") -> list:
     ext_inf = any(t.a is None for t in d1.tramos + d2.tramos)
     ext_sup = any(t.b is None for t in d1.tramos + d2.tramos)
     zs = sorted(puntos)
-    if not zs:
-        raise _no("convolución sin extremos finitos")
     intervalos = []
-    if ext_inf:
+    if not zs:
+        if not (ext_inf and ext_sup):
+            raise _no("convolución sin extremos finitos")
+        # soportes (−∞, +∞) los dos (p. ej. dos normales): un único tramo en z
+        intervalos.append((None, None))
+    if ext_inf and zs:
         intervalos.append((None, zs[0]))
     intervalos += list(zip(zs, zs[1:]))
-    if ext_sup:
+    if ext_sup and zs:
         intervalos.append((zs[-1], None))
     resultado = []
     for z0, z1 in intervalos:
-        zm = (float(z0) - 1.0 if z1 is not None and z0 is None else
-              float(z1) + 1.0 if z0 is None else
-              float(z0) + 1.0 if z1 is None else (float(z0) + float(z1)) / 2)
-        if z0 is None:
+        if z0 is None and z1 is None:
+            zm = 0.0
+        elif z0 is None:
             zm = float(z1) - 1.0
+        elif z1 is None:
+            zm = float(z0) + 1.0
+        else:
+            zm = (float(z0) + float(z1)) / 2
         total: mx.Expr = mx.ZERO
         hay = False
         for t1 in d1.tramos:
@@ -1063,11 +1192,31 @@ def convolucion(d1: Densidad, d2: Densidad, trace: Trace, z: str = "z") -> list:
         for a, b, e in resultado),
                 why="f_Z(z) = ∫ f_X(x)·f_Y(z − x) dx; los límites de x cambian cuando z cruza "
                     "una suma de extremos")
-    # segundo camino: convolución numérica en el punto medio de cada tramo
+    # segundo camino: convolución numérica en el punto medio de cada tramo, con
+    # cada muestra de los parámetros simbólicos (si los hay). Un valor exacto que
+    # no se evalúa es un fallo, nunca un 0 (antes del 2026-12-07 lo era).
+    parametros = set(d1.parametros) | set(d2.parametros)
+    for valores in instancias_parametros(parametros):
+        _contrasta_convolucion(resultado, d1.instancia(valores), d2.instancia(valores),
+                               valores, v, z)
+    trace.verificacion("convolucion.cuadratura", "f_Z en el punto medio de cada tramo frente "
+                                                 "a la integral numérica (coinciden"
+                       + (f"; con {', '.join(sorted(parametros))} ∈ "
+                          f"{{{', '.join(str(x) for x in MUESTRAS_PARAMETRO)}}}"
+                          if parametros else "") + ")")
+    return resultado
+
+
+def _contrasta_convolucion(resultado, d1: Densidad, d2: Densidad, valores: dict,
+                           v: str, z: str) -> None:
     for a, b, e in resultado:
-        zm = ((float(a) + float(b)) / 2 if a is not None and b is not None else
+        zm = (0.7 if a is None and b is None else
+              (float(a) + float(b)) / 2 if a is not None and b is not None else
               (float(b) - 0.5 if a is None else float(a) + 0.5))
-        exacto = float(mx.valor_real(e, {z: zm}) or 0.0)
+        val = mx.valor_real(_sustituye(e, valores), {z: zm})
+        if val is None:
+            raise _error("DISCREPANT", f"f_Z = {mx.text(e)} no se evalúa en z = {zm}")
+        exacto = float(val)
         num = 0.0
         for t1 in d1.tramos:
             f1 = _f_num(t1.expr, v)
@@ -1082,16 +1231,15 @@ def convolucion(d1: Densidad, d2: Densidad, trace: Trace, z: str = "z") -> list:
                                          None if lo == -math.inf else lo,
                                          None if hi == math.inf else hi)
         if abs(exacto - num) > 1e-6 * max(1, abs(num)):
-            raise _error("DISCREPANT", f"f_Z({zm}) exacta {exacto} frente a cuadratura {num}")
-    trace.verificacion("convolucion.cuadratura", "f_Z en el punto medio de cada tramo frente "
-                                                 "a la integral numérica (coinciden)")
-    return resultado
+            raise _error("DISCREPANT", f"f_Z({zm}) exacta {exacto} frente a cuadratura {num}"
+                         + (f" con {valores}" if valores else ""))
 
 
-def densidad_de_tramos(tramos: list, var: str = "z") -> Densidad:
+def densidad_de_tramos(tramos: list, var: str = "z", parametros=()) -> Densidad:
     """La densidad de Z = X + Y como objeto ``Densidad`` (para sus momentos),
     a partir de la salida de ``convolucion``; comprueba que integra 1."""
-    d = Densidad([Tramo(e, a, b) for a, b, e in tramos], var)
+    d = Densidad([Tramo(e, a, b) for a, b, e in tramos], var, None, None,
+                 tuple(sorted(parametros)))
     _comprueba_densidad(d, Trace())
     return d
 

@@ -192,6 +192,9 @@ def integra(fuente: str, var: str = "x", *, forma: int | None = None) -> dict:
     es cómo se hace reachable públicamente cualquiera de las tres variantes.
     """
     f = mx.parse(fuente)
+    parametros = sorted(mx.variables(f) - {var})
+    if parametros:
+        return _integra_con_escala(f, var, parametros, forma)
     q, a, b, c = _forma(f, var)
     if forma is not None:
         if forma not in (1, 2, 3):
@@ -266,7 +269,58 @@ def integra(fuente: str, var: str = "x", *, forma: int | None = None) -> dict:
         "sustitucion": desc,
         "integrando": sx.text(integ),
         "primitiva": texto,
+        "primitiva_texto": mx.text(mx.from_symbolic(vuelta)),
         "comprobacion": detalle,
+    }
+
+
+_U_ESCALA = (Fraction(3, 10), Fraction(17, 10), Fraction(-21, 10), Fraction(5, 2))
+_P_ESCALA = (Fraction(1, 2), Fraction(2), Fraction(37, 10))
+
+
+def _integra_con_escala(f: mx.Expr, var: str, parametros: list[str], forma) -> dict:
+    """Un parámetro p > 0 de escala (2026-12-07, MIT 18.01SC «Hyperbolic Sine» d).
+
+    Si p·f(p·u) no depende de p (f homogénea de grado −1 en (x, p), como
+    1/√(a² + x²)), el cambio x = p·u lleva ∫f dx a ∫f|ₚ₌₁(u) du, que no tiene
+    parámetros y se integra por Euler; la primitiva es G(x/p). La independencia
+    se comprueba en una malla de (u, p) racionales y la primitiva final se
+    verifica derivando en x para varios valores de p. Hipótesis declarada: p > 0
+    (la que usa la solución oficial al escribir √(p²) = p). Cualquier otro caso
+    —dos parámetros, o p·f(p·u) dependiente de p— falla cerrado.
+    """
+    if len(parametros) != 1:
+        raise C.unsupported(f"parámetros {', '.join(parametros)}: solo se admite uno, de escala")
+    p = parametros[0]
+    escalada = mx.Mul(mx.Sym(p), mx.substitute(f, var, mx.Mul(mx.Sym(p), mx.Sym(var))))
+    for u in _U_ESCALA:
+        ref = mx.valor_real(escalada, {var: u, p: Fraction(1)})
+        if ref is None:
+            raise C.unsupported(f"el cambio {var} = {p}·u no se evalúa")
+        for pv in _P_ESCALA:
+            v = mx.valor_real(escalada, {var: u, p: pv})
+            if v is None or abs(v - ref) > 1e-12 * max(1.0, abs(ref)):
+                raise C.unsupported(
+                    f"«{p}» no es un parámetro de escala: {p}·f({p}·u) depende de {p}")
+    base = mx.substitute(f, p, mx.ONE)
+    datos = integra(mx.text(base), var, forma=forma)
+    G = mx.parse(datos["primitiva_texto"])
+    vuelta = mx.substitute(G, var, mx.Div(mx.Sym(var), mx.Sym(p)))
+    derivada = _deriva(vuelta, var)
+    for pv in _P_ESCALA:
+        ok, _metodo, detalle = V.numeric_agreement(mx.substitute(derivada, p, mx.Num(pv)),
+                                                   mx.substitute(f, p, mx.Num(pv)), samples=16)
+        if not ok:
+            raise C.unsupported(f"la primitiva escalada no se verifica con {p} = {pv}: {detalle}")
+    return {
+        "tipo": datos["tipo"],
+        "sustitucion": f"{var} = {p}·u ({p} > 0), y en u: {datos['sustitucion']}",
+        "integrando": datos["integrando"],
+        "primitiva": mx.pretty(vuelta),
+        "primitiva_texto": mx.text(vuelta),
+        "comprobacion": f"{detalle}; derivada comprobada con {p} ∈ "
+                        f"{{{', '.join(str(x) for x in _P_ESCALA)}}}",
+        "hipotesis": f"{p} > 0",
     }
 
 

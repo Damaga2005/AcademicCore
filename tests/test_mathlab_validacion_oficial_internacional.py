@@ -17,7 +17,12 @@ con convenios declarados:
   SVD salvo un cambio de signo simultáneo: la propia solución oficial (18.06SC)
   explica que ese signo es una elección;
 * dos primitivas se comparan comprobando que su diferencia es constante en
-  varios puntos (definición de «primitiva + C»).
+  varios puntos (definición de «primitiva + C»); con un parámetro simbólico,
+  para varios valores del parámetro;
+* las probabilidades que la fuente imprime con dos o tres cifras («about .92»,
+  «better than .99») se comparan a media unidad de la última cifra;
+* las funciones a trozos (densidades, convoluciones) se comparan evaluando las
+  dos formas en puntos del tramo a 1e-12.
 
 Los casos que el motor no puede resolver se registran como **no soportados**
 y se comprueba que el motor falla cerrado (no inventa una respuesta). Los PDF
@@ -84,12 +89,20 @@ def test_grinstead_snell_ej_8_3_chebyshev(n, cota_oficial, dentro_oficial, exact
     assert abs(float(Fraction(r.exacto["probabilidad_dentro"])) - exacta_oficial) <= 5e-7
 
 
-def test_grinstead_snell_ej_8_5_uniforme_continua_no_soportado() -> None:
-    """Ej. 8.5: n uniformes en [0,1], ε = .1, n = 100 → «about .92». La ley
-    uniforme continua no está entre las leyes de ``grandes_numeros``."""
-    with pytest.raises(UnsupportedError):
-        C.calcular(C.Peticion("grandes_numeros", {"ley": "uniforme", "a": 0, "b": 1,
-                                                  "n": 100, "eps": "1/10"}))
+@pytest.mark.parametrize("n,oficial,tol", [
+    # Grinstead & Snell, Example 8.5 (§8.1): n números al azar en [0, 1], ε = 0.1;
+    # P(|Sₙ/n − 1/2| < .1) «about .92» (n = 100), «better than .99» (n = 1000),
+    # «better than .999» (n = 10 000). Tolerancia: media unidad de la última cifra.
+    (100, 0.92, 5e-3),
+    (1000, 0.99, 5e-3),
+    (10000, 0.999, 5e-4),
+])
+def test_grinstead_snell_ej_8_5_uniforme_continua(n, oficial, tol) -> None:
+    r = _calc("grandes_numeros", {"ley": "uniforme", "a": 0, "b": 1, "n": n, "eps": "0.1"})
+    dentro = float(Fraction(r.exacto["cota_inferior_dentro"]))
+    assert abs(dentro - oficial) <= tol, (n, dentro)
+    if n > 100:                       # «better than»: la cota supera la cifra impresa
+        assert dentro > oficial
 
 
 # ------------------------------------------------- ML-32 convolución de densidades
@@ -110,16 +123,39 @@ def test_grinstead_snell_ej_7_3_suma_de_uniformes() -> None:
                        mx.valor_real(mx.parse(fo), {"z": zz})) <= 1e-12
 
 
-@pytest.mark.parametrize("densidad,motivo", [
-    # Ej. 7.4: suma de dos Exp(λ) con λ simbólico; oficial λ²·z·e^(−λz)
-    ([["l*exp(-l*x)", "0", "oo"]], "parámetro simbólico λ"),
-    # Ej. 7.5: suma de dos N(0,1); oficial e^(−z²/4)/√(4π)
-    ([["exp(-x^2/2)/sqrt(2*pi)", "-oo", "oo"]], "soporte no acotado por ambos lados"),
-])
-def test_grinstead_snell_ej_7_4_7_5_no_soportados(densidad, motivo) -> None:
-    with pytest.raises((UnsupportedError, ValidationError)):
-        C.calcular(C.Peticion("variable_aleatoria", {"densidad": densidad, "densidad2": densidad,
-                                                     "calculo": "convolucion"}))
+def _tramo_unico(f_z: str) -> tuple[str, str, str]:
+    m = re.fullmatch(r"(.+) en \[(\S+), (\S+)\]", f_z)
+    assert m, f_z
+    return m.group(1), m.group(2), m.group(3)
+
+
+def test_grinstead_snell_ej_7_4_exponenciales_lambda_simbolico() -> None:
+    """Ej. 7.4: X, Y ~ Exp(λ) independientes; oficial f_Z(z) = λ²·z·e^(−λz), z ≥ 0.
+    λ es letra del enunciado: se declara como parámetro (λ > 0)."""
+    d = [["l*exp(-l*x)", "0", "oo"]]
+    r = _calc("variable_aleatoria", {"densidad": d, "densidad2": d,
+                                     "calculo": "convolucion", "parametros": ["l"]})
+    assert r.sello.verdict == "verificado"
+    f, a, b = _tramo_unico(r.exacto["f_Z"])
+    assert (a, b) == ("0", "+∞")
+    F = mx.parse(f)
+    for lam in (0.5, 1.0, 2.3):
+        for z in (0.1, 1.0, 3.7):
+            assert abs(mx.valor_real(F, {"l": lam, "z": z}) -
+                       lam ** 2 * z * math.exp(-lam * z)) <= 1e-12
+
+
+def test_grinstead_snell_ej_7_5_dos_normales() -> None:
+    """Ej. 7.5: X, Y ~ N(0,1) independientes; oficial f_Z(z) = e^(−z²/4)/√(4π)."""
+    d = [["exp(-x^2/2)/sqrt(2*pi)", "-oo", "oo"]]
+    r = _calc("variable_aleatoria", {"densidad": d, "densidad2": d, "calculo": "convolucion"})
+    assert r.sello.verdict == "verificado"
+    f, a, b = _tramo_unico(r.exacto["f_Z"])
+    assert (a, b) == ("−∞", "+∞")
+    F = mx.parse(f)
+    for z in (-2.5, -0.3, 0.0, 1.1, 4.0):
+        assert abs(mx.valor_real(F, {"z": z}) -
+                   math.exp(-z * z / 4) / math.sqrt(4 * math.pi)) <= 1e-12
 
 
 # ------------------------------------------------- ML-31 autovectores irracionales
@@ -184,16 +220,30 @@ def test_mit_1806sc_svd_4_4_m3_3() -> None:
 
 def test_mit_1806sc_svd_rango_uno() -> None:
     """Mismo resumen, «Example with a nullspace»: A = [[4,3],[8,6]],
-    σ₁ = √125, u₁ = (1,2)/√5, v₁ = (.8,.6). El motor da la SVD reducida (rango 1);
-    las columnas u₂ = (2,−1)/√5, v₂ = (.6,−.8) de la SVD completa no las produce:
-    ese tramo se cuenta como no soportado en el catálogo."""
+    σ₁ = √125, u₁ = (1,2)/√5, v₁ = (.8,.6) (SVD reducida, rango 1)."""
     r, s, U, V = _svd([[4, 3], [8, 6]])
     assert r.sello.verdict == "verificado"
     assert "rango 1" in r.exacto
     assert s == pytest.approx([math.sqrt(125)], abs=1e-12)
     q = 1 / math.sqrt(5)
     assert _mismo_par(U[0], V[0], [q, 2 * q], [0.8, 0.6])
-    assert len(U) == 1 and len(V) == 1          # u₂, v₂: no soportado (catalogado)
+    assert len(U) == 1 and len(V) == 1
+
+
+def test_mit_1806sc_svd_completa_rango_uno() -> None:
+    """Mismo ejemplo, SVD completa: u₂ = (2,−1)/√5 (base de N(Aᵀ)) y
+    v₂ = (.6,−.8) (base de N(A)). Con σ₂ = 0 los signos de u₂ y v₂ son
+    independientes: se comparan cada uno salvo signo."""
+    r = _calc("algebra", {"calculo": "svd", "matriz": [[4, 3], [8, 6]], "completa": True})
+    assert r.sello.verdict == "verificado"
+    U = re.search(r"U = \[(.*?)\];", r.exacto).group(1)
+    V = re.search(r"V = \[(.*?)\]", r.exacto).group(1)
+    U = [[_num(c) for c in _sin_parentesis(col).split(", ")] for col in U.split("|")]
+    V = [[_num(c) for c in _sin_parentesis(col).split(", ")] for col in V.split("|")]
+    q = 1 / math.sqrt(5)
+    assert len(U) == 2 and len(V) == 2
+    assert _mismo_par(U[0], V[0], [q, 2 * q], [0.8, 0.6])
+    assert _mismo_par(U[1], [], [2 * q, -q], []) and _mismo_par(V[1], [], [0.6, -0.8], [])
 
 
 # -------------------------------------------------------------- ML-28 grupos finitos
@@ -236,7 +286,146 @@ def test_mit_1801sc_asinh_con_a_1() -> None:
     assert max(difs) - min(difs) <= 1e-12, difs
 
 
-def test_mit_1801sc_asinh_con_a_simbolico_no_soportado() -> None:
-    """18.01SC «Hyperbolic Sine» d): ∫dx/√(a²+x²) = sinh⁻¹(x/a) + c con a simbólico."""
-    with pytest.raises(UnsupportedError):
-        C.calcular(C.Peticion("sustitucion_euler", {"f": "1/sqrt(a^2+x^2)", "forma": 1}))
+def test_mit_1801sc_asinh_con_a_simbolico() -> None:
+    """18.01SC «Hyperbolic Sine» d): ∫dx/√(a²+x²) = sinh⁻¹(x/a) + c con a simbólico.
+    El motor declara la hipótesis a > 0 (la de la solución: x = a·sinh u)."""
+    r = _calc("sustitucion_euler", {"f": "1/sqrt(a^2+x^2)"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto["hipotesis"] == "a > 0"
+    F = mx.parse(r.exacto["primitiva_texto"])
+    for a in (0.5, 1.0, 3.2):
+        difs = [mx.valor_real(F, {"x": x, "a": a}) - math.asinh(x / a)
+                for x in (-3.0, -0.5, 0.0, 0.7, 2.5)]
+        assert max(difs) - min(difs) <= 1e-12, (a, difs)
+
+
+# ----------------------------------------------- ML-25 Chebyshev sin ley (6.041)
+
+def test_mit_6041_ps8_3a_chebyshev_intervalo() -> None:
+    """6.041 Spring 2006, PS8 3(a): E[X] = 7, var(X) = 9; cota inferior de
+    P(4 ≤ X ≤ 10) por Chebyshev. Oficial: P(|X − 7| ≥ 3) ≤ 9/3² = 1, cota 0
+    (no informativa)."""
+    r = _calc("grandes_numeros", {"calculo": "chebyshev_intervalo", "media": 7,
+                                  "varianza": 9, "a": 4, "b": 10})
+    assert r.sello.verdict == "verificado"
+    assert Fraction(r.exacto["cota_cola"]) == 1
+    assert Fraction(r.exacto["cota_inferior"]) == 0
+    assert r.exacto["informativa"] is False
+
+
+def test_mit_6041_ps8_3b_extremos_no_soportado() -> None:
+    """PS8 3(b): menor y mayor valor posibles de P(4 < X < 10) con esa media y
+    varianza (oficial: 0 y valores arbitrariamente cercanos a 1). El motor solo
+    da la cota de Chebyshev: no construye distribuciones extremas. No soportado."""
+    r = _calc("grandes_numeros", {"calculo": "chebyshev_intervalo", "media": 7,
+                                  "varianza": 9, "a": 4, "b": 10})
+    assert not {"minimo", "maximo", "supremo", "infimo"} & set(r.exacto)
+
+
+def test_mit_6041_ps8_5b_desviacion_del_estimador() -> None:
+    """PS8 5(b): σ ≤ 1.5 m; n mínimo con σ_H < 0.01 m. Oficial: n > 22500."""
+    r = _calc("grandes_numeros", {"calculo": "tamano_desviacion", "desviacion": "1.5 m",
+                                  "objetivo": "0.01 m"})
+    assert r.sello.verdict == "verificado"
+    assert Fraction(r.exacto["umbral"]) == 22500
+    n = r.exacto["n_minimo"]
+    assert n > 22500 and not (n - 1 > 22500)      # el menor entero con n > 22500
+
+
+def test_mit_6041_ps8_5c_tamano_chebyshev() -> None:
+    """PS8 5(c): 99 % seguro de estar a menos de 5 cm (Chebyshev). Oficial: n ≥ 90000."""
+    r = _calc("grandes_numeros", {"calculo": "tamano_chebyshev", "desviacion": "1.5 m",
+                                  "eps": "5 cm", "confianza": "0.99"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto["n_minimo"] == 90000
+
+
+# ------------------------------------------- ML-32 colas exponenciales (6.003)
+
+@pytest.mark.parametrize("f,g,oficial", [
+    # 6.003 Fall 2011, HW5 Problem 2 (CT convolution), solución oficial;
+    # todas valen 0 para t < 0.
+    ("u(t)", "u(t)", lambda t: t),
+    ("u(t)", "exp(-t)*u(t)", lambda t: 1 - math.exp(-t)),
+    ("exp(-t)*u(t)", "exp(-2*t)*u(t)", lambda t: math.exp(-t) - math.exp(-2 * t)),
+    ("exp(-t)*u(t)", "exp(-t)*u(t)", lambda t: t * math.exp(-t)),
+])
+def test_mit_6003_hw5_p2_convolucion_ct(f, g, oficial) -> None:
+    r = _calc("senales", {"calculo": "convolucion", "x": f, "h": g})
+    assert r.sello.verdict == "verificado"
+    m = re.match(r"y\(t\) = \[0, ∞\): (.+?);", r.exacto)
+    assert m, r.exacto                               # un solo tramo que empieza en 0
+    Y = mx.parse(m.group(1).replace("·", "*"))
+    for t in (0.0, 0.4, 1.0, 2.5, 7.0):
+        assert abs(mx.valor_real(Y, {"t": t}) - oficial(t)) <= 1e-12, (t, r.exacto)
+
+
+# --------------------------------------------- ML-32 rango paramétrico (UPC)
+
+@pytest.mark.parametrize("matriz,cuerpo,oficial", [
+    # UPC, Àlgebra Lineal, examen (transcrito en test_mathlab_algebra_certificacion_upc):
+    # M(a) = [[a,1],[2,a]]: rango 1 si a = ±√2, rango 2 en otro caso.
+    ([["a", "1"], ["2", "a"]], "R", "rango genérico 2; a = ±√2: rango 1"),
+    # M(a) = [[a,1],[−1,a]]: sobre ℝ rango 2 para todo a; sobre ℂ rango 1 en a = ±j.
+    ([["a", "1"], ["-1", "a"]], "R", "rango genérico 2; a = ±j no reales: rango 2 en todo ℝ"),
+    ([["a", "1"], ["-1", "a"]], "C", "rango genérico 2; a = ±j: rango 1"),
+])
+def test_upc_rango_parametrico_raices_irracionales(matriz, cuerpo, oficial) -> None:
+    r = _calc("espacios", {"calculo": "rango_parametrico", "matriz": matriz,
+                           "parametro": "a", "cuerpo": cuerpo})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto == oficial
+
+
+# ------------------------------------------- ML-29 verificador: inducción (6.042)
+
+@pytest.mark.parametrize("termino,cerrada", [
+    # 6.042J Fall 2005, In-class problems week 3 (sol.): 1³ + … + n³ = (n(n+1)/2)², n ≥ 1
+    ("k^3", "(n*(n+1)/2)^2"),
+    # 6.042J Fall 2010, Recitation 2 (sol.): 1·2 + 2·3 + … + n(n+1) = n(n+1)(n+2)/3, n ≥ 1
+    ("k*(k+1)", "n*(n+1)*(n+2)/3"),
+])
+def test_mit_6042_induccion_sobre_sumas(termino, cerrada) -> None:
+    """El certificado solo transcribe el enunciado (término, forma cerrada, n ≥ 1);
+    la base y el paso los re-deriva el kernel. Oficial: cierto para todo n ≥ 1."""
+    cert = {"tesis": "verdadero", "pasos": [{
+        "regla": "induccion_suma", "despues": "verdadero",
+        "antes": {"var": "n", "indice": "k", "base": 1,
+                  "termino": termino, "cerrada": cerrada}}]}
+    r = _calc("verifica_demostracion", {"certificado": cert})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto["veredicto"] == "probada"
+
+
+# ----------------------------------------------------- ML-24 cotas (Putnam 1968)
+
+def test_putnam_1968_a1_pi_menor_que_22_7() -> None:
+    """Putnam 1968 A1: 22/7 − π = ∫₀¹ x⁴(1−x)⁴/(1+x²) dx (> 0, luego π < 22/7).
+    Dos entradas del motor: la desigualdad por cotas y la integral exacta."""
+    r = _calc("cotas", {"expr": "pi < 22/7"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto.startswith("pi < 22/7: demostrada")
+    r = _calc("integrar", {"f": "x^4*(1-x)^4/(1+x^2)", "var": "x", "a": "0", "b": "1"})
+    assert r.sello.verdict == "verificado"
+    assert abs(_num(r.exacto.replace("π", "pi")) - (22 / 7 - math.pi)) <= 1e-12
+
+
+# ---------------------------------------------- ML-31 guía de ondas (8.03SC)
+
+def test_mit_803_pf1_p1c_corte_de_guia_no_soportado() -> None:
+    """8.03 Practice Final 1, P1(c): frecuencia mínima que propaga en la guía de
+    anchura a. Oficial: ω_corte = πc/a. ``campos/guia`` pide a y ω numéricos y
+    no despeja el corte simbólico: no soportado (falla cerrado)."""
+    with pytest.raises((UnsupportedError, ValidationError)):
+        C.calcular(C.Peticion("campos", {"calculo": "guia", "a": "a"}))
+
+
+# ------------------------------------- ML-32 convolución con δ (18.03SC, rec. 26)
+
+def test_mit_1803sc_f_por_delta_desplazada_no_soportado() -> None:
+    """18.03SC Fall 2011, Practice Problems 26 (Convolution), 3(b): f(t) ∗ δ(t − a)
+    = f(t − a) en t > 0, con f continua cualquiera y a > 0 simbólico. El motor
+    convoluciona funciones concretas: con f y a simbólicos falla cerrado."""
+    with pytest.raises((UnsupportedError, ValidationError)):
+        C.calcular(C.Peticion("distribucion", {"calculo": "convolucion",
+                                               "expr": "delta(t-a)", "f": "f(t)"}))

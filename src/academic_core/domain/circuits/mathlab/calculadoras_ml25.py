@@ -36,8 +36,22 @@ def _sustitucion_euler(peticion: C.Peticion) -> C.Resultado:
                                    datos["comprobacion"]))
 
 
+def _momentos(peticion: C.Peticion) -> C.Resultado:
+    datos = GN.analiza_momentos(peticion.entrada)
+    traza = Trace()
+    traza.hipotesis("gn.momentos", "solo se conocen E[X] y Var(X) (o una cota de σ)",
+                    "dato del enunciado; no se supone ninguna ley")
+    traza.regla(f"gn.{datos['calculo']}", datos["detalle"], after=datos["detalle"])
+    return _finalizar(peticion, traza, datos,
+                      sello=V.Seal(V.VERIFIED, "Chebyshev / Var(X̄ₙ) = σ²/n en Fraction",
+                                   datos["detalle"]))
+
+
 @con_discrepancia
 def _grandes_numeros(peticion: C.Peticion) -> C.Resultado:
+    if isinstance(peticion.entrada, dict) and \
+            peticion.entrada.get("calculo") in GN.CALCULOS_MOMENTOS:
+        return _momentos(peticion)
     datos = GN.analiza(peticion.entrada, semilla_peticion=peticion.semilla)
     traza = Trace()
     traza.hipotesis("gn.iid", f"{datos['ley']}: n extracciones independientes con la misma ley",

@@ -1625,8 +1625,13 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "rango_parametrico":
         M = _vecs("matriz")
         par = str(e.get("parametro", "a"))
-        res = EV.rango_parametrico(M, par, trace)
-        casos = ", ".join(p.texto for p in res.puntos_excepcionales) or "sin puntos excepcionales"
+        res = EV.rango_parametrico(M, par, trace, cuerpo=str(e.get("cuerpo", "R")))
+        piezas = [f"{p.texto}: rango {p.rango}" for p in res.puntos_excepcionales]
+        piezas += [f"{f.texto}: rango {f.rango}" for f in res.factores_algebraicos
+                   if f.excepcional]
+        piezas += [f"{f.texto} no reales: rango {res.rango_generico} en todo ℝ"
+                   for f in res.factores_algebraicos if not f.excepcional]
+        casos = ", ".join(piezas) or "sin puntos excepcionales"
         texto = f"rango genérico {res.rango_generico}; {casos}"
     elif calculo == "singulares":
         A = _vecs("matriz")
@@ -1741,10 +1746,12 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
         else:
             texto = f"S = 2P − I = {_m(r['S'])}; P = {_m(r['P'])} (dim W = {r['dim']})"
     elif calculo == "svd":
-        r = AL.svd(A, trace)
+        completa = bool(e.get("completa"))
+        r = AL.svd_completa(A, trace) if completa else AL.svd(A, trace)
         cols = lambda X: " | ".join("(" + ", ".join(c) + ")" for c in X)  # noqa: E731
         texto = (f"Σ = diag({', '.join(r['sigma'])}); U = [{cols(r['U'])}]; "
-                 f"V = [{cols(r['V'])}] (SVD reducida, rango {r['rango']}; columnas entre «|»)")
+                 f"V = [{cols(r['V'])}] (SVD {'completa' if completa else 'reducida'}, "
+                 f"rango {r['rango']}; columnas entre «|»)")
     elif calculo == "nilpotente":
         r = AL.nilpotente(A, trace)
         if not r["nilpotente"]:
