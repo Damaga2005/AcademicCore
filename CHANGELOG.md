@@ -96,6 +96,10 @@
 - Defecto corregido: el menos unario de `Decimal` redondea a 28 cifras; sustituido por `ctx.minus` en el
   código añadido hoy (`site_diversity_gain`, `cascade_third_order_intercept`, acimut GEO). Usos previos en
   `propagation.py` sin tocar (pérdida a 28 cifras, por debajo de las tolerancias).
+- A-07 `ae-link-diagram/2`: bloques `amplifier` (LNA/LNB) y `antenna_noise`, T_a en la antena Rx, alimentador
+  ruidoso en el lado Rx y receptor por T_e o NF; T_sys y factor de ruido de la cadena por Friis. NPTEL S3-P5 y
+  S3-P7 como diagrama dan la opción aceptada; cruzado con `link_problems`; mutaciones 6/6 (dos solo por la
+  segunda transcripción). Transpondedor en el diagrama e interfaz, pendientes.
 - Suite aero: la ejecución sin `QT_QPA_PLATFORM=offscreen` aborta el proceso al crear la `QApplication` (fixture
   `qapp` de pytest-qt, sin pantalla); no es un fallo de test. Se repite con `offscreen`.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py

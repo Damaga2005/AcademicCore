@@ -112,3 +112,108 @@ def test_orden_y_parametros_fallan_cerrado(blocks):
 def test_tipo_desconocido():
     with pytest.raises(ControlError):
         Block("a", "amplificador_magico", "x")
+
+
+# ---------------- Cadena receptora: LNA/LNB, alimentador y Friis (ae-link-diagram/2) ----------------
+
+def _pick(value, options, accepted):
+    v = float(value)
+    assert min(options, key=lambda o: abs(v - o)) == accepted, (v, accepted)
+    assert abs(v - accepted) / abs(accepted) <= 0.05, (v, accepted)
+
+
+def test_s3_p5_temperatura_de_sistema_como_diagrama_de_ruido():
+    # NPTEL S3-P5: antena 50 K, alimentador 2,5 dB, receptor 30 K → T_sys en la entrada del receptor
+    blocks = (
+        Block("ant", "antenna_noise", "Antena", {"temperature_k": 50}),
+        Block("feed", "feeder", "Alimentador", {"loss_db": D("2.5")}),
+        Block("rx", "receiver", "Receptor", {"receiver_temperature_k": 30}),
+    )
+    r = evaluate(blocks)
+    _pick(r.system_temperature_k, (28.1, 126.9, 185, 155), 185)
+    svg = to_svg(blocks, r)
+    assert [m for m in re.findall(r'data-block-id="([^"]+)"', svg)] == ["ant", "feed", "rx"]
+    assert "T_sys = 185" in svg
+
+
+def test_s3_p7_factor_de_ruido_lnb_mas_receptor_como_diagrama():
+    # NPTEL S3-P7: LNB G = 12 dB, NF = 4 dB; receptor T_e = 900 K → factor de ruido de la cadena
+    blocks = (
+        Block("ant", "antenna_noise", "Antena", {"temperature_k": 0}),
+        Block("lnb", "amplifier", "LNB", {"gain_db": 12, "noise_figure_db": 4}),
+        Block("rx", "receiver", "Receptor", {"receiver_temperature_k": 900}),
+    )
+    r = evaluate(blocks)
+    _pick(r.chain_noise_factor, (4.71, 5.1, 3.2, 2.71), 2.71)
+
+
+def test_cadena_coincide_con_link_problems():
+    """Comprobación cruzada entre dos caminos del motor (no independiente)."""
+    r5 = evaluate((Block("a", "antenna_noise", "A", {"temperature_k": 50}),
+                   Block("f", "feeder", "F", {"loss_db": D("2.5")}),
+                   Block("r", "receiver", "R", {"receiver_temperature_k": 30})))
+    ref5 = LP.system_noise_temperature_k(antenna_temperature_k=50, feeder_loss_db=D("2.5"), receiver_temperature_k=30)
+    assert abs(r5.system_temperature_k - ref5) < D("1E-30")
+    r7 = evaluate((Block("a", "antenna_noise", "A", {"temperature_k": 0}),
+                   Block("l", "amplifier", "L", {"gain_db": 12, "noise_figure_db": 4}),
+                   Block("r", "receiver", "R", {"receiver_temperature_k": 900})))
+    ref7 = LP.cascade_noise_factor(first_gain_db=12, first_noise_figure_db=4, second_temperature_k=900)
+    assert abs(r7.chain_noise_factor - ref7.linear) < D("1E-30")
+
+
+def test_cadena_segunda_transcripcion_float():
+    # Friis de tres etapas a mano en float: alimentador 1 dB, LNA 20 dB / 50 K, receptor NF 10 dB, Ta = 30 K
+    L = 10 ** 0.1
+    te = (L - 1) * 290 + 50 * L + (290 * (10 - 1)) * L / 100
+    r = evaluate((Block("a", "antenna_noise", "A", {"temperature_k": 30}),
+                  Block("f", "feeder", "F", {"loss_db": 1}),
+                  Block("l", "amplifier", "L", {"gain_db": 20, "noise_temperature_k": 50}),
+                  Block("r", "receiver", "R", {"receiver_noise_figure_db": 10})))
+    assert abs(float(r.chain_noise_temperature_k) - te) < 1e-9
+    assert abs(float(r.system_temperature_antenna_k) - (30 + te)) < 1e-9
+    assert abs(float(r.system_temperature_k) - (30 + te) * 100 / L) < 1e-7
+    assert abs(float(r.chain_noise_factor) - (1 + te / 290)) < 1e-12   # F de la cadena excluye T_a
+
+
+def test_cn_invariante_al_punto_de_referencia():
+    # Un amplificador ideal (T_e = 0) cambia C y T_sys(entrada Rx) por igual: C/N no cambia.
+    head = (Block("es", "source_eirp", "ES", {"eirp_dbw": 50}),
+            Block("fs", "free_space", "FS", {"distance_km": 38000, "frequency_ghz": 12}),
+            Block("ant", "rx_antenna", "Ant", {"gain_dbi": 40, "noise_temperature_k": 60}))
+    rx = Block("rx", "receiver", "Rx", {"receiver_temperature_k": 100, "bandwidth_mhz": 36})
+    a = evaluate(head + (rx,))
+    b = evaluate(head + (Block("amp", "amplifier", "Amp", {"gain_db": 30, "noise_temperature_k": 0}), rx))
+    assert abs(a.cn_db - b.cn_db) > D("1E-3")  # el receptor pesa menos tras 30 dB: C/N mejora
+    c = evaluate(head + (Block("amp", "amplifier", "Amp", {"gain_db": 0, "noise_temperature_k": 0}), rx))
+    assert abs(a.cn_db - c.cn_db) < D("1E-30")
+    # T_sys del modo anterior = cadena equivalente
+    d = evaluate(head[:2] + (Block("ant", "rx_antenna", "Ant", {"gain_dbi": 40}),
+                             Block("rx", "receiver", "Rx", {"system_temperature_k": 160, "bandwidth_mhz": 36})))
+    assert abs(a.cn_db - d.cn_db) < D("1E-30")
+
+
+@pytest.mark.parametrize("blocks", [
+    # amplificador antes de la antena receptora
+    (Block("es", "source_eirp", "ES", {"eirp_dbw": 50}), Block("amp", "amplifier", "A", {"gain_db": 10,
+                                                                                         "noise_temperature_k": 50}),
+     Block("fs", "free_space", "FS", {"distance_km": 1000, "frequency_ghz": 1})),
+    # diagrama de ruido sin receptor
+    (Block("a", "antenna_noise", "A", {"temperature_k": 50}), Block("f", "feeder", "F", {"loss_db": 1})),
+    # diagrama de ruido con un bloque de transmisión
+    (Block("a", "antenna_noise", "A", {"temperature_k": 50}), Block("t", "tx_antenna", "T", {"gain_dbi": 1}),
+     Block("r", "receiver", "R", {"receiver_temperature_k": 30})),
+    # receptor con T del receptor y T_sys a la vez
+    (Block("a", "antenna_noise", "A", {"temperature_k": 50}),
+     Block("r", "receiver", "R", {"receiver_temperature_k": 30, "system_temperature_k": 100})),
+    # amplificador sin figura ni temperatura
+    (Block("a", "antenna_noise", "A", {"temperature_k": 50}), Block("l", "amplifier", "L", {"gain_db": 10}),
+     Block("r", "receiver", "R", {"receiver_temperature_k": 30})),
+    # cadena sin temperatura de antena
+    (Block("es", "source_eirp", "ES", {"eirp_dbw": 50}),
+     Block("fs", "free_space", "FS", {"distance_km": 1000, "frequency_ghz": 1}),
+     Block("ant", "rx_antenna", "Ant", {"gain_dbi": 10}),
+     Block("r", "receiver", "R", {"receiver_temperature_k": 30, "bandwidth_mhz": 1})),
+])
+def test_cadena_fallo_cerrado(blocks):
+    with pytest.raises(ControlError):
+        evaluate(blocks)

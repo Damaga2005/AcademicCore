@@ -1288,7 +1288,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - límites de enlace.
 
 ## A-07 Diagramas de enlace
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_diagram.py` (`ae-link-diagram/1`): cadena tipada de bloques (fuente/PIRE, alimentador, antena Tx, contorno, espacio libre, medio, antena Rx por ganancia o apertura, receptor) con orden validado (fallo cerrado), niveles bloque a bloque, C, N, C/N, C/N0, margen y SVG con `data-block-id` = id del modelo. Validado montando como diagrama dos ejercicios oficiales NPTEL (S3-P1 y S3-P6) y comprobando la correspondencia SVG↔modelo; mutaciones 5/5. Sin bloques de LNA/cascada ni transpondedor (subida+bajada) en el diagrama; sin interfaz gráfica. Sin CI.
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_diagram.py` (`ae-link-diagram/1`): cadena tipada de bloques (fuente/PIRE, alimentador, antena Tx, contorno, espacio libre, medio, antena Rx por ganancia o apertura, receptor) con orden validado (fallo cerrado), niveles bloque a bloque, C, N, C/N, C/N0, margen y SVG con `data-block-id` = id del modelo. Validado montando como diagrama dos ejercicios oficiales NPTEL (S3-P1 y S3-P6) y comprobando la correspondencia SVG↔modelo; mutaciones 5/5. `ae-link-diagram/2`: cadena receptora con alimentador ruidoso, LNA/LNB y receptor (Friis), y diagramas solo de ruido; S3-P5 y S3-P7 reproducidos como diagrama, mutaciones 6/6. Sin bloque de transpondedor (subida+bajada) en el diagrama; sin interfaz gráfica. Sin CI.
 
 - transmisor;
 - antena;

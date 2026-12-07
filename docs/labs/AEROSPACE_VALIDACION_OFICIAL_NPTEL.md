@@ -165,6 +165,13 @@ S3-P1 y S3-P6 se montan también como diagramas de bloques (`satcom/link_diagram
 aceptada; el SVG lleva una caja por bloque con su id y nivel (`tests/test_aero_diagrama_enlace.py`). No
 cuentan como casos nuevos: son los mismos ejercicios por otro camino.
 
+`ae-link-diagram/2` añade la cadena receptora (alimentador con ruido (L − 1)·T_f, amplificador LNA/LNB,
+receptor por T o NF) con T_sys por Friis, y diagramas solo de ruido. S3-P5 (T_sys = 185 K) y S3-P7
+(F = 2,71) montados como diagrama dan la opción aceptada; mismos ejercicios, no casos nuevos. Mutaciones
+6/6: dos (división por la ganancia previa y F con T_a incluida) no las ven los casos oficiales (en ambos la
+primera etapa tiene g = 1 y en S3-P7 T_a = 0) y las mata una segunda transcripción en float de una cadena
+de tres etapas.
+
 ## Lo que no prueba
 
 41 ejercicios de opción múltiple validan esas 41 combinaciones de datos a la resolución de las
