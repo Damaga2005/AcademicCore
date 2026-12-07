@@ -16,7 +16,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget,
+    QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget,
 )
 
 from academic_core.domain.circuits.orbital import (
@@ -33,6 +33,9 @@ from academic_core.domain.circuits.orbital import (
 from academic_core.ui.state import UiState
 from academic_core.ui.theme import apply_status_style
 from academic_core.ui.workspace import EmptyState, KeyValueList, Metric, PageHeader, Panel
+
+# Alumno local de la aplicación de escritorio (misma convención que los ejercicios de circuitos).
+ALUMNO = "alumno"
 
 BODY_ES = {"Earth": "Tierra"}  # the domain names the body in English; the screen speaks Spanish
 PRESETS = (("LEO 420", "420", "420 km: órbita terrestre baja (altitud de clase ISS)"),
@@ -298,8 +301,7 @@ class OrbitPanel(QWidget):
         practice = Panel("Ejercicios")
         self.exercise_combo = QComboBox()
         self.exercise_combo.setAccessibleName("Ejercicio de maniobras")
-        for key in self.exercises.keys():
-            self.exercise_combo.addItem(key, key)
+        self._fill_exercises()
         self.exercise_combo.currentIndexChanged.connect(self._exercise_selected)
         practice.add(self.exercise_combo)
         self.exercise_statement = QLabel("")
@@ -324,6 +326,53 @@ class OrbitPanel(QWidget):
         practice.add(self.exercise_result)
         self.last_exercise = None
         left.addWidget(practice)
+
+        # -- banco propio: el servicio solo guarda lo que el motor resuelve y verifica ------
+        own = Panel("Ejercicio propio")
+        self.own_key = QLineEdit("")
+        self.own_key.setPlaceholderText("clave (minúsculas, dígitos y guiones)")
+        self.own_key.setAccessibleName("Clave del ejercicio propio")
+        own.add(self.own_key)
+        self.own_statement = QLineEdit("")
+        self.own_statement.setPlaceholderText("enunciado")
+        self.own_statement.setAccessibleName("Enunciado del ejercicio propio")
+        own.add(self.own_statement)
+        from academic_core.domain.execution.maneuvers import MANEUVER_KINDS
+        self.own_kind = QComboBox()
+        self.own_kind.setAccessibleName("Tipo de problema del ejercicio propio")
+        for kind in MANEUVER_KINDS:
+            self.own_kind.addItem(kind, kind)
+        own.add(self.own_kind)
+        self.own_data = QPlainTextEdit("")
+        self.own_data.setPlaceholderText("un dato por línea: clave = valor con unidad\n"
+                                         "p. ej. altitude_1 = 400 km")
+        self.own_data.setAccessibleName("Datos del ejercicio propio")
+        self.own_data.setMaximumHeight(110)
+        own.add(self.own_data)
+        self.own_asked = QLineEdit("")
+        self.own_asked.setPlaceholderText("magnitud pedida (p. ej. dv_total_m_s)")
+        self.own_asked.setAccessibleName("Magnitud pedida del ejercicio propio")
+        own.add(self.own_asked)
+        self.own_unit = QLineEdit("")
+        self.own_unit.setPlaceholderText("unidad de la respuesta (p. ej. m/s)")
+        self.own_unit.setAccessibleName("Unidad del ejercicio propio")
+        own.add(self.own_unit)
+        self.btn_own_save = QPushButton("Guardar")
+        self.btn_own_save.setProperty("class", "subtle")
+        self.btn_own_save.setToolTip("Se guarda solo si el motor lo resuelve y verifica")
+        self.btn_own_save.clicked.connect(self.save_own_exercise)
+        own.add(self.btn_own_save)
+        self.btn_own_delete = QPushButton("Borrar el seleccionado")
+        self.btn_own_delete.setProperty("class", "subtle")
+        self.btn_own_delete.setToolTip("Borra el ejercicio propio elegido arriba (los del banco fijo no)")
+        self.btn_own_delete.clicked.connect(self.delete_own_exercise)
+        own.add(self.btn_own_delete)
+        self.own_result = QLabel("")
+        self.own_result.setObjectName("CardStatus")
+        self.own_result.setWordWrap(True)
+        self.own_result.setAccessibleName("Resultado del ejercicio propio")
+        own.add(self.own_result)
+        left.addWidget(own)
         self._exercise_selected()
 
         runs = Panel("Ejecuciones")
@@ -480,11 +529,60 @@ class OrbitPanel(QWidget):
         self.transfer_label.show()
         self._set_state(UiState.SUCCESS, "ÉXITO")
 
+    def _fill_exercises(self, select: str | None = None) -> None:
+        self.exercise_combo.blockSignals(True)
+        self.exercise_combo.clear()
+        own = {e.key for e in self.exercises.own(ALUMNO)} if self.exercises.repo is not None else set()
+        for key in self.exercises.keys(ALUMNO):
+            self.exercise_combo.addItem(f"{key} (propio)" if key in own else key, key)
+        if select is not None:
+            idx = self.exercise_combo.findData(select)
+            if idx >= 0:
+                self.exercise_combo.setCurrentIndex(idx)
+        self.exercise_combo.blockSignals(False)
+
+    @staticmethod
+    def _parse_own_data(text: str) -> dict:
+        data = {}
+        for n, line in enumerate(text.splitlines(), 1):
+            if not line.strip():
+                continue
+            if "=" not in line:
+                raise ValueError(f"línea {n}: falta «=» (clave = valor)")
+            k, v = line.split("=", 1)
+            data[k.strip()] = v.strip()
+        return data
+
+    def save_own_exercise(self) -> None:
+        try:
+            data = self._parse_own_data(self.own_data.toPlainText())
+            ex = self.exercises.save_own(ALUMNO, self.own_key.text().strip(), self.own_statement.text(),
+                                         self.own_kind.currentData(), data, self.own_asked.text().strip(),
+                                         self.own_unit.text().strip())
+        except Exception as exc:  # validación del servicio o motor que no lo resuelve
+            self.own_result.setText(f"No se guarda: {str(exc)[:160]}")
+            return
+        self.own_result.setText(f"Guardado «{ex.key}»: el motor lo resuelve y verifica.")
+        self._fill_exercises(select=ex.key)
+        self._exercise_selected()
+
+    def delete_own_exercise(self) -> None:
+        key = self.exercise_combo.currentData()
+        try:
+            done = key is not None and self.exercises.delete_own(ALUMNO, key)
+        except Exception as exc:
+            self.own_result.setText(f"No se borra: {str(exc)[:160]}")
+            return
+        self.own_result.setText(f"Borrado «{key}»." if done else "Solo se pueden borrar ejercicios propios.")
+        if done:
+            self._fill_exercises()
+            self._exercise_selected()
+
     def _exercise_selected(self, *_args) -> None:
         key = self.exercise_combo.currentData()
         if key is None:
             return
-        ex = self.exercises.get(key)
+        ex = self.exercises.get(key, ALUMNO)
         self.exercise_statement.setText(f"{ex.statement}\nUnidad de la respuesta: {ex.unit}")
         self.exercise_result.setText("")
         self.exercise_answer.clear()
@@ -492,7 +590,7 @@ class OrbitPanel(QWidget):
     def check_exercise(self) -> None:
         key = self.exercise_combo.currentData()
         try:
-            res = self.exercises.check(key, self.exercise_answer.text())
+            res = self.exercises.check(key, self.exercise_answer.text(), ALUMNO)
         except Exception as exc:  # respuesta no numérica u otra entrada inválida
             self.last_exercise = None
             self.exercise_result.setText(f"error: {str(exc)[:120]}")

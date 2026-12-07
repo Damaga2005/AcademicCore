@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: séptimo corte «lo que queda» (en curso)
+
+- **Ascenso `ae-ascent/3`**: por encima de 86 km la resistencia usa la densidad de `us76_upper` hasta
+  1000 km (antes, vacío); por encima de 1000 km, ρ = 0. El oráculo del test interpola en logaritmo la
+  tabla I oficial.
+- **Migración del banco renombrada a 036**: los números 033–035 los ocupa la rama de diseño digital.
+- **Formulario «Ejercicio propio»** en el panel de ejercicios de la página aeroespacial:
+  - campos: clave, enunciado, tipo, datos (una línea `clave = valor` por dato), magnitud y unidad;
+  - guarda con `save_own` solo si el motor resuelve y verifica el ejercicio;
+  - borra solo ejercicios propios;
+  - las respuestas comprobadas se registran como intentos del alumno local.
+- Tests: `test_ui_own_exercise_form_saves_checks_and_deletes`. Ficheros de UI y aeroespaciales afectados:
+  `132 passed, 1 skipped`, 0 fallos. Ascenso y E0: 78/78. Migraciones y persistencia: 72/72.
+
 ## 2026-12-07 - AerospaceLab: sexto corte «huecos»
 
 - **Atmósfera 1976 entre 86 y 1000 km** (`orbital/us76_upper.py`, `ae-us76-upper/1`):

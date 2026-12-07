@@ -331,3 +331,49 @@ def test_ui_exercise_panel_uses_service(qtbot, tmp_path):
     assert panel.last_exercise is None and panel.exercise_result.text().startswith("error")
     panel.exercise_combo.setCurrentIndex(3)
     assert panel.exercise_result.text() == "" and panel.exercise_answer.text() == ""
+
+
+def test_ui_own_exercise_form_saves_checks_and_deletes(qtbot, tmp_path):
+    """El formulario guarda solo lo que el motor resuelve y verifica; persiste por alumno."""
+    from academic_core.ui.aerospace import ALUMNO, OrbitPanel
+    core = _core(tmp_path)
+    panel = OrbitPanel(core)
+    qtbot.addWidget(panel)
+    n0 = panel.exercise_combo.count()
+    panel.own_key.setText("mi-hohmann")
+    panel.own_statement.setText("Hohmann de 400 a 1000 km: ¿Δv total?")
+    panel.own_kind.setCurrentIndex(panel.own_kind.findData("hohmann"))
+    panel.own_data.setPlainText("mu = 3.986004418E14 m^3/s^2\nbody_radius = 6378.137 km\n"
+                                "altitude_1 = 400 km\naltitude_2 = 1000 km\n")
+    panel.own_asked.setText("dv_total_m_s")
+    panel.own_unit.setText("m/s")
+    panel.save_own_exercise()
+    assert panel.own_result.text().startswith("Guardado"), panel.own_result.text()
+    assert panel.exercise_combo.count() == n0 + 1
+    assert panel.exercise_combo.currentData() == "mi-hohmann"
+    assert "(propio)" in panel.exercise_combo.currentText()
+    assert "400 a 1000" in panel.exercise_statement.text()
+    # Oráculo float independiente (vis-viva), no el motor.
+    mu, r1, r2 = 3.986004418e14, 6778137.0, 7378137.0
+    at = (r1 + r2) / 2
+    dv = ((mu / r1) ** .5 * ((r2 / at) ** .5 - 1)) + ((mu / r2) ** .5 * (1 - (r1 / at) ** .5))
+    panel.exercise_answer.setText(f"{dv:.1f}")
+    panel.check_exercise()
+    assert panel.last_exercise.correct
+    assert core.aero_exercises.attempts(ALUMNO)[0]["clave"] == "mi-hohmann"
+    # Duplicado, línea sin «=» y magnitud que el motor no da: no se guarda nada.
+    panel.save_own_exercise()
+    assert panel.own_result.text().startswith("No se guarda")
+    panel.own_key.setText("otro")
+    panel.own_data.setPlainText("mu 3.986E14")
+    panel.save_own_exercise()
+    assert panel.own_result.text().startswith("No se guarda") and "=" in panel.own_result.text()
+    assert len(core.aero_exercises.own(ALUMNO)) == 1
+    # Un ejercicio del banco fijo no se borra; el propio sí.
+    panel.exercise_combo.setCurrentIndex(0)
+    panel.delete_own_exercise()
+    assert panel.own_result.text().startswith("Solo se pueden borrar")
+    panel.exercise_combo.setCurrentIndex(panel.exercise_combo.findData("mi-hohmann"))
+    panel.delete_own_exercise()
+    assert panel.own_result.text().startswith("Borrado")
+    assert panel.exercise_combo.count() == n0 and core.aero_exercises.own(ALUMNO) == ()
