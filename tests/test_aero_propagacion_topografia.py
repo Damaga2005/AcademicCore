@@ -124,12 +124,14 @@ def test_bicubica_no_reproduce_cubicas():
 
 
 def test_bicubica_rango_util_y_longitud():
-    g = _grid(lambda la, lo: la + 2 * lo, cols=10, lon_first=170, lon_step=1)   # 170…179
+    """8 filas (lat 10…3) y 10 columnas (lon 170…179): útil r, c ∈ [1, n − 2] → lat 9…4, lon 171…178."""
+    g = _grid(lambda la, lo: la + 2 * lo, cols=10, lon_first=170, lon_step=1)
     assert g.interpolate_bicubic(D(9), D(171)) == D(9) + 2 * D(171)            # primer nodo útil
+    assert g.interpolate_bicubic(D(4), D(178)) == D(4) + 2 * D(178)            # último nodo útil
+    assert g.interpolate_bicubic(D("4.5"), D("177.5")) == D("4.5") + 2 * D("177.5")   # tramo final
     assert g.interpolate_bicubic(D(5), D(-183)) == D(5) + 2 * D(177)           # −183 ≡ 177
     assert g.interpolate_bicubic(D(5), D(532)) == D(5) + 2 * D(172)            # 532 ≡ 172
-    for la, lo in [(D("9.5"), D(175)), (D(10), D(175)), (D("4.5"), D(175)), (D(5), D("170.5")),
-                   (D(5), D("177.5"))]:
+    for la, lo in [(D("9.5"), D(175)), (D(10), D(175)), (D("3.5"), D(175)), (D(5), D("170.5")),
+                   (D(5), D("178.5"))]:
         with pytest.raises(ControlError):
             g.interpolate_bicubic(la, lo)
-    assert g.interpolate_bicubic(D(5), D(177)) == D(5) + 2 * D(177)            # último nodo útil

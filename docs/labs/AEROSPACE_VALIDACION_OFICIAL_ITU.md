@@ -31,6 +31,8 @@
 | P.840-9, mapas `R-REC-P.840PartNN-0-202308-I!!ZIP-E.zip`, NN = 01 (anual), 02-13 (meses), 14 (log-normal); Readme en Part15 (docx). Huellas de ZIP y ficheros en `infrastructure/itu_maps.py` | Part01 `b323bf01f0f94d29c4896aec60042950bfbe2539e65eb2e4631aeea29445c81f` |
 | Rec. ITU-R P.453-14 (08/2019), `R-REC-P.453-14-201908-I!!PDF-E.pdf` | `fd163ef75cb4fd03848d4fe1fc0a043cb78e0edc164ba29a6bb69209204c17a0` |
 | P.453-14, suplemento `R-REC-P.453-14-201908-I!!ZIP-E.zip` (249 MB; solo se extraen los 18 N_wet anuales; huellas en `infrastructure/itu_maps.py`) | `b9eaf20c7f6a5ac657130d6ed74730fa42e182192e1c340e939f593282980ed6` |
+| Rec. ITU-R P.836-6 (12/2017, enmiendas editoriales de 2021), `R-REC-P.836-6-201712-I!!PDF-E.pdf` | `5d8625a30ba6b9f6b135ec90dcf7de1da2d85df3d038448144f11d042bc98ddb` |
+| P.836-6, suplemento `R-REC-P.836-6-201712-I!!ZIP-E.zip` (218 MB; se extraen TOPO_0DOT5 y los mapas anuales y mensuales de ρ, V y vsch; huellas en `infrastructure/itu_maps.py`) | `beb4631ee2832db19803d319c0a9d76384f4f4695dd1d04105e469d385a6fc4e` |
 | Rec. ITU-R S.580-6 (01/2004), `R-REC-S.580-6-200401-I!!PDF-E.pdf` (solo texto; sin ejemplos numéricos) | `529186072dad7c8fad2e5df3f5d242832d84a9e2297ac82985f2230f086f7bec` |
 | «Validation examples for Study Group 3 Earth-space propagation prediction methods», v8.3.0 (2024-02-12), `CG-3M3J-13-ValEx-Rev8.3.0.xlsx` | `5d2f4b6789de111de50b2be0cc91d9518c873d0e97299e4328abce55088af768` |
 
@@ -85,6 +87,7 @@
 | P.840-9 «P840_9_L» caso 1, L(p) anual desde los mapas (§4.2.1; solo lat, lon y p como datos; filas 55-58 repetidas de 43-46, contadas una vez); **local** | 32 | 32 | 0 | 0 | 0 | 1E-12 relativo; 0 exacto si el oficial es 0 |
 | P.840-9 «P840_9_L» caso 2, L(p) mensual (febrero, mayo, agosto, noviembre); **local** | 32 × 4 | 128 a 1E-7 (**no a 1E-12**: los no nulos difieren entre 2E-10 y 5,4E-8) | 0 a 1E-7 | 0 | 0 | 1E-7 relativo, fijada tras ver la discrepancia (ver texto) |
 | P.453-14 «Nwet» (§2.2, N_wet anual con p = 50 % desde los mapas; solo lat/lon como datos); **local** | 8 | 8 | 0 | 0 | 0 | 1E-12 relativo |
+| P.836-6 «WV» (ρ anual 32, ρ mensual 32 × 4, V anual 32, V mensual 32 × 4; h_s de P.1511 por el motor, no transcrita); **local** | 320 | 320 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «A_Scint_Shallow» (§2.4.3) — **PARCIAL, no cuenta como resuelto**: A2 y θ2 transcritos | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -127,6 +130,12 @@ P.618-14 «A_Rain» desde lat/lon (`satcom/rain_location.py`, `ae-rain-location/
 P.840-9 L(p) desde los mapas (`satcom/cloud_maps.py`, `ae-cloud-maps/1`, y `itu_grid.interpolate_exceedance`): bilineal en los dos mapas de probabilidad que rodean p y lineal en log10 p (§4.2.1). Anual: 32/32 a 1E-12. **Mensual: no coincide a 1E-12.** Los 128 valores (los nulos, exactos) difieren de la hoja entre 2E-10 y 5,4E-8 relativo, también en nodos de la rejilla. Los mapas mensuales tienen 3 decimales; si sus valores se redondean a float32 antes de interpolar, el error baja a ≤ 3,8E-9 (prueba en coma flotante, fuera del repositorio), lo que sugiere que la hoja usó los mapas en precisión simple, sin explicarlo del todo. Se acepta con 1E-7 relativo (unas dos unidades de float32; ≤ 5E-8 kg/m² absolutos, frente a la resolución de 0,001 kg/m² de los mapas), tolerancia elegida **después** de ver la discrepancia; queda fijada por `test_mensual_no_coincide_a_1e12`. Mapas log-normales (mL, sL, PL; §4.2.2) descargables y leídos por bilineal, **sin caso oficial propio** (la hoja «A_Clouds» los da como datos). Mutaciones 4/4. `tests/test_aero_propagacion_nubes_mapas.py`.
 
 P.453-14 N_wet (`satcom/refractivity_maps.py`, `ae-refractivity-maps/1`): rejilla de 0,75° con fila 0 = 90° S y columna 0 = 180° O, comprobada con LAT_N.TXT y LON_N.TXT del ZIP; bilineal y lineal en log p (§2.2). «Nwet» 8/8 a 1E-12. Solo hay casos con p = 50 % (un mapa exacto): la interpolación en p de P.453 no tiene caso oficial propio; la comparte con P.840, donde sí se valida. Mapas mensuales no conectados. Mutaciones 3/3. `tests/test_aero_propagacion_refractividad_mapas.py`.
+
+P.836-6 (`satcom/water_vapour.py`, `ae-water-vapour/1`): pasos a)-g) de los Anexos 1 y 2: mapas de 1,125° (fila 0 = 90° N, columna 0 = 0° E, comprobado con LAT1dot125/LON1dot125), altitud de cada nodo por bicúbica (P.1144 §2) en TOPO_0DOT5 (km), escalado X_i = X'_i·exp(−(alt − alt_i)/vsch_i), bilineal y lineal en log p. La altitud del punto es la de P.1511-3 calculada por el motor (la hoja la da como entrada; no se transcribe). «WV» 320/320 a 1E-12 (prueba previa: ≤ 1,9E-15). Sin caso oficial: la altitud dada como dato local da lo mismo; ρ decrece con la altitud. Mutaciones 5/5. `tests/test_aero_propagacion_vapor_mapas.py`.
+
+**Defecto corregido en la bicúbica (rango útil):** `interpolate_bicubic` solo admitía filas/columnas fraccionarias hasta n − 3, cuando los 16 nodos i0−1…i0+2 existen hasta n − 2. El test sintético fijaba ese límite demasiado estricto; ahora fija [1, n − 2] con valores calculados a mano (función lineal reproducida exactamente). No afecta a los casos oficiales de P.1511 (ninguno cae en ese tramo). Mutaciones del límite 4/4.
+
+**Defectos corregidos en la caché:** (1) los ZIP anidados se cortaban en cada «/», también en carpetas dentro de un ZIP («Surface Water Vapor Density/…»); ahora solo se corta tras «.zip». (2) Preguntar `p in mapas` cargaba el mapa; `LazyGrids` ya no lo hace. Ambos con test sin red. Los ZIP interiores leídos se guardan en memoria (los cuatro más recientes) para no releer 200 MB por fichero.
 
 ## Mutaciones
 

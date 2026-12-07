@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: vapor de agua P.836-6 desde los mapas oficiales (A-03)
+
+- Motor nuevo `satcom/water_vapour.py` (`ae-water-vapour/1`): ρ y V excedidos el p % (anual y mensual) con escalado
+  en altura, altitud de los nodos por bicúbica en TOPO_0DOT5 y altitud del punto de P.1511-3.
+- `itu_grid`: `bilinear_nodes` y `node_coordinates` (la bilineal usa ahora `bilinear_nodes`); rango útil de la bicúbica
+  corregido a [1, n − 2] (antes n − 3, demasiado estricto).
+- `infrastructure/itu_maps.py`: conjunto «p836-6» (559 ficheros con huella), `load_p836_annual`, `load_p836_monthly`;
+  corregido el corte de rutas anidadas con carpetas y la carga al preguntar `in` en `LazyGrids`.
+- Validación (regla 11, «P.836-6 WV»): 320/320 a 1E-12. Mutaciones 5/5 (+4/4 del rango de la bicúbica).
+
 ## 2026-12-07 - AerospaceLab: N_wet de P.453-14 desde los mapas oficiales (A-03)
 
 - Motor nuevo `satcom/refractivity_maps.py` (`ae-refractivity-maps/1`); conjunto «p453-14» y `load_p453_annual`.

@@ -119,3 +119,25 @@ def test_descarga_real_verifica_la_huella(tmp_path, monkeypatch):
     with pytest.raises(M.ItuMapsError):
         M._download(ds, target)
     assert not target.exists() and not list((tmp_path / "x").glob("*.part"))
+
+
+def test_carpeta_dentro_de_zip_anidado(tmp_path, monkeypatch):
+    """«a.zip/carpeta con espacios/b.zip/f.txt»: la carpeta no se toma como otro ZIP."""
+    inner = _zip({"f.txt": b"5 6\n"})
+    mid = _zip({"carpeta con espacios/b.zip": inner})
+    payload = _zip({"a.zip": mid})
+    member = "a.zip/carpeta con espacios/b.zip/f.txt"
+    ds = M.Dataset("anidado", "https://example.invalid/x.zip", _sha(payload), {member: _sha(b"5 6\n")})
+    monkeypatch.setitem(M.DATASETS, "anidado", ds)
+    monkeypatch.setenv("ACADEMIC_CORE_ITU_MAPS", str(tmp_path))
+    monkeypatch.setattr(M, "_download", lambda d, target: (target.parent.mkdir(parents=True, exist_ok=True),
+                                                           target.write_bytes(payload)))
+    assert M._split_member(member) == ["a.zip", "carpeta con espacios/b.zip", "f.txt"]
+    assert M.read_member_text("anidado", member) == "5 6\n"
+
+
+def test_lazygrids_no_lee_al_preguntar_si_contiene():
+    calls = []
+    lg = M.LazyGrids({"a": lambda: calls.append("a") or 1, "b": lambda: 2})
+    assert "a" in lg and "z" not in lg and len(lg) == 2 and calls == []
+    assert lg["a"] == 1 and lg["a"] == 1 and calls == ["a"]

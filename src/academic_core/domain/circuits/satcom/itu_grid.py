@@ -107,8 +107,9 @@ class ItuGrid:
     def node(self, i: int, j: int) -> Decimal:
         return self._row(i)[j]
 
-    def interpolate(self, latitude_deg: object, longitude_deg: object) -> Decimal:
-        """Valor bilineal en (lat, lon), P.1144 Anexo 1 §1b."""
+    def bilinear_nodes(self, latitude_deg: object, longitude_deg: object) -> tuple:
+        """Los cuatro nodos que rodean (lat, lon) y sus pesos bilineales, P.1144 Anexo §1b:
+        ((i, j, peso), …) en el orden (R, C), (R, C+1), (R+1, C), (R+1, C+1)."""
         lat = _dec(latitude_deg, "latitud")
         lon = _dec(longitude_deg, "longitud")
         ctx = make_context()
@@ -129,25 +130,36 @@ class ItuGrid:
         fc = ctx.subtract(c, j0)
         one_r = ctx.subtract(1, fr)
         one_c = ctx.subtract(1, fc)
-        a, b = self._row(i0), self._row(i0 + 1)
-        return ctx.add(ctx.add(ctx.multiply(ctx.multiply(one_r, one_c), a[j0]),
-                               ctx.multiply(ctx.multiply(one_r, fc), a[j0 + 1])),
-                       ctx.add(ctx.multiply(ctx.multiply(fr, one_c), b[j0]),
-                               ctx.multiply(ctx.multiply(fr, fc), b[j0 + 1])))
+        return ((i0, j0, ctx.multiply(one_r, one_c)), (i0, j0 + 1, ctx.multiply(one_r, fc)),
+                (i0 + 1, j0, ctx.multiply(fr, one_c)), (i0 + 1, j0 + 1, ctx.multiply(fr, fc)))
+
+    def node_coordinates(self, i: int, j: int) -> tuple:
+        """(lat, lon) del nodo (i, j)."""
+        ctx = make_context()
+        return (ctx.add(self.lat_first, ctx.multiply(i, self.lat_step)),
+                ctx.add(self.lon_first, ctx.multiply(j, self.lon_step)))
+
+    def interpolate(self, latitude_deg: object, longitude_deg: object) -> Decimal:
+        """Valor bilineal en (lat, lon), P.1144 Anexo §1b."""
+        ctx = make_context()
+        (a, b, c, d) = self.bilinear_nodes(latitude_deg, longitude_deg)
+        return ctx.add(ctx.add(ctx.multiply(a[2], self.node(a[0], a[1])), ctx.multiply(b[2], self.node(b[0], b[1]))),
+                       ctx.add(ctx.multiply(c[2], self.node(c[0], c[1])), ctx.multiply(d[2], self.node(d[0], d[1]))))
 
     def interpolate_bicubic(self, latitude_deg: object, longitude_deg: object) -> Decimal:
         """Valor bicúbico (Keys, a = −0,5) en (lat, lon) con los 16 nodos vecinos.
 
-        Rango útil: el punto debe tener una fila/columna por un lado y dos por el otro dentro
-        de la rejilla (los mapas de P.1511 traen filas y columnas de envoltura para ello)."""
+        Rango útil: fila y columna fraccionarias en [1, n − 2]; los 16 nodos i0−1…i0+2 deben
+        existir (en r = n − 2 exacto se toma i0 = n − 3 con fracción 1). Los mapas de P.1511 traen
+        filas y columnas de envoltura para ello."""
         lat = _dec(latitude_deg, "latitud")
         lon = _dec(longitude_deg, "longitud")
         ctx = make_context()
         r = ctx.divide(ctx.subtract(lat, self.lat_first), self.lat_step)
-        if not (1 <= r <= self.rows - 3):
+        if not (1 <= r <= self.rows - 2):
             raise _fail(ControlStatus.INVALID, f"{self.name}: latitud fuera del rango útil de la rejilla")
         lon_lo = ctx.add(self.lon_first, self.lon_step)
-        lon_hi = ctx.add(self.lon_first, ctx.multiply(self.columns - 3, self.lon_step))
+        lon_hi = ctx.add(self.lon_first, ctx.multiply(self.columns - 2, self.lon_step))
         if lon > lon_hi:
             lon = ctx.subtract(lon, 360)
         elif lon < lon_lo:
