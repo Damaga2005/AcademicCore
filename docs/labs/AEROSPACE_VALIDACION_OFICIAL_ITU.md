@@ -14,6 +14,7 @@
 |---|---|
 | Rec. ITU-R P.838-3 (03/2005), `R-REC-P.838-3-200503-I!!PDF-E.pdf` | `3ab7482993e51fc63c5127a72e9e8930614e73652ac614882760817e7c1469cb` |
 | Rec. ITU-R P.618-14 (08/2023), `R-REC-P.618-14-202308-I!!PDF-E.pdf` | `9812e7f34bd8ca0fe71827c1a7ef389761eefe758d0e8862a1c8de4b7065b249` |
+| Rec. ITU-R P.840-9 (08/2023), `R-REC-P.840-9-202308-I!!PDF-E.pdf` | `cd554242549a4f3c5854133dce6f7f93dd86e04cfa8a20b5c1ff5fe9357f37b6` |
 | Rec. ITU-R P.676-13 (08/2022), `R-REC-P.676-13-202208-I!!PDF-E.pdf` | `8c09b2d2c120bdae33f60c2a7abff873374d54075ce0dc71060de8a5507bbe2f` |
 | «Validation examples for Study Group 3 Earth-space propagation prediction methods», v8.3.0 (2024-02-12), `CG-3M3J-13-ValEx-Rev8.3.0.xlsx` | `5d2f4b6789de111de50b2be0cc91d9518c873d0e97299e4328abce55088af768` |
 
@@ -26,6 +27,9 @@
   entradas; Nwet sale de un mapa de P.453 no implementado. El texto pide 0,01 % < p, pero la hoja evalúa
   p = 0,01 % (16 de los 48 casos): el motor admite ese borde y lo documenta. Si se leyera el texto en
   sentido estricto, esos 16 serían «fuera de dominio».
+- **Nubes (P.840):** L(p) y los parámetros log-normales mL, sL, PL son columnas de la hoja; salen de los
+  mapas de §4, no implementados. Q⁻¹ se calcula por Newton sobre la Q de `comms.metrics` y se comprueba
+  sustituyendo.
 - **P.676:** p = 1013,25 hPa (presión del aire seco), T = 288,15 K y ρ = 7,5 g/m³. El motor convierte ρ en e
   con la ec. (4); el valor oficial de e (9,97288878634056 hPa) se compara aparte.
 
@@ -39,6 +43,7 @@
 | P.676-13 «SpAtt» (γo, γw, γ de 1 a 350 GHz) | 1050 | 1050 | 0 | 0 | 0 | 1E-12 relativo |
 | P.676-13 «SpAtt» (N''O, N''W a 12, 20, 60, 90, 130 GHz) | 10 | 10 | 0 | 0 | 0 | 1E-12 relativo |
 | P.618-14 «A_Scint» (A(p) del centelleo, §2.4.1; filas únicas) | 48 | 48 | 0 | 0 | 0 | 1E-12 relativo |
+| P.840-9 «A_Clouds» (ε', ε'', η, K_L, Ac con L(p), Ac log-normal; 32 filas × 6) | 192 | 192 | 0 | 0 | 0 | 1E-12 relativo; 0 exacto si el oficial es 0 |
 
 Discrepancia medida con el libro: ≤ 7,1E-15 (lluvia) y ≤ 1,3E-14 (gases). Los valores oficiales vienen en
 doble precisión; el motor calcula a 50 cifras.
@@ -61,6 +66,6 @@ Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espect
 - Mapas P.837/P.839/P.1511 (no implementados).
 - Atenuación por gases en trayecto oblicuo (P.676 §2.2, capas y refracción) y métodos del Anexo 2: no
   implementados; las hojas «A_Gas_*» del libro no se han usado.
-- Centelleo a θ < 5° (§2.4.2-2.4.3), Nwet desde t y H (P.453), nubes (P.840), atenuación total (P.618 §2.5), XPD, P(A>0) y escalado en frecuencia:
+- Centelleo a θ < 5° (§2.4.2-2.4.3), Nwet desde t y H (P.453), mapas de nubes (P.840 §4), atenuación total (P.618 §2.5), XPD, P(A>0) y escalado en frecuencia:
   no implementados.
 - El salto de Ls en θ = 5° (ec. 1 frente a ec. 2) es del propio método; el test lo fija (2,2 % en un caso).

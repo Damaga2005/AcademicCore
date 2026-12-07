@@ -7,10 +7,16 @@ Implementa, en ``Decimal`` a 50 cifras:
 - Rec. ITU-R P.618-14 §2.2.1.1: atenuación por lluvia en trayecto oblicuo
   excedida el p % de un año medio (pasos 2-10), hasta 55 GHz y para
   0,001 % ≤ p ≤ 5 %.
+- Rec. ITU-R P.618-14 §2.4.1: centelleo troposférico (θ ≥ 5°).
+- Rec. ITU-R P.840-9 §2-3: coeficiente de atenuación del agua líquida de
+  nube (doble Debye) y atenuación por nubes en trayecto oblicuo (§3.1/3.2
+  con L dado y §3.3 log-normal con mL, sL, PL dados).
 
 Lo que **no** hace (y se dice): no lee los mapas digitales de la UIT.
-La altura de lluvia hR (P.839), la intensidad R0.01 (P.837) y la altura de
-la estación hs (P.1511) son **datos de entrada**, como en un enunciado.
+La altura de lluvia hR (P.839), la intensidad R0.01 (P.837), la altura de
+la estación hs (P.1511), Nwet (P.453) y el contenido de agua de nube L o sus
+parámetros log-normales (P.840 §4) son **datos de entrada**, como en un
+enunciado.
 
 Comprobaciones (``checks``): son invariantes internos del método
 (LR = min de sus dos ramas, A0.01 = γ·LR·ν, Ap(0,01 %) = A0.01, k entre kH
@@ -24,6 +30,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.comms.metrics import q_function
 from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
 from academic_core.domain.circuits.math.trig import decimal_atan
 from academic_core.domain.circuits.orbital.transfers import Check, compare, require_verified
@@ -364,3 +371,140 @@ def scintillation_fade_depth(*, frequency_ghz: object, elevation_deg: object,
     )
     require_verified(checks, "centelleo troposférico")
     return Scintillation(sref, lpath, deff, x, g, sigma, a_p, p, a, "", checks)
+
+
+# --- P.840-9: nubes -----------------------------------------------------------
+
+_KL_A = (_D("0.1522"), _D("11.51"), _D("-10.4912"))
+_KL_F = (_D("-23.9589"), _D("219.2096"))
+_KL_S = (_D("3.2991E3"), _D("2.7595E6"))
+CLOUD_TEMPERATURE_K = _D("273.75")
+
+
+@dataclass(frozen=True)
+class CloudCoefficient:
+    """P.840-9 ecs. (2)-(10): permitividad del agua (doble Debye) y Kl."""
+
+    frequency_ghz: Decimal
+    temperature_k: Decimal
+    eps_real: Decimal
+    eps_imag: Decimal
+    eta: Decimal
+    k_l: Decimal       # (dB/km)/(g/m³)
+
+
+def cloud_liquid_coefficient(frequency_ghz: object, temperature_k: object) -> CloudCoefficient:
+    """Kl(f, T) = 0,819·f / (ε''·(1+η²)); válido de 1 a 200 GHz (Rayleigh)."""
+    f = _dec(frequency_ghz, "frecuencia")
+    t = _dec(temperature_k, "temperatura")
+    if f < 1 or f > 200:
+        raise _fail(ControlStatus.UNSUPPORTED, "P.840-9 solo cubre 1-200 GHz")
+    if t <= 0:
+        raise _fail(ControlStatus.INVALID, "temperatura no positiva")
+    ctx = make_context()
+    th = ctx.subtract(ctx.divide(300, t), 1)
+    e0 = ctx.add(_D("77.66"), ctx.multiply(_D("103.3"), th))
+    e1 = ctx.multiply(_D("0.0671"), e0)
+    e2 = _D("3.52")
+    fp = ctx.add(ctx.subtract(_D("20.20"), ctx.multiply(146, th)), ctx.multiply(316, ctx.multiply(th, th)))
+    fs = ctx.multiply(_D("39.8"), fp)
+    up = ctx.add(1, ctx.power(ctx.divide(f, fp), 2))
+    us = ctx.add(1, ctx.power(ctx.divide(f, fs), 2))
+    eim = ctx.add(ctx.divide(ctx.multiply(f, ctx.subtract(e0, e1)), ctx.multiply(fp, up)),
+                  ctx.divide(ctx.multiply(f, ctx.subtract(e1, e2)), ctx.multiply(fs, us)))
+    ere = ctx.add(ctx.add(ctx.divide(ctx.subtract(e0, e1), up), ctx.divide(ctx.subtract(e1, e2), us)), e2)
+    eta = ctx.divide(ctx.add(2, ere), eim)
+    kl = ctx.divide(ctx.multiply(_D("0.819"), f), ctx.multiply(eim, ctx.add(1, ctx.multiply(eta, eta))))
+    return CloudCoefficient(f, t, ere, eim, eta, kl)
+
+
+def cloud_mass_absorption(frequency_ghz: object) -> Decimal:
+    """K_L(f) = Kl(f, 273,75 K)·(A1·e^(−(f−f1)²/σ1) + A2·e^(−(f−f2)²/σ2) + A3), dB/(kg/m²)."""
+    co = cloud_liquid_coefficient(frequency_ghz, CLOUD_TEMPERATURE_K)
+    ctx = make_context()
+    f = co.frequency_ghz
+    s = _KL_A[2]
+    for a, f0, sg in ((_KL_A[0], _KL_F[0], _KL_S[0]), (_KL_A[1], _KL_F[1], _KL_S[1])):
+        d = ctx.subtract(f, f0)
+        s = ctx.add(s, ctx.multiply(a, ctx.exp(-ctx.divide(ctx.multiply(d, d), sg))))
+    return ctx.multiply(co.k_l, s)
+
+
+def _theta_cloud(elevation_deg: object) -> Decimal:
+    th = _dec(elevation_deg, "elevación")
+    if th < 5 or th > 90:
+        raise _fail(ControlStatus.UNSUPPORTED, "P.840-9 pide 5° ≤ θ ≤ 90°")
+    return th
+
+
+def cloud_attenuation(frequency_ghz: object, elevation_deg: object, liquid_water_kg_m2: object) -> Decimal:
+    """P.840-9 ecs. (11)/(13): Ac = K_L(f)·L/sin θ (L instantáneo o L(p))."""
+    th = _theta_cloud(elevation_deg)
+    lw = _dec(liquid_water_kg_m2, "contenido de agua líquida")
+    if lw < 0:
+        raise _fail(ControlStatus.INVALID, "contenido de agua líquida negativo")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(cloud_mass_absorption(frequency_ghz), lw), decimal_sin(_rad(th)))
+
+
+def inverse_q(prob: object) -> Decimal:
+    """Q⁻¹(y) para 0 < y < 1 por Newton sobre Q (``comms.metrics.q_function``).
+
+    Falla cerrado (MAX_ITERATIONS) si no converge; el resultado se comprueba
+    sustituyendo: |Q(x) − y| ≤ 1E-30·y.
+    """
+    y = _dec(prob, "probabilidad")
+    if y <= 0 or y >= 1:
+        raise _fail(ControlStatus.INVALID, "Q⁻¹ exige 0 < y < 1")
+    ctx = make_context()
+    root2pi = ctx.sqrt(ctx.multiply(2, decimal_pi()))
+    x = _D(0)
+    for _ in range(200):
+        phi = ctx.divide(ctx.exp(-ctx.divide(ctx.multiply(x, x), 2)), root2pi)
+        step = ctx.divide(ctx.subtract(q_function(x), y), phi)
+        cap = _D(2)
+        if step > cap:
+            step = cap
+        elif step < -cap:
+            step = -cap
+        x = ctx.add(x, step)
+        if ctx.abs(step) < _D("1E-40"):
+            break
+    else:
+        raise _fail(ControlStatus.MAX_ITERATIONS, "Q⁻¹: Newton no converge")
+    if ctx.abs(ctx.subtract(q_function(x), y)) > ctx.multiply(_D("1E-30"), y):
+        raise _fail(ControlStatus.INCONSISTENT, "Q⁻¹: la sustitución Q(x) = y no cuadra")
+    return x
+
+
+@dataclass(frozen=True)
+class LognormalCloud:
+    """P.840-9 §3.3."""
+
+    k_l_mass: Decimal
+    lognormal_term: Decimal     # e^(mL + sL·Q⁻¹(p/PL)), kg/m²
+    zenith_db: Decimal
+    attenuation_db: Decimal
+
+
+def cloud_attenuation_lognormal(frequency_ghz: object, elevation_deg: object, percentage: object,
+                                m_l: object, s_l: object, p_l: object) -> LognormalCloud:
+    """Ac(f, p) = K_L·e^(mL + sL·Q⁻¹(p/PL))/sin θ para p < PL; 0 si p ≥ PL (ec. 15).
+
+    p y PL en %, 0 < p ≤ 100, 0 < PL ≤ 100; sL ≥ 0.
+    """
+    th = _theta_cloud(elevation_deg)
+    p = _dec(percentage, "porcentaje")
+    ml = _dec(m_l, "mL")
+    sl = _dec(s_l, "sL")
+    pl = _dec(p_l, "PL")
+    if p <= 0 or p > 100 or pl <= 0 or pl > 100 or sl < 0:
+        raise _fail(ControlStatus.INVALID, "0 < p ≤ 100, 0 < PL ≤ 100 y sL ≥ 0")
+    kl = cloud_mass_absorption(frequency_ghz)
+    ctx = make_context()
+    if p >= pl:
+        z = _D(0)
+        return LognormalCloud(kl, z, z, z)
+    term = ctx.exp(ctx.add(ml, ctx.multiply(sl, inverse_q(ctx.divide(p, pl)))))
+    zen = ctx.multiply(kl, term)
+    return LognormalCloud(kl, term, zen, ctx.divide(zen, decimal_sin(_rad(th))))

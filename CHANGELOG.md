@@ -13,6 +13,10 @@
   (registradas). Mutaciones: 6/6 detectadas.
 - Centelleo troposférico (P.618-14 §2.4.1, θ ≥ 5°) en `propagation.py`: 48/48 casos de la hoja «A_Scint» a 1E-12.
   El texto pide 0,01 % < p y la hoja usa p = 0,01 % (16 casos): se admite el borde y se documenta.
+- Nubes (P.840-9 §2-3) en `propagation.py`: Kl por doble Debye, K_L, Ac con L(p) y versión log-normal (Q⁻¹ por
+  Newton sobre `comms.metrics.q_function`, comprobada sustituyendo): 32/32 filas de «A_Clouds» (192 valores) a 1E-12.
+  `tests/test_aero_propagacion_nubes.py` 46 passed; con lluvia, gases, centelleo, satcom, arquitectura y
+  `test_f8p4_comms.py`: 336 passed.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). CI de GitHub sin arrancar (facturación).

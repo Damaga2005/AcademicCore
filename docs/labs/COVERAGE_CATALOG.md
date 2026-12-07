@@ -1238,7 +1238,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - Doppler.
 
 ## A-03 Antenas y propagación
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Lluvia (P.838-3 y P.618-14 §2.2.1.1) y atenuación específica por gases (P.676-13 Anexo 1 §1) y centelleo (P.618-14 §2.4.1, θ ≥ 5°) implementados y validados contra el libro oficial de la UIT (`AEROSPACE_VALIDACION_OFICIAL_ITU.md`; 64 + 16 + 350 + 48 casos, Tabla 5 de P.838). Ganancia, apertura y espacio libre existen en `satcom` (F8-P5). Pendiente: patrón, polarización (XPD), trayecto oblicuo de gases, nubes, centelleo a θ < 5°, atenuación total y mapas UIT. Sin CI.
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Lluvia (P.838-3 y P.618-14 §2.2.1.1) y atenuación específica por gases (P.676-13 Anexo 1 §1) centelleo (P.618-14 §2.4.1, θ ≥ 5°) y nubes (P.840-9 §2-3) implementados y validados contra el libro oficial de la UIT (`AEROSPACE_VALIDACION_OFICIAL_ITU.md`; 64 + 16 + 350 + 48 + 32 casos, Tabla 5 de P.838). Ganancia, apertura y espacio libre existen en `satcom` (F8-P5). Pendiente: patrón, polarización (XPD), trayecto oblicuo de gases, centelleo a θ < 5°, atenuación total y mapas UIT. Sin CI.
 
 - ganancia;
 - apertura;
