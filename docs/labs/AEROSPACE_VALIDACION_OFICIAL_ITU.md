@@ -45,6 +45,8 @@
 | P.618-14 «A_Scint» (A(p) del centelleo, §2.4.1; filas únicas) | 48 | 48 | 0 | 0 | 0 | 1E-12 relativo |
 | P.840-9 «A_Clouds» (ε', ε'', η, K_L, Ac con L(p), Ac log-normal; 32 filas × 6) | 192 | 192 | 0 | 0 | 0 | 1E-12 relativo; 0 exacto si el oficial es 0 |
 | P.618-14 «Att_Tot», solo combinación ecs. (65)-(66) con AG, AC, AR, AS de la hoja como datos | 68 | 68 | 0 | 0 | 0 | 1E-12 relativo |
+| P.618-14 «XPD» (§4.1: XPDrain, Cice, XPD(p); filas únicas con θ ≤ 60°) | 56 | 56 | 0 | 0 | 0 | 1E-12 relativo; Cice 1E-12 dB absoluto |
+| P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
 
 Discrepancia medida con el libro: ≤ 7,1E-15 (lluvia) y ≤ 1,3E-14 (gases). Los valores oficiales vienen en
@@ -68,6 +70,8 @@ Alterar un coeficiente un 1 % (`_KH[0]`, `_AV[3]`, `_KV_MC`) o una línea espect
 - Mapas P.837/P.839/P.1511 (no implementados).
 - Atenuación por gases en trayecto oblicuo (P.676 §2.2, capas y refracción) y métodos del Anexo 2: no
   implementados; las hojas «A_Gas_*» del libro no se han usado.
+- XPD: escalado en frecuencia y polarización (§4.3), estadística conjunta (§4.2) y la frontera de los tramos
+  de Cf y V(f) en 9, 20, 36 y 40 GHz (el texto impreso no deja ver ≤/<; supuesto documentado en el módulo).
 - Centelleo a θ < 5° (§2.4.2-2.4.3), Nwet desde t y H (P.453), mapas de nubes (P.840 §4), cadena completa de la atenuación total (P.618 §2.5; la combinación sí), XPD, P(A>0) y escalado en frecuencia:
   no implementados.
 - El salto de Ls en θ = 5° (ec. 1 frente a ec. 2) es del propio método; el test lo fija (2,2 % en un caso).

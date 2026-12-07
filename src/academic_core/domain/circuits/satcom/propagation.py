@@ -531,3 +531,69 @@ def total_attenuation(*, percentage: object, gas_db: object, cloud_db: object,
     ctx = make_context()
     wet = ctx.add(ar, ac) if p <= 5 else ac
     return ctx.add(ag, ctx.sqrt(ctx.add(ctx.multiply(wet, wet), ctx.multiply(asc, asc))))
+
+
+# --- P.618-14 §4.1: XPD por hidrometeoros --------------------------------------
+
+_SIGMA_BY_P = {_D(1): _D(0), _D("0.1"): _D(5), _D("0.01"): _D(10), _D("0.001"): _D(15)}
+
+
+@dataclass(frozen=True)
+class RainXpd:
+    """P.618-14 §4.1, pasos 1-8."""
+
+    c_f: Decimal
+    v_f: Decimal
+    c_a: Decimal
+    c_tau: Decimal
+    c_theta: Decimal
+    c_sigma: Decimal
+    xpd_rain_db: Decimal
+    c_ice_db: Decimal
+    xpd_db: Decimal
+
+
+def rain_xpd(*, percentage: object, frequency_ghz: object, elevation_deg: object,
+             tilt_deg: object, rain_attenuation_db: object) -> RainXpd:
+    """XPD no excedida el p % a partir de Ap (CPA), ecs. (71)-(78).
+
+    Dominio: 6 ≤ f ≤ 55 GHz, θ ≤ 60°, Ap > 0 y p ∈ {1; 0,1; 0,01; 0,001} %,
+    los únicos para los que el texto da σ (fuera: UNSUPPORTED).
+    Supuesto de frontera (el texto impreso no deja ver los signos ≤/<):
+    cada tramo de Cf y V(f) incluye su extremo inferior; el último, también
+    el superior (55 GHz). En 9, 20, 36 y 40 GHz las ramas no coinciden.
+    """
+    p = _dec(percentage, "porcentaje")
+    f = _dec(frequency_ghz, "frecuencia")
+    th = _dec(elevation_deg, "elevación")
+    tau = _dec(tilt_deg, "inclinación de polarización")
+    ap = _dec(rain_attenuation_db, "Ap")
+    if f < 6 or f > 55:
+        raise _fail(ControlStatus.UNSUPPORTED, "§4.1 vale para 6-55 GHz (por debajo, escalado §4.3)")
+    if th < 0 or th > 60:
+        raise _fail(ControlStatus.UNSUPPORTED, "§4.1 vale para 0° ≤ θ ≤ 60°")
+    if tau < -90 or tau > 90:
+        raise _fail(ControlStatus.INVALID, "inclinación de polarización fuera de [-90°, 90°]")
+    if ap <= 0:
+        raise _fail(ControlStatus.INVALID, "Ap debe ser > 0 dB (log Ap)")
+    sigma = _SIGMA_BY_P.get(p.normalize())
+    if sigma is None:
+        raise _fail(ControlStatus.UNSUPPORTED, "σ solo está definido para p = 1; 0,1; 0,01; 0,001 %")
+    ctx = make_context()
+    lf = ctx.log10(f)
+    if f < 9:
+        cf = ctx.subtract(ctx.multiply(60, lf), _D("28.3"))
+        v = ctx.multiply(_D("30.8"), ctx.power(f, _D("-0.21")))
+    elif f < 36:
+        cf = ctx.add(ctx.multiply(26, lf), _D("4.1"))
+        v = (ctx.multiply(_D("12.8"), ctx.power(f, _D("0.19"))) if f < 20 else _D("22.6"))
+    else:
+        cf = ctx.subtract(ctx.multiply(_D("35.9"), lf), _D("11.3"))
+        v = _D("22.6") if f < 40 else ctx.multiply(_D("13.0"), ctx.power(f, _D("0.15")))
+    ca = ctx.multiply(v, ctx.log10(ap))
+    ctau = -ctx.multiply(10, ctx.log10(ctx.subtract(1, ctx.multiply(_D("0.484"), ctx.add(1, decimal_cos(_rad(ctx.multiply(4, tau))))))))
+    cth = -ctx.multiply(40, ctx.log10(decimal_cos(_rad(th))))
+    cs = ctx.multiply(_D("0.0053"), ctx.multiply(sigma, sigma))
+    xr = ctx.add(ctx.add(ctx.subtract(cf, ca), ctau), ctx.add(cth, cs))
+    cice = ctx.divide(ctx.multiply(xr, ctx.add(_D("0.3"), ctx.multiply(_D("0.1"), ctx.log10(p)))), 2)
+    return RainXpd(cf, v, ca, ctau, cth, cs, xr, cice, ctx.subtract(xr, cice))

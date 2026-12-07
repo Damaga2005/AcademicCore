@@ -20,9 +20,13 @@
 - Atenuación total (P.618-14 §2.5, ecs. 65-66), **solo la combinación** con los componentes de la hoja como datos:
   68/68 filas de «Att_Tot» a 1E-12; la cadena completa desde lat/lon queda no soportada.
   `tests/test_aero_propagacion_total.py` 74 passed.
+- XPD por lluvia (P.618-14 §4.1): 56/56 filas de la hoja «XPD» con θ ≤ 60°; las 8 filas con θ = 85,8° quedan
+  UNSUPPORTED (§4.1 pide θ ≤ 60°) y se cuentan aparte. `tests/test_aero_propagacion_xpd.py` 74 passed.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
-  tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). CI de GitHub sin arrancar (facturación).
+  tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
+  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 484 passed.
+  CI de GitHub sin arrancar (facturación).
 
 ## 2026-12-07 - Suite completa del repositorio (local, por fichero)
 
