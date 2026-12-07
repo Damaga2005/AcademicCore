@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: exámenes oficiales TU Delft AE2104 2010-2012, parte espacial (A-01)
+
+- Motor nuevo:
+  - `orbital/perturbations.py` (`ae-perturbations/1`): coeficientes de a_NS de J2 y de a_EW de J2,2,
+    equilibrios λ2,2 + k·90° y tercer cuerpo máximo. Segundo camino: derivada numérica del potencial y malla
+    vectorial.
+  - `orbital/mission.py` (`ae-mission/1`): secuencias de giro de plano y Hohmann, fase coorbital y salida
+    tangente con V∞.
+  - `orbit_design.repeat_sun_synchronous`.
+  - Envoltorios de enunciado en `problems.py`, propiedades en km/km/s/min/%/años y magnitud
+    `gravitational_constant`.
+- Validación (regla 11, `tests/test_aero_validacion_oficial_tudelft_examenes.py`): coinciden 50 cifras y 1
+  texto. Discrepan 6 (`xfail` estricto): 2011 P6d es redondeo de V a 40.284 (comprobado); 2012 P5h es un error
+  aritmético de la solución; las otras 3 no se reproducen. Hay 26 no soportados.
+- Defecto encontrado antes de publicar: el segundo camino del tercer cuerpo situaba mal un cuerpo interior.
+  Corregido, con test.
+- Tests de dominio con oráculos en coma flotante (`tests/test_aero_perturbaciones_mision.py`). Mutaciones 21/21.
+
 ## 2026-12-07 - AerospaceLab: cierre de huecos de A-03 y A-06 (θ, centelleo en §2.5, diversidad §8, codificación)
 
 - θ calculado por el motor: `look_angles.gso_look_angles` (`ae-look-angles/2`, GSO a 42 164,2 km, valor publicado y

@@ -163,3 +163,74 @@ def molniya_design(period_s: Decimal, perigee_altitude_m: Decimal, mu_m3_s2: Dec
     )
     return MolniyaDesign(a, ecc, rp, ra, inc, t, rates.raan_rate_deg_day, rates.perigee_rate_deg_day,
                          checks)
+
+
+# -- órbita de repetición de traza y sol-síncrona a la vez ------------------------------------
+
+@dataclass(frozen=True)
+class RepeatSunSynchronous:
+    revolutions: int          # j: revoluciones del satélite por ciclo
+    days: int                 # k: días (vueltas de la Tierra respecto al nodo) por ciclo
+    sidereal_day_s: Decimal
+    year_s: Decimal
+    period_s: Decimal
+    a_m: Decimal
+    e: Decimal
+    sun_synchronous: SunSynchronous
+    checks: tuple
+    hypotheses: tuple = ("solo J2 secular de primer orden",
+                         "repetición: j·(ΔL1 + ΔL2) = −k·2π con ΔL2 = 2π·T/T_ES (nodo sol-síncrono)",
+                         "día sidéreo y año dados por el enunciado")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks) and self.sun_synchronous.verified
+
+    @property
+    def inclination_deg(self) -> Decimal:
+        return self.sun_synchronous.inclination_deg
+
+    @property
+    def a_km(self) -> Decimal:
+        return make_context().divide(self.a_m, Decimal(1000))
+
+
+def repeat_sun_synchronous(revolutions: int, days: int, sidereal_day_s: Decimal, year_s: Decimal,
+                           mu_m3_s2: Decimal, body_radius_m: Decimal, j2: Decimal,
+                           e: Decimal = Decimal(0)) -> RepeatSunSynchronous:
+    """Órbita que repite la traza tras j revoluciones y k días y es sol-síncrona.
+
+    Por revolución, la Tierra gira bajo la órbita ΔL1 = −2π·T/T_E y el nodo avanza
+    ΔL2 = 2π·T/T_ES (sol-síncrona). La repetición j·(ΔL1 + ΔL2) = −k·2π da
+    T = k·T_E·T_ES / [j·(T_ES − T_E)]; a sale de T (Kepler) y la inclinación de la
+    condición sol-síncrona con ese a (``sun_synchronous_inclination``).
+
+    Segundo camino: la deriva por revolución se recalcula con las tasas J2 de
+    ``j2_rates`` (Ω̇·T, otra fórmula) y se comprueba j·(−2πT/T_E + Ω̇T) = −2πk.
+    """
+    for v, lab in ((revolutions, "j (revoluciones)"), (days, "k (días)")):
+        if isinstance(v, bool) or not isinstance(v, int) or v <= 0:
+            raise ControlError(ControlStatus.INVALID, f"{lab} debe ser un entero > 0")
+    te, tes = _pos(sidereal_day_s, "día sidéreo"), _pos(year_s, "año")
+    if tes <= te:
+        raise ControlError(ControlStatus.INVALID, "el año debe ser mayor que el día sidéreo")
+    mu, rb, jj = _pos(mu_m3_s2, "mu"), _pos(body_radius_m, "radio del cuerpo"), _pos(j2, "J2")
+    ctx = make_context()
+    t = ctx.divide(ctx.multiply(ctx.multiply(Decimal(days), te), tes),
+                   ctx.multiply(Decimal(revolutions), ctx.subtract(tes, te)))
+    two_pi = ctx.multiply(Decimal(2), decimal_pi())
+    a = _cbrt(ctx.divide(ctx.multiply(mu, ctx.multiply(t, t)), ctx.multiply(two_pi, two_pi)))
+    sso = sun_synchronous_inclination(a, e, mu, rb, jj, tes)
+    rates = j2_rates(a, sso.e, sso.inclination_rad, mu, rb, jj)
+    raan_rad_s = ctx.divide(ctx.multiply(rates.raan_rate_deg_day, decimal_pi()),
+                            ctx.multiply(Decimal(180), Decimal(86400)))
+    drift = ctx.multiply(Decimal(revolutions),
+                         ctx.add(ctx.minus(ctx.divide(ctx.multiply(two_pi, t), te)),
+                                 ctx.multiply(raan_rad_s, t)))
+    period = ctx.multiply(two_pi, decimal_sqrt(ctx.divide(ctx.power(a, 3), mu)))
+    checks = (
+        compare("T = 2π·sqrt(a³/μ)", period, t),
+        compare("j·(ΔL1 + Ω̇·T) = −2πk con Ω̇ de j2_rates", drift,
+                ctx.minus(ctx.multiply(two_pi, Decimal(days)))),
+    )
+    return RepeatSunSynchronous(revolutions, days, te, tes, t, a, sso.e, sso, checks)

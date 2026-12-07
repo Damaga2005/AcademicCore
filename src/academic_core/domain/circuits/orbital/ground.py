@@ -664,6 +664,11 @@ class EclipseFraction:
     def verified(self) -> bool:
         return _verified(self.checks)
 
+    @property
+    def percent(self) -> Decimal:
+        """Fracción en eclipse en % del periodo orbital."""
+        return make_context().multiply(self.fraction, Decimal(100))
+
 
 def eclipse_fraction(altitude_m: Decimal, beta_rad: Decimal, body_radius_m: Decimal,
                      mu_m3_s2: Decimal) -> EclipseFraction:

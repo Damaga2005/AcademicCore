@@ -393,6 +393,10 @@ class HohmannPhasing:
         return _days(self.arrival_s)
 
     @property
+    def arrival_julian_years(self) -> Decimal:
+        return _years(self.arrival_s)
+
+    @property
     def n1_deg_day(self) -> Decimal:
         return _ctx().multiply(rad_to_deg(self.n1_rad_s), DAY_S)
 

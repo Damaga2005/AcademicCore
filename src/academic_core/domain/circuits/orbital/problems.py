@@ -1222,3 +1222,131 @@ def ventanas_visibilidad(*, mu: str, r: list, v: list, jd_ut: str, latitude: str
                                 S.parse_positive(mu, "mu", label="mu"), **extra)
     require_verified(res.checks, "ventanas de visibilidad")
     return res
+
+
+# -- AE exámenes AE2104: perturbaciones, repetición sol-síncrona, estrategias, fase, salida ----
+
+from academic_core.domain.circuits.orbital import mission as MS  # noqa: E402
+from academic_core.domain.circuits.orbital import perturbations as PT  # noqa: E402
+
+
+def _int_count(value: object, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ControlError(ControlStatus.INVALID, f"{label} debe ser un entero >= 1")
+    return value
+
+
+def perturbacion_j2_norte_sur(*, mu: str, body_radius: str, j2: str, r: str | None = None,
+                              altitude: str | None = None,
+                              period: str | None = None) -> PT.J2NorthSouth:
+    """Coeficiente de a_NS (J2) = −3μJ2R²/r⁴; órbita por radio, altitud o periodo (uno solo)."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    rb = S.parse_positive(body_radius, "length", label="radio del cuerpo")
+    radius = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
+                           body_radius=body_radius, who="J2 norte-sur")
+    res = PT.j2_north_south(mu_v, rb, _number(j2, "J2"), radius)
+    require_verified(res.checks, "aceleración norte-sur de J2")
+    return res
+
+
+def perturbacion_j22_este_oeste(*, mu: str, body_radius: str, j22: str, lambda22: str,
+                                latitude: str, r: str | None = None, altitude: str | None = None,
+                                period: str | None = None) -> PT.J22EastWest:
+    """Coeficiente de a_EW (J2,2) = −6μJ2,2R²cos δ/r⁴ y longitudes de equilibrio.
+
+    La latitud la fija el enunciado (un geoestacionario está en δ = 0)."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    rb = S.parse_positive(body_radius, "length", label="radio del cuerpo")
+    radius = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
+                           body_radius=body_radius, who="J2,2 este-oeste")
+    res = PT.j22_east_west(mu_v, rb, _number(j22, "J2,2"), S.parse(lambda22, "angle", label="λ2,2"),
+                           radius, S.parse(latitude, "angle", label="latitud"))
+    require_verified(res.checks, "aceleración este-oeste de J2,2")
+    return res
+
+
+def perturbacion_tercer_cuerpo(*, body_orbit_radius: str, earth_orbit_radius: str,
+                               satellite_radius: str, mu_body: str | None = None,
+                               body_mass: str | None = None,
+                               gravitational_constant: str | None = None,
+                               au: str | None = None) -> PT.ThirdBodyPerturbation:
+    """Aceleración perturbadora máxima de un tercer cuerpo (μ dado, o masa y G: μ = G·M)."""
+    if mu_body is not None:
+        if body_mass is not None or gravitational_constant is not None:
+            raise ControlError(ControlStatus.INVALID, "da μ del cuerpo, o su masa y G (no ambos)")
+        mu_v = S.parse_positive(mu_body, "mu", label="mu del cuerpo")
+    else:
+        if body_mass is None or gravitational_constant is None:
+            raise ControlError(ControlStatus.INVALID, "da μ del cuerpo, o su masa y G")
+        mu_v = make_context().multiply(
+            S.parse_positive(gravitational_constant, "gravitational_constant", label="G"),
+            S.parse_positive(body_mass, "mass", label="masa del cuerpo"))
+    res = PT.third_body_max_perturbation(
+        mu_v, S.parse_positive(body_orbit_radius, "length", label="radio orbital del cuerpo", au=au),
+        S.parse_positive(earth_orbit_radius, "length", label="radio orbital de la Tierra", au=au),
+        S.parse_positive(satellite_radius, "length", label="radio del satélite", au=au))
+    require_verified(res.checks, "perturbación de tercer cuerpo")
+    return res
+
+
+def orbita_repeticion_sol_sincrona(*, mu: str, body_radius: str, j2: str, sidereal_day: str,
+                                   year: str, revolutions: int, days: int,
+                                   e: str = "0") -> OD.RepeatSunSynchronous:
+    """Órbita de repetición (j revoluciones, k días) y sol-síncrona: T, a, i."""
+    res = OD.repeat_sun_synchronous(
+        _int_count(revolutions, "j"), _int_count(days, "k"),
+        S.parse_positive(sidereal_day, "time", label="día sidéreo"),
+        S.parse_positive(year, "time", label="año"), S.parse_positive(mu, "mu", label="mu"),
+        S.parse_positive(body_radius, "length", label="radio del cuerpo"), _number(j2, "J2"),
+        _number(e, "e"))
+    if not res.verified:
+        require_verified(res.checks + res.sun_synchronous.checks, "órbita de repetición sol-síncrona")
+    return res
+
+
+def estrategias_cambio_de_plano(*, mu: str, inclination_1: str, inclination_2: str,
+                                body_radius: str | None = None,
+                                **orbits: str) -> MS.PlaneChangeStrategies:
+    """Subir de la órbita 1 a la 2 y girar el plano: giro en r1, en r2 o combinado.
+
+    Órbitas por ``r1``/``altitude_1``/``period_1`` y ``r2``/``altitude_2``/``period_2``.
+    """
+    _only(orbits, {"r1", "altitude_1", "period_1", "r2", "altitude_2", "period_2"})
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    r1 = _orbit_kw(mu_v, _sfx(orbits, "1"), "", "órbita 1", body_radius)
+    r2 = _orbit_kw(mu_v, _sfx(orbits, "2"), "", "órbita 2", body_radius)
+    d = make_context().subtract(S.parse(inclination_1, "angle", label="inclinación inicial"),
+                                S.parse(inclination_2, "angle", label="inclinación final"))
+    res = MS.plane_change_strategies(r1, r2, mu_v, d)
+    if not res.verified:
+        require_verified(res.checks + res.hohmann.checks + res.plane_at_r1.checks
+                         + res.plane_at_r2.checks + res.combined.checks, "estrategias de cambio de plano")
+    return res
+
+
+def fase_coorbital(*, mu: str, lead_angle: str, revolutions: int, body_radius: str | None = None,
+                   r: str | None = None, altitude: str | None = None,
+                   period: str | None = None) -> MS.CoorbitalPhasing:
+    """Encuentro coorbital: el objetivo va ``lead_angle`` por delante; N revoluciones de fase."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    radius = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
+                           body_radius=body_radius, who="fase coorbital")
+    rb = None if body_radius is None else S.parse_positive(body_radius, "length", label="radio del cuerpo")
+    res = MS.coorbital_phasing(radius, mu_v, S.parse(lead_angle, "angle", label="adelanto del objetivo"),
+                               _int_count(revolutions, "N"), rb)
+    if not res.verified:
+        require_verified(res.checks + res.orbit.checks, "fase coorbital")
+    return res
+
+
+def salida_tangente(*, mu_sun: str, distance_departure: str, distance_target: str,
+                    v_inf: str | None = None, au: str | None = None) -> MS.TangentialDeparture:
+    """Salida heliocéntrica tangente con V∞ dado (sin V∞: la de Hohmann al destino)."""
+    res = MS.tangential_departure(
+        S.parse_positive(mu_sun, "mu", label="mu del Sol"),
+        S.parse_positive(distance_departure, "length", label="distancia de salida", au=au),
+        S.parse_positive(distance_target, "length", label="distancia de destino", au=au),
+        None if v_inf is None else S.parse_positive(v_inf, "speed", label="V∞"),
+        None if au is None else S.parse_positive(au, "length", label="1 AU"))
+    require_verified(res.checks, "salida tangente")
+    return res

@@ -135,6 +135,18 @@ class CircularOrbit:
     def verified(self) -> bool:
         return _verified(self.checks)
 
+    @property
+    def r_km(self) -> Decimal:
+        return make_context().divide(self.r_m, Decimal(1000))
+
+    @property
+    def v_km_s(self) -> Decimal:
+        return make_context().divide(self.v_m_s, Decimal(1000))
+
+    @property
+    def period_min(self) -> Decimal:
+        return make_context().divide(self.period_s, Decimal(60))
+
 
 def circular_orbit(r_m: Decimal, mu_m3_s2: Decimal) -> CircularOrbit:
     """Velocidad, periodo y velocidad de escape de una órbita circular de radio r."""
@@ -180,6 +192,10 @@ class PlaneChange:
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
+
+    @property
+    def dv_km_s(self) -> Decimal:
+        return make_context().divide(self.dv_m_s, Decimal(1000))
 
 
 def plane_change(v_m_s: Decimal, delta_i_rad: Decimal) -> PlaneChange:

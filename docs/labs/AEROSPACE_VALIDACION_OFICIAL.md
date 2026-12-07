@@ -5,6 +5,10 @@
 > [`AEROSPACE_AE_TRANSFERS_MATRIX.md`](AEROSPACE_AE_TRANSFERS_MATRIX.md)). Ejecutado en local (Linux,
 > Python 3.13); **la CI de GitHub no se ha ejecutado**. Una coincidencia valida solo el apartado nombrado,
 > no la corrección general del motor (reglas 1-2).
+>
+> **2026-12-07.** Añadida al final la parte espacial de tres exámenes AE2104 (2010-2012): 51 apartados
+> coinciden, 6 discrepan (`xfail` estricto), 26 no soportados. Motor nuevo: perturbaciones, repetición
+> sol-síncrona, secuencias de cambio de plano, fase coorbital y salida tangente.
 
 ## Fuente
 
@@ -173,8 +177,11 @@ estricto falla y obliga a revisar este catálogo.
 ## Lo que no se demuestra
 
 - Corrección general del motor: solo estos 60 apartados.
-- Ninguna parte de la mecánica orbital de órbitas terrestres (Hohmann LEO → GEO, cambio de plano,
-  propagación, elementos ↔ vector de estado, J2, huella, visibilidad): **sin caso oficial** todavía.
+- Mecánica orbital de órbitas terrestres: desde el 2026-12-07 tienen caso oficial (exámenes AE2104, sección
+  final) la Hohmann LEO → LEO, el cambio de plano y sus secuencias, el radio GEO, los coeficientes de J2
+  (norte-sur) y J2,2 (este-oeste), la repetición sol-síncrona, el eclipse cilíndrico con β = 0 y la fase
+  coorbital. Siguen **sin caso oficial**: propagación, elementos ↔ vector de estado, tasas J2 seculares,
+  huella y visibilidad.
 - La traza paso a paso (E0), la interfaz y los ejercicios del laboratorio: no existen para este corte.
 
 ## Cómo reproducir
@@ -186,3 +193,137 @@ python -m pytest -p no:cacheprovider tests/test_aero_validacion_oficial_tudelft.
 Resultado observado el 2026-12-06: `66 passed, 4 xfailed` (60 casos en alcance, 4 parciales que
 coinciden, la comprobación de segundo camino y el recuento; 4 discrepancias parciales como `xfail`
 estricto).
+
+
+## Exámenes AE2104 2010-2012, parte espacial (2026-12-07)
+
+Fuente: TU Delft OCW, AE2104 *Flight and Orbital Mechanics* (R. Noomen). Enunciados y soluciones oficiales
+de octubre de 2010, enero de 2011 y noviembre de 2012 («Exam_AE2104_…pdf» y «Solutions_AE2104_…pdf»),
+descargados el 2026-12-07 y pasados a texto con `pdftotext`. Test:
+`tests/test_aero_validacion_oficial_tudelft_examenes.py`. Mismas reglas que el mazo anterior: el test solo
+transcribe el enunciado («valor unidad») y la cifra impresa, y la tolerancia es una unidad del último dígito
+impreso.
+
+Dos datos se transcriben por definición y no como número del enunciado: la distancia Tierra-Sol de 1 AU
+(2011 P4, «planeta X») y δ = 0 de un geoestacionario (2011 P3d, 2012 P4d).
+
+Motor nuevo (puntos de entrada en `orbital/problems.py`):
+
+- `perturbations.py` (`ae-perturbations/1`): coeficiente de a_NS de J2 (−3μJ2R²/r⁴), de a_EW de J2,2
+  (−6μJ2,2R²cos δ/r⁴), longitudes de equilibrio λ2,2 + k·90°, y aceleración perturbadora máxima de un tercer
+  cuerpo coplanario. Segundo camino: derivada numérica del potencial (P2 por la recurrencia de Bonnet), y una
+  malla vectorial de 36 × 36 configuraciones para el tercer cuerpo.
+- `orbit_design.repeat_sun_synchronous`: T = k·TE·TES/[j(TES − TE)], a e i. Segundo camino: deriva por
+  revolución con Ω̇ de `j2_rates`.
+- `mission.py` (`ae-mission/1`): secuencias de giro de plano y Hohmann, fase coorbital y salida
+  heliocéntrica tangente con V∞ (a, e, θ de llegada, E, M y tiempo de vuelo).
+- Propiedades de presentación en km, km/s, min, % y años (las calcula el motor), y la magnitud
+  `gravitational_constant` en `statement.py`.
+
+Defecto encontrado por los tests de dominio antes de publicar: el segundo camino del tercer cuerpo
+colocaba mal un cuerpo **interior** (fase π en vez de 0) y daba `verified = False`. Se corrigió y hay
+un test para ese caso.
+
+### Recuento
+
+| Categoría | Número |
+|---|---|
+| En alcance y coinciden (numéricos) | 50 |
+| En alcance y coinciden (texto: «lower») | 1 |
+| Discrepan (`xfail` estricto) | 6 |
+| No soportados (derivaciones, bocetos, cualitativos, sin cifra impresa) | 26 |
+| Excluidos (mecánica de vuelo de aviones, P1-P3 de 2010 y P1-P2 de 2011 y 2012) | 3 bloques |
+
+### Apartados que coinciden
+
+| Id | Oficial | Motor | Unidad | Tolerancia | Resultado |
+|---|---|---|---|---|---|
+| 2010-Q4c-aNS_J2 | -0.0235 | -0.02351747495 | m/s^2 (× sin δ cos δ) | 0.0001 | coincide |
+| 2010-Q5d-T | 6027.9 | 6027.900273 | s | 0.1 | coincide |
+| 2010-Q5d-a | 7158.74 | 7158.742130 | km | 0.01 | coincide |
+| 2010-Q5e-i | 98.53 | 98.52620980 | deg | 0.01 | coincide |
+| 2010-Q6c-Vc1 | 7.793 | 7.793152105 | km/s | 0.001 | coincide |
+| 2010-Q6c-Vc2 | 7.669 | 7.668558173 | km/s | 0.001 | coincide |
+| 2010-Q6d-dV1 | 0.063 | 0.06254391833 | km/s | 0.001 | coincide |
+| 2010-Q6d-dV2 | 0.062 | 0.06204192355 | km/s | 0.001 | coincide |
+| 2010-Q6d-dVtot | 0.125 | 0.1245858419 | km/s | 0.001 | coincide |
+| 2010-Q6e-dV_plano_185 | 3.480 | 3.479644223 | km/s | 0.001 | coincide |
+| 2010-Q6f-dV_plano_y_Hohmann | 3.604 | 3.604230065 | km/s | 0.001 | coincide |
+| 2010-Q6g-dV_Hohmann_y_plano | 3.549 | 3.548598845 | km/s | 0.001 | coincide |
+| 2010-Q7b-TH_s | 9.676E8 | 967589236.1 | s | 1E+5 | coincide |
+| 2010-Q7b-TH_yr | 30.66 | 30.66105268 | yr | 0.01 | coincide |
+| 2010-Q7c-t1_d | 58.02 | 58.02028458 | días desde 1-1-2010 | 0.01 | coincide |
+| 2010-Q7d-t2_d | 11256.9 | 11256.96978 | días desde 1-1-2010 | 0.1 | coincide |
+| 2010-Q7d-t2_yr | 30.820 | 30.81990356 | yr desde 1-1-2010 | 0.001 | coincide |
+| 2011-Q3a-aGEO | 42164.14 | 42164.14009 | km | 0.01 | coincide |
+| 2011-Q3d-aEW_J22 | -5.59E-8 | -5.59009987E-8 | m/s^2 (× sin 2(λ−λ22)) | 1E-10 | coincide |
+| 2011-Q3e-equilibrio_mod90 | -14.9 | -14.90000000 | deg | 0.1 | coincide |
+| 2011-Q3e-periodo_90 | 90 | 90 | deg | 1 | coincide |
+| 2011-Q4c-acc_max | 1.0516E-11 | 1.05157608E-11 | m/s^2 | 1E-15 | coincide |
+| 2011-Q6a-a | 3.1 | 3.100000000 | AU | 0.1 | coincide |
+| 2011-Q6a-e | 0.6774 | 0.6774193548 | - | 0.0001 | coincide |
+| 2011-Q6a-TH_s | 86E6 | 86126734.09 | s | 1E+6 | coincide |
+| 2011-Q6a-TH_d | 996.84 | 996.8372001 | días | 0.01 | coincide |
+| 2011-Q6a-TH_yr | 2.73 | 2.729191513 | yr | 0.01 | coincide |
+| 2011-Q6b-Vsat | 38.575 | 38.57508154 | km/s | 0.001 | coincide |
+| 2011-Q6b-VTierra | 29.784 | 29.78420606 | km/s | 0.001 | coincide |
+| 2011-Q6b-Vinf | 8.791 | 8.790875480 | km/s | 0.001 | coincide |
+| 2011-Q6c-Vhelio | 40.284 | 40.28420606 | km/s | 0.001 | coincide |
+| 2011-Q6d-e | 0.8293 | 0.8293531893 | - | 0.0001 | coincide |
+| 2011-Q6e-theta | 141.40 | 141.4049627 | deg | 0.01 | coincide |
+| 2011-Q6f-dt_s | 0.436E8 | 43670040.21 | s | 1E+5 | coincide |
+| 2011-Q6f-dt_yr | 1.38 | 1.383820069 | yr | 0.01 | coincide |
+| 2012-Q3c-eclipse_800 | 34.8 | 34.82870051 | % | 0.1 | coincide |
+| 2012-Q3c-eclipse_GEO | 4.8 | 4.833604493 | % | 0.1 | coincide |
+| 2012-Q4c-aGEO | 42164.140 | 42164.14009 | km | 0.001 | coincide |
+| 2012-Q4d-aEW_J22 | -5.59E-11 | -5.59009987E-11 | km/s^2 (× sin 2(λ−λ22)) | 1E-13 | coincide |
+| 2012-Q4e-lambda_1 | 75.1 | 75.10000000 | deg | 0.1 | coincide |
+| 2012-Q4e-lambda_2 | 165.1 | 165.1000000 | deg | 0.1 | coincide |
+| 2012-Q4e-lambda_3 | 255.1 | 255.1000000 | deg | 0.1 | coincide |
+| 2012-Q4e-lambda_4 | 345.1 | 345.1000000 | deg | 0.1 | coincide |
+| 2012-Q5b-T_s | 5553.6 | 5553.624273 | s | 0.1 | coincide |
+| 2012-Q5b-T_min | 92.56 | 92.56040456 | min | 0.01 | coincide |
+| 2012-Q5c-Vcirc | 7.669 | 7.668558173 | km/s | 0.001 | coincide |
+| 2012-Q5d-shift | 6 | 6.000000000 | deg/rev | 1 | coincide |
+| 2012-Q5e-Tt_s | 5461.1 | 5461.063869 | s | 0.1 | coincide |
+| 2012-Q5e-Tt_min | 91.02 | 91.01773115 | min | 0.01 | coincide |
+| 2012-Q5g-Vapo | 7.625 | 7.625232067 | km/s | 0.001 | coincide |
+| 2012-Q5a-sentido | lower | lower | texto | igualdad | coincide |
+
+### Discrepancias (`xfail` estricto contra la cifra impresa)
+
+| Id | Oficial | Motor | Unidad | Diagnóstico |
+|---|---|---|---|---|
+| 2010-Q7c-t1_s | 5013056.3 | 5012952.588 | s | motor 5012952.6 s (58.0203 d); la cifra oficial son 58.0214 d. Los días impresos (58.02) coinciden; la cifra en segundos no se reproduce (diagnóstico no demostrado: redondeos intermedios de la solución) |
+| 2011-Q6d-a_km | 8.7657E8 | 876664494.2 | km | motor 8.76664E8 km con V = 40.284206 km/s; con V redondeada a 40.284 km/s la vis-viva da 8.76568E8 km = 5.8594 AU, la cifra oficial: redondeo intermedio |
+| 2011-Q6d-a_AU | 5.859 | 5.860056779 | AU | motor 5.86006 AU; idem (V redondeada a 40.284 km/s) |
+| 2011-Q6f-dt_d | 504.86 | 505.4402802 | días | motor 505.44 d (4.36700E7 s); 504.86 d son 4.3620E7 s. La cifra en segundos (0.436E8) y en años (1.38) coinciden con su tolerancia; diagnóstico no demostrado: compatible con a y e redondeados |
+| 2012-Q5f-a | 6702.602 | 6702.613600 | km | motor 6702.614 km con T_t = 5461.064 s; 6702.602 km corresponde a T_t ≈ 5461.05 s, que la solución no imprime (ni con su 5461.1 s: daría 6702.643 km). No reproducido |
+| 2012-Q5h-dV | 0.088 | 0.08665221106 | km/s | motor 0.0867 km/s; la propia solución escribe 2(7.669 − 7.626), que son 0.086, no 0.088: error aritmético de la solución impresa |
+
+Solo la de 2011 P6d está explicada y comprobada (con V redondeada se reproduce la cifra). La de 2012 P5h es
+un error aritmético visible en la propia solución. Las otras tres no se reproducen y su causa no se ha
+demostrado.
+
+### No soportados
+
+Las derivaciones y expresiones simbólicas (2010 P4a-b, P5c, P7a; 2011 P3b-c; 2012 P4a-b), los bocetos
+(2010 P4d; 2011 P4a-b), las respuestas cualitativas o definiciones (2010 P5a-b, P6a-b, P7e; 2011 P5a-d;
+2012 P3a-b, P3d-e y el argumento de P5a), y 2011 P6f-E/M, porque la solución no imprime ni E ni M. Lista
+completa en `UNSUPPORTED` del test.
+
+### Lo que no se demuestra
+
+- Corrección general: solo estos 51 apartados.
+- La fase coorbital solo se ha validado bajando la órbita. Subirla (objetivo por detrás) solo tiene un
+  oráculo en coma flotante.
+- La salida tangente solo se ha validado hacia un planeta exterior. Las órbitas hiperbólicas respecto al
+  Sol y la salida hacia dentro fallan cerradas (UNSUPPORTED).
+- El tercer cuerpo supone órbitas circulares coplanarias. El máximo cerrado se contrasta con una malla de
+  10°, que no es una búsqueda continua.
+
+### Cómo reproducir
+
+```
+python -m pytest -p no:cacheprovider tests/test_aero_validacion_oficial_tudelft_examenes.py tests/test_aero_perturbaciones_mision.py -rxX
+```

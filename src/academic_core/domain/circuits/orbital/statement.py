@@ -19,7 +19,8 @@ Conjunto cerrado de unidades (nada se adivina):
 - fuerza: ``N``, ``kN``, ``MN``; presión: ``Pa``, ``N/m^2``, ``kPa``, ``MPa``, ``atm`` (101 325 Pa);
 - área: ``m^2``;
 - velocidad angular: ``rad/s``, ``deg/s``, ``deg/day``;
-- densidad: ``kg/m^3``, ``g/ml``, ``g/cm^3``.
+- densidad: ``kg/m^3``, ``g/ml``, ``g/cm^3``;
+- constante de gravitación: ``m^3/kg/s^2``, ``km^3/kg/s^2``.
 
 Una unidad fuera del conjunto, o de otra magnitud, es un error
 ``ControlError(INVALID)`` con el mensaje en castellano; nunca se
@@ -35,7 +36,8 @@ from academic_core.domain.circuits.control.errors import ControlError, ControlSt
 from academic_core.domain.circuits.math import decimal_pi, make_context
 
 KINDS = ("length", "mu", "speed", "angle", "time", "mass", "mass_flow", "force",
-         "pressure", "area", "angular_rate", "density", "temperature")
+         "pressure", "area", "angular_rate", "density", "temperature",
+         "gravitational_constant")
 
 _FACTORS = {
     "length": {"m": Decimal(1), "km": Decimal(1000), "mm": Decimal("0.001"), "cm": Decimal("0.01")},
@@ -51,6 +53,7 @@ _FACTORS = {
     "area": {"m^2": Decimal(1)},
     "temperature": {"K": Decimal(1)},
     "density": {"kg/m^3": Decimal(1), "g/ml": Decimal(1000), "g/cm^3": Decimal(1000)},
+    "gravitational_constant": {"m^3/kg/s^2": Decimal(1), "km^3/kg/s^2": Decimal(10) ** 9},
 }
 
 _QTY = re.compile(r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(\S+)\s*$")

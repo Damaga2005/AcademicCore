@@ -1212,6 +1212,8 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 > 2026-12-07 (sexto corte): atmósfera 1976 entre 86 y 1000 km validada con las tablas I y VIII de la norma (84/88 coinciden, 4 presiones `xfail` estricto; `AEROSPACE_VALIDACION_OFICIAL_US76.md`); sombra cónica; banco persistente de ejercicios (migración 036). Sin CI de GitHub.
 >
 > 2026-12-07 (séptimo corte): astrometría (`astrometry.py`): nutación IAU 1980, precesión IAU 1976, refracción. Caso publicado Meeus 22.a (fuente secundaria): 2 de 2 cifras coinciden. Precesión y refracción solo con oráculos independientes (p_A de Lieske, refracción media clásica), sin caso oficial. Ascenso con densidad > 86 km (`ae-ascent/3`); formulario de ejercicios propios en la interfaz. No integradas aún en ECI → ECEF ni en `look_angles`. Sin CI de GitHub.
+>
+> 2026-12-07 (octavo corte, exámenes AE2104 2010-2012): primer caso **oficial** para órbitas terrestres. Coinciden 51 apartados: Hohmann LEO, cambio de plano y sus secuencias, radio GEO, coeficientes de J2 norte-sur y J2,2 este-oeste con sus equilibrios, repetición sol-síncrona (T, a, i), tercer cuerpo, eclipse cilíndrico β = 0, fase coorbital, fechas Tierra → Neptuno y salida tangente con V∞. 6 discrepan (`xfail` estricto con diagnóstico; una es un error aritmético de la solución impresa) y 26 son no soportados no numéricos. Motor nuevo: `perturbations.py`, `mission.py`, `orbit_design.repeat_sun_synchronous`. Mutaciones 21/21. El estado de la familia **no cambia**: siguen sin caso oficial la propagación, elementos ↔ estado, tasas J2 seculares y visibilidad. Sin CI de GitHub.
 
 - Kepler;
 - elementos orbitales;

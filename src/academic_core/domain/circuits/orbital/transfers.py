@@ -166,6 +166,31 @@ class HohmannTransfer:
     def transfer_time_julian_years(self) -> Decimal:
         return make_context().divide(self.transfer_time_s, JULIAN_YEAR_S)
 
+    # Presentación en km y km/s (la calcula el motor; quien llama solo lee).
+    @property
+    def a_km(self) -> Decimal:
+        return make_context().divide(self.a_m, Decimal(1000))
+
+    @property
+    def dv1_km_s(self) -> Decimal:
+        return make_context().divide(self.dv1_m_s, Decimal(1000))
+
+    @property
+    def dv2_km_s(self) -> Decimal:
+        return make_context().divide(self.dv2_m_s, Decimal(1000))
+
+    @property
+    def dv_total_km_s(self) -> Decimal:
+        return make_context().divide(self.dv_total_m_s, Decimal(1000))
+
+    @property
+    def v_circ_1_km_s(self) -> Decimal:
+        return make_context().divide(self.v_circ_1_m_s, Decimal(1000))
+
+    @property
+    def v_circ_2_km_s(self) -> Decimal:
+        return make_context().divide(self.v_circ_2_m_s, Decimal(1000))
+
 
 def hohmann_transfer(r1_m: Decimal, r2_m: Decimal, mu_m3_s2: Decimal) -> HohmannTransfer:
     """Hohmann de ``r1`` a ``r2`` (radios desde el centro del cuerpo, m).
