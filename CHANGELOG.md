@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: eclipses oficiales TU Delft AE2104 (regla 11)
+
+- `fraccion_eclipse` acepta la órbita por altitud, radio `r` o periodo (uno solo), con β = 0 por defecto
+  (caso 2D). `statement` admite periodos «23h56m4s» y «1 h 2 min 3.5 s».
+- Solución oficial TU Delft AE2104 slides 10 (Eclipse), preguntas 1 (a–d) y 4 (a–c), pasada por el motor:
+  7/7 coinciden con la respuesta impresa (tol. media unidad de la última cifra). Q4d (diferencia de dos
+  eclipses) queda **parcial**, porque el test restaría salidas. Matriz TV-19.
+- Tests relacionados (9 ficheros aero, tierra, astrometría, E0/UI, maniobras, transferencias, banco y
+  validaciones oficiales): `566 passed, 29 xfailed`, 0 fallos. Mutación +0,4 % en la duración: detectada.
+- Siguen sin caso oficial: ventanas de visibilidad, cobertura y ascenso guiado. CI de GitHub: el run
+  lanzado no arrancó sus jobs por un bloqueo de facturación de la cuenta (no es un fallo de tests).
+
 ## 2026-12-07 - AerospaceLab: séptimo corte «lo que queda»
 
 - **Batería amplia al cierre** (23 ficheros: todos los `test_aero_*`, arquitectura, migraciones,

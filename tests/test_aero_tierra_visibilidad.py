@@ -639,3 +639,48 @@ def test_unverified_inner_steps_fail_closed(monkeypatch):
     with pytest.raises(ControlError) as e:
         G.look_angles(r, D("2461381.5"), site, apparent=True, delta_t_s=D(69))
     assert e.value.status is ControlStatus.INCONSISTENT
+
+
+# -- Regla 11: TU Delft AE2104 «Flight and Orbital Mechanics», slides 10 (Eclipse) -----------
+# Fuente: https://ocw.tudelft.nl/wp-content/uploads/AE2104-Orbital-Mechanics-Slides_10.pdf
+# Pregunta 1 (diapositiva 8) y pregunta 4 (diapositiva 22), «2-dimensional situation» (β = 0).
+# El test solo transcribe los datos del enunciado y la respuesta impresa; la tolerancia es
+# media unidad de la última cifra impresa en el solucionario.
+TUD_MU = "398600.4415 km^3/s^2"
+TUD_ECLIPSE = [
+    # (id, entrada, kwargs, atributo, factor de unidad, respuesta oficial, tolerancia)
+    ("Q1a", "orbita_circular", dict(altitude="800 km", body_radius="6378.137 km"),
+     "period_s", 1, 6052.4, 0.05),
+    ("Q1b", "fraccion_eclipse", dict(altitude="800 km", body_radius="6378.137 km"),
+     "duration_s", 60, 35.1, 0.05),
+    ("Q1c", "orbita_circular", dict(period="23h56m4s"), "r_m", 1000, 42164.14, 0.005),
+    ("Q1d", "fraccion_eclipse", dict(period="23h56m4s", body_radius="6378.137 km"),
+     "duration_s", 60, 69.4, 0.05),
+    ("Q4a", "orbita_circular", dict(r="7178.137 km"), "period_s", 1, 6052.4, 0.05),
+    ("Q4b", "fraccion_eclipse", dict(r="7178.137 km", body_radius="6356.753 km"),
+     "duration_s", 60, 34.93, 0.005),
+    ("Q4c", "fraccion_eclipse", dict(r="7178.137 km", body_radius="6378.137 km"),
+     "duration_s", 60, 35.13, 0.005),
+]
+
+
+@pytest.mark.parametrize("case", TUD_ECLIPSE, ids=[c[0] for c in TUD_ECLIPSE])
+def test_tudelft_ae2104_eclipse_official(case):
+    _id, entry, kwargs, attr, unit, official, tol = case
+    res = getattr(P, entry)(mu=TUD_MU, **kwargs)
+    engine = float(getattr(res, attr)) / unit
+    assert engine == pytest.approx(official, abs=tol), (_id, engine, official)
+    # Q4d («difference in eclipse length», 0.20 min) es una resta de dos salidas del motor:
+    # catalogada como parcial, no se cuenta como resuelta por el motor.
+
+
+def test_time_hms_and_eclipse_orbit_inputs():
+    from academic_core.domain.circuits.orbital import statement as S
+    assert S.parse("23h56m4s", "time") == D(86164)
+    assert S.parse("1 h 2 min 3.5 s", "time") == D("3723.5")
+    with pytest.raises(ControlError):
+        S.parse("1h60m0s", "time")
+    with pytest.raises(ControlError):  # dos formas de dar la órbita a la vez
+        P.fraccion_eclipse(mu=TUD_MU, r="7000 km", altitude="600 km", body_radius="6378 km")
+    with pytest.raises(ControlError):  # órbita dentro del cuerpo
+        P.fraccion_eclipse(mu=TUD_MU, r="6000 km", body_radius="6378 km")

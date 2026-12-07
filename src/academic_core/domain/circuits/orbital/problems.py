@@ -1149,11 +1149,19 @@ def cobertura(*, altitude: str, min_elevation: str, body_radius: str) -> GR.Cove
     return res
 
 
-def fraccion_eclipse(*, altitude: str, beta: str, body_radius: str, mu: str) -> GR.EclipseFraction:
-    res = GR.eclipse_fraction(S.parse_positive(altitude, "length", label="altitud"),
-                              S.parse(beta, "angle", label="β"),
-                              S.parse_positive(body_radius, "length", label="radio"),
-                              S.parse_positive(mu, "mu", label="mu"))
+def fraccion_eclipse(*, body_radius: str, mu: str, beta: str = "0 deg",
+                     altitude: str | None = None, r: str | None = None,
+                     period: str | None = None) -> GR.EclipseFraction:
+    """Eclipse cilíndrico de una órbita circular dada por altitud, radio o periodo (uno solo);
+    β = 0 por defecto (caso 2D, eclipse máximo)."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    rb = S.parse_positive(body_radius, "length", label="radio")
+    radius = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
+                           body_radius=body_radius, who="eclipse")
+    if radius <= rb:
+        raise ControlError(ControlStatus.INVALID, "eclipse: la órbita debe quedar fuera del cuerpo")
+    res = GR.eclipse_fraction(make_context().subtract(radius, rb),
+                              S.parse(beta, "angle", label="β"), rb, mu_v)
     require_verified(res.checks, "fracción de eclipse")
     return res
 
