@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: nubes P.840-9 desde los mapas oficiales (A-03)
+
+- Motor nuevo `satcom/cloud_maps.py` (`ae-cloud-maps/1`): L(p) anual y mensual (§4.2.1) y valores de mapa (§4.2.2).
+- `infrastructure/itu_maps.py`: los 14 ZIP de mapas de P.840-9 con huellas, `LazyGrids` (lectura bajo demanda),
+  `load_p840_annual`, `load_p840_monthly`, `load_p840_lognormal`.
+- Validación (regla 11, «P840_9_L»): anual 32/32 a 1E-12; mensual 128 valores a 1E-7 y **no** a 1E-12 (≤ 5,4E-8;
+  la hoja parece usar los mapas en float32). Mutaciones 4/4. `tests/test_aero_propagacion_nubes_mapas.py` 69 passed.
+
 ## 2026-12-07 - AerospaceLab: lluvia de P.618-14 desde lat/lon (A-03)
 
 - Motor nuevo `satcom/rain_location.py` (`ae-rain-location/1`): h_s (P.1511-3), h_R (P.839-4) y R0,01 (P.837-7

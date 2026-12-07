@@ -19,6 +19,7 @@ P.1510 va de −180° a 180°; el de P.839 de 0° a 360°). Latitud fuera del ra
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
@@ -176,20 +177,26 @@ def interpolate_exceedance(probability_grids: dict, probability_percent: object,
     el valor frente a log10 p (procedimiento común de P.840-9 §4.2.1, P.453-14 §2.2 y P.836-6
     pasos a, c, g sin el escalado en altura). ``probability_grids`` = {p (Decimal, %) → ItuGrid}.
     p fuera del rango de los mapas → UNSUPPORTED."""
-    if not isinstance(probability_grids, dict) or len(probability_grids) < 2 \
-            or not all(isinstance(k, Decimal) and isinstance(g, ItuGrid) for k, g in probability_grids.items()):
+    if not isinstance(probability_grids, Mapping) or len(probability_grids) < 2 \
+            or not all(isinstance(k, Decimal) for k in probability_grids):
         raise _fail(ControlStatus.INVALID, f"{label}: se espera {{p (Decimal) → ItuGrid}} con al menos dos mapas")
     p = _dec(probability_percent, "probabilidad")
     ps = sorted(probability_grids)
     if not (ps[0] <= p <= ps[-1]):
         raise _fail(ControlStatus.UNSUPPORTED, f"{label}: p fuera del rango de los mapas [{ps[0]}, {ps[-1]}] %")
+
+    def grid(k: Decimal) -> ItuGrid:   # el mapa se pide solo si se usa (pueden cargarse bajo demanda)
+        g = probability_grids[k]
+        if not isinstance(g, ItuGrid):
+            raise _fail(ControlStatus.INVALID, f"{label}: el mapa de p = {k} % no es un ItuGrid")
+        return g
+
     if p in probability_grids:
-        return probability_grids[p].interpolate(latitude_deg, longitude_deg)
+        return grid(p).interpolate(latitude_deg, longitude_deg)
     below = max(k for k in ps if k < p)
     above = min(k for k in ps if k > p)
-    return log_probability_interpolation(p, below, above,
-                                         probability_grids[below].interpolate(latitude_deg, longitude_deg),
-                                         probability_grids[above].interpolate(latitude_deg, longitude_deg))
+    return log_probability_interpolation(p, below, above, grid(below).interpolate(latitude_deg, longitude_deg),
+                                         grid(above).interpolate(latitude_deg, longitude_deg))
 
 
 def log_probability_interpolation(p: Decimal, p_below: Decimal, p_above: Decimal, v_below: Decimal,
