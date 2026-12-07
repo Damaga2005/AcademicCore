@@ -31,6 +31,9 @@
 - **Guiado programado de tangente lineal** en el ascenso (`LinearTangentGuidance`): desde una etapa
   superior, tan φ varía linealmente hasta el apagado. Se compara con scipy con la ley escrita aparte. No es
   guiado en lazo cerrado.
+  - `test_aero_ascenso_giro.py`: 16/16. Mutación del guiado: 2/2 detectados.
+  - Tierra, astrometría, E0/UI, maniobras, transferencias, estado/Lambert y arquitectura:
+    `310 passed, 1 xfailed`.
 - **Ángulos de observación desde el ángulo sidéreo local** y latitud «D deg M min» en `statement`.
   - Caso de curso Virginia Tech AOE 4134 (geosíncrono desde Blacksburg): Az 238,83° y El 26,48° coinciden.
   - Eclipse, cobertura, ventanas y ascenso: caso oficial buscado y no localizado.
