@@ -424,3 +424,16 @@ def test_checks_reported_and_passed():
     r = _base()
     assert len(r.checks) == 4 and all(c.passed for c in r.checks)
     assert all(c.passed for c in r.specific.checks)
+
+
+def test_elevacion_90_exacta_no_divide_por_cos_cero():
+    """Regresión: con θ = 90° la serie daba cos θ ≈ −4,7E-50, LG < 0 y √ de negativo (InvalidOperation)."""
+    from decimal import Decimal as _Dx
+    from academic_core.domain.circuits.satcom.propagation import slant_path_rain_attenuation as _f
+    a = _f(latitude_deg=_Dx("33.94"), station_height_km=_Dx(0), frequency_ghz=_Dx("29.6"), elevation_deg=90,
+           tilt_deg=45, percentage=_Dx("0.01"), rain_height_km=_Dx("3.5"), r001_mm_h=_Dx(30))
+    assert a.horizontal_length_km == 0 and a.zeta_deg == 90 and a.lr_km == _Dx("3.5")
+    near = _f(latitude_deg=_Dx("33.94"), station_height_km=_Dx(0), frequency_ghz=_Dx("29.6"),
+              elevation_deg=_Dx("89.99999999999"), tilt_deg=45, percentage=_Dx("0.01"),
+              rain_height_km=_Dx("3.5"), r001_mm_h=_Dx(30))
+    assert abs(near.attenuation_db - a.attenuation_db) < _Dx("1E-4")    # continuidad (√LG cerca de 90°)

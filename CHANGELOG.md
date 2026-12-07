@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: P.618-14 §8, lluvia en trayectos no GSO (A-03)
+
+- Motor nuevo `satcom/non_gso_rain.py` (`ae-non-gso-rain/1`): disponibilidad de un satélite no GSO a partir de la
+  distribución temporal de la elevación (pasos a-f de §8). Calcula el alcance esférico, el margen ajustado por
+  espacio libre y P(A > margen), invirtiendo §2.2.1.1 dentro del motor (bisección, UNSUPPORTED fuera de 0,001-5 %).
+- Validación (regla 11): hoja «A_Rain (non-GSO)», 512/512 valores. M, O y P a 1E-12. Q, R y S a 2E-4: la
+  diferencia se explica por el residuo de la inversión de la hoja (≤ 7,2E-4 dB), comprobado fila a fila.
+- Defecto corregido en `propagation.slant_path_rain_attenuation`: θ = 90° exacto daba `InvalidOperation`
+  (cos 90° ≈ −4,7E-50). Test de regresión.
+
 ## 2026-12-07 - AerospaceLab: P.2145-0, los doce meses (A-03)
 
 - `itu_maps`: registrados enero, marzo, abril, junio, julio, septiembre, octubre y diciembre (Parts 02-13, 704

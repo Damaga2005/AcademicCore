@@ -238,7 +238,8 @@ def slant_path_rain_attenuation(*, latitude_deg: object, station_height_km: obje
         raise _fail(ControlStatus.INVALID, "R0.01 negativa o radio efectivo no positivo")
     ctx = make_context()
     s = decimal_sin(_rad(th))
-    cth = decimal_cos(_rad(th))
+    # θ = 90°: cos θ = 0 exacto (la serie da ±1E-50 y √(LG·γ/f) fallaría con LG < 0)
+    cth = _D(0) if th == 90 else decimal_cos(_rad(th))
     dh = ctx.subtract(hr, hs)
     if dh <= 0:
         return _zero(_D(0), _D(0), p, "hR − hs ≤ 0: atenuación nula (paso 2)")
@@ -256,10 +257,11 @@ def slant_path_rain_attenuation(*, latitude_deg: object, station_height_km: obje
     r = ctx.divide(one, ctx.subtract(
         ctx.add(one, ctx.multiply(_D("0.78"), ctx.sqrt(ctx.divide(ctx.multiply(lg, g), f)))),
         ctx.multiply(_D("0.38"), ctx.subtract(one, ctx.exp(ctx.multiply(-2, lg))))))
-    zeta = _deg(decimal_atan(ctx.divide(dh, ctx.multiply(lg, r))))
-    lr_a = ctx.divide(ctx.multiply(lg, r), cth)
+    # LG = 0 (θ = 90°): ζ = atan(+∞) = 90° = θ → rama hR−hs / sin θ, sin dividir por cos θ = 0
+    zeta = _D(90) if lg == 0 else _deg(decimal_atan(ctx.divide(dh, ctx.multiply(lg, r))))
+    lr = ctx.divide(ctx.multiply(lg, r), cth) if zeta > th else ctx.divide(dh, s)
     lr_b = ctx.divide(dh, s)
-    lr = lr_a if zeta > th else lr_b
+    lr_min = lr_b if cth == 0 else min(ctx.divide(ctx.multiply(lg, r), cth), lr_b)
     aphi = ctx.abs(phi)
     chi = ctx.subtract(36, aphi) if aphi < 36 else _D(0)
     e = ctx.exp(ctx.minus(ctx.divide(th, ctx.add(one, chi))))
@@ -286,7 +288,7 @@ def slant_path_rain_attenuation(*, latitude_deg: object, station_height_km: obje
 
     ap = _ap(p)
     checks = (
-        compare("LR = min(LG·r/cos θ, (hR−hs)/sin θ)", lr, min(lr_a, lr_b), INV_TOL),
+        compare("LR = min(LG·r/cos θ, (hR−hs)/sin θ)", lr, lr_min, INV_TOL),
         compare("A0.01 = γR·LR·ν0.01", a001, ctx.multiply(ctx.multiply(g, lr), nu), INV_TOL),
         compare("ec. (8) en p = 0,01 % devuelve A0.01", _ap(_D("0.01")), a001, INV_TOL),
         Check("LE > 0 y A0.01 > 0", le > 0 and a001 > 0, _D(0), _D(0)),
