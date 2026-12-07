@@ -154,7 +154,7 @@ cota inferior y otra superior de x² + y²; curvas de nivel parabólicas (I₂ =
 | Verificadores externos (`C.registrar_verificador`) | ningún laboratorio registra uno en producción: DigitalLab no expone hoy un motor de tablas de verdad o CRC reutilizable, y conectarlo es trabajo de otro laboratorio (fuera de alcance, AGENTS.md). Solo los tests registran verificadores de prueba |
 | `esperados.py` | `pulido` sin referencia (es el propio certificador): `certifica_valores` sigue siendo `False` y se dice |
 | UPC 15-01-2018 P3 | parcial: el enunciado no está en el repositorio |
-| ML-24…ML-37 | sin ejercicios oficiales trazables (gap de regla 11 declarado en `MATHLAB_VALIDACION_OFICIAL.md` §3) |
+| ML-24…ML-37 | parcialmente cubierto (2026-12-07): `MATHLAB_VALIDACION_OFICIAL.md` §5 tiene 20 casos de MIT/Dartmouth, con 13 resueltos y 7 no soportados (∫dx/√(a²+x²) con a simbólico; Exp(λ) y N(0,1) en convolución; uniforme continua en LGN; SVD completa; Chebyshev sin ley; despejar n). Siguen sin ejercicio oficial `cotas`, `verifica_demostracion`, ML-30, guía/escape/Puiseux, rango paramétrico irracional, colas exponenciales, ML-36 y ML-37 |
 
 ## 7. Límites
 

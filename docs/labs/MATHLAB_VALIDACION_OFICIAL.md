@@ -134,6 +134,7 @@ del repositorio.
   ficheros»; el recuento actual es 286 en 11 (§1). `COVERAGE_CATALOG.md:468` dice «49 pruebas»
   para `test_mathlab_examenes_upc_probabilitat_processos.py`, que define 15 y no tiene
   `parametrize`. Ambas cifras se corrigen en esta revisión.
+- **Actualización del 2026-12-07:** `sup_inf`, `grandes_numeros`, `grupos`, autovectores irracionales, SVD y convolución de densidades tienen ya ejercicios oficiales (MIT, Dartmouth) en la §5. `sustitucion_euler` solo tiene el caso a = 1; el general, con a simbólico, no está soportado. Las tres viñetas siguientes se conservan como registro histórico: lo que sigue abierto está en la lista de la §5.
 - **Operaciones nuevas sin ejercicio oficial (2026-11-19):** `cotas` y `sup_inf` (ML-24) no tienen problemas con solución oficial trazable en el repositorio. Se registran como **gap de regla 11 declarado**, no como evidencia: sus 16 tests propios validan lemmas y casos nombrados contra oráculos locales, no contra fuentes oficiales.
 - **Operaciones nuevas sin ejercicio oficial (ML-25, 2026-11-19):** `sustitucion_euler` y `grandes_numeros` tampoco tienen problemas con solución oficial trazable. Se registran como **gap de regla 11 declarado**: los 19 tests propios validan casos nombrados contra oráculos locales (derivación de la primitiva, enumeración binomial independiente y cota de Chebyshev), no contra fuentes oficiales. `grandes_numeros` usa la simulación solo como tercer camino, con semilla y potencia estadística declaradas; no prueba la ley fuerte. Las ampliaciones ML-26/ML-27 añaden las tres formas de Euler sobre torres y cinco leyes iid con cinco cotas; los 57 tests propios siguen siendo evidencia local con oráculos propios, no solución oficial. Poisson se entrega con sello `solo_numerico` y aviso explícito. ML-28/29 añaden los tests de grupos finitos (21) y del verificador de certificados (22), con oráculos propios (fuerza bruta, `pow`, verificación interna); sigue sin haber soluciones oficiales trazables. Las demostraciones citadas no se cuentan como verificadas: el camino heredado `teorema`+`demostracion` se degradó a `solo_numerico`, igual que `verifica_demostracion`. ML-30 añade los oráculos de los tres rechazos corregidos (√2/4 oficial, ida y vuelta de coordenadas, identidad `ln(exp(g))=g`); no hay soluciones oficiales para las reglas nuevas del verificador.
 - **Resto de capacidades nuevas (ML-31…ML-35): sin ejercicio oficial trazable.** Autovectores irracionales, rango paramétrico, guía evanescente, resultado de escape, Puiseux en puntos finitos, convolución de distribuciones, colas exponenciales y las 15 reglas del verificador usan oráculos locales (identidades exactas, fuerzas brutas, valores a mano). Se registran como **gap de regla 11 declarado**, no como evidencia. Dos hallazgos concretos de la búsqueda: (a) los dos ejercicios oficiales de rango paramétrico (`a²−2 → ±√2` y `a²+1 → ±j` en `tests/test_mathlab_algebra_certificacion_upc.py`) son **no soportados** por `rango_parametrico`, que falla cerrado en raíces irracionales/complejas — se cuentan como hueco, no se omiten, aunque desde el 2026-11-20 figuran en la §2 como casos resueltos por la operación distinta `EV.discusion_parametro`; (b) los únicos ejercicios oficiales de guía de ondas viven en PhysicsLab (`tests/test_physics_examenes_finales_eafo.py`) y usan otro motor y otro tipo de respuesta, así que se **excluyen con motivo**, no se presentan como evidencia de MathLab. Los U/V de la SVD tampoco tienen respuesta oficial impresa: solo σ y rango entraron en la §2.
@@ -153,3 +154,89 @@ esos 18 casos**; el parcial valida solo la parte que hace el motor (AGENTS.md, r
 11). Las capacidades nuevas (regiones de revolución, curvas de nivel, parámetros) se validan
 en esos casos y en las regresiones nombradas contra SymPy/SciPy, no para toda región o
 polinomio.
+
+## 5. Fuentes universitarias externas para ML-24…37 (2026-12-07)
+
+Búsqueda pedida el 2026-12-07: ejercicios con solución oficial de universidades de primer
+nivel para las capacidades ML-24…37, que hasta entonces solo tenían oráculos locales. Los
+PDF se descargaron para leer el enunciado y la respuesta y **no** se guardan en el
+repositorio. Cada caso lo ejecuta `tests/test_mathlab_validacion_oficial_internacional.py`
+por `C.calcular`; el test transcribe los datos del enunciado y la respuesta oficial y no hace
+ninguna parte de la solución. Lo que necesitó el motor se añadió al motor:
+
+- `sup_inf` admite la imagen `{f(x) : x ∈ I}` de una función racional con |·| sobre un
+  intervalo abierto, cerrado o no acotado. Los candidatos son f' = 0, los puntos angulosos,
+  los extremos y los límites laterales. Si hay un polo dentro, una raíz irracional o una
+  función no racional, la operación falla cerrada. Una malla de 4000 puntos contrasta el
+  resultado.
+- `grandes_numeros` devuelve `cota_inferior_dentro` = máx(0, 1 − cota de Chebyshev) y
+  `probabilidad_dentro` = 1 − cola exacta, para que P(.2 < A₁₀₀ < .4) salga del motor y no
+  de una resta en el test.
+
+Tolerancias declaradas:
+- σ y λ irracionales: valor de las dos formas a 1e-12 absoluto (misma cantidad con distinta
+  sintaxis, p. ej. `5*sqrt(5)` y √125).
+- Probabilidades impresas «a seis decimales»: ±5e-7.
+- Autovectores: salvo escala.
+- Pares (uᵢ, vᵢ) de la SVD: salvo un signo simultáneo, que la propia solución de 18.06SC
+  declara arbitrario.
+- Primitivas: diferencia constante en 5 puntos a 1e-12.
+- Supremos, ínfimos y cotas racionales: texto o `Fraction` exactos.
+
+| Caso (fuente / ejercicio) | Oficial | Motor | Estado |
+|---|---|---|:---:|
+| MIT 18.100B Analysis I, Fall 2010, PS2 P3(a) — {\|x\|/(1+\|x\|) : x∈ℝ} | sup 1, inf 0 | `sup = 1 (no se alcanza); inf = 0 (se alcanza)` | **resuelto, coincide** |
+| MIT 18.100B, PS2 P3(b) — {x/(1+x) : x > −1} | sup 1, inf −∞ | `sup = 1; inf = -oo` | **resuelto, coincide** |
+| MIT 18.100B, PS2 P3(c) — {x + 1/x : 1/2 < x < 2} | inf 2, sup 5/2 | `sup = 5/2; inf = 2` | **resuelto, coincide** |
+| Grinstead & Snell (Dartmouth), *Introduction to Probability*, Ej. 8.3, n = 100 | Chebyshev ≤ .21; P(.2<A<.4) ≥ .79; real ≈ .962549 | `21/100`; `79/100`; 0.9625486… (exacto) | **resuelto, coincide** |
+| Grinstead & Snell, Ej. 8.3, n = 1000 | ≤ .021; ≥ .979; real ≈ 1 | `21/1000`; `979/1000`; 1 − 1.2e-10 | **resuelto, coincide** |
+| Grinstead & Snell, Ej. 7.3 — suma de dos U[0,1] | f_Z = z en [0,1], 2 − z en (1,2] | `z en [0, 1]; -z + 2 en [1, 2]` | **resuelto, coincide** |
+| MIT 18.06SC Linear Algebra, Fall 2011, sesión Fibonacci (Ses. 2.9) — A = [[1,1],[1,0]] | λ = (1±√5)/2, x = (λ, 1) | `1/2 ± 1/2·√5`; P = [(λ, 1) \| (λ, 1)] | **resuelto, coincide** |
+| MIT 18.06SC, Lecture 29 summary (Ses. 3.5) — A = [[4,4],[−3,3]] | Σ = diag(4√2, 3√2); U = [[1,0],[0,−1]]; V = (1/√2)[[1,1],[1,−1]] | `diag(4*sqrt(2), 3*sqrt(2))`; (u₂, v₂) con el signo opuesto | **resuelto, coincide** (convenio de signo) |
+| MIT 18.06SC, Lecture 29 summary — A = [[4,3],[8,6]], σ₁, u₁, v₁ | σ₁ = √125; u₁ = (1,2)/√5; v₁ = (.8,.6) | `diag(5*sqrt(5))`; mismos u₁, v₁; rango 1 | **resuelto, coincide** |
+| MIT 18.703 Modern Algebra, Spring 2013 (J. McKernan), Lecture 4, Ex. 4.18 | \|U₅₀₀₀\| = 2000 | 2000 | **resuelto, coincide** |
+| MIT 18.703, Lecture 4 — U₆ | {1, 5}, cíclico de orden 2 | `[1, 5]`, cíclico, orden 2 | **resuelto, coincide** |
+| MIT 18.703, Lecture 4 — U₈ | 3, 5, 7 de orden 2; no cíclico | órdenes 2, 2, 2; `es_ciclico: False` | **resuelto, coincide** |
+| MIT 18.01SC Single Variable Calculus, Fall 2010, «Hyperbolic Sine», solución de d) — ∫dx/√(1+x²) | sinh⁻¹x + c | ln\|√(1+x²) + x\| (diferencia constante con asinh) | **resuelto, coincide** (es el resultado con a = 1 impreso en la solución, no el ejercicio general) |
+| MIT 18.01SC, «Hyperbolic Sine» d) — ∫dx/√(a²+x²) con a simbólico | sinh⁻¹(x/a) + c | `UNSUPPORTED` (radicando con símbolo) | **no soportado** |
+| Grinstead & Snell, Ej. 7.4 — suma de dos Exp(λ), λ simbólico | λ² z e^(−λz) | `UNSUPPORTED` (no lineal en λ) | **no soportado** |
+| Grinstead & Snell, Ej. 7.5 — suma de dos N(0,1) | e^(−z²/4)/√(4π) | `UNSUPPORTED` (sin extremos finitos) | **no soportado** |
+| Grinstead & Snell, Ej. 8.5 — n = 100 uniformes continuas, ε = .1 | probabilidad > ≈ .92 | `UNSUPPORTED` (ley uniforme continua) | **no soportado** |
+| MIT 18.06SC, Lecture 29 summary — [[4,3],[8,6]], columnas u₂, v₂ de la SVD completa | u₂ = (2,−1)/√5, v₂ = (.6,−.8) | el motor da la SVD reducida | **no soportado** |
+| MIT 6.041 Spring 2006, PS8 3(a) — Chebyshev con media 7 y varianza 9, sin ley | P(\|X−7\| ≥ 3) ≤ 1 | `grandes_numeros` exige una ley con nombre | **no soportado** |
+| MIT 6.041 Spring 2006, PS8 5(b) — n con 1.5/√n < 0.01 | n > 22500 | no hay operación que despeje n | **no soportado** |
+
+En 6.041 PS8 solo se descargó la solución. El enunciado se lee de la propia solución
+(«mean 7 and variance 9»), así que esas dos filas citan la solución.
+
+**Recuento de la §5 (2026-12-07):** 20 casos en alcance: 13 resueltos por el motor y coinciden, 0 discrepancias, 0 parciales, 7 no soportados; 0 excluidos.
+
+Comando: `PYTHONPATH=src python -m pytest tests/test_mathlab_validacion_oficial_internacional.py -q -p no:cacheprovider`
+→ **17 passed** (local, 2026-12-07; CI no ejecutado). Los 7 no soportados se comprueban
+fallando cerrados (con `UnsupportedError`/`ValidationError` o, en la SVD completa, con
+«el motor no devuelve u₂, v₂»). No están ocultos ni suavizados.
+
+Fuentes:
+[18.100B PS2 sol.](https://ocw.mit.edu/courses/18-100b-analysis-i-fall-2010/ebad7d7b82ee61ea72fbab92a3e5937f_MIT18_100BF10_pset2sol.pdf) ·
+[Grinstead & Snell, versión 4-7-2006](https://math.dartmouth.edu/~m20s16/prob.pdf) ·
+[18.06SC Ses. 2.9](https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/d05795355f5cbe35356a4a1b39658336_MIT18_06SCF11_Ses2.9sum.pdf) ·
+[18.06SC Ses. 3.5 (SVD)](https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/d273f75ee2552a5c3c35ccab37e5edce_MIT18_06SCF11_Ses3.5sum.pdf) ·
+[18.703 Lecture 4](https://ocw.mit.edu/courses/18-703-modern-algebra-spring-2013/50c134275caf32dbf4430ab097185157_MIT18_703S13_pra_l_4.pdf) ·
+[18.01SC ex101sol](https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/f5a44e75403692c5cfbf7882a79d77d3_MIT18_01SCF10_ex101sol.pdf) ·
+[6.041 PS8 sol.](https://ocw.mit.edu/courses/6-041-probabilistic-systems-analysis-and-applied-probability-spring-2006/87f0733dfcbd36cd72bb074b7506a85c_ps08_sol.pdf).
+
+**Sigue sin ejercicio oficial (gap de regla 11 declarado):**
+- `cotas`.
+- `verifica_demostracion` y sus 15 reglas (ML-29/33/34). Las soluciones de 18.100B PS1 y
+  PS2 P2 son demostraciones en prosa; pasarlas a certificado sería trabajo del test, y no se
+  ha hecho.
+- Las correcciones de ML-30.
+- Guía evanescente, resultado de escape y Puiseux (ML-31).
+- `rango_parametrico` con raíces irracionales y colas exponenciales en señales (ML-32).
+- `D.convolucion_distribuciones` (la convolución validada es `VC.convolucion`).
+- RealRoot de grado ≥ 5, Lagrange/d'Alembert y Puiseux fraccionario (ML-36).
+- `ln` de sumas dominantes y `sqrt(S²)` (ML-37).
+
+**Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
+`convolucion` o `sustitucion_euler` sean correctas en general. Los 13 casos validan solo esos
+13 ejercicios (AGENTS.md, reglas 1-2 y 11).

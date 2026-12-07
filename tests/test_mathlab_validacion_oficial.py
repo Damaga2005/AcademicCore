@@ -181,3 +181,14 @@ def test_momentos_convolucion_contra_oficial() -> None:
         "densidad": [["1", "-1/2", "1/2"]], "calculo": "convolucion",
         "densidad2": [["1", "-1/2", "1/2"]]}))
     assert r.ok and r.exacto["E[Z]"] == "0" and r.exacto["Var(Z)"] == "1/6"
+
+
+def test_catalogo_seccion_5_fuentes_externas() -> None:
+    """El recuento de la §5 coincide con el fichero que la ejecuta."""
+    texto = CATALOGO.read_text(encoding="utf-8")
+    assert ("20 casos en alcance: 13 resueltos por el motor y coinciden, 0 discrepancias, "
+            "0 parciales, 7 no soportados") in texto
+    assert "tests/test_mathlab_validacion_oficial_internacional.py" in texto
+    fuente = (ROOT / "tests/test_mathlab_validacion_oficial_internacional.py").read_text(
+        encoding="utf-8")
+    assert fuente.count("def test_") == 13

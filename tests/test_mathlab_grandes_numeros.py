@@ -283,3 +283,19 @@ def test_poisson_parcial_y_declarado():
     assert not x["cota_markov"]["disponible"]         # E|X| no sale de una pmf simbólica
     assert not x["cota_cantelli"]["disponible"]
     assert F(x["cota"]) == F(1, 5)                    # Chebyshev sí es exacta
+
+
+def test_suceso_complementario_dentro_2026_12_07() -> None:
+    """``cota_inferior_dentro`` = máx(0, 1 − cota) y ``probabilidad_dentro`` = 1 − cola,
+    ambas exactas. Con n pequeño la cota de Chebyshev supera 1 y la cota inferior es 0
+    (nunca negativa). Oráculo: la enumeración binomial escrita aquí."""
+    from fractions import Fraction
+    from math import comb
+
+    from academic_core.domain.circuits.mathlab import contract as C
+    r = C.calcular(C.Peticion("grandes_numeros",
+                              {"ley": "bernoulli", "p": "1/2", "n": 4, "eps": "1/10"})).exacto
+    assert Fraction(r["cota"]) > 1
+    assert r["cota_inferior_dentro"] == "0"
+    # |k/4 − 1/2| < 1/10 ⇔ k = 2
+    assert Fraction(r["probabilidad_dentro"]) == Fraction(comb(4, 2), 16)

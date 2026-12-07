@@ -467,6 +467,10 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
         "cotas_numericas": numericas,
         "probabilidad_exacta": None if cola is None else str(cola),
         "probabilidad_exacta_disponible": cola is not None,
+        # Suceso complementario |S/n − μ| < ε: Chebyshev da P ≥ 1 − cota (nunca < 0)
+        # y la enumeración exacta da 1 − cola. Ambos en Fraction, sin redondeo.
+        "cota_inferior_dentro": str(max(Fraction(0), 1 - Fraction(cota))),
+        "probabilidad_dentro": None if cola is None else str(1 - Fraction(cola)),
         "cola_inferior": None if inf is None else str(inf),
         "cola_superior": None if sup is None else str(sup),
         "probabilidad_simulada": f"{sim.valor:.9f}",
