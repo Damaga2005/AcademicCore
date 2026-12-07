@@ -309,7 +309,8 @@ def oracle_guided(stages, payload, cd, area, pitch, kick, omega, from_stage, phi
             ux, uy = wx / vrel, wy / vrel
         d = 0.5 * rho76(r - RE) * vrel * vrel * cd * area / m
         g = MU / r ** 2
-        return [vx, vy, thrust / m * ux - d * wx / vrel - g * x / r, thrust / m * uy - d * wy / vrel - g * y / r]
+        qx, qy = (wx / vrel, wy / vrel) if vrel else (0.0, 0.0)  # en el despegue v_rel = 0
+        return [vx, vy, thrust / m * ux - d * qx - g * x / r, thrust / m * uy - d * qy - g * y / r]
 
     opts = dict(method="DOP853", rtol=1e-12, atol=1e-9, max_step=0.25)
     s = [RE, 0.0, 0.0, w * RE]
