@@ -363,17 +363,16 @@ def test_j2_secular_against_float_element_propagation():
         x = r * (math.cos(om) * math.cos(u) - math.sin(om) * math.sin(u) * ci)
         y = r * (math.sin(om) * math.cos(u) + math.cos(om) * math.sin(u) * ci)
         z = r * math.sin(u) * math.sin(inc)
-        st = G.propagate_j2_secular(sv.r_vec, sv.v_vec, D(repr(t)), MU, A_WGS, J2_EARTH)
+        st = G.propagate_j2_secular(sv.r_vec, sv.v_vec, D(repr(t)), MU, A_WGS, J2_EARTH, initial="mean")
         assert st.verified
         got = [float(c) for c in st.r_vec]
         assert math.dist(got, (x, y, z)) < 0.05, (t, math.dist(got, (x, y, z)))
 
 
 def test_j2_secular_node_drift_against_numerical_full_j2():
-    """scipy DOP853 con la aceleración J2 completa: la deriva del nodo a 1 día coincide al 0,1 %.
-    La posición NO: el estado osculador se toma como medio y el periodo corto de a desplaza la
-    posición a lo largo de la traza (~900 km/día medidos aquí); el giro del plano sí es mejor que
-    el de dos cuerpos. Limitación documentada (TV-15)."""
+    """scipy DOP853 con la aceleración J2 completa: la deriva del nodo a 1 día coincide al 0,1 % y el
+    plano queda mucho más cerca que con dos cuerpos. Tomando el estado osculador como medio, la
+    posición deriva ~840 km/día; quitando el periodo corto de a (por defecto) queda en decenas de km."""
     from scipy.integrate import solve_ivp
 
     from academic_core.domain.circuits.orbital import state_vector as SV
@@ -408,8 +407,42 @@ def test_j2_secular_node_drift_against_numerical_full_j2():
     n_num = h_hat(y[:3], y[3:])
     ang = lambda u, v: math.acos(max(-1.0, min(1.0, sum(a * b for a, b in zip(u, v)))))  # noqa: E731
     assert ang(n_eng, n_num) < 0.2 * ang(h_hat(r0, v0), n_num)
-    # Límite medido, no oculto: la posición diverge cientos de km en un día.
-    assert 100e3 < math.dist(pts[0], y[:3]) < 2000e3
+    # Con initial="mean" la deriva a lo largo de la traza es de cientos de km (comportamiento antiguo).
+    as_mean = G.propagate_j2_secular(sv.r_vec, sv.v_vec, D(86400), MU, A_WGS, J2_EARTH, initial="mean")
+    assert math.dist([float(c) for c in as_mean.r_vec], y[:3]) > 100e3
+
+
+ORBITS_J2 = [  # (e, i en grados, ν, Ω)
+    (0.01, 51.6, 0.5, 0.3), (0.001, 98.0, 2.0, 0.3), (0.1, 30.0, 1.0, 0.3), (0.05, 63.4, 3.0, 1.0),
+]
+
+
+@pytest.mark.parametrize("orbit", ORBITS_J2)
+def test_j2_secular_position_against_numerical_full_j2(orbit):
+    """Quitar el periodo corto de a deja el error frente al J2 completo (scipy) por debajo de 25 km
+    a 6 h y a 1 día (lo que queda es el periodo corto, de amplitud ~J2·a ≈ 7 km, y su efecto en e, i)."""
+    from scipy.integrate import solve_ivp
+
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    e, inc, nu, raan = orbit
+    sv = SV.state_from_elements(MU, D(repr(e)), D(repr(math.radians(inc))), D(repr(raan)), D("1.0"), D(repr(nu)),
+                                a_m=D("6978137"))
+    r0, v0 = [float(x) for x in sv.r_vec], [float(x) for x in sv.v_vec]
+    mu, re, j2 = float(MU), float(A_WGS), float(J2_EARTH)
+
+    def f(_t, y):
+        x, yy, z = y[:3]
+        r = math.sqrt(x * x + yy * yy + z * z)
+        kk = 1.5 * j2 * mu * re ** 2 / r ** 5
+        zz = 5 * z * z / r ** 2
+        return [*y[3:], -mu * x / r ** 3 + kk * x * (zz - 1), -mu * yy / r ** 3 + kk * yy * (zz - 1),
+                -mu * z / r ** 3 + kk * z * (zz - 3)]
+
+    sol = solve_ivp(f, (0, 86400), r0 + v0, method="DOP853", rtol=1e-12, atol=1e-6, dense_output=True)
+    for t in (21600, 86400):
+        st = G.propagate_j2_secular(sv.r_vec, sv.v_vec, D(t), MU, A_WGS, J2_EARTH)
+        assert st.verified
+        assert math.dist([float(c) for c in st.r_vec], sol.sol(t)[:3]) < 25e3
 
 
 def test_visibility_windows_with_j2_against_analytic_circular_orbit():
@@ -421,7 +454,7 @@ def test_visibility_windows_with_j2_against_analytic_circular_orbit():
     site = G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS)
     mask = 10.0
     vis = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(43200), D(60), rad(mask), MU,
-                               body_radius_m=A_WGS, j2=J2_EARTH)
+                               body_radius_m=A_WGS, j2=J2_EARTH, j2_initial="mean")
     assert vis.verified
     mu, re, j2 = float(MU), float(A_WGS), float(J2_EARTH)
     n = math.sqrt(mu / a ** 3)
@@ -453,7 +486,7 @@ def test_visibility_windows_with_j2_against_analytic_circular_orbit():
     # J2 = 0 reproduce exactamente los dos cuerpos.
     two = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(7200), D(60), rad(mask), MU)
     zero = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(7200), D(60), rad(mask), MU,
-                                body_radius_m=A_WGS, j2=D(0))
+                                body_radius_m=A_WGS, j2=D(0), j2_initial="mean")
     assert [(p.rise_s, p.set_s) for p in two.passes] == [(p.rise_s, p.set_s) for p in zero.passes]
 
 
@@ -526,3 +559,54 @@ def test_look_angles_time_source_and_deg_min_parsing():
     assert S.parse("-37 deg 30 min", "angle") == S.parse("-37.5 deg", "angle")
     with pytest.raises(ControlError):
         S.parse("37 deg 60 min", "angle")
+
+
+def test_visibility_windows_with_j2_against_numerical_full_j2():
+    """Cruces de la máscara de 10° en 12 h: J2 secular (osculador → medio) frente a scipy con J2
+    completo y la misma geometría de estación escrita aquí. Medido: < 10 s por cruce; dos cuerpos
+    se desvía más."""
+    from scipy.integrate import solve_ivp
+
+    from academic_core.domain.circuits.orbital import state_vector as SV
+    jd0 = OS.julian_date(2026, 12, 7, 0)
+    sv = SV.state_from_elements(MU, D("0.001"), D(repr(math.radians(60))), D("0.3"), D("1.0"), D("0.5"),
+                                a_m=D("7000000"))
+    site = G.site_position(rad(45), rad(20), D(0), A_WGS, F_WGS)
+    vis = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(43200), D(60), rad(10), MU,
+                               body_radius_m=A_WGS, j2=J2_EARTH)
+    two = G.visibility_windows(sv.r_vec, sv.v_vec, jd0, site, D(43200), D(60), rad(10), MU)
+    mu, re, j2 = float(MU), float(A_WGS), float(J2_EARTH)
+
+    def f(_t, y):
+        x, yy, z = y[:3]
+        r = math.sqrt(x * x + yy * yy + z * z)
+        kk = 1.5 * j2 * mu * re ** 2 / r ** 5
+        zz = 5 * z * z / r ** 2
+        return [*y[3:], -mu * x / r ** 3 + kk * x * (zz - 1), -mu * yy / r ** 3 + kk * yy * (zz - 1),
+                -mu * z / r ** 3 + kk * z * (zz - 3)]
+
+    sol = solve_ivp(f, (0, 43200), [float(x) for x in sv.r_vec] + [float(x) for x in sv.v_vec],
+                    method="DOP853", rtol=1e-12, atol=1e-6, dense_output=True)
+    th0 = math.radians(float(OS.gmst_deg(jd0)))
+    w_e = math.radians(360.98564736629) / 86400
+    lat_g = 45.0
+
+    def elev(t):
+        x, y, z = sol.sol(t)[:3]
+        th = th0 + w_e * t
+        r_e = [math.cos(th) * x + math.sin(th) * y, -math.sin(th) * x + math.cos(th) * y, z]
+        return enu_oracle(r_e, math.radians(lat_g), math.radians(20), 0.0)[2] - 10.0
+
+    events, prev, t = [], elev(0.0), 0.0
+    while t < 43200:
+        cur = elev(t + 1.0)
+        if (prev >= 0) != (cur >= 0):
+            events.append(t + prev / (prev - cur))
+        prev, t = cur, t + 1.0
+    eng = [float(x) for p in vis.passes for x in (p.rise_s, p.set_s) if x is not None]
+    eng2 = [float(x) for p in two.passes for x in (p.rise_s, p.set_s) if x is not None]
+    assert len(eng) == len(events) > 0
+    err = max(abs(a - b) for a, b in zip(eng, events))
+    assert err < 10.0, err
+    if len(eng2) == len(events):
+        assert max(abs(a - b) for a, b in zip(eng2, events)) > err

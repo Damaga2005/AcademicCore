@@ -27,7 +27,9 @@
   - oráculo float con elementos;
   - órbita circular analítica con J2;
   - scipy con J2 completo: la deriva del nodo coincide al 0,1 %.
-  - Límite medido: la posición diverge unos 900 km/día porque el estado osculador se toma como medio.
+  - Corrección posterior: se quita el periodo corto de a (osculador → medio) para el movimiento medio.
+    Frente a scipy, el error de posición baja de 110–1250 km/día a menos de 25 km, y los cruces de la
+    máscara quedan a menos de 10 s en 12 h. Tierra completa: `38 passed, 1 xfailed`.
 - **Guiado programado de tangente lineal** en el ascenso (`LinearTangentGuidance`): desde una etapa
   superior, tan φ varía linealmente hasta el apagado. Se compara con scipy con la ley escrita aparte. No es
   guiado en lazo cerrado.

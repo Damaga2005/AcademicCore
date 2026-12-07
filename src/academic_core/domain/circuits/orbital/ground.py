@@ -380,8 +380,10 @@ class J2SecularState:
     perigee_drift_rad: Decimal
     mean_anomaly_drift_rad: Decimal
     checks: tuple
-    hypotheses: tuple = ("J2 secular de primer orden sobre dos cuerpos", "el estado inicial se toma como medio "
-                         "(sin quitar los términos de periodo corto, de amplitud ~J2·a)",
+    mean_semi_major_axis_m: Decimal = Decimal(0)
+    hypotheses: tuple = ("J2 secular de primer orden sobre dos cuerpos",
+                         "estado inicial osculador: se quita el periodo corto de a (primer orden en J2) "
+                         "para el movimiento medio; e, i y la forma de la elipse siguen siendo osculadores",
                          "sin arrastre, otros armónicos ni terceros cuerpos")
 
     @property
@@ -400,13 +402,18 @@ def _rot_axis(v: tuple, k: tuple, ang: Decimal) -> tuple:
 
 
 def propagate_j2_secular(r0_eci: tuple, v0_eci: tuple, dt_s: Decimal, mu_m3_s2: Decimal,
-                         body_radius_m: Decimal, j2: Decimal) -> J2SecularState:
+                         body_radius_m: Decimal, j2: Decimal, *, initial: str = "osculating") -> J2SecularState:
     """Dos cuerpos + derivas seculares de J2: Ω̇ = −3/2·n·J2·(R/p)²·cos i,
     ω̇ = 3/4·n·J2·(R/p)²·(5cos² i − 1), Ṁ − n = 3/4·n·J2·(R/p)²·√(1 − e²)·(3cos² i − 1).
 
     La deriva de M se aplica como desplazamiento de tiempo del problema de dos cuerpos; la de ω
     como giro en el plano inicial (alrededor de ĥ₀) y la de Ω como giro alrededor de ẑ. Así no hay
     singularidad en e = 0 ni en i = 0 (sin nodo, Ω̇ y ω̇ se suman en el mismo giro alrededor de ẑ).
+
+    ``initial="osculating"`` (por defecto): el semieje medio ā = a − Δa_sp, con
+    Δa_sp = (J2·R²/a)·[(1 − 3/2·sin² i)·((a/r)³ − (1 − e²)^(−3/2)) + 3/2·sin² i·(a/r)³·cos 2u],
+    fija el movimiento medio n̄ (la fase a lo largo de la traza). ``initial="mean"`` toma el estado
+    tal cual como medio.
     """
     ctx = make_context()
     r0, v0 = _vec(r0_eci, "r0"), _vec(v0_eci, "v0")
@@ -426,8 +433,31 @@ def propagate_j2_secular(r0_eci: tuple, v0_eci: tuple, dt_s: Decimal, mu_m3_s2: 
     e2 = ctx.subtract(Decimal(1), ctx.divide(p, a))
     e2 = e2 if e2 > 0 else Decimal(0)
     ci = k_hat[2]
-    n = decimal_sqrt(ctx.divide(mu, ctx.power(a, 3)))
-    kk = ctx.multiply(ctx.multiply(n, j), ctx.power(ctx.divide(rb, p), 2))
+    if initial not in ("osculating", "mean"):
+        raise ControlError(ControlStatus.INVALID, "initial: 'osculating' o 'mean'")
+    n_osc = decimal_sqrt(ctx.divide(mu, ctx.power(a, 3)))
+    a_mean = a
+    if initial == "osculating" and j != 0:
+        s2 = ctx.subtract(Decimal(1), ctx.multiply(ci, ci))
+        z_hat = (Decimal(0), Decimal(0), Decimal(1))
+        node = cross(z_hat, k_hat)
+        nn = norm(node)
+        if nn > Decimal("1E-20"):
+            node = tuple(ctx.divide(x, nn) for x in node)
+            u = decimal_atan2(dot(cross(node, r0), k_hat), dot(node, r0))
+        else:
+            u = Decimal(0)  # ecuatorial: s2 = 0 y el término en cos 2u se anula
+        ar3 = ctx.power(ctx.divide(a, rn), 3)
+        one_e2 = ctx.subtract(Decimal(1), e2)
+        inv = ctx.divide(Decimal(1), ctx.multiply(one_e2, decimal_sqrt(one_e2)))
+        da = ctx.multiply(ctx.divide(ctx.multiply(j, ctx.multiply(rb, rb)), a), ctx.add(
+            ctx.multiply(ctx.subtract(Decimal(1), ctx.multiply(Decimal("1.5"), s2)), ctx.subtract(ar3, inv)),
+            ctx.multiply(ctx.multiply(Decimal("1.5"), s2), ctx.multiply(ar3, decimal_cos(ctx.multiply(Decimal(2), u))))))
+        a_mean = ctx.subtract(a, da)
+    n = decimal_sqrt(ctx.divide(mu, ctx.power(a_mean, 3)))
+    # Tasas Ω̇, ω̇ y Ṁ_J2 con n y p osculadores: frente al J2 completo integrado (test con scipy) dan la
+    # deriva del nodo al 0,03 %; con ā y p̄ empeora a ~0,3 %. ā solo fija la fase media (n̄).
+    kk = ctx.multiply(ctx.multiply(n_osc, j), ctx.power(ctx.divide(rb, p), 2))
     c2 = ctx.multiply(ci, ci)
     raan_rate = ctx.multiply(Decimal("-1.5"), ctx.multiply(kk, ci))
     argp_rate = ctx.multiply(Decimal("0.75"), ctx.multiply(kk, ctx.subtract(ctx.multiply(Decimal(5), c2), Decimal(1))))
@@ -435,7 +465,9 @@ def propagate_j2_secular(r0_eci: tuple, v0_eci: tuple, dt_s: Decimal, mu_m3_s2: 
                           ctx.multiply(decimal_sqrt(ctx.subtract(Decimal(1), e2)),
                                        ctx.subtract(ctx.multiply(Decimal(3), c2), Decimal(1))))
     d_raan, d_argp, d_m = (ctx.multiply(x, t) for x in (raan_rate, argp_rate, m_rate))
-    st = propagate_state(r0, v0, ctx.add(t, ctx.divide(d_m, n)), mu)
+    # Fase: M avanza a n̄ + Ṁ_J2; la elipse de dos cuerpos avanza a n_osc → desplazamiento de tiempo.
+    shift = ctx.divide(ctx.add(ctx.multiply(ctx.subtract(n, n_osc), t), d_m), n_osc)
+    st = propagate_state(r0, v0, ctx.add(t, shift), mu)
     r = _rot_axis(st.r_vec, k_hat, d_argp)
     r = _rot_axis(r, (Decimal(0), Decimal(0), Decimal(1)), d_raan)
     # Segundo camino: el giro conserva |r| y la inclinación del plano (ĥ girado alrededor de ẑ).
@@ -445,12 +477,13 @@ def propagate_j2_secular(r0_eci: tuple, v0_eci: tuple, dt_s: Decimal, mu_m3_s2: 
         compare_abs("cos i conservado", ctx.subtract(h_new[2], ci), Decimal(0), Decimal("1E-30")),
         compare_abs("r ⟂ ĥ(t)", dot(r, h_new), Decimal(0), ctx.multiply(Decimal("1E-25"), norm(r))),
     )
-    return J2SecularState(r, d_raan, d_argp, d_m, checks)
+    return J2SecularState(r, d_raan, d_argp, d_m, checks, a_mean)
 
 
 def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site, duration_s: Decimal,
                        step_s: Decimal, min_elevation_rad: Decimal, mu_m3_s2: Decimal, *,
-                       body_radius_m: Decimal | None = None, j2: Decimal | None = None) -> Visibility:
+                       body_radius_m: Decimal | None = None, j2: Decimal | None = None,
+                       j2_initial: str = "osculating") -> Visibility:
     """Pasos sobre la estación; con ``body_radius_m`` y ``j2`` propaga con J2 secular."""
     ctx = make_context()
     r0, v0 = _vec(r0_eci, "r0"), _vec(v0_eci, "v0")
@@ -464,7 +497,7 @@ def visibility_windows(r0_eci: tuple, v0_eci: tuple, jd0_ut: Decimal, site: Site
     def position(t):
         if j2 is None:
             return propagate_state(r0, v0, t, mu).r_vec
-        st = propagate_j2_secular(r0, v0, t, mu, body_radius_m, j2)
+        st = propagate_j2_secular(r0, v0, t, mu, body_radius_m, j2, initial=j2_initial)
         if not st.verified:
             raise ControlError(ControlStatus.UNVERIFIED, "propagación J2 secular sin verificar")
         return st.r_vec
