@@ -1,10 +1,10 @@
 """AE-A03 atenuación total: P.618-14 §2.5 (ecs. 65-66) contra la hoja «Att_Tot» de la UIT.
 
-Alcance honesto: solo la **combinación**. Los componentes AG, AC, AR y AS
-son columnas de resultados de la hoja (calculados por la UIT desde mapas y
-perfiles que el motor no implementa); aquí entran como datos, igual que en
-un enunciado que los diera. La cadena completa desde lat/lon no está
-soportada y no se cuenta como resuelta.
+Alcance: solo la **combinación**. Los componentes AG, AC, AR y AS son
+columnas de resultados de la hoja; aquí entran como datos, igual que en un
+enunciado que los diera. La cadena completa desde lat/lon (el motor calcula
+AG, AC, AR y AS con los mapas) está en
+``test_aero_propagacion_total_desde_lat_lon.py``.
 
 Fuente: «Validation examples for Study Group 3», v8.3.0 (2024-02-12), hoja
 «P.618-14 Att_Tot», bloques de las filas 26-75 y 88 en adelante.

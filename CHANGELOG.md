@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: P.2145-0 y atenuación total P.618-14 desde lat/lon (A-03)
+
+- Motor nuevo `satcom/climatic_maps.py` (`ae-climatic-maps/1`): Ps, Ts, ρws, Vs (media, σ, excedido el p %) y
+  Weibull de Vs con escalado en altura por nodo (§2.1, §2.2).
+- Motor nuevo `satcom/total_location.py` (`ae-total-location/1`): AT(p) con AG (P.2145 + P.676 Anexo 2 §2.2),
+  AC (P.840), AR (cadena de lluvia), AS (P.453), ecs. (65)-(68); hs de P.1511 o local.
+- `satcom/rain_location.py` → `ae-rain-location/2`: h_s opcional como dato local.
+- `infrastructure/itu_maps.py`: conjuntos P.2145 (anual, Weibull y febrero, mayo, agosto, noviembre; 460 ficheros
+  con huella), `load_p2145_annual`, `load_p2145_monthly`, `load_p2145_weibull`.
+- Validación (regla 11): «P.2145 CLIMATIC_MAPS_GAS_ATT» 376 + 94 + 1504 valores a 1E-12; «Att_Tot» cadena completa
+  64/68 filas (4 no soportadas: centelleo con p < 0,01 %); AC, AR, AT a 1E-7 (medido ≤ 3,3E-8), tolerancia fijada
+  tras medir. Mutaciones 8/8 (P.2145) y 5/5 (cadena total). Evidencia local (mapas en caché), sin CI.
+
 ## 2026-12-07 - AerospaceLab: vapor de agua P.836-6 desde los mapas oficiales (A-03)
 
 - Motor nuevo `satcom/water_vapour.py` (`ae-water-vapour/1`): ρ y V excedidos el p % (anual y mensual) con escalado
