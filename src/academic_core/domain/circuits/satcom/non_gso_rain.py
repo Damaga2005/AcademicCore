@@ -24,6 +24,11 @@ Lo que §8 no fija y este motor declara como supuesto (es lo que hace la hoja de
   residuo final, no se demuestra).
 
 h_R, R0,01 y h_s salen de la cadena ya validada ``rain_attenuation_at_location`` (mapas oficiales).
+
+Diversidad de trayecto entre satélites (último párrafo de §8): ``non_gso_constellation_rain_availability``
+toma, en cada instante, el satélite visible de mayor elevación, como permite el texto («an approximate
+calculation can be made assuming that the spacecraft with the highest elevation angle is being used»),
+construye la distribución de esa elevación y aplica el mismo cálculo. **Sin caso oficial.**
 """
 
 from __future__ import annotations
@@ -169,3 +174,62 @@ def non_gso_rain_availability(*, latitude_deg: object, longitude_deg: object, fr
         increments.append(NonGsoIncrement(lo, hi, pct, norm, th, rng, level, p, contribution))
     return NonGsoRainAvailability(base.station_height_km, base.rain_height_km, base.r001_mm_h,
                                   tuple(increments), exceeded, ctx.subtract(100, exceeded))
+
+
+def elevation_distribution_from_samples(*, elevation_samples: tuple, increment_deg: object = 1) -> tuple:
+    """Distribución temporal de la elevación (§8 c) a partir de muestras equiespaciadas en el tiempo.
+
+    Cada muestra es la elevación (°) del satélite en ese instante, o ``None`` si no es visible
+    (también cuenta como no visible una elevación < 0). Devuelve ((θ_inf, θ_sup, % del tiempo), …)
+    con incrementos [k·w, (k+1)·w) hasta 90° (90° exacto cae en el último). El % es sobre el total de
+    muestras, de modo que el tiempo sin visibilidad no suma a ningún incremento.
+    """
+    w = _dec(increment_deg, "anchura del incremento")
+    ctx = make_context()
+    if w <= 0 or ctx.remainder(_D(90), w) != 0:
+        raise ControlError(ControlStatus.INVALID, "la anchura del incremento debe ser > 0 y dividir 90°")
+    if not elevation_samples:
+        raise ControlError(ControlStatus.INVALID, "sin muestras de elevación")
+    n_bins = int(ctx.divide(_D(90), w))
+    counts = [0] * n_bins
+    for s in elevation_samples:
+        if s is None:
+            continue
+        th = _dec(s, "elevación de la muestra")
+        if th > 90:
+            raise ControlError(ControlStatus.INVALID, "elevación de muestra > 90°")
+        if th < 0:
+            continue
+        k = min(int(ctx.divide_int(th, w)), n_bins - 1)
+        counts[k] += 1
+    total = _D(len(elevation_samples))
+    return tuple((ctx.multiply(k, w), ctx.multiply(k + 1, w), ctx.divide(ctx.multiply(100, c), total))
+                 for k, c in enumerate(counts))
+
+
+def highest_elevation_samples(*, satellite_samples: tuple) -> tuple:
+    """§8, constelaciones con diversidad de trayecto: «assuming that the spacecraft with the highest
+    elevation angle is being used». ``satellite_samples`` = una serie por satélite, todas con las mismas
+    marcas de tiempo; devuelve la serie de la mayor elevación visible (``None`` si ninguno lo es)."""
+    if not satellite_samples:
+        raise ControlError(ControlStatus.INVALID, "sin satélites")
+    lengths = {len(series) for series in satellite_samples}
+    if len(lengths) != 1:
+        raise ControlError(ControlStatus.INVALID, "todas las series deben tener las mismas muestras")
+    out = []
+    for instant in zip(*satellite_samples):
+        visible = [_dec(v, "elevación") for v in instant if v is not None]
+        visible = [v for v in visible if v >= 0]
+        out.append(max(visible) if visible else None)
+    return tuple(out)
+
+
+def non_gso_constellation_rain_availability(*, satellite_samples: tuple, increment_deg: object = 1,
+                                            **link) -> NonGsoRainAvailability:
+    """§8 con diversidad de trayecto entre satélites: distribución de la mayor elevación visible en cada
+    instante y, con ella, ``non_gso_rain_availability`` (``link``: el resto de sus argumentos). Es el
+    cálculo «aproximado» que permite el texto; sin caso oficial (la hoja de la UIT solo trae un satélite)."""
+    dist = elevation_distribution_from_samples(
+        elevation_samples=highest_elevation_samples(satellite_samples=satellite_samples),
+        increment_deg=increment_deg)
+    return non_gso_rain_availability(elevation_distribution=dist, **link)

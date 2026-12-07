@@ -393,4 +393,81 @@ def test_inversion_falla_cerrado_si_a_p_no_es_continua():
     with pytest.raises(ControlError) as exc:
         _exceedance_for_level(D(5), lambda p: D(10) if p < 1 else D(0))
     assert exc.value.status is ControlStatus.INCONSISTENT
-    assert _exceedance_for_level(D(5), lambda p: D(10) / p) == pytest.approx(2)   # A = 10/p → p = 2
+    from academic_core.domain.circuits.math import make_context
+    ctx = make_context()                                     # la función de prueba, a 50 cifras como el motor
+    p = _exceedance_for_level(D(5), lambda p: ctx.divide(D(10), p))           # A = 10/p → p = 2
+    assert abs(p - 2) <= D("1E-40")
+
+
+# ---- §8, diversidad de trayecto entre satélites (sin caso oficial) -----------------------------
+
+from academic_core.domain.circuits.satcom.non_gso_rain import (  # noqa: E402
+    elevation_distribution_from_samples,
+    highest_elevation_samples,
+    non_gso_constellation_rain_availability,
+)
+
+
+def test_histograma_de_muestras_a_mano():
+    dist = elevation_distribution_from_samples(
+        elevation_samples=(D("0.5"), D("44.9"), D(45), D(90), None, D(-3), D("89.99"), D(10)), increment_deg=45)
+    # 8 muestras: [0,45) ← 0,5, 44,9 y 10; [45,90] ← 45, 90 y 89,99; None y −3 no visibles (no suman)
+    assert dist == ((D(0), D(45), D("37.5")), (D(45), D(90), D("37.5")))
+
+
+def test_mayor_elevacion_por_instante():
+    a = (D(10), None, D(30), D(-1))
+    b = (D(20), D(5), None, None)
+    assert highest_elevation_samples(satellite_samples=(a, b)) == (D(20), D(5), D(30), None)
+
+
+@pytest.mark.parametrize("kw,status", [
+    (dict(elevation_samples=(), increment_deg=1), ControlStatus.INVALID),
+    (dict(elevation_samples=(D(1),), increment_deg=7), ControlStatus.INVALID),     # 7 no divide 90
+    (dict(elevation_samples=(D(1),), increment_deg=0), ControlStatus.INVALID),
+    (dict(elevation_samples=(D(91),), increment_deg=1), ControlStatus.INVALID),
+])
+def test_histograma_entradas_invalidas(kw, status):
+    with pytest.raises(ControlError) as exc:
+        elevation_distribution_from_samples(**kw)
+    assert exc.value.status is status
+
+
+def test_series_de_distinta_longitud_o_vacias():
+    for sats in ((), ((D(1),), (D(1), D(2)))):
+        with pytest.raises(ControlError) as exc:
+            highest_elevation_samples(satellite_samples=sats)
+        assert exc.value.status is ControlStatus.INVALID
+
+
+def _link(maps):
+    mt, monthly = maps
+    return dict(latitude_deg=_d(LAT), longitude_deg=_d(LON), frequency_ghz=_d(F), tilt_deg=_d(TAU),
+                orbital_altitude_km=_d(ORBIT_KM), zenith_margin_db=_d(ZENITH_MARGIN_DB),
+                minimum_elevation_deg=_d(MIN_ELEVATION_DEG), mt_grids=mt, temperature_monthly_grids=monthly,
+                station_height_km=_d(HS))
+
+
+_A = tuple(D(x) for x in (2, 7, 15, 33, 61, 88, 40, 12, 6, 1)) + (None,) * 10
+_B = (None,) * 10 + tuple(D(x) for x in (3, 9, 25, 50, 75, 47, 20, 8, 5, 4))
+
+
+def test_constelacion_con_un_satelite_es_el_caso_simple(maps):
+    single = non_gso_rain_availability(elevation_distribution=elevation_distribution_from_samples(
+        elevation_samples=_A), **_link(maps))
+    assert non_gso_constellation_rain_availability(satellite_samples=(_A,), **_link(maps)) == single
+    # duplicar el satélite, o añadir uno siempre por debajo, no cambia nada
+    lower = tuple(None if v is None else v / 2 for v in _A)
+    assert non_gso_constellation_rain_availability(satellite_samples=(_A, _A, lower), **_link(maps)) == single
+
+
+def test_constelacion_complementaria_suma_tiempos(maps):
+    """A visible en la primera mitad y B en la segunda: el excedido es la suma de los dos casos simples."""
+    both = non_gso_constellation_rain_availability(satellite_samples=(_A, _B), **_link(maps))
+    only_a = non_gso_constellation_rain_availability(satellite_samples=(_A,), **_link(maps))
+    only_b = non_gso_constellation_rain_availability(satellite_samples=(_B,), **_link(maps))
+    from academic_core.domain.circuits.math import make_context
+    ctx = make_context()
+    total = ctx.add(only_a.exceedance_percent, only_b.exceedance_percent)
+    assert abs(ctx.subtract(both.exceedance_percent, total)) <= D("1E-45")
+    assert both.exceedance_percent > max(only_a.exceedance_percent, only_b.exceedance_percent)

@@ -1,7 +1,8 @@
 """AE-A03: ángulos de visión y distancia de P.1511-3 §3 (``look_angles.geodetic_look_angles``).
 
-**Sin caso oficial propio.** P.1511-3 no publica ejemplos numéricos de §3 y las hojas de la UIT dan θ
-como entrada. Evidencia que hay:
+**Sin caso oficial propio de §3.** P.1511-3 no publica ejemplos numéricos de §3. Desde ``ae-look-angles/2``
+el motor trae ``gso_look_angles`` con el radio GSO de 42 164,2 km (valor publicado, ver ``look_angles``;
+adoptado después del ajuste de abajo) y las cadenas de propagación calculan θ con él. Evidencia:
 1. Diagnóstico con las hojas «A_Rain»/«Att_Tot» (NO cuenta como validación por la regla 11): con la
    estación a su altura hs y el satélite GSO a 35 786,063 km sobre el elipsoide (= 42 164,2 − 6 378,137),
    el motor reproduce el θ de los 9 emplazamientos a ≤ 1E-12°. Esa altura NO está en las hojas: se
@@ -51,6 +52,38 @@ def test_diagnostico_theta_de_las_hojas_con_altura_ajustada():
     bad = [(lat, lon) for lat, lon, hs, sl, th in SHEET
            if abs(_look(lat, lon, hs, 0, sl, H_GSO_FITTED).elevation_deg - _d(th)) > D("1E-12")]
     assert bad == []
+
+
+def test_gso_look_angles_theta_de_las_hojas():
+    """θ de los 9 emplazamientos con la función GSO del motor (radio 42 164,2 km, constante del motor;
+    ver la salvedad del docstring de ``look_angles``). Es la ruta que usan las cadenas desde lat/lon."""
+    from academic_core.domain.circuits.satcom.look_angles import GSO_RADIUS_KM, gso_look_angles
+    assert GSO_RADIUS_KM == D("6378.137") + H_GSO_FITTED
+    bad = [(lat, lon) for lat, lon, hs, sl, th in SHEET
+           if abs(gso_look_angles(latitude_deg=_d(lat), longitude_deg=_d(lon), height_km=_d(hs),
+                                  satellite_longitude_deg=_d(sl)).elevation_deg - _d(th)) > D("1E-12")]
+    assert bad == []
+
+
+def test_gso_entradas():
+    from academic_core.domain.circuits.satcom.look_angles import elevation_from_statement, gso_look_angles
+    with pytest.raises(ControlError) as e:
+        gso_look_angles(latitude_deg=D(0), longitude_deg=D(0), height_km=D(0), satellite_longitude_deg=D(0),
+                        orbit_radius_km=D("6378.137"))
+    assert e.value.status is ControlStatus.INVALID
+    for kw in (dict(elevation_deg=None, satellite_longitude_deg=None),
+               dict(elevation_deg=D(30), satellite_longitude_deg=D(1))):
+        with pytest.raises(ControlError) as e:
+            elevation_from_statement(latitude_deg=D(0), longitude_deg=D(0), height_km=D(0), **kw)
+        assert e.value.status is ControlStatus.INVALID
+    assert elevation_from_statement(elevation_deg=D(30), satellite_longitude_deg=None, latitude_deg=D(0),
+                                    longitude_deg=D(0), height_km=D(0)) == 30
+    # bajo el satélite (lat 0, misma longitud) el GSO está en el cénit
+    r = gso_look_angles(latitude_deg=D(0), longitude_deg=D(7), height_km=D(0), satellite_longitude_deg=D(7))
+    assert abs(r.elevation_deg - 90) < D("1E-40") and abs(r.range_km - (GSO_R - D("6378.137"))) < D("1E-40")
+
+
+GSO_R = D("42164.2")
 
 
 def test_diagnostico_la_altura_importa():

@@ -319,8 +319,13 @@ TURBULENT_LAYER_M = _D(1000)
 
 def scintillation_fade_depth(*, frequency_ghz: object, elevation_deg: object,
                              antenna_diameter_m: object, antenna_efficiency: object,
-                             percentage: object, n_wet: object) -> Scintillation:
+                             percentage: object, n_wet: object,
+                             total_attenuation_range: bool = False) -> Scintillation:
     """Profundidad de desvanecimiento por centelleo excedida el p % (pasos 3-9).
+
+    ``total_attenuation_range=True`` es el uso de §2.5: allí A_S(p) se estima «por la ec. (49)» para
+    p de 50 % a 0,001 %, así que la ec. (48) se aplica también en 0,001 % ≤ p < 0,01 % (es lo que hace
+    la hoja oficial «Att_Tot», bloque de Ginebra). Fuera de §2.5 el dominio sigue siendo el de §2.4.1.
 
     ``n_wet`` es el término húmedo mediano de la refractividad (P.453): dato.
     Dominio: 4 ≤ f ≤ 55 GHz, θ ≥ 5°, 0,01 ≤ p ≤ 50 % (fuera: UNSUPPORTED; el
@@ -341,8 +346,10 @@ def scintillation_fade_depth(*, frequency_ghz: object, elevation_deg: object,
         raise _fail(ControlStatus.INVALID, "elevación > 90°")
     # El texto dice 0,01 % < p ≤ 50 %, pero el libro oficial de validación de la
     # UIT (v8.3.0, hoja «P.618-14 A_Scint») evalúa p = 0,01 %: se admite el borde.
-    if p < _D("0.01") or p > 50:
-        raise _fail(ControlStatus.UNSUPPORTED, "§2.4.1 paso 8 solo vale para 0,01 % ≤ p ≤ 50 %")
+    p_min = _D("0.001") if total_attenuation_range else _D("0.01")
+    if p < p_min or p > 50:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    f"§2.4.1 paso 8 solo vale para 0,01 % ≤ p ≤ 50 % (en §2.5, desde 0,001 %); p = {p}")
     if d <= 0 or eta <= 0 or eta > 1 or nw < 0:
         raise _fail(ControlStatus.INVALID, "D > 0, 0 < η ≤ 1 y Nwet ≥ 0")
     ctx = make_context()

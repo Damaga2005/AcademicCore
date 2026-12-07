@@ -1,5 +1,5 @@
 """Ángulos de visión y distancia entre dos puntos en coordenadas geodésicas, Rec. ITU-R P.1511-3 §3
-(``ae-look-angles/1``).
+(``ae-look-angles/2``).
 
 Pasos 1-3 del texto (ecs. 5-13), elipsoide WGS 84 de §2.1 (a = 6 378,137 km, f = 1/298,257 223 563):
 - coordenadas cartesianas de origen y destino (ecs. 6-8) y su diferencia (ec. 5);
@@ -13,6 +13,14 @@ el geoide es la ec. (3) de ``topography``). α se devuelve como sale de atan2, e
 
 Dominio: latitudes en [−90°, 90°], alturas > −a. Dominio puro. Sin caso oficial propio: ver la
 documentación de validación.
+
+``gso_look_angles`` (versión 2): satélite geoestacionario en el ecuador a r = 42 164,2 km del centro
+(``GSO_RADIUS_KM``), es decir, a r − a sobre el elipsoide. Ese radio es el valor de uso habitual,
+publicado por ejemplo en Maruddani y Dara, «Ka-Band Satellite Link Budget for Broadband Application
+in Tropical Area», J. Commun. 14(7), 2019, ec. (9), y coincide con el de Kepler redondeado a 0,1 km
+(GM = 398 600,4418 km³/s² de WGS 84, día sidéreo 86 164,0905 s → 42 164,170 km). Se adoptó **después**
+de ajustarlo a los θ de las hojas de la UIT: la coincidencia muestra que las hojas usan ese radio,
+no es una prueba independiente.
 """
 
 from __future__ import annotations
@@ -25,11 +33,12 @@ from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_
 from academic_core.domain.circuits.math.trig import decimal_atan2
 from academic_core.domain.circuits.satcom.itu_grid import _dec
 
-ENGINE_VERSION = "ae-look-angles/1"
+ENGINE_VERSION = "ae-look-angles/2"
 
 _D = Decimal
 WGS84_A_KM = _D("6378.137")
 WGS84_INV_F = _D("298.257223563")
+GSO_RADIUS_KM = _D("42164.2")     # ver docstring del módulo (fuente y salvedad)
 
 
 @dataclass(frozen=True)
@@ -101,3 +110,30 @@ def geodetic_look_angles(*, origin_latitude_deg: object, origin_longitude_deg: o
     alpha = _deg(decimal_atan2(e, n, ctx), ctx)                                  # ec. (12)
     r = ctx.sqrt(ctx.add(ctx.add(ctx.multiply(x, x), ctx.multiply(y, y)), ctx.multiply(z, z)))   # ec. (13)
     return LookAngles(nu, alpha, r)
+
+
+def gso_look_angles(*, latitude_deg: object, longitude_deg: object, height_km: object,
+                    satellite_longitude_deg: object, orbit_radius_km: object = GSO_RADIUS_KM,
+                    semi_major_axis_km: object = WGS84_A_KM, inverse_flattening: object = WGS84_INV_F) -> LookAngles:
+    """ν, α y R de una estación (lat, lon, h sobre el elipsoide) a un GSO en la longitud dada (P.1511-3 §3)."""
+    r = _dec(orbit_radius_km, "radio de la órbita")
+    a = _dec(semi_major_axis_km, "semieje mayor")
+    if r <= a:
+        raise ControlError(ControlStatus.INVALID, "radio de la órbita GSO no mayor que el semieje terrestre")
+    return geodetic_look_angles(origin_latitude_deg=latitude_deg, origin_longitude_deg=longitude_deg,
+                                origin_height_km=height_km, target_latitude_deg=_D(0),
+                                target_longitude_deg=satellite_longitude_deg,
+                                target_height_km=make_context().subtract(r, a),
+                                semi_major_axis_km=a, inverse_flattening=inverse_flattening)
+
+
+def elevation_from_statement(*, elevation_deg: object, satellite_longitude_deg: object, latitude_deg: object,
+                             longitude_deg: object, height_km: object) -> Decimal:
+    """θ del enunciado: dado (``elevation_deg``) o calculado para un GSO en ``satellite_longitude_deg``
+    con ``gso_look_angles`` (exactamente uno de los dos). Lo usan las cadenas desde lat/lon."""
+    if (elevation_deg is None) == (satellite_longitude_deg is None):
+        raise ControlError(ControlStatus.INVALID, "dar θ o la longitud del satélite GSO (exactamente uno)")
+    if elevation_deg is not None:
+        return _dec(elevation_deg, "elevación")
+    return gso_look_angles(latitude_deg=latitude_deg, longitude_deg=longitude_deg, height_km=height_km,
+                           satellite_longitude_deg=satellite_longitude_deg).elevation_deg

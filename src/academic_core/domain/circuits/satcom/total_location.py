@@ -1,4 +1,4 @@
-"""Atenuación total P.618-14 §2.5 desde (lat, lon) con los mapas oficiales (``ae-total-location/1``).
+"""Atenuación total P.618-14 §2.5 desde (lat, lon) con los mapas oficiales (``ae-total-location/3``).
 
 Cadena (todo lo calcula el motor a partir de la posición y del enlace):
 - hs: dato local (``station_height_km``) o, si no lo hay, P.1511-3 (TOPO, bicúbica; m → km); el mismo
@@ -9,10 +9,13 @@ Cadena (todo lo calcula el motor a partir de la posición y del enlace):
 - AC(p): P.840-9 ec. (13) con L(p) de los mapas anuales; ec. (67): AC(p) = AC(5 %) para p < 5 %.
 - AR(p): P.618-14 §2.2.1.1 con R0,01 de P.837-7, hR de P.839-4 y hs de P.1511-3
   (``rain_location.rain_attenuation_at_location``); solo entra para p ≤ 5 % (ec. 65).
-- AS(p): P.618-14 §2.4.1 con N_wet mediano (50 %) de P.453-14.
+- AS(p): P.618-14 §2.4.1 con N_wet mediano (50 %) de P.453-14; como §2.5 pide A_S(p) «por la ec. (49)»
+  de 50 % a 0,001 %, la ec. (48) se aplica también por debajo de 0,01 % (versión 2; la 1 fallaba cerrado ahí).
 - AT(p): ecs. (65)-(66) (``propagation.total_attenuation``).
+- θ: dato o (versión 3) calculado para un GSO en ``satellite_longitude_deg`` (P.1511-3 §3,
+  ``look_angles.gso_look_angles``, estación a hs sobre el elipsoide).
 
-Dominio: el de cada pieza (p de 0,001 % a 50 %; el centelleo exige 0,01 % ≤ p, θ ≥ 5° y 4-55 GHz;
+Dominio: el de cada pieza (p de 0,001 % a 50 %; el centelleo exige θ ≥ 5° y 4-55 GHz;
 fuera de eso falla cerrado con el error de la pieza). Dominio puro: recibe rejillas ya leídas.
 """
 
@@ -28,6 +31,7 @@ from academic_core.domain.circuits.satcom.climatic_maps import surface_exceeded,
 from academic_core.domain.circuits.satcom.cloud_maps import cloud_liquid_water_exceeded
 from academic_core.domain.circuits.satcom.gases import SlantGasStatistical, slant_gas_attenuation_statistical
 from academic_core.domain.circuits.satcom.itu_grid import _dec
+from academic_core.domain.circuits.satcom.look_angles import elevation_from_statement
 from academic_core.domain.circuits.satcom.propagation import (
     cloud_attenuation, scintillation_fade_depth, total_attenuation,
 )
@@ -35,7 +39,7 @@ from academic_core.domain.circuits.satcom.rain_location import rain_attenuation_
 from academic_core.domain.circuits.satcom.refractivity_maps import wet_refractivity_exceeded
 from academic_core.domain.circuits.satcom.topography import topographic_height_m
 
-ENGINE_VERSION = "ae-total-location/1"
+ENGINE_VERSION = "ae-total-location/3"
 
 _D = Decimal
 _FIVE = _D(5)
@@ -51,6 +55,7 @@ class TotalAttenuationAtLocation:
     n_wet: Decimal                      # N_wet mediano
     scintillation_db: Decimal           # AS
     total_db: Decimal                   # AT
+    elevation_deg: Decimal | None = None    # θ usado (dato o calculado)
 
 
 def _p2145_gas_inputs(p2145: Mapping, p_gas: Decimal, lat: Decimal, lon: Decimal, hs: Decimal) -> dict:
@@ -72,8 +77,9 @@ def _p2145_gas_inputs(p2145: Mapping, p_gas: Decimal, lat: Decimal, lon: Decimal
 
 
 def total_attenuation_at_location(*, latitude_deg: object, longitude_deg: object, frequency_ghz: object,
-                                  elevation_deg: object, tilt_deg: object, percentage: object,
+                                  tilt_deg: object, percentage: object,
                                   antenna_diameter_m: object, antenna_efficiency: object,
+                                  elevation_deg: object = None, satellite_longitude_deg: object = None,
                                   topo_grid=None, station_height_km: object = None,
                                   mt_grids: tuple, temperature_monthly_grids: tuple,
                                   p2145_annual: Mapping, cloud_l_grids: Mapping,
@@ -93,6 +99,9 @@ def total_attenuation_at_location(*, latitude_deg: object, longitude_deg: object
         raise ControlError(ControlStatus.INVALID, "se necesita hs local o el mapa TOPO de P.1511")
     else:
         hs = ctx.divide(topographic_height_m(topo_grid=topo_grid, latitude_deg=lat, longitude_deg=lon), 1000)
+    elevation_deg = elevation_from_statement(elevation_deg=elevation_deg,
+                                             satellite_longitude_deg=satellite_longitude_deg,
+                                             latitude_deg=lat, longitude_deg=lon, height_km=hs)
     p_low = max(p, _FIVE)                                       # ecs. (67)-(68)
     gas = slant_gas_attenuation_statistical(frequency_ghz=frequency_ghz, elevation_deg=elevation_deg,
                                             **_p2145_gas_inputs(p2145_annual, p_low, lat, lon, hs))
@@ -109,7 +118,7 @@ def total_attenuation_at_location(*, latitude_deg: object, longitude_deg: object
                                      latitude_deg=lat, longitude_deg=lon)
     scint = scintillation_fade_depth(frequency_ghz=frequency_ghz, elevation_deg=elevation_deg,
                                      antenna_diameter_m=antenna_diameter_m, antenna_efficiency=antenna_efficiency,
-                                     percentage=p, n_wet=nwet).fade_depth_db
+                                     percentage=p, n_wet=nwet, total_attenuation_range=True).fade_depth_db
     at = total_attenuation(percentage=p, gas_db=gas.total_db, cloud_db=ac,
                            rain_db=rain if rain is not None else _D(0), scintillation_db=scint)
-    return TotalAttenuationAtLocation(hs, gas, lw, ac, rain, nwet, scint, at)
+    return TotalAttenuationAtLocation(hs, gas, lw, ac, rain, nwet, scint, at, elevation_deg)

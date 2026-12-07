@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: cierre de huecos de A-03 y A-06 (θ, centelleo en §2.5, diversidad §8, codificación)
+
+- θ calculado por el motor: `look_angles.gso_look_angles` (`ae-look-angles/2`, GSO a 42 164,2 km, valor publicado y
+  radio de Kepler redondeado; adoptado tras ajustarlo a las hojas, salvedad documentada). Las cadenas
+  `rain_location` (`ae-rain-location/3`) y `total_location` (`ae-total-location/3`) aceptan la longitud del
+  satélite. «A_Rain» 64 y «Att_Tot» 68 filas con θ a 1E-12°.
+- Centelleo para 0,001 % ≤ p < 0,01 % solo dentro de §2.5, que pide A_S(p) «por la ec. (49)» de 50 % a 0,001 %:
+  `scintillation_fade_depth(total_attenuation_range=True)`. Las 4 filas de Ginebra pasan de no soportadas a
+  coincidentes; fuera de §2.5 sigue fallando cerrado.
+- §8 con varios satélites (`non_gso_constellation_rain_availability`, satélite de mayor elevación): **sin caso
+  oficial**; identidades y mutaciones 4/4.
+- Ganancia de codificación (`synthesis.coding_gain_db`): tutorial de Langton 3/3 a 0,05 dB; oráculo erfinv.
+- P.1511-3 ecs. (3)-(4): sigue **sin caso oficial** (no se encontró ninguno publicado).
+
 ## 2026-12-07 - AerospaceLab: P.618-14 §8, lluvia en trayectos no GSO (A-03)
 
 - Motor nuevo `satcom/non_gso_rain.py` (`ae-non-gso-rain/1`): disponibilidad de un satélite no GSO a partir de la

@@ -121,6 +121,26 @@ Excluidas:
 Las preguntas conceptuales (sin número: S1-P4, S5-P2, P5, P6, P8, entre otras) no entran para esta
 validación.
 
+## Ganancia de codificación (A-06), fuente fuera de NPTEL
+
+NPTEL noc17-ec14 no trae ejercicios de ganancia de codificación. El único caso con respuesta publicada que se encontró es
+el tutorial de Charan Langton «Link Budgets» (complextoreal.com, © 1998 y 2002, apartado «Coding gain»,
+figura 10 y tabla siguiente). Es un tutorial, **no** un examen ni una norma. Enunciado: BER 1E-5, QPSK sin codificar;
+los códigos 1 y 2 necesitan 4,4 y 3,4 dB (leídos de sus curvas BER: dato).
+`synthesis.coding_gain_db` calcula la Eb/N0 sin codificar invirtiendo la BER exacta de QPSK y resta.
+
+| Caso | Oficial | Motor | Tolerancia | Resultado |
+|---|---:|---:|---:|---|
+| Eb/N0 sin codificar (QPSK, BER 1E-5) | 9,6 dB | 9,5879 dB | 0,05 dB | coincide |
+| Ganancia código 1 | 5,2 dB | 5,1879 dB | 0,05 dB | coincide |
+| Ganancia código 2 | 6,2 dB | 6,1879 dB | 0,05 dB | coincide |
+
+En alcance 3, coinciden 3, discrepan 0, no soportados 0. La tolerancia es la mitad de la última cifra publicada.
+Hay además un oráculo independiente: inversión en forma cerrada con `erfinv` de mpmath para cuatro BER (≤ 1E-9 dB),
+y mutaciones 3/3. Limitación: la curva del código no se calcula (no hay forma cerrada general), así que una
+ganancia de codificación de un código concreto sigue dependiendo de esa curva como dato.
+`tests/test_aero_ganancia_codificacion.py`.
+
 ## Supuestos e interpretaciones del motor
 
 - S3-P4: «noise power density of the receiver» = k·Te con Te = T0(F − 1).

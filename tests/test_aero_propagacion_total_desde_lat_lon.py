@@ -1,24 +1,28 @@
 """AE-A03: atenuación total P.618-14 §2.5 desde lat/lon, cadena completa con los mapas oficiales.
 
 Regla 11, hoja «P.618-14 Att_Tot» de «Validation examples for Study Group 3», v8.3.0:
-- bloque 1 (filas 26-73, 48 filas): se transcriben lat, lon, f, θ, D, η, τ, p y los oficiales
+- bloque 1 (filas 26-73, 48 filas): se transcriben lat, lon, Sat.lon., f, D, η, τ, p y los oficiales
   Aox, Awv, AG, AC, AR, AS, AT y hs (cabecera «hs - P.1511-3»: el motor lo saca de P.1511-3 y se
   compara);
 - bloque 2 (filas 88-107, 20 filas, Ginebra): hs = 0,412 km «local data» (se transcribe como
-  dato local), θ = 36,6141654045094° tal como está en la celda.
+  dato local) y Sat.lon. = 1°.
 El motor (``total_location.total_attenuation_at_location``) calcula todo: hs (P.1511), AG con
 P.2145 + P.676 Anexo 2 §2.2, AC con L de P.840, AR con P.837/P.839/P.1511/P.1510, AS con N_wet de
-P.453, ecs. (65)-(68). La sat. lon. de la hoja no se usa (θ es dato).
+P.453, ecs. (65)-(68), y θ con P.1511-3 §3 para un GSO en Sat.lon. (radio 42 164,2 km; ver la salvedad
+en ``look_angles``); θ se compara con la columna «Elevation angle» a 1E-12°.
 
 Tolerancias (elegidas tras medir; ver docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md):
 - 1E-12 relativa: hs, Aox, Awv, AG y AS del bloque 1 (medido ≤ 5E-14);
 - 1E-7 relativa: AC, AR y AT (medido ≤ 3,3E-8; AC hereda el desfase de los mapas de L de P.840,
   ya documentado, y AR el de la cadena de lluvia; AT los combina);
-- 1E-9 relativa: AG y AS del bloque 2 (medido ≤ 1,3E-10). Con θ redondeado a 7 decimales
+- 1E-9 relativa: AG y AS del bloque 2 (medido ≤ 1,3E-10). Con θ redondeado a 7 decimales (diagnóstico)
   (36,6141654) cuadran a 1E-13: la hoja parece calcular con ese θ. Es un diagnóstico, no se usa
   para validar.
-Las 4 filas de Ginebra con p < 0,01 % son NO SOPORTADAS: el centelleo de P.618-14 §2.4.1 vale para
-0,01 % ≤ p ≤ 50 % (la tabla de rangos de la propia hoja dice lo mismo); el motor falla cerrado.
+Las 4 filas de Ginebra con p < 0,01 %: §2.4.1 (paso 8) da la ec. (48) para 0,01 % < p ≤ 50 % (y la tabla
+de rangos de la hoja repite ese rango), pero §2.5 pide A_S(p) «estimada por la ec. (49)» con p de 50 %
+a 0,001 %. El motor (``ae-total-location/2``) aplica la ec. (48) también ahí solo dentro de §2.5
+(``total_attenuation_range=True``); la hoja hace lo mismo (A_S(0,001)/A_S(0,01) = a(0,001)/a(0,01)).
+Con la versión 1 estas 4 filas eran NO SOPORTADAS.
 
 Mapas: caché (``ACADEMIC_CORE_ITU_MAPS``); sin ellos los casos se saltan como NO VERIFICADO.
 """
@@ -36,6 +40,9 @@ from academic_core.domain.circuits.satcom.total_location import total_attenuatio
 TOL = D("1E-12")
 TOL_MAPS = D("1E-7")
 TOL_GENEVA_THETA = D("1E-9")
+TOL_THETA_DEG = D("1E-12")      # θ calculado (P.1511-3 §3, GSO) frente a la columna «Elevation angle»
+# Columna F «Sat.lon.» de «Att_Tot» por latitud del emplazamiento (es la misma en todas sus filas)
+SAT_LON = {51.5: 1, 41.9: 1, 33.94: 1, 22.9: -100, 25.78: -100, 28.717: 100, 3.133: 100, 9.05: 100, 46.2208: 1}
 
 # (fila, lat, lon, hs P.1511 km, f GHz, θ °, D m, η, τ °, p %, Aox, Awv, AG, AC, AR, AS, AT); columnas C-E y G-T
 BLOCK1 = [
@@ -197,7 +204,8 @@ def maps():
 
 def test_recuento():
     assert len(BLOCK1) == 48 and len(GENEVA) == 20
-    assert sum(1 for r in GENEVA if r[1] < 0.01) == 4          # no soportadas (centelleo)
+    assert {r[1] for r in BLOCK1} | {GENEVA_INPUT[0]} == set(SAT_LON) and SAT_LON[GENEVA_INPUT[0]] == GENEVA_INPUT[3]
+    assert sum(1 for r in GENEVA if r[1] < 0.01) == 4          # centelleo por la ec. (48) de §2.5
 
 
 def test_bloque1_desde_lat_lon(maps):
@@ -205,20 +213,23 @@ def test_bloque1_desde_lat_lon(maps):
     bad = []
     for row, lat, lon, hs, f, th, dm, eta, tau, p, aox, awv, ag, ac, ar, as_, at in BLOCK1:
         o = total_attenuation_at_location(latitude_deg=_d(lat), longitude_deg=_d(lon), frequency_ghz=_d(f),
-                                          elevation_deg=_d(th), tilt_deg=_d(tau), percentage=_d(p),
+                                          satellite_longitude_deg=_d(SAT_LON[lat]), tilt_deg=_d(tau), percentage=_d(p),
                                           antenna_diameter_m=_d(dm), antenna_efficiency=_d(eta), topo_grid=topo, **m)
         checks = ((o.gas.oxygen_db, aox, TOL), (o.gas.water_db, awv, TOL), (o.gas.total_db, ag, TOL),
                   (o.scintillation_db, as_, TOL), (o.cloud_db, ac, TOL_MAPS), (o.rain_db, ar, TOL_MAPS),
                   (o.total_db, at, TOL_MAPS))
-        if any(_rel(x, y) > t for x, y, t in checks) or abs(o.station_height_km - _d(hs)) > D("1E-12"):
+        if (any(_rel(x, y) > t for x, y, t in checks) or abs(o.station_height_km - _d(hs)) > D("1E-12")
+                or abs(o.elevation_deg - _d(th)) > TOL_THETA_DEG):
             bad.append(row)
     assert bad == []
 
 
 def _geneva(m, p, theta=None):
-    lat, lon, hs, _, f, th, dm, eta, tau = GENEVA_INPUT
+    """θ lo calcula el motor desde la longitud del satélite (columna F); ``theta`` solo para el diagnóstico."""
+    lat, lon, hs, sat_lon, f, th, dm, eta, tau = GENEVA_INPUT
+    angle = dict(elevation_deg=theta) if theta is not None else dict(satellite_longitude_deg=_d(sat_lon))
     return total_attenuation_at_location(latitude_deg=_d(lat), longitude_deg=_d(lon), station_height_km=_d(hs),
-                                         frequency_ghz=_d(f), elevation_deg=theta or _d(th), tilt_deg=_d(tau),
+                                         frequency_ghz=_d(f), **angle, tilt_deg=_d(tau),
                                          percentage=_d(p), antenna_diameter_m=_d(dm), antenna_efficiency=_d(eta),
                                          **m)
 
@@ -227,24 +238,30 @@ def test_bloque2_ginebra_hs_local(maps):
     m, _ = maps
     bad = []
     for row, p, as_, ar, ac, ag, at in GENEVA:
-        if p < 0.01:
-            continue
         o = _geneva(m, p)
         rain = o.rain_db if o.rain_db is not None else D(0)
         checks = ((o.gas.total_db, ag, TOL_GENEVA_THETA), (o.scintillation_db, as_, TOL_GENEVA_THETA),
                   (o.cloud_db, ac, TOL_MAPS), (rain, ar, TOL_MAPS), (o.total_db, at, TOL_MAPS))
-        if any(_rel(x, y) > t for x, y, t in checks) or (p > 5) != (o.rain_db is None):
+        if (any(_rel(x, y) > t for x, y, t in checks) or (p > 5) != (o.rain_db is None)
+                or abs(o.elevation_deg - _d(GENEVA_INPUT[5])) > TOL_THETA_DEG):
             bad.append(row)
     assert bad == []
 
 
-def test_bloque2_p_bajo_no_soportado(maps):
+def test_bloque2_p_bajo_centelleo_por_ec_48_como_pide_2_5(maps):
+    """§2.5: A_S(p) por la ec. (49) de 50 % a 0,001 %. Fuera de §2.5, §2.4.1 sigue fallando cerrado."""
+    from academic_core.domain.circuits.satcom.propagation import scintillation_fade_depth
     m, _ = maps
-    for row, p, *_ in GENEVA:
-        if p < 0.01:
-            with pytest.raises(ControlError) as e:
-                _geneva(m, p)
-            assert e.value.status is ControlStatus.UNSUPPORTED, row
+    o = _geneva(m, 0.001)
+    kw = dict(frequency_ghz=D(20), elevation_deg=D(30), antenna_diameter_m=D(1), antenna_efficiency=D("0.65"),
+              percentage=D("0.005"), n_wet=o.n_wet)
+    with pytest.raises(ControlError) as e:
+        scintillation_fade_depth(**kw)
+    assert e.value.status is ControlStatus.UNSUPPORTED
+    assert scintillation_fade_depth(**kw, total_attenuation_range=True).fade_depth_db > 0
+    with pytest.raises(ControlError) as e:
+        scintillation_fade_depth(**{**kw, "percentage": D("0.0009")}, total_attenuation_range=True)
+    assert e.value.status is ControlStatus.UNSUPPORTED
 
 
 def test_diagnostico_theta_redondeado(maps):
@@ -269,6 +286,10 @@ def test_entradas(maps):
     with pytest.raises(ControlError) as e:                       # sin hs ni P.1511
         total_attenuation_at_location(percentage=D(1), **base)
     assert e.value.status is ControlStatus.INVALID
+    for angle in ({"satellite_longitude_deg": D(1)}, {"elevation_deg": None}):   # θ y Sat.lon., o ninguno
+        with pytest.raises(ControlError) as e:
+            total_attenuation_at_location(percentage=D(1), station_height_km=_d(hs), **{**base, **angle})
+        assert e.value.status is ControlStatus.INVALID
     with pytest.raises(ControlError) as e:
         total_attenuation_at_location(percentage=D(1), station_height_km=_d(hs),
                                       **{**base, "p2145_annual": {"fields": {}}})
