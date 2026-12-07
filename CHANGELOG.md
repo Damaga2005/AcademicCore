@@ -82,7 +82,12 @@
 - NPTEL semana 8 (capa superior): `tcp_slow_start_rtts`, `tcp_slow_start_duration_s`,
   `tcp_time_to_throughput_after_timeout_s`, `tcp_window_limited_throughput_bps` y `gnss_receiver_clock_offset_s`.
   S8-P1, P2, P6, P8 y P9 eligen la opción aceptada. Convención 1 KB = 1000 B fijada por test. Mutaciones 6/6.
-  Total NPTEL: 41 en alcance, 33 coinciden, 8 excluidas; semanas 1-2 sin revisar.
+  Total NPTEL hasta aquí: 41 en alcance, 33 coinciden, 8 excluidas.
+- NPTEL semana 1 (A-01/A-02): motor nuevo `satcom/orbit_geometry.py` (`ae-satcom-geometry/1`). S1-P2, P5, P7, P8, P9,
+  P10, P11 y P12 eligen la opción aceptada (desviación ≤ 0,58 %); P6 no soportada (ápsides por suma y diferencia),
+  P1 y P3 excluidas. Ángulos GEO contra `orbital.ground.look_angles` (≤ 1E-20°). Mutaciones 10/10. Semana 2
+  (subsistemas) fuera del catálogo. Total NPTEL: 52 en alcance, 41 coinciden, 0 discrepan, 1 no soportada,
+  10 excluidas. `tests/test_aero_geometria_nptel.py`.
 - Suite aero: la ejecución sin `QT_QPA_PLATFORM=offscreen` aborta el proceso al crear la `QApplication` (fixture
   `qapp` de pytest-qt, sin pantalla); no es un fallo de test. Se repite con `offscreen`.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py

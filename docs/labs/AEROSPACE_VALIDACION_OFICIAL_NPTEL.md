@@ -2,7 +2,8 @@
 
 Regla 11 de `AGENTS.md`. Motor: `src/academic_core/domain/circuits/satcom/link_problems.py`
 (`ae-link-problems/1`), sobre las primitivas de `satcom` (λ = c/f, k exacta, G = 4πA/λ², Friis).
-Test: `tests/test_aero_enlace_nptel.py` (S5-P1, diversidad de emplazamiento P.618 §2.2.4.2, en
+Test: `tests/test_aero_enlace_nptel.py`; semana 1 (geometría orbital) en `tests/test_aero_geometria_nptel.py`,
+motor `satcom/orbit_geometry.py` (`ae-satcom-geometry/1`); (S5-P1, diversidad de emplazamiento P.618 §2.2.4.2, en
 `tests/test_aero_propagacion_diversidad.py`, motor `satcom/propagation.py`).
 
 ## Fuente
@@ -12,6 +13,8 @@ semanales de 2017. Cada PDF es la página de la tarea con la «Accepted Answer»
 
 | Fichero | URL | SHA-256 |
 |---|---|---|
+| Semana 1 | `.../noc17-ec14_Week_01_Assignment_01.pdf` | `182e80ded2e1772e30a47569a3a09ccaef812604289c4e84df3aa03a38107ba1` |
+| Semana 2 | `.../noc17-ec14_Week_02_Assignment_01.pdf` | `4a4fd9cd3a1ca9a576a84f14d6dbc0ee9772a4ea791a6701604984ed17d3cb73` |
 | Semana 3 | `archive.nptel.ac.in/content/storage2/courses/downloads_new/117105131/noc17-ec14_Week_03_Assignment_01.pdf` | `d6551851d328b415b3304f4a50a50437bc1cb0db101a416dc3dc428a71649ddb` |
 | Semana 4 | `.../noc17-ec14_Week_04_Assignment_01.pdf` | `4ad22a64a2f620c0bd3ec11274b3c3053aa1b17c2e1bea250ca0fc3ae58ed9cb` |
 | Semana 5 | `.../noc17-ec14_Week_05_Assignment_01.pdf` | `4b272bcc50ba44e6ba03a5fbba651884429390228193d201f5f91b600410ae6b` |
@@ -34,6 +37,14 @@ decimales.
 
 | Caso | Tema | Oficial (aceptada) | Motor | Desviación | Resultado |
 |---|---|---:|---:|---:|---|
+| S1-P2 | v perigeo / v apogeo (400 / 20 000 km) | 3,89 | 3,8917 | 0,04 % | coincide |
+| S1-P5 | altura con periodo de un día sidéreo | 35 786 km | 35 786,17 | 0,0005 % | coincide |
+| S1-P7 | deriva del punto subsatélite con T = 24 h | 0,98°/día al oeste | −0,98565 | 0,58 % | coincide |
+| S1-P8 | arco de visibilidad desde 87° E (GEO) | 5,7° E – 168,3° E | 5,7003 – 168,2997 | ≤ 0,0003° | coincide |
+| S1-P9 | apogeo y e desde a = 24 571 km y rp = 6978 km | 35 786 km, 0,72 | 35 786, 0,71601 | 0 / 0,55 % | coincide |
+| S1-P10 | El, Az, distancia Kharagpur → INSAT 93° E | 63,34°, 164,33°, 36 367 km | 63,3445, 164,3274, 36 366,65 | ≤ 0,007 % | coincide |
+| S1-P11 | Doppler al salir por el horizonte (1000 km, 2,65 GHz) | +55 a +60 kHz | +56,17 kHz | dentro del rango | coincide |
+| S1-P12 | Δv de inyección en el apogeo de la GTO (13,7° N, Az 102°) | 1,63 km/s | 1,6299 | 0,007 % | coincide |
 | S3-P1 | PIRE en contorno −3 dB | 40 dBW | 40 | 0,00 % | coincide |
 | S3-P2 | cambio de ganancia DTH (−2 → −9 dB) | ×5 (aumentar) | 5,012 | 0,24 % | coincide |
 | S3-P3 | PIRE desde apertura efectiva | 53,5 dBW | 53,50 | 0,01 % | coincide |
@@ -68,10 +79,20 @@ decimales.
 | S8-P8 | RTT de arranque lento hasta ssthresh | 8 | 8 | 0 | coincide |
 | S8-P9 | sesgo de reloj GPS con posición conocida | 0,1 s | 0,1000001 | 0,0001 % | coincide |
 
-Recuento: 41 en alcance (preguntas numéricas de las semanas 3 a 8) · 33 resueltas y coincidentes ·
-0 discrepantes · 0 no soportadas · 8 excluidas.
+Recuento: 52 en alcance (preguntas numéricas de las semanas 1 y 3 a 8) · 41 resueltas y coincidentes ·
+0 discrepantes · 1 no soportada (S1-P6) · 10 excluidas. Fuera de alcance: las 10 preguntas numéricas de
+la semana 2 (subsistemas: paneles solares, fiabilidad, telemetría, baterías), que no están en el catálogo
+A-01…A-07.
+
+No soportada:
+- S1-P6 (ápsides dados por la diferencia y la suma de las distancias a la superficie): el motor no tiene
+  esa parametrización; el test tendría que resolver el sistema (regla 11), así que queda como hueco.
 
 Excluidas:
+- S1-P1 (subida de la temperatura de antena en conjunción solar, 3 GHz, η = 60 %, haz de 4°, aceptada
+  227,4 K): no se reconstruye el modelo de temperatura de brillo del Sol que da esa cifra; no se codifica.
+- S1-P3 («cuántas veces al día pasa por encima», 1000 km): ⌊86 400/T⌋ = 13 y la tasa relativa a la
+  rotación terrestre (12,7 → 13) dan ambas 13; el enunciado no fija el modelo y no se codifica una regla.
 - S4-P8 (control de potencia por lluvia, FMT): en la extracción solo se leen dos opciones y no se
   distingue la aceptada.
 - S6-P1 (portadoras FDMA con 40 % de actividad vocal): la aceptada (320 = 36 MHz/45 kHz × 0,4) no
@@ -91,7 +112,7 @@ Excluidas:
   (½·10⁻⁹·t²) más la incertidumbre de velocidad da ≈ 87,5 ms; no se reconstruye el modelo de la
   aceptada. El enunciado trae además una errata (deriva del receptor «±10¹⁰»).
 
-Las preguntas conceptuales (sin número: S5-P2, P5, P6, P8, entre otras) y las semanas 1-2 no se han revisado para esta
+Las preguntas conceptuales (sin número: S1-P4, S5-P2, P5, P6, P8, entre otras) no entran para esta
 validación.
 
 ## Supuestos e interpretaciones del motor
@@ -113,6 +134,10 @@ validación.
 - Semana 8: 1 KB = 1000 bytes (con 1024, S8-P8 daría 9 RTT y no 8). TCP Reno/Tahoe idealizado: tras un RTO,
   ssthresh = cwnd/2 y cwnd = 1 segmento; arranque lento duplicando por RTT y evitación de congestión
   +1 segmento por RTT; sin pérdidas ni retardo de transmisión. S8-P6: RTT = 2 × salto de 300 ms.
+- Semana 1: dos cuerpos, Tierra esférica de 6378 km (instrucción ii de la tarea), μ = 398 600,4418 km³/s²,
+  día sidéreo 86 164,0905 s. S1-P8: GEO con el radio del motor (42 164,17 km), elevación mínima 0°. S1-P11:
+  sin rotación terrestre, estación en el plano orbital. S1-P12: lanzamiento directo, cos i = cos φ·sin Az y un
+  solo impulso combinado en el apogeo; la longitud del enunciado no interviene.
 - S8-P9: con la posición del receptor dada, el sesgo es la media de τ − distancia/c (no se resuelve la
   posición: los cuatro satélites son coplanares y el enunciado la da).
 
@@ -126,7 +151,12 @@ del caso no coherente, 2τ → τ, factor 2 del ancho de búsqueda, ⅔ → ½ d
 sobrevivía al caso oficial (22 dB al 5 % no distingue 21,4 de 22,0) y la mata una segunda transcripción
 en float de N_out y del SFDR. Semana 8: 6/6 (ssthresh sin dividir entre 2, pendiente lineal, condición
 de parada del arranque lento, RTT = un salto, KB = 1024 y sesgo sin restar la distancia). La de KB = 1024
-sobrevivía a S8-P6 (2,4 % dentro del 5 %) y la mata un test que fija la convención. La del factor Y sobrevivía a los casos oficiales (respuesta
+sobrevivía a S8-P6 (2,4 % dentro del 5 %) y la mata un test que fija la convención. Semana 1: 10/10
+(radios frente a altitudes, día sidéreo = 86 400 s, signo de la deriva, arco, 2a − rp, R/r en la
+elevación, signo del coseno del acimut, componente radial del Doppler, sin acimut en la inclinación y sin
+cos i en Δv). La de la inclinación sobrevivía a S1-P12 (4,9 %) y la mata una segunda transcripción en float.
+Los ángulos GEO se comparan además con el motor vectorial `orbital.ground.look_angles` (5 estaciones,
+≤ 1E-20°). La del factor Y sobrevivía a los casos oficiales (respuesta
 −60/−100 dBm demasiado gruesa) y la mata la identidad salida(T1) − salida(T2) = N1 − N2.
 
 ## Diagramas (A-07)
@@ -137,5 +167,5 @@ cuentan como casos nuevos: son los mismos ejercicios por otro camino.
 
 ## Lo que no prueba
 
-33 ejercicios de opción múltiple validan esas 33 combinaciones de datos a la resolución de las
+41 ejercicios de opción múltiple validan esas 41 combinaciones de datos a la resolución de las
 opciones; no prueban la corrección general del balance de enlace ni de la capa física.
