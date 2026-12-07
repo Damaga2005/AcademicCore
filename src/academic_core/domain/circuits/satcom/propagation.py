@@ -508,3 +508,26 @@ def cloud_attenuation_lognormal(frequency_ghz: object, elevation_deg: object, pe
     term = ctx.exp(ctx.add(ml, ctx.multiply(sl, inverse_q(ctx.divide(p, pl)))))
     zen = ctx.multiply(kl, term)
     return LognormalCloud(kl, term, zen, ctx.divide(zen, decimal_sin(_rad(th))))
+
+
+# --- P.618-14 §2.5: atenuación total ------------------------------------------
+
+def total_attenuation(*, percentage: object, gas_db: object, cloud_db: object,
+                      rain_db: object, scintillation_db: object) -> Decimal:
+    """P.618-14 ecs. (65)-(66): combinación de lluvia, gases, nubes y centelleo.
+
+    AT = AG + √((AR + AC)² + AS²) si 0,001 % ≤ p ≤ 5 %;
+    AT = AG + √(AC² + AS²)        si 5 % < p ≤ 50 % (la lluvia no entra).
+    Las ecs. (67)-(68) (AC y AG tomados en 5 % para p < 5 %) son
+    responsabilidad de quien da los datos: aquí entran ya evaluados.
+    """
+    p = _dec(percentage, "porcentaje")
+    vals = [_dec(v, n) for v, n in ((gas_db, "AG"), (cloud_db, "AC"), (rain_db, "AR"), (scintillation_db, "AS"))]
+    if any(v < 0 for v in vals):
+        raise _fail(ControlStatus.INVALID, "las atenuaciones deben ser ≥ 0 dB")
+    if p < _D("0.001") or p > 50:
+        raise _fail(ControlStatus.UNSUPPORTED, "P.618-14 §2.5 solo vale para 0,001 % ≤ p ≤ 50 %")
+    ag, ac, ar, asc = vals
+    ctx = make_context()
+    wet = ctx.add(ar, ac) if p <= 5 else ac
+    return ctx.add(ag, ctx.sqrt(ctx.add(ctx.multiply(wet, wet), ctx.multiply(asc, asc))))

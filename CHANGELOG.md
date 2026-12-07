@@ -17,6 +17,9 @@
   Newton sobre `comms.metrics.q_function`, comprobada sustituyendo): 32/32 filas de «A_Clouds» (192 valores) a 1E-12.
   `tests/test_aero_propagacion_nubes.py` 46 passed; con lluvia, gases, centelleo, satcom, arquitectura y
   `test_f8p4_comms.py`: 336 passed.
+- Atenuación total (P.618-14 §2.5, ecs. 65-66), **solo la combinación** con los componentes de la hoja como datos:
+  68/68 filas de «Att_Tot» a 1E-12; la cadena completa desde lat/lon queda no soportada.
+  `tests/test_aero_propagacion_total.py` 74 passed.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). CI de GitHub sin arrancar (facturación).
