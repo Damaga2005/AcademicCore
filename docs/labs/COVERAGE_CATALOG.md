@@ -1252,7 +1252,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - enlaces.
 
 ## A-04 Balance de enlace
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_problems.py` resuelve 19 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3, 4 y 6) de PIRE, G/T, C/N, margen, SFD, back-off y C/N0 total; 4 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI.
 
 - potencia;
 - EIRP/PIRE;
@@ -1267,7 +1267,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - transpondedor.
 
 ## A-05 Ruido
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Densidad de ruido, T con antena y alimentador, Friis de dos etapas y factor Y validados en ejercicios oficiales NPTEL (S3-P4, P5, P7, P8).
 
 - temperatura de ruido;
 - figura de ruido;
@@ -1277,7 +1277,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - contribuciones del receptor.
 
 ## A-06 Capa física
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Ganancia de procesado CDMA y eficiencia de trama TDMA validadas en ejercicios NPTEL (S6-P2, P3, P5). BER, Shannon y Eb/N0 requerida existen en `comms`/`satcom` (F8-P4/P5) pero sin ejercicio oficial de capa física para satélite; ganancia de codificación sin implementar.
 
 - modulación;
 - codificación;

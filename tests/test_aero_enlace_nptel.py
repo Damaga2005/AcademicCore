@@ -1,0 +1,195 @@
+"""AE-A04/A05/A06: problemas oficiales de enlace, ruido y acceso múltiple (regla 11).
+
+Fuente: NPTEL, curso «Satellite Communication», noc17-ec14 (código 117105131),
+tareas de las semanas 3, 4 y 6 (2017), con la «Accepted Answer» oficial que
+muestra la propia página. PDFs del archivo de NPTEL:
+``archive.nptel.ac.in/content/storage2/courses/downloads_new/117105131/
+noc17-ec14_Week_0N_Assignment_01.pdf`` (SHA-256 de los descargados en
+``docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md``). Los enunciados están como
+imágenes en el PDF; se transcribieron leyéndolas. «Pregunta k» es el orden de
+aparición en el PDF.
+
+Las respuestas oficiales son de opción múltiple y redondeadas. Criterio de
+aprobado (fijado antes de ejecutar): entre las opciones visibles, la más
+cercana al valor del motor es la aceptada, y la desviación relativa respecto a
+la aceptada es ≤ 5 %. Para respuestas enteras (número de portadoras) se exige
+igualdad. Se registra la desviación medida en el catálogo.
+
+El test transcribe datos y respuesta y compara; el cálculo lo hace
+``satcom.link_problems`` (y, por debajo, λ, k, Friis y G = 4πA/λ² de ``satcom``).
+Excluidas (con motivo en el catálogo): semana 4 pregunta 8 (opciones/respuesta
+ilegibles en la extracción), semana 6 preguntas 1, 7 y 8 (modelo no
+justificable / opciones incompletas / enunciado cortado). Las preguntas
+conceptuales sin número no entran.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal as D
+
+import pytest
+
+from academic_core.domain.circuits.satcom import link_problems as LP
+
+
+def _check(value: D, options: tuple, accepted, rel_tol: float = 0.05):
+    v = float(value)
+    nearest = min(options, key=lambda o: abs(v - o))
+    assert nearest == accepted, (v, nearest, accepted)
+    assert abs(v - accepted) / abs(accepted) <= rel_tol, (v, accepted)
+
+
+# ---------------- Semana 3 ----------------
+
+def test_s3_p1_pire_en_contorno():
+    v = LP.eirp_at_contour_dbw(tx_power_dbw=10, peak_gain_dbi=34, feeder_loss_db=1, contour_db=-3)
+    _check(v, (55, 50, 45, 40), 40)
+
+
+def test_s3_p2_ganancia_dth_de_contorno_2_a_9_db():
+    # opciones: aumentar ×7, reducir ×7, aumentar ×5, reducir ×5; aceptada: aumentar ×5
+    v = LP.gain_factor_for_contour_change(contour_from_db=-2, contour_to_db=-9)
+    _check(v, (7, 1 / 7, 5, 1 / 5), 5, rel_tol=0.05)
+
+
+def test_s3_p3_pire_desde_apertura_efectiva():
+    v = LP.eirp_from_effective_aperture_dbw(effective_area_m2=10, frequency_ghz=4, input_power_w=10)
+    _check(v, (43.5, 53.5), 53.5)   # A/B 43,5 dBW/dBm; C/D 53,5 dBm/dBW; aceptada D 53,5 dBW
+
+
+def test_s3_p4_densidad_de_ruido_del_receptor():
+    v = LP.receiver_noise_psd_dbw_hz(noise_figure_db=4, reference_temperature_k=290)
+    _check(v, (-228.6, -202.2, -100), -202.2)   # B (−170 dBm/Hz) en otra unidad
+
+
+def test_s3_p5_temperatura_con_antena_y_alimentador():
+    v = LP.system_noise_temperature_k(antenna_temperature_k=50, feeder_loss_db=D("2.5"),
+                                      receiver_temperature_k=30, reference_temperature_k=290)
+    _check(v, (28.1, 126.9, 185, 155), 185)
+
+
+def test_s3_p6_margen_de_subida():
+    v = LP.uplink_cn_margin_db(eirp_dbw=80, distance_km=35780, frequency_ghz=6, atmospheric_loss_db=2,
+                               receive_aperture_m2=D("0.5"), system_temperature_k=290, bandwidth_mhz=20,
+                               threshold_cn_db=25)
+    _check(v, (18.9, 16.8, 14.2), 18.9)
+
+
+def test_s3_p7_figura_de_ruido_lnb_mas_receptor():
+    r = LP.cascade_noise_factor(first_gain_db=12, first_noise_figure_db=4, second_temperature_k=900)
+    _check(r.linear, (4.71, 5.1, 3.2, 2.71), 2.71)   # la aceptada (2,71) es el factor lineal
+
+
+def test_s3_p8_factor_y_potencia_de_ruido_de_salida():
+    r = LP.y_factor_output_noise_dbm(gain_db=20, bandwidth_ghz=1, hot_k=290, hot_output_dbm=-62, cold_k=77,
+                                     cold_output_dbm=D("-64.7"), source_k=450)
+    _check(r.output_noise_dbm, (-100 + 30, -60 + 30, -100, -60), -60)   # A/B en dBW pasados a dBm
+
+
+def test_s3_p9_diametro_de_la_antena_del_satelite():
+    v = LP.transmit_antenna_diameter_m(frequency_ghz=11, received_power_dbw=-126, tx_power_w=100,
+                                       rx_gain_dbi=D("1.7"), path_loss_db=205, efficiency=D("0.6"))
+    _check(v, (2.8, 8.2, 4.2, 2.6), 8.2)
+
+
+# ---------------- Semana 4 ----------------
+
+def test_s4_p2_ganancia_para_saturar_con_sfd():
+    v = LP.earth_station_gain_for_saturation_dbi(rf_power_w=500, sfd_dbw_m2=-86, distance_km=40000)
+    _check(v, (40, 50, 60, 70), 50)
+
+
+def test_s4_p3_lluvia_estratiforme_uniforme():
+    v = LP.rain_attenuation_uniform_db(specific_attenuation_db_km=D("1.4"), rain_height_km=3, elevation_deg=35,
+                                       station_height_km=0)
+    _check(v, (10.5, 7.3, 5.4, 4.1), 7.3)
+
+
+def test_s4_p4_g_t_por_comparacion_de_baliza():
+    v = LP.g_over_t_by_comparison(reference_gt_dbk=30, reference_cn0_dbhz=90, cn0_dbhz=70)
+    _check(v, (10, 12, 13), 10)   # opción B no legible en la extracción
+
+
+def test_s4_p5_c_i_total():
+    v = LP.combine_ratios_db(40, 35)
+    _check(v, (30, 34, 44), 34)   # opción C no legible
+
+
+def test_s4_p6_snr_gps_con_interferencia():
+    v = LP.snr_with_interferers_db(noise_dbw=-141, signal_dbw_each=-160, satellites_visible=10)
+    _check(v, (-19, 19, -15), -19)   # opción D no legible
+
+
+def test_s4_p7_c_n0_total_con_backoff():
+    r = LP.transponder_total_cn0_dbhz(sfd_dbw_m2=D("-67.5"), saturated_eirp_dbw=D("26.6"), input_backoff_db=12,
+                                      output_backoff_per_input_db=D("0.5"), satellite_gt_dbk=D("-11.6"),
+                                      uplink_ghz=6, downlink_ghz=4, range_km=40800,
+                                      earth_station_gt_dbk=D("40.7"))
+    _check(r.total_cn0_dbhz, (92.5, 90.4, 96.2), 92.5)   # opción A no legible
+
+
+# ---------------- Semana 6 ----------------
+
+def test_s6_p2_ganancia_de_procesado_cdma_requerida():
+    v = LP.cdma_required_processing_gain_db(ebn0_db=6, interference_to_carrier_ratio=100)
+    _check(v, (20, 22, 24, 26), 26)
+
+
+def test_s6_p3_ganancia_de_procesado_ds_cdma():
+    v = LP.processing_gain_db(chip_rate=D("20E6"), bit_rate=D("20E3"))
+    _check(v, (30, 40, 20, 10), 30)
+
+
+def test_s6_p4_portadoras_por_transpondedor():
+    r = LP.fdma_carriers_supported(transponder_bandwidth_mhz=36, eirp_dbw=50, gt_dbk=-10, free_space_loss_db=192,
+                                   misc_loss_db=D("6.6"), carrier_bandwidth_khz=10, cn0_required_dbhz=45)
+    assert r.carriers == 316   # aceptada C 316 (opciones visibles 3600, 316, 317)
+
+
+def test_s6_p5_eficiencia_de_trama_tdma():
+    v = LP.tdma_frame_efficiency(bit_rate_mbps=120, frame_ms=2, overhead_bits=11088)
+    _check(v * 100, (80, 85, 90, 95), 95)
+
+
+# ---------------- Dominio y propiedades (no oficiales) ----------------
+
+@pytest.mark.parametrize("call", [
+    lambda: LP.eirp_at_contour_dbw(tx_power_dbw=10, peak_gain_dbi=34, feeder_loss_db=1, contour_db=3),
+    lambda: LP.receiver_noise_psd_dbw_hz(noise_figure_db=0),
+    lambda: LP.transmit_antenna_diameter_m(frequency_ghz=11, received_power_dbw=-126, tx_power_w=100,
+                                           rx_gain_dbi=0, path_loss_db=205, efficiency=D("1.2")),
+    lambda: LP.y_factor_output_noise_dbm(gain_db=20, bandwidth_ghz=1, hot_k=77, hot_output_dbm=-62, cold_k=290,
+                                         cold_output_dbm=-64, source_k=290),
+    lambda: LP.snr_with_interferers_db(noise_dbw=-141, signal_dbw_each=-160, satellites_visible=0),
+    lambda: LP.tdma_frame_efficiency(bit_rate_mbps=1, frame_ms=1, overhead_bits=2000),
+    lambda: LP.rain_attenuation_uniform_db(specific_attenuation_db_km=1, rain_height_km=3, elevation_deg=0),
+    lambda: LP.combine_ratios_db(),
+    lambda: LP.processing_gain_db(chip_rate=1.0, bit_rate=1),
+])
+def test_dominio(call):
+    from academic_core.domain.circuits.control.errors import ControlError
+    with pytest.raises(ControlError):
+        call()
+
+
+def test_propiedades():
+    # tramos iguales: total 3,0103 dB por debajo
+    assert abs(LP.combine_ratios_db(20, 20) - (20 - D(2).log10() * 10)) < D("1E-25")
+    # sin pérdida de alimentador: Tsys = Ta + Te
+    assert LP.system_noise_temperature_k(antenna_temperature_k=50, feeder_loss_db=0, receiver_temperature_k=30) == 80
+    # lluvia por debajo de la estación: 0
+    assert LP.rain_attenuation_uniform_db(specific_attenuation_db_km=1, rain_height_km=1, elevation_deg=30,
+                                          station_height_km=2) == 0
+    # un solo satélite visible: SNR = S/N
+    assert abs(LP.snr_with_interferers_db(noise_dbw=-141, signal_dbw_each=-160, satellites_visible=1) + 19) < D("1E-25")
+
+
+def test_factor_y_sustitucion():
+    # Identidad del método: salida(T1) − salida(T2) = N1 − N2 (el cociente Y). La respuesta
+    # oficial (−60 dBm entre −60/−100) es demasiado gruesa para detectar un Te mal calculado.
+    # (El valor absoluto no se reproduce exacto: con k exacta, k(T1+Te)BG da −61,97 dBm, no
+    # −62: los datos del enunciado están redondeados.)
+    kw = dict(gain_db=20, bandwidth_ghz=1, hot_k=290, hot_output_dbm=-62, cold_k=77, cold_output_dbm=D("-64.7"))
+    hot = LP.y_factor_output_noise_dbm(source_k=290, **kw).output_noise_dbm
+    cold = LP.y_factor_output_noise_dbm(source_k=77, **kw).output_noise_dbm
+    assert abs((hot - cold) - D("2.7")) < D("1E-25")

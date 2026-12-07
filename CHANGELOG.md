@@ -58,6 +58,11 @@
   «A_scint_Deep» (θ mrad, ν, Kw, A) a ≤ 4,4E-15, con θ aparente, pL y C0 como datos. Poco profundo: 54 filas de
   «A_Scint_Shallow» coinciden (A(p) ≤ 1,3E-11) pero son **parciales** (A2 y θ2 transcritos; sin P.834 ni mapas).
   La hoja usa e con 10 decimales en A1' (2,2E-11). Mutaciones 6/6. `tests/test_aero_propagacion_centelleo_bajo.py`.
+- A-04/A-05/A-06: motor nuevo `satcom/link_problems.py` (`ae-link-problems/1`) con funciones al nivel del
+  enunciado. Validado con 19 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3, 4 y 6, respuesta aceptada
+  oficial): 19/19 eligen la opción aceptada, desviación ≤ 2,45 %; 4 excluidos con motivo. Criterio de opción
+  múltiple, no tolerancia fina. Mutaciones 6/6. `docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`,
+  `tests/test_aero_enlace_nptel.py`.
 - Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
   tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
   tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
