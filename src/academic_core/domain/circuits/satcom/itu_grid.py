@@ -3,15 +3,15 @@
 Dominio puro: recibe el texto de un mapa ya leído (la descarga y la caché están en
 ``infrastructure.itu_maps``) y la geometría de su rejilla; no abre ficheros ni red.
 
-Interpolación: bilineal en los cuatro nodos que rodean el punto, Rec. ITU-R P.1144 Anexo 1
+Interpolación: bilineal en los cuatro nodos que rodean el punto, Rec. ITU-R P.1144-13 Anexo
 §1b (la que citan P.837-7, P.1510-1 y P.839-4). Las filas se convierten a ``Decimal`` solo
 cuando se usan (un mapa de P.837-7 tiene más de un millón de valores).
 
-Bicúbica (``interpolate_bicubic``, la que piden P.1511-3 y otras con 16 nodos): convolución
-cúbica de Keys con a = −0,5 sobre los 4×4 nodos que rodean el punto. El texto de P.1144 Anexo 1
-no se ha obtenido; el núcleo se toma de la nota del «Readme» de P.1511-3 («idéntico a interp2
-bicúbico de Matlab»), que a nuestro entender es la convolución de Keys con a = −0,5. **No se ha
-contrastado con P.1144**: solo con los valores oficiales de la hoja «P.1511 TOPO» (30 casos).
+Bicúbica (``interpolate_bicubic``, la que piden P.1511-3 y otras con 16 nodos): Rec. ITU-R
+P.1144-13 (11/2025) Anexo §2: interpolación por filas con el núcleo
+K(δ) = (a+2)|δ|³ − (a+3)|δ|² + 1 (|δ| ≤ 1), a|δ|³ − 5a|δ|² + 8a|δ| − 4a (1 ≤ |δ| ≤ 2), 0 (|δ| ≥ 2),
+a = −0,5, y luego por columnas sobre los cuatro valores de fila. Contrastado con ese texto y con
+los 30 valores oficiales de la hoja «P.1511 TOPO».
 
 Longitud: si el punto cae fuera del rango útil de la rejilla se desplaza ±360° (el mapa de
 P.1510 va de −180° a 180°; el de P.839 de 0° a 360°). Latitud fuera del rango → error.

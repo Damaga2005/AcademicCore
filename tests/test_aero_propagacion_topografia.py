@@ -6,8 +6,8 @@ mapas (``TOPO.dat`` y ``EGM2008.txt``, descargados y verificados por ``infrastru
 e interpola (bicúbica de 16 nodos). Tolerancia relativa 1E-12 (la hoja da unos 15 dígitos,
 calculados en coma flotante doble); con oficial 0 se exige 0 exacto.
 
-El núcleo bicúbico (Keys, a = −0,5) no se ha contrastado con el texto de P.1144: lo que valida
-esta hoja son estos 30 valores. Las pruebas sintéticas del final (sin mapas) fijan propiedades
+El núcleo bicúbico (P.1144-13 Anexo §2, a = −0,5) está contrastado con el texto; esta hoja valida
+estos 30 valores. Las pruebas sintéticas del final (sin mapas) fijan propiedades
 del núcleo: reproduce los nodos y los polinomios de grado ≤ 2 (propiedad conocida de Keys con
 a = −0,5), y el desplazamiento de longitud ±360°.
 
