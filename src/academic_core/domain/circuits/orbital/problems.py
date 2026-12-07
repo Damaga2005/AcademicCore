@@ -1057,8 +1057,17 @@ def ascenso_giro_gravitatorio(*, mu: str, body_radius: str, mass: str, thrust: s
 
 def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
                           area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
-                          latitude: str = "0 deg") -> AS.GravityTurn:
-    """Ascenso de varias etapas con rotación. ``stages``: [{thrust, isp, propellant, dry}, ...]."""
+                          latitude: str = "0 deg", guided_from_stage: int | None = None,
+                          pitch_start: str | None = None, pitch_end: str | None = None) -> AS.GravityTurn:
+    """Ascenso de varias etapas con rotación. ``stages``: [{thrust, isp, propellant, dry}, ...].
+
+    Con ``guided_from_stage``, ``pitch_start`` y ``pitch_end`` las etapas desde esa siguen la ley
+    de tangente lineal (ángulo del empuje sobre la horizontal local)."""
+    given = [x is not None for x in (guided_from_stage, pitch_start, pitch_end)]
+    if any(given) and not all(given):
+        raise ControlError(ControlStatus.INVALID, "guiado: dé guided_from_stage, pitch_start y pitch_end")
+    guidance = None if not all(given) else AS.LinearTangentGuidance(
+        guided_from_stage, S.parse(pitch_start, "angle", label="φ₀"), S.parse(pitch_end, "angle", label="φ₁"))
     if not isinstance(stages, (list, tuple)) or not stages:
         raise ControlError(ControlStatus.INVALID, "stages: lista de etapas no vacía")
     parsed = []
@@ -1075,7 +1084,7 @@ def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: s
                     S.parse(kick, "angle", label="desvío"), S.parse_positive(mu, "mu", label="mu"),
                     S.parse_positive(body_radius, "length", label="radio del cuerpo"),
                     rotation_rate_rad_s=S.parse(rotation_rate, "angular_rate", label="rotación"),
-                    latitude_rad=S.parse(latitude, "angle", label="latitud"))
+                    latitude_rad=S.parse(latitude, "angle", label="latitud"), guidance=guidance)
     require_verified(res.checks, "ascenso de varias etapas")
     return res
 
@@ -1096,13 +1105,18 @@ def _site(latitude, longitude, height, equatorial_radius, flattening):
                             _number(flattening, "achatamiento"))
 
 
-def angulos_observacion(*, r: list, jd_ut: str, latitude: str, longitude: str, height: str,
-                        equatorial_radius: str, flattening: str = "0", v: list | None = None,
-                        rotation_rate: str = "0 rad/s") -> GR.LookAngles:
+def angulos_observacion(*, r: list, latitude: str, height: str, equatorial_radius: str,
+                        jd_ut: str | None = None, longitude: str = "0 deg", flattening: str = "0",
+                        v: list | None = None, rotation_rate: str = "0 rad/s",
+                        local_sidereal: str | None = None) -> GR.LookAngles:
+    """Ángulos de observación. Fecha juliana UT (y longitud) o ángulo sidéreo local del sitio."""
     site = _site(latitude, longitude, height, equatorial_radius, flattening)
-    res = GR.look_angles(_vector(r, "length", "r"), _number(jd_ut, "fecha juliana UT"), site,
+    res = GR.look_angles(_vector(r, "length", "r"),
+                         None if jd_ut is None else _number(jd_ut, "fecha juliana UT"), site,
                          None if v is None else _vector(v, "speed", "v"),
-                         S.parse(rotation_rate, "angular_rate", label="rotación"))
+                         S.parse(rotation_rate, "angular_rate", label="rotación"),
+                         local_sidereal_rad=None if local_sidereal is None else
+                         S.parse(local_sidereal, "angle", label="ángulo sidéreo local"))
     require_verified(res.checks, "ángulos de observación")
     return res
 

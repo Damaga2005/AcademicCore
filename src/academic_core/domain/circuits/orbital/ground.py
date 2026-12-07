@@ -296,13 +296,21 @@ class LookAngles:
         return _deg(self.elevation_rad)
 
 
-def look_angles(r_eci: tuple, jd_ut: Decimal, site: Site, v_eci: tuple | None = None,
-                rotation_rate_rad_s: Decimal = Decimal(0)) -> LookAngles:
+def look_angles(r_eci: tuple, jd_ut: Decimal | None, site: Site, v_eci: tuple | None = None,
+                rotation_rate_rad_s: Decimal = Decimal(0), *,
+                local_sidereal_rad: Decimal | None = None) -> LookAngles:
+    """Alcance, acimut y elevación. El giro ECI → ECEF sale de la fecha (GMST) o, si el enunciado
+    da el ángulo sidéreo local del sitio θ_L (su ascensión recta), de θ = θ_L − λ (uno de los dos)."""
     ctx = make_context()
     if not isinstance(site, Site):
         raise ControlError(ControlStatus.INVALID, "site: se esperaba Site")
     r = _vec(r_eci, "r ECI")
-    theta = _rad(gmst_deg(_dec(jd_ut, "fecha juliana UT")))
+    if (jd_ut is None) == (local_sidereal_rad is None):
+        raise ControlError(ControlStatus.INVALID, "dé la fecha juliana o el ángulo sidéreo local (uno)")
+    if jd_ut is not None:
+        theta = _rad(gmst_deg(_dec(jd_ut, "fecha juliana UT")))
+    else:
+        theta = ctx.subtract(_dec(local_sidereal_rad, "ángulo sidéreo local"), site.longitude_rad)
     r_e = _rot_z(r, theta)
     rho = sub(r_e, site.ecef)
     rng = norm(rho)

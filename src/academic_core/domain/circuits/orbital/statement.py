@@ -73,6 +73,9 @@ def _split(text: object, label: str) -> tuple:
     return value, m.group(2)
 
 
+_DEG_MIN = re.compile(r"^\s*([+-]?)(\d+)\s*deg\s+(\d+(?:\.\d+)?)\s*min\s*$")
+
+
 def parse(text: str, kind: str, *, label: str = "dato",
           au: str | None = None) -> Decimal:
     """Convierte ``"valor unidad"`` al SI del motor según la magnitud ``kind``.
@@ -82,8 +85,17 @@ def parse(text: str, kind: str, *, label: str = "dato",
     """
     if kind not in KINDS:
         raise ControlError(ControlStatus.INVALID, f"magnitud desconocida: {kind!r}")
-    value, unit = _split(text, label)
     ctx = make_context()
+    if kind == "angle" and isinstance(text, str):
+        dm = _DEG_MIN.match(text)
+        if dm:  # «37 deg 12.8 min»: grados y minutos sexagesimales
+            minutes = Decimal(dm.group(3))
+            if minutes >= 60:
+                raise ControlError(ControlStatus.INVALID, f"{label}: minutos ≥ 60")
+            mag = ctx.add(Decimal(dm.group(2)), ctx.divide(minutes, Decimal(60)))
+            deg = ctx.minus(mag) if dm.group(1) == "-" else mag
+            return ctx.divide(ctx.multiply(deg, decimal_pi()), Decimal(180))
+    value, unit = _split(text, label)
     if kind == "angle":
         if unit == "rad":
             return value

@@ -28,6 +28,12 @@
   - órbita circular analítica con J2;
   - scipy con J2 completo: la deriva del nodo coincide al 0,1 %.
   - Límite medido: la posición diverge unos 900 km/día porque el estado osculador se toma como medio.
+- **Guiado programado de tangente lineal** en el ascenso (`LinearTangentGuidance`): desde una etapa
+  superior, tan φ varía linealmente hasta el apagado. Se compara con scipy con la ley escrita aparte. No es
+  guiado en lazo cerrado.
+- **Ángulos de observación desde el ángulo sidéreo local** y latitud «D deg M min» en `statement`.
+  - Caso de curso Virginia Tech AOE 4134 (geosíncrono desde Blacksburg): Az 238,83° y El 26,48° coinciden.
+  - Eclipse, cobertura, ventanas y ascenso: caso oficial buscado y no localizado.
 - Tests: `test_ui_own_exercise_form_saves_checks_and_deletes`. Ficheros de UI y aeroespaciales afectados:
   `132 passed, 1 skipped`, 0 fallos. Ascenso y E0: 78/78. Migraciones y persistencia: 72/72.
 

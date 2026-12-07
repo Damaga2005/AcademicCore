@@ -74,6 +74,17 @@ class AscentStage:
 
 
 @dataclass(frozen=True)
+class LinearTangentGuidance:
+    """Guiado programado de tangente lineal desde el inicio de la etapa ``from_stage`` (≥ 2) hasta
+    el apagado final: tan φ(t) varía linealmente entre tan φ₀ y tan φ₁, con φ el ángulo del empuje
+    sobre la horizontal local (hacia el avance). Es un programa fijo, no un guiado en lazo cerrado."""
+
+    from_stage: int
+    pitch_start_rad: Decimal
+    pitch_end_rad: Decimal
+
+
+@dataclass(frozen=True)
 class GravityTurn:
     burnout_speed_m_s: Decimal
     burnout_gamma_rad: Decimal
@@ -130,6 +141,14 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
         qx, qy, vrel = unit(wx, wy)
         if seg["vertical"]:
             ux, uy = rx, ry
+        elif "tan0" in seg:
+            frac = ctx.divide(ctx.subtract(t, seg["ts"]), seg["span"])
+            tn = ctx.add(seg["tan0"], ctx.multiply(ctx.subtract(seg["tan1"], seg["tan0"]), frac))
+            cphi = ctx.divide(Decimal(1), decimal_sqrt(ctx.add(Decimal(1), ctx.multiply(tn, tn))))
+            sphi = ctx.multiply(tn, cphi)
+            # horizontal local hacia el avance (+θ): (−r_y, r_x)
+            ux = ctx.subtract(ctx.multiply(sphi, rx), ctx.multiply(cphi, ry))
+            uy = ctx.add(ctx.multiply(sphi, ry), ctx.multiply(cphi, rx))
         else:
             ux, uy = qx, qy
         if h <= _ATM_TOP:
@@ -194,8 +213,10 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
 def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal,
            kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,
            rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
-           dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0) -> GravityTurn:
-    """Ascenso de varias etapas con rotación del cuerpo (ver el módulo)."""
+           dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0,
+           guidance: LinearTangentGuidance | None = None) -> GravityTurn:
+    """Ascenso de varias etapas con rotación del cuerpo (ver el módulo); ``guidance`` sustituye el
+    giro gravitatorio por la ley de tangente lineal desde la etapa indicada."""
     ctx = make_context()
     if not isinstance(stages, (tuple, list)) or not stages:
         raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
@@ -220,6 +241,16 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
         raise ControlError(ControlStatus.INVALID, "|latitud| < 90°")
     if not 0 < kick < half_pi:
         raise ControlError(ControlStatus.INVALID, "0 < desvío < 90°")
+    if guidance is not None:
+        if not isinstance(guidance, LinearTangentGuidance):
+            raise ControlError(ControlStatus.INVALID, "guiado: se esperaba LinearTangentGuidance")
+        if isinstance(guidance.from_stage, bool) or not isinstance(guidance.from_stage, int) \
+                or not 2 <= guidance.from_stage <= len(st):
+            raise ControlError(ControlStatus.INVALID, "guiado: from_stage entre 2 y el número de etapas")
+        for lab, ang in (("φ₀", guidance.pitch_start_rad), ("φ₁", guidance.pitch_end_rad)):
+            a_ = _dec(ang, f"guiado {lab}")
+            if not -half_pi < a_ < half_pi:
+                raise ControlError(ControlStatus.INVALID, f"guiado: |{lab}| < 90°")
     m = ctx.add(payload, sum((ctx.add(a[2], a[3]) for a in st), Decimal(0)))
     m0_total = m
     if st[0][0] <= ctx.multiply(m, ctx.divide(mu, ctx.multiply(rb, rb))):
@@ -237,8 +268,15 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
             segments.append({**base, "t1": t_pitch, "vertical": True})
             segments.append({**base, "t1": t_end, "vertical": False, "kick": True})
         else:
-            segments.append({**base, "t1": t_end, "vertical": False})
+            segments.append({**base, "t1": t_end, "vertical": False, "stage": k + 1})
         m, t = ctx.subtract(mf, dry), t_end
+    if guidance is not None:
+        ts = next(sg["t0"] for sg in segments if sg.get("stage") == guidance.from_stage)
+        tan0, tan1 = (ctx.divide(decimal_sin(a_), decimal_cos(a_))
+                      for a_ in (guidance.pitch_start_rad, guidance.pitch_end_rad))
+        for sg in segments:
+            if sg.get("stage", 0) >= guidance.from_stage:
+                sg.update(ts=ts, span=ctx.subtract(t, ts), tan0=tan0, tan1=tan1)
     final_mass = ctx.add(m, st[-1][3])  # sin soltar la última masa seca
     p = {"mu": mu, "rb": rb, "omega": ctx.multiply(omega, decimal_cos(lat)), "cd": cdv, "area": area,
          "kick": kick, "segments": segments}

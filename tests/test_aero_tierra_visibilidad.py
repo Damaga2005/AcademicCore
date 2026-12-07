@@ -482,3 +482,47 @@ def test_visibility_statement_entry_with_and_without_j2():
     assert two.verified and j2.verified
     assert [(p.rise_s, p.set_s) for p in j2.passes] == [(p.rise_s, p.set_s) for p in direct.passes]
     assert [(p.rise_s, p.set_s) for p in j2.passes] != [(p.rise_s, p.set_s) for p in two.passes]
+
+
+# -- caso de curso con solución: ángulos de observación (regla 11) -------------------------------
+
+VT_AOE4134_LOOK_ANGLE = {
+    "source": "Virginia Tech AOE 4134 (Lutze), apuntes «Satellite Look Angle», ejemplo (geosíncrono "
+              "visto desde Blacksburg), archive.aoe.vt.edu/lutze/AOE4134/12SatelliteLookAngle.pdf",
+    # Enunciado: ascensión recta del sitio 90°, latitud 37° 12,8′, r = (4,6669; 4,6669; 0) DU, R⊕ = 1 DU.
+    # DU se transcribe como «m» con radio 1 m: solo fija la escala; los ángulos no dependen de ella.
+    "statement": dict(r=["4.6669 m", "4.6669 m", "0 m"], latitude="37 deg 12.8 min", height="0 m",
+                      equatorial_radius="1 m", local_sidereal="90 deg"),
+    "azimuth_deg": D("238.83"), "elevation_deg": D("26.48"),
+    # Media unidad de la última cifra (0,005°) más la propagación del redondeo a 4 decimales de la
+    # componente intermedia x_NED = −2,8225 que usa la solución (≤ 4,5E-4° en el acimut).
+    "tol_deg": D("0.0055"),
+}
+
+
+def test_vt_aoe4134_look_angle_example_through_the_engine():
+    """Nota: la solución imprime ρ_x = −0,8225 (errata), pero calcula con −2,8225 = r_x − 0, que es lo
+    correcto (R_e = (0, 0, −1) en NED); sus 238,83° y 26,48° salen de ese valor."""
+    case = VT_AOE4134_LOOK_ANGLE
+    res = P.angulos_observacion(**case["statement"])
+    assert res.verified
+    assert (res.azimuth_deg - case["azimuth_deg"]).copy_abs() <= case["tol_deg"], res.azimuth_deg
+    assert (res.elevation_deg - case["elevation_deg"]).copy_abs() <= case["tol_deg"], res.elevation_deg
+
+
+def test_look_angles_time_source_and_deg_min_parsing():
+    site = G.site_position(rad(40), rad(-3), D(0), A_WGS, F_WGS)
+    r = (D(4000000), D(-3000000), D(5500000))
+    jd = D("2461382.0")
+    by_jd = G.look_angles(r, jd, site)
+    theta_l = OS.gmst_deg(jd) * D(math.pi) / 180 + site.longitude_rad
+    by_lst = G.look_angles(r, None, site, local_sidereal_rad=theta_l)
+    assert (by_jd.azimuth_rad - by_lst.azimuth_rad).copy_abs() < D("1E-12")
+    with pytest.raises(ControlError):
+        G.look_angles(r, jd, site, local_sidereal_rad=theta_l)
+    with pytest.raises(ControlError):
+        G.look_angles(r, None, site)
+    from academic_core.domain.circuits.orbital import statement as S
+    assert S.parse("-37 deg 30 min", "angle") == S.parse("-37.5 deg", "angle")
+    with pytest.raises(ControlError):
+        S.parse("37 deg 60 min", "angle")

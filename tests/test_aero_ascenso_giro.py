@@ -276,3 +276,88 @@ def test_multistage_statement_entry():
 def test_kick_jump_only_with_rotation():
     assert engine_multi(omega=0.0).kick_jump_m_s.copy_abs() < D("1E-40")
     assert engine_multi().kick_jump_m_s != 0
+
+
+# -- guiado programado de tangente lineal (séptimo corte) ---------------------------------------
+
+def oracle_guided(stages, payload, cd, area, pitch, kick, omega, from_stage, phi0, phi1):
+    """Como ``oracle_cartesian``, pero desde ``from_stage`` el empuje sigue tan φ lineal en t sobre la
+    horizontal local (−y, x)/r. Código independiente del motor."""
+    w = omega
+    m_all = payload + sum(p + d for _, _, p, d in stages)
+    times, t, m = [], 0.0, m_all
+    for thrust, isp, prop, _dry in stages:
+        times.append(t)
+        t += prop / (thrust / (isp * 9.80665))
+    ts, tb = times[from_stage - 1], t
+    tan0, tan1 = math.tan(phi0), math.tan(phi1)
+
+    def f(tt, s, thrust, mdot, m0, t0, mode):
+        x, y, vx, vy = s[:4]
+        r = math.hypot(x, y)
+        m = m0 - mdot * (tt - t0)
+        wx, wy = vx + w * y, vy - w * x
+        vrel = math.hypot(wx, wy)
+        if mode == "vertical":
+            ux, uy = x / r, y / r
+        elif mode == "guided":
+            tn = tan0 + (tan1 - tan0) * (tt - ts) / (tb - ts)
+            phi = math.atan(tn)
+            ux = math.sin(phi) * x / r - math.cos(phi) * y / r
+            uy = math.sin(phi) * y / r + math.cos(phi) * x / r
+        else:
+            ux, uy = wx / vrel, wy / vrel
+        d = 0.5 * rho76(r - RE) * vrel * vrel * cd * area / m
+        g = MU / r ** 2
+        return [vx, vy, thrust / m * ux - d * wx / vrel - g * x / r, thrust / m * uy - d * wy / vrel - g * y / r]
+
+    opts = dict(method="DOP853", rtol=1e-12, atol=1e-9, max_step=0.25)
+    s = [RE, 0.0, 0.0, w * RE]
+    t, m = 0.0, m_all
+    for k, (thrust, isp, prop, dry) in enumerate(stages):
+        mdot = thrust / (isp * 9.80665)
+        t_end = t + prop / mdot
+        mode = "guided" if k + 1 >= from_stage else "turn"
+        if k == 0:
+            s = scipy_integrate.solve_ivp(f, (0, pitch), s, args=(thrust, mdot, m, 0.0, "vertical"), **opts).y[:, -1]
+            wx, wy = s[2] + w * s[1], s[3] - w * s[0]
+            c, sn = math.cos(math.radians(kick)), math.sin(math.radians(kick))
+            s = [s[0], s[1], c * wx - sn * wy - w * s[1], sn * wx + c * wy + w * s[0]]
+            s = scipy_integrate.solve_ivp(f, (pitch, t_end), s, args=(thrust, mdot, m, 0.0, mode), **opts).y[:, -1]
+        else:
+            s = scipy_integrate.solve_ivp(f, (t, t_end), s, args=(thrust, mdot, m, t, mode), **opts).y[:, -1]
+        m, t = m - prop - dry, t_end
+    return s
+
+
+def test_linear_tangent_guidance_matches_scipy_and_budget():
+    res = P.ascenso_varias_etapas(
+        mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", payload="3 t", cd="0.3", area="10 m^2",
+        pitch_time="10 s", kick="2 deg", rotation_rate="7.2921150E-5 rad/s", latitude="0 deg",
+        stages=[dict(thrust="1.8 MN", isp="280 s", propellant="80 t", dry="8 t"),
+                dict(thrust="300 kN", isp="320 s", propellant="20 t", dry="2 t")],
+        guided_from_stage=2, pitch_start="30 deg", pitch_end="-5 deg")
+    assert res.verified, [(c.name, c.residual) for c in res.checks]  # incluye el balance de Δv
+    x, y, vx, vy = oracle_guided(STAGES, PAYLOAD, 0.3, 10.0, 10.0, 2.0, OMEGA, 2,
+                                 math.radians(30), math.radians(-5))
+    assert float(res.burnout_speed_m_s) == pytest.approx(math.hypot(vx, vy), rel=2e-5)
+    assert float(res.burnout_altitude_m) == pytest.approx(math.hypot(x, y) - RE, rel=2e-5)
+    gamma = math.atan2(x * vx + y * vy, x * vy - y * vx)
+    assert float(res.burnout_gamma_rad) == pytest.approx(gamma, abs=2e-5)
+    # Empuje fuera de la velocidad: la pérdida de guiado es claramente mayor que sin guiado activo.
+    assert res.steering_loss_m_s > 10
+
+
+def test_linear_tangent_guidance_invalid():
+    st = (A.AscentStage(D("1.8E6"), D(280), D(80000), D(8000)), A.AscentStage(D("3E5"), D(320), D(20000), D(2000)))
+    args = (D(3000), D("0.3"), D(10), D(10), D("0.03"), D(repr(MU)), D(repr(RE)))
+    for g in (A.LinearTangentGuidance(1, D("0.5"), D(0)), A.LinearTangentGuidance(3, D("0.5"), D(0)),
+              A.LinearTangentGuidance(2, D("1.6"), D(0)), A.LinearTangentGuidance(True, D("0.5"), D(0)), "lt"):
+        with pytest.raises(ControlError):
+            A.multistage_ascent(st, *args, guidance=g)
+    with pytest.raises(ControlError):
+        P.ascenso_varias_etapas(mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", payload="3 t",
+                                cd="0.3", area="10 m^2", pitch_time="10 s", kick="2 deg",
+                                stages=[dict(thrust="1.8 MN", isp="280 s", propellant="80 t", dry="8 t"),
+                                        dict(thrust="300 kN", isp="320 s", propellant="20 t", dry="2 t")],
+                                guided_from_stage=2, pitch_start="30 deg")
