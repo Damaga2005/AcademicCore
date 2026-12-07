@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-07 - Suite completa del repositorio (local, por fichero)
+
+- Ejecutada fichero a fichero (1002 ficheros `test_*.py`, `-m "not external"`, 4 en paralelo, límite de 20 min
+  por fichero; desde el fichero ~130 con `PYTHONPATH=src`, que necesitan los tests que lanzan subprocesos
+  porque aquí el paquete no está instalado): 966 ficheros con código 0, 32 sin tests recogidos (solo tests
+  externos), 2 con fallos y 2 que agotaron el límite. Junit agregado: 28 254 tests, 1 fallo, 6 errores,
+  572 omitidos o xfail.
+  - `test_circuits_ci16_escalado.py` (6 errores): `ModuleNotFoundError` en el subproceso por falta de
+    `PYTHONPATH`; repetido con `PYTHONPATH=src`: 15 passed.
+  - `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia` (1 fallo): `CIRCUITS_MATRIX.md`
+    desfasado (CI-AN-44 cuenta +16 ficheros y el documento dice +15). Lo introdujo el commit 2fe401d
+    («perf(circuits): optimize F13 calculators»), que ya está en `main`. **Preexistente y de otro Lab**; no se
+    regenera aquí (AGENTS.md: sin cambios entre Labs fuera de alcance).
+  - `test_circuits_ci2_diodos_sin_limites.py` y `test_circuits_laplace_tramos_ondas.py`: agotaron los 20 min
+    con la máquina cargada; se repiten sin ese límite (resultado abajo cuando termine).
+- CI de GitHub: sigue sin arrancar los jobs («recent account payments have failed or your spending limit
+  needs to be increased»); no hay resultado de CI.
+
 ## 2026-12-07 - AerospaceLab: lugar aparente (Meeus 23.a) y cobertura frente a un ejemplo publicado
 
 - `astrometry.apparent_place` y `annual_aberration` (Meeus ec. 23.3, con segundo camino vectorial), entrada
