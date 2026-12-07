@@ -1,4 +1,4 @@
-"""Rejillas regulares de los mapas digitales de la UIT e interpolación bilineal (``ae-itu-grid/1``).
+"""Rejillas regulares de los mapas digitales de la UIT; interpolación bilineal y bicúbica (``ae-itu-grid/2``).
 
 Dominio puro: recibe el texto de un mapa ya leído (la descarga y la caché están en
 ``infrastructure.itu_maps``) y la geometría de su rejilla; no abre ficheros ni red.
@@ -7,8 +7,14 @@ Interpolación: bilineal en los cuatro nodos que rodean el punto, Rec. ITU-R P.1
 §1b (la que citan P.837-7, P.1510-1 y P.839-4). Las filas se convierten a ``Decimal`` solo
 cuando se usan (un mapa de P.837-7 tiene más de un millón de valores).
 
-Longitud: si el punto cae fuera del rango de la rejilla se desplaza ±360° (el mapa de P.1510
-va de −180° a 180°; el de P.839 de 0° a 360°). Latitud fuera del rango de la rejilla → error.
+Bicúbica (``interpolate_bicubic``, la que piden P.1511-3 y otras con 16 nodos): convolución
+cúbica de Keys con a = −0,5 sobre los 4×4 nodos que rodean el punto. El texto de P.1144 Anexo 1
+no se ha obtenido; el núcleo se toma de la nota del «Readme» de P.1511-3 («idéntico a interp2
+bicúbico de Matlab»), que a nuestro entender es la convolución de Keys con a = −0,5. **No se ha
+contrastado con P.1144**: solo con los valores oficiales de la hoja «P.1511 TOPO» (30 casos).
+
+Longitud: si el punto cae fuera del rango útil de la rejilla se desplaza ±360° (el mapa de
+P.1510 va de −180° a 180°; el de P.839 de 0° a 360°). Latitud fuera del rango → error.
 """
 
 from __future__ import annotations
@@ -18,13 +24,30 @@ from decimal import Decimal
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import make_context
 
-ENGINE_VERSION = "ae-itu-grid/1"
+ENGINE_VERSION = "ae-itu-grid/2"
 
 _D = Decimal
 
 
 def _fail(status: ControlStatus, message: str) -> ControlError:
     return ControlError(status, message)
+
+
+_KEYS_A = _D("-0.5")
+
+
+def _keys(x: Decimal, ctx) -> Decimal:
+    """Núcleo cúbico de Keys (a = −0,5) en |x| < 2; 0 fuera."""
+    x = abs(x)
+    a = _KEYS_A
+    x2 = ctx.multiply(x, x)
+    x3 = ctx.multiply(x2, x)
+    if x <= 1:   # (a+2)|x|³ − (a+3)|x|² + 1
+        return ctx.add(ctx.subtract(ctx.multiply(ctx.add(a, 2), x3), ctx.multiply(ctx.add(a, 3), x2)), 1)
+    if x < 2:    # a|x|³ − 5a|x|² + 8a|x| − 4a
+        return ctx.subtract(ctx.add(ctx.subtract(ctx.multiply(a, x3), ctx.multiply(ctx.multiply(5, a), x2)),
+                                    ctx.multiply(ctx.multiply(8, a), x)), ctx.multiply(4, a))
+    return _D(0)
 
 
 def _dec(value: object, label: str) -> Decimal:
@@ -110,3 +133,38 @@ class ItuGrid:
                                ctx.multiply(ctx.multiply(one_r, fc), a[j0 + 1])),
                        ctx.add(ctx.multiply(ctx.multiply(fr, one_c), b[j0]),
                                ctx.multiply(ctx.multiply(fr, fc), b[j0 + 1])))
+
+    def interpolate_bicubic(self, latitude_deg: object, longitude_deg: object) -> Decimal:
+        """Valor bicúbico (Keys, a = −0,5) en (lat, lon) con los 16 nodos vecinos.
+
+        Rango útil: el punto debe tener una fila/columna por un lado y dos por el otro dentro
+        de la rejilla (los mapas de P.1511 traen filas y columnas de envoltura para ello)."""
+        lat = _dec(latitude_deg, "latitud")
+        lon = _dec(longitude_deg, "longitud")
+        ctx = make_context()
+        r = ctx.divide(ctx.subtract(lat, self.lat_first), self.lat_step)
+        if not (1 <= r <= self.rows - 3):
+            raise _fail(ControlStatus.INVALID, f"{self.name}: latitud fuera del rango útil de la rejilla")
+        lon_lo = ctx.add(self.lon_first, self.lon_step)
+        lon_hi = ctx.add(self.lon_first, ctx.multiply(self.columns - 3, self.lon_step))
+        if lon > lon_hi:
+            lon = ctx.subtract(lon, 360)
+        elif lon < lon_lo:
+            lon = ctx.add(lon, 360)
+        if not (lon_lo <= lon <= lon_hi):
+            raise _fail(ControlStatus.INVALID, f"{self.name}: longitud fuera de [{lon_lo}, {lon_hi}]")
+        c = ctx.divide(ctx.subtract(lon, self.lon_first), self.lon_step)
+        i0 = min(int(r), self.rows - 3)
+        j0 = min(int(c), self.columns - 3)
+        fr = ctx.subtract(r, i0)
+        fc = ctx.subtract(c, j0)
+        wr = [_keys(ctx.subtract(d, fr), ctx) for d in (-1, 0, 1, 2)]
+        wc = [_keys(ctx.subtract(d, fc), ctx) for d in (-1, 0, 1, 2)]
+        total = _D(0)
+        for di, w_r in zip((-1, 0, 1, 2), wr):
+            row = self._row(i0 + di)
+            acc = _D(0)
+            for dj, w_c in zip((-1, 0, 1, 2), wc):
+                acc = ctx.add(acc, ctx.multiply(w_c, row[j0 + dj]))
+            total = ctx.add(total, ctx.multiply(w_r, acc))
+        return total

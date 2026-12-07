@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 - AerospaceLab: topografía y geoide, Rec. ITU-R P.1511-3 (A-03)
+
+- `satcom/itu_grid.py` pasa a `ae-itu-grid/2`: `interpolate_bicubic`, convolución cúbica de Keys (a = −0,5) sobre
+  16 nodos. El texto de P.1144 Anexo 1 no se ha obtenido: el núcleo no está contrastado con él.
+- Motor nuevo `satcom/topography.py` (`ae-topography/1`): h_s (`TOPO.dat`) y h_EGM2008 (`EGM2008.txt`) desde
+  lat/lon; ecs. (3)-(4) de conversión elipsoide ↔ geoide (sin caso oficial).
+- `infrastructure/itu_maps.py`: conjunto «p1511-3» (ZIP y dos ficheros con SHA-256) y `load_p1511`.
+- Validación (regla 11): «P.1511 TOPO» 30/30 a 1E-12 (evidencia local, mapas en caché). Mutaciones 11/11.
+  `tests/test_aero_propagacion_topografia.py` 35 passed.
+
 ## 2026-12-07 - AerospaceLab: lluvia y gases (A-03) contra el libro de validación de la UIT
 
 - Motor nuevo `satcom/propagation.py` (`ae-propagation/1`): P.838-3 (k, α de 1 a 1000 GHz; γR = k·R^α con

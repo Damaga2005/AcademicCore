@@ -25,13 +25,16 @@
 | Rec. ITU-R P.837-7 (06/2017, enmiendas editoriales de 2019), `R-REC-P.837-7-201706-S!!PDF-E.pdf` | `b40647adb0e5435543b38af389cd832aa4039c093440a165950182499790f240` |
 | Rec. ITU-R P.1510-1 (06/2017), `R-REC-P.1510-1-201706-I!!PDF-E.pdf` | `1227b90b4ea140ab5a1d30533d3801490d848e93614f4fc07be37205f2f0bfc2` |
 | P.1510-1, mapas `R-REC-P.1510-1-201706-I!!ZIP-E.zip` (huella de cada fichero en `infrastructure/itu_maps.py`) | `3363eafc8e15969136c1e491e26819b5c2c027a64df7cdcdd3ff97fee481c4a5` |
+| Rec. ITU-R P.1511-3 (08/2024), `R-REC-P.1511-3-202408-I!!PDF-E.pdf` | `724e8d71a7c38ac170e52b169a623b5562bef74df0eaf059b6b93d4f35500187` |
+| P.1511-3, mapas `R-REC-P.1511-3-202408-I!!ZIP-E.zip` (TOPO.dat `cbdb8a98…97d9`, EGM2008.txt `47c4d7a4…af1baf`; huellas completas en `infrastructure/itu_maps.py`) | `ba4eb8e06ae2c5056661a1aeae0eab059d2891c4a8eec21f8241a4760c9d6679` |
 | Rec. ITU-R S.580-6 (01/2004), `R-REC-S.580-6-200401-I!!PDF-E.pdf` (solo texto; sin ejemplos numéricos) | `529186072dad7c8fad2e5df3f5d242832d84a9e2297ac82985f2230f086f7bec` |
 | «Validation examples for Study Group 3 Earth-space propagation prediction methods», v8.3.0 (2024-02-12), `CG-3M3J-13-ValEx-Rev8.3.0.xlsx` | `5d2f4b6789de111de50b2be0cc91d9518c873d0e97299e4328abce55088af768` |
 
 ## Qué entra como dato (y por qué no es trabajo del test)
 
 - **P.618:** latitud, hs, f, θ, τ, p, hR y R0.01 son las columnas «Input values» de la hoja. hR (P.839),
-  R0.01 (P.837) y hs (P.1511) salen de mapas digitales de la UIT que el motor **no** implementa: son datos,
+  R0.01 (P.837) y hs (P.1511) salen de mapas digitales de la UIT. Esos mapas ya están en el motor y se validan
+  aparte (secciones de P.839, P.837 y P.1511), pero el test de P.618 no los encadena: ahí siguen siendo datos,
   como en un enunciado. La longitud y la del satélite no se usan (solo sirven en la hoja para obtener θ).
 - **Centelleo (P.618 §2.4.1):** f, θ, D, η, p y el Nwet mediano (columna «Median Nwet (P.453)») son
   entradas; Nwet sale de un mapa de P.453 no implementado. El texto pide 0,01 % < p, pero la hoja evalúa
@@ -73,6 +76,7 @@
 | P.837-7 «Rp» desde lat/lon con los mapas: MT_ii (12) y T_ii de P.1510 (12) por emplazamiento; r_ii, P0_anual y R_p de los 40 casos; **local** | 8 × 24 + 40 × 14 | 752 | 0 | 0 | 0 | 1E-12; MT oficial 0 → 0 exacto; R_p 2E-5 |
 | Mapa precalculado R0,01 (P.837-7 Nota 1) frente al R0,01 de «A_Rain» (método completo): solo la cota de la Nota 1, **no exacto** | 8 | 8 dentro de 0,3 mm/h (3 idénticos; máx. 0,0216) | 0 | 0 | 0 | cota 0,3 mm/h |
 | P.1510-1 «Surf_temp» (T anual y 12 mensuales por bilineal en los mapas oficiales; solo lat/lon como datos; **local**: mapas en caché, no en el repositorio) | 15 × 13 | 195 | 0 | 0 | 0 | 1E-12 relativo |
+| P.1511-3 «P.1511 TOPO» (h_s y h_EGM2008 por bicúbica de 16 nodos en los mapas oficiales; solo lat/lon como datos; **local**) | 15 + 15 | 30 | 0 | 0 | 0 | 1E-12 relativo; 0 exacto si el oficial es 0 |
 | P.618-14 «A_Scint_Shallow» (§2.4.3) — **PARCIAL, no cuenta como resuelto**: A2 y θ2 transcritos | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.618-14 «Att_Tot», cadena completa desde lat/lon | — | 0 | 0 | todas (sin mapas ni gases oblicuos) | 0 | — |
@@ -107,6 +111,8 @@ Decisión del usuario (2026-12-07): los mapas grandes no van en el repositorio. 
 P.1510-1 (`satcom/surface_temperature.py`, `ae-surface-temperature/1`): «Surf_temp» 15 puntos × 13 valores, incluidos ±89,5° y ±179,5°. `tests/test_aero_propagacion_temperatura_superficie.py`.
 
 P.837-7 desde lat/lon (`rain_rate.rain_rate_at_location`, MT_ii de P.837-7 y T_ii de P.1510-1): las 8 × 12 MT_ii coinciden con la columna de entrada de «Rp» (incluidos los meses con 0 mm en 23° N 30° E, exactos), las T_ii en °C con su columna intermedia, y los 40 R_p como con los datos transcritos. El mapa precalculado de R0,01 (Nota 1) no tiene comparación exacta: «A_Rain» da el R0,01 del método completo; diferencias medidas 0 (3 puntos) a 0,0216 mm/h, dentro de la cota de 0,3 de la Nota 1. Mutaciones de rejillas y mapas 6/6 (el desplazamiento de −360° solo por un test de rejilla). `tests/test_aero_propagacion_lluvia_mapas.py`.
+
+P.1511-3 (`satcom/topography.py`, `ae-topography/1`, y `ItuGrid.interpolate_bicubic` en `ae-itu-grid/2`): «P.1511 TOPO», 15 alturas h_s y 15 ondulaciones h_EGM2008, incluidos ±89,5° y ±179,5°; medido en la prueba previa en coma flotante ≤ 1E-13 relativo. Orientación de la rejilla según el «Readme» de cada mapa: esquina superior izquierda «virtual» (+90,125°, −180,125°) en TOPO y (+90 + 2/12°, −180 − 2/12°) en EGM2008, latitud decreciente por filas. **Incertidumbre:** P.1511 remite a la bicúbica de P.1144 Anexo 1, cuyo texto no se ha obtenido; el «Readme» dice que equivale a `interp2` bicúbico de Matlab, y se ha implementado como convolución cúbica de Keys con a = −0,5 (de memoria, no contrastado con P.1144). Lo que lo respalda son los 30 valores oficiales y propiedades sintéticas: reproduce nodos y polinomios de grado ≤ 2 y, sobre x³, da el error de Catmull-Rom t(1 − t)(1 − 2t) calculado a mano. Ecs. (3)-(4) (conversión elipsoide ↔ geoide) implementadas **sin caso oficial**. Mutaciones 11/11 (el desplazamiento −360° solo por la rejilla sintética). `tests/test_aero_propagacion_topografia.py`.
 
 ## Mutaciones
 
@@ -147,7 +153,7 @@ redondeo documentada (1 < x ≤ 1 + 1E-45 → x = 1) y el test pasó de tolerar 
 ## Lo que no se ha validado
 
 - Envolvente de lóbulos laterales S.580 (`link_problems.earth_station_sidelobe_envelope_dbi`): texto contrastado con S.580-6 (recomienda 1 y Nota 3), pero **sin caso oficial numérico**. El contraste destapó un defecto: el tramo empieza en max(1°, 100λ/D), no siempre en 1°; con 50 ≤ D/λ < 100 el motor aceptaba ángulos entre 1° y 100λ/D. Corregido; tests de frontera (D/λ = 50, 75, 100, 200) y mutaciones 3/3. Fuera del tramo (S.465 más allá de 20°, Nota 5 condicional, RR Ap. 7 por debajo) sigue UNSUPPORTED.
-- Mapa P.1511 (altura del terreno, h_s) no implementado. P.837-7, P.1510-1 y P.839-4 hechos (mapas en caché verificada salvo P.839, que va en el repositorio).
+- P.837-7, P.1510-1, P.839-4 y P.1511-3 hechos (mapas en caché verificada salvo P.839, que va en el repositorio). La bicúbica de P.1144 no se ha contrastado con su texto (ver P.1511). Faltan, para la cadena completa desde lat/lon, P.836 (vapor), P.840 (mapas de nubes) y P.453 (Nwet).
 - Gases en trayecto oblicuo: hecho el método instantáneo del Anexo 2 (§1.1 y método 1 de §2.1). También hecho el método por capas
   con refracción (Anexo 1 §2.2.1, §2.2.4-2.2.5, `satcom/gas_layers.py`) con la atmósfera media anual global de
   P.835-6. Ángulos aparentes negativos (§2.2.2, altura rasante) y reciprocidad Espacio-Tierra (§2.2.3,

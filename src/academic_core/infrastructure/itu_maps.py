@@ -85,6 +85,15 @@ DATASETS = {
             "R-REC-P.837-7-Maps.zip/P.837_R001_Maps.zip/R001.TXT": "360cc6fa81df0403ba00a881cc2e0d58cd67123187dd3244f79273bdb330e553",
         },
     ),
+    "p1511-3": Dataset(
+        name="p1511-3",
+        url="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1511-3-202408-I!!ZIP-E.zip",
+        zip_sha256="ba4eb8e06ae2c5056661a1aeae0eab059d2891c4a8eec21f8241a4760c9d6679",
+        members={
+            "R-REC-P1511-3-1.zip/TOPO.dat": "cbdb8a98405da39f81e3265b218d4816d1215a2fcdba23d623259c39c43397d9",
+            "R-REC-P1511-3-2.zip/EGM2008.txt": "47c4d7a45e171a50bb49cdc85f0444bbfbcfbda39d17951e86e9272f645b1baf",
+        },
+    ),
 }
 
 _TIMEOUT_S = 60
@@ -194,3 +203,11 @@ def load_p1510(*, download: bool = True):
     monthly = tuple(p1510_grid(read_member_text("p1510-1", f"T_Month{m:02d}.TXT", download=download),
                                f"P.1510 mes {m}") for m in range(1, 13))
     return annual, monthly
+
+
+def load_p1511(*, download: bool = True):
+    """(mapa TOPO, mapa EGM2008) de P.1511-3 como ``ItuGrid``."""
+    from academic_core.domain.circuits.satcom.topography import p1511_egm_grid, p1511_topo_grid
+    topo = p1511_topo_grid(read_member_text("p1511-3", "R-REC-P1511-3-1.zip/TOPO.dat", download=download))
+    egm = p1511_egm_grid(read_member_text("p1511-3", "R-REC-P1511-3-2.zip/EGM2008.txt", download=download))
+    return topo, egm
