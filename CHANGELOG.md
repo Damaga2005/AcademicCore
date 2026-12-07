@@ -36,6 +36,8 @@
   - `test_aero_ascenso_giro.py`: 16/16. Mutación del guiado: 2/2 detectados.
   - Tierra, astrometría, E0/UI, maniobras, transferencias, estado/Lambert y arquitectura:
     `310 passed, 1 xfailed`.
+- **Vista de la huella en tierra** en la página aeroespacial: los puntos los calcula el motor y se comparan con
+  la huella analítica de una órbita circular (1E-6°). UI y producto aeroespacial: `135 passed, 1 skipped`.
 - **Guiado con objetivo de órbita** (`target_linear_tangent`): calcula φ₀ y φ₁ por disparo para alcanzar
   una altitud y un γ dados en el apagado (300 km y γ = 0 en 4 iteraciones). scipy lo comprueba con su
   propia integración.

@@ -187,6 +187,69 @@ class TransferView(QWidget):
         p.end()
 
 
+class GroundTrackView(QWidget):
+    """Huella en tierra (proyección equirectangular: longitud −180…180°, latitud −90…90°).
+
+    Los puntos (latitud geocéntrica, longitud) vienen del motor (``state_from_elements`` →
+    ``propagate_state`` → ``ground_track``); la vista solo los dibuja y corta la línea donde la
+    longitud salta de +180 a −180. ``segments()`` devuelve los tramos para comprobarlos."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(200)
+        self.setAccessibleName("Vista de la huella en tierra")
+        self.setAccessibleDescription("Latitud y longitud del subpunto del satélite en proyección equirectangular")
+        self.points: list = []
+
+    def set_points(self, points: list) -> None:
+        self.points = list(points)
+        self.update()
+
+    def segments(self) -> list:
+        out, cur = [], []
+        for lat, lon in self.points:
+            if cur and abs(float(lon) - float(cur[-1][1])) > 180:
+                out.append(cur)
+                cur = []
+            cur.append((lat, lon))
+        if cur:
+            out.append(cur)
+        return out
+
+    def paintEvent(self, _event) -> None:
+        from academic_core.ui.theme import current_tokens
+        tk = current_tokens()
+        p = QPainter(self)
+        if not self.points:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter), "Calcula una huella para verla aquí.")
+            p.end()
+            return
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width() - 16, self.height() - 28
+        sx = min(w / 360, 2 * h / 360)
+        x0, y0 = 8 + (w - 360 * sx) / 2, 20 + (h - 180 * sx) / 2
+
+        def pt(lat, lon):
+            return QPointF(x0 + (float(lon) + 180) * sx, y0 + (90 - float(lat)) * sx)
+
+        p.setPen(QPen(QColor(tk.secondary), 1))
+        p.drawRect(QRectF(x0, y0, 360 * sx, 180 * sx))
+        p.setPen(QPen(QColor(tk.secondary), 1, Qt.PenStyle.DotLine))
+        for lat in (-60, -30, 0, 30, 60):
+            p.drawLine(pt(lat, -180), pt(lat, 180))
+        for lon in (-120, -60, 0, 60, 120):
+            p.drawLine(pt(-90, lon), pt(90, lon))
+        p.setPen(QPen(QColor(tk.accent), 2))
+        for seg in self.segments():
+            for a, b in zip(seg, seg[1:]):
+                p.drawLine(pt(*a), pt(*b))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(8, 2, w, 16), int(Qt.AlignmentFlag.AlignLeft),
+                   "Huella · latitud geocéntrica / longitud (°), dos cuerpos, sin precesión")
+        p.end()
+
+
 class OrbitPanel(QWidget):
     """Altitude in, circular-orbit state out (Earth, two-body)."""
 
@@ -294,6 +357,25 @@ class OrbitPanel(QWidget):
         transfer.add(self.btn_transfer)
         left.addWidget(transfer)
         self.last_transfer: dict = {}
+
+        track = Panel("Huella en tierra")
+        track_tip = QLabel("Órbita circular con la altitud de arriba; la huella la calcula el motor.")
+        track_tip.setObjectName("CardStatus")
+        track_tip.setWordWrap(True)
+        track.add(track_tip)
+        self.track_inclination = self._field(track, "Inclinación", "51.6", "Inclinación de la órbita, grados (0–180)")
+        self.track_jd = self._field(track, "Fecha juliana UT", "2461381.5", "Instante inicial (fecha juliana UT)")
+        self.track_orbits = self._field(track, "Vueltas", "2", "Número de vueltas a dibujar (0 < n ≤ 16)")
+        self.btn_track = QPushButton("Calcular huella")
+        self.btn_track.setProperty("class", "subtle")
+        self.btn_track.clicked.connect(self.compute_track)
+        track.add(self.btn_track)
+        self.track_result = QLabel("")
+        self.track_result.setObjectName("CardStatus")
+        self.track_result.setWordWrap(True)
+        self.track_result.setAccessibleName("Resultado de la huella")
+        track.add(self.track_result)
+        left.addWidget(track)
 
         # -- ejercicios: el servicio corrige con el motor; aquí no se calcula nada -----------
         from academic_core.application.aero_exercises import AeroExerciseService
@@ -424,6 +506,9 @@ class OrbitPanel(QWidget):
         self.transfer_view = TransferView()
         self.transfer_view.hide()  # hasta la primera transferencia
         view_panel.add(self.transfer_view, 1)
+        self.track_view = GroundTrackView()
+        self.track_view.hide()  # hasta la primera huella
+        view_panel.add(self.track_view, 1)
 
         results = Panel("Resultados")
         grid = QGridLayout()
@@ -528,6 +613,50 @@ class OrbitPanel(QWidget):
         self.transfer_label.setText(text)
         self.transfer_label.show()
         self._set_state(UiState.SUCCESS, "ÉXITO")
+
+    @staticmethod
+    def solve_ground_track(h_km: str, inclination_deg: str, jd_ut: str, orbits: str, samples_per_orbit: int = 72):
+        """Puntos (latitud geocéntrica °, longitud °) de una órbita circular, con el motor."""
+        from academic_core.domain.circuits.math import decimal_pi, make_context
+        from academic_core.domain.circuits.orbital import ground as GR
+        from academic_core.domain.circuits.orbital import state_vector as SV
+        ctx = make_context()
+        h = Decimal(h_km) * 1000
+        inc = Decimal(inclination_deg)
+        n_orb = Decimal(orbits)
+        jd = Decimal(jd_ut)
+        if h < 0 or not 0 <= inc <= 180 or not 0 < n_orb <= 16:
+            raise ValueError("altitud ≥ 0, inclinación 0–180°, 0 < vueltas ≤ 16")
+        a = EARTH.radius_m + h
+        mu = EARTH.mu_m3_s2
+        inc_r = ctx.divide(ctx.multiply(inc, decimal_pi()), Decimal(180))
+        sv = SV.state_from_elements(mu, Decimal(0), inc_r, Decimal(0), None, None, a_m=a, arg_latitude_rad=Decimal(0)) \
+            if 0 < inc < 180 else SV.state_from_elements(mu, Decimal(0), inc_r, None, None, None, a_m=a,
+                                                         true_longitude_rad=Decimal(0))
+        period = circular_period_s(a, mu)
+        total = int((n_orb * samples_per_orbit).to_integral_value())
+        pts = []
+        for k in range(total + 1):
+            t = ctx.divide(ctx.multiply(period, Decimal(k)), Decimal(samples_per_orbit))
+            st = SV.propagate_state(sv.r_vec, sv.v_vec, t, mu)
+            g = GR.ground_track(st.r_vec, ctx.add(jd, ctx.divide(t, Decimal(86400))), EARTH.radius_m)
+            if not g.verified:
+                raise ValueError("huella sin verificar")
+            pts.append((g.geocentric_latitude_deg, g.longitude_deg))
+        return pts
+
+    def compute_track(self) -> None:
+        try:
+            pts = self.solve_ground_track(self.altitude_km.text().strip(), self.track_inclination.text().strip(),
+                                          self.track_jd.text().strip(), self.track_orbits.text().strip())
+        except Exception as exc:  # entrada no válida o motor que no verifica
+            self.track_result.setText(f"error: {str(exc)[:160]}")
+            return
+        self.track_view.set_points(pts)
+        self.view_empty.hide()
+        self.track_view.show()
+        top = max(float(p[0]) for p in pts)
+        self.track_result.setText(f"{len(pts)} puntos · latitud máxima {top:.2f}°")
 
     def _fill_exercises(self, select: str | None = None) -> None:
         self.exercise_combo.blockSignals(True)

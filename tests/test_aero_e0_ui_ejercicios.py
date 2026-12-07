@@ -381,3 +381,43 @@ def test_ui_own_exercise_form_saves_checks_and_deletes(qtbot, tmp_path):
     panel.delete_own_exercise()
     assert panel.own_result.text().startswith("Borrado")
     assert panel.exercise_combo.count() == n0 and core.aero_exercises.own(ALUMNO) == ()
+
+
+def test_ui_ground_track_against_analytic_circular_track(qtbot, tmp_path):
+    """Huella del panel frente a la huella analítica de una órbita circular en float:
+    lat = asin(sin i · sin u), lon = atan2(cos i · sin u, cos u) − θ(t) (θ = GMST)."""
+    from academic_core.domain.circuits.orbital import EARTH
+    from academic_core.domain.circuits.orbital import orbit_state as OS
+    from academic_core.ui.aerospace import OrbitPanel
+    pts = OrbitPanel.solve_ground_track("420", "51.6", "2461381.5", "1.5", samples_per_orbit=24)
+    a = float(EARTH.radius_m) + 420000.0
+    n = math.sqrt(float(EARTH.mu_m3_s2) / a ** 3)
+    inc = math.radians(51.6)
+    th0 = math.radians(float(OS.gmst_deg(D("2461381.5"))))
+    w_e = math.radians(360.98564736629) / 86400
+    period = 2 * math.pi / n
+    assert len(pts) == 37
+    for k, (lat, lon) in enumerate(pts):
+        t = period * k / 24
+        u = n * t
+        lat_o = math.degrees(math.asin(math.sin(inc) * math.sin(u)))
+        lon_o = math.degrees(math.atan2(math.cos(inc) * math.sin(u), math.cos(u)) - th0 - w_e * t)
+        lon_o = (lon_o + 180) % 360 - 180
+        assert float(lat) == pytest.approx(lat_o, abs=1e-6)
+        assert ((float(lon) - lon_o + 180) % 360) - 180 == pytest.approx(0, abs=1e-6)
+    assert max(float(p[0]) for p in pts) <= 51.6 + 1e-9
+    # Panel: botón → vista con tramos cortados en ±180°.
+    panel = OrbitPanel(_core(tmp_path))
+    qtbot.addWidget(panel)
+    panel.track_orbits.setText("1")
+    panel.compute_track()
+    assert panel.track_view.isVisibleTo(panel) and panel.track_result.text().startswith("73 puntos")
+    segs = panel.track_view.segments()
+    assert sum(len(s) for s in segs) == 73
+    for s in segs:
+        assert all(abs(float(b[1]) - float(a_[1])) <= 180 for a_, b in zip(s, s[1:]))
+    panel.track_inclination.setText("200")
+    panel.compute_track()
+    assert panel.track_result.text().startswith("error")
+    eq = OrbitPanel.solve_ground_track("35786", "0", "2461381.5", "0.5", samples_per_orbit=8)
+    assert all(abs(float(p[0])) < 1e-9 for p in eq)
