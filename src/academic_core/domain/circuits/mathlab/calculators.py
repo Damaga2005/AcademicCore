@@ -1841,7 +1841,7 @@ def _distribucion(peticion: C.Peticion) -> C.Resultado:
     if "expr" not in e:
         raise C.error("BAD_INPUT", "falta 'expr'")
     if calculo == "convolucion" and DS.necesita_criba_simbolica(
-            str(e["expr"]), str(e.get("f", "")), var):
+            str(e["expr"]), DS.normaliza_escalon(str(e.get("f", ""))), var):
         r = DS.criba_simbolica(str(e["expr"]), DS.normaliza_escalon(str(e.get("f", ""))),
                                var, trace)
         sello = V.Seal(V.VERIFIED, "criba simbólica f * δ(t − τ) = f(t − τ)",

@@ -502,3 +502,97 @@ def test_notre_dame_10860_hw5_e_pi_mayor_que_pi_e() -> None:
     assert r.exacto.startswith("e^pi > pi^e: demostrada")
     r = _calc("cotas", {"expr": "pi^e > e^pi"})
     assert "falsa" in r.exacto
+
+
+# ============================== cuarta pasada: fuentes para los casos ampliados (2026-12-07)
+
+# --------- extremos_intervalo con semirrecta (6.042 Spring 2002, In-Class Problems 11 sol.)
+
+def test_mit_6042_s02_icp11_p11b_cantelli() -> None:
+    """6.042 Spring 2002, Solutions to In-Class Problems 11, Problem 11(b): media 200
+    créditos y desviación típica 7; «a tight bound» de la fracción con al menos 235.
+    Oficial: 1/26 (Chebyshev unilateral). «Al menos 235» se transcribe como I = [235, ∞)."""
+    r = _calc("grandes_numeros", {"calculo": "extremos_intervalo", "media": 200,
+                                  "desviacion": 7, "a": 235, "b": "oo", "cerrado": True})
+    assert r.sello.verdict == "verificado"
+    assert Fraction(r.exacto["supremo"]) == Fraction(1, 26)
+    assert r.exacto["supremo_alcanzado"] is True          # «tight»
+
+
+# ------------------------------------- induccion_producto (6.042 Spring 2005; UQ MATH1061)
+
+def test_mit_6042_s05_ps2_p1_producto_telescopico() -> None:
+    """6.042 Spring 2005, Problem Set 2 Solutions, Problem 1: (1 − 1/2)(1 − 1/3)⋯(1 − 1/n)
+    = 1/n para todo n ≥ 2. Oficial: cierto (inducción desde 2)."""
+    cert = {"tesis": "verdadero", "pasos": [{
+        "regla": "induccion_producto", "despues": "verdadero",
+        "antes": {"var": "n", "indice": "k", "inicio": 2, "base": 2,
+                  "termino": "1-1/k", "cota": "1/n", "relacion": "="}}]}
+    r = _calc("verifica_demostracion", {"certificado": cert})
+    assert r.sello.verdict == "verificado" and r.exacto["veredicto"] == "probada"
+
+
+def test_uq_math1061_4_3_q2_factorial_mayor_que_2n() -> None:
+    """University of Queensland, MATH1061 workbook, solución de la sección 4.3, P2:
+    n! > 2ⁿ para todo entero n ≥ 4. n! se transcribe como Π_{k=1}^{n} k (su definición).
+    Oficial: cierto (base 4! = 24 > 16)."""
+    cert = {"tesis": "verdadero", "pasos": [{
+        "regla": "induccion_producto", "despues": "verdadero",
+        "antes": {"var": "n", "indice": "k", "inicio": 1, "base": 4,
+                  "termino": "k", "cota": "2^n", "relacion": ">"}}]}
+    r = _calc("verifica_demostracion", {"certificado": cert})
+    assert r.sello.verdict == "verificado" and r.exacto["veredicto"] == "probada"
+
+
+# ------------------------------- criba simbólica (Stanford EE102, Homework 2-4, Problem 7)
+# La fuente llama u a la entrada; en el motor u(t) es el escalón, así que la entrada se
+# escribe x(t) (renombrar la variable muda no es un paso de la solución).
+
+@pytest.mark.parametrize("apartado, h, entrada, oficial", [
+    ("a", "delta(t)", "h(t)", "h(t)"),          # u = δ: la salida es h
+    ("b", "delta(t)", "x(t)", "x(t)"),          # h = δ: no hace nada
+    ("d", "delta'(t)", "x(t)", "x'(t)"),        # h = δ′: derivador
+    ("e", "delta(t-1)", "x(t)", "x(t-1)"),      # h = δ(t − 1): retardo de 1 s
+])
+def test_stanford_ee102_hw234_p7_sistemas_de_convolucion(apartado, h, entrada, oficial) -> None:
+    """Stanford EE102 (S. Boyd), Homework 2, 3 and 4 Solutions, Problem 7 (a), (b), (d), (e)."""
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": h, "f": entrada})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto.replace(" ", "") == oficial
+
+
+@pytest.mark.parametrize("apartado, h", [("c", "u(t)"), ("f", "u(t)-u(t-1)")])
+def test_stanford_ee102_hw234_p7_no_soportados(apartado, h) -> None:
+    """P7 (c) h = escalón (integrador ∫_{−∞}^t u) y (f) pulso [0, 1] (∫_{t−1}^t u): el motor
+    no convoluciona una entrada abstracta con una función ordinaria y falla cerrado."""
+    with pytest.raises((UnsupportedError, ValidationError)):
+        C.calcular(C.Peticion("distribucion", {"calculo": "convolucion", "expr": h,
+                                               "f": "x(t)"}))
+
+
+# ------------------------- distribuciones concretas (Ulaby & Yagle, soluciones de ejercicios)
+
+def test_ulaby_yagle_ex_1_7_derivada_de_pulso() -> None:
+    """Ulaby & Yagle, *Signals and Systems: Theory and Applications*, Exercise 1-7: el pulso
+    de la figura es x(t) = 2u(t − 3) − 2u(t − 4). Oficial: x′(t) = 2δ(t − 3) − 2δ(t − 4)."""
+    r = _calc("distribucion", {"calculo": "derivada", "expr": "2*u(t-3)-2*u(t-4)"})
+    assert r.sello.verdict == "verificado"
+    assert r.exacto.replace(" ", "").replace("+-", "-") == "2·δ(t−3)-2·δ(t−4)"
+
+
+def _es_escalon_en(texto: str, t0: float) -> bool:
+    """El texto del motor vale u(t − t0) (0 antes, 1 después) en puntos a ambos lados."""
+    e = mx.parse(texto)
+    return all(mx.valor_real(e, {"t": t0 + d}) == (1.0 if d > 0 else 0.0)
+               for d in (-5.0, -0.5, 0.5, 7.0))
+
+
+def test_ulaby_yagle_ex_2_7_parcial() -> None:
+    """Ulaby & Yagle, Exercise 2-7: u(t) ∗ δ(t − 3) − u(t − 4) ∗ δ(t + 1). La solución
+    oficial imprime u(t) ∗ δ(t − 3) = u(t − 3) y u(t − 4) ∗ δ(t + 1) = u(t − 3), y el total 0.
+    **Parcial**: el motor da las dos convoluciones (comparadas con esos valores impresos);
+    la resta final no la hace el motor y no se cuenta como resuelta."""
+    r1 = _calc("distribucion", {"calculo": "convolucion", "expr": "delta(t-3)", "f": "u(t)"})
+    r2 = _calc("distribucion", {"calculo": "convolucion", "expr": "delta(t+1)", "f": "u(t-4)"})
+    assert r1.sello.verdict == r2.sello.verdict == "verificado"
+    assert _es_escalon_en(r1.exacto, 3.0) and _es_escalon_en(r2.exacto, 3.0)

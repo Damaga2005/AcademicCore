@@ -579,3 +579,63 @@ def test_limite_avisa_cuando_el_dominio_impone_un_lado() -> None:
     assert r.exacto == "2" and not r.avisos
     r = _calc("limite", {"expr": "sqrt(x)", "punto": "0", "lado": "+"})
     assert not r.avisos
+
+
+# ============================== cuarta pasada: semirrectas y regresión del escalón
+
+def _lp_semirrecta(mu, s2, a, cerrado, signo):
+    """LP en malla (paso 1/120) para I = [a, ∞)/(a, ∞) (signo 1) o (−∞, a]/(−∞, a) (−1)."""
+    np = pytest.importorskip("numpy")
+    optimize = pytest.importorskip("scipy.optimize")
+    lo, hi = min(a, mu) - 60, max(a, mu) + 60
+    xs = np.unique(np.concatenate([np.arange(lo * 120, hi * 120 + 1) / 120, [a, mu]]))
+    if signo > 0:
+        dentro = (xs >= a) if cerrado else (xs > a)
+    else:
+        dentro = (xs <= a) if cerrado else (xs < a)
+    A = np.vstack([np.ones_like(xs), xs, (xs - mu) ** 2])
+    out = []
+    for sg in (1, -1):
+        r = optimize.linprog(sg * dentro.astype(float), A_eq=A, b_eq=np.array([1.0, mu, s2]),
+                             bounds=(0, None), method="highs")
+        assert r.status == 0
+        out.append(sg * r.fun)
+    return out
+
+
+@pytest.mark.parametrize("mu,s2,a,cerrado,signo", [
+    (200, 49, 235, True, 1), (200, 49, 235, False, 1), (7, 9, 4, False, 1), (7, 9, 4, True, 1),
+    (200, 49, 165, True, -1), (7, 9, 10, False, -1), (7, 9, 4, True, -1), (7, 9, 7, True, 1),
+])
+def test_extremos_semirrecta_contra_lp_y_cantelli(mu, s2, a, cerrado, signo) -> None:
+    entrada = {"calculo": "extremos_intervalo", "media": mu, "varianza": s2, "cerrado": cerrado,
+               "a": a if signo > 0 else "-oo", "b": "oo" if signo > 0 else a}
+    r = _calc("grandes_numeros", entrada)
+    inf, sup = Fraction(r.exacto["infimo"]), Fraction(r.exacto["supremo"])
+    d = Fraction(abs(mu - a))
+    fuera = (mu < a) if signo > 0 else (mu > a)
+    if fuera:                                         # Cantelli por el lado de I
+        assert inf == 0 and sup == s2 / (s2 + d * d)
+    elif d > 0:
+        assert sup == 1 and inf == 1 - s2 / (s2 + d * d)
+    lp_min, lp_max = _lp_semirrecta(mu, s2, a, cerrado, signo)
+    assert lp_min >= float(inf) - 1e-7 and lp_max <= float(sup) + 1e-7
+    assert abs(lp_min - float(inf)) <= (1e-6 if r.exacto["infimo_alcanzado"] else 0.05)
+    assert abs(lp_max - float(sup)) <= (1e-6 if r.exacto["supremo_alcanzado"] else 0.05)
+
+
+def test_extremos_recta_entera_se_rechaza() -> None:
+    _falla("grandes_numeros", {"calculo": "extremos_intervalo", "media": 0, "varianza": 1,
+                               "a": "-oo", "b": "oo"})
+
+
+@pytest.mark.parametrize("f,expr,t0", [("u(t)", "delta(t-3)", 3), ("u(t)", "delta(t-a)", None),
+                                       ("exp(-t)*u(t)", "delta(t-3)", 3)])
+def test_convolucion_con_escalon_no_se_toma_por_abstracta(f, expr, t0) -> None:
+    """Regresión (cuarta pasada): «u(t)» se tomaba por función abstracta, la criba
+    derivaba el escalón y fallaba con NO_RULE."""
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": expr, "f": f})
+    assert r.sello.verdict == "verificado" and "heaviside" in r.exacto
+    if t0 is not None:
+        e = mx.parse(r.exacto)
+        assert mx.valor_real(e, {"t": t0 - 0.5}) == 0 and mx.valor_real(e, {"t": t0 + 0.5}) > 0

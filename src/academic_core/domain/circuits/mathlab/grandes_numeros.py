@@ -749,9 +749,20 @@ def _extremos_intervalo(entrada: dict, s2: Fraction) -> dict:
     (dónde g toca a la indicatriz) y se dice en ``detalle``.
     """
     mu = P.fraccion(entrada.get("media"), "media")
+    cerrado = bool(entrada.get("cerrado"))
+    inf_a = _es_infinito(entrada.get("a"), -1)
+    inf_b = _es_infinito(entrada.get("b"), 1)
+    if inf_a and inf_b:
+        raise C.error("BAD_INPUT", "I = ℝ: P(X ∈ ℝ) = 1, no hay nada que optimizar")
+    if s2 <= 0:
+        raise C.unsupported("varianza nula: X = μ casi seguro, no hay nada que optimizar")
+    if inf_b:
+        return _extremos_semirrecta(mu, s2, P.fraccion(entrada.get("a"), "a"), cerrado, 1)
+    if inf_a:
+        # reflexión X → −X: (−∞, b) pasa a (−b, ∞)
+        return _extremos_semirrecta(-mu, s2, -P.fraccion(entrada.get("b"), "b"), cerrado, -1)
     a = P.fraccion(entrada.get("a"), "a")
     b = P.fraccion(entrada.get("b"), "b")
-    cerrado = bool(entrada.get("cerrado"))
     if not a < b:
         raise C.error("BAD_INPUT", "el intervalo necesita a < b")
     if s2 <= 0:
@@ -890,4 +901,138 @@ def _extremos_intervalo(entrada: dict, s2: Fraction) -> dict:
             "certificados": certificados,
             "detalle": "; ".join([f"ínfimo {inf}" + (" (alcanzado)" if inf_alcanzado else ""),
                                   f"supremo {sup}" + (" (alcanzado)" if sup_alcanzado else "")]
+                                 + notas)}
+
+
+def _es_infinito(v, signo: int) -> bool:
+    t = str(v).replace(" ", "").lower()
+    if signo > 0:
+        return t in ("oo", "+oo", "inf", "+inf", "∞", "+∞", "infinito")
+    return t in ("-oo", "-inf", "-∞", "-infinito")
+
+
+def _extremos_semirrecta(mu: Fraction, s2: Fraction, a: Fraction, cerrado: bool,
+                         refl: int) -> dict:
+    """Extremos de P(X ∈ I) con I = (a, ∞) o [a, ∞) (con ``refl`` = −1 se trabaja con −X
+    y el resultado se escribe para I = (−∞, −a) o (−∞, −a]). Cantelli es el óptimo:
+    testigo de dos puntos y certificado g = ((x − c)/(a − c))² comprobados exactos."""
+    def en_I(x):
+        return x >= a if cerrado else x > a
+
+    def ley(pts):
+        if any(q < 0 for _, q in pts) or sum(q for _, q in pts) != 1:
+            raise C.error("INTERNAL", "testigo con probabilidades inválidas")
+        m = sum(x * q for x, q in pts)
+        if m != mu or sum((x - mu) ** 2 * q for x, q in pts) != s2:
+            raise C.error("INTERNAL", "el testigo no tiene la media o la varianza pedidas")
+        return sum(q for x, q in pts if en_I(x))
+
+    def texto(pts):
+        return _texto_ley([(refl * x, q) for x, q in sorted(pts, key=lambda p: refl * p[0])])
+
+    def certifica(g, dentro: bool, valor: Fraction) -> str:
+        ok = g[2] >= 0 and _g_min(g, None, None) >= 0
+        ok = ok and (_g_min(g, a, None) >= 1 if dentro else _g_min(g, None, a) >= 1)
+        if not ok or _g_esperanza(g, mu, s2) != valor:
+            raise C.error("INTERNAL", "el certificado dual no acota o no da el valor")
+        al, be, ga = g
+        return f"g(y) = {al} + ({be})·y + ({ga})·y², y = {'X' if refl > 0 else '−X'}, E[g] = {valor}"
+
+    d = mu - a
+    ks = (10, 100, 1000)
+    certificados, notas, fam_inf, familia = [], [], [], []
+    testigo_inf = testigo_sup = None
+    if d > 0:
+        # --- μ dentro: supremo 1 alcanzado
+        s_ = d / 2
+        t_ = s2 / s_
+        pts = [(mu - s_, t_ / (s_ + t_)), (mu + t_, s_ / (s_ + t_))]
+        if ley(pts) != 1:
+            raise C.error("INTERNAL", "el testigo del supremo no queda dentro")
+        sup, sup_alc, testigo_sup = Fraction(1), True, texto(pts)
+        # --- ínfimo: 1 − σ²/(σ² + d²) (Cantelli por debajo)
+        V = s2 / (s2 + d * d)
+        c = mu + s2 / d
+        certificados.append("P(X ∉ I) ≤ E[g]: " + certifica(_g_cuadrado(c, c - a), False, V))
+        inf = 1 - V
+        if not cerrado:
+            pts = [(a, V), (c, 1 - V)]
+            if ley(pts) != inf:
+                raise C.error("INTERNAL", "el testigo del ínfimo no da el valor")
+            inf_alc, testigo_inf = True, texto(pts)
+        else:
+            inf_alc = False
+            for k in ks:
+                eps = max(Fraction(1), d) / k
+                e = d + eps
+                Ve = s2 / (s2 + e * e)
+                pts = [(a - eps, Ve), (mu + s2 / e, 1 - Ve)]
+                fam_inf.append({"eps": str(eps), "P": str(ley(pts)), "ley": texto(pts)})
+            notas.append("ínfimo no alcanzado con I cerrado: g = 1 solo en el borde, que está dentro")
+        notas.append(f"ínfimo 1 − σ²/(σ² + d²) con d = {d} (Cantelli)")
+    elif d == 0:
+        # μ en el borde: supremo 1 si cerrado no alcanzado; ínfimo 0 no alcanzado si cerrado
+        sup = Fraction(1)
+        inf = Fraction(0)
+        sup_alc = inf_alc = False
+        for k in ks:
+            eps = Fraction(1, k)
+            p = eps * eps / (s2 + eps * eps)
+            L = s2 / eps
+            arriba = [(a + eps, 1 - p), (a - L, p)]      # casi todo dentro
+            abajo = [(a - eps, 1 - p), (a + L, p)]       # casi todo fuera
+            familia.append({"eps": str(eps), "P": str(ley(arriba)), "ley": texto(arriba)})
+            fam_inf.append({"eps": str(eps), "P": str(ley(abajo)), "ley": texto(abajo)})
+        notas.append("μ en el borde: supremo 1 e ínfimo 0, ninguno alcanzado "
+                     "(una ley a un solo lado de μ con media μ es constante)")
+        certificados.append("sin certificado: los valores son los triviales 0 y 1")
+    else:
+        e = -d
+        # --- ínfimo 0 alcanzado: toda la masa fuera de I
+        t_ = e if not cerrado else e / 2
+        s_ = s2 / t_
+        pts = [(mu + t_, s_ / (s_ + t_)), (mu - s_, t_ / (s_ + t_))]
+        if ley(pts) != 0:
+            raise C.error("INTERNAL", "el testigo del ínfimo no queda fuera")
+        inf, inf_alc, testigo_inf = Fraction(0), True, texto(pts)
+        # --- supremo de Cantelli
+        sup = s2 / (s2 + e * e)
+        c = mu - s2 / e
+        certificados.append("P(X ∈ I) ≤ E[g]: " + certifica(_g_cuadrado(c, a - c), True, sup))
+        if cerrado:
+            pts = [(a, sup), (c, 1 - sup)]
+            if ley(pts) != sup:
+                raise C.error("INTERNAL", "el testigo del supremo no da la cota")
+            sup_alc, testigo_sup = True, texto(pts)
+        else:
+            sup_alc = False
+            for k in ks:
+                eps = max(Fraction(1), e) / k
+                ee = e + eps
+                q = s2 / (s2 + ee * ee)
+                pts = [(a + eps, q), (mu - s2 / ee, 1 - q)]
+                familia.append({"eps": str(eps), "P": str(ley(pts)), "ley": texto(pts)})
+            notas.append("supremo no alcanzado con I abierto: g = 1 solo en el borde, fuera de I")
+        notas.insert(0, f"μ fuera de I: ínfimo 0 alcanzado; supremo σ²/(σ² + d²) con "
+                        f"d = {e} (Cantelli)")
+    for f in familia:
+        if not Fraction(f["P"]) < sup:
+            raise C.error("INTERNAL", "la familia del supremo lo supera")
+    for f in fam_inf:
+        if not Fraction(f["P"]) > inf:
+            raise C.error("INTERNAL", "la familia del ínfimo lo supera")
+    borde = refl * a
+    if refl > 0:
+        texto_I = f"[{borde}, ∞)" if cerrado else f"({borde}, ∞)"
+    else:
+        texto_I = f"(−∞, {borde}]" if cerrado else f"(−∞, {borde})"
+    return {"calculo": "extremos_intervalo", "media": str(refl * mu), "varianza": str(s2),
+            "intervalo": texto_I,
+            "infimo": str(inf), "infimo_alcanzado": inf_alc, "testigo_infimo": testigo_inf,
+            "familia_infimo": fam_inf,
+            "supremo": str(sup), "supremo_alcanzado": sup_alc,
+            "testigo_supremo": testigo_sup, "familia_supremo": familia,
+            "certificados": certificados,
+            "detalle": "; ".join([f"ínfimo {inf}" + (" (alcanzado)" if inf_alc else ""),
+                                  f"supremo {sup}" + (" (alcanzado)" if sup_alc else "")]
                                  + notas)}

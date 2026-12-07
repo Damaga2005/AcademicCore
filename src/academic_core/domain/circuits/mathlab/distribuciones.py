@@ -1365,11 +1365,12 @@ def criba_simbolica(expr: str, f: str, var: str = "t",
             raise _error("BAD_INPUT", f"f no se lee: {exc}") from None
         if mx.variables(F) - {var}:
             raise _no("f con letras además de la variable: fuera de alcance")
-        derivadas = [F]
-        for _ in range(3):
+    orden_max = max(o for *_, o in impulsos)
+    if abstracta is None:
+        derivadas = [F]                      # solo hasta el orden que hace falta
+        for _ in range(orden_max):
             derivadas.append(DMV.differentiate(derivadas[-1], var))
     piezas_txt = []
-    orden_max = max(o for *_, o in impulsos)
     for c, k, tau, o in impulsos:
         if k == 0:
             continue
@@ -1411,7 +1412,7 @@ def criba_simbolica(expr: str, f: str, var: str = "t",
     for prueba in pruebas:
         Fp = mx.parse(prueba)
         dFp = [Fp]
-        for _ in range(3):
+        for _ in range(orden_max):
             dFp.append(DMV.differentiate(dFp[-1], var))
         for valores in instancias:
             Ei = E

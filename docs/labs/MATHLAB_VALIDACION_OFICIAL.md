@@ -309,6 +309,17 @@ Tercera pasada (2026-12-07): los 4 no soportados pasan a resolverse en el motor,
 | MIT 18.01SC Fall 2010, «Limits at Infinity of eˣ/x and x/eˣ» (ex88sol), a) | ∞ | `+∞` | **resuelto, coincide** |
 | 18.01SC ex88sol, b) — lím x/eˣ | 0 | `0` | **resuelto, coincide** |
 | Notre Dame Math 10860 (Spring 2020), Homework 5 sol., ej. 4 — ¿e^π o π^e? | e^π > π^e | `cotas`: `e^pi > pi^e: demostrada`; `pi^e > e^pi: falsa` | **resuelto, coincide** |
+| MIT 6.042 Spring 2002, Solutions to In-Class Problems 11, P11(b) — media 200, σ = 7, fracción con ≥ 235 créditos | cota «tight» 1/26 (Chebyshev unilateral) | `extremos_intervalo` en [235, ∞): supremo 1/26, alcanzado | **resuelto, coincide** |
+| MIT 6.042 Spring 2005, PS2 Solutions, P1 — (1 − 1/2)(1 − 1/3)⋯(1 − 1/n) = 1/n, n ≥ 2 | cierto | `induccion_producto` (inicio 2, base 2): `probada` | **resuelto, coincide** |
+| University of Queensland, MATH1061 workbook, sol. 4.3 P2 — n! > 2ⁿ para n ≥ 4 | cierto | `induccion_producto` (Π_{k=1}^{n} k, base 4, cota 2ⁿ): `probada` | **resuelto, coincide** |
+| Stanford EE102 (S. Boyd), Homework 2-4 Solutions, P7(a) — entrada u = δ | y = h | `h(t)` | **resuelto, coincide** |
+| Stanford EE102, P7(b) — h = δ | y = u (no hace nada) | `x(t)` (entrada renombrada) | **resuelto, coincide** |
+| Stanford EE102, P7(d) — h = δ′ | y = u′ (derivador) | `x'(t)` | **resuelto, coincide** |
+| Stanford EE102, P7(e) — h = δ(t − 1) | y = u(t − 1) (retardo) | `x(t - 1)` | **resuelto, coincide** |
+| Stanford EE102, P7(c) — h = escalón | y = ∫_{−∞}^{t} u (integrador) | `BAD_INPUT`: la criba no convoluciona una entrada abstracta con una función ordinaria | **no soportado** |
+| Stanford EE102, P7(f) — h = pulso en [0, 1] | y = ∫_{t−1}^{t} u | ídem | **no soportado** |
+| Ulaby & Yagle, *Signals and Systems: Theory and Applications*, sol. Exercise 1-7 — derivada de x(t) = 2u(t − 3) − 2u(t − 4) (figura) | 2δ(t − 3) − 2δ(t − 4) | `2·δ(t − 3) + -2·δ(t − 4)` | **resuelto, coincide** |
+| Ulaby & Yagle, sol. Exercise 2-7 — u(t) ∗ δ(t − 3) − u(t − 4) ∗ δ(t + 1) | u(t − 3) y u(t − 3) (impresos); total 0 | las dos convoluciones: `heaviside(t - 3)`, `heaviside(t - -1 - 4)`; la resta no la hace el motor | **parcial** |
 | MIT 6.003, HW5 P3 — qué par de a, b, c da cada convolución dibujada | elección gráfica | — | **excluido**: respuesta de identificación sobre figuras, no un valor calculable |
 | MIT 6.003 Spring 2010, Quiz 2 P1 — dibujar x₁ ∗ x₂ | gráfica | — | **excluido**: la respuesta oficial es una gráfica sin valores impresos |
 
@@ -320,13 +331,28 @@ caso de la UPC ya contaba en la §2 por `EV.discusion_parametro`; aquí cuenta p
 `limite` (ML-2), no de ML-24…37; se añadieron aquí porque ejercen el aviso de lado nuevo y no
 se suman al recuento de la §1. En 6.042J PS2 P1 el test escribe el cociente del enunciado con
 la notación de producto Π (transcripción de la misma expresión, no un paso de la
-demostración).
+demostración); en UQ 4.3 P2, n! se escribe Π_{k=1}^{n} k, que es su definición. En Stanford
+EE102 la entrada se llama u en la fuente y x en el test, porque en el motor u(t) es el
+escalón (cambio de nombre de una variable muda). Los casos de Stanford y Ulaby son de ML-32
+(distribuciones).
 
-**Recuento de la §5 (2026-12-07, tercera pasada):** 45 casos en alcance: 45 resueltos por el motor y coinciden, 0 discrepancias, 0 parciales, 0 no soportados; 2 excluidos (con motivo en la tabla).
+Cuarta pasada (2026-12-07), búsqueda de fuentes para los casos ampliados:
+- `extremos_intervalo` acepta semirrectas (`a: "-oo"` o `b: "oo"`), con Cantelli como óptimo
+  (testigo de dos puntos y certificado dual exactos).
+- Corregido un defecto introducido en la propia ampliación de la criba: con `f: "u(t)"`, el
+  escalón se tomaba por función abstracta y la criba fallaba al derivarlo (`NO_RULE`). Ahora
+  se normaliza `u` antes de decidir el camino, y se deriva solo hasta el orden necesario.
+- No se halló solución oficial para δ(αt − β) con α ≠ ±1, g(t)·δ ni intervalos acotados no
+  simétricos: siguen validados solo por tests propios.
+
+**Recuento de la §5 (2026-12-07, cuarta pasada):** 56 casos en alcance: 53 resueltos por el motor y coinciden, 0 discrepancias, 1 parcial, 2 no soportados; 2 excluidos (con motivo en la tabla).
 
 Comando: `PYTHONPATH=src python -m pytest tests/test_mathlab_validacion_oficial_internacional.py -q -p no:cacheprovider`
-→ **45 passed** (29 funciones, algunas parametrizadas; local, 2026-12-07; CI no ejecutado). Los
-2 excluidos no tienen test.
+→ **56 passed** (36 funciones, algunas parametrizadas; local, 2026-12-07; CI no ejecutado). Los
+2 no soportados se comprueban fallando cerrados; el parcial (Ulaby 2-7) compara solo las dos
+convoluciones con los valores intermedios impresos y no cuenta como resuelto. Los 2 excluidos
+no tienen test. Tolerancia nueva: un escalón del motor se compara evaluándolo a ambos lados del
+salto (t₀ ± 0.5, t₀ − 5, t₀ + 7), con igualdad exacta 0/1.
 
 Fuentes:
 [18.100B PS2 sol.](https://ocw.mit.edu/courses/18-100b-analysis-i-fall-2010/ebad7d7b82ee61ea72fbab92a3e5937f_MIT18_100BF10_pset2sol.pdf) ·
@@ -348,11 +374,16 @@ Fuentes:
 [Putnam 1968 (archivo Kalva)](https://prase.cz/kalva/putnam/psoln/psol681.html) ·
 [18.01SC ex05sol](https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/5014374a5054c09b52041b1fe02774ba_MIT18_01SCF10_ex05sol.pdf) ·
 [18.01SC ex88sol](https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/30e0d666646354593044bb9e2349bd02_MIT18_01SCF10_ex88sol.pdf) ·
-[Notre Dame Math 10860 HW5 sol.](https://www3.nd.edu/~dgalvin1/10860/10860_S20/10860-homework5_sols.pdf).
+[Notre Dame Math 10860 HW5 sol.](https://www3.nd.edu/~dgalvin1/10860/10860_S20/10860-homework5_sols.pdf) ·
+[6.042 S02 In-Class Problems 11 sol.](https://courses.csail.mit.edu/6.042/past-devel/archive/spring02/handouts/miscellaneous/week12/problems-sol.pdf) ·
+[6.042 S05 PS2 sol.](https://courses.csail.mit.edu/6.042/past-devel/archive/spring05/psets/pset2.pdf) ·
+[UQ MATH1061 sol. 4.3 P2](https://courses.smp.uq.edu.au/MATH1061Ips/wkbooksols/chap4/S4_3_2solution.htm) ·
+[Stanford EE102 HW 2-4 sol.](https://web.stanford.edu/class/ee102k/hw234sol.pdf) ·
+[Ulaby & Yagle, soluciones de ejercicios](https://ss2.eecs.umich.edu/pdf/ulaby_exercise_solutions.php).
 
 **Sigue sin ejercicio oficial (gap de regla 11 declarado):**
 - `verifica_demostracion`: 2 de sus 17 reglas tienen ahora ejercicio oficial
-  (`induccion_suma`, dos casos; `induccion_producto`, uno); las otras 15 no. Las soluciones de 18.100B PS1 y PS2 P2 son
+  (`induccion_suma`, dos casos; `induccion_producto`, tres, uno con 2ⁿ); las otras 15 no. Las soluciones de 18.100B PS1 y PS2 P2 son
   demostraciones en prosa; pasarlas a certificado sería trabajo del test, y no se ha hecho.
 - `cotas`: π < 22/7 y e^π > π^e. Las cotas de γ (literatura declarada) y las comparaciones con
   funciones que `cotas` no acota (trigonométricas) no tienen ejercicio.
@@ -360,13 +391,16 @@ Fuentes:
 - Guía evanescente y resultado de escape (ML-31). La guía oficial hallada (8.03) solo pide el
   corte; 8.01 F16 PS8 (escape) es un enunciado sin solución publicada. Puiseux en puntos
   finitos sin ejercicio.
-- `D.convolucion_distribuciones` con datos concretos: solo se halló la identidad general de
-  18.03SC (ahora resuelta por la criba simbólica) y ejercicios gráficos de 6.003 (excluidos).
+- `D.convolucion_distribuciones` con datos concretos: Ulaby 2-7 queda parcial (el motor no
+  combina dos convoluciones en una entrada); 6.003 sigue excluido (gráfico).
+- Criba simbólica: δ(αt − β) con |α| ≠ 1, g(t)·δ y δ″/δ‴ sin ejercicio oficial; δ y δ′ sí
+  (Stanford EE102). `extremos_intervalo` en intervalos acotados no simétricos o cerrados, sin
+  ejercicio; semirrecta (Cantelli) sí (6.042 S02).
 - RealRoot de grado ≥ 5, Lagrange/d'Alembert y Puiseux fraccionario (ML-36).
 - `ln` de sumas dominantes y `sqrt(S²)` (ML-37).
 
 **Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
 `convolucion`, `sustitucion_euler`, `senales`, `rango_parametrico`, `verifica_demostracion`
-`cotas`, `campos/corte`, `distribucion` o `limite` sean correctas en general. Los 45 casos
-validan solo esos 45 ejercicios (AGENTS.md,
+`cotas`, `campos/corte`, `distribucion` o `limite` sean correctas en general. Los 53 casos
+resueltos validan solo esos 53 ejercicios (AGENTS.md,
 reglas 1-2 y 11).
