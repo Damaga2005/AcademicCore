@@ -24,6 +24,7 @@ from academic_core.domain.circuits.mathlab import probabilidad as P
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculators import _finalizar, con_discrepancia
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def _dict(peticion: C.Peticion, que: str) -> dict:
@@ -97,7 +98,8 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
     calculo = str(e.get("calculo", "bayes"))
     trace = Trace()
     if calculo == "bayes":
-        r = B.bayes(e["previas"], e["verosimilitudes"], str(e.get("evidencia", "B")), trace,
+        r = B.bayes(e["previas"], e["verosimilitudes"],
+                    str(e["evidencia"]) if e.get("evidencia") is not None else None, trace,
                     peticion.semilla)
         arbol = r.arbol()
         trace.regla("bayes.arbol", "árbol: " + "; ".join(
@@ -442,6 +444,14 @@ def _densidad(peticion: C.Peticion, e: dict) -> C.Resultado:
         r = VC.convolucion(d, d2, trace)
         exacto["f_Z"] = "; ".join(f"{mx.text(f)} en [{'−∞' if lo is None else lo}, "
                                   f"{'+∞' if hi is None else hi}]" for lo, hi, f in r)
+        try:
+            mz = VC.momentos(VC.densidad_de_tramos(r, "z"), trace)
+        except (UnsupportedError, ValidationError) as exc:
+            # sin momentos exactos (colas, primitiva no elemental): se dice, no se inventa
+            exacto["E[Z]"] = exacto["Var(Z)"] = f"no calculado ({exc})"
+        else:
+            exacto["E[Z]"] = mx.text(mz.media)
+            exacto["Var(Z)"] = mx.text(mz.varianza)
 
         def fz(zv):
             for lo, hi, f in r:

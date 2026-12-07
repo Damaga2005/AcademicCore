@@ -215,6 +215,14 @@ def test_tema4_p3_convolucio_suma_uniformes_simpson():
     assert res_conv[0][0] == Fraction(-1, 1) and res_conv[0][1] == Fraction(0, 1)
     assert res_conv[1][0] == Fraction(0, 1) and res_conv[1][1] == Fraction(1, 1)
     assert any("z" in str(t[2]) for t in res_conv)
+    # E[Z] y Var(Z) los calcula el motor (regla 11): el test transcribe las dos
+    # densidades del enunciado y compara con la solución oficial E[Z]=0, Var(Z)=1/6.
+    r = C.calcular(C.Peticion("variable_aleatoria", {
+        "densidad": [["1", "-1/2", "1/2"]], "calculo": "convolucion",
+        "densidad2": [["1", "-1/2", "1/2"]]}))
+    assert r.ok and r.sello.verdict == "verificado"
+    assert r.exacto["E[Z]"] == "0"
+    assert r.exacto["Var(Z)"] == "1/6"
 
 
 def test_tema4_p4_transformacio_box_muller_jacobia_2d():

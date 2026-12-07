@@ -99,12 +99,15 @@ class ResultadoContorno:
     var: str
     curva_tipo: str
     polos_interiores: list[tuple[mx.Expr, mx.Expr]]  # (polo, residuo)
-    integral: mx.Expr
+    integral: mx.Expr | None
     integral_num: complex
     traza: Trace
     sello: V.Seal
+    error: float | None = None      # cota del error si el valor es solo numérico
 
     def texto(self) -> str:
+        if self.integral is None:
+            return f"∮ {mx.pretty(self.expr)} d{self.var} ≈ {self.integral_num:.12g}"
         return f"∮ {mx.pretty(self.expr)} d{self.var} = {mx.pretty(self.integral)}"
 
 
@@ -265,6 +268,10 @@ def _coeficientes_laurent(f: mx.Expr, var: str, z0: mx.Expr,
         racional = _laurent_racional(f, var, z0q, hasta)
         if racional is not None:
             return racional
+    else:
+        algebraica = _laurent_algebraica(f, var, z0, hasta)
+        if algebraica is not None:
+            return algebraica
     try:
         return _laurent_general(f, var, z0, hasta)
     except ValidationError as exc:
@@ -290,13 +297,12 @@ def _laurent_general(f: mx.Expr, var: str, z0: mx.Expr,
                       "(coeficientes fuera de ℚ(i)): sin forma exacta") from None
         if serie is None:        # f ≡ 0 cerca de z0
             return 0, []
-        # se piden 3 términos de más y se descartan: el último coeficiente de
-        # ``limite._laurent`` puede ser relleno (sin(u)/u⁴ con n = 7 da 0 donde
-        # va −1/5040); la fórmula de Cauchy lo detectaba como discrepancia
+        # ``limite._laurent`` devuelve n coeficientes exactos (ya no rellena el
+        # último con 0: corregido en origen el 2026-12-07)
         util = max(hasta - serie.m + 1, 1)
-        if n >= util + 3 and len(serie.c) >= util + 1:
+        if len(serie.c) >= util:
             return serie.m, [_pliega_i(c) for c in serie.c[:util]]
-        n = util + 3
+        n = util
     raise _no("la serie de Laurent no alcanza el orden pedido")
 
 
@@ -431,6 +437,233 @@ def serie_laurent(expr: mx.Expr | str, var: str = "z", centro: mx.Expr | str = "
 # Integrales de Contorno por Teorema de los Residuos
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Polos algebraicos: aritmética exacta en ℚ[x]/(s) (auditoría 2026-12-07)
+# ---------------------------------------------------------------------------
+
+def _numerador_entero(P: mx.Expr, var: str) -> None:
+    for nodo in mx._walk(P):
+        if isinstance(nodo, mx.Call) and mx.depends(nodo, var) and nodo.name not in _ENTERAS:
+            raise _no(f"«{nodo.name}» en el numerador puede tener singularidades propias: "
+                      "solo se aceptan numeradores enteros (polinomios, exp, sen, cos, senh, cosh)")
+        if isinstance(nodo, (mx.Div, mx.Root)) and mx.depends(nodo, var):
+            raise _no("el numerador no es una función entera: escribe f como P/Q")
+
+
+def _raiz_exacta(polo) -> mx.Expr | None:
+    """La raíz como expresión exacta si su factor racional mínimo hallado es de
+    grado ≤ 2; None si no (raíz de un factor irreducible de grado ≥ 3)."""
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    g = polo.menor
+    if g is None:
+        return None
+    if len(g) == 2:
+        return mx.Num(-g[0] / g[1])
+    mejor, dist = None, None
+    for v in AL._cuadratica_exacta(list(g)):
+        if isinstance(v, tuple):
+            re, im = v
+            re = mx.Num(re) if isinstance(re, Fraction) else re
+            im = mx.Num(im) if isinstance(im, Fraction) else im
+            e = mx.Add(re, mx.Mul(im, mx.Const("i")))
+        else:
+            e = mx.Num(v) if isinstance(v, Fraction) else v
+        d = abs(complex(mx.evaluate(e, {})) - polo.numerico)
+        if dist is None or d < dist:
+            mejor, dist = e, d
+    return mejor if dist is not None and PA.cerca(polo.numerico,
+                                                  complex(mx.evaluate(mejor, {}))) else None
+
+
+def _en_raiz(A, polo, r: mx.Expr) -> mx.Expr:
+    """A(r) exacto y plegado (A se reduce antes módulo el factor mínimo)."""
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    A = PA.mod(A, polo.menor) if polo.menor is not None else A
+    total: mx.Expr = mx.ZERO
+    for j, c in enumerate(A):
+        if c:
+            total = mx.Add(total, mx.Mul(mx.Num(c), mx.Pow(r, mx.Num(Fraction(j)))
+                                          if j else mx.Num(Fraction(1))))
+    return _pliega_i(total)
+
+
+def _derivadas(P: mx.Expr, var: str, n: int) -> list[mx.Expr]:
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+
+    out, d = [], P
+    for j in range(n):
+        if j:
+            d = DM.differentiate(d, var)
+        out.append(mx.Div(d, mx.Num(Fraction(math.factorial(j)))))
+    return out
+
+
+def _laurent_algebraica(f: mx.Expr, var: str, z0: mx.Expr, hasta: int
+                        ) -> tuple[int, list[mx.Expr]] | None:
+    """Serie exacta de P/Q (Q ∈ ℚ[z]) en un polo z0 algebraico fuera de ℚ(i),
+    o None si f no es de esa forma o z0 no es un polo de f."""
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    P, Q = _extrae_num_den(f, var)
+    cq = mx._coeficientes(Q, var)
+    if cq is None or len(PA.norm(cq)) < 2:
+        return None
+    try:
+        z0c = complex(mx.evaluate(z0, {}))
+    except Exception:  # noqa: BLE001
+        return None
+    polo = next((p for p in PA.polos_de(PA.norm(cq)) if PA.cerca(p.numerico, z0c)), None)
+    if polo is None:
+        return None
+    _numerador_entero(P, var)
+    cp = mx._coeficientes(P, var)
+    k = polo.k
+    n = max(1, hasta + k + 1)
+    if cp is not None:
+        anillo = PA.coeficientes_laurent(PA.norm(cp), PA.norm(cq), polo.s, k, n)
+        coefs = [_en_raiz(c, polo, z0) for c in anillo]
+    else:
+        b = PA.coeficientes_laurent([Fraction(1)], PA.norm(cq), polo.s, k, n)
+        bz = [_en_raiz(c, polo, z0) for c in b]
+        pz = [mx.substitute(d, var, z0) for d in _derivadas(P, var, n)]
+        coefs = []
+        for m_ in range(n):
+            t: mx.Expr = mx.ZERO
+            for j in range(m_ + 1):
+                t = mx.Add(t, mx.Mul(pz[j], bz[m_ - j]))
+            coefs.append(_pliega_i(t))
+    # recortar ceros iniciales (numerador que se anula en z0)
+    m = -k
+    while coefs and mx.evaluate(coefs[0], {}) is not None and abs(
+            complex(mx.evaluate(coefs[0], {}))) < 1e-14 and mx.exact_value(coefs[0]) == 0:
+        coefs.pop(0)
+        m += 1
+    util = max(hasta - m + 1, 1)
+    return m, coefs[:util]
+
+
+def _contorno_algebraico(f: mx.Expr, var: str, zc: complex, radio: float, trace: Trace):
+    """(interiores, exacta | None, numérica, error) por residuos en ℚ[x]/(s).
+
+    Para P polinómico, la suma de residuos sobre un grupo de polos interiores
+    que forma un factor racional g de s es la traza Tr(A mod g): exacta aunque
+    las raíces no tengan expresión (z³ − 2). Si no forman factor racional, o P
+    no es polinómico y la raíz no tiene expresión exacta, el valor es numérico
+    y se declara así. None si f no es P/Q con Q ∈ ℚ[z]."""
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    P, Q = _extrae_num_den(f, var)
+    cq = mx._coeficientes(Q, var)
+    if cq is None:
+        return None
+    _numerador_entero(P, var)
+    cq = PA.norm(cq)
+    if len(cq) < 2:
+        return [], mx.ZERO, 0j, None
+    cp = mx._coeficientes(P, var)
+    cp = PA.norm(cp) if cp is not None else None
+    polos = PA.polos_de(cq)
+    trace.regla("contorno.polos", "polos (ceros de " + mx.text(Q) + "): " + ", ".join(
+        f"{p.numerico.real:.6g}{p.numerico.imag:+.6g}i (orden {p.k})" for p in polos),
+        why="descomposición libre de cuadrados del denominador (Yun) y raíces pulidas; "
+            "los residuos se calculan en ℚ[x]/(s), sin aproximar")
+    interiores: list[tuple[mx.Expr, mx.Expr]] = []
+    exacta: mx.Expr | None = mx.ZERO
+    numerica, error = 0j, 0.0
+    grupos: dict[tuple, list] = {}
+    for p in polos:
+        d = abs(p.numerico - zc)
+        if abs(d - radio) < 1e-9 * max(1.0, radio):
+            raise _error("SINGULARITY_ON_CONTOUR",
+                         f"el polo ≈ {p.numerico:.10g} cae sobre el contorno")
+        if d < radio:
+            grupos.setdefault((tuple(p.s), p.k), []).append(p)
+        else:
+            trace.regla("contorno.polo_exterior",
+                        f"polo ≈ {p.numerico:.6g} exterior (|z − c| = {d:.4g} ≥ {radio})")
+    for (s_, k), ps in grupos.items():
+        s_ = list(s_)
+        if cp is not None:
+            A = PA.residuo_en_anillo(cp, cq, s_, k)
+            g = PA.factor_de([p.numerico for p in ps], s_)
+            exprs = [_raiz_exacta(p) for p in ps]
+            for p, r in zip(ps, exprs):
+                rn = PA.evalua(A, p.numerico)
+                interiores.append((r if r is not None else mx.Sym(f"≈{p.numerico:.10g}"),
+                                   _en_raiz(A, p, r) if r is not None else
+                                   mx.Sym(f"≈{rn:.10g}")))
+            if g is not None:
+                t = PA.traza(A, g)
+                trace.regla("contorno.traza",
+                            f"Σ Res sobre las {len(ps)} raíces interiores de "
+                            f"{_texto_pol(g, var)} = Tr(A mod g) = {t}",
+                            why="la suma de A(r) sobre todas las raíces de un factor "
+                                "racional g es la traza: identidades de Newton, exacta")
+                if exacta is not None:
+                    exacta = mx.Add(exacta, mx.Num(t))
+                numerica += complex(float(t))
+            elif all(r is not None for r in exprs):
+                # sin factor racional común, pero cada raíz tiene forma exacta
+                # (p. ej. solo i·√2 dentro): suma de los residuos exactos
+                parcial: mx.Expr = mx.ZERO
+                for p, r in zip(ps, exprs):
+                    parcial = mx.Add(parcial, _en_raiz(A, p, r))
+                parcial = _pliega_i(parcial)
+                if exacta is not None:
+                    exacta = mx.Add(exacta, parcial)
+                numerica += complex(mx.evaluate(parcial, {}))
+            else:
+                v = sum((PA.evalua(A, p.numerico) for p in ps), 0j)
+                trace.regla("contorno.numerico",
+                            f"los polos interiores de {_texto_pol(s_, var)} no forman un "
+                            f"factor racional: Σ Res ≈ {v:.12g} (A exacto, raíces numéricas)",
+                            why="sin factor racional no hay forma cerrada en ℚ; se evalúa el "
+                                "residuo exacto A(x) en las raíces pulidas")
+                exacta = None
+                numerica += v
+                error += 1e-12 * max(1.0, abs(v)) * len(ps)
+        else:
+            b = PA.coeficientes_laurent([Fraction(1)], cq, s_, k, k)
+            ders = _derivadas(P, var, k)
+            for p in ps:
+                r = _raiz_exacta(p)
+                if r is not None:
+                    t: mx.Expr = mx.ZERO
+                    for j in range(k):
+                        t = mx.Add(t, mx.Mul(mx.substitute(ders[j], var, r),
+                                             _en_raiz(b[k - 1 - j], p, r)))
+                    res = _pliega_i(t)
+                    interiores.append((r, res))
+                    if exacta is not None:
+                        exacta = mx.Add(exacta, res)
+                    numerica += complex(mx.evaluate(res, {}))
+                else:
+                    v = sum((complex(mx.evaluate(ders[j], {var: p.numerico}))
+                             * PA.evalua(b[k - 1 - j], p.numerico) for j in range(k)), 0j)
+                    interiores.append((mx.Sym(f"≈{p.numerico:.10g}"), mx.Sym(f"≈{v:.10g}")))
+                    exacta = None
+                    numerica += v
+                    error += 1e-12 * max(1.0, abs(v))
+    for polo_e, res_e in interiores:
+        trace.regla("contorno.polo_interior",
+                    f"polo interior {mx.text(polo_e)}: Res = {mx.text(res_e)}")
+    if exacta is not None:
+        exacta = _pliega_i(exacta)
+    return interiores, exacta, numerica, (error if exacta is None else None)
+
+
+def _texto_pol(c, var: str) -> str:
+    partes = []
+    for j in range(len(c) - 1, -1, -1):
+        if c[j]:
+            partes.append(f"{c[j]}·{var}^{j}" if j > 1 else (f"{c[j]}·{var}" if j == 1
+                                                              else f"{c[j]}"))
+    return " + ".join(partes).replace("1·", "") or "0"
+
+
 def _polos(f: mx.Expr, var: str) -> list[mx.Expr]:
     """Ceros exactos del denominador polinómico (racionales, ℚ(√d) y pares
     complejos). Otra forma (denominador no polinómico, numerador con
@@ -492,6 +725,12 @@ def integral_contorno(expr: mx.Expr | str, var: str = "z",
                  f"∮ f(z) dz = 2πi ∑ Res(f, z_k) sobre contorno |{var} - {mx.text(zc)}| = {r_val}",
                  why="Teorema de los Residuos de Cauchy para funciones meromorfas")
     zc_num = complex(mx.evaluate(zc, {}) or 0.0)
+    if polos is None:
+        algebraico = _contorno_algebraico(f, var, zc_num, r_val, trace)
+        if algebraico is not None:
+            interiores_a, exacta_a, numerica_a, error_a = algebraico
+            return _cierra_contorno(f, var, zc, zc_num, r_val, interiores_a, exacta_a,
+                                    numerica_a, error_a, trace)
     candidatos = ([_a_expr(p) for p, _ in polos] if polos is not None else _polos(f, var))
     trace.regla("contorno.polos", "polos: " + (", ".join(mx.text(p) for p in candidatos) or "ninguno"),
                 why="ceros exactos del denominador")
@@ -522,6 +761,23 @@ def integral_contorno(expr: mx.Expr | str, var: str = "z",
         dos_pi_i = mx.Mul(mx.Mul(mx.Num(Fraction(2)), mx.Const("pi")), mx.Const("i"))
         integral_exacta = _pliega_i(mx.Mul(dos_pi_i, suma_res))
     integral_num = complex(mx.evaluate(integral_exacta, {}) or 0)
+    return _cierra_contorno(f, var, zc, zc_num, r_val, interiores, integral_exacta,
+                            integral_num, None, trace, sumar=False)
+
+
+def _cierra_contorno(f, var, zc, zc_num, r_val, interiores, suma_o_integral, numerica,
+                     error, trace, sumar=True) -> ResultadoContorno:
+    """2πi·Σ Res y el segundo camino: la integral directa sobre el círculo."""
+    if sumar:
+        dos_pi_i = mx.Mul(mx.Mul(mx.Num(Fraction(2)), mx.Const("pi")), mx.Const("i"))
+        integral_exacta = (_pliega_i(mx.Mul(dos_pi_i, suma_o_integral))
+                           if suma_o_integral is not None else None)
+        integral_num = 2j * math.pi * numerica
+        if not interiores:
+            trace.regla("contorno.sin_polos",
+                        "no hay polos interiores: integral = 0 (Cauchy-Goursat)")
+    else:
+        integral_exacta, integral_num = suma_o_integral, numerica
     # Segundo camino: la integral directa sobre el círculo (trapecios)
     n_puntos = 2048
     suma_num = 0j
@@ -532,7 +788,13 @@ def integral_contorno(expr: mx.Expr | str, var: str = "z",
             raise _no("no se pudo evaluar f sobre el contorno")
         suma_num += complex(fk) * 1j * w * (2.0 * math.pi / n_puntos)
     diff = abs(integral_num - suma_num)
-    if diff < 1e-6 * max(1.0, abs(integral_num)):
+    if diff < 1e-6 * max(1.0, abs(integral_num)) and integral_exacta is None:
+        trace.aviso("contorno.solo_numerico", "la suma de residuos no tiene forma cerrada "
+                    "en ℚ (los polos interiores no forman un factor racional)")
+        sello = V.Seal(V.NUMERIC_ONLY, "residuos exactos en ℚ[x]/(s) evaluados en raíces "
+                       "numéricas; cuadratura de contorno coincide",
+                       f"discrepancia con la cuadratura {diff:.2e}")
+    elif diff < 1e-6 * max(1.0, abs(integral_num)):
         sello = V.Seal(V.VERIFIED, "verificado por cuadratura numérica de contorno",
                        f"coincidencia con {len(interiores)} polos; discrepancia {diff:.2e}")
     else:
@@ -540,4 +802,5 @@ def integral_contorno(expr: mx.Expr | str, var: str = "z",
                        f"suma de residuos {integral_num:.6g} frente a cuadratura "
                        f"{suma_num:.6g}")
     return ResultadoContorno(f, var, f"circulo(centro={mx.text(zc)}, radio={r_val})",
-                             interiores, integral_exacta, integral_num, trace, sello)
+                             interiores, integral_exacta, integral_num, trace, sello,
+                             error=(max(error, diff) if integral_exacta is None else None))

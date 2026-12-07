@@ -123,19 +123,38 @@ existen. Se registran aquí para que no se pierdan (AGENTS.md, regla 8).
 | `laurent`, `residuo`, `integral_contorno` | polo reconocido por la forma o por el **texto** del denominador: ∮1/(z−2) en \|z\|=3 daba 0, `laurent` dividía entre 0; sello «verificado» fijo | serie exacta en ℚ(i) para racionales, serie general truncada si no; orden del polo calculado; coeficientes contrastados por fórmula de Cauchy (trapecio, 256 puntos); contorno contrastado por cuadratura (2048 puntos); `discrepa` si no coincide |
 | `armonicos` | normalización redondeada a 4 decimales; fase de Condon-Shortley aplicada dos veces | normalización exacta √((2l+1)(l−\|m\|)!/(4π(l+\|m\|)!)); signo una vez; comprobación de la EDO de Legendre en 5 puntos y de la norma por Simpson |
 | `multivar` `direccional` | rechazaba direcciones con componentes irracionales (1/√2, 1/√2) | reduce direcciones proporcionales a un vector racional |
-| certificador `pulido` | no comparaba valores (una derivada falsa certificaba) | criterio 10 con `esperados.py` (123/131) |
+| certificador `pulido` | no comparaba valores (una derivada falsa certificaba) | criterio 10 con `esperados.py` (123/131; 130/131 tras la segunda pasada, ver abajo) |
 
-**Abiertos (no corregidos; fallan o sobreafirman hoy):**
+**Corregidos en la segunda pasada del 2026-12-07 (antes «abiertos»; regresiones en el mismo
+fichero, contra SymPy, mpmath o SciPy):**
 
-| Operación | Defecto | Evidencia |
-|---|---|---|
-| `multiple` `iterada` en cartesianas con raíces en los límites | sin forma exacta (64π/5 sale solo numérico) y la estimación de error es ≈ 500× optimista (declara ≈ 1.7e-9, real ≈ 9e-7 relativo) | `test_upc_2023_06_12_problema_2_integral_cono_cilindro` |
-| `multiple` con parámetros simbólicos | no integra (`variables sin integrar`): volumen del elipsoide (4/3)πabc no soportado | `test_seccio6_problema12_volum_elipsoide_no_suportat` |
-| `limite._laurent` (motor interno de series) | el último coeficiente pedido puede salir con relleno; `compleja` lo sortea pidiendo 3 términos más y truncando | latente: no hay caso público que lo muestre tras el parche |
-| `integral_contorno` | polos irracionales complejos o raíces de factores irreducibles de grado ≥3 → `UnsupportedError` (falla cerrado) | `test_contorno_falla_cerrado_sin_polos_exactos` |
-| `probabilidad` (Bayes) | etiqueta la evidencia «B» igual que la hipótesis B y escribe «P(B \| B)» | observado en la muestra; sin test |
-| `integrar` divergente | deja `exacto = None` y el paso de Fubini da un «porqué» falso | observado; sin test |
-| `bessel` | presenta una serie truncada como igualdad | observado; sin test |
+| Operación | Defecto | Corrección | Evidencia |
+|---|---|---|---|
+| `multiple` `iterada` en cartesianas con raíces en los límites | sin forma exacta (64π/5 solo numérico); estimación de error ≈ 500× optimista | paso automático a polares cuando dos niveles consecutivos describen un disco, semidisco o cuadrante (exacto y contrastado con la cuadratura cartesiana); sin forma exacta, el error declarado es 10 × la mayor diferencia entre truncaciones y una cuadratura partida | `test_upc_2023_06_12_problema_2_integral_cono_cilindro` (64π/5 exacto), `test_polares_automaticas_en_disco_cartesiano`, `test_error_estimado_no_es_optimista` (3 integrandos vs SciPy; no es una cota demostrada) |
+| `multiple` con parámetros simbólicos | `variables sin integrar` | `parametros: [...]` declara constantes **positivas** (hipótesis en la traza); el motor reescala, separa K(parámetros)·base, integra y contrasta con la cuadratura de la región original para dos juegos de valores. Sin declarar, sigue rechazándose | `test_seccio6_problema12_volum_elipsoide` ((4/3)πabc), `test_integral_con_parametros_positivos` |
+| `limite._laurent` | el último coeficiente podía salir con relleno | `_s_compone` trunca a la precisión absoluta conocida; se reintenta hasta tener n coeficientes exactos; en Puiseux se devuelven solo los conocidos | `test_serie_del_limite_no_rellena_el_ultimo_coeficiente` (vs `sp.series`) |
+| `integral_contorno` | polos irracionales o de factores de grado ≥3 → `UnsupportedError` | residuos en ℚ[x]/(s) (`polos_algebraicos.py`); suma exacta por traza si los polos interiores forman un factor racional, por expresiones exactas por raíz si las hay, y si no `solo_numerico` con error estimado | `test_contorno_en_polos_algebraicos` (contornos vs mpmath), `test_residuo_en_polo_algebraico_coincide_con_sympy` (residuos en i√2, √2, (−1+i√3)/2, 2^(1/3) vs SymPy; sigue fallando cerrado con denominador no polinómico (1/sin z) |
+| `probabilidad` (Bayes) | «P(B \| B)» | la evidencia toma el primer nombre libre (B, E, D, S, O, Ev) o el que se pase; si coincide con una hipótesis, `BAD_INPUT` | `test_bayes_no_confunde_evidencia_con_hipotesis` |
+| `integrar` divergente | `exacto = None` y paso de Fubini falso | «diverge (…)» con sello `verificado` (comparación en el límite, exacta); el intento general va en una traza aparte y no deja pasos falsos | `test_integral_divergente_da_el_veredicto_y_no_justifica_con_continuidad` |
+| `bessel` | serie truncada presentada como igualdad | «J_n(x) ≈ …» con la cota del resto y su dominio; contraste con la representación integral en 4 puntos | `test_bessel_es_aproximacion_con_cota_comprobada` (cota vs mpmath) |
+| `prob_basica.decision_bayes_umbral` | modelo continuo desconocido → `NameError` (`_no` sin definir) | `UnsupportedError` | `test_decision_bayes_modelo_desconocido_falla_cerrado` |
+
+**Capacidades añadidas en la misma pasada (para cerrar casos parciales de la regla 11):**
+`vectorial` `angulo_curvas` (con `DF.parametro_en_punto`), regiones de revolución por
+desigualdades (`vectorial.region_revolucion`, en `multiple` con `region` y en `flujo`/`gauss`
+con `frontera_de`), `vectorial` `curvas_nivel` (`algebra.curvas_nivel`, solo con centro:
+I₂ ≠ 0) y `E[Z]`/`Var(Z)` en `variable_aleatoria` `convolucion`. Límites declarados:
+regiones de revolución solo alrededor del eje z con a ≤ z ≤ b constantes y como mucho una
+cota inferior y otra superior de x² + y²; curvas de nivel parabólicas (I₂ = 0) no soportadas.
+
+**Siguen abiertos:**
+
+| Hueco | Estado |
+|---|---|
+| Verificadores externos (`C.registrar_verificador`) | ningún laboratorio registra uno en producción: DigitalLab no expone hoy un motor de tablas de verdad o CRC reutilizable, y conectarlo es trabajo de otro laboratorio (fuera de alcance, AGENTS.md). Solo los tests registran verificadores de prueba |
+| `esperados.py` | `pulido` sin referencia (es el propio certificador): `certifica_valores` sigue siendo `False` y se dice |
+| UPC 15-01-2018 P3 | parcial: el enunciado no está en el repositorio |
+| ML-24…ML-37 | sin ejercicios oficiales trazables (gap de regla 11 declarado en `MATHLAB_VALIDACION_OFICIAL.md` §3) |
 
 ## 7. Límites
 

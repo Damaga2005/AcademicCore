@@ -657,3 +657,126 @@ from academic_core.domain.circuits.mathlab.integracion import (
     derivada_integral_leibniz,
 )
 
+
+
+# ---------------------------------------------------------------------------
+# Parámetro de un punto y ángulo entre curvas (auditoría 2026-12-07)
+#
+# Antes el usuario (o el test de 2016-P2) tenía que deducir t₀ del punto P y
+# escribir la curva implícita del plano como intersección con z = 0. Ahora el
+# motor resuelve r(t) = P y trata F(x, y) = 0 directamente.
+# ---------------------------------------------------------------------------
+
+def _cero_exacto(e: mx.Expr) -> bool:
+    from academic_core.domain.circuits.mathlab import complejos as K
+
+    v = mx.valor_real(e, {})
+    if v is None or abs(float(v)) > 1e-12:
+        return False
+    for f in (_limpio, K._fuerte):
+        try:
+            if mx.exact_value(f(e)) == 0:
+                return True
+        except Exception:  # noqa: BLE001
+            continue
+    return False
+
+
+def parametro_en_punto(r, t: str, punto, trace: Trace | None = None) -> mx.Expr:
+    """El único t₀ (exacto) con r(t₀) = P; falla cerrado si no hay, si hay varios
+    o si solo se conoce numéricamente."""
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+
+    trace = trace if trace is not None else Trace()
+    R = _componentes(r)
+    P = [_leer(c) for c in (punto if isinstance(punto, (list, tuple)) else
+                            [punto[k] for k in ("x", "y", "z")[:len(R)]])]
+    if len(P) != len(R):
+        raise _error("BAD_INPUT", "el punto y la curva tienen distinta dimensión")
+    candidatos: list[mx.Expr] = []
+    for c, p in zip(R, P):
+        if not mx.depends(c, t):
+            continue
+        try:
+            res = EG.resolver(_limpio(mx.Sub(c, p)), t)
+        except Exception:  # noqa: BLE001 - otra componente puede bastar
+            continue
+        candidatos += [s.exacta for s in res.soluciones if s.exacta is not None]
+    buenos: list[mx.Expr] = []
+    for t0 in candidatos:
+        if all(_cero_exacto(_sust(mx.Sub(c, p), {t: t0})) for c, p in zip(R, P)):
+            if not any(_cero_exacto(mx.Sub(t0, b)) for b in buenos):
+                buenos.append(t0)
+    if not buenos:
+        raise _error("DOMAIN", "no encuentro un parámetro exacto t₀ con r(t₀) = P: el punto "
+                     "no está en la curva o su parámetro no tiene forma exacta")
+    if len(buenos) > 1:
+        raise _error("BAD_INPUT", "la curva pasa varias veces por P (t₀ = "
+                     + ", ".join(mx.text(b) for b in buenos) + "): indica t0")
+    t0 = _limpio(buenos[0])
+    trace.regla("dif.parametro_punto", f"r({t}) = P ⇒ {t}₀ = {mx.text(t0)}",
+                why="se resuelve cada componente r_i(t) = P_i y se queda el valor que "
+                    "cumple todas exactamente (comprobado sustituyendo)")
+    return t0
+
+
+def angulo_curvas(curvas: list, punto, trace: Trace | None = None):
+    """Ángulo entre dos curvas planas o espaciales que se cortan en P.
+
+    Cada curva es {'r': [...], 't': 't'} (paramétrica; t₀ se deduce de P) o
+    {'F': F(x, y)} (implícita en el plano; tangente (−F_y, F_x)). Devuelve
+    (cos θ, θ, u, v) con θ ∈ [0, π/2] (ángulo entre rectas tangentes)."""
+    from academic_core.domain.circuits.mathlab import complejos as K
+
+    trace = trace if trace is not None else Trace()
+    if not isinstance(curvas, (list, tuple)) or len(curvas) != 2:
+        raise _error("BAD_INPUT", "angulo_curvas necesita dos curvas")
+    tangentes = []
+    for c in curvas:
+        if isinstance(c, dict) and "r" in c:
+            t = str(c.get("t", "t"))
+            t0 = parametro_en_punto(c["r"], t, punto, trace)
+            tg = recta_tangente(c["r"], t, t0, trace)
+            if not tg.regular:
+                raise _error("DOMAIN", f"curva no regular en P: {tg.razon}")
+            tangentes.append([_leer(x) for x in tg.vector])
+        elif isinstance(c, dict) and "F" in c:
+            F = _leer(c["F"])
+            p = _punto(punto, ["x", "y"])
+            if not _cero_exacto(_sust(F, p)):
+                raise _error("DOMAIN", "el punto no está en la curva F = 0")
+            fx, fy = (_limpio(_sust(_d(F, v), p)) for v in ("x", "y"))
+            if _cero_exacto(fx) and _cero_exacto(fy):
+                raise _error("DOMAIN", "∇F(P) = 0: la curva implícita no es regular en P")
+            v_ = [_limpio(mx.Neg(fy)), fx]
+            trace.regla("dif.tangente_implicita", f"∇F(P) = ({mx.text(fx)}, {mx.text(fy)}); "
+                        f"tangente (−F_y, F_x) = ({mx.text(v_[0])}, {mx.text(v_[1])})",
+                        why="la tangente a F = 0 es perpendicular al gradiente (función "
+                            "implícita, ∇F(P) ≠ 0)")
+            tangentes.append(v_)
+        else:
+            raise _error("BAD_INPUT", "cada curva: {'r': [...], 't': 't'} o {'F': ...}")
+    u, v = tangentes
+    if len(u) != len(v):
+        raise _error("BAD_INPUT", "las dos curvas no están en el mismo espacio")
+
+    def dot(a, b):
+        s = mx.Num(Fraction(0))
+        for x, y in zip(a, b):
+            s = mx.Add(s, mx.Mul(x, y))
+        return s
+    cos = K._fuerte(mx.Div(mx.Call("abs", (dot(u, v),)),
+                           mx.Mul(mx.Root(2, dot(u, u)), mx.Root(2, dot(v, v)))))
+    theta = K._fuerte(mx.Call("acos", (cos,)))
+    trace.regla("dif.angulo_curvas", f"cos θ = |u·v|/(|u||v|) = {mx.text(cos)}; "
+                f"θ = {mx.text(theta)}", why="el ángulo entre curvas es el de sus rectas "
+                "tangentes en el punto de corte (entre 0 y π/2)")
+    # segundo camino: el mismo ángulo con flotantes
+    import math
+    uf = [float(mx.valor_real(x, {})) for x in u]
+    vf = [float(mx.valor_real(x, {})) for x in v]
+    cf = abs(sum(a * b for a, b in zip(uf, vf))) / (math.hypot(*uf) * math.hypot(*vf))
+    ok = abs(math.acos(min(1.0, cf)) - float(mx.valor_real(theta, {}))) < 1e-12
+    trace.verificacion("dif.angulo_numerico", f"θ en coma flotante = {math.acos(min(1.0, cf)):.15g}: "
+                       f"{'coincide' if ok else 'NO coincide'}")
+    return cos, theta, u, v, ok

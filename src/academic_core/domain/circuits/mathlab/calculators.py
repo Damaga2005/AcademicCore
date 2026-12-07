@@ -5528,11 +5528,29 @@ def _integral_definida(integrando: mx.Expr, var: str, bounds, trace: Trace,
     low, high = bounds
     # camino general primero: primitiva (E0.1 ampliado: partes, cambio, especiales,
     # |u| a trozos) + Barrow simbólico, contrastado con cuadratura independiente
+    # traza aparte: los pasos del camino general solo entran si ese camino decide
+    # (antes un intento fallido dejaba en la traza un «Fubini: f continua» falso)
+    t_general = Trace()
     try:
         from academic_core.domain.circuits.mathlab import multiple as _MI
 
-        res = _MI.iterada(integrando, [[var, low, high]], trace)
+        try:
+            res = _MI.iterada(integrando, [[var, low, high]], t_general)
+        except ValidationError as exc:
+            if not str(exc).startswith("DIVERGES"):
+                raise
+            # divergencia decidida por el criterio de comparación exacto: ES el
+            # resultado (auditoría 2026-12-07: antes quedaba exacto = None)
+            trace.extend(t_general)
+            motivo = str(exc).split(": ", 1)[-1]
+            trace.aviso("integral.diverge", motivo)
+            corto = (motivo.split(". ")[0].removeprefix("la integral diverge: ")
+                     .replace(", diverge: ", ": "))
+            return (f"diverge ({corto})", None,
+                    V.Seal(V.VERIFIED, "integral impropia divergente (comparación en el "
+                           "límite, exacta)", f"DIVERGE: {motivo}"), None, None)
         if res.exacto is not None and res.coincide:
+            trace.extend(t_general)
             valor = mx.valor_real(res.exacto, {})
             trace.verificacion("integral.cuadratura",
                                f"cuadratura tanh-sinh independiente: {res.numerico:.12g}",
@@ -6259,8 +6277,24 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", f"falta 'limites' [[var, desde, hasta], ...] para «{calculo}»")
         return L
     resultados = []
+    region = e.get("region")
+    if isinstance(region, dict) and "desigualdades" in region and "limites" not in e:
+        # región transcrita del enunciado: el motor deduce los límites (en
+        # cilíndricas si es de revolución) y no el test (regla 11)
+        from academic_core.domain.circuits.mathlab import vectorial as VE
+
+        R = VE.region_revolucion(region["desigualdades"], trace)
+        e = {**e, "limites": R["limites"]}
+        sistema = "cilindricas"
+        if calculo == "iterada":
+            calculo = "coordenadas"
     if calculo == "iterada":
-        r = MI.iterada(expr, _lims(), trace)
+        params = e.get("parametros")
+        if params is not None and (not isinstance(params, (list, tuple))
+                                   or not all(isinstance(p, str) for p in params)):
+            raise C.error("BAD_INPUT", "'parametros' es una lista de nombres, p. ej. "
+                          "[\"a\", \"b\", \"c\"] (constantes positivas)")
+        r = MI.iterada(expr, _lims(), trace, parametros=params)
         texto, resultados = r.texto(), [r]
     elif calculo == "coordenadas":
         r = MI.en_coordenadas(expr, sistema, _lims(), trace)
@@ -6303,8 +6337,9 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
     if all(r.exacto is not None for r in resultados):
         sello = V.Seal(V.VERIFIED, "primitivas comprobadas derivando y cuadratura tanh-sinh "
                        "independiente", texto)
-        return _finalizar(peticion, trace, texto, aproximado=resultados[0].numerico,
-                          sello=sello)
+        aprox = resultados[0].numerico
+        return _finalizar(peticion, trace, texto,
+                          aproximado=aprox if math.isfinite(aprox) else None, sello=sello)
     sello = V.Seal(V.NUMERIC_ONLY, "cuadratura tanh-sinh anidada", texto)
     errores = [r.error_rel for r in resultados if getattr(r, "error_rel", None) is not None]
     avisos = ["sin primitiva exacta en algún paso: valor numérico"]
@@ -6503,6 +6538,25 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
             texto += "; centro = (" + ", ".join(str(v) for v in r["centro"]) + ")"
         sello = V.Seal(V.VERIFIED, "signatura de autovalores exactos o numéricos", texto)
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+    elif calculo == "curvas_nivel":
+        from academic_core.domain.circuits.mathlab import algebra as AL
+
+        r = AL.curvas_nivel(dato("f"), e.get("variables", ("x", "y")), str(e.get("k", "k")),
+                            trace)
+        texto = (f"f = {r.forma_canonica}; centro ({r.centro[0]}, {r.centro[1]}); "
+                 + "; ".join(f"{cond}: {tipo}" for cond, tipo in r.familias)
+                 + (f"; radio = {r.radio}" if r.radio else ""))
+        sello = V.Seal(V.VERIFIED, "forma canónica comprobada como identidad de polinomios",
+                       texto)
+        return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+    elif calculo == "angulo_curvas":
+        from academic_core.domain.circuits.mathlab import diferencial as DF
+
+        cos, theta, u, v, ok = DF.angulo_curvas(dato("curvas"), dato("punto"), trace)
+        texto = f"cos θ = {mx.text(cos)}; θ = {mx.text(theta)}"
+        sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT,
+                       "tangentes exactas en P; ángulo contrastado en coma flotante", texto)
+        return _finalizar(peticion, trace, texto, aproximado=mx.evaluate(theta), sello=sello)
     elif calculo in ("tangente_curva", "plano_tangente"):
         from academic_core.domain.circuits.mathlab import diferencial as DF
 
@@ -6515,7 +6569,10 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
                 raise C.error("BAD_INPUT", "curva: {'r': [...], 't': 't'} y 't0', o "
                               "{'F': ..., 'G': ...} y 'punto'")
             else:
-                r = DF.recta_tangente(curva["r"], str(curva.get("t", "t")), dato("t0"), trace)
+                t_ = str(curva.get("t", "t"))
+                t0 = (dato("t0") if "t0" in e else
+                      DF.parametro_en_punto(curva["r"], t_, dato("punto"), trace))
+                r = DF.recta_tangente(curva["r"], t_, t0, trace)
         else:
             tipo = str(e.get("tipo", "parametrico"))
             if tipo == "parametrico":
@@ -6544,7 +6601,17 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, "curva estándar con ecuación conocida", texto)
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     elif calculo == "flujo":
-        v = VE.flujo(dato("campo"), dato("superficie"), trace)
+        S = dato("superficie")
+        if isinstance(S, dict) and "frontera_de" in S:
+            # una pieza de la frontera de un sólido dado por desigualdades: la
+            # parametrización y la normal exterior las pone el motor
+            R = VE.region_revolucion(S["frontera_de"], trace)
+            pieza = str(S.get("pieza", "lateral exterior"))
+            if pieza not in R["piezas"]:
+                raise C.error("BAD_INPUT", f"pieza «{pieza}»; hay: {', '.join(R['piezas'])}")
+            S = R["piezas"][pieza]
+            e = {**e, "superficie": S}
+        v = VE.flujo(dato("campo"), S, trace)
         texto, valores = "∬ F·dS = " + v.texto(), [v]
     elif calculo == "superficie_escalar":
         v = VE.superficie_escalar(e.get("f", "1"), dato("superficie"), trace)
@@ -6556,9 +6623,21 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         elif calculo == "stokes":
             T = VE.stokes(dato("campo"), dato("superficie"), e.get("borde"), trace)
         else:
-            T = VE.gauss(dato("campo"), dato("region"), str(e.get("sistema", "cartesianas")),
-                         e.get("superficies"), trace)
-        texto = T.texto()
+            reg = dato("region")
+            extra = ""
+            if isinstance(reg, dict) and "desigualdades" in reg:
+                R = VE.region_revolucion(reg["desigualdades"], trace)
+                piezas = R["piezas"]
+                T = VE.gauss(dato("campo"), R["limites"], "cilindricas",
+                             e.get("superficies") or list(piezas.values()), trace)
+                if not e.get("superficies"):
+                    extra = "; " + "; ".join(
+                        f"flujo por {n} = {VE.flujo(dato('campo'), S_, Trace()).texto()}"
+                        for n, S_ in piezas.items())
+            else:
+                T = VE.gauss(dato("campo"), reg, str(e.get("sistema", "cartesianas")),
+                             e.get("superficies"), trace)
+        texto = T.texto() + (extra if calculo == "gauss" else "")
         valores = [T.lado_a[1]] + ([T.lado_b[1]] if T.lado_b else [])
         if T.coinciden is False:
             sello = V.Seal(V.DISCREPANT, "los dos lados del teorema no coinciden", texto)
@@ -7230,7 +7309,9 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
         centro = e.get("centro", "0")
         radio = float(e.get("radio", 1.0))
         r = CP.integral_contorno(expr, var=var, centro=centro, radio=radio, trace=trace)
-        return _finalizar(peticion, trace, r.integral, aproximado=r.integral_num, sello=r.sello)
+        return _finalizar(peticion, trace, r.integral, aproximado=r.integral_num,
+                          error=r.error, sello=r.sello,
+                          avisos=(C.NO_EXACT,) if r.integral is None else ())
 
 
 def _edp_calc(peticion: C.Peticion) -> C.Resultado:

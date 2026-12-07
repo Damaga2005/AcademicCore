@@ -27,11 +27,16 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import probabilidad as P
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.errors import ValidationError
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def _error(codigo: str, mensaje: str) -> ValidationError:
     return ValidationError(f"{codigo}: {mensaje}")
+
+
+def _no(mensaje: str) -> UnsupportedError:
+    # antes del 2026-12-07 faltaba: un modelo continuo desconocido daba NameError
+    return UnsupportedError(f"UNSUPPORTED: {mensaje}")
 
 
 def _f(v, que="la probabilidad") -> Fraction:
@@ -71,14 +76,25 @@ class Bayes:
         return nodos
 
 
-def bayes(previas: dict, verosimilitudes: dict, evidencia: str = "B",
+def bayes(previas: dict, verosimilitudes: dict, evidencia: str | None = None,
           trace: Trace | None = None, semilla: int = 20261007) -> Bayes:
     """``previas = {"A1": "0.5", ...}``, ``verosimilitudes = {"A1": "0.02", ...}``
-    (``P(B | Aᵢ)``). Las hipótesis tienen que ser una partición: se comprueba."""
+    (``P(B | Aᵢ)``). Las hipótesis tienen que ser una partición: se comprueba.
+
+    El nombre de la evidencia no puede coincidir con el de una hipótesis: con
+    hipótesis «A» y «B» y evidencia «B» salía «P(B | B) = 2/3» (auditoría
+    2026-12-07). Si no se da, se elige «B» o, si está ocupado, «E», «D»…"""
     trace = trace if trace is not None else Trace()
     if set(previas) != set(verosimilitudes):
         raise _error("BAD_INPUT", "cada hipótesis necesita su P(Aᵢ) y su P(B | Aᵢ)")
     nombres = tuple(previas)
+    ocupados = {str(h) for h in nombres}
+    if evidencia is None:
+        evidencia = next(n for n in ("B", "E", "D", "S", "O", "Ev") if n not in ocupados)
+    elif str(evidencia) in ocupados:
+        raise _error("BAD_INPUT", f"la evidencia «{evidencia}» se llama igual que una "
+                     "hipótesis: P(" + str(evidencia) + " | " + str(evidencia) + ") no "
+                     "tendría sentido; dale otro nombre")
     pa = tuple(_f(previas[h], f"P({h})") for h in nombres)
     pb = tuple(_f(verosimilitudes[h], f"P({evidencia} | {h})") for h in nombres)
     for q, h in zip(pa + pb, nombres + nombres):

@@ -1088,6 +1088,14 @@ def convolucion(d1: Densidad, d2: Densidad, trace: Trace, z: str = "z") -> list:
     return resultado
 
 
+def densidad_de_tramos(tramos: list, var: str = "z") -> Densidad:
+    """La densidad de Z = X + Y como objeto ``Densidad`` (para sus momentos),
+    a partir de la salida de ``convolucion``; comprueba que integra 1."""
+    d = Densidad([Tramo(e, a, b) for a, b, e in tramos], var)
+    _comprueba_densidad(d, Trace())
+    return d
+
+
 def _mayor(a1: Fraction | None, b2: Fraction | None, zm: float, z: str) -> mx.Expr | None:
     """max(a1, z − b2) evaluado en zm (None = −∞)."""
     opciones = []

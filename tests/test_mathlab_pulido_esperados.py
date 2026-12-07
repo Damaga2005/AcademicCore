@@ -2,13 +2,13 @@
 
 * inventario: cada operación registrada está en ``ESPERADOS`` o en
   ``SIN_ESPERADO`` (con motivo), nunca en las dos ni en ninguna;
-* las 123 referencias coinciden con el motor;
+* las 130 referencias coinciden con el motor (123 + 7 añadidas el 2026-12-07);
 * mutaciones: un valor falso, y las salidas que daban ``fasor``, ``laurent`` y
   ``armonicos`` antes de la auditoría del 2026-12-07, hacen fallar el criterio;
 * las referencias numéricas y de forma cerrada se recalculan aquí con SymPy,
   que no comparte código con el motor (AGENTS.md, regla 5).
 
-Pasar estas pruebas valida las 123 muestras nombradas, no las operaciones para
+Pasar estas pruebas valida las 130 muestras nombradas, no las operaciones para
 toda entrada (reglas 1-2).
 """
 
@@ -44,7 +44,10 @@ def test_certifica_cuenta_los_valores_aparte():
     assert a.certifica and not a.fallos
     assert a.valores_comprobados == len(E.ESPERADOS)
     assert sorted(a.sin_valor_esperado) == sorted(E.SIN_ESPERADO)
-    assert a.certifica_valores is False        # quedan 8 sin referencia
+    # queda 1 sin referencia: «pulido», el propio certificador (metaoperación);
+    # por eso certifica_valores sigue siendo False (no se maquilla)
+    assert sorted(E.SIN_ESPERADO) == ["pulido"]
+    assert a.certifica_valores is False
     assert "sin valor esperado" in a.texto()
 
 
@@ -131,3 +134,40 @@ def test_referencias_de_compleja_y_especiales():
 def test_referencias_geometricas():
     assert abs(E._BRAGG_2THETA - 2*math.degrees(math.asin(1.54/8))) < 1e-12
     assert abs(35*math.sqrt(3)/4 - 0.5*5*7*math.sin(math.pi/3)) < 1e-12
+
+
+def test_referencias_anadidas_2026_12_07():
+    """Las 7 referencias que faltaban, recalculadas con SymPy."""
+    th, w1, w2 = sp.symbols("theta w1 w2")
+    lam = sp.sin(th/2)
+    assert sp.integrate(lam, (th, 0, 2*sp.pi)) == 4                        # Q (R = 1)
+    assert sp.integrate(lam*sp.cos(th), (th, 0, 2*sp.pi)) == sp.Rational(-4, 3)
+    assert sp.integrate(lam*sp.sin(th), (th, 0, 2*sp.pi)) == 0
+    U = x**3 - 3*x
+    assert sorted(sp.solve(sp.diff(U, x), x)) == [-1, 1]
+    assert sp.diff(U, x, 2).subs(x, 1) > 0 > sp.diff(U, x, 2).subs(x, -1)
+    ps = [sp.Rational(1, 2), sp.Rational(1, 4), sp.Rational(1, 4)]
+    assert sp.simplify(-sum(p*sp.log(p, 2) for p in ps)) == sp.Rational(3, 2)
+    # GD: iteración simbólica exacta con η = 2/5
+    Q, b = sp.diag(2, 1), sp.Matrix([1, 1])
+    w = sp.zeros(2, 1)
+    Js = []
+    for _ in range(20):
+        w = w - sp.Rational(2, 5)*(Q*w - b)
+        Js.append((w.T*Q*w/2 - b.T*w)[0])
+    assert E._gd_cuadratica() == f"J: {float(Js[0]):.6g} → {float(Js[-1]):.6g}"
+    # proyección L²: mínimos cuadrados continuos resueltos por SymPy (Gram)
+    base = [1, x, x**2]
+    G = sp.Matrix(3, 3, lambda i, j: sp.integrate(base[i]*base[j], (x, 0, 1)))
+    rhs = sp.Matrix([sp.integrate(sp.exp(x)*p, (x, 0, 1)) for p in base])
+    c = G.LUsolve(rhs)
+    err = sp.integrate((sp.exp(x) - sum(ci*p for ci, p in zip(c, base)))**2, (x, 0, 1))
+    assert abs(float(err) - E._HILBERT) < 1e-12
+    # Kalman: dos pasos en racionales exactos
+    xs, P = sp.Integer(0), sp.Integer(1)
+    q, r = sp.Rational(1, 100), sp.Rational(1, 10)
+    for zk in (sp.Integer(1), sp.Rational(11, 10)):
+        Pm = P + q
+        K = Pm/(Pm + r)
+        xs, P = xs + K*(zk - xs), (1 - K)*Pm
+    assert f"x̂ = {float(xs):.6f}" in str(C.calcular(C.Peticion("kalman", pulido.MUESTRAS["kalman"])).exacto)

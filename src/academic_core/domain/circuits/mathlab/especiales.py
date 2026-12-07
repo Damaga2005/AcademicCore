@@ -40,9 +40,11 @@ class ResultadoEspecial:
     expr: mx.Expr
     traza: Trace
     sello: V.Seal
+    relacion: str = "="
+    resto: str = ""
 
     def texto(self) -> str:
-        return f"{self.nombre} = {mx.pretty(self.expr)}"
+        return f"{self.nombre} {self.relacion} {mx.pretty(self.expr)}{self.resto}"
 
 
 # ---------------------------------------------------------------------------
@@ -221,13 +223,45 @@ def bessel_j(n: int, var: str = "x", k_terminos: int = 5,
         suma = mx.Add(suma, t)
     j_expr = LM._limpio(suma)
 
-    # Verificación por segundo camino: en x=0, J_0(0)=1, J_n(0)=0 para n>0
-    val_0 = float(mx.valor_real(j_expr, {var: 0.0}))
-    esperado = 1.0 if n == 0 else 0.0
-    diff = abs(val_0 - esperado)
+    # Auditoría 2026-12-07: antes se escribía «J_n = S_K(x)», una igualdad falsa
+    # (es la serie truncada), y solo se comprobaba J_n(0). Ahora se declara como
+    # aproximación con su resto y se contrasta con la representación integral
+    # de Bessel J_n(x) = (1/π)∫₀^π cos(nτ − x·sen τ) dτ (Simpson), que no usa la serie.
+    K = k_terminos
+    siguiente = f"(|{var}|/2)^{2 * K + n}/({K}!·{n + K}!)"
+    trace.regla("bessel.resto",
+                f"resto de la serie alternada: |J_{n}({var}) − S_{K}({var})| ≤ {siguiente} "
+                f"para |{var}| ≤ 2·√({K}·{n + K}), donde los términos ya decrecen",
+                why="en una serie alternada de términos decrecientes el error es menor que "
+                    "el primer término omitido")
 
-    sello = V.Seal(V.VERIFIED if diff < 1e-9 else V.NUMERIC_ONLY,
-                   f"condición en el origen J_{n}(0) = {esperado}",
-                   f"|J_{n}(0) - {esperado}| = {diff:.2e}")
+    def _j_integral(x: float, m: int = 2000) -> float:
+        h = math.pi / m
+        f = [math.cos(n * (i * h) - x * math.sin(i * h)) for i in range(m + 1)]
+        return h / 3 * (f[0] + f[-1] + sum((4 if i % 2 else 2) * f[i]
+                                          for i in range(1, m))) / math.pi
 
-    return ResultadoEspecial("J_n", {"n": n}, j_expr, trace, sello)
+    radio = 2 * math.sqrt(K * (n + K)) if K > 0 else 0.0
+    peor = 0.0
+    puntos = [p for p in (0.0, 0.25 * radio, 0.5 * radio, 0.9 * radio) if p >= 0]
+    ok = K >= 1
+    for x in puntos:
+        serie = float(mx.valor_real(j_expr, {var: x}))
+        cota = (x / 2) ** (2 * K + n) / (math.factorial(K) * math.factorial(n + K))
+        dif = abs(serie - _j_integral(x))
+        peor = max(peor, dif)
+        if dif > cota + 1e-10:
+            ok = False
+    trace.verificacion("bessel.integral",
+                       f"|S_{K} − J_{n}| (representación integral) ≤ cota del resto en "
+                       f"{var} ∈ {{{', '.join(f'{p:.3g}' for p in puntos)}}}: "
+                       f"{'sí' if ok else 'NO'} (mayor diferencia {peor:.2e})",
+                       why="segundo camino independiente de la serie")
+    sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT,
+                   "serie truncada contrastada con la representación integral de Bessel",
+                   f"aproximación de J_{n} con {K} términos; resto ≤ {siguiente} "
+                   f"para |{var}| ≤ {radio:.4g}")
+    return ResultadoEspecial(f"J_{n}({var})", {"n": n}, j_expr, trace, sello,
+                             relacion="≈",
+                             resto=f"  (serie truncada en {K} términos; |resto| ≤ "
+                                   f"{siguiente} para |{var}| ≤ {radio:.4g})")

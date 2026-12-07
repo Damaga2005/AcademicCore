@@ -891,6 +891,8 @@ class Resultado:
     def texto(self) -> str:
         if self.exacto is None:
             return f"≈ {self.numerico:.12g}"
+        if not math.isfinite(self.numerico):        # resultado con parámetros
+            return mx.text(self.exacto)
         return f"{mx.text(self.exacto)} ≈ {self.numerico:.12g}"
 
 
@@ -1124,7 +1126,8 @@ def _barrow_impropio(F: mx.Expr, v: str, lo: mx.Expr, hi: mx.Expr, nivel: _Nivel
     return total
 
 
-def iterada(f, limites, trace: Trace | None = None) -> Resultado:
+def iterada(f, limites, trace: Trace | None = None,
+            parametros: tuple[str, ...] | list[str] | None = None) -> Resultado:
     """``limites`` de dentro hacia fuera: [[x, a(y,z), b(y,z)], [y, c(z), d(z)], [z, e, f]].
 
     Los extremos pueden ser ±∞ (``oo``, ``inf``, ``∞``). Si en algún nivel la
@@ -1138,22 +1141,41 @@ def iterada(f, limites, trace: Trace | None = None) -> Resultado:
     libres = mx.variables(f) - {v for v, _, _ in L}
     for _, lo, hi in L:
         libres |= (mx.variables(lo) | mx.variables(hi)) - {v for v, _, _ in L}
+    if libres and parametros and libres <= set(parametros):
+        return _con_parametros(f, L, sorted(libres), trace)
     if libres:
-        raise _error("BAD_INPUT", f"variables sin integrar: {', '.join(sorted(libres))}")
-    trace.metodo("multiple.fubini", "integral iterada de dentro hacia fuera",
-                 why="Fubini: f continua en una región descrita por límites continuos")
+        raise _error("BAD_INPUT", f"variables sin integrar: {', '.join(sorted(libres))}"
+                     + ("; si son constantes positivas del enunciado (semiejes, radios…), "
+                        "decláralas en 'parametros'" if not parametros else ""))
+    if len(L) == 1:
+        trace.metodo("multiple.fubini", "integral definida en una variable",
+                     why="regla de Barrow con primitiva comprobada; si el integrando no "
+                         "está acotado o un extremo es infinito, antes se decide la "
+                         "convergencia con el criterio de comparación")
+    else:
+        trace.metodo("multiple.fubini", "integral iterada de dentro hacia fuera",
+                     why="Fubini (Tonelli si es impropia): se integra nivel a nivel; la "
+                         "continuidad y la convergencia de cada nivel se comprueban "
+                         "en los pasos siguientes, no se suponen")
     try:
         num = numerica(f, L)
     except UnsupportedError:
         num = None
 
     def inestable() -> float:
+        """Dos estimaciones: cambiar la truncación de tanh-sinh y partir cada
+        intervalo por la mitad. La segunda detecta puntos no suaves interiores
+        (√(x²+y²) en el origen), donde dos truncaciones coinciden entre sí y las
+        dos se equivocan: en 2023-P2 la primera daba 1.7e-9 y el error real era
+        9e-7 (auditoría 2026-12-07)."""
         if num is None:
             return math.inf
         try:
-            return abs(num - numerica(f, L, _NODOS_CORTOS)) / max(1.0, abs(num))
+            d1 = abs(num - numerica(f, L, _NODOS_CORTOS)) / max(1.0, abs(num))
+            d2 = abs(num - numerica(f, L, _NODOS_CORTOS, partir=True)) / max(1.0, abs(num))
         except UnsupportedError:
             return math.inf
+        return max(d1, d2)
     exacto: mx.Expr | None = f
     impropia = any(es_infinito(lo) or es_infinito(hi) for _, lo, hi in L)
     from academic_core.domain.circuits.mathlab import integracion as IN
@@ -1190,6 +1212,10 @@ def iterada(f, limites, trace: Trace | None = None) -> Resultado:
                     raise _no(f"sin límite lateral exacto de la primitiva en {v}")
     except UnsupportedError as exc:
         exacto = None if impropia else _otro_orden(f, L, trace)
+        if exacto is None and not impropia:
+            polar = _a_polares(f, L, trace)
+            if polar is not None:
+                return polar
         if exacto is None:
             trace.aviso("multiple.sin_exacta", f"sin forma exacta: {exc}")
     if exacto is None:
@@ -1230,6 +1256,264 @@ def iterada(f, limites, trace: Trace | None = None) -> Resultado:
     return _solo_numerico(num, inestable, impropia, trace)
 
 
+def _a_polares(f: mx.Expr, L, trace: Trace) -> Resultado | None:
+    """Dos niveles consecutivos (v_i dentro de v_o) que describen un disco, medio
+    disco o cuadrante centrado en el origen (v_i entre ±√(R² − v_o²) o 0, v_o entre
+    ±R o 0, R constante) pasan a polares v_o = r·cos t, v_i = r·sen t, |J| = r.
+
+    El patrón se reconoce comprobando la identidad del límite en varios puntos;
+    el resultado polar se acepta solo si su propia cuadratura coincide con el
+    exacto (dentro de ``iterada``) y si además coincide con la cuadratura
+    cartesiana original dentro de su error estimado. Si algo no encaja, None."""
+    for k in range(len(L) - 1):
+        vi, ilo, ihi = L[k]
+        vo, olo, ohi = L[k + 1]
+        ro, ra = mx.exact_value(ohi), mx.exact_value(olo)
+        if ro is None or ra is None:
+            continue
+        R_ = max(abs(Fraction(ro)), abs(Fraction(ra)))
+        if R_ <= 0 or {Fraction(ra), Fraction(ro)} - {-R_, Fraction(0), R_} or ra >= ro:
+            continue
+
+        def es_raiz(e, signo) -> bool:
+            for t in (0.0, 0.3, -0.55, 0.8, -0.95):
+                x = t * float(R_)
+                try:
+                    val = mx.valor_real(e, {vo: x})
+                except (TypeError, ValueError, ZeroDivisionError):
+                    return False
+                if val is None or abs(float(val) - signo * math.sqrt(float(R_) ** 2 - x * x)) > 1e-12:
+                    return False
+            return not (mx.variables(e) - {vo})
+
+        def es_cero(e) -> bool:
+            return mx.exact_value(e) == 0 and not mx.variables(e)
+
+        i_neg = es_raiz(ilo, -1)
+        i_pos = es_raiz(ihi, 1)
+        if not ((i_neg or es_cero(ilo)) and (i_pos or es_cero(ihi))) or (es_cero(ilo) and es_cero(ihi)):
+            continue
+        o_neg, o_pos = Fraction(ra) < 0, Fraction(ro) > 0
+        # el ángulo de cada combinación (v_o = r cos t, v_i = r sen t)
+        pi = mx.Const("pi")
+        if i_neg and i_pos:
+            t0, t1 = ((mx.Num(Fraction(0)), mx.Mul(mx.Num(Fraction(2)), pi)) if o_neg and o_pos
+                      else (mx.Neg(mx.Div(pi, mx.Num(Fraction(2)))), mx.Div(pi, mx.Num(Fraction(2))))
+                      if o_pos else (mx.Div(pi, mx.Num(Fraction(2))),
+                                     mx.Mul(mx.Num(Fraction(3, 2)), pi)))
+        elif i_pos:
+            t0, t1 = ((mx.Num(Fraction(0)), pi) if o_neg and o_pos else
+                      (mx.Num(Fraction(0)), mx.Div(pi, mx.Num(Fraction(2)))) if o_pos else
+                      (mx.Div(pi, mx.Num(Fraction(2))), pi))
+        else:
+            t0, t1 = ((mx.Neg(pi), mx.Num(Fraction(0))) if o_neg and o_pos else
+                      (mx.Neg(mx.Div(pi, mx.Num(Fraction(2)))), mx.Num(Fraction(0))) if o_pos
+                      else (mx.Neg(pi), mx.Neg(mx.Div(pi, mx.Num(Fraction(2))))))
+        r_, t_ = "_r", "_t"
+        cambio = {vo: mx.Mul(mx.Sym(r_), mx.Call("cos", (mx.Sym(t_),))),
+                  vi: mx.Mul(mx.Sym(r_), mx.Call("sin", (mx.Sym(t_),)))}
+
+        def sust(e):
+            for v, x in cambio.items():
+                e = mx.substitute(e, v, x)
+            return _limpio(e)
+        interiores = [(v, sust(lo), sust(hi)) for v, lo, hi in L[:k]]
+        exteriores = list(L[k + 2:])
+        if any(mx.depends(lo, vi) or mx.depends(lo, vo) or mx.depends(hi, vi)
+               or mx.depends(hi, vo) for _, lo, hi in exteriores):
+            continue
+        g = _limpio(mx.Mul(sust(f), mx.Sym(r_)))
+        nuevos = interiores + [(r_, mx.Num(Fraction(0)), mx.Num(R_)), (t_, t0, t1)] + exteriores
+        t2 = Trace()
+        try:
+            res = iterada(g, [[v, lo, hi] for v, lo, hi in nuevos], t2)
+        except (UnsupportedError, ValidationError):
+            continue
+        if res.exacto is None or not res.coincide:
+            continue
+        try:
+            cart = numerica(f, L)
+            cart2 = numerica(f, L, _NODOS_CORTOS, partir=True)
+        except UnsupportedError:
+            continue
+        tol = max(1e-7, 10 * abs(cart - cart2) / max(1.0, abs(cart)))
+        if abs(res.numerico - cart) > tol * max(1.0, abs(cart)):
+            continue
+        trace.regla("multiple.polares_automatico",
+                    f"{vi} entre {mx.text(ilo)} y {mx.text(ihi)}, {vo} entre {mx.text(olo)} y "
+                    f"{mx.text(ohi)}: región circular de radio {R_} centrada en el origen; "
+                    f"{vo} = r·cos t, {vi} = r·sen t, |J| = r, r ∈ [0, {R_}], "
+                    f"t ∈ [{mx.text(t0)}, {mx.text(t1)}]",
+                    why="en cartesianas la primitiva de √(x² + y²) no se cierra; la región "
+                        "es un disco (o sector) y en polares la integral es elemental. El "
+                        "cambio lo deduce el motor de los límites dados, no el enunciado")
+        trace.extend(t2)
+        trace.verificacion("multiple.polares_cartesiana",
+                           f"cuadratura cartesiana original ≈ {cart:.12g}: coincide con el "
+                           f"exacto {res.numerico:.12g} (tolerancia {tol:.1e}, la de su "
+                           "error estimado)", why="segundo camino sin cambio de variable")
+        return Resultado(res.exacto, res.numerico, True)
+    return None
+
+
+def _factores_producto(e: mx.Expr):
+    """Factores de un producto/cociente, con signo del exponente."""
+    if isinstance(e, mx.Mul):
+        yield from _factores_producto(e.left)
+        yield from _factores_producto(e.right)
+    elif isinstance(e, mx.Div):
+        yield from _factores_producto(e.left)
+        for b, k in _factores_producto(e.right):
+            yield b, -k
+    elif isinstance(e, mx.Neg):
+        yield mx.Num(Fraction(-1)), 1
+        yield from _factores_producto(e.arg)
+    else:
+        yield e, 1
+
+
+class _Weyl:
+    """Sucesión de Weyl {k·α + 0.137} con α = √2 − 1: puntos de prueba
+    deterministas y bien repartidos; sustituye a ``random`` en el dominio."""
+
+    def __init__(self) -> None:
+        self.k = 0
+
+    def uniform(self, a: float, b: float) -> float:
+        self.k += 1
+        return a + (b - a) * ((self.k * 0.41421356237309515 + 0.137) % 1.0)
+
+
+def _con_parametros(f: mx.Expr, L, params: list[str], trace: Trace) -> Resultado:
+    """∫ con constantes simbólicas positivas (semiejes a, b, c…).
+
+    Cada variable se escala por la parte de parámetros de su límite superior
+    (x = a·u si x ∈ [−a, a]; y = b·v si y ∈ ±b√(1 − x²/a²)…), con |J| = Π escalas,
+    hasta que los límites no dependen de los parámetros; el integrando escalado
+    tiene que separarse en (monomio en los parámetros)·g(u, v, …). La integral de g
+    la hace ``iterada`` (exacta y contrastada), y el resultado final se contrasta
+    con la cuadratura de la integral **original** para dos juegos de valores de
+    los parámetros. Si algo no encaja, se falla cerrado."""
+    trace.hipotesis("multiple.parametros", f"{', '.join(params)} > 0",
+                    "constantes positivas declaradas (semiejes, radios…)")
+    rnd = _Weyl()        # puntos de prueba deterministas (el dominio no usa random)
+    juegos = [{p: rnd.uniform(0.6, 2.4) for p in params} for _ in range(3)]
+    uno = {p: mx.Num(Fraction(1)) for p in params}
+
+    def sin_params(e: mx.Expr, libres: list[str]) -> mx.Expr | None:
+        """e no depende de los parámetros (comprobado en puntos): e con params = 1."""
+        for _ in range(4):
+            punto = {v: rnd.uniform(-0.7, 0.7) for v in libres}
+            vals = []
+            for j in juegos:
+                try:
+                    vals.append(mx.valor_real(e, {**punto, **j}))
+                except (TypeError, ValueError, ZeroDivisionError):
+                    return None
+            if any(v is None for v in vals):
+                continue
+            if max(abs(float(v) - float(vals[0])) for v in vals) > 1e-10 * max(1.0, abs(float(vals[0]))):
+                return None
+        g = e
+        for p, q in uno.items():
+            g = mx.substitute(g, p, q)
+        return _limpio(g)
+
+    nuevas: dict[str, str] = {}
+    sub: dict[str, mx.Expr] = {}
+    escalas: list[mx.Expr] = []
+    nuevos_L: list[tuple[str, mx.Expr, mx.Expr]] = []
+    for v, lo, hi in reversed(L):
+        u = f"_{v}"
+        nuevas[v] = u
+        lo_s, hi_s = lo, hi
+        for w, x in sub.items():
+            lo_s, hi_s = mx.substitute(lo_s, w, x), mx.substitute(hi_s, w, x)
+        escala = mx.Num(Fraction(1))
+        for b, k in _factores_producto(hi_s):
+            if mx.variables(b) and mx.variables(b) <= set(params):
+                escala = mx.Mul(escala, mx.Pow(b, mx.Num(Fraction(k))) if k != 1 else b)
+        escala = _limpio(escala)
+        libres_aqui = [nuevas[w] for w in sub]
+        lo_n = sin_params(mx.Div(lo_s, escala), libres_aqui)
+        hi_n = sin_params(mx.Div(hi_s, escala), libres_aqui)
+        if lo_n is None or hi_n is None:
+            raise _no(f"los límites de {v} no se reducen a una región fija escalando por "
+                      "los parámetros")
+        sub[v] = mx.Mul(escala, mx.Sym(u))
+        escalas.append(escala)
+        nuevos_L.append((u, lo_n, hi_n))
+        trace.regla("multiple.escala", f"{v} = {mx.text(escala)}·{u}: {u} entre "
+                    f"{mx.text(lo_n)} y {mx.text(hi_n)}",
+                    why="escalar por la constante del límite lleva la región a una fija "
+                        "que no depende de los parámetros")
+    nuevos_L.reverse()
+    g = f
+    for w, x in sub.items():
+        g = mx.substitute(g, w, x)
+    jac = escalas[0]
+    for e_ in escalas[1:]:
+        jac = mx.Mul(jac, e_)
+    g = mx.Mul(g, jac)
+    variables_n = [u for u, _, _ in nuevos_L]
+    # separar: g(u; P) = K(P)·g(u; 1)
+    base = _limpio(_sustituye_env(g, uno))
+    exponentes = {}
+    punto = {u: 0.31 + 0.07 * i for i, u in enumerate(variables_n)}
+    try:
+        b0 = float(mx.valor_real(base, punto))
+        for p in params:
+            dos = float(mx.valor_real(g, {**punto, **{q: (2.0 if q == p else 1.0) for q in params}}))
+            e_p = Fraction(math.log2(dos / b0)).limit_denominator(12)
+            exponentes[p] = e_p
+    except (TypeError, ValueError, ZeroDivisionError):
+        raise _no("el integrando escalado no se separa en parámetros × variables") from None
+    K: mx.Expr = mx.Num(Fraction(1))
+    for p, e_p in exponentes.items():
+        if e_p:
+            K = mx.Mul(K, mx.Pow(mx.Sym(p), mx.Num(e_p)) if e_p != 1 else mx.Sym(p))
+    K = _limpio(K)
+    for j in juegos:
+        for _ in range(3):
+            pt = {u: rnd.uniform(-0.6, 0.6) for u in variables_n}
+            try:
+                izq = float(mx.valor_real(g, {**pt, **j}))
+                der = float(mx.valor_real(K, j)) * float(mx.valor_real(base, pt))
+            except (TypeError, ValueError, ZeroDivisionError):
+                continue
+            if abs(izq - der) > 1e-9 * max(1.0, abs(izq)):
+                raise _no("el integrando escalado no se separa en (monomio en los "
+                          "parámetros)·g(variables)")
+    trace.regla("multiple.jacobiano_escala", f"|J| = {mx.text(_limpio(jac))}; integrando = "
+                f"{mx.text(K)}·{mx.text(base)}", why="producto de las escalas (todas > 0)")
+    t2 = Trace()
+    res = iterada(base, [[u, lo, hi] for u, lo, hi in nuevos_L], t2)
+    trace.extend(t2)
+    if res.exacto is None:
+        raise _no("la integral reducida no tiene forma exacta")
+    total = _limpio(mx.Mul(K, res.exacto))
+    for j in juegos[:2]:
+        Lj = [(v, _sustituye_env(lo, {p: mx.num(Fraction(x).limit_denominator(10**6))
+                                      for p, x in j.items()}),
+               _sustituye_env(hi, {p: mx.num(Fraction(x).limit_denominator(10**6))
+                                   for p, x in j.items()})) for v, lo, hi in L]
+        jj = {p: float(Fraction(x).limit_denominator(10**6)) for p, x in j.items()}
+        fj = _sustituye_env(f, {p: mx.num(Fraction(x)) for p, x in jj.items()})
+        try:
+            cuad = numerica(fj, Lj)
+        except UnsupportedError:
+            raise _no("no se puede contrastar el resultado con la cuadratura") from None
+        val = float(mx.valor_real(total, jj))
+        if abs(cuad - val) > 1e-6 * max(1.0, abs(val)):
+            raise _no(f"el resultado con parámetros no coincide con la cuadratura en "
+                      f"{jj}: {val:.10g} frente a {cuad:.10g}")
+        trace.verificacion("multiple.parametros_cuadratura",
+                           f"con {', '.join(f'{p} = {x:.4g}' for p, x in jj.items())}: "
+                           f"{mx.text(total)} ≈ {val:.10g}, cuadratura de la integral "
+                           f"original ≈ {cuad:.10g}", why="segundo camino sin escalar")
+    return Resultado(total, math.nan, True)
+
+
 def _solo_numerico(num, inestable, impropia: bool, trace: Trace) -> Resultado:
     """Publicar solo la cuadratura exige que se haya estabilizado."""
     if num is None:
@@ -1246,9 +1530,10 @@ def _solo_numerico(num, inestable, impropia: bool, trace: Trace) -> Resultado:
     if impropia:
         trace.aviso("multiple.impropia_numerica", "integral impropia: valor solo numérico "
                     "(la cuadratura se ha estabilizado)")
-    err = max(inestable, 1e-15)
-    trace.aviso("multiple.error_estimado", f"error relativo estimado ≈ {err:.1e} (diferencia "
-                "entre dos truncaciones de tanh-sinh; orientativo, no una cota)")
+    err = max(10 * inestable, 1e-15)
+    trace.aviso("multiple.error_estimado", f"error relativo estimado ≈ {err:.1e} (10 veces la "
+                "mayor diferencia entre la cuadratura, otra truncación y la misma regla con "
+                "cada intervalo partido por la mitad; orientativo, no una cota demostrada)")
     return Resultado(None, num, False, err)
 
 
@@ -1439,7 +1724,7 @@ def _extremo(e: mx.Expr, nombres: list[str]):
     return compilar(e, nombres)
 
 
-def numerica(f: mx.Expr, L, nodos=None) -> float:
+def numerica(f: mx.Expr, L, nodos=None, partir: bool = False) -> float:
     """Cuadratura tanh-sinh anidada: la variable exterior manda en los límites de las
     interiores; los extremos nunca se evalúan. Un extremo infinito se lleva a
     (−1, 1) con y = a + (1+u)/(1−u), y = b − (1−u)/(1+u) o y = u/(1−u²)."""
@@ -1461,13 +1746,17 @@ def numerica(f: mx.Expr, L, nodos=None) -> float:
             a, b, signo = b, a, -1.0
         total = 0.0
         if math.isfinite(a) and math.isfinite(b):
-            m, h = (a + b) / 2, (b - a) / 2
-            for x, w in nodos:
-                v[k] = m + h * x
-                if v[k] == a or v[k] == b:
-                    continue        # el nodo se redondea al extremo: no se evalúa nunca
-                total += w * rec(k - 1)
-            return signo * total * h
+            tramos = ((a, (a + b) / 2), ((a + b) / 2, b)) if partir else ((a, b),)
+            for a_, b_ in tramos:
+                m, h = (a_ + b_) / 2, (b_ - a_) / 2
+                parcial = 0.0
+                for x, w in nodos:
+                    v[k] = m + h * x
+                    if v[k] == a_ or v[k] == b_:
+                        continue    # el nodo se redondea al extremo: no se evalúa nunca
+                    parcial += w * rec(k - 1)
+                total += parcial * h
+            return signo * total
         for x, w in nodos:
             if math.isfinite(a):
                 if 1 - x <= 0:

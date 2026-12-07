@@ -99,6 +99,41 @@ _BINOM_50_27 = Fraction(sum(math.comb(50, k) for k in range(28)), 2 ** 50)
 _VAN = -1000 + sum(500 / 1.05 ** k for k in (1, 2, 3))
 _BRAGG_2THETA = 2 * math.degrees(math.asin(1.54 / (2 * 4.0)))
 
+# --- referencias añadidas el 2026-12-07 (antes «sin valor esperado») ---------
+
+# arco de radio 1, λ = sen(θ/2), θ ∈ [0, 2π]: Q = R·m·(cos 0 − cos π) = 4;
+# Ex = −K∫λ·cos θ dθ = 4K/3 (∫ sen(θ/2)cos θ = −4/3), Ey = 0, V = K·Q/R = 4K
+_K_COULOMB = 1 / (4 * math.pi * 8.8541878128e-12)          # CODATA 2018
+_ARCO = ("Q = 4 C", f"E(O) = ({4 * _K_COULOMB / 3:.4g}, 0)", f"V(O) = {4 * _K_COULOMB:.6g} V")
+
+
+def _gd_cuadratica() -> str:
+    # J = ½wᵀQw − bᵀw, Q = diag(2, 1), b = (1, 1), η = 0.4, w₀ = 0: cada
+    # coordenada se acerca a w* = (1/2, 1) con razón (1 − ηλ); J − J* = ½Σλeᵢ²
+    J_opt = -0.5 * (1 / 2 + 1)
+    def J(k):
+        return J_opt + 0.5 * (2 * (0.2 ** k * 0.5) ** 2 + 1 * (0.6 ** k * 1) ** 2)
+    return f"J: {J(1):.6g} → {J(20):.6g}"   # la traza empieza tras el primer paso
+
+
+def _kalman() -> Esperado:
+    # recursión escalar escrita aquí: predicción P⁻ = P + q, K = P⁻/(P⁻ + r)
+    xs, P = 0.0, 1.0
+    for zk in (1.0, 1.1):
+        Pm = P + 0.01
+        K = Pm / (Pm + 0.1)
+        xs, P = xs + K * (zk - xs), (1 - K) * Pm
+    Pinf = (0.01 + math.sqrt(0.01 ** 2 + 4 * 0.01 * 0.1)) / 2   # P⁻ estacionaria
+    return _txt(f"x̂ = {xs:.6f}", f"P = {P:.6e}", f"P_∞ = {Pinf:.6e}", f"K = {K:.6f}",
+                fuente="recursión escalar de Kalman y Riccati estacionaria a mano")
+
+
+# ‖eˣ − proyección sobre ℝ₂[x]‖² en L²[0, 1] = ‖f‖² − Σ ⟨f, φₖ⟩²/‖φₖ‖² con la
+# base de Legendre desplazada φ = 1, x − ½, x² − x + ⅙ (‖φ‖² = 1, 1/12, 1/180)
+_e = math.e
+_HILBERT = ((_e ** 2 - 1) / 2 - ((_e - 1) ** 2 + 12 * (1 - (_e - 1) / 2) ** 2
+                                 + 180 * ((7 * _e - 19) / 6) ** 2))
+
 ESPERADOS: dict[str, Esperado] = {
     "derivar": _txt("3·x² + 2"),
     "gradiente": _txt("'x': '2·x·y'", "'y': 'x²'"),
@@ -227,16 +262,17 @@ ESPERADOS: dict[str, Esperado] = {
     "grandes_numeros": _txt("'cota': '5/16'", fuente="Var/(nε²) = (1/4)/(20/25)"),
     "grupos": _txt("'orden': 6"),
     "verifica_demostracion": _txt("'veredicto': 'probada'"),
+    "campos": _txt(*_ARCO, fuente="arco λ = sen(θ/2): Q = 4, Ex = 4K/3, V = 4K"),
+    "fisica": _txt("x = -1 (inestable)", "x = 1 (estable)",
+                   fuente="U = x³ − 3x: U′ = 0 en ±1, U″ = 6x"),
+    "informacion": _txt("H = 1.5 bits", fuente="½·1 + 2·¼·2"),
+    "aprende": _txt(_gd_cuadratica(), fuente="razones (1 − ηλ) en la base propia"),
+    "kalman": _kalman(),
+    "hilbert": _num(_HILBERT, 1e-6, fuente="‖f‖² − Σ⟨f, φₖ⟩²/‖φₖ‖², Legendre desplazada"),
+    "proyeccion_l2": _num(_HILBERT, 1e-6, fuente="‖f‖² − Σ⟨f, φₖ⟩²/‖φₖ‖², Legendre desplazada"),
 }
 
 #: muestras sin valor esperado independiente todavía, con el motivo
 SIN_ESPERADO: dict[str, str] = {
-    "pulido": "es el propio certificador (metaoperación)",
-    "campos": "la muestra usa datos por omisión no documentados en la petición",
-    "fisica": "la muestra usa un potencial por omisión no documentado",
-    "informacion": "la muestra usa una distribución por omisión no documentada",
-    "aprende": "la muestra usa datos y paso por omisión no documentados",
-    "kalman": "falta fijar el estado inicial en la petición para tener referencia",
-    "hilbert": "falta una referencia independiente del error L² de la proyección",
-    "proyeccion_l2": "falta una referencia independiente del error L² de la proyección",
+    "pulido": "es el propio certificador (metaoperación): su valor es el informe de las demás",
 }

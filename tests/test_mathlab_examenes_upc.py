@@ -116,30 +116,22 @@ def test_upc_2016_06_20_problema_1_modulo_xy():
 
 
 def test_upc_2016_06_20_problema_2_tangente_curvas():
-    """Problema 2: gamma(t) = (t/(1+t^2), t^2/(1+t^2)) y 4y^2 - 4x^2 - 4y + 1 = 0.
-    En P = (sqrt(2)/4, (sqrt(2)+2)/4), gamma'(t0) es proporcional a (-1, 1) y la
-    tangente de la implícita a (1, 1). Solución oficial: ángulo pi/2.
+    """Problema 2: gamma(t) = (t/(1+t^2), t^2/(1+t^2)) y 4y^2 - 4x^2 - 4y + 1 = 0
+    se cortan en P = (sqrt(2)/4, (sqrt(2)+2)/4). Solución oficial: ángulo pi/2.
 
-    Antes aquí se escribían (-1, 1) y (1, 1) a mano y se comprobaban entre sí:
-    una tautología que no ejercitaba el motor (hallazgo 2 de la auditoría de
-    2026-11-19). Ahora los dos vectores salen del motor y se compara el ángulo
-    con la cifra oficial.
-    """
-    t_param = DF.recta_tangente(["t/(1+t^2)", "t^2/(1+t^2)"], "t", "1+sqrt(2)")
-    # La curva implícita del plano se da como intersección F=0 con z=0.
-    t_impl = DF.tangente_interseccion("4*y^2-4*x^2-4*y+1", "z",
-                                      {"x": "sqrt(2)/4", "y": "(2+sqrt(2))/4", "z": 0})
-    assert t_param.regular and t_impl.regular
-
-    # Regla 11 (auditoría 2026-12-07): el ángulo lo calcula el motor
-    # («vectores», cálculo «angulo»), no aritmética del test. Sigue PARCIAL:
-    # el test deduce t0 = 1+√2 del punto P y escribe la curva implícita como
-    # intersección con z = 0; el motor no busca t0 a partir de P.
-    u = [mx.text(c) if isinstance(c, mx.Expr) else str(c) for c in t_param.vector][:2]
-    v = [mx.text(c) if isinstance(c, mx.Expr) else str(c) for c in t_impl.vector][:2]
-    ang = _calc("vectores", {"calculo": "angulo", "u": u, "v": v})
-    assert "θ = 1/2·π" in str(ang.exacto)
-    assert abs(ang.aproximado.real - math.pi / 2) < 1e-12
+    Historia: hasta 2026-11-19 los vectores se escribían a mano (tautología);
+    luego salieron del motor pero el test deducía t0 = 1+√2 y escribía la curva
+    implícita como intersección con z = 0 (PARCIAL). Desde la segunda pasada
+    del 2026-12-07 el test solo transcribe las dos curvas y P: el motor resuelve
+    gamma(t) = P, toma la tangente de la implícita y da el ángulo."""
+    ang = _calc("vectorial", {
+        "calculo": "angulo_curvas",
+        "curvas": [{"r": ["t/(1+t^2)", "t^2/(1+t^2)"], "t": "t"},
+                   {"F": "4*y^2-4*x^2-4*y+1"}],
+        "punto": {"x": "sqrt(2)/4", "y": "(sqrt(2)+2)/4"},
+    })
+    assert ang.sello.verdict == "verificado"
+    assert "θ = 1/2*pi" in str(ang.exacto)
 
 
 def test_upc_2016_06_20_problema_3_criticos_3d():
@@ -299,20 +291,17 @@ def test_upc_2023_06_12_problema_2_integral_cono_cilindro():
     Resultado oficial: 64*pi / 5.
 
     Regla 11 (auditoría 2026-12-07): antes el test pasaba ∫2πr⁴dr, ya reducido
-    a mano. Ahora la región se transcribe en cartesianas tal como la da el
-    enunciado. El motor **no** halla la forma exacta por ese camino: da un valor
-    solo numérico (sello `solo_numerico`) con error real ≈ 9e-7 relativo,
-    aunque declara ≈ 1.7e-9 (defecto abierto, MATHLAB-HUECOS-TEORICOS.md §8).
-    Tolerancia declarada: 1e-5 relativa, por ese error de cuadratura."""
-    oficial = 64.0 * math.pi / 5.0
+    a mano. La región se transcribe en cartesianas tal como la da el enunciado.
+    Desde la segunda pasada del 2026-12-07 el motor reconoce el disco de los dos
+    límites exteriores y pasa a polares por sí mismo: forma exacta."""
     res = _calc("multiple", {
         "calculo": "iterada",
         "expr": "x^2",
         "limites": [["z", "-sqrt(x^2+y^2)", "sqrt(x^2+y^2)"],
                     ["y", "-sqrt(4-x^2)", "sqrt(4-x^2)"], ["x", -2, 2]],
     })
-    assert res.sello.verdict == "solo_numerico"
-    assert abs(res.aproximado - oficial) < 1e-5 * oficial
+    assert res.sello.verdict == "verificado"
+    assert res.exacto == "64/5*pi ≈ 40.2123859659"
 
 
 def test_upc_2023_06_12_problema_3_stokes_conservativo():
@@ -380,25 +369,24 @@ def test_upc_2025_05_28_problema_3_gauss_cono():
     Integral de f sobre el cono V (x^2+y^2 < z^2, 0 < z < 1):
     En cilíndricas: int_0^1 dz int_0^z dr (r^3 + r*z^2) * 2pi = 2pi * int_0^1 (z^4/4 + z^4/2) dz = 2pi * 3/4 * (1/5) = 3pi/10.
     Por Gauss: flujo por la superficie cónica S (exterior) = int_V 3f dV - int_Tapa F·dS = 3*(3pi/10) - pi = 9pi/10 - pi = -pi/10."""
-    # Antes todo esto era aritmética escrita en el test (hallazgo 2, auditoría
-    # 2026-11-19). El motor calcula la integral en cilíndricas, el flujo por la
-    # superficie cónica (respuesta oficial −pi/10) y comprueba Gauss.
+    # Regla 11: el test transcribe el enunciado (la región V por sus
+    # desigualdades, el campo y f) y compara con las cifras oficiales. Los límites
+    # en cilíndricas, la parametrización del cono y de la tapa y la normal
+    # exterior los pone el motor (antes los escribía el test: caso parcial).
     campo = ["x^3", "y^3", "z^3"]
-    limites = [["r", 0, "z"], ["t", 0, "2*pi"], ["z", 0, 1]]
-    rf = _calc("multiple", {"calculo": "coordenadas", "expr": "x^2+y^2+z^2",
-                            "sistema": "cilindricas", "limites": limites})
-    assert rf.ok
-    assert abs(rf.aproximado - 3.0 * math.pi / 10.0) < 1e-12
-    cono = {"r": ["u*cos(v)", "u*sin(v)", "u"], "u": "u", "v": "v",
-            "limites": [["u", 0, 1], ["v", 0, "2*pi"]], "orientacion": -1}
-    r = _calc("vectorial", {"calculo": "flujo", "campo": campo, "superficie": cono})
-    assert r.ok
-    assert abs(r.aproximado - (-math.pi / 10.0)) < 1e-12
-    tapa = {"r": ["u*cos(v)", "u*sin(v)", "1"], "u": "u", "v": "v",
-            "limites": [["u", 0, 1], ["v", 0, "2*pi"]], "orientacion": 1}
-    rg = _calc("vectorial", {"calculo": "gauss", "campo": campo, "region": limites,
-                             "sistema": "cilindricas", "superficies": [cono, tapa]})
-    assert rg.ok
+    V = ["x^2+y^2 < z^2", "0 < z < 1"]
+    rf = _calc("multiple", {"calculo": "iterada", "expr": "x^2+y^2+z^2",
+                            "region": {"desigualdades": V}})
+    assert rf.ok and rf.sello.verdict == "verificado"
+    assert str(rf.exacto).startswith("3/10*pi")
+    r = _calc("vectorial", {"calculo": "flujo", "campo": campo,
+                            "superficie": {"frontera_de": V, "pieza": "lateral exterior"}})
+    assert r.ok and r.sello.verdict == "verificado"
+    assert str(r.exacto).startswith("∬ F·dS = -1/10*pi")
+    rg = _calc("vectorial", {"calculo": "gauss", "campo": campo, "region": {"desigualdades": V}})
+    assert rg.ok and rg.sello.verdict == "verificado"
+    assert "coinciden" in str(rg.exacto)
+    assert "flujo por lateral exterior = -1/10*pi" in str(rg.exacto)
 
 
 # ===========================================================================

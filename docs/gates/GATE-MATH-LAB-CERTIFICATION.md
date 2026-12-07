@@ -12,8 +12,9 @@ Fecha: 2026-10-19, vuelto a ejecutar el 2026-10-23 · Rama: `main` · Fases: ML-
 > (`fasor`, `laurent`/`residuo`/`integral_contorno`, `armonicos`) daban resultados falsos con
 > sello «verificado» y estaban entre las 131 «certificadas». Se corrigieron y se añadió el
 > **criterio 10** (valor esperado). El veredicto de arriba significa «cumple la forma en las
-> 131 muestras»; el valor se contrasta en **123 de 131** (8 sin referencia, con motivo), así
-> que `certifica_valores` es **False**. En producción **no hay verificadores externos
+> 131 muestras»; el valor se contrasta en **130 de 131** desde la segunda pasada del
+> 2026-12-07 (123 en la primera; queda sin referencia `pulido`, el propio certificador), así
+> que `certifica_valores` sigue siendo **False**. En producción **no hay verificadores externos
 > registrados** (`contract.verificadores()` devuelve `()`): los sellos los pone cada
 > operación con su propia comprobación.
 
@@ -28,7 +29,7 @@ Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**,
 | **Pasos y porqué (§5.2, §5.5b)** | `audita_pasos`: traza no vacía, un «por qué» y un paso de método | **0 incompletas sobre 125** (2026-10-23) |
 | **Robustez** | `audita_robustez`: basura a todas y rechazo con motivo | **0 errores internos hallados** (2026-10-23) |
 | Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **125 comprobadas, 0 fallos, 0 sin muestra** (2026-10-23, con la regla del PR #7: no certifica si hay operaciones sin muestra) |
-| **Valor esperado (criterio 10, 2026-12-07)** | `audita` compara la salida de la muestra canónica con `mathlab/esperados.py` (referencias recalculadas con SymPy en `tests/test_mathlab_pulido_esperados.py`) | **123 de 131 contrastadas, 0 discrepancias; 8 sin valor esperado** (`pulido`, `campos`, `fisica`, `informacion`, `aprende`, `kalman`, `hilbert`, `proyeccion_l2`). Una muestra por operación: no prueba la operación para toda entrada. Son oráculos locales, no regla 11 |
+| **Valor esperado (criterio 10, 2026-12-07)** | `audita` compara la salida de la muestra canónica con `mathlab/esperados.py` (referencias recalculadas con SymPy en `tests/test_mathlab_pulido_esperados.py`) | **130 de 131 contrastadas, 0 discrepancias; 1 sin valor esperado** (`pulido`, metaoperación). Las 7 añadidas en la segunda pasada del 2026-12-07 (`campos`, `fisica`, `informacion`, `aprende`, `kalman`, `hilbert`, `proyeccion_l2`) llevan ahora muestras con todos los datos explícitos y referencias de fórmula cerrada recalculadas con SymPy. Una muestra por operación: no prueba la operación para toda entrada. Son oráculos locales, no regla 11 |
 | **Banco D6 y Maestría F10 (§7)** | `mathlab_bridge` + `MasteryService.apply_evidence` | **Implementada**, con 4 pruebas (`tests/test_mathlab_mastery_bridge.py`) |
 | **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **286 pruebas en 11 ficheros**, medidas con `pytest --collect-only -q` y reejecutadas el 2026-11-19 (286 passed, exit 0); reejecutadas de nuevo el 2026-12-07 (286 passed, local). El catálogo registra 19 casos trazables, que la reclasificación del 2026-12-07 deja en **13 resueltos por el motor, 5 parciales y 1 no soportado** (antes «19 coinciden»): 14 originales + 2 de SVD + 3 añadidos el 2026-11-20: dos de discusión paramétrica resueltos por `EV.discusion_parametro` y uno de densidad por `VC.convolucion`; ninguno valida la operación hueca correspondiente). La cifra histórica de 240 en 8 ficheros no era reproducible desde el gate: el desglose y las exclusiones están en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`. Contrastan casos concretos de esas colecciones, no la colección entera |
 
@@ -215,7 +216,7 @@ lector de pantalla. Respeta los tres niveles de detalle (`resumen`, `paso`,
 | 7 | Convenciones declaradas y verificadas | `validar_forma` las valida | 80/80 |
 | 8 | Cumple el contrato de §5.9 | `validar_forma` entero | 80/80 |
 | 9 | Bloques E antes que G, ninguno recortado | **no se comprueba**: es de orden de entrega | fuera |
-| 10 | **El valor** de la muestra coincide con una referencia independiente (añadido el 2026-12-07) | `esperados.ESPERADOS[op].comprueba(resultado)` dentro de `audita` | 123/131 contrastadas, 0 fallos; 8 sin referencia → `certifica_valores = False` |
+| 10 | **El valor** de la muestra coincide con una referencia independiente (añadido el 2026-12-07) | `esperados.ESPERADOS[op].comprueba(resultado)` dentro de `audita` | 130/131 contrastadas, 0 fallos; 1 sin referencia (`pulido`) → `certifica_valores = False` |
 
 **Sobre el criterio 3: la regla se endureció a petición del usuario.** §8.4
 solo lo exigía a derivar, integrar, límites, series, EDO y transformadas, y la
