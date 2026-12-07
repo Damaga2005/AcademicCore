@@ -1858,9 +1858,16 @@ def _distribucion(peticion: C.Peticion) -> C.Resultado:
             # entrada abstracta y núcleo con tramos: integrales en s (2026-12-07)
             r = DS.convolucion_abstracta(str(e["expr"]), f_txt, var, trace)
             metodo = "x ∗ h por tramos: ∫_{t−b}^{t−a} h(t − s)·x(s) ds"
-        sello = V.Seal(V.VERIFIED, metodo, "contrastada con instancias concretas")
+        avisos = (f"hipótesis: {r['hipotesis']}",)
+        if r.get("aproximado"):
+            # posiciones solo numéricas (2026-12-07): el resultado lleva decimales
+            sello = V.Seal(V.NUMERIC_ONLY, metodo,
+                           "posiciones conocidas solo numéricamente (12 cifras)")
+            avisos += ("hay posiciones sin forma cerrada: límites y áreas con 12 cifras",)
+        else:
+            sello = V.Seal(V.VERIFIED, metodo, "contrastada con instancias concretas")
         return _finalizar(peticion, trace, r["resultado"], aproximado=None, sello=sello,
-                          avisos=(f"hipótesis: {r['hipotesis']}",))
+                          avisos=avisos)
     u0 = _fraccion(e, "u0") if e.get("u0") is not None else None
     D = DS.leer(str(e["expr"]), var, trace, u0=u0)
     if calculo == "leer":

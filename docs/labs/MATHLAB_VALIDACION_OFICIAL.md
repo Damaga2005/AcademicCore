@@ -361,8 +361,21 @@ Quinta pasada (2026-12-07), para el parcial y los no soportados de la cuarta:
   - Contraste: la suma, evaluada en puntos a ambos lados de cada corte, coincide con la
     suma de los términos.
   - Un término sin «∗» o un producto sin soporte compacto falla cerrado.
-  - `leer` sigue sin aceptar un factor que multiplica a una suma de escalones (3·(u(t−1) −
-    u(t−2))); hay que escribirlo desarrollado.
+- Sexta pasada (2026-12-07, «límites que quedan»):
+  - `leer` desarrolla un factor que multiplica a una suma entre paréntesis con u o δ
+    (`3*(u(t-1)-u(t-2))`, `t*(u(t)-u(t-2))`, anidado y producto de dos sumas) antes de
+    cortar en términos (`DS._expandir`). Contraste en los tests: la expresión sin desarrollar
+    evaluada en Python fuera de los saltos.
+  - `convolucion_abstracta` admite letras en el núcleo (`u(t-a)-u(t-b)`, `k*exp(-a*t)*u(t)`,
+    `A*(u(t+T/2)-u(t-T/2))`, `c*delta(t-a)`; `DS._conv_abstracta_letras`), término a término:
+    G(t)u(t − τ) → ∫_{−∞}^{t−τ} G(t − s)x(s) ds, G(t)u(τ − t) → ∫_{t−τ}^{∞}, dos términos ±G
+    del mismo sentido se juntan en una integral orientada (vale sea cual sea el orden de las
+    letras), c·δ⁽ᵏ⁾(t − τ) → c·x⁽ᵏ⁾(t − τ). Segundo camino: letras → racionales en 4 órdenes,
+    núcleo concreto por `leer` y ∫ h(λ)x(t − λ) dλ por Simpson. Falla cerrado con dos escalones
+    en un término, argumento no lineal con letras o coeficiente de t no racional.
+  - Posiciones conocidas solo numéricamente (raíces sin forma cerrada, p. ej. `u(t^3+t-1)`):
+    límites y áreas con 12 cifras, sello `solo_numerico` y aviso; antes fallaba.
+  - No es una prueba general: los contrastes son puntos y valores de las letras concretos.
 
 **Recuento de la §5 (2026-12-07, quinta pasada):** 56 casos en alcance: 56 resueltos por el motor y coinciden, 0 discrepancias, 0 parciales, 0 no soportados; 2 excluidos (con motivo en la tabla).
 
@@ -410,8 +423,11 @@ Fuentes:
   finitos sin ejercicio.
 - `D.convolucion_distribuciones` con datos concretos: Ulaby 2-7 resuelto (suma de
   convoluciones con «∗»); 6.003 sigue excluido (gráfico). La convolución de una entrada
-  abstracta con un núcleo no constante por tramos (p. ej. e^(−t)u(t)) no tiene ejercicio
-  oficial.
+  abstracta con un núcleo no constante por tramos (p. ej. e^(−t)u(t)) sigue sin ejercicio
+  oficial en la dirección h → y: la búsqueda del 2026-12-07 (6.003 F11 HW5, Stanford EE102,
+  Ulaby, búsquedas web) solo encontró entradas concretas o el problema inverso (dada la
+  relación integral, hallar h), que no es la operación del motor. Tampoco hay ejercicio
+  oficial para núcleos con letras ni para posiciones solo numéricas.
 - Criba simbólica: δ(αt − β) con |α| ≠ 1, g(t)·δ y δ″/δ‴ sin ejercicio oficial; δ y δ′ sí
   (Stanford EE102). `extremos_intervalo` en intervalos acotados no simétricos o cerrados, sin
   ejercicio; semirrecta (Cantelli) sí (6.042 S02).

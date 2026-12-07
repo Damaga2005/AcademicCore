@@ -707,3 +707,116 @@ def test_suma_de_convoluciones(expr, oficial) -> None:
 @pytest.mark.parametrize("expr", ["u(t) ∗ delta(t-3) - u(t-4)", "u(t) ∗ u(t)", "∗ delta(t)"])
 def test_suma_de_convoluciones_falla_cerrada(expr) -> None:
     _falla("distribucion", {"calculo": "convolucion", "expr": expr})
+
+
+# ============================== «Límites que quedan» (2026-12-07, sexta pasada)
+
+def _esc(v: float) -> float:
+    return 1.0 if v > 0 else 0.0
+
+
+@pytest.mark.parametrize("expr, fun", [
+    ("3*(u(t-1)-u(t-2))", lambda t: 3 * (_esc(t - 1) - _esc(t - 2))),
+    ("t*(u(t)-u(t-2))", lambda t: t * (_esc(t) - _esc(t - 2))),
+    ("-(u(t)-u(t-1))*exp(-t)", lambda t: -(_esc(t) - _esc(t - 1)) * math.exp(-t)),
+    ("2*(u(t)+3*(u(t-1)-u(t-5)))", lambda t: 2 * (_esc(t) + 3 * (_esc(t - 1) - _esc(t - 5)))),
+    ("(u(t)-u(t-1))*(u(t)-u(t-2))", lambda t: (_esc(t) - _esc(t - 1)) * (_esc(t) - _esc(t - 2))),
+])
+def test_leer_factor_por_suma_de_escalones(expr, fun) -> None:
+    """Oráculo: la expresión sin desarrollar evaluada en Python en puntos fuera de los saltos."""
+    r = _calc("distribucion", {"calculo": "leer", "expr": expr})
+    assert r.sello.verdict == "verificado"
+    from academic_core.domain.circuits.mathlab import distribuciones as DS
+    from academic_core.domain.circuits.mathlab.trace import Trace
+    D = DS.leer(expr, "t", Trace())
+    for t0 in (-1.5, 0.3, 0.7, 1.4, 1.9, 2.6, 4.2, 6.1):
+        assert abs(DS._valor_en(D, "t", t0) - fun(t0)) <= 1e-12, t0
+
+
+def test_leer_factor_por_suma_con_delta() -> None:
+    from academic_core.domain.circuits.mathlab import distribuciones as DS
+    from academic_core.domain.circuits.mathlab.trace import Trace
+    D = DS.leer("2*(u(t)+3*(delta(t-1)-u(t-5)))", "t", Trace())
+    assert [(i.posicion.x, mx.valor_real(i.area, {})) for i in D.impulsos] == [(1.0, 6.0)]
+
+
+_TERM_INT = re.compile(r"(?:(\S+)\*)?∫_\{(.+?)\}\^\{(.+?)\}\s*(?:\((.+?)\)·)?x\(s\)\s*ds")
+_TERM_X = re.compile(r"(?:(\S+)\*\()?x\(([^()]*(?:\([^()]*\))?[^()]*)\)\)?")
+
+
+def _evalua_con_letras(texto: str, t0: float, valores: dict, x) -> float:
+    """Evalúa con scipy el texto del motor con letras sustituidas por ``valores``."""
+    integrate = pytest.importorskip("scipy.integrate")
+    amb = {"t": t0, **valores}
+    num = lambda q: mx.valor_real(mx.parse(q), amb)
+    total, usados = 0.0, []
+
+    def signo(i):
+        prev = texto[:i].rstrip()
+        return -1.0 if prev.endswith("-") else 1.0
+    for m in _TERM_INT.finditer(texto):
+        c = num(m.group(1)) if m.group(1) else 1.0
+        lim = lambda q: {"-∞": -math.inf, "+∞": math.inf}.get(q) if q in ("-∞", "+∞") else num(q)
+        K = (lambda s_: mx.valor_real(mx.parse(m.group(4)), {**amb, "s": s_})) \
+            if m.group(4) else (lambda s_: 1.0)
+        total += signo(m.start()) * c * integrate.quad(lambda s_: K(s_) * x(s_),
+                                                       lim(m.group(2)), lim(m.group(3)),
+                                                       limit=200)[0]
+        usados.append((m.start(), m.end()))
+    resto = texto
+    for a, b in reversed(usados):
+        resto = resto[:a] + " " * (b - a) + resto[b:]
+    for m in _TERM_X.finditer(resto):
+        if m.group(2) == "s":
+            continue
+        c = num(m.group(1)) if m.group(1) else 1.0
+        total += signo(m.start()) * c * x(num(m.group(2)))
+    return total
+
+
+@pytest.mark.parametrize("h, hfun, valores", [
+    ("u(t-a)-u(t-b)", lambda l, v: _esc(l - v["a"]) - _esc(l - v["b"]), {"a": 0.5, "b": 2.0}),
+    ("u(t-a)-u(t-b)", lambda l, v: _esc(l - v["a"]) - _esc(l - v["b"]), {"a": 2.0, "b": 0.5}),
+    ("k*exp(-a*t)*u(t)", lambda l, v: v["k"] * math.exp(-v["a"] * l) * _esc(l),
+     {"a": 0.8, "k": -1.7}),
+    ("A*(u(t+T/2)-u(t-T/2))", lambda l, v: v["A"] * (_esc(l + v["T"] / 2) - _esc(l - v["T"] / 2)),
+     {"A": 2.5, "T": 1.2}),
+    ("exp(t)*u(a-t)", lambda l, v: math.exp(l) * _esc(v["a"] - l), {"a": 0.4}),
+    ("3*(u(t-a)-u(t-2*a))", lambda l, v: 3 * (_esc(l - v["a"]) - _esc(l - 2 * v["a"])),
+     {"a": 0.9}),
+])
+def test_convolucion_abstracta_con_letras_contra_definicion(h, hfun, valores) -> None:
+    """Oráculo: ∫ h(λ)·x(t − λ) dλ con scipy y las letras sustituidas después."""
+    integrate = pytest.importorskip("scipy.integrate")
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": h, "f": "x(t)"})
+    assert r.sello.verdict == "verificado" and "∫" in r.exacto
+    for x in (lambda s_: math.exp(-s_ * s_), lambda s_: 1.0 / (1.0 + s_ * s_) ** 2):
+        for t0 in (-0.7, 0.3, 2.5):
+            directo = integrate.quad(lambda l: hfun(l, valores) * x(t0 - l), -40, 40,
+                                     points=[-3, -1, -0.6, 0, 0.4, 0.5, 0.6, 0.9, 1.8, 2],
+                                     limit=400)[0]
+            assert abs(_evalua_con_letras(r.exacto, t0, valores, x) - directo) <= 1e-6, (t0, r.exacto)
+
+
+def test_convolucion_abstracta_con_letras_e_impulso() -> None:
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": "c*delta(t-a)+u(t-b)",
+                               "f": "x(t)"})
+    assert r.exacto.replace(" ", "") == "∫_{-∞}^{t-b}x(s)ds+c*(x(t-a))"
+
+
+@pytest.mark.parametrize("h", ["u(t-a)*u(t-b)", "u(t^2-a)", "u(a*t)", "delta(t^2-a)"])
+def test_convolucion_abstracta_con_letras_falla_cerrada(h) -> None:
+    _falla("distribucion", {"calculo": "convolucion", "expr": h, "f": "x(t)"})
+
+
+def test_convolucion_abstracta_posicion_solo_numerica() -> None:
+    """u(t³ + t − 1): la raíz no tiene forma cerrada racional; el sello baja a
+    solo_numerico y el límite coincide con la raíz calculada por brentq (scipy)."""
+    optimize = pytest.importorskip("scipy.optimize")
+    r = _calc("distribucion", {"calculo": "convolucion", "expr": "u(t^3+t-1)", "f": "x(t)"})
+    assert r.sello.verdict == "solo_numerico"
+    assert any("12 cifras" in a for a in r.avisos)
+    m = re.fullmatch(r"∫_\{-∞\}\^\{t - ([\d.]+)\} x\(s\) ds", r.exacto)
+    assert m, r.exacto
+    raiz = optimize.brentq(lambda t: t ** 3 + t - 1, 0, 1)
+    assert abs(float(m.group(1)) - raiz) <= 1e-11

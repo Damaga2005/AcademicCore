@@ -277,6 +277,52 @@ def _terminos(texto: str) -> list[tuple[int, str]]:
     return salida
 
 
+def _factores_producto(termino: str) -> list[str]:
+    """Factores de un término separados por «*» de primer nivel (el «/» queda pegado)."""
+    out, nivel, actual = [], 0, ""
+    for ch in termino:
+        if ch == "(":
+            nivel += 1
+        elif ch == ")":
+            nivel -= 1
+        if nivel == 0 and ch == "*":
+            out.append(actual.strip())
+            actual = ""
+            continue
+        actual += ch
+    out.append(actual.strip())
+    return out
+
+
+def _expandir(texto: str, profundidad: int = 0) -> str:
+    """Desarrolla productos por sumas entre paréntesis que contienen u o δ:
+    3*(u(t-1) - u(t-2)) → 3*u(t-1) - 3*u(t-2) (2026-12-07). Lo demás no se toca."""
+    if profundidad > 8:
+        raise _no("expresión demasiado anidada")
+    salida = []
+    for signo, termino in _terminos(texto):
+        opciones = [(signo, [])]                 # (signo, factores)
+        for fac in _factores_producto(termino):
+            neg = 1
+            f = fac
+            while f.startswith("-"):
+                neg, f = -neg, f[1:].strip()
+            if f.startswith("(") and f.endswith(")") and _argumento(f, 1)[1] == len(f) \
+                    and _DISTRIBUCION.search(f):
+                interior = _expandir(f[1:-1], profundidad + 1)
+                partes = _terminos(interior)
+                if len(partes) > 1 or (partes and partes[0][0] < 0):
+                    opciones = [(sg * neg * sp, fs + [tp.strip()])
+                                for sg, fs in opciones for sp, tp in partes]
+                    continue
+                f = interior
+            opciones = [(sg * neg, fs + [f]) for sg, fs in opciones]
+        for sg, fs in opciones:
+            salida.append(("- " if sg < 0 else "+ ") + "*".join(fs))
+    texto_out = " ".join(salida).strip()
+    return texto_out[2:] if texto_out.startswith("+ ") else texto_out
+
+
 def _argumento(texto: str, inicio: int) -> tuple[str, int]:
     nivel = 1
     i = inicio
@@ -486,7 +532,7 @@ def leer(texto: str, var: str = "t", trace: Trace | None = None,
     trace = trace if trace is not None else Trace()
     piezas: list[Tramo] = []
     impulsos: list[Impulso] = []
-    for signo, termino in _terminos(texto.replace("**", "^")):
+    for signo, termino in _terminos(_expandir(texto.replace("**", "^"))):
         encontrados = list(_DISTRIBUCION.finditer(termino))
         deltas = [m for m in encontrados if m.group(1).lower() in ("delta", "δ")]
         if len(deltas) > 1:
@@ -1475,6 +1521,8 @@ _PRUEBAS_INTEGRABLES = ("exp(-{v}^2)", "exp(-({v} - 1/3)^2)*(1 + {v}/2)")
 def _texto_limite(var: str, p: Punto | None, infinito: str) -> str:
     if p is None:
         return infinito
+    if p.aproximado:                      # posición solo numérica: ≈ con 12 cifras
+        return f"{var} - {p.x:.12g}" if p.x >= 0 else f"{var} + {-p.x:.12g}"
     return _desplazado(var, p).replace("−", "-")
 
 
@@ -1495,12 +1543,13 @@ def convolucion_abstracta(expr: str, f: str, var: str = "t",
     nombre = funcion_abstracta(f, var)
     if nombre is None:
         raise _no("convolucion_abstracta necesita una entrada abstracta «x(t)»")
+    if _letras_nucleo(str(expr), var):
+        return _conv_abstracta_letras(str(expr), nombre, f, var, trace)
     try:
         D = leer(normaliza_escalon(str(expr)), var, Trace())
     except (UnsupportedError, ValidationError) as exc:
         raise _no(f"h no se lee como distribución concreta: {exc}") from None
-    if D.aproximada:
-        raise _no("posiciones solo numéricas: fuera de alcance con entrada abstracta")
+    aproximada = D.aproximada
     s = "s" if var != "s" else "τ"
     partes, terminos = [], []
     orden_max = 0
@@ -1519,13 +1568,22 @@ def convolucion_abstracta(expr: str, f: str, var: str = "t",
         terminos.append(("tramo", tr, K))
     for imp in D.impulsos:
         orden_max = max(orden_max, imp.orden)
-        cuerpo = f"{nombre}{chr(39) * imp.orden}({_desplazado(var, imp.posicion).replace('−', '-')})"
-        ct, sg = _texto_coef(imp.area, Fraction(1))
+        cuerpo = f"{nombre}{chr(39) * imp.orden}({_texto_limite(var, imp.posicion, '')})"
+        if imp.posicion.aproximado and not mx.variables(imp.area):
+            v = mx.valor_real(imp.area, {})
+            ct, sg = f"{abs(v):.12g}", (-1 if v < 0 else 1)
+        else:
+            ct, sg = _texto_coef(imp.area, Fraction(1))
         partes.append(("-" if sg < 0 else "") + (f"{ct}*({cuerpo})" if ct else cuerpo))
         terminos.append(("impulso", imp, None))
     if not partes:
-        return {"resultado": "0", "hipotesis": "ninguna"}
+        return {"resultado": "0", "hipotesis": "ninguna", "aproximado": False}
     resultado = " + ".join(partes).replace("+ -", "- ")
+    if aproximada:
+        trace.aviso("distribucion.conv_abstracta_aprox",
+                    "hay posiciones que solo se conocen numéricamente (raíces sin forma "
+                    "cerrada): los límites y áreas marcados se dan con 12 cifras",
+                    after="resultado aproximado")
     hip = f"{nombre} localmente integrable y las integrales convergen"
     if orden_max:
         hip += f"; {nombre} de clase C^{orden_max}"
@@ -1561,7 +1619,223 @@ def convolucion_abstracta(expr: str, f: str, var: str = "t",
     trace.verificacion("distribucion.conv_abstracta_contraste",
                        f"{comprobadas} puntos: ∫ h(λ)x(t − λ) dλ (Simpson) = resultado en s, "
                        "con x gaussianas de prueba")
-    return {"resultado": resultado, "hipotesis": hip}
+    return {"resultado": resultado, "hipotesis": hip, "aproximado": aproximada}
+
+
+def _letras_nucleo(expr: str, var: str) -> set[str]:
+    try:
+        E = mx.parse(_con_primas(normaliza_escalon(_expandir(expr.replace("**", "^")))))
+    except Exception:  # noqa: BLE001
+        return set()
+    return {v for v in mx.variables(E) if v != var and not v.startswith(_PRIMA)}
+
+
+_ESCALONES = ("escalon", "heaviside", "u")
+
+
+def _sumandos_letras(expr: str, var: str):
+    """Términos de h con letras: [("esc", G, signo, α, τ)] o [("imp", c, k, τ, orden)].
+
+    Cada término es G(var)·u(α·var − β) (un escalón como mucho; sin escalón, G en toda
+    la recta) o g(var)·c·δ⁽ᵏ⁾(α·var − β), con α racional ≠ 0 y β sin ``var``."""
+    E = mx.parse(_con_primas(normaliza_escalon(_expandir(expr.replace("**", "^")))))
+    salida = []
+    for signo, t in _sumandos_criba(E):
+        facs = _factores_criba(t)
+        if any(isinstance(f, mx.Call) and f.name in ("delta", "dirac") for f in facs):
+            red = _impulsos_criba(t, var)
+            if red is None:
+                raise _no(f"término «{_sin_primas(mx.text(t))}»: la δ tiene que ser "
+                          f"δ⁽ᵏ⁾(α·{var} − β), α racional ≠ 0, k ≤ 3")
+            salida += [("imp", c, signo * k, tau, o) for c, k, tau, o in red[0]]
+            continue
+        escalones = [f for f in facs if isinstance(f, mx.Call) and f.name in _ESCALONES
+                     and len(f.args) == 1]
+        resto = [f for f in facs if f not in escalones]
+        if len(escalones) > 1:
+            raise _no(f"término «{mx.text(t)}»: con letras, un escalón por término")
+        G = mx.num(1)
+        for f in resto:
+            G = f if (isinstance(G, mx.Num) and G.value == 1) else mx.Mul(G, f)
+        if any(isinstance(n, mx.Call) and n.name in _ESCALONES for n in _nodos(G)):
+            raise _no(f"término «{mx.text(t)}»: el escalón tiene que ser un factor")
+        if not escalones:
+            salida.append(("esc", G, signo, None, None))
+            continue
+        lin = _lineal_criba(escalones[0].args[0], var)
+        if lin is None:
+            raise _no(f"término «{mx.text(t)}»: el escalón tiene que ser u(α·{var} − β), "
+                      "α racional ≠ 0 y β sin la variable")
+        alfa, tau = lin
+        salida.append(("esc", G, signo, alfa, tau))
+    return salida
+
+
+def _nodos(e: mx.Expr):
+    yield e
+    for campo in getattr(e, "__dataclass_fields__", {}):
+        v = getattr(e, campo)
+        if isinstance(v, mx.Expr):
+            yield from _nodos(v)
+        elif isinstance(v, tuple):
+            for w in v:
+                if isinstance(w, mx.Expr):
+                    yield from _nodos(w)
+
+
+def _menos(var: str, tau) -> str:
+    """Texto de var − τ."""
+    if tau is None:
+        return None
+    if isinstance(tau, mx.Num) and tau.value == 0:
+        return var
+    if isinstance(tau, mx.Num) and tau.value < 0:
+        return f"{var} + {mx.text(mx.num(-Fraction(tau.value)))}"
+    if isinstance(tau, mx.Neg):
+        return f"{var} + {mx.text(tau.arg)}"
+    txt = mx.text(tau)
+    return f"{var} - {txt}" if re.fullmatch(r"[\w.^/*]+", txt) else f"{var} - ({txt})"
+
+
+def _conv_abstracta_letras(expr: str, nombre: str, f: str, var: str,
+                           trace: Trace) -> dict:
+    """x ∗ h con x abstracta y h con letras (2026-12-07), término a término:
+    G(t)·u(t − τ) → ∫_{−∞}^{t−τ} G(t − s)·x(s) ds; G(t)·u(τ − t) → ∫_{t−τ}^{+∞};
+    G sin escalón → ∫_{−∞}^{+∞}; dos términos ±G con escalones del mismo sentido se
+    juntan en una integral orientada ∫_{t−τ₂}^{t−τ₁} (válida sea cual sea el orden de
+    τ₁ y τ₂); c·δ⁽ᵏ⁾(t − τ) → c·x⁽ᵏ⁾(t − τ). Segundo camino: con las letras sustituidas
+    por racionales, el núcleo concreto se lee con ``leer`` (que ordena los tramos) y
+    ∫ h(λ)x(t − λ) dλ por Simpson coincide con el resultado evaluado en s."""
+    from academic_core.domain.circuits.mathlab import derive_mv as DMV
+
+    try:
+        terminos = _sumandos_letras(expr, var)
+    except (UnsupportedError, ValidationError):
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _no(f"h no se lee: {exc}") from None
+    s = "s" if var != "s" else "τ"
+    integrales = []     # (signo, K(var, s), lo τ|None, hi τ|None)  lo/hi como «var − τ»
+    usados = set()
+    escs = [(i, t) for i, t in enumerate(terminos) if t[0] == "esc"]
+    for i, (_, G, sg, al, tau) in escs:
+        if i in usados:
+            continue
+        usados.add(i)
+        K = _limpio(mx.substitute(G, var, mx.Sub(mx.Sym(var), mx.Sym(s))))
+        if al is None:
+            integrales.append((sg, K, None, None))
+            continue
+        pareja = None
+        for j, (_, G2, sg2, al2, tau2) in escs:
+            if j in usados or al2 is None or sg2 != -sg or (al2 > 0) != (al > 0):
+                continue
+            if mx.text(_limpio(G2)) == mx.text(_limpio(G)):
+                pareja = (j, tau2)
+                break
+        if pareja is not None:
+            usados.add(pareja[0])
+            tau2 = pareja[1]
+            if al > 0:     # ∫_{−∞}^{t−τ} − ∫_{−∞}^{t−τ₂} = ∫_{t−τ₂}^{t−τ}
+                integrales.append((sg, K, tau2, tau))
+            else:          # ∫_{t−τ}^{∞} − ∫_{t−τ₂}^{∞} = ∫_{t−τ}^{t−τ₂}
+                integrales.append((sg, K, tau, tau2))
+        elif al > 0:
+            integrales.append((sg, K, None, tau))
+        else:
+            integrales.append((sg, K, tau, None))
+    impulsos = [(c, k, tau, o) for _, c, k, tau, o in (t for t in terminos if t[0] == "imp")
+                if k != 0]
+    partes = []
+    for sg, K, lo, hi in integrales:
+        lo_t = "-∞" if lo is None else _menos(var, lo)
+        hi_t = "+∞" if hi is None else _menos(var, hi)
+        integral = f"∫_{{{lo_t}}}^{{{hi_t}}} {nombre}({s}) d{s}"
+        if not mx.depends(K, var) and not mx.depends(K, s):
+            ct, sgc = _texto_coef(K, Fraction(sg))
+            partes.append(("-" if sgc < 0 else "") + (f"{ct}*{integral}" if ct else integral))
+        else:
+            ct, sgc = _texto_coef(mx.num(1), Fraction(sg))
+            partes.append(("-" if sgc < 0 else "") +
+                          f"∫_{{{lo_t}}}^{{{hi_t}}} ({mx.text(K)})·{nombre}({s}) d{s}")
+    orden_max = 0
+    for c, k, tau, o in impulsos:
+        orden_max = max(orden_max, o)
+        cuerpo = f"{nombre}{chr(39) * o}({_menos(var, tau)})"
+        ct, sgc = _texto_coef(c, k)
+        partes.append(("-" if sgc < 0 else "") + (f"{ct}*({cuerpo})" if ct else cuerpo))
+    if not partes:
+        return {"resultado": "0", "hipotesis": "ninguna", "aproximado": False}
+    resultado = " + ".join(partes).replace("+ -", "- ")
+    letras = set()
+    for _, K, lo, hi in integrales:
+        for e in (K, lo, hi):
+            if e is not None:
+                letras |= mx.variables(e)
+    for c, _, tau, _ in impulsos:
+        letras |= mx.variables(c) | mx.variables(tau)
+    letras -= {var, s}
+    hip = (f"{nombre} localmente integrable y las integrales convergen; los límites "
+           "son orientados (∫_a^b = −∫_b^a), así que vale sea cual sea el orden de las letras")
+    if orden_max:
+        hip += f"; {nombre} de clase C^{orden_max}"
+    trace.regla("distribucion.conv_abstracta_letras", f"{f} ∗ ({expr}) = {resultado}",
+                why="término a término: G(t)u(t − τ) da ∫_{−∞}^{t−τ} G(t − s)x(s) ds, "
+                    "G(t)u(τ − t) da ∫_{t−τ}^{∞}, y c·δ⁽ᵏ⁾(t − τ) da c·x⁽ᵏ⁾(t − τ)")
+    trace.hipotesis("distribucion.conv_abstracta_hip", hip, "existencia de la convolución")
+
+    # segundo camino: letras → racionales, núcleo concreto por leer, integral directa
+    muestras = [dict(zip(sorted(letras), _MUESTRAS_CRIBA[i:] + _MUESTRAS_CRIBA[:i]))
+                for i in range(len(_MUESTRAS_CRIBA))]
+    muestras.append(dict(zip(sorted(letras), reversed(_MUESTRAS_CRIBA))))
+    comprobadas = 0
+    texto_h = _con_primas(normaliza_escalon(_expandir(expr.replace("**", "^"))))
+    for valores in muestras:
+        Ei = mx.parse(texto_h)
+        for kk, v in valores.items():
+            Ei = mx.substitute(Ei, kk, mx.num(v))
+        try:
+            D = leer(_sin_primas(mx.text(Ei)), var, Trace())
+        except (UnsupportedError, ValidationError):
+            raise _no("la instancia concreta del núcleo no se lee: no se puede contrastar")
+        sust = lambda e: None if e is None else float(_sust_criba(e, valores, numero=True))
+        for prueba in _PRUEBAS_INTEGRABLES:
+            Fp = mx.parse(prueba.format(v=s))
+            dF = [Fp]
+            for _ in range(orden_max):
+                dF.append(DMV.differentiate(dF[-1], s))
+            xf = lambda y, k=0: mx.valor_real(dF[k], {s: y})
+            for t0 in (-1.3, 0.4, 2.2):
+                directo = 0.0
+                for tr in D.tramos:
+                    if _es_cero(tr.expr):
+                        continue
+                    a = -math.inf if tr.desde is None else tr.desde.x
+                    b = math.inf if tr.hasta is None else tr.hasta.x
+                    directo += _simpson(lambda lam: mx.valor_real(tr.expr, {var: lam}) *
+                                        xf(t0 - lam), a, b)
+                for imp in D.impulsos:
+                    directo += mx.valor_real(imp.area, {}) * xf(t0 - imp.posicion.x, imp.orden)
+                en_s = 0.0
+                for sg, K, lo, hi in integrales:
+                    Ki = K
+                    for kk, v in valores.items():
+                        Ki = mx.substitute(Ki, kk, mx.num(v))
+                    a = -math.inf if lo is None else t0 - sust(lo)
+                    b = math.inf if hi is None else t0 - sust(hi)
+                    en_s += sg * _simpson(lambda y: mx.valor_real(Ki, {var: t0, s: y}) *
+                                          xf(y), a, b)
+                for c, k, tau, o in impulsos:
+                    en_s += float(k) * sust(c) * xf(t0 - sust(tau), o)
+                if abs(directo - en_s) > 1e-6 * max(1.0, abs(directo)):
+                    raise _error("DISCREPANT", "x ∗ h con letras no coincide con la "
+                                               "instancia concreta")
+                comprobadas += 1
+    trace.verificacion("distribucion.conv_abstracta_letras_contraste",
+                       f"{comprobadas} puntos: letras = racionales en {len(muestras)} "
+                       "órdenes distintos; leer + ∫ h(λ)x(t − λ) dλ coincide con el resultado")
+    return {"resultado": resultado, "hipotesis": hip, "aproximado": False,
+            "parametros": sorted(letras)}
 
 
 def _partes_superiores(texto: str, ops: str) -> list[tuple[str, str]]:
