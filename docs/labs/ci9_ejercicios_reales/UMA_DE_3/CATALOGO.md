@@ -1,0 +1,374 @@
+# CI-9 · UMA DE (3) · Catálogo de casos: exámenes 12-16
+
+Colección: **Dispositivos Electrónicos: Exámenes Resueltos (2002-2009)**, R. Navas-González,
+Dpto. de Electrónica, Universidad de Málaga.
+PDF: `31_DE_uma_examenes.pdf` (128 páginas). Páginas citadas: las del **PDF**.
+Rango de esta pasada: **exámenes 12 a 16** (págs. 99-128), según el índice de
+`docs/labs/ci9_ejercicios_reales/UMA_DE/INFORME.md`.
+Protocolo: `docs/labs/ci9_ejercicios_reales/PROTOCOLO.md`. Fecha: 2026-12-07.
+
+Se han intentado **12 casos** (máximo permitido: 15): todos los problemas calculables de los
+cinco exámenes. Los problemas de teoría (tipos de diodos, corriente en semiconductores,
+inversor CMOS explicado, memorias RAM/ROM, estructura del BJT/MOS, unión PN, movilidad,
+Schottky, PMOS...) no son magnitudes calculables y **no se cuentan como casos**.
+
+Nota de fecha: el 2026-12-07 se corrigieron dos defectos del motor (`rd` del diodo en inversa
+y sellado del OP con potencia nula). Los casos de esta pasada que dependen de esos arreglos
+siguen bloqueados por otros motivos (se indica en cada uno).
+
+Convenio de signos: en SPICE el `M` del PMOS lleva `VTO` negativo (p. ej. `-1.5`) y el motor
+trabaja con la magnitud; el enunciado da `VTP` positivo. Los diodos con modelo tensión umbral
+(`Vγ`) **no** se escriben como `.model` SPICE: no hay `Is`/`n` en el enunciado y no se
+inventan. En los fragmentos, `c` es el `Circuit` que devuelve
+`parse_spice(open("redes/<id>.net").read())` salvo donde el fragmento incluya esa línea.
+
+---
+
+## UMA-DE3-01
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 99 (enunciado) y pág. 101 (solución).
+  Examen 12 (ITIS 06/07 septiembre, Málaga 5-9-2007), problema 1.
+- **Enunciado:** El circuito de la Figura 1 se ha probado en el laboratorio y se han
+  realizado las medidas de la tabla. A partir de ellas: (a) determinar `I1` e `I5` según la
+  polaridad indicada; (b) determinar las fuentes `V1` y `V2`; (c) calcular la potencia
+  consumida e indicar qué elementos la proporcionan.
+- **Datos:** `R1 = R3 = R4 = R5 = R6 = 1 kΩ`; `R2 = 2 kΩ`; medidas `VAC = 2 V`,
+  `VBC = 4 V`, `I6 = 9 mA`.
+- **Se pide:** `I1`, `I5`, `V1`, `V2` y la potencia consumida.
+- **Respuesta oficial:** `I1 = -1 mA`; `I5 = -6 mA`; `V1 = 1 V`; `V2 = 10 V`;
+  potencia consumida `150 mW`, aportada únicamente por `V2` (`P(V2) = -150 mW`,
+  `P(V1) = 10 mW` consumida).
+- **Netlist (transcrito):** no se transcribe completo: `V1` y `V2` son **las incógnitas** del
+  enunciado y no aparecen valores en la figura.
+- **Llamada al motor:** no aplica.
+- **Respuesta del motor:** no aplica: el motor resuelve circuitos con fuentes conocidas y
+  no despeja el valor de una fuente a partir de tensiones/corrientes medidas (resolución
+  inversa).
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** resolución inversa. Es la carencia 6 del informe UMA_DE, que ya citaba
+  este ejercicio.
+
+---
+
+## UMA-DE3-02
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 99 (enunciado) y pág. 102 (solución).
+  Examen 12, problema 2.
+- **Enunciado:** Inversor RTL de la Figura 2(a), con la característica de transferencia
+  esbozada en 2(b) y los niveles lógicos medidos en la tabla. Determinar (a) el margen de
+  ruido `NM`; (b) el fan-out; (c) los parámetros `VBEon`, `VCEsat` y `β` del modelo del BJT
+  `Q`, justificando la respuesta.
+- **Datos:** `VCC = 3 V`; `RBB/RC = 5`; `VIH = 0.912 V`, `VIL = 0.622 V`,
+  `VOH = 3 V`, `VOL = 0.1 V`.
+- **Se pide:** `NM`, fan-out `n`, `VBEon`, `VCEsat`, `β`.
+- **Respuesta oficial:** `NML = 0.522 V`; `NMH = 2.088 V`; `NM = 0.522 V`;
+  `n = 36`; `VBEon = 0.662 V` (así está impreso; la tabla da `VIL = 0.622 V` y con 0.622
+  salen `n = 36` y `β = 50`); `VCEsat = 0.1 V`; `β = 50`.
+- **Netlist (transcrito):** no se transcribe: la figura solo da el cociente `RBB/RC = 5`, sin
+  valores absolutos, y lo que se pide son niveles lógicos de una familia, no un punto de
+  operación.
+- **Llamada al motor:** no aplica (no hay calculadora de RTL; `CI-CALC-inversor-mos` es
+  solo para inversores MOS y `inversor_mos` no calcula niveles de una puerta RTL).
+- **Respuesta del motor:** no aplica.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** familia lógica RTL con BJT a tramos; el motor no tiene calculadora de
+  niveles lógicos, márgenes de ruido ni fan-out de RTL.
+
+---
+
+## UMA-DE3-03
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 99 (enunciado) y pág. 103 (solución).
+  Examen 12, problema 3.
+- **Enunciado:** Inversor CMOS de la Figura 3: (a) intervalo de `Vi` con `MP` en saturación y
+  `MN` en óhmica, justificado; (b) `vo` y potencia consumida en los extremos del intervalo.
+- **Datos:** `VDD = 5 V`; `βMN = βMP = 25 µA/V²`; `VTN = VTP = 1 V`.
+- **Se pide:** (a) intervalo; (b) `vo` y `P` en los extremos.
+- **Respuesta oficial:** **no está en el PDF**: la página 103 remite a la solución del
+  Manual 70 de la UMA (pág. 347 y siguientes).
+- **Netlist (transcrito):** no se transcribe (no hay respuesta oficial con la que comparar).
+- **Llamada al motor:** no aplica.
+- **Respuesta del motor:** no aplica.
+- **Tolerancia:** no aplica.
+- **Estado:** **excluido**
+- **Motivo/nota:** sin respuesta oficial en el examen. Además es el **mismo ejercicio** que
+  el Examen 2, problema 5, ya catalogado como `UMA-03` (parcial: con `Vi = 2.5 V`,
+  `vo = 1.5 V` y `P = 140.625 µW`; con `Vi = 4 V`, `vo = 0` y `P = 0`; el intervalo no lo
+  produce el motor). Repetirlo no añadiría evidencia.
+
+---
+
+## UMA-DE3-04
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 105 (enunciado) y págs. 107-108 (solución).
+  Examen 13 (ITIS 07/08 junio, Málaga 11-6-2008), problema 5.
+- **Enunciado:** Inversor NMOS con dos LED conectados a su salida. Con `Vi = 0 V`, `D1`
+  se ilumina y `D2` permanece apagado: (a) indicar y justificar el estado de conducción de
+  cada dispositivo con el modelo tensión umbral; (b) determinar `Vo`; (c) consumo de cada
+  elemento y verificación del balance con la potencia aportada por `VDD`.
+- **Datos:** `VDD = 5 V`; `βM1 = 100 µA/V²`, `VT1 = 1 V`; `βM2 = 200 µA/V²`,
+  `VT2 = -1 V`; `R = 4 kΩ`; `VγD1 = 1.2 V`, `VγD2 = 2.25 V`.
+- **Se pide:** estados, `Vo` y consumos.
+- **Respuesta oficial:** `M1` en corte, `M2` en saturación, `D1` conduce (`ID1 = 100 µA`),
+  `D2` en corte; `Vo = 1.6 V`; `P(D1) = 0.12 mW`, `P(D2) = 0`, `P(R) = 0.04 mW`,
+  `P(M1) = 0`, `P(M2) = 0.34 mW`; total `0.5 mW`; `P(VDD) = -0.5 mW`.
+- **Netlist (transcrito):** `redes/UMA-DE3-04.net`.
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  c, inf = parse_spice(open("redes/UMA-DE3-04.net").read())
+  corre(c, Analisis("OP"))
+  ```
+- **Respuesta del motor:** `parse_spice` avisa: «M2: VTO = -1 es de un MOS de vaciamiento
+  (o nulo): el motor exige umbral de acumulación > 0: el elemento entra sin parámetros del
+  motor» y «D1/D2: modelo DMOD1/DMOD2 no declarado: sin parámetros del motor, no se podrá
+  resolver». `corre` lanza
+  `InvalidCircuitError: M2: MOSFET needs exactly parameters ['Gamma','Kp','Lambda','Phi','Vto','polarity'], got []`.
+- **Tolerancia:** no aplica (no hay valores del motor).
+- **Estado:** **no soportado**
+- **Motivo/nota:** la carga es un MOS de vaciamiento (`Vto < 0`) y los LED usan el modelo
+  tensión umbral (sin `Is`/`n`): no se pueden modelar con el Motor nivel 1 ni con el diodo
+  Shockley, y menos mezclados en el mismo análisis.
+
+---
+
+## UMA-DE3-05
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 105 (enunciado) y pág. 109 (solución).
+  Examen 13, problema 6.
+- **Enunciado:** En el circuito de la Figura 2 se ha medido `IC = 470 µA` por `RC`:
+  (a) probar que `Q` trabaja en saturación; (b) determinar la corriente por las demás ramas;
+  (c) determinar `VO`, la potencia aportada por `VCC` y la consumida por `RE`.
+- **Datos:** `VCC = 5 V`; `RC = 9 kΩ`; `RE = 1 kΩ`; `RB1 = 2 kΩ`; `RB2 = 2/3 kΩ`;
+  `VBEsat = 0.63 V`; `β = 100`; `VCEsat = 0.2 V`; `IC = 470 µA` (medida).
+- **Se pide:** saturación probada, `IB`, `IB1`, `IB2`, `IE`, `ICC`, `VO`, `P(VCC)`,
+  `P(RE)`.
+- **Respuesta oficial:** `Q` en saturación; `IB = 0.1 mA`; `IB1 = 1.9 mA`; `IB2 = 1.8 mA`;
+  `IE = 0.57 mA`; `ICC = -2.37 mA`; `VO = 0.57 V`; `P(VCC) = -11.85 mW`;
+  `P(RE) = 0.3249 mW`.
+- **Netlist (transcrito):** `redes/UMA-DE3-05.net`.
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  c, inf = parse_spice(open("redes/UMA-DE3-05.net").read())
+  corre(c, Analisis("OP"))
+  ```
+- **Respuesta del motor:** `parse_spice` avisa: «Q1: modelo QMOD no declarado: sin
+  parámetros del motor». `corre` lanza
+  `InvalidCircuitError: Q1: BJT needs exactly parameters ['Bf','Br','Is','Nf','Nr','Vt','polarity'], got []`.
+  La calculadora de punto Q `CI-CALC-bjt-q` sí resuelve la polarización con los datos del
+  enunciado (`Vcc = 5 V`, `R1 = 2 kΩ`, `R2 = 2/3 kΩ`, `RC = 9 kΩ`, `RE = 1 kΩ`,
+  `β = 100`, `VBE = 0.63 V`):
+  `VB = 1.2 V`, `VE = 0.57 V`, `IE = 0.57 mA`, `IC = 0.47 mA`, `VC = 0.77 V`,
+  `VCE = 0.2 V`, región **saturación**.
+- **Tolerancia:** 1 % para `VE`, `IE`, `IC` y la región, porque la solución oficial
+  redondea a dos cifras y la calculadora usa divisor rígido.
+- **Estado:** **parcial**
+- **Motivo/nota:** la calculadora reproduce `VO = VE = 0.57 V`, `IE = 0.57 mA`,
+  `IC = 0.47 mA`, `VCE = 0.2 V` y la región saturada, que responden a (a), (c) en parte y a
+  `VO`; **no** da `IB1`, `IB2`, `IB`, `ICC` ni las potencias de `VCC` y `RE`, que el test
+  tendría que componer.
+
+---
+
+## UMA-DE3-06
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 111 (enunciado) y págs. 113-115 (solución).
+  Examen 14 (ITIS 07/08 septiembre, Málaga 3-9-2008), problema 1.
+- **Enunciado:** Circuito de la Figura 1b, realizado con BJT y MOSFET, que implementa el
+  sistema digital de la 1a: (a) analizarlo y calcular `VA`, `VO` y el consumo de potencia
+  para `Vi = VDD` y `Vi = 0 V`, justificando el estado de todos los semiconductores;
+  (b) rango de `Vi` para el que el LED está iluminado (modelo tensión umbral del diodo).
+- **Datos:** `VDD = 5 V`; `RC = 6 kΩ`; `RB = 10 kΩ`; `RD = 12 kΩ`;
+  `VBEact = VBEon = VBEsat = 0.7 V`; `VCEsat = 0.2 V`; `βQ = 60`;
+  `VTM1 = VTM2 = 1.5 V`; `βM1 = βM2 = 50 µA/V²`; `Vγ = 1.4 V`.
+- **Se pide:** `VA`, `VO`, `P` en los dos casos de `Vi`; intervalo de iluminación del LED.
+- **Respuesta oficial:** `Vi = VDD`: `VA = 0.2 V`, `VO = 5 V`, `P = 4 mW`;
+  `Vi = 0 V`: `VA = 3.8 V`, `VO = 0 V`, `P = 1 mW`; (b) LED iluminado para
+  `Vi < 0.8 V`.
+- **Netlist (transcrito):** `redes/UMA-DE3-06.net` (caso `Vi = 5 V`).
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  c, inf = parse_spice(open("redes/UMA-DE3-06.net").read())
+  corre(c, Analisis("OP"))
+  ```
+- **Respuesta del motor:** `parse_spice` avisa: «Q1: modelo QMOD no declarado» y
+  «D1: modelo DMOD no declarado». `corre` lanza
+  `InvalidCircuitError: Q1: BJT needs exactly parameters ['Bf','Br','Is','Nf','Nr','Vt','polarity'], got []`.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** BJT con modelo a tramos (sin `Is`), diodo tensión umbral y mezcla de BJT,
+  MOS y diodo en el mismo circuito.
+
+---
+
+## UMA-DE3-07
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 111 (enunciado) y pág. 116 (solución).
+  Examen 14, problema 2.
+- **Enunciado:** En el circuito de la Figura 2: (a) calcular `Rx` sabiendo que `I = 1 mA`;
+  (b) calcular y dibujar los equivalentes Thévenin y Norton desde los terminales
+  `A(+)` y `B(-)`.
+- **Datos:** `V2 = 7 V`; `R1 = 1 kΩ`; `R2 = 2 kΩ`; `R3 = 3 kΩ`; `I = 1 mA` (corriente
+  por `R1`).
+- **Se pide:** `Rx`; `ETH`, `RTH`, `IN`, `RN`.
+- **Respuesta oficial:** `Rx = 1 kΩ`; `ETH = 4.5 V`; `RTH = RN = 15/14 kΩ ≈ 1.071 kΩ`;
+  `IN = 4.2 mA`.
+- **Netlist (transcrito):** `redes/UMA-DE3-07.net` (con `Rx = 1 kΩ`, el valor oficial de
+  (a); el apartado (a) es inverso y el motor no lo resuelve).
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits import solver
+  c, inf = parse_spice(open("redes/UMA-DE3-07.net").read())
+  th = solver.resolver_dc(c, objetivo="THEVENIN", puerto=("0", "B"))
+  no = solver.resolver_dc(c, objetivo="NORTON", puerto=("0", "B"))
+  th.equivalente   # {'Vth': Fraction(9, 2), 'Rth': Fraction(7500, 7)}
+  no.equivalente   # {'In': Fraction(21, 5000), 'Rn': Fraction(7500, 7)}
+  ```
+  (`A` es el nudo de referencia de la figura, por eso el puerto es `("0", "B")`.)
+- **Respuesta del motor:** `Vth = 9/2 V = 4.5 V`; `Rth = 7500/7 Ω = 15/14 kΩ`;
+  `In = 21/5000 A = 4.2 mA`; `Rn = 7500/7 Ω`. El punto de operación da además
+  `V(C) = 1 V`, `I(R1) = 1 mA`, `I(R2) = 0.5 mA`, `I(R3) = 1.5 mA` e `|I(Rx)| = 1.5 mA`,
+  coherente con los valores intermedios de la solución oficial.
+- **Tolerancia:** 1·10⁻¹² para (b): solución lineal exacta en `Fraction`.
+- **Estado:** **parcial**
+- **Motivo/nota:** el apartado (b) coincide exacto (Thévenin y Norton). El apartado (a) es un
+  diseño inverso (`Rx` para `I = 1 mA`): el motor no lo resuelve y `Rx` se toma de la
+  respuesta oficial para poder montar la red de (b).
+
+---
+
+## UMA-DE3-08
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 117 (enunciado) y pág. 119 (solución).
+  Examen 15 (ITIS 08/09 junio, Málaga 10-6-2009), problema 1.
+- **Enunciado:** El circuito de la Figura 1 se ha probado en el laboratorio (tabla de
+  medidas): (a) determinar `ID` e `I3`; (b) determinar las fuentes `V1` y `V2`;
+  (c) calcular la potencia consumida e indicar qué elementos la proporcionan.
+- **Datos:** `R1 = R2 = R4 = R5 = 1 kΩ`; `R3 = 2 kΩ`; `VAC = 2 V`, `VBC = 5 V`;
+  diodo `D` con `Vγ = 0.7 V`.
+- **Se pide:** `ID`, `I3`, `V1`, `V2` y la potencia consumida.
+- **Respuesta oficial:** `ID = 0 A` (`VD = VAC - VBC = -3 V < Vγ`, diodo en corte);
+  `I3 = -3 mA`; `V1 = 4 V`; `V2 = 10 V`; potencia consumida `80 mW`, aportada
+  únicamente por `V2` (`P(V2) = -80 mW`; `P(V1) = 4 mW` consumida).
+- **Netlist (transcrito):** no se transcribe completo: `V1` y `V2` son **las incógnitas**.
+- **Llamada al motor:** no aplica.
+- **Respuesta del motor:** no aplica (resolución inversa: no hay API que despeje fuentes a
+  partir de medidas).
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** resolución inversa; el diodo en corte no cambia el motivo.
+
+---
+
+## UMA-DE3-09
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 117 (enunciado) y págs. 120-121 (solución).
+  Examen 15, problema 2.
+- **Enunciado:** Niveles lógicos medidos del inversor RTL de la Figura 2(a) (tabla). Con dos
+  inversores idénticos en la Figura 2(c): determinar `vo1` y `vo2` y justificar el estado de
+  los semiconductores.
+- **Datos:** `VCC = 3 V`; `VIH = 0.912 V`, `VIL = 0.622 V`, `VOH = 3 V`, `VOL = 0.1 V`;
+  `Vin = 0 V`; `Vγ = 1.2 V`; `R = RB`; `RB = 5RC`.
+- **Se pide:** `vo1` y `vo2`.
+- **Respuesta oficial:** `vo1 ≈ 2.40 V`; `vo2 = VCEsat = VOL = 0.1 V`; `Q1` en corte,
+  `Q2` en saturación y LED iluminado.
+- **Netlist (transcrito):** no se transcribe: solo se da `RB = 5RC` (sin valores absolutos)
+  y el BJT va con modelo a tramos.
+- **Llamada al motor:** no aplica (no hay calculadora de RTL ni de BJT a tramos en circuito).
+- **Respuesta del motor:** no aplica.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** familia lógica RTL con BJT a tramos y LED de tensión umbral.
+
+---
+
+## UMA-DE3-10
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 117 (enunciado) y pág. 122 (solución).
+  Examen 15, problema 3.
+- **Enunciado:** Circuito NMOS de la Figura 3: (a) para `Vi = 7 V`, `vo`, corriente
+  suministrada por `VDD` y potencia disipada en `MN`; (b) para `Vi = 0 V`, `vo`, corriente
+  de `VDD` y potencia disipada en `RD`; justificando el estado de los semiconductores.
+- **Datos:** `VDD = 7 V`; `βMN = 100 µA/V²`; `VTN = 1 V`; `RD = 10 kΩ`; `RG = 1 MΩ`;
+  `Vγ = 1.2 V`.
+- **Se pide:** (a) `vo`, `IDD`, `P(MN)`; (b) `vo`, `IDD`, `P(RD)`.
+- **Respuesta oficial:** (a) `vo = 0.88 V`; `IDD = -0.491 mA`; `P(MN) = 3.44 mW`.
+  (b) `vo = 5.8 V`; `IDD = 0`; `P(RD) = 0`.
+- **Netlist (transcrito):** `redes/UMA-DE3-10.net` (caso `Vi = 7 V`).
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  c, inf = parse_spice(open("redes/UMA-DE3-10.net").read())
+  corre(c, Analisis("OP"))
+  ```
+- **Respuesta del motor:** `corre` lanza
+  `InvalidCircuitError: D1: diode needs exactly parameters ['Is', 'Vt', 'n'], got []`.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** el LED del enunciado es de tensión umbral (sin `Is`/`n`) y hace falta
+  combinarlo con el MOS en el mismo análisis. El caso `Vi = 0` (potencia nula, LED con
+  corriente cero) sigue bloqueado por el mismo motivo aunque el sellado del OP con potencia
+  nula esté corregido.
+
+---
+
+## UMA-DE3-11
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 123 (enunciado) y págs. 125-126 (solución).
+  Examen 16 (ITIS 08/09 septiembre, Málaga 2-9-2009), problema 1.
+- **Enunciado:** Se desea `vo = 1.7 V` en el circuito de la Figura 1. Analizarlo y
+  determinar, justificando: (a) la tensión de entrada `vi`; (b) la potencia aportada por
+  cada fuente (`VCC` y `vi`); (c) la potencia consumida por el diodo `D` y por el
+  transistor `Q`.
+- **Datos:** `VCC = 5 V`; `RC = 1.1 kΩ`; `RB = 10 kΩ`; `RL = 1 kΩ`;
+  `RB1 = RB2 = 100 kΩ`; `Vγ = 0.7 V`; `VBEact = VBEon = VBEsat = 0.7 V`;
+  `VCEsat = 0.2 V`; `β = 100`; `vo = 1.7 V`.
+- **Se pide:** `vi`, `P(VCC)`, `P(vi)`, `P(D)`, `P(Q)`.
+- **Respuesta oficial:** `vi = 0.9 V`; `P(VCC) = -15.205 mW` (aportada);
+  `P(vi) = 9.9 µW` (consumida); `P(D) = 0.7 mW`; `P(Q) = 3.414 mW`.
+- **Netlist (transcrito):** no se transcribe completo: `vi` es **la incógnita** del
+  enunciado.
+- **Llamada al motor:** no aplica.
+- **Respuesta del motor:** no aplica.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** BJT a tramos (sin `Is`) y resolución inversa para `vi`.
+
+---
+
+## UMA-DE3-12
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 123 (enunciado) y págs. 127-128 (solución).
+  Examen 16, problema 2.
+- **Enunciado:** En el circuito de la Figura 2, calcular `Vo` y el consumo de potencia para
+  `Vi = 5 V` y `Vi = 0 V`, probando en cada caso el estado de conducción de todos los
+  semiconductores (modelo tensión umbral para el LED).
+- **Datos:** `VDD = 5 V`; `βMn = 75 µA/V²`, `VTn = 1 V`; `βMp = 20 µA/V²`,
+  `VTp = 1.5 V`; `R = 100 kΩ`; `Vγ = 1.25 V`.
+- **Se pide:** `Vo` y `P` con `Vi = 5 V` y con `Vi = 0 V`.
+- **Respuesta oficial:** `Vi = 0 V`: `Vo = 4.5 V`, `P = 162.5 µW`; `Vi = 5 V`:
+  `Vo = 0 V`, `P = 0`.
+- **Netlist (transcrito):** `redes/UMA-DE3-12.net` (caso `Vi = 0 V`).
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  c, inf = parse_spice(open("redes/UMA-DE3-12.net").read())
+  corre(c, Analisis("OP"))
+  ```
+- **Respuesta del motor:** `corre` lanza
+  `InvalidCircuitError: D1: diode needs exactly parameters ['Is', 'Vt', 'n'], got []`.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** el LED usa el modelo tensión umbral (sin `Is`/`n`) y hay que resolverlo
+  junto con los MOS. El caso `Vi = 5 V` (OP con corriente y potencia nulas) sigue bloqueado
+  por el mismo motivo.

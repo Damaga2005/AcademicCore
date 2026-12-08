@@ -1,0 +1,13 @@
+* MIT-612-15 · MIT 6.012 Spring 2008 Exam 2, Problem 3(d) · inversor CMOS con la puerta del p-MOS fija en VGG
+* R1 = 1 Gohm es una terminación numérica declarada: sin carga en la salida el punto de
+* trabajo del motor queda con Jacobiano singular; su efecto en la ganancia es < 0,01 %.
+M1 o in 0 0 M_M1
+M2 o vgg vdd vdd M_M2
+R1 o 0 1gohm
+V1 vdd 0 DC 5
+V2 vgg 0 DC 2.5
+V3 in 0 DC 2.5 AC 1 0
+.MODEL M_M1 NMOS(LEVEL=1 KP=0.003000 VTO=1 LAMBDA=0.1 PHI=0.6 GAMMA=0)
+.MODEL M_M2 PMOS(LEVEL=1 KP=0.003000 VTO=-1 LAMBDA=0.1 PHI=0.6 GAMMA=0)
+.OP
+.end

@@ -1,0 +1,14 @@
+* UMA-11 - Examen ordinario ITIG 04/05 (PDF p. 61) - problema 1
+* Puerta NOR DTL: diodos D1/D2 (Vg=0.7 V) + BJT Q1 a tramos (VBEon=0.7 V,
+* beta=100, VCEsat=0.2 V). VCC=5 V, RC=2k, RB1=1.8k, RB2=1.2k.
+* El enunciado pide la caracteristica de transferencia y sus parametros logicos.
+V1 vcc 0 5
+V2 va 0 5
+V3 vb 0 0
+D1 va n1 DG
+D2 vb n1 DG
+R1 n1 b 1.8k
+R2 b 0 1.2k
+R3 vcc c 2k
+Q1 c b 0 QP
+* vo = tension de colector

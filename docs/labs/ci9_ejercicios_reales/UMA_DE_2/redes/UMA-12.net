@@ -1,0 +1,10 @@
+* UMA-12 - Examen extraordinario ITIG 04/05 (PDF p. 71) - problema 1
+* Inversor RTL: VCC=3 V, RBB/RC=5. El problema es INVERSO: de los margenes,
+* TW=0.29 V y LS=2.9 V deduce VBEon, VCEsat, beta y RC.
+* No hay valores de RC ni del modelo del BJT en el enunciado: netlist simbolico
+* con una RC cualquiera que respeta la relacion (RC=1k, RBB=5k).
+V1 vcc 0 3
+V2 va 0 0
+R1 vcc c 1k
+R2 va b 5k
+Q1 c b 0 QP

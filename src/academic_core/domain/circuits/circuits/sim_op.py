@@ -591,7 +591,10 @@ def _op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
         s.dispositivos = dispositivos(circuito, s.tensiones)
         kcl, pot, bal, bruto = verifica_no_lineal(circuito, s.tensiones, s.corrientes,
                                                   s.dispositivos)
-        if kcl > TOL_KCL or abs(bal) > TOL_KCL * bruto:
+        # El balance relativo no está definido si la potencia bruta es ~0
+        # (un OP de corriente nula): se exige además superar el piso absoluto
+        # de 1 nW (TOL_KCL a 1 V), la resolución del propio certificado.
+        if kcl > TOL_KCL or (abs(bal) > TOL_KCL * bruto and abs(bal) > TOL_KCL):
             raise InvarianteRota(f"OP no lineal: KCL propia {kcl} A o balance {bal} W "
                                  f"fuera de {TOL_KCL}")
         s.kcl_max, s.potencias, s.balance = kcl, pot, bal

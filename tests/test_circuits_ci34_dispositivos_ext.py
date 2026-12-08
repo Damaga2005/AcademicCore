@@ -113,6 +113,15 @@ def test_is_diodo_largo_y_corto():
     assert "corto" in corto.valor["regimen_p"] and v(corto, "IS") > v(largo, "IS")
 
 
+def test_is_diodo_en_inversa_profunda_no_divide_por_cero():
+    # I(−10 V) ≈ −I_S: antes rd = V_T/(I + I_S) se cancelaba a 0/0
+    r = d.calc_is_diodo("6 cm2/s", "15 cm2/s", "5.5e-5 m", "2.7e-5 m",
+                        "1e18 cm-3", "1e14 cm-3", "0.5 cm2",
+                        ni="1.5e10 cm-3", v="-10 V", vt="25 mV")
+    assert v(r, "I") == pytest.approx(-v(r, "IS"), rel=1e-12)
+    assert v(r, "rd") > 1e100
+
+
 # --- C_d ---------------------------------------------------------------------------
 def test_cd_identidades():
     r = d.calc_capacidad_difusion("10 ns", "1 mA")

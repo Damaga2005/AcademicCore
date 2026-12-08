@@ -1,0 +1,12 @@
+* UMA-14 - Examen ordinario ITIG 04/05 (PDF p. 71) - problema 3(b)
+* Puerta NOR NMOS con carga de empobrecimiento. Va = Vb = 5 V, VDD = 5 V.
+* VTMA = VTMB = 2 V, beta = 0.05 mA/V2; VTMt = -2 V, betat = 0.05 mA/V2.
+V1 vdd 0 5
+V2 va 0 5
+V3 vb 0 5
+M1 vdd vo vo 0 NMOSD W=100u L=100u
+M2 vo va 0 0 NMOS W=100u L=100u
+M3 vo vb 0 0 NMOS W=100u L=100u
+.model NMOS NMOS (LEVEL=1 KP=0.05m VTO=2 LAMBDA=0 PHI=0 GAMMA=0)
+* VTMt = -2 V: MOS de vaciamiento; el motor exige Vto > 0 (no lo modela).
+.model NMOSD NMOS (LEVEL=1 KP=0.05m VTO=-2 LAMBDA=0 PHI=0 GAMMA=0)

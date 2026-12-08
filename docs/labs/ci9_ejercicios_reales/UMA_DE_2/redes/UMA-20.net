@@ -1,0 +1,10 @@
+* UMA-20 - Examen ITIS 06/07 junio (PDF p. 93) - problema 6
+* Inversor con BJT a tramos (VBEon=0.7 V, beta=100, VCEsat=0.2 V), RB=0.1M,
+* RC=10k, VCC=5 V, y diodo D1 (Vg=0.4 V) entre base y colector. vi=2 V.
+V1 vcc 0 5
+V2 vi 0 2
+R1 vi b 0.1meg
+R2 vcc c 10k
+Q1 c b 0 QP
+D1 b c DG
+* vo = tension de colector

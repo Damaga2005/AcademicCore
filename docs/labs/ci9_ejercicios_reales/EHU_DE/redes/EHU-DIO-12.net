@@ -1,0 +1,9 @@
+* EHU-DIO-12: diodo en serie con R y fuente
+* Enunciado: V = 15 V, Isat = 100 nA, R = 100 ohm; calcular ID.
+* (La figura del PDF es una imagen raster: malla serie unica, nota del
+* enunciado: resistencia de zonas neutras despreciable.)
+V1 1 0 15
+R1 1 2 100
+D1 2 0 D
+.model D D(IS=100n)
+.end

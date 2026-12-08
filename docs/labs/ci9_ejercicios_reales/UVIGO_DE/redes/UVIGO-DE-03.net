@@ -1,0 +1,11 @@
+* UVIGO-DE-03 · 10_DE_uvigo_D00_4.pdf, pág. 1 · Diciembre 2000, ejercicio 41 (UVigo, DE I)
+* Se pide: VDS de T1. Respuesta oficial: VDS = −4,50353 V (convención de signos de la
+* figura), con ID = −477,11236 µA y VGS = 5,20241 V.
+* P-JFET: |IDss| = 27 mA, |VP| = 6 V; λ = 0. RG1 = 220 kΩ, RG2 = 120 kΩ, RS = 22 kΩ.
+* La solución oficial resuelve con VDC = −15 V (terminal positivo en masa): V(vdd) = −15 V.
+J1 vdd g s J
+R1 vdd g 220kohm
+R2 g 0 120kohm
+R3 s 0 22kohm
+V1 0 vdd 15V
+.end

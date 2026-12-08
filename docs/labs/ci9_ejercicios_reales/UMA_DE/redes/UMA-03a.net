@@ -1,0 +1,9 @@
+* UMA-03a - Examen extraordinario ITIG 02/03 (PDF p. 19) - problema 5(b), Vi=2.5 V
+* CMOS simetrico: betaN=betaP=25 uA/V2, VTN=VTP=1 V (magnitud), VDD=5 V.
+* En SPICE el PMOS lleva VTO=-1 (convenio de signo); el motor usa la magnitud.
+V1 vdd 0 5
+V2 vi 0 2.5
+M1 vo vi vdd vdd PMOS W=100u L=100u
+M2 vo vi 0 0 NMOS W=100u L=100u
+.model PMOS PMOS (LEVEL=1 KP=25u VTO=-1 LAMBDA=0 PHI=0 GAMMA=0)
+.model NMOS NMOS (LEVEL=1 KP=25u VTO=1 LAMBDA=0 PHI=0 GAMMA=0)

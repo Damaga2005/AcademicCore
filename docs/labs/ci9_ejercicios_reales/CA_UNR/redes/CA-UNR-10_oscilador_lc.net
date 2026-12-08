@@ -1,0 +1,9 @@
+* CA-UNR-10_oscilador_lc [engcircuit/8.0]
+C1 out n2 2.2nF
+C2 n3 0 22nF
+E1 out 0 10
+L1 n2 n3 11.5mH
+R1 n2 0 10kohm
+V1 in 0 1V
+*@ E1 {"m":{},"p":{"cn":"0","cp":"in"}}
+.end

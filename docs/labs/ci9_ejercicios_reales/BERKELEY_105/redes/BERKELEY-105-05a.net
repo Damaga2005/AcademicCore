@@ -1,0 +1,7 @@
+* BERKELEY-105-05a: H4 Q2(f), circuito (a), Is = 20 fA
+* Netlist reconstruido (la figura del enunciado es una imagen); ver CATALOGO.md.
+VCC 1 0 DC 5
+VB 2 0 DC 0.655118
+Q1 3 2 0 NPN
+RL 1 3 1k
+.model NPN NPN (Is=20f Bf=1T)

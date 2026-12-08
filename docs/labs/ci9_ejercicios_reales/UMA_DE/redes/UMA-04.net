@@ -1,0 +1,10 @@
+* UMA-04 - Examen ordinario II 03/04 (PDF p. 27) - problema 1
+* Inversor BJT: VCC=5 V, RC=10k, RB=0.8M, beta=100, VBEon=VCEsat=0.7 V/0.2 V.
+* Topologia: RB de vi a la base de Q1; Q1 colector por RC a VCC; emisor de Q1 al
+* colector y base de Q2 (Q2 con base y colector cortocircuitados); emisor de Q2 a masa.
+V1 vcc 0 5
+V2 vi 0 1.5
+R1 vi b1 800k
+R2 vcc c1 10k
+Q1 c1 b1 e1 QMOD
+Q2 e1 e1 0 QMOD

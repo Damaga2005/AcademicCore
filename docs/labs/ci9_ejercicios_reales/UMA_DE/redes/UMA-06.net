@@ -1,0 +1,8 @@
+* UMA-06 - Examen extraordinario II 03/04 (PDF p. 37) - problema 1(a)
+* Diodo con modelo linealizado: Vgamma=0.7 V, RD=50 ohm (ModeloDiodo VGAMMA_RS).
+* R=10k, E2=12 V, E1=-8 V. Referencias de la solucion: Vo = -E1 - R*Io,
+*   Vo = VD + E2 (E1 entre Vo y masa con el + en masa; E2 del catodo a masa).
+V1 0 x -8
+R1 x vo 10k
+D1 vo b TRAMOS
+V2 b 0 12

@@ -17,7 +17,7 @@ versiones persistidas.
 
 ## Versionado (`application/authoring.py`)
 `save()` serializa AST canónico → CAS → `append_version` (parent chain,
-adapter `authoring/5.0`, hash, timestamp) → actualiza título →
+adapter `EDITOR_VERSION = "5.0"`, hash, timestamp) → actualiza título →
 indexa texto extraído en FTS → registra derivation. Blobs existentes
 intocables. `save()` con bytes idénticos = no-op documentado (sin versión
 artificial). Autosave: fichero temporal `<data>/autosave/<rid>.json` con tope
