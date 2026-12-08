@@ -54,6 +54,7 @@ soluciones numéricas impresas. Otras fuentes revisadas y descartadas en esta ta
   - **Ítems pendientes:** no cierran ninguno (AM-12b, AS-14b, AS-15, AS-16b); W8 Q6 (Saint-Robert) solo cubre la
     ley de escala. Pendiente de una tanda propia.
 - NASA GSFC *GDC Orbit Primer* (2018): las precesiones J2 solo aparecen en gráficas; sin cifras tabuladas para AS-09.
+- KFUPM, M. M. Dawoud, *Basic Satellite Systems*, ejemplo numérico CTS (27/12/1978; diap. 42-46): candidato para TV-03/TV-04. Tiene una errata: imprime E = 116,637056°, pero M = 116,636° y e = 0,001181 dan E ≈ 116,6965°. La errata se arrastra a r, coordenadas, subpunto (116,2342° O frente a ≈116,024° O) y elevación (32,28° frente a ≈32,42°, recálculo en float). Además, rs = 42183,23 km no cuadra con sus propias Xr, Yr y Zr (≈42187,1 km). No se cataloga.
 - ASU/IIT (M. Peet), lección 20, ejemplo «parking orbit 191.34 km → 35 781 km»: unidades canónicas
   (ER, TU) sin dar el radio terrestre ni μ, y cifras de 3 dígitos; no catalogado;
 - TU Delft AE2104 diapositivas 10: las respuestas están en las notas, pero los enunciados están en imágenes que
