@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-11 corte 3: preparar la imagen y superposición
+
+- Pestaña «Desde imagen»: recortar arrastrando, corregir la perspectiva con cuatro esquinas (marcadas o propuestas buscando la hoja), enderezar el texto inclinado y deshacer. El borrador se superpone a la imagen con una caja por carácter, barra, celda o ficha; lo dudoso, en el color de aviso del tema.
+- Nuevas reglas que fallan cerrado, sacadas de lecturas erróneas sin marcar medidas en «fotos» sintéticas: un «7» o un «'» fuera de sitio, una minúscula del alto de una mayúscula, un trazo mucho más alto que el texto (el canto de la hoja).
+- Medido (sintético, no fotos reales): expresiones fotografiadas, 0/40 exactas sin preparar y 31/40 preparadas, 0 silenciosas; las tablas fotografiadas casi nunca se leen bien (salen marcadas). Pruebas: `tests/test_dl11_preparar.py` y ampliaciones de las de dominio y UI. Mutación: 30/31.
+
 ## 2026-12-08 - Diseño Digital, DL-11 corte 2: pestaña «Desde imagen»
 
 - Nueva pestaña del laboratorio digital: abrir, pegar o arrastrar una imagen; leerla en un hilo con «Cancelar» (mata Tesseract); borrador editable con el rótulo «Reconocido automáticamente — revisa» y dudas y avisos en el color de aviso del tema; comparar con el enunciado; confirmar al Álgebra, a Karnaugh o al editor. Se confirma lo que queda escrito tras revisarlo, no lo que leyó el OCR. Las imágenes exportadas por la app vuelven exactas al editor, también sin Tesseract.

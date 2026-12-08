@@ -1,4 +1,4 @@
-# Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 y 2: matriz de trazabilidad
+# Diseño Digital, fase DL-11 (imagen → circuito), cortes 1, 2 y 3: matriz de trazabilidad
 
 Fecha: 2026-12-08. Rama: `claude/peaceful-shannon-ge2ab1`.
 
@@ -6,13 +6,15 @@ Alcance de DL-11 según `DIGITAL_DESIGN_LAB.md` §13 y §19: expresiones y tabla
 (opción D), después esquemas con el pipeline híbrido local (opción C, decisión D1),
 revisión obligatoria, conjunto de evaluación y pipeline genérico compartido (§13.3.3).
 
-**Estado: cortes 1 (lectura, opciones D y E) y 2 (pestaña «Desde imagen») hechos; esquemas, manuscrito, fotos y recorte/enderezado sin empezar.**
+**Estado: cortes 1 (lectura, opciones D y E), 2 (pestaña «Desde imagen») y 3 (recorte, perspectiva, enderezado y superposición) hechos; esquemas y manuscrito sin empezar; fotos medidas solo con «fotos» sintéticas.**
 Este corte lee **expresiones booleanas impresas de una línea** (con barras de negación) y
 **tablas de verdad impresas completas** (con rejilla, con marcos sueltos o escritas como
 texto), y recupera el diseño exacto de las imágenes PNG/SVG que exporta la propia app. Todo
 local (Tesseract y OpenCV). El corte 2 (2026-12-08) añade la pestaña «Desde imagen» del
-laboratorio (§2, filas 13.4). **No** hay esquemas, ni manuscritos, ni fotos, ni Ollama, ni
-recorte/enderezado ni superposición del borrador sobre la imagen (§4). El umbral de aceptación del §13.5 («umbral acordado»)
+laboratorio (§2, filas 13.4). El corte 3 (2026-12-08) añade preparar la imagen (recorte,
+perspectiva con cuatro esquinas o propuestas, enderezado) y la superposición del borrador
+sobre ella, con lo dudoso en ámbar (§13.4 pasos 2 y 3), y mide «fotos» **sintéticas** (§1.2).
+**No** hay esquemas, ni manuscritos, ni Ollama, y no se ha medido ninguna foto real (§4). El umbral de aceptación del §13.5 («umbral acordado»)
 **no** se ha fijado: lo decide la persona responsable; aquí solo se miden y se registran las
 métricas (§1).
 
@@ -30,6 +32,9 @@ métricas (§1).
 | CI local (`tools/ci_local.py`, trabajo Linux de `digital.yml`) | sobre `06abb78`: código 0, 4174 passed, 0 skipped, 12 xfailed (§1.1) |
 | Corte 2: `QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4` sobre las 33 pruebas que recorren el panel o la UI (arquitectura, tema sin colores literales, mensajes de error, certificación UX, accesibilidad, producto, `test_single_primary.py`, DL-6/7/10/12 UI) más `tests/test_dl11_ui_desde_imagen.py` | **995 passed, 2 skipped** (6 min). Los 2 *skips*, identificados con `-rs`: `test_e01_explainable_expansion.py:969` y `test_e0_execution_trace.py:722`, «git o el commit certificado 0cf3554 no disponibles» (del núcleo, ya en el inventario de DL-12) |
 | CI local del corte 2 (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt --commit 9f3655a`) | **código 0; 4185 passed, 0 skipped, 12 xfailed** (56 min): las 4174 del corte 1 más las 11 de la pestaña |
+| Corte 3, batería dirigida sobre `cf991a9`: `OMP_THREAD_LIMIT=1 ACADEMICCORE_EXIGIR_EXTERNOS=tesseract,mit6004 ACADEMICCORE_MIT6004_2009_ZIP=<zip> QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 tests/test_dl11_vision.py tests/test_dl11_validacion_oficial.py tests/test_dl11_preparar.py tests/test_dl11_lectura.py tests/test_dl11_marca.py tests/test_dl11_ui_desde_imagen.py tests/test_dl0_boolean.py tests/test_architecture.py tests/test_single_primary.py tests/test_dl_pipeline_lista.py -rs -q` | **código 0; 611 passed, 2 xfailed** (las 2 discrepancias de §3); 0 skipped |
+| Corte 3, mediciones impresas (`pytest -s` de `test_expresiones_dibujadas_sin_errores_silenciosos`, `test_inclinacion_deshace_el_giro`, `test_esquinas_propuestas_cerca_de_las_verdaderas`, `test_medicion_fotos_sinteticas_sin_errores_silenciosos`) | sintético limpio **igual que antes** (16/19/17 de 20, 0 silenciosas); inclinación: error máximo 0,35° (expresión), 0,32° (rejilla), 0,43° (tabla de texto) en giros de −14° a 14°; esquinas propuestas: error máximo 3,1 px; «fotos»: §1.2 |
+| Corte 3, mutación (`python tools/dl11_mutacion.py`) | **30/31** detectados; vive el mismo equivalente de siempre |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -39,6 +44,29 @@ métricas (§1).
 - La ejecución anterior, sobre `2808025`, dio **1 failed** (`test_dl0_boolean.py::test_paquete_digital_puro_y_sin_float`: coma flotante en `lectura.py`), 4173 passed, 12 xfailed; corregido en `06abb78` (§3.1).
 - Windows y macOS: no ejecutados (en `digital.yml` esas máquinas no instalan Tesseract: las pruebas de OCR se saltarían; las de la marca sí correrían).
 
+### 1.2 «Fotos» sintéticas (corte 3)
+
+Las genera la prueba (o el guion de desarrollo con las mismas funciones, 40 por tipo): la
+imagen impresa con un margen de hoja, girada ±8°, con las esquinas movidas hasta ±8 % del
+lado (perspectiva), sobre un fondo oscuro, con luz desigual (15 %), desenfoque gaussiano
+σ 0,5–1,1, ruido σ 5 y JPEG calidad 80. Se lee sin preparar, preparada con las esquinas
+**propuestas** y preparada con las esquinas **verdaderas** (las conoce la prueba). «Exacta»:
+la expresión o la tabla de partida, sin marca. «Marcada»: sale para revisar o sin lectura.
+«Silenciosa»: errónea y sin marca.
+
+| Tipo (n) | Sin preparar | Esquinas propuestas | Esquinas verdaderas |
+|---|---|---|---|
+| Expresión (40) | 0 exactas, 40 marcadas | **31 exactas**, 9 marcadas | 31 exactas, 9 marcadas |
+| Tabla con rejilla (14) | 0 exactas, 14 marcadas | 5 exactas, 9 marcadas | 5 exactas, 9 marcadas |
+| Tabla con marcos sueltos (13) | 0 exactas, 13 marcadas | 1 exacta, 12 marcadas | 2 exactas, 11 marcadas |
+| Tabla de texto (13) | 0 exactas, 13 marcadas | 0 exactas, 13 marcadas | 0 exactas, 13 marcadas |
+
+**0 silenciosas** en las 240 lecturas de esta tabla y en las 48 de la prueba del repositorio
+(10 expresiones y 6 tablas por tres vías). Antes de las reglas nuevas de §3.1 hubo 4
+silenciosas en 120 lecturas de expresiones; cada una dio una regla y una prueba. Las tablas
+fotografiadas casi nunca se leen bien (el OCR de celdas con grano da «i» por «1», y la tabla
+de texto agrupa «A B» en una ficha): **no resuelto**; fallan con marca.
+
 ## 2. Matriz: alcance → implementación → pruebas → estado
 
 | § | Elemento | Implementación | Pruebas / evidencia | Estado |
@@ -47,13 +75,15 @@ métricas (§1).
 | 13.5 | Doble lectura del OCR | `elegir_lectura`: `psm 7` (una línea) y, solo si no se puede interpretar, `psm 13` (línea en bruto) como respaldo; lo que lea el respaldo sale **siempre con aviso**. Medido: con el respaldo sin aviso aparecían 3 lecturas basura sin marcar en 120; exigir que coincidan siempre bajaba las exactas de 103 a 43 | `test_elegir_lectura_solo_sin_aviso_si_todas_coinciden` | hecho |
 | 13.6 | Tabla de verdad impresa → tabla editable | Con celdas: `infrastructure/vision.celdas` (bordes por gradiente morfológico; vale para rejilla compartida, marcos sueltos y bordes claros), OCR una vez y reparto por celdas; si el número de símbolos leídos no cuadra con las columnas de tinta de la celda, se relee sola y, si sigue sin cuadrar, sale dudosa. Sin celdas: `filas_de_texto` + `leer_tabla_texto` (columnas por la cabecera; lo que cae sobre un «\|» se descarta por posición). Dominio `leer_tabla`: cabecera válida y sin repetir; O/o → 0 e I/l/\| → 1 como cambio dudoso; topología (huecos cerrados: 0 tiene uno, 1 ninguno) que no cuadra → dudoso; tinta sin leer → no se lee; solo tablas **completas** (2^k filas, entradas sin repetir); salidas 0/1/X | `test_dl11_lectura.py` (errores parametrizados, confusiones, topología, separadores); `test_tablas_dibujadas` (9); validación oficial (3) | hecho para tablas **completas e impresas** |
 | 13.4 paso 7 | Comparar lo leído con el enunciado | `application/digital_lectura_imagen.comparar` (tabla → suma canónica con sus indiferentes; `equivalencia`) | `test_comparar` (encontró y se corrigió un `TypeError`: `variables()` devuelve tupla) | hecho |
-| 13.5 | Resultado nunca definitivo; confianza por elemento con umbral | `ESTADO = "Reconocido automáticamente — revisa"` en cada borrador; `UMBRAL_CONFIANZA = 80` (% entero) marca dudosos; `revisar` = sin expresión, dudosos o avisos | todas las pruebas de lectura | hecho en el servicio. **El ámbar en pantalla no existe** (no hay UI) |
+| 13.5 | Resultado nunca definitivo; confianza por elemento con umbral | `ESTADO = "Reconocido automáticamente — revisa"` en cada borrador; `UMBRAL_CONFIANZA = 80` (% entero) marca dudosos; `revisar` = sin expresión, dudosos o avisos | todas las pruebas de lectura | hecho; en pantalla, lista de dudas en ámbar (corte 2) y cajas en ámbar sobre la imagen (corte 3) |
 | 13.5 | Fallar cerrado ante lo que el OCR inventa | Imagen sin tinta → no se lee (medido: una imagen en blanco dio «Oo» con 83 % de confianza); número de caracteres distinto del de símbolos → error con barras, aviso sin ellas | `test_sin_tinta_no_se_lee_lo_que_invente_el_ocr`, `test_expresion_sin_tinta_y_cadena`, `test_simbolos_que_no_cuadran` | hecho |
 | 13.7 | Dependencias opcionales que explican qué instalar | `vision.disponibilidad()` / `exigir()`; extra `vision` en `pyproject.toml`; `ACADEMICCORE_TESSERACT` | `test_dependencias_que_faltan` (sin Tesseract, sin idioma «eng», sin OpenCV) | hecho |
-| 13.7 | Hilo aparte con cancelación | `vision.Cancelacion`; cada llamada a Tesseract se puede cancelar (mata el proceso) y tiene tiempo máximo (60 s) | `test_cancelar_mata_tesseract`, `test_tiempo_maximo_y_fallo_de_tesseract` (Tesseract falso que duerme) | hecho en el servicio. **El hilo y la barra de progreso de la UI no existen** |
+| 13.7 | Hilo aparte con cancelación | `vision.Cancelacion`; cada llamada a Tesseract se puede cancelar (mata el proceso) y tiene tiempo máximo (60 s) | `test_cancelar_mata_tesseract`, `test_tiempo_maximo_y_fallo_de_tesseract` (Tesseract falso que duerme) | hecho; la pestaña lee en un hilo con «Cancelar» y barra de actividad (corte 2) |
 | 13.3 E | Round-trip de imágenes exportadas por la app | `application/digital_marca_imagen.py`: el `digital-design` va en un trozo `iTXt` del PNG y en `<metadata>` del SVG, con SHA-256; `leer` comprueba el CRC de cada trozo, la huella y revalida con `DigitalDesign.from_json`. La pestaña Importar/Exportar incrusta la marca al exportar PNG y SVG | `test_dl11_marca.py` (mismo JSON y misma tabla de vuelta; mismos píxeles; CRC roto, huella, diseño inválido con huella rehecha, PNG cortado, sin IEND, marca repetida, formato raro; lo que no es nuestro → `None`) | hecho. La huella **no es una firma**; leer la marca desde la UI no existe aún |
 | 13.3.3 | Pipeline genérico compartido | `infrastructure/vision.py` no conoce puertas ni tablas (cajas, componentes, celdas, OCR); la interpretación está en `domain/digital/lectura.py` | `test_architecture.py` | hecho para OCR; **sin cliente de Ollama** |
-| 13.4 pasos 1, 3, 4, 6 | Pestaña «Desde imagen»: abrir, pegar o arrastrar; leer en un hilo con «Cancelar» y barra de actividad; borrador editable (línea de texto o tabla) con el rótulo; dudas y avisos con el color de aviso del tema; **lo que se confirma es lo escrito tras revisarlo** (`confirmar_expresion` exige que los tramos de una cadena sean la misma función; `confirmar_tabla` relee la tabla con las mismas reglas); enviar al Álgebra, a Karnaugh (`F(…) = Σm(…) + d(…)`, eligiendo la salida si hay varias) o al editor (circuito de la tabla con `tabla_a_diseno`, o el diseño incrustado); si falta Tesseract, lo dice y las imágenes de la app se siguen leyendo | `ui/digital_desde_imagen_view.py`, `application/digital_lectura_imagen.py` (`leer_imagen`, `confirmar_*`, `texto_karnaugh`, `falta`), `ui/logic_analyzer.py` | `test_dl11_ui_desde_imagen.py` (11: marca exacta al editor, marca dañada, corrección humana, lectura fallida, cadena que no cuadra, comparar, tabla editada a Karnaugh y al editor con simulación, varias salidas, **cancelar con Tesseract falso**, sin Tesseract, OCR real hasta el Álgebra, integración en el panel real) | hecho. Sin recorte ni enderezado (paso 2) ni superposición (paso 3, solo lista de dudas) |
+| 13.4 pasos 1, 3, 4, 6 | Pestaña «Desde imagen»: abrir, pegar o arrastrar; leer en un hilo con «Cancelar» y barra de actividad; borrador editable (línea de texto o tabla) con el rótulo; dudas y avisos con el color de aviso del tema; **lo que se confirma es lo escrito tras revisarlo** (`confirmar_expresion` exige que los tramos de una cadena sean la misma función; `confirmar_tabla` relee la tabla con las mismas reglas); enviar al Álgebra, a Karnaugh (`F(…) = Σm(…) + d(…)`, eligiendo la salida si hay varias) o al editor (circuito de la tabla con `tabla_a_diseno`, o el diseño incrustado); si falta Tesseract, lo dice y las imágenes de la app se siguen leyendo | `ui/digital_desde_imagen_view.py`, `application/digital_lectura_imagen.py` (`leer_imagen`, `confirmar_*`, `texto_karnaugh`, `falta`), `ui/logic_analyzer.py` | `test_dl11_ui_desde_imagen.py` (11: marca exacta al editor, marca dañada, corrección humana, lectura fallida, cadena que no cuadra, comparar, tabla editada a Karnaugh y al editor con simulación, varias salidas, **cancelar con Tesseract falso**, sin Tesseract, OCR real hasta el Álgebra, integración en el panel real) | hecho (pasos 2 y 3: fila siguiente, corte 3) |
+| 13.4 paso 2 | Recorte, perspectiva y enderezado | `vision.recortar`; `vision.enderezar` (cuatro esquinas en cualquier orden, convexas; homografía; después `igualar_fondo`, que divide por el fondo estimado y quita el grano, y `limpiar_borde`, que pasa a papel la franja del 4 % del borde salvo la tinta que entra hacia dentro); `vision.esquinas_papel` (hoja clara sobre fondo oscuro: Otsu, cierre y el mayor contorno de 4 lados, o `None`); `vision.inclinacion` (pies de los símbolos altos; búsqueda a pasos de 0,25° en ±15° y ajuste por mínimos cuadrados de una pendiente común a todas las líneas; con menos de 1° no se gira); `vision.rotar` rellena con el color del papel. Servicio: `recortar`, `corregir_perspectiva`, `proponer_esquinas`, `enderezar`. Pestaña: «Recortar» (arrastrar), «Esquinas» (cuatro clics), «Proponer esquinas», «Aplicar», «Enderezar», «Deshacer» (pila) | `test_dl11_preparar.py`: giro de PIL deshecho con ±1,0° (medido ≤ 0,43°); homografía conocida → la tinta enderezada cubre ≥ 95 % de la original y sobra ≤ 5 %; esquinas propuestas a ≤ 2 % de la diagonal; sin hoja → `None`; recorte = cortar la matriz; esquinas que no valen; borde. UI: aplicar/deshacer, arrastre con el ratón en píxeles de la imagen, esquinas propuestas, enderezar | hecho para impreso; **fotos reales no medidas** |
+| 13.4 paso 3 | Borrador superpuesto a la imagen, dudoso en ámbar | Dominio: `Elemento` (texto, caja, confianza, dudoso) por glifo y barra en `LecturaExpresion.elementos`, también en una lectura fallida (el glifo que la hace fallar va en ámbar); `LecturaTabla.marcadas` (celda de la rejilla o ficha de la tabla de texto). Servicio: `BorradorExpresion/BorradorTabla.elementos` en píxeles de la imagen leída. Pestaña: `Lienzo` dibuja las cajas (borde del acento; lo dudoso, borde y relleno de aviso del tema) con ayuda emergente «texto · confianza» | `test_dl11_lectura.py` (cajas y marcas con geometría conocida; tablas de rejilla y de texto); `test_cajas_de_la_expresion_sobre_cada_caracter` (cada caja sobre el carácter que dibujó la prueba); `test_cajas_de_las_tablas`; UI: el píxel del borde tiene el color de aviso o el de acento del tema | hecho |
 | 13.4 paso 7 | Comparar con el enunciado desde la pestaña | `comparar` de la vista: ✔, o ✘ con la combinación que difiere | `test_comparar_con_el_enunciado` | hecho |
 | 13.5 | Conjunto de evaluación con métrica de exactitud | Oficial: §3. Sintético: §1 | `test_dl11_validacion_oficial.py`, `test_dl11_vision.py` | medido; **umbral no acordado** |
 
@@ -119,22 +149,48 @@ de la prueba. Una coincidencia valida solo ese recorte de esa página a 200 ppp.
 - `lectura.py` usaba coma flotante (confianzas, umbrales 0,25/0,6/0,75, medianas), y el paquete `domain/digital` es exacto por regla (`test_dl0_boolean.py::test_paquete_digital_puro_y_sin_float`). Lo cazó el CI local (no estaba en mis ejecuciones dirigidas). Ahora las razones son `Fraction` o productos cruzados y la confianza llega al dominio como % entero, truncado hacia abajo en la aplicación (solo puede volver un glifo más dudoso). Las cifras de §1 y §3 se volvieron a medir después: iguales.
 - Una ordenación de barras que no hacía nada (la mutación la delató como equivalente):
   quitada.
+- **Corte 3.** Lecturas erróneas **sin marcar** en «fotos» sintéticas, cada una con su regla
+  en el dominio (falla cerrado) y su prueba:
+  - el canto de la hoja, sin recortar, se fundía con una «B» y tapaba su barra: «B» en vez
+    de «B̄» (2 de 40). Regla: un símbolo de la imagen de más del doble de alto que cualquier
+    carácter del OCR da aviso;
+  - un «*» de DejaVu Sans Mono (64 % del alto) leído «7»: «B7» es un nombre de variable.
+    Regla: cifras y mayúsculas de menos de 3/4 del alto son dudosas («7» pequeña y alta →
+    «*»);
+  - «B*C» leído «Br e» (91–98 %). Reglas: lo que no se apoya en la línea base es dudoso;
+    una minúscula sin trazo hacia arriba tan alta como una mayúscula es dudosa;
+  - «A·B̄» girado 6° y enderezado: el «·» leído «'» (88 %) → «A'B̄». Regla: un «'» pequeño
+    por debajo del tercio superior no es una negación (a media altura → «*», dudoso).
+- Al preparar una foto: pintar de blanco sobre papel gris (al girar o al limpiar el borde)
+  hacía que el papel de al lado pareciera tinta; ahora se pinta del color del papel.
+  Girar fracciones de grado (error de la estimación) emborronaba: por debajo de 1° no se gira.
+- `celdas` con grano de foto veía bordes en todas partes. El primer arreglo (mediana 3×3)
+  borró los marcos de 1 px de las tablas limpias tipo HTML (3 pruebas en rojo); ahora el
+  suavizado solo se aplica si el papel tiene gradiente (en una imagen limpia nada cambia).
+- Binarizar la imagen preparada empeoró las lecturas y dio una silenciosa: descartado.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Esquemas** desde imagen (§13.3.1, OpenCV + Ollama), mapas de Karnaugh, diagramas de
   estados y cronogramas (§13.6): **sin empezar**. Ollama no está instalado; el cliente con
   `images` no existe.
-- **Interfaz** (corte 2): no hay **recorte ni enderezado** de la imagen (§13.4 paso 2) ni
-  **superposición** del borrador sobre ella con la confianza de cada elemento (paso 3): las
-  dudas salen en una lista. La barra es de actividad, sin porcentaje (Tesseract no da
-  progreso). Probada solo offscreen (sin pantalla real ni lector de pantalla).
-- **Manuscrito y fotos**: no evaluados (solo impreso y dibujado por ordenador). No se espera
-  que el corte 1 los lea bien; fallará cerrado o con marca, pero tampoco eso se ha medido.
+- **Interfaz**: la barra es de actividad, sin porcentaje (Tesseract no da progreso). Probada
+  solo offscreen (sin pantalla real ni lector de pantalla). Las cajas superpuestas no son
+  editables (se corrige en el texto o la tabla). La imagen preparada ya no lleva el diseño
+  incrustado (opción E): esas imágenes se leen sin prepararlas.
+- **Fotos reales: no medidas.** Solo «fotos» sintéticas (§1.2), con un modelo de cámara
+  propio; una foto de verdad (sombras, curvatura de la hoja, enfoque, otras tintas) puede
+  comportarse distinto. Las tablas fotografiadas casi nunca se leen bien. La propuesta de
+  esquinas solo busca una hoja clara sobre un fondo más oscuro.
+- **Manuscrito**: no evaluado.
+- Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
+  letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: no fijado (lo acuerda la persona responsable). Las
   cifras de §1 y §3 son medidas, no un aprobado.
-- **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas y 22 recortes oficiales;
-  no demuestra que no haya lecturas erróneas sin marca en otras imágenes. La comprobación
+- **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y
+  las «fotos» sintéticas de §1.2 (después de añadir las reglas que salieron de ellas); no
+  demuestra que no haya lecturas erróneas sin marca en otras imágenes. Las reglas de
+  geometría (línea base, alturas, «'» arriba) suponen texto en una línea con mayúsculas. La comprobación
   independiente de las barras (columnas de tinta) no cubre un carácter **sustituido** por
   otro del mismo tamaño (p. ej. «P0» → «PO»): eso solo lo para la confianza o la revisión.
 - Las cadenas con tramos **equivalentes** pero leídos mal no se detectan (la comprobación de
