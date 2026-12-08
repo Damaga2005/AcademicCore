@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: impulso tangencial y ecuación del cohete validados con Virginia Tech AOE 4134 cap. 6
+
+- **AM-08b (nuevo, OFICIAL).** `orbit_state.tangential_impulse` y `problems.impulso_tangencial`: el Δv se da con
+  signo o como porcentaje de la velocidad local, en una órbita circular o en un ápside, en SI o en unidades
+  canónicas. Hay 17 valores que coinciden y 5 `xfail` estrictos por erratas o por redondeos de la fuente.
+- **AM-13 (PUBLICADA → OFICIAL).** `rocket.propellant_from_initial_mass` y `problems.propulsante_desde_masa_inicial`;
+  coinciden 3 de 3 valores. `RocketBurn` gana `mass_ratio` y `propellant_fraction`.
+- Tests de dominio frente a `orbita_desde_apagado`. Mutaciones: 6 de 6 muertas.
+
 ## 2026-12-08 - AerospaceLab: tiempo sidéreo local validado con Virginia Tech AOE 4134 cap. 13 (AS-03)
 
 - `orbit_state.sidereal_time` (GMST a 0 h en T más la rotación, y LST) y `sidereal_time_from_epoch` (θgST de una

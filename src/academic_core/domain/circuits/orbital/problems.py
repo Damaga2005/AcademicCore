@@ -27,7 +27,7 @@ import re
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.math import decimal_sqrt, make_context
 from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.orbital import statement as S
 from academic_core.domain.circuits.orbital.interplanetary import (
@@ -446,6 +446,20 @@ def propulsante_necesario(*, dry_mass: str, exhaust_velocity: str, delta_v: str)
                                                   label="velocidad de salida"),
                                  S.parse_nonnegative(delta_v, "speed", label="Δv"))
     require_verified(res.checks, "propulsante necesario")
+    return res
+
+
+def propulsante_desde_masa_inicial(*, initial_mass: str, delta_v: str, exhaust_velocity: str | None = None,
+                                   isp: str | None = None) -> RocketBurn:
+    """Propulsante y fracción de propulsante para un Δv con masa inicial dada (c dada o c = g0·Isp, g0 estándar)."""
+    from academic_core.domain.circuits.orbital.rocket import G0_STANDARD, propellant_from_initial_mass
+    if (exhaust_velocity is None) == (isp is None):
+        raise ControlError(ControlStatus.INVALID, "da la velocidad de salida o el Isp (uno de los dos)")
+    c = (S.parse_positive(exhaust_velocity, "speed", label="velocidad de salida") if exhaust_velocity is not None
+         else make_context().multiply(G0_STANDARD, S.parse_positive(isp, "time", label="Isp")))
+    res = propellant_from_initial_mass(S.parse_positive(initial_mass, "mass", label="masa inicial"), c,
+                                       S.parse_nonnegative(delta_v, "speed", label="Δv"))
+    require_verified(res.checks, "propulsante desde la masa inicial")
     return res
 
 
@@ -891,7 +905,8 @@ def tiempo_sidereo_desde_epoca(*, gst_epoch: str, epoch: str, date: str,
 # -- Parábola: ecuación de Barker (AS-29) ---------------------------------------------------
 
 _CANON_RE = re.compile(r"^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(\S+)\s*$")
-_CANON_UNITS = {"length": {"DU", "AU"}, "time": {"TU"}, "mu": {"DU^3/TU^2", "AU^3/TU^2"}}
+_CANON_UNITS = {"length": {"DU", "AU"}, "time": {"TU"}, "mu": {"DU^3/TU^2", "AU^3/TU^2"},
+                "speed": {"DU/TU", "AU/TU"}}
 
 
 def _is_canonical(mu: str) -> bool:
@@ -957,6 +972,60 @@ def anomalia_tras_parabola(*, mu: str, elapsed: str, r_perigee: str | None = Non
     mu_v, rp, parse, units = _parabola_inputs(mu, r_perigee, altitude_perigee, body_radius)
     res = OS.parabolic_anomaly_after(rp, parse(elapsed, "time", "t − τ"), mu_v, units)
     require_verified(res.checks, "anomalía en la parábola")
+    return res
+
+
+# -- Impulso tangencial (AM-08) -------------------------------------------------------------
+
+_PCT = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?)\s*%\s*$")
+
+
+def impulso_tangencial(*, mu: str, r: str | None = None, a: str | None = None, e: str | None = None,
+                       at: str = "periapsis", delta_v: str | None = None,
+                       percent_of_speed: str | None = None) -> OS.TangentialImpulse:
+    """Órbita tras un Δv tangencial en una órbita circular (``r``) o en un ápside de una elipse (``a``, ``e``).
+
+    El Δv se da directo (``delta_v``, con signo) o como porcentaje de la velocidad local (``"20 %"``).
+    ``mu`` en DU³/TU² activa las unidades canónicas (longitudes en DU, velocidades en DU/TU).
+    """
+    canon = _is_canonical(mu)
+    if canon:
+        mu_v = _canon(mu, "mu", "mu")
+        parse = lambda t, kind, label: _canon(t, kind, label)  # noqa: E731
+        units = "canónicas (DU, TU)"
+    else:
+        mu_v = S.parse_positive(mu, "mu", label="mu")
+        parse = lambda t, kind, label: S.parse(t, kind, label=label)  # noqa: E731
+        units = "SI"
+    ctx = make_context()
+    if (r is None) == (a is None and e is None):
+        raise ControlError(ControlStatus.INVALID, "da r (órbita circular) o a y e (elipse)")
+    if r is not None:
+        rr = parse(r, "length", "r")
+        if rr <= 0:
+            raise ControlError(ControlStatus.INVALID, "r debe ser > 0")
+        v0 = decimal_sqrt(ctx.divide(mu_v, rr))
+    else:
+        if a is None or e is None:
+            raise ControlError(ControlStatus.INVALID, "faltan a o e")
+        av, ev = parse(a, "length", "a"), _number(e, "e")
+        if av <= 0 or not (0 <= ev < 1):
+            raise ControlError(ControlStatus.INVALID, "elipse: a > 0 y 0 ≤ e < 1")
+        if at not in ("periapsis", "apoapsis"):
+            raise ControlError(ControlStatus.INVALID, "at: 'periapsis' o 'apoapsis'")
+        rr = ctx.multiply(av, ctx.subtract(1, ev) if at == "periapsis" else ctx.add(1, ev))
+        v0 = decimal_sqrt(ctx.multiply(mu_v, ctx.subtract(ctx.divide(2, rr), ctx.divide(1, av))))
+    if (delta_v is None) == (percent_of_speed is None):
+        raise ControlError(ControlStatus.INVALID, "da delta_v o percent_of_speed (uno de los dos)")
+    if delta_v is not None:
+        dv = parse(delta_v, "speed", "Δv")
+    else:
+        m = _PCT.match(percent_of_speed) if isinstance(percent_of_speed, str) else None
+        if not m:
+            raise ControlError(ControlStatus.INVALID, "porcentaje no válido (formato «20 %»)")
+        dv = ctx.divide(ctx.multiply(Decimal(m.group(1)), v0), 100)
+    res = OS.tangential_impulse(rr, v0, dv, mu_v, units)
+    require_verified(res.checks, "impulso tangencial")
     return res
 
 

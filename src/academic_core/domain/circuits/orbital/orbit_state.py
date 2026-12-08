@@ -1529,3 +1529,55 @@ def sidereal_time_from_epoch(gst_epoch_deg: Decimal, jd_epoch: Decimal, jd_ut1: 
         d += 360
     checks = (compare_abs("rotación ED frente a Meeus 12.4", d, Decimal(0), Decimal("1E-4")),)
     return SiderealFromEpoch(ed, raw, g, lst, checks)
+
+
+# -- Impulso tangencial en un ápside (AM-08) ------------------------------------------
+
+@dataclass(frozen=True)
+class TangentialImpulse:
+    """Órbita tras un Δv tangencial en un punto de velocidad perpendicular al radio (ápside o circular).
+
+    Unidades neutras (SI o canónicas), según ``units``.
+    """
+
+    r: Decimal
+    v_before: Decimal
+    v_after: Decimal
+    energy: Decimal
+    h: Decimal
+    a: Decimal
+    e: Decimal
+    r_apoapsis: Decimal
+    r_periapsis: Decimal
+    units: str
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return all(c.passed for c in self.checks)
+
+
+def tangential_impulse(r: Decimal, v_before: Decimal, dv: Decimal, mu: Decimal, units: str = "SI") -> TangentialImpulse:
+    """v' = v + Δv en un ápside: E = v'²/2 − μ/r, h = r·v', a = −μ/(2E), e = √(1 + 2h²E/μ²)."""
+    for x, lab in ((r, "r"), (v_before, "v"), (mu, "mu")):
+        if not x.is_finite() or x <= 0:
+            raise ControlError(ControlStatus.INVALID, f"{lab} debe ser finito y > 0")
+    if not dv.is_finite():
+        raise ControlError(ControlStatus.INVALID, "Δv debe ser finito")
+    ctx = make_context()
+    v = ctx.add(v_before, dv)
+    if v <= 0:
+        raise ControlError(ControlStatus.INVALID, "Δv deja la velocidad ≤ 0")
+    en = ctx.subtract(ctx.divide(ctx.multiply(v, v), 2), ctx.divide(mu, r))
+    if en >= 0:
+        raise ControlError(ControlStatus.UNSUPPORTED, "la órbita resultante no es elíptica (E ≥ 0)")
+    h = ctx.multiply(r, v)
+    a = ctx.divide(ctx.minus(mu), ctx.multiply(2, en))
+    disc = ctx.add(1, ctx.divide(ctx.multiply(ctx.multiply(2, ctx.multiply(h, h)), en), ctx.multiply(mu, mu)))
+    e = decimal_sqrt(max(disc, Decimal(0)))
+    ra, rp = ctx.multiply(a, ctx.add(1, e)), ctx.multiply(a, ctx.subtract(1, e))
+    # el punto del impulso es un ápside de la nueva órbita (ra o rp coincide con r)
+    apse = min(ctx.subtract(ra, r).copy_abs(), ctx.subtract(rp, r).copy_abs())
+    checks = (compare_abs("el impulso queda en un ápside", apse, Decimal(0), Decimal("1E-30") * max(Decimal(1), r)),
+              compare("h² = μ·a·(1 − e²)", ctx.multiply(h, h), ctx.multiply(ctx.multiply(mu, a), ctx.subtract(1, ctx.multiply(e, e)))))
+    return TangentialImpulse(r, v_before, v, en, h, a, e, ra, rp, units, checks)

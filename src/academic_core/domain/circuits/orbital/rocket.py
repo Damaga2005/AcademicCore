@@ -142,6 +142,16 @@ class RocketBurn:
     def propellant_mass_kg(self) -> Decimal:
         return make_context().subtract(self.initial_mass_kg, self.final_mass_kg)
 
+    @property
+    def mass_ratio(self) -> Decimal:
+        """Razón de masas m0/mf."""
+        return make_context().divide(self.initial_mass_kg, self.final_mass_kg)
+
+    @property
+    def propellant_fraction(self) -> Decimal:
+        """Fracción de propulsante m_p/m0 («fuel fraction»)."""
+        return make_context().divide(self.propellant_mass_kg, self.initial_mass_kg)
+
 
 def _tsiolkovsky_checks(m0: Decimal, mf: Decimal, c: Decimal, dv: Decimal) -> tuple:
     ctx = make_context()
@@ -186,6 +196,19 @@ def propellant_for_delta_v(final_mass_kg: Decimal, exhaust_velocity_m_s: Decimal
     ctx = make_context()
     m0 = ctx.multiply(mf, ctx.exp(ctx.divide(dv, c)))
     checks = (compare("c·ln(m0/mf) = Δv", ctx.multiply(c, ctx.ln(ctx.divide(m0, mf))), dv),)
+    return RocketBurn(m0, mf, c, dv, None, None, checks)
+
+
+def propellant_from_initial_mass(initial_mass_kg: Decimal, exhaust_velocity_m_s: Decimal,
+                                 delta_v_m_s: Decimal) -> RocketBurn:
+    """Propulsante para un Δv con masa inicial dada: m_p = m0·(1 − exp(−Δv/c))."""
+    m0 = _pos(initial_mass_kg, "masa inicial")
+    c = _pos(exhaust_velocity_m_s, "velocidad de salida")
+    dv = _nonneg(delta_v_m_s, "Δv")
+    ctx = make_context()
+    mf = ctx.multiply(m0, ctx.exp(ctx.minus(ctx.divide(dv, c))))
+    checks = (compare("c·ln(m0/mf) = Δv", ctx.multiply(c, ctx.ln(ctx.divide(m0, mf))), dv)
+              if dv != 0 else compare("mf = m0", mf, m0),)
     return RocketBurn(m0, mf, c, dv, None, None, checks)
 
 
