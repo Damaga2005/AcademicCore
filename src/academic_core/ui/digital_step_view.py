@@ -247,7 +247,7 @@ class DigitalStepView(QWidget):
         nombres = [x.strip() for x in self.paradas.text().replace(";", ",").split(",") if x.strip()]
         faltan = [x for x in nombres if x not in por_nombre]
         if faltan:
-            self.texto.setPlainText("✘ no son redes del circuito: " + ", ".join(faltan))
+            self.texto.setPlainText(TX.t("step.no_son_redes_circuito") + ", ".join(faltan))
             return
         self.rep.paradas = {por_nombre[x] for x in nombres}
         self._mover(Reproductor.continuar)

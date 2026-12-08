@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 11: las frases de las vistas, al catálogo
+
+- Las 144 frases sueltas que quedaban en las vistas de la página digital (trozos de textos armados) pasan al catálogo como plantillas con campos (`ui/textos_digital.py`, de 834 a 949 claves). El trinquete de la prueba queda en 0.
+- Tres cadenas con forma de frase no son texto de la interfaz (dos contenidos de campos que el motor lee como datos y un trozo de marcado SVG) y se enumeran como datos en la prueba. Los prefijos de código de error se quedan fuera del catálogo.
+- Siguen fuera del catálogo los textos del dominio. No hay inglés.
+- Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.11.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 10: auditoría de los criterios globales
 
 - Pruebas propias de los criterios de aceptación de §18.2 (`tests/test_dl13_criterios_182.py`, `tests/test_dl13_flujo_ui.py`, `tests/test_dl13_f8q_manifiesto.py`), con oráculos escritos en la prueba. Cada criterio vale para los casos que se nombran, no para cualquier entrada.

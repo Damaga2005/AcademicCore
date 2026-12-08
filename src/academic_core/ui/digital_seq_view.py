@@ -246,8 +246,7 @@ class DiagramaEstados(QWidget):
     def pedir_arco(self, o: str, d: str) -> None:
         g = self.diagrama
         if g.entradas:
-            cond, ok = QInputDialog.getText(self, TX.t("seq.arco"), f"Condición {o} → {d} sobre "
-                                            f"{' '.join(g.entradas)} (0, 1 o -)",
+            cond, ok = QInputDialog.getText(self, TX.t("seq.arco"), TX.t("seq.condicion_sobre", o=o, d=d, v=' '.join(g.entradas)),
                                             text="-" * len(g.entradas))
             if not ok:
                 return
@@ -255,7 +254,7 @@ class DiagramaEstados(QWidget):
             cond = ""
         sal = None
         if g.tipo == "mealy":
-            sal, ok = QInputDialog.getText(self, TX.t("seq.arco"), f"Salida {' '.join(g.salidas)}",
+            sal, ok = QInputDialog.getText(self, TX.t("seq.arco"), TX.t("seq.salida", v=' '.join(g.salidas)),
                                            text="0" * len(g.salidas))
             if not ok:
                 return
@@ -267,11 +266,11 @@ class DiagramaEstados(QWidget):
         v = self.diagrama.estados[e]
         campos = [("nombre", "Nombre", e, "text")]
         if self.diagrama.tipo == "moore":
-            campos.append(("salida", f"Salida ({' '.join(self.diagrama.salidas)})",
+            campos.append(("salida", TX.t("seq.salida_2", v=' '.join(self.diagrama.salidas)),
                            v.get("salida", ""), "text"))
         campos.append(("inicial", TX.t("seq.estado_inicial"), [("No", "no"), ("Sí", "si")]
                        if self.diagrama.inicial != e else [("Sí", "si"), ("No", "no")], "combo"))
-        got = prompt_form(self, f"Estado {e}", campos, primary="Aplicar")
+        got = prompt_form(self, TX.t("seq.estado_2", e=e), campos, primary="Aplicar")
         if not got:
             return
         try:
@@ -728,10 +727,10 @@ class DigitalSeqView(QWidget):
         self.diagrama._origen = None
         for k, b in self.botones_herr.items():
             b.setChecked(k == clave)
-        self.estado_lbl.setText({"mover": "Arrastra un estado; doble clic para editarlo.",
-                                 "estado": "Clic en un hueco para añadir un estado.",
-                                 "arco": "Clic en el origen y luego en el destino.",
-                                 "borrar": "Clic en un estado o en la etiqueta de un arco."}[clave])
+        self.estado_lbl.setText({"mover": TX.t("seq.arrastra_estado_doble_clic"),
+                                 "estado": TX.t("seq.clic_hueco_anadir_estado"),
+                                 "arco": TX.t("seq.clic_origen_luego_destino"),
+                                 "borrar": TX.t("seq.clic_estado_etiqueta_arco")}[clave])
 
     def _poner_fsm(self, m) -> None:
         self.diagrama.diagrama = Q.diagrama_de_fsm(m)

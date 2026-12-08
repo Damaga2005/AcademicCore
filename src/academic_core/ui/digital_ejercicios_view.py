@@ -300,7 +300,7 @@ class DigitalEjerciciosView(QWidget):
         self.respuesta.setEnabled(es_texto)
         self.respuesta.clear()
         self.btn_corregir.setText("Corregir" if es_texto else TX.t("ejercicios.corregir_circuito_editor"))
-        enun = crudo.get("enunciado") or f"Ejercicio {crudo.get('id', '')}"
+        enun = crudo.get("enunciado") or TX.t("ejercicios.ejercicio_2", v=crudo.get('id', ''))
         self.enunciado.setText(enun)
         self.resultado.setPlainText("")
         for b in (self.btn_corregir, self.btn_pista):
@@ -388,25 +388,24 @@ class DigitalEjerciciosView(QWidget):
             return None
         self.correccion = r
         self._intento += 1
-        lin = [_VEREDICTO.get(r["veredicto"], r["veredicto"]), r["mensaje"]]
+        v = r["veredicto"]
+        lin = [TX.tr(_VEREDICTO[v]) if v in _VEREDICTO else v, r["mensaje"]]
         cx = r["contraejemplo"]
         if cx and "secuencia" in cx:                      # secuencial
-            lin.append(f"Secuencia: {' '.join(cx['secuencia']) or '(ninguna)'}")
-            lin.append(f"Salidas esperadas: {' '.join(cx['esperado'])}")
-            lin.append(f"Salidas de tu circuito: {' '.join(cx['dado'])}")
+            lin.append(TX.t("ejercicios.secuencia", v=' '.join(cx['secuencia']) or '(ninguna)'))
+            lin.append(TX.t("ejercicios.salidas_esperadas", v=' '.join(cx['esperado'])))
+            lin.append(TX.t("ejercicios.salidas_tu_circuito", v=' '.join(cx['dado'])))
         elif cx:
             ent = ", ".join(f"{k}={v}" for k, v in cx["entradas"].items())
-            lin.append(f"Contraejemplo: {ent} → {cx['salida']} da {cx['dado']}, "
-                       f"debería dar {cx['esperado']}")
+            lin.append(TX.t("ejercicios.contraejemplo_da_deberia_dar", ent=ent, v=cx['salida'], v2=cx['dado'], v3=cx['esperado']))
         lin += [f"• {i}" for i in r["incumplimientos"]]
         m = r["medidas"]
         if "biestables" in m:
-            lin.append(f"Biestables {m['biestables']}, puertas {m['puertas']}")
+            lin.append(TX.t("ejercicios.biestables_puertas", v=m['biestables'], v2=m['puertas']))
         elif self.ejercicio.get("entrega", "circuito") == "circuito":
-            lin.append(f"Puertas {m['puertas']}, fan-in máx. {m['fan_in_max']}, "
-                       f"niveles {m['niveles']}")
+            lin.append(TX.t("ejercicios.puertas_fan_in_max", v=m['puertas'], v2=m['fan_in_max'], v3=m['niveles']))
         else:
-            lin.append(f"Literales {m['literales']}, términos {m['terminos']}")
+            lin.append(TX.t("ejercicios.literales_terminos", v=m['literales'], v2=m['terminos']))
         self.resultado.setPlainText("\n".join(x for x in lin if x))
         self._registrar(entrega)
         return r
@@ -422,7 +421,7 @@ class DigitalEjerciciosView(QWidget):
                                    attempt_number=self._intento, pista=self.nivel_pista)
             self._maestria(ev)
         except AcademicCoreError as e:                  # la maestría nunca rompe la vista
-            self.resultado.appendPlainText(f"(maestría no actualizada: {_msg(e)})")
+            self.resultado.appendPlainText(TX.t("ejercicios.maestria_no_actualizada", v=_msg(e)))
 
     def pista(self) -> str | None:
         """La siguiente pista (de la última corrección; sin corrección, la de una entrega
@@ -435,7 +434,7 @@ class DigitalEjerciciosView(QWidget):
             return None
         self.nivel_pista = min(self.nivel_pista + 1, len(pistas), 3)
         texto = pistas[self.nivel_pista - 1]
-        self.resultado.appendPlainText(f"Pista {self.nivel_pista}: {texto}")
+        self.resultado.appendPlainText(TX.t("ejercicios.pista_2", nivel_pista=self.nivel_pista, texto=texto))
         return texto
 
     def ver_solucion(self):
@@ -445,8 +444,8 @@ class DigitalEjerciciosView(QWidget):
         sol = self.ejercicio["solucion"]
         pasos = "\n".join(f"  {p}" for p in sol.get("pasos", []))
         ecs = "\n".join(f"  {k} = {v}" for k, v in sol.get("ecuaciones", {}).items())
-        self.resultado.appendPlainText(f"Solución: {sol.get('expresion', '')}\n{pasos}"
-                                       + (f"\nEcuaciones:\n{ecs}" if ecs else ""))
+        self.resultado.appendPlainText(TX.t("ejercicios.solucion", v=sol.get('expresion', ''), pasos=pasos)
+                                       + (TX.t("ejercicios.ecuaciones", ecs=ecs) if ecs else ""))
         if sol.get("circuito") or sol.get("diseno"):
             d = self.ex.solucion_como_diseno(self.ejercicio)
             self.abrir_en_editor.emit(d)
@@ -479,7 +478,7 @@ class DigitalEjerciciosView(QWidget):
             for n in self.proy.disenos(self._p()):
                 self.disenos.addItem(n)
             for n in self.proy.borrados_recuperables(self._p()):
-                it = QListWidgetItem(f"{n} (borrado)")
+                it = QListWidgetItem(TX.t("ejercicios.borrado_2", n=n))
                 it.setData(256, n)
                 self.disenos.addItem(it)
         self._lista_contenidos()
@@ -513,7 +512,7 @@ class DigitalEjerciciosView(QWidget):
             self._fallo(e)
             return False
         self.refrescar(n)
-        self._hecho(f"proyecto {n} creado")
+        self._hecho(TX.t("ejercicios.proyecto_creado", n=n))
         return True
 
     def guardar(self, nombre: str | None = None, nota: str | None = None) -> int | None:
@@ -527,7 +526,7 @@ class DigitalEjerciciosView(QWidget):
         self.nombre.setText(nombre.strip())
         self.nota.clear()
         self.refrescar()
-        self._hecho(f"guardado como versión {v}" if v else TX.t("ejercicios.guardado_sin_cambios_no"))
+        self._hecho(TX.t("ejercicios.guardado_como_version", v=v) if v else TX.t("ejercicios.guardado_sin_cambios_no"))
         return v
 
     def autoguardar(self) -> int | None:
@@ -555,7 +554,7 @@ class DigitalEjerciciosView(QWidget):
         if crudo is not None:
             self._mostrar_ejercicio(crudo)
         self.abrir_en_editor.emit(d)
-        self._hecho(f"{nombre} abierto en el editor")
+        self._hecho(TX.t("ejercicios.abierto_editor", nombre=nombre))
         return d
 
     def abrir_version(self, n: int | None = None):
@@ -568,7 +567,7 @@ class DigitalEjerciciosView(QWidget):
             self._fallo(e)
             return None
         self.abrir_en_editor.emit(d)
-        self._hecho(f"versión {n} abierta en el editor (no se guarda hasta que la guardes)")
+        self._hecho(TX.t("ejercicios.version_abierta_editor_no", n=n))
         return d
 
     def restaurar(self, n: int | None = None) -> int | None:
@@ -583,7 +582,7 @@ class DigitalEjerciciosView(QWidget):
             return None
         self.abrir_en_editor.emit(d)
         self._versiones()
-        self._hecho(f"versión {n} restaurada (queda como versión {v})")
+        self._hecho(TX.t("ejercicios.version_restaurada_queda_como", n=n, v=v))
         return v
 
     def comparar(self, n: int | None = None):
@@ -595,23 +594,23 @@ class DigitalEjerciciosView(QWidget):
         except AcademicCoreError as e:
             self._fallo(e)
             return None
-        lin = [f"Versión {n} frente al estado guardado actual:"]
+        lin = [TX.t("ejercicios.version_frente_estado_guardado", n=n)]
         if c.iguales:
             lin.append(TX.t("ejercicios.sin_cambios_esquema"))
-        lin += [f"  + elemento {x}" for x in c.elementos_anadidos]
-        lin += [f"  − elemento {x}" for x in c.elementos_quitados]
+        lin += [TX.t("ejercicios.elemento", x=x) for x in c.elementos_anadidos]
+        lin += [TX.t("ejercicios.elemento_2", x=x) for x in c.elementos_quitados]
         lin += [f"  ~ {x}: {', '.join(campos)}" for x, campos in c.elementos_cambiados]
-        lin += [f"  + cable {s} → {d}.{p}" for s, d, p in c.cables_anadidos]
-        lin += [f"  − cable {s} → {d}.{p}" for s, d, p in c.cables_quitados]
+        lin += [TX.t("ejercicios.cable", s=s, d=d, p=p) for s, d, p in c.cables_anadidos]
+        lin += [TX.t("ejercicios.cable_2", s=s, d=d, p=p) for s, d, p in c.cables_quitados]
         if c.funcional == "equivalentes":
-            lin.append(f"Función: equivalentes ({c.metodo})")
+            lin.append(TX.t("ejercicios.funcion_equivalentes", metodo=c.metodo))
         elif c.funcional == "distintos":
             env, dif = c.contraejemplo
             ent = ", ".join(f"{k}={v}" for k, v in env)
-            lin.append(f"Función: distintas; con {ent}: " +
+            lin.append(TX.t("ejercicios.funcion_distintas", ent=ent) +
                        "; ".join(f"{s} {a}→{b}" for s, a, b in dif))
         else:
-            lin.append(f"Función: sin verificar ({c.motivo})")
+            lin.append(TX.t("ejercicios.funcion_sin_verificar", motivo=c.motivo))
         self.comparacion.setPlainText("\n".join(lin))
         return c
 
@@ -641,9 +640,9 @@ class DigitalEjerciciosView(QWidget):
         self.abrir_en_editor.emit(d)
         if self._resaltar is not None:
             self._resaltar(marcados)
-        que = "actual" if lado == "despues" else f"versión {n}"
-        self._hecho(f"{que} en el editor; {len(marcados)} elemento(s) marcados"
-                    if marcados else f"{que} en el editor; nada que marcar")
+        que = "actual" if lado == "despues" else TX.t("ejercicios.version_2", n=n)
+        self._hecho(TX.t("ejercicios.editor_elemento_s_marcados", que=que, v=len(marcados))
+                    if marcados else TX.t("ejercicios.editor_nada_marcar", que=que))
         return marcados
 
     # -- otros contenidos ---------------------------------------------------------------------
@@ -678,13 +677,13 @@ class DigitalEjerciciosView(QWidget):
                 try:
                     valor = json.loads(texto)
                 except ValueError as e:
-                    raise ValidationError(f"INVALID_INPUT: JSON no válido ({e})") from None
+                    raise ValidationError("INVALID_INPUT: " + TX.t("ejercicios.invalid_input_json_no", e=e)) from None
             self.proy.guarda_contenido(self._p(), tipo, nombre, valor)
         except AcademicCoreError as e:
             self._fallo(e)
             return False
         self._lista_contenidos()
-        self._hecho(f"{tipo} «{nombre}» guardado")
+        self._hecho(TX.t("ejercicios.guardado", tipo=tipo, nombre=nombre))
         return True
 
     def abrir_contenido(self, tipo: str | None = None, nombre: str | None = None):
@@ -701,13 +700,13 @@ class DigitalEjerciciosView(QWidget):
             self.abrir_fsm.emit(v)
         else:
             self.texto_contenido.setPlainText(json.dumps(v, ensure_ascii=False, indent=1))
-        self._hecho(f"{tipo} «{nombre}» abierto")
+        self._hecho(TX.t("ejercicios.abierto", tipo=tipo, nombre=nombre))
         return v
 
     def borrar_contenido(self, tipo: str | None = None, nombre: str | None = None) -> bool:
         tipo, nombre = self._tipo_nombre(tipo, nombre)
         return self._accion(lambda: self.proy.borra_contenido(self._p(), tipo, nombre),
-                            f"{tipo} «{nombre}» borrado")
+                            TX.t("ejercicios.borrado", tipo=tipo, nombre=nombre))
 
     def guardar_fsm_actual(self, nombre: str | None = None) -> bool:
         if self._fsm is None:
@@ -723,7 +722,7 @@ class DigitalEjerciciosView(QWidget):
         except AcademicCoreError as e:
             self._fallo(e)
             return None
-        self.comparacion.setPlainText(f"Banco «{banco}» sobre «{diseno}»\n{r.sello}\n\n"
+        self.comparacion.setPlainText(TX.t("ejercicios.banco_sobre", banco=banco, diseno=diseno, sello=r.sello)
                                       + r.tabla())
         self._hecho(r.sello)
         return r
@@ -735,7 +734,7 @@ class DigitalEjerciciosView(QWidget):
             self._fallo(e)
             return None
         self._lista_contenidos()
-        self._hecho(f"informe «{n}» guardado")
+        self._hecho(TX.t("ejercicios.informe_guardado", n=n))
         return n
 
     def recalcular(self, nombre: str | None = None):
@@ -762,21 +761,21 @@ class DigitalEjerciciosView(QWidget):
     def borrar(self) -> bool:
         n = self.nombre.text()
         return self._accion(lambda: self.proy.borra(self._p(), n),
-                            f"{n} borrado (se puede recuperar)")
+                            TX.t("ejercicios.borrado_puede_recuperar", n=n))
 
     def recuperar(self, nombre: str) -> bool:
         return self._accion(lambda: self.proy.recupera(self._p(), nombre),
-                            f"{nombre} recuperado")
+                            TX.t("ejercicios.recuperado", nombre=nombre))
 
     def duplicar(self, nuevo: str) -> bool:
         n = self.nombre.text()
         return self._accion(lambda: self.proy.duplica(self._p(), n, nuevo),
-                            f"{n} duplicado como {nuevo}")
+                            TX.t("ejercicios.duplicado_como", n=n, nuevo=nuevo))
 
     def renombrar(self, nuevo: str) -> bool:
         n = self.nombre.text()
         ok = self._accion(lambda: self.proy.renombra(self._p(), n, nuevo),
-                          f"{n} ahora se llama {nuevo}")
+                          TX.t("ejercicios.ahora_llama", n=n, nuevo=nuevo))
         if ok:
             self.nombre.setText(nuevo.strip())
             self._versiones()
@@ -785,7 +784,7 @@ class DigitalEjerciciosView(QWidget):
     def mover(self, destino: str) -> bool:
         n = self.nombre.text()
         return self._accion(lambda: self.proy.mueve(self._p(), n, destino.strip()),
-                            f"{n} movido a {destino}")
+                            TX.t("ejercicios.movido", n=n, destino=destino))
 
     def asociar(self) -> bool:
         if self.ejercicio is None:
@@ -793,4 +792,4 @@ class DigitalEjerciciosView(QWidget):
             return False
         n = self.nombre.text()
         return self._accion(lambda: self.proy.asocia_ejercicio(self._p(), n, self.ejercicio),
-                            f"ejercicio asociado a {n}")
+                            TX.t("ejercicios.ejercicio_asociado", n=n))

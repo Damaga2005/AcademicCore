@@ -277,7 +277,7 @@ class DigitalKarnaughView(QWidget):
             partes = [digital_lab.por_que(q, self.entrada.text(), self.forma.currentData(),
                                           criterio=self.criterio.currentData()).texto
                       for q in ("karnaugh", "qm")]
-            texto = "— Mapa de Karnaugh —\n" + partes[0] + "\n\n— Quine-McCluskey —\n" + partes[1]
+            texto = TX.t("karnaugh.mapa_karnaugh_2") + partes[0] + TX.t("karnaugh.quine_mccluskey") + partes[1]
         except AcademicCoreError as exc:
             texto = "✘ " + _msg(exc)
         self.detalle.setPlainText(texto)
@@ -330,7 +330,7 @@ class DigitalKarnaughView(QWidget):
         for d in r.grupos:
             estado = "✔" if d.valido and not d.mensajes else ("⚠" if d.valido else "✘")
             detalle = "; ".join(d.mensajes) or "correcto"
-            lineas.append(f"{estado} Grupo {d.numero} ({', '.join(map(str, d.celdas))}): {detalle}")
+            lineas.append(TX.t("karnaugh.grupo", estado=estado, numero=d.numero, v=', '.join(map(str, d.celdas)), detalle=detalle))
         lineas += list(r.mensajes)
         self.veredicto.setText("\n".join(lineas))
 

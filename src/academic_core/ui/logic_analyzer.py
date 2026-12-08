@@ -407,7 +407,7 @@ class LogicAnalyzerPanel(QWidget):
             show_ui_error(self, exc, "Canales")
             return
         for info in infos:
-            item = QListWidgetItem(f"{info.channel_id} → nodo {info.net_id} (inicio: {info.initial})")
+            item = QListWidgetItem(TX.t("captura.nodo_inicio", channel_id=info.channel_id, net_id=info.net_id, initial=info.initial))
             item.setData(Qt.ItemDataRole.UserRole, info.channel_id)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked)
@@ -473,18 +473,17 @@ class LogicAnalyzerPanel(QWidget):
     def _trigger_text(view) -> str:
         parts = []
         if view.trigger_channel:
-            parts.append(f"Disparo: canal {view.trigger_channel}, flanco {view.trigger_edge}, "
-                         f"pre {view.pre_trigger} s, post {view.post_trigger} s")
+            parts.append(TX.t("captura.disparo_canal_flanco_pre", trigger_channel=view.trigger_channel, trigger_edge=view.trigger_edge, pre_trigger=view.pre_trigger, post_trigger=view.post_trigger))
         if view.status == "TRIGGERED":
-            parts.append(f"Disparó: {view.fired_edge} en t = {view.trigger_time} s "
-                         f"(transición #{view.trigger_index} de {view.trigger_channel})")
+            parts.append(TX.t("captura.disparo_t_s_transicion", fired_edge=view.fired_edge,
+                              trigger_time=view.trigger_time, trigger_index=view.trigger_index,
+                              trigger_channel=view.trigger_channel))
         if view.window is not None:
-            parts.append(f"Ventana: [{view.window[0]}, {view.window[1]}] s")
+            parts.append(TX.t("captura.ventana_s", v=view.window[0], v2=view.window[1]))
         if view.requested_window is not None and view.requested_window != view.window:
-            parts.append(f"pedida [{view.requested_window[0]}, {view.requested_window[1]}] s "
-                         "(recortada al rango simulado)")
+            parts.append(TX.t("captura.pedida_s_recortada_rango", v=view.requested_window[0], v2=view.requested_window[1]))
         if view.digest:
-            parts.append(f"digest {view.digest[:16]}…")
+            parts.append(TX.t("captura.digest", v=view.digest[:16]))
         return " · ".join(parts)
 
     def _fill_table(self, view) -> None:
@@ -562,13 +561,13 @@ class LogicAnalyzerPanel(QWidget):
 
     @staticmethod
     def transition_text(x) -> str:
-        lines = [f"Tiempo: {x.time or '—'} s", f"Canal: {x.channel} (transición #{x.index})",
-                 f"Anterior: {x.previous or '—'}", f"Nuevo: {x.new or '—'}", f"Driver: {x.driver or '—'}",
-                 f"Por qué cambió: {x.why}"]
+        lines = [TX.t("captura.tiempo_s_2", v=x.time or '—'), TX.t("captura.canal_transicion", channel=x.channel, index=x.index),
+                 TX.t("captura.anterior", v=x.previous or '—'), TX.t("captura.nuevo", v=x.new or '—'), TX.t("captura.driver", v=x.driver or '—'),
+                 TX.t("captura.cambio_2", why=x.why)]
         if x.cause:
-            lines.append(f"Causa registrada: {x.cause}")
-        lines.append("Comprobaciones: " + ("; ".join(x.checks) if x.checks else "—"))
-        lines.append(f"Eventos de la traza: {', '.join(x.event_ids) or '—'}")
+            lines.append(TX.t("captura.causa_registrada", cause=x.cause))
+        lines.append(TX.t("captura.comprobaciones") + ("; ".join(x.checks) if x.checks else "—"))
+        lines.append(TX.t("captura.eventos_traza", v=', '.join(x.event_ids) or '—'))
         return "\n".join(lines)
 
     def replay(self) -> None:
@@ -602,7 +601,7 @@ class LogicAnalyzerPanel(QWidget):
         from pathlib import Path
         try:
             if Path(path).stat().st_size > MAX_TRACE_FILE_BYTES:
-                raise ValueError(f"TRACE_LIMIT: el archivo supera {MAX_TRACE_FILE_BYTES} bytes")
+                raise ValueError("TRACE_LIMIT: " + TX.t("captura.trace_limit_archivo_supera", MAX_TRACE_FILE_BYTES=MAX_TRACE_FILE_BYTES))
             data = Path(path).read_bytes()
         except (OSError, ValueError) as exc:
             self._on_error(exc)

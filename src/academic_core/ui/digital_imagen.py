@@ -41,7 +41,7 @@ def svg_a_png(svg: str, escala: float = 2.0) -> bytes:
     tam = r.defaultSize()
     w, h = max(1, round(tam.width() * escala)), max(1, round(tam.height() * escala))
     if w * h > MAX_PIXELES:
-        raise ValueError(f"imagen demasiado grande ({w} × {h} píxeles)")
+        raise ValueError(TX.t("imagen.imagen_demasiado_grande_pixeles", w=w, h=h))
     img = QImage(w, h, QImage.Format.Format_ARGB32)
     img.fill(QColor("white"))
     p = QPainter(img)

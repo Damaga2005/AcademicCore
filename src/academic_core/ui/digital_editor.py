@@ -161,7 +161,7 @@ def _drc_fallido(exc) -> tuple:
     """Si el DRC no puede terminar, un hallazgo de error que lo dice (no una lista vacía)."""
     from academic_core.domain.digital.drc import Hallazgo
     msg = getattr(exc, "message", str(exc)).split(": ", 1)[-1]
-    return (Hallazgo("error", "DRC-00", "*", f"no se pudo comprobar el diseño: {msg}",
+    return (Hallazgo("error", "DRC-00", "*", TX.t("editor.no_pudo_comprobar_diseno", msg=msg),
                      TX.t("editor.revisa_circuito_mientras_tanto")),)
 
 
@@ -345,7 +345,7 @@ class DigitalEditorView(QWidget):
             else:
                 self._live_values = self.design.evaluar(self.live_inputs)
         except ValidationError as exc:
-            self.hint.emit("Modo en vivo en pausa: " + str(exc).removeprefix("INVALID_DESIGN: "))
+            self.hint.emit(TX.t("editor.modo_vivo_pausa") + str(exc).removeprefix("INVALID_DESIGN: "))
         self.vivo_actualizado.emit()
 
     @property
@@ -396,14 +396,14 @@ class DigitalEditorView(QWidget):
     # -- gestos (también desde las pruebas) -------------------------------------------------
     def place(self, kind: str, gx: int, gy: int):
         gx, gy = max(0, gx), max(0, gy)
-        eid = self._do(f"Colocar {kind}", self.design.add, kind, gx, gy)
+        eid = self._do(TX.t("editor.colocar", kind=kind), self.design.add, kind, gx, gy)
         if eid:
             self.select([eid])
         return eid
 
     def place_msi(self, componente: str, params: dict | None = None, gx: int = 2, gy: int = 2):
         """DL-9: coloca un componente de la biblioteca (``msi.CATALOGO``)."""
-        eid = self._do(f"Colocar {componente}", self.design.add_msi, componente, params,
+        eid = self._do(TX.t("editor.colocar_2", componente=componente), self.design.add_msi, componente, params,
                        max(0, gx), max(0, gy))
         if eid:
             self.select([eid])
@@ -411,7 +411,7 @@ class DigitalEditorView(QWidget):
 
     def place_sub(self, diseno, nombre: str = "sub", gx: int = 2, gy: int = 2):
         """DL-9: coloca un subcircuito (copia de otro diseño)."""
-        eid = self._do(f"Colocar subcircuito {nombre}", self.design.add_sub, diseno, nombre,
+        eid = self._do(TX.t("editor.colocar_subcircuito", nombre=nombre), self.design.add_sub, diseno, nombre,
                        max(0, gx), max(0, gy))
         if eid:
             self.select([eid])
@@ -450,7 +450,7 @@ class DigitalEditorView(QWidget):
     def delete_selection(self):
         if not self.selection:
             return None
-        return self._do(f"Borrar {len(self.selection)}", self.design.delete_many, list(self.selection))
+        return self._do(TX.t("editor.borrar", v=len(self.selection)), self.design.delete_many, list(self.selection))
 
     def move_selection(self, dx: int, dy: int):
         if not self.selection:
@@ -580,7 +580,7 @@ class DigitalEditorView(QWidget):
         return raros[0] if len(vs) == 1 else "?"
 
     def fix(self, finding) -> str | None:
-        msg = self._do(f"Arreglar {finding.regla}", self.design.arreglar, finding)
+        msg = self._do(TX.t("editor.arreglar_2", regla=finding.regla), self.design.arreglar, finding)
         if msg:
             self.hint.emit(msg)
         return msg
@@ -697,7 +697,7 @@ class DigitalEditorView(QWidget):
             self.update()
         elif self.tool == "delete":
             if (eid := self.element_at(p)):
-                self._do(f"Borrar {eid}", self.design.delete, eid)
+                self._do(TX.t("editor.borrar_2", eid=eid), self.design.delete, eid)
             elif (w := self.wire_at(p)):
                 self._do(TX.t("editor.borrar_cable"), self.design.disconnect, *w)
 
@@ -899,7 +899,7 @@ class DigitalEditorView(QWidget):
             self.edit_input(eid)
         elif t == MSI:
             texto, ok = QInputDialog.getMultiLineText(
-                self, f"Parámetros de {el['componente']}",
+                self, TX.t("editor.parametros", v=el['componente']),
                 (M.CATALOGO[el["componente"]].__doc__ or "").strip().split("\n")[0] + "\n(JSON)",
                 json.dumps(el.get("params", {}), ensure_ascii=False))
             if ok:
@@ -944,11 +944,11 @@ class DigitalEditorView(QWidget):
             return
         if w != el.get("width", 1):
             self._do(TX.t("editor.cambiar_anchura"), self.design.set_width, eid, w)
-        nombres = {"sonda": "Sonda (valor)", "led": "LED", "barra": "Barra de LED",
-                   "7seg": "7 segmentos (a…g, punto)", "hex": "Visor hexadecimal",
-                   "matriz": "Matriz de LED"}
+        nombres = {"sonda": TX.t("editor.sonda_valor"), "led": "LED", "barra": TX.t("editor.barra_led_2"),
+                   "7seg": TX.t("editor.segmentos_g_punto"), "hex": TX.t("editor.visor_hexadecimal"),
+                   "matriz": TX.t("editor.matriz_led_2")}
         actual = list(nombres).index(el.get("vista", "sonda"))
-        txt, ok = QInputDialog.getItem(self, "Vista", f"Cómo se ve {eid}",
+        txt, ok = QInputDialog.getItem(self, "Vista", TX.t("editor.como_ve", eid=eid),
                                        list(nombres.values()), actual, False)
         if not ok:
             return
@@ -970,7 +970,7 @@ class DigitalEditorView(QWidget):
         if len(self.selection) != 1:
             return
         eid = next(iter(self.selection))
-        new, ok = QInputDialog.getText(self, "Renombrar", f"Nuevo nombre de {eid}", text=eid)
+        new, ok = QInputDialog.getText(self, "Renombrar", TX.t("editor.nuevo_nombre", eid=eid), text=eid)
         if ok and self._do("Renombrar", self.design.rename, eid, new):
             self.select([new])
 
@@ -1438,7 +1438,7 @@ class DigitalEditorView(QWidget):
         if t in BLOQUES:
             inn = interior_de(el)
             if isinstance(inn, str):
-                return f"{eid}\n¡no válido!"
+                return TX.t("editor.no_valido", eid=eid)
             nombre = el.get("componente") if t == MSI else (el.get("nombre") or "SUB")
             return f"{nombre}\n{eid}"
         if t in FLIPFLOPS:
@@ -1457,7 +1457,7 @@ class DigitalEditorView(QWidget):
             if self.live:
                 v = self.live_inputs.get(eid, 0)
                 return f"{eid}\n= {v:X}h" if w > 1 else f"{eid}\n= {v}"
-            mode = {"const": "cte " + ("1" if el["initial"] == "HIGH" else "0"),
+            mode = {"const": TX.t("editor.cte") + ("1" if el["initial"] == "HIGH" else "0"),
                     "toggle": "∿", "pattern": el["states"][:6]}[el["mode"]]
             return f"{eid}[{w - 1}:0]\n{mode}" if w > 1 else f"{eid}\n{mode}"
         if t == OUTPUT:
@@ -1618,15 +1618,14 @@ class VentanaBloque(QDialog):
         el = padre.design.elements[eid]
         self.es_sub = el["type"] == SUB
         nombre = el.get("nombre") if self.es_sub else el.get("componente")
-        self.setWindowTitle(f"{eid}: {nombre}" + ("" if self.es_sub else " (solo lectura)"))
+        self.setWindowTitle(f"{eid}: {nombre}" + ("" if self.es_sub else TX.t("editor.solo_lectura")))
         self.setModal(False)
         lay = QVBoxLayout(self)
         self.canvas = DigitalEditorView(diseno)
         self.canvas.solo_lectura = not self.es_sub
         lay.addWidget(self.canvas, 1)
         self.estado = QLabel("" if self.es_sub else
-                             f"{len(diseno.elements)} elementos. Las puertas están colocadas por "
-                             "niveles lógicos; activa «En vivo» para probarlo.")
+                             TX.t("editor.elementos_puertas_estan_colocadas", v=len(diseno.elements)))
         self.estado.setWordWrap(True)
         lay.addWidget(self.estado)
         fila = QHBoxLayout()

@@ -21,6 +21,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from academic_core.domain.digital import esquema as E
 from academic_core.ui import digital_geometria as G
+from academic_core.ui import textos_digital as TX
 
 ESCALA = 12.0          # píxeles por celda de rejilla
 MARGEN = 2.0           # celdas alrededor del dibujo
@@ -60,7 +61,7 @@ def esquema_svg(design, titulo: str | None = None) -> str:
         raise ValueError("; ".join(errores[:4]))
     els = design.elements
     if len(els) > MAX_ELEMENTOS:
-        raise ValueError(f"más de {MAX_ELEMENTOS} elementos")
+        raise ValueError(TX.t("svg.mas_elementos", MAX_ELEMENTOS=MAX_ELEMENTOS))
     cajas = {eid: G.caja(e) for eid, e in els.items()}
     if len(design.wires) <= G.MAX_CABLES_ENRUTADOR:
         enr = G.enrutar(els, design.wires)

@@ -33,6 +33,7 @@ from itertools import pairwise
 
 from academic_core.domain.digital import esquema as E
 from academic_core.domain.digital import visores as V
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.canvas import Bounds, SpatialIndex, orthogonal
 from academic_core.ui.canvas.geometry import Point
 
@@ -415,9 +416,9 @@ class DocumentoDigital:
         out = []
         for eid, e in self.design.elements.items():
             if not isinstance(e.get("x"), int) or not isinstance(e.get("y"), int):
-                out.append(f"{eid}: posición no válida")
+                out.append(TX.t("geometria.posicion_no_valida", eid=eid))
             if e.get("rot", 0) not in E.ROTS:
-                out.append(f"{eid}: giro no válido")
+                out.append(TX.t("geometria.giro_no_valido", eid=eid))
         return out
 
     def indice(self, cell: float = 8.0) -> SpatialIndex:

@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 9)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 11)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 9 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 11 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -17,7 +17,8 @@ corte 7 empieza las cadenas centralizadas y el formato regional de los números,
 corte 8 añade la guía de usuario, atada a la app por una prueba (§3.8). El corte 9 lleva al
 catálogo los textos de todas las vistas y acepta la coma decimal en los campos de un número
 (§3.9); los dos puntos siguen **parciales**. El corte 10 audita los criterios globales de §18.2
-con oráculos propios (§1.5 y §3.10) y extiende la coma decimal a las calculadoras. Quedan objetivos de
+con oráculos propios (§1.5 y §3.10) y extiende la coma decimal a las calculadoras. El corte 11
+lleva al catálogo las 144 frases sueltas que quedaban en las vistas (§3.11). Quedan objetivos de
 rendimiento sin cumplir (QM de 8 variables en 2 de 30 funciones, QM de 10 variables), varias partes de
 §16 sin hacer, el criterio 12 (suite completa) y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -48,7 +49,7 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
-| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **834 claves**, con los textos de las 18 vistas de la página (cortes 7 y 9) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases | **parcial** (corte 9): de 857 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos o vienen de fuera de las vistas (**106** del dominio y la aplicación: leyes, plantillas, galería, criterios…); quedan **144** frases sueltas en las vistas (trozos de textos armados); sin inglés |
+| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **949 claves**, con los textos de las 18 vistas de la página (cortes 7, 9 y 11) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases | **parcial** (corte 11): de 857 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos o vienen de fuera de las vistas (**106** del dominio y la aplicación: leyes, plantillas, galería, criterios…); frases sueltas en las vistas: de 144 a **0** (trinquete en 0; 3 cadenas con forma de frase enumeradas como datos); sin inglés |
 | Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; los números dentro de textos del dominio siguen con punto; los campos de listas solo aceptan punto |
 
 ### 1.3 Rendimiento (§16.3)
@@ -597,6 +598,37 @@ vez `test_r4_desplazar_a_zoom_1`: 29,6 fps frente a ≥ 30, bajo `-n 4`. Las otr
 `_mejor` en las demás medidas de tiempo, porque la carga de otros procesos solo resta. **El
 umbral no cambia.**
 
+### 3.11 Corte 11: las frases sueltas de las vistas, al catálogo
+
+El trinquete del corte 9 contaba **144** constantes con forma de frase en las vistas que no
+estaban en el catálogo: trozos de textos armados con `+` o f-strings fuera de las llamadas de
+interfaz. Un guion (`migrar7.py`, fuera del repositorio) llevó 109 al catálogo como plantillas
+con campos (`TX.t("clave", campo=…)`), en 13 ficheros de vistas. El resto se revisó a mano:
+
+- tres textos armados del analizador y de la onda («Disparó en t = … s», «Canal … transición
+  #…») pasan a plantillas enteras (`captura.disparo_t_s_transicion`, `captura.canal_transicion`,
+  `onda.t_s_transicion`); el guion había confundido el «#» con un comentario;
+- tres cadenas con forma de frase **no** son texto de la interfaz y vuelven a su sitio: el
+  contenido inicial de dos campos que el motor lee como datos (`inv=3 g1=2` y la secuencia
+  `push`/`pop`) y un trozo de marcado del SVG exportado (` data-tipo=`). La prueba las enumera
+  en `FRASES_QUE_SON_DATOS`, con su motivo;
+- los prefijos de código de error (`INVALID_INPUT:`, `TRACE_LIMIT:`) se quedan en el código,
+  fuera del catálogo: son códigos que otras partes leen, no texto que se traduzca;
+- las constantes de módulo que se muestran con `TX.tr` (veredictos y filtro) llevan su clave
+  en `_MODULO`, para que la prueba de «toda clave se usa» las cuente.
+
+Resultado: catálogo de 834 a **949 claves**; trinquete `FRASES_RESTANTES` de 144 a **0**.
+
+**Evidencia:** `test_dl13_textos_regional.py`, **44 passed**. Incluye la página entera
+construida con el idioma de prueba (ningún texto de las vistas se queda fijo), «toda clave se
+usa», «ninguna clave usada falta» y el trinquete en 0.
+
+**Lo que no cubre:**
+- la búsqueda de frases es la expresión regular del corte 9 (una palabra de 3 letras y un
+  espacio); un texto visible sin esa forma (una palabra suelta) no lo detecta;
+- los textos del dominio (los 106 fijos) siguen fuera del catálogo;
+- no hay inglés ni otro idioma real.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -624,7 +656,8 @@ umbral no cambia.**
   - la prueba de página entera mira lo visible **al abrir** la página. Los textos que solo
     aparecen tras una acción se cubren por el criterio de las llamadas y el trinquete de
     frases, no en ejecución;
-  - quedan 144 frases en las vistas y los textos del dominio;
+  - quedan los textos del dominio (las 144 frases de las vistas pasaron al catálogo en el
+    corte 11: §3.11);
   - no se ha probado un idioma real;
   - los campos de listas no aceptan la coma decimal (las calculadoras, desde el corte 10, en
     sus 19 campos de un número).
@@ -853,7 +886,7 @@ Otras áreas que usan `digital_verif` o el motor F8-Q (`test_e0*`, `test_e01*`, 
 3. ~~Descripción textual del circuito; `0/1/X/Z` no solo por color~~: hecho en el corte 6 (§3.6).
 4. Cadenas centralizadas y formato regional: **parciales** (cortes 7 y 9, §3.7 y §3.9).
    Falta:
-   - convertir en plantillas las 144 frases sueltas de las vistas;
+   - ~~convertir en plantillas las 144 frases sueltas de las vistas~~: hecho en el corte 11 (§3.11);
    - un catálogo para los textos del dominio, que lo entregue sin texto armado;
    - y, si se decide, los textos en inglés.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.

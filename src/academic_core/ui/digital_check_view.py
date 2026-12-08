@@ -344,8 +344,8 @@ class DigitalCheckView(QWidget):
         self.btn_contraejemplo.setEnabled(self._contraejemplo is not None)
         txt = r.explicacion()
         if r.redes_a:
-            txt += "\nRedes del primer circuito: " + ", ".join(f"{k}={v}" for k, v in r.redes_a.items())
-            txt += "\nRedes del segundo circuito: " + ", ".join(f"{k}={v}" for k, v in r.redes_b.items())
+            txt += TX.t("check.redes_primer_circuito") + ", ".join(f"{k}={v}" for k, v in r.redes_a.items())
+            txt += TX.t("check.redes_segundo_circuito") + ", ".join(f"{k}={v}" for k, v in r.redes_b.items())
         self.eq_txt.setPlainText(txt)
 
     def ver_contraejemplo(self) -> None:

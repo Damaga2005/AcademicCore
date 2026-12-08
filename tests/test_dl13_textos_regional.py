@@ -344,7 +344,10 @@ def test_karnaugh_no_lee_el_numero_de_celda_del_texto_de_ayuda(qtbot):
 #: textos que ya están en el catálogo (constantes de módulo traducidas con ``tr``). Son
 #: sobre todo trozos de textos armados con ``+`` o f-strings fuera de las llamadas de
 #: interfaz. Solo puede bajar.
-FRASES_RESTANTES = 144
+FRASES_RESTANTES = 0
+#: con forma de frase, pero no son texto de la interfaz: contenido inicial de campos que el
+#: motor lee como datos y un trozo de marcado SVG del fichero exportado.
+FRASES_QUE_SON_DATOS = {"inv=3 g1=2", "push 1, push 2, pop push 3, pop, pop", " data-tipo="}
 FRASE = re.compile(r"[a-záéíóúñ]{3,}.*\s|\s.*[a-záéíóúñ]{3,}")
 
 
@@ -363,6 +366,7 @@ def _frases_fuera_del_catalogo() -> list[str]:
         for n in ast.walk(arbol):
             if (isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in excluidas
                     and FRASE.search(n.value) and n.value not in catalogo
+                    and n.value not in FRASES_QUE_SON_DATOS
                     and not n.value.lstrip().startswith("<") and '="' not in n.value):
                 fuera.append(f"{f.name}:{n.lineno}: {n.value[:60]!r}")
     return fuera

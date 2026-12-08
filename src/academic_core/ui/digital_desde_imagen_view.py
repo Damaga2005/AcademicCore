@@ -198,7 +198,7 @@ class Lienzo(QWidget):
             el = self.elemento_en(ev.pos().x(), ev.pos().y())
             if el is not None:
                 QToolTip.showText(ev.globalPos(), f"«{el.texto}» · {el.confianza} %"
-                                  + (" · dudoso" if el.dudoso else ""), self)
+                                  + (TX.t("desde_imagen.dudoso") if el.dudoso else ""), self)
             else:
                 QToolTip.hideText()
             return True
@@ -349,12 +349,12 @@ class DigitalDesdeImagenView(QWidget):
         try:
             falta = LI.falta()
         except (OSError, AcademicCoreError) as exc:  # comprobar no debe tumbar la pestaña
-            falta = [f"no se pudo comprobar la visión local: {exc}"]
+            falta = [TX.t("desde_imagen.no_pudo_comprobar_vision", exc=exc)]
         self._falta = falta
         if falta:
             self.dependencias.setText(
-                "⚠ Para leer imágenes con OCR falta: " + "; ".join(falta)
-                + ". Las imágenes exportadas por esta app se leen igual (llevan el diseño).")
+                TX.t("desde_imagen.leer_imagenes_ocr_falta") + "; ".join(falta)
+                + TX.t("desde_imagen.imagenes_exportadas_esta_app"))
         else:
             self.dependencias.setText("")
 
@@ -376,7 +376,7 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_recortar.setChecked(False)
         self.btn_esquinas.setChecked(False)
         self.imagen.poner_imagen(QImage.fromData(datos),
-                                 f"(sin vista previa){' — ' + nombre if nombre else ''}")
+                                 TX.t("desde_imagen.sin_vista_previa", v=' — ' + nombre if nombre else ''))
         self.notas.clear()
         self.comparacion.setText("")
         self._actualiza_botones()
@@ -461,7 +461,7 @@ class DigitalDesdeImagenView(QWidget):
         if not grados:
             self.estado.setText(TX.t("desde_imagen.lineas_ya_estan_horizontales"))
             return 0.0
-        self._preparada(nueva, f"Enderezada (girada {grados:+.2f}°)")
+        self._preparada(nueva, TX.t("desde_imagen.enderezada_girada", grados=grados))
         return grados
 
     def deshacer(self) -> bool:
@@ -472,7 +472,7 @@ class DigitalDesdeImagenView(QWidget):
         return True
 
     def _abrir(self) -> None:
-        ruta, _ = QFileDialog.getOpenFileName(self, TX.t("desde_imagen.abrir_imagen_2"), "", FILTRO)
+        ruta, _ = QFileDialog.getOpenFileName(self, TX.t("desde_imagen.abrir_imagen_2"), "", TX.tr(FILTRO))
         if ruta:
             self.cargar_fichero(Path(ruta))
 

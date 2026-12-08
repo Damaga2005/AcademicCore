@@ -107,8 +107,7 @@ def layout_waveform(view, width: int = 900) -> WaveformGeometry:
     if view is None or view.window is None:
         message = TX.t("onda.aun_sin_captura")
         if view is not None and view.status == "NOT_TRIGGERED":
-            message = ("NOT_TRIGGERED — ningún flanco válido en el canal "
-                       f"{view.trigger_channel} en la ventana de armado. No se capturó nada.")
+            message = (TX.t("onda.not_triggered_ningun_flanco", trigger_channel=view.trigger_channel))
         return WaveformGeometry(width, TOP + AXIS, x0, x1, (), (), None, "", None, None, 0, 0, 0, message)
     ws, we = Decimal(view.window[0]), Decimal(view.window[1])
     span = we - ws
@@ -144,8 +143,9 @@ def layout_waveform(view, width: int = 900) -> WaveformGeometry:
     label = ""
     if view.status == "TRIGGERED" and view.trigger_time is not None:
         trigger_x = _x(Decimal(view.trigger_time), ws, span, x0, plot)
-        label = (f"T {view.fired_edge} en {view.trigger_channel} @ {view.trigger_time} s "
-                 f"(transición #{view.trigger_index})")
+        label = TX.t("onda.t_s_transicion", fired_edge=view.fired_edge,
+                     trigger_channel=view.trigger_channel, trigger_time=view.trigger_time,
+                     trigger_index=view.trigger_index)
         pre, post = (x0, trigger_x), (trigger_x, x1)
     height = TOP + len(lanes) * LANE_HEIGHT + AXIS
     message = "" if lanes else TX.t("onda.captura_no_tiene_canales")
@@ -183,11 +183,9 @@ class WaveformWidget(QWidget):
         text = f"{len(g.lanes)} {canales}, {g.transitions_total} {transiciones}"
         if g.merged_columns:
             if g.merged_columns == 1:
-                text += ("; 1 columna de pantalla agrupa varias transiciones "
-                         "(todas figuran en la tabla)")
+                text += (TX.t("onda.columna_pantalla_agrupa_varias"))
             else:
-                text += (f"; {g.merged_columns} columnas de pantalla agrupan varias transiciones "
-                         "(todas figuran en la tabla)")
+                text += (TX.t("onda.columnas_pantalla_agrupan_varias", merged_columns=g.merged_columns))
         return text
 
     def _geometry(self) -> WaveformGeometry:

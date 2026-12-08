@@ -160,8 +160,7 @@ class DigitalIntercambioView(QWidget):
             return None
         self._tabla = tabla
         self.btn_al_editor.setEnabled(True)
-        self.estado_in.setText(f"✔ Tabla de {tabla.n} entradas y {len(tabla.outputs)} "
-                               "salidas importada." + "".join(f"\n⚠ {a}" for a in avisos))
+        self.estado_in.setText(TX.t("intercambio.tabla_entradas_salidas_importada", n=tabla.n, v=len(tabla.outputs)) + "".join(f"\n⚠ {a}" for a in avisos))
         return tabla
 
     def tabla_al_editor(self):
@@ -178,7 +177,7 @@ class DigitalIntercambioView(QWidget):
 
     @staticmethod
     def _resumen(imp, que) -> str:
-        return f"✔ {que} ({len(imp.diseno.elements)} elementos)." + "".join(
+        return TX.t("intercambio.elementos", que=que, v=len(imp.diseno.elements)) + "".join(
             f"\n⚠ {a}" for a in imp.avisos)
 
     def _abrir(self) -> None:
@@ -230,7 +229,7 @@ class DigitalIntercambioView(QWidget):
         if formato == "informe_pdf":
             from academic_core.ui.digital_informe_pdf import informe_pdf
             return informe_pdf(d)
-        raise ValueError(f"formato desconocido: {formato}")
+        raise ValueError(TX.t("intercambio.formato_desconocido", formato=formato))
 
     def vista_previa(self) -> None:
         formato = self.fmt_out.currentData()
@@ -254,7 +253,7 @@ class DigitalIntercambioView(QWidget):
         formato = self.fmt_out.currentData()
         ext = next(e for k, _t, e in EXPORTAR if k == formato)
         ruta, _ = QFileDialog.getSaveFileName(self, "Guardar", f"circuito{ext}",
-                                              f"*{ext};;Todos (*)")
+                                              TX.t("intercambio.todos", ext=ext))
         if not ruta:
             return
         try:
