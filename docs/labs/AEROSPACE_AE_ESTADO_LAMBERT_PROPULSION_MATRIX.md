@@ -8,7 +8,7 @@
 > [`AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`](AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md)). **No** es una
 > fase cerrada ni certificada: la CI de GitHub no se ha ejecutado y la suite completa tampoco.
 >
-> Versiones propias: `ORBIT_STATE_VERSION = "ae-orbit-state/2"`, `LAMBERT_VERSION = "ae-lambert/2"`;
+> Versiones propias: `ORBIT_STATE_VERSION = "ae-orbit-state/3"` (parábola: `parabolic_time`, `parabolic_anomaly_after`), `LAMBERT_VERSION = "ae-lambert/2"`;
 > `ENGINE_VERSION = "f16-orbital/1"` no cambia.
 
 ## Archivos

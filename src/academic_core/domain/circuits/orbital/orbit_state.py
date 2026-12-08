@@ -33,7 +33,7 @@ from academic_core.domain.circuits.orbital.kepler import (
 )
 from academic_core.domain.circuits.orbital.transfers import acos, compare, compare_abs
 
-ORBIT_STATE_VERSION = "ae-orbit-state/2"
+ORBIT_STATE_VERSION = "ae-orbit-state/3"
 
 _ANG_TOL = Decimal("1E-24")
 
@@ -1269,3 +1269,143 @@ def drag_decay(a_m: Decimal, mu_m3_s2: Decimal, area_m2: Decimal, mass_kg: Decim
                       ctx.multiply(Decimal("-0.5"), ctx.divide(da, a))))
     return DragDecay(v, da, dp, dv, life, checks)
 
+
+
+# -- Trayectoria parabólica: ecuación de Barker (AS-29) ------------------------------------
+
+def _cbrt(x: Decimal) -> Decimal:
+    """Raíz cúbica real con signo (exp/ln y dos pasos de Newton)."""
+    ctx = make_context()
+    if x == 0:
+        return Decimal(0)
+    a = x.copy_abs()
+    y = ctx.exp(ctx.divide(ctx.ln(a), Decimal(3)))
+    for _ in range(3):
+        y = ctx.subtract(y, ctx.divide(ctx.subtract(ctx.multiply(ctx.multiply(y, y), y), a),
+                                       ctx.multiply(Decimal(3), ctx.multiply(y, y))))
+    return y if x > 0 else -y
+
+
+@dataclass(frozen=True)
+class ParabolicMotion:
+    """Movimiento en una parábola (e = 1) desde el perigeo.
+
+    Unidades neutras: las del sistema en que se dan ``mu`` y ``r_perigee``
+    (SI o canónicas DU/TU); ``units`` lo dice. ``dt`` es el tiempo desde el
+    paso por el perigeo (negativo antes de él).
+    """
+
+    r_perigee: Decimal
+    mu: Decimal
+    true_rad: Decimal
+    dt: Decimal
+    r: Decimal
+    v: Decimal
+    flight_path_rad: Decimal
+    units: str
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return all(c.passed for c in self.checks)
+
+    @property
+    def p(self) -> Decimal:
+        return make_context().multiply(Decimal(2), self.r_perigee)
+
+    @property
+    def true_deg(self) -> Decimal:
+        return _deg(self.true_rad)
+
+    @property
+    def flight_path_deg(self) -> Decimal:
+        return _deg(self.flight_path_rad)
+
+
+def _half_tan(nu: Decimal) -> Decimal:
+    """D = tan(ν/2) por el semiángulo (sin la cancelación de 1 + cos ν cerca de 180°)."""
+    half = make_context().divide(nu, Decimal(2))
+    return make_context().divide(decimal_sin(half), decimal_cos(half))
+
+
+def _parabolic_validate(r_perigee: Decimal, mu: Decimal) -> None:
+    if not (r_perigee.is_finite() and mu.is_finite()) or r_perigee <= 0 or mu <= 0:
+        raise ControlError(ControlStatus.INVALID, "parábola: r_p y mu deben ser finitos y > 0")
+
+
+def _barker_time(r_perigee: Decimal, mu: Decimal, d: Decimal) -> Decimal:
+    """t − τ = ½ √(p³/μ) (D + D³/3), D = tan(ν/2), p = 2 r_p."""
+    ctx = make_context()
+    p = ctx.multiply(Decimal(2), r_perigee)
+    k = decimal_sqrt(ctx.divide(ctx.multiply(ctx.multiply(p, p), p), mu))
+    return ctx.multiply(ctx.divide(k, Decimal(2)),
+                        ctx.add(d, ctx.divide(ctx.multiply(ctx.multiply(d, d), d), Decimal(3))))
+
+
+def _parabolic_state(r_perigee: Decimal, mu: Decimal, nu: Decimal, dt: Decimal, units: str,
+                     extra: list) -> ParabolicMotion:
+    ctx = make_context()
+    p = ctx.multiply(Decimal(2), r_perigee)
+    c, s = decimal_cos(nu), decimal_sin(nu)
+    ch = decimal_cos(ctx.divide(nu, Decimal(2)))
+    r = ctx.divide(p, ctx.multiply(Decimal(2), ctx.multiply(ch, ch)))   # p/(1+cosν) sin cancelación
+    v = decimal_sqrt(ctx.divide(ctx.multiply(Decimal(2), mu), r))
+    gamma = ctx.divide(nu, Decimal(2))
+    h = decimal_sqrt(ctx.multiply(mu, p))
+    checks = list(extra) + [
+        # energía nula: v²/2 − μ/r = 0
+        compare_abs("energía específica nula", ctx.subtract(ctx.divide(ctx.multiply(v, v), Decimal(2)),
+                                                            ctx.divide(mu, r)), Decimal(0),
+                    Decimal("1E-40") * max(Decimal(1), ctx.divide(mu, r))),
+        # γ = atan2(e sinν, 1 + e cosν) con e = 1 (vía independiente de ν/2)
+        compare_abs("ángulo de trayectoria = ν/2", decimal_atan2(s, ctx.add(Decimal(1), c)), gamma,
+                    _ANG_TOL),
+        # h = r v cos γ
+        compare("h = r·v·cosγ", ctx.multiply(ctx.multiply(r, v), decimal_cos(gamma)), h),
+    ]
+    return ParabolicMotion(r_perigee, mu, nu, dt, r, v, gamma, units, tuple(checks))
+
+
+def parabolic_time(r_perigee: Decimal, true_rad: Decimal, mu: Decimal,
+                   units: str = "SI") -> ParabolicMotion:
+    """Tiempo desde el perigeo hasta ν en una parábola (ecuación de Barker)."""
+    _parabolic_validate(r_perigee, mu)
+    ctx = make_context()
+    pi = decimal_pi()
+    if not true_rad.is_finite() or true_rad.copy_abs() >= pi:
+        raise ControlError(ControlStatus.INVALID, "parábola: |ν| debe ser < 180°")
+    d = _half_tan(true_rad)
+    dt = _barker_time(r_perigee, mu, d)
+    # Comprobación independiente: Barker invertida en forma cerrada devuelve ν.
+    back = _barker_inverse(r_perigee, mu, dt)
+    return _parabolic_state(r_perigee, mu, true_rad, dt, units,
+                            [compare_abs("Barker inversa devuelve ν", back, true_rad, Decimal("1E-30"))])
+
+
+def _barker_inverse(r_perigee: Decimal, mu: Decimal, dt: Decimal) -> Decimal:
+    """ν desde t − τ: D³ + 3D − 6 n̄ (t−τ) = 0, solución de Cardano (única raíz real)."""
+    ctx = make_context()
+    p = ctx.multiply(Decimal(2), r_perigee)
+    nbar = decimal_sqrt(ctx.divide(mu, ctx.multiply(ctx.multiply(p, p), p)))
+    big_r = ctx.multiply(ctx.multiply(Decimal(3), nbar), dt)
+    q = decimal_sqrt(ctx.add(ctx.multiply(big_r, big_r), Decimal(1)))
+    # R − √(R²+1) = −1/(R + √(R²+1)): evita la cancelación para R grande.
+    plus = ctx.add(big_r, q) if big_r >= 0 else ctx.divide(Decimal(-1), ctx.subtract(big_r, q))
+    minus = ctx.divide(Decimal(-1), plus)
+    d = ctx.add(_cbrt(plus), _cbrt(minus))
+    return ctx.multiply(Decimal(2), decimal_atan2(d, Decimal(1)))
+
+
+def parabolic_anomaly_after(r_perigee: Decimal, dt: Decimal, mu: Decimal,
+                            units: str = "SI") -> ParabolicMotion:
+    """ν, r, v y γ tras t − τ desde el perigeo (Barker inversa, Cardano)."""
+    _parabolic_validate(r_perigee, mu)
+    if not dt.is_finite():
+        raise ControlError(ControlStatus.INVALID, "parábola: t − τ debe ser finito")
+    nu = _barker_inverse(r_perigee, mu, dt)
+    ctx = make_context()
+    d = _half_tan(nu)
+    fwd = _barker_time(r_perigee, mu, d)
+    scale = max(Decimal(1), dt.copy_abs())
+    return _parabolic_state(r_perigee, mu, nu, dt, units,
+                            [compare_abs("Barker directa devuelve t − τ", fwd, dt, Decimal("1E-35") * scale)])

@@ -1,5 +1,35 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: centelleo a θ < 5° desde el emplazamiento y P.834 (UP-22 de PARCIAL a OFICIAL)
+
+- `satcom/refraction.py` (`ae-refraction/1`) implementa P.834-9 §4:
+  - τ(h, θ), ec. 9;
+  - el ángulo rasante, ec. 10;
+  - la visibilidad, ec. 11;
+  - θ = θ0 + τs(h, θ0), ecs. 13-14;
+  - y comprueba el resultado contra la ec. 12 resuelta por bisección.
+- `satcom/scintillation_site.py` (`ae-scint-site/1`): §2.4.2 y §2.4.3 desde lat/lon. El motor calcula h (P.1511),
+  θ, θ2, Nwet (P.453) y A2 (§2.4.1 a 5°). Antes A2 y θ2 eran datos.
+- Hojas oficiales de la UIT:
+  - «A_Scint_Shallow»: 54 × 5 = 270 valores, sin discrepancias;
+  - «A_scint_Deep»: 54 × 2 = 108 valores, sin discrepancias.
+
+  Necesitan los mapas en caché: el test es local, no se ha ejecutado en CI.
+
+## 2026-12-08 - AerospaceLab: trayectoria parabólica (Barker), AS-29 de HUECO a OFICIAL
+
+- `orbit_state` pasa a `ae-orbit-state/3`. Nuevas funciones `parabolic_time` y `parabolic_anomaly_after`:
+  - Barker directa;
+  - Barker inversa por Cardano, sin cancelación para R grande;
+  - devuelven r, v y γ = ν/2, con comprobaciones por segundo camino.
+
+  Entradas públicas: `problems.tiempo_parabolico` (desde ν o desde r) y `problems.anomalia_tras_parabola`, en SI o
+  en unidades canónicas DU/AU-TU, sin mezclarlas.
+- Validación oficial: los apuntes del curso Virginia Tech AOE 4134 dan 6/6 cifras y 5 casos no soportados
+  (`docs/labs/AEROSPACE_VALIDACION_OFICIAL_VT_PARABOLA.md`).
+- Tests de dominio en `tests/test_aero_parabola_barker.py`.
+- Mutaciones: 10 de 11 muertas; la superviviente es equivalente.
+
 ## 2026-12-08 - AerospaceLab: inventario de certificación y orientación de la Tierra IAU 1976/1980 (A-02)
 
 - `tools/aero_cert_inventario.py` y `tools/aero_cert_gate.py`: inventario canónico de A-01, A-02 y A-03, con un estado por

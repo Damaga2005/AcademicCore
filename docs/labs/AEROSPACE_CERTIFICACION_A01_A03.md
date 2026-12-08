@@ -11,11 +11,11 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            18         26          8          5          1         10
+A-01            19         26          8          5          0         10
 A-02             4          2         13          3          0          3
-A-03            10          0         10          2          3          0
+A-03            12          0         10          1          3          0
 
-NO CERTIFICADO: 73 ítems pendientes
+NO CERTIFICADO: 71 ítems pendientes
   - AM-04 [A-01] PUBLICADA: Cambio de plano simple — tests/test_aero_validacion_oficial_braeunig.py
   - AM-05 [A-01] PUBLICADA: Maniobra combinada (cosenos) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-06 [A-01] PUBLICADA: Ángulo entre planos desde (i, Ω) — tests/test_aero_validacion_oficial_braeunig.py
@@ -55,7 +55,6 @@ NO CERTIFICADO: 73 ítems pendientes
   - AS-26 [A-01] PUBLICADA: Kepler hiperbólico en el tiempo — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-27 [A-01] PUBLICADA: Cónica desde (r, v, ν) y χ — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-28 [A-01] PUBLICADA: Sombra con la línea de ápsides al Sol — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
-  - AS-29 [A-01] HUECO: Trayectoria parabólica (Barker) — no implementado
   - TV-01 [A-02] PARCIAL: Posición aparente del Sol — Meeus 25.a por fuente secundaria; α xfail
   - TV-02 [A-02] ORACULO: Estación en el elipsoide e inversa — tests de dominio
   - TV-03 [A-02] ORACULO: Huella (subpunto) — tests de dominio
@@ -85,7 +84,6 @@ NO CERTIFICADO: 73 ítems pendientes
   - UP-19 [A-03] ORACULO: XPD escalado §4.3 — sin caso
   - UP-20 [A-03] HUECO: XPD estadística conjunta §4.2 — no implementado
   - UP-21 [A-03] HUECO: Nwet desde t y H (P.453) — no implementado
-  - UP-22 [A-03] PARCIAL: Centelleo poco profundo §2.4.3 — A2 y θ2 como datos (falta P.834)
   - UP-23 [A-03] ORACULO: Lluvia §2.2.1.3.2 (ecs. 24-26) — identidades y límites
   - UP-24 [A-03] HUECO: Patrón de antena completo — solo ganancia/apertura
   - UP-25 [A-03] PARCIAL: P.1511 §3 ángulos de visión — radio GSO adoptado tras ajustar

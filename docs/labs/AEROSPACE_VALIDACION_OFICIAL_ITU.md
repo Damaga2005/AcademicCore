@@ -90,7 +90,9 @@
 | P.840-9 «P840_9_L» caso 2, L(p) mensual (febrero, mayo, agosto, noviembre); **local** | 32 × 4 | 128 a 1E-7 (**no a 1E-12**: los no nulos difieren entre 2E-10 y 5,4E-8) | 0 a 1E-7 | 0 | 0 | 1E-7 relativo, fijada tras ver la discrepancia (ver texto) |
 | P.453-14 «Nwet» (§2.2, N_wet anual con p = 50 % desde los mapas; solo lat/lon como datos); **local** | 8 | 8 | 0 | 0 | 0 | 1E-12 relativo |
 | P.836-6 «WV» (ρ anual 32, ρ mensual 32 × 4, V anual 32, V mensual 32 × 4; h_s de P.1511 por el motor, no transcrita); **local** | 320 | 320 | 0 | 0 | 0 | 1E-12 relativo |
-| P.618-14 «A_Scint_Shallow» (§2.4.3) — **PARCIAL, no cuenta como resuelto**: A2 y θ2 transcritos | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
+| P.618-14 «A_Scint_Shallow» (§2.4.3) — (entrada antigua `scintillation_shallow_fade`, A2 y θ2 como datos; se conserva como test de unidad, no cuenta) | 54 × 11 | (216 + 378 parciales) | 0 | 0 | 0 | ver test (A1' 1E-10, γ 1E-8) |
+| P.618-14 «A_Scint_Shallow» (§2.4.3) **desde el emplazamiento** (`scintillation_shallow_fade_at_site`): h de P.1511, θ y θ2 por P.834 §4 (ecs. 13-14), Nwet de P.453 y A2 por §2.4.1 a 5°, todos calculados por el motor; solo lat, lon, pL, f, θ0, p, D, η y C0 como datos; **local** | 54 × 5 | 270 | 0 | 0 | 0 | θ, θ1, θ2 1E-11; A2, A(p) 1E-9 relativos |
+| P.618-14 «A_scint_Deep» (§2.4.2) **desde el emplazamiento** (`scintillation_deep_fade_at_site`): θ aparente desde θ0 en espacio libre por P.834 §4 con h de P.1511; **local** | 54 × 2 | 108 | 0 | 0 | 0 | θ 1E-11; A(p) 1E-9 relativos |
 | P.618-14 «XPD», filas con θ = 85,8° | 8 | — | — | 8 (fuera de dominio: §4.1 pide θ ≤ 60°; la hoja las calcula igualmente) | 0 | — |
 | P.2145-0 caso 1: medias anuales y valores excedidos de ρ, P, T, V (79 filas, 47 distintas × 8); hs transcrito y, aparte, hs de P.1511 calculado por el motor; **local** | 47 × 8 | 376 | 0 | 0 | 0 | 1E-12 relativo (medido ≤ 3E-15) |
 | P.2145-0 caso 2: kV y λV de Weibull (47 distintas × 2); **local** | 47 × 2 | 94 | 0 | 0 | 0 | 1E-12 relativo (medido ≤ 7E-16) |
@@ -209,5 +211,11 @@ redondeo documentada (1 < x ≤ 1 + 1E-45 → x = 1) y el test pasó de tolerar 
   relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.
 - XPD: escalado en frecuencia y polarización (§4.3), estadística conjunta (§4.2) y la frontera de los tramos
   de Cf y V(f) en 9, 20, 36 y 40 GHz (el texto impreso no deja ver ≤/<; supuesto documentado en el módulo).
-- Nwet desde t y H (P.453): no implementado. Centelleo a θ < 5° (§2.4.3) sigue parcial (ver arriba).
+- Nwet desde t y H (P.453): no implementado.
+- Centelleo a θ < 5° (§2.4.3): cerrado el 2026-12-08 con `satcom/scintillation_site.py` (`ae-scint-site/1`) y
+  `satcom/refraction.py` (P.834-9 §4, `ae-refraction/1`). La comprobación por segundo camino resuelve la ec. (12)
+  por bisección; las ecs. (13)-(14) difieren ≤ 0,0128° en h ∈ [0, 3] km, de ahí la tolerancia de 0,02°.
+  Supuesto: una altitud TOPO negativa se toma como 0, porque P.834 pide 0 ≤ h; ninguno de los tres emplazamientos
+  de la hoja la tiene. Mutaciones: 10 de 10 con sentido muertas; una undécima, `θ0 + 0`, era trivial.
+  Test: `tests/test_aero_propagacion_centelleo_emplazamiento.py`.
 - El salto de Ls en θ = 5° (ec. 1 frente a ec. 2) es del propio método; el test lo fija (2,2 % en un caso).

@@ -830,6 +830,78 @@ def sombra_linea_apsides(*, mu: str, body_radius: str, r_perigee: str | None = N
     return res
 
 
+# -- Parábola: ecuación de Barker (AS-29) ---------------------------------------------------
+
+_CANON_RE = re.compile(r"^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(\S+)\s*$")
+_CANON_UNITS = {"length": {"DU", "AU"}, "time": {"TU"}, "mu": {"DU^3/TU^2", "AU^3/TU^2"}}
+
+
+def _is_canonical(mu: str) -> bool:
+    m = _CANON_RE.match(mu or "")
+    return bool(m) and m.group(2) in _CANON_UNITS["mu"]
+
+
+def _canon(text: str, kind: str, label: str) -> Decimal:
+    """Dato en unidades canónicas (DU/AU, TU, DU³/TU²): el número tal cual, sin conversión."""
+    m = _CANON_RE.match(text or "")
+    if not m or m.group(2) not in _CANON_UNITS[kind]:
+        raise ControlError(ControlStatus.INVALID,
+                           f"{label}: con mu canónico el dato debe ir en {sorted(_CANON_UNITS[kind])}"
+                           f" (no se mezclan unidades canónicas y SI): {text!r}")
+    v = Decimal(m.group(1))
+    if not v.is_finite():
+        raise ControlError(ControlStatus.INVALID, f"{label}: valor no finito")
+    return v
+
+
+def _parabola_inputs(mu, r_perigee, altitude_perigee, body_radius):
+    if _is_canonical(mu):
+        if altitude_perigee is not None or body_radius is not None:
+            raise ControlError(ControlStatus.INVALID,
+                               "parábola en unidades canónicas: da r_perigee (no altitud)")
+        if r_perigee is None:
+            raise ControlError(ControlStatus.INVALID, "parábola: falta r_perigee")
+        return (_canon(mu, "mu", "mu"), _canon(r_perigee, "length", "r_p"),
+                lambda t, kind, label: _canon(t, kind, label), "canónicas (DU, TU)")
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    rp = _apsis_radius(mu_v, r_perigee, altitude_perigee, body_radius, "perigeo")
+    return (mu_v, rp, lambda t, kind, label: S.parse(t, kind, label=label), "SI")
+
+
+def tiempo_parabolico(*, mu: str, true_anomaly: str | None = None, radius: str | None = None,
+                      r_perigee: str | None = None, altitude_perigee: str | None = None,
+                      body_radius: str | None = None) -> OS.ParabolicMotion:
+    """Tiempo desde el perigeo hasta ν (o hasta el radio r, rama de salida) en una parábola.
+
+    ``mu`` en ``DU^3/TU^2`` (o ``AU^3/TU^2``) activa las unidades canónicas:
+    entonces las longitudes van en DU/AU y el resultado en TU.
+    """
+    mu_v, rp, parse, units = _parabola_inputs(mu, r_perigee, altitude_perigee, body_radius)
+    if (true_anomaly is None) == (radius is None):
+        raise ControlError(ControlStatus.INVALID, "parábola: da ν o el radio r (uno de los dos)")
+    if true_anomaly is not None:
+        nu = S.parse(true_anomaly, "angle", label="ν")
+    else:
+        r = parse(radius, "length", "r")
+        if r < rp:
+            raise ControlError(ControlStatus.INVALID, "parábola: r debe ser ≥ r_p")
+        ctx = make_context()
+        nu = OS.acos(ctx.subtract(ctx.divide(ctx.multiply(Decimal(2), rp), r), Decimal(1)))
+    res = OS.parabolic_time(rp, nu, mu_v, units)
+    require_verified(res.checks, "tiempo en la parábola")
+    return res
+
+
+def anomalia_tras_parabola(*, mu: str, elapsed: str, r_perigee: str | None = None,
+                           altitude_perigee: str | None = None,
+                           body_radius: str | None = None) -> OS.ParabolicMotion:
+    """ν, r, v y γ tras t − τ desde el perigeo de una parábola (Barker inversa)."""
+    mu_v, rp, parse, units = _parabola_inputs(mu, r_perigee, altitude_perigee, body_radius)
+    res = OS.parabolic_anomaly_after(rp, parse(elapsed, "time", "t − τ"), mu_v, units)
+    require_verified(res.checks, "anomalía en la parábola")
+    return res
+
+
 # -- AE propulsión: tobera, cámara, sólidos, aerodinámica (corte «huecos») ------------------
 
 def _adapted_pressure(exit_pressure, adapted_altitude):
