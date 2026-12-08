@@ -293,6 +293,9 @@ def orbita_circular(*, mu: str, r: str | None = None, altitude: str | None = Non
         res = circular_orbit(make_context().add(base, S.parse(raise_by, "length", label="subida")), mu_v)
     elif period is not None and r is None and altitude is None:
         res = circular_orbit_from_period(S.parse_positive(period, "time", label="periodo"), mu_v)
+        if body_radius is not None:
+            res = dataclasses.replace(res, body_radius_m=S.parse_positive(body_radius, "length",
+                                                                          label="radio del cuerpo"))
     else:
         res = circular_orbit(_orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
                                            body_radius=body_radius, who="órbita", au=au), mu_v)
@@ -359,6 +362,15 @@ def hohmann_con_cambio_de_plano(*, mu: str, inclination_1: str, inclination_2: s
     res = hohmann_with_plane_change(r1, r2, mu_v, d)
     if not res.verified:
         require_verified(res.hohmann.checks + res.checks, "Hohmann con cambio de plano")
+    return res
+
+
+def maniobra_combinada(*, speed_1: str, speed_2: str, angle: str):
+    """Δv de una sola maniobra que pasa de la velocidad v1 a v2 girando el plano un ángulo θ (ley de cosenos)."""
+    from academic_core.domain.circuits.orbital.maneuvers import combined_burn
+    res = combined_burn(S.parse_positive(speed_1, "speed", label="v1"), S.parse_positive(speed_2, "speed", label="v2"),
+                        S.parse(angle, "angle", label="ángulo"))
+    require_verified(res.checks, "maniobra combinada")
     return res
 
 
@@ -1408,26 +1420,81 @@ def tobera_garganta(*, chamber_pressure: str, chamber_temperature: str, k: str, 
     return res
 
 
-def ascenso_vertical(*, initial_mass: str, propellant_mass: str, g: str = "9.80665 m/s^2",
-                     exhaust_velocity: str | None = None, mass_flow: str | None = None,
-                     nozzle: dict | None = None) -> RK.VerticalAscent:
+def ascenso_vertical(*, initial_mass: str | None = None, propellant_mass: str | None = None,
+                     g: str = "9.80665 m/s^2", exhaust_velocity: str | None = None, mass_flow: str | None = None,
+                     nozzle: dict | None = None, isp: str | None = None, g0: str = "9.80665 m/s^2",
+                     dry_mass: str | None = None, ideal_delta_v: str | None = None, thrust: str | None = None,
+                     thrust_to_weight: str | None = None, burn_time: str | None = None,
+                     burnout_speed: str | None = None) -> RK.VerticalAscent:
     """Cohete sonda vertical sin arrastre con g constante: apagado y apogeo.
 
-    Motor: ``exhaust_velocity`` y ``mass_flow`` dados, o ``nozzle`` (argumentos de ``tobera_garganta``), del que
-    se toman ṁ y c = ue (velocidad de salida sin término de presión: tobera adaptada, hipótesis declarada)."""
+    Motor: ``exhaust_velocity`` o ``isp`` (c = Isp·``g0``), o ``nozzle`` (argumentos de ``tobera_garganta``), del
+    que se toman ṁ y c = ue (velocidad de salida sin término de presión: tobera adaptada, hipótesis declarada).
+
+    Masas: ``initial_mass`` con ``propellant_mass`` o con ``ideal_delta_v`` (mf = m0·e^(−Δv/c)), o ``dry_mass``
+    (masa al apagado) con ``propellant_mass``. Caudal (uno): ``mass_flow``, ``thrust`` (ṁ = F/c),
+    ``thrust_to_weight`` (F = n·m0·g con la g local) o ``burn_time`` (ṁ = mp/tb).
+
+    Dimensionado: ``dry_mass`` + ``burnout_speed`` (con pérdida por gravedad g·tb) + ``burn_time`` dan m0 y mp."""
+    ctx = make_context()
+    gv = S.parse_positive(g, "acceleration", label="g")
+    flows = {k: v for k, v in (("mass_flow", mass_flow), ("thrust", thrust), ("thrust_to_weight", thrust_to_weight),
+                               ("burn_time", burn_time)) if v is not None}
     if nozzle is not None:
-        if exhaust_velocity is not None or mass_flow is not None:
-            raise ControlError(ControlStatus.INVALID, "da la tobera o la velocidad de salida y el caudal, no ambos")
+        if exhaust_velocity is not None or isp is not None or flows:
+            raise ControlError(ControlStatus.INVALID,
+                               "da la tobera o la velocidad de salida (o Isp) y el caudal, no ambos")
         nz = tobera_garganta(**nozzle)
         c, q = nz.exit_velocity_m_s, nz.mass_flow_kg_s
     else:
-        if exhaust_velocity is None or mass_flow is None:
-            raise ControlError(ControlStatus.INVALID, "faltan la velocidad de salida y el caudal (o la tobera)")
-        c = S.parse_positive(exhaust_velocity, "speed", label="velocidad de salida")
-        q = S.parse_positive(mass_flow, "mass_flow", label="caudal másico")
-    res = RK.vertical_ascent(S.parse_positive(initial_mass, "mass", label="masa inicial"),
-                             S.parse_positive(propellant_mass, "mass", label="masa de propulsante"), c, q,
-                             S.parse_positive(g, "acceleration", label="g"))
+        if (exhaust_velocity is None) == (isp is None):
+            raise ControlError(ControlStatus.INVALID, "da la velocidad de salida o el impulso específico (uno)")
+        if exhaust_velocity is not None:
+            c = S.parse_positive(exhaust_velocity, "speed", label="velocidad de salida")
+        else:
+            c = ctx.multiply(S.parse_positive(isp, "time", label="Isp"),
+                             S.parse_positive(g0, "acceleration", label="g0"))
+        q = None
+    if burnout_speed is not None:
+        if (nozzle is not None or set(flows) != {"burn_time"} or dry_mass is None or initial_mass is not None
+                or propellant_mass is not None or ideal_delta_v is not None):
+            raise ControlError(ControlStatus.INVALID,
+                               "con la velocidad de apagado da la masa en seco y el tiempo de combustión (solo)")
+        res = RK.vertical_ascent_for_burnout_speed(
+            S.parse_positive(dry_mass, "mass", label="masa en seco"),
+            S.parse_positive(burnout_speed, "speed", label="velocidad de apagado"),
+            S.parse_positive(burn_time, "time", label="tiempo de combustión"), c, gv)
+        require_verified(res.checks, "ascenso vertical")
+        return res
+    if dry_mass is not None:
+        if initial_mass is not None or propellant_mass is None or ideal_delta_v is not None:
+            raise ControlError(ControlStatus.INVALID, "con la masa en seco da la masa de propulsante")
+        mp = S.parse_positive(propellant_mass, "mass", label="masa de propulsante")
+        m0 = ctx.add(S.parse_positive(dry_mass, "mass", label="masa en seco"), mp)
+    else:
+        if initial_mass is None or (propellant_mass is None) == (ideal_delta_v is None):
+            raise ControlError(ControlStatus.INVALID,
+                               "da la masa inicial y la de propulsante o el Δv ideal (uno), o la masa en seco")
+        m0 = S.parse_positive(initial_mass, "mass", label="masa inicial")
+        if propellant_mass is not None:
+            mp = S.parse_positive(propellant_mass, "mass", label="masa de propulsante")
+        else:
+            dv = S.parse_positive(ideal_delta_v, "speed", label="Δv ideal")
+            mp = ctx.subtract(m0, ctx.multiply(m0, ctx.exp(ctx.minus(ctx.divide(dv, c)))))
+    if q is None:
+        if len(flows) != 1:
+            raise ControlError(ControlStatus.INVALID,
+                               "da un caudal: mass_flow, thrust, thrust_to_weight o burn_time (uno), o la tobera")
+        (kind, text), = flows.items()
+        if kind == "mass_flow":
+            q = S.parse_positive(text, "mass_flow", label="caudal másico")
+        elif kind == "thrust":
+            q = ctx.divide(S.parse_positive(text, "force", label="empuje"), c)
+        elif kind == "thrust_to_weight":
+            q = ctx.divide(ctx.multiply(ctx.multiply(_number(text, "empuje/peso"), m0), gv), c)
+        else:
+            q = ctx.divide(mp, S.parse_positive(text, "time", label="tiempo de combustión"))
+    res = RK.vertical_ascent(m0, mp, c, q, gv)
     require_verified(res.checks, "ascenso vertical")
     return res
 
@@ -1860,6 +1927,84 @@ def _site(latitude, longitude, height, equatorial_radius, flattening):
                             _number(flattening, "achatamiento"))
 
 
+def _scaled(a: Decimal, tol: Decimal) -> Decimal:
+    return make_context().multiply(a, tol)
+
+
+def _flat(flattening: str | None, inverse_flattening: str | None) -> Decimal:
+    """Achatamiento f, dado directamente o por 1/f (como lo da el enunciado)."""
+    if (flattening is None) == (inverse_flattening is None):
+        raise ControlError(ControlStatus.INVALID, "da el achatamiento o su inverso 1/f (uno)")
+    if flattening is not None:
+        return _number(flattening, "achatamiento")
+    inv = _number(inverse_flattening, "1/f")
+    if inv <= 1:
+        raise ControlError(ControlStatus.INVALID, "1/f debe ser > 1")
+    return make_context().divide(Decimal(1), inv)
+
+
+def geocentricas(*, latitude: str, longitude: str, height: str, equatorial_radius: str,
+                 flattening: str | None = None, inverse_flattening: str | None = None) -> GR.Site:
+    """Geográficas (φ, λ, h) → geocéntricas X, Y, Z (EPSG 9602, directa); X, Y, Z en ``ecef``.
+    Comprobación: la inversa geodésica devuelve φ, λ y h."""
+    a = S.parse_positive(equatorial_radius, "length", label="radio ecuatorial")
+    f = _flat(flattening, inverse_flattening)
+    site = GR.site_position(_latitude_rad(latitude), S.parse(longitude, "angle", label="longitud"),
+                            S.parse(height, "length", label="altura"), a, f)
+    back = GR.geodetic_from_ecef(site.ecef, a, f)
+    tol = Decimal("1E-30")
+    checks = back.checks + (
+        compare_abs("φ de vuelta", back.latitude_rad, site.latitude_rad, tol),
+        compare_abs("h de vuelta", back.height_m, site.height_m, _scaled(a, tol)),
+    )
+    site = dataclasses.replace(site, checks=checks)
+    require_verified(site.checks, "geocéntricas")
+    return site
+
+
+def geodesicas(*, x: str, y: str, z: str, equatorial_radius: str, flattening: str | None = None,
+               inverse_flattening: str | None = None) -> GR.Geodetic:
+    """Geocéntricas X, Y, Z → geográficas (φ, λ, h) (EPSG 9602, inversa; iteración de punto fijo)."""
+    res = GR.geodetic_from_ecef(tuple(S.parse(t, "length", label=k) for t, k in ((x, "X"), (y, "Y"), (z, "Z"))),
+                                S.parse_positive(equatorial_radius, "length", label="radio ecuatorial"),
+                                _flat(flattening, inverse_flattening))
+    require_verified(res.checks, "geodésicas")
+    return res
+
+
+def _ecef_of(pt: dict, a: Decimal, f: Decimal, who: str) -> tuple:
+    if set(pt) == {"x", "y", "z"}:
+        return tuple(S.parse(pt[k], "length", label=f"{who}: {k.upper()}") for k in ("x", "y", "z"))
+    if set(pt) == {"latitude", "longitude", "height"}:
+        return GR.site_position(_latitude_rad(pt["latitude"]), S.parse(pt["longitude"], "angle", label="longitud"),
+                                S.parse(pt["height"], "length", label="altura"), a, f).ecef
+    raise ControlError(ControlStatus.INVALID, f"{who}: da x, y, z o latitude, longitude, height")
+
+
+def topocentricas(*, origin: dict, point: dict, equatorial_radius: str, flattening: str | None = None,
+                  inverse_flattening: str | None = None) -> GR.Topocentric:
+    """Coordenadas topocéntricas U, V, W de un punto respecto de un origen (EPSG 9836/9837); origen y punto por
+    geocéntricas (x, y, z) o geográficas (latitude, longitude, height)."""
+    a = S.parse_positive(equatorial_radius, "length", label="radio ecuatorial")
+    f = _flat(flattening, inverse_flattening)
+    res = GR.topocentric(_ecef_of(point, a, f, "punto"), _ecef_of(origin, a, f, "origen"), a, f)
+    require_verified(res.checks + res.origin.checks, "topocéntricas")
+    return res
+
+
+def desde_topocentricas(*, east: str, north: str, up: str, origin: dict, equatorial_radius: str,
+                        flattening: str | None = None, inverse_flattening: str | None = None):
+    """Inversa (EPSG 9836/9837): U, V, W y el origen → X, Y, Z (``point_ecef``) y (φ, λ, h) (``point``)."""
+    a = S.parse_positive(equatorial_radius, "length", label="radio ecuatorial")
+    f = _flat(flattening, inverse_flattening)
+    res = GR.from_topocentric(tuple(S.parse(t, "length", label=k) for t, k in ((east, "U"), (north, "V"), (up, "W"))),
+                              _ecef_of(origin, a, f, "origen"), a, f)
+    require_verified(res.checks + res.origin.checks, "desde topocéntricas")
+    point = GR.geodetic_from_ecef(res.point_ecef, a, f)
+    require_verified(point.checks, "desde topocéntricas")
+    return res, point
+
+
 def angulos_observacion(*, r: list, latitude: str, height: str, equatorial_radius: str,
                         jd_ut: str | None = None, longitude: str = "0 deg", flattening: str = "0",
                         v: list | None = None, rotation_rate: str = "0 rad/s",
@@ -1923,11 +2068,24 @@ def traza_en_tierra(*, r: list, jd_ut: str, equatorial_radius: str, flattening: 
     return res
 
 
-def cobertura(*, altitude: str, min_elevation: str, body_radius: str) -> GR.Coverage:
+def cobertura(*, altitude: str, min_elevation: str, body_radius: str, mu: str | None = None) -> GR.Coverage:
+    """Cobertura de una órbita circular; con ``mu`` también la duración del paso más largo (Tierra sin rotar)."""
     res = GR.coverage(S.parse_positive(altitude, "length", label="altitud"),
                       S.parse(min_elevation, "angle", label="elevación mínima"),
-                      S.parse_positive(body_radius, "length", label="radio"))
+                      S.parse_positive(body_radius, "length", label="radio"),
+                      None if mu is None else S.parse_positive(mu, "mu", label="mu"))
     require_verified(res.checks, "cobertura")
+    return res
+
+
+def distancia_minima_estacion(*, altitude: str, inclination: str, latitude: str,
+                              body_radius: str) -> GR.MinimumRange:
+    """Distancia mínima de una estación (latitud dada) a un satélite en órbita circular inclinada."""
+    res = GR.minimum_range(S.parse_positive(altitude, "length", label="altitud"),
+                           S.parse(inclination, "angle", label="inclinación"),
+                           S.parse(latitude, "angle", label="latitud"),
+                           S.parse_positive(body_radius, "length", label="radio"))
+    require_verified(res.checks, "distancia mínima")
     return res
 
 

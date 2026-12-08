@@ -16,6 +16,7 @@ son las del contexto Decimal, correctamente redondeadas.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -376,6 +377,57 @@ class VerticalAscent:
     def apex_height_km(self) -> Decimal:
         return make_context().divide(self.apex_height_m, Decimal(1000))
 
+    @property
+    def final_mass_kg(self) -> Decimal:
+        return make_context().subtract(self.initial_mass_kg, self.propellant_mass_kg)
+
+    @property
+    def thrust_n(self) -> Decimal:
+        """Empuje F = ṁ·c (constante)."""
+        return make_context().multiply(self.mass_flow_kg_s, self.exhaust_velocity_m_s)
+
+    @property
+    def thrust_kn(self) -> Decimal:
+        return make_context().divide(self.thrust_n, Decimal(1000))
+
+    @property
+    def ideal_delta_v_m_s(self) -> Decimal:
+        """Δv de Tsiolkovski c·ln(m0/mf), sin pérdidas."""
+        ctx = make_context()
+        return ctx.multiply(self.exhaust_velocity_m_s, ctx.ln(ctx.divide(self.initial_mass_kg, self.final_mass_kg)))
+
+    @property
+    def gravity_loss_m_s(self) -> Decimal:
+        """Pérdida por gravedad del ascenso vertical: g·tb."""
+        return make_context().multiply(self.g_m_s2, self.burn_time_s)
+
+    @property
+    def liftoff_acceleration_m_s2(self) -> Decimal:
+        """Aceleración neta al despegue F/m0 − g."""
+        ctx = make_context()
+        return ctx.subtract(ctx.divide(self.thrust_n, self.initial_mass_kg), self.g_m_s2)
+
+    @property
+    def burnout_acceleration_m_s2(self) -> Decimal:
+        """Aceleración neta justo antes del apagado F/mf − g."""
+        ctx = make_context()
+        return ctx.subtract(ctx.divide(self.thrust_n, self.final_mass_kg), self.g_m_s2)
+
+    @property
+    def coast_time_s(self) -> Decimal:
+        """Tiempo del apagado a la culminación: v_bo/g."""
+        return make_context().divide(self.burnout_speed_m_s, self.g_m_s2)
+
+    @property
+    def coast_height_km(self) -> Decimal:
+        return make_context().divide(self.coast_height_m, Decimal(1000))
+
+    @property
+    def impact_speed_m_s(self) -> Decimal:
+        """Velocidad de impacto al caer desde el apogeo al suelo (g constante, sin arrastre): √(2·g·h_max)."""
+        ctx = make_context()
+        return ctx.sqrt(ctx.multiply(ctx.multiply(Decimal(2), self.g_m_s2), self.apex_height_m))
+
 
 def vertical_ascent(initial_mass_kg: Decimal, propellant_mass_kg: Decimal, exhaust_velocity_m_s: Decimal,
                     mass_flow_kg_s: Decimal, g_m_s2: Decimal) -> VerticalAscent:
@@ -406,6 +458,24 @@ def vertical_ascent(initial_mass_kg: Decimal, propellant_mass_kg: Decimal, exhau
                                                                      ctx.subtract(mf, m0))), half_gt2)
     checks = (compare("h = ∫v dt (forma con mf)", h_alt, h),)
     return VerticalAscent(m0, mp, c, q, g, tb, v, h, coast, ctx.add(h, coast), checks)
+
+
+def vertical_ascent_for_burnout_speed(final_mass_kg: Decimal, burnout_speed_m_s: Decimal, burn_time_s: Decimal,
+                                      exhaust_velocity_m_s: Decimal, g_m_s2: Decimal) -> VerticalAscent:
+    """Dimensiona el ascenso vertical para una velocidad de apagado con pérdidas por gravedad:
+    v = c·ln(m0/mf) − g·tb ⇒ m0 = mf·exp((v + g·tb)/c), ṁ = (m0 − mf)/tb."""
+    mf = _pos(final_mass_kg, "masa final")
+    v = _pos(burnout_speed_m_s, "velocidad de apagado")
+    tb = _pos(burn_time_s, "tiempo de combustión")
+    c = _pos(exhaust_velocity_m_s, "velocidad de salida")
+    g = _pos(g_m_s2, "g")
+    ctx = make_context()
+    m0 = ctx.multiply(mf, ctx.exp(ctx.divide(ctx.add(v, ctx.multiply(g, tb)), c)))
+    mp = ctx.subtract(m0, mf)
+    res = vertical_ascent(m0, mp, c, ctx.divide(mp, tb), g)
+    checks = res.checks + (compare("v de apagado recalculada", res.burnout_speed_m_s, v),
+                           compare("tb recalculado", res.burn_time_s, tb))
+    return dataclasses.replace(res, checks=checks)
 
 
 @dataclass(frozen=True)
@@ -1253,7 +1323,8 @@ class StandardAtmosphere:
     hypotheses: tuple = ("Atmósfera Estándar de EE. UU. 1976, capas 0–86 km",
                          "altitud geométrica convertida a geopotencial con r0 = 6 356 766 m",
                          "constantes de la norma: g0 = 9,80665 m/s², M0 = 28,9644 kg/kmol, "
-                         "R* = 8 314,32 J/(kmol·K)")
+                         "R* = 8 314,32 J/(kmol·K)",
+                         "temperatura: la columna T de la tabla I (= TM; entre 80 y 86 km sin la corrección M/M0)")
 
     @property
     def verified(self) -> bool:
@@ -1262,6 +1333,11 @@ class StandardAtmosphere:
     @property
     def pressure_mpa(self) -> Decimal:
         return make_context().divide(self.pressure_pa, Decimal(10) ** 6)
+
+    @property
+    def pressure_mb(self) -> Decimal:
+        """Presión en milibares (hPa), la unidad de la tabla I de la norma."""
+        return make_context().divide(self.pressure_pa, Decimal(100))
 
 
 def standard_atmosphere(altitude_m: Decimal) -> StandardAtmosphere:

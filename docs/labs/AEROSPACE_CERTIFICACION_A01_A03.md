@@ -11,13 +11,12 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            60         12          9          4          0         10
-A-02             5          2         12          3          0          3
+A-01            63         11          8          4          0         10
+A-02             9          2         10          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 57 ítems pendientes
+NO CERTIFICADO: 53 ítems pendientes
   - AT-10e [A-01] ORACULO: Transferencia tangente en el perihelio con elipse dada por a (llegada no tangente) — tests de dominio (Simpson y vectores en float); sin caso oficial
-  - AM-07 [A-01] PUBLICADA: Hohmann con cambio de plano combinado (AE2104 S10 Q7e: ΔV1 coincide; ΔV2 no, por la R impresa) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-12b [A-01] PUBLICADA: Entradas directas empuje / impulso_especifico con ṁ, Ve, pe y Ae dados — tests/test_aero_validacion_oficial_braeunig.py
   - AM-16 [A-01] ORACULO: Reparto óptimo del cambio de plano — tests de dominio
   - AM-17 [A-01] ORACULO: Presupuesto de Δv de lanzamiento — tests de dominio
@@ -34,7 +33,6 @@ NO CERTIFICADO: 57 ítems pendientes
   - AS-14b [A-01] PARCIAL: Garganta desde el caudal (Pt, Tt, At) y tobera adaptada a una altitud — tests/test_aero_validacion_oficial_braeunig.py
   - AS-15 [A-01] PARCIAL: Cámara de combustión — tests/test_aero_validacion_oficial_braeunig.py
   - AS-16b [A-01] PARCIAL: Ley de Saint-Robert r = a·Pc^n (canal cilíndrico) y densidad ideal de mezcla — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-17 [A-01] ORACULO: Atmósfera 1976 hasta 86 km — tests de dominio
   - AS-18 [A-01] PUBLICADA: Barrowman — tests/test_aero_validacion_oficial_braeunig.py
   - AS-23 [A-01] ORACULO: Diseño Molniya (a, e, ápsides desde T y perigeo) — tests de dominio; la fuente VT cap. 14 da e, i, T sin solución
   - AS-25 [A-01] ORACULO: Pérdidas de lanzamiento calculadas (giro gravitatorio) — tests de dominio
@@ -42,12 +40,10 @@ NO CERTIFICADO: 57 ítems pendientes
   - AS-27 [A-01] PUBLICADA: Cónica desde (r, v, ν) y χ — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-28 [A-01] PUBLICADA: Sombra con la línea de ápsides al Sol — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - TV-01 [A-02] PARCIAL: Posición aparente del Sol — Meeus 25.a por fuente secundaria; α xfail
-  - TV-02 [A-02] ORACULO: Estación en el elipsoide e inversa — tests de dominio
   - TV-03 [A-02] ORACULO: Huella (subpunto) — tests de dominio
   - TV-04 [A-02] ORACULO: Ángulos de observación y ρ̇ (órbita general) — tests de dominio
   - TV-05 [A-02] ORACULO: Doppler (órbita general) — tests de dominio
   - TV-06 [A-02] ORACULO: Ventanas de visibilidad — tests de dominio
-  - TV-07 [A-02] ORACULO: Cobertura — tests de dominio
   - TV-11 [A-02] ORACULO: Sombra cónica — tests de dominio
   - TV-12 [A-02] PUBLICADA: Nutación IAU 1980 y oblicuidad — Meeus 22.a por fuente secundaria
   - TV-13 [A-02] ORACULO: Precesión IAU 1976 — tests de dominio

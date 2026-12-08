@@ -130,6 +130,7 @@ class CircularOrbit:
     v_escape_m_s: Decimal
     checks: tuple
     hypotheses: tuple = ("dos cuerpos", "órbita circular")
+    body_radius_m: Decimal | None = None  # radio del cuerpo, si se dio, para la altitud
 
     @property
     def verified(self) -> bool:
@@ -138,6 +139,14 @@ class CircularOrbit:
     @property
     def r_km(self) -> Decimal:
         return make_context().divide(self.r_m, Decimal(1000))
+
+    @property
+    def altitude_km(self) -> Decimal | None:
+        """Altitud r − R en km; None si no se dio el radio del cuerpo."""
+        if self.body_radius_m is None:
+            return None
+        ctx = make_context()
+        return ctx.divide(ctx.subtract(self.r_m, self.body_radius_m), Decimal(1000))
 
     @property
     def v_km_s(self) -> Decimal:
@@ -270,6 +279,10 @@ class CombinedBurn:
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
+
+    @property
+    def dv_km_s(self) -> Decimal:
+        return make_context().divide(self.dv_m_s, Decimal(1000))
 
 
 def combined_burn(v1_m_s: Decimal, v2_m_s: Decimal, angle_rad: Decimal) -> CombinedBurn:
@@ -635,6 +648,12 @@ class ApsisManeuver:
     @property
     def dv_km_s(self) -> Decimal:
         return make_context().divide(self.dv_m_s, Decimal(1000))
+
+    @property
+    def speed_change_km_s(self) -> Decimal:
+        """Cambio de módulo de la velocidad v2 − v1 (con signo: negativo si frena)."""
+        ctx = make_context()
+        return ctx.divide(ctx.subtract(self.v2_m_s, self.v1_m_s), Decimal(1000))
 
 
 def apsis_maneuver(rp1_m: Decimal, ra1_m: Decimal, rp2_m: Decimal, ra2_m: Decimal, mu_m3_s2: Decimal,

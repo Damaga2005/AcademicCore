@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-08 — AerospaceLab: exámenes TU Delft AE1102 ene-2011 y ene-2012 (parte espacial)
+
+- Motor:
+  - `ascenso_vertical` acepta Isp + g0, T/W con la g local, empuje o tiempo de combustión como caudal, Δv ideal y masa
+    en seco, y dimensiona por velocidad de apagado con la pérdida por gravedad;
+  - vistas nuevas: empuje, pérdida g·tb, aceleraciones, culminación e impacto;
+  - `cobertura(mu=…)` con el paso más largo, `distancia_minima_estacion`, `maniobra_combinada`;
+  - Δv con signo en `maniobra_en_apside`, altitud por periodo en `orbita_circular`;
+  - «23 h 56 min» sin segundos.
+- Validación oficial (`tests/test_aero_validacion_oficial_tudelft_ae1102_examenes.py`): 33 casos, 29 coinciden.
+  - 4 xfail estrictos en ene-2012 D3 y D6-D8: la hoja anota que D3 estaba mal, y D6 omite −g·tb²/2.
+  - 1 no soportado: C9, enlace sin datos.
+- Tests de dominio en `tests/test_aero_ascenso_cobertura_ext.py`: RK4, fuerza bruta 3D, vectores, rechazos y mutación.
+- Inventario: AM-07 y TV-07 pasan a OFICIAL; AM-13f y TV-25 son nuevos y OFICIAL.
+- Atmósfera 1976 de 0 a 86 km frente a la tabla I impresa de la norma (`tests/test_aero_validacion_oficial_us76_baja.py`):
+  - 30 altitudes × (T, P, ρ): 88/90 coinciden;
+  - ρ a 84 y 85.5 km, xfail (1.3 y 1.2 unidades);
+  - vista `pressure_mb`;
+  - AS-17 pasa a OFICIAL.
+- EPSG/OGP Nota Guía 7-2 (`tests/test_aero_validacion_oficial_epsg_gn7_2.py`): 21/23 coinciden, 2 xfail.
+  - Motor nuevo: `geocentricas`/`geodesicas` con 1/f, `topocentricas` y `desde_topocentricas`.
+  - TV-02 pasa a OFICIAL; TV-26 es nuevo y OFICIAL.
+- La puerta sigue en NO CERTIFICADO.
+
 ## 2026-12-08 - AerospaceLab: cohetes por etapas validados con la Universidad de Maryland (ENAE 483)
 
 - **AM-14 (PUBLICADA → OFICIAL):** Atlas V 501, con m0, δ, ε, Δv por etapa y sensibilidades de la carga: 13/13.

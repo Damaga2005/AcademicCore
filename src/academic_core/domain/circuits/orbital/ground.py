@@ -173,6 +173,11 @@ class Site:
     equatorial_radius_m: Decimal
     flattening: Decimal
     ecef: tuple
+    checks: tuple = ()
+
+    @property
+    def verified(self) -> bool:
+        return bool(self.checks) and _verified(self.checks)
 
     @property
     def latitude_deg(self) -> Decimal:
@@ -310,6 +315,64 @@ class LookAngles:
     @property
     def elevation_deg(self) -> Decimal:
         return _deg(self.elevation_rad)
+
+
+@dataclass(frozen=True)
+class Topocentric:
+    """Coordenadas topocéntricas U (este), V (norte), W (arriba, normal al elipsoide en el origen)."""
+    east_m: Decimal
+    north_m: Decimal
+    up_m: Decimal
+    origin: Geodetic
+    point_ecef: tuple
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks) and self.origin.verified
+
+
+def _enu_rotation(lat: Decimal, lon: Decimal) -> tuple:
+    ctx = make_context()
+    sp, cp, sl, cl = decimal_sin(lat), decimal_cos(lat), decimal_sin(lon), decimal_cos(lon)
+    return ((ctx.minus(sl), cl, Decimal(0)),
+            (ctx.minus(ctx.multiply(sp, cl)), ctx.minus(ctx.multiply(sp, sl)), cp),
+            (ctx.multiply(cp, cl), ctx.multiply(cp, sl), sp))
+
+
+def topocentric(point_ecef: tuple, origin_ecef: tuple, equatorial_radius_m: Decimal,
+                flattening: Decimal = Decimal(0)) -> Topocentric:
+    """[U V W] = R(φO, λO)·(X − XO); φO, λO del origen por la inversa geodésica (EPSG 9836)."""
+    ctx = make_context()
+    pt, org = _vec(point_ecef, "punto ECEF"), _vec(origin_ecef, "origen ECEF")
+    geo = geodetic_from_ecef(org, equatorial_radius_m, flattening)
+    rot = _enu_rotation(geo.latitude_rad, geo.longitude_rad)
+    d = sub(pt, org)
+    u, v, w = (dot(row, d) for row in rot)
+    # Segundos caminos: la rotación conserva la norma, y Rᵀ·[U V W] devuelve el vector diferencia.
+    back = tuple(ctx.add(ctx.add(ctx.multiply(rot[0][k], u), ctx.multiply(rot[1][k], v)), ctx.multiply(rot[2][k], w))
+                 for k in range(3))
+    scale = max(norm(d), Decimal(1))
+    checks = (compare_abs("|UVW| = |X − XO|", norm((u, v, w)), norm(d), ctx.multiply(scale, Decimal("1E-40"))),
+              compare_abs("Rᵀ·UVW = X − XO", norm(sub(back, d)), Decimal(0), ctx.multiply(scale, Decimal("1E-40"))))
+    return Topocentric(u, v, w, geo, pt, checks)
+
+
+def from_topocentric(enu_m: tuple, origin_ecef: tuple, equatorial_radius_m: Decimal,
+                     flattening: Decimal = Decimal(0)) -> Topocentric:
+    """Inversa: X = XO + Rᵀ·[U V W]; la posición geodésica del punto sale de ``geodetic_from_ecef``."""
+    ctx = make_context()
+    u, v, w = _vec(enu_m, "U V W")
+    org = _vec(origin_ecef, "origen ECEF")
+    geo = geodetic_from_ecef(org, equatorial_radius_m, flattening)
+    rot = _enu_rotation(geo.latitude_rad, geo.longitude_rad)
+    pt = tuple(ctx.add(org[k], ctx.add(ctx.add(ctx.multiply(rot[0][k], u), ctx.multiply(rot[1][k], v)),
+                                       ctx.multiply(rot[2][k], w))) for k in range(3))
+    fwd = topocentric(pt, org, equatorial_radius_m, flattening)
+    scale = max(norm((u, v, w)), Decimal(1))
+    checks = (compare_abs("ida y vuelta UVW → X → UVW", norm(sub((fwd.east_m, fwd.north_m, fwd.up_m), (u, v, w))),
+                          Decimal(0), ctx.multiply(scale, Decimal("1E-40"))),)
+    return Topocentric(u, v, w, geo, pt, checks + fwd.checks)
 
 
 def look_angles(r_eci: tuple, jd_ut: Decimal | None, site: Site, v_eci: tuple | None = None,
@@ -617,6 +680,7 @@ class Coverage:
     max_range_m: Decimal
     area_fraction: Decimal
     checks: tuple
+    period_s: Decimal | None = None  # periodo de la órbita circular (si se dio mu)
 
     @property
     def verified(self) -> bool:
@@ -630,9 +694,27 @@ class Coverage:
     def central_angle_deg(self) -> Decimal:
         return _deg(self.central_angle_rad)
 
+    @property
+    def max_pass_fraction(self) -> Decimal:
+        """Fracción del periodo del paso más largo (cénit, Tierra sin rotar): 2λ/2π."""
+        return make_context().divide(self.central_angle_rad, decimal_pi())
 
-def coverage(altitude_m: Decimal, min_elevation_rad: Decimal, body_radius_m: Decimal) -> Coverage:
-    """Cuerpo esférico: sin η = R·cos ε/(R + h); λ = 90° − ε − η; D = R·sin λ/sin η."""
+    @property
+    def max_pass_percent(self) -> Decimal:
+        return make_context().multiply(self.max_pass_fraction, Decimal(100))
+
+    @property
+    def max_pass_time_s(self) -> Decimal | None:
+        """Duración del paso más largo (cénit, Tierra sin rotar); None sin periodo."""
+        if self.period_s is None:
+            return None
+        return make_context().multiply(self.max_pass_fraction, self.period_s)
+
+
+def coverage(altitude_m: Decimal, min_elevation_rad: Decimal, body_radius_m: Decimal,
+             mu_m3_s2: Decimal | None = None) -> Coverage:
+    """Cuerpo esférico: sin η = R·cos ε/(R + h); λ = 90° − ε − η; D = R·sin λ/sin η.
+    Con ``mu`` se añade el periodo circular 2π·√(r³/μ) para la duración del paso más largo."""
     ctx = make_context()
     h, eps, rb = _pos(altitude_m, "altitud"), _dec(min_elevation_rad, "elevación mínima"), _pos(body_radius_m, "radio")
     half_pi = ctx.divide(decimal_pi(), Decimal(2))
@@ -646,7 +728,62 @@ def coverage(altitude_m: Decimal, min_elevation_rad: Decimal, body_radius_m: Dec
     law = decimal_sqrt(ctx.subtract(ctx.add(ctx.multiply(rb, rb), ctx.multiply(rs, rs)),
                                     ctx.multiply(ctx.multiply(Decimal(2), ctx.multiply(rb, rs)), decimal_cos(lam))))
     checks = (compare("D por la ley de los cosenos", law, d),)
-    return Coverage(eta, lam, d, frac, checks)
+    period = None
+    if mu_m3_s2 is not None:
+        mu = _pos(mu_m3_s2, "mu")
+        period = ctx.multiply(ctx.multiply(Decimal(2), decimal_pi()), decimal_sqrt(ctx.divide(ctx.power(rs, 3), mu)))
+        # Segundo camino: el arco visible 2λ recorrido a la velocidad angular media n = √(μ/r³).
+        checks += (compare("t paso = 2λ/n", ctx.multiply(ctx.divide(lam, decimal_pi()), period),
+                           ctx.divide(ctx.multiply(Decimal(2), lam), decimal_sqrt(ctx.divide(mu, ctx.power(rs, 3))))),)
+    return Coverage(eta, lam, d, frac, checks, period)
+
+
+@dataclass(frozen=True)
+class MinimumRange:
+    """Distancia mínima de una estación a una órbita circular inclinada (cuerpo esférico sin rotar)."""
+    central_angle_rad: Decimal
+    range_m: Decimal
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def central_angle_deg(self) -> Decimal:
+        return _deg(self.central_angle_rad)
+
+    @property
+    def range_km(self) -> Decimal:
+        return make_context().divide(self.range_m, Decimal(1000))
+
+
+def minimum_range(altitude_m: Decimal, inclination_rad: Decimal, latitude_rad: Decimal,
+                  body_radius_m: Decimal) -> MinimumRange:
+    """La traza alcanza latitudes |φ| <= ι (ι = i, o 180° − i si es retrógrada); el punto más cercano a una
+    estación de latitud φ está a λ = max(0, |φ| − ι) de ángulo central, y D = √(R² + r² − 2Rr·cos λ)."""
+    ctx = make_context()
+    h, inc, lat, rb = (_pos(altitude_m, "altitud"), _dec(inclination_rad, "inclinación"), _dec(latitude_rad, "latitud"),
+                       _pos(body_radius_m, "radio"))
+    pi = decimal_pi()
+    half_pi = ctx.divide(pi, Decimal(2))
+    if not 0 <= inc <= pi:
+        raise ControlError(ControlStatus.INVALID, "0 <= inclinación <= 180°")
+    if lat.copy_abs() > half_pi:
+        raise ControlError(ControlStatus.INVALID, "|latitud| <= 90°")
+    reach = inc if inc <= half_pi else ctx.subtract(pi, inc)
+    lam = max(Decimal(0), ctx.subtract(lat.copy_abs(), reach))
+    rs = ctx.add(rb, h)
+    d = decimal_sqrt(ctx.subtract(ctx.add(ctx.multiply(rb, rb), ctx.multiply(rs, rs)),
+                                  ctx.multiply(ctx.multiply(Decimal(2), ctx.multiply(rb, rs)), decimal_cos(lam))))
+    # Segundo camino: vectores en el meridiano común (estación a |φ|, satélite a la latitud más cercana alcanzable).
+    sat_lat = min(lat.copy_abs(), reach)
+    st = (ctx.multiply(rb, decimal_cos(lat.copy_abs())), ctx.multiply(rb, decimal_sin(lat.copy_abs())))
+    sv = (ctx.multiply(rs, decimal_cos(sat_lat)), ctx.multiply(rs, decimal_sin(sat_lat)))
+    dx, dy = ctx.subtract(sv[0], st[0]), ctx.subtract(sv[1], st[1])
+    checks = (compare("D por vectores en el meridiano", decimal_sqrt(ctx.add(ctx.multiply(dx, dx), ctx.multiply(dy, dy))),
+                      d),)
+    return MinimumRange(lam, d, checks)
 
 
 # -- eclipses (sombra cilíndrica) -------------------------------------------------------------

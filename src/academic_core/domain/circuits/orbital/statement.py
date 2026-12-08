@@ -83,7 +83,7 @@ def _split(text: object, label: str) -> tuple:
 
 _DEG_MIN = re.compile(r"^\s*([+-]?)(\d+)\s*deg\s+(\d+(?:\.\d+)?)\s*min(?:\s+(\d+(?:\.\d+)?)\s*s)?\s*$")
 _RA_HMS = re.compile(r"^\s*(\d+)h\s*(\d+)m\s*(\d+(?:\.\d+)?)s\s*$")
-_HMS = re.compile(r"^\s*(\d+)\s*h\s*(\d+)\s*(?:m|min)\s*(\d+(?:\.\d+)?)\s*s\s*$")
+_HMS = re.compile(r"^\s*(\d+)\s*h\s*(\d+)\s*(?:m|min)(?:\s*(\d+(?:\.\d+)?)\s*s)?\s*$")
 
 
 def parse(text: str, kind: str, *, label: str = "dato",
@@ -116,8 +116,8 @@ def parse(text: str, kind: str, *, label: str = "dato",
             return ctx.divide(ctx.multiply(ctx.multiply(hours, Decimal(15)), decimal_pi()), Decimal(180))
     if kind == "time" and isinstance(text, str):
         hms = _HMS.match(text)
-        if hms:  # «23h56m4s» o «23 h 56 min 4 s»: horas, minutos y segundos
-            mins, secs = Decimal(hms.group(2)), Decimal(hms.group(3))
+        if hms:  # «23h56m4s», «23 h 56 min 4 s» o «23 h 56 min»: horas, minutos y segundos
+            mins, secs = Decimal(hms.group(2)), Decimal(hms.group(3) or 0)
             if mins >= 60 or secs >= 60:
                 raise ControlError(ControlStatus.INVALID, f"{label}: minutos o segundos ≥ 60")
             return ctx.add(ctx.multiply(Decimal(hms.group(1)), Decimal(3600)),
