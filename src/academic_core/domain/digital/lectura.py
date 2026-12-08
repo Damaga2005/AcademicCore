@@ -347,7 +347,7 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
                 if 4 * (base - g.y1) > alto:
                     dudosos.append(f"«{t}» no está sobre la línea del texto")
                     marcados.add(i)
-                elif False and 20 * (g.y1 - g.y0) >= 17 * alto:
+                elif t in _MINUSCULA_BAJA and 20 * (g.y1 - g.y0) >= 17 * alto:
                     dudosos.append(f"«{t}» tiene el alto de una mayúscula")
                     marcados.add(i)
     for b in barras:

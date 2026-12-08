@@ -7,7 +7,7 @@ con él. Se restaura el fichero al terminar (también si se interrumpe). Uso::
 
     python tools/dl11_mutacion.py
 
-Resultado registrado (2026-12-08, corte 3): 30/31 detectados (corte 1: 22/23). El que sobrevive, «no seguidos
+Resultado registrado (2026-12-08, corte 4): 43/44 detectados (corte 3: 30/31; corte 1: 22/23). El que sobrevive, «no seguidos
 permitidos», es **equivalente**: con las posiciones tomadas de las columnas de tinta
 (ordenadas en x) una barra no puede cubrir glifos no seguidos; la comprobación queda de
 defensa. Un mutante más («orden dentro-afuera») resultó equivalente y se quitó la

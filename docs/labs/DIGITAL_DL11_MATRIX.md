@@ -42,7 +42,7 @@ métricas (§1).
 | CI local del corte 3 (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt --commit 988fdd1`) | **código 0; 4215 passed, 0 skipped, 12 xfailed** (57 min): las 4185 del corte 2 más las 30 nuevas |
 | Corte 4, batería dirigida (árbol de `9226f6b`): `OMP_THREAD_LIMIT=1 ACADEMICCORE_EXIGIR_EXTERNOS=tesseract,mit6004 ACADEMICCORE_MIT6004_2009_ZIP=<zip> QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 tests/test_dl11_vision.py tests/test_dl11_validacion_oficial.py tests/test_dl11_preparar.py tests/test_dl11_lectura.py tests/test_dl11_marca.py tests/test_dl11_ui_desde_imagen.py tests/test_dl11_karnaugh.py tests/test_dl11_karnaugh_imagen.py tests/test_dl0_boolean.py tests/test_architecture.py tests/test_single_primary.py tests/test_dl_pipeline_lista.py -rs -q` | **código 0; 644 passed, 2 xfailed** (las 2 discrepancias de §3); 0 skipped. Incluye las tablas y expresiones de cortes anteriores tras los cambios de `celdas` |
 | Corte 4, mapas dibujados (`pytest -s tests/test_dl11_karnaugh_imagen.py`) | §1.3: 72 mapas, **0 silenciosos**; 18 exactos sin marca y los 54 restantes marcados, todos con la tabla bien |
-| Corte 4, mutación (`python tools/dl11_mutacion.py`, 44 mutantes) | ver §1.3 |
+| Corte 4, mutación (`python tools/dl11_mutacion.py`, 44 mutantes) | **43/44** detectados; vive el mismo equivalente de siempre («no seguidos permitidos») |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -94,7 +94,7 @@ OCR lee «4») sale con confianza 0 a propósito. Son dibujos limpios, no fotos 
 Mutación (`tools/dl11_mutacion.py`, 44 mutantes, 13 de mapas): en la primera pasada
 sobrevivieron 3 de mapas (código con signos sin dudoso, esquina con tres trozos, rótulo con
 letras de más como nombre); se añadieron las pruebas que los distinguen (§2). Resultado
-final: ver la fila de mutación de §1.
+final: 43/44 (vive solo el equivalente de cortes anteriores).
 
 ## 2. Matriz: alcance → implementación → pruebas → estado
 
