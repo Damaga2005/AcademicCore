@@ -71,7 +71,7 @@ ITEMS = [
     ("AS-01", "A-01", "Elipse por ápsides, perigeo o (a, e)", "PUBLICADA", OMS),
     ("AS-02", "A-01", "Órbita desde el apagado", "PUBLICADA", BR),
     ("AS-03", "A-01", "Fecha juliana, GMST y tiempo sidéreo local", "OFICIAL",
-     "tests/test_aero_validacion_oficial_vt_sidereo.py (5 xfail por defectos de la fuente)"),
+     "tests/test_aero_validacion_oficial_vt_sidereo.py"),
     ("AS-03b", "A-01", "Fecha de calendario de t0 + Δt", "OFICIAL", TD),
     ("AS-04", "A-01", "Orientación del lanzamiento (i, ω, Ω)", "PUBLICADA", BR),
     ("AS-05", "A-01", "Kepler en el tiempo (elipse)", "PUBLICADA", OMS),
