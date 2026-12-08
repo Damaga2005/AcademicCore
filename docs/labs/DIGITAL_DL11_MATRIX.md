@@ -19,20 +19,22 @@ métricas (§1).
 
 | Orden | Resultado |
 |---|---|
-| `ACADEMICCORE_MIT6004_2009_ZIP=<zip> QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider tests/test_dl11_*.py tests/test_architecture.py tests/test_dl_pipeline_lista.py tests/test_dl10_ui_intercambio.py` | ver §1.1 (estado final) |
+| Pruebas dirigidas de DL-11 | ver §1.1 |
 | Validación oficial (regla 11), `tests/test_dl11_validacion_oficial.py` | 22 en alcance: **20 coinciden, 2 discrepan** (marcadas, `xfail(strict=True)`), y 6 fuera del alcance del lector que **no dan lectura** (§3) |
 | Extremo a extremo sintético, `tests/test_dl11_vision.py` (20 expresiones al azar por fuente; semillas 1000–1019) | DejaVu Sans Mono 16/20 exactas sin marca, Liberation Sans 19/20, Liberation Serif 17/20; las demás salen **marcadas**; **0 silenciosas** (leídas mal y sin marca) |
 | La misma medida con 40 por fuente (guion de desarrollo, fuera del repositorio) | 103/120 exactas sin marca, 17 marcadas (2 de ellas con la propuesta correcta, del modo de respaldo), **0 silenciosas** |
 | Tablas dibujadas (`test_tablas_dibujadas`: rejilla de líneas, marcos sueltos con cabecera gris y tabla de texto; 3 semillas cada una, 2 y 3 entradas, con indiferentes) | 9/9 leídas enteras; la cabecera «C» leída «Cc» sale como dudosa (§2) |
 | Lectura del dominio sin OCR (`tests/test_dl11_lectura.py`) | incluye 300 expresiones al azar con barras anidadas, largas y dobles frente al lector de texto: el mismo árbol en las 300 |
 | Mutación: `python tools/dl11_mutacion.py` | **22/23** detectados; el que vive es equivalente (§2, fila «barras») |
-| CI local (`tools/ci_local.py`, trabajo Linux de `digital.yml`) | ver §1.1 |
+| CI local (`tools/ci_local.py`, trabajo Linux de `digital.yml`) | sobre `06abb78`: código 0, 4174 passed, 0 skipped, 12 xfailed (§1.1) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
 
-Se rellena con el resultado de la ejecución sobre el commit final (§1, primera fila y CI
-local); ver el CHANGELOG del 2026-12-08.
+- Pruebas dirigidas sobre `06abb78`: `ACADEMICCORE_MIT6004_2009_ZIP=<zip> QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider tests/test_dl0_boolean.py tests/test_dl11_lectura.py tests/test_dl11_marca.py tests/test_dl11_validacion_oficial.py tests/test_dl11_vision.py tests/test_architecture.py` → **522 passed, 2 xfailed** (las dos discrepancias de §3). Antes de quitar la coma flotante, sobre `2808025` y con `test_dl_pipeline_lista.py`, `test_dl10_ui_intercambio.py` y `test_dl0_validacion_oficial_mit6004.py`: 726 passed, 4 xfailed.
+- **CI local** (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt --commit 06abb78`, trabajo Linux de `digital.yml` en Docker `ubuntu:24.04`, con Tesseract, poppler, las fuentes y el zip oficial descargado y comprobado: `mit6004-2009.zip: OK`): **código 0; 4174 passed, 0 skipped, 12 xfailed** (54 min). Las 12 xfail son las 10 que ya había más las 2 discrepancias de DL-11. Exige `tesseract,mit6004`, así que ahí no se salta ninguna prueba de DL-11.
+- La ejecución anterior, sobre `2808025`, dio **1 failed** (`test_dl0_boolean.py::test_paquete_digital_puro_y_sin_float`: coma flotante en `lectura.py`), 4173 passed, 12 xfailed; corregido en `06abb78` (§3.1).
+- Windows y macOS: no ejecutados (en `digital.yml` esas máquinas no instalan Tesseract: las pruebas de OCR se saltarían; las de la marca sí correrían).
 
 ## 2. Matriz: alcance → implementación → pruebas → estado
 
