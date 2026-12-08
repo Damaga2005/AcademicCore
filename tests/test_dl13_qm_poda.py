@@ -104,7 +104,7 @@ def test_poda_igual_que_petrick(monkeypatch, semilla):
 
 # -- 3. programación lineal entera (independiente de QM) ---------------------------------
 
-def _minimo_ilp(n: int, unos, dc) -> tuple[int, int]:
+def _minimo_ilp(n: int, unos, dc, terminos_primero: bool = False) -> tuple[int, int]:
     np = pytest.importorskip("numpy")
     opt = pytest.importorskip("scipy.optimize")
     from scipy.sparse import lil_matrix
@@ -125,8 +125,9 @@ def _minimo_ilp(n: int, unos, dc) -> tuple[int, int]:
         for m in ms:
             if m in fila:
                 a[fila[m], j] = 1
-    peso = 1000                              # literales primero, términos de desempate
-    c = np.array([lits * peso + 1 for _ms, lits in cubos], dtype=float)
+    peso = 10000                             # mayor que cualquier suma de la otra componente
+    c = np.array([peso + lits if terminos_primero else lits * peso + 1 for _ms, lits in cubos],
+                 dtype=float)
     r = opt.milp(c, constraints=opt.LinearConstraint(a.tocsr(), lb=1, ub=np.inf),
                  integrality=np.ones(len(cubos)), bounds=opt.Bounds(0, 1))
     assert r.success, r.message
@@ -144,6 +145,33 @@ def test_ocho_variables_frente_a_programacion_lineal_entera(semilla):
     assert (res.minima.coste.literales, res.minima.coste.terminos) == _minimo_ilp(8, unos, dc)
 
 
+@pytest.mark.parametrize("semilla", [12, 13])
+def test_diez_variables_frente_a_programacion_lineal_entera(semilla):
+    """DL-13 corte 12: con la cota lagrangiana, funciones de 10 variables (núcleo cíclico de
+    unas 300 columnas) quedan certificadas; el mínimo coincide con HiGHS. Son las mismas
+    funciones al azar que R2 (40 % unos, 10 % X), de las semillas que acaban en ~2 s."""
+    rr = random.Random(semilla)
+    unos = [i for i in range(1 << 10) if rr.random() < 0.4]
+    dc = [i for i in range(1 << 10) if i not in unos and rr.random() < 0.1]
+    res = quine_mccluskey(10, unos, dc)
+    assert res.certificado
+    assert (res.minima.coste.literales, res.minima.coste.terminos) == _minimo_ilp(10, unos, dc)
+
+
+@pytest.mark.parametrize("semilla", range(6))
+@pytest.mark.parametrize("forma", ["sop", "pos"])
+def test_criterio_terminos_frente_a_programacion_lineal_entera(semilla, forma):
+    """La cota lagrangiana con el peso «términos primero» (W + literales): mismo mínimo que
+    HiGHS con ese peso. En POS se cubren los ceros (mismos indiferentes)."""
+    rnd = random.Random(3000 + semilla)
+    unos, dc = _al_azar(rnd, 8, 0.4, 0.1)
+    res = quine_mccluskey(8, unos, dc, criterio="terminos", forma=forma)
+    assert res.certificado
+    obj = unos if forma == "sop" else [i for i in range(256) if i not in set(unos) | set(dc)]
+    assert (res.minima.coste.terminos, res.minima.coste.literales) == _minimo_ilp(
+        8, obj, dc, terminos_primero=True)
+
+
 # -- 4. topes, cancelación, progreso -----------------------------------------------------
 
 def test_tope_de_nodos_falla_cerrado(solo_poda, monkeypatch):
@@ -157,7 +185,8 @@ def test_tope_de_nodos_falla_cerrado(solo_poda, monkeypatch):
 
 
 def test_cancelar_y_progreso():
-    rnd = random.Random(1025)
+    # 1026: ~900 nodos con la cota lagrangiana (avisos cada 128): da para cancelar al 2.º
+    rnd = random.Random(1026)
     unos, dc = _al_azar(rnd, 8, 0.4, 0.1)
     vistos = []
     with pytest.raises(QMCancelado):

@@ -80,14 +80,17 @@ def test_cancelar_la_reduccion_algebraica():
 
 
 def test_cancelar_quine_mccluskey_por_el_control_comun():
-    rr = random.Random(1025)
-    unos = [i for i in range(256) if rr.random() < 0.4]
-    dc = [i for i in range(256) if i not in unos and rr.random() < 0.1]
+    # la función de 10 variables de R2 (≈21 600 nodos): se cancela en el 2.º aviso
+    rr = random.Random(10)
+    unos = [i for i in range(1024) if rr.random() < 0.4]
+    dc = [i for i in range(1024) if i not in unos and rr.random() < 0.1]
     vistos = []
     control = Control(cancelar=lambda: len(vistos) >= 2,
                       progreso=lambda e, k: vistos.append((e, k)))
+    t0 = time.perf_counter()
     with bajo_control(control), pytest.raises(Cancelado):
-        quine_mccluskey(8, unos, dc)
+        quine_mccluskey(10, unos, dc)
+    assert time.perf_counter() - t0 < 15
     assert vistos and all(e == "qm" for e, _k in vistos)
 
 

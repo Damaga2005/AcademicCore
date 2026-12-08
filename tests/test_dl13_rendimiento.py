@@ -94,9 +94,8 @@ def _medir_qm(n: int, semillas, plazo: float) -> list[tuple[int, float, bool]]:
 SEMILLAS_8 = range(1000, 1030)
 
 
-@pytest.mark.xfail(strict=True, reason="DL-13 corte 3: 30 funciones de 8 variables, todas "
-                   "certificadas; mediana ≈0,15 s, 28/30 por debajo de 1 s, máximo ≈2,5 s")
 def test_r2_quine_mccluskey_de_8_variables():
+    # DL-13 corte 12 (cota lagrangiana): las 30 por debajo de 1 s (antes 28/30, máx. ≈2,5 s)
     medidas = _medir_qm(8, SEMILLAS_8, 180)
     ts = sorted(t for _sd, t, _c in medidas)
     lentas = [(sd, round(t, 2)) for sd, t, _c in medidas if t >= 1.0]
@@ -107,8 +106,8 @@ def test_r2_quine_mccluskey_de_8_variables():
     assert all(c and t < 1.0 for _sd, t, c in medidas)
 
 
-@pytest.mark.xfail(strict=True, reason="DL-13 corte 3: 10 variables, ~15 s y sin certificar "
-                   "(supera MAX_NODOS). Objetivo < 10 s")
+@pytest.mark.xfail(strict=True, reason="DL-13 corte 12: 10 variables (semilla 10) certificada "
+                   "con la cota lagrangiana, pero en ~17-20 s (≈21 600 nodos). Objetivo < 10 s")
 def test_r2_quine_mccluskey_de_10_variables():
     medidas = _medir_qm(10, [10], 40)
     print(f"\nR2 QM de 10 variables: {medidas or 'más de 40 s (cortado)'}")

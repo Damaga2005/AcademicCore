@@ -32,8 +32,10 @@ es irredundante (quitar un término nunca sube el coste; cada clave incluye un
 componente que crece con cada término). Petrick enumera **todas** las
 coberturas irredundantes del núcleo, y las reducciones aplicadas no eliminan
 ninguna cobertura de coste mínimo; la ramificación y poda recorre todas las
-coberturas salvo las que su cota demuestra más caras. Si se supera el tope de la
-poda (``MAX_NODOS``), el resultado se marca **no certificado** (falla cerrado) y
+coberturas salvo las que su cota demuestra más caras (con los criterios de literales
+y de términos, la cota incluye la relajación lagrangiana de la cobertura, que toda
+cobertura respeta, y solo poda con desigualdad estricta). Si se supera el tope de la
+poda (``tope_nodos``), el resultado se marca **no certificado** (falla cerrado) y
 se da una cobertura voraz verificada.
 
 Producto de sumas (``forma="pos"``): se minimizan los **ceros** (la función
@@ -45,6 +47,7 @@ Multisalida (§4.9): :func:`qm_multisalida`.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations, product
@@ -66,6 +69,10 @@ MAX_PRIMOS = 4000
 MAX_PETRICK = 20000          # productos vivos de Petrick (multisalida)
 MAX_PETRICK_ESCRITO = 300    # una salida: más productos → ramificación y poda
 MAX_NODOS = 600_000          # nodos de la ramificación y poda (≈10 s); más → sin certificado
+MAX_NODOS_LAG = 40_000       # … con la cota lagrangiana (nodos de ~0,5-1 ms: ≈20-40 s)
+LAG_RAIZ = 2000              # iteraciones del subgradiente en la raíz (cota lagrangiana)
+LAG_NODO = 60                # … y en cada nodo, desde los multiplicadores del padre
+LAG_PASO = 2.0               # paso inicial del subgradiente (se reduce a la mitad al estancarse)
 MAX_SOLUCIONES = 64          # soluciones mínimas que se listan en la ramificación y poda
 MAX_COMBINACIONES = 200000   # multisalida: combinaciones de coberturas por salida
 MAX_SALIDAS = 4
@@ -545,7 +552,8 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
                 "Demasiados productos para escribirlos: se buscan las coberturas mínimas por "
                 "ramificación y poda (exacta: solo descarta ramas que ya cuestan más que la mejor)."
                 if certificado else
-                f"La ramificación y poda supera el tope de {MAX_NODOS} nodos: sin certificado.")
+                f"La ramificación y poda supera el tope de {tope_nodos(criterio)} nodos: "
+                "sin certificado.")
             candidatos = hallados if certificado else [voraz]
     else:
         candidatos = [tuple(base)]
@@ -587,11 +595,21 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
     el término más barato que la cubre. Todas las claves de ``CosteQM.clave`` crecen al
     añadir términos, y el término más barato acota los literales y las entradas de
     cualquier término de esa columna. Devuelve ``(coberturas, completo, todas)``; si se
-    supera ``MAX_NODOS``, ``completo`` es falso (falla cerrado: sin certificado). Si hay
+    supera el tope de nodos (``tope_nodos``), ``completo`` es falso (falla cerrado: sin certificado). Si hay
     ``MAX_SOLUCIONES`` coberturas mínimas, desde entonces solo se buscan coberturas
     **estrictamente** mejores (la poda pasa a ser con «≥»): el mínimo queda igual de
     demostrado, pero ``todas`` es falso si se podó alguna rama que podía empatar (puede
     haber más soluciones mínimas, no es seguro que las haya).
+
+    Con los criterios ``literales`` y ``terminos`` (DL-13 corte 12) la clave es un par y
+    se compara como el peso entero W·primera + segunda (W mayor que cualquier incremento
+    posible de la segunda: mismo orden). En cada nodo se añade la cota de la relajación
+    lagrangiana (subgradiente desde los multiplicadores del padre), con ella se prohíben
+    filas (con r la cota sube su coste reducido) y se imponen filas (sin r la cota sube
+    −coste reducido), siempre con «>», y una heurística primal propone coberturas que
+    solo sirven como cota superior (se valoran con la clave exacta). La cota real se
+    redondea hacia abajo con margen 1e-6 (los pesos son enteros; el error de coma flotante
+    de estas sumas es varios órdenes menor), así que nunca se poda una rama por redondeo.
     """
     filas = sorted({p for rs in cols.values() for p in rs}, key=etiqueta)
     fid = {p: k for k, p in enumerate(filas)}
@@ -609,6 +627,137 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
         col_filas.append(mk)
         col_orden.append(sorted((fid[p] for p in cols[m]), key=lambda r: (lits[r], r)))
     col_items = [tuple((r, 1 << r, lits[r]) for r in orden) for orden in col_orden]
+    fila_cols = [tuple(j for j in range(len(ms)) if (cubre[r] >> j) & 1) for r in range(len(filas))]
+    # cota lagrangiana (DL-13): sobre la primera componente de la clave cuando es aditiva
+    # por fila (literales o términos); con los demás criterios no se usa.
+    # La clave es (literales, términos) o (términos, literales): con W mayor que cualquier
+    # incremento posible de la segunda componente, el peso W·primera + segunda de cada fila
+    # da el mismo orden que la clave (la cota sobre el peso acota la clave entera).
+    lag_t = criterio == "terminos"
+    usa_lag = criterio in _ADITIVOS
+    W = 1 + (sum(lits) if lag_t else len(filas))
+    peso = [W + lits[r] if lag_t else W * lits[r] + 1 for r in range(len(filas))]
+
+    def _tl(k: tuple[int, ...]) -> tuple[int, int]:
+        return (k[0], k[1]) if lag_t else (k[1], k[0])
+
+    def comb(t: int, li: int) -> int:
+        return W * t + li if lag_t else W * li + t
+
+    ncol = len(ms)
+
+    def lagrange(libres: int, prohibidas: int, u: list[float], iters: int,
+                 paciencia: int, tope: int) -> tuple[float, list[float], dict[int, float]]:
+        """Relajación lagrangiana de la cobertura de las columnas ``libres`` con las filas
+        no prohibidas: L(u) = Σ u_j + Σ_r min(0, peso_r − Σ_{j∈r} u_j) ≤ mínimo, para todo
+        u ≥ 0 (cada columna necesita al menos una fila). Se mejora ``u`` por subgradiente
+        desde los multiplicadores dados (lista vacía: se arranca del coste por columna más
+        barato). Devuelve la mejor cota (real: el redondeo hacia abajo, con margen, lo hace
+        quien la usa), sus multiplicadores y los costes reducidos de las filas. ``tope``:
+        incremento que ya alcanza la mejor clave (se para al superarlo).
+        """
+        js = []
+        filas_n = 0
+        resto = libres
+        while resto:
+            bit = resto & -resto
+            resto ^= bit
+            j = bit.bit_length() - 1
+            js.append(j)
+            filas_n |= col_filas[j] & ~prohibidas
+        rs, rc, pr = [], [], []
+        while filas_n:
+            br = filas_n & -filas_n
+            filas_n ^= br
+            r = br.bit_length() - 1
+            rs.append(r)
+            rc.append(tuple(j for j in fila_cols[r] if (libres >> j) & 1))
+            pr.append(peso[r])
+        if u:
+            u = list(u)
+        else:
+            u = [float("inf")] * ncol
+            for cj, p in zip(rc, pr):
+                for j in cj:
+                    u[j] = min(u[j], p / len(cj))
+            u = [0.0 if x == float("inf") else x for x in u]
+        ug = u.__getitem__
+        mejor_l, mejor_u, mejor_red = float("-inf"), u, []
+        lam = LAG_PASO
+        sin_mejora = 0
+        for _ in range(iters):
+            lv = sum(map(ug, js))
+            red = [p - sum(map(ug, cj)) for cj, p in zip(rc, pr)]
+            g = [0] * ncol
+            for j in js:
+                g[j] = 1
+            for c, cj in zip(red, rc):
+                if c < 0:
+                    lv += c
+                    for j in cj:
+                        g[j] -= 1
+            if lv > mejor_l + 1e-9:
+                mejor_l, mejor_u, mejor_red = lv, list(u), red
+                sin_mejora = 0
+            else:
+                sin_mejora += 1
+                if sin_mejora >= paciencia:
+                    lam *= 0.5
+                    sin_mejora = 0
+            if math.ceil(mejor_l - 1e-6) > tope or lam < 1e-3:
+                break
+            norma = 0
+            for j in js:
+                norma += g[j] * g[j]
+            if not norma:
+                break                    # u óptimo: la cota es exacta
+            paso = lam * (tope + 1 - lv) / norma
+            for j in js:
+                x = u[j] + paso * g[j]
+                u[j] = x if x > 0 else 0.0
+        return mejor_l, mejor_u, dict(zip(rs, mejor_red))
+
+    def primal(libres: int, red: dict[int, float]) -> int:
+        """Heurística lagrangiana: las filas de coste reducido negativo, después la más
+        barata por columna nueva cubierta hasta cubrirlo todo, y se quitan las que sobran.
+        Solo propone una cobertura (que se comprueba y se valora); no demuestra nada."""
+        sel = 0
+        falta = libres
+        for r, c in red.items():
+            if c < 0:
+                sel |= 1 << r
+                falta &= ~cubre[r]
+        while falta:
+            r = min(red, key=lambda q: (peso[q] / max(1, (cubre[q] & falta).bit_count())
+                                        if cubre[q] & falta else float("inf"), q))
+            if not cubre[r] & falta:
+                return 0
+            sel |= 1 << r
+            falta &= ~cubre[r]
+        for r in sorted((q for q in red if (sel >> q) & 1), key=lambda q: (-peso[q], q)):
+            otras = 0
+            resto = sel & ~(1 << r)
+            while resto:
+                b = resto & -resto
+                resto ^= b
+                otras |= cubre[b.bit_length() - 1]
+            if not libres & ~otras:
+                sel &= ~(1 << r)
+        return sel
+
+    def anotar(elegidos: int, st) -> None:
+        if elegidos in hallados:         # ya anotada (la heurística la propuso antes)
+            return
+        k = clave(*st)
+        if k < mejor[0]:
+            mejor[0] = k
+            hallados.clear()
+            sobran[0] = False
+        if k == mejor[0]:
+            if len(hallados) < MAX_SOLUCIONES:
+                hallados[elegidos] = st
+            else:
+                sobran[0] = True
 
     def clave(t: int, li: int, anchos: int, lan: int, neg: int) -> tuple[int, ...]:
         nots = 0 if not_gratis else _pop(neg)
@@ -625,29 +774,21 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
     mejor = [coste_de(cota, forma, not_gratis).clave(criterio)]
     hallados: dict[int, tuple[int, ...]] = {}
     nodos = [0]
+    max_nodos = tope_nodos(criterio)
     sobran = [False]
 
-    def buscar(elegidos: int, st, libres: int, prohibidas: int) -> None:
+    def buscar(elegidos: int, st, libres: int, prohibidas: int, u: list[float]) -> None:
         nodos[0] += 1
-        if nodos[0] > MAX_NODOS:
+        if nodos[0] > max_nodos:
             raise _Tope
-        if nodos[0] % 2000 == 0:
+        if nodos[0] % 128 == 0:          # cancelar y progreso (cada nodo cuesta ~1 ms)
             if cancelar is not None and cancelar():
                 raise QMCancelado("búsqueda del mínimo cancelada")
             if progreso is not None:
                 progreso(nodos[0])
             comprobar("qm", nodos[0])    # el control común (UI en un hilo)
         if not libres:
-            k = clave(*st)
-            if k < mejor[0]:
-                mejor[0] = k
-                hallados.clear()
-                sobran[0] = False
-            if k == mejor[0]:
-                if len(hallados) < MAX_SOLUCIONES:
-                    hallados[elegidos] = st
-                else:
-                    sobran[0] = True
+            anotar(elegidos, st)
             return
         # filas obligadas: una columna con una sola fila posible la impone (sin ramificar)
         t, li, anchos, lan, neg = st
@@ -665,7 +806,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                 a = lits[r] >= 2
                 buscar(elegidos | disp,
                        (t + 1, li + lits[r], anchos + a, lan + (lits[r] if a else 0),
-                        neg | negs[r]), libres & ~cubre[r], prohibidas)
+                        neg | negs[r]), libres & ~cubre[r], prohibidas, u)
                 return
             abiertas.append((disp.bit_count(), j, disp))
         abiertas.sort()
@@ -700,6 +841,47 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                     anchos += 1
                     lan += m
         li = max(li, st[1] + dual)
+        # - la primera componente (literales o términos), además, con la cota lagrangiana
+        #   (más fina que el ascenso dual; los multiplicadores pasan a los hijos)
+        lag = float("-inf")
+        red: dict[int, float] = {}
+        if usa_lag:
+            raiz = nodos[0] == 1
+            tope = comb(*_tl(mejor[0])) - comb(st[0], st[1])
+            lag, u, red = lagrange(libres, prohibidas, u, LAG_RAIZ if raiz else LAG_NODO,
+                                   50 if raiz else 10, tope)
+            sel = primal(libres, red) if raiz or nodos[0] % 64 == 0 else 0
+            if sel:
+                st_h = st
+                for r in range(sel.bit_length()):
+                    if (sel >> r) & 1:
+                        a = lits[r] >= 2
+                        st_h = (st_h[0] + 1, st_h[1] + lits[r], st_h[2] + a,
+                                st_h[3] + (lits[r] if a else 0), st_h[4] | negs[r])
+                anotar(elegidos | sel, st_h)
+            # la mejor clave se recalcula: la heurística la puede haber mejorado
+            tope = comb(*_tl(mejor[0])) - comb(st[0], st[1])
+            cl = math.ceil(lag - 1e-6)
+            if cl > tope or (cl == tope and len(hallados) >= MAX_SOLUCIONES):
+                sobran[0] = sobran[0] or cl == tope
+                return
+            # filas obligadas por coste reducido: sin r la cota sube −red[r] (red[r] < 0); si
+            # eso ya supera la mejor clave, toda cobertura que quede la contiene
+            sel = 0
+            for r, c in red.items():
+                if c < 0 and math.ceil(lag - c - 1e-6) > tope:
+                    sel |= 1 << r
+            if sel:
+                st_f = st
+                cub = 0
+                for r in range(sel.bit_length()):
+                    if (sel >> r) & 1:
+                        a = lits[r] >= 2
+                        st_f = (st_f[0] + 1, st_f[1] + lits[r], st_f[2] + a,
+                                st_f[3] + (lits[r] if a else 0), st_f[4] | negs[r])
+                        cub |= cubre[r]
+                buscar(elegidos | sel, st_f, libres & ~cub, prohibidas, u)
+                return
         ci = clave(t, li, anchos, lan, neg)
         if ci > mejor[0] or (ci == mejor[0] and len(hallados) >= MAX_SOLUCIONES):
             sobran[0] = sobran[0] or ci == mejor[0]
@@ -719,22 +901,27 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
             li_r = max(li, st[1] + dual + holgura.get(r, lits[r]))
             if li_r > li and clave(t, li_r, anchos, lan, neg) > mejor[0]:
                 prohibidas |= br
+            elif red.get(r, 0) > 0 and math.ceil(lag + red[r] - 1e-6) > tope:
+                prohibidas |= br         # con r, la cota lagrangiana sube su coste reducido
         if prohibidas != antes:          # con menos filas la cota sube: se reevalúa
-            buscar(elegidos, st, libres, prohibidas)
+            buscar(elegidos, st, libres, prohibidas, u)
             return
         disp = col_filas[elegida] & ~prohibidas
         rs = [r for r in range(disp.bit_length()) if (disp >> r) & 1]
-        rs.sort(key=lambda r: (-(cubre[r] & libres).bit_count(), lits[r], r))
+        if red:                          # primero las filas de menor coste reducido
+            rs.sort(key=lambda r: (red.get(r, 0.0), r))
+        else:
+            rs.sort(key=lambda r: (-(cubre[r] & libres).bit_count(), lits[r], r))
         t, li, anchos, lan, neg = st
         for r in rs:
             a = lits[r] >= 2
             buscar(elegidos | (1 << r),
                    (t + 1, li + lits[r], anchos + a, lan + (lits[r] if a else 0), neg | negs[r]),
-                   libres & ~cubre[r], prohibidas)
+                   libres & ~cubre[r], prohibidas, u)
             prohibidas |= 1 << r
 
     try:
-        buscar(0, st0, (1 << len(ms)) - 1, 0)
+        buscar(0, st0, (1 << len(ms)) - 1, 0, [])
     except _Tope:
         return [], False, True
     out = []
@@ -742,6 +929,12 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
         elegidos = [filas[r] for r in range(mk.bit_length()) if (mk >> r) & 1]
         out.append(tuple(base) + tuple(sorted(elegidos, key=etiqueta)))
     return out, True, not sobran[0]
+
+
+def tope_nodos(criterio: str) -> int:
+    """Nodos que se permiten a la ramificación y poda con ese criterio: con la cota
+    lagrangiana (literales y términos) cada nodo cuesta más y el tope es menor."""
+    return min(MAX_NODOS, MAX_NODOS_LAG) if criterio in _ADITIVOS else MAX_NODOS
 
 
 class _Tope(Exception):

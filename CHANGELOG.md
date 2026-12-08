@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 12: QM de 10 variables certificado (aún > 10 s)
+
+- El mínimo de Quine-McCluskey usa una cota lagrangiana sobre la clave entera (literales y términos con un solo peso entero), con filas prohibidas e impuestas por coste reducido y una heurística que propone coberturas. Solo con los criterios de literales y de términos.
+- 8 variables: las 30 funciones de la prueba de rendimiento por debajo de 1 s (máximo 0,39 s; antes 2,55 s). La prueba deja de ser «fallo esperado».
+- 10 variables: la función de la prueba se certifica (antes no) en ~20 s; el objetivo de 10 s sigue sin cumplirse. De 8 funciones al azar, 6 certificadas y 2 no (fallan cerradas a los ~31 s con su propio tope de nodos, 40 000).
+- Comprobado frente a programación lineal entera (HiGHS) en las 6 de 10 variables y en el criterio de términos, y frente a la versión anterior en 400 funciones: ningún mínimo distinto.
+- La cancelación se consulta cada 128 nodos (antes 2 000), porque cada nodo cuesta más.
+- Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.12.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 11: las frases de las vistas, al catálogo
 
 - Las 144 frases sueltas que quedaban en las vistas de la página digital (trozos de textos armados) pasan al catálogo como plantillas con campos (`ui/textos_digital.py`, de 834 a 949 claves). El trinquete de la prueba queda en 0.

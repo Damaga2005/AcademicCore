@@ -147,8 +147,10 @@ quedan 374 literales cuando el mínimo es 297. Para el mínimo, usa «Karnaugh y
 300 ms se ve el avance y aparece «Cancelar». Solo hay un cálculo a la vez.
 
 **Límite conocido.** Hasta 12 variables se aceptan. Con 10 variables y muchos implicantes, la
-búsqueda del mínimo puede pasar del presupuesto de nodos. Entonces el resultado se da **sin
-certificado de mínimo**, con el sello «Verificada · ⚠ no certificada como mínima».
+búsqueda del mínimo puede tardar decenas de segundos y pasar del presupuesto de nodos. En 8
+funciones de 10 variables al azar que se midieron, 6 se certificaron (de 2 a 20 s) y 2 no
+(unos 30 s). Sin certificado, el resultado se da con este sello:
+«Verificada · ⚠ no certificada como mínima».
 
 ## 6. Desde imagen
 
@@ -202,6 +204,7 @@ como el punto: «0,5» y «0.5». Ejemplos: inicio y fin de la captura, periodo,
 | Variables en Karnaugh / Quine-McCluskey | 12 | `domain/digital/boolean/qm.py` `MAX_VARIABLES_QM` |
 | Implicantes primos | 4000 | `domain/digital/boolean/qm.py` `MAX_PRIMOS` |
 | Nodos de la búsqueda del mínimo antes de renunciar al certificado | 600000 | `domain/digital/boolean/qm.py` `MAX_NODOS` |
+| … con los criterios de literales o de términos (cota lagrangiana, nodos más caros) | 40000 | `domain/digital/boolean/qm.py` `MAX_NODOS_LAG` |
 | Salidas en «Multisalida» | 4 | `domain/digital/boolean/qm.py` `MAX_SALIDAS` |
 | Caracteres de una expresión escrita | 4096 | `domain/digital/boolean/parse.py` `MAX_TEXT` |
 | Elementos en el editor | 5000 | `application/digital_design.py` `MAX_ELEMENTS` |
