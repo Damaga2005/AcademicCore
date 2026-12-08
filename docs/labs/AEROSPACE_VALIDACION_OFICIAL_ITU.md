@@ -209,7 +209,8 @@ redondeo documentada (1 < x ≤ 1 + 1E-45 → x = 1) y el test pasó de tolerar 
   instantáneo con V medido), implementado con la misma fórmula que §2.3 pero sin caso oficial propio. El
   estadístico (§1.2 + §2.3) y el Weibull (§2.4) sí están validados y la conversión de humedad
   relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.
-- XPD: escalado en frecuencia y polarización (§4.3), estadística conjunta (§4.2) y la frontera de los tramos
+- XPD §4.2 (estadística conjunta con Ap): implementada el 2026-12-08 en `satcom/xpd_joint.py` (`ae-xpd-joint/1`), **sin caso oficial**. Oráculos: NormalDist y Monte Carlo (`tests/test_aero_propagacion_xpd_conjunta.py`). Mutaciones: 4 de 4 muertas. Estado: ORACULO.
+- XPD: escalado en frecuencia y polarización (§4.3) y la frontera de los tramos
   de Cf y V(f) en 9, 20, 36 y 40 GHz (el texto impreso no deja ver ≤/<; supuesto documentado en el módulo).
 - Nwet desde t y H (P.453-14, ecs. 4, 8 y 9): implementado en `satcom/refractivity.py` (`ae-refractivity/1`), **sin caso oficial**. Se compara con identidades del texto, con N(ec. 2) − Ndry y con la fórmula de Buck (1981) al 0,5 % (`tests/test_aero_propagacion_nwet_humedad.py`). Estado: ORACULO.
 - Centelleo a θ < 5° (§2.4.3): cerrado el 2026-12-08 con `satcom/scintillation_site.py` (`ae-scint-site/1`) y

@@ -16,6 +16,7 @@
 
   Necesitan los mapas en caché: el test es local, no se ha ejecutado en CI.
 - `satcom/refractivity.py` (`ae-refractivity/1`): Nwet desde t, H y P (P.453-14, ecs. 4, 8 y 9). UP-21 pasa de HUECO a ORACULO: no hay caso oficial.
+- `satcom/xpd_joint.py` (`ae-xpd-joint/1`): P(XPD ≤ x | Ap) por P.618-14 §4.2, con r normal, r_m de la ec. 76 y σ_r = 0,038 para 3 dB ≤ Ap ≤ 8 dB. UP-20 pasa de HUECO a ORACULO.
 
 ## 2026-12-08 - AerospaceLab: trayectoria parabólica (Barker), AS-29 de HUECO a OFICIAL
 
