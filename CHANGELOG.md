@@ -2847,7 +2847,27 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. **CI-6 cerrada con desviac
   manuales del motor, todas detectadas.
 - **No hecho**: bielíptica, cambio de plano, ecuación del cohete, propagación, J2, huella, visibilidad,
   traza E0, interfaz y ejercicios. CI de GitHub sin ejecutar. Matriz:
-  `docs/labs/AEROSPACE_AE_TRANSFERS_MATRIX.md`.
+  `docs/labs/AEROSPACE_AE_TRANSFERS_MATRIX.md`.## 2026-12-08 - CI-16: la guía de usuario fallaba según el orden de las pruebas
+
+- **Defecto** (en la prueba, no en la aplicación): `textos_de` (`tests/test_circuits_ci16_literales.py`)
+  llama a `QAction.menu()` sobre acciones sacadas de una lista temporal `actions()`. En PySide6 6.11.1
+  eso hace al objeto Python del submenú «hijo» del de la acción. Al liberarse la acción, shiboken lo
+  invalida aunque el `QMenu` de C++ siga vivo. Solo afecta a submenús creados en C++
+  (`addMenu("texto")`). En la ventana principal es «&Ver», que el recorrido alcanza por el botón de
+  desbordamiento de la barra de menús oculta (`qt_menubar_ext_button`). Qt crea ese botón al procesar
+  eventos pendientes, así que el fallo dependía del momento. Tras `test_circuits_ci16_literales.py`,
+  el botón ya existía cuando la guía recorría la ventana, y las 4 pruebas de
+  `test_circuits_ci16_guia_usuario.py` daban «Internal C++ object (QMenu) already deleted». Sola
+  también falla si antes se dejan correr los eventos pendientes. La ventana de la otra prueba no
+  interviene.
+- **Arreglo**: `textos_de` guarda las acciones con submenú hasta acabar el recorrido. No cambia lo que
+  recorre ni lo que comprueba. La aplicación no cambia.
+- **Prueba de regresión**: `test_textos_de_no_invalida_submenus_creados_en_cpp`. Falla sin el arreglo
+  con el mismo error y pasa con él.
+- **Comprobado aquí** (PySide6 6.11.1, `QT_QPA_PLATFORM=offscreen`): los dos órdenes, 11 pasan cada
+  uno; con `-n 4 --dist each` y los dos ficheros, 44 pasan en cada orden (sin el arreglo, 4 fallos y
+  16 errores); los 49 ficheros `test_circuits_ci16_*` con `-n 4` (`load`, `loadfile` y `loadscope`)
+  dan 1073 pasan, 5 omitidas y 3 xfail cada vez.
 
 ## 2026-12-06 - CI-16 F13: `calc_perdidas_magneticos` por debajo de 50 ms
 
