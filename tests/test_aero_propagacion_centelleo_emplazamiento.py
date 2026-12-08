@@ -259,5 +259,5 @@ def test_p834_fallo_cerrado(monkeypatch, maps):
 def test_p834_ec9_coeficientes():
     # ec. (9) tal como está impresa, en h = 1 km y θ = 10° (suma de los coeficientes escalados)
     den = D("1.314") + D("6.437") + D("2.869") + D("0.2305") + D("0.9428") + D("1.096") + D("0.008583")
-    assert abs(refraction_correction_deg(1, 10) - 1 / den) < D("1E-40")
-    assert abs(refraction_correction_deg(0, 0) - 1 / D("1.314")) < D("1E-40")
+    assert abs(refraction_correction_deg(1, 10) - 1 / den) < D("1E-25")   # 1/den a 28 dígitos
+    assert abs(refraction_correction_deg(0, 0) - 1 / D("1.314")) < D("1E-25")
