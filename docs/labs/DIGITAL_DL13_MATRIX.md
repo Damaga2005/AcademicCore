@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 7)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 8)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 7 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 8 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -13,7 +13,8 @@ lleva el hilo y la cancelación a síntesis, multisalida y otras realizaciones; 
 de cota lagrangiana para QM de 10 variables no mejoró y se retiró (§3.4). El corte 5 arregla
 un defecto del álgebra (DL-1): las sumas de más de 12 términos no se reducían (§3.5). El corte 6
 añade la descripción textual del circuito y distingue 0/1/X/Z sin depender del color (§3.6). El
-corte 7 empieza las cadenas centralizadas y el formato regional de los números, los dos **parciales** (§3.7). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
+corte 7 empieza las cadenas centralizadas y el formato regional de los números, los dos **parciales** (§3.7). El
+corte 8 añade la guía de usuario, atada a la app por una prueba (§3.8). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
 2 de 30 funciones, QM de 10 variables), varias partes de §16 sin hacer, la documentación de usuario y la
 certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -101,7 +102,7 @@ sin afirmar más de lo que esas matrices dicen.
 
 | Punto | Estado |
 |---|---|
-| Documentación de usuario del laboratorio digital | **pendiente** |
+| Documentación de usuario del laboratorio digital | **hecho** (corte 8): `docs/labs/DIGITAL_GUIA_USUARIO.md` (pestañas, funciones, editor y teclado, en vivo, descripción textual, álgebra, Karnaugh, desde imagen, región, límites, lo que falta). `tests/test_dl13_guia_usuario.py`: cada control citado existe, cada límite es la constante del código y las teclas son las del editor. No prueba que la guía sea clara ni completa |
 | Certificación final | **pendiente**: requiere cerrar lo anterior, DL-11 esquemas (sin empezar) y que el usuario decida sobre Ollama y sobre el «umbral acordado» de §13.5 |
 
 ## 2. Recuento
@@ -111,11 +112,11 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos (con prueba) | 10: nombres accesibles, descripción textual, 0/1/X/Z no solo por color, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterio 11 |
+| Hechos (con prueba) | 11: nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterio 11 |
 | Medidos y no cumplen | 2: R2 con 8 variables (2/30 funciones ≥ 1 s), R2 con 10 variables |
 | Parciales | 4: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterio 10, cadenas centralizadas, formato regional |
 | Existían (fases anteriores o comunes a la app) | 10 |
-| Pendientes | 2 |
+| Pendientes | 1: certificación final |
 | No auditados / no probados / no comprobados | 14 |
 
 ## 3. Defectos encontrados y arreglados en el corte 1
@@ -440,6 +441,26 @@ Están migradas 34 claves:
 - los 12 `addTab` de la página leen el catálogo;
 - el trinquete, y un caso que muestra que el inventario detecta un literal.
 
+### 3.8 Corte 8: guía de usuario
+
+`docs/labs/DIGITAL_GUIA_USUARIO.md`, en español, para quien usa la página. Cubre:
+- las doce pestañas;
+- cómo escribir funciones;
+- el editor con su teclado, el modo en vivo y la descripción textual;
+- álgebra, Karnaugh y síntesis (con el cálculo en segundo plano y sus límites conocidos);
+- desde imagen;
+- números y región;
+- una tabla de 16 límites y lo que la aplicación aún no hace.
+
+**Evidencia** (`test_dl13_guia_usuario.py`, 7 pruebas, mismo método que la guía de Circuitos):
+- cada cita «…» de la guía (54) es el texto, el título o el nombre accesible de un control de la
+  página, salvo 7 excepciones con motivo; tres de ellas (textos que solo aparecen al calcular, al
+  leer una imagen o en el sello de un resultado) se comprueban aparte en el catálogo y en el código;
+- cada fila de límites es el valor de la constante nombrada;
+- la tabla de teclas es `KEYS` del editor, y **Ctrl+Mayús+D**, **F2** y **/** están registrados;
+- **comprobado por mutación a mano:** cambiar un control citado, un límite o una tecla en la
+  guía hace fallar la prueba correspondiente.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -460,6 +481,11 @@ Están migradas 34 claves:
   cancelación solo está medido con las funciones de las pruebas: una de álgebra y una
   multisalida. Espresso, multiplexor, decodificador y ROM no tienen puntos de cancelación
   propios; solo se cancelan si pasan por QM.
+- Guía de usuario (corte 8):
+  - la prueba mira que lo citado **exista**, no que la explicación sea correcta, clara o
+    completa;
+  - no cubre cada calculadora ni cada opción;
+  - no la ha leído ningún usuario real.
 - Cadenas y números (corte 7):
   - migración **parcial**: ≈ 6 % de los literales de las vistas y nada del dominio;
   - el inventario es un indicador con un criterio fijo, no un recuento exacto;
@@ -594,6 +620,23 @@ OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovide
   (`waveform.py`, `logic_analyzer.py`).
 - **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
 
+### Corte 8 (2026-12-08)
+
+```
+QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -q tests/test_dl13_guia_usuario.py
+```
+
+**7 passed.** Mutaciones a mano (un control, un límite, una tecla): cada una hace fallar su prueba.
+
+```
+OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 -rf \
+    tests/test_dl13_*.py tests/test_dl1_ui_algebra.py tests/test_dl2_ui_karnaugh.py \
+    tests/test_dl3_ui_editor.py tests/test_architecture.py tests/test_circuits_ci16_guia_usuario.py
+```
+
+**451 passed, 2 xfailed** (los dos xfail estrictos de R2), salida 0, 92 s. **No ejecutados:** la
+batería completa y la CI de GitHub.
+
 ## 6. Siguientes cortes propuestos
 
 1. QM de 10 variables: sigue sin certificar. El corte 4 descartó la relajación lagrangiana
@@ -605,5 +648,5 @@ OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovide
 4. Cadenas centralizadas y formato regional: **parciales** desde el corte 7 (§3.7). Falta
    migrar los 551 literales que quedan, sacar los números de los textos del dominio,
    aceptar la coma decimal en las entradas y, si se decide, los textos en inglés.
-5. Documentación de usuario.
+5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
 6. Auditoría de §18.2 y certificación final (tras DL-11 esquemas y la decisión sobre Ollama).

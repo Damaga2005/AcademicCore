@@ -1,0 +1,211 @@
+# Diseño digital: guía de usuario
+
+Esta guía explica cómo se usa la página «Lógica digital» de AcademicCore. La documentación
+técnica (alcance, motores, pruebas, lo que está y no está verificado) está en
+`DIGITAL_DESIGN_LAB.md` y en las matrices `DIGITAL_DL*_MATRIX.md`.
+
+> **Cómo se mantiene al día.** La prueba `tests/test_dl13_guia_usuario.py` comprueba tres cosas:
+> - cada texto entre comillas angulares («…») de esta guía es el texto o el nombre accesible de
+>   un control de la página;
+> - cada número de la tabla de límites es el valor de la constante del código que se indica;
+> - las teclas y atajos de §3 son los que registra el editor.
+>
+> Si cambia la interfaz o un límite, la prueba falla hasta que se actualiza la guía. Que los
+> controles **existan** no demuestra que la explicación sea completa: esta guía no cubre cada
+> calculadora ni cada opción.
+
+## 1. La página y sus pestañas
+
+En la barra lateral, «Lógica digital» abre la página del laboratorio. Tiene doce pestañas:
+
+| Pestaña | Para qué sirve |
+|---|---|
+| «Captura» | Analizador lógico: elige un «Circuito», asigna sondas a nodos y pulsa «Capturar». La traza se guarda, se carga y se repite («Guardar traza…», «Cargar traza…», «Repetir traza», «Verificar repetición»). |
+| «Editor de circuito» | Dibujar el circuito con puertas, biestables y bloques; probarlo en vivo (§3). |
+| «Tabla de verdad» | Escribe una expresión o `F(A,B,C) = Σm(1,2,4,7) + d(0)` y pulsa «Generar». «Desde el circuito» la saca del editor. Un clic en la salida la cambia (0 → 1 → X → 0). |
+| «Álgebra» | Simplificación con los pasos y la ley de cada uno (§4). |
+| «Karnaugh y síntesis» | Mapa, todas las soluciones mínimas, tus grupos, síntesis en puertas y varias salidas a la vez (§5). |
+| «Comprobación» | Subpestañas «Equivalencia», «Banco de pruebas», «Aserciones», «Testabilidad» y «Temporización». |
+| «Paso a paso» | «Simular paso a paso» el circuito del editor y recorrer los eventos hacia delante y hacia atrás, con la causa de cada cambio. |
+| «Calculadoras» | Bases, códigos, aritmética de enteros… con los pasos («Muéstrame por qué»); el resultado se puede «Enviar al circuito» o «Enviar al álgebra». |
+| «Secuencial» | Diagramas de estados y subpestañas «Tabla», «Minimización», «Síntesis», «Simulación», «Equivalencia» y «Bloques». |
+| «Importar / Exportar» | Leer BLIF, PLA o CSV («Vista previa», «Importar», «Al editor») y exportar el esquema y los informes. |
+| «Desde imagen» | Leer una expresión, una tabla o un mapa de Karnaugh de una foto (§6). |
+| «Ejercicios y proyectos» | Ejercicios generados o del banco, corrección con contraejemplo, y proyectos con versiones. |
+
+Los errores de lectura («no entiendo esta expresión») se escriben en la línea de estado de cada
+pestaña, en español; no salen ventanas emergentes.
+
+## 2. Escribir funciones
+
+Las pestañas que piden una función aceptan:
+- una expresión: `A'BC + AB'C`, `A·B + C`, `(A+B)(A'+C)`; la negación con `'`;
+- la forma de minitérminos: `F(A,B,C,D) = Σm(4,8,10,11,12,15) + d(9,14)`; `d(…)` son las
+  indiferencias.
+
+## 3. El editor de circuito
+
+### Colocar y cablear
+
+Con el ratón se colocan piezas, se arrastra para mover y se tira cable de pin a pin. Con el
+teclado, cada herramienta tiene una tecla:
+
+| Tecla | Herramienta |
+|---|---|
+| **V** | mover / seleccionar |
+| **W** | cable |
+| **I** | entrada |
+| **Q** | salida |
+| **A** | puerta AND |
+| **O** | puerta OR |
+| **N** | puerta NOT |
+| **X** | puerta XOR |
+| **L** | etiqueta |
+| **T** | nota |
+
+Solo con teclado:
+- sin nada elegido, las flechas mueven un cursor de rejilla e **Intro** coloca allí la
+  herramienta;
+- **Tab** recorre los elementos;
+- con la herramienta cable, **Intro** fija como origen el elemento elegido, y una cifra del
+  **1** al **9** lo conecta a ese pin del elemento que elijas después.
+
+Más teclas:
+- **Supr** borra y **Esc** cancela; **R** gira y **M** voltea;
+- las flechas mueven lo elegido (con **Mayús**, de cinco en cinco);
+- **F** encaja el circuito en la ventana; **+** y **-** acercan y alejan.
+
+Atajos:
+- **Ctrl+Z** deshacer y **Ctrl+Y** rehacer;
+- **Ctrl+C**, **Ctrl+X** y **Ctrl+V** copiar, cortar y pegar; **Ctrl+A** seleccionar todo;
+- **F2** renombrar lo elegido;
+- **/** buscar una pieza por nombre;
+- **Ctrl+Mayús+D** abrir la descripción textual (más abajo).
+
+Encima del lienzo están:
+- «Rejilla» y el estilo de símbolos «IEC 60617» o «ANSI/IEEE»;
+- la «Galería…» de ejemplos;
+- «Abrir…» y «Guardar…»;
+- «Usar en el analizador», que valida el circuito y lo añade a la lista «Circuito» de «Captura».
+
+La pestaña lateral «Reglas» revisa el circuito (entradas al aire, salidas en conflicto…) y
+muchos avisos se corrigen con «Arreglar».
+
+### Probar en vivo
+
+Pulsa «En vivo».
+- Un clic en una entrada cambia su valor; **Mayús** + clic es un pulsador: cambia y vuelve solo.
+- «Reiniciar» devuelve los biestables a su valor inicial.
+
+Los cuatro valores se distinguen **sin depender del color**:
+
+| Valor | Cómo se dibuja el cable |
+|---|---|
+| 1 | trazo grueso |
+| 0 | trazo fino |
+| X (desconocido) | raya y punto |
+| Z (alta impedancia) | raya |
+
+Además, el valor se escribe junto a cada pin.
+
+### Descripción textual (lectores de pantalla)
+
+La pestaña lateral «Descripción», o **Ctrl+Mayús+D**, da el circuito en texto: cada elemento
+con sus entradas y de dónde vienen, y sus salidas. En vivo dice además lo que vale cada señal.
+El lienzo tiene un resumen como descripción accesible.
+
+## 4. Álgebra
+
+1. Escribe la expresión, elige suma de productos o producto de sumas y pulsa «Simplificar».
+2. Recorre los pasos con «Paso anterior» y «Paso siguiente»; cada paso dice qué ley se aplicó.
+   «Muéstrame por qué» lo explica.
+3. En «Comprueba tu paso» escribe tú la siguiente expresión (y, si quieres, la ley) y pulsa
+   «Comprobar»: si no es equivalente, te da un contraejemplo.
+
+**Cálculos largos.** Si el cálculo tarda más de 300 ms aparece «Calculando…» con el número de
+pasos hechos y un botón «Cancelar». Mientras tanto la ventana sigue respondiendo.
+
+**Límite conocido.** Con muchas variables (probado con 8) el álgebra termina en unos segundos,
+pero el resultado es una expresión **reducida, no necesariamente mínima**. En un caso de prueba
+quedan 374 literales cuando el mínimo es 297. Para el mínimo, usa «Karnaugh y síntesis».
+
+## 5. Karnaugh y síntesis
+
+1. Escribe la función, elige agrupar unos o ceros y el criterio de coste, y pulsa «Resolver».
+   - Se dibuja el mapa con los grupos de una solución.
+   - Se listan **todas** las soluciones mínimas.
+   - Se explica el método (Quine-McCluskey y Petrick).
+2. «Tus grupos»: escribe tus grupos, celdas separadas por comas y grupos por `;` (`0,1,4,5; 3,7`).
+   Pulsa «Revisar mis grupos» y recibirás el diagnóstico de cada uno.
+3. «Síntesis»: AND-OR, OR-AND, solo NAND o solo NOR, con fan-in opcional. Pulsa «Sintetizar» y
+   después «Abrir en el editor».
+4. «Multisalida»: varias funciones, una por línea y con las mismas variables. Pulsa
+   «Minimizar juntas» para compartir términos.
+5. «Otras realizaciones»: la función con multiplexores y otros bloques.
+
+«Resolver», «Sintetizar» y «Minimizar juntas» van en segundo plano, igual que el álgebra. Pasados
+300 ms se ve el avance y aparece «Cancelar». Solo hay un cálculo a la vez.
+
+**Límite conocido.** Hasta 12 variables se aceptan. Con 10 variables y muchos implicantes, la
+búsqueda del mínimo puede pasar del presupuesto de nodos. Entonces el resultado se da **sin
+certificado de mínimo**, con el sello «Verificada · ⚠ no certificada como mínima».
+
+## 6. Desde imagen
+
+1. Abre, pega o arrastra una imagen y elige qué contiene: expresión, tabla de verdad o mapa de
+   Karnaugh.
+2. Si la foto está torcida, usa «Proponer esquinas» o «Esquinas», y después «Enderezar» y
+   «Recortar».
+3. Pulsa «Leer». Va en segundo plano y se puede «Cancelar».
+4. El resultado es un **borrador** marcado «Reconocido automáticamente — revisa». Corrígelo si
+   hace falta.
+5. Opcionalmente, «Comparar» con el enunciado.
+6. Envíalo con «Al Álgebra», «A Karnaugh» o «Al editor».
+
+Todo se hace en el ordenador, sin enviar la imagen a ningún servicio. La lectura **puede
+equivocarse**: revisa siempre el borrador.
+
+## 7. Números y región
+
+Los tiempos de «Captura» (eje, tabla de transiciones) y de la onda de cinco valores se escriben
+con los separadores de la región del sistema: en español, «0,5» y «12.345». Se escriben exactos,
+sin redondear.
+
+Lo que sigue con punto decimal:
+- los textos que generan los motores: informes de temporización, calculadoras, explicaciones;
+- los ficheros que se guardan.
+
+Al **escribir** un número, usa el punto.
+
+## 8. Límites
+
+| Qué | Valor | Dónde |
+|---|---|---|
+| Variables de una tabla de verdad | 20 | `domain/digital/boolean/truth.py` `MAX_VARIABLES` |
+| Variables en Karnaugh / Quine-McCluskey | 12 | `domain/digital/boolean/qm.py` `MAX_VARIABLES_QM` |
+| Implicantes primos | 4000 | `domain/digital/boolean/qm.py` `MAX_PRIMOS` |
+| Nodos de la búsqueda del mínimo antes de renunciar al certificado | 600000 | `domain/digital/boolean/qm.py` `MAX_NODOS` |
+| Salidas en «Multisalida» | 4 | `domain/digital/boolean/qm.py` `MAX_SALIDAS` |
+| Caracteres de una expresión escrita | 4096 | `domain/digital/boolean/parse.py` `MAX_TEXT` |
+| Elementos en el editor | 5000 | `application/digital_design.py` `MAX_ELEMENTS` |
+| Puertas de una síntesis que se abre en el editor | 60 | `domain/digital/boolean/synth.py` `MAX_PUERTAS_EDITOR` |
+| Anchura de un bus | 32 | `domain/digital/esquema.py` `MAX_BUS` |
+| Niveles de subcircuitos anidados | 6 | `domain/digital/esquema.py` `MAX_ANIDADO` |
+| Estados de una máquina de estados | 4096 | `domain/digital/seq/fsm.py` `MAX_ESTADOS` |
+| Entradas de una máquina de estados | 12 | `domain/digital/seq/fsm.py` `MAX_ENTRADAS` |
+| Bits de palabra en las calculadoras de enteros | 256 | `domain/digital/calc/comun.py` `MAX_BITS` |
+| Vectores de un banco de pruebas | 65536 | `domain/digital/testbench.py` `MAX_VECTORES` |
+| Variables de un ejercicio generado | 10 | `domain/digital/ejercicios.py` `MAX_VARIABLES` |
+| Espera antes de mostrar «Calculando…» (ms) | 300 | `ui/digital_karnaugh_view.py` `DigitalKarnaughView.ESPERA_MS` |
+
+Pasado un límite, el motor rechaza el cálculo con un aviso en la línea de estado. Hay una excepción: la búsqueda del
+mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
+
+## 9. Lo que la aplicación aún no hace
+
+- No hay textos en inglés. La página está preparada para otro idioma, pero solo las pestañas y
+  los textos de cálculo en segundo plano salen de un catálogo.
+- Las entradas numéricas no aceptan la coma decimal.
+- La lectura desde imagen es un borrador: no está certificada.
+- El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede
+  quedarse sin certificado (§5).

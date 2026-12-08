@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 8: guía de usuario
+
+- Nueva guía `docs/labs/DIGITAL_GUIA_USUARIO.md`: pestañas, cómo escribir funciones, editor y teclado, modo en vivo, descripción textual, álgebra, Karnaugh, lectura desde imagen, números y región, límites y lo que falta.
+- `tests/test_dl13_guia_usuario.py` falla si la guía cita un control que no existe, un límite distinto del código o una tecla que el editor no usa.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 7 (parcial): catálogo de textos y números regionales
 
 - Los tiempos del analizador y de la onda de cinco valores (ejes, tabla de transiciones, resumen accesible) se muestran con los separadores de la región («0,5», «12.345» en español). Exacto, solo al mostrar; los ficheros siguen con punto.
