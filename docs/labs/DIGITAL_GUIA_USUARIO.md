@@ -175,7 +175,12 @@ Lo que sigue con punto decimal:
 - los textos que generan los motores: informes de temporización, calculadoras, explicaciones;
 - los ficheros que se guardan.
 
-Al **escribir** un número, usa el punto.
+Al **escribir** un número, en los campos de un solo valor vale tanto la coma de la región
+como el punto: «0,5» y «0.5». Ejemplos: inicio y fin de la captura, periodo, retardos.
+
+- En las listas (instantes de cambio, conjuntos de minitérminos) la coma separa elementos:
+  usa ahí el punto decimal.
+- En las calculadoras, usa el punto.
 
 ## 8. Límites
 
@@ -203,9 +208,10 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
 
 ## 9. Lo que la aplicación aún no hace
 
-- No hay textos en inglés. La página está preparada para otro idioma, pero solo las pestañas y
-  los textos de cálculo en segundo plano salen de un catálogo.
-- Las entradas numéricas no aceptan la coma decimal.
+- No hay textos en inglés. La página está preparada para otro idioma: sus textos salen de
+  un catálogo. Los que generan los motores (nombres de leyes, plantillas, explicaciones) aún
+  no.
+- La coma decimal solo vale en los campos de un número (§7).
 - La lectura desde imagen es un borrador: no está certificada.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede
   quedarse sin certificado (§5).

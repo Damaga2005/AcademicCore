@@ -43,6 +43,8 @@ from PySide6.QtWidgets import (
 from academic_core.application import digital_seq as Q
 from academic_core.domain.digital.seq.texto import a_texto, desde_texto
 from academic_core.errors import AcademicCoreError, ValidationError
+from academic_core.ui import textos_digital as TX
+from academic_core.ui.regional import entrada
 from academic_core.ui.theme import current_tokens
 
 RADIO = 26
@@ -84,7 +86,7 @@ class DiagramaEstados(QWidget):
         self.setMinimumSize(360, 300)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName("Diagrama de estados")
+        self.setAccessibleName(TX.t("seq.diagrama_estados"))
 
     # geometría
     def estado_en(self, p: QPointF) -> str | None:
@@ -195,7 +197,7 @@ class DiagramaEstados(QWidget):
             elif self.herramienta == "arco" and e is not None:
                 if self._origen is None:
                     self._origen = e
-                    self.aviso.emit(f"Origen {e}: ahora el destino.")
+                    self.aviso.emit(TX.t("seq.origen_ahora_destino", e=e))
                 else:
                     self.pedir_arco(self._origen, e)
                     self._origen = None
@@ -244,7 +246,7 @@ class DiagramaEstados(QWidget):
     def pedir_arco(self, o: str, d: str) -> None:
         g = self.diagrama
         if g.entradas:
-            cond, ok = QInputDialog.getText(self, "Arco", f"Condición {o} → {d} sobre "
+            cond, ok = QInputDialog.getText(self, TX.t("seq.arco"), f"Condición {o} → {d} sobre "
                                             f"{' '.join(g.entradas)} (0, 1 o -)",
                                             text="-" * len(g.entradas))
             if not ok:
@@ -253,7 +255,7 @@ class DiagramaEstados(QWidget):
             cond = ""
         sal = None
         if g.tipo == "mealy":
-            sal, ok = QInputDialog.getText(self, "Arco", f"Salida {' '.join(g.salidas)}",
+            sal, ok = QInputDialog.getText(self, TX.t("seq.arco"), f"Salida {' '.join(g.salidas)}",
                                            text="0" * len(g.salidas))
             if not ok:
                 return
@@ -267,7 +269,7 @@ class DiagramaEstados(QWidget):
         if self.diagrama.tipo == "moore":
             campos.append(("salida", f"Salida ({' '.join(self.diagrama.salidas)})",
                            v.get("salida", ""), "text"))
-        campos.append(("inicial", "Estado inicial", [("No", "no"), ("Sí", "si")]
+        campos.append(("inicial", TX.t("seq.estado_inicial"), [("No", "no"), ("Sí", "si")]
                        if self.diagrama.inicial != e else [("Sí", "si"), ("No", "no")], "combo"))
         got = prompt_form(self, f"Estado {e}", campos, primary="Aplicar")
         if not got:
@@ -296,7 +298,7 @@ class Cronograma(QWidget):
         self.tiempos: list = []
         self.fin = 1
         self.setMinimumHeight(140)
-        self.setAccessibleName("Cronograma")
+        self.setAccessibleName(TX.t("seq.cronograma"))
 
     def poner_ciclos(self, senales: list) -> None:
         self.ciclos, self.tiempos = list(senales), []
@@ -361,26 +363,26 @@ class DigitalSeqView(QWidget):
         raiz = QVBoxLayout(self)
         barra = QHBoxLayout()
         self.plantilla = QComboBox()
-        self.plantilla.setAccessibleName("Plantilla de FSM")
+        self.plantilla.setAccessibleName(TX.t("seq.plantilla_fsm"))
         self.plantilla.addItems(Q.plantillas())
-        b_pl = QPushButton("Cargar plantilla")
+        b_pl = QPushButton(TX.t("seq.cargar_plantilla"))
         b_pl.clicked.connect(self.cargar_plantilla)
         self.tipo = QComboBox()
-        self.tipo.addItem("Moore", "moore")
-        self.tipo.addItem("Mealy", "mealy")
-        self.tipo.setAccessibleName("Tipo de máquina")
+        self.tipo.addItem(TX.t("seq.moore"), "moore")
+        self.tipo.addItem(TX.t("seq.mealy"), "mealy")
+        self.tipo.setAccessibleName(TX.t("seq.tipo_maquina"))
         self.ent = QLineEdit("X")
-        self.ent.setAccessibleName("Entradas")
+        self.ent.setAccessibleName(TX.t("seq.entradas"))
         self.sal = QLineEdit("Y")
-        self.sal.setAccessibleName("Salidas")
-        b_nueva = QPushButton("Nueva máquina")
+        self.sal.setAccessibleName(TX.t("seq.salidas"))
+        b_nueva = QPushButton(TX.t("seq.nueva_maquina"))
         b_nueva.clicked.connect(self.nueva)
-        b_guardar = QPushButton("Guardar…")
+        b_guardar = QPushButton(TX.t("seq.guardar"))
         b_guardar.clicked.connect(self._guardar)
-        b_abrir = QPushButton("Abrir…")
+        b_abrir = QPushButton(TX.t("seq.abrir"))
         b_abrir.clicked.connect(self._abrir)
-        for w in (QLabel("Plantilla:"), self.plantilla, b_pl, QLabel("Tipo:"), self.tipo,
-                  QLabel("Entradas:"), self.ent, QLabel("Salidas:"), self.sal, b_nueva,
+        for w in (QLabel(TX.t("seq.plantilla")), self.plantilla, b_pl, QLabel(TX.t("seq.tipo")), self.tipo,
+                  QLabel(TX.t("seq.entradas_2")), self.ent, QLabel(TX.t("seq.salidas_2")), self.sal, b_nueva,
                   b_guardar, b_abrir):
             barra.addWidget(w)
         barra.addStretch(1)
@@ -389,7 +391,7 @@ class DigitalSeqView(QWidget):
         self.diagrama = DiagramaEstados()
         self.botones_herr = {}
         for clave, nombre in DiagramaEstados.HERRAMIENTAS:
-            b = QPushButton(nombre)
+            b = QPushButton(TX.tr(nombre))
             b.setCheckable(True)
             b.clicked.connect(lambda _=False, c=clave: self.set_herramienta(c))
             herr.addWidget(b)
@@ -419,39 +421,39 @@ class DigitalSeqView(QWidget):
     def _tab_tabla(self) -> None:
         w = QWidget()
         v = QVBoxLayout(w)
-        self.tabla = _texto("Tabla de estados (editable)", solo_lectura=False)
+        self.tabla = _texto(TX.t("seq.tabla_estados_editable"), solo_lectura=False)
         fila = QHBoxLayout()
-        b1 = QPushButton("Diagrama → tabla")
+        b1 = QPushButton(TX.t("seq.diagrama_tabla"))
         b1.clicked.connect(self.diagrama_a_tabla)
-        b2 = QPushButton("Tabla → diagrama")
+        b2 = QPushButton(TX.t("seq.tabla_diagrama"))
         b2.clicked.connect(self.tabla_a_diagrama)
         fila.addWidget(b1)
         fila.addWidget(b2)
         fila.addStretch(1)
         self.diag = QLabel("")
         self.diag.setWordWrap(True)
-        self.diag.setAccessibleName("Diagnóstico del diagrama")
+        self.diag.setAccessibleName(TX.t("seq.diagnostico_diagrama"))
         v.addLayout(fila)
         v.addWidget(self.tabla, 1)
         v.addWidget(self.diag)
-        self.tabs.addTab(w, "Tabla")
+        self.tabs.addTab(w, TX.t("seq.tabla"))
 
     def _tab_minimizacion(self) -> None:
         w = QWidget()
         v = QVBoxLayout(w)
         fila = QHBoxLayout()
-        b = QPushButton("Minimizar")
+        b = QPushButton(TX.t("seq.minimizar"))
         b.clicked.connect(self.minimizar)
-        self.b_reducida = QPushButton("Usar la reducida")
+        self.b_reducida = QPushButton(TX.t("seq.usar_reducida"))
         self.b_reducida.setEnabled(False)
         self.b_reducida.clicked.connect(self._usar_reducida)
         fila.addWidget(b)
         fila.addWidget(self.b_reducida)
         fila.addStretch(1)
-        self.min_txt = _texto("Minimización paso a paso")
+        self.min_txt = _texto(TX.t("seq.minimizacion_paso_paso"))
         v.addLayout(fila)
         v.addWidget(self.min_txt, 1)
-        self.tabs.addTab(w, "Minimización")
+        self.tabs.addTab(w, TX.t("seq.minimizacion"))
         self._reducida = ""
 
     def _tab_sintesis(self) -> None:
@@ -461,57 +463,56 @@ class DigitalSeqView(QWidget):
         self.cod = QComboBox()
         self.cod.setEditable(True)
         self.cod.addItems(["binario", "gray", "one-hot"])
-        self.cod.setToolTip("O a mano: S0=00, S1=01, …")
-        self.cod.setAccessibleName("Asignación de estados")
-        self.cod.lineEdit().setAccessibleName("Asignación de estados (texto)")
+        self.cod.setToolTip(TX.t("seq.mano_s_s"))
+        self.cod.setAccessibleName(TX.t("seq.asignacion_estados"))
+        self.cod.lineEdit().setAccessibleName(TX.t("seq.asignacion_estados_texto"))
         self.bies = QComboBox()
         self.bies.addItems(["D", "T", "JK", "SR"])
-        self.bies.setAccessibleName("Biestable")
+        self.bies.setAccessibleName(TX.t("seq.biestable"))
         self.no_usados = QComboBox()
-        self.no_usados.addItem("Indiferentes", "indiferente")
-        self.no_usados.addItem("Van al estado inicial (recuperación)", "inicial")
-        self.no_usados.setAccessibleName("Códigos no usados")
-        self.min_antes = QCheckBox("Minimizar antes")
-        f.addRow("Asignación", self.cod)
-        f.addRow("Biestable", self.bies)
-        f.addRow("Códigos no usados", self.no_usados)
+        self.no_usados.addItem(TX.t("seq.indiferentes"), "indiferente")
+        self.no_usados.addItem(TX.t("seq.van_estado_inicial_recuperacion"), "inicial")
+        self.no_usados.setAccessibleName(TX.t("seq.codigos_no_usados"))
+        self.min_antes = QCheckBox(TX.t("seq.minimizar_antes"))
+        f.addRow(TX.t("seq.asignacion"), self.cod)
+        f.addRow(TX.t("seq.biestable"), self.bies)
+        f.addRow(TX.t("seq.codigos_no_usados"), self.no_usados)
         f.addRow("", self.min_antes)
         fila = QHBoxLayout()
-        b = QPushButton("Sintetizar")
+        b = QPushButton(TX.t("seq.sintetizar"))
         b.clicked.connect(self.sintetizar)
-        self.b_editor = QPushButton("Abrir circuito en el editor")
+        self.b_editor = QPushButton(TX.t("seq.abrir_circuito_editor"))
         self.b_editor.setEnabled(False)
         self.b_editor.clicked.connect(self._abrir_editor)
-        b_pq = QPushButton("Muéstrame por qué")
+        b_pq = QPushButton(TX.t("seq.muestrame"))
         b_pq.clicked.connect(self.por_que)
         for x in (b, self.b_editor, b_pq):
             fila.addWidget(x)
         fila.addStretch(1)
-        self.sint_txt = _texto("Síntesis")
+        self.sint_txt = _texto(TX.t("seq.sintesis"))
         v.addLayout(f)
         v.addLayout(fila)
         v.addWidget(self.sint_txt, 1)
-        self.tabs.addTab(w, "Síntesis")
+        self.tabs.addTab(w, TX.t("seq.sintesis"))
 
     def _tab_simulacion(self) -> None:
         w = QWidget()
         v = QVBoxLayout(w)
         fila = QHBoxLayout()
         self.secuencia = QLineEdit("1 0 1 1 0 1 1")
-        self.secuencia.setAccessibleName("Secuencia de entradas")
-        self.secuencia.setToolTip("Combinaciones separadas por espacios (p. ej. 01 10 11); sin "
-                                  "entradas, el número de ciclos")
-        b = QPushButton("Simular")
+        self.secuencia.setAccessibleName(TX.t("seq.secuencia_entradas"))
+        self.secuencia.setToolTip(TX.t("seq.combinaciones_separadas_espacios_p"))
+        b = QPushButton(TX.t("seq.simular"))
         b.clicked.connect(self.simular)
-        self.b_ant = QPushButton("◀ Paso")
+        self.b_ant = QPushButton(TX.t("seq.paso"))
         self.b_ant.clicked.connect(lambda: self.ir_a_paso(self._paso - 1))
-        self.b_sig = QPushButton("Paso ▶")
+        self.b_sig = QPushButton(TX.t("seq.paso_2"))
         self.b_sig.clicked.connect(lambda: self.ir_a_paso(self._paso + 1))
-        for x in (QLabel("Entradas:"), self.secuencia, b, self.b_ant, self.b_sig):
+        for x in (QLabel(TX.t("seq.entradas_2")), self.secuencia, b, self.b_ant, self.b_sig):
             fila.addWidget(x)
         self.paso_lbl = QLabel("")
         fila.addWidget(self.paso_lbl, 1)
-        self.sim_txt = _texto("Simulación de la FSM")
+        self.sim_txt = _texto(TX.t("seq.simulacion_fsm"))
         self.crono = Cronograma()
         sc = QScrollArea()
         sc.setWidgetResizable(True)
@@ -519,27 +520,27 @@ class DigitalSeqView(QWidget):
         v.addLayout(fila)
         v.addWidget(self.sim_txt, 1)
         v.addWidget(sc, 1)
-        self.tabs.addTab(w, "Simulación")
+        self.tabs.addTab(w, TX.t("seq.simulacion"))
         self._paso = 0
 
     def _tab_equivalencia(self) -> None:
         w = QWidget()
         v = QVBoxLayout(w)
-        v.addWidget(QLabel("Otra tabla (la de la pestaña «Tabla» es la A):"))
-        self.tabla_b = _texto("Tabla B", solo_lectura=False)
+        v.addWidget(QLabel(TX.t("seq.otra_tabla_pestana_tabla")))
+        self.tabla_b = _texto(TX.t("seq.tabla_b"), solo_lectura=False)
         fila = QHBoxLayout()
-        b = QPushButton("Comparar")
+        b = QPushButton(TX.t("seq.comparar"))
         b.clicked.connect(self.comparar)
-        b2 = QPushButton("Copiar la A")
+        b2 = QPushButton(TX.t("seq.copiar"))
         b2.clicked.connect(lambda: self.tabla_b.setPlainText(self.tabla.toPlainText()))
         fila.addWidget(b)
         fila.addWidget(b2)
         fila.addStretch(1)
-        self.eq_txt = _texto("Resultado de la equivalencia")
+        self.eq_txt = _texto(TX.t("seq.resultado_equivalencia"))
         v.addWidget(self.tabla_b, 1)
         v.addLayout(fila)
         v.addWidget(self.eq_txt, 1)
-        self.tabs.addTab(w, "Equivalencia")
+        self.tabs.addTab(w, TX.t("seq.equivalencia"))
 
     def _tab_bloques(self) -> None:
         w = QWidget()
@@ -549,54 +550,54 @@ class DigitalSeqView(QWidget):
         self.cnt_n.setRange(1, 8)
         self.cnt_n.setValue(4)
         self.cnt_sentido = QComboBox()
-        self.cnt_sentido.addItem("Ascendente", "asc")
-        self.cnt_sentido.addItem("Descendente", "desc")
+        self.cnt_sentido.addItem(TX.t("seq.ascendente"), "asc")
+        self.cnt_sentido.addItem(TX.t("seq.descendente"), "desc")
         self.cnt_mod = QSpinBox()
         self.cnt_mod.setRange(0, 255)
-        self.cnt_mod.setSpecialValueText("sin módulo")
+        self.cnt_mod.setSpecialValueText(TX.t("seq.sin_modulo"))
         self.cnt_tpd = QLineEdit("1")
         self.cnt_pulsos = QSpinBox()
         self.cnt_pulsos.setRange(1, 64)
         self.cnt_pulsos.setValue(16)
-        b_cnt = QPushButton("Contador asíncrono")
+        b_cnt = QPushButton(TX.t("seq.contador_asincrono"))
         b_cnt.clicked.connect(self.contador)
-        f.addRow("Bits", self.cnt_n)
-        f.addRow("Sentido", self.cnt_sentido)
-        f.addRow("Módulo (puesta a cero asíncrona)", self.cnt_mod)
-        f.addRow("tpd de cada biestable", self.cnt_tpd)
+        f.addRow(TX.t("seq.bits"), self.cnt_n)
+        f.addRow(TX.t("seq.sentido"), self.cnt_sentido)
+        f.addRow(TX.t("seq.modulo_puesta_cero_asincrona"), self.cnt_mod)
+        f.addRow(TX.t("seq.tpd_cada_biestable"), self.cnt_tpd)
         self.cnt_periodo = QLineEdit("20")
         self.cnt_ancho = QLineEdit("")
-        self.cnt_ancho.setPlaceholderText("vacío = no comprobar")
-        f.addRow("Periodo de CLK", self.cnt_periodo)
-        f.addRow("Pulsos de reloj", self.cnt_pulsos)
-        f.addRow("Ancho mínimo de pulso", self.cnt_ancho)
+        self.cnt_ancho.setPlaceholderText(TX.t("seq.vacio_no_comprobar"))
+        f.addRow(TX.t("seq.periodo_clk"), self.cnt_periodo)
+        f.addRow(TX.t("seq.pulsos_reloj"), self.cnt_pulsos)
+        f.addRow(TX.t("seq.ancho_minimo_pulso"), self.cnt_ancho)
         f.addRow("", b_cnt)
         self.ff_tipo = QComboBox()
         self.ff_tipo.addItems(["D", "T", "JK", "SR"])
-        b_ff = QPushButton("Tablas del biestable")
+        b_ff = QPushButton(TX.t("seq.tablas_biestable"))
         b_ff.clicked.connect(lambda: self._salida_bloque(
             lambda: Q.tablas_biestable(self.ff_tipo.currentText())))
-        f.addRow("Biestable", self.ff_tipo)
+        f.addRow(TX.t("seq.biestable"), self.ff_tipo)
         f.addRow("", b_ff)
         self.ms_d = QLineEdit("0110101")
         self.ms_clk = QLineEdit("0101010")
-        b_ms = QPushButton("Maestro-esclavo desde puertas")
+        b_ms = QPushButton(TX.t("seq.maestro_esclavo_desde_puertas"))
         b_ms.clicked.connect(lambda: self._salida_bloque(
             lambda: Q.maestro_esclavo(self.ms_d.text(), self.ms_clk.text())))
         f.addRow("D", self.ms_d)
         f.addRow("CLK", self.ms_clk)
         f.addRow("", b_ms)
         self.ms_retardos = QLineEdit("inv=3 g1=2")
-        self.ms_retardos.setAccessibleName("Retardos del maestro-esclavo")
-        b_ven = QPushButton("Maestro-esclavo: setup y hold mínimos exactos")
+        self.ms_retardos.setAccessibleName(TX.t("seq.retardos_maestro_esclavo"))
+        b_ven = QPushButton(TX.t("seq.maestro_esclavo_setup_hold"))
         b_ven.clicked.connect(lambda: self._salida_bloque(
             lambda: Q.ventana_maestro_esclavo(self.ms_retardos.text())))
-        f.addRow("Retardos (PUERTA=valor)", self.ms_retardos)
+        f.addRow(TX.t("seq.retardos_puerta_valor"), self.ms_retardos)
         f.addRow("", b_ven)
         self.jk_j = QLineEdit("0010000")
         self.jk_k = QLineEdit("0000000")
         self.jk_clk = QLineEdit("0111100")
-        b_jk = QPushButton("JK maestro-esclavo desde puertas")
+        b_jk = QPushButton(TX.t("seq.jk_maestro_esclavo_desde"))
         b_jk.clicked.connect(lambda: self._salida_bloque(
             lambda: Q.maestro_esclavo_jk(self.jk_j.text(), self.jk_k.text(), self.jk_clk.text())))
         f.addRow("J", self.jk_j)
@@ -607,82 +608,82 @@ class DigitalSeqView(QWidget):
         self.fifo_prof = QSpinBox()
         self.fifo_prof.setRange(1, 64)
         self.fifo_prof.setValue(2)
-        b_fifo = QPushButton("FIFO")
+        b_fifo = QPushButton(TX.t("seq.fifo"))
         b_fifo.clicked.connect(lambda: self._salida_bloque(
             lambda: Q.fifo(self.fifo_prof.value(), 8, self.fifo_ops.text())))
-        f.addRow("FIFO: profundidad", self.fifo_prof)
-        f.addRow("FIFO: operaciones", self.fifo_ops)
+        f.addRow(TX.t("seq.fifo_profundidad"), self.fifo_prof)
+        f.addRow(TX.t("seq.fifo_operaciones"), self.fifo_ops)
         f.addRow("", b_fifo)
         self.mem_org = QLineEdit("4k × 8")
         self.mem_chip = QLineEdit("1k × 4")
         self.mem_lineas = QLineEdit("")
-        self.mem_lineas.setPlaceholderText("vacío = sin multiplexar")
-        b_mem = QPushButton("Memoria: dimensionar y ampliar")
+        self.mem_lineas.setPlaceholderText(TX.t("seq.vacio_sin_multiplexar"))
+        b_mem = QPushButton(TX.t("seq.memoria_dimensionar_ampliar"))
         b_mem.clicked.connect(lambda: self._salida_bloque(
             lambda: Q.memoria(self.mem_org.text(), self.mem_chip.text(), self.mem_lineas.text())))
-        f.addRow("Memoria (palabras × ancho)", self.mem_org)
-        f.addRow("Chip disponible", self.mem_chip)
-        f.addRow("Patillas de dirección", self.mem_lineas)
+        f.addRow(TX.t("seq.memoria_palabras_ancho"), self.mem_org)
+        f.addRow(TX.t("seq.chip_disponible"), self.mem_chip)
+        f.addRow(TX.t("seq.patillas_direccion"), self.mem_lineas)
         f.addRow("", b_mem)
         self.meta = {k: QLineEdit(v) for k, v in (("etapas", "2"), ("f_clk", "100e6"), ("f_dato", "10e6"),
                                                   ("tpd", "1e-10"), ("t_setup", "5e-11"),
                                                   ("tau", "2e-11"), ("t_w", "1e-10"), ("obj", "10"))}
-        nombres = {"etapas": "Etapas", "f_clk": "f_clk (Hz)", "f_dato": "f_dato (Hz)",
-                   "tpd": "tpd (s)", "t_setup": "t_setup (s)", "tau": "τ (s)", "t_w": "T_w (s)",
-                   "obj": "MTBF objetivo (años)"}
+        nombres = {"etapas": TX.t("seq.etapas"), "f_clk": TX.t("seq.f_clk_hz"), "f_dato": TX.t("seq.f_dato_hz"),
+                   "tpd": TX.t("seq.tpd_s"), "t_setup": TX.t("seq.t_setup_s"), "tau": "τ (s)", "t_w": "T_w (s)",
+                   "obj": TX.t("seq.mtbf_objetivo_anos")}
         for k, e in self.meta.items():
             e.setAccessibleName(nombres[k])
             f.addRow(nombres[k], e)
-        b_meta = QPushButton("Metaestabilidad (MTBF)")
+        b_meta = QPushButton(TX.t("seq.metaestabilidad_mtbf"))
         b_meta.clicked.connect(self._metaestabilidad)
         f.addRow("", b_meta)
         self.sinc = {k: QLineEdit(v) for k, v in (("inicial", "0"), ("cambios", "9.9, 30.5"),
                                                   ("periodo", "10"), ("flancos", "5"),
                                                   ("etapas", "2"), ("ts", "0.5"), ("th", "0.2"))}
-        nombres_s = {"inicial": "Sincronizador: dato inicial", "cambios": "Cambios del dato (t)",
-                     "periodo": "Periodo del reloj", "flancos": "Flancos", "etapas": "Etapas",
+        nombres_s = {"inicial": TX.t("seq.sincronizador_dato_inicial"), "cambios": TX.t("seq.cambios_dato_t"),
+                     "periodo": TX.t("seq.periodo_reloj"), "flancos": TX.t("seq.flancos"), "etapas": TX.t("seq.etapas"),
                      "ts": "t_setup", "th": "t_hold"}
         for k, e in self.sinc.items():
             e.setAccessibleName(nombres_s[k])
             f.addRow(nombres_s[k], e)
-        b_sinc = QPushButton("Sincronizador: salidas posibles")
+        b_sinc = QPushButton(TX.t("seq.sincronizador_salidas_posibles"))
         b_sinc.clicked.connect(lambda: self._salida_bloque(lambda: Q.sincronizador(
-            self.sinc["inicial"].text(), self.sinc["cambios"].text(), self.sinc["periodo"].text(),
+            self.sinc["inicial"].text(), self.sinc["cambios"].text(), entrada(self.sinc["periodo"].text()),
             self.sinc["flancos"].text(), self.sinc["etapas"].text(),
-            self.sinc["ts"].text(), self.sinc["th"].text())))
+            entrada(self.sinc["ts"].text()), entrada(self.sinc["th"].text()))))
         f.addRow("", b_sinc)
         self.sinc_c = {k: QLineEdit(v) for k, v in (("tcq", "1"), ("tau", "0.5"), ("t0", "1"),
                                                     ("ruido", ""))}
-        self.sinc_c["ruido"].setPlaceholderText("vacío = sin ruido; σ en unidades de tiempo")
-        nombres_c = {"tcq": "Continuo: tcq de la 1.ª etapa", "tau": "Continuo: τ",
-                     "t0": "Continuo: ventana T0", "ruido": "Continuo: ruido σ"}
+        self.sinc_c["ruido"].setPlaceholderText(TX.t("seq.vacio_sin_ruido_unidades"))
+        nombres_c = {"tcq": TX.t("seq.continuo_tcq_etapa"), "tau": TX.t("seq.continuo"),
+                     "t0": TX.t("seq.continuo_ventana_t"), "ruido": TX.t("seq.continuo_ruido")}
         for k, e in self.sinc_c.items():
             e.setAccessibleName(nombres_c[k])
             f.addRow(nombres_c[k], e)
-        b_cont = QPushButton("Sincronizador: resolución en tiempo continuo")
+        b_cont = QPushButton(TX.t("seq.sincronizador_resolucion_tiempo_continuo"))
         b_cont.clicked.connect(lambda: self._salida_bloque(lambda: Q.sincronizador_continuo(
-            self.sinc["inicial"].text(), self.sinc["cambios"].text(), self.sinc["periodo"].text(),
-            self.sinc["flancos"].text(), self.sinc_c["tcq"].text(), self.sinc["ts"].text(),
-            self.sinc_c["tau"].text(), self.sinc_c["t0"].text(), self.sinc_c["ruido"].text())))
+            self.sinc["inicial"].text(), self.sinc["cambios"].text(), entrada(self.sinc["periodo"].text()),
+            self.sinc["flancos"].text(), entrada(self.sinc_c["tcq"].text()), entrada(self.sinc["ts"].text()),
+            entrada(self.sinc_c["tau"].text()), entrada(self.sinc_c["t0"].text()), entrada(self.sinc_c["ruido"].text()))))
         f.addRow("", b_cont)
         self.temp_red = QPlainTextEdit(Q._EJEMPLO_TEMPORIZACION)
-        self.temp_red.setAccessibleName("Temporización: red")
+        self.temp_red.setAccessibleName(TX.t("seq.temporizacion_red"))
         self.temp_red.setFixedHeight(150)
         _mono(self.temp_red)
         self.temp_periodo = QLineEdit("")
-        self.temp_periodo.setPlaceholderText("vacío = solo periodo mínimo y hold")
-        self.temp_periodo.setAccessibleName("Temporización: periodo")
+        self.temp_periodo.setPlaceholderText(TX.t("seq.vacio_solo_periodo_minimo"))
+        self.temp_periodo.setAccessibleName(TX.t("seq.temporizacion_periodo"))
         self.temp_tcd = QLineEdit("")
-        self.temp_tcd.setPlaceholderText("vacío = no; nombre de un componente (red de un reloj)")
-        self.temp_tcd.setAccessibleName("Temporización: tcd mínimo de")
-        b_temp = QPushButton("Temporización: periodo mínimo, setup/hold y desfase")
+        self.temp_tcd.setPlaceholderText(TX.t("seq.vacio_no_nombre_componente"))
+        self.temp_tcd.setAccessibleName(TX.t("seq.temporizacion_tcd_minimo"))
+        b_temp = QPushButton(TX.t("seq.temporizacion_periodo_minimo_setup"))
         b_temp.clicked.connect(lambda: self._salida_bloque(lambda: Q.temporizacion(
-            self.temp_red.toPlainText(), self.temp_periodo.text(), self.temp_tcd.text())))
-        b_fases = QPushButton("Cargar ejemplo de dos fases con latches")
+            self.temp_red.toPlainText(), entrada(self.temp_periodo.text()), entrada(self.temp_tcd.text()))))
+        b_fases = QPushButton(TX.t("seq.cargar_ejemplo_dos_fases"))
         b_fases.clicked.connect(lambda: self.temp_red.setPlainText(Q._EJEMPLO_DOS_FASES))
-        f.addRow("Temporización: red", self.temp_red)
-        f.addRow("Periodo", self.temp_periodo)
-        f.addRow("tcd mínimo de", self.temp_tcd)
+        f.addRow(TX.t("seq.temporizacion_red"), self.temp_red)
+        f.addRow(TX.t("seq.periodo"), self.temp_periodo)
+        f.addRow(TX.t("seq.tcd_minimo"), self.temp_tcd)
         f.addRow("", b_temp)
         f.addRow("", b_fases)
         self.temp_lienzo = {k: QLineEdit(v) for k, v in (("periodo", "20"), ("ts", "1"),
@@ -690,24 +691,22 @@ class DigitalSeqView(QWidget):
                                                          ("retardo", "1"), ("externas", ""),
                                                          ("incertidumbre", ""),
                                                          ("metaestabilidad", ""))}
-        self.temp_lienzo["fases"].setPlaceholderText("RELOJ=subida/bajada[@periodo]; vacío = "
-                                                     "sube en 0, baja en T/2")
+        self.temp_lienzo["fases"].setPlaceholderText(TX.t("seq.reloj_subida_bajada_periodo"))
         self.temp_lienzo["externas"].setPlaceholderText(
-            "A: CLK min=1 max=3; Y: CLK max=3 min=-1 [bajada]; vacío = sin restricciones")
-        nombres_l = {"periodo": "Lienzo: periodo", "ts": "Lienzo: t_setup de los biestables",
-                     "th": "Lienzo: t_hold de los biestables", "fases": "Lienzo: fases",
-                     "retardo": "Lienzo: retardo sin dato propio",
-                     "externas": "Lienzo: entradas y salidas externas",
-                     "incertidumbre": "Lienzo: incertidumbre de reloj",
-                     "metaestabilidad": "Lienzo: metaestabilidad"}
+            TX.t("seq.clk_min_max_clk"))
+        nombres_l = {"periodo": TX.t("seq.lienzo_periodo"), "ts": TX.t("seq.lienzo_t_setup_biestables"),
+                     "th": TX.t("seq.lienzo_t_hold_biestables"), "fases": TX.t("seq.lienzo_fases"),
+                     "retardo": TX.t("seq.lienzo_retardo_sin_dato"),
+                     "externas": TX.t("seq.lienzo_entradas_salidas_externas"),
+                     "incertidumbre": TX.t("seq.lienzo_incertidumbre_reloj"),
+                     "metaestabilidad": TX.t("seq.lienzo_metaestabilidad")}
         self.temp_lienzo["metaestabilidad"].setPlaceholderText(
-            "tau=.. t0=.. intervalo=..; vacío = sin MTBF de los sincronizadores")
-        self.temp_lienzo["incertidumbre"].setPlaceholderText("vacío = 0 (sin desfase entre "
-                                                             "relojes)")
+            TX.t("seq.tau_t_intervalo_vacio"))
+        self.temp_lienzo["incertidumbre"].setPlaceholderText(TX.t("seq.vacio_sin_desfase_entre"))
         for k, e in self.temp_lienzo.items():
             e.setAccessibleName(nombres_l[k])
             f.addRow(nombres_l[k], e)
-        self.b_temp_lienzo = QPushButton("Temporización del circuito del lienzo")
+        self.b_temp_lienzo = QPushButton(TX.t("seq.temporizacion_circuito_lienzo"))
         self.b_temp_lienzo.setEnabled(self._diseno is not None)
         self.b_temp_lienzo.clicked.connect(self._temporizacion_lienzo)
         f.addRow("", self.b_temp_lienzo)
@@ -716,12 +715,12 @@ class DigitalSeqView(QWidget):
         sc = QScrollArea()
         sc.setWidgetResizable(True)
         sc.setWidget(caja)
-        self.bloq_txt = _texto("Resultado del bloque")
+        self.bloq_txt = _texto(TX.t("seq.resultado_bloque"))
         self.bloq_crono = Cronograma()
         v.addWidget(sc, 1)
         v.addWidget(self.bloq_txt, 1)
         v.addWidget(self.bloq_crono)
-        self.tabs.addTab(w, "Bloques")
+        self.tabs.addTab(w, TX.t("seq.bloques"))
 
     # -- acciones ----------------------------------------------------------------------------
     def set_herramienta(self, clave: str) -> None:
@@ -834,7 +833,7 @@ class DigitalSeqView(QWidget):
         try:
             cod = self.cod.currentText().strip()
             if cod not in ("binario", "gray", "one-hot"):
-                raise ValidationError("INVALID_INPUT: «Muéstrame por qué» usa binario, gray u one-hot")
+                raise ValidationError("INVALID_INPUT: " + TX.t("seq.muestrame_codificaciones"))
             v = Q.por_que(t, cod, self.bies.currentText(), self.no_usados.currentData(),
                           self.min_antes.isChecked())
             self.sint_txt.setPlainText(v.texto)
@@ -865,12 +864,11 @@ class DigitalSeqView(QWidget):
             p = self._sim.pasos[self._paso]
             self.diagrama.activo = p.estado
             self.diagrama.arco_resaltado = (p.estado, p.siguiente)
-            self.paso_lbl.setText(f"Ciclo {p.ciclo}: {p.estado} --{p.entrada:b}--> {p.siguiente}"
-                                  f" (salida {p.salida or '—'})")
+            self.paso_lbl.setText(TX.t("seq.ciclo_salida", ciclo=p.ciclo, estado=p.estado, entrada=p.entrada, siguiente=p.siguiente, v=p.salida or '—'))
         else:
             self.diagrama.activo = self._sim.final
             self.diagrama.arco_resaltado = None
-            self.paso_lbl.setText(f"Final: {self._sim.final}")
+            self.paso_lbl.setText(TX.t("seq.final", final=self._sim.final))
         self.diagrama.update()
 
     def comparar(self) -> None:
@@ -887,7 +885,7 @@ class DigitalSeqView(QWidget):
             return
         c = self.temp_lienzo
         self._salida_bloque(lambda: Q.temporizacion_lienzo(
-            self._diseno(), c["periodo"].text(), c["ts"].text(), c["th"].text(),
+            self._diseno(), entrada(c["periodo"].text()), entrada(c["ts"].text()), entrada(c["th"].text()),
             c["fases"].text(), c["retardo"].text(), c["externas"].text(),
             c["incertidumbre"].text(), c["metaestabilidad"].text()))
 
@@ -901,14 +899,14 @@ class DigitalSeqView(QWidget):
         try:
             mod = self.cnt_mod.value() or None
             txt, senales = Q.contador_asincrono(self.cnt_n.value(), self.cnt_sentido.currentData(),
-                                                mod, self.cnt_tpd.text().strip(),
-                                                self.cnt_periodo.text().strip(),
+                                                mod, entrada(self.cnt_tpd.text().strip()),
+                                                entrada(self.cnt_periodo.text().strip()),
                                                 self.cnt_pulsos.value(),
-                                                self.cnt_ancho.text().strip() or None)
+                                                entrada(self.cnt_ancho.text().strip()) or None)
             self.bloq_txt.setPlainText(txt)
             from decimal import Decimal, InvalidOperation
             try:
-                per = Decimal(self.cnt_periodo.text().strip())
+                per = Decimal(entrada(self.cnt_periodo.text().strip()))
             except InvalidOperation:
                 per = Decimal(20)
             self.bloq_crono.poner_tiempos(senales, per * self.cnt_pulsos.value() + per / 2)
@@ -922,19 +920,19 @@ class DigitalSeqView(QWidget):
             try:
                 etapas = int(g["etapas"])
             except ValueError:
-                raise ValidationError("INVALID_INPUT: etapas es un entero") from None
+                raise ValidationError("INVALID_INPUT: " + TX.t("seq.etapas_entero")) from None
             return Q.metaestabilidad(etapas, g["f_clk"], g["f_dato"], g["tpd"], g["t_setup"],
                                      g["tau"], g["t_w"], g["obj"])
         self._salida_bloque(fn)
 
     def _guardar(self) -> None:
-        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar diagrama", "fsm.json", "FSM (*.json)")
+        ruta, _ = QFileDialog.getSaveFileName(self, TX.t("seq.guardar_diagrama"), "fsm.json", TX.t("seq.fsm_json"))
         if ruta:
             with open(ruta, "w", encoding="utf-8") as fh:
                 fh.write(self.diagrama.diagrama.a_json())
 
     def _abrir(self) -> None:
-        ruta, _ = QFileDialog.getOpenFileName(self, "Abrir diagrama", "", "FSM (*.json)")
+        ruta, _ = QFileDialog.getOpenFileName(self, TX.t("seq.abrir_diagrama"), "", TX.t("seq.fsm_json"))
         if not ruta:
             return
         try:

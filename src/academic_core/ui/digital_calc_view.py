@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from academic_core.application import digital_calc as D
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import textos_digital as TX
 
 
 def _msg(exc: AcademicCoreError) -> str:
@@ -50,7 +51,7 @@ class FormaDeOnda(QWidget):
         self.niveles: list[int] = []
         self.bits: list[int] = []
         self.setMinimumHeight(110)
-        self.setAccessibleName("Forma de onda del código de línea")
+        self.setAccessibleName(TX.t("calc.forma_onda_codigo_linea"))
 
     def poner(self, niveles: list[int] | None, bits: list[int] | None = None) -> None:
         self.niveles = list(niveles or [])
@@ -117,7 +118,7 @@ class DigitalCalcView(QWidget):
         self.historial = D.Historial()
         self.ultimo = None
         self.lista = QListWidget()
-        self.lista.setAccessibleName("Calculadoras")
+        self.lista.setAccessibleName(TX.t("calc.calculadoras"))
         for g in D.GRUPOS:
             cab = QListWidgetItem(g)
             cab.setFlags(Qt.ItemFlag.NoItemFlags)
@@ -136,31 +137,31 @@ class DigitalCalcView(QWidget):
         self.ayuda.setWordWrap(True)
         self.form_w = QWidget()
         self.form = QFormLayout(self.form_w)
-        self.btn = QPushButton("Calcular")
+        self.btn = QPushButton(TX.t("calc.calcular"))
         self.btn.setProperty("class", "primary")
-        self.btn.setAccessibleName("Calcular")
+        self.btn.setAccessibleName(TX.t("calc.calcular"))
         self.valor = QLineEdit()
         self.valor.setReadOnly(True)
         self.valor.setFont(mono)
-        self.valor.setAccessibleName("Resultado")
+        self.valor.setAccessibleName(TX.t("calc.resultado"))
         self.sello = QLabel("")
         self.sello.setWordWrap(True)
-        self.sello.setAccessibleName("Verificación del resultado")
+        self.sello.setAccessibleName(TX.t("calc.verificacion_resultado"))
         self.onda = FormaDeOnda()
         self.onda.setVisible(False)
         self.pasos = QPlainTextEdit()
         self.pasos.setReadOnly(True)
         self.pasos.setFont(mono)
-        self.pasos.setAccessibleName("Pasos")
-        self.btn_copiar = QPushButton("Copiar")
-        self.btn_circuito = QPushButton("Enviar al circuito")
-        self.btn_circuito.setToolTip("Crea una entrada con estos bits como patrón de estímulo")
-        self.btn_algebra = QPushButton("Enviar al álgebra")
-        self.btn_por_que = QPushButton("Muéstrame por qué")
-        self.btn_por_que.setToolTip("Traza E0 del cálculo: pasos, verificación y reproducción")
+        self.pasos.setAccessibleName(TX.t("calc.pasos"))
+        self.btn_copiar = QPushButton(TX.t("calc.copiar"))
+        self.btn_circuito = QPushButton(TX.t("calc.enviar_circuito"))
+        self.btn_circuito.setToolTip(TX.t("calc.crea_entrada_estos_bits"))
+        self.btn_algebra = QPushButton(TX.t("calc.enviar_algebra"))
+        self.btn_por_que = QPushButton(TX.t("calc.muestrame"))
+        self.btn_por_que.setToolTip(TX.t("calc.traza_e_calculo_pasos"))
         self.hist = QListWidget()
-        self.hist.setAccessibleName("Historial de operaciones")
-        self.btn_copiar_hist = QPushButton("Copiar historial")
+        self.hist.setAccessibleName(TX.t("calc.historial_operaciones"))
+        self.btn_copiar_hist = QPushButton(TX.t("calc.copiar_historial"))
 
         centro = QWidget()
         lc = QVBoxLayout(centro)
@@ -179,7 +180,7 @@ class DigitalCalcView(QWidget):
         lc.addWidget(self.pasos, 1)
         der = QWidget()
         ld = QVBoxLayout(der)
-        ld.addWidget(QLabel("Historial"))
+        ld.addWidget(QLabel(TX.t("calc.historial")))
         ld.addWidget(self.hist, 1)
         ld.addWidget(self.btn_copiar_hist)
         split = QSplitter()

@@ -20,6 +20,7 @@ from PySide6.QtGui import (
 )
 
 from academic_core.application.digital_informe import informe
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.digital_imagen import esquema_png
 from academic_core.ui.informe_pdf import _asegura_fuentes
 
@@ -42,7 +43,7 @@ def informe_pdf(diseno) -> bytes:
     pdf.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4),
                                   QPageLayout.Orientation.Portrait, QMarginsF(18, 18, 18, 18)))
     pdf.setResolution(150)
-    pdf.setTitle(f"Informe: {diseno.name}")
+    pdf.setTitle(TX.t("informe_pdf.informe", name=diseno.name))
     pdf.setCreator("AcademicCore")
     doc.print_(pdf)
     return bytes(buf.data())

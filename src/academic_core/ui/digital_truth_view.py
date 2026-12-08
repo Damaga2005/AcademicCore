@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from academic_core.application import digital_lab
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.theme import current_tokens
 
 ORDENES = (("binario", "Orden binario"), ("gray", "Orden Gray"))
@@ -42,21 +43,21 @@ class DigitalTruthTableView(QWidget):
         self.vista: digital_lab.TablaVista | None = None
         self._diseno = diseno            # callable que devuelve el DigitalDesign del editor
         self.entrada = QLineEdit()
-        self.entrada.setPlaceholderText("Expresión o F(A,B,C) = Σm(1,2,4,7) + d(0)")
-        self.entrada.setAccessibleName("Función para la tabla de verdad")
+        self.entrada.setPlaceholderText(TX.t("truth.expresion_f_b_c"))
+        self.entrada.setAccessibleName(TX.t("truth.funcion_tabla_verdad"))
         self.orden = QComboBox()
         for k, label in ORDENES:
-            self.orden.addItem(label, k)
-        self.orden.setAccessibleName("Orden de las filas")
-        self.intermedias = QCheckBox("Columnas intermedias")
+            self.orden.addItem(TX.tr(label), k)
+        self.orden.setAccessibleName(TX.t("truth.orden_filas"))
+        self.intermedias = QCheckBox(TX.t("truth.columnas_intermedias"))
         self.resalte = QComboBox()
         for k, label in RESALTES:
-            self.resalte.addItem(label, k)
-        self.resalte.setAccessibleName("Resaltar filas")
-        self.btn = QPushButton("Generar")
-        self.btn.setAccessibleName("Generar la tabla de verdad")
-        self.btn_circuito = QPushButton("Desde el circuito")
-        self.btn_circuito.setAccessibleName("Tabla del circuito del editor")
+            self.resalte.addItem(TX.tr(label), k)
+        self.resalte.setAccessibleName(TX.t("truth.resaltar_filas"))
+        self.btn = QPushButton(TX.t("truth.generar"))
+        self.btn.setAccessibleName(TX.t("truth.generar_tabla_verdad"))
+        self.btn_circuito = QPushButton(TX.t("truth.desde_circuito"))
+        self.btn_circuito.setAccessibleName(TX.t("truth.tabla_circuito_editor"))
         top = QHBoxLayout()
         top.addWidget(self.entrada, 1)
         for w in (self.orden, self.intermedias, self.resalte, self.btn, self.btn_circuito):
@@ -64,28 +65,27 @@ class DigitalTruthTableView(QWidget):
 
         self.formas = QLabel("")
         self.formas.setWordWrap(True)
-        self.formas.setAccessibleName("Σm y ΠM")
+        self.formas.setAccessibleName(TX.t("truth.formas_canonicas"))
         self.estado = QLabel("")
         self.estado.setWordWrap(True)
-        self.estado.setAccessibleName("Mensajes")
+        self.estado.setAccessibleName(TX.t("truth.mensajes"))
         self.tabla = QTableWidget()
-        self.tabla.setAccessibleName("Tabla de verdad")
+        self.tabla.setAccessibleName(TX.t("truth.tabla_verdad"))
         self.tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.tabla.setToolTip("Haz clic en la columna de salida para cambiarla (0 → 1 → X)")
+        self.tabla.setToolTip(TX.t("truth.haz_clic_columna_salida"))
         self.formato = QComboBox()
         for k, label in FORMATOS:
-            self.formato.addItem(label, k)
-        self.formato.setAccessibleName("Formato de exportación")
-        self.btn_exportar = QPushButton("Copiar tabla")
-        self.btn_exportar.setAccessibleName("Copiar la tabla al portapapeles")
-        self.btn_por_que = QPushButton("Muéstrame por qué")
-        self.btn_por_que.setToolTip("Explica la fila seleccionada (o toda la tabla) con lo que vale "
-                                    "cada subexpresión, desde la traza E0 de la tabla")
-        self.btn_por_que_canon = QPushButton("Por qué Σm y ΠM")
-        self.btn_por_que_canon.setToolTip("De la tabla a las formas canónicas, paso a paso")
+            self.formato.addItem(TX.tr(label), k)
+        self.formato.setAccessibleName(TX.t("truth.formato_exportacion"))
+        self.btn_exportar = QPushButton(TX.t("truth.copiar_tabla"))
+        self.btn_exportar.setAccessibleName(TX.t("truth.copiar_tabla_portapapeles"))
+        self.btn_por_que = QPushButton(TX.t("truth.muestrame"))
+        self.btn_por_que.setToolTip(TX.t("truth.explica_fila_seleccionada_toda"))
+        self.btn_por_que_canon = QPushButton(TX.t("truth.m_m"))
+        self.btn_por_que_canon.setToolTip(TX.t("truth.tabla_formas_canonicas_paso"))
         self.por_que_txt = QPlainTextEdit()
         self.por_que_txt.setReadOnly(True)
-        self.por_que_txt.setAccessibleName("Explicación del resultado")
+        self.por_que_txt.setAccessibleName(TX.t("truth.explicacion_resultado"))
         self.por_que_txt.setVisible(False)
         abajo = QHBoxLayout()
         abajo.addWidget(self.btn_por_que)
@@ -130,7 +130,7 @@ class DigitalTruthTableView(QWidget):
 
     def desde_circuito(self) -> None:
         if self._diseno is None:
-            self.estado.setText("No hay editor de circuito conectado.")
+            self.estado.setText(TX.t("truth.no_hay_editor_circuito"))
             return
         try:
             f = self._diseno().funcion()
@@ -138,8 +138,7 @@ class DigitalTruthTableView(QWidget):
             self.estado.setText(exc.message.split(": ", 1)[-1])
             return
         if len(f.salidas) != 1:
-            self.estado.setText(f"El circuito tiene {len(f.salidas)} salidas; la tabla muestra "
-                                f"la primera ({f.salidas[0]}).")
+            self.estado.setText(TX.t("truth.circuito_tiene_salidas_tabla", v=len(f.salidas), v2=f.salidas[0]))
         from academic_core.domain.digital.boolean import to_text
         nombres = ",".join(f.orden)
         self.entrada.setText(f"{f.salidas[0]}({nombres}) = {to_text(f.exprs[f.salidas[0]])}")
@@ -187,7 +186,7 @@ class DigitalTruthTableView(QWidget):
     def por_que(self, que: str = "tabla") -> str | None:
         """«Muéstrame por qué» (DL-7): la fila seleccionada, toda la tabla o las canónicas."""
         if self.vista is None:
-            self.estado.setText("Genera antes la tabla.")
+            self.estado.setText(TX.t("truth.genera_antes_tabla"))
             return None
         fila = None
         r = self.tabla.currentRow()
@@ -203,9 +202,9 @@ class DigitalTruthTableView(QWidget):
 
     def exportar(self) -> str | None:
         if self.vista is None:
-            self.estado.setText("Genera antes la tabla.")
+            self.estado.setText(TX.t("truth.genera_antes_tabla"))
             return None
         txt = self.vista.exportar(self.formato.currentData(), self.orden.currentData())
         QGuiApplication.clipboard().setText(txt)
-        self.estado.setText(f"Tabla copiada en {self.formato.currentText()}.")
+        self.estado.setText(TX.t("truth.tabla_copiada", v=self.formato.currentText()))
         return txt

@@ -38,6 +38,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.regional import numero
 
 LANE_HEIGHT = 44
@@ -104,7 +105,7 @@ def layout_waveform(view, width: int = 900) -> WaveformGeometry:
     x0, x1 = LEFT, width - RIGHT
     plot = x1 - x0
     if view is None or view.window is None:
-        message = "Aún sin captura."
+        message = TX.t("onda.aun_sin_captura")
         if view is not None and view.status == "NOT_TRIGGERED":
             message = ("NOT_TRIGGERED — ningún flanco válido en el canal "
                        f"{view.trigger_channel} en la ventana de armado. No se capturó nada.")
@@ -147,7 +148,7 @@ def layout_waveform(view, width: int = 900) -> WaveformGeometry:
                  f"(transición #{view.trigger_index})")
         pre, post = (x0, trigger_x), (trigger_x, x1)
     height = TOP + len(lanes) * LANE_HEIGHT + AXIS
-    message = "" if lanes else "La captura no tiene canales."
+    message = "" if lanes else TX.t("onda.captura_no_tiene_canales")
     return WaveformGeometry(width, height, x0, x1, tuple(lanes), ticks, trigger_x, label, pre, post,
                             total, drawn, merged, message)
 
@@ -161,8 +162,8 @@ class WaveformWidget(QWidget):
         self.geometry_cache: WaveformGeometry | None = None
         self.setMinimumHeight(TOP + AXIS + LANE_HEIGHT)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self.setAccessibleName("Forma de onda del analizador lógico")
-        self.setAccessibleDescription("Canales digitales a lo largo del tiempo; las transiciones exactas están en la tabla")
+        self.setAccessibleName(TX.t("onda.forma_onda_analizador_logico"))
+        self.setAccessibleDescription(TX.t("onda.canales_digitales_largo_tiempo"))
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def set_view(self, view) -> None:

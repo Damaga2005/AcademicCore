@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 
 from academic_core.application import digital_lab
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.digital_onda5 import OndaWidget
 
 ORIGENES = (("texto", "Dos funciones escritas"), ("circuito", "Circuito del editor ↔ función"),
@@ -75,26 +76,26 @@ class DigitalCheckView(QWidget):
         # -- equivalencia ----------------------------------------------------------------
         self.origen = QComboBox()
         for k, label in ORIGENES:
-            self.origen.addItem(label, k)
-        self.origen.setAccessibleName("Qué se compara")
+            self.origen.addItem(TX.tr(label), k)
+        self.origen.setAccessibleName(TX.t("check.compara"))
         self.metodo = QComboBox()
         for k, label in digital_lab.METODOS_EQUIV:
             self.metodo.addItem(label, k)
-        self.metodo.setAccessibleName("Método de comprobación")
+        self.metodo.setAccessibleName(TX.t("check.metodo_comprobacion"))
         self.a = QLineEdit()
-        self.a.setPlaceholderText("Primera función, p. ej. (A + B)(A + C)")
-        self.a.setAccessibleName("Primera función")
+        self.a.setPlaceholderText(TX.t("check.primera_funcion_p_ej"))
+        self.a.setAccessibleName(TX.t("check.primera_funcion"))
         self.b = QLineEdit()
-        self.b.setPlaceholderText("Segunda función, p. ej. A + BC   o   F(A,B,C) = Σm(…) + d(…)")
-        self.b.setAccessibleName("Segunda función")
-        self.btn_cargar = QPushButton("Cargar diseño…")
-        self.btn_eq = QPushButton("Comprobar")
-        self.btn_eq.setAccessibleName("Comprobar la equivalencia")
+        self.b.setPlaceholderText(TX.t("check.segunda_funcion_p_ej"))
+        self.b.setAccessibleName(TX.t("check.segunda_funcion"))
+        self.btn_cargar = QPushButton(TX.t("check.cargar_diseno"))
+        self.btn_eq = QPushButton(TX.t("check.comprobar"))
+        self.btn_eq.setAccessibleName(TX.t("check.comprobar_equivalencia"))
         self.eq_sello = QLabel("")
         self.eq_sello.setWordWrap(True)
-        self.eq_sello.setAccessibleName("Sello de la equivalencia")
+        self.eq_sello.setAccessibleName(TX.t("check.sello_equivalencia"))
         self.eq_txt = _texto(mono)
-        self.eq_txt.setAccessibleName("Detalle de la equivalencia")
+        self.eq_txt.setAccessibleName(TX.t("check.detalle_equivalencia"))
         w = QWidget()
         lw = QVBoxLayout(w)
         f1 = QHBoxLayout()
@@ -103,49 +104,48 @@ class DigitalCheckView(QWidget):
         f1.addWidget(self.btn_cargar)
         f1.addStretch(1)
         f1.addWidget(self.btn_eq)
-        self.btn_contraejemplo = QPushButton("Ver en el esquema")
-        self.btn_contraejemplo.setToolTip("Pone las entradas del contraejemplo en el modo en vivo "
-                                          "del editor y resalta dónde difiere")
+        self.btn_contraejemplo = QPushButton(TX.t("check.ver_esquema"))
+        self.btn_contraejemplo.setToolTip(TX.t("check.pone_entradas_contraejemplo_modo"))
         self.btn_contraejemplo.setEnabled(False)
         f1.addWidget(self.btn_contraejemplo)
         self._contraejemplo = None
-        self.btn_por_que_eq = QPushButton("Muéstrame por qué")
-        self.btn_por_que_eq.setToolTip("Traza E0 de la equivalencia, contrastada fila a fila")
+        self.btn_por_que_eq = QPushButton(TX.t("check.muestrame"))
+        self.btn_por_que_eq.setToolTip(TX.t("check.traza_e_equivalencia_contrastada"))
         f1.addWidget(self.btn_por_que_eq)
         lw.addLayout(f1)
         lw.addWidget(self.a)
         lw.addWidget(self.b)
         lw.addWidget(self.eq_sello)
         lw.addWidget(self.eq_txt, 1)
-        self.tabs.addTab(w, "Equivalencia")
+        self.tabs.addTab(w, TX.t("check.equivalencia"))
 
         # -- banco de pruebas ---------------------------------------------------------------
         self.vectores = QComboBox()
         for k, label in VECTORES:
-            self.vectores.addItem(label, k)
-        self.vectores.setAccessibleName("Vectores de prueba")
+            self.vectores.addItem(TX.tr(label), k)
+        self.vectores.setAccessibleName(TX.t("check.vectores_prueba"))
         self.semilla = QSpinBox()
         self.semilla.setRange(0, 1_000_000)
         self.semilla.setValue(1)
-        self.semilla.setPrefix("semilla ")
-        self.semilla.setAccessibleName("Semilla de los vectores aleatorios")
+        self.semilla.setPrefix(TX.t("check.prefijo_semilla"))
+        self.semilla.setAccessibleName(TX.t("check.semilla_vectores_aleatorios"))
         self.cantidad = QSpinBox()
         self.cantidad.setRange(1, 4096)
         self.cantidad.setValue(32)
-        self.cantidad.setPrefix("vectores ")
-        self.cantidad.setAccessibleName("Número de vectores")
+        self.cantidad.setPrefix(TX.t("check.prefijo_vectores"))
+        self.cantidad.setAccessibleName(TX.t("check.numero_vectores"))
         self.referencia = QLineEdit()
-        self.referencia.setPlaceholderText("Función esperada sobre los nombres de las entradas, p. ej. A·B + C")
-        self.referencia.setAccessibleName("Modelo de referencia")
+        self.referencia.setPlaceholderText(TX.t("check.funcion_esperada_sobre_nombres"))
+        self.referencia.setAccessibleName(TX.t("check.modelo_referencia"))
         self.csv = QPlainTextEdit()
-        self.csv.setPlaceholderText("CSV con cabecera: entradas y salidas esperadas por id\nA,B,C,or1\n0,0,1,1")
-        self.csv.setAccessibleName("Vectores en CSV")
-        self.btn_banco = QPushButton("Ejecutar banco")
+        self.csv.setPlaceholderText(TX.t("check.csv_cabecera_entradas_salidas"))
+        self.csv.setAccessibleName(TX.t("check.vectores_csv"))
+        self.btn_banco = QPushButton(TX.t("check.ejecutar_banco"))
         self.banco_sello = QLabel("")
         self.banco_sello.setWordWrap(True)
-        self.banco_sello.setAccessibleName("Resultado del banco de pruebas")
+        self.banco_sello.setAccessibleName(TX.t("check.resultado_banco_pruebas"))
         self.banco_txt = _texto(mono)
-        self.banco_txt.setAccessibleName("Vectores y resultados")
+        self.banco_txt.setAccessibleName(TX.t("check.vectores_resultados"))
         w = QWidget()
         lw = QVBoxLayout(w)
         f2 = QHBoxLayout()
@@ -153,112 +153,108 @@ class DigitalCheckView(QWidget):
             f2.addWidget(x)
         f2.addStretch(1)
         f2.addWidget(self.btn_banco)
-        self.btn_por_que_banco = QPushButton("Muéstrame por qué")
-        self.btn_por_que_banco.setToolTip("Traza E0 del banco, con F8-Q contrastado con un "
-                                          "evaluador de puertas propio")
+        self.btn_por_que_banco = QPushButton(TX.t("check.muestrame"))
+        self.btn_por_que_banco.setToolTip(TX.t("check.traza_e_banco_f"))
         f2.addWidget(self.btn_por_que_banco)
         lw.addLayout(f2)
         lw.addWidget(self.referencia)
         lw.addWidget(self.csv)
         lw.addWidget(self.banco_sello)
         lw.addWidget(self.banco_txt, 1)
-        self.tabs.addTab(w, "Banco de pruebas")
+        self.tabs.addTab(w, TX.t("check.banco_pruebas"))
 
         # -- aserciones ---------------------------------------------------------------------
         self.asercion = QLineEdit()
-        self.asercion.setPlaceholderText("si A·B entonces Y")
-        self.asercion.setAccessibleName("Aserción")
+        self.asercion.setPlaceholderText(TX.t("check.si_ab_entonces"))
+        self.asercion.setAccessibleName(TX.t("check.asercion"))
         self.defs = QPlainTextEdit()
-        self.defs.setPlaceholderText("Definiciones, una por línea:\nY = A·B + C")
-        self.defs.setAccessibleName("Definiciones de salidas")
-        self.btn_aser = QPushButton("Comprobar aserción")
+        self.defs.setPlaceholderText(TX.t("check.definiciones_linea_ab_c"))
+        self.defs.setAccessibleName(TX.t("check.definiciones_salidas"))
+        self.btn_aser = QPushButton(TX.t("check.comprobar_asercion"))
         self.aser_sello = QLabel("")
         self.aser_sello.setWordWrap(True)
-        self.aser_sello.setAccessibleName("Resultado de la aserción")
+        self.aser_sello.setAccessibleName(TX.t("check.resultado_asercion"))
         w = QWidget()
         lw = QVBoxLayout(w)
         lw.addWidget(self.asercion)
         lw.addWidget(self.defs)
         fa = QHBoxLayout()
         fa.addWidget(self.btn_aser)
-        self.btn_por_que_aser = QPushButton("Muéstrame por qué")
-        self.btn_por_que_aser.setToolTip("Traza E0 de la aserción, contrastada fila a fila")
+        self.btn_por_que_aser = QPushButton(TX.t("check.muestrame"))
+        self.btn_por_que_aser.setToolTip(TX.t("check.traza_e_asercion_contrastada"))
         fa.addWidget(self.btn_por_que_aser)
         fa.addStretch(1)
         lw.addLayout(fa)
         lw.addWidget(self.aser_sello)
         self.aser_txt = _texto(mono)
-        self.aser_txt.setAccessibleName("Explicación de la aserción")
+        self.aser_txt.setAccessibleName(TX.t("check.explicacion_asercion"))
         lw.addWidget(self.aser_txt, 1)
-        self.tabs.addTab(w, "Aserciones")
+        self.tabs.addTab(w, TX.t("check.aserciones"))
 
         # -- testabilidad -------------------------------------------------------------------
-        self.btn_test = QPushButton("Analizar el circuito del editor")
+        self.btn_test = QPushButton(TX.t("check.analizar_circuito_editor"))
         self.test_txt = _texto(mono)
-        self.test_txt.setAccessibleName("Fallos y vectores de prueba")
+        self.test_txt.setAccessibleName(TX.t("check.fallos_vectores_prueba"))
         w = QWidget()
         lw = QVBoxLayout(w)
         ft = QHBoxLayout()
         ft.addWidget(self.btn_test)
-        self.btn_por_que_test = QPushButton("Muéstrame por qué")
-        self.btn_por_que_test.setToolTip("Traza E0 del ATPG, con cada fallo inyectado en un "
-                                         "evaluador de puertas propio")
+        self.btn_por_que_test = QPushButton(TX.t("check.muestrame"))
+        self.btn_por_que_test.setToolTip(TX.t("check.traza_e_atpg_cada"))
         ft.addWidget(self.btn_por_que_test)
         ft.addStretch(1)
         lw.addLayout(ft)
         lw.addWidget(self.test_txt, 1)
-        self.tabs.addTab(w, "Testabilidad")
+        self.tabs.addTab(w, TX.t("check.testabilidad"))
 
         # -- temporización (DL-5) -----------------------------------------------------------
         self.riesgo_expr = QLineEdit()
-        self.riesgo_expr.setPlaceholderText("SOP o POS tal como se construye, p. ej. A'B + AC")
-        self.riesgo_expr.setAccessibleName("Expresión para buscar riesgos")
+        self.riesgo_expr.setPlaceholderText(TX.t("check.sop_pos_tal_como"))
+        self.riesgo_expr.setAccessibleName(TX.t("check.expresion_buscar_riesgos"))
         self.riesgo_forma = QComboBox()
-        self.riesgo_forma.addItem("SOP (riesgos de 1)", "sop")
-        self.riesgo_forma.addItem("POS (riesgos de 0)", "pos")
-        self.riesgo_forma.setAccessibleName("Forma de la expresión")
-        self.btn_riesgos = QPushButton("Buscar riesgos")
+        self.riesgo_forma.addItem(TX.t("check.sop_riesgos"), "sop")
+        self.riesgo_forma.addItem(TX.t("check.pos_riesgos"), "pos")
+        self.riesgo_forma.setAccessibleName(TX.t("check.forma_expresion"))
+        self.btn_riesgos = QPushButton(TX.t("check.buscar_riesgos"))
         self.retardo = QLineEdit("1")
-        self.retardo.setAccessibleName("Retardo de propagación por puerta")
+        self.retardo.setAccessibleName(TX.t("check.retardo_propagacion_puerta"))
         self.retardo.setPlaceholderText("tpd")
         self.tcd = QLineEdit("")
-        self.tcd.setAccessibleName("Retardo de contaminación (modelo de ventana)")
+        self.tcd.setAccessibleName(TX.t("check.retardo_contaminacion_modelo_ventana"))
         self.tcd.setPlaceholderText("tcd")
         self.modelo = QComboBox()
         for k, label in digital_lab.MODELOS_RETARDO:
             self.modelo.addItem(label, k)
-        self.modelo.setAccessibleName("Modelo de retardo")
-        self.laxa = QCheckBox("puertas laxas")
+        self.modelo.setAccessibleName(TX.t("check.modelo_retardo"))
+        self.laxa = QCheckBox(TX.t("check.puertas_laxas"))
         self.hasta = QLineEdit("")
-        self.hasta.setPlaceholderText("hasta t (vacío: hasta que se asiente)")
-        self.hasta.setAccessibleName("Instante final de la simulación")
+        self.hasta.setPlaceholderText(TX.t("check.hasta_t_vacio_hasta"))
+        self.hasta.setAccessibleName(TX.t("check.instante_final_simulacion"))
         self.por_puerta = QLineEdit("")
-        self.por_puerta.setPlaceholderText("retardos por puerta: and1=2, not1=3/5 (tplh/tphl)")
-        self.por_puerta.setAccessibleName("Retardos de puertas concretas")
-        self.btn_guardar_ret = QPushButton("Guardar en el diseño")
-        self.btn_guardar_ret.setToolTip("Guarda estos retardos en las puertas del circuito: "
-                                        "vuelven con el archivo y se usan al simular")
+        self.por_puerta.setPlaceholderText(TX.t("check.retardos_puerta_and_not"))
+        self.por_puerta.setAccessibleName(TX.t("check.retardos_puertas_concretas"))
+        self.btn_guardar_ret = QPushButton(TX.t("check.guardar_diseno"))
+        self.btn_guardar_ret.setToolTip(TX.t("check.guarda_estos_retardos_puertas"))
         self.tr_desde = QLineEdit("")
-        self.tr_desde.setPlaceholderText("desde: A=0, B=1")
-        self.tr_desde.setAccessibleName("Valores de las entradas antes de la transición")
+        self.tr_desde.setPlaceholderText(TX.t("check.desde_b"))
+        self.tr_desde.setAccessibleName(TX.t("check.valores_entradas_antes_transicion"))
         self.tr_hasta = QLineEdit("")
-        self.tr_hasta.setPlaceholderText("hasta: A=1 (las demás no cambian)")
-        self.tr_hasta.setAccessibleName("Entradas que cambian y su valor final")
+        self.tr_hasta.setPlaceholderText(TX.t("check.hasta_demas_no_cambian"))
+        self.tr_hasta.setAccessibleName(TX.t("check.entradas_cambian_valor_final"))
         self.tr_modelo = QComboBox()
         for k, label in digital_lab.MODELOS_CARRERA:
             self.tr_modelo.addItem(label, k)
-        self.tr_modelo.setAccessibleName("Dónde hay retardo en el análisis de la transición")
-        self.btn_transicion = QPushButton("Analizar transición")
+        self.tr_modelo.setAccessibleName(TX.t("check.donde_hay_retardo_analisis"))
+        self.btn_transicion = QPushButton(TX.t("check.analizar_transicion"))
         self.onda = OndaWidget()
-        self.btn_sim = QPushButton("Simular con retardos")
-        self.btn_vcd = QPushButton("Exportar VCD…")
-        self.btn_vcd.setToolTip("Guarda la última simulación en formato VCD (IEEE 1364) "
-                                "para abrirla en un visor de ondas")
+        self.btn_sim = QPushButton(TX.t("check.simular_retardos"))
+        self.btn_vcd = QPushButton(TX.t("check.exportar_vcd"))
+        self.btn_vcd.setToolTip(TX.t("check.guarda_ultima_simulacion_formato"))
         self.btn_vcd.setEnabled(False)
-        self.btn_por_que = QPushButton("Muéstrame por qué")
-        self.btn_por_que.setToolTip("Abre la simulación en «Paso a paso», con la causa de cada cambio")
+        self.btn_por_que = QPushButton(TX.t("check.muestrame"))
+        self.btn_por_que.setToolTip(TX.t("check.abre_simulacion_paso_paso"))
         self.tiempo_txt = _texto(mono)
-        self.tiempo_txt.setAccessibleName("Riesgos, cambios y glitches")
+        self.tiempo_txt.setAccessibleName(TX.t("check.riesgos_cambios_glitches"))
         w = QWidget()
         lw = QVBoxLayout(w)
         f3 = QHBoxLayout()
@@ -284,7 +280,7 @@ class DigitalCheckView(QWidget):
         lw.addLayout(f5)
         lw.addWidget(self.onda)
         lw.addWidget(self.tiempo_txt, 1)
-        self.tabs.addTab(w, "Temporización")
+        self.tabs.addTab(w, TX.t("check.temporizacion"))
 
         QVBoxLayout(self).addWidget(self.tabs)
         self.btn_riesgos.clicked.connect(self.buscar_riesgos)
@@ -317,7 +313,7 @@ class DigitalCheckView(QWidget):
 
     def _editor(self):
         if self._diseno is None:
-            raise digital_lab.ValidationError("INVALID_DESIGN: no hay editor de circuito conectado")
+            raise digital_lab.ValidationError("INVALID_DESIGN: " + TX.t("check.sin_editor_conectado"))
         return self._diseno()
 
     # -- acciones ----------------------------------------------------------------------
@@ -332,8 +328,7 @@ class DigitalCheckView(QWidget):
                 r = digital_lab.comprobar_circuito(self._editor(), self.b.text(), m)
             else:
                 if not self.json_b:
-                    raise digital_lab.ValidationError("INVALID_DESIGN: carga antes el diseño "
-                                                      "con el que comparar")
+                    raise digital_lab.ValidationError("INVALID_DESIGN: " + TX.t("check.carga_antes_diseno"))
                 r = digital_lab.comprobar_circuitos(self._editor().to_json(), self.json_b, m)
         except AcademicCoreError as exc:
             self.eq_sello.setText("✘ " + _msg(exc))
@@ -359,15 +354,15 @@ class DigitalCheckView(QWidget):
             self.contraejemplo.emit(dict(entradas), list(ids))
 
     def _cargar(self) -> None:  # pragma: no cover - diálogo del sistema
-        path, _ = QFileDialog.getOpenFileName(self, "Diseño con el que comparar", "",
-                                              "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, TX.t("check.diseno_comparar"), "",
+                                              TX.t("check.json_json"))
         if path:
             with open(path, encoding="utf-8") as fh:
                 self.cargar_json(fh.read())
 
     def cargar_json(self, texto: str) -> None:
         self.json_b = texto
-        self.eq_sello.setText("Diseño cargado para comparar.")
+        self.eq_sello.setText(TX.t("check.diseno_cargado_comparar"))
 
     def ejecutar_banco(self) -> None:
         try:
@@ -430,8 +425,7 @@ class DigitalCheckView(QWidget):
         except AcademicCoreError as exc:
             self.tiempo_txt.setPlainText("✘ " + _msg(exc))
             return
-        self.tiempo_txt.setPlainText(f"✔ retardos guardados en {n} puerta{'s' if n != 1 else ''} "
-                                     "del diseño (se guardan con el archivo)")
+        self.tiempo_txt.setPlainText(TX.t("check.retardos_guardados_puerta_diseno", n=n, v='s' if n != 1 else ''))
 
     def analizar_transicion(self) -> None:
         try:
@@ -462,8 +456,8 @@ class DigitalCheckView(QWidget):
         texto = self.vcd_texto()
         if texto is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar VCD", "simulacion.vcd",
-                                              "Value Change Dump (*.vcd)")
+        path, _ = QFileDialog.getSaveFileName(self, TX.t("check.exportar_vcd_2"), "simulacion.vcd",
+                                              TX.t("check.value_change_dump_vcd"))
         if path:
             with open(path, "w", encoding="ascii") as fh:
                 fh.write(texto)

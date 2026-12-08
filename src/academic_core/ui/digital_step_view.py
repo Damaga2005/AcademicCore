@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 from academic_core.application import digital_lab
 from academic_core.domain.digital.digital2.pasos import Estudio, Reproductor
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import textos_digital as TX
 
 
 def _msg(exc: AcademicCoreError) -> str:
@@ -48,81 +49,81 @@ class DigitalStepView(QWidget):
         mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
 
         self.retardo = QLineEdit("1")
-        self.retardo.setAccessibleName("Retardo de propagación por puerta")
+        self.retardo.setAccessibleName(TX.t("step.retardo_propagacion_puerta"))
         self.modelo = QComboBox()
         for k, label in digital_lab.MODELOS_RETARDO:
             self.modelo.addItem(label, k)
-        self.modelo.setAccessibleName("Modelo de retardo")
+        self.modelo.setAccessibleName(TX.t("step.modelo_retardo"))
         self.tcd = QLineEdit("")
         self.tcd.setPlaceholderText("tcd")
-        self.tcd.setAccessibleName("Retardo de contaminación (modelo de ventana)")
+        self.tcd.setAccessibleName(TX.t("step.retardo_contaminacion_modelo_ventana"))
         self.hasta = QLineEdit("")
-        self.hasta.setPlaceholderText("hasta t (vacío: hasta que se asiente)")
-        self.hasta.setAccessibleName("Instante final de la simulación")
-        self.btn_preparar = QPushButton("Simular paso a paso")
+        self.hasta.setPlaceholderText(TX.t("step.hasta_t_vacio_hasta"))
+        self.hasta.setAccessibleName(TX.t("step.instante_final_simulacion"))
+        self.btn_preparar = QPushButton(TX.t("step.simular_paso_paso"))
 
         self.btn_inicio = QPushButton("⏮")
-        self.btn_inicio.setToolTip("Al arranque (t = 0)")
+        self.btn_inicio.setToolTip(TX.t("step.arranque_t"))
         self.btn_inst_ant = QPushButton("◀◀")
-        self.btn_inst_ant.setToolTip("Instante anterior")
+        self.btn_inst_ant.setToolTip(TX.t("step.instante_anterior"))
         self.btn_ant = QPushButton("◀")
-        self.btn_ant.setToolTip("Evento anterior (retroceder)")
+        self.btn_ant.setToolTip(TX.t("step.evento_anterior_retroceder"))
         self.btn_sig = QPushButton("▶")
-        self.btn_sig.setToolTip("Siguiente evento")
+        self.btn_sig.setToolTip(TX.t("step.siguiente_evento"))
         self.btn_inst_sig = QPushButton("▶▶")
-        self.btn_inst_sig.setToolTip("Siguiente instante")
+        self.btn_inst_sig.setToolTip(TX.t("step.siguiente_instante"))
         self.btn_fin = QPushButton("⏭")
-        self.btn_fin.setToolTip("Al final")
-        for b, n in ((self.btn_inicio, "Ir al arranque"), (self.btn_inst_ant, "Instante anterior"),
-                     (self.btn_ant, "Evento anterior"), (self.btn_sig, "Siguiente evento"),
-                     (self.btn_inst_sig, "Siguiente instante"), (self.btn_fin, "Ir al final")):
+        self.btn_fin.setToolTip(TX.t("step.final"))
+        for b, n in ((self.btn_inicio, TX.t("step.ir_arranque")), (self.btn_inst_ant, TX.t("step.instante_anterior")),
+                     (self.btn_ant, TX.t("step.evento_anterior")), (self.btn_sig, TX.t("step.siguiente_evento")),
+                     (self.btn_inst_sig, TX.t("step.siguiente_instante")), (self.btn_fin, TX.t("step.ir_final"))):
             b.setAccessibleName(n)
-        self.btn_reproducir = QPushButton("Reproducir")
+        self.btn_reproducir = QPushButton(TX.t("step.reproducir"))
         self.btn_reproducir.setCheckable(True)
-        self.btn_reproducir.setAccessibleName("Reproducir la simulación evento a evento")
+        self.btn_reproducir.setAccessibleName(TX.t("step.reproducir_simulacion_evento_evento"))
         self.velocidad = QSpinBox()
         self.velocidad.setRange(50, 5000)
         self.velocidad.setSingleStep(50)
         self.velocidad.setValue(600)
-        self.velocidad.setSuffix(" ms/evento")
-        self.velocidad.setAccessibleName("Velocidad de reproducción")
+        self.velocidad.setSuffix(TX.t("step.sufijo_ms_evento"))
+        self.velocidad.setAccessibleName(TX.t("step.velocidad_reproduccion"))
         self._timer = QTimer(self)
         self.red = QComboBox()
-        self.red.setAccessibleName("Red para buscar cambios y flancos")
-        self.btn_cambio = QPushButton("Hasta que cambie")
-        self.btn_subida = QPushButton("Flanco ↑")
-        self.btn_bajada = QPushButton("Flanco ↓")
+        self.red.setAccessibleName(TX.t("step.red_buscar_cambios_flancos"))
+        self.btn_cambio = QPushButton(TX.t("step.hasta_cambie"))
+        self.btn_subida = QPushButton(TX.t("step.flanco"))
+        self.btn_bajada = QPushButton(TX.t("step.flanco_2"))
         self.paradas = QLineEdit("")
-        self.paradas.setPlaceholderText("parar cuando cambie: y, n2")
-        self.paradas.setAccessibleName("Redes con punto de parada")
-        self.btn_continuar = QPushButton("Continuar")
+        self.paradas.setPlaceholderText(TX.t("step.parar_cuando_cambie_n"))
+        self.paradas.setAccessibleName(TX.t("step.redes_punto_parada"))
+        self.btn_continuar = QPushButton(TX.t("step.continuar"))
         self.nivel = QComboBox()
         for k, label in digital_lab.NIVELES_PASO:
             self.nivel.addItem(label, k)
         self.nivel.setCurrentIndex(1)
-        self.nivel.setAccessibleName("Nivel de detalle de la explicación")
-        self.posicion = QLabel("Sin simular")
-        self.posicion.setAccessibleName("Posición en la simulación")
+        self.nivel.setAccessibleName(TX.t("step.nivel_detalle_explicacion"))
+        self.posicion = QLabel(TX.t("step.sin_simular"))
+        self.posicion.setAccessibleName(TX.t("step.posicion_simulacion"))
         self.texto = QPlainTextEdit()
         self.texto.setReadOnly(True)
         self.texto.setFont(mono)
-        self.texto.setAccessibleName("Explicación del paso")
+        self.texto.setAccessibleName(TX.t("step.explicacion_paso"))
         self.tabla = QTableWidget(0, 2)
-        self.tabla.setHorizontalHeaderLabels(["Red", "Valor"])
-        self.tabla.setAccessibleName("Estado de todas las redes")
-        self.modo_estudio = QCheckBox("Modo estudio (oculta el resultado)")
+        self.tabla.setHorizontalHeaderLabels([TX.t("step.red"), TX.t("step.valor")])
+        self.tabla.setAccessibleName(TX.t("step.estado_todas_redes"))
+        self.modo_estudio = QCheckBox(TX.t("step.modo_estudio_oculta_resultado"))
         self.pregunta = QLabel("")
         self.pregunta.setWordWrap(True)
         self.respuesta = QLineEdit("")
-        self.respuesta.setPlaceholderText("0, 1, X, Z o U")
-        self.respuesta.setAccessibleName("Tu predicción")
-        self.btn_responder = QPushButton("Responder")
+        self.respuesta.setPlaceholderText(TX.t("step.valores_respuesta"))
+        self.respuesta.setAccessibleName(TX.t("step.tu_prediccion"))
+        self.btn_responder = QPushButton(TX.t("step.responder"))
         self.marcador = QLabel("")
-        self.btn_md = QPushButton("Exportar Markdown…")
-        self.btn_tex = QPushButton("Exportar LaTeX…")
-        self.btn_pdf = QPushButton("Exportar PDF…")
-        self.btn_e0 = QPushButton("Comprobar (E0)")
-        self.btn_e0.setToolTip("Traza explicable digital.simulate: comprobaciones y reproducción")
+        self.btn_md = QPushButton(TX.t("step.exportar_markdown"))
+        self.btn_tex = QPushButton(TX.t("step.exportar_latex"))
+        self.btn_pdf = QPushButton(TX.t("step.exportar_pdf"))
+        self.btn_e0 = QPushButton(TX.t("step.comprobar_e"))
+        self.btn_e0.setToolTip(TX.t("step.traza_explicable_digital_simulate"))
 
         lw = QVBoxLayout(self)
         f1 = QHBoxLayout()
@@ -135,7 +136,7 @@ class DigitalStepView(QWidget):
                   self.btn_fin, self.btn_reproducir, self.velocidad, self.posicion):
             f2.addWidget(x)
         f2.addStretch(1)
-        f2.addWidget(QLabel("Detalle"))
+        f2.addWidget(QLabel(TX.t("step.detalle")))
         f2.addWidget(self.nivel)
         lw.addLayout(f2)
         f3 = QHBoxLayout()
@@ -210,7 +211,7 @@ class DigitalStepView(QWidget):
     def preparar(self) -> None:
         self.btn_reproducir.setChecked(False)
         if self._diseno is None:
-            self.texto.setPlainText("✘ no hay editor de circuito conectado")
+            self.texto.setPlainText(TX.t("step.no_hay_editor_circuito"))
             return
         try:
             self.vista = digital_lab.preparar_paso_a_paso(
@@ -255,7 +256,7 @@ class DigitalStepView(QWidget):
         if self.rep is None or self.vista is None:
             return
         r, v = self.rep, self.vista
-        self.posicion.setText(f"evento {r.pos}/{len(r.h)} · t = {r.ahora}")
+        self.posicion.setText(TX.t("step.evento_t", pos=r.pos, v=len(r.h), ahora=r.ahora))
         est = r.estado()
         filas = sorted((v.nombres.get(k, k), val) for k, val in est.items())
         self.tabla.setRowCount(len(filas))
@@ -263,8 +264,7 @@ class DigitalStepView(QWidget):
             self.tabla.setItem(k, 0, QTableWidgetItem(n))
             self.tabla.setItem(k, 1, QTableWidgetItem(val))
         if r.pos == 0:
-            self.texto.setPlainText("Arranque (t = 0): valores iniciales de las redes; avanza "
-                                    "para ver cada evento y por qué ocurre.")
+            self.texto.setPlainText(TX.t("step.arranque_t_valores_iniciales"))
             self._marcar([])
             return
         i = r.pos - 1
@@ -314,7 +314,7 @@ class DigitalStepView(QWidget):
 
     def _pregunta(self) -> None:
         q = self.estudio.pregunta() if self.estudio else None
-        self.pregunta.setText(q or "No quedan cambios por predecir.")
+        self.pregunta.setText(q or TX.t("step.no_quedan_cambios_predecir"))
         self.btn_responder.setEnabled(q is not None)
         self.marcador.setText(f"{self.estudio.aciertos}/{self.estudio.preguntas}" if self.estudio else "")
 
@@ -342,7 +342,7 @@ class DigitalStepView(QWidget):
         if texto is None:
             return
         ext = "md" if formato == "markdown" else "tex"
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar la demostración", f"simulacion.{ext}",
+        path, _ = QFileDialog.getSaveFileName(self, TX.t("step.exportar_demostracion"), f"simulacion.{ext}",
                                               f"*.{ext}")
         if path:
             with open(path, "w", encoding="utf-8") as fh:
@@ -354,12 +354,12 @@ class DigitalStepView(QWidget):
         if texto is None:
             return None
         from academic_core.ui.informe_pdf import html_a_pdf
-        return str(html_a_pdf(texto, ruta, "Simulación paso a paso"))
+        return str(html_a_pdf(texto, ruta, TX.t("step.simulacion_paso_paso")))
 
     def _exportar_pdf(self) -> None:  # pragma: no cover - diálogo del sistema
         if self.vista is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar la demostración", "simulacion.pdf", "*.pdf")
+        path, _ = QFileDialog.getSaveFileName(self, TX.t("step.exportar_demostracion"), "simulacion.pdf", "*.pdf")
         if path:
             self.demostracion_pdf(path)
 

@@ -56,7 +56,7 @@ from academic_core.application.digital_service import (
 from academic_core.application.explain_service import transition_explanation
 from academic_core.ui import textos_digital as TX
 from academic_core.ui.errors import show_ui_error, show_value
-from academic_core.ui.regional import numero
+from academic_core.ui.regional import entrada, numero
 from academic_core.ui.state import UiState
 from academic_core.ui.theme import apply_status_style
 from academic_core.ui.waveform import WaveformWidget
@@ -67,8 +67,8 @@ def _flechas_en_espanol(raiz) -> None:
     """Las flechas con que se desplazan las pestañas que no caben las crea Qt con el nombre
     accesible en inglés («Scroll Left»/«Scroll Right»): se nombran en español (§16)."""
     from PySide6.QtWidgets import QTabBar, QToolButton
-    nombres = {"ScrollLeftButton": "Pestañas anteriores",
-               "ScrollRightButton": "Pestañas siguientes"}
+    nombres = {"ScrollLeftButton": TX.t("captura.pestanas_anteriores"),
+               "ScrollRightButton": TX.t("captura.pestanas_siguientes")}
     for barra in raiz.findChildren(QTabBar):
         for b in barra.findChildren(QToolButton):
             if b.objectName() in nombres:
@@ -106,25 +106,25 @@ class LogicAnalyzerPanel(QWidget):
 
         # -- circuit selector (it lives in «Configuración», spec §8.3) ----------------
         self.demo = QComboBox()
-        self.demo.setAccessibleName("Circuito")
-        self.demo.setToolTip("Circuito digital de ejemplo (construido de nuevo por el servicio de aplicación)")
+        self.demo.setAccessibleName(TX.t("captura.circuito"))
+        self.demo.setToolTip(TX.t("captura.circuito_digital_ejemplo_construido"))
         self._fill_demos()
-        self.btn_run = QPushButton("&Capturar")
+        self.btn_run = QPushButton(TX.t("captura.capturar"))
         self.btn_run.setProperty("class", "primary")
-        self.btn_run.setToolTip("Ejecuta el circuito y captura (motor real)")
-        self.btn_verify = QPushButton("&Verificar repetición")
-        self.btn_verify.setToolTip("Captura de nuevo, repite con digital-trace/1 y compara")
-        self.btn_save = QPushButton("&Guardar traza…")
-        self.btn_save.setToolTip("Guarda la traza capturada como JSON digital-trace/1")
-        self.btn_load = QPushButton("&Cargar traza…")
-        self.btn_load.setToolTip("Abre un archivo digital-trace/1 (no se ejecuta ningún circuito)")
-        self.btn_replay = QPushButton("&Repetir traza")
-        self.btn_replay.setToolTip("Repite la traza mostrada y compara las huellas")
+        self.btn_run.setToolTip(TX.t("captura.ejecuta_circuito_captura_motor"))
+        self.btn_verify = QPushButton(TX.t("captura.verificar_repeticion"))
+        self.btn_verify.setToolTip(TX.t("captura.captura_nuevo_repite_digital"))
+        self.btn_save = QPushButton(TX.t("captura.guardar_traza"))
+        self.btn_save.setToolTip(TX.t("captura.guarda_traza_capturada_como"))
+        self.btn_load = QPushButton(TX.t("captura.cargar_traza"))
+        self.btn_load.setToolTip(TX.t("captura.abre_archivo_digital_trace"))
+        self.btn_replay = QPushButton(TX.t("captura.repetir_traza"))
+        self.btn_replay.setToolTip(TX.t("captura.repite_traza_mostrada_compara"))
         self.context_label = QLabel("")  # what the selected circuit is (from the service)
         self.context_label.setObjectName("CardStatus")
         self.context_label.setWordWrap(True)
-        self.status = QLabel("EN ESPERA")
-        self.status.setAccessibleName("Estado de la captura")
+        self.status = QLabel(TX.t("captura.espera"))
+        self.status.setAccessibleName(TX.t("captura.estado_captura"))
         apply_status_style(self.status, UiState.IDLE)
         self.page_header = hdr = PageHeader()  # spec §8.3
         hdr.set_primary(self.btn_run)
@@ -137,18 +137,18 @@ class LogicAnalyzerPanel(QWidget):
         layout.addWidget(hdr)
 
         # -- setup (inputs): circuit, channels, capture window, trigger -----------------
-        setup = Panel("Configuración")
-        circuit_label = QLabel("Circuito")
+        setup = Panel(TX.t("captura.configuracion"))
+        circuit_label = QLabel(TX.t("captura.circuito"))
         circuit_label.setProperty("role", "key")
         setup.add(circuit_label)
         setup.add(self.demo)
         setup.add(self.context_label)
-        channels_label = QLabel("Canales (sonda → nodo, estado inicial)")
+        channels_label = QLabel(TX.t("captura.canales_sonda_nodo_estado"))
         channels_label.setProperty("role", "key")
         setup.add(channels_label)
         self.channel_list = QListWidget()
-        self.channel_list.setAccessibleName("Canales")
-        self.channel_list.setToolTip("Marca los canales (sondas) que capturar")
+        self.channel_list.setAccessibleName(TX.t("captura.canales"))
+        self.channel_list.setToolTip(TX.t("captura.marca_canales_sondas_capturar"))
         self.channel_list.setMaximumHeight(160)
         setup.add(self.channel_list)
         self.start = QLineEdit("0")
@@ -167,23 +167,23 @@ class LogicAnalyzerPanel(QWidget):
             g.setColumnStretch(0, 1)
             g.setColumnStretch(1, 1)
         cells = (
-            (window_grid, 0, self.start, "Inicio / armar desde (s)", "Inicio de la ventana de captura o del armado del disparo"),
-            (window_grid, 1, self.end, "Fin / armar hasta (s)", "Fin de la ventana de captura o del armado del disparo"),
-            (trigger_grid, 0, self.trigger_channel, "Canal de disparo", "Canal cuyo flanco inicia la captura"),
-            (trigger_grid, 2, self.edge, "Flanco de disparo", "RISING = BAJO→ALTO, FALLING = ALTO→BAJO, BOTH = cualquiera"),
-            (trigger_grid, 4, self.pre, "Pre-disparo (s)", "Tiempo que se conserva antes del disparo"),
-            (trigger_grid, 5, self.post, "Post-disparo (s)", "Tiempo que se conserva después del disparo"))
+            (window_grid, 0, self.start, TX.t("captura.inicio_armar_desde_s"), TX.t("captura.inicio_ventana_captura_armado")),
+            (window_grid, 1, self.end, TX.t("captura.fin_armar_hasta_s"), TX.t("captura.fin_ventana_captura_armado")),
+            (trigger_grid, 0, self.trigger_channel, TX.t("captura.canal_disparo"), TX.t("captura.canal_cuyo_flanco_inicia")),
+            (trigger_grid, 2, self.edge, TX.t("captura.flanco_disparo"), TX.t("captura.rising_bajoalto_falling_altobajo")),
+            (trigger_grid, 4, self.pre, TX.t("captura.pre_disparo_s"), TX.t("captura.tiempo_conserva_antes_disparo")),
+            (trigger_grid, 5, self.post, TX.t("captura.post_disparo_s"), TX.t("captura.tiempo_conserva_despues_disparo")))
         for grid, i, widget, label, tip in cells:
             widget.setToolTip(tip)
             widget.setAccessibleName(label)
-            caption = QLabel(SHORT_LABEL.get(label, label))
+            caption = QLabel(TX.tr(SHORT_LABEL[label]) if label in SHORT_LABEL else label)
             caption.setProperty("role", "key")
             caption.setBuddy(widget)
             row, col = (i // 2) * 2, i % 2
             span = 2 if widget in (self.trigger_channel, self.edge) else 1  # long texts: full width
             grid.addWidget(caption, row, col, 1, span)
             grid.addWidget(widget, row + 1, col, 1, span)
-        for title, grid in (("Ventana de captura", window_grid), ("Disparo", trigger_grid)):
+        for title, grid in ((TX.t("captura.ventana_captura"), window_grid), (TX.t("captura.disparo"), trigger_grid)):
             head = QLabel(title)
             head.setObjectName("PanelTitle")
             setup.add(head)
@@ -191,9 +191,9 @@ class LogicAnalyzerPanel(QWidget):
         setup.body.addStretch(1)
 
         # -- visualization + instruments: waveform and trigger readout ------------------
-        wave = Panel("Forma de onda")
+        wave = Panel(TX.t("captura.forma_onda"))
         self.trigger_info = QLabel("")
-        self.trigger_info.setAccessibleName("Detalles del disparo")
+        self.trigger_info.setAccessibleName(TX.t("captura.detalles_disparo"))
         self.trigger_info.setWordWrap(True)
         self.trigger_info.setObjectName("CardStatus")
         self.trigger_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -202,12 +202,11 @@ class LogicAnalyzerPanel(QWidget):
         wave.add(self.waveform, 1)
 
         # -- results: transitions and their explanation --------------------------------
-        transitions = Panel("Transiciones")
+        transitions = Panel(TX.t("captura.transiciones"))
         self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setHorizontalHeaderLabels(COLUMNS)
-        self.table.setAccessibleName("Transiciones")
-        self.table.setToolTip("Cada transición con su tiempo exacto; las simultáneas se listan "
-                              "una a una en el orden del motor")
+        self.table.setHorizontalHeaderLabels([TX.tr(c) for c in COLUMNS])
+        self.table.setAccessibleName(TX.t("captura.transiciones"))
+        self.table.setToolTip(TX.t("captura.cada_transicion_tiempo_exacto"))
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.verticalHeader().hide()
@@ -215,11 +214,11 @@ class LogicAnalyzerPanel(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         transitions.add(self.table, 1)
-        why = Panel("Por qué cambió")
+        why = Panel(TX.t("captura.cambio"))
         self.explanation = QTextEdit(readOnly=True)
-        self.explanation.setAccessibleName("Explicación de la transición")
-        self.explanation.setToolTip("Por qué cambió la transición seleccionada (de la traza de ejecución real)")
-        self.explanation.setPlaceholderText("Elige una transición de la tabla.")
+        self.explanation.setAccessibleName(TX.t("captura.explicacion_transicion"))
+        self.explanation.setToolTip(TX.t("captura.cambio_transicion_seleccionada_traza"))
+        self.explanation.setPlaceholderText(TX.t("captura.elige_transicion_tabla"))
         why.add(self.explanation, 1)
 
         results = QSplitter(Qt.Orientation.Horizontal)
@@ -375,7 +374,7 @@ class LogicAnalyzerPanel(QWidget):
         x = 1 + 4 * sum(1 for e in c.design.elements.values() if e["type"] == "INPUT")
         eid = c.place("INPUT", 1, x)
         if eid:
-            c._do("Patrón desde la calculadora", c.design.set_stimulus, eid, mode="pattern",
+            c._do(TX.t("captura.patron_desde_calculadora"), c.design.set_stimulus, eid, mode="pattern",
                   states=bits.replace("0", "L").replace("1", "H"))
         self.tabs.setCurrentWidget(self.editor)
 
@@ -401,7 +400,7 @@ class LogicAnalyzerPanel(QWidget):
             str(self.demo.itemData(self.demo.currentIndex(), Qt.ItemDataRole.ToolTipRole) or ""))
         self.channel_list.clear()
         self.trigger_channel.clear()
-        self.trigger_channel.addItem(NO_TRIGGER, "")
+        self.trigger_channel.addItem(TX.tr(NO_TRIGGER), "")
         try:
             infos = self.digital.channels(self.demo.currentData())
         except Exception as exc:
@@ -436,12 +435,12 @@ class LogicAnalyzerPanel(QWidget):
         return AnalyzerRequest(
             demo=self.demo.currentData(),
             channels=self.selected_channels(),
-            start=self.start.text(),
-            end=self.end.text(),
+            start=entrada(self.start.text()),
+            end=entrada(self.end.text()),
             trigger_channel=trigger,
             edge=self.edge.currentText() if trigger else "",
-            pre_trigger=self.pre.text() if trigger else "",
-            post_trigger=self.post.text() if trigger else "",
+            pre_trigger=entrada(self.pre.text()) if trigger else "",
+            post_trigger=entrada(self.post.text()) if trigger else "",
         )
 
     def start_capture(self) -> None:
@@ -451,7 +450,7 @@ class LogicAnalyzerPanel(QWidget):
         except Exception as exc:
             self._on_error(exc)
             return
-        self._set_state(UiState.RUNNING, "EJECUTANDO — capturando…")
+        self._set_state(UiState.RUNNING, TX.t("captura.ejecutando_capturando"))
         self.btn_run.setEnabled(False)
         self._request, self._trace = request, None
         worker = ServiceWorker(self.digital.capture, request)
@@ -466,7 +465,7 @@ class LogicAnalyzerPanel(QWidget):
         self.btn_run.setEnabled(True)
         self.waveform.set_view(view)
         self._fill_table(view)
-        self.status.setText(f"Estado: {STATUS_TEXT.get(view.status, view.status)}")
+        self.status.setText(TX.t("captura.estado", v=TX.tr(STATUS_TEXT[view.status]) if view.status in STATUS_TEXT else view.status))
         self.trigger_info.setText(self._trigger_text(view))
         self._set_state(UiState.WARNING if view.status == "NOT_TRIGGERED" else UiState.SUCCESS, None)
 
@@ -516,8 +515,8 @@ class LogicAnalyzerPanel(QWidget):
         from academic_core.errors import ui_error_for_code
         show_value(self, ui_error_for_code(
             result.status, severity="INFO" if result.status == "EQUIVALENT" else "WARNING",
-            action="La repetición vuelve a ejecutar digital-trace/1 en el motor y compara de forma exacta."), "Verificar")
-        self.status.setText(f"Verificación: {result.status}")
+            action=TX.t("captura.repeticion_vuelve_ejecutar_digital")), "Verificar")
+        self.status.setText(TX.t("captura.verificacion", status=result.status))
 
     def trace_text(self) -> str | None:
         return None if self.view is None else self.view.trace_json
@@ -542,12 +541,11 @@ class LogicAnalyzerPanel(QWidget):
         if self.view is None or not 0 <= row < len(self.view.transitions):
             return
         if self._request is None:
-            self.explanation.setPlainText("Traza cargada desde archivo: no hay circuito asociado, así que la causa "
-                                          "de la transición no se puede explicar sin inventarla.")
+            self.explanation.setPlainText(TX.t("captura.traza_cargada_desde_archivo"))
             return
         if self._trace is None:
             self._pending_row = row
-            self.explanation.setPlainText("Explicando… (ejecutando la captura en modo pedagógico)")
+            self.explanation.setPlainText(TX.t("captura.explicando_ejecutando_captura_modo"))
             worker = ServiceWorker(self.app.explain.capture_trace, self._request, True, True)
             worker.signals.finished.connect(self._on_trace)
             worker.signals.failed.connect(self._on_error)
@@ -576,29 +574,29 @@ class LogicAnalyzerPanel(QWidget):
     def replay(self) -> None:
         text = self.trace_text()
         if not text:
-            show_ui_error(self, ValueError("aún no hay nada que repetir"), "Repetir")
+            show_ui_error(self, ValueError(TX.t("captura.aun_no_hay_nada")), "Repetir")
             return
         try:
             result = self.digital.replay_trace(text)
         except Exception as exc:
             self._on_error(exc)
             return
-        self.status.setText(f"Repetición: {result.status} (digest {result.digest[:16]}…)")
+        self.status.setText(TX.t("captura.repeticion_digest", status=result.status, v=result.digest[:16]))
 
     def _save(self) -> None:
         text = self.trace_text()
         if not text:
-            show_ui_error(self, ValueError("no hay nada capturado que guardar"), "Guardar")
+            show_ui_error(self, ValueError(TX.t("captura.no_hay_nada_capturado")), "Guardar")
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar traza digital", "", "Traza digital (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, TX.t("captura.guardar_traza_digital"), "", TX.t("captura.traza_digital_json"))
         if not path:
             return
         from pathlib import Path
         Path(path).write_text(text + "\n", encoding="utf-8")
-        self.status.setText(f"Guardados {len(text)} bytes (digital-trace/1)")
+        self.status.setText(TX.t("captura.guardados_bytes_digital_trace", v=len(text)))
 
     def _load(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Cargar traza digital", "", "Traza digital (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, TX.t("captura.cargar_traza_digital"), "", TX.t("captura.traza_digital_json"))
         if not path:
             return
         from pathlib import Path
@@ -614,7 +612,7 @@ class LogicAnalyzerPanel(QWidget):
     # -- helpers --------------------------------------------------------------------
     def _on_error(self, exc) -> None:
         self.btn_run.setEnabled(True)
-        ui = show_ui_error(self, exc, "Analizador lógico")
+        ui = show_ui_error(self, exc, TX.t("captura.analizador_logico"))
         self._set_state(UiState.ERROR, f"ERROR {ui.error_code}: {ui.safe_message}")
 
     def _set_state(self, state: UiState, text: str | None) -> None:

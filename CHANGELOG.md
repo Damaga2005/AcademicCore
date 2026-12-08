@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 9 (parcial): catálogo de las vistas y coma decimal
+
+- Los textos de todas las vistas de la página digital salen del catálogo (`ui/textos_digital.py`, 834 claves). Una prueba construye la página con otro idioma y comprueba que ningún texto de las vistas se queda fijo. Quedan fuera los textos que generan los motores.
+- Arreglado: Karnaugh leía el número de celda del texto de ayuda; con otro idioma, «celdas seleccionadas» dejaba de funcionar.
+- Los campos de un número (captura, temporización, estímulos, retardos) aceptan la coma decimal de la región: «0,5» y «0.5».
+- Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.9.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 8: guía de usuario
 
 - Nueva guía `docs/labs/DIGITAL_GUIA_USUARIO.md`: pestañas, cómo escribir funciones, editor y teclado, modo en vivo, descripción textual, álgebra, Karnaugh, lectura desde imagen, números y región, límites y lo que falta.

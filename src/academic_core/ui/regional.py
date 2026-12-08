@@ -13,6 +13,7 @@ La región es la de ``QLocale()`` (la del sistema, o la que fije la aplicación 
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from fractions import Fraction
 
@@ -47,9 +48,29 @@ def numero(valor, loc: QLocale | None = None) -> str:
     return signo + ent + (loc.decimalPoint() + dec if punto else "")
 
 
+def entrada(texto: str, loc: QLocale | None = None) -> str:
+    """Un número que el usuario escribió con los separadores de la región, pasado a la forma
+    de los datos (punto decimal, sin separador de miles), para un campo de **un solo
+    número**: en ``es_ES``, «0,5» → «0.5» y «1.234,5» → «1234.5».
+
+    - El punto decimal vale siempre: «0.5» se deja igual (y «1.234», sin coma, es 1,234).
+    - Admite un sufijo de unidad pegado («2,5n»), que se deja igual.
+    - Lo demás (listas, expresiones, texto vacío, una región con punto decimal) se devuelve
+      igual, para que el motor dé el error de siempre. No usar en campos de listas: allí
+      la coma separa elementos."""
+    loc = _locale(loc)
+    if loc.decimalPoint() != ",":
+        return texto
+    miles = re.escape(loc.groupSeparator())
+    m = re.fullmatch(rf"(\s*[+-]?)(\d{{1,3}}(?:{miles}\d{{3}})+|\d+),(\d+)([A-Za-zµμ]*\s*)", texto)
+    if not m:
+        return texto
+    return m[1] + re.sub(miles, "", m[2]) + "." + m[3] + m[4]
+
+
 def leyenda_separadores(loc: QLocale | None = None) -> str:
     """«coma decimal» o «punto decimal», para las ayudas."""
     return "coma decimal" if _locale(loc).decimalPoint() == "," else "punto decimal"
 
 
-__all__ = ["leyenda_separadores", "numero"]
+__all__ = ["entrada", "leyenda_separadores", "numero"]

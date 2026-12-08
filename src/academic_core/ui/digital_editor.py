@@ -90,6 +90,7 @@ from academic_core.ui.canvas import (
     get_style,
 )
 from academic_core.ui.canvas.geometry import Bounds
+from academic_core.ui.regional import entrada
 from academic_core.ui.theme import current_tokens
 
 CELL = 20
@@ -114,6 +115,7 @@ HINTS = {
     "wire": "Clic en una salida (o en un bit de un separador) y luego en un pin.",
     "delete": "Clic en un elemento o sobre un cable para borrarlo.",
 }
+HINT_COLOCAR = "Clic en el lienzo (o Intro en el cursor) para colocar el elemento."
 #: Autocompletado de herramientas (§6.2 «escribe nand y aparece»).
 ALIAS = {"entrada": INPUT, "salida": OUTPUT, "sonda": OUTPUT, "led": "LED",
          "barra": "BARRA", "barra led": "BARRA", "7 segmentos": "SEG7D", "siete segmentos": "SEG7D",
@@ -160,7 +162,7 @@ def _drc_fallido(exc) -> tuple:
     from academic_core.domain.digital.drc import Hallazgo
     msg = getattr(exc, "message", str(exc)).split(": ", 1)[-1]
     return (Hallazgo("error", "DRC-00", "*", f"no se pudo comprobar el diseño: {msg}",
-                     "revisa el circuito; mientras tanto no hay garantías de las reglas"),)
+                     TX.t("editor.revisa_circuito_mientras_tanto")),)
 
 
 #: Por debajo de estos píxeles por celda se dibuja en modo simplificado (cajas y cables sin
@@ -217,8 +219,8 @@ class DigitalEditorView(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName("Editor de circuito digital")
-        self.setToolTip("Lienzo del circuito digital")
+        self.setAccessibleName(TX.t("editor.editor_circuito_digital"))
+        self.setToolTip(TX.t("editor.lienzo_circuito_digital"))
         self._refresh()
 
     # -- estado ------------------------------------------------------------------------
@@ -234,8 +236,7 @@ class DigitalEditorView(QWidget):
 
     def set_tool(self, tool: str) -> None:
         self.tool, self._src, self._kbd_src = tool, None, None
-        self.hint.emit(HINTS.get(tool, "Clic en el lienzo (o Intro en el cursor) para colocar "
-                                       "el elemento."))
+        self.hint.emit(TX.tr(HINTS.get(tool, HINT_COLOCAR)))
         self.tool_changed.emit(tool)
         self.update()
 
@@ -358,7 +359,7 @@ class DigitalEditorView(QWidget):
         """Una operación del diseño = un paso de deshacer. Si falla, el diseño vuelve
         exactamente al último estado registrado (nada a medias)."""
         if self.solo_lectura:
-            self.hint.emit("Interior de un componente de la biblioteca: solo lectura")
+            self.hint.emit(TX.t("editor.interior_componente_biblioteca_solo"))
             return None
         try:
             result = fn(*args, **kw)
@@ -377,7 +378,7 @@ class DigitalEditorView(QWidget):
         if not self.history.undo():
             return False
         self.design.restore(self.history.state)
-        self.hint.emit(f"Deshecho: {label}")
+        self.hint.emit(TX.t("editor.deshecho", label=label))
         self._refresh()
         self.changed.emit()
         return True
@@ -387,7 +388,7 @@ class DigitalEditorView(QWidget):
         if not self.history.redo():
             return False
         self.design.restore(self.history.state)
-        self.hint.emit(f"Rehecho: {label}")
+        self.hint.emit(TX.t("editor.rehecho", label=label))
         self._refresh()
         self.changed.emit()
         return True
@@ -421,16 +422,16 @@ class DigitalEditorView(QWidget):
         try:
             params = json.loads(texto)
         except ValueError as exc:
-            self.hint.emit(f"Parámetros: JSON no válido ({exc.msg})")
+            self.hint.emit(TX.t("editor.parametros_json_no_valido", msg=exc.msg))
             return False
         if not isinstance(params, dict):
-            self.hint.emit("Parámetros: hace falta un objeto JSON {…}")
+            self.hint.emit(TX.t("editor.parametros_hace_falta_objeto"))
             return False
-        return bool(self._do("Cambiar parámetros", self.design.set_msi, eid, params))
+        return bool(self._do(TX.t("editor.cambiar_parametros"), self.design.set_msi, eid, params))
 
     def set_sub_design(self, eid: str, diseno) -> bool:
         """Escribe el interior editado de un subcircuito (un paso de deshacer)."""
-        return bool(self._do("Editar subcircuito", self.design.set_sub, eid, diseno))
+        return bool(self._do(TX.t("editor.editar_subcircuito"), self.design.set_sub, eid, diseno))
 
     def wire(self, src: str, dst: str, pin: int):
         return self._do("Conectar", self.design.connect, src, dst, pin)
@@ -454,15 +455,15 @@ class DigitalEditorView(QWidget):
     def move_selection(self, dx: int, dy: int):
         if not self.selection:
             return None
-        return self._do("Mover", self.design.move_many, list(self.selection), dx, dy)
+        return self._do(TX.t("editor.mover"), self.design.move_many, list(self.selection), dx, dy)
 
     def rotate_selection(self, steps: int = 1):
         ids = list(self.selection)
-        return self._do("Girar", lambda: [self.design.rotate(i, steps) for i in ids]) if ids else None
+        return self._do(TX.t("editor.girar"), lambda: [self.design.rotate(i, steps) for i in ids]) if ids else None
 
     def flip_selection(self):
         ids = list(self.selection)
-        return self._do("Voltear", lambda: [self.design.flip(i) for i in ids]) if ids else None
+        return self._do(TX.t("editor.voltear"), lambda: [self.design.flip(i) for i in ids]) if ids else None
 
     def align_selection(self, how: str):
         return self._do("Alinear", self.design.align, list(self.selection), how)
@@ -475,12 +476,12 @@ class DigitalEditorView(QWidget):
             return None
         text = json.dumps(self.design.fragment(list(self.selection)))
         QApplication.clipboard().setText(text)
-        self.hint.emit(f"Copiados {len(self.selection)} elementos.")
+        self.hint.emit(TX.t("editor.copiados_elementos", v=len(self.selection)))
         return text
 
     def cut_selection(self):
         if self.copy_selection() is not None:
-            return self._do("Cortar", self.design.delete_many, list(self.selection))
+            return self._do(TX.t("editor.cortar"), self.design.delete_many, list(self.selection))
         return None
 
     def paste(self, text: str | None = None):
@@ -488,9 +489,9 @@ class DigitalEditorView(QWidget):
         try:
             frag = json.loads(text)
         except (ValueError, TypeError):
-            self.hint.emit("El portapapeles no contiene un fragmento de circuito.")
+            self.hint.emit(TX.t("editor.portapapeles_no_contiene_fragmento"))
             return None
-        ids = self._do("Pegar", self.design.paste, frag)
+        ids = self._do(TX.t("editor.pegar"), self.design.paste, frag)
         if ids:
             self.select(ids)
         return ids
@@ -672,7 +673,7 @@ class DigitalEditorView(QWidget):
             dentro = eid and G.caja(self.design.elements[eid]).padded(-0.15).contains(gx, gy)
             if pin and self.design.source_of(*pin) is not None and not dentro:
                 self._drag = {"kind": "rewire", "from": pin, "at": p}
-                self.hint.emit("Suelta sobre otro pin para reconectar el cable.")
+                self.hint.emit(TX.t("editor.suelta_sobre_otro_pin"))
                 return
             if eid:
                 if shift:
@@ -689,16 +690,16 @@ class DigitalEditorView(QWidget):
             if self._src and pin:
                 self.wire(self._src, *pin)
                 self._src = None
-                self.hint.emit(HINTS["wire"])
+                self.hint.emit(TX.tr(HINTS["wire"]))
             elif not pin and (ref := self.source_at(p)):
                 self._src = ref
-                self.hint.emit(f"Origen: {ref}. Ahora clic en un pin.")
+                self.hint.emit(TX.t("editor.origen_ahora_clic_pin", ref=ref))
             self.update()
         elif self.tool == "delete":
             if (eid := self.element_at(p)):
                 self._do(f"Borrar {eid}", self.design.delete, eid)
             elif (w := self.wire_at(p)):
-                self._do("Borrar cable", self.design.disconnect, *w)
+                self._do(TX.t("editor.borrar_cable"), self.design.disconnect, *w)
 
     _space = False
 
@@ -738,7 +739,7 @@ class DigitalEditorView(QWidget):
         if not d:
             return
         if d["kind"] == "move" and d["moved"] != (0, 0):
-            self.history.push("Mover", self.design.snapshot())
+            self.history.push(TX.t("editor.mover"), self.design.snapshot())
             self._refresh()
             self.changed.emit()
         elif d["kind"] == "marquee":
@@ -806,7 +807,7 @@ class DigitalEditorView(QWidget):
         elif k == Qt.Key.Key_Escape:
             if self._src or self._kbd_src:
                 self._src = self._kbd_src = None
-                self.hint.emit("Cable cancelado.")
+                self.hint.emit(TX.t("editor.cable_cancelado"))
             elif self.selection:
                 self.select([])
             else:
@@ -849,7 +850,7 @@ class DigitalEditorView(QWidget):
         i = (ids.index(cur) + step) % len(ids) if cur in ids else 0
         self.select([ids[i]])
         self.center_on(ids[i])
-        self.hint.emit(f"Elegido {ids[i]}")
+        self.hint.emit(TX.t("editor.elegido", v=ids[i]))
 
     def _enter(self) -> None:
         if self.tool in PLACEABLE:
@@ -859,37 +860,35 @@ class DigitalEditorView(QWidget):
             outs = G.salidas(self.design.elements[eid])
             if outs:
                 self._kbd_src = eid + (outs[0][0] or "")
-                self.hint.emit(f"Origen: {self._kbd_src}. Tab hasta el destino y pulsa el "
-                               "número de pin (1 = primero).")
+                self.hint.emit(TX.t("editor.origen_tab_hasta_destino", _kbd_src=self._kbd_src))
         elif self.tool == "select" and len(self.selection) == 1:
             self.edit_properties(next(iter(self.selection)))
 
     def edit_delay(self, eid: str) -> None:  # pragma: no cover - diálogo
         el = self.design.elements[eid]
         actual = "/".join(el.get("retardo", []))
-        txt, ok = QInputDialog.getText(self, "Retardo de la puerta",
-                                       f"Retardo de {eid} para el motor ampliado (tplh/tphl o uno "
-                                       "común; vacío: el común de «Temporización»)", text=actual)
+        txt, ok = QInputDialog.getText(self, TX.t("editor.retardo_puerta"),
+                                       TX.t("editor.retardo_de", eid=eid), text=actual)
         if ok:
             self.set_delay(eid, txt)
 
     def set_od(self, eid: str, on: bool) -> bool:
-        return self._do("Drenador abierto", self.design.set_od, eid, on) is not None
+        return self._do(TX.t("editor.drenador_abierto"), self.design.set_od, eid, on) is not None
 
     def set_delay(self, eid: str, texto: str) -> bool:
-        partes = [x.strip() for x in texto.split("/") if x.strip()]
+        partes = [entrada(x.strip()) for x in texto.split("/") if x.strip()]
         if len(partes) > 2:
-            self.hint.emit("Escribe un retardo o tplh/tphl.")
+            self.hint.emit(TX.t("editor.escribe_retardo_tplh_tphl"))
             return False
-        return self._do("Cambiar retardo", self.design.set_delay, eid, *partes) is not None
+        return self._do(TX.t("editor.cambiar_retardo"), self.design.set_delay, eid, *partes) is not None
 
     def _kbd_connect(self, pin: int) -> None:
         if not self._kbd_src or len(self.selection) != 1:
-            self.hint.emit("Primero Intro sobre el origen y Tab hasta el destino.")
+            self.hint.emit(TX.t("editor.primero_intro_sobre_origen"))
             return
         dst = next(iter(self.selection))
         if self.wire(self._kbd_src, dst, pin):
-            self.hint.emit(f"Conectado {self._kbd_src} → {dst}, pin {pin + 1}.")
+            self.hint.emit(TX.t("editor.conectado_pin", _kbd_src=self._kbd_src, dst=dst, v=pin + 1))
             self._kbd_src = None
 
     # -- propiedades ---------------------------------------------------------------------
@@ -912,39 +911,39 @@ class DigitalEditorView(QWidget):
         elif t in TRISTATE:
             self.edit_delay(eid)
         elif t in GATES and t != "NOT":
-            n, ok = QInputDialog.getInt(self, "Pines de entrada", f"Entradas de {eid}", el["n"], 2, 8)
+            n, ok = QInputDialog.getInt(self, TX.t("editor.pines_entrada"), TX.t("editor.entradas_de", eid=eid), el["n"], 2, 8)
             if ok:
-                self._do("Cambiar entradas", self.design.set_arity, eid, n)
+                self._do(TX.t("editor.cambiar_entradas"), self.design.set_arity, eid, n)
         elif t == LABEL:
-            net, ok = QInputDialog.getText(self, "Etiqueta de red", "Nombre de la red", text=el["net"])
+            net, ok = QInputDialog.getText(self, TX.t("editor.etiqueta_red"), TX.t("editor.nombre_red"), text=el["net"])
             if ok:
-                self._do("Renombrar red", self.design.set_net, eid, net)
+                self._do(TX.t("editor.renombrar_red"), self.design.set_net, eid, net)
         elif t == NOTE:
-            txt, ok = QInputDialog.getMultiLineText(self, "Nota", "Texto", el.get("text", ""))
+            txt, ok = QInputDialog.getMultiLineText(self, TX.t("editor.nota"), "Texto", el.get("text", ""))
             if ok:
-                self._do("Editar nota", self.design.set_text, eid, txt)
+                self._do(TX.t("editor.editar_nota"), self.design.set_text, eid, txt)
         elif t == OUTPUT:
             self.edit_output(eid)
         elif t in (SPLIT, JOIN):
             lo = 2 if t in (SPLIT, JOIN) else 1
-            w, ok = QInputDialog.getInt(self, "Anchura del bus", f"Bits de {eid}",
+            w, ok = QInputDialog.getInt(self, TX.t("editor.anchura_bus"), TX.t("editor.bits_de", eid=eid),
                                         el.get("width", 1), lo, 32)
             if ok:
-                self._do("Cambiar anchura", self.design.set_width, eid, w)
+                self._do(TX.t("editor.cambiar_anchura"), self.design.set_width, eid, w)
 
     def set_vista(self, eid: str, vista: str, filas: int | None = None,
                   base: str | None = None) -> bool:
         """Cambia cómo se ve una salida (§9.5); un paso de deshacer."""
-        return bool(self._do("Cambiar vista", self.design.set_vista, eid, vista, filas, base))
+        return bool(self._do(TX.t("editor.cambiar_vista"), self.design.set_vista, eid, vista, filas, base))
 
     def edit_output(self, eid: str) -> None:
         el = self.design.elements[eid]
-        w, ok = QInputDialog.getInt(self, "Anchura del bus", f"Bits de {eid}",
+        w, ok = QInputDialog.getInt(self, TX.t("editor.anchura_bus"), TX.t("editor.bits_de", eid=eid),
                                     el.get("width", 1), 1, 32)
         if not ok:
             return
         if w != el.get("width", 1):
-            self._do("Cambiar anchura", self.design.set_width, eid, w)
+            self._do(TX.t("editor.cambiar_anchura"), self.design.set_width, eid, w)
         nombres = {"sonda": "Sonda (valor)", "led": "LED", "barra": "Barra de LED",
                    "7seg": "7 segmentos (a…g, punto)", "hex": "Visor hexadecimal",
                    "matriz": "Matriz de LED"}
@@ -956,7 +955,7 @@ class DigitalEditorView(QWidget):
         vista = next(k for k, v in nombres.items() if v == txt)
         filas = base = None
         if vista == "matriz":
-            filas, ok = QInputDialog.getInt(self, "Matriz", "Filas (divide la anchura)",
+            filas, ok = QInputDialog.getInt(self, TX.t("editor.matriz"), TX.t("editor.filas_divide_anchura"),
                                             el.get("filas", 1), 1, 32)
             if not ok:
                 return
@@ -982,50 +981,54 @@ class DigitalEditorView(QWidget):
         el = self.design.elements[eid]
         latch = el["type"] == "DLATCH"
         got = prompt_form(self, f"{'Latch' if latch else 'Biestable'} {eid}", [
-            ("flanco", "Transparente con" if latch else "Flanco activo",
+            ("flanco", TX.t("editor.transparente") if latch else TX.t("editor.flanco_activo"),
              [("EN = 1", "asc"), ("EN = 0", "desc")] if latch else
-             [("Ascendente ↑", "asc"), ("Descendente ↓", "desc")], "combo"),
-            ("inicial", "Valor inicial de Q", [("0", "0"), ("1", "1"),
-                                                ("X (desconocido, sin reset)", "X")], "combo"),
-            ("asincronas", "Entradas asíncronas PRE' y CLR' (activas a 0)",
+             [(TX.t("editor.ascendente"), "asc"), (TX.t("editor.descendente"), "desc")], "combo"),
+            ("inicial", TX.t("editor.valor_inicial_q"), [("0", "0"), ("1", "1"),
+                                                (TX.t("editor.x_desconocido_sin_reset"), "X")], "combo"),
+            ("asincronas", TX.t("editor.entradas_asincronas_pre_clr"),
              [("No", "no"), ("Sí", "si")], "combo"),
-            ("retardo", "Retardo EN/D → Q (vacío = el común)" if latch else
-             "Retardo reloj → Q (vacío = el común)",
+            ("retardo", TX.t("editor.retardo_d_q_vacio") if latch else
+             TX.t("editor.retardo_reloj_q_vacio"),
              (el.get("retardo") or [""])[0], "text"),
-        ], context="El motor ampliado simula el biestable; el certificado no lo admite.",
+        ], context=TX.t("editor.motor_ampliado_simula_biestable"),
             primary="Aplicar")
         if got:
             def aplicar():
                 self.design.set_flipflop(eid, got["flanco"],
                                          "X" if got["inicial"] == "X" else int(got["inicial"]),
                                          got["asincronas"] == "si")
-                r = str(got.get("retardo", "")).strip()
+                r = "/".join(entrada(x.strip()) for x in str(got.get("retardo", "")).split("/")).strip("/")
                 self.design.set_delay(eid, r) if r else self.design.set_delay(eid)
-            self._do("Editar biestable", aplicar)
+            self._do(TX.t("editor.editar_biestable"), aplicar)
 
     def edit_input(self, eid: str) -> None:
         from academic_core.ui.dialogs import prompt_form
         el = self.design.elements[eid]
-        modes = [("Constante", "const"), ("Alternante (toggle)", "toggle"), ("Patrón", "pattern")]
-        states = [("BAJO", "LOW"), ("ALTO", "HIGH")]
-        got = prompt_form(self, f"Entrada {eid}", [
-            ("mode", "Tipo de señal", modes, "combo"),
-            ("initial", "Valor si es constante", states, "combo"),
-            ("first", "Primer flanco (alternante)", states, "combo"),
-            ("start", "Inicio (s)", el["start"], "text"),
-            ("period", "Periodo (s, alternante)", el["period"], "text"),
-            ("count", "Nº de flancos (alternante)", el["count"], "int"),
-            ("step", "Paso (s, patrón)", el["step"], "text"),
-            ("states", "Patrón H/L", el["states"], "text"),
-            ("width", "Anchura (bits; > 1 es un bus)", el.get("width", 1), "int"),
-        ], context="Cómo cambia esta entrada durante la simulación.", primary="Aplicar")
+        modes = [(TX.t("editor.constante"), "const"), (TX.t("editor.alternante_toggle"), "toggle"),
+                 (TX.t("editor.patron"), "pattern")]
+        states = [(TX.t("editor.bajo"), "LOW"), (TX.t("editor.alto"), "HIGH")]
+        got = prompt_form(self, TX.t("editor.entrada_de", eid=eid), [
+            ("mode", TX.t("editor.tipo_senal"), modes, "combo"),
+            ("initial", TX.t("editor.valor_si_constante"), states, "combo"),
+            ("first", TX.t("editor.primer_flanco_alternante"), states, "combo"),
+            ("start", TX.t("editor.inicio_s"), el["start"], "text"),
+            ("period", TX.t("editor.periodo_s_alternante"), el["period"], "text"),
+            ("count", TX.t("editor.no_flancos_alternante"), el["count"], "int"),
+            ("step", TX.t("editor.paso_s_patron"), el["step"], "text"),
+            ("states", TX.t("editor.patron_h_l"), el["states"], "text"),
+            ("width", TX.t("editor.anchura_bits_bus"), el.get("width", 1), "int"),
+        ], context=TX.t("editor.como_cambia_esta_entrada"), primary="Aplicar")
         if got:
             width = int(got.pop("width", 1))
+            for k in ("start", "period", "step"):
+                if isinstance(got.get(k), str):
+                    got[k] = entrada(got[k])
 
             def aplicar():
                 self.design.set_stimulus(eid, **got)
                 self.design.set_width(eid, width)
-            self._do("Editar entrada", aplicar)
+            self._do(TX.t("editor.editar_entrada"), aplicar)
 
     # -- pintura -----------------------------------------------------------------------
     def _in_rect(self, p: QPointF, r) -> bool:
@@ -1439,7 +1442,7 @@ class DigitalEditorView(QWidget):
             nombre = el.get("componente") if t == MSI else (el.get("nombre") or "SUB")
             return f"{nombre}\n{eid}"
         if t in FLIPFLOPS:
-            nombre = {"DFF": "D", "TFF": "T", "JKFF": "JK", "SRFF": "SR", "DLATCH": "Latch D"}[t]
+            nombre = {"DFF": "D", "TFF": "T", "JKFF": "JK", "SRFF": "SR", "DLATCH": TX.t("editor.latch_d")}[t]
             return f"{nombre}\n{eid}" + (f"\nQ = {val}" if val is not None else "")
         if t in TRISTATE:
             return f"EN{'' if t == 'BUFIF1' else '̅'}\n{eid}"
@@ -1627,12 +1630,12 @@ class VentanaBloque(QDialog):
         self.estado.setWordWrap(True)
         lay.addWidget(self.estado)
         fila = QHBoxLayout()
-        self.btn_vivo = QPushButton("En vivo")
+        self.btn_vivo = QPushButton(TX.t("editor.vivo"))
         self.btn_vivo.setCheckable(True)
         self.btn_vivo.toggled.connect(self.canvas.set_live)
         fila.addWidget(self.btn_vivo)
         fila.addStretch(1)
-        self.btn_aplicar = QPushButton("Aplicar al subcircuito")
+        self.btn_aplicar = QPushButton(TX.t("editor.aplicar_subcircuito"))
         self.btn_aplicar.setVisible(self.es_sub)
         self.btn_aplicar.clicked.connect(self.aplicar)
         fila.addWidget(self.btn_aplicar)
@@ -1646,10 +1649,9 @@ class VentanaBloque(QDialog):
             return False
         ok = self.padre.set_sub_design(self.eid, self.canvas.design)
         if not ok:
-            self.estado.setText("No se aplicó: el subcircuito tiene errores (mira «Reglas» "
-                                "en el editor principal o corrige el interior)")
+            self.estado.setText(TX.t("editor.no_aplico_subcircuito_tiene"))
         else:
-            self.estado.setText("Aplicado al subcircuito")
+            self.estado.setText(TX.t("editor.aplicado_subcircuito"))
         return ok
 
 
@@ -1669,9 +1671,9 @@ class DigitalEditorPage(QWidget):
         bar.setSpacing(4)
         self.buttons: dict[str, QPushButton] = {}
         for tool, label in TOOLS:
-            b = QPushButton(label)
+            b = QPushButton(TX.tr(label))
             b.setCheckable(True)
-            b.setAccessibleName(f"Herramienta {label}")
+            b.setAccessibleName(TX.t("editor.herramienta", label=TX.tr(label)))
             b.clicked.connect(lambda _=False, t=tool: self.canvas.set_tool(t))
             bar.addWidget(b)
             self.buttons[tool] = b
@@ -1687,59 +1689,57 @@ class DigitalEditorPage(QWidget):
             b.clicked.connect(lambda _=False: fn())
             acts.addWidget(b)
             return b
-        self.btn_undo = boton("↶", "Deshacer", self.canvas.undo, "Deshacer (Ctrl+Z)")
-        self.btn_redo = boton("↷", "Rehacer", self.canvas.redo, "Rehacer (Ctrl+Y)")
-        boton("Copiar", "Copiar", self.canvas.copy_selection, "Ctrl+C")
-        boton("Cortar", "Cortar", self.canvas.cut_selection, "Ctrl+X")
-        boton("Pegar", "Pegar", self.canvas.paste, "Ctrl+V")
-        boton("⟳", "Girar", self.canvas.rotate_selection, "Girar 90° (R)")
-        boton("⇋", "Voltear", self.canvas.flip_selection, "Voltear (M)")
+        self.btn_undo = boton("↶", TX.t("editor.deshacer"), self.canvas.undo, TX.t("editor.deshacer_ctrl_z_2"))
+        self.btn_redo = boton("↷", TX.t("editor.rehacer"), self.canvas.redo, TX.t("editor.rehacer_ctrl_2"))
+        boton(TX.t("editor.copiar"), TX.t("editor.copiar"), self.canvas.copy_selection, "Ctrl+C")
+        boton(TX.t("editor.cortar"), TX.t("editor.cortar"), self.canvas.cut_selection, "Ctrl+X")
+        boton(TX.t("editor.pegar"), TX.t("editor.pegar"), self.canvas.paste, "Ctrl+V")
+        boton("⟳", TX.t("editor.girar"), self.canvas.rotate_selection, TX.t("editor.girar_r"))
+        boton("⇋", TX.t("editor.voltear"), self.canvas.flip_selection, TX.t("editor.voltear_m"))
         self.align = QComboBox()
-        self.align.setAccessibleName("Alinear o distribuir la selección")
-        for label, data in (("Alinear…", ""), ("Izquierda", "left"), ("Derecha", "right"),
-                            ("Arriba", "top"), ("Abajo", "bottom"), ("Centro horizontal", "hcenter"),
-                            ("Centro vertical", "vcenter"), ("Distribuir en horizontal", "dx"),
-                            ("Distribuir en vertical", "dy")):
+        self.align.setAccessibleName(TX.t("editor.alinear_distribuir_seleccion"))
+        for label, data in ((TX.t("editor.alinear"), ""), (TX.t("editor.izquierda"), "left"), (TX.t("editor.derecha"), "right"),
+                            (TX.t("editor.arriba"), "top"), (TX.t("editor.abajo"), "bottom"), (TX.t("editor.centro_horizontal"), "hcenter"),
+                            (TX.t("editor.centro_vertical"), "vcenter"), (TX.t("editor.distribuir_horizontal"), "dx"),
+                            (TX.t("editor.distribuir_vertical"), "dy")):
             self.align.addItem(label, data)
         self.align.activated.connect(self._align)
         acts.addWidget(self.align)
-        boton("−", "Alejar", lambda: self.canvas.zoom(1 / 1.2), "Alejar (-)")
-        boton("+", "Acercar", lambda: self.canvas.zoom(1.2), "Acercar (+)")
-        boton("Encajar", "Encajar a la ventana", self.canvas.fit, "Encajar (F)")
-        self.btn_grid = QPushButton("Rejilla")
+        boton("−", TX.t("editor.alejar"), lambda: self.canvas.zoom(1 / 1.2), TX.t("editor.alejar_2"))
+        boton("+", TX.t("editor.acercar"), lambda: self.canvas.zoom(1.2), TX.t("editor.acercar_2"))
+        boton(TX.t("editor.encajar"), TX.t("editor.encajar_ventana"), self.canvas.fit, TX.t("editor.encajar_f"))
+        self.btn_grid = QPushButton(TX.t("editor.rejilla"))
         self.btn_grid.setCheckable(True)
         self.btn_grid.setChecked(True)
         self.btn_grid.toggled.connect(self._grid)
         acts.addWidget(self.btn_grid)
         self.style = QComboBox()
-        self.style.setAccessibleName("Estilo de símbolos")
-        self.style.addItem("IEC 60617", "iec")
-        self.style.addItem("ANSI/IEEE", "ansi")
+        self.style.setAccessibleName(TX.t("editor.estilo_simbolos"))
+        self.style.addItem(TX.t("editor.iec"), "iec")
+        self.style.addItem(TX.t("editor.ansi_ieee"), "ansi")
         self.style.currentIndexChanged.connect(lambda _i: self.canvas.set_style(self.style.currentData()))
         acts.addWidget(self.style)
-        self.btn_live = QPushButton("En vivo")
+        self.btn_live = QPushButton(TX.t("editor.vivo"))
         self.btn_live.setCheckable(True)
-        self.btn_live.setAccessibleName("Modo en vivo: clic en una entrada cambia su valor")
-        self.btn_live.setToolTip("Clic en una entrada: cambia su valor. Mayús + clic: pulsador "
-                                 "(cambia y vuelve solo). " + self.canvas.LEYENDA_VALORES)
+        self.btn_live.setAccessibleName(TX.t("editor.modo_vivo_clic_entrada"))
+        self.btn_live.setToolTip(TX.t("editor.ayuda_vivo", leyenda=self.canvas.LEYENDA_VALORES))
         self.btn_live.toggled.connect(self.canvas.set_live)
         acts.addWidget(self.btn_live)
-        self.btn_reiniciar = QPushButton("Reiniciar")
-        self.btn_reiniciar.setAccessibleName("Reiniciar el modo en vivo")
-        self.btn_reiniciar.setToolTip("Vuelve a arrancar el modo en vivo: los biestables vuelven a "
-                                      "su valor inicial")
+        self.btn_reiniciar = QPushButton(TX.t("editor.reiniciar"))
+        self.btn_reiniciar.setAccessibleName(TX.t("editor.reiniciar_modo_vivo"))
+        self.btn_reiniciar.setToolTip(TX.t("editor.vuelve_arrancar_modo_vivo"))
         self.btn_reiniciar.clicked.connect(self.canvas.reiniciar_vivo)
         acts.addWidget(self.btn_reiniciar)
         self.galeria = QComboBox()
-        self.galeria.setAccessibleName("Galería de ejemplos")
-        self.galeria.addItem("Galería…", "")
+        self.galeria.setAccessibleName(TX.t("editor.galeria_ejemplos"))
+        self.galeria.addItem(TX.t("editor.galeria"), "")
         for ej in EJEMPLOS:
             self.galeria.addItem(ej.titulo, ej.id)
         self.galeria.activated.connect(self._galeria)
         acts.addWidget(self.galeria)
         self.buscar_tool = QLineEdit()
-        self.buscar_tool.setPlaceholderText("Escribe una puerta: nand, salida…")
-        self.buscar_tool.setAccessibleName("Elegir herramienta escribiendo")
+        self.buscar_tool.setPlaceholderText(TX.t("editor.escribe_puerta_nand_salida"))
+        self.buscar_tool.setAccessibleName(TX.t("editor.elegir_herramienta_escribiendo"))
         self.buscar_tool.setMinimumWidth(200)
         comp = QCompleter(sorted(ALIAS))
         comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
@@ -1747,55 +1747,52 @@ class DigitalEditorPage(QWidget):
         self.buscar_tool.returnPressed.connect(self._tool_por_texto)
         acts.addWidget(self.buscar_tool, 1)
         self.bloque = QComboBox()
-        self.bloque.setAccessibleName("Colocar un componente de la biblioteca")
-        self.bloque.addItem("Componente…", "")
+        self.bloque.setAccessibleName(TX.t("editor.colocar_componente_biblioteca"))
+        self.bloque.addItem(TX.t("editor.componente"), "")
         for tipo in M.CATALOGO:
             self.bloque.addItem(tipo, tipo)
             self.bloque.setItemData(self.bloque.count() - 1, M.ayuda(tipo),
                                     Qt.ItemDataRole.ToolTipRole)
-        self.bloque.setToolTip("Coloca un componente MSI (DL-9) con parámetros de ejemplo; "
-                               "doble clic en él para cambiarlos")
+        self.bloque.setToolTip(TX.t("editor.coloca_componente_msi_dl"))
         self.bloque.activated.connect(self._bloque)
         acts.addWidget(self.bloque)
-        boton("Subcircuito…", "Insertar un diseño guardado como subcircuito",
-              self._insertar_sub, "Inserta un diseño .json como bloque (sus INPUT y OUTPUT "
-              "son los pines)")
-        self.btn_abrir_bloque = boton("Abrir bloque", "Abrir el interior del bloque elegido",
-                                      self._abrir_seleccion, "Abre el componente o subcircuito "
-                                      "elegido (doble clic en un subcircuito)")
+        boton(TX.t("editor.subcircuito"), TX.t("editor.insertar_diseno_guardado_como"),
+              self._insertar_sub, TX.t("editor.inserta_diseno_json_como"))
+        self.btn_abrir_bloque = boton(TX.t("editor.abrir_bloque"), TX.t("editor.abrir_interior_bloque_elegido"),
+                                      self._abrir_seleccion, TX.t("editor.abre_componente_subcircuito_elegido"))
         self.ventanas: list = []
-        self.btn_use = QPushButton("&Usar en el analizador")
+        self.btn_use = QPushButton(TX.t("editor.usar_analizador"))
         self.btn_use.setProperty("class", "primary")
-        self.btn_use.setToolTip("Valida el circuito y lo añade a la lista de circuitos del analizador")
-        self.btn_save = QPushButton("Guardar…")
-        self.btn_load = QPushButton("Abrir…")
+        self.btn_use.setToolTip(TX.t("editor.valida_circuito_anade_lista"))
+        self.btn_save = QPushButton(TX.t("editor.guardar"))
+        self.btn_load = QPushButton(TX.t("editor.abrir"))
         for b in (self.btn_save, self.btn_load, self.btn_use):
             acts.addWidget(b)
 
         # panel lateral
         self.side = QTabWidget()
         self.drc_list = QListWidget()
-        self.drc_list.setAccessibleName("Comprobación de reglas en vivo")
-        self.btn_fix = QPushButton("Arreglar")
-        self.btn_fix.setAccessibleName("Aplicar el arreglo sugerido")
+        self.drc_list.setAccessibleName(TX.t("editor.comprobacion_reglas_vivo"))
+        self.btn_fix = QPushButton(TX.t("editor.arreglar"))
+        self.btn_fix.setAccessibleName(TX.t("editor.aplicar_arreglo_sugerido"))
         w = QWidget()
         lw = QVBoxLayout(w)
         lw.setContentsMargins(0, 0, 0, 0)
         lw.addWidget(self.drc_list, 1)
         lw.addWidget(self.btn_fix)
-        self.side.addTab(w, "Reglas")
+        self.side.addTab(w, TX.t("editor.reglas"))
         self.filtro = QLineEdit()
-        self.filtro.setPlaceholderText("Buscar por nombre…")
-        self.filtro.setAccessibleName("Buscar elemento por nombre")
+        self.filtro.setPlaceholderText(TX.t("editor.buscar_nombre"))
+        self.filtro.setAccessibleName(TX.t("editor.buscar_elemento_nombre"))
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
-        self.tree.setAccessibleName("Elementos del circuito")
+        self.tree.setAccessibleName(TX.t("editor.elementos_circuito"))
         w = QWidget()
         lw = QVBoxLayout(w)
         lw.setContentsMargins(0, 0, 0, 0)
         lw.addWidget(self.filtro)
         lw.addWidget(self.tree, 1)
-        self.side.addTab(w, "Circuito")
+        self.side.addTab(w, TX.t("editor.circuito"))
         # DL-13 (§16.1): el circuito como texto para lectores de pantalla
         self.descripcion = QPlainTextEdit()
         self.descripcion.setReadOnly(True)
@@ -1846,8 +1843,8 @@ class DigitalEditorPage(QWidget):
     def _sync_buttons(self) -> None:
         self.btn_undo.setEnabled(self.canvas.history.can_undo)
         self.btn_redo.setEnabled(self.canvas.history.can_redo)
-        self.btn_undo.setToolTip(f"Deshacer {self.canvas.history.undo_label} (Ctrl+Z)")
-        self.btn_redo.setToolTip(f"Rehacer {self.canvas.history.redo_label} (Ctrl+Y)")
+        self.btn_undo.setToolTip(TX.t("editor.deshacer_ctrl_z", undo_label=self.canvas.history.undo_label))
+        self.btn_redo.setToolTip(TX.t("editor.rehacer_ctrl", redo_label=self.canvas.history.redo_label))
         f = self._selected_finding()
         self.btn_fix.setEnabled(bool(f) and self.canvas.design.arreglable(f))
 
@@ -1872,7 +1869,7 @@ class DigitalEditorPage(QWidget):
     def load_example(self, eid: str) -> None:
         self.canvas.set_design(ejemplo(eid))
         self.canvas.fit()
-        self.hint.setText("Ejemplo cargado: modifícalo, compruébalo o úsalo en el analizador.")
+        self.hint.setText(TX.t("editor.ejemplo_cargado_modificalo_compruebalo"))
 
     def _tool_por_texto(self) -> None:
         self.select_tool_by_text(self.buscar_tool.text())
@@ -1883,7 +1880,7 @@ class DigitalEditorPage(QWidget):
             cands = [k for k in ALIAS if k.startswith(text.strip().lower())] if text.strip() else []
             t = ALIAS[cands[0]] if len(cands) == 1 else None
         if t is None:
-            self.hint.setText(f"No conozco «{text}». Prueba: nand, salida, etiqueta, separador…")
+            self.hint.setText(TX.t("editor.no_conozco_prueba_nand", text=text))
             return False
         self.canvas.set_tool(t)
         self.buscar_tool.clear()
@@ -1937,7 +1934,7 @@ class DigitalEditorPage(QWidget):
         self._descripcion_sucia()
         if self.canvas.drc_pendiente:
             self.drc_list.clear()
-            self.drc_list.addItem("… comprobando reglas")
+            self.drc_list.addItem(TX.t("editor.comprobando_reglas"))
         self._sync_buttons()
 
     def _refresh_drc(self) -> None:
@@ -1949,9 +1946,9 @@ class DigitalEditorPage(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, f)
             self.drc_list.addItem(item)
         if len(hallazgos) > 500:
-            self.drc_list.addItem(f"… y {len(hallazgos) - 500} hallazgos más")
+            self.drc_list.addItem(TX.t("editor.hallazgos_mas", v=len(hallazgos) - 500))
         if not hallazgos:
-            self.drc_list.addItem("✔ Sin hallazgos")
+            self.drc_list.addItem(TX.t("editor.sin_hallazgos"))
         self._sync_buttons()
 
     _tree_sucio = True
@@ -2005,7 +2002,7 @@ class DigitalEditorPage(QWidget):
         except ValidationError as exc:
             self.hint.setText(str(exc).removeprefix("INVALID_DESIGN: "))
             return None
-        self.hint.setText("Circuito listo: elígelo en «Circuito» y pulsa Capturar.")
+        self.hint.setText(TX.t("editor.circuito_listo_eligelo_circuito"))
         self.applied.emit(key)
         return key
 
@@ -2035,7 +2032,7 @@ class DigitalEditorPage(QWidget):
 
     def _insertar_sub(self) -> None:
         from PySide6.QtWidgets import QFileDialog
-        path, _ = QFileDialog.getOpenFileName(self, "Insertar subcircuito", "", "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, TX.t("editor.insertar_subcircuito"), "", TX.t("editor.json_json"))
         if path:
             self.insertar_sub_de_archivo(path)
 
@@ -2044,7 +2041,7 @@ class DigitalEditorPage(QWidget):
         if len(sel) == 1:
             self.abrir_bloque(sel[0])
         else:
-            self.hint.setText("Elige un componente o un subcircuito para abrirlo")
+            self.hint.setText(TX.t("editor.elige_componente_subcircuito_abrirlo"))
 
     def abrir_bloque(self, eid: str):
         """Ventana con el interior del bloque: el de un componente, de solo lectura; el de
@@ -2061,14 +2058,14 @@ class DigitalEditorPage(QWidget):
 
     def _save(self) -> None:
         from PySide6.QtWidgets import QFileDialog
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar diseño", f"{self.canvas.design.name}.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, TX.t("editor.guardar_diseno"), f"{self.canvas.design.name}.json", TX.t("editor.json_json"))
         if path:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(self.canvas.design.to_json())
 
     def _load(self) -> None:
         from PySide6.QtWidgets import QFileDialog
-        path, _ = QFileDialog.getOpenFileName(self, "Abrir diseño", "", "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, TX.t("editor.abrir_diseno"), "", TX.t("editor.json_json"))
         if path:
             try:
                 with open(path, "rb") as fh:

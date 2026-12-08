@@ -20,6 +20,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.regional import numero
 from academic_core.ui.theme import current_tokens
 
@@ -96,7 +97,7 @@ class OndaWidget(QWidget):
         self._senales: list = []
         self._fin = Decimal(1)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self.setAccessibleName("Forma de onda con valores 0, 1, X, U y Z")
+        self.setAccessibleName(TX.t("onda5.forma_onda_valores_x"))
         self.setMinimumHeight(60)
 
     def set_traza(self, traza, redes: list[tuple[str, str]]) -> None:

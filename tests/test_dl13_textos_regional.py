@@ -30,7 +30,8 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QLocale
 
 from academic_core.ui import textos_digital as TX
-from academic_core.ui.regional import leyenda_separadores, numero
+from academic_core.ui.digital_karnaugh_view import CELDA
+from academic_core.ui.regional import entrada, leyenda_separadores, numero
 
 ES = QLocale(QLocale.Language.Spanish, QLocale.Country.Spain)
 EN = QLocale(QLocale.Language.English, QLocale.Country.UnitedStates)
@@ -140,11 +141,21 @@ def test_onda5_resumen_con_la_region(en_espanol, qtbot):
 
 # -- catálogo -----------------------------------------------------------------------------
 
+def _constantes(ficheros) -> set[str]:
+    return {n.value for f in ficheros for n in ast.walk(ast.parse(f.read_text()))
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+
+
 def _claves_usadas() -> set[str]:
+    """Claves pedidas con ``TX.t("…")`` o escritas como texto (``avance.*``), y las de
+    ``_MODULO``, que se piden por su texto español con ``TX.tr`` desde constantes de módulo."""
     usadas = set()
     for f in UI.glob("*.py"):
-        usadas |= set(re.findall(r'TX\.t\("([a-z_.]+)"', f.read_text()))
+        usadas |= set(re.findall(r'TX\.t\("([a-z0-9_.]+)"', f.read_text()))
         usadas |= set(re.findall(r'"(avance\.[a-z_]+)"', f.read_text()))
+    vistas = [f for f in UI.glob("*.py") if f.name != "textos_digital.py"]
+    textos = _constantes(vistas)
+    usadas |= {k for k, v in TX._MODULO.items() if v in textos}
     return usadas
 
 
@@ -212,9 +223,11 @@ METODOS = {"setText", "setPlaceholderText", "setToolTip", "setAccessibleName", "
            "setWindowTitle", "addItem", "setPlainText", "setTitle", "setStatusTip", "emit"}
 CLASES = {"QPushButton", "QLabel", "QCheckBox", "QGroupBox", "QRadioButton", "QAction"}
 LETRA = re.compile(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{2,}")
-#: Literales de texto que quedan en las vistas digitales (DL-13 corte 7). Solo puede bajar:
-#: si baja, pon aquí la cifra nueva; si sube, el texto nuevo va al catálogo.
-LITERALES_RESTANTES = 551
+#: Literales que quedan en las vistas digitales con el criterio de arriba (DL-13 corte 10):
+#: no son texto para el usuario sino datos o símbolos (el dato de un elemento de una lista,
+#: nombres de parámetros de temporización). Cualquier otro literal hace fallar la prueba.
+NO_SON_TEXTO = {"sop", "pos", "iec", "ansi", "moore", "mealy", "indiferente", "inicial", "asc",
+                "desc", "tpd", "tcd"}
 
 
 def _literales(arbol):
@@ -233,14 +246,162 @@ def _literales(arbol):
                 yield "f-string"
 
 
-def test_literales_restantes_solo_bajan():
-    ficheros = sorted(UI.glob("digital_*.py")) + [UI / "logic_analyzer.py", UI / "waveform.py"]
-    n = sum(1 for f in ficheros for _ in _literales(ast.parse(f.read_text())))
-    print(f"\nliterales de texto en las vistas digitales: {n} (catálogo: {len(TX.ES)} claves)")
-    assert n <= LITERALES_RESTANTES, "texto nuevo fuera del catálogo: usa TX.t(…)"
-    assert n == LITERALES_RESTANTES, f"bajó a {n}: actualiza LITERALES_RESTANTES"
+VISTAS = sorted(UI.glob("digital_*.py")) + [UI / "logic_analyzer.py", UI / "waveform.py"]
+
+
+def test_no_quedan_literales_de_texto_en_las_vistas():
+    quedan = [x for f in VISTAS for x in _literales(ast.parse(f.read_text()))]
+    print(f"\nliterales en las vistas digitales: {len(quedan)} (catálogo: {len(TX.ES)} claves)")
+    assert set(quedan) <= NO_SON_TEXTO, f"texto fuera del catálogo (usa TX.t): {set(quedan) - NO_SON_TEXTO}"
+    assert set(quedan) == NO_SON_TEXTO, f"sobran excepciones: {NO_SON_TEXTO - set(quedan)}"
 
 
 def test_el_inventario_detecta_un_literal():
     arbol = ast.parse('b = QPushButton("Hola")\nb.setToolTip(f"{n} nodos")\nb.setText(TX.t("x"))')
     assert list(_literales(arbol)) == ["Hola", "f-string"]
+
+
+# -- la página entera en otro «idioma» --------------------------------------------------------
+
+#: sin minúsculas (cifras, signos, siglas: AND, CLK, 7 segmentos no), identificadores y
+#: nombres propios de formatos: no se traducen
+SIMBOLO = re.compile(r"[^a-záéíóúñ]*|[a-z0-9_./+-]+|Ctrl\+.*|LaTeX|one-hot|Markdown")
+#: textos de componentes compartidos con otras páginas (fuera del alcance de DL-13) que
+#: coinciden con alguna constante de las vistas digitales
+COMPARTIDOS = {"Estado": "título de la barra de estado común (`ui/workspace.py`)"}
+#: notación que no se traduce: tamaños de memoria y magnitudes con su unidad
+NOTACION = {"1k × 4", "4k × 8", "τ (s)", "T_w (s)"}
+#: contenido inicial de campos de entrada que el motor lee como datos (retardos de las
+#: puertas, órdenes de la FIFO): traducirlo los estropearía
+DATOS = {"inv=3 g1=2", "push 1, push 2, pop push 3, pop, pop"}
+#: textos visibles que no cambian con el idioma y no son símbolos (DL-13 corte 10). Todos
+#: vienen del dominio o de la capa de aplicación (leyes, plantillas, galería, criterios,
+#: calculadoras) o de componentes comunes de la app. Solo puede bajar.
+FIJOS_RESTANTES = 106
+
+
+@pytest.fixture
+def pagina_en_prueba(qapp, tmp_path, monkeypatch):
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path))
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    from academic_core.ui.logic_analyzer import LogicAnalyzerPanel
+    TX.TEXTOS["prueba"] = {k: f"[{v}]" for k, v in TX.ES.items()}
+    TX.usar("prueba")
+    try:
+        core = AcademicApp(Settings.load())
+        core.settings.ensure_dirs()
+        p = LogicAnalyzerPanel(core)
+        yield p
+        p.close()
+    finally:
+        TX.usar("es")
+        del TX.TEXTOS["prueba"]
+
+
+def test_la_pagina_entera_lee_el_catalogo(pagina_en_prueba):
+    """Con el español entre corchetes, todo texto visible de la página que salga de las
+    vistas digitales cambia; los que no cambian vienen de fuera de las vistas."""
+    from test_circuits_ci16_literales import textos_de
+    vistos = set(textos_de(pagina_en_prueba))
+    fijos = sorted(t for t in vistos if not t.startswith("[") and not SIMBOLO.fullmatch(t)
+                   and t not in NOTACION and t not in DATOS)
+    print(f"\n{len(vistos)} textos visibles; fijos (no símbolos): {len(fijos)}")
+    de_las_vistas = (set(fijos) & _constantes(VISTAS)) - set(COMPARTIDOS)
+    assert not de_las_vistas, f"textos de las vistas que no pasan por el catálogo: {de_las_vistas}"
+    assert sum(t.startswith("[") for t in vistos) > 500, "la página no se tradujo"
+    assert len(fijos) <= FIJOS_RESTANTES, fijos
+    assert len(fijos) == FIJOS_RESTANTES, f"bajó a {len(fijos)}: actualiza FIJOS_RESTANTES"
+
+
+def test_karnaugh_no_lee_el_numero_de_celda_del_texto_de_ayuda(qtbot):
+    """Antes, «celdas seleccionadas» leía el número del tooltip «celda N»: con otro idioma
+    dejaba de funcionar. Ahora va como dato del elemento."""
+    TX.TEXTOS["prueba"] = {k: f"[{v}]" for k, v in TX.ES.items()}
+    TX.usar("prueba")
+    try:
+        from academic_core.ui.digital_karnaugh_view import DigitalKarnaughView
+        k = DigitalKarnaughView()
+        qtbot.addWidget(k)
+        k.entrada.setText("F(A,B,C) = Σm(1,3,5,7)")
+        k.resolver()
+        qtbot.waitUntil(lambda: not k.calculando(), timeout=10000)
+        items = [k.tabla.item(r, c) for r in range(k.tabla.rowCount())
+                 for c in range(k.tabla.columnCount())]
+        items = [i for i in items if i is not None and i.data(CELDA) is not None]
+        assert len(items) == 8
+        for i in items[:3]:
+            i.setSelected(True)
+        assert k.celdas_seleccionadas() == sorted(int(i.data(CELDA)) for i in items[:3])
+        assert all(i.toolTip().startswith("[") for i in items)
+    finally:
+        TX.usar("es")
+        del TX.TEXTOS["prueba"]
+
+
+#: frases (minúsculas y espacio) que quedan en las vistas fuera del catálogo, sin contar
+#: docstrings, marcado SVG/HTML, claves de diccionario (alias que escribe el usuario) ni los
+#: textos que ya están en el catálogo (constantes de módulo traducidas con ``tr``). Son
+#: sobre todo trozos de textos armados con ``+`` o f-strings fuera de las llamadas de
+#: interfaz. Solo puede bajar.
+FRASES_RESTANTES = 144
+FRASE = re.compile(r"[a-záéíóúñ]{3,}.*\s|\s.*[a-záéíóúñ]{3,}")
+
+
+def _frases_fuera_del_catalogo() -> list[str]:
+    fuera = []
+    catalogo = set(TX.ES.values())
+    for f in VISTAS:
+        arbol = ast.parse(f.read_text())
+        excluidas = set()
+        for n in ast.walk(arbol):
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body \
+                    and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant):
+                excluidas.add(id(n.body[0].value))
+            elif isinstance(n, ast.Dict):
+                excluidas |= {id(k) for k in n.keys if k is not None}
+        for n in ast.walk(arbol):
+            if (isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in excluidas
+                    and FRASE.search(n.value) and n.value not in catalogo
+                    and not n.value.lstrip().startswith("<") and '="' not in n.value):
+                fuera.append(f"{f.name}:{n.lineno}: {n.value[:60]!r}")
+    return fuera
+
+
+def test_frases_fuera_del_catalogo_solo_bajan():
+    fuera = _frases_fuera_del_catalogo()
+    print(f"\nfrases fuera del catálogo en las vistas: {len(fuera)}")
+    assert len(fuera) <= FRASES_RESTANTES, "\n".join(fuera)
+    assert len(fuera) == FRASES_RESTANTES, f"bajó a {len(fuera)}: actualiza FRASES_RESTANTES"
+
+
+# -- entradas con la coma decimal -----------------------------------------------------------
+
+@pytest.mark.parametrize(("texto", "es", "en"), [
+    ("0,5", "0.5", "0,5"),
+    ("-12,25", "-12.25", "-12,25"),
+    ("1.234,5", "1234.5", "1.234,5"),        # miles de la región y coma decimal
+    ("12345,6", "12345.6", "12345,6"),
+    ("2,5n", "2.5n", "2,5n"),                 # sufijo de unidad pegado: se queda
+    ("0.5", "0.5", "0.5"),                    # el punto decimal vale siempre
+    ("1.234", "1.234", "1.234"),              # sin coma: el punto es decimal, no miles
+    ("1,2,3", "1,2,3", "1,2,3"),              # no es un número: tal cual
+    ("1.23,4", "1.23,4", "1.23,4"),           # miles mal agrupados: tal cual
+    ("Σm(1,2)", "Σm(1,2)", "Σm(1,2)"),
+    ("", "", ""),
+])
+def test_entrada_con_la_coma_decimal_de_la_region(texto, es, en):
+    assert entrada(texto, ES) == es
+    assert entrada(texto, EN) == en
+
+
+def test_el_editor_acepta_retardos_con_coma(en_espanol):
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.ui.digital_editor import DigitalEditorView
+    d = DigitalDesign()
+    g = d.add_gate("NOT", 6, 2)
+    v = DigitalEditorView(d)
+    assert v.set_delay(g, "1,5/2,25")
+    assert d.elements[g]["retardo"] == ["1.5", "2.25"]
+    assert v.set_delay(g, "0.5")                  # y el punto, como siempre
+    assert d.elements[g]["retardo"] == ["0.5", "0.5"]     # uno solo: tplh = tphl

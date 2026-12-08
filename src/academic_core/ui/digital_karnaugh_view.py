@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import QEventLoop, QObject, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QEventLoop, QObject, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFontDatabase
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -53,6 +53,9 @@ def _msg(exc: AcademicCoreError) -> str:
     return exc.message.split(": ", 1)[-1]
 
 
+#: rol de datos con el número de minitérmino de una celda del mapa
+CELDA = Qt.ItemDataRole.UserRole + 1
+
 class _Avance(QObject):
     """Lleva el avance del hilo del cálculo al de la interfaz (señal en cola)."""
 
@@ -69,47 +72,46 @@ class DigitalKarnaughView(QWidget):
         mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
 
         self.entrada = QLineEdit()
-        self.entrada.setPlaceholderText("F(A,B,C,D) = Σm(4,8,10,11,12,15) + d(9,14)   o una expresión")
-        self.entrada.setAccessibleName("Función para el mapa de Karnaugh")
+        self.entrada.setPlaceholderText(TX.t("karnaugh.f_b_c_d"))
+        self.entrada.setAccessibleName(TX.t("karnaugh.funcion_mapa_karnaugh"))
         self.forma = QComboBox()
         for k, label in digital_lab.FORMAS:
             self.forma.addItem(label, k)
-        self.forma.setAccessibleName("Agrupar unos o ceros")
+        self.forma.setAccessibleName(TX.t("karnaugh.agrupar_unos_ceros"))
         self.criterio = QComboBox()
         for k, label in digital_lab.CRITERIOS_VISTA:
             self.criterio.addItem(label, k)
-        self.criterio.setAccessibleName("Criterio de coste")
-        self.not_gratis = QCheckBox("NOT gratis")
+        self.criterio.setAccessibleName(TX.t("karnaugh.criterio_coste"))
+        self.not_gratis = QCheckBox(TX.t("karnaugh.not_gratis"))
         self.not_gratis.setChecked(True)
-        self.not_gratis.setToolTip("Si se desmarca, cada variable negada cuesta un inversor")
-        self.btn = QPushButton("Resolver")
-        self.btn.setAccessibleName("Resolver con Karnaugh y Quine-McCluskey")
+        self.not_gratis.setToolTip(TX.t("karnaugh.si_desmarca_cada_variable"))
+        self.btn = QPushButton(TX.t("karnaugh.resolver"))
+        self.btn.setAccessibleName(TX.t("karnaugh.resolver_karnaugh_quine_mccluskey"))
         top = QHBoxLayout()
         top.addWidget(self.entrada, 1)
-        self.btn_por_que = QPushButton("Muéstrame por qué")
-        self.btn_por_que.setToolTip("Grupos del mapa y tabulación de Quine-McCluskey desde sus "
-                                    "trazas E0, con sus comprobaciones")
+        self.btn_por_que = QPushButton(TX.t("karnaugh.muestrame"))
+        self.btn_por_que.setToolTip(TX.t("karnaugh.grupos_mapa_tabulacion_quine"))
         for w in (self.forma, self.criterio, self.not_gratis, self.btn, self.btn_por_que):
             top.addWidget(w)
 
         self.sello = QLabel("")
         self.sello.setWordWrap(True)
-        self.sello.setAccessibleName("Sello del resultado")
+        self.sello.setAccessibleName(TX.t("karnaugh.sello_resultado"))
         self.estado = QLabel("")
         self.estado.setWordWrap(True)
-        self.estado.setAccessibleName("Mensajes")
+        self.estado.setAccessibleName(TX.t("karnaugh.mensajes"))
 
         self.tabla = QTableWidget()
-        self.tabla.setAccessibleName("Mapa de Karnaugh")
+        self.tabla.setAccessibleName(TX.t("karnaugh.mapa_karnaugh"))
         self.tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.tabla.setSelectionMode(QTableWidget.SelectionMode.MultiSelection)
-        self.tabla.setToolTip("Selecciona celdas y pulsa «Añadir selección como grupo»")
+        self.tabla.setToolTip(TX.t("karnaugh.selecciona_celdas_pulsa_anadir"))
         self.solucion = QComboBox()
-        self.solucion.setAccessibleName("Solución mínima mostrada")
+        self.solucion.setAccessibleName(TX.t("karnaugh.solucion_minima_mostrada"))
         self.detalle = QPlainTextEdit()
         self.detalle.setReadOnly(True)
         self.detalle.setFont(mono)
-        self.detalle.setAccessibleName("Explicación paso a paso")
+        self.detalle.setAccessibleName(TX.t("karnaugh.explicacion_paso_paso"))
         izq = QVBoxLayout()
         izq.addWidget(self.tabla, 1)
         izq.addWidget(self.solucion)
@@ -119,15 +121,15 @@ class DigitalKarnaughView(QWidget):
 
         # -- tus grupos -----------------------------------------------------------------
         self.grupos = QLineEdit()
-        self.grupos.setPlaceholderText("Tus grupos: celdas separadas por comas, grupos por «;»")
-        self.grupos.setAccessibleName("Tus grupos")
-        self.btn_revisar = QPushButton("Revisar mis grupos")
-        self.btn_anadir = QPushButton("Añadir selección como grupo")
-        self.btn_anadir.setAccessibleName("Añadir las celdas seleccionadas del mapa como grupo")
-        self.btn_limpiar = QPushButton("Borrar grupos")
+        self.grupos.setPlaceholderText(TX.t("karnaugh.tus_grupos_celdas_separadas"))
+        self.grupos.setAccessibleName(TX.t("karnaugh.tus_grupos"))
+        self.btn_revisar = QPushButton(TX.t("karnaugh.revisar_mis_grupos"))
+        self.btn_anadir = QPushButton(TX.t("karnaugh.anadir_seleccion_como_grupo"))
+        self.btn_anadir.setAccessibleName(TX.t("karnaugh.anadir_celdas_seleccionadas_mapa"))
+        self.btn_limpiar = QPushButton(TX.t("karnaugh.borrar_grupos"))
         self.veredicto = QLabel("")
         self.veredicto.setWordWrap(True)
-        self.veredicto.setAccessibleName("Diagnóstico de tus grupos")
+        self.veredicto.setAccessibleName(TX.t("karnaugh.diagnostico_tus_grupos"))
         caja_g = QWidget()
         lg = QVBoxLayout(caja_g)
         fila_g = QHBoxLayout()
@@ -142,20 +144,20 @@ class DigitalKarnaughView(QWidget):
         self.objetivo = QComboBox()
         for k, label in digital_lab.SINTESIS:
             self.objetivo.addItem(label, k)
-        self.objetivo.setAccessibleName("Tipo de síntesis")
+        self.objetivo.setAccessibleName(TX.t("karnaugh.tipo_sintesis"))
         self.fan_in = QSpinBox()
         self.fan_in.setRange(0, 8)
-        self.fan_in.setSpecialValueText("sin límite")
-        self.fan_in.setPrefix("fan-in ")
-        self.fan_in.setAccessibleName("Fan-in máximo")
-        self.btn_sint = QPushButton("Sintetizar")
-        self.btn_editor = QPushButton("Abrir en el editor")
+        self.fan_in.setSpecialValueText(TX.t("karnaugh.sin_limite"))
+        self.fan_in.setPrefix(TX.t("karnaugh.prefijo_fan_in"))
+        self.fan_in.setAccessibleName(TX.t("karnaugh.fan_in_maximo"))
+        self.btn_sint = QPushButton(TX.t("karnaugh.sintetizar"))
+        self.btn_editor = QPushButton(TX.t("karnaugh.abrir_editor"))
         self.btn_editor.setEnabled(False)
         self.btn_sint_cancelar = self._boton_cancelar(TX.t("accesible.cancelar_sintesis"))
         self.sint_txt = QPlainTextEdit()
         self.sint_txt.setReadOnly(True)
         self.sint_txt.setFont(mono)
-        self.sint_txt.setAccessibleName("Síntesis paso a paso")
+        self.sint_txt.setAccessibleName(TX.t("karnaugh.sintesis_paso_paso"))
         caja_s = QWidget()
         ls = QVBoxLayout(caja_s)
         fila_s = QHBoxLayout()
@@ -167,15 +169,14 @@ class DigitalKarnaughView(QWidget):
 
         # -- multisalida ----------------------------------------------------------------
         self.multi_in = QPlainTextEdit()
-        self.multi_in.setPlaceholderText("Una función por línea, mismas variables:\n"
-                                         "S(A,B,C) = Σm(1,2,4,7)\nC(A,B,C) = Σm(3,5,6,7)")
-        self.multi_in.setAccessibleName("Funciones de la multisalida")
-        self.btn_multi = QPushButton("Minimizar juntas")
+        self.multi_in.setPlaceholderText(TX.t("karnaugh.funcion_linea_mismas_variables"))
+        self.multi_in.setAccessibleName(TX.t("karnaugh.funciones_multisalida"))
+        self.btn_multi = QPushButton(TX.t("karnaugh.minimizar_juntas"))
         self.btn_multi_cancelar = self._boton_cancelar(TX.t("accesible.cancelar_multisalida"))
         self.multi_out = QPlainTextEdit()
         self.multi_out.setReadOnly(True)
         self.multi_out.setFont(mono)
-        self.multi_out.setAccessibleName("Resultado multisalida")
+        self.multi_out.setAccessibleName(TX.t("karnaugh.resultado_multisalida"))
         caja_m = QWidget()
         lm = QVBoxLayout(caja_m)
         lm.addWidget(self.multi_in)
@@ -190,16 +191,16 @@ class DigitalKarnaughView(QWidget):
         self.real_tipo = QComboBox()
         for k, label in digital_lab.REALIZACIONES:
             self.real_tipo.addItem(label, k)
-        self.real_tipo.setAccessibleName("Tipo de realización")
+        self.real_tipo.setAccessibleName(TX.t("karnaugh.tipo_realizacion"))
         self.real_sel = QLineEdit()
-        self.real_sel.setPlaceholderText("Selección del multiplexor, p. ej. A,B (vacío: todas menos la última)")
-        self.real_sel.setAccessibleName("Variables de selección del multiplexor")
-        self.btn_real = QPushButton("Calcular")
+        self.real_sel.setPlaceholderText(TX.t("karnaugh.seleccion_multiplexor_p_ej"))
+        self.real_sel.setAccessibleName(TX.t("karnaugh.variables_seleccion_multiplexor"))
+        self.btn_real = QPushButton(TX.t("karnaugh.calcular"))
         self.btn_real_cancelar = self._boton_cancelar(TX.t("accesible.cancelar_realizacion"))
         self.real_txt = QPlainTextEdit()
         self.real_txt.setReadOnly(True)
         self.real_txt.setFont(mono)
-        self.real_txt.setAccessibleName("Realización explicada")
+        self.real_txt.setAccessibleName(TX.t("karnaugh.realizacion_explicada"))
         caja_r = QWidget()
         lr = QVBoxLayout(caja_r)
         fila_r = QHBoxLayout()
@@ -211,10 +212,10 @@ class DigitalKarnaughView(QWidget):
         lr.addWidget(self.real_txt, 1)
 
         self.abajo = QTabWidget()
-        self.abajo.addTab(caja_g, "Tus grupos")
-        self.abajo.addTab(caja_s, "Síntesis")
-        self.abajo.addTab(caja_m, "Multisalida")
-        self.abajo.addTab(caja_r, "Otras realizaciones")
+        self.abajo.addTab(caja_g, TX.t("karnaugh.tus_grupos"))
+        self.abajo.addTab(caja_s, TX.t("karnaugh.sintesis"))
+        self.abajo.addTab(caja_m, TX.t("karnaugh.multisalida"))
+        self.abajo.addTab(caja_r, TX.t("karnaugh.otras_realizaciones"))
         caja = QGroupBox()
         QVBoxLayout(caja).addWidget(self.abajo)
 
@@ -266,7 +267,7 @@ class DigitalKarnaughView(QWidget):
         self.solucion.blockSignals(True)
         self.solucion.clear()
         for i, s in enumerate(v.soluciones, 1):
-            self.solucion.addItem(f"Solución {i}: F = {s}")
+            self.solucion.addItem(TX.t("karnaugh.solucion_f", i=i, s=s))
         self.solucion.blockSignals(False)
         self._mostrar(0)
 
@@ -307,7 +308,8 @@ class DigitalKarnaughView(QWidget):
                     i = m.indice(s, f, c)
                     gs = [k for k, p in enumerate(imps) if p.cubre(i)]
                     item = QTableWidgetItem(f"{m.valores[i]} {''.join(LETRAS[k] for k in gs)}".strip())
-                    item.setToolTip(f"celda {i}")
+                    item.setToolTip(TX.t("karnaugh.celda", i=i))
+                    item.setData(CELDA, i)
                     if gs:   # color de serie del tema, translúcido; el texto sigue con tinta
                         tk = current_tokens()
                         fondo = QColor(tk.series[gs[0] % len(tk.series)])
@@ -435,16 +437,15 @@ class DigitalKarnaughView(QWidget):
     def celdas_seleccionadas(self) -> list[int]:
         out = []
         for it in self.tabla.selectedItems():
-            tip = it.toolTip()
-            if tip.startswith("celda "):
-                out.append(int(tip.split()[1]))
+            if (i := it.data(CELDA)) is not None:
+                out.append(int(i))
         return sorted(out)
 
     def anadir_seleccion(self) -> None:
         """Las celdas seleccionadas con el ratón pasan a ser un grupo de «Tus grupos»."""
         cs = self.celdas_seleccionadas()
         if not cs:
-            self.veredicto.setText("Selecciona antes algunas celdas del mapa.")
+            self.veredicto.setText(TX.t("karnaugh.selecciona_antes_algunas_celdas"))
             return
         actual = self.grupos.text().strip()
         nuevo = ",".join(map(str, cs))

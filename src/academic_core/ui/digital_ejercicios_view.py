@@ -48,6 +48,7 @@ from academic_core.application.digital_proyectos import (
     DigitalProjectsService,
 )
 from academic_core.errors import AcademicCoreError, ValidationError
+from academic_core.ui import textos_digital as TX
 
 ALUMNO = "alumno"
 AUTOGUARDADO_MS = 60_000
@@ -100,45 +101,44 @@ class DigitalEjerciciosView(QWidget):
         # -- ejercicios --------------------------------------------------------------------
         izq = QWidget()
         li = QVBoxLayout(izq)
-        li.addWidget(QLabel("<b>Ejercicio</b>"))
+        li.addWidget(QLabel(TX.t("ejercicios.ejercicio")))
         f = QHBoxLayout()
         self.plantilla = QComboBox()
         for k, t in self.ex.plantillas():
             self.plantilla.addItem(t, k)
-        self.plantilla.setAccessibleName("Plantilla del ejercicio")
+        self.plantilla.setAccessibleName(TX.t("ejercicios.plantilla_ejercicio"))
         self.nivel = QSpinBox()
         self.nivel.setRange(1, 3)
-        self.nivel.setPrefix("nivel ")
-        self.nivel.setToolTip("1: tres variables; 2: cuatro; 3: cuatro con indiferentes")
-        self.nivel.setAccessibleName("Nivel del ejercicio")
+        self.nivel.setPrefix(TX.t("ejercicios.prefijo_nivel"))
+        self.nivel.setToolTip(TX.t("ejercicios.tres_variables_cuatro_cuatro"))
+        self.nivel.setAccessibleName(TX.t("ejercicios.nivel_ejercicio"))
         self.semilla = QLineEdit("1")
-        self.semilla.setAccessibleName("Semilla")
-        self.semilla.setToolTip("La misma semilla da siempre el mismo ejercicio")
-        self.btn_generar = QPushButton("Generar")
-        self.btn_banco = QPushButton("Abrir del banco…")
+        self.semilla.setAccessibleName(TX.t("ejercicios.semilla"))
+        self.semilla.setToolTip(TX.t("ejercicios.misma_semilla_da_siempre"))
+        self.btn_generar = QPushButton(TX.t("ejercicios.generar"))
+        self.btn_banco = QPushButton(TX.t("ejercicios.abrir_banco"))
         for w in (self.plantilla, self.nivel, self.semilla, self.btn_generar, self.btn_banco):
             f.addWidget(w)
         li.addLayout(f)
         f1 = QHBoxLayout()
-        self.btn_nuevo_ej = QPushButton("Siguiente nuevo")
-        self.btn_nuevo_ej.setToolTip("Uno de la plantilla y el nivel elegidos que no hayas "
-                                     "recibido ya")
-        self.btn_adaptado = QPushButton("Siguiente según mis resultados")
+        self.btn_nuevo_ej = QPushButton(TX.t("ejercicios.siguiente_nuevo"))
+        self.btn_nuevo_ej.setToolTip(TX.t("ejercicios.uno_plantilla_nivel_elegidos"))
+        self.btn_adaptado = QPushButton(TX.t("ejercicios.siguiente_segun_mis_resultados"))
         for w in (self.btn_nuevo_ej, self.btn_adaptado):
             w.setEnabled(self.ex.repo is not None)
             f1.addWidget(w)
         li.addLayout(f1)
-        self.enunciado = QLabel("Genera un ejercicio o abre uno del banco.")
+        self.enunciado = QLabel(TX.t("ejercicios.genera_ejercicio_abre_uno"))
         self.enunciado.setWordWrap(True)
         li.addWidget(self.enunciado)
         self.respuesta = QLineEdit()
-        self.respuesta.setPlaceholderText("Tu expresión, p. ej. A*B' + C")
-        self.respuesta.setAccessibleName("Respuesta")
+        self.respuesta.setPlaceholderText(TX.t("ejercicios.tu_expresion_p_ej"))
+        self.respuesta.setAccessibleName(TX.t("ejercicios.respuesta"))
         li.addWidget(self.respuesta)
         f2 = QHBoxLayout()
-        self.btn_corregir = QPushButton("Corregir")
-        self.btn_pista = QPushButton("Pista")
-        self.btn_solucion = QPushButton("Ver solución")
+        self.btn_corregir = QPushButton(TX.t("ejercicios.corregir"))
+        self.btn_pista = QPushButton(TX.t("ejercicios.pista"))
+        self.btn_solucion = QPushButton(TX.t("ejercicios.ver_solucion"))
         for w in (self.btn_corregir, self.btn_pista, self.btn_solucion):
             w.setEnabled(False)
             f2.addWidget(w)
@@ -146,60 +146,60 @@ class DigitalEjerciciosView(QWidget):
         self.resultado = QPlainTextEdit()
         self.resultado.setReadOnly(True)
         self.resultado.setFont(mono)
-        self.resultado.setAccessibleName("Resultado de la corrección")
+        self.resultado.setAccessibleName(TX.t("ejercicios.resultado_correccion"))
         li.addWidget(self.resultado, 1)
         split.addWidget(izq)
 
         # -- proyectos ---------------------------------------------------------------------
         der = QWidget()
         ld = QVBoxLayout(der)
-        ld.addWidget(QLabel("<b>Proyectos</b>"))
+        ld.addWidget(QLabel(TX.t("ejercicios.proyectos")))
         f3 = QHBoxLayout()
         self.proyecto = QComboBox()
-        self.proyecto.setAccessibleName("Proyecto")
+        self.proyecto.setAccessibleName(TX.t("ejercicios.proyecto"))
         self.nuevo_nombre = QLineEdit()
-        self.nuevo_nombre.setPlaceholderText("nombre nuevo")
-        self.nuevo_nombre.setAccessibleName("Nombre del proyecto nuevo")
-        self.btn_nuevo = QPushButton("Nuevo proyecto")
+        self.nuevo_nombre.setPlaceholderText(TX.t("ejercicios.nombre_nuevo"))
+        self.nuevo_nombre.setAccessibleName(TX.t("ejercicios.nombre_proyecto_nuevo"))
+        self.btn_nuevo = QPushButton(TX.t("ejercicios.nuevo_proyecto"))
         for w in (self.proyecto, self.nuevo_nombre, self.btn_nuevo):
             f3.addWidget(w)
         ld.addLayout(f3)
         self.disenos = QListWidget()
-        self.disenos.setAccessibleName("Diseños del proyecto")
+        self.disenos.setAccessibleName(TX.t("ejercicios.disenos_proyecto"))
         ld.addWidget(self.disenos)
         f4 = QHBoxLayout()
         self.nombre = QLineEdit()
-        self.nombre.setPlaceholderText("nombre del diseño")
-        self.nombre.setAccessibleName("Nombre del diseño")
+        self.nombre.setPlaceholderText(TX.t("ejercicios.nombre_diseno"))
+        self.nombre.setAccessibleName(TX.t("ejercicios.nombre_diseno_2"))
         self.nota = QLineEdit()
-        self.nota.setPlaceholderText("nota de la versión (opcional)")
-        self.nota.setAccessibleName("Nota de la versión")
-        self.btn_guardar = QPushButton("Guardar versión")
+        self.nota.setPlaceholderText(TX.t("ejercicios.nota_version_opcional"))
+        self.nota.setAccessibleName(TX.t("ejercicios.nota_version"))
+        self.btn_guardar = QPushButton(TX.t("ejercicios.guardar_version"))
         for w in (self.nombre, self.nota, self.btn_guardar):
             f4.addWidget(w)
         ld.addLayout(f4)
         f5 = QHBoxLayout()
-        self.btn_abrir = QPushButton("Abrir")
-        self.btn_duplicar = QPushButton("Duplicar")
-        self.btn_renombrar = QPushButton("Renombrar")
-        self.btn_mover = QPushButton("Mover")
-        self.btn_borrar = QPushButton("Borrar")
-        self.btn_recuperar = QPushButton("Recuperar")
-        self.btn_asociar = QPushButton("Asociar ejercicio")
+        self.btn_abrir = QPushButton(TX.t("ejercicios.abrir"))
+        self.btn_duplicar = QPushButton(TX.t("ejercicios.duplicar"))
+        self.btn_renombrar = QPushButton(TX.t("ejercicios.renombrar"))
+        self.btn_mover = QPushButton(TX.t("ejercicios.mover"))
+        self.btn_borrar = QPushButton(TX.t("ejercicios.borrar"))
+        self.btn_recuperar = QPushButton(TX.t("ejercicios.recuperar"))
+        self.btn_asociar = QPushButton(TX.t("ejercicios.asociar_ejercicio"))
         for w in (self.btn_abrir, self.btn_duplicar, self.btn_renombrar, self.btn_mover,
                   self.btn_borrar, self.btn_recuperar, self.btn_asociar):
             f5.addWidget(w)
         ld.addLayout(f5)
         self.versiones = QListWidget()
-        self.versiones.setAccessibleName("Versiones del diseño")
+        self.versiones.setAccessibleName(TX.t("ejercicios.versiones_diseno"))
         ld.addWidget(self.versiones)
         f6 = QHBoxLayout()
-        self.btn_ver_version = QPushButton("Abrir versión")
-        self.btn_restaurar = QPushButton("Restaurar")
-        self.btn_comparar = QPushButton("Comparar con el actual")
-        self.btn_dif_despues = QPushButton("Diferencias en el lienzo (actual)")
-        self.btn_dif_antes = QPushButton("… (versión)")
-        self.btn_dif_antes.setToolTip("Abre la versión elegida y marca lo que se quitó o cambió")
+        self.btn_ver_version = QPushButton(TX.t("ejercicios.abrir_version"))
+        self.btn_restaurar = QPushButton(TX.t("ejercicios.restaurar"))
+        self.btn_comparar = QPushButton(TX.t("ejercicios.comparar_actual"))
+        self.btn_dif_despues = QPushButton(TX.t("ejercicios.diferencias_lienzo_actual"))
+        self.btn_dif_antes = QPushButton(TX.t("ejercicios.version"))
+        self.btn_dif_antes.setToolTip(TX.t("ejercicios.abre_version_elegida_marca"))
         for w in (self.btn_ver_version, self.btn_restaurar, self.btn_comparar,
                   self.btn_dif_despues, self.btn_dif_antes):
             f6.addWidget(w)
@@ -210,43 +210,43 @@ class DigitalEjerciciosView(QWidget):
         self.comparacion = QPlainTextEdit()
         self.comparacion.setReadOnly(True)
         self.comparacion.setFont(mono)
-        self.comparacion.setAccessibleName("Comparación de versiones")
+        self.comparacion.setAccessibleName(TX.t("ejercicios.comparacion_versiones"))
         ld.addWidget(self.comparacion, 1)
         # otros contenidos del proyecto (expresiones, bancos, FSM, informes, calculadoras)
-        ld.addWidget(QLabel("<b>Otros contenidos del proyecto</b>"))
+        ld.addWidget(QLabel(TX.t("ejercicios.otros_contenidos_proyecto_2")))
         self.contenidos = QListWidget()
-        self.contenidos.setAccessibleName("Otros contenidos del proyecto")
+        self.contenidos.setAccessibleName(TX.t("ejercicios.otros_contenidos_proyecto"))
         ld.addWidget(self.contenidos)
         f7 = QHBoxLayout()
         self.tipo_contenido = QComboBox()
-        self.tipo_contenido.setAccessibleName("Tipo de contenido")
+        self.tipo_contenido.setAccessibleName(TX.t("ejercicios.tipo_contenido"))
         for t, ayuda in TIPOS_CONTENIDO.items():
             self.tipo_contenido.addItem(t, t)
             self.tipo_contenido.setItemData(self.tipo_contenido.count() - 1, ayuda, 3)
         self.nombre_contenido = QLineEdit()
-        self.nombre_contenido.setPlaceholderText("nombre del contenido")
-        self.nombre_contenido.setAccessibleName("Nombre del contenido")
-        self.btn_guardar_cont = QPushButton("Guardar")
-        self.btn_abrir_cont = QPushButton("Abrir")
-        self.btn_borrar_cont = QPushButton("Borrar")
+        self.nombre_contenido.setPlaceholderText(TX.t("ejercicios.nombre_contenido"))
+        self.nombre_contenido.setAccessibleName(TX.t("ejercicios.nombre_contenido_2"))
+        self.btn_guardar_cont = QPushButton(TX.t("ejercicios.guardar"))
+        self.btn_abrir_cont = QPushButton(TX.t("ejercicios.abrir"))
+        self.btn_borrar_cont = QPushButton(TX.t("ejercicios.borrar"))
         for w in (self.tipo_contenido, self.nombre_contenido, self.btn_guardar_cont,
                   self.btn_abrir_cont, self.btn_borrar_cont):
             f7.addWidget(w)
         ld.addLayout(f7)
         f8 = QHBoxLayout()
-        self.btn_fsm_actual = QPushButton("Guardar la FSM de «Secuencial»")
-        self.btn_probar = QPushButton("Ejecutar banco sobre el diseño")
-        self.btn_informe = QPushButton("Guardar informe del diseño")
-        self.btn_recalcular = QPushButton("Recalcular")
+        self.btn_fsm_actual = QPushButton(TX.t("ejercicios.guardar_fsm_secuencial"))
+        self.btn_probar = QPushButton(TX.t("ejercicios.ejecutar_banco_sobre_diseno"))
+        self.btn_informe = QPushButton(TX.t("ejercicios.guardar_informe_diseno"))
+        self.btn_recalcular = QPushButton(TX.t("ejercicios.recalcular"))
         for w in (self.btn_fsm_actual, self.btn_probar, self.btn_informe, self.btn_recalcular):
             f8.addWidget(w)
         ld.addLayout(f8)
         self.btn_fsm_actual.setEnabled(fsm is not None)
         self.texto_contenido = QPlainTextEdit()
-        self.texto_contenido.setAccessibleName("Texto del contenido")
+        self.texto_contenido.setAccessibleName(TX.t("ejercicios.texto_contenido"))
         self.texto_contenido.setFont(mono)
         self.texto_contenido.setPlaceholderText(
-            "expresión: texto («F = A*B + C», una por línea); los demás tipos: JSON")
+            TX.t("ejercicios.expresion_texto_f_b"))
         ld.addWidget(self.texto_contenido, 1)
         split.addWidget(der)
         der.setEnabled(self.proy is not None)
@@ -299,7 +299,7 @@ class DigitalEjerciciosView(QWidget):
         es_texto = crudo.get("entrega", "circuito") == "expresion"
         self.respuesta.setEnabled(es_texto)
         self.respuesta.clear()
-        self.btn_corregir.setText("Corregir" if es_texto else "Corregir el circuito del editor")
+        self.btn_corregir.setText("Corregir" if es_texto else TX.t("ejercicios.corregir_circuito_editor"))
         enun = crudo.get("enunciado") or f"Ejercicio {crudo.get('id', '')}"
         self.enunciado.setText(enun)
         self.resultado.setPlainText("")
@@ -354,7 +354,7 @@ class DigitalEjerciciosView(QWidget):
         try:
             crudo = json.loads(texto)
             if not isinstance(crudo, dict):
-                raise TypeError("no es un objeto JSON")
+                raise TypeError(TX.t("ejercicios.no_objeto_json"))
             self.ex.carga(crudo)
         except (ValueError, TypeError, AcademicCoreError) as e:
             self.enunciado.setText("✘ " + _msg(e))
@@ -363,13 +363,13 @@ class DigitalEjerciciosView(QWidget):
         return crudo
 
     def _banco(self) -> None:                          # pragma: no cover - diálogo
-        ruta, _ = QFileDialog.getOpenFileName(self, "Abrir ejercicio", "",
-                                              "Ejercicio (*.json);;Todos (*)")
+        ruta, _ = QFileDialog.getOpenFileName(self, TX.t("ejercicios.abrir_ejercicio"), "",
+                                              TX.t("ejercicios.ejercicio_json_todos"))
         if ruta:
             with open(ruta, "rb") as fh:
                 datos = fh.read(MAX_FICHERO + 1)
             if len(datos) > MAX_FICHERO:
-                self.enunciado.setText("✘ fichero demasiado grande")
+                self.enunciado.setText(TX.t("ejercicios.fichero_demasiado_grande"))
                 return
             self.abrir_ejercicio(datos.decode("utf-8", errors="replace"))
 
@@ -428,7 +428,7 @@ class DigitalEjerciciosView(QWidget):
         """La siguiente pista (de la última corrección; sin corrección, la de una entrega
         vacía no existe, así que se dice que se corrija antes)."""
         if self.correccion is None:
-            self.resultado.setPlainText("Corrige primero: las pistas salen de tu entrega.")
+            self.resultado.setPlainText(TX.t("ejercicios.corrige_primero_pistas_salen"))
             return None
         pistas = self.correccion["pistas"]
         if not pistas:
@@ -527,8 +527,7 @@ class DigitalEjerciciosView(QWidget):
         self.nombre.setText(nombre.strip())
         self.nota.clear()
         self.refrescar()
-        self._hecho(f"guardado como versión {v}" if v else "guardado (sin cambios: no hay "
-                    "versión nueva)")
+        self._hecho(f"guardado como versión {v}" if v else TX.t("ejercicios.guardado_sin_cambios_no"))
         return v
 
     def autoguardar(self) -> int | None:
@@ -598,7 +597,7 @@ class DigitalEjerciciosView(QWidget):
             return None
         lin = [f"Versión {n} frente al estado guardado actual:"]
         if c.iguales:
-            lin.append("  sin cambios en el esquema")
+            lin.append(TX.t("ejercicios.sin_cambios_esquema"))
         lin += [f"  + elemento {x}" for x in c.elementos_anadidos]
         lin += [f"  − elemento {x}" for x in c.elementos_quitados]
         lin += [f"  ~ {x}: {', '.join(campos)}" for x, campos in c.elementos_cambiados]
@@ -790,7 +789,7 @@ class DigitalEjerciciosView(QWidget):
 
     def asociar(self) -> bool:
         if self.ejercicio is None:
-            self.estado.setText("✘ no hay ejercicio abierto")
+            self.estado.setText(TX.t("ejercicios.no_hay_ejercicio_abierto"))
             return False
         n = self.nombre.text()
         return self._accion(lambda: self.proy.asocia_ejercicio(self._p(), n, self.ejercicio),

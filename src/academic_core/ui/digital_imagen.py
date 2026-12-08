@@ -21,6 +21,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtSvg import QSvgRenderer
 
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.digital_svg import esquema_svg
 
 MAX_PIXELES = 40_000_000
@@ -31,7 +32,7 @@ def _renderizador(svg: str) -> QSvgRenderer:
         _renderizador.app = QGuiApplication([])
     r = QSvgRenderer(QByteArray(svg.encode("utf-8")))
     if not r.isValid():
-        raise ValueError("el SVG del esquema no es válido")
+        raise ValueError(TX.t("imagen.svg_esquema_no_valido"))
     return r
 
 
@@ -50,7 +51,7 @@ def svg_a_png(svg: str, escala: float = 2.0) -> bytes:
     buf = QBuffer()
     buf.open(QBuffer.OpenModeFlag.WriteOnly)
     if not img.save(buf, "PNG"):
-        raise ValueError("no se pudo codificar el PNG")
+        raise ValueError(TX.t("imagen.no_pudo_codificar_png"))
     return bytes(buf.data())
 
 

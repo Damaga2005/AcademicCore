@@ -41,6 +41,7 @@ from academic_core.application import digital_lectura_imagen as LI
 from academic_core.application import digital_marca_imagen as M
 from academic_core.application.digital_intercambio import tabla_a_diseno
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.workers import ServiceWorker
 
@@ -83,7 +84,7 @@ class Lienzo(QWidget):
         self.recorte: tuple[int, int, int, int] | None = None
         self.esquinas: list[tuple[int, int]] = []
         self.elementos: tuple = ()
-        self.texto = "Sin imagen. Ábrela, pégala o arrástrala aquí."
+        self.texto = TX.t("desde_imagen.sin_imagen_abrela_pegala")
         self._ini: tuple[int, int] | None = None
         self.setMinimumSize(320, 180)
         self.setMouseTracking(False)
@@ -226,22 +227,22 @@ class DigitalDesdeImagenView(QWidget):
         lay = QVBoxLayout(self)
 
         f1 = QHBoxLayout()
-        self.btn_abrir = QPushButton("Abrir imagen…")
-        self.btn_pegar = QPushButton("Pegar")
-        self.btn_pegar.setToolTip("Pega una imagen del portapapeles (también se puede arrastrar)")
+        self.btn_abrir = QPushButton(TX.t("desde_imagen.abrir_imagen"))
+        self.btn_pegar = QPushButton(TX.t("desde_imagen.pegar"))
+        self.btn_pegar.setToolTip(TX.t("desde_imagen.pega_imagen_portapapeles_tambien"))
         self.tipo = QComboBox()
         for k, t in LI.TIPOS:
             self.tipo.addItem(t, k)
-        self.tipo.setAccessibleName("Qué contiene la imagen")
-        self.btn_leer = QPushButton("Leer")
+        self.tipo.setAccessibleName(TX.t("desde_imagen.contiene_imagen"))
+        self.btn_leer = QPushButton(TX.t("desde_imagen.leer"))
         self.btn_leer.setEnabled(False)
-        self.btn_cancelar = QPushButton("Cancelar")
+        self.btn_cancelar = QPushButton(TX.t("desde_imagen.cancelar"))
         self.btn_cancelar.setEnabled(False)
         self.progreso = QProgressBar()
         self.progreso.setRange(0, 0)
         self.progreso.setVisible(False)
-        self.progreso.setAccessibleName("Leyendo la imagen")
-        for w in (self.btn_abrir, self.btn_pegar, QLabel("Contiene:"), self.tipo, self.btn_leer,
+        self.progreso.setAccessibleName(TX.t("desde_imagen.leyendo_imagen"))
+        for w in (self.btn_abrir, self.btn_pegar, QLabel(TX.t("desde_imagen.contiene")), self.tipo, self.btn_leer,
                   self.btn_cancelar, self.progreso):
             f1.addWidget(w)
         f1.addStretch(1)
@@ -249,78 +250,75 @@ class DigitalDesdeImagenView(QWidget):
 
         self.dependencias = QLabel("")
         self.dependencias.setWordWrap(True)
-        self.dependencias.setAccessibleName("Dependencias que faltan")
+        self.dependencias.setAccessibleName(TX.t("desde_imagen.dependencias_faltan"))
         lay.addWidget(self.dependencias)
 
         cuerpo = QHBoxLayout()
         izq = QVBoxLayout()
         fp = QHBoxLayout()
-        self.btn_recortar = QPushButton("Recortar")
+        self.btn_recortar = QPushButton(TX.t("desde_imagen.recortar"))
         self.btn_recortar.setCheckable(True)
-        self.btn_recortar.setToolTip("Arrastra sobre la imagen la zona que se lee")
-        self.btn_esquinas = QPushButton("Esquinas")
+        self.btn_recortar.setToolTip(TX.t("desde_imagen.arrastra_sobre_imagen_zona"))
+        self.btn_esquinas = QPushButton(TX.t("desde_imagen.esquinas"))
         self.btn_esquinas.setCheckable(True)
-        self.btn_esquinas.setToolTip("Marca las cuatro esquinas de la hoja para corregir "
-                                     "la perspectiva de una foto")
-        self.btn_proponer = QPushButton("Proponer esquinas")
-        self.btn_proponer.setToolTip("Busca la hoja clara sobre un fondo más oscuro; revisa la "
-                                     "propuesta antes de aplicarla")
-        self.btn_aplicar = QPushButton("Aplicar")
-        self.btn_enderezar = QPushButton("Enderezar")
-        self.btn_enderezar.setToolTip("Gira la imagen para que las líneas de texto queden "
-                                      "horizontales (hasta ±15°)")
-        self.btn_deshacer = QPushButton("Deshacer")
+        self.btn_esquinas.setToolTip(TX.t("desde_imagen.marca_cuatro_esquinas_hoja"))
+        self.btn_proponer = QPushButton(TX.t("desde_imagen.proponer_esquinas"))
+        self.btn_proponer.setToolTip(TX.t("desde_imagen.busca_hoja_clara_sobre"))
+        self.btn_aplicar = QPushButton(TX.t("desde_imagen.aplicar"))
+        self.btn_enderezar = QPushButton(TX.t("desde_imagen.enderezar"))
+        self.btn_enderezar.setToolTip(TX.t("desde_imagen.gira_imagen_lineas_texto"))
+        self.btn_deshacer = QPushButton(TX.t("desde_imagen.deshacer"))
         for w in (self.btn_recortar, self.btn_esquinas, self.btn_proponer, self.btn_aplicar,
                   self.btn_enderezar, self.btn_deshacer):
             fp.addWidget(w)
         fp.addStretch(1)
         izq.addLayout(fp)
         self.imagen = Lienzo()
-        self.imagen.setAccessibleName("Imagen que se lee")
+        self.imagen.setAccessibleName(TX.t("desde_imagen.imagen_lee"))
         izq.addWidget(self.imagen, 1)
         cuerpo.addLayout(izq, 1)
 
         der = QVBoxLayout()
         self.estado = QLabel("")
         self.estado.setWordWrap(True)
-        self.estado.setAccessibleName("Estado de la lectura")
+        self.estado.setAccessibleName(TX.t("desde_imagen.estado_lectura"))
         der.addWidget(self.estado)
         self.pila = QStackedWidget()
         self.expr = QLineEdit()
         self.expr.setFont(mono)
-        self.expr.setAccessibleName("Expresión leída (editable)")
-        self.expr.setPlaceholderText("Aquí aparece la expresión leída; corrígela si hace falta")
+        self.expr.setAccessibleName(TX.t("desde_imagen.expresion_leida_editable"))
+        self.expr.setPlaceholderText(TX.t("desde_imagen.aqui_aparece_expresion_leida"))
         self.tabla = QTableWidget()
-        self.tabla.setAccessibleName("Tabla leída (editable; la primera fila es la cabecera)")
+        self.tabla.setAccessibleName(TX.t("desde_imagen.tabla_leida_editable_primera"))
         self.diseno = QLabel("")
         self.diseno.setWordWrap(True)
         for w in (self.expr, self.tabla, self.diseno):
             self.pila.addWidget(w)
         der.addWidget(self.pila, 1)
         self.notas = QTextBrowser()
-        self.notas.setAccessibleName("Dudas y avisos de la lectura")
+        self.notas.setAccessibleName(TX.t("desde_imagen.dudas_avisos_lectura"))
         self.notas.setMaximumHeight(140)
         der.addWidget(self.notas)
 
         f2 = QHBoxLayout()
         self.enunciado = QLineEdit()
-        self.enunciado.setPlaceholderText("Expresión o F(A,B,C) = Σm(…) del enunciado (opcional)")
-        self.enunciado.setAccessibleName("Enunciado con el que comparar")
-        self.btn_comparar = QPushButton("Comparar")
+        self.enunciado.setPlaceholderText(TX.t("desde_imagen.expresion_f_b_c"))
+        self.enunciado.setAccessibleName(TX.t("desde_imagen.enunciado_comparar"))
+        self.btn_comparar = QPushButton(TX.t("desde_imagen.comparar"))
         f2.addWidget(self.enunciado, 1)
         f2.addWidget(self.btn_comparar)
         der.addLayout(f2)
         self.comparacion = QLabel("")
         self.comparacion.setWordWrap(True)
-        self.comparacion.setAccessibleName("Resultado de la comparación")
+        self.comparacion.setAccessibleName(TX.t("desde_imagen.resultado_comparacion"))
         der.addWidget(self.comparacion)
 
         f3 = QHBoxLayout()
         self.salida = QComboBox()
-        self.salida.setAccessibleName("Salida de la tabla que se envía")
-        self.btn_algebra = QPushButton("Al Álgebra")
-        self.btn_karnaugh = QPushButton("A Karnaugh")
-        self.btn_editor = QPushButton("Al editor")
+        self.salida.setAccessibleName(TX.t("desde_imagen.salida_tabla_envia"))
+        self.btn_algebra = QPushButton(TX.t("desde_imagen.algebra"))
+        self.btn_karnaugh = QPushButton(TX.t("desde_imagen.karnaugh"))
+        self.btn_editor = QPushButton(TX.t("desde_imagen.editor"))
         for w in (self.salida, self.btn_algebra, self.btn_karnaugh, self.btn_editor):
             f3.addWidget(w)
         f3.addStretch(1)
@@ -363,16 +361,14 @@ class DigitalDesdeImagenView(QWidget):
     # -- cargar la imagen -----------------------------------------------------------------------
     def cargar_datos(self, datos: bytes, nombre: str = "") -> None:
         if not datos:
-            self.estado.setText("✘ El fichero está vacío.")
+            self.estado.setText(TX.t("desde_imagen.fichero_esta_vacio"))
             return
         if len(datos) > LI.MAX_IMAGEN:
-            self.estado.setText("✘ La imagen pasa de 50 MiB.")
+            self.estado.setText(TX.t("desde_imagen.imagen_pasa_mib"))
             return
         self._deshacer = []
         self._mostrar(bytes(datos), nombre)
-        self.estado.setText(f"Imagen cargada{' (' + nombre + ')' if nombre else ''}. "
-                            "Elige qué contiene y pulsa «Leer» (antes puedes recortarla o "
-                            "enderezarla).")
+        self.estado.setText(TX.t("desde_imagen.imagen_cargada_elige_contiene", v=' (' + nombre + ')' if nombre else ''))
 
     def _mostrar(self, datos: bytes, nombre: str = "") -> None:
         self._datos = datos
@@ -413,9 +409,7 @@ class DigitalDesdeImagenView(QWidget):
         self._mostrar(nueva)
         if anterior is not None:
             self._deshacer.append(anterior)
-        self.estado.setText(f"{que}. Pulsa «Leer», o «Deshacer» para volver atrás. (La imagen "
-                            "preparada ya no lleva un diseño incrustado: si la exportó esta "
-                            "app, léela sin prepararla.)")
+        self.estado.setText(TX.t("desde_imagen.pulsa_leer_deshacer_volver", que=que))
         self._actualiza_botones()
 
     def _falla_preparar(self, exc: Exception) -> None:
@@ -430,12 +424,10 @@ class DigitalDesdeImagenView(QWidget):
             self._falla_preparar(exc)
             return None
         if pts is None:
-            self.estado.setText("No se ha encontrado una hoja clara sobre un fondo más oscuro: "
-                                "marca las esquinas a mano.")
+            self.estado.setText(TX.t("desde_imagen.no_ha_encontrado_hoja"))
             return None
         self.poner_esquinas(pts)
-        self.estado.setText("Esquinas propuestas: revísalas (puedes marcarlas de nuevo) y "
-                            "pulsa «Aplicar».")
+        self.estado.setText(TX.t("desde_imagen.esquinas_propuestas_revisalas_puedes"))
         return pts
 
     def aplicar(self) -> bool:
@@ -448,9 +440,9 @@ class DigitalDesdeImagenView(QWidget):
                 que = "Recortada"
             elif self.imagen.modo == "esquinas" and len(self.imagen.esquinas) == 4:
                 nueva = LI.corregir_perspectiva(self._datos, self.imagen.esquinas)
-                que = "Perspectiva corregida"
+                que = TX.t("desde_imagen.perspectiva_corregida")
             else:
-                self.estado.setText("✘ Arrastra un recorte o marca las cuatro esquinas.")
+                self.estado.setText(TX.t("desde_imagen.arrastra_recorte_marca_cuatro"))
                 return False
         except (AcademicCoreError, ValueError) as exc:
             self._falla_preparar(exc)
@@ -467,7 +459,7 @@ class DigitalDesdeImagenView(QWidget):
             self._falla_preparar(exc)
             return None
         if not grados:
-            self.estado.setText("Las líneas ya están horizontales: no se ha girado.")
+            self.estado.setText(TX.t("desde_imagen.lineas_ya_estan_horizontales"))
             return 0.0
         self._preparada(nueva, f"Enderezada (girada {grados:+.2f}°)")
         return grados
@@ -476,24 +468,24 @@ class DigitalDesdeImagenView(QWidget):
         if not self._deshacer:
             return False
         self._mostrar(self._deshacer.pop())
-        self.estado.setText("Deshecho.")
+        self.estado.setText(TX.t("desde_imagen.deshecho"))
         return True
 
     def _abrir(self) -> None:
-        ruta, _ = QFileDialog.getOpenFileName(self, "Abrir imagen", "", FILTRO)
+        ruta, _ = QFileDialog.getOpenFileName(self, TX.t("desde_imagen.abrir_imagen_2"), "", FILTRO)
         if ruta:
             self.cargar_fichero(Path(ruta))
 
     def cargar_fichero(self, ruta: Path) -> None:
         if ruta.stat().st_size > LI.MAX_IMAGEN:
-            self.estado.setText("✘ La imagen pasa de 50 MiB.")
+            self.estado.setText(TX.t("desde_imagen.imagen_pasa_mib"))
             return
         self.cargar_datos(ruta.read_bytes(), ruta.name)
 
     def pegar(self) -> None:
         img = QGuiApplication.clipboard().image()
         if img.isNull():
-            self.estado.setText("✘ El portapapeles no tiene una imagen.")
+            self.estado.setText(TX.t("desde_imagen.portapapeles_no_tiene_imagen"))
             return
         from PySide6.QtCore import QBuffer
         buf = QBuffer()
@@ -527,7 +519,7 @@ class DigitalDesdeImagenView(QWidget):
                                      cancelacion=self._cancelacion)
         self._worker.signals.finished.connect(self._leido)
         self._worker.signals.failed.connect(self._fallo)
-        self.estado.setText("Leyendo la imagen… (se puede cancelar)")
+        self.estado.setText(TX.t("desde_imagen.leyendo_imagen_puede_cancelar"))
         self.progreso.setVisible(True)
         self._actualiza_botones()
         QThreadPool.globalInstance().start(self._worker)
@@ -535,7 +527,7 @@ class DigitalDesdeImagenView(QWidget):
     def cancelar(self) -> None:
         if self._cancelacion is not None:
             self._cancelacion.cancelar()
-            self.estado.setText("Cancelando…")
+            self.estado.setText(TX.t("desde_imagen.cancelando"))
 
     def _fin_hilo(self) -> None:
         self._worker = None
@@ -547,13 +539,13 @@ class DigitalDesdeImagenView(QWidget):
     def _fallo(self, exc) -> None:
         self._resultado = None
         if isinstance(exc, LI.Cancelado):
-            self.estado.setText("Lectura cancelada.")
+            self.estado.setText(TX.t("desde_imagen.lectura_cancelada"))
         elif isinstance(exc, LI.VisionNoDisponible):
             self.estado.setText(f"✘ {exc}")
         elif isinstance(exc, (AcademicCoreError, ValueError)):
             self.estado.setText(f"✘ {_msg(exc)}")
         else:
-            self.estado.setText(f"✘ Error inesperado al leer: {exc}")
+            self.estado.setText(TX.t("desde_imagen.error_inesperado_leer", exc=exc))
         self.notas.clear()
         self._fin_hilo()
 
@@ -566,10 +558,8 @@ class DigitalDesdeImagenView(QWidget):
         if isinstance(r, M.DisenoIncrustado):
             d = r.diseno
             self.pila.setCurrentWidget(self.diseno)
-            self.diseno.setText(f"Circuito «{escape(d.name)}» con {len(d.elements)} elementos "
-                                f"y {len(d.wires)} cables, recuperado exacto de la imagen.")
-            self.estado.setText(f"✔ Imagen exportada por esta app ({r.formato.upper()}): lleva el "
-                                "diseño dentro (huella comprobada). Pulsa «Al editor».")
+            self.diseno.setText(TX.t("desde_imagen.circuito_elementos_cables_recuperado", v=escape(d.name), v2=len(d.elements), v3=len(d.wires)))
+            self.estado.setText(TX.t("desde_imagen.imagen_exportada_esta_app", v=r.formato.upper()))
             self.notas.clear()
         elif isinstance(r, LI.BorradorExpresion):
             lec = r.lectura
@@ -585,9 +575,7 @@ class DigitalDesdeImagenView(QWidget):
                      else [list(f) for f in r.celdas])
             self._pon_rejilla(filas)
             self._pon_estado(r.estado, lec.tabla is not None, lec.revisar)
-            nota = ("Para confirmarlo a mano, deja en la esquina los nombres («AB CD»: "
-                    "columnas y filas), en la primera fila los códigos Gray de las columnas y "
-                    "en la primera columna los de las filas.")
+            nota = (TX.t("desde_imagen.confirmarlo_mano_deja_esquina"))
             notas = () if lec.tabla is not None else (nota,)
             self._pon_notas(lec.error, lec.dudosos, lec.avisos + notas, lec.cambios)
             self.imagen.elementos = r.elementos
@@ -613,14 +601,11 @@ class DigitalDesdeImagenView(QWidget):
 
     def _pon_estado(self, rotulo: str, leida: bool, revisar: bool) -> None:
         if not leida:
-            self.estado.setText(f"<b>{escape(rotulo)}</b>: no se ha podido leer con seguridad. "
-                                "Corrige el borrador a mano y confírmalo, o prueba otra imagen.")
+            self.estado.setText(TX.t("desde_imagen.no_ha_podido_leer", v=escape(rotulo)))
         elif revisar:
-            self.estado.setText(f"<b>{escape(rotulo)}</b>: hay dudas (en ámbar). Revísalas antes "
-                                "de confirmar.")
+            self.estado.setText(TX.t("desde_imagen.hay_dudas_ambar_revisalas", v=escape(rotulo)))
         else:
-            self.estado.setText(f"<b>{escape(rotulo)}</b>: sin dudas detectadas; aun así, "
-                                "compruébalo con la imagen.")
+            self.estado.setText(TX.t("desde_imagen.sin_dudas_detectadas_aun", v=escape(rotulo)))
 
     def _pon_notas(self, error, dudosos, avisos, cambios) -> None:
         tk = current_tokens()
@@ -657,7 +642,7 @@ class DigitalDesdeImagenView(QWidget):
             return LI.confirmar_karnaugh(self._celdas())
         if isinstance(self._resultado, LI.BorradorExpresion) or self.expr.text().strip():
             return LI.confirmar_expresion(self.expr.text())
-        raise ValueError("no hay nada leído que confirmar")
+        raise ValueError(TX.t("desde_imagen.no_hay_nada_leido"))
 
     def _salida(self, t) -> str:
         s = self.salida.currentText()
@@ -668,7 +653,7 @@ class DigitalDesdeImagenView(QWidget):
             leido = self._leido_confirmado()
             texto = self.enunciado.text().strip()
             if not texto:
-                raise ValueError("escribe la expresión o la función del enunciado")
+                raise ValueError(TX.t("desde_imagen.escribe_expresion_funcion_enunciado"))
             from academic_core.application.digital_lab import _funcion
             spec = _funcion(texto)
             enun = spec.expr if spec.expr is not None else spec.table()
@@ -678,13 +663,12 @@ class DigitalDesdeImagenView(QWidget):
             self.comparacion.setText(f"✘ {_msg(exc)}")
             return None
         if r.equivalentes:
-            self.comparacion.setText("✔ Lo leído es la misma función que la del enunciado.")
+            self.comparacion.setText(TX.t("desde_imagen.leido_misma_funcion_enunciado"))
         elif r.equivalentes is False:
             cx = ", ".join(f"{k}={v}" for k, v in sorted((r.contraejemplo or {}).items()))
-            self.comparacion.setText("✘ No es la misma función: difieren con "
-                                     f"{cx or '—'}. Mira esa combinación en la imagen.")
+            self.comparacion.setText(TX.t("desde_imagen.no_misma_funcion_difieren", v=cx or '—'))
         else:
-            self.comparacion.setText(f"? No se ha podido decidir: {r.detalle}")
+            self.comparacion.setText(TX.t("desde_imagen.no_ha_podido_decidir", detalle=r.detalle))
         return r
 
     def confirmar_algebra(self) -> str | None:
@@ -718,8 +702,7 @@ class DigitalDesdeImagenView(QWidget):
             else:
                 leido = self._leido_confirmado()
                 if isinstance(leido, LI.ExpresionConfirmada):
-                    self.estado.setText("✘ Una expresión va al Álgebra o a Karnaugh (allí se "
-                                        "sintetiza el circuito).")
+                    self.estado.setText(TX.t("desde_imagen.expresion_va_algebra_karnaugh"))
                     return None
                 d = tabla_a_diseno(leido).diseno
         except (AcademicCoreError, ValueError) as exc:
