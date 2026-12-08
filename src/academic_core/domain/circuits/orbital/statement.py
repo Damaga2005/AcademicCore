@@ -43,7 +43,8 @@ KINDS = ("length", "mu", "speed", "angle", "time", "mass", "mass_flow", "force",
          "gravitational_constant", "acceleration", "specific_angular_momentum")
 
 _FACTORS = {
-    "length": {"m": Decimal(1), "km": Decimal(1000), "mm": Decimal("0.001"), "cm": Decimal("0.01")},
+    "length": {"m": Decimal(1), "km": Decimal(1000), "mm": Decimal("0.001"), "cm": Decimal("0.01"),
+               "in": Decimal("0.0254"), "ft": Decimal("0.3048")},
     "mu": {"m^3/s^2": Decimal(1), "km^3/s^2": Decimal(10) ** 9},
     "speed": {"m/s": Decimal(1), "km/s": Decimal(1000), "mm/s": Decimal("0.001"), "cm/s": Decimal("0.01")},
     "time": {"s": Decimal(1), "min": Decimal(60), "h": Decimal(3600), "hr": Decimal(3600),

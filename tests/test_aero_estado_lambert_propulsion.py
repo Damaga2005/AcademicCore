@@ -523,6 +523,28 @@ def test_barrowman_scaling_and_nose_only():
         _bm(fins=5)
 
 
+
+def test_barrowman_transicion_forma_original():
+    """X_T con 1/(1+q) frente a la forma impresa de Barrowman (1-q)/(1-q²), en float, para q ≠ 1."""
+    for df, dr in ((120, 200), (200, 120), (199, 200), (50, 300)):
+        vals = [D(x) / 1000 for x in (400, 200, df, dr, 120, 900, 240, 120, 240, 247, 80, 120, 1760)]
+        r = R.barrowman("ojival", *vals, 4)
+        q = df / dr
+        ref = 0.9 + 0.12 / 3 * (1 + (1 - q) / (1 - q * q))
+        assert abs(float(r.x_transition_m) - ref) < 1e-12
+        assert abs(float(r.cn_transition) - 2 * ((dr / 200) ** 2 - (df / 200) ** 2)) < 1e-12
+
+
+def test_barrowman_sin_transicion_y_pulgadas():
+    """q = 1 ya no divide por cero: C_N,T = 0 y el CP no depende de X_P; 1 in = 0,0254 m exacto."""
+    from academic_core.domain.circuits.orbital import statement as S
+    assert S.parse("1 in", "length", label="x") == D("0.0254")
+    assert S.parse("1 ft", "length", label="x") == D("0.3048")
+    a = R.barrowman("cónica", *[D(x) / 1000 for x in (400, 200, 200, 200, 0, 0, 240, 120, 240, 247, 80, 120, 1760)], 3)
+    b = R.barrowman("cónica", *[D(x) / 1000 for x in (400, 200, 200, 200, 0, 700, 240, 120, 240, 247, 80, 120, 1760)], 3)
+    assert a.cn_transition == 0 and a.x_cp_m == b.x_cp_m and a.verified
+    assert a.fin_interference * a.cn_fins_isolated == a.cn_fins
+
 # -- entradas de enunciado ---------------------------------------------------------------------
 
 def test_statement_entries_reject_bad_text():

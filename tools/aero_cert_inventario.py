@@ -140,7 +140,7 @@ ITEMS = [
     ("AS-17", "A-01", "Atmósfera 1976 hasta 86 km (tabla I: 88/90; ρ a 84 y 85.5 km, xfail)", "OFICIAL",
      "tests/test_aero_validacion_oficial_us76_baja.py"),
     ("AS-17b", "A-01", "Atmósfera 1976 de 86 a 1000 km", "OFICIAL", US),
-    ("AS-18", "A-01", "Barrowman", "PUBLICADA", BR),
+    ("AS-18", "A-01", "Barrowman", "OFICIAL", "tests/test_aero_validacion_oficial_umn_barrowman.py"),
     ("AS-20", "A-01", "Elementos → (r, v)", "OFICIAL", "tests/test_aero_validacion_oficial_asu_elementos.py"),
     ("AS-21", "A-01", "Propagación de (r, v) (un valor oficial: |r(t2)| de ASU L10)", "OFICIAL",
      "tests/test_aero_validacion_oficial_asu_intercepcion.py"),

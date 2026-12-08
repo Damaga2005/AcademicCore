@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-08 — AerospaceLab: Barrowman frente a la hoja resuelta de la Univ. de Minnesota (AEM 1905)
+
+- Motor:
+  - longitudes en pulgadas y pies;
+  - Barrowman sin transición: X_T con 1/(1+q), sin la singularidad de q = 1;
+  - vistas `fin_interference`, `cn_fins_isolated` y `x_*_in`.
+- Validación (`tests/test_aero_validacion_oficial_umn_barrowman.py`): 8/8 coinciden.
+- AS-18 pasa de PUBLICADA a OFICIAL.
+- Mutaciones: 3/4 mueren y 1 es equivalente para el CP.
+- La puerta sigue en NO CERTIFICADO.
+
 ## 2026-12-08 — AerospaceLab: exámenes TU Delft AE1102 ene-2011 y ene-2012 (parte espacial)
 
 - Motor:

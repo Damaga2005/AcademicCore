@@ -1564,10 +1564,22 @@ def densidad_propulsante(*, components: list) -> RK.MixtureDensity:
 
 def centro_de_presiones(*, nose: str, fins: int, **dims: str) -> RK.Barrowman:
     """Barrowman: ``l_nose, d, d_front, d_rear, l_transition, x_transition, c_root, c_tip,
-    span, l_mid_chord, r_body, x_r, x_b`` como longitudes con unidad."""
+    span, l_mid_chord, r_body, x_r, x_b`` como longitudes con unidad.
+
+    Cohete sin transición (cono de unión o falda): se omiten los cuatro datos de la transición
+    (``d_front, d_rear, l_transition, x_transition``); su C_N es entonces 0. O los cuatro o ninguno."""
     keys = ("l_nose", "d", "d_front", "d_rear", "l_transition", "x_transition", "c_root", "c_tip",
             "span", "l_mid_chord", "r_body", "x_r", "x_b")
     _only(dims, set(keys))
+    trans = ("d_front", "d_rear", "l_transition", "x_transition")
+    given = [k for k in trans if k in dims]
+    if given and len(given) != len(trans):
+        raise ControlError(ControlStatus.INVALID,
+                           "transición: se dan los cuatro datos (d_front, d_rear, l_transition, "
+                           "x_transition) o ninguno")
+    if not given:
+        dims = {**dims, "d_front": _req(dims, "d", "Barrowman"), "d_rear": dims["d"],
+                "l_transition": "0 m", "x_transition": "0 m"}
     vals = [S.parse(_req(dims, k, "Barrowman"), "length", label=k) for k in keys]
     res = RK.barrowman(nose, *vals, fins)
     require_verified(res.checks, "centro de presiones")

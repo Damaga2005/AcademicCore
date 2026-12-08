@@ -11,11 +11,11 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            63         11          8          4          0         10
+A-01            64         10          8          4          0         10
 A-02             9          2         10          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 53 ítems pendientes
+NO CERTIFICADO: 52 ítems pendientes
   - AT-10e [A-01] ORACULO: Transferencia tangente en el perihelio con elipse dada por a (llegada no tangente) — tests de dominio (Simpson y vectores en float); sin caso oficial
   - AM-12b [A-01] PUBLICADA: Entradas directas empuje / impulso_especifico con ṁ, Ve, pe y Ae dados — tests/test_aero_validacion_oficial_braeunig.py
   - AM-16 [A-01] ORACULO: Reparto óptimo del cambio de plano — tests de dominio
@@ -33,7 +33,6 @@ NO CERTIFICADO: 53 ítems pendientes
   - AS-14b [A-01] PARCIAL: Garganta desde el caudal (Pt, Tt, At) y tobera adaptada a una altitud — tests/test_aero_validacion_oficial_braeunig.py
   - AS-15 [A-01] PARCIAL: Cámara de combustión — tests/test_aero_validacion_oficial_braeunig.py
   - AS-16b [A-01] PARCIAL: Ley de Saint-Robert r = a·Pc^n (canal cilíndrico) y densidad ideal de mezcla — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-18 [A-01] PUBLICADA: Barrowman — tests/test_aero_validacion_oficial_braeunig.py
   - AS-23 [A-01] ORACULO: Diseño Molniya (a, e, ápsides desde T y perigeo) — tests de dominio; la fuente VT cap. 14 da e, i, T sin solución
   - AS-25 [A-01] ORACULO: Pérdidas de lanzamiento calculadas (giro gravitatorio) — tests de dominio
   - AS-25g [A-01] ORACULO: Guiado de tangente lineal y re-guiado (25b-25f) — tests de dominio

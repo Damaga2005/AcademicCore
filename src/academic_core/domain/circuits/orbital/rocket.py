@@ -1384,6 +1384,8 @@ class Barrowman:
     cn_total: Decimal
     x_cp_m: Decimal
     checks: tuple
+    fin_interference: Decimal | None = None
+    cn_fins_isolated: Decimal | None = None
     hypotheses: tuple = ("método de Barrowman (subsónico, ángulo de ataque pequeño)",
                          "factor de la ojiva por tabla: cónica 0,666, ojival 0,466, parabólica 0,5")
 
@@ -1406,6 +1408,18 @@ class Barrowman:
     @property
     def x_cp_mm(self) -> Decimal:
         return make_context().multiply(self.x_cp_m, Decimal(1000))
+
+    @property
+    def x_nose_in(self) -> Decimal:
+        return make_context().divide(self.x_nose_m, Decimal("0.0254"))
+
+    @property
+    def x_fins_in(self) -> Decimal:
+        return make_context().divide(self.x_fins_m, Decimal("0.0254"))
+
+    @property
+    def x_cp_in(self) -> Decimal:
+        return make_context().divide(self.x_cp_m, Decimal("0.0254"))
 
 
 def barrowman(nose: str, l_nose: Decimal, d: Decimal, d_front: Decimal, d_rear: Decimal,
@@ -1431,14 +1445,15 @@ def barrowman(nose: str, l_nose: Decimal, d: Decimal, d_front: Decimal, d_rear: 
     cn_t = ctx.multiply(Decimal(2), ctx.subtract(ctx.power(ctx.divide(dr, dd), 2),
                                                  ctx.power(ctx.divide(df, dd), 2)))
     q = ctx.divide(df, dr)
+    # (1 - q)/(1 - q²) = 1/(1 + q): misma fórmula sin la singularidad de q = 1 (sin transición).
     x_t = ctx.add(xp, ctx.multiply(ctx.divide(lt, Decimal(3)),
-                                   ctx.add(Decimal(1), ctx.divide(ctx.subtract(Decimal(1), q),
-                                                                  ctx.subtract(Decimal(1), ctx.multiply(q, q))))))
+                                   ctx.add(Decimal(1), ctx.divide(Decimal(1), ctx.add(Decimal(1), q)))))
     interf = ctx.add(Decimal(1), ctx.divide(rr, ctx.add(s, rr)))
-    cn_f = ctx.multiply(interf, ctx.divide(
+    cn_iso = ctx.divide(
         ctx.multiply(ctx.multiply(Decimal(4), Decimal(n_fins)), ctx.power(ctx.divide(s, dd), 2)),
         ctx.add(Decimal(1), decimal_sqrt_(ctx.add(Decimal(1), ctx.power(
-            ctx.divide(ctx.multiply(Decimal(2), lf), ctx.add(cr, ct)), 2))))))
+            ctx.divide(ctx.multiply(Decimal(2), lf), ctx.add(cr, ct)), 2)))))
+    cn_f = ctx.multiply(interf, cn_iso)
     csum = ctx.add(cr, ct)
     x_f = ctx.add(ctx.add(xb, ctx.multiply(ctx.divide(xr, Decimal(3)),
                                            ctx.divide(ctx.add(cr, ctx.multiply(Decimal(2), ct)), csum))),
@@ -1453,7 +1468,7 @@ def barrowman(nose: str, l_nose: Decimal, d: Decimal, d_front: Decimal, d_rear: 
     moment = ctx.add(ctx.add(ctx.multiply(cn_n, ctx.subtract(x_n, x)), ctx.multiply(cn_t, ctx.subtract(x_t, x))),
                      ctx.multiply(cn_f, ctx.subtract(x_f, x)))
     checks = (compare_abs_("Σ C_N,i·(X_i - X) = 0", moment, ctx.multiply(cn, Decimal("1E-30"))),)
-    return Barrowman(cn_n, x_n, cn_t, x_t, cn_f, x_f, cn, x, checks)
+    return Barrowman(cn_n, x_n, cn_t, x_t, cn_f, x_f, cn, x, checks, interf, cn_iso)
 
 
 def compare_abs_(name: str, value: Decimal, tol: Decimal) -> Check:
