@@ -1131,10 +1131,46 @@ class IntersectionNodes:
     checks: tuple
     hypotheses: tuple = ("esfera celeste; longitudes medidas como la longitud del nodo ascendente",
                          "nodo 1: el de latitud positiva")
+    planes: tuple | None = None      # (i1, Ω1, i2, Ω2) en rad
 
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
+
+    def _arg_latitude(self, k: int) -> Decimal:
+        """u del nodo 1 medido en la órbita k desde su nodo ascendente (sentido del movimiento)."""
+        if self.planes is None:
+            raise ControlError(ControlStatus.INVALID, "faltan los planos")
+        i, o = self.planes[2 * (k - 1)], self.planes[2 * (k - 1) + 1]
+        si = decimal_sin(i)
+        if si.copy_abs() < Decimal("1E-30"):
+            raise ControlError(ControlStatus.UNSUPPORTED, f"órbita {k} ecuatorial: u no está definido")
+        ctx = make_context()
+        cl = decimal_cos(self.latitude_1_rad)
+        # x·N = cos u (N: nodo ascendente); z = sen i · sen u
+        cos_u = ctx.multiply(cl, decimal_cos(ctx.subtract(self.longitude_1_rad, o)))
+        sin_u = ctx.divide(decimal_sin(self.latitude_1_rad), si)
+        return decimal_atan2(sin_u, cos_u)     # nodo 1: latitud > 0 ⇒ sen u > 0 ⇒ u ∈ (0, π)
+
+    @property
+    def arg_latitude_1_orbit_1_rad(self) -> Decimal:
+        return self._arg_latitude(1)
+
+    @property
+    def arg_latitude_1_orbit_1_deg(self) -> Decimal:
+        return _deg(self._arg_latitude(1))
+
+    @property
+    def cos_arg_latitude_1_orbit_1(self) -> Decimal:
+        return decimal_cos(self._arg_latitude(1))
+
+    @property
+    def arg_latitude_1_orbit_2_rad(self) -> Decimal:
+        return self._arg_latitude(2)
+
+    @property
+    def arg_latitude_1_orbit_2_deg(self) -> Decimal:
+        return _deg(self._arg_latitude(2))
 
     @property
     def latitude_1_deg(self) -> Decimal:
@@ -1191,7 +1227,7 @@ def intersection_nodes(i1_rad: Decimal, raan1_rad: Decimal, i2_rad: Decimal,
 
     checks = (compare_abs("nodo en el plano 1", dot(a, x), Decimal(0), Decimal("1E-30")),
               compare_abs("nodo en el plano 2", dot(b, x), Decimal(0), Decimal("1E-30")))
-    return IntersectionNodes(lat1, lon1, ctx.minus(lat1), lon2, checks)
+    return IntersectionNodes(lat1, lon1, ctx.minus(lat1), lon2, checks, planes=(i1, o1, i2, o2))
 
 
 # -- perturbaciones de primer orden ----------------------------------------------------------

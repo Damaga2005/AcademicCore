@@ -194,6 +194,7 @@ class PlaneChange:
     dv_m_s: Decimal
     checks: tuple
     hypotheses: tuple = IMPULSIVE_HYPOTHESES + ("módulo de la velocidad constante",)
+    units: str = "SI"      # "canonical": v_m_s y dv_m_s están en DU/TU
 
     @property
     def verified(self) -> bool:
@@ -201,7 +202,21 @@ class PlaneChange:
 
     @property
     def dv_km_s(self) -> Decimal:
+        self._si("dv_km_s")
         return make_context().divide(self.dv_m_s, Decimal(1000))
+
+    def _si(self, what: str) -> None:
+        if self.units != "SI":
+            raise ControlError(ControlStatus.INVALID, f"{what}: resultado en unidades canónicas (use v/dv)")
+
+    @property
+    def v(self) -> Decimal:
+        """Velocidad en las unidades de entrada (m/s o DU/TU)."""
+        return self.v_m_s
+
+    @property
+    def dv(self) -> Decimal:
+        return self.dv_m_s
 
     @property
     def delta_i_deg(self) -> Decimal:
@@ -210,6 +225,7 @@ class PlaneChange:
 
     @property
     def v_km_s(self) -> Decimal:
+        self._si("v_km_s")
         return make_context().divide(self.v_m_s, Decimal(1000))
 
 
@@ -273,6 +289,10 @@ class PlaneAngle:
     def angle_deg(self) -> Decimal:
         ctx = make_context()
         return ctx.divide(ctx.multiply(self.angle_rad, Decimal(180)), decimal_pi())
+
+    @property
+    def cos_angle(self) -> Decimal:
+        return decimal_cos(self.angle_rad)
 
 
 def _normal(i: Decimal, raan: Decimal) -> tuple:

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: cambio combinado de i y Ω validado con ASU MAE 462, lección 9
+
+- **AM-06 (PUBLICADA → OFICIAL).**
+- **AM-04b y AS-08b (nuevos, OFICIAL).** Δv del cambio combinado en canónicas y argumento de latitud del nodo
+  de intersección.
+- **Motor:**
+  - `cambio_de_plano` acepta `raan_1`/`raan_2` y tiene modo canónico; sus vistas km/s fallan cerradas en ese modo;
+  - `IntersectionNodes` da `arg_latitude_1_orbit_{1,2}`;
+  - `PlaneAngle` da `cos_angle`.
+- **Validación.** Coinciden 7 de 7.
+- **Mutaciones:** mueren 10 de 11. La rama superviviente era inalcanzable y se ha eliminado.
+
 ## 2026-12-08 - AerospaceLab: cambio de plano simple validado con UCSD Physics 141 «Maneuvering in Space»
 
 - **AM-04 (PUBLICADA → OFICIAL).** Tres ejemplos resueltos: Hohmann LEO→GEO, cambio de plano simple y cita

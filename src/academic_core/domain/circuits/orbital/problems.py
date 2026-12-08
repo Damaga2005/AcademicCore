@@ -23,6 +23,7 @@ Diccionario de un planeta (todas las claves son texto con unidad):
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from decimal import Decimal
 
@@ -281,14 +282,44 @@ def orbita_circular(*, mu: str, r: str | None = None, altitude: str | None = Non
 
 def cambio_de_plano(*, mu: str, inclination_1: str, inclination_2: str,
                     r: str | None = None, altitude: str | None = None,
-                    period: str | None = None, body_radius: str | None = None) -> PlaneChange:
-    """Cambio de plano simple en una órbita circular (mismo tamaño)."""
-    mu_v = S.parse_positive(mu, "mu", label="mu")
-    radius = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
-                           body_radius=body_radius, who="órbita")
+                    period: str | None = None, body_radius: str | None = None,
+                    raan_1: str | None = None, raan_2: str | None = None,
+                    a: str | None = None) -> PlaneChange:
+    """Cambio de plano simple en una órbita circular (mismo tamaño).
+
+    Con ``raan_1`` y ``raan_2`` el giro es el ángulo entre los planos (i, Ω) (cambio combinado de
+    inclinación y nodo). Con ``mu`` canónico («1 DU^3/TU^2») el radio se da en DU (``r`` o ``a``, que
+    en la órbita circular es el radio) y la velocidad sale en DU/TU (en ``v_m_s``/``dv_m_s``,
+    ``units = "canonical"``)."""
+    if (raan_1 is None) != (raan_2 is None):
+        raise ControlError(ControlStatus.INVALID, "dé los dos nodos ascendentes (Ω1 y Ω2) o ninguno")
+    if a is not None and r is not None:
+        raise ControlError(ControlStatus.INVALID, "dé el radio o el semieje mayor (uno)")
     i1 = S.parse(inclination_1, "angle", label="inclinación inicial")
     i2 = S.parse(inclination_2, "angle", label="inclinación final")
-    res = plane_change(circular_orbit(radius, mu_v).v_m_s, make_context().subtract(i1, i2))
+    if raan_1 is None:
+        turn = make_context().subtract(i1, i2)
+    else:
+        ang = plane_change_angle(i1, S.parse(raan_1, "angle", label="Ω inicial"),
+                                 i2, S.parse(raan_2, "angle", label="Ω final"))
+        require_verified(ang.checks, "ángulo de cambio de plano")
+        turn = ang.angle_rad
+    if _is_canonical(mu):
+        if altitude is not None or period is not None or body_radius is not None:
+            raise ControlError(ControlStatus.INVALID, "con mu canónico dé el radio en DU (r o a)")
+        rr = r if r is not None else a
+        if rr is None:
+            raise ControlError(ControlStatus.INVALID, "con mu canónico dé el radio en DU (r o a)")
+        mu_v = _canon(mu, "mu", "mu")
+        radius = _canon(rr, "length", "radio")
+        if radius <= 0 or mu_v <= 0:
+            raise ControlError(ControlStatus.INVALID, "radio y mu deben ser > 0")
+        res = dataclasses.replace(plane_change(circular_orbit(radius, mu_v).v_m_s, turn), units="canonical")
+    else:
+        mu_v = S.parse_positive(mu, "mu", label="mu")
+        radius = _orbit_radius(mu=mu_v, r=r if r is not None else a, altitude=altitude, period=period,
+                               body_radius=body_radius, who="órbita")
+        res = plane_change(circular_orbit(radius, mu_v).v_m_s, turn)
     require_verified(res.checks, "cambio de plano")
     return res
 

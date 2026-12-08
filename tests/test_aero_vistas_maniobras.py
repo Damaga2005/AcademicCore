@@ -56,3 +56,80 @@ def test_adelanto_fase_y_minutos():
     pi = decimal_pi()
     fase = pi + (f.n2_rad_s - f.n1_rad_s) * f.departure_s
     assert abs(fase - f.phase_at_departure_rad) < D("1E-35")
+
+
+# -- cambio combinado de i y Ω, modo canónico y argumento de latitud del nodo --------------------
+
+import math  # noqa: E402
+import random  # noqa: E402
+
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus  # noqa: E402
+
+
+def _u_float(i1, o1, i2, o2):
+    """u del nodo de latitud positiva en la órbita 1, por rotaciones en float (oráculo)."""
+    n = lambda i, o: (math.sin(i) * math.sin(o), -math.sin(i) * math.cos(o), math.cos(i))
+    a, b = n(i1, o1), n(i2, o2)
+    c = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    if c[2] < 0:
+        c = tuple(-x for x in c)
+    nn = math.sqrt(sum(x * x for x in c))
+    x = tuple(v / nn for v in c)
+    node = (math.cos(o1), math.sin(o1), 0.0)
+    perp = (-math.sin(o1) * math.cos(i1), math.cos(o1) * math.cos(i1), math.sin(i1))   # h × N
+    return math.atan2(sum(p * q for p, q in zip(x, perp)), sum(p * q for p, q in zip(x, node))) % (2 * math.pi)
+
+
+def test_u_oraculo_float():
+    rng = random.Random(3)
+    for _ in range(30):
+        i1, i2 = rng.uniform(1, 179), rng.uniform(1, 179)
+        o1, o2 = rng.uniform(0, 360), rng.uniform(0, 360)
+        nd = P.nodos_interseccion(inclination_1=f"{i1} deg", raan_1=f"{o1} deg",
+                                  inclination_2=f"{i2} deg", raan_2=f"{o2} deg")
+        u = _u_float(*map(math.radians, (i1, o1, i2, o2)))
+        assert abs(math.remainder(float(nd.arg_latitude_1_orbit_1_rad) - u, 2 * math.pi)) < 1e-9
+        # simetría: intercambiando las órbitas, u en la órbita 2 es el u en la órbita 1 del caso intercambiado
+        u2 = _u_float(*map(math.radians, (i2, o2, i1, o1)))
+        assert abs(math.remainder(float(nd.arg_latitude_1_orbit_2_rad) - u2, 2 * math.pi)) < 1e-9
+
+
+def test_u_orbita_ecuatorial_no_definido():
+    nd = P.nodos_interseccion(inclination_1="0 deg", raan_1="0 deg", inclination_2="30 deg", raan_2="10 deg")
+    with pytest.raises(ControlError) as e:
+        _ = nd.arg_latitude_1_orbit_1_rad
+    assert e.value.status is ControlStatus.UNSUPPORTED
+    assert nd.arg_latitude_1_orbit_2_rad >= 0
+
+
+def test_combinado_con_mismo_nodo_es_simple():
+    a = P.cambio_de_plano(mu=MU, inclination_1="28 deg", inclination_2="57 deg", r="7000 km")
+    b = P.cambio_de_plano(mu=MU, inclination_1="28 deg", inclination_2="57 deg", r="7000 km",
+                          raan_1="40 deg", raan_2="40 deg")
+    assert abs(a.dv_m_s - b.dv_m_s) < D("1E-30")
+
+
+def test_canonico_igual_a_si_escalado():
+    """Mismo problema en SI y en canónicas: Δv_SI = Δv_can · √(μ/DU)."""
+    du, mu = D("6378137"), D("3.986004418E14")
+    si = P.cambio_de_plano(mu="3.986004418E14 m^3/s^2", r="11480646.6 m", **{
+        "inclination_1": "55 deg", "raan_1": "0 deg", "inclination_2": "40 deg", "raan_2": "45 deg"})
+    can = P.cambio_de_plano(mu="1 DU^3/TU^2", r="1.8 DU", inclination_1="55 deg", raan_1="0 deg",
+                            inclination_2="40 deg", raan_2="45 deg")
+    assert abs(si.dv_m_s - can.dv * (mu / du).sqrt()) < D("1E-20")
+    assert can.units == "canonical" and si.units == "SI"
+
+
+@pytest.mark.parametrize("kw", [
+    dict(mu="1 DU^3/TU^2", altitude="1 DU", body_radius="1 DU"),
+    dict(mu="1 DU^3/TU^2"),
+    dict(mu="1 DU^3/TU^2", r="1.8 DU", a="1.8 DU"),
+    dict(mu="1 DU^3/TU^2", r="1.8 km"),
+    dict(mu="1 DU^3/TU^2", r="-1.8 DU"),
+    dict(mu=MU, r="7000 km", raan_1="0 deg"),
+    dict(mu=MU, r="7000 km", raan_2="45 deg"),
+    dict(mu="1 DU^3/TU^2", r="1.8 DU", body_radius="1 DU"),
+])
+def test_rechazos_cambio_de_plano(kw):
+    with pytest.raises(ControlError):
+        P.cambio_de_plano(inclination_1="10 deg", inclination_2="20 deg", **kw)
