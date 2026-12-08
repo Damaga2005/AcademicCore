@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 1: accesibilidad, idioma y rendimiento medidos
+
+- Todos los controles de la página «Diseño digital» (12 pestañas) tienen nombre accesible y ningún texto visible queda en inglés: se nombraron 11 controles, las flechas de desplazamiento de las pestañas (Qt las llamaba «Scroll Left/Right») y se tradujo «digests». Prueba: `tests/test_dl13_accesibilidad_idioma.py`, con contraejemplos que comprueban que la prueba detecta lo que debe.
+- Rendimiento §16.3 medido con `tests/test_dl13_rendimiento.py` (marca `perf`): tabla de 16 variables 2 ms, 100 000 eventos 0,53 s, desplazar el lienzo de 5 000 elementos a zoom 1 a ~40 fps, imagen 3,4 s. **No cumplen** (xfail estricto, metas sin relajar): QM de 8 variables (125 s, sin certificar) y lienzo con todo a la vista (17,5 fps).
+- Abrir un diseño de 5 000 elementos pasa de 1,2 s a 0,07 s: `from_json` recorría la lista de cables entera por cada elemento. Prueba diferencial frente al algoritmo anterior: `tests/test_dl13_carga_equivalente.py`.
+- Inventario y lo que falta (descripción textual del circuito, cadenas centralizadas, documentación de usuario, certificación final): `docs/labs/DIGITAL_DL13_MATRIX.md`.
+
 ## 2026-12-08 - Diseño Digital, DL-11 corte 4: mapa de Karnaugh desde imagen
 
 - La pestaña «Desde imagen» lee mapas de Karnaugh impresos con las celdas recuadradas, rotulados con códigos Gray fuera, con la cabecera dentro (esquina con o sin diagonal) o con corchetes; 2 a 4 variables de una letra. El mapa leído se edita como rejilla y se confirma lo que queda escrito; va a Karnaugh, al Álgebra o al editor. Falla cerrado si los códigos no son Gray, faltan o sobran nombres o una celda no es 0/1/X; deducir las variables de los corchetes siempre sale para revisar. No lee las agrupaciones dibujadas.

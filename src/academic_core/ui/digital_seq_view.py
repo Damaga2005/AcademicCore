@@ -463,6 +463,7 @@ class DigitalSeqView(QWidget):
         self.cod.addItems(["binario", "gray", "one-hot"])
         self.cod.setToolTip("O a mano: S0=00, S1=01, …")
         self.cod.setAccessibleName("Asignación de estados")
+        self.cod.lineEdit().setAccessibleName("Asignación de estados (texto)")
         self.bies = QComboBox()
         self.bies.addItems(["D", "T", "JK", "SR"])
         self.bies.setAccessibleName("Biestable")

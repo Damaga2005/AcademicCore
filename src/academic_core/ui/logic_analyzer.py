@@ -60,6 +60,20 @@ from academic_core.ui.theme import apply_status_style
 from academic_core.ui.waveform import WaveformWidget
 from academic_core.ui.workers import ServiceWorker
 
+
+def _flechas_en_espanol(raiz) -> None:
+    """Las flechas con que se desplazan las pestañas que no caben las crea Qt con el nombre
+    accesible en inglés («Scroll Left»/«Scroll Right»): se nombran en español (§16)."""
+    from PySide6.QtWidgets import QTabBar, QToolButton
+    nombres = {"ScrollLeftButton": "Pestañas anteriores",
+               "ScrollRightButton": "Pestañas siguientes"}
+    for barra in raiz.findChildren(QTabBar):
+        for b in barra.findChildren(QToolButton):
+            if b.objectName() in nombres:
+                b.setAccessibleName(nombres[b.objectName()])
+                b.setToolTip(nombres[b.objectName()])
+
+
 NO_TRIGGER = "(ninguno — capturar la ventana)"
 SHORT_LABEL = {"Inicio / armar desde (s)": "Desde (s)", "Fin / armar hasta (s)": "Hasta (s)",
                "Canal de disparo": "Canal", "Flanco de disparo": "Flanco",
@@ -103,7 +117,7 @@ class LogicAnalyzerPanel(QWidget):
         self.btn_load = QPushButton("&Cargar traza…")
         self.btn_load.setToolTip("Abre un archivo digital-trace/1 (no se ejecuta ningún circuito)")
         self.btn_replay = QPushButton("&Repetir traza")
-        self.btn_replay.setToolTip("Repite la traza mostrada y compara digests")
+        self.btn_replay.setToolTip("Repite la traza mostrada y compara las huellas")
         self.context_label = QLabel("")  # what the selected circuit is (from the service)
         self.context_label.setObjectName("CardStatus")
         self.context_label.setWordWrap(True)
@@ -293,6 +307,7 @@ class LogicAnalyzerPanel(QWidget):
         self.ejercicios.abrir_fsm.connect(self._abrir_fsm)
         self.tabs.addTab(self.ejercicios, "Ejercicios y proyectos")
         layout.addWidget(self.tabs, 1)
+        _flechas_en_espanol(self)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture
         self._pending_row = None

@@ -508,6 +508,11 @@ class DigitalDesign:
                 self.delete(i)
 
     def connect(self, src: str, dst: str, pin: int) -> None:
+        self._validar_cable(src, dst, pin)
+        self.wires = [w for w in self.wires if (w[1], w[2]) != (dst, pin)] + [(src, dst, pin)]
+
+    def _validar_cable(self, src: str, dst: str, pin: int) -> None:
+        """Reglas de ``connect`` sin tocar la lista de cables."""
         self._el(_base(src))
         gate = self._el(dst)
         if not E.es_fuente(self.elements, src):
@@ -524,7 +529,6 @@ class DigitalDesign:
             raise _bad(f"{dst} no tiene el pin {pin}")
         if _base(src) == dst:
             raise _bad("una puerta no puede alimentarse a sí misma")
-        self.wires = [w for w in self.wires if (w[1], w[2]) != (dst, pin)] + [(src, dst, pin)]
 
     def disconnect(self, dst: str, pin: int) -> None:
         self.wires = [w for w in self.wires if (w[1], w[2]) != (dst, pin)]
@@ -566,6 +570,29 @@ class DigitalDesign:
         if eid not in self.elements:
             raise _bad(f"no existe el elemento '{eid}'")
         return self.elements[eid]
+
+    def _revalidar_por_elemento(self, ids) -> None:
+        """Igual que ``_revalidar``, pero cada elemento solo ve sus cables (los que llegan a
+        él o salen de él). Las reglas de ``_revalidar`` solo quitan cables del propio
+        elemento, así que el resultado es el mismo sin recorrer la lista entera por cada
+        elemento (DL-13, R6: abrir un diseño de 5000 elementos)."""
+        todos = self.wires
+        suyos: dict[str, list[int]] = {}
+        for k, (s, t, _p) in enumerate(todos):
+            suyos.setdefault(t, []).append(k)
+            if _base(s) != t:
+                suyos.setdefault(_base(s), []).append(k)
+        vivo = [True] * len(todos)
+        try:
+            for eid in ids:
+                idx = [k for k in suyos.get(eid, ()) if vivo[k]]
+                self.wires = [todos[k] for k in idx]
+                self._revalidar([eid])
+                quedan = set(self.wires)
+                for k in idx:
+                    vivo[k] = todos[k] in quedan
+        finally:
+            self.wires = [w for k, w in enumerate(todos) if vivo[k]]
 
     def _revalidar(self, ids) -> None:
         """Pasa cada elemento por las mismas reglas que el editor (abrir y pegar)."""
@@ -922,14 +949,15 @@ class DigitalDesign:
             if isinstance(exc, ValidationError):
                 raise
             raise _bad("el archivo no es un diseño digital válido") from None
-        d._revalidar(list(d.elements))
+        d._revalidar_por_elemento(list(d.elements))
         todos, d.wires = d.wires, []
         vistos: set[tuple[str, int]] = set()
         for s, t, p in todos:  # re-validate through the same rules as the editor
             if (t, p) in vistos:
                 raise _bad(f"dos cables llegan al pin {p} de {t}")
             vistos.add((t, p))
-            d.connect(s, t, p)
+            d._validar_cable(s, t, p)
+            d.wires.append((s, t, p))   # = connect: (t, p) aún no tenía cable
         return d
 
 
