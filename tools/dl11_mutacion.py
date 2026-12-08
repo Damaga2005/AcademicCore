@@ -6,7 +6,7 @@ con él. Se restaura el fichero al terminar (también si se interrumpe). Uso::
 
     python tools/dl11_mutacion.py
 
-Resultado registrado (2026-12-08): 22/23 detectados. El que sobrevive, «no seguidos
+Resultado registrado (2026-12-08, corte 3): 30/31 detectados (corte 1: 22/23). El que sobrevive, «no seguidos
 permitidos», es **equivalente**: con las posiciones tomadas de las columnas de tinta
 (ordenadas en x) una barra no puede cubrir glifos no seguidos; la comprobación queda de
 defensa. Un mutante más («orden dentro-afuera») resultó equivalente y se quitó la
@@ -27,8 +27,16 @@ M = [
  ("no seguidos permitidos", "if cubiertos != list(range(cubiertos[0], cubiertos[-1] + 1)):", "if False:"),
  ("cruce permitido", "if not (separados or anidados):", "if False:"),
  ("umbral confianza ignorado", "for g in gs if g.confianza < umbral]", "for g in gs if False]"),
- ("asterisco: sin cambio", 'textos[i] = "*"', 'pass'),
- ("asterisco: 3/5 → 3/10", "5 * (g.y1 - g.y0) >= 3 * alto", "10 * (g.y1 - g.y0) >= 3 * alto"),
+ ("asterisco: sin cambio", '                    textos[i] = "*"\n                else:', '                    pass\n                else:'),
+ ("asterisco: 3/4 → 3/10", "4 * (g.y1 - g.y0) >= 3 * alto", "10 * (g.y1 - g.y0) >= 3 * alto"),
+ ("asterisco: cifras no", "if not (t.isupper() or t.isdigit())", "if not t.isupper()"),
+ ("trazo enorme sin aviso", "if any(y1 - y0 > 2 * alto_ocr", "if False and any(y1 - y0 > 2 * alto_ocr"),
+ ("línea base ignorada", "if 4 * (base - g.y1) > alto:", "if False:"),
+ ("minúscula alta ignorada", "elif t in _MINUSCULA_BAJA and", "elif False and"),
+ ("glifo que falla sin ámbar", "        marcados.update(donde)\n", "        pass\n"),
+ ("«'» a media altura sin tocar", "if (t == \"'\" and 2 * (g.y1 - g.y0) < alto", "if (False and 2 * (g.y1 - g.y0) < alto"),
+ ("«'» a media altura no pasa a «*»", "                        textos[i] = \"*\"\n                    dudosos.append(\"«'»", "                        pass\n                    dudosos.append(\"«'»"),
+ ("tabla: marcadas sin la celda", "m = [*marcadas, donde] if", "m = marcadas if False and"),
  ("sin tinta lee", "if componentes is not None and not componentes:", "if False:"),
  ("aviso de columnas fuera", "if componentes and len(columnas) != len(gs):", "if False:"),
  ("elegir: sin aviso si difieren", "    if otras:\n", "    if False:\n"),

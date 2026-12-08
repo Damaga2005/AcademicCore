@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from academic_core.domain.digital import lectura as L
 from academic_core.domain.digital.boolean import (
@@ -32,6 +32,7 @@ from academic_core.domain.digital.boolean import (
 )
 from academic_core.domain.digital.boolean.equiv import Equivalencia, equivalencia
 from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.errors import InfrastructureError
 from academic_core.infrastructure import vision as V
 
 ESTADO = "Reconocido automáticamente — revisa"
@@ -46,6 +47,8 @@ class BorradorExpresion:
     lectura: L.LecturaExpresion
     imagen_sha256: str
     estado: str = ESTADO
+    #: glifos y barras en coordenadas de la imagen leída, para superponerlos (§13.4 paso 3)
+    elementos: tuple[L.Elemento, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,8 @@ class BorradorTabla:
     celdas: tuple[tuple[str, ...], ...]       # lo que el OCR leyó en cada celda
     imagen_sha256: str
     estado: str = ESTADO
+    #: celdas (rejilla) o fichas (tabla de texto) en coordenadas de la imagen leída
+    elementos: tuple[L.Elemento, ...] = ()
 
 
 def _pct(confianza: float) -> int:
@@ -71,7 +76,7 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     """Imagen de **una línea** con una expresión (o una cadena de igualdades)."""
     V.exigir()
     gris = V.cargar(datos)
-    img, _f = V.escalar_para_ocr(gris)
+    img, f = V.escalar_para_ocr(gris)
     comps = [L.Componente(c.x0, c.y0, c.x1, c.y1) for c in V.componentes(V.tinta(img))]
     # el OCR va sobre la imagen sin barras (con ellas, sus cajas por carácter no sirven)
     limpia = V.borrar(img, [V.Caja(b.x0, b.y0, b.x1, b.y1) for b in L.barras(comps)])
@@ -83,7 +88,12 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                      g.palabra) for g in gl], comps, umbral=umbral))
         if lecturas[0].expr is not None:
             break               # el modo principal se pudo interpretar: no hace falta respaldo
-    return BorradorExpresion(L.elegir_lectura(lecturas), _sha(datos))
+    lec = L.elegir_lectura(lecturas)
+    # las cajas se midieron en la imagen ampliada para el OCR: se devuelven a la original
+    elems = tuple(replace(e, x0=math.floor(e.x0 / f), y0=math.floor(e.y0 / f),
+                          x1=math.ceil(e.x1 / f), y1=math.ceil(e.y1 / f))
+                  for e in lec.elementos)
+    return BorradorExpresion(lec, _sha(datos), elementos=elems)
 
 
 def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
@@ -100,12 +110,21 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         lec = L.leer_tabla_texto(
             [[L.Ficha(f.texto, f.caja.x0, f.caja.x1, _pct(f.confianza), f.agujeros) for f in fila]
              for fila in filas], umbral=umbral)
+        marcadas = set(lec.marcadas)
+        elems = tuple(L.Elemento(f.texto, f.caja.x0, f.caja.y0, f.caja.x1, f.caja.y1,
+                                 _pct(f.confianza), (i, j) in marcadas)
+                      for i, fila in enumerate(filas) for j, f in enumerate(fila))
         return BorradorTabla(lec, tuple(tuple(f.texto for f in fila) for fila in filas),
-                             _sha(datos))
+                             _sha(datos), elementos=elems)
     textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
     lec = L.leer_tabla([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos], umbral=umbral)
+    marcadas = set(lec.marcadas)
+    elems = tuple(L.Elemento(t, caja.x0, caja.y0, caja.x1, caja.y1, _pct(c),
+                             (r, k) in marcadas or (bool(t.strip()) and _pct(c) < umbral))
+                  for r, (fila_c, fila_t) in enumerate(zip(rejilla, textos))
+                  for k, (caja, (t, c)) in enumerate(zip(fila_c, fila_t)) if caja is not None)
     return BorradorTabla(lec, tuple(tuple(t for t, _c in fila) for fila in textos),
-                         _sha(datos))
+                         _sha(datos), elementos=elems)
 
 
 def comparar(leido: BoolExpr | TruthTable, enunciado: str | BoolExpr | TruthTable,
@@ -153,6 +172,53 @@ MAX_IMAGEN = V.MAX_BYTES
 def falta() -> list[str]:
     """Lo que hay que instalar para leer imágenes (vacío si está todo)."""
     return list(V.disponibilidad()["falta"])
+
+
+# -- preparar la imagen (§13.4 paso 2): recorte, perspectiva y enderezado -----------------------
+#
+# Cada operación toma una imagen y devuelve **otra** (PNG, en gris): la pestaña guarda las
+# anteriores para deshacer. La imagen preparada ya no lleva el diseño incrustado (opción E):
+# eso se busca en la imagen tal como se cargó.
+
+def _gris(datos: bytes):
+    V.exigir()
+    if not isinstance(datos, (bytes, bytearray)) or not datos:
+        raise ValueError("no hay imagen")
+    return V.cargar(bytes(datos))
+
+
+def _infra(op, *args):
+    try:
+        return op(*args)
+    except InfrastructureError as ex:
+        raise ValueError(str(ex).removeprefix("IMAGEN: ")) from ex
+
+
+def recortar(datos: bytes, caja: tuple[int, int, int, int]) -> bytes:
+    """La zona ``(x0, y0, x1, y1)`` (en píxeles de la imagen) como PNG."""
+    x0, y0, x1, y1 = (int(v) for v in caja)
+    return V.a_png(_infra(V.recortar, _gris(datos), V.Caja(x0, y0, x1, y1)))
+
+
+def corregir_perspectiva(datos: bytes, esquinas) -> bytes:
+    """El cuadrilátero de las cuatro ``esquinas`` ``(x, y)`` pasa a ser un rectángulo."""
+    pts = [(int(x), int(y)) for x, y in esquinas]
+    if len(pts) != 4:
+        raise ValueError("hacen falta cuatro esquinas")
+    return V.a_png(_infra(V.enderezar, _gris(datos), pts))
+
+
+def proponer_esquinas(datos: bytes) -> list[tuple[int, int]] | None:
+    """Esquinas de la hoja de una foto (papel claro sobre fondo oscuro), o ``None``. Es una
+    propuesta: la persona la ve sobre la imagen y la acepta o marca las suyas."""
+    return V.esquinas_papel(_gris(datos))
+
+
+def enderezar(datos: bytes) -> tuple[bytes, float]:
+    """(PNG con las líneas de texto horizontales, grados girados). Si no hay que girar,
+    devuelve la misma imagen en PNG y 0."""
+    img, grados = V.sin_inclinacion(_gris(datos))
+    return V.a_png(img), grados
 
 
 def leer_imagen(datos: bytes, tipo: str, *, cancelacion: V.Cancelacion | None = None,
@@ -223,5 +289,5 @@ def texto_karnaugh(t: TruthTable, salida: str | None = None) -> str:
 
 __all__ = ["ESTADO", "TIPOS", "BorradorExpresion", "BorradorTabla", "Cancelacion", "Cancelado",
            "ExpresionConfirmada", "VisionNoDisponible", "comparar", "confirmar_expresion",
-           "confirmar_tabla", "falta", "leer_expresion", "leer_imagen", "leer_tabla",
-           "texto_karnaugh"]
+           "confirmar_tabla", "corregir_perspectiva", "enderezar", "falta", "leer_expresion",
+           "leer_imagen", "leer_tabla", "proponer_esquinas", "recortar", "texto_karnaugh"]

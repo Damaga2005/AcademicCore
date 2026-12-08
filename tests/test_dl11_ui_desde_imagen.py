@@ -289,3 +289,134 @@ def test_la_pestana_esta_en_el_panel(qtbot, tmp_path):
     v._leido(M.DisenoIncrustado(d, "0" * 64, "svg"))
     v.confirmar_editor()
     assert p.editor.canvas.design.to_json() == d.to_json()
+
+
+# -- preparar la imagen y superposición (§13.4 pasos 2 y 3) -----------------------------------
+
+def _png_gris(gris) -> bytes:
+    import io
+
+    from PIL import Image
+    b = io.BytesIO()
+    Image.fromarray(gris).save(b, "PNG")
+    return b.getvalue()
+
+
+def test_recortar_aplicar_y_deshacer(vista, qtbot):
+    _vision_o_salta()
+    import numpy as np
+    g = np.full((100, 200), 255, np.uint8)
+    g[40:60, 50:150] = 0
+    vista.cargar_datos(_png_gris(g), "x.png")
+    assert vista.btn_recortar.isEnabled() and not vista.btn_aplicar.isEnabled()
+    assert not vista.btn_deshacer.isEnabled()
+    vista.seleccionar_recorte(40, 30, 160, 70)
+    assert vista.btn_aplicar.isEnabled()
+    assert vista.aplicar() and "Recortada" in vista.estado.text()
+    assert (vista.imagen.imagen.width(), vista.imagen.imagen.height()) == (120, 40)
+    assert vista.btn_deshacer.isEnabled() and vista.imagen.modo is None
+    vista.seleccionar_recorte(0, 0, 2, 2)                       # demasiado pequeño
+    assert not vista.aplicar() and "✘" in vista.estado.text()
+    assert vista.deshacer()
+    assert (vista.imagen.imagen.width(), vista.imagen.imagen.height()) == (200, 100)
+    assert not vista.deshacer() and not vista.btn_deshacer.isEnabled()
+    # cargar otra imagen vacía la pila de deshacer
+    vista.seleccionar_recorte(40, 30, 160, 70)
+    vista.aplicar()
+    vista.cargar_datos(_png_gris(g))
+    assert not vista.btn_deshacer.isEnabled()
+
+
+def test_arrastrar_con_el_raton_da_el_recorte_en_pixeles_de_la_imagen(vista, qtbot):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtGui import QImage
+    from PySide6.QtTest import QTest
+    lienzo = vista.imagen
+    lienzo.resize(400, 200)
+    lienzo.poner_imagen(QImage(200, 100, QImage.Format.Format_Grayscale8))
+    # imagen 200×100 en 400×200: escala 2 sin márgenes
+    assert lienzo.a_imagen(100, 50) == (50, 25) and lienzo.a_imagen(-30, 900) == (0, 100)
+    vista._datos = b"x"
+    vista.btn_recortar.setChecked(True)
+    QTest.mousePress(lienzo, Qt.MouseButton.LeftButton, pos=QPoint(20, 40))
+    QTest.mouseMove(lienzo, QPoint(300, 160))
+    QTest.mouseRelease(lienzo, Qt.MouseButton.LeftButton, pos=QPoint(300, 160))
+    assert lienzo.recorte == (10, 20, 150, 80)
+    vista.btn_esquinas.setChecked(True)                          # cambia de modo
+    assert not vista.btn_recortar.isChecked() and lienzo.recorte is None
+    for x, y in ((10, 10), (390, 10), (390, 190), (10, 190), (200, 100)):
+        QTest.mouseClick(lienzo, Qt.MouseButton.LeftButton, pos=QPoint(x, y))
+    assert lienzo.esquinas == [(100, 50)]                        # el quinto empieza de nuevo
+    lienzo.grab()                                                # pinta sin errores
+
+
+def test_esquinas_propuestas_y_perspectiva(vista, qtbot):
+    _vision_o_salta()
+    import numpy as np
+    fondo = np.full((300, 400), 70, np.uint8)
+    import cv2
+    hoja = np.array([[60, 40], [340, 70], [320, 260], [80, 240]], np.int32)
+    cv2.fillConvexPoly(fondo, hoja, 245)
+    vista.cargar_datos(_png_gris(fondo))
+    pts = vista.proponer_esquinas()
+    assert pts is not None and vista.btn_esquinas.isChecked() and vista.btn_aplicar.isEnabled()
+    for p in hoja:
+        assert min(np.hypot(p[0] - x, p[1] - y) for x, y in pts) <= 6
+    assert vista.aplicar() and "Perspectiva" in vista.estado.text()
+    vista.deshacer()
+    vista.poner_esquinas([(0, 0), (10, 0), (20, 0), (30, 0)])    # en línea: no vale
+    assert not vista.aplicar() and "✘" in vista.estado.text()
+    vista.cargar_datos(_png_gris(np.full((100, 100), 255, np.uint8)))
+    assert vista.proponer_esquinas() is None and "a mano" in vista.estado.text()
+
+
+def test_enderezar_desde_la_pestana(vista, qtbot):
+    _vision_o_salta()
+    import io
+
+    import numpy as np
+    from PIL import Image
+    from test_dl11_vision import _expresion
+    png = _expresion(list("F=A+B"), [], "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+    vista.cargar_datos(png)
+    assert vista.enderezar() == 0.0 and "horizontales" in vista.estado.text()
+    girada = np.array(Image.open(io.BytesIO(png)).rotate(7, expand=True, fillcolor=255))
+    vista.cargar_datos(_png_gris(girada))
+    g = vista.enderezar()
+    assert g is not None and abs(g + 7) <= 1.0 and "Enderezada" in vista.estado.text()
+    assert vista.btn_deshacer.isEnabled()
+
+
+def test_cajas_superpuestas_en_ambar_lo_dudoso(vista):
+    vista._datos = b"x"
+    b = _borrador_expr("F=A+H", conf=40)
+    b = LI.BorradorExpresion(b.lectura, b.imagen_sha256, elementos=b.lectura.elementos)
+    vista._leido(b)
+    assert vista.imagen.elementos == b.elementos and len(b.elementos) == 5
+    assert all(e.dudoso for e in b.elementos)                     # todo al 40 %
+    assert vista.imagen.elemento_en(-1000, -1000) is None
+    tabla = _borrador_tabla()
+    els = (L.Elemento("A", 0, 0, 10, 10, 95, False), L.Elemento("l", 0, 10, 10, 20, 50, True))
+    vista._leido(LI.BorradorTabla(tabla.lectura, tabla.celdas, "0" * 64, elementos=els))
+    assert vista.imagen.elementos == els
+    # dibujar con los colores del tema (sin errores; el color se comprueba en el lienzo)
+    from PySide6.QtGui import QColor, QImage
+    blanca = QImage(20, 20, QImage.Format.Format_Grayscale8)
+    blanca.fill(255)
+    vista.imagen.poner_imagen(blanca)
+    vista.imagen.elementos = els
+    vista.imagen.resize(400, 400)
+    img = vista.imagen.grab().toImage()
+
+    def colores(x, y):           # el píxel del borde y sus vecinos (el trazo cae en uno)
+        p = vista.imagen.a_pantalla(x, y)
+        out = set()
+        for dx in (-1, 0, 1):
+            c = img.pixelColor(max(0, round(p.x()) + dx), round(p.y()))
+            out.add((c.red(), c.green(), c.blue()))
+        return out
+
+    ambar, acento = QColor(current_tokens().warning_ink), QColor(current_tokens().accent)
+    assert (ambar.red(), ambar.green(), ambar.blue()) in colores(0, 15)       # caja dudosa
+    assert (acento.red(), acento.green(), acento.blue()) in colores(0, 5)     # caja segura
+    assert (ambar.red(), ambar.green(), ambar.blue()) not in colores(0, 5)

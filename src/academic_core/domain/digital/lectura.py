@@ -86,6 +86,19 @@ class Glifo:
 
 
 @dataclass(frozen=True)
+class Elemento:
+    """Lo que se superpone a la imagen (§13.4 paso 3): un glifo o una barra leídos, con su
+    caja, su confianza y si se marca como dudoso (ámbar)."""
+    texto: str                          # el carácter tal como se interpreta, o «barra»
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+    confianza: int
+    dudoso: bool
+
+
+@dataclass(frozen=True)
 class Componente:
     """Caja de un componente conexo de la imagen binarizada (tinta)."""
     x0: int
@@ -114,6 +127,7 @@ class LecturaExpresion:
     confianza: int                      # la mínima de los glifos, en % entero (0 si no hay)
     igualdades: tuple[BoolExpr, ...] = ()   # «F = X = Y»: X e Y (expr es la primera)
     avisos: tuple[str, ...] = ()            # tramos que no son iguales, variables de más…
+    elementos: tuple[Elemento, ...] = ()    # glifos y barras, para superponerlos
 
     @property
     def revisar(self) -> bool:
@@ -150,6 +164,9 @@ class LecturaTabla:
     dudosos: tuple[str, ...]            # «fila 3, columna H: "l" → 1»…
     confianza: int
     orden: tuple[int, ...] = field(default=())   # índice de fila de cada fila leída
+    #: (fila, columna) de lo dudoso en la rejilla de entrada (fila 0: cabecera); en una
+    #: tabla de texto, (fila, ficha) de la lista de fichas de entrada
+    marcadas: tuple[tuple[int, int], ...] = ()
 
     @property
     def revisar(self) -> bool:
@@ -193,7 +210,8 @@ def _barras(componentes: Sequence[Componente]) -> tuple[list[Componente], int | 
     return [c for c in componentes if es_trazo(c) and c.y1 <= techo], int(techo)
 
 
-_COMO_ASTERISCO = {"Y", "X", "K"}     # mayúsculas que el OCR da por un «*» (medido: «Y»)
+_MINUSCULA_BAJA = set("acemnorsuvwxz")   # minúsculas sin trazo hacia arriba ni abajo
+_COMO_ASTERISCO = {"Y", "X", "K", "7"}   # lo que el OCR da por un «*» (medido: «Y», «7»)
 
 
 def _columnas(componentes: Sequence[Componente]) -> list[tuple[int, int, int, int]]:
@@ -221,12 +239,28 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     ``componentes`` ``None``: no se midió la imagen (no hay barras ni posiciones que
     cotejar). Una lista **vacía**: se midió y no tiene tinta; entonces lo que diga el OCR
     es inventado y no se lee nada."""
+    marcados: set[int] = set()        # índices de glifos dudosos por su forma
+
+    def elementos(gs_, textos_=None, barras_=()) -> tuple[Elemento, ...]:
+        ts = textos_ if textos_ is not None else [g.texto.strip() for g in gs_]
+        out = [Elemento(t, g.x0, g.y0, g.x1, g.y1, g.confianza,
+                        g.confianza < umbral or i in marcados)
+               for i, (g, t) in enumerate(zip(gs_, ts))]
+        out += [Elemento("barra", b.x0, b.y0, b.x1, b.y1, 100, False) for b in barras_]
+        return tuple(out)
+
     def falla(motivo: str, texto: str = "", nbar: int = 0, cambios=(), dudosos=(),
-              conf: int = 0) -> LecturaExpresion:
+              conf: int = 0, donde=()) -> LecturaExpresion:
+        # en ámbar, además de lo de poca confianza, el glifo que hace fallar la lectura
+        marcados.update(donde)
+        ts = textos if len(textos) == len(gs) else None
         return LecturaExpresion(texto, None, None, motivo, nbar, tuple(cambios),
-                                tuple(dudosos), conf)
+                                tuple(dudosos), conf,
+                                elementos=elementos(gs, ts, [b for *_i, b in tramos]))
 
     gs = [g for g in glifos if g.texto.strip()]           # en el orden de lectura del OCR
+    textos: list[str] = []
+    tramos: list[tuple[int, int, Componente]] = []
     if componentes is not None and not componentes:
         return falla("la imagen no tiene tinta (lo que lea el OCR sería inventado)")
     componentes = componentes or ()
@@ -236,18 +270,17 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     dudosos = [f"«{g.texto}» ({g.confianza:.0f} %)" for g in gs if g.confianza < umbral]
     # normalizar grafías
     cambios: list[str] = []
-    textos: list[str] = []
-    for g in gs:
+    for i, g in enumerate(gs):
         t = g.texto.strip()
         if len(t) != 1:
             return falla(f"el OCR devolvió «{t}» como un solo carácter", conf=conf,
-                         dudosos=dudosos)
+                         dudosos=dudosos, donde=(i,))
         if t in _SIGNOS:
             cambios.append(f"«{t}» → «{_SIGNOS[t]}»")
             t = _SIGNOS[t]
         if not (t.isalnum() and t.isascii()) and t not in _PERMITIDOS:
             return falla(f"carácter no reconocido como notación booleana: «{t}»",
-                         conf=conf, dudosos=dudosos, cambios=cambios)
+                         conf=conf, dudosos=dudosos, cambios=cambios, donde=(i,))
         textos.append(t)
     # barras y posición de cada glifo
     barras, _techo = _barras(componentes)
@@ -264,6 +297,13 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
         avisos.append(f"el OCR leyó {len(gs)} caracteres y la imagen tiene "
                       f"{len(columnas)} símbolos: puede sobrar o faltar alguno")
     elif componentes:
+        # un símbolo de la imagen mucho más alto que cualquier carácter del OCR no es
+        # texto: el canto de la hoja, un marco… (medido en fotos sin recortar: tapa una
+        # barra de negación y la lectura sale sin ella)
+        alto_ocr = max(g.y1 - g.y0 for g in gs)
+        if any(y1 - y0 > 2 * alto_ocr for _x0, y0, _x1, y1 in columnas):
+            avisos.append("hay trazos mucho más grandes que el texto (¿el borde de la "
+                          "hoja, un marco?): recorta la imagen o marca sus esquinas")
         gs = [Glifo(g.texto, x0, y0, x1, y1, g.confianza, g.palabra)
               for g, (x0, y0, x1, y1) in zip(gs, columnas)]
         mayus = [g.y1 - g.y0 for g, t in zip(gs, textos) if t.isupper()]
@@ -272,23 +312,52 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
             medio = _mediana([Fraction(g.y0 + g.y1, 2) for g, t in zip(gs, textos)
                               if t.isupper()])
             for i, (g, t) in enumerate(zip(gs, textos)):
-                if not t.isupper() or 5 * (g.y1 - g.y0) >= 3 * alto:
+                if not (t.isupper() or t.isdigit()) or 4 * (g.y1 - g.y0) >= 3 * alto:
                     continue
-                # una «mayúscula» de menos del 60 % de alto no es una mayúscula
+                # una «mayúscula» o una cifra de menos del 75 % de alto de las mayúsculas
+                # no lo es (medido: un «*» de 64 % leído «7»)
                 if Fraction(g.y0 + g.y1, 2) < medio and t in _COMO_ASTERISCO:
                     cambios.append(f"«{t}» pequeña y alta → «*»")
                     dudosos.append(f"«{t}» leída como «*» (por su tamaño)")
                     textos[i] = "*"
                 else:
-                    dudosos.append(f"«{t}» demasiado pequeña para ser una mayúscula")
-    tramos: list[tuple[int, int, Componente]] = []
+                    dudosos.append(f"«{t}» demasiado pequeña para ser una mayúscula o "
+                                   "una cifra")
+                marcados.add(i)
+            # lo que no es signo tiene que apoyarse en la línea base (la de las mayúsculas)
+            # y una minúscula sin trazo hacia arriba no mide lo que una mayúscula (medido
+            # en una «foto»: «B*C» leído «Br e» con 91-98 %, y «Br» es un nombre válido)
+            base = _mediana([g.y1 for g, t in zip(gs, textos) if t.isupper()])
+            techo = _mediana([g.y0 for g, t in zip(gs, textos) if t.isupper()])
+            for i, (g, t) in enumerate(zip(gs, textos)):
+                if (t == "'" and 2 * (g.y1 - g.y0) < alto
+                        and 3 * (g.y0 + g.y1 - 2 * techo) > 2 * alto):
+                    # un «'» va arriba; a media altura es un punto «·» (medido: «A·B̄»
+                    # girado y enderezado leído «A'B̄» con 88 %, sin otra señal)
+                    medio_ = 3 * (g.y0 + g.y1 - 2 * techo) < 4 * alto
+                    if medio_:
+                        cambios.append("«'» a media altura → «*»")
+                        textos[i] = "*"
+                    dudosos.append("«'» no está arriba: " + ("¿un «·»?" if medio_ else
+                                                            "no es una negación"))
+                    marcados.add(i)
+                    continue
+                if i in marcados or not t.isalnum():
+                    continue
+                if 4 * (base - g.y1) > alto:
+                    dudosos.append(f"«{t}» no está sobre la línea del texto")
+                    marcados.add(i)
+                elif t in _MINUSCULA_BAJA and 20 * (g.y1 - g.y0) >= 17 * alto:
+                    dudosos.append(f"«{t}» tiene el alto de una mayúscula")
+                    marcados.add(i)
     for b in barras:
         cubiertos = []
         for i, g in enumerate(gs):
             f = _cubre(b, g)
             if _CUARTO < f < _TRES_CUARTOS:
                 return falla(f"una barra tapa solo una parte de «{textos[i]}»",
-                             nbar=len(barras), conf=conf, dudosos=dudosos, cambios=cambios)
+                             nbar=len(barras), conf=conf, dudosos=dudosos, cambios=cambios,
+                             donde=(i,))
             if f >= _TRES_CUARTOS:
                 cubiertos.append(i)
         if not cubiertos:
@@ -351,7 +420,8 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
         if sobran:
             avisos.append(f"usa {', '.join(sobran)}, que no están en {nombre}")
     return LecturaExpresion(texto, nombre, exprs[0], None, len(tramos), tuple(cambios),
-                            tuple(dudosos), conf, tuple(exprs), tuple(avisos))
+                            tuple(dudosos), conf, tuple(exprs), tuple(avisos),
+                            elementos(gs, textos, [b for *_i, b in tramos]))
 
 
 def elegir_lectura(lecturas: Sequence[LecturaExpresion]) -> LecturaExpresion:
@@ -427,49 +497,61 @@ def leer_tabla_texto(filas: Sequence[Sequence[Ficha]], *,
     veces el ``|`` como «1»: por eso se decide por la posición) y cada ficha va a la
     columna de la cabecera más cercana; si queda lejos de todas o dos caen en la misma,
     no se da tabla. Las filas que se quedan sin nada (``====|====``) se saltan."""
-    def falla(motivo: str) -> LecturaTabla:
-        return LecturaTabla(None, (), (), motivo, (), (), 0)
+    def falla(motivo: str, donde=()) -> LecturaTabla:
+        return LecturaTabla(None, (), (), motivo, (), (), 0, marcadas=tuple(donde))
 
-    fs = [list(f) for f in filas if f]
+    # cada ficha con su posición (fila, ficha) en la entrada, para marcar lo dudoso
+    fs = [[(f, (i, j)) for j, f in enumerate(fila)] for i, fila in enumerate(filas) if fila]
     if len(fs) < 3:
         return falla("hacen falta la cabecera y al menos dos filas")
     cab = fs[0]
-    seps = [f for f in cab if f.texto.strip() == "|"]
-    cols = [f for f in cab if f.texto.strip() != "|"]
+    seps = [f for f, _p in cab if f.texto.strip() == "|"]
+    cols = [(f, p) for f, p in cab if f.texto.strip() != "|"]
     if len(cols) < 2:
         return falla("la cabecera tiene que nombrar al menos dos columnas")
-    ancho = _mediana([f.x1 - f.x0 for f in cols])
-    centros = [Fraction(f.x0 + f.x1, 2) for f in cols]
+    ancho = _mediana([f.x1 - f.x0 for f, _p in cols])
+    centros = [Fraction(f.x0 + f.x1, 2) for f, _p in cols]
     hueco = min((b - a for a, b in itertools.pairwise(centros)), default=ancho)
 
     def es_separador(f: Ficha) -> bool:
         cx = Fraction(f.x0 + f.x1, 2)
         return any(s.x0 - ancho / 2 <= cx <= s.x1 + ancho / 2 for s in seps)
 
-    rejilla = [[Celda(f.texto, f.confianza, f.agujeros) for f in cols]]
+    rejilla = [[Celda(f.texto, f.confianza, f.agujeros) for f, _p in cols]]
+    origen: list[list[tuple[int, int] | None]] = [[p for _f, p in cols]]
     for n, fila in enumerate(fs[1:], start=2):
-        resto = [f for f in fila if not es_separador(f)]
+        resto = [(f, p) for f, p in fila if not es_separador(f)]
         if not resto:
             continue
         celdas: list[Celda | None] = [None] * len(cols)
-        for f in resto:
+        de: list[tuple[int, int] | None] = [None] * len(cols)
+        for f, p in resto:
             cx = Fraction(f.x0 + f.x1, 2)
             k = min(range(len(cols)), key=lambda i: abs(centros[i] - cx))
             if abs(centros[k] - cx) > hueco / 2:
-                return falla(f"línea {n}: «{f.texto}» no cae bajo ninguna columna")
+                return falla(f"línea {n}: «{f.texto}» no cae bajo ninguna columna", (p,))
             if celdas[k] is not None:
-                return falla(f"línea {n}: dos cosas bajo la columna «{cols[k].texto}»")
-            celdas[k] = Celda(f.texto, f.confianza, f.agujeros)
+                return falla(f"línea {n}: dos cosas bajo la columna «{cols[k][0].texto}»",
+                             (de[k], p))
+            celdas[k], de[k] = Celda(f.texto, f.confianza, f.agujeros), p
         rejilla.append([c if c is not None else Celda("") for c in celdas])
-    return leer_tabla(rejilla, umbral=umbral)
+        origen.append(de)
+    lec = leer_tabla(rejilla, umbral=umbral)
+    # lo dudoso, en posiciones de la entrada (una celda vacía no tiene ficha: se omite)
+    m = tuple(origen[r][k] for r, k in lec.marcadas if origen[r][k] is not None)
+    return replace(lec, marcadas=m)
 
 
 def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
                umbral: int = UMBRAL_CONFIANZA) -> LecturaTabla:
     """Tabla de verdad desde la rejilla leída (primera fila: cabecera)."""
-    def falla(motivo: str, ent=(), sal=(), cambios=(), dudosos=(), conf=0) -> LecturaTabla:
+    marcadas: list[tuple[int, int]] = []
+
+    def falla(motivo: str, ent=(), sal=(), cambios=(), dudosos=(), conf=0,
+              donde: tuple[int, int] | None = None) -> LecturaTabla:
+        m = [*marcadas, donde] if donde is not None and donde not in marcadas else marcadas
         return LecturaTabla(None, tuple(ent), tuple(sal), motivo, tuple(cambios),
-                            tuple(dudosos), conf)
+                            tuple(dudosos), conf, marcadas=tuple(dict.fromkeys(m)))
 
     filas = [list(f) for f in celdas]
     if len(filas) < 3:
@@ -482,10 +564,11 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
     cab = [c.texto.strip() for c in filas[0]]
     dudosos = [f"cabecera «{c.texto}» ({c.confianza:.0f} %)" for c in filas[0]
                if c.confianza < umbral]
-    for nombre in cab:
+    marcadas += [(0, k) for k, c in enumerate(filas[0]) if c.confianza < umbral]
+    for k, nombre in enumerate(cab):
         if not nombre or not (nombre[0].isalpha() and nombre.replace("_", "").isalnum()):
             return falla(f"la cabecera «{nombre}» no es un nombre de señal", dudosos=dudosos,
-                         conf=conf)
+                         conf=conf, donde=(0, k))
     if len(set(cab)) != len(cab):
         return falla("la cabecera repite un nombre", dudosos=dudosos, conf=conf)
     cuerpo = filas[1:]
@@ -497,19 +580,23 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
             v, cambio = _valor(c.texto)
             if v is None and not c.texto.strip() and c.confianza == 0:
                 return falla(f"fila {r}, columna {cab[k]}: hay algo escrito que no se ha "
-                             f"podido leer", cambios=cambios, dudosos=dudosos, conf=conf)
+                             f"podido leer", cambios=cambios, dudosos=dudosos, conf=conf,
+                             donde=(r, k))
             forma = _FORMA.get(v) if v is not None else None
             if forma is not None and c.agujeros is not None and c.agujeros != forma:
                 dudosos.append(f"fila {r}, {cab[k]}: el OCR lee {v} y la forma no es la "
                                f"de un {v} ({c.agujeros[0] if c.agujeros else 0} huecos)")
+                marcadas.append((r, k))
             if cambio:
                 cambios.append(f"fila {r}, {cab[k]}: {cambio}")
                 dudosos.append(f"fila {r}, {cab[k]}: {cambio}")
+                marcadas.append((r, k))
             elif c.texto.strip() and c.confianza < umbral:
                 dudosos.append(f"fila {r}, {cab[k]}: «{c.texto.strip()}» ({c.confianza:.0f} %)")
+                marcadas.append((r, k))
             if v is None and c.texto.strip():
                 return falla(f"fila {r}, columna {cab[k]}: «{c.texto.strip()}» no es 0, 1 ni X",
-                             cambios=cambios, dudosos=dudosos, conf=conf)
+                             cambios=cambios, dudosos=dudosos, conf=conf, donde=(r, k))
             vf.append(v)
         valores.append(vf)
     n = len(valores)
@@ -535,7 +622,7 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
             v = vf[j]
             if v is None:
                 return falla(f"fila {r}, columna {cab[j]}: celda vacía", cab[:k], cab[k:],
-                             cambios, dudosos, conf)
+                             cambios, dudosos, conf, donde=(r, j))
             if v == "1":
                 o |= 1 << i
             elif v == "X":
@@ -547,8 +634,9 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
     except ValueError as ex:
         return falla(str(ex).split(": ", 1)[-1], cab[:k], cab[k:], cambios, dudosos, conf)
     return LecturaTabla(t, tuple(cab[:k]), tuple(cab[k:]), None, tuple(cambios),
-                        tuple(dudosos), conf, tuple(indices))
+                        tuple(dudosos), conf, tuple(indices), tuple(dict.fromkeys(marcadas)))
 
 
-__all__ = ["UMBRAL_CONFIANZA", "Celda", "Componente", "Ficha", "Glifo", "LecturaExpresion",
-           "LecturaTabla", "barras", "elegir_lectura", "leer_expresion", "leer_tabla", "leer_tabla_texto"]
+__all__ = ["UMBRAL_CONFIANZA", "Celda", "Componente", "Elemento", "Ficha", "Glifo",
+           "LecturaExpresion", "LecturaTabla", "barras", "elegir_lectura", "leer_expresion",
+           "leer_tabla", "leer_tabla_texto"]

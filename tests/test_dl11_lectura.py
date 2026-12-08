@@ -351,3 +351,147 @@ def test_barra_que_toca_un_cuarto_de_letra_no_la_cubre():
     c = [L.Componente(x.x0, x.y0, x.x1, x.y1) for x in g]
     lec = L.leer_expresion(g, c + [L.Componente(0, TECHO - 6, 24, TECHO - 4)])
     assert lec.expr == parse_expr("A'*B") and lec.barras == 1, lec
+
+
+# -- superposición (§13.4 paso 3): qué se marca en ámbar ----------------------------------------
+#
+# Oráculo: la geometría la escribe la prueba (``_linea``/``_geometria``), así que se sabe qué
+# caja tiene cada carácter y qué glifo se ha hecho dudoso; la lectura solo tiene que devolver
+# esas cajas y marcar exactamente esos.
+
+def test_elementos_de_una_expresion_con_barra():
+    chars, barras = list("A*B"), [(0, 0, 1)]
+    g, c = _geometria(chars, barras)
+    g[2] = L.Glifo("B", g[2].x0, g[2].y0, g[2].x1, g[2].y1, 40)      # poca confianza
+    lec = L.leer_expresion(g, c)
+    assert lec.expr == parse_expr("A'*B")
+    letras = [e for e in lec.elementos if e.texto != "barra"]
+    assert [e.texto for e in letras] == chars
+    assert [(e.x0, e.x1) for e in letras] == [(x.x0, x.x1) for x in g]
+    assert [e.dudoso for e in letras] == [False, False, True]
+    assert [e.confianza for e in letras] == [g_.confianza for g_ in g]
+    (b,) = [e for e in lec.elementos if e.texto == "barra"]
+    assert b.x0 <= g[0].x0 and g[0].x1 <= b.x1 and b.y1 <= g[0].y0 and not b.dudoso
+
+
+def test_elementos_marcan_lo_que_hace_fallar_y_lo_corregido_por_forma():
+    lec = L.leer_expresion(*_linea("A#B"))
+    assert lec.expr is None
+    assert [e.dudoso for e in lec.elementos] == [False, True, False]
+    g, c = _linea("A*B", barras=[(7, 21)])                         # tapa media «A»
+    lec = L.leer_expresion(g, c)
+    assert lec.expr is None and [e.dudoso for e in lec.elementos] == [True, False, False]
+    g, c = _linea("A*B")
+    g[1] = L.Glifo("Y", g[1].x0, g[1].y0, g[1].x1, g[1].y1, 90)       # «*» leído «Y»
+    lec = L.leer_expresion(g, c)
+    assert lec.expr == parse_expr("A*B")
+    assert [(e.texto, e.dudoso) for e in lec.elementos] == [("A", False), ("*", True),
+                                                             ("B", False)]
+    assert L.leer_expresion([], ()).elementos == ()
+
+
+def test_tabla_marcadas_en_la_rejilla():
+    filas = [[L.Celda("A", 50), L.Celda("F")],                       # cabecera dudosa
+             [L.Celda("O"), L.Celda("1")],                           # O → 0 (cambio)
+             [L.Celda("1"), L.Celda("0", 95, (0,))]]                 # «0» sin hueco
+    lec = L.leer_tabla(filas)
+    assert lec.tabla is not None and set(lec.marcadas) == {(0, 0), (1, 0), (2, 1)}
+    filas[2][1] = L.Celda("7")
+    lec = L.leer_tabla(filas)
+    assert lec.tabla is None and (2, 1) in lec.marcadas
+    lec = L.leer_tabla(_celdas([["A", "1F"], ["0", "1"], ["1", "0"]]))
+    assert lec.marcadas == ((0, 1),)
+    lec = L.leer_tabla(_celdas([["A", "F"], ["0", "1"], ["1", ""]]))
+    assert lec.marcadas == ((2, 1),)
+    assert L.leer_tabla(_celdas([["A", "F"], ["0", "1"], ["1", "0"]])).marcadas == ()
+
+
+def test_tabla_de_texto_marcadas_en_las_fichas_de_entrada():
+    def f(t, x, conf=95):
+        return L.Ficha(t, x, x + 14, conf, None)
+    filas = [[f("A", 0), f("|", 80), f("F", 120)],
+             [f("|", 80)],
+             [f("0", 0), f("|", 80), f("1", 120, conf=30)],        # ficha (2, 2) dudosa
+             [f("l", 0), f("|", 80), f("0", 120)]]                 # ficha (3, 0): l → 1
+    lec = L.leer_tabla_texto(filas)
+    assert lec.tabla is not None and set(lec.marcadas) == {(2, 2), (3, 0)}
+    malas = [filas[0], [f("0", 0), f("1", 200)], filas[3]]
+    assert L.leer_tabla_texto(malas).marcadas == ((1, 1),)
+    malas = [filas[0], [f("0", 0), f("0", 10), f("1", 120)], filas[3]]
+    assert set(L.leer_tabla_texto(malas).marcadas) == {(1, 0), (1, 1)}
+
+
+def test_cifra_pequena_y_alta_es_un_asterisco_dudoso():
+    # medido en una «foto»: el «*» de DejaVu Sans Mono (64 % del alto de las mayúsculas)
+    # leído «7»; «B7» sería un nombre de variable y la lectura saldría errónea sin marcar
+    g, c = _linea("A*B")
+    alto = g[0].y1 - g[0].y0
+    g[1] = L.Glifo("7", g[1].x0, TECHO, g[1].x1, TECHO + alto * 64 // 100, 87)
+    c[1] = L.Componente(g[1].x0, g[1].y0, g[1].x1, g[1].y1)
+    lec = L.leer_expresion(g, c)
+    assert lec.expr == parse_expr("A*B") and lec.revisar and lec.elementos[1].dudoso
+    # frontera: las mayúsculas miden 30; 22 < 3/4 · 30 se toca, 23 ya no
+    assert alto == 30
+    for h, tocado in ((22, True), (23, False)):
+        g[1] = L.Glifo("7", g[1].x0, TECHO, g[1].x1, TECHO + h, 87)
+        c[1] = L.Componente(g[1].x0, g[1].y0, g[1].x1, g[1].y1)
+        lec = L.leer_expresion(g, c)
+        assert lec.revisar is tocado and (lec.expr == parse_expr("A*B" if tocado else "A7B"))
+
+
+def test_trazo_mucho_mas_alto_que_el_texto_avisa():
+    # medido en una «foto» sin recortar: el canto de la hoja se funde con la letra y la
+    # barra de negación no se ve; la lectura («B» en vez de «B'») no puede salir sin aviso
+    g, c = _linea("B")
+    alto = g[0].y1 - g[0].y0
+    c.append(L.Componente(g[0].x0 - 3, TECHO - 2 * alto, g[0].x1 + 3, TECHO + 3 * alto))
+    lec = L.leer_expresion(g, c)
+    assert lec.revisar and "más grandes que el texto" in lec.avisos[0]
+    c[-1] = L.Componente(g[0].x0 - 3, TECHO - 10, g[0].x1 + 3, TECHO + 2 * alto - 10)
+    assert not L.leer_expresion(g, c).avisos                   # justo 2 veces: no
+
+
+def test_fuera_de_la_linea_base_o_minuscula_del_alto_de_una_mayuscula():
+    # medido en una «foto»: «B*C» leído «Br e» (91-98 %); «Br» es un nombre de variable
+    g, c = _linea("ABC")
+    g[1] = L.Glifo("r", g[1].x0, TECHO, g[1].x1, TECHO + 20, 91)    # alta, no llega abajo
+    g[2] = L.Glifo("e", g[2].x0, TECHO, g[2].x1, TECHO + 30, 94)    # alta como «C»
+    c[1] = L.Componente(g[1].x0, g[1].y0, g[1].x1, g[1].y1)
+    lec = L.leer_expresion(g, c)
+    assert lec.revisar and [e.dudoso for e in lec.elementos] == [False, True, True]
+    assert any("línea" in d for d in lec.dudosos) and any("alto" in d for d in lec.dudosos)
+    # fronteras: un cuarto del alto (30) por encima de la base, y 17/20 del alto
+    for fondo, dudoso in ((TECHO + 22, True), (TECHO + 23, False)):
+        g2, c2 = _linea("AxB")
+        g2[1] = L.Glifo("x", g2[1].x0, fondo - 14, g2[1].x1, fondo, 95)
+        c2[1] = L.Componente(g2[1].x0, g2[1].y0, g2[1].x1, g2[1].y1)
+        assert L.leer_expresion(g2, c2).elementos[1].dudoso is dudoso, fondo
+    for h, dudoso in ((26, True), (25, False)):
+        g2, c2 = _linea("AxB")
+        g2[1] = L.Glifo("x", g2[1].x0, TECHO + 30 - h, g2[1].x1, TECHO + 30, 95)
+        c2[1] = L.Componente(g2[1].x0, g2[1].y0, g2[1].x1, g2[1].y1)
+        assert L.leer_expresion(g2, c2).elementos[1].dudoso is dudoso, h
+    # una minúscula normal sobre la línea base no se marca
+    g2, c2 = _linea("AxB")
+    g2[1] = L.Glifo("x", g2[1].x0, TECHO + 14, g2[1].x1, TECHO + 30, 95)
+    c2[1] = L.Componente(g2[1].x0, g2[1].y0, g2[1].x1, g2[1].y1)
+    lec = L.leer_expresion(g2, c2)
+    assert not lec.revisar and lec.expr == parse_expr("AxB")
+
+
+def test_apostrofo_a_media_altura_es_un_punto_dudoso():
+    # medido: «A·B̄» girado 6° y enderezado, el «·» leído «'» (88 %) → «A'B̄», sin otra señal
+    g, c = _linea("A'B")
+    for y0, y1, esperado, dudoso in ((TECHO + 12, TECHO + 19, "A*B", True),   # media altura
+                                     (TECHO - 2, TECHO + 6, "A'B", False),    # arriba: prima
+                                     (TECHO + 24, TECHO + 30, "A'B", True)):  # abajo: ¿?
+        g[1] = L.Glifo("'", g[1].x0, y0, g[1].x1, y1, 88)
+        c[1] = L.Componente(g[1].x0, y0, g[1].x1, y1)
+        lec = L.leer_expresion(g, c)
+        assert lec.expr == parse_expr(esperado) and lec.elementos[1].dudoso is dudoso, (y0, lec)
+        assert lec.revisar is dudoso
+    # frontera del tercio superior (letras de 30: centro a 10 del techo no se toca, a 11 sí)
+    for centro, dudoso in ((10, False), (11, True)):
+        g[1] = L.Glifo("'", g[1].x0, TECHO + centro - 2, g[1].x1, TECHO + centro + 2, 88)
+        c[1] = L.Componente(g[1].x0, g[1].y0, g[1].x1, g[1].y1)
+        assert L.leer_expresion(g, c).elementos[1].dudoso is dudoso, centro

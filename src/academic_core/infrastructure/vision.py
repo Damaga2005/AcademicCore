@@ -35,6 +35,7 @@ Todas las llamadas a Tesseract tienen tiempo máximo y se pueden **cancelar**
 from __future__ import annotations
 
 import html
+import itertools
 import os
 import re
 import shutil
@@ -243,14 +244,251 @@ def borrar(gris, cajas: list[Caja], margen: int = 1):
     return out
 
 
+# -- preparar la imagen (§13.4 paso 2: recorte y enderezado) ---------------------------------
+
+MAX_INCLINACION = 15.0         # grados que se buscan al corregir la inclinación
+PASO_INCLINACION = 0.25
+
+
+def a_png(gris) -> bytes:
+    cv2, _np = _cv()
+    ok, buf = cv2.imencode(".png", gris)
+    if not ok:
+        raise InfrastructureError("IMAGEN: no se pudo codificar")
+    return buf.tobytes()
+
+
+def recortar(gris, caja: Caja):
+    """La zona ``caja`` (recortada a la imagen); falla si queda vacía."""
+    h, w = gris.shape[:2]
+    x0, y0 = max(0, min(caja.x0, caja.x1)), max(0, min(caja.y0, caja.y1))
+    x1, y1 = min(w, max(caja.x0, caja.x1)), min(h, max(caja.y0, caja.y1))
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        raise InfrastructureError("IMAGEN: el recorte está vacío o fuera de la imagen")
+    return gris[y0:y1, x0:x1].copy()
+
+
+def _ordenar(esquinas):
+    """Arriba-izquierda, arriba-derecha, abajo-derecha, abajo-izquierda."""
+    _cv2, np = _cv()
+    p = np.asarray(esquinas, dtype=np.float32).reshape(4, 2)
+    s, d = p.sum(axis=1), np.diff(p, axis=1).ravel()
+    o = np.array([p[np.argmin(s)], p[np.argmin(d)], p[np.argmax(s)], p[np.argmax(d)]],
+                 dtype=np.float32)
+    if len({tuple(x) for x in o.tolist()}) != 4:
+        raise InfrastructureError("IMAGEN: las cuatro esquinas no forman un cuadrilátero")
+    return o
+
+
+def enderezar(gris, esquinas):
+    """Corrige la perspectiva: el cuadrilátero de ``esquinas`` (cuatro puntos, en
+    cualquier orden) pasa a ser un rectángulo del tamaño de sus lados más largos."""
+    cv2, np = _cv()
+    o = _ordenar(esquinas)
+    if not cv2.isContourConvex(o.reshape(-1, 1, 2)) or cv2.contourArea(o) < 64:
+        raise InfrastructureError("IMAGEN: las esquinas no forman un cuadrilátero convexo")
+    ancho = round(max(np.linalg.norm(o[1] - o[0]), np.linalg.norm(o[2] - o[3])))
+    alto = round(max(np.linalg.norm(o[3] - o[0]), np.linalg.norm(o[2] - o[1])))
+    if ancho > MAX_LADO or alto > MAX_LADO:
+        raise InfrastructureError("IMAGEN: el resultado sería demasiado grande")
+    dst = np.array([[0, 0], [ancho - 1, 0], [ancho - 1, alto - 1], [0, alto - 1]],
+                   dtype=np.float32)
+    m = cv2.getPerspectiveTransform(o, dst)
+    plano = cv2.warpPerspective(gris, m, (ancho, alto), flags=cv2.INTER_CUBIC,
+                                borderMode=cv2.BORDER_REPLICATE)
+    return limpiar_borde(igualar_fondo(plano))
+
+
+def igualar_fondo(gris):
+    """Foto → papel blanco uniforme: se divide por el fondo estimado (cierre morfológico
+    grande, que borra la tinta) para quitar la luz desigual, y una mediana 3×3 quita el
+    grano. La tinta queda oscura; el contraste entre trazos no cambia de orden."""
+    cv2, np = _cv()
+    h, w = gris.shape[:2]
+    k = max(15, (min(h, w) // 10) | 1)
+    fondo = cv2.morphologyEx(gris, cv2.MORPH_CLOSE,
+                             cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    fondo = cv2.GaussianBlur(fondo, (0, 0), k / 4)
+    plano = np.clip(gris.astype(np.float32) / np.maximum(fondo, 1) * 255, 0, 255)
+    return cv2.medianBlur(plano.astype(np.uint8), 3)
+
+
+BANDA_BORDE = 0.04             # fracción de cada lado que se considera «borde»
+
+
+def limpiar_borde(gris):
+    """Copia con la franja del borde (``BANDA_BORDE`` de cada lado) pasada a papel, salvo
+    la tinta que **entra hacia dentro** (el marco de una tabla, una letra cortada por el
+    recorte). Quita el canto de la hoja y el fondo que queda al marcar las esquinas un
+    poco por fuera, con su halo. Se pinta del color del papel, no de blanco: un blanco
+    junto a papel gris haría que el papel de al lado pareciera tinta."""
+    cv2, np = _cv()
+    h, w = gris.shape[:2]
+    bh, bw = max(1, round(h * BANDA_BORDE)), max(1, round(w * BANDA_BORDE))
+    n, lab, st, _c = cv2.connectedComponentsWithStats(tinta(gris), connectivity=8)
+    banda = np.ones((h, w), bool)
+    banda[bh:h - bh, bw:w - bw] = False
+    dentro = np.zeros((h, w), np.uint8)
+    for i in range(1, n):
+        x, y, cw, ch, _a = st[i]
+        if bw <= x and x + cw <= w - bw and bh <= y and y + ch <= h - bh:
+            continue                                    # no llega a la franja
+        comp = lab == i
+        if (comp & ~banda).any():
+            dentro[comp] = 1                            # entra hacia dentro: se queda
+    dentro = cv2.dilate(dentro, np.ones((3, 3), np.uint8)) > 0
+    out = gris.copy()
+    out[banda & ~dentro] = _papel(gris)
+    return out
+
+
+def esquinas_papel(gris, fraccion_min: float = 0.2):
+    """Esquinas de una hoja clara sobre un fondo más oscuro (foto de un papel), o
+    ``None`` si no hay un cuadrilátero claro que ocupe al menos ``fraccion_min`` de la
+    imagen. No sustituye a marcar las esquinas a mano: es una propuesta."""
+    cv2, np = _cv()
+    h, w = gris.shape[:2]
+    suave = cv2.GaussianBlur(gris, (5, 5), 0)
+    _t, claro = cv2.threshold(suave, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    claro = cv2.morphologyEx(claro, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    cs, _j = cv2.findContours(claro, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    for c in sorted(cs, key=cv2.contourArea, reverse=True)[:3]:
+        area = cv2.contourArea(c)
+        if area < fraccion_min * h * w or area > 0.98 * h * w:
+            continue
+        ap = cv2.approxPolyDP(c, 0.02 * cv2.arcLength(c, True), True)
+        if len(ap) == 4 and cv2.isContourConvex(ap):
+            return [tuple(int(v) for v in p[0]) for p in ap]
+    return None
+
+
+def _papel(gris) -> int:
+    """Gris típico del fondo (mediana de lo que no es tinta)."""
+    _cv2, np = _cv()
+    tin = tinta(gris)
+    return int(np.median(gris[tin == 0])) if (tin == 0).any() else 255
+
+
+def rotar(gris, grados: float):
+    """Gira ``grados`` (positivo: antihorario) ampliando el lienzo. Lo nuevo se rellena
+    del color del papel: un blanco junto a papel gris haría que el papel pareciera tinta."""
+    cv2, _np = _cv()
+    h, w = gris.shape[:2]
+    m = cv2.getRotationMatrix2D((w / 2, h / 2), grados, 1.0)
+    c, s = abs(m[0, 0]), abs(m[0, 1])
+    nw, nh = int(h * s + w * c + 0.5), int(h * c + w * s + 0.5)
+    m[0, 2] += nw / 2 - w / 2
+    m[1, 2] += nh / 2 - h / 2
+    return cv2.warpAffine(gris, m, (nw, nh), flags=cv2.INTER_CUBIC,
+                          borderMode=cv2.BORDER_CONSTANT, borderValue=_papel(gris))
+
+
+def inclinacion(gris) -> float:
+    """Ángulo (grados) que hay que girar (con ``rotar``) para que las líneas de texto
+    queden horizontales.
+
+    Se usan los **pies** de los símbolos altos (borde inferior de los componentes de al
+    menos 0,6 veces la altura mediana de la mitad alta): están en la línea base. Para
+    cada ángulo en ±``MAX_INCLINACION`` (pasos de ``PASO_INCLINACION``) se giran esos
+    puntos y se mide cuánto se concentran en franjas horizontales (suma de cuadrados
+    del histograma); gana el más concentrado y, a igualdad, el de menor giro. Signos,
+    rayas y puntos no cuentan (no están en la línea base). 0 si hay menos de dos pies."""
+    _cv2, np = _cv()
+    cs = componentes(tinta(gris))
+    if len(cs) < 2:
+        return 0.0
+    altos = sorted(c.alto for c in cs)
+    ref = altos[len(altos) // 2:][len(altos[len(altos) // 2:]) // 2]
+    pies = [c for c in cs if c.alto >= 0.6 * ref and c.ancho < 3 * c.alto]
+    if len(pies) < 2:
+        return 0.0
+    x = np.array([(c.x0 + c.x1) / 2 for c in pies])
+    y = np.array([c.y1 for c in pies], dtype=float)
+    banda = max(2.0, ref / 8)
+    mejor, ang = None, 0.0
+    for k in range(-round(MAX_INCLINACION / PASO_INCLINACION),
+                   round(MAX_INCLINACION / PASO_INCLINACION) + 1):
+        a = k * PASO_INCLINACION
+        t = np.radians(a)
+        yr = -np.sin(t) * x + np.cos(t) * y        # la misma convención que ``rotar``
+        _v, cuenta = np.unique(np.floor(yr / banda), return_counts=True)
+        v = int((cuenta * cuenta).sum())
+        if mejor is None or v > mejor or (v == mejor and abs(a) < abs(ang)):
+            mejor, ang = v, a
+    return _afinar(x, y, ang, ref)
+
+
+def _afinar(x, y, ang: float, ref: float) -> float:
+    """Afina el ángulo de la búsqueda: con ese giro se agrupan los pies por líneas
+    (huecos de más de media letra) y se ajusta **una** pendiente común a todas por
+    mínimos cuadrados (cada línea con su propia altura), descartando después los pies a
+    más de un cuarto y luego de un octavo de letra de su recta (colas, «|», signos).
+    Si no hay al menos una línea con dos pies, o el ajuste se va a más de 2° de la
+    búsqueda, se queda la búsqueda."""
+    _cv2, np = _cv()
+    t = np.radians(ang)
+    yr = -np.sin(t) * x + np.cos(t) * y
+    orden = np.argsort(yr)
+    grupos, actual = [], [orden[0]]
+    for i, j in itertools.pairwise(orden):
+        if yr[j] - yr[i] > ref / 2:
+            grupos.append(actual)
+            actual = []
+        actual.append(j)
+    grupos.append(actual)
+    usar = [np.array(g) for g in grupos if len(g) >= 2]
+    if not usar:
+        return ang
+    pendiente = np.tan(t)
+    for limite in (None, ref / 4, ref / 8):
+        sxy = sxx = 0.0
+        quedan = []
+        for g in usar:
+            dx = x[g] - x[g].mean()
+            dy = y[g] - y[g].mean()
+            res = dy - pendiente * dx
+            g2 = g if limite is None else g[np.abs(res - np.median(res)) <= limite]
+            if len(g2) < 2:
+                continue
+            quedan.append(g2)
+            dx = x[g2] - x[g2].mean()
+            sxy += float((dx * (y[g2] - y[g2].mean())).sum())
+            sxx += float((dx * dx).sum())
+        if sxx <= 0:
+            return ang
+        pendiente = sxy / sxx
+        usar = quedan
+    fino = float(np.degrees(np.arctan(pendiente)))
+    return fino if abs(fino - ang) <= 2.0 else ang
+
+
+MIN_GIRO = 1.0                 # por debajo, no se gira (es del orden del error medido)
+
+
+def sin_inclinacion(gris):
+    """(imagen girada, grados girados). Con menos de ``MIN_GIRO`` grados no se gira:
+    girar interpola (emborrona) y ese ángulo es del orden del error de la estimación
+    (±0,5° medido en imágenes sintéticas); el OCR tolera esa inclinación."""
+    a = inclinacion(gris)
+    return (rotar(gris, a), a) if abs(a) >= MIN_GIRO else (gris, 0.0)
+
+
 # -- tablas ----------------------------------------------------------------------------------
 
 def celdas(gris) -> list[list[Caja | None]]:
     """Celdas de una tabla ordenadas en filas y columnas (``None`` donde falta una)."""
     cv2, np = _cv()
     h, w = gris.shape[:2]
-    grad = cv2.morphologyEx(gris, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
-    borde = cv2.dilate((grad > 12).astype(np.uint8), np.ones((5, 5), np.uint8))
+    k = np.ones((3, 3), np.uint8)
+    grad = cv2.morphologyEx(gris, cv2.MORPH_GRADIENT, k)
+    umbral = 12.0
+    if np.median(grad) > 0:
+        # papel con grano (foto, JPEG): se suaviza antes del gradiente y el umbral sube con
+        # el gradiente típico del papel. En una imagen limpia (mediana 0) no se toca nada.
+        # (Una mediana 3×3 no vale: borra los marcos de 1 px.)
+        grad = cv2.morphologyEx(cv2.GaussianBlur(gris, (3, 3), 0), cv2.MORPH_GRADIENT, k)
+        umbral = max(umbral, 3.0 * float(np.median(grad)))
+    borde = cv2.dilate((grad > umbral).astype(np.uint8), np.ones((5, 5), np.uint8))
     _n, _lab, st, _c = cv2.connectedComponentsWithStats((1 - borde).astype(np.uint8),
                                                        connectivity=4)
     zonas = [Caja(int(x), int(y), int(x + cw), int(y + ch))
@@ -551,6 +789,7 @@ def filas_de_texto(gris, *, lista_blanca_cuerpo: str | None = None,
 
 
 __all__ = [
+    "MAX_INCLINACION",
     "Caja",
     "Cancelacion",
     "Cancelado",
@@ -558,6 +797,7 @@ __all__ = [
     "GlifoOCR",
     "PalabraOCR",
     "VisionNoDisponible",
+    "a_png",
     "agujeros",
     "alto_de_texto",
     "borrar",
@@ -565,11 +805,17 @@ __all__ = [
     "celdas",
     "componentes",
     "disponibilidad",
+    "enderezar",
     "escalar_para_ocr",
+    "esquinas_papel",
     "exigir",
     "filas_de_texto",
     "glifos",
+    "inclinacion",
     "palabras",
+    "recortar",
+    "rotar",
+    "sin_inclinacion",
     "tesseract",
     "texto_de_celdas",
     "tinta",

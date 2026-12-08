@@ -19,8 +19,8 @@ from __future__ import annotations
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThreadPool, Signal
-from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage, QPixmap
+from PySide6.QtCore import QPointF, QRectF, Qt, QThreadPool, Signal
+from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QImage, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -65,6 +65,145 @@ def _filas_de(lec) -> list[list[str]]:
     return filas
 
 
+class Lienzo(QWidget):
+    """La imagen, ajustada al hueco, con lo que se le superpone (§13.4 pasos 2 y 3):
+
+    - modo ``"recorte"``: se arrastra un rectángulo;
+    - modo ``"esquinas"``: se marcan cuatro puntos (las esquinas de la hoja);
+    - ``elementos``: las cajas de lo leído; lo dudoso, en el color de aviso del tema.
+
+    Todo se guarda en **píxeles de la imagen** (no de la pantalla)."""
+
+    cambio = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.imagen = QImage()
+        self.modo: str | None = None
+        self.recorte: tuple[int, int, int, int] | None = None
+        self.esquinas: list[tuple[int, int]] = []
+        self.elementos: tuple = ()
+        self.texto = "Sin imagen. Ábrela, pégala o arrástrala aquí."
+        self._ini: tuple[int, int] | None = None
+        self.setMinimumSize(320, 180)
+        self.setMouseTracking(False)
+
+    def poner_imagen(self, img: QImage, texto: str = "") -> None:
+        self.imagen = img
+        self.texto = texto or self.texto
+        self.recorte, self.esquinas, self.elementos = None, [], ()
+        self.update()
+
+    def poner_modo(self, modo: str | None) -> None:
+        self.modo = modo
+        self.recorte = None if modo != "recorte" else self.recorte
+        self.esquinas = [] if modo != "esquinas" else self.esquinas
+        self.setCursor(Qt.CursorShape.CrossCursor if modo else Qt.CursorShape.ArrowCursor)
+        self.update()
+        self.cambio.emit()
+
+    # -- coordenadas ----------------------------------------------------------------------------
+    def _escala(self) -> tuple[float, float, float]:
+        iw, ih = self.imagen.width(), self.imagen.height()
+        if iw <= 0 or ih <= 0:
+            return 1.0, 0.0, 0.0
+        e = min(self.width() / iw, self.height() / ih)
+        return e, (self.width() - iw * e) / 2, (self.height() - ih * e) / 2
+
+    def a_imagen(self, x: float, y: float) -> tuple[int, int]:
+        e, ox, oy = self._escala()
+        return (max(0, min(self.imagen.width(), round((x - ox) / e))),
+                max(0, min(self.imagen.height(), round((y - oy) / e))))
+
+    def a_pantalla(self, x: float, y: float) -> QPointF:
+        e, ox, oy = self._escala()
+        return QPointF(ox + x * e, oy + y * e)
+
+    # -- ratón ----------------------------------------------------------------------------------
+    def mousePressEvent(self, ev):
+        if self.imagen.isNull() or self.modo is None:
+            return
+        p = self.a_imagen(ev.position().x(), ev.position().y())
+        if self.modo == "recorte":
+            self._ini = p
+            self.recorte = (*p, *p)
+        elif self.modo == "esquinas":
+            self.esquinas = (self.esquinas if len(self.esquinas) < 4 else []) + [p]
+        self.update()
+        self.cambio.emit()
+
+    def mouseMoveEvent(self, ev):
+        if self.modo == "recorte" and self._ini is not None:
+            p = self.a_imagen(ev.position().x(), ev.position().y())
+            self.recorte = (*self._ini, *p)
+            self.update()
+
+    def mouseReleaseEvent(self, ev):
+        if self.modo == "recorte" and self._ini is not None:
+            self.mouseMoveEvent(ev)
+            self._ini = None
+            self.cambio.emit()
+
+    # -- dibujo ---------------------------------------------------------------------------------
+    def paintEvent(self, _ev):
+        tk = current_tokens()
+        p = QPainter(self)
+        if self.imagen.isNull():
+            p.setPen(QColor(tk.secondary))
+            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+                       self.texto)
+            p.end()
+            return
+        e, ox, oy = self._escala()
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawImage(QRectF(ox, oy, self.imagen.width() * e, self.imagen.height() * e),
+                    self.imagen)
+        for el in self.elementos:
+            color = QColor(tk.warning_ink if el.dudoso else tk.accent)
+            p.setPen(QPen(color, 3 if el.dudoso else 1))
+            if el.dudoso:
+                relleno = QColor(tk.warning_bg)
+                relleno.setAlpha(110)
+                p.setBrush(relleno)
+            else:
+                p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(QRectF(self.a_pantalla(el.x0, el.y0), self.a_pantalla(el.x1, el.y1)))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(tk.accent), 2, Qt.PenStyle.DashLine))
+        if self.recorte is not None:
+            x0, y0, x1, y1 = self.recorte
+            p.drawRect(QRectF(self.a_pantalla(x0, y0), self.a_pantalla(x1, y1)).normalized())
+        if self.esquinas:
+            pts = [self.a_pantalla(x, y) for x, y in self.esquinas]
+            for a, b in zip(pts, pts[1:] + (pts[:1] if len(pts) == 4 else [])):
+                p.drawLine(a, b)
+            p.setBrush(QColor(tk.accent))
+            for q in pts:
+                p.drawEllipse(q, 5, 5)
+        p.end()
+
+    def elemento_en(self, x: float, y: float):
+        """El elemento bajo el punto de pantalla (para la ayuda emergente)."""
+        ix, iy = self.a_imagen(x, y)
+        for el in self.elementos:
+            if el.x0 <= ix <= el.x1 and el.y0 <= iy <= el.y1:
+                return el
+        return None
+
+    def event(self, ev):
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QToolTip
+        if ev.type() == QEvent.Type.ToolTip:
+            el = self.elemento_en(ev.pos().x(), ev.pos().y())
+            if el is not None:
+                QToolTip.showText(ev.globalPos(), f"«{el.texto}» · {el.confianza} %"
+                                  + (" · dudoso" if el.dudoso else ""), self)
+            else:
+                QToolTip.hideText()
+            return True
+        return super().event(ev)
+
+
 class DigitalDesdeImagenView(QWidget):
     #: expresión confirmada → pestaña «Álgebra»
     enviar_expr = Signal(str)
@@ -78,6 +217,7 @@ class DigitalDesdeImagenView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._datos: bytes | None = None
+        self._deshacer: list[bytes] = []   # imágenes anteriores a recortar o enderezar
         self._resultado = None            # BorradorExpresion | BorradorTabla | DisenoIncrustado
         self._cancelacion: LI.Cancelacion | None = None
         self._worker: ServiceWorker | None = None
@@ -113,11 +253,32 @@ class DigitalDesdeImagenView(QWidget):
         lay.addWidget(self.dependencias)
 
         cuerpo = QHBoxLayout()
-        self.imagen = QLabel("Sin imagen. Ábrela, pégala o arrástrala aquí.")
-        self.imagen.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.imagen.setMinimumSize(320, 180)
+        izq = QVBoxLayout()
+        fp = QHBoxLayout()
+        self.btn_recortar = QPushButton("Recortar")
+        self.btn_recortar.setCheckable(True)
+        self.btn_recortar.setToolTip("Arrastra sobre la imagen la zona que se lee")
+        self.btn_esquinas = QPushButton("Esquinas")
+        self.btn_esquinas.setCheckable(True)
+        self.btn_esquinas.setToolTip("Marca las cuatro esquinas de la hoja para corregir "
+                                     "la perspectiva de una foto")
+        self.btn_proponer = QPushButton("Proponer esquinas")
+        self.btn_proponer.setToolTip("Busca la hoja clara sobre un fondo más oscuro; revisa la "
+                                     "propuesta antes de aplicarla")
+        self.btn_aplicar = QPushButton("Aplicar")
+        self.btn_enderezar = QPushButton("Enderezar")
+        self.btn_enderezar.setToolTip("Gira la imagen para que las líneas de texto queden "
+                                      "horizontales (hasta ±15°)")
+        self.btn_deshacer = QPushButton("Deshacer")
+        for w in (self.btn_recortar, self.btn_esquinas, self.btn_proponer, self.btn_aplicar,
+                  self.btn_enderezar, self.btn_deshacer):
+            fp.addWidget(w)
+        fp.addStretch(1)
+        izq.addLayout(fp)
+        self.imagen = Lienzo()
         self.imagen.setAccessibleName("Imagen que se lee")
-        cuerpo.addWidget(self.imagen, 1)
+        izq.addWidget(self.imagen, 1)
+        cuerpo.addLayout(izq, 1)
 
         der = QVBoxLayout()
         self.estado = QLabel("")
@@ -175,6 +336,13 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_algebra.clicked.connect(self.confirmar_algebra)
         self.btn_karnaugh.clicked.connect(self.confirmar_karnaugh)
         self.btn_editor.clicked.connect(self.confirmar_editor)
+        self.btn_recortar.toggled.connect(lambda on: self._modo("recorte", on))
+        self.btn_esquinas.toggled.connect(lambda on: self._modo("esquinas", on))
+        self.btn_proponer.clicked.connect(self.proponer_esquinas)
+        self.btn_aplicar.clicked.connect(self.aplicar)
+        self.btn_enderezar.clicked.connect(self.enderezar)
+        self.btn_deshacer.clicked.connect(self.deshacer)
+        self.imagen.cambio.connect(self._actualiza_botones)
         self._actualiza_botones()
         self._dependencias()
 
@@ -200,20 +368,116 @@ class DigitalDesdeImagenView(QWidget):
         if len(datos) > LI.MAX_IMAGEN:
             self.estado.setText("✘ La imagen pasa de 50 MiB.")
             return
-        self._datos = bytes(datos)
-        self._resultado = None
-        img = QImage.fromData(self._datos)
-        if img.isNull():
-            self.imagen.setText(f"(sin vista previa){' — ' + nombre if nombre else ''}")
-        else:
-            self.imagen.setPixmap(QPixmap.fromImage(img).scaled(
-                480, 360, Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation))
+        self._deshacer = []
+        self._mostrar(bytes(datos), nombre)
         self.estado.setText(f"Imagen cargada{' (' + nombre + ')' if nombre else ''}. "
-                            "Elige qué contiene y pulsa «Leer».")
+                            "Elige qué contiene y pulsa «Leer» (antes puedes recortarla o "
+                            "enderezarla).")
+
+    def _mostrar(self, datos: bytes, nombre: str = "") -> None:
+        self._datos = datos
+        self._resultado = None
+        self.btn_recortar.setChecked(False)
+        self.btn_esquinas.setChecked(False)
+        self.imagen.poner_imagen(QImage.fromData(datos),
+                                 f"(sin vista previa){' — ' + nombre if nombre else ''}")
         self.notas.clear()
         self.comparacion.setText("")
         self._actualiza_botones()
+
+    # -- preparar la imagen (§13.4 paso 2) --------------------------------------------------------
+    def _modo(self, modo: str, on: bool) -> None:
+        otro = self.btn_esquinas if modo == "recorte" else self.btn_recortar
+        if on:
+            otro.setChecked(False)
+            self.imagen.poner_modo(modo)
+        elif self.imagen.modo == modo:
+            self.imagen.poner_modo(None)
+
+    def seleccionar_recorte(self, x0: int, y0: int, x1: int, y1: int) -> None:
+        """Lo mismo que arrastrar en modo «Recortar» (en píxeles de la imagen)."""
+        self.btn_recortar.setChecked(True)
+        self.imagen.recorte = (x0, y0, x1, y1)
+        self.imagen.update()
+        self._actualiza_botones()
+
+    def poner_esquinas(self, esquinas) -> None:
+        """Lo mismo que marcar las esquinas a mano (en píxeles de la imagen)."""
+        self.btn_esquinas.setChecked(True)
+        self.imagen.esquinas = [(int(x), int(y)) for x, y in esquinas]
+        self.imagen.update()
+        self._actualiza_botones()
+
+    def _preparada(self, nueva: bytes, que: str) -> None:
+        anterior = self._datos
+        self._mostrar(nueva)
+        if anterior is not None:
+            self._deshacer.append(anterior)
+        self.estado.setText(f"{que}. Pulsa «Leer», o «Deshacer» para volver atrás. (La imagen "
+                            "preparada ya no lleva un diseño incrustado: si la exportó esta "
+                            "app, léela sin prepararla.)")
+        self._actualiza_botones()
+
+    def _falla_preparar(self, exc: Exception) -> None:
+        self.estado.setText(f"✘ {_msg(exc)}")
+
+    def proponer_esquinas(self) -> list[tuple[int, int]] | None:
+        if self._datos is None:
+            return None
+        try:
+            pts = LI.proponer_esquinas(self._datos)
+        except (AcademicCoreError, ValueError) as exc:
+            self._falla_preparar(exc)
+            return None
+        if pts is None:
+            self.estado.setText("No se ha encontrado una hoja clara sobre un fondo más oscuro: "
+                                "marca las esquinas a mano.")
+            return None
+        self.poner_esquinas(pts)
+        self.estado.setText("Esquinas propuestas: revísalas (puedes marcarlas de nuevo) y "
+                            "pulsa «Aplicar».")
+        return pts
+
+    def aplicar(self) -> bool:
+        """Aplica el recorte o las esquinas marcadas."""
+        if self._datos is None:
+            return False
+        try:
+            if self.imagen.modo == "recorte" and self.imagen.recorte is not None:
+                nueva = LI.recortar(self._datos, self.imagen.recorte)
+                que = "Recortada"
+            elif self.imagen.modo == "esquinas" and len(self.imagen.esquinas) == 4:
+                nueva = LI.corregir_perspectiva(self._datos, self.imagen.esquinas)
+                que = "Perspectiva corregida"
+            else:
+                self.estado.setText("✘ Arrastra un recorte o marca las cuatro esquinas.")
+                return False
+        except (AcademicCoreError, ValueError) as exc:
+            self._falla_preparar(exc)
+            return False
+        self._preparada(nueva, que)
+        return True
+
+    def enderezar(self) -> float | None:
+        if self._datos is None:
+            return None
+        try:
+            nueva, grados = LI.enderezar(self._datos)
+        except (AcademicCoreError, ValueError) as exc:
+            self._falla_preparar(exc)
+            return None
+        if not grados:
+            self.estado.setText("Las líneas ya están horizontales: no se ha girado.")
+            return 0.0
+        self._preparada(nueva, f"Enderezada (girada {grados:+.2f}°)")
+        return grados
+
+    def deshacer(self) -> bool:
+        if not self._deshacer:
+            return False
+        self._mostrar(self._deshacer.pop())
+        self.estado.setText("Deshecho.")
+        return True
 
     def _abrir(self) -> None:
         ruta, _ = QFileDialog.getOpenFileName(self, "Abrir imagen", "", FILTRO)
@@ -296,6 +560,9 @@ class DigitalDesdeImagenView(QWidget):
     def _leido(self, r) -> None:
         self._resultado = r
         self.comparacion.setText("")
+        self.btn_recortar.setChecked(False)
+        self.btn_esquinas.setChecked(False)
+        self.imagen.elementos = ()
         if isinstance(r, M.DisenoIncrustado):
             d = r.diseno
             self.pila.setCurrentWidget(self.diseno)
@@ -310,6 +577,7 @@ class DigitalDesdeImagenView(QWidget):
             self.expr.setText(lec.texto)
             self._pon_estado(r.estado, lec.expr is not None, lec.revisar)
             self._pon_notas(lec.error, lec.dudosos, lec.avisos, lec.cambios)
+            self.imagen.elementos = r.elementos
         else:
             lec = r.lectura
             self.pila.setCurrentWidget(self.tabla)
@@ -323,6 +591,8 @@ class DigitalDesdeImagenView(QWidget):
                     self.tabla.setItem(i, k, QTableWidgetItem(f[k] if k < len(f) else ""))
             self._pon_estado(r.estado, lec.tabla is not None, lec.revisar)
             self._pon_notas(lec.error, lec.dudosos, (), lec.cambios)
+            self.imagen.elementos = r.elementos
+        self.imagen.update()
         self._fin_hilo()
 
     def _pon_estado(self, rotulo: str, leida: bool, revisar: bool) -> None:
@@ -447,6 +717,14 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_cancelar.setEnabled(ocupado)
         for b in (self.btn_abrir, self.btn_pegar, self.tipo):
             b.setEnabled(not ocupado)
+        hay_img = self._datos is not None and not ocupado
+        for b in (self.btn_recortar, self.btn_esquinas, self.btn_proponer, self.btn_enderezar):
+            b.setEnabled(hay_img)
+        lienzo = self.imagen
+        self.btn_aplicar.setEnabled(hay_img and (
+            (lienzo.modo == "recorte" and lienzo.recorte is not None)
+            or (lienzo.modo == "esquinas" and len(lienzo.esquinas) == 4)))
+        self.btn_deshacer.setEnabled(bool(self._deshacer) and not ocupado)
         es_diseno = isinstance(r, M.DisenoIncrustado)
         hay = r is not None and not ocupado
         self.btn_algebra.setEnabled(hay and not es_diseno)
@@ -459,4 +737,4 @@ class DigitalDesdeImagenView(QWidget):
         self.salida.setVisible(self.salida.count() > 1)
 
 
-__all__ = ["DigitalDesdeImagenView"]
+__all__ = ["DigitalDesdeImagenView", "Lienzo"]
