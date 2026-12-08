@@ -178,9 +178,10 @@ Lo que sigue con punto decimal:
 Al **escribir** un número, en los campos de un solo valor vale tanto la coma de la región
 como el punto: «0,5» y «0.5». Ejemplos: inicio y fin de la captura, periodo, retardos.
 
-- En las listas (instantes de cambio, conjuntos de minitérminos) la coma separa elementos:
-  usa ahí el punto decimal.
-- En las calculadoras, usa el punto.
+- En las calculadoras vale en los campos de un valor (valor IEEE 754, coma fija, tiempos y
+  frecuencias, también con la unidad pegada, como 3,5ns).
+- En las listas (instantes de cambio, conjuntos de minitérminos, retardos por tipo) la coma
+  separa elementos: usa ahí el punto decimal.
 
 ## 8. Límites
 
@@ -193,6 +194,9 @@ como el punto: «0,5» y «0.5». Ejemplos: inicio y fin de la captura, periodo,
 | Salidas en «Multisalida» | 4 | `domain/digital/boolean/qm.py` `MAX_SALIDAS` |
 | Caracteres de una expresión escrita | 4096 | `domain/digital/boolean/parse.py` `MAX_TEXT` |
 | Elementos en el editor | 5000 | `application/digital_design.py` `MAX_ELEMENTS` |
+| Redes de un diseño que se captura en el analizador (motor certificado; más allá, el editor lo avisa) | 1024 | `domain/circuits/digital/core.py` `MAX_NETS` |
+| Redes de una simulación con retardos | 4096 | `domain/digital/digital2/motor.py` `MAX_REDES` |
+| Niveles de un circuito para compararlo con una expresión | 400 | `domain/digital/boolean/expr.py` `MAX_EXPR_DEPTH` |
 | Puertas de una síntesis que se abre en el editor | 60 | `domain/digital/boolean/synth.py` `MAX_PUERTAS_EDITOR` |
 | Anchura de un bus | 32 | `domain/digital/esquema.py` `MAX_BUS` |
 | Niveles de subcircuitos anidados | 6 | `domain/digital/esquema.py` `MAX_ANIDADO` |

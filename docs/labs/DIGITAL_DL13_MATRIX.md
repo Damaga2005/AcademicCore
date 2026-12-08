@@ -16,9 +16,10 @@ añade la descripción textual del circuito y distingue 0/1/X/Z sin depender del
 corte 7 empieza las cadenas centralizadas y el formato regional de los números, los dos **parciales** (§3.7). El
 corte 8 añade la guía de usuario, atada a la app por una prueba (§3.8). El corte 9 lleva al
 catálogo los textos de todas las vistas y acepta la coma decimal en los campos de un número
-(§3.9); los dos puntos siguen **parciales**. Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
-2 de 30 funciones, QM de 10 variables), varias partes de §16 sin hacer, la documentación de usuario y la
-certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
+(§3.9); los dos puntos siguen **parciales**. El corte 10 audita los criterios globales de §18.2
+con oráculos propios (§1.5 y §3.10) y extiende la coma decimal a las calculadoras. Quedan objetivos de
+rendimiento sin cumplir (QM de 8 variables en 2 de 30 funciones, QM de 10 variables), varias partes de
+§16 sin hacer, los criterios 3, 9, 10 y 12 y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
 Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, no cumple** ·
@@ -48,7 +49,7 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
 | Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **834 claves**, con los textos de las 18 vistas de la página (cortes 7 y 9) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases | **parcial** (corte 9): de 857 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos o vienen de fuera de las vistas (**106** del dominio y la aplicación: leyes, plantillas, galería, criterios…); quedan **144** frases sueltas en las vistas (trozos de textos armados); sin inglés |
-| Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); los números dentro de textos del dominio siguen con punto; las calculadoras y los campos de listas solo aceptan punto |
+| Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; los números dentro de textos del dominio siguen con punto; los campos de listas solo aceptan punto |
 
 ### 1.3 Rendimiento (§16.3)
 
@@ -82,23 +83,24 @@ actualizar la matriz).
 
 ### 1.5 Criterios globales (§18.2)
 
-Este corte **no** ha auditado los doce criterios. Se dejan enlazados a la matriz de su fase,
-sin afirmar más de lo que esas matrices dicen.
+Auditados en el corte 10 (§3.10) con pruebas propias y oráculos de la prueba, no del motor
+(`test_dl13_criterios_182.py`, `test_dl13_f8q_manifiesto.py`, `test_dl13_flujo_ui.py`). Cada
+estado vale para los casos nombrados, no para «cualquier» entrada.
 
-| # | Criterio | Dónde está la evidencia | Estado en DL-13 |
+| # | Criterio | Evidencia | Estado |
 |---|---|---|---|
-| 1 | ≤ 6 variables con pasos verificados que coinciden con QM/Karnaugh | DL-1, DL-2 | no auditado |
-| 2 | Ninguna demostración sin comprobar | DL-1 | no auditado |
-| 3 | N puertas: dibujar, simular, comprobar, explicar | DL-3, DL-4, DL-7 | no auditado |
-| 4 | Tabla desde expresión y desde circuito coinciden | DL-0, DL-4 | no auditado |
-| 5 | Flujo completo en la UI sin salir de la página | — | no auditado |
-| 6 | Deterministas con digest | varias | no auditado |
-| 7 | Calculadoras exactas y verificadas por método alterno | DL-6 | no auditado |
-| 8 | F8-Q y motor certificado intactos (manifiesto SHA-256) | `CIRCUITS_LAB.md` CI-R.2 | no auditado |
-| 9 | Imagen nunca simula sin confirmación y publica su exactitud | DL-11 (`DIGITAL_DL11_MATRIX.md`) | no auditado aquí; DL-11 sin esquemas |
+| 1 | ≤ 6 variables con pasos verificados que coinciden con QM/Karnaugh | 100 expresiones sembradas de 2–6 variables (60 al azar, 40 canónicas); mínimo por fuerza bruta propio hasta 4 variables; si no es mínima, el aviso da un mínimo equivalente y más corto | **hecho en esos 100 casos**: 87 llegan al mínimo y 13 lo declaran; un defecto hallado y arreglado (§3.10) |
+| 2 | Ninguna demostración sin comprobar | Los mismos 100: cada paso, antes y después, equivale al original con un evaluador propio; sello «✔ Verificado» | **hecho en esos 100 casos** |
+| 3 | N puertas: dibujar, simular, comprobar, explicar | 1 024 redes (límite del motor certificado): todo, más simulación con retardos. 5 000 elementos (límite del editor): todo salvo la simulación del motor certificado, que lo rechaza con aviso | **parcial**: el editor admite 5 000; el motor certificado, 1 024 redes, y la simulación con retardos, 4 096; la comprobación frente a expresión no pasa de profundidad 400 |
+| 4 | Tabla desde expresión y desde circuito coinciden | 24 funciones sembradas de 2–4 variables × 4 síntesis (AND-OR, OR-AND, NAND, NOR): tabla del motor desde la expresión, desde el circuito y simulación propia puerta a puerta | **hecho en esos 24 casos** |
+| 5 | Flujo completo en la UI sin salir de la página | Un enunciado de 3 variables tecleado: tabla, canónicas, álgebra, síntesis y «abrir en el editor», simulación con retardos y comprobación frente a la reducción (y una función distinta que no pasa) | **hecho para ese enunciado**, con clics (no solo teclado: criterio 10) |
+| 6 | Deterministas con digest | Karnaugh, traza del álgebra (SHA-256) y reducción POS en 3 procesos con distinta `PYTHONHASHSEED` | **hecho en esas 3 operaciones**; no todas las operaciones del laboratorio |
+| 7 | Calculadoras exactas y verificadas por método alterno | Las 36 calculadoras sin circuito, con su ejemplo: 36 con «✔ Verificado», ninguna «Discrepa» ni sin segundo método | **hecho con los ejemplos**; el segundo método es del propio laboratorio (DL-6), no de esta prueba; las 2 de circuito quedan fuera |
+| 8 | F8-Q y motor certificado intactos (manifiesto SHA-256) | `tests/f8q_manifiesto.json` (8 ficheros, desde `0cf3554`); comparación sin git, contraste con el commit cuando está y contraejemplos; con el commit disponible, las pruebas F8-Q y E0 que usan git: 810 passed | **hecho** |
+| 9 | Imagen nunca simula sin confirmación y publica su exactitud | DL-11: `test_dl11_ui_desde_imagen.py` (`test_se_confirma_lo_corregido_no_lo_leido`) y la exactitud de `DIGITAL_DL11_MATRIX.md` | citado, no re-auditado; DL-11 sin esquemas |
 | 10 | Flujo principal solo con teclado | DL-3 | parcial (ver 1.1) |
-| 11 | Toda la UI en español, con prueba automática | `test_dl13_accesibilidad_idioma.py` | **hecho** para la página digital tal como se abre (ver 1.2 y §4) |
-| 12 | La suite completa pasa | CI | no comprobado en este corte |
+| 11 | Toda la UI en español, con prueba automática | `test_dl13_accesibilidad_idioma.py` | **hecho** para la página digital tal como se abre (ver 1.2 y §4); desde el corte 10, con la página **a la vista** |
+| 12 | La suite completa pasa | CI | no comprobado: solo los ficheros de `digital.yml` (§5) |
 
 ### 1.6 Documentación de usuario y certificación final
 
@@ -114,12 +116,12 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos (con prueba) | 11: nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterio 11 |
+| Hechos (con prueba) | 18: nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1, 2, 4, 5, 6, 7, 8 y 11 (cada uno en los casos que dice 1.5) |
 | Medidos y no cumplen | 2: R2 con 8 variables (2/30 funciones ≥ 1 s), R2 con 10 variables |
-| Parciales | 4: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterio 10, cadenas centralizadas, formato regional |
+| Parciales | 5: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterios 3 y 10, cadenas centralizadas, formato regional |
 | Existían (fases anteriores o comunes a la app) | 10 |
 | Pendientes | 1: certificación final |
-| No auditados / no probados / no comprobados | 14 |
+| No auditados / no probados / no comprobados | 6 (entre ellos el criterio 9, citado, y el 12) |
 
 ## 3. Defectos encontrados y arreglados en el corte 1
 
@@ -510,6 +512,73 @@ si la región usa coma y el texto es un número completo. El punto vale siempre.
 - 11 casos de `entrada` en `es_ES` y `en_US`, y el editor guardando retardos escritos con
   coma.
 
+### 3.10 Corte 10: auditoría de los criterios §18.2
+
+**Método.** Pruebas nuevas por las entradas públicas y oráculos escritos en la prueba:
+- un evaluador de expresiones propio, para la equivalencia de cada paso;
+- un mínimo de dos niveles por fuerza bruta (primos y cobertura exacta), hasta 4 variables;
+- una simulación puerta a puerta propia, para las tablas desde circuito;
+- un recuento de unos, para el circuito de 5 000 elementos.
+
+Las expresiones salen de semillas fijas. Estado de cada criterio: tabla 1.5.
+
+**Defecto 1, en el motor (DL-1).** Un resultado constante se declaraba «Reducida, no mínima
+… F = 1». El álgebra contaba 0 términos en la constante y Quine-McCluskey, 1 (el producto
+vacío). Ahora `_n_terminos` cuenta como QM: `1` en suma y `0` en producto son un término; la
+otra constante, ninguno. Regresión: `test_c1_una_constante_es_minima` (4 casos).
+
+**Defecto 2, en las pruebas de DL-13.** El fixture de `test_dl13_accesibilidad_idioma.py` iba a
+la ruta `engineering/digital`, que no existe (es `engineering/digital-logic`). La página se
+construía pero **no se mostraba**: las comprobaciones de nombres accesibles y de inglés
+miraban una página oculta. Corregido; el fixture exige ahora que la página se vea, y los
+contraejemplos se muestran (un hijo nuevo de una página visible nace oculto). Con la página a
+la vista siguen pasando.
+
+**Hallazgo de alcance (criterio 3).**
+- El editor admite 5 000 elementos (`MAX_ELEMENTS`); el motor certificado, 1 024 redes
+  (`MAX_NETS`), y la simulación con retardos, 4 096 (`MAX_REDES`). Más allá de 1 024, el
+  editor lo dice en sus problemas y `build()` (captura en el analizador) se niega; con 5 000,
+  la simulación con retardos también se niega («NET_LIMIT»). El modo en vivo, la comprobación
+  y la explicación sí funcionan con 5 000.
+- La comprobación circuito↔expresión pasa por la expresión del circuito, con profundidad
+  máxima 400. Una cadena de 402 NOT se dibuja y se simula, pero la comprobación se niega con
+  un error claro, sin sello falso.
+
+Los dos límites quedan como prueba.
+
+**Optimización.** «Muéstrame por qué» de una equivalencia enumera las filas con un oráculo
+independiente que evaluaba puerta a puerta **fila a fila**. Ahora `evaluar_plano_columnas`
+evalúa todas las filas a la vez: cada red es un entero cuyo bit *i* es la fila *i*. Las
+reglas por puerta, el forzado de fallos y los errores (bucle, tipo desconocido) son los
+mismos; el recorrido es iterativo, sin límite de recursión.
+- Con el circuito de 5 000 elementos y 12 entradas, la llamada pasa de **38,7 s a 1,5 s**
+  (medido aquí, una vez cada una).
+- Prueba diferencial: 40 circuitos al azar, con los siete tipos de puerta, constantes,
+  aridades de 2 a 4 y fallos forzados, contra el evaluador fila a fila.
+
+**Criterio 8 sin git.** `tests/f8q_manifiesto.json` guarda el SHA-256 de los 8 ficheros del
+paquete en `0cf3554`, con la normalización de `f8q_intacto.py` (CRLF→LF y prefijo
+renombrado). `cambios_por_manifiesto` lo compara sin git, donde esté el paquete.
+`test_dl13_f8q_manifiesto.py` incluye:
+- la comparación sin git;
+- el contraste del manifiesto con el commit, cuando está; no puede regenerarse desde el
+  árbol actual para que pase;
+- contraejemplos: un byte cambiado, un fichero de más y uno de menos se notan; un CRLF, no.
+
+Las tres pruebas E0 y F8-Q que usan git siguen omitiéndose en un clon superficial. Con el
+commit disponible (`git fetch --unshallow`), pasan: 810 passed.
+
+**Coma decimal en las calculadoras.** `DigitalCalcView.UN_NUMERO` enumera los 19 campos de un
+número (valor IEEE 754, coma fija, tiempos y frecuencias con unidad pegada…); en ellos se
+aplica `regional.entrada`. Prueba: la lista nombra campos que existen; con coma y con punto
+dan el mismo resultado en 5 calculadoras; un campo de lista no se toca.
+
+**Prueba intermitente del corte 6.** Cuatro pasadas del mismo conjunto con `-rfE`. Falló una
+vez `test_r4_desplazar_a_zoom_1`: 29,6 fps frente a ≥ 30, bajo `-n 4`. Las otras tres pasadas:
+866 passed. La medida era una sola tanda de 60 imágenes. Ahora es la mejor de 3 tandas, como
+`_mejor` en las demás medidas de tiempo, porque la carga de otros procesos solo resta. **El
+umbral no cambia.**
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -519,7 +588,10 @@ si la región usa coma y el texto es un número completo. El punto vale siempre.
   ella no se detecta.
 - Rendimiento en un «portátil medio»: todas las cifras son del contenedor de desarrollo, que
   no es esa máquina. El R5 se mide con dos imágenes sintéticas, no con fotos.
-- Los criterios §18.2 marcados «no auditado».
+- Criterios §18.2: cada «hecho» de la tabla 1.5 vale para los casos sembrados o nombrados,
+  no para cualquier entrada. El 9 está citado, no re-auditado. El 12 (suite completa) no se
+  ha ejecutado. El mínimo por fuerza bruta solo llega a 4 variables: para 5 y 6, el
+  «Mínima: coincide» es la palabra de QM del propio motor.
 - Lienzo (corte 3): el dibujo simplificado nuevo **no** es idéntico al anterior (antes en
   píxeles, ahora en celdas con transformación); solo se prueba que la caché no queda vieja y
   que los colores de selección y de valores en vivo siguen ahí. Los 50 fps son desplazando
@@ -536,7 +608,8 @@ si la región usa coma y el texto es un número completo. El punto vale siempre.
     frases, no en ejecución;
   - quedan 144 frases en las vistas y los textos del dominio;
   - no se ha probado un idioma real;
-  - las calculadoras y los campos de listas no aceptan la coma decimal.
+  - los campos de listas no aceptan la coma decimal (las calculadoras, desde el corte 10, en
+    sus 19 campos de un número).
 - Guía de usuario (corte 8):
   - la prueba mira que lo citado **exista**, no que la explicación sea correcta, clara o
     completa;
@@ -660,7 +733,9 @@ OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovide
 - Cuatro pasadas. La primera: **1 failed**, 815 passed y 2 xfailed. **No** se registró qué
   prueba falló.
 - Las otras tres: **816 passed, 2 xfailed**, salida 0, unos 92 s.
-- Hay, por tanto, una prueba intermitente sin identificar en este conjunto: abierto.
+- Hay, por tanto, una prueba intermitente sin identificar en este conjunto. **Identificada
+  en el corte 10** (§3.10): `test_r4_desplazar_a_zoom_1`, 29,6 fps frente a 30 en 1 de 4
+  pasadas bajo `-n 4`.
 - **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
 
 ### Corte 7 (2026-12-08)
@@ -723,6 +798,33 @@ por esto.
 
 **No ejecutados:** la batería completa del proyecto y la CI de GitHub.
 
+### Corte 10 (2026-12-08)
+
+CI del laboratorio digital: los ficheros de `.github/workflows/digital.yml` (con los tres
+nuevos), aquí con `-n 4`:
+
+```
+OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -n 4 -p no:cacheprovider -rfEs <ficheros de digital.yml>
+```
+
+- **1 failed, 4765 passed, 39 skipped, 12 xfailed**, salida 1, 31 min 21 s. Las omisiones
+  son las mismas 39 del corte 9.
+- El fallo lo causó este corte: `test_r4_desplazar_con_todo_a_la_vista`, con 2 870 pintados
+  en vez de 5 000. Las 3 tandas de `_fps` desplazaban el triple y parte del diseño salía de
+  la vista. Arreglado: cada tanda vuelve al punto de partida. Después, 3 pasadas de R4 en
+  serie: 36–39 fps a zoom 1 y 48–50 fps con los 5 000 a la vista.
+- Esa pasada larga se lanzó **antes** de los últimos cambios del corte: tiempos y límites de
+  `test_dl13_criterios_182.py`, coma de las calculadoras, filas nuevas de la guía y el
+  arreglo de `_fps`. Los ficheros afectados, de nuevo con `-n 4` (rendimiento, criterios,
+  textos y región, guía, flujo, accesibilidad, manifiesto, calculadoras de DL-6,
+  arquitectura): **271 passed, 2 xfailed**, salida 0. **No** se ha repetido la pasada
+  entera con la versión final.
+
+Otras áreas que usan `digital_verif` o el motor F8-Q (`test_e0*`, `test_e01*`, `test_f8q*`,
+`test_digital_editor*`), con el commit certificado disponible: **947 passed**, salida 0.
+
+**No ejecutados:** la batería completa del proyecto (criterio 12) y la CI de GitHub.
+
 ## 6. Siguientes cortes propuestos
 
 1. QM de 10 variables: sigue sin certificar. El corte 4 descartó la relajación lagrangiana
@@ -735,7 +837,9 @@ por esto.
    Falta:
    - convertir en plantillas las 144 frases sueltas de las vistas;
    - un catálogo para los textos del dominio, que lo entregue sin texto armado;
-   - la coma decimal en las calculadoras;
    - y, si se decide, los textos en inglés.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
-6. Auditoría de §18.2 y certificación final (tras DL-11 esquemas y la decisión sobre Ollama).
+6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10), con los criterios 3, 9, 10 y 12
+   abiertos. Para el 3: o el motor certificado admite más redes, o el editor avisa antes de
+   superar 1 024; y una comprobación que no pase por la expresión para circuitos de más de
+   400 niveles. Certificación final: tras DL-11 esquemas y la decisión sobre Ollama.

@@ -405,3 +405,28 @@ def test_el_editor_acepta_retardos_con_coma(en_espanol):
     assert d.elements[g]["retardo"] == ["1.5", "2.25"]
     assert v.set_delay(g, "0.5")                  # y el punto, como siempre
     assert d.elements[g]["retardo"] == ["0.5", "0.5"]     # uno solo: tplh = tphl
+
+
+def test_las_calculadoras_aceptan_la_coma_en_campos_de_un_numero(qapp, en_espanol):
+    """Corte 10: con la región española, «0,1» da lo mismo que «0.1» en los campos de un
+    número; en los de listas (palabras, bits, retardos por tipo) la coma no se toca."""
+    from academic_core.application import digital_calc as D
+    from academic_core.ui.digital_calc_view import DigitalCalcView
+    v = DigitalCalcView()
+    ids = {c.id: {campo[0] for campo in c.campos} for c in D.CALCULADORAS}
+    for cid, campo in v.UN_NUMERO:                      # la lista nombra campos que existen
+        assert campo in ids[cid], (cid, campo)
+    casos = [("ieee_cod", "valor", "0,1", "0.1"), ("coma_fija", "valor", "0,1", "0.1"),
+             ("fmax", "logica", "3,5ns", "3.5ns"), ("bus", "f", "1.234,5MHz", "1234.5MHz"),
+             ("formato_fx", "minimo", "-128,87", "-128.87")]
+    for cid, campo, con_coma, con_punto in casos:
+        v.elegir(cid)
+        v.widgets[campo].setText(con_coma)
+        a = v.valores()
+        assert a[campo] == con_punto
+        v.widgets[campo].setText(con_punto)
+        b = v.valores()
+        assert D.calcular(cid, a).valor == D.calcular(cid, b).valor
+    v.elegir("retardo")
+    v.widgets["tiempos"].setText("AND=2,5 OR=2")
+    assert v.valores()["tiempos"] == "AND=2,5 OR=2"     # no es un campo de un número

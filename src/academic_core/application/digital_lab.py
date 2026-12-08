@@ -860,6 +860,13 @@ def _plano_y_oraculo(plano, var_a_id, salidas):
             return f(env)
         except KeyError as exc:
             raise OraculoNoAplicable(f"falta el valor de {exc.args[0]}") from None
+
+    def columnas(nombres):
+        try:
+            return f.columnas(nombres)
+        except KeyError as exc:
+            raise OraculoNoAplicable(f"falta el valor de {exc.args[0]}") from None
+    g.columnas = columnas
     return g
 
 

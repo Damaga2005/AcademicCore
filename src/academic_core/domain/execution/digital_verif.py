@@ -35,6 +35,7 @@ motor; un error ahí afectaría a los dos.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from functools import reduce as _reduce
 
 from academic_core.domain.digital.boolean import evaluate
 from academic_core.domain.execution.model import (
@@ -130,6 +131,82 @@ def evaluar_plano(elements: Mapping[str, Mapping], wires, entradas: Mapping[str,
     return {e: v(e) for e in elements}
 
 
+_PUERTAS_COL = {
+    "AND": lambda v, m: _reduce(lambda a, b: a & b, v), "OR": lambda v, m: _reduce(_or, v),
+    "NAND": lambda v, m: m ^ _reduce(lambda a, b: a & b, v), "NOR": lambda v, m: m ^ _reduce(_or, v),
+    "XOR": lambda v, m: _reduce(lambda a, b: a ^ b, v),
+    "XNOR": lambda v, m: m ^ _reduce(lambda a, b: a ^ b, v),
+    "NOT": lambda v, m: m ^ v[0],
+}
+
+
+def _or(a: int, b: int) -> int:
+    return a | b
+
+
+def evaluar_plano_columnas(elements: Mapping[str, Mapping], wires, entradas: Mapping[str, int],
+                           mascara: int, fallo: tuple[str, int] | None = None) -> dict[str, int]:
+    """``evaluar_plano`` para muchas filas a la vez: cada valor es un entero cuyo bit *i* es el
+    valor en la fila *i* (``mascara`` tiene a 1 los bits de las filas). Las mismas reglas por
+    tipo de puerta, el mismo forzado ``fallo`` (``v`` en todas las filas) y los mismos errores;
+    recorrido iterativo, sin límite de recursión."""
+    src = {(d, int(p)): s for s, d, p in wires}
+    val: dict[str, int] = {}
+
+    def fuentes(e: str) -> list[str]:
+        t = elements[e]["type"]
+        if t == "OUTPUT":
+            return [src[(e, 0)]]
+        if t in _PUERTAS_COL:
+            n = 1 if t == "NOT" else int(elements[e]["n"])
+            return [src[(e, p)] for p in range(n)]
+        return []
+
+    def calcula(e: str) -> int:
+        if fallo is not None and e == fallo[0]:
+            return mascara if fallo[1] else 0
+        t = elements[e]["type"]
+        if t == "INPUT":
+            return int(entradas[e]) & mascara
+        if t in ("CONST0", "CONST1"):
+            return mascara if t == "CONST1" else 0
+        if t == "OUTPUT":
+            return val[src[(e, 0)]]
+        if t in _PUERTAS_COL:
+            return _PUERTAS_COL[t]([val[f] for f in fuentes(e)], mascara)
+        raise OraculoNoAplicable(f"tipo de bloque {t} sin evaluador independiente")
+
+    for raiz in elements:
+        if raiz in val:
+            continue
+        pila, en_curso = [(raiz, False)], set()
+        while pila:
+            e, listo = pila.pop()
+            if e in val:
+                continue
+            if listo or (fallo is not None and e == fallo[0]):
+                en_curso.discard(e)
+                val[e] = calcula(e)
+                continue
+            if e in en_curso:
+                raise OraculoNoAplicable("bucle combinacional")
+            en_curso.add(e)
+            pila.append((e, True))
+            for f in fuentes(e):
+                if f in en_curso:
+                    raise OraculoNoAplicable("bucle combinacional")
+                if f not in val:
+                    pila.append((f, False))
+    return val
+
+
+def _columnas_de_variables(nombres: Sequence[str]) -> tuple[dict[str, int], int]:
+    n, filas = len(nombres), 1 << len(nombres)
+    cols = {v: sum(1 << i for i in range(filas) if (i >> (n - 1 - k)) & 1)
+            for k, v in enumerate(nombres)}
+    return cols, (1 << filas) - 1
+
+
 def oraculo_expr(exprs: Sequence) -> Callable[[Mapping[str, int]], tuple[int, ...]]:
     """Oráculo de una lista de expresiones: sus valores por evaluación recursiva."""
     exprs = tuple(exprs)
@@ -144,7 +221,23 @@ def oraculo_plano(elements, wires, var_a_id: Mapping[str, str], salidas: Sequenc
     def f(env: Mapping[str, int]) -> tuple[int, ...]:
         vals = evaluar_plano(elements, wires, {i: env[v] for v, i in var_a_id.items()}, fallo)
         return tuple(vals[s] for s in salidas)
+
+    def columnas(nombres: Sequence[str]) -> tuple[int, ...]:
+        cols, mascara = _columnas_de_variables(nombres)
+        vals = evaluar_plano_columnas(elements, wires, {i: cols[v] for v, i in var_a_id.items()},
+                                      mascara, fallo)
+        return tuple(vals[s] for s in salidas)
+    f.columnas = columnas  # type: ignore[attr-defined]
     return f
+
+
+def _columnas(f, nombres: Sequence[str]) -> tuple[int, ...]:
+    """Las salidas de ``f`` en todas las filas, como enteros bit a bit (fila *i* → bit *i*)."""
+    if hasattr(f, "columnas"):
+        return tuple(f.columnas(nombres))
+    filas = [f(_env(nombres, i)) for i in range(1 << len(nombres))]
+    return tuple(sum(int(fila[k]) << i for i, fila in enumerate(filas))
+                 for k in range(len(filas[0]) if filas else 0))
 
 
 def _filas_que_difieren(fa, fb, nombres, dc=()) -> list[int] | None:
@@ -152,8 +245,14 @@ def _filas_que_difieren(fa, fb, nombres, dc=()) -> list[int] | None:
     if len(nombres) > MAX_EXHAUSTIVO:
         return None
     dc = set(dc)
-    return [i for i in range(1 << len(nombres)) if i not in dc
-            and fa(_env(nombres, i)) != fb(_env(nombres, i))]
+    ca, cb = _columnas(fa, nombres), _columnas(fb, nombres)
+    if len(ca) != len(cb):
+        distintas = (1 << (1 << len(nombres))) - 1
+    else:
+        distintas = 0
+        for a, b in zip(ca, cb, strict=True):
+            distintas |= a ^ b
+    return [i for i in range(1 << len(nombres)) if i not in dc and (distintas >> i) & 1]
 
 
 def _entradas(rec: TraceRecorder, entradas: Sequence[tuple[str, str]]) -> list[str]:

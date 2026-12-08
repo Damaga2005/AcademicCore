@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 10: auditoría de los criterios globales
+
+- Pruebas propias de los criterios de aceptación de §18.2 (`tests/test_dl13_criterios_182.py`, `tests/test_dl13_flujo_ui.py`, `tests/test_dl13_f8q_manifiesto.py`), con oráculos escritos en la prueba. Cada criterio vale para los casos que se nombran, no para cualquier entrada.
+- Arreglado (álgebra): una expresión que se reducía a `1` o `0` decía «Reducida, no mínima … F = 1» aunque fuera mínima.
+- Criterio 3, parcial: el editor admite 5 000 elementos, pero el motor certificado simula hasta 1 024 redes y la comprobación frente a una expresión no pasa de 400 niveles. Los dos límites quedan como prueba.
+- «Muéstrame por qué» de una equivalencia evalúa todas las filas a la vez: con 5 000 elementos, de 38,7 s a 1,5 s.
+- Motor F8-Q intacto comprobado con un manifiesto SHA-256 (`tests/f8q_manifiesto.json`) que no necesita git.
+- Las pruebas de accesibilidad e idioma de DL-13 abrían una ruta inexistente y miraban la página oculta; ahora la abren a la vista.
+- La prueba de 30 fps del lienzo medía una sola tanda y falló 1 de 4 veces con la máquina cargada; ahora toma la mejor de 3, con el mismo umbral.
+- Las calculadoras aceptan la coma decimal en sus campos de un número («0,1», «3,5ns»).
+- Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §1.5 y §3.10.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 9 (parcial): catálogo de las vistas y coma decimal
 
 - Los textos de todas las vistas de la página digital salen del catálogo (`ui/textos_digital.py`, 834 claves). Una prueba construye la página con otro idioma y comprueba que ningún texto de las vistas se queda fijo. Quedan fuera los textos que generan los motores.

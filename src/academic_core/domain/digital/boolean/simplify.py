@@ -322,7 +322,10 @@ def simplificar(e: BoolExpr, objetivo: str = "sop", *, max_pasos: int = 500,
 def _n_terminos(e: BoolExpr, objetivo: str) -> int:
     from academic_core.domain.digital.boolean.expr import Const
     if isinstance(e, Const):
-        return 0
+        # Como Quine-McCluskey: el 1 de una suma es un producto vacío (un término) y el 0
+        # de un producto, una suma vacía; la otra constante no tiene términos. Antes se
+        # contaba siempre 0 y un resultado ``1`` (SOP) se declaraba «no mínima» (DL-13 c10).
+        return int(e.value == (1 if objetivo == "sop" else 0))
     top = Or if objetivo == "sop" else And
     return len(e.args) if isinstance(e, top) else 1
 

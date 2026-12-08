@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from academic_core.application import digital_calc as D
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import regional
 from academic_core.ui import textos_digital as TX
 
 
@@ -243,6 +244,15 @@ class DigitalCalcView(QWidget):
             self.widgets[clave] = w
         self._limpia()
 
+    #: Campos de **un** número (con unidad pegada o no), donde la coma decimal de la región se
+    #: pasa a punto (DL-13). Los de listas, bits, hex o expresiones se quedan como están.
+    UN_NUMERO = frozenset({
+        ("bases", "numero"), ("coma_fija", "valor"), ("fx_op", "a"), ("fx_op", "b"),
+        ("formato_fx", "minimo"), ("formato_fx", "maximo"), ("formato_fx", "resolucion"),
+        ("ieee_cod", "valor"), ("ieee_op", "a"), ("ieee_op", "b"), ("reloj", "valor"),
+        ("reloj", "t_alto"), ("fmax", "pd_reg"), ("fmax", "logica"), ("fmax", "setup"),
+        ("fmax", "cd_reg"), ("fmax", "cd_log"), ("fmax", "hold"), ("bus", "f")})
+
     def valores(self) -> dict:
         out = {}
         for k, w in self.widgets.items():
@@ -252,6 +262,8 @@ class DigitalCalcView(QWidget):
                 out[k] = w.currentText().strip() if w.isEditable() else w.currentData()
             elif isinstance(w, QCheckBox):
                 out[k] = w.isChecked()
+            elif (self.cid, k) in self.UN_NUMERO:
+                out[k] = regional.entrada(w.text())
             else:
                 out[k] = w.text()
         return out

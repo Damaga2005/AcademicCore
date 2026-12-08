@@ -67,8 +67,9 @@ def pagina(qapp, tmp_path_factory):
     w = AcademicMainWindow(core)
     w.resize(1440, 900)
     w.show()
-    w.navigate_to("engineering/digital")
+    w.navigate_to("engineering/digital-logic")
     qapp.processEvents()
+    assert w.logic_analyzer_panel.isVisible()      # la ruta existe y la página se ve
     yield w.logic_analyzer_panel
     w.close()
 
@@ -195,6 +196,8 @@ def test_las_comprobaciones_detectan_lo_que_tienen_que_detectar(pagina):
     término aceptado y una puerta en mayúsculas, no."""
     from PySide6.QtWidgets import QComboBox, QLabel, QTextEdit
     anonimos = [QComboBox(pagina), QTextEdit(pagina)]
+    for a in anonimos:
+        a.show()       # un hijo nuevo de una página ya visible nace oculto
     try:
         faltan = controles_sin_nombre(pagina)
         assert sum(f.startswith("QComboBox") for f in faltan) >= 1
@@ -203,6 +206,7 @@ def test_las_comprobaciones_detectan_lo_que_tienen_que_detectar(pagina):
         for a in anonimos:
             a.deleteLater()
     etiqueta = QLabel("Save the file", pagina)
+    etiqueta.show()
     try:
         assert any("Save" in m for m in palabras_inglesas(textos_visibles(pagina)))
     finally:
