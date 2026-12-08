@@ -153,10 +153,25 @@ class HohmannTransfer:
     transfer_time_s: Decimal
     checks: tuple
     hypotheses: tuple = HOHMANN_HYPOTHESES
+    au_m: Decimal | None = None  # la AU del enunciado, si la fija (vista a_au)
 
     @property
     def verified(self) -> bool:
         return bool(self.checks) and all(c.passed for c in self.checks)
+
+    @property
+    def r1_km(self) -> Decimal:
+        return make_context().divide(self.r1_m, Decimal(1000))
+
+    @property
+    def a_au(self) -> Decimal:
+        if self.au_m is None:
+            raise ControlError(ControlStatus.INVALID, "a en AU: el enunciado no fijó la AU")
+        return make_context().divide(self.a_m, self.au_m)
+
+    @property
+    def transfer_time_min(self) -> Decimal:
+        return make_context().divide(self.transfer_time_s, Decimal(60))
 
     @property
     def transfer_time_days(self) -> Decimal:

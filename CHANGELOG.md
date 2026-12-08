@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: maniobras validadas con TU Delft AE2104, diapositivas 10
+
+- **AM-14c (nuevo, OFICIAL):** maniobra con propulsante (`problems.maniobra_con_propulsante`) y
+  `hohmann_alrededor(raise_2=…)`. Vistas `HohmannTransfer.transfer_time_min` y `HohmannPlaneChange.dv_total_km_s`.
+- **Validación** (`tests/test_aero_validacion_oficial_tudelft_ae2104_s10.py`): 32 valores; 24 coinciden y 8 `xfail`
+  (a impresos no reproducibles, R = 6367.137 km impreso en Q7 y una errata aritmética). No soportado: 3.
+- AM-07 sigue PUBLICADA (en Q7e solo coincide ΔV1).
+
+## 2026-12-08 - AerospaceLab: maniobras validadas con TU Delft AE1102, diapositivas 7-8
+
+- **AM-05 (PUBLICADA → OFICIAL), AM-05b (nuevo, OFICIAL) y AM-08 (PUBLICADA → OFICIAL).** Validan la maniobra
+  combinada de la pregunta 3 y la salida tangente con 11 km/s. En la salida tangente, a, e y θ coinciden; el tiempo
+  solo coincide en años.
+- **Motor:**
+  - `problems.maniobra_en_apside` / `maneuvers.apsis_maneuver` (nuevos);
+  - `un_impulso_tangente(departure_dv=…)`;
+  - vistas en `OneTangentBurn`, `CircularOrbit` y `HohmannTransfer`.
+- **Validación.** Coinciden 37 valores, hay 6 `xfail` (diapositiva marcada «VERIFY NUMBERS!» y dos tiempos de
+  vuelo) y 2 excluidos.
+- **Mutaciones:** mueren 12 de 13; el que sobrevive es equivalente.
+
+## 2026-12-08 - AerospaceLab: bielíptica validada con ASU MAE 462, lección 9
+
+- **AM-09 (PARCIAL → OFICIAL).** Coinciden los 19 valores del ejemplo en canónicas: a1, a2, velocidades, Δv1-3,
+  total en ER/TU y km/s, tiempo en TU, horas y días, y la comparación con Hohmann.
+- **Motor (`ae-maneuvers/2`).** `transferencia_bieliptica` gana el modo canónico y la TU del enunciado.
+  `BiellipticTransfer` gana las velocidades de cada elipse, `dv3_signed` y vistas en km/s, horas y días.
+- **Mutaciones:** mueren 10 de 12. Los 2 supervivientes eran comprobaciones redundantes y se han eliminado.
+
+## 2026-12-08 - AerospaceLab: intercepción con Lambert validada con ASU MAE 462, lección 10
+
+- **`orbital/intercept.py` (nuevo, `ae-intercept/1`), entrada `problems.intercepcion`.** Propaga el blanco y
+  calcula c, s, t_p, a_m y t_m. Resuelve Lambert por iteración en p y da α, β, A, B, u1, u2, u_c, v(t1), v(t2) y
+  Δv. La vista `time_of_flight_min(a)` evalúa la ecuación de Lagrange en otro a.
+- **AS-12 (PUBLICADA → OFICIAL) y AS-12b (nuevo, OFICIAL).** Δv = (4.64, −.103, −1.40) km/s coincide.
+- **Validación.** Coinciden 25 valores, hay 5 `xfail` (A redondeado y lo que hereda, y un TOF de la tabla) y 3
+  excluidos (pasos de la bisección).
+- **Mutaciones:** mueren 9 de 10; el que sobrevive es equivalente.
+
 ## 2026-12-08 - AerospaceLab: elementos → (r, v) validado con ASU MAE 462, lección 7
 
 - **AS-20 (PUBLICADA → OFICIAL).** Coinciden r_ECI y v_ECI del ejemplo.

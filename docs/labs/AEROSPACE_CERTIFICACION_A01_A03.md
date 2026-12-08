@@ -11,16 +11,13 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            39         19          9          5          0         10
+A-01            46         16          9          4          0         10
 A-02             5          2         12          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 65 ítems pendientes
+NO CERTIFICADO: 61 ítems pendientes
   - AT-10e [A-01] ORACULO: Transferencia tangente en el perihelio con elipse dada por a (llegada no tangente) — tests de dominio (Simpson y vectores en float); sin caso oficial
-  - AM-05 [A-01] PUBLICADA: Maniobra combinada (cosenos) — tests/test_aero_validacion_oficial_braeunig.py
-  - AM-07 [A-01] PUBLICADA: Hohmann con cambio de plano combinado — tests/test_aero_validacion_oficial_braeunig.py
-  - AM-08 [A-01] PUBLICADA: Un impulso tangente — tests/test_aero_validacion_oficial_braeunig.py
-  - AM-09 [A-01] PARCIAL: Bielíptica — tests/test_aero_validacion_bieliptica_publicada.py
+  - AM-07 [A-01] PUBLICADA: Hohmann con cambio de plano combinado (AE2104 S10 Q7e: ΔV1 coincide; ΔV2 no, por la R impresa) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-12 [A-01] PUBLICADA: Empuje e impulso específico — tests/test_aero_validacion_oficial_braeunig.py
   - AM-14 [A-01] PUBLICADA: Cohete por etapas (distintas) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-16 [A-01] ORACULO: Reparto óptimo del cambio de plano — tests de dominio
@@ -35,7 +32,6 @@ NO CERTIFICADO: 65 ítems pendientes
   - AS-10 [A-01] PARCIAL: Arrastre por vuelta y vida — tests/test_aero_validacion_oficial_braeunig.py
   - AS-11 [A-01] PUBLICADA: Elementos desde (r, v) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-11c [A-01] ORACULO: Elementos desde (r, v), circular (u, l) — tests de dominio
-  - AS-12 [A-01] PUBLICADA: Lambert — tests/test_aero_validacion_oficial_braeunig.py
   - AS-13 [A-01] PUBLICADA: Salida/aproximación hiperbólica, sobrevuelo — tests/test_aero_validacion_oficial_braeunig.py
   - AS-14 [A-01] PARCIAL: Tobera — tests/test_aero_validacion_oficial_braeunig.py
   - AS-15 [A-01] PARCIAL: Cámara de combustión — tests/test_aero_validacion_oficial_braeunig.py

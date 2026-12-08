@@ -8,7 +8,7 @@
 > [`AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`](AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md)). **No** es una
 > fase cerrada ni certificada: la CI de GitHub no se ha ejecutado y la suite completa tampoco.
 >
-> Versiones propias: `ORBIT_STATE_VERSION = "ae-orbit-state/3"` (parábola: `parabolic_time`, `parabolic_anomaly_after`), `LAMBERT_VERSION = "ae-lambert/3"` (casos especiales: `elements_from_state_general`), `STATE_VECTOR_VERSION = "ae-state-vector/3"` (`state_after_true_anomaly_change`), `PATCHED_MISSION_VERSION = "ae-patched-mission/1"`, `CANONICAL_TRIP_VERSION = "ae-canonical-trip/1"` (`tangent_transfer`, `hohmann_round_trip`), `RADIUS_CROSSING_VERSION = "ae-radius-crossing/1"` (`radius_crossing`);
+> Versiones propias: `ORBIT_STATE_VERSION = "ae-orbit-state/3"` (parábola: `parabolic_time`, `parabolic_anomaly_after`), `LAMBERT_VERSION = "ae-lambert/3"` (casos especiales: `elements_from_state_general`), `STATE_VECTOR_VERSION = "ae-state-vector/3"` (`state_after_true_anomaly_change`), `PATCHED_MISSION_VERSION = "ae-patched-mission/1"`, `CANONICAL_TRIP_VERSION = "ae-canonical-trip/1"` (`tangent_transfer`, `hohmann_round_trip`), `RADIUS_CROSSING_VERSION = "ae-radius-crossing/1"` (`radius_crossing`), `INTERCEPT_VERSION = "ae-intercept/1"` (`interception`);
 > `ENGINE_VERSION = "f16-orbital/1"` no cambia.
 
 ## Archivos

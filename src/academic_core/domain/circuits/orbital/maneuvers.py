@@ -65,7 +65,7 @@ from academic_core.domain.circuits.orbital.transfers import (
     hohmann_transfer,
 )
 
-MANEUVERS_VERSION = "ae-maneuvers/1"
+MANEUVERS_VERSION = "ae-maneuvers/2"
 
 IMPULSIVE_HYPOTHESES = (
     "dos cuerpos (sin perturbaciones)",
@@ -152,6 +152,16 @@ class CircularOrbit:
     @property
     def period_min(self) -> Decimal:
         return make_context().divide(self.period_s, Decimal(60))
+
+    @property
+    def v_escape_km_s(self) -> Decimal:
+        return make_context().divide(self.v_escape_m_s, Decimal(1000))
+
+    @property
+    def dv_to_escape_km_s(self) -> Decimal:
+        """Δv tangencial de la circular a la parábola de escape en el mismo punto: v_esc − v."""
+        ctx = make_context()
+        return ctx.divide(ctx.subtract(self.v_escape_m_s, self.v_m_s), Decimal(1000))
 
 
 def circular_orbit(r_m: Decimal, mu_m3_s2: Decimal) -> CircularOrbit:
@@ -368,6 +378,10 @@ class HohmannPlaneChange:
     def dv2_km_s(self) -> Decimal:
         return make_context().divide(self.dv2_m_s, Decimal(1000))
 
+    @property
+    def dv_total_km_s(self) -> Decimal:
+        return make_context().divide(self.dv_total_m_s, Decimal(1000))
+
 
 def hohmann_with_plane_change(r1_m: Decimal, r2_m: Decimal, mu_m3_s2: Decimal,
                               delta_i_rad: Decimal) -> HohmannPlaneChange:
@@ -409,6 +423,7 @@ class OneTangentBurn:
         "llegada a rB antes del apocentro; Δv_B combina el cambio de módulo y el ángulo φ",
     )
     departure_true_anomaly_rad: Decimal = Decimal(0)
+    au_m: Decimal | None = None
 
     @property
     def verified(self) -> bool:
@@ -440,6 +455,29 @@ class OneTangentBurn:
     @property
     def time_of_flight_days(self) -> Decimal:
         return make_context().divide(self.time_of_flight_s, Decimal(86400))
+
+    @property
+    def time_of_flight_years(self) -> Decimal:
+        """Años julianos (365.25 días)."""
+        return make_context().divide(self.time_of_flight_s, Decimal("31557600"))
+
+    @property
+    def a_km(self) -> Decimal:
+        return make_context().divide(self.a_m, Decimal(1000))
+
+    @property
+    def a_au(self) -> Decimal:
+        if self.au_m is None:
+            raise ControlError(ControlStatus.INVALID, "a en AU: el enunciado no fijó la AU")
+        return make_context().divide(self.a_m, self.au_m)
+
+    @property
+    def v_initial_km_s(self) -> Decimal:
+        return make_context().divide(self.v_initial_m_s, Decimal(1000))
+
+    @property
+    def v_transfer_a_km_s(self) -> Decimal:
+        return make_context().divide(self.v_transfer_a_m_s, Decimal(1000))
 
     def departure_phase_angle_rad(self, target_angular_velocity_rad_s: Decimal) -> Decimal:
         """Ángulo de fase en la salida: γ = Δν - ω_destino·TOF (destino en órbita circular)."""
@@ -554,6 +592,104 @@ def one_tangent_burn(r_a_m: Decimal, r_b_m: Decimal, a_transfer_m: Decimal,
                           departure_true_anomaly_rad=nu_dep)
 
 
+# -- maniobra en un ápside común (coplanaria o con cambio de inclinación) --------
+
+@dataclass(frozen=True)
+class ApsisManeuver:
+    mu_m3_s2: Decimal
+    rp1_m: Decimal
+    ra1_m: Decimal
+    rp2_m: Decimal
+    ra2_m: Decimal
+    r_burn_m: Decimal
+    apsis_1: str            # «circular», «pericentro» o «apocentro» de la órbita 1
+    apsis_2: str
+    v1_m_s: Decimal
+    v2_m_s: Decimal
+    delta_i_rad: Decimal
+    dv_m_s: Decimal
+    checks: tuple
+    hypotheses: tuple = IMPULSIVE_HYPOTHESES + (
+        "las dos órbitas comparten un ápside (velocidades horizontales en el punto de la maniobra)",
+        "el giro del plano es el cambio de inclinación, en la línea de nodos que pasa por ese ápside",
+    )
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def v1_km_s(self) -> Decimal:
+        return make_context().divide(self.v1_m_s, Decimal(1000))
+
+    @property
+    def v2_km_s(self) -> Decimal:
+        return make_context().divide(self.v2_m_s, Decimal(1000))
+
+    @property
+    def dv_km_s(self) -> Decimal:
+        return make_context().divide(self.dv_m_s, Decimal(1000))
+
+
+def apsis_maneuver(rp1_m: Decimal, ra1_m: Decimal, rp2_m: Decimal, ra2_m: Decimal, mu_m3_s2: Decimal,
+                   delta_i_rad: Decimal) -> ApsisManeuver:
+    """Δv de una maniobra impulsiva en el ápside común de dos órbitas (ley de cosenos con Δi)."""
+    rp1, ra1, rp2, ra2 = (_pos(x, n) for x, n in ((rp1_m, "rp1"), (ra1_m, "ra1"), (rp2_m, "rp2"), (ra2_m, "ra2")))
+    mu = _pos(mu_m3_s2, "mu")
+    di = _dec(delta_i_rad, "Δi")
+    if rp1 > ra1 or rp2 > ra2:
+        raise ControlError(ControlStatus.INVALID, "el pericentro no puede superar al apocentro")
+    if (rp1, ra1) == (rp2, ra2) and di == 0:
+        raise ControlError(ControlStatus.INVALID, "las dos órbitas son la misma: no hay maniobra")
+    common = sorted({rp1, ra1} & {rp2, ra2})
+    if not common:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "las órbitas no comparten ningún ápside: la maniobra no es tangente en un punto común")
+    if len(common) > 1:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "las órbitas comparten los dos ápsides: el punto de la maniobra es ambiguo")
+    r = common[0]
+    ctx = make_context()
+
+    def where(rp: Decimal, ra: Decimal) -> str:
+        return "circular" if rp == ra else ("pericentro" if r == rp else "apocentro")
+
+    def speed(rp: Decimal, ra: Decimal) -> Decimal:
+        return vis_viva_velocity_m_s(r, ctx.divide(ctx.add(rp, ra), Decimal(2)), mu)
+
+    def h(rp: Decimal, ra: Decimal) -> Decimal:
+        return decimal_sqrt(ctx.divide(ctx.multiply(ctx.multiply(Decimal(2), mu), ctx.multiply(rp, ra)),
+                                       ctx.add(rp, ra)))
+
+    v1, v2 = speed(rp1, ra1), speed(rp2, ra2)
+    burn = combined_burn(v1, v2, di)
+    checks = (
+        compare("órbita 1: v = h/r en el ápside", v1, ctx.divide(h(rp1, ra1), r)),
+        compare("órbita 2: v = h/r en el ápside", v2, ctx.divide(h(rp2, ra2), r)),
+    ) + tuple(burn.checks)
+    return ApsisManeuver(mu, rp1, ra1, rp2, ra2, r, where(rp1, ra1), where(rp2, ra2), v1, v2, burn.angle_rad,
+                         burn.dv_m_s, checks)
+
+
+@dataclass(frozen=True)
+class ManeuverPropellant:
+    """Una maniobra (cualquier resultado con Δv) y el encendido que la paga."""
+    maneuver: object
+    burn: object
+
+    @property
+    def verified(self) -> bool:
+        return bool(self.maneuver.verified and self.burn.verified)
+
+    @property
+    def dv_m_s(self) -> Decimal:
+        return self.burn.delta_v_m_s
+
+    @property
+    def propellant_kg(self) -> Decimal:
+        return self.burn.propellant_mass_kg
+
+
 # -- bielíptica -----------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -570,6 +706,15 @@ class BiellipticTransfer:
     dv_total_m_s: Decimal
     transfer_time_s: Decimal
     checks: tuple
+    v_circ_1: Decimal | None = None   # órbita inicial
+    v_circ_2: Decimal | None = None   # órbita final
+    v1_r1: Decimal | None = None      # elipse 1 en r1
+    v1_rb: Decimal | None = None      # elipse 1 en rb
+    v2_rb: Decimal | None = None      # elipse 2 en rb
+    v2_r2: Decimal | None = None      # elipse 2 en r2
+    units: str = "SI"                 # «canonical»: longitudes en DU, velocidades en DU/TU, tiempo en TU
+    du_m: Decimal | None = None
+    tu_s: Decimal | None = None
     hypotheses: tuple = IMPULSIVE_HYPOTHESES + (
         "órbitas inicial y final circulares y coplanarias",
         "dos semielipses tangentes con apocentro común rb >= max(r1, r2)",
@@ -578,6 +723,38 @@ class BiellipticTransfer:
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
+
+    @property
+    def dv3_signed(self) -> Decimal:
+        """v_circ(r2) − v_elipse2(r2): negativo si la última maniobra frena (r2 < rb)."""
+        return make_context().subtract(self.v_circ_2, self.v2_r2)
+
+    def _speed_unit_km_s(self) -> Decimal:
+        if self.tu_s is None:  # en SI no hay TU (solo la fija el modo canónico)
+            raise ControlError(ControlStatus.INVALID,
+                               "velocidad canónica en km/s: solo en modo canónico con la TU del enunciado")
+        ctx = make_context()
+        return ctx.divide(ctx.divide(self.du_m, self.tu_s), Decimal(1000))
+
+    @property
+    def dv_total_canonical_km_s(self) -> Decimal:
+        """Δv total (DU/TU) pasado a km/s con la DU y la TU del enunciado."""
+        return make_context().multiply(self.dv_total_m_s, self._speed_unit_km_s())
+
+    def _time_s(self) -> Decimal:
+        if self.units == "canonical":
+            if self.tu_s is None:
+                raise ControlError(ControlStatus.INVALID, "tiempo en horas: el enunciado no fijó la TU")
+            return make_context().multiply(self.transfer_time_s, self.tu_s)
+        return self.transfer_time_s
+
+    @property
+    def transfer_time_h(self) -> Decimal:
+        return make_context().divide(self._time_s(), Decimal(3600))
+
+    @property
+    def transfer_time_days(self) -> Decimal:
+        return make_context().divide(self._time_s(), Decimal(86400))
 
 
 def bielliptic_transfer(r1_m: Decimal, r2_m: Decimal, rb_m: Decimal,
@@ -622,7 +799,8 @@ def bielliptic_transfer(r1_m: Decimal, r2_m: Decimal, rb_m: Decimal,
         compare("elipse 2: v(r2) = h2/r2", v2, ctx.divide(h2, r2)),
     )
     return BiellipticTransfer(mu, r1, r2, rb, a1, a2, dv1, dv2, dv3,
-                              ctx.add(ctx.add(dv1, dv2), dv3), t, checks)
+                              ctx.add(ctx.add(dv1, dv2), dv3), t, checks,
+                              v_circ_1=vc1, v_circ_2=vc2, v1_r1=v1, v1_rb=v1b, v2_rb=v2b, v2_r2=v2)
 
 
 # -- escape y esfera de influencia ---------------------------------------------

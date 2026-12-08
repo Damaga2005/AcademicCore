@@ -89,6 +89,7 @@ from academic_core.domain.circuits.orbital.rocket import (
 )
 from academic_core.domain.circuits.orbital.transfers import (
     HohmannTransfer,
+    compare,
     hohmann_transfer,
     require_verified,
 )
@@ -132,22 +133,33 @@ def _orbit_radius(*, mu: Decimal, r: str | None, altitude: str | None,
 def hohmann_alrededor(*, mu: str, r1: str | None = None, r2: str | None = None,
                       body_radius: str | None = None, altitude_1: str | None = None,
                       altitude_2: str | None = None, period_1: str | None = None,
-                      period_2: str | None = None, au: str | None = None) -> HohmannTransfer:
+                      period_2: str | None = None, au: str | None = None,
+                      raise_2: str | None = None) -> HohmannTransfer:
     """Hohmann entre órbitas circulares de un mismo cuerpo.
 
     Cada órbita se da por su radio (``r1``/``r2``), por su altitud
     (``altitude_1``/``altitude_2``, con ``body_radius``) **o** por su
     periodo (``period_1``/``period_2``, p. ej. la geosíncrona con el día
-    sidéreo que fije el enunciado). Radios en ``AU`` exigen ``au``.
+    sidéreo que fije el enunciado). Radios en ``AU`` exigen ``au``. La órbita 2
+    también puede darse como «``raise_2`` más alta» que la 1 (r2 = r1 + raise_2;
+    negativo, más baja).
     """
     mu_v = S.parse_positive(mu, "mu", label="mu")
-    res = hohmann_transfer(
-        _orbit_radius(mu=mu_v, r=r1, altitude=altitude_1, period=period_1,
-                      body_radius=body_radius, who="órbita 1", au=au),
-        _orbit_radius(mu=mu_v, r=r2, altitude=altitude_2, period=period_2,
-                      body_radius=body_radius, who="órbita 2", au=au),
-        mu_v)
+    r1_v = _orbit_radius(mu=mu_v, r=r1, altitude=altitude_1, period=period_1,
+                         body_radius=body_radius, who="órbita 1", au=au)
+    if raise_2 is not None:
+        if r2 is not None or altitude_2 is not None or period_2 is not None:
+            raise ControlError(ControlStatus.INVALID, "órbita 2: dé raise_2 o r2/altitude_2/period_2 (uno)")
+        r2_v = make_context().add(r1_v, S.parse(raise_2, "length", label="subida de la órbita 2"))
+        if r2_v <= 0:
+            raise ControlError(ControlStatus.INVALID, "órbita 2: radio no positivo")
+    else:
+        r2_v = _orbit_radius(mu=mu_v, r=r2, altitude=altitude_2, period=period_2,
+                             body_radius=body_radius, who="órbita 2", au=au)
+    res = hohmann_transfer(r1_v, r2_v, mu_v)
     require_verified(res.checks, "Hohmann")
+    if au is not None:
+        res = dataclasses.replace(res, au_m=S.parse_positive(au, "length", label="1 AU"))
     return res
 
 
@@ -353,21 +365,104 @@ def angulo_cambio_de_plano(*, inclination_1: str, raan_1: str,
     return res
 
 
-def un_impulso_tangente(*, mu: str, a_transfer: str, body_radius: str | None = None,
-                        au: str | None = None, **orbits: str) -> OneTangentBurn:
-    """Transferencia de un impulso tangente (salida en el pericentro).
+def un_impulso_tangente(*, mu: str, a_transfer: str | None = None, departure_dv: str | None = None,
+                        body_radius: str | None = None, au: str | None = None,
+                        **orbits: str) -> OneTangentBurn:
+    """Transferencia de un impulso tangente (salida en el pericentro hacia fuera, en el apocentro hacia dentro).
 
     Órbitas por ``r1``/``altitude_1``/``period_1`` (salida) y
-    ``r2``/``altitude_2``/``period_2`` (llegada).
+    ``r2``/``altitude_2``/``period_2`` (llegada). La elipse se da por su semieje (``a_transfer``)
+    o por el Δv tangencial de salida sobre la circular (``departure_dv``, módulo; suma hacia fuera y
+    resta hacia dentro): a sale de vis-viva.
     """
     _only(orbits, {"r1", "altitude_1", "period_1", "r2", "altitude_2", "period_2"})
+    if (a_transfer is None) == (departure_dv is None):
+        raise ControlError(ControlStatus.INVALID, "dé a_transfer o departure_dv (uno de los dos)")
     mu_v = S.parse_positive(mu, "mu", label="mu")
     r1 = _orbit_kw(mu_v, _sfx(orbits, "1"), "", "órbita 1", body_radius, au)
     r2 = _orbit_kw(mu_v, _sfx(orbits, "2"), "", "órbita 2", body_radius, au)
-    res = one_tangent_burn(r1, r2, S.parse_positive(a_transfer, "length",
-                                                    label="a de transferencia", au=au),
-                           mu_v)
+    if a_transfer is not None:
+        a = S.parse_positive(a_transfer, "length", label="a de transferencia", au=au)
+        dv = None
+    else:
+        ctx = make_context()
+        dv = S.parse_positive(departure_dv, "speed", label="Δv de salida")
+        vc = decimal_sqrt(ctx.divide(mu_v, r1))
+        v = ctx.add(vc, dv) if r2 > r1 else ctx.subtract(vc, dv)
+        if v <= 0:
+            raise ControlError(ControlStatus.INVALID, "Δv de salida mayor que la velocidad circular")
+        inv_a = ctx.subtract(ctx.divide(Decimal(2), r1), ctx.divide(ctx.multiply(v, v), mu_v))
+        if inv_a <= 0:
+            raise ControlError(ControlStatus.UNSUPPORTED, "Δv de salida de escape: la transferencia no es elíptica")
+        a = ctx.divide(Decimal(1), inv_a)
+    res = one_tangent_burn(r1, r2, a, mu_v)
+    if dv is not None:
+        res = dataclasses.replace(res, checks=res.checks + (
+            compare("Δv de salida recalculado = dado", res.dv_a_m_s, dv, Decimal("1E-25")),))
+    if au is not None:
+        res = dataclasses.replace(res, au_m=S.parse_positive(au, "length", label="1 AU"))
     require_verified(res.checks, "un impulso tangente")
+    return res
+
+
+def maniobra_con_propulsante(*, maneuver: str, initial_mass: str, isp: str | None = None,
+                             exhaust_velocity: str | None = None, **data):
+    """Δv de una maniobra (``"apside"``: ``maniobra_en_apside``; ``"hohmann"``: ``hohmann_alrededor``) y el
+    propulsante que consume con la masa inicial dada (Tsiolkovsky, c dada o c = g0·Isp)."""
+    from academic_core.domain.circuits.orbital.maneuvers import ManeuverPropellant
+    if maneuver == "apside":
+        man = maniobra_en_apside(**data)
+        dv = man.dv_m_s
+    elif maneuver == "hohmann":
+        man = hohmann_alrededor(**data)
+        dv = man.dv_total_m_s
+    else:
+        raise ControlError(ControlStatus.INVALID, "maneuver: 'apside' o 'hohmann'")
+    burn = propulsante_desde_masa_inicial(initial_mass=initial_mass, delta_v=f"{dv} m/s",
+                                          exhaust_velocity=exhaust_velocity, isp=isp)
+    return ManeuverPropellant(man, burn)
+
+
+def maniobra_en_apside(*, mu: str, body_radius: str | None = None, inclination_1: str = "0 deg",
+                       inclination_2: str = "0 deg", **orbits: str):
+    """Maniobra impulsiva en el ápside común de dos órbitas (coplanarias o con Δi = i1 − i2).
+
+    Cada órbita k (1, 2) por ``altitude_k`` o ``r_k`` (circular) o por ``perigee_altitude_k`` y
+    ``apogee_altitude_k`` (o ``r_perigee_k`` y ``r_apogee_k``); las altitudes exigen ``body_radius``.
+    El motor busca el ápside común y da v en cada órbita y el Δv (ley de cosenos)."""
+    from academic_core.domain.circuits.orbital.maneuvers import apsis_maneuver
+    keys = {"altitude", "r", "perigee_altitude", "apogee_altitude", "r_perigee", "r_apogee"}
+    _only(orbits, {f"{k}_{n}" for k in keys for n in ("1", "2")})
+    ctx = make_context()
+
+    def length(text: str, alt: bool, label: str) -> Decimal:
+        if not alt:
+            return S.parse_positive(text, "length", label=label)
+        if body_radius is None:
+            raise ControlError(ControlStatus.INVALID, f"{label}: con altitudes hace falta body_radius")
+        return ctx.add(S.parse_positive(body_radius, "length", label="radio del cuerpo"),
+                       S.parse_nonnegative(text, "length", label=label))
+
+    def apsides(n: str) -> tuple:
+        given = {k: orbits[f"{k}_{n}"] for k in keys if orbits.get(f"{k}_{n}") is not None}
+        if set(given) in ({"altitude"}, {"r"}):
+            (k, t), = given.items()
+            r = length(t, k == "altitude", f"órbita {n}")
+            return r, r
+        if set(given) == {"perigee_altitude", "apogee_altitude"}:
+            return (length(given["perigee_altitude"], True, f"perigeo {n}"),
+                    length(given["apogee_altitude"], True, f"apogeo {n}"))
+        if set(given) == {"r_perigee", "r_apogee"}:
+            return (length(given["r_perigee"], False, f"perigeo {n}"),
+                    length(given["r_apogee"], False, f"apogeo {n}"))
+        raise ControlError(ControlStatus.INVALID,
+                           f"órbita {n}: dé altitude/r (circular) o perigeo y apogeo (altitudes o radios)")
+
+    (rp1, ra1), (rp2, ra2) = apsides("1"), apsides("2")
+    di = ctx.subtract(S.parse(inclination_1, "angle", label="inclinación 1"),
+                      S.parse(inclination_2, "angle", label="inclinación 2"))
+    res = apsis_maneuver(rp1, ra1, rp2, ra2, S.parse_positive(mu, "mu", label="mu"), di)
+    require_verified(res.checks, "maniobra en un ápside")
     return res
 
 
@@ -384,8 +479,31 @@ def fase_salida_un_impulso(*, target_angular_velocity: str, **transfer: str) -> 
 
 
 def transferencia_bieliptica(*, mu: str, rb: str, body_radius: str | None = None,
-                             **orbits: str) -> BiellipticTransfer:
-    """Bielíptica entre dos órbitas circulares con apocentro intermedio ``rb``."""
+                             time_unit: str | None = None, **orbits: str) -> BiellipticTransfer:
+    """Bielíptica entre dos órbitas circulares con apocentro intermedio ``rb``.
+
+    Con ``mu`` canónico («1 DU^3/TU^2») el enunciado fija DU = ``body_radius``; las órbitas van como
+    altitudes (km sobre ese radio) o radios en DU, y ``rb`` en DU. ``time_unit`` (opcional) es la TU
+    del enunciado, para pasar el Δv a km/s y el tiempo a horas."""
+    if _is_canonical(mu):
+        _only(orbits, {"r1", "altitude_1", "r2", "altitude_2"})
+        du = S.parse_positive(body_radius, "length", label="radio del cuerpo (fija la DU)")
+        ctx = make_context()
+
+        def radius(k: str) -> Decimal:
+            r, alt = orbits.get(f"r{k}"), orbits.get(f"altitude_{k}")
+            if (r is None) == (alt is None):
+                raise ControlError(ControlStatus.INVALID, f"órbita {k}: da r{k} (DU) o altitude_{k} (uno)")
+            if r is not None:
+                return _canon(r, "length", f"r{k}")
+            return ctx.add(Decimal(1), ctx.divide(S.parse_nonnegative(alt, "length", label=f"altitud {k}"), du))
+
+        tu = None if time_unit is None else S.parse_positive(time_unit, "time", label="TU")
+        res = bielliptic_transfer(radius("1"), radius("2"), _canon(rb, "length", "rb"), _canon(mu, "mu", "mu"))
+        require_verified(res.checks, "bielíptica")
+        return dataclasses.replace(res, units="canonical", du_m=du, tu_s=tu)
+    if time_unit is not None:
+        raise ControlError(ControlStatus.INVALID, "time_unit solo con mu canónico")
     _only(orbits, {"r1", "altitude_1", "period_1", "r2", "altitude_2", "period_2"})
     mu_v = S.parse_positive(mu, "mu", label="mu")
     r1 = _orbit_kw(mu_v, _sfx(orbits, "1"), "", "órbita 1", body_radius)
@@ -1395,6 +1513,17 @@ def estado_desde_elementos(*, mu: str, e: str, inclination: str, raan: str | Non
         true_longitude_of_perigee_rad=_opt_angle(true_longitude_of_perigee, "ϖ"),
         true_longitude_rad=_opt_angle(true_longitude, "λ"))
     require_verified(res.checks, "estado desde elementos")
+    return res
+
+
+def intercepcion(*, mu: str, r1: list, v1: list, r_target: list, v_target: list, time_of_flight: str):
+    """Intercepción a tiempo fijo: propaga el blanco, resuelve Lambert (forma de Lagrange) y da Δv."""
+    from academic_core.domain.circuits.orbital.intercept import interception
+    res = interception(_vector(r1, "length", "r1"), _vector(v1, "speed", "v1"),
+                       _vector(r_target, "length", "r blanco"), _vector(v_target, "speed", "v blanco"),
+                       S.parse_positive(time_of_flight, "time", label="tiempo de vuelo"),
+                       S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "intercepción")
     return res
 
 

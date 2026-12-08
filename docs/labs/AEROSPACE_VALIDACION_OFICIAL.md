@@ -42,8 +42,9 @@ soluciones numéricas impresas. Otras fuentes revisadas y descartadas en esta ta
 - MIT OCW 16.346, *Exercises 04*: los enunciados no traen solución numérica;
 - ASU/IIT (M. Peet), lección 20, ejemplo «parking orbit 191.34 km → 35 781 km»: unidades canónicas
   (ER, TU) sin dar el radio terrestre ni μ, y cifras de 3 dígitos; no catalogado;
-- TU Delft AE2104 diapositivas 10 y AE1102 diapositivas 7-8: las respuestas están en las notas, pero los
-  enunciados están en imágenes que `pdftotext` no extrae; no catalogados.
+- TU Delft AE2104 diapositivas 10: las respuestas están en las notas, pero los enunciados están en imágenes que
+  `pdftotext` no extrae; no catalogadas. Las AE1102 diapositivas 7-8 se leyeron renderizadas el 2026-12-08 y
+  están catalogadas en `AEROSPACE_VALIDACION_OFICIAL_TUDELFT_AE1102.md`; las AE2104 diapositivas 10 (maniobras), en `AEROSPACE_VALIDACION_OFICIAL_TUDELFT_AE2104_S10.md`.
 
 ## Método
 
