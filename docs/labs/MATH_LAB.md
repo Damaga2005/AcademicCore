@@ -211,7 +211,7 @@ Cada bloque lista el **tipo de ejercicio**, los **pasos con el porqué del méto
 
 ### 4.8 Matemática discreta: lógica, conjuntos, inducción, recurrencias y complejidad
 
-*Plug-in de verificación:* `DIGITAL_DESIGN_LAB` (`boolean/equiv.py`) se registra como segundo camino de la lógica proposicional; `math` no lo importa.
+*Plug-in de verificación (diseño, **no implementado**):* `DIGITAL_DESIGN_LAB` debía registrarse como segundo camino de la lógica proposicional; `math` no lo importa. Auditoría del 2026-12-07: `boolean/equiv.py` no existe y nadie llama a `contract.registrar_verificador`, así que `contract.verificadores()` devuelve `()` en producción.
 
 | Tipo de ejercicio | Pasos y por qué ese método | Hipótesis que se comprueban | Verificación (2.º camino) | Gráfica | Resp. |
 |---|---|---|---|---|---|
@@ -239,7 +239,7 @@ Cada bloque lista el **tipo de ejercicio**, los **pasos con el porqué del méto
 
 ### 4.10 Códigos lineales, compartición de secretos y clave pública
 
-*Plug-in de verificación:* `DIGITAL_DESIGN_LAB` registra su LFSR (`calc/crc.py`) como segundo camino del CRC frente a la división polinómica de esta sección; `math` no importa `digital`.
+*Plug-in de verificación (diseño, **no implementado**):* `DIGITAL_DESIGN_LAB` debía registrar su LFSR como segundo camino del CRC frente a la división polinómica de esta sección; `math` no importa `digital`. Auditoría del 2026-12-07: `calc/crc.py` no existe y no hay verificador registrado.
 
 | Tipo de ejercicio | Pasos y por qué ese método | Hipótesis que se comprueban | Verificación (2.º camino) | Gráfica | Resp. |
 |---|---|---|---|---|---|
@@ -1539,6 +1539,7 @@ Orden pensado para que lo **de más uso** llegue antes y cada fase sea demostrab
 | **ML-20** Markov, MDP y refuerzo (v2, **G**) | Bloque 12 con el simulador de eventos. **Implementado (2026-10-07):** absorción N = (I−Q)⁻¹ exacta con N·(I−Q) = I, clasificación con periodos por mcd, MDP con v = (I−γP)⁻¹R y residuo 0, iteración de valor = solución directa, episodio a mano (MC = media muestral, TD/SARSA/Q), bandidos con Qₙ exacta, REINFORCE con gradiente numérico; operación `refuerzo` (lo de ML-12 no se duplica) | M |
 | **ML-21** Matemáticas financieras (v2, **G**) | Bloque 14. **Implementado (2026-10-07):** interés simple/compuesto m/continuo con TAE y regla del 72, despeje con ln, VAN, TIR por bisección, anualidad de amortización, bono (Macaulay, modificada y convexidad), futuro, payoff, árbol CRR con q, Black-Scholes con griegas, σ implícita por Newton sobre la vega, Monte Carlo sembrado con error 1/√N, Markowitz por KKT lineal, **frontera eficiente** y Sharpe/VaR; operación `finanzas` (15 cálculos) | M-L |
 | **ML-22** Física auxiliar (v2, **E** para `U(x)`; parte térmica **opcional**; órbitas **G**) | Bloque 19: `U(x)` siempre; termodinámica del gas ideal y Maxwell-Boltzmann, Planck y Stefan solo si se activan (D10, D12); **órbitas y visibilidad (D12, G)**. **Implementado (2026-10-07):** equilibrios por barrido+bisección con U″, ω exacta en cuadráticas, v_max, periodo por cuadratura sen² = RK4, retrato de fases; gas lineal/parabólico/isotermo con T_max, ΔS doble y ciclo con Clausius; Kepler por bisección+Newton (e=0 círculo), órbita circular, visibilidad; MB con norma y ⟨v²⟩, Planck π⁴/15 con σ; calculadora `fisica` | S |
+| **ML-24 … ML-37** (ampliaciones fechadas, 2026-11-19 … 2026-11-20; no hay ML-23 registrada) | No figuraban en esta tabla. Su alcance y evidencia están en las actualizaciones fechadas de `docs/gates/GATE-MATH-LAB-CERTIFICATION.md` (cotas y sup/inf, sustitución de Euler, grandes números, grupos finitos, verificador de certificados, autovectores irracionales, rango paramétrico, Puiseux, etc.) y en `MATHLAB-HUECOS-TEORICOS.md`. Llevan a 131 las operaciones registradas. | — |
 
 **Cada fase incluye las calculadoras de su bloque (§8), con pasos y verificación completos.** S ≈ días, M ≈ 1–2 semanas, L ≈ 3–5, XL > 5. **Orden recomendado (v1):** ML-0 → ML-1 → ML-2 → ML-3 → ML-5 → ML-6 → ML-7 → ML-4 → ML-8 → ML-9 → ML-10 → ML-11.
 

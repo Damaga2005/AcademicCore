@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 AREAS: tuple[tuple[str, str], ...] = (
     ("home", "Inicio"),
-    ("learn", "Aprender"),
+    ("learn", "Asignaturas"),
     ("practice", "Practicar"),
     ("engineering", "Circuitos electrónicos"),
     ("settings", "Ajustes"),
@@ -32,6 +32,7 @@ class Route:
 
 ROUTES: tuple[Route, ...] = (
     Route("home", "home", "Inicio", "dashboard", section=False),
+    Route("learn/subjects", "learn", "Asignaturas", "subjects"),
     Route("learn/subject/summary", "learn", "Resumen", "overview", needs_subject=True),
     Route("learn/subject/activities", "learn", "Actividades", "activities", needs_subject=True),
     Route("learn/subject/grades", "learn", "Notas", "grades", needs_subject=True),
@@ -58,6 +59,7 @@ _BY_ID = {r.id: r for r in ROUTES}
 # Keys accepted by navigate_to()/_navigate() before the shell existed.
 LEGACY: dict[str, str] = {
     "home": "home",
+    "subjects": "learn/subjects",
     "overview": "learn/subject/summary",
     "activities": "learn/subject/activities",
     "grades": "learn/subject/grades",

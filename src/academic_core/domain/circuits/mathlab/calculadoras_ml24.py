@@ -12,7 +12,9 @@ from academic_core.domain.circuits.mathlab.cotas_racionales import compara, encl
 from academic_core.domain.circuits.mathlab.sup_inf import analiza as analiza_conjunto
 from academic_core.domain.circuits.mathlab.trace import Trace
 
-_OPS = r"<=|>=|==|!=|<|>"
+_OPS = r"<=|>=|==|!=|<|>|="
+#: tope del refinado automático de ``orden`` (coste de las cotas, no corrección).
+_ORDEN_MAX = 18
 
 
 def _cotas(peticion: C.Peticion) -> C.Resultado:
@@ -20,6 +22,7 @@ def _cotas(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "expr" not in e:
         raise C.error("BAD_INPUT", "cotas espera {'expr': 'a < b', 'orden': 6}")
     expr = str(e["expr"])
+    fijado = "orden" in e
     orden = int(e.get("orden", 6))
     partes = re.split(f"({_OPS})", expr)
     if len(partes) != 3:
@@ -27,8 +30,19 @@ def _cotas(peticion: C.Peticion) -> C.Resultado:
                       "la desigualdad necesita un operador: <, <=, >, >=, =, !=")
     izq, op, der = (p.strip() for p in partes)
     op = {"=": "=", "==": "="}.get(op, op)
-    a, b = enclosure(izq, orden), enclosure(der, orden)
+    try:
+        a, b = enclosure(izq, orden), enclosure(der, orden)
+    except (ValueError, SyntaxError) as exc:
+        raise C.unsupported(f"cotas no sabe acotar {expr}: {exc}") from None
     decision = compara(a, b, op)
+    refinado = []
+    # 2026-12-07: sin «orden» explícito, una comparación indecisa se reintenta con
+    # órdenes mayores (cotas más finas). Con «orden» dado se respeta tal cual.
+    while decision is None and not fijado and orden < _ORDEN_MAX:
+        refinado.append(orden)
+        orden = min(_ORDEN_MAX, orden + 4)
+        a, b = enclosure(izq, orden), enclosure(der, orden)
+        decision = compara(a, b, op)
     if decision is None:
         raise C.unsupported(
             f"las cotas no deciden {expr}: {izq} en {a.texto()}, {der} en {b.texto()}")
@@ -36,6 +50,10 @@ def _cotas(peticion: C.Peticion) -> C.Resultado:
     traza = Trace()
     traza.metodo("cotas.busqueda", "cotas racionales rigurosas para cada lado",
                  why="se acota cada expresión con fracciones exactas y se comparan los intervalos")
+    if refinado:
+        traza.regla("cotas.refinado",
+                    f"órdenes {', '.join(map(str, refinado))} indecisos; decide el orden {orden}",
+                    why="los intervalos se solapaban: se afinan las cotas hasta separarlos")
     traza.regla("cotas.izquierda", f"{izq} ∈ {a.texto()}",
                 after=f"{izq} ∈ {a.texto()}", latex=f"{izq}\\in{a.texto()}")
     traza.regla("cotas.derecha", f"{der} ∈ {b.texto()}",

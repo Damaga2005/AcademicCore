@@ -15,7 +15,7 @@ def test_legacy_keys_resolve_to_known_routes():
 
 def test_every_page_of_the_ia_is_reachable():
     targets = {r.target for r in routes.ROUTES}
-    assert targets == {"dashboard", "overview", "activities", "grades", "planning", "mastery", "library",
+    assert targets == {"dashboard", "subjects", "overview", "activities", "grades", "planning", "mastery", "library",
                        "documents", "math", "physics", "exercises", "sessions", "plan", "circuits", "analysis",
                        "lab", "digital", "aerospace", "signals", "settings"}
 
@@ -23,8 +23,8 @@ def test_every_page_of_the_ia_is_reachable():
 def test_areas_and_sections():
     assert [a for a, _ in routes.AREAS] == ["home", "learn", "practice", "engineering", "settings"]
     assert [r.label for r in routes.sections("learn")] == [
-        "Resumen", "Actividades", "Notas", "Planificación", "Dominio", "Biblioteca", "Documentos",
-        "Matemáticas", "Física"]
+        "Asignaturas", "Resumen", "Actividades", "Notas", "Planificación", "Dominio", "Biblioteca",
+        "Documentos", "Matemáticas", "Física"]
     assert [r.label for r in routes.sections("practice")] == ["Ejercicios", "Sesiones", "Plan"]
     assert [r.label for r in routes.sections("engineering")] == [
         "Circuitos", "Análisis", "Laboratorio", "Lógica digital", "Aeroespacial", "Señales y Sistemas"]
@@ -32,9 +32,9 @@ def test_areas_and_sections():
 
 
 def test_area_default_remembers_last_section():
-    assert routes.area_default("learn").id == "learn/subject/summary"
+    assert routes.area_default("learn").id == "learn/subjects"
     assert routes.area_default("learn", "learn/library").id == "learn/library"
-    assert routes.area_default("learn", "engineering/lab").id == "learn/subject/summary"
+    assert routes.area_default("learn", "engineering/lab").id == "learn/subjects"
 
 
 def test_aerospace_is_its_own_route_not_simulation():
@@ -45,8 +45,8 @@ def test_aerospace_is_its_own_route_not_simulation():
 
 def test_crumbs_only_where_they_orient():
     subject = routes.crumbs(routes.resolve("learn/subject/grades"), "Circuitos I")
-    assert [t for t, _ in subject] == ["Aprender", "Circuitos I", "Notas"]
-    assert subject[-1][1] is None and subject[0][1] == "learn/subject/summary"
+    assert [t for t, _ in subject] == ["Asignaturas", "Circuitos I", "Notas"]
+    assert subject[-1][1] is None and subject[0][1] == "learn/subjects"
     assert [t for t, _ in routes.crumbs(routes.resolve("engineering/lab"))] == ["Circuitos electrónicos", "Laboratorio"]
     assert [t for t, _ in routes.crumbs(routes.resolve("practice/sessions"))] == ["Practicar", "Sesiones"]
     assert routes.crumbs(routes.resolve("home")) == [("Inicio", None)]

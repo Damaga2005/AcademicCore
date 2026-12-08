@@ -150,8 +150,13 @@ class Fasor:
             # ZeroDivisionError instead of answering 0 (found 2026-10-06)
             return "0"
         omega = self.frecuencia if self.frecuencia is not None else mx.ZERO
-        angulo = _normaliza(mx.Add(mx.Mul(omega, mx.Sym(variable)), self.fase))
-        return f"{mx.text(self.magnitud)}·cos({mx.text(angulo)})"
+        # módulo y fase por la forma polar exacta (plegado verificado de
+        # complejos): antes salía «sqrt(9/2*sqrt(2)^2)·cos(atan(...))» en lugar
+        # de «3·cos(2t + π/4)» (auditoría 2026-12-07)
+        polar = self.a_polar()
+        modulo, fase = K._fuerte(polar.modulo), K._fuerte(polar.angulo)
+        angulo = _normaliza(mx.Add(mx.Mul(omega, mx.Sym(variable)), fase))
+        return f"{mx.text(modulo)}·cos({mx.text(angulo)})"
 
     def rms(self) -> mx.Expr:
         """``V_rms = V_pico / √2``.

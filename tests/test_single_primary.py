@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """One visible primary per page and the §8.3 PageHeader actions (spec §6.4, D16).
 
-Phases 5a-5c: the circuit routes in ``PHASE_5A``; phase 5d: Aprender, Practicar and the
+Phases 5a-5c: the circuit routes in ``PHASE_5A``; phase 5d: Asignaturas, Practicar and the
 rule itself on all 20 routes (``test_at_most_one_enabled_primary_on_every_route``).
 Offscreen render at 1440×900 under the app QSS.
 """
@@ -112,7 +112,7 @@ def test_digital_logic_circuit_selector_lives_in_configuration(win):
     assert [lp.tabs.tabText(i) for i in range(lp.tabs.count())] == ["Captura", "Editor de circuito"]
 
 
-# -- phase 5d: Aprender, Practicar, Ajustes; the rule on all 20 routes ---------------------------
+# -- phase 5d: Asignaturas, Practicar, Ajustes; the rule on all 21 routes -----------------------
 
 PHASE_5D = {  # route: (primary or None, secondaries, «…» entries, pill or None)
     "learn/subject/summary": ("Crear asignatura…", [], [], None),  # D-11: nothing to add from a summary
@@ -166,7 +166,7 @@ def _routes():
 
 @pytest.mark.parametrize("route_id", _routes())
 def test_at_most_one_enabled_primary_on_every_route(win, qapp, route_id):
-    # D16 on the 20 routes: never two visible, enabled primaries at once, wherever they sit
+    # D16 on the 21 routes: never two visible, enabled primaries at once, wherever they sit
     # (page, its header, the shell or subject header, the «Árbol académico» panel).
     from PySide6.QtWidgets import QPushButton
     win.navigate_to(route_id)

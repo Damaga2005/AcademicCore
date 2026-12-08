@@ -15,10 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import algebra as AL
 from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import diferencial as DF
-from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,12 +46,14 @@ def _llama_al_motor(func: ast.FunctionDef) -> bool:
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2016_06_20_problema_2_tangente_curvas"),
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2025_05_28_problema_1_circulacion_stokes"),
     ("tests/test_mathlab_problemes_calcul_vectorial.py",
-     "test_seccio6_problema12_volum_elipsoide_canvi_variables"),
+     "test_seccio6_problema12_volum_elipsoide"),
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2021_06_01_problema_1_inversa_local"),
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2023_06_12_problema_1_direccional"),
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2025_05_28_problema_3_gauss_cono"),
     ("tests/test_mathlab_problemes_calcul_vectorial.py",
      "test_seccio1_problema2_corbes_de_nivell"),
+    ("tests/test_mathlab_problemes_probabilitat_processos_tematics.py",
+     "test_tema4_p3_convolucio_suma_uniformes_simpson"),
 ])
 def test_el_caso_reparado_ejerce_el_motor(fichero: str, nombre: str) -> None:
     """Si alguien vuelve a escribir la respuesta a mano, esto falla."""
@@ -64,7 +63,8 @@ def test_el_caso_reparado_ejerce_el_motor(fichero: str, nombre: str) -> None:
 def test_el_catalogo_esta_sincronizado() -> None:
     texto = CATALOGO.read_text(encoding="utf-8")
     assert "286 passed" in texto
-    assert "19 casos en alcance, 19 coinciden" in texto
+    assert ("19 casos en alcance: 18 resueltos por el motor y coinciden, "
+            "1 parcial, 0 no soportados, 0 discrepancias") in texto
     assert texto.count("(reparado)") >= 7
     gate = (ROOT / "docs/gates/GATE-MATH-LAB-CERTIFICATION.md").read_text(encoding="utf-8")
     catalogo = (ROOT / "docs/labs/COVERAGE_CATALOG.md").read_text(encoding="utf-8")
@@ -85,14 +85,18 @@ def test_circulacion_stokes_contra_oficial() -> None:
 
 
 def test_volumen_elipsoide_contra_oficial() -> None:
-    """Cuaderno Càlcul Vectorial, secció 6 P12: (4/3)*pi*a*b*c."""
-    a, b, c = 2.0, 3.0, 4.0
+    """Cuaderno Càlcul Vectorial, secció 6 P12: (4/3)*pi*a*b*c (simbólica).
+
+    Antes se fijaban a, b, c = 2, 3, 4 (tautología) y después quedó como no
+    soportado. Desde 2026-12-07 el motor integra con a, b, c declarados
+    positivos y da la forma simbólica."""
     r = C.calcular(C.Peticion("multiple", {
-        "calculo": "iterada", "expr": f"{a * b * c}*r^2*sin(phi)",
-        "limites": [["r", 0, 1], ["phi", 0, "pi"], ["theta", 0, "2*pi"]],
+        "calculo": "iterada", "expr": "1",
+        "limites": [["z", "-c*sqrt(1-x^2/a^2-y^2/b^2)", "c*sqrt(1-x^2/a^2-y^2/b^2)"],
+                    ["y", "-b*sqrt(1-x^2/a^2)", "b*sqrt(1-x^2/a^2)"], ["x", "-a", "a"]],
+        "parametros": ["a", "b", "c"],
     }))
-    assert r.ok
-    assert abs(r.aproximado - (4 / 3) * math.pi * a * b * c) < 1e-9
+    assert str(r.exacto) == "4/3*pi*a*b*c"
 
 
 def test_svd_valores_singulares_contra_oficial() -> None:
@@ -117,17 +121,14 @@ def test_svd_valores_singulares_contra_oficial() -> None:
 
 
 def test_angulo_tangentes_contra_oficial() -> None:
-    """UPC 20-06-2016 P2: las dos tangentes son ortogonales, angulo pi/2."""
-    t1 = DF.recta_tangente(["t/(1+t^2)", "t^2/(1+t^2)"], "t", "1+sqrt(2)")
-    t2 = DF.tangente_interseccion("4*y^2-4*x^2-4*y+1", "z",
-                                  {"x": "sqrt(2)/4", "y": "(2+sqrt(2))/4", "z": 0})
-    assert t1.regular and t2.regular
-    u = [float(mx.valor_real(mx.parse(str(v)), {})) for v in t1.vector]
-    v = [float(mx.valor_real(mx.parse(str(w)), {})) for w in t2.vector]
-    producto = sum(x * y for x, y in zip(u, v))
-    normas = math.sqrt(sum(x * x for x in u)) * math.sqrt(sum(y * y for y in v))
-    assert abs(math.acos(max(-1.0, min(1.0, producto / normas))) - math.pi / 2) < 1e-12
-
+    """UPC 20-06-2016 P2: las dos tangentes son ortogonales, angulo pi/2.
+    El test transcribe las curvas y P; el motor deduce t0 y da el ángulo."""
+    ang = C.calcular(C.Peticion("vectorial", {
+        "calculo": "angulo_curvas",
+        "curvas": [{"r": ["t/(1+t^2)", "t^2/(1+t^2)"], "t": "t"},
+                   {"F": "4*y^2-4*x^2-4*y+1"}],
+        "punto": {"x": "sqrt(2)/4", "y": "(sqrt(2)+2)/4"}}))
+    assert abs(ang.aproximado.real - math.pi / 2) < 1e-12
 
 def test_inversa_local_contra_oficial() -> None:
     """UPC 01-06-2021 P1: det J = -2, J^-1 = [[-1/2, 0], [0, 1]]."""
@@ -141,32 +142,53 @@ def test_inversa_local_contra_oficial() -> None:
 
 def test_direccional_contra_oficial() -> None:
     """UPC 12-06-2023 P1: D_v f(1,0) = sqrt(2)/4 (f no es diferenciable)."""
-    cociente = ("(((t/sqrt(2))^3 * (t/sqrt(2))^2) / "
-                "((t/sqrt(2))^4 + (t/sqrt(2))^4)) / t")
-    r = C.calcular(C.Peticion("limite", {"expr": cociente, "var": "t", "punto": "0"}))
+    r = C.calcular(C.Peticion("multivar", {
+        "calculo": "direccional", "expr": "(x-1)^3*y^2/((x-1)^4+y^4)",
+        "vars": ["x", "y"], "punto": {"x": 1, "y": 0},
+        "direccion": ["1/sqrt(2)", "1/sqrt(2)"]}))
     assert r.ok and str(r.exacto) == "sqrt(2)/4"
 
 
 def test_gauss_cono_contra_oficial() -> None:
-    """UPC 28-05-2025 P3: integral 3pi/10 y flujo cónico -pi/10."""
+    """UPC 28-05-2025 P3: integral 3pi/10 y flujo cónico -pi/10. El test solo
+    transcribe V = {x²+y² < z², 0 < z < 1}, F y f; límites, parametrización y
+    normal exterior los pone el motor."""
     campo = ["x^3", "y^3", "z^3"]
-    limites = [["r", 0, "z"], ["t", 0, "2*pi"], ["z", 0, 1]]
-    rf = C.calcular(C.Peticion("multiple", {"calculo": "coordenadas",
-                                            "expr": "x^2+y^2+z^2",
-                                            "sistema": "cilindricas",
-                                            "limites": limites}))
-    assert abs(rf.aproximado - 3 * math.pi / 10) < 1e-12
-    cono = {"r": ["u*cos(v)", "u*sin(v)", "u"], "u": "u", "v": "v",
-            "limites": [["u", 0, 1], ["v", 0, "2*pi"]], "orientacion": -1}
+    V = ["x^2+y^2 < z^2", "0 < z < 1"]
+    rf = C.calcular(C.Peticion("multiple", {"calculo": "iterada", "expr": "x^2+y^2+z^2",
+                                            "region": {"desigualdades": V}}))
+    assert rf.ok and abs(rf.aproximado - 3 * math.pi / 10) < 1e-12
     r = C.calcular(C.Peticion("vectorial", {"calculo": "flujo", "campo": campo,
-                                            "superficie": cono}))
+                                            "superficie": {"frontera_de": V,
+                                                           "pieza": "lateral exterior"}}))
     assert r.ok and abs(r.aproximado - (-math.pi / 10)) < 1e-12
 
 
 def test_curvas_de_nivel_contra_oficial() -> None:
-    """Cuaderno CV §1 P2: centro (-1,2) y forma (x+1)^2+(y-2)^2-5."""
-    cir = AL.clasificar_conica(1, 0, 1, 1, -2, 0)
-    assert cir.tipo == "elipse" and [int(c) for c in cir.centro] == [-1, 2]
-    igual = C.calcular(C.Peticion("igualdad", {
-        "a": "(x+1)^2+(y-2)^2-5", "b": "x^2+y^2+2*x-4*y"}))
-    assert igual.ok and igual.exacto is True
+    """Cuaderno CV §1 P2: centro (-1,2), forma (x+1)^2+(y-2)^2-5, radio √(k+5);
+    la forma canónica la produce el motor a partir de f."""
+    r = C.calcular(C.Peticion("vectorial", {"calculo": "curvas_nivel",
+                                            "f": "x^2+y^2+2*x-4*y"}))
+    assert r.ok and r.sello.verdict == "verificado"
+    for trozo in ("(x + 1)^2 + (y - 2)^2 - 5", "centro (-1, 2)", "radio = sqrt(k + 5)"):
+        assert trozo in r.exacto
+
+
+def test_momentos_convolucion_contra_oficial() -> None:
+    """Cuadernos Temáticos Tema 4 P3: Z = X + Y, X, Y ~ U(-1/2, 1/2):
+    E[Z] = 0 y Var(Z) = 1/6 (solución oficial)."""
+    r = C.calcular(C.Peticion("variable_aleatoria", {
+        "densidad": [["1", "-1/2", "1/2"]], "calculo": "convolucion",
+        "densidad2": [["1", "-1/2", "1/2"]]}))
+    assert r.ok and r.exacto["E[Z]"] == "0" and r.exacto["Var(Z)"] == "1/6"
+
+
+def test_catalogo_seccion_5_fuentes_externas() -> None:
+    """El recuento de la §5 coincide con el fichero que la ejecuta."""
+    texto = CATALOGO.read_text(encoding="utf-8")
+    assert ("56 casos en alcance: 56 resueltos por el motor y coinciden, 0 discrepancias, "
+            "0 parciales, 0 no soportados; 2 excluidos") in texto
+    assert "tests/test_mathlab_validacion_oficial_internacional.py" in texto
+    fuente = (ROOT / "tests/test_mathlab_validacion_oficial_internacional.py").read_text(
+        encoding="utf-8")
+    assert fuente.count("def test_") == 36

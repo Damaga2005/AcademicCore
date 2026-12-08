@@ -54,11 +54,91 @@ def _grafica(series, xl, yl, desc):
     return C.Graph(series=series, x_label=xl, y_label=yl, description=desc) if series else None
 
 
+def _senal_de_texto(texto: str) -> list:
+    """Lee la señal tal como la escribe un enunciado (2026-12-07, MIT 6.003 HW5 P2):
+    suma de términos ``A·u(t − t0)`` o ``A·e^{r·(t − t0)}·u(t − t0)`` (también
+    ``exp(-2*t)*u(t)``). El exponente tiene que anularse en el arranque del
+    escalón —es lo que hace exacta la amplitud—; si no, se rechaza."""
+    import re
+
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+
+    fuente = re.sub(r"\bu\s*\(", "heaviside(", texto)
+    e = mx.parse(fuente)
+    terminos: list = []
+
+    def suma(x, signo):
+        if isinstance(x, mx.Add):
+            suma(x.left, signo)
+            suma(x.right, signo)
+        elif isinstance(x, mx.Sub):
+            suma(x.left, signo)
+            suma(x.right, -signo)
+        else:
+            terminos.append((signo, x))
+    suma(e, 1)
+    out = []
+    for signo, t in terminos:
+        factores: list = []
+
+        def prod(x):
+            if isinstance(x, mx.Mul):
+                prod(x.left)
+                prod(x.right)
+            elif isinstance(x, mx.Neg):
+                factores.append(mx.num(Fraction(-1)))
+                prod(x.arg)
+            else:
+                factores.append(x)
+        prod(t)
+        A = Fraction(signo)
+        t0 = None
+        expo = None
+        for f in factores:
+            v = mx.exact_value(f)
+            if v is not None:
+                A *= v
+            elif isinstance(f, mx.Call) and f.name in ("heaviside", "escalon") and t0 is None:
+                arg = f.args[0]
+                c0 = mx.exact_value(mx.substitute(arg, "t", mx.num(Fraction(0))))
+                uno = mx.exact_value(mx.substitute(arg, "t", mx.num(Fraction(1))))
+                dos = mx.exact_value(mx.substitute(arg, "t", mx.num(Fraction(2))))
+                c1 = None if uno is None or dos is None or c0 is None or \
+                    dos - uno != uno - c0 else uno - c0
+                if c0 is None or c1 != 1:
+                    raise C.unsupported(f"escalón {mx.text(f)}: se espera u(t − t0)")
+                t0 = -c0
+            elif isinstance(f, mx.Call) and f.name == "exp" and expo is None:
+                expo = f.args[0]
+            else:
+                raise C.unsupported(f"factor {mx.text(f)} fuera de A·e^(r(t−t0))·u(t−t0)")
+        if t0 is None:
+            raise C.unsupported("cada término necesita su escalón u(t − t0)")
+        if expo is None:
+            out.append(S.Segmento(t0, None, A, Fraction(0), Fraction(0), origen=t0))
+            continue
+        k0 = mx.exact_value(mx.substitute(expo, "t", mx.num(t0)))
+        k1 = mx.exact_value(mx.substitute(expo, "t", mx.num(t0 + 1)))
+        k2 = mx.exact_value(mx.substitute(expo, "t", mx.num(t0 + 2)))
+        if k0 is None or k1 is None or k2 is None or k2 - k1 != k1 - k0:
+            raise C.unsupported(f"exponente {mx.text(expo)}: se espera lineal en t")
+        if k0 != 0:
+            raise C.unsupported(f"e^({mx.text(expo)}) no vale 1 en t0 = {t0}: amplitud "
+                                "irracional, fuera de alcance")
+        r = k1 - k0
+        if r >= 0:
+            raise C.unsupported("exponencial causal creciente: fuera de alcance")
+        out.append(S.exp_causal(t0, -1 / r, A))
+    return out
+
+
 def _lee_senal(d: dict) -> list:
     """Lee {"trozos": [[a,b,v]], "tris": [{t0,T,A}], "exps": [{t0,T,A}],
     "deltas": [{delta,t0}]} como segmentos + deltas."""
+    if isinstance(d, str):
+        return _senal_de_texto(d)
     if not isinstance(d, dict):
-        raise C.error("BAD_INPUT", "la señal es un diccionario de trozos")
+        raise C.error("BAD_INPUT", "la señal es un diccionario de trozos o un texto")
     out: list = []
     for a, b, v in d.get("trozos", []):
         out.append(S.rect(a, b, v))
@@ -102,7 +182,8 @@ def _senales(peticion: C.Peticion) -> C.Resultado:
         lineas = [f"[{t['a']}, {'∞)' if t['b'] is None else str(t['b']) + ']'}: {t['expr']}"
                   for t in r["tramos"]]
         texto = "y(t) = " + ("; ".join(lineas) if lineas else f"{r['integral']}·δ(t−{r['desplazamiento_deltas']})")
-        texto += f"; ∫y = {r['integral']}"
+        texto += (f"; ∫y = {r['integral']}" if r["integral"] is not None else
+                  "; ∫y diverge (señales causales no integrables)")
         xs = [s for s in x if isinstance(s, S.Segmento)]
         lo = min([float(s.a) for s in xs if s.a is not None] or [0.0])
         hi = max([float(s.b) for s in xs if s.b is not None] or [1.0])

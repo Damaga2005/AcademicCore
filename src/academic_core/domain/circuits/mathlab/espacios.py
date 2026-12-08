@@ -804,14 +804,16 @@ class RangoParametrico:
 
     ``rango_en`` mapea cada valor racional excepcional a su rango especializado;
     ``puntos_excepcionales`` conserva texto y parámetro para la traza. Las raíces
-    irracionales del lugar excepcional se rechazan (no se puede certificar el
-    rango por sustitución exacta sobre ℚ).
+    irracionales o complejas del lugar excepcional (factor sin raíz racional de
+    grado 2 o 3) van en ``factores_algebraicos``, con su rango en ℚ[x]/(h);
+    grado ≥ 4 se rechaza (2026-12-07).
     """
 
     parametro: str
     rango_generico: int
     puntos_excepcionales: tuple[PuntoExcepcional, ...]
     rango_en: dict[Fraction, int]
+    factores_algebraicos: tuple["FactorExcepcional", ...] = ()
 
     def rango_para(self, t) -> int:
         """Rango en cualquier t racional (genérico salvo en los excepcionales)."""
@@ -828,7 +830,30 @@ class RangoParametrico:
                 for p in self.puntos_excepcionales
             ],
             "rango_en": dict(self.rango_en),
+            "factores_algebraicos": [
+                {"polinomio": list(f.polinomio), "texto": f.texto, "rango": f.rango,
+                 "raices": list(f.raices), "reales": f.reales, "excepcional": f.excepcional}
+                for f in self.factores_algebraicos
+            ],
         }
+
+
+@dataclass(frozen=True)
+class FactorExcepcional:
+    """Factor irreducible de grado 2 o 3 del lugar excepcional (2026-12-07).
+
+    El rango se calcula con exactitud en el cuerpo ℚ[x]/(h), donde x es una raíz
+    cualquiera de h: es el mismo en todas sus raíces (conjugadas). Sobre ℝ, un
+    factor sin raíces reales no es excepcional (``excepcional`` False).
+    """
+
+    parametro: str
+    polinomio: tuple[Fraction, ...]
+    rango: int
+    raices: tuple[complex, ...]
+    reales: bool
+    excepcional: bool
+    texto: str
 
 
 def _interpolar_polinomio(puntos):
@@ -854,7 +879,8 @@ def _interpolar_polinomio(puntos):
     return RZ._recorta(coefs)
 
 
-def rango_parametrico(matriz, parametro: str, trace: Trace | None = None) -> RangoParametrico:
+def rango_parametrico(matriz, parametro: str, trace: Trace | None = None,
+                      cuerpo: str = "R") -> RangoParametrico:
     """Rango exacto sobre ℚ de una matriz con UN parámetro, por menores.
 
     Para k = 1..min(filas, columnas) se interpola exactamente cada menor k×k como
@@ -862,7 +888,8 @@ def rango_parametrico(matriz, parametro: str, trace: Trace | None = None) -> Ran
     interpolación racional en vez de float). El rango genérico es el mayor k con
     algún menor no idénticamente nulo. El lugar excepcional son las raíces del gcd
     de todos los menores de orden r (donde se anulan a la vez); cada raíz racional
-    se sustituye y se discute con Gauss exacto. Raíces irracionales y matrices con
+    se sustituye y se discute con Gauss exacto; un factor irracional de grado 2 o 3 se
+    discute en ℚ[x]/(h) (2026-12-07; grado ≥ 4 falla cerrado). Matrices con
     más de un parámetro se rechazan con su motivo (§5.4).
 
     Camino de verificación: en enteros no excepcionales el rango por Gauss debe ser
@@ -877,6 +904,10 @@ def rango_parametrico(matriz, parametro: str, trace: Trace | None = None) -> Ran
     trace = trace if trace is not None else Trace()
     if not isinstance(parametro, str) or not parametro:
         raise _error("BAD_INPUT", "el parámetro debe ser un nombre no vacío")
+    cuerpo = str(cuerpo).upper()
+    if cuerpo not in ("R", "C"):
+        raise _error("BAD_INPUT", "cuerpo «R» o «C»")
+    factores: list[FactorExcepcional] = []
     filas = len(matriz)
     if filas == 0 or not all(isinstance(f, (list, tuple)) and f for f in matriz):
         raise _error("BAD_INPUT", "matriz no vacía, con filas no vacías")
@@ -964,9 +995,10 @@ def rango_parametrico(matriz, parametro: str, trace: Trace | None = None) -> Ran
         if g:
             g = [c / g[-1] for c in g]
         racionales, resto = AL._quitar_racionales(list(g)) if g else ([], [])
-        if len(RZ._recorta(resto)) > 1:
-            raise _no("el lugar excepcional tiene raíces irracionales: "
-                      "el rango no se puede certificar por sustitución exacta sobre ℚ")
+        resto = RZ._recorta(resto)
+        if len(resto) > 1:
+            factores = _factores_irracionales(resto, menores, r, parametro, cuerpo,
+                                              polys, trace)
         puntos = sorted(set(racionales))
         trace.regla("espacios.rango_param_lugar",
                     f"gcd de los menores {r}×{r} = "
@@ -1004,7 +1036,83 @@ def rango_parametrico(matriz, parametro: str, trace: Trace | None = None) -> Ran
 
     trace.verificacion("espacios.rango_param_ok",
                        "rango genérico, lugar excepcional y rango especializado certificados")
-    return RangoParametrico(parametro, r, tuple(especiales), rango_en)
+    return RangoParametrico(parametro, r, tuple(especiales), rango_en, tuple(factores))
+
+
+def _rango_en_cuerpo(polys, h) -> int:
+    """Rango por Gauss exacto en ℚ[x]/(h), h irreducible (es un cuerpo)."""
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+
+    M = [[PA.mod(PA.norm(list(p)), h) for p in fila] for fila in polys]
+    filas, cols = len(M), len(M[0])
+    rango, fila = 0, 0
+    for c in range(cols):
+        piv = next((i for i in range(fila, filas) if not PA.es_cero(M[i][c])), None)
+        if piv is None:
+            continue
+        M[fila], M[piv] = M[piv], M[fila]
+        inv = PA.inverso_mod(M[fila][c], h)
+        for i in range(filas):
+            if i != fila and not PA.es_cero(M[i][c]):
+                k = PA.mod(PA.mul(M[i][c], inv), h)
+                M[i] = [PA.mod(PA.resta(M[i][j], PA.mul(k, M[fila][j])), h)
+                        for j in range(cols)]
+        fila += 1
+        rango += 1
+        if fila == filas:
+            break
+    return rango
+
+
+def _texto_raices(h, parametro: str) -> str:
+    from academic_core.domain.circuits.mathlab import limite as LM
+
+    if len(h) == 3:                                   # x² + b·x + c (mónico)
+        b, c = h[1] / h[2], h[0] / h[2]
+        centro, rad = -b / 2, b * b / 4 - c
+        raiz = mx.pretty(LM._limpio(mx.Root(2, mx.Num(abs(rad)))))
+        raiz = raiz if rad > 0 else (raiz + "·j" if raiz != "1" else "j")
+        return f"{parametro} = " + (f"{centro} ± {raiz}" if centro else f"±{raiz}")
+    return f"{parametro} raíz de {_poly_texto(list(h), parametro)}"
+
+
+def _factores_irracionales(resto, menores, r, parametro, cuerpo, polys, trace):
+    """Rango en las raíces irracionales/complejas del lugar excepcional.
+
+    Solo factores sin raíces racionales de grado 2 o 3 (irreducibles sobre ℚ por
+    eso mismo); grado ≥ 4 falla cerrado. Dos caminos exactos: Gauss en ℚ[x]/(h) y
+    el mayor orden con algún menor no nulo módulo h. Deben coincidir y quedar por
+    debajo del rango genérico.
+    """
+    from academic_core.domain.circuits.mathlab import polos_algebraicos as PA
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    libre = PA.norm(list(resto))
+    libre = PA.divmod_(libre, PA.mcd(libre, PA.deriva(libre)))[0]
+    h = PA.monico(libre)
+    if len(h) - 1 > 3:
+        raise _no(f"lugar excepcional con un factor irracional de grado {len(h) - 1} > 3: "
+                  "no se puede certificar su irreducibilidad")
+    r_gauss = _rango_en_cuerpo(polys, h)
+    r_menores = max((k for k in menores
+                     if any(not PA.es_cero(PA.mod(PA.norm(list(p) or [Fraction(0)]), h))
+                            for _, _, p in menores[k])), default=0)
+    if r_gauss != r_menores:
+        raise _error("DISCREPANT", f"rango en ℚ[x]/(h): Gauss {r_gauss} ≠ menores {r_menores}")
+    if r_gauss >= r:
+        raise _error("DISCREPANT", "el rango no baja en las raíces del gcd de los menores")
+    raices = tuple(PA.raices(h))
+    reales = any(abs(z.imag) <= 1e-12 * max(1.0, abs(z)) for z in raices)
+    excepcional = reales or cuerpo == "C"
+    texto = _texto_raices(h, parametro)
+    trace.regla("espacios.rango_param_algebraico",
+                f"factor {_poly_texto(list(h), parametro)}: {texto}, rango {r_gauss}" +
+                ("" if excepcional else " (sin raíces reales: no excepcional sobre ℝ)"),
+                why="Gauss exacto en el cuerpo ℚ[x]/(h) y menores módulo h coinciden")
+    trace.verificacion("espacios.rango_param_algebraico_ok",
+                       "dos caminos exactos (Gauss en ℚ[x]/(h) y menores mod h) coinciden")
+    return [FactorExcepcional(parametro, tuple(h), r_gauss, raices, reales,
+                              excepcional, texto)]
 
 
 def _poly_texto(p: list[Fraction], var: str = "t") -> str:

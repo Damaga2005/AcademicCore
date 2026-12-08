@@ -251,6 +251,7 @@ def _integra_forma1(f, var, a, b, c, radicando) -> dict:
         "sustitucion": f"√Q = t − √({a})·{var} (coeficientes en ℚ(√{a}))",
         "integrando": "racional sobre ℚ(√a)",
         "primitiva": mx.pretty(vuelta),
+        "primitiva_texto": mx.text(vuelta),
         "comprobacion": detalle,
     }
 
@@ -389,6 +390,7 @@ def _integra_forma23(f, var, a, b, c, radicando, forma: int) -> dict:
         "sustitucion": desc,
         "integrando": f"racional sobre la torre con √{r1} y √{a}",
         "primitiva": mx.pretty(vuelta),
+        "primitiva_texto": mx.text(vuelta),
         "comprobacion": detalle,
     }
 

@@ -1625,8 +1625,13 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "rango_parametrico":
         M = _vecs("matriz")
         par = str(e.get("parametro", "a"))
-        res = EV.rango_parametrico(M, par, trace)
-        casos = ", ".join(p.texto for p in res.puntos_excepcionales) or "sin puntos excepcionales"
+        res = EV.rango_parametrico(M, par, trace, cuerpo=str(e.get("cuerpo", "R")))
+        piezas = [f"{p.texto}: rango {p.rango}" for p in res.puntos_excepcionales]
+        piezas += [f"{f.texto}: rango {f.rango}" for f in res.factores_algebraicos
+                   if f.excepcional]
+        piezas += [f"{f.texto} no reales: rango {res.rango_generico} en todo ℝ"
+                   for f in res.factores_algebraicos if not f.excepcional]
+        casos = ", ".join(piezas) or "sin puntos excepcionales"
         texto = f"rango genérico {res.rango_generico}; {casos}"
     elif calculo == "singulares":
         A = _vecs("matriz")
@@ -1741,10 +1746,12 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
         else:
             texto = f"S = 2P − I = {_m(r['S'])}; P = {_m(r['P'])} (dim W = {r['dim']})"
     elif calculo == "svd":
-        r = AL.svd(A, trace)
+        completa = bool(e.get("completa"))
+        r = AL.svd_completa(A, trace) if completa else AL.svd(A, trace)
         cols = lambda X: " | ".join("(" + ", ".join(c) + ")" for c in X)  # noqa: E731
         texto = (f"Σ = diag({', '.join(r['sigma'])}); U = [{cols(r['U'])}]; "
-                 f"V = [{cols(r['V'])}] (SVD reducida, rango {r['rango']}; columnas entre «|»)")
+                 f"V = [{cols(r['V'])}] (SVD {'completa' if completa else 'reducida'}, "
+                 f"rango {r['rango']}; columnas entre «|»)")
     elif calculo == "nilpotente":
         r = AL.nilpotente(A, trace)
         if not r["nilpotente"]:
@@ -1833,6 +1840,34 @@ def _distribucion(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     if "expr" not in e:
         raise C.error("BAD_INPUT", "falta 'expr'")
+    if calculo == "convolucion" and DS.tiene_convoluciones(str(e["expr"])) and "f" not in e:
+        # suma de convoluciones escrita con «∗» (2026-12-07)
+        S = DS.convolucion_combinada(str(e["expr"]), var, trace)
+        sello = V.Seal(V.VERIFIED, "suma de convoluciones de distribuciones",
+                       "cada término por convolucion_distribuciones; suma comprobada en puntos")
+        return _finalizar(peticion, trace, S.texto(), aproximado=None, sello=sello)
+    if calculo == "convolucion" and DS.necesita_criba_simbolica(
+            str(e["expr"]), DS.normaliza_escalon(str(e.get("f", ""))), var):
+        f_txt = DS.normaliza_escalon(str(e.get("f", "")))
+        try:
+            r = DS.criba_simbolica(str(e["expr"]), f_txt, var, trace)
+            metodo = "criba simbólica f * δ(t − τ) = f(t − τ)"
+        except UnsupportedError:
+            if DS.funcion_abstracta(f_txt, var) is None:
+                raise
+            # entrada abstracta y núcleo con tramos: integrales en s (2026-12-07)
+            r = DS.convolucion_abstracta(str(e["expr"]), f_txt, var, trace)
+            metodo = "x ∗ h por tramos: ∫_{t−b}^{t−a} h(t − s)·x(s) ds"
+        avisos = (f"hipótesis: {r['hipotesis']}",)
+        if r.get("aproximado"):
+            # posiciones solo numéricas (2026-12-07): el resultado lleva decimales
+            sello = V.Seal(V.NUMERIC_ONLY, metodo,
+                           "posiciones conocidas solo numéricamente (12 cifras)")
+            avisos += ("hay posiciones sin forma cerrada: límites y áreas con 12 cifras",)
+        else:
+            sello = V.Seal(V.VERIFIED, metodo, "contrastada con instancias concretas")
+        return _finalizar(peticion, trace, r["resultado"], aproximado=None, sello=sello,
+                          avisos=avisos)
     u0 = _fraccion(e, "u0") if e.get("u0") is not None else None
     D = DS.leer(str(e["expr"]), var, trace, u0=u0)
     if calculo == "leer":
@@ -2562,14 +2597,20 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
                         "numéricamente", ""))
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     infinito_ = punto.lstrip("+-") in ("oo", "inf", "∞")
+    aviso_dominio = ""
     try:
         try:
             r = LM.limite(expr, var, punto, lado, trace)
         except ValidationError as exc:
             if "UNDEFINED" not in str(exc):
                 raise
+            lado_pedido = lado
             r = _limite_en_borde(expr, var, punto, lado, infinito_, trace)
             lado = r.laterales[0] if r.laterales else lado
+            if not lado_pedido and lado and not infinito_:
+                aviso_dominio = (f"límite lateral por {'la derecha' if lado == '+' else 'la izquierda'}"
+                                 f": {mx.text(expr)} no está definida en ℝ al otro lado de "
+                                 f"{var} = {punto}")
             r = LM.Limite(r.valor, r.expr, (), r.indeterminacion)
     except LM.NoSe as exc:
         if not moivre:
@@ -2631,7 +2672,8 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
         else:
             sello = V.Seal(V.DISCREPANT, "evaluación numérica acercándose al punto",
                            "; ".join(d for _, d in veredictos))
-    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello,
+                      avisos=(aviso_dominio,) if aviso_dominio else ())
 
 
 def _grafica_estudio(f: mx.Expr, var: str, est, n_puntos: int = 240) -> C.Graph | None:
@@ -4634,18 +4676,93 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
 # ---------------------------------------------------------------------------
 
 
+_FASOR_CLAVES = frozenset({"expr", "var", "forma", "amplitud", "fase", "frecuencia",
+                            "etiqueta"})
+
+
+def _fasor_dato(valor, nombre: str) -> mx.Expr:
+    """Un dato exacto del fasor: entero, texto exacto o expresión; un flotante
+    no exacto (2.5 sí es exacto como 5/2, 0.1 no) se rechaza en vez de truncarse."""
+    if isinstance(valor, bool) or valor is None:
+        raise C.error("BAD_INPUT", f"fasor: {nombre} no es un número")
+    if isinstance(valor, int):
+        return mx.Num(Fraction(valor))
+    if isinstance(valor, float):
+        q = Fraction(valor)
+        if q.denominator > 10 ** 6 or Fraction(repr(valor)) != q:
+            raise C.error("BAD_INPUT", f"fasor: {nombre} = {valor!r} no es exacto; "
+                          f"escríbelo como fracción o expresión (p. ej. «1/10»)")
+        return mx.Num(q)
+    if isinstance(valor, mx.Expr):
+        return valor
+    return mx.parse(str(valor))
+
+
+def _senoide_de_texto(texto: str, var: str) -> tuple[mx.Expr, mx.Expr, mx.Expr]:
+    """``A·cos(ωt + φ)`` o ``A·sen(ωt + φ)`` → (A, φ, ω), con ``sen = cos(· − π/2)``.
+
+    Solo se acepta un único término senoidal con argumento **lineal** en la
+    variable; cualquier otra forma se rechaza con motivo (no se adivina)."""
+    e = mx.parse(texto)
+    signo = 1
+    while isinstance(e, mx.Neg):
+        e, signo = e.arg, -signo
+    amp: mx.Expr = mx.Num(Fraction(1))
+    llamada = e
+    if isinstance(e, mx.Mul):
+        izq, der = e.left, e.right
+        if isinstance(der, mx.Call) and var not in mx.variables(izq):
+            amp, llamada = izq, der
+        elif isinstance(izq, mx.Call) and var not in mx.variables(der):
+            amp, llamada = der, izq
+    if not (isinstance(llamada, mx.Call) and llamada.name in ("cos", "sin", "sen")
+            and len(llamada.args) == 1):
+        raise UnsupportedError(
+            f"NO_RULE: «{texto}» no es una senoide A·cos(ωt + φ) o A·sen(ωt + φ) "
+            f"de un solo término")
+    if signo < 0:
+        amp = mx.Neg(amp)
+    arg = llamada.args[0]
+    phi = mx.substitute(arg, var, mx.Num(Fraction(0)))
+    omega = mx.Sub(mx.substitute(arg, var, mx.Num(Fraction(1))), phi)
+    # linealidad: arg(t) = ω·t + φ en tres puntos más (numérico, refuta)
+    for t in (2, 3, -1):
+        lado = mx.evaluate(mx.substitute(arg, var, mx.Num(Fraction(t))), {})
+        recta = mx.evaluate(mx.Add(mx.Mul(mx.Num(Fraction(t)), omega), phi), {})
+        if lado is None or recta is None or abs(complex(lado) - complex(recta)) > 1e-9:
+            raise UnsupportedError(
+                f"NO_RULE: el argumento de «{texto}» no es lineal en {var}: "
+                f"no es una senoide de frecuencia fija")
+    if llamada.name in ("sin", "sen"):
+        phi = mx.Sub(phi, mx.Div(mx.Const("pi"), mx.Num(Fraction(2))))
+    from academic_core.domain.circuits.mathlab import fasores as FA
+    return FA._normaliza(amp), FA._normaliza(phi), FA._normaliza(omega)
+
+
 def _fasor(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import fasores as FA
 
     entrada = peticion.entrada
-    if isinstance(entrada, dict):
-        forma = str(entrada.get("forma") or "senoidal")
+    if not isinstance(entrada, dict):
+        # un texto es la senoide entera («3*cos(2*t+pi/4)»); antes se tomaba
+        # como la fase y la amplitud quedaba en 1 sin decirlo
+        entrada = {"expr": entrada}
+    desconocidas = sorted(set(entrada) - _FASOR_CLAVES)
+    if desconocidas:
+        raise C.error("BAD_INPUT", f"fasor: clave(s) desconocida(s) {desconocidas}; "
+                      f"se aceptan {sorted(_FASOR_CLAVES)}")
+    forma = str(entrada.get("forma") or "senoidal")
+    etiqueta = str(entrada.get("etiqueta") or "")
+    if entrada.get("expr") is not None:
+        if any(k in entrada for k in ("amplitud", "fase", "frecuencia")):
+            raise C.error("BAD_INPUT", "fasor: da «expr» o amplitud/fase/frecuencia, "
+                          "no las dos cosas")
+        amplitud, fase, frecuencia = _senoide_de_texto(
+            str(entrada["expr"]), str(entrada.get("var") or "t"))
+    else:
         amplitud = entrada.get("amplitud", 1)
         fase = entrada.get("fase", 0)
         frecuencia = entrada.get("frecuencia")
-        etiqueta = str(entrada.get("etiqueta") or "")
-    else:
-        forma, amplitud, fase, frecuencia, etiqueta = "senoidal", 1, entrada, None, ""
     trace = Trace()
     _objetivo_declarado(trace, "fasores")
     trace.metodo(
@@ -4662,11 +4779,10 @@ def _fasor(peticion: C.Peticion) -> C.Resultado:
         ),
         before=f"{amplitud}·cos({fase}·t)",
     )
-    angulo = (mx.Num(Fraction(int(fase))) if isinstance(fase, int)
-              else mx.parse(str(fase)))
-    omega = (mx.Num(Fraction(int(frecuencia))) if isinstance(frecuencia, int)
-             else (mx.parse(str(frecuencia)) if frecuencia is not None else None))
-    fasor_ = FA.de_senoidal(int(amplitud), angulo, omega, etiqueta)
+    angulo = _fasor_dato(fase, "fase")
+    omega = _fasor_dato(frecuencia, "frecuencia") if frecuencia is not None else None
+    # antes `int(amplitud)`: 2.5 se truncaba a 2 sin aviso
+    fasor_ = FA.de_senoidal(_fasor_dato(amplitud, "amplitud"), angulo, omega, etiqueta)
 
     if forma == "senoidal":
         exacto, hipotesis = FA.a_senoidal(fasor_)
@@ -5454,11 +5570,29 @@ def _integral_definida(integrando: mx.Expr, var: str, bounds, trace: Trace,
     low, high = bounds
     # camino general primero: primitiva (E0.1 ampliado: partes, cambio, especiales,
     # |u| a trozos) + Barrow simbólico, contrastado con cuadratura independiente
+    # traza aparte: los pasos del camino general solo entran si ese camino decide
+    # (antes un intento fallido dejaba en la traza un «Fubini: f continua» falso)
+    t_general = Trace()
     try:
         from academic_core.domain.circuits.mathlab import multiple as _MI
 
-        res = _MI.iterada(integrando, [[var, low, high]], trace)
+        try:
+            res = _MI.iterada(integrando, [[var, low, high]], t_general)
+        except ValidationError as exc:
+            if not str(exc).startswith("DIVERGES"):
+                raise
+            # divergencia decidida por el criterio de comparación exacto: ES el
+            # resultado (auditoría 2026-12-07: antes quedaba exacto = None)
+            trace.extend(t_general)
+            motivo = str(exc).split(": ", 1)[-1]
+            trace.aviso("integral.diverge", motivo)
+            corto = (motivo.split(". ")[0].removeprefix("la integral diverge: ")
+                     .replace(", diverge: ", ": "))
+            return (f"diverge ({corto})", None,
+                    V.Seal(V.VERIFIED, "integral impropia divergente (comparación en el "
+                           "límite, exacta)", f"DIVERGE: {motivo}"), None, None)
         if res.exacto is not None and res.coincide:
+            trace.extend(t_general)
             valor = mx.valor_real(res.exacto, {})
             trace.verificacion("integral.cuadratura",
                                f"cuadratura tanh-sinh independiente: {res.numerico:.12g}",
@@ -6185,8 +6319,24 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", f"falta 'limites' [[var, desde, hasta], ...] para «{calculo}»")
         return L
     resultados = []
+    region = e.get("region")
+    if isinstance(region, dict) and "desigualdades" in region and "limites" not in e:
+        # región transcrita del enunciado: el motor deduce los límites (en
+        # cilíndricas si es de revolución) y no el test (regla 11)
+        from academic_core.domain.circuits.mathlab import vectorial as VE
+
+        R = VE.region_revolucion(region["desigualdades"], trace)
+        e = {**e, "limites": R["limites"]}
+        sistema = "cilindricas"
+        if calculo == "iterada":
+            calculo = "coordenadas"
     if calculo == "iterada":
-        r = MI.iterada(expr, _lims(), trace)
+        params = e.get("parametros")
+        if params is not None and (not isinstance(params, (list, tuple))
+                                   or not all(isinstance(p, str) for p in params)):
+            raise C.error("BAD_INPUT", "'parametros' es una lista de nombres, p. ej. "
+                          "[\"a\", \"b\", \"c\"] (constantes positivas)")
+        r = MI.iterada(expr, _lims(), trace, parametros=params)
         texto, resultados = r.texto(), [r]
     elif calculo == "coordenadas":
         r = MI.en_coordenadas(expr, sistema, _lims(), trace)
@@ -6229,8 +6379,9 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
     if all(r.exacto is not None for r in resultados):
         sello = V.Seal(V.VERIFIED, "primitivas comprobadas derivando y cuadratura tanh-sinh "
                        "independiente", texto)
-        return _finalizar(peticion, trace, texto, aproximado=resultados[0].numerico,
-                          sello=sello)
+        aprox = resultados[0].numerico
+        return _finalizar(peticion, trace, texto,
+                          aproximado=aprox if math.isfinite(aprox) else None, sello=sello)
     sello = V.Seal(V.NUMERIC_ONLY, "cuadratura tanh-sinh anidada", texto)
     errores = [r.error_rel for r in resultados if getattr(r, "error_rel", None) is not None]
     avisos = ["sin primitiva exacta en algún paso: valor numérico"]
@@ -6429,6 +6580,25 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
             texto += "; centro = (" + ", ".join(str(v) for v in r["centro"]) + ")"
         sello = V.Seal(V.VERIFIED, "signatura de autovalores exactos o numéricos", texto)
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+    elif calculo == "curvas_nivel":
+        from academic_core.domain.circuits.mathlab import algebra as AL
+
+        r = AL.curvas_nivel(dato("f"), e.get("variables", ("x", "y")), str(e.get("k", "k")),
+                            trace)
+        texto = (f"f = {r.forma_canonica}; centro ({r.centro[0]}, {r.centro[1]}); "
+                 + "; ".join(f"{cond}: {tipo}" for cond, tipo in r.familias)
+                 + (f"; radio = {r.radio}" if r.radio else ""))
+        sello = V.Seal(V.VERIFIED, "forma canónica comprobada como identidad de polinomios",
+                       texto)
+        return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+    elif calculo == "angulo_curvas":
+        from academic_core.domain.circuits.mathlab import diferencial as DF
+
+        cos, theta, u, v, ok = DF.angulo_curvas(dato("curvas"), dato("punto"), trace)
+        texto = f"cos θ = {mx.text(cos)}; θ = {mx.text(theta)}"
+        sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT,
+                       "tangentes exactas en P; ángulo contrastado en coma flotante", texto)
+        return _finalizar(peticion, trace, texto, aproximado=mx.evaluate(theta), sello=sello)
     elif calculo in ("tangente_curva", "plano_tangente"):
         from academic_core.domain.circuits.mathlab import diferencial as DF
 
@@ -6441,7 +6611,10 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
                 raise C.error("BAD_INPUT", "curva: {'r': [...], 't': 't'} y 't0', o "
                               "{'F': ..., 'G': ...} y 'punto'")
             else:
-                r = DF.recta_tangente(curva["r"], str(curva.get("t", "t")), dato("t0"), trace)
+                t_ = str(curva.get("t", "t"))
+                t0 = (dato("t0") if "t0" in e else
+                      DF.parametro_en_punto(curva["r"], t_, dato("punto"), trace))
+                r = DF.recta_tangente(curva["r"], t_, t0, trace)
         else:
             tipo = str(e.get("tipo", "parametrico"))
             if tipo == "parametrico":
@@ -6470,7 +6643,17 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, "curva estándar con ecuación conocida", texto)
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     elif calculo == "flujo":
-        v = VE.flujo(dato("campo"), dato("superficie"), trace)
+        S = dato("superficie")
+        if isinstance(S, dict) and "frontera_de" in S:
+            # una pieza de la frontera de un sólido dado por desigualdades: la
+            # parametrización y la normal exterior las pone el motor
+            R = VE.region_revolucion(S["frontera_de"], trace)
+            pieza = str(S.get("pieza", "lateral exterior"))
+            if pieza not in R["piezas"]:
+                raise C.error("BAD_INPUT", f"pieza «{pieza}»; hay: {', '.join(R['piezas'])}")
+            S = R["piezas"][pieza]
+            e = {**e, "superficie": S}
+        v = VE.flujo(dato("campo"), S, trace)
         texto, valores = "∬ F·dS = " + v.texto(), [v]
     elif calculo == "superficie_escalar":
         v = VE.superficie_escalar(e.get("f", "1"), dato("superficie"), trace)
@@ -6482,9 +6665,21 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         elif calculo == "stokes":
             T = VE.stokes(dato("campo"), dato("superficie"), e.get("borde"), trace)
         else:
-            T = VE.gauss(dato("campo"), dato("region"), str(e.get("sistema", "cartesianas")),
-                         e.get("superficies"), trace)
-        texto = T.texto()
+            reg = dato("region")
+            extra = ""
+            if isinstance(reg, dict) and "desigualdades" in reg:
+                R = VE.region_revolucion(reg["desigualdades"], trace)
+                piezas = R["piezas"]
+                T = VE.gauss(dato("campo"), R["limites"], "cilindricas",
+                             e.get("superficies") or list(piezas.values()), trace)
+                if not e.get("superficies"):
+                    extra = "; " + "; ".join(
+                        f"flujo por {n} = {VE.flujo(dato('campo'), S_, Trace()).texto()}"
+                        for n, S_ in piezas.items())
+            else:
+                T = VE.gauss(dato("campo"), reg, str(e.get("sistema", "cartesianas")),
+                             e.get("superficies"), trace)
+        texto = T.texto() + (extra if calculo == "gauss" else "")
         valores = [T.lado_a[1]] + ([T.lado_b[1]] if T.lado_b else [])
         if T.coinciden is False:
             sello = V.Seal(V.DISCREPANT, "los dos lados del teorema no coinciden", texto)
@@ -7143,7 +7338,7 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
 
     if calc_tipo in ("residuo", "compleja") and "polo" in e:
         polo = e.get("polo", "0")
-        orden = int(e.get("orden", 1))
+        orden = int(e["orden"]) if e.get("orden") is not None else None
         r = CP.residuo(expr, var=var, polo=polo, orden=orden, trace=trace)
         return _finalizar(peticion, trace, r.residuo, aproximado=r.residuo_num, sello=r.sello)
     elif calc_tipo in ("laurent", "serie_laurent"):
@@ -7156,7 +7351,9 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
         centro = e.get("centro", "0")
         radio = float(e.get("radio", 1.0))
         r = CP.integral_contorno(expr, var=var, centro=centro, radio=radio, trace=trace)
-        return _finalizar(peticion, trace, r.integral, aproximado=r.integral_num, sello=r.sello)
+        return _finalizar(peticion, trace, r.integral, aproximado=r.integral_num,
+                          error=r.error, sello=r.sello,
+                          avisos=(C.NO_EXACT,) if r.integral is None else ())
 
 
 def _edp_calc(peticion: C.Peticion) -> C.Resultado:

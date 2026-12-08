@@ -277,14 +277,17 @@ MUESTRAS: dict[str, object] = {
                    "suceso": "P(X=2)"},
     "senales": {"calculo": "conv_digital", "x": [1, 2, 3], "h": [1, 1]},
     "polarizacion": {"calculo": "fasor", "suma": [[1, 0]]},
-    "campos": {"calculo": "carga", "tipo": "arco"},
-    "fisica": {"calculo": "equilibrio"},
+    "campos": {"calculo": "carga", "tipo": "arco", "a": 1, "R": 1, "t1": 0,
+               "t2": "2*pi", "m": 2, "densidad": "seno"},
+    "fisica": {"calculo": "equilibrio", "potencial": {"tipo": "poli", "coef": [0, -3, 0, 1],
+                                                      "m": 1}, "x0": -10, "x1": 10},
     "demuestra": {"calculo": "punto_fijo", "expr": "x/2"},
     "discreta": {"calculo": "logica", "formula": "p -> q"},
     "codigos": {"calculo": "cesar", "texto": "HOLA", "k": 3},
-    "informacion": {"calculo": "entropia"},
+    "informacion": {"calculo": "entropia", "probs": ["1/2", "1/4", "1/4"]},
     "deteccion": {"calculo": "matriz_r", "r": [1, "1/2"]},
-    "aprende": {"calculo": "gd"},
+    "aprende": {"calculo": "gd", "Q": [[2, 0], [0, 1]], "b": [1, 1], "eta": "0.4",
+                "w0": [0, 0], "pasos": 20, "variante": "gd"},
     "refuerzo": {"calculo": "absorcion", "P": [[1, 0], ["1/2", "1/2"]]},
     "finanzas": {"calculo": "van", "flujos": [-1000, 500, 500, 500],
                  "r": "0.05"},
@@ -322,7 +325,8 @@ MUESTRAS: dict[str, object] = {
     "robotica": {"calculo": "cinematica", "comandos": [{"v": 1.0, "omega": 0.0, "dt": 1.0}]},
     "cinematica": {"comandos": [{"v": 1.0, "omega": 0.0, "dt": 1.0}]},
     "pid": {"error": [1.0], "kp": 1.0, "ki": 0.0, "kd": 0.0},
-    "kalman": {"medidas": [1.0, 1.1], "q": 0.01, "r": 0.1},
+    "kalman": {"medidas": [1.0, 1.1], "a": 1.0, "b": 0.0, "u": 0.0, "h": 1.0,
+               "q": 0.01, "r": 0.1, "x0": 0.0, "p0": 1.0},
     "cristalografia": {"calculo": "bragg", "h": 1, "k": 0, "l": 0, "a": 4.0, "lambda": 1.54},
     "bragg": {"h": 1, "k": 0, "l": 0, "a": 4.0, "lambda": 1.54},
     "fiabilidad": {"topologia": "serie", "componentes": [{"r": 0.9}], "tiempo": 10.0},
@@ -357,15 +361,32 @@ class Auditoria:
     sin_porque: list[str] = field(default_factory=list)
     sin_metodo: list[str] = field(default_factory=list)
     errores_internos: list[str] = field(default_factory=list)
+    #: criterio 10 (auditoría 2026-12-07): el valor de la muestra coincide con
+    #: una referencia independiente (``esperados.py``). Se cuenta aparte: una
+    #: operación sin valor esperado NO tiene su valor comprobado.
+    valores_comprobados: int = 0
+    sin_valor_esperado: list[str] = field(default_factory=list)
 
     @property
     def certifica(self) -> bool:
+        """Forma: traza, porqué, sello, contrato, accesibilidad, tiempo y
+        determinismo, más el valor allí donde hay referencia. No dice que el
+        valor esté comprobado en todas: eso es ``certifica_valores``."""
         return self.comprobadas > 0 and not self.fallos and not self.sin_muestra
+
+    @property
+    def certifica_valores(self) -> bool:
+        """Todas las muestras tienen valor esperado y coinciden."""
+        return self.certifica and not self.sin_valor_esperado \
+            and self.valores_comprobados == self.comprobadas
 
     def texto(self) -> str:
         if not self.comprobadas:
             return "sin operaciones que comprobar"
-        partes = [f"{self.comprobadas} operaciones comprobadas"]
+        partes = [f"{self.comprobadas} operaciones comprobadas",
+                  f"valor contrastado en {self.valores_comprobados}"]
+        if self.sin_valor_esperado:
+            partes.append(f"{len(self.sin_valor_esperado)} sin valor esperado")
         if self.sin_muestra:
             partes.append(f"{len(self.sin_muestra)} sin muestra canónica")
         if self.lentas:
@@ -462,6 +483,18 @@ def audita(operaciones: tuple[str, ...] | None = None,
         # criterio 6: solo numérico sin nada que lo explique es una pista
         if r.sello.verdict == V.NUMERIC_ONLY and not r.sello.detail:
             fallos.append("criterio 6: «solo numérico» sin decir por qué")
+        # criterio 10: el valor, contra una referencia independiente
+        from academic_core.domain.circuits.mathlab import esperados as E
+
+        esperado = E.ESPERADOS.get(op)
+        if esperado is None:
+            a.sin_valor_esperado.append(op)
+        else:
+            motivo = esperado.comprueba(r)
+            if motivo:
+                fallos.append(f"criterio 10 (valor): {motivo}")
+            else:
+                a.valores_comprobados += 1
         # accesibilidad, si trae gráfica
         acc = audita_accesibilidad(r)
         if not acc.accesible:

@@ -72,12 +72,20 @@ def test_seccio1_problema2_corbes_de_nivell():
     # Abans es completava el quadrat dins del test i es comparava amb si mateix
     # (hallazgo 2, auditoria 2026-11-19). Ara el motor classifica la conica i
     # certifica la forma canonica amb la seva igualtat exacta de polinomis.
-    cir = AL.clasificar_conica(1, 0, 1, 1, -2, 0)  # x^2+y^2+2x-4y = 0
-    assert cir.tipo == "elipse"
-    assert [int(c) for c in cir.centro] == [-1, 2]
-    igual = C.calcular(C.Peticion("igualdad", {
-        "a": "(x+1)^2+(y-2)^2-5", "b": "x^2+y^2+2*x-4*y"}))
-    assert igual.ok and igual.exacto is True
+    # Ara el motor completa el quadrat ell mateix (regla 11): el test només
+    # transcriu f i compara amb la solució oficial (centre (−1, 2), radi √(k+5)).
+    r = C.calcular(C.Peticion("vectorial", {"calculo": "curvas_nivel",
+                                            "f": "x^2+y^2+2*x-4*y"}))
+    assert r.ok and r.sello.verdict == "verificado"
+    assert "f = (x + 1)^2 + (y - 2)^2 - 5" in r.exacto
+    assert "centro (-1, 2)" in r.exacto
+    assert "k > -5: circunferencias" in r.exacto
+    assert "radio = sqrt(k + 5)" in r.exacto
+
+    rb = C.calcular(C.Peticion("vectorial", {"calculo": "curvas_nivel", "f": "3*x^2+2*y^2"}))
+    assert rb.ok
+    assert "k > 0: elipses" in rb.exacto and "k = 0: el punto (0, 0)" in rb.exacto
+    assert "k < 0: vacío" in rb.exacto
 
     # 3x^2 + 2y^2 = k també és elipse (el motor ho classifica)
     elip = AL.clasificar_conica(3, 0, 2, 0, 0, -4)
@@ -434,24 +442,24 @@ def test_seccio6_problema2_i_3_regions_i_canvi_ordre_fubini():
     assert abs(float(r_orig.numerico) - float(r_invert.numerico)) < 1e-6
 
 
-def test_seccio6_problema12_volum_elipsoide_canvi_variables():
-    """Secció 6 P12: Volum de l'el·lipsoide x^2/a^2 + y^2/b^2 + z^2/c^2 <= 1:
-    Mitjançant canvi a coordenades el·líptiques (x = a r cos theta sin phi, y = b r sin theta sin phi, z = c r cos phi):
-    Jacobiana J = a b c r^2 sin phi.
-    Volum = int_0^1 r^2 dr int_0^{2pi} dtheta int_0^pi sin phi dphi * (abc) = (1/3) * (2pi) * 2 * abc = (4/3) pi a b c."""
-    a, b, c = 2.0, 3.0, 4.0
-    vol_oficial = (4.0 / 3.0) * math.pi * a * b * c
-    # Abans es calculava la formula dins del test i es comparava amb el literal
-    # 100.5309649: una tautologia que no exercitava el motor (hallazgo 2,
-    # auditoria 2026-11-19). Ara la integral en coordenades el-liptiques la fa
-    # el motor per la seva entrada publica i es compara amb la cifra oficial.
+def test_seccio6_problema12_volum_elipsoide():
+    """Secció 6 P12: Volum de l'el·lipsoide x^2/a^2 + y^2/b^2 + z^2/c^2 <= 1
+    (a, b, c > 0, semieixos). Solució oficial: (4/3)·pi·a·b·c (simbòlica).
+
+    Regla 11 (auditoria 2026-12-07): abans el test fixava a, b, c = 2, 3, 4 i
+    escrivia el jacobià a mà (tautologia); després va quedar com a no suportat.
+    Ara el test només transcriu la regió i declara que a, b, c són constants
+    positives; el motor escala, passa a polars i dona la forma simbòlica."""
     r = C.calcular(C.Peticion("multiple", {
         "calculo": "iterada",
-        "expr": f"{a * b * c}*r^2*sin(phi)",
-        "limites": [["r", 0, 1], ["phi", 0, "pi"], ["theta", 0, "2*pi"]],
+        "expr": "1",
+        "limites": [["z", "-c*sqrt(1-x^2/a^2-y^2/b^2)", "c*sqrt(1-x^2/a^2-y^2/b^2)"],
+                    ["y", "-b*sqrt(1-x^2/a^2)", "b*sqrt(1-x^2/a^2)"],
+                    ["x", "-a", "a"]],
+        "parametros": ["a", "b", "c"],
     }))
-    assert r.ok
-    assert abs(r.aproximado - vol_oficial) < 1e-9
+    assert r.sello.verdict == "verificado"
+    assert str(r.exacto) == "4/3*pi*a*b*c"
 
 
 # ==============================================================================

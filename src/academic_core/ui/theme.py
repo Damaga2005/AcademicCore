@@ -621,6 +621,21 @@ QScrollArea[objectName="PageScroll"], QScrollArea[objectName="PageScroll"] > QWi
 QFrame[objectName="Panel"] {{
     background: {t.card}; border: 1px solid {t.hairline}; border-radius: {t.radius_md}px;
 }}
+QFrame[objectName="SubjectCard"] {{
+    background: {t.card}; border: 1px solid {t.hairline}; border-radius: {t.radius_lg}px;
+}}
+QFrame[objectName="SubjectCard"]:hover {{ border-color: {t.accent}; }}
+QFrame[objectName="SubjectCard"]:focus {{ border: 2px solid {t.accent}; }}
+QLabel[role="card-title"] {{ color: {t.ink}; font-size: {t.font_body}px; font-weight: 600; }}
+QLabel[role="card-meta"] {{ color: {t.secondary}; font-size: {t.font_caption}px; }}
+QLabel[role="subject-badge"] {{
+    border-radius: {t.radius_sm}px; padding: 2px 6px;
+    background: {t.idle_bg}; color: {t.idle_ink};
+}}
+QLabel[role="subject-badge"][state="RUNNING"] {{ background: {t.info_bg}; color: {t.info_ink}; }}
+QLabel[role="subject-badge"][state="SUCCESS"] {{ background: {t.success_bg}; color: {t.success_ink}; }}
+QLabel[role="subject-badge"][state="WARNING"] {{ background: {t.warning_bg}; color: {t.warning_ink}; }}
+QLabel[role="subject-badge"][state="ERROR"] {{ background: {t.error_bg}; color: {t.error_ink}; }}
 QFrame[objectName="PanelHeader"] {{
     background: {t.card_header}; border-bottom: 1px solid {t.hairline};
     border-top-left-radius: {t.radius_md}px; border-top-right-radius: {t.radius_md}px;
