@@ -18,7 +18,9 @@ Los errores de lectura van a la línea de estado, en español, sin ventanas emer
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+import threading
+
+from PySide6.QtCore import QEventLoop, QObject, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFontDatabase
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -38,14 +40,22 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import digital_lab
+from academic_core.domain.digital.control import Cancelado
 from academic_core.errors import AcademicCoreError
 from academic_core.ui.theme import current_tokens
+from academic_core.ui.workers import ServiceWorker
 
 LETRAS = "abcdefghijklmnopqrstuvwxyz"
 
 
 def _msg(exc: AcademicCoreError) -> str:
     return exc.message.split(": ", 1)[-1]
+
+
+class _Avance(QObject):
+    """Lleva el avance del hilo del cálculo al de la interfaz (señal en cola)."""
+
+    cambio = Signal(str, int)
 
 
 class DigitalKarnaughView(QWidget):
@@ -140,6 +150,7 @@ class DigitalKarnaughView(QWidget):
         self.btn_sint = QPushButton("Sintetizar")
         self.btn_editor = QPushButton("Abrir en el editor")
         self.btn_editor.setEnabled(False)
+        self.btn_sint_cancelar = self._boton_cancelar("Cancelar la síntesis")
         self.sint_txt = QPlainTextEdit()
         self.sint_txt.setReadOnly(True)
         self.sint_txt.setFont(mono)
@@ -147,7 +158,7 @@ class DigitalKarnaughView(QWidget):
         caja_s = QWidget()
         ls = QVBoxLayout(caja_s)
         fila_s = QHBoxLayout()
-        for w in (self.objetivo, self.fan_in, self.btn_sint, self.btn_editor):
+        for w in (self.objetivo, self.fan_in, self.btn_sint, self.btn_sint_cancelar, self.btn_editor):
             fila_s.addWidget(w)
         fila_s.addStretch(1)
         ls.addLayout(fila_s)
@@ -159,6 +170,7 @@ class DigitalKarnaughView(QWidget):
                                          "S(A,B,C) = Σm(1,2,4,7)\nC(A,B,C) = Σm(3,5,6,7)")
         self.multi_in.setAccessibleName("Funciones de la multisalida")
         self.btn_multi = QPushButton("Minimizar juntas")
+        self.btn_multi_cancelar = self._boton_cancelar("Cancelar la multisalida")
         self.multi_out = QPlainTextEdit()
         self.multi_out.setReadOnly(True)
         self.multi_out.setFont(mono)
@@ -166,7 +178,11 @@ class DigitalKarnaughView(QWidget):
         caja_m = QWidget()
         lm = QVBoxLayout(caja_m)
         lm.addWidget(self.multi_in)
-        lm.addWidget(self.btn_multi)
+        fila_m = QHBoxLayout()
+        fila_m.addWidget(self.btn_multi)
+        fila_m.addWidget(self.btn_multi_cancelar)
+        fila_m.addStretch(1)
+        lm.addLayout(fila_m)
         lm.addWidget(self.multi_out, 1)
 
         # -- otras realizaciones (§5.6) y Espresso (§5.5) ---------------------------------
@@ -178,6 +194,7 @@ class DigitalKarnaughView(QWidget):
         self.real_sel.setPlaceholderText("Selección del multiplexor, p. ej. A,B (vacío: todas menos la última)")
         self.real_sel.setAccessibleName("Variables de selección del multiplexor")
         self.btn_real = QPushButton("Calcular")
+        self.btn_real_cancelar = self._boton_cancelar("Cancelar la realización")
         self.real_txt = QPlainTextEdit()
         self.real_txt.setReadOnly(True)
         self.real_txt.setFont(mono)
@@ -188,6 +205,7 @@ class DigitalKarnaughView(QWidget):
         fila_r.addWidget(self.real_tipo)
         fila_r.addWidget(self.real_sel, 1)
         fila_r.addWidget(self.btn_real)
+        fila_r.addWidget(self.btn_real_cancelar)
         lr.addLayout(fila_r)
         lr.addWidget(self.real_txt, 1)
 
@@ -205,6 +223,14 @@ class DigitalKarnaughView(QWidget):
         layout.addWidget(self.estado)
         layout.addLayout(centro, 2)
         layout.addWidget(caja, 1)
+
+        self._worker: ServiceWorker | None = None
+        self._cancelar = threading.Event()
+        self._tarea: tuple | None = None     # (salida, botón cancelar, al terminar)
+        self._avance = _Avance(self)
+        self._avance.cambio.connect(self._progreso)
+        for b in (self.btn_sint_cancelar, self.btn_multi_cancelar, self.btn_real_cancelar):
+            b.clicked.connect(self.cancelar)
 
         self.btn.clicked.connect(self.resolver)
         self.btn_por_que.clicked.connect(self.por_que)
@@ -305,15 +331,91 @@ class DigitalKarnaughView(QWidget):
         lineas += list(r.mensajes)
         self.veredicto.setText("\n".join(lineas))
 
+    # -- cálculos en un hilo (DL-13): síntesis, multisalida y otras realizaciones ------
+    #: lo que se espera antes de dejar el cálculo en segundo plano
+    ESPERA_MS = 300
+
+    @staticmethod
+    def _boton_cancelar(nombre: str) -> QPushButton:
+        b = QPushButton("Cancelar")
+        b.setAccessibleName(nombre)
+        b.setEnabled(False)
+        return b
+
+    def _lanzar(self, fn, args: tuple, salida: QPlainTextEdit, cancelar: QPushButton,
+                al_terminar, kwargs: dict | None = None) -> None:
+        """Calcula ``fn(*args)`` en un hilo: si acaba en ``ESPERA_MS`` el resultado se
+        pinta antes de volver; si no, la ventana sigue respondiendo con «Calculando…», el
+        avance y el botón «Cancelar». Solo hay un cálculo a la vez."""
+        if self._worker is not None:
+            return
+        self._cancelar.clear()
+        avance = self._avance.cambio.emit
+        self._tarea = (salida, cancelar, al_terminar)
+        self._worker = ServiceWorker(digital_lab.controlado, fn, *args,
+                                     cancelar=self._cancelar.is_set,
+                                     progreso=lambda etapa, k: avance(etapa, k), **(kwargs or {}))
+        self._worker.signals.finished.connect(self._hecho)
+        self._worker.signals.failed.connect(self._fallo)
+        for b in (self.btn_sint, self.btn_multi, self.btn_real):
+            b.setEnabled(False)
+        cancelar.setEnabled(True)
+        salida.setPlainText("Calculando… (se puede cancelar)")
+        bucle = QEventLoop()
+        self._worker.signals.finished.connect(bucle.quit)
+        self._worker.signals.failed.connect(bucle.quit)
+        QTimer.singleShot(self.ESPERA_MS, bucle.quit)
+        QThreadPool.globalInstance().start(self._worker)
+        if self._worker is not None:
+            bucle.exec()
+
+    def calculando(self) -> bool:
+        return self._worker is not None
+
+    def cancelar(self) -> None:
+        if self._worker is not None and self._tarea is not None:
+            self._cancelar.set()
+            self._tarea[0].setPlainText("Cancelando…")
+
+    def _progreso(self, etapa: str, k: int) -> None:
+        if self._worker is None or self._tarea is None:
+            return
+        que = {"qm": f"{k} nodos en la búsqueda del mínimo",
+               "multisalida": f"{k} combinaciones de coberturas revisadas"}.get(etapa, f"{etapa} {k}")
+        self._tarea[0].setPlainText(f"Calculando… {que} (se puede cancelar)")
+
+    def _fin(self):
+        tarea, self._tarea, self._worker = self._tarea, None, None
+        for b in (self.btn_sint, self.btn_multi, self.btn_real):
+            b.setEnabled(True)
+        tarea[1].setEnabled(False)
+        return tarea
+
+    def _fallo(self, exc) -> None:
+        _s, _b, al_terminar = self._fin()
+        if isinstance(exc, Cancelado):
+            texto = "Cálculo cancelado."
+        elif isinstance(exc, AcademicCoreError):
+            texto = "✘ " + _msg(exc)
+        else:
+            texto = f"✘ Error inesperado: {exc}"
+        al_terminar(None, texto)
+
+    def _hecho(self, r) -> None:
+        _s, _b, al_terminar = self._fin()
+        al_terminar(r, None)
+
     def sintetizar(self) -> None:
         fan = self.fan_in.value() or None
-        try:
-            s = digital_lab.sintesis(self.entrada.text(), self.objetivo.currentData(), fan,
-                                     self.criterio.currentData())
-        except AcademicCoreError as exc:
+        self._lanzar(digital_lab.sintesis, (self.entrada.text(), self.objetivo.currentData(), fan,
+                                            self.criterio.currentData()),
+                     self.sint_txt, self.btn_sint_cancelar, self._sintesis_lista)
+
+    def _sintesis_lista(self, s, error: str | None) -> None:
+        if s is None:
             self.sint = None
             self.btn_editor.setEnabled(False)
-            self.sint_txt.setPlainText("✘ " + _msg(exc))
+            self.sint_txt.setPlainText(error or "")
             return
         self.sint = s
         self.sint_txt.setPlainText(s.explicacion + ("\n" + "\n".join(s.avisos) if s.avisos and
@@ -325,10 +427,9 @@ class DigitalKarnaughView(QWidget):
             self.abrir_en_editor.emit(self.sint.diseno)
 
     def minimizar_juntas(self) -> None:
-        try:
-            self.multi_out.setPlainText(digital_lab.multisalida(self.multi_in.toPlainText()))
-        except AcademicCoreError as exc:
-            self.multi_out.setPlainText("✘ " + _msg(exc))
+        self._lanzar(digital_lab.multisalida, (self.multi_in.toPlainText(),), self.multi_out,
+                     self.btn_multi_cancelar,
+                     lambda r, error: self.multi_out.setPlainText(r if r is not None else error))
 
     def celdas_seleccionadas(self) -> list[int]:
         out = []
@@ -350,9 +451,8 @@ class DigitalKarnaughView(QWidget):
         self.tabla.clearSelection()
 
     def calcular_realizacion(self) -> None:
-        try:
-            self.real_txt.setPlainText(digital_lab.realizacion(
-                self.entrada.text(), self.real_tipo.currentData(), self.real_sel.text()))
-        except AcademicCoreError as exc:
-            self.real_txt.setPlainText("✘ " + _msg(exc))
+        self._lanzar(digital_lab.realizacion, (self.entrada.text(), self.real_tipo.currentData(),
+                                               self.real_sel.text()),
+                     self.real_txt, self.btn_real_cancelar,
+                     lambda r, error: self.real_txt.setPlainText(r if r is not None else error))
 

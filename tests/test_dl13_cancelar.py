@@ -4,8 +4,13 @@ Dominio: ``domain/digital/control.py`` (``bajo_control``/``comprobar``/``Cancela
 alcanza la reducción algebraica y Quine-McCluskey. Interfaz: la pestaña «Álgebra»
 calcula en un hilo; lo rápido se pinta antes de volver y lo lento se puede cancelar.
 
+La pestaña «Karnaugh y síntesis» hace lo mismo con «Síntesis», «Multisalida» y «Otras
+realizaciones» (``digital_lab.controlado``); Petrick consulta el control también dentro
+de su absorción, que es cuadrática.
+
 No prueba: la latencia de la cancelación en otras máquinas (se mide aquí con un margen
-amplio) ni otras pestañas (Karnaugh llega a 6 variables y no usa el hilo).
+amplio), ni el botón «Resolver» del mapa ni «Tus grupos» (siguen en el hilo de la
+interfaz; el mapa llega a 6 variables).
 """
 from __future__ import annotations
 
@@ -128,3 +133,96 @@ def test_lo_lento_no_bloquea_avanza_y_se_cancela(vista, qtbot):
 
 def test_cancelar_tiene_nombre_accesible(vista):
     assert vista.btn_cancelar.accessibleName() == "Cancelar la simplificación"
+
+
+# -- Karnaugh y síntesis: síntesis, multisalida y otras realizaciones ------------------------
+
+def _multi_lenta() -> str:
+    """Dos salidas de 8 variables: la multisalida tarda unos 2 minutos (medido: 118-132 s)."""
+    return _lenta(8, 1026) + "\n" + _lenta(8, 1027).replace("F(", "G(", 1)
+
+
+def test_controlado_cancela_la_multisalida_a_tiempo():
+    """Sin hueco largo entre dos consultas: el peor medido aquí fue 0,38 s (antes de los
+    puntos de cancelación en la absorción de Petrick, 9,6 s)."""
+    t0 = time.perf_counter()
+    ultimo, hueco, etapas = [t0], [0.0], set()
+
+    def cancelar():
+        ahora = time.perf_counter()
+        hueco[0] = max(hueco[0], ahora - ultimo[0])
+        ultimo[0] = ahora
+        return ahora - t0 > 8
+
+    with pytest.raises(Cancelado):
+        digital_lab.controlado(digital_lab.multisalida, _multi_lenta(), cancelar=cancelar,
+                               progreso=lambda e, k: etapas.add(e))
+    assert time.perf_counter() - t0 < 8 + 5
+    assert hueco[0] < 3, hueco[0]                     # margen amplio para CI
+    assert "multisalida" in etapas
+
+
+def test_controlado_devuelve_lo_mismo_que_sin_control():
+    texto = "F(A,B,C,D) = Σm(0,2,5,7,8,10,13,15)"
+    assert digital_lab.controlado(digital_lab.multisalida, texto) == digital_lab.multisalida(texto)
+    a = digital_lab.controlado(digital_lab.sintesis, texto, "nand")
+    b = digital_lab.sintesis(texto, "nand")
+    assert (a.explicacion, a.avisos) == (b.explicacion, b.avisos)
+
+
+@pytest.fixture
+def kvista(qtbot):
+    from academic_core.ui.digital_karnaugh_view import DigitalKarnaughView
+    v = DigitalKarnaughView()
+    qtbot.addWidget(v)
+    yield v
+    if v.calculando():
+        v.cancelar()
+        qtbot.waitUntil(lambda: not v.calculando(), timeout=30000)
+
+
+def test_karnaugh_sintesis_rapida_se_pinta_antes_de_volver(kvista):
+    kvista.entrada.setText("F(A,B,C) = Σm(3,5,6,7)")
+    kvista.sintetizar()
+    assert not kvista.calculando()
+    assert "AB" in kvista.sint_txt.toPlainText() and kvista.btn_editor.isEnabled()
+    assert kvista.btn_sint.isEnabled() and not kvista.btn_sint_cancelar.isEnabled()
+
+
+def test_karnaugh_errores_siguen_en_la_salida(kvista):
+    kvista.multi_in.setPlainText("F(A,B) = Σm(1)\nG(A,C) = Σm(1)")
+    kvista.minimizar_juntas()
+    assert kvista.multi_out.toPlainText().startswith("✘ ")
+    kvista.entrada.setText("esto no es una función")
+    kvista.sintetizar()
+    assert kvista.sint_txt.toPlainText().startswith("✘ ") and not kvista.btn_editor.isEnabled()
+
+
+def test_karnaugh_multisalida_lenta_no_bloquea_y_se_cancela(kvista, qtbot):
+    kvista.multi_in.setPlainText(_multi_lenta())
+    t0 = time.perf_counter()
+    kvista.minimizar_juntas()
+    assert time.perf_counter() - t0 < 5
+    assert kvista.calculando()
+    assert not any(b.isEnabled() for b in (kvista.btn_sint, kvista.btn_multi, kvista.btn_real))
+    assert kvista.btn_multi_cancelar.isEnabled()
+    qtbot.waitUntil(lambda: "revisadas" in kvista.multi_out.toPlainText()
+                    or "nodos" in kvista.multi_out.toPlainText(), timeout=60000)
+    kvista.sintetizar()                                  # mientras calcula: no se lanza otro
+    assert kvista.sint_txt.toPlainText() == ""
+    t1 = time.perf_counter()
+    kvista.btn_multi_cancelar.click()
+    qtbot.waitUntil(lambda: not kvista.calculando(), timeout=30000)
+    print(f"\ncancelación atendida en {time.perf_counter() - t1:.2f} s")
+    assert kvista.multi_out.toPlainText() == "Cálculo cancelado."
+    assert all(b.isEnabled() for b in (kvista.btn_sint, kvista.btn_multi, kvista.btn_real))
+    assert not kvista.btn_multi_cancelar.isEnabled()
+    kvista.multi_in.setPlainText("F(A,B) = Σm(1,3)\nG(A,B) = Σm(3)")   # y se puede seguir
+    kvista.minimizar_juntas()
+    assert not kvista.calculando() and "F" in kvista.multi_out.toPlainText()
+
+
+def test_karnaugh_cancelar_tiene_nombres_accesibles(kvista):
+    assert [b.accessibleName() for b in (kvista.btn_sint_cancelar, kvista.btn_multi_cancelar,
+                                         kvista.btn_real_cancelar)] == [
+        "Cancelar la síntesis", "Cancelar la multisalida", "Cancelar la realización"]

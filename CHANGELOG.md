@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 4: síntesis y multisalida en un hilo, con «Cancelar»
+
+- Pestaña Karnaugh: «Sintetizar», «Minimizar juntas» y «Calcular» (otras realizaciones) calculan en un hilo con avance y botón «Cancelar», como el Álgebra (`digital_lab.controlado`). Antes congelaban la ventana: 16 s para la síntesis de 10 variables, 122 s para una multisalida de dos salidas de 8 variables.
+- Arreglado: la multisalida podía pasar 9,6 s sin atender la cancelación (absorción de Petrick sin punto de control); ahora el hueco máximo medido es 0,38 s.
+- Quine-McCluskey de 10 variables: se probó una cota lagrangiana; fue más lenta (≈71 s frente a ≈15 s) y se retiró. Sigue sin certificar.
+- Pruebas nuevas en `tests/test_dl13_cancelar.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.4.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 3: cancelar el Álgebra, QM más rápido y lienzo a 50 fps
 
 - «Simplificar» (pestaña Álgebra) calcula en un hilo: lo que acaba en 300 ms se pinta al momento como antes; lo lento muestra el avance (pasos del álgebra, nodos de la búsqueda del mínimo) y se puede cancelar (medido: 0,01 s). Control común en `domain/digital/control.py`.

@@ -90,6 +90,15 @@ def reducir_controlado(texto: str, objetivo: str = "sop", *, cancelar=None,
         return reducir(texto, objetivo)
 
 
+def controlado(fn, *args, cancelar=None, progreso=None, **kwargs):
+    """Ejecuta ``fn(*args, **kwargs)`` bajo el control común (DL-13), para llamarlo desde
+    un hilo: síntesis, multisalida y otras realizaciones usan Quine-McCluskey y Petrick,
+    que consultan ``cancelar()`` (lanza ``Cancelado``) e informan con ``progreso``."""
+    from academic_core.domain.digital.control import Control, bajo_control
+    with bajo_control(Control(cancelar, progreso)):
+        return fn(*args, **kwargs)
+
+
 def leyes_para_elegir() -> tuple[tuple[str, str], ...]:
     """(id, «Nombre: enunciado») de las leyes que el modo asistido ofrece."""
     return tuple((ley.id, f"{ley.nombre}: {ley.enunciado}") for ley in LEYES

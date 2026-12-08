@@ -250,6 +250,7 @@ def _tabular(n: int, iniciales: Sequence[int]) -> tuple[list[Columna], list[Impl
             vecinos = por_clave.get((g, u + 1), ())
             if not vecinos:
                 continue
+            comprobar()
             arriba = {v.valor: v for v in vecinos}
             for a in lista:
                 for b_bit in range(n):
@@ -393,7 +394,9 @@ def _petrick(columnas: dict[int, frozenset], etiqueta, tope: int | None = None
     productos: set[frozenset] = {frozenset()}
     for cl in clausulas:
         nuevo: set[frozenset] = set()
-        for p in productos:
+        for i, p in enumerate(productos):
+            if not i & 1023:
+                comprobar()
             if p & cl:
                 nuevo.add(p)
             else:
@@ -402,7 +405,9 @@ def _petrick(columnas: dict[int, frozenset], etiqueta, tope: int | None = None
         # absorción: X + XY = X
         orden = sorted(nuevo, key=len)
         vivos: list[frozenset] = []
-        for p in orden:
+        for i, p in enumerate(orden):
+            if not i & 63:
+                comprobar()              # la absorción es cuadrática: punto de cancelación
             if not any(q <= p for q in vivos):
                 vivos.append(p)
         productos = set(vivos)
@@ -862,6 +867,7 @@ def qm_multisalida(n: int, funciones: Sequence[tuple[str, Iterable[int], Iterabl
             opciones.append([()])
             continue
         cand = [c for c, t in filas if salidas[i] in t and any(c.cubre(m) for m in u)]
+        comprobar("multisalida", i)
         prods, _, ok = _petrick({m: frozenset(c for c in cand if c.cubre(m)) for m in u}, str)
         if not ok:
             certificado = False
@@ -873,7 +879,13 @@ def qm_multisalida(n: int, funciones: Sequence[tuple[str, Iterable[int], Iterabl
     if total > MAX_COMBINACIONES:
         certificado = False
         opciones = [sorted(o, key=lambda ts: coste_de(ts).clave("entradas"))[:3] for o in opciones]
-    mejor = min(product(*opciones), key=lambda a: (_coste_multi(a, not_gratis),
+    def _vistas(it):                     # punto de cancelación y avance (DL-13)
+        for i, a in enumerate(it):
+            if not i & 1023:
+                comprobar("multisalida", i)
+            yield a
+
+    mejor = min(_vistas(product(*opciones)), key=lambda a: (_coste_multi(a, not_gratis),
                                                     [[(p.minterminos(), p.guiones) for p in ts]
                                                      for ts in a]))
     separados = [quine_mccluskey(n, u, d, criterio="puertas", not_gratis=not_gratis).minima

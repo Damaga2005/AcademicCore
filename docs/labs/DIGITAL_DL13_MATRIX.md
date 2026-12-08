@@ -1,14 +1,16 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 3)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 4)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 3 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 4 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
-cota más fuerte para QM y un dibujo simplificado en caché para el lienzo (§3.3). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
+cota más fuerte para QM y un dibujo simplificado en caché para el lienzo (§3.3). El corte 4
+lleva el hilo y la cancelación a síntesis, multisalida y otras realizaciones; el intento
+de cota lagrangiana para QM de 10 variables no mejoró y se retiró (§3.4). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
 2 de 30 funciones, QM de 10 variables), varias partes de §16 sin hacer, la documentación de usuario y la
 certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -53,7 +55,7 @@ actualizar la matriz).
 |---|---|---|---|
 | Tabla de verdad de 16 variables | < 1 s | 2,2 ms | **hecho** (`test_r1_*`) |
 | Quine-McCluskey de 8 variables | < 1 s | corte 1: 125 s y sin certificar. **Corte 2** (ramificación y poda): 30 funciones al azar, **todas certificadas**; mediana ≈ 0,2 s, 27/30 < 1 s, máximo 9–11 s. **Corte 3** (fijación por coste reducido): mediana 0,15 s, **28/30 < 1 s**, máximo 2,5 s | **medido, no cumple** en 2/30 (`test_r2_quine_mccluskey_de_8_variables`, xfail estricto) |
-| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada) | Tiempo: **medido, no cumple** (`test_r2_quine_mccluskey_de_10_variables`, xfail estricto). Progreso y cancelación: **hecho** en la pestaña Álgebra, la que llega a QM con más de 6 variables (`test_dl13_cancelar.py`); Karnaugh admite hasta 6 y calcula sin hilo |
+| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada) | Tiempo: **medido, no cumple** (`test_r2_quine_mccluskey_de_10_variables`, xfail estricto). Progreso y cancelación: **hecho** en la pestaña Álgebra y, desde el corte 4, en «Síntesis», «Multisalida» y «Otras realizaciones» de la pestaña Karnaugh (`test_dl13_cancelar.py`). «Resolver» y «Tus grupos» siguen sin hilo (el mapa llega a 6 variables). Corte 4: cota lagrangiana probada y retirada (más lenta, §3.4) |
 | Simulación de 100 000 eventos | < 2 s | 101 100 eventos en 0,53 s | **hecho** (`test_r3_*`) |
 | Lienzo de 5 000 elementos, desplazar a zoom 1 | ≥ 30 fps | 39–41 fps | **hecho** (`test_r4_desplazar_a_zoom_1`) |
 | Lienzo de 5 000 elementos con todo a la vista | ≥ 30 fps | corte 1: 17,5 fps; **corte 3: 50 fps** al desplazar (28–32 fps si la caché se rehace en cada imagen, medido aparte) | **hecho** (`test_r4_desplazar_con_todo_a_la_vista`; caché comprobada en `test_dl13_lienzo_lod.py`) |
@@ -219,6 +221,56 @@ cosméticas. Al desplazar no se recalcula nada.
 - Mutantes: quitar la revisión de geometría, no recalcular estilos, no subir la revisión
   en el arrastre parcial → 3 muertos.
 
+### 3.4 Corte 4: hilo en síntesis y multisalida; intento de cota lagrangiana
+
+**Hilo y cancelación en la pestaña Karnaugh.** `digital_lab.controlado(fn, …, cancelar,
+progreso)` ejecuta cualquier servicio bajo el control común. «Sintetizar», «Minimizar
+juntas» y «Calcular» (otras realizaciones) usan el mismo esquema que el Álgebra: hilo,
+espera de 300 ms, «Calculando…» con el avance, botón «Cancelar» con nombre accesible, y un
+solo cálculo a la vez.
+
+Medido antes del cambio, en el hilo de la interfaz: síntesis de 10 variables 16,3 s;
+multisalida de dos salidas de 8 variables 122 s; con 10 variables, 348 s.
+
+**Defecto encontrado:** la multisalida pasaba hasta 9,6 s sin consultar `cancelar`. La
+absorción de Petrick es cuadrática y no tenía punto de cancelación. Se añaden puntos:
+- en la absorción, cada 64 productos;
+- en la expansión, cada 1 024;
+- en el bucle interior de la tabulación;
+- en el recorrido de combinaciones de la multisalida, cada 1 024, con avance «multisalida».
+
+Resultado: el hueco máximo medido entre dos consultas baja a 0,38 s. El tiempo total no
+empeora (118 s frente a 122 s; una sola medida por versión).
+
+**Cota lagrangiana para QM (intento retirado).** Se probó una relajación lagrangiana:
+- subgradiente en la raíz, con multiplicadores enteros en unidades de 1/65 536;
+- heurística de cobertura a partir de ellos;
+- unas pocas iteraciones en cada nodo, arrancando de los multiplicadores del padre;
+- fijación por coste reducido lagrangiano;
+- orden de los hijos por coste reducido.
+
+Con la función de 10 variables de la prueba (semilla 10), la cota de la raíz fue 941,8.
+La mejor cobertura heurística fue 944 y el óptimo encontrado 943. Aun así, la búsqueda
+fue **más lenta**: 71,7 s (semilla 10) y 70,7 s (semilla 11), sin certificar, frente a
+unos 15 s del corte 3, también sin certificar. La primera mejora de la cota superior
+apareció tras unos 191 000 nodos. Fijando filas en la raíz con esa cota solo se pasa de
+417 a 287 filas. El código se retiró y `qm.py` vuelve a la poda del corte 3, más los
+puntos de cancelación de arriba.
+
+Con el código lagrangiano **no** se midieron las 30 funciones de 8 variables ni se
+pasaron las pruebas de exactitud. Por eso no hay datos de si ayudaba con 8 variables.
+R2 con 10 variables sigue en **medido, no cumple** (xfail estricto).
+
+Evidencia (`test_dl13_cancelar.py`, 6 pruebas nuevas):
+- `controlado` cancela la multisalida lenta en menos de 13 s, con un hueco entre consultas
+  menor de 3 s (margen para CI);
+- `controlado` devuelve lo mismo que la llamada directa;
+- la síntesis rápida se pinta antes de volver;
+- los errores siguen en la salida;
+- la multisalida lenta no bloquea, avanza, no deja lanzar otro cálculo y se cancela (en
+  0,01 s aquí), y después se puede seguir;
+- los botones «Cancelar» tienen nombre accesible.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -233,9 +285,12 @@ cosméticas. Al desplazar no se recalcula nada.
   píxeles, ahora en celdas con transformación); solo se prueba que la caché no queda vieja y
   que los colores de selección y de valores en vivo siguen ahí. Los 50 fps son desplazando
   con la caché válida.
-- Cancelación (corte 3): solo en la pestaña Álgebra; Karnaugh, síntesis y multisalida siguen
-  calculando en el hilo de la interfaz. Que no haya otros bucles largos sin punto de
-  cancelación en el álgebra solo está comprobado con la función de la prueba.
+- Cancelación (cortes 3 y 4): en el Álgebra y en síntesis, multisalida y otras
+  realizaciones. «Resolver» y «Tus grupos» de Karnaugh, las tablas de verdad y el resto de
+  pestañas siguen en el hilo de la interfaz. Que no queden bucles largos sin punto de
+  cancelación solo está medido con las funciones de las pruebas: una de álgebra y una
+  multisalida. Espresso, multiplexor, decodificador y ROM no tienen puntos de cancelación
+  propios; solo se cancelan si pasan por QM.
 - QM (corte 2): la exactitud de la poda solo está comprobada en las funciones enumeradas o
   generadas en `test_dl13_qm_poda.py`. Con 8 variables el oráculo lineal compara **solo el
   mínimo** (literales y términos, criterio por defecto) en 8 funciones, no la lista de
@@ -294,11 +349,26 @@ OMP_THREAD_LIMIT=4 python -m pytest -p no:cacheprovider -s -rxX tests/test_dl13_
   - R4 a zoom 1: 40,3 fps.
 - **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
 
+### Corte 4 (2026-12-08)
+
+```
+OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 \
+    tests/test_dl2_karnaugh_qm.py tests/test_dl2_ui_karnaugh.py tests/test_dl7_cierre.py \
+    tests/test_dl2_cierre.py tests/test_dl13_qm_poda.py tests/test_dl13_cancelar.py
+QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -rxX tests/test_dl13_rendimiento.py
+```
+
+- Primera orden, antes de las 6 pruebas nuevas: **285 passed**, salida 0, 26 s.
+- `test_dl13_cancelar.py` con las nuevas: **14 passed**, 11 s.
+- Rendimiento: **6 passed, 2 xfailed** (los dos R2, con las cifras del corte 3).
+- **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
+
 ## 6. Siguientes cortes propuestos
 
-1. QM, tras el corte 3: una cota aún más fuerte (subgradiente cerca de la relajación lineal
-   en la raíz, componentes independientes, reducciones en cada nodo) para la cola de 8
-   variables y para 10; hilo y cancelación también en síntesis y multisalida.
+1. QM de 10 variables: sigue sin certificar. El corte 4 descartó la relajación lagrangiana
+   (§3.4). Quedan por probar: separar la búsqueda en dos fases (demostrar el mínimo con poda
+   estricta y después enumerar empates) y un solver lineal o entero como cota u oráculo,
+   que hoy no es dependencia de la app.
 2. Álgebra con 8 variables: 192 s y `EXPRESSION_LIMIT` (defecto de DL-1, §3.3).
 3. Descripción textual del circuito para lectores de pantalla; `0/1/X/Z` no solo por color.
 4. Cadenas centralizadas y formato regional de números.
