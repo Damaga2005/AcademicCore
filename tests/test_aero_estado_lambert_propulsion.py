@@ -545,6 +545,29 @@ def test_barrowman_sin_transicion_y_pulgadas():
     assert a.cn_transition == 0 and a.x_cp_m == b.x_cp_m and a.verified
     assert a.fin_interference * a.cn_fins_isolated == a.cn_fins
 
+
+def test_acimut_lanzamiento_dominio():
+    """Ida y vuelta con el problema directo, hemisferio sur, i = |φ| (un solo acimut, 90°) y rechazos."""
+    from academic_core.domain.circuits.orbital import problems as P
+    for inc, lat in (("51.6 deg", "45.6 deg"), ("28.5 deg", "-28.4 deg"), ("80 deg", "0 deg")):
+        r = P.acimut_lanzamiento(inclination=inc, latitude=lat)
+        assert r.verified and r.local_sidereal_deg is None
+        b1, b2 = r.azimuths_deg
+        assert abs(b1 + b2 - 180) < D("1E-40") and 0 < b1 <= 90
+        for b in (b1, b2):
+            o = P.orientacion_lanzamiento(mu="398600.4418 km^3/s^2", speed="7.8 km/s", zenith_angle="90 deg",
+                                          latitude=lat, longitude="0 deg", azimuth=f"{b} deg", r="6678 km")
+            assert abs(o.inclination_deg - D(inc.split()[0])) < D("1E-30")
+    edge = P.acimut_lanzamiento(inclination="30 deg", latitude="30 deg")
+    assert abs(edge.azimuths_deg[0] - 90) < D("1E-20")
+    th = P.acimut_lanzamiento(inclination="23.5 deg", latitude="5.2 deg", raan="350 deg").local_sidereal_deg
+    assert 0 <= th[0] < 360 and abs(th[0] - D("2.0814547912347")) < D("1E-12")
+    for inc, lat, st in (("20 deg", "28.5 deg", ControlStatus.INVALID), ("100 deg", "10 deg", ControlStatus.UNSUPPORTED),
+                         ("0 deg", "0 deg", ControlStatus.UNSUPPORTED), ("30 deg", "90 deg", ControlStatus.INVALID)):
+        with pytest.raises(ControlError) as e:
+            P.acimut_lanzamiento(inclination=inc, latitude=lat)
+        assert e.value.status is st
+
 # -- entradas de enunciado ---------------------------------------------------------------------
 
 def test_statement_entries_reject_bad_text():

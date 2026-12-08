@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-08 — AerospaceLab: acimut de lanzamiento para una inclinación (ASU MAE 462, L9)
+
+- Motor: `acimut_lanzamiento` (β ascendente y descendente; θ = Ω + Δλ), con segundo camino por el problema directo.
+- Validación (`tests/test_aero_validacion_oficial_asu_lanzamiento.py`): 3/4 coinciden.
+  - 1 xfail estricto: θ₁, porque la fuente usa β redondeado.
+- AS-04b es nuevo y OFICIAL; AS-04 (problema directo) sigue PUBLICADA.
+- Mutaciones: 4/5 mueren y 1 es equivalente.
+- La puerta sigue en NO CERTIFICADO.
+
 ## 2026-12-08 — AerospaceLab: eclipse con dos radios (TU Delft AE2104, Q4d) resuelto por el motor
 
 - Motor:

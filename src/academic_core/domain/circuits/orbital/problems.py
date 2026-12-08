@@ -941,6 +941,16 @@ def orientacion_lanzamiento(*, mu: str, speed: str, zenith_angle: str, latitude:
     return res
 
 
+
+def acimut_lanzamiento(*, inclination: str, latitude: str, raan: str | None = None) -> OS.LaunchAzimuth:
+    """Acimutes de lanzamiento (paso ascendente y descendente) para una inclinación desde una latitud;
+    con ``raan`` da también el tiempo sidéreo local del lanzamiento, θ = Ω + Δλ."""
+    res = OS.launch_azimuth(S.parse(inclination, "angle", label="inclinación"),
+                            S.parse(latitude, "angle", label="latitud"),
+                            None if raan is None else OS._deg(S.parse(raan, "angle", label="Ω")))
+    require_verified(res.checks, "acimut de lanzamiento")
+    return res
+
 def _ellipse_a_e(a, e, apsides: dict, who: str) -> tuple:
     """(a, e) dados, o calculados desde perigeo y apogeo (radio o altitud + radio del cuerpo)."""
     given = {k: v for k, v in apsides.items() if v is not None}

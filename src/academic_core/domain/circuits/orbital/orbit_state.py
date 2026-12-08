@@ -461,6 +461,77 @@ def launch_orientation(latitude_rad: Decimal, longitude_rad: Decimal, azimuth_ra
     return LaunchOrientation(inc, u, omega, dlon, node, gst, raan, checks)
 
 
+
+@dataclass(frozen=True)
+class LaunchAzimuth:
+    """Acimutes de lanzamiento para una inclinación dada desde una latitud (problema inverso de AS-04).
+
+    Dos soluciones con componente hacia el este: paso ascendente (β₁ = asin(cos i/cos δ), 0 < β₁ ≤ 90°)
+    y descendente (β₂ = 180° − β₁). Δλ es el ángulo, medido en el ecuador, del nodo ascendente al sitio;
+    con Ω dado, el tiempo sidéreo local del lanzamiento es θ = Ω + Δλ."""
+
+    inclination_rad: Decimal
+    latitude_rad: Decimal
+    azimuths_rad: tuple
+    delta_longitudes_rad: tuple
+    raan_deg: Decimal | None
+    checks: tuple
+    hypotheses: tuple = ("Tierra esférica sin rotación (acimut inercial)", "acimut desde el norte hacia el este",
+                         "i ≥ |δ| (si no, la latitud no se alcanza con esa inclinación)")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def azimuths_deg(self) -> tuple:
+        return tuple(_deg(b) for b in self.azimuths_rad)
+
+    @property
+    def delta_longitudes_deg(self) -> tuple:
+        return tuple(_deg(x) for x in self.delta_longitudes_rad)
+
+    @property
+    def local_sidereal_deg(self) -> tuple | None:
+        if self.raan_deg is None:
+            return None
+        ctx = make_context()
+        out = []
+        for x in self.delta_longitudes_deg:
+            t = ctx.remainder(ctx.add(self.raan_deg, x), Decimal(360))
+            out.append(ctx.add(t, Decimal(360)) if t < 0 else t)
+        return tuple(out)
+
+
+def launch_azimuth(inclination_rad: Decimal, latitude_rad: Decimal,
+                   raan_deg: Decimal | None = None) -> LaunchAzimuth:
+    inc, lat = _dec(inclination_rad, "inclinación"), _dec(latitude_rad, "latitud")
+    ctx = make_context()
+    pi = decimal_pi()
+    half_pi = ctx.divide(pi, Decimal(2))
+    if lat <= ctx.minus(half_pi) or lat >= half_pi:
+        raise ControlError(ControlStatus.INVALID, "la latitud debe estar en (-90°, 90°)")
+    if inc <= 0 or inc >= half_pi:
+        raise ControlError(ControlStatus.UNSUPPORTED, "solo órbitas directas no ecuatoriales (0° < i < 90°)")
+    ratio = ctx.divide(decimal_cos(inc), decimal_cos(lat))
+    if ratio > 1:
+        raise ControlError(ControlStatus.INVALID, "i < |latitud|: esa inclinación no pasa por el sitio")
+    b1 = decimal_asin(ratio)
+    b2 = ctx.subtract(pi, b1)
+    sd = decimal_sin(lat)
+    dls = tuple(decimal_atan2(ctx.multiply(sd, decimal_sin(b)), decimal_cos(b)) for b in (b1, b2))
+    checks = []
+    si = decimal_sin(inc)
+    for b, dl in zip((b1, b2), dls):
+        # Segundo camino: el problema directo (launch_orientation) devuelve la i pedida y el mismo Δλ,
+        # y la regla del triángulo rectángulo cos Δλ = cos β / sin i.
+        fwd = launch_orientation(lat, Decimal(0), b, Decimal(0))
+        checks.append(compare_abs("i directa = i pedida", fwd.inclination_rad, inc, Decimal("1E-30")))
+        checks.append(compare_abs("Δλ directa = Δλ", fwd.delta_longitude_rad, dl, Decimal("1E-30")))
+        checks.append(compare_abs("cos Δλ = cos β / sin i", decimal_cos(dl), ctx.divide(decimal_cos(b), si),
+                                  Decimal("1E-30")))
+    return LaunchAzimuth(inc, lat, (b1, b2), dls, raan_deg, tuple(checks))
+
 # -- Kepler: tiempo y propagación -------------------------------------------------------
 
 @dataclass(frozen=True)

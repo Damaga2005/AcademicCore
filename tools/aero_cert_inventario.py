@@ -112,6 +112,8 @@ ITEMS = [
      "tests/test_aero_validacion_oficial_vt_sidereo.py"),
     ("AS-03b", "A-01", "Fecha de calendario de t0 + Δt", "OFICIAL", TD),
     ("AS-04", "A-01", "Orientación del lanzamiento (i, ω, Ω)", "PUBLICADA", BR),
+    ("AS-04b", "A-01", "Acimut de lanzamiento y tiempo sidéreo para una inclinación dada (inverso de AS-04)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_asu_lanzamiento.py"),
     ("AS-05", "A-01", "Kepler en el tiempo (elipse)", "OFICIAL", "tests/test_aero_validacion_oficial_asu_kepler.py"),
     ("AS-06", "A-01", "Estado en una anomalía", "PUBLICADA", BR),
     ("AS-07", "A-01", "Hipérbola desde (r, v, φ), tiempo hiperbólico", "PUBLICADA", OMS),
