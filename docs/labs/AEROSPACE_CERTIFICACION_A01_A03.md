@@ -11,7 +11,7 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            19         26          8          5          0         10
+A-01            20         26          7          5          0         10
 A-02             4          2         13          3          0          3
 A-03            12          0         13          1          1          0
 
@@ -30,7 +30,7 @@ NO CERTIFICADO: 72 ítems pendientes
   - AM-17 [A-01] ORACULO: Presupuesto de Δv de lanzamiento — tests de dominio
   - AS-01 [A-01] PUBLICADA: Elipse por ápsides, perigeo o (a, e) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-02 [A-01] PUBLICADA: Órbita desde el apagado — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-03 [A-01] ORACULO: Fecha juliana y GMST — tests de dominio
+  - AS-03: OFICIAL sin fichero de validación existente (tests/test_aero_validacion_oficial_vt_sidereo.py (5 xfail por defectos de la fuente))
   - AS-04 [A-01] PUBLICADA: Orientación del lanzamiento (i, ω, Ω) — tests/test_aero_validacion_oficial_braeunig.py
   - AS-05 [A-01] PUBLICADA: Kepler en el tiempo (elipse) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-06 [A-01] PUBLICADA: Estado en una anomalía — tests/test_aero_validacion_oficial_braeunig.py

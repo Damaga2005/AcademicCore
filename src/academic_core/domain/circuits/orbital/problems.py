@@ -830,6 +830,64 @@ def sombra_linea_apsides(*, mu: str, body_radius: str, r_perigee: str | None = N
     return res
 
 
+# -- Tiempo sidéreo local (AS-03) -----------------------------------------------------------
+
+_CIVIL = re.compile(r"^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s*"
+                    r"(?:UT1?|UTC)(?:\s*([+-])(\d{1,2}):(\d{2}))?\s*$")
+_LON_DMS = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*deg(?:\s+(\d+(?:\.\d+)?)\s*arcmin)?"
+                      r"(?:\s+(\d+(?:\.\d+)?)\s*arcsec)?\s*([EW])\s*$")
+
+
+def _civil_jd_ut1(text: str) -> Decimal:
+    """«AAAA-MM-DD HH:MM[:SS] UTC−05:00»: hora civil con su desfase respecto de UT (UT = civil − desfase)."""
+    m = _CIVIL.match(text) if isinstance(text, str) else None
+    if not m:
+        raise ControlError(ControlStatus.INVALID,
+                           f"fecha no válida {text!r} (formato «AAAA-MM-DD HH:MM[:SS] UT[±HH:MM]»)")
+    y, mo, d, h, mi = (int(m.group(k)) for k in range(1, 6))
+    sec = Decimal(m.group(6)) if m.group(6) else Decimal(0)
+    jd = OS.julian_date(y, mo, d, h, mi, sec)
+    if m.group(7):
+        hh, mm = int(m.group(8)), int(m.group(9))
+        if hh > 14 or mm >= 60:
+            raise ControlError(ControlStatus.INVALID, "desfase horario fuera de rango")
+        off = make_context().divide(Decimal(hh * 60 + mm), Decimal(1440))
+        jd = jd - off if m.group(7) == "+" else jd + off
+    return jd
+
+
+def _longitude_deg(text: str) -> Decimal:
+    """Longitud «80 deg 24.5 arcmin W» (o con «arcsec»), o un ángulo con signo (este > 0)."""
+    m = _LON_DMS.match(text) if isinstance(text, str) else None
+    if not m:
+        ctx = make_context()
+        return ctx.divide(ctx.multiply(S.parse(text, "angle", label="longitud"), 180), decimal_pi())
+    ctx = make_context()
+    v = ctx.add(ctx.add(Decimal(m.group(1)), ctx.divide(Decimal(m.group(2) or 0), 60)),
+                ctx.divide(Decimal(m.group(3) or 0), 3600))
+    if v > 180:
+        raise ControlError(ControlStatus.INVALID, "longitud con E/O debe ser ≤ 180°")
+    return v if m.group(4) == "E" else -v
+
+
+def tiempo_sidereo(*, date: str, longitude: str | None = None) -> OS.SiderealTime:
+    """JD, JD0, T_UT1, GMST a 0 h, GMST y tiempo sidéreo local (UT1 ≈ UT: se ignora DUT1)."""
+    res = OS.sidereal_time(_civil_jd_ut1(date), None if longitude is None else _longitude_deg(longitude))
+    require_verified(res.checks, "tiempo sidéreo")
+    return res
+
+
+def tiempo_sidereo_desde_epoca(*, gst_epoch: str, epoch: str, date: str,
+                               longitude: str | None = None) -> OS.SiderealFromEpoch:
+    """Método de días transcurridos desde una época con θgST conocido (dato del enunciado)."""
+    ctx = make_context()
+    g = ctx.divide(ctx.multiply(S.parse(gst_epoch, "angle", label="θgST de la época"), 180), decimal_pi())
+    res = OS.sidereal_time_from_epoch(g, _civil_jd_ut1(epoch), _civil_jd_ut1(date),
+                                      None if longitude is None else _longitude_deg(longitude))
+    require_verified(res.checks, "tiempo sidéreo desde la época")
+    return res
+
+
 # -- Parábola: ecuación de Barker (AS-29) ---------------------------------------------------
 
 _CANON_RE = re.compile(r"^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(\S+)\s*$")

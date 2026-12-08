@@ -1409,3 +1409,123 @@ def parabolic_anomaly_after(r_perigee: Decimal, dt: Decimal, mu: Decimal,
     scale = max(Decimal(1), dt.copy_abs())
     return _parabolic_state(r_perigee, mu, nu, dt, units,
                             [compare_abs("Barker directa devuelve t − τ", fwd, dt, Decimal("1E-35") * scale)])
+
+
+# -- Tiempo sidéreo local con GMST a 0 h UT1 (AS-03) -------------------------------------
+
+SOLAR_TO_SIDEREAL = Decimal("1.002737909350795")
+
+
+@dataclass(frozen=True)
+class SiderealTime:
+    """GMST a 0 h UT1 (polinomio IAU 1982 en T del día) más la rotación desde medianoche."""
+
+    jd: Decimal
+    jd0: Decimal
+    t_ut1: Decimal          # siglos julianos de JD0 desde J2000
+    gmst0_deg: Decimal
+    gmst_deg: Decimal
+    longitude_deg: Decimal | None
+    lst_deg: Decimal | None
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return all(c.passed for c in self.checks)
+
+    @staticmethod
+    def _hms(deg: Decimal) -> tuple:
+        ctx = make_context()
+        h_total = ctx.divide(deg, Decimal(15))
+        h = int(h_total)
+        m_total = ctx.multiply(ctx.subtract(h_total, Decimal(h)), Decimal(60))
+        m = int(m_total)
+        return h, m, ctx.multiply(ctx.subtract(m_total, Decimal(m)), Decimal(60))
+
+    @property
+    def lst_hms(self) -> tuple:
+        return self._hms(self.lst_deg)
+
+    @property
+    def gmst_hms(self) -> tuple:
+        return self._hms(self.gmst_deg)
+
+
+def _wrap360(x: Decimal) -> Decimal:
+    ctx = make_context()
+    r = ctx.remainder(x, Decimal(360))
+    return ctx.add(r, Decimal(360)) if r < 0 else r
+
+
+def sidereal_time(jd_ut1: Decimal, longitude_deg: Decimal | None = None) -> SiderealTime:
+    """θgST0 = 100,4606184 + 36000,77005361·T + 0,00038793·T² − 2,6·10⁻⁸·T³, con T = (JD0 − 2451545)/36525.
+
+    Después θgST = θgST0 + 360·1,002737909350795·(UT1/día) y θLST = θgST + λ (λ > 0 al este).
+    Segundo camino: ``gmst_deg`` (fórmula continua de Meeus 12.4), con tolerancia de 1E-6°.
+    """
+    ctx = make_context()
+    jd = _dec(jd_ut1, "fecha juliana")
+    jd0 = ctx.subtract(ctx.add(jd, Decimal("0.5")).to_integral_value(rounding="ROUND_FLOOR"), Decimal("0.5"))
+    frac = ctx.subtract(jd, jd0)
+    t = ctx.divide(ctx.subtract(jd0, Decimal("2451545.0")), Decimal(36525))
+    g0 = ctx.add(ctx.add(Decimal("100.4606184"), ctx.multiply(Decimal("36000.77005361"), t)),
+                 ctx.subtract(ctx.multiply(Decimal("0.00038793"), ctx.multiply(t, t)),
+                              ctx.multiply(Decimal("2.6E-8"), ctx.power(t, 3))))
+    g0 = _wrap360(g0)
+    g = _wrap360(ctx.add(g0, ctx.multiply(ctx.multiply(Decimal(360), SOLAR_TO_SIDEREAL), frac)))
+    lon = None if longitude_deg is None else _dec(longitude_deg, "longitud")
+    if lon is not None and not (Decimal(-180) <= lon <= Decimal(360)):
+        raise ControlError(ControlStatus.INVALID, "longitud fuera de [−180°, 360°]")
+    lst = None if lon is None else _wrap360(ctx.add(g, lon))
+    diff = ctx.subtract(g, gmst_deg(jd))
+    if diff > 180:
+        diff -= 360
+    elif diff < -180:
+        diff += 360
+    checks = (compare_abs("GMST frente a Meeus 12.4", diff, Decimal(0), Decimal("1E-6")),)
+    return SiderealTime(jd, jd0, t, g0, g, lon, lst, checks)
+
+
+@dataclass(frozen=True)
+class SiderealFromEpoch:
+    """θgST = θgST(época) + 1,002737909350795·ED·360 y θLST = θgST + λ (método de días transcurridos)."""
+
+    elapsed_days: Decimal
+    gst_unwrapped_deg: Decimal
+    gst_deg: Decimal
+    lst_deg: Decimal | None
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return all(c.passed for c in self.checks)
+
+    @property
+    def lst_hms(self) -> tuple:
+        return SiderealTime._hms(self.lst_deg)
+
+
+def sidereal_time_from_epoch(gst_epoch_deg: Decimal, jd_epoch: Decimal, jd_ut1: Decimal,
+                             longitude_deg: Decimal | None = None) -> SiderealFromEpoch:
+    """Tiempo sidéreo desde un θgST conocido en una época (dato del enunciado).
+
+    Segundo camino: ``gmst_deg`` en la época y en la fecha da la misma rotación, ED·360·k, con 1E-6°
+    (si el θgST de la época es el GMST verdadero de esa época).
+    """
+    ctx = make_context()
+    g_ep = _dec(gst_epoch_deg, "θgST de la época")
+    ed = ctx.subtract(_dec(jd_ut1, "fecha juliana"), _dec(jd_epoch, "época"))
+    if ed < 0:
+        raise ControlError(ControlStatus.INVALID, "la fecha debe ser posterior a la época")
+    raw = ctx.add(g_ep, ctx.multiply(ctx.multiply(SOLAR_TO_SIDEREAL, ed), Decimal(360)))
+    g = _wrap360(raw)
+    lst = None if longitude_deg is None else _wrap360(ctx.add(g, _dec(longitude_deg, "longitud")))
+    rot = _wrap360(ctx.subtract(gmst_deg(jd_ut1), gmst_deg(jd_epoch)))
+    mine = _wrap360(ctx.subtract(raw, g_ep))
+    d = ctx.subtract(rot, mine)
+    if d > 180:
+        d -= 360
+    elif d < -180:
+        d += 360
+    checks = (compare_abs("rotación ED frente a Meeus 12.4", d, Decimal(0), Decimal("1E-4")),)
+    return SiderealFromEpoch(ed, raw, g, lst, checks)

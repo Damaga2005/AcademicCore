@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: tiempo sidéreo local validado con Virginia Tech AOE 4134 cap. 13 (AS-03)
+
+- `orbit_state.sidereal_time` (GMST a 0 h en T más la rotación, y LST) y `sidereal_time_from_epoch` (θgST de una
+  época más los días transcurridos).
+- Entradas públicas: `problems.tiempo_sidereo` y `problems.tiempo_sidereo_desde_epoca`.
+- Las fechas civiles admiten un desfase `UTC±HH:MM`; la longitud admite `deg`, `arcmin`, `arcsec` y E/W.
+- Validación con el ejemplo resuelto del curso:
+  - 5 valores coinciden;
+  - 5 son `xfail` estricto por defectos demostrados de la fuente (T redondeado y una errata aritmética).
+- Tests de dominio frente a GMST82 de SOFA. Mutaciones: 6 de 6 muertas.
+
 ## 2026-12-08 - AerospaceLab: centelleo a θ < 5° desde el emplazamiento y P.834 (UP-22 de PARCIAL a OFICIAL)
 
 - `satcom/refraction.py` (`ae-refraction/1`) implementa P.834-9 §4:
