@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-08 — AerospaceLab: eclipse con dos radios (TU Delft AE2104, Q4d) resuelto por el motor
+
+- Motor:
+  - `comparar_eclipse`, con la diferencia de duración entre dos radios del cuerpo y un segundo camino con asin;
+  - vista `duration_min`.
+- Validación (`tests/test_aero_validacion_oficial_tudelft_ae2104_eclipse.py`): 9/9 coinciden, con la Q4d incluida.
+  - El motor da 0.2072 frente al 0.20 de la fuente, que resta cifras ya redondeadas.
+- TV-19 pasa de PARCIAL a OFICIAL.
+- Mutaciones: 4/5 mueren y 1 es equivalente.
+- La puerta sigue en NO CERTIFICADO.
+
 ## 2026-12-08 — AerospaceLab: Barrowman frente a la hoja resuelta de la Univ. de Minnesota (AEM 1905)
 
 - Motor:

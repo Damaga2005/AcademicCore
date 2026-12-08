@@ -670,8 +670,38 @@ def test_tudelft_ae2104_eclipse_official(case):
     res = getattr(P, entry)(mu=TUD_MU, **kwargs)
     engine = float(getattr(res, attr)) / unit
     assert engine == pytest.approx(official, abs=tol), (_id, engine, official)
-    # Q4d («difference in eclipse length», 0.20 min) es una resta de dos salidas del motor:
-    # catalogada como parcial, no se cuenta como resuelta por el motor.
+    # Q4d («difference in eclipse length», 0.20 min): la resuelve ahora el motor con
+    # `comparar_eclipse`, en tests/test_aero_validacion_oficial_tudelft_ae2104_eclipse.py.
+
+
+def test_comparar_eclipse_dominio():
+    """Antisimetría, β ≠ 0 frente a dos `fraccion_eclipse`, radios iguales y rechazos."""
+    a = P.comparar_eclipse(r="7178.137 km", body_radius_1="6356.753 km", body_radius_2="6378.137 km", mu=TUD_MU)
+    b = P.comparar_eclipse(r="7178.137 km", body_radius_1="6378.137 km", body_radius_2="6356.753 km", mu=TUD_MU)
+    assert a.verified and b.verified and a.difference_s == -b.difference_s and a.difference_s > 0
+    same = P.comparar_eclipse(r="7178.137 km", body_radius_1="6378 km", body_radius_2="6378 km", mu=TUD_MU)
+    assert same.difference_s == 0
+    c = P.comparar_eclipse(r="7178.137 km", body_radius_1="6356.753 km", body_radius_2="6378.137 km",
+                           mu=TUD_MU, beta="20 deg")
+    e1 = P.fraccion_eclipse(r="7178.137 km", body_radius="6356.753 km", mu=TUD_MU, beta="20 deg")
+    e2 = P.fraccion_eclipse(r="7178.137 km", body_radius="6378.137 km", mu=TUD_MU, beta="20 deg")
+    assert c.verified and c.difference_s == e2.duration_s - e1.duration_s
+    rr, b20 = 7178.137e3, math.radians(20)
+
+    def f(R):
+        return math.acos(math.sqrt(rr * rr - R * R) / (rr * math.cos(b20))) / math.pi
+
+    T20 = 2 * math.pi * math.sqrt(rr ** 3 / 398600.4415e9)
+    assert abs(float(c.difference_s) - (f(6378.137e3) - f(6356.753e3)) * T20) < 1e-8
+    # en β = 0 el segundo camino es asin(R/r)/π·T; contraste en float
+    r, mu = 7178.137e3, 398600.4415e9
+    T = 2 * math.pi * math.sqrt(r ** 3 / mu)
+    ref = (math.asin(6378.137e3 / r) - math.asin(6356.753e3 / r)) / math.pi * T
+    assert abs(float(a.difference_s) - ref) < 1e-9
+    with pytest.raises(ControlError):
+        P.comparar_eclipse(r="6370 km", body_radius_1="6356.753 km", body_radius_2="6378.137 km", mu=TUD_MU)
+    with pytest.raises(ControlError):
+        P.comparar_eclipse(r="7178 km", period="100 min", body_radius_1="6356 km", body_radius_2="6378 km", mu=TUD_MU)
 
 
 def test_time_hms_and_eclipse_orbit_inputs():

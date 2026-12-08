@@ -2118,6 +2118,20 @@ def fraccion_eclipse(*, body_radius: str, mu: str, beta: str = "0 deg",
     return res
 
 
+
+def comparar_eclipse(*, body_radius_1: str, body_radius_2: str, mu: str, beta: str = "0 deg",
+                     r: str | None = None, period: str | None = None) -> GR.EclipseComparison:
+    """Misma órbita circular (radio o periodo, uno solo) con dos radios del cuerpo: duración del eclipse
+    cilíndrico con cada uno y su diferencia (2.º − 1.º)."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    radius = _orbit_radius(mu=mu_v, r=r, altitude=None, period=period, body_radius=body_radius_1,
+                           who="eclipse")
+    res = GR.eclipse_comparison(radius, S.parse(beta, "angle", label="β"),
+                                S.parse_positive(body_radius_1, "length", label="radio 1"),
+                                S.parse_positive(body_radius_2, "length", label="radio 2"), mu_v)
+    require_verified(res.checks, "comparación de eclipses")
+    return res
+
 def propagar_estado_j2(*, mu: str, r: list, v: list, time: str, body_radius: str, j2: str,
                        model: str = "numeric", step: str = "20 s"):
     """Estado tras ``time`` con J2: ``model="numeric"`` (campo completo, RK4 + Richardson) o

@@ -12,10 +12,10 @@
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
 A-01            64         10          8          4          0         10
-A-02             9          2         10          3          0          3
+A-02            10          2         10          2          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 52 ítems pendientes
+NO CERTIFICADO: 51 ítems pendientes
   - AT-10e [A-01] ORACULO: Transferencia tangente en el perihelio con elipse dada por a (llegada no tangente) — tests de dominio (Simpson y vectores en float); sin caso oficial
   - AM-12b [A-01] PUBLICADA: Entradas directas empuje / impulso_especifico con ṁ, Ve, pe y Ae dados — tests/test_aero_validacion_oficial_braeunig.py
   - AM-16 [A-01] ORACULO: Reparto óptimo del cambio de plano — tests de dominio
@@ -49,7 +49,6 @@ NO CERTIFICADO: 52 ítems pendientes
   - TV-14 [A-02] ORACULO: Refracción atmosférica — tests de dominio
   - TV-15 [A-02] ORACULO: Ventanas con J2 secular — tests de dominio
   - TV-17 [A-02] ORACULO: Ángulos aparentes (J2000 → fecha, GAST) — tests de dominio
-  - TV-19 [A-02] PARCIAL: Eclipse máximo con datos de enunciado — tests/test_aero_validacion_oficial_tudelft_examenes.py
   - TV-20 [A-02] ORACULO: Propagación numérica J2 y ventanas — tests de dominio
   - TV-21 [A-02] PUBLICADA: Lugar aparente de una estrella — Meeus por fuente secundaria
   - TV-22 [A-02] PARCIAL: Cobertura frente a ejemplo publicado — patente US 10,951,305

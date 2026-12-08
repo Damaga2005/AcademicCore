@@ -818,6 +818,10 @@ class EclipseFraction:
         """Fracción en eclipse en % del periodo orbital."""
         return make_context().multiply(self.fraction, Decimal(100))
 
+    @property
+    def duration_min(self) -> Decimal:
+        return make_context().divide(self.duration_s, Decimal(60))
+
 
 def eclipse_fraction(altitude_m: Decimal, beta_rad: Decimal, body_radius_m: Decimal,
                      mu_m3_s2: Decimal) -> EclipseFraction:
@@ -841,6 +845,47 @@ def eclipse_fraction(altitude_m: Decimal, beta_rad: Decimal, body_radius_m: Deci
         decimal_pi()), ctx.divide(crit, decimal_pi())),)
     return EclipseFraction(beta, crit, frac, ctx.multiply(frac, period), checks)
 
+
+
+@dataclass(frozen=True)
+class EclipseComparison:
+    """La misma órbita circular con dos radios del cuerpo: diferencia de duración del eclipse (2.º − 1.º)."""
+
+    first: EclipseFraction
+    second: EclipseFraction
+    difference_s: Decimal
+    checks: tuple
+
+    @property
+    def verified(self) -> bool:
+        return self.first.verified and self.second.verified and _verified(self.checks)
+
+    @property
+    def difference_min(self) -> Decimal:
+        return make_context().divide(self.difference_s, Decimal(60))
+
+
+def eclipse_comparison(orbit_radius_m: Decimal, beta_rad: Decimal, body_radius_1_m: Decimal,
+                       body_radius_2_m: Decimal, mu_m3_s2: Decimal) -> EclipseComparison:
+    ctx = make_context()
+    rs = _pos(orbit_radius_m, "radio de la órbita")
+    r1, r2 = _pos(body_radius_1_m, "radio 1"), _pos(body_radius_2_m, "radio 2")
+    if rs <= r1 or rs <= r2:
+        raise ControlError(ControlStatus.INVALID, "eclipse: la órbita debe quedar fuera del cuerpo con los dos radios")
+    e1 = eclipse_fraction(ctx.subtract(rs, r1), beta_rad, r1, mu_m3_s2)
+    e2 = eclipse_fraction(ctx.subtract(rs, r2), beta_rad, r2, mu_m3_s2)
+    diff = ctx.subtract(e2.duration_s, e1.duration_s)
+    checks = []
+    if _dec(beta_rad, "β").is_zero():
+        # Segundo camino (β = 0): ΔT = (asin(R2/r) − asin(R1/r))/π · 2π·sqrt(r³/μ)
+        period = ctx.multiply(ctx.multiply(Decimal(2), decimal_pi()), decimal_sqrt(ctx.divide(ctx.power(rs, 3), mu_m3_s2)))
+        alt = ctx.multiply(ctx.divide(ctx.subtract(decimal_asin(ctx.divide(r2, rs)), decimal_asin(ctx.divide(r1, rs))),
+                                      decimal_pi()), period)
+        checks.append(compare_abs("ΔT(β=0) = (asin(R2/r) − asin(R1/r))·T/π", diff, alt,
+                                  ctx.multiply(period, Decimal("1E-40"))))
+    else:
+        checks.append(compare("ΔT = T2 − T1", ctx.add(e1.duration_s, diff), e2.duration_s))
+    return EclipseComparison(e1, e2, diff, tuple(checks))
 
 # -- eclipses (sombra cónica: umbra, penumbra, anular) ----------------------------------------
 
