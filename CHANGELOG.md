@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-11 corte 1: expresiones y tablas desde imagen (local)
+
+- Lectura de **expresiones impresas de una línea**, con barras de negación (anidadas, largas y dobles), y de **tablas de verdad impresas completas** (con rejilla, con marcos sueltos tipo HTML o escritas como texto). Todo local: Tesseract y OpenCV, dependencias opcionales (extra `vision`); si faltan, se dice qué instalar. Capas: `infrastructure/vision.py` (genérico, sin puertas), `domain/digital/lectura.py` (qué significa), `application/digital_lectura_imagen.py` (servicio; cancelable y con tiempo máximo).
+- El resultado es siempre un borrador «Reconocido automáticamente — revisa», con confianza por elemento (umbral 80 %) y avisos. Falla cerrado: barra que tapa media letra, barras cruzadas, número de caracteres que no cuadra con los símbolos de la imagen, imagen sin tinta (Tesseract inventó «Oo» en una imagen en blanco), cadenas `F = X = Y` con tramos no equivalentes, tablas incompletas o con celdas sin leer.
+- Opción E: los PNG y SVG que exporta la pestaña Importar/Exportar llevan el diseño incrustado (trozo `iTXt` / `<metadata>`, con SHA-256); `application/digital_marca_imagen.leer` lo recupera exacto, comprobando CRC, huella y validez del diseño.
+- Validación oficial (regla 11, `docs/labs/DIGITAL_DL11_MATRIX.md` §3): 22 recortes de MIT 6.004 (2009) rasterizados a 200 ppp: 20 coinciden y 2 discrepan (marcadas); 6 casos fuera del alcance no dan lectura. Sintético: 0 lecturas erróneas sin marca en 120 + 60 expresiones al azar (3 fuentes) y 9/9 tablas dibujadas. Mutación del dominio: 22/23 (el vivo es equivalente). `digital.yml` instala Tesseract, poppler y las fuentes, descarga el zip oficial con su SHA-256 y exige `tesseract,mit6004`.
+- Defectos corregidos al probar: `comparar` con tablas (`TypeError`), la marca PNG se aceptaba sin recorrer el fichero entero, y una cabecera «C» leída «Cc» (ahora se relee la celda y, si no cuadra, sale dudosa).
+- No hecho ni demostrado: pestaña de la interfaz, esquemas (OpenCV + Ollama), manuscrito, fotos, Karnaugh, estados y cronogramas; umbral de aceptación (lo acuerda la persona responsable); Windows/macOS; CI de GitHub.
+
 ## 2026-12-06 - Diseño Digital, DL-12 (segunda vuelta): lo que quedaba pendiente
 
 - Ejercicios secuenciales (`digital-seq-exercise/1`, `application/digital_ejercicios_seq.py`): plantillas «contador» y «detector», corrector por FSM (`fsm_de_esquema` + `distinguir_esquema`) con un oráculo propio y mutantes (12/12). Validación oficial (regla 11): 4 ejercicios con las ecuaciones impresas en la solución (MIT 6.004 T07-P2C; Harris & Harris 3.23, 3.25 y 3.27). Coinciden los 4; HH2E-3-29 queda excluido porque la solución se contradice.

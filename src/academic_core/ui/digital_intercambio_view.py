@@ -212,12 +212,14 @@ class DigitalIntercambioView(QWidget):
         if formato in ("pla", "csv"):
             t = d.tabla_de_verdad()
             return I.tabla_a_pla(t) if formato == "pla" else I.tabla_a_csv(t)
-        if formato == "svg":
+        if formato == "svg":       # con el diseño incrustado (DL-11, opción E)
+            from academic_core.application.digital_marca_imagen import incrustar_svg
             from academic_core.ui.digital_svg import esquema_svg
-            return esquema_svg(d)
+            return incrustar_svg(esquema_svg(d), d)
         if formato == "png":
+            from academic_core.application.digital_marca_imagen import incrustar_png
             from academic_core.ui.digital_imagen import esquema_png
-            return esquema_png(d)
+            return incrustar_png(esquema_png(d), d)
         if formato == "pdf":
             from academic_core.ui.digital_imagen import esquema_pdf
             return esquema_pdf(d)

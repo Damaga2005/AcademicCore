@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: MIT
+"""DL-11 §13.6 (opción D): una **expresión** o una **tabla de verdad** desde una imagen.
+
+Une la visión local (``infrastructure/vision.py``: OpenCV + Tesseract, sin red) con la
+lectura del dominio (``domain/digital/lectura.py``). El resultado es siempre un
+**borrador** con el rótulo «Reconocido automáticamente — revisa» (§13.5): la persona lo
+corrige y lo confirma antes de usarlo; nada se simula ni se guarda desde aquí.
+
+- ``leer_expresion``: una línea de texto (``F = A̅·B + …``, también cadenas
+  ``F = X = Y``). Las barras de negación se buscan en la imagen, porque el OCR no las ve.
+- ``leer_tabla``: una tabla con cabecera (nombres) y filas de 0/1/X, con o sin rejilla.
+- ``comparar``: si se da la expresión o la tabla del enunciado, dice si lo leído es la
+  misma función (§13.4, paso 7) y, si no, en qué combinación difiere.
+
+Las dependencias son opcionales: si faltan, ``VisionNoDisponible`` dice qué instalar.
+El reconocimiento puede tardar: se llama desde un hilo aparte con una ``Cancelacion``.
+"""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+
+from academic_core.domain.digital import lectura as L
+from academic_core.domain.digital.boolean import (
+    BoolExpr,
+    parse_expr,
+    sop_canonica,
+    variables,
+)
+from academic_core.domain.digital.boolean.equiv import Equivalencia, equivalencia
+from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.infrastructure import vision as V
+
+ESTADO = "Reconocido automáticamente — revisa"
+_CUERPO = "01Xx-|"
+# una línea; si no se puede interpretar, «línea en bruto» como respaldo (lo que lea
+# el respaldo sale siempre con aviso: con él solo hubo lecturas basura sin marcar)
+_PSM = (7, 13)       # lo que puede haber en el cuerpo de una tabla de verdad
+
+
+@dataclass(frozen=True)
+class BorradorExpresion:
+    lectura: L.LecturaExpresion
+    imagen_sha256: str
+    estado: str = ESTADO
+
+
+@dataclass(frozen=True)
+class BorradorTabla:
+    lectura: L.LecturaTabla
+    celdas: tuple[tuple[str, ...], ...]       # lo que el OCR leyó en cada celda
+    imagen_sha256: str
+    estado: str = ESTADO
+
+
+def _sha(datos: bytes) -> str:
+    return hashlib.sha256(bytes(datos)).hexdigest()
+
+
+def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
+                   umbral: float = L.UMBRAL_CONFIANZA) -> BorradorExpresion:
+    """Imagen de **una línea** con una expresión (o una cadena de igualdades)."""
+    V.exigir()
+    gris = V.cargar(datos)
+    img, _f = V.escalar_para_ocr(gris)
+    comps = [L.Componente(c.x0, c.y0, c.x1, c.y1) for c in V.componentes(V.tinta(img))]
+    # el OCR va sobre la imagen sin barras (con ellas, sus cajas por carácter no sirven)
+    limpia = V.borrar(img, [V.Caja(b.x0, b.y0, b.x1, b.y1) for b in L.barras(comps)])
+    lecturas = []
+    for psm in _PSM:
+        gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
+        lecturas.append(L.leer_expresion(
+            [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, g.confianza,
+                     g.palabra) for g in gl], comps, umbral=umbral))
+        if lecturas[0].expr is not None:
+            break               # el modo principal se pudo interpretar: no hace falta respaldo
+    return BorradorExpresion(L.elegir_lectura(lecturas), _sha(datos))
+
+
+def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
+               umbral: float = L.UMBRAL_CONFIANZA) -> BorradorTabla:
+    """Imagen de una tabla de verdad (cabecera + filas)."""
+    V.exigir()
+    gris = V.cargar(datos)
+    rejilla = V.celdas(gris)
+    if cancelacion is not None:
+        cancelacion.comprobar()
+    if len(rejilla) < 3 or len(rejilla[0]) < 2:
+        # sin celdas (o tan pocas que no son una tabla): una tabla escrita como texto (``A B | F`` y filas de cifras)
+        filas = V.filas_de_texto(gris, lista_blanca_cuerpo=_CUERPO, cancelacion=cancelacion)
+        lec = L.leer_tabla_texto(
+            [[L.Ficha(f.texto, f.caja.x0, f.caja.x1, f.confianza, f.agujeros) for f in fila]
+             for fila in filas], umbral=umbral)
+        return BorradorTabla(lec, tuple(tuple(f.texto for f in fila) for fila in filas),
+                             _sha(datos))
+    textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
+    lec = L.leer_tabla([[L.Celda(t, c) for t, c in fila] for fila in textos], umbral=umbral)
+    return BorradorTabla(lec, tuple(tuple(t for t, _c in fila) for fila in textos),
+                         _sha(datos))
+
+
+def comparar(leido: BoolExpr | TruthTable, enunciado: str | BoolExpr | TruthTable,
+             salida: str | None = None) -> Equivalencia:
+    """¿Lo leído es la misma función que la del enunciado (§13.4, paso 7)?
+
+    Una tabla pasa a su suma canónica; sus filas indiferentes no cuentan. Una tabla de
+    varias salidas se compara por ``salida`` (o por la única que tenga)."""
+    nombres: tuple[str, ...] | None = None
+    indif: set[int] = set()
+
+    def funcion(x) -> BoolExpr:
+        nonlocal nombres
+        if isinstance(x, str):
+            return parse_expr(x)
+        if not isinstance(x, TruthTable):
+            return x
+        s = salida or (x.outputs[0] if len(x.outputs) == 1 else None)
+        if s is None or s not in x.outputs:
+            raise ValueError("la tabla tiene varias salidas: di cuál se compara")
+        if nombres is not None and nombres != x.variables:
+            raise ValueError("las dos tablas tienen variables distintas")
+        nombres = x.variables
+        indif.update(x.dont_cares(s))
+        return sop_canonica(x, s)
+
+    a, b = funcion(leido), funcion(enunciado)
+    if nombres is not None:
+        faltan = (set(variables(a)) | set(variables(b))) - set(nombres)
+        if faltan:
+            raise ValueError(f"la expresión usa {', '.join(sorted(faltan))}, que no "
+                             "están en la tabla")
+    return equivalencia(a, b, nombres=nombres, indiferentes=sorted(indif))
+
+
+__all__ = ["ESTADO", "BorradorExpresion", "BorradorTabla", "comparar", "leer_expresion",
+           "leer_tabla"]

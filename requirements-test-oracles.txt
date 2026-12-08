@@ -9,3 +9,7 @@ scipy==1.18.1
 antlr4-python3-runtime==4.11.1
 # CI-16 A10: oráculo de la simulación de daltonismo (Machado 2009) y de CIELAB/CAM02-UCS.
 colorspacious==1.1.2
+# DL-11 (imagen → expresión/tabla): visión local. OpenCV es dependencia opcional de la app
+# (extra «vision»); Pillow solo dibuja las imágenes sintéticas de las pruebas.
+opencv-python-headless==5.1.0.95
+pillow==13.0.0

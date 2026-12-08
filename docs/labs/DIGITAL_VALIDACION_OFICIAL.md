@@ -1156,6 +1156,8 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 
 ## 5. Pendiente
 
+- DL-11 (lectura de imágenes) tiene su propio catálogo de regla 11, aparte de este recuento: `DIGITAL_DL11_MATRIX.md` §3 (22 recortes de los mismos PDF de 2009: 20 coinciden, 2 discrepan; 6 fuera del alcance del lector que no dan lectura). No se suma aquí porque lo que se valida es la lectura de la imagen, no el álgebra; su prueba (`tests/test_dl11_validacion_oficial.py::test_recuento`) comprueba que aquel catálogo y la prueba digan lo mismo.
+
 - DL-6: IEEE 754 tiene 12 casos oficiales (CSE 351), pero solo de codificar, decodificar
   y suma/resta/producto en single y en un minifloat con redondeo al par: ninguno de división,
   de otros modos de redondeo, de subnormales ni de NaN con carga. Gray, BCD (8421, 2421,
