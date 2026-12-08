@@ -11,11 +11,12 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            30         23          7          5          0         10
+A-01            32         23          8          5          0         10
 A-02             5          2         12          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 67 ítems pendientes
+NO CERTIFICADO: 68 ítems pendientes
+  - AT-10e [A-01] ORACULO: Transferencia tangente en el perihelio con elipse dada por a (llegada no tangente) — tests de dominio (Simpson y vectores en float); sin caso oficial
   - AM-04 [A-01] PUBLICADA: Cambio de plano simple — tests/test_aero_validacion_oficial_braeunig.py
   - AM-05 [A-01] PUBLICADA: Maniobra combinada (cosenos) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-06 [A-01] PUBLICADA: Ángulo entre planos desde (i, Ω) — tests/test_aero_validacion_oficial_braeunig.py

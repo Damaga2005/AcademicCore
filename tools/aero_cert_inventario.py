@@ -40,6 +40,12 @@ ITEMS = [
     ("AT-05", "A-01", "Épocas de salida y llegada (fechas)", "OFICIAL", TD),
     ("AT-06", "A-01", "Ida y vuelta, estancia", "OFICIAL", TD),
     ("AT-07", "A-01", "Asistencia gravitatoria simétrica", "OFICIAL", TD),
+    ("AT-10", "A-01", "Transferencia tangente en el perihelio, canónicas: Hohmann y parábola con llegada no tangente "
+     "(ΔV2 por cosenos), TOF y fase de lanzamiento", "OFICIAL", "tests/test_aero_validacion_oficial_vt_transferencias.py"),
+    ("AT-10e", "A-01", "Transferencia tangente en el perihelio con elipse dada por a (llegada no tangente)", "ORACULO",
+     "tests de dominio (Simpson y vectores en float); sin caso oficial"),
+    ("AT-11", "A-01", "Ida y vuelta canónica con diario: esperas, posiciones y ángulos de fase", "OFICIAL",
+     "tests/test_aero_validacion_oficial_vt_transferencias.py"),
     ("AT-08", "A-01", "Segundo camino y fallo cerrado", "NA", "propiedad de arquitectura"),
     ("AT-09", "A-01", "Arquitectura y determinismo", "NA", "propiedad de arquitectura"),
     # ---------------------------------------------------------------- A-01 maniobras

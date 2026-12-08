@@ -1991,3 +1991,54 @@ def energia_orbital(*, mu: str, speed: str, r: str | None = None, altitude: str 
     res = OS.energy_state(r0, S.parse(speed, "speed", label="v0"), mu_v, rt, _opt_radius(body_radius))
     require_verified(res.checks, "ecuación de la energía")
     return res
+
+
+def _sun_canonical(mu: str, time_unit: str | None, reference_speed: str | None):
+    """μ del Sol en AU³/TU² (= 1) y conversiones opcionales: TU en días y AU/TU en km/s."""
+    m = _CANON_RE.match(mu or "") if isinstance(mu, str) else None
+    if not m or m.group(2) != "AU^3/TU^2" or Decimal(m.group(1)) != 1:
+        raise ControlError(ControlStatus.INVALID,
+                           "unidades canónicas del Sol: mu = «1 AU^3/TU^2» (no se mezclan canónicas y SI)")
+    tu_days = None if time_unit is None else make_context().divide(
+        S.parse_positive(time_unit, "time", label="TU"), Decimal(86400))
+    ref = None if reference_speed is None else make_context().divide(
+        S.parse_positive(reference_speed, "speed", label="velocidad de referencia (por AU/TU)"), Decimal(1000))
+    return tu_days, ref
+
+
+def transferencia_tangente_perihelio(*, mu: str, r1: str, r2: str, transfer: str | None = None,
+                                     transfer_a: str | None = None, time_unit: str | None = None,
+                                     reference_speed: str | None = None):
+    """Transferencia heliocéntrica tangente a la órbita interior (perihelio r1) hasta la órbita r2.
+
+    ``transfer``: «hohmann» (tangente a ambas) o «parabola»; o bien ``transfer_a`` (AU) para una elipse.
+    Llegada no tangente: ΔV2 por la ley de cosenos. ``time_unit`` (días por TU, «58.1328 d») y
+    ``reference_speed`` (km/s por AU/TU) solo convierten las salidas."""
+    from academic_core.domain.circuits.orbital import canonical_trip as CT
+    tu_days, ref = _sun_canonical(mu, time_unit, reference_speed)
+    if (transfer is None) == (transfer_a is None):
+        raise ControlError(ControlStatus.INVALID, "dé el tipo de transferencia o su semieje mayor (uno)")
+    if transfer is not None and transfer not in ("hohmann", "parabola"):
+        raise ControlError(ControlStatus.INVALID, "transfer: «hohmann» o «parabola»")
+    res = CT.tangent_transfer(
+        r1=_canon_unit(r1, {"AU"}, "r1"), r2=_canon_unit(r2, {"AU"}, "r2"),
+        kind=transfer or "ellipse",
+        a=None if transfer_a is None else _canon_unit(transfer_a, {"AU"}, "a de la transferencia"),
+        ref_speed_km_s=ref, tu_days=tu_days)
+    require_verified(res.checks, "transferencia tangente en el perihelio")
+    return res
+
+
+def ida_y_vuelta_canonica(*, mu: str, r_home: str, r_target: str, phase_epoch: str,
+                          time_unit: str | None = None, reference_speed: str | None = None):
+    """Ida y vuelta por Hohmann en unidades canónicas del Sol con el diario del viaje (VT cap. 6).
+
+    ``phase_epoch``: θ2 − θ1 en la época (ángulo con unidad; «0 deg» en conjunción)."""
+    from academic_core.domain.circuits.orbital import canonical_trip as CT
+    tu_days, ref = _sun_canonical(mu, time_unit, reference_speed)
+    res = CT.hohmann_round_trip(
+        r1=_canon_unit(r_home, {"AU"}, "radio de origen"), r2=_canon_unit(r_target, {"AU"}, "radio de destino"),
+        phase_epoch_rad=S.parse(phase_epoch, "angle", label="fase en la época"),
+        ref_speed_km_s=ref, tu_days=tu_days)
+    require_verified(res.checks + res.transfer.checks, "ida y vuelta canónica")
+    return res

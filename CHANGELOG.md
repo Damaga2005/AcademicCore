@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: transferencias heliocéntricas canónicas validadas con Virginia Tech AOE 4134 cap. 6
+
+- **`orbital/canonical_trip.py` (nuevo, `ae-canonical-trip/1`).** Transferencia tangente en el perihelio
+  (Hohmann, elipse o parábola) con llegada no tangente: ΔV2 por la ley de cosenos, TOF y fase de lanzamiento.
+  También la ida y vuelta por Hohmann con esperas, posiciones y ángulos de fase.
+- **Entradas públicas:** `problems.transferencia_tangente_perihelio` y `problems.ida_y_vuelta_canonica`.
+- **AT-10 y AT-11 (nuevos, OFICIAL).** AT-10e (elipse dada por a) queda en ORACULO.
+- **Validación.** Coinciden 86 valores y hay 9 `xfail` (intermedios redondeados y erratas de la fuente).
+- **Mutaciones:** mueren 16 de 20. Las otras cuatro son 3 equivalentes en el alcance y 1 rama muerta, que se elimina.
+
 ## 2026-12-08 - AerospaceLab: ecuación de la energía y exceso hiperbólico validados con Virginia Tech AOE 4134 cap. 3
 
 - **AS-32 (nuevo, OFICIAL).** `orbit_state.energy_state` y `problems.energia_orbital`: velocidad en otro radio,
