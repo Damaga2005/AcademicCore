@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: elementos → (r, v) validado con ASU MAE 462, lección 7
+
+- **AS-20 (PUBLICADA → OFICIAL).** Coinciden r_ECI y v_ECI del ejemplo.
+- **Motor.** `estado_desde_elementos` gana el modo canónico; `StateVector` gana `units`, vistas sin unidad y km
+  cerradas en canónicas.
+- **Validación.** Coinciden 10 valores, hay 9 `xfail` y 3 no soportados (apuntado relativo).
+- **Mutaciones:** mueren 4 de 4.
+
 ## 2026-12-08 - AerospaceLab: Kepler en el tiempo validado con ASU MAE 462, lecciones 4 y 5
 
 - **`orbital/radius_crossing.py` (nuevo, `ae-radius-crossing/1`).** Paso por un radio dado en una elipse o una

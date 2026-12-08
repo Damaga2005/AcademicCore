@@ -1366,7 +1366,24 @@ def estado_desde_elementos(*, mu: str, e: str, inclination: str, raan: str | Non
                            arg_latitude: str | None = None,
                            true_longitude_of_perigee: str | None = None,
                            true_longitude: str | None = None) -> SV.StateVector:
-    """(r, v) desde elementos clásicos (COE2RV); p, a o h, y los ángulos alternativos si e = 0 o i = 0."""
+    """(r, v) desde elementos clásicos (COE2RV); p, a o h, y los ángulos alternativos si e = 0 o i = 0.
+
+    Con ``mu`` canónico («1 DU^3/TU^2») ``p``/``a`` van en DU y el resultado sale en DU y DU/TU
+    (``units = "canonical"``)."""
+    if _is_canonical(mu):
+        if h is not None:
+            raise ControlError(ControlStatus.INVALID, "con mu canónico dé p o a en DU (no h)")
+        res = SV.state_from_elements(
+            _canon(mu, "mu", "mu"), _number(e, "e"),
+            S.parse(inclination, "angle", label="i"), _opt_angle(raan, "Ω"),
+            _opt_angle(arg_perigee, "ω"), _opt_angle(true_anomaly, "ν"),
+            p_m=None if p is None else _canon(p, "length", "p"),
+            a_m=None if a is None else _canon(a, "length", "a"),
+            arg_latitude_rad=_opt_angle(arg_latitude, "u"),
+            true_longitude_of_perigee_rad=_opt_angle(true_longitude_of_perigee, "ϖ"),
+            true_longitude_rad=_opt_angle(true_longitude, "λ"))
+        require_verified(res.checks, "estado desde elementos")
+        return dataclasses.replace(res, units="canonical")
     res = SV.state_from_elements(
         S.parse_positive(mu, "mu", label="mu"), _number(e, "e"),
         S.parse(inclination, "angle", label="i"), _opt_angle(raan, "Ω"),

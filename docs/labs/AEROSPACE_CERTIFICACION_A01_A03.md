@@ -11,11 +11,11 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            38         20          9          5          0         10
+A-01            39         19          9          5          0         10
 A-02             5          2         12          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 66 ítems pendientes
+NO CERTIFICADO: 65 ítems pendientes
   - AT-10e [A-01] ORACULO: Transferencia tangente en el perihelio con elipse dada por a (llegada no tangente) — tests de dominio (Simpson y vectores en float); sin caso oficial
   - AM-05 [A-01] PUBLICADA: Maniobra combinada (cosenos) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-07 [A-01] PUBLICADA: Hohmann con cambio de plano combinado — tests/test_aero_validacion_oficial_braeunig.py
@@ -42,7 +42,6 @@ NO CERTIFICADO: 66 ítems pendientes
   - AS-16 [A-01] PARCIAL: Sólidos y densidad de mezcla — tests/test_aero_validacion_oficial_braeunig.py
   - AS-17 [A-01] ORACULO: Atmósfera 1976 hasta 86 km — tests de dominio
   - AS-18 [A-01] PUBLICADA: Barrowman — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-20 [A-01] PUBLICADA: Elementos → (r, v) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-21 [A-01] PUBLICADA: Propagación de (r, v) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-23 [A-01] ORACULO: Diseño Molniya (a, e, ápsides desde T y perigeo) — tests de dominio; la fuente VT cap. 14 da e, i, T sin solución
   - AS-25 [A-01] ORACULO: Pérdidas de lanzamiento calculadas (giro gravitatorio) — tests de dominio

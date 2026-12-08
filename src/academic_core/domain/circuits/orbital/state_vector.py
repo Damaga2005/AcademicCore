@@ -71,20 +71,57 @@ class StateVector:
                          "rotación 3-1-3: Ω, i, ω (o los ángulos alternativos si e = 0 o i = 0)")
     r_perifocal: tuple | None = None
     v_perifocal: tuple | None = None
+    units: str = "SI"      # "canonical": longitudes en DU, velocidades en DU/TU (campos *_m sin convertir)
 
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
 
+    def _si(self, what: str) -> None:
+        if self.units != "SI":
+            raise ControlError(ControlStatus.INVALID, f"{what}: resultado en unidades canónicas")
+
+    # -- vistas en las unidades de entrada (SI o canónicas)
+    @property
+    def p(self) -> Decimal:
+        return self.p_m
+
+    @property
+    def h(self) -> Decimal:
+        return decimal_sqrt(make_context().multiply(self.mu_m3_s2, self.p_m))
+
+    @property
+    def r(self) -> Decimal:
+        return norm(self.r_vec)
+
+    @property
+    def v(self) -> Decimal:
+        return norm(self.v_vec)
+
+    def r_component(self, k: int) -> Decimal:
+        return self.r_vec[k]
+
+    def v_component(self, k: int) -> Decimal:
+        return self.v_vec[k]
+
+    def r_perifocal_component(self, k: int) -> Decimal:
+        return self.r_perifocal[k]
+
+    def v_perifocal_component(self, k: int) -> Decimal:
+        return self.v_perifocal[k]
+
     def r_perifocal_km(self, k: int) -> Decimal:
         """Componente k (0 = p̂, 1 = q̂) de r en el marco perifocal."""
+        self._si("km")
         return make_context().divide(self.r_perifocal[k], Decimal(1000))
 
     def v_perifocal_km_s(self, k: int) -> Decimal:
+        self._si("km/s")
         return make_context().divide(self.v_perifocal[k], Decimal(1000))
 
     @property
     def h_km2_s(self) -> Decimal:
+        self._si("km²/s")
         ctx = make_context()
         return ctx.divide(decimal_sqrt(ctx.multiply(self.mu_m3_s2, self.p_m)), Decimal(1000000))
 
@@ -97,9 +134,11 @@ class StateVector:
         return norm(self.v_vec)
 
     def r_km(self, k: int) -> Decimal:
+        self._si("km")
         return make_context().divide(self.r_vec[k], Decimal(1000))
 
     def v_km_s(self, k: int) -> Decimal:
+        self._si("km/s")
         return make_context().divide(self.v_vec[k], Decimal(1000))
 
 

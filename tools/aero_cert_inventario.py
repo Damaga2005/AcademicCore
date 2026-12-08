@@ -112,7 +112,7 @@ ITEMS = [
     ("AS-17", "A-01", "Atmósfera 1976 hasta 86 km", "ORACULO", "tests de dominio"),
     ("AS-17b", "A-01", "Atmósfera 1976 de 86 a 1000 km", "OFICIAL", US),
     ("AS-18", "A-01", "Barrowman", "PUBLICADA", BR),
-    ("AS-20", "A-01", "Elementos → (r, v)", "PUBLICADA", OMS),
+    ("AS-20", "A-01", "Elementos → (r, v)", "OFICIAL", "tests/test_aero_validacion_oficial_asu_elementos.py"),
     ("AS-21", "A-01", "Propagación de (r, v)", "PUBLICADA", OMS),
     ("AS-21b", "A-01", "Estado tras Δν con f y g desde (r0, v0) y tiempo de vuelo (caso oficial hiperbólico)",
      "OFICIAL", "tests/test_aero_validacion_oficial_vt_kepler.py"),
