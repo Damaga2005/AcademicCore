@@ -21,14 +21,14 @@ P = RAIZ / "src" / "academic_core" / "domain" / "digital" / "lectura.py"
 ORIG = P.read_text()
 M = [
  ("barra: ancho 3x → 1x", "c.ancho >= 3 * max(c.alto, 1)", "c.ancho >= 1 * max(c.alto, 1)"),
- ("barra: sin límite de grosor", "and c.alto <= alto_max / 4", ""),
- ("cubre parcial no falla", "if 0.25 < f < 0.75:", "if False:"),
- ("cubre 0.75 → 0.25", "if f >= 0.75:", "if f >= 0.25:"),
+ ("barra: sin límite de grosor", "and 4 * c.alto <= alto_max", ""),
+ ("cubre parcial no falla", "if _CUARTO < f < _TRES_CUARTOS:", "if False:"),
+ ("cubre 3/4 → 1/4", "if f >= _TRES_CUARTOS:", "if f >= _CUARTO:"),
  ("no seguidos permitidos", "if cubiertos != list(range(cubiertos[0], cubiertos[-1] + 1)):", "if False:"),
  ("cruce permitido", "if not (separados or anidados):", "if False:"),
  ("umbral confianza ignorado", "for g in gs if g.confianza < umbral]", "for g in gs if False]"),
  ("asterisco: sin cambio", 'textos[i] = "*"', 'pass'),
- ("asterisco: 0.6 → 0.3", ">= 0.6 * alto", ">= 0.3 * alto"),
+ ("asterisco: 3/5 → 3/10", "5 * (g.y1 - g.y0) >= 3 * alto", "10 * (g.y1 - g.y0) >= 3 * alto"),
  ("sin tinta lee", "if componentes is not None and not componentes:", "if False:"),
  ("aviso de columnas fuera", "if componentes and len(columnas) != len(gs):", "if False:"),
  ("elegir: sin aviso si difieren", "    if otras:\n", "    if False:\n"),

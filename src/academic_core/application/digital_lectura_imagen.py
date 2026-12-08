@@ -18,6 +18,7 @@ El reconocimiento puede tardar: se llama desde un hilo aparte con una ``Cancelac
 from __future__ import annotations
 
 import hashlib
+import math
 from dataclasses import dataclass
 
 from academic_core.domain.digital import lectura as L
@@ -53,12 +54,18 @@ class BorradorTabla:
     estado: str = ESTADO
 
 
+def _pct(confianza: float) -> int:
+    """Confianza del OCR → % entero para el dominio (sin coma flotante). Se trunca hacia
+    abajo: el redondeo solo puede volver un glifo más dudoso, nunca menos."""
+    return max(0, min(100, math.floor(confianza)))
+
+
 def _sha(datos: bytes) -> str:
     return hashlib.sha256(bytes(datos)).hexdigest()
 
 
 def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
-                   umbral: float = L.UMBRAL_CONFIANZA) -> BorradorExpresion:
+                   umbral: int = L.UMBRAL_CONFIANZA) -> BorradorExpresion:
     """Imagen de **una línea** con una expresión (o una cadena de igualdades)."""
     V.exigir()
     gris = V.cargar(datos)
@@ -70,7 +77,7 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     for psm in _PSM:
         gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
         lecturas.append(L.leer_expresion(
-            [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, g.confianza,
+            [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, _pct(g.confianza),
                      g.palabra) for g in gl], comps, umbral=umbral))
         if lecturas[0].expr is not None:
             break               # el modo principal se pudo interpretar: no hace falta respaldo
@@ -78,7 +85,7 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
 
 
 def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
-               umbral: float = L.UMBRAL_CONFIANZA) -> BorradorTabla:
+               umbral: int = L.UMBRAL_CONFIANZA) -> BorradorTabla:
     """Imagen de una tabla de verdad (cabecera + filas)."""
     V.exigir()
     gris = V.cargar(datos)
@@ -89,12 +96,12 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         # sin celdas (o tan pocas que no son una tabla): una tabla escrita como texto (``A B | F`` y filas de cifras)
         filas = V.filas_de_texto(gris, lista_blanca_cuerpo=_CUERPO, cancelacion=cancelacion)
         lec = L.leer_tabla_texto(
-            [[L.Ficha(f.texto, f.caja.x0, f.caja.x1, f.confianza, f.agujeros) for f in fila]
+            [[L.Ficha(f.texto, f.caja.x0, f.caja.x1, _pct(f.confianza), f.agujeros) for f in fila]
              for fila in filas], umbral=umbral)
         return BorradorTabla(lec, tuple(tuple(f.texto for f in fila) for fila in filas),
                              _sha(datos))
     textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
-    lec = L.leer_tabla([[L.Celda(t, c) for t, c in fila] for fila in textos], umbral=umbral)
+    lec = L.leer_tabla([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos], umbral=umbral)
     return BorradorTabla(lec, tuple(tuple(t for t, _c in fila) for fila in textos),
                          _sha(datos))
 

@@ -88,7 +88,7 @@ def _geometria(chars, barras):
             y0, y1 = TECHO + 8, TECHO + 22
         else:
             y0, y1 = TECHO, TECHO + 30
-        glifos.append(L.Glifo(c, x0, y0, x0 + ANCHO, y1, 95.0, 0))
+        glifos.append(L.Glifo(c, x0, y0, x0 + ANCHO, y1, 95, 0))
         comps.append(L.Componente(x0, y0, x0 + ANCHO, y1))
     for i0, i1, n in barras:
         y1 = TECHO - 4 - 6 * (n - 1)
