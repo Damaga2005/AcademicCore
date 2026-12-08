@@ -209,6 +209,7 @@ redondeo documentada (1 < x ≤ 1 + 1E-45 → x = 1) y el test pasó de tolerar 
   instantáneo con V medido), implementado con la misma fórmula que §2.3 pero sin caso oficial propio. El
   estadístico (§1.2 + §2.3) y el Weibull (§2.4) sí están validados y la conversión de humedad
   relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.
+- Diagrama de referencia de estación terrena S.465-6 (`link_problems.earth_station_reference_pattern_dbi`): implementado el 2026-12-08, **sin caso oficial**. Coincide con los valores del texto, queda 3 dB por encima de S.580 y la Nota 4 coincide con el diagrama general en D/λ = 100. Mutaciones: 5 de 5 muertas. Por debajo de φmin (lóbulo principal, RR Ap. 8) no está implementado: UP-27 sigue HUECO.
 - XPD §4.2 (estadística conjunta con Ap): implementada el 2026-12-08 en `satcom/xpd_joint.py` (`ae-xpd-joint/1`), **sin caso oficial**. Oráculos: NormalDist y Monte Carlo (`tests/test_aero_propagacion_xpd_conjunta.py`). Mutaciones: 4 de 4 muertas. Estado: ORACULO.
 - XPD: escalado en frecuencia y polarización (§4.3) y la frontera de los tramos
   de Cf y V(f) en 9, 20, 36 y 40 GHz (el texto impreso no deja ver ≤/<; supuesto documentado en el módulo).

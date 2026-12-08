@@ -13,9 +13,9 @@
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
 A-01            19         26          8          5          0         10
 A-02             4          2         13          3          0          3
-A-03            12          0         12          1          1          0
+A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 71 ítems pendientes
+NO CERTIFICADO: 72 ítems pendientes
   - AM-04 [A-01] PUBLICADA: Cambio de plano simple — tests/test_aero_validacion_oficial_braeunig.py
   - AM-05 [A-01] PUBLICADA: Maniobra combinada (cosenos) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-06 [A-01] PUBLICADA: Ángulo entre planos desde (i, Ω) — tests/test_aero_validacion_oficial_braeunig.py
@@ -85,6 +85,7 @@ NO CERTIFICADO: 71 ítems pendientes
   - UP-20 [A-03] ORACULO: XPD estadística conjunta §4.2 — NormalDist, Monte Carlo; sin caso oficial
   - UP-21 [A-03] ORACULO: Nwet desde t y H (P.453) — Buck 1981 e identidades; sin caso oficial
   - UP-23 [A-03] ORACULO: Lluvia §2.2.1.3.2 (ecs. 24-26) — identidades y límites
-  - UP-24 [A-03] HUECO: Patrón de antena completo — solo ganancia/apertura
+  - UP-24 [A-03] ORACULO: Diagrama de referencia S.465-6 (φ ≥ φmin, Notas 4-5) — tests/test_aero_antena_s465.py; sin caso oficial
+  - UP-27 [A-03] HUECO: Lóbulo principal (RR Ap. 8) — no implementado
   - UP-25 [A-03] PARCIAL: P.1511 §3 ángulos de visión — radio GSO adoptado tras ajustar
 ```

@@ -161,6 +161,8 @@ ITEMS = [
     ("UP-26", "A-03", "P.834 §4 ángulo aparente (ecs. 9-14)", "OFICIAL",
      "tests/test_aero_propagacion_centelleo_emplazamiento.py"),
     ("UP-23", "A-03", "Lluvia §2.2.1.3.2 (ecs. 24-26)", "ORACULO", "identidades y límites"),
-    ("UP-24", "A-03", "Patrón de antena completo", "HUECO", "solo ganancia/apertura"),
+    ("UP-24", "A-03", "Diagrama de referencia S.465-6 (φ ≥ φmin, Notas 4-5)", "ORACULO",
+     "tests/test_aero_antena_s465.py; sin caso oficial"),
+    ("UP-27", "A-03", "Lóbulo principal (RR Ap. 8)", "HUECO", "no implementado"),
     ("UP-25", "A-03", "P.1511 §3 ángulos de visión", "PARCIAL", "radio GSO adoptado tras ajustar"),
 ]

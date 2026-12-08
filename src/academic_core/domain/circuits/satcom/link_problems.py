@@ -429,6 +429,47 @@ def earth_station_sidelobe_envelope_dbi(*, off_axis_deg: object, d_over_lambda: 
     return ctx.subtract(29, ctx.multiply(25, ctx.log10(phi)))
 
 
+def earth_station_reference_pattern_dbi(*, off_axis_deg: object, d_over_lambda: object,
+                                        pre_1993_network: bool = False, receiving_coordination: bool = False) -> Decimal:
+    """Diagrama de referencia de estación terrena del SFS, Rec. ITU-R S.465-6 (2010), recomienda 2.
+
+    - G = 32 − 25·log10 φ dBi, para φmin ≤ φ < 48°.
+    - G = −10 dBi, para 48° ≤ φ ≤ 180°.
+    - φmin = max(1°, 100λ/D) si D/λ ≥ 50; φmin = max(2°, 114·(D/λ)^−1,09) si D/λ < 50.
+    - Nota 4 (``pre_1993_network``, solo D/λ ≤ 100): G = 52 − 10·log(D/λ) − 25·log φ entre 100λ/D y 48°,
+      y 10 − 10·log(D/λ) entre 48° y 180°.
+    - Nota 5 (``receiving_coordination``, D/λ < 33,3, fuera de la Nota 4): φmin = 2,5°.
+
+    Por debajo de φmin (lóbulo principal) la Recomendación no da diagrama: UNSUPPORTED. El lóbulo
+    principal del Apéndice 8 del RR no está implementado. Sin caso oficial numérico.
+    """
+    phi = _dec(off_axis_deg, "φ")
+    dl = _pos(d_over_lambda, "D/λ")
+    if phi < 0 or phi > 180:
+        raise _fail(ControlStatus.INVALID, "φ debe estar en [0°, 180°]")
+    ctx = make_context()
+    if pre_1993_network:
+        if dl > 100:
+            raise _fail(ControlStatus.UNSUPPORTED, "S.465 Nota 4: solo D/λ ≤ 100")
+        lower = ctx.divide(100, dl)
+        if phi < lower:
+            raise _fail(ControlStatus.UNSUPPORTED, f"S.465 Nota 4: sin diagrama por debajo de {lower}°")
+        if phi < 48:
+            return ctx.subtract(ctx.subtract(52, ctx.multiply(10, ctx.log10(dl))), ctx.multiply(25, ctx.log10(phi)))
+        return ctx.subtract(10, ctx.multiply(10, ctx.log10(dl)))
+    if dl >= 50:
+        lower = max(_D(1), ctx.divide(100, dl))
+    else:
+        lower = max(_D(2), ctx.multiply(114, ctx.power(dl, _D("-1.09"))))
+    if receiving_coordination and dl < _D("33.3"):
+        lower = _D("2.5")
+    if phi < lower:
+        raise _fail(ControlStatus.UNSUPPORTED, f"S.465: lóbulo principal (φ < φmin = {lower}°) no definido")
+    if phi < 48:
+        return ctx.subtract(32, ctx.multiply(25, ctx.log10(phi)))
+    return _D(-10)
+
+
 # --- No linealidad, sincronización y adquisición (semana 7) ----------------------------------
 
 def intermodulation_products_mhz(*, f1_mhz: object, f2_mhz: object, max_order: int) -> tuple:
