@@ -33,7 +33,7 @@ NO CERTIFICADO: 51 ítems pendientes
   - AS-14b [A-01] PARCIAL: Garganta desde el caudal (Pt, Tt, At) y tobera adaptada a una altitud — tests/test_aero_validacion_oficial_braeunig.py
   - AS-15 [A-01] PARCIAL: Cámara de combustión — tests/test_aero_validacion_oficial_braeunig.py
   - AS-16b [A-01] PARCIAL: Ley de Saint-Robert r = a·Pc^n (canal cilíndrico) y densidad ideal de mezcla — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-23 [A-01] ORACULO: Diseño Molniya (a, e, ápsides desde T y perigeo) — tests de dominio; la fuente VT cap. 14 da e, i, T sin solución
+  - AS-23 [A-01] ORACULO: Diseño Molniya (a, e, ápsides desde T y perigeo) — tests de dominio; la fuente VT cap. 14 da e, i, T sin solución; ASU L13 (Tundra) tiene una errata no reproducible (e = 0.7459 frente a 0.9095)
   - AS-25 [A-01] ORACULO: Pérdidas de lanzamiento calculadas (giro gravitatorio) — tests de dominio
   - AS-25g [A-01] ORACULO: Guiado de tangente lineal y re-guiado (25b-25f) — tests de dominio
   - AS-27 [A-01] PUBLICADA: Cónica desde (r, v, ν) y χ — tests/test_aero_validacion_publicada_orbital_mechanics_space.py

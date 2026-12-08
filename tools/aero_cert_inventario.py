@@ -150,7 +150,7 @@ ITEMS = [
      "OFICIAL", "tests/test_aero_validacion_oficial_vt_kepler.py"),
     ("AS-22", "A-01", "Inclinación sol-síncrona", "OFICIAL", "tests/test_aero_validacion_oficial_vt_j2.py"),
     ("AS-22b", "A-01", "Repetición sol-síncrona y repetición con J2", "OFICIAL", TDX),
-    ("AS-23", "A-01", "Diseño Molniya (a, e, ápsides desde T y perigeo)", "ORACULO", "tests de dominio; la fuente VT cap. 14 da e, i, T sin solución"),
+    ("AS-23", "A-01", "Diseño Molniya (a, e, ápsides desde T y perigeo)", "ORACULO", "tests de dominio; la fuente VT cap. 14 da e, i, T sin solución; ASU L13 (Tundra) tiene una errata no reproducible (e = 0.7459 frente a 0.9095)"),
     ("AS-23c", "A-01", "Inclinación crítica", "OFICIAL", "tests/test_aero_validacion_oficial_vt_j2.py"),
     ("AS-24", "A-01", "E0 de los motores de estado", "NA", "presentación"),
     ("AS-25", "A-01", "Pérdidas de lanzamiento calculadas (giro gravitatorio)", "ORACULO", "tests de dominio"),

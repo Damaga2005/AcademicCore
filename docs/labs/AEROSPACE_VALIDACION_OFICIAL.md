@@ -40,6 +40,20 @@ soluciones numéricas impresas. Otras fuentes revisadas y descartadas en esta ta
 
 - Braeunig, *Rocket & Space Technology* (problemas resueltos): la web devolvió HTTP 503 dos veces;
 - MIT OCW 16.346, *Exercises 04*: los enunciados no traen solución numérica;
+- ASU MAE 462 (M. Peet), revisión del 2026-12-08:
+  - **L13, ejemplo Tundra/Molniya (T = 24 h, Ω̇ = −0.2°/día):** la fuente da e = 0.7459, pero su propia fórmula da
+    e ≈ 0.9095 con cualquier R⊕ y J2 habituales. Es una errata no reproducible y no se cataloga; AS-23 sigue ORACULO.
+  - **L14, sobrevuelo de Júpiter:** la diapositiva no imprime μ☉ ni la UA, y sus cifras (13.0573, 7.414 km/s) exigen
+    μ☉ = 1.327·10¹¹ km³/s². El test tendría que aportar esos datos, así que el caso sería parcial; no se cataloga.
+  - **L12, ISS:** solo trae una gráfica.
+- NPTEL «Introduction to Rocket Propulsion» (101104078, 2019), tareas semanales con «Accepted Answers»
+  (capturas de imagen), leídas el 2026-12-08:
+  - **Respuestas de opción múltiple:** sobre todo refuerzan AS-14, que ya es oficial. W4 Q13 coincide con el motor
+    (c* 1197, ue 1875). La respuesta aceptada de W4 Q11 (2587 kN) es unas 10 veces el empuje del motor
+    (258.1 kN), probablemente una errata de la fuente.
+  - **Ítems pendientes:** no cierran ninguno (AM-12b, AS-14b, AS-15, AS-16b); W8 Q6 (Saint-Robert) solo cubre la
+    ley de escala. Pendiente de una tanda propia.
+- NASA GSFC *GDC Orbit Primer* (2018): las precesiones J2 solo aparecen en gráficas; sin cifras tabuladas para AS-09.
 - ASU/IIT (M. Peet), lección 20, ejemplo «parking orbit 191.34 km → 35 781 km»: unidades canónicas
   (ER, TU) sin dar el radio terrestre ni μ, y cifras de 3 dígitos; no catalogado;
 - TU Delft AE2104 diapositivas 10: las respuestas están en las notas, pero los enunciados están en imágenes que
