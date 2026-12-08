@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import decimal_sqrt, make_context
+from academic_core.domain.circuits.math import decimal_cos, decimal_sqrt, make_context
 from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.orbital.orbit_state import j2_rates
 from academic_core.domain.circuits.orbital.orbits import _cbrt
@@ -59,6 +59,8 @@ class SunSynchronous:
     perigee_rate_deg_day: Decimal
     checks: tuple
     hypotheses: tuple = ("solo J2 secular de primer orden", "año (tasa del Sol) dado por el enunciado")
+    du_m: Decimal | None = None
+    tu_s: Decimal | None = None
 
     @property
     def verified(self) -> bool:
@@ -67,6 +69,25 @@ class SunSynchronous:
     @property
     def inclination_deg(self) -> Decimal:
         return _deg(self.inclination_rad)
+
+    @property
+    def cos_inclination(self) -> Decimal:
+        return decimal_cos(self.inclination_rad)
+
+    def _need_canonical(self) -> None:
+        if self.du_m is None or self.tu_s is None:
+            raise ControlError(ControlStatus.INVALID, "sin unidades canónicas (DU, TU) fijadas por el enunciado")
+
+    @property
+    def a_du(self) -> Decimal:
+        self._need_canonical()
+        return make_context().divide(self.a_m, self.du_m)
+
+    @property
+    def mean_motion_rad_tu(self) -> Decimal:
+        """n = sqrt(μ/a³) en rad/TU (μ = 1 DU³/TU²)."""
+        self._need_canonical()
+        return decimal_sqrt(make_context().divide(Decimal(1), make_context().power(self.a_du, 3)))
 
 
 def sun_synchronous_inclination(a_m: Decimal, e: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,

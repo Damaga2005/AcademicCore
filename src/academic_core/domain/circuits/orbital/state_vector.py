@@ -30,7 +30,7 @@ from academic_core.domain.circuits.math.trig import decimal_cosh, decimal_pi, de
 from academic_core.domain.circuits.orbital.lambert import add, cross, dot, norm, scale, sub
 from academic_core.domain.circuits.orbital.transfers import compare, compare_abs
 
-STATE_VECTOR_VERSION = "ae-state-vector/2"
+STATE_VECTOR_VERSION = "ae-state-vector/3"
 _TINY = Decimal("1E-30")
 
 
@@ -353,3 +353,174 @@ def propagate_state(r0_vec: tuple, v0_vec: tuple, dt_s: Decimal, mu_m3_s2: Decim
         compare("f·ġ − ḟ·g = 1", ctx.subtract(ctx.multiply(f, gdot), ctx.multiply(fdot, g)), Decimal(1)),
     )
     return PropagatedState(mu, r0v, v0v, dt, chi, alpha, f, g, fdot, gdot, r_vec, v_vec, it, checks)
+
+
+# -- estado tras un cambio de anomalía verdadera Δν (funciones f y g de Lagrange) ------------
+
+@dataclass(frozen=True)
+class TrueAnomalyStep:
+    """(r, v) tras Δν desde (r0, v0) con f y g en forma de anomalía verdadera (Lutze cap. 10, Curtis §2.11).
+
+    ``anomaly_0_rad``/``anomaly_rad`` son E (elipse) o F (hipérbola); en una circular, el ángulo
+    de referencia (u o l) y E = ese ángulo. ``dt`` es el tiempo de vuelo de ν0 a ν0 + Δν (con signo).
+    """
+
+    mu: Decimal
+    r0_vec: tuple
+    v0_vec: tuple
+    delta_nu_rad: Decimal
+    h: Decimal
+    energy: Decimal
+    a: Decimal
+    e: Decimal
+    nu0_rad: Decimal | None
+    nu_rad: Decimal | None
+    r: Decimal
+    f: Decimal
+    g: Decimal
+    fdot: Decimal
+    gdot: Decimal
+    r_vec: tuple
+    v_vec: tuple
+    anomaly_0_rad: Decimal
+    anomaly_rad: Decimal
+    dt: Decimal
+    checks: tuple
+    hypotheses: tuple = ("dos cuerpos", "elipse o hipérbola (parábola no soportada)",
+                         "0 < |Δν| < 360°; en la hipérbola ν queda entre las asíntotas")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def v(self) -> Decimal:
+        return norm(self.v_vec)
+
+    @property
+    def h_vec(self) -> tuple:
+        """h = r0 × v0."""
+        return cross(self.r0_vec, self.v0_vec)
+
+    @property
+    def flight_path_0_rad(self) -> Decimal:
+        from academic_core.domain.circuits.math import decimal_atan2
+        ctx = make_context()
+        r0 = norm(self.r0_vec)
+        vr = ctx.divide(dot(self.r0_vec, self.v0_vec), r0)
+        return decimal_atan2(vr, ctx.divide(self.h, r0))
+
+    @property
+    def nu_deg(self) -> Decimal | None:
+        if self.nu_rad is None:
+            return None
+        return make_context().divide(make_context().multiply(self.nu_rad, Decimal(180)), decimal_pi())
+
+    @property
+    def nu0_deg(self) -> Decimal | None:
+        if self.nu0_rad is None:
+            return None
+        return make_context().divide(make_context().multiply(self.nu0_rad, Decimal(180)), decimal_pi())
+
+
+def state_after_true_anomaly_change(r0_vec: tuple, v0_vec: tuple, delta_nu_rad: Decimal,
+                                    mu: Decimal) -> TrueAnomalyStep:
+    """(r, v) tras Δν. ḟ por la forma sin singularidad (μ/h)[(v_r0/h)(1 − cos Δν) − sen Δν / r0].
+
+    Comprobaciones: f·ġ − ḟ·g = 1; conservación de h (3 componentes) y de la energía;
+    |r| por la ecuación de la órbita con (p, e, ν); f y g por la forma de anomalía excéntrica o
+    hiperbólica con el tiempo de Kepler (segundo camino independiente de la forma en Δν).
+    """
+    from academic_core.domain.circuits.orbital import orbit_state as OS
+    from academic_core.domain.circuits.orbital.lambert import elements_from_state_general
+
+    r0v = _vec(r0_vec, "r0")
+    v0v = _vec(v0_vec, "v0")
+    mu = _pos(mu, "mu")
+    dnu = _dec(delta_nu_rad, "Δν")
+    ctx = make_context()
+    two_pi = ctx.multiply(Decimal(2), decimal_pi())
+    if dnu.copy_abs() <= Decimal("1E-40") or dnu.copy_abs() >= ctx.subtract(two_pi, Decimal("1E-40")):
+        raise ControlError(ControlStatus.INVALID, "Δν debe cumplir 0 < |Δν| < 360°")
+    el = elements_from_state_general(r0v, v0v, mu)
+    if not el.verified:
+        raise ControlError(ControlStatus.INCONSISTENT, "elementos de (r0, v0) no verificados")
+    r0 = el.r
+    h = el.h
+    hh = ctx.multiply(h, h)
+    vr0 = ctx.divide(dot(r0v, v0v), r0)
+    c, s = decimal_cos(dnu), decimal_sin(dnu)
+    one_c = ctx.subtract(Decimal(1), c)
+    den = ctx.subtract(ctx.add(Decimal(1), ctx.multiply(ctx.subtract(ctx.divide(hh, ctx.multiply(mu, r0)),
+                                                                     Decimal(1)), c)),
+                       ctx.multiply(ctx.divide(ctx.multiply(h, vr0), mu), s))
+    if den <= 0:
+        raise ControlError(ControlStatus.INVALID, "ν0 + Δν fuera de las asíntotas de la hipérbola")
+    r = ctx.divide(ctx.divide(hh, mu), den)
+    f = ctx.subtract(Decimal(1), ctx.multiply(ctx.divide(ctx.multiply(mu, r), hh), one_c))
+    g = ctx.divide(ctx.multiply(ctx.multiply(r, r0), s), h)
+    fdot = ctx.multiply(ctx.divide(mu, h),
+                        ctx.subtract(ctx.multiply(ctx.divide(vr0, h), one_c), ctx.divide(s, r0)))
+    gdot = ctx.subtract(Decimal(1), ctx.multiply(ctx.divide(ctx.multiply(mu, r0), hh), one_c))
+    r_vec = add(scale(f, r0v), scale(g, v0v))
+    v_vec = add(scale(fdot, r0v), scale(gdot, v0v))
+    # Tiempo de vuelo y anomalía E/F (Kepler, otro módulo).
+    a, e = el.a, el.e
+    if el.circular:
+        ref = el.arg_latitude_rad if el.arg_latitude_rad is not None else el.true_longitude_rad
+        x0, x1 = ref, ctx.add(ref, dnu)
+        dt = ctx.multiply(dnu, decimal_sqrt(ctx.divide(ctx.power(a, 3), mu)))
+        dx = dnu
+        nu0 = nu1 = None
+    else:
+        nu0 = el.true_anomaly_rad
+        nu1 = ctx.add(nu0, dnu)
+        if a > 0:
+            fwd = dnu > 0
+            kt = OS.time_between_true_anomalies(a, e, nu0 if fwd else nu1, nu1 if fwd else nu0, mu)
+            dmean = ctx.multiply(kt.mean_motion_rad_s, kt.dt_s)
+            de = ctx.add(dmean, ctx.multiply(e, ctx.subtract(decimal_sin(kt.eccentric_rad),
+                                                             decimal_sin(kt.eccentric_0_rad))))
+            x0, x1 = (kt.eccentric_0_rad, kt.eccentric_rad) if fwd else (kt.eccentric_rad, kt.eccentric_0_rad)
+            dx = de if fwd else ctx.minus(de)
+            dt = kt.dt_s if fwd else ctx.minus(kt.dt_s)
+        else:
+            def sym(x):
+                x = ctx.remainder(x, two_pi)
+                return ctx.subtract(x, two_pi) if x > decimal_pi() else (
+                    ctx.add(x, two_pi) if x < ctx.minus(decimal_pi()) else x)
+            ht = OS.hyperbolic_time(a, e, sym(nu0), sym(nu1), mu)
+            x0, x1, dt = ht.f0, ht.f1, ht.dt_s
+            dx = ctx.subtract(x1, x0)
+        nu1 = ctx.remainder(nu1, two_pi)
+        nu1 = ctx.add(nu1, two_pi) if nu1 < 0 else nu1
+    # Segundo camino: f y g por anomalía excéntrica / hiperbólica.
+    if a > 0:
+        sq = decimal_sqrt(ctx.divide(ctx.power(a, 3), mu))
+        f2 = ctx.subtract(Decimal(1), ctx.multiply(ctx.divide(a, r0), ctx.subtract(Decimal(1), decimal_cos(dx))))
+        g2 = ctx.subtract(dt, ctx.multiply(sq, ctx.subtract(dx, decimal_sin(dx))))
+    else:
+        am = ctx.minus(a)
+        sq = decimal_sqrt(ctx.divide(ctx.power(am, 3), mu))
+        f2 = ctx.add(Decimal(1), ctx.multiply(ctx.divide(am, r0), ctx.subtract(Decimal(1), decimal_cosh(dx))))
+        g2 = ctx.subtract(dt, ctx.multiply(sq, ctx.subtract(decimal_sinh(dx), dx)))
+    hv = cross(r_vec, v_vec)
+    vv = norm(v_vec)
+    en1 = ctx.subtract(ctx.divide(ctx.multiply(vv, vv), Decimal(2)), ctx.divide(mu, norm(r_vec)))
+    p = ctx.divide(hh, mu)
+    r_orbit = (ctx.divide(p, ctx.add(Decimal(1), ctx.multiply(e, decimal_cos(nu1))))
+               if nu1 is not None else a)
+    scale_h = ctx.multiply(Decimal("1E-25"), h)
+    checks = tuple(
+        [compare_abs("f·ġ − ḟ·g = 1", ctx.subtract(ctx.multiply(f, gdot), ctx.multiply(fdot, g)),
+                     Decimal(1), Decimal("1E-25")),
+         compare("|r| = |f r0 + g v0|", norm(r_vec), r),
+         compare("|r| por la ecuación de la órbita", r, r_orbit),
+         compare_abs("energía conservada", en1, el.energy,
+                     ctx.multiply(Decimal("1E-25"), ctx.divide(mu, r0))),
+         compare_abs("f por anomalía excéntrica/hiperbólica", f2, f, Decimal("1E-20")),
+         compare_abs("g por anomalía excéntrica/hiperbólica y Kepler", g2, g,
+                     ctx.multiply(Decimal("1E-20"), ctx.add(sq, g.copy_abs())))]
+        + [compare_abs(f"h[{j}] conservado", hv[j], el.h_vec[j], scale_h) for j in range(3)])
+    return TrueAnomalyStep(mu, r0v, v0v, dnu, h, el.energy, a, e, nu0, nu1, r, f, g, fdot, gdot,
+                           r_vec, v_vec, x0, x1, dt, checks)

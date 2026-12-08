@@ -11,11 +11,11 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            22         25          7          5          0         10
-A-02             4          2         13          3          0          3
+A-01            27         25          7          5          0         10
+A-02             5          2         12          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 70 ítems pendientes
+NO CERTIFICADO: 69 ítems pendientes
   - AM-04 [A-01] PUBLICADA: Cambio de plano simple — tests/test_aero_validacion_oficial_braeunig.py
   - AM-05 [A-01] PUBLICADA: Maniobra combinada (cosenos) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-06 [A-01] PUBLICADA: Ángulo entre planos desde (i, Ω) — tests/test_aero_validacion_oficial_braeunig.py
@@ -37,6 +37,7 @@ NO CERTIFICADO: 70 ítems pendientes
   - AS-09 [A-01] PUBLICADA: Tasas J2 seculares y lunisolares — tests/test_aero_validacion_oficial_braeunig.py
   - AS-10 [A-01] PARCIAL: Arrastre por vuelta y vida — tests/test_aero_validacion_oficial_braeunig.py
   - AS-11 [A-01] PUBLICADA: Elementos desde (r, v) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
+  - AS-11c [A-01] ORACULO: Elementos desde (r, v), circular (u, l) — tests de dominio
   - AS-12 [A-01] PUBLICADA: Lambert — tests/test_aero_validacion_oficial_braeunig.py
   - AS-13 [A-01] PUBLICADA: Salida/aproximación hiperbólica, sobrevuelo — tests/test_aero_validacion_oficial_braeunig.py
   - AS-14 [A-01] PARCIAL: Tobera — tests/test_aero_validacion_oficial_braeunig.py
@@ -46,8 +47,7 @@ NO CERTIFICADO: 70 ítems pendientes
   - AS-18 [A-01] PUBLICADA: Barrowman — tests/test_aero_validacion_oficial_braeunig.py
   - AS-20 [A-01] PUBLICADA: Elementos → (r, v) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-21 [A-01] PUBLICADA: Propagación de (r, v) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
-  - AS-22 [A-01] ORACULO: Inclinación sol-síncrona — tests de dominio
-  - AS-23 [A-01] ORACULO: Inclinación crítica y Molniya — tests de dominio
+  - AS-23 [A-01] ORACULO: Diseño Molniya (a, e, ápsides desde T y perigeo) — tests de dominio; la fuente VT cap. 14 da e, i, T sin solución
   - AS-25 [A-01] ORACULO: Pérdidas de lanzamiento calculadas (giro gravitatorio) — tests de dominio
   - AS-25g [A-01] ORACULO: Guiado de tangente lineal y re-guiado (25b-25f) — tests de dominio
   - AS-26 [A-01] PUBLICADA: Kepler hiperbólico en el tiempo — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
@@ -65,7 +65,6 @@ NO CERTIFICADO: 70 ítems pendientes
   - TV-13 [A-02] ORACULO: Precesión IAU 1976 — tests de dominio
   - TV-14 [A-02] ORACULO: Refracción atmosférica — tests de dominio
   - TV-15 [A-02] ORACULO: Ventanas con J2 secular — tests de dominio
-  - TV-16 [A-02] ORACULO: Ángulos desde el sidéreo local — tests de dominio
   - TV-17 [A-02] ORACULO: Ángulos aparentes (J2000 → fecha, GAST) — tests de dominio
   - TV-19 [A-02] PARCIAL: Eclipse máximo con datos de enunciado — tests/test_aero_validacion_oficial_tudelft_examenes.py
   - TV-20 [A-02] ORACULO: Propagación numérica J2 y ventanas — tests de dominio

@@ -1334,9 +1334,25 @@ def propagar_estado(*, mu: str, r: list, v: list, time: str) -> SV.PropagatedSta
 # -- AE diseño con J2: sol-síncrona, inclinación crítica, Molniya -----------------------------
 
 def orbita_sol_sincrona(*, mu: str, body_radius: str, j2: str, year: str, e: str = "0",
-                        a: str | None = None, altitude: str | None = None) -> OD.SunSynchronous:
-    """Inclinación sol-síncrona para (a o altitud circular, e); el año lo fija el enunciado."""
+                        a: str | None = None, altitude: str | None = None,
+                        time_unit: str | None = None) -> OD.SunSynchronous:
+    """Inclinación sol-síncrona para (a o altitud circular, e); el año lo fija el enunciado.
+
+    Con ``mu`` canónico («1 DU^3/TU^2») el enunciado fija DU = ``body_radius`` y TU = ``time_unit``;
+    el motor pasa μ a SI (μ·DU³/TU²) y da también a en DU y n en rad/TU."""
+    import dataclasses
     rb = S.parse_positive(body_radius, "length", label="radio del cuerpo")
+    if _is_canonical(mu):
+        if time_unit is None or not mu.strip().endswith("DU^3/TU^2"):
+            raise ControlError(ControlStatus.INVALID, "mu canónico en DU³/TU²: dé time_unit (la TU del enunciado)")
+        tu = S.parse_positive(time_unit, "time", label="TU")
+        ctx = make_context()
+        mu_si = ctx.divide(ctx.multiply(_canon(mu, "mu", "mu"), ctx.power(rb, 3)), ctx.multiply(tu, tu))
+        res = orbita_sol_sincrona(mu=f"{mu_si} m^3/s^2", body_radius=body_radius, j2=j2, year=year, e=e,
+                                  a=a, altitude=altitude)
+        return dataclasses.replace(res, du_m=rb, tu_s=tu)
+    if time_unit is not None:
+        raise ControlError(ControlStatus.INVALID, "time_unit solo con mu canónico")
     if (a is None) == (altitude is None):
         raise ControlError(ControlStatus.INVALID, "da a o altitude (uno de los dos)")
     a_m = (S.parse_positive(a, "length", label="a") if a is not None else
@@ -1420,8 +1436,26 @@ def posicion_sol(*, jde: str) -> GR.SunPosition:
     return res
 
 
+_LAT_DMS = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*deg(?:\s+(\d+(?:\.\d+)?)\s*arcmin)?"
+                      r"(?:\s+(\d+(?:\.\d+)?)\s*arcsec)?\s*([NS])?\s*$")
+
+
+def _latitude_rad(text: str) -> Decimal:
+    """Latitud «37 deg 12.8 arcmin [N|S]» (grados, minutos, segundos) o un ángulo con signo."""
+    m = _LAT_DMS.match(text) if isinstance(text, str) else None
+    if not m or (m.group(2) is None and m.group(3) is None and m.group(4) is None):
+        return S.parse(text, "angle", label="latitud")
+    ctx = make_context()
+    if (m.group(2) and Decimal(m.group(2)) >= 60) or (m.group(3) and Decimal(m.group(3)) >= 60):
+        raise ControlError(ControlStatus.INVALID, "latitud: minutos y segundos deben ser < 60")
+    v = ctx.add(ctx.add(Decimal(m.group(1)), ctx.divide(Decimal(m.group(2) or 0), 60)),
+                ctx.divide(Decimal(m.group(3) or 0), 3600))
+    v = -v if m.group(4) == "S" else v
+    return ctx.divide(ctx.multiply(v, decimal_pi()), Decimal(180))
+
+
 def _site(latitude, longitude, height, equatorial_radius, flattening):
-    return GR.site_position(S.parse(latitude, "angle", label="latitud"),
+    return GR.site_position(_latitude_rad(latitude),
                             S.parse(longitude, "angle", label="longitud"),
                             S.parse(height, "length", label="altura"),
                             S.parse_positive(equatorial_radius, "length", label="radio ecuatorial"),
@@ -1439,6 +1473,10 @@ def angulos_observacion(*, r: list, latitude: str, height: str, equatorial_radiu
     nutación, GAST). Con ``pressure`` y ``temperature`` se aplica la refracción a la elevación."""
     if (pressure is None) != (temperature is None):
         raise ControlError(ControlStatus.INVALID, "refracción: dé presión y temperatura")
+    if _CANON_RE.match(equatorial_radius or "") and _CANON_RE.match(equatorial_radius).group(2) == "DU":
+        return _look_angles_canonical(r, latitude, height, equatorial_radius, longitude, flattening,
+                                      local_sidereal, dict(jd_ut=jd_ut, v=v, delta_t=delta_t,
+                                                           pressure=pressure))
     refr = None if pressure is None else (
         make_context().divide(S.parse(pressure, "pressure", label="presión"), Decimal(100)),
         S.parse(temperature, "temperature", label="temperatura"))
@@ -1454,6 +1492,29 @@ def angulos_observacion(*, r: list, latitude: str, height: str, equatorial_radiu
                          refraction=refr)
     require_verified(res.checks, "ángulos de observación")
     return res
+
+
+def _look_angles_canonical(r, latitude, height, equatorial_radius, longitude, flattening,
+                           local_sidereal, si_only: dict) -> GR.LookAngles:
+    """Ángulos con longitudes en DU: la geometría es homogénea en longitud, el alcance sale en DU."""
+    import dataclasses
+    extra = [k for k, val in si_only.items() if val is not None]
+    if extra:
+        raise ControlError(ControlStatus.INVALID,
+                           f"en unidades canónicas solo hay geometría con ángulo sidéreo local: {extra}")
+    if local_sidereal is None:
+        raise ControlError(ControlStatus.INVALID, "unidades canónicas: dé el ángulo sidéreo local")
+    if not isinstance(r, (list, tuple)) or len(r) != 3:
+        raise ControlError(ControlStatus.INVALID, "r: se esperaban 3 componentes")
+    re_ = _canon(equatorial_radius, "length", "radio ecuatorial")
+    if re_ <= 0:
+        raise ControlError(ControlStatus.INVALID, "radio ecuatorial debe ser > 0")
+    site = GR.site_position(_latitude_rad(latitude), S.parse(longitude, "angle", label="longitud"),
+                            _canon(height, "length", "altura"), re_, _number(flattening, "achatamiento"))
+    res = GR.look_angles(tuple(_canon_exact(x, "length", f"r[{k}]") for k, x in enumerate(r)), None, site,
+                         local_sidereal_rad=S.parse(local_sidereal, "angle", label="ángulo sidéreo local"))
+    require_verified(res.checks, "ángulos de observación")
+    return dataclasses.replace(res, units="canónicas (DU)")
 
 
 def traza_en_tierra(*, r: list, jd_ut: str, equatorial_radius: str, flattening: str = "0") -> GR.Geodetic:
@@ -1737,3 +1798,154 @@ def orientacion_tierra_iau1980(*, date: str, ut1_minus_utc: str, xp: str, yp: st
                                     arcsec(deps, "dε"))
     require_verified(res.checks, "orientación de la Tierra")
     return res
+
+
+# -- Elementos desde (r, v) con casos especiales (AS-11b) ----------------------------------
+
+_EXACT_RE = re.compile(
+    r"^\s*([+-])?\s*(sqrt\(\s*(?P<a>[^()]+?)\s*\)|(?P<b>[^\s()]+))\s*(?P<u>\S+)\s*$")
+_NUM_RE = re.compile(r"^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
+
+
+def _exact_value(body: str, label: str) -> Decimal:
+    """«número» o «número/número» positivo tal como lo escribe el enunciado."""
+    parts = [x.strip() for x in body.split("/")]
+    if len(parts) not in (1, 2) or not all(_NUM_RE.match(x) for x in parts):
+        raise ControlError(ControlStatus.INVALID, f"{label}: número no reconocido: {body!r}")
+    num = Decimal(parts[0])
+    if len(parts) == 1:
+        return num
+    den = Decimal(parts[1])
+    if den == 0:
+        raise ControlError(ControlStatus.INVALID, f"{label}: división por cero")
+    return make_context().divide(num, den)
+
+
+def _canon_exact(text: str, kind: str, label: str) -> Decimal:
+    """Componente canónica escrita como en el enunciado: «-sqrt(1/2) DU», «1/2 DU/TU», «0 DU»."""
+    m = _EXACT_RE.match(text or "") if isinstance(text, str) else None
+    if not m or m.group("u") not in _CANON_UNITS[kind]:
+        raise ControlError(ControlStatus.INVALID,
+                           f"{label}: se esperaba «[−]número|a/b|sqrt(a/b) unidad» con unidad en "
+                           f"{sorted(_CANON_UNITS[kind])} (no se mezclan canónicas y SI): {text!r}")
+    if m.group("a") is not None:
+        val = decimal_sqrt(_exact_value(m.group("a"), label))
+    else:
+        val = _exact_value(m.group("b"), label)
+    return -val if m.group(1) == "-" else val
+
+
+def elementos_orbitales(*, mu: str, r: list, v: list, au: str | None = None) -> LB.GeneralElements:
+    """Elementos desde (r, v) incluidos ecuatorial y circular (ϖ, u, l; Ω/ω/ν indefinidos = None).
+
+    Con ``mu`` canónico (DU³/TU², AU³/TU²) las componentes van en DU y DU/TU y admiten la
+    escritura exacta del enunciado (``sqrt(1/2)``, ``1/2``); con ``mu`` SI, unidades SI.
+    """
+    if _is_canonical(mu):
+        if au is not None:
+            raise ControlError(ControlStatus.INVALID, "au no aplica con unidades canónicas")
+        mu_v = _canon(mu, "mu", "mu")
+        if mu_v <= 0:
+            raise ControlError(ControlStatus.INVALID, "mu debe ser > 0")
+        for vec, lab in ((r, "r"), (v, "v")):
+            if not isinstance(vec, (list, tuple)) or len(vec) != 3:
+                raise ControlError(ControlStatus.INVALID, f"{lab}: se esperaban 3 componentes")
+        r_v = tuple(_canon_exact(x, "length", f"r[{k}]") for k, x in enumerate(r))
+        v_v = tuple(_canon_exact(x, "speed", f"v[{k}]") for k, x in enumerate(v))
+    else:
+        mu_v = S.parse_positive(mu, "mu", label="mu")
+        r_v = _vector(r, "length", "r", au)
+        v_v = _vector(v, "speed", "v")
+    res = LB.elements_from_state_general(r_v, v_v, mu_v)
+    require_verified(res.checks, "elementos orbitales (casos especiales)")
+    return res
+
+
+def _state_inputs(mu, r, v, au, who):
+    if _is_canonical(mu):
+        if au is not None:
+            raise ControlError(ControlStatus.INVALID, "au no aplica con unidades canónicas")
+        mu_v = _canon(mu, "mu", "mu")
+        if mu_v <= 0:
+            raise ControlError(ControlStatus.INVALID, "mu debe ser > 0")
+        for vec, lab in ((r, "r"), (v, "v")):
+            if not isinstance(vec, (list, tuple)) or len(vec) != 3:
+                raise ControlError(ControlStatus.INVALID, f"{who}: {lab}: se esperaban 3 componentes")
+        return (mu_v, tuple(_canon_exact(x, "length", f"r[{k}]") for k, x in enumerate(r)),
+                tuple(_canon_exact(x, "speed", f"v[{k}]") for k, x in enumerate(v)))
+    return (S.parse_positive(mu, "mu", label="mu"), _vector(r, "length", "r", au),
+            _vector(v, "speed", "v"))
+
+
+def estado_tras_delta_nu(*, mu: str, r: list, v: list, delta_true_anomaly: str,
+                         au: str | None = None) -> SV.TrueAnomalyStep:
+    """(r, v) tras un cambio Δν de anomalía verdadera (funciones f y g) y el tiempo de vuelo."""
+    mu_v, r_v, v_v = _state_inputs(mu, r, v, au, "estado tras Δν")
+    res = SV.state_after_true_anomaly_change(r_v, v_v, S.parse(delta_true_anomaly, "angle", label="Δν"), mu_v)
+    require_verified(res.checks, "estado tras Δν")
+    return res
+
+
+# -- Misión por cónicas empalmadas en unidades canónicas (Lutze cap. 7) ---------------------
+
+def _canon_unit(text: str, units: set, label: str) -> Decimal:
+    m = _CANON_RE.match(text or "") if isinstance(text, str) else None
+    if not m or m.group(2) not in units:
+        raise ControlError(ControlStatus.INVALID, f"{label}: se esperaba un valor en {sorted(units)}: {text!r}")
+    v = Decimal(m.group(1))
+    if not v.is_finite() or v <= 0:
+        raise ControlError(ControlStatus.INVALID, f"{label}: debe ser > 0")
+    return v
+
+
+def _ref_speed_km_s(ref_speed, mu, radius, label):
+    """Velocidad de referencia (km/s por DU/TU): dada, o √(μ/R) del planeta."""
+    if (ref_speed is None) == (mu is None or radius is None):
+        raise ControlError(ControlStatus.INVALID, f"{label}: dé la velocidad de referencia o (μ, radio)")
+    if ref_speed is not None:
+        return make_context().divide(S.parse_positive(ref_speed, "speed", label=label), Decimal(1000))
+    ctx = make_context()
+    mu_v = S.parse_positive(mu, "mu", label=f"μ ({label})")
+    r_v = S.parse_positive(radius, "length", label=f"radio ({label})")
+    return ctx.divide(decimal_sqrt(ctx.divide(mu_v, r_v)), Decimal(1000))
+
+
+def mision_conicas_empalmadas(*, departure_radius: str, arrival_radius: str, sun_ref_speed: str,
+                              parking_radius: str, periapsis_radius: str, flyby_side: str,
+                              transfer_period: str | None = None, transfer_a: str | None = None,
+                              departure_ref_speed: str | None = None, departure_mu: str | None = None,
+                              departure_body_radius: str | None = None, arrival_ref_speed: str | None = None,
+                              arrival_mu: str | None = None, arrival_body_radius: str | None = None):
+    """Salida, llegada con captura y sobrevuelo (cónicas empalmadas, canónicas del Sol y de cada planeta).
+
+    ``transfer_period`` en años («2 yr»; 1 yr = 2π TU del Sol) o ``transfer_a`` en AU. Radios planetarios en
+    DU del planeta. Velocidades de referencia en km/s o desde (μ, radio) del planeta."""
+    from academic_core.domain.circuits.orbital import patched_mission as PM
+    if (transfer_period is None) == (transfer_a is None):
+        raise ControlError(ControlStatus.INVALID, "dé el periodo o el semieje mayor de la transferencia (uno)")
+    ctx = make_context()
+    if transfer_period is not None:
+        t = _canon_unit(transfer_period, {"yr"}, "periodo de la transferencia")
+        a = ctx.exp(ctx.divide(ctx.multiply(Decimal(2), ctx.ln(t)), Decimal(3)))   # a³ = T² (AU, años)
+    else:
+        a = _canon_unit(transfer_a, {"AU"}, "a de la transferencia")
+    res = PM.patched_conic_mission(
+        r1=_canon_unit(departure_radius, {"AU"}, "radio de salida"),
+        r2=_canon_unit(arrival_radius, {"AU"}, "radio de llegada"),
+        a_transfer=a,
+        sun_ref_speed=ctx.divide(S.parse_positive(sun_ref_speed, "speed", label="referencia del Sol"), Decimal(1000)),
+        departure_ref_speed=_ref_speed_km_s(departure_ref_speed, departure_mu, departure_body_radius, "salida"),
+        parking_radius=_canon_unit(parking_radius, {"DU"}, "radio de aparcamiento"),
+        arrival_ref_speed=_ref_speed_km_s(arrival_ref_speed, arrival_mu, arrival_body_radius, "llegada"),
+        periapsis_radius=_canon_unit(periapsis_radius, {"DU"}, "radio de periapsis"),
+        flyby_side=flyby_side)
+    require_verified(res.checks, "misión por cónicas empalmadas")
+    return res
+
+
+def inclinacion_critica(*, retrograde: bool = False) -> Decimal:
+    """Inclinación crítica en grados (ω̇ = 0 con J2: 5 sen² i − 4 = 0)."""
+    if not isinstance(retrograde, bool):
+        raise ControlError(ControlStatus.INVALID, "retrograde debe ser bool")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(OD.critical_inclination(retrograde), Decimal(180)), decimal_pi())

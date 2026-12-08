@@ -282,6 +282,7 @@ class LookAngles:
     checks: tuple
     geometric_elevation_rad: Decimal | None = None
     refraction_arcmin: Decimal | None = None
+    units: str = "SI"
     hypotheses: tuple = ("ECI → ECEF por el GMST, o con apparent=True: J2000 → verdadero de la fecha "
                          "(precesión IAU 1976 + nutación IAU 1980) y GAST; sin movimiento del polo",
                          "acimut desde el norte hacia el este",
@@ -294,6 +295,17 @@ class LookAngles:
     @property
     def azimuth_deg(self) -> Decimal:
         return _deg(self.azimuth_rad)
+
+    @property
+    def range(self) -> Decimal:
+        """Alcance en las unidades de longitud de ``units`` (m en SI; DU en canónicas)."""
+        return self.range_m
+
+    @property
+    def ned(self) -> tuple:
+        """ρ en ejes locales norte-este-abajo (N, E, D) = (−S, E, −Z)."""
+        ctx = make_context()
+        return (ctx.minus(self.sez[0]), self.sez[1], ctx.minus(self.sez[2]))
 
     @property
     def elevation_deg(self) -> Decimal:

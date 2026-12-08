@@ -31,7 +31,7 @@ from academic_core.domain.circuits.math import (
 from academic_core.domain.circuits.math.trig import decimal_asin, decimal_sinh
 from academic_core.domain.circuits.orbital.transfers import acos, compare, compare_abs
 
-LAMBERT_VERSION = "ae-lambert/2"
+LAMBERT_VERSION = "ae-lambert/3"
 
 
 def _dec(value: object, label: str) -> Decimal:
@@ -268,6 +268,189 @@ def elements_from_state(r_vec: tuple, v_vec: tuple, mu_m3_s2: Decimal) -> Orbita
     )
     return OrbitalElements(mu, r, v, h, n, e_vec, a, e, inc, raan, argp, nu, u, checks,
                            radial_velocity_m_s=vr)
+
+
+# -- elementos desde (r, v) con casos especiales (ecuatorial / circular) -----------------
+
+DEGENERATE_REL = Decimal("1E-30")
+
+
+@dataclass(frozen=True)
+class GeneralElements:
+    """Elementos desde (r, v) incluidos los casos especiales (Lutze, AOE 4134, cap. 9).
+
+    Un ángulo no definido vale ``None``: Ω y ω si n = 0 (ecuatorial); ω y ν si e = 0
+    (circular). Sustitutos: ϖ (longitud del periapsis, ángulo geométrico de ``e`` desde X,
+    ecuatorial no circular), u (argumento de latitud, n ≠ 0) y l (longitud verdadera,
+    ángulo geométrico de ``r`` desde X, circular ecuatorial).
+    """
+
+    mu: Decimal
+    r: Decimal
+    v: Decimal
+    energy: Decimal
+    a: Decimal
+    h_vec: tuple
+    node_vec: tuple
+    e_vec: tuple
+    e: Decimal
+    inclination_rad: Decimal
+    equatorial: bool
+    circular: bool
+    raan_rad: Decimal | None
+    arg_periapsis_rad: Decimal | None
+    true_anomaly_rad: Decimal | None
+    longitude_of_periapsis_rad: Decimal | None
+    arg_latitude_rad: Decimal | None
+    true_longitude_rad: Decimal | None
+    checks: tuple
+    hypotheses: tuple = ("dos cuerpos", "marco inercial X, Y, Z del enunciado",
+                         f"n = 0 o e = 0 cuando |n|/h o e < {DEGENERATE_REL}")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def h(self) -> Decimal:
+        return norm(self.h_vec)
+
+    @property
+    def n(self) -> Decimal:
+        return norm(self.node_vec)
+
+    @property
+    def retrograde(self) -> bool:
+        return self.h_vec[2] < 0
+
+    @staticmethod
+    def _d(x: Decimal | None) -> Decimal | None:
+        return None if x is None else _deg(x)
+
+    @property
+    def inclination_deg(self) -> Decimal:
+        return _deg(self.inclination_rad)
+
+    @property
+    def raan_deg(self) -> Decimal | None:
+        return self._d(self.raan_rad)
+
+    @property
+    def arg_periapsis_deg(self) -> Decimal | None:
+        return self._d(self.arg_periapsis_rad)
+
+    @property
+    def true_anomaly_deg(self) -> Decimal | None:
+        return self._d(self.true_anomaly_rad)
+
+    @property
+    def longitude_of_periapsis_deg(self) -> Decimal | None:
+        return self._d(self.longitude_of_periapsis_rad)
+
+    @property
+    def arg_latitude_deg(self) -> Decimal | None:
+        return self._d(self.arg_latitude_rad)
+
+    @property
+    def true_longitude_deg(self) -> Decimal | None:
+        return self._d(self.true_longitude_rad)
+
+
+def _pq(raan: Decimal, inc: Decimal, argp: Decimal) -> tuple:
+    """Ejes P (periapsis) y Q del plano orbital, ec. (23) de Lutze."""
+    ctx = make_context()
+    co, so = decimal_cos(raan), decimal_sin(raan)
+    cw, sw = decimal_cos(argp), decimal_sin(argp)
+    ci, si = decimal_cos(inc), decimal_sin(inc)
+    p = (ctx.subtract(ctx.multiply(co, cw), ctx.multiply(ctx.multiply(so, sw), ci)),
+         ctx.add(ctx.multiply(so, cw), ctx.multiply(ctx.multiply(co, sw), ci)),
+         ctx.multiply(sw, si))
+    q = (ctx.subtract(ctx.minus(ctx.multiply(co, sw)), ctx.multiply(ctx.multiply(so, cw), ci)),
+         ctx.add(ctx.minus(ctx.multiply(so, sw)), ctx.multiply(ctx.multiply(co, cw), ci)),
+         ctx.multiply(cw, si))
+    return p, q
+
+
+def elements_from_state_general(r_vec: tuple, v_vec: tuple, mu: Decimal) -> GeneralElements:
+    """Elementos desde (r, v) en cualquier caso no parabólico (unidades coherentes).
+
+    Cuadrantes de Lutze: Ω por n_y, ω por e_z, ν por r·v, u por r_z, ϖ por e_y (46) y
+    l por r_y (48). Comprobación: se reconstruyen r y v desde (p, e, ángulos) y se comparan
+    con los datos.
+    """
+    r_v = _vec(r_vec, "r")
+    v_v = _vec(v_vec, "v")
+    mu = _pos(mu, "mu")
+    ctx = make_context()
+    r = norm(r_v)
+    v = norm(v_v)
+    if r == 0 or v == 0:
+        raise ControlError(ControlStatus.INVALID, "r y v deben ser no nulos")
+    h = cross(r_v, v_v)
+    hn = norm(h)
+    if hn == 0:
+        raise ControlError(ControlStatus.INVALID, "r y v paralelos: trayectoria rectilínea")
+    energy = ctx.subtract(ctx.divide(ctx.multiply(v, v), Decimal(2)), ctx.divide(mu, r))
+    if energy.copy_abs() <= ctx.multiply(DEGENERATE_REL, ctx.divide(mu, r)):
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "órbita parabólica (|En| ≤ 1E-30·mu/r): a y la elipse/hipérbola no definidas")
+    a = ctx.minus(ctx.divide(mu, ctx.multiply(Decimal(2), energy)))
+    n = (ctx.minus(h[1]), h[0], Decimal(0))
+    nn = norm(n)
+    rv = dot(r_v, v_v)
+    k = ctx.subtract(ctx.multiply(v, v), ctx.divide(mu, r))
+    e_vec = scale(ctx.divide(Decimal(1), mu), sub(scale(k, r_v), scale(rv, v_v)))
+    e = norm(e_vec)
+    equatorial = nn <= ctx.multiply(DEGENERATE_REL, hn)
+    circular = e <= DEGENERATE_REL
+    inc = acos(_clip1(ctx.divide(h[2], hn)))
+    two_pi = ctx.multiply(Decimal(2), decimal_pi())
+    raan = argp = nu = varpi = u = lon = None
+    if not equatorial:
+        raan = _angle_0_2pi(ctx.divide(n[0], nn), n[1] >= 0)
+        u = _angle_0_2pi(ctx.divide(dot(n, r_v), ctx.multiply(nn, r)), r_v[2] >= 0)
+    if not circular:
+        nu = _angle_0_2pi(ctx.divide(dot(e_vec, r_v), ctx.multiply(e, r)), rv >= 0)
+        if not equatorial:
+            argp = _angle_0_2pi(ctx.divide(dot(n, e_vec), ctx.multiply(nn, e)), e_vec[2] >= 0)
+        else:
+            varpi = _angle_0_2pi(ctx.divide(e_vec[0], e), e_vec[1] >= 0)
+    elif equatorial:
+        lon = _angle_0_2pi(ctx.divide(r_v[0], r), r_v[1] >= 0)
+    retro = h[2] < 0
+    # Ángulos equivalentes para la reconstrucción con la ec. (23).
+    if not equatorial and not circular:
+        rot, anomaly = (raan, inc, argp), nu
+    elif not equatorial:
+        rot, anomaly = (raan, inc, Decimal(0)), u
+    elif not circular:
+        rot, anomaly = (Decimal(0), inc, ctx.minus(varpi) if retro else varpi), nu
+    else:
+        rot = (Decimal(0), inc, Decimal(0))
+        anomaly = ctx.subtract(two_pi, lon) if retro else lon
+    P, Q = _pq(*rot)
+    p = ctx.divide(ctx.multiply(hn, hn), mu)
+    cn, sn = decimal_cos(anomaly), decimal_sin(anomaly)
+    rr = ctx.divide(p, ctx.add(Decimal(1), ctx.multiply(e, cn)))
+    r_rec = add(scale(ctx.multiply(rr, cn), P), scale(ctx.multiply(rr, sn), Q))
+    vk = decimal_sqrt(ctx.divide(mu, p))
+    v_rec = add(scale(ctx.minus(ctx.multiply(vk, sn)), P),
+                scale(ctx.multiply(vk, ctx.add(e if not circular else Decimal(0), cn)), Q))
+    tol_r = ctx.multiply(Decimal("1E-25"), r)
+    tol_v = ctx.multiply(Decimal("1E-25"), v)
+    checks = tuple(
+        [compare_abs(f"r[{j}] reconstruido desde los elementos", r_rec[j], r_v[j], tol_r)
+         for j in range(3)]
+        + [compare_abs(f"v[{j}] reconstruido desde los elementos", v_rec[j], v_v[j], tol_v)
+           for j in range(3)]
+        + [compare("p = a(1 − e²) = h²/mu",
+                   ctx.multiply(a, ctx.subtract(Decimal(1), ctx.multiply(e, e))), p),
+           compare_abs("e² = 1 + 2 h² En / mu²", ctx.multiply(e, e),
+                       ctx.add(Decimal(1), ctx.divide(ctx.multiply(Decimal(2), ctx.multiply(
+                           ctx.multiply(hn, hn), energy)), ctx.multiply(mu, mu))),
+                       Decimal("1E-25"))])
+    return GeneralElements(mu, r, v, energy, a, h, n, e_vec, e, inc, equatorial, circular,
+                           raan, argp, nu, varpi, u, lon, checks)
 
 
 # -- Lambert por iteración en p ----------------------------------------------------------

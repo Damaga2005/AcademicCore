@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: órbita sol-síncrona e inclinación crítica validadas con Virginia Tech AOE 4134 cap. 14
+
+- **AS-22 (ORACULO → OFICIAL).** `orbita_sol_sincrona` admite el modo canónico (μ = 1 DU³/TU², con DU y TU del
+  enunciado) y da a en DU, n en rad/TU y cos i.
+- **AS-23c (nuevo, OFICIAL).** Nueva entrada pública `inclinacion_critica`. El diseño Molniya (AS-23) sigue en
+  ORACULO.
+- **Validación:** 6 de 6 valores coinciden.
+- **Mutaciones:** 4 de 4 muertas.
+
+## 2026-12-08 - AerospaceLab: misión Tierra-Marte por cónicas empalmadas validada con Virginia Tech AOE 4134 cap. 7
+
+- **AS-13b (nuevo, OFICIAL).** Nuevo `patched_mission.patched_conic_mission` (`ae-patched-mission/1`) y
+  `problems.mision_conicas_empalmadas`. Cubre la transferencia tangente dada por periodo o por a, la salida
+  desde aparcamiento, la llegada con captura y el sobrevuelo bajo o sobre el planeta, con unidades canónicas del
+  Sol y de cada planeta.
+- **Validación.** Coinciden 25 valores y hay 8 `xfail` estrictos: redondeos arrastrados por la fuente, una
+  cancelación y una transposición. Todos tienen diagnóstico reproducido y cota.
+- **Tests de dominio:** Hohmann en forma cerrada.
+- **Mutaciones:** 9 de 10; el superviviente es equivalente y está argumentado.
+
+## 2026-12-08 - AerospaceLab: ángulos de observación validados con Virginia Tech AOE 4134 cap. 12 (TV-16)
+
+- **TV-16 (ORACULO → OFICIAL).** `problems.angulos_observacion` admite longitudes en DU con ángulo sidéreo local
+  y la latitud en grados/minutos/segundos con N/S.
+- **`LookAngles`** gana `units`, `range` y `ned`.
+- **Validación.** Coinciden 5 valores y hay 1 `xfail` estricto por una errata de la fuente (ρ_x).
+- **Tests de dominio:** metamórfico canónico/SI.
+- **Mutaciones:** 5 de 5 muertas.
+
+## 2026-12-08 - AerospaceLab: estado tras Δν (f y g) validado con Virginia Tech AOE 4134 cap. 10
+
+- **AS-21b (nuevo, OFICIAL).** `state_vector.state_after_true_anomaly_change` (`ae-state-vector/3`) y
+  `problems.estado_tras_delta_nu` dan r, V, f, g, ḟ, ġ, E/F y el tiempo de vuelo desde (r0, v0, Δν).
+- **Validación.** Hay 24 valores que coinciden y 2 `xfail` estrictos: |r| truncado y TOF con errata.
+- **Oráculo independiente:** variables universales (28 casos generados).
+- **Mutaciones:** 8 de 8 muertas.
+
+## 2026-12-08 - AerospaceLab: elementos desde (r, v) en órbitas ecuatoriales y circulares (Virginia Tech AOE 4134 cap. 9)
+
+- **AS-11b (nuevo, OFICIAL).** `lambert.elements_from_state_general` (`ae-lambert/3`) y `problems.elementos_orbitales`
+  dan ϖ, u y l cuando Ω, ω o ν no están definidos (estos quedan en `None`). Admiten unidades canónicas con la
+  escritura exacta del enunciado (`sqrt(1/2)`, `1/2`) o unidades SI.
+- **Validación.** El ejemplo ecuatorial retrógrado de VT da 12 valores que coinciden y 1 `xfail` estricto: ν,
+  porque la fuente redondea cos ν antes del arccos.
+- **AS-11c (nuevo, ORACULO).** Casos circulares: solo ida y vuelta con `state_from_elements`; no hay caso oficial.
+- **Fallo cerrado** cerca de la parábola.
+- **Mutaciones:** 9 de 9 muertas.
+
 ## 2026-12-08 - AerospaceLab: impulso tangencial y ecuación del cohete validados con Virginia Tech AOE 4134 cap. 6
 
 - **AM-08b (nuevo, OFICIAL).** `orbit_state.tangential_impulse` y `problems.impulso_tangencial`: el Δv se da con
