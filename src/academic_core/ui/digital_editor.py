@@ -26,7 +26,15 @@ import json
 from itertools import pairwise
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QPainterPath, QPen, QShortcut
+from PySide6.QtGui import (
+    QColor,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QShortcut,
+    QTransform,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -237,6 +245,7 @@ class DigitalEditorView(QWidget):
 
     def _geom(self) -> None:
         """Índice espacial y rutas de los cables (se recalculan al cambiar, no al pintar)."""
+        self._rev_geom = getattr(self, "_rev_geom", 0) + 1
         self._index = G.DocumentoDigital(self.design).indice()
         els = self.design.elements
         if len(self.design.wires) <= G.MAX_CABLES_ENRUTADOR:
@@ -256,6 +265,7 @@ class DigitalEditorView(QWidget):
         """Al arrastrar: solo las cajas y los cables de lo que se mueve (no todo el diseño),
         con el codo simple; al soltar, ``_refresh`` vuelve a enrutar todo."""
         els = self.design.elements
+        self._rev_geom = getattr(self, "_rev_geom", 0) + 1
         for eid in ids:
             self._index.move(eid, G.caja(els[eid]))
             for w in self._toca.get(eid, ()):
@@ -1046,24 +1056,14 @@ class DigitalEditorView(QWidget):
         # cables (con culling por caja)
         if u < LOD_PX:
             p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        for (s, d, pin), pts in self._rutas.items():
+        lod = u < LOD_PX
+        if lod:
+            self._pintar_simplificado(p, ink, accent, muted, tk)
+        for (s, d, pin), pts in ([] if lod else self._rutas.items()):
             if not Bounds.of(pts).intersects(view):
                 continue
-            hot = s == self._hover_net
-            val = self.live_value(s)
-            width = 1.6 if self._width_of(s) == 1 else 3.2
-            raro = isinstance(val, str)                  # X, Z, U o «?» (tres estados)
-            col = accent if hot or (not raro and val and self._width_of(s) == 1) else ink
-            if val is not None and not raro and not val and self._width_of(s) == 1:
-                col = muted
-            estilo = Qt.PenStyle.SolidLine
-            if raro and val == "Z":
-                col, estilo = muted, Qt.PenStyle.DashLine  # flotante: discontinuo
-            elif raro:
-                col = QColor(current_tokens().error_ink)  # desconocido o en conflicto
-            if s.split(".")[0] in self.resaltados and d in self.resaltados:
-                col, width = QColor(tk.warning_ink), width + 1.4   # camino causal (DL-7)
-            p.setPen(QPen(col, width + (1.0 if hot else 0.0), estilo))
+            col, width, estilo, raro, val = self._estilo_cable(s, d, ink, accent, muted, tk)
+            p.setPen(QPen(col, width, estilo))
             path = QPainterPath(self._px(*pts[0]))
             for q in pts[1:]:
                 path.lineTo(self._px(*q))
@@ -1083,18 +1083,26 @@ class DigitalEditorView(QWidget):
         self.painted = len(visibles)
         self.simplificado = u < LOD_PX
         if self.simplificado:
+            # DL-13 (R4): todas las cajas de una vez (trayecto en celdas, en caché) y,
+            # encima, solo las que llevan color (selección, error o aviso)
             p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-            p.setPen(QPen(ink, 1))
+            p.save()
+            p.setTransform(QTransform(u, 0, 0, u, self.vp.pan_x, self.vp.pan_y))
+            pluma = QPen(ink, 1)
+            pluma.setCosmetic(True)
+            p.setPen(pluma)
             p.setBrush(pal.window())
-            for eid in visibles:
+            p.drawPath(self._cache_lod["cajas"])
+            p.restore()
+            p.setBrush(pal.window())
+            for eid in set(self.selection.ids) | {e for e, g in sev.items()
+                                                   if g in ("error", "aviso")}:
+                if eid not in els:
+                    continue
                 b = G.caja(els[eid])
-                col = color_sev.get(sev.get(eid)) if sev.get(eid) in ("error", "aviso") else None
-                if col is not None or eid in self.selection.ids:
-                    p.setPen(QPen(accent if eid in self.selection.ids else col, 1))
-                    p.drawRect(QRectF(self._px(b.x0, b.y0), self._px(b.x1, b.y1)))
-                    p.setPen(QPen(ink, 1))
-                else:
-                    p.drawRect(QRectF(self._px(b.x0, b.y0), self._px(b.x1, b.y1)))
+                col = color_sev.get(sev.get(eid))
+                p.setPen(QPen(accent if eid in self.selection.ids else col, 1))
+                p.drawRect(QRectF(self._px(b.x0, b.y0), self._px(b.x1, b.y1)))
             visibles = []
         if self.resaltados:
             halo = QColor(tk.warning_ink)
@@ -1133,6 +1141,69 @@ class DigitalEditorView(QWidget):
         if self.show_minimap and (mm := self._minimap()):
             self._paint_minimap(p, mm, ink, accent, pal)
         p.end()
+
+    def _estilo_cable(self, s: str, d: str, ink, accent, muted, tk):
+        """``(color, grosor, trazo, raro, valor)`` de un cable: el mismo en el dibujo
+        detallado y en el simplificado."""
+        hot = s == self._hover_net
+        val = self.live_value(s)
+        uno = self._width_of(s) == 1
+        width = 1.6 if uno else 3.2
+        raro = isinstance(val, str)                  # X, Z, U o «?» (tres estados)
+        col = accent if hot or (not raro and val and uno) else ink
+        if val is not None and not raro and not val and uno:
+            col = muted
+        estilo = Qt.PenStyle.SolidLine
+        if raro and val == "Z":
+            col, estilo = muted, Qt.PenStyle.DashLine  # flotante: discontinuo
+        elif raro:
+            col = QColor(tk.error_ink)               # desconocido o en conflicto
+        if s.split(".")[0] in self.resaltados and d in self.resaltados:
+            col, width = QColor(tk.warning_ink), width + 1.4   # camino causal (DL-7)
+        return col, width + (1.0 if hot else 0.0), estilo, raro, val
+
+    def _pintar_simplificado(self, p: QPainter, ink, accent, muted, tk) -> None:
+        """DL-13 (R4): cables con miles de elementos a la vista. Los trayectos se guardan
+        en celdas (no en píxeles), agrupados por estilo, y se dibujan con una
+        transformación y plumas cosméticas: al desplazar no se recalcula nada. La caché
+        se rehace si cambia la geometría (``_rev_geom``) o el estilo de algún cable
+        (valores en vivo, resaltado, cable bajo el ratón)."""
+        estilos = []
+        for (s, d, _pin) in self._rutas:
+            col, width, estilo, raro, val = self._estilo_cable(s, d, ink, accent, muted, tk)
+            estilos.append((col.rgba(), width, estilo, val if raro or
+                            (val is not None and self._width_of(s) > 1) else None))
+        clave_geom = (getattr(self, "_rev_geom", 0), id(self.design))
+        c = getattr(self, "_cache_lod", None)
+        if c is None or c["geom"] != clave_geom:
+            cajas = QPainterPath()
+            for e in self.design.elements.values():
+                b = G.caja(e)
+                cajas.addRect(QRectF(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0))
+            c = self._cache_lod = {"geom": clave_geom, "cajas": cajas, "estilos": None}
+        if c["estilos"] != estilos:
+            grupos: dict = {}
+            for pts, (rgba, width, estilo, _t) in zip(self._rutas.values(), estilos, strict=True):
+                path = grupos.setdefault((rgba, width, estilo), QPainterPath())
+                path.moveTo(*pts[0])
+                for q in pts[1:]:
+                    path.lineTo(*q)
+            c["estilos"], c["grupos"] = estilos, grupos
+        u = self.vp.unit()
+        p.save()
+        p.setTransform(QTransform(u, 0, 0, u, self.vp.pan_x, self.vp.pan_y))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for (rgba, width, estilo), path in c["grupos"].items():
+            pluma = QPen(QColor.fromRgba(rgba), width, estilo)
+            pluma.setCosmetic(True)
+            p.setPen(pluma)
+            p.drawPath(path)
+        p.restore()
+        for pts, (rgba, _w, _e, texto) in zip(self._rutas.values(), estilos, strict=True):
+            if texto is not None:                    # X/Z o valor de bus: como en detalle
+                p.setPen(QPen(QColor.fromRgba(rgba), 1))
+                p.drawText(self._px(pts[0][0] + 0.3, pts[0][1] - 0.2),
+                           texto if isinstance(texto, str) else f"{texto:X}h")
 
     def _width_of(self, ref: str) -> int:
         bits = self._bits.get(ref)

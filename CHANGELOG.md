@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 3: cancelar el Álgebra, QM más rápido y lienzo a 50 fps
+
+- «Simplificar» (pestaña Álgebra) calcula en un hilo: lo que acaba en 300 ms se pinta al momento como antes; lo lento muestra el avance (pasos del álgebra, nodos de la búsqueda del mínimo) y se puede cancelar (medido: 0,01 s). Control común en `domain/digital/control.py`.
+- Encontrado, no arreglado: reducir por álgebra una función de 8 variables al azar tarda 192 s y acaba en `EXPRESSION_LIMIT` (DL-1). Ahora al menos se cancela.
+- Quine-McCluskey: fijación por coste reducido en la ramificación y poda. 30 funciones de 8 variables: todas certificadas, 28 por debajo de 1 s, máximo 2,5 s (antes 9–11 s). 10 variables: aún sin certificar (~15 s).
+- Lienzo: el dibujo simplificado guarda los trayectos en caché; con los 5 000 elementos a la vista se desplaza a 50 fps (antes 17,5). Prueba de que la caché no queda vieja: `tests/test_dl13_lienzo_lod.py` (imagen idéntica a la de la vista sin caché tras cada clase de cambio).
+- Pruebas nuevas: `tests/test_dl13_cancelar.py`, `tests/test_dl13_lienzo_lod.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.3.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 2: Quine-McCluskey por ramificación y poda
 
 - Cuando el método de Petrick tendría más de 300 productos, el mínimo se busca por ramificación y poda exacta (cota dual de la cobertura en enteros; solo se podan ramas que ya cuestan más, así que se conservan los empates). Con 8 variables, 30 funciones al azar pasan de no certificarse (125 s) a **certificarse todas**: mediana ≈ 0,2 s, pero 3 tardan más de 1 s (máximo 9–11 s). Con 10 variables sigue sin certificar (~20 s, tope de nodos; falla cerrado con una cobertura voraz verificada).

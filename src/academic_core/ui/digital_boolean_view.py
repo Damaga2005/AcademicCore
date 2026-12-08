@@ -3,7 +3,8 @@
 
 Vista pura sobre ``application.digital_lab``: escribe la expresión, elige SOP o
 POS y pulsa «Simplificar». La lista de pasos es navegable (anterior/siguiente)
-y cada paso se muestra con el formato de §4.6. En «Comprueba tu paso» el alumno
+y cada paso se muestra con el formato de §4.6. El cálculo va en un hilo (DL-13): lo
+rápido se pinta al momento; lo lento muestra el avance y se puede cancelar. En «Comprueba tu paso» el alumno
 propone la siguiente expresión (y, si quiere, la ley) y recibe el veredicto con
 contraejemplo. Los errores de lectura se muestran en la línea de estado, en
 español, sin ventanas emergentes.
@@ -11,7 +12,9 @@ español, sin ventanas emergentes.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+import threading
+
+from PySide6.QtCore import QEventLoop, QObject, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QComboBox,
@@ -28,8 +31,10 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import digital_lab
+from academic_core.domain.digital.control import Cancelado
 from academic_core.errors import AcademicCoreError
 from academic_core.ui.theme import current_tokens
+from academic_core.ui.workers import ServiceWorker
 
 
 def _resaltar(texto: str, pos: int, largo: int) -> str:
@@ -40,6 +45,12 @@ def _resaltar(texto: str, pos: int, largo: int) -> str:
     tk = current_tokens()
     return (escape(texto[:pos]) + f'<span style="background:{tk.warning_bg};color:{tk.warning_ink};'
             f'font-weight:600">{escape(texto[pos:pos + largo])}</span>' + escape(texto[pos + largo:]))
+
+
+class _Avance(QObject):
+    """Lleva el avance del hilo del cálculo al de la interfaz (señal en cola)."""
+
+    cambio = Signal(str, int)
 
 
 class DigitalBooleanView(QWidget):
@@ -61,6 +72,10 @@ class DigitalBooleanView(QWidget):
         top.addWidget(self.entrada, 1)
         top.addWidget(self.objetivo)
         top.addWidget(self.btn)
+        self.btn_cancelar = QPushButton("Cancelar")
+        self.btn_cancelar.setAccessibleName("Cancelar la simplificación")
+        self.btn_cancelar.setEnabled(False)
+        top.addWidget(self.btn_cancelar)
         self.btn_por_que = QPushButton("Muéstrame por qué")
         self.btn_por_que.setToolTip("Traza E0 de la reducción: cada ley, comprobada fila a fila")
         top.addWidget(self.btn_por_que)
@@ -124,6 +139,11 @@ class DigitalBooleanView(QWidget):
         layout.addLayout(pasos, 1)
         layout.addWidget(caja)
 
+        self._worker: ServiceWorker | None = None
+        self._cancelar = threading.Event()
+        self._avance = _Avance(self)
+        self._avance.cambio.connect(self._progreso)
+        self.btn_cancelar.clicked.connect(self.cancelar)
         self.btn.clicked.connect(self.simplificar)
         self.entrada.returnPressed.connect(self.simplificar)
         self.lista.currentRowChanged.connect(self._mostrar)
@@ -135,16 +155,65 @@ class DigitalBooleanView(QWidget):
 
     # -- acciones ----------------------------------------------------------------------
     def simplificar(self) -> None:
+        """Calcula en un hilo (DL-13): si acaba en ``ESPERA_MS`` el resultado se pinta
+        antes de volver; si no, la ventana sigue respondiendo con «Calculando…», el
+        avance y el botón «Cancelar»."""
+        if self._worker is not None:
+            return
         self.lista.clear()
         self.detalle.clear()
-        try:
-            r = digital_lab.reducir(self.entrada.text(), self.objetivo.currentData())
-        except AcademicCoreError as exc:
-            self.reduccion = None
-            self.resultado.setText("")
-            self.estado.setText(exc.message.split(": ", 1)[-1])
-            self._nav()
+        self._cancelar.clear()
+        avance = self._avance.cambio.emit
+        self._worker = ServiceWorker(digital_lab.reducir_controlado, self.entrada.text(),
+                                     self.objetivo.currentData(), cancelar=self._cancelar.is_set,
+                                     progreso=lambda etapa, k: avance(etapa, k))
+        self._worker.signals.finished.connect(self._hecho)
+        self._worker.signals.failed.connect(self._fallo)
+        self.btn.setEnabled(False)
+        self.btn_cancelar.setEnabled(True)
+        self.estado.setText("Calculando… (se puede cancelar)")
+        bucle = QEventLoop()
+        self._worker.signals.finished.connect(bucle.quit)
+        self._worker.signals.failed.connect(bucle.quit)
+        QTimer.singleShot(self.ESPERA_MS, bucle.quit)
+        QThreadPool.globalInstance().start(self._worker)
+        if self._worker is not None:
+            bucle.exec()
+
+    #: lo que se espera antes de dejar el cálculo en segundo plano
+    ESPERA_MS = 300
+
+    def cancelar(self) -> None:
+        if self._worker is not None:
+            self._cancelar.set()
+            self.estado.setText("Cancelando…")
+
+    def _progreso(self, etapa: str, k: int) -> None:
+        if self._worker is None:
             return
+        que = (f"{k} pasos del álgebra" if etapa == "álgebra"
+               else f"{k} nodos en la búsqueda del mínimo")
+        self.estado.setText(f"Calculando… {que} (se puede cancelar)")
+
+    def _fin(self) -> None:
+        self._worker = None
+        self.btn.setEnabled(True)
+        self.btn_cancelar.setEnabled(False)
+
+    def _fallo(self, exc) -> None:
+        self._fin()
+        self.reduccion = None
+        self.resultado.setText("")
+        if isinstance(exc, Cancelado):
+            self.estado.setText("Simplificación cancelada.")
+        elif isinstance(exc, AcademicCoreError):
+            self.estado.setText(exc.message.split(": ", 1)[-1])
+        else:
+            self.estado.setText(f"✘ Error inesperado: {exc}")
+        self._nav()
+
+    def _hecho(self, r) -> None:
+        self._fin()
         self.reduccion = r
         self.resultado.setText(f"F = {r.final}   ·   {r.sello}   ·   {r.minterminos}")
         self.estado.setText(" ".join(r.avisos))

@@ -58,7 +58,8 @@ from academic_core.domain.digital.boolean.expr import (
     or_,
     to_text,
 )
-from academic_core.errors import AcademicCoreError, ValidationError
+from academic_core.domain.digital.control import Cancelado, comprobar
+from academic_core.errors import ValidationError
 
 MAX_VARIABLES_QM = 12
 MAX_PRIMOS = 4000
@@ -80,11 +81,8 @@ _ADITIVOS = ("literales", "terminos")
 FORMAS = ("sop", "pos")
 
 
-class QMCancelado(AcademicCoreError):
-    """El usuario canceló la búsqueda del mínimo (DL-13, §16.3)."""
-
-    code = "AC-DL-013"
-    category = "digital"
+#: cancelación (DL-13): la misma excepción que el control común del laboratorio digital
+QMCancelado = Cancelado
 
 
 def _bad(msg: str) -> ValidationError:
@@ -242,6 +240,7 @@ def _tabular(n: int, iniciales: Sequence[int]) -> tuple[list[Columna], list[Impl
     primos: list[Implicante] = []
     k = 0
     while actual:
+        comprobar()
         combinados: set[Implicante] = set()
         nuevos: set[Implicante] = set()
         por_clave: dict[tuple[int, int], list[Implicante]] = {}
@@ -407,6 +406,7 @@ def _petrick(columnas: dict[int, frozenset], etiqueta, tope: int | None = None
             if not any(q <= p for q in vivos):
                 vivos.append(p)
         productos = set(vivos)
+        comprobar()
         tope_ = MAX_PETRICK if tope is None else tope
         if len(productos) > tope_:
             texto.append(f"Se supera el tope de {tope_} productos: sin certificado."
@@ -631,6 +631,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                 raise QMCancelado("búsqueda del mínimo cancelada")
             if progreso is not None:
                 progreso(nodos[0])
+            comprobar("qm", nodos[0])    # el control común (UI en un hilo)
         if not libres:
             k = clave(*st)
             if k < mejor[0]:
@@ -697,6 +698,24 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
         ci = clave(t, li, anchos, lan, neg)
         if ci > mejor[0] or (ci == mejor[0] and len(hallados) >= MAX_SOLUCIONES):
             sobran[0] = sobran[0] or ci == mejor[0]
+            return
+        # fijación por coste reducido: con la solución dual ``y``, toda cobertura que use la
+        # fila r cuesta al menos lo elegido + Σy + holgura(r) literales (cada columna queda
+        # cubierta al menos una vez). Si eso ya supera la mejor clave, r no entra en este
+        # subárbol (con «>»: los empates se conservan).
+        antes = prohibidas
+        candidatas = 0
+        for _c, _j, disp in abiertas:
+            candidatas |= disp
+        while candidatas:
+            br = candidatas & -candidatas
+            candidatas ^= br
+            r = br.bit_length() - 1
+            li_r = max(li, st[1] + dual + holgura.get(r, lits[r]))
+            if li_r > li and clave(t, li_r, anchos, lan, neg) > mejor[0]:
+                prohibidas |= br
+        if prohibidas != antes:          # con menos filas la cota sube: se reevalúa
+            buscar(elegidos, st, libres, prohibidas)
             return
         disp = col_filas[elegida] & ~prohibidas
         rs = [r for r in range(disp.bit_length()) if (disp >> r) & 1]

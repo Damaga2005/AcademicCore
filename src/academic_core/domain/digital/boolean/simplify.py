@@ -57,6 +57,7 @@ from academic_core.domain.digital.boolean.rewrite import (
     resultado_contrato,
 )
 from academic_core.domain.digital.boolean.truth import MAX_VARIABLES
+from academic_core.domain.digital.control import comprobar
 from academic_core.errors import ValidationError
 
 OBJETIVOS = ("sop", "pos")
@@ -122,6 +123,7 @@ class _Motor:
         if len(self.pasos) >= self.max_pasos:
             raise _Limite(f"se alcanzó el tope de {self.max_pasos} pasos")
         self.pasos.append(p)
+        comprobar("álgebra", len(self.pasos))
         self.cur = p.despues
 
     def primera(self, ids, ruta=None) -> Coincidencia | None:

@@ -1,14 +1,15 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 y 2)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 3)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 y 2 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 3 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
-ramificación y poda (§3.2). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
-3 de 30 funciones, QM de 10 variables, fps con todo a la vista), varias partes de §16 sin hacer, la documentación de usuario y la
+ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
+cota más fuerte para QM y un dibujo simplificado en caché para el lienzo (§3.3). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
+2 de 30 funciones, QM de 10 variables), varias partes de §16 sin hacer, la documentación de usuario y la
 certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -51,11 +52,11 @@ actualizar la matriz).
 | Operación | Objetivo | Medido | Estado |
 |---|---|---|---|
 | Tabla de verdad de 16 variables | < 1 s | 2,2 ms | **hecho** (`test_r1_*`) |
-| Quine-McCluskey de 8 variables | < 1 s | corte 1: 125 s y sin certificar. **Corte 2** (ramificación y poda): 30 funciones al azar, **todas certificadas**; mediana ≈ 0,2 s, 27/30 < 1 s, máximo 9–11 s | **medido, no cumple** en 3/30 (`test_r2_quine_mccluskey_de_8_variables`, xfail estricto) |
-| QM de 10 variables con progreso y cancelación | < 10 s | ~20 s y **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada) | **medido, no cumple** (`test_r2_quine_mccluskey_de_10_variables`, xfail estricto). Progreso y cancelación: **parcial**, en el dominio (`progreso`, `cancelar`, `QMCancelado`; `test_cancelar_y_progreso`), **no** conectados a la UI |
+| Quine-McCluskey de 8 variables | < 1 s | corte 1: 125 s y sin certificar. **Corte 2** (ramificación y poda): 30 funciones al azar, **todas certificadas**; mediana ≈ 0,2 s, 27/30 < 1 s, máximo 9–11 s. **Corte 3** (fijación por coste reducido): mediana 0,15 s, **28/30 < 1 s**, máximo 2,5 s | **medido, no cumple** en 2/30 (`test_r2_quine_mccluskey_de_8_variables`, xfail estricto) |
+| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada) | Tiempo: **medido, no cumple** (`test_r2_quine_mccluskey_de_10_variables`, xfail estricto). Progreso y cancelación: **hecho** en la pestaña Álgebra, la que llega a QM con más de 6 variables (`test_dl13_cancelar.py`); Karnaugh admite hasta 6 y calcula sin hilo |
 | Simulación de 100 000 eventos | < 2 s | 101 100 eventos en 0,53 s | **hecho** (`test_r3_*`) |
 | Lienzo de 5 000 elementos, desplazar a zoom 1 | ≥ 30 fps | 39–41 fps | **hecho** (`test_r4_desplazar_a_zoom_1`) |
-| Lienzo de 5 000 elementos con todo a la vista | ≥ 30 fps | 17,5 fps | **medido, no cumple** (`test_r4_desplazar_con_todo_a_la_vista`, xfail estricto) |
+| Lienzo de 5 000 elementos con todo a la vista | ≥ 30 fps | corte 1: 17,5 fps; **corte 3: 50 fps** al desplazar (28–32 fps si la caché se rehace en cada imagen, medido aparte) | **hecho** (`test_r4_desplazar_con_todo_a_la_vista`; caché comprobada en `test_dl13_lienzo_lod.py`) |
 | Reconocimiento de imagen local | < 10 s; barra de progreso | 2,9 s (tabla) y 3,4 s (Karnaugh dibujado) | **parcial**: el tiempo cumple en esas dos imágenes sintéticas (`test_r5_*`); la barra es de actividad, no de porcentaje |
 | Carga de un diseño de 5 000 elementos | < 1 s | antes 1,22–1,32 s → ahora **0,07 s** | **hecho** (`test_r6_*`) tras el arreglo de §3 |
 
@@ -105,8 +106,8 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos (con prueba) | 7: nombres accesibles, textos en español, R1, R3, R4 a zoom 1, R6, criterio 11 |
-| Medidos y no cumplen | 3: R2 con 8 variables (3/30 funciones ≥ 1 s), R2 con 10 variables, R4 con todo a la vista |
+| Hechos (con prueba) | 8: nombres accesibles, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterio 11 |
+| Medidos y no cumplen | 2: R2 con 8 variables (2/30 funciones ≥ 1 s), R2 con 10 variables |
 | Parciales | 2: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterio 10 |
 | Existían (fases anteriores o comunes a la app) | 10 |
 | Pendientes | 5 |
@@ -175,6 +176,49 @@ Petrick se sigue mostrando, como en el libro, cuando cabe; la multisalida conser
 ahora también fija `MAX_NODOS = 1`: superar el tope de Petrick ya no deja el resultado sin
 certificar por sí solo.
 
+### 3.3 Corte 3: cancelación en el Álgebra, cota más fuerte y lienzo en caché
+
+**Cancelación y avance.** `domain/digital/control.py` (`bajo_control`, `comprobar`,
+`Cancelado`, en una `ContextVar`: cada hilo lleva el suyo). Se comprueba:
+- en la tabulación y en Petrick de QM, y cada 2 000 nodos de la poda (`QMCancelado` es
+  ahora el mismo `Cancelado`);
+- en cada nodo que visita `coincidencias` (leyes) y en cada paso del álgebra.
+
+La pestaña «Álgebra» calcula con `digital_lab.reducir_controlado` en un `ServiceWorker`.
+- Si acaba en 300 ms, el resultado se pinta antes de volver, como antes; las pruebas
+  existentes no cambian.
+- Si no, la ventana sigue respondiendo con «Calculando… N pasos del álgebra / N nodos» y
+  el botón «Cancelar».
+- Medido aquí: cancelación atendida en 0,01 s.
+
+**Defecto encontrado, no arreglado (DL-1).** Reducir por álgebra una función de 8 variables
+al azar (40 % de unos) tarda **192 s** y acaba en `EXPRESSION_LIMIT` (un campo de la traza
+pasa de 3 000 caracteres). Ahora se puede cancelar y la ventana no se congela, pero el
+álgebra sigue sin dar resultado en ese caso.
+
+**Cota de QM.** Fijación por coste reducido: con la solución dual del ascenso, toda
+cobertura que use la fila *r* cuesta al menos lo elegido + Σy + holgura(*r*) literales. Si
+eso supera la mejor clave (con «>», sin perder empates), *r* se prohíbe en el subárbol y el
+nodo se reevalúa.
+- Resultado: máximo de 9–11 s a 2,5 s; 28/30 funciones < 1 s.
+- Mutantes: «≥» en vez de «>» y la holgura inflada en 1 → los dos muertos por
+  `test_dl13_qm_poda.py`.
+
+**Lienzo.** En el dibujo simplificado los cables (agrupados por estilo) y las cajas se
+guardan como `QPainterPath` en celdas y se pintan con una transformación y plumas
+cosméticas. Al desplazar no se recalcula nada.
+- La caché se rehace si cambia la geometría (`_rev_geom`, también en el arrastre parcial)
+  o el estilo de algún cable.
+- Las cajas con color (selección, error, aviso) se pintan encima, una a una.
+- El estilo de un cable sale de una sola función (`_estilo_cable`), la misma del dibujo
+  detallado.
+- Evidencia (`test_dl13_lienzo_lod.py`): tras cada clase de cambio la imagen con caché es
+  **idéntica píxel a píxel** a la de la misma vista con la caché borrada. Cambios
+  probados: mover con deshacer, arrastre parcial, valores en vivo, selección, resaltado,
+  cable bajo el ratón y otro diseño.
+- Mutantes: quitar la revisión de geometría, no recalcular estilos, no subir la revisión
+  en el arrastre parcial → 3 muertos.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -185,6 +229,13 @@ certificar por sí solo.
 - Rendimiento en un «portátil medio»: todas las cifras son del contenedor de desarrollo, que
   no es esa máquina. El R5 se mide con dos imágenes sintéticas, no con fotos.
 - Los criterios §18.2 marcados «no auditado».
+- Lienzo (corte 3): el dibujo simplificado nuevo **no** es idéntico al anterior (antes en
+  píxeles, ahora en celdas con transformación); solo se prueba que la caché no queda vieja y
+  que los colores de selección y de valores en vivo siguen ahí. Los 50 fps son desplazando
+  con la caché válida.
+- Cancelación (corte 3): solo en la pestaña Álgebra; Karnaugh, síntesis y multisalida siguen
+  calculando en el hilo de la interfaz. Que no haya otros bucles largos sin punto de
+  cancelación en el álgebra solo está comprobado con la función de la prueba.
 - QM (corte 2): la exactitud de la poda solo está comprobada en las funciones enumeradas o
   generadas en `test_dl13_qm_poda.py`. Con 8 variables el oráculo lineal compara **solo el
   mínimo** (literales y términos, criterio por defecto) en 8 funciones, no la lista de
@@ -226,12 +277,29 @@ OMP_THREAD_LIMIT=4 python -m pytest -p no:cacheprovider -s -rxX tests/test_dl13_
 - `test_architecture.py` y `test_dl_pipeline_lista.py`: pasan.
 - **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
 
+### Corte 3 (2026-12-08)
+
+- **Lienzo, cancelación y pruebas nuevas.** 18 ficheros: `test_dl3_*`, editor de tres
+  estados, `test_dl7_*`, lienzo de latch y STA, visores y bloques DL-9, imagen e intercambio
+  DL-10, `test_dl13_*`. Con `-n 4` y offscreen: **770 passed, 2 xfailed** (los dos R2),
+  salida 0, 51 s.
+- **Consumidores de QM y del álgebra.** Los 36 ficheros del corte 2 más
+  `test_dl13_cancelar.py`: salida 0: 1 856 pasan, 39 omitidas y 8 xfail (uno menos que en el
+  corte 2: el R4 dejó de serlo). No se registró el motivo de las omisiones.
+- **Rendimiento:**
+  - R2 con 8 variables: 30/30 certificadas, mediana 0,15 s, ≥ 1 s solo las semillas 1025
+    (1,03 s) y 1026 (2,47 s);
+  - R2 con 10 variables: 15,1 s, sin certificar;
+  - R4 con todo a la vista: 50,3 fps (XPASS → xfail retirado);
+  - R4 a zoom 1: 40,3 fps.
+- **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
+
 ## 6. Siguientes cortes propuestos
 
-1. QM, tras el corte 2: una cota más fuerte (relajación lineal, componentes independientes,
-   reducciones en cada nodo) para la cola de 8 variables y para 10; conectar progreso y
-   cancelación a la UI (la pestaña Karnaugh calcula en el hilo de la interfaz).
-2. Lienzo con todo a la vista ≥ 30 fps (nivel de detalle al alejar).
+1. QM, tras el corte 3: una cota aún más fuerte (subgradiente cerca de la relajación lineal
+   en la raíz, componentes independientes, reducciones en cada nodo) para la cola de 8
+   variables y para 10; hilo y cancelación también en síntesis y multisalida.
+2. Álgebra con 8 variables: 192 s y `EXPRESSION_LIMIT` (defecto de DL-1, §3.3).
 3. Descripción textual del circuito para lectores de pantalla; `0/1/X/Z` no solo por color.
 4. Cadenas centralizadas y formato regional de números.
 5. Documentación de usuario.

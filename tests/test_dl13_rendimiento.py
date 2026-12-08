@@ -94,8 +94,8 @@ def _medir_qm(n: int, semillas, plazo: float) -> list[tuple[int, float, bool]]:
 SEMILLAS_8 = range(1000, 1030)
 
 
-@pytest.mark.xfail(strict=True, reason="DL-13 corte 2: 30 funciones de 8 variables, todas "
-                   "certificadas; mediana ≈0,2 s, 27/30 por debajo de 1 s, máximo 9–11 s")
+@pytest.mark.xfail(strict=True, reason="DL-13 corte 3: 30 funciones de 8 variables, todas "
+                   "certificadas; mediana ≈0,15 s, 28/30 por debajo de 1 s, máximo ≈2,5 s")
 def test_r2_quine_mccluskey_de_8_variables():
     medidas = _medir_qm(8, SEMILLAS_8, 180)
     ts = sorted(t for _sd, t, _c in medidas)
@@ -107,7 +107,7 @@ def test_r2_quine_mccluskey_de_8_variables():
     assert all(c and t < 1.0 for _sd, t, c in medidas)
 
 
-@pytest.mark.xfail(strict=True, reason="DL-13 corte 2: 10 variables, ~20 s y sin certificar "
+@pytest.mark.xfail(strict=True, reason="DL-13 corte 3: 10 variables, ~15 s y sin certificar "
                    "(supera MAX_NODOS). Objetivo < 10 s")
 def test_r2_quine_mccluskey_de_10_variables():
     medidas = _medir_qm(10, [10], 40)
@@ -183,9 +183,10 @@ def test_r4_desplazar_a_zoom_1(lienzo):
     assert fps >= 30
 
 
-@pytest.mark.xfail(strict=True, reason="DL-13: medido 17,5 fps con los 5 000 elementos a la "
-                   "vista (dibujo simplificado). Objetivo ≥ 30 fps")
 def test_r4_desplazar_con_todo_a_la_vista(lienzo):
+    """Corte 1: 17,5 fps. Corte 3: trayectos en caché (``_pintar_simplificado``); al
+    desplazar se reutiliza la caché. Si hay que rehacerla en cada imagen (valores en vivo que
+    cambian), medido aparte: 28–32 fps; eso no lo comprueba esta prueba."""
     lienzo.set_design(_diseno_5000())
     lienzo.fit()
     fps = _fps(lienzo)

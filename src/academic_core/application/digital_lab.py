@@ -80,6 +80,16 @@ def reducir(texto: str, objetivo: str = "sop") -> ReduccionVista:
                           _pasos(r.pasos, nota), tuple(r.avisos), mts, r.parcial)
 
 
+def reducir_controlado(texto: str, objetivo: str = "sop", *, cancelar=None,
+                       progreso=None) -> ReduccionVista:
+    """``reducir`` para ejecutarlo en un hilo (DL-13): ``cancelar()`` se consulta en los
+    bucles largos (álgebra y Quine-McCluskey) y lanza ``Cancelado``; ``progreso(etapa,
+    cuenta)`` recibe los pasos del álgebra y los nodos de la búsqueda del mínimo."""
+    from academic_core.domain.digital.control import Control, bajo_control
+    with bajo_control(Control(cancelar, progreso)):
+        return reducir(texto, objetivo)
+
+
 def leyes_para_elegir() -> tuple[tuple[str, str], ...]:
     """(id, «Nombre: enunciado») de las leyes que el modo asistido ofrece."""
     return tuple((ley.id, f"{ley.nombre}: {ley.enunciado}") for ley in LEYES

@@ -51,6 +51,7 @@ from academic_core.domain.digital.boolean.expr import (
 )
 from academic_core.domain.digital.boolean.parse import parse_expr
 from academic_core.domain.digital.boolean.truth import truth_table
+from academic_core.domain.digital.control import comprobar
 from academic_core.errors import AcademicCoreError
 
 #: Operandos máximos de un nodo n-ario para explorar asignaciones (k^n).
@@ -396,6 +397,7 @@ def coincidencias(e: BoolExpr, ley: Ley, *, ruta_fija: tuple[int, ...] | None = 
     for ruta, t in nodos:
         if len(out) >= limite:
             break
+        comprobar()                       # cancelación (DL-13): la UI calcula en un hilo
         if ley.nario:
             nuevo = _aplicar_nario(ley, t)
             if nuevo is not None:
