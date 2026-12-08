@@ -475,6 +475,28 @@ class KeplerTime:
     hypotheses: tuple = ("dos cuerpos", "órbita elíptica")
 
     @property
+    def r_m(self) -> Decimal:
+        """Radio en ν: a(1 − e cos E)."""
+        ctx = make_context()
+        return ctx.multiply(self.a_m, ctx.subtract(Decimal(1), ctx.multiply(self.e, decimal_cos(self.eccentric_rad))))
+
+    @property
+    def v_m_s(self) -> Decimal:
+        """Velocidad en ν por vis-viva, con μ = n²a³."""
+        ctx = make_context()
+        mu = ctx.multiply(ctx.multiply(self.mean_motion_rad_s, self.mean_motion_rad_s), ctx.power(self.a_m, 3))
+        return decimal_sqrt(ctx.multiply(mu, ctx.subtract(ctx.divide(Decimal(2), self.r_m),
+                                                          ctx.divide(Decimal(1), self.a_m))))
+
+    @property
+    def r_km(self) -> Decimal:
+        return make_context().divide(self.r_m, Decimal(1000))
+
+    @property
+    def v_km_s(self) -> Decimal:
+        return make_context().divide(self.v_m_s, Decimal(1000))
+
+    @property
     def verified(self) -> bool:
         return _verified(self.checks)
 

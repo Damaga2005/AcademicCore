@@ -11,7 +11,7 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            36         21          8          5          0         10
+A-01            38         20          9          5          0         10
 A-02             5          2         12          3          0          3
 A-03            12          0         13          1          1          0
 
@@ -26,8 +26,8 @@ NO CERTIFICADO: 66 ítems pendientes
   - AM-16 [A-01] ORACULO: Reparto óptimo del cambio de plano — tests de dominio
   - AM-17 [A-01] ORACULO: Presupuesto de Δv de lanzamiento — tests de dominio
   - AS-01 [A-01] PUBLICADA: Elipse por ápsides, perigeo o (a, e) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
+  - AS-33h [A-01] ORACULO: Paso por un radio dado en la hipérbola (desde a o V∞): ν, H, M y tiempo dentro de r — tests de dominio (Newton en float); el caso ASU L5 tiene una errata (f = 64.8°) y no coincide en tiempos
   - AS-04 [A-01] PUBLICADA: Orientación del lanzamiento (i, ω, Ω) — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-05 [A-01] PUBLICADA: Kepler en el tiempo (elipse) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-06 [A-01] PUBLICADA: Estado en una anomalía — tests/test_aero_validacion_oficial_braeunig.py
   - AS-07 [A-01] PUBLICADA: Hipérbola desde (r, v, φ), tiempo hiperbólico — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-08 [A-01] PUBLICADA: Nodos de intersección — tests/test_aero_validacion_oficial_braeunig.py

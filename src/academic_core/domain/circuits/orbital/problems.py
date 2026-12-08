@@ -2073,3 +2073,17 @@ def ida_y_vuelta_canonica(*, mu: str, r_home: str, r_target: str, phase_epoch: s
         ref_speed_km_s=ref, tu_days=tu_days)
     require_verified(res.checks + res.transfer.checks, "ida y vuelta canónica")
     return res
+
+
+def paso_por_radio(*, mu: str, r: str, e: str, a: str | None = None, v_inf: str | None = None):
+    """Anomalías y tiempos desde el periapsis en que la cónica pasa por el radio r.
+
+    Elipse: ``a`` y ``e``. Hipérbola: ``a`` (negativo) o ``v_inf``, y ``e``."""
+    from academic_core.domain.circuits.orbital import radius_crossing as RC
+    res = RC.radius_crossing(
+        mu_m3_s2=S.parse_positive(mu, "mu", label="mu"), e=_number(e, "e"),
+        r_m=S.parse_positive(r, "length", label="r"),
+        a_m=None if a is None else S.parse(a, "length", label="a"),
+        v_inf_m_s=None if v_inf is None else S.parse_positive(v_inf, "speed", label="V∞"))
+    require_verified(res.checks, "paso por un radio")
+    return res

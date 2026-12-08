@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: Kepler en el tiempo validado con ASU MAE 462, lecciones 4 y 5
+
+- **`orbital/radius_crossing.py` (nuevo, `ae-radius-crossing/1`).** Paso por un radio dado en una elipse o una
+  hipérbola (desde a o V∞): ν, E/H, M y tiempos desde el periapsis. Entrada `problems.paso_por_radio`.
+- **`KeplerTime`** gana las vistas r y v.
+- **Estados:**
+  - AS-05 (PUBLICADA → OFICIAL);
+  - AS-33 (nuevo, OFICIAL);
+  - AS-33h (nuevo, ORACULO): el caso de la hipérbola de la fuente tiene una errata (f = 64.8° en vez de 38.63°).
+- **Validación.** Coinciden 14 valores y hay 11 `xfail` diagnosticados. Hay 5 excluidos.
+- **Mutaciones:** mueren 14 de 15. La superviviente es un guardia equivalente.
+
 ## 2026-12-08 - AerospaceLab: cambio combinado de i y Ω validado con ASU MAE 462, lección 9
 
 - **AM-06 (PUBLICADA → OFICIAL).**
