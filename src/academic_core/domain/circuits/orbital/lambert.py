@@ -31,7 +31,7 @@ from academic_core.domain.circuits.math import (
 from academic_core.domain.circuits.math.trig import decimal_asin, decimal_sinh
 from academic_core.domain.circuits.orbital.transfers import acos, compare, compare_abs
 
-LAMBERT_VERSION = "ae-lambert/1"
+LAMBERT_VERSION = "ae-lambert/2"
 
 
 def _dec(value: object, label: str) -> Decimal:
@@ -120,6 +120,7 @@ class OrbitalElements:
     checks: tuple
     hypotheses: tuple = ("dos cuerpos", "marco inercial X, Y, Z del enunciado",
                          "órbita no ecuatorial y no circular (nodo y perigeo definidos)")
+    radial_velocity_m_s: Decimal | None = None
 
     @property
     def verified(self) -> bool:
@@ -128,6 +129,55 @@ class OrbitalElements:
     @property
     def h(self) -> Decimal:
         return norm(self.h_vec)
+
+    # -- presentación en km (la fuente de los datos es la misma) --------------------------
+
+    @property
+    def r_km(self) -> Decimal:
+        return make_context().divide(self.r_m, Decimal(1000))
+
+    @property
+    def v_km_s(self) -> Decimal:
+        return make_context().divide(self.v_m_s, Decimal(1000))
+
+    @property
+    def h_km2_s(self) -> Decimal:
+        return make_context().divide(self.h, Decimal(1000000))
+
+    def h_vec_km2_s(self, k: int) -> Decimal:
+        return make_context().divide(self.h_vec[k], Decimal(1000000))
+
+    def node_vec_km2_s(self, k: int) -> Decimal:
+        """N = K × h (mismas unidades que h)."""
+        return make_context().divide(self.node_vec[k], Decimal(1000000))
+
+    def e_vec_component(self, k: int) -> Decimal:
+        return self.e_vec[k]
+
+    @property
+    def radial_velocity_km_s(self) -> Decimal:
+        """v_r = r·v/|r| (positiva alejándose del foco)."""
+        if self.radial_velocity_m_s is None:
+            raise ControlError(ControlStatus.INVALID, "v_r no disponible en este resultado")
+        return make_context().divide(self.radial_velocity_m_s, Decimal(1000))
+
+    @property
+    def transverse_velocity_km_s(self) -> Decimal:
+        """v_⊥ = h/|r|."""
+        ctx = make_context()
+        return ctx.divide(ctx.divide(self.h, self.r_m), Decimal(1000))
+
+    @property
+    def a_km(self) -> Decimal:
+        return make_context().divide(self.a_m, Decimal(1000))
+
+    @property
+    def periapsis_km(self) -> Decimal:
+        """r_p = a(1 − e) = h²/(mu(1 + e))."""
+        ctx = make_context()
+        return ctx.divide(ctx.divide(ctx.multiply(self.h, self.h),
+                                     ctx.multiply(self.mu_m3_s2, ctx.add(Decimal(1), self.e))),
+                          Decimal(1000))
 
     @property
     def n(self) -> Decimal:
@@ -204,14 +254,20 @@ def elements_from_state(r_vec: tuple, v_vec: tuple, mu_m3_s2: Decimal) -> Orbita
     nu = _angle_0_2pi(ctx.divide(dot(e_vec, r_v), ctx.multiply(e, r)), rv >= 0)
     u = _angle_0_2pi(ctx.divide(dot(n, r_v), ctx.multiply(nn, r)), r_v[2] >= 0)
     p = ctx.divide(ctx.multiply(hn, hn), mu)
+    vr = ctx.divide(rv, r)
     checks = (
         compare("p = a(1 - e²) = h²/mu", ctx.multiply(a, ctx.subtract(Decimal(1), ctx.multiply(e, e))), p),
         compare("r por la ecuación de la órbita",
                 ctx.divide(p, ctx.add(Decimal(1), ctx.multiply(e, decimal_cos(nu)))), r),
         compare_abs("u = ω + ν (mód. 2π)",
                     decimal_cos(ctx.subtract(u, ctx.add(argp, nu))), Decimal(1), Decimal("1E-28")),
+        compare("v² = v_r² + (h/r)²", ctx.multiply(v, v),
+                ctx.add(ctx.multiply(vr, vr), ctx.power(ctx.divide(hn, r), 2))),
+        compare("r_p = a(1 − e) = h²/(mu(1 + e))", ctx.multiply(a, ctx.subtract(Decimal(1), e)),
+                ctx.divide(p, ctx.add(Decimal(1), e))),
     )
-    return OrbitalElements(mu, r, v, h, n, e_vec, a, e, inc, raan, argp, nu, u, checks)
+    return OrbitalElements(mu, r, v, h, n, e_vec, a, e, inc, raan, argp, nu, u, checks,
+                           radial_velocity_m_s=vr)
 
 
 # -- Lambert por iteración en p ----------------------------------------------------------

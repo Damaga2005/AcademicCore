@@ -633,21 +633,52 @@ def orientacion_lanzamiento(*, mu: str, speed: str, zenith_angle: str, latitude:
     return res
 
 
-def tiempo_entre_anomalias(*, mu: str, a: str, e: str, true_anomaly_0: str,
-                           true_anomaly: str) -> OS.KeplerTime:
-    res = OS.time_between_true_anomalies(S.parse_positive(a, "length", label="a"), _number(e, "e"),
+def _ellipse_a_e(a, e, apsides: dict, who: str) -> tuple:
+    """(a, e) dados, o calculados desde perigeo y apogeo (radio o altitud + radio del cuerpo)."""
+    given = {k: v for k, v in apsides.items() if v is not None}
+    if (a is None) != (e is None):
+        raise ControlError(ControlStatus.INVALID, f"{who}: da a y e juntos")
+    if a is not None:
+        if given:
+            raise ControlError(ControlStatus.INVALID, f"{who}: da (a, e) o los ápsides, no ambos")
+        return S.parse_positive(a, "length", label="a"), _number(e, "e")
+    if not given:
+        raise ControlError(ControlStatus.INVALID, f"{who}: faltan (a, e) o los ápsides")
+    ell = elipse_por_apsides(**apsides)
+    return ell.a_m, ell.e
+
+
+def tiempo_entre_anomalias(*, mu: str, true_anomaly_0: str, true_anomaly: str,
+                           a: str | None = None, e: str | None = None,
+                           body_radius: str | None = None, r_perigee: str | None = None,
+                           altitude_perigee: str | None = None, r_apogee: str | None = None,
+                           altitude_apogee: str | None = None) -> OS.KeplerTime:
+    """Tiempo de ν0 a ν en una elipse dada por (a, e) o por perigeo y apogeo."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    a_v, e_v = _ellipse_a_e(a, e, dict(body_radius=body_radius, r_perigee=r_perigee,
+                                             altitude_perigee=altitude_perigee, r_apogee=r_apogee,
+                                             altitude_apogee=altitude_apogee),
+                            "tiempo entre anomalías")
+    res = OS.time_between_true_anomalies(a_v, e_v,
                                          S.parse(true_anomaly_0, "angle", label="ν0"),
-                                         S.parse(true_anomaly, "angle", label="ν"),
-                                         S.parse_positive(mu, "mu", label="mu"))
+                                         S.parse(true_anomaly, "angle", label="ν"), mu_v)
     require_verified(res.checks, "tiempo entre anomalías")
     return res
 
 
-def anomalia_tras(*, mu: str, a: str, e: str, true_anomaly_0: str, elapsed: str) -> OS.KeplerTime:
-    res = OS.propagate_true_anomaly(S.parse_positive(a, "length", label="a"), _number(e, "e"),
+def anomalia_tras(*, mu: str, true_anomaly_0: str, elapsed: str, a: str | None = None,
+                  e: str | None = None, body_radius: str | None = None,
+                  r_perigee: str | None = None, altitude_perigee: str | None = None,
+                  r_apogee: str | None = None, altitude_apogee: str | None = None) -> OS.KeplerTime:
+    """ν tras Δt en una elipse dada por (a, e) o por perigeo y apogeo."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    a_v, e_v = _ellipse_a_e(a, e, dict(body_radius=body_radius, r_perigee=r_perigee,
+                                             altitude_perigee=altitude_perigee, r_apogee=r_apogee,
+                                             altitude_apogee=altitude_apogee),
+                            "anomalía tras Δt")
+    res = OS.propagate_true_anomaly(a_v, e_v,
                                     S.parse(true_anomaly_0, "angle", label="ν0"),
-                                    S.parse(elapsed, "time", label="Δt"),
-                                    S.parse_positive(mu, "mu", label="mu"))
+                                    S.parse(elapsed, "time", label="Δt"), mu_v)
     require_verified(res.checks, "propagación de la anomalía")
     return res
 
@@ -703,12 +734,15 @@ def nodos_interseccion(*, inclination_1: str, raan_1: str, inclination_2: str,
     return res
 
 
-def hiperbola_desde_estado(*, mu: str, r: str, speed: str,
-                           flight_path_angle: str) -> OS.Hyperbola:
-    res = OS.hyperbola_from_state(S.parse_positive(r, "length", label="r"),
+def hiperbola_desde_estado(*, mu: str, speed: str, flight_path_angle: str, r: str | None = None,
+                           altitude: str | None = None,
+                           body_radius: str | None = None) -> OS.Hyperbola:
+    """Hipérbola desde r (o altitud + radio del cuerpo), v y ángulo de trayectoria."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    res = OS.hyperbola_from_state(_apsis_radius(mu_v, r, altitude, body_radius, "r"),
                                   S.parse_positive(speed, "speed", label="v"),
                                   S.parse(flight_path_angle, "angle", label="ángulo de trayectoria"),
-                                  S.parse_positive(mu, "mu", label="mu"))
+                                  mu_v)
     require_verified(res.checks, "hipérbola")
     return res
 
@@ -723,13 +757,75 @@ def estado_en_hiperbola(*, mu: str, r: str, speed: str, flight_path_angle: str,
     return res
 
 
-def tiempo_hiperbolico(*, mu: str, a: str, e: str, true_anomaly_0: str,
-                       true_anomaly: str) -> OS.HyperbolicTime:
-    res = OS.hyperbolic_time(S.parse(a, "length", label="a"), _number(e, "e"),
+def _hyperbola_a_e(mu: str, a, e, v_perigee, perigee: dict, who: str) -> tuple:
+    """(a, e) dados, o desde el perigeo (radio o altitud + radio del cuerpo) y su velocidad."""
+    given = {k: v for k, v in perigee.items() if v is not None}
+    if (a is None) != (e is None):
+        raise ControlError(ControlStatus.INVALID, f"{who}: da a y e juntos")
+    if a is not None:
+        if given or v_perigee is not None:
+            raise ControlError(ControlStatus.INVALID, f"{who}: da (a, e) o el perigeo, no ambos")
+        return S.parse(a, "length", label="a"), _number(e, "e")
+    if v_perigee is None or not given:
+        raise ControlError(ControlStatus.INVALID, f"{who}: faltan (a, e) o el perigeo y su velocidad")
+    hyp = hiperbola_desde_estado(mu=mu, speed=v_perigee, flight_path_angle="0 deg",
+                                 r=perigee.get("r_perigee"), altitude=perigee.get("altitude_perigee"),
+                                 body_radius=perigee.get("body_radius"))
+    return hyp.a_m, hyp.e
+
+
+def tiempo_hiperbolico(*, mu: str, true_anomaly_0: str, true_anomaly: str, a: str | None = None,
+                       e: str | None = None, v_perigee: str | None = None,
+                       body_radius: str | None = None, r_perigee: str | None = None,
+                       altitude_perigee: str | None = None) -> OS.HyperbolicTime:
+    """Tiempo de ν0 a ν en una hipérbola dada por (a, e) o por el perigeo y su velocidad."""
+    a_v, e_v = _hyperbola_a_e(mu, a, e, v_perigee,
+                              dict(body_radius=body_radius, r_perigee=r_perigee,
+                                   altitude_perigee=altitude_perigee), "tiempo hiperbólico")
+    res = OS.hyperbolic_time(a_v, e_v,
                              S.parse(true_anomaly_0, "angle", label="ν0"),
                              S.parse(true_anomaly, "angle", label="ν"),
                              S.parse_positive(mu, "mu", label="mu"))
     require_verified(res.checks, "tiempo hiperbólico")
+    return res
+
+
+def anomalia_tras_hiperbola(*, mu: str, true_anomaly_0: str, elapsed: str, a: str | None = None,
+                            e: str | None = None, v_perigee: str | None = None,
+                            body_radius: str | None = None, r_perigee: str | None = None,
+                            altitude_perigee: str | None = None) -> OS.HyperbolicPropagation:
+    """ν, r y v tras Δt en una hipérbola dada por (a, e) o por el perigeo y su velocidad."""
+    a_v, e_v = _hyperbola_a_e(mu, a, e, v_perigee,
+                              dict(body_radius=body_radius, r_perigee=r_perigee,
+                                   altitude_perigee=altitude_perigee), "anomalía en la hipérbola")
+    res = OS.propagate_hyperbolic_anomaly(a_v, e_v, S.parse(true_anomaly_0, "angle", label="ν0"),
+                                          S.parse(elapsed, "time", label="Δt"),
+                                          S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "anomalía en la hipérbola")
+    return res
+
+
+def anomalia_tras_desde_r_v(*, mu: str, r: str, speed: str, true_anomaly_0: str,
+                            elapsed: str) -> OS.UniversalAnomalyPropagation:
+    """De (r0, v0, ν0) y Δt a ν, con a, e, v_r0, χ y la anomalía inicial (F0 o E0)."""
+    res = OS.propagate_from_radius_speed_anomaly(
+        S.parse_positive(r, "length", label="r0"), S.parse_positive(speed, "speed", label="v0"),
+        S.parse(true_anomaly_0, "angle", label="ν0"), S.parse(elapsed, "time", label="Δt"),
+        S.parse_positive(mu, "mu", label="mu"))
+    require_verified(res.checks, "propagación desde (r, v, ν)")
+    return res
+
+
+def sombra_linea_apsides(*, mu: str, body_radius: str, r_perigee: str | None = None,
+                         altitude_perigee: str | None = None, r_apogee: str | None = None,
+                         altitude_apogee: str | None = None) -> OS.ApseLineShadow:
+    """Sombra cilíndrica con la línea de ápsides paralela a la línea Tierra–Sol."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    rb = S.parse_positive(body_radius, "length", label="radio del cuerpo")
+    res = OS.apse_line_shadow(_apsis_radius(mu_v, r_perigee, altitude_perigee, body_radius, "perigeo"),
+                              _apsis_radius(mu_v, r_apogee, altitude_apogee, body_radius, "apogeo"),
+                              rb, mu_v)
+    require_verified(res.checks, "sombra con la línea de ápsides al Sol")
     return res
 
 
@@ -1007,17 +1103,18 @@ def _opt_angle(text, label):
 
 def estado_desde_elementos(*, mu: str, e: str, inclination: str, raan: str | None = None,
                            arg_perigee: str | None = None, true_anomaly: str | None = None,
-                           p: str | None = None, a: str | None = None,
+                           p: str | None = None, a: str | None = None, h: str | None = None,
                            arg_latitude: str | None = None,
                            true_longitude_of_perigee: str | None = None,
                            true_longitude: str | None = None) -> SV.StateVector:
-    """(r, v) desde elementos clásicos (COE2RV); p o a, y los ángulos alternativos si e = 0 o i = 0."""
+    """(r, v) desde elementos clásicos (COE2RV); p, a o h, y los ángulos alternativos si e = 0 o i = 0."""
     res = SV.state_from_elements(
         S.parse_positive(mu, "mu", label="mu"), _number(e, "e"),
         S.parse(inclination, "angle", label="i"), _opt_angle(raan, "Ω"),
         _opt_angle(arg_perigee, "ω"), _opt_angle(true_anomaly, "ν"),
         p_m=None if p is None else S.parse_positive(p, "length", label="p"),
         a_m=None if a is None else S.parse(a, "length", label="a"),
+        h_m2_s=None if h is None else S.parse_positive(h, "specific_angular_momentum", label="h"),
         arg_latitude_rad=_opt_angle(arg_latitude, "u"),
         true_longitude_of_perigee_rad=_opt_angle(true_longitude_of_perigee, "ϖ"),
         true_longitude_rad=_opt_angle(true_longitude, "λ"))

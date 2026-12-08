@@ -40,13 +40,13 @@ from academic_core.domain.circuits.math import decimal_pi, make_context
 
 KINDS = ("length", "mu", "speed", "angle", "time", "mass", "mass_flow", "force",
          "pressure", "area", "angular_rate", "density", "temperature",
-         "gravitational_constant", "acceleration")
+         "gravitational_constant", "acceleration", "specific_angular_momentum")
 
 _FACTORS = {
     "length": {"m": Decimal(1), "km": Decimal(1000), "mm": Decimal("0.001"), "cm": Decimal("0.01")},
     "mu": {"m^3/s^2": Decimal(1), "km^3/s^2": Decimal(10) ** 9},
     "speed": {"m/s": Decimal(1), "km/s": Decimal(1000)},
-    "time": {"s": Decimal(1), "min": Decimal(60), "h": Decimal(3600),
+    "time": {"s": Decimal(1), "min": Decimal(60), "h": Decimal(3600), "hr": Decimal(3600),
              "day": Decimal(86400), "days": Decimal(86400)},
     "mass": {"kg": Decimal(1), "t": Decimal(1000)},
     "mass_flow": {"kg/s": Decimal(1)},
@@ -58,6 +58,7 @@ _FACTORS = {
     "density": {"kg/m^3": Decimal(1), "g/ml": Decimal(1000), "g/cm^3": Decimal(1000)},
     "gravitational_constant": {"m^3/kg/s^2": Decimal(1), "km^3/kg/s^2": Decimal(10) ** 9},
     "acceleration": {"m/s^2": Decimal(1), "km/s^2": Decimal(1000)},
+    "specific_angular_momentum": {"m^2/s": Decimal(1), "km^2/s": Decimal(10) ** 6},
 }
 
 _QTY = re.compile(r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(\S+)\s*$")

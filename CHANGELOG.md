@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: ejemplos resueltos de *Orbital Mechanics Notes* (A-01, undécimo corte)
+
+- Motor nuevo o ampliado:
+  - `orbit_state.propagate_hyperbolic_anomaly` (`ae-orbit-state/2`): ν, r y v tras Δt en una hipérbola (Kepler
+    hiperbólico por Newton). Segundo camino: r = a(1 − e cosh F) y el tiempo de vuelta con `hyperbolic_time`.
+  - `orbit_state.propagate_from_radius_speed_anomaly`: de (r0, v0, ν0) y Δt a ν, con a, e, v_r0, χ y F0/E0. Si
+    la cónica es ambigua (dos e válidas) da UNSUPPORTED. Segundo camino: `propagate_state` del estado plano.
+  - `orbit_state.apse_line_shadow`: entrada y salida de la sombra cilíndrica, y su duración, con la línea de
+    ápsides al Sol. Segundo camino: bisección y arco directo.
+  - `lambert.OrbitalElements` (`ae-lambert/2`): v_r, v_⊥, r_p y vistas en km de h, N y e, con sus comprobaciones.
+  - `state_vector` (`ae-state-vector/2`): `state_from_elements(h_m2_s=)`, componentes perifocales; en
+    `PropagatedState`: χ en √km, α en 1/km, r0, v_r0 y r_p.
+  - `problems.py`:
+    - `tiempo_entre_anomalias` y `anomalia_tras` aceptan perigeo y apogeo;
+    - `tiempo_hiperbolico` y la nueva `anomalia_tras_hiperbola` aceptan el perigeo y su velocidad;
+    - `hiperbola_desde_estado` acepta altitud;
+    - nuevas `anomalia_tras_desde_r_v` y `sombra_linea_apsides`;
+    - `estado_desde_elementos(h=)`.
+  - `statement`: magnitud `specific_angular_momentum` y la unidad `hr`.
+- Validación (`tests/test_aero_validacion_publicada_orbital_mechanics_space.py`, fuente publicada y no oficial): 58 cifras
+  coinciden. Discrepan 8 (`xfail` estricto): 7 de la vuelta elementos → (r, v), porque la página usa elementos sin
+  redondear; 1 de α, por la 16.ª cifra del float64. Hay 0 no soportadas y 1 excluida.
+- Tests de dominio `tests/test_aero_kepler_hiperbola_sombra_universal.py`: scipy, cuadratura, muestreo, fracción de
+  eclipse circular, propagación universal, dominio y fallo cerrado. Mutaciones 16/17.
+
 ## 2026-12-08 - AerospaceLab: exámenes AE2104 de noviembre 2011, febrero 2012 y enero 2013 (A-01)
 
 - Motor nuevo:

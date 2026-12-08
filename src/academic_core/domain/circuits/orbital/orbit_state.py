@@ -24,7 +24,7 @@ from academic_core.domain.circuits.math import (
     decimal_sqrt,
     make_context,
 )
-from academic_core.domain.circuits.math.trig import decimal_acosh, decimal_asin, decimal_sinh
+from academic_core.domain.circuits.math.trig import decimal_acosh, decimal_asin, decimal_cosh, decimal_sinh
 from academic_core.domain.circuits.orbital.kepler import (
     eccentric_from_mean_rad,
     eccentric_from_true_rad,
@@ -33,7 +33,7 @@ from academic_core.domain.circuits.orbital.kepler import (
 )
 from academic_core.domain.circuits.orbital.transfers import acos, compare, compare_abs
 
-ORBIT_STATE_VERSION = "ae-orbit-state/1"
+ORBIT_STATE_VERSION = "ae-orbit-state/2"
 
 _ANG_TOL = Decimal("1E-24")
 
@@ -95,6 +95,16 @@ class Ellipse:
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
+
+    @property
+    def a_km(self) -> Decimal:
+        return _km(self.a_m)
+
+    @property
+    def period_h(self) -> Decimal:
+        if self.period_s is None:
+            raise ControlError(ControlStatus.INVALID, "periodo: falta mu")
+        return make_context().divide(self.period_s, Decimal(3600))
 
     @property
     def rp_km(self) -> Decimal:
@@ -422,6 +432,15 @@ class KeplerTime:
         return _deg(self.true_rad)
 
     @property
+    def dt_h(self) -> Decimal:
+        return make_context().divide(self.dt_s, Decimal(3600))
+
+    @property
+    def period_h(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(ctx.divide(_two_pi(), self.mean_motion_rad_s), Decimal(3600))
+
+    @property
     def true_series_rad(self) -> Decimal:
         """ν por la serie de baja precisión desde la M final (comparación didáctica)."""
         return true_anomaly_series(self.mean_rad, self.e)
@@ -711,6 +730,343 @@ def hyperbolic_time(a_m: Decimal, e: Decimal, nu0_rad: Decimal, nu_rad: Decimal,
     checks = (compare_abs("F0 por tanh(F/2)", f0, f_alt(nus[0]), Decimal("1E-24")),
               compare_abs("F por tanh(F/2)", f1, f_alt(nus[1]), Decimal("1E-24")))
     return HyperbolicTime(a, ecc, f0, f1, dt, checks)
+
+
+# -- propagación de la anomalía en una hipérbola --------------------------------------------
+
+@dataclass(frozen=True)
+class HyperbolicPropagation:
+    mu_m3_s2: Decimal
+    a_m: Decimal
+    e: Decimal
+    true_0_rad: Decimal
+    f0: Decimal
+    f1: Decimal
+    true_rad: Decimal
+    dt_s: Decimal
+    r_m: Decimal
+    v_m_s: Decimal
+    iterations: int
+    checks: tuple
+    hypotheses: tuple = ("dos cuerpos", "trayectoria hiperbólica (a < 0, e > 1)",
+                         "Newton en F: |ΔF| <= 1E-40·max(1, |F|), como mucho 200 iteraciones")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def true_deg(self) -> Decimal:
+        return _deg(self.true_rad)
+
+    @property
+    def r_km(self) -> Decimal:
+        return _km(self.r_m)
+
+    @property
+    def v_km_s(self) -> Decimal:
+        return make_context().divide(self.v_m_s, Decimal(1000))
+
+    @property
+    def dt_h(self) -> Decimal:
+        return make_context().divide(self.dt_s, Decimal(3600))
+
+
+def _solve_hyperbolic_kepler(mh: Decimal, ecc: Decimal, max_iter: int = 200) -> tuple:
+    """e sinh F − F = Mh por Newton (arranque F = asinh(Mh/e))."""
+    ctx = make_context()
+    x = ctx.divide(mh, ecc)
+    f = ctx.ln(ctx.add(x, decimal_sqrt(ctx.add(ctx.multiply(x, x), Decimal(1)))))
+    for it in range(1, max_iter + 1):
+        g = ctx.subtract(ctx.subtract(ctx.multiply(ecc, decimal_sinh(f)), f), mh)
+        dg = ctx.subtract(ctx.multiply(ecc, decimal_cosh(f)), Decimal(1))
+        step = ctx.divide(g, dg)
+        f = ctx.subtract(f, step)
+        if step.copy_abs() <= Decimal("1E-40") * max(Decimal(1), f.copy_abs()):
+            return f, it
+    raise ControlError(ControlStatus.INCONSISTENT, "Kepler hiperbólico: Newton no converge")
+
+
+def _true_from_hyperbolic(f: Decimal, ecc: Decimal) -> Decimal:
+    ctx = make_context()
+    k = decimal_sqrt(ctx.divide(ctx.add(ecc, Decimal(1)), ctx.subtract(ecc, Decimal(1))))
+    half = ctx.divide(f, Decimal(2))
+    th = ctx.divide(decimal_sinh(half), decimal_cosh(half))
+    return ctx.multiply(Decimal(2), decimal_atan2(ctx.multiply(k, th), Decimal(1)))
+
+
+def propagate_hyperbolic_anomaly(a_m: Decimal, e: Decimal, nu0_rad: Decimal, dt_s: Decimal,
+                                 mu_m3_s2: Decimal) -> HyperbolicPropagation:
+    """Anomalía verdadera tras Δt en una hipérbola (Kepler hiperbólico por Newton), y r, v allí."""
+    a = _dec(a_m, "a")
+    ecc = _dec(e, "e")
+    mu = _pos(mu_m3_s2, "mu")
+    dt = _dec(dt_s, "Δt")
+    if a >= 0 or ecc <= 1:
+        raise ControlError(ControlStatus.INVALID, "hipérbola: a < 0 y e > 1")
+    ctx = make_context()
+    lim = acos(ctx.divide(Decimal(-1), ecc))
+    nu0 = _dec(nu0_rad, "ν0")
+    if ctx.abs(nu0) >= lim:
+        raise ControlError(ControlStatus.INVALID, "ν0 fuera de las asíntotas")
+    f0 = _hyperbolic_anomaly(nu0, ecc)
+    n = decimal_sqrt(ctx.divide(mu, ctx.power(ctx.minus(a), 3)))
+    mh = ctx.add(ctx.subtract(ctx.multiply(ecc, decimal_sinh(f0)), f0), ctx.multiply(n, dt))
+    f1, it = _solve_hyperbolic_kepler(mh, ecc)
+    nu = _true_from_hyperbolic(f1, ecc)
+    p = ctx.multiply(a, ctx.subtract(Decimal(1), ctx.multiply(ecc, ecc)))
+    r = ctx.divide(p, ctx.add(Decimal(1), ctx.multiply(ecc, decimal_cos(nu))))
+    v = decimal_sqrt(ctx.multiply(mu, ctx.subtract(ctx.divide(Decimal(2), r), ctx.divide(Decimal(1), a))))
+    # Segundos caminos: r = a(1 − e cosh F) y el tiempo de vuelo de vuelta por hyperbolic_time.
+    back = hyperbolic_time(a, ecc, nu0, nu, mu)
+    checks = (
+        compare_abs("Kepler hiperbólico: e sinh F − F = Mh",
+                    ctx.subtract(ctx.multiply(ecc, decimal_sinh(f1)), f1), mh, Decimal("1E-35")),
+        compare("r = a(1 − e cosh F)", r, ctx.multiply(a, ctx.subtract(Decimal(1),
+                                                                        ctx.multiply(ecc, decimal_cosh(f1))))),
+        compare_abs("Δt de vuelta (tiempo hiperbólico entre ν0 y ν)", back.dt_s, dt,
+                    Decimal("1E-20") * max(Decimal(1), dt.copy_abs())),
+    )
+    return HyperbolicPropagation(mu, a, ecc, nu0, f0, f1, nu, dt, r, v, it, checks)
+
+
+# -- cónica desde (r, v, ν) y propagación con la anomalía universal ---------------------------
+
+@dataclass(frozen=True)
+class UniversalAnomalyPropagation:
+    mu_m3_s2: Decimal
+    r0_m: Decimal
+    v0_m_s: Decimal
+    true_0_rad: Decimal
+    a_m: Decimal
+    e: Decimal
+    p_m: Decimal
+    radial_velocity_0_m_s: Decimal
+    dt_s: Decimal
+    chi: Decimal
+    anomaly_0: Decimal
+    anomaly: Decimal
+    true_rad: Decimal
+    checks: tuple
+    hypotheses: tuple = ("dos cuerpos", "movimiento directo: v_r = (mu/h)·e·sin ν",
+                         "e es la única raíz de a·e² + r·cos ν·e + (r − a) = 0 compatible con la cónica",
+                         "anomaly_0/anomaly: F (hipérbola) o E (elipse)")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def a_km(self) -> Decimal:
+        return _km(self.a_m)
+
+    @property
+    def radial_velocity_0_km_s(self) -> Decimal:
+        return make_context().divide(self.radial_velocity_0_m_s, Decimal(1000))
+
+    @property
+    def chi_sqrt_km(self) -> Decimal:
+        """χ en √km (el motor trabaja en √m)."""
+        return make_context().divide(self.chi, decimal_sqrt(Decimal(1000)))
+
+    @property
+    def true_deg(self) -> Decimal:
+        return _deg(self.true_rad)
+
+
+def propagate_from_radius_speed_anomaly(r_m: Decimal, v_m_s: Decimal, nu0_rad: Decimal,
+                                        dt_s: Decimal, mu_m3_s2: Decimal) -> UniversalAnomalyPropagation:
+    """De (r0, v0, ν0) y Δt a ν: a por la energía, e por la ecuación de la órbita, χ y ν.
+
+    χ = √(−a)·(F − F0) en la hipérbola y √a·(E − E0) en la elipse (Curtis §3.7). El segundo
+    camino propaga el vector de estado plano (r0, 0, 0), (v_r, h/r0, 0) con
+    :func:`state_vector.propagate_state` y compara χ y el ángulo barrido.
+    """
+    from academic_core.domain.circuits.orbital.state_vector import propagate_state
+
+    r0 = _pos(r_m, "r0")
+    v0 = _pos(v_m_s, "v0")
+    nu0 = _dec(nu0_rad, "ν0")
+    dt = _dec(dt_s, "Δt")
+    mu = _pos(mu_m3_s2, "mu")
+    ctx = make_context()
+    inv_a = ctx.subtract(ctx.divide(Decimal(2), r0), ctx.divide(ctx.multiply(v0, v0), mu))
+    if inv_a == 0:
+        raise ControlError(ControlStatus.UNSUPPORTED, "órbita parabólica")
+    a = ctx.divide(Decimal(1), inv_a)
+    c = decimal_cos(nu0)
+    disc = ctx.subtract(ctx.multiply(ctx.multiply(r0, r0), ctx.multiply(c, c)),
+                        ctx.multiply(ctx.multiply(Decimal(4), a), ctx.subtract(r0, a)))
+    if disc < 0:
+        raise ControlError(ControlStatus.INVALID, "no hay cónica con esos r, v y ν")
+    sq = decimal_sqrt(disc)
+    roots = [ctx.divide(ctx.add(ctx.minus(ctx.multiply(r0, c)), sgn * sq), ctx.multiply(Decimal(2), a))
+             for sgn in (1, -1)]
+    valid = sorted({x for x in roots
+                    if x >= 0 and x != 1 and (x < 1) == (a > 0)
+                    and ctx.add(Decimal(1), ctx.multiply(x, c)) > 0})
+    if not valid:
+        raise ControlError(ControlStatus.INVALID, "no hay cónica con esos r, v y ν")
+    if len(valid) > 1:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "dos excentricidades posibles: el enunciado no fija la cónica")
+    ecc = valid[0]
+    if ecc < Decimal("1E-30"):
+        raise ControlError(ControlStatus.UNSUPPORTED, "órbita circular: ν no definida")
+    p = ctx.multiply(a, ctx.subtract(Decimal(1), ctx.multiply(ecc, ecc)))
+    h = decimal_sqrt(ctx.multiply(mu, p))
+    vr = ctx.multiply(ctx.divide(mu, h), ctx.multiply(ecc, decimal_sin(nu0)))
+    vt = ctx.divide(h, r0)
+    if ecc > 1:
+        prop = propagate_hyperbolic_anomaly(a, ecc, nu0, dt, mu)
+        an0, an1, nu = prop.f0, prop.f1, prop.true_rad
+        chi = ctx.multiply(decimal_sqrt(ctx.minus(a)), ctx.subtract(an1, an0))
+    else:
+        prop = propagate_true_anomaly(a, ecc, nu0, dt, mu)
+        an0, nu = prop.eccentric_0_rad, prop.true_rad
+        # ΔE sin reducir: ΔE − e(sin E − sin E0) = n·Δt.
+        d_e = ctx.add(ctx.multiply(prop.mean_motion_rad_s, dt),
+                      ctx.multiply(ecc, ctx.subtract(decimal_sin(prop.eccentric_rad),
+                                                     decimal_sin(an0))))
+        an1 = ctx.add(an0, d_e)
+        chi = ctx.multiply(decimal_sqrt(a), d_e)
+    two_pi = _two_pi()
+    universal = propagate_state((r0, Decimal(0), Decimal(0)), (vr, vt, Decimal(0)), dt, mu)
+    swept = decimal_atan2(universal.r_vec[1], universal.r_vec[0])
+    d_nu = ctx.remainder(ctx.subtract(ctx.subtract(nu, nu0), swept), two_pi)
+    checks = (
+        compare("v0² = v_r² + (h/r0)²", ctx.multiply(v0, v0),
+                ctx.add(ctx.multiply(vr, vr), ctx.multiply(vt, vt))),
+        compare("r0 = p/(1 + e cos ν0)", r0, ctx.divide(p, ctx.add(Decimal(1), ctx.multiply(ecc, c)))),
+        compare_abs("χ por variables universales (vector de estado plano)", chi, universal.chi,
+                    Decimal("1E-20") * max(Decimal(1), chi.copy_abs())),
+        compare_abs("ángulo barrido = ν − ν0 (mód. 2π)", decimal_cos(d_nu), Decimal(1), Decimal("1E-28")),
+    )
+    return UniversalAnomalyPropagation(mu, r0, v0, nu0, a, ecc, p, vr, dt, chi, an0, an1, nu, checks)
+
+
+# -- sombra con la línea de ápsides paralela a la línea Tierra–Sol ---------------------------
+
+@dataclass(frozen=True)
+class ApseLineShadow:
+    rp_m: Decimal
+    ra_m: Decimal
+    body_radius_m: Decimal
+    mu_m3_s2: Decimal
+    a_m: Decimal
+    e: Decimal
+    period_s: Decimal
+    nu_b_rad: Decimal
+    nu_c_rad: Decimal
+    t_b_s: Decimal
+    t_c_s: Decimal
+    shadow_sun_at_apogee_s: Decimal
+    shadow_sun_at_perigee_s: Decimal
+    checks: tuple
+    hypotheses: tuple = ("dos cuerpos", "sombra cilíndrica (Sol en el infinito, sin penumbra)",
+                         "Sol en el plano de la órbita, en la dirección de la línea de ápsides",
+                         "ν_b (lado del perigeo) y ν_c (lado del apogeo): |r sin ν| = R")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def a_km(self) -> Decimal:
+        return _km(self.a_m)
+
+    @property
+    def period_h(self) -> Decimal:
+        return make_context().divide(self.period_s, Decimal(3600))
+
+    @property
+    def nu_b_deg(self) -> Decimal:
+        return _deg(self.nu_b_rad)
+
+    @property
+    def nu_c_deg(self) -> Decimal:
+        return _deg(self.nu_c_rad)
+
+    @property
+    def t_b_min(self) -> Decimal:
+        return make_context().divide(self.t_b_s, Decimal(60))
+
+    @property
+    def shadow_sun_at_apogee_min(self) -> Decimal:
+        """Sol hacia el apogeo: sombra en torno al perigeo, de −ν_b a ν_b."""
+        return make_context().divide(self.shadow_sun_at_apogee_s, Decimal(60))
+
+    @property
+    def shadow_sun_at_perigee_min(self) -> Decimal:
+        """Sol hacia el perigeo: sombra en torno al apogeo, de ν_c a 2π − ν_c."""
+        return make_context().divide(self.shadow_sun_at_perigee_s, Decimal(60))
+
+
+def apse_line_shadow(rp_m: Decimal, ra_m: Decimal, body_radius_m: Decimal,
+                     mu_m3_s2: Decimal) -> ApseLineShadow:
+    """Entrada/salida de la sombra cilíndrica y su duración (Curtis, ej. 3.2).
+
+    Con la línea de ápsides paralela a la línea Tierra–Sol, el borde de la sombra cumple
+    r·sin ν = R, es decir p·sin ν − R·e·cos ν = R: ν = φ + asin(R/ρ) y ν = φ + π − asin(R/ρ),
+    con ρ = √(p² + R²e²) y φ = atan2(R·e, p).
+    """
+    rp = _pos(rp_m, "radio del perigeo")
+    ra = _pos(ra_m, "radio del apogeo")
+    rb = _pos(body_radius_m, "radio del cuerpo")
+    mu = _pos(mu_m3_s2, "mu")
+    if ra < rp:
+        raise ControlError(ControlStatus.INVALID, "el apogeo debe ser >= perigeo")
+    if rp <= rb:
+        raise ControlError(ControlStatus.INVALID, "el perigeo debe estar fuera del cuerpo")
+    ctx = make_context()
+    a = ctx.divide(ctx.add(rp, ra), Decimal(2))
+    ecc = ctx.divide(ctx.subtract(ra, rp), ctx.add(ra, rp))
+    p = ctx.multiply(a, ctx.subtract(Decimal(1), ctx.multiply(ecc, ecc)))
+    re = ctx.multiply(rb, ecc)
+    rho = decimal_sqrt(ctx.add(ctx.multiply(p, p), ctx.multiply(re, re)))
+    phi = decimal_atan2(re, p)
+    s = decimal_asin(ctx.divide(rb, rho))
+    nu_b = ctx.add(phi, s)
+    nu_c = ctx.subtract(ctx.add(phi, decimal_pi()), s)
+    n = decimal_sqrt(ctx.divide(mu, ctx.power(a, 3)))
+    period = ctx.divide(_two_pi(), n)
+    t_b = time_between_true_anomalies(a, ecc, Decimal(0), nu_b, mu).dt_s
+    t_c = time_between_true_anomalies(a, ecc, Decimal(0), nu_c, mu).dt_s
+    sh_apo = ctx.multiply(Decimal(2), t_b)
+    sh_peri = ctx.subtract(period, ctx.multiply(Decimal(2), t_c))
+    # Segundos caminos: r·sin ν = R en cada borde (ecuación de la órbita), raíces por bisección
+    # de f(ν) = p sin ν − R e cos ν − R y el arco de apogeo directamente de ν_c a 2π − ν_c.
+
+    def f(v: Decimal) -> Decimal:
+        return ctx.subtract(ctx.subtract(ctx.multiply(p, decimal_sin(v)),
+                                         ctx.multiply(re, decimal_cos(v))), rb)
+
+    def bisect(lo: Decimal, hi: Decimal) -> Decimal:
+        flo = f(lo)
+        for _ in range(200):
+            mid = ctx.divide(ctx.add(lo, hi), Decimal(2))
+            fm = f(mid)
+            if (fm > 0) == (flo > 0):
+                lo, flo = mid, fm
+            else:
+                hi = mid
+        return ctx.divide(ctx.add(lo, hi), Decimal(2))
+
+    top = ctx.add(phi, ctx.divide(decimal_pi(), Decimal(2)))  # máximo de f
+
+    def r_of(v: Decimal) -> Decimal:
+        return ctx.divide(p, ctx.add(Decimal(1), ctx.multiply(ecc, decimal_cos(v))))
+
+    arc_peri = time_between_true_anomalies(a, ecc, nu_c, ctx.subtract(_two_pi(), nu_c), mu).dt_s
+    checks = (
+        compare("r(ν_b)·sin ν_b = R", ctx.multiply(r_of(nu_b), decimal_sin(nu_b)), rb),
+        compare("r(ν_c)·sin ν_c = R", ctx.multiply(r_of(nu_c), decimal_sin(nu_c)), rb),
+        compare_abs("ν_b por bisección", bisect(Decimal(0), top), nu_b, Decimal("1E-30")),
+        compare_abs("ν_c por bisección", bisect(decimal_pi(), top), nu_c, Decimal("1E-30")),
+        compare("sombra en el apogeo: de ν_c a 2π − ν_c", arc_peri, sh_peri),
+    )
+    return ApseLineShadow(rp, ra, rb, mu, a, ecc, period, nu_b, nu_c, t_b, t_c, sh_apo, sh_peri,
+                          checks)
 
 
 # -- nodos de intersección entre dos planos -----------------------------------------------

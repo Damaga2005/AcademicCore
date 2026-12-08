@@ -30,7 +30,7 @@ from academic_core.domain.circuits.math.trig import decimal_cosh, decimal_pi, de
 from academic_core.domain.circuits.orbital.lambert import add, cross, dot, norm, scale, sub
 from academic_core.domain.circuits.orbital.transfers import compare, compare_abs
 
-STATE_VECTOR_VERSION = "ae-state-vector/1"
+STATE_VECTOR_VERSION = "ae-state-vector/2"
 _TINY = Decimal("1E-30")
 
 
@@ -69,10 +69,24 @@ class StateVector:
     checks: tuple
     hypotheses: tuple = ("dos cuerpos", "marco inercial del enunciado (X hacia el punto de referencia)",
                          "rotación 3-1-3: Ω, i, ω (o los ángulos alternativos si e = 0 o i = 0)")
+    r_perifocal: tuple | None = None
+    v_perifocal: tuple | None = None
 
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
+
+    def r_perifocal_km(self, k: int) -> Decimal:
+        """Componente k (0 = p̂, 1 = q̂) de r en el marco perifocal."""
+        return make_context().divide(self.r_perifocal[k], Decimal(1000))
+
+    def v_perifocal_km_s(self, k: int) -> Decimal:
+        return make_context().divide(self.v_perifocal[k], Decimal(1000))
+
+    @property
+    def h_km2_s(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(decimal_sqrt(ctx.multiply(self.mu_m3_s2, self.p_m)), Decimal(1000000))
 
     @property
     def r_m(self) -> Decimal:
@@ -92,10 +106,11 @@ class StateVector:
 def state_from_elements(mu_m3_s2: Decimal, e: Decimal, inclination_rad: Decimal,
                         raan_rad: Decimal | None, arg_perigee_rad: Decimal | None,
                         true_anomaly_rad: Decimal | None, *, p_m: Decimal | None = None,
-                        a_m: Decimal | None = None, arg_latitude_rad: Decimal | None = None,
+                        a_m: Decimal | None = None, h_m2_s: Decimal | None = None,
+                        arg_latitude_rad: Decimal | None = None,
                         true_longitude_of_perigee_rad: Decimal | None = None,
                         true_longitude_rad: Decimal | None = None) -> StateVector:
-    """(r, v) desde elementos clásicos. Da p o a (uno de los dos).
+    """(r, v) desde elementos clásicos. Da p, a o h (uno de los tres; p = h²/mu).
 
     Casos especiales (como COE2RV): circular inclinada → ``arg_latitude_rad`` en lugar de ω y ν
     (ω = 0, ν = u); elíptica ecuatorial → ``true_longitude_of_perigee_rad`` (Ω = 0, ω = ϖ);
@@ -107,10 +122,13 @@ def state_from_elements(mu_m3_s2: Decimal, e: Decimal, inclination_rad: Decimal,
     ctx = make_context()
     if ecc < 0:
         raise ControlError(ControlStatus.INVALID, "e debe ser >= 0")
-    if (p_m is None) == (a_m is None):
-        raise ControlError(ControlStatus.INVALID, "da p o a (uno de los dos)")
+    if sum(x is not None for x in (p_m, a_m, h_m2_s)) != 1:
+        raise ControlError(ControlStatus.INVALID, "da p, a o h (uno de los tres)")
     if p_m is not None:
         p = _pos(p_m, "p")
+    elif h_m2_s is not None:
+        hh = _pos(h_m2_s, "h")
+        p = ctx.divide(ctx.multiply(hh, hh), mu)
     else:
         a = _dec(a_m, "a")
         if ecc == 1:
@@ -169,7 +187,7 @@ def state_from_elements(mu_m3_s2: Decimal, e: Decimal, inclination_rad: Decimal,
         energy = ctx.subtract(ctx.divide(dot(v_vec, v_vec), Decimal(2)), ctx.divide(mu, norm(r_vec)))
         checks.append(compare("energía = −mu/(2a)", energy,
                               ctx.minus(ctx.divide(mu, ctx.multiply(Decimal(2), a_val)))))
-    return StateVector(mu, r_vec, v_vec, p, ecc, tuple(checks))
+    return StateVector(mu, r_vec, v_vec, p, ecc, tuple(checks), r_perifocal=rp, v_perifocal=vp)
 
 
 # -- propagación con variables universales ------------------------------------------------
@@ -234,6 +252,45 @@ class PropagatedState:
 
     def v_km_s(self, k: int) -> Decimal:
         return make_context().divide(self.v_vec[k], Decimal(1000))
+
+    @property
+    def r_magnitude_km(self) -> Decimal:
+        return make_context().divide(self.r_m, Decimal(1000))
+
+    @property
+    def v_magnitude_km_s(self) -> Decimal:
+        return make_context().divide(self.v_m_s, Decimal(1000))
+
+    @property
+    def r0_km(self) -> Decimal:
+        return make_context().divide(norm(self.r0_vec), Decimal(1000))
+
+    @property
+    def radial_velocity_0_km_s(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(ctx.divide(dot(self.r0_vec, self.v0_vec), norm(self.r0_vec)), Decimal(1000))
+
+    @property
+    def periapsis_km(self) -> Decimal:
+        """r_p = h²/(mu(1 + e)) de la cónica de (r0, v0) (e por el vector excentricidad)."""
+        ctx = make_context()
+        h = cross(self.r0_vec, self.v0_vec)
+        r0 = norm(self.r0_vec)
+        k = ctx.subtract(dot(self.v0_vec, self.v0_vec), ctx.divide(self.mu_m3_s2, r0))
+        e = norm(scale(ctx.divide(Decimal(1), self.mu_m3_s2),
+                       sub(scale(k, self.r0_vec), scale(dot(self.r0_vec, self.v0_vec), self.v0_vec))))
+        return ctx.divide(ctx.divide(dot(h, h), ctx.multiply(self.mu_m3_s2, ctx.add(Decimal(1), e))),
+                          Decimal(1000))
+
+    @property
+    def chi_sqrt_km(self) -> Decimal:
+        """χ en √km (el motor trabaja en √m: χ_km = χ_m/√1000)."""
+        return make_context().divide(self.chi, decimal_sqrt(Decimal(1000)))
+
+    @property
+    def alpha_1_km(self) -> Decimal:
+        """α = 1/a en 1/km."""
+        return make_context().multiply(self.alpha, Decimal(1000))
 
 
 def propagate_state(r0_vec: tuple, v0_vec: tuple, dt_s: Decimal, mu_m3_s2: Decimal,
