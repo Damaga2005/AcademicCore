@@ -17,7 +17,7 @@ y sellado del OP con potencia nula). Los casos de esta pasada que dependen de es
 siguen bloqueados por otros motivos (se indica en cada uno).
 
 Convenio de signos: en SPICE el `M` del PMOS lleva `VTO` negativo (p. ej. `-1.5`) y el motor
-trabaja con la magnitud; el enunciado da `VTP` positivo. Los diodos con modelo tensión umbral
+trabaja con la magnitud (desde el 2026-12-08, con el umbral normalizado a la polaridad: `−VTO`, que es la magnitud en los de acumulación y ≤ 0 en los de vaciamiento); el enunciado da `VTP` positivo. Los diodos con modelo tensión umbral
 (`Vγ`) **no** se escriben como `.model` SPICE: no hay `Is`/`n` en el enunciado y no se
 inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 `parse_spice(open("redes/<id>.net").read())` salvo donde el fragmento incluya esa línea.
@@ -115,23 +115,21 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
   `D2` en corte; `Vo = 1.6 V`; `P(D1) = 0.12 mW`, `P(D2) = 0`, `P(R) = 0.04 mW`,
   `P(M1) = 0`, `P(M2) = 0.34 mW`; total `0.5 mW`; `P(VDD) = -0.5 mW`.
 - **Netlist (transcrito):** `redes/UMA-DE3-04.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-DE3-04.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction("1.2")),
+                              "D2": ModeloDiodo("D2", kind="VGAMMA", vgamma=Fraction("2.25"))})
   ```
-- **Respuesta del motor:** `parse_spice` avisa: «M2: VTO = -1 es de un MOS de vaciamiento
-  (o nulo): el motor exige umbral de acumulación > 0: el elemento entra sin parámetros del
-  motor» y «D1/D2: modelo DMOD1/DMOD2 no declarado: sin parámetros del motor, no se podrá
-  resolver». `corre` lanza
-  `InvalidCircuitError: M2: MOSFET needs exactly parameters ['Gamma','Kp','Lambda','Phi','Vto','polarity'], got []`.
-- **Tolerancia:** no aplica (no hay valores del motor).
-- **Estado:** **no soportado**
-- **Motivo/nota:** la carga es un MOS de vaciamiento (`Vto < 0`) y los LED usan el modelo
-  tensión umbral (sin `Is`/`n`): no se pueden modelar con el Motor nivel 1 ni con el diodo
-  Shockley, y menos mezclados en el mismo análisis.
+- **Respuesta del motor:** `D1 ON`, `D2 OFF`, `M1` en corte, `M2` en saturación;
+  `ID1 = 100 µA`; `Vo = 1.6 V`; `P(D1) = 0.12 mW`, `P(D2) = 0`, `P(R) = 0.04 mW`, `P(M1) = 0`,
+  `P(M2) = 0.34 mW`; `P(VDD)` absorbida `= −0.5 mW`. El estado `D1 ON, D2 ON` se refuta por
+  lazo de fuentes (Vγ distintos en paralelo).
+- **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
+- **Estado:** **coincide** (9 magnitudes y los estados; prueba: `tests/test_circuits_mos_tramos_oficial.py`)
+- **Motivo/nota:** el «total 0.5 mW» se excluye como suma de consumos: su igual por balance,
+  `P(VDD)`, sí se contrasta.
 
 ---
 
@@ -191,20 +189,20 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
   `Vi = 0 V`: `VA = 3.8 V`, `VO = 0 V`, `P = 1 mW`; (b) LED iluminado para
   `Vi < 0.8 V`.
 - **Netlist (transcrito):** `redes/UMA-DE3-06.net` (caso `Vi = 5 V`).
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-DE3-06.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction("1.4")),
+                              "Q1": ModeloBJTTramos("Q1", beta=60)})   # Vi = 5 V y Vi = 0 V
   ```
-- **Respuesta del motor:** `parse_spice` avisa: «Q1: modelo QMOD no declarado» y
-  «D1: modelo DMOD no declarado». `corre` lanza
-  `InvalidCircuitError: Q1: BJT needs exactly parameters ['Bf','Br','Is','Nf','Nr','Vt','polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** BJT con modelo a tramos (sin `Is`), diodo tensión umbral y mezcla de BJT,
-  MOS y diodo en el mismo circuito.
+- **Respuesta del motor:** `Vi = VDD`: `Q1` en saturación, `VA = V(c) = 0.2 V`, `VO = 5 V`,
+  `P = 4 mW`; `Vi = 0`: `Q1` en corte, LED ON, `VA = 3.8 V`, `VO = 0 V`, `P = 1 mW`. (b) no:
+  con MOS `caracteristica_bjt` se rehúsa.
+- **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
+- **Estado:** **parcial** (apartado (a) coincide; (b) no soportado)
+- **Motivo/nota:** BJT a tramos, LED y MOS en el mismo circuito. Para el BJT en activa con MOS,
+  el verificador del OP de CI-6 admite desde el 2026-12-08 la fuente controlada F. Prueba: `tests/test_circuits_mos_tramos_oficial.py`.
 
 ---
 
@@ -303,21 +301,22 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** (a) `vo = 0.88 V`; `IDD = -0.491 mA`; `P(MN) = 3.44 mW`.
   (b) `vo = 5.8 V`; `IDD = 0`; `P(RD) = 0`.
 - **Netlist (transcrito):** `redes/UMA-DE3-10.net` (caso `Vi = 7 V`).
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-DE3-10.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction("1.2"))})   # Vi = 7 V y Vi = 0 V
   ```
-- **Respuesta del motor:** `corre` lanza
-  `InvalidCircuitError: D1: diode needs exactly parameters ['Is', 'Vt', 'n'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el LED del enunciado es de tensión umbral (sin `Is`/`n`) y hace falta
-  combinarlo con el MOS en el mismo análisis. El caso `Vi = 0` (potencia nula, LED con
-  corriente cero) sigue bloqueado por el mismo motivo aunque el sellado del OP con potencia
-  nula esté corregido.
+- **Respuesta del motor:** (a) LED ON, `MN` en triodo, `vo = 0.88445 V`,
+  `IDD = corriente("V1") = −0.49156 mA`, `P(MN) = 0.4348 mW` (`I_D·V_DS`);
+  `potencia_entregada("V1") = 3.4409 mW`. (b) `vo = 5.8 V`, `IDD = 0`, `P(RD) = 0`; el estado
+  LED OFF queda sin resolver (nodo flotante: `MN` en corte y LED abierto) y se avisa.
+- **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
+- **Estado:** **discrepa** (4 magnitudes coinciden; `IDD (a)` y `P(MN) (a)` no)
+- **Motivo/nota:** `IDD = −0.491 mA` impreso frente a −0.49156 mA: la solución parece truncar
+  (redondeado, −0.492). `P(MN) = 3.44 mW` impreso es la potencia que entrega `VDD`
+  (7 V × 0.4916 mA), no la que disipa `MN`. El PDF no está en el repositorio y no se ha podido
+  volver a mirar: queda como discrepancia (`xfail` estricto en `tests/test_circuits_mos_tramos_oficial.py`), no se ajusta.
 
 ---
 
@@ -358,17 +357,15 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** `Vi = 0 V`: `Vo = 4.5 V`, `P = 162.5 µW`; `Vi = 5 V`:
   `Vo = 0 V`, `P = 0`.
 - **Netlist (transcrito):** `redes/UMA-DE3-12.net` (caso `Vi = 0 V`).
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-DE3-12.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction("1.25"))})
+  # Vi = 0 V y Vi = 5 V
   ```
-- **Respuesta del motor:** `corre` lanza
-  `InvalidCircuitError: D1: diode needs exactly parameters ['Is', 'Vt', 'n'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el LED usa el modelo tensión umbral (sin `Is`/`n`) y hay que resolverlo
-  junto con los MOS. El caso `Vi = 5 V` (OP con corriente y potencia nulas) sigue bloqueado
-  por el mismo motivo.
+- **Respuesta del motor:** `Vi = 0 V`: LED ON, `Vo = 4.5 V`, `P = 162.5 µW`; `Vi = 5 V`: LED OFF,
+  `Vo = 0 V`, `P = 0`.
+- **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_mos_tramos_oficial.py`)
+- **Motivo/nota:** el caso `Vi = 5 V` (corriente y potencia nulas) también sale.

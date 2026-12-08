@@ -11,16 +11,23 @@ Fecha: 2026-12-07.
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **12** |
 | En alcance (enunciado, datos y respuesta oficial transcritos) | 11 |
-| **coincide** | **0** |
-| **discrepa** | **0** |
-| **parcial** | **2** (UMA-DE3-05, UMA-DE3-07) |
-| **no soportado** | **9** (UMA-DE3-01, 02, 04, 06, 08, 09, 10, 11, 12) |
+| **coincide** | **2** (UMA-DE3-04, 12; desde el 2026-12-08) |
+| **discrepa** | **1** (UMA-DE3-10: 4 magnitudes coinciden, 2 no; desde el 2026-12-08) |
+| **parcial** | **3** (UMA-DE3-05, UMA-DE3-07; UMA-DE3-06 desde el 2026-12-08) |
+| **no soportado** | **5** (UMA-DE3-01, 02, 08, 09, 11) |
 | **excluido** | **1** (UMA-DE3-03: sin solución oficial en el examen y duplicado de UMA-03) |
 
 Los problemas de teoría (tipos de diodos, corriente en semiconductores, inversor CMOS
 explicado, memorias RAM/ROM, estructura del BJT/MOS, unión PN, movilidad, Schottky, PMOS...) no
 son magnitudes calculables y no se cuentan como casos. Un conjunto que coincide valida solo
 esos ejercicios, no el motor en general: aquí ni siquiera hay uno que coincida del todo.
+
+**Revisión 2026-12-08:** con el MOS de vaciamiento admitido y los MOS de nivel 1 resueltos junto
+a diodos y BJT a tramos (`tramos_bjt`), UMA-DE3-04 y 12 pasan a **coincide**, UMA-DE3-06 a
+**parcial** (el rango de `Vi` del LED necesita la característica, que con MOS no se calcula) y
+UMA-DE3-10 a **discrepa**: `IDD` y `P(MN)` del apartado (a) no casan con la cifra impresa (ver
+el catálogo). Prueba en `tests/test_circuits_mos_tramos_oficial.py`. UMA-DE3-02 y 09 (familias
+RTL con BJT a tramos) no se han vuelto a intentar con `tramos_bjt` en esta revisión.
 
 ## Lo que el motor resolvió
 

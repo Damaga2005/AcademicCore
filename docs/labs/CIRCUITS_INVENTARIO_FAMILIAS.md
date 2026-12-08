@@ -56,7 +56,7 @@
 | Viñeta | Referencias | Estado | Nota / límite | Pruebas (ficheros) | Indicio regla 11 |
 |---|---|---|---|---|---|
 | clasificación del circuito | `CI-CCE-32` | ENLAZADO | — | `test_circuits_ci27_teoremas.py` | — |
-| KCL/KVL | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+36) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
+| KCL/KVL | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+37) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
 | nodos | `CI-CCE-05` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci31_recortadores.py`<br>`test_circuits_ci6_rendimiento_op.py` | — |
 | supernodos | `CI-CCE-05` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci31_recortadores.py`<br>`test_circuits_ci6_rendimiento_op.py` | — |
 | mallas | `CI-CCE-06` | ENLAZADO_CON_LIMITE | CI-CCE-06: R, V e I: la tensión de cada fuente de corriente es una incógnita y la fuente aporta su restricción (sistema aumentado equivalente a la supermalla); con ciclos fundamentales toda I de un circuito con solución única es cuerda de una sola malla; corte o lazo solo de fuentes de corriente o I colgante → sistema singular; dependientes, op-amp y trafo siguen rechazados | `test_circuits_ci1.py`<br>`test_circuits_ci1_mallas_paralelo.py`<br>`test_circuits_ci1_supermallas.py` | — |
@@ -66,7 +66,7 @@
 | transformación de fuentes | `CI-CCE-04` | ENLAZADO_CON_LIMITE | CI-CCE-04: fuentes ideales; superfluos solo los dos casos clásicos (R en serie con I, R en paralelo con V) | `test_circuits_ci1.py`<br>`test_circuits_ci36_circuitos_basicos.py` | — |
 | Millman | `c.metodo_millman:ejecuta`<br>`c.calc_dc:calc_millman` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci8.py` | — |
 | reciprocidad | `rf.networks:reciprocal` | PARCIAL | solo como propiedad de un dos puertas (z/y/ABCD); no hay teorema de reciprocidad sobre un circuito con pasos | `test_f8p3_rf.py` | — |
-| Tellegen | `CI-CCE-31` | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci15_asc_falstad_nodal.py`<br>`test_circuits_ci15_circuitjs_ejecutado.py`<br>(+58) | — |
+| Tellegen | `CI-CCE-31` | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci15_asc_falstad_nodal.py`<br>`test_circuits_ci15_circuitjs_ejecutado.py`<br>(+59) | — |
 | selección y justificación de método | `CI-CCE-07` | ENLAZADO | — | `test_circuits_ci1.py` | — |
 
 ## C-02 Equivalentes
@@ -85,11 +85,11 @@
 
 | Viñeta | Referencias | Estado | Nota / límite | Pruebas (ficheros) | Indicio regla 11 |
 |---|---|---|---|---|---|
-| resistivo | `CI-CCE-01`<br>`CI-CCE-02` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+38) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
+| resistivo | `CI-CCE-01`<br>`CI-CCE-02` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+39) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
 | divisores | `CI-CCE-03` | ENLAZADO | — | `test_circuits_ci8.py` | — |
-| potencia | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+36) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
+| potencia | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+37) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
 | energía | `c.transitorio_metricas:balance_energia` | ENLAZADO | `transitorio_metricas.energia_almacenada` existe pero ninguna prueba la nombra | `test_circuits_capacidades_2026_11_30.py`<br>`test_circuits_mit_ocw_6013_6622_motor2.py` | `test_circuits_mit_ocw_6013_6622_motor2.py` |
-| conservación | `CI-CCE-01`<br>`CI-CCE-31` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+93) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
+| conservación | `CI-CCE-01`<br>`CI-CCE-31` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+94) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
 | superposición | `CI-CCE-08` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci14_trazas_contenidos.py` | — |
 | tolerancias | `CI-CCE-34`<br>`CI-PW-26` | ENLAZADO_CON_LIMITE | CI-PW-26: Monte Carlo del circuito: ver mna.analysis y metrology.o7 | `test_circuits_ci12_3_metrologia.py`<br>`test_circuits_ci16_colores_valor.py`<br>`test_circuits_ci8.py`<br>(+4) | — |
 
@@ -170,13 +170,13 @@
 | Zener | `CI-CCE-17`<br>`CI-DEV-19` | ENLAZADO_CON_LIMITE | CI-CCE-17: zener ideal V_z/V_f; carga resistiva | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci36_circuitos_basicos.py`<br>`test_circuits_ci8_ola3.py`<br>(+1) | `test_circuits_mit_ocw_6101.py` |
 | rectificación | `CI-DEV-17`<br>`CI-AC-21` | ENLAZADO_CON_LIMITE | CI-AC-21: rizado y conducción: sin simulación temporal propia | `test_circuits_ci8_ola3.py` | — |
 | BJT | `CI-DEV-22`<br>`CI-CCE-20` | ENLAZADO | — | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci27_teoremas.py`<br>(+8) | `test_circuits_mit_ocw_6101.py`<br>`test_circuits_parciales_ac_resueltos.py` |
-| MOSFET | `CI-AC-04`<br>`CI-DEV-31` | PARCIAL | solo enriquecimiento: el MOS de vaciamiento (Vto < 0) se rechaza (ci9_ejercicios_reales/INFORME_CONSOLIDADO.md) | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci7_ola44_ekv.py`<br>`test_circuits_ci7_trazador.py`<br>(+7) | `test_circuits_ejercicios_cce_resueltos.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+2) |
+| MOSFET | `CI-AC-04`<br>`CI-DEV-31` | PARCIAL | nivel 1 con umbral con signo (vaciamiento, Vto ≤ 0) desde 2026-12-08, contrastado con ngspice en 4 circuitos; el EKV sigue solo de acumulación; las regiones del MOS no se enumeran junto a diodos/BJT a tramos (Newton: un circuito biestable puede tener soluciones no encontradas) | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci7_ola44_ekv.py`<br>`test_circuits_ci7_trazador.py`<br>(+7) | `test_circuits_ejercicios_cce_resueltos.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+2) |
 | JFET | `CI-DEV-36` | PARCIAL | autopolarización; JFET con diodo por tramos y diseño inverso no soportados (INFORME_CONSOLIDADO.md de CI-9) | `test_circuits_ci8_ola3.py`<br>`test_circuits_mit_ocw_6101.py` | `test_circuits_mit_ocw_6101.py` |
 | regiones | `CI-DEV-22`<br>`CI-AC-13` | ENLAZADO | — | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci25_etapas.py`<br>(+9) | `test_circuits_mit_ocw_6101.py`<br>`test_circuits_parciales_ac_resueltos.py` |
 | polarización | `CI-DEV-23`<br>`CI-DEV-32` | ENLAZADO | — | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>(+9) | `test_circuits_ejercicios_cce_resueltos.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+3) |
 | punto Q | `CI-CCE-20`<br>`CI-AC-04` | ENLAZADO | — | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci27_teoremas.py`<br>(+14) | `test_circuits_ejercicios_cce_resueltos.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+3) |
 | pequeña señal | `CI-AC-03`<br>`CI-DEV-26`<br>`CI-DEV-35` | ENLAZADO_CON_LIMITE | CI-AC-03: híbrido-π y modelo T sin r_b, r_c ni capacidades | `test_circuits_ci14_capas_asistido.py`<br>`test_circuits_ci14_convenciones_fasorial.py`<br>`test_circuits_ci14_extra.py`<br>(+10) | `test_circuits_ejercicios_cce_resueltos.py`<br>`test_circuits_mit_ocw_6012_examenes_motor.py`<br>(+3) |
-| modelos | `CI-AC-01`<br>`CI-AC-03`<br>`c.tramos_bjt:solve_piecewise_bjt`<br>`c.tramos_bjt:caracteristica_bjt` | PARCIAL | BJT a tramos (VBEon, β, VCEsat) con diodos Vγ en tramos_bjt desde 2026-12-08; siguen sin modelo el efecto Early, la activa inversa y el MOS a tramos o de vaciamiento (INFORME_CONSOLIDADO.md de CI-9)<br>CI-AC-03: híbrido-π y modelo T sin r_b, r_c ni capacidades | `test_circuits_ci3.py`<br>`test_circuits_ci33_extras.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>(+10) | `test_circuits_tramos_bjt_oficial.py` |
+| modelos | `CI-AC-01`<br>`CI-AC-03`<br>`c.tramos_bjt:solve_piecewise_bjt`<br>`c.tramos_bjt:caracteristica_bjt` | PARCIAL | BJT a tramos (VBEon, β, VCEsat) con diodos Vγ en tramos_bjt desde 2026-12-08, y MOS de nivel 1 (también de vaciamiento) en el mismo circuito por el OP no lineal (no exacto); siguen sin modelo el efecto Early y la activa inversa, y con MOS no hay característica por tramos (INFORME_CONSOLIDADO.md de CI-9)<br>CI-AC-03: híbrido-π y modelo T sin r_b, r_c ni capacidades | `test_circuits_ci3.py`<br>`test_circuits_ci33_extras.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>(+12) | `test_circuits_mos_tramos_oficial.py`<br>`test_circuits_tramos_bjt_oficial.py` |
 | límites | — | SIN_ENLACE | no se ha identificado una operación de límites de operación del dispositivo (potencia máxima, tensiones de ruptura del BJT, área de operación segura) | — | — |
 | térmica | `CI-DEV-29`<br>`CI-DEV-11` | ENLAZADO | — | `test_circuits_ci30_semiconductores.py`<br>`test_circuits_ci9_1_semiconductores.py` | — |
 

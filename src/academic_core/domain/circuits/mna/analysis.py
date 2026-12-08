@@ -144,7 +144,7 @@ PARAM_REGISTRY: dict[str, dict[str, tuple[tuple, str]]] = {
     "Q": {"Is": (CURRENT, _POS), "Bf": (DIMENSIONLESS, _POS),
           "Br": (DIMENSIONLESS, _POS), "Nf": (DIMENSIONLESS, _POS),
           "Nr": (DIMENSIONLESS, _POS), "Vt": (VOLTAGE, _POS)},
-    "M": {"Kp": (KP_DIM, _POS), "Vto": (VOLTAGE, _POS),
+    "M": {"Kp": (KP_DIM, _POS), "Vto": (VOLTAGE, _FINITE),
           "Lambda": (LAMBDA_DIM, _NONNEG), "Phi": (VOLTAGE, _NONNEG),
           "Gamma": (DIMENSIONLESS, _NONNEG)},
     "J": {"Idss": (CURRENT, _POS), "Vp": (VOLTAGE, _POS),

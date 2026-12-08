@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-08 — Circuitos: MOS de vaciamiento y MOS junto a diodos/BJT a tramos
+
+- Nivel 1 (`mna.mosfet`): `Vto` es el umbral normalizado a la polaridad y admite cualquier signo; `Vto ≤ 0` es un MOS de vaciamiento. Antes se exigía `Vto > 0`. El EKV sigue exigiendo `Vto > 0`. El registro de parámetros de barrido (`analysis.py`) admite `Vto` finito.
+- SPICE: el importador lleva `Vto = VTO` (NMOS) o `−VTO` (PMOS), que es `|VTO|` en los de acumulación como antes, y ya no rechaza el vaciamiento; la exportación conserva el signo, incluida la ruta de expresiones.
+- `mos_componente.componente_mos`: `vaciamiento=True`. Un NMOS con `vt` negativo sin esa marca se rechaza. Antes se tomaba el módulo y daba, sin aviso, un MOS de acumulación.
+- `tramos_bjt.solve_piecewise_bjt` acepta MOS de nivel 1 en el circuito, también sin diodos ni BJT. Enumera diodos y BJT y resuelve cada estado con el OP no lineal de CI-6. Ese camino no es exacto: las holguras usan una tolerancia de 1e-15. Los estados que el OP no resuelve van a `sin_resolver`; no cuentan como refutados ni como confirmados. Un lazo de fuentes de tensión se refuta por estructura. Nuevas lecturas: `mos` y `no_lineal`. `caracteristica_bjt` rechaza circuitos con MOS.
+- Verificador del OP no lineal de CI-6 (`sim_op`): admite la fuente controlada F en el KCL y el balance de potencias. La usa el BJT en activa cuando el circuito tiene MOS.
+- Regla 11: `tests/test_circuits_mos_tramos_oficial.py`. Coinciden 38 magnitudes de UMA-02, 08, 16, 18, 19 y DE3-04, 06, 10 y 12.
+  - 2 discrepancias en DE3-10 (a), como `xfail` estricto: `IDD` impreso truncado; `P(MN)` impreso igual a la potencia de VDD.
+  - 3 no soportadas: la función lógica en UMA-16 y 18, y el rango del LED en DE3-06 (b).
+  - 1 excluida con motivo.
+- Unitarias: `tests/test_circuits_mos_vaciamiento.py`, con fórmulas cerradas, un diferencial F frente al MNA exacto y ngspice 42 como oráculo (`external`, 4 circuitos, ≤ 1e-5 V). `test_circuits_ci5_cierre.py` ya no espera el rechazo del vaciamiento y comprueba el umbral con signo.
+- No demuestra: unicidad de las soluciones con MOS, porque las regiones del MOS no se enumeran y Newton da una; tampoco la característica con MOS ni el efecto cuerpo con vaciamiento (no probado).
+
 ## 2026-12-08 — Circuitos: BJT a tramos con diodos Vγ (`tramos_bjt`)
 
 - Nuevo `academic_core.domain.circuits.circuits.tramos_bjt`: BJT con el modelo a tramos de los enunciados (`VBEon`, `β`, `VCEsat`, opcionales `VBEsat` y `VBCon`; NPN y PNP), en el mismo circuito que diodos `ModeloDiodo`. Enumera todas las combinaciones de estados (CORTE/ACTIVA/SATURACION; tope de 6 561), resuelve cada una con el MNA exacto y comprueba sus condiciones. Si ninguna cuadra, por ejemplo con activa inversa, que no se modela, lanza `ModeloInconsistente`.

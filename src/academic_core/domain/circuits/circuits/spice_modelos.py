@@ -17,9 +17,10 @@ de **ngspice**, que es el oráculo del laboratorio):
   valores por defecto el punto de trabajo de ngspice (Gummel-Poon) **no es**
   el del motor: se avisa.
 * **M** (`NMOS`/`PMOS`, `LEVEL=1`) — `Kp = KP·W/L` (Shichman-Hodges, con
-  `W`/`L` de la instancia; ngspice usa `W = L = 100 µm` si faltan), `Vto =
-  |VTO|`, `Lambda`, `Phi`, `Gamma` directos. Un MOS de vaciamiento (`VTO`
-  con el signo contrario) se rechaza: el motor exige `Vto > 0`.
+  `W`/`L` de la instancia; ngspice usa `W = L = 100 µm` si faltan), `Vto`
+  normalizado a la polaridad (`VTO` del NMOS, `−VTO` del PMOS: `|VTO|` en los
+  de acumulación), `Lambda`, `Phi`, `Gamma` directos. Desde 2026-12-08 un MOS
+  de vaciamiento (`VTO` con el signo contrario) entra con `Vto ≤ 0`.
 * **J** (`NJF`/`PJF`) — `Idss = BETA·VTO²·AREA`, `Vp = |VTO|`, `Lambda`;
   `RD`, `RS` en serie.
 
@@ -192,14 +193,11 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             l_ = _num(instancia.get("L", "100u"), entorno, f"{ref}.L")
             if w <= 0 or l_ <= 0:
                 raise EntradaInvalida(f"{ref}: W y L tienen que ser > 0")
-            vto = val["VTO"]
+            # umbral normalizado a la polaridad: VTO del NMOS, −VTO del PMOS; > 0 es de
+            # acumulación (|VTO|, como antes) y ≤ 0 de vaciamiento (admitido desde 2026-12-08)
             signo = 1 if polaridad == "NMOS" else -1
-            if vto * signo <= 0:
-                raise EntradaInvalida(
-                    f"{ref}: VTO = {crudos.get('VTO', DEFECTOS['M']['VTO'])} es de un MOS "
-                    "de vaciamiento (o nulo): el motor exige umbral de acumulación > 0")
             params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / l_, "A/V^2"),
-                      "Vto": _q(abs(vto), "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
+                      "Vto": _q(signo * val["VTO"], "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
                       "Phi": _q(val["PHI"], "V"), "Gamma": _q(val["GAMMA"], "1")}
         else:  # J
             vto = val["VTO"]

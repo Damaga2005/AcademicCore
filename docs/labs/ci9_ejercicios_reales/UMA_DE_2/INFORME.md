@@ -11,10 +11,10 @@ Rango de esta pasada: exámenes 7 a 11 (págs. 61-98). Fecha: 2026-12-07, reejec
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **11** (10 ejercicios del rango + 1 revisión) |
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
-| **coincide** | **4** en alcance (UMA-13; UMA-15, 17, 20 desde el 2026-12-08) + **1** revisión (UMA-21) |
+| **coincide** | **5** en alcance (UMA-13; UMA-15, 17, 19, 20 desde el 2026-12-08) + **1** revisión (UMA-21) |
 | **discrepa** | **0** |
-| **parcial** | **1** (UMA-11: niveles lógicos sí, `PCC` no) |
-| **no soportado** | **5** (UMA-12, 14, 16, 18, 19) |
+| **parcial** | **3** (UMA-11: niveles lógicos sí, `PCC` no; UMA-16 y 18: tabla de `vo` sí, función lógica no) |
+| **no soportado** | **2** (UMA-12, 14) |
 | **excluido** | 0 |
 
 Los problemas de teoría (semiconductor intrínseco/extrínseco, familias lógicas, MOS de
@@ -26,7 +26,9 @@ del motor.
 **Revisión 2026-12-08:** con `tramos_bjt` (BJT a tramos + diodos `Vγ`, característica de
 transferencia exacta y `niveles_logicos`), UMA-15, UMA-17 y UMA-20 pasan a **coincide** y
 UMA-11 a **parcial** (`PCC = 12 mW` sigue sin soporte). Prueba en
-`tests/test_circuits_tramos_bjt_oficial.py`.
+`tests/test_circuits_tramos_bjt_oficial.py`. El mismo día, con MOS de nivel 1 resueltos junto a
+diodos `Vγ`, UMA-19 pasa a **coincide** y UMA-16 y 18 a **parcial**; prueba en
+`tests/test_circuits_mos_tramos_oficial.py`.
 
 ## Lo que el motor resolvió
 

@@ -462,10 +462,25 @@ def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> 
             add(c.pins["2"], -i)
         elif t == "C":
             continue      # en continua: C abierto (0 A)
+        elif t == "F":
+            # 2026-12-08: CCCS como la I, con valor ganancia·i(control) (la corriente +→−
+            # por dentro de la V de control); entrega en «+». La usa el BJT a tramos en
+            # activa (tramos_bjt) cuando el circuito tiene además MOS.
+            i = _valor_f(c, ibr)
+            add(c.pins["+"], -i)
+            add(c.pins["-"], i)
         else:
             raise EntradaInvalida(f"{c.ref}: tipo {t!r} no admitido en el OP no lineal "
-                                  f"de CI-6 (R, V, I, C, L, D, Q, M, J)")
+                                  f"de CI-6 (R, V, I, C, L, D, Q, M, J, F)")
     return sale
+
+
+def _valor_f(c, ibr: dict) -> Decimal:
+    """Corriente que entrega una F: ganancia · corriente +→− de su fuente de control."""
+    ctrl = str((c.parameters or {}).get("control_ref", "")).upper()
+    if ctrl not in ibr:
+        raise EntradaInvalida(f"{c.ref}: la fuente de control {ctrl or '?'} no tiene corriente de rama")
+    return c.value.to_base() * ibr[ctrl]
 
 
 def verifica_no_lineal(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> tuple:
@@ -481,6 +496,8 @@ def verifica_no_lineal(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> tup
             pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * ibr[c.ref.upper()]
         elif t == "I":
             pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * -c.value.to_base()
+        elif t == "F":
+            pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * -_valor_f(c, ibr)
         elif c.ref in disp:
             pot[c.ref] = disp[c.ref]["P"]
     bruto = sum(abs(p) for p in pot.values()) or Decimal(1)

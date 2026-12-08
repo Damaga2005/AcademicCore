@@ -347,7 +347,6 @@ def test_vt_es_kt_sobre_q_a_27_grados():
 
 
 @pytest.mark.parametrize("modelo, linea, motivo", [
-    (".model M1M NMOS(VTO=-1 KP=1m)", "M1 d g 0 0 M1M", "vaciamiento"),
     (".model M1M NMOS(LEVEL=2 VTO=1 KP=1m)", "M1 d g 0 0 M1M", "LEVEL"),
     (".model M1M NMOS(VTO=1 U0=600 TOX=1e-7)", "M1 d g 0 0 M1M", "U0"),
     (".model J1M NJF(VTO=1)", "J1 d g 0 J1M", "VTO"),
@@ -359,6 +358,16 @@ def test_model_que_el_motor_no_admite_se_dice(modelo, linea, motivo):
     assert any(motivo in a and "sin parámetros del motor" in a for a in inf.avisos), inf.avisos
     dispositivo = next(x for x in c.components if x.ref == linea.split()[0])
     assert not dispositivo.parameters   # entra, pero sin parámetros inventados
+
+
+def test_mos_de_vaciamiento_entra_con_umbral_negativo():
+    # 2026-12-08: antes se rechazaba (el motor exigía Vto > 0); ahora entra con el umbral
+    # normalizado a la polaridad: Vto = VTO en el NMOS, −VTO en el PMOS
+    for modelo, vto in ((".model M1M NMOS(VTO=-1 KP=1m)", "-1"), (".model M1M PMOS(VTO=1 KP=1m)", "-1"),
+                        (".model M1M PMOS(VTO=-1 KP=1m)", "1"), (".model M1M NMOS(VTO=1 KP=1m)", "1")):
+        c, inf = SP.parse_spice(f"t\nV1 d 0 DC 1\nV2 g 0 DC 2\nM1 d g 0 0 M1M\n{modelo}\n.end\n")
+        m = next(x for x in c.components if x.ref == "M1")
+        assert m.parameters["Vto"].to_base() == Decimal(vto), (modelo, inf.avisos)
 
 
 def test_parametros_que_cambian_el_dc_se_avisan():

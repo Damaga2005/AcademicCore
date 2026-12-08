@@ -10,7 +10,7 @@ pasada: 15). La pasada se detiene aquí para dejar las redes y los resultados ve
 el resto de la colección queda indexado en `INFORME.md`.
 
 Convenio de signos: en SPICE la `M` del PMOS lleva `VTO` negativo (p. ej. `-1`) y el motor
-trabaja con la magnitud; el enunciado da `VTP = 1 V`. Los diodos a tramos no se escriben como
+trabaja con la magnitud (desde el 2026-12-08, con el umbral normalizado a la polaridad: `−VTO`, que es la magnitud en los de acumulación y ≤ 0 en los de vaciamiento); el enunciado da `VTP = 1 V`. Los diodos a tramos no se escriben como
 `.model` SPICE: el netlist transcribe el elemento `D` y el modelo (`Vγ`, `RD`, ideal) se pasa
 aparte como `ModeloDiodo`.
 
@@ -70,20 +70,20 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Se pide:** `vo` y potencia consumida.
 - **Respuesta oficial:** `vo = 2 V`; `P(VDD) = 270 µW`.
 - **Netlist (transcrito):** `redes/UMA-02.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-02.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {})   # solo MOS: el de vaciamiento entra con Vto = −3 V
   ```
-- **Respuesta del motor:** `parse_spice` avisa: «M2: VTO = -3 es de un MOS de vaciamiento
-  (o nulo): el motor exige umbral de acumulación > 0: el elemento entra sin parámetros del
-  motor». `corre` lanza `InvalidCircuitError: M2: MOSFET needs exactly parameters
-  ['Gamma','Kp','Lambda','Phi','Vto','polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el modelo MOS nivel 1 del motor exige `Vto > 0`; el transistor de carga
-  del inversor NMOS es de empobrecimiento (`VTt = -3 V`).
+- **Respuesta del motor:** `vo = 2 V`; `P(VDD) = s.potencia_entregada("V1") = 270 µW`.
+  ngspice 42 da lo mismo (`v(vo) = 2`, `i(v1) = −54 µA`).
+- **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_mos_tramos_oficial.py`)
+- **Motivo/nota:** desde el 2026-12-08 el nivel 1 admite umbral con signo (`Vto ≤ 0`, MOS de
+  vaciamiento) y el importador SPICE lo lleva como `VTO` (NMOS) o `−VTO` (PMOS). Antes se
+  rechazaba. `Mt` queda justo en la frontera triodo/saturación (`VDS = Vov = 3 V`); el motor la
+  etiqueta como triodo, pero `vo` y la potencia no dependen de ello.
 
 ---
 
@@ -249,20 +249,18 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Se pide:** `vo` y `P(VDD)`.
 - **Respuesta oficial:** `vo = 0.7 V`; `P(VDD) = 55.125 µW`.
 - **Netlist (transcrito):** `redes/UMA-08.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-08.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {})
   ```
-- **Respuesta del motor:** `parse_spice` avisa de que `VTO = -1.05` es de un MOS de
-  vaciamiento y deja el elemento sin parámetros; `corre` lanza `InvalidCircuitError:
-  M1: MOSFET needs exactly parameters ['Gamma','Kp','Lambda','Phi','Vto','polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** carga de empobrecimiento con `Vto < 0`, no representable en el modelo
-  nivel 1 del motor.
+- **Respuesta del motor:** `vo = 0.7 V`; `P(VDD) = 55.125 µW`. Newton desde cero tiene el
+  jacobiano singular; el OP lo rescata con GMIN stepping (consta en la traza). ngspice 42:
+  `v(vo) = 0.7000002`, `i(v1) = −11.025 µA`.
+- **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_mos_tramos_oficial.py`)
+- **Motivo/nota:** carga de vaciamiento (`VTMt = −1.05 V`), admitida desde el 2026-12-08.
 
 ---
 

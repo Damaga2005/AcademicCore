@@ -27,9 +27,26 @@ flotando se comprueba por el Thevenin de su puerto (como ``tramos`` con todos lo
 diodos apagados); si ni así hay tensión que mirar, el estado queda REFUTADO por no
 confirmable (nunca se da por bueno sin comprobar).
 
+MOS en el mismo circuito (2026-12-08): un ``M`` con parámetros de nivel 1 en el propio
+circuito (``Kp``, ``Vto`` con signo: ``Vto ≤ 0`` es de vaciamiento) no se enumera. Pasa tal
+cual al equivalente de cada estado de diodos y BJT, que entonces se resuelve con el OP no
+lineal de CI-6 (``simulacion.corre(…, Analisis("OP"))``: Newton con rescates y verificación
+KCL y de balance) en vez de con el MNA exacto. Diferencias honestas de ese camino:
+
+* los números salen en ``Decimal`` (50 cifras) y no son exactos. Una holgura cuenta como
+  negativa solo si baja de ``−TOLERANCIA_NO_LINEAL`` (1e-15, en V o A); entre ±1e-15 el
+  estado vale y queda anotado como frontera;
+* de cada estado de diodos y BJT se toma la solución que da el OP; si el OP informa de más
+  de una (``n_soluciones``), se suman a ``alternativas``. Las regiones del MOS no se
+  enumeran: un circuito MOS biestable puede tener soluciones que el OP no encuentra;
+* un estado cuyo equivalente no se puede resolver (Newton no converge ni con rescates)
+  no se da por refutado ni por bueno: se cuenta en ``sin_resolver`` y se anota en la traza;
+* la característica de transferencia (``caracteristica_bjt``) no admite MOS: ya no es afín
+  por tramos y se rechaza.
+
 Límites: modelo lineal por tramos de la asignatura (sin ``I_s``, sin efecto Early, sin
-temperatura); sin MOS, JFET ni op-amp en el mismo circuito; tope de 6 561 combinaciones
-(por ejemplo, 8 BJT) porque la enumeración es exhaustiva.
+temperatura); sin JFET ni op-amp en el mismo circuito; MOS solo de nivel 1; tope de 6 561
+combinaciones (por ejemplo, 8 BJT) porque la enumeración es exhaustiva.
 """
 
 from __future__ import annotations
@@ -48,6 +65,9 @@ from academic_core.domain.circuits.circuits.tramos import (
 )
 
 TOPE_COMBINACIONES = 6561
+#: holgura mínima (V o A) por debajo de la cual un estado resuelto con el OP no lineal (MOS)
+#: se refuta; entre ±este valor se acepta como frontera
+TOLERANCIA_NO_LINEAL = Fraction(1, 10**15)
 ESTADOS_BJT = ("CORTE", "ACTIVA", "SATURACION")
 
 
@@ -110,6 +130,12 @@ class SolucionTramosBJT:
     pines: dict = field(default_factory=dict)
     #: valor de cada fuente independiente de tensión
     valores_v: dict = field(default_factory=dict)
+    #: MOS (nivel 1) del circuito: ref -> {"region", "id", "vgs", "vds", "p"} del OP
+    mos: dict = field(default_factory=dict)
+    #: estados cuyo equivalente no se pudo resolver (solo con MOS: Newton sin convergencia)
+    sin_resolver: tuple = ()
+    #: True si el estado se resolvió con el OP no lineal (hay MOS): números no exactos
+    no_lineal: bool = False
 
     def v(self, nodo: str) -> Fraction:
         if nodo in ("0", "gnd", "GND"):
@@ -134,6 +160,8 @@ class SolucionTramosBJT:
             raise KeyError(f"terminal {terminal!r} de {q}: son B, C o E")
         if r in self.diodos:
             return self.diodos[r]
+        if r in self.mos:
+            return self.mos[r]["id"]
         if r not in self.corrientes:
             raise KeyError(f"sin corriente de {ref}")
         return self.corrientes[r]
@@ -159,8 +187,11 @@ class SolucionTramosBJT:
         return -self.corrientes[r]
 
     def potencia_absorbida(self, ref: str) -> Fraction:
-        """Potencia que absorbe una R, un diodo o un BJT (V_BE·I_B + V_CE·I_C)."""
+        """Potencia que absorbe una R, un diodo, un MOS (I_D·V_DS) o un BJT
+        (V_BE·I_B + V_CE·I_C)."""
         r = ref.upper()
+        if r in self.mos:
+            return self.mos[r]["p"]
         if r in self.bjt:
             lec = self.bjt[r]
             if lec.estado == "CORTE":
@@ -297,14 +328,71 @@ def _holguras(circuito, diodos, bjts, estado, equiv, sust, t, i) -> list:
     return h
 
 
-def _comprueba(circuito, diodos, bjts, estado, equiv, sust, t, i):
-    """Condiciones de cada elemento con la solución del equivalente."""
+def _comprueba(circuito, diodos, bjts, estado, equiv, sust, t, i, tol=Fraction(0)):
+    """Condiciones de cada elemento con la solución del equivalente (``tol`` > 0 solo
+    con el OP no lineal, que no es exacto)."""
     for r, desc, val in _holguras(circuito, diodos, bjts, estado, equiv, sust, t, i):
         if val is None:
             return False, f"{r} {estado[r]}: {desc} no se puede mirar (no confirmable)"
-        if val < 0:
+        if val < -tol:
             return False, f"{r} {estado[r]} con {desc} = {val} < 0"
     return True, ""
+
+
+def _mos_de(circuito: Circuit) -> list:
+    """Los MOS del circuito; cada uno debe traer parámetros de nivel 1 válidos."""
+    from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params
+    out = []
+    for c in circuito.components:
+        if c.type.upper() != "M":
+            continue
+        try:
+            p = extract_mosfet_params(c)
+        except Exception as exc:
+            raise EntradaInvalida(f"{c.ref}: MOS sin parámetros de nivel 1 válidos ({exc})")
+        if p.model != "L1":
+            raise EntradaInvalida(f"{c.ref}: solo MOS de nivel 1 (no {p.model})")
+        out.append(c.ref.upper())
+    return out
+
+
+def _lazo_de_fuentes(equiv: Circuit) -> str | None:
+    """Un lazo formado solo por fuentes de tensión (p. ej. dos diodos en paralelo ON): KVL
+    contradictoria o reparto de corriente indeterminado. El MNA lineal lo rechaza por
+    singular; el camino no lineal lo detecta aquí, por la estructura, antes de Newton."""
+    padre: dict = {}
+
+    def raiz(n):
+        n = "0" if n in ("0", "gnd", "GND") else n
+        padre.setdefault(n, n)
+        while padre[n] != n:
+            padre[n] = padre[padre[n]]
+            n = padre[n]
+        return n
+    for c in equiv.components:
+        if c.type.upper() != "V":
+            continue
+        a, b = raiz(c.pins["+"]), raiz(c.pins["-"])
+        if a == b:
+            return c.ref
+        padre[a] = b
+    return None
+
+
+def _resuelve_no_lineal(equiv: Circuit):
+    """OP no lineal de CI-6 del equivalente: ``(t, i, mos, n_soluciones)`` en Fraction
+    (convertidos de Decimal; no exactos)."""
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+    r = corre(equiv, Analisis("OP"))
+    t = {str(n): Fraction(v) for n, v in r.puntos}
+    i = {k.upper(): Fraction(v) for k, v in r.medidas.get("corrientes", {}).items() if ":" not in k}
+    mos = {}
+    for ref, d in r.medidas.get("dispositivos", {}).items():
+        if d.get("tipo") == "M":
+            mos[ref.upper()] = {"region": d["region"], "id": Fraction(d["Id"]),
+                                "vgs": Fraction(d["Vgs"]), "vds": Fraction(d["Vds"]),
+                                "p": Fraction(d["P"])}
+    return t, i, mos, int(r.medidas.get("n_soluciones", 1))
 
 
 def _lee(circuito, diodos, bjts, estado, equiv, sust, t, i) -> tuple[dict, dict]:
@@ -357,13 +445,15 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
         else:
             raise EntradaInvalida(f"{r}: modelo {type(mod).__name__} no admitido")
     sin_modelo = [c.ref for c in circuito.components
-                  if c.type.upper() in ("D", "Q", "M", "J") and c.ref.upper() not in modelos]
+                  if c.type.upper() in ("D", "Q", "J") and c.ref.upper() not in modelos]
     if sin_modelo:
         raise EntradaInvalida(
             "elementos no lineales sin modelo a tramos: " + ", ".join(sin_modelo)
-            + " (MOS y JFET no se admiten aquí)")
-    if not bjts and not diodos:
-        raise EntradaInvalida("sin diodos ni BJT no hay tramos que probar")
+            + " (el JFET no se admite aquí)")
+    mos_refs = _mos_de(circuito)
+    if not bjts and not diodos and not mos_refs:
+        raise EntradaInvalida("sin diodos, BJT ni MOS no hay nada no lineal que resolver")
+    tol = TOLERANCIA_NO_LINEAL if mos_refs else Fraction(0)
     refs = sorted(diodos) + sorted(bjts)
     listas = [_estados_de(diodos[r]) if r in diodos else ESTADOS_BJT for r in refs]
     combos = 1
@@ -373,13 +463,42 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
         raise EntradaInvalida(f"{combos} combinaciones de estados: el tope de la enumeración "
                               f"exhaustiva es {TOPE_COMBINACIONES}")
     traza.anade("CLASSIFY", "TRAMOS_BJT",
-                f"{len(diodos)} diodos y {len(bjts)} BJT a tramos, {combos} combinaciones",
-                motivo="se prueban todas: así el número de estados consistentes es exacto")
-    consistentes, refutados = [], []
+                f"{len(diodos)} diodos y {len(bjts)} BJT a tramos, {combos} combinaciones"
+                + (f"; {len(mos_refs)} MOS de nivel 1 por el OP no lineal" if mos_refs else ""),
+                motivo="se prueban todas: así el número de estados consistentes es exacto"
+                + ("; con MOS cada estado se resuelve con Newton (no exacto, tolerancia 1e-15)"
+                   if mos_refs else ""))
+    consistentes, refutados, sin_resolver = [], [], []
     for ts in itertools.product(*listas):
         est = dict(zip(refs, ts))
         equiv, sust = _equivalente(circuito, diodos, bjts, est)
-        t, i = {}, {}
+        t, i, mos, nsol = {}, {}, {}, 1
+        if mos_refs:
+            lazo = _lazo_de_fuentes(equiv)
+            if lazo is not None:
+                refutados.append((dict(est), f"lazo de fuentes de tensión cerrado por {lazo}: "
+                                  "KVL contradictoria o reparto indeterminado"))
+                continue
+            try:
+                t, i, mos, nsol = _resuelve_no_lineal(equiv)
+            except Exception as exc:
+                texto = ", ".join(f"{r}={e}" for r, e in est.items())
+                sin_resolver.append((dict(est), str(exc)))
+                traza.anade("CHECK_ASSUMPTION", "TRAMOS_BJT", "estado " + texto,
+                            despues=f"SIN RESOLVER: {exc}",
+                            motivo="el OP no lineal no da solución: ni refutado ni confirmado")
+                continue
+            ok, motivo = _comprueba(circuito, diodos, bjts, est, equiv, sust, t, i, tol)
+            texto = ", ".join(f"{r}={e}" for r, e in est.items())
+            traza.anade("CHECK_ASSUMPTION", "TRAMOS_BJT", "estado " + texto,
+                        despues="CONFIRMADA" if ok else f"REFUTADA: {motivo}",
+                        motivo="condiciones con los números del OP no lineal",
+                        hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA") for r, e in est.items()))
+            if ok:
+                consistentes.append((est, equiv, sust, t, i, mos, nsol))
+            else:
+                refutados.append((dict(est), motivo))
+            continue
         try:
             inf = resolver_dc(equiv)
             _kcl(equiv, inf)
@@ -401,14 +520,22 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
                     motivo="cada estado se comprueba con los números de su circuito lineal",
                     hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA") for r, e in est.items()))
         if ok:
-            consistentes.append((est, equiv, sust, t, i))
+            consistentes.append((est, equiv, sust, t, i, {}, 1))
         else:
             refutados.append((dict(est), motivo))
     if not consistentes:
+        extra = f"; {len(sin_resolver)} estado(s) sin resolver por el OP no lineal" if sin_resolver else ""
         raise ModeloInconsistente(
             "ningún estado a tramos cuadra (¿activa inversa, o un modelo que no es el del "
-            "enunciado?)", tuple(refutados))
-    (est, equiv, sust, t, i), resto = consistentes[0], consistentes[1:]
+            "enunciado?)" + extra, tuple(refutados) + tuple(sin_resolver))
+    (est, equiv, sust, t, i, mos, nsol), resto = consistentes[0], consistentes[1:]
+    if sin_resolver:
+        traza.anade("ASSUME", "TRAMOS_BJT", f"{len(sin_resolver)} estado(s) sin resolver",
+                    despues="; ".join(", ".join(f"{r}={e}" for r, e in x[0].items()) for x in sin_resolver),
+                    motivo="no se sabe si alguno también sería consistente: se avisa")
+    if nsol > 1:
+        traza.anade("ASSUME", "TRAMOS_BJT", f"el OP da {nsol} soluciones en el estado confirmado",
+                    motivo="se muestra la primera y se cuentan en alternativas")
     if resto:
         traza.anade("ASSUME", "TRAMOS_BJT", f"{len(resto)} estado(s) también consistente(s)",
                     despues="; ".join(", ".join(f"{r}={e}" for r, e in x[0].items()) for x in resto),
@@ -420,8 +547,9 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
     vals = {c.ref.upper(): Fraction(c.value.value) for c in circuito.components
             if c.type.upper() == "V" and c.value is not None}
     return SolucionTramosBJT(estados=dict(est), tensiones=t, bjt=lect_b, diodos=lect_d,
-                             refutados=tuple(refutados), alternativas=len(resto), traza=traza,
-                             corrientes=corr, pines=pines, valores_v=vals)
+                             refutados=tuple(refutados), alternativas=len(resto) + nsol - 1,
+                             traza=traza, corrientes=corr, pines=pines, valores_v=vals, mos=mos,
+                             sin_resolver=tuple(sin_resolver), no_lineal=bool(mos_refs))
 
 
 # --------------------------------------------------------------------------- #
@@ -625,6 +753,9 @@ def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: st
         raise EntradaInvalida("el intervalo de la entrada debe tener desde < hasta")
     if not any(c.ref.upper() == fuente.upper() for c in circuito.components):
         raise EntradaInvalida(f"no hay ninguna fuente {fuente} en {circuito.name}")
+    if any(c.type.upper() == "M" for c in circuito.components):
+        raise EntradaInvalida("con MOS la característica no es afín por tramos: "
+                              "caracteristica_bjt no la calcula (usa solve_piecewise_bjt punto a punto)")
     diodos, bjts, refs, listas = _clasifica(circuito, modelos)
     c0 = _con_entrada(circuito, fuente, Decimal(0))
     c1 = _con_entrada(circuito, fuente, Decimal(1))
@@ -709,4 +840,4 @@ def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: st
 __all__ = ["ModeloBJTTramos", "LecturaBJT", "SolucionTramosBJT", "solve_piecewise_bjt",
            "TramoBJT", "CaracteristicaBJT", "caracteristica_bjt", "NivelesLogicos",
            "niveles_logicos",
-           "ESTADOS_BJT", "TOPE_COMBINACIONES"]
+           "ESTADOS_BJT", "TOPE_COMBINACIONES", "TOLERANCIA_NO_LINEAL"]

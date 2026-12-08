@@ -127,3 +127,28 @@ Prueba: `tests/test_circuits_tramos_bjt_oficial.py` (45 magnitudes contra la cif
 media unidad de su última cifra). Siguen sin soporte en UMA los casos con MOS de
 empobrecimiento (`Vto < 0`), MOS junto a diodos a tramos y los problemas inversos.
 
+## Revisión 2026-12-08 (2): MOS de vaciamiento y MOS con diodos/BJT a tramos
+
+- El nivel 1 admite umbral con signo (`Vto ≤ 0`: MOS de vaciamiento). El importador SPICE lleva
+  `Vto = VTO` (NMOS) o `−VTO` (PMOS), que en los de acumulación es `|VTO|` como antes. El EKV
+  sigue exigiendo `Vto > 0`.
+- `tramos_bjt.solve_piecewise_bjt` acepta MOS de nivel 1 en el circuito: enumera diodos y BJT
+  y resuelve cada estado con el OP no lineal de CI-6 (Newton con rescates; no exacto, holguras
+  con tolerancia 1e-15). El verificador del OP admite ahora la fuente controlada F.
+- Contraste independiente: ngspice 42 en 4 circuitos con MOS de vaciamiento (≤ 1e-5 V).
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| UMA-02 | no soportado | **coincide** |
+| UMA-08 | no soportado | **coincide** |
+| UMA-16 | no soportado | **parcial** (tabla de `vo`; «función NOR» no) |
+| UMA-18 | no soportado | **parcial** (ídem) |
+| UMA-19 | no soportado | **coincide** |
+| UMA-DE3-04 | no soportado | **coincide** |
+| UMA-DE3-06 | no soportado | **parcial** (apartado a; el rango del LED necesita la característica) |
+| UMA-DE3-10 | no soportado | **discrepa** (4 coinciden; `IDD` y `P(MN)` de (a) no casan con lo impreso) |
+| UMA-DE3-12 | no soportado | **coincide** |
+
+Prueba: `tests/test_circuits_mos_tramos_oficial.py` (38 magnitudes coinciden; 2 discrepancias
+como `xfail` estricto; 3 no soportadas; 1 excluida con motivo).
+

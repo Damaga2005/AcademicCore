@@ -1075,7 +1075,7 @@ def _expresiones_de_modelo(letra: str, ref: str, modelo: dict, instancia: dict,
                            params: dict, inf: InformeSpice) -> dict:
     """§7.2: los parámetros del motor que salen de un `{expr}` de la tarjeta `.MODEL`.
 
-    Misma correspondencia que `spice_modelos.aplica` (AREA, W/L, |VTO|,
+    Misma correspondencia que `spice_modelos.aplica` (AREA, W/L, VTO normalizado a la polaridad,
     BETA·VTO² del JFET), escrita como expresión para que el editor la
     recalcule al cambiar un `.param`. Lo que no se sigue (RS, RB… por
     expresión) se avisa: queda con el valor del momento de importar.
@@ -1113,7 +1113,9 @@ def _expresiones_de_modelo(letra: str, ref: str, modelo: dict, instancia: dict,
         if hay("KP") or _es_expr(instancia.get("W")) or _es_expr(instancia.get("L")):
             out["Kp"] = f"{raw('KP')}*{inst('W', '100u')}/{inst('L', '100u')}"
         if hay("VTO"):
-            out["Vto"] = f"abs{raw('VTO')}"
+            # umbral normalizado a la polaridad (|VTO| en acumulación; ≤ 0 en vaciamiento)
+            pmos = str(params.get("polarity", "NMOS")).upper() == "PMOS"
+            out["Vto"] = f"-{raw('VTO')}" if pmos else raw("VTO")
         for sp, motor in (("LAMBDA", "Lambda"), ("PHI", "Phi"), ("GAMMA", "Gamma")):
             if hay(sp):
                 out[motor] = limpia(crudos[sp])
@@ -1424,8 +1426,8 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             return None
         elif t == "M" and None not in (b("Kp"), b("Vto")):
             vt = None
-            signo = "" if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else "-"
-            texto = f"LEVEL=1 KP={b('Kp')} VTO={signo}{b('Vto')}"
+            signo = 1 if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else -1
+            texto = f"LEVEL=1 KP={b('Kp')} VTO={signo * b('Vto')}"
             for clave, nombre_sp in (("Lambda", "LAMBDA"), ("Phi", "PHI"), ("Gamma", "GAMMA")):
                 if b(clave) or not omite_nulos:
                     texto += f" {nombre_sp}={b(clave) or 0}"
