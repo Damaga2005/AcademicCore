@@ -436,6 +436,20 @@ class HohmannPhasing:
         return _years(self.arrival_s)
 
     @property
+    def lead_angle_rad(self) -> Decimal:
+        """Ángulo que recorre el objetivo durante la transferencia, n2·TOF."""
+        return _ctx().multiply(self.n2_rad_s, self.transfer_time_s)
+
+    @property
+    def phase_at_departure_rad(self) -> Decimal:
+        """Fase objetivo − interceptor al iniciar la transferencia, π − n2·TOF."""
+        return _ctx().subtract(decimal_pi(), self.lead_angle_rad)
+
+    @property
+    def departure_min(self) -> Decimal:
+        return _ctx().divide(self.departure_s, Decimal(60))
+
+    @property
     def n1_deg_day(self) -> Decimal:
         return _ctx().multiply(rad_to_deg(self.n1_rad_s), DAY_S)
 

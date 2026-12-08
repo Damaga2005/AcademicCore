@@ -144,6 +144,12 @@ class CircularOrbit:
         return make_context().divide(self.v_m_s, Decimal(1000))
 
     @property
+    def energy_km2_s2(self) -> Decimal:
+        """Energía específica −μ/(2r) en km²/s²."""
+        ctx = make_context()
+        return ctx.minus(ctx.divide(self.mu_m3_s2, ctx.multiply(Decimal(2), ctx.multiply(self.r_m, Decimal(10) ** 6))))
+
+    @property
     def period_min(self) -> Decimal:
         return make_context().divide(self.period_s, Decimal(60))
 
@@ -196,6 +202,15 @@ class PlaneChange:
     @property
     def dv_km_s(self) -> Decimal:
         return make_context().divide(self.dv_m_s, Decimal(1000))
+
+    @property
+    def delta_i_deg(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(ctx.multiply(self.delta_i_rad, Decimal(180)), decimal_pi())   # ya es |Δi|
+
+    @property
+    def v_km_s(self) -> Decimal:
+        return make_context().divide(self.v_m_s, Decimal(1000))
 
 
 def plane_change(v_m_s: Decimal, delta_i_rad: Decimal) -> PlaneChange:

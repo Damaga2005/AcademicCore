@@ -52,7 +52,7 @@ ITEMS = [
     ("AM-01", "A-01", "Unidades nuevas de enunciado", "NA", "infraestructura del parser"),
     ("AM-02", "A-01", "Órbita circular: v, T, v_esc, radio por periodo", "OFICIAL", TDX),
     ("AM-03", "A-01", "Hohmann alrededor de la Tierra", "OFICIAL", TD),
-    ("AM-04", "A-01", "Cambio de plano simple", "PUBLICADA", BR),
+    ("AM-04", "A-01", "Cambio de plano simple", "OFICIAL", "tests/test_aero_validacion_oficial_ucsd_maniobras.py"),
     ("AM-05", "A-01", "Maniobra combinada (cosenos)", "PUBLICADA", BR),
     ("AM-06", "A-01", "Ángulo entre planos desde (i, Ω)", "PUBLICADA", BR),
     ("AM-07", "A-01", "Hohmann con cambio de plano combinado", "PUBLICADA", BR),

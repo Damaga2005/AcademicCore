@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: cambio de plano simple validado con UCSD Physics 141 «Maneuvering in Space»
+
+- **AM-04 (PUBLICADA → OFICIAL).** Tres ejemplos resueltos: Hohmann LEO→GEO, cambio de plano simple y cita
+  coplanaria. Son refuerzo para AT-02 y AT-05.
+- **Vistas de presentación nuevas:** energías en `HohmannTransfer` y `CircularOrbit`; `delta_i_deg` en
+  `PlaneChange`; adelanto, fase de salida y minutos en `HohmannPhasing`.
+- **Validación.** Coinciden 22 valores y hay 2 `xfail`: la espera, porque la fuente usa ω redondeadas.
+- **Mutaciones:** mueren 5 de 6. El `abs` de `delta_i_deg` era redundante y se ha eliminado.
+
 ## 2026-12-08 - AerospaceLab: transferencias heliocéntricas canónicas validadas con Virginia Tech AOE 4134 cap. 6
 
 - **`orbital/canonical_trip.py` (nuevo, `ae-canonical-trip/1`).** Transferencia tangente en el perihelio

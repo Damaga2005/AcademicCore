@@ -199,6 +199,23 @@ class HohmannTransfer:
     def v_transfer_2_km_s(self) -> Decimal:
         return make_context().divide(self.v_transfer_2_m_s, Decimal(1000))
 
+    def _energy_km2_s2(self, a_m: Decimal) -> Decimal:
+        ctx = make_context()
+        return ctx.minus(ctx.divide(self.mu_m3_s2, ctx.multiply(Decimal(2), ctx.multiply(a_m, Decimal(10) ** 6))))
+
+    @property
+    def transfer_energy_km2_s2(self) -> Decimal:
+        """Energía específica de la órbita de transferencia, −μ/(2a), en km²/s²."""
+        return self._energy_km2_s2(self.a_m)
+
+    @property
+    def energy_1_km2_s2(self) -> Decimal:
+        return self._energy_km2_s2(self.r1_m)
+
+    @property
+    def energy_2_km2_s2(self) -> Decimal:
+        return self._energy_km2_s2(self.r2_m)
+
 
 def hohmann_transfer(r1_m: Decimal, r2_m: Decimal, mu_m3_s2: Decimal) -> HohmannTransfer:
     """Hohmann de ``r1`` a ``r2`` (radios desde el centro del cuerpo, m).
