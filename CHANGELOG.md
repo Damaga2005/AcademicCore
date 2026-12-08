@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: cohetes por etapas validados con la Universidad de Maryland (ENAE 483)
+
+- **AM-14 (PUBLICADA → OFICIAL):** Atlas V 501, con m0, δ, ε, Δv por etapa y sensibilidades de la carga: 13/13.
+- **AM-14d (nuevo, OFICIAL):** dimensionado desde Δv y δ y reparto de Δv de masa mínima: 18/18.
+- **Motor:**
+  - `cohete_multietapa` con `exhaust_velocity` por etapa;
+  - vistas δ, ε, `gross_mass_kg`, `payload_per_inert`, `payload_per_propellant`;
+  - `rocket.stage_sizing` y `rocket.optimal_stage_split` / `problems.dimensionar_etapas`.
+- **Tolerancia:** en los enteros, los ceros finales de la solución son de relleno (redondea a 3-4 cifras).
+
 ## 2026-12-08 - AerospaceLab: tobera y grano sólido validados con los apuntes TU Delft AE2203
 
 - **AS-16 (PARCIAL → OFICIAL, acotado):** grano sólido con regresión dada, 2/2. La ley de Saint-Robert y la densidad

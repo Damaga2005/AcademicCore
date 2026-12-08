@@ -79,7 +79,10 @@ ITEMS = [
     ("AM-13c", "A-01", "Cohete ideal con gasto constante (empuje, aceleraciones, Δv/propulsante, duración)", "OFICIAL",
      "tests/test_aero_validacion_oficial_tudelft_ae1102_orbitas_cohetes.py"),
     ("AM-13d", "A-01", "Propulsante en vuelo estacionario sobre un cuerpo", "OFICIAL", "tests/test_aero_validacion_oficial_tudelft_ae1102_orbitas_cohetes.py"),
-    ("AM-14", "A-01", "Cohete por etapas (distintas)", "PUBLICADA", BR),
+    ("AM-14", "A-01", "Cohete por etapas (distintas): Δv por etapa, fracciones inertes δ y ε, sensibilidades de la carga",
+     "OFICIAL", "tests/test_aero_validacion_oficial_umd_enae483_etapas.py"),
+    ("AM-14d", "A-01", "Dimensionado por etapas desde Δv, c y δ; reparto de Δv de masa mínima", "OFICIAL",
+     "tests/test_aero_validacion_oficial_umd_enae483_etapas.py"),
     ("AM-14b", "A-01", "Etapas idénticas", "OFICIAL", TDX),
     ("AM-14c", "A-01", "Maniobra con propulsante: Δv de la maniobra (ápside o Hohmann, órbita 2 como subida) → masa de "
      "propulsante", "OFICIAL", "tests/test_aero_validacion_oficial_tudelft_ae2104_s10.py"),

@@ -412,7 +412,8 @@ def vertical_ascent(initial_mass_kg: Decimal, propellant_mass_kg: Decimal, exhau
 class Stage:
     propellant_mass_kg: Decimal
     dry_mass_kg: Decimal
-    isp_s: Decimal
+    isp_s: Decimal | None
+    exhaust_velocity_m_s: Decimal | None = None   # alternativa a Isp: c dada (exactamente uno de los dos)
 
 
 @dataclass(frozen=True)
@@ -421,6 +422,19 @@ class StageResult:
     final_mass_kg: Decimal
     exhaust_velocity_m_s: Decimal
     delta_v_m_s: Decimal
+    dry_mass_kg: Decimal | None = None
+    propellant_mass_kg: Decimal | None = None
+
+    @property
+    def inert_fraction(self) -> Decimal:
+        """δ = m_inerte / m_inicial de la etapa (con todo lo que lleva encima)."""
+        return make_context().divide(self.dry_mass_kg, self.initial_mass_kg)
+
+    @property
+    def stage_inert_fraction(self) -> Decimal:
+        """ε = m_inerte / (m_inerte + m_propulsante)."""
+        ctx = make_context()
+        return ctx.divide(self.dry_mass_kg, ctx.add(self.dry_mass_kg, self.propellant_mass_kg))
 
 
 @dataclass(frozen=True)
@@ -432,12 +446,44 @@ class MultistageRocket:
     checks: tuple
     hypotheses: tuple = ROCKET_HYPOTHESES + (
         "etapas en serie; cada etapa se suelta al agotar su propulsante",
-        "c = Isp·g0 con g0 = 9,80665 m/s²",
+        "c = Isp·g0 con g0 = 9,80665 m/s² (o c dada por etapa)",
     )
 
     @property
     def verified(self) -> bool:
         return _verified(self.checks)
+
+    @property
+    def gross_mass_kg(self) -> Decimal:
+        return self.results[0].initial_mass_kg
+
+    def _dv_partials(self) -> list:
+        ctx = make_context()
+        return [ctx.multiply(r.exhaust_velocity_m_s, ctx.subtract(ctx.divide(Decimal(1), r.initial_mass_kg),
+                                                                   ctx.divide(Decimal(1), r.final_mass_kg)))
+                for r in self.results]
+
+    def _stage_index(self, stage: int) -> int:
+        if not isinstance(stage, int) or isinstance(stage, bool) or not 1 <= stage <= len(self.results):
+            raise ControlError(ControlStatus.INVALID, f"etapa fuera de rango (1..{len(self.results)})")
+        return stage - 1
+
+    def payload_per_inert(self, stage: int) -> Decimal:
+        """∂m_pl/∂m_inerte,k a Δv total constante (intercambio carga útil ↔ masa inerte de la etapa k)."""
+        k = self._stage_index(stage)
+        ctx = make_context()
+        a = self._dv_partials()
+        num = sum(a[: k + 1], Decimal(0))
+        return ctx.minus(ctx.divide(num, sum(a, Decimal(0))))
+
+    def payload_per_propellant(self, stage: int) -> Decimal:
+        """∂m_pl/∂m_propulsante,k a Δv total constante."""
+        k = self._stage_index(stage)
+        ctx = make_context()
+        a = self._dv_partials()
+        r = self.results[k]
+        num = ctx.add(sum(a[:k], Decimal(0)), ctx.divide(r.exhaust_velocity_m_s, r.initial_mass_kg))
+        return ctx.minus(ctx.divide(num, sum(a, Decimal(0))))
 
 
 def multistage(stages: tuple, payload_kg: Decimal) -> MultistageRocket:
@@ -449,7 +495,12 @@ def multistage(stages: tuple, payload_kg: Decimal) -> MultistageRocket:
             raise ControlError(ControlStatus.INVALID, f"etapa {k}: se esperaba Stage")
         _pos(st.propellant_mass_kg, f"etapa {k}: propulsante")
         _nonneg(st.dry_mass_kg, f"etapa {k}: masa seca")
-        _pos(st.isp_s, f"etapa {k}: Isp")
+        if (st.isp_s is None) == (st.exhaust_velocity_m_s is None):
+            raise ControlError(ControlStatus.INVALID, f"etapa {k}: da Isp o la velocidad de salida (uno)")
+        if st.isp_s is not None:
+            _pos(st.isp_s, f"etapa {k}: Isp")
+        else:
+            _pos(st.exhaust_velocity_m_s, f"etapa {k}: velocidad de salida")
     pl = _nonneg(payload_kg, "carga útil")
     ctx = make_context()
     m0 = pl
@@ -465,11 +516,12 @@ def multistage(stages: tuple, payload_kg: Decimal) -> MultistageRocket:
         mf = ctx.subtract(cur, st.propellant_mass_kg)
         if mf <= 0:
             raise ControlError(ControlStatus.INVALID, "una etapa quedaría sin masa final")
-        c = ctx.multiply(st.isp_s, G0_STANDARD)
+        c = st.exhaust_velocity_m_s if st.isp_s is None else ctx.multiply(st.isp_s, G0_STANDARD)
         dv = ctx.multiply(c, ctx.ln(ctx.divide(cur, mf)))
-        results.append(StageResult(cur, mf, c, dv))
+        results.append(StageResult(cur, mf, c, dv, st.dry_mass_kg, st.propellant_mass_kg))
         total = ctx.add(total, dv)
-        log_sum = ctx.add(log_sum, ctx.multiply(st.isp_s, ctx.ln(ctx.divide(cur, mf))))
+        isp_eq = st.isp_s if st.isp_s is not None else ctx.divide(c, G0_STANDARD)
+        log_sum = ctx.add(log_sum, ctx.multiply(isp_eq, ctx.ln(ctx.divide(cur, mf))))
         cur = ctx.subtract(mf, st.dry_mass_kg)
     checks = (
         compare("Δv total = g0·Σ Isp_i·ln(m0_i/mf_i)", total, ctx.multiply(G0_STANDARD, log_sum)),
@@ -478,6 +530,132 @@ def multistage(stages: tuple, payload_kg: Decimal) -> MultistageRocket:
                                ctx.add(cur, m0), m0),
     )
     return MultistageRocket(tuple(stages), pl, tuple(results), total, checks)
+
+
+# -- dimensionado por etapas desde Δv y fracción inerte δ ------------------------------------
+
+@dataclass(frozen=True)
+class SizedStage:
+    delta_v_m_s: Decimal
+    exhaust_velocity_m_s: Decimal
+    inert_fraction: Decimal          # δ = m_inerte / m_inicial de la etapa
+    mass_ratio: Decimal              # r = m_final/m_inicial = exp(−Δv/c)
+    payload_fraction: Decimal        # λ = r − δ = m_carga de la etapa / m_inicial
+    initial_mass_kg: Decimal
+    inert_mass_kg: Decimal
+    propellant_mass_kg: Decimal
+
+
+@dataclass(frozen=True)
+class StageSizing:
+    payload_kg: Decimal
+    stages: tuple                    # primera = la de abajo
+    delta_v_total_m_s: Decimal
+    checks: tuple
+    hypotheses: tuple = ROCKET_HYPOTHESES + (
+        "etapas en serie; δ_k = m_inerte,k / m_inicial,k (incluye lo que va encima)",
+        "λ_k = exp(−Δv_k/c_k) − δ_k > 0",
+    )
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def gross_mass_kg(self) -> Decimal:
+        return self.stages[0].initial_mass_kg
+
+
+def _size(dvs: tuple, cs: tuple, deltas: tuple, payload: Decimal) -> tuple:
+    ctx = make_context()
+    out = []
+    above = payload
+    for dv, c, d in reversed(list(zip(dvs, cs, deltas))):
+        r = ctx.exp(ctx.minus(ctx.divide(dv, c)))
+        lam = ctx.subtract(r, d)
+        if lam <= 0:
+            raise ControlError(ControlStatus.INVALID,
+                               "exp(−Δv/c) ≤ δ en una etapa: esa etapa no puede dar su Δv con ninguna masa")
+        m0 = ctx.divide(above, lam)
+        mi = ctx.multiply(d, m0)
+        mp = ctx.multiply(ctx.subtract(Decimal(1), r), m0)
+        out.append(SizedStage(dv, c, d, r, lam, m0, mi, mp))
+        above = m0
+    return tuple(reversed(out))
+
+
+def _sizing_checks(st: tuple, payload: Decimal, total: Decimal) -> tuple:
+    # Segundo camino: con las masas halladas, la ecuación del cohete por etapas (multistage) da los mismos Δv.
+    ms = multistage(tuple(Stage(s.propellant_mass_kg, s.inert_mass_kg, None, s.exhaust_velocity_m_s) for s in st),
+                    payload)
+    return (compare("Δv con las masas halladas (multistage)", ms.delta_v_total_m_s, total),
+            compare("m0 = carga + Σ(inerte + propulsante)", ms.results[0].initial_mass_kg, st[0].initial_mass_kg))
+
+
+def _stage_inputs(cs, deltas, payload_kg) -> tuple:
+    if not isinstance(cs, (tuple, list)) or not cs or len(cs) != len(deltas):
+        raise ControlError(ControlStatus.INVALID, "c y δ deben tener una entrada por etapa")
+    cs = tuple(_pos(c, "velocidad de salida") for c in cs)
+    ds = tuple(_nonneg(d, "δ") for d in deltas)
+    if any(d >= 1 for d in ds):
+        raise ControlError(ControlStatus.INVALID, "δ debe ser menor que 1")
+    return cs, ds, _pos(payload_kg, "carga útil")
+
+
+def stage_sizing(delta_vs: tuple, exhaust_velocities: tuple, inert_fractions: tuple,
+                 payload_kg: Decimal) -> StageSizing:
+    """Masas de cada etapa para Δv_k dados: r = e^(−Δv/c), λ = r − δ, m0_k = m0_(k+1)/λ_k."""
+    cs, ds, pl = _stage_inputs(exhaust_velocities, inert_fractions, payload_kg)
+    if not isinstance(delta_vs, (tuple, list)) or len(delta_vs) != len(cs):
+        raise ControlError(ControlStatus.INVALID, "un Δv por etapa")
+    dvs = tuple(_pos(v, "Δv de etapa") for v in delta_vs)
+    st = _size(dvs, cs, ds, pl)
+    total = sum(dvs, Decimal(0))
+    return StageSizing(pl, st, total, _sizing_checks(st, pl, total))
+
+
+def optimal_stage_split(delta_v_total_m_s: Decimal, exhaust_velocities: tuple, inert_fractions: tuple,
+                        payload_kg: Decimal) -> StageSizing:
+    """Reparto de Δv entre etapas que minimiza m0 (Lagrange: r_k = c_k·μ·δ_k/(c_k·μ − 1), μ por bisección)."""
+    cs, ds, pl = _stage_inputs(exhaust_velocities, inert_fractions, payload_kg)
+    dv = _pos(delta_v_total_m_s, "Δv total")
+    if any(d == 0 for d in ds):
+        raise ControlError(ControlStatus.UNSUPPORTED, "con δ = 0 el óptimo no es interior (usa δ > 0)")
+    ctx = make_context()
+
+    def split(mu: Decimal) -> tuple:
+        # r_k ∈ (δ_k, 1) exige μ > 1/(c_k(1 − δ_k)).
+        return tuple(ctx.multiply(ctx.minus(c), ctx.ln(ctx.divide(ctx.multiply(ctx.multiply(c, mu), d),
+                                                                  ctx.subtract(ctx.multiply(c, mu), Decimal(1)))))
+                     for c, d in zip(cs, ds))
+
+    lo = max(ctx.divide(Decimal(1), ctx.multiply(c, ctx.subtract(Decimal(1), d))) for c, d in zip(cs, ds))
+    lo = ctx.multiply(lo, ctx.add(Decimal(1), Decimal(10) ** -40))
+    hi = ctx.multiply(lo, Decimal(2))
+    # Σ Δv_k(μ) crece con μ: tiende a Σ −c_k·ln δ_k (r_k → δ_k, carga nula) cuando μ → ∞.
+    f = lambda mu: ctx.subtract(sum(split(mu), Decimal(0)), dv)  # noqa: E731
+    sup = sum((ctx.multiply(ctx.minus(c), ctx.ln(d)) for c, d in zip(cs, ds)), Decimal(0))
+    if sup <= dv:
+        raise ControlError(ControlStatus.INVALID, "el Δv total no se alcanza con estas δ (Σ −c·ln δ ≤ Δv)")
+    while f(hi) < 0:
+        hi = ctx.multiply(hi, Decimal(2))
+        if hi > Decimal(10) ** 30:
+            raise ControlError(ControlStatus.UNSUPPORTED, "bisección del multiplicador sin cruce")
+    tol = Decimal(10) ** (-(ctx.prec - 8))
+    for _ in range(600):
+        mid = ctx.divide(ctx.add(lo, hi), Decimal(2))
+        if f(mid) < 0:
+            lo = mid
+        else:
+            hi = mid
+        if ctx.subtract(hi, lo) <= ctx.multiply(tol, hi):
+            break
+    dvs = split(ctx.divide(ctx.add(lo, hi), Decimal(2)))
+    # μ > máx 1/(c_k(1 − δ_k)) hace r_k < 1 en todas las etapas: todos los Δv_k salen positivos.
+    st = _size(dvs, cs, ds, pl)
+    total = sum(dvs, Decimal(0))
+    checks = _sizing_checks(st, pl, total) + (compare("Σ Δv_k = Δv total", total, dv),)
+    return StageSizing(pl, st, total, checks)
 
 
 # -- etapas idénticas (TU Delft AE2104) ---------------------------------------------------

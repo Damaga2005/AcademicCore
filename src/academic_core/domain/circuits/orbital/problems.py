@@ -697,19 +697,45 @@ def duracion_encendido(*, initial_mass: str, mass_flow: str, exhaust_velocity: s
 
 
 def cohete_multietapa(*, stages: list, payload: str) -> MultistageRocket:
-    """Cohete por etapas; cada etapa es ``{"propellant", "dry", "isp"}`` (primera = la de abajo)."""
+    """Cohete por etapas; cada etapa es ``{"propellant", "dry", "isp" | "exhaust_velocity"}`` (primera = la de abajo)."""
     if not isinstance(stages, (list, tuple)) or not stages:
         raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
     parsed = []
     for k, st in enumerate(stages, 1):
         who = f"etapa {k}"
+        if isinstance(st, dict) and (("isp" in st) == ("exhaust_velocity" in st)):
+            raise ControlError(ControlStatus.INVALID, f"{who}: da «isp» o «exhaust_velocity» (uno)")
         parsed.append(Stage(
             S.parse_positive(_req(st, "propellant", who), "mass", label=f"{who}: propulsante"),
             S.parse_nonnegative(_req(st, "dry", who), "mass", label=f"{who}: masa seca"),
-            S.parse_positive(_req(st, "isp", who), "time", label=f"{who}: Isp"),
+            S.parse_positive(st["isp"], "time", label=f"{who}: Isp") if "isp" in st else None,
+            None if "isp" in st else S.parse_positive(st["exhaust_velocity"], "speed",
+                                                       label=f"{who}: velocidad de salida"),
         ))
     res = multistage(tuple(parsed), S.parse_nonnegative(payload, "mass", label="carga útil"))
     require_verified(res.checks, "cohete multietapa")
+    return res
+
+
+def dimensionar_etapas(*, exhaust_velocities: list, inert_fractions: list, payload: str,
+                       delta_v: list | None = None, delta_v_total: str | None = None) -> RK.StageSizing:
+    """Masas por etapa desde Δv, c y δ (δ = inerte/inicial de la etapa); primera = la de abajo.
+
+    ``delta_v``: un Δv por etapa; o ``delta_v_total``: el motor reparte el Δv para minimizar m0."""
+    if (delta_v is None) == (delta_v_total is None):
+        raise ControlError(ControlStatus.INVALID, "da los Δv por etapa o el Δv total (uno de los dos)")
+    if not isinstance(exhaust_velocities, (list, tuple)) or not isinstance(inert_fractions, (list, tuple)):
+        raise ControlError(ControlStatus.INVALID, "c y δ van en listas, una entrada por etapa")
+    cs = tuple(S.parse_positive(c, "speed", label="velocidad de salida") for c in exhaust_velocities)
+    ds = tuple(_number(d, "δ") for d in inert_fractions)
+    pl = S.parse_positive(payload, "mass", label="carga útil")
+    if delta_v is not None:
+        if not isinstance(delta_v, (list, tuple)):
+            raise ControlError(ControlStatus.INVALID, "los Δv por etapa van en una lista")
+        res = RK.stage_sizing(tuple(S.parse_positive(v, "speed", label="Δv de etapa") for v in delta_v), cs, ds, pl)
+    else:
+        res = RK.optimal_stage_split(S.parse_positive(delta_v_total, "speed", label="Δv total"), cs, ds, pl)
+    require_verified(res.checks, "dimensionado de etapas")
     return res
 
 
