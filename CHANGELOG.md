@@ -15,6 +15,7 @@
   - «A_scint_Deep»: 54 × 2 = 108 valores, sin discrepancias.
 
   Necesitan los mapas en caché: el test es local, no se ha ejecutado en CI.
+- `satcom/refractivity.py` (`ae-refractivity/1`): Nwet desde t, H y P (P.453-14, ecs. 4, 8 y 9). UP-21 pasa de HUECO a ORACULO: no hay caso oficial.
 
 ## 2026-12-08 - AerospaceLab: trayectoria parabólica (Barker), AS-29 de HUECO a OFICIAL
 

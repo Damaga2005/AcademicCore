@@ -211,7 +211,7 @@ redondeo documentada (1 < x ≤ 1 + 1E-45 → x = 1) y el test pasó de tolerar 
   relativa a ρ (P.453). Con θ < 5° el motor responde UNSUPPORTED: el Anexo 2 no fija límite, es un supuesto.
 - XPD: escalado en frecuencia y polarización (§4.3), estadística conjunta (§4.2) y la frontera de los tramos
   de Cf y V(f) en 9, 20, 36 y 40 GHz (el texto impreso no deja ver ≤/<; supuesto documentado en el módulo).
-- Nwet desde t y H (P.453): no implementado.
+- Nwet desde t y H (P.453-14, ecs. 4, 8 y 9): implementado en `satcom/refractivity.py` (`ae-refractivity/1`), **sin caso oficial**. Se compara con identidades del texto, con N(ec. 2) − Ndry y con la fórmula de Buck (1981) al 0,5 % (`tests/test_aero_propagacion_nwet_humedad.py`). Estado: ORACULO.
 - Centelleo a θ < 5° (§2.4.3): cerrado el 2026-12-08 con `satcom/scintillation_site.py` (`ae-scint-site/1`) y
   `satcom/refraction.py` (P.834-9 §4, `ae-refraction/1`). La comprobación por segundo camino resuelve la ec. (12)
   por bisección; las ecs. (13)-(14) difieren ≤ 0,0128° en h ∈ [0, 3] km, de ahí la tolerancia de 0,02°.

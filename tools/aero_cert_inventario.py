@@ -155,7 +155,7 @@ ITEMS = [
     ("UP-18", "A-03", "Vapor método 2 (V medido)", "ORACULO", "sin caso propio"),
     ("UP-19", "A-03", "XPD escalado §4.3", "ORACULO", "sin caso"),
     ("UP-20", "A-03", "XPD estadística conjunta §4.2", "HUECO", "no implementado"),
-    ("UP-21", "A-03", "Nwet desde t y H (P.453)", "HUECO", "no implementado"),
+    ("UP-21", "A-03", "Nwet desde t y H (P.453)", "ORACULO", "Buck 1981 e identidades; sin caso oficial"),
     ("UP-22", "A-03", "Centelleo poco profundo §2.4.3", "OFICIAL",
      "tests/test_aero_propagacion_centelleo_emplazamiento.py"),
     ("UP-26", "A-03", "P.834 §4 ángulo aparente (ecs. 9-14)", "OFICIAL",
