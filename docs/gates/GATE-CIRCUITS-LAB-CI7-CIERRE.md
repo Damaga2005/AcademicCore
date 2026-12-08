@@ -122,3 +122,26 @@ cuentan aquí.
 > reverificación se hicieron en `GATE-CIRCUITS-LAB-CI7-15.md`, que además
 > encontró y corrigió que el zoom/pan de `ui/plot.py` no estaba conectado. CI-7
 > sigue sin cierre formal; los motivos están en ese gate.
+
+## 8. Cierre formal del 2026-12-07 (con desviaciones)
+
+Suite de CI-7 ejecutada hoy (`python -m pytest tests/test_circuits_ci7*.py -m "not external"`,
+68 ficheros): **un solo fallo**, el objetivo de rendimiento del §8.15
+(`test_un_millon_de_puntos_peor_fotograma_y_p90`): el peor de 60 fotogramas
+cumple < 50 ms, pero el p90 no baja de 1/60 s (17,6 ms en una ejecución y
+32,2 ms en otra; el umbral es 16,7 ms). **El usuario dio por válida esa
+desviación el 2026-12-07**; el umbral del test no se ha tocado.
+
+Dos fallos reales de la misma suite, corregidos hoy:
+
+- `test_pdf_una_pagina_por_paso_con_la_lista_de_datos`: el PDF salía sin texto
+  extraíble (solo trazados, sin fuentes ni `Tj`).
+- `test_los_colores_del_gif_son_los_de_la_pantalla`: el mismo lienzo pintaba
+  distinto en ARGB32 y RGB32 (261 píxeles muestreados).
+
+Causa raíz común: el backend Qt `offscreen` arranca sin fuentes. Arreglo:
+`tests/conftest.py` apunta `QT_QPA_FONTDIR` a las fuentes del sistema si no
+está fijado. Con fuentes, ambos tests pasan.
+
+Lo que este cierre **no** tiene: CI de GitHub ejecutada, pruebas `external`
+(ngspice/LTspice/LibreOffice/Word) ni medida en pantalla real.

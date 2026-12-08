@@ -1,0 +1,10 @@
+* EHU-FET-05: autopolarizacion JFET canal N
+* Enunciado: RD = 12k, RG = 1M, RS = 470, VDD = 30 V, IDSS = 3 mA, |VP| = 2.4 V.
+* Tarjeta SPICE del JFET: BETA = IDSS/VP^2 = 3m/2.4^2, VTO = -VP.
+VDD 1 0 30
+RD 1 2 12k
+J1 2 3 4 JFETN
+RS 4 0 470
+RG 3 0 1MEG
+.model JFETN NJF(BETA=5.208333333333333e-4 VTO=-2.4)
+.end

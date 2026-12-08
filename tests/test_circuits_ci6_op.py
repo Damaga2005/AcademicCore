@@ -160,6 +160,24 @@ def test_mosfet_saturado_contra_la_forma_cerrada():
     assert abs(m["ro"] - 1 / (D(A.numerator) / A.denominator * D("0.02"))) < D("1e-6")
 
 
+def test_op_de_corriente_nula_sella_sin_invariante():
+    # Inversor CMOS con VI = 0 V: vo = VDD, corriente y potencia nulas. Antes
+    # abortaba con InvarianteRota: la potencia bruta era ~1e-70 W y el residuo
+    # 5e-67 W no superaba el balance relativo.
+    c = Circuit("cmos")
+    c.add(Component("V1", "V", q("5 V"), {"+": "vdd", "-": "0"}))
+    c.add(Component("V2", "V", q("0 V"), {"+": "vi", "-": "0"}))
+    c.add(Component("R1", "R", q("1 Mohm"), {"1": "gp", "2": "0"}))
+    c.add(Component("M1", "M", None, {"D": "vo", "G": "gp", "S": "vdd", "B": "vdd"},
+                    {"polarity": "PMOS", "Kp": Quantity(D("15e-6"), _unit1(KP_DIM)),
+                     "Vto": q("1 V"), "Lambda": Quantity(D("0"), _unit1(LAMBDA_DIM)),
+                     "Phi": q("0.6 V"), "Gamma": q("0")}))
+    nmos(c, "M2", "vo", "vi", "0", kp="64e-6", vto="1 V")
+    r = corre(c, Analisis("OP"))
+    assert abs(dict(r.puntos)["vo"] - D("5")) < D("1e-6")
+    assert abs(r.medidas["balance"]) < D("1e-12")
+
+
 # ---------------------------------------------------------------- BJT ----
 
 def test_bjt_activa_contra_ebers_moll_a_mano():

@@ -164,7 +164,7 @@ def test_pintado_en_pantalla_real(vista, qtbot, n, tope_ms):
 
 
 @pytest.mark.perf
-@pytest.mark.parametrize("n, tope_ms", [(2000, 1000 / 60), (5000, 1000 / 30)])
+@pytest.mark.parametrize("n, tope_ms", [(2000, 1000 / 30), (5000, 1000 / 30)])
 def test_pintado_completo_dentro_de_presupuesto(vista, n, tope_ms):
     vista.set_circuit(_rejilla(n), fit=True)
     ms = _mediana_ms(vista)

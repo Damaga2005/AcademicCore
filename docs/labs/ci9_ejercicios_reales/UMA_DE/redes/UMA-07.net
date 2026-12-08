@@ -1,0 +1,8 @@
+* UMA-07 - Examen extraordinario II 03/04 (PDF p. 37) - problema 1(b)
+* Dos diodos con modelo linealizado Vgamma=0.7 V, RD=50 ohm; R=0.95k, E1=E2=10 V.
+* Io es la corriente de R con referencia vo -> E2 (la solucion da Io=-9.3 mA).
+V2 c 0 10
+R1 vo c 0.95k
+D1 vo 0 TRAMOS
+D2 vo e TRAMOS
+V1 e 0 10

@@ -1,0 +1,11 @@
+* UVIGO-DE-04 · 11_DE_uvigo_J00_4.pdf, pág. 1 · Junio 2000, ejercicio 41 (UVigo, DE I)
+* Se pide: tensión en el punto A y sentido de la corriente por R.
+* Respuesta oficial: VA = −2,35 V; IR = −5 mA (5 mA de masa a A); VDS1 = 12,35 V; VDS2 = −7,65 V.
+* T1: N-JFET |VP| = 6 V, |IDss| = 3 mA; T2: P-JFET |VP| = 5 V, |IDss| = 8 mA;
+* VDD1 = 10 V, VDD2 = −10 V, R = 470 Ω; ambas puertas unidas a su surtidor (VGS = 0).
+J1 vdd1 a a J
+J2 vdd2 a a J
+R1 a 0 470ohm
+V1 vdd1 0 10V
+V2 0 vdd2 10V
+.end

@@ -1,0 +1,11 @@
+* UMA-15 - Examen ordinario ITIG 05/06 (PDF p. 79) - problema 1
+* Inversor RTL con RL en la salida: VCC=5 V, RB1=RB2=100k, RC=RL=200k,
+* BJT a tramos (VBEon=0.7 V, beta=100, VCEsat=0.2 V). Se pide vo(vi) analitica.
+V1 vcc 0 5
+V2 vi 0 1
+R1 vi b 100k
+R2 b 0 100k
+R3 vcc c 200k
+R4 c 0 200k
+Q1 c b 0 QP
+* vo = tension de colector

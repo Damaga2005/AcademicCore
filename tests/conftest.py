@@ -40,6 +40,18 @@ except ImportError:  # sin PySide6 instalado: los tests de UI ya fallan por su c
 if hasattr(os, "geteuid") and os.geteuid() == 0:
     os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
 
+# El backend offscreen de Qt no trae fuentes (Qt ya no las empaqueta) y sin
+# fuentes se pierde el texto del PDF exportado y el mismo lienzo pinta distinto
+# según el formato de imagen de destino. Se apunta a las fuentes del sistema si
+# no se ha fijado otra carpeta; solo lo usan las plataformas que lo consultan.
+if not os.environ.get("QT_QPA_FONTDIR"):
+    _fuentes = {
+        "win32": os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"),
+        "darwin": "/System/Library/Fonts",
+    }.get(sys.platform, "/usr/share/fonts")
+    if os.path.isdir(_fuentes):
+        os.environ["QT_QPA_FONTDIR"] = _fuentes
+
 CP1252_NODE = "tests/test_f3_golden.py::TestGolden::test_html_corpus"
 SYMLINK_NODE = "tests/test_f4_security.py::test_document_symlink_escape_refused"
 

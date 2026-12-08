@@ -1,0 +1,107 @@
+# CI-9 · Validación de ejercicios reales de DE y CA contra el motor
+
+Fecha: 2026-12-07 · Protocolo: `PROTOCOLO.md` · Detalle por colección en `<COLECCION>/CATALOGO.md` e `INFORME.md`.
+
+Primera pasada en paralelo, cuatro subagentes, uno por colección, con un máximo de 15 casos cada uno. **No es la colección completa**: es una muestra acotada para medir el terreno.
+
+## Recuento global
+
+| Colección | Intentados | Coinciden | Parciales | No soportados | Excluidos | Discrepan |
+|---|---:|---:|---:|---:|---:|---:|
+| EHU_DE (UPV/EHU) | 14 | 4 | 4 | 6 | 0 | 0 |
+| UMA_DE (Universidad de Málaga) | 10 | 3 | 3 | 4 | 0 | 0 |
+| UVIGO_DE (Universidade de Vigo) | 5 | 3 | 0 | 1 | 1 | 0 |
+| CA_UNR (CA: UNR, EHU, UVigo, UCA) | 15 | 2 | 0 | 2 | 11 | 0 |
+| **Total** | **44** | **12** | **7** | **13** | **12** | **0** |
+
+Solo los 12 casos «coincide» cuentan como resueltos por el motor; los parciales no. Un conjunto que coincide valida esos ejercicios, no el motor en general.
+
+## Defectos reales del motor (reproducidos por los subagentes)
+
+1. **`calc_is_diodo` lanza `DivisionByZero`** al calcular `rd` en polarización inversa grande (EHU).
+2. **Sellado del OP con corriente y potencia nulas**: aborta con `InvarianteRota` porque el balance relativo no tolera potencia bruta cero (UMA-05, `VI = 0 V`).
+
+Los casos están en los catálogos; no se ha tocado código (`git status`: ninguna modificación en `src/`).
+
+## Carencias del motor (consolidadas, sin implementar)
+
+Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas que eran **defectos** (rd del diodo en inversa y sellado del OP con potencia nula) están corregidas y con test de regresión desde el 2026-12-07.
+
+### Diodo y modelos a tramos
+- Diodo con modelo de tensión umbral (`Vγ`, `Rd`) no representable en el solver no lineal, que exige `Is`, `n`, `Vt`; tampoco LED con `Vγ`.
+- `tramos` no admite mezclar diodos `Vγ` con MOS o BJT, ni devuelve potencias.
+- No hay extracción de parámetros del diodo (`m`, `I0`, `Vγ`, `Rf`) desde puntos I-V.
+
+### BJT
+- BJT a tramos en circuito (`VBEon`, `β`, `VCEsat`): el solver exige Ebers-Moll con `Is`.
+- Cadena γ, αT, α, IC0 incompleta (solo βF, y difiere 5,9× de la solución oficial).
+- Política de diseño rígida (`V_E = V_CC/10`, `I_2 = 10·I_B`) frente a otros criterios de diseño.
+- Sin efecto Early en la corriente: `calc_espejo` usa `VA` solo para `Rout` y Ebers-Moll no tiene `VA`.
+
+### MOS
+- MOS de vaciamiento (`Vto < 0`): lo rechazan el modelo nivel 1 y `calc_inversor_mos`.
+- `calc_mos_canal` exige μ y `calc_mos_estructura` no acepta carga de óxido junto a φm.
+- El inversor CMOS del motor ata ambas puertas.
+- `gm` incluye `(1+λVDS)` frente a la convención del curso (documentado; no es un error de cálculo).
+
+### JFET
+- JFET + diodo por tramos; fuente de corriente JFET con rango de cumplimiento y límites de potencia.
+- Diseño inverso de JFET y ganancia de pequeña señal JFET como salida.
+
+### Semiconductores
+- Generación-recombinación en volumen y superficie; transitorio de exceso.
+- Inversa resistividad/movilidad → dopaje.
+- `calc_portadores`: `ni(T)` directa y fracciones de ionización parcial.
+- `calc_resistencia_barra`: fotorresistencia intrínseca (dopaje 0 y movilidades del enunciado).
+
+### Lógica y análisis
+- Familias lógicas (niveles, márgenes, fan-out, consumo), incluida RTL.
+- Resolución inversa desde medidas.
+- Análisis simbólico por regiones (`vo(vi)` e intervalos de validez).
+
+### CA
+- PLL: síntesis con divisores/mezcladores, filtro polo-cero (PI), tiempo de captura y error de fase.
+- Convertidores: diseño inverso (bits↔resolución, `Vref`, reloj del SAR).
+- Estabilidad: síntesis de la red de compensación `β(s)`.
+- Osciladores: criterio de Barkhausen automático (cruces de fase).
+- Tabla de AO contrastados sin el LF155; falta un montaje de AO ideal genérico para el Sallen-Key.
+
+### Diseño inverso general
+- `calc_rc_tau`/`calc_filtro_rc` no despejan `R`; no hay `gm → IC` ni `gm`/`fB → W`/`ID` del MOS.
+## Qué queda pendiente
+
+- **UMA**: índice de los 15 exámenes con ejercicios sin intentar en `UMA_DE/INFORME.md`.
+- **EHU**: muchos ejercicios esconden el circuito en figuras rasterizadas; quedan listados sin transcribir.
+- **Colecciones no intentadas todavía**: MIT 6.012, Berkeley EE 105 y los materiales de CA de PLL/convertidores/ruido (no descargados en esta sesión).
+
+## Material
+
+`docs/labs/ci9_ejercicios_reales/` contiene el protocolo y una carpeta por colección con catálogo, informe y netlists. Los PDF de las fuentes están en `C:\Users\dmart\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf` y el catálogo de enlaces en `docs/labs/_cierre_2026-12-07/EJERCICIOS_DE_CA.md`.
+
+## Segunda tanda (2026-12-08)
+
+Cinco subagentes más. **67 ejecuciones**, de las cuales **11 son revisiones** de casos de la primera tanda (10 de EHU y UMA-05a), así que no son casos únicos.
+
+| Colección | Casos | Coinciden | Discrepan | Parciales | No soportados | Excluidos |
+|---|---:|---:|---:|---:|---:|---:|
+| EHU_DE_2 (10 revisiones + 5 nuevos) | 15 | 1 | 0 | 6 | 8 | 0 |
+| UMA_DE_2 (exámenes 7-11, 1 revisión) | 11 | 1 (+1 rev.) | 0 | 0 | 9 | 0 |
+| UMA_DE_3 (exámenes 12-16) | 12 | 0 | 0 | 2 | 9 | 1 |
+| MIT_612 (6 exámenes con solución) | 15 | 8 | 1 | 3 | 3 | 0 |
+| CA_EXTRA (PLL, convertidores, ruido, estabilidad) | 14 | 1 | 0 | 2 | 8 | 3 |
+| **Total** | **67** | **11 (+1 rev.)** | **1** | **13** | **37** | **4** |
+
+### Validación de las dos correcciones del motor
+
+- **`calc_is_diodo` en inversa**: `EHU-DIO-02b` pasa de no soportado a **coincide** (−9,872616·10⁻¹¹ A frente a −9,86·10⁻¹¹ A oficiales).
+- **Sellado del OP con potencia nula**: `UMA-05a` (antes parcial) ahora **coincide**: `vo = 5 V`, `P = 0`.
+
+### Discrepancia diagnosticada
+
+`MIT-612-15` (ganancia de un inversor CMOS): el motor da Av = −8,33 y la solución oficial −6,6. No es un error de cálculo: el motor usa `gm = 2·ID·(1+λVDS)/(VGS−VT)`, coherente con Shichman-Hodges, y la solución oficial desprecia el factor `(1+λVDS)`. La terminación de 1 GΩ del netlist es una ayuda numérica declarada (< 0,01 % de efecto), no un elemento del enunciado.
+
+### Lectura
+
+- La mejor cosecha es la de **MIT 6.012** (8 de 15): son problemas de circuito y el motor está fuerte ahí.
+- Las colecciones con más peso de física del dispositivo o de modelos a tramos (UMA, PLL, MOS de vaciamiento) siguen dando mayoría de «no soportado».
+- Los «parciales» no cuentan como resueltos; los «excluidos» son por falta de respuesta oficial.

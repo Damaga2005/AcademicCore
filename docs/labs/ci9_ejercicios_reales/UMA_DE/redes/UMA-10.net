@@ -1,0 +1,10 @@
+* UMA-10 - Examen extraordinario ITIG 05/06 (PDF p. 87) - problema 1
+* Red lineal: ICC=0.01 mA; R1=R2=R3=300k en paralelo (Req1=100k) y
+* R4=R5=R6=300k en paralelo (Req2=100k); vo sobre Req2.
+I1 0 top 0.01m
+R1 top vo 300k
+R2 top vo 300k
+R3 top vo 300k
+R4 vo 0 300k
+R5 vo 0 300k
+R6 vo 0 300k

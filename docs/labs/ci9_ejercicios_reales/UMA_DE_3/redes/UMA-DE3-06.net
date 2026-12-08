@@ -1,0 +1,14 @@
+* UMA-DE3-06: UMA DE, Examen 14 (ITIS 07/08 septiembre, 3-9-2008), P1
+* Inversor RTL (Q) + inversor CMOS (M1 NMOS, M2 PMOS) + LED D con RD.
+* Vi=VDD=5 V (el otro caso, Vi=0, es V2 0).
+V1 vdd 0 5
+V2 vi 0 5
+R1 vi b 10k
+Q1 c b 0 QMOD
+R2 vdd c 6k
+R3 c a 12k
+D1 a 0 DMOD
+M1 vo c 0 0 NMOS
+M2 vo c vdd vdd PMOS
+.model NMOS NMOS (LEVEL=1 KP=50u VTO=1.5 LAMBDA=0 PHI=0 GAMMA=0)
+.model PMOS PMOS (LEVEL=1 KP=50u VTO=-1.5 LAMBDA=0 PHI=0 GAMMA=0)

@@ -561,7 +561,11 @@ def calc_is_diodo(dn: str, dp: str, ln: str, lp: str, na: str, nd: str, area: st
             tr.anade("vt", "kT/q dado por el enunciado", despues=f"V_T = {vt} V",
                      motivo="el enunciado fija kT/q; no se deduce de T")
         i_v = i_s * (V / vt).exp() - i_s
-        rd = vt / (i_v + i_s)
+        # r_d = V_T/(I + I_S) = V_T/(I_S·e^(V/V_T)). En inversa, I + I_S se
+        # cancela a 0 con la precisión del contexto y la exponencial puede
+        # subdesbordar: se usa la forma equivalente sin cancelación.
+        x = V / vt
+        rd = (vt / i_s) * (-x).exp() if x < 0 else vt / (i_s * x.exp())
         tr.anade("regimen", "largo si W ≥ 3L; corto si W < 3L (por cada lado)",
                  despues=f"zona p: {reg_n}; zona n: {reg_p}",
                  motivo="la longitud efectiva de difusión es la menor entre L y el ancho neutro")

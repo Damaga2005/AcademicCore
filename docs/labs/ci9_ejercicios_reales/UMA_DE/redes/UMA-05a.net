@@ -1,0 +1,10 @@
+* UMA-05a - Examen ordinario II 03/04 (PDF p. 27) - problema 2, VI=0 V
+* CMOS: betaN=64 uA/V2, betaP=15 uA/V2, VTN=VTP=1 V, VDD=5 V.
+* La puerta del PMOS se conecta a masa por RG=1M (Vi solo mueve el NMOS).
+V1 vdd 0 5
+V2 vi 0 0
+R1 gp 0 1meg
+M1 vo gp vdd vdd PMOS W=100u L=100u
+M2 vo vi 0 0 NMOS W=100u L=100u
+.model PMOS PMOS (LEVEL=1 KP=15u VTO=-1 LAMBDA=0 PHI=0 GAMMA=0)
+.model NMOS NMOS (LEVEL=1 KP=64u VTO=1 LAMBDA=0 PHI=0 GAMMA=0)

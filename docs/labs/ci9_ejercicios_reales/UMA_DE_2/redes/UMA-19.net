@@ -1,0 +1,11 @@
+* UMA-19 - Examen ITIS 06/07 junio (PDF p. 93) - problema 5
+* Inversor CMOS (M1: beta=20u, VTn=1.5; M2: beta=75u, VTp=1) con rama de carga
+* R=100k en serie con el LED (Vg=1.25 V) desde VDD hasta Vo. VDD=5 V, Vi=5 V.
+V1 vdd 0 5
+V2 vi 0 5
+M1 vo vi 0 0 MN W=100u L=100u
+M2 vo vi vdd vdd MP W=100u L=100u
+R1 vdd nL 100k
+D1 nL vo DLED
+.model MN NMOS (LEVEL=1 KP=20u VTO=1.5 LAMBDA=0 PHI=0 GAMMA=0)
+.model MP PMOS (LEVEL=1 KP=75u VTO=-1 LAMBDA=0 PHI=0 GAMMA=0)

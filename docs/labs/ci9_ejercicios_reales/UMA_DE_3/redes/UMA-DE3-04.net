@@ -1,0 +1,15 @@
+* UMA-DE3-04: UMA DE, Examen 13 (ITIS 07/08 junio, 11-6-2008), P5
+* Inversor NMOS con carga de empobrecimiento y dos LED en paralelo.
+* M1: VT1=1 V, beta1=100 uA/V2 (Vi en la puerta). M2: VT2=-1 V, beta2=200 uA/V2,
+* puerta unida a su fuente (Vo). LED D1: Vgamma=1.2 V; D2: Vgamma=2.25 V; R=4k; VDD=5 V.
+V1 vdd 0 5
+V2 vi 0 0
+M1 vo vi 0 0 NMOS1
+M2 vdd vo vo 0 NMOS2
+R1 n2 0 4k
+* LED con modelo tension umbral: no hay Is/n, el motor pide Shockley (Is, n, Vt).
+D1 vo n2 DMOD1
+D2 vo n2 DMOD2
+.model NMOS1 NMOS (LEVEL=1 KP=100u VTO=1 LAMBDA=0 PHI=0 GAMMA=0)
+* VTM2 = -1 V: el motor exige Vto > 0 (no modela MOS de vaciamiento).
+.model NMOS2 NMOS (LEVEL=1 KP=200u VTO=-1 LAMBDA=0 PHI=0 GAMMA=0)

@@ -1,0 +1,78 @@
+# CI-9 · UMA DE (3) · Informe de la pasada: exámenes 12-16
+
+Colección: **Dispositivos Electrónicos: Exámenes Resueltos (2002-2009)** (UMA, R. Navas-González),
+`31_DE_uma_examenes.pdf`, 128 páginas. Rango: **exámenes 12 a 16** (págs. 99-128).
+Protocolo: `docs/labs/ci9_ejercicios_reales/PROTOCOLO.md`. Catálogo detallado: `CATALOGO.md`.
+Fecha: 2026-12-07.
+
+## Recuento
+
+| Concepto | Nº |
+|---|---|
+| Casos intentados en esta pasada (máx. 15) | **12** |
+| En alcance (enunciado, datos y respuesta oficial transcritos) | 11 |
+| **coincide** | **0** |
+| **discrepa** | **0** |
+| **parcial** | **2** (UMA-DE3-05, UMA-DE3-07) |
+| **no soportado** | **9** (UMA-DE3-01, 02, 04, 06, 08, 09, 10, 11, 12) |
+| **excluido** | **1** (UMA-DE3-03: sin solución oficial en el examen y duplicado de UMA-03) |
+
+Los problemas de teoría (tipos de diodos, corriente en semiconductores, inversor CMOS
+explicado, memorias RAM/ROM, estructura del BJT/MOS, unión PN, movilidad, Schottky, PMOS...) no
+son magnitudes calculables y no se cuentan como casos. Un conjunto que coincide valida solo
+esos ejercicios, no el motor en general: aquí ni siquiera hay uno que coincida del todo.
+
+## Lo que el motor resolvió
+
+- **UMA-DE3-07** (Examen 14, P2b): red lineal con puerto `A(+)=0`, `B(-)`.
+  `resolver_dc(c, "THEVENIN", ("0","B"))` da `Vth = 4.5 V` y `Rth = 15/14 kΩ`;
+  `resolver_dc(c, "NORTON", ("0","B"))` da `In = 4.2 mA` y `Rn = 15/14 kΩ`. Los tres
+  valores coinciden con la solución oficial. Es **parcial** porque el apartado (a)
+  (`Rx = 1 kΩ` para `I = 1 mA`) es un diseño inverso que el motor no resuelve y `Rx` se
+  toma de la respuesta oficial para montar la red de (b).
+
+Y parcialmente:
+
+- **UMA-DE3-05** (Examen 13, P6): la calculadora `CI-CALC-bjt-q` (`calc_bjt_q`), con los
+  datos del enunciado y `VBE = 0.63 V`, da `VE = 0.57 V`, `IE = 0.57 mA`, `IC = 0.47 mA`,
+  `VCE = 0.2 V` y región **saturación**: coincide con `VO = 0.57 V`, `IE`, `IC` y la prueba
+  de saturación. No da `IB`, `IB1`, `IB2`, `ICC`, `P(VCC)` ni `P(RE)`.
+
+## Carencias del motor encontradas (se anotan, no se implementan aquí)
+
+1. **Resolución inversa**: determinar el valor de una fuente (o de `vi`) a partir de
+   tensiones/corrientes medidas no tiene entrada en el motor
+   (UMA-DE3-01, UMA-DE3-08, UMA-DE3-11; es la carencia 6 del informe UMA_DE).
+2. **Familias lógicas RTL**: no hay calculadora de niveles lógicos, márgenes de ruido,
+   fan-out ni extracción de `VBEon`/`VCEsat`/`β` desde la curva de transferencia
+   (UMA-DE3-02, UMA-DE3-09).
+3. **MOS de vaciamiento** (`Vto < 0`): el modelo nivel 1 del motor exige `Vto > 0`
+   (UMA-DE3-04).
+4. **BJT a tramos** (`VBEon`, `β`, `VCEsat`) en circuito: el solver no lineal exige
+   Ebers-Moll con `Is`, `Bf`, ... y el enunciado no los da
+   (UMA-DE3-05, UMA-DE3-06, UMA-DE3-11).
+5. **Modelos mixtos**: no se pueden combinar MOS y diodos de tensión umbral en el mismo
+   análisis (UMA-DE3-04, UMA-DE3-10, UMA-DE3-12).
+6. **LED con modelo tensión umbral**: el diodo del motor exige Shockley (`Is`, `n`, `Vt`);
+   el enunciado solo da `Vγ` y no se inventan parámetros (UMA-DE3-10, UMA-DE3-12).
+
+## Qué no está probado
+
+- No hay ningún caso «coincide» completo en este rango: el único apartado resuelto por el
+  motor (UMA-DE3-07b) valida solo ese circuito con esos valores.
+- Las redes de los casos no soportados se transcribieron de la Figura y de las ecuaciones de
+  nudos/mallas de la solución oficial (la figura del PDF es dibujo vectorial); no se ha
+  comprobado visualmente el dibujo, así que la transcripción es la mejor lectura de los
+  datos y ecuaciones, no una prueba de que la topología sea exacta en todos sus detalles.
+- En UMA-DE3-02 la solución oficial imprime `VBEon = 0.662 V`, incoherente con la tabla
+  (`VIL = 0.622 V`), que es el valor con el que salen `n = 36` y `β = 50`. Se transcribe
+  la errata, no se corrige.
+- No se ha ejecutado la suite completa de tests ni CI: solo comandos dirigidos sobre los
+  casos de esta carpeta.
+
+## Pendiente
+
+Lo pendiente es del motor, no de esta carpeta: la resolución inversa de fuentes, la
+calculadora de familias lógicas (RTL), el MOS de vaciamiento, el BJT a tramos y la
+combinación MOS + diodo de tensión umbral. Con ellas se podrían reabrir UMA-DE3-01,
+02, 04, 05, 06, 08, 09, 10, 11 y 12.

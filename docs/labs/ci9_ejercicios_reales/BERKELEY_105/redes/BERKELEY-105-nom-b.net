@@ -1,0 +1,9 @@
+* BERKELEY-105 nominal, circuito (b): espejo de corriente con polarizacion por replica.
+* La figura del enunciado es una imagen: topologia segun la solucion oficial (H4_Q2_solution.pdf).
+* RB = 4,344882 kOhm fija el punto nominal Io = 1 mA (VBE = 0,655118 V).
+VCC 1 0 DC 5
+RB 1 2 4.344882k
+Q3 2 2 0 NPN
+Q2 3 2 0 NPN
+RL 1 3 1k
+.model NPN NPN (Is=10f Bf=1T)
