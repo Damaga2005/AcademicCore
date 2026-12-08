@@ -1,12 +1,12 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **Auditado y Verificado contra 149 Calculadoras de AcademicCore** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
+Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08: el estado original decía «Auditado y Verificado contra 149 Calculadoras», afirmación que la evidencia no sostiene; ver §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---
 
 ## 0. Propósito y Alcance del Archivo Oficial de Exámenes
 
-Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](file:///C:/Users/dmart/Documents/AcademicCore-mathlab/docs/labs/PHYSICS_LAB.md). Sistematiza la totalidad del archivo oficial de exámenes del **Departament de Física de la Universitat Politècnica de Catalunya (ETSETB, grados GREELEC / TIC)**:
+Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](PHYSICS_LAB.md). Sistematiza la totalidad del archivo oficial de exámenes del **Departament de Física de la Universitat Politècnica de Catalunya (ETSETB, grados GREELEC / TIC)**:
 * **Archivo de Exámenes Finales:** 15 convocatorias de Mecánica y Termodinámica (168 páginas) + **4 convocatorias de Finales de Electromagnetismo** (2021 a 2024).
 * **Archivo de Exámenes Parciales:** 11 exámenes parciales de Mecánica y Termodinámica (87 páginas) + **6 exámenes parciales de Electromagnetismo** (2019 a 2025).
 * **Colección Oficial de Problemas de Aula:** *Problemes d'Electromagnetisme* (M. Net, Departament de Física UPC), con **141 problemas resueltos paso a paso** a lo largo de 6 capítulos fundamentales y respuestas oficiales detalladas.
@@ -14,7 +14,7 @@ Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](file:
 * **Total Global:** **36 convocatorias universitarias oficiales completas, 141 problemas de referencia de M. Net y 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
 
 Su propósito es:
-1. **Verificación experimental y analítica:** Demostrar que las 149 calculadoras del laboratorio resuelven con exactitud numérica y analítica cualquier ejercicio propuesto en la carrera.
+1. **Fuente de casos de validación:** Servir de catálogo de ejercicios con solución oficial contra los que contrastar las calculadoras del laboratorio. *(Revisado el 2026-12-08: la redacción original prometía «demostrar que las calculadoras resuelven cualquier ejercicio de la carrera»; un conjunto finito de casos solo valida esos casos — AGENTS.md, reglas 1 y 2.)*
 2. **Complemento de teoría docente:** Explicitar los teoremas, convenios de signos, aproximaciones y justificaciones físicas requeridas por el tribunal docente.
 3. **Catálogo de trampas, casos límite y excepciones:** Codificar las singularidades físicas recurrentes (conexiones a tierra y redistribución de cargas, dieléctricos multicapa, transición en vacío vs dieléctrico, conductores intermedios en condensadores, cilindros coaxiales y balances de Poynting, polígonos regulares, régimes pulsados y análisis espectral CW).
 4. **Especificaciones para generación de gráficas correctas:** Definir los requisitos formales de visualización para perfiles de campo $E(r)$, potencial $V(r)$, potencial por tramos en conductores $V(x)$, convergencia poligonal $B_n(n)$, diagramas termodinámicos $p-V$, trazas multicanal de osciloscopio con trigger, diagramas $(z, t)$ y elipses de polarización.
@@ -576,7 +576,17 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ---
 
-## 5. Auditoría y Certificación de las 149 Calculadoras
+## 5. Auditoría de muestras de las calculadoras (no es certificación)
+
+> **Revisión del 2026-12-08.** Este apartado se titulaba «Auditoría y Certificación de las 149 Calculadoras». Comprobado en el código y ejecutado hoy en local:
+>
+> - `audita_laboratorio_fisica()` devuelve ahora `total_operaciones: 198`, `comprobadas: 198`, sin fallos y sin operaciones sin muestra (la cifra de 149 es histórica).
+> - Lo que comprueba (`physics/muestras.py`): ejecuta **una muestra por operación** y exige que el sello interno de la propia calculadora salga verificado. **No compara con ninguna respuesta oficial** ni comprueba que las muestras procedan de los exámenes. Es una prueba de humo con oráculo interno, no una validación de regla 11.
+> - `python -m pytest tests/test_physics*.py`: **420 passed** (24 ficheros, 2026-12-08, local; CI de GitHub no ejecutada). La cifra de 204 + 14 tests de abajo es histórica.
+> - Los casos con respuesta oficial que sí existen (libro de M. Net, auditoría de estrés de Electromagnetismo) llaman a funciones de dominio y se cuentan en `MATHLAB_VALIDACION_OFICIAL.md`; no hay un catálogo por apartado con fuente, respuesta oficial, respuesta del motor y estado para este laboratorio.
+>
+> El texto original se conserva debajo como registro histórico. Sus expresiones «certifica las 149 calculadoras» y «fidelidad matemática y física absoluta» no deben leerse como evidencia vigente.
+
 
 La ejecución de la auditoría formal en `academic_core.domain.circuits.physics.muestras` certifica las 149 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
 ```python
@@ -590,7 +600,7 @@ La ejecución de la auditoría formal en `academic_core.domain.circuits.physics.
     'certifica': True
 }
 ```
-Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_problemes_electromagnetisme_net.py`, `test_physics_electromagnetisme_stress_audit.py`, `test_physics_ones_pulsades.py`, `test_physics_ones_cw.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (204 tests de física + 14 tests arquitecturales = 218 tests en total), garantizando fidelidad matemática y física absoluta con los criterios de corrección oficiales de la universidad.
+Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_problemes_electromagnetisme_net.py`, `test_physics_electromagnetisme_stress_audit.py`, `test_physics_ones_pulsades.py`, `test_physics_ones_cw.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (204 tests de física + 14 tests arquitecturales = 218 tests en total), *(histórico; ver la revisión del 2026-12-08 al inicio de este apartado: que las pruebas pasen no garantiza la fidelidad con los criterios oficiales).*
 
 ---
 

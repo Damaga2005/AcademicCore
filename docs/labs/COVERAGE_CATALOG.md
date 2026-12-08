@@ -1,6 +1,6 @@
 # Catálogo maestro de cobertura de Laboratorios
 
-Fecha de revisión documental: 2026-10-25 (versión base: 2026-10-01)
+Fecha de revisión documental: 2026-10-25 (versión base: 2026-10-01); familias de Circuitos reconciliadas el 2026-12-08 (§4)
 
 Este documento establece el nivel de exhaustividad obligatorio para los cinco laboratorios de AcademicCore. Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
 
@@ -691,8 +691,17 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 
 # 4. CIRCUITS_LAB
 
+> **Reconciliación del 2026-12-08.** Hasta esta fecha las familias C-01 a C-13 seguían como ESPECIFICADO/PARCIAL/PENDIENTE de la versión base (2026-10-01), aunque `CIRCUITS_LAB.md` §21.2.2 registra fases cerradas desde entonces. Este bloque solo traslada aquí lo que ya consta en §21.2.2 y en los gates; **no se ha ejecutado ninguna suite nueva para esta reconciliación** ni se ha hecho el inventario ítem a ítem que exige §2 (las listas de cada familia siguen sin cruzarse una a una con código y pruebas).
+>
+> Reglas aplicadas:
+> - **IMPLEMENTADO_SIN_CERTIFICAR**: la familia cae sobre fases cerradas (CI-1, CI-2, CI-3, CI-5; CI-4 y CI-7 con desviaciones) con código y pruebas locales. No es CERTIFICADO: ninguna fase tiene la CI de GitHub ejecutada y falta el inventario ítem a ítem.
+> - **PARCIAL**: la familia depende sobre todo de fases no cerradas (CI-6, CI-8, CI-9 sin cierre formal, CI-10 y CI-11 sin gate propio, CI-12 parcial).
+> - Ninguna familia de Circuitos está CERTIFICADA.
+> - Validación con soluciones oficiales (regla 11): `CIRCUITS_VALIDACION_OFICIAL.md` (UPC: 51 coinciden, 30 discrepan, 20 parciales; MIT/TU Delft: 92 coinciden, 168 parciales, 11 discrepan, 102 no soportados, recuento del 2026-11-29) y `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (CI-9: 1.ª tanda del 2026-12-07, 12 de 44 coinciden; 2.ª tanda del 2026-12-08, 11 coinciden más 1 revisión de 67 ejecuciones, de las que 11 son revisiones de la 1.ª, y 1 discrepa; el informe no da un total de casos únicos; esos casos están en catálogos markdown, **no** en pruebas de pytest reejecutables).
+> - Suite completa de Circuitos: la última ejecución completa se detuvo al 37 % el 2026-12-07 (`_cierre_2026-12-07/README.md`); no hay recuento completo vigente.
+
 ## C-01 Fundamentos y análisis sistemático
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** CI-1 hecha (2026-10-14): `resolver_dc` con serie/paralelo, Millman, nodal con supernudo, mallas, MNA, superposición y Thévenin/Norton, selector por coste con justificación y segundo camino NODAL↔MNA; CI-0 (contrato, invariantes, banco canónico) completa. Sin comprobar ítem a ítem: supermallas, reciprocidad, Tellegen y transformación de fuentes como operaciones con pasos.
 
 - clasificación del circuito;
 - KCL/KVL;
@@ -709,7 +718,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - selección y justificación de método.
 
 ## C-02 Equivalentes
-**Estado: ESPECIFICADO.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO).** Thévenin/Norton en CI-1; equivalente simbólico serie/paralelo y MNA simbólico con dependientes en CI-2 (olas 8–15, cerrada 2026-10-20). Sin inventario ítem a ítem.
 
 - Thévenin;
 - Norton;
@@ -720,7 +729,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - verificación independiente.
 
 ## C-03 DC y potencia
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Resistivo, divisores, potencia y superposición en CI-1/CI-2 (cerradas); tolerancias (peor caso, RSS, Monte Carlo) en CI-12.3, fase no cerrada.
 
 - resistivo;
 - divisores;
@@ -731,7 +740,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - tolerancias.
 
 ## C-04 AC y fasores
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** RPS con pasos (`fasores.py`) en CI-2, cerrada; diagrama fasorial y corrección del factor de potencia en CI-7 (cerrada con desviaciones el 2026-12-07).
 
 - impedancias;
 - admitancias;
@@ -743,7 +752,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - convenciones RMS/pico.
 
 ## C-05 Transitorios
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** `transitorio.py` y diodos a tramos en CI-2, cerrada; transitorio por trozos de la simulación en CI-6, no cerrada.
 
 - RC;
 - RL;
@@ -757,7 +766,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - energía.
 
 ## C-06 Laplace y funciones de transferencia
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** `laplace.py` y `laplace_circuito.py` (circuito transformado con condiciones iniciales, fracciones parciales, teoremas de valor inicial/final) en CI-2, cerrada. La etiqueta PENDIENTE anterior estaba desfasada.
 
 - H(s);
 - polos/ceros;
@@ -770,7 +779,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - condiciones iniciales.
 
 ## C-07 Dos puertos
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Dos puertos reutilizados en CI-2 (162 pruebas reutilizadas de dos puertos y potencia según su cierre); parámetros S en CI-7. Sin inventario ítem a ítem de conversiones y terminaciones.
 
 - z/y/h/g/ABCD;
 - conversiones;
@@ -781,7 +790,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - reciprocidad/simetría.
 
 ## C-08 Bode, filtros y resonancia
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Bode y síntesis (`bode.py`) en CI-2, cerrada; filtros activos en CI-9 (olas 13–31), sin cierre formal de fase. Se mantiene PARCIAL por lo que declara el texto de abajo.
 
 - forma factorizada;
 - magnitud;
@@ -798,7 +807,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 
 **Ola 31, estado PARCIAL** (`GATE-CIRCUITS-LAB-CI9-31.md`, 2026-10-25): extensión de la lectura exacta al macromodelo `OpAmpReal` (`gbw`/`ro`/`cmrr`), segundo netlist para excursión/slew y muestreo, activado junto a opciones de análisis (`sr`/`vsat`/offset/ruido). Caso manual Sallen-Key n=2: excursión exacta real 1,0101365993 V frente a 0,9999979542 V de diseño; muestra 1,0101088669 V; `sr_real=61555,6152 V/s` frente a `sr_exacto=4398,2297 V/s`. Tres pruebas dirigidas pasan, y dos mutaciones puntuales fueron detectadas. El test del fichero op-amp dio 19 passed antes de los retoques finales de documentación; el conjunto amplio final y CI no se ejecutaron. Esto no certifica el algoritmo ni su cobertura para todas las topologías; C-08 sigue PARCIAL.
 ## C-09 Semiconductores
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Diodos a tramos en CI-2; dispositivos, regiones y punto Q en CI-6/CI-8/CI-9, no cerradas. Carencias medidas con ejercicios reales en `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (diodo con Vγ, BJT a tramos, MOS de vaciamiento, JFET, generación-recombinación, entre otras). La etiqueta PENDIENTE anterior estaba desfasada.
 
 - unión PN;
 - diodo;
@@ -816,7 +825,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - térmica.
 
 ## C-10 Analógico
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Calculadoras analógicas en CI-8 (en curso) y op-amp real, realimentación, osciladores y ruido en CI-9 (sin cierre formal). PLL y diseño inverso de convertidores constan como no soportados en el informe de CI-9.
 
 - amplificadores;
 - etapas;
@@ -832,7 +841,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - ADC/DAC.
 
 ## C-11 RF
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Motor `domain/circuits/rf/` (líneas, Smith, adaptación) bajo CI-10, sin gate propio ni cierre (24 ítems `CI-RF-n` en `CIRCUITS_MATRIX.md`, 16 con límite declarado).
 
 - líneas;
 - impedancia característica;
@@ -849,7 +858,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - potencia.
 
 ## C-12 Energía y tecnología
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** `convertidores.py`, `magneticos.py`, `tecnologia.py` bajo CI-11, sin gate propio ni cierre (26 ítems `CI-PW-n`, 25 con límite declarado).
 
 - fuentes;
 - convertidores;
@@ -863,7 +872,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - magnetismo.
 
 ## C-13 Control y medida
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** GUM con pasos, tipos B, tolerancias y Monte Carlo GUM-S1 en CI-12.3; control en CI-12.1/12.2. CI-12 parcial, sin cierre de fase. Calibración, valores aberrantes y trazabilidad metrológica sin comprobar ítem a ítem.
 
 - GUM;
 - incertidumbre;
