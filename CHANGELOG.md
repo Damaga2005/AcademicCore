@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-08 — Circuitos: inventario ítem a ítem de las familias C-01 a C-13
+
+- Nuevo `docs/labs/CIRCUITS_INVENTARIO_FAMILIAS.md`, generado por `tests/circuits_inventario_familias_logica.py` desde `tests/circuits_inventario_familias_datos.py`.
+  - Cada una de las 128 viñetas de `COVERAGE_CATALOG.md` §4 se enlaza a ítems `CI-*` de la matriz trazable o a símbolos comprobados por AST, con sus ficheros de prueba.
+  - Resultado: 68 `ENLAZADO`, 49 `ENLAZADO_CON_LIMITE`, 9 `PARCIAL`, 0 `SIN_PRUEBA`, 2 `SIN_ENLACE` (C-09 «límites», C-13 «trazabilidad metrológica»).
+- Puerta `tests/test_circuits_inventario_familias.py` (12 pruebas, con mutaciones: viñeta sin clasificar o inventada, id o símbolo inexistente, parcial sin motivo).
+- La matriz trazable excluye esa puerta de su búsqueda de pruebas (`PROPIOS`), como ya hacía con la suya; `CIRCUITS_MATRIX.md` no cambia.
+- Hallazgo: ninguna prueba nombra `transitorio_metricas.energia_almacenada` ni `rf.primitives.admittance_of`; el inventario usa `balance_energia` y `ac.impedance`.
+- Enlazar no demuestra que el ítem esté completo ni que sus pruebas pasen (el generador no ejecuta ninguna).
+- Local: `pytest tests/test_circuits_inventario_familias.py tests/test_circuits_matriz_trazable.py` → 22 passed. CI de GitHub no ejecutada.
+
 ## 2026-12-08 — AerospaceLab: documento de estado y limitaciones para integrar en main
 
 - Nuevo `docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md`: estado por familia, pendientes con su motivo, limitaciones técnicas, qué no está demostrado y cómo reproducir.
