@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: fechas de calendario en el motor (A-01)
+
+- `orbital/calendar_dates.py` (`ae-calendar/1`): `epoch_plus_seconds` (t0 + Δt → fecha y hora; gregoriano
+  proléptico, UT, sin husos ni segundos intercalares, años 1583-9999) y `calendar_from_julian_date` (inverso de
+  Meeus, cap. 7). Segundo camino: la fecha juliana de Meeus, ida y vuelta, debe coincidir con `datetime` (1 ms).
+- `statement.parse_date`: épocas como las escribe el enunciado («January 1, 2010», «January 1, 2000, 12h»,
+  «Dec 16, 2001», «1 de enero de 2010», ISO). `fechas_hohmann(epoch=...)` da `departure_calendar` y
+  `arrival_calendar`.
+- Validación TU Delft (`tests/test_aero_validacion_oficial_tudelft.py`): P4c-fecha y P4d-fecha pasan de no
+  soportados a coincidentes, con tolerancia de un día. Las 2 fechas del ejemplo de la diapositiva 40, que es parcial, discrepan
+  (`xfail` estricto), por la misma causa ya catalogada para sus días. No soportados: de 12 a 10.
+- Tests de dominio `tests/test_aero_calendario.py`: J2000, inicio del gregoriano, ejemplo de Meeus citado de
+  memoria, bisiestos, barrido de días contra `toordinal`, redondeo, errores y fallo cerrado. Mutaciones 13/13.
+
 ## 2026-12-07 - AerospaceLab: exámenes oficiales TU Delft AE2104 2010-2012, parte espacial (A-01)
 
 - Motor nuevo:

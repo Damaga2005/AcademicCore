@@ -39,11 +39,13 @@ construcción distinta) y ``verified``; las funciones de enunciado
 
 from __future__ import annotations
 
+import datetime as _dt
 import math
 from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.orbital.calendar_dates import CalendarInstant, epoch_plus_seconds
 from academic_core.domain.circuits.math import (
     decimal_cos,
     decimal_pi,
@@ -66,6 +68,7 @@ from academic_core.domain.circuits.orbital.transfers import (
     compare_abs,
     hohmann_transfer,
     rad_to_deg,
+    require_verified,
 )
 
 PATCHED_CONICS_HYPOTHESES = (
@@ -367,10 +370,28 @@ class HohmannPhasing:
     arrival_s: Decimal     # t2 - t0
     synodic_s: Decimal
     checks: tuple
+    epoch: _dt.datetime | None = None  # fecha de calendario de t0, si el enunciado la da
     hypotheses: tuple = PATCHED_CONICS_HYPOTHESES[:1] + (
         "posiciones angulares medidas en el mismo plano y sentido",
         "solución directa de la fórmula; otras ventanas: t1 + k·T_syn",
     )
+
+    def _calendar(self, offset_s: Decimal, what: str) -> CalendarInstant:
+        if self.epoch is None:
+            raise ControlError(ControlStatus.INVALID, f"{what}: el enunciado no da la fecha de t0")
+        out = epoch_plus_seconds(self.epoch, offset_s)
+        require_verified(out.checks, f"{what} en calendario")
+        return out
+
+    @property
+    def departure_calendar(self) -> CalendarInstant:
+        """Fecha y hora de salida ``t0 + t1`` (necesita ``epoch``)."""
+        return self._calendar(self.departure_s, "salida")
+
+    @property
+    def arrival_calendar(self) -> CalendarInstant:
+        """Fecha y hora de llegada ``t0 + t2`` (necesita ``epoch``)."""
+        return self._calendar(self.arrival_s, "llegada")
 
     @property
     def verified(self) -> bool:
@@ -406,8 +427,13 @@ class HohmannPhasing:
 
 
 def hohmann_phasing(*, mu_sun_m3_s2: Decimal, r1_m: Decimal, r2_m: Decimal,
-                    theta1_t0_rad: Decimal, theta2_t0_rad: Decimal) -> HohmannPhasing:
-    """Época de salida ``t1`` y llegada ``t2`` (relativas a ``t0``)."""
+                    theta1_t0_rad: Decimal, theta2_t0_rad: Decimal,
+                    epoch: _dt.datetime | None = None) -> HohmannPhasing:
+    """Época de salida ``t1`` y llegada ``t2`` (relativas a ``t0``).
+
+    Con ``epoch`` (fecha de calendario de ``t0``) el resultado da además
+    las fechas de salida y llegada (``departure_calendar``, ``arrival_calendar``).
+    """
     mu = _pos(mu_sun_m3_s2, "mu del Sol")
     th1 = _finite(theta1_t0_rad, "θ1(t0)")
     th2 = _finite(theta2_t0_rad, "θ2(t0)")
@@ -428,7 +454,9 @@ def hohmann_phasing(*, mu_sun_m3_s2: Decimal, r1_m: Decimal, r2_m: Decimal,
     checks = (compare_abs("θ_nave(t2) ≡ θ2(t2) (mód. 2π)",
                           _wrap_signed(ctx.subtract(sat_arrival, planet2_arrival)),
                           Decimal(0), _ANGLE_TOL),)
-    return HohmannPhasing(t_h, n1, n2, t1, t2, tsyn, checks)
+    if epoch is not None and (not isinstance(epoch, _dt.datetime) or epoch.tzinfo is not None):
+        raise ControlError(ControlStatus.INVALID, "la época t0 debe ser una fecha y hora sin huso (UT)")
+    return HohmannPhasing(t_h, n1, n2, t1, t2, tsyn, checks, epoch)
 
 
 # -- ida y vuelta ---------------------------------------------------------------

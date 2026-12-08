@@ -182,14 +182,20 @@ def periodo_sinodico(*, mu_sun: str, distance_1: str, distance_2: str,
 
 
 def fechas_hohmann(*, mu_sun: str, distance_1: str, distance_2: str,
-                   theta_1: str, theta_2: str, au: str | None = None) -> HohmannPhasing:
-    """Épocas de salida y llegada (relativas a la época común ``t0``)."""
+                   theta_1: str, theta_2: str, au: str | None = None,
+                   epoch: str | None = None) -> HohmannPhasing:
+    """Épocas de salida y llegada (relativas a la época común ``t0``).
+
+    ``epoch`` es la fecha de calendario de ``t0`` tal como la da el enunciado
+    («January 1, 2010»); con ella el resultado da también las fechas de salida y llegada.
+    """
     res = hohmann_phasing(
         mu_sun_m3_s2=S.parse_positive(mu_sun, "mu", label="mu del Sol"),
         r1_m=S.parse_positive(distance_1, "length", label="distancia 1", au=au),
         r2_m=S.parse_positive(distance_2, "length", label="distancia 2", au=au),
         theta1_t0_rad=S.parse(theta_1, "angle", label="θ1(t0)"),
         theta2_t0_rad=S.parse(theta_2, "angle", label="θ2(t0)"),
+        epoch=None if epoch is None else S.parse_date(epoch, label="fecha de t0"),
     )
     require_verified(res.checks, "fechas de Hohmann")
     return res

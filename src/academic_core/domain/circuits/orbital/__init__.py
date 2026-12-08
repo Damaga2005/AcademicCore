@@ -8,6 +8,12 @@ Satcom (link budgets take distance as input; this package computes
 orbital motion).
 """
 
+from academic_core.domain.circuits.orbital.calendar_dates import (
+    CALENDAR_VERSION,
+    CalendarInstant,
+    calendar_from_julian_date,
+    epoch_plus_seconds,
+)
 from academic_core.domain.circuits.orbital.bodies import EARTH, CentralBody, make_body
 from academic_core.domain.circuits.orbital.constants import (
     EARTH_MASS_KG,
@@ -288,6 +294,7 @@ __all__ = [
     "Barrowman", "barrowman",
     "ORBIT_STATE_VERSION", "Ellipse", "ellipse_from_apsides", "ellipse_from_perigee",
     "ellipse_from_elements", "BurnoutOrbit", "burnout_orbit", "julian_date", "gmst_deg",
+    "CalendarInstant", "epoch_plus_seconds", "calendar_from_julian_date", "CALENDAR_VERSION",
     "LaunchOrientation", "launch_orientation", "KeplerTime", "time_between_true_anomalies",
     "propagate_true_anomaly", "true_anomaly_series", "ConicState", "state_at_true_anomaly",
     "Hyperbola", "hyperbola_from_state", "HyperbolicTime", "hyperbolic_time",

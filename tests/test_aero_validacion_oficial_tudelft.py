@@ -28,8 +28,12 @@ Reglas que cumple este fichero (AGENTS.md, regla 11):
 - convención de «yr»: el mazo no la define; el motor expresa años
   julianos (365,25 d). Con ella, el periodo de la Tierra sale 1,000 yr
   (pregunta 3a), como la cifra oficial;
-- lo que no es numérico (derivaciones, discusión cualitativa, fechas de
-  calendario) se cataloga como no soportado, no se omite;
+- lo que no es numérico (derivaciones, discusión cualitativa) se
+  cataloga como no soportado, no se omite;
+- fechas de calendario («about October 28, 2009»): el motor las da a
+  partir de la fecha de ``t0`` que transcribe el enunciado; tolerancia
+  **un día** (una unidad del último campo impreso, el día; la solución
+  escribe «about»);
 - los ejemplos de las diapositivas cuyo enunciado no trae todos los
   datos se catalogan **parciales** (el dato lo pone el test desde otra
   diapositiva del mismo mazo) y no cuentan como resueltos; si discrepan,
@@ -42,6 +46,7 @@ apartados nombrados coinciden con la solución oficial.
 
 from __future__ import annotations
 
+import datetime
 import decimal
 from decimal import Decimal as D
 
@@ -99,7 +104,8 @@ def q4():
     """Pregunta 4 (b-d): Hohmann Tierra → Neptuno (30.1 AU); el 1-1-2010
     θ_Tierra = 70° y θ_Neptuno = 120°."""
     return P.fechas_hohmann(mu_sun=MU_SUN, distance_1="1 AU", distance_2="30.1 AU",
-                            theta_1="70 deg", theta_2="120 deg", au=AU)
+                            theta_1="70 deg", theta_2="120 deg", au=AU,
+                            epoch="January 1, 2010")
 
 
 def q6():
@@ -196,14 +202,23 @@ CASES = [
     ("EjGA-dE", ej_ga_marte, "delta_energy_km2_s2", "80.667", "km^2/s^2"),
 ]
 
+# Fechas de calendario: (id, problema, atributo, fecha oficial, cita). La
+# fecha oficial se transcribe del PDF; el motor la calcula desde la fecha de
+# t0 del enunciado. Tolerancia: un día (la solución escribe «about»).
+DATE_CASES = [
+    ("Q4c-fecha", q4, "departure_calendar", datetime.date(2009, 10, 28),
+     "t1 = -64.5 days, i.e., about October 28, 2009"),
+    ("Q4d-fecha", q4, "arrival_calendar", datetime.date(2040, 6, 26),
+     "t2 = 11,134.5 days, ..., i.e., about June 26, 2040"),
+]
+DATE_TOLERANCE_DAYS = 1
+
 # Apartados del mazo que no son una cifra comprobable: no soportados (no se
 # omiten). Motivo en cada uno.
 UNSUPPORTED = {
     "Q3c": "derivación de la fórmula del periodo sinódico (no numérica)",
     "Q3g": "discusión cualitativa",
     "Q4a": "derivación de las fórmulas de t1 y t2 (no numérica)",
-    "Q4c-fecha": "fecha de calendario «about October 28, 2009»: el motor da días desde t0, sin calendario",
-    "Q4d-fecha": "fecha de calendario «about June 26, 2040»: idem",
     "Q4e": "respuesta cualitativa",
     "Q6b": "derivación (no numérica)",
     "Q6c": "derivación (no numérica)",
@@ -246,6 +261,15 @@ def test_official_case(cid, problem, attr, official, unit):
         f"{cid}: motor {engine} {unit}, oficial {official} {unit}, tolerancia {tol}")
 
 
+@pytest.mark.parametrize("cid,problem,attr,official,quote", DATE_CASES,
+                         ids=[c[0] for c in DATE_CASES])
+def test_official_date_case(cid, problem, attr, official, quote):
+    cal = getattr(problem(), attr)
+    assert cal.verified, cid
+    gap = abs((cal.date - official).days)
+    assert gap <= DATE_TOLERANCE_DAYS, f"{cid}: motor {cal.iso}, oficial {official} ({quote})"
+
+
 def test_every_problem_verified_by_second_path():
     for prob in (q1, q2, q3_saturn, q3_neo, q4, q6, q7, q8, ej_ga_marte):
         assert prob().verified, prob.__name__
@@ -259,7 +283,8 @@ def ej_fechas_tierra_marte():
     el ejemplo no da la UA; el test la toma de las preguntas del mismo mazo
     (149.6E6 km), igual que mu del Sol, que sí da."""
     return P.fechas_hohmann(mu_sun=MU_SUN, distance_1="1 AU", distance_2="1.52 AU",
-                            theta_1="100.46 deg", theta_2="355.45 deg", au=AU)
+                            theta_1="100.46 deg", theta_2="355.45 deg", au=AU,
+                            epoch="January 1, 2000, 12h")
 
 
 def ej_tiempo_tierra_marte():
@@ -309,11 +334,32 @@ def test_partial_cases_mismatch(cid, problem, attr, official, unit, why):
     assert abs(engine - D(official)) <= _tolerance(official), (cid, engine, official, why)
 
 
+# Fechas impresas del mismo ejemplo (diapositiva 40), también parciales y
+# discrepantes por la misma causa: el motor sale ~2-3 días más tarde.
+PARTIAL_DATE_MISMATCH = [
+    ("Ej40-t1-fecha", ej_fechas_tierra_marte, "departure_calendar", datetime.date(2001, 4, 1),
+     "t1 = 456 days after t0 ≡ April 1, 2001; motor 458.7 d con 1.52 AU"),
+    ("Ej40-t2-fecha", ej_fechas_tierra_marte, "arrival_calendar", datetime.date(2001, 12, 16),
+     "t2 = 715 days after t0 ≡ Dec 16, 2001; motor 717.0 d con 1.52 AU"),
+]
+
+
+@pytest.mark.parametrize("cid,problem,attr,official,why", PARTIAL_DATE_MISMATCH,
+                         ids=[c[0] for c in PARTIAL_DATE_MISMATCH])
+@pytest.mark.xfail(strict=True, reason="discrepancia con la fecha impresa (catalogada)")
+def test_partial_date_mismatch(cid, problem, attr, official, why):
+    cal = getattr(problem(), attr)
+    assert cal.verified, cid
+    assert abs((cal.date - official).days) <= DATE_TOLERANCE_DAYS, (cid, cal.iso, official, why)
+
+
 def test_catalogue_counts():
     """Recuento separado (regla 11): en alcance, coinciden, discrepan,
     no soportados, parciales y excluidos. Si cambia el catálogo, cambia
     esta prueba y el documento ``AEROSPACE_VALIDACION_OFICIAL.md``."""
     assert len(CASES) == 60
-    assert len(UNSUPPORTED) == 12
+    assert len(DATE_CASES) == 2
+    assert len(UNSUPPORTED) == 10
     assert len(PARTIAL_MATCH) == 4 and len(PARTIAL_MISMATCH) == 4
+    assert len(PARTIAL_DATE_MISMATCH) == 2
     assert len(EXCLUDED) == 2

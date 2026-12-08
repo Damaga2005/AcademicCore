@@ -9,6 +9,10 @@
 > **2026-12-07.** Añadida al final la parte espacial de tres exámenes AE2104 (2010-2012): 51 apartados
 > coinciden, 6 discrepan (`xfail` estricto), 26 no soportados. Motor nuevo: perturbaciones, repetición
 > sol-síncrona, secuencias de cambio de plano, fase coorbital y salida tangente.
+>
+> **2026-12-08.** Fechas de calendario: el motor (`orbital/calendar_dates.py`, `ae-calendar/1`) convierte
+> t0 + Δt en fecha. P4c-fecha y P4d-fecha pasan de no soportados a coincidentes; las dos fechas del ejemplo
+> de la diapositiva 40 (parcial) discrepan por la misma causa que sus días.
 
 ## Fuente
 
@@ -57,9 +61,10 @@ soluciones numéricas impresas. Otras fuentes revisadas y descartadas en esta ta
 |---|---|
 | En alcance (cifras de enunciados completos) | **60** |
 | Resueltos por el motor y coinciden | **60** |
+| Fechas de calendario que coinciden (desde 2026-12-08) | **2** (P4c, P4d) |
 | Discrepan | **0** |
-| No soportados (no numéricos) | **12** |
-| Parciales (datos tomados de otra diapositiva; no cuentan como resueltos) | 8 cifras: 4 coinciden, 4 discrepan (`xfail` estricto) |
+| No soportados (no numéricos) | **10** (12 hasta el 2026-12-07) |
+| Parciales (datos tomados de otra diapositiva; no cuentan como resueltos) | 8 cifras: 4 coinciden, 4 discrepan (`xfail` estricto); 2 fechas: discrepan (`xfail` estricto) |
 | Excluidos con motivo | 2 ejemplos |
 
 Problemas de los 60 apartados: preguntas 1, 2, 3, 4, 6, 7 y 8 del mazo y el ejemplo de asistencia
@@ -105,6 +110,14 @@ gravitatoria en Marte (diapositiva 56), que trae todos sus datos. La pregunta 5 
 | Q4b-TH_yr | 30.661 | 30.66105 | yr | 0.001 | coincide |
 | Q4c-t1 | -64.5 | -64.47752 | días desde t0 | 0.1 | coincide |
 | Q4d-t2 | 11134.5 | 11134.47 | días desde t0 | 0.1 | coincide |
+
+**Fechas de calendario** (`test_official_date_case`; t0 = «January 1, 2010» transcrito del enunciado;
+tolerancia un día: una unidad del último campo impreso, el día, y la solución escribe «about»):
+
+| Id | Fecha oficial | Motor (UT) | Tolerancia | Resultado |
+|---|---|---|---|---|
+| Q4c-fecha | about October 28, 2009 | 2009-10-28 12:32:22 | 1 día | coincide |
+| Q4d-fecha | about June 26, 2040 | 2040-06-26 11:19:38 | 1 día | coincide |
 | Q6a-TH_s | 1.908E8 | 1.908209e+08 | s | 1E+5 | coincide |
 | Q6a-TH_yr | 6.047 | 6.046749 | yr | 0.001 | coincide |
 | Q6d-Tstay_s | 2.963E7 | 2.963346e+07 | s | 1E+4 | coincide |
@@ -148,6 +161,8 @@ gravitatoria en Marte (diapositiva 56), que trae todos sus datos. La pregunta 5 
 | Ej40-nMarte | 0.5241 | 0.525927 | °/día | 0.0001 | discrepa (xfail estricto) |
 | Ej40-t1 | 456 | 458.6985 | días desde t0 | 1 | discrepa (xfail estricto) |
 | Ej40-t2 | 715 | 717.0063 | días desde t0 | 1 | discrepa (xfail estricto) |
+| Ej40-t1-fecha | April 1, 2001 | 2001-04-04 04:45:47 | 1 día | discrepa (xfail estricto) |
+| Ej40-t2-fecha | Dec 16, 2001 | 2001-12-18 12:09:01 | 1 día | discrepa (xfail estricto) |
 
 **Diagnóstico de las 4 discrepancias de Ej40 (no demostrado).** Las cifras impresas son compatibles con
 a_Marte ≈ 1,524 AU (la tabla de la diapositiva 6 da 1,524) y no con el 1,52 AU que escribe el ejemplo.
@@ -162,7 +177,6 @@ estricto falla y obliga a revisar este catálogo.
 | Q3c | derivación de la fórmula del periodo sinódico |
 | Q3g | discusión cualitativa |
 | Q4a | derivación de las fórmulas de t1 y t2 |
-| Q4c-fecha, Q4d-fecha | fecha de calendario («about October 28, 2009», «about June 26, 2040»): el motor da días desde t0 y no tiene calendario |
 | Q4e | respuesta cualitativa |
 | Q6b, Q6c, Q7b, Q7c | derivaciones |
 | Q8c, Q8d | derivaciones de cos θ_lim = −1/e y ΔΨ = 2θ_lim − π |
@@ -193,6 +207,10 @@ python -m pytest -p no:cacheprovider tests/test_aero_validacion_oficial_tudelft.
 Resultado observado el 2026-12-06: `66 passed, 4 xfailed` (60 casos en alcance, 4 parciales que
 coinciden, la comprobación de segundo camino y el recuento; 4 discrepancias parciales como `xfail`
 estricto).
+
+Resultado observado el 2026-12-08: `68 passed, 6 xfailed` (se añaden las 2 fechas de P4 que coinciden y
+las 2 fechas parciales de la diapositiva 40 como `xfail` estricto). Tests de dominio del calendario:
+`python -m pytest -p no:cacheprovider tests/test_aero_calendario.py`.
 
 
 ## Exámenes AE2104 2010-2012, parte espacial (2026-12-07)

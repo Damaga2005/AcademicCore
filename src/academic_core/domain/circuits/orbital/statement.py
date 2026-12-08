@@ -20,7 +20,8 @@ Conjunto cerrado de unidades (nada se adivina):
 - área: ``m^2``;
 - velocidad angular: ``rad/s``, ``deg/s``, ``deg/day``;
 - densidad: ``kg/m^3``, ``g/ml``, ``g/cm^3``;
-- constante de gravitación: ``m^3/kg/s^2``, ``km^3/kg/s^2``.
+- constante de gravitación: ``m^3/kg/s^2``, ``km^3/kg/s^2``;
+- época de calendario (``parse_date``): ``2010-01-01``, ``January 1, 2010``, ``1 de enero de 2010``.
 
 Una unidad fuera del conjunto, o de otra magnitud, es un error
 ``ControlError(INVALID)`` con el mensaje en castellano; nunca se
@@ -29,6 +30,7 @@ convierte en silencio.
 
 from __future__ import annotations
 
+import datetime as _dt
 import re
 from decimal import Decimal, InvalidOperation
 
@@ -166,4 +168,67 @@ def parse_nonnegative(text: str, kind: str, *, label: str = "dato",
     out = parse(text, kind, label=label, au=au)
     if out < 0:
         raise ControlError(ControlStatus.INVALID, f"{label} debe ser >= 0")
+    return out
+
+
+_MONTHS = {name: i + 1 for i, name in enumerate((
+    "january", "february", "march", "april", "may", "june", "july", "august",
+    "september", "october", "november", "december"))}
+_MONTHS.update({name: i + 1 for i, name in enumerate((
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+    "septiembre", "octubre", "noviembre", "diciembre"))})
+_MONTHS.update({name: i + 1 for i, name in enumerate((
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))})
+_MONTHS["sept"] = 9
+_ISO_DATE = re.compile(r"^\s*(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?\s*$")
+_TIME_SUFFIX = r"(?:,?\s+(?:(\d{1,2})h|(\d{1,2}):(\d{2})))?"
+_EN_DATE = re.compile(r"^\s*([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})" + _TIME_SUFFIX + r"\s*$")
+_DMY_DATE = re.compile(r"^\s*(\d{1,2})\s+(?:de\s+)?([A-Za-z]+)\.?\s+(?:de\s+)?(\d{4})" + _TIME_SUFFIX + r"\s*$")
+
+
+def _clock(match, first: int) -> tuple[int, int, int]:
+    """Hora opcional de la fecha: «12h» o «12:30»."""
+    if match.group(first):
+        return int(match.group(first)), 0, 0
+    if match.group(first + 1):
+        return int(match.group(first + 1)), int(match.group(first + 2)), 0
+    return 0, 0, 0
+
+
+def parse_date(text: str, *, label: str = "fecha") -> _dt.datetime:
+    """Época de calendario tal como la escribe el enunciado → ``datetime`` (UT, sin huso).
+
+    Formatos admitidos (conjunto cerrado): ``2010-01-01``, ``2010-01-01 12:30``,
+    ``2010-01-01T12:30:00``, ``January 1, 2010``, ``Dec 16, 2001``,
+    ``1 January 2010`` y ``1 de enero de 2010``; las tres últimas formas
+    admiten hora final ``, 12h`` o ``, 12:30``. Meses en inglés (nombre o
+    abreviatura) o castellano; nada más se adivina.
+    """
+    if not isinstance(text, str):
+        raise ControlError(ControlStatus.INVALID, f"{label}: se esperaba texto")
+    parts = None
+    iso = _ISO_DATE.match(text)
+    if iso:
+        y, mo, d = int(iso.group(1)), int(iso.group(2)), int(iso.group(3))
+        h = int(iso.group(4)) if iso.group(4) else 0
+        mi = int(iso.group(5)) if iso.group(5) else 0
+        s = int(iso.group(6)) if iso.group(6) else 0
+        parts = (y, mo, d, h, mi, s)
+    else:
+        en = _EN_DATE.match(text)
+        dmy = _DMY_DATE.match(text)
+        if en and en.group(1).lower() in _MONTHS:
+            parts = (int(en.group(3)), _MONTHS[en.group(1).lower()], int(en.group(2))) + _clock(en, 4)
+        elif dmy and dmy.group(2).lower() in _MONTHS:
+            parts = (int(dmy.group(3)), _MONTHS[dmy.group(2).lower()], int(dmy.group(1))) + _clock(dmy, 4)
+    if parts is None:
+        raise ControlError(ControlStatus.INVALID,
+                           f"{label}: formato de fecha no admitido {text!r} "
+                           "(2010-01-01, January 1, 2010, 1 de enero de 2010)")
+    try:
+        out = _dt.datetime(*parts)
+    except ValueError as exc:
+        raise ControlError(ControlStatus.INVALID, f"{label}: fecha inexistente {text!r}") from exc
+    if out.year < 1583:
+        raise ControlError(ControlStatus.UNSUPPORTED, f"{label}: solo calendario gregoriano (año >= 1583)")
     return out
