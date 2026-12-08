@@ -31,7 +31,7 @@ from academic_core.domain.circuits.math import (
 from academic_core.domain.circuits.math.trig import decimal_asin, decimal_sinh
 from academic_core.domain.circuits.orbital.transfers import acos, compare, compare_abs
 
-LAMBERT_VERSION = "ae-lambert/3"
+LAMBERT_VERSION = "ae-lambert/4"
 
 
 def _dec(value: object, label: str) -> Decimal:
@@ -318,6 +318,12 @@ class GeneralElements:
     @property
     def n(self) -> Decimal:
         return norm(self.node_vec)
+
+    @property
+    def p(self) -> Decimal:
+        """Semilatus rectum p = h²/μ (en las unidades de la entrada)."""
+        ctx = make_context()
+        return ctx.divide(ctx.multiply(self.h, self.h), self.mu)
 
     @property
     def retrograde(self) -> bool:

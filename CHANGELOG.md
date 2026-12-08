@@ -1,5 +1,62 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: tobera y grano sólido validados con los apuntes TU Delft AE2203
+
+- **AS-16 (PARCIAL → OFICIAL, acotado):** grano sólido con regresión dada, 2/2. La ley de Saint-Robert y la densidad
+  de mezcla pasan a **AS-16b** (PARCIAL).
+- **AS-14 y AM-12:** evidencia oficial adicional (cap. 3, ej. 1-2). El ej. 2 tiene una errata demostrada
+  (ve = 943.5 m/s y 60.51 kN > 55.0 kN imposibles con pa fijo): 3 `xfail` estrictos con cota.
+- **Motor:**
+  - `tobera_garganta(exit_area_ratio=…)` y vistas Te, De, pc/pe, empuje de presión y kN;
+  - `rocket.solid_grain` / `problems.grano_solido`;
+  - unidades `bar`, `mm/s` y `cm/s`.
+
+## 2026-12-08 - AerospaceLab: cohete sonda validado con MIT Unified Engineering P6
+
+- **AM-12 (PUBLICADA → OFICIAL, acotado):** empuje con término de presión e Isp de una tobera dada. Las entradas
+  directas `empuje` / `impulso_especifico` quedan en **AM-12b** (PUBLICADA).
+- **AM-13e (nuevo, OFICIAL):** cohete sonda vertical con g constante y sin arrastre.
+- **Resultado:** 10/12 coinciden y 2 `xfail` estrictos con cota (h_bo y Δh: la solución usa g = 9.8 m/s²).
+- **Motor:**
+  - `tobera_garganta(gas_constant=…, exit_area=…)`, con Me por la rama supersónica;
+  - empujes vía `rocket.thrust` e Isp vía `rocket.specific_impulse`;
+  - `rocket.vertical_ascent` / `problems.ascenso_vertical`.
+
+## 2026-12-08 - AerospaceLab: tobera fija validada con MIT 16.50, HWK 3(a)
+
+- **AS-14 (PARCIAL → OFICIAL, acotado):** tobera fija por garganta, con 7/10 coincidencias y 3 `xfail` estrictos
+  con cota:
+  - ue1 = 3241 m/s es errata: la propia FV1 oficial exige ≈ 3249 m/s;
+  - FV1 y F0 difieren porque la solución usa 1 atm = 1.013E5 Pa.
+  - La garganta desde el caudal y la salida adaptada a una altitud pasan a **AS-14b** (PARCIAL, Braeunig).
+- **Motor:** `rocket.throat_nozzle` / `problems.tobera_garganta`: c*, ṁ, Me, Ae/At, ue, FV y F a pa; la presión de
+  salida se da directa o como pe/pa.
+- **Tests:**
+  - `test_aero_validacion_oficial_mit_1650_tobera.py`;
+  - `test_aero_tobera_garganta.py`, con una regresión de mutación: `velocidad_salida_tobera` con Pe = Pc.
+
+## 2026-12-08 - AerospaceLab: elementos desde (r, v) validados con ASU MAE 462, lección 6
+
+- **AS-21 (PUBLICADA → OFICIAL):** `propagar_estado` sobre el blanco de ASU L10 da |r(t2)| = 10 520 km oficial (un solo valor).
+- **AS-11 (PUBLICADA → OFICIAL):** 25/25 coinciden (μ = 398 600 km³/s², supuesto declarado: el problema no lo da).
+- **Motor:** `elementos_orbitales(du=…)` (unidades canónicas desde SI, TU = √(DU³/μ)); vista `GeneralElements.p`;
+  `LAMBERT_VERSION = "ae-lambert/4"`.
+
+## 2026-12-08 - AerospaceLab: órbitas y cohetes validados con TU Delft AE1102, diapositivas 5-6 y 9-10
+
+- **AS-01 (PUBLICADA → OFICIAL; el modo (a, e) pasa a AS-01b, PUBLICADA), AS-26 (PUBLICADA → OFICIAL).**
+- **Nuevos, OFICIAL:**
+  - AM-02b: aceleración gravitatoria y órbita circular subida;
+  - AM-13c: cohete ideal con gasto constante;
+  - AM-13d: propulsante en vuelo estacionario;
+  - AS-34: punto de equilibrio gravitatorio.
+- **Motor:**
+  - `cohete_ideal`, `propulsante_suspension`, `punto_equilibrio_gravitatorio`;
+  - `orbita_circular(raise_by=…)`, `elipse_por_apsides(period_perigee=…, apogee_above_perigee=…)`,
+    `exceso_hiperbolico(speed_above_escape=…)`;
+  - vistas M y n hiperbólicas; `ORBIT_STATE_VERSION = "ae-orbit-state/4"`.
+- **Validación:** 76 valores; 72 coinciden y 4 `xfail` (las respuestas usan e redondeada). 4 excluidos (sin número).
+
 ## 2026-12-08 - AerospaceLab: maniobras validadas con TU Delft AE2104, diapositivas 10
 
 - **AM-14c (nuevo, OFICIAL):** maniobra con propulsante (`problems.maniobra_con_propulsante`) y

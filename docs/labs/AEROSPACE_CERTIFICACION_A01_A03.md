@@ -11,18 +11,18 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            46         16          9          4          0         10
+A-01            58         13          9          4          0         10
 A-02             5          2         12          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 61 ítems pendientes
+NO CERTIFICADO: 58 ítems pendientes
   - AT-10e [A-01] ORACULO: Transferencia tangente en el perihelio con elipse dada por a (llegada no tangente) — tests de dominio (Simpson y vectores en float); sin caso oficial
   - AM-07 [A-01] PUBLICADA: Hohmann con cambio de plano combinado (AE2104 S10 Q7e: ΔV1 coincide; ΔV2 no, por la R impresa) — tests/test_aero_validacion_oficial_braeunig.py
-  - AM-12 [A-01] PUBLICADA: Empuje e impulso específico — tests/test_aero_validacion_oficial_braeunig.py
+  - AM-12b [A-01] PUBLICADA: Entradas directas empuje / impulso_especifico con ṁ, Ve, pe y Ae dados — tests/test_aero_validacion_oficial_braeunig.py
   - AM-14 [A-01] PUBLICADA: Cohete por etapas (distintas) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-16 [A-01] ORACULO: Reparto óptimo del cambio de plano — tests de dominio
   - AM-17 [A-01] ORACULO: Presupuesto de Δv de lanzamiento — tests de dominio
-  - AS-01 [A-01] PUBLICADA: Elipse por ápsides, perigeo o (a, e) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
+  - AS-01b [A-01] PUBLICADA: Elipse desde (a, e) — tests/test_aero_validacion_oficial_braeunig.py
   - AS-33h [A-01] ORACULO: Paso por un radio dado en la hipérbola (desde a o V∞): ν, H, M y tiempo dentro de r — tests de dominio (Newton en float); el caso ASU L5 tiene una errata (f = 64.8°) y no coincide en tiempos
   - AS-04 [A-01] PUBLICADA: Orientación del lanzamiento (i, ω, Ω) — tests/test_aero_validacion_oficial_braeunig.py
   - AS-06 [A-01] PUBLICADA: Estado en una anomalía — tests/test_aero_validacion_oficial_braeunig.py
@@ -30,19 +30,16 @@ NO CERTIFICADO: 61 ítems pendientes
   - AS-08 [A-01] PUBLICADA: Nodos de intersección — tests/test_aero_validacion_oficial_braeunig.py
   - AS-09 [A-01] PUBLICADA: Tasas J2 seculares y lunisolares — tests/test_aero_validacion_oficial_braeunig.py
   - AS-10 [A-01] PARCIAL: Arrastre por vuelta y vida — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-11 [A-01] PUBLICADA: Elementos desde (r, v) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-11c [A-01] ORACULO: Elementos desde (r, v), circular (u, l) — tests de dominio
   - AS-13 [A-01] PUBLICADA: Salida/aproximación hiperbólica, sobrevuelo — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-14 [A-01] PARCIAL: Tobera — tests/test_aero_validacion_oficial_braeunig.py
+  - AS-14b [A-01] PARCIAL: Garganta desde el caudal (Pt, Tt, At) y tobera adaptada a una altitud — tests/test_aero_validacion_oficial_braeunig.py
   - AS-15 [A-01] PARCIAL: Cámara de combustión — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-16 [A-01] PARCIAL: Sólidos y densidad de mezcla — tests/test_aero_validacion_oficial_braeunig.py
+  - AS-16b [A-01] PARCIAL: Ley de Saint-Robert r = a·Pc^n (canal cilíndrico) y densidad ideal de mezcla — tests/test_aero_validacion_oficial_braeunig.py
   - AS-17 [A-01] ORACULO: Atmósfera 1976 hasta 86 km — tests de dominio
   - AS-18 [A-01] PUBLICADA: Barrowman — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-21 [A-01] PUBLICADA: Propagación de (r, v) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-23 [A-01] ORACULO: Diseño Molniya (a, e, ápsides desde T y perigeo) — tests de dominio; la fuente VT cap. 14 da e, i, T sin solución
   - AS-25 [A-01] ORACULO: Pérdidas de lanzamiento calculadas (giro gravitatorio) — tests de dominio
   - AS-25g [A-01] ORACULO: Guiado de tangente lineal y re-guiado (25b-25f) — tests de dominio
-  - AS-26 [A-01] PUBLICADA: Kepler hiperbólico en el tiempo — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-27 [A-01] PUBLICADA: Cónica desde (r, v, ν) y χ — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-28 [A-01] PUBLICADA: Sombra con la línea de ápsides al Sol — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - TV-01 [A-02] PARCIAL: Posición aparente del Sol — Meeus 25.a por fuente secundaria; α xfail

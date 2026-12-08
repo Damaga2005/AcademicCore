@@ -230,6 +230,184 @@ def burn_time_for_delta_v(initial_mass_kg: Decimal, mass_flow_kg_s: Decimal,
 
 # -- cohete por etapas ------------------------------------------------------------
 
+# -- cohete ideal con gasto constante y vuelo estacionario ------------------------------
+
+@dataclass(frozen=True)
+class IdealRocket:
+    """Cohete ideal (sin gravedad ni arrastre) con gasto constante: empuje, aceleraciones al principio y
+    al final del encendido, Δv, propulsante y duración."""
+    dry_mass_kg: Decimal
+    propellant_mass_kg: Decimal
+    isp_s: Decimal
+    g0_m_s2: Decimal
+    mass_flow_kg_s: Decimal
+    burn_time_s: Decimal
+    thrust_n: Decimal
+    delta_v_m_s: Decimal
+    checks: tuple
+    hypotheses: tuple = ROCKET_HYPOTHESES + ("gasto másico constante", "c = g0·Isp con el g0 dado")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def initial_mass_kg(self) -> Decimal:
+        return make_context().add(self.dry_mass_kg, self.propellant_mass_kg)
+
+    @property
+    def propellant_fraction(self) -> Decimal:
+        return make_context().divide(self.propellant_mass_kg, self.initial_mass_kg)
+
+    @property
+    def acceleration_begin_m_s2(self) -> Decimal:
+        return make_context().divide(self.thrust_n, self.initial_mass_kg)
+
+    @property
+    def acceleration_end_m_s2(self) -> Decimal:
+        return make_context().divide(self.thrust_n, self.dry_mass_kg)
+
+    @property
+    def acceleration_begin_g0(self) -> Decimal:
+        return make_context().divide(self.acceleration_begin_m_s2, self.g0_m_s2)
+
+    @property
+    def acceleration_end_g0(self) -> Decimal:
+        return make_context().divide(self.acceleration_end_m_s2, self.g0_m_s2)
+
+
+def ideal_rocket(dry_mass_kg: Decimal, isp_s: Decimal, g0_m_s2: Decimal, *,
+                 propellant_mass_kg: Decimal | None = None, delta_v_m_s: Decimal | None = None,
+                 mass_flow_kg_s: Decimal | None = None, burn_time_s: Decimal | None = None) -> IdealRocket:
+    """Propulsante (dado o desde Δv por Tsiolkovsky) y gasto (dado o desde la duración)."""
+    md = _pos(dry_mass_kg, "masa en seco")
+    c = make_context().multiply(_pos(g0_m_s2, "g0"), _pos(isp_s, "Isp"))
+    ctx = make_context()
+    if (propellant_mass_kg is None) == (delta_v_m_s is None):
+        raise ControlError(ControlStatus.INVALID, "dé la masa de propulsante o el Δv (uno)")
+    if (mass_flow_kg_s is None) == (burn_time_s is None):
+        raise ControlError(ControlStatus.INVALID, "dé el gasto másico o la duración del encendido (uno)")
+    if propellant_mass_kg is not None:
+        mp = _pos(propellant_mass_kg, "masa de propulsante")
+        dv = ctx.multiply(c, ctx.ln(ctx.divide(ctx.add(md, mp), md)))
+    else:
+        dv = _pos(delta_v_m_s, "Δv")
+        mp = ctx.multiply(md, ctx.subtract(ctx.exp(ctx.divide(dv, c)), Decimal(1)))
+    if mass_flow_kg_s is not None:
+        q = _pos(mass_flow_kg_s, "gasto másico")
+        tb = ctx.divide(mp, q)
+    else:
+        tb = _pos(burn_time_s, "duración del encendido")
+        q = ctx.divide(mp, tb)
+    f = ctx.multiply(q, c)
+    checks = _tsiolkovsky_checks(ctx.add(md, mp), md, c, dv) + (
+        compare("Δv = ∫F/m dt (ln por la integral de la aceleración)", dv,
+                ctx.multiply(ctx.divide(f, q), ctx.subtract(ctx.ln(ctx.add(md, mp)), ctx.ln(md)))),
+        compare("q·tb = propulsante", ctx.multiply(q, tb), mp),
+    )
+    return IdealRocket(md, mp, _pos(isp_s, "Isp"), g0_m_s2, q, tb, f, dv, checks)
+
+
+@dataclass(frozen=True)
+class HoverBurn:
+    """Vuelo estacionario (empuje = peso local) durante un tiempo: m0 = m_seco·exp(g·t/(g0·Isp))."""
+    mu_m3_s2: Decimal
+    r_m: Decimal
+    dry_mass_kg: Decimal
+    isp_s: Decimal
+    g0_m_s2: Decimal
+    time_s: Decimal
+    gravity_m_s2: Decimal
+    propellant_mass_kg: Decimal
+    checks: tuple
+    hypotheses: tuple = ("empuje vertical igual al peso local en todo momento", "g = μ/r² constante",
+                         "c = g0·Isp con el g0 dado", "sin arrastre")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def hover_burn(mu_m3_s2: Decimal, r_m: Decimal, dry_mass_kg: Decimal, isp_s: Decimal, g0_m_s2: Decimal,
+               time_s: Decimal) -> HoverBurn:
+    mu = _pos(mu_m3_s2, "mu")
+    r = _pos(r_m, "r")
+    md = _pos(dry_mass_kg, "masa en seco")
+    isp = _pos(isp_s, "Isp")
+    g0 = _pos(g0_m_s2, "g0")
+    t = _nonneg(time_s, "tiempo")
+    ctx = make_context()
+    g = ctx.divide(mu, ctx.multiply(r, r))
+    c = ctx.multiply(g0, isp)
+    mp = ctx.multiply(md, ctx.subtract(ctx.exp(ctx.divide(ctx.multiply(g, t), c)), Decimal(1)))
+    # 2º camino: Tsiolkovsky con el Δv «perdido» g·t equivale a la misma masa.
+    checks = (compare("m0/mf = exp(g·t/c) por ln", ctx.ln(ctx.divide(ctx.add(md, mp), md)) if mp > 0 else Decimal(0),
+                      ctx.divide(ctx.multiply(g, t), c)) if t > 0 else
+              compare("sin tiempo, sin propulsante", ctx.add(mp, Decimal(1)), Decimal(1)),)
+    return HoverBurn(mu, r, md, isp, g0, t, g, mp, checks)
+
+
+@dataclass(frozen=True)
+class VerticalAscent:
+    """Ascenso vertical de una etapa con gravedad constante y sin arrastre, y planeo balístico hasta el apogeo."""
+
+    initial_mass_kg: Decimal
+    propellant_mass_kg: Decimal
+    exhaust_velocity_m_s: Decimal
+    mass_flow_kg_s: Decimal
+    g_m_s2: Decimal
+    burn_time_s: Decimal
+    burnout_speed_m_s: Decimal
+    burnout_height_m: Decimal
+    coast_height_m: Decimal
+    apex_height_m: Decimal
+    checks: tuple
+    hypotheses: tuple = ("vertical, g constante, sin arrastre", "c y ṁ constantes", "empuje > peso al despegue")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def burnout_height_km(self) -> Decimal:
+        return make_context().divide(self.burnout_height_m, Decimal(1000))
+
+    @property
+    def apex_height_km(self) -> Decimal:
+        return make_context().divide(self.apex_height_m, Decimal(1000))
+
+
+def vertical_ascent(initial_mass_kg: Decimal, propellant_mass_kg: Decimal, exhaust_velocity_m_s: Decimal,
+                    mass_flow_kg_s: Decimal, g_m_s2: Decimal) -> VerticalAscent:
+    """tb = mp/ṁ; v = c·ln(m0/mf) − g·tb; h = c·tb·(1 − ln R/(R − 1)) − g·tb²/2; planeo v²/(2g)."""
+    m0 = _pos(initial_mass_kg, "masa inicial")
+    mp = _pos(propellant_mass_kg, "masa de propulsante")
+    c = _pos(exhaust_velocity_m_s, "velocidad de salida")
+    q = _pos(mass_flow_kg_s, "caudal másico")
+    g = _pos(g_m_s2, "g")
+    if mp >= m0:
+        raise ControlError(ControlStatus.INVALID, "la masa de propulsante debe ser menor que la inicial")
+    ctx = make_context()
+    if ctx.multiply(q, c) <= ctx.multiply(m0, g):
+        raise ControlError(ControlStatus.INVALID, "el empuje no supera el peso al despegue")
+    mf = ctx.subtract(m0, mp)
+    tb = ctx.divide(mp, q)
+    ratio = ctx.divide(m0, mf)
+    ln_r = ctx.ln(ratio)
+    half_gt2 = ctx.divide(ctx.multiply(g, ctx.multiply(tb, tb)), Decimal(2))
+    v = ctx.subtract(ctx.multiply(c, ln_r), ctx.multiply(g, tb))
+    h = ctx.subtract(ctx.multiply(ctx.multiply(c, tb),
+                                 ctx.subtract(Decimal(1), ctx.divide(ln_r, ctx.subtract(ratio, Decimal(1))))),
+                     half_gt2)
+    # q·c > m0·g y la masa decrece: la aceleración es positiva en todo el encendido, luego v > 0.
+    coast = ctx.divide(ctx.multiply(v, v), ctx.multiply(Decimal(2), g))
+    # Segundo camino: h = ∫v dt con ∫ln(m0/(m0 − q t)) dt cerrado por partes, escrito con mf.
+    h_alt = ctx.subtract(ctx.multiply(ctx.divide(c, q), ctx.subtract(ctx.multiply(mf, ctx.ln(ctx.divide(mf, m0))),
+                                                                     ctx.subtract(mf, m0))), half_gt2)
+    checks = (compare("h = ∫v dt (forma con mf)", h_alt, h),)
+    return VerticalAscent(m0, mp, c, q, g, tb, v, h, coast, ctx.add(h, coast), checks)
+
+
 @dataclass(frozen=True)
 class Stage:
     propellant_mass_kg: Decimal
@@ -507,6 +685,197 @@ def nozzle_exit(chamber_pressure_pa: Decimal, ambient_pressure_pa: Decimal, k: D
 
 
 @dataclass(frozen=True)
+class ThroatNozzle:
+    """Tobera de geometría fija definida por su garganta y su salida (presión de diseño o área)."""
+
+    chamber_pressure_pa: Decimal
+    chamber_temperature_k: Decimal
+    k: Decimal
+    molar_mass: Decimal | None
+    throat_area_m2: Decimal
+    exit_pressure_pa: Decimal
+    ambient_pressure_pa: Decimal | None
+    gamma_function: Decimal
+    gas_constant_j_kg_k: Decimal
+    c_star_m_s: Decimal
+    mass_flow_kg_s: Decimal
+    exit_mach: Decimal
+    area_ratio: Decimal
+    exit_area_m2: Decimal
+    exit_velocity_m_s: Decimal
+    momentum_thrust_n: Decimal
+    vacuum_thrust_n: Decimal
+    thrust_n: Decimal | None
+    checks: tuple
+    hypotheses: tuple = ("flujo isentrópico unidimensional de gas ideal con k constante",
+                         "garganta sónica (M = 1), tobera sin separación; con el área de salida, rama supersónica",
+                         "F = ṁ·ue + (pe − pa)·Ae; vacío: pa = 0", "g0 = 9,80665 m/s² en los Isp")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def exit_pressure_kpa(self) -> Decimal:
+        return make_context().divide(self.exit_pressure_pa, Decimal(1000))
+
+    @property
+    def pressure_ratio(self) -> Decimal:
+        """pc/pe."""
+        return make_context().divide(self.chamber_pressure_pa, self.exit_pressure_pa)
+
+    @property
+    def exit_temperature_k(self) -> Decimal:
+        """Te = Tc·(pe/pc)^((k−1)/k)."""
+        ctx = make_context()
+        return ctx.multiply(self.chamber_temperature_k,
+                            _pow(ctx.divide(self.exit_pressure_pa, self.chamber_pressure_pa),
+                                 ctx.divide(ctx.subtract(self.k, Decimal(1)), self.k)))
+
+    @property
+    def exit_diameter_m(self) -> Decimal:
+        """Diámetro de una salida circular de área Ae."""
+        from academic_core.domain.circuits.math import decimal_pi
+        ctx = make_context()
+        return decimal_sqrt_(ctx.divide(ctx.multiply(Decimal(4), self.exit_area_m2), decimal_pi()))
+
+    @property
+    def pressure_thrust_n(self) -> Decimal | None:
+        """(pe − pa)·Ae (None sin pa)."""
+        return None if self.thrust_n is None else make_context().subtract(self.thrust_n, self.momentum_thrust_n)
+
+    @property
+    def momentum_thrust_kn(self) -> Decimal:
+        return make_context().divide(self.momentum_thrust_n, Decimal(1000))
+
+    @property
+    def pressure_thrust_kn(self) -> Decimal | None:
+        p = self.pressure_thrust_n
+        return None if p is None else make_context().divide(p, Decimal(1000))
+
+    @property
+    def thrust_kn(self) -> Decimal | None:
+        return None if self.thrust_n is None else make_context().divide(self.thrust_n, Decimal(1000))
+
+    @property
+    def isp_vacuum_s(self) -> Decimal:
+        """Isp = FV/(ṁ·g0)."""
+        return specific_impulse(self.vacuum_thrust_n, self.mass_flow_kg_s).isp_s
+
+    @property
+    def isp_s(self) -> Decimal | None:
+        """Isp = F/(ṁ·g0) a la presión ambiente dada (None sin pa o si F ≤ 0)."""
+        if self.thrust_n is None or self.thrust_n <= 0:
+            return None
+        return specific_impulse(self.thrust_n, self.mass_flow_kg_s).isp_s
+
+    @property
+    def isp_exit_velocity_s(self) -> Decimal:
+        """Isp con c = ue (sin término de presión): ue/g0 = Isp de tobera adaptada."""
+        return specific_impulse(self.momentum_thrust_n, self.mass_flow_kg_s).isp_s
+
+
+def _area_ratio_of_mach(m: Decimal, kk: Decimal) -> Decimal:
+    ctx = make_context()
+    one, two = Decimal(1), Decimal(2)
+    km1, kp1 = ctx.subtract(kk, one), ctx.add(kk, one)
+    return ctx.multiply(ctx.divide(one, m),
+                        _pow(ctx.divide(ctx.add(one, ctx.multiply(ctx.divide(km1, two), ctx.multiply(m, m))),
+                                        ctx.divide(kp1, two)),
+                             ctx.divide(kp1, ctx.multiply(two, km1))))
+
+
+def _supersonic_mach(ratio: Decimal, kk: Decimal) -> Decimal:
+    """Rama supersónica de Ae/At = f(M) por bisección (f crece estrictamente para M > 1)."""
+    ctx = make_context()
+    lo, hi = Decimal(1), Decimal(2)
+    while _area_ratio_of_mach(hi, kk) < ratio:
+        hi = ctx.multiply(hi, Decimal(2))
+        if hi > Decimal(10) ** 6:
+            raise ControlError(ControlStatus.UNSUPPORTED, "Ae/At demasiado grande para la bisección")
+    tol = Decimal(10) ** (-(ctx.prec - 5))
+    for _ in range(400):
+        mid = ctx.divide(ctx.add(lo, hi), Decimal(2))
+        if _area_ratio_of_mach(mid, kk) < ratio:
+            lo = mid
+        else:
+            hi = mid
+        if ctx.subtract(hi, lo) < tol:
+            break
+    return ctx.divide(ctx.add(lo, hi), Decimal(2))
+
+
+def throat_nozzle(chamber_pressure_pa: Decimal, chamber_temperature_k: Decimal, k: Decimal,
+                  molar_mass: Decimal | None, throat_area_m2: Decimal, exit_pressure_pa: Decimal | None = None,
+                  ambient_pressure_pa: Decimal | None = None, *, exit_area_m2: Decimal | None = None,
+                  exit_area_ratio: Decimal | None = None,
+                  gas_constant_j_kg_k: Decimal | None = None) -> ThroatNozzle:
+    """c* = √(R·Tc)/Γ, ṁ = Pc·At/c*, Me, Ae/At, ue y empujes (con ``thrust``) en vacío y a pa.
+
+    Gas: masa molar (R = R*/M) o constante del gas R, exactamente una. Salida: presión de diseño pe, área
+    de salida Ae o relación Ae/At (Me por la rama supersónica), exactamente una."""
+    pc = _pos(chamber_pressure_pa, "Pc")
+    tc = _pos(chamber_temperature_k, "Tc")
+    kk = _pos(k, "k")
+    at = _pos(throat_area_m2, "At")
+    pa = None if ambient_pressure_pa is None else _nonneg(ambient_pressure_pa, "pa")
+    if (molar_mass is None) == (gas_constant_j_kg_k is None):
+        raise ControlError(ControlStatus.INVALID, "da la masa molar o la constante del gas (una de las dos)")
+    if sum(x is not None for x in (exit_pressure_pa, exit_area_m2, exit_area_ratio)) != 1:
+        raise ControlError(ControlStatus.INVALID,
+                           "da la presión de salida, el área de salida o la relación de áreas (una)")
+    if kk <= 1:
+        raise ControlError(ControlStatus.INVALID, "k debe ser > 1")
+    ctx = make_context()
+    one, two = Decimal(1), Decimal(2)
+    km1 = ctx.subtract(kk, one)
+    kp1 = ctx.add(kk, one)
+    m = None if molar_mass is None else _pos(molar_mass, "masa molar")
+    r = ctx.divide(R_UNIVERSAL, m) if m is not None else _pos(gas_constant_j_kg_k, "constante del gas")
+    if exit_pressure_pa is not None:
+        pe = _pos(exit_pressure_pa, "pe")
+        if pe >= pc:
+            raise ControlError(ControlStatus.INVALID, "pe debe ser menor que Pc")
+        pr = _pow(ctx.divide(pe, pc), ctx.divide(km1, kk))          # Te/Tc
+        me2 = ctx.multiply(ctx.divide(two, km1), ctx.subtract(ctx.divide(one, pr), one))
+        me = decimal_sqrt_(me2)
+        ratio = _area_ratio_of_mach(me, kk)
+    else:
+        ratio = (ctx.divide(_pos(exit_area_m2, "Ae"), at) if exit_area_ratio is None
+                 else _pos(exit_area_ratio, "Ae/At"))
+        if ratio <= 1:
+            raise ControlError(ControlStatus.INVALID, "Ae debe ser mayor que At (tobera divergente)")
+        me = _supersonic_mach(ratio, kk)
+        me2 = ctx.multiply(me, me)
+        pr = ctx.divide(one, ctx.add(one, ctx.multiply(ctx.divide(km1, two), me2)))
+        pe = ctx.multiply(pc, _pow(pr, ctx.divide(kk, km1)))
+    gam = ctx.multiply(decimal_sqrt_(kk), _pow(ctx.divide(two, kp1), ctx.divide(kp1, ctx.multiply(two, km1))))
+    cstar = ctx.divide(decimal_sqrt_(ctx.multiply(r, tc)), gam)
+    mdot = ctx.divide(ctx.multiply(pc, at), cstar)
+    ae = ctx.multiply(at, ratio)
+    ue = decimal_sqrt_(ctx.multiply(ctx.multiply(ctx.divide(ctx.multiply(two, kk), km1), ctx.multiply(r, tc)),
+                                    ctx.subtract(one, pr)))
+    tv = thrust(mdot, ue, pe, Decimal(0), ae)
+    ta = None if pa is None else thrust(mdot, ue, pe, pa, ae)
+    # Caminos independientes: caudal ρ*·a*·At, ue = Me·√(k R Te), coeficiente de empuje Cf y Ae/At con el Me hallado.
+    tt = ctx.divide(tc, ctx.divide(kp1, two))
+    pt = ctx.multiply(pc, _pow(ctx.divide(kp1, two), ctx.minus(ctx.divide(kk, km1))))
+    mdot_alt = ctx.multiply(ctx.multiply(ctx.divide(pt, ctx.multiply(r, tt)),
+                                         decimal_sqrt_(ctx.multiply(kk, ctx.multiply(r, tt)))), at)
+    ue_alt = ctx.multiply(me, decimal_sqrt_(ctx.multiply(kk, ctx.multiply(r, ctx.multiply(tc, pr)))))
+    cf_v = ctx.add(ctx.multiply(gam, decimal_sqrt_(ctx.multiply(ctx.divide(ctx.multiply(two, kk), km1),
+                                                               ctx.subtract(one, pr)))),
+                   ctx.multiply(ctx.divide(pe, pc), ratio))
+    checks = (compare("ṁ = ρ*·a*·At", mdot_alt, mdot),
+              compare("ue = Me·√(k·R·Te)", ue_alt, ue),
+              compare("Fv = Cf,v·Pc·At", ctx.multiply(cf_v, ctx.multiply(pc, at)), tv.thrust_n),
+              compare("Ae/At = f(Me)", _area_ratio_of_mach(me, kk), ratio, tol=Decimal(10) ** (-(ctx.prec - 10))),
+              ) + tv.checks + (() if ta is None else ta.checks)
+    return ThroatNozzle(pc, tc, kk, m, at, pe, pa, gam, r, cstar, mdot, me, ratio, ae, ue, tv.momentum_thrust_n,
+                        tv.thrust_n, None if ta is None else ta.thrust_n, checks)
+
+
+@dataclass(frozen=True)
 class CombustionChamber:
     throat_diameter_m: Decimal
     chamber_volume_m3: Decimal
@@ -596,6 +965,46 @@ def solid_burn(coefficient: Decimal, exponent: Decimal, chamber_pressure_pa: Dec
     checks = (compare("ln r = ln a + n ln Pc", ctx.ln(r_mm),
                       ctx.add(ctx.ln(a), ctx.multiply(n, ctx.ln(pc)))),)
     return SolidBurn(r_mm, ab, q, checks)
+
+
+@dataclass(frozen=True)
+class SolidGrain:
+    """Grano sólido con velocidad de regresión dada: ṁ = ρ·r·S y espesor quemado r·tb."""
+
+    burn_rate_m_s: Decimal
+    burn_area_m2: Decimal | None
+    density_kg_m3: Decimal | None
+    burn_time_s: Decimal | None
+    mass_flow_kg_s: Decimal | None
+    web_thickness_m: Decimal | None
+    checks: tuple
+    hypotheses: tuple = ("r y S constantes en toda la superficie de combustión",)
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def solid_grain(burn_rate_m_s: Decimal, *, burn_area_m2: Decimal | None = None,
+                density_kg_m3: Decimal | None = None, burn_time_s: Decimal | None = None) -> SolidGrain:
+    """ṁ = ρ·r·S (con ρ y S) y espesor mínimo de alma e = r·tb (con tb)."""
+    r = _pos(burn_rate_m_s, "velocidad de regresión")
+    s = None if burn_area_m2 is None else _pos(burn_area_m2, "superficie de combustión")
+    rho = None if density_kg_m3 is None else _pos(density_kg_m3, "densidad")
+    tb = None if burn_time_s is None else _pos(burn_time_s, "tiempo de combustión")
+    if (s is None) != (rho is None):
+        raise ControlError(ControlStatus.INVALID, "el gasto necesita densidad y superficie (las dos)")
+    if s is None and tb is None:
+        raise ControlError(ControlStatus.INVALID, "nada que calcular: da ρ y S, o el tiempo de combustión")
+    ctx = make_context()
+    q = None if s is None else ctx.multiply(ctx.multiply(rho, r), s)
+    web = None if tb is None else ctx.multiply(r, tb)
+    checks = ()
+    if q is not None:
+        checks += (compare("r = ṁ/(ρ·S)", ctx.divide(q, ctx.multiply(rho, s)), r),)
+    if web is not None:
+        checks += (compare("tb = e/r", ctx.divide(web, r), tb),)
+    return SolidGrain(r, s, rho, tb, q, web, checks)
 
 
 @dataclass(frozen=True)

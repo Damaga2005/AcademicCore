@@ -12,11 +12,11 @@ Conjunto cerrado de unidades (nada se adivina):
   el enunciado la fija, p. ej. ``1 AU = 149.6E6 km``, y se pasa como
   ``au``);
 - parámetro gravitatorio: ``m^3/s^2``, ``km^3/s^2``;
-- velocidad: ``m/s``, ``km/s``;
+- velocidad: ``m/s``, ``km/s``, ``mm/s``, ``cm/s``;
 - ángulo: ``rad``, ``deg``;
 - tiempo: ``s``, ``min``, ``h``, ``day`` (86 400 s exactos);
 - masa: ``kg``, ``t`` (1000 kg); caudal másico: ``kg/s``;
-- fuerza: ``N``, ``kN``, ``MN``; presión: ``Pa``, ``N/m^2``, ``kPa``, ``MPa``, ``atm`` (101 325 Pa);
+- fuerza: ``N``, ``kN``, ``MN``; presión: ``Pa``, ``N/m^2``, ``kPa``, ``MPa``, ``bar``, ``atm`` (101 325 Pa);
 - área: ``m^2``;
 - velocidad angular: ``rad/s``, ``deg/s``, ``deg/day``;
 - densidad: ``kg/m^3``, ``g/ml``, ``g/cm^3``;
@@ -45,14 +45,14 @@ KINDS = ("length", "mu", "speed", "angle", "time", "mass", "mass_flow", "force",
 _FACTORS = {
     "length": {"m": Decimal(1), "km": Decimal(1000), "mm": Decimal("0.001"), "cm": Decimal("0.01")},
     "mu": {"m^3/s^2": Decimal(1), "km^3/s^2": Decimal(10) ** 9},
-    "speed": {"m/s": Decimal(1), "km/s": Decimal(1000)},
+    "speed": {"m/s": Decimal(1), "km/s": Decimal(1000), "mm/s": Decimal("0.001"), "cm/s": Decimal("0.01")},
     "time": {"s": Decimal(1), "min": Decimal(60), "h": Decimal(3600), "hr": Decimal(3600),
              "day": Decimal(86400), "days": Decimal(86400)},
     "mass": {"kg": Decimal(1), "t": Decimal(1000)},
     "mass_flow": {"kg/s": Decimal(1)},
     "force": {"N": Decimal(1), "kN": Decimal(1000), "MN": Decimal(10) ** 6},
     "pressure": {"Pa": Decimal(1), "N/m^2": Decimal(1), "kPa": Decimal(1000), "hPa": Decimal(100), "mbar": Decimal(100),
-                 "MPa": Decimal(10) ** 6, "atm": Decimal(101325)},
+                 "MPa": Decimal(10) ** 6, "bar": Decimal(10) ** 5, "atm": Decimal(101325)},
     "area": {"m^2": Decimal(1)},
     "temperature": {"K": Decimal(1)},
     "density": {"kg/m^3": Decimal(1), "g/ml": Decimal(1000), "g/cm^3": Decimal(1000)},

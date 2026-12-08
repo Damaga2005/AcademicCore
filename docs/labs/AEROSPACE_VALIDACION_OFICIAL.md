@@ -44,7 +44,7 @@ soluciones numéricas impresas. Otras fuentes revisadas y descartadas en esta ta
   (ER, TU) sin dar el radio terrestre ni μ, y cifras de 3 dígitos; no catalogado;
 - TU Delft AE2104 diapositivas 10: las respuestas están en las notas, pero los enunciados están en imágenes que
   `pdftotext` no extrae; no catalogadas. Las AE1102 diapositivas 7-8 se leyeron renderizadas el 2026-12-08 y
-  están catalogadas en `AEROSPACE_VALIDACION_OFICIAL_TUDELFT_AE1102.md`; las AE2104 diapositivas 10 (maniobras), en `AEROSPACE_VALIDACION_OFICIAL_TUDELFT_AE2104_S10.md`.
+  están catalogadas en `AEROSPACE_VALIDACION_OFICIAL_TUDELFT_AE1102.md`; las AE2104 diapositivas 10 (maniobras), en `AEROSPACE_VALIDACION_OFICIAL_TUDELFT_AE2104_S10.md`; las AE1102 diapositivas 5-6 y 9-10 (órbitas y cohetes), en `AEROSPACE_VALIDACION_OFICIAL_TUDELFT_AE1102_ORBITAS_COHETES.md`. ASU MAE 462 L6 (elementos desde (r, v)): `AEROSPACE_VALIDACION_OFICIAL_ASU_ELEMENTOS_DESDE_ESTADO.md`. MIT 16.50 HWK 3(a) (tobera fija por garganta): `AEROSPACE_VALIDACION_OFICIAL_MIT_1650_TOBERA.md`. MIT Unified P6 (cohete sonda: empuje, Isp, ascenso vertical): `AEROSPACE_VALIDACION_OFICIAL_MIT_UNIFIED_P6.md`. Apuntes TU Delft AE2203 (tobera, grano sólido): `AEROSPACE_VALIDACION_OFICIAL_TUDELFT_AE2203.md`.
 
 ## Método
 

@@ -33,7 +33,7 @@ from academic_core.domain.circuits.orbital.kepler import (
 )
 from academic_core.domain.circuits.orbital.transfers import acos, compare, compare_abs
 
-ORBIT_STATE_VERSION = "ae-orbit-state/3"
+ORBIT_STATE_VERSION = "ae-orbit-state/4"
 
 _ANG_TOL = Decimal("1E-24")
 
@@ -105,6 +105,10 @@ class Ellipse:
         if self.period_s is None:
             raise ControlError(ControlStatus.INVALID, "periodo: falta mu")
         return make_context().divide(self.period_s, Decimal(3600))
+
+    @property
+    def period_min(self) -> Decimal:
+        return make_context().multiply(self.period_h, Decimal(60))
 
     @property
     def rp_km(self) -> Decimal:
@@ -749,6 +753,7 @@ class HyperbolicTime:
     dt_s: Decimal
     checks: tuple
     hypotheses: tuple = ("dos cuerpos", "trayectoria hiperbólica")
+    mu_m3_s2: Decimal | None = None
 
     @property
     def verified(self) -> bool:
@@ -757,6 +762,32 @@ class HyperbolicTime:
     @property
     def dt_h(self) -> Decimal:
         return make_context().divide(self.dt_s, Decimal(3600))
+
+    @property
+    def mean_0_rad(self) -> Decimal:
+        """Anomalía media hiperbólica en ν0: e·sinh F0 − F0."""
+        return _hyperbolic_mean(self.e, self.f0)
+
+    @property
+    def mean_rad(self) -> Decimal:
+        """Anomalía media hiperbólica en ν: e·sinh F − F."""
+        return _hyperbolic_mean(self.e, self.f1)
+
+    @property
+    def mean_motion_rad_s(self) -> Decimal:
+        if self.mu_m3_s2 is None:
+            raise ControlError(ControlStatus.INVALID, "movimiento medio: falta mu")
+        return _hyperbolic_mean_motion(self.a_m, self.mu_m3_s2)
+
+
+def _hyperbolic_mean(e: Decimal, f: Decimal) -> Decimal:
+    ctx = make_context()
+    return ctx.subtract(ctx.multiply(e, decimal_sinh(f)), f)
+
+
+def _hyperbolic_mean_motion(a_m: Decimal, mu: Decimal) -> Decimal:
+    ctx = make_context()
+    return decimal_sqrt(ctx.divide(mu, ctx.power(ctx.minus(a_m), 3)))
 
 
 def _hyperbolic_anomaly(nu: Decimal, e: Decimal) -> Decimal:
@@ -802,7 +833,7 @@ def hyperbolic_time(a_m: Decimal, e: Decimal, nu0_rad: Decimal, nu_rad: Decimal,
 
     checks = (compare_abs("F0 por tanh(F/2)", f0, f_alt(nus[0]), Decimal("1E-24")),
               compare_abs("F por tanh(F/2)", f1, f_alt(nus[1]), Decimal("1E-24")))
-    return HyperbolicTime(a, ecc, f0, f1, dt, checks)
+    return HyperbolicTime(a, ecc, f0, f1, dt, checks, mu_m3_s2=mu)
 
 
 # -- propagación de la anomalía en una hipérbola --------------------------------------------
@@ -843,6 +874,15 @@ class HyperbolicPropagation:
     @property
     def dt_h(self) -> Decimal:
         return make_context().divide(self.dt_s, Decimal(3600))
+
+    @property
+    def mean_motion_rad_s(self) -> Decimal:
+        return _hyperbolic_mean_motion(self.a_m, self.mu_m3_s2)
+
+    @property
+    def mean_rad(self) -> Decimal:
+        """Anomalía media hiperbólica en el punto final: e·sinh F − F."""
+        return _hyperbolic_mean(self.e, self.f1)
 
 
 def _solve_hyperbolic_kepler(mh: Decimal, ecc: Decimal, max_iter: int = 200) -> tuple:
@@ -1780,3 +1820,44 @@ def energy_state(r0_m: Decimal, v0_m_s: Decimal, mu_m3_s2: Decimal, r_m: Decimal
                                   Decimal(0), ctx.multiply(Decimal("1E-30"), ctx.divide(mu, r0))))
     vesc = decimal_sqrt(ctx.divide(ctx.multiply(two, mu), r0))
     return EnergyState(r0, v0, mu, en, rr, v_r, rmax, vinf, vesc, rb, tuple(checks))
+
+
+# -- punto de equilibrio gravitatorio entre dos cuerpos ------------------------------------
+
+@dataclass(frozen=True)
+class GravityEquilibrium:
+    """Punto de la recta entre dos masas puntuales donde sus atracciones se igualan (sin aceleración
+    centrífuga ni atracción mutua de los cuerpos)."""
+    mu_1_m3_s2: Decimal
+    mu_2_m3_s2: Decimal
+    distance_m: Decimal
+    x_from_1_m: Decimal
+    checks: tuple
+    hypotheses: tuple = ("masas puntuales", "solo atracción gravitatoria (sin términos centrífugos)",
+                         "punto entre los dos cuerpos")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def x_from_1_km(self) -> Decimal:
+        return _km(self.x_from_1_m)
+
+    @property
+    def x_from_2_km(self) -> Decimal:
+        return _km(make_context().subtract(self.distance_m, self.x_from_1_m))
+
+
+def gravity_equilibrium(mu_1_m3_s2: Decimal, mu_2_m3_s2: Decimal, distance_m: Decimal) -> GravityEquilibrium:
+    """x desde el cuerpo 1 con μ1/x² = μ2/(d − x)²: x = d/(1 + √(μ2/μ1))."""
+    mu1 = _pos(mu_1_m3_s2, "μ1")
+    mu2 = _pos(mu_2_m3_s2, "μ2")
+    d = _pos(distance_m, "distancia")
+    ctx = make_context()
+    x = ctx.divide(d, ctx.add(Decimal(1), decimal_sqrt(ctx.divide(mu2, mu1))))
+    a1 = ctx.divide(mu1, ctx.multiply(x, x))
+    y = ctx.subtract(d, x)
+    a2 = ctx.divide(mu2, ctx.multiply(y, y))
+    checks = (compare("μ1/x² = μ2/(d − x)²", a1, a2, Decimal("1E-30")),)
+    return GravityEquilibrium(mu1, mu2, d, x, checks)

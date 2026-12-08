@@ -61,3 +61,7 @@ No hay soluciones de varias vueltas.
   vuelta, las dos condiciones de transferencia no elíptica son equivalentes.
 
 **Alcance.** La validación cubre solo este ejemplo (reglas 1-2).
+
+**AS-21 (propagación de (r, v)).** `test_propagacion_del_blanco_entrada_publica` pasa el blanco del enunciado por la
+entrada pública `propagar_estado` (30 min). Da |r_t(t2)| = 10 520.39 km frente a 10 520 km oficial: coincide. Es un
+solo valor, porque la fuente no imprime el vector r_t(t2).

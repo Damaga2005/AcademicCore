@@ -154,6 +154,12 @@ class CircularOrbit:
         return make_context().divide(self.period_s, Decimal(60))
 
     @property
+    def gravity_acceleration_m_s2(self) -> Decimal:
+        """Aceleración radial del término central: μ/r² (= v²/r en la circular)."""
+        ctx = make_context()
+        return ctx.divide(self.mu_m3_s2, ctx.multiply(self.r_m, self.r_m))
+
+    @property
     def v_escape_km_s(self) -> Decimal:
         return make_context().divide(self.v_escape_m_s, Decimal(1000))
 

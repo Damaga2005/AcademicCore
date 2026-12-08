@@ -90,6 +90,7 @@ from academic_core.domain.circuits.orbital.rocket import (
 from academic_core.domain.circuits.orbital.transfers import (
     HohmannTransfer,
     compare,
+    compare_abs,
     hohmann_transfer,
     require_verified,
 )
@@ -280,10 +281,17 @@ def _orbit_kw(mu_v: Decimal, kw: dict, suffix: str, who: str, body_radius, au=No
 
 def orbita_circular(*, mu: str, r: str | None = None, altitude: str | None = None,
                     period: str | None = None, body_radius: str | None = None,
-                    au: str | None = None) -> CircularOrbit:
-    """Órbita circular: velocidad, periodo, radio y velocidad de escape."""
+                    au: str | None = None, raise_by: str | None = None) -> CircularOrbit:
+    """Órbita circular: velocidad, periodo, radio y velocidad de escape.
+
+    Con ``raise_by`` la órbita es la dada (por radio, altitud o periodo) subida esa distancia
+    (p. ej. «cementerio 300 km por encima de la GEO»)."""
     mu_v = S.parse_positive(mu, "mu", label="mu")
-    if period is not None and r is None and altitude is None:
+    if raise_by is not None:
+        base = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
+                             body_radius=body_radius, who="órbita", au=au)
+        res = circular_orbit(make_context().add(base, S.parse(raise_by, "length", label="subida")), mu_v)
+    elif period is not None and r is None and altitude is None:
         res = circular_orbit_from_period(S.parse_positive(period, "time", label="periodo"), mu_v)
     else:
         res = circular_orbit(_orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
@@ -513,15 +521,36 @@ def transferencia_bieliptica(*, mu: str, rb: str, body_radius: str | None = None
     return res
 
 
-def exceso_hiperbolico(*, mu: str, burnout_speed: str, r: str | None = None,
-                       altitude: str | None = None, body_radius: str | None = None) -> HyperbolicExcess:
-    """V∞ a partir de la velocidad de apagado a una altitud o radio."""
+def exceso_hiperbolico(*, mu: str, burnout_speed: str | None = None, r: str | None = None,
+                       altitude: str | None = None, body_radius: str | None = None,
+                       speed_above_escape: str | None = None) -> HyperbolicExcess:
+    """V∞ a partir de la velocidad de apagado a una altitud o radio, dada directamente o como
+    «``speed_above_escape`` por encima de la de escape local»."""
     mu_v = S.parse_positive(mu, "mu", label="mu")
     radius = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=None,
                            body_radius=body_radius, who="apagado")
-    res = hyperbolic_excess(S.parse_positive(burnout_speed, "speed", label="v de apagado"),
-                            radius, mu_v)
+    if (burnout_speed is None) == (speed_above_escape is None):
+        raise ControlError(ControlStatus.INVALID, "dé la velocidad de apagado o el exceso sobre la de escape (uno)")
+    if burnout_speed is not None:
+        v = S.parse_positive(burnout_speed, "speed", label="v de apagado")
+    else:
+        extra = S.parse_positive(speed_above_escape, "speed", label="exceso sobre la de escape")
+        v = make_context().add(circular_orbit(radius, mu_v).v_escape_m_s, extra)
+    res = hyperbolic_excess(v, radius, mu_v)
+    if speed_above_escape is not None:
+        res = dataclasses.replace(res, checks=res.checks + (
+            compare("v − v_esc = exceso dado", make_context().subtract(res.v_burnout_m_s, res.v_escape_m_s),
+                    S.parse_positive(speed_above_escape, "speed", label="exceso sobre la de escape")),))
     require_verified(res.checks, "exceso hiperbólico")
+    return res
+
+
+def punto_equilibrio_gravitatorio(*, mu_1: str, mu_2: str, distance: str, au: str | None = None):
+    """Punto entre dos cuerpos donde sus atracciones gravitatorias se igualan (distancia desde el 1)."""
+    res = OS.gravity_equilibrium(S.parse_positive(mu_1, "mu", label="μ1"),
+                                 S.parse_positive(mu_2, "mu", label="μ2"),
+                                 S.parse_positive(distance, "length", label="distancia", au=au))
+    require_verified(res.checks, "punto de equilibrio gravitatorio")
     return res
 
 
@@ -609,6 +638,38 @@ def propulsante_desde_masa_inicial(*, initial_mass: str, delta_v: str, exhaust_v
     res = propellant_from_initial_mass(S.parse_positive(initial_mass, "mass", label="masa inicial"), c,
                                        S.parse_nonnegative(delta_v, "speed", label="Δv"))
     require_verified(res.checks, "propulsante desde la masa inicial")
+    return res
+
+
+def cohete_ideal(*, dry_mass: str, isp: str, g0: str = "9.80665 m/s^2", propellant_mass: str | None = None,
+                 delta_v: str | None = None, mass_flow: str | None = None, burn_time: str | None = None):
+    """Cohete ideal con gasto constante: empuje, aceleraciones inicial y final, Δv, propulsante y duración.
+    ``g0`` es el del enunciado (por defecto el estándar)."""
+    from academic_core.domain.circuits.orbital.rocket import ideal_rocket
+    opt = lambda t, k, lab: None if t is None else S.parse_positive(t, k, label=lab)  # noqa: E731
+    res = ideal_rocket(S.parse_positive(dry_mass, "mass", label="masa en seco"),
+                       S.parse_positive(isp, "time", label="Isp"),
+                       S.parse_positive(g0, "acceleration", label="g0"),
+                       propellant_mass_kg=opt(propellant_mass, "mass", "masa de propulsante"),
+                       delta_v_m_s=opt(delta_v, "speed", "Δv"),
+                       mass_flow_kg_s=opt(mass_flow, "mass_flow", "gasto másico"),
+                       burn_time_s=opt(burn_time, "time", "duración"))
+    require_verified(res.checks, "cohete ideal")
+    return res
+
+
+def propulsante_suspension(*, mu: str, body_radius: str, height: str, dry_mass: str, isp: str,
+                           time: str, g0: str = "9.80665 m/s^2"):
+    """Propulsante para mantenerse suspendido a una altura sobre un cuerpo durante un tiempo."""
+    from academic_core.domain.circuits.orbital.rocket import hover_burn
+    r = make_context().add(S.parse_positive(body_radius, "length", label="radio del cuerpo"),
+                           S.parse_nonnegative(height, "length", label="altura"))
+    res = hover_burn(S.parse_positive(mu, "mu", label="mu"), r,
+                     S.parse_positive(dry_mass, "mass", label="masa en seco"),
+                     S.parse_positive(isp, "time", label="Isp"),
+                     S.parse_positive(g0, "acceleration", label="g0"),
+                     S.parse_nonnegative(time, "time", label="tiempo"))
+    require_verified(res.checks, "vuelo estacionario")
     return res
 
 
@@ -714,13 +775,30 @@ def _opt_radius(body_radius):
 
 def elipse_por_apsides(*, mu: str | None = None, body_radius: str | None = None,
                        r_perigee: str | None = None, altitude_perigee: str | None = None,
-                       r_apogee: str | None = None, altitude_apogee: str | None = None) -> OS.Ellipse:
-    """Elipse por perigeo y apogeo (radio o altitud); velocidades si se da mu."""
+                       r_apogee: str | None = None, altitude_apogee: str | None = None,
+                       period_perigee: str | None = None,
+                       apogee_above_perigee: str | None = None) -> OS.Ellipse:
+    """Elipse por perigeo y apogeo (radio o altitud); velocidades si se da mu.
+
+    El perigeo también puede darse como el radio de la circular de periodo ``period_perigee`` (exige
+    mu), y el apogeo como ``apogee_above_perigee`` (ra = rp + esa distancia)."""
     mu_v = _opt_mu(mu)
-    res = OS.ellipse_from_apsides(
-        _apsis_radius(mu_v, r_perigee, altitude_perigee, body_radius, "perigeo"),
-        _apsis_radius(mu_v, r_apogee, altitude_apogee, body_radius, "apogeo"),
-        mu_v, _opt_radius(body_radius))
+    if period_perigee is not None:
+        if r_perigee is not None or altitude_perigee is not None:
+            raise ControlError(ControlStatus.INVALID, "perigeo: dé el radio, la altitud o el periodo (uno)")
+        if mu_v is None:
+            raise ControlError(ControlStatus.INVALID, "perigeo por periodo: falta mu")
+        rp = circular_orbit_from_period(S.parse_positive(period_perigee, "time", label="periodo"), mu_v).r_m
+    else:
+        rp = _apsis_radius(mu_v, r_perigee, altitude_perigee, body_radius, "perigeo")
+    if apogee_above_perigee is not None:
+        if r_apogee is not None or altitude_apogee is not None:
+            raise ControlError(ControlStatus.INVALID, "apogeo: dé el radio, la altitud o la subida (uno)")
+        ra = make_context().add(rp, S.parse_nonnegative(apogee_above_perigee, "length",
+                                                        label="apogeo sobre el perigeo"))
+    else:
+        ra = _apsis_radius(mu_v, r_apogee, altitude_apogee, body_radius, "apogeo")
+    res = OS.ellipse_from_apsides(rp, ra, mu_v, _opt_radius(body_radius))
     require_verified(res.checks, "elipse por ápsides")
     return res
 
@@ -1264,6 +1342,70 @@ def salida_tobera(*, chamber_pressure: str, chamber_temperature: str, k: str, mo
     return res
 
 
+def tobera_garganta(*, chamber_pressure: str, chamber_temperature: str, k: str, throat_area: str,
+                    molar_mass: str | None = None, gas_constant: str | None = None,
+                    exit_pressure: str | None = None, exit_to_ambient_ratio: str | None = None,
+                    exit_area: str | None = None, exit_area_ratio: str | None = None,
+                    ambient_pressure: str | None = None) -> RK.ThroatNozzle:
+    """Tobera fija dada por su garganta: c*, caudal, Me, Ae/At, ue, empujes e Isp en vacío y a pa.
+
+    Gas: ``molar_mass`` (g/mol) o ``gas_constant`` (J/(kg·K), número), exactamente uno.
+    Salida, exactamente una: ``exit_pressure``; ``exit_to_ambient_ratio`` (pe/pa, con ``ambient_pressure``);
+    ``exit_area`` o ``exit_area_ratio`` (Me por la rama supersónica de Ae/At). Con ``ambient_pressure`` se calcula también el
+    empuje a esa presión."""
+    pa = None if ambient_pressure is None else S.parse_nonnegative(ambient_pressure, "pressure",
+                                                                    label="presión ambiente")
+    if sum(x is not None for x in (exit_pressure, exit_to_ambient_ratio, exit_area, exit_area_ratio)) != 1:
+        raise ControlError(ControlStatus.INVALID,
+                           "da la presión de salida, su cociente con la ambiente o el área de salida (una)")
+    if (molar_mass is None) == (gas_constant is None):
+        raise ControlError(ControlStatus.INVALID, "da la masa molar o la constante del gas (una de las dos)")
+    pe = ae = ratio = None
+    if exit_area_ratio is not None:
+        ratio = _number(exit_area_ratio, "Ae/At")
+    elif exit_pressure is not None:
+        pe = S.parse_positive(exit_pressure, "pressure", label="presión de salida")
+    elif exit_area is not None:
+        ae = S.parse_positive(exit_area, "area", label="área de salida")
+    else:
+        if pa is None:  # pa = 0 da pe = 0, que throat_nozzle rechaza
+            raise ControlError(ControlStatus.INVALID, "el cociente pe/pa necesita la presión ambiente")
+        pe = make_context().multiply(_number(exit_to_ambient_ratio, "pe/pa"), pa)
+    res = RK.throat_nozzle(S.parse_positive(chamber_pressure, "pressure", label="Pc"),
+                           _kelvin(chamber_temperature), _number(k, "k"),
+                           None if molar_mass is None else _number(molar_mass, "masa molar"),
+                           S.parse_positive(throat_area, "area", label="área de garganta"), pe, pa,
+                           exit_area_m2=ae, exit_area_ratio=ratio,
+                           gas_constant_j_kg_k=None if gas_constant is None else _number(gas_constant,
+                                                                                         "constante del gas"))
+    require_verified(res.checks, "tobera por garganta")
+    return res
+
+
+def ascenso_vertical(*, initial_mass: str, propellant_mass: str, g: str = "9.80665 m/s^2",
+                     exhaust_velocity: str | None = None, mass_flow: str | None = None,
+                     nozzle: dict | None = None) -> RK.VerticalAscent:
+    """Cohete sonda vertical sin arrastre con g constante: apagado y apogeo.
+
+    Motor: ``exhaust_velocity`` y ``mass_flow`` dados, o ``nozzle`` (argumentos de ``tobera_garganta``), del que
+    se toman ṁ y c = ue (velocidad de salida sin término de presión: tobera adaptada, hipótesis declarada)."""
+    if nozzle is not None:
+        if exhaust_velocity is not None or mass_flow is not None:
+            raise ControlError(ControlStatus.INVALID, "da la tobera o la velocidad de salida y el caudal, no ambos")
+        nz = tobera_garganta(**nozzle)
+        c, q = nz.exit_velocity_m_s, nz.mass_flow_kg_s
+    else:
+        if exhaust_velocity is None or mass_flow is None:
+            raise ControlError(ControlStatus.INVALID, "faltan la velocidad de salida y el caudal (o la tobera)")
+        c = S.parse_positive(exhaust_velocity, "speed", label="velocidad de salida")
+        q = S.parse_positive(mass_flow, "mass_flow", label="caudal másico")
+    res = RK.vertical_ascent(S.parse_positive(initial_mass, "mass", label="masa inicial"),
+                             S.parse_positive(propellant_mass, "mass", label="masa de propulsante"), c, q,
+                             S.parse_positive(g, "acceleration", label="g"))
+    require_verified(res.checks, "ascenso vertical")
+    return res
+
+
 def camara_combustion(*, chamber_pressure: str, chamber_temperature: str, k: str, molar_mass: str,
                       mass_flow: str, l_star: str, half_angle: str,
                       chamber_length: str) -> RK.CombustionChamber:
@@ -1286,6 +1428,31 @@ def combustion_solido(*, coefficient: str, exponent: str, chamber_pressure: str,
                         S.parse_positive(channel_length, "length", label="longitud del canal"),
                         S.parse_positive(channel_diameter, "length", label="diámetro del canal"))
     require_verified(res.checks, "combustión de sólido")
+    return res
+
+
+def grano_solido(*, burn_rate: str, density: str | None = None, burn_area: str | None = None,
+                 end_burning_diameter: str | None = None, burn_time: str | None = None) -> RK.SolidGrain:
+    """Grano con velocidad de regresión dada: gasto ṁ = ρ·r·S y espesor quemado r·tb.
+
+    Superficie: ``burn_area`` o, para un grano cilíndrico de combustión frontal, ``end_burning_diameter``
+    (S = π·D²/4); como mucho una."""
+    if burn_area is not None and end_burning_diameter is not None:
+        raise ControlError(ControlStatus.INVALID, "da la superficie o el diámetro del grano frontal, no ambos")
+    s = None
+    if burn_area is not None:
+        s = S.parse_positive(burn_area, "area", label="superficie de combustión")
+    elif end_burning_diameter is not None:
+        from academic_core.domain.circuits.math import decimal_pi
+        d = S.parse_positive(end_burning_diameter, "length", label="diámetro del grano")
+        ctx = make_context()
+        s = ctx.divide(ctx.multiply(decimal_pi(), ctx.multiply(d, d)), Decimal(4))
+    res = RK.solid_grain(S.parse_positive(burn_rate, "speed", label="velocidad de regresión"), burn_area_m2=s,
+                         density_kg_m3=None if density is None else S.parse_positive(density, "density",
+                                                                                     label="densidad"),
+                         burn_time_s=None if burn_time is None else S.parse_positive(burn_time, "time",
+                                                                                     label="tiempo de combustión"))
+    require_verified(res.checks, "grano sólido")
     return res
 
 
@@ -2040,12 +2207,30 @@ def _canon_exact(text: str, kind: str, label: str) -> Decimal:
     return -val if m.group(1) == "-" else val
 
 
-def elementos_orbitales(*, mu: str, r: list, v: list, au: str | None = None) -> LB.GeneralElements:
+def elementos_orbitales(*, mu: str, r: list, v: list, au: str | None = None,
+                        du: str | None = None) -> LB.GeneralElements:
     """Elementos desde (r, v) incluidos ecuatorial y circular (ϖ, u, l; Ω/ω/ν indefinidos = None).
 
     Con ``mu`` canónico (DU³/TU², AU³/TU²) las componentes van en DU y DU/TU y admiten la
-    escritura exacta del enunciado (``sqrt(1/2)``, ``1/2``); con ``mu`` SI, unidades SI.
+    escritura exacta del enunciado (``sqrt(1/2)``, ``1/2``); con ``mu`` SI, unidades SI. Con ``mu`` SI y
+    ``du`` (p. ej. «6378.14 km») el resultado sale en unidades canónicas DU y TU = √(DU³/μ) (μ = 1).
     """
+    if du is not None:
+        if _is_canonical(mu) or au is not None:
+            raise ControlError(ControlStatus.INVALID, "du solo con mu en SI y sin au")
+        mu_si = S.parse_positive(mu, "mu", label="mu")
+        du_m = S.parse_positive(du, "length", label="unidad de distancia")
+        ctx = make_context()
+        speed_unit = decimal_sqrt(ctx.divide(mu_si, du_m))  # DU/TU con TU = √(DU³/μ)
+        r_v = tuple(ctx.divide(x, du_m) for x in _vector(r, "length", "r"))
+        v_v = tuple(ctx.divide(x, speed_unit) for x in _vector(v, "speed", "v"))
+        res = LB.elements_from_state_general(r_v, v_v, Decimal(1))
+        si = LB.elements_from_state_general(_vector(r, "length", "r"), _vector(v, "speed", "v"), mu_si)
+        res = dataclasses.replace(res, checks=res.checks + (
+            compare("a canónico · DU = a en SI", ctx.multiply(res.a, du_m), si.a),
+            compare_abs("e canónica = e en SI", res.e, si.e, Decimal("1E-30"))))
+        require_verified(res.checks, "elementos orbitales (canónicos desde SI)")
+        return res
     if _is_canonical(mu):
         if au is not None:
             raise ControlError(ControlStatus.INVALID, "au no aplica con unidades canónicas")

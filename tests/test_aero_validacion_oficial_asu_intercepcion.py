@@ -112,6 +112,15 @@ def test_asu_intercepcion(cid, get, official):
     assert (D(get(x)) - D(official)).copy_abs() <= _tol(official), (cid, get(x), official)
 
 
+def test_propagacion_del_blanco_entrada_publica():
+    """AS-21: el blanco (r_t, v_t del enunciado) propagado 30 min con ``propagar_estado`` da |r_t(t2)| = 10 520 km
+    (oficial, «r2 = ∥r_t(t2)∥ = 10,520km»). Un solo valor: la fuente no imprime el vector."""
+    x = P.propagar_estado(mu="398600 km^3/s^2", r=["12214.839 km", "10249.467 km", "2000 km"],
+                          v=["-3.448 km/s", ".924 km/s", "0 km/s"], time="30 min")
+    assert x.verified
+    assert (x.r_magnitude_km - D("10520")).copy_abs() <= _tol("10520")
+
+
 def test_diagnosticos():
     mu, s, c = 398600.0, 12077.975, 6655.434
 
