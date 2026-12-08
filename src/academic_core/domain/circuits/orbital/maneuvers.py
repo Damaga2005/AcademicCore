@@ -606,6 +606,22 @@ class HyperbolicExcess:
     def verified(self) -> bool:
         return _verified(self.checks)
 
+    @property
+    def energy_km2_s2(self) -> Decimal:
+        """En = v²/2 − μ/r en km²/s²."""
+        ctx = make_context()
+        en = ctx.subtract(ctx.divide(ctx.multiply(self.v_burnout_m_s, self.v_burnout_m_s), Decimal(2)),
+                          ctx.divide(self.mu_m3_s2, self.r_m))
+        return ctx.divide(en, Decimal(1000000))
+
+    @property
+    def v_inf_km_s(self) -> Decimal:
+        return make_context().divide(self.v_inf_m_s, Decimal(1000))
+
+    @property
+    def v_escape_km_s(self) -> Decimal:
+        return make_context().divide(self.v_escape_m_s, Decimal(1000))
+
 
 def hyperbolic_excess(v_burnout_m_s: Decimal, r_m: Decimal,
                       mu_m3_s2: Decimal) -> HyperbolicExcess:

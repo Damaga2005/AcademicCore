@@ -111,6 +111,18 @@ class Ellipse:
         return _km(self.rp_m)
 
     @property
+    def va_km_s(self) -> Decimal:
+        if self.va_m_s is None:
+            raise ControlError(ControlStatus.INVALID, "velocidad: falta mu")
+        return _km(self.va_m_s)
+
+    @property
+    def vp_km_s(self) -> Decimal:
+        if self.vp_m_s is None:
+            raise ControlError(ControlStatus.INVALID, "velocidad: falta mu")
+        return _km(self.vp_m_s)
+
+    @property
     def ra_km(self) -> Decimal:
         return _km(self.ra_m)
 
@@ -247,6 +259,18 @@ class BurnoutOrbit:
         ctx = make_context()
         return ctx.subtract(ctx.divide(ctx.multiply(self.v_m_s, self.v_m_s), Decimal(2)),
                             ctx.divide(self.ellipse.mu_m3_s2, self.r_m))
+
+    @property
+    def energy_km2_s2(self) -> Decimal:
+        if self.units != "SI":
+            raise ControlError(ControlStatus.INVALID, "energía en km²/s² solo con datos SI")
+        return make_context().divide(self.energy, Decimal(1000000))
+
+    @property
+    def h_km2_s(self) -> Decimal:
+        if self.units != "SI":
+            raise ControlError(ControlStatus.INVALID, "h en km²/s solo con datos SI")
+        return make_context().divide(self.h, Decimal(1000000))
 
     @property
     def h(self) -> Decimal:
@@ -1608,3 +1632,93 @@ def tangential_impulse(r: Decimal, v_before: Decimal, dv: Decimal, mu: Decimal, 
     checks = (compare_abs("el impulso queda en un ápside", apse, Decimal(0), Decimal("1E-30") * max(Decimal(1), r)),
               compare("h² = μ·a·(1 − e²)", ctx.multiply(h, h), ctx.multiply(ctx.multiply(mu, a), ctx.subtract(1, ctx.multiply(e, e)))))
     return TangentialImpulse(r, v_before, v, en, h, a, e, ra, rp, units, checks)
+
+
+# -- ecuación de la energía: velocidad en otro radio y lanzamiento vertical (Lutze cap. 3) ----
+
+@dataclass(frozen=True)
+class EnergyState:
+    r0: Decimal
+    v0: Decimal
+    mu: Decimal
+    energy: Decimal
+    r: Decimal | None
+    v_at_r: Decimal | None
+    r_max_vertical: Decimal | None
+    v_inf: Decimal | None
+    v_escape_r0: Decimal
+    body_radius: Decimal | None
+    checks: tuple
+    hypotheses: tuple = ("dos cuerpos", "sin atmósfera: la energía específica se conserva",
+                         "la dirección del lanzamiento no interviene en la velocidad (sí en si se alcanza r)")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def energy_km2_s2(self) -> Decimal:
+        return make_context().divide(self.energy, Decimal(1000000))
+
+    @property
+    def v_at_r_km_s(self) -> Decimal:
+        if self.v_at_r is None:
+            raise ControlError(ControlStatus.INVALID, "no se pidió un radio de destino")
+        return make_context().divide(self.v_at_r, Decimal(1000))
+
+    @property
+    def r_max_vertical_km(self) -> Decimal:
+        if self.r_max_vertical is None:
+            raise ControlError(ControlStatus.INVALID, "energía ≥ 0: el lanzamiento vertical no tiene altura máxima")
+        return _km(self.r_max_vertical)
+
+    @property
+    def max_altitude_vertical_km(self) -> Decimal:
+        if self.body_radius is None:
+            raise ControlError(ControlStatus.INVALID, "altitud: falta el radio del cuerpo")
+        return make_context().subtract(self.r_max_vertical_km, _km(self.body_radius))
+
+    @property
+    def v_inf_km_s(self) -> Decimal:
+        if self.v_inf is None:
+            raise ControlError(ControlStatus.INVALID, "energía ≤ 0: no hay exceso hiperbólico")
+        return make_context().divide(self.v_inf, Decimal(1000))
+
+    @property
+    def v_escape_r0_km_s(self) -> Decimal:
+        return make_context().divide(self.v_escape_r0, Decimal(1000))
+
+
+def energy_state(r0_m: Decimal, v0_m_s: Decimal, mu_m3_s2: Decimal, r_m: Decimal | None = None,
+                 body_radius_m: Decimal | None = None) -> EnergyState:
+    """En = v0²/2 − μ/r0. Con r: v(r) = √(2(En + μ/r)) (INVALID si no se alcanza).
+
+    Lanzamiento vertical (En < 0): r_max = −μ/En. Escape (En > 0): V∞ = √(2En)."""
+    r0, mu = _pos(r0_m, "r0"), _pos(mu_m3_s2, "mu")
+    v0 = _dec(v0_m_s, "v0")
+    if v0 < 0:
+        raise ControlError(ControlStatus.INVALID, "v0 debe ser ≥ 0")
+    rb = None if body_radius_m is None else _pos(body_radius_m, "radio del cuerpo")
+    ctx = make_context()
+    two = Decimal(2)
+    en = ctx.subtract(ctx.divide(ctx.multiply(v0, v0), two), ctx.divide(mu, r0))
+    v_r = rr = None
+    checks = [compare("v_esc(r0)² = 2μ/r0 y En = (v0² − v_esc²)/2",
+                      ctx.divide(ctx.subtract(ctx.multiply(v0, v0), ctx.divide(ctx.multiply(two, mu), r0)), two),
+                      en) if en != 0 else compare_abs("En = 0", en, Decimal(0), Decimal("1E-30"))]
+    if r_m is not None:
+        rr = _pos(r_m, "r")
+        v2 = ctx.multiply(two, ctx.add(en, ctx.divide(mu, rr)))
+        if v2 < 0:
+            raise ControlError(ControlStatus.INVALID, "con esa energía no se alcanza ese radio")
+        v_r = decimal_sqrt(v2)
+        checks.append(compare_abs("energía conservada en r",
+                                  ctx.subtract(ctx.divide(ctx.multiply(v_r, v_r), two), ctx.divide(mu, rr)), en,
+                                  ctx.multiply(Decimal("1E-30"), ctx.divide(mu, r0))))
+    rmax = ctx.divide(mu, ctx.minus(en)) if en < 0 else None
+    vinf = decimal_sqrt(ctx.multiply(two, en)) if en > 0 else None
+    if rmax is not None:
+        checks.append(compare_abs("v = 0 en r_max (vertical)", ctx.subtract(en, ctx.minus(ctx.divide(mu, rmax))),
+                                  Decimal(0), ctx.multiply(Decimal("1E-30"), ctx.divide(mu, r0))))
+    vesc = decimal_sqrt(ctx.divide(ctx.multiply(two, mu), r0))
+    return EnergyState(r0, v0, mu, en, rr, v_r, rmax, vinf, vesc, rb, tuple(checks))

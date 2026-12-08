@@ -1977,3 +1977,17 @@ def inclinacion_critica(*, retrograde: bool = False) -> Decimal:
         raise ControlError(ControlStatus.INVALID, "retrograde debe ser bool")
     ctx = make_context()
     return ctx.divide(ctx.multiply(OD.critical_inclination(retrograde), Decimal(180)), decimal_pi())
+
+
+def energia_orbital(*, mu: str, speed: str, r: str | None = None, altitude: str | None = None,
+                    body_radius: str | None = None, r_target: str | None = None,
+                    altitude_target: str | None = None) -> OS.EnergyState:
+    """Ecuación de la energía desde (r0, v0): velocidad en otro radio, altura máxima vertical, V∞, v_esc."""
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    r0 = _apsis_radius(mu_v, r, altitude, body_radius, "energía (inicio)")
+    rt = None
+    if r_target is not None or altitude_target is not None:
+        rt = _apsis_radius(mu_v, r_target, altitude_target, body_radius, "energía (destino)")
+    res = OS.energy_state(r0, S.parse(speed, "speed", label="v0"), mu_v, rt, _opt_radius(body_radius))
+    require_verified(res.checks, "ecuación de la energía")
+    return res

@@ -54,7 +54,7 @@ ITEMS = [
     ("AM-08b", "A-01", "Impulso tangencial en un ápside (órbita resultante)", "OFICIAL",
      "tests/test_aero_validacion_oficial_vt_impulso.py"),
     ("AM-09", "A-01", "Bielíptica", "PARCIAL", "tests/test_aero_validacion_bieliptica_publicada.py"),
-    ("AM-10", "A-01", "Exceso hiperbólico desde el apagado", "PUBLICADA", BR),
+    ("AM-10", "A-01", "Exceso hiperbólico desde el apagado", "OFICIAL", "tests/test_aero_validacion_oficial_vt_energia.py"),
     ("AM-11", "A-01", "Esfera de influencia", "OFICIAL", TDX),
     ("AM-12", "A-01", "Empuje e impulso específico", "PUBLICADA", BR),
     ("AM-13", "A-01", "Ecuación del cohete", "OFICIAL", "tests/test_aero_validacion_oficial_vt_cohete.py"),
@@ -71,6 +71,8 @@ ITEMS = [
     ("AM-23", "A-01", "Salida tangente con V∞", "OFICIAL", TDX),
     # ---------------------------------------------------------------- A-01 estado, Kepler, perturbaciones
     ("AS-01", "A-01", "Elipse por ápsides, perigeo o (a, e)", "PUBLICADA", OMS),
+    ("AS-32", "A-01", "Ecuación de la energía: v en otro radio, altura máxima vertical", "OFICIAL",
+     "tests/test_aero_validacion_oficial_vt_energia.py"),
     ("AS-02", "A-01", "Órbita desde el apagado", "OFICIAL", "tests/test_aero_validacion_oficial_vt_apagado.py"),
     ("AS-03", "A-01", "Fecha juliana, GMST y tiempo sidéreo local", "OFICIAL",
      "tests/test_aero_validacion_oficial_vt_sidereo.py"),

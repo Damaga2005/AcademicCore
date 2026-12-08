@@ -11,18 +11,17 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            28         24          7          5          0         10
+A-01            30         23          7          5          0         10
 A-02             5          2         12          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 68 ítems pendientes
+NO CERTIFICADO: 67 ítems pendientes
   - AM-04 [A-01] PUBLICADA: Cambio de plano simple — tests/test_aero_validacion_oficial_braeunig.py
   - AM-05 [A-01] PUBLICADA: Maniobra combinada (cosenos) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-06 [A-01] PUBLICADA: Ángulo entre planos desde (i, Ω) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-07 [A-01] PUBLICADA: Hohmann con cambio de plano combinado — tests/test_aero_validacion_oficial_braeunig.py
   - AM-08 [A-01] PUBLICADA: Un impulso tangente — tests/test_aero_validacion_oficial_braeunig.py
   - AM-09 [A-01] PARCIAL: Bielíptica — tests/test_aero_validacion_bieliptica_publicada.py
-  - AM-10 [A-01] PUBLICADA: Exceso hiperbólico desde el apagado — tests/test_aero_validacion_oficial_braeunig.py
   - AM-12 [A-01] PUBLICADA: Empuje e impulso específico — tests/test_aero_validacion_oficial_braeunig.py
   - AM-14 [A-01] PUBLICADA: Cohete por etapas (distintas) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-16 [A-01] ORACULO: Reparto óptimo del cambio de plano — tests de dominio

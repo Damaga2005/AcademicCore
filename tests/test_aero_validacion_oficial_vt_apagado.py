@@ -50,7 +50,6 @@ def canon():
 
 
 RED = pytest.mark.xfail(strict=True, reason="la fuente arrastra En, a o e redondeados")
-K = D(10) ** 6
 
 
 def _x(cid, f, get, o):
@@ -58,8 +57,8 @@ def _x(cid, f, get, o):
 
 
 CASES = [
-    ("En", si, lambda x: x.energy / K, "-57.9947"),
-    ("h", si, lambda x: x.h / K, "16570.8842"),
+    ("En", si, lambda x: x.energy_km2_s2, "-57.9947"),
+    ("h", si, lambda x: x.h_km2_s, "16570.8842"),
     ("e", si, lambda x: x.ellipse.e, "0.8942"),
     _x("a", si, lambda x: x.ellipse.a_km, "3436.5209"),
     _x("rmax", si, lambda x: x.ellipse.ra_km, "6509.4579"),

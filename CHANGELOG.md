@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: ecuación de la energía y exceso hiperbólico validados con Virginia Tech AOE 4134 cap. 3
+
+- **AS-32 (nuevo, OFICIAL).** `orbit_state.energy_state` y `problems.energia_orbital`: velocidad en otro radio,
+  altura máxima en lanzamiento vertical, V∞ y v_esc.
+- **AM-10 (PUBLICADA → OFICIAL).** `HyperbolicExcess` gana vistas en km.
+- **`Ellipse`** gana `va_km_s`/`vp_km_s`, y **`BurnoutOrbit`** gana `energy_km2_s2`/`h_km2_s`. Así los tests
+  oficiales no hacen conversiones sobre la salida del motor.
+- **Validación.** Coinciden 14 valores y hay 4 `xfail` por En redondeada. Hay 1 valor no soportado (mi/s).
+- **Mutaciones:** 5 de 5 muertas.
+
 ## 2026-12-08 - AerospaceLab: órbita desde el apagado validada con Virginia Tech AOE 4134 cap. 5 (AS-02)
 
 - **AS-02 (PUBLICADA → OFICIAL).** `orbita_desde_apagado` admite el ángulo de trayectoria φ y el modo canónico
