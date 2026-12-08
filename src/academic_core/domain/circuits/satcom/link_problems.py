@@ -1,0 +1,715 @@
+"""Problemas de enlace al nivel del enunciado (``ae-link-problems/1``).
+
+Funciones que reciben los datos tal como los da un enunciado típico de balance
+de enlace, ruido y acceso múltiple (con sus unidades: GHz, km, MHz, dBW, dBm…)
+y devuelven la magnitud pedida. Se apoyan en las primitivas de ``satcom``
+(λ = c/f, k exacta, G = 4πA/λ², Friis) y en ``comms.metrics`` (dB).
+
+Cada función declara su modelo y supuestos; ninguna conoce un ejercicio
+concreto. Las que interpretan una convención (p. ej. «área de apertura» como
+apertura efectiva) lo dicen en su docstring.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import decimal_pi, decimal_sin, make_context
+from academic_core.domain.circuits.satcom.antennas import gain_linear_from_aperture
+from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
+from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz
+from academic_core.domain.circuits.satcom.noise import friis_temperature, noise_psd_w_hz
+
+ENGINE_VERSION = "ae-link-problems/1"
+
+_D = Decimal
+_T0 = _D(290)
+_GHZ = _D("1E9")
+_MHZ = _D("1E6")
+_KHZ = _D("1E3")
+_KM = _D(1000)
+
+
+def _fail(status: ControlStatus, message: str) -> ControlError:
+    return ControlError(status, message)
+
+
+def _dec(value: object, label: str) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
+        raise _fail(ControlStatus.INVALID, f"{label}: se espera Decimal o int")
+    v = _D(value)
+    if not v.is_finite():
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser finito")
+    return v
+
+
+def _pos(value: object, label: str) -> Decimal:
+    v = _dec(value, label)
+    if v <= 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser > 0")
+    return v
+
+
+def _nonneg(value: object, label: str) -> Decimal:
+    v = _dec(value, label)
+    if v < 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser ≥ 0")
+    return v
+
+
+def _fspl_db(distance_m: Decimal, freq_hz: Decimal) -> Decimal:
+    """20·log10(4πd/λ)."""
+    ctx = make_context()
+    lam = wavelength_m(freq_hz)
+    return ctx.multiply(20, ctx.log10(ctx.divide(ctx.multiply(ctx.multiply(4, decimal_pi()), distance_m), lam)))
+
+
+# --- Antenas y PIRE -------------------------------------------------------------------------
+
+def eirp_at_contour_dbw(*, tx_power_dbw: object, peak_gain_dbi: object, feeder_loss_db: object,
+                        contour_db: object) -> Decimal:
+    """PIRE en un contorno de la huella: P + G_pico − L_alim + contorno (contorno ≤ 0 dB)."""
+    p = _dec(tx_power_dbw, "potencia")
+    g = _dec(peak_gain_dbi, "ganancia")
+    lf = _nonneg(feeder_loss_db, "pérdida de alimentador")
+    c = _dec(contour_db, "contorno")
+    if c > 0:
+        raise _fail(ControlStatus.INVALID, "el contorno se da en dB relativos al pico (≤ 0)")
+    ctx = make_context()
+    return ctx.add(ctx.subtract(ctx.add(p, g), lf), c)
+
+
+def gain_factor_for_contour_change(*, contour_from_db: object, contour_to_db: object) -> Decimal:
+    """Factor lineal en que debe cambiar la ganancia receptora para mantener C/N al pasar
+    de un contorno a otro (pérdida de trayecto igual): 10^((c_from − c_to)/10); > 1 = aumentar."""
+    a = _dec(contour_from_db, "contorno inicial")
+    b = _dec(contour_to_db, "contorno final")
+    if a > 0 or b > 0:
+        raise _fail(ControlStatus.INVALID, "contornos ≤ 0 dB")
+    return from_db10(make_context().subtract(a, b))
+
+
+def eirp_from_effective_aperture_dbw(*, effective_area_m2: object, frequency_ghz: object,
+                                     input_power_w: object) -> Decimal:
+    """PIRE = 10·log10(P·4πAe/λ²) (apertura efectiva: η ya incluida)."""
+    ae = _pos(effective_area_m2, "apertura efectiva")
+    f = _pos(frequency_ghz, "frecuencia")
+    p = _pos(input_power_w, "potencia")
+    ctx = make_context()
+    g = gain_linear_from_aperture(ae, wavelength_m(ctx.multiply(f, _GHZ)), _D(1))
+    return to_db10(ctx.multiply(p, g))
+
+
+def transmit_antenna_diameter_m(*, frequency_ghz: object, received_power_dbw: object, tx_power_w: object,
+                                rx_gain_dbi: object, path_loss_db: object, efficiency: object) -> Decimal:
+    """Diámetro de la antena transmisora que da la potencia recibida pedida:
+    G_t = P_r − P_t − G_r + L (dB) y D = (λ/π)·√(G_t/η)."""
+    f = _pos(frequency_ghz, "frecuencia")
+    pr = _dec(received_power_dbw, "potencia recibida")
+    pt = _pos(tx_power_w, "potencia transmitida")
+    gr = _dec(rx_gain_dbi, "ganancia receptora")
+    lp = _nonneg(path_loss_db, "pérdida de trayecto")
+    eta = _pos(efficiency, "eficiencia")
+    if eta > 1:
+        raise _fail(ControlStatus.INVALID, "eficiencia en (0, 1]")
+    ctx = make_context()
+    gt_db = ctx.add(ctx.subtract(ctx.subtract(pr, to_db10(pt)), gr), lp)
+    lam = wavelength_m(ctx.multiply(f, _GHZ))
+    return ctx.multiply(ctx.divide(lam, decimal_pi()), ctx.sqrt(ctx.divide(from_db10(gt_db), eta)))
+
+
+def earth_station_gain_for_saturation_dbi(*, rf_power_w: object, sfd_dbw_m2: object, distance_km: object) -> Decimal:
+    """Ganancia de la estación que satura el transpondedor: PIRE = SFD + 10·log10(4πd²),
+    G = PIRE − 10·log10(P)."""
+    p = _pos(rf_power_w, "potencia")
+    sfd = _dec(sfd_dbw_m2, "SFD")
+    d = _pos(distance_km, "distancia")
+    ctx = make_context()
+    dm = ctx.multiply(d, _KM)
+    spread = to_db10(ctx.multiply(ctx.multiply(4, decimal_pi()), ctx.multiply(dm, dm)))
+    return ctx.subtract(ctx.add(sfd, spread), to_db10(p))
+
+
+# --- Ruido ---------------------------------------------------------------------------------
+
+def receiver_noise_psd_dbw_hz(*, noise_figure_db: object, reference_temperature_k: object = 290) -> Decimal:
+    """Densidad de ruido del receptor k·Te con Te = T0·(F − 1) (dBW/Hz)."""
+    nf = _nonneg(noise_figure_db, "figura de ruido")
+    t0 = _pos(reference_temperature_k, "T0")
+    ctx = make_context()
+    te = ctx.multiply(t0, ctx.subtract(from_db10(nf), 1))
+    if te <= 0:
+        raise _fail(ControlStatus.INVALID, "F = 0 dB: receptor sin ruido, k·Te = 0 (−∞ dB)")
+    return to_db10(noise_psd_w_hz(te))
+
+
+def system_noise_temperature_k(*, antenna_temperature_k: object, feeder_loss_db: object,
+                               receiver_temperature_k: object, reference_temperature_k: object = 290) -> Decimal:
+    """T_sys a la entrada del receptor: Ta/L + T0·(1 − 1/L) + Te (alimentador pasivo a T0)."""
+    ta = _nonneg(antenna_temperature_k, "T antena")
+    lf = _nonneg(feeder_loss_db, "pérdida")
+    te = _nonneg(receiver_temperature_k, "Te receptor")
+    t0 = _pos(reference_temperature_k, "T0")
+    ctx = make_context()
+    l_lin = from_db10(lf)
+    return ctx.add(ctx.add(ctx.divide(ta, l_lin), ctx.multiply(t0, ctx.subtract(1, ctx.divide(1, l_lin)))), te)
+
+
+@dataclass(frozen=True)
+class NoiseFactor:
+    linear: Decimal
+    db: Decimal
+    temperature_k: Decimal
+
+
+def cascade_noise_factor(*, first_gain_db: object, first_noise_figure_db: object, second_temperature_k: object,
+                         reference_temperature_k: object = 290) -> NoiseFactor:
+    """Figura de ruido de dos etapas por Friis: Te = T0(F1 − 1) + T2/G1; F = 1 + Te/T0."""
+    g1 = _dec(first_gain_db, "ganancia 1")
+    nf1 = _nonneg(first_noise_figure_db, "NF 1")
+    t2 = _pos(second_temperature_k, "Te 2")
+    t0 = _pos(reference_temperature_k, "T0")
+    ctx = make_context()
+    te1 = ctx.multiply(t0, ctx.subtract(from_db10(nf1), 1))
+    if te1 <= 0:
+        raise _fail(ControlStatus.INVALID, "NF 1 debe ser > 0 dB")
+    te = friis_temperature(((from_db10(g1), te1), (_D(1), t2)))
+    f = ctx.add(1, ctx.divide(te, t0))
+    return NoiseFactor(f, to_db10(f), te)
+
+
+@dataclass(frozen=True)
+class YFactorResult:
+    y_linear: Decimal
+    amplifier_temperature_k: Decimal
+    output_noise_dbm: Decimal
+
+
+def y_factor_output_noise_dbm(*, gain_db: object, bandwidth_ghz: object, hot_k: object, hot_output_dbm: object,
+                              cold_k: object, cold_output_dbm: object, source_k: object) -> YFactorResult:
+    """Método del factor Y: Y = N1/N2, Te = (T1 − Y·T2)/(Y − 1); salida k(Ts + Te)·B·G (dBm)."""
+    g = _dec(gain_db, "ganancia")
+    b = _pos(bandwidth_ghz, "ancho de banda")
+    t1 = _pos(hot_k, "T caliente")
+    t2 = _pos(cold_k, "T fría")
+    n1 = _dec(hot_output_dbm, "N1")
+    n2 = _dec(cold_output_dbm, "N2")
+    ts = _pos(source_k, "T fuente")
+    if not t1 > t2 or not n1 > n2:
+        raise _fail(ControlStatus.INVALID, "se exige T1 > T2 y N1 > N2")
+    ctx = make_context()
+    y = from_db10(ctx.subtract(n1, n2))
+    te = ctx.divide(ctx.subtract(t1, ctx.multiply(y, t2)), ctx.subtract(y, 1))
+    if te <= 0:
+        raise _fail(ControlStatus.INCONSISTENT, "Te ≤ 0: medidas Y incoherentes")
+    out_w = ctx.multiply(ctx.multiply(noise_psd_w_hz(ctx.add(ts, te)), ctx.multiply(b, _GHZ)), from_db10(g))
+    return YFactorResult(y, te, ctx.add(to_db10(out_w), 30))
+
+
+def g_over_t_by_comparison(*, reference_gt_dbk: object, reference_cn0_dbhz: object, cn0_dbhz: object) -> Decimal:
+    """G/T de una estación midiendo la misma baliza que otra de G/T conocida en el mismo
+    lugar (misma PIRE y trayecto): G/T = G/T_ref + (C/N0 − C/N0_ref)."""
+    ctx = make_context()
+    return ctx.add(_dec(reference_gt_dbk, "G/T ref"),
+                   ctx.subtract(_dec(cn0_dbhz, "C/N0"), _dec(reference_cn0_dbhz, "C/N0 ref")))
+
+
+# --- Relaciones de potencia ------------------------------------------------------------------
+
+def combine_ratios_db(*ratios_db: object) -> Decimal:
+    """(C/X)_total = [Σ (C/X)ᵢ⁻¹]⁻¹ en dB (C/N, C/I de tramos en serie)."""
+    if len(ratios_db) < 1:
+        raise _fail(ControlStatus.INVALID, "al menos una relación")
+    ctx = make_context()
+    inv = _D(0)
+    for r in ratios_db:
+        inv = ctx.add(inv, ctx.divide(1, from_db10(_dec(r, "relación"))))
+    return to_db10(ctx.divide(1, inv))
+
+
+def snr_with_interferers_db(*, noise_dbw: object, signal_dbw_each: object, satellites_visible: int) -> Decimal:
+    """SNR de un satélite cuando los otros n − 1 visibles (misma potencia) son interferencia:
+    S/(N + (n − 1)·S)."""
+    n = satellites_visible
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise _fail(ControlStatus.INVALID, "número de satélites entero ≥ 1")
+    ctx = make_context()
+    s = from_db10(_dec(signal_dbw_each, "S"))
+    noise = from_db10(_dec(noise_dbw, "N"))
+    return to_db10(ctx.divide(s, ctx.add(noise, ctx.multiply(n - 1, s))))
+
+
+# --- Enlaces --------------------------------------------------------------------------------
+
+def uplink_cn_margin_db(*, eirp_dbw: object, distance_km: object, frequency_ghz: object, atmospheric_loss_db: object,
+                        receive_aperture_m2: object, system_temperature_k: object, bandwidth_mhz: object,
+                        threshold_cn_db: object) -> Decimal:
+    """Margen = C/N − umbral, con C = PIRE − FSPL − L_atm + G_r, G_r = 4πA/λ² y N = k·T·B.
+
+    Supuesto: el «área de apertura» del enunciado se toma como apertura efectiva
+    (η = 1), porque no se da eficiencia.
+    """
+    eirp = _dec(eirp_dbw, "PIRE")
+    d = _pos(distance_km, "distancia")
+    f = _pos(frequency_ghz, "frecuencia")
+    la = _nonneg(atmospheric_loss_db, "atenuación")
+    a = _pos(receive_aperture_m2, "apertura")
+    t = _pos(system_temperature_k, "T sistema")
+    b = _pos(bandwidth_mhz, "ancho de banda")
+    th = _dec(threshold_cn_db, "umbral")
+    ctx = make_context()
+    fhz = ctx.multiply(f, _GHZ)
+    gr = to_db10(gain_linear_from_aperture(a, wavelength_m(fhz), _D(1)))
+    c = ctx.add(ctx.subtract(ctx.subtract(eirp, _fspl_db(ctx.multiply(d, _KM), fhz)), la), gr)
+    n = to_db10(ctx.multiply(noise_psd_w_hz(t), ctx.multiply(b, _MHZ)))
+    return ctx.subtract(ctx.subtract(c, n), th)
+
+
+def rain_attenuation_uniform_db(*, specific_attenuation_db_km: object, rain_height_km: object,
+                                elevation_deg: object, station_height_km: object = 0) -> Decimal:
+    """Lluvia uniforme hasta la altura de lluvia: A = γ·(h_R − h_s)/sen θ (modelo plano,
+    sin el factor de reducción de P.618)."""
+    g = _nonneg(specific_attenuation_db_km, "γ")
+    hr = _dec(rain_height_km, "altura de lluvia")
+    hs = _dec(station_height_km, "altura de la estación")
+    th = _dec(elevation_deg, "elevación")
+    if not (0 < th <= 90):
+        raise _fail(ControlStatus.INVALID, "elevación en (0°, 90°]")
+    ctx = make_context()
+    if hr <= hs:
+        return _D(0)
+    s = decimal_sin(ctx.divide(ctx.multiply(th, decimal_pi()), 180))
+    return ctx.divide(ctx.multiply(g, ctx.subtract(hr, hs)), s)
+
+
+@dataclass(frozen=True)
+class TransponderCn0:
+    uplink_cn0_dbhz: Decimal
+    downlink_eirp_dbw: Decimal
+    downlink_cn0_dbhz: Decimal
+    total_cn0_dbhz: Decimal
+
+
+def transponder_total_cn0_dbhz(*, sfd_dbw_m2: object, saturated_eirp_dbw: object, input_backoff_db: object,
+                               output_backoff_per_input_db: object, satellite_gt_dbk: object, uplink_ghz: object,
+                               downlink_ghz: object, range_km: object, earth_station_gt_dbk: object) -> TransponderCn0:
+    """C/N0 total de un transpondedor con reducción de entrada (IBO).
+
+    Subida por densidad de flujo: Φ = SFD − IBO, (C/N0)u = Φ + G/T_sat + 10·log10(λu²/4π) − k.
+    Bajada: PIRE = PIRE_sat − OBO, OBO = (dB de OBO por dB de IBO)·IBO,
+    (C/N0)d = PIRE − FSPL(d, fd) + G/T_es − k. Total por suma de inversos.
+    """
+    sfd = _dec(sfd_dbw_m2, "SFD")
+    eirp_sat = _dec(saturated_eirp_dbw, "PIRE saturada")
+    ibo = _nonneg(input_backoff_db, "IBO")
+    ratio = _nonneg(output_backoff_per_input_db, "OBO/IBO")
+    gt_sat = _dec(satellite_gt_dbk, "G/T satélite")
+    fu = _pos(uplink_ghz, "f subida")
+    fd = _pos(downlink_ghz, "f bajada")
+    r = _pos(range_km, "distancia")
+    gt_es = _dec(earth_station_gt_dbk, "G/T estación")
+    ctx = make_context()
+    k = k_dbw_per_k_hz()
+    lam_u = wavelength_m(ctx.multiply(fu, _GHZ))
+    iso = to_db10(ctx.divide(ctx.multiply(lam_u, lam_u), ctx.multiply(4, decimal_pi())))
+    up = ctx.subtract(ctx.add(ctx.add(ctx.subtract(sfd, ibo), gt_sat), iso), k)
+    eirp_d = ctx.subtract(eirp_sat, ctx.multiply(ratio, ibo))
+    down = ctx.subtract(ctx.add(ctx.subtract(eirp_d, _fspl_db(ctx.multiply(r, _KM), ctx.multiply(fd, _GHZ))), gt_es), k)
+    return TransponderCn0(up, eirp_d, down, combine_ratios_db(up, down))
+
+
+# --- Acceso múltiple -------------------------------------------------------------------------
+
+def processing_gain_db(*, chip_rate: object, bit_rate: object) -> Decimal:
+    """Ganancia de procesado DS-CDMA = 10·log10(Rc/Rb) (mismas unidades)."""
+    return to_db10(make_context().divide(_pos(chip_rate, "Rc"), _pos(bit_rate, "Rb")))
+
+
+def cdma_required_processing_gain_db(*, ebn0_db: object, interference_to_carrier_ratio: object) -> Decimal:
+    """Eb/N0 = Gp·C/I ⇒ Gp = Eb/N0 + 10·log10(I/C) (dB), interferencia dominante."""
+    ratio = _pos(interference_to_carrier_ratio, "I/C")
+    return make_context().add(_dec(ebn0_db, "Eb/N0"), to_db10(_D(ratio)))
+
+
+@dataclass(frozen=True)
+class FdmaCarriers:
+    carriers: int
+    power_limited: Decimal
+    bandwidth_limited: Decimal
+    available_cn0_dbhz: Decimal
+
+
+def fdma_carriers_supported(*, transponder_bandwidth_mhz: object, eirp_dbw: object, gt_dbk: object,
+                            free_space_loss_db: object, misc_loss_db: object, carrier_bandwidth_khz: object,
+                            cn0_required_dbhz: object) -> FdmaCarriers:
+    """Portadoras FDMA iguales: C/N0 disponible = PIRE + G/T − L − L_misc − k; por potencia
+    N_p = 10^((C/N0_disp − C/N0_req)/10), por banda N_b = B_T/B_c; resultado ⌊min⌋."""
+    bt = _pos(transponder_bandwidth_mhz, "B transpondedor")
+    eirp = _dec(eirp_dbw, "PIRE")
+    gt = _dec(gt_dbk, "G/T")
+    lfs = _nonneg(free_space_loss_db, "pérdida")
+    lm = _nonneg(misc_loss_db, "pérdidas varias")
+    bc = _pos(carrier_bandwidth_khz, "B portadora")
+    req = _dec(cn0_required_dbhz, "C/N0 requerida")
+    ctx = make_context()
+    avail = ctx.subtract(ctx.subtract(ctx.subtract(ctx.add(eirp, gt), lfs), lm), k_dbw_per_k_hz())
+    np_ = from_db10(ctx.subtract(avail, req))
+    nb = ctx.divide(ctx.multiply(bt, _MHZ), ctx.multiply(bc, _KHZ))
+    n = int(min(np_, nb).to_integral_value(rounding="ROUND_FLOOR"))
+    return FdmaCarriers(n, np_, nb, avail)
+
+
+def tdma_frame_efficiency(*, bit_rate_mbps: object, frame_ms: object, overhead_bits: object) -> Decimal:
+    """Eficiencia de trama TDMA = 1 − bits de cabecera / bits por trama (Rb·T_F)."""
+    rb = _pos(bit_rate_mbps, "Rb")
+    tf = _pos(frame_ms, "T trama")
+    oh = _nonneg(overhead_bits, "cabecera")
+    ctx = make_context()
+    total = ctx.multiply(ctx.multiply(rb, _MHZ), ctx.divide(tf, 1000))
+    if oh > total:
+        raise _fail(ControlStatus.INVALID, "la cabecera supera los bits de la trama")
+    return ctx.subtract(1, ctx.divide(oh, total))
+
+
+def power_shared_carriers(*, transponder_power_dbw: object, fixed_carrier_dbw: object, fixed_carriers: int,
+                          carrier_dbw: object) -> int:
+    """Transpondedor linealizado repartido en potencia: tras reservar ``fixed_carriers``
+    portadoras de ``fixed_carrier_dbw``, ⌊(P_T − n_f·P_f)/P_c⌋ portadoras de ``carrier_dbw``
+    (potencias en W sumadas linealmente; sin back-off ni intermodulación)."""
+    pt = from_db10(_dec(transponder_power_dbw, "P transpondedor"))
+    pf = from_db10(_dec(fixed_carrier_dbw, "P portadora fija"))
+    pc = from_db10(_dec(carrier_dbw, "P portadora"))
+    if isinstance(fixed_carriers, bool) or not isinstance(fixed_carriers, int) or fixed_carriers < 0:
+        raise _fail(ControlStatus.INVALID, "número de portadoras fijas: entero ≥ 0")
+    ctx = make_context()
+    rest = ctx.subtract(pt, ctx.multiply(fixed_carriers, pf))
+    if rest < 0:
+        raise _fail(ControlStatus.INCONSISTENT, "las portadoras fijas superan la potencia del transpondedor")
+    return int(ctx.divide(rest, pc).to_integral_value(rounding="ROUND_FLOOR"))
+
+
+def coupler_main_line_power_dbw(*, coupled_power_w: object, coupling_db: object) -> Decimal:
+    """Potencia en la línea principal medida a través de un acoplador direccional:
+    P = P_acoplada(dBW) + acoplamiento (dB); acoplamiento ≥ 0, pérdida de inserción ignorada."""
+    p = _pos(coupled_power_w, "potencia acoplada")
+    c = _nonneg(coupling_db, "acoplamiento")
+    return make_context().add(to_db10(p), c)
+
+
+def joint_site_attenuation_db(*, single_site_attenuation_db: object, diversity_gain_db: object) -> Decimal:
+    """Atenuación conjunta con diversidad de emplazamiento: A_conj = A_1 − G_div (0 ≤ G ≤ A)."""
+    a = _nonneg(single_site_attenuation_db, "A")
+    g = _nonneg(diversity_gain_db, "G")
+    if g > a:
+        raise _fail(ControlStatus.INCONSISTENT, "la ganancia de diversidad no puede superar la atenuación")
+    return make_context().subtract(a, g)
+
+
+def earth_station_sidelobe_envelope_dbi(*, off_axis_deg: object, d_over_lambda: object) -> Decimal:
+    """Envolvente de lóbulos laterales de estación terrena, Rec. ITU-R S.580-6 recomienda 1:
+    G = 29 − 25·log10 φ dBi (objetivo que no debe superar al menos el 90 % de los picos), para
+    φ entre max(1°, 100λ/D) y 20°; Nota 3: solo D/λ ≥ 50.
+
+    Texto contrastado con S.580-6 (2003, SHA-256 en ``AEROSPACE_VALIDACION_OFICIAL_ITU.md``).
+    Fuera de ese tramo → UNSUPPORTED: la Recomendación remite a S.465 más allá de 20° (y su
+    Nota 5, −3,5 dBi en 20°–26,3°, es condicional a una discontinuidad con S.465) y a RR Ap. 7
+    por debajo; nada de eso está implementado. Sin caso oficial que lo valide (NPTEL S5-P10
+    pide la propia fórmula y queda excluida por circular)."""
+    phi = _dec(off_axis_deg, "φ")
+    dl = _pos(d_over_lambda, "D/λ")
+    if dl < 50:
+        raise _fail(ControlStatus.UNSUPPORTED, "S.580 Nota 3: solo D/λ ≥ 50")
+    ctx = make_context()
+    lower = max(_D(1), ctx.divide(100, dl))
+    if not (lower <= phi <= 20):
+        raise _fail(ControlStatus.UNSUPPORTED, f"S.580: solo max(1°, 100λ/D) = {lower}° ≤ φ ≤ 20°")
+    return ctx.subtract(29, ctx.multiply(25, ctx.log10(phi)))
+
+
+def earth_station_reference_pattern_dbi(*, off_axis_deg: object, d_over_lambda: object,
+                                        pre_1993_network: bool = False, receiving_coordination: bool = False) -> Decimal:
+    """Diagrama de referencia de estación terrena del SFS, Rec. ITU-R S.465-6 (2010), recomienda 2.
+
+    - G = 32 − 25·log10 φ dBi, para φmin ≤ φ < 48°.
+    - G = −10 dBi, para 48° ≤ φ ≤ 180°.
+    - φmin = max(1°, 100λ/D) si D/λ ≥ 50; φmin = max(2°, 114·(D/λ)^−1,09) si D/λ < 50.
+    - Nota 4 (``pre_1993_network``, solo D/λ ≤ 100): G = 52 − 10·log(D/λ) − 25·log φ entre 100λ/D y 48°,
+      y 10 − 10·log(D/λ) entre 48° y 180°.
+    - Nota 5 (``receiving_coordination``, D/λ < 33,3, fuera de la Nota 4): φmin = 2,5°.
+
+    Por debajo de φmin (lóbulo principal) la Recomendación no da diagrama: UNSUPPORTED. Para el lóbulo
+    principal, el diagrama del Apéndice 8 del RR está en ``appendix8_earth_station_pattern``. Sin caso oficial numérico.
+    """
+    phi = _dec(off_axis_deg, "φ")
+    dl = _pos(d_over_lambda, "D/λ")
+    if phi < 0 or phi > 180:
+        raise _fail(ControlStatus.INVALID, "φ debe estar en [0°, 180°]")
+    ctx = make_context()
+    if pre_1993_network:
+        if dl > 100:
+            raise _fail(ControlStatus.UNSUPPORTED, "S.465 Nota 4: solo D/λ ≤ 100")
+        lower = ctx.divide(100, dl)
+        if phi < lower:
+            raise _fail(ControlStatus.UNSUPPORTED, f"S.465 Nota 4: sin diagrama por debajo de {lower}°")
+        if phi < 48:
+            return ctx.subtract(ctx.subtract(52, ctx.multiply(10, ctx.log10(dl))), ctx.multiply(25, ctx.log10(phi)))
+        return ctx.subtract(10, ctx.multiply(10, ctx.log10(dl)))
+    if dl >= 50:
+        lower = max(_D(1), ctx.divide(100, dl))
+    else:
+        lower = max(_D(2), ctx.multiply(114, ctx.power(dl, _D("-1.09"))))
+    if receiving_coordination and dl < _D("33.3"):
+        lower = _D("2.5")
+    if phi < lower:
+        raise _fail(ControlStatus.UNSUPPORTED, f"S.465: lóbulo principal (φ < φmin = {lower}°) no definido")
+    if phi < 48:
+        return ctx.subtract(32, ctx.multiply(25, ctx.log10(phi)))
+    return _D(-10)
+
+
+
+@dataclass(frozen=True)
+class Appendix8Pattern:
+    gain_dbi: Decimal
+    d_over_lambda: Decimal
+    g1_dbi: Decimal
+    phi_m_deg: Decimal
+    phi_r_deg: Decimal
+    phi_b_deg: Decimal
+    region: str  # "lóbulo principal", "G1", "lóbulos laterales" o "trasero"
+
+
+def appendix8_earth_station_pattern(*, off_axis_deg: object, gmax_dbi: object) -> Appendix8Pattern:
+    """Diagrama de estación terrena del Apéndice 8 del RR (redes OSG), tal como lo publica la ITU en su biblioteca
+    de diagramas (APL), patrón APERR_001V01 (2022-04-28). Solo para Gmax > 9,3 dB.
+
+    - D/λ = 10^((Gmax − 7,7)/20); G1 = 2 + 15·log(D/λ); φm = 20·(λ/D)·√(Gmax − G1); φb = 48°.
+    - φr = 15,85·(D/λ)^−0,6 si D/λ ≥ 100; φr = 100·λ/D si D/λ < 100.
+    - 0 ≤ φ < φm: G = Gmax − 2,5·10⁻³·(D/λ·φ)²; φm ≤ φ < φr: G = G1.
+    - D/λ ≥ 100: 32 − 25·log φ para φr ≤ φ < φb y −10 para φb ≤ φ ≤ 180°.
+    - D/λ < 100: 52 − 10·log(D/λ) − 25·log φ para φr ≤ φ < φb y 10 − 10·log(D/λ) para φb ≤ φ ≤ 180°.
+
+    Si φb < φr (la APL lo avisa), los tramos se solapan entre φb y φr: ahí el diagrama es ambiguo y se
+    devuelve UNSUPPORTED (fallo cerrado)."""
+    phi = _dec(off_axis_deg, "φ")
+    gmax = _dec(gmax_dbi, "Gmax")
+    if phi < 0 or phi > 180:
+        raise _fail(ControlStatus.INVALID, "φ debe estar en [0°, 180°]")
+    if gmax <= _D("9.3"):
+        raise _fail(ControlStatus.UNSUPPORTED, "Apéndice 8: solo Gmax > 9,3 dB")
+    ctx = make_context()
+    dl = from_db10(ctx.divide(ctx.subtract(gmax, _D("7.7")), 2))  # 10^((Gmax−7,7)/20)
+    log_dl = ctx.log10(dl)
+    g1 = ctx.add(2, ctx.multiply(15, log_dl))
+    phi_m = ctx.multiply(ctx.divide(20, dl), ctx.sqrt(ctx.subtract(gmax, g1)))
+    phi_b = _D(48)
+    big = dl >= 100
+    phi_r = ctx.multiply(_D("15.85"), ctx.power(dl, _D("-0.6"))) if big else ctx.divide(100, dl)
+    if phi < phi_m:
+        g, region = ctx.subtract(gmax, ctx.multiply(_D("2.5E-3"), ctx.power(ctx.multiply(dl, phi), 2))), "lóbulo principal"
+    elif phi < phi_r:
+        if phi >= phi_b:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        f"Apéndice 8: φb = 48° < φr = {phi_r}°; entre ambos el diagrama es ambiguo")
+        g, region = g1, "G1"
+    elif phi < phi_b:
+        side = ctx.subtract(32, ctx.multiply(25, ctx.log10(phi))) if big else ctx.subtract(
+            ctx.subtract(52, ctx.multiply(10, log_dl)), ctx.multiply(25, ctx.log10(phi)))
+        g, region = side, "lóbulos laterales"
+    else:
+        g, region = (_D(-10) if big else ctx.subtract(10, ctx.multiply(10, log_dl))), "trasero"
+    return Appendix8Pattern(g, dl, g1, phi_m, phi_r, phi_b, region)
+
+# --- No linealidad, sincronización y adquisición (semana 7) ----------------------------------
+
+def intermodulation_products_mhz(*, f1_mhz: object, f2_mhz: object, max_order: int) -> tuple:
+    """Productos de intermodulación de dos tonos m·f1 + n·f2 de orden impar |m| + |n| ≤ max_order
+    que caen en la banda de los tonos (|m| − |n| = ±1, es decir, 2f1−f2, 3f1−2f2…). Devuelve los
+    valores ordenados, sin los propios tonos. max_order impar, 3 ≤ max_order ≤ 15."""
+    f1 = _pos(f1_mhz, "f1")
+    f2 = _pos(f2_mhz, "f2")
+    if isinstance(max_order, bool) or not isinstance(max_order, int) or max_order % 2 == 0 or not (3 <= max_order <= 15):
+        raise _fail(ControlStatus.INVALID, "orden máximo: entero impar entre 3 y 15")
+    if f1 == f2:
+        raise _fail(ControlStatus.INVALID, "los dos tonos deben ser distintos")
+    ctx = make_context()
+    out = set()
+    for k in range(1, (max_order - 1) // 2 + 1):   # orden 2k + 1
+        out.add(ctx.subtract(ctx.multiply(k + 1, f1), ctx.multiply(k, f2)))
+        out.add(ctx.subtract(ctx.multiply(k + 1, f2), ctx.multiply(k, f1)))
+    return tuple(sorted(v for v in out if v > 0))
+
+
+@dataclass(frozen=True)
+class CascadeIntercept:
+    input_coherent_dbm: Decimal
+    input_noncoherent_dbm: Decimal
+    output_coherent_dbm: Decimal
+    output_noncoherent_dbm: Decimal
+
+
+def cascade_third_order_intercept(*, first_gain_db: object, first_oip3_dbm: object, second_gain_db: object,
+                                  second_iip3_dbm: object) -> CascadeIntercept:
+    """IP3 de dos etapas. Coherente (suma de tensiones): 1/IIP3 = 1/IIP3₁ + G₁/IIP3₂.
+    No coherente (fase aleatoria, suma de potencias): 1/IIP3² = 1/IIP3₁² + (G₁/IIP3₂)².
+    IIP3₁ = OIP3₁ − G₁; salida = entrada + G₁ + G₂ (G₂ < 0 para una pérdida de conversión)."""
+    g1 = _dec(first_gain_db, "G1")
+    o1 = _dec(first_oip3_dbm, "OIP3_1")
+    g2 = _dec(second_gain_db, "G2")
+    i2 = _dec(second_iip3_dbm, "IIP3_2")
+    ctx = make_context()
+    a = ctx.divide(1, from_db10(ctx.subtract(o1, g1)))
+    b = ctx.divide(from_db10(g1), from_db10(i2))
+    coh = ctx.minus(to_db10(ctx.add(a, b)))
+    nco = ctx.minus(to_db10(ctx.sqrt(ctx.add(ctx.multiply(a, a), ctx.multiply(b, b)))))
+    gt = ctx.add(g1, g2)
+    return CascadeIntercept(coh, nco, ctx.add(coh, gt), ctx.add(nco, gt))
+
+
+def tdma_burst_transmit_offset_ms(*, assigned_offset_ms: object, frame_ms: object, one_hop_delay_ms: object) -> Decimal:
+    """Sincronización de ráfaga TDMA en bucle abierto: la estación transmite
+    (t_asignado − 2·τ_salto) mod T_trama después de recibir la ráfaga de referencia, para que su
+    ráfaga llegue al satélite en t_asignado. Supuesto: el «retardo de un salto» τ es el de
+    estación→satélite, y la referencia recibida llega con τ de retraso que la propia ráfaga
+    añade otra vez: corrección total 2τ."""
+    t = _nonneg(assigned_offset_ms, "t asignado")
+    tf = _pos(frame_ms, "T trama")
+    d = _nonneg(one_hop_delay_ms, "retardo de un salto")
+    if t >= tf:
+        raise _fail(ControlStatus.INVALID, "el instante asignado debe estar dentro de la trama")
+    ctx = make_context()
+    r = ctx.remainder(ctx.subtract(t, ctx.multiply(2, d)), tf)
+    return ctx.add(r, tf) if r < 0 else r
+
+
+def doppler_search_bandwidth_hz(*, frequency_ghz: object, velocity_uncertainty_m_s: object,
+                                tx_drift_per_day: object, rx_drift_per_day: object, days: object) -> Decimal:
+    """Ancho de búsqueda en frecuencia tras un silencio: 2·(f·Δv/c + f·(d_tx + d_rx)·días), con
+    Δv la incertidumbre de velocidad radial y d las derivas fraccionales de reloj (Hz/Hz/día)
+    acumuladas linealmente. La velocidad nominal no entra (su Doppler se precompensa)."""
+    f = _pos(frequency_ghz, "f")
+    dv = _nonneg(velocity_uncertainty_m_s, "Δv")
+    dt = _nonneg(tx_drift_per_day, "deriva Tx")
+    dr = _nonneg(rx_drift_per_day, "deriva Rx")
+    n = _nonneg(days, "días")
+    ctx = make_context()
+    fhz = ctx.multiply(f, _GHZ)
+    dop = ctx.divide(ctx.multiply(fhz, dv), speed_of_light())
+    clk = ctx.multiply(fhz, ctx.multiply(ctx.add(dt, dr), n))
+    return ctx.multiply(2, ctx.add(dop, clk))
+
+
+@dataclass(frozen=True)
+class SpuriousFreeBackoff:
+    output_noise_dbm: Decimal
+    sfdr_db: Decimal
+    max_output_dbm: Decimal
+    backoff_db: Decimal
+
+
+def spurious_free_output_backoff_db(*, noise_figure_db: object, p1db_output_dbm: object, oip3_dbm: object,
+                                    gain_db: object, antenna_temperature_k: object, bandwidth_mhz: object,
+                                    snr_db: object = 0, reference_temperature_k: object = 290) -> SpuriousFreeBackoff:
+    """Back-off de salida mínimo para operación libre de espurios:
+    N_out = k(Ta + T0(F − 1))·B·G, SFDR = ⅔(OIP3 − N_out) − SNR, P_max = N_out + SFDR,
+    back-off = P1dB − P_max (dB; potencias referidas a la salida, en dBm)."""
+    nf = _nonneg(noise_figure_db, "NF")
+    p1 = _dec(p1db_output_dbm, "P1dB")
+    o3 = _dec(oip3_dbm, "OIP3")
+    g = _dec(gain_db, "G")
+    ta = _nonneg(antenna_temperature_k, "Ta")
+    b = _pos(bandwidth_mhz, "B")
+    snr = _dec(snr_db, "SNR")
+    t0 = _pos(reference_temperature_k, "T0")
+    ctx = make_context()
+    te = ctx.multiply(t0, ctx.subtract(from_db10(nf), 1))
+    n_w = ctx.multiply(noise_psd_w_hz(ctx.add(ta, te)), ctx.multiply(b, _MHZ))
+    n_out = ctx.add(ctx.add(to_db10(n_w), 30), g)
+    if o3 <= n_out:
+        raise _fail(ControlStatus.INCONSISTENT, "OIP3 por debajo del ruido de salida")
+    sfdr = ctx.subtract(ctx.divide(ctx.multiply(2, ctx.subtract(o3, n_out)), 3), snr)
+    pmax = ctx.add(n_out, sfdr)
+    return SpuriousFreeBackoff(n_out, sfdr, pmax, ctx.subtract(p1, pmax))
+
+
+# --- Capa superior sobre satélite: TCP y reloj GNSS (semana 8) -------------------------------
+# Convención de unidades: 1 KB = 1000 bytes (la que reproduce los enunciados; con 1024 cambia
+# el número de rondas en los umbrales).
+
+def _rounds_to_double(start: Decimal, target: Decimal) -> int:
+    n = 0
+    w = start
+    while w < target:
+        w = w * 2
+        n += 1
+        if n > 200:
+            raise _fail(ControlStatus.MAX_ITERATIONS, "demasiadas rondas de arranque lento")
+    return n
+
+
+def tcp_slow_start_rtts(*, ssthresh_kb: object, segment_kb: object, initial_segments: int = 1) -> int:
+    """Rondas (RTT) de arranque lento hasta que cwnd = ``initial_segments``·2ⁿ segmentos alcanza
+    ssthresh/segmento, sin pérdidas: n = ⌈log2(ssthresh/(segmento·cwnd0))⌉."""
+    ss = _pos(ssthresh_kb, "ssthresh")
+    seg = _pos(segment_kb, "segmento")
+    if isinstance(initial_segments, bool) or not isinstance(initial_segments, int) or initial_segments < 1:
+        raise _fail(ControlStatus.INVALID, "ventana inicial: entero ≥ 1 segmentos")
+    return _rounds_to_double(_D(initial_segments), make_context().divide(ss, seg))
+
+
+def tcp_slow_start_duration_s(*, ssthresh_kb: object, segment_kb: object, rtt_s: object) -> Decimal:
+    """Duración del arranque lento sin pérdidas = rondas · RTT (cwnd inicial de 1 segmento)."""
+    rtt = _pos(rtt_s, "RTT")
+    return make_context().multiply(tcp_slow_start_rtts(ssthresh_kb=ssthresh_kb, segment_kb=segment_kb), rtt)
+
+
+def tcp_time_to_throughput_after_timeout_s(*, cwnd_at_timeout_kb: object, target_throughput_kb_s: object,
+                                           rtt_s: object, segment_kb: object) -> Decimal:
+    """Tras un RTO (Reno/Tahoe): ssthresh = cwnd/2, cwnd = 1 segmento; arranque lento hasta
+    ssthresh y luego evitación de congestión (+1 segmento por RTT) hasta la ventana
+    W = caudal·RTT. Tiempo = (rondas de arranque + rondas lineales)·RTT."""
+    cw = _pos(cwnd_at_timeout_kb, "cwnd")
+    thr = _pos(target_throughput_kb_s, "caudal objetivo")
+    rtt = _pos(rtt_s, "RTT")
+    seg = _pos(segment_kb, "segmento")
+    ctx = make_context()
+    ss_seg = ctx.divide(ctx.divide(cw, 2), seg)
+    w_seg = ctx.divide(ctx.multiply(thr, rtt), seg)
+    if w_seg <= ss_seg:
+        return ctx.multiply(_rounds_to_double(_D(1), w_seg), rtt)
+    n1 = _rounds_to_double(_D(1), ss_seg)
+    n2 = int(ctx.subtract(w_seg, ss_seg).to_integral_value(rounding="ROUND_CEILING"))
+    return ctx.multiply(n1 + n2, rtt)
+
+
+def tcp_window_limited_throughput_bps(*, window_kb: object, one_hop_delay_ms: object) -> Decimal:
+    """Caudal máximo limitado por ventana: W/RTT con RTT = 2·retardo de un salto (sin tiempo de
+    transmisión ni procesado); W en KB de 1000 bytes."""
+    w = _pos(window_kb, "ventana")
+    d = _pos(one_hop_delay_ms, "retardo")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(ctx.multiply(w, 1000), 8), ctx.divide(ctx.multiply(2, d), 1000))
+
+
+def gnss_receiver_clock_offset_s(*, receiver_km: tuple, satellites_km: tuple, measured_delays_s: tuple,
+                                 speed_of_light_km_s: object = None) -> Decimal:
+    """Sesgo de reloj del receptor con posición conocida: media por mínimos cuadrados de
+    τ_medido − |r_sat − r_rx|/c (una incógnita). c por defecto = 299 792,458 km/s."""
+    if not satellites_km or len(satellites_km) != len(measured_delays_s):
+        raise _fail(ControlStatus.INVALID, "un retardo por satélite y al menos un satélite")
+    c = _D("299792.458") if speed_of_light_km_s is None else _pos(speed_of_light_km_s, "c")
+    rx = tuple(_dec(v, "receptor") for v in receiver_km)
+    if len(rx) != 3:
+        raise _fail(ControlStatus.INVALID, "posición del receptor: 3 coordenadas")
+    ctx = make_context()
+    acc = _D(0)
+    for sat, tau in zip(satellites_km, measured_delays_s):
+        s = tuple(_dec(v, "satélite") for v in sat)
+        if len(s) != 3:
+            raise _fail(ControlStatus.INVALID, "posición de satélite: 3 coordenadas")
+        rng = ctx.sqrt(sum((ctx.multiply(ctx.subtract(a, b), ctx.subtract(a, b)) for a, b in zip(s, rx)), _D(0)))
+        acc = ctx.add(acc, ctx.subtract(_dec(tau, "retardo"), ctx.divide(rng, c)))
+    return ctx.divide(acc, len(satellites_km))

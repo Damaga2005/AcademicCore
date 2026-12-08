@@ -217,7 +217,7 @@ def test_ninguna_migracion_de_circuitos_borra_datos():
                    "026_simulation_links.sql", "027_circuit_exercises_delivered.sql",
                    "028_circuit_exercise_attempts.sql", "029_circuit_tutor.sql",
                    "030_circuit_results.sql", "031_circuit_project_lab.sql",
-                   "032_circuit_exercises_own.sql"):
+                   "032_circuit_exercises_own.sql", "036_aero_exercises.sql"):
         sql = "\n".join(l for l in (carpeta / nombre).read_text(encoding="utf-8").splitlines()
                         if not l.strip().startswith("--")).upper()
         for peligro in ("DROP ", "DELETE ", "TRUNCATE", "RENAME", "UPDATE "):

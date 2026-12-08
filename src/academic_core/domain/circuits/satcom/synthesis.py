@@ -250,6 +250,27 @@ def required_ebno_from_ber(scheme: str, target_ber: Decimal) -> Decimal:
     return ctx.divide(ctx.add(lo, hi), Decimal(2))
 
 
+@dataclass(frozen=True)
+class CodingGain:
+    uncoded_ebno_db: Decimal        # Eb/N0 sin codificar para la BER objetivo (curva exacta P4)
+    coded_ebno_db: Decimal          # dato: Eb/N0 del código a esa BER (curva medida o simulada)
+    coding_gain_db: Decimal         # sin codificar − codificado
+
+
+def coding_gain_db(*, scheme: str, target_ber: Decimal, coded_ebno_db: Decimal) -> CodingGain:
+    """Ganancia de codificación = Eb/N0 sin codificar − Eb/N0 codificado, a la misma BER.
+
+    La parte sin codificar la calcula el motor invirtiendo la curva exacta de BER del esquema
+    (``required_ebno_from_ber``); la curva del código no tiene forma cerrada general y entra como dato
+    (Eb/N0 que necesita el código a ``target_ber``). Una ganancia ≤ 0 se devuelve tal cual (el código
+    no ayuda a esa BER); no se oculta.
+    """
+    if isinstance(coded_ebno_db, bool) or not isinstance(coded_ebno_db, Decimal) or not coded_ebno_db.is_finite():
+        raise _fail(ControlStatus.INVALID, "coded Eb/N0 must be a finite Decimal dB")
+    uncoded = to_db10(required_ebno_from_ber(scheme, target_ber))
+    return CodingGain(uncoded, coded_ebno_db, make_context().subtract(uncoded, coded_ebno_db))
+
+
 def _replace_ptx(leg: LinkLeg, ptx_w: Decimal) -> LinkLeg:
     return LinkLeg(direction=leg.direction, ptx_w=ptx_w, tx_antenna=leg.tx_antenna,
                    ltx_db=leg.ltx_db, freq_hz=leg.freq_hz, distance_m=leg.distance_m,

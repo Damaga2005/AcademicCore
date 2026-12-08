@@ -4,6 +4,87 @@ Documento de **especificación**: no describe código escrito, describe lo que s
 
 Fecha de la inspección de código y guías de origen: **2026-10-01** (histórica; no equivale a verificación del estado actual). Esta ficha sigue siendo una **especificación de diseño**, no una certificación global de AerospaceLab. Cualquier módulo o demostración aeroespacial individual que exista debe documentarse y validarse por separado, sin inferir de ello que todo el laboratorio está implementado. Revisión documental: 2026-10-18.
 
+> **Actualización 2026-12-06 — primer corte de motor: «AE transfers».** Transferencia de Hohmann
+> alrededor de un cuerpo, Hohmann interplanetaria con cónicas acopladas, periodo sinódico, épocas de salida
+> y llegada, misión de ida y vuelta y asistencia gravitatoria, en `domain/circuits/orbital/`
+> (`statement.py`, `transfers.py`, `interplanetary.py`, `problems.py`). Matriz:
+> [`AEROSPACE_AE_TRANSFERS_MATRIX.md`](AEROSPACE_AE_TRANSFERS_MATRIX.md). Primera validación oficial
+> del laboratorio (regla 11), con TU Delft OCW AE2104: **60 de 60 apartados en alcance coinciden**, 12 no
+> soportados (no numéricos), 8 cifras parciales (4 coinciden y 4 discrepan como `xfail` estricto) y
+> 2 ejemplos excluidos ([`AEROSPACE_VALIDACION_OFICIAL.md`](AEROSPACE_VALIDACION_OFICIAL.md)). Cierra L3
+> **solo en parte** (falta la bielíptica, el cambio de plano y el Δv combinado); L1, L2 y L4–L30 siguen
+> abiertas. Sin traza E0, interfaz ni ejercicios para este contenido. Probado en local; **la CI de GitHub
+> no se ha ejecutado**. No es una fase cerrada.
+>
+> **Actualización 2026-12-06 — segundo corte: «AE maniobras».** Cambio de plano, maniobra combinada,
+> ángulo entre planos, Hohmann con cambio de plano, un impulso tangente, bielíptica, escape, esfera de
+> influencia y propulsión de primer orden (empuje, Isp, Tsiolkovsky, cohete por etapas), en
+> `orbital/maneuvers.py` y `orbital/rocket.py`. Matriz: [`AEROSPACE_AE_MANIOBRAS_MATRIX.md`](AEROSPACE_AE_MANIOBRAS_MATRIX.md).
+> Validado con los problemas resueltos publicados de Braeunig: **44 de 50 cifras en alcance coinciden** y
+> 6 discrepan como `xfail` estricto, diagnosticadas como redondeos de la fuente; 32 problemas no
+> soportados ([`AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`](AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md)).
+> L3 queda cubierta en su enumeración, aunque la bielíptica no tiene caso publicado. L10 queda en parte:
+> falta el balance de lanzamiento con pérdidas. Sin traza E0, interfaz ni ejercicios. **CI de GitHub no
+> ejecutada.**
+>
+> **Actualización 2026-12-06 — tercer corte: «huecos» (estado orbital, Lambert, propulsión, E0, UI,
+> ejercicios).** Matriz nueva:
+> [`AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md`](AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md);
+> la de maniobras se actualiza. Motor: `orbital/orbit_state.py` (elipses por ápsides, perigeo o elementos;
+> órbita desde el apagado; fecha juliana y GMST; orientación i, ω, Ω del lanzamiento; Kepler en el tiempo;
+> estado en una anomalía; hipérbola y tiempo hiperbólico; nodos de intersección; tasas J2 y lunisolares;
+> arrastre por vuelta), `orbital/lambert.py` (elementos desde (r, v), Lambert por iteración en p, salida
+> hiperbólica, aproximación con distancia de paso, sobrevuelo plano) y, en `orbital/rocket.py`, tobera
+> isentrópica, cámara, combustión de sólido, densidad de mezcla, atmósfera estándar 1976 (0–86 km) y
+> Barrowman. Maniobras nuevas: impulso tangente hacia dentro, reparto óptimo del cambio de plano y
+> presupuesto de lanzamiento. Traza E0 (`domain/execution/maneuvers.py`, 14 tipos), sección
+> «Transferencia» en `OrbitPanel` y 9 ejercicios originales (`application/aero_exercises.py`).
+> **Braeunig: los 189 apartados con cifra impresa están ya en el test**: 150 coinciden, 22 discrepan
+> (`xfail` estricto, redondeos encadenados de la fuente salvo 4.12-Ω y 4.16-ΩSun, de modelo), 17 parciales
+> que no cuentan (15 coinciden, 2 discrepan), 0 no soportados
+> ([`AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`](AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md)). Bielíptica:
+> ejemplo publicado de Wikipedia (no oficial, μ no impreso): 15/15 cifras, **parcial**. Lagunas: L3
+> cubierta; L1 en parte (ν(t) y |r|, |v|, φ en una anomalía; no el vector (r, v) en el tiempo); L2 en parte
+> (estado → elementos; no elementos → estado); L4 en parte (J2, lunisolares y arrastre con ρ y H dados; no
+> diseño sol-síncrono ni Molniya); L10 en parte (pérdidas como datos); L12 en parte (hipérbolas en
+> `orbit_state`, no en `ClassicalElements`); L28 en parte (las transferencias van por entradas de enunciado,
+> la órbita circular sigue en la UI); L30 en parte (banco en un servicio, no en Knowledge ni en
+> `ExerciseService`). Defectos del motor hallados y corregidos con regresión: R* de la atmósfera 1976,
+> estado circular en el apagado y Lambert en el plano de referencia. **CI de GitHub no ejecutada; suite
+> completa no ejecutada.**
+>
+> **Actualización 2026-12-07 — cuarto corte: «lo no demostrado».** elementos → vector de estado (`state_vector.py`, con casos circular y ecuatorial) y propagación de (r, v) con variables universales; inclinación sol-síncrona, inclinación crítica y diseño Molniya (`orbit_design.py`); pérdidas de gravedad y arrastre **calculadas** por un giro gravitatorio 2D con la atmósfera 1976 (`ascent.py`, modelo sin rotación ni guiado); E0 de esos cinco motores; vista gráfica `TransferView`; los ejercicios se exponen como `AcademicApp.aero_exercises` y emiten evidencia F9 para la maestría. Evidencia: RK4 (casos fijos y 25 órbitas aleatorias), ida y vuelta con `elements_from_state`, scipy DOP853 con una atmósfera reescrita, fórmulas float; mutación 21/22 (el no detectado era equivalente y se eliminó). **Ninguno de los motores nuevos tiene caso oficial con solución impresa (regla 11)**: no se encontró fuente accesible con el enunciado completo (Vallado ej. 2-6 sin datos de entrada confirmados; bielíptica de spacerl.com caída). Diagnósticos de Braeunig: 9 demostrados (redondeos de la fuente), 5.5, 4.12, 4.27, 5.3, 5.4, 5.7 y 5.8 sin demostrar. Mutante del GMST: equivalente en la práctica. Lagunas: L1 y L2 cubiertas (sin caso oficial); L4 en parte (sin densidad > 86 km); L10 en parte (pérdidas calculadas en un modelo plano de una etapa); L30 en parte (sin pantalla ni banco persistente). Tests relacionados: `993 passed, 3 skipped, 28 xfailed` (24 ficheros aero, F16, satcom, arquitectura, producto, UX, E0 y E01–E04, docs contra motor y `ci_r_sin_referencias`; código de salida 0). **CI de GitHub no ejecutada; suite completa no ejecutada.**
+>
+> **Actualización 2026-12-07 — séptimo corte: «lo que queda».** Motor nuevo `orbital/astrometry.py` (`ae-astrometry/1`): nutación IAU 1980 de 63 términos, oblicuidad media IAU 1976, precesión rigurosa IAU 1976 y refracción (Bennett, Sæmundsson, factor P/T). Entradas `nutacion`, `precesion`, `refraccion` y tipos E0 `nutation`, `precession`, `refraction` (28 tipos). **Caso publicado**: Meeus 22.a por fuente secundaria (`nutate.pro`, IDL Astronomy Library): Δψ y Δε coinciden. Precesión y refracción sin caso oficial (oráculos: p_A de Lieske y la refracción media clásica). Ascenso `ae-ascent/3` con densidad de `us76_upper` entre 86 y 1000 km; migración del banco renombrada a 036; formulario «Ejercicio propio» en la interfaz. Además:
+- ángulos aparentes en `look_angles` y ventanas (precesión, nutación, GAST, refracción);
+- J2 secular con semieje medio (posición a < 25 km del J2 numérico en 1 día);
+- guiado de tangente lineal y guiado con objetivo de órbita por disparo;
+- vista de la huella;
+- caso de curso VT AOE 4134 de ángulos de observación (coincide).
+
+Matriz: TV-12–TV-18 en [`AEROSPACE_AE_TIERRA_VISIBILIDAD_MATRIX.md`](AEROSPACE_AE_TIERRA_VISIBILIDAD_MATRIX.md); AS-25b/c en la de estado.
+
+Batería amplia (23 ficheros): `829 passed, 1 skipped, 33 xfailed`. Suite completa y CI de GitHub: no ejecutadas.
+>
+> **Actualización 2026-12-07 — quinto corte: «tierra–satélite» y ascenso completo.** Motor nuevo `orbital/ground.py` (`ae-ground/1`): posición del Sol (Meeus cap. 25), estación en el elipsoide e inversa geodésica, huella (subpunto por GMST), elevación, acimut, alcance y ρ̇, Doppler de primer orden, ventanas de visibilidad (barrido y bisección con `propagate_state`), cobertura y eclipse cilíndrico. Matriz: [`AEROSPACE_AE_TIERRA_VISIBILIDAD_MATRIX.md`](AEROSPACE_AE_TIERRA_VISIBILIDAD_MATRIX.md). `ascent.py` pasa a `ae-ascent/2`: cartesianas inerciales, rotación terrestre (velocidad relativa al aire, ω·cos φ), varias etapas en serie y pérdida de guiado calculada. E0 con 24 tipos y panel «Ejercicios» en la página aeroespacial. **Caso publicado**: Meeus 25.a (cifras tomadas de una fuente secundaria, la documentación del paquete R `oce`; libro no consultado): δ coincide; α discrepa en 1,5E-5° (`xfail` estricto, diagnóstico sin demostrar). Lagunas: L5–L8 implementadas con oráculos float/numéricos, solo 1 cifra oficial coincide; L10 en parte (modelo plano, sin guiado activo ni caso oficial); L4 sigue sin densidad > 86 km (la norma de 1976 por encima de 86 km exige integrar la difusión de especies; no hecho); L30 en parte (panel sí; banco persistente no). Tests relacionados: `1039 passed, 3 skipped, 29 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, arquitectura, `ci_r_sin_referencias`, E01–E04, traza E0, F16, satcom, docs contra motor, una página por ruta, producto aeroespacial y UX; código de salida 0). **CI de GitHub no ejecutada; suite completa no ejecutada.**
+>
+> **Actualización 2026-12-07 — sexto corte: «huecos» (atmósfera superior, penumbra, banco persistente).**
+> - **Atmósfera 1976 entre 86 y 1000 km**: nuevo `orbital/us76_upper.py` (`ae-us76-upper/1`), que resuelve las ecuaciones de difusión de la norma (N₂, O, O₂, Ar, He, H).
+>   - **Validación oficial** (regla 11) con las tablas I y VIII de la norma (NASA NTRS 19770009539): 84/88 cifras coinciden; 4 presiones impresas con 5 cifras discrepan entre 1,3E-5 y 5,1E-5 (`xfail` estricto, diagnóstico no demostrado). Catálogo: [`AEROSPACE_VALIDACION_OFICIAL_US76.md`](AEROSPACE_VALIDACION_OFICIAL_US76.md).
+>   - El oráculo independiente (scipy) encontró un defecto del motor en el salto de M en 100 km, corregido con regresión.
+> - **Sombra cónica** (`conical_shadow`: sol, penumbra, umbra y anular).
+> - **Banco persistente** de ejercicios propios e intentos (migración 036). Formulario de alta y borrado en la interfaz (séptimo corte).
+> - **Lagunas**:
+>   - L4 en parte: densidad > 86 km hecha, pero el ascenso sigue con vacío por encima de 86 km;
+>   - L8: penumbra hecha;
+>   - L30: banco persistente en el servicio.
+> - Tests relacionados: `868 passed, 1 skipped, 33 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, migraciones y persistencia, `ci15_migracion_backup`, `ci15_persistencia`, `ci6_enlaces_bd`, arquitectura, traza E0, F16, una página por ruta, producto aeroespacial, UX, docs contra motor y `ci_r_sin_referencias`; código de salida 0). **CI de GitHub no ejecutada; suite completa no ejecutada.**
+>
+> **Aviso sobre este documento.** El índice remite a §3–§24 (fases AE-R y AE-0…AE-9, decisiones
+> D1–D18), pero el fichero solo contiene §0–§2 y el bloque transversal desde que se añadió al repositorio
+> (433 líneas en toda su historia). Las secciones que faltan no están en el repositorio; el corte descrito arriba
+> no usa numeración de fase para no inventarla.
+
 Fuentes: guía docente `guias_upc\cuatrimestre_7\telecomunicacion-espacial.pdf` (230257 TELESP, 6 ECTS, optativa); `guias_upc\cuatrimestre_5\sistemas-de-control.pdf`, `guias_upc\cuatrimestre_5\sistemas-de-medida.pdf` y `guias_upc\cuatrimestre_7\sensores-actuadores-y-microcontroladores-en-robots-moviles.pdf` solo por lo espacial o de navegación; informe `math_catalog\extra_electromagnetismo.md` (sección 6, Telecomunicación espacial); `MATH_LAB.md` (bloques 18 y 19, decisión D12); `CIRCUITS_LAB.md` (§3.3.1, §3.7, §3.8, §11, fase CI-R); `SIGNALS_LAB.md` (§3.1, D8); y el código real de `domain\circuits\{orbital,satcom,structural,comms,rf}`, `ui\aerospace.py`, `ui\routes.py`, `ui\engineering.py`, `ui\main_window.py`, `ui\modules.py`, `ui\dashboard.py`, `application\engineering.py`, `application\explain_service.py`, `domain\execution\orbital.py` y los tests relacionados.
 
 ---

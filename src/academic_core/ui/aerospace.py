@@ -15,8 +15,8 @@ from decimal import Decimal, InvalidOperation
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
-    QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget,
 )
 
 from academic_core.domain.circuits.orbital import (
@@ -33,6 +33,9 @@ from academic_core.domain.circuits.orbital import (
 from academic_core.ui.state import UiState
 from academic_core.ui.theme import apply_status_style
 from academic_core.ui.workspace import EmptyState, KeyValueList, Metric, PageHeader, Panel
+
+# Alumno local de la aplicación de escritorio (misma convención que los ejercicios de circuitos).
+ALUMNO = "alumno"
 
 BODY_ES = {"Earth": "Tierra"}  # the domain names the body in English; the screen speaks Spanish
 PRESETS = (("LEO 420", "420", "420 km: órbita terrestre baja (altitud de clase ISS)"),
@@ -109,6 +112,141 @@ class OrbitView(QWidget):
             p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(focus - body_r, cy - 10, 2 * body_r, 20),
                        int(Qt.AlignmentFlag.AlignCenter), BODY_ES.get(EARTH.name, EARTH.name))
+        p.end()
+
+
+class TransferView(QWidget):
+    """Transferencia a escala: órbitas inicial y final y las semielipses de transferencia.
+
+    Toda la geometría sale de los radios del motor (``r1_m``, ``r2_m``, ``rb_m``); el cuerpo
+    está en el foco común, los perigeos de partida en +x. ``geometry()`` devuelve las
+    primitivas (en metros) para poder comprobarlas sin pintar."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(240)
+        self.setAccessibleName("Vista de la transferencia")
+        self.setAccessibleDescription("Órbitas inicial y final y elipses de transferencia a escala")
+        self.transfer: dict = {}
+
+    def set_transfer(self, res: dict) -> None:
+        self.transfer = dict(res)
+        self.update()
+
+    def geometry(self) -> dict:
+        """{'circles': [r...], 'arcs': [(a, c, lado)]}: semielipse de semieje a con centro a
+        c metros del foco hacia −x; lado = +1 mitad superior (de +x a −x), −1 inferior."""
+        h = self.transfer.get("hohmann")
+        if h is None:
+            return {"circles": [], "arcs": [], "extent_m": Decimal(0)}
+        circles, arcs = [h.r1_m, h.r2_m], []
+        arcs.append((h.a_m, h.a_m - h.r1_m, 1))  # Hohmann: periapsis r1 (+x) → apoapsis r2 (−x)
+        extent = max(h.r1_m, h.r2_m)
+        b = self.transfer.get("bielliptic")
+        if b is not None:
+            arcs.append((b.a1_m, b.a1_m - b.r1_m, -1))     # r1 (+x) → rb (−x), mitad inferior
+            arcs.append((b.a2_m, b.a2_m - b.r2_m, -1))     # rb (−x) → r2 (+x)
+            extent = max(extent, b.rb_m)
+        return {"circles": circles, "arcs": arcs, "extent_m": extent}
+
+    def paintEvent(self, _event) -> None:
+        from academic_core.ui.theme import current_tokens
+        tk = current_tokens()
+        p = QPainter(self)
+        g = self.geometry()
+        if not g["circles"]:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter), "Calcula una transferencia para verla aquí.")
+            p.end()
+            return
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, hgt = self.width(), self.height()
+        right = max(float(r) for r in g["circles"])          # alcance hacia +x
+        left = max(float(g["extent_m"]), right)              # el apocentro bielíptico va a −x
+        half_h = max([right] + [(float(a) ** 2 - float(c) ** 2) ** 0.5 for a, c, _ in g["arcs"]])
+        scale = min((w - 32) / (left + right), (hgt - 40) / (2 * half_h))
+        cx = 16 + left * scale + ((w - 32) - (left + right) * scale) / 2
+        cy = 24 + (hgt - 32) / 2
+        body_r = max(float(EARTH.radius_m) * scale, 2.0)
+        p.setPen(QPen(QColor(tk.secondary), 1))
+        p.setBrush(QColor(tk.info_bg))
+        p.drawEllipse(QPointF(cx, cy), body_r, body_r)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for r, colour in zip(g["circles"], (tk.secondary, tk.ink)):
+            rr = float(r) * scale
+            p.setPen(QPen(QColor(colour), 1, Qt.PenStyle.DashLine))
+            p.drawEllipse(QPointF(cx, cy), rr, rr)
+        for k, (a, c, side) in enumerate(g["arcs"]):
+            af, cf = float(a) * scale, float(c) * scale
+            bf = max((af * af - cf * cf) ** 0.5, 1.0)
+            p.setPen(QPen(QColor(tk.accent if k == 0 else tk.warning_ink), 2))
+            p.drawArc(QRectF(cx - cf - af, cy - bf, 2 * af, 2 * bf), 0, side * 180 * 16)
+        p.setPen(QColor(tk.ink))
+        legend = "Hohmann (arriba)" + (" · bielíptica (abajo)" if len(g["arcs"]) > 1 else "")
+        p.drawText(QRectF(8, 4, w - 16, 18), int(Qt.AlignmentFlag.AlignLeft), f"A escala · {legend}")
+        p.end()
+
+
+class GroundTrackView(QWidget):
+    """Huella en tierra (proyección equirectangular: longitud −180…180°, latitud −90…90°).
+
+    Los puntos (latitud geocéntrica, longitud) vienen del motor (``state_from_elements`` →
+    ``propagate_state`` → ``ground_track``); la vista solo los dibuja y corta la línea donde la
+    longitud salta de +180 a −180. ``segments()`` devuelve los tramos para comprobarlos."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(200)
+        self.setAccessibleName("Vista de la huella en tierra")
+        self.setAccessibleDescription("Latitud y longitud del subpunto del satélite en proyección equirectangular")
+        self.points: list = []
+
+    def set_points(self, points: list) -> None:
+        self.points = list(points)
+        self.update()
+
+    def segments(self) -> list:
+        out, cur = [], []
+        for lat, lon in self.points:
+            if cur and abs(float(lon) - float(cur[-1][1])) > 180:
+                out.append(cur)
+                cur = []
+            cur.append((lat, lon))
+        if cur:
+            out.append(cur)
+        return out
+
+    def paintEvent(self, _event) -> None:
+        from academic_core.ui.theme import current_tokens
+        tk = current_tokens()
+        p = QPainter(self)
+        if not self.points:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter), "Calcula una huella para verla aquí.")
+            p.end()
+            return
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width() - 16, self.height() - 28
+        sx = min(w / 360, 2 * h / 360)
+        x0, y0 = 8 + (w - 360 * sx) / 2, 20 + (h - 180 * sx) / 2
+
+        def pt(lat, lon):
+            return QPointF(x0 + (float(lon) + 180) * sx, y0 + (90 - float(lat)) * sx)
+
+        p.setPen(QPen(QColor(tk.secondary), 1))
+        p.drawRect(QRectF(x0, y0, 360 * sx, 180 * sx))
+        p.setPen(QPen(QColor(tk.secondary), 1, Qt.PenStyle.DotLine))
+        for lat in (-60, -30, 0, 30, 60):
+            p.drawLine(pt(lat, -180), pt(lat, 180))
+        for lon in (-120, -60, 0, 60, 120):
+            p.drawLine(pt(-90, lon), pt(90, lon))
+        p.setPen(QPen(QColor(tk.accent), 2))
+        for seg in self.segments():
+            for a, b in zip(seg, seg[1:]):
+                p.drawLine(pt(*a), pt(*b))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(8, 2, w, 16), int(Qt.AlignmentFlag.AlignLeft),
+                   "Huella · latitud geocéntrica / longitud (°), dos cuerpos, sin precesión")
         p.end()
 
 
@@ -200,6 +338,125 @@ class OrbitPanel(QWidget):
         self.page_header.set_status(self.status)
         left.addWidget(inputs)
 
+        transfer = Panel("Transferencia")
+        tip = QLabel("Desde la órbita circular de la altitud de arriba hasta otra circular. "
+                     "Con apocentro intermedio se compara además la bielíptica.")
+        tip.setObjectName("CardStatus")
+        tip.setWordWrap(True)
+        transfer.add(tip)
+        self.target_km = self._field(transfer, "Altitud de destino", "35786",
+                                     "Altitud de la órbita circular de destino, km >= 0")
+        self.rb_km = self._field(transfer, "Apocentro intermedio", "",
+                                 "Altitud del apocentro de la bielíptica, km; vacío = solo Hohmann",
+                                 placeholder="vacío = solo Hohmann")
+        self.btn_transfer = QPushButton("Calcular transferencia")
+        self.btn_transfer.setProperty("class", "subtle")
+        self.btn_transfer.setToolTip("Δv y tiempo de Hohmann (y bielíptica) con el motor de maniobras; "
+                                     "cada resultado lleva sus comprobaciones por segundo camino")
+        self.btn_transfer.clicked.connect(self.compute_transfer)
+        transfer.add(self.btn_transfer)
+        left.addWidget(transfer)
+        self.last_transfer: dict = {}
+
+        track = Panel("Huella en tierra")
+        track_tip = QLabel("Órbita circular con la altitud de arriba; la huella la calcula el motor.")
+        track_tip.setObjectName("CardStatus")
+        track_tip.setWordWrap(True)
+        track.add(track_tip)
+        self.track_inclination = self._field(track, "Inclinación", "51.6", "Inclinación de la órbita, grados (0–180)")
+        self.track_jd = self._field(track, "Fecha juliana UT", "2461381.5", "Instante inicial (fecha juliana UT)")
+        self.track_orbits = self._field(track, "Vueltas", "2", "Número de vueltas a dibujar (0 < n ≤ 16)")
+        self.btn_track = QPushButton("Calcular huella")
+        self.btn_track.setProperty("class", "subtle")
+        self.btn_track.clicked.connect(self.compute_track)
+        track.add(self.btn_track)
+        self.track_result = QLabel("")
+        self.track_result.setObjectName("CardStatus")
+        self.track_result.setWordWrap(True)
+        self.track_result.setAccessibleName("Resultado de la huella")
+        track.add(self.track_result)
+        left.addWidget(track)
+
+        # -- ejercicios: el servicio corrige con el motor; aquí no se calcula nada -----------
+        from academic_core.application.aero_exercises import AeroExerciseService
+        self.exercises = getattr(_core, "aero_exercises", None) or AeroExerciseService()
+        practice = Panel("Ejercicios")
+        self.exercise_combo = QComboBox()
+        self.exercise_combo.setAccessibleName("Ejercicio de maniobras")
+        self._fill_exercises()
+        self.exercise_combo.currentIndexChanged.connect(self._exercise_selected)
+        practice.add(self.exercise_combo)
+        self.exercise_statement = QLabel("")
+        self.exercise_statement.setObjectName("CardStatus")
+        self.exercise_statement.setWordWrap(True)
+        self.exercise_statement.setAccessibleName("Enunciado del ejercicio")
+        practice.add(self.exercise_statement)
+        self.exercise_answer = QLineEdit("")
+        self.exercise_answer.setPlaceholderText("tu respuesta (número)")
+        self.exercise_answer.setAccessibleName("Respuesta al ejercicio")
+        self.exercise_answer.returnPressed.connect(self.check_exercise)
+        practice.add(self.exercise_answer)
+        self.btn_exercise = QPushButton("Corregir")
+        self.btn_exercise.setProperty("class", "subtle")
+        self.btn_exercise.setToolTip("Compara con el valor del motor (tolerancia relativa 0,5 %)")
+        self.btn_exercise.clicked.connect(self.check_exercise)
+        practice.add(self.btn_exercise)
+        self.exercise_result = QLabel("")
+        self.exercise_result.setObjectName("CardStatus")
+        self.exercise_result.setWordWrap(True)
+        self.exercise_result.setAccessibleName("Corrección del ejercicio")
+        practice.add(self.exercise_result)
+        self.last_exercise = None
+        left.addWidget(practice)
+
+        # -- banco propio: el servicio solo guarda lo que el motor resuelve y verifica ------
+        own = Panel("Ejercicio propio")
+        self.own_key = QLineEdit("")
+        self.own_key.setPlaceholderText("clave (minúsculas, dígitos y guiones)")
+        self.own_key.setAccessibleName("Clave del ejercicio propio")
+        own.add(self.own_key)
+        self.own_statement = QLineEdit("")
+        self.own_statement.setPlaceholderText("enunciado")
+        self.own_statement.setAccessibleName("Enunciado del ejercicio propio")
+        own.add(self.own_statement)
+        from academic_core.domain.execution.maneuvers import MANEUVER_KINDS
+        self.own_kind = QComboBox()
+        self.own_kind.setAccessibleName("Tipo de problema del ejercicio propio")
+        for kind in MANEUVER_KINDS:
+            self.own_kind.addItem(kind, kind)
+        own.add(self.own_kind)
+        self.own_data = QPlainTextEdit("")
+        self.own_data.setPlaceholderText("un dato por línea: clave = valor con unidad\n"
+                                         "p. ej. altitude_1 = 400 km")
+        self.own_data.setAccessibleName("Datos del ejercicio propio")
+        self.own_data.setMaximumHeight(110)
+        own.add(self.own_data)
+        self.own_asked = QLineEdit("")
+        self.own_asked.setPlaceholderText("magnitud pedida (p. ej. dv_total_m_s)")
+        self.own_asked.setAccessibleName("Magnitud pedida del ejercicio propio")
+        own.add(self.own_asked)
+        self.own_unit = QLineEdit("")
+        self.own_unit.setPlaceholderText("unidad de la respuesta (p. ej. m/s)")
+        self.own_unit.setAccessibleName("Unidad del ejercicio propio")
+        own.add(self.own_unit)
+        self.btn_own_save = QPushButton("Guardar")
+        self.btn_own_save.setProperty("class", "subtle")
+        self.btn_own_save.setToolTip("Se guarda solo si el motor lo resuelve y verifica")
+        self.btn_own_save.clicked.connect(self.save_own_exercise)
+        own.add(self.btn_own_save)
+        self.btn_own_delete = QPushButton("Borrar el seleccionado")
+        self.btn_own_delete.setProperty("class", "subtle")
+        self.btn_own_delete.setToolTip("Borra el ejercicio propio elegido arriba (los del banco fijo no)")
+        self.btn_own_delete.clicked.connect(self.delete_own_exercise)
+        own.add(self.btn_own_delete)
+        self.own_result = QLabel("")
+        self.own_result.setObjectName("CardStatus")
+        self.own_result.setWordWrap(True)
+        self.own_result.setAccessibleName("Resultado del ejercicio propio")
+        own.add(self.own_result)
+        left.addWidget(own)
+        self._exercise_selected()
+
         runs = Panel("Ejecuciones")
         self.btn_replay = QPushButton("Repetir")
         self.btn_replay.setProperty("class", "subtle")
@@ -224,7 +481,16 @@ class OrbitPanel(QWidget):
         left_w = QWidget()
         left_w.setLayout(left)
         left_w.setMinimumWidth(220)
-        splitter.addWidget(left_w)
+        # La columna crece con los paneles (transferencia, ejercicios): se desplaza en vertical
+        # en lugar de aplastar los textos con salto de línea.
+        left_scroll = QScrollArea()
+        left_scroll.setWidgetResizable(True)
+        left_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        left_scroll.setWidget(left_w)
+        left_scroll.setMinimumWidth(240)
+        self.left_scroll = left_scroll
+        splitter.addWidget(left_scroll)
 
         # -- right: visualization + results --------------------------------------
         right_w = QWidget()
@@ -237,6 +503,12 @@ class OrbitPanel(QWidget):
         view_panel.add(self.view_empty, 1)
         view_panel.add(self.orbit_view, 1)
         right.addWidget(view_panel, 1)
+        self.transfer_view = TransferView()
+        self.transfer_view.hide()  # hasta la primera transferencia
+        view_panel.add(self.transfer_view, 1)
+        self.track_view = GroundTrackView()
+        self.track_view.hide()  # hasta la primera huella
+        view_panel.add(self.track_view, 1)
 
         results = Panel("Resultados")
         grid = QGridLayout()
@@ -263,11 +535,205 @@ class OrbitPanel(QWidget):
         self.result_label.setWordWrap(True)
         self.result_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         results.add(self.result_label)
+        self.transfer_label = QLabel("")
+        self.transfer_label.setObjectName("CardStatus")
+        self.transfer_label.setWordWrap(True)
+        self.transfer_label.setAccessibleName("Resultado de la transferencia")
+        self.transfer_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.transfer_label.hide()
+        results.add(self.transfer_label)
         right.addWidget(results)
         splitter.addWidget(right_w)
         splitter.setStretchFactor(1, 1)
 
+    @staticmethod
+    def _field(panel, text: str, value: str, tip: str, placeholder: str = "") -> QLineEdit:
+        label = QLabel(text)
+        label.setProperty("role", "key")
+        edit = QLineEdit(value)
+        edit.setToolTip(tip)
+        edit.setAccessibleName(f"{text} en kilómetros")
+        if placeholder:
+            edit.setPlaceholderText(placeholder)
+        unit = QLabel("km")
+        unit.setProperty("role", "metric-unit")
+        label.setBuddy(edit)
+        panel.add(label)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(edit, 1)
+        row.addWidget(unit)
+        panel.body.addLayout(row)
+        return edit
+
     # -- computation (certified engine only) ---------------------------------------
+    @staticmethod
+    def solve_transfer(h1_km: str, h2_km: str, rb_km: str = "") -> dict:
+        """Hohmann (and bi-elliptic if ``rb_km``) between circular Earth orbits, via the
+        maneuvers statement entries (fail-closed: raises if an engine check fails)."""
+        from academic_core.domain.circuits.orbital import problems as P
+        kw = dict(mu=f"{EARTH.mu_m3_s2} m^3/s^2", body_radius=f"{EARTH.radius_m} m",
+                  altitude_1=f"{h1_km} km", altitude_2=f"{h2_km} km")
+        out = {"hohmann": P.hohmann_alrededor(**kw)}
+        if rb_km:
+            from academic_core.domain.circuits.orbital.orbits import km_to_m
+            rb_m = radius_from_altitude_m(km_to_m(Decimal(rb_km)), EARTH.radius_m)
+            out["bielliptic"] = P.transferencia_bieliptica(
+                mu=kw["mu"], body_radius=kw["body_radius"], altitude_1=kw["altitude_1"],
+                altitude_2=kw["altitude_2"], rb=f"{rb_m} m")
+        return out
+
+    def compute_transfer(self) -> None:
+        h1 = self.altitude_km.text().strip()
+        h2 = self.target_km.text().strip()
+        rb = self.rb_km.text().strip()
+        try:
+            res = self.solve_transfer(h1, h2, rb)
+        except (InvalidOperation, ValueError, ArithmeticError) as exc:
+            self.last_transfer = {}
+            self.transfer_view.set_transfer({})
+            self.transfer_label.setText(f"error: {str(exc)[:160]}")
+            self.transfer_label.show()
+            self._set_state(UiState.ERROR, "ERROR")
+            return
+        self.last_transfer = res
+        self.transfer_view.set_transfer(res)
+        self.transfer_view.show()
+        km = Decimal(1000)
+        h = res["hohmann"]
+        text = (f"Hohmann: Δv₁ = {h.dv1_m_s / km:.4f} km/s · Δv₂ = {h.dv2_m_s / km:.4f} km/s · "
+                f"Δv total = {h.dv_total_m_s / km:.4f} km/s · t = {h.transfer_time_s / 3600:.2f} h")
+        b = res.get("bielliptic")
+        if b is not None:
+            better = "menos" if b.dv_total_m_s < h.dv_total_m_s else "más"
+            text += (f"\nBielíptica: Δv total = {b.dv_total_m_s / km:.4f} km/s ({better} que Hohmann) · "
+                     f"t = {b.transfer_time_s / 86400:.2f} días")
+        n_checks = sum(len(r.checks) for r in res.values())
+        text += f"\n{n_checks} comprobaciones por segundo camino superadas (dos cuerpos, impulsos instantáneos)."
+        self.transfer_label.setText(text)
+        self.transfer_label.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO")
+
+    @staticmethod
+    def solve_ground_track(h_km: str, inclination_deg: str, jd_ut: str, orbits: str, samples_per_orbit: int = 72):
+        """Puntos (latitud geocéntrica °, longitud °) de una órbita circular, con el motor."""
+        from academic_core.domain.circuits.math import decimal_pi, make_context
+        from academic_core.domain.circuits.orbital import ground as GR
+        from academic_core.domain.circuits.orbital import state_vector as SV
+        ctx = make_context()
+        h = Decimal(h_km) * 1000
+        inc = Decimal(inclination_deg)
+        n_orb = Decimal(orbits)
+        jd = Decimal(jd_ut)
+        if h < 0 or not 0 <= inc <= 180 or not 0 < n_orb <= 16:
+            raise ValueError("altitud ≥ 0, inclinación 0–180°, 0 < vueltas ≤ 16")
+        a = EARTH.radius_m + h
+        mu = EARTH.mu_m3_s2
+        inc_r = ctx.divide(ctx.multiply(inc, decimal_pi()), Decimal(180))
+        sv = SV.state_from_elements(mu, Decimal(0), inc_r, Decimal(0), None, None, a_m=a, arg_latitude_rad=Decimal(0)) \
+            if 0 < inc < 180 else SV.state_from_elements(mu, Decimal(0), inc_r, None, None, None, a_m=a,
+                                                         true_longitude_rad=Decimal(0))
+        period = circular_period_s(a, mu)
+        total = int((n_orb * samples_per_orbit).to_integral_value())
+        pts = []
+        for k in range(total + 1):
+            t = ctx.divide(ctx.multiply(period, Decimal(k)), Decimal(samples_per_orbit))
+            st = SV.propagate_state(sv.r_vec, sv.v_vec, t, mu)
+            g = GR.ground_track(st.r_vec, ctx.add(jd, ctx.divide(t, Decimal(86400))), EARTH.radius_m)
+            if not g.verified:
+                raise ValueError("huella sin verificar")
+            pts.append((g.geocentric_latitude_deg, g.longitude_deg))
+        return pts
+
+    def compute_track(self) -> None:
+        try:
+            pts = self.solve_ground_track(self.altitude_km.text().strip(), self.track_inclination.text().strip(),
+                                          self.track_jd.text().strip(), self.track_orbits.text().strip())
+        except Exception as exc:  # entrada no válida o motor que no verifica
+            self.track_result.setText(f"error: {str(exc)[:160]}")
+            return
+        self.track_view.set_points(pts)
+        self.view_empty.hide()
+        self.track_view.show()
+        top = max(float(p[0]) for p in pts)
+        self.track_result.setText(f"{len(pts)} puntos · latitud máxima {top:.2f}°")
+
+    def _fill_exercises(self, select: str | None = None) -> None:
+        self.exercise_combo.blockSignals(True)
+        self.exercise_combo.clear()
+        own = {e.key for e in self.exercises.own(ALUMNO)} if self.exercises.repo is not None else set()
+        for key in self.exercises.keys(ALUMNO):
+            self.exercise_combo.addItem(f"{key} (propio)" if key in own else key, key)
+        if select is not None:
+            idx = self.exercise_combo.findData(select)
+            if idx >= 0:
+                self.exercise_combo.setCurrentIndex(idx)
+        self.exercise_combo.blockSignals(False)
+
+    @staticmethod
+    def _parse_own_data(text: str) -> dict:
+        data = {}
+        for n, line in enumerate(text.splitlines(), 1):
+            if not line.strip():
+                continue
+            if "=" not in line:
+                raise ValueError(f"línea {n}: falta «=» (clave = valor)")
+            k, v = line.split("=", 1)
+            data[k.strip()] = v.strip()
+        return data
+
+    def save_own_exercise(self) -> None:
+        try:
+            data = self._parse_own_data(self.own_data.toPlainText())
+            ex = self.exercises.save_own(ALUMNO, self.own_key.text().strip(), self.own_statement.text(),
+                                         self.own_kind.currentData(), data, self.own_asked.text().strip(),
+                                         self.own_unit.text().strip())
+        except Exception as exc:  # validación del servicio o motor que no lo resuelve
+            self.own_result.setText(f"No se guarda: {str(exc)[:160]}")
+            return
+        self.own_result.setText(f"Guardado «{ex.key}»: el motor lo resuelve y verifica.")
+        self._fill_exercises(select=ex.key)
+        self._exercise_selected()
+
+    def delete_own_exercise(self) -> None:
+        key = self.exercise_combo.currentData()
+        try:
+            done = key is not None and self.exercises.delete_own(ALUMNO, key)
+        except Exception as exc:
+            self.own_result.setText(f"No se borra: {str(exc)[:160]}")
+            return
+        self.own_result.setText(f"Borrado «{key}»." if done else "Solo se pueden borrar ejercicios propios.")
+        if done:
+            self._fill_exercises()
+            self._exercise_selected()
+
+    def _exercise_selected(self, *_args) -> None:
+        key = self.exercise_combo.currentData()
+        if key is None:
+            return
+        ex = self.exercises.get(key, ALUMNO)
+        self.exercise_statement.setText(f"{ex.statement}\nUnidad de la respuesta: {ex.unit}")
+        self.exercise_result.setText("")
+        self.exercise_answer.clear()
+
+    def check_exercise(self) -> None:
+        key = self.exercise_combo.currentData()
+        try:
+            res = self.exercises.check(key, self.exercise_answer.text(), ALUMNO)
+        except Exception as exc:  # respuesta no numérica u otra entrada inválida
+            self.last_exercise = None
+            self.exercise_result.setText(f"error: {str(exc)[:120]}")
+            return
+        self.last_exercise = res
+        if not res.verified:
+            self.exercise_result.setText("Sin veredicto: el motor no pudo verificar su resultado.")
+        elif res.correct:
+            self.exercise_result.setText(f"Correcto (error relativo {res.relative_error * 100:.2f} %).")
+        else:
+            self.exercise_result.setText(
+                f"No coincide: el motor da {res.engine_value:.6g} {res.unit} "
+                f"(error relativo {res.relative_error * 100:.2f} %, tolerancia 0,5 %).")
+
     @staticmethod
     def solve(h_km: Decimal) -> dict:
         """Circular-orbit state for an altitude in km (raises on invalid input)."""

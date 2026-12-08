@@ -1,5 +1,953 @@
 # Changelog
 
+## 2026-12-08 — AerospaceLab: documento de estado y limitaciones para integrar en main
+
+- Nuevo `docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md`: estado por familia, pendientes con su motivo, limitaciones técnicas, qué no está demostrado y cómo reproducir.
+- A-01/A-02/A-03 siguen **NO CERTIFICADO** (51 de 158 pendientes). A-04 a A-07 no tienen inventario ni puerta.
+
+## 2026-12-08 — AerospaceLab: diagrama de estación terrena del Apéndice 8 del RR (UP-27)
+
+- Motor: `appendix8_earth_station_pattern` (lóbulo principal, G1, lóbulos laterales y trasero; casos D/λ ≥ 100 y < 100), según el patrón ITU APL APERR_001V01.
+- Fallo cerrado: Gmax ≤ 9,3 dB y el solape φb ≤ φ < φr dan UNSUPPORTED.
+- Tests `tests/test_aero_antena_ap8.py` (identidades, continuidad, igualdad con S.465, dominio). Mutaciones: 7/7 muertas.
+- UP-27 pasa de HUECO a ORACULO: no hay ejemplo numérico oficial. La puerta sigue en NO CERTIFICADO.
+
+## 2026-12-08 — AerospaceLab: acimut de lanzamiento para una inclinación (ASU MAE 462, L9)
+
+- Motor: `acimut_lanzamiento` (β ascendente y descendente; θ = Ω + Δλ), con segundo camino por el problema directo.
+- Validación (`tests/test_aero_validacion_oficial_asu_lanzamiento.py`): 3/4 coinciden.
+  - 1 xfail estricto: θ₁, porque la fuente usa β redondeado.
+- AS-04b es nuevo y OFICIAL; AS-04 (problema directo) sigue PUBLICADA.
+- Mutaciones: 4/5 mueren y 1 es equivalente.
+- La puerta sigue en NO CERTIFICADO.
+
+## 2026-12-08 — AerospaceLab: eclipse con dos radios (TU Delft AE2104, Q4d) resuelto por el motor
+
+- Motor:
+  - `comparar_eclipse`, con la diferencia de duración entre dos radios del cuerpo y un segundo camino con asin;
+  - vista `duration_min`.
+- Validación (`tests/test_aero_validacion_oficial_tudelft_ae2104_eclipse.py`): 9/9 coinciden, con la Q4d incluida.
+  - El motor da 0.2072 frente al 0.20 de la fuente, que resta cifras ya redondeadas.
+- TV-19 pasa de PARCIAL a OFICIAL.
+- Mutaciones: 4/5 mueren y 1 es equivalente.
+- La puerta sigue en NO CERTIFICADO.
+
+## 2026-12-08 — AerospaceLab: Barrowman frente a la hoja resuelta de la Univ. de Minnesota (AEM 1905)
+
+- Motor:
+  - longitudes en pulgadas y pies;
+  - Barrowman sin transición: X_T con 1/(1+q), sin la singularidad de q = 1;
+  - vistas `fin_interference`, `cn_fins_isolated` y `x_*_in`.
+- Validación (`tests/test_aero_validacion_oficial_umn_barrowman.py`): 8/8 coinciden.
+- AS-18 pasa de PUBLICADA a OFICIAL.
+- Mutaciones: 3/4 mueren y 1 es equivalente para el CP.
+- La puerta sigue en NO CERTIFICADO.
+
+## 2026-12-08 — AerospaceLab: exámenes TU Delft AE1102 ene-2011 y ene-2012 (parte espacial)
+
+- Motor:
+  - `ascenso_vertical` acepta Isp + g0, T/W con la g local, empuje o tiempo de combustión como caudal, Δv ideal y masa
+    en seco, y dimensiona por velocidad de apagado con la pérdida por gravedad;
+  - vistas nuevas: empuje, pérdida g·tb, aceleraciones, culminación e impacto;
+  - `cobertura(mu=…)` con el paso más largo, `distancia_minima_estacion`, `maniobra_combinada`;
+  - Δv con signo en `maniobra_en_apside`, altitud por periodo en `orbita_circular`;
+  - «23 h 56 min» sin segundos.
+- Validación oficial (`tests/test_aero_validacion_oficial_tudelft_ae1102_examenes.py`): 33 casos, 29 coinciden.
+  - 4 xfail estrictos en ene-2012 D3 y D6-D8: la hoja anota que D3 estaba mal, y D6 omite −g·tb²/2.
+  - 1 no soportado: C9, enlace sin datos.
+- Tests de dominio en `tests/test_aero_ascenso_cobertura_ext.py`: RK4, fuerza bruta 3D, vectores, rechazos y mutación.
+- Inventario: AM-07 y TV-07 pasan a OFICIAL; AM-13f y TV-25 son nuevos y OFICIAL.
+- Atmósfera 1976 de 0 a 86 km frente a la tabla I impresa de la norma (`tests/test_aero_validacion_oficial_us76_baja.py`):
+  - 30 altitudes × (T, P, ρ): 88/90 coinciden;
+  - ρ a 84 y 85.5 km, xfail (1.3 y 1.2 unidades);
+  - vista `pressure_mb`;
+  - AS-17 pasa a OFICIAL.
+- EPSG/OGP Nota Guía 7-2 (`tests/test_aero_validacion_oficial_epsg_gn7_2.py`): 21/23 coinciden, 2 xfail.
+  - Motor nuevo: `geocentricas`/`geodesicas` con 1/f, `topocentricas` y `desde_topocentricas`.
+  - TV-02 pasa a OFICIAL; TV-26 es nuevo y OFICIAL.
+- La puerta sigue en NO CERTIFICADO.
+
+## 2026-12-08 - AerospaceLab: cohetes por etapas validados con la Universidad de Maryland (ENAE 483)
+
+- **AM-14 (PUBLICADA → OFICIAL):** Atlas V 501, con m0, δ, ε, Δv por etapa y sensibilidades de la carga: 13/13.
+- **AM-14d (nuevo, OFICIAL):** dimensionado desde Δv y δ y reparto de Δv de masa mínima: 18/18.
+- **Motor:**
+  - `cohete_multietapa` con `exhaust_velocity` por etapa;
+  - vistas δ, ε, `gross_mass_kg`, `payload_per_inert`, `payload_per_propellant`;
+  - `rocket.stage_sizing` y `rocket.optimal_stage_split` / `problems.dimensionar_etapas`.
+- **Tolerancia:** en los enteros, los ceros finales de la solución son de relleno (redondea a 3-4 cifras).
+
+## 2026-12-08 - AerospaceLab: tobera y grano sólido validados con los apuntes TU Delft AE2203
+
+- **AS-16 (PARCIAL → OFICIAL, acotado):** grano sólido con regresión dada, 2/2. La ley de Saint-Robert y la densidad
+  de mezcla pasan a **AS-16b** (PARCIAL).
+- **AS-14 y AM-12:** evidencia oficial adicional (cap. 3, ej. 1-2). El ej. 2 tiene una errata demostrada
+  (ve = 943.5 m/s y 60.51 kN > 55.0 kN imposibles con pa fijo): 3 `xfail` estrictos con cota.
+- **Motor:**
+  - `tobera_garganta(exit_area_ratio=…)` y vistas Te, De, pc/pe, empuje de presión y kN;
+  - `rocket.solid_grain` / `problems.grano_solido`;
+  - unidades `bar`, `mm/s` y `cm/s`.
+
+## 2026-12-08 - AerospaceLab: cohete sonda validado con MIT Unified Engineering P6
+
+- **AM-12 (PUBLICADA → OFICIAL, acotado):** empuje con término de presión e Isp de una tobera dada. Las entradas
+  directas `empuje` / `impulso_especifico` quedan en **AM-12b** (PUBLICADA).
+- **AM-13e (nuevo, OFICIAL):** cohete sonda vertical con g constante y sin arrastre.
+- **Resultado:** 10/12 coinciden y 2 `xfail` estrictos con cota (h_bo y Δh: la solución usa g = 9.8 m/s²).
+- **Motor:**
+  - `tobera_garganta(gas_constant=…, exit_area=…)`, con Me por la rama supersónica;
+  - empujes vía `rocket.thrust` e Isp vía `rocket.specific_impulse`;
+  - `rocket.vertical_ascent` / `problems.ascenso_vertical`.
+
+## 2026-12-08 - AerospaceLab: tobera fija validada con MIT 16.50, HWK 3(a)
+
+- **AS-14 (PARCIAL → OFICIAL, acotado):** tobera fija por garganta, con 7/10 coincidencias y 3 `xfail` estrictos
+  con cota:
+  - ue1 = 3241 m/s es errata: la propia FV1 oficial exige ≈ 3249 m/s;
+  - FV1 y F0 difieren porque la solución usa 1 atm = 1.013E5 Pa.
+  - La garganta desde el caudal y la salida adaptada a una altitud pasan a **AS-14b** (PARCIAL, Braeunig).
+- **Motor:** `rocket.throat_nozzle` / `problems.tobera_garganta`: c*, ṁ, Me, Ae/At, ue, FV y F a pa; la presión de
+  salida se da directa o como pe/pa.
+- **Tests:**
+  - `test_aero_validacion_oficial_mit_1650_tobera.py`;
+  - `test_aero_tobera_garganta.py`, con una regresión de mutación: `velocidad_salida_tobera` con Pe = Pc.
+
+## 2026-12-08 - AerospaceLab: elementos desde (r, v) validados con ASU MAE 462, lección 6
+
+- **AS-21 (PUBLICADA → OFICIAL):** `propagar_estado` sobre el blanco de ASU L10 da |r(t2)| = 10 520 km oficial (un solo valor).
+- **AS-11 (PUBLICADA → OFICIAL):** 25/25 coinciden (μ = 398 600 km³/s², supuesto declarado: el problema no lo da).
+- **Motor:** `elementos_orbitales(du=…)` (unidades canónicas desde SI, TU = √(DU³/μ)); vista `GeneralElements.p`;
+  `LAMBERT_VERSION = "ae-lambert/4"`.
+
+## 2026-12-08 - AerospaceLab: órbitas y cohetes validados con TU Delft AE1102, diapositivas 5-6 y 9-10
+
+- **AS-01 (PUBLICADA → OFICIAL; el modo (a, e) pasa a AS-01b, PUBLICADA), AS-26 (PUBLICADA → OFICIAL).**
+- **Nuevos, OFICIAL:**
+  - AM-02b: aceleración gravitatoria y órbita circular subida;
+  - AM-13c: cohete ideal con gasto constante;
+  - AM-13d: propulsante en vuelo estacionario;
+  - AS-34: punto de equilibrio gravitatorio.
+- **Motor:**
+  - `cohete_ideal`, `propulsante_suspension`, `punto_equilibrio_gravitatorio`;
+  - `orbita_circular(raise_by=…)`, `elipse_por_apsides(period_perigee=…, apogee_above_perigee=…)`,
+    `exceso_hiperbolico(speed_above_escape=…)`;
+  - vistas M y n hiperbólicas; `ORBIT_STATE_VERSION = "ae-orbit-state/4"`.
+- **Validación:** 76 valores; 72 coinciden y 4 `xfail` (las respuestas usan e redondeada). 4 excluidos (sin número).
+
+## 2026-12-08 - AerospaceLab: maniobras validadas con TU Delft AE2104, diapositivas 10
+
+- **AM-14c (nuevo, OFICIAL):** maniobra con propulsante (`problems.maniobra_con_propulsante`) y
+  `hohmann_alrededor(raise_2=…)`. Vistas `HohmannTransfer.transfer_time_min` y `HohmannPlaneChange.dv_total_km_s`.
+- **Validación** (`tests/test_aero_validacion_oficial_tudelft_ae2104_s10.py`): 32 valores; 24 coinciden y 8 `xfail`
+  (a impresos no reproducibles, R = 6367.137 km impreso en Q7 y una errata aritmética). No soportado: 3.
+- AM-07 sigue PUBLICADA (en Q7e solo coincide ΔV1).
+
+## 2026-12-08 - AerospaceLab: maniobras validadas con TU Delft AE1102, diapositivas 7-8
+
+- **AM-05 (PUBLICADA → OFICIAL), AM-05b (nuevo, OFICIAL) y AM-08 (PUBLICADA → OFICIAL).** Validan la maniobra
+  combinada de la pregunta 3 y la salida tangente con 11 km/s. En la salida tangente, a, e y θ coinciden; el tiempo
+  solo coincide en años.
+- **Motor:**
+  - `problems.maniobra_en_apside` / `maneuvers.apsis_maneuver` (nuevos);
+  - `un_impulso_tangente(departure_dv=…)`;
+  - vistas en `OneTangentBurn`, `CircularOrbit` y `HohmannTransfer`.
+- **Validación.** Coinciden 37 valores, hay 6 `xfail` (diapositiva marcada «VERIFY NUMBERS!» y dos tiempos de
+  vuelo) y 2 excluidos.
+- **Mutaciones:** mueren 12 de 13; el que sobrevive es equivalente.
+
+## 2026-12-08 - AerospaceLab: bielíptica validada con ASU MAE 462, lección 9
+
+- **AM-09 (PARCIAL → OFICIAL).** Coinciden los 19 valores del ejemplo en canónicas: a1, a2, velocidades, Δv1-3,
+  total en ER/TU y km/s, tiempo en TU, horas y días, y la comparación con Hohmann.
+- **Motor (`ae-maneuvers/2`).** `transferencia_bieliptica` gana el modo canónico y la TU del enunciado.
+  `BiellipticTransfer` gana las velocidades de cada elipse, `dv3_signed` y vistas en km/s, horas y días.
+- **Mutaciones:** mueren 10 de 12. Los 2 supervivientes eran comprobaciones redundantes y se han eliminado.
+
+## 2026-12-08 - AerospaceLab: intercepción con Lambert validada con ASU MAE 462, lección 10
+
+- **`orbital/intercept.py` (nuevo, `ae-intercept/1`), entrada `problems.intercepcion`.** Propaga el blanco y
+  calcula c, s, t_p, a_m y t_m. Resuelve Lambert por iteración en p y da α, β, A, B, u1, u2, u_c, v(t1), v(t2) y
+  Δv. La vista `time_of_flight_min(a)` evalúa la ecuación de Lagrange en otro a.
+- **AS-12 (PUBLICADA → OFICIAL) y AS-12b (nuevo, OFICIAL).** Δv = (4.64, −.103, −1.40) km/s coincide.
+- **Validación.** Coinciden 25 valores, hay 5 `xfail` (A redondeado y lo que hereda, y un TOF de la tabla) y 3
+  excluidos (pasos de la bisección).
+- **Mutaciones:** mueren 9 de 10; el que sobrevive es equivalente.
+
+## 2026-12-08 - AerospaceLab: elementos → (r, v) validado con ASU MAE 462, lección 7
+
+- **AS-20 (PUBLICADA → OFICIAL).** Coinciden r_ECI y v_ECI del ejemplo.
+- **Motor.** `estado_desde_elementos` gana el modo canónico; `StateVector` gana `units`, vistas sin unidad y km
+  cerradas en canónicas.
+- **Validación.** Coinciden 10 valores, hay 9 `xfail` y 3 no soportados (apuntado relativo).
+- **Mutaciones:** mueren 4 de 4.
+
+## 2026-12-08 - AerospaceLab: Kepler en el tiempo validado con ASU MAE 462, lecciones 4 y 5
+
+- **`orbital/radius_crossing.py` (nuevo, `ae-radius-crossing/1`).** Paso por un radio dado en una elipse o una
+  hipérbola (desde a o V∞): ν, E/H, M y tiempos desde el periapsis. Entrada `problems.paso_por_radio`.
+- **`KeplerTime`** gana las vistas r y v.
+- **Estados:**
+  - AS-05 (PUBLICADA → OFICIAL);
+  - AS-33 (nuevo, OFICIAL);
+  - AS-33h (nuevo, ORACULO): el caso de la hipérbola de la fuente tiene una errata (f = 64.8° en vez de 38.63°).
+- **Validación.** Coinciden 14 valores y hay 11 `xfail` diagnosticados. Hay 5 excluidos.
+- **Mutaciones:** mueren 14 de 15. La superviviente es un guardia equivalente.
+
+## 2026-12-08 - AerospaceLab: cambio combinado de i y Ω validado con ASU MAE 462, lección 9
+
+- **AM-06 (PUBLICADA → OFICIAL).**
+- **AM-04b y AS-08b (nuevos, OFICIAL).** Δv del cambio combinado en canónicas y argumento de latitud del nodo
+  de intersección.
+- **Motor:**
+  - `cambio_de_plano` acepta `raan_1`/`raan_2` y tiene modo canónico; sus vistas km/s fallan cerradas en ese modo;
+  - `IntersectionNodes` da `arg_latitude_1_orbit_{1,2}`;
+  - `PlaneAngle` da `cos_angle`.
+- **Validación.** Coinciden 7 de 7.
+- **Mutaciones:** mueren 10 de 11. La rama superviviente era inalcanzable y se ha eliminado.
+
+## 2026-12-08 - AerospaceLab: cambio de plano simple validado con UCSD Physics 141 «Maneuvering in Space»
+
+- **AM-04 (PUBLICADA → OFICIAL).** Tres ejemplos resueltos: Hohmann LEO→GEO, cambio de plano simple y cita
+  coplanaria. Son refuerzo para AT-02 y AT-05.
+- **Vistas de presentación nuevas:** energías en `HohmannTransfer` y `CircularOrbit`; `delta_i_deg` en
+  `PlaneChange`; adelanto, fase de salida y minutos en `HohmannPhasing`.
+- **Validación.** Coinciden 22 valores y hay 2 `xfail`: la espera, porque la fuente usa ω redondeadas.
+- **Mutaciones:** mueren 5 de 6. El `abs` de `delta_i_deg` era redundante y se ha eliminado.
+
+## 2026-12-08 - AerospaceLab: transferencias heliocéntricas canónicas validadas con Virginia Tech AOE 4134 cap. 6
+
+- **`orbital/canonical_trip.py` (nuevo, `ae-canonical-trip/1`).** Transferencia tangente en el perihelio
+  (Hohmann, elipse o parábola) con llegada no tangente: ΔV2 por la ley de cosenos, TOF y fase de lanzamiento.
+  También la ida y vuelta por Hohmann con esperas, posiciones y ángulos de fase.
+- **Entradas públicas:** `problems.transferencia_tangente_perihelio` y `problems.ida_y_vuelta_canonica`.
+- **AT-10 y AT-11 (nuevos, OFICIAL).** AT-10e (elipse dada por a) queda en ORACULO.
+- **Validación.** Coinciden 86 valores y hay 9 `xfail` (intermedios redondeados y erratas de la fuente).
+- **Mutaciones:** mueren 16 de 20. Las otras cuatro son 3 equivalentes en el alcance y 1 rama muerta, que se elimina.
+
+## 2026-12-08 - AerospaceLab: ecuación de la energía y exceso hiperbólico validados con Virginia Tech AOE 4134 cap. 3
+
+- **AS-32 (nuevo, OFICIAL).** `orbit_state.energy_state` y `problems.energia_orbital`: velocidad en otro radio,
+  altura máxima en lanzamiento vertical, V∞ y v_esc.
+- **AM-10 (PUBLICADA → OFICIAL).** `HyperbolicExcess` gana vistas en km.
+- **`Ellipse`** gana `va_km_s`/`vp_km_s`, y **`BurnoutOrbit`** gana `energy_km2_s2`/`h_km2_s`. Así los tests
+  oficiales no hacen conversiones sobre la salida del motor.
+- **Validación.** Coinciden 14 valores y hay 4 `xfail` por En redondeada. Hay 1 valor no soportado (mi/s).
+- **Mutaciones:** 5 de 5 muertas.
+
+## 2026-12-08 - AerospaceLab: órbita desde el apagado validada con Virginia Tech AOE 4134 cap. 5 (AS-02)
+
+- **AS-02 (PUBLICADA → OFICIAL).** `orbita_desde_apagado` admite el ángulo de trayectoria φ y el modo canónico
+  (con velocidad de referencia y DU). `BurnoutOrbit` gana `energy`, `h`, `flight_path_deg` y `ra_km_from_du`.
+- **Validación.** Coinciden 9 valores y hay 5 `xfail` estrictos por redondeos arrastrados por la fuente, con
+  diagnóstico y cota.
+- **Mutaciones:** 5 de 5 muertas.
+
+## 2026-12-08 - AerospaceLab: órbita sol-síncrona e inclinación crítica validadas con Virginia Tech AOE 4134 cap. 14
+
+- **AS-22 (ORACULO → OFICIAL).** `orbita_sol_sincrona` admite el modo canónico (μ = 1 DU³/TU², con DU y TU del
+  enunciado) y da a en DU, n en rad/TU y cos i.
+- **AS-23c (nuevo, OFICIAL).** Nueva entrada pública `inclinacion_critica`. El diseño Molniya (AS-23) sigue en
+  ORACULO.
+- **Validación:** 6 de 6 valores coinciden.
+- **Mutaciones:** 4 de 4 muertas.
+
+## 2026-12-08 - AerospaceLab: misión Tierra-Marte por cónicas empalmadas validada con Virginia Tech AOE 4134 cap. 7
+
+- **AS-13b (nuevo, OFICIAL).** Nuevo `patched_mission.patched_conic_mission` (`ae-patched-mission/1`) y
+  `problems.mision_conicas_empalmadas`. Cubre la transferencia tangente dada por periodo o por a, la salida
+  desde aparcamiento, la llegada con captura y el sobrevuelo bajo o sobre el planeta, con unidades canónicas del
+  Sol y de cada planeta.
+- **Validación.** Coinciden 25 valores y hay 8 `xfail` estrictos: redondeos arrastrados por la fuente, una
+  cancelación y una transposición. Todos tienen diagnóstico reproducido y cota.
+- **Tests de dominio:** Hohmann en forma cerrada.
+- **Mutaciones:** 9 de 10; el superviviente es equivalente y está argumentado.
+
+## 2026-12-08 - AerospaceLab: ángulos de observación validados con Virginia Tech AOE 4134 cap. 12 (TV-16)
+
+- **TV-16 (ORACULO → OFICIAL).** `problems.angulos_observacion` admite longitudes en DU con ángulo sidéreo local
+  y la latitud en grados/minutos/segundos con N/S.
+- **`LookAngles`** gana `units`, `range` y `ned`.
+- **Validación.** Coinciden 5 valores y hay 1 `xfail` estricto por una errata de la fuente (ρ_x).
+- **Tests de dominio:** metamórfico canónico/SI.
+- **Mutaciones:** 5 de 5 muertas.
+
+## 2026-12-08 - AerospaceLab: estado tras Δν (f y g) validado con Virginia Tech AOE 4134 cap. 10
+
+- **AS-21b (nuevo, OFICIAL).** `state_vector.state_after_true_anomaly_change` (`ae-state-vector/3`) y
+  `problems.estado_tras_delta_nu` dan r, V, f, g, ḟ, ġ, E/F y el tiempo de vuelo desde (r0, v0, Δν).
+- **Validación.** Hay 24 valores que coinciden y 2 `xfail` estrictos: |r| truncado y TOF con errata.
+- **Oráculo independiente:** variables universales (28 casos generados).
+- **Mutaciones:** 8 de 8 muertas.
+
+## 2026-12-08 - AerospaceLab: elementos desde (r, v) en órbitas ecuatoriales y circulares (Virginia Tech AOE 4134 cap. 9)
+
+- **AS-11b (nuevo, OFICIAL).** `lambert.elements_from_state_general` (`ae-lambert/3`) y `problems.elementos_orbitales`
+  dan ϖ, u y l cuando Ω, ω o ν no están definidos (estos quedan en `None`). Admiten unidades canónicas con la
+  escritura exacta del enunciado (`sqrt(1/2)`, `1/2`) o unidades SI.
+- **Validación.** El ejemplo ecuatorial retrógrado de VT da 12 valores que coinciden y 1 `xfail` estricto: ν,
+  porque la fuente redondea cos ν antes del arccos.
+- **AS-11c (nuevo, ORACULO).** Casos circulares: solo ida y vuelta con `state_from_elements`; no hay caso oficial.
+- **Fallo cerrado** cerca de la parábola.
+- **Mutaciones:** 9 de 9 muertas.
+
+## 2026-12-08 - AerospaceLab: impulso tangencial y ecuación del cohete validados con Virginia Tech AOE 4134 cap. 6
+
+- **AM-08b (nuevo, OFICIAL).** `orbit_state.tangential_impulse` y `problems.impulso_tangencial`: el Δv se da con
+  signo o como porcentaje de la velocidad local, en una órbita circular o en un ápside, en SI o en unidades
+  canónicas. Hay 17 valores que coinciden y 5 `xfail` estrictos por erratas o por redondeos de la fuente.
+- **AM-13 (PUBLICADA → OFICIAL).** `rocket.propellant_from_initial_mass` y `problems.propulsante_desde_masa_inicial`;
+  coinciden 3 de 3 valores. `RocketBurn` gana `mass_ratio` y `propellant_fraction`.
+- Tests de dominio frente a `orbita_desde_apagado`. Mutaciones: 6 de 6 muertas.
+
+## 2026-12-08 - AerospaceLab: tiempo sidéreo local validado con Virginia Tech AOE 4134 cap. 13 (AS-03)
+
+- `orbit_state.sidereal_time` (GMST a 0 h en T más la rotación, y LST) y `sidereal_time_from_epoch` (θgST de una
+  época más los días transcurridos).
+- Entradas públicas: `problems.tiempo_sidereo` y `problems.tiempo_sidereo_desde_epoca`.
+- Las fechas civiles admiten un desfase `UTC±HH:MM`; la longitud admite `deg`, `arcmin`, `arcsec` y E/W.
+- Validación con el ejemplo resuelto del curso:
+  - 5 valores coinciden;
+  - 5 son `xfail` estricto por defectos demostrados de la fuente (T redondeado y una errata aritmética).
+- Tests de dominio frente a GMST82 de SOFA. Mutaciones: 6 de 6 muertas.
+
+## 2026-12-08 - AerospaceLab: centelleo a θ < 5° desde el emplazamiento y P.834 (UP-22 de PARCIAL a OFICIAL)
+
+- `satcom/refraction.py` (`ae-refraction/1`) implementa P.834-9 §4:
+  - τ(h, θ), ec. 9;
+  - el ángulo rasante, ec. 10;
+  - la visibilidad, ec. 11;
+  - θ = θ0 + τs(h, θ0), ecs. 13-14;
+  - y comprueba el resultado contra la ec. 12 resuelta por bisección.
+- `satcom/scintillation_site.py` (`ae-scint-site/1`): §2.4.2 y §2.4.3 desde lat/lon. El motor calcula h (P.1511),
+  θ, θ2, Nwet (P.453) y A2 (§2.4.1 a 5°). Antes A2 y θ2 eran datos.
+- Hojas oficiales de la UIT:
+  - «A_Scint_Shallow»: 54 × 5 = 270 valores, sin discrepancias;
+  - «A_scint_Deep»: 54 × 2 = 108 valores, sin discrepancias.
+
+  Necesitan los mapas en caché: el test es local, no se ha ejecutado en CI.
+- `satcom/refractivity.py` (`ae-refractivity/1`): Nwet desde t, H y P (P.453-14, ecs. 4, 8 y 9). UP-21 pasa de HUECO a ORACULO: no hay caso oficial.
+- `satcom/xpd_joint.py` (`ae-xpd-joint/1`): P(XPD ≤ x | Ap) por P.618-14 §4.2, con r normal, r_m de la ec. 76 y σ_r = 0,038 para 3 dB ≤ Ap ≤ 8 dB. UP-20 pasa de HUECO a ORACULO.
+- `link_problems.earth_station_reference_pattern_dbi`: diagrama S.465-6, con las Notas 4 y 5. UP-24 pasa a ORACULO. El lóbulo principal (UP-27, RR Ap. 8) sigue HUECO.
+
+## 2026-12-08 - AerospaceLab: trayectoria parabólica (Barker), AS-29 de HUECO a OFICIAL
+
+- `orbit_state` pasa a `ae-orbit-state/3`. Nuevas funciones `parabolic_time` y `parabolic_anomaly_after`:
+  - Barker directa;
+  - Barker inversa por Cardano, sin cancelación para R grande;
+  - devuelven r, v y γ = ν/2, con comprobaciones por segundo camino.
+
+  Entradas públicas: `problems.tiempo_parabolico` (desde ν o desde r) y `problems.anomalia_tras_parabola`, en SI o
+  en unidades canónicas DU/AU-TU, sin mezclarlas.
+- Validación oficial: los apuntes del curso Virginia Tech AOE 4134 dan 6/6 cifras y 5 casos no soportados
+  (`docs/labs/AEROSPACE_VALIDACION_OFICIAL_VT_PARABOLA.md`).
+- Tests de dominio en `tests/test_aero_parabola_barker.py`.
+- Mutaciones: 10 de 11 muertas; la superviviente es equivalente.
+
+## 2026-12-08 - AerospaceLab: inventario de certificación y orientación de la Tierra IAU 1976/1980 (A-02)
+
+- `tools/aero_cert_inventario.py` y `tools/aero_cert_gate.py`: inventario canónico de A-01, A-02 y A-03, con un estado por
+  ítem (OFICIAL, PUBLICADA, ORACULO, PARCIAL, HUECO, NA). La puerta falla mientras haya huecos: **no certificado**
+  (`docs/labs/AEROSPACE_CERTIFICACION_A01_A03.md`). `tests/test_aero_cert_inventario.py` vigila su coherencia.
+- `orbital/earth_attitude.py` (`ae-earth-attitude/1`):
+  - TAI−UTC del IERS (1972-2028);
+  - TT y UT1;
+  - precesión IAU 1976 y nutación IAU 1980 de 106 términos (ERFA/SOFA);
+  - oblicuidad, EE 1994, GMST 1982 y GAST;
+  - movimiento del polo IERS 1996.
+
+  Entrada pública: `problems.orientacion_tierra_iau1980`. El parser admite ángulos en `arcsec` y `mas`.
+- Validación oficial (`tests/test_aero_validacion_oficial_sofa.py`): el ejemplo §5.2 del cookbook IAU *SOFA Tools
+  for Earth Attitude* coincide en 33/33 cifras. Hay 4 excluidos (IAU 2000/2006, no implementados).
+- Tests de dominio `tests/test_aero_orientacion_tierra.py`. Mutaciones 12/12.
+
+## 2026-12-08 - AerospaceLab: ejemplos resueltos de *Orbital Mechanics Notes* (A-01, undécimo corte)
+
+- Motor nuevo o ampliado:
+  - `orbit_state.propagate_hyperbolic_anomaly` (`ae-orbit-state/2`): ν, r y v tras Δt en una hipérbola (Kepler
+    hiperbólico por Newton). Segundo camino: r = a(1 − e cosh F) y el tiempo de vuelta con `hyperbolic_time`.
+  - `orbit_state.propagate_from_radius_speed_anomaly`: de (r0, v0, ν0) y Δt a ν, con a, e, v_r0, χ y F0/E0. Si
+    la cónica es ambigua (dos e válidas) da UNSUPPORTED. Segundo camino: `propagate_state` del estado plano.
+  - `orbit_state.apse_line_shadow`: entrada y salida de la sombra cilíndrica, y su duración, con la línea de
+    ápsides al Sol. Segundo camino: bisección y arco directo.
+  - `lambert.OrbitalElements` (`ae-lambert/2`): v_r, v_⊥, r_p y vistas en km de h, N y e, con sus comprobaciones.
+  - `state_vector` (`ae-state-vector/2`): `state_from_elements(h_m2_s=)`, componentes perifocales; en
+    `PropagatedState`: χ en √km, α en 1/km, r0, v_r0 y r_p.
+  - `problems.py`:
+    - `tiempo_entre_anomalias` y `anomalia_tras` aceptan perigeo y apogeo;
+    - `tiempo_hiperbolico` y la nueva `anomalia_tras_hiperbola` aceptan el perigeo y su velocidad;
+    - `hiperbola_desde_estado` acepta altitud;
+    - nuevas `anomalia_tras_desde_r_v` y `sombra_linea_apsides`;
+    - `estado_desde_elementos(h=)`.
+  - `statement`: magnitud `specific_angular_momentum` y la unidad `hr`.
+- Validación (`tests/test_aero_validacion_publicada_orbital_mechanics_space.py`, fuente publicada y no oficial): 58 cifras
+  coinciden. Discrepan 8 (`xfail` estricto): 7 de la vuelta elementos → (r, v), porque la página usa elementos sin
+  redondear; 1 de α, por la 16.ª cifra del float64. Hay 0 no soportadas y 1 excluida.
+- Tests de dominio `tests/test_aero_kepler_hiperbola_sombra_universal.py`: scipy, cuadratura, muestreo, fracción de
+  eclipse circular, propagación universal, dominio y fallo cerrado. Mutaciones 16/17.
+
+## 2026-12-08 - AerospaceLab: exámenes AE2104 de noviembre 2011, febrero 2012 y enero 2013 (A-01)
+
+- Motor nuevo:
+  - `perturbations.radial_harmonic` (`ae-perturbations/2`): a_r de Jn,m o Jn con sus ceros en latitud.
+    Segundo camino: recurrencia de Pn,m y derivada numérica del potencial.
+  - `perturbations.soi_perturbation`: SoI con masas y perturbación del tercer cuerpo en su borde.
+  - `rocket.identical_stages`: Δv de N etapas idénticas con la g0 del enunciado. Segundo camino: la pila de
+    masas.
+  - `orbit_design.earth_repeat_inclination`: inclinación de una órbita de repetición con J2.
+  - Wrappers en `problems.py`, magnitud `acceleration` y propiedades de presentación (días, km/s).
+- Validación (`tests/test_aero_validacion_oficial_tudelft_examenes.py`): coinciden 70 cifras y 1 texto. Discrepan
+  7 (`xfail` estricto): 6 son la estancia y el total de nov. 2011 P6f, que no se reproducen ni con los valores
+  impresos; 1 es r_GEO de feb. 2012, calculado por la solución con otro μ (comprobado). Hay 17 no soportados.
+- Tests de dominio `tests/test_aero_armonicos_etapas_repeticion.py`: scipy, numpy, resultados conocidos,
+  límites, errores y fallo cerrado. Mutaciones 18/18.
+
+## 2026-12-08 - AerospaceLab: fechas de calendario en el motor (A-01)
+
+- `orbital/calendar_dates.py` (`ae-calendar/1`): `epoch_plus_seconds` (t0 + Δt → fecha y hora; gregoriano
+  proléptico, UT, sin husos ni segundos intercalares, años 1583-9999) y `calendar_from_julian_date` (inverso de
+  Meeus, cap. 7). Segundo camino: la fecha juliana de Meeus, ida y vuelta, debe coincidir con `datetime` (1 ms).
+- `statement.parse_date`: épocas como las escribe el enunciado («January 1, 2010», «January 1, 2000, 12h»,
+  «Dec 16, 2001», «1 de enero de 2010», ISO). `fechas_hohmann(epoch=...)` da `departure_calendar` y
+  `arrival_calendar`.
+- Validación TU Delft (`tests/test_aero_validacion_oficial_tudelft.py`): P4c-fecha y P4d-fecha pasan de no
+  soportados a coincidentes, con tolerancia de un día. Las 2 fechas del ejemplo de la diapositiva 40, que es parcial, discrepan
+  (`xfail` estricto), por la misma causa ya catalogada para sus días. No soportados: de 12 a 10.
+- Tests de dominio `tests/test_aero_calendario.py`: J2000, inicio del gregoriano, ejemplo de Meeus citado de
+  memoria, bisiestos, barrido de días contra `toordinal`, redondeo, errores y fallo cerrado. Mutaciones 13/13.
+
+## 2026-12-07 - AerospaceLab: exámenes oficiales TU Delft AE2104 2010-2012, parte espacial (A-01)
+
+- Motor nuevo:
+  - `orbital/perturbations.py` (`ae-perturbations/1`): coeficientes de a_NS de J2 y de a_EW de J2,2,
+    equilibrios λ2,2 + k·90° y tercer cuerpo máximo. Segundo camino: derivada numérica del potencial y malla
+    vectorial.
+  - `orbital/mission.py` (`ae-mission/1`): secuencias de giro de plano y Hohmann, fase coorbital y salida
+    tangente con V∞.
+  - `orbit_design.repeat_sun_synchronous`.
+  - Envoltorios de enunciado en `problems.py`, propiedades en km/km/s/min/%/años y magnitud
+    `gravitational_constant`.
+- Validación (regla 11, `tests/test_aero_validacion_oficial_tudelft_examenes.py`): coinciden 50 cifras y 1
+  texto. Discrepan 6 (`xfail` estricto): 2011 P6d es redondeo de V a 40.284 (comprobado); 2012 P5h es un error
+  aritmético de la solución; las otras 3 no se reproducen. Hay 26 no soportados.
+- Defecto encontrado antes de publicar: el segundo camino del tercer cuerpo situaba mal un cuerpo interior.
+  Corregido, con test.
+- Tests de dominio con oráculos en coma flotante (`tests/test_aero_perturbaciones_mision.py`). Mutaciones 21/21.
+
+## 2026-12-07 - AerospaceLab: cierre de huecos de A-03 y A-06 (θ, centelleo en §2.5, diversidad §8, codificación)
+
+- θ calculado por el motor: `look_angles.gso_look_angles` (`ae-look-angles/2`, GSO a 42 164,2 km, valor publicado y
+  radio de Kepler redondeado; adoptado tras ajustarlo a las hojas, salvedad documentada). Las cadenas
+  `rain_location` (`ae-rain-location/3`) y `total_location` (`ae-total-location/3`) aceptan la longitud del
+  satélite. «A_Rain» 64 y «Att_Tot» 68 filas con θ a 1E-12°.
+- Centelleo para 0,001 % ≤ p < 0,01 % solo dentro de §2.5, que pide A_S(p) «por la ec. (49)» de 50 % a 0,001 %:
+  `scintillation_fade_depth(total_attenuation_range=True)`. Las 4 filas de Ginebra pasan de no soportadas a
+  coincidentes; fuera de §2.5 sigue fallando cerrado.
+- §8 con varios satélites (`non_gso_constellation_rain_availability`, satélite de mayor elevación): **sin caso
+  oficial**; identidades y mutaciones 4/4.
+- Ganancia de codificación (`synthesis.coding_gain_db`): tutorial de Langton 3/3 a 0,05 dB; oráculo erfinv.
+- P.1511-3 ecs. (3)-(4): sigue **sin caso oficial** (no se encontró ninguno publicado).
+
+## 2026-12-07 - AerospaceLab: P.618-14 §8, lluvia en trayectos no GSO (A-03)
+
+- Motor nuevo `satcom/non_gso_rain.py` (`ae-non-gso-rain/1`): disponibilidad de un satélite no GSO a partir de la
+  distribución temporal de la elevación (pasos a-f de §8). Calcula el alcance esférico, el margen ajustado por
+  espacio libre y P(A > margen), invirtiendo §2.2.1.1 dentro del motor (bisección, UNSUPPORTED fuera de 0,001-5 %).
+- Validación (regla 11): hoja «A_Rain (non-GSO)», 512/512 valores. M, O y P a 1E-12. Q, R y S a 2E-4: la
+  diferencia se explica por el residuo de la inversión de la hoja (≤ 7,2E-4 dB), comprobado fila a fila.
+- Defecto corregido en `propagation.slant_path_rain_attenuation`: θ = 90° exacto daba `InvalidOperation`
+  (cos 90° ≈ −4,7E-50). Test de regresión.
+
+## 2026-12-07 - AerospaceLab: P.2145-0, los doce meses (A-03)
+
+- `itu_maps`: registrados enero, marzo, abril, junio, julio, septiembre, octubre y diciembre (Parts 02-13, 704
+  ficheros con huella); `load_p2145_monthly` admite 1-12.
+- **Sin caso oficial** para esos ocho meses: T anual = media mensual ponderada por días (≤ 8,3E-6), estacionalidad y
+  CCDF no creciente. Mutaciones de intercambio de meses 3/3.
+
+## 2026-12-07 - AerospaceLab: ángulos de visión de P.1511-3 §3 (A-03)
+
+- Motor nuevo `satcom/look_angles.py` (`ae-look-angles/1`): ν, α y R entre dos puntos geodésicos (WGS 84).
+- **Sin caso oficial**: con un satélite GSO a 35 786,063 km (ajustado, no es dato de las hojas) reproduce θ de
+  «A_Rain»/«Att_Tot» a ≤ 4,3E-14° (diagnóstico); θ sigue siendo dato. Oráculos: cénit, esfera cerrada, simetrías,
+  reciprocidad, horizonte. Mutaciones 5/5. `tests/test_aero_angulos_vision_p1511.py` 9 passed.
+
+## 2026-12-07 - AerospaceLab: P.2145-0 y atenuación total P.618-14 desde lat/lon (A-03)
+
+- Motor nuevo `satcom/climatic_maps.py` (`ae-climatic-maps/1`): Ps, Ts, ρws, Vs (media, σ, excedido el p %) y
+  Weibull de Vs con escalado en altura por nodo (§2.1, §2.2).
+- Motor nuevo `satcom/total_location.py` (`ae-total-location/1`): AT(p) con AG (P.2145 + P.676 Anexo 2 §2.2),
+  AC (P.840), AR (cadena de lluvia), AS (P.453), ecs. (65)-(68); hs de P.1511 o local.
+- `satcom/rain_location.py` → `ae-rain-location/2`: h_s opcional como dato local.
+- `infrastructure/itu_maps.py`: conjuntos P.2145 (anual, Weibull y febrero, mayo, agosto, noviembre; 460 ficheros
+  con huella), `load_p2145_annual`, `load_p2145_monthly`, `load_p2145_weibull`.
+- Validación (regla 11): «P.2145 CLIMATIC_MAPS_GAS_ATT» 376 + 94 + 1504 valores a 1E-12; «Att_Tot» cadena completa
+  64/68 filas (4 no soportadas: centelleo con p < 0,01 %); AC, AR, AT a 1E-7 (medido ≤ 3,3E-8), tolerancia fijada
+  tras medir. Mutaciones 8/8 (P.2145) y 5/5 (cadena total). Evidencia local (mapas en caché), sin CI.
+
+## 2026-12-07 - AerospaceLab: vapor de agua P.836-6 desde los mapas oficiales (A-03)
+
+- Motor nuevo `satcom/water_vapour.py` (`ae-water-vapour/1`): ρ y V excedidos el p % (anual y mensual) con escalado
+  en altura, altitud de los nodos por bicúbica en TOPO_0DOT5 y altitud del punto de P.1511-3.
+- `itu_grid`: `bilinear_nodes` y `node_coordinates` (la bilineal usa ahora `bilinear_nodes`); rango útil de la bicúbica
+  corregido a [1, n − 2] (antes n − 3, demasiado estricto).
+- `infrastructure/itu_maps.py`: conjunto «p836-6» (559 ficheros con huella), `load_p836_annual`, `load_p836_monthly`;
+  corregido el corte de rutas anidadas con carpetas y la carga al preguntar `in` en `LazyGrids`.
+- Validación (regla 11, «P.836-6 WV»): 320/320 a 1E-12. Mutaciones 5/5 (+4/4 del rango de la bicúbica).
+
+## 2026-12-07 - AerospaceLab: N_wet de P.453-14 desde los mapas oficiales (A-03)
+
+- Motor nuevo `satcom/refractivity_maps.py` (`ae-refractivity-maps/1`); conjunto «p453-14» y `load_p453_annual`.
+- Validación (regla 11, «P.453-14 Nwet»): 8/8 a 1E-12 (solo p = 50 %). Mutaciones 3/3.
+
+## 2026-12-07 - AerospaceLab: nubes P.840-9 desde los mapas oficiales (A-03)
+
+- Motor nuevo `satcom/cloud_maps.py` (`ae-cloud-maps/1`): L(p) anual y mensual (§4.2.1) y valores de mapa (§4.2.2).
+- `infrastructure/itu_maps.py`: los 14 ZIP de mapas de P.840-9 con huellas, `LazyGrids` (lectura bajo demanda),
+  `load_p840_annual`, `load_p840_monthly`, `load_p840_lognormal`.
+- Validación (regla 11, «P840_9_L»): anual 32/32 a 1E-12; mensual 128 valores a 1E-7 y **no** a 1E-12 (≤ 5,4E-8;
+  la hoja parece usar los mapas en float32). Mutaciones 4/4. `tests/test_aero_propagacion_nubes_mapas.py` 69 passed.
+
+## 2026-12-07 - AerospaceLab: lluvia de P.618-14 desde lat/lon (A-03)
+
+- Motor nuevo `satcom/rain_location.py` (`ae-rain-location/1`): h_s (P.1511-3), h_R (P.839-4) y R0,01 (P.837-7
+  Anexo 1 con mapas) calculados desde lat/lon y encadenados con §2.2.1.1. θ sigue siendo dato.
+- Validación (regla 11): «A_Rain» 64/64; h_s y h_R a 1E-12, R0,01 y A_p a 2E-5 (la hoja obtiene R_p por bisección
+  con 1E-3 %). Mutaciones 4/4. `tests/test_aero_propagacion_lluvia_desde_lat_lon.py` 65 passed (local, con mapas).
+- `satcom/itu_grid.py`: `interpolate_exceedance` (bilineal en dos mapas de probabilidad y lineal en log10 p).
+
+## 2026-12-07 - AerospaceLab: topografía y geoide, Rec. ITU-R P.1511-3 (A-03)
+
+- `satcom/itu_grid.py` pasa a `ae-itu-grid/2`: `interpolate_bicubic`, P.1144-13 Anexo §2 (núcleo a = −0,5, 16 nodos),
+  contrastado con el texto (P.1144-13, 11/2025; la edición 12 da 404 en itu.int).
+- Motor nuevo `satcom/topography.py` (`ae-topography/1`): h_s (`TOPO.dat`) y h_EGM2008 (`EGM2008.txt`) desde
+  lat/lon; ecs. (3)-(4) de conversión elipsoide ↔ geoide (sin caso oficial).
+- `infrastructure/itu_maps.py`: conjunto «p1511-3» (ZIP y dos ficheros con SHA-256) y `load_p1511`.
+- Validación (regla 11): «P.1511 TOPO» 30/30 a 1E-12 (evidencia local, mapas en caché). Mutaciones 11/11.
+  `tests/test_aero_propagacion_topografia.py` 35 passed.
+
+## 2026-12-07 - AerospaceLab: lluvia y gases (A-03) contra el libro de validación de la UIT
+
+- Motor nuevo `satcom/propagation.py` (`ae-propagation/1`): P.838-3 (k, α de 1 a 1000 GHz; γR = k·R^α con
+  polarización y elevación) y P.618-14 §2.2.1.1 (atenuación por lluvia en trayecto oblicuo, pasos 2-10, f ≤ 55 GHz,
+  0,001 % ≤ p ≤ 5 %; fuera, UNSUPPORTED). hR, R0.01 y hs son datos: los mapas UIT no están implementados.
+- Motor nuevo `satcom/gases.py` (`ae-gases/1`): P.676-13 Anexo 1 §1, suma línea a línea (44 líneas de O₂, 35 de
+  vapor con la pseudolínea de 1780 GHz) más continuo seco; de 1 a 1000 GHz. Sin trayecto oblicuo (§2.2).
+- Validación (regla 11, `docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md`): libro «Validation examples for SG 3»
+  v8.3.0: 64/64 casos de P.618 (Ap), 16 × 7 valores de P.838, 1050 valores de γ de P.676 (1-350 GHz) y 10 de N''
+  coinciden a 1E-12 (medido ≤ 1,3E-14). Tabla 5 de P.838-3: 461/464 al redondeo, 3 a una unidad de la última cifra
+  (registradas). Mutaciones: 6/6 detectadas.
+- Centelleo troposférico (P.618-14 §2.4.1, θ ≥ 5°) en `propagation.py`: 48/48 casos de la hoja «A_Scint» a 1E-12.
+  El texto pide 0,01 % < p y la hoja usa p = 0,01 % (16 casos): se admite el borde y se documenta.
+- Nubes (P.840-9 §2-3) en `propagation.py`: Kl por doble Debye, K_L, Ac con L(p) y versión log-normal (Q⁻¹ por
+  Newton sobre `comms.metrics.q_function`, comprobada sustituyendo): 32/32 filas de «A_Clouds» (192 valores) a 1E-12.
+  `tests/test_aero_propagacion_nubes.py` 46 passed; con lluvia, gases, centelleo, satcom, arquitectura y
+  `test_f8p4_comms.py`: 336 passed.
+- Atenuación total (P.618-14 §2.5, ecs. 65-66), **solo la combinación** con los componentes de la hoja como datos:
+  68/68 filas de «Att_Tot» a 1E-12; la cadena completa desde lat/lon queda no soportada.
+  `tests/test_aero_propagacion_total.py` 74 passed.
+- XPD por lluvia (P.618-14 §4.1): 56/56 filas de la hoja «XPD» con θ ≤ 60°; las 8 filas con θ = 85,8° quedan
+  UNSUPPORTED (§4.1 pide θ ≤ 60°) y se cuentan aparte. `tests/test_aero_propagacion_xpd.py` 74 passed.
+- Gases en trayecto oblicuo, método instantáneo (P.676-13 Anexo 2 §1.1 y §2.1): ho con el fichero «Part 1»
+  (700 filas, nuevo `satcom/p676_part1.py`) y hw de la ec. (37). 10/10 filas de «A_Gas_A2_INST» (90 valores) a
+  1E-12. `tests/test_aero_propagacion_gases_oblicuo.py` 20 passed.
+- Vapor con contenido integrado (P.676-13 Anexo 2 §2.2-2.3, sin caso oficial propio) y Weibull (§2.4): K_V con el
+  fichero «Part 2» (699 filas, nuevo `satcom/p676_part2.py`). 15/15 filas de «A_Gas_A2_Weib» a 1E-12.
+  `tests/test_aero_propagacion_vapor_weibull.py` 25 passed.
+- Gases en trayecto oblicuo, método estadístico (P.676-13 Anexo 2 §1.2 + §2.3): 77/77 filas distintas de
+  «A_Gas_A2_STAT» (616 valores) a 1E-12. `tests/test_aero_propagacion_gases_estadistico.py` 83 passed.
+- Gases por capas con refracción (P.676-13 Anexo 1 §2.2.1, §2.2.4-2.2.5), motor nuevo `satcom/gas_layers.py`
+  (`ae-gas-layers/1`) con P.835-6 media anual global y n de P.453: los 3 ejemplos oficiales (0-100 km; 1,3-8 km;
+  1,3-100 km) coinciden en atenuación (≤ 1,9E-12) y curvatura (≤ 3,2E-10); 26 capas muestreadas, perfil y γ a
+  ≤ 1,3E-13. P.835-6 tiene un salto de 0,079 K en 86 km (lo fija un test).   `tests/test_aero_propagacion_gases_capas.py` 37 passed.
+- Ángulos aparentes negativos (P.676-13 Anexo 1 §2.2.2: altura rasante por bisección de la ec. 20, trayectos 1 y
+  2 a 0°) y reciprocidad Espacio-Tierra (§2.2.3, ecs. 21a-21b) en `gas_layers.py`. **Sin caso oficial** (la hoja
+  UIT no los trae): verificado solo con el invariante de Snell (≤ 1E-25), la integral numérica de la ec. (11)
+  con scipy (diferencias 1,8 % y 1,1 %, tolerancia 3 %; solo independiente en la geometría, mismo perfil y γ),
+  el límite φ → 0⁻, la monotonía y la ida y vuelta de (21a)-(21b). `tests/test_aero_propagacion_gases_negativo.py`
+  32 passed.
+- Atmósferas estacionales de P.835-6 (§2 baja latitud, §3 latitud media verano/invierno, §4 latitud alta
+  verano/invierno): `reference_atmosphere` y parámetro `atmosphere` en capas, §2.2.2 y §2.2.3. **Sin caso
+  oficial**: segunda transcripción en float (≤ 1E-12), P10/P72 contra `itur` 0.4.0 (terceros, solo sus
+  constantes; la de P72 de baja latitud difiere 2,6E-6, parece truncada), saltos de T en los límites de tramo
+  fijados como los da el texto, orden por ρ0 a 22,235 GHz. Supuesto: tramos de T cerrados por abajo.
+  `tests/test_aero_propagacion_atmosferas.py` 33 passed.
+- Escalado en frecuencia de la lluvia (P.618-14 §2.2.1.3), motor nuevo `satcom/rain_scaling.py`
+  (`ae-rain-scaling/1`): ajuste log-normal por mínimos cuadrados, ξ, μ2/1, σ2/1, ecs. (22)-(23). Contra la hoja
+  «Freq Scaling»: 19 parámetros/intermedios + 400 + 400 valores, todos dentro de tolerancia (≤ 5,2E-13
+  medido). Las distribuciones Aᵢ y P_rain se transcriben como datos (la hoja no da la altura de lluvia).
+  §2.2.1.3.2 (ecs. 24-26) sin caso oficial. Mutaciones 5/5. `tests/test_aero_propagacion_escalado_frecuencia.py`.
+- Escalado de la XPD en frecuencia y polarización (P.618-14 §4.3, ec. 79) en `propagation.py`. **Sin caso
+  oficial**: identidad, transitividad 1→2→3 = 1→3 (≤ 1E-40), inversa, periodo 90° y float a 1E-12.
+  `tests/test_aero_propagacion_xpd_escalado.py`.
+- Centelleo/multitrayecto a θ < 5° (P.618-14 §2.4.2-2.4.3) en `propagation.py`. Profundo: 54/54 filas de
+  «A_scint_Deep» (θ mrad, ν, Kw, A) a ≤ 4,4E-15, con θ aparente, pL y C0 como datos. Poco profundo: 54 filas de
+  «A_Scint_Shallow» coinciden (A(p) ≤ 1,3E-11) pero son **parciales** (A2 y θ2 transcritos; sin P.834 ni mapas).
+  La hoja usa e con 10 decimales en A1' (2,2E-11). Mutaciones 6/6. `tests/test_aero_propagacion_centelleo_bajo.py`.
+- A-04/A-05/A-06: motor nuevo `satcom/link_problems.py` (`ae-link-problems/1`) con funciones al nivel del
+  enunciado. Validado con 19 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3, 4 y 6, respuesta aceptada
+  oficial): 19/19 eligen la opción aceptada, desviación ≤ 2,45 %; 4 excluidos con motivo. Criterio de opción
+  múltiple, no tolerancia fina. Mutaciones 6/6. `docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`,
+  `tests/test_aero_enlace_nptel.py`.
+- A-07: motor nuevo `satcom/link_diagram.py` (`ae-link-diagram/1`): diagrama de enlace como cadena tipada de
+  bloques con orden validado, niveles por bloque, C/N, C/N0, margen y SVG con el id de cada bloque. S3-P1 y
+  S3-P6 de NPTEL montados como diagrama dan la opción aceptada; correspondencia SVG↔modelo comprobada;
+  mutaciones 5/5. Sin LNA/cascada ni transpondedor en el diagrama, sin interfaz. `tests/test_aero_diagrama_enlace.py`.
+- Diversidad de emplazamiento (P.618-14 §2.2.4.2) en `propagation.py` (`site_diversity_gain`): 21/21 filas de
+  «SD-Gain» (a, b, Gd, Gf, Gθ, Gψ, G) a ≤ 3,2E-15; mutaciones 7/7. `tests/test_aero_propagacion_diversidad.py`.
+  Probabilidad conjunta (§2.2.4.1) sin implementar.
+- NPTEL semana 5: S5-P1 (diversidad, 5,805 frente a 5,84 aceptado), P4 (portadoras VSAT, 19), P7 (atenuación
+  conjunta, 4,47) y P9 (acoplador, 20 dBW) eligen la opción aceptada; P3 (sin θ) y P10 (respuesta = fórmula,
+  circular) excluidas. Total NPTEL: 29 en alcance, 23 coinciden, 6 excluidas. Envolvente S.580
+  (`earth_station_sidelobe_envelope_dbi`) sin caso oficial. Mutaciones de la semana 5: 4/4.
+- NPTEL semana 7 (no linealidad, sincronización, adquisición): funciones nuevas `intermodulation_products_mhz`,
+  `cascade_third_order_intercept`, `tdma_burst_transmit_offset_ms`, `doppler_search_bandwidth_hz` y
+  `spurious_free_output_backoff_db`. S7-P2, P3, P4, P5 y P9 eligen la opción aceptada (desviación ≤ 1,33 %); P8 y
+  P10 excluidas (la aceptada no se reproduce con un modelo justificable). Mutaciones 7/7 (una mata solo la segunda
+  transcripción en float). Total NPTEL: 36 en alcance, 28 coinciden, 8 excluidas.
+- NPTEL semana 8 (capa superior): `tcp_slow_start_rtts`, `tcp_slow_start_duration_s`,
+  `tcp_time_to_throughput_after_timeout_s`, `tcp_window_limited_throughput_bps` y `gnss_receiver_clock_offset_s`.
+  S8-P1, P2, P6, P8 y P9 eligen la opción aceptada. Convención 1 KB = 1000 B fijada por test. Mutaciones 6/6.
+  Total NPTEL hasta aquí: 41 en alcance, 33 coinciden, 8 excluidas.
+- NPTEL semana 1 (A-01/A-02): motor nuevo `orbital/satcom_geometry.py` (`ae-satcom-geometry/1`). S1-P2, P5, P7, P8, P9,
+  P10, P11 y P12 eligen la opción aceptada (desviación ≤ 0,58 %); P6 no soportada (ápsides por suma y diferencia),
+  P1 y P3 excluidas. Ángulos GEO contra `orbital.ground.look_angles` (≤ 1E-20°). Mutaciones 10/10. Semana 2
+  (subsistemas) fuera del catálogo. Total NPTEL: 52 en alcance, 41 coinciden, 0 discrepan, 1 no soportada,
+  10 excluidas. `tests/test_aero_geometria_nptel.py`.
+- Probabilidad conjunta de corte con diversidad (P.618-14 §2.2.4.1), motor nuevo `satcom/site_diversity.py`
+  (`ae-site-diversity/1`): 12/12 filas de «SD-JP» × 11 magnitudes a ≤ 1,7E-14 (tolerancia 1E-10). Integral
+  normal bivariante a 50 cifras (Plackett + Gauss–Legendre adaptativo) contra scipy y Sheppard. Conjunto de Pᵢ
+  del ajuste confirmado con la hoja e `itur`, no con el texto de P.618. Mutaciones 8/8.
+  `tests/test_aero_propagacion_diversidad_conjunta.py`.
+- Defecto corregido: el menos unario de `Decimal` redondea a 28 cifras; sustituido por `ctx.minus` en el
+  código añadido hoy (`site_diversity_gain`, `cascade_third_order_intercept`, acimut GEO). Usos previos en
+  `propagation.py` sin tocar (pérdida a 28 cifras, por debajo de las tolerancias).
+- A-07 `ae-link-diagram/2`: bloques `amplifier` (LNA/LNB) y `antenna_noise`, T_a en la antena Rx, alimentador
+  ruidoso en el lado Rx y receptor por T_e o NF; T_sys y factor de ruido de la cadena por Friis. NPTEL S3-P5 y
+  S3-P7 como diagrama dan la opción aceptada; cruzado con `link_problems`; mutaciones 6/6 (dos solo por la
+  segunda transcripción). Transpondedor en el diagrama e interfaz, pendientes.
+- AerospaceLab A-07 (`ae-link-diagram/3`): transpondedor transparente en el diagrama (bloques `source_flux`, `transponder`; receptor por G/T; `evaluate_bent_pipe`, `bent_pipe_svg`). NPTEL S4-P7 como diagrama da 92,5 dBHz (aceptada) y coincide con `link_problems` a 1E-30; mutaciones 6/6 (una solo por segunda transcripción). Pruebas: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest -p no:cacheprovider tests/test_architecture.py tests/test_f8p5_satcom.py tests/test_aero_diagrama_enlace.py tests/test_aero_enlace_nptel.py`: 159 passed. Interfaz gráfica del diagrama, pendiente. Sin CI.
+- AerospaceLab precisión: 18 usos de menos unario `-ctx.…(…)` en `satcom` (`propagation.py`, `gases.py`, `gas_layers.py`) pasados a `ctx.minus` (redondeaban a 28 cifras). Destapó que el ida y vuelta P.676 (21a)→(21b) con φ_e = 0 pasaba solo por el redondeo a 28 cifras: a 50 da acos(1 + 1E-49); cota de redondeo documentada (x ≤ 1 + 1E-45 → 1) y tolerancia del test de 1E-11° a 1E-20°. Guardia textual `tests/test_aero_precision_menos_unario.py`. Pruebas: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest -p no:cacheprovider tests/test_aero_precision_menos_unario.py tests/test_aero_propagacion_*.py tests/test_f8p5_satcom.py tests/test_architecture.py`: 944 passed.
+- NPTEL S1-P6 resuelto por el motor (`ae-satcom-geometry/2`, `ellipse_from_apsis_altitude_sum_and_difference`): e = 0,4777 (aceptada 0,48) y a = 31 400 km. Era la única no soportada; total NPTEL: 52 en alcance, 42 coinciden, 0 discrepan, 0 no soportadas, 10 excluidas. Mutaciones 6/6 (3 solo por propiedades/dominio).
+- S.580 contrastada con el texto de la Rec. ITU-R S.580-6 (SHA-256 en `AEROSPACE_VALIDACION_OFICIAL_ITU.md`): fórmula, 90 % de picos y D/λ ≥ 50 coinciden; defecto corregido en `earth_station_sidelobe_envelope_dbi`, cuyo tramo empieza en max(1°, 100λ/D) y no en 1°. Tests de frontera y mutaciones 3/3. Sigue sin caso oficial numérico.
+- AerospaceLab A-03: probabilidad de atenuación por lluvia no nula en trayecto oblicuo (P.618-14 §2.2.1.2), motor nuevo `satcom/rain_probability.py` (`ae-rain-probability/1`). Hoja UIT «PofA»: 8/8 casos × 5 magnitudes (α, ρ, d, c_B, P) a ≤ 9,7E-15 (tolerancia 1E-12). Mutaciones 8/8. Pruebas: `PYTHONPATH=src python -m pytest -p no:cacheprovider tests/test_aero_propagacion_probabilidad_lluvia.py`: 21 passed.
+- AerospaceLab A-03: altura de lluvia P.839-4, primer mapa digital de la UIT en el motor (`satcom/p839_h0.py`, SHA-256 reconstruido por test; `satcom/rain_height.py`, `ae-rain-height/1`, bilineal). Hoja UIT «Rain_Height»: 8/8 × 2 a ≤ 2,0E-15. Mutaciones 7/7. `tests/test_aero_propagacion_altura_lluvia.py`: 24 passed. Quedan P.837 (R0,01) y P.1511 para la cadena completa desde lat/lon.
+- AerospaceLab A-03: intensidad de lluvia P.837-7 Anexo 1 (pasos 4-8), motor nuevo `satcom/rain_rate.py` (`ae-rain-rate/1`), con MT_ii y T_ii mensuales como datos (los mapas de 361 MB no están en el motor). Hoja UIT «Rp»: 40 casos; r_ii, P0_anual y P(R > R_p oficial) a ≤ 8,9E-15 (1E-12); R_p a ≤ 8,9E-6 (2E-5, por el criterio de parada 1E-5 de la propia hoja). `PYTHONPATH=src python -m pytest -p no:cacheprovider tests/test_aero_propagacion_intensidad_lluvia.py`: 62 passed. Mutaciones 9/9 (5 solo por propiedades: ramas sin caso oficial).
+- Suite aero completa tras estos cortes: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_*.py tests/test_f8p5_satcom.py tests/test_architecture.py tests/test_f8p4_comms.py`: 2011 tests, 1978 passed, 33 xfailed, 0 failed (local; CI sin ejecutar).
+- AerospaceLab A-03: mapas de la UIT por descarga verificada (`infrastructure/itu_maps.py`: SHA-256 del ZIP y de cada fichero, caché en el directorio de usuario, fallo cerrado; nada en el repositorio) y rejilla genérica del dominio (`satcom/itu_grid.py`). P.1510-1 (`satcom/surface_temperature.py`): hoja «Surf_temp» 15/15 × 13 a 1E-12 con los mapas en caché; sin mapas, esos tests se saltan como NO VERIFICADO. Caché probada sin red (8 tests).
+- AerospaceLab A-03: mapas de P.837-7 (MT_ii mensuales y R0,01) en la caché verificada (el ZIP de 361 MB se borra al extraer); `rain_rate_at_location` hace el Anexo 1 desde lat/lon con T_ii de P.1510-1. Hoja «Rp»: MT_ii y T_ii de los 8 emplazamientos y los 40 R_p coinciden (1E-12; R_p 2E-5). Mapa R0,01 frente a «A_Rain» solo con la cota de la Nota 1 (máx. 0,0216 mm/h < 0,3). Mutaciones 6/6. Pruebas (con mapas en caché): 208 passed.
+- Suite aero: la ejecución sin `QT_QPA_PLATFORM=offscreen` aborta el proceso al crear la `QApplication` (fixture
+  `qapp` de pytest-qt, sin pantalla); no es un fallo de test. Se repite con `offscreen`.
+- Pruebas: `PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_propagacion_centelleo.py
+  tests/test_aero_propagacion_lluvia.py tests/test_aero_propagacion_gases.py tests/test_f8p5_satcom.py
+  tests/test_architecture.py`: 250 passed (lluvia 105, gases 25, centelleo 62). Al cierre, todos los
+  `tests/test_aero_propagacion_*.py` + satcom + arquitectura + `test_f8p4_comms.py`: 928 passed (cifra de ese corte). Tras el transpondedor y el arreglo del menos unario: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest -q -p no:cacheprovider tests/test_aero_*.py tests/test_f8p5_satcom.py tests/test_architecture.py tests/test_f8p4_comms.py`: 1897 tests, 1864 passed, 33 xfailed, 0 failed (local).
+  CI de GitHub sin arrancar (facturación).
+
+## 2026-12-07 - Suite completa del repositorio (local, por fichero)
+
+- Ejecutada fichero a fichero (1002 ficheros `test_*.py`, `-m "not external"`, 4 en paralelo, límite de 20 min
+  por fichero; desde el fichero ~130 con `PYTHONPATH=src`, que necesitan los tests que lanzan subprocesos
+  porque aquí el paquete no está instalado): 966 ficheros con código 0, 32 sin tests recogidos (solo tests
+  externos), 2 con fallos y 2 que agotaron el límite. Junit agregado: 28 254 tests, 1 fallo, 6 errores,
+  572 omitidos o xfail.
+  - `test_circuits_ci16_escalado.py` (6 errores): `ModuleNotFoundError` en el subproceso por falta de
+    `PYTHONPATH`; repetido con `PYTHONPATH=src`: 15 passed.
+  - `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia` (1 fallo): `CIRCUITS_MATRIX.md`
+    desfasado (CI-AN-44 cuenta +16 ficheros y el documento dice +15). Lo introdujo el commit 2fe401d
+    («perf(circuits): optimize F13 calculators»), que ya está en `main`. Preexistente y de otro Lab;
+    regenerado a petición del usuario con `circuits_matriz_logica.py --write` (solo cambia esa fila):
+    `test_circuits_matriz_trazable.py` 10 passed.
+  - `test_circuits_ci2_diodos_sin_limites.py` y `test_circuits_laplace_tramos_ondas.py`: agotaron los 20 min
+    con la máquina cargada; repetidos sin ese límite: `diodos_sin_limites` 83 passed; `laplace_tramos_ondas`
+    21 passed (junit: 21 tests, 0 fallos, 0 errores).
+- CI de GitHub: sigue sin arrancar los jobs («recent account payments have failed or your spending limit
+  needs to be increased»); no hay resultado de CI.
+
+## 2026-12-07 - AerospaceLab: lugar aparente (Meeus 23.a) y cobertura frente a un ejemplo publicado
+
+- `astrometry.apparent_place` y `annual_aberration` (Meeus ec. 23.3, con segundo camino vectorial), entrada
+  `lugar_aparente`; `statement` admite «2h44m11.986s», «49 deg 13 min 42.48 s» y fechas «2028-11-13.19 TD».
+- Meeus 23.a (θ Persei, vía Astro-satpass `t/star.t`): α = 2h46m14,390s y δ = +49°21′07,45″ oficiales;
+  el motor da 2h46m14,3903s y +49°21′07,448″: coincide. Mutación 4/4. Matriz TV-21.
+- Cobertura: patente US 10,951,305 B2, λ «around 4.74°»; el motor da 4,7414°: coincide; el área queda
+  parcial. Matriz TV-22.
+- Tests: astrometría + tierra + estado/Lambert + E0/UI: `244 tests, 243 passed, 1 xfailed`; más el de la
+  patente aparte: 1 passed.
+
+## 2026-12-07 - AerospaceLab: navegación con sesgo, observabilidad y suite completa por trozos
+
+- Re-guiado con sesgo de navegación (`nav_radial_error_m`, `nav_speed_error_m_s`): el sesgo radial pasa
+  casi 1:1 al apagado (100 m → −111 m; 1000 m → −1111 m). Matriz AS-25f.
+- Test analítico: empuje × k y masa de etapa / k con la misma v_e dan lecturas de acelerómetro idénticas;
+  un error de masa no es observable con ese sensor (explica el caso de carga + 150 kg).
+- Corregido un sesgo relativo de 1E-10 en v_e estimada (dividía por el intervalo nominal y no el real).
+- Tests: `test_aero_ascenso_giro.py` 26 passed con el código final, más `navigation_bias` aparte: 1 passed.
+- TU Delft «Permanent sunlight (3)» catalogado como **excluido** (faltan J2 y año en el enunciado; respuesta
+  leída de una gráfica; cálculo float aparte 101,44–115,36° frente a 101,5–115,4°).
+
+## 2026-12-07 - AerospaceLab: J2 numérico en el motor y re-guiado con estimación de empuje
+
+- **J2 numérico** (`orbital/j2_numeric.py`, `ae-j2-numeric/1`): Cowell con el campo J2 completo, RK4 de
+  paso fijo (20 s) con estimación de error de Richardson (≤ 1 m) y comprobación de la energía del campo J2
+  y de h_z. Entradas `propagar_estado_j2(model=)` y `ventanas_visibilidad(j2_model="numeric")`.
+  Frente a scipy DOP853: < 1 m a 1 día (4 órbitas); solución exacta circular ecuatorial: < 0,5 m; J2 = 0
+  frente a Kepler: < 5 cm; cruces de visibilidad: < 0,05 s (el modelo secular: < 10 s). Mutación 5/5.
+  Matriz TV-20. Quita el residuo de periodo corto **del modelo J2 puro**; no hay otros armónicos ni arrastre.
+- **Re-guiado** (`closed_loop_linear_tangent`): perturbaciones de Isp, Cd y carga útil, re-guiado periódico
+  y `estimate_thrust` (dos lecturas ideales de acelerómetro ⇒ v_e, T y apagado de la etapa en curso).
+  La ley se normaliza con los tiempos nominales (antes usaba el apagado real, que el guía no conoce).
+  Isp − 3 %: sin estimación no llega (sin verificar); con estimación queda a 0,77 m. Con carga + 150 kg
+  la estimación empeora el resultado (sin verificar): sirve para errores de empuje/Isp, no de masa.
+  Matriz AS-25e. Sin caso oficial.
+- Tests: `test_aero_tierra_visibilidad.py` + `test_aero_estado_lambert_propulsion.py`: 47 passed (incluye
+  los 9 de J2 numérico); `test_aero_ascenso_giro.py`: los 20 existentes pasan con el código nuevo, y los 4
+  nuevos pasan (el de Isp tras corregir el oráculo, que no extrapolaba la primera ley).
+- **Batería amplia al cierre** (todos los `test_aero_*`, `test_product_aerospace`, `test_architecture`,
+  `test_circuits_ci15_migracion_backup`, `test_migration`, `test_html_docs`): `825 tests, 792 passed,
+  33 xfailed`, 0 fallos, código de salida 0. La suite completa del repositorio se paró al 21 % (sin fallos
+  hasta ahí) porque no cabía en su límite de tiempo y corría el código anterior: **sin resultado completo**.
+  CI de GitHub: bloqueada por facturación de la cuenta.
+
+## 2026-12-07 - AerospaceLab: eclipses oficiales TU Delft AE2104 (regla 11)
+
+- `fraccion_eclipse` acepta la órbita por altitud, radio `r` o periodo (uno solo), con β = 0 por defecto
+  (caso 2D). `statement` admite periodos «23h56m4s» y «1 h 2 min 3.5 s».
+- Solución oficial TU Delft AE2104 slides 10 (Eclipse), preguntas 1 (a–d) y 4 (a–c), pasada por el motor:
+  7/7 coinciden con la respuesta impresa (tol. media unidad de la última cifra). Q4d (diferencia de dos
+  eclipses) queda **parcial**, porque el test restaría salidas. Matriz TV-19.
+- Tests relacionados (9 ficheros aero, tierra, astrometría, E0/UI, maniobras, transferencias, banco y
+  validaciones oficiales): `566 passed, 29 xfailed`, 0 fallos. Mutación +0,4 % en la duración: detectada.
+- Siguen sin caso oficial: ventanas de visibilidad, cobertura y ascenso guiado. CI de GitHub: el run
+  lanzado no arrancó sus jobs por un bloqueo de facturación de la cuenta (no es un fallo de tests).
+
+## 2026-12-07 - AerospaceLab: séptimo corte «lo que queda»
+
+- **Batería amplia al cierre** (23 ficheros: todos los `test_aero_*`, arquitectura, migraciones,
+  `ci15_migracion_backup`, UX, paneles, producto aeroespacial, labs funcionales y docs contra motor):
+  `829 passed, 1 skipped, 33 xfailed`, 0 fallos; código de salida 0.
+- **No ejecutado**: la suite completa del repositorio y la CI de GitHub (`ci.yml` solo corre con push a
+  `main`, con PR o a mano).
+
+- **Ascenso `ae-ascent/3`**: por encima de 86 km la resistencia usa la densidad de `us76_upper` hasta
+  1000 km (antes, vacío); por encima de 1000 km, ρ = 0. El oráculo del test interpola en logaritmo la
+  tabla I oficial.
+- **Migración del banco renombrada a 036**: los números 033–035 los ocupa la rama de diseño digital.
+- **Formulario «Ejercicio propio»** en el panel de ejercicios de la página aeroespacial:
+  - campos: clave, enunciado, tipo, datos (una línea `clave = valor` por dato), magnitud y unidad;
+  - guarda con `save_own` solo si el motor resuelve y verifica el ejercicio;
+  - borra solo ejercicios propios;
+  - las respuestas comprobadas se registran como intentos del alumno local.
+- **Astrometría** (`orbital/astrometry.py`, `ae-astrometry/1`):
+  - nutación IAU 1980 (63 términos de Meeus tabla 22.A) y oblicuidad media IAU 1976;
+  - precesión IAU 1976 (ζ, z, θ de Lieske);
+  - refracción de Bennett y de Sæmundsson con factor P/T;
+  - entradas `nutacion`, `precesion` y `refraccion`; tipos E0 `nutation`, `precession` y `refraction`;
+    `statement` admite `hPa`, `mbar` y `K`.
+  - Caso publicado: Meeus 22.a (Δψ = −3,788″, Δε = +9,443″, vía `nutate.pro`) coincide.
+  - Precesión y refracción sin caso oficial. Oráculos: p_A de Lieske, matrices numpy, ida y vuelta,
+    refracción media clásica. Mutación: 10/10 detectados.
+  - Tests relacionados: `303 passed, 1 xfailed` (astrometría, E0 y UI, maniobras, transferencias,
+    estado/Lambert, tierra, arquitectura).
+- **Ventanas de visibilidad con J2 secular** (`ground.propagate_j2_secular`, opción `j2` en
+  `visibility_windows` y `ventanas_visibilidad`). Evidencia:
+  - oráculo float con elementos;
+  - órbita circular analítica con J2;
+  - scipy con J2 completo: la deriva del nodo coincide al 0,1 %.
+  - Corrección posterior: se quita el periodo corto de a (osculador → medio) para el movimiento medio.
+    Frente a scipy, el error de posición baja de 110–1250 km/día a menos de 25 km, y los cruces de la
+    máscara quedan a menos de 10 s en 12 h. Tierra completa: `38 passed, 1 xfailed`.
+- **Guiado programado de tangente lineal** en el ascenso (`LinearTangentGuidance`): desde una etapa
+  superior, tan φ varía linealmente hasta el apagado. Se compara con scipy con la ley escrita aparte. No es
+  guiado en lazo cerrado.
+  - `test_aero_ascenso_giro.py`: 16/16. Mutación del guiado: 2/2 detectados.
+  - Tierra, astrometría, E0/UI, maniobras, transferencias, estado/Lambert y arquitectura:
+    `310 passed, 1 xfailed`.
+- **Re-guiado en vuelo (lazo cerrado)**, `closed_loop_linear_tangent`: con el empuje real un 3 % menor,
+  el lazo abierto falla por unos 51 km; con tres re-guiados desde el estado real el fallo baja a 89 m y
+  0,0018 rad. scipy reproduce el vuelo por tramos. Ascenso: 20/20.
+- **Vista de la huella en tierra** en la página aeroespacial: los puntos los calcula el motor y se comparan con
+  la huella analítica de una órbita circular (1E-6°). UI y producto aeroespacial: `135 passed, 1 skipped`.
+- **Guiado con objetivo de órbita** (`target_linear_tangent`): calcula φ₀ y φ₁ por disparo para alcanzar
+  una altitud y un γ dados en el apagado (300 km y γ = 0 en 4 iteraciones). scipy lo comprueba con su
+  propia integración.
+- **Defecto corregido**: varias rutas de fallo cerrado usaban `ControlStatus.UNVERIFIED`, que no existe
+  (habrían lanzado `AttributeError`). Ahora usan `INCONSISTENT`, `MAX_ITERATIONS`, `SINGULAR` o `DIVERGED`,
+  con tests que pasan por ellas.
+- Tests: ascenso, tierra y astrometría `103 passed, 1 xfailed`.
+- **Ángulos aparentes**: `look_angles` y las ventanas pueden pasar r de J2000 al verdadero de la fecha
+  (precesión, nutación, GAST) y refractar la elevación.
+  - Oráculo: Meeus 23.1, nutación en α y δ de primer orden (0,002″).
+  - Tests: `232 passed, 1 xfailed` (astrometría, tierra, E0 y UI, arquitectura, estado/Lambert).
+- **Ángulos de observación desde el ángulo sidéreo local** y latitud «D deg M min» en `statement`.
+  - Caso de curso Virginia Tech AOE 4134 (geosíncrono desde Blacksburg): Az 238,83° y El 26,48° coinciden.
+  - Eclipse, cobertura, ventanas y ascenso: caso oficial buscado y no localizado.
+- Tests: `test_ui_own_exercise_form_saves_checks_and_deletes`. Ficheros de UI y aeroespaciales afectados:
+  `132 passed, 1 skipped`, 0 fallos. Ascenso y E0: 78/78. Migraciones y persistencia: 72/72.
+
+## 2026-12-07 - AerospaceLab: sexto corte «huecos»
+
+- **Atmósfera 1976 entre 86 y 1000 km** (`orbital/us76_upper.py`, `ae-us76-upper/1`):
+  - qué calcula: temperatura por tramos, difusión de N₂, O, O₂, Ar y He (eqs. 35–38), H desde 150 km
+    (eqs. 39–40), presión y densidad;
+  - acceso: entrada `atmosfera_superior` y tipo E0 `upper-atmosphere`.
+- **Validación oficial** con las tablas I y VIII de la norma (NOAA-S/T 76-1562, NASA NTRS 19770009539):
+  - 84 de 88 cifras coinciden;
+  - 4 presiones impresas con 5 cifras discrepan entre 1,3E-5 y 5,1E-5 (`xfail` estricto, diagnóstico no
+    demostrado);
+  - 6 excluidas por ser datos de entrada.
+- **Defecto hallado por el oráculo scipy y corregido**: salto del integrando en 100 km (9,3E-5 en n(N₂)).
+  Mutación: 8/8 detectados.
+- **Sombra cónica** (`ground.conical_shadow`), comparada con una integración por bandas.
+- **Banco persistente** de ejercicios aeroespaciales:
+  - migración 036 y `AeroExercisesRepository`;
+  - un ejercicio propio solo se guarda si el motor lo resuelve y verifica;
+  - historial de intentos.
+- Tests relacionados: `868 passed, 1 skipped, 33 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, migraciones y persistencia, `ci15_migracion_backup`, `ci15_persistencia`, `ci6_enlaces_bd`, arquitectura, traza E0, F16, una página por ruta, producto aeroespacial, UX, docs contra motor y `ci_r_sin_referencias`; código de salida 0). CI de GitHub y suite completa: **no ejecutadas**.
+
+## 2026-12-07 - AerospaceLab: quinto corte «tierra–satélite» y ascenso completo
+
+- **Motor nuevo** `orbital/ground.py` (`ae-ground/1`): `sun_position` (Meeus cap. 25), `site_position`,
+  `geodetic_from_ecef`, `ground_track`, `look_angles` (SEZ con ρ̇), `doppler_shift`, `visibility_windows`,
+  `coverage`, `eclipse_state`, `eclipse_fraction`; entradas de enunciado `posicion_sol`,
+  `angulos_observacion`, `traza_en_tierra`, `cobertura`, `fraccion_eclipse`, `ventanas_visibilidad`.
+- **`ascent.py` → `ae-ascent/2`**: `multistage_ascent` en cartesianas inerciales con rotación terrestre
+  (ω·cos φ), etapas en serie, pérdida de guiado calculada y salto de |v| del desvío instantáneo;
+  `gravity_turn` queda como envoltorio de una etapa. Entrada `ascenso_varias_etapas`.
+- **E0**: tipos `sun`, `look-angles`, `ground-track`, `coverage`, `eclipse` (24 en total).
+- **Interfaz**: panel «Ejercicios» (elige, muestra el enunciado, comprueba con `AeroExerciseService`);
+  columna izquierda con desplazamiento vertical.
+- **Validación**: Meeus 25.a, cifras de fuente secundaria (paquete R `oce`): δ coincide, α discrepa en
+  1,5E-5° (`xfail` estricto). Resto con oráculos float, barridos numéricos, diferencias finitas y scipy
+  DOP853 (ascenso de dos etapas con rotación). Mutación manual en `ground.py`: 9/9 detectados.
+- **No hecho**: densidad por encima de 86 km (difusión de especies de la norma 1976), banco persistente de
+  ejercicios, casos oficiales de visibilidad/eclipse/ascenso, precesión-nutación, refracción, penumbra.
+- Tests relacionados: `1039 passed, 3 skipped, 29 xfailed`, 0 fallos (27 ficheros: todos los `test_aero_*`, arquitectura, `ci_r_sin_referencias`, E01–E04, traza E0, F16, satcom, docs contra motor, una página por ruta, producto aeroespacial y UX; código de salida 0). CI de GitHub y suite completa: **no ejecutadas**.
+
+## 2026-12-07 - AerospaceLab: cuarto corte «lo no demostrado»
+
+- **Motor nuevo** en `src/academic_core/domain/circuits/orbital/`:
+  - `state_vector.py` (`ae-state-vector/1`): elementos → (r, v) (COE2RV con casos circular, ecuatorial y
+    retrógrado) y propagación de (r, v) con variables universales y Stumpff (elipse, casi parábola,
+    hipérbola, hacia atrás).
+  - `orbit_design.py` (`ae-orbit-design/1`): inclinación sol-síncrona (no existe si |cos i| > 1:
+    `UNSUPPORTED`), inclinación crítica, diseño Molniya.
+  - `ascent.py` (`ae-ascent/1`): giro gravitatorio 2D con la atmósfera 1976; pérdidas de gravedad y
+    arrastre **calculadas** (modelo sin rotación terrestre ni guiado, una etapa, RK4 con control de paso
+    mitad).
+  - Entradas `estado_desde_elementos`, `propagar_estado`, `orbita_sol_sincrona`, `orbita_molniya`,
+    `ascenso_giro_gravitatorio`; reexportados en `__init__` (162 nombres).
+- **E0**: tipos `state`, `propagate`, `sun-sync`, `molniya` y `gravity-turn` (19 en total).
+- **Interfaz**: `TransferView` dibuja a escala las órbitas y las semielipses de Hohmann y bielíptica con los
+  radios del motor.
+- **Ejercicios**: `AcademicApp.aero_exercises`; `AeroExerciseService.evidence()` emite evidencia F9 que
+  `MasteryService.apply_evidence` consume (no inventa conceptos ni tema; motor sin verificar ⇒ sin veredicto).
+  No se integran en `ExerciseService` (biblioteca de ecuaciones de circuitos) ni en `KnowledgeService`
+  (extracción de documentos): no son su sitio.
+- **Lo no demostrado, reforzado**: `test_aero_diagnostico_braeunig.py` pone a prueba los diagnósticos
+  (9 demostrados: redondeos de la fuente; 5.5, 4.12, 4.27, 5.3, 5.4, 5.7 y 5.8 siguen sin demostrar). Las
+  discrepancias siguen como `xfail` estricto. Mutante del GMST: diferencia de 1E-11 °/día, por debajo de
+  cualquier referencia accesible (equivalente en la práctica). Batería aleatoria contra RK4 (25 órbitas).
+  Mutación sobre los módulos nuevos: 14/15 y el superviviente era equivalente (código muerto eliminado).
+- **Sin caso oficial (regla 11)** para ninguno de los motores nuevos: no se encontró fuente accesible con
+  enunciado completo (Vallado ej. 2-6: entradas sin confirmar; spacerl.com caído para la bielíptica;
+  ScienceDirect 403).
+- **Pruebas nuevas**: `test_aero_estado_vectorial.py` (17), `test_aero_diseno_orbitas.py` (13),
+  `test_aero_ascenso_giro.py` (7, scipy DOP853 como oráculo), `test_aero_diagnostico_braeunig.py` (9);
+  `test_aero_e0_ui_ejercicios.py` pasa de 38 a 52.
+- Tests relacionados: `993 passed, 3 skipped, 28 xfailed` (24 ficheros aero, F16, satcom, arquitectura, producto, UX, E0 y E01–E04, docs contra motor y `ci_r_sin_referencias`; código de salida 0). **Suite completa y CI de GitHub sin ejecutar.** Ninguna batería demuestra
+  la corrección general ni que el modelo describa la realidad.
+
+## 2026-12-06 - AerospaceLab: tercer corte «huecos» (estado orbital, Lambert, propulsión, E0, interfaz, ejercicios)
+
+- **Motor nuevo** en `src/academic_core/domain/circuits/orbital/`:
+  - `orbit_state.py` (`ae-orbit-state/1`): elipses por ápsides, perigeo o (a, e); órbita desde el apagado;
+    fecha juliana y GMST; orientación del lanzamiento; Kepler en el tiempo; estado en una anomalía;
+    hipérbola y tiempo hiperbólico; nodos de intersección; tasas J2 y lunisolares; arrastre por vuelta.
+  - `lambert.py` (`ae-lambert/1`): elementos desde (r, v), Lambert por iteración en p, salida hiperbólica,
+    aproximación con distancia de paso, sobrevuelo plano.
+  - `rocket.py`: tobera isentrópica, cámara, combustión de sólido, densidad de mezcla, atmósfera estándar
+    1976 (0–86 km), Barrowman.
+  - `maneuvers.py`: impulso tangente hacia dentro, reparto óptimo del cambio de plano, presupuesto de Δv de
+    lanzamiento (pérdidas como datos).
+  - Entradas de enunciado para todo lo anterior; unidades `mm`, `cm`, `AU`, `day(s)`, `atm`, densidades.
+  - `__init__.py` reexporta los módulos nuevos.
+- **Defectos corregidos (con regresión)**: R* de la atmósfera 1976 (se usaba la CODATA: presión desviada
+  2,6×10⁻⁵ a 11 km); `burnout_orbit` con estado circular exacto daba `DivisionUndefined` (ahora
+  `UNSUPPORTED`); Lambert rechazaba transferencias en el plano de referencia (segundo camino cambiado a
+  vis-viva + conservación de h). `kepler.py` y `orbits.py` usan `copy_abs`; sin `abs()` de Python en
+  `orbital` ni en `satcom`.
+- **Validación Braeunig completa** (189 apartados con cifra impresa): 150 coinciden, 22 discrepan (`xfail`
+  estricto, diagnosticadas), 17 parciales que no cuentan (15 coinciden, 2 discrepan), 0 no soportados.
+  Bielíptica: ejemplo publicado de Wikipedia (no oficial, μ no impreso), 15/15 cifras, parcial.
+- **E0, interfaz y ejercicios**: `domain/execution/maneuvers.py` (14 tipos, reproducción),
+  `ExplainService.explain_maneuver`; sección «Transferencia» en `OrbitPanel`;
+  `application/aero_exercises.py` (9 ejercicios originales, corrección con tolerancia 0,5 %).
+- **Pruebas**: `test_aero_estado_lambert_propulsion.py` (62: RK4, Meeus, atmósfera tabulada, identidades),
+  `test_aero_e0_ui_ejercicios.py` (38), `test_aero_validacion_bieliptica_publicada.py` (17),
+  `test_aero_maniobras.py` (51), `test_aero_validacion_oficial_braeunig.py` (168 pasan, 24 `xfail`).
+  Mutación manual: 7 de 8 detectadas (sobrevive la 11.ª cifra de la tasa del GMST).
+- Tests relacionados ejecutados (aero, F16, satcom, arquitectura, producto, UX, E0, docs contra motor):
+  `860 passed, 2 skipped, 28 xfailed`. **Suite completa y CI de GitHub sin ejecutar.**
+- **No hecho**: elementos → estado y propagación vectorial; sol-síncrona/Molniya; pérdidas de lanzamiento
+  calculadas; solución oficial de bielíptica; ejercicios en Knowledge/`ExerciseService`; vista gráfica de la
+  transferencia. Matrices: `docs/labs/AEROSPACE_AE_MANIOBRAS_MATRIX.md`,
+  `docs/labs/AEROSPACE_AE_ESTADO_LAMBERT_PROPULSION_MATRIX.md`.
+
+## 2026-12-06 - AerospaceLab: segundo corte de motor «AE maniobras»
+
+- **Nuevo motor** en `src/academic_core/domain/circuits/orbital/`:
+  - `maneuvers.py`: órbita circular por radio o periodo, cambio de plano, maniobra combinada, ángulo
+    entre planos (i, Ω), Hohmann con cambio de plano en la segunda maniobra, un impulso tangente con
+    ángulo de fase de salida, bielíptica, exceso hiperbólico y esfera de influencia de Laplace;
+  - `rocket.py`: empuje, Isp con g0 = 9,80665 m/s², Tsiolkovsky, encendido por tiempo, propulsante y
+    duración para un Δv, cohete por etapas.
+  - Entradas de enunciado nuevas en `problems.py`; `hohmann_alrededor` admite la órbita por periodo.
+  - Unidades nuevas en `statement.py`: masa, caudal, fuerza, presión, área, `min`/`h` y velocidad
+    angular.
+  - Versión propia `ae-maneuvers/1`; `ENGINE_VERSION` no cambia.
+- **Validación (regla 11)** con los problemas resueltos de R. A. Braeunig, *Rocket & Space Technology*:
+  - 44 de 50 cifras en alcance coinciden;
+  - 6 discrepan como `xfail` estricto. El diagnóstico (redondeos intermedios de la fuente, o ceros finales
+    leídos como significativos) no está demostrado;
+  - 32 problemas con cifra impresa no soportados.
+  - Primer caso publicado de Hohmann alrededor de la Tierra (4.19).
+  - Catálogo: `docs/labs/AEROSPACE_VALIDACION_OFICIAL_BRAEUNIG.md`.
+- **Pruebas**:
+  - `tests/test_aero_maniobras.py`: 48 pruebas, con oráculo RK4 del impulso tangente, vectores en float
+    para los planos, reducciones exactas a Hohmann y umbrales de la literatura de la bielíptica;
+  - `tests/test_aero_validacion_oficial_braeunig.py`: 46 pasan, 6 `xfail`;
+  - 11 mutaciones manuales, todas detectadas.
+- `transfers.acos`/`asin` comprueban el dominio con `ctx.abs` en lugar de `abs()`.
+- **No hecho**:
+  - balance de Δv de lanzamiento con pérdidas;
+  - reparto óptimo del cambio de plano;
+  - caso publicado de bielíptica;
+  - traza E0, interfaz y ejercicios.
+  - Ejecutados solo los tests relacionados con lo tocado (`320 passed, 10 xfailed`). Suite completa y CI
+    de GitHub sin ejecutar. Matriz: `docs/labs/AEROSPACE_AE_MANIOBRAS_MATRIX.md`.
+
+## 2026-12-06 - AerospaceLab: primer corte de motor «AE transfers» y primera validación oficial
+
+- **Nuevo motor** en `src/academic_core/domain/circuits/orbital/`: `statement.py` (datos de enunciado
+  «valor unidad» → SI, conjunto cerrado de unidades, la UA sin valor por defecto), `transfers.py`
+  (Hohmann alrededor de un cuerpo), `interplanetary.py` (Hohmann interplanetaria con cónicas acopladas,
+  periodo sinódico, épocas de salida y llegada, ida y vuelta, asistencia gravitatoria) y `problems.py`
+  (entradas de enunciado que fallan cerradas con `INCONSISTENT` si la verificación por segundo camino no
+  cuadra). `ENGINE_VERSION = "f16-orbital/1"` no cambia; versión propia `ae-transfers/1`.
+- **Validación oficial (regla 11)** con TU Delft OCW AE2104 (Noomen, «Interplanetary flight»):
+  60/60 apartados en alcance coinciden (tolerancia: una unidad del último dígito impreso), 12 no
+  soportados (no numéricos), 8 cifras parciales (4 coinciden y 4 discrepan como `xfail` estricto) y
+  2 ejemplos excluidos. Catálogo: `docs/labs/AEROSPACE_VALIDACION_OFICIAL.md`.
+- **Defecto encontrado y evitado**: `abs()` y el menos unario de Python redondean con el contexto Decimal
+  global (28 dígitos), no con el de 50 del motor; los módulos nuevos usan `ctx.abs`/`ctx.minus`. No se ha
+  revisado el resto de `orbital` ni `satcom`.
+- **Pruebas**: `tests/test_aero_transfers.py` (49, con un oráculo RK4 independiente de las fórmulas
+  cerradas) y `tests/test_aero_validacion_oficial_tudelft.py` (66 pasan, 4 `xfail`). 8 mutaciones
+  manuales del motor, todas detectadas.
+- **No hecho**: bielíptica, cambio de plano, ecuación del cohete, propagación, J2, huella, visibilidad,
+  traza E0, interfaz y ejercicios. CI de GitHub sin ejecutar. Matriz:
+  `docs/labs/AEROSPACE_AE_TRANSFERS_MATRIX.md`.
+
 ## 2026-12-06 - CI-16 F13: `calc_perdidas_magneticos` por debajo de 50 ms
 
 - **Defecto de rendimiento**: los dos contrastes numéricos gastaban casi todo el tiempo. El
