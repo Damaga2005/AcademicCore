@@ -148,8 +148,15 @@ OMP_THREAD_LIMIT=4 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovide
     tests/test_dl13_carga_equivalente.py
 ```
 
-Resultado en el contenedor de desarrollo, 2026-12-08: ver el informe del commit (el número
-exacto de pruebas y xfail figura en `CHANGELOG.md`).
+Resultado en el contenedor de desarrollo, 2026-12-08: **164 passed, 2 xfailed** (R2 y R4 con
+todo a la vista), salida 0, 35 s.
+
+Regresión del arreglo de `from_json`: los 44 ficheros `tests/test_dl*.py` que usan
+`DigitalDesign` o `from_json` (sin los de metaestabilidad), con
+`OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -q -n 4 …`:
+salida 0, 2096 pruebas recogidas sin fallos. La batería completa `tests/test_dl*.py` se lanzó
+pero superó el tiempo límite de la sesión y se detuvo: **no** se ha visto terminar. CI de
+GitHub y CI local: **no** ejecutados en este corte.
 
 ## 6. Siguientes cortes propuestos
 
