@@ -324,8 +324,11 @@ def test_metrica_todas_las_funciones_de_3_variables_llegan_al_minimo():
 
 
 def test_metrica_muestra_de_4_variables():
-    """Medido con semilla 61: 33 de 40 funciones de 4 variables llegan al mínimo; el resto
-    queda reducido y se declara no certificado. Si cambia, actualizar la matriz DL-1."""
+    """Medido con semilla 61: 38 de 40 funciones de 4 variables llegan al mínimo; el resto
+    queda reducido y se declara no certificado. Si cambia, actualizar la matriz DL-1.
+
+    Antes de DL-13 (corte 5) eran 33: las 5 funciones de 13 y 14 mintérminos no se
+    reducían, porque una suma de más de 12 términos no se emparejaba con ninguna ley."""
     rng = random.Random(61)
     hits = 0
     for _ in range(40):
@@ -336,7 +339,7 @@ def test_metrica_muestra_de_4_variables():
     assert hits == HITS_4V
 
 
-HITS_4V = 33
+HITS_4V = 38
 
 
 # =====================================================================================

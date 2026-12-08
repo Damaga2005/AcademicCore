@@ -540,7 +540,8 @@ def test_simplificar_certifica_las_254_funciones_de_3_variables():
 
 
 def test_simplificar_muestra_de_4_variables_coincide_con_la_metrica_de_dl1():
-    """La matriz DL-1 midió 33/40 con un oráculo de fuerza bruta; QM debe decir lo mismo."""
+    """La matriz DL-1 mide 38/40 con un oráculo de fuerza bruta (33/40 antes de DL-13
+    corte 5); QM debe decir lo mismo."""
     rng = random.Random(61)
     si = no = 0
     for _ in range(40):
@@ -553,7 +554,7 @@ def test_simplificar_muestra_de_4_variables_coincide_con_la_metrica_de_dl1():
             assert r.minima is False and any("no mínima" in a for a in r.avisos)
             assert coste(r.final).literales > r.minimo.coste.literales or \
                 len(r.final.args) > r.minimo.coste.terminos
-    assert (si, no) == (33, 7)
+    assert (si, no) == (38, 2)
 
 
 def test_objetivos_de_sintesis_no_van_por_el_algebra():

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 5: el álgebra ya reduce sumas de más de 12 términos
+
+- Arreglado (DL-1): en una suma o producto de más de 12 términos el álgebra no encontraba ninguna absorción ni adyacencia y la expresión crecía. `F(A,B,C,D) = Σm(0..12)` daba 49 términos; ahora `A' + B' + C'D'`, certificado como mínimo. Con 8 variables: antes 192 s y `EXPRESSION_LIMIT`; ahora ~10 s con un resultado reducido (no mínimo, y se dice).
+- Métrica de 4 variables: 38 de 40 funciones llegan al mínimo (antes 33).
+- Más rápido sin cambiar los pasos: coincidencias en caché y poda del emparejamiento (comprobado frente al algoritmo anterior).
+- Pruebas nuevas: `tests/test_dl13_algebra_grande.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.5.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 4: síntesis y multisalida en un hilo, con «Cancelar»
 
 - Pestaña Karnaugh: «Sintetizar», «Minimizar juntas» y «Calcular» (otras realizaciones) calculan en un hilo con avance y botón «Cancelar», como el Álgebra (`digital_lab.controlado`). Antes congelaban la ventana: 16 s para la síntesis de 10 variables, 122 s para una multisalida de dos salidas de 8 variables.

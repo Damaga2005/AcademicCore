@@ -34,7 +34,8 @@ from academic_core.domain.digital.control import (
 
 
 def _lenta(n: int = 8, semilla: int = 1026) -> str:
-    """Una función que el álgebra tarda minutos en reducir (medido: 192 s con 8 variables)."""
+    """Una función de 8 variables que el álgebra tarda en reducir: 192 s y error antes del
+    corte 5 de DL-13; ~10 s después (237 pasos), tiempo de sobra para cancelarla."""
     rr = random.Random(semilla)
     unos = [i for i in range(1 << n) if rr.random() < 0.4]
     return f"F({','.join('ABCDEFGHIJKL'[:n])}) = Σm({','.join(map(str, unos))})"
@@ -74,7 +75,7 @@ def test_cancelar_la_reduccion_algebraica():
     with pytest.raises(Cancelado):
         digital_lab.reducir_controlado(_lenta(), cancelar=lambda: len(pasos) >= 3,
                                        progreso=lambda e, k: pasos.append((e, k)))
-    assert time.perf_counter() - t0 < 60            # sin cancelar tarda minutos
+    assert time.perf_counter() - t0 < 60
     assert [k for e, k in pasos if e == "álgebra"][:3] == [1, 2, 3]
 
 
@@ -114,7 +115,7 @@ def test_lo_lento_no_bloquea_avanza_y_se_cancela(vista, qtbot):
     vista.entrada.setText(_lenta())
     t0 = time.perf_counter()
     vista.simplificar()
-    assert time.perf_counter() - t0 < 5             # vuelve sin esperar los minutos
+    assert time.perf_counter() - t0 < 5             # vuelve sin esperar al cálculo
     assert vista._worker is not None
     assert not vista.btn.isEnabled() and vista.btn_cancelar.isEnabled()
     qtbot.waitUntil(lambda: "pasos del álgebra" in vista.estado.text(), timeout=30000)

@@ -297,6 +297,57 @@ def _seq(pargs, targs, b, seen) -> Iterator[Binding]:
     yield from rec(0, b)
 
 
+def _asignaciones(cls, pargs, targs, b) -> Iterator[tuple[int, ...]]:
+    """Las asignaciones operando → operando del patrón de ``itertools.product(range(k),
+    repeat=n)``, en el mismo orden, sin las que no pueden casar (DL-13: con 8 literales
+    eran 256 grupos construidos por intento):
+
+    - un operando del patrón que no es metavariable recibe exactamente un operando;
+    - una metavariable ya ligada a ``v`` solo recibe operandos de ``v`` (sus factores si
+      es del mismo tipo n-ario), sin pasar de cuántas veces aparecen.
+
+    Lo que se poda es justo lo que ``_seq`` rechazaría después."""
+    k, n = len(pargs), len(targs)
+    cupo: list = []                    # None: libre; 1: uno solo; dict: multiconjunto ligado
+    for pa in pargs:
+        if type(pa) is not Var:
+            cupo.append(1)
+            continue
+        v = b.get(pa.name)
+        if v is None:
+            cupo.append(None)
+            continue
+        m: dict = {}
+        for x in (v.args if type(v) is cls else (v,)):
+            m[x] = m.get(x, 0) + 1
+        cupo.append(m)
+    usados: list[dict] = [{} for _ in range(k)]
+    cuenta = [0] * k
+    asign = [0] * n
+
+    def rec(j: int) -> Iterator[tuple[int, ...]]:
+        if j == n:
+            yield tuple(asign)
+            return
+        x = targs[j]
+        for i in range(k):
+            c = cupo[i]
+            if (c == 1 and cuenta[i]) or (isinstance(c, dict) and usados[i].get(x, 0) >= c.get(x, 0)):
+                continue
+            # quedan n - j - 1 operandos; los vacíos tienen que poder llenarse
+            vacios = sum(1 for q in range(k) if not cuenta[q] and q != i)
+            if vacios > n - j - 1:
+                continue
+            asign[j] = i
+            cuenta[i] += 1
+            usados[i][x] = usados[i].get(x, 0) + 1
+            yield from rec(j + 1)
+            usados[i][x] -= 1
+            cuenta[i] -= 1
+
+    yield from rec(0)
+
+
 def _emparejar_ac(cls, pargs, targs, b) -> Iterator[Binding]:
     """Cada operando del objetivo va a un operando del patrón; un grupo de varios
     operandos solo puede ir a una metavariable (que vale ``cls(*grupo)``)."""
@@ -304,7 +355,7 @@ def _emparejar_ac(cls, pargs, targs, b) -> Iterator[Binding]:
     if n < k or n > MAX_ARGS_MATCH:
         return
     seen: set = set()
-    for assign in itertools.product(range(k), repeat=n):
+    for assign in _asignaciones(cls, pargs, targs, b):
         groups: list[list[BoolExpr]] = [[] for _ in range(k)]
         for j, pi in enumerate(assign):
             groups[pi].append(targs[j])
@@ -382,48 +433,172 @@ def reemplazar(e: BoolExpr, ruta: tuple[int, ...], nuevo: BoolExpr) -> BoolExpr:
     return t(*args)
 
 
-def _subconjuntos(n: int, k: int, maxn: int) -> Iterator[tuple[int, ...]]:
-    if n > maxn:
-        return
-    yield from itertools.combinations(range(n), k)
+#: Coincidencias **locales** de cada ley en cada nodo (DL-13): dependen solo de la ley y
+#: del nodo (inmutable), no del resto de la expresión, así que se reutilizan entre pasos.
+#: Con 8 variables, cada paso de la reducción revisaba otra vez los ~100 productos.
+_LOCALES: dict[tuple, tuple] = {}
+MAX_CACHE_LOCALES = 200_000
 
 
-def coincidencias(e: BoolExpr, ley: Ley, *, ruta_fija: tuple[int, ...] | None = None,
-                  limite: int = 200) -> list[Coincidencia]:
-    """Aplicaciones de ``ley`` en ``e`` (en un nodo concreto si ``ruta_fija``)."""
-    out: list[Coincidencia] = []
+def _sustituciones(ley: Ley, sub: BoolExpr) -> tuple:
+    """Las sustituciones (sin repetir) que hacen casar el patrón con ``sub``, en caché: los
+    mismos pares de términos se vuelven a probar en cada paso aunque la raíz cambie."""
+    clave = ("sub", ley.id, ley.patron, sub)
+    hit = _LOCALES.get(clave)
+    if hit is None:
+        hit = tuple(_unicas(emparejar(ley.patron, sub, {})))
+        if len(_LOCALES) >= MAX_CACHE_LOCALES:
+            _LOCALES.clear()
+        _LOCALES[clave] = hit
+    return hit
+
+
+def _locales(ley: Ley, t: BoolExpr) -> tuple:
+    """(índices, sustitución, antes, después, nodo nuevo) de ``ley`` en el nodo ``t``, en el
+    orden en que se encuentran."""
+    clave = (ley.id, ley.patron, ley.reemplazo, t)
+    hit = _LOCALES.get(clave)
+    if hit is not None:
+        return hit
+    out = []
     pat, rep = ley.patron, ley.reemplazo
-    nodos = [(ruta_fija, _nodo(e, ruta_fija))] if ruta_fija is not None else list(_recorrer(e))
-    for ruta, t in nodos:
-        if len(out) >= limite:
-            break
-        comprobar()                       # cancelación (DL-13): la UI calcula en un hilo
-        if ley.nario:
-            nuevo = _aplicar_nario(ley, t)
-            if nuevo is not None:
-                out.append(Coincidencia(ley, ruta, (), (), t, nuevo, reemplazar(e, ruta, nuevo)))
-            continue
+    if ley.nario:
+        nuevo = _aplicar_nario(ley, t)
+        if nuevo is not None:
+            out.append(((), (), t, nuevo, nuevo))
+    else:
         tp = type(pat)
         # Ley cuyo patrón es un nodo n-ario aplanado: puede casar con parte de los operandos.
         if tp in _NARY_FLAT and type(t) is tp and len(t.args) > len(pat.args):
             k = len(pat.args)
-            for idx in _subconjuntos(len(t.args), k, MAX_ARGS_MATCH + 3):
+            for idx in _indices(ley, t, k):
                 sub = tp(*(t.args[i] for i in idx))
                 resto = [a for i, a in enumerate(t.args) if i not in idx]
-                for b in _unicas(emparejar(pat, sub, {})):
+                for b in _sustituciones(ley, sub):
                     nuevo_sub = instanciar(rep, b)
-                    nuevo = _rehacer(tp, resto, nuevo_sub)
-                    out.append(Coincidencia(ley, ruta, idx, tuple(sorted(b.items())), sub,
-                                            nuevo_sub, reemplazar(e, ruta, nuevo)))
-            # además, el nodo entero (una metavariable puede abarcar varios operandos)
+                    out.append((idx, tuple(sorted(b.items())), sub, nuevo_sub,
+                                _rehacer(tp, resto, nuevo_sub)))
+        # además, el nodo entero (una metavariable puede abarcar varios operandos)
         for b in _unicas(emparejar(pat, t, {})):
             nuevo = instanciar(rep, b)
-            out.append(Coincidencia(ley, ruta, (), tuple(sorted(b.items())), t, nuevo,
-                                    reemplazar(e, ruta, nuevo)))
-    # Sin duplicados (mismo resultado y mismo subtérmino) y en orden determinista.
+            out.append(((), tuple(sorted(b.items())), t, nuevo, nuevo))
+    res = tuple(out)
+    if len(_LOCALES) >= MAX_CACHE_LOCALES:
+        _LOCALES.clear()
+    _LOCALES[clave] = res
+    return res
+
+
+#: Hasta aquí se prueban todos los subconjuntos de operandos de un nodo n-ario.
+MAX_SUBCONJUNTOS = MAX_ARGS_MATCH + 3
+_BINARIAS_FILTRADAS = ("idempotencia", "complemento", "nulo", "identidad", "absorcion",
+                       "adyacencia", "absorcion_gen")
+
+
+def _base(ley_id: str) -> str:
+    for suf in ("_or", "_and"):
+        if ley_id.endswith(suf):
+            return ley_id[: -len(suf)]
+    return ley_id
+
+
+def _neg(x: BoolExpr) -> BoolExpr:
+    return x.arg if type(x) is Not else Not(x)
+
+
+def _complementa(a: frozenset, b: frozenset, dentro) -> bool:
+    """¿Hay en ``a`` un operando cuya negación está en ``b``? También ``Not(producto)`` con
+    todos los factores del producto en ``b`` (una metavariable que abarca un grupo)."""
+    for x in a:
+        if _neg(x) in b:
+            return True
+        if type(x) is Not and type(x.arg) is dentro and frozenset(x.arg.args) <= b:
+            return True
+    return False
+
+
+def _indices(ley: Ley, t: BoolExpr, k: int) -> Iterator[tuple[int, ...]]:
+    """Subconjuntos de ``k`` operandos del nodo ``t`` donde probar ``ley``.
+
+    Hasta ``MAX_SUBCONJUNTOS`` operandos, todos. Con más (DL-13: antes, ninguno, y la
+    reducción de una suma de más de 12 términos no absorbía ni combinaba nada), solo los
+    que cumplen una condición **necesaria** para que el patrón case; el emparejamiento
+    de siempre decide después. Mismo orden que ``itertools.combinations``. Una ley sin
+    filtro conocido sigue sin probarse en nodos grandes."""
+    args = t.args
+    n = len(args)
+    if n <= MAX_SUBCONJUNTOS:
+        yield from itertools.combinations(range(n), k)
+        return
+    base = _base(ley.id)
+    dentro = Or if type(t) is And else And          # el tipo de los productos (o sumas)
+    P = [frozenset(a.args) if type(a) is dentro else frozenset((a,)) for a in args]
+    if k == 2 and base in _BINARIAS_FILTRADAS:
+        pos: dict[BoolExpr, list[int]] = {}
+        for i, a in enumerate(args):
+            pos.setdefault(a, []).append(i)
+        cands: set[tuple[int, int]] = set()
+        if base == "idempotencia":                  # A + A: dos operandos iguales
+            for ix in pos.values():
+                cands.update(itertools.combinations(ix, 2))
+        elif base == "complemento":                 # A' + A: uno es la negación del otro
+            for i, a in enumerate(args):
+                for j in pos.get(_neg(a), ()):
+                    cands.add((min(i, j), max(i, j)))
+        elif base in ("nulo", "identidad"):         # 1 + A, 0 + A: una constante
+            cs = [i for i, a in enumerate(args) if type(a) is Const]
+            for i in cs:
+                cands.update((min(i, j), max(i, j)) for j in range(n) if j != i)
+        else:
+            for i, j in itertools.combinations(range(n), 2):
+                a, b = P[i], P[j]
+                if base == "absorcion":             # A + AB: uno contiene al otro
+                    ok = a <= b or b <= a
+                elif base == "adyacencia":          # AB' + AB: el de B' tiene, como
+                    ok = type(args[i]) is dentro and type(args[j]) is dentro and \
+                        ((len(a - b) <= 1 and _complementa(a, b, dentro))   # mucho, un
+                         or (len(b - a) <= 1 and _complementa(b, a, dentro)))  # operando más
+                else:                               # A + A'B: la negación de uno en el otro
+                    ok = _neg(args[i]) in b or _neg(args[j]) in a
+                if ok:
+                    cands.add((i, j))
+        yield from sorted(cands)
+        return
+    if k == 3 and base == "consenso":               # A'C + AB + BC
+        prod = [i for i in range(n) if type(args[i]) is dentro]
+        trios: set[tuple[int, int, int]] = set()
+        for x, i in enumerate(prod):
+            for j in prod[x + 1:]:
+                a, b = P[i], P[j]
+                if not (_complementa(a, b, dentro) or _complementa(b, a, dentro)):
+                    continue
+                u = a | b                           # BC sale de los otros dos
+                for r in prod:                      # y A'C tiene, como mucho, un
+                    if r != i and r != j and P[r] <= u and \
+                            (len(a - P[r]) <= 1 or len(b - P[r]) <= 1):   # operando fuera de BC
+                        trios.add(tuple(sorted((i, j, r))))
+        yield from sorted(trios)
+        return
+
+
+def coincidencias(e: BoolExpr, ley: Ley, *, ruta_fija: tuple[int, ...] | None = None,
+                  limite: int = 200) -> list[Coincidencia]:
+    """Aplicaciones de ``ley`` en ``e`` (en un nodo concreto si ``ruta_fija``), sin
+    duplicados (mismo resultado y mismo subtérmino), en orden determinista: preorden de
+    los nodos y, en cada nodo, el orden de :func:`_locales`. Como mucho ``limite``."""
     uniq: dict = {}
-    for c in out:
-        uniq.setdefault((c.ruta, c.indices, c.resultado._key, c.antes._key), c)
+    crudas = 0                            # con repetidas: el corte entre nodos de siempre
+    nodos = [(ruta_fija, _nodo(e, ruta_fija))] if ruta_fija is not None else _recorrer(e)
+    for ruta, t in nodos:
+        if crudas >= limite:
+            break
+        comprobar()                       # cancelación (DL-13): la UI calcula en un hilo
+        for idx, sus, antes, despues, nuevo in _locales(ley, t):
+            if len(uniq) >= limite:       # lo que siga ya no entraría en la lista
+                break
+            c = Coincidencia(ley, ruta, idx, sus, antes, despues, reemplazar(e, ruta, nuevo))
+            uniq.setdefault((c.ruta, c.indices, c.resultado._key, c.antes._key), c)
+            crudas += 1
     return list(uniq.values())[:limite]
 
 

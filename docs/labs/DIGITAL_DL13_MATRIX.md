@@ -1,16 +1,17 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 4)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 5)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 4 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 5 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
 cota más fuerte para QM y un dibujo simplificado en caché para el lienzo (§3.3). El corte 4
 lleva el hilo y la cancelación a síntesis, multisalida y otras realizaciones; el intento
-de cota lagrangiana para QM de 10 variables no mejoró y se retiró (§3.4). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
+de cota lagrangiana para QM de 10 variables no mejoró y se retiró (§3.4). El corte 5 arregla
+un defecto del álgebra (DL-1): las sumas de más de 12 términos no se reducían (§3.5). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
 2 de 30 funciones, QM de 10 variables), varias partes de §16 sin hacer, la documentación de usuario y la
 certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -271,6 +272,75 @@ Evidencia (`test_dl13_cancelar.py`, 6 pruebas nuevas):
   0,01 s aquí), y después se puede seguir;
 - los botones «Cancelar» tienen nombre accesible.
 
+### 3.5 Corte 5: el álgebra con sumas de más de 12 términos (defecto de DL-1)
+
+**Defecto.** `laws.coincidencias` solo probaba subconjuntos de operandos en nodos de hasta
+12 operandos (`MAX_ARGS_MATCH + 3`). En una suma mayor, la raíz no casaba con ninguna ley:
+ni absorción, ni adyacencia, ni consenso. Solo actuaba «añadir el consenso» del motor, que
+hacía **crecer** la expresión. Era un defecto de DL-1, no solo de rendimiento:
+- `F(A,B,C,D) = Σm(0..12)` acababa en 49 términos en vez de `A' + B' + C'D'`;
+- 5 de las 40 funciones de la métrica de 4 variables no se reducían (las de 13 y 14
+  mintérminos);
+- con 8 variables (113 unos): 238 pasos de consenso, 192 s y `EXPRESSION_LIMIT` (un paso de
+  más de 3 000 caracteres en la traza común de MathLab).
+
+**Arreglo** (`laws.py`):
+- `_indices`: en nodos de más de 12 operandos se prueban solo los subconjuntos que cumplen
+  una condición **necesaria** del patrón de la ley; el emparejamiento de siempre decide. Las
+  16 leyes que se prueban así son idempotencia, complemento, nulo, identidad, absorción,
+  adyacencia, absorción generalizada y consenso, con sus duales. Las demás siguen sin
+  probarse en nodos grandes, como antes. Hasta 12 operandos el camino no cambia.
+- Velocidad, sin cambiar la salida:
+  - caché de las coincidencias locales de cada ley en cada nodo (`_locales`) y de cada
+    subexpresión (`_sustituciones`), con tope de 200 000 entradas;
+  - poda de las asignaciones imposibles en el emparejamiento AC (`_asignaciones`, mismo
+    orden que antes);
+  - `coincidencias` deja de buscar al llegar a `limite`.
+- El límite de 3 000 caracteres de la traza de MathLab **no** se toca (es de otro Lab). Ya
+  no se alcanza en el caso medido: el paso más largo tiene 1 719 caracteres.
+
+**Resultado** (contenedor de desarrollo, una medida por caso):
+
+| Función (40 % de unos) | Antes | Ahora | Literales: canónica → álgebra (mínimo QM) |
+|---|---|---|---|
+| 6 variables, semilla 1 | 11,4 s* | 0,22 s | 144 → 61 (56) |
+| 7 variables, semilla 2 | 255 s* | 1,3 s | 350 → 138 (122) |
+| 8 variables, semilla 1026 | 192 s y `EXPRESSION_LIMIT` | 9,8 s, 237 pasos | 904 → 374 (297) |
+| 8 variables, semilla 1025 | — | 7,4 s, 229 pasos | 904 → 353 (318) |
+
+\* Medido con el filtro de `_indices` pero sin las cachés ni la poda. Sin el filtro, el
+resultado de 6 y 7 variables tampoco era reducido.
+
+El álgebra **no** llega al mínimo con 6–8 variables: es una heurística por fases (§4.4) y lo
+dice («Reducida, no mínima», con el mínimo de QM).
+
+Métrica de DL-1 con 4 variables: 38/40 funciones llegan al mínimo, frente a 33/40 antes. Las 5
+que mejoran son exactamente las de más de 12 mintérminos. Se actualizaron
+`test_metrica_muestra_de_4_variables` y su gemela de DL-2, y las matrices DL-1 (DL1-04,
+DL1-09) y DL-2 (DL2-18).
+
+**Evidencia** (`test_dl13_algebra_grande.py`, 9 pruebas):
+- el filtro frente a la enumeración de **todos** los subconjuntos, en 120 nodos de 13–18
+  operandos generados al azar: constantes, repetidos, negaciones de productos, absorciones
+  y adyacencias forzadas. Mismas coincidencias en el mismo orden.
+  - Mutantes: absorción con «⊂» en vez de «⊆», y quitar la rama `Not(producto)` de
+    `_complementa` → los dos muertos. Para el segundo hizo falta añadir al generador el caso
+    `A·(CD)'` junto a `A·C·D`.
+- el emparejamiento AC nuevo frente al algoritmo exhaustivo anterior, copiado en la prueba
+  como oráculo: subpatrones n-arios del catálogo, con y sin metavariable ligada. Mismas
+  sustituciones, mismo orden.
+  - Mutantes que podan de más (cupo menos uno, un hueco menos) → muertos.
+  - Los que podan de menos son equivalentes: solo cuestan tiempo.
+- casos con resultado conocido, certificado por QM: `Σm(0..12)` de 4 variables → `A' + B' +
+  C'D'`; `Σm(0..15)` de 5 variables → `A'`; 12 términos → `A' + B'` (sin cambios).
+- 8 variables (`perf`): termina sin `EXPRESSION_LIMIT`, reducida y declarada no mínima,
+  en menos de 60 s.
+
+Fuera de la prueba, con dos scripts del corte: `coincidencias` antigua (sacada de git)
+frente a la nueva, en 800 expresiones al azar de 4 variables, con todas las leyes y límites
+1, 2, 3 y 200. Las 118 400 comparaciones son idénticas cuando ningún nodo pasa de 12
+operandos; con algún nodo mayor (296), lo antiguo está contenido en lo nuevo.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -291,6 +361,12 @@ Evidencia (`test_dl13_cancelar.py`, 6 pruebas nuevas):
   cancelación solo está medido con las funciones de las pruebas: una de álgebra y una
   multisalida. Espresso, multiplexor, decodificador y ROM no tienen puntos de cancelación
   propios; solo se cancelan si pasan por QM.
+- Álgebra (corte 5): el filtro de nodos grandes solo cubre las 16 leyes de §3.5; otra ley
+  con patrón n-ario no se prueba en nodos de más de 12 operandos. La completitud del filtro
+  está comprobada con nodos generados de 5 variables y 13–18 operandos, no demostrada. Los
+  tiempos son de 4 funciones al azar, una medida cada una. `test_dl13_cancelar.py` usa la
+  función de 8 variables como «lenta»: ahora tarda ~10 s, que sigue bastando para
+  cancelarla.
 - QM (corte 2): la exactitud de la poda solo está comprobada en las funciones enumeradas o
   generadas en `test_dl13_qm_poda.py`. Con 8 variables el oráculo lineal compara **solo el
   mínimo** (literales y términos, criterio por defecto) en 8 funciones, no la lista de
@@ -363,13 +439,27 @@ QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -rxX tests/test_d
 - Rendimiento: **6 passed, 2 xfailed** (los dos R2, con las cifras del corte 3).
 - **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
 
+### Corte 5 (2026-12-08)
+
+```
+OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 \
+    <los 36 ficheros de tests/ que nombran simplificar, reducir(, laws o coincidencias> \
+    tests/test_dl13_algebra_grande.py tests/test_dl13_cancelar.py tests/test_architecture.py
+```
+
+- Primera pasada, antes de actualizar la métrica: 2 fallos, las dos pruebas que fijaban
+  33/40 (ahora 38/40, §3.5).
+- Después: **2951 passed, 9 skipped, 2 xfailed**, salida 0, 115 s. No se registró el motivo
+  de las omisiones.
+- **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
+
 ## 6. Siguientes cortes propuestos
 
 1. QM de 10 variables: sigue sin certificar. El corte 4 descartó la relajación lagrangiana
    (§3.4). Quedan por probar: separar la búsqueda en dos fases (demostrar el mínimo con poda
    estricta y después enumerar empates) y un solver lineal o entero como cota u oráculo,
    que hoy no es dependencia de la app.
-2. Álgebra con 8 variables: 192 s y `EXPRESSION_LIMIT` (defecto de DL-1, §3.3).
+2. ~~Álgebra con 8 variables: 192 s y `EXPRESSION_LIMIT`~~: hecho en el corte 5 (§3.5).
 3. Descripción textual del circuito para lectores de pantalla; `0/1/X/Z` no solo por color.
 4. Cadenas centralizadas y formato regional de números.
 5. Documentación de usuario.
