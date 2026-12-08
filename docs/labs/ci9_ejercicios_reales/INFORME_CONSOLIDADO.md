@@ -105,3 +105,25 @@ Cinco subagentes más. **67 ejecuciones**, de las cuales **11 son revisiones** d
 - La mejor cosecha es la de **MIT 6.012** (8 de 15): son problemas de circuito y el motor está fuerte ahí.
 - Las colecciones con más peso de física del dispositivo o de modelos a tramos (UMA, PLL, MOS de vaciamiento) siguen dando mayoría de «no soportado».
 - Los «parciales» no cuentan como resueltos; los «excluidos» son por falta de respuesta oficial.
+
+## Revisión 2026-12-08: BJT a tramos (`tramos_bjt`)
+
+Nuevo módulo `academic_core.domain.circuits.circuits.tramos_bjt`: BJT con el modelo a tramos de los
+enunciados (`VBEon`, `β`, `VCEsat`; sin `Is`), en el mismo circuito que diodos `Vγ`, con
+enumeración exhaustiva de estados, característica de transferencia exacta por tramos,
+lecturas de corrientes y potencias, y `niveles_logicos` (criterio de rupturas). Las tablas de
+arriba son históricas y no se reescriben; esta revisión cambia:
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| UMA-01 | no soportado | **coincide** (15 magnitudes + estados) |
+| UMA-04 | no soportado | **coincide** (niveles, NM, punto en 1.5 V, valor lógico) |
+| UMA-11 | no soportado | **parcial** (9 magnitudes; `PCC` no soportado) |
+| UMA-15 | no soportado | **coincide** |
+| UMA-17 | no soportado | **coincide** |
+| UMA-20 | no soportado | **coincide** |
+
+Prueba: `tests/test_circuits_tramos_bjt_oficial.py` (45 magnitudes contra la cifra impresa, a
+media unidad de su última cifra). Siguen sin soporte en UMA los casos con MOS de
+empobrecimiento (`Vto < 0`), MOS junto a diodos a tramos y los problemas inversos.
+

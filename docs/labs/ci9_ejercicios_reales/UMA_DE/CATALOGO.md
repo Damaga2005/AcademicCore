@@ -37,23 +37,24 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `IRB1 = 7.9 µA`; `VRB2 = 2.1 V`; `IRB2 = 2.1 µA`; `ICC = 587.9 µA`;
   `vo = 4.2 V`; `P(VCC) = 5.879 mW`.
 - **Netlist (transcrito):** `redes/UMA-01.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
-  c, inf = parse_spice(open("redes/UMA-01.net").read())
-  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA"),
-                      "D2": ModeloDiodo("D2", kind="VGAMMA")})
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction("0.7")),
+                              "D2": ModeloDiodo("D2", kind="VGAMMA", vgamma=Fraction("0.7")),
+                              "Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=Fraction("0.7"),
+                                                    vce_sat=Fraction("0.2"))})
   ```
-- **Respuesta del motor:** `ModeloInconsistente`: ningún estado de los diodos cuadra.
-  En los estados refutados: `D1 OFF ... unsupported (Q1: component type 'Q' is unsupported
-  in F8-C linear DC domain)` y `no resuelve: hay no lineales (Q1)`. `corre(c, Analisis("OP"))`
-  tampoco puede: `Q1: BJT needs exactly parameters ['Bf','Br','Is','Nf','Nr','Vt','polarity'], got []`.
-- **Tolerancia:** no aplica (no hay valor del motor).
-- **Estado:** **no soportado**
-- **Motivo/nota:** el enunciado da el modelo a tramos del BJT (VBEon, β, VCEsat), no los
-  parámetros de Ebers-Moll (`Is`, `Bf`, ...) que exige el motor no lineal, y el resolutor a
-  tramos solo admite diodos. No se inventan `Is` ni `Vt` para forzar el punto.
+- **Respuesta del motor:** estados `D1 ON, D2 ON, Q1 ACTIVA` (sin alternativas).
+  `IB = IDB = 5.8 µA`; `IDE = 585.8 µA`; `VBE = 0.7 V`; `IC = IRC = 580 µA`; `VRC = 5.8 V`;
+  `VCE = 3.5 V`; `VRB1 = 7.9 V`; `IRB1 = 7.9 µA`; `VRB2 = 2.1 V`; `IRB2 = 2.1 µA`;
+  `ICC = 587.9 µA`; `vo = 4.2 V`; `P(VCC) = 5.879 mW` (exactos).
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **coincide** (15 magnitudes y los estados; prueba: `tests/test_circuits_tramos_bjt_oficial.py`)
+- **Motivo/nota:** antes (2026-12-07) era «no soportado»: el resolutor a tramos solo admitía
+  diodos y el no lineal exige Ebers-Moll. El 2026-12-08 se añadió `tramos_bjt` (BJT a tramos
+  con `VBEon`, `β`, `VCEsat`, junto con diodos `Vγ`). No se inventa `Is`.
 
 ---
 
@@ -134,19 +135,21 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `NM = 0.32 V`. Para `vi = 1.5 V`: `vo = 4.875 V`; `P(VCC) = 62.5 µW`;
   `IB2 = 0.125 µA`. En `vi = 1.5 V` no es asignable ningún valor lógico.
 - **Netlist (transcrito):** `redes/UMA-04.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-04.net").read())
-  corre(c, Analisis("OP"))
+  m = {"Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=Fraction("0.7"), vce_sat=Fraction("0.2")),
+       "Q2": ModeloBJTTramos("Q2", beta=100, vbe_on=Fraction("0.7"), vce_sat=Fraction("0.2"))}
+  n = niveles_logicos(caracteristica_bjt(c, m, "V2", "c1", 0, 5))   # (a)
+  s = solve_piecewise_bjt(c, m)                                     # (b), vi = 1.5 V
+  n.valor_logico(Fraction("1.5"))                                   # (c)
   ```
-- **Respuesta del motor:** `InvalidCircuitError: Q1: BJT needs exactly parameters
-  ['Bf','Br','Is','Nf','Nr','Vt','polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el enunciado describe los BJT con el modelo a tramos (VBEon, β, VCEsat);
-  el motor exige Ebers-Moll con `Is` y no hay dato para fijarlo.
+- **Respuesta del motor:** `VOH = 5`; `VOL = 0.9`; `VIL = 1.4`; `VIH = 4.68`; `NM = 0.32` V.
+  `vo = 4.875 V`; `P(VCC) = 62.5 µW`; `IB2 = 0.125 µA`; `valor_logico(1.5) = None`.
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_tramos_bjt_oficial.py`)
+- **Motivo/nota:** los niveles salen del criterio de rupturas de `niveles_logicos` (VIL y VIH
+  en los extremos de la transición, extremos planos exigidos); es el que usa la solución.
+  El barrido `[0, VCC]` lo elige la prueba (recorrido de una entrada lógica).
 
 ---
 

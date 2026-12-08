@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-08 — Circuitos: BJT a tramos con diodos Vγ (`tramos_bjt`)
+
+- Nuevo `academic_core.domain.circuits.circuits.tramos_bjt`: BJT con el modelo a tramos de los enunciados (`VBEon`, `β`, `VCEsat`, opcionales `VBEsat` y `VBCon`; NPN y PNP), en el mismo circuito que diodos `ModeloDiodo`. Enumera todas las combinaciones de estados (CORTE/ACTIVA/SATURACION; tope de 6 561), resuelve cada una con el MNA exacto y comprueba sus condiciones. Si ninguna cuadra, por ejemplo con activa inversa, que no se modela, lanza `ModeloInconsistente`.
+- `caracteristica_bjt`: característica de transferencia exacta por tramos, contrastada por un segundo camino (nueva resolución en el punto medio de cada tramo); `intervalos_con`, `tramo_de`; `niveles_logicos` (VOH, VOL, VIL, VIH, NML, NMH, NM, TW, LS y `valor_logico`) con el criterio de rupturas, que exige extremos planos y rechaza lo que no es un inversor.
+- Lecturas por elemento: `corriente`, `tension_elemento`, `potencia_entregada`, `corriente_entregada`, `potencia_absorbida`.
+- Regla 11: `tests/test_circuits_tramos_bjt_oficial.py`, 45 magnitudes de UMA-01, 04, 11, 15, 17 y 20 frente a la cifra impresa, con tolerancia de media unidad de la última cifra. Coinciden las 45. `PCC` de UMA-11 queda no soportado, así que UMA-11 es **parcial**. UMA-01, 04, 15, 17 y 20 pasan de «no soportado» a **coincide**.
+- Unitarias: `tests/test_circuits_tramos_bjt.py` (26), contra fórmulas cerradas a mano, el espejo NPN↔PNP, la frontera exacta, la activa inversa (fallo cerrado), el tope y las entradas inválidas.
+- No demuestra: corrección general del modelo, efecto Early, activa inversa, MOS en el mismo circuito, ni la característica fuera del intervalo barrido.
+
 ## 2026-12-08 — Circuitos: pasada automática del contrato §2 sobre las 128 viñetas
 
 - Nuevo `docs/labs/CIRCUITS_INVENTARIO_CONTRATO.md`, generado por `tests/circuits_inventario_contrato_logica.py`, con puerta `tests/test_circuits_inventario_contrato.py`.

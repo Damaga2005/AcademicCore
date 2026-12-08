@@ -11,10 +11,10 @@ Rango de esta pasada: exámenes 7 a 11 (págs. 61-98). Fecha: 2026-12-07, reejec
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **11** (10 ejercicios del rango + 1 revisión) |
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
-| **coincide** | **1** en alcance (UMA-13) + **1** revisión (UMA-21) |
+| **coincide** | **4** en alcance (UMA-13; UMA-15, 17, 20 desde el 2026-12-08) + **1** revisión (UMA-21) |
 | **discrepa** | **0** |
-| **parcial** | **0** |
-| **no soportado** | **9** (UMA-11, 12, 14, 15, 16, 17, 18, 19, 20) |
+| **parcial** | **1** (UMA-11: niveles lógicos sí, `PCC` no) |
+| **no soportado** | **5** (UMA-12, 14, 16, 18, 19) |
 | **excluido** | 0 |
 
 Los problemas de teoría (semiconductor intrínseco/extrínseco, familias lógicas, MOS de
@@ -22,6 +22,11 @@ puerta flotante, RAM, memorias, curvas del BJT, bandas de energía...) no son ma
 calculables y no se cuentan como casos: se citan en el índice. Un conjunto que coincide
 valida solo esos ejercicios, con los modelos transcritos: no prueba la corrección general
 del motor.
+
+**Revisión 2026-12-08:** con `tramos_bjt` (BJT a tramos + diodos `Vγ`, característica de
+transferencia exacta y `niveles_logicos`), UMA-15, UMA-17 y UMA-20 pasan a **coincide** y
+UMA-11 a **parcial** (`PCC = 12 mW` sigue sin soporte). Prueba en
+`tests/test_circuits_tramos_bjt_oficial.py`.
 
 ## Lo que el motor resolvió
 

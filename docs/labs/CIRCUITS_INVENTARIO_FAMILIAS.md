@@ -30,7 +30,7 @@
 | `PARCIAL` | 9 |
 | `SIN_PRUEBA` | 0 |
 | `SIN_ENLACE` | 2 |
-| Con indicio regla 11 (ver arriba) | 53 |
+| Con indicio regla 11 (ver arriba) | 54 |
 | Excluidas | 0 |
 
 ### Por familia
@@ -45,7 +45,7 @@
 | C-06 Laplace y funciones de transferencia | 9 | 6 | 3 | 0 | 0 | 0 | 6 |
 | C-07 Dos puertos | 7 | 5 | 2 | 0 | 0 | 0 | 0 |
 | C-08 Bode, filtros y resonancia | 9 | 7 | 2 | 0 | 0 | 0 | 5 |
-| C-09 Semiconductores | 14 | 6 | 4 | 3 | 0 | 1 | 10 |
+| C-09 Semiconductores | 14 | 6 | 4 | 3 | 0 | 1 | 11 |
 | C-10 Analógico | 12 | 2 | 8 | 2 | 0 | 0 | 1 |
 | C-11 RF | 13 | 5 | 8 | 0 | 0 | 0 | 7 |
 | C-12 Energía y tecnología | 10 | 0 | 9 | 1 | 0 | 0 | 4 |
@@ -176,7 +176,7 @@
 | polarización | `CI-DEV-23`<br>`CI-DEV-32` | ENLAZADO | — | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>(+9) | `test_circuits_ejercicios_cce_resueltos.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+3) |
 | punto Q | `CI-CCE-20`<br>`CI-AC-04` | ENLAZADO | — | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci27_teoremas.py`<br>(+14) | `test_circuits_ejercicios_cce_resueltos.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+3) |
 | pequeña señal | `CI-AC-03`<br>`CI-DEV-26`<br>`CI-DEV-35` | ENLAZADO_CON_LIMITE | CI-AC-03: híbrido-π y modelo T sin r_b, r_c ni capacidades | `test_circuits_ci14_capas_asistido.py`<br>`test_circuits_ci14_convenciones_fasorial.py`<br>`test_circuits_ci14_extra.py`<br>(+10) | `test_circuits_ejercicios_cce_resueltos.py`<br>`test_circuits_mit_ocw_6012_examenes_motor.py`<br>(+3) |
-| modelos | `CI-AC-01`<br>`CI-AC-03` | PARCIAL | diodo con Vγ/Rd y BJT a tramos (VBEon, β, VCEsat) no representables en el solver no lineal (INFORME_CONSOLIDADO.md de CI-9)<br>CI-AC-03: híbrido-π y modelo T sin r_b, r_c ni capacidades | `test_circuits_ci3.py`<br>`test_circuits_ci33_extras.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>(+8) | — |
+| modelos | `CI-AC-01`<br>`CI-AC-03`<br>`c.tramos_bjt:solve_piecewise_bjt`<br>`c.tramos_bjt:caracteristica_bjt` | PARCIAL | BJT a tramos (VBEon, β, VCEsat) con diodos Vγ en tramos_bjt desde 2026-12-08; siguen sin modelo el efecto Early, la activa inversa y el MOS a tramos o de vaciamiento (INFORME_CONSOLIDADO.md de CI-9)<br>CI-AC-03: híbrido-π y modelo T sin r_b, r_c ni capacidades | `test_circuits_ci3.py`<br>`test_circuits_ci33_extras.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>(+10) | `test_circuits_tramos_bjt_oficial.py` |
 | límites | — | SIN_ENLACE | no se ha identificado una operación de límites de operación del dispositivo (potencia máxima, tensiones de ruptura del BJT, área de operación segura) | — | — |
 | térmica | `CI-DEV-29`<br>`CI-DEV-11` | ENLAZADO | — | `test_circuits_ci30_semiconductores.py`<br>`test_circuits_ci9_1_semiconductores.py` | — |
 

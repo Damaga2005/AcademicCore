@@ -37,27 +37,21 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `NML = 2.25 V`; `NMH = 2.51 V`; `NM = 2.25 V`; `TW = 0.04 V`; `LS = 4.8 V`;
   `PCC = 12 mW`.
 - **Netlist (transcrito):** `redes/UMA-11.net` (D1/D2 con `Vγ = 0.7 V`; Q1 a tramos).
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
-  c, inf = parse_spice(open("redes/UMA-11.net").read())
-  corre(c, Analisis("OP"))
-  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction(7, 10)),
-                      "D2": ModeloDiodo("D2", kind="VGAMMA", vgamma=Fraction(7, 10))})
+  m = {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction("0.7")),
+       "D2": ModeloDiodo("D2", kind="VGAMMA", vgamma=Fraction("0.7")),
+       "Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=Fraction("0.7"), vce_sat=Fraction("0.2"))}
+  n = niveles_logicos(caracteristica_bjt(c, m, "V2", "c", 0, 5))
   ```
-- **Respuesta del motor:** `parse_spice` avisa: «D1: modelo DG no declarado: sin parámetros
-  del motor» (ídem D2 y Q1). `corre` lanza `InvalidCircuitError: D1: diode needs exactly
-  parameters ['Is', 'Vt', 'n'], got []`. `solve_piecewise` lanza `ModeloInconsistente`:
-  «D1 OFF sin Vth que mirar (sin Vth en bornes de D1: unsupported (Q1: component type 'Q' is
-  unsupported in F8-C linear DC domain ...))» y «no resuelve: hay no lineales (Q1)».
-- **Tolerancia:** no aplica (no hay valor del motor).
-- **Estado:** **no soportado**
-- **Motivo/nota:** el BJT del enunciado es a tramos (`VBEon`, `β`, `VCEsat`) y el motor no
-  lineal exige Ebers-Moll (`Is`, `Bf`, ...); el solucionador a tramos solo admite diodos. No
-  se inventan `Is` ni `Vt` para forzar el punto. Tampoco hay calculadora de familias lógicas
-  (niveles, márgenes, consumo estático).
+- **Respuesta del motor:** `VOH = 5`; `VOL = 0.2`; `VIL = 2.45`; `VIH = 2.4932`;
+  `NML = 2.25`; `NMH = 2.5068`; `NM = 2.25`; `TW = 0.0432`; `LS = 4.8` (V, exactos).
+  `PCC`: el motor no lo calcula.
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **parcial** (9 magnitudes coinciden; `PCC = 12 mW` no soportado)
+- **Motivo/nota:** la solución redondea a dos decimales (`2.49`, `2.51`, `0.04`). `PCC` no se
+  ajusta: no se identifica la definición que da 12 mW (la media de los dos estados daría
+  6 mW). Prueba: `tests/test_circuits_tramos_bjt_oficial.py`.
 
 ---
 
@@ -169,18 +163,19 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** corte (`vi ≤ 2·VBEon = 1.4 V`): `vo = 2.5 V`;
   saturación (`vi ≥ 1.423 V`): `vo = VCEsat = 0.2 V`.
 - **Netlist (transcrito):** `redes/UMA-15.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  c, inf = parse_spice(open("redes/UMA-15.net").read())
-  corre(c, Analisis("OP"))
+  car = caracteristica_bjt(c, {"Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=Fraction("0.7"),
+                                                     vce_sat=Fraction("0.2"))}, "V2", "c", 0, 5)
+  car.tramos; car.intervalos_con("Q1", "CORTE"); car.tramo_de({"Q1": "SATURACION"})
   ```
-- **Respuesta del motor:** `parse_spice` avisa: «Q1: modelo QP no declarado: sin parámetros
-  del motor». `corre` lanza `InvalidCircuitError: Q1: BJT needs exactly parameters
-  ['Bf', 'Br', 'Is', 'Nf', 'Nr', 'Vt', 'polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el BJT del enunciado es a tramos y además se pide una **expresión
-  simbólica** por regiones, que el motor no produce.
+- **Respuesta del motor:** corte en `[0, 1.4]` con `vo = 2.5` (pendiente 0); activa en
+  `[1.4, 1.423]` con `vo = −100·vi + 142.5`; saturación en `[1.423, 5]` con `vo = 0.2`
+  (pendiente 0). Exacto.
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_tramos_bjt_oficial.py`)
+- **Motivo/nota:** la «expresión analítica» de cada región la da el motor como pendiente y
+  ordenada exactas de cada tramo (`TramoBJT`). El barrido `[0, VCC]` lo elige la prueba.
 
 ---
 
@@ -231,18 +226,13 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   corte y saturación de UMA-15).
 - **Netlist (transcrito):** el mismo circuito que `redes/UMA-15.net` (se copia en
   `redes/UMA-17.net`).
-- **Llamada al motor:**
-  ```python
-  c, inf = parse_spice(open("redes/UMA-17.net").read())
-  corre(c, Analisis("OP"))
-  ```
-- **Respuesta del motor:** `InvalidCircuitError: Q1: BJT needs exactly parameters
-  ['Bf', 'Br', 'Is', 'Nf', 'Nr', 'Vt', 'polarity'], got []` (mismo fallo que UMA-15).
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** repite la red de UMA-15 y añade el tramo activo; se cataloga aparte para
-  no dar por cubierto lo que pide de más. El motor no resuelve el BJT a tramos ni produce la
-  expresión simbólica.
+- **Llamada al motor (2026-12-08):** la de UMA-15 con `redes/UMA-17.net`, y
+  `car.intervalos_con("Q1", "ACTIVA")`, `car.tramo_de({"Q1": "ACTIVA"})`.
+- **Respuesta del motor:** activa en `[1.4, 1.423]` (un único intervalo), con
+  `vo = −100·vi + 142.5`.
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_tramos_bjt_oficial.py`)
+- **Motivo/nota:** se mantiene aparte de UMA-15 porque pide además el intervalo de activa.
 
 ---
 
@@ -319,20 +309,19 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** `vi ≥ 1.17 V`; `vo = 0.3 V`; `P(VCC) = 2.35 mW`
   (la solución imprime «2,35mA»; dimensionalmente es potencia: `5 V × 0.47 mA`).
 - **Netlist (transcrito):** `redes/UMA-20.net` (`vi = 2 V`; D1 = Ds entre base y colector).
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  c, inf = parse_spice(open("redes/UMA-20.net").read())
-  corre(c, Analisis("OP"))
-  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction(2, 5))})
+  m = {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction("0.4")),
+       "Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=Fraction("0.7"), vce_sat=Fraction("0.2"))}
+  caracteristica_bjt(c, m, "V2", "c", 0, 5).intervalos_con({"D1": "ON", "Q1": "ACTIVA"})  # (a)
+  s = solve_piecewise_bjt(c, m); s.v("c"); s.potencia_entregada("V1")                      # (b)
   ```
-- **Respuesta del motor:** `corre` lanza `InvalidCircuitError: Q1: BJT needs exactly
-  parameters ['Bf', 'Br', 'Is', 'Nf', 'Nr', 'Vt', 'polarity'], got []`.
-  `solve_piecewise` lanza `ModeloInconsistente` («unsupported (Q1: component type 'Q' is
-  unsupported in F8-C linear DC domain ...)», «no resuelve: hay no lineales (Q1)»).
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** BJT a tramos + diodo `Vγ`; el motor no representa ninguno de los dos
-  modelos en este circuito. El rango de `vi` es además simbólico.
+- **Respuesta del motor:** (a) `[1.17, 5]` (un intervalo hasta el final del barrido);
+  (b) `D1 ON, Q1 ACTIVA`, `vo = 0.3 V`, `P(VCC) = 2.35 mW`.
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_tramos_bjt_oficial.py`)
+- **Motivo/nota:** «vi ≥ 1.17 V» se contrasta en el extremo inferior; que siga valiendo por
+  encima de `VCC = 5 V` (fin del barrido que elige la prueba) no se comprueba.
 
 ---
 
@@ -372,14 +361,14 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 
 | Id | Examen | Problema | Estado |
 |---|---|---|---|
-| UMA-11 | 7 | P1 | no soportado |
+| UMA-11 | 7 | P1 | parcial |
 | UMA-12 | 8 | P1 | no soportado |
 | UMA-13 | 8 | P3(a) | **coincide** |
 | UMA-14 | 8 | P3(b) | no soportado |
-| UMA-15 | 9 | P1 | no soportado |
+| UMA-15 | 9 | P1 | **coincide** |
 | UMA-16 | 9 | P2 | no soportado |
-| UMA-17 | 10 | P2 | no soportado |
+| UMA-17 | 10 | P2 | **coincide** |
 | UMA-18 | 10 | P3 | no soportado |
 | UMA-19 | 11 | P5 | no soportado |
-| UMA-20 | 11 | P6 | no soportado |
+| UMA-20 | 11 | P6 | **coincide** |
 | UMA-21 | (revisión de UMA-05a) | — | **coincide** |

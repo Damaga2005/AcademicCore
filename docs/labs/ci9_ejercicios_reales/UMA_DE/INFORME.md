@@ -11,16 +11,21 @@ Fecha: 2026-12-07.
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **10** |
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
-| **coincide** | **3** (UMA-06, UMA-07, UMA-10) |
+| **coincide** | **5** (UMA-06, UMA-07, UMA-10; UMA-01 y UMA-04 desde el 2026-12-08) |
 | **discrepa** | **0** |
 | **parcial** | **3** (UMA-03, UMA-05, UMA-09) |
-| **no soportado** | **4** (UMA-01, UMA-02, UMA-04, UMA-08) |
+| **no soportado** | **2** (UMA-02, UMA-08: MOS de empobrecimiento) |
 | **excluido** | 0 |
 
 Los problemas de teoría (bandas de energía, unión PN cualitativa, familias lógicas, memorias RAM,
 estructura MOS, etc.) no son magnitudes calculables y no se cuentan como casos: se citan en el
 índice. Un conjunto que coincide valida solo esos ejercicios, con los modelos transcritos: no
 prueba la corrección general del motor.
+
+**Revisión 2026-12-08:** UMA-01 y UMA-04 pasan de «no soportado» a **coincide** con el nuevo
+`tramos_bjt` (BJT a tramos con `VBEon`, `β`, `VCEsat`, junto con diodos `Vγ`); prueba en
+`tests/test_circuits_tramos_bjt_oficial.py`. La revisión de UMA-05 a «coincide» está en
+`../UMA_DE_2/CATALOGO.md` (UMA-21) y no se refleja en esta tabla.
 
 ## Lo que el motor resolvió
 
