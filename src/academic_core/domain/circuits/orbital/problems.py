@@ -28,6 +28,7 @@ from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.orbital import statement as S
 from academic_core.domain.circuits.orbital.interplanetary import (
     GravityAssist,
@@ -1514,4 +1515,26 @@ def orbita_repeticion_j2(*, mu: str, body_radius: str, j2: str, sidereal_day: st
         S.parse_positive(a, "length", label="semieje mayor"), S.parse_positive(mu, "mu", label="mu"),
         S.parse_positive(body_radius, "length", label="radio del cuerpo"), _number(j2, "J2"), _number(e, "e"))
     require_verified(res.checks, "órbita de repetición con J2")
+    return res
+
+
+# -- AE orientación de la Tierra (IAU 1976/1980/1982/1994) -------------------------------------
+
+def orientacion_tierra_iau1980(*, date: str, ut1_minus_utc: str, xp: str, yp: str,
+                               dpsi: str = "0 arcsec", deps: str = "0 arcsec"):
+    """Matriz GCRS → ITRS clásica en un instante UTC con los datos del IERS del enunciado."""
+    from academic_core.domain.circuits.orbital import earth_attitude as EA
+
+    when = S.parse_date(date)
+    ctx = make_context()
+
+    def arcsec(text: str, label: str) -> Decimal:
+        return ctx.divide(ctx.multiply(S.parse(text, "angle", label=label), Decimal(648000)), decimal_pi())
+
+    sec = ctx.add(Decimal(when.second), ctx.divide(Decimal(when.microsecond), Decimal(1000000)))
+    res = EA.earth_attitude_iau1980(when.year, when.month, when.day, when.hour, when.minute, sec,
+                                    S.parse(ut1_minus_utc, "time", label="UT1 − UTC"),
+                                    arcsec(xp, "xp"), arcsec(yp, "yp"), arcsec(dpsi, "dψ"),
+                                    arcsec(deps, "dε"))
+    require_verified(res.checks, "orientación de la Tierra")
     return res

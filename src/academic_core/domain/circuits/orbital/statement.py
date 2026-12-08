@@ -128,8 +128,11 @@ def parse(text: str, kind: str, *, label: str = "dato",
             return value
         if unit in ("deg", "°"):
             return ctx.divide(ctx.multiply(value, decimal_pi()), Decimal(180))
+        if unit in ("arcsec", "mas"):
+            per = Decimal(648000) if unit == "arcsec" else Decimal(648000000)
+            return ctx.divide(ctx.multiply(value, decimal_pi()), per)
         raise ControlError(ControlStatus.INVALID,
-                           f"{label}: unidad de ángulo no admitida {unit!r} (rad, deg)")
+                           f"{label}: unidad de ángulo no admitida {unit!r} (rad, deg, arcsec, mas)")
     if kind == "angular_rate":
         rates = {"rad/s": Decimal(1), "deg/s": Decimal(1), "deg/day": Decimal(86400)}
         if unit not in rates:

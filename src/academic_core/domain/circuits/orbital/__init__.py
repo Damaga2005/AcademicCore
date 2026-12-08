@@ -212,6 +212,15 @@ from academic_core.domain.circuits.orbital.ascent import (  # noqa: E402
     multistage_ascent,
     gravity_turn,
 )
+from academic_core.domain.circuits.orbital.earth_attitude import (  # noqa: E402
+    EARTH_ATTITUDE_VERSION,
+    EarthAttitude,
+    earth_attitude_iau1980,
+    gmst_iau1982,
+    nutation_iau1980,
+    precession_matrix_iau1976,
+    tai_minus_utc,
+)
 from academic_core.domain.circuits.orbital.astrometry import (  # noqa: E402
     ASTROMETRY_VERSION,
     Nutation,
@@ -269,6 +278,8 @@ from academic_core.domain.circuits.orbital.us76_upper import (
 ENGINE_VERSION = "f16-orbital/1"
 
 __all__ = [
+    "EARTH_ATTITUDE_VERSION", "EarthAttitude", "earth_attitude_iau1980", "gmst_iau1982",
+    "nutation_iau1980", "precession_matrix_iau1976", "tai_minus_utc",
     "ENGINE_VERSION",
     "EARTH", "CentralBody", "make_body",
     "G_NEWTON", "G_PROVENANCE", "EARTH_MASS_KG", "EARTH_RADIUS_M",

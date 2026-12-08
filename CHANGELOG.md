@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: inventario de certificación y orientación de la Tierra IAU 1976/1980 (A-02)
+
+- `tools/aero_cert_inventario.py` y `tools/aero_cert_gate.py`: inventario canónico de A-01, A-02 y A-03, con un estado por
+  ítem (OFICIAL, PUBLICADA, ORACULO, PARCIAL, HUECO, NA). La puerta falla mientras haya huecos: **no certificado**
+  (`docs/labs/AEROSPACE_CERTIFICACION_A01_A03.md`). `tests/test_aero_cert_inventario.py` vigila su coherencia.
+- `orbital/earth_attitude.py` (`ae-earth-attitude/1`):
+  - TAI−UTC del IERS (1972-2028);
+  - TT y UT1;
+  - precesión IAU 1976 y nutación IAU 1980 de 106 términos (ERFA/SOFA);
+  - oblicuidad, EE 1994, GMST 1982 y GAST;
+  - movimiento del polo IERS 1996.
+
+  Entrada pública: `problems.orientacion_tierra_iau1980`. El parser admite ángulos en `arcsec` y `mas`.
+- Validación oficial (`tests/test_aero_validacion_oficial_sofa.py`): el ejemplo §5.2 del cookbook IAU *SOFA Tools
+  for Earth Attitude* coincide en 33/33 cifras. Hay 4 excluidos (IAU 2000/2006, no implementados).
+- Tests de dominio `tests/test_aero_orientacion_tierra.py`. Mutaciones 12/12.
+
 ## 2026-12-08 - AerospaceLab: ejemplos resueltos de *Orbital Mechanics Notes* (A-01, undécimo corte)
 
 - Motor nuevo o ampliado:
