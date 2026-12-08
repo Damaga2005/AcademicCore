@@ -51,6 +51,8 @@ PDF = {
             "83dc3306f6552af860ad62b81fddb91bfb377ee82dd6ed7f61430a91f050986b"),
     "t05": ("static_resources/7ea55998597fbe0100a23f64355be589_MIT6_004s09_tutor05_sol.pdf",
             "7037ba21e0982779c5d2aba35f0917d7bcd74cf3bd77d1ef990f6e6f8d65c798"),
+    "guia": ("static_resources/8aab78cf087999514dd6e0b73c6ab43e_MIT6_004s09_study_digital_guide.pdf",
+             "65532742c30024785505519d5ee668132c1479724b3f9afda690bd19ba7ecb47"),
 }
 
 # (id, pdf, página, zona x0 y0 x1 y1, lo impreso)
@@ -246,3 +248,116 @@ def test_recuento():
     n = len(ids) - len(DISCREPAN)
     assert (f"en el alcance {len(ids)}; coinciden {n}; discrepan {len(DISCREPAN)}; sin "
             f"soporte 0 (de las {len(ids)}); fuera\ndel alcance {len(SIN_SOPORTE)}") in doc
+
+
+# -- mapas de Karnaugh (corte 4, §13.6) -------------------------------------------------------
+#
+# Ejercicio oficial: T5, problema 3.A (p. 5): «Circle the prime implicants in the Karnaugh
+# maps and write a minimal sum-of-products expression for each of the maps»; el mapa de
+# arriba de la p. 5 es el del problema anterior, con la misma pregunta. Respuesta oficial:
+# **manuscrita** en la p. 6 de la solución, transcrita aquí (``*`` es AND, ``'`` la barra).
+#
+# Lo que transcribe la prueba: zona (200 ppp), las celdas tal como están impresas (fila a
+# fila, en el orden de la imagen), las letras de los rótulos y la respuesta oficial. El
+# motor hace el resto: ``leer_karnaugh`` (imagen → tabla), ``texto_karnaugh`` y
+# ``digital_lab.karnaugh`` (tabla → todas las sumas de productos mínimas). Coincide si la
+# respuesta oficial es, **término a término**, una de las soluciones mínimas del motor.
+#
+# (id, pdf, página, zona, columnas, filas, celdas impresas, respuesta oficial)
+MAPAS = [
+    ("t05-p5-km", "t05", 5, (25, 85, 600, 575), "AB", "CD",
+     ["0111", "1111", "1111", "0000"], "F = D + A*C' + B*C'"),
+    ("t05-p5-km-a", "t05", 5, (350, 835, 700, 1115), "AB", "C",
+     ["0001", "1100"], "F = A*B'*C' + A'*C"),
+    ("t05-p5-km-b", "t05", 5, (860, 710, 1260, 1115), "AB", "CD",
+     ["1011", "1000", "00X0", "11X1"], "F = C*D' + A*D' + A'*B'*C'"),
+    ("t05-p5-km-c", "t05", 5, (360, 1325, 700, 1600), "AB", "C",
+     ["1011", "1000"], "F = A*C' + A'*B'"),
+    ("t05-p5-km-d", "t05", 5, (875, 1200, 1280, 1600), "AB", "CD",
+     ["1011", "1000", "1000", "1101"], "F = B'*D' + A'*B' + A'*C*D' + A*C'*D'"),
+]
+
+# En el alcance pero el motor **no los lee** (cuentan como sin soporte; la prueba exige que
+# fallen cerrado): guía de estudio de lógica digital de 6.004 (2009), p. 17.
+MAPAS_SIN_SOPORTE = [
+    ("guia-p17-km-1", "guia", 17, (760, 520, 1130, 780),
+     "Z = tabla 000→1, 001→0, 010→X, 011→0, 100→1, 101→X, 110→X, 111→X",
+     "la solución dibuja los lazos sobre las celdas"),
+    ("guia-p17-km-2", "guia", 17, (430, 1170, 770, 1460), "OUT = C' + B + A",
+     "lazos dibujados sobre las celdas"),
+    ("guia-p17-km-3", "guia", 17, (1020, 1150, 1400, 1540), "OUT = B'*D' + B*D",
+     "lazos dibujados; esquina sin recuadrar"),
+]
+
+# Fuera del alcance de este corte (manuscrito); se exige que no dé lectura.
+MAPAS_FUERA = [
+    ("t05-p2-km", "t05", 2, (130, 1340, 760, 1730), "mapa manuscrito"),
+]
+
+
+def _terminos(e) -> frozenset:
+    """Suma de productos como conjunto de términos (cada término, conjunto de literales):
+    solo para comparar sin que importe el orden. No resuelve nada."""
+    from academic_core.domain.digital.boolean.expr import And, Not, Or, Var
+
+    def lit(x):
+        if isinstance(x, Var):
+            return (x.name, True)
+        assert isinstance(x, Not) and isinstance(x.arg, Var), x
+        return (x.arg.name, False)
+
+    def termino(t):
+        return frozenset(lit(x) for x in (t.args if isinstance(t, And) else (t,)))
+
+    return frozenset(termino(t) for t in (e.args if isinstance(e, Or) else (e,)))
+
+
+@pytest.mark.parametrize("caso", MAPAS, ids=[c[0] for c in MAPAS])
+def test_mapa_oficial(caso, paginas):
+    from academic_core.application import digital_lab
+    from academic_core.application.digital_lectura_imagen import (
+        leer_karnaugh,
+        rejilla_karnaugh,
+        texto_karnaugh,
+    )
+    id_, pdf, pag, zona, cols, fils, celdas, oficial = caso
+    lec = leer_karnaugh(_recorte(paginas(pdf, pag), zona)).lectura
+    assert lec.tabla is not None, (id_, lec.error)
+    # lo leído, igual que lo impreso
+    assert "".join(lec.columnas) == cols and "".join(lec.filas) == fils, (id_, lec.columnas,
+                                                                          lec.filas)
+    cuerpo = ["".join(f[1:]) for f in rejilla_karnaugh(lec)[1:]]
+    assert cuerpo == celdas, (id_, cuerpo)
+    # el motor resuelve: sumas de productos mínimas del mapa leído
+    soluciones = digital_lab.karnaugh(texto_karnaugh(lec.tabla)).soluciones
+    nombre, (respuesta,) = _impreso(oficial)
+    assert nombre == "F"
+    assert _terminos(respuesta) in {_terminos(parse_expr(s)) for s in soluciones}, (
+        id_, soluciones)
+
+
+@pytest.mark.parametrize("caso", MAPAS_SIN_SOPORTE + MAPAS_FUERA,
+                         ids=[c[0] for c in MAPAS_SIN_SOPORTE + MAPAS_FUERA])
+def test_mapa_sin_soporte_no_da_lectura(caso, paginas):
+    from academic_core.application.digital_lectura_imagen import leer_karnaugh
+    _id, pdf, pag, zona, *_resto = caso
+    lec = leer_karnaugh(_recorte(paginas(pdf, pag), zona)).lectura
+    assert lec.tabla is None and lec.error is not None and lec.revisar
+
+
+def test_recuento_mapas():
+    """El catálogo de mapas (``DIGITAL_DL11_MATRIX.md`` §3.2) dice lo mismo que esta prueba."""
+    import pathlib
+    ids = [c[0] for c in MAPAS] + [c[0] for c in MAPAS_SIN_SOPORTE]
+    assert len(ids) == len(set(ids)) == 8
+    doc = (pathlib.Path(__file__).resolve().parents[1] / "docs" / "labs"
+           / "DIGITAL_DL11_MATRIX.md").read_text(encoding="utf-8")
+    sec = doc.split("\n## 3.2 ", 1)[1].split("\n## ", 1)[0]
+    filas = dict(re.findall(r"^\| ([a-z0-9-]+) \|.*\| \**(coincide|discrepa|sin soporte|fuera)"
+                            r"\**[^|]*\|$", sec, re.MULTILINE))
+    assert {k for k, v in filas.items() if v == "coincide"} == {c[0] for c in MAPAS}
+    assert {k for k, v in filas.items() if v == "sin soporte"} == {
+        c[0] for c in MAPAS_SIN_SOPORTE}
+    assert {k for k, v in filas.items() if v == "fuera"} == {c[0] for c in MAPAS_FUERA}
+    assert (f"mapas en el alcance {len(ids)}; coinciden {len(MAPAS)}; discrepan 0; sin "
+            f"soporte {len(MAPAS_SIN_SOPORTE)}; fuera del alcance {len(MAPAS_FUERA)}") in sec

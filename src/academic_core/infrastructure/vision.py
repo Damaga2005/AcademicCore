@@ -494,10 +494,30 @@ def celdas(gris) -> list[list[Caja | None]]:
     zonas = [Caja(int(x), int(y), int(x + cw), int(y + ch))
              for x, y, cw, ch, _a in st[1:]
              if x > 0 and y > 0 and x + cw < w and y + ch < h and cw >= 4 and ch >= 4]
+    # una celda partida por una diagonal (la esquina «AB\\CD» de un mapa de Karnaugh): dos
+    # zonas con casi la misma caja son una sola celda
+    unidas: list[Caja] = []
+    for z in zonas:
+        for i, o in enumerate(unidas):
+            ix = min(z.x1, o.x1) - max(z.x0, o.x0)
+            iy = min(z.y1, o.y1) - max(z.y0, o.y0)
+            az, ao = z.ancho * z.alto, o.ancho * o.alto
+            # de tamaño parecido y solapadas en más de la mitad (dos celdas de una rejilla
+            # nunca se solapan: las separa la raya)
+            if ix > 0 and iy > 0 and max(az, ao) <= 2 * min(az, ao) \
+                    and 2 * ix * iy >= min(az, ao):
+                unidas[i] = Caja(min(z.x0, o.x0), min(z.y0, o.y0), max(z.x1, o.x1),
+                                 max(z.y1, o.y1))
+                break
+        else:
+            unidas.append(z)
+    zonas = unidas
     # fuera las que contienen el centro de otra (el hueco entre la tabla y sus celdas)
+    # (un agujero diminuto dentro de una celda, como el que dejan dos «1» que se tocan por
+    # la base, no cuenta: medido, quitaba la celda «11» de un mapa de Karnaugh)
     zonas = [z for z in zonas
              if not any(o is not z and z.contiene(*o.centro) and o.ancho * o.alto
-                        < z.ancho * z.alto for o in zonas)]
+                        < z.ancho * z.alto and min(o.ancho, o.alto) >= 8 for o in zonas)]
     if not zonas:
         return []
     grande = max(z.ancho * z.alto for z in zonas)
@@ -519,8 +539,15 @@ def celdas(gris) -> list[list[Caja | None]]:
         fila: list[Caja | None] = [None] * len(xs)
         for z in f:
             k = min(range(len(xs)), key=lambda i: abs(xs[i] - z.centro[0]))
-            if fila[k] is not None:
-                return []                          # dos celdas en el mismo sitio: no es tabla
+            o = fila[k]
+            if o is not None:
+                # dos trozos en el mismo sitio: si juntos caben en una celda, son una celda
+                # partida (la diagonal de la esquina de un mapa y el texto que la toca); si
+                # no, no es una tabla
+                u = Caja(min(o.x0, z.x0), min(o.y0, z.y0), max(o.x1, z.x1), max(o.y1, z.y1))
+                if 4 * u.ancho > 5 * ancho or 4 * u.alto > 5 * alto:
+                    return []
+                z = u
             fila[k] = z
         rejilla.append(fila)
     return rejilla
@@ -672,6 +699,186 @@ def texto_de_celdas(gris, rejilla: list[list[Caja | None]], *,
     return out
 
 
+# -- rótulos alrededor de una rejilla (mapas de Karnaugh) --------------------------------------
+
+def _caja_de(rejilla: list[list[Caja | None]]) -> Caja | None:
+    cs = [c for f in rejilla for c in f if c is not None]
+    if not cs:
+        return None
+    return Caja(min(c.x0 for c in cs), min(c.y0 for c in cs),
+                max(c.x1 for c in cs), max(c.y1 for c in cs))
+
+
+_CONFUNDE_CODIGO = re.compile(r"[01OIL]{1,2}")
+_ROTULO = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_CODIGO_01 = re.compile(r"[01]{1,2}")
+
+
+def _leer_rotulo(rec, un_trazo: bool, cancelacion: Cancelacion | None) -> tuple[str, float]:
+    """Un rótulo leído como una línea y con solo mayúsculas y cifras (medido: psm 8 lee
+    «11» como «a» o «mn» y «01» como «OL»), a su tamaño y ampliado: si las dos lecturas
+    no coinciden, confianza 0 (medido: ampliada, una «P» suelta no se leía). Con un solo
+    trazo se lee además como carácter suelto, con la misma regla."""
+    _cv2, np = _cv()
+    rec = np.pad(rec, 20, constant_values=255)
+    lecturas: list[tuple[str, float]] = []
+    modos = [7, 10] if un_trazo else [7]
+    for img in (rec, escalar_para_ocr(rec)[0]):
+        for psm in modos:
+            ps = [p for p in palabras(img, psm=psm, lista_blanca=_ROTULO,
+                                      cancelacion=cancelacion) if p.texto.strip()]
+            if ps:
+                lecturas.append(("".join(p.texto for p in ps), min(p.confianza for p in ps)))
+    if not lecturas:
+        return "", 0.0
+    texto, conf = lecturas[0]
+    if any(t != texto for t, _c in lecturas):
+        conf = 0.0
+    if _CONFUNDE_CODIGO.fullmatch(texto) and not _CODIGO_01.fullmatch(texto):
+        # letras que se confunden con 0 y 1 («OL», «O1»): se relee solo con «0» y «1»;
+        # si así sale un código, se toma, **con confianza 0** (dudoso: lo revisa la persona)
+        qs = [q for q in palabras(rec, psm=7, lista_blanca="01", cancelacion=cancelacion)
+              if q.texto.strip()]
+        alt = "".join(q.texto for q in qs)
+        if _CODIGO_01.fullmatch(alt) and len(alt) == len(texto):
+            texto, conf = alt, 0.0
+    return texto, conf
+
+
+def rotulos(gris, rejilla: list[list[Caja | None]], *,
+            cancelacion: Cancelacion | None = None) -> list[PalabraOCR]:
+    """Lo escrito **fuera** de la rejilla (nombres, códigos, letras de corchetes), con su
+    caja en coordenadas de la imagen.
+
+    Se borra la rejilla y se quitan los trazos (rayas de los corchetes, restos de líneas:
+    componentes cuatro veces más largos que anchos) y lo que es mucho mayor que una celda.
+    Cada grupo de tinta (componentes seguidos en una línea) se lee solo, como una línea y
+    con solo mayúsculas y cifras. Variables de nombre «O», «I» o «L» se confunden con los
+    códigos: si un grupo de esas letras se relee como código, queda con confianza 0."""
+    cv2, np = _cv()
+    caja = _caja_de(rejilla)
+    if caja is None:
+        return []
+    h, w = gris.shape[:2]
+    altos = sorted(c.alto for f in rejilla for c in f if c is not None)
+    celda = altos[len(altos) // 2]
+    tin = tinta(gris).copy()
+    m = 6
+    tin[max(0, caja.y0 - m):min(h, caja.y1 + m), max(0, caja.x0 - m):min(w, caja.x1 + m)] = 0
+    # raya: cuatro veces más larga que ancha **y** larga (más de 0,6 celdas); un «1» también
+    # es fino, pero corto (medido: con solo la proporción se borraban los «1» de «11»)
+    comps = [c for c in componentes(tin)
+             if not ((4 * c.ancho <= c.alto or 4 * c.alto <= c.ancho)
+                     and 5 * max(c.ancho, c.alto) > 3 * celda)
+             and 6 * c.alto >= celda and c.alto <= 2 * celda and c.ancho <= 4 * celda]
+    # se copian los grises de la imagen (con su borde suavizado) solo donde hay tinta de un
+    # rótulo; medido: en blanco y negro puro, Tesseract no veía un «11» que en gris sí lee
+    mascara = np.zeros(gris.shape[:2], np.uint8)
+    for c in comps:
+        mascara[c.y0:c.y1, c.x0:c.x1][tin[c.y0:c.y1, c.x0:c.x1] > 0] = 1
+    mascara = cv2.dilate(mascara, np.ones((3, 3), np.uint8))
+    limpia = np.where(mascara > 0, gris, 255).astype(gris.dtype)
+    # grupos de tinta: componentes seguidos en una línea (un rótulo cada uno)
+    grupos: list[list[int]] = []
+    for c in sorted(comps, key=lambda c: c.x0):
+        for g in grupos:
+            alto = max(g[3] - g[1], c.alto)
+            if abs((g[1] + g[3]) - (c.y0 + c.y1)) < alto and c.x0 - g[2] < 0.6 * alto:
+                g[:] = [min(g[0], c.x0), min(g[1], c.y0), max(g[2], c.x1), max(g[3], c.y1)]
+                break
+        else:
+            grupos.append([c.x0, c.y0, c.x1, c.y1])
+    out: list[PalabraOCR] = []
+    for x0, y0, x1, y1 in grupos:
+        g = Caja(x0, y0, x1, y1)
+        if cancelacion is not None:
+            cancelacion.comprobar()
+        texto, conf = _leer_rotulo(limpia[y0:y1, x0:x1],
+                                   len([c for c in comps if g.contiene(*c.centro)]) == 1,
+                                   cancelacion)
+        if not texto:
+            continue
+        out.append(PalabraOCR(texto, g, conf, (0, 0, 0)))
+    return out
+
+
+def esquina(gris, caja: Caja, *, cancelacion: Cancelacion | None = None,
+            margen: int = 3) -> tuple[str, float] | None:
+    """Esquina partida por una diagonal (``AB`` arriba a la derecha, ``CD`` abajo a la
+    izquierda): ``("AB CD", confianza)``, lo de arriba primero. ``None`` si no hay diagonal
+    (trazo que cruza más de 3/5 de la celda a lo ancho y a lo alto)."""
+    cv2, np = _cv()
+    x0, y0 = caja.x0 + margen, caja.y0 + margen
+    x1, y1 = caja.x1 - margen, caja.y1 - margen
+    if x1 - x0 < 8 or y1 - y0 < 8:
+        return None
+    tin = (tinta(gris)[y0:y1, x0:x1] > 0).astype(np.uint8)
+    n, lab, st, _c = cv2.connectedComponentsWithStats(tin, connectivity=8)
+    diag = [i for i in range(1, n)
+            if 5 * st[i][2] > 3 * (x1 - x0) and 5 * st[i][3] > 3 * (y1 - y0)]
+    if not diag:
+        return None
+    for i in diag:
+        tin[lab == i] = 0                  # solo los píxeles de la diagonal, no su caja
+    letras = sorted((c for c in componentes(tin) if c.alto >= 4),
+                    key=lambda c: c.y0)
+    # dos renglones: los componentes se reparten por el centro en y
+    grupos: list[list[Caja]] = []
+    for c in letras:
+        for g in grupos:
+            if abs(sum(k.y0 + k.y1 for k in g) / len(g) - (c.y0 + c.y1)) < max(k.alto for k in g):
+                g.append(c)
+                break
+        else:
+            grupos.append([c])
+    if len(grupos) != 2:
+        return ("", 0.0)
+    textos, confs = [], []
+    for g in sorted(grupos, key=lambda g: min(k.y0 for k in g)):
+        gx0, gy0 = min(k.x0 for k in g), min(k.y0 for k in g)
+        gx1, gy1 = max(k.x1 for k in g), max(k.y1 for k in g)
+        rec = np.full((gy1 - gy0, gx1 - gx0), 255, np.uint8)
+        trozo = gris[y0 + gy0:y0 + gy1, x0 + gx0:x0 + gx1]
+        sel = tin[gy0:gy1, gx0:gx1] > 0
+        rec[sel] = trozo[sel]
+        rec, _f = escalar_para_ocr(np.pad(rec, 20, constant_values=255))
+        ps = [p for p in palabras(rec, psm=7, lista_blanca=_ROTULO[10:], cancelacion=cancelacion)
+              if p.texto.strip()]
+        if not ps:
+            return ("", 0.0)
+        textos.append("".join(p.texto for p in ps))
+        confs.append(min(p.confianza for p in ps))
+    return " ".join(textos), min(confs)
+
+
+def releer_celda(gris, caja: Caja, lista_blanca: str, *, margen: int = 3,
+                 cancelacion: Cancelacion | None = None) -> tuple[str, float]:
+    """Una celda leída sola (una línea) con solo los signos de ``lista_blanca``."""
+    _cv2, np = _cv()
+    rec = gris[caja.y0 + margen:caja.y1 - margen, caja.x0 + margen:caja.x1 - margen]
+    if rec.size == 0:
+        return "", 0.0
+    rec, _f = escalar_para_ocr(np.pad(rec, 20, constant_values=255))
+    ps = [p for p in palabras(rec, psm=7, lista_blanca=lista_blanca, cancelacion=cancelacion)
+          if p.texto.strip()]
+    if not ps:
+        return "", 0.0
+    return "".join(p.texto for p in ps), min(p.confianza for p in ps)
+
+
+def tramos(rejilla: list[list[Caja | None]]) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """(columnas, filas): el tramo ``(inicio, fin)`` de cada columna y fila de la rejilla."""
+    cols = []
+    for k in range(len(rejilla[0])):
+        cs = [f[k] for f in rejilla if f[k] is not None]
+        cols.append((min(c.x0 for c in cs), max(c.x1 for c in cs)))
+    fils = []
+    for f in rejilla:
+        cs = [c for c in f if c is not None]
+        fils.append((min(c.y0 for c in cs), max(c.y1 for c in cs)))
+    return cols, fils
+
+
 # -- tablas de texto (sin rejilla) ------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -807,16 +1014,22 @@ __all__ = [
     "disponibilidad",
     "enderezar",
     "escalar_para_ocr",
+    "esquina",
     "esquinas_papel",
     "exigir",
     "filas_de_texto",
     "glifos",
+    "igualar_fondo",
     "inclinacion",
+    "limpiar_borde",
     "palabras",
     "recortar",
+    "releer_celda",
     "rotar",
+    "rotulos",
     "sin_inclinacion",
     "tesseract",
     "texto_de_celdas",
     "tinta",
+    "tramos",
 ]

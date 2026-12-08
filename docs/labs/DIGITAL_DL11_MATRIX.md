@@ -1,4 +1,4 @@
-# Diseño Digital, fase DL-11 (imagen → circuito), cortes 1, 2 y 3: matriz de trazabilidad
+# Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 a 4: matriz de trazabilidad
 
 Fecha: 2026-12-08. Rama: `claude/peaceful-shannon-ge2ab1`.
 
@@ -6,7 +6,7 @@ Alcance de DL-11 según `DIGITAL_DESIGN_LAB.md` §13 y §19: expresiones y tabla
 (opción D), después esquemas con el pipeline híbrido local (opción C, decisión D1),
 revisión obligatoria, conjunto de evaluación y pipeline genérico compartido (§13.3.3).
 
-**Estado: cortes 1 (lectura, opciones D y E), 2 (pestaña «Desde imagen») y 3 (recorte, perspectiva, enderezado y superposición) hechos; esquemas y manuscrito sin empezar; fotos medidas solo con «fotos» sintéticas.**
+**Estado: cortes 1 (lectura, opciones D y E), 2 (pestaña «Desde imagen»), 3 (recorte, perspectiva, enderezado y superposición) y 4 (mapa de Karnaugh impreso → celdas; sin agrupaciones) hechos; esquemas y manuscrito sin empezar; fotos medidas solo con «fotos» sintéticas.**
 Este corte lee **expresiones booleanas impresas de una línea** (con barras de negación) y
 **tablas de verdad impresas completas** (con rejilla, con marcos sueltos o escritas como
 texto), y recupera el diseño exacto de las imágenes PNG/SVG que exporta la propia app. Todo
@@ -14,6 +14,10 @@ local (Tesseract y OpenCV). El corte 2 (2026-12-08) añade la pestaña «Desde i
 laboratorio (§2, filas 13.4). El corte 3 (2026-12-08) añade preparar la imagen (recorte,
 perspectiva con cuatro esquinas o propuestas, enderezado) y la superposición del borrador
 sobre ella, con lo dudoso en ámbar (§13.4 pasos 2 y 3), y mide «fotos» **sintéticas** (§1.2).
+El corte 4 (2026-12-08) lee **mapas de Karnaugh impresos con las celdas recuadradas** (§13.6,
+«Mapa de Karnaugh desde foto → celdas»): códigos Gray fuera con los nombres, cabecera dentro
+(esquina con o sin diagonal) o corchetes; **no** lee las agrupaciones (lazos) dibujadas
+(§1.3, §3.2).
 **No** hay esquemas, ni manuscritos, ni Ollama, y no se ha medido ninguna foto real (§4). El umbral de aceptación del §13.5 («umbral acordado»)
 **no** se ha fijado: lo decide la persona responsable; aquí solo se miden y se registran las
 métricas (§1).
@@ -86,6 +90,7 @@ de texto agrupa «A B» en una ficha): **no resuelto**; fallan con marca.
 | 13.4 paso 2 | Recorte, perspectiva y enderezado | `vision.recortar`; `vision.enderezar` (cuatro esquinas en cualquier orden, convexas; homografía; después `igualar_fondo`, que divide por el fondo estimado y quita el grano, y `limpiar_borde`, que pasa a papel la franja del 4 % del borde salvo la tinta que entra hacia dentro); `vision.esquinas_papel` (hoja clara sobre fondo oscuro: Otsu, cierre y el mayor contorno de 4 lados, o `None`); `vision.inclinacion` (pies de los símbolos altos; búsqueda a pasos de 0,25° en ±15° y ajuste por mínimos cuadrados de una pendiente común a todas las líneas; con menos de 1° no se gira); `vision.rotar` rellena con el color del papel. Servicio: `recortar`, `corregir_perspectiva`, `proponer_esquinas`, `enderezar`. Pestaña: «Recortar» (arrastrar), «Esquinas» (cuatro clics), «Proponer esquinas», «Aplicar», «Enderezar», «Deshacer» (pila) | `test_dl11_preparar.py`: giro de PIL deshecho con ±1,0° (medido ≤ 0,43°); homografía conocida → la tinta enderezada cubre ≥ 95 % de la original y sobra ≤ 5 %; esquinas propuestas a ≤ 2 % de la diagonal; sin hoja → `None`; recorte = cortar la matriz; esquinas que no valen; borde. UI: aplicar/deshacer, arrastre con el ratón en píxeles de la imagen, esquinas propuestas, enderezar | hecho para impreso; **fotos reales no medidas** |
 | 13.4 paso 3 | Borrador superpuesto a la imagen, dudoso en ámbar | Dominio: `Elemento` (texto, caja, confianza, dudoso) por glifo y barra en `LecturaExpresion.elementos`, también en una lectura fallida (el glifo que la hace fallar va en ámbar); `LecturaTabla.marcadas` (celda de la rejilla o ficha de la tabla de texto). Servicio: `BorradorExpresion/BorradorTabla.elementos` en píxeles de la imagen leída. Pestaña: `Lienzo` dibuja las cajas (borde del acento; lo dudoso, borde y relleno de aviso del tema) con ayuda emergente «texto · confianza» | `test_dl11_lectura.py` (cajas y marcas con geometría conocida; tablas de rejilla y de texto); `test_cajas_de_la_expresion_sobre_cada_caracter` (cada caja sobre el carácter que dibujó la prueba); `test_cajas_de_las_tablas`; UI: el píxel del borde tiene el color de aviso o el de acento del tema | hecho |
 | 13.4 paso 7 | Comparar con el enunciado desde la pestaña | `comparar` de la vista: ✔, o ✘ con la combinación que difiere | `test_comparar_con_el_enunciado` | hecho |
+| 13.6 | Mapa de Karnaugh impreso → celdas (corte 4) | Dominio `lectura.leer_karnaugh` (rejilla de celdas leídas, tramos de filas y columnas y `Etiqueta`s de alrededor): tres rotulados — códigos Gray fuera (cada código va a la columna o fila que tiene debajo; los nombres, el rótulo de letras de ese lado con tantas letras como bits), cabecera dentro (primera fila y columna con códigos **Gray**; esquina «AB CD»: columnas y después filas) y corchetes (una letra por variable; cubre la celda o el par de celdas seguidas más cercano; siempre dudoso: «variables deducidas…»). Falla cerrado: códigos no Gray, nombres que faltan o sobran, códigos solo en parte, letras repetidas o de más, variable en filas y columnas, celda vacía o que no es 0/1/X (marcada), rejilla no rectangular; 2–4 variables de una letra. Visión: `rotulos` (borra la rejilla, quita rayas largas, lee cada grupo de tinta como una línea con mayúsculas y cifras, a su tamaño y ampliado: si no coinciden, confianza 0; con un solo trazo, también como carácter suelto; «OL» → «01» releído con «01», confianza 0), `tramos`, `esquina` (celda con diagonal: letras de arriba = columnas, de abajo = filas), `releer_celda`; `celdas` junta los trozos de una celda partida (diagonal) y no deja que un agujero diminuto quite una celda. Servicio `leer_karnaugh` (celdas fuera de 0/1/X o un código de una cifra entre códigos de dos se releen con esa lista, **confianza 0**), `rejilla_karnaugh`, `confirmar_karnaugh`; tipo «Mapa de Karnaugh» en la pestaña (rejilla editable, se confirma lo escrito) | `test_dl11_karnaugh.py` (oráculo independiente: función al azar y maqueta de la prueba en los tres rotulados, 150 por rotulado, órdenes Gray girados e invertidos; cada camino de fallo; rejilla editable → misma función, 120); `test_dl11_karnaugh_imagen.py` (mapas dibujados con PIL, OCR real, §1.3); validación oficial §3.2; UI: `test_mapa_de_karnaugh_leido_se_edita_y_se_confirma`, `test_mapa_no_leido_muestra_lo_leido_y_explica_el_formato`; mutación (mapas) | hecho para mapas **impresos y recuadrados**; **agrupaciones no** |
 | 13.5 | Conjunto de evaluación con métrica de exactitud | Oficial: §3. Sintético: §1 | `test_dl11_validacion_oficial.py`, `test_dl11_vision.py` | medido; **umbral no acordado** |
 
 ## 3. Validación oficial (regla 11)
@@ -169,11 +174,70 @@ de la prueba. Una coincidencia valida solo ese recorte de esa página a 200 ppp.
   borró los marcos de 1 px de las tablas limpias tipo HTML (3 pruebas en rojo); ahora el
   suavizado solo se aplica si el papel tiene gradiente (en una imagen limpia nada cambia).
 - Binarizar la imagen preparada empeoró las lecturas y dio una silenciosa: descartado.
+- **Corte 4 (mapas).** Encontrado al medir con mapas dibujados (todos fallaban cerrado,
+  ninguno silencioso, pero casi nada se leía):
+  - la detección de «cabecera dentro» se disparaba en cualquier mapa 4×4 sin rótulos;
+    ahora exige que la primera fila y la primera columna sean códigos **Gray**;
+  - el modo disperso de Tesseract leía los códigos como «oo», «U1», «mn»; psm 8 leía «11»
+    como «a» y «01» como «OL». Ahora cada grupo se lee como una línea (psm 7) con solo
+    mayúsculas y cifras;
+  - el filtro de rayas (4:1) borraba los «1» de «11» (finos); ahora una raya además tiene
+    que ser larga (más de 0,6 celdas);
+  - en blanco y negro puro Tesseract no veía un «11» que en gris lee: los rótulos se leen
+    con los grises de la imagen;
+  - ampliada, una «P» suelta no se leía: cada rótulo se lee a su tamaño y ampliado (si no
+    coinciden, confianza 0);
+  - la diagonal de la esquina partía la celda en dos con la misma posición y `celdas`
+    descartaba la rejilla entera; y el agujero de dos «1» que se tocan quitaba la celda
+    «11». Ahora los trozos que caben en una celda se juntan y un agujero de menos de 8 px
+    no cuenta;
+  - al quitar la diagonal de la esquina se borraba su caja (toda la celda): ahora solo sus
+    píxeles;
+  - en letra con remates un «1» de celda salía «4», y un «11» de la cabecera salía «1»: se
+    releen con la lista de lo que puede haber, y lo releído sale con confianza 0.
+  Los 5 mapas oficiales se volvieron a comprobar tras cada cambio.
+
+## 3.2 Validación oficial de mapas de Karnaugh (corte 4)
+
+Ejercicio: MIT OCW 6.004 (2009), tutorial 5, problema 3.A (p. 5): «Circle the prime
+implicants in the Karnaugh maps and write a minimal sum-of-products expression for each of the
+maps» (y el mapa de arriba de la p. 5, con la misma pregunta). Respuesta oficial:
+**manuscrita** en la p. 6 de la solución, transcrita en la prueba. El motor hace todo el
+camino: `leer_karnaugh` (bytes del recorte a 200 ppp → tabla), `texto_karnaugh` y
+`digital_lab.karnaugh` (todas las sumas de productos mínimas). La prueba transcribe la zona,
+las celdas tal como están impresas, las letras de los rótulos y la respuesta oficial; exige
+(1) las mismas letras y las mismas celdas, en el orden de la imagen, y (2) que la respuesta
+oficial sea, término a término, una de las soluciones mínimas del motor. Tolerancia: ninguna.
+
+| Id | Página | Oficial (p. 6) | Lee y resuelve el motor | Resultado |
+|---|---|---|---|---|
+| t05-p5-km | T5 p. 5 (arriba; códigos Gray fuera) | `F = D + AC' + BC'` | `D + AC' + BC'` (única mínima) | coincide |
+| t05-p5-km-a | T5 p. 5 (a; corchetes) | `F = AB'C' + A'C` | `A'C + AB'C'` (sale para revisar: corchetes) | coincide |
+| t05-p5-km-b | T5 p. 5 (b; corchetes, con X) | `F = CD' + AD' + A'B'C'` | `A'B'C' + AD' + CD'` (para revisar) | coincide |
+| t05-p5-km-c | T5 p. 5 (c; corchetes) | `F = AC' + A'B'` | `A'B' + AC'` (para revisar) | coincide |
+| t05-p5-km-d | T5 p. 5 (d; corchetes) | `F = B'D' + A'B' + A'CD' + AC'D'` | `A'B' + A'CD' + AC'D' + B'D'` (para revisar) | coincide |
+| guia-p17-km-1 | Guía de estudio de lógica digital, p. 17 | tabla `Z` (000→1, 001→0, 010→X, 011→0, 100→1, 101→X, 110→X, 111→X) | no lee: la solución tiene los lazos dibujados sobre las celdas | sin soporte |
+| guia-p17-km-2 | Guía, p. 17 | `OUT = C' + B + A` | no lee (lazos sobre las celdas) | sin soporte |
+| guia-p17-km-3 | Guía, p. 17 | `OUT = B'D' + BD` | no lee (lazos; esquina sin recuadrar) | sin soporte |
+| t05-p2-km | T5 p. 2 | `F = B'C' + AB' + BC` | no lee (mapa **manuscrito**) | fuera del alcance de este corte |
+
+Recuento de mapas: **mapas en el alcance 8; coinciden 5; discrepan 0; sin soporte 3; fuera del alcance 1**. Los sin soporte y el de fuera **fallan cerrado** (la prueba lo exige); los
+sin soporte cuentan como no resueltos por el motor. `test_recuento_mapas` comprueba estas
+cifras contra las listas de la prueba. Valida solo estos recortes, a 200 ppp; en los cuatro
+con corchetes la lectura sale **para revisar** (lo exige el diseño), no limpia.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
-- **Esquemas** desde imagen (§13.3.1, OpenCV + Ollama), mapas de Karnaugh, diagramas de
-  estados y cronogramas (§13.6): **sin empezar**. Ollama no está instalado; el cliente con
+- **Esquemas** desde imagen (§13.3.1, OpenCV + Ollama), diagramas de estados y cronogramas
+  (§13.6): **sin empezar**.
+- **Mapas de Karnaugh** (corte 4): solo impresos, con las celdas recuadradas, 2–4 variables
+  de una letra y rotulados de una de las tres formas de §2. **No** se leen las agrupaciones
+  (lazos) dibujadas, ni mapas con lazos encima de las celdas (3 oficiales sin soporte, §3.2),
+  ni manuscritos, ni de 5–6 variables, ni sin rejilla. Los corchetes asignan cada letra a la
+  celda o par de celdas **seguidas** más cercano: un corchete partido entre los dos bordes no
+  se entiende (falla cerrado). Mapas fotografiados: **no medidos**. Las variables «O», «I» y
+  «L» se confunden con códigos (salen con confianza 0). En el sintético, el estilo
+  «cabecera dentro» depende de leer la esquina con diagonal (§1.3). Ollama no está instalado; el cliente con
   `images` no existe.
 - **Interfaz**: la barra es de actividad, sin porcentaje (Tesseract no da progreso). Probada
   solo offscreen (sin pantalla real ni lector de pantalla). Las cajas superpuestas no son

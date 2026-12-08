@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-11 corte 4: mapa de Karnaugh desde imagen
+
+- La pestaña «Desde imagen» lee mapas de Karnaugh impresos con las celdas recuadradas, rotulados con códigos Gray fuera, con la cabecera dentro (esquina con o sin diagonal) o con corchetes; 2 a 4 variables de una letra. El mapa leído se edita como rejilla y se confirma lo que queda escrito; va a Karnaugh, al Álgebra o al editor. Falla cerrado si los códigos no son Gray, faltan o sobran nombres o una celda no es 0/1/X; deducir las variables de los corchetes siempre sale para revisar. No lee las agrupaciones dibujadas.
+- Validación oficial (MIT 6.004, tutorial 5): 5 mapas leídos y resueltos dan la suma de productos mínima oficial; 3 de la guía de estudio con lazos sobre las celdas no se leen (sin soporte) y uno manuscrito queda fuera; todos fallan cerrado.
+- Visión: rótulos leídos grupo a grupo, a dos tamaños, con confianza 0 si no coinciden; la celda partida por una diagonal cuenta como una; un agujero diminuto ya no borra una celda.
+- Pruebas: `tests/test_dl11_karnaugh.py` (oráculo independiente en los tres rotulados y caminos de fallo), `tests/test_dl11_karnaugh_imagen.py` (mapas dibujados, OCR real, 0 errores silenciosos), casos oficiales y de UI; mutantes de mapas en `tools/dl11_mutacion.py`.
+
 ## 2026-12-08 - Diseño Digital, DL-11 corte 3: preparar la imagen y superposición
 
 - Pestaña «Desde imagen»: recortar arrastrando, corregir la perspectiva con cuatro esquinas (marcadas o propuestas buscando la hoja), enderezar el texto inclinado y deshacer. El borrador se superpone a la imagen con una caja por carácter, barra, celda o ficha; lo dudoso, en el color de aviso del tema.

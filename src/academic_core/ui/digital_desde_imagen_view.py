@@ -218,7 +218,7 @@ class DigitalDesdeImagenView(QWidget):
         super().__init__(parent)
         self._datos: bytes | None = None
         self._deshacer: list[bytes] = []   # imágenes anteriores a recortar o enderezar
-        self._resultado = None            # BorradorExpresion | BorradorTabla | DisenoIncrustado
+        self._resultado = None   # BorradorExpresion | BorradorTabla | BorradorKarnaugh | DisenoIncrustado
         self._cancelacion: LI.Cancelacion | None = None
         self._worker: ServiceWorker | None = None
         self.setAcceptDrops(True)
@@ -578,22 +578,38 @@ class DigitalDesdeImagenView(QWidget):
             self._pon_estado(r.estado, lec.expr is not None, lec.revisar)
             self._pon_notas(lec.error, lec.dudosos, lec.avisos, lec.cambios)
             self.imagen.elementos = r.elementos
+        elif isinstance(r, LI.BorradorKarnaugh):
+            lec = r.lectura
+            self.pila.setCurrentWidget(self.tabla)
+            filas = (LI.rejilla_karnaugh(lec) if lec.tabla is not None
+                     else [list(f) for f in r.celdas])
+            self._pon_rejilla(filas)
+            self._pon_estado(r.estado, lec.tabla is not None, lec.revisar)
+            nota = ("Para confirmarlo a mano, deja en la esquina los nombres («AB CD»: "
+                    "columnas y filas), en la primera fila los códigos Gray de las columnas y "
+                    "en la primera columna los de las filas.")
+            notas = () if lec.tabla is not None else (nota,)
+            self._pon_notas(lec.error, lec.dudosos, lec.avisos + notas, lec.cambios)
+            self.imagen.elementos = r.elementos
         else:
             lec = r.lectura
             self.pila.setCurrentWidget(self.tabla)
             filas = _filas_de(lec) if lec.tabla is not None else [list(f) for f in r.celdas]
-            n = max((len(f) for f in filas), default=0)
-            self.tabla.clear()
-            self.tabla.setRowCount(len(filas))
-            self.tabla.setColumnCount(n)
-            for i, f in enumerate(filas):
-                for k in range(n):
-                    self.tabla.setItem(i, k, QTableWidgetItem(f[k] if k < len(f) else ""))
+            self._pon_rejilla(filas)
             self._pon_estado(r.estado, lec.tabla is not None, lec.revisar)
             self._pon_notas(lec.error, lec.dudosos, (), lec.cambios)
             self.imagen.elementos = r.elementos
         self.imagen.update()
         self._fin_hilo()
+
+    def _pon_rejilla(self, filas) -> None:
+        n = max((len(f) for f in filas), default=0)
+        self.tabla.clear()
+        self.tabla.setRowCount(len(filas))
+        self.tabla.setColumnCount(n)
+        for i, f in enumerate(filas):
+            for k in range(n):
+                self.tabla.setItem(i, k, QTableWidgetItem(f[k] if k < len(f) else ""))
 
     def _pon_estado(self, rotulo: str, leida: bool, revisar: bool) -> None:
         if not leida:
@@ -637,6 +653,8 @@ class DigitalDesdeImagenView(QWidget):
         """Lo que queda escrito, como función: ``ExpresionConfirmada`` o ``TruthTable``."""
         if isinstance(self._resultado, LI.BorradorTabla):
             return LI.confirmar_tabla(self._celdas())
+        if isinstance(self._resultado, LI.BorradorKarnaugh):
+            return LI.confirmar_karnaugh(self._celdas())
         if isinstance(self._resultado, LI.BorradorExpresion) or self.expr.text().strip():
             return LI.confirmar_expresion(self.expr.text())
         raise ValueError("no hay nada leído que confirmar")
@@ -732,7 +750,7 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_comparar.setEnabled(hay and not es_diseno)
         self.btn_editor.setEnabled(hay and not isinstance(r, LI.BorradorExpresion))
         self.salida.clear()
-        if isinstance(r, LI.BorradorTabla) and r.lectura.tabla is not None:
+        if isinstance(r, (LI.BorradorTabla, LI.BorradorKarnaugh)) and r.lectura.tabla is not None:
             self.salida.addItems(list(r.lectura.tabla.outputs))
         self.salida.setVisible(self.salida.count() > 1)
 

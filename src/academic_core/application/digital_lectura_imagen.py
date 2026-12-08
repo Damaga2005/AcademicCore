@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from dataclasses import dataclass, replace
 
 from academic_core.domain.digital import lectura as L
@@ -127,6 +128,78 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                          _sha(datos), elementos=elems)
 
 
+@dataclass(frozen=True)
+class BorradorKarnaugh:
+    lectura: L.LecturaKarnaugh
+    celdas: tuple[tuple[str, ...], ...]       # lo que el OCR leyó en cada celda
+    rotulos: tuple[str, ...]                  # lo leído alrededor (nombres, códigos, letras)
+    imagen_sha256: str
+    estado: str = ESTADO
+    elementos: tuple[L.Elemento, ...] = ()
+
+
+_VALOR_MAPA = re.compile(r"[01Xx-]|[01]{2}")
+
+
+def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
+                  umbral: int = L.UMBRAL_CONFIANZA) -> BorradorKarnaugh:
+    """Imagen de un mapa de Karnaugh **con sus celdas recuadradas** (rejilla) y rotulado con
+    códigos Gray, con la cabecera dentro o con corchetes (``lectura.leer_karnaugh``)."""
+    V.exigir()
+    gris = V.cargar(datos)
+    rejilla = V.celdas(gris)
+    if cancelacion is not None:
+        cancelacion.comprobar()
+    if len(rejilla) < 2 or len(rejilla[0]) < 2 or any(c is None for f in rejilla for c in f):
+        lec = L.LecturaKarnaugh(None, (), (), (), (), "no se ve la rejilla del mapa (las "
+                                "celdas tienen que estar recuadradas)", (), (), 0)
+        return BorradorKarnaugh(lec, (), (), _sha(datos))
+    textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
+    ps = V.rotulos(gris, rejilla, cancelacion=cancelacion)
+    cols, fils = V.tramos(rejilla)
+    # esquina partida por una diagonal («AB» arriba, «CD» abajo): se lee aparte, en la
+    # celda entera (el trozo que vio la rejilla puede ser solo uno de los dos triángulos)
+    esq = V.esquina(gris, V.Caja(cols[0][0], fils[0][0], cols[0][1], fils[0][1]),
+                    cancelacion=cancelacion)
+    if esq is not None:
+        textos[0][0] = esq
+    # en un mapa, fuera de la esquina, solo hay 0, 1, X y códigos: lo que no lo es se relee
+    # con esa lista (medido: «1» leído «4» en letra con remates); lo releído, **con
+    # confianza 0**: queda marcado para que lo mire la persona
+    for r, fila in enumerate(rejilla):
+        for k, caja in enumerate(fila):
+            t = textos[r][k][0].strip()
+            if (r, k) == (0, 0) or caja is None or not t or _VALOR_MAPA.fullmatch(t):
+                continue
+            nuevo, _c = V.releer_celda(gris, caja, "01X", cancelacion=cancelacion)
+            if _VALOR_MAPA.fullmatch(nuevo):
+                textos[r][k] = (nuevo, 0.0)
+    # cabecera dentro: si casi todos los códigos de la primera fila (o columna) tienen dos
+    # cifras, el que tiene una se relee con «01» (medido: «11» leído «1»), con confianza 0
+    for linea in ([(0, k) for k in range(1, len(rejilla[0]))],
+                  [(r, 0) for r in range(1, len(rejilla))]):
+        largos = [len(textos[r][k][0].strip()) for r, k in linea]
+        if len(linea) >= 4 and largos.count(2) >= len(linea) - 1:
+            for (r, k), n in zip(linea, largos):
+                if n == 1:
+                    nuevo, _c = V.releer_celda(gris, rejilla[r][k], "01",
+                                               cancelacion=cancelacion)
+                    if len(nuevo) == 2:
+                        textos[r][k] = (nuevo, 0.0)
+    lec = L.leer_karnaugh([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos], cols,
+                          fils, [L.Etiqueta(p.texto, p.caja.x0, p.caja.y0, p.caja.x1, p.caja.y1,
+                                            _pct(p.confianza)) for p in ps], umbral=umbral)
+    marcadas = set(lec.marcadas)
+    elems = tuple(L.Elemento(t, caja.x0, caja.y0, caja.x1, caja.y1, _pct(c),
+                             (r, k) in marcadas or (bool(t.strip()) and _pct(c) < umbral))
+                  for r, (fila_c, fila_t) in enumerate(zip(rejilla, textos))
+                  for k, (caja, (t, c)) in enumerate(zip(fila_c, fila_t)) if caja is not None)
+    elems += tuple(L.Elemento(p.texto, p.caja.x0, p.caja.y0, p.caja.x1, p.caja.y1,
+                              _pct(p.confianza), _pct(p.confianza) < umbral) for p in ps)
+    return BorradorKarnaugh(lec, tuple(tuple(t for t, _c in fila) for fila in textos),
+                            tuple(p.texto for p in ps), _sha(datos), elementos=elems)
+
+
 def comparar(leido: BoolExpr | TruthTable, enunciado: str | BoolExpr | TruthTable,
              salida: str | None = None) -> Equivalencia:
     """¿Lo leído es la misma función que la del enunciado (§13.4, paso 7)?
@@ -165,7 +238,8 @@ def comparar(leido: BoolExpr | TruthTable, enunciado: str | BoolExpr | TruthTabl
 Cancelacion = V.Cancelacion
 Cancelado = V.Cancelado
 VisionNoDisponible = V.VisionNoDisponible
-TIPOS = (("expresion", "Expresión"), ("tabla", "Tabla de verdad"))
+TIPOS = (("expresion", "Expresión"), ("tabla", "Tabla de verdad"),
+         ("karnaugh", "Mapa de Karnaugh"))
 MAX_IMAGEN = V.MAX_BYTES
 
 
@@ -240,6 +314,8 @@ def leer_imagen(datos: bytes, tipo: str, *, cancelacion: V.Cancelacion | None = 
         return leer_expresion(bytes(datos), cancelacion=cancelacion, umbral=umbral)
     if tipo == "tabla":
         return leer_tabla(bytes(datos), cancelacion=cancelacion, umbral=umbral)
+    if tipo == "karnaugh":
+        return leer_karnaugh(bytes(datos), cancelacion=cancelacion, umbral=umbral)
     raise ValueError(f"tipo desconocido: {tipo!r}")
 
 
@@ -279,6 +355,39 @@ def confirmar_tabla(celdas) -> TruthTable:
     return lec.tabla
 
 
+def rejilla_karnaugh(lec: L.LecturaKarnaugh) -> list[list[str]]:
+    """El mapa leído como rejilla editable: esquina con los nombres (columnas y filas),
+    primera fila y primera columna con los códigos, y las celdas."""
+    t = lec.tabla
+    if t is None:
+        raise ValueError("el mapa no se ha leído")
+    orden = t.variables
+    s = t.outputs[0]
+    filas = [[f"{''.join(lec.columnas)} {''.join(lec.filas)}", *lec.codigos_columnas]]
+    for cf in lec.codigos_filas:
+        fila = [cf]
+        for cc in lec.codigos_columnas:
+            bits = dict(zip(lec.columnas, cc)) | dict(zip(lec.filas, cf))
+            i = int("".join(bits[x] for x in orden), 2)
+            fila.append("X" if i in t.dont_cares(s) else str(t.value(i, s)))
+        filas.append(fila)
+    return filas
+
+
+def confirmar_karnaugh(celdas) -> TruthTable:
+    """El mapa **tal como lo deja la persona**: rejilla con la esquina «AB CD», la fila de
+    códigos de las columnas y la columna de códigos de las filas."""
+    filas = [[str(t) for t in f] for f in celdas]
+    if not filas or not filas[0]:
+        raise ValueError("el mapa está vacío")
+    lec = L.leer_karnaugh([[L.Celda(t) for t in f] for f in filas],
+                          [(2 * k, 2 * k + 1) for k in range(len(filas[0]))],
+                          [(2 * r, 2 * r + 1) for r in range(len(filas))])
+    if lec.tabla is None:
+        raise ValueError(lec.error or "el mapa no se puede leer")
+    return lec.tabla
+
+
 def texto_karnaugh(t: TruthTable, salida: str | None = None) -> str:
     """``F(A,B,C) = Σm(…) + d(…)``: lo que entiende la pestaña «Karnaugh y síntesis»."""
     s = salida or t.outputs[0]
@@ -287,7 +396,8 @@ def texto_karnaugh(t: TruthTable, salida: str | None = None) -> str:
     return f"{s}({','.join(t.variables)}) = {sigma_texto(t.minterms(s), t.dont_cares(s))}"
 
 
-__all__ = ["ESTADO", "TIPOS", "BorradorExpresion", "BorradorTabla", "Cancelacion", "Cancelado",
+__all__ = ["ESTADO", "TIPOS", "BorradorExpresion", "BorradorKarnaugh", "BorradorTabla", "Cancelacion", "Cancelado",
            "ExpresionConfirmada", "VisionNoDisponible", "comparar", "confirmar_expresion",
-           "confirmar_tabla", "corregir_perspectiva", "enderezar", "falta", "leer_expresion",
-           "leer_imagen", "leer_tabla", "proponer_esquinas", "recortar", "texto_karnaugh"]
+           "confirmar_karnaugh", "confirmar_tabla", "corregir_perspectiva", "enderezar", "falta", "leer_expresion",
+           "leer_imagen", "leer_karnaugh", "leer_tabla", "proponer_esquinas", "recortar", "rejilla_karnaugh",
+           "texto_karnaugh"]

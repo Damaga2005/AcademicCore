@@ -637,6 +637,261 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
                         tuple(dudosos), conf, tuple(indices), tuple(dict.fromkeys(marcadas)))
 
 
-__all__ = ["UMBRAL_CONFIANZA", "Celda", "Componente", "Elemento", "Ficha", "Glifo",
-           "LecturaExpresion", "LecturaTabla", "barras", "elegir_lectura", "leer_expresion",
-           "leer_tabla", "leer_tabla_texto"]
+# -- mapas de Karnaugh (§13.6) -------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Etiqueta:
+    """Texto leído **fuera** de la rejilla de un mapa (nombres, códigos ``00``…, letras de
+    los corchetes), con su caja en las mismas coordenadas que las filas y columnas."""
+    texto: str
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+    confianza: int = 100
+
+
+@dataclass(frozen=True)
+class LecturaKarnaugh:
+    tabla: TruthTable | None
+    columnas: tuple[str, ...]           # variables de las columnas, en el orden de sus códigos
+    filas: tuple[str, ...]
+    codigos_columnas: tuple[str, ...]   # «00», «01», «11», «10»… de cada columna
+    codigos_filas: tuple[str, ...]
+    error: str | None
+    cambios: tuple[str, ...]
+    dudosos: tuple[str, ...]
+    confianza: int
+    avisos: tuple[str, ...] = ()
+    #: (fila, columna) de lo dudoso en la rejilla de entrada (con su cabecera, si la tiene)
+    marcadas: tuple[tuple[int, int], ...] = ()
+
+    @property
+    def revisar(self) -> bool:
+        return self.tabla is None or bool(self.dudosos) or bool(self.avisos)
+
+
+_CODIGO = re.compile(r"[01]{1,2}")
+_LETRAS = re.compile(r"[A-Za-z]{1,2}")
+
+
+def _es_gray(codigos: Sequence[str]) -> bool:
+    """Distintos, todos del mismo largo k, 2^k de ellos y vecinos (también el último con el
+    primero) que difieren en un bit."""
+    k = len(codigos[0]) if codigos else 0
+    if not k or len(codigos) != 1 << k or len(set(codigos)) != len(codigos):
+        return False
+    if any(len(c) != k for c in codigos):
+        return False
+    return all(sum(a != b for a, b in zip(codigos[i], codigos[(i + 1) % len(codigos)])) == 1
+               for i in range(len(codigos)))
+
+
+def _por_corchetes(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, int]],
+                   eje: str) -> tuple[tuple[str, ...], tuple[str, ...]] | str:
+    """Variables y códigos de un lado a partir de letras con corchete (``A`` sobre las
+    columnas donde vale 1). Cada letra cubre las celdas cuyo centro tiene más cerca: con 2
+    celdas, una; con 4, el par de celdas seguidas cuyo centro está más cerca. Devuelve un
+    texto de error si no cuadra."""
+    n = len(tramos)
+    k = n.bit_length() - 1
+    if len(etiquetas) != k:
+        que = "columnas" if eje == "x" else "filas"
+        return f"hacen falta {k} letras junto a las {que} y hay {len(etiquetas)}"
+    centros = [Fraction(a + b, 2) for a, b in tramos]
+    cubre: dict[str, set[int]] = {}
+    for e in etiquetas:
+        c = Fraction(e.x0 + e.x1, 2) if eje == "x" else Fraction(e.y0 + e.y1, 2)
+        if n == 2:
+            i = min(range(n), key=lambda j: abs(centros[j] - c))
+            cubre[e.texto] = {i}
+        else:
+            b = min(range(1, n), key=lambda j: abs((centros[j - 1] + centros[j]) / 2 - c))
+            cubre[e.texto] = {b - 1, b}
+    nombres = tuple(sorted(cubre))
+    if len(nombres) != k:
+        return "dos letras iguales en el mismo lado"
+    codigos = tuple("".join("1" if i in cubre[v] else "0" for v in nombres) for i in range(n))
+    return nombres, codigos
+
+
+def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[int, int]],
+                  filas: Sequence[tuple[int, int]], etiquetas: Sequence[Etiqueta] = (), *,
+                  salida: str = "F", umbral: int = UMBRAL_CONFIANZA) -> LecturaKarnaugh:
+    """Mapa de Karnaugh desde su rejilla de celdas leídas y lo escrito alrededor.
+
+    ``columnas`` y ``filas``: tramos ``(inicio, fin)`` de cada columna y fila de la rejilla;
+    ``etiquetas``: lo leído fuera de ella. Se admiten tres formas de rotularlo:
+
+    - **códigos Gray** fuera de la rejilla (``00 01 11 10`` encima de las columnas y a la
+      izquierda de las filas) con los nombres (``AB``, ``CD``) más afuera;
+    - **cabecera dentro** de la rejilla: primera fila y primera columna con los códigos y la
+      esquina con los nombres (``AB`` arriba, ``C`` abajo: se leen en ese orden);
+    - **corchetes**: una letra por variable junto a las filas o columnas donde vale 1.
+
+    Variables de una letra; 2, 3 o 4 en total (2×2, 2×4, 4×2, 4×4). Falla cerrado si los
+    códigos no son Gray, faltan nombres o las letras no cuadran; las celdas valen 0, 1 o X
+    (``-``) con las mismas correcciones dudosas que la tabla de verdad."""
+    cambios: list[str] = []
+    dudosos: list[str] = []
+    avisos: list[str] = []
+    marcadas: list[tuple[int, int]] = []
+
+    def falla(motivo: str, donde: tuple[int, int] | None = None, cols=(), fils=(),
+              cc=(), cf=(), conf: int = 0) -> LecturaKarnaugh:
+        m = [*marcadas, donde] if donde is not None else marcadas
+        return LecturaKarnaugh(None, tuple(cols), tuple(fils), tuple(cc), tuple(cf), motivo,
+                               tuple(cambios), tuple(dudosos), conf, tuple(avisos),
+                               tuple(dict.fromkeys(m)))
+
+    rej = [list(f) for f in celdas]
+    if not rej or any(len(f) != len(rej[0]) for f in rej):
+        return falla("la rejilla del mapa no es rectangular")
+    if len(columnas) != len(rej[0]) or len(filas) != len(rej):
+        return falla("faltan las posiciones de filas o columnas")
+    etqs = [replace(e, texto=e.texto.strip()) for e in etiquetas if e.texto.strip()]
+    for e in etqs:
+        if e.confianza < umbral:
+            dudosos.append(f"rótulo «{e.texto}» ({e.confianza} %)")
+
+    def codigo(t: str) -> str | None:
+        t = t.strip()
+        if _CODIGO.fullmatch(t):
+            return t
+        limpio = re.sub(r"[^0-9A-Za-z]", "", t)
+        if limpio != t and _CODIGO.fullmatch(limpio):
+            # signos pegados a un código («(01»): se quitan, y el rótulo queda dudoso
+            cambios.append(f"rótulo «{t}» → «{limpio}»")
+            dudosos.append(f"rótulo «{t}» leído como «{limpio}»")
+            return limpio
+        return None
+
+    f0, c0 = 0, 0                     # filas y columnas de cabecera dentro de la rejilla
+    cols: tuple[str, ...] = ()
+    fils: tuple[str, ...] = ()
+    cc: tuple[str, ...] = ()
+    cf: tuple[str, ...] = ()
+    arriba = [codigo(c.texto) for c in rej[0][1:]]
+    izq = [codigo(f[0].texto) for f in rej[1:]]
+    if (len(rej) >= 3 and len(rej[0]) >= 3 and all(arriba) and all(izq)
+            and _es_gray(arriba) and _es_gray(izq)):
+        # cabecera dentro: la esquina dice los nombres («AB C»: columnas, después filas)
+        f0 = c0 = 1
+        cc, cf = tuple(arriba), tuple(izq)      # type: ignore[arg-type]
+        trozos = re.findall(r"[A-Za-z]+", rej[0][0].texto)
+        if len(trozos) != 2:
+            return falla("la esquina del mapa no dice las variables de filas y columnas "
+                         "(«AB» y «C»)", (0, 0))
+        cols, fils = tuple(trozos[0].upper()), tuple(trozos[1].upper())
+        if rej[0][0].confianza < umbral:
+            dudosos.append(f"esquina «{rej[0][0].texto}» ({rej[0][0].confianza} %)")
+            marcadas.append((0, 0))
+    else:
+        top, fondo = filas[0][0], filas[-1][1]
+        izda, dcha = columnas[0][0], columnas[-1][1]
+        cx = [Fraction(e.x0 + e.x1, 2) for e in etqs]
+        cy = [Fraction(e.y0 + e.y1, 2) for e in etqs]
+
+        def lado(i: int) -> str | None:
+            e = etqs[i]
+            fuera = {"arriba": top - e.y1, "abajo": e.y0 - fondo,
+                     "izquierda": izda - e.x1, "derecha": e.x0 - dcha}
+            mejor = max(fuera, key=lambda k: fuera[k])
+            return mejor if fuera[mejor] >= 0 else None
+
+        lados = [lado(i) for i in range(len(etqs))]
+        cod_c: dict[int, str] = {}
+        cod_f: dict[int, str] = {}
+        for i, e in enumerate(etqs):
+            t = codigo(e.texto)
+            if t is None or lados[i] is None:
+                continue
+            if lados[i] in ("arriba", "abajo"):
+                k = [j for j, (a, b) in enumerate(columnas) if a <= cx[i] <= b]
+                if k:
+                    if k[0] in cod_c:
+                        return falla(f"dos códigos sobre la columna {k[0] + 1}")
+                    cod_c[k[0]] = t
+            else:
+                k = [j for j, (a, b) in enumerate(filas) if a <= cy[i] <= b]
+                if k:
+                    if k[0] in cod_f:
+                        return falla(f"dos códigos junto a la fila {k[0] + 1}")
+                    cod_f[k[0]] = t
+        letras = [i for i, e in enumerate(etqs)
+                  if _LETRAS.fullmatch(e.texto) and lados[i] is not None]
+        if cod_c or cod_f:
+            if len(cod_c) != len(columnas) or len(cod_f) != len(filas):
+                return falla("hay códigos (00, 01…) solo en parte de las filas o columnas")
+            cc = tuple(cod_c[j] for j in range(len(columnas)))
+            cf = tuple(cod_f[j] for j in range(len(filas)))
+            # nombres: el rótulo de letras de ese lado con tantas letras como bits
+            def nombres(arr: bool, k: int) -> tuple[str, ...] | None:
+                lados_ = ("arriba", "abajo") if arr else ("izquierda", "derecha")
+                cand = [i for i in letras if len(etqs[i].texto) == k and lados[i] in lados_]
+                return tuple(etqs[cand[0]].texto.upper()) if len(cand) == 1 else None
+            ncols, nfils = nombres(True, len(cc[0])), nombres(False, len(cf[0]))
+            if ncols is None or nfils is None:
+                return falla("no se ve qué variables van en las filas y en las columnas "
+                             "(un rótulo como «AB» junto a cada lado)", cc=cc, cf=cf)
+            cols, fils = ncols, nfils
+        else:
+            # corchetes: letras sueltas a los lados
+            lc = [etqs[i] for i in letras if len(etqs[i].texto) == 1
+                  and lados[i] in ("arriba", "abajo")]
+            lf = [etqs[i] for i in letras if len(etqs[i].texto) == 1
+                  and lados[i] in ("izquierda", "derecha")]
+            rc = _por_corchetes([replace(e, texto=e.texto.upper()) for e in lc], columnas, "x")
+            rf = _por_corchetes([replace(e, texto=e.texto.upper()) for e in lf], filas, "y")
+            if isinstance(rc, str) or isinstance(rf, str):
+                return falla("no se ven los rótulos del mapa: "
+                             + (rc if isinstance(rc, str) else rf))
+            (cols, cc), (fils, cf) = rc, rf
+            dudosos.append("variables deducidas de dónde están las letras (corchetes): "
+                           "compruébalo")
+    nombres_ = (*cols, *fils)
+    if len(set(nombres_)) != len(nombres_):
+        return falla("una variable está a la vez en filas y columnas o repetida",
+                     cols=cols, fils=fils, cc=cc, cf=cf)
+    for eje, cods, vs in (("columnas", cc, cols), ("filas", cf, fils)):
+        if not _es_gray(cods) or len(cods[0]) != len(vs):
+            return falla(f"los códigos de las {eje} ({' '.join(cods)}) no son un código Gray "
+                         f"de {len(vs)} variables", cols=cols, fils=fils, cc=cc, cf=cf)
+    cuerpo = [f[c0:] for f in rej[f0:]]
+    if len(cuerpo) != len(cf) or len(cuerpo[0]) != len(cc):
+        return falla("el mapa no tiene tantas filas y columnas como códigos",
+                     cols=cols, fils=fils, cc=cc, cf=cf)
+    if not 2 <= len(nombres_) <= 4:
+        return falla("solo mapas de 2 a 4 variables", cols=cols, fils=fils, cc=cc, cf=cf)
+    conf = min([c.confianza for f in cuerpo for c in f] + [e.confianza for e in etqs] or [0])
+    orden = tuple(sorted(nombres_))
+    unos, indif = [], []
+    for r, fila in enumerate(cuerpo):
+        for k, c in enumerate(fila):
+            donde = (r + f0, k + c0)
+            v, cambio = _valor(c.texto)
+            if v is None:
+                motivo = ("celda vacía" if not c.texto.strip()
+                          else f"«{c.texto.strip()}» no es 0, 1 ni X")
+                return falla(f"fila {r + 1}, columna {k + 1}: {motivo}", donde, cols, fils,
+                             cc, cf, conf)
+            if cambio:
+                cambios.append(f"fila {r + 1}, columna {k + 1}: {cambio}")
+                dudosos.append(f"fila {r + 1}, columna {k + 1}: {cambio}")
+                marcadas.append(donde)
+            elif c.confianza < umbral:
+                dudosos.append(f"fila {r + 1}, columna {k + 1}: «{c.texto.strip()}» "
+                               f"({c.confianza} %)")
+                marcadas.append(donde)
+            bits = dict(zip(cols, cc[k])) | dict(zip(fils, cf[r]))
+            i = int("".join(bits[x] for x in orden), 2)
+            (unos if v == "1" else indif if v == "X" else []).append(i)
+    from academic_core.domain.digital.boolean.truth import truth_table_from_indices
+    t = truth_table_from_indices(orden, unos, indif, output=salida)
+    return LecturaKarnaugh(t, cols, fils, cc, cf, None, tuple(cambios), tuple(dudosos), conf,
+                           tuple(avisos), tuple(dict.fromkeys(marcadas)))
+
+
+__all__ = ["UMBRAL_CONFIANZA", "Celda", "Componente", "Elemento", "Etiqueta", "Ficha", "Glifo",
+           "LecturaExpresion", "LecturaKarnaugh", "LecturaTabla", "barras", "elegir_lectura",
+           "leer_expresion", "leer_karnaugh", "leer_tabla", "leer_tabla_texto"]

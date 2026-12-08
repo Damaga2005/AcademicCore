@@ -420,3 +420,39 @@ def test_cajas_superpuestas_en_ambar_lo_dudoso(vista):
     assert (ambar.red(), ambar.green(), ambar.blue()) in colores(0, 15)       # caja dudosa
     assert (acento.red(), acento.green(), acento.blue()) in colores(0, 5)     # caja segura
     assert (ambar.red(), ambar.green(), ambar.blue()) not in colores(0, 5)
+
+
+def _borrador_mapa(filas):
+    celdas = [[L.Celda(t) for t in f] for f in filas]
+    lec = L.leer_karnaugh(celdas, [(60 * k, 60 * k + 50) for k in range(len(filas[0]))],
+                          [(60 * r, 60 * r + 50) for r in range(len(filas))])
+    return LI.BorradorKarnaugh(lec, tuple(tuple(f) for f in filas), (), "0" * 64)
+
+
+def test_mapa_de_karnaugh_leido_se_edita_y_se_confirma(vista):
+    """DL-11 corte 4: el mapa leído se muestra como rejilla (esquina, códigos y celdas) y se
+    confirma **lo que queda escrito**."""
+    vista._datos = b"x"
+    filas = [["AB C", "00", "01", "11", "10"], ["0", "0", "0", "0", "1"],
+             ["1", "1", "1", "0", "0"]]
+    vista._leido(_borrador_mapa(filas))
+    assert vista.pila.currentWidget() is vista.tabla
+    assert [vista.tabla.item(0, k).text() for k in range(5)] == filas[0]
+    # A'C (m1, m3) y AB'C' (m4): el mapa a del tutorial 5, escrito a mano por la prueba
+    assert vista.confirmar_karnaugh() == "F(A,B,C) = Σm(1,3,4)"
+    vista.tabla.item(1, 1).setText("X")              # la persona corrige ABC=000 → X
+    assert vista.confirmar_karnaugh() == "F(A,B,C) = Σm(1,3,4) + d(0)"
+    assert vista.confirmar_editor() is not None
+    vista.tabla.item(0, 3).setText("10")             # códigos que ya no son Gray
+    assert vista.confirmar_karnaugh() is None and "✘" in vista.estado.text()
+
+
+def test_mapa_no_leido_muestra_lo_leido_y_explica_el_formato(vista):
+    vista._datos = b"x"
+    filas = [["0", "1", "1", "0"], ["1", "1", "0", "0"]]     # sin rótulos: no se lee
+    b = _borrador_mapa(filas)
+    assert b.lectura.tabla is None
+    vista._leido(b)
+    assert [vista.tabla.item(0, k).text() for k in range(4)] == filas[0]
+    assert "esquina" in vista.notas.toPlainText()
+    assert vista.confirmar_karnaugh() is None
