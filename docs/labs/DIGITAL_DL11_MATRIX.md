@@ -40,6 +40,9 @@ métricas (§1).
 | Corte 3, mediciones impresas (`pytest -s` de `test_expresiones_dibujadas_sin_errores_silenciosos`, `test_inclinacion_deshace_el_giro`, `test_esquinas_propuestas_cerca_de_las_verdaderas`, `test_medicion_fotos_sinteticas_sin_errores_silenciosos`) | sintético limpio **igual que antes** (16/19/17 de 20, 0 silenciosas); inclinación: error máximo 0,35° (expresión), 0,32° (rejilla), 0,43° (tabla de texto) en giros de −14° a 14°; esquinas propuestas: error máximo 3,1 px; «fotos»: §1.2 |
 | Corte 3, mutación (`python tools/dl11_mutacion.py`) | **30/31** detectados; vive el mismo equivalente de siempre |
 | CI local del corte 3 (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt --commit 988fdd1`) | **código 0; 4215 passed, 0 skipped, 12 xfailed** (57 min): las 4185 del corte 2 más las 30 nuevas |
+| Corte 4, batería dirigida (árbol de `9226f6b`): `OMP_THREAD_LIMIT=1 ACADEMICCORE_EXIGIR_EXTERNOS=tesseract,mit6004 ACADEMICCORE_MIT6004_2009_ZIP=<zip> QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 tests/test_dl11_vision.py tests/test_dl11_validacion_oficial.py tests/test_dl11_preparar.py tests/test_dl11_lectura.py tests/test_dl11_marca.py tests/test_dl11_ui_desde_imagen.py tests/test_dl11_karnaugh.py tests/test_dl11_karnaugh_imagen.py tests/test_dl0_boolean.py tests/test_architecture.py tests/test_single_primary.py tests/test_dl_pipeline_lista.py -rs -q` | **código 0; 644 passed, 2 xfailed** (las 2 discrepancias de §3); 0 skipped. Incluye las tablas y expresiones de cortes anteriores tras los cambios de `celdas` |
+| Corte 4, mapas dibujados (`pytest -s tests/test_dl11_karnaugh_imagen.py`) | §1.3: 72 mapas, **0 silenciosos**; 18 exactos sin marca y los 54 restantes marcados, todos con la tabla bien |
+| Corte 4, mutación (`python tools/dl11_mutacion.py`, 44 mutantes) | ver §1.3 |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -71,6 +74,27 @@ la expresión o la tabla de partida, sin marca. «Marcada»: sale para revisar o
 silenciosas en 120 lecturas de expresiones; cada una dio una regla y una prueba. Las tablas
 fotografiadas casi nunca se leen bien (el OCR de celdas con grano da «i» por «1», y la tabla
 de texto agrupa «A B» en una ficha): **no resuelto**; fallan con marca.
+
+### 1.3 Mapas de Karnaugh dibujados (corte 4)
+
+`tests/test_dl11_karnaugh_imagen.py`: la prueba dibuja con PIL mapas recuadrados de funciones
+al azar (2–4 variables, con indiferentes; lo elegido es el oráculo), 12 por estilo y fuente,
+y los lee con OCR real. Lo único que se exige es **0 silenciosos** (tabla distinta sin marca);
+no hay umbral de acierto.
+
+| Estilo | Liberation Sans | Liberation Serif |
+|---|---|---|
+| Códigos Gray fuera, nombres más afuera | 7 exactos, 5 marcados (los 5 con la tabla bien), 0 silenciosos | 1 exacto, 11 marcados (bien), 0 silenciosos |
+| Cabecera dentro, esquina con diagonal | 9 exactos, 3 marcados (bien), 0 silenciosos | 1 exacto, 11 marcados (bien), 0 silenciosos |
+| Corchetes | 0 exactos (siempre se marcan), 12 marcados (bien), 0 silenciosos | 0 exactos, 12 marcados (bien), 0 silenciosos |
+
+En letra con remates casi todo sale marcado: lo releído con la lista 0/1/X (un «1» que el
+OCR lee «4») sale con confianza 0 a propósito. Son dibujos limpios, no fotos ni manuscrito.
+
+Mutación (`tools/dl11_mutacion.py`, 44 mutantes, 13 de mapas): en la primera pasada
+sobrevivieron 3 de mapas (código con signos sin dudoso, esquina con tres trozos, rótulo con
+letras de más como nombre); se añadieron las pruebas que los distinguen (§2). Resultado
+final: ver la fila de mutación de §1.
 
 ## 2. Matriz: alcance → implementación → pruebas → estado
 

@@ -221,6 +221,8 @@ def test_corchetes_que_no_cuadran():
 def test_esquina_y_variables_repetidas():
     lec = L.leer_karnaugh(*_rej_dentro(esquina="ABCD"))
     assert lec.tabla is None and (0, 0) in lec.marcadas
+    lec = L.leer_karnaugh(*_rej_dentro(esquina="AB C D"))      # tres trozos: no se adivina
+    assert lec.tabla is None and (0, 0) in lec.marcadas
     lec = L.leer_karnaugh(*_rej_dentro(esquina="AB BC"))
     assert lec.tabla is None and "repetida" in lec.error
     # la esquina dice 1 variable para columnas de 2 bits
@@ -262,6 +264,23 @@ def test_codigo_con_signos_pegados_y_rotulo_poco_seguro():
     assert lec.tabla is not None and lec.revisar
     assert any("(00" in c for c in lec.cambios)
     assert any("30 %" in d for d in lec.dudosos)
+    # con todo lo demás seguro, el código con signos basta para dejarlo dudoso
+    et[-2] = _e("AB", X0, Y0 - 90)
+    lec = L.leer_karnaugh(cuerpo, cols, fils, et)
+    assert lec.tabla is not None and lec.revisar
+    assert any("(00" in d for d in lec.dudosos)
+
+
+def test_rotulo_suelto_de_otro_largo_no_se_toma_por_nombre():
+    """Una letra suelta encima (p. ej. un apartado «a») no impide ver «AB»: el nombre es el
+    rótulo con tantas letras como bits tienen los códigos."""
+    cols, fils = _tramos(4, X0), _tramos(2, Y0)
+    et = [_e(c, a + 20, Y0 - 40) for (a, _b), c in zip(cols, ("00", "01", "11", "10"))]
+    et += [_e(c, X0 - 40, a + 20) for (a, _b), c in zip(fils, ("0", "1"))]
+    et += [_e("AB", X0, Y0 - 90), _e("Q", X0 + 200, Y0 - 140), _e("C", X0 - 100, Y0)]
+    cuerpo = [[L.Celda("0")] * 4 for _ in range(2)]
+    lec = L.leer_karnaugh(cuerpo, cols, fils, et)
+    assert lec.tabla is not None and lec.columnas == ("A", "B") and lec.filas == ("C",)
 
 
 def test_rejilla_mal_formada():
