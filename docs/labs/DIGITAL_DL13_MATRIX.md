@@ -1,13 +1,14 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (corte 1)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 y 2)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: corte 1 hecho; la fase NO está terminada ni certificada.** Este corte mide y corrige
-lo que se podía comprobar de forma automática en la página «Diseño digital»: nombres accesibles,
-textos en inglés y rendimiento. Quedan objetivos de rendimiento sin cumplir (QM de 8 variables,
-fps con todo a la vista), varias partes de §16 sin hacer, la documentación de usuario y la
+**Estado: cortes 1 y 2 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
+accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
+ramificación y poda (§3.2). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
+3 de 30 funciones, QM de 10 variables, fps con todo a la vista), varias partes de §16 sin hacer, la documentación de usuario y la
 certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -50,8 +51,8 @@ actualizar la matriz).
 | Operación | Objetivo | Medido | Estado |
 |---|---|---|---|
 | Tabla de verdad de 16 variables | < 1 s | 2,2 ms | **hecho** (`test_r1_*`) |
-| Quine-McCluskey de 8 variables | < 1 s | 125 s y sin certificar (supera `MAX_PETRICK`; resultado voraz) | **medido, no cumple** (`test_r2_*`, xfail estricto; se mata a los 10 s) |
-| QM de 10 variables con progreso y cancelación | < 10 s | — | **pendiente** (no hay progreso ni cancelación en QM) |
+| Quine-McCluskey de 8 variables | < 1 s | corte 1: 125 s y sin certificar. **Corte 2** (ramificación y poda): 30 funciones al azar, **todas certificadas**; mediana ≈ 0,2 s, 27/30 < 1 s, máximo 9–11 s | **medido, no cumple** en 3/30 (`test_r2_quine_mccluskey_de_8_variables`, xfail estricto) |
+| QM de 10 variables con progreso y cancelación | < 10 s | ~20 s y **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada) | **medido, no cumple** (`test_r2_quine_mccluskey_de_10_variables`, xfail estricto). Progreso y cancelación: **parcial**, en el dominio (`progreso`, `cancelar`, `QMCancelado`; `test_cancelar_y_progreso`), **no** conectados a la UI |
 | Simulación de 100 000 eventos | < 2 s | 101 100 eventos en 0,53 s | **hecho** (`test_r3_*`) |
 | Lienzo de 5 000 elementos, desplazar a zoom 1 | ≥ 30 fps | 39–41 fps | **hecho** (`test_r4_desplazar_a_zoom_1`) |
 | Lienzo de 5 000 elementos con todo a la vista | ≥ 30 fps | 17,5 fps | **medido, no cumple** (`test_r4_desplazar_con_todo_a_la_vista`, xfail estricto) |
@@ -104,11 +105,11 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos en este corte (con prueba) | 7: nombres accesibles, textos en español, R1, R3, R4 a zoom 1, R6, criterio 11 |
-| Medidos y no cumplen | 2: R2 (QM 8 variables), R4 con todo a la vista |
+| Hechos (con prueba) | 7: nombres accesibles, textos en español, R1, R3, R4 a zoom 1, R6, criterio 11 |
+| Medidos y no cumplen | 3: R2 con 8 variables (3/30 funciones ≥ 1 s), R2 con 10 variables, R4 con todo a la vista |
 | Parciales | 2: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterio 10 |
 | Existían (fases anteriores o comunes a la app) | 10 |
-| Pendientes | 6 |
+| Pendientes | 5 |
 | No auditados / no probados / no comprobados | 15 |
 
 ## 3. Defectos encontrados y arreglados en el corte 1
@@ -129,6 +130,51 @@ los 9 ejemplos de la galería (buses, separadores, uniones, etiquetas, constante
 equivalencia para cualquier diseño: los aleatorios solo tienen entradas y puertas; biestables,
 MSI y subcircuitos solo entran por los ejemplos que los contengan.
 
+### 3.2 Corte 2: mínimo de Quine-McCluskey por ramificación y poda
+
+**Causa del R2.** El método de Petrick multiplicaba el producto de sumas con absorción
+cuadrática hasta su tope (20 000 productos) y entonces daba una cobertura voraz sin certificar.
+
+**Arreglo** (`domain/digital/boolean/qm.py`, `_cobertura_minima`). Si Petrick pasa de
+`MAX_PETRICK_ESCRITO` = 300 productos, el núcleo cíclico se resuelve por ramificación y poda.
+Petrick se sigue mostrando, como en el libro, cuando cabe; la multisalida conserva
+`MAX_PETRICK` = 20 000.
+
+- **Ramificación:** sobre la columna con menos filas; en la rama *i* se prohíben las filas
+  anteriores, así que cada conjunto aparece una vez. Las filas obligadas se toman sin ramificar.
+- **Poda:** solo con cota **estrictamente** mayor que la mejor clave, para conservar los empates.
+- **Cota inferior, componente a componente** (y por tanto lexicográfica):
+  - literales: ascenso dual del problema de cobertura (toda solución dual factible acota);
+  - términos, puertas y entradas: columnas sin filas comunes, cada una con su fila más barata.
+  - Todo en enteros, sin coma flotante.
+- **Topes que fallan cerrado:**
+  - `MAX_NODOS` = 600 000 (≈ 10 s aquí): al superarlo, sin certificado y con la cobertura
+    voraz verificada.
+  - `MAX_SOLUCIONES` = 64: se listan como mucho 64 soluciones mínimas. El mínimo sigue
+    certificado; `todas_las_soluciones` es falso y el sello dice «puede haber más».
+
+`progreso`/`cancelar` (excepción `QMCancelado`) se consultan cada 2 000 nodos.
+
+**Evidencia** (`tests/test_dl13_qm_poda.py`, 113 pruebas):
+
+| Comprobación | Oráculo | Alcance |
+|---|---|---|
+| Mismo mínimo y **mismas soluciones**, todo por la poda | fuerza bruta de DL-2 (coberturas con cualquier implicante) | las 256 funciones de 3 variables; 40 de 4 variables con X, SOP y POS |
+| Mismas soluciones que Petrick | Petrick sin tope | 60 funciones de 4–6 variables; los 5 criterios, SOP/POS, NOT gratis o no |
+| Mismo mínimo de literales y términos | programación lineal entera (`scipy.optimize.milp`/HiGHS) sobre **todos** los implicantes, sacados de los 3^n cubos sin QM | 8 funciones de 8 variables |
+| Topes, cancelación, progreso, lista recortada | — | casos dirigidos |
+
+**Mutación manual** (4 defectos sembrados en la búsqueda):
+- muertos (3): podar con «≥», no prohibir las filas hermanas, cota inflada en 1;
+- sobrevive (1): no reiniciar el indicador «puede haber más» al mejorar el mínimo. Ese
+  defecto solo debilita la afirmación (dice «puede haber más» de sobra), nunca la hace falsa,
+  y ninguna prueba puede exigir lo contrario porque el algoritmo no garantiza «todas» cuando
+  recorta.
+
+**Cambio en una prueba existente.** `test_dl2_karnaugh_qm.py::test_petrick_con_tope_falla_cerrado`
+ahora también fija `MAX_NODOS = 1`: superar el tope de Petrick ya no deja el resultado sin
+certificar por sí solo.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -139,6 +185,11 @@ MSI y subcircuitos solo entran por los ejemplos que los contengan.
 - Rendimiento en un «portátil medio»: todas las cifras son del contenedor de desarrollo, que
   no es esa máquina. El R5 se mide con dos imágenes sintéticas, no con fotos.
 - Los criterios §18.2 marcados «no auditado».
+- QM (corte 2): la exactitud de la poda solo está comprobada en las funciones enumeradas o
+  generadas en `test_dl13_qm_poda.py`. Con 8 variables el oráculo lineal compara **solo el
+  mínimo** (literales y términos, criterio por defecto) en 8 funciones, no la lista de
+  soluciones ni los otros criterios. Las cifras de tiempo son de funciones al azar con 40 % de
+  unos; las funciones de clase (pocas variables, estructuradas) no se han medido aparte.
 
 ## 5. Órdenes y resultados
 
@@ -158,10 +209,28 @@ salida 0, 2096 pruebas recogidas sin fallos. La batería completa `tests/test_dl
 pero superó el tiempo límite de la sesión y se detuvo: **no** se ha visto terminar. CI de
 GitHub y CI local: **no** ejecutados en este corte.
 
+### Corte 2 (2026-12-08)
+
+```
+OMP_THREAD_LIMIT=1 python -m pytest -p no:cacheprovider -n 4 tests/test_dl13_qm_poda.py
+OMP_THREAD_LIMIT=4 python -m pytest -p no:cacheprovider -s -rxX tests/test_dl13_rendimiento.py -k r2
+```
+
+- `test_dl13_qm_poda.py`: **113 passed**, 22 s.
+- R2: los dos xfail estrictos esperados. 8 variables: 30/30 certificadas, mediana 0,19 s,
+  ≥ 1 s: semillas 1015 (2,1 s), 1025 (7,7 s), 1026 (10,6 s). 10 variables: 22,8 s, sin certificar.
+- Regresión: los 36 ficheros `tests/test_dl*.py` que nombran QM, Karnaugh, simplificación o
+  mínimos (sin los de metaestabilidad), con `-n 4` y `QT_QPA_PLATFORM=offscreen`: salida 0;
+  1847 pasan, 39 omitidas y 9 xfail. No se registró el motivo de las omisiones ni se
+  compararon con la línea base.
+- `test_architecture.py` y `test_dl_pipeline_lista.py`: pasan.
+- **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
+
 ## 6. Siguientes cortes propuestos
 
-1. QM: cobertura mínima exacta por ramificación y poda en lugar de Petrick con absorción
-   cuadrática; objetivo < 1 s certificado a 8 variables, progreso y cancelación a 10.
+1. QM, tras el corte 2: una cota más fuerte (relajación lineal, componentes independientes,
+   reducciones en cada nodo) para la cola de 8 variables y para 10; conectar progreso y
+   cancelación a la UI (la pestaña Karnaugh calcula en el hilo de la interfaz).
 2. Lienzo con todo a la vista ≥ 30 fps (nivel de detalle al alejar).
 3. Descripción textual del circuito para lectores de pantalla; `0/1/X/Z` no solo por color.
 4. Cadenas centralizadas y formato regional de números.

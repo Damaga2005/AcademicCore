@@ -214,7 +214,10 @@ def test_esenciales_y_dominancia_se_explican():
 
 
 def test_petrick_con_tope_falla_cerrado(monkeypatch):
-    monkeypatch.setattr(qm_mod, "MAX_PETRICK", 1)
+    # DL-13: superar el tope de Petrick pasa a la ramificación y poda; solo si esta
+    # también supera el suyo el resultado queda sin certificar
+    monkeypatch.setattr(qm_mod, "MAX_PETRICK_ESCRITO", 1)
+    monkeypatch.setattr(qm_mod, "MAX_NODOS", 1)
     res = quine_mccluskey(3, [0, 1, 2, 5, 6, 7])
     assert not res.certificado and "no certificada" in res.sello
     s = res.minima

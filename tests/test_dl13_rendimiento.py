@@ -10,7 +10,7 @@ marcados ``xfail(strict=True)`` con la cifra medida: si un día se alcanzan, la 
 | Fila | Operación (§16.3) | Objetivo | Qué se mide |
 |---|---|---|---|
 | R1 | Tabla de verdad de 16 variables | < 1 s | `truth_table` de una suma de 20 productos de 5 literales |
-| R2 | Quine-McCluskey de 8 variables | < 1 s | `quine_mccluskey` de una función al azar (40 % unos, 10 % X), en un proceso aparte con tiempo máximo |
+| R2 | Quine-McCluskey de 8 variables; 10 variables | < 1 s; < 10 s | `quine_mccluskey` de 30 funciones al azar de 8 variables y una de 10 (40 % unos, 10 % X), en un proceso aparte con tiempo máximo |
 | R3 | Simulación de 100 000 eventos | < 2 s | `Simulador.ejecutar` de una cadena de 100 buffers con 1 000 cambios en la entrada |
 | R4 | Lienzo con 5 000 elementos, desplazando | ≥ 30 fps | 60 desplazamientos con `repaint` a zoom 1 y con todo a la vista |
 | R5 | Reconocimiento de imagen (local) | < 10 s | `leer_imagen` de una tabla y un mapa de Karnaugh dibujados (Tesseract) |
@@ -58,32 +58,61 @@ def test_r1_tabla_de_16_variables():
 
 
 # --------------------------------------------------------------------------------------- R2
-def _qm(n: int, cola) -> None:
+def _qm(n: int, semillas, cola) -> None:
     from academic_core.domain.digital.boolean.qm import quine_mccluskey
-    rr = random.Random(n)
-    unos = [i for i in range(1 << n) if rr.random() < 0.4]
-    indif = [i for i in range(1 << n) if i not in unos and rr.random() < 0.1]
-    t0 = time.perf_counter()
-    r = quine_mccluskey(n, unos, indif)
-    cola.put((time.perf_counter() - t0, r.certificado))
+    for sd in semillas:
+        rr = random.Random(sd)
+        unos = [i for i in range(1 << n) if rr.random() < 0.4]
+        indif = [i for i in range(1 << n) if i not in unos and rr.random() < 0.1]
+        t0 = time.perf_counter()
+        r = quine_mccluskey(n, unos, indif)
+        cola.put((sd, time.perf_counter() - t0, r.certificado))
+    cola.put(None)
 
 
-@pytest.mark.xfail(strict=True, reason="DL-13: medido 125 s y sin certificar (el método de "
-                   "Petrick llega a su tope; la absorción es cuadrática). Objetivo < 1 s")
-def test_r2_quine_mccluskey_de_8_variables():
+def _medir_qm(n: int, semillas, plazo: float) -> list[tuple[int, float, bool]]:
+    """En un proceso aparte, cortado a ``plazo`` segundos (no se espera más)."""
     ctx = mp.get_context("spawn")
     cola = ctx.Queue()
-    p = ctx.Process(target=_qm, args=(8, cola))
+    p = ctx.Process(target=_qm, args=(n, list(semillas), cola))
     p.start()
-    p.join(10)                                   # 10× el objetivo: no se espera más
+    out, fin = [], time.monotonic() + plazo
+    while True:
+        try:
+            x = cola.get(timeout=max(0.1, fin - time.monotonic()))
+        except Exception:  # noqa: BLE001 — queue.Empty: plazo agotado
+            break
+        if x is None:
+            break
+        out.append(x)
     if p.is_alive():
         p.kill()
-        p.join()
-        print("\nR2 QM de 8 variables: más de 10 s (cortado)")
-        pytest.fail("más de 10 s")
-    t, certificado = cola.get(timeout=5)
-    print(f"\nR2 QM de 8 variables: {t:.2f} s, certificado={certificado}")
-    assert certificado and t < 1.0
+    p.join()
+    return out
+
+
+SEMILLAS_8 = range(1000, 1030)
+
+
+@pytest.mark.xfail(strict=True, reason="DL-13 corte 2: 30 funciones de 8 variables, todas "
+                   "certificadas; mediana ≈0,2 s, 27/30 por debajo de 1 s, máximo 9–11 s")
+def test_r2_quine_mccluskey_de_8_variables():
+    medidas = _medir_qm(8, SEMILLAS_8, 180)
+    ts = sorted(t for _sd, t, _c in medidas)
+    lentas = [(sd, round(t, 2)) for sd, t, _c in medidas if t >= 1.0]
+    print(f"\nR2 QM de 8 variables: {len(medidas)}/{len(SEMILLAS_8)} medidas; mediana "
+          f"{ts[len(ts) // 2]:.2f} s, máximo {ts[-1]:.2f} s; ≥ 1 s: {lentas}; sin certificar: "
+          f"{[sd for sd, _t, c in medidas if not c]}")
+    assert len(medidas) == len(SEMILLAS_8)
+    assert all(c and t < 1.0 for _sd, t, c in medidas)
+
+
+@pytest.mark.xfail(strict=True, reason="DL-13 corte 2: 10 variables, ~20 s y sin certificar "
+                   "(supera MAX_NODOS). Objetivo < 10 s")
+def test_r2_quine_mccluskey_de_10_variables():
+    medidas = _medir_qm(10, [10], 40)
+    print(f"\nR2 QM de 10 variables: {medidas or 'más de 40 s (cortado)'}")
+    assert medidas and all(c and t < 10.0 for _sd, t, c in medidas)
 
 
 # --------------------------------------------------------------------------------------- R3

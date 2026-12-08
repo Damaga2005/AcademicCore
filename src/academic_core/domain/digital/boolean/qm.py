@@ -17,7 +17,12 @@ Salida (:class:`ResultadoQM`):
      más. Con empate de coste no se quita, para no perder soluciones mínimas.
 
 3. **Petrick** sobre lo que queda (el «núcleo cíclico»): producto de sumas,
-   expandido con absorción. Da todas las coberturas irredundantes.
+   expandido con absorción. Da todas las coberturas irredundantes. Si pasa de
+   ``MAX_PETRICK_ESCRITO`` productos (demasiados para escribirlos), el núcleo se resuelve por
+   **ramificación y poda** exacta (``_cobertura_minima``, DL-13): solo se descartan
+   ramas cuya cota inferior ya supera la mejor clave, así que da las mismas coberturas
+   mínimas que Petrick (hasta ``MAX_SOLUCIONES``; si se recorta la lista, el mínimo
+   sigue certificado y ``todas_las_soluciones`` es falso).
 4. **Todas las soluciones mínimas** según el criterio de coste (§5.4): todas las
    coberturas con la clave mínima, ordenadas de forma determinista.
 
@@ -26,9 +31,10 @@ implicante no primo tiene más literales y las mismas o más variables negadas) 
 es irredundante (quitar un término nunca sube el coste; cada clave incluye un
 componente que crece con cada término). Petrick enumera **todas** las
 coberturas irredundantes del núcleo, y las reducciones aplicadas no eliminan
-ninguna cobertura de coste mínimo. Si se supera un tope (``MAX_PETRICK``), el
-resultado se marca **no certificado** (falla cerrado) y se da una cobertura
-voraz verificada.
+ninguna cobertura de coste mínimo; la ramificación y poda recorre todas las
+coberturas salvo las que su cota demuestra más caras. Si se supera el tope de la
+poda (``MAX_NODOS``), el resultado se marca **no certificado** (falla cerrado) y
+se da una cobertura voraz verificada.
 
 Producto de sumas (``forma="pos"``): se minimizan los **ceros** (la función
 complementada) y cada implicante se lee como suma con las variables negadas
@@ -39,7 +45,7 @@ Multisalida (§4.9): :func:`qm_multisalida`.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations, product
 
@@ -52,11 +58,14 @@ from academic_core.domain.digital.boolean.expr import (
     or_,
     to_text,
 )
-from academic_core.errors import ValidationError
+from academic_core.errors import AcademicCoreError, ValidationError
 
 MAX_VARIABLES_QM = 12
 MAX_PRIMOS = 4000
-MAX_PETRICK = 20000          # productos vivos durante la expansión de Petrick
+MAX_PETRICK = 20000          # productos vivos de Petrick (multisalida)
+MAX_PETRICK_ESCRITO = 300    # una salida: más productos → ramificación y poda
+MAX_NODOS = 600_000          # nodos de la ramificación y poda (≈10 s); más → sin certificado
+MAX_SOLUCIONES = 64          # soluciones mínimas que se listan en la ramificación y poda
 MAX_COMBINACIONES = 200000   # multisalida: combinaciones de coberturas por salida
 MAX_SALIDAS = 4
 
@@ -69,6 +78,13 @@ CRITERIOS = {
 }
 _ADITIVOS = ("literales", "terminos")
 FORMAS = ("sop", "pos")
+
+
+class QMCancelado(AcademicCoreError):
+    """El usuario canceló la búsqueda del mínimo (DL-13, §16.3)."""
+
+    code = "AC-DL-013"
+    category = "digital"
 
 
 def _bad(msg: str) -> ValidationError:
@@ -291,6 +307,9 @@ class ResultadoQM:
     petrick: tuple[str, ...] = ()
     soluciones: tuple[Solucion, ...] = ()
     certificado: bool = True
+    #: falso si puede haber más soluciones mínimas que las listadas (el mínimo sigue
+    #: certificado: solo se dejó de enumerar empates)
+    todas_las_soluciones: bool = True
 
     @property
     def minima(self) -> Solucion:
@@ -301,6 +320,8 @@ class ResultadoQM:
         if self.certificado:
             k = len(self.soluciones)
             extra = f"; {k} soluciones mínimas" if k > 1 else ""
+            if not self.todas_las_soluciones:
+                extra = f"; se listan {k} soluciones mínimas y puede haber más"
             return f"✔ Mínima certificada (Quine-McCluskey + Petrick, {CRITERIOS[self.criterio]}{extra})"
         return "✔ Verificada · ⚠ no certificada como mínima (se superó el tope de Petrick)"
 
@@ -364,7 +385,8 @@ def _check(n: int, unos: Iterable[int], indif: Iterable[int]) -> tuple[tuple[int
     return u, d
 
 
-def _petrick(columnas: dict[int, frozenset], etiqueta) -> tuple[list[frozenset], list[str], bool]:
+def _petrick(columnas: dict[int, frozenset], etiqueta, tope: int | None = None
+             ) -> tuple[list[frozenset], list[str], bool]:
     """Expansión de Petrick con absorción. Devuelve (productos, texto, completo)."""
     clausulas = sorted({c for c in columnas.values()}, key=lambda c: (len(c), sorted(map(etiqueta, c))))
     texto = ["Método de Petrick sobre el núcleo cíclico:",
@@ -385,8 +407,10 @@ def _petrick(columnas: dict[int, frozenset], etiqueta) -> tuple[list[frozenset],
             if not any(q <= p for q in vivos):
                 vivos.append(p)
         productos = set(vivos)
-        if len(productos) > MAX_PETRICK:
-            texto.append(f"Se supera el tope de {MAX_PETRICK} productos: sin certificado.")
+        tope_ = MAX_PETRICK if tope is None else tope
+        if len(productos) > tope_:
+            texto.append(f"Se supera el tope de {tope_} productos: sin certificado."
+                         if tope is None else f"Más de {tope_} productos.")
             return [], texto, False
     lista = sorted(productos, key=lambda p: (len(p), sorted(map(etiqueta, p))))
     texto.append("P = " + " + ".join("·".join(sorted(map(etiqueta, p))) for p in lista)
@@ -396,8 +420,14 @@ def _petrick(columnas: dict[int, frozenset], etiqueta) -> tuple[list[frozenset],
 
 def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (), *,
                     nombres: Sequence[str] | None = None, forma: str = "sop",
-                    criterio: str = "literales", not_gratis: bool = True) -> ResultadoQM:
+                    criterio: str = "literales", not_gratis: bool = True,
+                    cancelar: Callable[[], bool] | None = None,
+                    progreso: Callable[[int], None] | None = None) -> ResultadoQM:
     """Mínimo certificado de la función (todas las soluciones mínimas).
+
+    ``cancelar`` (se consulta durante la búsqueda; si devuelve verdadero se lanza
+    :class:`QMCancelado`) y ``progreso`` (recibe los nodos explorados) sirven a la UI
+    cuando el núcleo cíclico es grande.
 
     ``unos`` son los índices donde la función vale 1 (también en ``forma="pos"``:
     los ceros se calculan aquí). Índices con la variable de más peso a la izquierda.
@@ -495,12 +525,23 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
     base = esenciales + elegidos
     petrick_txt: list[str] = []
     certificado = True
+    todas = True
     if cols:
-        prods, petrick_txt, certificado = _petrick({m: frozenset(rs) for m, rs in cols.items()}, et)
-        if certificado:
+        prods, petrick_txt, completo = _petrick({m: frozenset(rs) for m, rs in cols.items()}, et,
+                                                MAX_PETRICK_ESCRITO)
+        if completo:
             candidatos = [tuple(base) + tuple(sorted(p, key=et)) for p in prods]
         else:
-            candidatos = [tuple(base) + tuple(_voraz(cols, filas, fila_coste))]
+            voraz = tuple(base) + tuple(_voraz(cols, filas, fila_coste))
+            hallados, certificado, todas = _cobertura_minima(
+                {m: frozenset(rs) for m, rs in cols.items()}, tuple(base), voraz, forma,
+                criterio, not_gratis, et, cancelar, progreso)
+            petrick_txt.append(
+                "Demasiados productos para escribirlos: se buscan las coberturas mínimas por "
+                "ramificación y poda (exacta: solo descarta ramas que ya cuestan más que la mejor)."
+                if certificado else
+                f"La ramificación y poda supera el tope de {MAX_NODOS} nodos: sin certificado.")
+            candidatos = hallados if certificado else [voraz]
     else:
         candidatos = [tuple(base)]
 
@@ -523,7 +564,164 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
         _verificar(n, u, d, s.implicantes)
     return ResultadoQM(n, nombres, forma, u, d, criterio, not_gratis, tuple(columnas),
                        tuple(primos), etiquetas, tuple(esenciales), tuple(pasos),
-                       tuple(petrick_txt), tuple(finales), certificado)
+                       tuple(petrick_txt), tuple(finales), certificado, todas)
+
+
+def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
+                      cota: tuple[Implicante, ...], forma: str, criterio: str,
+                      not_gratis: bool, etiqueta, cancelar=None, progreso=None
+                      ) -> tuple[list[tuple[Implicante, ...]], bool, bool]:
+    """Todas las coberturas de coste mínimo del núcleo cíclico, por ramificación y poda.
+
+    Se ramifica sobre la columna con menos filas: en la rama *i* se toma su fila *i* y
+    se prohíben las anteriores, de modo que cada conjunto de filas aparece una sola vez.
+    Una rama se poda solo si su **cota inferior** es mayor (estrictamente) que la mejor
+    clave conocida, así que se conservan todos los empates. La cota es componente a
+    componente (por tanto también lexicográfica): lo ya elegido más, por cada columna de
+    un conjunto de columnas sin filas en común (cada una necesitará una fila distinta),
+    el término más barato que la cubre. Todas las claves de ``CosteQM.clave`` crecen al
+    añadir términos, y el término más barato acota los literales y las entradas de
+    cualquier término de esa columna. Devuelve ``(coberturas, completo, todas)``; si se
+    supera ``MAX_NODOS``, ``completo`` es falso (falla cerrado: sin certificado). Si hay
+    ``MAX_SOLUCIONES`` coberturas mínimas, desde entonces solo se buscan coberturas
+    **estrictamente** mejores (la poda pasa a ser con «≥»): el mínimo queda igual de
+    demostrado, pero ``todas`` es falso si se podó alguna rama que podía empatar (puede
+    haber más soluciones mínimas, no es seguro que las haya).
+    """
+    filas = sorted({p for rs in cols.values() for p in rs}, key=etiqueta)
+    fid = {p: k for k, p in enumerate(filas)}
+    ms = sorted(cols)
+    lits = [p.literales for p in filas]
+    negs = [p.negadas(forma) for p in filas]
+    cubre = [0] * len(filas)                      # fila → máscara de columnas
+    col_filas = []                                # columna → máscara de filas
+    col_orden = []                                # columna → filas por literales
+    for j, m in enumerate(ms):
+        mk = 0
+        for p in cols[m]:
+            mk |= 1 << fid[p]
+            cubre[fid[p]] |= 1 << j
+        col_filas.append(mk)
+        col_orden.append(sorted((fid[p] for p in cols[m]), key=lambda r: (lits[r], r)))
+    col_items = [tuple((r, 1 << r, lits[r]) for r in orden) for orden in col_orden]
+
+    def clave(t: int, li: int, anchos: int, lan: int, neg: int) -> tuple[int, ...]:
+        nots = 0 if not_gratis else _pop(neg)
+        puertas = anchos + (1 if t >= 2 else 0) + nots
+        entradas = lan + (t if t >= 2 else 0) + nots
+        return CosteQM(t, li, puertas, entradas, nots).clave(criterio)
+
+    neg0 = 0
+    for p in base:
+        neg0 |= p.negadas(forma)
+    anchos0 = [p for p in base if p.literales >= 2]
+    st0 = (len(base), sum(p.literales for p in base), len(anchos0),
+           sum(p.literales for p in anchos0), neg0)
+    mejor = [coste_de(cota, forma, not_gratis).clave(criterio)]
+    hallados: dict[int, tuple[int, ...]] = {}
+    nodos = [0]
+    sobran = [False]
+
+    def buscar(elegidos: int, st, libres: int, prohibidas: int) -> None:
+        nodos[0] += 1
+        if nodos[0] > MAX_NODOS:
+            raise _Tope
+        if nodos[0] % 2000 == 0:
+            if cancelar is not None and cancelar():
+                raise QMCancelado("búsqueda del mínimo cancelada")
+            if progreso is not None:
+                progreso(nodos[0])
+        if not libres:
+            k = clave(*st)
+            if k < mejor[0]:
+                mejor[0] = k
+                hallados.clear()
+                sobran[0] = False
+            if k == mejor[0]:
+                if len(hallados) < MAX_SOLUCIONES:
+                    hallados[elegidos] = st
+                else:
+                    sobran[0] = True
+            return
+        # filas obligadas: una columna con una sola fila posible la impone (sin ramificar)
+        t, li, anchos, lan, neg = st
+        abiertas = []
+        resto = libres
+        while resto:
+            bit = resto & -resto
+            resto ^= bit
+            j = bit.bit_length() - 1
+            disp = col_filas[j] & ~prohibidas
+            if not disp:
+                return                   # columna sin filas posibles: rama muerta
+            if not disp & (disp - 1):    # una sola fila
+                r = disp.bit_length() - 1
+                a = lits[r] >= 2
+                buscar(elegidos | disp,
+                       (t + 1, li + lits[r], anchos + a, lan + (lits[r] if a else 0),
+                        neg | negs[r]), libres & ~cubre[r], prohibidas)
+                return
+            abiertas.append((disp.bit_count(), j, disp))
+        abiertas.sort()
+        elegida = abiertas[0][1]
+        # cota inferior, componente a componente:
+        # - literales: ascenso dual del problema de cobertura (min Σ literales·x, cada
+        #   columna cubierta). Toda solución dual factible acota el mínimo: cada columna,
+        #   en orden, toma lo que le queda a la fila más holgada que la cubre;
+        # - términos (y puertas y entradas): columnas sin filas en común, cada una
+        #   necesita una fila distinta con al menos los literales de su fila más barata.
+        holgura: dict[int, int] = {}
+        dual = 0
+        usadas = 0
+        for _c, j, disp in abiertas:
+            y = -1
+            for r, br, lr in col_items[j]:
+                if disp & br:
+                    h = holgura.get(r, lr)
+                    if y < 0 or h < y:
+                        y = h
+            if y > 0:
+                dual += y
+                for r, br, lr in col_items[j]:
+                    if disp & br:
+                        holgura[r] = holgura.get(r, lr) - y
+            if not disp & usadas:
+                usadas |= disp
+                m = next(lr for _r, br, lr in col_items[j] if disp & br)
+                t += 1
+                li += m
+                if m >= 2:
+                    anchos += 1
+                    lan += m
+        li = max(li, st[1] + dual)
+        ci = clave(t, li, anchos, lan, neg)
+        if ci > mejor[0] or (ci == mejor[0] and len(hallados) >= MAX_SOLUCIONES):
+            sobran[0] = sobran[0] or ci == mejor[0]
+            return
+        disp = col_filas[elegida] & ~prohibidas
+        rs = [r for r in range(disp.bit_length()) if (disp >> r) & 1]
+        rs.sort(key=lambda r: (-(cubre[r] & libres).bit_count(), lits[r], r))
+        t, li, anchos, lan, neg = st
+        for r in rs:
+            a = lits[r] >= 2
+            buscar(elegidos | (1 << r),
+                   (t + 1, li + lits[r], anchos + a, lan + (lits[r] if a else 0), neg | negs[r]),
+                   libres & ~cubre[r], prohibidas)
+            prohibidas |= 1 << r
+
+    try:
+        buscar(0, st0, (1 << len(ms)) - 1, 0)
+    except _Tope:
+        return [], False, True
+    out = []
+    for mk in hallados:
+        elegidos = [filas[r] for r in range(mk.bit_length()) if (mk >> r) & 1]
+        out.append(tuple(base) + tuple(sorted(elegidos, key=etiqueta)))
+    return out, True, not sobran[0]
+
+
+class _Tope(Exception):
+    """Interno: la ramificación y poda superó ``MAX_NODOS``."""
 
 
 def _voraz(cols, filas, fila_coste) -> list[Implicante]:

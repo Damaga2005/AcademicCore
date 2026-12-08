@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 2: Quine-McCluskey por ramificación y poda
+
+- Cuando el método de Petrick tendría más de 300 productos, el mínimo se busca por ramificación y poda exacta (cota dual de la cobertura en enteros; solo se podan ramas que ya cuestan más, así que se conservan los empates). Con 8 variables, 30 funciones al azar pasan de no certificarse (125 s) a **certificarse todas**: mediana ≈ 0,2 s, pero 3 tardan más de 1 s (máximo 9–11 s). Con 10 variables sigue sin certificar (~20 s, tope de nodos; falla cerrado con una cobertura voraz verificada).
+- Se listan como mucho 64 soluciones mínimas; si se recorta, el sello lo dice y el mínimo sigue certificado. `quine_mccluskey` acepta `progreso` y `cancelar` (`QMCancelado`); aún no están conectados a la UI.
+- Pruebas: `tests/test_dl13_qm_poda.py` (fuerza bruta en todas las funciones de 3 variables y 40 de 4, mismas soluciones que Petrick en 60 funciones de 4–6 variables con los 5 criterios, mismo mínimo que la programación lineal entera de scipy en 8 funciones de 8 variables, topes, cancelación). `test_dl2_karnaugh_qm.py::test_petrick_con_tope_falla_cerrado` también fija el tope de nodos. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.2.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 1: accesibilidad, idioma y rendimiento medidos
 
 - Todos los controles de la página «Diseño digital» (12 pestañas) tienen nombre accesible y ningún texto visible queda en inglés: se nombraron 11 controles, las flechas de desplazamiento de las pestañas (Qt las llamaba «Scroll Left/Right») y se tradujo «digests». Prueba: `tests/test_dl13_accesibilidad_idioma.py`, con contraejemplos que comprueban que la prueba detecta lo que debe.
