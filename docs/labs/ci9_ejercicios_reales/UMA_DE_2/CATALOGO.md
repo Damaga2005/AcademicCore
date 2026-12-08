@@ -1,0 +1,385 @@
+# CI-9 · UMA DE · Catálogo de casos (exámenes 7 a 11)
+
+Colección: **Dispositivos Electrónicos: Exámenes Resueltos (2002-2009)**, R. Navas-González,
+Dpto. de Electrónica, Universidad de Málaga.
+PDF: `31_DE_uma_examenes.pdf` (128 páginas). Las páginas citadas son las del **PDF**.
+Protocolo: `docs/labs/ci9_ejercicios_reales/PROTOCOLO.md`.
+
+Esta pasada cubre los **exámenes 7 a 11** (págs. 61-98). La pasada anterior (exámenes 1-6, con
+UMA-01 a UMA-10) está en `../UMA_DE/CATALOGO.md`; aquí se continúa la numeración con UMA-11 en
+adelante y se añade UMA-21 como **revisión** de UMA-05a. Fecha de la pasada: 2026-12-07, con
+reejecución el 2026-12-08 tras los arreglos del motor del 2026-12-07 (rd del diodo en inversa y
+sellado del OP con potencia nula).
+
+Convenio de signos: en SPICE la `M` del PMOS lleva `VTO` negativo (p. ej. `-1`) y el motor
+trabaja con la magnitud; el enunciado da `VTP = 1 V`. Los diodos a tramos no se escriben como
+`.model` SPICE: el netlist transcribe el elemento `D` y el modelo (`Vγ`, ideal) se pasa aparte
+como `ModeloDiodo`. Los modelos `DG`/`QP` de los ejercicios con modelo a tramos se dejan **sin
+declarar** a propósito: declararlos obligaría a inventar `Is`, que el enunciado no da.
+
+En los fragmentos de código, `c` es el `Circuit` que devuelve
+`parse_spice(open("redes/<id>.net").read())` salvo donde el fragmento incluya esa línea.
+
+---
+
+## UMA-11
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 61 (enunciado) y págs. 63-66 (solución).
+  Examen ordinario, ITIG, curso 04/05 (17-6-2005), problema 1.
+- **Enunciado:** Para la puerta NOR de la Figura 1(a) (diodos + BJT) y su característica
+  `vo(va)` con `vb = 0` (Figura 1(b)): definir y obtener niveles lógicos y margen de ruido,
+  ancho de la transición y excursión lógica, consumo estático, y comparar con una puerta
+  ideal. Diodos con modelo tensión umbral.
+- **Datos:** `VCC = 5 V`; `RC = 2 kΩ`; `RB1 = 1.8 kΩ`; `RB2 = 1.2 kΩ`; `β = 100`;
+  `VBEact = VBEon = VBEsat = 0.7 V`; `VCEsat = 0.2 V`; `Vγ = 0.7 V` (Da y Db).
+- **Se pide:** `VOH, VOL, VIL, VIH`; `NML, NMH, NM`; `TW`; `LS`; `PCC`.
+- **Respuesta oficial:** `VOH = 5 V`; `VOL = 0.2 V`; `VIL = 2.45 V`; `VIH = 2.49 V`;
+  `NML = 2.25 V`; `NMH = 2.51 V`; `NM = 2.25 V`; `TW = 0.04 V`; `LS = 4.8 V`;
+  `PCC = 12 mW`.
+- **Netlist (transcrito):** `redes/UMA-11.net` (D1/D2 con `Vγ = 0.7 V`; Q1 a tramos).
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
+  c, inf = parse_spice(open("redes/UMA-11.net").read())
+  corre(c, Analisis("OP"))
+  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction(7, 10)),
+                      "D2": ModeloDiodo("D2", kind="VGAMMA", vgamma=Fraction(7, 10))})
+  ```
+- **Respuesta del motor:** `parse_spice` avisa: «D1: modelo DG no declarado: sin parámetros
+  del motor» (ídem D2 y Q1). `corre` lanza `InvalidCircuitError: D1: diode needs exactly
+  parameters ['Is', 'Vt', 'n'], got []`. `solve_piecewise` lanza `ModeloInconsistente`:
+  «D1 OFF sin Vth que mirar (sin Vth en bornes de D1: unsupported (Q1: component type 'Q' is
+  unsupported in F8-C linear DC domain ...))» y «no resuelve: hay no lineales (Q1)».
+- **Tolerancia:** no aplica (no hay valor del motor).
+- **Estado:** **no soportado**
+- **Motivo/nota:** el BJT del enunciado es a tramos (`VBEon`, `β`, `VCEsat`) y el motor no
+  lineal exige Ebers-Moll (`Is`, `Bf`, ...); el solucionador a tramos solo admite diodos. No
+  se inventan `Is` ni `Vt` para forzar el punto. Tampoco hay calculadora de familias lógicas
+  (niveles, márgenes, consumo estático).
+
+---
+
+## UMA-12
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 71 (enunciado) y págs. 73-74 (solución).
+  Examen de 21-9-2005, ITIG, curso 04/05, problema 1.
+- **Enunciado:** Inversor RTL del que se conocen `NMH = 4·NML`, `TW = 0.29 V`, `LS = 2.9 V`
+  y `RBB/RC = 5`. Determinar (a) niveles lógicos y `NM`; (b) `VBEon`, `VCEsat` y `β` del
+  modelo del BJT; (c) `RC` para un consumo estático de 3 mW.
+- **Datos:** `VCC = 3 V`; `RBB/RC = 5`; `NMH = 4·NML`; `TW = 0.29 V`; `LS = 2.9 V`.
+- **Se pide:** `VOH, VOL, VIL, VIH, NM`; `VBEon, VCEsat, β`; `RC` para `PCC = 3 mW`.
+- **Respuesta oficial:** `VOH = 3 V`; `VOL = 0.1 V`; `VIL = 0.622 V`; `VIH = 0.912 V`;
+  `NM = 0.522 V`; `VBEon = 0.622 V`; `VCEsat = 0.1 V`; `β = 50`; `RC = 2.9 kΩ`.
+- **Netlist (transcrito):** `redes/UMA-12.net` (simbólico: el enunciado solo da la relación
+  `RBB/RC = 5`; se elige `RC = 1 kΩ`, `RBB = 5 kΩ`, con el BJT a tramos sin modelo).
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  c, inf = parse_spice(open("redes/UMA-12.net").read())
+  corre(c, Analisis("OP"))
+  ```
+- **Respuesta del motor:** `parse_spice` avisa: «Q1: modelo QP no declarado: sin parámetros
+  del motor». `corre` lanza `InvalidCircuitError: Q1: BJT needs exactly parameters
+  ['Bf', 'Br', 'Is', 'Nf', 'Nr', 'Vt', 'polarity'], got []`.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** el problema es **inverso** (de los parámetros de la puerta se deducen los
+  del modelo del BJT y `RC`): no hay API de resolución inversa de niveles lógicos, y el BJT a
+  tramos no es representable en el motor. El netlist solo documenta la red; no se usa la
+  respuesta oficial como dato.
+
+---
+
+## UMA-13
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 71 (enunciado) y pág. 76 (solución).
+  Examen de 21-9-2005, ITIG, curso 04/05, problema 3(a).
+- **Enunciado:** Calcular la tensión de salida `Vo` y el consumo de potencia de la puerta
+  NMOS de la Figura 3(a) (NOR de dos entradas construida solo con transistores de
+  enriquecimiento) cuando las entradas son `Va = Vb = 0 V`.
+- **Datos:** `VDD = 10 V`; `VTMA = VTMB = VTMt = 2 V`;
+  `βMa = βMb = βMt = 0.05 mA/V²`; `Va = Vb = 0 V`.
+- **Se pide:** `Vo` y consumo de potencia.
+- **Respuesta oficial:** `VO = 8 V`; potencia consumida nula (no circula corriente por
+  ningún elemento).
+- **Netlist (transcrito):** `redes/UMA-13.net`.
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  c, inf = parse_spice(open("redes/UMA-13.net").read())
+  r = corre(c, Analisis("OP"))
+  r.puntos["vo"]; r.medidas["potencias"]["V1"]
+  ```
+- **Respuesta del motor:** `V(vo) = 7.9999999913686305953553556715479536356018070098635 V`;
+  `P(V1) = 0E-93 W` (potencia de VDD); `P(M1) = 3.7E-21 W`, `P(M2) = P(M3) = 0 W`.
+- **Tolerancia:** 1·10⁻⁶ relativa: el punto de operación no lineal se obtiene por Newton con
+  parada numérica (el valor exacto es `Vo = VDD − VT = 8 V`).
+- **Estado:** **coincide**
+- **Motivo/nota:** el error relativo de `Vo` es 1.1·10⁻⁹ y la potencia es nula dentro de la
+  precisión del motor. Es el único caso del rango 7-11 que el motor resuelve entero.
+
+---
+
+## UMA-14
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 71 (enunciado) y págs. 76-77 (solución).
+  Examen de 21-9-2005, ITIG, curso 04/05, problema 3(b).
+- **Enunciado:** Misma puerta NOR NMOS pero con carga de empobrecimiento; calcular `Vo` y el
+  consumo para `Va = Vb = 5 V`, verificando las zonas de trabajo.
+- **Datos:** `VDD = 5 V`; `VTMA = VTMB = 2 V`; `βMa = βMb = 0.05 mA/V²`;
+  `VTMt = -2 V`; `βMt = 0.05 mA/V²`; `Va = Vb = 5 V`.
+- **Se pide:** `Vo` y consumo de potencia.
+- **Respuesta oficial:** `VO = (3 − √7) V ≈ 0.354 V`; `PDD = 500 µW`.
+- **Netlist (transcrito):** `redes/UMA-14.net`.
+- **Llamada al motor:**
+  ```python
+  c, inf = parse_spice(open("redes/UMA-14.net").read())
+  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.inversor_mos import calc_inversor_mos
+  calc_inversor_mos(carga="saturada", vdd="5", kn="5e-5", vtn="2", kl="5e-5", vtl="-2")
+  ```
+  (la segunda llamada es a la calculadora dedicada de inversor MOS, por si admite la carga
+  de vaciamiento aunque el solver general no).
+- **Respuesta del motor:** `parse_spice` avisa: «M1: VTO = -2 es de un MOS de vaciamiento
+  (o nulo): el motor exige umbral de acumulación > 0: el elemento entra sin parámetros del
+  motor». `corre` lanza `InvalidCircuitError: M1: MOSFET needs exactly parameters ['Gamma',
+  'Kp', 'Lambda', 'Phi', 'Vto', 'polarity'], got []`. `calc_inversor_mos` lanza
+  `EntradaInvalida: 0 < Vtl < VDD`.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** el modelo MOS nivel 1 del motor exige `Vto > 0`; la carga es de
+  vaciamiento (`VTMt = -2 V`) y también la calculadora de inversor la rechaza (`Vtl > 0`).
+
+---
+
+## UMA-15
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 79 (enunciado) y págs. 81-82 (solución).
+  Examen ordinario, ITIG, curso 05/06 (23-6-2006), problema 1.
+- **Enunciado:** Inversor RTL con una resistencia `RL` conectada a la salida. Obtener la
+  expresión analítica de la característica de transferencia `vo(vi)` y representarla en los
+  tramos en que Q está en corte y en saturación.
+- **Datos:** `VCC = 5 V`; `RB1 = RB2 = 100 kΩ`; `RC = RL = 200 kΩ`; `β = 100`;
+  `VBEon = 0.7 V`; `VCEsat = 0.2 V`.
+- **Se pide:** `vo(vi)` analítica en corte y saturación.
+- **Respuesta oficial:** corte (`vi ≤ 2·VBEon = 1.4 V`): `vo = 2.5 V`;
+  saturación (`vi ≥ 1.423 V`): `vo = VCEsat = 0.2 V`.
+- **Netlist (transcrito):** `redes/UMA-15.net`.
+- **Llamada al motor:**
+  ```python
+  c, inf = parse_spice(open("redes/UMA-15.net").read())
+  corre(c, Analisis("OP"))
+  ```
+- **Respuesta del motor:** `parse_spice` avisa: «Q1: modelo QP no declarado: sin parámetros
+  del motor». `corre` lanza `InvalidCircuitError: Q1: BJT needs exactly parameters
+  ['Bf', 'Br', 'Is', 'Nf', 'Nr', 'Vt', 'polarity'], got []`.
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** el BJT del enunciado es a tramos y además se pide una **expresión
+  simbólica** por regiones, que el motor no produce.
+
+---
+
+## UMA-16
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 79 (enunciado) y págs. 83-85 (solución).
+  Examen ordinario, ITIG, curso 05/06 (23-6-2006), problema 2.
+- **Enunciado:** Puerta NOR formada por una etapa OR de diodos (`DA`, `DB`, `RG`) y un
+  inversor NMOS con carga de enriquecimiento. Determinar `vo` para las cuatro combinaciones
+  de `vA vB` verificando estados, e indicar la función lógica. Diodos con modelo tensión
+  umbral.
+- **Datos:** `VDD = 5 V`; `βt = 25 µA/V²`; `VTt = 1 V`; `βb = 200 µA/V²`; `VTb = 0.3 V`;
+  `RG = 10 kΩ`; `Vγ = 0.7 V`.
+- **Se pide:** tabla `vo(vA, vB)` para `00, 01, 10, 11` y función lógica.
+- **Respuesta oficial:** `00 → vo = 4 V`; `01, 10, 11 → vo = 0.23 V`; función **NOR**.
+- **Netlist (transcrito):** `redes/UMA-16.net` (`vA = vB = 0 V`; la tabla se recorre con las
+  cuatro combinaciones).
+- **Llamada al motor:**
+  ```python
+  c, inf = parse_spice(open("redes/UMA-16.net").read())
+  corre(c, Analisis("OP"))
+  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction(7, 10)),
+                      "D2": ModeloDiodo("D2", kind="VGAMMA", vgamma=Fraction(7, 10))})
+  ```
+- **Respuesta del motor:** `corre` lanza `InvalidCircuitError: D1: diode needs exactly
+  parameters ['Is', 'Vt', 'n'], got []`. `solve_piecewise` lanza `ModeloInconsistente`:
+  «D1 OFF sin Vth que mirar (sin Vth en bornes de D1: unsupported (M1: component type 'M' is
+  unsupported in F8-C linear DC domain ...))» y «no resuelve: hay no lineales (M1, M2)».
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** mezcla en el mismo circuito MOS (que exige el solver no lineal) y diodos
+  con modelo `Vγ` (que exigen `Is` en ese solver); el solucionador a tramos solo admite
+  diodos. No se inventa `Is` para el diodo.
+
+---
+
+## UMA-17
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 87 (enunciado) y pág. 89 (solución).
+  Examen extraordinario, ITIG, curso 05/06 (6-9-2006), problema 2.
+- **Enunciado:** Mismo inversor RTL con `RL` que UMA-15; obtener la expresión analítica de
+  `vo(vi)` y el intervalo de `vi` en que Q trabaja en activa.
+- **Datos:** `VCC = 5 V`; `RB1 = RB2 = 100 kΩ`; `RC = RL = 200 kΩ`; `β = 100`;
+  `VBEon = 0.7 V`; `VCEsat = 0.2 V`.
+- **Se pide:** `vo(vi)` y rango de `vi` para Q en activa.
+- **Respuesta oficial:** activa para `1.4 V ≤ vi ≤ 1.423 V`, con
+  `vo = −100·vi + 142.5 V`; en los extremos `vo = 2.5 V` y `vo = 0.2 V` (los tramos de
+  corte y saturación de UMA-15).
+- **Netlist (transcrito):** el mismo circuito que `redes/UMA-15.net` (se copia en
+  `redes/UMA-17.net`).
+- **Llamada al motor:**
+  ```python
+  c, inf = parse_spice(open("redes/UMA-17.net").read())
+  corre(c, Analisis("OP"))
+  ```
+- **Respuesta del motor:** `InvalidCircuitError: Q1: BJT needs exactly parameters
+  ['Bf', 'Br', 'Is', 'Nf', 'Nr', 'Vt', 'polarity'], got []` (mismo fallo que UMA-15).
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** repite la red de UMA-15 y añade el tramo activo; se cataloga aparte para
+  no dar por cubierto lo que pide de más. El motor no resuelve el BJT a tramos ni produce la
+  expresión simbólica.
+
+---
+
+## UMA-18
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 87 (enunciado) y págs. 90-92 (solución).
+  Examen extraordinario, ITIG, curso 05/06 (6-9-2006), problema 3.
+- **Enunciado:** Puerta NOR formada por la etapa OR de diodos (`DA`, `DB`, `RG`) y un
+  inversor con carga PMOS (`Mt`) y excitador NMOS (`Mb`). Determinar `vo` para las cuatro
+  combinaciones de `vA vB`, verificando estados, e indicar la función lógica.
+- **Datos:** `VDD = 5 V`; `βt = 25 µA/V²`; `VTt = 1 V`; `βb = 200 µA/V²`; `VTb = 0.3 V`;
+  `RG = 10 kΩ`; `Vγ = 0.7 V`.
+- **Se pide:** tabla `vo(vA, vB)` para `00, 01, 10, 11` y función lógica.
+- **Respuesta oficial:** `00 → vo = 4 V`; `01, 10, 11 → vo = 0.23 V`; función **NOR**.
+- **Netlist (transcrito):** `redes/UMA-18.net` (`vA = vB = 0 V`).
+- **Llamada al motor:**
+  ```python
+  c, inf = parse_spice(open("redes/UMA-18.net").read())
+  corre(c, Analisis("OP"))
+  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction(7, 10)),
+                      "D2": ModeloDiodo("D2", kind="VGAMMA", vgamma=Fraction(7, 10))})
+  ```
+- **Respuesta del motor:** `corre` lanza `InvalidCircuitError: D1: diode needs exactly
+  parameters ['Is', 'Vt', 'n'], got []`. `solve_piecewise` lanza `ModeloInconsistente`
+  («unsupported (M1: component type 'M' is unsupported in F8-C linear DC domain ...)»,
+  «no resuelve: hay no lineales (M1, M2)»).
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** mismo obstáculo que UMA-16 (MOS + diodos `Vγ` en el mismo circuito), aquí
+  con carga PMOS.
+
+---
+
+## UMA-19
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 93 (enunciado) y págs. 95-96 (solución).
+  Examen ITIS, curso 06/07, junio (13-6-2007), problema 5.
+- **Enunciado:** Inversor CMOS con un LED (modelo tensión umbral) y una resistencia en serie
+  desde `VDD` hasta la salida. Calcular `Vo` y el consumo para `Vi = 5 V` y `Vi = 0 V`,
+  probando en cada caso el estado de los dispositivos.
+- **Datos:** `VDD = 5 V`; `Vγ(LED) = 1.25 V`; `βMn = 20 µA/V²`; `VTn = 1.5 V`;
+  `βMp = 75 µA/V²`; `VTp = 1 V`; `R = 100 kΩ`.
+- **Se pide:** `Vo` y consumo para `Vi = 5 V` y `Vi = 0 V`.
+- **Respuesta oficial:** `Vi = 5 V → Vo = 0.5 V, P = 162.5 µW`;
+  `Vi = 0 V → Vo = 5 V, P = 0`.
+- **Netlist (transcrito):** `redes/UMA-19.net` (`Vi = 5 V`).
+- **Llamada al motor:**
+  ```python
+  c, inf = parse_spice(open("redes/UMA-19.net").read())
+  corre(c, Analisis("OP"))
+  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction(5, 4))})
+  ```
+- **Respuesta del motor:** `corre` lanza `InvalidCircuitError: D1: diode needs exactly
+  parameters ['Is', 'Vt', 'n'], got []`. `solve_piecewise` lanza `ModeloInconsistente`
+  («unsupported (M1: component type 'M' is unsupported in F8-C linear DC domain ...)»,
+  «no resuelve: hay no lineales (M1, M2)»).
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** el LED del enunciado es un diodo `Vγ` (sin `Is`) y convive con transistores
+  MOS; no hay camino del motor que mezcle ambos modelos. Además el enunciado da el modelo
+  del LED a tramos, no Shockley.
+
+---
+
+## UMA-20
+
+- **Fuente:** `31_DE_uma_examenes.pdf`, pág. 93 (enunciado) y págs. 97-98 (solución).
+  Examen ITIS, curso 06/07, junio (13-6-2007), problema 6.
+- **Enunciado:** Inversor con BJT y diodo `Ds`. (a) Rango de `vi` con `Ds` en conducción y
+  Q en activa; (b) `vo` y potencia aportada por `VCC`.
+- **Datos:** `RB = 0.1 MΩ`; `VCC = 5 V`; `VBEact = VBEon = VBEsat = 0.7 V`; `β = 100`;
+  `VCEsat = 0.2 V`; `Vγ(Ds) = 0.4 V`; `RC = 10 kΩ`.
+- **Se pide:** rango de `vi`; `vo`; `P(VCC)`.
+- **Respuesta oficial:** `vi ≥ 1.17 V`; `vo = 0.3 V`; `P(VCC) = 2.35 mW`
+  (la solución imprime «2,35mA»; dimensionalmente es potencia: `5 V × 0.47 mA`).
+- **Netlist (transcrito):** `redes/UMA-20.net` (`vi = 2 V`; D1 = Ds entre base y colector).
+- **Llamada al motor:**
+  ```python
+  c, inf = parse_spice(open("redes/UMA-20.net").read())
+  corre(c, Analisis("OP"))
+  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction(2, 5))})
+  ```
+- **Respuesta del motor:** `corre` lanza `InvalidCircuitError: Q1: BJT needs exactly
+  parameters ['Bf', 'Br', 'Is', 'Nf', 'Nr', 'Vt', 'polarity'], got []`.
+  `solve_piecewise` lanza `ModeloInconsistente` («unsupported (Q1: component type 'Q' is
+  unsupported in F8-C linear DC domain ...)», «no resuelve: hay no lineales (Q1)»).
+- **Tolerancia:** no aplica.
+- **Estado:** **no soportado**
+- **Motivo/nota:** BJT a tramos + diodo `Vγ`; el motor no representa ninguno de los dos
+  modelos en este circuito. El rango de `vi` es además simbólico.
+
+---
+
+## UMA-21 (revisión)
+
+- **Fuente:** revisión del caso UMA-05a de `../UMA_DE/CATALOGO.md` (Examen II 03/04,
+  pág. 27, problema 2, `VI = 0 V`).
+- **Enunciado (del caso original):** Inversor CMOS; calcular `vo` y potencia de `VDD` para
+  `VI = 0 V` (apartado a de UMA-05), verificando las zonas de trabajo.
+- **Datos:** `VDD = 5 V`; `βN = 64 µA/V²`; `βP = 15 µA/V²`; `VTN = VTP = 1 V`;
+  `RG = 1 MΩ` (puerta del PMOS a masa); `VI = 0 V`.
+- **Se pide:** `vo` y `P(VDD)`.
+- **Respuesta oficial:** `vo = 5 V`; `P = 0 W`.
+- **Netlist (transcrito):** `redes/UMA-21.net` (idéntico a `../UMA_DE/redes/UMA-05a.net`).
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.spice import parse_spice
+  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+  c, inf = parse_spice(open("redes/UMA-21.net").read())
+  r = corre(c, Analisis("OP"))
+  r.puntos["vo"]; r.medidas["potencias"]["V1"]
+  ```
+- **Respuesta del motor:** `V(vo) = 5.0000000000000000000000000000000941900575111922822 V`;
+  `P(V1) = 0E-88 W`; `P(M1) = 5.3E-67 W`; `P(M2) = P(R1) = 0 W`.
+- **Tolerancia:** 1·10⁻⁶ relativa (Newton; el punto tiene corriente nula y la potencia es
+  exactamente cero).
+- **Estado:** **coincide** (revisión)
+- **Motivo/nota:** el 2026-12-07 se corrigió el sellado del OP con potencia nula. Antes, este
+  caso abortaba con `InvarianteRota` (balance `5.32E-67 W` frente a bruto `0`); ahora el OP
+  se sella y da `vo = 5 V`, `P = 0`. Revisa a la baja el estado «parcial» de UMA-05 en el
+  catálogo anterior: los dos puntos (`VI = 0 V` y `VI = 5 V`) coinciden ya con la solución
+  oficial.
+
+---
+
+## Resumen del catálogo
+
+| Id | Examen | Problema | Estado |
+|---|---|---|---|
+| UMA-11 | 7 | P1 | no soportado |
+| UMA-12 | 8 | P1 | no soportado |
+| UMA-13 | 8 | P3(a) | **coincide** |
+| UMA-14 | 8 | P3(b) | no soportado |
+| UMA-15 | 9 | P1 | no soportado |
+| UMA-16 | 9 | P2 | no soportado |
+| UMA-17 | 10 | P2 | no soportado |
+| UMA-18 | 10 | P3 | no soportado |
+| UMA-19 | 11 | P5 | no soportado |
+| UMA-20 | 11 | P6 | no soportado |
+| UMA-21 | (revisión de UMA-05a) | — | **coincide** |

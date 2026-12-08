@@ -1,0 +1,8 @@
+* BERKELEY-105 nominal, circuito (a): BJT con base excitada por VB.
+* La figura del enunciado es una imagen: topologia segun la solucion oficial (H4_Q2_solution.pdf).
+* VB = 0,655118 V fija el punto nominal Io = 1 mA (Is = 10 fA; Vt del motor = kT/q a 300 K = 25,8649 mV).
+VCC 1 0 DC 5
+VB 2 0 DC 0.655118
+Q1 3 2 0 NPN
+RL 1 3 1k
+.model NPN NPN (Is=10f Bf=1T)

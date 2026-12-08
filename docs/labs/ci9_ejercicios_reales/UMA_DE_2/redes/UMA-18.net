@@ -1,0 +1,14 @@
+* UMA-18 - Examen extraordinario ITIG 05/06 (PDF p. 87) - problema 3
+* Puerta NOR: etapa OR con diodos D1/D2 (Vg=0.7 V) y RG=10k, mas inversor con
+* carga PMOS (M1: beta=25u, VT=1) y excitador NMOS (M2: beta=200u, VT=0.3).
+* VDD=5 V; vA=vB=0 V (se pide la tabla para las cuatro combinaciones).
+V1 vdd 0 5
+V2 va 0 0
+V3 vb 0 0
+D1 va n1 DG
+D2 vb n1 DG
+R1 n1 0 10k
+M1 vdd vo vo vdd PMOST W=100u L=100u
+M2 vo n1 0 0 NMOSB W=100u L=100u
+.model PMOST PMOS (LEVEL=1 KP=25u VTO=-1 LAMBDA=0 PHI=0 GAMMA=0)
+.model NMOSB NMOS (LEVEL=1 KP=200u VTO=0.3 LAMBDA=0 PHI=0 GAMMA=0)

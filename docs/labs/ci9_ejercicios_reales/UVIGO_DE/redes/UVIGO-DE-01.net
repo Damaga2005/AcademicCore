@@ -1,0 +1,11 @@
+* UVIGO-DE-01 · 08_DE_uvigo_D00_5.pdf, pág. 1 · Diciembre 2000, ejercicio 51 (UVigo, DE I)
+* Se pide: corriente de drenador de T1. Respuesta oficial: ID = 57,29519 mA (VGS = 5,09256 V).
+* NMOS: VTH = 3,4 V; K = 20 mA/V² con ID = K·(VGS−VTH)². El motor (Shichman-Hodges
+* nivel 1) usa ID = (Kp/2)·(VGS−Vt)², luego Kp = 2K = 40 mA/V²; λ = 0, γ = 0, Φ = 0,6 V.
+* RG va del drenador a la puerta (IG = 0 ⇒ VDS = VGS, como usa la solución oficial).
+M1 d g s s M
+R1 vdc d 180ohm
+R2 s 0 150ohm
+R3 d g 2200ohm
+V1 vdc 0 24V
+.end

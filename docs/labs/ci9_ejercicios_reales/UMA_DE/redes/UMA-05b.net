@@ -1,0 +1,9 @@
+* UMA-05b - Examen ordinario II 03/04 (PDF p. 27) - problema 2, VI=5 V
+* Mismo circuito que UMA-05a con VI=5 V.
+V1 vdd 0 5
+V2 vi 0 5
+R1 gp 0 1meg
+M1 vo gp vdd vdd PMOS W=100u L=100u
+M2 vo vi 0 0 NMOS W=100u L=100u
+.model PMOS PMOS (LEVEL=1 KP=15u VTO=-1 LAMBDA=0 PHI=0 GAMMA=0)
+.model NMOS NMOS (LEVEL=1 KP=64u VTO=1 LAMBDA=0 PHI=0 GAMMA=0)

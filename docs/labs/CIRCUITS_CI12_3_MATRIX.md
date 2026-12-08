@@ -57,7 +57,7 @@ de la calibración (la de F8-O) y el **informe** de la capa `metrology`
 Las guardas de certificación F8-O (O-033, O-060, O-064) prohíben importar
 `math`, convertir a `float` y reimplementar estadística dentro del paquete.
 Los módulos nuevos de esta ola lo cumplen: la raíz cuadrada viene de
-`engineering.math.trig.decimal_sqrt`, el muestreo de `mathlab` y la
+`math.trig.decimal_sqrt`, el muestreo de `mathlab` y la
 estadística descriptiva de `mathlab.estadistica`.
 
 ### 4.2 El correlacionado solo cubre el caso gaussiano
@@ -73,11 +73,13 @@ representar una suma de uniformes correlacionadas.
 intervalo de cobertura del Monte Carlo lo reimplementa con la misma definición
 (R-7) y lo declara.
 
-### 4.4 El muestreo llega a 10 000 muestras
+### 4.4 El muestreo independiente llega a 10^6; el correlacionado, a 10 000
 
-GUM-S1 propone 10^6; el límite es del motor correlacionado certificado.
+GUM-S1 propone 10^6. El muestreo independiente de `simular_gum` acepta hasta
+`MAX_MUESTRAS_GUM = 1 000 000` muestras (por defecto 10 000); el límite de
+10 000 se mantiene solo para el muestreo correlacionado (cópula gaussiana).
 Con 10 000 muestras el intervalo de cobertura se estabiliza al ~1 %, pero la
-cola no es la de un millón de muestras.
+cola de un millón no está cubierta por las pruebas.
 
 ### 4.5 La no normalidad se **detecta**, no se corrige
 

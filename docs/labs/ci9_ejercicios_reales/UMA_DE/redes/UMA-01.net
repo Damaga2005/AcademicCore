@@ -1,0 +1,12 @@
+* UMA-01 - Examen ordinario ITIG 02/03 (PDF p. 11) - problema 1
+* Enunciado: VCC=10 V, RC=10k, RB1=RB2=1M, beta=100, VBEon=0.7 V, VCEsat=0.2 V,
+*   diodos DB y DE con modelo tension umbral Vgamma=0.7 V.
+* Transcrito de la Figura 1; la topologia la fijan tambien las ecuaciones de la solucion:
+*   RB1: VCC-NA, RB2: NA-0, DB: NA-base, DE: emisor-0, RC: VCC-colector, vo=colector.
+V1 vcc 0 10
+R1 vcc na 1meg
+R2 na 0 1meg
+D1 na b TRAMOS
+D2 e 0 TRAMOS
+Q1 c b e QMOD
+R3 vcc c 10k

@@ -1,0 +1,13 @@
+* CA-UNR-09_sallen_key_oscilador [engcircuit/8.0]
+C1 a o1 47pF
+C2 p 0 200pF
+C3 m o2 100pF
+E1 o1 0 1000000
+E2 o2 0 1000000
+R1 in a 100kohm
+R3 o1 m 100kohm
+R6 a p 220kohm
+V1 in 0 1V
+*@ E1 {"m":{},"p":{"cn":"o1","cp":"p"}}
+*@ E2 {"m":{},"p":{"cn":"m","cp":"0"}}
+.end

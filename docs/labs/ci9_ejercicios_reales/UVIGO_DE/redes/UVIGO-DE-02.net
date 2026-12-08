@@ -1,0 +1,11 @@
+* UVIGO-DE-02 · 09_DE_uvigo_S06_4.pdf, pág. 1 · Septiembre 2006, ejercicio 41 (UVigo, DE I)
+* Se pide: rango de UE para consumo de corriente constante y valor de la corriente.
+* Respuesta oficial: I = IDss = 16 mA; UEmin = 23,6035 V; UEmax = 39,9035 V.
+* D1: Vγ = 0,7 V, Rf = 220 mΩ, Rr = 150 MΩ, PD1 = 145 mW.
+* J1: IDss = 16 mA, |VP| = 3,7 V, VDSmax = 23 V, PJ1 = 320 mW. R1 = 1,2 kΩ, PR1 = 500 mW.
+* UE es la variable del enunciado (no hay un valor único: se pide su rango).
+V1 ue 0 {UE}
+R1 ue a 1.2kohm
+D1 a b D
+J1 b 0 0 J
+.end

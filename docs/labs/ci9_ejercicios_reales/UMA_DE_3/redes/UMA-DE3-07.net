@@ -1,0 +1,9 @@
+* UMA-DE3-07: UMA DE, Examen 14 (ITIS 07/08 septiembre, 3-9-2008), P2
+* Red transcrita de la Figura 2 y de las ecuaciones de nudos/mallas de la solucion.
+* Rx = 1 kOhm es la respuesta oficial del apartado (a); ese apartado es inverso y el
+* motor no lo resuelve. El apartado (b) se resuelve con este valor.
+V2 M B 7
+R1 C 0 1k
+R2 C 0 2k
+Rx C M 1k
+R3 B 0 3k

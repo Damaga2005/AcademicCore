@@ -1,0 +1,13 @@
+* UMA-08 - Examen ordinario ITIG 04/05 (PDF p. 61) - problema 2
+* Puerta NAND NMOS con carga de empobrecimiento: MA y MB en serie (VT=1.5 V,
+* beta=10 uA/V2), Mt de empobrecimiento (VTMt=-1.05 V, betat=20 uA/V2) con
+* puerta unida a su fuente (vo). VI=VA=VDD=5 V, VB=VDD.
+V1 vdd 0 5
+V2 va 0 5
+V3 vb 0 5
+M1 vdd vo vo vo NMOS2 W=100u L=100u
+M2 vo va n1 0 NMOS W=100u L=100u
+M3 n1 vb 0 0 NMOS W=100u L=100u
+.model NMOS NMOS (LEVEL=1 KP=10u VTO=1.5 LAMBDA=0 PHI=0 GAMMA=0)
+* VTMt = -1.05 V: el motor exige Vto > 0 (no modela MOS de vaciamiento).
+.model NMOS2 NMOS (LEVEL=1 KP=20u VTO=-1.05 LAMBDA=0 PHI=0 GAMMA=0)

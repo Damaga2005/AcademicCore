@@ -216,18 +216,20 @@ Regla de frontera: **si un resultado es una fórmula cerrada con pasos, lo calcu
 
 Respeta la arquitectura del proyecto (dominio puro → aplicación → UI; sin Qt fuera de `ui/`; ningún `dsp → signals`).
 
+Leyenda: [NUEVO] = módulo planificado; aún no existe en el repositorio.
+
 ```
 domain/circuits/signals/               NUEVO (al lado de dsp/, no lo sustituye)
   model.py          Signal, Axis, Window, Spectrum, FilterSpec, FilterDesign, Figure
   conv.py           convenciones (f/F/k, dB declarado, ventanas simétricas o periódicas)
   backend.py        adaptador numérico: NumPy opcional o Python puro (D2, §24.3)
   library.py        pulsos, trenes, p_L[n], diente, exponenciales, chirp, ruido sembrado
-  generator.py      generador de señales (especificación → muestras)
+  generator.py [NUEVO]      generador de señales (especificación → muestras)
   windows.py        rectangular, triangular, Hann, Hamming, Blackman, Kaiser, flat-top; W(F)
   spectrum.py       DFT/FFT rápida, relleno de ceros, módulo/fase/dB, picos
   spectral_model.py modelo directo: sinusoides enventanadas (Dirichlet), fuga, escalonamiento
   spectral_read.py  LECTURA INVERSA: de k, picos y N a A, f, L, ventana + ambigüedades
-  resolution.py     resolución, separación mínima, bins por lóbulo
+  resolution.py [NUEVO]     resolución, separación mínima, bins por lóbulo
   lti.py            h[n]/h(t) → salida, respuesta en frecuencia, polos y ceros, eco e inverso
   conv_view.py      convolución con eje n/t explícito, regímenes, puntos de ruptura
   sampling.py       muestreo, aliasing, plegado, reconstrucción, D/A real, compensador
@@ -239,22 +241,22 @@ domain/circuits/signals/               NUEVO (al lado de dsp/, no lo sustituye)
   stft.py           STFT, espectrograma, periodograma, Welch
   multirate.py      diezmado, interpolación, remuestreo racional, polifase
   quantize.py       cuantizador, SQNR
-  process.py        procesos sembrados, PSD estimada, ROC, Wiener y LMS (visor)
-  exact.py          puente a la vía exacta (dsp/ en Decimal)
-  verify.py         segundos caminos y sellos
+  process.py [NUEVO]        procesos sembrados, PSD estimada, ROC, Wiener y LMS (visor)
+  exact.py [NUEVO]          puente a la vía exacta (dsp/ en Decimal)
+  verify.py [NUEVO]         segundos caminos y sellos
   errors.py         SignalsError y códigos
 application/
-  signals_lab.py        fachada del laboratorio (casos de uso)
-  signals_exercises.py  catálogo de ejercicios, generador sembrado, corrector
-  signals_practices.py  guiones de las prácticas P0 a P11
-  signals_audio.py      E/S de WAV, reproducción (puerto), límites
-  signals_explain.py    lecciones paso a paso (traza E0)
-  signals_export.py     CSV, WAV, PNG/SVG, informe de práctica
+  signals_lab.py [NUEVO]        fachada del laboratorio (casos de uso)
+  signals_exercises.py [NUEVO]  catálogo de ejercicios, generador sembrado, corrector
+  signals_practices.py [NUEVO]  guiones de las prácticas P0 a P11
+  signals_audio.py [NUEVO]      E/S de WAV, reproducción (puerto), límites
+  signals_explain.py [NUEVO]    lecciones paso a paso (traza E0)
+  signals_export.py [NUEVO]     CSV, WAV, PNG/SVG, informe de práctica
 infrastructure/
-  audio.py              reproducción (QtMultimedia) y decodificación opcional de MP3
-  oracles.py            NumPy / SciPy / SymPy opcionales como comprobadores
+  audio.py [NUEVO]              reproducción (QtMultimedia) y decodificación opcional de MP3
+  oracles.py [NUEVO]            NumPy / SciPy / SymPy opcionales como comprobadores
 ui/
-  signals_page.py       página `engineering/signals` y pestañas
+  signals_page.py [NUEVO]       página `engineering/signals` y pestañas
   plot/                 NÚCLEO DE GRÁFICAS compartido (stem, línea, dB, plano z, espectrograma)
   signals_*_view.py     vistas por pestaña (§3.3)
 ```

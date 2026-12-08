@@ -1,0 +1,10 @@
+* UMA-13 - Examen ordinario ITIG 04/05 (PDF p. 71) - problema 3(a)
+* Puerta NOR NMOS con carga de enriquecimiento (todos los MOS de acumulacion).
+* Va = Vb = 0 V, VDD = 10 V; VT = 2 V, beta = 0.05 mA/V2.
+V1 vdd 0 10
+V2 va 0 0
+V3 vb 0 0
+M1 vdd vdd vo 0 NMOS W=100u L=100u
+M2 vo va 0 0 NMOS W=100u L=100u
+M3 vo vb 0 0 NMOS W=100u L=100u
+.model NMOS NMOS (LEVEL=1 KP=0.05m VTO=2 LAMBDA=0 PHI=0 GAMMA=0)

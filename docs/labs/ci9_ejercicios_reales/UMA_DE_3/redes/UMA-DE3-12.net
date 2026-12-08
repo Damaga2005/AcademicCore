@@ -1,0 +1,12 @@
+* UMA-DE3-12: UMA DE, Examen 16 (ITIS 08/09 septiembre, 2-9-2009), P2
+* Inversor CMOS (Mn, Mp) con LED en serie con R. Vi=0 V (el otro caso, Vi=5, es V2 5).
+* betaMn=75 uA/V2, VTn=1 V; betaMp=20 uA/V2, VTp=1.5 V; R=100k; VDD=5 V; Vgamma=1.25 V.
+V1 vdd 0 5
+V2 vi 0 0
+M1 vo vi 0 0 NMOS
+M2 vo vi vdd vdd PMOS
+R1 vo a 100k
+* LED con modelo tension umbral: no hay Is/n, el motor pide Shockley (Is, n, Vt).
+D1 a 0 DMOD
+.model NMOS NMOS (LEVEL=1 KP=75u VTO=1 LAMBDA=0 PHI=0 GAMMA=0)
+.model PMOS PMOS (LEVEL=1 KP=20u VTO=-1.5 LAMBDA=0 PHI=0 GAMMA=0)

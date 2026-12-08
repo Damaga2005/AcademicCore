@@ -28,7 +28,7 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Formas de onda | varios carriles analógico **y digital**, apilado/superpuesto | **hecho** (olas 37 y 41) | ola 37: carriles apilados o superpuestos y un carril digital **derivado** de un canal (Schmitt, `circuits/carriles.py::digitaliza`). Ola 41: **entradas lógicas independientes** (`circuits/entradas_logicas.py`, `ui/scope.py`, `ui/simulation.py`): sondas `D0=red, D1=red…` propias que no ocupan canales analógicos, leídas con los `V_IL`/`V_IH` de una familia lógica (TTL, CMOS 5 V, LVCMOS 3,3/2,5/1,8 V o personalizada) con estado **X** en la banda indefinida; bus decodificado en hex/dec/bin (D0 = bit 0; X si algún bit lo es); vectores importados de CSV (0/1/X/Z, retención de orden cero); carril propio con el tiempo enlazado. `test_circuits_ci7_ola41_*.py`. **Límites**: los flancos de las sondas lógicas son los de la rejilla de presentación del osciloscopio (interpolación lineal entre sus muestras), no los del paso del motor; las sondas lógicas son ideales (no cargan); no hay analizador lógico con disparo por patrón ni protocolos (I²C, SPI…) |
 | Formas de onda | lineal/log | **hecho** (ola 37) | conmutadores de eje de tiempo y vertical en el osciloscopio; en escala log no se pintan los puntos ≤ 0 y se dice cuántos (la tabla de datos y los cursores los conservan) |
 | Formas de onda | marcadores de evento | **hecho** (ola 37) | `circuits/carriles.py::eventos`: cruces del nivel (↑/↓), máximo y mínimo del canal de los cursores; se marcan los primeros 200 y se dice cuántos hay. Son eventos **calculados**: el usuario no los coloca |
-| Bode | asintótico + real, esquinas, −3 dB, MF/MG, GBW, ref. −20 dB/déc, fase desenvuelta | hecho | olas 2, 12, 15 (`bode_marcas.py`, `asintotas.py`, `unwrapped_rad`) |
+| Bode | asintótico + real, esquinas, −3 dB, MF/MG, GBW, ref. −20 dB/déc, fase desenvuelta | hecho | olas 2, 12, 15 (`bode_marcas.py`, `asintotas.py`, `unwrapped_rad`; API: `MarcasBode`, `marcas_bode`, `texto_marcas`, `Asintota`, `ResultadoAsintotas`, `forma_bode_de_circuito`, `asintotas_de_circuito`) |
 | Nyquist | punto −1, espejo ω < 0 | hecho | ola 7 + auditoría 2026-10-23 |
 | Nyquist | N rodeos con criterio y polos del lazo abierto en SPD | hecho en la página de control | `control/margins.py::nyquist` (n, p, z); la vista del laboratorio dice que no cuenta rodeos (sin los tramos ω→0, ∞) |
 | Nyquist | sentido de ω | **hecho** (ola 39) | `circuits/flechas.py` reparte 4 flechas por rama a distancias iguales de longitud de arco; la flecha lleva la dirección de la cuerda entre muestras (≤ 1,3° de la tangente en la prueba con H = 1/(1+jω)) |
@@ -37,11 +37,11 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Smith | adaptación gráfica (stub, λ/4), Touchstone | **fuera de CI-7** | el spec la asigna a CI-10.1 («Smith y adaptación»); Touchstone a CI-15 |
 | Lugar de raíces | ramas, asíntotas, ruptura, cruce jω (Routh), K de un punto, ζ/ωn | hecho en la página de control | `control/locus.py::locus_steps` |
 | Polo-cero | región de estabilidad | hecho | página de control |
-| Polo-cero | **arrastrar polos** (Bode y respuesta reaccionan) | **hecho** (ola 39) | pestaña «Polos y ceros (arrastrar)» de la página de control (`ui/polo_cero.py`, `circuits/polo_cero.py`): polos y ceros reales o en pares conjugados, arrastre con ratón y teclado (Alt + flechas), Bode y escalón recalculados con el dominio de control (`ZPK`, fracciones parciales). **Límites**: H(0) = 1 fijo; sin añadir/quitar elementos con el ratón (se hace en el texto); sin plano z |
+| Polo-cero | **arrastrar polos** (Bode y respuesta reaccionan) | **hecho** (ola 39) | pestaña «Polos y ceros (arrastrar)» de la página de control (`ui/polo_cero.py`, `circuits/polo_cero.py`; API de dominio: `SistemaPC`, `RespuestaFrecuencia`): polos y ceros reales o en pares conjugados, arrastre con ratón y teclado (Alt + flechas), Bode y escalón recalculados con el dominio de control (`ZPK`, fracciones parciales). **Límites**: H(0) = 1 fijo; sin añadir/quitar elementos con el ratón (se hace en el texto); sin plano z |
 | Nichols | rejilla M/N | hecho (fuera de la fila) | ola 21 |
 | Histograma/dispersión | normal ajustada, percentiles, límites, yield | hecho (fuera de la fila) | olas 22, 24, 26 |
 | Diagrama fasorial | fasores, suma vectorial, triángulo, enlazado al esquema | parcial (fuera de la fila) | olas 23, 25, 27, 28; el enlace está en la vista del fasorial, **no** en el editor del proyecto |
-| Espectro | dB/lin, V/√Hz, armónicos, THD | **hecho** (ola 31) | `espectro_escalas.py`, `ui/spectrum.py`; oráculos: tono en bin exacto, ruido blanco σ²/(fs/2), THD cerrado |
+| Espectro | dB/lin, V/√Hz, armónicos, THD | **hecho** (ola 31) | `espectro_escalas.py` (`unidad_de`, `amplitud_desde_db`, `en_escala`, `puntos_en_escala`, `marcas_armonicos`), `ui/spectrum.py`; oráculos: tono en bin exacto, ruido blanco σ²/(fs/2), THD cerrado |
 | Diagrama de ojo (opc.) | — | hecho | ola 11 |
 | Curvas de dispositivo | `Id-Vds`, `Ic-Vce` | hecho | ola 14 (trazador) |
 | Curvas de dispositivo | `Id-Vgs`, `Ic-Vbe` (log), `gm/Id`, recta de carga | hueco (fuera de la fila: el §8.10 pide al trazador solo `Id-Vds`, `Ic-Vce`, I-V) | — |
@@ -65,7 +65,7 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Exportación PNG/SVG/**PDF**/CSV/**pgfplots**/**portapapeles** | **hecho** (ola 30) | antes no había forma de exportar desde la interfaz; ahora menú contextual. pgfplots no compilado con LaTeX (no hay en el contenedor) |
 | MAT (opcional) | **hecho** (ola 43) | `circuits/mat5.py` (MAT nivel 5 sin dependencias) y «Exportar MAT (MATLAB/Octave)…» del menú de cada gráfica: una matriz `N × 2` por curva con su nombre y su eje, y los rótulos de los ejes. `test_circuits_ci7_ola43_mat.py`: leído con `scipy.io.loadmat` y con **GNU Octave 8.4**. **Límites**: doble precisión IEEE (no los `Decimal` exactos: eso es CSV/pgfplots); textos en unidades UTF-16; no probado en MATLAB |
 | Diezmado min-max hasta 10⁶ puntos | hecho | ola 15 |
-| 60 fps / < 50 ms por fotograma (§8.15) | **hecho sin pantalla** (ola 31) | mediana ≈ 7 ms, p90 ≈ 9–11 ms, máximo en régimen ≈ 12–14 ms; primer fotograma tras `fijar` ≈ 40 ms. **No verificable aquí** en pantalla real |
+| 60 fps / < 50 ms por fotograma (§8.15) | **hecho sin pantalla** (ola 31) | mediana ≈ 7 ms, p90 ≈ 9–11 ms, máximo en régimen ≈ 12–14 ms; primer fotograma tras `fijar` ≈ 40 ms. **No verificable aquí** en pantalla real Medida del 2026-12-07 (test `perf` de 10⁶ puntos con zoom): p90 17,6 ms y 32,2 ms en dos ejecuciones, por encima de 16,7 ms; peor fotograma < 50 ms; desviación aceptada por el usuario |
 | Lo que queda fuera de la vista no se pinta aplastado contra el borde | **hecho** (ola 31; defecto previo) | recorte Liang–Barsky; antes `a_pix` acotaba y dibujaba una traza falsa en el marco |
 
 ## 3. §8.10 — instrumentos de la fila de CI-7
@@ -73,11 +73,11 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Instrumento | Detalle | Estado | Evidencia / lo que falta |
 |---|---|---|---|
 | Generador | senoidal, cuadrada, pulso | hecho | ola 13 |
-| Generador | triangular, diente de sierra, ruido, arbitraria, chirp, AM/FM | **hecho** (ola 32) | `lab/generador_ondas.py`; chirp aproximado por PWL (cota 1,2·10⁻³·A); diente de sierra con retorno T/1000 |
+| Generador | triangular, diente de sierra, ruido, arbitraria, chirp, AM/FM | **hecho** (ola 32) | `lab/generador_ondas.py` (`amplitud_pico`, `onda_generador`, `fase_chirp`, `con_onda`); chirp aproximado por PWL (cota 1,2·10⁻³·A); diente de sierra con retorno T/1000 |
 | Generador | Rout = 50 Ω, BW opcional | hecho | olas 15, 19 |
 | Generador | offset, duty, amplitud en Vpp o Vrms declarada | **hecho** (ola 32) | antes el offset era siempre 0 y la amplitud no declaraba convención |
 | Multímetro | V DC/AC, I; resistencia interna que carga; C de entrada | hecho | olas 6, 15, 17 |
-| Multímetro | R, continuidad, diodo, capacidad | **hecho** (ola 34) | `lab/multimetro_pasivo.py`, sin alimentar; capacidad serie equivalente a 1 kHz; probador de diodo de 3,3 V/2,7 kΩ |
+| Multímetro | R, continuidad, diodo, capacidad | **hecho** (ola 34) | `lab/multimetro_pasivo.py` (`LecturaPasiva`, `apaga_fuentes`, `mide_resistencia`, `mide_continuidad`, `mide_diodo`, `mide_capacidad`), sin alimentar; capacidad serie equivalente a 1 kHz; probador de diodo de 3,3 V/2,7 kΩ |
 | Multímetro | precisión ±(% lectura + dígitos) | **hecho** (ola 34) | columna «Precisión», modelo declarado ±(0,5 % + 2 dígitos) |
 | Osciloscopio | 2 canales, base de tiempos, disparo por flanco y nivel, acoplo DC/AC/GND, sonda ×1/×10, BW, X-Y, medidas, FFT | hecho | olas 1, 15, 17, 19 |
 | Osciloscopio | cursores | **hecho** (ola 29) | — |

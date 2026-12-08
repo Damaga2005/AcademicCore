@@ -117,32 +117,34 @@ UI: `ui/logic_analyzer.py` (analizador), `ui/waveform.py` (formas de onda), y �
 
 Se respeta la arquitectura por capas del proyecto (dominio puro → aplicación → UI; sin Qt fuera de `ui/`).
 
+Leyenda: [NUEVO] = módulo planificado; aún no existe en el repositorio.
+
 ```
 domain/circuits/digital/          (motor certificado + ampliaciones)
   boolean/                           NUEVO  álgebra de Boole simbólica
-    expr.py            AST inmutable de expresiones + normalización
-    parse.py           lector de expresiones (varias notaciones)
-    laws.py            catálogo de leyes con patrón, condición y nombre
-    rewrite.py         motor de reescritura con traza de pasos
-    simplify.py        estrategias de reducción (guiada por leyes)
-    truth.py           tabla de verdad, minitérminos, maxitérminos
-    canonical.py       SOP/POS canónicas, numeración Σm / ΠM
-    kmap.py            mapas de Karnaugh (2–6 variables) y agrupaciones
-    qm.py              Quine-McCluskey + Petrick (multisalida)
-    espresso.py        heurística tipo Espresso para muchas variables
-    bdd.py             diagramas de decisión binarios (ROBDD)
-    equiv.py           equivalencia: tabla, BDD y SAT
-    sat.py             pequeño CDCL / DPLL para equivalencia grande
-    hazards.py         riesgos estáticos y dinámicos (análisis lógico)
-    synth.py           síntesis: expresión/tabla → circuito de puertas
-    techmap.py         mapeo a solo-NAND, solo-NOR, AOI, MUX, ROM
+    expr.py [NUEVO]            AST inmutable de expresiones + normalización
+    parse.py [NUEVO]           lector de expresiones (varias notaciones)
+    laws.py [NUEVO]            catálogo de leyes con patrón, condición y nombre
+    rewrite.py [NUEVO]         motor de reescritura con traza de pasos
+    simplify.py [NUEVO]        estrategias de reducción (guiada por leyes)
+    truth.py [NUEVO]           tabla de verdad, minitérminos, maxitérminos
+    canonical.py [NUEVO]       SOP/POS canónicas, numeración Σm / ΠM
+    kmap.py [NUEVO]            mapas de Karnaugh (2–6 variables) y agrupaciones
+    qm.py [NUEVO]              Quine-McCluskey + Petrick (multisalida)
+    espresso.py [NUEVO]        heurística tipo Espresso para muchas variables
+    bdd.py [NUEVO]             diagramas de decisión binarios (ROBDD)
+    equiv.py [NUEVO]           equivalencia: tabla, BDD y SAT
+    sat.py [NUEVO]             pequeño CDCL / DPLL para equivalencia grande
+    hazards.py [NUEVO]         riesgos estáticos y dinámicos (análisis lógico)
+    synth.py [NUEVO]           síntesis: expresión/tabla → circuito de puertas
+    techmap.py [NUEVO]         mapeo a solo-NAND, solo-NOR, AOI, MUX, ROM
   seq/                                NUEVO  lógica secuencial
-    latch.py, flipflop.py, register.py, counter.py, shift.py
-    fsm.py             máquinas de estados (Moore/Mealy), minimización
-    timing.py          setup/hold, metaestabilidad (modelo), frecuencia máx.
+    latch.py [NUEVO], flipflop.py [NUEVO], register.py [NUEVO], counter.py [NUEVO], shift.py [NUEVO]
+    fsm.py [NUEVO]             máquinas de estados (Moore/Mealy), minimización
+    timing.py [NUEVO]          setup/hold, metaestabilidad (modelo), frecuencia máx.
   calc/                               NUEVO  calculadoras
-    radix.py, twos.py, gray.py, bcd.py, ieee754.py, fixedpoint.py
-    parity.py, hamming.py, crc.py, arith.py (sumadores, restas, Booth)
+    radix.py [NUEVO], twos.py [NUEVO], gray.py [NUEVO], bcd.py [NUEVO], ieee754.py [NUEVO], fixedpoint.py [NUEVO]
+    parity.py [NUEVO], hamming.py [NUEVO], crc.py [NUEVO], arith.py [NUEVO] (sumadores, restas, Booth)
   core.py / components.py / ...       EXISTE, NO SE TOCA (certificado F8-Q)
   digital2/                           NUEVO  motor ampliado al lado (4 valores + retardos), ver §7.1 y Anexo C
 
@@ -1413,7 +1415,7 @@ Regla de `MATH_LAB.md` §16 y `SIGNALS_LAB.md` §3.1: lo que es **fórmula cerra
 - **Qué sale y a dónde.** Según `CIRCUITS_LAB.md` §3.8, salen a este laboratorio `domain/circuits/digital/`, `digital_circuit.py`, `application/digital_service.py`, `application/digital_design.py`, `ui/digital_editor.py`, `ui/logic_analyzer.py` y la ruta `engineering/digital-logic`. `domain/execution/digital.py` **se queda** en `domain/execution` (paquete transversal de explicación).
 - **Destino ✅ DECIDIDO (D17):** `domain/digital/` como paquete hermano de `domain/circuits/` y `domain/signals/`, con subpaquetes `boolean/`, `seq/`, `calc/`, `digital2/` y, para el código certificado, `certified/` (o conservar el nombre `digital/` interno). Los nombres `domain/circuits/digital/boolean/...` de §3 y del Anexo C se leen ya como `domain/digital/boolean/...`. El motor certificado se mueve aparte, en un paso posterior a CI-R.
 - **Orden (compatible con la regla de oro de `CIRCUITS_LAB` §3.7.3: «tests en verde antes y después»).** (1) CI-R.0 a CI-R.2 sin tocar nada digital, con el manifiesto de hashes del motor certificado. (2) **DL-0 puede empezar sin esperar a CI-R** creando solo código **nuevo** en `domain/digital/` (fuera de `engineering`), de modo que CI-R no tiene que mover nada suyo. (3) El codemod de CI-R.4 actualiza los `import` del motor certificado. (4) El **movimiento físico** de `digital/` a `domain/digital/` es un paso aparte, posterior a CI-R, con el manifiesto comprobado antes y después. Mientras, el código nuevo importa el certificado por su ruta de entonces.
-- **Pruebas.** Las pruebas `test_dl*` usan el auxiliar `tests/_paths.py` de CI-R.2, nunca rutas físicas. Los tres tests que hoy comparan `git diff 0cf3554 -- .../digital` pasan al manifiesto.
+- **Pruebas.** Las pruebas `test_dl*` usan el auxiliar `tests/_paths.py` [NUEVO] de CI-R.2, nunca rutas físicas. Los tres tests que hoy comparan `git diff 0cf3554 -- .../digital` pasan al manifiesto.
 - **Lo que no se renombra** (`CIRCUITS_LAB.md` §3.7.2): etiquetas `digital-circuit/1`, `digital-design/1` y `digital-trace/1`, ids de ruta, tablas SQLite, ficheros `test_f8q*` y prefijos de errores. Los nuevos códigos de error van a `docs/specs/ERROR-CODES.md` con el prefijo de área vigente.
 
 ### 23.6 Ruta de UI y rótulo visible
