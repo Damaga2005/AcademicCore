@@ -102,7 +102,7 @@ def analiza() -> dict:
             if v not in datos:
                 continue
             refs, parcial, nota = datos[v]
-            pruebas, limites, sin_prueba = set(), [], False
+            pruebas, limites, sin_prueba, simbolos = set(), [], False, []
             for r in refs:
                 if ID_CI.match(r):
                     fila = matriz.get(r)
@@ -112,6 +112,7 @@ def analiza() -> dict:
                     if fila["estado"] != "ENLAZADO":
                         sin_prueba = True
                     pruebas.update(fila["pruebas"])
+                    simbolos.extend(fila["simbolos"])
                     if fila["limite"]:
                         limites.append(f"{r}: {fila['limite']}")
                 else:
@@ -122,6 +123,7 @@ def analiza() -> dict:
                     if not pr:
                         sin_prueba = True
                     pruebas.update(pr)
+                    simbolos.append(r)
             if parcial and not nota:
                 errores.append(f"{fam} {v!r}: parcial sin motivo")
             if not refs and not nota:
@@ -137,7 +139,7 @@ def analiza() -> dict:
             else:
                 estado = "ENLAZADO"
             filas.append({"familia": fam, "titulo_familia": titulo, "vineta": v,
-                          "refs": list(refs), "estado": estado, "nota": nota,
+                          "refs": list(refs), "simbolos": list(dict.fromkeys(simbolos)), "estado": estado, "nota": nota,
                           "limites": limites, "pruebas": sorted(pruebas),
                           "regla11": sorted(pruebas & r11)})
     return {"filas": filas, "errores": errores, "familias": catalogo}
@@ -224,7 +226,8 @@ def renderiza(res: dict) -> str:
           "* Que las pruebas enlazadas pasen hoy: la última suite completa de Circuitos se detuvo al 37 % "
           "el 2026-12-07 (`_cierre_2026-12-07/README.md`).",
           "* Que las viñetas `ENLAZADO` cubran todos sus casos, dominios y casos límite (§2 del catálogo, "
-          "puntos 4 a 24): eso exige revisar cada operación, no solo su existencia.",
+          "puntos 4 a 24): la pasada automática de `CIRCUITS_INVENTARIO_CONTRATO.md` mide solo los puntos "
+          "11-14, 16 y 19-24 por indicios; el resto exige revisar cada operación.",
           "* Que exista validación con soluciones oficiales por viñeta.",
           "* Que la CI de GitHub pase: no se ha ejecutado.", ""]
     return "\n".join(o)

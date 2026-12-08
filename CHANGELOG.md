@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-08 — Circuitos: pasada automática del contrato §2 sobre las 128 viñetas
+
+- Nuevo `docs/labs/CIRCUITS_INVENTARIO_CONTRATO.md`, generado por `tests/circuits_inventario_contrato_logica.py`, con puerta `tests/test_circuits_inventario_contrato.py`.
+- Mide por indicios sintácticos los puntos 11-14, 16 y 19-24 del §2 de `COVERAGE_CATALOG.md` (exacto, fallo cerrado, pasos, segundo camino, calculadora, pruebas, pruebas generativas, integración, documentación, CI, estado).
+- De las 126 viñetas con símbolos: pasos sí 96 / módulo 9 / no 21; segundo camino sí 76 / módulo 15 / tubería de CI-1 6 / no 29; pruebas con semilla o producto 82; integración en UI o aplicación 67; CI 0.
+- Los puntos 4-10, 15, 17 y 18 quedan NO_REVISADO en todas las viñetas (1 280 casillas): exigen leer cada operación.
+- Un «sí» es una coincidencia de patrón, no una revisión; un «no» puede ser un falso negativo.
+
 ## 2026-12-08 — Circuitos: inventario ítem a ítem de las familias C-01 a C-13
 
 - Nuevo `docs/labs/CIRCUITS_INVENTARIO_FAMILIAS.md`, generado por `tests/circuits_inventario_familias_logica.py` desde `tests/circuits_inventario_familias_datos.py`.

@@ -247,6 +247,6 @@
 ## Lo que este inventario no establece
 
 * Que las pruebas enlazadas pasen hoy: la última suite completa de Circuitos se detuvo al 37 % el 2026-12-07 (`_cierre_2026-12-07/README.md`).
-* Que las viñetas `ENLAZADO` cubran todos sus casos, dominios y casos límite (§2 del catálogo, puntos 4 a 24): eso exige revisar cada operación, no solo su existencia.
+* Que las viñetas `ENLAZADO` cubran todos sus casos, dominios y casos límite (§2 del catálogo, puntos 4 a 24): la pasada automática de `CIRCUITS_INVENTARIO_CONTRATO.md` mide solo los puntos 11-14, 16 y 19-24 por indicios; el resto exige revisar cada operación.
 * Que exista validación con soluciones oficiales por viñeta.
 * Que la CI de GitHub pase: no se ha ejecutado.
