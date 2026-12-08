@@ -1,17 +1,18 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 5)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 6)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 5 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 6 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
 cota más fuerte para QM y un dibujo simplificado en caché para el lienzo (§3.3). El corte 4
 lleva el hilo y la cancelación a síntesis, multisalida y otras realizaciones; el intento
 de cota lagrangiana para QM de 10 variables no mejoró y se retiró (§3.4). El corte 5 arregla
-un defecto del álgebra (DL-1): las sumas de más de 12 términos no se reducían (§3.5). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
+un defecto del álgebra (DL-1): las sumas de más de 12 términos no se reducían (§3.5). El corte 6
+añade la descripción textual del circuito y distingue 0/1/X/Z sin depender del color (§3.6). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
 2 de 30 funciones, QM de 10 variables), varias partes de §16 sin hacer, la documentación de usuario y la
 certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -28,8 +29,8 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Lienzo operable solo con teclado | DL-3 | `test_dl3_ui_editor.py::test_solo_con_teclado_se_construye_y_cablea`; diálogos con teclado en `test_dl8b_*` | existía (para los gestos que esas pruebas recorren) |
 | Nombres accesibles en **todos** los controles de la página digital (12 pestañas) | nombres añadidos en `digital_ejercicios_view.py` (6), `digital_check_view.py` (2), `digital_seq_view.py` (1), flechas de las pestañas en `logic_analyzer.py` | `test_dl13_accesibilidad_idioma.py::test_todo_control_de_la_pagina_digital_tiene_nombre_accesible` (nombre efectivo de `QAccessible`, ≥ 200 controles); contraejemplos en `test_las_comprobaciones_detectan_lo_que_tienen_que_detectar` | **hecho** para los controles construidos al abrir la página (antes de este corte faltaban 11) |
-| Descripción **textual** del circuito para lectores de pantalla | — | — | **pendiente** |
-| `0/1/X/Z` distinguibles **no solo por color** | — | — | **no auditado** |
+| Descripción **textual** del circuito para lectores de pantalla | `domain/digital/descripcion.py`; pestaña «Descripción» del editor (Ctrl+Mayús+D), resumen como descripción accesible del lienzo | `test_dl13_descripcion_valores.py` | **hecho** (corte 6), sin probar con un lector de pantalla real |
+| `0/1/X/Z` distinguibles **no solo por color** | `_estilo_cable` y `etiqueta_valor` del editor: 1 grueso, 0 fino, X raya y punto, Z discontinuo; valor escrito junto al cable en el dibujo detallado | `test_dl13_descripcion_valores.py::test_cero_uno_x_z_se_distinguen_sin_color` | **hecho** (corte 6) en los cables del editor. Los visores (LED, 7 segmentos) ya marcaban lo desconocido con «?» y discontinuo |
 | Alto contraste y daltonismo | `ui/theme.py`, `ui/vision_color.py` (comunes a la app) | pruebas de UX de la app | existía (no específico de digital; no auditado en el lienzo digital) |
 | Fuentes escalables | — | — | **no auditado** |
 | Reducción de movimiento | `ui/motion.py` | `tests/test_ux_motion.py` | existía (común a la app) |
@@ -109,12 +110,12 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos (con prueba) | 8: nombres accesibles, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterio 11 |
+| Hechos (con prueba) | 10: nombres accesibles, descripción textual, 0/1/X/Z no solo por color, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterio 11 |
 | Medidos y no cumplen | 2: R2 con 8 variables (2/30 funciones ≥ 1 s), R2 con 10 variables |
 | Parciales | 2: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterio 10 |
 | Existían (fases anteriores o comunes a la app) | 10 |
-| Pendientes | 5 |
-| No auditados / no probados / no comprobados | 15 |
+| Pendientes | 4 |
+| No auditados / no probados / no comprobados | 14 |
 
 ## 3. Defectos encontrados y arreglados en el corte 1
 
@@ -341,6 +342,59 @@ frente a la nueva, en 800 expresiones al azar de 4 variables, con todas las leye
 1, 2, 3 y 200. Las 118 400 comparaciones son idénticas cuando ningún nodo pasa de 12
 operandos; con algún nodo mayor (296), lo antiguo está contenido en lo nuevo.
 
+### 3.6 Corte 6: descripción textual y valores no solo por color (§16.1)
+
+**Descripción textual.** `domain/digital/descripcion.py` (puro, sin Qt) da una línea por
+elemento, en el orden del diseño. Dice qué es, de dónde viene cada entrada (con el nombre del
+pin: «D», «CLK», «EN» en el latch, «dato» y «habilitación» en el buffer de tres estados, los
+pines de un MSI o subcircuito) y adónde va cada salida. Sigue el formato de §16.1:
+
+> Puerta AND «and1»: entrada 0 desde «A», entrada 1 desde «B»; salida a «Co».
+
+- Con el modo en vivo añade lo que vale cada señal, en palabras: «vale 1», «vale X,
+  desconocido», «vale Z, en alta impedancia», «vale Ah (10)».
+- Los pines sin cable se dicen «sin conectar». Una etiqueta que lee una red «toma la señal
+  de la red».
+- En el editor:
+  - pestaña lateral «Descripción», un texto en solo lectura que se puede recorrer con el
+    teclado, con nombre accesible;
+  - Ctrl+Mayús+D la abre y le pone el foco;
+  - el texto se rehace solo si la pestaña está visible, como el árbol, y también al cambiar
+    los valores en vivo (señal nueva `vivo_actualizado`);
+  - el lienzo lleva el resumen («Circuito con 6 elementos (2 entradas, 2 salidas, 2 puertas)
+    y 6 conexiones.») como descripción accesible.
+
+**Valores no solo por color.** En los cables de 1 bit:
+
+| Valor | Trazo |
+|---|---|
+| 1 | continuo, 1,4 px más grueso (`GROSOR_UNO`) |
+| 0 | continuo, fino |
+| X, U, «?» | raya y punto (antes, continuo como 0 y 1) |
+| Z | discontinuo, como ya era |
+
+- Antes solo había rótulo para X, Z y los buses. Ahora, en el dibujo detallado, todo cable
+  con valor lleva el valor escrito: «0», «1», «X», «Z» o «Ah» (`etiqueta_valor`).
+- En el dibujo simplificado (miles de elementos) quedan el grosor y el patrón; los rótulos,
+  como antes, solo para X/Z y buses.
+- Al activar el modo en vivo, la línea de estado y la ayuda del botón dicen la leyenda en
+  palabras.
+
+**Evidencia** (`test_dl13_descripcion_valores.py`, 17 pruebas):
+- formato de §16.1 con el semisumador;
+- **comprobación cruzada en los 9 ejemplos de la galería**: para cada cable, la línea del
+  destino nombra el origen y la del origen nombra el destino; los pines sin cable se dicen;
+- todos los tipos de `esquema.TIPOS` tienen nombre propio: ninguno cae en «Elemento»;
+- valores en palabras;
+- en la interfaz:
+  - la pestaña, el atajo y el foco;
+  - la descripción accesible del lienzo;
+  - que el texto se rehace al cambiar de diseño;
+  - el modo en vivo;
+- 0/1/X/Z: las cuatro combinaciones (grosor, patrón) son distintas, quitado el color, y los
+  rótulos son «0», «1», «X», «Z».
+  - Mutantes: grosor del 1 igual al del 0, y X continuo → los dos muertos.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -361,6 +415,14 @@ operandos; con algún nodo mayor (296), lo antiguo está contenido en lo nuevo.
   cancelación solo está medido con las funciones de las pruebas: una de álgebra y una
   multisalida. Espresso, multiplexor, decodificador y ROM no tienen puntos de cancelación
   propios; solo se cancelan si pasan por QM.
+- Descripción y valores (corte 6):
+  - no se ha probado con un lector de pantalla real (NVDA, Orca) ni la calidad del texto
+    leído en voz alta;
+  - el texto de un diseño de 5 000 elementos no se ha medido; se rehace solo si la pestaña
+    está a la vista;
+  - la legibilidad del trazo grueso frente al fino solo está comprobada en los estilos, no
+    en un monitor;
+  - el diagrama de tiempos (cronograma) y el analizador no se han revisado para este punto.
 - Álgebra (corte 5): el filtro de nodos grandes solo cubre las 16 leyes de §3.5; otra ley
   con patrón n-ario no se prueba en nodos de más de 12 operandos. La completitud del filtro
   está comprobada con nodos generados de 5 variables y 13–18 operandos, no demostrada. Los
@@ -453,6 +515,22 @@ OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovide
   de las omisiones.
 - **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
 
+### Corte 6 (2026-12-08)
+
+```
+OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 -rf \
+    tests/test_dl3_*.py tests/test_dl5_tres_estados_editor.py tests/test_dl7_*.py \
+    tests/test_dl8b_latch_lienzo.py tests/test_dl8b_sta_lienzo_externas.py \
+    tests/test_dl9_visores.py tests/test_dl9_bloques.py tests/test_dl10_imagen.py \
+    tests/test_dl10_ui_intercambio.py tests/test_dl13_*.py tests/test_architecture.py
+```
+
+- Cuatro pasadas. La primera: **1 failed**, 815 passed y 2 xfailed. **No** se registró qué
+  prueba falló.
+- Las otras tres: **816 passed, 2 xfailed**, salida 0, unos 92 s.
+- Hay, por tanto, una prueba intermitente sin identificar en este conjunto: abierto.
+- **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
+
 ## 6. Siguientes cortes propuestos
 
 1. QM de 10 variables: sigue sin certificar. El corte 4 descartó la relajación lagrangiana
@@ -460,7 +538,7 @@ OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovide
    estricta y después enumerar empates) y un solver lineal o entero como cota u oráculo,
    que hoy no es dependencia de la app.
 2. ~~Álgebra con 8 variables: 192 s y `EXPRESSION_LIMIT`~~: hecho en el corte 5 (§3.5).
-3. Descripción textual del circuito para lectores de pantalla; `0/1/X/Z` no solo por color.
+3. ~~Descripción textual del circuito; `0/1/X/Z` no solo por color~~: hecho en el corte 6 (§3.6).
 4. Cadenas centralizadas y formato regional de números.
 5. Documentación de usuario.
 6. Auditoría de §18.2 y certificación final (tras DL-11 esquemas y la decisión sobre Ollama).

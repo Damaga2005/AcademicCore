@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 6: el circuito en texto y los valores sin depender del color
+
+- Editor: pestaña «Descripción» (Ctrl+Mayús+D) con el circuito en texto para lectores de pantalla: cada elemento con sus entradas y salidas («Puerta AND «and1»: entrada 0 desde «A», entrada 1 desde «B»; salida a «Co».») y, en vivo, lo que vale cada señal. El lienzo lleva el resumen como descripción accesible.
+- Cables en vivo: 1 más grueso que 0, X en raya y punto, Z discontinuo, y el valor escrito junto a cada cable; antes 0 y 1 se distinguían solo por el color.
+- Pruebas nuevas: `tests/test_dl13_descripcion_valores.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.6.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 5: el álgebra ya reduce sumas de más de 12 términos
 
 - Arreglado (DL-1): en una suma o producto de más de 12 términos el álgebra no encontraba ninguna absorción ni adyacencia y la expresión crecía. `F(A,B,C,D) = Σm(0..12)` daba 49 términos; ahora `A' + B' + C'D'`, certificado como mínimo. Con 8 variables: antes 192 s y `EXPRESSION_LIMIT`; ahora ~10 s con un resultado reducido (no mínimo, y se dice).

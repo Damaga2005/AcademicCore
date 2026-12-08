@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPlainTextEdit,
     QPushButton,
     QSizePolicy,
     QSplitter,
@@ -73,6 +74,7 @@ from academic_core.application.digital_design import (
     DigitalDesign,
 )
 from academic_core.application.digital_galeria import EJEMPLOS, ejemplo
+from academic_core.domain.digital import descripcion as DESC
 from academic_core.domain.digital import msi as M
 from academic_core.domain.digital import visores as V
 from academic_core.domain.digital.esquema import BLOQUES, MSI, SUB
@@ -90,6 +92,8 @@ from academic_core.ui.canvas.geometry import Bounds
 from academic_core.ui.theme import current_tokens
 
 CELL = 20
+#: DL-13 (§16.1): cuánto más grueso es un cable a 1 que uno a 0 (en píxeles)
+GROSOR_UNO = 1.4
 TOOLS = (("select", "Mover"), ("wire", "Cable"), (INPUT, "Entrada"), (OUTPUT, "Salida"),
          *((g, g) for g in GATES), ("BUFIF1", "Tres estados"), ("BUFIF0", "Tres estados (EN̅)"),
          ("NAND_OD", "NAND drenador abierto"), ("NOT_OD", "NOT drenador abierto"),
@@ -170,6 +174,7 @@ class DigitalEditorView(QWidget):
     selection_changed = Signal()
     drc_actualizado = Signal()
     abrir_pedido = Signal(str)       # DL-9: abrir el interior de un bloque
+    vivo_actualizado = Signal()      # DL-13: cambiaron los valores en vivo
 
     def __init__(self, design: DigitalDesign | None = None, parent=None):
         super().__init__(parent)
@@ -237,10 +242,17 @@ class DigitalEditorView(QWidget):
         self.style_id = get_style(style_id).id
         self.update()
 
+    #: DL-13 (§16.1): la leyenda de los valores, en palabras
+    LEYENDA_VALORES = ("En vivo: 1 es un trazo grueso, 0 uno fino, X raya y punto, Z "
+                       "discontinuo; cada cable lleva su valor escrito (Ctrl+Mayús+D: "
+                       "descripción en texto).")
+
     def set_live(self, on: bool) -> None:
         self.live = bool(on)
         self._live_historia = [dict(self.live_inputs)] if self.live else []
         self._update_live()
+        if self.live:
+            self.hint.emit(self.LEYENDA_VALORES)
         self.update()
 
     def _geom(self) -> None:
@@ -332,6 +344,7 @@ class DigitalEditorView(QWidget):
                 self._live_values = self.design.evaluar(self.live_inputs)
         except ValidationError as exc:
             self.hint.emit("Modo en vivo en pausa: " + str(exc).removeprefix("INVALID_DESIGN: "))
+        self.vivo_actualizado.emit()
 
     @property
     def findings(self) -> tuple:
@@ -1062,16 +1075,15 @@ class DigitalEditorView(QWidget):
         for (s, d, pin), pts in ([] if lod else self._rutas.items()):
             if not Bounds.of(pts).intersects(view):
                 continue
-            col, width, estilo, raro, val = self._estilo_cable(s, d, ink, accent, muted, tk)
+            col, width, estilo, _raro, val = self._estilo_cable(s, d, ink, accent, muted, tk)
             p.setPen(QPen(col, width, estilo))
             path = QPainterPath(self._px(*pts[0]))
             for q in pts[1:]:
                 path.lineTo(self._px(*q))
             p.drawPath(path)
-            if raro:
-                p.drawText(self._px(pts[0][0] + 0.3, pts[0][1] - 0.2), val)
-            elif val is not None and self._width_of(s) > 1:
-                p.drawText(self._px(pts[0][0] + 0.3, pts[0][1] - 0.2), f"{val:X}h")
+            texto = self.etiqueta_valor(s, val)
+            if texto:
+                p.drawText(self._px(pts[0][0] + 0.3, pts[0][1] - 0.2), texto)
         p.setBrush(ink)
         p.setPen(Qt.PenStyle.NoPen)
         for (x, y) in self._uniones:
@@ -1144,7 +1156,12 @@ class DigitalEditorView(QWidget):
 
     def _estilo_cable(self, s: str, d: str, ink, accent, muted, tk):
         """``(color, grosor, trazo, raro, valor)`` de un cable: el mismo en el dibujo
-        detallado y en el simplificado."""
+        detallado y en el simplificado.
+
+        DL-13 (§16.1): los valores no se distinguen solo por el color. 1 es un trazo
+        continuo **grueso**, 0 continuo fino, X (y U, «?») **raya y punto**, Z
+        **discontinuo**; en el dibujo detallado cada cable lleva además su valor escrito
+        (``etiqueta_valor``)."""
         hot = s == self._hover_net
         val = self.live_value(s)
         uno = self._width_of(s) == 1
@@ -1153,14 +1170,27 @@ class DigitalEditorView(QWidget):
         col = accent if hot or (not raro and val and uno) else ink
         if val is not None and not raro and not val and uno:
             col = muted
+        if val is not None and not raro and val and uno:
+            width += GROSOR_UNO                      # 1: más grueso que 0
         estilo = Qt.PenStyle.SolidLine
         if raro and val == "Z":
             col, estilo = muted, Qt.PenStyle.DashLine  # flotante: discontinuo
         elif raro:
-            col = QColor(tk.error_ink)               # desconocido o en conflicto
+            col, estilo = QColor(tk.error_ink), Qt.PenStyle.DashDotLine   # desconocido
         if s.split(".")[0] in self.resaltados and d in self.resaltados:
             col, width = QColor(tk.warning_ink), width + 1.4   # camino causal (DL-7)
         return col, width + (1.0 if hot else 0.0), estilo, raro, val
+
+    def etiqueta_valor(self, s: str, val) -> str | None:
+        """El valor escrito junto al cable en el dibujo detallado: ``0``, ``1``, ``X``,
+        ``Z``… o ``Ah`` en un bus (DL-13: no solo por color)."""
+        if val is None:
+            return None
+        if isinstance(val, str):
+            return val
+        if self._width_of(s) > 1:
+            return f"{val:X}h"
+        return str(int(val))
 
     def _pintar_simplificado(self, p: QPainter, ink, accent, muted, tk) -> None:
         """DL-13 (R4): cables con miles de elementos a la vista. Los trayectos se guardan
@@ -1690,7 +1720,7 @@ class DigitalEditorPage(QWidget):
         self.btn_live.setCheckable(True)
         self.btn_live.setAccessibleName("Modo en vivo: clic en una entrada cambia su valor")
         self.btn_live.setToolTip("Clic en una entrada: cambia su valor. Mayús + clic: pulsador "
-                                 "(cambia y vuelve solo)")
+                                 "(cambia y vuelve solo). " + self.canvas.LEYENDA_VALORES)
         self.btn_live.toggled.connect(self.canvas.set_live)
         acts.addWidget(self.btn_live)
         self.btn_reiniciar = QPushButton("Reiniciar")
@@ -1765,6 +1795,13 @@ class DigitalEditorPage(QWidget):
         lw.addWidget(self.filtro)
         lw.addWidget(self.tree, 1)
         self.side.addTab(w, "Circuito")
+        # DL-13 (§16.1): el circuito como texto para lectores de pantalla
+        self.descripcion = QPlainTextEdit()
+        self.descripcion.setReadOnly(True)
+        self.descripcion.setAccessibleName("Descripción textual del circuito")
+        self.descripcion.setToolTip("Cada elemento con sus entradas y salidas y, en vivo, "
+                                    "lo que vale cada señal (Ctrl+Mayús+D)")
+        self.side.addTab(self.descripcion, "Descripción")
         split = QSplitter()
         split.addWidget(self.canvas)
         split.addWidget(self.side)
@@ -1783,6 +1820,8 @@ class DigitalEditorPage(QWidget):
         self.canvas.changed.connect(self._on_changed)
         self.canvas.drc_actualizado.connect(self._refresh_drc)
         self.side.currentChanged.connect(lambda _i: self._refresh_tree_si_visible())
+        self.side.currentChanged.connect(lambda _i: self._refresh_descripcion_si_visible())
+        self.canvas.vivo_actualizado.connect(self._descripcion_sucia)
         self.canvas.selection_changed.connect(self._sync_buttons)
         self.canvas.abrir_pedido.connect(self.abrir_bloque)
         self.btn_use.clicked.connect(self.apply)
@@ -1795,6 +1834,7 @@ class DigitalEditorPage(QWidget):
         self.filtro.textChanged.connect(lambda _t: self._refresh_tree())
         QShortcut(QKeySequence("F2"), self, activated=self.canvas.rename_selected)
         QShortcut(QKeySequence("/"), self, activated=self.buscar_tool.setFocus)
+        QShortcut(QKeySequence("Ctrl+Shift+D"), self, activated=self.mostrar_descripcion)
         self.canvas.set_tool("select")
         self._refresh_side()
 
@@ -1854,10 +1894,47 @@ class DigitalEditorPage(QWidget):
         self._refresh_drc()
         self._tree_sucio = True
         self._refresh_tree_si_visible()
+        self._descripcion_sucia()
+
+    # -- DL-13 (§16.1): descripción textual -------------------------------------------
+    _desc_sucia = True
+
+    def _descripcion_sucia(self) -> None:
+        d = self.canvas.design
+        self.canvas.setAccessibleDescription(DESC.resumen(d.elements, d.wires))
+        self._desc_sucia = True
+        self._refresh_descripcion_si_visible()
+
+    def _refresh_descripcion_si_visible(self) -> None:
+        """Como el árbol: solo se rehace si se está viendo (con miles de elementos cuesta)."""
+        if self._desc_sucia and self.side.currentWidget() is self.descripcion:
+            self.refresh_descripcion()
+
+    def texto_descripcion(self) -> str:
+        c = self.canvas
+        d = c.design
+        valor = c.live_value if c.live else None
+        lineas = [DESC.resumen(d.elements, d.wires)]
+        if c.live:
+            lineas.append("Modo en vivo: se dice lo que vale cada señal.")
+        return "\n".join([*lineas, "", *DESC.describir(d.elements, d.wires, valor)])
+
+    def refresh_descripcion(self) -> None:
+        self._desc_sucia = False
+        barra = self.descripcion.verticalScrollBar().value()
+        self.descripcion.setPlainText(self.texto_descripcion())
+        self.descripcion.verticalScrollBar().setValue(barra)
+
+    def mostrar_descripcion(self) -> None:
+        """Ctrl+Mayús+D: abre la descripción y pone el foco en ella (lector de pantalla)."""
+        self.side.setCurrentWidget(self.descripcion)
+        self._refresh_descripcion_si_visible()
+        self.descripcion.setFocus()
 
     def _on_changed(self) -> None:
         self._tree_sucio = True
         self._refresh_tree_si_visible()
+        self._descripcion_sucia()
         if self.canvas.drc_pendiente:
             self.drc_list.clear()
             self.drc_list.addItem("… comprobando reglas")
