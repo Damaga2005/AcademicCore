@@ -279,6 +279,71 @@ def multistage(stages: tuple, payload_kg: Decimal) -> MultistageRocket:
     return MultistageRocket(tuple(stages), pl, tuple(results), total, checks)
 
 
+# -- etapas idénticas (TU Delft AE2104) ---------------------------------------------------
+
+@dataclass(frozen=True)
+class IdenticalStages:
+    isp_s: Decimal
+    g0_m_s2: Decimal
+    payload_fraction_total: Decimal
+    structural_ratio: Decimal
+    stages: int
+    stage_payload_fraction: Decimal
+    delta_v_m_s: Decimal
+    stage_mass_ratios: tuple        # m_inicio/m_fin de cada etapa (todas iguales)
+    checks: tuple
+    hypotheses: tuple = ROCKET_HYPOTHESES + (
+        "N etapas en serie con la misma Isp, la misma σ = m_estructura/m_propulsante y la misma "
+        "fracción de carga útil p_i = p_tot^(1/N)",
+        "c = Isp·g0 con la g0 que da el enunciado",
+    )
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def identical_stages(isp_s: Decimal, g0_m_s2: Decimal, payload_fraction_total: Decimal,
+                     structural_ratio: Decimal, stages: int) -> IdenticalStages:
+    """Δv de N etapas idénticas: Isp·g0·N·[ln(1 + σ) − ln(σ + p_tot^(1/N))].
+
+    Segundo camino: la pila de masas real (carga útil de 1 kg, cada etapa con
+    m_inicio = carga/p_i, propulsante = (m_inicio − carga)/(1 + σ)) y Tsiolkovsky etapa a etapa.
+    """
+    if isinstance(stages, bool) or not isinstance(stages, int) or stages < 1:
+        raise ControlError(ControlStatus.INVALID, "el número de etapas debe ser un entero >= 1")
+    if stages > 1000:
+        raise ControlError(ControlStatus.UNSUPPORTED, "más de 1000 etapas no soportado")
+    isp, g0 = _pos(isp_s, "Isp"), _pos(g0_m_s2, "g0")
+    ptot, sigma = _pos(payload_fraction_total, "fracción de carga útil"), _nonneg(structural_ratio, "σ")
+    if ptot >= 1:
+        raise ControlError(ControlStatus.INVALID, "la fracción de carga útil debe ser < 1")
+    ctx = make_context()
+    n = Decimal(stages)
+    p_i = ctx.exp(ctx.divide(ctx.ln(ptot), n))
+    ratio = ctx.divide(ctx.add(Decimal(1), sigma), ctx.add(sigma, p_i))
+    c = ctx.multiply(isp, g0)
+    dv = ctx.multiply(ctx.multiply(c, n), ctx.subtract(ctx.ln(ctx.add(Decimal(1), sigma)),
+                                                       ctx.ln(ctx.add(sigma, p_i))))
+    # Segundo camino: masas explícitas, de la etapa superior a la inferior.
+    carried = Decimal(1)
+    dv_stack = Decimal(0)
+    ratios = []
+    for _ in range(stages):
+        m_begin = ctx.divide(carried, p_i)
+        prop = ctx.divide(ctx.subtract(m_begin, carried), ctx.add(Decimal(1), sigma))
+        m_end = ctx.subtract(m_begin, prop)
+        ratios.append(ctx.divide(m_begin, m_end))
+        dv_stack = ctx.add(dv_stack, ctx.multiply(c, ctx.ln(ctx.divide(m_begin, m_end))))
+        carried = m_begin
+    checks = (
+        compare("Δv cerrada ≡ pila de masas (Tsiolkovsky por etapa)", dv, dv_stack),
+        compare("m_inicio/carga útil = 1/p_tot", carried, ctx.divide(Decimal(1), ptot)),
+        compare("m_inicio/m_fin por etapa = (1 + σ)/(σ + p_i)", ratios[0], ratio),
+    )
+    return IdenticalStages(isp, g0, ptot, sigma, stages, p_i, dv, tuple(ratios), checks)
+
+
 # -- tobera, cámara y propulsante (corte «huecos») ----------------------------------------
 
 # Constante universal de los gases (CODATA 2018, exacta en el SI de 2019): J/(kmol·K).

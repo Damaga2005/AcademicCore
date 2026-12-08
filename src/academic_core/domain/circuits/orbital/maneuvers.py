@@ -325,6 +325,14 @@ class HohmannPlaneChange:
     def verified(self) -> bool:
         return self.hohmann.verified and _verified(self.checks)
 
+    @property
+    def dv1_km_s(self) -> Decimal:
+        return make_context().divide(self.dv1_m_s, Decimal(1000))
+
+    @property
+    def dv2_km_s(self) -> Decimal:
+        return make_context().divide(self.dv2_m_s, Decimal(1000))
+
 
 def hohmann_with_plane_change(r1_m: Decimal, r2_m: Decimal, mu_m3_s2: Decimal,
                               delta_i_rad: Decimal) -> HohmannPlaneChange:

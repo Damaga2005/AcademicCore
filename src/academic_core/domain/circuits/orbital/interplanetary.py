@@ -258,6 +258,16 @@ class InterplanetaryHohmann:
     def v_tar_planet_km_s(self) -> Decimal:
         return _km_s(self.v_tar_planet_m_s)
 
+    @property
+    def v_helio_dep_km_s(self) -> Decimal:
+        """Velocidad heliocéntrica de la nave al salir (en la elipse de transferencia)."""
+        return _km_s(self.heliocentric.v_transfer_1_m_s)
+
+    @property
+    def v_helio_tar_km_s(self) -> Decimal:
+        """Velocidad heliocéntrica de la nave al llegar (en la elipse de transferencia)."""
+        return _km_s(self.heliocentric.v_transfer_2_m_s)
+
 
 def interplanetary_hohmann(*, mu_sun_m3_s2: Decimal, au_m: Decimal,
                            r_dep_orbit_m: Decimal, r_tar_orbit_m: Decimal,
@@ -324,6 +334,14 @@ class SynodicResult:
     @property
     def synodic_julian_years(self) -> Decimal:
         return _years(self.synodic_s)
+
+    @property
+    def period_1_days(self) -> Decimal:
+        return _days(self.period_1_s)
+
+    @property
+    def period_2_days(self) -> Decimal:
+        return _days(self.period_2_s)
 
     @property
     def synodic_days(self) -> Decimal:
@@ -483,6 +501,18 @@ class RoundTrip:
     @property
     def transfer_time_julian_years(self) -> Decimal:
         return _years(self.transfer_time_s)
+
+    @property
+    def transfer_time_days(self) -> Decimal:
+        return _days(self.transfer_time_s)
+
+    @property
+    def stay_min_days(self) -> Decimal:
+        return _days(self.stay_min_s)
+
+    @property
+    def total_min_days(self) -> Decimal:
+        return _days(self.total_min_s)
 
     @property
     def stay_min_julian_years(self) -> Decimal:

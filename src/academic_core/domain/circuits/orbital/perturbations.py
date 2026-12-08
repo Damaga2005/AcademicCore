@@ -46,7 +46,7 @@ from academic_core.domain.circuits.math import (
 )
 from academic_core.domain.circuits.orbital.transfers import compare, compare_abs
 
-PERTURBATIONS_VERSION = "ae-perturbations/1"
+PERTURBATIONS_VERSION = "ae-perturbations/2"
 
 _STEP = Decimal("1E-12")       # paso de la derivada numérica (rad)
 _STEP_2 = Decimal("1E-10")     # paso de la segunda derivada de P2
@@ -324,3 +324,275 @@ def third_body_max_perturbation(mu_body_m3_s2: Decimal, body_orbit_radius_m: Dec
                     Decimal(0), Decimal(0)),
     )
     return ThirdBodyPerturbation(mu, rb, re, rs, d, near, far, grid_max, checks)
+
+
+# -- Jn,m (y Jn): aceleración radial ---------------------------------------------------------
+
+_RADIAL_STEP = Decimal("1E-12")  # paso relativo de la derivada numérica en r
+_ROOT_TOL = Decimal("1E-40")     # tolerancia de la bisección de los ceros en x = sin δ
+_ROOT_GRID = 4000                # celdas para aislar los ceros de d^m Pn / dx^m
+
+
+def _legendre_derivative_poly(n: int, m: int) -> tuple:
+    """Coeficientes exactos (Fraction, de grado 0 a n − m) de dᵐPn/dxᵐ por Rodrigues:
+    Pn = 1/(2ⁿ n!) · dⁿ/dxⁿ (x² − 1)ⁿ (equivale a la forma del enunciado con (−2)ⁿ y (1 − x²)ⁿ)."""
+    from fractions import Fraction
+    from math import comb, factorial
+
+    coeffs = [Fraction(0)] * (n - m + 1)
+    order = n + m
+    for k in range(n + 1):
+        power = 2 * k
+        if power < order:
+            continue
+        c = Fraction(comb(n, k) * (-1) ** (n - k) * factorial(power), factorial(power - order))
+        coeffs[power - order] += c
+    scale = Fraction(1, 2 ** n * factorial(n))
+    return tuple(c * scale for c in coeffs)
+
+
+def _poly_value(coeffs: tuple, x: Decimal) -> Decimal:
+    ctx = make_context()
+    acc = Decimal(0)
+    for c in reversed(coeffs):
+        acc = ctx.add(ctx.multiply(acc, x), ctx.divide(Decimal(c.numerator), Decimal(c.denominator)))
+    return acc
+
+
+def _pnm_rodrigues(n: int, m: int, x: Decimal) -> Decimal:
+    """Pn,m(x) = (1 − x²)^{m/2} · dᵐPn/dxᵐ (sin la fase de Condon-Shortley, como el enunciado)."""
+    ctx = make_context()
+    w = ctx.subtract(Decimal(1), ctx.multiply(x, x))
+    factor = Decimal(1) if m == 0 else ctx.power(decimal_sqrt(w), m)
+    return ctx.multiply(factor, _poly_value(_legendre_derivative_poly(n, m), x))
+
+
+def _pnm_recurrence(n: int, m: int, x: Decimal) -> Decimal:
+    """Segundo camino: recurrencia estándar en el grado (sin fase de Condon-Shortley).
+    P_mm = (2m − 1)!!·(1 − x²)^{m/2}; P_{m+1,m} = (2m + 1)·x·P_mm;
+    (l − m)·P_lm = (2l − 1)·x·P_{l−1,m} − (l + m − 1)·P_{l−2,m}."""
+    ctx = make_context()
+    w = decimal_sqrt(ctx.subtract(Decimal(1), ctx.multiply(x, x)))
+    pmm = Decimal(1)
+    for k in range(1, m + 1):
+        pmm = ctx.multiply(pmm, ctx.multiply(Decimal(2 * k - 1), w))
+    if n == m:
+        return pmm
+    prev, cur = pmm, ctx.multiply(ctx.multiply(Decimal(2 * m + 1), x), pmm)
+    for ell in range(m + 2, n + 1):
+        nxt = ctx.divide(ctx.subtract(ctx.multiply(ctx.multiply(Decimal(2 * ell - 1), x), cur),
+                                      ctx.multiply(Decimal(ell + m - 1), prev)), Decimal(ell - m))
+        prev, cur = cur, nxt
+    return cur
+
+
+def _poly_roots_in_open_interval(coeffs: tuple) -> tuple:
+    """Ceros reales de un polinomio en (−1, 1): aislamiento por cambio de signo en una
+    malla y bisección. Para dᵐPn/dxᵐ son n − m ceros simples (se comprueba fuera)."""
+    ctx = make_context()
+    xs = [ctx.add(Decimal(-1), ctx.divide(Decimal(2 * i), Decimal(_ROOT_GRID))) for i in range(_ROOT_GRID + 1)]
+    vals = [_poly_value(coeffs, x) for x in xs]
+    roots = []
+    for i in range(_ROOT_GRID):
+        a, b, fa, fb = xs[i], xs[i + 1], vals[i], vals[i + 1]
+        if i > 0 and fa == 0:
+            roots.append(a)
+            continue
+        if fa == 0 or fb == 0 or (fa > 0) == (fb > 0):
+            continue
+        while ctx.subtract(b, a) > _ROOT_TOL:
+            mid = ctx.divide(ctx.add(a, b), Decimal(2))
+            fm = _poly_value(coeffs, mid)
+            if fm == 0:
+                a = b = mid
+                break
+            if (fm > 0) == (fa > 0):
+                a, fa = mid, fm
+            else:
+                b = mid
+        roots.append(ctx.divide(ctx.add(a, b), Decimal(2)))
+    return tuple(roots)
+
+
+@dataclass(frozen=True)
+class RadialHarmonic:
+    mu_m3_s2: Decimal
+    body_radius_m: Decimal
+    degree: int
+    order: int
+    coefficient_jnm: Decimal
+    lambda_nm_rad: Decimal
+    r_m: Decimal
+    coefficient_m_s2: Decimal          # a_r = coeficiente · Pn,m(sin δ) · cos(m(λ − λn,m))
+    zero_latitudes_rad: tuple          # ceros de Pn,m(sin δ) en (−90°, 90°): cambios de signo
+    zero_at_poles: bool                # Pn,m = 0 en δ = ±90° (m ≥ 1): no son cambios de signo
+    checks: tuple
+    hypotheses: tuple = ("solo el término pedido del potencial",
+                         "U = −μ/r·[1 − Σ Jn(R/r)ⁿPn + Σ Jn,m(R/r)ⁿPn,m cos(m(λ − λn,m))]",
+                         "a_r = −∂U/∂r; Pn,m sin fase de Condon-Shortley")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def coefficient_km_s2(self) -> Decimal:
+        return make_context().divide(self.coefficient_m_s2, Decimal(1000))
+
+    @property
+    def zero_latitudes_deg(self) -> tuple:
+        return tuple(_deg(z) for z in self.zero_latitudes_rad)
+
+    def acceleration_m_s2(self, latitude_rad: Decimal, longitude_rad: Decimal = Decimal(0)) -> Decimal:
+        lat, lon = _dec(latitude_rad, "δ"), _dec(longitude_rad, "λ")
+        ctx = make_context()
+        if ctx.abs(lat) > ctx.divide(decimal_pi(), Decimal(2)):
+            raise ControlError(ControlStatus.INVALID, "|δ| debe ser <= 90°")
+        lon_factor = decimal_cos(ctx.multiply(Decimal(self.order),
+                                              ctx.subtract(lon, self.lambda_nm_rad)))
+        return ctx.multiply(self.coefficient_m_s2,
+                            ctx.multiply(_pnm_rodrigues(self.degree, self.order, decimal_sin(lat)), lon_factor))
+
+
+def _u_nm(mu, rb, n, m, jnm, lam, r, lat, lon) -> Decimal:
+    """Término (n, m) del potencial con el signo del enunciado (zonal +, teseral −)."""
+    ctx = make_context()
+    base = ctx.multiply(ctx.multiply(ctx.divide(mu, r), jnm),
+                        ctx.multiply(ctx.power(ctx.divide(rb, r), n), _pnm_recurrence(n, m, decimal_sin(lat))))
+    if m == 0:
+        return base
+    return ctx.minus(ctx.multiply(base, decimal_cos(ctx.multiply(Decimal(m), ctx.subtract(lon, lam)))))
+
+
+def radial_harmonic(mu_m3_s2: Decimal, body_radius_m: Decimal, degree: int, order: int,
+                    coefficient: Decimal, r_m: Decimal, lambda_nm_rad: Decimal = Decimal(0)) -> RadialHarmonic:
+    """Aceleración radial del término Jn (``order`` = 0) o Jn,m del potencial a radio r.
+
+    Coeficiente: −(n + 1)·μ·Jn,m·Rⁿ/r^{n+2} (teseral) o +(n + 1)·μ·Jn·Rⁿ/r^{n+2} (zonal),
+    de modo que a_r = coeficiente · Pn,m(sin δ) · cos(m(λ − λn,m)). Los ceros en latitud son
+    los de dᵐPn/dxᵐ (n − m ceros simples en (−1, 1)); con m ≥ 1 también se anula en los polos.
+    """
+    for v, label in ((degree, "grado n"), (order, "orden m")):
+        if isinstance(v, bool) or not isinstance(v, int):
+            raise ControlError(ControlStatus.INVALID, f"{label} debe ser entero")
+    if degree < 2 or not 0 <= order <= degree:
+        raise ControlError(ControlStatus.INVALID, "se exige n >= 2 y 0 <= m <= n")
+    if degree > 60:
+        raise ControlError(ControlStatus.UNSUPPORTED, "grado n > 60 no soportado")
+    mu, rb, r = _pos(mu_m3_s2, "mu"), _pos(body_radius_m, "radio del cuerpo"), _pos(r_m, "r")
+    jnm = _dec(coefficient, "Jn,m")
+    if jnm == 0:
+        raise ControlError(ControlStatus.INVALID, "Jn,m no puede ser 0")
+    lam = _dec(lambda_nm_rad, "λn,m")
+    _check_radius(r, rb)
+    n, m = degree, order
+    ctx = make_context()
+    mag = ctx.divide(ctx.multiply(ctx.multiply(Decimal(n + 1), ctx.multiply(mu, jnm)), ctx.power(rb, n)),
+                     ctx.power(r, n + 2))
+    coef = mag if m == 0 else ctx.minus(mag)
+
+    poly = _legendre_derivative_poly(n, m)
+    xs = _poly_roots_in_open_interval(poly)
+    zeros = tuple(decimal_asin_safe(x) for x in xs)
+
+    checks = [compare_abs("nº de ceros de dᵐPn/dxᵐ en (−1, 1) = n − m", Decimal(len(xs)), Decimal(n - m), Decimal(0))]
+    for k in range(len(xs) // 2):  # paridad: ceros simétricos respecto de x = 0
+        checks.append(compare_abs(f"simetría de los ceros ({k})", ctx.add(xs[k], xs[-1 - k]), Decimal(0),
+                                  Decimal("1E-35")))
+    for x in xs:
+        checks.append(compare_abs("Pn,m (recurrencia) = 0 en el cero", _pnm_recurrence(n, m, x), Decimal(0),
+                                  Decimal("1E-30")))
+    h = ctx.multiply(r, _RADIAL_STEP)
+    for lat_deg, lon_deg in ((Decimal(30), Decimal(20)), (Decimal(-55), Decimal(-110))):
+        lat, lon = _rad(lat_deg), _rad(lon_deg)
+        x = decimal_sin(lat)
+        checks.append(compare("Pn,m: Rodrigues ≡ recurrencia", _pnm_rodrigues(n, m, x), _pnm_recurrence(n, m, x)))
+        du = ctx.subtract(_u_nm(mu, rb, n, m, jnm, lam, ctx.add(r, h), lat, lon),
+                          _u_nm(mu, rb, n, m, jnm, lam, ctx.subtract(r, h), lat, lon))
+        numeric = ctx.minus(ctx.divide(du, ctx.multiply(Decimal(2), h)))
+        lon_factor = Decimal(1) if m == 0 else decimal_cos(ctx.multiply(Decimal(m), ctx.subtract(lon, lam)))
+        closed = ctx.multiply(coef, ctx.multiply(_pnm_rodrigues(n, m, x), lon_factor))
+        checks.append(compare("−∂U/∂r numérica ≡ cerrada", numeric, closed, _DERIV_TOL))
+    return RadialHarmonic(mu, rb, n, m, jnm, lam, r, coef, zeros, m >= 1, tuple(checks))
+
+
+def decimal_asin_safe(x: Decimal) -> Decimal:
+    """asin en [−π/2, π/2] por atan2 (estable cerca de ±1)."""
+    from academic_core.domain.circuits.math import decimal_atan2
+
+    ctx = make_context()
+    return decimal_atan2(x, decimal_sqrt(ctx.subtract(Decimal(1), ctx.multiply(x, x))))
+
+
+# -- perturbación del tercer cuerpo en el borde de la esfera de influencia -------------------
+
+@dataclass(frozen=True)
+class SoiPerturbation:
+    distance_m: Decimal                 # cuerpo principal – tercer cuerpo
+    soi_radius_m: Decimal               # r_SoI = d·(M_principal/M_tercero)^0,4
+    main_acceleration_m_s2: Decimal     # μ_principal/r_SoI²
+    direct_acceleration_m_s2: Decimal   # μ_3/(d − r_SoI)²
+    main_body_acceleration_m_s2: Decimal  # μ_3/d² (la que sufre el cuerpo principal)
+    effective_acceleration_m_s2: Decimal  # directa − la del cuerpo principal
+    checks: tuple
+    hypotheses: tuple = ("punto de la esfera de influencia en la recta cuerpo principal – tercer cuerpo, "
+                         "del lado del tercero",
+                         "r_SoI de Laplace con exponente 0,4",
+                         "aceleración perturbadora = directa − la del cuerpo principal")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def soi_radius_km(self) -> Decimal:
+        return make_context().divide(self.soi_radius_m, Decimal(1000))
+
+    def _km(self, v: Decimal) -> Decimal:
+        return make_context().divide(v, Decimal(1000))
+
+    @property
+    def main_acceleration_km_s2(self) -> Decimal:
+        return self._km(self.main_acceleration_m_s2)
+
+    @property
+    def direct_acceleration_km_s2(self) -> Decimal:
+        return self._km(self.direct_acceleration_m_s2)
+
+    @property
+    def main_body_acceleration_km_s2(self) -> Decimal:
+        return self._km(self.main_body_acceleration_m_s2)
+
+    @property
+    def effective_acceleration_km_s2(self) -> Decimal:
+        return self._km(self.effective_acceleration_m_s2)
+
+    @property
+    def relative_perturbation_percent(self) -> Decimal:
+        ctx = make_context()
+        return ctx.multiply(ctx.divide(self.effective_acceleration_m_s2, self.main_acceleration_m_s2),
+                            Decimal(100))
+
+
+def soi_perturbation(mu_main_m3_s2: Decimal, mu_third_m3_s2: Decimal, mass_main_kg: Decimal,
+                     mass_third_kg: Decimal, distance_m: Decimal) -> SoiPerturbation:
+    """Atracción del cuerpo principal y perturbación del tercero en el borde de la SoI."""
+    from academic_core.domain.circuits.orbital.maneuvers import sphere_of_influence
+
+    mu_m, mu_3 = _pos(mu_main_m3_s2, "mu del cuerpo principal"), _pos(mu_third_m3_s2, "mu del tercer cuerpo")
+    soi = sphere_of_influence(_pos(distance_m, "distancia"), _pos(mass_main_kg, "masa del cuerpo principal"),
+                              _pos(mass_third_kg, "masa del tercer cuerpo"))
+    d, r = soi.distance_m, soi.radius_m
+    ctx = make_context()
+    main = ctx.divide(mu_m, ctx.multiply(r, r))
+    near = ctx.subtract(d, r)
+    direct = ctx.divide(mu_3, ctx.multiply(near, near))
+    on_main = ctx.divide(mu_3, ctx.multiply(d, d))
+    effective = ctx.subtract(direct, on_main)
+    # Segundo camino: vector completo, con el tercer cuerpo en el origen, el principal en
+    # (d, 0) y el punto de la SoI hacia el origen (ψ = π).
+    vector = _vector_perturbation(mu_3, Decimal(0), d, r, Decimal(0), decimal_pi())
+    checks = tuple(soi.checks) + (
+        compare("perturbación vectorial ≡ directa − principal", vector, effective),
+    )
+    return SoiPerturbation(d, r, main, direct, on_main, effective, checks)

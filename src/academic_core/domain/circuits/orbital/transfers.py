@@ -191,6 +191,14 @@ class HohmannTransfer:
     def v_circ_2_km_s(self) -> Decimal:
         return make_context().divide(self.v_circ_2_m_s, Decimal(1000))
 
+    @property
+    def v_transfer_1_km_s(self) -> Decimal:
+        return make_context().divide(self.v_transfer_1_m_s, Decimal(1000))
+
+    @property
+    def v_transfer_2_km_s(self) -> Decimal:
+        return make_context().divide(self.v_transfer_2_m_s, Decimal(1000))
+
 
 def hohmann_transfer(r1_m: Decimal, r2_m: Decimal, mu_m3_s2: Decimal) -> HohmannTransfer:
     """Hohmann de ``r1`` a ``r2`` (radios desde el centro del cuerpo, m).

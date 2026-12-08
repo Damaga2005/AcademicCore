@@ -10,6 +10,11 @@
 > coinciden, 6 discrepan (`xfail` estricto), 26 no soportados. Motor nuevo: perturbaciones, repetición
 > sol-síncrona, secuencias de cambio de plano, fase coorbital y salida tangente.
 >
+> **2026-12-08 (bis).** Tres sesiones más de AE2104 (noviembre de 2011, febrero de 2012 y enero de 2013): 70
+> cifras y 1 texto coinciden, 7 discrepan (`xfail` estricto), 17 no soportados. Motor nuevo: armónico radial
+> Jn,m con sus ceros, etapas idénticas, perturbación en el borde de la SoI y repetición de traza con J2. Ver la
+> última sección.
+>
 > **2026-12-08.** Fechas de calendario: el motor (`orbital/calendar_dates.py`, `ae-calendar/1`) convierte
 > t0 + Δt en fecha. P4c-fecha y P4d-fecha pasan de no soportados a coincidentes; las dos fechas del ejemplo
 > de la diapositiva 40 (parcial) discrepan por la misma causa que sus días.
@@ -345,3 +350,165 @@ completa en `UNSUPPORTED` del test.
 ```
 python -m pytest -p no:cacheprovider tests/test_aero_validacion_oficial_tudelft_examenes.py tests/test_aero_perturbaciones_mision.py -rxX
 ```
+
+
+## Exámenes AE2104 noviembre 2011, febrero 2012 y enero 2013, parte espacial (2026-12-08)
+
+Fuente: TU Delft OCW, AE2104, mismos autores y formato que la sección anterior. Enunciados y soluciones
+descargados el 2026-12-08 («Exam_AE2104_November_2011.pdf», «Solutions_AE2104_November_2011.pdf»,
+«…_February_2012.pdf», «…_January_2013.pdf»), pasados a texto con `pdftotext`; las ecuaciones que
+`pdftotext` no extrae bien (potencial con Jn,m, ecuación de repetición, fórmulas de t_stay y de las etapas)
+se leyeron en la imagen de la página. El test es el mismo fichero y aplica las mismas reglas
+(`tests/test_aero_validacion_oficial_tudelft_examenes.py`). La resit de febrero de 2012 numera en su solución
+«Space-1..3» lo que el enunciado llama preguntas 5-7, y la solución de enero de 2013 numera dos veces «8e»;
+el test usa la numeración del enunciado. Feb. 2012 P5 toma la distancia Tierra-Sol por definición de UA.
+
+Motor nuevo (entradas en `orbital/problems.py`):
+
+- `perturbations.radial_harmonic` (`ae-perturbations/2`): a_r = −∂U/∂r del término Jn,m (o Jn) con el signo
+  del potencial del enunciado, Pn,m sin fase de Condon-Shortley y ceros en latitud (n − m ceros de dᵐPn/dxᵐ,
+  más los polos si m ≥ 1). Segundo camino: Pn,m por recurrencia en el grado frente a Rodrigues; derivada
+  numérica del potencial en r; nº y simetría de los ceros. Wrapper `perturbacion_radial_armonico`.
+- `perturbations.soi_perturbation`: SoI de Laplace con las masas, atracción del principal, perturbación
+  efectiva del tercero y su cociente; segundo camino vectorial. Wrapper `perturbacion_borde_esfera_influencia`.
+- `rocket.identical_stages`: Isp·g0·N·[ln(1 + σ) − ln(σ + p_tot^(1/N))] con la g0 del enunciado; segundo
+  camino: pila de masas y Tsiolkovsky etapa a etapa. Wrapper `etapas_identicas`; magnitud `acceleration`.
+- `orbit_design.earth_repeat_inclination`: inclinación de una órbita de semieje dado que repite la traza con
+  J2 (las dos ramas de |·|; si caben las dos, `inclination_deg` no elige). Segundo camino: Ω̇ de `j2_rates`.
+  Wrapper `orbita_repeticion_j2`.
+- Propiedades de presentación: días en periodos sinódicos e ida y vuelta, velocidades heliocéntricas de la
+  transferencia, v_transfer en km/s, Δv de la maniobra combinada en km/s.
+
+### Recuento (estas tres sesiones)
+
+| Categoría | Número |
+|---|---|
+| En alcance y coinciden (numéricos) | 70 |
+| En alcance y coinciden (texto: ceros en los polos) | 1 |
+| Discrepan (`xfail` estricto) | 7 |
+| No soportados (definiciones, derivaciones, discusión) | 17 |
+| Excluidos (mecánica de vuelo de aviones) | 3 bloques |
+
+Total del fichero con la sección anterior: 120 numéricos y 2 textos coinciden, 13 discrepan, 43 no
+soportados, 6 bloques excluidos.
+
+### Apartados que coinciden
+
+| Id | Oficial | Motor | Unidad | Tolerancia | Resultado |
+|---|---|---|---|---|---|
+| 2011N-Q5e-ar_J31 | 5.562E-5 | 5.562248169e-05 | m/s^2 (× cos δ((15/2)sin²δ − 3/2) cos(λ + 1.0°)) | 1E-8 | coincide |
+| 2011N-Q5f-delta_1 | -26.6 | -26.56505118 | deg | 0.1 | coincide |
+| 2011N-Q5f-delta_2 | 26.6 | 26.56505118 | deg | 0.1 | coincide |
+| 2011N-Q6a-TH_s | 15191560 | 15191559.6 | s | 1 | coincide |
+| 2011N-Q6a-TH_d | 175.83 | 175.8282362 | días | 0.01 | coincide |
+| 2011N-Q6c-TE_s | 31559160 | 31559159.92 | s | 1 | coincide |
+| 2011N-Q6c-TE_d | 365.27 | 365.2680546 | días | 0.01 | coincide |
+| 2011N-Q6c-Tast_s | 29222061 | 29222060.93 | s | 1 | coincide |
+| 2011N-Q6c-Tast_d | 338.22 | 338.2182978 | días | 0.01 | coincide |
+| 2011N-Q6c-Tsyn_s | 3.946E8 | 394601897.7 | s | 1E+5 | coincide |
+| 2011N-Q6c-Tsyn_d | 4567.15 | 4567.151594 | días | 0.01 | coincide |
+| 2011N-Q6c-Tsyn_yr | 12.504 | 12.50417959 | yr | 0.001 | coincide |
+| 2011N-Q6d-wE | 1.9909E-7 | 1.990922865e-07 | rad/s | 1E-11 | coincide |
+| 2011N-Q6d-wast | 2.1502E-7 | 2.150151326e-07 | rad/s | 1E-11 | coincide |
+| 2011N-Q6f-N | -1 | -1 | - | 1 | coincide |
+| 2011N-Q7c-dV_N1 | 9337 | 9337.33903 | m/s | 1 | coincide |
+| 2011N-Q7c-dV_N2 | 12436 | 12436.32413 | m/s | 1 | coincide |
+| 2011N-Q7c-dV_N3 | 13216 | 13216.09841 | m/s | 1 | coincide |
+| 2011N-Q7d-dV_N10 | 13983 | 13983.29644 | m/s | 1 | coincide |
+| 2012F-Q5a-rSoI | 924230 | 924230.0724 | km | 1 | coincide |
+| 2012F-Q5b-acc_km | 4.666E-7 | 4.666347782e-07 | km/s^2 | 1E-10 | coincide |
+| 2012F-Q5b-acc_m | 4.666E-4 | 0.0004666347782 | m/s^2 | 1E-7 | coincide |
+| 2012F-Q5c-acc_directa | 6.00376E-6 | 6.003759084e-06 | km/s^2 | 1E-11 | coincide |
+| 2012F-Q5c-acc_Tierra | 5.92981E-6 | 5.929805685e-06 | km/s^2 | 1E-11 | coincide |
+| 2012F-Q5c-acc_efectiva_km | 7.4E-8 | 7.395339917e-08 | km/s^2 | 1E-9 | coincide |
+| 2012F-Q5c-acc_efectiva_m | 7.4E-5 | 7.395339917e-05 | m/s^2 | 1E-6 | coincide |
+| 2012F-Q5d-relativa | 15.8 | 15.84823991 | % | 0.1 | coincide |
+| 2012F-Q7b-Vc185 | 7.793 | 7.793147789 | km/s | 0.001 | coincide |
+| 2012F-Q7b-VcGEO | 3.075 | 3.07466004 | km/s | 0.001 | coincide |
+| 2012F-Q7c-aH | 24363.64 | 24363.63076 | km | 0.01 | coincide |
+| 2012F-Q7c-VHper | 10.252 | 10.25211458 | km/s | 0.001 | coincide |
+| 2012F-Q7c-VHapo | 1.596 | 1.595812395 | km/s | 0.001 | coincide |
+| 2012F-Q7d-dV1 | 2.459 | 2.458966793 | km/s | 0.001 | coincide |
+| 2012F-Q7d-dV2 | 1.479 | 1.478847645 | km/s | 0.001 | coincide |
+| 2012F-Q7d-dVH | 3.938 | 3.937814438 | km/s | 0.001 | coincide |
+| 2012F-Q7e-dV_plano_185 | 0.680 | 0.6798646644 | km/s | 0.001 | coincide |
+| 2012F-Q7f-dV_plano_y_Hohmann | 4.618 | 4.617679102 | km/s | 0.001 | coincide |
+| 2012F-Q7g-dV_plano_GEO | 0.268 | 0.2682295746 | km/s | 0.001 | coincide |
+| 2012F-Q7g-dV_Hohmann_y_plano | 4.206 | 4.206044012 | km/s | 0.001 | coincide |
+| 2012F-Q7h-dV1 | 2.459 | 2.458966793 | km/s | 0.001 | coincide |
+| 2012F-Q7h-dV2 | 1.492 | 1.491419592 | km/s | 0.001 | coincide |
+| 2012F-Q7h-dVtot | 3.951 | 3.950386384 | km/s | 0.001 | coincide |
+| 2013-Q6a-i | 17.4 | 17.3699965 | deg | 0.1 | coincide |
+| 2013-Q6b-i | 147.5 | 147.5377503 | deg | 0.1 | coincide |
+| 2013-Q6c-T_s | 6207 | 6207.193311 | s | 1 | coincide |
+| 2013-Q6c-T_min | 103.45 | 103.4532218 | min | 0.01 | coincide |
+| 2013-Q6d-Trep_a_min | 49450.6 | 49450.64004 | min | 0.1 | coincide |
+| 2013-Q6d-Trep_a_h | 824.18 | 824.177334 | h | 0.01 | coincide |
+| 2013-Q6d-Trep_a_d | 34.34 | 34.34072225 | días | 0.01 | coincide |
+| 2013-Q6d-Trep_b_min | 51002.4 | 51002.43837 | min | 0.1 | coincide |
+| 2013-Q6d-Trep_b_h | 850.04 | 850.0406395 | h | 0.01 | coincide |
+| 2013-Q6d-Trep_b_d | 35.42 | 35.41835998 | días | 0.01 | coincide |
+| 2013-Q8a-a_AU | 0.6935 | 0.6935 | AU | 0.0001 | coincide |
+| 2013-Q8a-a_km | 103.7E6 | 103747600 | km | 1E+5 | coincide |
+| 2013-Q8a-e | 0.442 | 0.4419610671 | - | 0.001 | coincide |
+| 2013-Q8b-TH_s | 9.11E6 | 9113079.029 | s | 1E+4 | coincide |
+| 2013-Q8b-TH_yr | 0.289 | 0.2887760485 | yr | 0.001 | coincide |
+| 2013-Q8c-VTierra | 29.784 | 29.78420606 | km/s | 0.001 | coincide |
+| 2013-Q8c-VMercurio | 47.877 | 47.87739862 | km/s | 0.001 | coincide |
+| 2013-Q8d-Vhelio_Tierra | 22.249 | 22.24939866 | km/s | 0.001 | coincide |
+| 2013-Q8d-Vhelio_Mercurio | 57.492 | 57.49198619 | km/s | 0.001 | coincide |
+| 2013-Q8d-Vinf_Tierra | 7.535 | 7.534807401 | km/s | 0.001 | coincide |
+| 2013-Q8d-Vinf_Mercurio | 9.615 | 9.614587575 | km/s | 0.001 | coincide |
+| 2013-Q8e-Vc_Tierra | 7.613 | 7.612603954 | km/s | 0.001 | coincide |
+| 2013-Q8e-Vc_Mercurio | 2.738 | 2.737619006 | km/s | 0.001 | coincide |
+| 2013-Q8f-Vper_Tierra | 13.141 | 13.14065449 | km/s | 0.001 | coincide |
+| 2013-Q8f-Vper_Mercurio | 10.365 | 10.36481596 | km/s | 0.001 | coincide |
+| 2013-Q8f-dV_Tierra | 5.528 | 5.528050538 | km/s | 0.001 | coincide |
+| 2013-Q8f-dV_Mercurio | 7.627 | 7.627196954 | km/s | 0.001 | coincide |
+| 2013-Q8f-dVtot | 13.155 | 13.15524749 | km/s | 0.001 | coincide |
+| 2011N-Q5f-polos (texto) | ceros en ±90° «do not play a role» | `zero_at_poles = True` | - | igualdad | coincide |
+
+### Discrepancias (`xfail` estricto contra la cifra impresa)
+
+| Id | Oficial | Motor | Unidad |
+|---|---|---|---|
+| 2011N-Q6f-tstay_s | 3.7901E8 | 379897200.4 | s |
+| 2011N-Q6f-tstay_d | 4386.68 | 4396.958338 | días |
+| 2011N-Q6f-tstay_yr | 12.01 | 12.03821585 | yr |
+| 2011N-Q6f-T_s | 4.0939E8 | 410280319.6 | s |
+| 2011N-Q6f-T_d | 4738.33 | 4748.61481 | días |
+| 2011N-Q6f-T_yr | 12.97 | 13.0009988 | yr |
+| 2012F-Q7a-rGEO | 42164.14 | 42164.12452 | km |
+
+- **Nov. 2011 P6f (6 cifras, una sola causa).** La fórmula del propio enunciado con N = −1,
+  t_stay = 2ω_E·T_H/(ω_ast − ω_E), da 3.79897E8 s con valores exactos (lo que da el motor) y 3.79722E8 s con
+  los ω y T_H impresos; la solución imprime 3.7901E8 s, que exigiría ω_ast − ω_E = 1.5960E-8 rad/s. No se ha
+  reproducido. Su total T = t_stay + 2T_H es coherente con su t_stay, de modo que la discrepancia se propaga a
+  las seis cifras (s, días y años de t_stay y de T). Comprobado también en coma flotante fuera del motor.
+- **Feb. 2012 P7a.** Con el μ = 398600 km³/s² del enunciado sale 42164.1245 km; 42164.140 km es lo que da
+  μ = 398600.4415 km³/s² (comprobado en coma flotante fuera del motor): la solución usó otro μ. Las cifras de
+  P7b-h que dependen de r_GEO coinciden con su tolerancia.
+
+### No soportados
+
+Definiciones y discusión (Nov. 2011 P5a-b, P6b, P6e, P6g, discusión de P7d; Feb. 2012 P6a-d, P7i; Ene. 2013
+explicación de P6d y P7), derivaciones simbólicas (Nov. 2011 P5c-d, P7a-b). Lista completa en `UNSUPPORTED`.
+
+### Lo que no se demuestra
+
+- Corrección general: solo estos apartados.
+- El armónico radial solo tiene caso oficial para J3,1; otros (n, m) solo con scipy/numpy como oráculo. Solo la
+  componente radial: no hay a_NS ni a_EW generales para Jn,m (solo J2 y J2,2, de la sección anterior).
+- La repetición con J2 solo tiene caso oficial circular; con e > 0 solo el oráculo en coma flotante. La rama
+  con dos soluciones solo se ha ejercitado con un J2 artificial.
+- Etapas idénticas: un único caso oficial (Isp = 400 s, p_tot = 0.02, σ = 0.08).
+
+### Cómo reproducir
+
+```
+python -m pytest -p no:cacheprovider tests/test_aero_validacion_oficial_tudelft_examenes.py tests/test_aero_armonicos_etapas_repeticion.py -rxX
+```
+
+Resultado observado el 2026-12-08: `179 passed, 13 xfailed` (122 casos que coinciden, las comprobaciones de
+segundo camino y recuento, y 55 tests de dominio; 13 discrepancias como `xfail` estricto).
+

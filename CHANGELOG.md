@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: exámenes AE2104 de noviembre 2011, febrero 2012 y enero 2013 (A-01)
+
+- Motor nuevo:
+  - `perturbations.radial_harmonic` (`ae-perturbations/2`): a_r de Jn,m o Jn con sus ceros en latitud.
+    Segundo camino: recurrencia de Pn,m y derivada numérica del potencial.
+  - `perturbations.soi_perturbation`: SoI con masas y perturbación del tercer cuerpo en su borde.
+  - `rocket.identical_stages`: Δv de N etapas idénticas con la g0 del enunciado. Segundo camino: la pila de
+    masas.
+  - `orbit_design.earth_repeat_inclination`: inclinación de una órbita de repetición con J2.
+  - Wrappers en `problems.py`, magnitud `acceleration` y propiedades de presentación (días, km/s).
+- Validación (`tests/test_aero_validacion_oficial_tudelft_examenes.py`): coinciden 70 cifras y 1 texto. Discrepan
+  7 (`xfail` estricto): 6 son la estancia y el total de nov. 2011 P6f, que no se reproducen ni con los valores
+  impresos; 1 es r_GEO de feb. 2012, calculado por la solución con otro μ (comprobado). Hay 17 no soportados.
+- Tests de dominio `tests/test_aero_armonicos_etapas_repeticion.py`: scipy, numpy, resultados conocidos,
+  límites, errores y fallo cerrado. Mutaciones 18/18.
+
 ## 2026-12-08 - AerospaceLab: fechas de calendario en el motor (A-01)
 
 - `orbital/calendar_dates.py` (`ae-calendar/1`): `epoch_plus_seconds` (t0 + Δt → fecha y hora; gregoriano

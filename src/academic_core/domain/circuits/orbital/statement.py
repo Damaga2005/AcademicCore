@@ -21,6 +21,7 @@ Conjunto cerrado de unidades (nada se adivina):
 - velocidad angular: ``rad/s``, ``deg/s``, ``deg/day``;
 - densidad: ``kg/m^3``, ``g/ml``, ``g/cm^3``;
 - constante de gravitación: ``m^3/kg/s^2``, ``km^3/kg/s^2``;
+- aceleración: ``m/s^2``, ``km/s^2``;
 - época de calendario (``parse_date``): ``2010-01-01``, ``January 1, 2010``, ``1 de enero de 2010``.
 
 Una unidad fuera del conjunto, o de otra magnitud, es un error
@@ -39,7 +40,7 @@ from academic_core.domain.circuits.math import decimal_pi, make_context
 
 KINDS = ("length", "mu", "speed", "angle", "time", "mass", "mass_flow", "force",
          "pressure", "area", "angular_rate", "density", "temperature",
-         "gravitational_constant")
+         "gravitational_constant", "acceleration")
 
 _FACTORS = {
     "length": {"m": Decimal(1), "km": Decimal(1000), "mm": Decimal("0.001"), "cm": Decimal("0.01")},
@@ -56,6 +57,7 @@ _FACTORS = {
     "temperature": {"K": Decimal(1)},
     "density": {"kg/m^3": Decimal(1), "g/ml": Decimal(1000), "g/cm^3": Decimal(1000)},
     "gravitational_constant": {"m^3/kg/s^2": Decimal(1), "km^3/kg/s^2": Decimal(10) ** 9},
+    "acceleration": {"m/s^2": Decimal(1), "km/s^2": Decimal(1000)},
 }
 
 _QTY = re.compile(r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(\S+)\s*$")

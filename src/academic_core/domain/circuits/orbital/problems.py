@@ -1356,3 +1356,65 @@ def salida_tangente(*, mu_sun: str, distance_departure: str, distance_target: st
         None if au is None else S.parse_positive(au, "length", label="1 AU"))
     require_verified(res.checks, "salida tangente")
     return res
+
+
+def perturbacion_radial_armonico(*, mu: str, body_radius: str, degree: int, order: int,
+                                 coefficient: str, lambda_nm: str | None = None,
+                                 r: str | None = None, altitude: str | None = None,
+                                 period: str | None = None) -> PT.RadialHarmonic:
+    """Aceleración radial del término Jn (orden 0) o Jn,m del potencial y sus ceros en latitud.
+
+    a_r = coeficiente · Pn,m(sin δ) · cos(m(λ − λn,m)); con orden >= 1 hace falta ``lambda_nm``.
+    Órbita por radio, altitud o periodo (uno solo)."""
+    if isinstance(order, bool) or not isinstance(order, int):
+        raise ControlError(ControlStatus.INVALID, "orden m debe ser entero")
+    if order >= 1 and lambda_nm is None:
+        raise ControlError(ControlStatus.INVALID, "con orden m >= 1 hace falta λn,m")
+    if order == 0 and lambda_nm is not None:
+        raise ControlError(ControlStatus.INVALID, "un término zonal (m = 0) no tiene λn,m")
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    rb = S.parse_positive(body_radius, "length", label="radio del cuerpo")
+    radius = _orbit_radius(mu=mu_v, r=r, altitude=altitude, period=period,
+                           body_radius=body_radius, who="armónico radial")
+    lam = Decimal(0) if lambda_nm is None else S.parse(lambda_nm, "angle", label="λn,m")
+    res = PT.radial_harmonic(mu_v, rb, degree, order, _number(coefficient, "Jn,m"), radius, lam)
+    require_verified(res.checks, "aceleración radial del armónico")
+    return res
+
+
+def perturbacion_borde_esfera_influencia(*, distance: str, main_mass: str, third_mass: str,
+                                         mu_main: str, mu_third: str,
+                                         au: str | None = None) -> PT.SoiPerturbation:
+    """Radio de la esfera de influencia (con las masas) y, en su borde hacia el tercer cuerpo,
+    la atracción del principal, la perturbación efectiva del tercero y su cociente."""
+    res = PT.soi_perturbation(
+        S.parse_positive(mu_main, "mu", label="mu del cuerpo principal"),
+        S.parse_positive(mu_third, "mu", label="mu del tercer cuerpo"),
+        S.parse_positive(main_mass, "mass", label="masa del cuerpo principal"),
+        S.parse_positive(third_mass, "mass", label="masa del tercer cuerpo"),
+        S.parse_positive(distance, "length", label="distancia al tercer cuerpo", au=au))
+    require_verified(res.checks, "perturbación en el borde de la esfera de influencia")
+    return res
+
+
+def etapas_identicas(*, isp: str, g0: str, payload_fraction: str, structural_ratio: str,
+                     stages: int) -> RK.IdenticalStages:
+    """Δv de N etapas idénticas (misma Isp, σ = m_estructura/m_propulsante y p_i = p_tot^(1/N))."""
+    res = RK.identical_stages(S.parse_positive(isp, "time", label="Isp"),
+                              S.parse_positive(g0, "acceleration", label="g0"),
+                              _number(payload_fraction, "fracción de carga útil"),
+                              _number(structural_ratio, "σ"), _int_count(stages, "N"))
+    require_verified(res.checks, "etapas idénticas")
+    return res
+
+
+def orbita_repeticion_j2(*, mu: str, body_radius: str, j2: str, sidereal_day: str, a: str,
+                         revolutions: int, days: int, e: str = "0") -> OD.EarthRepeatOrbit:
+    """Inclinación de una órbita de semieje ``a`` que repite la traza (j revoluciones, k días) con J2."""
+    res = OD.earth_repeat_inclination(
+        _int_count(revolutions, "j"), _int_count(days, "k"),
+        S.parse_positive(sidereal_day, "time", label="día sidéreo"),
+        S.parse_positive(a, "length", label="semieje mayor"), S.parse_positive(mu, "mu", label="mu"),
+        S.parse_positive(body_radius, "length", label="radio del cuerpo"), _number(j2, "J2"), _number(e, "e"))
+    require_verified(res.checks, "órbita de repetición con J2")
+    return res

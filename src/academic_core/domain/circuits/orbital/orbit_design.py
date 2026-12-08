@@ -234,3 +234,111 @@ def repeat_sun_synchronous(revolutions: int, days: int, sidereal_day_s: Decimal,
                 ctx.minus(ctx.multiply(two_pi, Decimal(days)))),
     )
     return RepeatSunSynchronous(revolutions, days, te, tes, t, a, sso.e, sso, checks)
+
+
+# -- órbita de repetición de traza con J2 (a dado, inclinación pedida) --------------------------
+
+@dataclass(frozen=True)
+class EarthRepeatOrbit:
+    revolutions: int          # j
+    days: int                 # k
+    sidereal_day_s: Decimal
+    a_m: Decimal
+    e: Decimal
+    period_s: Decimal
+    inclinations_rad: tuple   # soluciones admisibles (|cos i| <= 1), en orden creciente
+    checks: tuple
+    hypotheses: tuple = ("solo J2 secular de primer orden",
+                         "repetición: j·|−2π·T/T_E − 3π·J2·R²·cos i/(a²(1 − e²)²)| = 2π·k",
+                         "periodo kepleriano T = 2π·sqrt(a³/μ); periodo de repetición = j·T")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+    @property
+    def inclination_rad(self) -> Decimal:
+        if len(self.inclinations_rad) != 1:
+            raise ControlError(ControlStatus.INVALID,
+                               f"hay {len(self.inclinations_rad)} inclinaciones posibles: usa inclinations_deg")
+        return self.inclinations_rad[0]
+
+    @property
+    def inclination_deg(self) -> Decimal:
+        ctx = make_context()
+        return ctx.divide(ctx.multiply(self.inclination_rad, Decimal(180)), decimal_pi())
+
+    @property
+    def inclinations_deg(self) -> tuple:
+        ctx = make_context()
+        return tuple(ctx.divide(ctx.multiply(i, Decimal(180)), decimal_pi()) for i in self.inclinations_rad)
+
+    @property
+    def period_min(self) -> Decimal:
+        return make_context().divide(self.period_s, Decimal(60))
+
+    @property
+    def repeat_period_s(self) -> Decimal:
+        return make_context().multiply(Decimal(self.revolutions), self.period_s)
+
+    @property
+    def repeat_period_min(self) -> Decimal:
+        return make_context().divide(self.repeat_period_s, Decimal(60))
+
+    @property
+    def repeat_period_h(self) -> Decimal:
+        return make_context().divide(self.repeat_period_s, Decimal(3600))
+
+    @property
+    def repeat_period_days(self) -> Decimal:
+        return make_context().divide(self.repeat_period_s, Decimal(86400))
+
+
+def earth_repeat_inclination(revolutions: int, days: int, sidereal_day_s: Decimal, a_m: Decimal,
+                             mu_m3_s2: Decimal, body_radius_m: Decimal, j2: Decimal,
+                             e: Decimal = Decimal(0)) -> EarthRepeatOrbit:
+    """Inclinación de una órbita de semieje a que repite la traza tras j revoluciones y k días.
+
+    Por revolución la traza se desplaza ΔL = −2π·T/T_E − C·cos i, con
+    C = 3π·J2·R²/(a²(1 − e²)²) (regresión del nodo por J2). La condición
+    j·|ΔL| = 2πk da cos i = (−2πT/T_E ∓ 2πk/j)/C; se devuelven las soluciones con
+    |cos i| <= 1. Sin ninguna, la órbita no existe (INVALID).
+
+    Segundo camino: Ω̇ de ``j2_rates`` (otra fórmula) en cada solución, y
+    j·|−2πT/T_E + Ω̇·T| = 2πk.
+    """
+    for v, lab in ((revolutions, "j (revoluciones)"), (days, "k (días)")):
+        if isinstance(v, bool) or not isinstance(v, int) or v <= 0:
+            raise ControlError(ControlStatus.INVALID, f"{lab} debe ser un entero > 0")
+    te, a = _pos(sidereal_day_s, "día sidéreo"), _pos(a_m, "a")
+    mu, rb, jj = _pos(mu_m3_s2, "mu"), _pos(body_radius_m, "radio del cuerpo"), _pos(j2, "J2")
+    if not isinstance(e, Decimal) or not e.is_finite() or e < 0 or e >= 1:
+        raise ControlError(ControlStatus.INVALID, "e debe cumplir 0 <= e < 1")
+    if a <= rb:
+        raise ControlError(ControlStatus.INVALID, "a debe ser mayor que el radio del cuerpo")
+    ctx = make_context()
+    pi = decimal_pi()
+    two_pi = ctx.multiply(Decimal(2), pi)
+    t = ctx.multiply(two_pi, decimal_sqrt(ctx.divide(ctx.power(a, 3), mu)))
+    dl1 = ctx.minus(ctx.divide(ctx.multiply(two_pi, t), te))
+    one_e2 = ctx.subtract(Decimal(1), ctx.multiply(e, e))
+    c = ctx.divide(ctx.multiply(ctx.multiply(ctx.multiply(Decimal(3), pi), jj), ctx.multiply(rb, rb)),
+                   ctx.multiply(ctx.multiply(a, a), ctx.multiply(one_e2, one_e2)))
+    shift = ctx.divide(ctx.multiply(two_pi, Decimal(days)), Decimal(revolutions))
+    sols = []
+    for target in (ctx.minus(shift), shift):
+        cos_i = ctx.divide(ctx.subtract(dl1, target), c)
+        if ctx.abs(cos_i) <= 1:
+            sols.append(acos(cos_i))
+    if not sols:
+        raise ControlError(ControlStatus.INVALID,
+                           "no existe inclinación que dé esa repetición con ese semieje (|cos i| > 1)")
+    sols.sort()
+    checks = []
+    for inc in sols:
+        rates = j2_rates(a, e, inc, mu, rb, jj)
+        raan_rad_s = ctx.divide(ctx.multiply(rates.raan_rate_deg_day, pi), ctx.multiply(Decimal(180), Decimal(86400)))
+        drift = ctx.multiply(Decimal(revolutions), ctx.abs(ctx.add(dl1, ctx.multiply(raan_rad_s, t))))
+        checks.append(compare("j·|ΔL1 + Ω̇·T| = 2πk con Ω̇ de j2_rates", drift,
+                              ctx.multiply(two_pi, Decimal(days))))
+    return EarthRepeatOrbit(revolutions, days, te, a, e, t, tuple(sols), tuple(checks))

@@ -8,9 +8,19 @@ Fuente: TU Delft OpenCourseWare, AE2104 *Flight and Orbital Mechanics*
 
 - «Exam_AE2104_October_2010.pdf» y «Solutions_AE2104_October_2010.pdf»;
 - «Exam_AE2104_January_2011.pdf» y «Solutions_AE2104_January_2011.pdf»;
-- «Exam_AE2104_November_2012.pdf» y «Solutions_AE2104_November_2012.pdf».
+- «Exam_AE2104_November_2012.pdf» y «Solutions_AE2104_November_2012.pdf»;
 
-Solo la **parte orbital** (preguntas 4-7 de 2010, 3-6 de 2011, 3-5 de 2012);
+y, descargados el 2026-12-08 del mismo sitio:
+
+- «Exam_AE2104_November_2011.pdf» y «Solutions_AE2104_November_2011.pdf»;
+- «Exam_AE2104_February_2012.pdf» (resit del 2 de febrero de 2012; su solución
+  numera las preguntas orbitales «Space-1..3», que son las 5-7 del enunciado)
+  y «Solutions_AE2104_February_2012.pdf»;
+- «Exam_AE2104_January_2013.pdf» y «Solutions_AE2104_January_2013.pdf» (la
+  solución numera dos veces «8e»; la segunda es la pregunta 8f del enunciado).
+
+Solo la **parte orbital** (preguntas 4-7 de 2010, 3-6 de 2011, 3-5 de 2012;
+5-7 de noviembre de 2011 y de febrero de 2012, 6-8 de enero de 2013);
 las preguntas de mecánica de vuelo de aviones quedan excluidas (otro dominio).
 
 Reglas que cumple este fichero (AGENTS.md, regla 11):
@@ -23,9 +33,9 @@ Reglas que cumple este fichero (AGENTS.md, regla 11):
 - tolerancia: **una unidad del último dígito impreso** de la cifra oficial
   (la misma regla que ``test_aero_validacion_oficial_tudelft.py``);
 - dos datos que el enunciado da por su definición y no como número: la
-  distancia Tierra-Sol de 1 AU (2011, P4: la UA es esa distancia) y δ = 0
-  de un satélite geoestacionario (2011 P3d, 2012 P4d). Se transcriben así y
-  se dice aquí;
+  distancia Tierra-Sol de 1 AU (2011, P4, y febrero de 2012, P5: la UA es esa
+  distancia) y δ = 0 de un satélite geoestacionario (2011 P3d, 2012 P4d). Se
+  transcriben así y se dice aquí;
 - lo que no es numérico (derivaciones, bocetos, discusión) se cataloga como
   no soportado; las discrepancias, como ``xfail`` estricto con diagnóstico.
 
@@ -44,7 +54,7 @@ import pytest
 
 from academic_core.domain.circuits.orbital import problems as P
 
-SOURCE = "TU Delft OCW AE2104 Flight and Orbital Mechanics, exámenes 2010-2012 (parte espacial)"
+SOURCE = "TU Delft OCW AE2104 Flight and Orbital Mechanics, exámenes 2010-2013 (parte espacial)"
 
 MU_E = "398600.4415 km^3/s^2"
 RE = "6378.137 km"
@@ -149,6 +159,102 @@ def nov12_q5():
                             revolutions=15)
 
 
+# -- noviembre 2011 ---------------------------------------------------------------------------
+
+MU_E_11 = "398600.4415 km^3/s^2"
+
+
+def nov11_q5():
+    """Nov. 2011 P5e-f: término J3,1 a la altitud de GOCE (250 km, circular)."""
+    return P.perturbacion_radial_armonico(mu=MU_E_11, body_radius=RE, degree=3, order=1,
+                                          coefficient="-1.72E-6", lambda_nm="-1.0 deg",
+                                          altitude="250 km")
+
+
+def nov11_q6_trip():
+    """Nov. 2011 P6a, d, f: ida y vuelta a un asteroide a 0.95 AU."""
+    return P.ida_y_vuelta(mu_sun=MU_SUN, distance_home="1 AU", distance_target="0.95 AU", au=AU)
+
+
+def nov11_q6_syn():
+    """Nov. 2011 P6c: periodos de la Tierra (1 AU) y del asteroide (0.95 AU) y sinódico."""
+    return P.periodo_sinodico(mu_sun=MU_SUN, distance_1="1 AU", distance_2="0.95 AU", au=AU)
+
+
+def _nov11_q7(n):
+    return P.etapas_identicas(isp="400 s", g0="9.81 m/s^2", payload_fraction="0.02",
+                              structural_ratio="0.08", stages=n)
+
+
+def nov11_q7_n1():
+    """Nov. 2011 P7c: Isp = 400 s, p_tot = 0.02, σ = 0.08, N = 1."""
+    return _nov11_q7(1)
+
+
+def nov11_q7_n2():
+    """Nov. 2011 P7c: idem, N = 2."""
+    return _nov11_q7(2)
+
+
+def nov11_q7_n3():
+    """Nov. 2011 P7c: idem, N = 3."""
+    return _nov11_q7(3)
+
+
+def nov11_q7_n10():
+    """Nov. 2011 P7d: la solución da también N = 10 («marginal gains»)."""
+    return _nov11_q7(10)
+
+
+# -- febrero 2012 (resit) -----------------------------------------------------------------------
+
+def feb12_q5():
+    """Feb. 2012 P5: SoI de la Tierra con el Sol de perturbador (masas del enunciado) y
+    aceleraciones en su borde, en la recta Tierra-Sol."""
+    return P.perturbacion_borde_esfera_influencia(distance="1 AU", main_mass="6.0E24 kg",
+                                                  third_mass="2.0E30 kg", mu_main="398600 km^3/s^2",
+                                                  mu_third=MU_SUN, au=AU)
+
+
+def feb12_geo():
+    """Feb. 2012 P7a: radio GEO con T = 23h56m4s y μ = 398600 km^3/s^2."""
+    return P.orbita_circular(mu="398600 km^3/s^2", period="23h56m4s")
+
+
+def feb12_q7():
+    """Feb. 2012 P7b-h: de 185 km, i = 5° (Kourou) a GEO (T = 23h56m4s, i = 0°)."""
+    return P.estrategias_cambio_de_plano(mu="398600 km^3/s^2", body_radius=RE, altitude_1="185 km",
+                                         period_2="23h56m4s", inclination_1="5 deg",
+                                         inclination_2="0 deg")
+
+
+# -- enero 2013 ---------------------------------------------------------------------------------
+
+def _jan13_q6(j):
+    return P.orbita_repeticion_j2(mu=MU_E_11, body_radius=RE, j2="1082E-6", sidereal_day="23h56m4s",
+                                  a="7300 km", revolutions=j, days=35)
+
+
+def jan13_q6a():
+    """Ene. 2013 P6a, c, d: a = 7300 km, j = 478, k = 35, circular."""
+    return _jan13_q6(478)
+
+
+def jan13_q6b():
+    """Ene. 2013 P6b, d: a = 7300 km, j = 493, k = 35, circular."""
+    return _jan13_q6(493)
+
+
+def jan13_q8():
+    """Ene. 2013 P8: Hohmann Tierra → Mercurio con aparcamiento a 500 km en ambos."""
+    return P.hohmann_interplanetario(
+        mu_sun=MU_SUN, au=AU,
+        departure={"distance": "1 AU", "mu": "398600 km^3/s^2", "radius": "6378.137 km",
+                   "parking_altitude": "500 km"},
+        target={"distance": "0.387 AU", "mu": "22034 km^3/s^2", "radius": "2440 km",
+                "parking_altitude": "500 km"})
+
+
 # -- catálogo: (id, problema, atributo del motor, cifra oficial impresa, unidad) ----------------
 
 CASES = [
@@ -202,12 +308,88 @@ CASES = [
     ("2012-Q5e-Tt_s", nov12_q5, "transfer_period_s", "5461.1", "s"),
     ("2012-Q5e-Tt_min", nov12_q5, "transfer_period_min", "91.02", "min"),
     ("2012-Q5g-Vapo", nov12_q5, "v_transfer_km_s", "7.625", "km/s"),
+    # noviembre 2011
+    ("2011N-Q5e-ar_J31", nov11_q5, "coefficient_m_s2", "5.562E-5",
+     "m/s^2 (× cos δ((15/2)sin²δ − 3/2) cos(λ + 1.0°))"),
+    ("2011N-Q5f-delta_1", nov11_q5, "zero_latitudes_deg[0]", "-26.6", "deg"),
+    ("2011N-Q5f-delta_2", nov11_q5, "zero_latitudes_deg[1]", "26.6", "deg"),
+    ("2011N-Q6a-TH_s", nov11_q6_trip, "transfer_time_s", "15191560", "s"),
+    ("2011N-Q6a-TH_d", nov11_q6_trip, "transfer_time_days", "175.83", "días"),
+    ("2011N-Q6c-TE_s", nov11_q6_syn, "period_1_s", "31559160", "s"),
+    ("2011N-Q6c-TE_d", nov11_q6_syn, "period_1_days", "365.27", "días"),
+    ("2011N-Q6c-Tast_s", nov11_q6_syn, "period_2_s", "29222061", "s"),
+    ("2011N-Q6c-Tast_d", nov11_q6_syn, "period_2_days", "338.22", "días"),
+    ("2011N-Q6c-Tsyn_s", nov11_q6_syn, "synodic_s", "3.946E8", "s"),
+    ("2011N-Q6c-Tsyn_d", nov11_q6_syn, "synodic_days", "4567.15", "días"),
+    ("2011N-Q6c-Tsyn_yr", nov11_q6_syn, "synodic_julian_years", "12.504", "yr"),
+    ("2011N-Q6d-wE", nov11_q6_trip, "n_home_rad_s", "1.9909E-7", "rad/s"),
+    ("2011N-Q6d-wast", nov11_q6_trip, "n_target_rad_s", "2.1502E-7", "rad/s"),
+    ("2011N-Q6f-N", nov11_q6_trip, "n_min", "-1", "-"),
+    ("2011N-Q7c-dV_N1", nov11_q7_n1, "delta_v_m_s", "9337", "m/s"),
+    ("2011N-Q7c-dV_N2", nov11_q7_n2, "delta_v_m_s", "12436", "m/s"),
+    ("2011N-Q7c-dV_N3", nov11_q7_n3, "delta_v_m_s", "13216", "m/s"),
+    ("2011N-Q7d-dV_N10", nov11_q7_n10, "delta_v_m_s", "13983", "m/s"),
+    # febrero 2012
+    ("2012F-Q5a-rSoI", feb12_q5, "soi_radius_km", "924230", "km"),
+    ("2012F-Q5b-acc_km", feb12_q5, "main_acceleration_km_s2", "4.666E-7", "km/s^2"),
+    ("2012F-Q5b-acc_m", feb12_q5, "main_acceleration_m_s2", "4.666E-4", "m/s^2"),
+    ("2012F-Q5c-acc_directa", feb12_q5, "direct_acceleration_km_s2", "6.00376E-6", "km/s^2"),
+    ("2012F-Q5c-acc_Tierra", feb12_q5, "main_body_acceleration_km_s2", "5.92981E-6", "km/s^2"),
+    ("2012F-Q5c-acc_efectiva_km", feb12_q5, "effective_acceleration_km_s2", "7.4E-8", "km/s^2"),
+    ("2012F-Q5c-acc_efectiva_m", feb12_q5, "effective_acceleration_m_s2", "7.4E-5", "m/s^2"),
+    ("2012F-Q5d-relativa", feb12_q5, "relative_perturbation_percent", "15.8", "%"),
+    ("2012F-Q7b-Vc185", feb12_q7, "hohmann.v_circ_1_km_s", "7.793", "km/s"),
+    ("2012F-Q7b-VcGEO", feb12_q7, "hohmann.v_circ_2_km_s", "3.075", "km/s"),
+    ("2012F-Q7c-aH", feb12_q7, "hohmann.a_km", "24363.64", "km"),
+    ("2012F-Q7c-VHper", feb12_q7, "hohmann.v_transfer_1_km_s", "10.252", "km/s"),
+    ("2012F-Q7c-VHapo", feb12_q7, "hohmann.v_transfer_2_km_s", "1.596", "km/s"),
+    ("2012F-Q7d-dV1", feb12_q7, "hohmann.dv1_km_s", "2.459", "km/s"),
+    ("2012F-Q7d-dV2", feb12_q7, "hohmann.dv2_km_s", "1.479", "km/s"),
+    ("2012F-Q7d-dVH", feb12_q7, "hohmann.dv_total_km_s", "3.938", "km/s"),
+    ("2012F-Q7e-dV_plano_185", feb12_q7, "plane_at_r1.dv_km_s", "0.680", "km/s"),
+    ("2012F-Q7f-dV_plano_y_Hohmann", feb12_q7, "total_plane_first_km_s", "4.618", "km/s"),
+    ("2012F-Q7g-dV_plano_GEO", feb12_q7, "plane_at_r2.dv_km_s", "0.268", "km/s"),
+    ("2012F-Q7g-dV_Hohmann_y_plano", feb12_q7, "total_plane_last_km_s", "4.206", "km/s"),
+    ("2012F-Q7h-dV1", feb12_q7, "combined.dv1_km_s", "2.459", "km/s"),
+    ("2012F-Q7h-dV2", feb12_q7, "combined.dv2_km_s", "1.492", "km/s"),
+    ("2012F-Q7h-dVtot", feb12_q7, "combined_total_km_s", "3.951", "km/s"),
+    # enero 2013
+    ("2013-Q6a-i", jan13_q6a, "inclination_deg", "17.4", "deg"),
+    ("2013-Q6b-i", jan13_q6b, "inclination_deg", "147.5", "deg"),
+    ("2013-Q6c-T_s", jan13_q6a, "period_s", "6207", "s"),
+    ("2013-Q6c-T_min", jan13_q6a, "period_min", "103.45", "min"),
+    ("2013-Q6d-Trep_a_min", jan13_q6a, "repeat_period_min", "49450.6", "min"),
+    ("2013-Q6d-Trep_a_h", jan13_q6a, "repeat_period_h", "824.18", "h"),
+    ("2013-Q6d-Trep_a_d", jan13_q6a, "repeat_period_days", "34.34", "días"),
+    ("2013-Q6d-Trep_b_min", jan13_q6b, "repeat_period_min", "51002.4", "min"),
+    ("2013-Q6d-Trep_b_h", jan13_q6b, "repeat_period_h", "850.04", "h"),
+    ("2013-Q6d-Trep_b_d", jan13_q6b, "repeat_period_days", "35.42", "días"),
+    ("2013-Q8a-a_AU", jan13_q8, "a_au", "0.6935", "AU"),
+    ("2013-Q8a-a_km", jan13_q8, "a_km", "103.7E6", "km"),
+    ("2013-Q8a-e", jan13_q8, "e", "0.442", "-"),
+    ("2013-Q8b-TH_s", jan13_q8, "transfer_time_s", "9.11E6", "s"),
+    ("2013-Q8b-TH_yr", jan13_q8, "transfer_time_julian_years", "0.289", "yr"),
+    ("2013-Q8c-VTierra", jan13_q8, "v_dep_planet_km_s", "29.784", "km/s"),
+    ("2013-Q8c-VMercurio", jan13_q8, "v_tar_planet_km_s", "47.877", "km/s"),
+    ("2013-Q8d-Vhelio_Tierra", jan13_q8, "v_helio_dep_km_s", "22.249", "km/s"),
+    ("2013-Q8d-Vhelio_Mercurio", jan13_q8, "v_helio_tar_km_s", "57.492", "km/s"),
+    ("2013-Q8d-Vinf_Tierra", jan13_q8, "v_inf_dep_km_s", "7.535", "km/s"),
+    ("2013-Q8d-Vinf_Mercurio", jan13_q8, "v_inf_tar_km_s", "9.615", "km/s"),
+    ("2013-Q8e-Vc_Tierra", jan13_q8, "v_circ_park_dep_km_s", "7.613", "km/s"),
+    ("2013-Q8e-Vc_Mercurio", jan13_q8, "v_circ_park_tar_km_s", "2.738", "km/s"),
+    ("2013-Q8f-Vper_Tierra", jan13_q8, "v_hyp_dep_km_s", "13.141", "km/s"),
+    ("2013-Q8f-Vper_Mercurio", jan13_q8, "v_hyp_tar_km_s", "10.365", "km/s"),
+    ("2013-Q8f-dV_Tierra", jan13_q8, "dv_dep_km_s", "5.528", "km/s"),
+    ("2013-Q8f-dV_Mercurio", jan13_q8, "dv_tar_km_s", "7.627", "km/s"),
+    ("2013-Q8f-dVtot", jan13_q8, "dv_total_km_s", "13.155", "km/s"),
 ]
 
 # Respuestas no numéricas que sí se comparan literalmente.
 TEXT_CASES = [
     ("2012-Q5a-sentido", nov12_q5, "direction", "lower",
      "«Dragon has to catch up, so has to have a smaller orbital period → lower its orbit»"),
+    ("2011N-Q5f-polos", nov11_q5, "zero_at_poles", True,
+     "«zero values for δ=-90° and +90° -> do not play a role»"),
 ]
 
 # Discrepancias medidas contra la cifra IMPRESA (xfail estricto: si el motor pasara a
@@ -232,6 +414,20 @@ MISMATCH = [
     ("2012-Q5h-dV", nov12_q5, "dv_total_km_s", "0.088", "km/s",
      "motor 0.0867 km/s; la propia solución escribe 2(7.669 − 7.626), que son 0.086, no "
      "0.088: error aritmético de la solución impresa"),
+    ("2011N-Q6f-tstay_s", nov11_q6_trip, "stay_min_s", "3.7901E8", "s",
+     'la fórmula del propio enunciado (N = −1: t_stay = 2ω_E·T_H/(ω_ast − ω_E)) da 3.79897E8 s con valores exactos (el motor) y 3.79722E8 s con los ω y T_H impresos; 3.7901E8 s exigiría ω_ast − ω_E = 1.5960E-8 rad/s, que no sale de los datos. No reproducido; T = t_stay + 2T_H sí es coherente con su t_stay, así que es una sola discrepancia propagada'),
+    ("2011N-Q6f-tstay_d", nov11_q6_trip, "stay_min_days", "4386.68", "días",
+     'la fórmula del propio enunciado (N = −1: t_stay = 2ω_E·T_H/(ω_ast − ω_E)) da 3.79897E8 s con valores exactos (el motor) y 3.79722E8 s con los ω y T_H impresos; 3.7901E8 s exigiría ω_ast − ω_E = 1.5960E-8 rad/s, que no sale de los datos. No reproducido; T = t_stay + 2T_H sí es coherente con su t_stay, así que es una sola discrepancia propagada'),
+    ("2011N-Q6f-tstay_yr", nov11_q6_trip, "stay_min_julian_years", "12.01", "yr",
+     'la fórmula del propio enunciado (N = −1: t_stay = 2ω_E·T_H/(ω_ast − ω_E)) da 3.79897E8 s con valores exactos (el motor) y 3.79722E8 s con los ω y T_H impresos; 3.7901E8 s exigiría ω_ast − ω_E = 1.5960E-8 rad/s, que no sale de los datos. No reproducido; T = t_stay + 2T_H sí es coherente con su t_stay, así que es una sola discrepancia propagada'),
+    ("2011N-Q6f-T_s", nov11_q6_trip, "total_min_s", "4.0939E8", "s",
+     'la fórmula del propio enunciado (N = −1: t_stay = 2ω_E·T_H/(ω_ast − ω_E)) da 3.79897E8 s con valores exactos (el motor) y 3.79722E8 s con los ω y T_H impresos; 3.7901E8 s exigiría ω_ast − ω_E = 1.5960E-8 rad/s, que no sale de los datos. No reproducido; T = t_stay + 2T_H sí es coherente con su t_stay, así que es una sola discrepancia propagada'),
+    ("2011N-Q6f-T_d", nov11_q6_trip, "total_min_days", "4738.33", "días",
+     'la fórmula del propio enunciado (N = −1: t_stay = 2ω_E·T_H/(ω_ast − ω_E)) da 3.79897E8 s con valores exactos (el motor) y 3.79722E8 s con los ω y T_H impresos; 3.7901E8 s exigiría ω_ast − ω_E = 1.5960E-8 rad/s, que no sale de los datos. No reproducido; T = t_stay + 2T_H sí es coherente con su t_stay, así que es una sola discrepancia propagada'),
+    ("2011N-Q6f-T_yr", nov11_q6_trip, "total_min_julian_years", "12.97", "yr",
+     'la fórmula del propio enunciado (N = −1: t_stay = 2ω_E·T_H/(ω_ast − ω_E)) da 3.79897E8 s con valores exactos (el motor) y 3.79722E8 s con los ω y T_H impresos; 3.7901E8 s exigiría ω_ast − ω_E = 1.5960E-8 rad/s, que no sale de los datos. No reproducido; T = t_stay + 2T_H sí es coherente con su t_stay, así que es una sola discrepancia propagada'),
+    ("2012F-Q7a-rGEO", feb12_geo, "r_km", "42164.14", "km",
+     'motor 42164.1245 km con el μ = 398600 km^3/s^2 del enunciado; 42164.140 km es lo que da μ = 398600.4415 km^3/s^2 (el de otros exámenes; comprobado en coma flotante fuera del motor): la solución usó otro μ. Las cifras de P7b-h derivadas de r_GEO coinciden con su tolerancia'),
 ]
 
 # Apartados no numéricos o sin cifra oficial: no soportados (no se omiten).
@@ -262,12 +458,32 @@ UNSUPPORTED = {
     "2012-Q4a": "expresión general a_EW (simbólica)",
     "2012-Q4b": "derivación simbólica de a_EW de J2,2",
     "2012-Q5a-argumento": "argumento cualitativo (el sentido «lower» sí se compara)",
+    "2011N-Q5a": "definición",
+    "2011N-Q5b": "definición",
+    "2011N-Q5c": "expresión general a_r = −∂U/∂r (simbólica)",
+    "2011N-Q5d": "derivación simbólica de a_r de J3,1",
+    "2011N-Q6b": "definición",
+    "2011N-Q6e": "interpretación de las ecuaciones (cualitativa)",
+    "2011N-Q6g": "respuesta cualitativa",
+    "2011N-Q7a": "derivación (la solución remite a las diapositivas)",
+    "2011N-Q7b": "derivación (idem)",
+    "2011N-Q7d-discusion": "discusión cualitativa (la cifra N = 10 sí se compara)",
+    "2012F-Q6a": "definición",
+    "2012F-Q6b": "discusión cualitativa",
+    "2012F-Q6c": "condiciones y boceto (la solución remite a las diapositivas)",
+    "2012F-Q6d": "discusión de la función de sombra (cualitativa)",
+    "2012F-Q7i": "discusión cualitativa",
+    "2013-Q6d-explicacion": "explicación de la diferencia (cualitativa; las cifras sí se comparan)",
+    "2013-Q7": "lectura cualitativa de dos gráficas de altitud (Mir y GFZ-1)",
 }
 
 EXCLUDED = {
     "2010-Q1..Q3": "mecánica de vuelo de aviones (crucero, despegue): fuera del motor orbital",
     "2011-Q1..Q2": "idem",
     "2012-Q1..Q2": "idem",
+    "2011N-Q1..Q4": "idem (noviembre 2011)",
+    "2012F-Q1..Q4": "idem (febrero 2012)",
+    "2013-Q1..Q5": "idem (enero 2013)",
 }
 
 
@@ -314,17 +530,21 @@ def test_official_mismatch(cid, problem, attr, official, unit, why):
 def test_every_problem_verified_by_second_path():
     for prob in (oct10_q4, oct10_q5, oct10_q6, oct10_q7, jan11_geo, jan11_q3_j22, jan11_q4,
                  jan11_q6_hohmann, jan11_q6_fast, nov12_ecl_800, nov12_ecl_geo, nov12_geo,
-                 nov12_q4_j22, nov12_q5):
+                 nov12_q4_j22, nov12_q5, nov11_q5, nov11_q6_trip, nov11_q6_syn, nov11_q7_n1,
+                 nov11_q7_n2, nov11_q7_n3, nov11_q7_n10, feb12_q5, feb12_geo, feb12_q7, jan13_q6a,
+                 jan13_q6b, jan13_q8):
         assert prob().verified, prob.__name__
 
 
 def test_catalogue_counts():
     """Recuento separado (regla 11). Si cambia, cambian esta prueba y
     ``docs/labs/AEROSPACE_VALIDACION_OFICIAL.md``."""
-    assert len(CASES) == 50
-    assert len(TEXT_CASES) == 1
-    assert len(MISMATCH) == 6
-    assert len(UNSUPPORTED) == 26
-    assert len(EXCLUDED) == 3
+    # 2010-2012 (Oct. 2010, Ene. 2011, Nov. 2012): 50 + 1 texto, 6 discrepan, 26 no soportados, 3 excluidos.
+    # Nov. 2011, Feb. 2012, Ene. 2013 (2026-12-08): 70 + 1 texto, 7 discrepan, 17 no soportados, 3 excluidos.
+    assert len(CASES) == 120
+    assert len(TEXT_CASES) == 2
+    assert len(MISMATCH) == 13
+    assert len(UNSUPPORTED) == 43
+    assert len(EXCLUDED) == 6
     ids = [c[0] for c in CASES] + [c[0] for c in TEXT_CASES] + [c[0] for c in MISMATCH]
     assert len(ids) == len(set(ids))
