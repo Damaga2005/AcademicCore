@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-11 corte 2: pestaña «Desde imagen»
+
+- Nueva pestaña del laboratorio digital: abrir, pegar o arrastrar una imagen; leerla en un hilo con «Cancelar» (mata Tesseract); borrador editable con el rótulo «Reconocido automáticamente — revisa» y dudas y avisos en el color de aviso del tema; comparar con el enunciado; confirmar al Álgebra, a Karnaugh o al editor. Se confirma lo que queda escrito tras revisarlo, no lo que leyó el OCR. Las imágenes exportadas por la app vuelven exactas al editor, también sin Tesseract.
+- Pruebas: `tests/test_dl11_ui_desde_imagen.py` (11, offscreen, con el panel real). `test_single_primary.py` cuenta la pestaña nueva.
+- No hecho: recorte y enderezado, superposición del borrador sobre la imagen, esquemas, manuscrito y fotos.
+
 ## 2026-12-08 - Diseño Digital, DL-11 corte 1: expresiones y tablas desde imagen (local)
 
 - Lectura de **expresiones impresas de una línea**, con barras de negación (anidadas, largas y dobles), y de **tablas de verdad impresas completas** (con rejilla, con marcos sueltos tipo HTML o escritas como texto). Todo local: Tesseract y OpenCV, dependencias opcionales (extra `vision`); si faltan, se dice qué instalar. Capas: `infrastructure/vision.py` (genérico, sin puertas), `domain/digital/lectura.py` (qué significa), `application/digital_lectura_imagen.py` (servicio; cancelable y con tiempo máximo).

@@ -270,6 +270,12 @@ class LogicAnalyzerPanel(QWidget):
         self.intercambio = DigitalIntercambioView(diseno=lambda: self.editor.canvas.design)
         self.intercambio.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.intercambio, "Importar / Exportar")
+        from academic_core.ui.digital_desde_imagen_view import DigitalDesdeImagenView
+        self.desde_imagen = DigitalDesdeImagenView()
+        self.desde_imagen.enviar_expr.connect(self._expr_al_algebra)
+        self.desde_imagen.enviar_karnaugh.connect(self._a_karnaugh)
+        self.desde_imagen.abrir_en_editor.connect(self._abrir_sintesis)
+        self.tabs.addTab(self.desde_imagen, "Desde imagen")
         from academic_core.application import digital_ejercicios as _dej
         from academic_core.application import digital_proyectos as _dpr
         from academic_core.ui.digital_ejercicios_view import DigitalEjerciciosView
@@ -359,6 +365,12 @@ class LogicAnalyzerPanel(QWidget):
     def _expr_al_algebra(self, expr: str) -> None:
         self.algebra.entrada.setText(expr)
         self.tabs.setCurrentWidget(self.algebra)
+
+    def _a_karnaugh(self, funcion: str) -> None:
+        """DL-11: una función leída de una imagen y confirmada → «Karnaugh y síntesis»."""
+        self.karnaugh.entrada.setText(funcion)
+        self.karnaugh.resolver()
+        self.tabs.setCurrentWidget(self.karnaugh)
 
     def _design_applied(self, key: str) -> None:
         self._fill_demos()

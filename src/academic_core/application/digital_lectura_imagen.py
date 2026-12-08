@@ -25,7 +25,9 @@ from academic_core.domain.digital import lectura as L
 from academic_core.domain.digital.boolean import (
     BoolExpr,
     parse_expr,
+    sigma_texto,
     sop_canonica,
+    to_text,
     variables,
 )
 from academic_core.domain.digital.boolean.equiv import Equivalencia, equivalencia
@@ -139,5 +141,87 @@ def comparar(leido: BoolExpr | TruthTable, enunciado: str | BoolExpr | TruthTabl
     return equivalencia(a, b, nombres=nombres, indiferentes=sorted(indif))
 
 
-__all__ = ["ESTADO", "BorradorExpresion", "BorradorTabla", "comparar", "leer_expresion",
-           "leer_tabla"]
+# -- lo que usa la pestaña «Desde imagen» (§13.4) -----------------------------------------------
+
+Cancelacion = V.Cancelacion
+Cancelado = V.Cancelado
+VisionNoDisponible = V.VisionNoDisponible
+TIPOS = (("expresion", "Expresión"), ("tabla", "Tabla de verdad"))
+MAX_IMAGEN = V.MAX_BYTES
+
+
+def falta() -> list[str]:
+    """Lo que hay que instalar para leer imágenes (vacío si está todo)."""
+    return list(V.disponibilidad()["falta"])
+
+
+def leer_imagen(datos: bytes, tipo: str, *, cancelacion: V.Cancelacion | None = None,
+                umbral: int = L.UMBRAL_CONFIANZA):
+    """Lo que hay en la imagen, para revisarlo.
+
+    Primero se busca el diseño incrustado por la app (opción E: exacto, sin OCR ni
+    dependencias); si no lo lleva, se lee como ``tipo`` (``"expresion"`` o ``"tabla"``).
+    Devuelve un ``DisenoIncrustado``, un ``BorradorExpresion`` o un ``BorradorTabla``."""
+    from academic_core.application import digital_marca_imagen as M
+    if not isinstance(datos, (bytes, bytearray)) or not datos:
+        raise ValueError("no hay imagen")
+    if len(datos) > MAX_IMAGEN:
+        raise ValueError("la imagen pasa de 50 MiB")
+    incrustado = M.leer(bytes(datos))
+    if incrustado is not None:
+        return incrustado
+    if tipo == "expresion":
+        return leer_expresion(bytes(datos), cancelacion=cancelacion, umbral=umbral)
+    if tipo == "tabla":
+        return leer_tabla(bytes(datos), cancelacion=cancelacion, umbral=umbral)
+    raise ValueError(f"tipo desconocido: {tipo!r}")
+
+
+@dataclass(frozen=True)
+class ExpresionConfirmada:
+    nombre: str | None
+    expr: BoolExpr
+    texto: str                     # en la notación del lector, para el Álgebra
+
+
+def confirmar_expresion(texto: str) -> ExpresionConfirmada:
+    """La expresión **tal como la deja la persona** tras revisarla. Una cadena
+    ``F = X = Y`` se confirma si todos sus tramos son la misma función (si no, error)."""
+    import re
+    partes = [t.strip() for t in re.split(r"(?<![<>=])=(?![>=])", texto or "")]
+    if not partes or not partes[-1]:
+        raise ValueError("escribe una expresión")
+    nombre = None
+    if len(partes) >= 2 and L._NOMBRE.fullmatch(partes[0]):
+        nombre, partes = partes[0], partes[1:]
+    if any(not t for t in partes):
+        raise ValueError("hay un «=» sin nada a un lado")
+    exprs = [parse_expr(t) for t in partes]
+    for k, e in enumerate(exprs[1:], start=2):
+        r = equivalencia(exprs[0], e)
+        if r.equivalentes is not True:
+            raise ValueError(f"el tramo {k} no es la misma función que el 1: corrige la lectura")
+    return ExpresionConfirmada(nombre, exprs[0], to_text(exprs[0]))
+
+
+def confirmar_tabla(celdas) -> TruthTable:
+    """La tabla **tal como la deja la persona** (cabecera y filas de texto): se lee con
+    las mismas reglas, ya sin confianzas (la persona la ha revisado)."""
+    lec = L.leer_tabla([[L.Celda(str(t)) for t in fila] for fila in celdas])
+    if lec.tabla is None:
+        raise ValueError(lec.error or "la tabla no se puede leer")
+    return lec.tabla
+
+
+def texto_karnaugh(t: TruthTable, salida: str | None = None) -> str:
+    """``F(A,B,C) = Σm(…) + d(…)``: lo que entiende la pestaña «Karnaugh y síntesis»."""
+    s = salida or t.outputs[0]
+    if s not in t.outputs:
+        raise ValueError(f"la tabla no tiene la salida {s!r}")
+    return f"{s}({','.join(t.variables)}) = {sigma_texto(t.minterms(s), t.dont_cares(s))}"
+
+
+__all__ = ["ESTADO", "TIPOS", "BorradorExpresion", "BorradorTabla", "Cancelacion", "Cancelado",
+           "ExpresionConfirmada", "VisionNoDisponible", "comparar", "confirmar_expresion",
+           "confirmar_tabla", "falta", "leer_expresion", "leer_imagen", "leer_tabla",
+           "texto_karnaugh"]

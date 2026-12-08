@@ -1,4 +1,4 @@
-# Diseño Digital, fase DL-11 (imagen → circuito), corte 1: matriz de trazabilidad
+# Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 y 2: matriz de trazabilidad
 
 Fecha: 2026-12-08. Rama: `claude/peaceful-shannon-ge2ab1`.
 
@@ -6,12 +6,13 @@ Alcance de DL-11 según `DIGITAL_DESIGN_LAB.md` §13 y §19: expresiones y tabla
 (opción D), después esquemas con el pipeline híbrido local (opción C, decisión D1),
 revisión obligatoria, conjunto de evaluación y pipeline genérico compartido (§13.3.3).
 
-**Estado: corte 1 hecho (opciones D y E, sin interfaz); el resto de DL-11 está sin empezar.**
+**Estado: cortes 1 (lectura, opciones D y E) y 2 (pestaña «Desde imagen») hechos; esquemas, manuscrito, fotos y recorte/enderezado sin empezar.**
 Este corte lee **expresiones booleanas impresas de una línea** (con barras de negación) y
 **tablas de verdad impresas completas** (con rejilla, con marcos sueltos o escritas como
 texto), y recupera el diseño exacto de las imágenes PNG/SVG que exporta la propia app. Todo
-local (Tesseract y OpenCV). **No** hay todavía pestaña en la interfaz, ni esquemas, ni
-manuscritos, ni fotos, ni Ollama (§4). El umbral de aceptación del §13.5 («umbral acordado»)
+local (Tesseract y OpenCV). El corte 2 (2026-12-08) añade la pestaña «Desde imagen» del
+laboratorio (§2, filas 13.4). **No** hay esquemas, ni manuscritos, ni fotos, ni Ollama, ni
+recorte/enderezado ni superposición del borrador sobre la imagen (§4). El umbral de aceptación del §13.5 («umbral acordado»)
 **no** se ha fijado: lo decide la persona responsable; aquí solo se miden y se registran las
 métricas (§1).
 
@@ -27,6 +28,7 @@ métricas (§1).
 | Lectura del dominio sin OCR (`tests/test_dl11_lectura.py`) | incluye 300 expresiones al azar con barras anidadas, largas y dobles frente al lector de texto: el mismo árbol en las 300 |
 | Mutación: `python tools/dl11_mutacion.py` | **22/23** detectados; el que vive es equivalente (§2, fila «barras») |
 | CI local (`tools/ci_local.py`, trabajo Linux de `digital.yml`) | sobre `06abb78`: código 0, 4174 passed, 0 skipped, 12 xfailed (§1.1) |
+| Corte 2: `QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4` sobre las 33 pruebas que recorren el panel o la UI (arquitectura, tema sin colores literales, mensajes de error, certificación UX, accesibilidad, producto, `test_single_primary.py`, DL-6/7/10/12 UI) más `tests/test_dl11_ui_desde_imagen.py` | **995 passed, 2 skipped** (6 min; los 2 *skips* son de pruebas de núcleo, no de DL-11; ver §1.1) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -50,6 +52,8 @@ métricas (§1).
 | 13.7 | Hilo aparte con cancelación | `vision.Cancelacion`; cada llamada a Tesseract se puede cancelar (mata el proceso) y tiene tiempo máximo (60 s) | `test_cancelar_mata_tesseract`, `test_tiempo_maximo_y_fallo_de_tesseract` (Tesseract falso que duerme) | hecho en el servicio. **El hilo y la barra de progreso de la UI no existen** |
 | 13.3 E | Round-trip de imágenes exportadas por la app | `application/digital_marca_imagen.py`: el `digital-design` va en un trozo `iTXt` del PNG y en `<metadata>` del SVG, con SHA-256; `leer` comprueba el CRC de cada trozo, la huella y revalida con `DigitalDesign.from_json`. La pestaña Importar/Exportar incrusta la marca al exportar PNG y SVG | `test_dl11_marca.py` (mismo JSON y misma tabla de vuelta; mismos píxeles; CRC roto, huella, diseño inválido con huella rehecha, PNG cortado, sin IEND, marca repetida, formato raro; lo que no es nuestro → `None`) | hecho. La huella **no es una firma**; leer la marca desde la UI no existe aún |
 | 13.3.3 | Pipeline genérico compartido | `infrastructure/vision.py` no conoce puertas ni tablas (cajas, componentes, celdas, OCR); la interpretación está en `domain/digital/lectura.py` | `test_architecture.py` | hecho para OCR; **sin cliente de Ollama** |
+| 13.4 pasos 1, 3, 4, 6 | Pestaña «Desde imagen»: abrir, pegar o arrastrar; leer en un hilo con «Cancelar» y barra de actividad; borrador editable (línea de texto o tabla) con el rótulo; dudas y avisos con el color de aviso del tema; **lo que se confirma es lo escrito tras revisarlo** (`confirmar_expresion` exige que los tramos de una cadena sean la misma función; `confirmar_tabla` relee la tabla con las mismas reglas); enviar al Álgebra, a Karnaugh (`F(…) = Σm(…) + d(…)`, eligiendo la salida si hay varias) o al editor (circuito de la tabla con `tabla_a_diseno`, o el diseño incrustado); si falta Tesseract, lo dice y las imágenes de la app se siguen leyendo | `ui/digital_desde_imagen_view.py`, `application/digital_lectura_imagen.py` (`leer_imagen`, `confirmar_*`, `texto_karnaugh`, `falta`), `ui/logic_analyzer.py` | `test_dl11_ui_desde_imagen.py` (11: marca exacta al editor, marca dañada, corrección humana, lectura fallida, cadena que no cuadra, comparar, tabla editada a Karnaugh y al editor con simulación, varias salidas, **cancelar con Tesseract falso**, sin Tesseract, OCR real hasta el Álgebra, integración en el panel real) | hecho. Sin recorte ni enderezado (paso 2) ni superposición (paso 3, solo lista de dudas) |
+| 13.4 paso 7 | Comparar con el enunciado desde la pestaña | `comparar` de la vista: ✔, o ✘ con la combinación que difiere | `test_comparar_con_el_enunciado` | hecho |
 | 13.5 | Conjunto de evaluación con métrica de exactitud | Oficial: §3. Sintético: §1 | `test_dl11_validacion_oficial.py`, `test_dl11_vision.py` | medido; **umbral no acordado** |
 
 ## 3. Validación oficial (regla 11)
@@ -120,8 +124,10 @@ de la prueba. Una coincidencia valida solo ese recorte de esa página a 200 ppp.
 - **Esquemas** desde imagen (§13.3.1, OpenCV + Ollama), mapas de Karnaugh, diagramas de
   estados y cronogramas (§13.6): **sin empezar**. Ollama no está instalado; el cliente con
   `images` no existe.
-- **Interfaz**: no hay pestaña para subir, recortar ni corregir; no hay superposición ni
-  ámbar en pantalla, ni hilo con barra de progreso (el servicio sí es cancelable).
+- **Interfaz** (corte 2): no hay **recorte ni enderezado** de la imagen (§13.4 paso 2) ni
+  **superposición** del borrador sobre ella con la confianza de cada elemento (paso 3): las
+  dudas salen en una lista. La barra es de actividad, sin porcentaje (Tesseract no da
+  progreso). Probada solo offscreen (sin pantalla real ni lector de pantalla).
 - **Manuscrito y fotos**: no evaluados (solo impreso y dibujado por ordenador). No se espera
   que el corte 1 los lea bien; fallará cerrado o con marca, pero tampoco eso se ha medido.
 - **Umbral de aceptación** del §13.5: no fijado (lo acuerda la persona responsable). Las
