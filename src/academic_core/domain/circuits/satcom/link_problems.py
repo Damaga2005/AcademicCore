@@ -440,8 +440,8 @@ def earth_station_reference_pattern_dbi(*, off_axis_deg: object, d_over_lambda: 
       y 10 − 10·log(D/λ) entre 48° y 180°.
     - Nota 5 (``receiving_coordination``, D/λ < 33,3, fuera de la Nota 4): φmin = 2,5°.
 
-    Por debajo de φmin (lóbulo principal) la Recomendación no da diagrama: UNSUPPORTED. El lóbulo
-    principal del Apéndice 8 del RR no está implementado. Sin caso oficial numérico.
+    Por debajo de φmin (lóbulo principal) la Recomendación no da diagrama: UNSUPPORTED. Para el lóbulo
+    principal, el diagrama del Apéndice 8 del RR está en ``appendix8_earth_station_pattern``. Sin caso oficial numérico.
     """
     phi = _dec(off_axis_deg, "φ")
     dl = _pos(d_over_lambda, "D/λ")
@@ -469,6 +469,59 @@ def earth_station_reference_pattern_dbi(*, off_axis_deg: object, d_over_lambda: 
         return ctx.subtract(32, ctx.multiply(25, ctx.log10(phi)))
     return _D(-10)
 
+
+
+@dataclass(frozen=True)
+class Appendix8Pattern:
+    gain_dbi: Decimal
+    d_over_lambda: Decimal
+    g1_dbi: Decimal
+    phi_m_deg: Decimal
+    phi_r_deg: Decimal
+    phi_b_deg: Decimal
+    region: str  # "lóbulo principal", "G1", "lóbulos laterales" o "trasero"
+
+
+def appendix8_earth_station_pattern(*, off_axis_deg: object, gmax_dbi: object) -> Appendix8Pattern:
+    """Diagrama de estación terrena del Apéndice 8 del RR (redes OSG), tal como lo publica la ITU en su biblioteca
+    de diagramas (APL), patrón APERR_001V01 (2022-04-28). Solo para Gmax > 9,3 dB.
+
+    - D/λ = 10^((Gmax − 7,7)/20); G1 = 2 + 15·log(D/λ); φm = 20·(λ/D)·√(Gmax − G1); φb = 48°.
+    - φr = 15,85·(D/λ)^−0,6 si D/λ ≥ 100; φr = 100·λ/D si D/λ < 100.
+    - 0 ≤ φ < φm: G = Gmax − 2,5·10⁻³·(D/λ·φ)²; φm ≤ φ < φr: G = G1.
+    - D/λ ≥ 100: 32 − 25·log φ para φr ≤ φ < φb y −10 para φb ≤ φ ≤ 180°.
+    - D/λ < 100: 52 − 10·log(D/λ) − 25·log φ para φr ≤ φ < φb y 10 − 10·log(D/λ) para φb ≤ φ ≤ 180°.
+
+    Si φb < φr (la APL lo avisa), los tramos se solapan entre φb y φr: ahí el diagrama es ambiguo y se
+    devuelve UNSUPPORTED (fallo cerrado)."""
+    phi = _dec(off_axis_deg, "φ")
+    gmax = _dec(gmax_dbi, "Gmax")
+    if phi < 0 or phi > 180:
+        raise _fail(ControlStatus.INVALID, "φ debe estar en [0°, 180°]")
+    if gmax <= _D("9.3"):
+        raise _fail(ControlStatus.UNSUPPORTED, "Apéndice 8: solo Gmax > 9,3 dB")
+    ctx = make_context()
+    dl = from_db10(ctx.divide(ctx.subtract(gmax, _D("7.7")), 2))  # 10^((Gmax−7,7)/20)
+    log_dl = ctx.log10(dl)
+    g1 = ctx.add(2, ctx.multiply(15, log_dl))
+    phi_m = ctx.multiply(ctx.divide(20, dl), ctx.sqrt(ctx.subtract(gmax, g1)))
+    phi_b = _D(48)
+    big = dl >= 100
+    phi_r = ctx.multiply(_D("15.85"), ctx.power(dl, _D("-0.6"))) if big else ctx.divide(100, dl)
+    if phi < phi_m:
+        g, region = ctx.subtract(gmax, ctx.multiply(_D("2.5E-3"), ctx.power(ctx.multiply(dl, phi), 2))), "lóbulo principal"
+    elif phi < phi_r:
+        if phi >= phi_b:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        f"Apéndice 8: φb = 48° < φr = {phi_r}°; entre ambos el diagrama es ambiguo")
+        g, region = g1, "G1"
+    elif phi < phi_b:
+        side = ctx.subtract(32, ctx.multiply(25, ctx.log10(phi))) if big else ctx.subtract(
+            ctx.subtract(52, ctx.multiply(10, log_dl)), ctx.multiply(25, ctx.log10(phi)))
+        g, region = side, "lóbulos laterales"
+    else:
+        g, region = (_D(-10) if big else ctx.subtract(10, ctx.multiply(10, log_dl))), "trasero"
+    return Appendix8Pattern(g, dl, g1, phi_m, phi_r, phi_b, region)
 
 # --- No linealidad, sincronización y adquisición (semana 7) ----------------------------------
 

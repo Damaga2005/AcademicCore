@@ -227,6 +227,7 @@ ITEMS = [
     ("UP-23", "A-03", "Lluvia §2.2.1.3.2 (ecs. 24-26)", "ORACULO", "identidades y límites"),
     ("UP-24", "A-03", "Diagrama de referencia S.465-6 (φ ≥ φmin, Notas 4-5)", "ORACULO",
      "tests/test_aero_antena_s465.py; sin caso oficial"),
-    ("UP-27", "A-03", "Lóbulo principal (RR Ap. 8)", "HUECO", "no implementado"),
+    ("UP-27", "A-03", "Lóbulo principal (RR Ap. 8)", "ORACULO",
+     "tests/test_aero_antena_ap8.py; fórmulas ITU APL APERR_001V01, sin caso oficial"),
     ("UP-25", "A-03", "P.1511 §3 ángulos de visión", "PARCIAL", "radio GSO adoptado tras ajustar"),
 ]

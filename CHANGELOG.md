@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 — AerospaceLab: diagrama de estación terrena del Apéndice 8 del RR (UP-27)
+
+- Motor: `appendix8_earth_station_pattern` (lóbulo principal, G1, lóbulos laterales y trasero; casos D/λ ≥ 100 y < 100), según el patrón ITU APL APERR_001V01.
+- Fallo cerrado: Gmax ≤ 9,3 dB y el solape φb ≤ φ < φr dan UNSUPPORTED.
+- Tests `tests/test_aero_antena_ap8.py` (identidades, continuidad, igualdad con S.465, dominio). Mutaciones: 7/7 muertas.
+- UP-27 pasa de HUECO a ORACULO: no hay ejemplo numérico oficial. La puerta sigue en NO CERTIFICADO.
+
 ## 2026-12-08 — AerospaceLab: acimut de lanzamiento para una inclinación (ASU MAE 462, L9)
 
 - Motor: `acimut_lanzamiento` (β ascendente y descendente; θ = Ω + Δλ), con segundo camino por el problema directo.
