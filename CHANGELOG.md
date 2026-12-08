@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-08 - AerospaceLab: órbita desde el apagado validada con Virginia Tech AOE 4134 cap. 5 (AS-02)
+
+- **AS-02 (PUBLICADA → OFICIAL).** `orbita_desde_apagado` admite el ángulo de trayectoria φ y el modo canónico
+  (con velocidad de referencia y DU). `BurnoutOrbit` gana `energy`, `h`, `flight_path_deg` y `ra_km_from_du`.
+- **Validación.** Coinciden 9 valores y hay 5 `xfail` estrictos por redondeos arrastrados por la fuente, con
+  diagnóstico y cota.
+- **Mutaciones:** 5 de 5 muertas.
+
 ## 2026-12-08 - AerospaceLab: órbita sol-síncrona e inclinación crítica validadas con Virginia Tech AOE 4134 cap. 14
 
 - **AS-22 (ORACULO → OFICIAL).** `orbita_sol_sincrona` admite el modo canónico (μ = 1 DU³/TU², con DU y TU del

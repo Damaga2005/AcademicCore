@@ -218,6 +218,8 @@ class BurnoutOrbit:
     true_anomaly_rad: Decimal
     checks: tuple
     hypotheses: tuple = ("dos cuerpos", "ángulo cenital medido desde la vertical local")
+    units: str = "SI"
+    du_m: Decimal | None = None
 
     @property
     def verified(self) -> bool:
@@ -226,6 +228,31 @@ class BurnoutOrbit:
     @property
     def true_anomaly_deg(self) -> Decimal:
         return _deg(self.true_anomaly_rad)
+
+    @property
+    def ra_km_from_du(self) -> Decimal:
+        """r_max en km desde el resultado canónico y la DU del enunciado."""
+        if self.du_m is None:
+            raise ControlError(ControlStatus.INVALID, "sin DU fijada por el enunciado")
+        return _km(make_context().multiply(self.ellipse.ra_m, self.du_m))
+
+    @property
+    def flight_path_deg(self) -> Decimal:
+        """φ = 90° − ángulo cenital."""
+        return make_context().subtract(Decimal(90), _deg(self.zenith_rad))
+
+    @property
+    def energy(self) -> Decimal:
+        """En = v²/2 − μ/r (unidades de ``units``: m²/s² en SI, DU²/TU² en canónicas)."""
+        ctx = make_context()
+        return ctx.subtract(ctx.divide(ctx.multiply(self.v_m_s, self.v_m_s), Decimal(2)),
+                            ctx.divide(self.ellipse.mu_m3_s2, self.r_m))
+
+    @property
+    def h(self) -> Decimal:
+        """h = r·v·sen(γ) = r·v·cos(φ)."""
+        ctx = make_context()
+        return ctx.multiply(ctx.multiply(self.r_m, self.v_m_s), decimal_sin(self.zenith_rad))
 
 
 def burnout_orbit(r_m: Decimal, v_m_s: Decimal, zenith_rad: Decimal, mu_m3_s2: Decimal,

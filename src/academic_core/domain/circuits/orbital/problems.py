@@ -606,14 +606,42 @@ def _number(text: str, label: str) -> Decimal:
     return v
 
 
-def orbita_desde_apagado(*, mu: str, speed: str, zenith_angle: str,
+def orbita_desde_apagado(*, mu: str, speed: str, zenith_angle: str | None = None,
                          body_radius: str | None = None, r: str | None = None,
-                         altitude: str | None = None) -> OS.BurnoutOrbit:
+                         altitude: str | None = None, flight_path_angle: str | None = None,
+                         reference_speed: str | None = None,
+                         distance_unit: str | None = None) -> OS.BurnoutOrbit:
+    """Órbita desde el apagado. Ángulo cenital γ o de trayectoria φ (γ = 90° − φ), uno de los dos.
+
+    Con ``mu`` canónico («1 DU^3/TU^2») r va en DU y la velocidad dada en SI se pasa a DU/TU con
+    ``reference_speed`` (km/s por DU/TU, ec. 7 de Lutze); el resultado queda en DU y DU/TU."""
+    import dataclasses
+    if (zenith_angle is None) == (flight_path_angle is None):
+        raise ControlError(ControlStatus.INVALID, "dé el ángulo cenital o el de trayectoria (uno)")
+    if zenith_angle is not None:
+        gamma = S.parse(zenith_angle, "angle", label="ángulo cenital")
+    else:
+        gamma = make_context().subtract(make_context().divide(decimal_pi(), Decimal(2)),
+                                        S.parse(flight_path_angle, "angle", label="ángulo de trayectoria"))
+    if _is_canonical(mu):
+        if reference_speed is None or r is None or altitude is not None or body_radius is not None:
+            raise ControlError(ControlStatus.INVALID,
+                               "canónicas: dé r en DU y reference_speed (sin altitude ni body_radius)")
+        mu_v = _canon(mu, "mu", "mu")
+        ctx = make_context()
+        v_c = ctx.divide(S.parse_positive(speed, "speed", label="v de apagado"),
+                         S.parse_positive(reference_speed, "speed", label="velocidad de referencia"))
+        res = OS.burnout_orbit(_canon(r, "length", "r"), v_c, gamma, mu_v, None)
+        if not res.verified:
+            require_verified(res.ellipse.checks + res.checks, "órbita desde el apagado")
+        du = None if distance_unit is None else S.parse_positive(distance_unit, "length", label="DU")
+        return dataclasses.replace(res, units="canónicas (DU, TU)", du_m=du)
+    if reference_speed is not None or distance_unit is not None:
+        raise ControlError(ControlStatus.INVALID, "reference_speed y distance_unit solo con mu canónico")
     mu_v = S.parse_positive(mu, "mu", label="mu")
     res = OS.burnout_orbit(_apsis_radius(mu_v, r, altitude, body_radius, "apagado"),
                            S.parse_positive(speed, "speed", label="v de apagado"),
-                           S.parse(zenith_angle, "angle", label="ángulo cenital"), mu_v,
-                           _opt_radius(body_radius))
+                           gamma, mu_v, _opt_radius(body_radius))
     if not res.verified:
         require_verified(res.ellipse.checks + res.checks, "órbita desde el apagado")
     return res

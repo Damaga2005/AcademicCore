@@ -11,11 +11,11 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-01            27         25          7          5          0         10
+A-01            28         24          7          5          0         10
 A-02             5          2         12          3          0          3
 A-03            12          0         13          1          1          0
 
-NO CERTIFICADO: 69 ítems pendientes
+NO CERTIFICADO: 68 ítems pendientes
   - AM-04 [A-01] PUBLICADA: Cambio de plano simple — tests/test_aero_validacion_oficial_braeunig.py
   - AM-05 [A-01] PUBLICADA: Maniobra combinada (cosenos) — tests/test_aero_validacion_oficial_braeunig.py
   - AM-06 [A-01] PUBLICADA: Ángulo entre planos desde (i, Ω) — tests/test_aero_validacion_oficial_braeunig.py
@@ -28,7 +28,6 @@ NO CERTIFICADO: 69 ítems pendientes
   - AM-16 [A-01] ORACULO: Reparto óptimo del cambio de plano — tests de dominio
   - AM-17 [A-01] ORACULO: Presupuesto de Δv de lanzamiento — tests de dominio
   - AS-01 [A-01] PUBLICADA: Elipse por ápsides, perigeo o (a, e) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
-  - AS-02 [A-01] PUBLICADA: Órbita desde el apagado — tests/test_aero_validacion_oficial_braeunig.py
   - AS-04 [A-01] PUBLICADA: Orientación del lanzamiento (i, ω, Ω) — tests/test_aero_validacion_oficial_braeunig.py
   - AS-05 [A-01] PUBLICADA: Kepler en el tiempo (elipse) — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-06 [A-01] PUBLICADA: Estado en una anomalía — tests/test_aero_validacion_oficial_braeunig.py

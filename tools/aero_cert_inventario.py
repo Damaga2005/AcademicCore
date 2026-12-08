@@ -71,7 +71,7 @@ ITEMS = [
     ("AM-23", "A-01", "Salida tangente con V∞", "OFICIAL", TDX),
     # ---------------------------------------------------------------- A-01 estado, Kepler, perturbaciones
     ("AS-01", "A-01", "Elipse por ápsides, perigeo o (a, e)", "PUBLICADA", OMS),
-    ("AS-02", "A-01", "Órbita desde el apagado", "PUBLICADA", BR),
+    ("AS-02", "A-01", "Órbita desde el apagado", "OFICIAL", "tests/test_aero_validacion_oficial_vt_apagado.py"),
     ("AS-03", "A-01", "Fecha juliana, GMST y tiempo sidéreo local", "OFICIAL",
      "tests/test_aero_validacion_oficial_vt_sidereo.py"),
     ("AS-03b", "A-01", "Fecha de calendario de t0 + Δt", "OFICIAL", TD),
