@@ -4,7 +4,8 @@
 
 - Pruebas propias de los criterios de aceptación de §18.2 (`tests/test_dl13_criterios_182.py`, `tests/test_dl13_flujo_ui.py`, `tests/test_dl13_f8q_manifiesto.py`), con oráculos escritos en la prueba. Cada criterio vale para los casos que se nombran, no para cualquier entrada.
 - Arreglado (álgebra): una expresión que se reducía a `1` o `0` decía «Reducida, no mínima … F = 1» aunque fuera mínima.
-- Criterio 3, parcial: el editor admite 5 000 elementos, pero el motor certificado simula hasta 1 024 redes y la comprobación frente a una expresión no pasa de 400 niveles. Los dos límites quedan como prueba.
+- Criterio 3: un circuito de 5 000 elementos (el máximo del editor) se dibuja, se simula con retardos (el motor ampliado pasa de 4 096 a 8 192 redes), se comprueba y se explica. Un circuito de más de 400 niveles, que no cabe en una expresión, se comprueba evaluándolo puerta a puerta (hasta 12 entradas). La captura en el analizador sigue en 1 024 redes: es el motor certificado, que no se toca.
+- Criterio 10: el flujo principal se completa solo con teclado (`tests/test_dl13_flujo_teclado.py`). Criterio 9: lo leído de una imagen solo sale al confirmar (prueba estructural), y la guía resume la exactitud medida.
 - «Muéstrame por qué» de una equivalencia evalúa todas las filas a la vez: con 5 000 elementos, de 38,7 s a 1,5 s.
 - Motor F8-Q intacto comprobado con un manifiesto SHA-256 (`tests/f8q_manifiesto.json`) que no necesita git.
 - Las pruebas de accesibilidad e idioma de DL-13 abrían una ruta inexistente y miraban la página oculta; ahora la abren a la vista.

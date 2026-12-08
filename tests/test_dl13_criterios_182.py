@@ -390,11 +390,11 @@ def test_c3_circuito_en_el_limite_del_motor_certificado():
 def test_c3_circuito_en_el_limite_del_editor():
     """5 000 elementos (``MAX_ELEMENTS``, el límite del editor): 2 494 AND y 2 493 OR. Se
     dibuja, se evalúa en vivo, se comprueba frente a la expresión y se explica; el motor
-    certificado **no** lo simula (admite 1 024 redes, y el editor lo dice en sus problemas),
-    ni la simulación con retardos (4 096).
+    certificado **no** lo captura en el analizador (admite 1 024 redes, y el editor lo dice en
+    sus problemas; ese motor no se toca: criterio 8); la simulación con retardos, sí.
     Es el alcance parcial del criterio 3 (matriz DL-13 §3.10)."""
     from academic_core.application.digital_design import MAX_ELEMENTS
-    from academic_core.errors import AcademicCoreError, ValidationError
+    from academic_core.errors import ValidationError
     d, nombres, pares, o = _al_menos_dos(2494)
     assert len(d.elements) == MAX_ELEMENTS
     with pytest.raises(ValidationError):
@@ -403,33 +403,68 @@ def test_c3_circuito_en_el_limite_del_editor():
                              "admite 1024")]
     with pytest.raises(ValidationError, match="admite 1024"):
         d.build()
-    with pytest.raises(AcademicCoreError, match="NET_LIMIT: el circuito admite 4096 redes"):
-        L.simular_con_retardos(d)                             # motor ampliado: 4 096 redes
+    sim = L.simular_con_retardos(d)                         # motor ampliado: hasta 8 192 redes
+    assert "digital-trace/2" in sim.texto
+    assert re.search(r"out\w* \(inicial U\): 1@[\d.]+, 0@[\d.]+", sim.texto), sim.texto
     _simula_comprueba_explica(d, nombres, pares, o)
 
 
-def test_c3_hueco_una_cadena_mas_profunda_que_400_no_se_comprueba_frente_a_expresion():
-    """Límite conocido (DL-13 c10): la comprobación circuito↔expresión pasa por la expresión
-    del circuito, y la profundidad máxima de una expresión es 400. Una cadena de 401 NOT se
-    dibuja y se simula, pero la comprobación se niega con un error claro (no da un sello
-    falso)."""
+def _cadena(n_not: int, n_ent: int = 1):
+    """Una XOR de ``n_ent`` entradas (si hay más de una) seguida de ``n_not`` NOT."""
     from academic_core.application.digital_design import DigitalDesign
     d = DigitalDesign("profundo")
-    (x0,) = _entradas(d, 1)
-    acc = x0
-    for k in range(402):
+    nombres = _entradas(d, n_ent)
+    acc = nombres[0]
+    for k, x in enumerate(nombres[1:]):
+        g = d.add_gate("XOR", 2, k)
+        d.connect(acc, g, 0)
+        d.connect(x, g, 1)
+        acc = g
+    for k in range(n_not):
         g = d.add_gate("NOT", 4 + k, 0)
         d.connect(acc, g, 0)
         acc = g
-    o = d.add_output(500, 0)
+    o = d.add_output(5000, 0)
     d.connect(acc, o, 0)
-    assert d.evaluar({x0: 1})[o] == 1 and d.evaluar({x0: 0})[o] == 0
+    return d, nombres, o
+
+
+@pytest.mark.parametrize("n_not", [402, 403, 4000])
+def test_c3_una_cadena_mas_honda_que_una_expresion_se_comprueba_por_tabla(n_not):
+    """Corte 10: más de 400 niveles no caben en una expresión; la comprobación enumera la
+    tabla evaluando el circuito puerta a puerta y lo dice en el detalle. Par de NOT: la
+    función es la XOR de las entradas; impar: su negación."""
+    d, nombres, o = _cadena(n_not, 3)
+    xor = " ⊕ ".join(nombres)
+    bien, mal = (xor, f"({xor})'") if n_not % 2 == 0 else (f"({xor})'", xor)
+    for v in itertools.product((0, 1), repeat=3):                 # oráculo: paridad
+        env = dict(zip(nombres, v, strict=True))
+        assert d.evaluar(env)[o] == (sum(v) + n_not) % 2
+    r = L.comprobar_circuito(d, bien)
+    assert r.equivalentes is True and r.sello.startswith("✔"), r.sello
+    assert "puerta a puerta" in r.detalle
+    r = L.comprobar_circuito(d, mal)
+    assert r.equivalentes is False and r.contraejemplo is not None
+    env = r.contraejemplo
+    assert (sum(env.values()) + n_not) % 2 != _evaluar(mal, env)  # el contraejemplo es real
+    # y se explica: «Muéstrame por qué» con su oráculo independiente
+    for texto, veredicto in ((bien, "✔ Verificado"), (mal, "✘ Difiere")):
+        v = L.por_que_comprobacion("equivalencia", d, origen="circuito", b=texto)
+        assert veredicto in v.texto and "puerta a puerta" in v.texto, v.texto
+        assert "verificación PASS" in v.texto and "✘ enumeración" not in v.texto
+    # con indiferentes: si todas las filas que difieren son indiferentes, equivalen
+    r = L.comprobar_circuito(d, f"F({','.join(nombres)}) = Σm() + d(0,1,2,3,4,5,6,7)")
+    assert r.equivalentes is True
+
+
+def test_c3_hueco_demasiadas_entradas_para_enumerar_una_cadena_honda():
+    """Límite que queda: más de ``MAX_ENTRADAS_PROFUNDO`` entradas y más de 400 niveles; la
+    comprobación se niega con el error de profundidad (sin sello falso)."""
     from academic_core.errors import ValidationError
+    d, nombres, _ = _cadena(402, L.MAX_ENTRADAS_PROFUNDO + 1)
     with pytest.raises(ValidationError, match="profundidad máxima"):
-        L.comprobar_circuito(d, x0)
+        L.comprobar_circuito(d, " ⊕ ".join(nombres))
 
-
-# -- criterio 6: deterministas con digest --------------------------------------------------
 
 _DIGESTS = """
 import sys
@@ -540,3 +575,55 @@ def test_el_oraculo_por_columnas_ve_bucles_y_tipos_desconocidos():
         evaluar_plano_columnas(bucle, [("a", "b", 0), ("b", "a", 0)], {}, 0b11)
     with pytest.raises(OraculoNoAplicable, match="MUX"):
         evaluar_plano_columnas({"m": {"type": "MUX"}}, [], {}, 0b11)
+
+
+def test_c3_el_motor_ampliado_se_niega_pasado_su_limite():
+    from academic_core.domain.digital.digital2.motor import MAX_REDES, Circuito
+    from academic_core.errors import AcademicCoreError
+    c = Circuito()
+    for k in range(MAX_REDES):
+        c.red(f"r{k}")
+    with pytest.raises(AcademicCoreError, match=f"NET_LIMIT: el circuito admite {MAX_REDES}"):
+        c.red("una_mas")
+
+
+# -- criterio 9: la imagen nunca simula sin confirmación y publica su exactitud -------------
+
+def test_c9_lo_leido_solo_sale_de_la_pestana_al_confirmar():
+    """Estructural (AST): en «Desde imagen», las señales que llevan lo leído a otra pestaña
+    (álgebra, Karnaugh, editor) solo se emiten dentro de ``confirmar_*``, y esos métodos
+    solo se conectan a un ``clicked`` de botón. El comportamiento (se envía lo corregido, no
+    lo leído) lo prueba ``test_dl11_ui_desde_imagen.py::test_se_confirma_lo_corregido_no_lo_leido``."""
+    import ast
+    from pathlib import Path
+    fuente = Path(__file__).parent.parent / "src/academic_core/ui/digital_desde_imagen_view.py"
+    arbol = ast.parse(fuente.read_text(encoding="utf-8"))
+    salen = {"enviar_expr", "enviar_karnaugh", "abrir_en_editor"}
+    emisiones, conexiones = [], []
+    for fn in ast.walk(arbol):
+        if not isinstance(fn, ast.FunctionDef):
+            continue
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
+                obj = n.func.value
+                if n.func.attr == "emit" and isinstance(obj, ast.Attribute) and obj.attr in salen:
+                    emisiones.append((fn.name, obj.attr))
+                if n.func.attr == "connect" and n.args and isinstance(n.args[0], ast.Attribute) \
+                        and n.args[0].attr.startswith("confirmar_"):
+                    conexiones.append((ast.unparse(obj), n.args[0].attr))
+    assert {s for _, s in emisiones} == salen
+    assert all(f.startswith("confirmar_") for f, _ in emisiones), emisiones
+    assert conexiones and all(o.endswith(".clicked") and ".btn_" in o for o, _ in conexiones), \
+        conexiones
+
+
+def test_c9_la_exactitud_medida_esta_publicada():
+    from pathlib import Path
+    raiz = Path(__file__).parent.parent / "docs/labs"
+    guia = (raiz / "DIGITAL_GUIA_USUARIO.md").read_text(encoding="utf-8")
+    matriz = (raiz / "DIGITAL_DL11_MATRIX.md").read_text(encoding="utf-8")
+    assert "**Exactitud medida**" in guia and "DIGITAL_DL11_MATRIX.md" in guia
+    assert "31 exactas" in matriz and "**0 silenciosas**" in matriz
+    oficiales = matriz[matriz.index("## 3. Validación oficial"):matriz.index("## 3.1")]
+    assert oficiales.count("| coincide |") == 20
+    assert oficiales.count("**discrepa**") == 2

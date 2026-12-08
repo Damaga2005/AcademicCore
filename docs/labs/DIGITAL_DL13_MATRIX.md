@@ -19,7 +19,7 @@ catálogo los textos de todas las vistas y acepta la coma decimal en los campos 
 (§3.9); los dos puntos siguen **parciales**. El corte 10 audita los criterios globales de §18.2
 con oráculos propios (§1.5 y §3.10) y extiende la coma decimal a las calculadoras. Quedan objetivos de
 rendimiento sin cumplir (QM de 8 variables en 2 de 30 funciones, QM de 10 variables), varias partes de
-§16 sin hacer, los criterios 3, 9, 10 y 12 y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
+§16 sin hacer, el criterio 12 (suite completa) y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
 Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, no cumple** ·
@@ -91,14 +91,14 @@ estado vale para los casos nombrados, no para «cualquier» entrada.
 |---|---|---|---|
 | 1 | ≤ 6 variables con pasos verificados que coinciden con QM/Karnaugh | 100 expresiones sembradas de 2–6 variables (60 al azar, 40 canónicas); mínimo por fuerza bruta propio hasta 4 variables; si no es mínima, el aviso da un mínimo equivalente y más corto | **hecho en esos 100 casos**: 87 llegan al mínimo y 13 lo declaran; un defecto hallado y arreglado (§3.10) |
 | 2 | Ninguna demostración sin comprobar | Los mismos 100: cada paso, antes y después, equivale al original con un evaluador propio; sello «✔ Verificado» | **hecho en esos 100 casos** |
-| 3 | N puertas: dibujar, simular, comprobar, explicar | 1 024 redes (límite del motor certificado): todo, más simulación con retardos. 5 000 elementos (límite del editor): todo salvo la simulación del motor certificado, que lo rechaza con aviso | **parcial**: el editor admite 5 000; el motor certificado, 1 024 redes, y la simulación con retardos, 4 096; la comprobación frente a expresión no pasa de profundidad 400 |
+| 3 | N puertas: dibujar, simular, comprobar, explicar | 1 024 redes y 5 000 elementos (límite del editor): dibujar, evaluar en vivo, simular con retardos, comprobar frente a la expresión y explicar. Cadenas de 402, 403 y 4 000 NOT: comprobación por tabla puerta a puerta y explicación | **hecho en esos circuitos**, con dos límites declarados y probados: la captura en el analizador (motor certificado) se queda en 1 024 redes, porque ese motor no se toca (criterio 8); un circuito de más de 400 niveles **y** más de 12 entradas no se compara con una expresión |
 | 4 | Tabla desde expresión y desde circuito coinciden | 24 funciones sembradas de 2–4 variables × 4 síntesis (AND-OR, OR-AND, NAND, NOR): tabla del motor desde la expresión, desde el circuito y simulación propia puerta a puerta | **hecho en esos 24 casos** |
-| 5 | Flujo completo en la UI sin salir de la página | Un enunciado de 3 variables tecleado: tabla, canónicas, álgebra, síntesis y «abrir en el editor», simulación con retardos y comprobación frente a la reducción (y una función distinta que no pasa) | **hecho para ese enunciado**, con clics (no solo teclado: criterio 10) |
+| 5 | Flujo completo en la UI sin salir de la página | Un enunciado de 3 variables tecleado: tabla, canónicas, álgebra, síntesis y «abrir en el editor», simulación con retardos y comprobación frente a la reducción (y una función distinta que no pasa); con clics, también en las subpestañas | **hecho para ese enunciado** |
 | 6 | Deterministas con digest | Karnaugh, traza del álgebra (SHA-256) y reducción POS en 3 procesos con distinta `PYTHONHASHSEED` | **hecho en esas 3 operaciones**; no todas las operaciones del laboratorio |
 | 7 | Calculadoras exactas y verificadas por método alterno | Las 36 calculadoras sin circuito, con su ejemplo: 36 con «✔ Verificado», ninguna «Discrepa» ni sin segundo método | **hecho con los ejemplos**; el segundo método es del propio laboratorio (DL-6), no de esta prueba; las 2 de circuito quedan fuera |
 | 8 | F8-Q y motor certificado intactos (manifiesto SHA-256) | `tests/f8q_manifiesto.json` (8 ficheros, desde `0cf3554`); comparación sin git, contraste con el commit cuando está y contraejemplos; con el commit disponible, las pruebas F8-Q y E0 que usan git: 810 passed | **hecho** |
-| 9 | Imagen nunca simula sin confirmación y publica su exactitud | DL-11: `test_dl11_ui_desde_imagen.py` (`test_se_confirma_lo_corregido_no_lo_leido`) y la exactitud de `DIGITAL_DL11_MATRIX.md` | citado, no re-auditado; DL-11 sin esquemas |
-| 10 | Flujo principal solo con teclado | DL-3 | parcial (ver 1.1) |
+| 9 | Imagen nunca simula sin confirmación y publica su exactitud | Estructural (AST): lo leído solo sale de «Desde imagen» por `confirmar_*`, conectados a botones; comportamiento: `test_se_confirma_lo_corregido_no_lo_leido` (DL-11). Exactitud medida en `DIGITAL_DL11_MATRIX.md` §1.2 y §3, resumida en la guía §6 | **hecho** para expresiones, tablas y mapas; DL-11 sin esquemas (no hay nada que confirmar ahí) |
+| 10 | Flujo principal solo con teclado | `test_dl13_flujo_teclado.py`: el flujo del criterio 5 sin clics: foco con Tab y Mayús+Tab, pestañas y subpestañas con flechas, botones con Espacio, campos tecleados. Lienzo: `test_dl3_ui_editor.py::test_solo_con_teclado_se_construye_y_cablea` | **hecho para ese enunciado**; el punto de partida (foco en la barra de pestañas) se pone desde la prueba; no mide si el orden de tabulación es cómodo |
 | 11 | Toda la UI en español, con prueba automática | `test_dl13_accesibilidad_idioma.py` | **hecho** para la página digital tal como se abre (ver 1.2 y §4); desde el corte 10, con la página **a la vista** |
 | 12 | La suite completa pasa | CI | no comprobado: solo los ficheros de `digital.yml` (§5) |
 
@@ -116,12 +116,12 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos (con prueba) | 18: nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1, 2, 4, 5, 6, 7, 8 y 11 (cada uno en los casos que dice 1.5) |
+| Hechos (con prueba) | 21: nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1 a 11 (cada uno en los casos que dice 1.5) |
 | Medidos y no cumplen | 2: R2 con 8 variables (2/30 funciones ≥ 1 s), R2 con 10 variables |
-| Parciales | 5: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterios 3 y 10, cadenas centralizadas, formato regional |
+| Parciales | 3: R5 (tiempo cumple; barra de actividad, no de porcentaje), cadenas centralizadas, formato regional |
 | Existían (fases anteriores o comunes a la app) | 10 |
 | Pendientes | 1: certificación final |
-| No auditados / no probados / no comprobados | 6 (entre ellos el criterio 9, citado, y el 12) |
+| No auditados / no probados / no comprobados | 5 (entre ellos el criterio 12) |
 
 ## 3. Defectos encontrados y arreglados en el corte 1
 
@@ -546,6 +546,24 @@ la vista siguen pasando.
 
 Los dos límites quedan como prueba.
 
+**Después, en el mismo corte:**
+- La comprobación circuito↔expresión de un circuito más hondo que una expresión ya no se
+  niega: con hasta 12 entradas (`MAX_ENTRADAS_PROFUNDO`) enumera la tabla evaluando el
+  circuito puerta a puerta (`circuit_expr.evaluar_plano`, sin expresiones), y el detalle lo
+  dice. «Muéstrame por qué» tampoco pasa ya por la expresión y lo explica con su oráculo
+  independiente. Prueba: cadenas de 402, 403 y 4 000 NOT tras una XOR de 3 entradas
+  (equivale, difiere con contraejemplo real, indiferentes, explicación con verificación
+  PASS); con 13 entradas, el error de siempre.
+- El motor ampliado (simulación con retardos) pasa de 4 096 a 8 192 redes: el diseño de
+  5 000 elementos se simula en 0,74 s. El motor certificado sigue en 1 024: es F8-Q y no se
+  toca (criterio 8).
+- Criterio 10: `test_dl13_flujo_teclado.py` recorre el flujo solo con teclado. Para llegar a
+  «Sintetizar» y a «Simular con retardos» hay que cambiar de subpestaña (Karnaugh y
+  Comprobación); la prueba del criterio 5 pulsaba esos botones con la subpestaña oculta, y
+  ahora hace clic en la subpestaña antes.
+- Criterio 9: prueba estructural de que lo leído de una imagen solo sale al confirmar, y la
+  guía resume la exactitud medida de DL-11.
+
 **Optimización.** «Muéstrame por qué» de una equivalencia enumera las filas con un oráculo
 independiente que evaluaba puerta a puerta **fila a fila**. Ahora `evaluar_plano_columnas`
 evalúa todas las filas a la vez: cada red es un entero cuyo bit *i* es la fila *i*. Las
@@ -589,7 +607,7 @@ umbral no cambia.**
 - Rendimiento en un «portátil medio»: todas las cifras son del contenedor de desarrollo, que
   no es esa máquina. El R5 se mide con dos imágenes sintéticas, no con fotos.
 - Criterios §18.2: cada «hecho» de la tabla 1.5 vale para los casos sembrados o nombrados,
-  no para cualquier entrada. El 9 está citado, no re-auditado. El 12 (suite completa) no se
+  no para cualquier entrada. El 9 se audita por estructura y por la prueba de DL-11, no con fotos nuevas. El 12 (suite completa) no se
   ha ejecutado. El mínimo por fuerza bruta solo llega a 4 variables: para 5 y 6, el
   «Mínima: coincide» es la palabra de QM del propio motor.
 - Lienzo (corte 3): el dibujo simplificado nuevo **no** es idéntico al anterior (antes en
@@ -839,7 +857,5 @@ Otras áreas que usan `digital_verif` o el motor F8-Q (`test_e0*`, `test_e01*`, 
    - un catálogo para los textos del dominio, que lo entregue sin texto armado;
    - y, si se decide, los textos en inglés.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
-6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10), con los criterios 3, 9, 10 y 12
-   abiertos. Para el 3: o el motor certificado admite más redes, o el editor avisa antes de
-   superar 1 024; y una comprobación que no pase por la expresión para circuitos de más de
-   400 niveles. Certificación final: tras DL-11 esquemas y la decisión sobre Ollama.
+6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10); queda el criterio 12 (suite completa).
+   Certificación final: tras DL-11 esquemas y la decisión sobre Ollama.

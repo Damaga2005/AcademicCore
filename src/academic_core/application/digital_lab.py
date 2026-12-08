@@ -390,7 +390,12 @@ def comprobar_circuito(diseno, texto: str, metodo: str = "auto"):
     """El circuito (una salida, o la que se llame como la función) frente a una función.
     Las variables de la función son los nombres de las entradas del circuito."""
     from academic_core.domain.digital.boolean.equiv import equivalencia
-    f = diseno.funcion()
+    try:
+        f = diseno.funcion()
+    except ValidationError as exc:
+        if "profundidad máxima" not in exc.message:
+            raise
+        return _comprobar_circuito_profundo(diseno, texto, exc)
     b, vb, db = _lado(texto)
     (nombre_b, eb), = b.items()
     salida = nombre_b if nombre_b in f.salidas else (f.salidas[0] if len(f.salidas) == 1 else None)
@@ -400,6 +405,64 @@ def comprobar_circuito(diseno, texto: str, metodo: str = "auto"):
     r = equivalencia(f.exprs[salida], eb, metodo, nombres=f.orden if not db else vb,
                      indiferentes=db)
     return r
+
+
+#: Entradas hasta las que un circuito sin expresión (más hondo que ``MAX_EXPR_DEPTH``) se
+#: compara enumerando su tabla con la evaluación puerta a puerta del motor.
+MAX_ENTRADAS_PROFUNDO = 12
+
+
+def _comprobar_circuito_profundo(diseno, texto: str, error):
+    """Circuito más hondo que la profundidad máxima de una expresión: se evalúa puerta a puerta
+    (``circuit_expr.evaluar_plano``, sin expresiones) en todas las filas y se compara con la
+    función escrita. Hasta ``MAX_ENTRADAS_PROFUNDO`` entradas; si no, el error de siempre."""
+    from academic_core.domain.digital.boolean import evaluate
+    from academic_core.domain.digital.boolean.equiv import Equivalencia
+    from academic_core.domain.digital.circuit_expr import evaluar_plano
+    els, wires = diseno.datos_planos()
+    nombres, salidas = _entradas_y_salidas(els, wires)
+    if len(nombres) > MAX_ENTRADAS_PROFUNDO:
+        raise error
+    b, vb, db = _lado(texto)
+    (nombre_b, eb), = b.items()
+    orden = tuple(v for _, v in nombres)
+    if set(vb) - set(orden):
+        raise ValidationError(f"INVALID_EXPR: la función usa {', '.join(sorted(set(vb) - set(orden)))}, "
+                              "que no son entradas del circuito")
+    if len(salidas) != 1 and nombre_b not in salidas:
+        raise ValidationError(f"INVALID_DESIGN: el circuito tiene las salidas "
+                              f"{', '.join(salidas)}; llama a la función como una de ellas")
+    salida = nombre_b if nombre_b in salidas else salidas[0]
+    n = len(orden)
+    indif = set(db or ())
+    for fila in range(1 << n):
+        env = {v: (fila >> (n - 1 - k)) & 1 for k, v in enumerate(orden)}
+        if indif and sum(env[v] << (len(vb) - 1 - k) for k, v in enumerate(vb)) in indif:
+            continue                       # los indiferentes se numeran en el orden de la función
+        a = evaluar_plano(els, wires, {i: env[v] for i, v in nombres})[salida]
+        bb = int(evaluate(eb, {v: env[v] for v in vb}))
+        if a != bb:
+            return Equivalencia(False, "tabla", orden, _DETALLE_PROFUNDO.format(n=n, f=1 << n),
+                                contraejemplo=env, salidas_que_difieren=(salida,),
+                                valores={salida: (a, bb)})
+    return Equivalencia(True, "tabla", orden, _DETALLE_PROFUNDO.format(n=n, f=1 << n))
+
+
+def _entradas_y_salidas(els, wires):
+    """``((id, variable), …)`` de las entradas y los ids de las salidas, como los da
+    ``design_to_exprs`` pero sin construir expresiones (sirve para circuitos hondos)."""
+    from academic_core.domain.digital.circuit_expr import _natural, nombres_de_variables
+    nombres = nombres_de_variables(e for e, d in els.items() if d.get("type") == "INPUT")
+    usados = {s for s, _, _ in wires}
+    clave = lambda g: (_natural(g), g)
+    salidas = sorted((g for g, e in els.items() if e.get("type") == "OUTPUT"), key=clave) or \
+        sorted((g for g, e in els.items() if e.get("type") not in ("INPUT", "CONST0", "CONST1")
+                and g not in usados), key=clave)
+    return nombres, tuple(salidas)
+
+
+_DETALLE_PROFUNDO = ("{f} filas de {n} variables, evaluando el circuito puerta a puerta: es "
+                     "más hondo que la profundidad máxima de una expresión")
 
 
 def comprobar_circuitos(json_a: str, json_b: str, metodo: str = "auto"):
@@ -903,11 +966,12 @@ def _ejecutar_comprobacion(op: str, e: dict, diseno, textos: dict):
         if origen == "circuito":
             d = editor()
             r = comprobar_circuito(d, val("b"), metodo)
-            f = d.funcion()
+            plano = d.datos_planos()
+            variables, salidas = _entradas_y_salidas(*plano)   # sin expresiones: vale si es hondo
             b, _, db = _lado(val("b"))
             (nombre_b, eb), = b.items()
-            salida = nombre_b if nombre_b in f.salidas else f.salidas[0]
-            fa = _plano_y_oraculo(d.datos_planos(), {v: i for i, v in f.variables}, [salida])
+            salida = nombre_b if nombre_b in salidas else salidas[0]
+            fa = _plano_y_oraculo(plano, {v: i for i, v in variables}, [salida])
             return r, fa, oraculo_expr([eb]), set(db)
         if origen == "diseno":
             d = editor()

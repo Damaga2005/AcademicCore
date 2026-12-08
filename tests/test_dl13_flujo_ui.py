@@ -7,8 +7,8 @@ llama por debajo de la interfaz. Cada paso se comprueba con lo que la página mu
 tiene sentido, con un oráculo propio (la tabla esperada se escribe aquí a partir del
 enunciado, no del motor).
 
-No demuestra: que el flujo funcione con cualquier enunciado (uno, de 3 variables), ni
-que se complete **solo con teclado** (criterio 10, parcial; aquí hay clics de ratón).
+No demuestra: que el flujo funcione con cualquier enunciado (uno, de 3 variables). Solo
+con teclado: ``test_dl13_flujo_teclado.py`` (criterio 10).
 """
 
 from __future__ import annotations
@@ -45,9 +45,19 @@ def _escribe(qtbot, campo, texto):
     qtbot.keyClicks(campo, texto)
 
 
+def _subpestana(qtbot, tabs, w):
+    """Clic en la pestaña de ``tabs`` que contiene a ``w``."""
+    from PySide6.QtCore import Qt
+    while tabs.indexOf(w) < 0:
+        w = w.parentWidget()
+    barra = tabs.tabBar()
+    qtbot.mouseClick(barra, Qt.MouseButton.LeftButton, pos=barra.tabRect(tabs.indexOf(w)).center())
+    assert tabs.currentWidget() is w
+
+
 def _pulsa(qtbot, boton):
     from PySide6.QtCore import Qt
-    assert boton.isEnabled(), boton.text()
+    assert boton.isEnabled() and boton.isVisible(), boton.text()
     qtbot.mouseClick(boton, Qt.MouseButton.LeftButton)
 
 
@@ -79,6 +89,7 @@ def test_c5_flujo_completo_en_la_pagina(panel, qtbot):
     # 5. circuito: síntesis en Karnaugh y «abrir en el editor»
     p.tabs.setCurrentWidget(p.karnaugh)
     _escribe(qtbot, p.karnaugh.entrada, ENUNCIADO)
+    _subpestana(qtbot, p.karnaugh.abajo, p.karnaugh.btn_sint)
     _pulsa(qtbot, p.karnaugh.btn_sint)
     qtbot.waitUntil(lambda: p.karnaugh.btn_editor.isEnabled(), timeout=30000)
     _pulsa(qtbot, p.karnaugh.btn_editor)
@@ -90,10 +101,12 @@ def test_c5_flujo_completo_en_la_pagina(panel, qtbot):
     vivo = d.tabla_de_verdad()
     assert sorted(vivo.minterms()) == sorted(UNOS)
     p.tabs.setCurrentWidget(p.check)
+    _subpestana(qtbot, p.check.tabs, p.check.btn_sim)
     _pulsa(qtbot, p.check.btn_sim)
     assert "digital-trace/2" in p.check.tiempo_txt.toPlainText()
 
     # 7. verificación del circuito del editor frente a la reducción algebraica
+    _subpestana(qtbot, p.check.tabs, p.check.btn_eq)
     p.check.origen.setCurrentIndex(p.check.origen.findData("circuito"))
     _escribe(qtbot, p.check.b, reducida)
     _pulsa(qtbot, p.check.btn_eq)

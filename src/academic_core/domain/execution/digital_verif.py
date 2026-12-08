@@ -289,7 +289,11 @@ def explicar_equivalencia(entradas: Sequence[tuple[str, str]], ejecutar) -> Exec
                      refs=tuple(ids), why=_corta(r.detalle),
                      values=(("metodo", _txt(r.metodo)), ("variables", _txt(" ".join(nombres)))))
     prev = base
-    if r.metodo == "tabla":
+    if r.metodo == "tabla" and "puerta a puerta" in r.detalle:
+        prev = rec.event(EventKind.STEP, "Se comparan las dos tablas fila a fila", refs=(prev,),
+                         why="El circuito es más hondo que una expresión: en cada fila se evalúa "
+                             "puerta a puerta y se compara con la función escrita.")
+    elif r.metodo == "tabla":
         prev = rec.event(EventKind.STEP, "Se comparan las dos tablas fila a fila", refs=(prev,),
                          why="Cada parte se tabula sobre todas las filas a la vez (máscaras de "
                              "bits); una fila difiere si alguna salida vale distinto.")

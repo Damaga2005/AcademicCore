@@ -61,7 +61,9 @@ from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
 
 SCHEMA_TRAZA = "digital-trace/2"
-MAX_REDES = 4096
+#: Redes del motor ampliado (DL-5). 8 192 desde DL-13 c10 (antes 4 096): un diseño del
+#: editor con su máximo de 5 000 elementos se simula con retardos (0,74 s medido).
+MAX_REDES = 8192
 MAX_EVENTOS = 1_000_000
 MAX_DELTA = 100_000
 MODELOS = ("inercial", "transporte", "ventana")

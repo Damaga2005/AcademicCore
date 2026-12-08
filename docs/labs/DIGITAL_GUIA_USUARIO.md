@@ -165,6 +165,17 @@ certificado de mínimo**, con el sello «Verificada · ⚠ no certificada como m
 Todo se hace en el ordenador, sin enviar la imagen a ningún servicio. La lectura **puede
 equivocarse**: revisa siempre el borrador.
 
+Nada se simula ni se calcula con lo leído hasta que pulsas uno de esos tres botones: lo que se
+envía es lo que hay en el borrador, con tus correcciones.
+
+**Exactitud medida** (detalle en `DIGITAL_DL11_MATRIX.md` §1.2 y §3):
+- en 40 expresiones impresas y fotografiadas de forma sintética, preparadas con las esquinas
+  propuestas, 31 se leen exactas y 9 salen marcadas para revisar;
+- las tablas de verdad fotografiadas casi nunca se leen bien (salen marcadas);
+- en 240 lecturas sintéticas, ninguna salió equivocada sin marca;
+- en ejercicios resueltos de MIT 6.004, 20 lecturas coinciden con lo impreso, 2 discrepan y
+  6 no se leen.
+
 ## 7. Números y región
 
 Los tiempos de «Captura» (eje, tabla de transiciones) y de la onda de cinco valores se escriben
@@ -195,7 +206,7 @@ como el punto: «0,5» y «0.5». Ejemplos: inicio y fin de la captura, periodo,
 | Caracteres de una expresión escrita | 4096 | `domain/digital/boolean/parse.py` `MAX_TEXT` |
 | Elementos en el editor | 5000 | `application/digital_design.py` `MAX_ELEMENTS` |
 | Redes de un diseño que se captura en el analizador (motor certificado; más allá, el editor lo avisa) | 1024 | `domain/circuits/digital/core.py` `MAX_NETS` |
-| Redes de una simulación con retardos | 4096 | `domain/digital/digital2/motor.py` `MAX_REDES` |
+| Redes de una simulación con retardos | 8192 | `domain/digital/digital2/motor.py` `MAX_REDES` |
 | Niveles de un circuito para compararlo con una expresión | 400 | `domain/digital/boolean/expr.py` `MAX_EXPR_DEPTH` |
 | Puertas de una síntesis que se abre en el editor | 60 | `domain/digital/boolean/synth.py` `MAX_PUERTAS_EDITOR` |
 | Anchura de un bus | 32 | `domain/digital/esquema.py` `MAX_BUS` |
