@@ -35,6 +35,7 @@ métricas (§1).
 | Corte 3, batería dirigida sobre `cf991a9`: `OMP_THREAD_LIMIT=1 ACADEMICCORE_EXIGIR_EXTERNOS=tesseract,mit6004 ACADEMICCORE_MIT6004_2009_ZIP=<zip> QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 tests/test_dl11_vision.py tests/test_dl11_validacion_oficial.py tests/test_dl11_preparar.py tests/test_dl11_lectura.py tests/test_dl11_marca.py tests/test_dl11_ui_desde_imagen.py tests/test_dl0_boolean.py tests/test_architecture.py tests/test_single_primary.py tests/test_dl_pipeline_lista.py -rs -q` | **código 0; 611 passed, 2 xfailed** (las 2 discrepancias de §3); 0 skipped |
 | Corte 3, mediciones impresas (`pytest -s` de `test_expresiones_dibujadas_sin_errores_silenciosos`, `test_inclinacion_deshace_el_giro`, `test_esquinas_propuestas_cerca_de_las_verdaderas`, `test_medicion_fotos_sinteticas_sin_errores_silenciosos`) | sintético limpio **igual que antes** (16/19/17 de 20, 0 silenciosas); inclinación: error máximo 0,35° (expresión), 0,32° (rejilla), 0,43° (tabla de texto) en giros de −14° a 14°; esquinas propuestas: error máximo 3,1 px; «fotos»: §1.2 |
 | Corte 3, mutación (`python tools/dl11_mutacion.py`) | **30/31** detectados; vive el mismo equivalente de siempre |
+| CI local del corte 3 (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt --commit 988fdd1`) | **código 0; 4215 passed, 0 skipped, 12 xfailed** (57 min): las 4185 del corte 2 más las 30 nuevas |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
