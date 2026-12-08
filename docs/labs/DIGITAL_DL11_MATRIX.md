@@ -28,7 +28,7 @@ métricas (§1).
 | Lectura del dominio sin OCR (`tests/test_dl11_lectura.py`) | incluye 300 expresiones al azar con barras anidadas, largas y dobles frente al lector de texto: el mismo árbol en las 300 |
 | Mutación: `python tools/dl11_mutacion.py` | **22/23** detectados; el que vive es equivalente (§2, fila «barras») |
 | CI local (`tools/ci_local.py`, trabajo Linux de `digital.yml`) | sobre `06abb78`: código 0, 4174 passed, 0 skipped, 12 xfailed (§1.1) |
-| Corte 2: `QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4` sobre las 33 pruebas que recorren el panel o la UI (arquitectura, tema sin colores literales, mensajes de error, certificación UX, accesibilidad, producto, `test_single_primary.py`, DL-6/7/10/12 UI) más `tests/test_dl11_ui_desde_imagen.py` | **995 passed, 2 skipped** (6 min; los 2 *skips* son de pruebas de núcleo, no de DL-11; ver §1.1) |
+| Corte 2: `QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4` sobre las 33 pruebas que recorren el panel o la UI (arquitectura, tema sin colores literales, mensajes de error, certificación UX, accesibilidad, producto, `test_single_primary.py`, DL-6/7/10/12 UI) más `tests/test_dl11_ui_desde_imagen.py` | **995 passed, 2 skipped** (6 min). Los 2 *skips*, identificados con `-rs`: `test_e01_explainable_expansion.py:969` y `test_e0_execution_trace.py:722`, «git o el commit certificado 0cf3554 no disponibles» (del núcleo, ya en el inventario de DL-12) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
