@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
 from academic_core.application import digital_lab
 from academic_core.domain.digital.control import Cancelado
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.workers import ServiceWorker
 
@@ -150,7 +151,7 @@ class DigitalKarnaughView(QWidget):
         self.btn_sint = QPushButton("Sintetizar")
         self.btn_editor = QPushButton("Abrir en el editor")
         self.btn_editor.setEnabled(False)
-        self.btn_sint_cancelar = self._boton_cancelar("Cancelar la síntesis")
+        self.btn_sint_cancelar = self._boton_cancelar(TX.t("accesible.cancelar_sintesis"))
         self.sint_txt = QPlainTextEdit()
         self.sint_txt.setReadOnly(True)
         self.sint_txt.setFont(mono)
@@ -170,7 +171,7 @@ class DigitalKarnaughView(QWidget):
                                          "S(A,B,C) = Σm(1,2,4,7)\nC(A,B,C) = Σm(3,5,6,7)")
         self.multi_in.setAccessibleName("Funciones de la multisalida")
         self.btn_multi = QPushButton("Minimizar juntas")
-        self.btn_multi_cancelar = self._boton_cancelar("Cancelar la multisalida")
+        self.btn_multi_cancelar = self._boton_cancelar(TX.t("accesible.cancelar_multisalida"))
         self.multi_out = QPlainTextEdit()
         self.multi_out.setReadOnly(True)
         self.multi_out.setFont(mono)
@@ -194,7 +195,7 @@ class DigitalKarnaughView(QWidget):
         self.real_sel.setPlaceholderText("Selección del multiplexor, p. ej. A,B (vacío: todas menos la última)")
         self.real_sel.setAccessibleName("Variables de selección del multiplexor")
         self.btn_real = QPushButton("Calcular")
-        self.btn_real_cancelar = self._boton_cancelar("Cancelar la realización")
+        self.btn_real_cancelar = self._boton_cancelar(TX.t("accesible.cancelar_realizacion"))
         self.real_txt = QPlainTextEdit()
         self.real_txt.setReadOnly(True)
         self.real_txt.setFont(mono)
@@ -337,7 +338,7 @@ class DigitalKarnaughView(QWidget):
 
     @staticmethod
     def _boton_cancelar(nombre: str) -> QPushButton:
-        b = QPushButton("Cancelar")
+        b = QPushButton(TX.t("calculo.cancelar"))
         b.setAccessibleName(nombre)
         b.setEnabled(False)
         return b
@@ -360,7 +361,7 @@ class DigitalKarnaughView(QWidget):
         for b in (self.btn_sint, self.btn_multi, self.btn_real):
             b.setEnabled(False)
         cancelar.setEnabled(True)
-        salida.setPlainText("Calculando… (se puede cancelar)")
+        salida.setPlainText(TX.t("calculo.calculando"))
         bucle = QEventLoop()
         self._worker.signals.finished.connect(bucle.quit)
         self._worker.signals.failed.connect(bucle.quit)
@@ -375,14 +376,14 @@ class DigitalKarnaughView(QWidget):
     def cancelar(self) -> None:
         if self._worker is not None and self._tarea is not None:
             self._cancelar.set()
-            self._tarea[0].setPlainText("Cancelando…")
+            self._tarea[0].setPlainText(TX.t("calculo.cancelando"))
 
     def _progreso(self, etapa: str, k: int) -> None:
         if self._worker is None or self._tarea is None:
             return
-        que = {"qm": f"{k} nodos en la búsqueda del mínimo",
-               "multisalida": f"{k} combinaciones de coberturas revisadas"}.get(etapa, f"{etapa} {k}")
-        self._tarea[0].setPlainText(f"Calculando… {que} (se puede cancelar)")
+        clave = {"qm": "avance.qm", "multisalida": "avance.multisalida"}.get(etapa)
+        que = TX.t(clave, k=k) if clave else f"{etapa} {k}"
+        self._tarea[0].setPlainText(TX.t("calculo.avance", que=que))
 
     def _fin(self):
         tarea, self._tarea, self._worker = self._tarea, None, None
@@ -394,11 +395,11 @@ class DigitalKarnaughView(QWidget):
     def _fallo(self, exc) -> None:
         _s, _b, al_terminar = self._fin()
         if isinstance(exc, Cancelado):
-            texto = "Cálculo cancelado."
+            texto = TX.t("calculo.cancelado")
         elif isinstance(exc, AcademicCoreError):
             texto = "✘ " + _msg(exc)
         else:
-            texto = f"✘ Error inesperado: {exc}"
+            texto = TX.t("calculo.error_inesperado", error=exc)
         al_terminar(None, texto)
 
     def _hecho(self, r) -> None:

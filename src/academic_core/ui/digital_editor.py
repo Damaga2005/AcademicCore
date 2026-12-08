@@ -81,6 +81,7 @@ from academic_core.domain.digital.esquema import BLOQUES, MSI, SUB
 from academic_core.domain.digital.esquema import interior as interior_de
 from academic_core.errors import ValidationError
 from academic_core.ui import digital_geometria as G
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.canvas import (
     MiniMap,
     Selection,
@@ -243,9 +244,9 @@ class DigitalEditorView(QWidget):
         self.update()
 
     #: DL-13 (§16.1): la leyenda de los valores, en palabras
-    LEYENDA_VALORES = ("En vivo: 1 es un trazo grueso, 0 uno fino, X raya y punto, Z "
-                       "discontinuo; cada cable lleva su valor escrito (Ctrl+Mayús+D: "
-                       "descripción en texto).")
+    @property
+    def LEYENDA_VALORES(self) -> str:
+        return TX.t("editor.leyenda_valores")
 
     def set_live(self, on: bool) -> None:
         self.live = bool(on)
@@ -1798,10 +1799,9 @@ class DigitalEditorPage(QWidget):
         # DL-13 (§16.1): el circuito como texto para lectores de pantalla
         self.descripcion = QPlainTextEdit()
         self.descripcion.setReadOnly(True)
-        self.descripcion.setAccessibleName("Descripción textual del circuito")
-        self.descripcion.setToolTip("Cada elemento con sus entradas y salidas y, en vivo, "
-                                    "lo que vale cada señal (Ctrl+Mayús+D)")
-        self.side.addTab(self.descripcion, "Descripción")
+        self.descripcion.setAccessibleName(TX.t("editor.descripcion.nombre"))
+        self.descripcion.setToolTip(TX.t("editor.descripcion.ayuda"))
+        self.side.addTab(self.descripcion, TX.t("editor.descripcion.pestana"))
         split = QSplitter()
         split.addWidget(self.canvas)
         split.addWidget(self.side)
@@ -1916,7 +1916,7 @@ class DigitalEditorPage(QWidget):
         valor = c.live_value if c.live else None
         lineas = [DESC.resumen(d.elements, d.wires)]
         if c.live:
-            lineas.append("Modo en vivo: se dice lo que vale cada señal.")
+            lineas.append(TX.t("editor.descripcion.en_vivo"))
         return "\n".join([*lineas, "", *DESC.describir(d.elements, d.wires, valor)])
 
     def refresh_descripcion(self) -> None:

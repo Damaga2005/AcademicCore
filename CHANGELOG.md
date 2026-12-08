@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-08 - Diseño Digital, DL-13 corte 7 (parcial): catálogo de textos y números regionales
+
+- Los tiempos del analizador y de la onda de cinco valores (ejes, tabla de transiciones, resumen accesible) se muestran con los separadores de la región («0,5», «12.345» en español). Exacto, solo al mostrar; los ficheros siguen con punto.
+- Catálogo de textos de la página digital (`ui/textos_digital.py`) con idiomas intercambiables: pestañas y textos añadidos en DL-13. Quedan 551 literales en las vistas, contados por una prueba que no deja que suban.
+- Pruebas nuevas: `tests/test_dl13_textos_regional.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.7.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 6: el circuito en texto y los valores sin depender del color
 
 - Editor: pestaña «Descripción» (Ctrl+Mayús+D) con el circuito en texto para lectores de pantalla: cada elemento con sus entradas y salidas («Puerta AND «and1»: entrada 0 desde «A», entrada 1 desde «B»; salida a «Co».») y, en vivo, lo que vale cada señal. El lienzo lleva el resumen como descripción accesible.

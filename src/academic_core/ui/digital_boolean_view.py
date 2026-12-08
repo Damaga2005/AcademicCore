@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 from academic_core.application import digital_lab
 from academic_core.domain.digital.control import Cancelado
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.workers import ServiceWorker
 
@@ -72,8 +73,8 @@ class DigitalBooleanView(QWidget):
         top.addWidget(self.entrada, 1)
         top.addWidget(self.objetivo)
         top.addWidget(self.btn)
-        self.btn_cancelar = QPushButton("Cancelar")
-        self.btn_cancelar.setAccessibleName("Cancelar la simplificación")
+        self.btn_cancelar = QPushButton(TX.t("calculo.cancelar"))
+        self.btn_cancelar.setAccessibleName(TX.t("accesible.cancelar_simplificacion"))
         self.btn_cancelar.setEnabled(False)
         top.addWidget(self.btn_cancelar)
         self.btn_por_que = QPushButton("Muéstrame por qué")
@@ -171,7 +172,7 @@ class DigitalBooleanView(QWidget):
         self._worker.signals.failed.connect(self._fallo)
         self.btn.setEnabled(False)
         self.btn_cancelar.setEnabled(True)
-        self.estado.setText("Calculando… (se puede cancelar)")
+        self.estado.setText(TX.t("calculo.calculando"))
         bucle = QEventLoop()
         self._worker.signals.finished.connect(bucle.quit)
         self._worker.signals.failed.connect(bucle.quit)
@@ -186,14 +187,13 @@ class DigitalBooleanView(QWidget):
     def cancelar(self) -> None:
         if self._worker is not None:
             self._cancelar.set()
-            self.estado.setText("Cancelando…")
+            self.estado.setText(TX.t("calculo.cancelando"))
 
     def _progreso(self, etapa: str, k: int) -> None:
         if self._worker is None:
             return
-        que = (f"{k} pasos del álgebra" if etapa == "álgebra"
-               else f"{k} nodos en la búsqueda del mínimo")
-        self.estado.setText(f"Calculando… {que} (se puede cancelar)")
+        que = TX.t("avance.algebra" if etapa == "álgebra" else "avance.qm", k=k)
+        self.estado.setText(TX.t("calculo.avance", que=que))
 
     def _fin(self) -> None:
         self._worker = None
@@ -205,11 +205,11 @@ class DigitalBooleanView(QWidget):
         self.reduccion = None
         self.resultado.setText("")
         if isinstance(exc, Cancelado):
-            self.estado.setText("Simplificación cancelada.")
+            self.estado.setText(TX.t("calculo.simplificacion_cancelada"))
         elif isinstance(exc, AcademicCoreError):
             self.estado.setText(exc.message.split(": ", 1)[-1])
         else:
-            self.estado.setText(f"✘ Error inesperado: {exc}")
+            self.estado.setText(TX.t("calculo.error_inesperado", error=exc))
         self._nav()
 
     def _hecho(self, r) -> None:

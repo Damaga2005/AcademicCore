@@ -38,6 +38,8 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from academic_core.ui.regional import numero
+
 LANE_HEIGHT = 44
 LEFT = 150
 RIGHT = 24
@@ -134,8 +136,9 @@ def layout_waveform(view, width: int = 900) -> WaveformGeometry:
         merged += sum(1 for e in edges if e.count > 1)
         lanes.append(Lane(ch.channel_id, f"{ch.channel_id} ({ch.net_id})", y_high, y_low, ch.initial,
                           tuple(segments), edges))
-    ticks = tuple((_x(ws + span * i / (TICKS - 1), ws, span, x0, plot), _fmt(ws + span * i / (TICKS - 1)))
-                  for i in range(TICKS)) if span else ((x0 + plot // 2, _fmt(ws)),)
+    ticks = tuple((_x(ws + span * i / (TICKS - 1), ws, span, x0, plot),
+                   numero(_fmt(ws + span * i / (TICKS - 1))))
+                  for i in range(TICKS)) if span else ((x0 + plot // 2, numero(_fmt(ws))),)
     trigger_x = pre = post = None
     label = ""
     if view.status == "TRIGGERED" and view.trigger_time is not None:

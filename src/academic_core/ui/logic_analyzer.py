@@ -54,7 +54,9 @@ from academic_core.application.digital_service import (
     AnalyzerRequest,
 )
 from academic_core.application.explain_service import transition_explanation
+from academic_core.ui import textos_digital as TX
 from academic_core.ui.errors import show_ui_error, show_value
+from academic_core.ui.regional import numero
 from academic_core.ui.state import UiState
 from academic_core.ui.theme import apply_status_style
 from academic_core.ui.waveform import WaveformWidget
@@ -250,46 +252,46 @@ class LogicAnalyzerPanel(QWidget):
         self.editor = DigitalEditorPage(self.digital)
         self.editor.applied.connect(self._design_applied)
         self.tabs = Tabs()
-        self.tabs.addTab(main, "Captura")
-        self.tabs.addTab(self.editor, "Editor de circuito")
+        self.tabs.addTab(main, TX.t("pestana.captura"))
+        self.tabs.addTab(self.editor, TX.t("pestana.editor"))
         from academic_core.ui.digital_truth_view import DigitalTruthTableView
         self.truth = DigitalTruthTableView(diseno=lambda: self.editor.canvas.design)
-        self.tabs.addTab(self.truth, "Tabla de verdad")
+        self.tabs.addTab(self.truth, TX.t("pestana.tabla"))
         from academic_core.ui.digital_boolean_view import DigitalBooleanView
         self.algebra = DigitalBooleanView()
-        self.tabs.addTab(self.algebra, "Álgebra")
+        self.tabs.addTab(self.algebra, TX.t("pestana.algebra"))
         from academic_core.ui.digital_karnaugh_view import DigitalKarnaughView
         self.karnaugh = DigitalKarnaughView()
         self.karnaugh.abrir_en_editor.connect(self._abrir_sintesis)
-        self.tabs.addTab(self.karnaugh, "Karnaugh y síntesis")
+        self.tabs.addTab(self.karnaugh, TX.t("pestana.karnaugh"))
         from academic_core.ui.digital_check_view import DigitalCheckView
         self.check = DigitalCheckView(diseno=lambda: self.editor.canvas.design)
-        self.tabs.addTab(self.check, "Comprobación")
+        self.tabs.addTab(self.check, TX.t("pestana.comprobacion"))
         from academic_core.ui.digital_step_view import DigitalStepView
         self.pasos = DigitalStepView(diseno=lambda: self.editor.canvas.design,
                                      resaltar=lambda ids: self.editor.canvas.resaltar(ids))
-        self.tabs.addTab(self.pasos, "Paso a paso")
+        self.tabs.addTab(self.pasos, TX.t("pestana.paso_a_paso"))
         self.check.por_que_simulacion.connect(self._por_que_simulacion)
         self.check.contraejemplo.connect(self._ver_contraejemplo)
         from academic_core.ui.digital_calc_view import DigitalCalcView
         self.calc = DigitalCalcView(diseno=lambda: self.editor.canvas.design)
         self.calc.enviar_bits.connect(self._bits_al_circuito)
         self.calc.enviar_expr.connect(self._expr_al_algebra)
-        self.tabs.addTab(self.calc, "Calculadoras")
+        self.tabs.addTab(self.calc, TX.t("pestana.calculadoras"))
         from academic_core.ui.digital_seq_view import DigitalSeqView
         self.secuencial = DigitalSeqView(diseno=lambda: self.editor.canvas.design)
         self.secuencial.abrir_en_editor.connect(self._abrir_sintesis)
-        self.tabs.addTab(self.secuencial, "Secuencial")
+        self.tabs.addTab(self.secuencial, TX.t("pestana.secuencial"))
         from academic_core.ui.digital_intercambio_view import DigitalIntercambioView
         self.intercambio = DigitalIntercambioView(diseno=lambda: self.editor.canvas.design)
         self.intercambio.abrir_en_editor.connect(self._abrir_sintesis)
-        self.tabs.addTab(self.intercambio, "Importar / Exportar")
+        self.tabs.addTab(self.intercambio, TX.t("pestana.intercambio"))
         from academic_core.ui.digital_desde_imagen_view import DigitalDesdeImagenView
         self.desde_imagen = DigitalDesdeImagenView()
         self.desde_imagen.enviar_expr.connect(self._expr_al_algebra)
         self.desde_imagen.enviar_karnaugh.connect(self._a_karnaugh)
         self.desde_imagen.abrir_en_editor.connect(self._abrir_sintesis)
-        self.tabs.addTab(self.desde_imagen, "Desde imagen")
+        self.tabs.addTab(self.desde_imagen, TX.t("pestana.desde_imagen"))
         from academic_core.application import digital_ejercicios as _dej
         from academic_core.application import digital_proyectos as _dpr
         from academic_core.ui.digital_ejercicios_view import DigitalEjerciciosView
@@ -305,7 +307,7 @@ class LogicAnalyzerPanel(QWidget):
             fsm=lambda: self.secuencial.diagrama.diagrama)
         self.ejercicios.abrir_en_editor.connect(self._abrir_sintesis)
         self.ejercicios.abrir_fsm.connect(self._abrir_fsm)
-        self.tabs.addTab(self.ejercicios, "Ejercicios y proyectos")
+        self.tabs.addTab(self.ejercicios, TX.t("pestana.ejercicios"))
         layout.addWidget(self.tabs, 1)
         _flechas_en_espanol(self)
         self._request = None  # request of the shown capture (None for a loaded file)
@@ -491,7 +493,9 @@ class LogicAnalyzerPanel(QWidget):
         self.table.setRowCount(len(rows))
         for r, t in enumerate(rows):
             same = f"{t.same_time_rank + 1}/{t.same_time_count}" if t.same_time_count > 1 else ""
-            values = (str(t.index), t.time, t.channel_id, t.net_id, t.previous, t.new, same)
+            # DL-13 (§16.2): el tiempo con los separadores de la región, solo al mostrarlo
+            values = (str(t.index), numero(t.time), t.channel_id, t.net_id, t.previous, t.new,
+                      same)
             for c, value in enumerate(values):
                 self.table.setItem(r, c, QTableWidgetItem(value))
 

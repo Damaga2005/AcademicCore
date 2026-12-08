@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 6)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 7)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 6 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 7 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -12,7 +12,8 @@ cota más fuerte para QM y un dibujo simplificado en caché para el lienzo (§3.
 lleva el hilo y la cancelación a síntesis, multisalida y otras realizaciones; el intento
 de cota lagrangiana para QM de 10 variables no mejoró y se retiró (§3.4). El corte 5 arregla
 un defecto del álgebra (DL-1): las sumas de más de 12 términos no se reducían (§3.5). El corte 6
-añade la descripción textual del circuito y distingue 0/1/X/Z sin depender del color (§3.6). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
+añade la descripción textual del circuito y distingue 0/1/X/Z sin depender del color (§3.6). El
+corte 7 empieza las cadenas centralizadas y el formato regional de los números, los dos **parciales** (§3.7). Quedan objetivos de rendimiento sin cumplir (QM de 8 variables en
 2 de 30 funciones, QM de 10 variables), varias partes de §16 sin hacer, la documentación de usuario y la
 certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -43,8 +44,8 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
-| Cadenas centralizadas en un único sitio; preparado para añadir inglés | — (las cadenas están en cada vista) | — | **pendiente** |
-| Números con la configuración regional en la presentación | — | — | **pendiente** |
+| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `usar`, `faltan`). Migrados los 12 títulos de pestaña y los textos de DL-13 (34 claves) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; la interfaz cambia al cambiar de idioma; inventario con trinquete | **parcial** (corte 7): quedan **551** literales en las vistas digitales según el criterio de la prueba (≈ 6 % migrado); textos del dominio sin catálogo; sin inglés |
+| Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 7): los números dentro de textos del dominio (informes de temporización, calculadoras, explicaciones) siguen con punto; las entradas solo aceptan punto |
 
 ### 1.3 Rendimiento (§16.3)
 
@@ -112,9 +113,9 @@ Una fila por punto de las tablas 1.1–1.6.
 | Puntos inventariados | 42 |
 | Hechos (con prueba) | 10: nombres accesibles, descripción textual, 0/1/X/Z no solo por color, textos en español, R1, R3, R4 a zoom 1, R4 con todo a la vista, R6, criterio 11 |
 | Medidos y no cumplen | 2: R2 con 8 variables (2/30 funciones ≥ 1 s), R2 con 10 variables |
-| Parciales | 2: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterio 10 |
+| Parciales | 4: R5 (tiempo cumple; barra de actividad, no de porcentaje), criterio 10, cadenas centralizadas, formato regional |
 | Existían (fases anteriores o comunes a la app) | 10 |
-| Pendientes | 4 |
+| Pendientes | 2 |
 | No auditados / no probados / no comprobados | 14 |
 
 ## 3. Defectos encontrados y arreglados en el corte 1
@@ -395,6 +396,50 @@ pines de un MSI o subcircuito) y adónde va cada salida. Sigue el formato de §1
   rótulos son «0», «1», «X», «Z».
   - Mutantes: grosor del 1 igual al del 0, y X continuo → los dos muertos.
 
+### 3.7 Corte 7: cadenas centralizadas y números regionales (§16.2), los dos parciales
+
+**Números.** `ui/regional.numero(valor)` escribe un entero, un `Decimal`, una fracción
+decimal exacta o un texto numérico con los separadores de `QLocale()`.
+- La parte entera, con las reglas de agrupación de Qt: «1234» y «12.345» en `es_ES`.
+- La decimal se copia tal cual: no pasa por `float`, no redondea y conserva los ceros
+  dados.
+- Lo que no es un número se devuelve igual: «X», «1e3», «1.2.3».
+- Se usa **solo al mostrar**: ejes de tiempo del analizador (`waveform.py`) y de la onda de
+  cinco valores, columna de tiempo de la tabla de transiciones y resumen accesible de la
+  onda.
+- `inspect()`, las trazas y los ficheros siguen con punto.
+- No se localizan los números **dentro** de textos del dominio (temporización,
+  calculadoras, explicaciones): con expresiones regulares se estropearían «§16.2» o
+  «1.2.3». Pendiente: que el dominio entregue los números aparte.
+
+**Cadenas.** `ui/textos_digital.py`: `t(clave, **campos)`, un diccionario por idioma y
+`usar(idioma)`, que se niega si al idioma le falta alguna clave del español (`faltan`).
+Están migradas 34 claves:
+- los 12 títulos de las pestañas de la página;
+- los textos del cálculo en segundo plano de Álgebra y Karnaugh: «Calculando…», avance,
+  «Cancelar» y sus nombres accesibles, cancelado, error;
+- la descripción textual y la leyenda de valores del editor.
+
+**No** hay textos en inglés: la estructura está preparada, el contenido no.
+
+**Inventario con trinquete.** Un criterio fijo (AST) cuenta los literales de texto pasados a
+`setText`, `QPushButton`, `addTab`, `setToolTip`, `setAccessibleName`… en `ui/digital_*.py`,
+`logic_analyzer.py` y `waveform.py`.
+- Quedan **551**; la prueba falla si sube (texto nuevo fuera del catálogo) y pide que se
+  actualice la cifra si baja.
+- Es un indicador, no un recuento exacto: no ve los textos armados en el dominio ni en
+  tablas de datos.
+
+**Evidencia** (`test_dl13_textos_regional.py`, 28 pruebas):
+- 16 casos de `numero` en `es_ES` y `en_US`, más uno de 45 cifras que no pierde ninguna;
+- ejes con región española (coma) y con la región C (punto), y el resumen de la onda;
+- toda clave usada existe y ninguna sobra; campos de formato; un idioma incompleto no se
+  puede usar;
+- con un «idioma» de prueba (el español entre corchetes), los botones, los nombres
+  accesibles, la pestaña «Descripción» y la leyenda cambian: no están fijos en el código;
+- los 12 `addTab` de la página leen el catálogo;
+- el trinquete, y un caso que muestra que el inventario detecta un literal.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -415,6 +460,11 @@ pines de un MSI o subcircuito) y adónde va cada salida. Sigue el formato de §1
   cancelación solo está medido con las funciones de las pruebas: una de álgebra y una
   multisalida. Espresso, multiplexor, decodificador y ROM no tienen puntos de cancelación
   propios; solo se cancelan si pasan por QM.
+- Cadenas y números (corte 7):
+  - migración **parcial**: ≈ 6 % de los literales de las vistas y nada del dominio;
+  - el inventario es un indicador con un criterio fijo, no un recuento exacto;
+  - no se ha probado la app con otro idioma real ni con la región de un usuario real;
+  - las entradas numéricas no aceptan coma decimal.
 - Descripción y valores (corte 6):
   - no se ha probado con un lector de pantalla real (NVDA, Orca) ni la calidad del texto
     leído en voz alta;
@@ -531,6 +581,19 @@ OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovide
 - Hay, por tanto, una prueba intermitente sin identificar en este conjunto: abierto.
 - **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
 
+### Corte 7 (2026-12-08)
+
+```
+OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -n 4 -rf \
+    tests/test_dl13_*.py tests/test_dl1_ui_algebra.py tests/test_dl2_ui_karnaugh.py \
+    tests/test_dl3_ui_editor.py tests/test_f8q*.py tests/test_architecture.py \
+    tests/test_dl_pipeline_lista.py
+```
+
+- **1017 passed, 2 xfailed**, salida 0, 114 s. Incluye las pruebas F8-Q del analizador
+  (`waveform.py`, `logic_analyzer.py`).
+- **No ejecutados:** la batería completa, la CI de GitHub y la CI local.
+
 ## 6. Siguientes cortes propuestos
 
 1. QM de 10 variables: sigue sin certificar. El corte 4 descartó la relajación lagrangiana
@@ -539,6 +602,8 @@ OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovide
    que hoy no es dependencia de la app.
 2. ~~Álgebra con 8 variables: 192 s y `EXPRESSION_LIMIT`~~: hecho en el corte 5 (§3.5).
 3. ~~Descripción textual del circuito; `0/1/X/Z` no solo por color~~: hecho en el corte 6 (§3.6).
-4. Cadenas centralizadas y formato regional de números.
+4. Cadenas centralizadas y formato regional: **parciales** desde el corte 7 (§3.7). Falta
+   migrar los 551 literales que quedan, sacar los números de los textos del dominio,
+   aceptar la coma decimal en las entradas y, si se decide, los textos en inglés.
 5. Documentación de usuario.
 6. Auditoría de §18.2 y certificación final (tras DL-11 esquemas y la decisión sobre Ollama).

@@ -20,6 +20,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from academic_core.ui.regional import numero
 from academic_core.ui.theme import current_tokens
 
 MARGEN_IZQ = 90
@@ -113,7 +114,8 @@ class OndaWidget(QWidget):
         partes = []
         for nombre, inicial, cambios in self._senales:
             ts = tramos_de(inicial, cambios, self._fin)
-            partes.append(f"{nombre}: " + ", ".join(f"{v} de {a} a {b}" for a, b, v in ts))
+            partes.append(f"{nombre}: " + ", ".join(f"{v} de {numero(a)} a {numero(b)}"
+                                                    for a, b, v in ts))
         return "; ".join(partes)
 
     def paintEvent(self, _event):
