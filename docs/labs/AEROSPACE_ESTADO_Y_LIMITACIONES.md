@@ -1,0 +1,122 @@
+# AerospaceLab — estado, lo que falta y limitaciones (2026-12-08)
+
+> Resumen honesto del estado del laboratorio aeroespacial al integrar la rama `claude/inspiring-bardeen-vnri8p`
+> en `main`. Rige AGENTS.md: sin evidencia no hay afirmación. Este documento **no certifica nada**. La puerta
+> de certificación de A-01, A-02 y A-03 sigue en **NO CERTIFICADO**.
+
+## 1. Resumen en una tabla
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Está certificado A-01/A-02/A-03? | **No.** `python tools/aero_cert_gate.py` sale con 1: 51 ítems pendientes de 158. |
+| ¿Está implementado todo el inventario de A-01/A-02/A-03? | Sí, en el sentido de que **no queda ningún HUECO**. Cada ítem tiene código y tests. 7 ítems siguen PARCIAL (§4). |
+| ¿Está validado todo con exámenes oficiales? | **No.** 87 ítems son OFICIAL. Los 51 restantes tienen solo fuente publicada no oficial, oráculos internos o una validación parcial. |
+| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md`, sin inventario ni puerta. |
+| ¿Pasa la suite? | En local, sí. La suite `-k "aero or orbital"` dio **4105 pasan, 158 xfail estrictos, 0 fallos, 0 errores, 0 omitidos**, pero se lanzó antes de los cuatro últimos commits del motor. Los 8 ficheros de test afectados por esos commits se ejecutaron aparte: 181 pasan y 2 son xfail. La CI de GitHub corre en el PR de integración (§8). |
+
+## 2. Cómo leer los estados
+
+Los estados están definidos en `tools/aero_cert_inventario.py` y se resumen en `AEROSPACE_CERTIFICACION_A01_A03.md`.
+
+- **OFICIAL**: el motor resuelve, por su entrada pública, un ejercicio de un examen, libro o norma con solución impresa, y coincide. La tolerancia es una unidad del último dígito impreso. Solo esto certifica.
+- **PUBLICADA**: coincide con una fuente publicada no oficial (Braeunig, apuntes web, fuentes secundarias). No certifica.
+- **ORACULO**: implementado y comprobado con identidades, segundos caminos, casos límite y mutaciones, pero sin caso oficial. No certifica.
+- **PARCIAL**: el test tiene que aportar datos o pasos que no están en el enunciado. No cuenta como resuelto por el motor.
+- **HUECO**: no implementado. Hoy no hay ninguno.
+- **NA**: no aplica a certificación por examen (parser, arquitectura, presentación, interfaz), con motivo documentado.
+
+## 3. Estado por familia (salida de la puerta, 2026-12-08)
+
+| Familia | OFICIAL | PUBLICADA | ORACULO | PARCIAL | HUECO | NA | Pendientes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A-01 Mecánica orbital y propulsión | 65 | 10 | 8 | 4 | 0 | 10 | 22 |
+| A-02 Tierra, visibilidad y astrometría | 10 | 2 | 10 | 2 | 0 | 3 | 14 |
+| A-03 Propagación y antenas (UIT) | 12 | 0 | 14 | 1 | 0 | 0 | 15 |
+| **Total** | **87** | **12** | **32** | **7** | **0** | **13** | **51** |
+
+La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_A03.md`. Se regenera con la puerta.
+
+## 4. Lo que falta, por qué y qué haría falta
+
+### A-01 (22 pendientes)
+
+| Grupo | Ítems | Estado | Qué falta |
+|---|---|---|---|
+| Solo con Braeunig o una web publicada | AM-12b, AS-01b, AS-04, AS-06, AS-07, AS-08, AS-09, AS-13, AS-27, AS-28 | PUBLICADA | Un examen o libro con solución impresa que el motor reproduzca. Las fuentes revisadas no lo traen o no coinciden (lista de descartes en `AEROSPACE_VALIDACION_OFICIAL.md`). |
+| Sin caso oficial | AT-10e, AM-16, AM-17, AS-11c, AS-23, AS-25, AS-25g, AS-33h | ORACULO | Caso oficial. AS-33h: el caso ASU L5 tiene una errata. AS-23: ASU L13 (Tundra) tiene una errata no reproducible y VT cap. 14 no trae solución. |
+| El motor no lo resuelve entero desde el enunciado | AS-10 (arrastre y vida), AS-14b (garganta y tobera adaptada), AS-15 (cámara de combustión), AS-16b (Saint-Robert y densidad de mezcla) | PARCIAL | Ampliar el motor para que no tenga que aportar datos el test, y además un caso oficial. |
+
+### A-02 (14 pendientes)
+
+| Grupo | Ítems | Estado | Qué falta |
+|---|---|---|---|
+| Geometría de órbita general | TV-03 (subpunto), TV-04 (ángulos y ρ̇), TV-05 (Doppler), TV-06 (ventanas), TV-11 (sombra cónica), TV-15 (ventanas con J2), TV-20 (propagación J2) | ORACULO | Caso oficial. El ejemplo CTS de KFUPM se descartó por una errata en E (ver descartes). |
+| Astrometría | TV-12 (nutación y oblicuidad), TV-21 (lugar aparente de una estrella) | PUBLICADA | Meeus solo a través de fuente secundaria: hace falta la edición impresa o un examen. |
+| Astrometría | TV-13 (precesión), TV-14 (refracción), TV-17 (ángulos aparentes) | ORACULO | Caso oficial. La cadena IAU 1976/1980 sí es OFICIAL por SOFA, pero en otro motor (`earth_attitude`, ítem propio). |
+| Validación parcial | TV-01 (Sol aparente), TV-22 (cobertura frente a una patente) | PARCIAL | TV-01: α discrepa 1,5E-5° del valor transcrito por la fuente secundaria (xfail). TV-22: la patente no es fuente oficial y el caso no es completo. |
+
+### A-03 (15 pendientes)
+
+| Ítems | Estado | Motivo |
+|---|---|---|
+| UP-11 (S.580), UP-12 (P.2145, 8 meses), UP-13 (diversidad no GSO), UP-14 (P.1511 ecs. 3-4), UP-15 (gases: ángulo negativo y reciprocidad), UP-16 (P.835 estacional), UP-17 (exceso de camino), UP-18 (vapor, método 2), UP-19 (XPD escalado), UP-20 (XPD estadística conjunta), UP-21 (Nwet desde t y H), UP-23 (lluvia, ecs. 24-26), UP-24 (S.465-6), UP-27 (RR Ap. 8) | ORACULO | Las Recomendaciones y las hojas de validación de la UIT no traen ejemplo numérico para esos apartados. Se validan con identidades, continuidad, implementaciones de referencia en float y mutaciones. |
+| UP-25 (P.1511 §3, ángulos de visión) | PARCIAL | El radio GSO se adoptó tras ajustar contra el resultado. |
+
+## 5. Limitaciones técnicas conocidas
+
+- **Alcance de modelos:**
+  - orientación terrestre solo IAU 1976/1980/1982/1994; IAU 2000A y 2006/2000A no están implementados;
+  - J2 secular y arrastre educativos, sin SGP4/TLE, sin perturbaciones de Sol y Luna de alta fidelidad, sin presión de radiación y sin tres cuerpos;
+  - propulsión limitada a lo inventariado (tobera ideal, Tsiolkovsky, etapas y cámara de combustión con datos dados).
+- **Fallo cerrado deliberado** (devuelve UNSUPPORTED o INVALID en vez de un valor dudoso):
+  - lóbulo principal de S.465;
+  - Apéndice 8 con Gmax ≤ 9,3 dB y en el solape φb ≤ φ < φr;
+  - acimut de lanzamiento con órbitas retrógradas o ecuatoriales, o con i < |φ|;
+  - fechas fuera de la tabla de segundos intercalares (válida hasta 2028);
+  - transición de Barrowman con datos incompletos.
+- **Precisión:**
+  - el camino principal usa `Decimal` con precisión 50;
+  - algunos segundos caminos y oráculos van en `float`: Simpson, Newton en la hipérbola, `itur` 0.4.0 para P.835, vectores. Las comparaciones con ellos llevan tolerancias amplias documentadas en cada test.
+- **Mapas UIT:**
+  - las recomendaciones que usan mapas digitales (P.837, P.839, P.836, P.840, P.453, P.1511, P.2145…) necesitan una caché local (`ACADEMIC_CORE_ITU_MAPS` o `<user_data_dir>/itu_maps`);
+  - sin mapas, esos tests **se saltan como NO VERIFICADO**. Solo se descargan con `ACADEMIC_CORE_ITU_MAPS_DOWNLOAD=1`;
+  - en la ejecución local citada en §1 los mapas estaban en caché, en la CI probablemente no. Un verde de CI no prueba esos casos.
+- **Discrepancias oficiales:** 158 xfail estrictos. Son casos oficiales en los que el motor no coincide con la cifra impresa, casi siempre por redondeo intermedio o erratas de la fuente. Cada uno lleva su diagnóstico. Si alguno empezara a pasar, la suite fallaría (strict).
+- **Tolerancia:** una unidad del último dígito impreso. Coincidir con 3-4 cifras no prueba que todas las cifras del motor sean exactas.
+
+## 6. Qué no está demostrado
+
+- Que el motor sea correcto en general. Cada coincidencia valida solo ese ejercicio con esos datos (reglas 1-2).
+- Que el inventario de A-01/A-02/A-03 sea exhaustivo para un temario aeroespacial. Es el alcance que hemos definido.
+- A-04 a A-07: tienen validaciones oficiales NPTEL sueltas, pero no hay inventario ni puerta, así que no se puede afirmar su cobertura.
+- Los ítems ORACULO: los oráculos son independientes de la implementación en lo posible, pero no sustituyen a una solución oficial.
+
+## 7. Cómo reproducir
+
+```bash
+PYTHONPATH=src python3 tools/aero_cert_gate.py
+```
+
+```bash
+PYTHONPATH=src python3 -m pytest -q -p no:cacheprovider tests/ -k "aero or orbital"
+```
+
+```bash
+PYTHONPATH=src ACADEMIC_CORE_ITU_MAPS=/ruta/a/cache python3 -m pytest -q tests/test_aero_propagacion_lluvia_mapas.py
+```
+
+La puerta sale con 1 mientras haya pendientes. La suite completa tarda horas en local, sobre todo por los mapas UIT y los tests marcados `slow`.
+
+## 8. Evidencia de ejecución en esta integración
+
+- **Local, `-k "aero or orbital"`:** 4105 pasan, 158 xfail, código de salida 0. Se lanzó antes de los commits de Barrowman, del eclipse con dos radios, del acimut de lanzamiento y del Apéndice 8.
+- **Local, los 8 ficheros afectados por esos commits:** 181 pasan y 2 xfail.
+- **CI de GitHub:** se ejecuta en el PR de integración a `main`. Su resultado consta en el PR, no en este documento.
+
+## 9. Documentos relacionados
+
+- `AEROSPACE_CERTIFICACION_A01_A03.md`: salida completa de la puerta, ítem a ítem.
+- `AEROSPACE_VALIDACION_OFICIAL.md`: índice de validaciones oficiales y lista de fuentes descartadas (con el motivo).
+- `AEROSPACE_VALIDACION_OFICIAL_*.md`: un documento por fuente (casos, tolerancias, xfail con diagnóstico).
+- `AEROSPACE_AE_*_MATRIX.md`: matrices de trazabilidad por motor.
+- `COVERAGE_CATALOG.md` §A-01 a §A-07 y `AEROSPACE_LAB.md` (especificación y alcance excluido, §1.4).

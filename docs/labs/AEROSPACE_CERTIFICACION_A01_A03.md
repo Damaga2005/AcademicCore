@@ -7,6 +7,8 @@
 >
 > Además de la puerta, certificar exige que pasen la suite local y la CI de GitHub. Esta última no se ha ejecutado.
 
+> Resumen de estado, lo que falta y las limitaciones: `AEROSPACE_ESTADO_Y_LIMITACIONES.md`.
+
 ## Salida actual de la puerta
 
 ```

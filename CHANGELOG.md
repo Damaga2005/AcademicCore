@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-08 — AerospaceLab: documento de estado y limitaciones para integrar en main
+
+- Nuevo `docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md`: estado por familia, pendientes con su motivo, limitaciones técnicas, qué no está demostrado y cómo reproducir.
+- A-01/A-02/A-03 siguen **NO CERTIFICADO** (51 de 158 pendientes). A-04 a A-07 no tienen inventario ni puerta.
+
 ## 2026-12-08 — AerospaceLab: diagrama de estación terrena del Apéndice 8 del RR (UP-27)
 
 - Motor: `appendix8_earth_station_pattern` (lóbulo principal, G1, lóbulos laterales y trasero; casos D/λ ≥ 100 y < 100), según el patrón ITU APL APERR_001V01.
