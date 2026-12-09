@@ -75,6 +75,7 @@ from academic_core.application.digital_design import (
 )
 from academic_core.application.digital_galeria import EJEMPLOS, ejemplo
 from academic_core.domain.digital import descripcion as DESC
+from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital import msi as M
 from academic_core.domain.digital import visores as V
 from academic_core.domain.digital.esquema import BLOQUES, MSI, SUB
@@ -420,7 +421,7 @@ class DigitalEditorView(QWidget):
     def set_msi_params(self, eid: str, texto: str) -> bool:
         """Cambia los parámetros de un componente a partir de su texto JSON."""
         try:
-            params = json.loads(texto)
+            params = json_seguro.cargar(texto)
         except ValueError as exc:
             self.hint.emit(TX.t("editor.parametros_json_no_valido", msg=exc.msg))
             return False
@@ -487,7 +488,7 @@ class DigitalEditorView(QWidget):
     def paste(self, text: str | None = None):
         text = QApplication.clipboard().text() if text is None else text
         try:
-            frag = json.loads(text)
+            frag = json_seguro.cargar(text)
         except (ValueError, TypeError):
             self.hint.emit(TX.t("editor.portapapeles_no_contiene_fragmento"))
             return None

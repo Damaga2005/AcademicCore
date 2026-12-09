@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
+from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital.seq import asincrono as A
 from academic_core.domain.digital.seq import biestables as B
 from academic_core.domain.digital.seq import fsm as F
@@ -67,7 +68,7 @@ class Diagrama:
     @classmethod
     def desde_json(cls, texto: str) -> Diagrama:
         try:
-            d = json.loads(texto)
+            d = json_seguro.cargar(texto)
         except (TypeError, ValueError) as exc:
             raise _bad(f"JSON no válido: {exc}") from None
         if not isinstance(d, dict) or d.get("schema") != SCHEMA:

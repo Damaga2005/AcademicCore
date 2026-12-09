@@ -122,6 +122,9 @@ class PalabraOCR:
 # -- dependencias ----------------------------------------------------------------------------
 
 def _cv():
+    # OpenCV rechaza al decodificar lo que pase de este número de píxeles (solo si se fija
+    # antes de importarlo): así no reserva memoria para una imagen enorme (DL-13 corte 14)
+    os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(MAX_PIXELES))
     try:
         import cv2
         import numpy as np
@@ -173,6 +176,13 @@ def exigir() -> None:
 
 # -- imagen ----------------------------------------------------------------------------------
 
+def _lados_png(datos: bytes) -> tuple[int, int] | None:
+    """(ancho, alto) de la cabecera de un PNG, sin decodificar los píxeles."""
+    if datos[:8] != b"\x89PNG\r\n\x1a\n" or len(datos) < 24 or datos[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(datos[16:20], "big"), int.from_bytes(datos[20:24], "big")
+
+
 def cargar(datos: bytes):
     """Imagen (bytes de PNG, JPEG, BMP, TIFF…) → matriz de grises ``uint8``."""
     cv2, np = _cv()
@@ -180,8 +190,14 @@ def cargar(datos: bytes):
         raise InfrastructureError("IMAGEN: no hay datos")
     if len(datos) > MAX_BYTES:
         raise InfrastructureError("IMAGEN: el fichero pasa de 50 MiB")
+    lados = _lados_png(bytes(datos))
+    if lados and (lados[0] > MAX_LADO or lados[1] > MAX_LADO or lados[0] * lados[1] > MAX_PIXELES):
+        raise InfrastructureError(f"IMAGEN: demasiado grande ({lados[0]}×{lados[1]})")
     buf = np.frombuffer(bytes(datos), dtype=np.uint8)
-    img = cv2.imdecode(buf, cv2.IMREAD_UNCHANGED)
+    try:
+        img = cv2.imdecode(buf, cv2.IMREAD_UNCHANGED)
+    except cv2.error:                       # cabecera imposible o más píxeles que el límite
+        raise InfrastructureError("IMAGEN: no es una imagen que se pueda leer") from None
     if img is None:
         raise InfrastructureError("IMAGEN: no es una imagen que se pueda leer")
     h, w = img.shape[:2]

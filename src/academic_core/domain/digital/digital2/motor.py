@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from itertools import pairwise
 
+from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital.digital2 import valores as V
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
@@ -273,7 +274,7 @@ class Traza:
     @classmethod
     def desde_json(cls, texto: str) -> Traza:
         try:
-            d = json.loads(texto)
+            d = json_seguro.cargar(texto)
             if d.get("schema") != SCHEMA_TRAZA:
                 raise _bad(f"se esperaba {SCHEMA_TRAZA}")
             ini = {c["red"]: V.valor(c["inicial"]) for c in d["canales"]}
@@ -282,7 +283,7 @@ class Traza:
             return cls(tiempo(d["inicio"]), tiempo(d["fin"]), ini, cam)
         except ValidationError:
             raise
-        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:   # «[1,2]»: sin .get
             raise _bad(f"traza no válida: {exc}") from None
 
 
@@ -713,7 +714,7 @@ def circuito_digest(c: Circuito) -> str:
 
 def circuito_desde_json(texto: str) -> Circuito:
     try:
-        d = json.loads(texto)
+        d = json_seguro.cargar(texto)
     except (TypeError, ValueError) as exc:
         raise _bad(f"JSON de circuito no válido: {exc}") from None
     if not isinstance(d, dict) or d.get("schema") != SCHEMA_CIRCUITO:

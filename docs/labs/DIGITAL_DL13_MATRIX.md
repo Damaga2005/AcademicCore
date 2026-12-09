@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 13)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 14)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 13 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 14 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -23,7 +23,9 @@ vuelve a la cota lagrangiana para QM, ahora sobre la clave entera: 8 variables c
 variables se certifica en 6 de 8 funciones medidas, aún por encima de 10 s (§3.12). El corte 13
 lleva al catálogo los nombres de los registros del dominio y de la aplicación que muestran las
 vistas (de 106 textos fijos a 4) y acepta la coma decimal en listas de pares, en listas de
-números separadas con «;» y en los campos de un número que faltaban (§3.13). Queda un
+números separadas con «;» y en los campos de un número que faltaban (§3.13). El corte 14 audita
+tres puntos que nadie había revisado: entradas hostiles (arregla tres fallos que se escapaban
+sin un error de la app), privacidad (sin red) y fuentes escalables (§3.14). Queda un
 objetivo de rendimiento sin cumplir (QM de 10 variables en < 10 s), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -43,7 +45,7 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 | Descripción **textual** del circuito para lectores de pantalla | `domain/digital/descripcion.py`; pestaña «Descripción» del editor (Ctrl+Mayús+D), resumen como descripción accesible del lienzo | `test_dl13_descripcion_valores.py` | **hecho** (corte 6), sin probar con un lector de pantalla real |
 | `0/1/X/Z` distinguibles **no solo por color** | `_estilo_cable` y `etiqueta_valor` del editor: 1 grueso, 0 fino, X raya y punto, Z discontinuo; valor escrito junto al cable en el dibujo detallado | `test_dl13_descripcion_valores.py::test_cero_uno_x_z_se_distinguen_sin_color` | **hecho** (corte 6) en los cables del editor. Los visores (LED, 7 segmentos) ya marcaban lo desconocido con «?» y discontinuo |
 | Alto contraste y daltonismo | `ui/theme.py`, `ui/vision_color.py` (comunes a la app) | pruebas de UX de la app | existía (no específico de digital; no auditado en el lienzo digital) |
-| Fuentes escalables | — | — | **no auditado** |
+| Fuentes escalables | las vistas digitales no fijan tamaños de letra salvo los rótulos del lienzo (siguen al zoom) y los de la onda (relativos a la letra actual); el tamaño lo da el tema común | `test_dl13_privacidad_entradas.py`: inventario de llamadas que fijan tamaños; la página con la letra del tema a 28 px | **parcial** (corte 14): más de 400 controles siguen la letra del tema; los que no, son componentes comunes con tamaño propio en `ui/theme.py` (títulos, etiquetas de clave, «píldoras»); la app no tiene ajuste de tamaño de letra; no se ha probado el escalado del sistema |
 | Reducción de movimiento | `ui/motion.py` | `tests/test_ux_motion.py` | existía (común a la app) |
 | Tablas y pasos como texto navegable | tablas `QTableWidget`/texto en DL-0/DL-1 | `test_dl1_ui_algebra.py` | existía (no auditado de forma exhaustiva) |
 | Lector de pantalla real | — | — | **no probado** (solo el árbol de `QAccessible` en modo offscreen) |
@@ -84,8 +86,8 @@ actualizar la matriz).
 | Exportación: nombres saneados, sin sobrescribir sin confirmar | `digital_intercambio.escribe_fichero` | pruebas DL-10 | existía |
 | Imágenes solo locales (D1) | Tesseract/OpenCV locales | `test_architecture.py` (capas) | existía; **Ollama no instalado**: el aviso por host no local no se ha probado con él |
 | Oráculos externos sin shell, con tiempo máximo y directorio temporal | `application/digital_externos.py` (`subprocess.run` con lista de argumentos, `timeout`) | `test_dl10_externos.py::test_tiempo_agotado_es_error` | existía |
-| Entradas hostiles (JSON profundo, BLIF malicioso, imágenes corruptas) | — | pruebas dispersas por fase | **no auditado** en conjunto |
-| Sin telemetría; sin compartir sin acción explícita | — | — | **no auditado** |
+| Entradas hostiles (JSON profundo, BLIF malicioso, imágenes corruptas) | `domain/digital/json_seguro.py` (profundidad y tamaño antes de decodificar) en todo JSON que llega de fuera; cabecera del PNG y límite de píxeles de OpenCV antes de decodificar; topes que ya existían en BLIF, PLA, CSV y trazas | `test_dl13_privacidad_entradas.py`: 9 entradas × 9 textos hostiles, 6 imágenes hostiles, portapapeles, parámetros y ejercicios; inventario de `json.loads` | **hecho** (corte 14) en las entradas y los casos de la prueba; 3 defectos arreglados (§3.14) |
+| Sin telemetría; sin compartir sin acción explícita | el código digital no importa nada de red | `test_dl13_privacidad_entradas.py`: ningún módulo de red en 100+ ficheros; la página construida y usada sin una sola conexión; procesos solo la consulta local de Tesseract; los oráculos y el OCR no se llaman al construir las vistas | **hecho** (corte 14) para la página digital y los flujos probados; la ventana principal comprueba Stirling PDF en `127.0.0.1` (común a la app, fuera de DL-13) |
 
 ### 1.5 Criterios globales (§18.2)
 
@@ -122,12 +124,12 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos (con prueba) | 23: nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R2 con 8 variables (corte 12, en las 30 funciones de la prueba), R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1 a 11 (cada uno en los casos que dice 1.5), criterio 12 (en local) |
+| Hechos (con prueba) | 25: entradas hostiles y sin red (corte 14), nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R2 con 8 variables (corte 12, en las 30 funciones de la prueba), R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1 a 11 (cada uno en los casos que dice 1.5), criterio 12 (en local) |
 | Medidos y no cumplen | 1: R2 con 10 variables (certificada desde el corte 12, pero en ~20 s) |
-| Parciales | 3: R5 (tiempo cumple; barra de actividad, no de porcentaje), cadenas centralizadas, formato regional |
+| Parciales | 4: R5 (tiempo cumple; barra de actividad, no de porcentaje), cadenas centralizadas, formato regional, fuentes escalables |
 | Existían (fases anteriores o comunes a la app) | 10 |
 | Pendientes | 1: certificación final |
-| No auditados / no probados / no comprobados | 4 |
+| No auditados / no probados / no comprobados | 1: lector de pantalla real (los otros 3 se auditaron en el corte 14) |
 
 ## 3. Defectos encontrados y arreglados en el corte 1
 
@@ -781,6 +783,63 @@ usan las vistas, el catálogo o `regional`: 2 000 passed, 68 skipped, 1 xfailed 
 - la regla de pares no distingue «a=1,2» (decimal) de una lista mal separada; se elige decimal;
 - no se ha probado con un idioma real ni con usuarios.
 
+### 3.14 Corte 14: entradas hostiles, privacidad y fuentes
+
+Tres puntos de la tabla 1 que ningún corte había revisado.
+
+**Entradas hostiles.** Un banco de textos hostiles contra cada entrada que lee datos de fuera:
+diseño (abrir archivo), BLIF, PLA, CSV, traza del analizador, marca de imagen, diagrama de
+estados, traza y circuito de 5 valores. Los textos: vacío, NUL, 200 000 «[» anidados, 50 000
+objetos anidados, 5 millones de caracteres, Latin-1, número enorme, tipos cambiados y una
+lista en lugar de un objeto. Además, imágenes: PNG que dice 100 000 × 100 000, PNG «bomba» de
+14 000 × 14 000 (200 MB de ceros en 190 kB), JPEG que dice 60 000 × 60 000, basura, PNG
+truncado y un SVG con entidad externa. La regla: o devuelve algo o da un error de la app
+(`AcademicCoreError`), y en menos de 5 s.
+
+Defectos encontrados y arreglados:
+1. **JSON profundo**: `json.loads` es recursivo y lanza `RecursionError`, que no es
+   `ValueError` y se escapaba de los `except`. Pasaba al abrir un diseño, un ejercicio, un
+   contenido de proyecto o al pegar del portapapeles. Ahora todo JSON que llega de fuera pasa
+   por `domain/digital/json_seguro.cargar`: mide la profundidad sin recursión (máx. 200) y el
+   tamaño (máx. 20 millones de caracteres) **antes** de decodificar, y rechaza con
+   `JSONDecodeError`. Una prueba inventaría los `json.loads` que quedan: solo los de textos
+   que escribió la propia app (historial, deshacer, la base de datos y dos copias internas).
+2. **PNG con cabecera gigante**: OpenCV lanzaba `cv2.error`. Ahora la cabecera del PNG se lee
+   antes de decodificar, OpenCV recibe el mismo límite de píxeles
+   (`OPENCV_IO_MAX_IMAGE_PIXELS`, si aún no estaba importado) y su error pasa a ser uno de la
+   app. Antes, la «bomba» se decodificaba entera (196 MB) antes de rechazarse.
+3. **Traza de 5 valores que es una lista**: `AttributeError` (no tiene `.get`); ahora es una
+   traza no válida.
+
+**Privacidad.** Ningún fichero del código digital (dominio, aplicación, vistas, catálogo, región,
+visión) importa un módulo de red. En ejecución: se construye la página, se recorren las
+pestañas y se ejecutan una calculadora y una captura con las conexiones prohibidas: ninguna
+conexión. El único proceso que se lanza al abrir la página es `tesseract --list-langs`, la
+consulta local de «Desde imagen» para decir si el OCR está instalado. Los oráculos externos y
+el OCR no se llaman desde ningún constructor de vista: solo desde botones. Fuera de DL-13: la
+ventana principal comprueba al arrancar el servicio de Stirling PDF en `127.0.0.1:8080`
+(común a la app, solo la propia máquina).
+
+**Fuentes.** Las vistas digitales no fijan tamaños de letra, salvo dos casos enumerados:
+- los rótulos del lienzo, que siguen al zoom;
+- los de la onda, un punto menos que la letra actual.
+
+Con la letra del tema a 28 px, más de 400 controles de la página la siguen. Los que no son
+componentes comunes con tamaño propio en `ui/theme.py`: títulos de página y tarjeta, etiquetas
+de clave y «píldoras». La app no tiene un ajuste de tamaño de letra; cambiarlo sería tocar el
+tema común, fuera del alcance de DL-13.
+
+**Evidencia:** `test_dl13_privacidad_entradas.py`, **97 passed**.
+
+**Lo que no cubre:**
+- las entradas de la lista y los casos del banco; no es un fuzzing exhaustivo ni prueba la
+  ausencia de otros fallos;
+- los límites de memoria se miden por tamaño y píxeles, no por la memoria real del proceso;
+- la prueba de red espía `socket` en este proceso: no ve hilos de bibliotecas nativas ni
+  conexiones abiertas antes de la prueba, y recorre solo los flujos nombrados;
+- el escalado del sistema (`QT_SCALE_FACTOR`, DPI) no se ha probado; ni un usuario con baja
+  visión.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -1131,3 +1190,5 @@ Los dos ficheros, de nuevo con los arreglos: **134 passed**.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
 6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10); el criterio 12 (suite completa), en local tras los cortes 11 y 12.
    Certificación final: tras DL-11 esquemas y la decisión sobre Ollama.
+7. ~~Auditar entradas hostiles, privacidad y fuentes~~: hecho en el corte 14 (§3.14); fuentes
+   **parcial**: un ajuste de tamaño de letra sería del tema común de la app.

@@ -31,6 +31,7 @@ from academic_core.domain.circuits.digital.components import ARITY_RANGE
 from academic_core.domain.circuits.digital.core import MAX_NETS
 from academic_core.domain.circuits.digital.trace import MAX_PROBES
 from academic_core.domain.digital import esquema as E
+from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital import visores as V
 from academic_core.errors import ValidationError
 
@@ -930,7 +931,7 @@ class DigitalDesign:
     @classmethod
     def from_json(cls, text: str | bytes) -> DigitalDesign:
         try:
-            doc = json.loads(text)
+            doc = json_seguro.cargar(text)
             if doc["schema"] not in (SCHEMA, SCHEMA_V2):
                 raise _bad("formato desconocido (se esperaba digital-design/1 o /2)")
             d = cls(str(doc["name"])[:64])

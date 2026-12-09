@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13 corte 14: entradas hostiles, privacidad y fuentes
+
+- Arreglado: un JSON muy anidado (diseño, ejercicio, contenido de proyecto, portapapeles) lanzaba `RecursionError` y se escapaba de los errores controlados. Todo JSON que llega de fuera pasa ahora por `domain/digital/json_seguro.py` (profundidad y tamaño medidos antes de decodificar).
+- Arreglado: un PNG que declara 100 000 × 100 000 píxeles hacía saltar `cv2.error`; la cabecera se mira antes de decodificar y OpenCV recibe el mismo límite de píxeles.
+- Arreglado: una traza de 5 valores que es una lista daba `AttributeError`.
+- Auditado: el código digital no importa nada de red y la página no abre conexiones en los flujos probados; las vistas no fijan tamaños de letra propios (salvo el lienzo, que sigue al zoom). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.14.
+
 ## 2026-12-09 - Diseño Digital, DL-13 corte 13: nombres del dominio al catálogo; coma decimal en listas
 
 - Los nombres que las vistas toman de los registros del dominio y de la aplicación (opciones, leyes, calculadoras, demos, plantillas, galería, tipos de ejercicio) pasan al catálogo de textos y se traducen al mostrarse: 268 claves nuevas (1 219 en total). Al abrir la página con otro idioma, los textos fijos bajan de 106 a 4, enumerados con su motivo.

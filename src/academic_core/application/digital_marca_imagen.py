@@ -28,6 +28,7 @@ import zlib
 from dataclasses import dataclass
 
 from academic_core.application.digital_design import DigitalDesign
+from academic_core.domain.digital import json_seguro
 from academic_core.errors import ValidationError
 
 CLAVE = "academiccore-digital-design"
@@ -179,7 +180,7 @@ def leer(datos: bytes | str) -> DisenoIncrustado | None:
     if len(texto.encode("utf-8")) > MAX_MARCA:
         raise MarcaNoValida("la marca pasa del límite")
     try:
-        doc = json.loads(texto)
+        doc = json_seguro.cargar(texto)
         ok = (isinstance(doc, dict) and doc.get("formato") == FORMATO
               and isinstance(doc.get("diseno"), str) and isinstance(doc.get("sha256"), str))
     except ValueError:

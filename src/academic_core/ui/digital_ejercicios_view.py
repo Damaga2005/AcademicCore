@@ -47,6 +47,7 @@ from academic_core.application.digital_proyectos import (
     TIPOS_CONTENIDO,
     DigitalProjectsService,
 )
+from academic_core.domain.digital import json_seguro
 from academic_core.errors import AcademicCoreError, ValidationError
 from academic_core.ui import textos_digital as TX
 
@@ -352,7 +353,7 @@ class DigitalEjerciciosView(QWidget):
     def abrir_ejercicio(self, texto: str) -> dict | None:
         """Un ejercicio del banco (JSON ``digital-exercise/1``), validado antes de abrirlo."""
         try:
-            crudo = json.loads(texto)
+            crudo = json_seguro.cargar(texto)
             if not isinstance(crudo, dict):
                 raise TypeError(TX.t("ejercicios.no_objeto_json"))
             self.ex.carga(crudo)
@@ -675,7 +676,7 @@ class DigitalEjerciciosView(QWidget):
                 valor = texto
             else:
                 try:
-                    valor = json.loads(texto)
+                    valor = json_seguro.cargar(texto)
                 except ValueError as e:
                     raise ValidationError("INVALID_INPUT: " + TX.t("ejercicios.invalid_input_json_no", e=e)) from None
             self.proy.guarda_contenido(self._p(), tipo, nombre, valor)

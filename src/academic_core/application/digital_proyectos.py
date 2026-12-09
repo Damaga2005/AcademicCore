@@ -48,6 +48,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from academic_core.application.digital_design import DigitalDesign
+from academic_core.domain.digital import json_seguro
 from academic_core.errors import AcademicCoreError, ValidationError
 
 ETIQUETAS = ("manual", "autoguardado", "antes de borrar", "restaurada")
@@ -327,7 +328,7 @@ def _valor_de(tipo: str, texto: str):
     if tipo == "fsm":
         from academic_core.application.digital_seq import Diagrama
         return Diagrama.desde_json(texto)
-    return json.loads(texto)
+    return json_seguro.cargar(texto)
 
 
 class DigitalProjectsService:
