@@ -929,8 +929,10 @@ un valor compuesto se arma con plantillas anidadas («a; b; c» de «Tamaños»)
 **Migrado:** sellos de todas las calculadoras; títulos, pasos, avisos, métodos y resultados de
 IEEE 754 (decodificar, codificar, operar), conversor y aritmética de bases, tamaños, memoria,
 dimensionado, reloj, frecuencia máxima y ancho de banda: 121 plantillas. La pestaña de
-calculadoras muestra valor, sello, avisos, pasos y la entrada del historial con `TX.mensaje`;
-«Copiar» sigue copiando el texto español con punto (dato).
+calculadoras muestra valor, sello, avisos, pasos y la entrada del historial con `TX.mensaje`.
+«Copiar» y «Copiar historial» copian lo mismo que se ve (idioma y región); con el español y el
+punto decimal, exactamente el `Resultado.texto()` de antes (`test_copiar_copia_lo_que_se_ve`).
+Los ficheros guardados siguen con el punto.
 
 **No migrado:** las demás calculadoras (enteros, códigos, líneas, multiplicación, coma fija,
 lógica, costes y retardos), los mensajes de error y el resto del dominio y de la aplicación
@@ -938,7 +940,7 @@ digitales: **1 918** textos armados sin plantilla (f-strings y literales con pal
 docstrings), contados por `test_inventario_de_textos_del_dominio`, que solo deja bajar la cifra.
 En la coma fija los valores se escriben como fracciones («3/8»), que no dependen de la región.
 
-**Evidencia** (`tests/test_dl13_mensajes.py`, **23 passed**):
+**Evidencia** (`tests/test_dl13_mensajes.py`, **24 passed**):
 - un `Mensaje` es el texto de siempre; `pickle`/`copy` conservan clave y campos; componerlo da
   `str` (comprobado, es el límite declarado);
 - qué campo es número (10 casos, incluidos `bool`, «1/3» y notación) y su texto exacto;

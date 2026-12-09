@@ -203,6 +203,43 @@ def test_la_vista_de_calculadoras_muestra_los_mensajes(qapp, en_espanol, idioma_
     assert "[valor exacto = 0,100000001490116119384765625]" in lineas
 
 
+def test_copiar_copia_lo_que_se_ve(qapp):
+    """«Copiar» y «Copiar historial» dan lo mismo que se ve: con el español y el punto decimal,
+    igual que ``Resultado.texto()`` de siempre; con la región española, con coma; con otro
+    idioma, traducido."""
+    from PySide6.QtWidgets import QApplication
+
+    from academic_core.ui.digital_calc_view import DigitalCalcView
+    v = DigitalCalcView()
+    v.elegir("ieee_dec")
+    v.widgets["bits"].setText("0x3DCCCCCD")
+    v.calcular()
+    v.elegir("reloj")
+    v.calcular()
+    v.copiar()
+    assert QApplication.clipboard().text() == v.ultimo.texto()       # región del contenedor
+    assert v.texto_historial() == v.historial.texto()
+    antes = QLocale()
+    QLocale.setDefault(ES)
+    try:
+        v.elegir("ieee_dec")
+        v.calcular()
+        v.copiar()
+        copia = QApplication.clipboard().text()
+        assert "0,100000001490116119384765625" in copia and "0.1000" not in copia
+        assert "0,100000001490116119384765625" in v.texto_historial()
+        TX.TEXTOS["prueba"] = {k: f"[{v_}]" for k, v_ in TX.ES.items()}
+        TX.usar("prueba")
+        try:
+            v.copiar()
+            assert QApplication.clipboard().text().startswith("[[")
+        finally:
+            TX.usar("es")
+            del TX.TEXTOS["prueba"]
+    finally:
+        QLocale.setDefault(antes)
+
+
 # -- inventario de lo que falta -------------------------------------------------------------
 
 #: textos armados del dominio y de la aplicación digitales fuera de ``Mensaje``: f-strings y

@@ -92,6 +92,11 @@ _VISTAS: dict[str, str] = {
     "calc.calcular": "Calcular",
     "calc.copiar": "Copiar",
     "calc.copiar_historial": "Copiar historial",
+    # lo que se copia: lo mismo que se ve (idioma y región), con la forma de Resultado.texto()
+    "calc.copia.titulo": "{titulo}: {valor}",
+    "calc.copia.aviso": "Aviso: {texto}",
+    "calc.copia.pasos": "Pasos:",
+    "calc.copia.entrada": "[{calculadora}]",
     "calc.crea_entrada_estos_bits": "Crea una entrada con estos bits como patrón de estímulo",
     "calc.enviar_algebra": "Enviar al álgebra",
     "calc.enviar_circuito": "Enviar al circuito",

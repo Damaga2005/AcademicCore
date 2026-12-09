@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13: «Copiar» copia lo que se ve
+
+- «Copiar» y «Copiar historial» de las calculadoras copian el resultado como se muestra: en el idioma en uso y con la coma de la región. Con el español y el punto decimal, el texto es el mismo que antes.
+
 ## 2026-12-09 - Diseño Digital, DL-13 corte 18: mensajes del dominio con los números aparte (calculadoras)
 
 - Nuevo `domain/digital/mensajes.py`: un `Mensaje` es el texto español de siempre (los resultados guardados y las pruebas no cambian) y además guarda la clave de su plantilla y los números como datos. La interfaz lo muestra con la plantilla del catálogo en el idioma en uso y con la coma de la región; la notación (otras bases, patrones, fracciones) no se toca.

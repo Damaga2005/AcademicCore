@@ -192,7 +192,10 @@ base (`0.0(0011)`), patrones y fracciones (`9/25`).
 Lo que sigue con punto decimal:
 - los demás textos que generan los motores: informes de temporización, las otras
   calculadoras, explicaciones;
-- lo que se copia con «Copiar» y los ficheros que se guardan.
+- los ficheros que se guardan.
+
+«Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la
+región. Pegado en un campo de un número, vale igual (la coma se acepta al escribir).
 
 Al **escribir** un número, en los campos de un solo valor vale tanto la coma de la región
 como el punto: «0,5» y «0.5». Ejemplos: inicio y fin de la captura, periodo, retardos.

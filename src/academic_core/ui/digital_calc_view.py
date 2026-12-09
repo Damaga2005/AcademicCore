@@ -41,6 +41,18 @@ def _msg(exc: AcademicCoreError) -> str:
     return exc.message.split(": ", 1)[-1]
 
 
+
+def texto_resultado(r) -> str:
+    """Lo que copia «Copiar»: lo mismo que se ve, en el idioma en uso y con los números de la
+    región (DL-13). Con el español y el punto decimal es igual que ``Resultado.texto()``."""
+    partes = [TX.t("calc.copia.titulo", titulo=TX.mensaje(r.titulo), valor=TX.mensaje(r.valor)),
+              TX.mensaje(r.sello)]
+    partes += [TX.t("calc.copia.aviso", texto=TX.mensaje(a)) for a in r.avisos]
+    if r.pasos:
+        partes.append(TX.t("calc.copia.pasos"))
+        partes += [f"  {TX.mensaje(p)}" for p in r.pasos]
+    return "\n".join(partes)
+
 class FormaDeOnda(QWidget):
     """Dibujo de un código de línea: un escalón por medio bit (niveles +1, 0, −1), separadores
     de bit y el bit encima. Solo pinta lo que le da el dominio (``datos["niveles"]``)."""
@@ -201,7 +213,7 @@ class DigitalCalcView(QWidget):
         self.btn_por_que.clicked.connect(self.por_que)
         self.hist.itemActivated.connect(self._recupera)
         self.btn_copiar_hist.clicked.connect(
-            lambda: QApplication.clipboard().setText(self.historial.texto()))
+            lambda: QApplication.clipboard().setText(self.texto_historial()))
         self.elegir(D.CALCULADORAS[0].id)
 
     # -- formulario ------------------------------------------------------------------------
@@ -339,7 +351,12 @@ class DigitalCalcView(QWidget):
 
     def copiar(self) -> None:
         if self.ultimo is not None:
-            QApplication.clipboard().setText(self.ultimo.texto())
+            QApplication.clipboard().setText(texto_resultado(self.ultimo))
+
+    def texto_historial(self) -> str:
+        """El historial como se ve: idioma en uso y números con la región (DL-13)."""
+        return "\n\n".join(TX.t("calc.copia.entrada", calculadora=TX.tr(D.calculadora(c).titulo))
+                           + "\n" + texto_resultado(r) for c, _v, r in self.historial.entradas)
 
     def _recupera(self, item) -> None:
         k = item.data(Qt.ItemDataRole.UserRole)
