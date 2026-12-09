@@ -14,7 +14,7 @@ import pytest
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.inverso_tramos import (
-    Incognita, Medida, Objetivo, despeja_fuentes, identifica_parametros,
+    Incognita, Medida, Objetivo, despeja, despeja_fuentes, identifica_parametros,
 )
 from academic_core.domain.circuits.circuits.spice import parse_spice
 from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, ModeloInconsistente
@@ -126,7 +126,7 @@ def test_rechazos_despeje():
     with pytest.raises(EntradaInvalida):
         despeja_fuentes(c, {}, [], [Medida.tension("m", "0", 1)])
     with pytest.raises(EntradaInvalida):
-        despeja_fuentes(c, {}, ["R1"], [Medida.tension("m", "0", 1)])
+        despeja_fuentes(c, {}, ["R9"], [Medida.tension("m", "0", 1)])   # no existe
     with pytest.raises(EntradaInvalida):
         despeja_fuentes(c, {}, ["V1", "V2"], [Medida.tension("m", "0", 1)])
     with pytest.raises(EntradaInvalida):
@@ -300,3 +300,34 @@ def test_fan_out_cero_y_rechazos():
         fan_out(c, mods, "V2", "c", niv)            # sin alimentación compartida
     with pytest.raises(EntradaInvalida):
         fan_out(c, mods, "R1", "c", niv, alimentacion=("V1",))
+
+
+# ----------------------------------------------------------------- despeje de resistencias
+
+def test_despeja_resistencia_formula_cerrada():
+    # divisor 10 V — R1 = 1k — m — R2 = ? — 0 con V(m) = 4 V: I = 6 mA, R2 = 4/6 kΩ = 2000/3
+    c = red("V1 a 0 10\nR1 a m 1k\nR2 m 0 1\n")
+    s = despeja(c, {}, ["R2"], [Medida.tension("m", "0", 4)])
+    assert s.valores == {"R2": F(2000, 3)}
+    assert s.solucion.v("m") - 4 <= F(1, 10**20)        # 2000/3 entra redondeado (28 cifras)
+    # dos incógnitas: fuente y resistencia; V(m) = 4 e I(R1) = 2 mA → V1 = 6 V, R2 = 2k
+    s = despeja(c, {}, ["V1", "R2"], [Medida.tension("m", "0", 4), Medida.corriente("R1", F(2, 1000))])
+    assert s.valores == {"V1": 6, "R2": 2000}
+
+
+def test_despeja_resistencia_no_positiva_e_indeterminada():
+    c = red("V1 a 0 10\nR1 a m 1k\nR2 m 0 1\n")
+    # V(m) = 12 V > 10 V exigiría R2 < 0: ningún estado (lineal) lo reproduce
+    with pytest.raises(ModeloInconsistente):
+        despeja(c, {}, ["R2"], [Medida.tension("m", "0", 12)])
+    # V(m) = 10 V: corriente nula → R2 «infinita»: indeterminado, no se inventa
+    with pytest.raises(ModeloInconsistente, match="indeterminado"):
+        despeja(c, {}, ["R2"], [Medida.tension("m", "0", 10)])
+
+
+def test_despeja_resistencia_con_diodo():
+    # V1 = 5 — R1 = ? — a — D(0.7) — 0, con I(R1) = 1 mA: R1 = 4.3k (D ON)
+    c = red("V1 in 0 5\nR1 in a 1\nD1 a 0 DX\n.model DX D\n")
+    s = despeja(c, {"D1": ModeloDiodo("D1", vgamma=F("0.7"))}, ["R1"],
+                [Medida.corriente("R1", F(1, 1000))])
+    assert s.valores == {"R1": 4300} and s.solucion.estados == {"D1": "ON"}

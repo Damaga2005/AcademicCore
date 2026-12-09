@@ -3,8 +3,8 @@
 
 Dos entradas públicas:
 
-* :func:`despeja_fuentes`: el valor de fuentes independientes **desconocidas** (V o I) a
-  partir de medidas del circuito (tensiones entre nodos, corrientes de R, fuentes y diodos).
+* :func:`despeja_fuentes` (o :func:`despeja`): el valor de fuentes independientes
+  **desconocidas** (V o I) o de resistencias desconocidas (desde el 2026-12-09) a partir de medidas del circuito (tensiones entre nodos, corrientes de R, fuentes y diodos).
   Es el problema «el circuito se ha probado en el laboratorio; determinar V1 y V2». Exacto:
   se enumeran todos los estados de diodos y BJT (como ``solve_piecewise_bjt``). En cada uno el
   circuito es lineal, así que cada medida es **afín** en las incógnitas. Con ``k`` incógnitas
@@ -34,8 +34,9 @@ Dos entradas públicas:
 
 Límites honestos:
 
-* ``despeja_fuentes`` solo despeja fuentes independientes (no R ni parámetros) y no admite
-  MOS. Un valor que no es decimal finito (p. ej. 10/3) entra en el circuito redondeado a
+* ``despeja_fuentes`` despeja fuentes independientes y resistencias (una R se sustituye por una
+  fuente de corriente incógnita, así que el sistema sigue siendo lineal); no despeja parámetros de
+  modelo y no admite MOS. Un valor que no es decimal finito (p. ej. 10/3) entra en el circuito redondeado a
   28 cifras (``Quantity`` es ``Decimal``): la comprobación final usa entonces una tolerancia
   de 1e-20.
 * ``identifica_parametros`` da **una** solución, la que alcanza Newton desde el valor inicial
@@ -53,7 +54,9 @@ from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.pasos import Traza
 from academic_core.domain.circuits.circuits.solver import resolver_dc
-from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, ModeloInconsistente, _qty
+from academic_core.domain.circuits.circuits.tramos import (
+    ModeloDiodo, ModeloInconsistente, _nuevo_ref, _qty,
+)
 from academic_core.domain.circuits.circuits.tramos_bjt import (
     ESTADOS_BJT, ModeloBJTTramos, SolucionTramosBJT, _comprueba, _equivalente, _kcl, _lee,
     _tension, caracteristica_bjt, niveles_logicos, solve_piecewise_bjt,
@@ -107,6 +110,8 @@ class SolucionInversa:
     indeterminados: tuple = ()
     refutados: tuple = ()
     traza: Traza = field(default_factory=Traza)
+    #: el circuito con los valores despejados (para seguir analizándolo)
+    circuito: Circuit | None = None
 
 
 def _valor_de(c: Component) -> Fraction:
@@ -216,9 +221,14 @@ def _medida_en_solucion(m: Medida, sol: SolucionTramosBJT) -> Fraction:
 
 def despeja_fuentes(circuito: Circuit, modelos: dict, incognitas, medidas,
                     traza: Traza | None = None) -> SolucionInversa:
-    """Despeja el valor de las fuentes independientes ``incognitas`` (refs de V o I) para
+    """Despeja el valor de las ``incognitas`` (refs de fuentes V o I, o de resistencias R) para
     que el circuito reproduzca ``medidas`` (lista de :class:`Medida`). ``modelos``: los
-    modelos a tramos de diodos y BJT (vacío si el circuito es lineal)."""
+    modelos a tramos de diodos y BJT (vacío si el circuito es lineal).
+
+    Una R desconocida se sustituye por una fuente de corriente de valor desconocido (su propia
+    corriente): el sistema sigue siendo lineal en las incógnitas. Resuelto, ``R = V/I`` en sus
+    bornes. Si ``I = 0`` el estado queda indeterminado (las medidas no fijan R), y si ``R ≤ 0``
+    el estado se refuta."""
     traza = Traza() if traza is None else traza
     comps = {c.ref.upper(): c for c in circuito.components}
     incs = [r.upper() for r in incognitas]
@@ -228,8 +238,8 @@ def despeja_fuentes(circuito: Circuit, modelos: dict, incognitas, medidas,
         raise EntradaInvalida("incógnita repetida")
     for r in incs:
         c = comps.get(r)
-        if c is None or c.type.upper() not in ("V", "I"):
-            raise EntradaInvalida(f"{r}: solo se despejan fuentes independientes V o I")
+        if c is None or c.type.upper() not in ("V", "I", "R"):
+            raise EntradaInvalida(f"{r}: solo se despejan fuentes independientes V o I y resistencias")
     medidas = list(medidas)
     if len(medidas) < len(incs):
         raise EntradaInvalida(f"{len(medidas)} medidas para {len(incs)} incógnitas: faltan datos")
@@ -242,8 +252,27 @@ def despeja_fuentes(circuito: Circuit, modelos: dict, incognitas, medidas,
     refs = sorted(diodos) + sorted(bjts)
     listas = [_estados_de(diodos[r]) if r in diodos else ESTADOS_BJT for r in refs]
     k = len(incs)
-    base = _con_valores(circuito, {r: 0 for r in incs})
-    unos = [_con_valores(circuito, {s: (1 if s == r else 0) for s in incs}) for r in incs]
+    # cada R incógnita se sustituye por una fuente de corriente (+ en el pin 1): su corriente
+    # +→− por dentro es la de la R del pin 1 al 2
+    usados = set(comps)
+    sust_r = {}
+    trabajo = Circuit(circuito.name)
+    for c in circuito.components:
+        r = c.ref.upper()
+        if r in incs and c.type.upper() == "R":
+            nuevo = _nuevo_ref(usados, "I")
+            usados.add(nuevo.upper())
+            sust_r[r] = nuevo.upper()
+            trabajo.add(Component(nuevo, "I", _qty(Fraction(0), "A"),
+                                  {"+": c.pins["1"], "-": c.pins["2"]}))
+        else:
+            trabajo.add(c)
+    trabajo.nets.update(circuito.nets)
+    lin = [sust_r.get(r, r) for r in incs]
+    medidas_t = [Medida(m.tipo, (sust_r[m.donde[0]],), m.valor)
+                 if m.tipo == "corriente" and m.donde[0] in sust_r else m for m in medidas]
+    base = _con_valores(trabajo, {r: 0 for r in lin})
+    unos = [_con_valores(trabajo, {s: (1 if s == r else 0) for s in lin}) for r in lin]
     traza.anade("CLASSIFY", "INVERSO", f"{k} incógnita(s) ({', '.join(incs)}) y "
                 f"{len(medidas)} medida(s); {len(refs)} elemento(s) a tramos",
                 motivo="en cada estado el circuito es lineal: medidas afines en las incógnitas")
@@ -257,7 +286,7 @@ def despeja_fuentes(circuito: Circuit, modelos: dict, incognitas, medidas,
             refutados.append((dict(est), f"el equivalente no resuelve ({exc})"))
             continue
         filas, ok = [], True
-        for m in medidas:
+        for m in medidas_t:
             vals = [_mide(m, t, i, eq, su, diodos) for (eq, su, t, i) in sols]
             if any(v is None for v in vals):
                 ok = False
@@ -277,15 +306,32 @@ def despeja_fuentes(circuito: Circuit, modelos: dict, incognitas, medidas,
                         despues=f"INDETERMINADO (rango {x} < {k})",
                         motivo="no se elige una solución entre infinitas")
             continue
-        valores = dict(zip(incs, x))
-        circ = _con_valores(circuito, valores)
+        circ = _con_valores(trabajo, dict(zip(lin, x)))
         exacto = all(_pot25(v.denominator) == v.denominator for v in x)
         tol = Fraction(0) if exacto else TOLERANCIA_REDONDEO
+        valores = {r: v for r, v in zip(incs, x) if r not in sust_r}
         try:
             equiv, sust, t, i = _resuelve_lineal(circ, diodos, bjts, est)
             ok, motivo = _comprueba(circuito, diodos, bjts, est, equiv, sust, t, i, tol)
+            for r, fuente in sust_r.items():
+                v = _tension(t, equiv, comps[r].pins["1"], comps[r].pins["2"])
+                ir = i.get(fuente)
+                if v is None or ir is None or ir == 0:
+                    ok, motivo = None, f"{r}: corriente nula, las medidas no fijan R"
+                    break
+                if v / ir <= 0:
+                    ok, motivo = False, f"{r} = {v / ir} no es positiva"
+                    break
+                valores[r] = v / ir
         except Exception as exc:
             ok, motivo = False, f"el circuito con las fuentes despejadas no resuelve ({exc})"
+        if ok is None:
+            indeterminados.append((dict(est), motivo))
+            continue
+        if ok:
+            valores = {r: valores[r] for r in incs}
+        if not all(_pot25(v.denominator) == v.denominator for v in valores.values()):
+            tol = TOLERANCIA_REDONDEO
         traza.anade("CHECK_ASSUMPTION", "INVERSO", "estado " + texto,
                     despues=("CONFIRMADA: " if ok else f"REFUTADA: {motivo}; ")
                     + ", ".join(f"{r} = {v}" for r, v in valores.items()),
@@ -318,7 +364,7 @@ def despeja_fuentes(circuito: Circuit, modelos: dict, incognitas, medidas,
     return SolucionInversa(valores=valores, solucion=sol,
                            todas=tuple((e, v) for e, v, _t in validas),
                            indeterminados=tuple(indeterminados), refutados=tuple(refutados),
-                           traza=traza)
+                           traza=traza, circuito=circ)
 
 
 def _pot25(d: int) -> int:
@@ -571,6 +617,9 @@ def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida:
                           iteraciones=it, traza=traza)
 
 
-__all__ = ["Medida", "SolucionInversa", "despeja_fuentes", "Incognita", "Objetivo",
+#: nombre general: despeja fuentes y resistencias
+despeja = despeja_fuentes
+
+__all__ = ["Medida", "SolucionInversa", "despeja_fuentes", "despeja", "Incognita", "Objetivo",
            "Identificacion", "identifica_parametros", "NIVELES", "CONSUMOS", "TOLERANCIA_REDONDEO",
            "TOLERANCIA_IDENTIFICA"]

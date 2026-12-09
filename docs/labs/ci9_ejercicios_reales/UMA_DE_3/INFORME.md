@@ -11,9 +11,9 @@ Fecha: 2026-12-07.
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **12** |
 | En alcance (enunciado, datos y respuesta oficial transcritos) | 11 |
-| **coincide** | **6** (UMA-DE3-04, 12 desde el 2026-12-08; UMA-DE3-01, 05, 08, 09 desde el 2026-12-09) |
+| **coincide** | **7** (UMA-DE3-04, 12 desde el 2026-12-08; UMA-DE3-01, 05, 07, 08, 09 desde el 2026-12-09) |
 | **discrepa** | **3** (UMA-DE3-10: 4 coinciden, 2 no; UMA-DE3-02: 6 coinciden (fan-out incluido), `VBEon` no; UMA-DE3-11: 4 coinciden, `P(vi)` no) |
-| **parcial** | **2** (UMA-DE3-07; UMA-DE3-06 desde el 2026-12-08) |
+| **parcial** | **1** (UMA-DE3-06 desde el 2026-12-08) |
 | **no soportado** | **0** |
 | **excluido** | **1** (UMA-DE3-03: sin solución oficial en el examen y duplicado de UMA-03) |
 
@@ -41,7 +41,9 @@ RTL con BJT a tramos) no se han vuelto a intentar con `tramos_bjt` en esta revis
 - **no soportado**: el fan-out de DE3-02 (resuelto más tarde el mismo día con `fan_out`: `n = 36`).
 
 Después, también el 2026-12-09: UMA-DE3-05 pasa a **coincide** con `solve_piecewise_bjt` (corrientes de
-rama y potencias), y el fan-out de DE3-02 coincide con `fan_out`.
+rama y potencias), y el fan-out de DE3-02 coincide con `fan_out`. UMA-DE3-07 pasa a **coincide**:
+`despeja` obtiene `Rx` sustituyendo la R por una fuente de corriente incógnita, y Thévenin/Norton
+se calculan sobre esa `Rx`.
 
 Con el PDF también se revisó la discrepancia de DE3-10: la solución imprime
 `0.88 V × 0.491 mA = 3.44 mW`, y ese producto da 0.432 mW. Prueba en

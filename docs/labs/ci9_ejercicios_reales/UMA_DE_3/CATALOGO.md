@@ -233,28 +233,27 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Se pide:** `Rx`; `ETH`, `RTH`, `IN`, `RN`.
 - **Respuesta oficial:** `Rx = 1 kΩ`; `ETH = 4.5 V`; `RTH = RN = 15/14 kΩ ≈ 1.071 kΩ`;
   `IN = 4.2 mA`.
-- **Netlist (transcrito):** `redes/UMA-DE3-07.net` (con `Rx = 1 kΩ`, el valor oficial de
-  (a); el apartado (a) es inverso y el motor no lo resuelve).
-- **Llamada al motor:**
+- **Netlist (transcrito):** `redes/UMA-DE3-07.net`, revisado con el PDF el 2026-12-09. La rama
+  izquierda es un hilo por el que baja `I`, así que `I` es la corriente de `R1` de C a masa.
+  `parse_spice` renombra `Rx`, que en el netlist es `R4`, con un **marcador** de 1 Ω: antes llevaba
+  la cifra oficial, 1 kΩ.
+- **Llamada al motor (2026-12-09):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits import solver
-  c, inf = parse_spice(open("redes/UMA-DE3-07.net").read())
-  th = solver.resolver_dc(c, objetivo="THEVENIN", puerto=("0", "B"))
-  no = solver.resolver_dc(c, objetivo="NORTON", puerto=("0", "B"))
-  th.equivalente   # {'Vth': Fraction(9, 2), 'Rth': Fraction(7500, 7)}
-  no.equivalente   # {'In': Fraction(21, 5000), 'Rn': Fraction(7500, 7)}
+  from academic_core.domain.circuits.circuits.inverso_tramos import Medida, despeja
+  d = despeja(c, {}, ["R4"], [Medida.corriente("R1", "1E-3")])
+  d.valores["R4"]
+  resolver_dc(d.circuito, "THEVENIN", ("0", "B")).equivalente   # Vth, Rth
+  resolver_dc(d.circuito, "NORTON", ("0", "B")).equivalente     # In, Rn
   ```
-  (`A` es el nudo de referencia de la figura, por eso el puerto es `("0", "B")`.)
-- **Respuesta del motor:** `Vth = 9/2 V = 4.5 V`; `Rth = 7500/7 Ω = 15/14 kΩ`;
-  `In = 21/5000 A = 4.2 mA`; `Rn = 7500/7 Ω`. El punto de operación da además
-  `V(C) = 1 V`, `I(R1) = 1 mA`, `I(R2) = 0.5 mA`, `I(R3) = 1.5 mA` e `|I(Rx)| = 1.5 mA`,
-  coherente con los valores intermedios de la solución oficial.
-- **Tolerancia:** 1·10⁻¹² para (b): solución lineal exacta en `Fraction`.
-- **Estado:** **parcial**
-- **Motivo/nota:** el apartado (b) coincide exacto (Thévenin y Norton). El apartado (a) es un
-  diseño inverso (`Rx` para `I = 1 mA`): el motor no lo resuelve y `Rx` se toma de la
-  respuesta oficial para poder montar la red de (b).
+  La R incógnita se sustituye por una fuente de corriente incógnita (el sistema sigue siendo lineal)
+  y luego `R = V/I`.
+- **Respuesta del motor:** exacta: `Rx = 1000 Ω` (única solución); `ETH = 4.5 V`;
+  `RTH = RN = 7500/7 Ω = 15/14 kΩ`; `IN = 4.2 mA`.
+- **Tolerancia:** media unidad de la última cifra impresa; `RTH` también como fracción exacta.
+- **Estado:** **coincide** (5 magnitudes)
+- **Motivo/nota:** hasta el 2026-12-08, parcial: (a) era un diseño inverso que el motor no resolvía,
+  y `Rx` se tomaba de la respuesta oficial para montar (b). Desde el 2026-12-09 (b) se resuelve sobre
+  la `Rx` del motor. Prueba: `tests/test_circuits_inverso_oficial.py`.
 
 ---
 

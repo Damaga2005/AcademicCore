@@ -42,7 +42,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 
 | Ítem | Título | Símbolos | Pruebas (ficheros) | Estado | Límite / hueco | Indicio de oráculo |
 |---|---|---|---|---|---|---|
-| `CI-CCE-01` | Leyes de Kirchhoff, potencia y signos | `c.invariantes:kcl`<br>`c.invariantes:kvl`<br>`c.invariantes:balance_potencias`<br>`c.solver:resolver_dc` | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+37) | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci5_cierre_ngspice.py` |
+| `CI-CCE-01` | Leyes de Kirchhoff, potencia y signos | `c.invariantes:kcl`<br>`c.invariantes:kvl`<br>`c.invariantes:balance_potencias`<br>`c.solver:resolver_dc` | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+38) | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci5_cierre_ngspice.py` |
 | `CI-CCE-02` | Resistencia equivalente, serie/paralelo, Δ–Y | `c.metodo_reduccion:ejecuta`<br>`c.calc_dc:calc_serie_paralelo`<br>`c.calc_dc:calc_delta_y` | `test_circuits_ci1.py`<br>`test_circuits_ci6_rendimiento_algebra.py`<br>`test_circuits_ci6_rendimiento_op.py`<br>(+1) | ENLAZADO | — | no evaluado |
 | `CI-CCE-03` | Divisor de tensión y de corriente; efecto de carga | `c.calc_dc:calc_divisor` | `test_circuits_ci8.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-04` | Fuentes equivalentes, elementos superfluos | `c.metodo_thevenin:ejecuta_norton`<br>`c.circuitos_basicos:calc_fuente_equivalente`<br>`c.circuitos_basicos:calc_elemento_superfluo` | `test_circuits_ci1.py`<br>`test_circuits_ci36_circuitos_basicos.py` | ENLAZADO | fuentes ideales; superfluos solo los dos casos clásicos (R en serie con I, R en paralelo con V) | no evaluado |

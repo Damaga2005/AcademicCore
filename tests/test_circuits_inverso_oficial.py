@@ -4,8 +4,13 @@
 Fuente: «Dispositivos Electrónicos: Exámenes Resueltos (2002-2009)», R. Navas-González,
 Universidad de Málaga (``31_DE_uma_examenes.pdf``). Catalogados en
 ``docs/labs/ci9_ejercicios_reales/UMA_DE_2/CATALOGO.md`` (UMA-12) y
-``.../UMA_DE_3/CATALOGO.md`` (UMA-DE3-01, 02, 08, 09 y 11; figuras transcritas el 2026-12-09 del
-PDF que aportó el usuario).
+``.../UMA_DE_3/CATALOGO.md`` (UMA-DE3-01, 02, 07, 08, 09 y 11; figuras transcritas o revisadas el
+2026-12-09 con el PDF que aportó el usuario).
+
+UMA-DE3-07: (a) ``Rx`` para ``I = 1 mA`` lo despeja ``despeja``, con la R sustituida por una
+fuente de corriente incógnita. (b) Thévenin y Norton desde A(+)–B(−) los da ``resolver_dc`` sobre
+``SolucionInversa.circuito``, el circuito con la ``Rx`` del motor: el netlist trae un marcador de
+1 Ω, no la cifra oficial.
 
 UMA-DE3-01, 08 y 11 («el circuito se ha probado en el laboratorio»; «se desea vo = 1.7 V»): el
 netlist transcribe la figura con las fuentes desconocidas a 0 como marcador. Las medidas del
@@ -72,6 +77,7 @@ from dataclasses import replace
 from academic_core.domain.circuits.circuits.inverso_tramos import (
     Incognita, Medida, Objetivo, despeja_fuentes, identifica_parametros,
 )
+from academic_core.domain.circuits.circuits.solver import resolver_dc
 from academic_core.domain.circuits.circuits.spice import parse_spice
 from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
 from academic_core.domain.circuits.circuits.tramos_bjt import (
@@ -125,6 +131,20 @@ def d01():
     return despeja_fuentes(red("UMA_DE_3", "UMA-DE3-01"), {}, ["V1", "V2"],
                            [Medida.tension("a", "0", 2), Medida.tension("b", "0", 4),
                             Medida.corriente("R6", "9E-3")])
+
+
+@pytest.fixture(scope="module")
+def d07():
+    # (a) se sabe que I = 1 mA (corriente de R1 de C a masa); Rx (R4) es la incógnita
+    return despeja_fuentes(red("UMA_DE_3", "UMA-DE3-07"), {}, ["R4"],
+                           [Medida.corriente("R1", "1E-3")])
+
+
+@pytest.fixture(scope="module")
+def th07(d07):
+    # (b) equivalentes desde los terminales A(+) (masa) y B(−)
+    return (resolver_dc(d07.circuito, "THEVENIN", ("0", "B")).equivalente,
+            resolver_dc(d07.circuito, "NORTON", ("0", "B")).equivalente)
 
 
 @pytest.fixture(scope="module")
@@ -198,6 +218,12 @@ CATALOGO_DE3 = [
      lambda d: d.solucion.potencia_absorbida("V1")),
     ("UMA-DE3-01", f"{PDF} p.99/101 P1", "P(V2)", "-150E-3", "d01",
      lambda d: d.solucion.potencia_absorbida("V2")),
+    # UMA-DE3-07: examen ITIS 07/08 septiembre, problema 2 (págs. 111 y 116)
+    ("UMA-DE3-07", f"{PDF} p.111/116 P2", "Rx", "1E3", "d07", lambda d: d.valores["R4"]),
+    ("UMA-DE3-07", f"{PDF} p.111/116 P2", "ETH", "4.5", "th07", lambda t: t[0]["Vth"]),
+    ("UMA-DE3-07", f"{PDF} p.111/116 P2", "RTH (≈ 1.071 kΩ)", "1.071E3", "th07", lambda t: t[0]["Rth"]),
+    ("UMA-DE3-07", f"{PDF} p.111/116 P2", "IN", "4.2E-3", "th07", lambda t: t[1]["In"]),
+    ("UMA-DE3-07", f"{PDF} p.111/116 P2", "RN (≈ 1.071 kΩ)", "1.071E3", "th07", lambda t: t[1]["Rn"]),
     # UMA-DE3-08: examen ITIS 08/09 junio, problema 1 (págs. 117 y 119)
     ("UMA-DE3-08", f"{PDF} p.117/119 P1", "ID", "0", "d08", lambda d: d.solucion.corriente("D1")),
     ("UMA-DE3-08", f"{PDF} p.117/119 P1", "I3", "-3E-3", "d08", lambda d: d.solucion.corriente("R3")),
@@ -269,6 +295,15 @@ def test_de3_01_aporta_solo_v2(d01):
     assert len(d01.todas) == 1
 
 
+def test_de3_07_rth_es_15_14_kohm(th07):
+    # la solución da también la fracción: RTH = RN = 15/14 kΩ
+    assert th07[0]["Rth"] == F(15000, 14) == th07[1]["Rn"]
+
+
+def test_de3_07_rx_unica(d07):
+    assert len(d07.todas) == 1 and not d07.indeterminados
+
+
 def test_de3_08_diodo_cortado_y_aporta_solo_v2(d08):
     # «el diodo estará cortado»; «aportada únicamente por la fuente independiente V2»
     assert d08.solucion.estados == {"D1": "OFF"}
@@ -304,8 +339,9 @@ def test_recuento():
     discrepan = {c[0] for c in DISCREPANCIAS}
     no_soportados = {c[0] for c in NO_SOPORTADOS}
     assert coinciden.union(discrepan, no_soportados) == {
-        "UMA-12", "UMA-DE3-01", "UMA-DE3-02", "UMA-DE3-08", "UMA-DE3-09", "UMA-DE3-11"}
-    assert len(CATALOGO) == 8 and len(CATALOGO_DE3) == 27
+        "UMA-12", "UMA-DE3-01", "UMA-DE3-02", "UMA-DE3-07", "UMA-DE3-08", "UMA-DE3-09", "UMA-DE3-11"}
+    assert len(CATALOGO) == 8 and len(CATALOGO_DE3) == 32
     assert len(DISCREPANCIAS) == 2 and not no_soportados
-    # casos enteros que coinciden: UMA-12, DE3-01, 08 y 09; DE3-02 y 11 discrepan en una cifra
-    assert coinciden.difference(discrepan) == {"UMA-12", "UMA-DE3-01", "UMA-DE3-08", "UMA-DE3-09"}
+    # casos enteros que coinciden: UMA-12, DE3-01, 07, 08 y 09; DE3-02 y 11 discrepan en una cifra
+    assert coinciden.difference(discrepan) == {"UMA-12", "UMA-DE3-01", "UMA-DE3-07", "UMA-DE3-08",
+                                               "UMA-DE3-09"}

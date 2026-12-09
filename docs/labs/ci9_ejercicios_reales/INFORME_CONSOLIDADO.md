@@ -182,6 +182,7 @@ Nuevo módulo `academic_core.domain.circuits.circuits.inverso_tramos`, con dos e
 | UMA-11 | parcial | **coincide** (`PCC = 12 mW` con `consumo_estatico`) |
 | UMA-09 | parcial | **coincide** (potencias con `balance_potencias`) |
 | UMA-DE3-05 | parcial | **coincide** (corrientes de rama y potencias con `solve_piecewise_bjt`) |
+| UMA-DE3-07 | parcial | **coincide** (`Rx` con `despeja`, la R sustituida por una fuente de corriente incógnita; Thévenin/Norton sobre esa `Rx`) |
 | UMA-DE3-01 | no soportado | **coincide** (fuentes despejadas, corrientes y balance de potencias) |
 | UMA-DE3-08 | no soportado | **coincide** (ídem, con el diodo en corte) |
 | UMA-DE3-09 | no soportado | **coincide** (modelo identificado de los niveles medidos; cadena RTL con LED) |
