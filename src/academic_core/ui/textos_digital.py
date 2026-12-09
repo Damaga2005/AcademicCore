@@ -1333,10 +1333,17 @@ ES.update({f"diagnostico_fsm.{k}": v for k, v in _diagnostico().items()})
 
 #: mensajes del dominio con sus datos aparte (DL-13 corte 18, ``domain/digital/mensajes.py``):
 #: los módulos que registran plantillas se importan aquí para que el catálogo las tenga todas
+from academic_core.application import digital_calc as _app_calc  # noqa: F401
 from academic_core.domain.digital import mensajes as _MSG
 from academic_core.domain.digital.calc import bases as _bases  # noqa: F401
+from academic_core.domain.digital.calc import codigos as _codigos  # noqa: F401
 from academic_core.domain.digital.calc import comun as _comun  # noqa: F401
+from academic_core.domain.digital.calc import enteros as _enteros  # noqa: F401
 from academic_core.domain.digital.calc import ieee754 as _ieee754  # noqa: F401
+from academic_core.domain.digital.calc import lineas as _lineas  # noqa: F401
+from academic_core.domain.digital.calc import (
+    multiplicacion as _multiplicacion,  # noqa: F401
+)
 from academic_core.domain.digital.calc import varias as _varias  # noqa: F401
 
 ES.update({f"mensaje.{k}": v for k, v in _MSG.PLANTILLAS.items()})

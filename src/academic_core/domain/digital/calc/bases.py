@@ -55,12 +55,27 @@ TEXTOS = {
     "bases.metodo.division": "cociente·divisor + resto = dividendo, |resto| < |divisor|",
     "bases.metodo.aritmetica": "aritmética entera de Python",
     "bases.valor_division": "{q} resto {r}",
+    "bases.que.base": "la base",
+    "bases.que.origen": "la base de origen",
+    "bases.que.destino": "la base de destino",
+    "bases.que.tope": "el tope de cifras fraccionarias",
+    "bases.que.primero": "el primer número",
+    "bases.que.segundo": "el segundo número",
+    "bases.e.vacio": "número vacío",
+    "bases.e.periodo": "el periodo se escribe al final entre paréntesis: 0.1(6)",
+    "bases.e.periodo_fraccion": "el periodo va en la parte fraccionaria",
+    "bases.e.cifras": "más de {n} cifras",
+    "bases.e.cifra": "«{c}» no es una cifra de base {base} (válidas: {validas})",
+    "bases.e.entero": "{que}: escribe un entero en base {base}",
+    "bases.e.cifras_base": "{que}: «{s}» tiene cifras que no son de base {base}",
+    "bases.e.cero": "división entre cero",
+    "bases.e.operacion": "operación desconocida «{op}» (usa + − * /)",
 }
 registrar(TEXTOS)
 
 
-def _base(b, que="la base") -> int:
-    return entero(b, que, 2, 36)
+def _base(b, que=None) -> int:
+    return entero(b, _m("bases.que.base") if que is None else que, 2, 36)
 
 
 def leer(texto: str, base: int) -> Fraction:
@@ -68,26 +83,26 @@ def leer(texto: str, base: int) -> Fraction:
     base = _base(base)
     s = str(texto).strip().upper().replace(" ", "").replace("_", "").replace(",", ".")
     if not s:
-        raise error("número vacío")
+        raise error(_m("bases.e.vacio"))
     signo = 1
     if s[0] in "+-":
         signo, s = (-1 if s[0] == "-" else 1), s[1:]
     periodo = ""
     if "(" in s:
         if not s.endswith(")") or s.count("(") != 1:
-            raise error("el periodo se escribe al final entre paréntesis: 0.1(6)")
+            raise error(_m("bases.e.periodo"))
         s, periodo = s[:-1].split("(")
         if "." not in s:
-            raise error("el periodo va en la parte fraccionaria")
+            raise error(_m("bases.e.periodo_fraccion"))
     ent, _, frac = s.partition(".")
     if len(ent) + len(frac) + len(periodo) > MAX_CIFRAS:
-        raise error(f"más de {MAX_CIFRAS} cifras")
+        raise error(_m("bases.e.cifras", n=MAX_CIFRAS))
 
     def cifras(t):
         out = []
         for c in t:
             if c not in DIGITOS[:base]:
-                raise error(f"«{c}» no es una cifra de base {base} (válidas: {DIGITOS[:base]})")
+                raise error(_m("bases.e.cifra", c=c, base=base, validas=DIGITOS[:base]))
             out.append(DIGITOS.index(c))
         return out
     v = Fraction(0)
@@ -111,8 +126,8 @@ def convertir(texto: str, base_origen: int = 10, base_destino: int = 2,
     (parte fraccionaria), detectando el periodo de forma exacta."""
     from academic_core.domain.circuits.mathlab.bases import a_base, de_base
 
-    b1, b2 = _base(base_origen, "la base de origen"), _base(base_destino, "la base de destino")
-    max_frac = entero(max_frac, "el tope de cifras fraccionarias", 1, MAX_FRAC)
+    b1, b2 = _base(base_origen, _m("bases.que.origen")), _base(base_destino, _m("bases.que.destino"))
+    max_frac = entero(max_frac, _m("bases.que.tope"), 1, MAX_FRAC)
     v = leer(texto, b1)
     signo, a = ("-" if v < 0 else ""), abs(v)
     n_ent, frac = a.numerator // a.denominator, a - a.numerator // a.denominator
@@ -183,12 +198,12 @@ def convertir(texto: str, base_origen: int = 10, base_destino: int = 2,
 def _cifras(texto: str, base: int, que: str) -> tuple[int, list[int]]:
     s = str(texto).strip().upper().replace(" ", "")
     signo = 1
-    if s[:1] in "+-":
+    if s[:1] in ("+", "-"):           # "" in "+-" sería verdadero
         signo, s = (-1 if s[0] == "-" else 1), s[1:]
     if not s or "." in s:
-        raise error(f"{que}: escribe un entero en base {base}")
+        raise error(_m("bases.e.entero", que=que, base=base))
     if any(c not in DIGITOS[:base] for c in s):
-        raise error(f"{que}: «{s}» tiene cifras que no son de base {base}")
+        raise error(_m("bases.e.cifras_base", que=que, s=s, base=base))
     return signo, [DIGITOS.index(c) for c in s]
 
 
@@ -250,12 +265,12 @@ def _resta_cols(a: list[int], b: list[int], base: int, pasos: list[str]) -> list
 def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
     """``op``: ``+``, ``-``, ``*`` o ``/`` (división entera con resto)."""
     base = _base(base)
-    sa, da = _cifras(a, base, "el primer número")
-    sb, db = _cifras(b, base, "el segundo número")
+    sa, da = _cifras(a, base, _m("bases.que.primero"))
+    sb, db = _cifras(b, base, _m("bases.que.segundo"))
     va, vb = sa * _valor(da, base), sb * _valor(db, base)
     pasos: list[str] = []
     res = Resultado(_m("bases.titulo.aritmetica", a=str(a), op=op, b=str(b), base=base), "", pasos)
-    if op in "+-":
+    if op in ("+", "-"):                 # "" y "+-" no son operaciones
         vb2 = vb if op == "+" else -vb
         if (va >= 0) == (vb2 >= 0):                     # mismo signo: se suman magnitudes
             mag = _suma_cols(_desde(abs(va), base), _desde(abs(vb2), base), base, pasos)
@@ -281,7 +296,7 @@ def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
         exacto = va * vb
     elif op == "/":
         if vb == 0:
-            raise error("división entre cero")
+            raise error(_m("bases.e.cero"))
         ma, mb = abs(va), abs(vb)
         q, resto = [], 0
         for d in _desde(ma, base):
@@ -304,7 +319,7 @@ def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
         ok = exacto[0] * vb + exacto[1] == va and abs(exacto[1]) < abs(vb)
         return verificar(res, ok, _m("bases.metodo.division"))
     else:
-        raise error(f"operación desconocida «{op}» (usa + − * /)")
+        raise error(_m("bases.e.operacion", op=str(op)))
     res.valor = r
     res.datos["valor"] = exacto
     got = leer(r, base)

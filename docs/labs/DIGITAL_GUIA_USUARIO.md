@@ -184,14 +184,13 @@ Los tiempos de «Captura» (eje, tabla de transiciones) y de la onda de cinco va
 con los separadores de la región del sistema: en español, «0,5» y «12.345». Se escriben exactos,
 sin redondear.
 
-En las calculadoras de IEEE 754, conversor de bases (resultado en base 10), tamaños,
-memoria, reloj, frecuencia máxima y ancho de banda, el resultado y los pasos también llevan la
-coma de la región: `0,1000000014…`, `4,166666… ns`. La notación no cambia: cifras en otra
-base (`0.0(0011)`), patrones y fracciones (`9/25`).
+En todas las calculadoras, el resultado, los pasos, los avisos y los mensajes de error salen
+del catálogo y llevan los separadores de la región: `0,1000000014…`, `4,166666… ns`,
+`65.536`. La notación no cambia: cifras en otra base (`0.0(0011)`), patrones, bits y
+fracciones (`9/25`). Los pasos de la síntesis NAND/NOR del convertidor siguen en español.
 
 Lo que sigue con punto decimal:
-- los demás textos que generan los motores: informes de temporización, las otras
-  calculadoras, explicaciones;
+- los demás textos que generan los motores: informes de temporización, explicaciones;
 - los ficheros que se guardan.
 
 «Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la

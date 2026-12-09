@@ -5,9 +5,10 @@ plantilla y sus campos. La interfaz (``TX.mensaje``) lo muestra con la plantilla
 uso y los campos numéricos con los separadores de la región; la notación (bits, «0.0(0011)»,
 fracciones «a/b») va como texto y no se toca.
 
-Cubre las calculadoras migradas (sellos de todas; pasos, avisos, títulos y valores de IEEE 754
-y del conversor y la aritmética de bases). No cubre el resto de los textos del dominio: los
-cuenta ``test_inventario_de_textos_del_dominio`` (trinquete).
+Cubre las calculadoras (corte 18: sellos de todas; IEEE 754, conversor y aritmética de bases,
+tamaños, memoria, dimensionado y reloj. Corte 19: el resto de ``domain/digital/calc``, sus
+errores y los de la fachada ``application/digital_calc``). No cubre el resto de los textos del
+dominio: los cuenta ``test_inventario_de_textos_del_dominio`` (trinquete).
 """
 
 from __future__ import annotations
@@ -106,7 +107,8 @@ def test_toda_plantilla_registrada_esta_en_el_catalogo():
 
 
 def test_toda_plantilla_se_usa_en_el_codigo():
-    fuente = "\n".join(f.read_text(encoding="utf-8") for f in SRC.rglob("*.py"))
+    ficheros = [*SRC.rglob("*.py"), *(SRC.parent.parent / "application").glob("digital*.py")]
+    fuente = "\n".join(f.read_text(encoding="utf-8") for f in ficheros)
     dinamicas = ("ieee.clase.", "ieee.valor.")   # m(f"ieee.clase.{c}"), m(f"ieee.valor.{c}")
     sin_uso = [k for k in M.PLANTILLAS
                if f'"{k}"' not in fuente.replace(f'"{k}": ', "")
@@ -123,16 +125,103 @@ def test_en_espanol_el_catalogo_da_el_mismo_texto_que_el_dominio():
           B.aritmetica("-1A", "5", "/", 16), V.tamanos(16), V.memoria(1000, 12), V.memoria(3, 1),
           V.dimensionado(5), V.reloj(frecuencia="240MHz", t_alto="1.5ns"), V.reloj(periodo="4ns"),
           V.frecuencia_maxima("1ns", "3.3ns", "0.2ns", "0.1ns", "0.2ns", "0.5ns"),
-          V.ancho_de_banda(64, "133.33MHz", 2)]
+          V.ancho_de_banda(64, "133.33MHz", 2),
+          # corte 19: coma fija, lógica, costes, retardos y convertidor
+          V.coma_fija("0.1", 2, 4), V.coma_fija("100", 2, 3, desbordamiento="envolver"),
+          V.coma_fija("-3.75", 2, 3, con_signo=False, redondeo="truncar"),
+          V.fx_operacion("101.0101", "1.1"), V.fx_operacion("1.1", "0.11", "-", False),
+          V.fx_operacion("101.01", "111.01", "*"), V.fx_operacion("101.01", "1.1", "/", x=3),
+          V.formato_minimo("-3.2", "7.9", "0.01"), V.formato_minimo("0", "100", "0.5", False),
+          V.logica("a+a'"), V.logica("a*a'"), V.logica("(a+b)*c'"), V.logica("a⊕b"),
+          V.costes(*_circuito()), V.retardo(*_circuito()),
+          V.retardo(*_circuito(), {"AND": "1.5", "NOT": "1/3"},
+                    {"AND": "1", "NOT": "0.5", "XOR": "2"}, {"XOR": "0.25"}, "2"),
+          V.convertir_expresion("a*b+c", "sop"), V.convertir_expresion("a*b+c", "pos"),
+          V.convertir_expresion("a*b+c", "suma"), V.convertir_expresion("a*b+c", "producto")]
+    expresiones = {id(r) for r in rs[-4:]}         # el valor es una expresión: notación
     vistos = 0
     for r in rs:
         for x in [r.titulo, r.valor, r.sello, *r.pasos, *r.avisos]:
             # un valor puede ser notación pura (bits, cifras, patrón): sin palabras
-            assert isinstance(x, M.Mensaje) or (x is r.valor and not re.search("[a-zñ]{3}", x)), (
-                r.titulo, x)
+            assert isinstance(x, M.Mensaje) or (x is r.valor and (
+                id(r) in expresiones or not re.search("[a-zñ]{3}", x))), (r.titulo, x)
             assert TX.mensaje(x) == x                # región por defecto del contenedor: punto
             vistos += 1
     assert vistos > 100
+
+
+def _sin_palabras(x: str) -> bool:
+    return not re.search("[a-zñáéíóú]{3}", x)
+
+
+def test_todas_las_calculadoras_dan_mensajes():
+    """Cada calculadora del registro, con los valores por defecto de su formulario (las del
+    circuito, con el sumador de 4 bits de la galería): título, valor, sello, pasos y avisos
+    son ``Mensaje`` o notación sin palabras. Excepciones nombradas: el valor del convertidor
+    (una expresión) y los pasos de la síntesis NAND/NOR que vienen de ``boolean/synth``
+    (aún sin plantilla: dentro de un ``Mensaje``, como campo de texto)."""
+    from academic_core.application import digital_calc as D
+    from academic_core.application.digital_galeria import ejemplo
+    vistos, sueltos = 0, []
+    for c in D.CALCULADORAS:
+        vals = {campo[0]: campo[3] for campo in c.campos}
+        r = D.calcular(c.id, vals, ejemplo("sumador4") if c.circuito else None)
+        for x in [r.titulo, r.valor, r.sello, *r.pasos, *r.avisos]:
+            vistos += 1
+            if isinstance(x, M.Mensaje) or _sin_palabras(x):
+                continue
+            if c.id == "convertir" and x is r.valor:
+                continue
+            sueltos.append((c.id, x))
+    assert vistos > 250
+    assert not sueltos, sueltos
+
+
+def test_sintesis_nand_nor_lo_que_falta():
+    """El convertidor a NAND/NOR envuelve cada paso de ``boolean/synth`` en un ``Mensaje``
+    (``varias.fila``) cuyos campos son textos de ``synth`` aún sin plantilla; la última línea
+    de la explicación de ``synth`` va suelta. Se documenta aquí para que no pase inadvertido."""
+    for destino in ("nand", "nor"):
+        r = V.convertir_expresion("a*b+c", destino)
+        sueltos = [x for x in r.pasos if not isinstance(x, M.Mensaje) and not _sin_palabras(x)]
+        assert sueltos == [r.pasos[-1]], sueltos
+
+
+def _circuito():
+    el = {"a": {"type": "INPUT", "n": 0}, "b": {"type": "INPUT", "n": 0},
+          "g1": {"type": "AND", "n": 2}, "g2": {"type": "NOT", "n": 1},
+          "g3": {"type": "XOR", "n": 2}, "y": {"type": "OUTPUT", "n": 1}}
+    w = [("a", "g1", 0), ("b", "g1", 1), ("g1", "g2", 0), ("g2", "g3", 0), ("a", "g3", 1),
+         ("g3", "y", 0)]
+    return el, w
+
+
+@pytest.mark.parametrize("llamada, texto", [
+    (lambda: V.coma_fija("0.5", 2, 3, redondeo="raro"),
+     "redondeo desconocido «raro» (truncar, cero, cercano, par)"),
+    (lambda: V.coma_fija("0.5", "x", 3), "m (bits enteros): «x» no es un entero"),
+    (lambda: V.fx_operacion("1.", "1", "/"),
+     "la división necesita x, el número de bits fraccionarios del cociente"),
+    (lambda: V.formato_minimo("1", "0", "0.1"), "el mínimo no puede ser mayor que el máximo"),
+    (lambda: V.reloj(frecuencia="0Hz"), "la frecuencia debe ser positiva"),
+    (lambda: V.memoria(0, 8), "el número de palabras debe ser ≥ 1"),
+])
+def test_errores_con_plantilla(llamada, texto):
+    """El error conserva su texto de siempre y además el ``Mensaje`` en ``detalle``."""
+    from academic_core.errors import ValidationError
+    with pytest.raises(ValidationError) as e:
+        llamada()
+    assert e.value.message == f"INVALID_CALC: {texto}"
+    assert isinstance(e.value.detalle, M.Mensaje) and e.value.detalle == texto
+
+
+def test_la_vista_muestra_los_errores_en_el_idioma(qapp, en_espanol, idioma_prueba):
+    from academic_core.ui.digital_calc_view import DigitalCalcView
+    v = DigitalCalcView()
+    v.elegir("coma_fija")
+    v.widgets["valor"].setText("abc")
+    v.calcular()
+    assert v.sello.text() == "✘ [[el número]: «abc» no es un número]"
 
 
 def test_con_otro_idioma_cada_texto_cambia(idioma_prueba):
@@ -244,11 +333,15 @@ def test_copiar_copia_lo_que_se_ve(qapp):
 
 #: textos armados del dominio y de la aplicación digitales fuera de ``Mensaje``: f-strings y
 #: literales con palabras (no docstrings). Solo puede bajar (trinquete); lo que falta migrar.
-TOPE_TEXTOS_SIN_PLANTILLA = 1918
+TOPE_TEXTOS_SIN_PLANTILLA = 1698
 
 
-def _textos_sin_plantilla() -> int:
+def _textos_sin_plantilla(detalle: dict | None = None) -> int:
+    """Cuenta los textos sin plantilla. Si se pasa ``detalle``, anota aparte cuántos de ellos
+    son literales idénticos a un texto del catálogo (etiquetas que la interfaz traduce con
+    ``TX.tr``): solo informa; el tope cuenta todos."""
     import ast
+    catalogo = set(TX.ES.values())
     raiz = SRC.parent.parent
     ficheros = list(SRC.rglob("*.py")) + list((raiz / "application").glob("digital*.py"))
     n = 0
@@ -270,11 +363,16 @@ def _textos_sin_plantilla() -> int:
                 lit = "".join(v.value for v in x.values if isinstance(v, ast.Constant))
                 n += bool(re.search(r"[a-záéíóúñ]{3,} [a-záéíóúñ]{2,}", lit))
             elif isinstance(x, ast.Constant) and isinstance(x.value, str):
-                n += bool(re.search(r"[a-záéíóúñ]{3,} [a-záéíóúñ]{3,} [a-záéíóúñ]{2,}", x.value))
+                if re.search(r"[a-záéíóúñ]{3,} [a-záéíóúñ]{3,} [a-záéíóúñ]{2,}", x.value):
+                    n += 1
+                    if detalle is not None and x.value in catalogo:
+                        detalle["en_catalogo"] = detalle.get("en_catalogo", 0) + 1
     return n
 
 
 def test_inventario_de_textos_del_dominio():
-    n = _textos_sin_plantilla()
-    print(f"\ntextos del dominio y la aplicación digitales sin plantilla: {n}")
+    detalle: dict = {}
+    n = _textos_sin_plantilla(detalle)
+    print(f"\ntextos del dominio y la aplicación digitales sin plantilla: {n} (de ellos, "
+          f"{detalle.get('en_catalogo', 0)} literales idénticos a un texto del catálogo)")
     assert n <= TOPE_TEXTOS_SIN_PLANTILLA, n

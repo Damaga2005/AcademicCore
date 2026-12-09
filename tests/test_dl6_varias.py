@@ -112,3 +112,11 @@ def test_convertidor_de_expresion():
         assert r.verificado, destino
     assert V.convertir_expresion("A·B + C'", "suma").valor == "Σm(0, 2, 4, 6, 7)"
     assert V.convertir_expresion("A·B + C'", "producto").valor == "ΠM(1, 3, 5)"
+
+
+def test_redondeo_desconocido_con_valor_exacto_es_error_de_validacion():
+    """Regresión (DL-13 corte 19): con un valor exacto no se pasaba por el redondeo y el modo
+    desconocido acababa en ``KeyError``; ahora se rechaza antes de calcular."""
+    for valor in ("0.5", "3", "0"):
+        with pytest.raises(ValidationError, match="redondeo desconocido"):
+            V.coma_fija(valor, 2, 3, redondeo="raro")

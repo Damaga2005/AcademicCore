@@ -118,6 +118,18 @@ TEXTOS = {
     "ieee.valor.-inf": "-inf",
     "ieee.valor.qnan": "NaN",
     "ieee.valor.snan": "NaN (señalizador)",
+    "ieee.e.formato": "formato desconocido «{nombre}» ({lista} o eXmY, 2 ≤ X ≤ 20, 1 ≤ Y ≤ 240)",
+    "ieee.e.no_termina": "la expansión decimal no termina (denominador con factores ≠ 2, 5)",
+    "ieee.e.patron": "escribe el patrón en hex (0x…) o en binario ({n} bits)",
+    "ieee.e.patron_largo": "el patrón tiene más de {n} bits",
+    "ieee.e.modo": "modo de redondeo desconocido «{modo}» ({lista})",
+    "ieee.e.pequenez": "pequeñez: {lista}",
+    "ieee.e.binario": "«{s}» no es un número binario (solo 0, 1 y un punto)",
+    "ieee.e.punto": ("un patrón 0x/0b no lleva punto; un real en binario se escribe con el "
+                     "subíndice: «-1101.1001₂» o «-1101.1001(2)»"),
+    "ieee.e.nan_defecto": "NaN por defecto: «+» o «−»",
+    "ieee.e.prioridad": "prioridad de NaN: {lista}",
+    "ieee.e.operacion": "operación: + − × ÷",
 }
 registrar(TEXTOS)
 
@@ -167,8 +179,7 @@ def formato(nombre: str) -> Formato:
     m = _PERSONAL.fullmatch(str(nombre).strip().lower())
     if m and 2 <= int(m.group(1)) <= 20 and 1 <= int(m.group(2)) <= 240:
         return Formato(m.group(0), int(m.group(1)), int(m.group(2)))
-    raise error(f"formato desconocido «{nombre}» ({', '.join(FORMATOS)} o eXmY, "
-                "2 ≤ X ≤ 20, 1 ≤ Y ≤ 240)")
+    raise error(_m("ieee.e.formato", nombre=str(nombre), lista=", ".join(FORMATOS)))
 
 
 def _pot2(k: int) -> Fraction:
@@ -190,7 +201,7 @@ def decimal_exacto(x: Fraction) -> str:
         d, resto = divmod(resto, x.denominator)
         cifras.append(str(d))
     else:
-        raise error("la expansión decimal no termina (denominador con factores ≠ 2, 5)")
+        raise error(_m("ieee.e.no_termina"))
     return f"{signo}{ent}." + "".join(cifras)
 
 
@@ -203,9 +214,9 @@ def _patron(texto: str, f: Formato) -> int:
     elif s.lower().startswith("0b") or (set(s) <= {"0", "1"} and len(s) == f.total):
         v = int(s[2:] if s.lower().startswith("0b") else s, 2)
     else:
-        raise error(f"escribe el patrón en hex (0x…) o en binario ({f.total} bits)")
+        raise error(_m("ieee.e.patron", n=f.total))
     if v >= 1 << f.total:
-        raise error(f"el patrón tiene más de {f.total} bits")
+        raise error(_m("ieee.e.patron_largo", n=f.total))
     return v
 
 
@@ -297,9 +308,9 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
               pequenez: str = "antes") -> tuple[int, dict, list[str]]:
     """Patrón y banderas del número real exacto ``x``."""
     if modo not in MODOS:
-        raise error(f"modo de redondeo desconocido «{modo}» ({', '.join(MODOS)})")
+        raise error(_m("ieee.e.modo", modo=str(modo), lista=", ".join(MODOS)))
     if pequenez not in PEQUENEZ:
-        raise error(f"pequeñez: {', '.join(PEQUENEZ)}")
+        raise error(_m("ieee.e.pequenez", lista=", ".join(PEQUENEZ)))
     ban = {"inexacto": False, "overflow": False, "underflow": False}
     pasos: list[str] = []
     neg = x < 0 or (x == 0 and signo_cero)
@@ -369,7 +380,7 @@ def _binario_real(s: str) -> Fraction:
     s = s.lstrip("+-")
     ent, _, frac = s.partition(".")
     if not ent + frac or any(c not in "01" for c in ent + frac):
-        raise error(f"«{s}» no es un número binario (solo 0, 1 y un punto)")
+        raise error(_m("ieee.e.binario", s=s))
     return signo * Fraction(int(ent + frac or "0", 2), 1 << len(frac))
 
 
@@ -383,8 +394,7 @@ def _entrada(texto: str, f: Formato) -> tuple[Fraction | None, str, int | None]:
         v = _binario_real(s)
         return v, ("-0" if v == 0 and s.startswith("-") else "finito"), None
     if s.startswith(("0x", "0b")) and "." in s:
-        raise error("un patrón 0x/0b no lleva punto; un real en binario se escribe con el "
-                    "subíndice: «-1101.1001₂» o «-1101.1001(2)»")
+        raise error(_m("ieee.e.punto"))
     if s in ("inf", "+inf", "infinito", "∞", "+∞"):
         return None, "+inf", None
     if s in ("-inf", "-infinito", "-∞"):
@@ -497,15 +507,15 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
     formato, operación exacta y un solo redondeo. NaN y pequeñez: ver la cabecera."""
     f = formato(nombre)
     if nan_defecto not in ("+", "-", "−"):
-        raise error("NaN por defecto: «+» o «−»")
+        raise error(_m("ieee.e.nan_defecto"))
     if nan_prioridad not in PRIORIDAD_NAN:
-        raise error(f"prioridad de NaN: {', '.join(PRIORIDAD_NAN)}")
+        raise error(_m("ieee.e.prioridad", lista=", ".join(PRIORIDAD_NAN)))
     if op in ("*", "x", "×"):
         op = "×"
     elif op in ("/", "÷"):
         op = "÷"
     elif op not in ("+", "-", "−"):
-        raise error("operación: + − × ÷")
+        raise error(_m("ieee.e.operacion"))
     op = "−" if op == "-" else op
     ca, cb = codificar(a, nombre, modo, pequenez), codificar(b, nombre, modo, pequenez)
     pa, pb = ca.datos["patron"], cb.datos["patron"]

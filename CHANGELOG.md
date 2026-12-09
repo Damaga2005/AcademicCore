@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13 corte 19: todas las calculadoras con plantilla, también sus errores
+
+- El resto de las calculadoras (coma fija, lógica, costes y camino crítico, convertidor, códigos, enteros con signo, códigos de línea, UTF-8, multiplicación y división) y los mensajes de error de todas ellas pasan a `Mensaje`: con otro idioma y con la región española se muestran desde el catálogo y con coma. El texto en español no cambia (comparado con la versión anterior en unos 5 000 casos).
+- Arreglados tres fallos que ya existían: un modo de redondeo desconocido en coma fija con un valor exacto (`KeyError`), signo-magnitud de 1 bit al leer un patrón (`ValueError`) y un operando o una operación vacíos en la aritmética de bases (`IndexError`, o «+-» tomado por suma). Ahora son errores de la calculadora.
+- 498 plantillas (1 794 claves en el catálogo); quedan 1 698 textos del dominio sin plantilla (trinquete). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.19.
+
 ## 2026-12-09 - Diseño Digital, DL-13: «Copiar» copia lo que se ve
 
 - «Copiar» y «Copiar historial» de las calculadoras copian el resultado como se muestra: en el idioma en uso y con la coma de la región. Con el español y el punto decimal, el texto es el mismo que antes.

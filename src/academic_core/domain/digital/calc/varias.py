@@ -79,8 +79,112 @@ TEXTOS = {
     "varias.valor.bus": "{bps} = {Bps}",
     "varias.bus": "{w} bits × {f} × {t} = {bps}",
     "varias.metodo.bus": "dividir vuelve a la frecuencia",
+    # coma fija, lógica, costes, retardos y convertidor (DL-13 corte 19)
+    "varias.e.redondeo": "redondeo desconocido «{modo}» ({lista})",
+    "varias.que.m": "m (bits enteros)",
+    "varias.que.n": "n (bits fraccionarios)",
+    "varias.e.un_bit": "hace falta al menos un bit",
+    "varias.titulo.q": "{valor} en Q{m}.{n}",
+    "varias.titulo.q_sin": "{valor} en Q{m}.{n} sin signo",
+    "varias.q.bits": "{total} bits; resolución (LSB) 2^-{n} = {lsb}; rango [{lo}, {hi}]",
+    "varias.q.escala": "x · 2^{n} = {esc} → redondeo «{modo}» → {k}",
+    "varias.q.satura": "desbordamiento: se satura al extremo del rango",
+    "varias.q.envuelve": "desbordamiento: se envuelve (módulo 2^bits)",
+    "varias.e.desbordamiento": "desbordamiento: saturar o envolver",
+    "varias.valor.bits": "{bits} = {q}",
+    "varias.q.patron": "patrón {bits} (0x{hex}) = {k} · 2^-{n} = {q}",
+    "varias.q.error": "error de cuantización x − q = {err}",
+    "varias.q.min_abs": "|mín|",
+    "varias.q.max": "máx",
+    "varias.q.rango_dinamico": "rango dinámico = 20·log10({cual}/LSB) = 20·log10({razon}) = {db} dB",
+    "varias.metodo.q": "decodificar el patrón y |error| ≤ cota del redondeo",
+    "varias.e.fx_binario": "«{texto}»: escribe un número binario con punto (p. ej. 101.0101)",
+    "varias.e.fx_entera": "«{texto}»: falta la parte entera (al menos un bit antes del punto)",
+    "varias.e.fx_negativo": "el resultado es negativo: no cabe sin signo",
+    "varias.e.operacion": "operación: + − × ÷",
+    "varias.titulo.fx": "{a} {op} {b} ({modo})",
+    "varias.fx.c2": "con signo, C2",
+    "varias.fx.operandos": "a = {a} = {va} ([{na} {fa}]); b = {b} = {vb} ([{nb} {fb}])",
+    "varias.fx.suma": "se alinean a {fr} bits fraccionarios y se suma",
+    "varias.fx.resta": "se alinean a {fr} bits fraccionarios y se resta",
+    "varias.fx.producto": "producto exacto con {fa} + {fb} = {fr} bits fraccionarios",
+    "varias.e.fx_x": "la división necesita x, el número de bits fraccionarios del cociente",
+    "varias.que.x": "x (bits fraccionarios del cociente)",
+    "varias.e.division_cero": "división entre cero",
+    "varias.fx.division": ("cociente exacto {exacto}; con x = {fr} bits fraccionarios, truncado "
+                           "hacia cero: {q}"),
+    "varias.fx.resultado": "resultado con los bits enteros mínimos: {bits}",
+    "varias.metodo.fx": "leer el patrón da el resultado; división: |error| < 2^-x hacia cero",
+    "varias.e.resolucion": "la resolución debe ser positiva",
+    "varias.e.min_max": "el mínimo no puede ser mayor que el máximo",
+    "varias.e.sin_negativos": "sin signo no se representan negativos",
+    "varias.titulo.formato": "formato mínimo para [{minimo}, {maximo}] con resolución ≤ {r}",
+    "varias.valor.formato": "[{n} {p}]: {n} bits, {p} fraccionarios",
+    "varias.formato.p": "resolución: 2^-p ≤ {r} → p = {p} (2^-{p} = {lsb})",
+    "varias.formato.rango_c2": ("rango con {k} bits enteros (con signo): [−2^{k1}, 2^{k1} − 2^-{p}] "
+                                "= [{lo}, {hi}]; con {k1} no cabe"),
+    "varias.formato.rango": "rango con {k} bits enteros: [0, {hi}]",
+    "varias.metodo.formato": "el formato sirve y ninguno de un bit menos sirve",
+    "varias.e.logica_vars": "como mucho {n} variables ({f} filas)",
+    "varias.clase.tautologia": "tautología",
+    "varias.clase.contradiccion": "contradicción",
+    "varias.clase.contingencia": "contingencia (satisfacible y refutable)",
+    "varias.titulo.cita": "«{texto}»",
+    "varias.logica.resumen": "{nv} variables, {nf} valoraciones, verdadera en {unos}",
+    "varias.logica.modelo": "un modelo: {asig}",
+    "varias.logica.contraejemplo": "un contraejemplo: {asig}",
+    "varias.metodo.logica": "tabla de verdad de mathlab.discreta (otro lector y otro evaluador)",
+    "varias.logica.sin_mathlab": ("la fórmula usa operadores que mathlab.discreta no lee: sin "
+                                  "segundo camino"),
+    "varias.e.sin_equivalente": "sin equivalente directo",
+    "varias.que.bits": "el número de bits",
+    "varias.que.palabras": "el número de palabras",
+    "varias.que.ancho_palabra": "el ancho de palabra (bits)",
+    "varias.que.estados": "el número de estados (o el módulo del contador)",
+    "varias.e.magnitud": "«{texto}» no es una magnitud en {unidad} (p. ej. 4ns, 250MHz)",
+    "varias.e.prefijo_m": "prefijo M en segundos no tiene sentido; usa ms o µs",
+    "varias.e.f_o_t": "da la frecuencia o el periodo (uno de los dos)",
+    "varias.e.f_positiva": "la frecuencia debe ser positiva",
+    "varias.e.t_positivo": "el periodo debe ser positivo",
+    "varias.e.t_alto": "el tiempo en alto debe estar entre 0 y el periodo",
+    "varias.que.ancho_bus": "el ancho del bus",
+    "varias.que.transferencias": "transferencias por ciclo",
+    "varias.e.triestado": "{tipo}: la estimación de transistores no cubre los buffers de tres estados",
+    "varias.e.tipo": "tipo de puerta desconocido «{tipo}»",
+    "varias.titulo.costes": "costes del circuito",
+    "varias.valor.costes": "{p} puertas, {e} entradas de puerta, ≈ {t} transistores CMOS",
+    "varias.costes.regla": ("transistores (estimación de libro): NOT 2, NAND/NOR 2k, AND/OR 2k+2, "
+                            "XOR/XNOR 12 por cada 2 entradas"),
+    "varias.metodo.costes": "entradas de puerta = cables que llegan a puertas",
+    "varias.e.bucle": "el circuito tiene un bucle: no hay camino crítico",
+    "varias.e.sin_salidas": "el circuito no tiene salidas",
+    "varias.e.bucle_corto": "bucle",
+    "varias.e.falta_tcd": "falta t_cd de «{tipo}»",
+    "varias.titulo.retardo": "camino crítico",
+    "varias.valor.retardo": "{t} ({camino})",
+    "varias.valor.retardo_cd": "{t} ({camino}); t_cd = {tcd}",
+    "varias.retardo.tipos": "retardos por tipo: {lista}",
+    "varias.retardo.uno": "1 por puerta",
+    "varias.retardo.llega": "llega a {g} en {t}",
+    "varias.metodo.retardo": "el máximo sobre todos los caminos (búsqueda exhaustiva)",
+    "varias.metodo.retardo_cd": "el máximo y el mínimo sobre todos los caminos (búsqueda exhaustiva)",
+    "varias.retardo.tcd_tipos": "t_cd por tipo: {lista}",
+    "varias.retardo.contaminacion": "contaminación: camino más rápido {camino} = {t}",
+    "varias.retardo.entradas": ("entradas cada ≥ t_pd − t_cd + t_estable = {pd} − {cd} + {te} = "
+                                "{periodo}"),
+    "varias.retardo.subida": "tiempo de subida = t_r de la puerta que gobierna cada salida: {lista}",
+    "varias.e.sin_variables": "la expresión no tiene variables",
+    "varias.titulo.convertir": "«{texto}» → {destino}",
+    "varias.e.destino": "destino: sop, pos, suma (Σm), producto (ΠM), nand o nor",
+    "varias.convertir.vars": "variables {vs}; minitérminos {mins}",
+    "varias.metodo.convertir": "la tabla de verdad del resultado es la de la expresión",
 }
 registrar(TEXTOS)
+
+def _fr(x: Fraction):
+    """Un racional como campo: entero si lo es (número), si no «a/b» como siempre (texto)."""
+    return int(x) if x.denominator == 1 else str(x)
+
 
 # -- coma fija -----------------------------------------------------------------------------------
 
@@ -103,44 +207,48 @@ def _redondeo(x: Fraction, modo: str) -> int:
         return ent + 1
     if modo == "par":
         return ent if ent % 2 == 0 else ent + 1
-    raise error(f"redondeo desconocido «{modo}» ({', '.join(REDONDEOS)})")
+    raise error(_m("varias.e.redondeo", modo=modo, lista=", ".join(REDONDEOS)))
 
 
 def coma_fija(valor, m, n, con_signo: bool = True, redondeo: str = "par",
               desbordamiento: str = "saturar") -> Resultado:
-    m, n = entero(m, "m (bits enteros)", 0, 64), entero(n, "n (bits fraccionarios)", 0, 64)
+    if redondeo not in REDONDEOS:       # antes de calcular: un valor exacto no pasa por _redondeo
+        raise error(_m("varias.e.redondeo", modo=redondeo, lista=", ".join(REDONDEOS)))
+    m, n = entero(m, _m("varias.que.m"), 0, 64), entero(n, _m("varias.que.n"), 0, 64)
     total = m + n + (1 if con_signo else 0)
     if total < 1:
-        raise error("hace falta al menos un bit")
+        raise error(_m("varias.e.un_bit"))
     x = racional(valor)
     lsb = Fraction(1, 1 << n)
     lo = -(1 << (m + n)) if con_signo else 0
     hi = (1 << (m + n)) - 1
-    res = Resultado(f"{valor} en Q{m}.{n}{'' if con_signo else ' sin signo'}", "")
-    res.pasos.append(f"{total} bits; resolución (LSB) 2^-{n} = {lsb}; rango "
-                     f"[{lo * lsb}, {hi * lsb}]")
+    res = Resultado(_m("varias.titulo.q" if con_signo else "varias.titulo.q_sin",
+                       valor=str(valor), m=m, n=n), "")
+    res.pasos.append(_m("varias.q.bits", total=total, n=n, lsb=_fr(lsb), lo=_fr(lo * lsb),
+                        hi=_fr(hi * lsb)))
     esc = x * (1 << n)
     k = _redondeo(esc, redondeo)
-    res.pasos.append(f"x · 2^{n} = {esc} → redondeo «{redondeo}» → {k}")
+    res.pasos.append(_m("varias.q.escala", n=n, esc=_fr(esc), modo=redondeo, k=k))
     satura = desborda = False
     if k > hi or k < lo:
         desborda = True
         if desbordamiento == "saturar":
             k = hi if k > hi else lo
             satura = True
-            res.avisos.append("desbordamiento: se satura al extremo del rango")
+            res.avisos.append(_m("varias.q.satura"))
         elif desbordamiento == "envolver":
             k = ((k - lo) % (1 << total)) + lo
-            res.avisos.append("desbordamiento: se envuelve (módulo 2^bits)")
+            res.avisos.append(_m("varias.q.envuelve"))
         else:
-            raise error("desbordamiento: saturar o envolver")
+            raise error(_m("varias.e.desbordamiento"))
     patron = k % (1 << total)
     q = k * lsb
     err = x - q
     bits = a_bits(patron, total)
-    res.valor = f"{agrupa(bits)} = {q}"
-    res.pasos.append(f"patrón {bits} (0x{patron:0{(total + 3) // 4}X}) = {k} · 2^-{n} = {q}")
-    res.pasos.append(f"error de cuantización x − q = {err}")
+    res.valor = _m("varias.valor.bits", bits=agrupa(bits), q=_fr(q))
+    res.pasos.append(_m("varias.q.patron", bits=bits, hex=f"{patron:0{(total + 3) // 4}X}", k=k,
+                        n=n, q=_fr(q)))
+    res.pasos.append(_m("varias.q.error", err=_fr(err)))
     # rango dinámico: el mayor módulo representable entre la resolución, en dB
     # (con signo |mín|/LSB = 2^(m+n); sin signo máx/LSB = 2^(m+n) − 1)
     from decimal import Decimal, localcontext
@@ -151,12 +259,13 @@ def coma_fija(valor, m, n, con_signo: bool = True, redondeo: str = "par",
     res.datos.update(bits=bits, entero=k, valor=q, error=err, satura=satura, lsb=lsb,
                      rango=(lo * lsb, hi * lsb), rango_dinamico_db=db)
     if db is not None:
-        res.pasos.append(f"rango dinámico = 20·log10({'|mín|' if con_signo else 'máx'}/LSB) = "
-                         f"20·log10({razon}) = {db} dB")
+        res.pasos.append(_m("varias.q.rango_dinamico",
+                            cual=_m("varias.q.min_abs" if con_signo else "varias.q.max"),
+                            razon=razon, db=db))
     cota = {"truncar": lsb, "cero": lsb, "cercano": lsb / 2, "par": lsb / 2}[redondeo]
     back = Fraction(int(bits, 2) - ((1 << total) if con_signo and bits[0] == "1" else 0), 1 << n)
     ok = back == q and (desborda or abs(err) <= cota)
-    return verificar(res, ok, "decodificar el patrón y |error| ≤ cota del redondeo")
+    return verificar(res, ok, _m("varias.metodo.q"))
 
 
 def _fx_valor(texto: str, con_signo: bool) -> tuple[Fraction, int, int]:
@@ -164,10 +273,10 @@ def _fx_valor(texto: str, con_signo: bool) -> tuple[Fraction, int, int]:
     pesa negativo (complemento a 2)."""
     t = str(texto).strip().replace(" ", "").replace("_", "")
     if t.count(".") > 1 or not t.replace(".", "") or set(t.replace(".", "")) - {"0", "1"}:
-        raise error(f"«{texto}»: escribe un número binario con punto (p. ej. 101.0101)")
+        raise error(_m("varias.e.fx_binario", texto=str(texto)))
     ent, _, fr = t.partition(".")
     if not ent:
-        raise error(f"«{texto}»: falta la parte entera (al menos un bit antes del punto)")
+        raise error(_m("varias.e.fx_entera", texto=str(texto)))
     bits = ent + fr
     u = int(bits, 2)
     if con_signo and bits[0] == "1":
@@ -185,7 +294,7 @@ def _fx_texto(v: Fraction, fr: int, con_signo: bool) -> str:
             e += 1
     else:
         if k < 0:
-            raise error("el resultado es negativo: no cabe sin signo")
+            raise error(_m("varias.e.fx_negativo"))
         while k >= (1 << (e + fr)):
             e += 1
     b = format(k % (1 << (e + fr)), f"0{e + fr}b")
@@ -204,39 +313,40 @@ def fx_operacion(a: str, b: str, op: str = "+", con_signo: bool = True, x=None) 
     vb, eb, fb = _fx_valor(b, con_signo)
     ops = {"+": "+", "-": "−", "−": "−", "*": "×", "x": "×", "×": "×", "/": "÷", "÷": "÷"}
     if op not in ops:
-        raise error("operación: + − × ÷")
+        raise error(_m("varias.e.operacion"))
     op = ops[op]
-    res = Resultado(f"{a} {op} {b} ({'con signo, C2' if con_signo else 'sin signo'})", "")
-    res.pasos.append(f"a = {a} = {va} ([{ea + fa} {fa}]); b = {b} = {vb} ([{eb + fb} {fb}])")
+    res = Resultado(_m("varias.titulo.fx", a=str(a), op=op, b=str(b),
+                       modo=_m("varias.fx.c2" if con_signo else "varias.fila.sin_signo")), "")
+    res.pasos.append(_m("varias.fx.operandos", a=str(a), va=_fr(va), na=ea + fa, fa=fa, b=str(b),
+                        vb=_fr(vb), nb=eb + fb, fb=fb))
     if op in ("+", "−"):
         fr = max(fa, fb)
         exacto = va + vb if op == "+" else va - vb
-        res.pasos.append(f"se alinean a {fr} bits fraccionarios y se {'suma' if op == '+' else 'resta'}")
+        res.pasos.append(_m("varias.fx.suma" if op == "+" else "varias.fx.resta", fr=fr))
         q = exacto
     elif op == "×":
         fr = fa + fb
         exacto = q = va * vb
-        res.pasos.append(f"producto exacto con {fa} + {fb} = {fr} bits fraccionarios")
+        res.pasos.append(_m("varias.fx.producto", fa=fa, fb=fb, fr=fr))
     else:
         if x is None:
-            raise error("la división necesita x, el número de bits fraccionarios del cociente")
-        fr = entero(x, "x (bits fraccionarios del cociente)", 0, 64)
+            raise error(_m("varias.e.fx_x"))
+        fr = entero(x, _m("varias.que.x"), 0, 64)
         if vb == 0:
-            raise error("división entre cero")
+            raise error(_m("varias.e.division_cero"))
         exacto = va / vb
         mag = abs(exacto) * (1 << fr)
         k = mag.numerator // mag.denominator
         q = Fraction(k if exacto >= 0 else -k, 1 << fr)
-        res.pasos.append(f"cociente exacto {exacto}; con x = {fr} bits fraccionarios, truncado hacia "
-                         f"cero: {q}")
+        res.pasos.append(_m("varias.fx.division", exacto=_fr(exacto), fr=fr, q=_fr(q)))
     bits = _fx_texto(q, fr, con_signo)
-    res.valor = f"{bits} = {q}"
-    res.pasos.append(f"resultado con los bits enteros mínimos: {bits}")
+    res.valor = _m("varias.valor.bits", bits=bits, q=_fr(q))
+    res.pasos.append(_m("varias.fx.resultado", bits=bits))
     res.datos.update(bits=bits, valor=q, exacto=exacto, fraccionarios=fr)
     vuelta = _fx_valor(bits, con_signo)[0]
     ok = vuelta == q and (q == exacto if op != "÷" else
                           abs(exacto - q) < Fraction(1, 1 << fr) and abs(q) <= abs(exacto))
-    return verificar(res, ok, "leer el patrón da el resultado; división: |error| < 2^-x hacia cero")
+    return verificar(res, ok, _m("varias.metodo.fx"))
 
 
 def formato_minimo(minimo, maximo, resolucion, con_signo: bool = True) -> Resultado:
@@ -245,11 +355,11 @@ def formato_minimo(minimo, maximo, resolucion, con_signo: bool = True) -> Result
     Qm.p, m = n − p − 1 con signo)."""
     lo_x, hi_x, r = racional(minimo), racional(maximo), racional(resolucion)
     if r <= 0:
-        raise error("la resolución debe ser positiva")
+        raise error(_m("varias.e.resolucion"))
     if lo_x > hi_x:
-        raise error("el mínimo no puede ser mayor que el máximo")
+        raise error(_m("varias.e.min_max"))
     if not con_signo and lo_x < 0:
-        raise error("sin signo no se representan negativos")
+        raise error(_m("varias.e.sin_negativos"))
     p = 0
     while Fraction(1, 1 << p) > r:
         p += 1
@@ -263,14 +373,15 @@ def formato_minimo(minimo, maximo, resolucion, con_signo: bool = True) -> Result
     while not cabe(k):
         k += 1
     n = k + p
-    res = Resultado(f"formato mínimo para [{minimo}, {maximo}] con resolución ≤ {resolucion}",
-                    f"[{n} {p}]: {n} bits, {p} fraccionarios")
-    res.pasos.append(f"resolución: 2^-p ≤ {r} → p = {p} (2^-{p} = {lsb})")
+    res = Resultado(_m("varias.titulo.formato", minimo=str(minimo), maximo=str(maximo),
+                       r=str(resolucion)),
+                    _m("varias.valor.formato", n=n, p=p))
+    res.pasos.append(_m("varias.formato.p", r=_fr(r), p=p, lsb=_fr(lsb)))
     if con_signo:
-        res.pasos.append(f"rango con {k} bits enteros (con signo): [−2^{k - 1}, 2^{k - 1} − 2^-{p}] = "
-                         f"[{-(1 << (k - 1))}, {(1 << (k - 1)) - lsb}]; con {k - 1} no cabe")
+        res.pasos.append(_m("varias.formato.rango_c2", k=k, k1=k - 1, p=p, lo=-(1 << (k - 1)),
+                            hi=_fr((1 << (k - 1)) - lsb)))
     else:
-        res.pasos.append(f"rango con {k} bits enteros: [0, {(1 << k) - lsb}]")
+        res.pasos.append(_m("varias.formato.rango", k=k, hi=_fr((1 << k) - lsb)))
     res.datos.update(n=n, p=p, enteros=k, m=k - 1 if con_signo else k, lsb=lsb)
     # segundo camino: ningún formato de n − 1 bits (con cualquier reparto) sirve
     def sirve(tot, fr):
@@ -284,7 +395,7 @@ def formato_minimo(minimo, maximo, resolucion, con_signo: bool = True) -> Result
             return -(1 << (e - 1)) <= lo_x and (1 << (e - 1)) - q >= hi_x
         return (1 << e) - q >= hi_x
     ok = sirve(n, p) and not any(sirve(n - 1, f) for f in range(n))
-    return verificar(res, ok, "el formato sirve y ninguno de un bit menos sirve")
+    return verificar(res, ok, _m("varias.metodo.formato"))
 
 
 # -- lógica proposicional ----------------------------------------------------------------------
@@ -299,35 +410,37 @@ def logica(formula: str) -> Resultado:
     e = parse_expr(formula)
     vs = variables(e)
     if len(vs) > 12:
-        raise error("como mucho 12 variables (4096 filas)")
+        raise error(_m("varias.e.logica_vars", n=12, f=4096))
     filas = []
     for k in range(1 << len(vs)):
         env = {v: (k >> (len(vs) - 1 - i)) & 1 for i, v in enumerate(vs)}
         filas.append((env, evaluate(e, env)))
     unos = sum(v for _, v in filas)
     if unos == len(filas):
-        clase = "tautología"
+        clase = _m("varias.clase.tautologia")
     elif unos == 0:
-        clase = "contradicción"
+        clase = _m("varias.clase.contradiccion")
     else:
-        clase = "contingencia (satisfacible y refutable)"
-    res = Resultado(f"«{formula}»", clase)
-    res.pasos.append(f"{len(vs)} variables, {len(filas)} valoraciones, verdadera en {unos}")
+        clase = _m("varias.clase.contingencia")
+    res = Resultado(_m("varias.titulo.cita", texto=str(formula)), clase)
+    res.pasos.append(_m("varias.logica.resumen", nv=len(vs), nf=len(filas), unos=unos))
     modelo = next((env for env, v in filas if v), None)
     contra = next((env for env, v in filas if not v), None)
     if modelo:
-        res.pasos.append("un modelo: " + ", ".join(f"{k}={x}" for k, x in modelo.items()))
+        res.pasos.append(_m("varias.logica.modelo",
+                            asig=", ".join(f"{k}={x}" for k, x in modelo.items())))
     if contra:
-        res.pasos.append("un contraejemplo: " + ", ".join(f"{k}={x}" for k, x in contra.items()))
+        res.pasos.append(_m("varias.logica.contraejemplo",
+                            asig=", ".join(f"{k}={x}" for k, x in contra.items())))
     res.datos.update(clase=clase, filas=filas, variables=vs, modelo=modelo, contraejemplo=contra)
     try:
         t = _a_notacion_mathlab(formula)
         ref = tabla_mathlab(t)
         ok = sorted(bool(v) for _, v in ref["filas"]) == sorted(bool(v) for _, v in filas) and \
             all(bool(evaluate(e, {k: int(x) for k, x in env.items()})) == v for env, v in ref["filas"])
-        return verificar(res, ok, "tabla de verdad de mathlab.discreta (otro lector y otro evaluador)")
+        return verificar(res, ok, _m("varias.metodo.logica"))
     except AcademicCoreError:
-        res.avisos.append("la fórmula usa operadores que mathlab.discreta no lee: sin segundo camino")
+        res.avisos.append(_m("varias.logica.sin_mathlab"))
         return res
 
 
@@ -336,14 +449,14 @@ def _a_notacion_mathlab(f: str) -> str:
          .replace("⇔", "<->").replace("¬", "~").replace("∧", "&").replace("∨", "|") \
          .replace("·", "&").replace("*", "&").replace("+", "|").replace("'", "")
     if "'" in f or "⊕" in f or "^" in f:
-        raise error("sin equivalente directo")
+        raise error(_m("varias.e.sin_equivalente"))
     return t
 
 
 # -- tamaños, memoria y dimensionado -----------------------------------------------------------
 
 def tamanos(bits) -> Resultado:
-    n = entero(bits, "el número de bits", 1, 1024)
+    n = entero(bits, _m("varias.que.bits"), 1, 1024)
     res = Resultado(_m("varias.titulo.tamanos", n=n), "")
     filas = [(_m("varias.fila.valores"), _m("varias.potencia", n=n, v=1 << n)),
              (_m("varias.fila.sin_signo"), _m("varias.rango", a=0, b=(1 << n) - 1)),
@@ -366,8 +479,8 @@ def _log2_techo(x: int) -> int:
 
 
 def memoria(palabras, ancho) -> Resultado:
-    w = entero(palabras, "el número de palabras", 1)
-    a = entero(ancho, "el ancho de palabra (bits)", 1)
+    w = entero(palabras, _m("varias.que.palabras"), 1)
+    a = entero(ancho, _m("varias.que.ancho_palabra"), 1)
     lineas = _log2_techo(w)
     bits_total = w * a
     res = Resultado(_m("varias.titulo.memoria", w=w, a=a),
@@ -384,7 +497,7 @@ def memoria(palabras, ancho) -> Resultado:
 
 
 def dimensionado(estados) -> Resultado:
-    n = entero(estados, "el número de estados (o el módulo del contador)", 1)
+    n = entero(estados, _m("varias.que.estados"), 1)
     b = max(1, _log2_techo(n))
     res = Resultado(_m("varias.titulo.dimensionado", n=n), _m("varias.valor.dimensionado", b=b, n=n))
     res.pasos.append(_m("varias.binario", n=n, b=b))
@@ -407,10 +520,10 @@ def magnitud(texto, unidad: str) -> Fraction:
     s = str(texto).strip().replace(" ", "")
     m = re.fullmatch(r"([-+0-9.,/eE]+)([kmuµnpMGT]?)(" + unidad + r")?", s)
     if not m:
-        raise error(f"«{texto}» no es una magnitud en {unidad} (p. ej. 4ns, 250MHz)")
+        raise error(_m("varias.e.magnitud", texto=str(texto), unidad=unidad))
     pref = m.group(2)
     if unidad == "s" and pref == "M":
-        raise error("prefijo M en segundos no tiene sentido; usa ms o µs")
+        raise error(_m("varias.e.prefijo_m"))
     return racional(m.group(1)) * _PREF[pref]
 
 
@@ -443,16 +556,16 @@ def _dec(v: Fraction) -> str:
 
 def reloj(frecuencia=None, periodo=None, t_alto=None) -> Resultado:
     if (frecuencia is None) == (periodo is None):
-        raise error("da la frecuencia o el periodo (uno de los dos)")
+        raise error(_m("varias.e.f_o_t"))
     if frecuencia is not None:
         f = magnitud(frecuencia, "Hz")
         if f <= 0:
-            raise error("la frecuencia debe ser positiva")
+            raise error(_m("varias.e.f_positiva"))
         T = 1 / f
     else:
         T = magnitud(periodo, "s")
         if T <= 0:
-            raise error("el periodo debe ser positivo")
+            raise error(_m("varias.e.t_positivo"))
         f = 1 / T
     res = Resultado(_m("varias.titulo.reloj"), _m("varias.valor.reloj", f=_fmt(f, "Hz"), T=_fmt(T, "s")),
                     [_m("varias.periodo", T=_fmt(T, "s"))])
@@ -460,7 +573,7 @@ def reloj(frecuencia=None, periodo=None, t_alto=None) -> Resultado:
     if t_alto is not None:
         th = magnitud(t_alto, "s")
         if not 0 <= th <= T:
-            raise error("el tiempo en alto debe estar entre 0 y el periodo")
+            raise error(_m("varias.e.t_alto"))
         ciclo = th / T
         res.pasos.append(_m("varias.ciclo", ciclo=str(ciclo), pct=_dec(ciclo * 100)))
         res.datos["ciclo"] = ciclo
@@ -489,9 +602,9 @@ def frecuencia_maxima(t_pd_reg, t_logica, t_setup, t_cd_reg=None, t_cd_logica=No
 
 
 def ancho_de_banda(ancho_bits, frecuencia, transferencias_por_ciclo=1) -> Resultado:
-    w = entero(ancho_bits, "el ancho del bus", 1)
+    w = entero(ancho_bits, _m("varias.que.ancho_bus"), 1)
     f = magnitud(frecuencia, "Hz")
-    t = entero(transferencias_por_ciclo, "transferencias por ciclo", 1, 16)
+    t = entero(transferencias_por_ciclo, _m("varias.que.transferencias"), 1, 16)
     bps = w * f * t
     res = Resultado(_m("varias.titulo.bus"),
                     _m("varias.valor.bus", bps=_fmt(bps, "bit/s"), Bps=_fmt(bps / 8, "B/s")),
@@ -514,8 +627,8 @@ def transistores(tipo: str, k: int) -> int:
     if tipo in ("OUTPUT", "INPUT", "CONST0", "CONST1"):
         return 0
     if tipo in ("BUFIF1", "BUFIF0", "BUS"):
-        raise error(f"{tipo}: la estimación de transistores no cubre los buffers de tres estados")
-    raise error(f"tipo de puerta desconocido «{tipo}»")
+        raise error(_m("varias.e.triestado", tipo=tipo))
+    raise error(_m("varias.e.tipo", tipo=str(tipo)))
 
 
 def costes(elements: dict, wires: list) -> Resultado:
@@ -526,14 +639,13 @@ def costes(elements: dict, wires: list) -> Resultado:
     por_tipo: dict[str, int] = {}
     for e in puertas.values():
         por_tipo[e["type"]] = por_tipo.get(e["type"], 0) + 1
-    res = Resultado("costes del circuito", f"{len(puertas)} puertas, {entradas} entradas de "
-                    f"puerta, ≈ {tr} transistores CMOS")
-    res.pasos += [f"{t}: {c}" for t, c in sorted(por_tipo.items())]
-    res.pasos.append("transistores (estimación de libro): NOT 2, NAND/NOR 2k, AND/OR 2k+2, "
-                     "XOR/XNOR 12 por cada 2 entradas")
+    res = Resultado(_m("varias.titulo.costes"),
+                    _m("varias.valor.costes", p=len(puertas), e=entradas, t=tr))
+    res.pasos += [_m("varias.fila", nombre=t, valor=c) for t, c in sorted(por_tipo.items())]
+    res.pasos.append(_m("varias.costes.regla"))
     res.datos.update(puertas=len(puertas), entradas=entradas, transistores=tr, por_tipo=por_tipo)
     return verificar(res, entradas == sum(1 for _s, d, _p in wires if d in puertas),
-                     "entradas de puerta = cables que llegan a puertas")
+                     _m("varias.metodo.costes"))
 
 
 def retardo(elements: dict, wires: list, tiempos: dict | None = None,
@@ -574,11 +686,11 @@ def retardo(elements: dict, wires: list, tiempos: dict | None = None,
                 del pendientes[g]
                 avance = True
         if not avance:
-            raise error("el circuito tiene un bucle: no hay camino crítico")
+            raise error(_m("varias.e.bucle"))
     salidas = [g for g, e in elements.items() if e["type"] == "OUTPUT"] or \
               [g for g in puertas if not any(s == g for s, _d, _p in wires)]
     if not salidas:
-        raise error("el circuito no tiene salidas")
+        raise error(_m("varias.e.sin_salidas"))
     for o in salidas:
         if elements[o]["type"] == "OUTPUT":
             s = src.get(o, [None])[0]
@@ -590,27 +702,29 @@ def retardo(elements: dict, wires: list, tiempos: dict | None = None,
         x = previo.get(x)
     camino.reverse()
     total = llegada[fin]
-    res = Resultado("camino crítico", f"{total} ({' → '.join(camino)})")
-    res.pasos.append("retardos por tipo: " + (", ".join(f"{k} = {v}" for k, v in tiempos.items())
-                                              or "1 por puerta"))
-    res.pasos += [f"llega a {g} en {llegada[g]}" for g in camino]
+    res = Resultado(_m("varias.titulo.retardo"),
+                    _m("varias.valor.retardo", t=_fr(total), camino=" → ".join(camino)))
+    res.pasos.append(_m("varias.retardo.tipos",
+                        lista=", ".join(f"{k} = {v}" for k, v in tiempos.items())
+                        or _m("varias.retardo.uno")))
+    res.pasos += [_m("varias.retardo.llega", g=g, t=_fr(llegada[g])) for g in camino]
     res.datos.update(total=total, camino=camino)
     # segundo camino: recorrer todos los caminos (DFS) y quedarse con el mayor
     def peor(g, visit=()):
         if g in visit:
-            raise error("bucle")
+            raise error(_m("varias.e.bucle_corto"))
         if g not in puertas:
             return Fraction(0) if elements[g]["type"] != "OUTPUT" else max(
                 (peor(s, visit + (g,)) for s in src.get(g, [])), default=Fraction(0))
         return t(g) + max((peor(s, visit + (g,)) for s in src.get(g, [])), default=Fraction(0))
     ok = len(elements) > 200 or max(peor(o) for o in salidas) == total
-    metodo = "el máximo sobre todos los caminos (búsqueda exhaustiva)"
+    metodo = _m("varias.metodo.retardo")
     if contaminacion is not None:
         tcd = {k: racional(v) for k, v in contaminacion.items()}
 
         def cd(g):
             if elements[g]["type"] not in tcd:
-                raise error(f"falta t_cd de «{elements[g]['type']}»")
+                raise error(_m("varias.e.falta_tcd", tipo=elements[g]["type"]))
             return tcd[elements[g]["type"]]
         corto: dict[str, Fraction] = {}
         prev_c: dict[str, str | None] = {}
@@ -637,26 +751,28 @@ def retardo(elements: dict, wires: list, tiempos: dict | None = None,
             cam.append(x)
             x = prev_c.get(x)
         cam.reverse()
-        res.pasos.append("t_cd por tipo: " + ", ".join(f"{k} = {v}" for k, v in tcd.items()))
-        res.pasos.append(f"contaminación: camino más rápido {' → '.join(cam)} = {t_cd}")
+        res.pasos.append(_m("varias.retardo.tcd_tipos",
+                            lista=", ".join(f"{k} = {v}" for k, v in tcd.items())))
+        res.pasos.append(_m("varias.retardo.contaminacion", camino=" → ".join(cam), t=_fr(t_cd)))
         res.datos.update(t_cd=t_cd, camino_corto=cam)
-        res.valor += f"; t_cd = {t_cd}"
+        res.valor = _m("varias.valor.retardo_cd", t=_fr(total), camino=" → ".join(camino),
+                       tcd=_fr(t_cd))
 
         def mejor_caso(g, visit=()):   # segundo camino: mínimo sobre todos los caminos
             if g in visit:
-                raise error("bucle")
+                raise error(_m("varias.e.bucle_corto"))
             ins = src.get(g, [])
             if g not in puertas:
                 return Fraction(0) if elements[g]["type"] != "OUTPUT" else min(
                     (mejor_caso(s, visit + (g,)) for s in ins), default=Fraction(0))
             return cd(g) + min((mejor_caso(s, visit + (g,)) for s in ins), default=Fraction(0))
         ok = ok and (len(elements) > 200 or min(mejor_caso(o) for o in salidas) == t_cd)
-        metodo = "el máximo y el mínimo sobre todos los caminos (búsqueda exhaustiva)"
+        metodo = _m("varias.metodo.retardo_cd")
         if t_estable is not None:
             te = racional(t_estable)
             periodo = total - t_cd + te
-            res.pasos.append(f"entradas cada ≥ t_pd − t_cd + t_estable = {total} − {t_cd} + {te}"
-                             f" = {periodo}")
+            res.pasos.append(_m("varias.retardo.entradas", pd=_fr(total), cd=_fr(t_cd),
+                                te=_fr(te), periodo=_fr(periodo)))
             res.datos["periodo_entradas"] = periodo
     if subida is not None:
         tr = {k: racional(v) for k, v in subida.items()}
@@ -665,8 +781,8 @@ def retardo(elements: dict, wires: list, tiempos: dict | None = None,
             g = src.get(o, [None])[0] if elements[o]["type"] == "OUTPUT" else o
             if g in puertas:
                 sub[o] = tr.get(elements[g]["type"])
-        res.pasos.append("tiempo de subida = t_r de la puerta que gobierna cada salida: "
-                         + ", ".join(f"{o}: {v}" for o, v in sub.items()))
+        res.pasos.append(_m("varias.retardo.subida",
+                            lista=", ".join(f"{o}: {v}" for o, v in sub.items())))
         res.datos["subida"] = sub
     return verificar(res, ok, metodo)
 
@@ -684,9 +800,9 @@ def convertir_expresion(texto: str, destino: str = "sop") -> Resultado:
     e = parse_expr(texto)
     vs = variables(e)
     if not vs:
-        raise error("la expresión no tiene variables")
+        raise error(_m("varias.e.sin_variables"))
     tt = truth_table(e, vs)
-    res = Resultado(f"«{texto}» → {destino}", "")
+    res = Resultado(_m("varias.titulo.convertir", texto=str(texto), destino=str(destino)), "")
     if destino in ("sop", "pos"):
         out = sop_canonica(tt) if destino == "sop" else pos_canonica(tt)
         res.valor = to_text(out)
@@ -700,7 +816,7 @@ def convertir_expresion(texto: str, destino: str = "sop") -> Resultado:
     elif destino in ("nand", "nor"):
         from academic_core.domain.digital.boolean.synth import sintetizar
         s = sintetizar(list(vs), list(tt.minterms()), [], objetivo=destino)
-        res.pasos += [f"{p.descripcion}: {to_text(p.expr)}" for p in s.pasos]
+        res.pasos += [_m("varias.fila", nombre=p.descripcion, valor=to_text(p.expr)) for p in s.pasos]
         out = None
         f_red = s.red.exprs()
         salida = s.red.salida if hasattr(s.red, "salida") else list(f_red)[-1]
@@ -708,15 +824,16 @@ def convertir_expresion(texto: str, destino: str = "sop") -> Resultado:
         res.pasos.append(s.explicacion().splitlines()[-1] if s.informe else "")
         res.datos["sintesis"] = s
     else:
-        raise error("destino: sop, pos, suma (Σm), producto (ΠM), nand o nor")
-    res.pasos.insert(0, f"variables {', '.join(vs)}; minitérminos {list(tt.minterms())}")
+        raise error(_m("varias.e.destino"))
+    res.pasos.insert(0, _m("varias.convertir.vars", vs=", ".join(vs),
+                           mins=str(list(tt.minterms()))))
     if out is not None:
         ok = truth_table(out, vs).minterms() == tt.minterms()
     elif destino in ("nand", "nor"):
         ok = truth_table(f_red[salida], vs).minterms() == tt.minterms()
     else:
         ok = True
-    return verificar(res, ok, "la tabla de verdad del resultado es la de la expresión")
+    return verificar(res, ok, _m("varias.metodo.convertir"))
 
 
 __all__ = [

@@ -31,12 +31,26 @@ TEXTOS = {
     "calc.sello.ok": "✔ Verificado ({metodo})",
     "calc.sello.mal": "✘ Discrepa ({metodo})",
     "calc.valor": "{v}",
+    "calc.e.entero": "{que} debe ser un entero",
+    "calc.e.no_entero": "{que}: «{x}» no es un entero",
+    "calc.e.minimo": "{que} debe ser ≥ {lo}",
+    "calc.e.maximo": "{que} debe ser ≤ {hi}",
+    "calc.e.no_numero": "{que}: «{x}» no es un número",
+    "calc.e.no_finito": "{que}: «{x}» no es un número finito",
+    "calc.e.solo_bits": "{que}: escribe solo 0 y 1",
+    "calc.e.ancho": "{que}: hacen falta {ancho} bits, hay {n}",
+    "calc.que.numero": "el número",
+    "calc.que.bits": "los bits",
 }
 registrar(TEXTOS)
 
 
 def error(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_CALC: {msg}")
+    """El error de una calculadora. ``detalle`` guarda el mensaje tal cual (un ``Mensaje``
+    conserva su plantilla para que la interfaz lo muestre en el idioma en uso)."""
+    exc = ValidationError(f"INVALID_CALC: {msg}")
+    exc.detalle = msg
+    return exc
 
 
 @dataclass
@@ -71,9 +85,10 @@ def verificar(res: Resultado, ok: bool, metodo: str) -> Resultado:
     return res
 
 
-def entero(x, que: str = "el número", lo: int | None = None, hi: int | None = None) -> int:
+def entero(x, que: str | None = None, lo: int | None = None, hi: int | None = None) -> int:
+    que = _m("calc.que.numero") if que is None else que
     if isinstance(x, bool):
-        raise error(f"{que} debe ser un entero")
+        raise error(_m("calc.e.entero", que=que))
     if isinstance(x, int):
         v = x
     else:
@@ -81,16 +96,17 @@ def entero(x, que: str = "el número", lo: int | None = None, hi: int | None = N
         try:
             v = int(s, 0) if s.lower().startswith(("0x", "0b", "0o", "-0x", "-0b", "-0o")) else int(s)
         except ValueError:
-            raise error(f"{que}: «{x}» no es un entero") from None
+            raise error(_m("calc.e.no_entero", que=que, x=str(x))) from None
     if lo is not None and v < lo:
-        raise error(f"{que} debe ser ≥ {lo}")
+        raise error(_m("calc.e.minimo", que=que, lo=lo))
     if hi is not None and v > hi:
-        raise error(f"{que} debe ser ≤ {hi}")
+        raise error(_m("calc.e.maximo", que=que, hi=hi))
     return v
 
 
-def racional(x, que: str = "el número") -> Fraction:
+def racional(x, que: str | None = None) -> Fraction:
     """Decimal exacto («0.1» es 1/10, no el doble más cercano), entero o fracción «a/b»."""
+    que = _m("calc.que.numero") if que is None else que
     if isinstance(x, Fraction):
         return x
     if isinstance(x, int) and not isinstance(x, bool):
@@ -102,18 +118,19 @@ def racional(x, que: str = "el número") -> Fraction:
             return Fraction(int(a), int(b))
         d = Decimal(s)
     except (InvalidOperation, ValueError, ZeroDivisionError):
-        raise error(f"{que}: «{x}» no es un número") from None
+        raise error(_m("calc.e.no_numero", que=que, x=str(x))) from None
     if not d.is_finite():
-        raise error(f"{que}: «{x}» no es un número finito")
+        raise error(_m("calc.e.no_finito", que=que, x=str(x)))
     return Fraction(d)
 
 
-def bits_de(texto: str, que: str = "los bits", ancho: int | None = None) -> list[int]:
+def bits_de(texto: str, que: str | None = None, ancho: int | None = None) -> list[int]:
+    que = _m("calc.que.bits") if que is None else que
     s = str(texto).replace(" ", "").replace("_", "")
     if not s or any(c not in "01" for c in s):
-        raise error(f"{que}: escribe solo 0 y 1")
+        raise error(_m("calc.e.solo_bits", que=que))
     if ancho is not None and len(s) != ancho:
-        raise error(f"{que}: hacen falta {ancho} bits, hay {len(s)}")
+        raise error(_m("calc.e.ancho", que=que, ancho=ancho, n=len(s)))
     return [int(c) for c in s]
 
 

@@ -188,3 +188,20 @@ def test_divisiones_exhaustivas(n):
                 assert r.verificado and (r.datos["cociente"], r.datos["resto"]) == divmod(a, b)
     with pytest.raises(ValidationError):
         M.division(3, 0, 4)
+
+
+def test_signo_magnitud_de_un_bit_es_error_de_validacion():
+    """Regresión (DL-13 corte 19): con un solo bit no hay magnitud que leer y el cálculo
+    acababa en un ``ValueError`` de Python; ahora es un error de la calculadora."""
+    for b in ("0", "1"):
+        with pytest.raises(ValidationError, match="al menos 2 bits"):
+            E.decodificar(b, "sm")
+
+
+@pytest.mark.parametrize("a, b, op", [("", "1", "+"), ("1", "", "-"), ("1", "1", ""),
+                                      ("1", "1", "+-")])
+def test_aritmetica_con_operando_u_operacion_vacios(a, b, op):
+    """Regresión (DL-13 corte 19): ``"" in "+-"`` es verdadero en Python; un operando vacío
+    acababa en ``IndexError`` y una operación vacía o «+-» se tomaba por suma o resta."""
+    with pytest.raises(ValidationError):
+        B.aritmetica(a, b, op, 2)

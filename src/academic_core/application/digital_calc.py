@@ -23,6 +23,18 @@ from academic_core.domain.digital.calc import (
 )
 from academic_core.domain.digital.calc import multiplicacion as mult
 from academic_core.domain.digital.calc.comun import Resultado, error
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+
+#: errores de la fachada (DL-13 corte 19); las etiquetas de los formularios se traducen con
+#: ``TX.tr`` donde se muestran (están en el catálogo)
+TEXTOS = {
+    "app.calc.e.retardo": "retardo «{par}»: escribe TIPO=valor",
+    "app.calc.e.desconocida": "calculadora desconocida «{cid}»",
+    "app.calc.e.circuito": "esta calculadora trabaja sobre el circuito del editor",
+    "app.calc.e.diseno": "el diseño no es el de la traza",
+}
+registrar(TEXTOS)
 
 #: (clave, etiqueta, tipo, valor por defecto[, opciones]) — tipo: texto, entero, opcion, si_no
 Campo = tuple
@@ -58,7 +70,7 @@ def _tiempos(texto: str) -> dict:
     out = {}
     for par in _lista(texto):
         if "=" not in par:
-            raise error(f"retardo «{par}»: escribe TIPO=valor")
+            raise error(_m("app.calc.e.retardo", par=par))
         k, v = par.split("=", 1)
         out[k.strip().upper()] = v.strip()
     return out
@@ -256,7 +268,7 @@ GRUPOS = tuple(dict.fromkeys(c.grupo for c in CALCULADORAS))
 
 def calculadora(cid: str) -> Calc:
     if cid not in _POR_ID:
-        raise error(f"calculadora desconocida «{cid}»")
+        raise error(_m("app.calc.e.desconocida", cid=str(cid)))
     return _POR_ID[cid]
 
 
@@ -265,7 +277,7 @@ def calcular(cid: str, valores: dict, diseno=None) -> Resultado:
     kw = {}
     if c.circuito:
         if diseno is None:
-            raise error("esta calculadora trabaja sobre el circuito del editor")
+            raise error(_m("app.calc.e.circuito"))
         kw["diseno"] = diseno
     for campo in c.campos:
         clave, _et, tipo, defecto = campo[:4]
@@ -340,7 +352,7 @@ def reproducir(traza, diseno=None):
     def por_id(cid, vals, ctx):
         if dict(ctx).get("diseno_digest", "") != (_digest_diseno(diseno) if calculadora(cid).circuito
                                                   else ""):
-            raise error("el diseño no es el de la traza")
+            raise error(_m("app.calc.e.diseno"))
         return calcular(cid, {k: json.loads(v) for k, v in vals.items()}, diseno)
 
     return reproducir_calculo(traza, por_id)
@@ -359,7 +371,7 @@ def por_que(cid: str, valores: dict, diseno=None) -> PorQueCalculo:
     contexto = ()
     if c.circuito:
         if diseno is None:
-            raise error("esta calculadora trabaja sobre el circuito del editor")
+            raise error(_m("app.calc.e.circuito"))
         contexto = (("diseno_digest", _digest_diseno(diseno)),)
     tr = explicar_calculo(cid, texto, lambda: calcular(cid, valores, diseno), contexto)
     rep = replay(tr, lambda t: reproducir(t, diseno)).status
