@@ -214,9 +214,12 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   ```
 - **Respuesta del motor:** `00 → vo = 3.99999999568 V` (`D1, D2 OFF`; `M2` en corte);
   `01, 10, 11 → vo = 0.22876 V` (`M2` en triodo). En `11` dos estados valen (`D1 ON/D2 OFF` y
-  `D1 OFF/D2 ON`, misma salida): `alternativas = 1`. La función lógica no la nombra el motor.
+  `D1 OFF/D2 ON`, misma salida): `alternativas = 1`. Función lógica (2026-12-09):
+  `tabla_verdad(c, modelos, ["V2", "V3"], "vo", 0, 5).funcion = "NOR"` (bits `1, 0, 0, 0`;
+  lectura en lógica positiva con los dos niveles de salida, el criterio de la solución; en `11`
+  el otro estado consistente da el mismo bit).
 - **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
-- **Estado:** **parcial** (la tabla de `vo` coincide; «función NOR» no soportada)
+- **Estado:** **coincide** (desde el 2026-12-09; antes **parcial**: «función NOR» no soportada)
 - **Motivo/nota:** el valor de `00` lleva un error de Newton de 4·10⁻⁹ V: `M1` está en
   saturación con corriente nula, donde la ley cuadrática es plana. Prueba: `tests/test_circuits_mos_tramos_oficial.py`.
 
@@ -264,9 +267,10 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
   s = solve_piecewise_bjt(c, {"D1": ModeloDiodo(...), "D2": ModeloDiodo(...)}   # Vγ = 0.7 V)
   ```
-- **Respuesta del motor:** la misma tabla que UMA-16 (`4 V`; `0.22876 V` en `01, 10, 11`).
+- **Respuesta del motor:** la misma tabla que UMA-16 (`4 V`; `0.22876 V` en `01, 10, 11`);
+  `tabla_verdad` da **NOR** (2026-12-09).
 - **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
-- **Estado:** **parcial** (tabla de `vo` coincide; «función NOR» no soportada)
+- **Estado:** **coincide** (desde el 2026-12-09; antes **parcial**: «función NOR» no soportada)
 - **Motivo/nota:** carga PMOS en diodo. Prueba: `tests/test_circuits_mos_tramos_oficial.py`.
 
 ---

@@ -22,7 +22,7 @@ from academic_core.domain.circuits.circuits.spice import parse_spice
 from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, ModeloInconsistente
 from academic_core.domain.circuits.circuits.tramos_bjt import (
     TOPE_COMBINACIONES, ModeloBJTTramos, caracteristica_bjt, niveles_logicos,
-    solve_piecewise_bjt,
+    solve_piecewise_bjt, tabla_verdad,
 )
 
 
@@ -201,3 +201,82 @@ def test_lecturas_de_elementos():
         s.potencia_entregada("R1")
     with pytest.raises(KeyError):
         s.corriente("Q1.X")
+
+
+# ----------------------------------------------- tabla de verdad (2026-12-09) -- #
+def _dg(ref):
+    return ModeloDiodo(ref, kind="VGAMMA", vgamma=F("0.7"))
+
+
+def test_tabla_verdad_inversor_rtl_es_not():
+    # Vi = 0: Q en corte, VO = VCC = 5; Vi = 5: satura, VO = VCEsat = 0.2 (a mano)
+    t = tabla_verdad(red("V1 vi 0 0\nV2 cc 0 5\nR1 vi b 10k\nR2 cc c 1k\nQ1 c b 0 QP\n"),
+                     {"Q1": q()}, ["V1"], "c", 0, 5)
+    assert [f[1] for f in t.filas] == [5, F(1, 5)]
+    assert t.bits == (1, 0) and t.funcion == "NOT" and not t.motivo
+
+
+def test_tabla_verdad_rtl_suma_en_base_es_nor():
+    # NOR RTL de un transistor con dos R de base. Con una entrada a 5:
+    # I_B = 4.3/10k − 0.7/10k = 0.36 mA, β·I_B = 36 mA > I_C = 4.8/1k: satura (VO = 0.2)
+    c = red("V1 a 0 0\nV2 b 0 0\nV3 cc 0 5\nR1 a x 10k\nR2 b x 10k\nR3 cc o 1k\n"
+            "Q1 o x 0 QP\n")
+    t = tabla_verdad(c, {"Q1": q()}, ["V1", "V2"], "o", 0, 5)
+    assert [f[1] for f in t.filas] == [5] + [F(1, 5)] * 3
+    assert t.bits == (1, 0, 0, 0) and t.funcion == "NOR"
+
+
+def test_dos_bjt_saturados_en_paralelo_no_se_resuelven():
+    # límite conocido (2026-12-09): dos VCEsat en paralelo dejan el MNA singular y el estado
+    # se descarta; falla cerrado en vez de dar un reparto inventado
+    c = red("V1 a 0 5\nV2 b 0 5\nV3 cc 0 5\nR1 a x 10k\nR2 b y 10k\nR3 cc o 1k\n"
+            "Q1 o x 0 QP\nQ2 o y 0 QP\n")
+    with pytest.raises(ModeloInconsistente):
+        solve_piecewise_bjt(c, {"Q1": q("Q1"), "Q2": q("Q2")})
+
+
+def test_tabla_verdad_diodos_y_resistencia_es_and():
+    # lógica de diodos: una entrada a 0 fija la salida en Vγ = 0.7; las dos a 5, salida 5
+    c = red("V1 a 0 0\nV2 b 0 0\nV3 cc 0 5\nR1 cc o 10k\nD1 o a DG\nD2 o b DG\n")
+    t = tabla_verdad(c, {"D1": _dg("D1"), "D2": _dg("D2")}, ["V1", "V2"], "o", 0, 5)
+    assert [f[1] for f in t.filas] == [F(7, 10)] * 3 + [5]
+    assert t.funcion == "AND"
+    # con tres entradas, la misma estructura sigue siendo AND
+    c3 = red("V1 a 0 0\nV2 b 0 0\nV4 d 0 0\nV3 cc 0 5\nR1 cc o 10k\n"
+             "D1 o a DG\nD2 o b DG\nD3 o d DG\n")
+    t3 = tabla_verdad(c3, {k: _dg(k) for k in ("D1", "D2", "D3")}, ["V1", "V2", "V4"], "o", 0, 5)
+    assert t3.funcion == "AND" and t3.bits == (0,) * 7 + (1,)
+
+
+def test_tabla_verdad_sin_dos_niveles_no_nombra():
+    # salida que sigue a la entrada por un divisor: dos niveles (0 y 2.5) -> BUFFER
+    div = "V1 a 0 0\nR1 a o 1k\nR2 o 0 1k\nV3 cc 0 5\nR3 cc m 1k\nD1 m 0 DG\n"
+    assert tabla_verdad(red(div), {"D1": _dg("D1")}, ["V1"], "o", 0, 5).funcion == "BUFFER"
+    # salida constante: un solo nivel, sin umbral no se lee
+    t = tabla_verdad(red(div), {"D1": _dg("D1")}, ["V1"], "m", 0, 5)
+    assert t.funcion is None and "1 nivel" in t.motivo and t.bits == (None, None)
+    # tres niveles (suma de dos entradas por divisor): sin umbral, sin nombre
+    suma = "V1 a 0 0\nV2 b 0 0\nR1 a o 1k\nR2 b o 1k\nV3 cc 0 5\nR3 cc m 1k\nD1 m 0 DG\n"
+    t = tabla_verdad(red(suma), {"D1": _dg("D1")}, ["V1", "V2"], "o", 0, 5)
+    assert t.funcion is None and "3 nivel" in t.motivo
+    # con umbral dado por quien llama, sí: 2.5 ≥ 2 → OR; 2.5 < 3 → AND
+    assert tabla_verdad(red(suma), {"D1": _dg("D1")}, ["V1", "V2"], "o", 0, 5,
+                        umbral=2).funcion == "OR"
+    assert tabla_verdad(red(suma), {"D1": _dg("D1")}, ["V1", "V2"], "o", 0, 5,
+                        umbral=3).funcion == "AND"
+
+
+def test_tabla_verdad_sin_nombre_y_rechazos():
+    # la salida sigue a una sola entrada (B): la tabla (0, 1, 0, 1) no es ninguna de las
+    # seis con nombre de dos entradas; se da la tabla y el motivo
+    t = tabla_verdad(red("V1 a 0 0\nV2 b 0 0\nR1 a 0 1k\nR2 b o 1k\nR4 o 0 1k\nV3 cc 0 5\n"
+                         "R3 cc m 1k\nD1 m 0 DG\n"), {"D1": _dg("D1")}, ["V1", "V2"], "o",
+                     0, 5)
+    assert t.bits == (0, 1, 0, 1) and t.funcion is None and "ninguna" in t.motivo
+    c = red("V1 vi 0 0\nV2 cc 0 5\nR1 vi b 10k\nR2 cc c 1k\nQ1 c b 0 QP\n")
+    with pytest.raises(EntradaInvalida):
+        tabla_verdad(c, {"Q1": q()}, [], "c", 0, 5)
+    with pytest.raises(EntradaInvalida):
+        tabla_verdad(c, {"Q1": q()}, ["R1"], "c", 0, 5)
+    with pytest.raises(EntradaInvalida):
+        tabla_verdad(c, {"Q1": q()}, ["V1"], "c", 5, 0)

@@ -28,7 +28,7 @@ from academic_core.domain.circuits.circuits.solver import resolver_dc
 from academic_core.domain.circuits.circuits.spice import genera_spice, parse_spice
 from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
 from academic_core.domain.circuits.circuits.tramos_bjt import (
-    ModeloBJTTramos, caracteristica_bjt, solve_piecewise_bjt,
+    ModeloBJTTramos, caracteristica_bjt, intervalos_regiones, solve_piecewise_bjt,
 )
 from academic_core.domain.circuits.mna.errors import InvalidCircuitError
 from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params
@@ -174,6 +174,92 @@ def test_caracteristica_rechaza_mos():
             ".model MN NMOS (LEVEL=1 KP=1m VTO=1)\n")
     with pytest.raises(EntradaInvalida, match="afín"):
         caracteristica_bjt(c, {"D1": d("D1")}, "V2", "d", 0, 5)
+
+
+# 2026-12-09: MOS que se pueden apartar (sus D/S/B solo tocan masa, nodos fijados por una
+# fuente ideal a masa o nodos propios; su puerta no lleva corriente en DC)
+RTL = "V1 vdd 0 5\nV2 vi 0 0\nR1 vi b 10k\nQ1 c b 0 QM\nR2 vdd c 1k\n"
+CMOS = (".model MN NMOS (LEVEL=1 KP=50u VTO=1.5)\n"
+        ".model MP PMOS (LEVEL=1 KP=50u VTO=-1.5)\n")
+
+
+def _q():
+    return {"Q1": ModeloBJTTramos("Q1", beta=50)}
+
+
+def test_mos_apartables_misma_caracteristica_que_sin_ellos():
+    sin = caracteristica_bjt(red(RTL), _q(), "V2", "c", 0, 5)
+    # dos inversores CMOS en cascada colgando de c: la puerta del segundo va a un nodo propio
+    con = caracteristica_bjt(red(RTL + "M1 o c 0 0 MN\nM2 o c vdd vdd MP\n"
+                                 "M3 o2 o 0 0 MN\nM4 o2 o vdd vdd MP\n" + CMOS),
+                             _q(), "V2", "c", 0, 5)
+    assert con.tramos == sin.tramos and con.rupturas == sin.rupturas
+    assert con.mos_apartados == ("M1", "M2", "M3", "M4") and sin.mos_apartados == ()
+    assert len(con.contraste_mos) == len(con.tramos)
+    # aquí el OP no lineal resuelve los tres puntos medios: los tres coinciden
+    assert [c[2] for c in con.contraste_mos] == ["coincide"] * 3
+    assert sin.contraste_mos == () and sin.sin_contrastar_mos == ()
+
+
+def test_mos_no_apartables_se_rechazan():
+    base = RTL + "M1 o c 0 0 MN\nM2 o c vdd vdd MP\n"
+    # la salida es un nodo propio de los MOS
+    with pytest.raises(EntradaInvalida, match="salida o es un nodo de los MOS"):
+        caracteristica_bjt(red(base + CMOS), _q(), "V2", "o", 0, 5)
+    # una R de carga en la salida del CMOS: sus D tocan un nodo que no es suyo
+    with pytest.raises(EntradaInvalida, match="R3 en o"):
+        caracteristica_bjt(red(base + "R3 o 0 10k\n" + CMOS), _q(), "V2", "c", 0, 5)
+    # el drenador en el colector (nodo no fijado por una fuente): cambia el circuito
+    with pytest.raises(EntradaInvalida, match="no se pueden apartar"):
+        caracteristica_bjt(red(RTL + "M1 c vi 0 0 MN\n" + CMOS), _q(), "V2", "c", 0, 5)
+
+
+# 2026-12-09: intervalos de la entrada con unas regiones (muestreo y bisección)
+def test_intervalos_regiones_nmos_con_carga_formula_cerrada():
+    # a mano: I_D = (KP/2)(Vi − 1)² y vo = 5 − RD·I_D; satura mientras vo ≥ Vi − 1, o sea
+    # 0.5·u² + u − 5 ≤ 0 con u = Vi − 1 → Vi ≤ 1 + (−1 + √11) = √11; corte para Vi < 1
+    c = red("V1 vdd 0 5\nV2 vi 0 0\nR1 vdd vo 10k\nM1 vo vi 0 0 MN\n"
+            ".model MN NMOS (LEVEL=1 KP=100u VTO=1)\n")
+    r = intervalos_regiones(c, {}, "V2", 0, 5, {"M1": "saturation"})
+    (a, b), = r.intervalos
+    assert abs(a - 1) <= r.tolerancia and abs(float(b) - 11 ** 0.5) <= 1e-9
+    (cz, cs), = r.corchetes
+    assert cz[0] <= 1 <= cz[1] and cs[0] <= 11 ** 0.5 <= cs[1]
+    assert r.fronteras_anchas == ()
+    t = intervalos_regiones(c, {}, "V2", 0, 5, {"M1": "triode"})
+    (a, b), = t.intervalos
+    assert abs(float(a) - 11 ** 0.5) <= 1e-9 and b == 5 and t.corchetes[0][1] == (5, 5)
+    # en los puntos interiores, las regiones pedidas
+    lo, hi = r.soluciones_interiores()[0]
+    assert lo.mos["M1"]["region"] == hi.mos["M1"]["region"] == "saturation"
+
+
+def test_intervalos_regiones_frente_a_caracteristica_exacta():
+    # diferencial: con un BJT, la característica exacta da las rupturas; la bisección debe
+    # encerrarlas en su corchete
+    c = red("V1 vi 0 0\nV2 cc 0 5\nR1 vi b 10k\nR2 cc c 1k\nQ1 c b 0 QP\n")
+    m = {"Q1": ModeloBJTTramos("Q1", beta=50)}
+    car = caracteristica_bjt(c, m, "V1", "c", 0, 5)
+    (ea, eb), = car.intervalos_con("Q1", "ACTIVA")
+    r = intervalos_regiones(c, m, "V1", 0, 5, {"Q1": "ACTIVA"}, muestras=50)
+    (ci, cs), = r.corchetes
+    assert ci[0] <= ea <= ci[1] and cs[0] <= eb <= cs[1]
+    assert ci[1] - ci[0] <= r.tolerancia and cs[1] - cs[0] <= r.tolerancia
+    # pedido que nunca se cumple: ningún intervalo
+    assert intervalos_regiones(c, m, "V1", 0, 0.5, {"Q1": "SATURACION"}, muestras=5).intervalos == ()
+
+
+def test_intervalos_regiones_rechazos():
+    c = red("V1 vdd 0 5\nV2 vi 0 0\nR1 vdd vo 10k\nM1 vo vi 0 0 MN\n"
+            ".model MN NMOS (LEVEL=1 KP=100u VTO=1)\n")
+    for args, kw in (((5, 0, {"M1": "saturation"}), {}), ((0, 5, {}), {}),
+                     ((0, 5, {"M1": "activa"}), {}), ((0, 5, {"R1": "ON"}), {}),
+                     ((0, 5, {"M1": "triode"}), {"muestras": 1}),
+                     ((0, 5, {"M1": "triode"}), {"tolerancia": 0})):
+        with pytest.raises(EntradaInvalida):
+            intervalos_regiones(c, {}, "V2", *args, **kw)
+    with pytest.raises(EntradaInvalida):
+        intervalos_regiones(c, {}, "V9", 0, 5, {"M1": "triode"})
 
 
 def test_mos_sin_parametros_se_rechaza():

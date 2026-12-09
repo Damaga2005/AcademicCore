@@ -212,10 +212,17 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
                               "Q1": ModeloBJTTramos("Q1", beta=60)})   # Vi = 5 V y Vi = 0 V
   ```
 - **Respuesta del motor:** `Vi = VDD`: `Q1` en saturación, `VA = V(c) = 0.2 V`, `VO = 5 V`,
-  `P = 4 mW`; `Vi = 0`: `Q1` en corte, LED ON, `VA = 3.8 V`, `VO = 0 V`, `P = 1 mW`. (b) no:
-  con MOS `caracteristica_bjt` se rehúsa.
+  `P = 4 mW`; `Vi = 0`: `Q1` en corte, LED ON, `VA = 3.8 V`, `VO = 0 V`, `P = 1 mW`.
+  (b) (2026-12-09): `caracteristica_bjt(c, modelos, "V2", "c", 0, 5)` aparta `M1` y `M2` (sus
+  D/S/B solo tocan `vo`, `vdd` y masa; la puerta no lleva corriente) y da, exactas, las rupturas
+  `7/10` (Q entra en activa), `4/5` (el LED se apaga) y `5/6` (Q satura);
+  `intervalos_con("D1", "ON") = ((0, 4/5),)`: LED iluminado para `Vi < 0.8 V`. La entrada se
+  recorre en su dominio lógico `[0, VDD]`; la cifra oficial no tiene extremo inferior. Contraste
+  con el circuito completo (MOS incluidos, OP no lineal) en el punto medio de cada tramo:
+  coinciden 3 de 4; el tramo `[4/5, 5/6]` queda **sin contrastar** (el OP no resuelve la
+  conmutación del CMOS con λ = 0) y así se declara.
 - **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
-- **Estado:** **parcial** (apartado (a) coincide; (b) no soportado)
+- **Estado:** **coincide** (desde el 2026-12-09; antes **parcial**: (b) no soportado)
 - **Motivo/nota:** BJT a tramos, LED y MOS en el mismo circuito. Para el BJT en activa con MOS,
   el verificador del OP de CI-6 admite desde el 2026-12-08 la fuente controlada F. Prueba: `tests/test_circuits_mos_tramos_oficial.py`.
 

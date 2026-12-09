@@ -11,9 +11,9 @@ Rango de esta pasada: exámenes 7 a 11 (págs. 61-98). Fecha: 2026-12-07, reejec
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **11** (10 ejercicios del rango + 1 revisión) |
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
-| **coincide** | **8** en alcance (UMA-13; UMA-14, 15, 17, 19, 20 desde el 2026-12-08; UMA-11 y 12 desde el 2026-12-09) + **1** revisión (UMA-21) |
+| **coincide** | **10** en alcance (UMA-13; UMA-14, 15, 17, 19, 20 desde el 2026-12-08; UMA-11, 12, 16 y 18 desde el 2026-12-09) + **1** revisión (UMA-21) |
 | **discrepa** | **0** |
-| **parcial** | **2** (UMA-16 y 18: tabla de `vo` sí, función lógica no) |
+| **parcial** | **0** (UMA-16 y 18 lo fueron hasta el 2026-12-09: faltaba la función lógica) |
 | **no soportado** | **0** |
 | **excluido** | 0 |
 
@@ -36,6 +36,9 @@ característica exacta, con búsqueda de la fracción que anula los residuos), U
 `PCC = 3 mW` sigue sin soporte. Prueba en `tests/test_circuits_inverso_oficial.py`. El mismo día,
 con la definición de consumo estático de la solución (potencia de `VCC` con la salida a 0 lógico) en
 `consumo_estatico`, UMA-11 (`PCC = 12 mW`) y UMA-12 (c) (`RC = 2.9 kΩ`) pasan a **coincide**.
+Después, con `tramos_bjt.tabla_verdad` (resuelve cada combinación de entradas y nombra la función
+si es una de las estándar; lógica positiva con los dos niveles de salida, el criterio de la
+solución), UMA-16 y 18 (función **NOR**) pasan a **coincide**.
 
 ## Lo que el motor resolvió
 

@@ -41,8 +41,14 @@ KCL y de balance) en vez de con el MNA exacto. Diferencias honestas de ese camin
   enumeran: un circuito MOS biestable puede tener soluciones que el OP no encuentra;
 * un estado cuyo equivalente no se puede resolver (Newton no converge ni con rescates)
   no se da por refutado ni por bueno: se cuenta en ``sin_resolver`` y se anota en la traza;
-* la característica de transferencia (``caracteristica_bjt``) no admite MOS: ya no es afín
-  por tramos y se rechaza.
+* la característica de transferencia (``caracteristica_bjt``) con MOS ya no es afín por
+  tramos y se rechaza, salvo que los MOS se puedan apartar sin cambiar el resto (2026-12-09,
+  ``_aparta_mos``: sus D/S/B solo tocan masa, nodos fijados por una fuente ideal a masa o
+  nodos propios, y la salida no es uno de ellos). Entonces se calcula sin ellos, exacta, y
+  cada tramo se contrasta además con el circuito completo (OP no lineal, tolerancia 1e-15).
+* ``tabla_verdad`` (2026-12-09): tabla de verdad de una puerta y nombre de su función;
+  ``intervalos_regiones``: intervalos de la entrada con unas regiones de MOS o estados, por
+  muestreo y bisección (numérico, no exhaustivo; corchetes declarados).
 
 Límites: modelo lineal por tramos de la asignatura (sin ``I_s``, sin efecto Early, sin
 temperatura); sin JFET ni op-amp en el mismo circuito; MOS solo de nivel 1; tope de 6 561
@@ -136,6 +142,9 @@ class SolucionTramosBJT:
     sin_resolver: tuple = ()
     #: True si el estado se resolvió con el OP no lineal (hay MOS): números no exactos
     no_lineal: bool = False
+    #: tensiones de nodo de los otros estados también consistentes (los que cuenta
+    #: ``alternativas`` salvo las soluciones de más del OP no lineal, que no se guardan)
+    otras_tensiones: tuple = ()
 
     def v(self, nodo: str) -> Fraction:
         if nodo in ("0", "gnd", "GND"):
@@ -580,7 +589,8 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
     return SolucionTramosBJT(estados=dict(est), tensiones=t, bjt=lect_b, diodos=lect_d,
                              refutados=tuple(refutados), alternativas=len(resto) + nsol - 1,
                              traza=traza, corrientes=corr, pines=pines, valores_v=vals, mos=mos,
-                             sin_resolver=tuple(sin_resolver), no_lineal=bool(mos_refs))
+                             sin_resolver=tuple(sin_resolver), no_lineal=bool(mos_refs),
+                             otras_tensiones=tuple(dict(x[3]) for x in resto))
 
 
 # --------------------------------------------------------------------------- #
@@ -610,6 +620,17 @@ class CaracteristicaBJT:
     #: puntos de la frontera donde más de un estado vale (biestabilidad o frontera exacta)
     ambiguos: tuple = ()
     traza: Traza = field(default_factory=Traza)
+    #: solo con MOS apartados: los MOS que se apartaron
+    mos_apartados: tuple = ()
+    #: solo con MOS apartados: por tramo ``(desde, hasta, resultado)`` del contraste con el
+    #: circuito completo en su punto medio: ``"coincide"`` o ``"sin contrastar: …"`` (el OP no
+    #: lineal no resolvió; no cuenta como contrastado). Una discrepancia resuelta es un error.
+    contraste_mos: tuple = ()
+
+    @property
+    def sin_contrastar_mos(self) -> tuple:
+        """Tramos cuyo contraste con el circuito completo (MOS) no se pudo hacer."""
+        return tuple(c for c in self.contraste_mos if c[2] != "coincide")
 
     @property
     def rupturas(self) -> tuple:
@@ -971,6 +992,344 @@ def _numeros(circuito, diodos, bjts, est, salida: str):
     return h, vo
 
 
+# --------------------------------------------------------------------------- #
+# Tabla de verdad de una puerta y nombre de su función lógica
+# --------------------------------------------------------------------------- #
+
+#: dos salidas a menos de esto (V) son el mismo nivel lógico (el OP con MOS no es exacto)
+TOLERANCIA_NIVEL = Fraction(1, 10 ** 6)
+
+
+@dataclass
+class TablaVerdad:
+    entradas: tuple            # refs de las fuentes de entrada, la primera es el bit alto
+    #: por fila: (bits de entrada, V(salida), bit de salida o None si es ambiguo)
+    filas: tuple
+    #: nombre de la función (BUFFER, NOT, AND, OR, NAND, NOR, XOR, XNOR) o None
+    funcion: str | None
+    #: criterio con que se leyó cada salida como 0 o 1
+    criterio: str
+    #: por qué no hay nombre, si no lo hay
+    motivo: str = ""
+    traza: Traza = field(default_factory=Traza)
+
+    @property
+    def bits(self) -> tuple:
+        return tuple(f[2] for f in self.filas)
+
+
+def _nombre_funcion(n: int, bits: tuple) -> str | None:
+    filas = list(itertools.product((0, 1), repeat=n))
+    unos = [sum(f) for f in filas]
+    tablas = {"AND": tuple(int(u == n) for u in unos), "OR": tuple(int(u > 0) for u in unos),
+              "XOR": tuple(u % 2 for u in unos)}
+    tablas["NAND"] = tuple(1 - b for b in tablas["AND"])
+    tablas["NOR"] = tuple(1 - b for b in tablas["OR"])
+    tablas["XNOR"] = tuple(1 - b for b in tablas["XOR"])
+    if n == 1:
+        tablas = {"BUFFER": (0, 1), "NOT": (1, 0)}
+    return next((k for k, v in tablas.items() if v == bits), None)
+
+
+def tabla_verdad(circuito: Circuit, modelos: dict, entradas, salida: str, bajo, alto,
+                 umbral=None, traza: Traza | None = None) -> TablaVerdad:
+    """Tabla de verdad de una puerta: resuelve el circuito con cada combinación de las
+    fuentes ``entradas`` a ``bajo`` (0 lógico) o ``alto`` (1 lógico) y lee ``V(salida)``.
+
+    Lectura de la salida, en lógica positiva: con ``umbral``, 1 si ``V ≥ umbral``; sin él,
+    las salidas deben formar exactamente dos niveles (a menos de ``TOLERANCIA_NIVEL`` dentro
+    de cada uno) y el más alto es el 1 (el criterio de las soluciones de la UMA: «4 V es un
+    1 lógico a la salida y 0,23 V un 0»). Una fila con otro estado consistente que da otro
+    bit, o con soluciones de más del OP no lineal que no se pueden mirar, es ambigua (bit
+    None). Con alguna fila ambigua, un solo nivel o más de dos, la función no se nombra.
+    """
+    from decimal import Decimal
+    from academic_core.domain.circuits.circuits.tramos import _con_entrada
+    traza = Traza() if traza is None else traza
+    entradas = tuple(r.upper() for r in entradas)
+    if not entradas:
+        raise EntradaInvalida("hace falta al menos una entrada")
+    comps = {c.ref.upper(): c for c in circuito.components}
+    for r in entradas:
+        if r not in comps or comps[r].type.upper() not in ("V", "I"):
+            raise EntradaInvalida(f"{r} no es una fuente del circuito")
+    bajo, alto = Fraction(bajo), Fraction(alto)
+    if not bajo < alto:
+        raise EntradaInvalida("el nivel bajo debe ser menor que el alto")
+
+    def dec(x: Fraction) -> Decimal:
+        return Decimal(x.numerator) / Decimal(x.denominator)
+
+    crudas = []    # (bits, v, [v de los otros estados], soluciones sin mirar)
+    for bits in itertools.product((0, 1), repeat=len(entradas)):
+        c = circuito
+        for r, b in zip(entradas, bits):
+            c = _con_entrada(c, r, dec(alto if b else bajo))
+        sol = solve_piecewise_bjt(c, modelos)
+        otras = []
+        for t in sol.otras_tensiones:
+            if salida in _MASA:
+                otras.append(Fraction(0))
+            elif salida in t:
+                otras.append(Fraction(t[salida]))
+        sin_mirar = sol.alternativas - len(otras)
+        crudas.append((bits, sol.v(salida), otras, sin_mirar))
+        traza.anade("RESULT", "TRAMOS_BJT",
+                    " ".join(f"{r}={'1' if b else '0'}" for r, b in zip(entradas, bits)),
+                    despues=f"V({salida}) = {float(sol.v(salida))}; estados {sol.estados}"
+                            + (f"; {sol.alternativas} alternativa(s)" if sol.alternativas else ""),
+                    motivo="se resuelve el circuito con esa combinación de entradas")
+
+    motivo = ""
+    if umbral is not None:
+        u = Fraction(umbral)
+        criterio = f"1 si V({salida}) ≥ {u}"
+
+        def bit(v):
+            return int(v >= u)
+    else:
+        vs = sorted(v for _b, v, ot, _s in crudas for v in [v] + ot)
+        niveles = [[vs[0]]]
+        for v in vs[1:]:
+            if v - niveles[-1][-1] <= TOLERANCIA_NIVEL:
+                niveles[-1].append(v)
+            else:
+                niveles.append([v])
+        criterio = ("lógica positiva con dos niveles de salida: el más alto es el 1 "
+                    f"(a menos de {TOLERANCIA_NIVEL} V, el mismo nivel)")
+        if len(niveles) != 2:
+            motivo = (f"la salida toma {len(niveles)} nivel(es) distinto(s), no dos: sin umbral "
+                      "no se puede leer como 0 o 1")
+            bit = None
+        else:
+            corte = niveles[1][0]
+
+            def bit(v):
+                return int(v >= corte)
+    filas = []
+    for bits, v, otras, sin_mirar in crudas:
+        if bit is None:
+            filas.append((bits, v, None))
+            continue
+        b = bit(v)
+        if sin_mirar > 0 or any(bit(o) != b for o in otras):
+            b = None
+            motivo = motivo or "alguna fila tiene otro estado consistente con otro bit, o soluciones sin mirar"
+        filas.append((bits, v, b))
+    funcion = None
+    bits_salida = tuple(f[2] for f in filas)
+    if not motivo:
+        funcion = _nombre_funcion(len(entradas), bits_salida)
+        if funcion is None:
+            motivo = f"la tabla {bits_salida} no es ninguna de las funciones con nombre"
+    traza.anade("RESULT", "TRAMOS_BJT", f"tabla de verdad de V({salida})",
+                despues=f"bits {bits_salida}: {funcion or 'sin nombre'}",
+                motivo=criterio + (f"; {motivo}" if motivo else ""))
+    return TablaVerdad(entradas, tuple(filas), funcion, criterio, motivo, traza)
+
+
+# --------------------------------------------------------------------------- #
+# Intervalos de la entrada con unas regiones dadas (MOS incluidos): muestreo y bisección
+# --------------------------------------------------------------------------- #
+
+#: anchura por defecto del corchete de cada frontera (unidad base de la fuente)
+TOLERANCIA_FRONTERA = Fraction(1, 10 ** 9)
+
+
+@dataclass
+class IntervalosRegiones:
+    fuente: str
+    pedido: dict
+    #: ((desde, hasta), ...): cada extremo es el centro de su corchete, o el del recorrido
+    intervalos: tuple
+    #: por intervalo ((lo, hi) del extremo inferior, (lo, hi) del superior); la frontera está
+    #: dentro de su corchete. ``hi`` del inferior y ``lo`` del superior cumplen el pedido.
+    corchetes: tuple
+    muestras: int
+    tolerancia: Fraction
+    traza: Traza = field(default_factory=Traza)
+    #: puntos de la bisección que el motor no resolvió (no cuentan ni como sí ni como no)
+    puntos_sin_resolver: tuple = ()
+    circuito: Circuit | None = field(default=None, repr=False)
+    modelos: dict = field(default_factory=dict, repr=False)
+
+    def soluciones_interiores(self) -> tuple:
+        """Por intervalo, el circuito resuelto en sus dos puntos interiores (los extremos de
+        corchete que cumplen el pedido): ``(SolucionTramosBJT, SolucionTramosBJT)``."""
+        from decimal import Decimal, localcontext
+        from academic_core.domain.circuits.circuits.tramos import _con_entrada
+        out = []
+        for par in self.puntos_interiores:
+            sols = []
+            for x in par:
+                with localcontext() as ctx:
+                    ctx.prec = 40
+                    v = Decimal(x.numerator) / Decimal(x.denominator)
+                sols.append(solve_piecewise_bjt(_con_entrada(self.circuito, self.fuente, v),
+                                                self.modelos))
+            out.append(tuple(sols))
+        return tuple(out)
+
+    @property
+    def fronteras_anchas(self) -> tuple:
+        """Corchetes que se quedaron más anchos que la tolerancia (por puntos sin resolver)."""
+        return tuple(c for par in self.corchetes for c in par
+                     if c[1] - c[0] > self.tolerancia)
+
+    @property
+    def puntos_interiores(self) -> tuple:
+        """Por intervalo, los dos extremos de corchete que cumplen el pedido: (hi, lo)."""
+        return tuple((ci[1], cs[0]) for ci, cs in self.corchetes)
+
+
+def intervalos_regiones(circuito: Circuit, modelos: dict, fuente: str, desde, hasta,
+                        pedido: dict, muestras: int = 200, tolerancia=TOLERANCIA_FRONTERA,
+                        traza: Traza | None = None) -> IntervalosRegiones:
+    """Intervalos del valor de ``fuente`` en ``[desde, hasta]`` en que se cumplen a la vez
+    las regiones o estados de ``pedido`` (``{ref: estado}``): un MOS por su región del OP
+    (``"cutoff"``, ``"triode"``, ``"saturation"``), un diodo o BJT por su estado a tramos.
+
+    Método numérico, no exacto: se resuelve el circuito (``solve_piecewise_bjt``) en
+    ``muestras`` puntos equiespaciados y, donde el pedido cambia entre dos vecinos, se biseca
+    hasta que el corchete de la frontera mide ≤ ``tolerancia``. Límite declarado: un
+    intervalo (o un hueco) más estrecho que el paso del muestreo puede perderse; no es una
+    enumeración exhaustiva. Falla cerrado: un punto que el motor no resuelve, con estados
+    sin resolver o con soluciones alternativas, es un error, no un «no». En la bisección,
+    un punto así no se toma por ninguno de los dos lados: se prueban otros puntos del
+    corchete y, si ninguno se resuelve, el corchete se queda como está, más ancho que la
+    tolerancia (``fronteras_anchas``, ``puntos_sin_resolver``).
+    """
+    from decimal import Decimal, localcontext
+    from academic_core.domain.circuits.circuits.tramos import _con_entrada
+    traza = Traza() if traza is None else traza
+    desde, hasta, tolerancia = Fraction(desde), Fraction(hasta), Fraction(tolerancia)
+    if hasta <= desde:
+        raise EntradaInvalida("el intervalo de la entrada debe tener desde < hasta")
+    if muestras < 2 or tolerancia <= 0:
+        raise EntradaInvalida("hacen falta al menos 2 muestras y una tolerancia positiva")
+    if not pedido:
+        raise EntradaInvalida("el pedido de regiones está vacío")
+    pedido = {r.upper(): e for r, e in pedido.items()}
+    if not any(c.ref.upper() == fuente.upper() for c in circuito.components):
+        raise EntradaInvalida(f"no hay ninguna fuente {fuente} en {circuito.name}")
+    tipos = {c.ref.upper(): c.type.upper() for c in circuito.components}
+    for r, e in pedido.items():
+        if r not in tipos or tipos[r] not in ("M", "D", "Q"):
+            raise EntradaInvalida(f"{r} no es un MOS, diodo o BJT del circuito")
+        if tipos[r] == "M" and e not in ("cutoff", "triode", "saturation"):
+            raise EntradaInvalida(f"{r}: región de MOS {e!r} (cutoff, triode o saturation)")
+
+    def cumple(x: Fraction) -> bool:
+        with localcontext() as ctx:
+            ctx.prec = 40
+            v = Decimal(x.numerator) / Decimal(x.denominator)
+        sol = solve_piecewise_bjt(_con_entrada(circuito, fuente, v), modelos)
+        if sol.sin_resolver or sol.alternativas:
+            raise ModeloInconsistente(
+                f"en {fuente} = {float(x)} hay estados sin resolver o soluciones alternativas: "
+                "no se puede decidir la región", ())
+        for r, e in pedido.items():
+            actual = sol.mos[r]["region"] if r in sol.mos else sol.estados.get(r)
+            if actual != e:
+                return False
+        return True
+
+    xs = [desde + (hasta - desde) * k / (muestras - 1) for k in range(muestras)]
+    vals = [cumple(x) for x in xs]
+
+    sin_resolver = []
+
+    def decide(x):
+        try:
+            return cumple(x)
+        except ModeloInconsistente:
+            sin_resolver.append(x)
+            return None
+
+    def biseca(a, b, va):
+        while b - a > tolerancia:
+            for j in (4, 5, 3, 6, 2, 7, 1):
+                m = a + (b - a) * j / 8
+                vm = decide(m)
+                if vm is not None:
+                    break
+            else:
+                traza.anade("ASSUME", "TRAMOS_BJT",
+                            f"frontera en [{float(a)}, {float(b)}] sin afinar",
+                            motivo="el motor no resuelve ningún punto de dentro del corchete: "
+                                   "se deja como está, más ancho que la tolerancia")
+                break
+            if vm == va:
+                a = m
+            else:
+                b = m
+        return a, b
+
+    intervalos, corchetes = [], []
+    ini = (desde, desde) if vals[0] else None
+    for k in range(1, len(xs)):
+        if vals[k] == vals[k - 1]:
+            continue
+        lo, hi = biseca(xs[k - 1], xs[k], vals[k - 1])
+        if vals[k]:            # empieza un intervalo: dentro está hi
+            ini = (lo, hi)
+        else:                  # acaba: dentro está lo
+            corchetes.append((ini, (lo, hi)))
+            ini = None
+    if ini is not None:
+        corchetes.append((ini, (hasta, hasta)))
+    for ci, cs in corchetes:
+        intervalos.append(((ci[0] + ci[1]) / 2, (cs[0] + cs[1]) / 2))
+    traza.anade("RESULT", "TRAMOS_BJT",
+                f"{fuente} con " + ", ".join(f"{r}={e}" for r, e in pedido.items()),
+                despues="; ".join(f"[{float(a)}, {float(b)}]" for a, b in intervalos) or "ninguno",
+                motivo=f"{muestras} muestras y bisección de cada frontera hasta {tolerancia}: "
+                       "numérico; un intervalo más estrecho que el paso puede perderse")
+    return IntervalosRegiones(fuente.upper(), pedido, tuple(intervalos), tuple(corchetes),
+                              muestras, tolerancia, traza, tuple(sin_resolver),
+                              circuito=circuito, modelos=dict(modelos))
+
+
+#: diferencia admitida entre el tramo exacto (sin MOS) y el OP no lineal del circuito completo
+TOLERANCIA_MOS_APARTADOS = Fraction(1, 10 ** 15)
+
+_MASA = ("0", "gnd", "GND")
+
+
+def _aparta_mos(circuito: Circuit, salida: str) -> tuple[Circuit, tuple]:
+    """Quita los MOS cuando no pueden cambiar ninguna tensión del resto del circuito.
+
+    Vale si cada nodo que tocan por drenador, fuente o sustrato es o masa, o un nodo fijado
+    por una fuente de tensión ideal a masa (su tensión no depende de la corriente que le
+    entre), o un nodo que solo tocan MOS. Las puertas (corriente nula en DC en nivel 1)
+    pueden ir a cualquier nodo; se apartan todos los MOS a la vez. Si no se cumple, o la salida es uno de esos
+    nodos propios de los MOS, se rechaza: entonces la característica no es afín por tramos.
+    """
+    _mos_de(circuito)   # parámetros de nivel 1 válidos, o EntradaInvalida
+    rigidos = set(_MASA)
+    for c in circuito.components:
+        if c.type.upper() == "V":
+            p, n = c.pins["+"], c.pins["-"]
+            if n in _MASA:
+                rigidos.add(p)
+            if p in _MASA:
+                rigidos.add(n)
+    mos = [c for c in circuito.components if c.type.upper() == "M"]
+    propios = {c.pins[k] for c in mos for k in ("D", "S", "B")} - rigidos
+    ajenos = [f"{c.ref} en {n}" for c in circuito.components if c.type.upper() != "M"
+              for n in c.pins.values() if n in propios]
+    if ajenos or salida in propios:
+        motivo = (f"la salida {salida} es un nodo de los MOS" if salida in propios
+                  else "sus D/S/B tocan " + ", ".join(ajenos))
+        raise EntradaInvalida("con MOS la característica no es afín por tramos y los MOS no se "
+                              f"pueden apartar ({motivo}): usa solve_piecewise_bjt punto a punto")
+    resto = Circuit(f"{circuito.name} [sin MOS]")
+    for c in circuito.components:
+        if c.type.upper() != "M":
+            resto.add(c)
+    return resto, tuple(c.ref for c in mos)
+
+
 def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: str,
                        desde, hasta, traza: Traza | None = None) -> CaracteristicaBJT:
     """``V(salida)`` frente al valor de la fuente ``fuente`` en ``[desde, hasta]``, por
@@ -992,9 +1351,15 @@ def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: st
         raise EntradaInvalida("el intervalo de la entrada debe tener desde < hasta")
     if not any(c.ref.upper() == fuente.upper() for c in circuito.components):
         raise EntradaInvalida(f"no hay ninguna fuente {fuente} en {circuito.name}")
+    completo = circuito
     if any(c.type.upper() == "M" for c in circuito.components):
-        raise EntradaInvalida("con MOS la característica no es afín por tramos: "
-                              "caracteristica_bjt no la calcula (usa solve_piecewise_bjt punto a punto)")
+        circuito, apartados = _aparta_mos(circuito, salida)
+        traza.anade("CLASSIFY", "TRAMOS_BJT",
+                    f"MOS apartados: {', '.join(apartados)}",
+                    despues=f"queda {len(circuito.components)} elementos sin MOS",
+                    motivo="la puerta de un MOS de nivel 1 no lleva corriente en DC y sus D/S/B "
+                           "solo tocan nodos propios o fijados por una fuente ideal a masa: "
+                           "no cambian ninguna tensión del resto")
     diodos, bjts, refs, listas = _clasifica(circuito, modelos)
     c0 = _con_entrada(circuito, fuente, Decimal(0))
     c1 = _con_entrada(circuito, fuente, Decimal(1))
@@ -1059,6 +1424,7 @@ def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: st
     else:
         raise ModeloInconsistente("el recorrido no termina (demasiados tramos)", ())
     # segundo camino: cada tramo se resuelve de nuevo en su punto medio
+    contraste = []
     for t in tramos:
         with localcontext() as ctx:
             ctx.prec = 30
@@ -1071,13 +1437,37 @@ def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: st
         if sol.v(salida) != t.salida(xm):
             raise ModeloInconsistente(
                 f"en {xm}: V({salida}) = {sol.v(salida)} resuelto frente a {t.salida(xm)} del tramo", ())
+        if completo is not circuito:
+            # tercer contraste: el circuito completo, MOS incluidos (OP no lineal, no exacto)
+            try:
+                sc = solve_piecewise_bjt(_con_entrada(completo, fuente, medio), modelos)
+            except ModeloInconsistente as exc:
+                if "sin resolver" not in str(exc):
+                    raise
+                contraste.append((t.desde, t.hasta, f"sin contrastar: {exc}"))
+                traza.anade("VERIFY", "TRAMOS_BJT",
+                            f"tramo [{t.desde}, {t.hasta}] sin contrastar con los MOS",
+                            despues=str(exc), motivo="el OP no lineal no resolvió el punto medio: "
+                            "no se da por contrastado")
+                continue
+            if tuple(sorted(sc.estados.items())) != tuple(sorted(t.estados)):
+                raise ModeloInconsistente(
+                    f"con los MOS, el punto medio {xm} da el estado {sc.estados}, no {dict(t.estados)}", ())
+            if abs(sc.v(salida) - t.salida(xm)) > TOLERANCIA_MOS_APARTADOS:
+                raise ModeloInconsistente(
+                    f"con los MOS, en {xm}: V({salida}) = {float(sc.v(salida))} frente a "
+                    f"{float(t.salida(xm))} del tramo", ())
+            contraste.append((t.desde, t.hasta, "coincide"))
     traza.anade("VERIFY", "TRAMOS_BJT", f"{len(tramos)} tramos contrastados en su punto medio",
                 motivo="se resuelve el circuito de nuevo con la enumeración de estados")
-    return CaracteristicaBJT(fuente.upper(), salida, tuple(tramos), tuple(ambiguos), traza)
+    return CaracteristicaBJT(fuente.upper(), salida, tuple(tramos), tuple(ambiguos), traza,
+                             mos_apartados=apartados if completo is not circuito else (),
+                             contraste_mos=tuple(contraste))
 
 
 __all__ = ["ModeloBJTTramos", "LecturaBJT", "SolucionTramosBJT", "solve_piecewise_bjt",
            "BalancePotencias", "ConsumoEstatico", "consumo_estatico", "FanOut", "fan_out",
            "TramoBJT", "CaracteristicaBJT", "caracteristica_bjt", "NivelesLogicos",
-           "niveles_logicos",
+           "niveles_logicos", "TablaVerdad", "tabla_verdad", "TOLERANCIA_NIVEL",
+           "IntervalosRegiones", "intervalos_regiones", "TOLERANCIA_FRONTERA",
            "ESTADOS_BJT", "TOPE_COMBINACIONES", "TOLERANCIA_NO_LINEAL"]

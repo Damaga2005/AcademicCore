@@ -188,6 +188,11 @@ Nuevo módulo `academic_core.domain.circuits.circuits.inverso_tramos`, con dos e
 | UMA-DE3-09 | no soportado | **coincide** (modelo identificado de los niveles medidos; cadena RTL con LED) |
 | UMA-DE3-02 | no soportado | **discrepa** (6 coinciden, fan-out `n = 36` incluido; `VBEon` impreso 0.662 frente a `VIL` = 0.622) |
 | UMA-DE3-11 | no soportado | **discrepa** (4 coinciden; `P(vi)` impreso 9.9 µW por una resta mal hecha en la solución; motor 10.8 µW) |
+| UMA-DE3-06 | parcial | **coincide** ((b) `Vi < 0.8 V` con `caracteristica_bjt`, que ahora aparta los MOS que no cambian el resto) |
+| UMA-16 | parcial | **coincide** (función **NOR** con `tabla_verdad`) |
+| UMA-03 | parcial (sin prueba) | **coincide** (intervalo de regiones con `intervalos_regiones`, numérico; (b) en los puntos del motor) |
+| UMA-05 | parcial (sin prueba) | **coincide** (los dos puntos; ya se había revisado como UMA-21 pero no tenía prueba) |
+| UMA-18 | parcial | **coincide** (ídem) |
 
 Además, en `tramos_bjt`:
 
@@ -197,7 +202,31 @@ Además, en `tramos_bjt`:
   definición de las soluciones de la UMA (págs. 64 y 74): la potencia de `VCC` con la salida a 0
   lógico;
 - `fan_out`: el máximo número de puertas idénticas en la salida, con las copias enumeradas en el
-  mismo estado (límite declarado).
+  mismo estado (límite declarado);
+- `caracteristica_bjt` con MOS: los aparta cuando no pueden cambiar ninguna tensión del resto (su
+  puerta no lleva corriente en DC, nivel 1; sus D/S/B solo tocan nodos propios o fijados por una
+  fuente ideal a masa) y calcula la característica exacta sin ellos. Cada tramo se contrasta
+  además con el circuito completo por el OP no lineal (tolerancia 1e-15); un tramo que el OP no
+  resuelve queda declarado «sin contrastar» (`sin_contrastar_mos`), no contrastado. Si los MOS
+  no se pueden apartar, se sigue rechazando;
+- `tabla_verdad`: resuelve la puerta con cada combinación de entradas a nivel bajo o alto y
+  nombra la función (BUFFER, NOT, AND, OR, NAND, NOR, XOR, XNOR). La salida se lee en lógica
+  positiva con sus dos niveles (el criterio de las soluciones de la UMA) o con un umbral dado.
+  Con un solo nivel o más de dos, o con una fila ambigua (otro estado consistente con otro
+  bit), no nombra la función y da el motivo.
+
+- `intervalos_regiones`: intervalos de la entrada con unas regiones de MOS (o estados de
+  diodos y BJT). Muestrea, y biseca cada frontera hasta 1e-9. No es exacto ni exhaustivo: un
+  intervalo más estrecho que el paso puede perderse. Un punto que el OP no resuelve no cuenta
+  como sí ni como no, y el corchete queda declarado como ancho.
+
+Hallazgo: UMA-03 y UMA-05 no tenían ninguna prueba de regla 11 en el repositorio; sus estados se
+apoyaban en ejecuciones anotadas en el catálogo. Ahora la tienen.
+
+Límite encontrado de paso: dos BJT saturados con colector y emisor en paralelo dejan dos fuentes
+`VCEsat` en paralelo, el MNA es singular y el estado se descarta. El motor falla cerrado
+(`ModeloInconsistente`) en un NOR RTL de dos transistores con las dos entradas altas. Queda
+anotado como carencia, con prueba.
 
 `identifica_parametros` admite además el objetivo de consumo y R proporcionales (`RBB/RC`
 constante). Con el PDF se revisó DE3-10: `P(MN)` impreso es `0.88 V × 0.491 mA = 3.44 mW`,

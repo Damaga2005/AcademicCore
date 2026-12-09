@@ -11,9 +11,9 @@ Fecha: 2026-12-07.
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **12** |
 | En alcance (enunciado, datos y respuesta oficial transcritos) | 11 |
-| **coincide** | **7** (UMA-DE3-04, 12 desde el 2026-12-08; UMA-DE3-01, 05, 07, 08, 09 desde el 2026-12-09) |
+| **coincide** | **8** (UMA-DE3-04, 12 desde el 2026-12-08; UMA-DE3-01, 05, 06, 07, 08, 09 desde el 2026-12-09) |
 | **discrepa** | **3** (UMA-DE3-10: 4 coinciden, 2 no; UMA-DE3-02: 6 coinciden (fan-out incluido), `VBEon` no; UMA-DE3-11: 4 coinciden, `P(vi)` no) |
-| **parcial** | **1** (UMA-DE3-06 desde el 2026-12-08) |
+| **parcial** | **0** (UMA-DE3-06 lo fue del 2026-12-08 al 2026-12-09) |
 | **no soportado** | **0** |
 | **excluido** | **1** (UMA-DE3-03: sin solución oficial en el examen y duplicado de UMA-03) |
 
@@ -44,6 +44,12 @@ Después, también el 2026-12-09: UMA-DE3-05 pasa a **coincide** con `solve_piec
 rama y potencias), y el fan-out de DE3-02 coincide con `fan_out`. UMA-DE3-07 pasa a **coincide**:
 `despeja` obtiene `Rx` sustituyendo la R por una fuente de corriente incógnita, y Thévenin/Norton
 se calculan sobre esa `Rx`.
+
+Por último, UMA-DE3-06 pasa a **coincide**: `caracteristica_bjt` aparta los MOS cuando no pueden
+cambiar el resto del circuito (puerta sin corriente; D/S/B en nodos propios o fijados por una
+fuente a masa) y da el intervalo exacto con el LED en ON, `Vi ∈ [0, 0.8]`. Cada tramo se
+contrasta además con el circuito completo; uno queda sin contrastar porque el OP no lineal no lo
+resuelve, y así se declara.
 
 Con el PDF también se revisó la discrepancia de DE3-10: la solución imprime
 `0.88 V × 0.491 mA = 3.44 mW`, y ese producto da 0.432 mW. Prueba en
@@ -85,8 +91,8 @@ Y parcialmente:
 
 ## Qué no está probado
 
-- No hay ningún caso «coincide» completo en este rango: el único apartado resuelto por el
-  motor (UMA-DE3-07b) valida solo ese circuito con esos valores.
+- (Desfasado el 2026-12-09: ya coinciden 8 casos, ver el recuento.) Cada caso que coincide
+  valida solo ese circuito con esos valores, no el motor en general.
 - Las redes de los casos no soportados se transcribieron de la Figura y de las ecuaciones de
   nudos/mallas de la solución oficial (la figura del PDF es dibujo vectorial); no se ha
   comprobado visualmente el dibujo, así que la transcripción es la mejor lectura de los

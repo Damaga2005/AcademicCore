@@ -113,11 +113,16 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `Vi = 4 V`: `vo = 0 V`; `P(V1) = 0 W`.
 - **Tolerancia:** 1·10⁻⁶ relativa: el punto de operación no lineal se obtiene por Newton con
   parada numérica (el valor exacto de `vo` en Vi = 2.5 V es 1.5 V).
-- **Estado:** **parcial**
-- **Motivo/nota:** los dos extremos del apartado (b) coinciden con la solución oficial. El
-  intervalo del apartado (a) es un análisis simbólico de regiones que el motor no produce:
-  se toma de la solución oficial para elegir los extremos, y el motor solo resuelve el punto
-  de operación en cada extremo.
+- **Estado:** **coincide** (desde el 2026-12-09; antes **parcial**)
+- **Motivo/nota:** los dos extremos del apartado (b) coinciden con la solución oficial. Hasta
+  el 2026-12-09 el intervalo (a) se tomaba de la solución oficial. Desde entonces:
+  `intervalos_regiones(c, {}, "V2", 0, 5, {"M1": "saturation", "M2": "triode"})` da un solo
+  intervalo, con corchetes `[2.49999995, 2.5]` y `[3.9999999997, 4.0000000004]`. La frontera
+  inferior no se afina más porque justo por debajo de 2.5 el OP no converge (pendiente
+  infinita con λ = 0), y se declara. (b) se resuelve con `soluciones_interiores()` en los
+  puntos del motor: `vo = 1.4999999974 V`, `P = 140.625 µW`; `vo ≈ 1.5e-20 V`, `P ≈ 5.6e-24 W`.
+  Método numérico (muestreo de 200 puntos y bisección), no exacto. Prueba:
+  `tests/test_circuits_mos_tramos_oficial.py`.
 
 ---
 
@@ -176,7 +181,9 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `VI = 0 V`: el motor aborta con `InvarianteRota: OP no lineal: KCL propia
   5.651403450671536932E-36 A o balance 5.323060160377025794844232109E-67 W fuera de 1E-9`.
 - **Tolerancia:** 1·10⁻⁶ relativa para `VI = 5 V` (Newton).
-- **Estado:** **parcial**
+- **Estado:** **coincide** (desde el 2026-12-09, con prueba de regla 11 en
+  `tests/test_circuits_mos_tramos_oficial.py`; antes **parcial**: ver la revisión UMA-21 de
+  `../UMA_DE_2/CATALOGO.md`)
 - **Motivo/nota:** con `VI = 5 V` coincide (0.5 V, 600 µW). Con `VI = 0 V` el punto de
   operación (corriente nula) no se sella: el balance de potencias relativo falla porque la
   potencia bruta del circuito es cero y el residuo, aunque ínfimo, no es exactamente cero.
