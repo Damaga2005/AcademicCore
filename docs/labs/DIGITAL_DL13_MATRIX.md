@@ -22,7 +22,7 @@ lleva al catálogo las 144 frases sueltas que quedaban en las vistas (§3.11). E
 vuelve a la cota lagrangiana para QM, ahora sobre la clave entera: 8 variables cumple y 10
 variables se certifica en 6 de 8 funciones medidas, aún por encima de 10 s (§3.12). Queda un
 objetivo de rendimiento sin cumplir (QM de 10 variables en < 10 s), varias partes de
-§16 sin hacer, el criterio 12 (suite completa) y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
+§16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
 Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, no cumple** ·
@@ -103,7 +103,7 @@ estado vale para los casos nombrados, no para «cualquier» entrada.
 | 9 | Imagen nunca simula sin confirmación y publica su exactitud | Estructural (AST): lo leído solo sale de «Desde imagen» por `confirmar_*`, conectados a botones; comportamiento: `test_se_confirma_lo_corregido_no_lo_leido` (DL-11). Exactitud medida en `DIGITAL_DL11_MATRIX.md` §1.2 y §3, resumida en la guía §6 | **hecho** para expresiones, tablas y mapas; DL-11 sin esquemas (no hay nada que confirmar ahí) |
 | 10 | Flujo principal solo con teclado | `test_dl13_flujo_teclado.py`: el flujo del criterio 5 sin clics: foco con Tab y Mayús+Tab, pestañas y subpestañas con flechas, botones con Espacio, campos tecleados. Lienzo: `test_dl3_ui_editor.py::test_solo_con_teclado_se_construye_y_cablea` | **hecho para ese enunciado**; el punto de partida (foco en la barra de pestañas) se pone desde la prueba; no mide si el orden de tabulación es cómodo |
 | 11 | Toda la UI en español, con prueba automática | `test_dl13_accesibilidad_idioma.py` | **hecho** para la página digital tal como se abre (ver 1.2 y §4); desde el corte 10, con la página **a la vista** |
-| 12 | La suite completa pasa | CI | no comprobado: solo los ficheros de `digital.yml` (§5) |
+| 12 | La suite completa pasa | CI | **hecho en local** (§5, «Criterio 12»): 33 295 pruebas en 10 tandas, 2 fallos causados por DL-13 y arreglados (los dos ficheros, de nuevo: 134 passed). La CI de GitHub no se ha comprobado |
 
 ### 1.6 Documentación de usuario y certificación final
 
@@ -119,12 +119,12 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos (con prueba) | 22: nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R2 con 8 variables (corte 12, en las 30 funciones de la prueba), R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1 a 11 (cada uno en los casos que dice 1.5) |
+| Hechos (con prueba) | 23: nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R2 con 8 variables (corte 12, en las 30 funciones de la prueba), R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1 a 11 (cada uno en los casos que dice 1.5), criterio 12 (en local) |
 | Medidos y no cumplen | 1: R2 con 10 variables (certificada desde el corte 12, pero en ~20 s) |
 | Parciales | 3: R5 (tiempo cumple; barra de actividad, no de porcentaje), cadenas centralizadas, formato regional |
 | Existían (fases anteriores o comunes a la app) | 10 |
 | Pendientes | 1: certificación final |
-| No auditados / no probados / no comprobados | 5 (entre ellos el criterio 12) |
+| No auditados / no probados / no comprobados | 4 |
 
 ## 3. Defectos encontrados y arreglados en el corte 1
 
@@ -714,8 +714,9 @@ criterios, SOP y POS, NOT gratis o no; guion `qmdiff.py`, fuera del repositorio)
 - Rendimiento en un «portátil medio»: todas las cifras son del contenedor de desarrollo, que
   no es esa máquina. El R5 se mide con dos imágenes sintéticas, no con fotos.
 - Criterios §18.2: cada «hecho» de la tabla 1.5 vale para los casos sembrados o nombrados,
-  no para cualquier entrada. El 9 se audita por estructura y por la prueba de DL-11, no con fotos nuevas. El 12 (suite completa) no se
-  ha ejecutado. El mínimo por fuerza bruta solo llega a 4 variables: para 5 y 6, el
+  no para cualquier entrada. El 9 se audita por estructura y por la prueba de DL-11, no con fotos nuevas. El 12 (suite completa) se ha
+  pasado en local y por tandas, con dos versiones del código (§5, «Criterio 12»), no en la CI
+  de GitHub. El mínimo por fuerza bruta solo llega a 4 variables: para 5 y 6, el
   «Mínima: coincide» es la palabra de QM del propio motor.
 - Lienzo (corte 3): el dibujo simplificado nuevo **no** es idéntico al anterior (antes en
   píxeles, ahora en celdas con transformación); solo se prueba que la caché no queda vieja y
@@ -989,6 +990,48 @@ Corte 12:
 **No ejecutados** con estos dos cortes: la CI del laboratorio digital entera, la batería
 completa del proyecto y la CI de GitHub.
 
+### Criterio 12: la suite completa (2026-12-09)
+
+Toda `tests/` (1 084 ficheros) en 10 tandas de ficheros consecutivos, con `-v` para que cada
+fallo quede con su nombre aunque el contenedor se reinicie (se reinició dos veces; un primer
+intento entero, sobre el corte 10, se perdió al 97 % sin el resumen final):
+
+```
+QT_QPA_PLATFORM=offscreen OMP_THREAD_LIMIT=1 python -m pytest -n 4 -o addopts="" -p no:cacheprovider -v -rfE <ficheros de la tanda>
+```
+
+| Tanda | Resultado | Duración |
+|---|---|---|
+| 1 | 3 572 passed, 270 skipped | 7 min |
+| 2 | 2 547 passed, 97 skipped, 3 xfailed | 35 min |
+| 3 | 2 450 passed, 418 skipped, 1 xfailed | 4 min |
+| 4 | 2 254 passed, 61 skipped | 58 min |
+| 5 | **1 failed**, 1 890 passed, 19 xfailed | 73 min |
+| 6 | **1 failed**, 1 981 passed, 7 skipped, 75 xfailed | 3 min |
+| 7 | 5 769 passed, 47 skipped, 10 xfailed | 32 min |
+| 8 | 4 828 passed, 11 skipped | 3 min |
+| 9 | 4 415 passed, 1 skipped | 2 min |
+| 10 | 2 558 passed, 9 skipped | 12 min |
+
+Total: **32 264 passed, 921 skipped, 108 xfailed, 2 failed** (33 295). Los dos fallos los causó
+DL-13 y están arreglados:
+- `test_circuits_ci_r_sin_referencias.py::test_sin_referencias_a_domain_engineering`: el
+  manifiesto F8-Q del corte 10 guarda las rutas del commit certificado, anteriores al
+  renombrado. Pasa a las excepciones con su motivo, como `f8q_intacto.py` (d1e5f2ea);
+- `test_dl0_boolean.py::test_paquete_digital_puro_y_sin_float`: la cota lagrangiana del corte
+  12 usaba `float`. Ahora se calcula en enteros (5b9e1e65, §3.12).
+
+Los dos ficheros, de nuevo con los arreglos: **134 passed**.
+
+**Límites de esta pasada:**
+- las tandas 1 a 6 corrieron con f315c493 (cortes 11 y 12, cota en `float`) y las 7 a 10
+  con 5b9e1e65 (cota en enteros). Lo que cambió entre medias (`qm.py` y una excepción de
+  prueba) se volvió a pasar aparte: las pruebas de QM, `test_dl0_boolean.py`, la guía y los
+  criterios dieron 1 012 passed, 2 xfailed;
+- las 921 omitidas y los 108 xfail son los que las pruebas declaran (herramientas externas
+  ausentes, rendimiento no cumplido…); no se han revisado uno a uno en esta pasada;
+- es en local; la CI de GitHub no se ha comprobado.
+
 ## 6. Siguientes cortes propuestos
 
 1. QM de 10 variables: certificada desde el corte 12 en 6 de 8 funciones medidas, pero la de
@@ -1005,5 +1048,5 @@ completa del proyecto y la CI de GitHub.
    - un catálogo para los textos del dominio, que lo entregue sin texto armado;
    - y, si se decide, los textos en inglés.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
-6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10); queda el criterio 12 (suite completa).
+6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10); el criterio 12 (suite completa), en local tras los cortes 11 y 12.
    Certificación final: tras DL-11 esquemas y la decisión sobre Ollama.

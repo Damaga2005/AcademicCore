@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13: la suite completa (criterio 12)
+
+- Toda la batería (33 295 pruebas, en 10 tandas): 32 264 passed, 921 skipped, 108 xfailed y 2 fallos, los dos causados por DL-13 y arreglados.
+- Arreglado: la cota lagrangiana de QM usaba `float`, que el paquete digital prohíbe. Ahora va en enteros, con los mismos resultados.
+- Arreglado: el manifiesto del motor F8-Q guarda rutas del commit certificado anteriores al renombrado y pasa a las excepciones de esa comprobación.
+- En local; la CI de GitHub no se ha comprobado. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §5.
+
 ## 2026-12-08 - Diseño Digital, DL-13 corte 12: QM de 10 variables certificado (aún > 10 s)
 
 - El mínimo de Quine-McCluskey usa una cota lagrangiana sobre la clave entera (literales y términos con un solo peso entero), con filas prohibidas e impuestas por coste reducido y una heurística que propone coberturas. Solo con los criterios de literales y de términos.
