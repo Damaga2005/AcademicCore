@@ -232,7 +232,7 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_pegar.setToolTip(TX.t("desde_imagen.pega_imagen_portapapeles_tambien"))
         self.tipo = QComboBox()
         for k, t in LI.TIPOS:
-            self.tipo.addItem(t, k)
+            self.tipo.addItem(TX.tr(t), k)
         self.tipo.setAccessibleName(TX.t("desde_imagen.contiene_imagen"))
         self.btn_leer = QPushButton(TX.t("desde_imagen.leer"))
         self.btn_leer.setEnabled(False)

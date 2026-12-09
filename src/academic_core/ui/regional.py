@@ -68,9 +68,40 @@ def entrada(texto: str, loc: QLocale | None = None) -> str:
     return m[1] + re.sub(miles, "", m[2]) + "." + m[3] + m[4]
 
 
+#: en una lista de pares («AND=2,5 OR=3», «not1=1,5/2», «CLK=0/2,5@5»), un número con coma
+#: justo tras «=», «/» o «@» y seguido de un separador o del final
+_PAR_DECIMAL = re.compile(r"([=/@]\s*[+-]?)(\d+),(\d+)(?=[\s,;/@\[\]]|$)")
+
+
+def entrada_pares(texto: str, loc: QLocale | None = None) -> str:
+    """Una lista de pares ``NOMBRE=valor`` (retardos por puerta o por tipo, fases, límites)
+    con la coma decimal de la región pasada a punto: en ``es_ES``, «AND=2,5 OR=3» →
+    «AND=2.5 OR=3» y «not1=1,5/2» → «not1=1.5/2».
+
+    Solo cambia el número que va justo tras «=», «/» o «@» y al que sigue un separador o el
+    final, así que la coma que separa pares sigue valiendo: «and1=2, not1=3» y
+    «and1=2,not1=3» no cambian. Sin separador de miles. Con punto decimal, igual."""
+    if _locale(loc).decimalPoint() != ",":
+        return texto
+    return _PAR_DECIMAL.sub(r"\1\2.\3", texto)
+
+
+def entrada_lista(texto: str, loc: QLocale | None = None) -> str:
+    """Una lista de números (instantes, …) con la coma decimal de la región.
+
+    En una región con coma decimal la coma es ambigua: «1,2» puede ser 1,2 o la lista 1 y 2.
+    Para no cambiar el sentido de lo que ya se escribía, la coma solo es decimal si la lista
+    se separa con «;»: «9,9; 30,5» → «9.9 30.5». Sin «;», el texto se devuelve igual (la coma
+    separa elementos, como siempre). Un elemento que no es un número se deja igual para que el
+    motor dé su error."""
+    if _locale(loc).decimalPoint() != "," or ";" not in texto:
+        return texto
+    return " ".join(entrada(x.strip(), loc) for x in texto.split(";") if x.strip())
+
+
 def leyenda_separadores(loc: QLocale | None = None) -> str:
     """«coma decimal» o «punto decimal», para las ayudas."""
     return "coma decimal" if _locale(loc).decimalPoint() == "," else "punto decimal"
 
 
-__all__ = ["entrada", "leyenda_separadores", "numero"]
+__all__ = ["entrada", "entrada_lista", "entrada_pares", "leyenda_separadores", "numero"]

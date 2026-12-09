@@ -65,7 +65,7 @@ class DigitalBooleanView(QWidget):
         self.entrada.setAccessibleName(TX.t("boolean.expresion_booleana"))
         self.objetivo = QComboBox()
         for key, label in digital_lab.OBJETIVOS:
-            self.objetivo.addItem(label, key)
+            self.objetivo.addItem(TX.tr(label), key)
         self.objetivo.setAccessibleName(TX.t("boolean.forma_objetivo"))
         self.btn = QPushButton(TX.t("boolean.simplificar"))
         self.btn.setAccessibleName(TX.t("boolean.simplificar_expresion"))
@@ -120,8 +120,8 @@ class DigitalBooleanView(QWidget):
         self.paso_despues.setAccessibleName(TX.t("boolean.tu_expresion_despues"))
         self.ley = QComboBox()
         self.ley.addItem(TX.t("boolean.cualquier_ley"), "")
-        for key, label in digital_lab.leyes_para_elegir():
-            self.ley.addItem(label, key)
+        for key, nombre, enunciado in digital_lab.leyes_por_partes():
+            self.ley.addItem(f"{TX.tr(nombre)}: {enunciado}", key)
         self.ley.setAccessibleName(TX.t("boolean.ley_aplicas"))
         self.btn_check = QPushButton(TX.t("boolean.comprobar"))
         self.veredicto = QLabel("")

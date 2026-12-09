@@ -121,7 +121,7 @@ class DigitalCalcView(QWidget):
         self.lista = QListWidget()
         self.lista.setAccessibleName(TX.t("calc.calculadoras"))
         for g in D.GRUPOS:
-            cab = QListWidgetItem(g)
+            cab = QListWidgetItem(TX.tr(g))
             cab.setFlags(Qt.ItemFlag.NoItemFlags)
             f = cab.font()
             f.setBold(True)
@@ -129,7 +129,7 @@ class DigitalCalcView(QWidget):
             self.lista.addItem(cab)
             for c in D.CALCULADORAS:
                 if c.grupo == g:
-                    it = QListWidgetItem("   " + c.titulo)
+                    it = QListWidgetItem("   " + TX.tr(c.titulo))
                     it.setData(Qt.ItemDataRole.UserRole, c.id)
                     self.lista.addItem(it)
         self.titulo = QLabel("")
@@ -216,8 +216,8 @@ class DigitalCalcView(QWidget):
             return
         c = D.calculadora(item.data(Qt.ItemDataRole.UserRole))
         self.cid = c.id
-        self.titulo.setText(c.titulo)
-        self.ayuda.setText(c.ayuda)
+        self.titulo.setText(TX.tr(c.titulo))
+        self.ayuda.setText(TX.tr(c.ayuda))
         while self.form.rowCount():
             self.form.removeRow(0)
         self.widgets = {}
@@ -230,8 +230,8 @@ class DigitalCalcView(QWidget):
             elif tipo in ("opcion", "opcion_libre"):
                 w = QComboBox()
                 w.setEditable(tipo == "opcion_libre")
-                for k, txt in campo[4]:
-                    w.addItem(txt, k)
+                for k, txt in campo[4]:     # las del formato libre son identificadores
+                    w.addItem(txt if w.isEditable() else TX.tr(txt), k)
                 w.setCurrentIndex(max(0, w.findData(defecto)))
             elif tipo == "si_no":
                 w = QCheckBox()
@@ -239,8 +239,8 @@ class DigitalCalcView(QWidget):
             else:
                 w = QLineEdit(str(defecto))
                 w.returnPressed.connect(self.calcular)
-            w.setAccessibleName(etiqueta)
-            self.form.addRow(etiqueta, w)
+            w.setAccessibleName(TX.tr(etiqueta))
+            self.form.addRow(TX.tr(etiqueta), w)
             self.widgets[clave] = w
         self._limpia()
 
@@ -251,7 +251,10 @@ class DigitalCalcView(QWidget):
         ("formato_fx", "minimo"), ("formato_fx", "maximo"), ("formato_fx", "resolucion"),
         ("ieee_cod", "valor"), ("ieee_op", "a"), ("ieee_op", "b"), ("reloj", "valor"),
         ("reloj", "t_alto"), ("fmax", "pd_reg"), ("fmax", "logica"), ("fmax", "setup"),
-        ("fmax", "cd_reg"), ("fmax", "cd_log"), ("fmax", "hold"), ("bus", "f")})
+        ("fmax", "cd_reg"), ("fmax", "cd_log"), ("fmax", "hold"), ("bus", "f"),
+        ("retardo", "estable")})
+    #: Campos de listas de pares ``TIPO=valor`` (DL-13 corte 13): la coma tras «=» es decimal.
+    PARES = frozenset({("retardo", "tiempos"), ("retardo", "cd"), ("retardo", "tr")})
 
     def valores(self) -> dict:
         out = {}
@@ -264,6 +267,8 @@ class DigitalCalcView(QWidget):
                 out[k] = w.isChecked()
             elif (self.cid, k) in self.UN_NUMERO:
                 out[k] = regional.entrada(w.text())
+            elif (self.cid, k) in self.PARES:
+                out[k] = regional.entrada_pares(w.text())
             else:
                 out[k] = w.text()
         return out
@@ -307,7 +312,7 @@ class DigitalCalcView(QWidget):
             return
         self.mostrar(r)
         self.historial.anota(self.cid, vals, r)
-        it = QListWidgetItem(f"{D.calculadora(self.cid).titulo}: {r.valor[:60]}")
+        it = QListWidgetItem(f"{TX.tr(D.calculadora(self.cid).titulo)}: {r.valor[:60]}")
         it.setData(Qt.ItemDataRole.UserRole, len(self.historial.entradas) - 1)
         self.hist.addItem(it)
 

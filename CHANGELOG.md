@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13 corte 13: nombres del dominio al catálogo; coma decimal en listas
+
+- Los nombres que las vistas toman de los registros del dominio y de la aplicación (opciones, leyes, calculadoras, demos, plantillas, galería, tipos de ejercicio) pasan al catálogo de textos y se traducen al mostrarse: 268 claves nuevas (1 217 en total). Al abrir la página con otro idioma, los textos fijos bajan de 106 a 4, enumerados con su motivo.
+- «Secuencial» carga la plantilla de FSM por su clave, no por el texto mostrado.
+- Coma decimal en listas de pares `NOMBRE=valor` («AND=2,5 OR=3») y en listas de números separadas con «;» («9,9; 30,5»); y en los campos de un número que faltaban de «Comprobar», «Paso a paso», el lienzo de «Secuencial» y la calculadora de camino crítico.
+- Siguen fuera: los mensajes y resultados del dominio (texto fijo y números con punto). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.13.
+
 ## 2026-12-09 - Diseño Digital, DL-13: la suite completa (criterio 12)
 
 - Toda la batería (33 295 pruebas, en 10 tandas): 32 264 passed, 921 skipped, 108 xfailed y 2 fallos, los dos causados por DL-13 y arreglados.

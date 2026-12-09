@@ -44,7 +44,7 @@ from academic_core.application import digital_seq as Q
 from academic_core.domain.digital.seq.texto import a_texto, desde_texto
 from academic_core.errors import AcademicCoreError, ValidationError
 from academic_core.ui import textos_digital as TX
-from academic_core.ui.regional import entrada
+from academic_core.ui.regional import entrada, entrada_lista, entrada_pares
 from academic_core.ui.theme import current_tokens
 
 RADIO = 26
@@ -363,7 +363,8 @@ class DigitalSeqView(QWidget):
         barra = QHBoxLayout()
         self.plantilla = QComboBox()
         self.plantilla.setAccessibleName(TX.t("seq.plantilla_fsm"))
-        self.plantilla.addItems(Q.plantillas())
+        for nombre in Q.plantillas():
+            self.plantilla.addItem(TX.tr(nombre), nombre)
         b_pl = QPushButton(TX.t("seq.cargar_plantilla"))
         b_pl.clicked.connect(self.cargar_plantilla)
         self.tipo = QComboBox()
@@ -590,7 +591,7 @@ class DigitalSeqView(QWidget):
         self.ms_retardos.setAccessibleName(TX.t("seq.retardos_maestro_esclavo"))
         b_ven = QPushButton(TX.t("seq.maestro_esclavo_setup_hold"))
         b_ven.clicked.connect(lambda: self._salida_bloque(
-            lambda: Q.ventana_maestro_esclavo(self.ms_retardos.text())))
+            lambda: Q.ventana_maestro_esclavo(entrada_pares(self.ms_retardos.text()))))
         f.addRow(TX.t("seq.retardos_puerta_valor"), self.ms_retardos)
         f.addRow("", b_ven)
         self.jk_j = QLineEdit("0010000")
@@ -647,7 +648,7 @@ class DigitalSeqView(QWidget):
             f.addRow(nombres_s[k], e)
         b_sinc = QPushButton(TX.t("seq.sincronizador_salidas_posibles"))
         b_sinc.clicked.connect(lambda: self._salida_bloque(lambda: Q.sincronizador(
-            self.sinc["inicial"].text(), self.sinc["cambios"].text(), entrada(self.sinc["periodo"].text()),
+            self.sinc["inicial"].text(), entrada_lista(self.sinc["cambios"].text()), entrada(self.sinc["periodo"].text()),
             self.sinc["flancos"].text(), self.sinc["etapas"].text(),
             entrada(self.sinc["ts"].text()), entrada(self.sinc["th"].text()))))
         f.addRow("", b_sinc)
@@ -661,7 +662,7 @@ class DigitalSeqView(QWidget):
             f.addRow(nombres_c[k], e)
         b_cont = QPushButton(TX.t("seq.sincronizador_resolucion_tiempo_continuo"))
         b_cont.clicked.connect(lambda: self._salida_bloque(lambda: Q.sincronizador_continuo(
-            self.sinc["inicial"].text(), self.sinc["cambios"].text(), entrada(self.sinc["periodo"].text()),
+            self.sinc["inicial"].text(), entrada_lista(self.sinc["cambios"].text()), entrada(self.sinc["periodo"].text()),
             self.sinc["flancos"].text(), entrada(self.sinc_c["tcq"].text()), entrada(self.sinc["ts"].text()),
             entrada(self.sinc_c["tau"].text()), entrada(self.sinc_c["t0"].text()), entrada(self.sinc_c["ruido"].text()))))
         f.addRow("", b_cont)
@@ -744,7 +745,7 @@ class DigitalSeqView(QWidget):
 
     def cargar_plantilla(self) -> None:
         try:
-            self._poner_fsm(Q.plantilla(self.plantilla.currentText()))
+            self._poner_fsm(Q.plantilla(self.plantilla.currentData()))
         except AcademicCoreError as exc:
             self.estado_lbl.setText(_msg(exc))
 
@@ -885,8 +886,9 @@ class DigitalSeqView(QWidget):
         c = self.temp_lienzo
         self._salida_bloque(lambda: Q.temporizacion_lienzo(
             self._diseno(), entrada(c["periodo"].text()), entrada(c["ts"].text()), entrada(c["th"].text()),
-            c["fases"].text(), c["retardo"].text(), c["externas"].text(),
-            c["incertidumbre"].text(), c["metaestabilidad"].text()))
+            entrada_pares(c["fases"].text()), entrada(c["retardo"].text()),
+            entrada_pares(c["externas"].text()), entrada(c["incertidumbre"].text()),
+            entrada_pares(c["metaestabilidad"].text())))
 
     def _salida_bloque(self, fn) -> None:
         try:

@@ -146,6 +146,66 @@ def _constantes(ficheros) -> set[str]:
             if isinstance(n, ast.Constant) and isinstance(n.value, str)}
 
 
+#: los nombres que las vistas digitales muestran desde los registros del dominio y de la
+#: aplicación (DL-13 corte 13): opciones, leyes, calculadoras, demos y plantillas. Los
+#: nombres de los conceptos (`domain/digital/conceptos.py`) no están: se guardan en la base
+#: académica como datos y no los muestra ninguna vista digital.
+def _registros() -> dict[str, list[str]]:
+    from academic_core.application import digital_calc as C
+    from academic_core.application import digital_lab as L
+    from academic_core.application import digital_lectura_imagen as LI
+    from academic_core.application import digital_service as S
+    from academic_core.domain.digital import generador as G
+    from academic_core.domain.digital.boolean import laws
+    from academic_core.domain.digital.seq import plantillas as SP
+    out: dict[str, list[str]] = {}
+    def add(grupo, textos):
+        out.setdefault(grupo, [])
+        for t in textos:
+            if t and t not in out[grupo]:
+                out[grupo].append(t)
+    for nombre in ("OBJETIVOS", "FORMAS", "CRITERIOS_VISTA", "SINTESIS", "REALIZACIONES", "METODOS_EQUIV",
+                   "MODELOS_RETARDO", "MODELOS_CARRERA", "NIVELES_PASO"):
+        add("opcion", [lab for _k, lab in getattr(L, nombre)])
+    add("opcion", [lab for _k, lab in LI.TIPOS])
+    add("ley", [l.nombre for l in laws.LEYES])
+    add("calc", list(C.GRUPOS))
+    for c in C.CALCULADORAS:
+        add("calc", [c.titulo, c.ayuda])
+        for campo in c.campos:
+            add("calc", [campo[1]])
+            if len(campo) > 4 and campo[2] == "opcion":
+                add("calc", [lab for _k, lab in campo[4]])
+    for info, _f in S._DEMOS.values():
+        add("demo", [info.title, info.description])
+    add("fsm", list(SP.PLANTILLAS))
+    from academic_core.application.digital_galeria import EJEMPLOS
+    add("galeria", [e.titulo for e in EJEMPLOS])
+    from academic_core.application import digital_ejercicios_seq as SQ
+    add("ejercicio", list(G.PLANTILLAS.values()) + list(SQ.PLANTILLAS.values()))
+    return out
+
+
+def test_todo_nombre_de_los_registros_esta_en_el_catalogo():
+    """Cada nombre que una vista toma de un registro y traduce con ``TX.tr`` en el
+    momento de mostrarlo está en el catálogo (o es un símbolo, que no se traduce)."""
+    faltan = [t for v in _registros().values() for t in v
+              if not TX._SIMBOLO.fullmatch(t) and t not in set(TX.ES.values())]
+    assert not faltan, faltan
+    assert sum(len(v) for v in _registros().values()) > 250
+
+
+def test_los_registros_se_traducen_al_mostrarse():
+    TX.TEXTOS["prueba"] = {k: f"[{v}]" for k, v in TX.ES.items()}
+    TX.usar("prueba")
+    try:
+        assert TX.tr("Mínimo de literales") == "[Mínimo de literales]"
+        assert TX.tr("CRC-32") == "CRC-32"
+    finally:
+        TX.usar("es")
+        del TX.TEXTOS["prueba"]
+
+
 def _claves_usadas() -> set[str]:
     """Claves pedidas con ``TX.t("…")`` o escritas como texto (``avance.*``), y las de
     ``_MODULO``, que se piden por su texto español con ``TX.tr`` desde constantes de módulo."""
@@ -156,6 +216,8 @@ def _claves_usadas() -> set[str]:
     vistas = [f for f in UI.glob("*.py") if f.name != "textos_digital.py"]
     textos = _constantes(vistas)
     usadas |= {k for k, v in TX._MODULO.items() if v in textos}
+    nombres = {t for v in _registros().values() for t in v}
+    usadas |= {k for k, v in TX._DOMINIO.items() if v in nombres}
     return usadas
 
 
@@ -268,16 +330,24 @@ def test_el_inventario_detecta_un_literal():
 SIMBOLO = re.compile(r"[^a-záéíóúñ]*|[a-z0-9_./+-]+|Ctrl\+.*|LaTeX|one-hot|Markdown")
 #: textos de componentes compartidos con otras páginas (fuera del alcance de DL-13) que
 #: coinciden con alguna constante de las vistas digitales
-COMPARTIDOS = {"Estado": "título de la barra de estado común (`ui/workspace.py`)"}
+COMPARTIDOS = {"Estado": "título de la barra de estado común (`ui/workspace.py`)",
+               "Más acciones": "botón de desbordamiento común (`ui/workspace.py`)"}
+#: mensajes que el dominio o la aplicación componen al vuelo y la vista muestra tal cual
+#: (DL-13 corte 13): siguen fijos; traducirlos pide catalogar los mensajes del dominio
+MENSAJES = {"Circuito vacío.": "descripción textual (`domain/digital/descripcion.py`)",
+            "✔ Diagrama bien formado: cada estado tiene exactamente un arco por combinación.":
+            "comprobación del diagrama (`application/digital_seq.py`)"}
+#: valor de un selector numérico con su sufijo traducido («600[ ms/evento]»)
+CON_SUFIJO = re.compile(r"[0-9.,]+\[.*\]")
 #: notación que no se traduce: tamaños de memoria y magnitudes con su unidad
 NOTACION = {"1k × 4", "4k × 8", "τ (s)", "T_w (s)"}
 #: contenido inicial de campos de entrada que el motor lee como datos (retardos de las
 #: puertas, órdenes de la FIFO): traducirlo los estropearía
 DATOS = {"inv=3 g1=2", "push 1, push 2, pop push 3, pop, pop"}
-#: textos visibles que no cambian con el idioma y no son símbolos (DL-13 corte 10). Todos
-#: vienen del dominio o de la capa de aplicación (leyes, plantillas, galería, criterios,
-#: calculadoras) o de componentes comunes de la app. Solo puede bajar.
-FIJOS_RESTANTES = 106
+#: textos visibles que no cambian con el idioma y no son símbolos. Eran 106 en el corte 10
+#: (nombres de los registros del dominio y de la aplicación); desde el corte 13 son solo
+#: los de ``COMPARTIDOS`` y ``MENSAJES``. Solo puede bajar.
+FIJOS_RESTANTES = 4
 
 
 @pytest.fixture
@@ -305,11 +375,12 @@ def test_la_pagina_entera_lee_el_catalogo(pagina_en_prueba):
     from test_circuits_ci16_literales import textos_de
     vistos = set(textos_de(pagina_en_prueba))
     fijos = sorted(t for t in vistos if not t.startswith("[") and not SIMBOLO.fullmatch(t)
-                   and t not in NOTACION and t not in DATOS)
+                   and t not in NOTACION and t not in DATOS and not CON_SUFIJO.fullmatch(t))
     print(f"\n{len(vistos)} textos visibles; fijos (no símbolos): {len(fijos)}")
     de_las_vistas = (set(fijos) & _constantes(VISTAS)) - set(COMPARTIDOS)
     assert not de_las_vistas, f"textos de las vistas que no pasan por el catálogo: {de_las_vistas}"
     assert sum(t.startswith("[") for t in vistos) > 500, "la página no se tradujo"
+    assert set(fijos) <= set(COMPARTIDOS) | set(MENSAJES), fijos
     assert len(fijos) <= FIJOS_RESTANTES, fijos
     assert len(fijos) == FIJOS_RESTANTES, f"bajó a {len(fijos)}: actualiza FIJOS_RESTANTES"
 
@@ -433,4 +504,105 @@ def test_las_calculadoras_aceptan_la_coma_en_campos_de_un_numero(qapp, en_espano
         assert D.calcular(cid, a).valor == D.calcular(cid, b).valor
     v.elegir("retardo")
     v.widgets["tiempos"].setText("AND=2,5 OR=2")
-    assert v.valores()["tiempos"] == "AND=2,5 OR=2"     # no es un campo de un número
+    assert v.valores()["tiempos"] == "AND=2.5 OR=2"     # corte 13: lista de pares
+    v.widgets["tiempos"].setText("AND=2, OR=3")
+    assert v.valores()["tiempos"] == "AND=2, OR=3"      # la coma que separa pares, igual
+
+
+# -- coma decimal en listas y en los campos que faltaban (DL-13 corte 13) ----------------------
+
+@pytest.mark.parametrize(("texto", "es"), [
+    ("AND=2,5 OR=3", "AND=2.5 OR=3"),
+    ("not1=1,5/2,25", "not1=1.5/2.25"),            # tplh/tphl
+    ("and1=2, not1=3/5", "and1=2, not1=3/5"),       # la coma que separa pares no cambia
+    ("and1=2,not1=3", "and1=2,not1=3"),
+    ("AND=2,5,OR=3", "AND=2.5,OR=3"),
+    ("CLK=0/2,5@5", "CLK=0/2.5@5"),                 # fases: subida/bajada@periodo
+    ("A: CLK min=-1,5 max=3 [bajada]", "A: CLK min=-1.5 max=3 [bajada]"),
+    ("tau=0,2 t0=1,5 intervalo=10", "tau=0.2 t0=1.5 intervalo=10"),
+    ("AND=2.5 OR=3", "AND=2.5 OR=3"),               # el punto vale siempre
+    ("", ""),
+])
+def test_pares_con_la_coma_decimal_de_la_region(texto, es):
+    from academic_core.ui.regional import entrada_pares
+    assert entrada_pares(texto, ES) == es
+    assert entrada_pares(texto, EN) == texto        # con punto decimal no se toca
+
+
+@pytest.mark.parametrize(("texto", "es"), [
+    ("9,9; 30,5", "9.9 30.5"),
+    ("1;2,5", "1 2.5"),
+    ("9.9, 30.5", "9.9, 30.5"),                     # sin «;» la coma separa, como siempre
+    ("1,2", "1,2"),                                 # ambiguo: no se reinterpreta
+    ("1; x", "1 x"),                                # lo que no es número, al motor
+])
+def test_lista_con_la_coma_decimal_si_se_separa_con_punto_y_coma(texto, es):
+    from academic_core.ui.regional import entrada_lista
+    assert entrada_lista(texto, ES) == es
+    assert entrada_lista(texto, EN) == texto
+
+
+def test_lista_con_coma_da_lo_mismo_que_con_punto(en_espanol):
+    from academic_core.application import digital_seq as Q
+    from academic_core.ui.regional import entrada_lista
+    args = ("0", None, "10", "5", "2", "1", "1")
+    con_coma = Q.sincronizador(*args[:1], entrada_lista("9,9; 30,5"), *args[2:])
+    con_punto = Q.sincronizador(*args[:1], "9.9, 30.5", *args[2:])
+    assert con_coma == con_punto
+
+
+def test_comprobar_y_paso_a_paso_aceptan_la_coma(qtbot, en_espanol, monkeypatch):
+    """Los campos de retardo, tcd y «hasta» de «Comprobar» y «Paso a paso», y los retardos
+    por puerta, llegan al motor con punto."""
+    from academic_core.application import digital_lab
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.ui.digital_check_view import DigitalCheckView
+    from academic_core.ui.digital_step_view import DigitalStepView
+    d = DigitalDesign()
+    vistos = []
+    monkeypatch.setattr(digital_lab, "simular_con_retardos",
+                        lambda *a: vistos.append(("sim", a[1], a[3], a[5], a[6])) or 1 / 0)
+    monkeypatch.setattr(digital_lab, "guardar_retardos",
+                        lambda _d, t: vistos.append(("guardar", t)) or 0)
+    monkeypatch.setattr(digital_lab, "preparar_paso_a_paso",
+                        lambda *a: vistos.append(("paso", a[1], a[3], a[5])) or 1 / 0)
+    c = DigitalCheckView(diseno=lambda: d)
+    qtbot.addWidget(c)
+    c.retardo.setText("1,5")
+    c.tcd.setText("0,5")
+    c.hasta.setText("20,25")
+    c.por_puerta.setText("and1=2,5, not1=1,5/2")
+    try:
+        c.simular()
+    except ZeroDivisionError:
+        pass
+    c.guardar_retardos()
+    s = DigitalStepView(diseno=lambda: d)
+    qtbot.addWidget(s)
+    s.retardo.setText("2,5")
+    s.tcd.setText("1,25")
+    s.hasta.setText("7,5")
+    try:
+        s.preparar()
+    except ZeroDivisionError:
+        pass
+    assert ("sim", "1.5", "0.5", "20.25", "and1=2.5, not1=1.5/2") in vistos
+    assert ("guardar", "and1=2.5, not1=1.5/2") in vistos
+    assert ("paso", "2.5", "1.25", "7.5") in vistos
+
+
+def test_calculadora_de_retardos_con_coma_da_lo_mismo(qapp, en_espanol):
+    from academic_core.application import digital_calc as D
+    from academic_core.application.digital_galeria import ejemplo
+    from academic_core.ui.digital_calc_view import DigitalCalcView
+    d = ejemplo("sumador_completo")
+    v = DigitalCalcView(diseno=lambda: d)
+    v.elegir("retardo")
+    v.widgets["tiempos"].setText("AND=2,5 OR=1,5 XOR=3")
+    con_coma = v.valores()
+    v.widgets["tiempos"].setText("AND=2.5 OR=1.5 XOR=3")
+    con_punto = v.valores()
+    assert con_coma == con_punto
+    assert D.calcular("retardo", con_coma, d).valor == D.calcular("retardo", con_punto, d).valor
+    v.widgets["estable"].setText("1,5")
+    assert v.valores()["estable"] == "1.5"

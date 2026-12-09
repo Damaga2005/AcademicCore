@@ -326,8 +326,8 @@ class LogicAnalyzerPanel(QWidget):
         self.demo.blockSignals(True)
         self.demo.clear()
         for info in self.digital.demos():
-            self.demo.addItem(info.title, info.key)
-            self.demo.setItemData(self.demo.count() - 1, info.description, Qt.ItemDataRole.ToolTipRole)
+            self.demo.addItem(TX.tr(info.title), info.key)
+            self.demo.setItemData(self.demo.count() - 1, TX.tr(info.description), Qt.ItemDataRole.ToolTipRole)
         self.demo.blockSignals(False)
 
     def _por_que_simulacion(self, retardo: str, modelo: str, tcd: str, hasta: str) -> None:

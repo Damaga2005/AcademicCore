@@ -76,11 +76,11 @@ class DigitalKarnaughView(QWidget):
         self.entrada.setAccessibleName(TX.t("karnaugh.funcion_mapa_karnaugh"))
         self.forma = QComboBox()
         for k, label in digital_lab.FORMAS:
-            self.forma.addItem(label, k)
+            self.forma.addItem(TX.tr(label), k)
         self.forma.setAccessibleName(TX.t("karnaugh.agrupar_unos_ceros"))
         self.criterio = QComboBox()
         for k, label in digital_lab.CRITERIOS_VISTA:
-            self.criterio.addItem(label, k)
+            self.criterio.addItem(TX.tr(label), k)
         self.criterio.setAccessibleName(TX.t("karnaugh.criterio_coste"))
         self.not_gratis = QCheckBox(TX.t("karnaugh.not_gratis"))
         self.not_gratis.setChecked(True)
@@ -143,7 +143,7 @@ class DigitalKarnaughView(QWidget):
         # -- síntesis -------------------------------------------------------------------
         self.objetivo = QComboBox()
         for k, label in digital_lab.SINTESIS:
-            self.objetivo.addItem(label, k)
+            self.objetivo.addItem(TX.tr(label), k)
         self.objetivo.setAccessibleName(TX.t("karnaugh.tipo_sintesis"))
         self.fan_in = QSpinBox()
         self.fan_in.setRange(0, 8)
@@ -190,7 +190,7 @@ class DigitalKarnaughView(QWidget):
         # -- otras realizaciones (§5.6) y Espresso (§5.5) ---------------------------------
         self.real_tipo = QComboBox()
         for k, label in digital_lab.REALIZACIONES:
-            self.real_tipo.addItem(label, k)
+            self.real_tipo.addItem(TX.tr(label), k)
         self.real_tipo.setAccessibleName(TX.t("karnaugh.tipo_realizacion"))
         self.real_sel = QLineEdit()
         self.real_sel.setPlaceholderText(TX.t("karnaugh.seleccion_multiplexor_p_ej"))

@@ -1733,7 +1733,7 @@ class DigitalEditorPage(QWidget):
         self.galeria.setAccessibleName(TX.t("editor.galeria_ejemplos"))
         self.galeria.addItem(TX.t("editor.galeria"), "")
         for ej in EJEMPLOS:
-            self.galeria.addItem(ej.titulo, ej.id)
+            self.galeria.addItem(TX.tr(ej.titulo), ej.id)
         self.galeria.activated.connect(self._galeria)
         acts.addWidget(self.galeria)
         self.buscar_tool = QLineEdit()

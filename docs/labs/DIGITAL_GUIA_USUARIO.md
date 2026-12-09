@@ -193,8 +193,12 @@ como el punto: «0,5» y «0.5». Ejemplos: inicio y fin de la captura, periodo,
 
 - En las calculadoras vale en los campos de un valor (valor IEEE 754, coma fija, tiempos y
   frecuencias, también con la unidad pegada, como 3,5ns).
-- En las listas (instantes de cambio, conjuntos de minitérminos, retardos por tipo) la coma
-  separa elementos: usa ahí el punto decimal.
+- En las listas de pares `NOMBRE=valor` (retardos por puerta o por tipo, fases, límites)
+  vale la coma justo tras `=` o `/`: `AND=2,5 OR=3`. La coma que separa pares sigue
+  valiendo: `and1=2, not1=3`.
+- En las listas de números (instantes de cambio del sincronizador) la coma solo es decimal si
+  separas con `;`: `9,9; 30,5`. Sin `;`, la coma separa: `1,2` son los instantes 1 y 2.
+- En los conjuntos de minitérminos y en los bits la coma siempre separa.
 
 ## 8. Límites
 
@@ -226,10 +230,10 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
 
 ## 9. Lo que la aplicación aún no hace
 
-- No hay textos en inglés. La página está preparada para otro idioma: sus textos salen de
-  un catálogo. Los que generan los motores (nombres de leyes, plantillas, explicaciones) aún
-  no.
-- La coma decimal solo vale en los campos de un número (§7).
+- No hay textos en inglés. La página está preparada para otro idioma: sus textos y los
+  nombres de leyes, plantillas, calculadoras y opciones salen de un catálogo. Los mensajes y
+  explicaciones que generan los motores aún no.
+- La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
 - La lectura desde imagen es un borrador: no está certificada.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede
   quedarse sin certificado (§5).

@@ -43,6 +43,7 @@ from academic_core.application import digital_lab
 from academic_core.errors import AcademicCoreError
 from academic_core.ui import textos_digital as TX
 from academic_core.ui.digital_onda5 import OndaWidget
+from academic_core.ui.regional import entrada, entrada_pares
 
 ORIGENES = (("texto", "Dos funciones escritas"), ("circuito", "Circuito del editor ↔ función"),
             ("diseno", "Circuito del editor ↔ diseño guardado"))
@@ -80,7 +81,7 @@ class DigitalCheckView(QWidget):
         self.origen.setAccessibleName(TX.t("check.compara"))
         self.metodo = QComboBox()
         for k, label in digital_lab.METODOS_EQUIV:
-            self.metodo.addItem(label, k)
+            self.metodo.addItem(TX.tr(label), k)
         self.metodo.setAccessibleName(TX.t("check.metodo_comprobacion"))
         self.a = QLineEdit()
         self.a.setPlaceholderText(TX.t("check.primera_funcion_p_ej"))
@@ -224,7 +225,7 @@ class DigitalCheckView(QWidget):
         self.tcd.setPlaceholderText("tcd")
         self.modelo = QComboBox()
         for k, label in digital_lab.MODELOS_RETARDO:
-            self.modelo.addItem(label, k)
+            self.modelo.addItem(TX.tr(label), k)
         self.modelo.setAccessibleName(TX.t("check.modelo_retardo"))
         self.laxa = QCheckBox(TX.t("check.puertas_laxas"))
         self.hasta = QLineEdit("")
@@ -243,7 +244,7 @@ class DigitalCheckView(QWidget):
         self.tr_hasta.setAccessibleName(TX.t("check.entradas_cambian_valor_final"))
         self.tr_modelo = QComboBox()
         for k, label in digital_lab.MODELOS_CARRERA:
-            self.tr_modelo.addItem(label, k)
+            self.tr_modelo.addItem(TX.tr(label), k)
         self.tr_modelo.setAccessibleName(TX.t("check.donde_hay_retardo_analisis"))
         self.btn_transicion = QPushButton(TX.t("check.analizar_transicion"))
         self.onda = OndaWidget()
@@ -289,7 +290,8 @@ class DigitalCheckView(QWidget):
         self.btn_guardar_ret.clicked.connect(self.guardar_retardos)
         self.btn_vcd.clicked.connect(self.exportar_vcd)
         self.btn_por_que.clicked.connect(lambda: self.por_que_simulacion.emit(
-            self.retardo.text(), self.modelo.currentData(), self.tcd.text(), self.hasta.text()))
+            entrada(self.retardo.text()), self.modelo.currentData(), entrada(self.tcd.text()),
+            entrada(self.hasta.text())))
         self.modelo.currentIndexChanged.connect(self._sync_modelo)
         self._sync_modelo()
         self.btn_eq.clicked.connect(self.comprobar)
@@ -421,7 +423,7 @@ class DigitalCheckView(QWidget):
 
     def guardar_retardos(self) -> None:
         try:
-            n = digital_lab.guardar_retardos(self._editor(), self.por_puerta.text())
+            n = digital_lab.guardar_retardos(self._editor(), entrada_pares(self.por_puerta.text()))
         except AcademicCoreError as exc:
             self.tiempo_txt.setPlainText("✘ " + _msg(exc))
             return
@@ -438,8 +440,9 @@ class DigitalCheckView(QWidget):
     def simular(self) -> None:
         try:
             r = digital_lab.simular_con_retardos(
-                self._editor(), self.retardo.text(), self.modelo.currentData(), self.tcd.text(),
-                self.laxa.isChecked(), self.hasta.text(), self.por_puerta.text())
+                self._editor(), entrada(self.retardo.text()), self.modelo.currentData(),
+                entrada(self.tcd.text()), self.laxa.isChecked(), entrada(self.hasta.text()),
+                entrada_pares(self.por_puerta.text()))
             self.tiempo_txt.setPlainText(r.texto)
             self.onda.set_traza(r.traza, list(r.redes))
             self._simulacion = r

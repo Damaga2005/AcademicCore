@@ -105,7 +105,7 @@ class DigitalEjerciciosView(QWidget):
         f = QHBoxLayout()
         self.plantilla = QComboBox()
         for k, t in self.ex.plantillas():
-            self.plantilla.addItem(t, k)
+            self.plantilla.addItem(TX.tr(t), k)
         self.plantilla.setAccessibleName(TX.t("ejercicios.plantilla_ejercicio"))
         self.nivel = QSpinBox()
         self.nivel.setRange(1, 3)

@@ -32,6 +32,7 @@ from academic_core.application import digital_lab
 from academic_core.domain.digital.digital2.pasos import Estudio, Reproductor
 from academic_core.errors import AcademicCoreError
 from academic_core.ui import textos_digital as TX
+from academic_core.ui.regional import entrada
 
 
 def _msg(exc: AcademicCoreError) -> str:
@@ -52,7 +53,7 @@ class DigitalStepView(QWidget):
         self.retardo.setAccessibleName(TX.t("step.retardo_propagacion_puerta"))
         self.modelo = QComboBox()
         for k, label in digital_lab.MODELOS_RETARDO:
-            self.modelo.addItem(label, k)
+            self.modelo.addItem(TX.tr(label), k)
         self.modelo.setAccessibleName(TX.t("step.modelo_retardo"))
         self.tcd = QLineEdit("")
         self.tcd.setPlaceholderText("tcd")
@@ -99,7 +100,7 @@ class DigitalStepView(QWidget):
         self.btn_continuar = QPushButton(TX.t("step.continuar"))
         self.nivel = QComboBox()
         for k, label in digital_lab.NIVELES_PASO:
-            self.nivel.addItem(label, k)
+            self.nivel.addItem(TX.tr(label), k)
         self.nivel.setCurrentIndex(1)
         self.nivel.setAccessibleName(TX.t("step.nivel_detalle_explicacion"))
         self.posicion = QLabel(TX.t("step.sin_simular"))
@@ -215,8 +216,8 @@ class DigitalStepView(QWidget):
             return
         try:
             self.vista = digital_lab.preparar_paso_a_paso(
-                self._diseno(), self.retardo.text(), self.modelo.currentData(), self.tcd.text(),
-                False, self.hasta.text())
+                self._diseno(), entrada(self.retardo.text()), self.modelo.currentData(),
+                entrada(self.tcd.text()), False, entrada(self.hasta.text()))
         except AcademicCoreError as exc:
             self.vista = self.rep = None
             self.texto.setPlainText("✘ " + _msg(exc))

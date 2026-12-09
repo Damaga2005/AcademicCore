@@ -105,6 +105,12 @@ def leyes_para_elegir() -> tuple[tuple[str, str], ...]:
                  if ley.id not in NO_OFRECIDAS)
 
 
+def leyes_por_partes() -> tuple[tuple[str, str, str], ...]:
+    """(id, nombre, enunciado) de las mismas leyes: la vista traduce el nombre."""
+    return tuple((ley.id, ley.nombre, ley.enunciado) for ley in LEYES
+                 if ley.id not in NO_OFRECIDAS)
+
+
 def corregir_paso(antes: str, despues: str, ley_id: str | None = None) -> tuple[bool, str]:
     """(válido, mensaje) para el paso que propone el alumno (§4.5)."""
     v = comprobar_paso(antes, despues, ley_id or None)

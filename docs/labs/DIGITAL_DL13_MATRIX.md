@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 12)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 13)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 12 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 13 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -20,7 +20,10 @@ catálogo los textos de todas las vistas y acepta la coma decimal en los campos 
 con oráculos propios (§1.5 y §3.10) y extiende la coma decimal a las calculadoras. El corte 11
 lleva al catálogo las 144 frases sueltas que quedaban en las vistas (§3.11). El corte 12
 vuelve a la cota lagrangiana para QM, ahora sobre la clave entera: 8 variables cumple y 10
-variables se certifica en 6 de 8 funciones medidas, aún por encima de 10 s (§3.12). Queda un
+variables se certifica en 6 de 8 funciones medidas, aún por encima de 10 s (§3.12). El corte 13
+lleva al catálogo los nombres de los registros del dominio y de la aplicación que muestran las
+vistas (de 106 textos fijos a 4) y acepta la coma decimal en listas de pares, en listas de
+números separadas con «;» y en los campos de un número que faltaban (§3.13). Queda un
 objetivo de rendimiento sin cumplir (QM de 10 variables en < 10 s), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -51,8 +54,8 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
-| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **949 claves**, con los textos de las 18 vistas de la página (cortes 7, 9 y 11) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases | **parcial** (corte 11): de 857 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos o vienen de fuera de las vistas (**106** del dominio y la aplicación: leyes, plantillas, galería, criterios…); frases sueltas en las vistas: de 144 a **0** (trinquete en 0; 3 cadenas con forma de frase enumeradas como datos); sin inglés |
-| Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; los números dentro de textos del dominio siguen con punto; los campos de listas solo aceptan punto |
+| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 217 claves**, con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 13): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **4** enumerados con su motivo (antes 106): «Estado» y «Más acciones», de componentes comunes de la app, y dos mensajes que el dominio o la aplicación arman al vuelo («Circuito vacío.», «✔ Diagrama bien formado…»); los mensajes y resultados del dominio no están en el catálogo; sin inglés |
+| Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; desde el corte 13, retardo, tcd y «hasta» de «Comprobar» y «Paso a paso», retardo e incertidumbre del lienzo de «Secuencial» y un campo más de las calculadoras; listas de pares `NOMBRE=valor` (`regional.entrada_pares`: retardos por puerta y por tipo, fases, límites, metaestabilidad) y listas de números **separadas con «;»** (`regional.entrada_lista`: cambios del sincronizador). Sigue fuera: los números dentro de textos y resultados del dominio, que se muestran con punto (§3.13) |
 
 ### 1.3 Rendimiento (§16.3)
 
@@ -628,7 +631,8 @@ usa», «ninguna clave usada falta» y el trinquete en 0.
 **Lo que no cubre:**
 - la búsqueda de frases es la expresión regular del corte 9 (una palabra de 3 letras y un
   espacio); un texto visible sin esa forma (una palabra suelta) no lo detecta;
-- los textos del dominio (los 106 fijos) siguen fuera del catálogo;
+- los textos del dominio (los 106 fijos) siguen fuera del catálogo (corte 13: los nombres de
+  los registros entran; los mensajes no, §3.13);
 - no hay inglés ni otro idioma real.
 
 ### 3.12 Corte 12: cota lagrangiana sobre la clave entera para QM
@@ -704,6 +708,73 @@ criterios, SOP y POS, NOT gratis o no; guion `qmdiff.py`, fuera del repositorio)
 - R2 con 8 variables deja de ser xfail. R2 con 10 variables sigue en xfail estricto, con el
   motivo nuevo.
 
+### 3.13 Corte 13: nombres de los registros al catálogo; coma decimal en listas
+
+**Textos.** Los 106 textos fijos del corte 11 venían de registros del dominio y de la
+aplicación que las vistas muestran tal cual: objetivos, formas, criterios, síntesis,
+realizaciones, métodos, modelos de retardo y de carrera, niveles de explicación
+(`application/digital_lab.py`), tipos de imagen, nombres de las leyes, grupos, títulos,
+ayudas, etiquetas y opciones de las 41 calculadoras, demos del analizador, plantillas de FSM,
+galería del editor y tipos de ejercicio. Ahora:
+- los 268 nombres que no estaban ya en el catálogo van en un bloque `_DOMINIO` de
+  `ui/textos_digital.py` (claves `dominio.<grupo>.<nombre>`); los registros no cambian;
+- cada vista los traduce **al mostrarlos** con `TX.tr`, que falla con `KeyError` si un nombre
+  no está en el catálogo. Las listas guardan la clave como dato (`addItem(texto, clave)`), así
+  que ninguna lógica depende del texto. Un cambio necesario: «Secuencial» cargaba la plantilla
+  por `currentText()`; ahora por `currentData()`;
+- las leyes se muestran como «nombre traducido: enunciado» (`digital_lab.leyes_por_partes`);
+  el enunciado es notación (sin minúsculas) y no se traduce;
+- las opciones del formato IEEE (`half`, `single`, …) son identificadores en un selector
+  editable y se dejan tal cual;
+- los nombres de los conceptos (`domain/digital/conceptos.py`) **no** van: se guardan en la base
+  académica como datos y ninguna vista digital los muestra.
+
+Resultado: catálogo de 949 a **1 217 claves**; textos fijos al abrir la página de **106 a 4**.
+Los 4 están enumerados en la prueba con su motivo (`COMPARTIDOS` y `MENSAJES`); un número con
+su sufijo traducido («600[ ms/evento]») cuenta como traducido.
+
+**Coma decimal en listas.** En una región con coma decimal, la coma de una lista es ambigua.
+Reglas elegidas para no cambiar el sentido de lo que ya se escribía:
+- pares `NOMBRE=valor` (`regional.entrada_pares`): es decimal la coma de un número que va justo
+  tras «=», «/» o «@» y al que sigue un separador o el final. «AND=2,5 OR=3» → «AND=2.5 OR=3»;
+  «and1=2, not1=3» y «and1=2,not1=3» no cambian. Antes, «AND=2,5» era un error, así que ninguna
+  entrada válida cambia de sentido;
+- listas de números (`regional.entrada_lista`): la coma solo es decimal si la lista se separa
+  con «;». «9,9; 30,5» → «9.9 30.5»; «1,2» se sigue leyendo como la lista 1 y 2.
+
+Campos que ahora aceptan la coma:
+- de pares: retardos por puerta de «Comprobar», retardos del maestro-esclavo, fases, entradas
+  y salidas externas y metaestabilidad del lienzo de «Secuencial», y tiempos, t_cd y t_subida
+  por tipo de la calculadora de camino crítico;
+- de lista con «;»: cambios del dato del sincronizador (dos botones);
+- de un número que faltaban: retardo, tcd y «hasta» de «Comprobar» (simular y «por qué») y de
+  «Paso a paso»; retardo e incertidumbre del lienzo de «Secuencial»; «salidas estables» de la
+  calculadora de camino crítico.
+
+**Números dentro de textos del dominio: no se cambian.** Los resultados mezclan notaciones: en
+«Conversor de bases», «0.0(0011)» es una fracción **binaria**; hay patrones IEEE, versiones y
+bits. Reescribir con la coma cualquier «d.d» de un texto los corrompería. Hacerlo bien pide que
+el dominio entregue los números como datos aparte del texto. Queda como hueco.
+
+**Evidencia** (`test_dl13_textos_regional.py`, **64 passed**):
+- todo nombre de los registros (292, 291 distintos, recogidos de los propios registros) está en el catálogo;
+  «toda clave se usa» cuenta las de `_DOMINIO` solo si su texto sigue en un registro;
+- la página entera con el idioma de prueba: solo quedan fijos los 4 enumerados;
+- 10 casos de `entrada_pares` y 5 de `entrada_lista`, con región española y con punto decimal;
+- el sincronizador da lo mismo con «9,9; 30,5» que con «9.9, 30.5»;
+- «Comprobar» y «Paso a paso» pasan al motor «1,5», «0,5», «20,25» y «and1=2,5, not1=1,5/2» con
+  punto (se captura lo que llega al servicio);
+- la calculadora de camino crítico da el mismo resultado con «AND=2,5 OR=1,5 XOR=3» que con
+  punto, sobre el sumador completo de la galería.
+
+**Lo que no cubre:**
+- la prueba de página entera mira lo visible al abrir; los nombres que solo aparecen tras una
+  acción se cubren por la prueba de registros (están en el catálogo y la vista llama a `TX.tr`),
+  no se ven en ejecución uno a uno;
+- los mensajes, pasos y resultados del dominio siguen fuera del catálogo y con punto decimal;
+- la regla de pares no distingue «a=1,2» (decimal) de una lista mal separada; se elige decimal;
+- no se ha probado con un idioma real ni con usuarios.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -732,11 +803,12 @@ criterios, SOP y POS, NOT gratis o no; guion `qmdiff.py`, fuera del repositorio)
   - la prueba de página entera mira lo visible **al abrir** la página. Los textos que solo
     aparecen tras una acción se cubren por el criterio de las llamadas y el trinquete de
     frases, no en ejecución;
-  - quedan los textos del dominio (las 144 frases de las vistas pasaron al catálogo en el
-    corte 11: §3.11);
+  - quedan los mensajes y resultados del dominio (las 144 frases de las vistas pasaron al
+    catálogo en el corte 11, §3.11, y los nombres de los registros en el 13, §3.13);
   - no se ha probado un idioma real;
-  - los campos de listas no aceptan la coma decimal (las calculadoras, desde el corte 10, en
-    sus 19 campos de un número).
+  - los campos de listas aceptan la coma decimal solo desde el corte 13, en pares
+    `NOMBRE=valor` y en listas separadas con «;» (§3.13); los números dentro de textos del
+    dominio se muestran con punto.
 - Guía de usuario (corte 8):
   - la prueba mira que lo citado **exista**, no que la explicación sea correcta, clara o
     completa;
@@ -1045,7 +1117,10 @@ Los dos ficheros, de nuevo con los arreglos: **134 passed**.
 4. Cadenas centralizadas y formato regional: **parciales** (cortes 7 y 9, §3.7 y §3.9).
    Falta:
    - ~~convertir en plantillas las 144 frases sueltas de las vistas~~: hecho en el corte 11 (§3.11);
-   - un catálogo para los textos del dominio, que lo entregue sin texto armado;
+   - ~~los nombres de los registros del dominio y de la aplicación~~: hecho en el corte 13
+     (§3.13); ~~coma decimal en listas~~: hecho en el corte 13 para pares y listas con «;»;
+   - un catálogo para los mensajes, pasos y resultados del dominio, que los entregue sin texto
+     armado y con los números como datos (para mostrarlos con la región);
    - y, si se decide, los textos en inglés.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
 6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10); el criterio 12 (suite completa), en local tras los cortes 11 y 12.
