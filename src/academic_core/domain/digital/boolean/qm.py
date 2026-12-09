@@ -47,9 +47,9 @@ Multisalida (§4.9): :func:`qm_multisalida`.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from itertools import combinations, product
 
 from academic_core.domain.digital.boolean.expr import (
@@ -72,7 +72,8 @@ MAX_NODOS = 600_000          # nodos de la ramificación y poda (≈10 s); más 
 MAX_NODOS_LAG = 40_000       # … con la cota lagrangiana (nodos de ~0,5-1 ms: ≈20-40 s)
 LAG_RAIZ = 2000              # iteraciones del subgradiente en la raíz (cota lagrangiana)
 LAG_NODO = 60                # … y en cada nodo, desde los multiplicadores del padre
-LAG_PASO = 2.0               # paso inicial del subgradiente (se reduce a la mitad al estancarse)
+LAG_PASO = 2                 # paso inicial del subgradiente (se reduce a la mitad al estancarse)
+LAG_ESCALA = 1 << 16         # multiplicadores en enteros de 1/65 536 (el paquete no usa float)
 MAX_SOLUCIONES = 64          # soluciones mínimas que se listan en la ramificación y poda
 MAX_COMBINACIONES = 200000   # multisalida: combinaciones de coberturas por salida
 MAX_SALIDAS = 4
@@ -608,8 +609,8 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
     filas (con r la cota sube su coste reducido) y se imponen filas (sin r la cota sube
     −coste reducido), siempre con «>», y una heurística primal propone coberturas que
     solo sirven como cota superior (se valoran con la clave exacta). La cota real se
-    redondea hacia abajo con margen 1e-6 (los pesos son enteros; el error de coma flotante
-    de estas sumas es varios órdenes menor), así que nunca se poda una rama por redondeo.
+    calcula en enteros (multiplicadores en unidades de 1/``LAG_ESCALA``): es exacta, y su
+    redondeo hacia arriba al entero es exacto también; no hay coma flotante.
     """
     filas = sorted({p for rs in cols.values() for p in rs}, key=etiqueta)
     fid = {p: k for k, p in enumerate(filas)}
@@ -646,15 +647,20 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
 
     ncol = len(ms)
 
-    def lagrange(libres: int, prohibidas: int, u: list[float], iters: int,
-                 paciencia: int, tope: int) -> tuple[float, list[float], dict[int, float]]:
+    S = LAG_ESCALA
+
+    def techo(x: int) -> int:            # ⌈x / S⌉, exacto
+        return -(-x // S)
+
+    def lagrange(libres: int, prohibidas: int, u: list[int], iters: int,
+                 paciencia: int, tope: int) -> tuple[int, list[int], dict[int, int]]:
         """Relajación lagrangiana de la cobertura de las columnas ``libres`` con las filas
         no prohibidas: L(u) = Σ u_j + Σ_r min(0, peso_r − Σ_{j∈r} u_j) ≤ mínimo, para todo
         u ≥ 0 (cada columna necesita al menos una fila). Se mejora ``u`` por subgradiente
         desde los multiplicadores dados (lista vacía: se arranca del coste por columna más
-        barato). Devuelve la mejor cota (real: el redondeo hacia abajo, con margen, lo hace
-        quien la usa), sus multiplicadores y los costes reducidos de las filas. ``tope``:
-        incremento que ya alcanza la mejor clave (se para al superarlo).
+        barato). Todo en enteros de 1/``S``: devuelve la mejor cota (en esa escala; ``techo``
+        la lleva al entero), sus multiplicadores y los costes reducidos de las filas.
+        ``tope``: incremento (en unidades de peso) que ya alcanza la mejor clave.
         """
         js = []
         filas_n = 0
@@ -672,19 +678,23 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
             r = br.bit_length() - 1
             rs.append(r)
             rc.append(tuple(j for j in fila_cols[r] if (libres >> j) & 1))
-            pr.append(peso[r])
+            pr.append(peso[r] * S)
         if u:
             u = list(u)
-        else:
-            u = [float("inf")] * ncol
+        else:                            # arranque: el coste por columna más barato
+            u = [-1] * ncol
             for cj, p in zip(rc, pr):
                 for j in cj:
-                    u[j] = min(u[j], p / len(cj))
-            u = [0.0 if x == float("inf") else x for x in u]
+                    x = p // len(cj)
+                    if u[j] < 0 or x < u[j]:
+                        u[j] = x
+            u = [max(x, 0) for x in u]
         ug = u.__getitem__
-        mejor_l, mejor_u, mejor_red = float("-inf"), u, []
-        lam = LAG_PASO
+        mejor_l: int | None = None
+        mejor_u, mejor_red = u, []
+        mitades = 0                      # el paso es LAG_PASO / 2**mitades
         sin_mejora = 0
+        objetivo = (tope + 1) * S
         for _ in range(iters):
             lv = sum(map(ug, js))
             red = [p - sum(map(ug, cj)) for cj, p in zip(rc, pr)]
@@ -696,28 +706,30 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                     lv += c
                     for j in cj:
                         g[j] -= 1
-            if lv > mejor_l + 1e-9:
+            if mejor_l is None or lv > mejor_l:
                 mejor_l, mejor_u, mejor_red = lv, list(u), red
                 sin_mejora = 0
             else:
                 sin_mejora += 1
                 if sin_mejora >= paciencia:
-                    lam *= 0.5
+                    mitades += 1
                     sin_mejora = 0
-            if math.ceil(mejor_l - 1e-6) > tope or lam < 1e-3:
+            if techo(mejor_l) > tope or mitades > 10:
                 break
             norma = 0
             for j in js:
                 norma += g[j] * g[j]
             if not norma:
                 break                    # u óptimo: la cota es exacta
-            paso = lam * (tope + 1 - lv) / norma
+            num = LAG_PASO * (objetivo - lv)
+            den = norma << mitades
             for j in js:
-                x = u[j] + paso * g[j]
-                u[j] = x if x > 0 else 0.0
+                x = u[j] + num * g[j] // den
+                u[j] = max(0, x)
+        assert mejor_l is not None
         return mejor_l, mejor_u, dict(zip(rs, mejor_red))
 
-    def primal(libres: int, red: dict[int, float]) -> int:
+    def primal(libres: int, red: dict[int, int]) -> int:
         """Heurística lagrangiana: las filas de coste reducido negativo, después la más
         barata por columna nueva cubierta hasta cubrirlo todo, y se quitan las que sobran.
         Solo propone una cobertura (que se comprueba y se valora); no demuestra nada."""
@@ -728,8 +740,8 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                 sel |= 1 << r
                 falta &= ~cubre[r]
         while falta:
-            r = min(red, key=lambda q: (peso[q] / max(1, (cubre[q] & falta).bit_count())
-                                        if cubre[q] & falta else float("inf"), q))
+            r = min(red, key=lambda q: (0, Fraction(peso[q], (cubre[q] & falta).bit_count()), q)
+                    if cubre[q] & falta else (1, Fraction(0), q))
             if not cubre[r] & falta:
                 return 0
             sel |= 1 << r
@@ -777,7 +789,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
     max_nodos = tope_nodos(criterio)
     sobran = [False]
 
-    def buscar(elegidos: int, st, libres: int, prohibidas: int, u: list[float]) -> None:
+    def buscar(elegidos: int, st, libres: int, prohibidas: int, u: list[int]) -> None:
         nodos[0] += 1
         if nodos[0] > max_nodos:
             raise _Tope
@@ -843,8 +855,8 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
         li = max(li, st[1] + dual)
         # - la primera componente (literales o términos), además, con la cota lagrangiana
         #   (más fina que el ascenso dual; los multiplicadores pasan a los hijos)
-        lag = float("-inf")
-        red: dict[int, float] = {}
+        lag = 0
+        red: dict[int, int] = {}
         if usa_lag:
             raiz = nodos[0] == 1
             tope = comb(*_tl(mejor[0])) - comb(st[0], st[1])
@@ -861,7 +873,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                 anotar(elegidos | sel, st_h)
             # la mejor clave se recalcula: la heurística la puede haber mejorado
             tope = comb(*_tl(mejor[0])) - comb(st[0], st[1])
-            cl = math.ceil(lag - 1e-6)
+            cl = techo(lag)
             if cl > tope or (cl == tope and len(hallados) >= MAX_SOLUCIONES):
                 sobran[0] = sobran[0] or cl == tope
                 return
@@ -869,7 +881,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
             # eso ya supera la mejor clave, toda cobertura que quede la contiene
             sel = 0
             for r, c in red.items():
-                if c < 0 and math.ceil(lag - c - 1e-6) > tope:
+                if c < 0 and techo(lag - c) > tope:
                     sel |= 1 << r
             if sel:
                 st_f = st
@@ -901,7 +913,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
             li_r = max(li, st[1] + dual + holgura.get(r, lits[r]))
             if li_r > li and clave(t, li_r, anchos, lan, neg) > mejor[0]:
                 prohibidas |= br
-            elif red.get(r, 0) > 0 and math.ceil(lag + red[r] - 1e-6) > tope:
+            elif red.get(r, 0) > 0 and techo(lag + red[r]) > tope:
                 prohibidas |= br         # con r, la cota lagrangiana sube su coste reducido
         if prohibidas != antes:          # con menos filas la cota sube: se reevalúa
             buscar(elegidos, st, libres, prohibidas, u)
@@ -909,7 +921,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
         disp = col_filas[elegida] & ~prohibidas
         rs = [r for r in range(disp.bit_length()) if (disp >> r) & 1]
         if red:                          # primero las filas de menor coste reducido
-            rs.sort(key=lambda r: (red.get(r, 0.0), r))
+            rs.sort(key=lambda r: (red.get(r, 0), r))
         else:
             rs.sort(key=lambda r: (-(cubre[r] & libres).bit_count(), lits[r], r))
         t, li, anchos, lan, neg = st

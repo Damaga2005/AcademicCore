@@ -654,9 +654,11 @@ común) es débil. Cambios en `_cobertura_minima` (solo con los criterios `liter
   quitando las que sobran) en la raíz y cada 64 nodos. Solo propone coberturas; se valoran
   con la clave exacta;
 - los hijos se recorren de menor a mayor coste reducido;
-- la cota real se redondea hacia abajo con un margen de 1e-6. Los pesos son enteros, y el
-  error de coma flotante de estas sumas es varios órdenes menor, así que no se poda nada por
-  redondeo. Es un argumento, no una demostración formal;
+- todo en **enteros**: los multiplicadores van en unidades de 1/65 536 (`LAG_ESCALA`) y el
+  paso del subgradiente se trunca. Cualquier u ≥ 0 da una cota válida, así que truncar no
+  la invalida. La cota y su redondeo hacia arriba al entero son exactos, sin coma flotante
+  (el paquete digital la prohíbe: `test_dl0_boolean.py::test_paquete_digital_puro_y_sin_float`.
+  La primera versión usaba `float` y la suite completa lo detectó);
 - **tope propio** de nodos, `MAX_NODOS_LAG = 40 000` (cada nodo cuesta ~0,5–1 ms frente a
   ~20 µs). Con el tope de 600 000, una función sin certificar tardaba 447 s; ahora ~31 s.
   Pasado el tope, falla cerrado igual que antes (cobertura voraz verificada, sello «no
@@ -684,8 +686,8 @@ sello lo dice). 8 variables, las 30 funciones de R2: mediana 0,16 s, máximo 0,3
 
 **Diferencial frente al corte 3** (400 funciones al azar de 4 a 8 variables, los cinco
 criterios, SOP y POS, NOT gratis o no; guion `qmdiff.py`, fuera del repositorio):
-- 353 resultados idénticos (soluciones, certificado y «todas»);
-- 42 con la lista recortada a 64 en las dos versiones, con el mismo mínimo y otro
+- 355 resultados idénticos (soluciones, certificado y «todas»);
+- 40 con la lista recortada a 64 en las dos versiones, con el mismo mínimo y otro
   subconjunto de los empates;
 - 5 que el corte 3 no certificaba y ahora sí (cuatro con el criterio de términos, una con el
   de literales). Las 5 coinciden con un ILP de HiGHS con el peso de su criterio;
@@ -762,9 +764,7 @@ criterios, SOP y POS, NOT gratis o no; guion `qmdiff.py`, fuera del repositorio)
   términos. Las 10 variables se han medido en 8 funciones al azar (40 % de unos), y solo
   con la máquina cargada; 2 de las 8 siguen sin certificar. El objetivo de < 10 s no se
   cumple en la función de la prueba. Con 10 variables, el oráculo lineal se ha pasado en
-  6 funciones y compara solo el mínimo, no la lista de empates (recortada a 64). Que el
-  margen de redondeo de 1e-6 nunca pode una rama válida es un argumento sobre el tamaño de
-  los errores, no una demostración.
+  6 funciones y compara solo el mínimo, no la lista de empates (recortada a 64).
 - QM (corte 2): la exactitud de la poda solo está comprobada en las funciones enumeradas o
   generadas en `test_dl13_qm_poda.py`. Con 8 variables el oráculo lineal compara **solo el
   mínimo** (literales y términos, criterio por defecto) en 8 funciones, no la lista de
@@ -976,10 +976,12 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest -o addopts="" -p no:ca
 Corte 12:
 - **880 passed, 2 xfailed**, salida 0. Antes de ajustar las dos pruebas de cancelación
   (§3.12) fallaban esas dos: sus funciones ya acababan antes del segundo aviso;
-- R2: 8 variables **passed** (30/30, mediana 0,14 s, máximo 0,34 s); 10 variables
-  **xfailed** (certificada en 20,0 s);
-- diferencial de 400 funciones frente al corte 3, con el código final: 353 iguales, 42
-  recortadas a 64 con el mismo mínimo, 5 certificadas de nuevo (comprobadas con HiGHS) y
+- R2: 8 variables **passed** (30/30, mediana 0,15 s, máximo 0,41 s); 10 variables
+  **xfailed** (certificada en 19,4 s);
+- con la versión en enteros, las pruebas de QM más `test_dl0_boolean.py`, guía y criterios:
+  **1012 passed, 2 xfailed**;
+- diferencial de 400 funciones frente al corte 3, con la versión en enteros: 355 iguales,
+  40 recortadas a 64 con el mismo mínimo, 5 certificadas de nuevo (comprobadas con HiGHS) y
   ninguna otra diferencia;
 - `ruff` sin avisos nuevos en los ficheros cambiados. `mypy` de `qm.py`: el mismo único
   error que ya había (línea de la multisalida, `cubiertos` sin anotar).
