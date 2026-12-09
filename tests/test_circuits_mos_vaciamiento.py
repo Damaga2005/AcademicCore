@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-from decimal import Decimal, getcontext
+from decimal import Decimal, localcontext
 from fractions import Fraction as F
 
 import pytest
@@ -116,8 +116,9 @@ def test_mos_con_diodo_en_serie_contra_la_cuadratica():
     c = red("V1 vdd 0 5\nV2 g 0 5\nR1 vdd a 10k\nD1 a d DG\nM1 d g 0 0 MN W=1u L=1u\n"
             ".model MN NMOS (LEVEL=1 KP=1m VTO=1)\n")
     s = solve_piecewise_bjt(c, {"D1": d("D1")})
-    getcontext().prec = 50
-    v = (Decimal(41) - Decimal(1595).sqrt()) / 10
+    with localcontext() as ctx:                     # local: no tocar el contexto de otros tests
+        ctx.prec = 50
+        v = (Decimal(41) - Decimal(1595).sqrt()) / 10
     assert s.estados == {"D1": "ON"} and s.mos["M1"]["region"] == "triode"
     assert abs(s.v("d") - F(v)) < F(1, 10**20)
     assert abs(s.corriente("D1") - (F("4.3") - F(v)) / 10000) < F(1, 10**24)
