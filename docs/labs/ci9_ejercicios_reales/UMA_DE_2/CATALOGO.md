@@ -68,22 +68,32 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `NM = 0.522 V`; `VBEon = 0.622 V`; `VCEsat = 0.1 V`; `β = 50`; `RC = 2.9 kΩ`.
 - **Netlist (transcrito):** `redes/UMA-12.net` (simbólico: el enunciado solo da la relación
   `RBB/RC = 5`; se elige `RC = 1 kΩ`, `RBB = 5 kΩ`, con el BJT a tramos sin modelo).
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-09):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-12.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.inverso_tramos import (
+      Incognita, Objetivo, identifica_parametros)
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos
+  r = identifica_parametros(
+      c, {"Q1": ModeloBJTTramos("Q1", beta=100)}, "V2", "c", 0, 3,
+      [Incognita("Q1", "beta"), Incognita("Q1", "vbe_on"), Incognita("Q1", "vce_sat")],
+      [Objetivo.relacion("nmh", "nml", 4), Objetivo.igual("tw", "0.29"),
+       Objetivo.igual("ls", "2.9")])
+  r.valores; r.niveles.voh; r.niveles.vol; r.niveles.vil; r.niveles.vih; r.niveles.nm
   ```
-- **Respuesta del motor:** `parse_spice` avisa: «Q1: modelo QP no declarado: sin parámetros
-  del motor». `corre` lanza `InvalidCircuitError: Q1: BJT needs exactly parameters
-  ['Bf', 'Br', 'Is', 'Nf', 'Nr', 'Vt', 'polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el problema es **inverso** (de los parámetros de la puerta se deducen los
-  del modelo del BJT y `RC`): no hay API de resolución inversa de niveles lógicos, y el BJT a
-  tramos no es representable en el motor. El netlist solo documenta la red; no se usa la
-  respuesta oficial como dato.
+  El valor inicial de Newton es el modelo por omisión (β = 100, `VBEon = 0.7 V`,
+  `VCEsat = 0.2 V`); desde β = 20, 0.5 V y 0.3 V sale lo mismo. Barrido de la entrada:
+  `[0, VCC]`.
+- **Respuesta del motor:** exacta (residuos nulos): `β = 50`; `VBEon = 311/500 = 0.622 V`;
+  `VCEsat = 1/10 V`; `VOH = 3 V`; `VOL = 0.1 V`; `VIL = 0.622 V`; `VIH = 114/125 = 0.912 V`;
+  `NM = 261/500 = 0.522 V`. No se prueba que la solución sea única (`unicidad_probada = False`).
+  Antes del 2026-12-09: `corre` lanzaba `InvalidCircuitError` (BJT sin `Is`).
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **parcial**: (a) y (b) **coinciden** (8 magnitudes); (c) **no soportado**.
+- **Motivo/nota:** (c) `RC` para un consumo estático de 3 mW: igual que en UMA-11, no hay en el
+  motor una definición de PCC de la puerta que se pueda identificar con la de la solución, y no se
+  ajusta. El netlist fija `RC = 1 kΩ` y `RBB = 5 kΩ` porque el enunciado solo da el cociente. Que
+  (a) y (b) no dependen de esa escala se prueba aparte (`RC = 7 kΩ`, `RBB = 35 kΩ` da lo mismo).
+  Prueba: `tests/test_circuits_inverso_oficial.py`.
 
 ---
 

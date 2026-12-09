@@ -154,3 +154,33 @@ empobrecimiento (`Vto < 0`), MOS junto a diodos a tramos y los problemas inverso
 Prueba: `tests/test_circuits_mos_tramos_oficial.py` (40 magnitudes coinciden; 2 discrepancias
 como `xfail` estricto; 3 no soportadas; 1 excluida con motivo).
 
+
+## Revisión 2026-12-09: problemas inversos (`inverso_tramos`)
+
+Nuevo módulo `academic_core.domain.circuits.circuits.inverso_tramos`, con dos entradas:
+
+- **`despeja_fuentes`**: valores de fuentes V o I desconocidas a partir de medidas (tensiones
+  entre nodos, corrientes de R, fuentes y diodos), con diodos y BJT a tramos.
+  - Es exacto. Se enumeran los estados; en cada uno las medidas son afines en las incógnitas, y
+    el sistema se resuelve con eliminación gaussiana en `Fraction`.
+  - Los estados en que las medidas no fijan las incógnitas se declaran indeterminados, no se
+    elige una solución.
+  - El circuito con las fuentes despejadas se resuelve de nuevo desde cero, como segundo camino.
+  - Pruebas con fórmulas cerradas y diferenciales, en `tests/test_circuits_inverso_tramos.py`.
+  - **Sin validación oficial todavía.** UMA-DE3-01, 08 y 11 serían sus casos, pero el PDF de
+    los exámenes no estaba disponible en la sesión y las figuras no están transcritas: no se
+    inventa la topología. Siguen como **no soportado** («falta transcribir la figura»).
+- **`identifica_parametros`**: parámetros del modelo a tramos (`β`, `VBEon`, `VCEsat`…), o el
+  valor de una R o fuente, a partir de especificaciones lógicas (`VOH … LS` y relaciones como
+  `NMH = 4·NML`).
+  - Usa Newton sobre la característica exacta y busca la fracción sencilla que anula
+    exactamente los residuos. Si no la encuentra, da el residuo, que debe ser ≤ 1e-9.
+  - Devuelve una solución; **no prueba que sea la única**.
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| UMA-12 | no soportado | **parcial** (8 magnitudes exactas: niveles, `NM`, `VBEon`, `VCEsat`, `β`; `RC` por `PCC` no soportado) |
+
+Prueba: `tests/test_circuits_inverso_oficial.py`. Defecto corregido de paso: `niveles_logicos`
+dejaba escapar `StopIteration` si la transición no empezaba en `VOH` o no acababa en `VOL`.
+Ahora lanza `EntradaInvalida`, con prueba de regresión.

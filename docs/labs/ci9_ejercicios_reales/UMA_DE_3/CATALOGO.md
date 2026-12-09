@@ -47,7 +47,10 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Tolerancia:** no aplica.
 - **Estado:** **no soportado**
 - **Motivo/nota:** resolución inversa. Es la carencia 6 del informe UMA_DE, que ya citaba
-  este ejercicio.
+  este ejercicio. **2026-12-09:** el motor ya despeja fuentes a partir de medidas
+  (`inverso_tramos.despeja_fuentes`, exacto, probado con fórmulas cerradas). Falta transcribir la
+  topología de la Figura 1: el PDF no estaba disponible en esa sesión y no se inventa. Sigue
+  **no soportado** hasta tener el netlist y la prueba contra la solución.
 
 ---
 
@@ -262,7 +265,9 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
   partir de medidas).
 - **Tolerancia:** no aplica.
 - **Estado:** **no soportado**
-- **Motivo/nota:** resolución inversa; el diodo en corte no cambia el motivo.
+- **Motivo/nota:** resolución inversa; el diodo en corte no cambia el motivo. **2026-12-09:**
+  `inverso_tramos.despeja_fuentes` despeja fuentes con diodos a tramos. Falta transcribir la Figura 1
+  (PDF no disponible en esa sesión): sigue **no soportado**.
 
 ---
 
@@ -340,7 +345,9 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Respuesta del motor:** no aplica.
 - **Tolerancia:** no aplica.
 - **Estado:** **no soportado**
-- **Motivo/nota:** BJT a tramos (sin `Is`) y resolución inversa para `vi`.
+- **Motivo/nota:** BJT a tramos (sin `Is`) y resolución inversa para `vi`. **2026-12-09:**
+  `inverso_tramos.despeja_fuentes` resuelve «`vi` tal que `vo` = valor» con BJT y diodos a tramos.
+  Falta transcribir la Figura 1 (PDF no disponible en esa sesión): sigue **no soportado**.
 
 ---
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-09 — Circuitos: problemas inversos con elementos a tramos (`inverso_tramos`)
+
+- Nuevo `academic_core.domain.circuits.circuits.inverso_tramos`.
+- `despeja_fuentes(circuito, modelos, incognitas, medidas)`: fuentes V o I desconocidas a partir de `Medida.tension` y `Medida.corriente`.
+  - Exacto: enumera los estados de diodos y BJT a tramos, plantea el sistema afín de cada estado con `k + 1` resoluciones del MNA exacto y lo resuelve por eliminación gaussiana en `Fraction`.
+  - Un estado con rango insuficiente es **indeterminado**: se avisa y no se elige solución. Si las medidas sobrantes no cuadran, el estado queda refutado.
+  - Devuelve todas las soluciones consistentes. Segundo camino: nueva resolución con las fuentes despejadas.
+  - Un valor que no es decimal finito entra redondeado a 28 cifras y se comprueba con una tolerancia de 1e-20.
+- `identifica_parametros(circuito, modelos, fuente, salida, desde, hasta, incognitas, objetivos)`:
+  - Incógnitas: campos del modelo a tramos, o el valor de una R o fuente.
+  - Objetivos: niveles lógicos de la característica, o relaciones entre ellos.
+  - Método: Newton con jacobiano por diferencias sobre la característica exacta, y después la fracción sencilla que anula exactamente los residuos. Sin ella, se acepta un residuo ≤ 1e-9; con más, se rechaza.
+  - Da una solución, sin prueba de unicidad (`unicidad_probada = False`).
+- Defecto corregido en `tramos_bjt.niveles_logicos`: si la transición no empezaba en VOH o no acababa en VOL, escapaba un `StopIteration`. Ahora lanza `EntradaInvalida`.
+- Regla 11: `tests/test_circuits_inverso_oficial.py`. UMA-12 pasa de no soportado a **parcial**: coinciden exactas 8 magnitudes (niveles, NM, `VBEon = 0.622 V`, `VCEsat = 0.1 V`, `β = 50`); `RC` por `PCC = 3 mW` sigue no soportado.
+- UMA-DE3-01, 08 y 11 tienen ya la capacidad en el motor (`despeja_fuentes`). Siguen **no soportados**: sus figuras no están transcritas y el PDF no estaba disponible en la sesión.
+- Unitarias: `tests/test_circuits_inverso_tramos.py` (15). Comprueban fórmulas cerradas (lineal, diodo y RTL), un diferencial contra `solve_piecewise_bjt`, la invariancia a la escala de RC/RBB, los casos indeterminado, incompatible y no exacto, los rechazos y la regresión de `niveles_logicos`.
+- No demuestra: unicidad de la identificación, ni el despeje con MOS o de parámetros que no sean fuentes (`despeja_fuentes` no los admite).
+
 ## 2026-12-08 — Circuitos: MOS de vaciamiento y MOS junto a diodos/BJT a tramos
 
 - Nivel 1 (`mna.mosfet`): `Vto` es el umbral normalizado a la polaridad y admite cualquier signo; `Vto ≤ 0` es un MOS de vaciamiento. Antes se exigía `Vto > 0`. El EKV sigue exigiendo `Vto > 0`. El registro de parámetros de barrido (`analysis.py`) admite `Vto` finito.

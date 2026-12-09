@@ -672,8 +672,11 @@ def niveles_logicos(car: "CaracteristicaBJT") -> NivelesLogicos:
     voh, vol = tr[0].ordenada, tr[-1].ordenada
     if voh <= vol:
         raise EntradaInvalida("VOH ≤ VOL: no hay inversión")
-    vil = next(t.desde for t in tr if t.salida(t.desde) == voh and t.salida(t.hasta) != voh)
-    vih = next(t.desde for t in tr if t.pendiente == 0 and t.ordenada == vol)
+    vil = next((t.desde for t in tr if t.salida(t.desde) == voh and t.salida(t.hasta) != voh), None)
+    vih = next((t.desde for t in tr if t.pendiente == 0 and t.ordenada == vol), None)
+    if vil is None or vih is None:
+        raise EntradaInvalida("la transición no empieza en VOH o no acaba en VOL: los niveles "
+                              "por rupturas no se pueden leer")
     return NivelesLogicos(voh, vol, vil, vih)
 
 

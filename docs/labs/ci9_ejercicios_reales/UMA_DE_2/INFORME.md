@@ -13,8 +13,8 @@ Rango de esta pasada: exámenes 7 a 11 (págs. 61-98). Fecha: 2026-12-07, reejec
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
 | **coincide** | **6** en alcance (UMA-13; UMA-14, 15, 17, 19, 20 desde el 2026-12-08) + **1** revisión (UMA-21) |
 | **discrepa** | **0** |
-| **parcial** | **3** (UMA-11: niveles lógicos sí, `PCC` no; UMA-16 y 18: tabla de `vo` sí, función lógica no) |
-| **no soportado** | **1** (UMA-12) |
+| **parcial** | **4** (UMA-11: niveles lógicos sí, `PCC` no; UMA-12: niveles y parámetros del BJT sí, `RC` por `PCC` no; UMA-16 y 18: tabla de `vo` sí, función lógica no) |
+| **no soportado** | **0** |
 | **excluido** | 0 |
 
 Los problemas de teoría (semiconductor intrínseco/extrínseco, familias lógicas, MOS de
@@ -29,6 +29,11 @@ UMA-11 a **parcial** (`PCC = 12 mW` sigue sin soporte). Prueba en
 `tests/test_circuits_tramos_bjt_oficial.py`. El mismo día, con MOS de nivel 1 resueltos junto a
 diodos `Vγ`, UMA-14 (carga de vaciamiento) y UMA-19 pasan a **coincide** y UMA-16 y 18 a **parcial**; prueba en
 `tests/test_circuits_mos_tramos_oficial.py`.
+
+**Revisión 2026-12-09:** con `inverso_tramos.identifica_parametros` (Newton sobre la
+característica exacta, con búsqueda de la fracción que anula los residuos), UMA-12 pasa a
+**parcial**: `VBEon`, `VCEsat`, `β`, los niveles y `NM` coinciden exactos; `RC` para
+`PCC = 3 mW` sigue sin soporte. Prueba en `tests/test_circuits_inverso_oficial.py`.
 
 ## Lo que el motor resolvió
 
@@ -57,7 +62,8 @@ anterior).
 5. **Análisis simbólico por regiones:** no hay API que devuelva la expresión `vo(vi)` ni el
    intervalo de validez por regiones (UMA-15, 17, 20a).
 6. **Resolución inversa:** no hay API que, dados niveles lógicos, márgenes, `TW` y `LS`,
-   deduzca `VBEon`, `VCEsat`, `β` o `RC` (UMA-12).
+   deduzca `VBEon`, `VCEsat`, `β` o `RC` (UMA-12). **Resuelto en parte el 2026-12-09**
+   (`identifica_parametros`: `VBEon`, `VCEsat` y `β`; `RC` por `PCC` no).
 7. **Familias lógicas:** no hay calculadora de niveles lógicos, márgenes de ruido, ancho de
    transición, excursión ni consumo estático (UMA-11, 12).
 

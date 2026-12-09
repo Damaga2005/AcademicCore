@@ -9,6 +9,7 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_ejercicios_cce_transitorios.py` | sí | 0 | 0 |
 | `test_circuits_examen_cce_20240112.py` | sí | 0 | 0 |
 | `test_circuits_examenes_tc_resueltos.py` | sí | 0 | 0 |
+| `test_circuits_inverso_oficial.py` | no | 0 | 0 |
 | `test_circuits_mit_ocw_6003_6101_formulas_motor.py` | sí | 0 | 0 |
 | `test_circuits_mit_ocw_6003_ampliacion.py` | sí | 0 | 0 |
 | `test_circuits_mit_ocw_6003_examenes.py` | sí | 0 | 0 |
@@ -67,4 +68,4 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_upc_discrepancias_oficial_parciales.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_tc.py` | sí | 0 | 0 |
 
-Ficheros: 62; con señales: 0; señales: 0; revisados a mano: 60.
+Ficheros: 63; con señales: 0; señales: 0; revisados a mano: 60.
