@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 16)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 17)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 16 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 17 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -28,8 +28,10 @@ tres puntos que nadie había revisado: entradas hostiles (arregla tres fallos qu
 sin un error de la app), privacidad (sin red) y fuentes escalables (§3.14). El corte 15 cambia
 la barra de «Desde imagen» de actividad a porcentaje (§3.15). El corte 16 lleva al catálogo la
 descripción textual del circuito (lo que lee un lector de pantalla) y las cabeceras del
-diagnóstico de un diagrama de estados (§3.16). Queda un
-objetivo de rendimiento sin cumplir (QM de 10 variables en < 10 s), varias partes de
+diagnóstico de un diagrama de estados (§3.16). El corte 17 añade a QM la dominancia de
+filas en cada nodo y una cota incremental: la función de 10 variables de la prueba pasa de
+~19 s a ~2 s y 7 de 8 funciones medidas quedan certificadas, 6 de ellas en menos de 10 s
+(§3.17). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -73,7 +75,7 @@ actualizar la matriz).
 |---|---|---|---|
 | Tabla de verdad de 16 variables | < 1 s | 2,2 ms | **hecho** (`test_r1_*`) |
 | Quine-McCluskey de 8 variables | < 1 s | corte 1: 125 s y sin certificar. **Corte 2** (ramificación y poda): 30 funciones al azar, **todas certificadas**; mediana ≈ 0,2 s, 27/30 < 1 s, máximo 9–11 s. **Corte 3** (fijación por coste reducido): mediana 0,15 s, **28/30 < 1 s**, máximo 2,5 s. **Corte 12** (cota lagrangiana): mediana 0,16 s, **30/30 < 1 s**, máximo 0,39 s, todas certificadas | **hecho** en esas 30 funciones (`test_r2_quine_mccluskey_de_8_variables`, ya sin xfail) |
-| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada). **Corte 12**: la función de la prueba (semilla 10) **certificada** en 19,5 s (≈21 600 nodos; medido con la suite completa corriendo a la vez); de 8 funciones al azar, 6 certificadas (1,6–19,9 s) y 2 sin certificar a los ~31 s | Tiempo: **medido, no cumple** (`test_r2_quine_mccluskey_de_10_variables`, xfail estricto). Progreso y cancelación: **hecho** en la pestaña Álgebra y, desde el corte 4, en «Síntesis», «Multisalida» y «Otras realizaciones» de la pestaña Karnaugh (`test_dl13_cancelar.py`). «Resolver» y «Tus grupos» siguen sin hilo (el mapa llega a 6 variables). Corte 4: cota lagrangiana probada y retirada (más lenta, §3.4) |
+| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada). **Corte 12**: la función de la prueba (semilla 10) **certificada** en 19,5 s (≈21 600 nodos; medido con la suite completa corriendo a la vez); de 8 funciones al azar, 6 certificadas (1,6–19,9 s) y 2 sin certificar a los ~31 s. **Corte 17**: dominancia de filas en cada nodo y cota incremental, §3.17 | Tiempo: **parcial** (corte 17): la función de la prueba, certificada en ~2 s (`test_r2_quine_mccluskey_de_10_variables`, ya sin xfail); de las 8 funciones medidas, 6 certificadas en 1,1–2,1 s, la 16 certificada en 17,4 s y la 14 sin certificar (tope de nodos a los 6,6 s). Progreso y cancelación: **hecho** en la pestaña Álgebra y, desde el corte 4, en «Síntesis», «Multisalida» y «Otras realizaciones» de la pestaña Karnaugh (`test_dl13_cancelar.py`). «Resolver» y «Tus grupos» siguen sin hilo (el mapa llega a 6 variables). Corte 4: cota lagrangiana probada y retirada (más lenta, §3.4) |
 | Simulación de 100 000 eventos | < 2 s | 101 100 eventos en 0,53 s | **hecho** (`test_r3_*`) |
 | Lienzo de 5 000 elementos, desplazar a zoom 1 | ≥ 30 fps | 39–41 fps | **hecho** (`test_r4_desplazar_a_zoom_1`) |
 | Lienzo de 5 000 elementos con todo a la vista | ≥ 30 fps | corte 1: 17,5 fps; **corte 3: 50 fps** al desplazar (28–32 fps si la caché se rehace en cada imagen, medido aparte) | **hecho** (`test_r4_desplazar_con_todo_a_la_vista`; caché comprobada en `test_dl13_lienzo_lod.py`) |
@@ -128,8 +130,8 @@ Una fila por punto de las tablas 1.1–1.6.
 |---|---|
 | Puntos inventariados | 42 |
 | Hechos (con prueba) | 26: R5 con barra de porcentaje (corte 15), entradas hostiles y sin red (corte 14), nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R2 con 8 variables (corte 12, en las 30 funciones de la prueba), R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1 a 11 (cada uno en los casos que dice 1.5), criterio 12 (en local) |
-| Medidos y no cumplen | 1: R2 con 10 variables (certificada desde el corte 12, pero en ~20 s) |
-| Parciales | 3: cadenas centralizadas, formato regional, fuentes escalables |
+| Medidos y no cumplen | 0 (R2 con 10 variables pasa a parcial en el corte 17) |
+| Parciales | 4: R2 con 10 variables (6 de 8 funciones medidas en < 10 s), cadenas centralizadas, formato regional, fuentes escalables |
 | Existían (fases anteriores o comunes a la app) | 10 |
 | Pendientes | 1: certificación final |
 | No auditados / no probados / no comprobados | 1: lector de pantalla real (los otros 3 se auditaron en el corte 14) |
@@ -900,6 +902,72 @@ el resumen cambian (también «Circuito vacío.» y los valores «X, desconocido
 regional; los nombres de los elementos y de los pines (`AND`, `D`, `CLK`) no se traducen; los
 mensajes del diagnóstico, del resto del dominio y los pasos de las explicaciones siguen fuera.
 
+### 3.17 Corte 17: QM de 10 variables, de ~19 s a ~2 s
+
+**Dónde iba el tiempo** (perfil de la función de la prueba, semilla 10, 19 857 nodos): el 85 %
+en la cota lagrangiana de cada nodo, unas 54 iteraciones del subgradiente por nodo, cada una
+recalculando el coste reducido de unas 400 filas.
+
+**Cambios en `domain/digital/boolean/qm.py`:**
+1. **Cota incremental.** Los costes reducidos, Σu, la suma de los negativos, el subgradiente y
+   su norma se actualizan solo en las filas de las columnas cuyo multiplicador cambia. Los
+   números son los mismos (enteros, sin coma flotante): mismos nodos (19 840) y misma
+   solución; de 18,9 s a 12,0 s.
+2. **Dominancia de filas en cada nodo** (`DOMINANCIA_EN_NODOS`, solo con los criterios de
+   literales y términos, cuyo coste es aditivo por fila). Si lo que la fila r cubre de lo que
+   falta lo cubre también una fila s disponible que no cuesta más, toda cobertura con r se
+   puede cambiar por otra con s sin coste mayor. Con coste estrictamente menor, r no está en
+   ninguna cobertura mínima y se quita siempre. Con coste igual solo se quita cuando ya hay
+   `MAX_SOLUCIONES` empates (se busca una estrictamente mejor, que el cambio conserva). La
+   relación es un orden estricto (a igual coste y cobertura decide el índice), así que
+   siempre queda una fila de cada cadena. De 12,0 s a 2,1 s y de 19 840 a 7 936 nodos.
+
+**Defecto encontrado con el diferencial y arreglado antes de publicar.** Quitar filas con
+empate cuando la lista está llena de una clave que **luego** se mejora puede perder empates
+de la clave nueva: en una función de 7 variables (criterio «términos», POS) se listaba 1
+solución de 12 y se decía que eran todas. Arreglo:
+- quitar una fila con «≤» marca la búsqueda (`perdidos`), y esa marca no se borra al
+  encontrar una clave mejor: «todas las soluciones» deja de afirmarse;
+- si al final hay marca, menos de `MAX_SOLUCIONES` soluciones y la clave mejoró, se busca
+  otra vez desde el mínimo ya demostrado: la dominancia con «≤» solo actúa entonces con la
+  lista del mínimo llena. En ese caso, de nuevo 12 soluciones y «todas».
+
+**Resultados** (una medida por función, máquina libre; antes = corte 16 con la misma máquina
+en la función de la prueba, y las cifras del corte 12 en las demás):
+
+| 10 variables, semilla | Corte 12 | Corte 17 | Mínimo (literales, términos) | Programación lineal entera |
+|---|---|---|---|---|
+| 10 (la de R2) | 19,5 s (18,9 s libre) | **2,1 s**, certificada (7 936 nodos) | (1152, 140) | (1152, 140) |
+| 11 | 19,9 s | **1,1 s**, certificada | (1142, 140) | (1142, 140) |
+| 12 | 1,6 s | **1,3 s**, certificada | (1119, 139) | (1119, 139) |
+| 13 | 1,8 s | **1,4 s**, certificada | (1244, 151) | (1244, 151) |
+| 14 | 30,9 s, sin certificar | 6,6 s, **sin certificar** (tope de 40 000 nodos); con 400 000 nodos, 274 s y tampoco | — | (1199, 148) |
+| 15 | 2,4 s | **1,1 s**, certificada | (1229, 149) | (1229, 149) |
+| 16 | 31,1 s, sin certificar | 17,4 s, **certificada** (más de 10 s) | (1163, 144) | no calculado |
+| 17 | 2,6 s | **2,1 s**, certificada | (1163, 143) | (1163, 143) |
+
+Sin certificado, el resultado sigue siendo la cobertura voraz verificada (como antes; en la
+14, 1283 literales frente al mínimo de 1199 que da la programación lineal entera).
+
+**Evidencia:**
+- `test_dl13_rendimiento.py::test_r2_quine_mccluskey_de_10_variables` pasa (antes, xfail estricto);
+- `test_dl13_qm_poda.py`: programación lineal entera con 10 variables en las semillas 10, 11,
+  12, 13, 15 y 17 (antes 12 y 13); `test_dominancia_no_pierde_empates` (la función de 7
+  variables del defecto, 12 soluciones con y sin dominancia) y
+  `test_dominancia_igual_que_sin_ella` (48 funciones de 5 a 8 variables: mismo mínimo, ningún
+  certificado perdido y mismas soluciones cuando las dos versiones las tienen todas):
+  **136 passed**. Con el defecto reintroducido a mano, las dos pruebas nuevas fallan;
+- diferencial fuera del repositorio frente al corte 16 (600 funciones de 4 a 8 variables,
+  literales y términos, SOP y POS): mismo mínimo cuando las dos certifican, ningún certificado
+  perdido, y en las 422 en que las dos tienen todas las soluciones, las mismas soluciones;
+- las 12 baterías de pruebas que usan QM, el Karnaugh o el álgebra: **857 passed, 2 xfailed**
+  (los dos xfail no son de QM).
+
+**Lo que no cubre:** la función 14 sigue sin certificar y la 16 tarda más de 10 s; no hay
+garantía de tiempo para una función cualquiera de 10 variables. Con los criterios de
+puertas, entradas y ponderado no cambia nada (no se usa la cota lagrangiana ni la
+dominancia).
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -959,10 +1027,16 @@ mensajes del diagnóstico, del resto del dominio y los pasos de las explicacione
   función de 8 variables como «lenta»: ahora tarda ~10 s, que sigue bastando para
   cancelarla.
 - QM (corte 12): la cota lagrangiana solo se usa con los criterios de literales y de
-  términos. Las 10 variables se han medido en 8 funciones al azar (40 % de unos), y solo
-  con la máquina cargada; 2 de las 8 siguen sin certificar. El objetivo de < 10 s no se
-  cumple en la función de la prueba. Con 10 variables, el oráculo lineal se ha pasado en
-  6 funciones y compara solo el mínimo, no la lista de empates (recortada a 64).
+  términos. Las 10 variables se han medido en 8 funciones al azar (40 % de unos); tras el
+  corte 17, 1 de las 8 sigue sin certificar y otra tarda 17,4 s. Con 10 variables, el
+  oráculo lineal se ha pasado en 6 funciones (corte 17: 10, 11, 12, 13, 15 y 17) y compara
+  solo el mínimo, no la lista de empates (recortada a 64). Los tiempos del corte 17 son de
+  una medida por función, con la máquina libre.
+- QM (corte 17): la dominancia de filas en los nodos se contrasta con la búsqueda sin ella
+  (la del corte 12, que es la que tiene los oráculos de fuerza bruta, Petrick y programación
+  lineal entera): 600 funciones al azar de 4 a 8 variables fuera del repositorio y 48 en
+  `test_dl13_qm_poda.py`. No hay prueba de que la dominancia sea exacta en toda función;
+  el argumento está en el código y en §3.17.
 - QM (corte 2): la exactitud de la poda solo está comprobada en las funciones enumeradas o
   generadas en `test_dl13_qm_poda.py`. Con 8 variables el oráculo lineal compara **solo el
   mínimo** (literales y términos, criterio por defecto) en 8 funciones, no la lista de
@@ -1258,12 +1332,13 @@ que declaran las pruebas y no se han revisado uno a uno.
 
 ## 6. Siguientes cortes propuestos
 
-1. QM de 10 variables: certificada desde el corte 12 en 6 de 8 funciones medidas, pero la de
-   la prueba tarda ~20 s (objetivo < 10 s). Medido: con la poda «≥» (solo demostrar el
+1. QM de 10 variables: **parcial** desde el corte 17 (§3.17): la de la prueba en ~2 s y 6 de
+   8 funciones medidas en < 10 s; la 16 tarda 17,4 s y la 14 no se certifica. Antes (corte
+   12): la de la prueba tardaba ~20 s (objetivo < 10 s). Medido: con la poda «≥» (solo demostrar el
    mínimo, sin buscar empates) los nodos no bajan, así que separar en dos fases no ayuda; el
-   coste está en el propio cálculo por nodo (~1 ms en Python). Quedan: reducciones por
-   dominancia dentro de cada nodo, cortes o un solver lineal o entero, que hoy no es
-   dependencia de la app.
+   coste está en el propio cálculo por nodo (~1 ms en Python). La dominancia dentro de cada
+   nodo se hizo en el corte 17. Quedan, para la 14 y la 16: dominancia de columnas en los
+   nodos, cortes o un solver lineal o entero, que hoy no es dependencia de la app.
 2. ~~Álgebra con 8 variables: 192 s y `EXPRESSION_LIMIT`~~: hecho en el corte 5 (§3.5).
 3. ~~Descripción textual del circuito; `0/1/X/Z` no solo por color~~: hecho en el corte 6 (§3.6).
 4. Cadenas centralizadas y formato regional: **parciales** (cortes 7 y 9, §3.7 y §3.9).

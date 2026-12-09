@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13 corte 17: QM de 10 variables, de ~19 s a ~2 s
+
+- La búsqueda del mínimo de Quine-McCluskey quita en cada nodo las filas dominadas (criterios de literales y términos) y actualiza la cota lagrangiana de forma incremental. La función de 10 variables de la prueba de rendimiento se certifica en ~2 s (antes ~19 s); de 8 funciones medidas, 7 certificadas (6 en menos de 10 s, una en 17 s) y 1 sin certificar.
+- Encontrado con el diferencial y arreglado antes de publicar: quitar filas con empate podía perder soluciones mínimas y seguir diciendo que estaban todas. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.17.
+
 ## 2026-12-09 - Diseño Digital, DL-13 corte 16: la descripción textual del circuito, al catálogo
 
 - La descripción para lectores de pantalla y el resumen del lienzo salen de plantillas: el dominio las define en español y el catálogo de la interfaz las lleva al idioma en uso. El texto en español no cambia.

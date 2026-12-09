@@ -106,9 +106,9 @@ def test_r2_quine_mccluskey_de_8_variables():
     assert all(c and t < 1.0 for _sd, t, c in medidas)
 
 
-@pytest.mark.xfail(strict=True, reason="DL-13 corte 12: 10 variables (semilla 10) certificada "
-                   "con la cota lagrangiana, pero en ~17-20 s (≈21 600 nodos). Objetivo < 10 s")
 def test_r2_quine_mccluskey_de_10_variables():
+    # DL-13 corte 17 (dominancia de filas en cada nodo y cota incremental): ~2 s, certificada.
+    # Antes (corte 12): ~17-20 s, xfail estricto
     medidas = _medir_qm(10, [10], 40)
     print(f"\nR2 QM de 10 variables: {medidas or 'más de 40 s (cortado)'}")
     assert medidas and all(c and t < 10.0 for _sd, t, c in medidas)

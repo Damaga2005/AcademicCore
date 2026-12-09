@@ -145,11 +145,12 @@ def test_ocho_variables_frente_a_programacion_lineal_entera(semilla):
     assert (res.minima.coste.literales, res.minima.coste.terminos) == _minimo_ilp(8, unos, dc)
 
 
-@pytest.mark.parametrize("semilla", [12, 13])
+@pytest.mark.parametrize("semilla", [10, 11, 12, 13, 15, 17])
 def test_diez_variables_frente_a_programacion_lineal_entera(semilla):
     """DL-13 corte 12: con la cota lagrangiana, funciones de 10 variables (núcleo cíclico de
     unas 300 columnas) quedan certificadas; el mínimo coincide con HiGHS. Son las mismas
-    funciones al azar que R2 (40 % unos, 10 % X), de las semillas que acaban en ~2 s."""
+    funciones al azar que R2 (40 % unos, 10 % X). Corte 17: con la dominancia de filas en cada
+    nodo, también la 10 (la de R2), la 11, la 15 y la 17, todas en ~1-2 s."""
     rr = random.Random(semilla)
     unos = [i for i in range(1 << 10) if rr.random() < 0.4]
     dc = [i for i in range(1 << 10) if i not in unos and rr.random() < 0.1]
@@ -203,3 +204,48 @@ def test_lista_recortada_sigue_certificada(solo_poda, monkeypatch):
     assert "puede haber más" in res.sello
     assert len(res.soluciones) == 1 and _patrones(res) <= _patrones(completo)
     assert res.minima.coste == completo.minima.coste
+
+
+# -- 5. dominancia de filas en cada nodo (DL-13 corte 17) --------------------------------
+
+def _caso_empates_perdidos():
+    """7 variables, criterio «términos», POS: con la dominancia «≤» aplicada antes de hallar
+    el mínimo, la primera versión del corte 17 listaba 1 solución de 12 y decía que eran
+    todas (se quitaban filas con empate y luego aparecía una clave mejor)."""
+    unos = [3, 4, 5, 6, 8, 11, 12, 13, 14, 17, 21, 22, 26, 28, 31, 32, 34, 35, 36, 40, 43, 45,
+            49, 50, 51, 55, 56, 62, 63, 68, 69, 73, 75, 76, 78, 80, 82, 83, 84, 85, 88, 89, 92,
+            95, 96, 97, 98, 99, 100, 101, 102, 105, 106, 109, 110, 112, 115, 116, 118, 121,
+            126, 127]
+    return unos, [23, 46, 53, 94, 123]
+
+
+def test_dominancia_no_pierde_empates(monkeypatch):
+    unos, dc = _caso_empates_perdidos()
+    con = quine_mccluskey(7, unos, dc, criterio="terminos", forma="pos")
+    monkeypatch.setattr(Q, "DOMINANCIA_EN_NODOS", False)
+    sin = quine_mccluskey(7, unos, dc, criterio="terminos", forma="pos")
+    assert sin.certificado and sin.todas_las_soluciones and len(sin.soluciones) == 12
+    assert con.certificado and con.todas_las_soluciones
+    assert _patrones(con) == _patrones(sin)
+
+
+@pytest.mark.parametrize("semilla", range(4))
+def test_dominancia_igual_que_sin_ella(monkeypatch, semilla):
+    """Diferencial con y sin la dominancia en los nodos (sin ella es la búsqueda del corte 12,
+    contrastada arriba con fuerza bruta, Petrick y programación lineal entera): mismo mínimo,
+    ninguna pérdida de certificado y, si las dos dicen tenerlas todas, las mismas soluciones."""
+    rnd = random.Random(4000 + semilla)
+    for _ in range(12):
+        n = rnd.choice([5, 6, 7, 8])
+        unos, dc = _al_azar(rnd, n, rnd.choice([0.3, 0.4, 0.5]), rnd.choice([0, 0.1]))
+        criterio = rnd.choice(["literales", "terminos"])
+        forma = rnd.choice(["sop", "pos"])
+        con = quine_mccluskey(n, unos, dc, criterio=criterio, forma=forma)
+        monkeypatch.setattr(Q, "DOMINANCIA_EN_NODOS", False)
+        sin = quine_mccluskey(n, unos, dc, criterio=criterio, forma=forma)
+        monkeypatch.setattr(Q, "DOMINANCIA_EN_NODOS", True)
+        assert con.certificado or not sin.certificado
+        if con.certificado and sin.certificado:
+            assert con.minima.coste.clave(criterio) == sin.minima.coste.clave(criterio)
+            if con.todas_las_soluciones and sin.todas_las_soluciones:
+                assert _patrones(con) == _patrones(sin), (n, criterio, forma)

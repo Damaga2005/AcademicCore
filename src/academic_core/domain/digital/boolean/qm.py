@@ -69,11 +69,12 @@ MAX_PRIMOS = 4000
 MAX_PETRICK = 20000          # productos vivos de Petrick (multisalida)
 MAX_PETRICK_ESCRITO = 300    # una salida: más productos → ramificación y poda
 MAX_NODOS = 600_000          # nodos de la ramificación y poda (≈10 s); más → sin certificado
-MAX_NODOS_LAG = 40_000       # … con la cota lagrangiana (nodos de ~0,5-1 ms: ≈20-40 s)
+MAX_NODOS_LAG = 40_000       # … con la cota lagrangiana (nodos de ~0,15-1 ms: ≈7-40 s)
 LAG_RAIZ = 2000              # iteraciones del subgradiente en la raíz (cota lagrangiana)
 LAG_NODO = 60                # … y en cada nodo, desde los multiplicadores del padre
 LAG_PASO = 2                 # paso inicial del subgradiente (se reduce a la mitad al estancarse)
 LAG_ESCALA = 1 << 16         # multiplicadores en enteros de 1/65 536 (el paquete no usa float)
+DOMINANCIA_EN_NODOS = True   # DL-13 corte 17: dominancia de filas en cada nodo (literales, términos)
 MAX_SOLUCIONES = 64          # soluciones mínimas que se listan en la ramificación y poda
 MAX_COMBINACIONES = 200000   # multisalida: combinaciones de coberturas por salida
 MAX_SALIDAS = 4
@@ -672,12 +673,16 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
             js.append(j)
             filas_n |= col_filas[j] & ~prohibidas
         rs, rc, pr = [], [], []
+        de_col: dict[int, list[int]] = {j: [] for j in js}   # columna → filas (índice local)
         while filas_n:
             br = filas_n & -filas_n
             filas_n ^= br
             r = br.bit_length() - 1
+            cj = tuple(j for j in fila_cols[r] if (libres >> j) & 1)
+            for j in cj:
+                de_col[j].append(len(rs))
             rs.append(r)
-            rc.append(tuple(j for j in fila_cols[r] if (libres >> j) & 1))
+            rc.append(cj)
             pr.append(peso[r] * S)
         if u:
             u = list(u)
@@ -690,24 +695,31 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                         u[j] = x
             u = [max(x, 0) for x in u]
         ug = u.__getitem__
+        # costes reducidos y Σu, al día de forma incremental (DL-13 corte 17): en cada paso
+        # solo cambian las filas de las columnas cuyo multiplicador se movió
+        red = [p - sum(map(ug, cj)) for cj, p in zip(rc, pr)]
+        su = sum(map(ug, js))
+        # subgradiente g_j = 1 − (filas de coste reducido negativo que cubren j), Σ de los
+        # costes negativos y ‖g‖², también al día al cruzar una fila el cero
+        g = dict.fromkeys(js, 1)
+        neg = 0
+        for k, c in enumerate(red):
+            if c < 0:
+                neg += c
+                for j in rc[k]:
+                    g[j] -= 1
+        norma = 0
+        for x in g.values():
+            norma += x * x
         mejor_l: int | None = None
         mejor_u, mejor_red = u, []
         mitades = 0                      # el paso es LAG_PASO / 2**mitades
         sin_mejora = 0
         objetivo = (tope + 1) * S
         for _ in range(iters):
-            lv = sum(map(ug, js))
-            red = [p - sum(map(ug, cj)) for cj, p in zip(rc, pr)]
-            g = [0] * ncol
-            for j in js:
-                g[j] = 1
-            for c, cj in zip(red, rc):
-                if c < 0:
-                    lv += c
-                    for j in cj:
-                        g[j] -= 1
+            lv = su + neg
             if mejor_l is None or lv > mejor_l:
-                mejor_l, mejor_u, mejor_red = lv, list(u), red
+                mejor_l, mejor_u, mejor_red = lv, list(u), list(red)
                 sin_mejora = 0
             else:
                 sin_mejora += 1
@@ -716,16 +728,38 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                     sin_mejora = 0
             if techo(mejor_l) > tope or mitades > 10:
                 break
-            norma = 0
-            for j in js:
-                norma += g[j] * g[j]
             if not norma:
                 break                    # u óptimo: la cota es exacta
             num = LAG_PASO * (objetivo - lv)
             den = norma << mitades
-            for j in js:
-                x = u[j] + num * g[j] // den
-                u[j] = max(0, x)
+            for j, gj in [(j, gj) for j, gj in g.items() if gj]:
+                uj = u[j]
+                x = uj + num * gj // den
+                x = max(x, 0)
+                dj = x - uj
+                if not dj:
+                    continue
+                u[j] = x
+                su += dj
+                for k in de_col[j]:
+                    c = red[k]
+                    nc = c - dj
+                    red[k] = nc
+                    if c < 0:
+                        if nc < 0:
+                            neg -= dj
+                        else:            # la fila deja de ser negativa
+                            neg -= c
+                            for jj in rc[k]:
+                                gv = g[jj]
+                                norma += 2 * gv + 1
+                                g[jj] = gv + 1
+                    elif nc < 0:         # la fila pasa a ser negativa
+                        neg += nc
+                        for jj in rc[k]:
+                            gv = g[jj]
+                            norma += 1 - 2 * gv
+                            g[jj] = gv - 1
         assert mejor_l is not None
         return mejor_l, mejor_u, dict(zip(rs, mejor_red))
 
@@ -788,6 +822,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
     nodos = [0]
     max_nodos = tope_nodos(criterio)
     sobran = [False]
+    perdidos = [False]               # filas quitadas con «≤» (dominancia con empate)
 
     def buscar(elegidos: int, st, libres: int, prohibidas: int, u: list[int]) -> None:
         nodos[0] += 1
@@ -822,6 +857,46 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                 return
             abiertas.append((disp.bit_count(), j, disp))
         abiertas.sort()
+        # dominancia de filas en el nodo (DL-13 corte 17), con los criterios aditivos: si
+        # lo que r cubre de lo que falta lo cubre también s y s no cuesta más, toda
+        # cobertura con r se puede cambiar por otra con s que no cuesta más. Con «<» se
+        # quita r siempre (r no está en ninguna cobertura mínima); con «≤» solo cuando ya
+        # no se buscan empates (se busca una estrictamente mejor: el cambio la conserva)
+        if usa_lag and DOMINANCIA_EN_NODOS:
+            sin_empates = len(hallados) >= MAX_SOLUCIONES
+            vivas = 0
+            for _c, _j, disp in abiertas:
+                vivas |= disp
+            dom = 0
+            resto = vivas
+            while resto:
+                br = resto & -resto
+                resto ^= br
+                r = br.bit_length() - 1
+                cov = cubre[r] & libres
+                j0 = (cov & -cov).bit_length() - 1
+                otras = col_filas[j0] & vivas & ~dom & ~br
+                pr_ = peso[r]
+                while otras:
+                    bs = otras & -otras
+                    otras ^= bs
+                    q = bs.bit_length() - 1
+                    if cov & ~cubre[q]:
+                        continue
+                    pq = peso[q]
+                    if pq < pr_:
+                        dom |= br
+                        break
+                    if sin_empates and pq == pr_ and ((cubre[q] & libres) != cov or q < r):
+                        dom |= br
+                        # se puede perder un empate, también de una clave mejor que se
+                        # encuentre después en este subárbol: «todas» deja de valer
+                        perdidos[0] = True
+                        break
+            if dom:
+                nodos[0] -= 1            # el mismo nodo, con menos filas
+                buscar(elegidos, st, libres, prohibidas | dom, u)
+                return
         elegida = abiertas[0][1]
         # cota inferior, componente a componente:
         # - literales: ascenso dual del problema de cobertura (min Σ literales·x, cada
@@ -940,7 +1015,14 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
     for mk in hallados:
         elegidos = [filas[r] for r in range(mk.bit_length()) if (mk >> r) & 1]
         out.append(tuple(base) + tuple(sorted(elegidos, key=etiqueta)))
-    return out, True, not sobran[0]
+    if perdidos[0] and len(out) < MAX_SOLUCIONES and coste_de(cota, forma, not_gratis).clave(
+            criterio) != mejor[0]:
+        # se quitaron filas con «≤» y después apareció una clave mejor: se pudieron perder
+        # empates de esa clave. Se busca otra vez desde ella (ya demostrada mínima): así la
+        # dominancia con «≤» solo actúa cuando ya hay MAX_SOLUCIONES empates del mínimo
+        return _cobertura_minima(cols, base, out[0], forma, criterio, not_gratis, etiqueta,
+                                 cancelar, progreso)
+    return out, True, not sobran[0] and not perdidos[0]
 
 
 def tope_nodos(criterio: str) -> int:

@@ -147,9 +147,9 @@ quedan 374 literales cuando el mínimo es 297. Para el mínimo, usa «Karnaugh y
 300 ms se ve el avance y aparece «Cancelar». Solo hay un cálculo a la vez.
 
 **Límite conocido.** Hasta 12 variables se aceptan. Con 10 variables y muchos implicantes, la
-búsqueda del mínimo puede tardar decenas de segundos y pasar del presupuesto de nodos. En 8
-funciones de 10 variables al azar que se midieron, 6 se certificaron (de 2 a 20 s) y 2 no
-(unos 30 s). Sin certificado, el resultado se da con este sello:
+búsqueda del mínimo puede tardar más de 10 s o pasar del presupuesto de nodos. En 8
+funciones de 10 variables al azar que se midieron, 7 se certificaron (6 en 1-2 s y una en
+unos 17 s) y 1 no (a los 7 s). Sin certificado, el resultado se da con este sello:
 «Verificada · ⚠ no certificada como mínima».
 
 ## 6. Desde imagen
