@@ -19,7 +19,7 @@ from __future__ import annotations
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QThreadPool, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QImage, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
@@ -239,7 +239,10 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_cancelar = QPushButton(TX.t("desde_imagen.cancelar"))
         self.btn_cancelar.setEnabled(False)
         self.progreso = QProgressBar()
-        self.progreso.setRange(0, 0)
+        self.progreso.setRange(0, 100)          # porcentaje por fases (DL-13 corte 15)
+        self._reloj_avance = QTimer(self)
+        self._reloj_avance.setInterval(100)
+        self._reloj_avance.timeout.connect(self._muestra_avance)
         self.progreso.setVisible(False)
         self.progreso.setAccessibleName(TX.t("desde_imagen.leyendo_imagen"))
         for w in (self.btn_abrir, self.btn_pegar, QLabel(TX.t("desde_imagen.contiene")), self.tipo, self.btn_leer,
@@ -520,7 +523,9 @@ class DigitalDesdeImagenView(QWidget):
         self._worker.signals.finished.connect(self._leido)
         self._worker.signals.failed.connect(self._fallo)
         self.estado.setText(TX.t("desde_imagen.leyendo_imagen_puede_cancelar"))
+        self.progreso.setValue(0)
         self.progreso.setVisible(True)
+        self._reloj_avance.start()
         self._actualiza_botones()
         QThreadPool.globalInstance().start(self._worker)
 
@@ -529,7 +534,12 @@ class DigitalDesdeImagenView(QWidget):
             self._cancelacion.cancelar()
             self.estado.setText(TX.t("desde_imagen.cancelando"))
 
+    def _muestra_avance(self) -> None:
+        if self._cancelacion is not None:
+            self.progreso.setValue(self._cancelacion.avance)
+
     def _fin_hilo(self) -> None:
+        self._reloj_avance.stop()
         self._worker = None
         self._cancelacion = None
         self.progreso.setVisible(False)

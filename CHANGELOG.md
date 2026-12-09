@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13 corte 15: barra de porcentaje al leer una imagen
+
+- «Desde imagen» muestra el avance en porcentaje (antes, una barra de actividad): por fases, con los bucles de OCR repartidos dentro de cada fase y, dentro de una llamada a Tesseract, una estimación por tiempo que no llega al final del paso. R5 pasa a hecho en sus dos imágenes de prueba. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.15.
+
 ## 2026-12-09 - Diseño Digital, DL-13 corte 14: entradas hostiles, privacidad y fuentes
 
 - Arreglado: un JSON muy anidado (diseño, ejercicio, contenido de proyecto, portapapeles) lanzaba `RecursionError` y se escapaba de los errores controlados. Todo JSON que llega de fuera pasa ahora por `domain/digital/json_seguro.py` (profundidad y tamaño medidos antes de decodificar).

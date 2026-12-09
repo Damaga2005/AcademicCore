@@ -234,3 +234,64 @@ def test_r5_reconocimiento_de_imagen():
         print(f"\nR5 reconocer {tipo}: {t:.2f} s")
         assert b.lectura.tabla is not None, b.lectura.error
         assert t < 10.0
+
+
+def test_r5_avance_por_fases_de_la_cancelacion():
+    """DL-13 corte 15: la barra de «Desde imagen» es de porcentaje. El avance solo sube,
+    se reparte por tramos, ``parte`` avanza dentro del tramo en curso y ``estimar`` (por
+    tiempo, dentro de una llamada de OCR) no llega al final del paso."""
+    from academic_core.infrastructure.vision import Cancelacion
+    c = Cancelacion()
+    assert c.avance == 0
+    c.tramo(10, 50)
+    assert c.avance == 10
+    c.parte(1, 4)
+    assert c.avance == 20
+    c.parte(0, 4)                       # no baja
+    assert c.avance == 20
+    c.parte(9, 4)                       # no pasa del tramo
+    assert c.avance == 50
+    c.tramo(30, 40)                     # un tramo anterior no lo baja
+    assert c.avance == 50
+    c.parte(1, 0)                       # sin pasos: nada
+    c.tramo(60, 80)
+    c.parte(0, 2)                       # paso 60–70
+    c.estimar(100.0)                    # una llamada larguísima: no pasa del 90 % del paso
+    assert c.avance == 68
+    c.estimar(1.0)                      # ni baja
+    assert c.avance == 68
+    c.terminar()
+    assert c.avance == 100
+
+
+def test_r5_la_barra_avanza_durante_la_lectura():
+    """En las dos imágenes de R5, el avance se muestrea mientras el hilo lee: sube sin bajar,
+    pasa por valores intermedios y termina en 100."""
+    import sys
+    import threading
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_dl11_karnaugh import _funcion
+    from test_dl11_karnaugh_imagen import _mapa
+    from test_dl11_vision import FUENTES, _hace_falta, _tabla, _tabla_al_azar
+
+    from academic_core.application import digital_lectura_imagen as LI
+    _hace_falta(FUENTES["sans"])
+    rnd = random.Random(3)
+    casos = [("tabla", _tabla(*_tabla_al_azar(rnd, 3), "rejilla"))]
+    letras, valores = _funcion(4, rnd)
+    casos.append(("karnaugh", _mapa(sorted(letras), valores, "fuera", FUENTES["sans"], rnd)))
+    for tipo, png in casos:
+        c = LI.Cancelacion()
+        hilo = threading.Thread(target=LI.leer_imagen, args=(png, tipo), kwargs={"cancelacion": c})
+        muestras = []
+        hilo.start()
+        while hilo.is_alive():
+            muestras.append(c.avance)
+            time.sleep(0.005)
+        hilo.join()
+        muestras.append(c.avance)
+        print(f"\nR5 avance {tipo}: {sorted(set(muestras))}")
+        assert muestras == sorted(muestras)
+        assert muestras[-1] == 100
+        assert len({m for m in muestras if 0 < m < 100}) >= 3, sorted(set(muestras))

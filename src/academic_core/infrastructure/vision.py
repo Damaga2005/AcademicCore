@@ -63,10 +63,51 @@ class Cancelado(InfrastructureError):
 
 
 class Cancelacion:
-    """Señal de cancelación compartida entre la interfaz y el hilo que reconoce."""
+    """Señal de cancelación compartida entre la interfaz y el hilo que reconoce; lleva
+    también el **avance** (0–100, solo sube), que la interfaz consulta (DL-13 corte 15).
+
+    El hilo marca fases con ``tramo(desde, hasta)`` y, dentro de un bucle de OCR,
+    ``parte(hecho, total)`` lleva el avance proporcionalmente dentro del tramo. Una sola
+    llamada a Tesseract no se puede trocear: mientras dura, ``estimar`` avanza por el tiempo
+    transcurrido dentro del paso en curso, sin pasar del 90 % de ese paso hasta que acaba (es
+    una **estimación**, no una medida del trabajo hecho)."""
 
     def __init__(self) -> None:
         self._e = threading.Event()
+        self._avance = 0
+        self._tramo = (0, 100)
+        self._paso = (0, 100)
+
+    @property
+    def avance(self) -> int:
+        """Porcentaje hecho (entero de 0 a 100)."""
+        return self._avance
+
+    def _sube(self, pct: int) -> None:
+        self._avance = max(self._avance, min(100, max(0, int(pct))))
+
+    def tramo(self, desde: int, hasta: int) -> None:
+        """Empieza una fase que ocupa del ``desde`` al ``hasta`` por ciento."""
+        self._tramo = self._paso = (desde, max(desde, hasta))
+        self._sube(desde)
+
+    def parte(self, hecho: int, total: int) -> None:
+        """``hecho`` de ``total`` pasos de la fase en curso."""
+        a, b = self._tramo
+        if total > 0:
+            hecho = min(hecho, total)
+            self._paso = (a + (b - a) * hecho // total, a + (b - a) * min(hecho + 1, total) // total)
+            self._sube(self._paso[0])
+
+    def estimar(self, segundos: float, esperado: float = 2.0) -> None:
+        """Avance estimado dentro del paso en curso tras ``segundos`` de una llamada que
+        suele tardar ``esperado``: se acerca al 90 % del paso sin llegar."""
+        a, b = self._paso
+        if segundos > 0:
+            self._sube(a + int((b - a) * 0.9 * segundos / (segundos + esperado)))
+
+    def terminar(self) -> None:
+        self._sube(100)
 
     def cancelar(self) -> None:
         self._e.set()
@@ -586,8 +627,11 @@ def _tesseract(gris, args: list[str], cancelacion: Cancelacion | None,
             raise InfrastructureError("IMAGEN: no se pudo preparar para el OCR")
         p = subprocess.Popen([t, ruta, "stdout", *args], stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True)
-        limite = time.monotonic() + tiempo
+        inicio = time.monotonic()
+        limite = inicio + tiempo
         while p.poll() is None:
+            if cancelacion is not None:
+                cancelacion.estimar(time.monotonic() - inicio)
             if cancelacion is not None and cancelacion.cancelada:
                 p.kill()
                 p.wait()
@@ -685,6 +729,8 @@ def texto_de_celdas(gris, rejilla: list[list[Caja | None]], *,
                     leido.setdefault((r, k), []).append(p)
     out: list[list[tuple[str, float]]] = []
     for r, fila in enumerate(rejilla):
+        if cancelacion is not None:
+            cancelacion.parte(r, len(rejilla))      # por filas: las relecturas van celda a celda
         of = []
         for k, z in enumerate(fila):
             if z is None or not con_tinta.get((r, k)):
@@ -805,10 +851,11 @@ def rotulos(gris, rejilla: list[list[Caja | None]], *,
         else:
             grupos.append([c.x0, c.y0, c.x1, c.y1])
     out: list[PalabraOCR] = []
-    for x0, y0, x1, y1 in grupos:
+    for i, (x0, y0, x1, y1) in enumerate(grupos):
         g = Caja(x0, y0, x1, y1)
         if cancelacion is not None:
             cancelacion.comprobar()
+            cancelacion.parte(i, len(grupos))
         texto, conf = _leer_rotulo(limpia[y0:y1, x0:x1],
                                    len([c for c in comps if g.contiene(*c.centro)]) == 1,
                                    cancelacion)
@@ -948,6 +995,7 @@ def filas_de_texto(gris, *, lista_blanca_cuerpo: str | None = None,
     for n, (a, b) in enumerate(franjas):
         if cancelacion is not None:
             cancelacion.comprobar()
+            cancelacion.parte(n, len(franjas))
         banda = tin[a:b]
         comps = componentes(banda, area_min=3)
         # fuera lo que queda dentro de otro símbolo (el punto del «0» con punto, que

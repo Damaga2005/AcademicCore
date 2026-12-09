@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 14)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 15)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 14 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 15 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -25,7 +25,8 @@ lleva al catálogo los nombres de los registros del dominio y de la aplicación 
 vistas (de 106 textos fijos a 4) y acepta la coma decimal en listas de pares, en listas de
 números separadas con «;» y en los campos de un número que faltaban (§3.13). El corte 14 audita
 tres puntos que nadie había revisado: entradas hostiles (arregla tres fallos que se escapaban
-sin un error de la app), privacidad (sin red) y fuentes escalables (§3.14). Queda un
+sin un error de la app), privacidad (sin red) y fuentes escalables (§3.14). El corte 15 cambia
+la barra de «Desde imagen» de actividad a porcentaje (§3.15). Queda un
 objetivo de rendimiento sin cumplir (QM de 10 variables en < 10 s), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -74,7 +75,7 @@ actualizar la matriz).
 | Simulación de 100 000 eventos | < 2 s | 101 100 eventos en 0,53 s | **hecho** (`test_r3_*`) |
 | Lienzo de 5 000 elementos, desplazar a zoom 1 | ≥ 30 fps | 39–41 fps | **hecho** (`test_r4_desplazar_a_zoom_1`) |
 | Lienzo de 5 000 elementos con todo a la vista | ≥ 30 fps | corte 1: 17,5 fps; **corte 3: 50 fps** al desplazar (28–32 fps si la caché se rehace en cada imagen, medido aparte) | **hecho** (`test_r4_desplazar_con_todo_a_la_vista`; caché comprobada en `test_dl13_lienzo_lod.py`) |
-| Reconocimiento de imagen local | < 10 s; barra de progreso | 2,9 s (tabla) y 3,4 s (Karnaugh dibujado) | **parcial**: el tiempo cumple en esas dos imágenes sintéticas (`test_r5_*`); la barra es de actividad, no de porcentaje |
+| Reconocimiento de imagen local | < 10 s; barra de progreso | 3,1 s (tabla) y 3,3 s (Karnaugh dibujado) | **hecho** (corte 15) en esas dos imágenes sintéticas: tiempo (`test_r5_reconocimiento_de_imagen`) y barra de porcentaje que sube durante la lectura (`test_r5_la_barra_avanza_durante_la_lectura`); el porcentaje va por fases y, dentro de una llamada a Tesseract, es una estimación por tiempo |
 | Carga de un diseño de 5 000 elementos | < 1 s | antes 1,22–1,32 s → ahora **0,07 s** | **hecho** (`test_r6_*`) tras el arreglo de §3 |
 
 ### 1.4 Seguridad y privacidad (§17)
@@ -124,9 +125,9 @@ Una fila por punto de las tablas 1.1–1.6.
 | | Nº |
 |---|---|
 | Puntos inventariados | 42 |
-| Hechos (con prueba) | 25: entradas hostiles y sin red (corte 14), nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R2 con 8 variables (corte 12, en las 30 funciones de la prueba), R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1 a 11 (cada uno en los casos que dice 1.5), criterio 12 (en local) |
+| Hechos (con prueba) | 26: R5 con barra de porcentaje (corte 15), entradas hostiles y sin red (corte 14), nombres accesibles, descripción textual, guía de usuario, 0/1/X/Z no solo por color, textos en español, R1, R2 con 8 variables (corte 12, en las 30 funciones de la prueba), R3, R4 a zoom 1, R4 con todo a la vista, R6, criterios 1 a 11 (cada uno en los casos que dice 1.5), criterio 12 (en local) |
 | Medidos y no cumplen | 1: R2 con 10 variables (certificada desde el corte 12, pero en ~20 s) |
-| Parciales | 4: R5 (tiempo cumple; barra de actividad, no de porcentaje), cadenas centralizadas, formato regional, fuentes escalables |
+| Parciales | 3: cadenas centralizadas, formato regional, fuentes escalables |
 | Existían (fases anteriores o comunes a la app) | 10 |
 | Pendientes | 1: certificación final |
 | No auditados / no probados / no comprobados | 1: lector de pantalla real (los otros 3 se auditaron en el corte 14) |
@@ -839,6 +840,33 @@ tema común, fuera del alcance de DL-13.
   conexiones abiertas antes de la prueba, y recorre solo los flujos nombrados;
 - el escalado del sistema (`QT_SCALE_FACTOR`, DPI) no se ha probado; ni un usuario con baja
   visión.
+
+### 3.15 Corte 15: la barra de «Desde imagen», en porcentaje
+
+R5 pedía una barra de progreso; la pestaña tenía una de actividad (sin porcentaje). Ahora:
+- la `Cancelacion` que ya compartían la vista y el hilo lleva también el avance (0–100, solo
+  sube). El hilo marca fases con `tramo(desde, hasta)`: carga y marca incrustada 0–10, OCR
+  de celdas, rótulos y relecturas, interpretación 95–100;
+- los bucles de OCR avanzan con `parte(hecho, total)`: celdas por filas, rótulos por grupo,
+  tablas de texto por franja, relecturas del mapa por fila;
+- una sola llamada a Tesseract no se puede trocear: mientras dura, `estimar` avanza por el
+  tiempo transcurrido sin pasar del 90 % del paso en curso. Es una **estimación**;
+- la vista consulta el avance cada 100 ms y lo pone en la barra (`QProgressBar` de 0 a 100).
+
+Medido en las dos imágenes de R5, con el avance muestreado cada 5 ms mientras lee el hilo:
+- tabla: 0, 15, 16, 17, 23, 32, 41, 50, 59, 68, 77, 86, 100 (antes de marcar las relecturas
+  por filas se quedaba en 15–18 y saltaba a 100: el tiempo estaba en 37 relecturas de celdas,
+  no en el OCR inicial);
+- Karnaugh: 0, 10, 16, 22, 28, 35, 38 … 66, 70, 100. El último tramo (70 a 100: esquina y
+  relecturas) aún salta.
+
+**Evidencia** (`test_dl13_rendimiento.py`): `test_r5_avance_por_fases_de_la_cancelacion` (tramos,
+monotonía, tope de la estimación) y `test_r5_la_barra_avanza_durante_la_lectura` (sube sin
+bajar, al menos 3 valores intermedios, termina en 100), 3 passed con R5; DL-11 y DL-13
+juntos: 593 passed, 37 skipped, 1 xfailed.
+
+**Lo que no cubre:** el porcentaje no mide el trabajo real (las fases tienen pesos fijos y las
+relecturas no se conocen de antemano); solo se ha medido en dos imágenes sintéticas.
 
 ## 4. Lo que NO está probado
 

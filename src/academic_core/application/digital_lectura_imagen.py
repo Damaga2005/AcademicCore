@@ -72,6 +72,11 @@ def _sha(datos: bytes) -> str:
     return hashlib.sha256(bytes(datos)).hexdigest()
 
 
+def _tramo(cancelacion: V.Cancelacion | None, desde: int, hasta: int) -> None:
+    if cancelacion is not None:
+        cancelacion.tramo(desde, hasta)
+
+
 def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                    umbral: int = L.UMBRAL_CONFIANZA) -> BorradorExpresion:
     """Imagen de **una línea** con una expresión (o una cadena de igualdades)."""
@@ -82,13 +87,15 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     # el OCR va sobre la imagen sin barras (con ellas, sus cajas por carácter no sirven)
     limpia = V.borrar(img, [V.Caja(b.x0, b.y0, b.x1, b.y1) for b in L.barras(comps)])
     lecturas = []
-    for psm in _PSM:
+    for i, psm in enumerate(_PSM):
+        _tramo(cancelacion, 10 + 80 * i // len(_PSM), 10 + 80 * (i + 1) // len(_PSM))
         gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
         lecturas.append(L.leer_expresion(
             [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, _pct(g.confianza),
                      g.palabra) for g in gl], comps, umbral=umbral))
         if lecturas[0].expr is not None:
             break               # el modo principal se pudo interpretar: no hace falta respaldo
+    _tramo(cancelacion, 90, 100)
     lec = L.elegir_lectura(lecturas)
     # las cajas se midieron en la imagen ampliada para el OCR: se devuelven a la original
     elems = tuple(replace(e, x0=math.floor(e.x0 / f), y0=math.floor(e.y0 / f),
@@ -107,6 +114,7 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         cancelacion.comprobar()
     if len(rejilla) < 3 or len(rejilla[0]) < 2:
         # sin celdas (o tan pocas que no son una tabla): una tabla escrita como texto (``A B | F`` y filas de cifras)
+        _tramo(cancelacion, 15, 95)
         filas = V.filas_de_texto(gris, lista_blanca_cuerpo=_CUERPO, cancelacion=cancelacion)
         lec = L.leer_tabla_texto(
             [[L.Ficha(f.texto, f.caja.x0, f.caja.x1, _pct(f.confianza), f.agujeros) for f in fila]
@@ -117,7 +125,9 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                       for i, fila in enumerate(filas) for j, f in enumerate(fila))
         return BorradorTabla(lec, tuple(tuple(f.texto for f in fila) for fila in filas),
                              _sha(datos), elementos=elems)
+    _tramo(cancelacion, 15, 95)
     textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
+    _tramo(cancelacion, 95, 100)
     lec = L.leer_tabla([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos], umbral=umbral)
     marcadas = set(lec.marcadas)
     elems = tuple(L.Elemento(t, caja.x0, caja.y0, caja.x1, caja.y1, _pct(c),
@@ -154,8 +164,11 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         lec = L.LecturaKarnaugh(None, (), (), (), (), "no se ve la rejilla del mapa (las "
                                 "celdas tienen que estar recuadradas)", (), (), 0)
         return BorradorKarnaugh(lec, (), (), _sha(datos))
+    _tramo(cancelacion, 10, 35)
     textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
+    _tramo(cancelacion, 35, 70)
     ps = V.rotulos(gris, rejilla, cancelacion=cancelacion)
+    _tramo(cancelacion, 70, 75)
     cols, fils = V.tramos(rejilla)
     # esquina partida por una diagonal («AB» arriba, «CD» abajo): se lee aparte, en la
     # celda entera (el trozo que vio la rejilla puede ser solo uno de los dos triángulos)
@@ -163,10 +176,13 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                     cancelacion=cancelacion)
     if esq is not None:
         textos[0][0] = esq
+    _tramo(cancelacion, 75, 95)
     # en un mapa, fuera de la esquina, solo hay 0, 1, X y códigos: lo que no lo es se relee
     # con esa lista (medido: «1» leído «4» en letra con remates); lo releído, **con
     # confianza 0**: queda marcado para que lo mire la persona
     for r, fila in enumerate(rejilla):
+        if cancelacion is not None:
+            cancelacion.parte(r, len(rejilla))
         for k, caja in enumerate(fila):
             t = textos[r][k][0].strip()
             if (r, k) == (0, 0) or caja is None or not t or _VALOR_MAPA.fullmatch(t):
@@ -186,6 +202,7 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                                                cancelacion=cancelacion)
                     if len(nuevo) == 2:
                         textos[r][k] = (nuevo, 0.0)
+    _tramo(cancelacion, 95, 100)
     lec = L.leer_karnaugh([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos], cols,
                           fils, [L.Etiqueta(p.texto, p.caja.x0, p.caja.y0, p.caja.x1, p.caja.y1,
                                             _pct(p.confianza)) for p in ps], umbral=umbral)
@@ -307,16 +324,16 @@ def leer_imagen(datos: bytes, tipo: str, *, cancelacion: V.Cancelacion | None = 
         raise ValueError("no hay imagen")
     if len(datos) > MAX_IMAGEN:
         raise ValueError("la imagen pasa de 50 MiB")
-    incrustado = M.leer(bytes(datos))
-    if incrustado is not None:
-        return incrustado
-    if tipo == "expresion":
-        return leer_expresion(bytes(datos), cancelacion=cancelacion, umbral=umbral)
-    if tipo == "tabla":
-        return leer_tabla(bytes(datos), cancelacion=cancelacion, umbral=umbral)
-    if tipo == "karnaugh":
-        return leer_karnaugh(bytes(datos), cancelacion=cancelacion, umbral=umbral)
-    raise ValueError(f"tipo desconocido: {tipo!r}")
+    lectores = {"expresion": leer_expresion, "tabla": leer_tabla, "karnaugh": leer_karnaugh}
+    if tipo not in lectores:
+        raise ValueError(f"tipo desconocido: {tipo!r}")
+    _tramo(cancelacion, 0, 10)
+    r = M.leer(bytes(datos))
+    if r is None:
+        r = lectores[tipo](bytes(datos), cancelacion=cancelacion, umbral=umbral)
+    if cancelacion is not None:
+        cancelacion.terminar()
+    return r
 
 
 @dataclass(frozen=True)
