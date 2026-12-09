@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Corrientes de rama y potencias con elementos a tramos contra soluciones oficiales (regla 11),
 2026-12-09.
 
