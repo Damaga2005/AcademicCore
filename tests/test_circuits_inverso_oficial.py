@@ -2,8 +2,23 @@
 """Problemas inversos a tramos contra soluciones oficiales (regla 11), 2026-12-09.
 
 Fuente: «Dispositivos Electrónicos: Exámenes Resueltos (2002-2009)», R. Navas-González,
-Universidad de Málaga (``31_DE_uma_examenes.pdf``). Catalogado en
-``docs/labs/ci9_ejercicios_reales/UMA_DE_2/CATALOGO.md`` (UMA-12).
+Universidad de Málaga (``31_DE_uma_examenes.pdf``). Catalogados en
+``docs/labs/ci9_ejercicios_reales/UMA_DE_2/CATALOGO.md`` (UMA-12) y
+``.../UMA_DE_3/CATALOGO.md`` (UMA-DE3-01, 02, 08, 09 y 11; figuras transcritas el 2026-12-09 del
+PDF que aportó el usuario).
+
+UMA-DE3-01, 08 y 11 («el circuito se ha probado en el laboratorio»; «se desea vo = 1.7 V»): el
+netlist transcribe la figura con las fuentes desconocidas a 0 como marcador. Las medidas del
+enunciado se transcriben tal cual con ``Medida``, y el motor despeja las fuentes con
+``despeja_fuentes``. Las demás magnitudes son lecturas de su ``solucion``, incluido el balance de
+potencias (``balance_potencias``). Cada R del netlist va orientada según la flecha de corriente de
+la figura, así que ``corriente(R)`` es la corriente pedida con su signo.
+
+UMA-DE3-02 y 09: el motor identifica ``VBEon``, ``VCEsat`` y ``β`` a partir de los niveles medidos
+(``VIH``, ``VIL`` y ``VOL``; ``VOH = VCC`` no depende de ellos). En DE3-09 ese modelo se usa para
+los dos BJT de la cadena de la Figura 2(c), «dos inversores idénticos al de la Figura 2(a)», que se
+resuelve con ``solve_piecewise_bjt``. Pasar el modelo identificado a la otra red es transcribir que
+los transistores son idénticos; no se hace ninguna cuenta con él.
 
 Qué hace la prueba: lee el netlist transcrito (``redes/UMA-12.net``) y transcribe las
 especificaciones del enunciado tal cual (``NMH = 4·NML``, ``TW = 0.29 V``, ``LS = 2.9 V``).
@@ -23,9 +38,21 @@ Elecciones declaradas de la prueba (no son datos de la solución):
 
 Tolerancia: media unidad de la última cifra impresa (el motor da fracciones exactas).
 
-No soportado (contado aparte): UMA-12 (c), ``RC`` para un consumo estático de 3 mW. Igual que
-en UMA-11, no hay en el motor una definición de PCC de la puerta que se pueda identificar con
-la de la solución. No se ajusta.
+Discrepancias (``xfail`` estricto):
+
+* UMA-DE3-02 (c) ``VBEon = 0.662 V``: el motor da 0.622 V. La propia solución escribe
+  ``VBEon = VIL`` y VIL = 0.622 V en la tabla del enunciado, así que parece una errata, pero se
+  deja como discrepancia;
+* UMA-DE3-11 (b) ``P(vi) = 9.9 µW``: el motor da 10.8 µW. La solución calcula
+  ``Ii = 0.041 − (0.02 + 0.009)`` mA y escribe 0.011 mA, cuando la resta da 0.012 mA
+  (0.9 V × 0.012 mA = 10.8 µW).
+
+No soportado (contado aparte):
+
+* UMA-12 (c), ``RC`` para un consumo estático de 3 mW. Igual que en UMA-11, no hay en el motor una
+  definición de PCC de la puerta que se pueda identificar con la de la solución. No se ajusta;
+* UMA-DE3-02 (b), el fan-out ``n = 36``: el motor no tiene un cálculo de fan-out de la puerta RTL
+  cargada.
 """
 from __future__ import annotations
 
@@ -35,11 +62,14 @@ from pathlib import Path
 
 import pytest
 
+from dataclasses import replace
+
 from academic_core.domain.circuits.circuits.inverso_tramos import (
-    Incognita, Objetivo, identifica_parametros,
+    Incognita, Medida, Objetivo, despeja_fuentes, identifica_parametros,
 )
 from academic_core.domain.circuits.circuits.spice import parse_spice
-from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos
+from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
 
 RAIZ = Path(__file__).resolve().parents[1] / "docs" / "labs" / "ci9_ejercicios_reales"
 PDF = "31_DE_uma_examenes.pdf"
@@ -74,6 +104,53 @@ def i12():
     return uma12(ModeloBJTTramos("Q1", beta=100))
 
 
+@pytest.fixture(scope="module")
+def d01():
+    # tabla de medidas: VAC = 2 V, VBC = 4 V, I6 = 9 mA (C es la referencia)
+    return despeja_fuentes(red("UMA_DE_3", "UMA-DE3-01"), {}, ["V1", "V2"],
+                           [Medida.tension("a", "0", 2), Medida.tension("b", "0", 4),
+                            Medida.corriente("R6", "9E-3")])
+
+
+@pytest.fixture(scope="module")
+def d08():
+    # tabla de medidas: VAC = 2 V, VBC = 5 V; diodo con Vγ = 0.7 V
+    return despeja_fuentes(red("UMA_DE_3", "UMA-DE3-08"),
+                           {"D1": ModeloDiodo("D1", vgamma=F("0.7"))}, ["V1", "V2"],
+                           [Medida.tension("a", "0", 2), Medida.tension("b", "0", 5)])
+
+
+@pytest.fixture(scope="module")
+def d11():
+    # se desea vo = 1.7 V; D: Vγ = 0.7 V; Q: VBE = 0.7 V, VCEsat = 0.2 V, β = 100
+    modelos = {"D1": ModeloDiodo("D1", vgamma=F("0.7")),
+               "Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=F("0.7"), vce_sat=F("0.2"))}
+    return despeja_fuentes(red("UMA_DE_3", "UMA-DE3-11"), modelos, ["V2"],
+                           [Medida.tension("o", "0", "1.7")])
+
+
+INCOGNITAS_RTL = INCOGNITAS_12
+#: tabla de niveles medidos de DE3-02 y DE3-09 (VOH = VCC no depende del modelo)
+MEDIDOS_RTL = [Objetivo.igual("vih", "0.912"), Objetivo.igual("vil", "0.622"),
+               Objetivo.igual("vol", "0.1")]
+
+
+@pytest.fixture(scope="module")
+def i02():
+    return identifica_parametros(red("UMA_DE_3", "UMA-DE3-02"), {"Q1": ModeloBJTTramos("Q1", beta=100)},
+                                 "V2", "c", 0, 3, INCOGNITAS_RTL, MEDIDOS_RTL)
+
+
+@pytest.fixture(scope="module")
+def s09():
+    q = identifica_parametros(red("UMA_DE_3", "UMA-DE3-09a"), {"Q1": ModeloBJTTramos("Q1", beta=100)},
+                              "V2", "c", 0, 3, INCOGNITAS_RTL, MEDIDOS_RTL).modelos["Q1"]
+    # dos inversores idénticos al de la Figura 2(a); LED con Vγ = 1.2 V
+    return solve_piecewise_bjt(red("UMA_DE_3", "UMA-DE3-09"),
+                               {"Q1": q, "Q2": replace(q, ref="Q2"),
+                                "D1": ModeloDiodo("D1", vgamma=F("1.2"))})
+
+
 CATALOGO = [
     # UMA-12: examen extraordinario ITIG 04/05 (21-9-2005), problema 1 (págs. 71 y 73-74)
     ("UMA-12", f"{PDF} p.71/73-74 P1", "VOH", "3", lambda r: r.niveles.voh),
@@ -86,9 +163,63 @@ CATALOGO = [
     ("UMA-12", f"{PDF} p.71/73-74 P1", "β", "50", lambda r: r.valores[("Q1", "beta")]),
 ]
 
+#: (caso, fuente, magnitud, oficial, fixture, accesor)
+CATALOGO_DE3 = [
+    # UMA-DE3-01: examen ITIS 06/07 septiembre, problema 1 (págs. 99 y 101)
+    ("UMA-DE3-01", f"{PDF} p.99/101 P1", "I1", "-1E-3", "d01", lambda d: d.solucion.corriente("R1")),
+    ("UMA-DE3-01", f"{PDF} p.99/101 P1", "I5", "-6E-3", "d01", lambda d: d.solucion.corriente("R5")),
+    ("UMA-DE3-01", f"{PDF} p.99/101 P1", "V1", "1", "d01", lambda d: d.valores["V1"]),
+    ("UMA-DE3-01", f"{PDF} p.99/101 P1", "V2", "10", "d01", lambda d: d.valores["V2"]),
+    ("UMA-DE3-01", f"{PDF} p.99/101 P1", "potencia consumida", "150E-3", "d01",
+     lambda d: d.solucion.balance_potencias().consumida),
+    ("UMA-DE3-01", f"{PDF} p.99/101 P1", "P(V1)", "10E-3", "d01",
+     lambda d: d.solucion.potencia_absorbida("V1")),
+    ("UMA-DE3-01", f"{PDF} p.99/101 P1", "P(V2)", "-150E-3", "d01",
+     lambda d: d.solucion.potencia_absorbida("V2")),
+    # UMA-DE3-08: examen ITIS 08/09 junio, problema 1 (págs. 117 y 119)
+    ("UMA-DE3-08", f"{PDF} p.117/119 P1", "ID", "0", "d08", lambda d: d.solucion.corriente("D1")),
+    ("UMA-DE3-08", f"{PDF} p.117/119 P1", "I3", "-3E-3", "d08", lambda d: d.solucion.corriente("R3")),
+    ("UMA-DE3-08", f"{PDF} p.117/119 P1", "V1", "4", "d08", lambda d: d.valores["V1"]),
+    ("UMA-DE3-08", f"{PDF} p.117/119 P1", "V2", "10", "d08", lambda d: d.valores["V2"]),
+    ("UMA-DE3-08", f"{PDF} p.117/119 P1", "potencia consumida", "80E-3", "d08",
+     lambda d: d.solucion.balance_potencias().consumida),
+    ("UMA-DE3-08", f"{PDF} p.117/119 P1", "P(V1)", "4E-3", "d08",
+     lambda d: d.solucion.potencia_absorbida("V1")),
+    ("UMA-DE3-08", f"{PDF} p.117/119 P1", "P(V2)", "-80E-3", "d08",
+     lambda d: d.solucion.potencia_absorbida("V2")),
+    # UMA-DE3-11: examen ITIS 08/09 septiembre, problema 1 (págs. 123 y 125-126)
+    ("UMA-DE3-11", f"{PDF} p.123/125-126 P1", "vi", "0.9", "d11", lambda d: d.valores["V2"]),
+    ("UMA-DE3-11", f"{PDF} p.123/125-126 P1", "P(VCC)", "-15.205E-3", "d11",
+     lambda d: d.solucion.potencia_absorbida("V1")),
+    ("UMA-DE3-11", f"{PDF} p.123/125-126 P1", "P(D)", "0.7E-3", "d11",
+     lambda d: d.solucion.potencia_absorbida("D1")),
+    ("UMA-DE3-11", f"{PDF} p.123/125-126 P1", "P(Q)", "3.414E-3", "d11",
+     lambda d: d.solucion.potencia_absorbida("Q1")),
+    # UMA-DE3-02: examen ITIS 06/07 septiembre, problema 2 (págs. 99 y 102)
+    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "NML", "0.522", "i02", lambda r: r.niveles.nml),
+    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "NMH", "2.088", "i02", lambda r: r.niveles.nmh),
+    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "NM", "0.522", "i02", lambda r: r.niveles.nm),
+    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "VCEsat", "0.1", "i02", lambda r: r.valores[("Q1", "vce_sat")]),
+    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "β", "50", "i02", lambda r: r.valores[("Q1", "beta")]),
+    # UMA-DE3-09: examen ITIS 08/09 junio, problema 2 (págs. 117 y 120-121)
+    ("UMA-DE3-09", f"{PDF} p.117/120-121 P2", "vo1 (≈ 2.40)", "2.40", "s09", lambda s: s.v("n1")),
+    ("UMA-DE3-09", f"{PDF} p.117/120-121 P2", "vo2", "0.1", "s09", lambda s: s.v("o2")),
+]
+
+DISCREPANCIAS = [
+    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "VBEon", "0.662", "i02",
+     lambda r: r.valores[("Q1", "vbe_on")],
+     "motor 0.622 V; la solución escribe VBEon = VIL y VIL = 0.622 V en la tabla"),
+    ("UMA-DE3-11", f"{PDF} p.123/125-126 P1", "P(vi)", "9.9E-6", "d11",
+     lambda d: d.solucion.potencia_absorbida("V2"),
+     "motor 10.8 µW; la solución resta 0.041 − 0.029 mA y escribe 0.011 en vez de 0.012"),
+]
+
 NO_SOPORTADOS = [
     ("UMA-12", f"{PDF} p.71/73-74 P1", "RC (PCC = 3 mW)", "2.9E3",
      "sin definición de PCC en el motor que reproduzca la de la solución; no se ajusta"),
+    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "fan-out", "36",
+     "sin cálculo de fan-out de la puerta RTL cargada en el motor"),
 ]
 
 
@@ -96,6 +227,44 @@ NO_SOPORTADOS = [
                          ids=[f"{c[0]}-{c[2]}" for c in CATALOGO])
 def test_oficial(i12, ident, fuente, magnitud, oficial, accesor):
     cerca(accesor(i12), oficial)
+
+
+@pytest.mark.parametrize("ident,fuente,magnitud,oficial,fix,accesor", CATALOGO_DE3,
+                         ids=[f"{c[0]}-{c[2]}" for c in CATALOGO_DE3])
+def test_oficial_de3(request, ident, fuente, magnitud, oficial, fix, accesor):
+    cerca(accesor(request.getfixturevalue(fix)), oficial)
+
+
+@pytest.mark.parametrize("ident,fuente,magnitud,oficial,fix,accesor,nota", DISCREPANCIAS,
+                         ids=[f"{c[0]}-{c[2]}" for c in DISCREPANCIAS])
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="discrepancia con la cifra impresa")
+def test_discrepancia(request, ident, fuente, magnitud, oficial, fix, accesor, nota):
+    cerca(accesor(request.getfixturevalue(fix)), oficial)
+
+
+def test_de3_01_aporta_solo_v2(d01):
+    # «aportada únicamente por la fuente independiente V2»
+    assert d01.solucion.balance_potencias().aportan == ("V2",)
+    assert len(d01.todas) == 1
+
+
+def test_de3_08_diodo_cortado_y_aporta_solo_v2(d08):
+    # «el diodo estará cortado»; «aportada únicamente por la fuente independiente V2»
+    assert d08.solucion.estados == {"D1": "OFF"}
+    assert d08.solucion.balance_potencias().aportan == ("V2",)
+    assert len(d08.todas) == 1 and not d08.indeterminados
+
+
+def test_de3_11_estados(d11):
+    # «D debe conducir»; «Q debe conducir en su región activa»; única solución
+    assert d11.solucion.estados == {"D1": "ON", "Q1": "ACTIVA"}
+    assert len(d11.todas) == 1 and not d11.indeterminados
+
+
+def test_de3_09_estados(s09):
+    # «Q1 está en corte, Q2 conduce en saturación y el diodo LED está iluminado»
+    assert s09.estados == {"D1": "ON", "Q1": "CORTE", "Q2": "SATURACION"}
+    assert s09.alternativas == 0
 
 
 def test_uma12_exacto(i12):
@@ -109,9 +278,14 @@ def test_uma12_otro_valor_inicial(i12):
 
 
 def test_recuento():
-    """Recuento separado (regla 11): en alcance = coinciden + no soportados."""
-    coinciden = {c[0] for c in CATALOGO}
+    """Recuento separado (regla 11): en alcance = coinciden + discrepan + no soportados."""
+    coinciden = {c[0] for c in CATALOGO}.union(c[0] for c in CATALOGO_DE3)
+    discrepan = {c[0] for c in DISCREPANCIAS}
     no_soportados = {c[0] for c in NO_SOPORTADOS}
-    assert coinciden.union(no_soportados) == {"UMA-12"}
-    assert len(CATALOGO) == 8 and len(NO_SOPORTADOS) == 1
-    assert no_soportados.intersection(coinciden) == {"UMA-12"}   # UMA-12 queda parcial
+    assert coinciden.union(discrepan, no_soportados) == {
+        "UMA-12", "UMA-DE3-01", "UMA-DE3-02", "UMA-DE3-08", "UMA-DE3-09", "UMA-DE3-11"}
+    assert len(CATALOGO) == 8 and len(CATALOGO_DE3) == 25
+    assert len(DISCREPANCIAS) == 2 and len(NO_SOPORTADOS) == 2
+    # casos enteros que coinciden: DE3-01, 08 y 09; DE3-02 y 11 discrepan en una cifra;
+    # UMA-12 queda parcial (y DE3-02 tiene además el fan-out no soportado)
+    assert coinciden.difference(discrepan, no_soportados) == {"UMA-DE3-01", "UMA-DE3-08", "UMA-DE3-09"}

@@ -21,8 +21,9 @@ su error (residuo KCL ≲ 1e-20 en estos casos).
 Discrepancias (``xfail`` estricto: si el motor pasara a coincidir, la prueba falla):
 UMA-DE3-10 (a) ``IDD = −0.491 mA``: el motor da −0.49156 mA; la solución parece truncar
 (redondeada sería −0.492). ``P(MN) = 3.44 mW``: el motor da 0.435 mW para ``I_D·V_DS``; 3.44 mW
-es la potencia que entrega ``VDD`` (7 V × 0.4916 mA). El PDF no está en el repositorio y la
-cifra no se ha podido volver a mirar: se deja como discrepancia, no se ajusta.
+coincide con la potencia que entrega ``VDD`` (7 V × 0.4916 mA). Revisado en el PDF el 2026-12-09
+(pág. 122): la solución escribe ``0.88 V × 0.491 mA = 3.44 mW``, y ese producto da 0.432 mW. Es un
+error aritmético de la solución; se deja como discrepancia, no se ajusta.
 
 No soportado (contado aparte): la «función lógica» de UMA-16/18 (NOR) no la nombra el motor;
 el rango de ``Vi`` con el LED iluminado de UMA-DE3-06 (b) necesita la característica, que con

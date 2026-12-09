@@ -199,6 +199,37 @@ class SolucionTramosBJT:
             return lec.vbe * lec.ib + lec.vce * lec.ic
         return self.tension_elemento(r) * self.corriente(r)
 
+    def balance_potencias(self) -> "BalancePotencias":
+        """Potencia absorbida por cada elemento del circuito (R, fuentes V e I, diodos, BJT y
+        MOS), la consumida y la aportada en total, y qué elementos aportan o consumen. Con
+        el OP no lineal (MOS) los números no son exactos: un elemento con |p| ≤ 1e-15 W no
+        cuenta como que aporte ni que consuma."""
+        tol = TOLERANCIA_NO_LINEAL if self.no_lineal else Fraction(0)
+        pe = {}
+        for r, pines in sorted(self.pines.items()):
+            if r in self.bjt or r in self.mos or r in self.diodos or r in self.corrientes:
+                pe[r] = self.potencia_absorbida(r)
+        aportan = tuple(r for r, p in pe.items() if p < -tol)
+        consumen = tuple(r for r, p in pe.items() if p > tol)
+        return BalancePotencias(consumida=sum((pe[r] for r in consumen), Fraction(0)),
+                                aportada=sum((-pe[r] for r in aportan), Fraction(0)),
+                                aportan=aportan, consumen=consumen, por_elemento=pe)
+
+
+@dataclass(frozen=True)
+class BalancePotencias:
+    """Balance de potencias del circuito resuelto (convenio de elemento pasivo)."""
+
+    #: potencia que consumen los elementos que absorben (Σ de las absorbidas > 0)
+    consumida: Fraction
+    #: potencia que aportan los elementos que entregan (Σ de −absorbida, si absorbida < 0)
+    aportada: Fraction
+    #: refs que aportan potencia y refs que la consumen, en orden alfabético
+    aportan: tuple
+    consumen: tuple
+    #: potencia absorbida por cada elemento
+    por_elemento: dict
+
 
 def _signo(mod: ModeloBJTTramos) -> int:
     return 1 if mod.polaridad == "NPN" else -1
@@ -841,6 +872,7 @@ def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: st
 
 
 __all__ = ["ModeloBJTTramos", "LecturaBJT", "SolucionTramosBJT", "solve_piecewise_bjt",
+           "BalancePotencias",
            "TramoBJT", "CaracteristicaBJT", "caracteristica_bjt", "NivelesLogicos",
            "niveles_logicos",
            "ESTADOS_BJT", "TOPE_COMBINACIONES", "TOLERANCIA_NO_LINEAL"]

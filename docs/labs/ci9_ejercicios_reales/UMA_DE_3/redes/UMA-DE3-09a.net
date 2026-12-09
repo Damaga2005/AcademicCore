@@ -1,0 +1,8 @@
+* UMA-DE3-09 (a) - Examen ITIS 08/09 junio (Malaga 10-6-2009), problema 2 (PDF p. 117; solucion pp. 120-121)
+* Figura 2(a): el inversor RTL cuyos niveles se midieron (VIH = 0.912, VIL = 0.622, VOH = 3, VOL = 0.1 V).
+* VCC = 3 V (V1); entrada va (V2, se barre); RC = R1 (vcc-c); RB = R2 (va-b), RB/RC = 5 (RC = 1k elegido).
+V1 vcc 0 3
+V2 va 0 0
+R1 vcc c 1k
+R2 va b 5k
+Q1 c b 0 QP

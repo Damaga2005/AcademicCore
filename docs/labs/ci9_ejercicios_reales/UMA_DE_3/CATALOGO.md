@@ -38,19 +38,23 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** `I1 = -1 mA`; `I5 = -6 mA`; `V1 = 1 V`; `V2 = 10 V`;
   potencia consumida `150 mW`, aportada únicamente por `V2` (`P(V2) = -150 mW`,
   `P(V1) = 10 mW` consumida).
-- **Netlist (transcrito):** no se transcribe completo: `V1` y `V2` son **las incógnitas** del
-  enunciado y no aparecen valores en la figura.
-- **Llamada al motor:** no aplica.
-- **Respuesta del motor:** no aplica: el motor resuelve circuitos con fuentes conocidas y
-  no despeja el valor de una fuente a partir de tensiones/corrientes medidas (resolución
-  inversa).
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** resolución inversa. Es la carencia 6 del informe UMA_DE, que ya citaba
-  este ejercicio. **2026-12-09:** el motor ya despeja fuentes a partir de medidas
-  (`inverso_tramos.despeja_fuentes`, exacto, probado con fórmulas cerradas). Falta transcribir la
-  topología de la Figura 1: el PDF no estaba disponible en esa sesión y no se inventa. Sigue
-  **no soportado** hasta tener el netlist y la prueba contra la solución.
+- **Netlist (transcrito, 2026-12-09):** `redes/UMA-DE3-01.net`. Figura 1 transcrita del PDF;
+  `C` es la referencia. Cada R está orientada según la flecha de su corriente (`I5` de B a E,
+  como implica la solución con `I5 = −I4 − I3`). `V1` y `V2` llevan 0 como marcador.
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.inverso_tramos import Medida, despeja_fuentes
+  d = despeja_fuentes(c, {}, ["V1", "V2"], [Medida.tension("a", "0", 2),
+                      Medida.tension("b", "0", 4), Medida.corriente("R6", "9E-3")])
+  d.valores; d.solucion.corriente("R1"); d.solucion.corriente("R5")
+  d.solucion.potencia_absorbida("V1"); d.solucion.balance_potencias()
+  ```
+- **Respuesta del motor:** exacta: `V1 = 1 V`; `V2 = 10 V`; `I1 = −1 mA`; `I5 = −6 mA`;
+  `P(V1) = 10 mW`; `P(V2) = −150 mW`; potencia consumida 150 mW, aportada solo por `V2`. Única
+  solución.
+- **Tolerancia:** media unidad de la última cifra impresa (el motor es exacto).
+- **Estado:** **coincide** (7 magnitudes y quién aporta la potencia).
+- **Motivo/nota:** antes del 2026-12-09, no soportado (resolución inversa). Prueba: `tests/test_circuits_inverso_oficial.py`.
 
 ---
 
@@ -68,16 +72,28 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** `NML = 0.522 V`; `NMH = 2.088 V`; `NM = 0.522 V`;
   `n = 36`; `VBEon = 0.662 V` (así está impreso; la tabla da `VIL = 0.622 V` y con 0.622
   salen `n = 36` y `β = 50`); `VCEsat = 0.1 V`; `β = 50`.
-- **Netlist (transcrito):** no se transcribe: la figura solo da el cociente `RBB/RC = 5`, sin
-  valores absolutos, y lo que se pide son niveles lógicos de una familia, no un punto de
-  operación.
-- **Llamada al motor:** no aplica (no hay calculadora de RTL; `CI-CALC-inversor-mos` es
-  solo para inversores MOS y `inversor_mos` no calcula niveles de una puerta RTL).
-- **Respuesta del motor:** no aplica.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** familia lógica RTL con BJT a tramos; el motor no tiene calculadora de
-  niveles lógicos, márgenes de ruido ni fan-out de RTL.
+- **Netlist (transcrito, 2026-12-09):** `redes/UMA-DE3-02.net`. Inversor RTL de la Figura 2(a)
+  con `RC = 1 kΩ` y `RBB = 5 kΩ`: el enunciado solo da el cociente, y los parámetros no dependen
+  de la escala (prueba aparte en `test_circuits_inverso_tramos.py`).
+- **Llamada al motor:**
+  ```python
+  from academic_core.domain.circuits.circuits.inverso_tramos import (
+      Incognita, Objetivo, identifica_parametros)
+  r = identifica_parametros(c, {"Q1": ModeloBJTTramos("Q1", beta=100)}, "V2", "c", 0, 3,
+      [Incognita("Q1", "beta"), Incognita("Q1", "vbe_on"), Incognita("Q1", "vce_sat")],
+      [Objetivo.igual("vih", "0.912"), Objetivo.igual("vil", "0.622"), Objetivo.igual("vol", "0.1")])
+  r.valores; r.niveles.nml; r.niveles.nmh; r.niveles.nm
+  ```
+  `VOH = VCC` no depende del modelo y no entra como especificación.
+- **Respuesta del motor:** exacta: `β = 50`; `VCEsat = 0.1 V`; `VBEon = 0.622 V`; `NML = 0.522 V`;
+  `NMH = 2.088 V`; `NM = 0.522 V`.
+- **Tolerancia:** media unidad de la última cifra impresa.
+- **Estado:** **discrepa**: 5 magnitudes coinciden (`NML`, `NMH`, `NM`, `VCEsat`, `β`); `VBEon`
+  discrepa; el fan-out no está soportado.
+- **Motivo/nota:** `VBEon = 0.662 V` impreso frente a 0.622 V del motor. La solución escribe
+  `VBEon = VIL` y la tabla da `VIL = 0.622 V`: parece una errata, pero queda como discrepancia
+  (`xfail` estricto). El fan-out `n = 36` necesita la puerta cargada con `n` entradas, que el
+  motor no calcula: **no soportado**. Prueba: `tests/test_circuits_inverso_oficial.py`.
 
 ---
 
@@ -259,15 +275,20 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** `ID = 0 A` (`VD = VAC - VBC = -3 V < Vγ`, diodo en corte);
   `I3 = -3 mA`; `V1 = 4 V`; `V2 = 10 V`; potencia consumida `80 mW`, aportada
   únicamente por `V2` (`P(V2) = -80 mW`; `P(V1) = 4 mW` consumida).
-- **Netlist (transcrito):** no se transcribe completo: `V1` y `V2` son **las incógnitas**.
-- **Llamada al motor:** no aplica.
-- **Respuesta del motor:** no aplica (resolución inversa: no hay API que despeje fuentes a
-  partir de medidas).
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** resolución inversa; el diodo en corte no cambia el motivo. **2026-12-09:**
-  `inverso_tramos.despeja_fuentes` despeja fuentes con diodos a tramos. Falta transcribir la Figura 1
-  (PDF no disponible en esa sesión): sigue **no soportado**.
+- **Netlist (transcrito, 2026-12-09):** `redes/UMA-DE3-08.net`. Figura 1 transcrita del PDF; `C`
+  es la referencia. Diodo con ánodo en A y cátodo en B. `I3` va de D a E, como implica la
+  solución con `I3 = (V1 − V2)/R3`.
+- **Llamada al motor:**
+  ```python
+  d = despeja_fuentes(c, {"D1": ModeloDiodo("D1", vgamma=F("0.7"))}, ["V1", "V2"],
+                      [Medida.tension("a", "0", 2), Medida.tension("b", "0", 5)])
+  ```
+- **Respuesta del motor:** exacta: diodo `OFF`; `ID = 0`; `I3 = −3 mA`; `V1 = 4 V`; `V2 = 10 V`;
+  `P(V1) = 4 mW`; `P(V2) = −80 mW`; consumida 80 mW, aportada solo por `V2`. Única solución, sin
+  estados indeterminados.
+- **Tolerancia:** media unidad de la última cifra impresa.
+- **Estado:** **coincide** (7 magnitudes, estado del diodo y quién aporta).
+- **Motivo/nota:** antes del 2026-12-09, no soportado. Prueba: `tests/test_circuits_inverso_oficial.py`.
 
 ---
 
@@ -283,13 +304,17 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Se pide:** `vo1` y `vo2`.
 - **Respuesta oficial:** `vo1 ≈ 2.40 V`; `vo2 = VCEsat = VOL = 0.1 V`; `Q1` en corte,
   `Q2` en saturación y LED iluminado.
-- **Netlist (transcrito):** no se transcribe: solo se da `RB = 5RC` (sin valores absolutos)
-  y el BJT va con modelo a tramos.
-- **Llamada al motor:** no aplica (no hay calculadora de RTL ni de BJT a tramos en circuito).
-- **Respuesta del motor:** no aplica.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** familia lógica RTL con BJT a tramos y LED de tensión umbral.
+- **Netlist (transcrito, 2026-12-09):** `redes/UMA-DE3-09a.net` (inversor de la Figura 2(a), cuyos
+  niveles se midieron) y `redes/UMA-DE3-09.net` (cadena de la Figura 2(c)/2.1: dos RTL y el LED
+  con su `R`). `RC = 1 kΩ` y `RB = R = 5 kΩ`, porque el enunciado solo da `RB = 5·RC` y `R = RB`.
+- **Llamada al motor:** `identifica_parametros` sobre la Figura 2(a) con los niveles medidos
+  (`VIH`, `VIL`, `VOL`), como en DE3-02. Después, `solve_piecewise_bjt` sobre la cadena, con ese
+  modelo para `Q1` y `Q2` («inversores idénticos») y el LED con `Vγ = 1.2 V`.
+- **Respuesta del motor:** `Q1` CORTE, `Q2` SATURACION, LED ON (única combinación);
+  `vo1 = 2.40314… V`; `vo2 = 0.1 V`.
+- **Tolerancia:** media unidad de la última cifra impresa (`≈ 2.40`).
+- **Estado:** **coincide** (2 magnitudes y los estados).
+- **Motivo/nota:** antes del 2026-12-09, no soportado (sin netlist ni modelo). Prueba: `tests/test_circuits_inverso_oficial.py`.
 
 ---
 
@@ -319,9 +344,11 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
 - **Estado:** **discrepa** (4 magnitudes coinciden; `IDD (a)` y `P(MN) (a)` no)
 - **Motivo/nota:** `IDD = −0.491 mA` impreso frente a −0.49156 mA: la solución parece truncar
-  (redondeado, −0.492). `P(MN) = 3.44 mW` impreso es la potencia que entrega `VDD`
-  (7 V × 0.4916 mA), no la que disipa `MN`. El PDF no está en el repositorio y no se ha podido
-  volver a mirar: queda como discrepancia (`xfail` estricto en `tests/test_circuits_mos_tramos_oficial.py`), no se ajusta.
+  (redondeado, −0.492). `P(MN) = 3.44 mW` impreso coincide con la potencia que entrega `VDD`
+  (7 V × 0.4916 mA), no con la que disipa `MN`. **Revisado en el PDF el 2026-12-09** (pág. 122):
+  la solución escribe `PMN = 0.88 V × 0.491 mA = 3.44 mW`, pero ese producto da 0.432 mW. Es un
+  error aritmético de la solución; el motor da 0.435 mW porque usa `VDS = 0.885 V`. Queda como
+  discrepancia (`xfail` estricto en `tests/test_circuits_mos_tramos_oficial.py`), no se ajusta.
 
 ---
 
@@ -339,15 +366,23 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Se pide:** `vi`, `P(VCC)`, `P(vi)`, `P(D)`, `P(Q)`.
 - **Respuesta oficial:** `vi = 0.9 V`; `P(VCC) = -15.205 mW` (aportada);
   `P(vi) = 9.9 µW` (consumida); `P(D) = 0.7 mW`; `P(Q) = 3.414 mW`.
-- **Netlist (transcrito):** no se transcribe completo: `vi` es **la incógnita** del
-  enunciado.
-- **Llamada al motor:** no aplica.
-- **Respuesta del motor:** no aplica.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** BJT a tramos (sin `Is`) y resolución inversa para `vi`. **2026-12-09:**
-  `inverso_tramos.despeja_fuentes` resuelve «`vi` tal que `vo` = valor» con BJT y diodos a tramos.
-  Falta transcribir la Figura 1 (PDF no disponible en esa sesión): sigue **no soportado**.
+- **Netlist (transcrito, 2026-12-09):** `redes/UMA-DE3-11.net`. Figura 1 transcrita del PDF;
+  `parse_spice` renombra `RB`, `RC`…, así que el netlist usa `R1`–`R5` con la correspondencia en
+  su cabecera. `vi` (`V2`) lleva 0 como marcador.
+- **Llamada al motor:**
+  ```python
+  d = despeja_fuentes(c, {"D1": ModeloDiodo("D1", vgamma=F("0.7")),
+                          "Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=F("0.7"), vce_sat=F("0.2"))},
+                      ["V2"], [Medida.tension("o", "0", "1.7")])
+  ```
+- **Respuesta del motor:** exacta: D ON, Q ACTIVA (única solución); `vi = 0.9 V`;
+  `P(VCC) = −15.205 mW`; `P(D) = 0.7 mW`; `P(Q) = 3.414 mW`; `P(vi) = 10.8 µW`.
+- **Tolerancia:** media unidad de la última cifra impresa.
+- **Estado:** **discrepa**: 4 magnitudes y los estados coinciden; `P(vi)` no.
+- **Motivo/nota:** `P(vi) = 9.9 µW` impreso. La solución calcula
+  `Ii = IRB1 − (IB + IRB2) = 0.041 − (0.02 + 0.009)` mA y escribe 0.011 mA, cuando la resta da
+  0.012 mA (0.9 V × 0.012 mA = 10.8 µW, lo que da el motor). Es un error aritmético de la
+  solución; queda como discrepancia (`xfail` estricto), no se ajusta. Prueba: `tests/test_circuits_inverso_oficial.py`.
 
 ---
 

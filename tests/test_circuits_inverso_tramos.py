@@ -214,3 +214,19 @@ def test_niveles_logicos_transicion_que_no_empieza_en_voh_se_rechaza():
     ))
     with pytest.raises(EntradaInvalida, match="transición"):
         niveles_logicos(car)
+
+
+def test_balance_potencias_formula_cerrada():
+    # V1 = 10 V con R1 = 1k y R2 = 4k en serie: I = 2 mA; P(R1) = 4 mW, P(R2) = 16 mW,
+    # V1 aporta 20 mW. Con un diodo de Vγ = 0.7 V en serie: I = 9.3/5k, P(D) = 0.7·I.
+    from academic_core.domain.circuits.circuits.inverso_tramos import _solucion_lineal
+    b = _solucion_lineal(red("V1 a 0 10\nR1 a m 1k\nR2 m 0 4k\n")).balance_potencias()
+    assert b.consumida == b.aportada == F(20, 1000)
+    assert b.aportan == ("V1",) and b.consumen == ("R1", "R2")
+    assert b.por_elemento["R1"] == F(4, 1000) and b.por_elemento["R2"] == F(16, 1000)
+    s = solve_piecewise_bjt(red("V1 a 0 10\nR1 a m 1k\nD1 m n DX\nR2 n 0 4k\n.model DX D\n"),
+                            {"D1": ModeloDiodo("D1", vgamma=F("0.7"))})
+    b = s.balance_potencias()
+    i = F("9.3") / 5000
+    assert b.por_elemento["D1"] == F("0.7") * i and b.aportada == 10 * i == b.consumida
+    assert b.consumen == ("D1", "R1", "R2")

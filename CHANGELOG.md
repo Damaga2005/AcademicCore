@@ -15,8 +15,13 @@
   - Da una solución, sin prueba de unicidad (`unicidad_probada = False`).
 - Defecto corregido en `tramos_bjt.niveles_logicos`: si la transición no empezaba en VOH o no acababa en VOL, escapaba un `StopIteration`. Ahora lanza `EntradaInvalida`.
 - Regla 11: `tests/test_circuits_inverso_oficial.py`. UMA-12 pasa de no soportado a **parcial**: coinciden exactas 8 magnitudes (niveles, NM, `VBEon = 0.622 V`, `VCEsat = 0.1 V`, `β = 50`); `RC` por `PCC = 3 mW` sigue no soportado.
-- UMA-DE3-01, 08 y 11 tienen ya la capacidad en el motor (`despeja_fuentes`). Siguen **no soportados**: sus figuras no están transcritas y el PDF no estaba disponible en la sesión.
-- Unitarias: `tests/test_circuits_inverso_tramos.py` (15). Comprueban fórmulas cerradas (lineal, diodo y RTL), un diferencial contra `solve_piecewise_bjt`, la invariancia a la escala de RC/RBB, los casos indeterminado, incompatible y no exacto, los rechazos y la regresión de `niveles_logicos`.
+- `SolucionTramosBJT.balance_potencias()`: potencia absorbida por cada elemento, consumida y aportada en total, y qué elementos aportan o consumen.
+- Figuras de UMA-DE3-01, 02, 08, 09 y 11 transcritas del PDF aportado por el usuario (`redes/`).
+  - **Coinciden**: DE3-01, 08 y 09.
+  - **Discrepan** en una cifra impresa: DE3-02 (`VBEon` 0.662 frente a `VIL` = 0.622) y DE3-11 (`P(vi)` 9.9 µW por una resta mal hecha en la solución; el motor da 10.8 µW). Las dos van como `xfail` estricto.
+  - **No soportado**: el fan-out de DE3-02.
+- DE3-10: con el PDF se confirmó que `P(MN) = 3.44 mW` es un error aritmético de la solución (`0.88 V × 0.491 mA` = 0.432 mW).
+- Unitarias: `tests/test_circuits_inverso_tramos.py` (16). Comprueban fórmulas cerradas (lineal, diodo y RTL), un diferencial contra `solve_piecewise_bjt`, la invariancia a la escala de RC/RBB, los casos indeterminado, incompatible y no exacto, los rechazos, la regresión de `niveles_logicos` y el balance de potencias.
 - No demuestra: unicidad de la identificación, ni el despeje con MOS o de parámetros que no sean fuentes (`despeja_fuentes` no los admite).
 
 ## 2026-12-08 — Circuitos: MOS de vaciamiento y MOS junto a diodos/BJT a tramos

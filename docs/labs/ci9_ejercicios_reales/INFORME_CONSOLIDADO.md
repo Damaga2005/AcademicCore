@@ -167,9 +167,8 @@ Nuevo módulo `academic_core.domain.circuits.circuits.inverso_tramos`, con dos e
     elige una solución.
   - El circuito con las fuentes despejadas se resuelve de nuevo desde cero, como segundo camino.
   - Pruebas con fórmulas cerradas y diferenciales, en `tests/test_circuits_inverso_tramos.py`.
-  - **Sin validación oficial todavía.** UMA-DE3-01, 08 y 11 serían sus casos, pero el PDF de
-    los exámenes no estaba disponible en la sesión y las figuras no están transcritas: no se
-    inventa la topología. Siguen como **no soportado** («falta transcribir la figura»).
+  - Validación oficial: UMA-DE3-01, 08 y 11, con las figuras transcritas el mismo día del PDF que
+    aportó el usuario (ver la tabla).
 - **`identifica_parametros`**: parámetros del modelo a tramos (`β`, `VBEon`, `VCEsat`…), o el
   valor de una R o fuente, a partir de especificaciones lógicas (`VOH … LS` y relaciones como
   `NMH = 4·NML`).
@@ -180,6 +179,15 @@ Nuevo módulo `academic_core.domain.circuits.circuits.inverso_tramos`, con dos e
 | Caso | Antes | Ahora |
 |---|---|---|
 | UMA-12 | no soportado | **parcial** (8 magnitudes exactas: niveles, `NM`, `VBEon`, `VCEsat`, `β`; `RC` por `PCC` no soportado) |
+| UMA-DE3-01 | no soportado | **coincide** (fuentes despejadas, corrientes y balance de potencias) |
+| UMA-DE3-08 | no soportado | **coincide** (ídem, con el diodo en corte) |
+| UMA-DE3-09 | no soportado | **coincide** (modelo identificado de los niveles medidos; cadena RTL con LED) |
+| UMA-DE3-02 | no soportado | **discrepa** (5 coinciden; `VBEon` impreso 0.662 frente a `VIL` = 0.622; fan-out no soportado) |
+| UMA-DE3-11 | no soportado | **discrepa** (4 coinciden; `P(vi)` impreso 9.9 µW por una resta mal hecha en la solución; motor 10.8 µW) |
+
+Además, `SolucionTramosBJT.balance_potencias()` da la potencia consumida y la aportada, y qué
+elementos aportan. Con el PDF se revisó DE3-10: `P(MN)` impreso es `0.88 V × 0.491 mA = 3.44 mW`,
+y ese producto da 0.432 mW (error aritmético de la solución).
 
 Prueba: `tests/test_circuits_inverso_oficial.py`. Defecto corregido de paso: `niveles_logicos`
 dejaba escapar `StopIteration` si la transición no empezaba en `VOH` o no acababa en `VOL`.

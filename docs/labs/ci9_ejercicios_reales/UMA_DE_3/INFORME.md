@@ -11,10 +11,10 @@ Fecha: 2026-12-07.
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **12** |
 | En alcance (enunciado, datos y respuesta oficial transcritos) | 11 |
-| **coincide** | **2** (UMA-DE3-04, 12; desde el 2026-12-08) |
-| **discrepa** | **1** (UMA-DE3-10: 4 magnitudes coinciden, 2 no; desde el 2026-12-08) |
+| **coincide** | **5** (UMA-DE3-04, 12 desde el 2026-12-08; UMA-DE3-01, 08, 09 desde el 2026-12-09) |
+| **discrepa** | **3** (UMA-DE3-10: 4 coinciden, 2 no; UMA-DE3-02: 5 coinciden, `VBEon` no y fan-out no soportado; UMA-DE3-11: 4 coinciden, `P(vi)` no) |
 | **parcial** | **3** (UMA-DE3-05, UMA-DE3-07; UMA-DE3-06 desde el 2026-12-08) |
-| **no soportado** | **5** (UMA-DE3-01, 02, 08, 09, 11) |
+| **no soportado** | **0** |
 | **excluido** | **1** (UMA-DE3-03: sin solución oficial en el examen y duplicado de UMA-03) |
 
 Los problemas de teoría (tipos de diodos, corriente en semiconductores, inversor CMOS
@@ -28,6 +28,21 @@ a diodos y BJT a tramos (`tramos_bjt`), UMA-DE3-04 y 12 pasan a **coincide**, UM
 UMA-DE3-10 a **discrepa**: `IDD` y `P(MN)` del apartado (a) no casan con la cifra impresa (ver
 el catálogo). Prueba en `tests/test_circuits_mos_tramos_oficial.py`. UMA-DE3-02 y 09 (familias
 RTL con BJT a tramos) no se han vuelto a intentar con `tramos_bjt` en esta revisión.
+
+**Revisión 2026-12-09:** el usuario aportó el PDF y se transcribieron las figuras de UMA-DE3-01, 02,
+08, 09 y 11 (`redes/`). Con `inverso_tramos` (`despeja_fuentes` e `identifica_parametros`) y
+`balance_potencias`:
+
+- **coincide**: UMA-DE3-01, 08 y 09;
+- **discrepa**: UMA-DE3-02 y 11, cada uno en una cifra impresa que no cuadra con la propia
+  solución. En DE3-02, `VBEon = 0.662` frente a `VIL = 0.622`. En DE3-11, la solución resta
+  0.041 − 0.029 mA y escribe 0.011 mA en vez de 0.012, así que da `P(vi)` = 9.9 µW en lugar de
+  10.8 µW;
+- **no soportado**: el fan-out de DE3-02.
+
+Con el PDF también se revisó la discrepancia de DE3-10: la solución imprime
+`0.88 V × 0.491 mA = 3.44 mW`, y ese producto da 0.432 mW. Prueba en
+`tests/test_circuits_inverso_oficial.py`.
 
 ## Lo que el motor resolvió
 
