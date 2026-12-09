@@ -66,6 +66,7 @@ TOLERANCIA_REDONDEO = Fraction(1, 10**20)
 #: residuo máximo (V) que ``identifica_parametros`` acepta si no encuentra fracción exacta
 TOLERANCIA_IDENTIFICA = Fraction(1, 10**9)
 NIVELES = ("voh", "vol", "vil", "vih", "nml", "nmh", "nm", "tw", "ls")
+CONSUMOS = ("consumo_entrada_alta", "consumo_entrada_baja")
 
 
 # --------------------------------------------------------------------------- #
@@ -343,12 +344,17 @@ class Incognita:
 
     ref: str
     campo: str = "valor"
+    #: otras R que conservan su cociente con ``ref`` (p. ej. ``RBB/RC = 5``: al cambiar RC,
+    #: RBB cambia en la misma proporción). Solo con ``campo = "valor"`` de una R.
+    proporcionales: tuple = ()
 
 
 @dataclass(frozen=True)
 class Objetivo:
     """Una especificación: ``a = valor`` o, con ``b``, ``a = factor·b``. ``a`` y ``b`` son
-    nombres de nivel lógico: voh, vol, vil, vih, nml, nmh, nm, tw, ls."""
+    nombres de nivel lógico (voh, vol, vil, vih, nml, nmh, nm, tw, ls) o de consumo estático
+    (``consumo_entrada_alta``, ``consumo_entrada_baja``: potencia que entrega la alimentación con
+    la entrada a VOH o a VOL; necesitan ``alimentacion`` en :func:`identifica_parametros`)."""
 
     a: str
     valor: Fraction | None = None
@@ -384,14 +390,18 @@ _CAMPOS_BJT = ("beta", "vbe_on", "vce_sat", "vbe_sat", "vbc_on")
 _CAMPOS_DIODO = ("vgamma", "rs")
 
 
-def _aplica(circuito, modelos, incs, p):
+def _aplica(circuito, modelos, incs, p, prop=None):
     mods = dict(modelos)
     comp_vals = {}
+    comps = {c.ref.upper(): c for c in circuito.components}
     for (ref, campo), v in zip(incs, p):
         if ref in mods:
             mods[ref] = replace(mods[ref], **{campo: Fraction(v)})
         else:
             comp_vals[ref] = Fraction(v)
+            for otra in (prop or {}).get(ref, ()):
+                # conserva el cociente otra/ref del circuito dado
+                comp_vals[otra] = _valor_de(comps[otra]) * Fraction(v) / _valor_de(comps[ref])
     circ = _con_valores(circuito, comp_vals) if comp_vals else circuito
     return circ, mods
 
@@ -402,31 +412,40 @@ def _dec(x: float) -> Fraction:
     return Fraction(f"{x:.15g}")
 
 
-def _nivel(niv, nombre: str) -> Fraction:
-    return getattr(niv, nombre)
-
-
-def _residuos(circuito, modelos, incs, objs, p, fuente, salida, desde, hasta):
-    circ, mods = _aplica(circuito, modelos, incs, p)
+def _residuos(circuito, modelos, incs, objs, p, fuente, salida, desde, hasta,
+              alimentacion=None, prop=None):
+    from academic_core.domain.circuits.circuits.tramos_bjt import consumo_estatico
+    circ, mods = _aplica(circuito, modelos, incs, p, prop)
     car = caracteristica_bjt(circ, mods, fuente, salida, desde, hasta)
     niv = niveles_logicos(car)
+    cons = None
+    if any(n in CONSUMOS for o in objs for n in (o.a, o.b)):
+        cons = consumo_estatico(circ, mods, alimentacion, fuente, niv)
+
+    def val(nombre):
+        if nombre == "consumo_entrada_alta":
+            return cons.entrada_alta
+        if nombre == "consumo_entrada_baja":
+            return cons.entrada_baja
+        return getattr(niv, nombre)
     r = []
     for o in objs:
-        va = _nivel(niv, o.a)
-        r.append(va - (o.valor if o.b is None else o.factor * _nivel(niv, o.b)))
+        r.append(val(o.a) - (o.valor if o.b is None else o.factor * val(o.b)))
     return r, circ, mods, car, niv
 
 
 def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida: str,
                           desde, hasta, incognitas, objetivos, max_iter: int = 60,
+                          alimentacion: str | None = None,
                           traza: Traza | None = None) -> Identificacion:
     """Parámetros ``incognitas`` (:class:`Incognita`) tales que la característica
     ``V(salida)`` frente a ``fuente`` en ``[desde, hasta]`` cumple ``objetivos``
-    (:class:`Objetivo`). Tantos objetivos como incógnitas."""
+    (:class:`Objetivo`). Tantos objetivos como incógnitas. ``alimentacion``: la fuente cuya
+    potencia es el consumo estático (solo si algún objetivo es de consumo)."""
     traza = Traza() if traza is None else traza
     mods_u = {r.upper(): m for r, m in modelos.items()}
     comps = {c.ref.upper(): c for c in circuito.components}
-    incs, p0 = [], []
+    incs, p0, prop = [], [], {}
     for inc in incognitas:
         ref = inc.ref.upper()
         if ref in mods_u:
@@ -445,6 +464,14 @@ def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida:
             if c.ref.upper() == fuente.upper():
                 raise EntradaInvalida(f"{ref} es la fuente barrida: no puede ser incógnita")
             ini = _valor_de(c)
+        if inc.proporcionales:
+            if ref in mods_u or comps[ref].type.upper() != "R":
+                raise EntradaInvalida(f"{ref}: solo una R arrastra a otras en proporción")
+            for o in inc.proporcionales:
+                co = comps.get(o.upper())
+                if co is None or co.type.upper() != "R":
+                    raise EntradaInvalida(f"{o}: lo proporcional a {ref} debe ser una R del circuito")
+            prop[ref] = tuple(o.upper() for o in inc.proporcionales)
         incs.append((ref, inc.campo))
         p0.append(float(ini))
     if len(set(incs)) != len(incs):
@@ -452,8 +479,10 @@ def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida:
     objs = list(objetivos)
     for o in objs:
         for n in (o.a, o.b):
-            if n is not None and n not in NIVELES:
-                raise EntradaInvalida(f"especificación {n!r}: son {', '.join(NIVELES)}")
+            if n is not None and n not in NIVELES + CONSUMOS:
+                raise EntradaInvalida(f"especificación {n!r}: son {', '.join(NIVELES + CONSUMOS)}")
+            if n in CONSUMOS and alimentacion is None:
+                raise EntradaInvalida(f"{n} necesita la fuente de alimentación (alimentacion=…)")
     if len(objs) != len(incs) or not incs:
         raise EntradaInvalida(f"{len(objs)} especificaciones para {len(incs)} incógnitas: "
                               "deben ser tantas como incógnitas (y al menos una)")
@@ -462,7 +491,7 @@ def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida:
     def f(p):
         try:
             r = _residuos(circuito, mods_u, incs, objs, [_dec(x) for x in p],
-                          fuente, salida, desde, hasta)[0]
+                          fuente, salida, desde, hasta, alimentacion, prop)[0]
         except (EntradaInvalida, ModeloInconsistente, ValueError, ZeroDivisionError, KeyError,
                 StopIteration):
             return None
@@ -517,7 +546,8 @@ def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida:
         if any(_pot25(c.denominator) != c.denominator for c in cand):
             continue   # no entra exacto en el circuito (Quantity es Decimal)
         try:
-            rr = _residuos(circuito, mods_u, incs, objs, cand, fuente, salida, desde, hasta)
+            rr = _residuos(circuito, mods_u, incs, objs, cand, fuente, salida, desde, hasta,
+                           alimentacion, prop)
         except (EntradaInvalida, ModeloInconsistente, ValueError, ZeroDivisionError, KeyError,
                 StopIteration):
             continue
@@ -526,7 +556,8 @@ def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida:
             break
     if elegido is None:
         cand = [_dec(x) for x in p]
-        elegido = (cand, _residuos(circuito, mods_u, incs, objs, cand, fuente, salida, desde, hasta))
+        elegido = (cand, _residuos(circuito, mods_u, incs, objs, cand, fuente, salida, desde, hasta,
+                                   alimentacion, prop))
     cand, (rr, circ, mods, car, niv) = elegido
     residuo = max(abs(x) for x in rr)
     if residuo > TOLERANCIA_IDENTIFICA:
@@ -541,5 +572,5 @@ def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida:
 
 
 __all__ = ["Medida", "SolucionInversa", "despeja_fuentes", "Incognita", "Objetivo",
-           "Identificacion", "identifica_parametros", "NIVELES", "TOLERANCIA_REDONDEO",
+           "Identificacion", "identifica_parametros", "NIVELES", "CONSUMOS", "TOLERANCIA_REDONDEO",
            "TOLERANCIA_IDENTIFICA"]

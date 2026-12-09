@@ -48,10 +48,13 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `NML = 2.25`; `NMH = 2.5068`; `NM = 2.25`; `TW = 0.0432`; `LS = 4.8` (V, exactos).
   `PCC`: el motor no lo calcula.
 - **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
-- **Estado:** **parcial** (9 magnitudes coinciden; `PCC = 12 mW` no soportado)
-- **Motivo/nota:** la solución redondea a dos decimales (`2.49`, `2.51`, `0.04`). `PCC` no se
-  ajusta: no se identifica la definición que da 12 mW (la media de los dos estados daría
-  6 mW). Prueba: `tests/test_circuits_tramos_bjt_oficial.py`.
+- **Estado:** **coincide** (10 magnitudes, `PCC` incluido desde el 2026-12-09)
+- **Motivo/nota:** la solución redondea a dos decimales (`2.49`, `2.51`, `0.04`). `PCC`: la
+  solución (pág. 64, c) define el consumo estático como la potencia que aporta `VCC` con la salida a
+  0 lógico (`PCC = VCC·IC`, `IC = 2.4 mA`). El motor lo da con
+  `consumo_estatico(c, M, "V1", "V2", niveles).entrada_alta` = 12 mW exactos. Hasta el 2026-12-08
+  no se ajustó, porque la definición no se había podido identificar (la media daría 6 mW).
+  Prueba: `tests/test_circuits_tramos_bjt_oficial.py`.
 
 ---
 
@@ -88,10 +91,12 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `NM = 261/500 = 0.522 V`. No se prueba que la solución sea única (`unicidad_probada = False`).
   Antes del 2026-12-09: `corre` lanzaba `InvalidCircuitError` (BJT sin `Is`).
 - **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
-- **Estado:** **parcial**: (a) y (b) **coinciden** (8 magnitudes); (c) **no soportado**.
-- **Motivo/nota:** (c) `RC` para un consumo estático de 3 mW: igual que en UMA-11, no hay en el
-  motor una definición de PCC de la puerta que se pueda identificar con la de la solución, y no se
-  ajusta. El netlist fija `RC = 1 kΩ` y `RBB = 5 kΩ` porque el enunciado solo da el cociente. Que
+- **Estado:** **coincide** (9 magnitudes: (a), (b) y, desde el 2026-12-09, (c))
+- **Motivo/nota:** (c) `RC` para un consumo estático de 3 mW. La solución (pág. 74) lo define como
+  la potencia que aporta `VCC` con la salida a 0 lógico. El motor resuelve
+  `identifica_parametros(c, r.modelos, …, [Incognita("R1", proporcionales=("R2",))],
+  [Objetivo.igual("consumo_entrada_alta", "3E-3")], alimentacion="V1")`, que conserva
+  `RBB/RC = 5`, y da `RC = 2900 Ω` exactos. El netlist fija `RC = 1 kΩ` y `RBB = 5 kΩ` porque el enunciado solo da el cociente. Que
   (a) y (b) no dependen de esa escala se prueba aparte (`RC = 7 kΩ`, `RBB = 35 kΩ` da lo mismo).
   Prueba: `tests/test_circuits_inverso_oficial.py`.
 

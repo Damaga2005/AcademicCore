@@ -11,9 +11,9 @@ Rango de esta pasada: exámenes 7 a 11 (págs. 61-98). Fecha: 2026-12-07, reejec
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **11** (10 ejercicios del rango + 1 revisión) |
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
-| **coincide** | **6** en alcance (UMA-13; UMA-14, 15, 17, 19, 20 desde el 2026-12-08) + **1** revisión (UMA-21) |
+| **coincide** | **8** en alcance (UMA-13; UMA-14, 15, 17, 19, 20 desde el 2026-12-08; UMA-11 y 12 desde el 2026-12-09) + **1** revisión (UMA-21) |
 | **discrepa** | **0** |
-| **parcial** | **4** (UMA-11: niveles lógicos sí, `PCC` no; UMA-12: niveles y parámetros del BJT sí, `RC` por `PCC` no; UMA-16 y 18: tabla de `vo` sí, función lógica no) |
+| **parcial** | **2** (UMA-16 y 18: tabla de `vo` sí, función lógica no) |
 | **no soportado** | **0** |
 | **excluido** | 0 |
 
@@ -33,7 +33,9 @@ diodos `Vγ`, UMA-14 (carga de vaciamiento) y UMA-19 pasan a **coincide** y UMA-
 **Revisión 2026-12-09:** con `inverso_tramos.identifica_parametros` (Newton sobre la
 característica exacta, con búsqueda de la fracción que anula los residuos), UMA-12 pasa a
 **parcial**: `VBEon`, `VCEsat`, `β`, los niveles y `NM` coinciden exactos; `RC` para
-`PCC = 3 mW` sigue sin soporte. Prueba en `tests/test_circuits_inverso_oficial.py`.
+`PCC = 3 mW` sigue sin soporte. Prueba en `tests/test_circuits_inverso_oficial.py`. El mismo día,
+con la definición de consumo estático de la solución (potencia de `VCC` con la salida a 0 lógico) en
+`consumo_estatico`, UMA-11 (`PCC = 12 mW`) y UMA-12 (c) (`RC = 2.9 kΩ`) pasan a **coincide**.
 
 ## Lo que el motor resolvió
 

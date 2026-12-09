@@ -22,9 +22,10 @@ Tolerancia: media unidad de la última cifra impresa (el motor da fracciones exa
 solución redondea). Unidades: la cifra oficial se transcribe en unidades SI con la
 potencia de diez del prefijo impreso (``5.8 µA`` → ``"5.8E-6"``).
 
-No soportado (y contado aparte): UMA-11 ``PCC = 12 mW``. No hay en el motor una
-definición de PCC de una puerta que la reproduzca (la media de los dos estados lógicos
-daría 6 mW, así que la solución usa otra definición que no se identifica). No se ajusta.
+UMA-11 ``PCC = 12 mW`` (2026-12-09): la solución (pág. 64, apartado c) define el consumo estático
+como la potencia que aporta ``VCC`` con la salida a 0 lógico, es decir, con una entrada alta. El
+motor la da con ``consumo_estatico(…).entrada_alta``, que pone la entrada a ``VOH``. Antes de esa
+fecha estaba no soportado: la media de los dos estados daría 6 mW, y no se ajustó.
 """
 from __future__ import annotations
 
@@ -37,7 +38,7 @@ import pytest
 from academic_core.domain.circuits.circuits.spice import parse_spice
 from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
 from academic_core.domain.circuits.circuits.tramos_bjt import (
-    ModeloBJTTramos, caracteristica_bjt, niveles_logicos, solve_piecewise_bjt,
+    ModeloBJTTramos, caracteristica_bjt, consumo_estatico, niveles_logicos, solve_piecewise_bjt,
 )
 
 RAIZ = Path(__file__).resolve().parents[1] / "docs" / "labs" / "ci9_ejercicios_reales"
@@ -91,6 +92,12 @@ def n04():
 @pytest.fixture(scope="module")
 def n11():
     return niveles_logicos(caracteristica_bjt(red("UMA_DE_2", "UMA-11"), M11, "V2", "c", 0, 5))
+
+
+@pytest.fixture(scope="module")
+def c11(n11):
+    # consumo estático: potencia de VCC (V1) con la entrada va (V2) a cada nivel lógico
+    return consumo_estatico(red("UMA_DE_2", "UMA-11"), M11, "V1", "V2", n11)
 
 
 @pytest.fixture(scope="module")
@@ -151,6 +158,7 @@ CATALOGO = [
     ("UMA-11", f"{PDF} p.61/63-66 P1", "NM", "2.25", "n11", lambda n: n.nm),
     ("UMA-11", f"{PDF} p.61/63-66 P1", "TW", "0.04", "n11", lambda n: n.tw),
     ("UMA-11", f"{PDF} p.61/63-66 P1", "LS", "4.8", "n11", lambda n: n.ls),
+    ("UMA-11", f"{PDF} p.61/63-66 P1", "PCC", "12E-3", "c11", lambda c: c.entrada_alta),
     # UMA-15: examen ordinario ITIG 05/06, problema 1 (págs. 79 y 81-82)
     ("UMA-15", f"{PDF} p.79/81-82 P1", "fin de corte (vi ≤ 1.4)", "1.4", "car15",
      lambda c: c.intervalos_con("Q1", "CORTE")[0][1]),
@@ -181,10 +189,7 @@ CATALOGO = [
      lambda s: s.potencia_entregada("V1")),
 ]
 
-NO_SOPORTADOS = [
-    ("UMA-11", f"{PDF} p.61/63-66 P1", "PCC", "12E-3",
-     "sin definición de PCC en el motor que reproduzca la cifra; no se ajusta"),
-]
+NO_SOPORTADOS = []
 
 
 @pytest.mark.parametrize("ident,fuente,magnitud,oficial,fix,accesor", CATALOGO,
@@ -224,7 +229,6 @@ def test_recuento():
     no_soportados = {c[0] for c in NO_SOPORTADOS}
     casos = coinciden.union(no_soportados)
     assert casos == {"UMA-01", "UMA-04", "UMA-11", "UMA-15", "UMA-17", "UMA-20"}
-    assert len(CATALOGO) == 45 and len(NO_SOPORTADOS) == 1
-    # UMA-11 queda parcial: tiene magnitudes que coinciden y una no soportada
-    parciales = no_soportados.intersection(coinciden)
-    assert parciales == {"UMA-11"}
+    assert len(CATALOGO) == 46 and len(NO_SOPORTADOS) == 0
+    # desde el 2026-12-09 (PCC con consumo_estatico) no queda ningún caso parcial
+    assert not no_soportados.intersection(coinciden)

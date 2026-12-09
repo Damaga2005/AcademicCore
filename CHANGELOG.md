@@ -20,8 +20,14 @@
   - **Coinciden**: DE3-01, 08 y 09.
   - **Discrepan** en una cifra impresa: DE3-02 (`VBEon` 0.662 frente a `VIL` = 0.622) y DE3-11 (`P(vi)` 9.9 µW por una resta mal hecha en la solución; el motor da 10.8 µW). Las dos van como `xfail` estricto.
   - **No soportado**: el fan-out de DE3-02.
+- `tramos_bjt.consumo_estatico`: potencia de la alimentación con la entrada a VOL y a VOH (la definición de PCC de las soluciones de la UMA). UMA-11 `PCC = 12 mW` pasa a **coincide**.
+- `identifica_parametros`: objetivos `consumo_entrada_alta` y `consumo_entrada_baja` (con `alimentacion=`), e `Incognita(…, proporcionales=(…))`, para R que conservan su cociente. UMA-12 (c), `RC = 2.9 kΩ`, pasa a **coincide**, y UMA-12 entero coincide.
+- `tramos_bjt.fan_out`: máximo número de puertas idénticas en la salida, sin que la alta baje de VIH ni la baja suba de VIL.
+  - Exacto, con búsqueda doblando y por bisección. Las copias se enumeran todas en el mismo estado: es un límite declarado.
+  - El fan-out de UMA-DE3-02, `n = 36`, coincide.
+- Nueva prueba de regla 11, `tests/test_circuits_tramos_potencias_oficial.py`: UMA-09 (potencias con `balance_potencias`) y UMA-DE3-05 (corrientes de rama y potencias del BJT saturado). Las dos pasan de parcial a **coincide**. `RB2 = 2/3 kΩ` en `UMA-DE3-05.net` va ahora como `{2k/3}`.
 - DE3-10: con el PDF se confirmó que `P(MN) = 3.44 mW` es un error aritmético de la solución (`0.88 V × 0.491 mA` = 0.432 mW).
-- Unitarias: `tests/test_circuits_inverso_tramos.py` (16). Comprueban fórmulas cerradas (lineal, diodo y RTL), un diferencial contra `solve_piecewise_bjt`, la invariancia a la escala de RC/RBB, los casos indeterminado, incompatible y no exacto, los rechazos, la regresión de `niveles_logicos` y el balance de potencias.
+- Unitarias: `tests/test_circuits_inverso_tramos.py` (20; las 4 nuevas: consumo estático, R proporcional y fan-out 34 y 0 frente a sus fórmulas cerradas). Comprueban fórmulas cerradas (lineal, diodo y RTL), un diferencial contra `solve_piecewise_bjt`, la invariancia a la escala de RC/RBB, los casos indeterminado, incompatible y no exacto, los rechazos, la regresión de `niveles_logicos` y el balance de potencias.
 - No demuestra: unicidad de la identificación, ni el despeje con MOS o de parámetros que no sean fuentes (`despeja_fuentes` no los admite).
 
 ## 2026-12-08 — Circuitos: MOS de vaciamiento y MOS junto a diodos/BJT a tramos

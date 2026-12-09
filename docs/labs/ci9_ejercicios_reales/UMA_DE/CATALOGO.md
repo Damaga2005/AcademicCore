@@ -277,19 +277,21 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** D1 en corte y D2 conduciendo; `vo = 3 V`; `P = 7.5 mW`
   (`P(V) = 3 mW` y `P(I) = 4.5 mW` aportados).
 - **Netlist (transcrito):** `redes/UMA-09.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-09):**
   ```python
-  s = solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="IDEAL", vgamma=Fraction(0)),
-                          "D2": ModeloDiodo("D2", kind="IDEAL", vgamma=Fraction(0))})
-  s.estados; s.solucion.tensiones; s.solucion.corrientes
+  s = solve_piecewise_bjt(c, {"D1": ModeloDiodo("D1", kind="IDEAL", vgamma=Fraction(0)),
+                              "D2": ModeloDiodo("D2", kind="IDEAL", vgamma=Fraction(0))})
+  s.estados; s.v("y"); s.balance_potencias(); s.potencia_absorbida("V1"); s.potencia_absorbida("I1")
   ```
-- **Respuesta del motor:** `{'D1': 'OFF', 'D2': 'ON'}`; `V(vo) = 3 V`;
-  `I(D2) = 1.5 mA`; `I(R1) = 0.5 mA`; `I(I1) = 1 mA`; `V(n) = 4.5 V`.
-- **Tolerancia:** 1·10⁻¹² (aritmética exacta); potencia: no aplica.
-- **Estado:** **parcial**
-- **Motivo/nota:** `vo` y los estados coinciden. La API `tramos` no devuelve potencias:
-  el test las compone de las tensiones y corrientes del motor (`6 V·0.5 mA + 4.5 V·1 mA = 7.5 mW`),
-  de modo que la parte de potencia no la produce el motor.
+- **Respuesta del motor:** `{'D1': 'OFF', 'D2': 'ON'}`; `vo = V(y) = 3 V` (tensión en `R4`,
+  `vo = R4·ID2` en la solución); potencia consumida 7.5 mW; `P(V) = −3 mW` y `P(I) = −4.5 mW`
+  (aportadas); aportan `I1` y `V1`. Exacto.
+- **Tolerancia:** media unidad de la última cifra impresa.
+- **Estado:** **coincide** (vo, estados, potencia consumida y la de cada fuente)
+- **Motivo/nota:** hasta el 2026-12-08, parcial: la API `tramos` no devolvía potencias y la prueba
+  las habría tenido que componer. Desde el 2026-12-09, `balance_potencias` y `potencia_absorbida` de
+  `tramos_bjt` las dan. Prueba: `tests/test_circuits_tramos_potencias_oficial.py` (antes no había
+  prueba en el repositorio).
 
 ---
 

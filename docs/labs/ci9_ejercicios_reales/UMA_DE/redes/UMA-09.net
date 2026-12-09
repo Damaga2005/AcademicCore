@@ -1,7 +1,7 @@
 * UMA-09 - Examen extraordinario ITIG 04/05 (PDF p. 71) - problema 2
 * Diodos ideales (ModeloDiodo IDEAL, Vgamma=0). R1=3k, R2=R3=1k, R4=2k,
 * V=6 V, I=1 mA. Topologia transcrita de la Figura 2 y de las ecuaciones de nudos
-* y mallas de la solucion; D1 con anodo en masa, D2 con anodo en n.
+* y mallas de la solucion; D1 con anodo en masa, D2 con anodo en n. vo = V(y) (tension en R4).
 V1 p 0 6
 R1 p n 3k
 I1 0 n 1m

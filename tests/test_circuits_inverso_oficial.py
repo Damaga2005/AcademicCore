@@ -47,12 +47,17 @@ Discrepancias (``xfail`` estricto):
   ``Ii = 0.041 − (0.02 + 0.009)`` mA y escribe 0.011 mA, cuando la resta da 0.012 mA
   (0.9 V × 0.012 mA = 10.8 µW).
 
-No soportado (contado aparte):
+UMA-12 (c) y UMA-DE3-02 (b), resueltos el 2026-12-09:
 
-* UMA-12 (c), ``RC`` para un consumo estático de 3 mW. Igual que en UMA-11, no hay en el motor una
-  definición de PCC de la puerta que se pueda identificar con la de la solución. No se ajusta;
-* UMA-DE3-02 (b), el fan-out ``n = 36``: el motor no tiene un cálculo de fan-out de la puerta RTL
-  cargada.
+* UMA-12 (c), ``RC`` para un consumo estático de 3 mW. La solución (pág. 74) lo define como la
+  potencia que aporta ``VCC`` con la salida a 0 lógico. El motor identifica ``RC`` con el objetivo
+  ``consumo_entrada_alta`` y ``RBB`` proporcional (``RBB/RC = 5``, del enunciado), partiendo del
+  modelo identificado en (b);
+* UMA-DE3-02 (b), el fan-out ``n = 36``: ``fan_out`` conecta ``n`` copias de la puerta a la salida
+  y busca el mayor ``n`` con salida alta ≥ ``VIH`` y baja ≤ ``VIL``. Las copias se enumeran en el
+  mismo estado: es un límite declarado del motor.
+
+No queda nada no soportado en este fichero.
 """
 from __future__ import annotations
 
@@ -69,7 +74,9 @@ from academic_core.domain.circuits.circuits.inverso_tramos import (
 )
 from academic_core.domain.circuits.circuits.spice import parse_spice
 from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
-from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+from academic_core.domain.circuits.circuits.tramos_bjt import (
+    ModeloBJTTramos, fan_out, solve_piecewise_bjt,
+)
 
 RAIZ = Path(__file__).resolve().parents[1] / "docs" / "labs" / "ci9_ejercicios_reales"
 PDF = "31_DE_uma_examenes.pdf"
@@ -102,6 +109,14 @@ def uma12(modelo):
 @pytest.fixture(scope="module")
 def i12():
     return uma12(ModeloBJTTramos("Q1", beta=100))
+
+
+@pytest.fixture(scope="module")
+def i12c(i12):
+    # (c) RC para un consumo estático de 3 mW; RBB/RC = 5 se conserva; modelo de (b)
+    return identifica_parametros(red("UMA_DE_2", "UMA-12"), i12.modelos, "V2", "c", 0, 3,
+                                 [Incognita("R1", proporcionales=("R2",))],
+                                 [Objetivo.igual("consumo_entrada_alta", "3E-3")], alimentacion="V1")
 
 
 @pytest.fixture(scope="module")
@@ -139,6 +154,13 @@ MEDIDOS_RTL = [Objetivo.igual("vih", "0.912"), Objetivo.igual("vil", "0.622"),
 def i02():
     return identifica_parametros(red("UMA_DE_3", "UMA-DE3-02"), {"Q1": ModeloBJTTramos("Q1", beta=100)},
                                  "V2", "c", 0, 3, INCOGNITAS_RTL, MEDIDOS_RTL)
+
+
+@pytest.fixture(scope="module")
+def f02(i02):
+    # fan-out: cargas idénticas a la puerta de la Figura 2(a), que comparten VCC (V1)
+    return fan_out(red("UMA_DE_3", "UMA-DE3-02"), i02.modelos, "V2", "c", i02.niveles,
+                   alimentacion=("V1",))
 
 
 @pytest.fixture(scope="module")
@@ -201,6 +223,10 @@ CATALOGO_DE3 = [
     ("UMA-DE3-02", f"{PDF} p.99/102 P2", "NM", "0.522", "i02", lambda r: r.niveles.nm),
     ("UMA-DE3-02", f"{PDF} p.99/102 P2", "VCEsat", "0.1", "i02", lambda r: r.valores[("Q1", "vce_sat")]),
     ("UMA-DE3-02", f"{PDF} p.99/102 P2", "β", "50", "i02", lambda r: r.valores[("Q1", "beta")]),
+    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "fan-out", "36", "f02", lambda f: f.n),
+    # UMA-12 (c): examen extraordinario ITIG 04/05, problema 1 (págs. 71 y 74)
+    ("UMA-12", f"{PDF} p.71/73-74 P1", "RC (PCC = 3 mW)", "2.9E3", "i12c",
+     lambda r: r.valores[("R1", "valor")]),
     # UMA-DE3-09: examen ITIS 08/09 junio, problema 2 (págs. 117 y 120-121)
     ("UMA-DE3-09", f"{PDF} p.117/120-121 P2", "vo1 (≈ 2.40)", "2.40", "s09", lambda s: s.v("n1")),
     ("UMA-DE3-09", f"{PDF} p.117/120-121 P2", "vo2", "0.1", "s09", lambda s: s.v("o2")),
@@ -215,12 +241,7 @@ DISCREPANCIAS = [
      "motor 10.8 µW; la solución resta 0.041 − 0.029 mA y escribe 0.011 en vez de 0.012"),
 ]
 
-NO_SOPORTADOS = [
-    ("UMA-12", f"{PDF} p.71/73-74 P1", "RC (PCC = 3 mW)", "2.9E3",
-     "sin definición de PCC en el motor que reproduzca la de la solución; no se ajusta"),
-    ("UMA-DE3-02", f"{PDF} p.99/102 P2", "fan-out", "36",
-     "sin cálculo de fan-out de la puerta RTL cargada en el motor"),
-]
+NO_SOPORTADOS = []
 
 
 @pytest.mark.parametrize("ident,fuente,magnitud,oficial,accesor", CATALOGO,
@@ -284,8 +305,7 @@ def test_recuento():
     no_soportados = {c[0] for c in NO_SOPORTADOS}
     assert coinciden.union(discrepan, no_soportados) == {
         "UMA-12", "UMA-DE3-01", "UMA-DE3-02", "UMA-DE3-08", "UMA-DE3-09", "UMA-DE3-11"}
-    assert len(CATALOGO) == 8 and len(CATALOGO_DE3) == 25
-    assert len(DISCREPANCIAS) == 2 and len(NO_SOPORTADOS) == 2
-    # casos enteros que coinciden: DE3-01, 08 y 09; DE3-02 y 11 discrepan en una cifra;
-    # UMA-12 queda parcial (y DE3-02 tiene además el fan-out no soportado)
-    assert coinciden.difference(discrepan, no_soportados) == {"UMA-DE3-01", "UMA-DE3-08", "UMA-DE3-09"}
+    assert len(CATALOGO) == 8 and len(CATALOGO_DE3) == 27
+    assert len(DISCREPANCIAS) == 2 and not no_soportados
+    # casos enteros que coinciden: UMA-12, DE3-01, 08 y 09; DE3-02 y 11 discrepan en una cifra
+    assert coinciden.difference(discrepan) == {"UMA-12", "UMA-DE3-01", "UMA-DE3-08", "UMA-DE3-09"}

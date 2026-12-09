@@ -52,7 +52,7 @@ combinaciones (por ejemplo, 8 BJT) porque la enumeración es exhaustiva.
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit, Component
@@ -711,6 +711,211 @@ def niveles_logicos(car: "CaracteristicaBJT") -> NivelesLogicos:
     return NivelesLogicos(voh, vol, vil, vih)
 
 
+@dataclass(frozen=True)
+class ConsumoEstatico:
+    """Potencia que entrega la alimentación de una puerta con la entrada a cada nivel lógico."""
+
+    #: potencia entregada por la alimentación con la entrada a VOL (cero lógico)
+    entrada_baja: Fraction
+    #: potencia entregada por la alimentación con la entrada a VOH (uno lógico)
+    entrada_alta: Fraction
+    #: estados de los elementos en cada caso
+    estados_baja: dict
+    estados_alta: dict
+
+    @property
+    def media(self) -> Fraction:
+        """Media de los dos estados (otra definición de uso común; no la de la UMA)."""
+        return (self.entrada_baja + self.entrada_alta) / 2
+
+
+def consumo_estatico(circuito: Circuit, modelos: dict, alimentacion: str, fuente: str,
+                     niveles: NivelesLogicos) -> ConsumoEstatico:
+    """Potencia que entrega la fuente ``alimentacion`` con la entrada ``fuente`` puesta a
+    ``niveles.vol`` y a ``niveles.voh`` (la salida de una puerta idéntica en cada nivel). Las
+    demás fuentes quedan como están en el circuito. Cada caso se resuelve con
+    :func:`solve_piecewise_bjt`; un valor que no es decimal finito entra redondeado a 28 cifras
+    (``Quantity`` es ``Decimal``)."""
+    from decimal import Decimal
+    from academic_core.domain.circuits.circuits.tramos import _con_entrada
+    comps = {c.ref.upper(): c for c in circuito.components}
+    for r in (alimentacion, fuente):
+        if r.upper() not in comps or comps[r.upper()].type.upper() != "V":
+            raise EntradaInvalida(f"{r}: debe ser una fuente de tensión del circuito")
+    if alimentacion.upper() == fuente.upper():
+        raise EntradaInvalida("la alimentación y la entrada son la misma fuente")
+    out = []
+    for v in (niveles.vol, niveles.voh):
+        x = Fraction(v)
+        sol = solve_piecewise_bjt(
+            _con_entrada(circuito, fuente, Decimal(x.numerator) / Decimal(x.denominator)), modelos)
+        out.append(sol)
+    return ConsumoEstatico(out[0].potencia_entregada(alimentacion), out[1].potencia_entregada(alimentacion),
+                           dict(out[0].estados), dict(out[1].estados))
+
+
+@dataclass(frozen=True)
+class FanOut:
+    """Resultado de :func:`fan_out`."""
+
+    #: máximo número de puertas idénticas que se pueden conectar a la salida
+    n: int
+    #: salida alta y baja con n cargas (y con n + 1, la primera que falla)
+    voh_n: Fraction
+    vol_n: Fraction
+    voh_n_mas_1: Fraction
+    vol_n_mas_1: Fraction
+    #: qué condición falla con n + 1: "VOH < VIH" o "VOL > VIL"
+    falla: str
+
+
+def _copia_carga(circuito: Circuit, modelos: dict, k: int, fuente: str, salida: str,
+                 compartidos: set, usados: set):
+    """Los componentes y modelos de la carga ``k``: la puerta sin su fuente de entrada, con su
+    nodo de entrada unido a ``salida`` y los nodos de ``compartidos`` (masa y alimentación)
+    comunes. Devuelve también ref original -> ref de la copia."""
+    entrada = next(c.pins["+"] for c in circuito.components if c.ref.upper() == fuente.upper())
+
+    def nodo(n):
+        if n == entrada:
+            return salida
+        return n if n in compartidos else f"{n}_k{k}"
+    comps, mods, mapa = [], {}, {}
+    for c in circuito.components:
+        r = c.ref.upper()
+        if r == fuente.upper() or (c.type.upper() == "V" and all(v in compartidos for v in c.pins.values())):
+            continue
+        nuevo = _nuevo_ref(usados, c.type.upper())
+        usados.add(nuevo.upper())
+        mapa[r] = nuevo.upper()
+        comps.append(Component(nuevo, c.type, c.value, {p: nodo(n) for p, n in c.pins.items()},
+                               dict(c.parameters or {})))
+        if r in modelos:
+            mods[nuevo.upper()] = replace(modelos[r], ref=nuevo.upper())
+    return comps, mods, mapa
+
+
+def _salida_simetrica(circuito: Circuit, modelos: dict, grupos: dict, salida: str):
+    """``V(salida)`` enumerando los estados con todas las copias de cada elemento en el mismo
+    estado (``grupos``: ref original -> refs de sus copias). ``None`` si ningún estado vale;
+    error si dos estados válidos dan salidas distintas."""
+    diodos = {r: m for r, m in modelos.items() if isinstance(m, ModeloDiodo)}
+    bjts = {r: m for r, m in modelos.items() if isinstance(m, ModeloBJTTramos)}
+    claves = sorted(grupos)
+    listas = [_estados_de(modelos[grupos[r][0]]) if grupos[r][0] in diodos else ESTADOS_BJT
+              for r in claves]
+    salidas = set()
+    for ts in itertools.product(*listas):
+        est = {}
+        for r, e in zip(claves, ts):
+            for x in grupos[r]:
+                est[x] = e
+        equiv, sust = _equivalente(circuito, diodos, bjts, est)
+        try:
+            inf = resolver_dc(equiv)
+            _kcl(equiv, inf)
+        except Exception:
+            continue
+        t = {k: Fraction(v) for k, v in inf.solucion.tensiones.items()}
+        i = {k: Fraction(v) for k, v in inf.solucion.corrientes.items()}
+        ok, _m = _comprueba(circuito, diodos, bjts, est, equiv, sust, t, i)
+        if ok:
+            salidas.add(_tension(t, equiv, salida, "0"))
+    if len(salidas) > 1:
+        raise ModeloInconsistente(f"con las cargas valen estados con salidas distintas: {salidas}", ())
+    return next(iter(salidas)) if salidas else None
+
+
+def fan_out(circuito: Circuit, modelos: dict, fuente: str, salida: str,
+            niveles: NivelesLogicos, alimentacion=(), tope: int = 4096) -> FanOut:
+    """Máximo número ``n`` de puertas idénticas a ``circuito`` que puede gobernar su salida.
+
+    Cada carga es una copia de la puerta sin su fuente de entrada ``fuente``. Su entrada se une a
+    ``salida`` y comparte masa y los nodos de las fuentes ``alimentacion``. Con ``n`` cargas se
+    exige:
+      - con la entrada a ``VOL``, la salida alta sigue siendo ≥ ``VIH``;
+      - con la entrada a ``VOH``, la baja sigue siendo ≤ ``VIL``.
+
+    ``n`` se busca doblando y luego por bisección: la salida es monótona en ``n``, y que lo sea se
+    comprueba con ``n`` y ``n + 1``. Cada punto se resuelve exacto (MNA en ``Fraction``).
+
+    Límite declarado: las copias se enumeran todas en el **mismo estado** (simetría), así que
+    una solución asimétrica de las cargas no se busca. El tope de ``n`` es ``tope``.
+    """
+    from decimal import Decimal
+    from academic_core.domain.circuits.circuits.tramos import _con_entrada
+    comps = {c.ref.upper(): c for c in circuito.components}
+    if fuente.upper() not in comps or comps[fuente.upper()].type.upper() != "V":
+        raise EntradaInvalida(f"{fuente}: debe ser la fuente de tensión de la entrada")
+    if comps[fuente.upper()].pins["-"] not in ("0", "gnd", "GND"):
+        raise EntradaInvalida(f"{fuente}: su borne − debe ir a masa")
+    if any(c.type.upper() in ("M", "J") for c in circuito.components):
+        raise EntradaInvalida("fan_out solo admite diodos y BJT a tramos")
+    compartidos = {"0", "gnd", "GND"}
+    for a in alimentacion:
+        ca = comps.get(a.upper())
+        if ca is None or ca.type.upper() != "V":
+            raise EntradaInvalida(f"{a}: la alimentación debe ser una fuente de tensión del circuito")
+        compartidos.update(ca.pins.values())
+    if not alimentacion:
+        raise EntradaInvalida("indica la(s) fuente(s) de alimentación compartidas por las cargas")
+    mods_u = {r.upper(): m for r, m in modelos.items()}
+
+    def salidas(n):
+        out = []
+        for v in (niveles.vol, niveles.voh):
+            x = Fraction(v)
+            base = _con_entrada(circuito, fuente, Decimal(x.numerator) / Decimal(x.denominator))
+            c = Circuit(f"{circuito.name} + {n} cargas")
+            for comp in base.components:
+                c.add(comp)
+            usados = {comp.ref.upper() for comp in base.components}
+            mods = dict(mods_u)
+            # grupos de simetría: cada elemento de la puerta solo, y todas sus copias juntas
+            grupos = {r: [r] for r in mods_u}
+            for k in range(1, n + 1):
+                cc, mm, mapa = _copia_carga(circuito, mods_u, k, fuente, salida, compartidos, usados)
+                for comp in cc:
+                    c.add(comp)
+                mods.update(mm)
+                for r in mods_u:
+                    grupos.setdefault(f"{r}@carga", []).append(mapa[r])
+            vo = _salida_simetrica(c, mods, grupos, salida)
+            if vo is None:
+                raise ModeloInconsistente(f"con {n} cargas ningún estado simétrico vale", ())
+            out.append(vo)
+        return out
+
+    def cumple(n):
+        voh, vol = salidas(n)
+        return voh >= niveles.vih and vol <= niveles.vil, voh, vol
+
+    ok1, _a, _b = cumple(1)
+    if not ok1:
+        voh0, vol0 = salidas(0)
+        voh1, vol1 = salidas(1)
+        return FanOut(0, voh0, vol0, voh1, vol1, "VOH < VIH" if voh1 < niveles.vih else "VOL > VIL")
+    lo, hi = 1, 2
+    while True:
+        if hi > tope:
+            raise ModeloInconsistente(f"el fan-out supera el tope de {tope}", ())
+        if not cumple(hi)[0]:
+            break
+        lo, hi = hi, hi * 2
+    while hi - lo > 1:
+        m = (lo + hi) // 2
+        if cumple(m)[0]:
+            lo = m
+        else:
+            hi = m
+    _ok, voh_n, vol_n = cumple(lo)
+    _ok2, voh_n1, vol_n1 = cumple(lo + 1)
+    if _ok2 or not _ok:
+        raise ModeloInconsistente("la salida no es monótona en el número de cargas", ())
+    return FanOut(lo, voh_n, vol_n, voh_n1, vol_n1,
+                  "VOH < VIH" if voh_n1 < niveles.vih else "VOL > VIL")
+
+
 def _clasifica(circuito: Circuit, modelos: dict):
     diodos, bjts = {}, {}
     comps = {c.ref.upper(): c for c in circuito.components}
@@ -872,7 +1077,7 @@ def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: st
 
 
 __all__ = ["ModeloBJTTramos", "LecturaBJT", "SolucionTramosBJT", "solve_piecewise_bjt",
-           "BalancePotencias",
+           "BalancePotencias", "ConsumoEstatico", "consumo_estatico", "FanOut", "fan_out",
            "TramoBJT", "CaracteristicaBJT", "caracteristica_bjt", "NivelesLogicos",
            "niveles_logicos",
            "ESTADOS_BJT", "TOPE_COMBINACIONES", "TOLERANCIA_NO_LINEAL"]

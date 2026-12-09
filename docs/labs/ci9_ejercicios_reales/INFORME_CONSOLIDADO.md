@@ -178,15 +178,28 @@ Nuevo módulo `academic_core.domain.circuits.circuits.inverso_tramos`, con dos e
 
 | Caso | Antes | Ahora |
 |---|---|---|
-| UMA-12 | no soportado | **parcial** (8 magnitudes exactas: niveles, `NM`, `VBEon`, `VCEsat`, `β`; `RC` por `PCC` no soportado) |
+| UMA-12 | no soportado | **coincide** (9 magnitudes exactas: niveles, `NM`, `VBEon`, `VCEsat`, `β` y `RC` por el consumo estático) |
+| UMA-11 | parcial | **coincide** (`PCC = 12 mW` con `consumo_estatico`) |
+| UMA-09 | parcial | **coincide** (potencias con `balance_potencias`) |
+| UMA-DE3-05 | parcial | **coincide** (corrientes de rama y potencias con `solve_piecewise_bjt`) |
 | UMA-DE3-01 | no soportado | **coincide** (fuentes despejadas, corrientes y balance de potencias) |
 | UMA-DE3-08 | no soportado | **coincide** (ídem, con el diodo en corte) |
 | UMA-DE3-09 | no soportado | **coincide** (modelo identificado de los niveles medidos; cadena RTL con LED) |
-| UMA-DE3-02 | no soportado | **discrepa** (5 coinciden; `VBEon` impreso 0.662 frente a `VIL` = 0.622; fan-out no soportado) |
+| UMA-DE3-02 | no soportado | **discrepa** (6 coinciden, fan-out `n = 36` incluido; `VBEon` impreso 0.662 frente a `VIL` = 0.622) |
 | UMA-DE3-11 | no soportado | **discrepa** (4 coinciden; `P(vi)` impreso 9.9 µW por una resta mal hecha en la solución; motor 10.8 µW) |
 
-Además, `SolucionTramosBJT.balance_potencias()` da la potencia consumida y la aportada, y qué
-elementos aportan. Con el PDF se revisó DE3-10: `P(MN)` impreso es `0.88 V × 0.491 mA = 3.44 mW`,
+Además, en `tramos_bjt`:
+
+- `SolucionTramosBJT.balance_potencias()`: la potencia consumida y la aportada, y qué elementos
+  aportan;
+- `consumo_estatico`: la potencia de la alimentación con la entrada a `VOL` y a `VOH`. Es la
+  definición de las soluciones de la UMA (págs. 64 y 74): la potencia de `VCC` con la salida a 0
+  lógico;
+- `fan_out`: el máximo número de puertas idénticas en la salida, con las copias enumeradas en el
+  mismo estado (límite declarado).
+
+`identifica_parametros` admite además el objetivo de consumo y R proporcionales (`RBB/RC`
+constante). Con el PDF se revisó DE3-10: `P(MN)` impreso es `0.88 V × 0.491 mA = 3.44 mW`,
 y ese producto da 0.432 mW (error aritmético de la solución).
 
 Prueba: `tests/test_circuits_inverso_oficial.py`. Defecto corregido de paso: `niveles_logicos`

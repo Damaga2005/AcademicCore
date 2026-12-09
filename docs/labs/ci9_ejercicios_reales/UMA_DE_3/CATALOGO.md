@@ -88,12 +88,13 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
 - **Respuesta del motor:** exacta: `β = 50`; `VCEsat = 0.1 V`; `VBEon = 0.622 V`; `NML = 0.522 V`;
   `NMH = 2.088 V`; `NM = 0.522 V`.
 - **Tolerancia:** media unidad de la última cifra impresa.
-- **Estado:** **discrepa**: 5 magnitudes coinciden (`NML`, `NMH`, `NM`, `VCEsat`, `β`); `VBEon`
-  discrepa; el fan-out no está soportado.
+- **Estado:** **discrepa**: 6 magnitudes coinciden (`NML`, `NMH`, `NM`, `VCEsat`, `β` y, desde el
+  2026-12-09, el fan-out `n = 36`); `VBEon` discrepa.
 - **Motivo/nota:** `VBEon = 0.662 V` impreso frente a 0.622 V del motor. La solución escribe
   `VBEon = VIL` y la tabla da `VIL = 0.622 V`: parece una errata, pero queda como discrepancia
-  (`xfail` estricto). El fan-out `n = 36` necesita la puerta cargada con `n` entradas, que el
-  motor no calcula: **no soportado**. Prueba: `tests/test_circuits_inverso_oficial.py`.
+  (`xfail` estricto). Fan-out: `fan_out(c, r.modelos, "V2", "c", r.niveles, alimentacion=("V1",))`
+  carga la salida con `n` copias de la puerta y da `n = 36`: con 36 cargas `VOH = 0.912 V = VIH`
+  justo, y con 37 baja a 0.905 V. Las copias se enumeran en el mismo estado (límite declarado). Prueba: `tests/test_circuits_inverso_oficial.py`.
 
 ---
 
@@ -167,28 +168,23 @@ inventan. En los fragmentos, `c` es el `Circuit` que devuelve
   `IE = 0.57 mA`; `ICC = -2.37 mA`; `VO = 0.57 V`; `P(VCC) = -11.85 mW`;
   `P(RE) = 0.3249 mW`.
 - **Netlist (transcrito):** `redes/UMA-DE3-05.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-09):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-DE3-05.net").read())
-  corre(c, Analisis("OP"))
+  s = solve_piecewise_bjt(c, {"Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=F("0.63"),
+                                                    vbe_sat=F("0.63"), vce_sat=F("0.2"))})
+  s.estados; s.corriente("Q1.B"); s.corriente("R2"); s.corriente("R3"); s.corriente("Q1.E")
+  s.corriente("V1"); s.v("e"); s.potencia_absorbida("V1"); s.potencia_absorbida("R4")
   ```
-- **Respuesta del motor:** `parse_spice` avisa: «Q1: modelo QMOD no declarado: sin
-  parámetros del motor». `corre` lanza
-  `InvalidCircuitError: Q1: BJT needs exactly parameters ['Bf','Br','Is','Nf','Nr','Vt','polarity'], got []`.
-  La calculadora de punto Q `CI-CALC-bjt-q` sí resuelve la polarización con los datos del
-  enunciado (`Vcc = 5 V`, `R1 = 2 kΩ`, `R2 = 2/3 kΩ`, `RC = 9 kΩ`, `RE = 1 kΩ`,
-  `β = 100`, `VBE = 0.63 V`):
-  `VB = 1.2 V`, `VE = 0.57 V`, `IE = 0.57 mA`, `IC = 0.47 mA`, `VC = 0.77 V`,
-  `VCE = 0.2 V`, región **saturación**.
-- **Tolerancia:** 1 % para `VE`, `IE`, `IC` y la región, porque la solución oficial
-  redondea a dos cifras y la calculadora usa divisor rígido.
-- **Estado:** **parcial**
-- **Motivo/nota:** la calculadora reproduce `VO = VE = 0.57 V`, `IE = 0.57 mA`,
-  `IC = 0.47 mA`, `VCE = 0.2 V` y la región saturada, que responden a (a), (c) en parte y a
-  `VO`; **no** da `IB1`, `IB2`, `IB`, `ICC` ni las potencias de `VCC` y `RE`, que el test
-  tendría que componer.
+  El enunciado da `VBEsat` y no `VBEon`: se usa el mismo valor; con `VBEon = 0.7 V` el estado y
+  las tensiones son los mismos (comprobado). `RB2 = 2/3 kΩ` entra como `{2k/3}`.
+- **Respuesta del motor:** `Q1` SATURACION (único estado); `IC = 0.47 mA` (la medida, que el motor
+  reproduce); `IB = 0.1 mA`; `IB1 = 1.9 mA`; `IB2 = 1.8 mA`; `IE = 0.57 mA`; `ICC = −2.37 mA`;
+  `VO = 0.57 V`; `P(VCC) = −11.85 mW`; `P(RE) = 0.3249 mW`.
+- **Tolerancia:** media unidad de la última cifra impresa.
+- **Estado:** **coincide** (9 magnitudes y el estado)
+- **Motivo/nota:** hasta el 2026-12-08, parcial: solo la calculadora de punto Q (`CI-CALC-bjt-q`),
+  que no daba `IB1`, `IB2`, `ICC` ni las potencias. Desde el 2026-12-09, con `tramos_bjt`. Prueba:
+  `tests/test_circuits_tramos_potencias_oficial.py`.
 
 ---
 

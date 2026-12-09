@@ -230,3 +230,73 @@ def test_balance_potencias_formula_cerrada():
     i = F("9.3") / 5000
     assert b.por_elemento["D1"] == F("0.7") * i and b.aportada == 10 * i == b.consumida
     assert b.consumen == ("D1", "R1", "R2")
+
+
+# ----------------------------------------------------------------- consumo y fan-out
+
+def rtl5(rc="1k", rb="10k"):
+    return red(f"V1 vcc 0 5\nV2 va 0 0\nR1 vcc c {rc}\nR2 va b {rb}\nQ1 c b 0 QX\n.model QX NPN\n")
+
+
+def niveles_de(c, mods):
+    from academic_core.domain.circuits.circuits.tramos_bjt import caracteristica_bjt, niveles_logicos
+    return niveles_logicos(caracteristica_bjt(c, mods, "V2", "c", 0, 5))
+
+
+def test_consumo_estatico_formula_cerrada():
+    # entrada baja: Q en corte, VCC no entrega nada; entrada alta: Q saturado,
+    # P = VCC·(VCC − VCE,sat)/RC = 5·4.8/1k = 24 mW
+    from academic_core.domain.circuits.circuits.tramos_bjt import consumo_estatico
+    mods = {"Q1": ModeloBJTTramos("Q1", beta=50, vbe_on=F("0.7"), vce_sat=F("0.2"))}
+    c = rtl5()
+    ce = consumo_estatico(c, mods, "V1", "V2", niveles_de(c, mods))
+    assert ce.entrada_baja == 0 and ce.entrada_alta == F(24, 1000)
+    assert ce.estados_alta == {"Q1": "SATURACION"} and ce.estados_baja == {"Q1": "CORTE"}
+    with pytest.raises(EntradaInvalida):
+        consumo_estatico(c, mods, "V2", "V2", niveles_de(c, mods))
+
+
+def test_identifica_resistencia_con_proporcional():
+    # PCC (entrada alta) = 5·4.8/RC = 12 mW → RC = 2k; RB conserva RB/RC = 10 → 20k
+    mods = {"Q1": ModeloBJTTramos("Q1", beta=50, vbe_on=F("0.7"), vce_sat=F("0.2"))}
+    r = identifica_parametros(rtl5(), mods, "V2", "c", 0, 5,
+                              [Incognita("R1", proporcionales=("R2",))],
+                              [Objetivo.igual("consumo_entrada_alta", F(12, 1000))], alimentacion="V1")
+    assert r.valores == {("R1", "valor"): 2000} and r.exacto
+    vals = {x.ref: F(x.value.value) for x in r.circuito.components if x.type == "R"}
+    assert vals == {"R1": 2000, "R2": 20000}
+    with pytest.raises(EntradaInvalida):      # consumo sin alimentación
+        identifica_parametros(rtl5(), mods, "V2", "c", 0, 5, [Incognita("R1")],
+                              [Objetivo.igual("consumo_entrada_alta", 1)])
+    with pytest.raises(EntradaInvalida):      # proporcional que no es una R
+        identifica_parametros(rtl5(), mods, "V2", "c", 0, 5,
+                              [Incognita("R1", proporcionales=("V1",))],
+                              [Objetivo.igual("consumo_entrada_alta", 1)], alimentacion="V1")
+
+
+def test_fan_out_formula_cerrada():
+    # n ≤ (VCC − VIH)·RB / ((VIH − VBE,on)·RC), VIH = VBE,on + RB·(VCC − VCE,sat)/(β·RC)
+    # = 0.7 + 10·4.8/50 = 1.66 → n ≤ 3.34·10/0.96 = 34.79 → 34
+    from academic_core.domain.circuits.circuits.tramos_bjt import fan_out
+    mods = {"Q1": ModeloBJTTramos("Q1", beta=50, vbe_on=F("0.7"), vce_sat=F("0.2"))}
+    c = rtl5()
+    niv = niveles_de(c, mods)
+    assert niv.vih == F("1.66")
+    fo = fan_out(c, mods, "V2", "c", niv, alimentacion=("V1",))
+    assert fo.n == 34 and fo.falla == "VOH < VIH"
+    assert fo.voh_n >= niv.vih > fo.voh_n_mas_1
+    # VOH con n cargas: VCC − n·RC·(VOH − VBE,on)/RB → VOH = (VCC + n·0.07)/(1 + n/10)
+    assert fo.voh_n == (5 + 34 * F("0.07")) / (1 + F(34, 10))
+
+
+def test_fan_out_cero_y_rechazos():
+    # β = 1, RB = RC/10: VIH = 0.7 + 0.1·4.8 = 1.18; n ≤ 3.82·0.1/0.48 = 0.795 → 0
+    from academic_core.domain.circuits.circuits.tramos_bjt import fan_out
+    mods = {"Q1": ModeloBJTTramos("Q1", beta=1, vbe_on=F("0.7"), vce_sat=F("0.2"))}
+    c = rtl5("1k", "100")
+    niv = niveles_de(c, mods)
+    assert fan_out(c, mods, "V2", "c", niv, alimentacion=("V1",)).n == 0
+    with pytest.raises(EntradaInvalida):
+        fan_out(c, mods, "V2", "c", niv)            # sin alimentación compartida
+    with pytest.raises(EntradaInvalida):
+        fan_out(c, mods, "R1", "c", niv, alimentacion=("V1",))

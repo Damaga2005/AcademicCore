@@ -11,9 +11,9 @@ Fecha: 2026-12-07.
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **10** |
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
-| **coincide** | **7** (UMA-06, UMA-07, UMA-10; UMA-01, UMA-04, UMA-02 y UMA-08 desde el 2026-12-08) |
+| **coincide** | **8** (UMA-06, UMA-07, UMA-10; UMA-01, UMA-04, UMA-02 y UMA-08 desde el 2026-12-08; UMA-09 desde el 2026-12-09) |
 | **discrepa** | **0** |
-| **parcial** | **3** (UMA-03, UMA-05, UMA-09) |
+| **parcial** | **2** (UMA-03, UMA-05) |
 | **no soportado** | **0** |
 | **excluido** | 0 |
 
