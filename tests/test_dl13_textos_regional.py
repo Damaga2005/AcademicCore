@@ -218,6 +218,7 @@ def _claves_usadas() -> set[str]:
     usadas |= {k for k, v in TX._MODULO.items() if v in textos}
     nombres = {t for v in _registros().values() for t in v}
     usadas |= {k for k, v in TX._DOMINIO.items() if v in nombres}
+    usadas |= {k for k in TX.ES if k.startswith(("descripcion.", "diagnostico_fsm."))}
     return usadas
 
 
@@ -334,9 +335,7 @@ COMPARTIDOS = {"Estado": "título de la barra de estado común (`ui/workspace.py
                "Más acciones": "botón de desbordamiento común (`ui/workspace.py`)"}
 #: mensajes que el dominio o la aplicación componen al vuelo y la vista muestra tal cual
 #: (DL-13 corte 13): siguen fijos; traducirlos pide catalogar los mensajes del dominio
-MENSAJES = {"Circuito vacío.": "descripción textual (`domain/digital/descripcion.py`)",
-            "✔ Diagrama bien formado: cada estado tiene exactamente un arco por combinación.":
-            "comprobación del diagrama (`application/digital_seq.py`)"}
+MENSAJES: dict[str, str] = {}
 #: valor de un selector numérico con su sufijo traducido («600[ ms/evento]»)
 CON_SUFIJO = re.compile(r"[0-9.,]+\[.*\]")
 #: notación que no se traduce: tamaños de memoria y magnitudes con su unidad
@@ -346,8 +345,9 @@ NOTACION = {"1k × 4", "4k × 8", "τ (s)", "T_w (s)"}
 DATOS = {"inv=3 g1=2", "push 1, push 2, pop push 3, pop, pop"}
 #: textos visibles que no cambian con el idioma y no son símbolos. Eran 106 en el corte 10
 #: (nombres de los registros del dominio y de la aplicación); desde el corte 13 son solo
-#: los de ``COMPARTIDOS`` y ``MENSAJES``. Solo puede bajar.
-FIJOS_RESTANTES = 4
+#: los de ``COMPARTIDOS`` y ``MENSAJES``; desde el corte 16, la descripción textual sale del
+#: catálogo y también las cabeceras del diagnóstico de un diagrama. Solo puede bajar.
+FIJOS_RESTANTES = 2
 
 
 @pytest.fixture
@@ -606,3 +606,28 @@ def test_calculadora_de_retardos_con_coma_da_lo_mismo(qapp, en_espanol):
     assert D.calcular("retardo", con_coma, d).valor == D.calcular("retardo", con_punto, d).valor
     v.widgets["estable"].setText("1,5")
     assert v.valores()["estable"] == "1.5"
+
+
+def test_la_descripcion_del_circuito_sale_del_catalogo():
+    """DL-13 corte 16: el dominio define las plantillas en español; el catálogo las lleva y
+    ``textos_descripcion`` da las del idioma en uso. Con el idioma de prueba, cada trozo de la
+    descripción y del resumen cambia, y en español sale lo mismo que el dominio por sí solo."""
+    from academic_core.application.digital_galeria import ejemplo
+    from academic_core.domain.digital import descripcion as D
+    d = ejemplo("semisumador")
+    assert TX.textos_descripcion() == D.TEXTOS
+    assert D.describir(d.elements, d.wires, textos=TX.textos_descripcion()) == D.describir(
+        d.elements, d.wires)
+    TX.TEXTOS["prueba"] = {k: f"[{v}]" for k, v in TX.ES.items()}
+    TX.usar("prueba")
+    try:
+        t = TX.textos_descripcion()
+        assert D.resumen({}, [], t) == "[Circuito vacío.]"
+        r = D.resumen(d.elements, d.wires, t)
+        assert r.startswith("[Circuito con [6 elementos]") and "[2 puertas]" in r, r
+        lineas = D.describir(d.elements, d.wires, {"A": 1, "B": "X"}.get, t)
+        assert all(x.startswith("[") and x.endswith("]") for x in lineas), lineas
+        assert any("[X, desconocido]" in x for x in lineas), lineas
+    finally:
+        TX.usar("es")
+        del TX.TEXTOS["prueba"]

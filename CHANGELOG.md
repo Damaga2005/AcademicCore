@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13 corte 16: la descripción textual del circuito, al catálogo
+
+- La descripción para lectores de pantalla y el resumen del lienzo salen de plantillas: el dominio las define en español y el catálogo de la interfaz las lleva al idioma en uso. El texto en español no cambia.
+- Las cabeceras del diagnóstico de un diagrama de estados, también. Al abrir la página con otro idioma solo quedan fijos «Estado» y «Más acciones» (componentes comunes). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.16.
+
 ## 2026-12-09 - Diseño Digital, DL-13 corte 15: barra de porcentaje al leer una imagen
 
 - «Desde imagen» muestra el avance en porcentaje (antes, una barra de actividad): por fases, con los bucles de OCR repartidos dentro de cada fase y, dentro de una llamada a Tesseract, una estimación por tiempo que no llega al final del paso. R5 pasa a hecho en sus dos imágenes de prueba. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.15.

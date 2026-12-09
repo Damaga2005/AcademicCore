@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
 from fractions import Fraction
@@ -198,10 +199,19 @@ def fsm_de_diagrama(d: Diagrama) -> tuple[F.FSM | None, F.Diagnostico]:
     return F.desde_arcos(d.tipo, d.entradas, d.salidas, estados, d.inicial, arcos, sm), diag
 
 
-def diagnostico_texto(diag: F.Diagnostico) -> str:
+#: cabeceras del diagnóstico de un diagrama (la interfaz pasa las de su catálogo, DL-13 corte 16);
+#: los mensajes de ``fsm.diagnosticar`` van tal cual
+TEXTOS_DIAGNOSTICO: dict[str, str] = {
+    "bien": "✔ Diagrama bien formado: cada estado tiene exactamente un arco por combinación.",
+    "avisos": "✔ Bien formado, con avisos:",
+    "mal": "✘ Mal formado:",
+}
+
+
+def diagnostico_texto(diag: F.Diagnostico, textos: Mapping[str, str] = TEXTOS_DIAGNOSTICO) -> str:
     if diag.bien_formada and not diag.mensajes:
-        return "✔ Diagrama bien formado: cada estado tiene exactamente un arco por combinación."
-    cab = "✔ Bien formado, con avisos:" if diag.bien_formada else "✘ Mal formado:"
+        return textos["bien"]
+    cab = textos["avisos"] if diag.bien_formada else textos["mal"]
     return "\n".join([cab] + [f"  · {m}" for m in diag.mensajes])
 
 

@@ -1311,6 +1311,20 @@ _DOMINIO: dict[str, str] = {
 ES.update(_DOMINIO)
 
 
+#: plantillas de la descripción textual del circuito (dominio, DL-13 corte 16): el dominio las
+#: define en español y el catálogo las lleva como ``descripcion.<clave>``
+from academic_core.domain.digital import descripcion as _DESC
+
+ES.update({f"descripcion.{k}": v for k, v in _DESC.TEXTOS.items()})
+
+
+def _diagnostico() -> dict[str, str]:
+    from academic_core.application.digital_seq import TEXTOS_DIAGNOSTICO
+    return TEXTOS_DIAGNOSTICO
+
+
+ES.update({f"diagnostico_fsm.{k}": v for k, v in _diagnostico().items()})
+
 TEXTOS: dict[str, dict[str, str]] = {"es": ES}
 _actual = "es"
 
@@ -1340,6 +1354,17 @@ def tr(texto: str) -> str:
     return t(_inverso[texto])
 
 
+def textos_descripcion() -> dict[str, str]:
+    """Las plantillas de ``domain/digital/descripcion.py`` en el idioma en uso, para pasarlas
+    como ``textos`` a sus funciones."""
+    return {k: t(f"descripcion.{k}") for k in _DESC.TEXTOS}
+
+
+def textos_diagnostico_fsm() -> dict[str, str]:
+    """Cabeceras del diagnóstico de un diagrama de estados en el idioma en uso."""
+    return {k: t(f"diagnostico_fsm.{k}") for k in _diagnostico()}
+
+
 def usar(idioma: str) -> None:
     """Elige el idioma; tiene que tener todas las claves del español."""
     if idioma not in TEXTOS:
@@ -1359,4 +1384,4 @@ def faltan(idioma: str) -> set[str]:
     return set(ES) - set(TEXTOS.get(idioma, {}))
 
 
-__all__ = ["ES", "TEXTOS", "faltan", "idioma", "t", "tr", "usar"]
+__all__ = ["ES", "TEXTOS", "faltan", "idioma", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar"]

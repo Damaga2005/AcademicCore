@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 15)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 16)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 15 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 16 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -26,7 +26,9 @@ vistas (de 106 textos fijos a 4) y acepta la coma decimal en listas de pares, en
 números separadas con «;» y en los campos de un número que faltaban (§3.13). El corte 14 audita
 tres puntos que nadie había revisado: entradas hostiles (arregla tres fallos que se escapaban
 sin un error de la app), privacidad (sin red) y fuentes escalables (§3.14). El corte 15 cambia
-la barra de «Desde imagen» de actividad a porcentaje (§3.15). Queda un
+la barra de «Desde imagen» de actividad a porcentaje (§3.15). El corte 16 lleva al catálogo la
+descripción textual del circuito (lo que lee un lector de pantalla) y las cabeceras del
+diagnóstico de un diagrama de estados (§3.16). Queda un
 objetivo de rendimiento sin cumplir (QM de 10 variables en < 10 s), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
@@ -57,7 +59,7 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
-| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 219 claves**, con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 13): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **4** enumerados con su motivo (antes 106): «Estado» y «Más acciones», de componentes comunes de la app, y dos mensajes que el dominio o la aplicación arman al vuelo («Circuito vacío.», «✔ Diagrama bien formado…»); los mensajes y resultados del dominio no están en el catálogo; sin inglés |
+| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 219 claves**, con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 16): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **2** enumerados con su motivo (106 en el corte 11, 4 en el 13): «Estado» y «Más acciones», de componentes comunes de la app. La descripción textual del circuito y las cabeceras del diagnóstico de un diagrama salen del catálogo (1 292 claves); los demás mensajes, pasos y resultados del dominio no; sin inglés |
 | Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; desde el corte 13, retardo, tcd y «hasta» de «Comprobar» y «Paso a paso», retardo e incertidumbre del lienzo de «Secuencial» y un campo más de las calculadoras; listas de pares `NOMBRE=valor` (`regional.entrada_pares`: retardos por puerta y por tipo, fases, límites, metaestabilidad) y listas de números **separadas con «;»** (`regional.entrada_lista`: cambios del sincronizador). Sigue fuera: los números dentro de textos y resultados del dominio, que se muestran con punto (§3.13) |
 
 ### 1.3 Rendimiento (§16.3)
@@ -868,6 +870,36 @@ juntos: 593 passed, 37 skipped, 1 xfailed.
 **Lo que no cubre:** el porcentaje no mide el trabajo real (las fases tienen pesos fijos y las
 relecturas no se conocen de antemano); solo se ha medido en dos imágenes sintéticas.
 
+### 3.16 Corte 16: la descripción textual del circuito, al catálogo
+
+La descripción para lectores de pantalla (`domain/digital/descripcion.py`, corte 6) armaba
+sus frases con f-strings en español; con otro idioma, el lector seguiría leyéndolas en
+español. Ahora:
+- el dominio define sus 70 plantillas en un diccionario `TEXTOS` (español) y cada función
+  (`describir`, `resumen`, `nombre`, `nombre_salida`, `nombres_entradas`, `texto_valor`)
+  acepta otro juego con las mismas claves. El dominio sigue sin depender de la interfaz;
+- el catálogo incorpora esas claves como `descripcion.<clave>`, y
+  `TX.textos_descripcion()` da las del idioma en uso. El editor las pasa al construir la
+  descripción y el resumen que el lienzo da como descripción accesible;
+- de paso: «quién» de cada salida se sacaba **cortando el texto** ya armado
+  (`split("» ", 1)`); ahora sale de una función propia, sin depender de la forma de la frase;
+- lo mismo con las tres cabeceras del diagnóstico de un diagrama de estados
+  (`digital_seq.TEXTOS_DIAGNOSTICO`, en el catálogo como `diagnostico_fsm.*`). Los mensajes
+  concretos de `fsm.diagnosticar` siguen fuera.
+
+Resultado: catálogo de 1 219 a **1 292 claves**; textos fijos al abrir la página con otro
+idioma de 4 a **2** («Estado» y «Más acciones», de componentes comunes).
+
+**Evidencia:** las 17 pruebas de `test_dl13_descripcion_valores.py` pasan sin cambios (el texto
+español es idéntico); `test_la_descripcion_del_circuito_sale_del_catalogo` comprueba que el
+catálogo da las mismas plantillas que el dominio y que, con el idioma de prueba, cada línea y
+el resumen cambian (también «Circuito vacío.» y los valores «X, desconocido»). Con
+`test_dl13_textos_regional.py`, `test_dl8b_secuencial.py` y la guía: 278 passed.
+
+**Lo que no cubre:** los números de la descripción (anchuras, cuentas) van sin separador
+regional; los nombres de los elementos y de los pines (`AND`, `D`, `CLK`) no se traducen; los
+mensajes del diagnóstico, del resto del dominio y los pasos de las explicaciones siguen fuera.
+
 ## 4. Lo que NO está probado
 
 - Diálogos, menús contextuales y textos que solo aparecen tras una acción (los tests miran la
@@ -1212,8 +1244,9 @@ Los dos ficheros, de nuevo con los arreglos: **134 passed**.
    - ~~convertir en plantillas las 144 frases sueltas de las vistas~~: hecho en el corte 11 (§3.11);
    - ~~los nombres de los registros del dominio y de la aplicación~~: hecho en el corte 13
      (§3.13); ~~coma decimal en listas~~: hecho en el corte 13 para pares y listas con «;»;
-   - un catálogo para los mensajes, pasos y resultados del dominio, que los entregue sin texto
-     armado y con los números como datos (para mostrarlos con la región);
+   - ~~la descripción textual del circuito~~: hecha en el corte 16 (§3.16);
+   - un catálogo para los demás mensajes, pasos y resultados del dominio, que los entregue
+     sin texto armado y con los números como datos (para mostrarlos con la región);
    - y, si se decide, los textos en inglés.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
 6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10); el criterio 12 (suite completa), en local tras los cortes 11 y 12.

@@ -1898,7 +1898,7 @@ class DigitalEditorPage(QWidget):
 
     def _descripcion_sucia(self) -> None:
         d = self.canvas.design
-        self.canvas.setAccessibleDescription(DESC.resumen(d.elements, d.wires))
+        self.canvas.setAccessibleDescription(DESC.resumen(d.elements, d.wires, TX.textos_descripcion()))
         self._desc_sucia = True
         self._refresh_descripcion_si_visible()
 
@@ -1911,10 +1911,11 @@ class DigitalEditorPage(QWidget):
         c = self.canvas
         d = c.design
         valor = c.live_value if c.live else None
-        lineas = [DESC.resumen(d.elements, d.wires)]
+        textos = TX.textos_descripcion()
+        lineas = [DESC.resumen(d.elements, d.wires, textos)]
         if c.live:
             lineas.append(TX.t("editor.descripcion.en_vivo"))
-        return "\n".join([*lineas, "", *DESC.describir(d.elements, d.wires, valor)])
+        return "\n".join([*lineas, "", *DESC.describir(d.elements, d.wires, valor, textos)])
 
     def refresh_descripcion(self) -> None:
         self._desc_sucia = False

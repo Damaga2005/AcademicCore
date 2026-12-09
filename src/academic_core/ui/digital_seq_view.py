@@ -740,7 +740,8 @@ class DigitalSeqView(QWidget):
         self.sal.setText(" ".join(m.salidas))
         self.tabla.setPlainText(a_texto(m))
         self.diagrama.activo = None
-        self.diag.setText(Q.diagnostico_texto(Q.fsm_de_diagrama(self.diagrama.diagrama)[1]))
+        self.diag.setText(Q.diagnostico_texto(Q.fsm_de_diagrama(self.diagrama.diagrama)[1],
+                                             TX.textos_diagnostico_fsm()))
         self.diagrama.update()
 
     def cargar_plantilla(self) -> None:
@@ -770,7 +771,7 @@ class DigitalSeqView(QWidget):
             self.tabla.setPlainText("")
             self.diagrama.update()
             return
-        self.diag.setText(Q.diagnostico_texto(diag))
+        self.diag.setText(Q.diagnostico_texto(diag, TX.textos_diagnostico_fsm()))
         if m is not None:
             self.tabla.setPlainText(a_texto(m))
         self.diagrama.update()
