@@ -1008,8 +1008,17 @@ del `try`. Prueba de regresión: `test_externas_mal_escritas_no_repiten_el_prefi
 674 plantillas (176 nuevas) y 1 970 claves en el catálogo. El inventario baja de 1 698 a
 **1 511**.
 
-**Lo que no cubre:** P y MTBF siguen en notación científica con punto (`1.2346E-05`): van como
-texto, como antes. Los nombres de los componentes y los tipos del lienzo («reg», «ff», «ent»)
+**Notación científica (P y MTBF del informe con fases):** campo `Cientifico`
+(`mensajes.cientifico(v)`): el texto español es exactamente el de antes, `format(v, ".4E")`
+(«6.1705E-6»), y la interfaz escribe la mantisa con la región («6,1705E-6») y deja el
+exponente; `Infinity`/`NaN` quedan como texto. Pruebas: `test_notacion_cientifica_con_la_region`
+(6 valores: texto español igual al de `format`, vista con coma, `pickle` y `deepcopy`) y
+`test_mtbf_del_sincronizador_con_la_region` (P y MTBF del informe calculados aparte con
+`seq.metaestabilidad`: en español iguales que antes y en la vista con coma).
+
+**Lo que no cubre:** la notación científica de las otras pestañas de metaestabilidad y
+sincronizador (`metaestabilidad`, `sincronizador_continuo` de `digital_seq.py`) sigue con punto:
+no son parte de este corte. Los nombres de los componentes y los tipos del lienzo («reg», «ff», «ent»)
 van tal cual. Lo no migrado de `digital_seq.py` (arriba). La suite completa y la CI no se han
 vuelto a pasar tras los cortes 17 a 20.
 

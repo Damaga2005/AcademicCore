@@ -427,6 +427,44 @@ def test_informe_de_temporizacion_con_la_coma_de_la_region(en_espanol):
     assert "0,15" in fases or "1/60" in fases
 
 
+@pytest.mark.parametrize("v, es, region", [
+    (Decimal("0.000006170490204333977"), "6.1705E-6", "6,1705E-6"),
+    (Decimal("16205678.9"), "1.6206E+7", "1,6206E+7"),
+    (Decimal("-0.5"), "-5.0000E-1", "-5,0000E-1"),
+    (7, "7.0000E+0", "7,0000E+0"),
+    (Decimal("Infinity"), "Infinity", "Infinity"),
+    (Decimal("NaN"), "NaN", "NaN"),
+])
+def test_notacion_cientifica_con_la_region(en_espanol, v, es, region):
+    """La probabilidad y el MTBF: en español, el texto de siempre (``format(v, ".4E")``); en
+    la interfaz, la mantisa con la coma de la región y el exponente igual."""
+    c = M.cientifico(v)
+    assert c == es == format(Decimal(v), ".4E")
+    assert TX.mensaje(c) == region
+    assert pickle.loads(pickle.dumps(c)).mantisa == c.mantisa
+    assert copy.deepcopy(c).exponente == c.exponente
+
+
+def test_mtbf_del_sincronizador_con_la_region(en_espanol):
+    from academic_core.application import digital_seq as Q
+    from academic_core.domain.digital.seq import metaestabilidad as META
+    texto = """reloj P periodo=20 subida=0 bajada=10
+entradas: X
+ff F1 tcd=1 tpd=1 ts=1 th=0 reloj=P
+ff F2 tcd=1 tpd=1 ts=1 th=0 reloj=P
+X -> F1
+F1 -> F2
+metaestabilidad tau=2 t0=1 intervalo=100"""
+    inf = Q.temporizacion(texto)
+    p = META.probabilidad_sin_resolver(Decimal(18), "2", "1", Decimal(20))
+    assert f"= {p:.4E}; MTBF" in inf                   # español: el texto de siempre
+    vista = TX.mensaje(inf)
+    assert f"= {format(p, '.4E').replace('.', ',')}; MTBF" in vista   # 6,1705E-6
+    m = META.mtbf_periodos(Decimal(20), "2", "1", "100", Decimal(18)).mtbf_s
+    assert f"MTBF = {format(m, '.4E')} (" in inf
+    assert f"MTBF = {format(m, '.4E').replace('.', ',')} (" in vista
+
+
 @pytest.mark.parametrize("llamada, texto", [
     (lambda Q: Q.temporizacion("reg R tcd=3 tpd=2 ts=1 th=0"), "línea 1: R: tcd > tpd"),
     (lambda Q: Q.temporizacion("reg R tcd=1"),

@@ -12,6 +12,8 @@ Campos:
   En el texto español van con punto decimal; en la interfaz, con el formato de la región;
 - **texto**: todo lo demás (bits, patrones, notación como «0.0(0011)», nombres). No se toca;
 - otro :class:`Mensaje`: se muestra a su vez en el idioma en uso.
+- :class:`Cientifico` (``cientifico(v)``): notación científica; la interfaz escribe la mantisa
+  con la región y deja el exponente.
 
 Lo que se pierde: una operación de ``str`` (``+``, ``strip``, ``join``…) devuelve un ``str``
 normal, sin plantilla; se muestra en español y con punto. Por eso los textos que la interfaz
@@ -82,6 +84,35 @@ def texto_es(v) -> str:
     if isinstance(v, Fraction) and es_numero(v):
         return format(decimal_de(v), "f")
     return str(v)
+
+
+class Cientifico(str):
+    """Un número en notación científica como campo: el texto español es el de siempre,
+    ``format(v, ".{cifras}E")`` («6.1705E-6»), y guarda la mantisa y el exponente para que la
+    interfaz escriba la mantisa con la región («6,1705E-6»). Lo que no tiene esa forma
+    (``Infinity``, ``NaN``) se queda en texto (``mantisa`` vacía)."""
+
+    mantisa: str
+    exponente: str
+
+    def __new__(cls, texto: str) -> Self:
+        obj = super().__new__(cls, texto)
+        man, e, exp = texto.partition("E")
+        cuerpo = man.lstrip("+-")
+        ok = e and cuerpo.replace(".", "", 1).isdigit() and exp.lstrip("+-").isdigit()
+        obj.mantisa, obj.exponente = (man, exp) if ok else ("", "")
+        return obj
+
+    def __getnewargs__(self):
+        return (str(self),)
+
+    def __repr__(self) -> str:
+        return f"Cientifico({str.__repr__(self)})"
+
+
+def cientifico(v: Decimal | int, cifras: int = 4) -> Cientifico:
+    """``v`` en notación científica con ``cifras`` decimales en la mantisa, como campo."""
+    return Cientifico(format(Decimal(v), f".{cifras}E"))
 
 
 class Mensaje(str):
@@ -172,5 +203,20 @@ def junto(*partes) -> Compuesto:
     return Compuesto(partes, "")
 
 
-__all__ = ["PLANTILLAS", "Compuesto", "Mensaje", "campo", "con_detalle", "decimal_de", "detalle",
-           "es_numero", "junto", "lineas", "m", "registrar", "texto_es"]
+__all__ = [
+    "PLANTILLAS",
+    "Cientifico",
+    "Compuesto",
+    "Mensaje",
+    "campo",
+    "cientifico",
+    "con_detalle",
+    "decimal_de",
+    "detalle",
+    "es_numero",
+    "junto",
+    "lineas",
+    "m",
+    "registrar",
+    "texto_es",
+]

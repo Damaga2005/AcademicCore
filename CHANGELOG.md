@@ -4,6 +4,7 @@
 
 - Los informes de temporización (red de un reloj, análisis con fases y latches, red del lienzo, sincronizador y MTBF) y sus mensajes de error pasan a `Mensaje`: con otro idioma y con la región española se muestran desde el catálogo y con coma. El texto en español no cambia (comparado con la versión anterior en 563 casos; 560 idénticos y 3 del fallo siguiente).
 - Arreglado un fallo que ya existía: los errores de «externas» de la red del lienzo repetían el prefijo («externas: externas: …»).
+- La probabilidad y el MTBF del informe con fases (notación científica) llevan la coma de la región en la mantisa: «6,1705E-6». En español el texto no cambia.
 - 674 plantillas (1 970 claves en el catálogo); quedan 1 511 textos del dominio sin plantilla (trinquete). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.20.
 
 ## 2026-12-09 - Diseño Digital, DL-13 corte 19: todas las calculadoras con plantilla, también sus errores

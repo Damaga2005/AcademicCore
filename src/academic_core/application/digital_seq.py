@@ -29,6 +29,7 @@ from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital.mensajes import (
     Compuesto,
     campo,
+    cientifico,
     con_detalle,
     detalle,
     junto,
@@ -1201,7 +1202,7 @@ def _lineas_sincronizador(red: STA.RedSTA, pm, escala: Fraction, meta: dict | No
     except ValidationError as exc:
         return lin + [_m("app.seq.t.sin_estimacion", n=pm.elemento, msg=detalle(exc))]
     lin.append(_m("app.seq.t.mtbf", n=pm.elemento, tau=meta["tau"], t0=meta["t0"],
-                  i=meta["intervalo"], p=f"{p:.4E}", m=f"{m.mtbf_s:.4E}"))
+                  i=meta["intervalo"], p=cientifico(p), m=cientifico(m.mtbf_s)))
     return lin
 
 
