@@ -129,24 +129,20 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Se pide:** `Vo` y consumo de potencia.
 - **Respuesta oficial:** `VO = (3 − √7) V ≈ 0.354 V`; `PDD = 500 µW`.
 - **Netlist (transcrito):** `redes/UMA-14.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  c, inf = parse_spice(open("redes/UMA-14.net").read())
-  corre(c, Analisis("OP"))
-  from academic_core.domain.circuits.circuits.inversor_mos import calc_inversor_mos
-  calc_inversor_mos(carga="saturada", vdd="5", kn="5e-5", vtn="2", kl="5e-5", vtl="-2")
+  from academic_core.domain.circuits.circuits.tramos_bjt import solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {})   # solo MOS; la carga entra con Vto = −2 V
+  s.v("vo"); s.potencia_entregada("V1")
   ```
-  (la segunda llamada es a la calculadora dedicada de inversor MOS, por si admite la carga
-  de vaciamiento aunque el solver general no).
-- **Respuesta del motor:** `parse_spice` avisa: «M1: VTO = -2 es de un MOS de vaciamiento
-  (o nulo): el motor exige umbral de acumulación > 0: el elemento entra sin parámetros del
-  motor». `corre` lanza `InvalidCircuitError: M1: MOSFET needs exactly parameters ['Gamma',
-  'Kp', 'Lambda', 'Phi', 'Vto', 'polarity'], got []`. `calc_inversor_mos` lanza
-  `EntradaInvalida: 0 < Vtl < VDD`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el modelo MOS nivel 1 del motor exige `Vto > 0`; la carga es de
-  vaciamiento (`VTMt = -2 V`) y también la calculadora de inversor la rechaza (`Vtl > 0`).
+- **Respuesta del motor:** `VO = 0.35424868893541 V` (coincide con `3 − √7` a 1e-20);
+  `PDD = 500 µW`. ngspice 42: `v(vo) = 0.3542487`, `i(v1) = −100 µA`.
+- **Tolerancia:** `0.354` a media unidad de su última cifra; la forma cerrada `3 − √7`, a 1e-20
+  (Newton en `Decimal` de 50 cifras).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_mos_tramos_oficial.py`)
+- **Motivo/nota:** el motor no da la forma con radicales: se compara su número con la expresión
+  impresa. La calculadora de inversor (`inversor_mos`) sigue exigiendo `Vtl > 0`; no se ha
+  cambiado.
 
 ---
 
@@ -355,7 +351,7 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 | UMA-11 | 7 | P1 | parcial |
 | UMA-12 | 8 | P1 | no soportado |
 | UMA-13 | 8 | P3(a) | **coincide** |
-| UMA-14 | 8 | P3(b) | no soportado |
+| UMA-14 | 8 | P3(b) | **coincide** |
 | UMA-15 | 9 | P1 | **coincide** |
 | UMA-16 | 9 | P2 | parcial |
 | UMA-17 | 10 | P2 | **coincide** |

@@ -135,12 +135,14 @@ empobrecimiento (`Vto < 0`), MOS junto a diodos a tramos y los problemas inverso
 - `tramos_bjt.solve_piecewise_bjt` acepta MOS de nivel 1 en el circuito: enumera diodos y BJT
   y resuelve cada estado con el OP no lineal de CI-6 (Newton con rescates; no exacto, holguras
   con tolerancia 1e-15). El verificador del OP admite ahora la fuente controlada F.
-- Contraste independiente: ngspice 42 en 4 circuitos con MOS de vaciamiento (≤ 1e-5 V).
+- Contraste independiente: ngspice 42 en 4 circuitos con MOS de vaciamiento (≤ 1e-5 V), y a
+  mano UMA-02, 08 y 14 (mismos `vo` e `i(VDD)`).
 
 | Caso | Antes | Ahora |
 |---|---|---|
 | UMA-02 | no soportado | **coincide** |
 | UMA-08 | no soportado | **coincide** |
+| UMA-14 | no soportado | **coincide** (`3 − √7` a 1e-20; `PDD = 500 µW`) |
 | UMA-16 | no soportado | **parcial** (tabla de `vo`; «función NOR» no) |
 | UMA-18 | no soportado | **parcial** (ídem) |
 | UMA-19 | no soportado | **coincide** |
@@ -149,6 +151,6 @@ empobrecimiento (`Vto < 0`), MOS junto a diodos a tramos y los problemas inverso
 | UMA-DE3-10 | no soportado | **discrepa** (4 coinciden; `IDD` y `P(MN)` de (a) no casan con lo impreso) |
 | UMA-DE3-12 | no soportado | **coincide** |
 
-Prueba: `tests/test_circuits_mos_tramos_oficial.py` (38 magnitudes coinciden; 2 discrepancias
+Prueba: `tests/test_circuits_mos_tramos_oficial.py` (40 magnitudes coinciden; 2 discrepancias
 como `xfail` estricto; 3 no soportadas; 1 excluida con motivo).
 

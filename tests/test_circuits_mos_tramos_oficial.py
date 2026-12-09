@@ -4,7 +4,7 @@
 2026-12-08. Fuente: «Dispositivos Electrónicos: Exámenes Resueltos (2002-2009)»,
 R. Navas-González, Universidad de Málaga (``31_DE_uma_examenes.pdf``). Catalogados en
 ``docs/labs/ci9_ejercicios_reales/UMA_DE/CATALOGO.md`` (UMA-02, UMA-08),
-``.../UMA_DE_2/CATALOGO.md`` (UMA-16, UMA-18, UMA-19) y ``.../UMA_DE_3/CATALOGO.md``
+``.../UMA_DE_2/CATALOGO.md`` (UMA-14, UMA-16, UMA-18, UMA-19) y ``.../UMA_DE_3/CATALOGO.md``
 (UMA-DE3-04, 06, 10, 12).
 
 Qué hace la prueba: lee el netlist transcrito de la figura (``redes/*.net``; los MOS con su
@@ -73,6 +73,11 @@ def cerca(motor, oficial: str):
     assert abs(F(motor) - F(d)) <= tol, f"motor {float(motor)!r} frente a oficial {oficial}"
 
 
+def iguales_a(motor, oficial, tol):
+    """Comparación con una tolerancia declarada (para una forma cerrada impresa)."""
+    assert abs(F(motor) - F(oficial)) <= tol, f"motor {motor} frente a oficial {oficial}"
+
+
 NOR16 = "UMA_DE_2/redes/UMA-16.net"
 NOR18 = "UMA_DE_2/redes/UMA-18.net"
 
@@ -85,6 +90,7 @@ def _nor(ruta, va, vb):
 CASOS = {
     "u02": lambda: resuelve("UMA_DE/redes/UMA-02.net", {})[0],
     "u08": lambda: resuelve("UMA_DE/redes/UMA-08.net", {})[0],
+    "u14": lambda: resuelve("UMA_DE_2/redes/UMA-14.net", {})[0],
     **{f"u16_{a}{b}": (lambda a=a, b=b: _nor(NOR16, a, b)) for a in "05" for b in "05"},
     **{f"u18_{a}{b}": (lambda a=a, b=b: _nor(NOR18, a, b)) for a in "05" for b in "05"},
     "u19_5": lambda: resuelve("UMA_DE_2/redes/UMA-19.net", {"D1": diodo("D1", "1.25")})[0],
@@ -124,6 +130,8 @@ CATALOGO = [
     ("UMA-02", f"{PDF} p.11/14 P2", "P(VDD)", "270E-6", "u02", lambda s: s.potencia_entregada("V1")),
     ("UMA-08", f"{PDF} p.61/67-68 P2", "vo", "0.7", "u08", lambda s: s.v("vo")),
     ("UMA-08", f"{PDF} p.61/67-68 P2", "P(VDD)", "55.125E-6", "u08", lambda s: s.potencia_entregada("V1")),
+    ("UMA-14", f"{PDF} p.71/76-77 P3(b)", "VO ≈", "0.354", "u14", lambda s: s.v("vo")),
+    ("UMA-14", f"{PDF} p.71/76-77 P3(b)", "PDD", "500E-6", "u14", lambda s: s.potencia_entregada("V1")),
     ("UMA-16", f"{PDF} p.79/83-85 P2", "vo(00)", "4", "u16_00", lambda s: s.v("vo")),
     ("UMA-16", f"{PDF} p.79/83-85 P2", "vo(01)", "0.23", "u16_05", lambda s: s.v("vo")),
     ("UMA-16", f"{PDF} p.79/83-85 P2", "vo(10)", "0.23", "u16_50", lambda s: s.v("vo")),
@@ -194,6 +202,19 @@ def test_discrepancia(ident, fuente, magnitud, oficial, k, accesor, nota):
     cerca(accesor(caso(k)), oficial)
 
 
+def oficial_vo_uma14():
+    """La forma cerrada que imprime la solución de UMA-14: ``VO = 3 − √7`` (transcrita)."""
+    from decimal import localcontext
+    with localcontext() as ctx:
+        ctx.prec = 50
+        return Decimal(3) - Decimal(7).sqrt()
+
+
+def test_uma14_forma_cerrada():
+    # el motor no da radicales: se compara su número con la expresión impresa a 1e-20
+    iguales_a(caso("u14").v("vo"), oficial_vo_uma14(), F(1, 10**20))
+
+
 def test_uma_de3_04_estados():
     # «M1 en corte, M2 en saturación, D1 conduce, D2 en corte»
     s = caso("d04")
@@ -207,7 +228,7 @@ def test_uma_de3_06_estados():
 
 
 def test_un_solo_estado_salvo_frontera_simetrica():
-    for k in ("u02", "u08", "u16_00", "u16_05", "u16_50", "u19_5", "u19_0", "d04", "d06_5",
+    for k in ("u02", "u08", "u14", "u16_00", "u16_05", "u16_50", "u19_5", "u19_0", "d04", "d06_5",
               "d06_0", "d12_0", "d12_5"):
         s = caso(k)
         assert s.alternativas == 0 and not s.sin_resolver, k
@@ -224,7 +245,7 @@ def test_camino_no_lineal_declarado():
 
 def test_recuento():
     ids = {c[0] for c in CATALOGO}
-    assert ids == {"UMA-02", "UMA-08", "UMA-16", "UMA-18", "UMA-19", "UMA-DE3-04",
+    assert ids == {"UMA-02", "UMA-08", "UMA-14", "UMA-16", "UMA-18", "UMA-19", "UMA-DE3-04",
                    "UMA-DE3-06", "UMA-DE3-10", "UMA-DE3-12"}
-    assert len(CATALOGO) == 38 and len(DISCREPANCIAS) == 2
+    assert len(CATALOGO) == 40 and len(DISCREPANCIAS) == 2
     assert len(NO_SOPORTADOS) == 3 and len(EXCLUIDOS) == 1

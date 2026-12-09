@@ -7,11 +7,11 @@
 - `mos_componente.componente_mos`: `vaciamiento=True`. Un NMOS con `vt` negativo sin esa marca se rechaza. Antes se tomaba el módulo y daba, sin aviso, un MOS de acumulación.
 - `tramos_bjt.solve_piecewise_bjt` acepta MOS de nivel 1 en el circuito, también sin diodos ni BJT. Enumera diodos y BJT y resuelve cada estado con el OP no lineal de CI-6. Ese camino no es exacto: las holguras usan una tolerancia de 1e-15. Los estados que el OP no resuelve van a `sin_resolver`; no cuentan como refutados ni como confirmados. Un lazo de fuentes de tensión se refuta por estructura. Nuevas lecturas: `mos` y `no_lineal`. `caracteristica_bjt` rechaza circuitos con MOS.
 - Verificador del OP no lineal de CI-6 (`sim_op`): admite la fuente controlada F en el KCL y el balance de potencias. La usa el BJT en activa cuando el circuito tiene MOS.
-- Regla 11: `tests/test_circuits_mos_tramos_oficial.py`. Coinciden 38 magnitudes de UMA-02, 08, 16, 18, 19 y DE3-04, 06, 10 y 12.
+- Regla 11: `tests/test_circuits_mos_tramos_oficial.py`. Coinciden 40 magnitudes de UMA-02, 08, 14, 16, 18, 19 y DE3-04, 06, 10 y 12; UMA-14, además, frente a su forma cerrada `3 − √7`.
   - 2 discrepancias en DE3-10 (a), como `xfail` estricto: `IDD` impreso truncado; `P(MN)` impreso igual a la potencia de VDD.
   - 3 no soportadas: la función lógica en UMA-16 y 18, y el rango del LED en DE3-06 (b).
   - 1 excluida con motivo.
-- Unitarias: `tests/test_circuits_mos_vaciamiento.py`, con fórmulas cerradas, un diferencial F frente al MNA exacto y ngspice 42 como oráculo (`external`, 4 circuitos, ≤ 1e-5 V). `test_circuits_ci5_cierre.py` ya no espera el rechazo del vaciamiento y comprueba el umbral con signo.
+- Unitarias: `tests/test_circuits_mos_vaciamiento.py`, con fórmulas cerradas, un diferencial F frente al MNA exacto y ngspice 42 como oráculo (`external`, 4 circuitos, ≤ 1e-5 V). `test_circuits_ci5_cierre.py` y `test_f8k_additional_semiconductors.py` (`test_vto_not_positive` → `test_vto_zero_or_negative_is_depletion`) ya no esperan el rechazo del vaciamiento; comprueban el umbral con signo y que un valor no finito se sigue rechazando.
 - No demuestra: unicidad de las soluciones con MOS, porque las regiones del MOS no se enumeran y Newton da una; tampoco la característica con MOS ni el efecto cuerpo con vaciamiento (no probado).
 
 ## 2026-12-08 — Circuitos: BJT a tramos con diodos Vγ (`tramos_bjt`)

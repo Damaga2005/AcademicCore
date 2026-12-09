@@ -269,3 +269,5 @@ diagnostic benchmarks + ngspice correlation recorded (§11–12); gate filed
 | Validación | unit/circuit/mixed/boundary/bench/externa | 110 tests + ngspice 6.5E-8 | CERTIFIED |
 
 **Final Verdict**: **`F8-K CERTIFIED`**
+
+> **Nota 2026-12-08 (posterior a esta puerta):** el nivel 1 admite ya `Vto` con signo (umbral normalizado a la polaridad; `Vto ≤ 0` = MOS de vaciamiento). El texto de arriba describe lo certificado en su fecha y no se reescribe. Ver `CHANGELOG.md` (2026-12-08) y `tests/test_circuits_mos_vaciamiento.py`.

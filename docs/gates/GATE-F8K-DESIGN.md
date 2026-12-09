@@ -381,3 +381,5 @@ El alcance está cerrado (§3), la matemática de los 6 dispositivos está espec
 ### Apéndice B — Archivos modificados
 
 `docs/gates/GATE-F8K-DESIGN.md` (este informe — único fichero creado; entregable §18 de la tarea). **Cero modificaciones** en código productivo, tests o documentación normativa existente.
+
+> **Nota 2026-12-08 (posterior a esta puerta):** el nivel 1 admite ya `Vto` con signo (umbral normalizado a la polaridad; `Vto ≤ 0` = MOS de vaciamiento). El texto de arriba describe lo certificado en su fecha y no se reescribe. Ver `CHANGELOG.md` (2026-12-08) y `tests/test_circuits_mos_vaciamiento.py`.
