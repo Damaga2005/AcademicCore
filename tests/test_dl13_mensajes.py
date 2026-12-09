@@ -429,8 +429,8 @@ def test_informe_de_temporizacion_con_la_coma_de_la_region(en_espanol):
 
 @pytest.mark.parametrize("llamada, texto", [
     (lambda Q: Q.temporizacion("reg R tcd=3 tpd=2 ts=1 th=0"), "línea 1: R: tcd > tpd"),
-    (lambda Q: Q.temporizacion("reg R tcd=1"), "línea 1: R necesita tcd, tpd, ts, th (y "
-                                                 "opcionalmente reloj)"),
+    (lambda Q: Q.temporizacion("reg R tcd=1"),
+     "línea 1: R necesita tcd, tpd, ts, th (y opcionalmente reloj)"),
     (lambda Q: Q.temporizacion("reloj P periodo=10 subida=0 bajada=5\nfoo bar"),
      "línea 2: no se entiende «foo bar»"),
     (lambda Q: Q.temporizacion("reg R tcd=1 tpd=2 ts=1 th=0\nR -> R", "x"), "periodo: un número"),
