@@ -326,8 +326,13 @@ class LogicAnalyzerPanel(QWidget):
         self.demo.blockSignals(True)
         self.demo.clear()
         for info in self.digital.demos():
-            self.demo.addItem(TX.tr(info.title), info.key)
-            self.demo.setItemData(self.demo.count() - 1, TX.tr(info.description), Qt.ItemDataRole.ToolTipRole)
+            if info.key.startswith("usr:"):         # circuito del usuario: su nombre no se traduce
+                titulo = TX.t("captura.mi_diseno", nombre=info.key[4:])
+                ayuda = TX.t("captura.circuito_dibujado_editor")
+            else:
+                titulo, ayuda = TX.tr(info.title), TX.tr(info.description)
+            self.demo.addItem(titulo, info.key)
+            self.demo.setItemData(self.demo.count() - 1, ayuda, Qt.ItemDataRole.ToolTipRole)
         self.demo.blockSignals(False)
 
     def _por_que_simulacion(self, retardo: str, modelo: str, tcd: str, hasta: str) -> None:

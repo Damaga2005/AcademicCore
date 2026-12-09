@@ -620,6 +620,8 @@ _VISTAS_2: dict[str, str] = {
     "captura.forma_onda": "Forma de onda",
     "captura.inicio_armar_desde_s": "Inicio / armar desde (s)",
     "captura.inicio_ventana_captura_armado": "Inicio de la ventana de captura o del armado del disparo",
+    "captura.mi_diseno": "Mi diseño: {nombre}",
+    "captura.circuito_dibujado_editor": "Circuito dibujado en el editor digital.",
     "captura.pestanas_anteriores": "Pestañas anteriores",
     "captura.pestanas_siguientes": "Pestañas siguientes",
     "captura.post_disparo_s": "Post-disparo (s)",

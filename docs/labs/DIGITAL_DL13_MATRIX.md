@@ -54,7 +54,7 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
-| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 217 claves**, con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 13): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **4** enumerados con su motivo (antes 106): «Estado» y «Más acciones», de componentes comunes de la app, y dos mensajes que el dominio o la aplicación arman al vuelo («Circuito vacío.», «✔ Diagrama bien formado…»); los mensajes y resultados del dominio no están en el catálogo; sin inglés |
+| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 219 claves**, con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 13): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **4** enumerados con su motivo (antes 106): «Estado» y «Más acciones», de componentes comunes de la app, y dos mensajes que el dominio o la aplicación arman al vuelo («Circuito vacío.», «✔ Diagrama bien formado…»); los mensajes y resultados del dominio no están en el catálogo; sin inglés |
 | Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; desde el corte 13, retardo, tcd y «hasta» de «Comprobar» y «Paso a paso», retardo e incertidumbre del lienzo de «Secuencial» y un campo más de las calculadoras; listas de pares `NOMBRE=valor` (`regional.entrada_pares`: retardos por puerta y por tipo, fases, límites, metaestabilidad) y listas de números **separadas con «;»** (`regional.entrada_lista`: cambios del sincronizador). Sigue fuera: los números dentro de textos y resultados del dominio, que se muestran con punto (§3.13) |
 
 ### 1.3 Rendimiento (§16.3)
@@ -728,8 +728,12 @@ galería del editor y tipos de ejercicio. Ahora:
   editable y se dejan tal cual;
 - los nombres de los conceptos (`domain/digital/conceptos.py`) **no** van: se guardan en la base
   académica como datos y ninguna vista digital los muestra.
+- los circuitos que el usuario dibuja aparecen en la lista de demos del analizador como
+  «Mi diseño: nombre»; su nombre no se traduce y el resto sale de una plantilla
+  (`captura.mi_diseno`). Defecto encontrado al pasar las pruebas: `TX.tr` fallaba con ellos
+  (`test_digital_editor.py::test_panel_lists_and_captures_a_drawn_circuit`); arreglado.
 
-Resultado: catálogo de 949 a **1 217 claves**; textos fijos al abrir la página de **106 a 4**.
+Resultado: catálogo de 949 a **1 219 claves**; textos fijos al abrir la página de **106 a 4**.
 Los 4 están enumerados en la prueba con su motivo (`COMPARTIDOS` y `MENSAJES`); un número con
 su sufijo traducido («600[ ms/evento]») cuenta como traducido.
 
@@ -756,7 +760,9 @@ Campos que ahora aceptan la coma:
 bits. Reescribir con la coma cualquier «d.d» de un texto los corrompería. Hacerlo bien pide que
 el dominio entregue los números como datos aparte del texto. Queda como hueco.
 
-**Evidencia** (`test_dl13_textos_regional.py`, **64 passed**):
+**Evidencia** (`test_dl13_textos_regional.py`, **64 passed**; los 45 ficheros de pruebas que
+usan las vistas, el catálogo o `regional`: 2 000 passed, 68 skipped, 1 xfailed y el fallo de
+«Mi diseño», que tras arreglarlo pasa):
 - todo nombre de los registros (292, 291 distintos, recogidos de los propios registros) está en el catálogo;
   «toda clave se usa» cuenta las de `_DOMINIO` solo si su texto sigue en un registro;
 - la página entera con el idioma de prueba: solo quedan fijos los 4 enumerados;
