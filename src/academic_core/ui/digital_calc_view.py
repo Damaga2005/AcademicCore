@@ -312,15 +312,15 @@ class DigitalCalcView(QWidget):
             return
         self.mostrar(r)
         self.historial.anota(self.cid, vals, r)
-        it = QListWidgetItem(f"{TX.tr(D.calculadora(self.cid).titulo)}: {r.valor[:60]}")
+        it = QListWidgetItem(f"{TX.tr(D.calculadora(self.cid).titulo)}: {TX.mensaje(r.valor)[:60]}")
         it.setData(Qt.ItemDataRole.UserRole, len(self.historial.entradas) - 1)
         self.hist.addItem(it)
 
     def mostrar(self, r) -> None:
         self.ultimo = r
-        self.valor.setText(r.valor)
-        self.sello.setText(r.sello + ("".join(f"\n⚠ {a}" for a in r.avisos)))
-        self.pasos.setPlainText("\n".join(r.pasos))
+        self.valor.setText(TX.mensaje(r.valor))
+        self.sello.setText(TX.mensaje(r.sello) + ("".join(f"\n⚠ {TX.mensaje(a)}" for a in r.avisos)))
+        self.pasos.setPlainText("\n".join(TX.mensaje(p) for p in r.pasos))
         self.onda.poner(r.datos.get("niveles"), r.datos.get("bits_linea"))
         self.btn_circuito.setEnabled(D.bits_para_circuito(r) is not None)
         self.btn_algebra.setEnabled(D.expresion_para_algebra(self.cid, r) is not None)

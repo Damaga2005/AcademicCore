@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 17)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 18)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 17 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 18 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -31,7 +31,9 @@ descripción textual del circuito (lo que lee un lector de pantalla) y las cabec
 diagnóstico de un diagrama de estados (§3.16). El corte 17 añade a QM la dominancia de
 filas en cada nodo y una cota incremental: la función de 10 variables de la prueba pasa de
 ~19 s a ~2 s y 7 de 8 funciones medidas quedan certificadas, 6 de ellas en menos de 10 s
-(§3.17). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
+(§3.17). El corte 18 crea los mensajes del dominio con los números aparte y migra a ellos
+las calculadoras con decimales: con la región española, sus resultados y pasos salen con
+coma (§3.18). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -61,8 +63,8 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
-| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 292 claves** (corte 16), con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 16): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **2** enumerados con su motivo (106 en el corte 11, 4 en el 13): «Estado» y «Más acciones», de componentes comunes de la app. La descripción textual del circuito y las cabeceras del diagnóstico de un diagrama salen del catálogo (1 292 claves); los demás mensajes, pasos y resultados del dominio no; sin inglés |
-| Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; desde el corte 13, retardo, tcd y «hasta» de «Comprobar» y «Paso a paso», retardo e incertidumbre del lienzo de «Secuencial» y un campo más de las calculadoras; listas de pares `NOMBRE=valor` (`regional.entrada_pares`: retardos por puerta y por tipo, fases, límites, metaestabilidad) y listas de números **separadas con «;»** (`regional.entrada_lista`: cambios del sincronizador). Sigue fuera: los números dentro de textos y resultados del dominio, que se muestran con punto (§3.13) |
+| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 292 claves** (corte 16), con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 16): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **2** enumerados con su motivo (106 en el corte 11, 4 en el 13): «Estado» y «Más acciones», de componentes comunes de la app. La descripción textual del circuito y las cabeceras del diagnóstico de un diagrama salen del catálogo (1 292 claves). Corte 18: mensajes del dominio con plantilla y números aparte (`domain/digital/mensajes.py`); 121 plantillas de las calculadoras (1 413 claves); **1 918** textos del dominio y de la aplicación digitales siguen sin plantilla (trinquete en `test_dl13_mensajes.py`); sin inglés |
+| Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; desde el corte 13, retardo, tcd y «hasta» de «Comprobar» y «Paso a paso», retardo e incertidumbre del lienzo de «Secuencial» y un campo más de las calculadoras; listas de pares `NOMBRE=valor` (`regional.entrada_pares`: retardos por puerta y por tipo, fases, límites, metaestabilidad) y listas de números **separadas con «;»** (`regional.entrada_lista`: cambios del sincronizador). Corte 18: resultados y pasos de IEEE 754, bases (resultado en base 10), tamaños, memoria, dimensionado, reloj, frecuencia máxima y ancho de banda, con los separadores de la región (§3.18). Sigue fuera: los números de los demás textos del dominio, que se muestran con punto (§3.13) |
 
 ### 1.3 Rendimiento (§16.3)
 
@@ -902,6 +904,63 @@ el resumen cambian (también «Circuito vacío.» y los valores «X, desconocido
 regional; los nombres de los elementos y de los pines (`AND`, `D`, `CLK`) no se traducen; los
 mensajes del diagnóstico, del resto del dominio y los pasos de las explicaciones siguen fuera.
 
+### 3.18 Corte 18: mensajes del dominio con los números aparte (calculadoras)
+
+**El problema** (§3.13): los textos del dominio llegan armados, en español y con el punto
+decimal; reescribir la coma en un texto ya hecho corrompería la notación («0.0(0011)» es una
+fracción binaria). Hace falta que el dominio entregue la plantilla y los números por separado.
+
+**Diseño** (`domain/digital/mensajes.py`):
+- un `Mensaje` es una subclase de `str` con el texto español de siempre: se guarda, se compara y
+  se copia igual, así que ningún resultado, fichero ni prueba cambia. Además guarda `clave` y
+  `campos`; `pickle` y `copy` los conservan;
+- campos numéricos: `int`, `Decimal` o `Fraction` con desarrollo decimal finito; en el texto
+  español van con punto y exactos. Lo demás (cifras en otra base, patrones, fracciones «a/b»)
+  va como texto y no se toca. Un campo puede ser otro `Mensaje`;
+- cada módulo registra sus plantillas (`TEXTOS` + `registrar`); una clave repetida con otro texto
+  es un error. El catálogo (`ui/textos_digital.py`) las lleva como `mensaje.<clave>`;
+- `TX.mensaje(x)` muestra un `Mensaje` con la plantilla del idioma en uso y los números con
+  `regional.numero`; un texto que no es `Mensaje` se devuelve igual.
+
+Límite declarado: cualquier operación de `str` (`+`, `join`, `strip`) devuelve un `str` sin
+plantilla, que se muestra en español y con punto. Por eso los textos se dejan sin componer y
+un valor compuesto se arma con plantillas anidadas («a; b; c» de «Tamaños»).
+
+**Migrado:** sellos de todas las calculadoras; títulos, pasos, avisos, métodos y resultados de
+IEEE 754 (decodificar, codificar, operar), conversor y aritmética de bases, tamaños, memoria,
+dimensionado, reloj, frecuencia máxima y ancho de banda: 121 plantillas. La pestaña de
+calculadoras muestra valor, sello, avisos, pasos y la entrada del historial con `TX.mensaje`;
+«Copiar» sigue copiando el texto español con punto (dato).
+
+**No migrado:** las demás calculadoras (enteros, códigos, líneas, multiplicación, coma fija,
+lógica, costes y retardos), los mensajes de error y el resto del dominio y de la aplicación
+digitales: **1 918** textos armados sin plantilla (f-strings y literales con palabras, sin
+docstrings), contados por `test_inventario_de_textos_del_dominio`, que solo deja bajar la cifra.
+En la coma fija los valores se escriben como fracciones («3/8»), que no dependen de la región.
+
+**Evidencia** (`tests/test_dl13_mensajes.py`, **23 passed**):
+- un `Mensaje` es el texto de siempre; `pickle`/`copy` conservan clave y campos; componerlo da
+  `str` (comprobado, es el límite declarado);
+- qué campo es número (10 casos, incluidos `bool`, «1/3» y notación) y su texto exacto;
+- la expansión decimal de `mensajes` frente a la de `ieee754.decimal_exacto` (dos caminos) en 4
+  patrones extremos; 1 000 números al azar con la región española: quitar los separadores
+  devuelve el valor exacto;
+- catálogo = plantillas registradas (importando todo el paquete digital); toda plantilla se usa;
+- 23 cálculos de las calculadoras migradas: título, valor (si tiene palabras), sello, pasos y
+  avisos son `Mensaje` y en español el catálogo da el mismo texto que el dominio (más de 100
+  textos); con el idioma de prueba todos cambian;
+- con la región española: «0,100000001490116119384765625», «5,5», «4,166666… ns»,
+  «17,06624 Gbit/s», «65.536»; la notación («0.0(0011)», «1/10», «13421773/8388608») no cambia;
+- la pestaña de calculadoras, con región española e idioma de prueba, muestra valor, sello y
+  pasos desde el catálogo.
+
+Las baterías afectadas (DL-6, DL-7, DL-10 informes, DL-12, textos y región, criterios, flujo e
+idioma): **851 passed**.
+
+**Lo que no cubre:** lo no migrado (arriba); no se ha probado con un idioma real ni con
+usuarios; los enteros de 5 o más cifras salen agrupados («65.536»), como manda la región, y
+eso no se ha consultado con usuarios.
+
 ### 3.17 Corte 17: QM de 10 variables, de ~19 s a ~2 s
 
 **Dónde iba el tiempo** (perfil de la función de la prueba, semilla 10, 19 857 nodos): el 85 %
@@ -1348,7 +1407,9 @@ que declaran las pruebas y no se han revisado uno a uno.
      (§3.13); ~~coma decimal en listas~~: hecho en el corte 13 para pares y listas con «;»;
    - ~~la descripción textual del circuito~~: hecha en el corte 16 (§3.16);
    - un catálogo para los demás mensajes, pasos y resultados del dominio, que los entregue
-     sin texto armado y con los números como datos (para mostrarlos con la región);
+     sin texto armado y con los números como datos (para mostrarlos con la región): el
+     mecanismo y las calculadoras con decimales, hechos en el corte 18 (§3.18); quedan 1 918
+     textos (trinquete);
    - y, si se decide, los textos en inglés.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
 6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10); el criterio 12 (suite completa), en local tras los cortes 11 y 12.

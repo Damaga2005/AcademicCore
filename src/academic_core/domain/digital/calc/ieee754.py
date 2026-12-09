@@ -45,6 +45,8 @@ from academic_core.domain.digital.calc.comun import (
     racional,
     verificar,
 )
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
 
 #: nombre → (bits de exponente, bits de fracción)
 FORMATOS = {"half": (5, 10), "bfloat16": (8, 7), "single": (8, 23), "double": (11, 52),
@@ -52,6 +54,72 @@ FORMATOS = {"half": (5, 10), "bfloat16": (8, 7), "single": (8, 23), "double": (1
 MODOS = ("rne", "rna", "rtz", "rup", "rdn")
 PEQUENEZ = ("antes", "despues")
 PRIORIDAD_NAN = ("primero", "senalizador", "canonico")
+
+#: títulos, pasos y avisos (DL-13 corte 18): plantillas en español; los valores decimales
+#: exactos van como números (la interfaz los escribe con la región), los patrones y las
+#: fracciones «a/b», como texto
+TEXTOS = {
+    "ieee.titulo.decodificar": "{texto} como {nombre}",
+    "ieee.titulo.codificar": "{texto} en {nombre} ({modo})",
+    "ieee.titulo.operacion": "{a} {op} {b} en {nombre} ({modo})",
+    "ieee.campos": "signo {s} | exponente {e} | fracción {f}",
+    "ieee.exponente": "campo de exponente = {e}, sesgo = {sesgo}",
+    "ieee.normal": "normal: (−1)^{s} × 1.{f}₂ × 2^({e} − {sesgo}) = (−1)^{s} × {sig} × 2^{k}",
+    "ieee.subnormal": "subnormal (exponente 0): (−1)^{s} × 0.{f}₂ × 2^{emin}",
+    "ieee.clase.+0": "cero positivo",
+    "ieee.clase.-0": "cero negativo",
+    "ieee.clase.+inf": "+infinito",
+    "ieee.clase.-inf": "−infinito",
+    "ieee.clase.qnan": "NaN silencioso (primer bit de la fracción 1)",
+    "ieee.clase.snan": "NaN señalizador (primer bit de la fracción 0)",
+    "ieee.valor_exacto": "valor exacto = {v}",
+    "ieee.carga": "carga (payload) del NaN = 0x{carga}",
+    "ieee.sin_segundo": "valor especial: sin segundo camino",
+    "ieee.cero_exacto": "cero exacto",
+    "ieee.magnitud": "|x| = {a} = 1.xxx × 2^{k} (2^{k} ≤ |x| < 2^{k1})",
+    "ieee.redondea": "significando × 2^{m} = {escala} no es entero: se redondea ({modo}) a {sig}",
+    "ieee.exacto": "significando × 2^{m} = {sig} (exacto)",
+    "ieee.desborda_sig": "el redondeo desborda el significando: se desplaza y el exponente sube 1",
+    "ieee.underflow": ("pequeño (|x| < 2^{emin}, detectado {pequenez} de redondear) e inexacto: "
+                       "underflow"),
+    "ieee.a_cero": "demasiado pequeño: se redondea a cero",
+    "ieee.subnormal_cod": "subnormal: exponente 0, sin 1 implícito",
+    "ieee.overflow_inf": "desbordamiento: el resultado es ±∞",
+    "ieee.overflow_max": "desbordamiento con este modo: el mayor finito",
+    "ieee.patron_dado": "patrón dado: {clase}; se guarda tal cual",
+    "ieee.especial": "valor especial {clase}",
+    "ieee.guardado": "valor guardado = {v}",
+    "ieee.error_relativo": "error relativo = {err}",
+    "ieee.error_relativo_cota": "error relativo = {err} ≤ 2^-{k} si es normal y rne",
+    "ieee.banderas": "banderas: {lista}",
+    "ieee.metodo.patron": "codificar el valor exacto del patrón da el mismo patrón",
+    "ieee.metodo.redondeo": ("el resultado está a un lado u otro del valor exacto según el modo y "
+                             "no hay ningún representable más cercano en ese sentido"),
+    "ieee.metodo.decodificar": "volver a codificar el valor exacto da el mismo patrón sin redondeo",
+    "ieee.metodo.operacion": "propiedad del redondeo frente al resultado exacto",
+    "ieee.operando": "{x} = {patron} = {v}",
+    "ieee.nan_canonico": "un operando es NaN: sin propagación de carga, NaN por defecto{aviso}",
+    "ieee.nan_propaga": "un operando es NaN: se propaga el de {cual} (carga 0x{carga}{silenciado}){aviso}",
+    "ieee.nan_aviso": "; hay un NaN señalizador: inválida",
+    "ieee.nan_silenciado": ", silenciado",
+    "ieee.inf_menos_inf": "∞ − ∞: operación inválida → NaN",
+    "ieee.cero_por_inf": "0 × ∞: operación inválida → NaN",
+    "ieee.inf_entre_inf": "∞ ÷ ∞: operación inválida → NaN",
+    "ieee.cero_entre_cero": "0 ÷ 0: operación inválida → NaN",
+    "ieee.entre_cero": "x ÷ 0: división entre cero → ±∞",
+    "ieee.alinear": ("alinear: exponentes {ea} y {eb}; se desplaza el menor {d} posiciones "
+                     "(exacto, sin perder bits)"),
+    "ieee.producto": "signo = XOR de signos; exponentes se suman; significandos se multiplican (exacto)",
+    "ieee.resultado_exacto": "resultado exacto = {v}",
+    "ieee.valor_operacion": "{patron} = {v}",
+    "ieee.valor.+0": "0",
+    "ieee.valor.-0": "-0",
+    "ieee.valor.+inf": "+inf",
+    "ieee.valor.-inf": "-inf",
+    "ieee.valor.qnan": "NaN",
+    "ieee.valor.snan": "NaN (señalizador)",
+}
+registrar(TEXTOS)
 
 
 @dataclass(frozen=True)
@@ -174,35 +242,31 @@ def decodificar(texto: str, nombre: str = "single") -> Resultado:
     s, e, m = campos(p, f)
     c = clase(p, f)
     bits = format(p, f"0{f.total}b")
-    res = Resultado(f"{texto} como {nombre}", "")
-    res.pasos.append(f"signo {bits[0]} | exponente {bits[1:1 + f.e]} | fracción {bits[1 + f.e:]}")
-    res.pasos.append(f"campo de exponente = {e}, sesgo = {f.bias}")
+    res = Resultado(_m("ieee.titulo.decodificar", texto=str(texto), nombre=nombre), "")
+    res.pasos.append(_m("ieee.campos", s=bits[0], e=bits[1:1 + f.e], f=bits[1 + f.e:]))
+    res.pasos.append(_m("ieee.exponente", e=e, sesgo=f.bias))
     v = valor_exacto(p, f)
     if c == "normal":
-        res.pasos.append(f"normal: (−1)^{s} × 1.{bits[1 + f.e:]}₂ × 2^({e} − {f.bias}) = "
-                         f"(−1)^{s} × {1 + Fraction(m, 1 << f.m)} × 2^{e - f.bias}")
+        res.pasos.append(_m("ieee.normal", s=s, f=bits[1 + f.e:], e=e, sesgo=f.bias,
+                           sig=str(1 + Fraction(m, 1 << f.m)), k=e - f.bias))
     elif c == "subnormal":
-        res.pasos.append(f"subnormal (exponente 0): (−1)^{s} × 0.{bits[1 + f.e:]}₂ × 2^{f.emin}")
+        res.pasos.append(_m("ieee.subnormal", s=s, f=bits[1 + f.e:], emin=f.emin))
     else:
-        res.pasos.append({"+0": "cero positivo", "-0": "cero negativo", "+inf": "+infinito",
-                          "-inf": "−infinito", "qnan": "NaN silencioso (primer bit de la fracción 1)",
-                          "snan": "NaN señalizador (primer bit de la fracción 0)"}[c])
-    res.valor = (decimal_exacto(v) if v is not None and v != 0 else
-                 {"+0": "0", "-0": "-0", "+inf": "+inf", "-inf": "-inf", "qnan": "NaN",
-                  "snan": "NaN (señalizador)"}[c])
+        res.pasos.append(_m(f"ieee.clase.{c}"))
+    res.valor = _m("calc.valor", v=v) if v is not None and v != 0 else _m(f"ieee.valor.{c}")
     res.datos.update(signo=s, exponente=e, fraccion=m, clase=c, valor=v, bits=bits,
                      hex=format(p, f"0{(f.total + 3) // 4}X"))
     if v is not None:
-        res.pasos.append(f"valor exacto = {res.valor}")
+        res.pasos.append(_m("ieee.valor_exacto", v=v))
     if "nan" in c:
         res.datos["carga"] = m & ((1 << (f.m - 1)) - 1)
-        res.pasos.append(f"carga (payload) del NaN = 0x{res.datos['carga']:X}")
+        res.pasos.append(_m("ieee.carga", carga=f"{res.datos['carga']:X}"))
     if v is None:                                    # ∞ o NaN: no hay valor que recodificar
-        res.pasos.append("valor especial: sin segundo camino")
+        res.pasos.append(_m("ieee.sin_segundo"))
         return res
     back = codificar(res.valor, nombre)
     ok = back.datos["patron"] == p and not back.datos["banderas"]["inexacto"]
-    return verificar(res, ok, "volver a codificar el valor exacto da el mismo patrón sin redondeo")
+    return verificar(res, ok, _m("ieee.metodo.decodificar"))
 
 
 # -- codificar (redondeo exacto) -----------------------------------------------------------------
@@ -242,14 +306,14 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
     s = 1 if neg else 0
     a = abs(x)
     if a == 0:
-        return s << (f.total - 1), ban, ["cero exacto"]
+        return s << (f.total - 1), ban, [_m("ieee.cero_exacto")]
     # exponente: 2^k ≤ a < 2^(k+1)
     k = a.numerator.bit_length() - a.denominator.bit_length()
     if _pot2(k) > a:
         k -= 1
     elif _pot2(k + 1) <= a:
         k += 1
-    pasos.append(f"|x| = {a} = 1.xxx × 2^{k} (2^{k} ≤ |x| < 2^{k + 1})")
+    pasos.append(_m("ieee.magnitud", a=str(a), k=k, k1=k + 1))
     if pequenez == "antes":
         tiny = k < f.emin
     else:                                              # redondeando con exponente sin límite
@@ -260,24 +324,23 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
     sig = _redondea(escala, modo, neg)
     if escala != sig:
         ban["inexacto"] = True
-        pasos.append(f"significando × 2^{f.m} = {escala} no es entero: se redondea ({modo}) a {sig}")
+        pasos.append(_m("ieee.redondea", m=f.m, escala=str(escala), modo=modo, sig=sig))
     else:
-        pasos.append(f"significando × 2^{f.m} = {sig} (exacto)")
+        pasos.append(_m("ieee.exacto", m=f.m, sig=sig))
     if sig >= 1 << (f.m + 1):                          # el redondeo pasó a la siguiente potencia
         sig >>= 1
         exp += 1
-        pasos.append("el redondeo desborda el significando: se desplaza y el exponente sube 1")
+        pasos.append(_m("ieee.desborda_sig"))
     if tiny and ban["inexacto"]:
         ban["underflow"] = True
-        pasos.append(f"pequeño (|x| < 2^{f.emin}, detectado {pequenez} de redondear) e inexacto: "
-                     "underflow")
+        pasos.append(_m("ieee.underflow", emin=f.emin, pequenez=pequenez))
     if sig < (1 << f.m):                               # subnormal (o cero)
         e_campo = 0
         frac = sig
         if sig == 0:
-            pasos.append("demasiado pequeño: se redondea a cero")
+            pasos.append(_m("ieee.a_cero"))
         else:
-            pasos.append("subnormal: exponente 0, sin 1 implícito")
+            pasos.append(_m("ieee.subnormal_cod"))
     else:
         e_campo = exp + f.bias
         frac = sig - (1 << f.m)
@@ -285,9 +348,9 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
         ban["overflow"] = ban["inexacto"] = True
         hacia_inf = modo in ("rne", "rna") or (modo == "rup" and not neg) or (modo == "rdn" and neg)
         if hacia_inf:
-            pasos.append("desbordamiento: el resultado es ±∞")
+            pasos.append(_m("ieee.overflow_inf"))
             return (s << (f.total - 1)) | (((1 << f.e) - 1) << f.m), ban, pasos
-        pasos.append("desbordamiento con este modo: el mayor finito")
+        pasos.append(_m("ieee.overflow_max"))
         return (s << (f.total - 1)) | ((((1 << f.e) - 2) << f.m) | ((1 << f.m) - 1)), ban, pasos
     return (s << (f.total - 1)) | (e_campo << f.m) | frac, ban, pasos
 
@@ -351,17 +414,17 @@ def codificar(texto: str, nombre: str = "single", modo: str = "rne",
               pequenez: str = "antes") -> Resultado:
     f = formato(nombre)
     v, c, patron = _entrada(texto, f)
-    res = Resultado(f"{texto} en {nombre} ({modo})", "")
+    res = Resultado(_m("ieee.titulo.codificar", texto=str(texto), nombre=nombre, modo=modo), "")
     ban = {"inexacto": False, "overflow": False, "underflow": False}
     err = None
     if patron is not None:                           # un patrón ya es del formato: identidad
         p = patron
-        res.pasos.append(f"patrón dado: {clase(p, f)}; se guarda tal cual")
+        res.pasos.append(_m("ieee.patron_dado", clase=clase(p, f)))
     elif v is None:
         p = {"+inf": ((1 << f.e) - 1) << f.m, "-inf": (1 << (f.total - 1)) | (((1 << f.e) - 1) << f.m),
              "qnan": _nan(f), "-qnan": _nan(f, 1)}[c]
         c = "qnan" if c == "-qnan" else c
-        res.pasos.append(f"valor especial {c}")
+        res.pasos.append(_m("ieee.especial", clase=c))
     else:
         p, ban, pasos = _codifica(v, f, modo, 1 if c == "-0" else 0, pequenez)
         res.pasos += pasos
@@ -372,21 +435,19 @@ def codificar(texto: str, nombre: str = "single", modo: str = "rne",
     res.datos.update(patron=p, bits=bits, banderas=ban, valor=v,
                      redondeado=valor_exacto(p, f), error_relativo=err)
     if err is not None:
-        res.pasos.append(f"valor guardado = {decimal_exacto(valor_exacto(p, f))}")
-        res.pasos.append(f"error relativo = {err}" + ("" if err == 0 else
-                         f" ≤ 2^-{f.m + 1} si es normal y rne"))
+        res.pasos.append(_m("ieee.guardado", v=valor_exacto(p, f)))
+        res.pasos.append(_m("ieee.error_relativo", err=str(err)) if err == 0 else
+                         _m("ieee.error_relativo_cota", err=str(err), k=f.m + 1))
     activas = [k for k, x in ban.items() if x]
     if activas:
-        res.avisos.append("banderas: " + ", ".join(activas))
+        res.avisos.append(_m("ieee.banderas", lista=", ".join(activas)))
     if patron is not None:
         if v is None:                                # ∞ o NaN: no hay valor que recodificar
-            res.pasos.append("valor especial: sin segundo camino")
+            res.pasos.append(_m("ieee.sin_segundo"))
             return res
         p2, _, _ = _codifica(v, f, modo, campos(p, f)[0])
-        return verificar(res, p2 == p, "codificar el valor exacto del patrón da el mismo patrón")
-    return verificar(res, _comprueba_redondeo(v, p, f, modo, c),
-                     "el resultado está a un lado u otro del valor exacto según el modo y no "
-                     "hay ningún representable más cercano en ese sentido")
+        return verificar(res, p2 == p, _m("ieee.metodo.patron"))
+    return verificar(res, _comprueba_redondeo(v, p, f, modo, c), _m("ieee.metodo.redondeo"))
 
 
 def _vecinos(p: int, f: Formato) -> tuple[Fraction | None, Fraction | None]:
@@ -450,9 +511,9 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
     pa, pb = ca.datos["patron"], cb.datos["patron"]
     va, vb = valor_exacto(pa, f), valor_exacto(pb, f)
     kla, klb = clase(pa, f), clase(pb, f)
-    res = Resultado(f"{a} {op} {b} en {nombre} ({modo})", "")
-    res.pasos.append(f"a = {ca.valor} = {decimal_exacto(va) if va is not None else kla}")
-    res.pasos.append(f"b = {cb.valor} = {decimal_exacto(vb) if vb is not None else klb}")
+    res = Resultado(_m("ieee.titulo.operacion", a=str(a), op=op, b=str(b), nombre=nombre, modo=modo), "")
+    res.pasos.append(_m("ieee.operando", x="a", patron=ca.valor, v=va if va is not None else kla))
+    res.pasos.append(_m("ieee.operando", x="b", patron=cb.valor, v=vb if vb is not None else klb))
     ban = {"inexacto": False, "overflow": False, "underflow": False, "invalida": False,
            "div_cero": False}
     nan = _nan(f, 0 if nan_defecto == "+" else 1)    # NaN por defecto (operación inválida)
@@ -460,11 +521,10 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
     resultado = None
     if "nan" in kla or "nan" in klb:
         ban["invalida"] = "snan" in (kla, klb)
-        aviso = "; hay un NaN señalizador: inválida" if ban["invalida"] else ""
+        aviso = _m("ieee.nan_aviso") if ban["invalida"] else ""
         if nan_prioridad == "canonico":
             resultado = nan
-            res.pasos.append("un operando es NaN: sin propagación de carga, NaN por defecto"
-                             + aviso)
+            res.pasos.append(_m("ieee.nan_canonico", aviso=aviso))
             res.datos["nan_de"] = "defecto"
         else:
             if nan_prioridad == "senalizador" and kla != "snan" and klb == "snan":
@@ -473,8 +533,8 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
                 origen, cual = (pa, "a") if "nan" in kla else (pb, "b")
             resultado = _silenciar(origen, f)
             carga = origen & ((1 << (f.m - 1)) - 1)
-            res.pasos.append(f"un operando es NaN: se propaga el de {cual} (carga 0x{carga:X}"
-                             + (", silenciado" if resultado != origen else "") + ")" + aviso)
+            res.pasos.append(_m("ieee.nan_propaga", cual=cual, carga=f"{carga:X}", aviso=aviso,
+                               silenciado=_m("ieee.nan_silenciado") if resultado != origen else ""))
             res.datos["nan_de"] = cual
     elif va is None or vb is None:                     # algún infinito
         ia, ib = va is None, vb is None
@@ -482,20 +542,20 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
             sb_eff = sb ^ (1 if op == "−" else 0)
             if ia and ib and sa != sb_eff:
                 resultado, ban["invalida"] = nan, True
-                res.pasos.append("∞ − ∞: operación inválida → NaN")
+                res.pasos.append(_m("ieee.inf_menos_inf"))
             else:
                 s = sa if ia else sb_eff
                 resultado = (s << (f.total - 1)) | (((1 << f.e) - 1) << f.m)
         elif op == "×":
             if (ia and vb == 0) or (ib and va == 0):
                 resultado, ban["invalida"] = nan, True
-                res.pasos.append("0 × ∞: operación inválida → NaN")
+                res.pasos.append(_m("ieee.cero_por_inf"))
             else:
                 resultado = ((sa ^ sb) << (f.total - 1)) | (((1 << f.e) - 1) << f.m)
         else:
             if ia and ib:
                 resultado, ban["invalida"] = nan, True
-                res.pasos.append("∞ ÷ ∞: operación inválida → NaN")
+                res.pasos.append(_m("ieee.inf_entre_inf"))
             elif ia:
                 resultado = ((sa ^ sb) << (f.total - 1)) | (((1 << f.e) - 1) << f.m)
             else:
@@ -511,11 +571,11 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
             if vb == 0:
                 if va == 0:
                     resultado, ban["invalida"] = nan, True
-                    res.pasos.append("0 ÷ 0: operación inválida → NaN")
+                    res.pasos.append(_m("ieee.cero_entre_cero"))
                 else:
                     ban["div_cero"] = True
                     resultado = ((sa ^ sb) << (f.total - 1)) | (((1 << f.e) - 1) << f.m)
-                    res.pasos.append("x ÷ 0: división entre cero → ±∞")
+                    res.pasos.append(_m("ieee.entre_cero"))
                 exacto = None
             else:
                 exacto = va / vb
@@ -523,12 +583,10 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
             if op in ("+", "−"):
                 ea = campos(pa, f)[1]
                 eb = campos(pb, f)[1]
-                res.pasos.append(f"alinear: exponentes {ea - f.bias} y {eb - f.bias}; se desplaza "
-                                 f"el menor {abs(ea - eb)} posiciones (exacto, sin perder bits)")
+                res.pasos.append(_m("ieee.alinear", ea=ea - f.bias, eb=eb - f.bias, d=abs(ea - eb)))
             elif op == "×":
-                res.pasos.append("signo = XOR de signos; exponentes se suman; significandos se "
-                                 "multiplican (exacto)")
-            res.pasos.append(f"resultado exacto = {exacto}")
+                res.pasos.append(_m("ieee.producto"))
+            res.pasos.append(_m("ieee.resultado_exacto", v=str(exacto)))
             # signo del cero exacto: + salvo en rdn (o si ambos sumandos son −0)
             signo_cero = 0
             if exacto == 0:
@@ -543,19 +601,19 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
             res.datos["exacto"] = exacto
     q = valor_exacto(resultado, f)
     bits = format(resultado, f"0{f.total}b")
-    res.valor = (f"0x{resultado:0{(f.total + 3) // 4}X} = "
-                 + (decimal_exacto(q) if q is not None and q != 0 else clase(resultado, f)))
+    res.valor = _m("ieee.valor_operacion", patron=f"0x{resultado:0{(f.total + 3) // 4}X}",
+                   v=q if q is not None and q != 0 else clase(resultado, f))
     res.datos.update(patron=resultado, bits=bits, banderas=ban, valor=q)
     if res.datos.get("exacto") not in (None, 0) and q is not None:
         res.datos["error_relativo"] = abs(q - res.datos["exacto"]) / abs(res.datos["exacto"])
-        res.pasos.append(f"error relativo = {res.datos['error_relativo']}")
+        res.pasos.append(_m("ieee.error_relativo", err=str(res.datos["error_relativo"])))
     activas = [k for k, x in ban.items() if x]
     if activas:
-        res.avisos.append("banderas: " + ", ".join(activas))
+        res.avisos.append(_m("ieee.banderas", lista=", ".join(activas)))
     ok = True
     if res.datos.get("exacto") is not None:
         ok = _comprueba_redondeo(res.datos["exacto"], resultado, f, modo, "finito")
-    return verificar(res, ok, "propiedad del redondeo frente al resultado exacto")
+    return verificar(res, ok, _m("ieee.metodo.operacion"))
 
 
 __all__ = [

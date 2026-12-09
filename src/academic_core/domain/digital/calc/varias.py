@@ -19,6 +19,7 @@ Convenios declarados:
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.digital.calc.comun import (
@@ -30,7 +31,56 @@ from academic_core.domain.digital.calc.comun import (
     racional,
     verificar,
 )
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import AcademicCoreError
+
+#: textos de tamaños, memoria, dimensionado y temporización de reloj (DL-13 corte 18): los
+#: valores decimales (truncados a 6 cifras con «…») y los enteros van como números
+TEXTOS = {
+    "varias.decimal": "{v}{aprox}",
+    "varias.magnitud": "{v} {prefijo}{unidad}",
+    "varias.titulo.tamanos": "rangos con {n} bits",
+    "varias.fila": "{nombre}: {valor}",
+    "varias.y": "{a}; {b}",
+    "varias.fila.valores": "valores distintos",
+    "varias.fila.sin_signo": "sin signo",
+    "varias.fila.c2": "complemento a 2",
+    "varias.fila.sm": "signo-magnitud y C1",
+    "varias.potencia": "2^{n} = {v}",
+    "varias.rango": "[{a}, {b}]",
+    "varias.metodo.tamanos": "el rango de C2 tiene 2^n valores",
+    "varias.titulo.memoria": "memoria de {w} × {a}",
+    "varias.valor.memoria": "{lineas} líneas de dirección, {bits} bits",
+    "varias.lineas": "líneas de dirección = ⌈log₂ {w}⌉ = {lineas} (2^{lineas} = {p} ≥ {w})",
+    "varias.capacidad": "capacidad = {w} · {a} = {bits} bits = {bytes} bytes",
+    "varias.prefijos": "= {kib} KiB = {kb} kB (prefijos binarios y decimales)",
+    "varias.metodo.memoria": "2^(l−1) < palabras ≤ 2^l",
+    "varias.titulo.dimensionado": "{n} estados",
+    "varias.valor.dimensionado": "{b} biestables (binario), {n} (one-hot)",
+    "varias.binario": "codificación binaria o Gray: ⌈log₂ {n}⌉ = {b} biestables",
+    "varias.one_hot": "one-hot: un biestable por estado = {n}",
+    "varias.contador": "un contador módulo {n} necesita {b} bits",
+    "varias.metodo.dimensionado": "2^(b−1) < estados ≤ 2^b",
+    "varias.titulo.reloj": "reloj",
+    "varias.valor.reloj": "f = {f}, T = {T}",
+    "varias.periodo": "T = 1/f = {T}",
+    "varias.ciclo": "ciclo de trabajo = t_alto / T = {ciclo} = {pct} %",
+    "varias.metodo.reloj": "f · T = 1",
+    "varias.titulo.fmax": "frecuencia máxima",
+    "varias.valor.fmax": "T_min = {T}, f_max = {f}",
+    "varias.tclk": "t_clk ≥ t_pd,reg + t_pd,lógica + t_setup = {pd} + {lg} + {su} = {T}",
+    "varias.fmax": "f_max = 1 / t_clk = {f}",
+    "varias.hold": "hold: t_cd,reg + t_cd,lógica = {cd} frente a t_hold = {h} → holgura {holgura}",
+    "varias.hold_incumple": ("se incumple el hold: ningún reloj lo arregla; hay que añadir retardo "
+                             "al camino corto"),
+    "varias.metodo.fmax": "f_max · t_clk = 1",
+    "varias.titulo.bus": "ancho de banda del bus",
+    "varias.valor.bus": "{bps} = {Bps}",
+    "varias.bus": "{w} bits × {f} × {t} = {bps}",
+    "varias.metodo.bus": "dividir vuelve a la frecuencia",
+}
+registrar(TEXTOS)
 
 # -- coma fija -----------------------------------------------------------------------------------
 
@@ -294,17 +344,21 @@ def _a_notacion_mathlab(f: str) -> str:
 
 def tamanos(bits) -> Resultado:
     n = entero(bits, "el número de bits", 1, 1024)
-    res = Resultado(f"rangos con {n} bits", "")
-    filas = [("valores distintos", f"2^{n} = {1 << n}"),
-             ("sin signo", f"[0, {(1 << n) - 1}]"),
-             ("complemento a 2", f"[{-(1 << (n - 1))}, {(1 << (n - 1)) - 1}]")]
+    res = Resultado(_m("varias.titulo.tamanos", n=n), "")
+    filas = [(_m("varias.fila.valores"), _m("varias.potencia", n=n, v=1 << n)),
+             (_m("varias.fila.sin_signo"), _m("varias.rango", a=0, b=(1 << n) - 1)),
+             (_m("varias.fila.c2"), _m("varias.rango", a=-(1 << (n - 1)), b=(1 << (n - 1)) - 1))]
     if n >= 2:
-        filas.append(("signo-magnitud y C1", f"[{-((1 << (n - 1)) - 1)}, {(1 << (n - 1)) - 1}]"))
-    res.pasos = [f"{a}: {b}" for a, b in filas]
-    res.valor = "; ".join(f"{a}: {b}" for a, b in filas)
+        filas.append((_m("varias.fila.sm"),
+                      _m("varias.rango", a=-((1 << (n - 1)) - 1), b=(1 << (n - 1)) - 1)))
+    res.pasos = [_m("varias.fila", nombre=a, valor=b) for a, b in filas]
+    valor = res.pasos[0]
+    for paso in res.pasos[1:]:                # «a; b; c» como mensajes anidados
+        valor = _m("varias.y", a=valor, b=paso)
+    res.valor = valor
     res.datos["filas"] = filas
     return verificar(res, len(range(-(1 << (n - 1)), 1 << (n - 1))) == 1 << n,
-                     "el rango de C2 tiene 2^n valores")
+                     _m("varias.metodo.tamanos"))
 
 
 def _log2_techo(x: int) -> int:
@@ -316,26 +370,29 @@ def memoria(palabras, ancho) -> Resultado:
     a = entero(ancho, "el ancho de palabra (bits)", 1)
     lineas = _log2_techo(w)
     bits_total = w * a
-    res = Resultado(f"memoria de {w} × {a}", f"{lineas} líneas de dirección, {bits_total} bits")
-    res.pasos.append(f"líneas de dirección = ⌈log₂ {w}⌉ = {lineas} (2^{lineas} = {1 << lineas} ≥ {w})")
-    res.pasos.append(f"capacidad = {w} · {a} = {bits_total} bits = {Fraction(bits_total, 8)} bytes")
+    res = Resultado(_m("varias.titulo.memoria", w=w, a=a),
+                    _m("varias.valor.memoria", lineas=lineas, bits=bits_total))
+    res.pasos.append(_m("varias.lineas", w=w, lineas=lineas, p=1 << lineas))
     by = Fraction(bits_total, 8)
-    res.pasos.append(f"= {by / 1024} KiB = {by / 1000} kB (prefijos binarios y decimales)")
+    # una fracción que no es entera se escribe «a/b», como antes (texto)
+    res.pasos.append(_m("varias.capacidad", w=w, a=a, bits=bits_total,
+                        bytes=by if by.denominator == 1 else str(by)))
+    res.pasos.append(_m("varias.prefijos", kib=str(by / 1024), kb=str(by / 1000)))
     res.datos.update(lineas=lineas, bits=bits_total, bytes=by)
     return verificar(res, (1 << lineas) >= w and (lineas == 0 or (1 << (lineas - 1)) < w),
-                     "2^(l−1) < palabras ≤ 2^l")
+                     _m("varias.metodo.memoria"))
 
 
 def dimensionado(estados) -> Resultado:
     n = entero(estados, "el número de estados (o el módulo del contador)", 1)
     b = max(1, _log2_techo(n))
-    res = Resultado(f"{n} estados", f"{b} biestables (binario), {n} (one-hot)")
-    res.pasos.append(f"codificación binaria o Gray: ⌈log₂ {n}⌉ = {b} biestables")
-    res.pasos.append(f"one-hot: un biestable por estado = {n}")
-    res.pasos.append(f"un contador módulo {n} necesita {b} bits")
+    res = Resultado(_m("varias.titulo.dimensionado", n=n), _m("varias.valor.dimensionado", b=b, n=n))
+    res.pasos.append(_m("varias.binario", n=n, b=b))
+    res.pasos.append(_m("varias.one_hot", n=n))
+    res.pasos.append(_m("varias.contador", n=n, b=b))
     res.datos.update(binario=b, one_hot=n)
     return verificar(res, (1 << b) >= n and (b == 1 or (1 << (b - 1)) < n),
-                     "2^(b−1) < estados ≤ 2^b")
+                     _m("varias.metodo.dimensionado"))
 
 
 # -- temporización de reloj ----------------------------------------------------------------------
@@ -362,12 +419,13 @@ def _fmt(x: Fraction, unidad: str) -> str:
                  ("µ", Fraction(1, 10**6)), ("n", Fraction(1, 10**9)), ("p", Fraction(1, 10**12))):
         if abs(x) >= k or p == "p":
             v = x / k
-            return f"{_dec(v)} {p}{unidad}"
+            return _m("varias.magnitud", v=_dec(v), prefijo=p, unidad=unidad)
     return f"{x} {unidad}"
 
 
 def _dec(v: Fraction) -> str:
-    """Decimal con hasta 6 cifras tras el punto, exacto si termina antes (sin float)."""
+    """Decimal con hasta 6 cifras tras el punto, exacto si termina antes (sin float). Es un
+    ``Mensaje`` con el número aparte (truncado) y «…» si sigue."""
     signo = "-" if v < 0 else ""
     v = abs(v)
     ent, resto = divmod(v.numerator, v.denominator)
@@ -379,7 +437,8 @@ def _dec(v: Fraction) -> str:
         d, resto = divmod(resto, v.denominator)
         cifras += str(d)
     aprox = "…" if resto else ""
-    return f"{signo}{ent}" + (f".{cifras}{aprox}" if cifras else "")
+    return _m("varias.decimal", v=Decimal(f"{signo}{ent}" + (f".{cifras}" if cifras else "")),
+              aprox=aprox if cifras else "")
 
 
 def reloj(frecuencia=None, periodo=None, t_alto=None) -> Resultado:
@@ -395,38 +454,38 @@ def reloj(frecuencia=None, periodo=None, t_alto=None) -> Resultado:
         if T <= 0:
             raise error("el periodo debe ser positivo")
         f = 1 / T
-    res = Resultado("reloj", f"f = {_fmt(f, 'Hz')}, T = {_fmt(T, 's')}",
-                    [f"T = 1/f = {_fmt(T, 's')}"])
+    res = Resultado(_m("varias.titulo.reloj"), _m("varias.valor.reloj", f=_fmt(f, "Hz"), T=_fmt(T, "s")),
+                    [_m("varias.periodo", T=_fmt(T, "s"))])
     res.datos.update(frecuencia=f, periodo=T)
     if t_alto is not None:
         th = magnitud(t_alto, "s")
         if not 0 <= th <= T:
             raise error("el tiempo en alto debe estar entre 0 y el periodo")
         ciclo = th / T
-        res.pasos.append(f"ciclo de trabajo = t_alto / T = {ciclo} = {_dec(ciclo * 100)} %")
+        res.pasos.append(_m("varias.ciclo", ciclo=str(ciclo), pct=_dec(ciclo * 100)))
         res.datos["ciclo"] = ciclo
-    return verificar(res, f * T == 1, "f · T = 1")
+    return verificar(res, f * T == 1, _m("varias.metodo.reloj"))
 
 
 def frecuencia_maxima(t_pd_reg, t_logica, t_setup, t_cd_reg=None, t_cd_logica=None,
                       t_hold=None) -> Resultado:
     pd, lg, su = (magnitud(x, "s") for x in (t_pd_reg, t_logica, t_setup))
     T = pd + lg + su
-    res = Resultado("frecuencia máxima", f"T_min = {_fmt(T, 's')}, f_max = {_fmt(1 / T, 'Hz')}")
-    res.pasos.append(f"t_clk ≥ t_pd,reg + t_pd,lógica + t_setup = {_fmt(pd, 's')} + {_fmt(lg, 's')}"
-                     f" + {_fmt(su, 's')} = {_fmt(T, 's')}")
-    res.pasos.append(f"f_max = 1 / t_clk = {_fmt(1 / T, 'Hz')}")
+    res = Resultado(_m("varias.titulo.fmax"),
+                    _m("varias.valor.fmax", T=_fmt(T, "s"), f=_fmt(1 / T, "Hz")))
+    res.pasos.append(_m("varias.tclk", pd=_fmt(pd, "s"), lg=_fmt(lg, "s"), su=_fmt(su, "s"),
+                        T=_fmt(T, "s")))
+    res.pasos.append(_m("varias.fmax", f=_fmt(1 / T, "Hz")))
     res.datos.update(periodo_min=T, fmax=1 / T)
     if None not in (t_cd_reg, t_cd_logica, t_hold):
         cdr, cdl, h = (magnitud(x, "s") for x in (t_cd_reg, t_cd_logica, t_hold))
         holgura = cdr + cdl - h
-        res.pasos.append(f"hold: t_cd,reg + t_cd,lógica = {_fmt(cdr + cdl, 's')} frente a t_hold = "
-                         f"{_fmt(h, 's')} → holgura {_fmt(holgura, 's')}")
+        res.pasos.append(_m("varias.hold", cd=_fmt(cdr + cdl, "s"), h=_fmt(h, "s"),
+                            holgura=_fmt(holgura, "s")))
         res.datos["holgura_hold"] = holgura
         if holgura < 0:
-            res.avisos.append("se incumple el hold: ningún reloj lo arregla; hay que añadir retardo "
-                              "al camino corto")
-    return verificar(res, T * res.datos["fmax"] == 1, "f_max · t_clk = 1")
+            res.avisos.append(_m("varias.hold_incumple"))
+    return verificar(res, T * res.datos["fmax"] == 1, _m("varias.metodo.fmax"))
 
 
 def ancho_de_banda(ancho_bits, frecuencia, transferencias_por_ciclo=1) -> Resultado:
@@ -434,10 +493,11 @@ def ancho_de_banda(ancho_bits, frecuencia, transferencias_por_ciclo=1) -> Result
     f = magnitud(frecuencia, "Hz")
     t = entero(transferencias_por_ciclo, "transferencias por ciclo", 1, 16)
     bps = w * f * t
-    res = Resultado("ancho de banda del bus", f"{_fmt(bps, 'bit/s')} = {_fmt(bps / 8, 'B/s')}",
-                    [f"{w} bits × {_fmt(f, 'Hz')} × {t} = {_fmt(bps, 'bit/s')}"])
+    res = Resultado(_m("varias.titulo.bus"),
+                    _m("varias.valor.bus", bps=_fmt(bps, "bit/s"), Bps=_fmt(bps / 8, "B/s")),
+                    [_m("varias.bus", w=w, f=_fmt(f, "Hz"), t=t, bps=_fmt(bps, "bit/s"))])
     res.datos["bps"] = bps
-    return verificar(res, bps / (w * t) == f, "dividir vuelve a la frecuencia")
+    return verificar(res, bps / (w * t) == f, _m("varias.metodo.bus"))
 
 
 # -- costes y retardos ---------------------------------------------------------------------------

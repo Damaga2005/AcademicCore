@@ -219,6 +219,7 @@ def _claves_usadas() -> set[str]:
     nombres = {t for v in _registros().values() for t in v}
     usadas |= {k for k, v in TX._DOMINIO.items() if v in nombres}
     usadas |= {k for k in TX.ES if k.startswith(("descripcion.", "diagnostico_fsm."))}
+    usadas |= {k for k in TX.ES if k.startswith("mensaje.")}   # test_dl13_mensajes.py
     return usadas
 
 

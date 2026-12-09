@@ -14,6 +14,7 @@ se dice, con su cota de error.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.digital.calc.comun import (
@@ -25,8 +26,37 @@ from academic_core.domain.digital.calc.comun import (
     error,
     verificar,
 )
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
 
 MAX_FRAC = 256
+
+#: títulos, pasos y avisos (DL-13 corte 18). Las cifras en otra base y las fracciones «a/b»
+#: van como texto; un resultado en base 10 que termina, como número (la región lo escribe)
+TEXTOS = {
+    "bases.titulo.convertir": "{texto} (base {b1}) en base {b2}",
+    "bases.valor_exacto": "Valor exacto: {v} (en base 10)",
+    "bases.entera_cero": "Parte entera 0 → «0»",
+    "bases.division": "{q} = {q2}·{b} + {r}   → cifra {c}",
+    "bases.restos": "Los restos, leídos de abajo arriba, dan la parte entera",
+    "bases.multiplica": "{f} · {b} = {x}   → cifra {c}, sigue {resto}",
+    "bases.periodo": "El resto {f} ya apareció: las cifras desde la posición {pos} se repiten",
+    "bases.truncado": "no termina ni se repite en {n} cifras: truncado (error < {b}^-{n})",
+    "bases.metodo.convertir": "releer el resultado en la base de destino y parte entera por mathlab.bases",
+    "bases.titulo.aritmetica": "{a} {op} {b} en base {base}",
+    "bases.columna_suma": "columna {i}: {a} + {b} + acarreo {c} = {s} → cifra {d}, acarreo {c2}",
+    "bases.acarreo_final": "acarreo final {c}",
+    "bases.columna_resta": "columna {i}: {a} − {b} − préstamo {p}{pide} → cifra {d}",
+    "bases.pide": " < 0 → se pide 1 ({base}) a la siguiente",
+    "bases.signos_distintos": "signos distintos: se resta la magnitud menor de la mayor",
+    "bases.parcial": "producto parcial por la cifra {c} (desplazado {k}): {p}",
+    "bases.suma_parciales": "suma de los productos parciales: {s}",
+    "bases.baja": "baja {c}: {resto} ÷ {div} = {q}, resto {r}",
+    "bases.metodo.division": "cociente·divisor + resto = dividendo, |resto| < |divisor|",
+    "bases.metodo.aritmetica": "aritmética entera de Python",
+    "bases.valor_division": "{q} resto {r}",
+}
+registrar(TEXTOS)
 
 
 def _base(b, que="la base") -> int:
@@ -86,20 +116,20 @@ def convertir(texto: str, base_origen: int = 10, base_destino: int = 2,
     v = leer(texto, b1)
     signo, a = ("-" if v < 0 else ""), abs(v)
     n_ent, frac = a.numerator // a.denominator, a - a.numerator // a.denominator
-    res = Resultado(f"{texto} (base {b1}) en base {b2}", "")
-    res.pasos.append(f"Valor exacto: {v} (en base 10)")
+    res = Resultado(_m("bases.titulo.convertir", texto=str(texto), b1=b1, b2=b2), "")
+    res.pasos.append(_m("bases.valor_exacto", v=str(v)))
     # parte entera: división sucesiva
     digitos, q = [], n_ent
     if q == 0:
         digitos = ["0"]
-        res.pasos.append("Parte entera 0 → «0»")
+        res.pasos.append(_m("bases.entera_cero"))
     while q:
         q2, r = divmod(q, b2)
-        res.pasos.append(f"{q} = {q2}·{b2} + {r}   → cifra {DIGITOS[r]}")
+        res.pasos.append(_m("bases.division", q=q, q2=q2, b=b2, r=r, c=DIGITOS[r]))
         digitos.append(DIGITOS[r])
         q = q2
     if n_ent:
-        res.pasos.append("Los restos, leídos de abajo arriba, dan la parte entera")
+        res.pasos.append(_m("bases.restos"))
     parte_ent = "".join(reversed(digitos)) if n_ent else "0"
     # parte fraccionaria: multiplicación sucesiva con memoria de restos (periodo exacto)
     cifras_f: list[str] = []
@@ -117,21 +147,21 @@ def convertir(texto: str, base_origen: int = 10, base_destino: int = 2,
         visto[f] = len(cifras_f)
         x = f * b2
         d = x.numerator // x.denominator
-        res.pasos.append(f"{f} · {b2} = {x}   → cifra {DIGITOS[d]}, sigue {x - d}")
+        res.pasos.append(_m("bases.multiplica", f=str(f), b=b2, x=str(x), c=DIGITOS[d], resto=str(x - d)))
         cifras_f.append(DIGITOS[d])
         f = x - d
     if inicio_periodo is not None:
-        res.pasos.append(f"El resto {f} ya apareció: las cifras desde la posición "
-                         f"{inicio_periodo + 1} se repiten")
+        res.pasos.append(_m("bases.periodo", f=str(f), pos=inicio_periodo + 1))
         fr = "".join(cifras_f[:inicio_periodo]) + "(" + "".join(cifras_f[inicio_periodo:]) + ")"
     else:
         fr = "".join(cifras_f)
     texto_res = signo + parte_ent + ("." + fr if fr else "")
-    res.valor = texto_res
+    # un resultado en base 10 que termina es un número (con la coma de la región al mostrarlo)
+    res.valor = (_m("calc.valor", v=Decimal(texto_res)) if b2 == 10 and inicio_periodo is None
+                 else texto_res)
     if truncado:
         cota = Fraction(1, b2 ** max_frac)
-        res.avisos.append(f"no termina ni se repite en {max_frac} cifras: truncado "
-                          f"(error < {b2}^-{max_frac})")
+        res.avisos.append(_m("bases.truncado", n=max_frac, b=b2))
         res.datos["cota_error"] = cota
     if b2 == 2:
         res.datos["agrupado_4"] = signo + agrupa(parte_ent, 4) + ("." + fr if fr else "")
@@ -145,8 +175,7 @@ def convertir(texto: str, base_origen: int = 10, base_destino: int = 2,
     else:
         ok1 = leer(texto_res, b2) == v
     ok2 = de_base(a_base(n_ent, b2), b2) == n_ent and a_base(n_ent, b2) == parte_ent
-    return verificar(res, ok1 and ok2, "releer el resultado en la base de destino y parte "
-                     "entera por mathlab.bases")
+    return verificar(res, ok1 and ok2, _m("bases.metodo.convertir"))
 
 
 # -- aritmética por columnas en cualquier base --------------------------------------------
@@ -192,13 +221,13 @@ def _suma_cols(a: list[int], b: list[int], base: int, pasos: list[str]) -> list[
     for i in range(n - 1, -1, -1):
         s = a[i] + b[i] + c
         d, c2 = s % base, s // base
-        pasos.append(f"columna {n - 1 - i}: {DIGITOS[a[i]]} + {DIGITOS[b[i]]} + acarreo {c} = "
-                     f"{s} → cifra {DIGITOS[d]}, acarreo {c2}")
+        pasos.append(_m("bases.columna_suma", i=n - 1 - i, a=DIGITOS[a[i]], b=DIGITOS[b[i]], c=c,
+                        s=s, d=DIGITOS[d], c2=c2))
         out.append(d)
         c = c2
     if c:
         out.append(c)
-        pasos.append(f"acarreo final {c}")
+        pasos.append(_m("bases.acarreo_final", c=c))
     return out[::-1]
 
 
@@ -211,9 +240,8 @@ def _resta_cols(a: list[int], b: list[int], base: int, pasos: list[str]) -> list
         s = a[i] - b[i] - p
         p2 = 1 if s < 0 else 0
         d = s + base * p2
-        pasos.append(f"columna {n - 1 - i}: {DIGITOS[a[i]]} − {DIGITOS[b[i]]} − préstamo {p}"
-                     + (f" < 0 → se pide 1 ({base}) a la siguiente" if p2 else "")
-                     + f" → cifra {DIGITOS[d]}")
+        pasos.append(_m("bases.columna_resta", i=n - 1 - i, a=DIGITOS[a[i]], b=DIGITOS[b[i]], p=p,
+                        pide=_m("bases.pide", base=base) if p2 else "", d=DIGITOS[d]))
         out.append(d)
         p = p2
     return out[::-1]
@@ -226,7 +254,7 @@ def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
     sb, db = _cifras(b, base, "el segundo número")
     va, vb = sa * _valor(da, base), sb * _valor(db, base)
     pasos: list[str] = []
-    res = Resultado(f"{a} {op} {b} en base {base}", "", pasos)
+    res = Resultado(_m("bases.titulo.aritmetica", a=str(a), op=op, b=str(b), base=base), "", pasos)
     if op in "+-":
         vb2 = vb if op == "+" else -vb
         if (va >= 0) == (vb2 >= 0):                     # mismo signo: se suman magnitudes
@@ -235,7 +263,7 @@ def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
         else:                                           # signos distintos: mayor − menor
             ma, mb = abs(va), abs(vb2)
             mayor, menor = (ma, mb) if ma >= mb else (mb, ma)
-            pasos.append("signos distintos: se resta la magnitud menor de la mayor")
+            pasos.append(_m("bases.signos_distintos"))
             mag = _resta_cols(_desde(mayor, base), _desde(menor, base), base, pasos)
             neg = (va < 0) if ma >= mb else (vb2 < 0)
         r = ("-" if neg and _valor(mag, base) else "") + _texto(mag)
@@ -245,10 +273,9 @@ def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
         acum = [0]
         for k, d in enumerate(reversed(mb)):
             parcial = _desde(_valor(ma, base) * d, base) + [0] * k
-            pasos.append(f"producto parcial por la cifra {DIGITOS[d]} (desplazado {k}): "
-                         f"{_texto(parcial)}")
+            pasos.append(_m("bases.parcial", c=DIGITOS[d], k=k, p=_texto(parcial)))
             acum = _desde(_valor(acum, base) + _valor(parcial, base), base)
-        pasos.append(f"suma de los productos parciales: {_texto(acum)}")
+        pasos.append(_m("bases.suma_parciales", s=_texto(acum)))
         neg = (va < 0) != (vb < 0) and va and vb
         r = ("-" if neg else "") + _texto(acum)
         exacto = va * vb
@@ -260,27 +287,28 @@ def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
         for d in _desde(ma, base):
             resto = resto * base + d
             c = resto // mb
-            pasos.append(f"baja {DIGITOS[d]}: {_texto(_desde(resto, base))} ÷ "
-                         f"{_texto(_desde(mb, base))} = {DIGITOS[c]}, resto "
-                         f"{_texto(_desde(resto - c * mb, base))}")
+            pasos.append(_m("bases.baja", c=DIGITOS[d], resto=_texto(_desde(resto, base)),
+                            div=_texto(_desde(mb, base)), q=DIGITOS[c],
+                            r=_texto(_desde(resto - c * mb, base))))
             q.append(c)
             resto -= c * mb
         # división truncada hacia cero (como el hardware)
         neg = (va < 0) != (vb < 0)
         qv = _valor(q, base)
         rv = resto * (-1 if va < 0 else 1)
-        r = ("-" if neg and qv else "") + _texto(q) + f" resto {('-' if rv < 0 else '')}{_texto(_desde(abs(rv), base))}"
+        r = _m("bases.valor_division", q=("-" if neg and qv else "") + _texto(q),
+               r=("-" if rv < 0 else "") + _texto(_desde(abs(rv), base)))
         exacto = (int((-1 if neg else 1) * qv), rv)
         res.datos.update(cociente=exacto[0], resto=exacto[1])
         res.valor = r
         ok = exacto[0] * vb + exacto[1] == va and abs(exacto[1]) < abs(vb)
-        return verificar(res, ok, "cociente·divisor + resto = dividendo, |resto| < |divisor|")
+        return verificar(res, ok, _m("bases.metodo.division"))
     else:
         raise error(f"operación desconocida «{op}» (usa + − * /)")
     res.valor = r
     res.datos["valor"] = exacto
     got = leer(r, base)
-    return verificar(res, got == exacto, "aritmética entera de Python")
+    return verificar(res, got == exacto, _m("bases.metodo.aritmetica"))
 
 
 __all__ = ["aritmetica", "convertir", "leer"]

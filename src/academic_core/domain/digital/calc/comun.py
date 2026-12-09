@@ -17,11 +17,22 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import ValidationError
 
 DIGITOS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 MAX_BITS = 256            # anchura máxima de palabra en las calculadoras de enteros
 MAX_CIFRAS = 4096
+
+#: sellos y textos comunes (DL-13 corte 18, ver ``domain/digital/mensajes.py``)
+TEXTOS = {
+    "calc.sello.sin": "· Sin verificación independiente",
+    "calc.sello.ok": "✔ Verificado ({metodo})",
+    "calc.sello.mal": "✘ Discrepa ({metodo})",
+    "calc.valor": "{v}",
+}
+registrar(TEXTOS)
 
 
 def error(msg: str) -> ValidationError:
@@ -41,8 +52,8 @@ class Resultado:
     @property
     def sello(self) -> str:
         if self.verificado is None:
-            return "· Sin verificación independiente"
-        return f"✔ Verificado ({self.metodo})" if self.verificado else f"✘ Discrepa ({self.metodo})"
+            return _m("calc.sello.sin")
+        return _m("calc.sello.ok" if self.verificado else "calc.sello.mal", metodo=self.metodo)
 
     def texto(self) -> str:
         partes = [f"{self.titulo}: {self.valor}", self.sello]

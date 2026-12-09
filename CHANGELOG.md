@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-09 - Diseño Digital, DL-13 corte 18: mensajes del dominio con los números aparte (calculadoras)
+
+- Nuevo `domain/digital/mensajes.py`: un `Mensaje` es el texto español de siempre (los resultados guardados y las pruebas no cambian) y además guarda la clave de su plantilla y los números como datos. La interfaz lo muestra con la plantilla del catálogo en el idioma en uso y con la coma de la región; la notación (otras bases, patrones, fracciones) no se toca.
+- Migrados: los sellos de todas las calculadoras y los títulos, pasos, avisos y resultados de IEEE 754, conversor y aritmética de bases, tamaños, memoria, dimensionado, reloj, frecuencia máxima y ancho de banda (121 plantillas; catálogo de 1 413 claves). Quedan 1918 textos del dominio sin plantilla, contados por un trinquete. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.18.
+
 ## 2026-12-09 - Diseño Digital, DL-13 corte 17: QM de 10 variables, de ~19 s a ~2 s
 
 - La búsqueda del mínimo de Quine-McCluskey quita en cada nodo las filas dominadas (criterios de literales y términos) y actualiza la cota lagrangiana de forma incremental. La función de 10 variables de la prueba de rendimiento se certifica en ~2 s (antes ~19 s); de 8 funciones medidas, 7 certificadas (6 en menos de 10 s, una en 17 s) y 1 sin certificar.

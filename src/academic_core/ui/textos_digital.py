@@ -1325,6 +1325,17 @@ def _diagnostico() -> dict[str, str]:
 
 ES.update({f"diagnostico_fsm.{k}": v for k, v in _diagnostico().items()})
 
+
+#: mensajes del dominio con sus datos aparte (DL-13 corte 18, ``domain/digital/mensajes.py``):
+#: los módulos que registran plantillas se importan aquí para que el catálogo las tenga todas
+from academic_core.domain.digital import mensajes as _MSG
+from academic_core.domain.digital.calc import bases as _bases  # noqa: F401
+from academic_core.domain.digital.calc import comun as _comun  # noqa: F401
+from academic_core.domain.digital.calc import ieee754 as _ieee754  # noqa: F401
+from academic_core.domain.digital.calc import varias as _varias  # noqa: F401
+
+ES.update({f"mensaje.{k}": v for k, v in _MSG.PLANTILLAS.items()})
+
 TEXTOS: dict[str, dict[str, str]] = {"es": ES}
 _actual = "es"
 
@@ -1365,6 +1376,26 @@ def textos_diagnostico_fsm() -> dict[str, str]:
     return {k: t(f"diagnostico_fsm.{k}") for k in _diagnostico()}
 
 
+def mensaje(x) -> str:
+    """Un texto del dominio para mostrarlo: si es un :class:`Mensaje`, con la plantilla del
+    idioma en uso y los campos numéricos con los separadores de la región (los de texto, tal
+    cual; un campo que es otro ``Mensaje``, también traducido). Cualquier otro texto se
+    devuelve igual (los textos del dominio aún sin plantilla siguen en español)."""
+    if not isinstance(x, _MSG.Mensaje):
+        return x if isinstance(x, str) else str(x)
+    from academic_core.ui.regional import numero
+
+    campos = {}
+    for k, v in x.campos.items():
+        if isinstance(v, str):
+            campos[k] = mensaje(v)
+        elif _MSG.es_numero(v):
+            campos[k] = numero(_MSG.decimal_de(v))
+        else:
+            campos[k] = str(v)
+    return t(f"mensaje.{x.clave}", **campos) if campos else t(f"mensaje.{x.clave}")
+
+
 def usar(idioma: str) -> None:
     """Elige el idioma; tiene que tener todas las claves del español."""
     if idioma not in TEXTOS:
@@ -1384,4 +1415,4 @@ def faltan(idioma: str) -> set[str]:
     return set(ES) - set(TEXTOS.get(idioma, {}))
 
 
-__all__ = ["ES", "TEXTOS", "faltan", "idioma", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar"]
+__all__ = ["ES", "TEXTOS", "faltan", "idioma", "mensaje", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar"]
