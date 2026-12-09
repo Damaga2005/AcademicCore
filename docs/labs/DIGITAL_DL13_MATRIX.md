@@ -111,7 +111,7 @@ estado vale para los casos nombrados, no para «cualquier» entrada.
 | 9 | Imagen nunca simula sin confirmación y publica su exactitud | Estructural (AST): lo leído solo sale de «Desde imagen» por `confirmar_*`, conectados a botones; comportamiento: `test_se_confirma_lo_corregido_no_lo_leido` (DL-11). Exactitud medida en `DIGITAL_DL11_MATRIX.md` §1.2 y §3, resumida en la guía §6 | **hecho** para expresiones, tablas y mapas; DL-11 sin esquemas (no hay nada que confirmar ahí) |
 | 10 | Flujo principal solo con teclado | `test_dl13_flujo_teclado.py`: el flujo del criterio 5 sin clics: foco con Tab y Mayús+Tab, pestañas y subpestañas con flechas, botones con Espacio, campos tecleados. Lienzo: `test_dl3_ui_editor.py::test_solo_con_teclado_se_construye_y_cablea` | **hecho para ese enunciado**; el punto de partida (foco en la barra de pestañas) se pone desde la prueba; no mide si el orden de tabulación es cómodo |
 | 11 | Toda la UI en español, con prueba automática | `test_dl13_accesibilidad_idioma.py` | **hecho** para la página digital tal como se abre (ver 1.2 y §4); desde el corte 10, con la página **a la vista** |
-| 12 | La suite completa pasa | CI | **hecho en local** (§5, «Criterio 12»): 33 295 pruebas en 10 tandas, 2 fallos causados por DL-13 y arreglados (los dos ficheros, de nuevo: 134 passed). La CI de GitHub no se ha comprobado |
+| 12 | La suite completa pasa | CI | **hecho en local** (§5, «Criterio 12»): 33 295 pruebas en 10 tandas, 2 fallos causados por DL-13 y arreglados (los dos ficheros, de nuevo: 134 passed); segunda pasada con el corte 16: 33 415 pruebas, 1 fallo causado por DL-13 (el pipeline digital no listaba un fichero) y arreglado. La CI de GitHub no se ha comprobado |
 
 ### 1.6 Documentación de usuario y certificación final
 
@@ -1228,6 +1228,33 @@ Los dos ficheros, de nuevo con los arreglos: **134 passed**.
 - las 921 omitidas y los 108 xfail son los que las pruebas declaran (herramientas externas
   ausentes, rendimiento no cumplido…); no se han revisado uno a uno en esta pasada;
 - es en local; la CI de GitHub no se ha comprobado.
+
+### Criterio 12, segunda pasada: con el corte 16 (2026-12-09)
+
+La misma orden, en 10 tandas, toda con 06c0b8a0 (cortes 13 a 16):
+
+| Tanda | Resultado | Duración |
+|---|---|---|
+| 1 | 3 572 passed, 270 skipped | 8 min |
+| 2 | 2 553 passed, 97 skipped, 3 xfailed | 27 min |
+| 3 | 2 444 passed, 418 skipped, 1 xfailed | 5 min |
+| 4 | 2 283 passed, 61 skipped | 54 min |
+| 5 | cortada a los 90 min (`timeout 5400`) en `test_circuits_laplace_tramos_ondas.py::test_sffm_lento_sobre_el_clamp_con_condensador` (~37 min, marcada `slow`): 1 861 passed, 19 xfailed, 0 failed | 90 min |
+| 5 bis | las 178 pruebas sin línea de resultado reconocible en el log de la tanda 5 (incluida la SFFM; las demás tienen espacios en su id y ya habían corrido): 173 passed, 5 xfailed | 20 min |
+| 6 | 2 003 passed, 7 skipped, 75 xfailed | 3 min |
+| 7 | **1 failed**, 5 867 passed, 47 skipped, 10 xfailed | 34 min |
+| 8 | 4 828 passed, 11 skipped | 4 min |
+| 9 | 4 415 passed, 1 skipped | 2 min |
+| 10 | 2 558 passed, 9 skipped | 14 min |
+
+Contando cada prueba una vez (la tanda 5 deja 1 880 con resultado; la SFFM, de la 5 bis):
+**32 385 passed, 921 skipped, 108 xfailed, 1 failed** (33 415). El fallo lo causó DL-13 y
+está arreglado: `test_dl_pipeline_lista.py::test_pipeline_digital_lista_todas_las_pruebas_dl`,
+porque `test_dl13_privacidad_entradas.py` (corte 14) no estaba en la orden de pytest de
+`.github/workflows/digital.yml`. Añadido (599bbd0b); la prueba, de nuevo: 1 passed.
+
+**Límites:** en local; la CI de GitHub no se ha comprobado. Las omitidas y los xfail son los
+que declaran las pruebas y no se han revisado uno a uno.
 
 ## 6. Siguientes cortes propuestos
 
