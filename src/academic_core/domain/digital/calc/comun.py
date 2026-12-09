@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
-from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import ValidationError
 
 DIGITOS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -48,9 +48,7 @@ registrar(TEXTOS)
 def error(msg: str) -> ValidationError:
     """El error de una calculadora. ``detalle`` guarda el mensaje tal cual (un ``Mensaje``
     conserva su plantilla para que la interfaz lo muestre en el idioma en uso)."""
-    exc = ValidationError(f"INVALID_CALC: {msg}")
-    exc.detalle = msg
-    return exc
+    return con_detalle(ValidationError(f"INVALID_CALC: {msg}"), msg)
 
 
 @dataclass

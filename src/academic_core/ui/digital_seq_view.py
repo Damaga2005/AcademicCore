@@ -51,6 +51,11 @@ RADIO = 26
 
 
 def _msg(exc: AcademicCoreError) -> str:
+    """El mensaje del error sin su código; si el dominio lo dio con plantilla (``detalle``),
+    en el idioma en uso y con los números de la región (DL-13)."""
+    detalle = getattr(exc, "detalle", None)
+    if detalle is not None:
+        return TX.mensaje(detalle)
     return exc.message.split(": ", 1)[-1]
 
 
@@ -893,7 +898,7 @@ class DigitalSeqView(QWidget):
 
     def _salida_bloque(self, fn) -> None:
         try:
-            self.bloq_txt.setPlainText(fn())
+            self.bloq_txt.setPlainText(TX.mensaje(fn()))
         except AcademicCoreError as exc:
             self.bloq_txt.setPlainText("✘ " + _msg(exc))
 

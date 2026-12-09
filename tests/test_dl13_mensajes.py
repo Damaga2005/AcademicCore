@@ -109,7 +109,9 @@ def test_toda_plantilla_registrada_esta_en_el_catalogo():
 def test_toda_plantilla_se_usa_en_el_codigo():
     ficheros = [*SRC.rglob("*.py"), *(SRC.parent.parent / "application").glob("digital*.py")]
     fuente = "\n".join(f.read_text(encoding="utf-8") for f in ficheros)
-    dinamicas = ("ieee.clase.", "ieee.valor.")   # m(f"ieee.clase.{c}"), m(f"ieee.valor.{c}")
+    dinamicas = ("ieee.clase.", "ieee.valor.",   # m(f"ieee.clase.{c}"), m(f"ieee.valor.{c}")
+                 "sta.que.", "tmp.que.",          # _q(que, nombre): m(f"sta.que.{que}", ...)
+                 "app.seq.t.ent_", "app.seq.t.sal_")   # m(f"app.seq.t.ent_{fl}", ...)
     sin_uso = [k for k in M.PLANTILLAS
                if f'"{k}"' not in fuente.replace(f'"{k}": ', "")
                and not k.startswith(dinamicas)]
@@ -329,11 +331,172 @@ def test_copiar_copia_lo_que_se_ve(qapp):
         QLocale.setDefault(antes)
 
 
+# -- corte 20: informes de temporización ----------------------------------------------------
+
+_RED_UN_RELOJ = """entradas: A
+salidas: Y
+reg R1 tcd=0.5 tpd=2.5 ts=1 th=0.25
+comb C tcd=1 tpd=3.75
+reg R2 tcd=1 tpd=2 ts=1.5 th=1 reloj=0
+A -> R1
+R1 -> C
+C -> R2
+R2 -> Y"""
+
+_RED_FASES = """reloj P periodo=10 subida=0 bajada=5
+reloj K periodo=15 subida=2 bajada=9
+ff A tcd=1 tpd=2 ts=1 th=1 reloj=P
+ff B tcd=1 tpd=3 ts=2 th=1 reloj=K flanco=desc
+latch L tcd=0 tpd=1 tcdq=0 tpdq=1 ts=1 th=0 reloj=P nivel=bajo
+comb C tcd=1 tpd=4
+entrada E reloj=P min=1 max=3
+salida O reloj=K max=3 min=-1 flanco=desc
+incertidumbre 1/2
+entradas: X
+E -> C
+X -> A
+A -> C
+C -> B
+B -> L
+L -> A, O
+metaestabilidad tau=2 t0=1 intervalo=100"""
+
+
+def _hojas(x):
+    """Las partes últimas de un texto compuesto (las de cada ``Compuesto``, recursivamente)."""
+    if isinstance(x, M.Compuesto):
+        for p in x.partes:
+            yield from _hojas(p)
+    else:
+        yield x
+
+
+def _informes_de_temporizacion():
+    from academic_core.application import digital_seq as Q
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    a, x = d.add_input(0, 0), d.add_input(0, 40)
+    f1, f2 = d.add_gate("DFF", 100, 0), d.add_gate("DFF", 200, 0)
+    for f in (f1, f2):
+        d.connect(a, f, 1)
+    d.connect(x, f1, 0)
+    d.connect(f1, f2, 0)
+    return [Q.temporizacion(Q._EJEMPLO_TEMPORIZACION, "10", "C"),
+            Q.temporizacion(_RED_UN_RELOJ), Q.temporizacion(_RED_UN_RELOJ, "7.5", "R1"),
+            Q.temporizacion(_RED_UN_RELOJ.replace("reloj=0", "reloj=0.5")),
+            Q.temporizacion(Q._EJEMPLO_DOS_FASES), Q.temporizacion(Q._EJEMPLO_DOS_FASES, "1/3"),
+            Q.temporizacion(_RED_FASES), Q.temporizacion(_RED_FASES, "40"),
+            Q.temporizacion_lienzo(d, "20", "1", "0", metaestabilidad="tau=2, t0=1 intervalo=100")]
+
+
+def test_los_informes_de_temporizacion_son_plantillas():
+    """Cada línea (y cada trozo pegado a una línea) de los informes de temporización de un
+    reloj, con fases y del lienzo es un ``Mensaje``; el informe es un ``Compuesto`` cuyo texto
+    es el de siempre (comparado aparte con la versión anterior, ver la matriz §3.20)."""
+    vistos = 0
+    for inf in _informes_de_temporizacion():
+        assert isinstance(inf, M.Compuesto) and inf.sep == "\n"
+        for h in _hojas(inf):
+            assert isinstance(h, M.Mensaje), h
+            vistos += 1
+        assert TX.mensaje(inf) == inf                  # español y región del contenedor
+        assert pickle.loads(pickle.dumps(inf)) == inf
+        assert pickle.loads(pickle.dumps(inf)).partes == inf.partes
+        assert copy.deepcopy(inf).partes == inf.partes
+    assert vistos > 100
+
+
+def test_informe_de_temporizacion_con_otro_idioma(idioma_prueba):
+    for inf in _informes_de_temporizacion():
+        lineas = TX.mensaje(inf).split("\n")
+        assert len(lineas) == len(inf.split("\n"))
+        assert all(x.startswith("[") and x.endswith("]") for x in lineas), lineas
+
+
+def test_informe_de_temporizacion_con_la_coma_de_la_region(en_espanol):
+    from academic_core.application import digital_seq as Q
+    txt = TX.mensaje(Q.temporizacion(_RED_UN_RELOJ, "7.5", "R1"))
+    # setup: 0 + 2,5 + 3,75 + 1,5 − 0 = 7,75; hold: 0 + 0,5 + 1 − 1 − 0 = 0,5
+    assert "Periodo mínimo: 7,75 (camino crítico R1→R2)" in txt
+    assert "R1→R2: T ≥ 7,75  [0 + 2,5 + 3,75 + 1,5 − 0]" in txt
+    assert "R1→R2: holgura 0,5 ✔" in txt
+    assert "Con T = 7,5: setup falla (holgura -0,25)" in txt
+    assert "7.75" not in txt and "2.5" not in txt
+    fases = TX.mensaje(Q.temporizacion(Q._EJEMPLO_DOS_FASES, "1/3"))
+    assert "Periodo T = 1/3" in fases                 # fracción que no termina: tal cual
+    assert "0,15" in fases or "1/60" in fases
+
+
+@pytest.mark.parametrize("llamada, texto", [
+    (lambda Q: Q.temporizacion("reg R tcd=3 tpd=2 ts=1 th=0"), "línea 1: R: tcd > tpd"),
+    (lambda Q: Q.temporizacion("reg R tcd=1"), "línea 1: R necesita tcd, tpd, ts, th (y "
+                                                 "opcionalmente reloj)"),
+    (lambda Q: Q.temporizacion("reloj P periodo=10 subida=0 bajada=5\nfoo bar"),
+     "línea 2: no se entiende «foo bar»"),
+    (lambda Q: Q.temporizacion("reg R tcd=1 tpd=2 ts=1 th=0\nR -> R", "x"), "periodo: un número"),
+    (lambda Q: Q.temporizacion("comb C tcd=1 tpd=1\ncomb D tcd=1 tpd=1\nC -> D\nD -> C\n"
+                               "reg R tcd=1 tpd=2 ts=1 th=0\nC -> R"),
+     "bucle combinacional (sin registro) entre: C, D"),
+])
+def test_errores_de_temporizacion_con_plantilla(llamada, texto):
+    from academic_core.application import digital_seq as Q
+    from academic_core.errors import ValidationError
+    with pytest.raises(ValidationError) as e:
+        llamada(Q)
+    assert e.value.message.split(": ", 1)[1] == texto
+    assert isinstance(e.value.detalle, M.Mensaje) and e.value.detalle == texto
+
+
+def test_externas_mal_escritas_no_repiten_el_prefijo():
+    """Defecto anterior al corte 20: los errores de ``externas`` propios de la aplicación
+    salían como «externas: externas: …» (el ``except`` buscaba el código del dominio)."""
+    from academic_core.application import digital_seq as Q
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.errors import ValidationError
+    d = DigitalDesign()
+    a, x = d.add_input(0, 0), d.add_input(0, 40)
+    f = d.add_gate("DFF", 60, 0)
+    o = d.add_output(200, 0)
+    d.connect(a, f, 1)
+    d.connect(x, f, 0)
+    d.connect(f, o, 0)
+    nom = d.plano().origen
+    ck, xn, on = nom.get(a, a), nom.get(x, x), nom.get(o, o)
+    for ext, texto in [(f"{xn}: {ck} max=3", f"la entrada {xn} necesita min= y max="),
+                       (f"{on}: {ck} min=1", f"la salida {on} necesita max= (y opcionalmente min=)"),
+                       (f"QQ: {ck} min=1", "«QQ» no es una entrada de dato ni una salida del esquema"),
+                       (f"{on}: {ck} max=3 min=5", None)]:
+        with pytest.raises(ValidationError) as e:
+            Q.temporizacion_lienzo(d, "10", "1", "0", externas=ext)
+        assert e.value.message.count("externas:") == 1, e.value.message
+        if texto is not None:
+            assert e.value.message == f"INVALID_SEQ: externas: {texto}"
+
+
+def test_la_vista_secuencial_muestra_la_temporizacion_en_el_idioma(qapp, en_espanol,
+                                                                     idioma_prueba):
+    from PySide6.QtWidgets import QPushButton
+
+    from academic_core.ui.digital_seq_view import DigitalSeqView
+    v = DigitalSeqView()
+    v.temp_red.setPlainText(_RED_UN_RELOJ)
+    v.temp_periodo.setText("7,5")
+    boton = next(b for b in v.findChildren(QPushButton)
+                 if b.text() == TX.t("seq.temporizacion_periodo_minimo_setup"))
+    boton.click()
+    lineas = v.bloq_txt.toPlainText().splitlines()
+    assert lineas[0] == "[Periodo mínimo: 7,75 ([camino crítico R1→R2])]", lineas
+    assert all(x.startswith("[") and x.endswith("]") for x in lineas), lineas
+    v.temp_red.setPlainText("reg R tcd=3 tpd=2 ts=1 th=0")
+    boton.click()
+    assert v.bloq_txt.toPlainText() == "✘ [línea 1: [R: tcd > tpd]]"
+
+
 # -- inventario de lo que falta -------------------------------------------------------------
 
 #: textos armados del dominio y de la aplicación digitales fuera de ``Mensaje``: f-strings y
 #: literales con palabras (no docstrings). Solo puede bajar (trinquete); lo que falta migrar.
-TOPE_TEXTOS_SIN_PLANTILLA = 1698
+TOPE_TEXTOS_SIN_PLANTILLA = 1511
 
 
 def _textos_sin_plantilla(detalle: dict | None = None) -> int:

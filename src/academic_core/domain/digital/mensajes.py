@@ -15,7 +15,8 @@ Campos:
 
 Lo que se pierde: una operación de ``str`` (``+``, ``strip``, ``join``…) devuelve un ``str``
 normal, sin plantilla; se muestra en español y con punto. Por eso los textos que la interfaz
-enseña sueltos (pasos, sellos, avisos, títulos) se dejan como ``Mensaje`` sin componer.
+enseña sueltos (pasos, sellos, avisos, títulos) se dejan como ``Mensaje`` sin componer, y un
+informe de varias líneas se une con :func:`lineas` (o :func:`junto`), que guarda las partes.
 
 Las plantillas se registran por módulo con :func:`registrar`; una clave repetida es un error.
 """
@@ -109,4 +110,67 @@ def m(clave: str, **campos) -> Mensaje:
     return Mensaje(clave, **campos)
 
 
-__all__ = ["PLANTILLAS", "Mensaje", "decimal_de", "es_numero", "m", "registrar", "texto_es"]
+def campo(v, como=str):
+    """``v`` como campo de un ``Mensaje``: el número si su texto español (``texto_es``) es el
+    mismo que ``como(v)`` (lo que escribía el texto de siempre); si no, ese texto. Así migrar
+    un texto a plantilla no cambia ni un carácter del español."""
+    if es_numero(v) and texto_es(v) == como(v):
+        return v
+    return como(v)
+
+
+def detalle(exc) -> str:
+    """El mensaje de un error sin su código (``INVALID_X: …``): el ``Mensaje`` que guardó al
+    crearse (atributo ``detalle``) o, si no lo tiene, el texto."""
+    d = getattr(exc, "detalle", None)
+    if d is not None:
+        return d
+    texto = getattr(exc, "message", None) or str(exc)
+    cod, sep, resto = texto.partition(": ")
+    return resto if sep and cod.replace("_", "").isalnum() and cod.isupper() else texto
+
+
+def con_detalle(exc, msg):
+    """Pone ``msg`` como ``detalle`` de ``exc`` y lo devuelve (para los ``_bad`` de cada
+    módulo)."""
+    exc.detalle = msg
+    return exc
+
+
+class Compuesto(str):
+    """Varias partes unidas con un separador que no es de ningún idioma (``"\n"`` en un
+    informe de varias líneas, ``""`` para pegar una parte a otra). Es el texto unido de
+    siempre (``str``) y guarda las partes, que la interfaz muestra una a una (cada
+    ``Mensaje``, con su plantilla); así un informe no pierde sus plantillas al unirse
+    (DL-13 corte 20)."""
+
+    partes: tuple
+    sep: str
+
+    def __new__(cls, partes, sep: str = "\n") -> Self:
+        partes = tuple(partes)
+        obj = super().__new__(cls, sep.join(str.__str__(p) if isinstance(p, str) else str(p)
+                                            for p in partes))
+        obj.partes = partes
+        obj.sep = sep
+        return obj
+
+    def __getnewargs__(self):                         # copia y pickle conservan las partes
+        return (self.partes, self.sep)
+
+    def __repr__(self) -> str:
+        return f"Compuesto({self.partes!r}, {self.sep!r})"
+
+
+def lineas(partes) -> Compuesto:
+    """Un informe de varias líneas: ``"\n".join(partes)`` sin perder las plantillas."""
+    return Compuesto(partes, "\n")
+
+
+def junto(*partes) -> Compuesto:
+    """Partes pegadas sin separador (``a + b``) sin perder las plantillas."""
+    return Compuesto(partes, "")
+
+
+__all__ = ["PLANTILLAS", "Compuesto", "Mensaje", "campo", "con_detalle", "decimal_de", "detalle",
+           "es_numero", "junto", "lineas", "m", "registrar", "texto_es"]

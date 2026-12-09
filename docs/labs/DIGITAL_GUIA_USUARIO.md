@@ -189,8 +189,13 @@ del catálogo y llevan los separadores de la región: `0,1000000014…`, `4,1666
 `65.536`. La notación no cambia: cifras en otra base (`0.0(0011)`), patrones, bits y
 fracciones (`9/25`). Los pasos de la síntesis NAND/NOR del convertidor siguen en español.
 
+Lo mismo en los informes de temporización de la pestaña «Bloques» (red de un reloj, con fases
+y la del lienzo) y en sus errores: `Periodo mínimo: 7,75`. La probabilidad y el MTBF del
+sincronizador siguen en notación científica con punto (`1.2346E-05`).
+
 Lo que sigue con punto decimal:
-- los demás textos que generan los motores: informes de temporización, explicaciones;
+- los demás textos que generan los motores: máquinas de estados, contador, memorias,
+  explicaciones;
 - los ficheros que se guardan.
 
 «Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la

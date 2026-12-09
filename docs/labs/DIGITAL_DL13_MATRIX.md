@@ -1,10 +1,10 @@
-# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 19)
+# DL-13 «Pulido y certificación» — matriz de alcance (cortes 1 a 20)
 
 Fase DL-13 de `DIGITAL_DESIGN_LAB.md` §19: accesibilidad (§16.1), localización (§16.2),
 rendimiento (§16.3), seguridad (§17), criterios globales (§18.2), documentación de usuario y
 certificación final.
 
-**Estado: cortes 1 a 19 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
+**Estado: cortes 1 a 20 hechos; la fase NO está terminada ni certificada.** El corte 1 mide y
 corrige lo que se podía comprobar de forma automática en la página «Diseño digital» (nombres
 accesibles, textos en inglés y rendimiento). El corte 2 cambia el mínimo de Quine-McCluskey a
 ramificación y poda (§3.2). El corte 3 añade cancelación y avance al cálculo del Álgebra, una
@@ -34,7 +34,7 @@ filas en cada nodo y una cota incremental: la función de 10 variables de la pru
 (§3.17). El corte 18 crea los mensajes del dominio con los números aparte y migra a ellos
 las calculadoras con decimales: con la región española, sus resultados y pasos salen con
 coma (§3.18). El corte 19 termina las calculadoras: todos sus textos y errores tienen plantilla
-y por el camino arregla tres fallos que ya existían (§3.19). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
+y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo) y a sus errores; arregla un prefijo «externas:» repetido (§3.20). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -959,6 +959,59 @@ En la coma fija los valores se escriben como fracciones («3/8»), que no depend
 
 Las baterías afectadas (DL-6, DL-7, DL-10 informes, DL-12, textos y región, criterios, flujo e
 idioma): **851 passed**.
+
+### 3.20 Corte 20: los informes de temporización
+
+**Migrado:** `seq/sta.py` (análisis con fases: errores, «qué dato» y motivos) y
+`seq/temporizacion.py` (red de un reloj: errores, motivos y el detalle de cada restricción, con
+los tiempos como campos); en `application/digital_seq.py`, los lectores de texto
+(`red_de_texto`, `red_sta_de_texto`, metaestabilidad), el informe con fases (`_informe_sta`,
+con las líneas del sincronizador y el MTBF), la red del lienzo (`red_sta_de_esquema`,
+`_externas_de_texto`, `temporizacion_lienzo`) y el informe de un reloj (`temporizacion`). La
+pestaña «Bloques» muestra la salida con `TX.mensaje` y los errores con su `detalle`. El resto
+de `digital_seq.py` (máquinas de estados, contador, memorias, FIFO, sincronizador,
+maestro-esclavo) sigue sin plantilla.
+
+**Piezas nuevas en `mensajes.py`:**
+- `Compuesto` (`lineas`, `junto`): un texto unido (`str`, el de siempre) que guarda sus partes;
+  la interfaz muestra cada parte con su plantilla. Un informe de varias líneas ya no pierde las
+  plantillas al unirse. Se copia y se serializa con sus partes;
+- `campo(v, como)`: el número como campo solo si su texto español es el que escribía el código
+  (`como(v)`); si no, el texto. Así el español no cambia ni un carácter (p. ej. un tiempo que es
+  una fracción que no termina, «1/3», va como texto);
+- `detalle(exc)` y `con_detalle(exc, msg)`: el `Mensaje` de un error, para anidarlo («línea 3:
+  …», «externas: …») sin quitar el código con una expresión regular.
+
+**Un fallo que ya existía**, hallado con la comparación: en la red del lienzo, los errores de
+«externas» que daba la propia aplicación salían con el prefijo repetido («externas: externas:
+la entrada A necesita min= y max=»): el `except` buscaba el código del dominio
+(`INVALID_TIMING`) y los de la aplicación son `INVALID_SEQ`. Ahora las comprobaciones van antes
+del `try`. Prueba de regresión: `test_externas_mal_escritas_no_repiten_el_prefijo`.
+
+**Evidencia:**
+- comparación con la versión anterior (independiente de las pruebas: el mismo código antes y
+  después, sobre las mismas entradas): 563 casos (los dos ejemplos de la pestaña con varios
+  periodos y tcd, una red con dos relojes, latch, entradas y salidas externas e incertidumbre,
+  el sincronizador con y sin metaestabilidad, 50 redes mal escritas, 150 redes de un reloj y
+  150 con fases al azar, y 31 llamadas sobre esquemas del lienzo, con errores). Texto o mensaje
+  de error **idéntico** en 560; los 3 restantes son el fallo de arriba. Es una comparación sobre
+  entradas elegidas, no una prueba de todas;
+- `test_los_informes_de_temporizacion_son_plantillas`: 9 informes (un reloj, fases, lienzo con
+  MTBF); cada parte es un `Mensaje` (más de 100), el texto es el de siempre y sobrevive a
+  `pickle` y `deepcopy`; con el idioma de prueba, cada línea sale del catálogo;
+- `test_informe_de_temporizacion_con_la_coma_de_la_region`: «7,75», «2,5», «0,5» con la región
+  española; una fracción que no termina («1/3») no se toca;
+- `test_errores_de_temporizacion_con_plantilla` (5 errores) y
+  `test_la_vista_secuencial_muestra_la_temporizacion_en_el_idioma` (el botón de la pestaña, con
+  el idioma de prueba y la región española, informe y error).
+
+674 plantillas (176 nuevas) y 1 970 claves en el catálogo. El inventario baja de 1 698 a
+**1 511**.
+
+**Lo que no cubre:** P y MTBF siguen en notación científica con punto (`1.2346E-05`): van como
+texto, como antes. Los nombres de los componentes y los tipos del lienzo («reg», «ff», «ent»)
+van tal cual. Lo no migrado de `digital_seq.py` (arriba). La suite completa y la CI no se han
+vuelto a pasar tras los cortes 17 a 20.
 
 ### 3.19 Corte 19: el resto de las calculadoras y sus errores
 

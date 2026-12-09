@@ -80,7 +80,64 @@ from decimal import Decimal
 from fractions import Fraction
 from math import ceil, floor, gcd
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
+
+#: textos del análisis con fases (DL-13 corte 20): nombres y tiempos como campos
+TEXTOS = {
+    "sta.e.exacto": "{que}: usa un número exacto (texto, entero, Decimal o fracción), no {x}",
+    "sta.e.no_numero": "{que}: «{x}» no es un número",
+    "sta.e.negativo": "{que} no puede ser negativo",
+    "sta.que.periodo": "periodo de {n}",
+    "sta.que.subida": "subida de {n}",
+    "sta.que.bajada": "bajada de {n}",
+    "sta.que.tcd": "tcd de {n}",
+    "sta.que.tpd": "tpd de {n}",
+    "sta.que.ts": "ts de {n}",
+    "sta.que.th": "th de {n}",
+    "sta.que.tcdq": "tcdq de {n}",
+    "sta.que.tpdq": "tpdq de {n}",
+    "sta.que.min": "retardo mínimo de {n}",
+    "sta.que.max": "retardo máximo de {n}",
+    "sta.que.incertidumbre": "incertidumbre",
+    "sta.que.precision": "precisión",
+    "sta.e.periodo_positivo": "periodo de {n}: tiene que ser positivo",
+    "sta.e.fases": "{n}: subida y bajada distintas y dentro de [0, periodo)",
+    "sta.e.flanco": "{n}: flanco asc o desc",
+    "sta.e.tcd_tpd": "{n}: tcd > tpd",
+    "sta.e.nivel": "{n}: transparente con el reloj alto o bajo",
+    "sta.e.tcd_tpd_latch": "{n}: un tcd mayor que su tpd",
+    "sta.e.min_max": "{n}: retardo mínimo mayor que el máximo",
+    "sta.e.reloj_repetido": "reloj repetido «{n}»",
+    "sta.e.sin_reloj": "hace falta al menos un reloj",
+    "sta.e.hiperperiodo": ("el hiperperiodo ({h}) contiene más de {max} periodos de {n}: no se "
+                           "analiza"),
+    "sta.e.elemento_repetido": "elemento repetido «{n}»",
+    "sta.e.reloj_desconocido": "{n}: reloj desconocido «{r}»",
+    "sta.e.nombres": "nombres repetidos entre relojes, elementos y entradas",
+    "sta.e.origen": "origen desconocido «{o}»",
+    "sta.e.destino": "destino desconocido «{d}» (tiene que ser un elemento)",
+    "sta.e.salida_ext": "«{o}» es una salida externa: no alimenta a nada",
+    "sta.e.entrada_ext": "«{d}» es una entrada externa: no se le conecta nada",
+    "sta.e.sin_entrada": "«{n}» no tiene ninguna entrada conectada",
+    "sta.e.bucle": "bucle combinacional (sin elemento secuencial) entre: {lista}",
+    "sta.no_converge": ("no hay solución: un bucle de latches transparentes es más lento que los "
+                        "periodos que recorre (las llegadas crecen sin límite)"),
+    "sta.se_cumple": "se cumple",
+    "sta.fallan": "fallan: {lista}",
+    "sta.e.intervalo": "intervalo no válido",
+    "sta.e.precision": "precisión: tiene que ser positiva",
+    "sta.e.ciclo": "periodo exacto: no se encontró el ciclo que no converge (error interno)",
+    "sta.e.peso": "periodo exacto: ciclo sin peso positivo (error interno)",
+    "sta.e.iteraciones": "periodo exacto: demasiadas iteraciones (no concluye)",
+    "sta.e.incoherencia": ("periodo exacto: incoherencia (cumple en un punto y en ningún otro por "
+                           "arriba); error interno"),
+    "sta.e.incoherencia_sup": "periodo exacto: incoherencia en el extremo superior (error interno)",
+    "sta.e.minimo": "periodo exacto: el mínimo no se confirma con analizar (error interno)",
+    "sta.e.maximo": "periodo exacto: el máximo no se confirma con analizar (error interno)",
+}
+registrar(TEXTOS)
 
 TIPOS = ("ff", "latch", "comb", "ent", "sal")
 _FLANCO = ("ff", "ent", "sal")   # elementos que lanzan o capturan en un flanco
@@ -100,19 +157,19 @@ def _mcm(vals) -> Fraction:
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_TIMING: {msg}")
+    return con_detalle(ValidationError(f"INVALID_TIMING: {msg}"), msg)
 
 
 def _f(x, que: str, negativo: bool = False) -> Fraction:
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal, Fraction)):
-        raise _bad(f"{que}: usa un número exacto (texto, entero, Decimal o fracción), no {x!r}")
+        raise _bad(_m("sta.e.exacto", que=que, x=repr(x)))
     try:
         v = x if isinstance(x, Fraction) else (
             Fraction(x) if isinstance(x, (int, Decimal)) else Fraction(str(x).strip()))
     except Exception:  # noqa: BLE001 - texto no numérico
-        raise _bad(f"{que}: «{x}» no es un número") from None
+        raise _bad(_m("sta.e.no_numero", que=que, x=str(x))) from None
     if v < 0 and not negativo:
-        raise _bad(f"{que} no puede ser negativo")
+        raise _bad(_m("sta.e.negativo", que=que))
     return v
 
 
@@ -130,6 +187,17 @@ def texto(v: Fraction) -> str:
     return f"{v.numerator}/{v.denominator}"
 
 
+def _tt(v: Fraction):
+    """Un tiempo como campo: el número si su texto es el de :func:`texto`, si no ese texto."""
+    from academic_core.domain.digital.mensajes import campo
+    return campo(v, texto)
+
+
+def _q(que: str, nombre) -> str:
+    """«tcd de R1» y compañía (qué dato está mal), como ``Mensaje``."""
+    return _m(f"sta.que.{que}", n=str(nombre))
+
+
 @dataclass(frozen=True)
 class Reloj:
     nombre: str
@@ -139,12 +207,13 @@ class Reloj:
 
 
 def reloj(nombre, periodo, subida, bajada) -> Reloj:
-    t = _f(periodo, f"periodo de {nombre}")
-    s, b = _f(subida, f"subida de {nombre}"), _f(bajada, f"bajada de {nombre}")
+    t = _f(periodo, _m("sta.que.periodo", n=str(nombre)))
+    s = _f(subida, _m("sta.que.subida", n=str(nombre)))
+    b = _f(bajada, _m("sta.que.bajada", n=str(nombre)))
     if t <= 0:
-        raise _bad(f"periodo de {nombre}: tiene que ser positivo")
+        raise _bad(_m("sta.e.periodo_positivo", n=str(nombre)))
     if not (0 <= s < t and 0 <= b < t) or s == b:
-        raise _bad(f"{nombre}: subida y bajada distintas y dentro de [0, periodo)")
+        raise _bad(_m("sta.e.fases", n=str(nombre)))
     return Reloj(str(nombre), t, s, b)
 
 
@@ -164,22 +233,22 @@ class Elemento:
 
 def ff(nombre, tcd, tpd, ts, th, reloj, flanco="asc") -> Elemento:
     if flanco not in ("asc", "desc"):
-        raise _bad(f"{nombre}: flanco asc o desc")
-    e = Elemento(str(nombre), "ff", _f(tcd, f"tcd de {nombre}"), _f(tpd, f"tpd de {nombre}"),
-                 _f(ts, f"ts de {nombre}"), _f(th, f"th de {nombre}", True), str(reloj), flanco)
+        raise _bad(_m("sta.e.flanco", n=str(nombre)))
+    e = Elemento(str(nombre), "ff", _f(tcd, _q("tcd", nombre)), _f(tpd, _q("tpd", nombre)),
+                 _f(ts, _q("ts", nombre)), _f(th, _q("th", nombre), True), str(reloj), flanco)
     if e.tcd > e.tpd:
-        raise _bad(f"{nombre}: tcd > tpd")
+        raise _bad(_m("sta.e.tcd_tpd", n=str(nombre)))
     return e
 
 
 def latch(nombre, tcd, tpd, tcdq, tpdq, ts, th, reloj, nivel="alto") -> Elemento:
     if nivel not in ("alto", "bajo"):
-        raise _bad(f"{nombre}: transparente con el reloj alto o bajo")
-    e = Elemento(str(nombre), "latch", _f(tcd, f"tcd de {nombre}"), _f(tpd, f"tpd de {nombre}"),
-                 _f(ts, f"ts de {nombre}"), _f(th, f"th de {nombre}", True), str(reloj), nivel,
-                 _f(tcdq, f"tcdq de {nombre}"), _f(tpdq, f"tpdq de {nombre}"))
+        raise _bad(_m("sta.e.nivel", n=str(nombre)))
+    e = Elemento(str(nombre), "latch", _f(tcd, _q("tcd", nombre)), _f(tpd, _q("tpd", nombre)),
+                 _f(ts, _q("ts", nombre)), _f(th, _q("th", nombre), True), str(reloj), nivel,
+                 _f(tcdq, _q("tcdq", nombre)), _f(tpdq, _q("tpdq", nombre)))
     if e.tcd > e.tpd or e.tcdq > e.tpdq:
-        raise _bad(f"{nombre}: un tcd mayor que su tpd")
+        raise _bad(_m("sta.e.tcd_tpd_latch", n=str(nombre)))
     return e
 
 
@@ -187,11 +256,11 @@ def entrada_ext(nombre, reloj, minimo, maximo, flanco="asc") -> Elemento:
     """Entrada externa que cambia entre ``minimo`` y ``maximo`` después de un flanco de
     ``reloj`` (``set_input_delay -min/-max``)."""
     if flanco not in ("asc", "desc"):
-        raise _bad(f"{nombre}: flanco asc o desc")
-    e = Elemento(str(nombre), "ent", _f(minimo, f"retardo mínimo de {nombre}"),
-                 _f(maximo, f"retardo máximo de {nombre}"), reloj=str(reloj), modo=flanco)
+        raise _bad(_m("sta.e.flanco", n=str(nombre)))
+    e = Elemento(str(nombre), "ent", _f(minimo, _q("min", nombre)),
+                 _f(maximo, _q("max", nombre)), reloj=str(reloj), modo=flanco)
     if e.tcd > e.tpd:
-        raise _bad(f"{nombre}: retardo mínimo mayor que el máximo")
+        raise _bad(_m("sta.e.min_max", n=str(nombre)))
     return e
 
 
@@ -200,18 +269,18 @@ def salida_ext(nombre, reloj, maximo, minimo=0, flanco="asc") -> Elemento:
     dato ``maximo`` antes del flanco y estable hasta ``minimo`` antes de él
     (``set_output_delay -max/-min``; los dos pueden ser negativos)."""
     if flanco not in ("asc", "desc"):
-        raise _bad(f"{nombre}: flanco asc o desc")
-    mx = _f(maximo, f"retardo máximo de {nombre}", True)
-    mn = _f(minimo, f"retardo mínimo de {nombre}", True)
+        raise _bad(_m("sta.e.flanco", n=str(nombre)))
+    mx = _f(maximo, _q("max", nombre), True)
+    mn = _f(minimo, _q("min", nombre), True)
     if mn > mx:
-        raise _bad(f"{nombre}: retardo mínimo mayor que el máximo")
+        raise _bad(_m("sta.e.min_max", n=str(nombre)))
     return Elemento(str(nombre), "sal", Fraction(0), Fraction(0), mx, -mn, str(reloj), flanco)
 
 
 def comb(nombre, tcd, tpd) -> Elemento:
-    e = Elemento(str(nombre), "comb", _f(tcd, f"tcd de {nombre}"), _f(tpd, f"tpd de {nombre}"))
+    e = Elemento(str(nombre), "comb", _f(tcd, _q("tcd", nombre)), _f(tpd, _q("tpd", nombre)))
     if e.tcd > e.tpd:
-        raise _bad(f"{nombre}: tcd > tpd")
+        raise _bad(_m("sta.e.tcd_tpd", n=str(nombre)))
     return e
 
 
@@ -233,44 +302,43 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
     de hold entre dos elementos **distintos** pierde esa holgura (sus relojes pueden llegar
     hasta ese tiempo antes o después uno del otro; de un elemento a sí mismo, no: es el mismo
     flanco). No cambia la propagación ni el préstamo de los latches."""
-    u = _f(incertidumbre, "incertidumbre")
+    u = _f(incertidumbre, _m("sta.que.incertidumbre"))
     rel = {}
     for r in relojes:
         if r.nombre in rel:
-            raise _bad(f"reloj repetido «{r.nombre}»")
+            raise _bad(_m("sta.e.reloj_repetido", n=r.nombre))
         rel[r.nombre] = r
     if not rel:
-        raise _bad("hace falta al menos un reloj")
+        raise _bad(_m("sta.e.sin_reloj"))
     hiper = _mcm([r.periodo for r in rel.values()])
     for r in rel.values():
         if hiper / r.periodo > MAX_INSTANCIAS:
-            raise _bad(f"el hiperperiodo ({texto(hiper)}) contiene más de {MAX_INSTANCIAS} "
-                       f"periodos de {r.nombre}: no se analiza")
+            raise _bad(_m("sta.e.hiperperiodo", h=_tt(hiper), max=MAX_INSTANCIAS, n=r.nombre))
     els = {}
     for e in elementos:
         if e.nombre in els:
-            raise _bad(f"elemento repetido «{e.nombre}»")
+            raise _bad(_m("sta.e.elemento_repetido", n=e.nombre))
         if e.tipo != "comb" and e.reloj not in rel:
-            raise _bad(f"{e.nombre}: reloj desconocido «{e.reloj}»")
+            raise _bad(_m("sta.e.reloj_desconocido", n=e.nombre, r=str(e.reloj)))
         els[e.nombre] = e
     ent = tuple(map(str, entradas))
     nombres = list(rel) + list(els) + list(ent)
     if len(set(nombres)) != len(nombres):
-        raise _bad("nombres repetidos entre relojes, elementos y entradas")
+        raise _bad(_m("sta.e.nombres"))
     preds: dict = {n: [] for n in els}
     for o, d in conexiones:
         if o not in els and o not in ent:
-            raise _bad(f"origen desconocido «{o}»")
+            raise _bad(_m("sta.e.origen", o=str(o)))
         if d not in els:
-            raise _bad(f"destino desconocido «{d}» (tiene que ser un elemento)")
+            raise _bad(_m("sta.e.destino", d=str(d)))
         if o in els and els[o].tipo == "sal":
-            raise _bad(f"«{o}» es una salida externa: no alimenta a nada")
+            raise _bad(_m("sta.e.salida_ext", o=str(o)))
         if els[d].tipo == "ent":
-            raise _bad(f"«{d}» es una entrada externa: no se le conecta nada")
+            raise _bad(_m("sta.e.entrada_ext", d=str(d)))
         preds[d].append(o)
     for n, ps in preds.items():
         if not ps and els[n].tipo != "ent":
-            raise _bad(f"«{n}» no tiene ninguna entrada conectada")
+            raise _bad(_m("sta.e.sin_entrada", n=str(n)))
     combs = [n for n, e in els.items() if e.tipo == "comb"]
     grado = {n: sum(1 for p in preds[n] if p in els and els[p].tipo == "comb") for n in combs}
     sucs: dict = {n: [] for n in combs}
@@ -288,8 +356,7 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
             if grado[s] == 0:
                 listos.append(s)
     if len(orden) != len(combs):
-        raise _bad("bucle combinacional (sin elemento secuencial) entre: "
-                   + ", ".join(sorted(set(combs) - set(orden))))
+        raise _bad(_m("sta.e.bucle", lista=", ".join(sorted(set(combs) - set(orden)))))
     return RedSTA(rel, els, ent, {k: tuple(v) for k, v in preds.items()}, tuple(orden),
                   next(iter(rel.values())).periodo, hiper, u)
 
@@ -502,8 +569,7 @@ def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
     inf = InformeSTA(red.periodo * escala, converge, llegada={j: A.get((j, 0)) for j in seq},
                      salida={j: Q[(j, 0)] for j in seq}, salidas=dict(Q), hiper=H)
     if not converge:
-        inf.motivo = ("no hay solución: un bucle de latches transparentes es más lento que los "
-                      "periodos que recorre (las llegadas crecen sin límite)")
+        inf.motivo = _m("sta.no_converge")
         return inf
     peor_s: dict = {}
     peor_h: dict = {}
@@ -535,15 +601,15 @@ def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
                                    for n in range(instancias(red, j)) if A[(j, n)] is not None),
                                   default=Fraction(0))
     malos = [p for p in inf.setup if p.holgura < 0] + [p for p in inf.hold if p.holgura < 0]
-    inf.motivo = "se cumple" if not malos else "fallan: " + ", ".join(
-        f"{p.origen}→{p.destino}" for p in malos)
+    inf.motivo = _m("sta.se_cumple") if not malos else _m("sta.fallan", lista=", ".join(
+        f"{p.origen}→{p.destino}" for p in malos))
     return inf
 
 
 def mas_simple(lo: Fraction, hi: Fraction) -> Fraction:
     """La fracción de menor denominador en (lo, hi] (fracciones continuas); 0 ≤ lo < hi."""
     if lo < 0 or hi <= lo:
-        raise _bad("intervalo no válido")
+        raise _bad(_m("sta.e.intervalo"))
     return _abierto_cerrado(Fraction(lo), Fraction(hi))
 
 
@@ -570,9 +636,9 @@ def periodo_minimo(red: RedSTA, precision="0.001") -> tuple[Fraction, Fraction] 
     siempre vale (con una salida externa de máximo negativo puede haber periodo máximo) y que
     entonces respondía «no hay periodo» aunque lo hubiera. Si hay periodo máximo, consúltalo
     en :func:`periodo_exacto`."""
-    eps = _f(precision, "precisión")
+    eps = _f(precision, _m("sta.que.precision"))
     if eps <= 0:
-        raise _bad("precisión: tiene que ser positiva")
+        raise _bad(_m("sta.e.precision"))
     p = periodo_exacto(red)
     if p.vacio:
         return None
@@ -695,7 +761,7 @@ def _evaluar(red: RedSTA, est, s, solo_setup: bool = False):
             visto.append(x)
             x = pred[x][0]
         if pred[x] is None:
-            raise _bad("periodo exacto: no se encontró el ciclo que no converge (error interno)")
+            raise _bad(_m("sta.e.ciclo"))
         ciclo, y = [], x
         while True:
             ciclo.append(pred[y][1])
@@ -705,7 +771,7 @@ def _evaluar(red: RedSTA, est, s, solo_setup: bool = False):
         G = sum((p[0] for p in ciclo), Fraction(0))
         D = sum((p[1] for p in ciclo), Fraction(0))
         if not _clave((G, D), s) > _clave((Fraction(0), Fraction(0)), s):
-            raise _bad("periodo exacto: ciclo sin peso positivo (error interno)")
+            raise _bad(_m("sta.e.peso"))
         return False, (-G, -D)
     peor = None
     for (j, _n), lista in entra.items():
@@ -756,7 +822,7 @@ def periodo_exacto(red: RedSTA, solo_setup: bool = False) -> Periodos:
         while True:
             it += 1
             if it > _MAX_NEWTON:
-                raise _bad("periodo exacto: demasiadas iteraciones (no concluye)")
+                raise _bad(_m("sta.e.iteraciones"))
             ok, (a, b) = _evaluar(red, est, s, solo_setup)
             if ok:
                 return s
@@ -778,11 +844,10 @@ def periodo_exacto(red: RedSTA, solo_setup: bool = False) -> Periodos:
     else:
         a, b = lineaI
         if a >= 0:
-            raise _bad("periodo exacto: incoherencia (cumple en un punto y en ningún otro "
-                       "por arriba); error interno")
+            raise _bad(_m("sta.e.incoherencia"))
         hi = newton(-b / a, False)
         if hi is None or hi < lo:
-            raise _bad("periodo exacto: incoherencia en el extremo superior (error interno)")
+            raise _bad(_m("sta.e.incoherencia_sup"))
     # comprobación independiente con analizar en los extremos y justo fuera
     T0 = red.periodo
     def vale(x):
@@ -790,7 +855,7 @@ def periodo_exacto(red: RedSTA, solo_setup: bool = False) -> Periodos:
         return inf.cumple_setup if solo_setup else inf.cumple
 
     if lo > 0 and (not vale(lo) or vale(lo * (1 - Fraction(1, 10**9)))):
-        raise _bad("periodo exacto: el mínimo no se confirma con analizar (error interno)")
+        raise _bad(_m("sta.e.minimo"))
     if hi is not None and (not vale(hi) or vale(hi * (1 + Fraction(1, 10**9)))):
-        raise _bad("periodo exacto: el máximo no se confirma con analizar (error interno)")
+        raise _bad(_m("sta.e.maximo"))
     return Periodos(False, lo * T0, None if hi is None else hi * T0, it)

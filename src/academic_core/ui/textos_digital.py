@@ -1334,6 +1334,7 @@ ES.update({f"diagnostico_fsm.{k}": v for k, v in _diagnostico().items()})
 #: mensajes del dominio con sus datos aparte (DL-13 corte 18, ``domain/digital/mensajes.py``):
 #: los módulos que registran plantillas se importan aquí para que el catálogo las tenga todas
 from academic_core.application import digital_calc as _app_calc  # noqa: F401
+from academic_core.application import digital_seq as _app_seq  # noqa: F401
 from academic_core.domain.digital import mensajes as _MSG
 from academic_core.domain.digital.calc import bases as _bases  # noqa: F401
 from academic_core.domain.digital.calc import codigos as _codigos  # noqa: F401
@@ -1345,6 +1346,10 @@ from academic_core.domain.digital.calc import (
     multiplicacion as _multiplicacion,  # noqa: F401
 )
 from academic_core.domain.digital.calc import varias as _varias  # noqa: F401
+from academic_core.domain.digital.seq import sta as _sta  # noqa: F401
+from academic_core.domain.digital.seq import (
+    temporizacion as _temporizacion,  # noqa: F401
+)
 
 ES.update({f"mensaje.{k}": v for k, v in _MSG.PLANTILLAS.items()})
 
@@ -1393,6 +1398,8 @@ def mensaje(x) -> str:
     idioma en uso y los campos numéricos con los separadores de la región (los de texto, tal
     cual; un campo que es otro ``Mensaje``, también traducido). Cualquier otro texto se
     devuelve igual (los textos del dominio aún sin plantilla siguen en español)."""
+    if isinstance(x, _MSG.Compuesto):
+        return x.sep.join(mensaje(p) for p in x.partes)
     if not isinstance(x, _MSG.Mensaje):
         return x if isinstance(x, str) else str(x)
     from academic_core.ui.regional import numero

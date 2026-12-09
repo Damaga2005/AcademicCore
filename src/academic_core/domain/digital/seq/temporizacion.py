@@ -35,25 +35,72 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from academic_core.domain.digital.mensajes import (
+    Compuesto,
+    campo,
+    con_detalle,
+    registrar,
+)
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
+
+#: textos del análisis de un reloj (DL-13 corte 20): nombres y tiempos como campos
+TEXTOS = {
+    "tmp.e.exacto": "{que} tiene que ser exacto (entero, Decimal o texto), no {x}",
+    "tmp.e.no_numero": "{que} «{x}» no es un número",
+    "tmp.e.finito": "{que} tiene que ser finito",
+    "tmp.e.finito_positivo": "{que} tiene que ser finito y ≥ 0",
+    "tmp.que.tcd": "tcd de {n}",
+    "tmp.que.tpd": "tpd de {n}",
+    "tmp.que.ts": "ts de {n}",
+    "tmp.que.th": "th de {n}",
+    "tmp.que.desfase": "desfase de {n}",
+    "tmp.que.periodo": "periodo",
+    "tmp.que.desfase_global": "desfase",
+    "tmp.e.tcd_tpd": "{n}: tcd > tpd",
+    "tmp.e.repetido": "componente repetido «{n}»",
+    "tmp.e.nombres": "nombres repetidos entre componentes, entradas y salidas",
+    "tmp.e.origen": "origen desconocido «{o}» (tiene que ser una entrada o un componente)",
+    "tmp.e.destino": "destino desconocido «{d}» (tiene que ser un componente o una salida)",
+    "tmp.e.sin_entrada": "«{n}» no tiene ninguna entrada conectada",
+    "tmp.e.bucle": "bucle combinacional (sin registro) entre: {lista}",
+    "tmp.detalle": "{a} + {b} + {c} + {d} − {e}",
+    "tmp.detalle_hold": "{a} + {b} + {c} − {d} − {e}",
+    "tmp.detalle.mismo": "{d} (mismo registro)",
+    "tmp.detalle.mas": "{d} + {sk}",
+    "tmp.detalle.menos": "{d} − {sk}",
+    "tmp.holgura_par": "{o}→{d} (holgura {v})",
+    "tmp.falla_hold": "ningún periodo vale: falla el hold en {lista}",
+    "tmp.sin_caminos": "no hay caminos entre registros",
+    "tmp.critico": "camino crítico {o}→{d}",
+    "tmp.e.desconocido": "componente desconocido «{n}»",
+    "tmp.e.desfase_reloj": "para calcular el desfase tolerable los registros tienen que tener reloj 0",
+    "tmp.e.con_desfase": "con desfase de reloj los registros tienen que tener reloj 0",
+}
+registrar(TEXTOS)
 
 _INF = Decimal("Infinity")
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_TIMING: {msg}")
+    return con_detalle(ValidationError(f"INVALID_TIMING: {msg}"), msg)
 
 
 def _t(x, que: str, negativo: bool = False) -> Decimal:
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
-        raise _bad(f"{que} tiene que ser exacto (entero, Decimal o texto), no {x!r}")
+        raise _bad(_m("tmp.e.exacto", que=que, x=repr(x)))
     try:
         d = Decimal(str(x).strip())
     except ArithmeticError:
-        raise _bad(f"{que} «{x}» no es un número") from None
+        raise _bad(_m("tmp.e.no_numero", que=que, x=str(x))) from None
     if not d.is_finite() or (d < 0 and not negativo):
-        raise _bad(f"{que} tiene que ser finito" + ("" if negativo else " y ≥ 0"))
+        raise _bad(_m("tmp.e.finito" if negativo else "tmp.e.finito_positivo", que=que))
     return d
+
+
+def _q(que: str, nombre) -> str:
+    """«tcd de R1» y compañía (qué dato está mal), como ``Mensaje``."""
+    return _m(f"tmp.que.{que}", n=str(nombre))
 
 
 @dataclass(frozen=True)
@@ -68,18 +115,18 @@ class Componente:
 
 
 def registro(nombre, tcd, tpd, ts, th, reloj=0) -> Componente:
-    c = Componente(str(nombre), "reg", _t(tcd, f"tcd de {nombre}"), _t(tpd, f"tpd de {nombre}"),
-                   _t(ts, f"ts de {nombre}"), _t(th, f"th de {nombre}", True),
-                   _t(reloj, f"desfase de {nombre}", True))
+    c = Componente(str(nombre), "reg", _t(tcd, _q("tcd", nombre)), _t(tpd, _q("tpd", nombre)),
+                   _t(ts, _q("ts", nombre)), _t(th, _q("th", nombre), True),
+                   _t(reloj, _q("desfase", nombre), True))
     if c.tcd > c.tpd:
-        raise _bad(f"{nombre}: tcd > tpd")
+        raise _bad(_m("tmp.e.tcd_tpd", n=str(nombre)))
     return c
 
 
 def combinacional(nombre, tcd, tpd) -> Componente:
-    c = Componente(str(nombre), "comb", _t(tcd, f"tcd de {nombre}"), _t(tpd, f"tpd de {nombre}"))
+    c = Componente(str(nombre), "comb", _t(tcd, _q("tcd", nombre)), _t(tpd, _q("tpd", nombre)))
     if c.tcd > c.tpd:
-        raise _bad(f"{nombre}: tcd > tpd")
+        raise _bad(_m("tmp.e.tcd_tpd", n=str(nombre)))
     return c
 
 
@@ -97,22 +144,22 @@ def crear_red(componentes: Iterable[Componente], entradas: Iterable[str], salida
     comps = {}
     for c in componentes:
         if c.nombre in comps:
-            raise _bad(f"componente repetido «{c.nombre}»")
+            raise _bad(_m("tmp.e.repetido", n=c.nombre))
         comps[c.nombre] = c
     ent, sal = tuple(map(str, entradas)), tuple(map(str, salidas))
     todos = list(comps) + list(ent) + list(sal)
     if len(set(todos)) != len(todos):
-        raise _bad("nombres repetidos entre componentes, entradas y salidas")
+        raise _bad(_m("tmp.e.nombres"))
     preds: dict = {n: [] for n in list(comps) + list(sal)}
     for o, d in conexiones:
         if o not in comps and o not in ent:
-            raise _bad(f"origen desconocido «{o}» (tiene que ser una entrada o un componente)")
+            raise _bad(_m("tmp.e.origen", o=str(o)))
         if d not in comps and d not in sal:
-            raise _bad(f"destino desconocido «{d}» (tiene que ser un componente o una salida)")
+            raise _bad(_m("tmp.e.destino", d=str(d)))
         preds[d].append(o)
     for n, ps in preds.items():
         if not ps and (n in sal or comps[n].tipo == "reg" or comps[n].tipo == "comb"):
-            raise _bad(f"«{n}» no tiene ninguna entrada conectada")
+            raise _bad(_m("tmp.e.sin_entrada", n=str(n)))
     # orden topológico de los combinacionales (Kahn); un bucle combinacional es un error
     combs = [n for n, c in comps.items() if c.tipo == "comb"]
     grado = {n: sum(1 for p in preds[n] if p in comps and comps[p].tipo == "comb") for n in combs}
@@ -132,7 +179,7 @@ def crear_red(componentes: Iterable[Componente], entradas: Iterable[str], salida
                 listos.append(s)
     if len(orden) != len(combs):
         resto = sorted(set(combs) - set(orden))
-        raise _bad(f"bucle combinacional (sin registro) entre: {', '.join(resto)}")
+        raise _bad(_m("tmp.e.bucle", lista=", ".join(resto)))
     return Red(comps, ent, sal, {k: tuple(v) for k, v in preds.items()}, tuple(orden))
 
 
@@ -213,21 +260,24 @@ def analizar(red: Red, tcd: dict | None = None) -> Informe:
                 continue
             co = comps[f]
             v = co.reloj + co.tpd + l + cd.ts - cd.reloj
-            setup.append(Restriccion(f, d, v, f"{co.reloj} + {co.tpd} + {l} + {cd.ts} − {cd.reloj}"))
+            setup.append(Restriccion(f, d, v, _m("tmp.detalle", a=campo(co.reloj), b=campo(co.tpd),
+                                                 c=campo(l), d=campo(cd.ts), e=campo(cd.reloj))))
             hg = co.reloj + tcd_de(co) + s - cd.th - cd.reloj
-            hold.append(Restriccion(f, d, hg, f"{co.reloj} + {tcd_de(co)} + {s} − {cd.th} − {cd.reloj}"))
+            hold.append(Restriccion(f, d, hg, _m("tmp.detalle_hold", a=campo(co.reloj),
+                                                 b=campo(tcd_de(co)), c=campo(s), d=campo(cd.th),
+                                                 e=campo(cd.reloj))))
     inf = Informe(None, "", setup, hold)
     inf.hold_ok = all(h.valor >= 0 for h in hold)
     malos = [h for h in hold if h.valor < 0]
     if malos:
-        inf.motivo = ("ningún periodo vale: falla el hold en "
-                      + ", ".join(f"{h.origen}→{h.destino} (holgura {h.valor})" for h in malos))
+        inf.motivo = _m("tmp.falla_hold", lista=Compuesto(
+            [_m("tmp.holgura_par", o=h.origen, d=h.destino, v=campo(h.valor)) for h in malos], ", "))
     elif not setup:
-        inf.motivo = "no hay caminos entre registros"
+        inf.motivo = _m("tmp.sin_caminos")
     else:
         inf.critico = max(setup, key=lambda r: r.valor)
         inf.periodo_minimo = inf.critico.valor
-        inf.motivo = f"camino crítico {inf.critico.origen}→{inf.critico.destino}"
+        inf.motivo = _m("tmp.critico", o=inf.critico.origen, d=inf.critico.destino)
     su, ho = [], []
     for d, fuentes in lleg.items():
         for f, (s, l) in fuentes.items():
@@ -263,7 +313,7 @@ def tcd_minimo(red: Red, nombre: str) -> Decimal | None:
     (el resto de tiempos como están). ``None`` si ningún valor basta (falla un hold que no
     pasa por el componente)."""
     if nombre not in red.componentes:
-        raise _bad(f"componente desconocido «{nombre}»")
+        raise _bad(_m("tmp.e.desconocido", n=str(nombre)))
     total = sum((x.tpd + (x.th or 0) + abs(x.reloj) for x in red.componentes.values()), Decimal(0))
     M = total * 4 + 1
     h0 = analizar(red, {nombre: Decimal(0)}).hold
@@ -304,12 +354,12 @@ def desfase_tolerable(red: Red, periodo=None) -> Desfase:
     aquí el desfase es la incógnita, no un dato). Con ``periodo``, también el límite de
     setup; sin él, solo el de hold."""
     if any(c.tipo == "reg" and c.reloj != 0 for c in red.componentes.values()):
-        raise _bad("para calcular el desfase tolerable los registros tienen que tener reloj 0")
+        raise _bad(_m("tmp.e.desfase_reloj"))
     inf = analizar(red)
     hold = min((h.valor for h in inf.hold), default=None)
     setup = None
     if periodo is not None and inf.setup:
-        setup = _t(periodo, "periodo") - max(s.valor for s in inf.setup)
+        setup = _t(periodo, _m("tmp.que.periodo")) - max(s.valor for s in inf.setup)
     vals = [v for v in (setup, hold) if v is not None]
     return Desfase(setup, hold, min(vals) if vals else None)
 
@@ -336,15 +386,16 @@ def con_desfase(red: Red, desfase) -> ConDesfase:
     """Periodo mínimo (setup) y hold con un desfase de reloj ``desfase`` ≥ 0 entre registros
     distintos. Exige todos los registros con ``reloj`` = 0 (el desfase es el dato)."""
     if any(c.tipo == "reg" and c.reloj != 0 for c in red.componentes.values()):
-        raise _bad("con desfase de reloj los registros tienen que tener reloj 0")
-    sk = _t(desfase, "desfase")
+        raise _bad(_m("tmp.e.con_desfase"))
+    sk = _t(desfase, _m("tmp.que.desfase_global"))
     inf = analizar(red)
 
     def mas(r: Restriccion, signo: int) -> Restriccion:
         if r.origen == r.destino:
-            return Restriccion(r.origen, r.destino, r.valor, r.detalle + " (mismo registro)")
+            return Restriccion(r.origen, r.destino, r.valor, _m("tmp.detalle.mismo", d=r.detalle))
         return Restriccion(r.origen, r.destino, r.valor + signo * sk,
-                           f"{r.detalle} {'+' if signo > 0 else '−'} {sk}")
+                           _m("tmp.detalle.mas" if signo > 0 else "tmp.detalle.menos",
+                              d=r.detalle, sk=campo(sk)))
 
     setup = [mas(r, 1) for r in inf.setup]
     hold = tuple(mas(r, -1) for r in inf.hold)

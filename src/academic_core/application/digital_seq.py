@@ -20,13 +20,22 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from academic_core.domain.digital import json_seguro
+from academic_core.domain.digital.mensajes import (
+    Compuesto,
+    campo,
+    con_detalle,
+    detalle,
+    junto,
+    lineas,
+    registrar,
+)
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import asincrono as A
 from academic_core.domain.digital.seq import biestables as B
 from academic_core.domain.digital.seq import fsm as F
@@ -39,6 +48,148 @@ from academic_core.domain.digital.seq import temporizacion as T
 from academic_core.domain.digital.seq.texto import a_texto, desde_texto
 from academic_core.errors import ValidationError
 
+#: textos de los informes de temporización (DL-13 corte 20); el resto de este módulo
+#: (máquinas de estados, contador, memorias...) sigue sin plantilla
+TEXTOS = {
+    "app.seq.t.linea": "línea {n}: {msg}",
+    "app.seq.t.e.conexion": "la conexión es «ORIGEN -> DESTINO»",
+    "app.seq.t.e.no_se_entiende_red": "no se entiende «{lin}» (usa entradas:, salidas:, reg, "
+                                      "comb o ORIGEN -> DESTINO)",
+    "app.seq.t.e.no_se_entiende": "no se entiende «{lin}»",
+    "app.seq.t.e.clave_valor": "«{kv}» tiene que ser clave=valor",
+    "app.seq.t.e.necesita": "{n} necesita {lista}",
+    "app.seq.t.e.necesita_reg": "{n} necesita {lista} (y opcionalmente reloj)",
+    "app.seq.t.e.necesita_opc": "{n} necesita {lista} (y opcionalmente {opc})",
+    "app.seq.t.e.sin_componentes": "la red no tiene componentes",
+    "app.seq.t.e.incert_forma": "la incertidumbre es «incertidumbre VALOR»",
+    "app.seq.t.e.incert_dos": "la incertidumbre aparece dos veces",
+    "app.seq.t.e.usa_ff": "con relojes con nombre usa «ff» (biestable con su reloj y flanco) "
+                          "en vez de «reg»",
+    "app.seq.t.e.meta_dos": "la metaestabilidad aparece dos veces",
+    "app.seq.t.e.meta_forma": "la metaestabilidad es «metaestabilidad tau=.. t0=.. intervalo=..»",
+    "app.seq.t.e.periodo_numero": "periodo: un número",
+    "app.seq.t.e.periodo_positivo": "periodo: un número positivo",
+    "app.seq.t.e.tcd_un_reloj": "el tcd mínimo solo está para la red de un reloj (reg/comb)",
+    # esquema del lienzo
+    "app.seq.t.e.tres_estados": "{n}: tres estados, drenador abierto, pull-up o bus: el análisis "
+                                "de temporización no los admite",
+    "app.seq.t.e.sin_biestables": "el esquema no tiene biestables",
+    "app.seq.t.e.clk_generado": "{n}: su CLK no sale directamente de una entrada (reloj generado "
+                                "o con puertas: no se analiza)",
+    "app.seq.t.e.asincrona": "{n}: {pin} no está atada a una constante (las asíncronas no se "
+                             "analizan)",
+    "app.seq.t.que.periodo": "periodo",
+    "app.seq.t.que.retardo": "retardo",
+    "app.seq.t.ninguna": "ninguna",
+    "app.seq.t.e.fases_forma": "fases: «{x}» tiene que ser NOMBRE=subida/bajada[@periodo]",
+    "app.seq.t.e.fases_reloj": "fases: «{x}» no es una entrada de reloj del esquema ({lista})",
+    "app.seq.t.externas": "externas: {msg}",
+    "app.seq.t.e.ext_reloj": "«{x}» no es una entrada de reloj del esquema ({lista})",
+    "app.seq.t.e.ext_entrada": "la entrada {n} necesita min= y max=",
+    "app.seq.t.e.ext_salida": "la salida {n} necesita max= (y opcionalmente min=)",
+    "app.seq.t.e.ext_sin_conectar": "la salida {n} está sin conectar",
+    "app.seq.t.e.ext_no_es": "«{n}» no es una entrada de dato ni una salida del esquema",
+    "app.seq.t.e.ext_forma": "«{x}» tiene que ser NOMBRE: RELOJ min=.. max=..",
+    "app.seq.t.e.ext_kv": "«{x}» tiene que ser clave=valor o «bajada»",
+    "app.seq.t.e.ext_dos": "«{n}» aparece dos veces",
+    "app.seq.t.e.pines": "{n}: hay pines sin conectar",
+    "app.seq.t.e.pin": "{n}: el pin {pin} está sin conectar",
+    "app.seq.t.e.reloj_dato": "{d}: la entrada de reloj «{o}» también se usa como dato (no se "
+                              "analiza)",
+    # informe con fases
+    "app.seq.t.periodo": "Periodo T = {t}",
+    "app.seq.t.periodo_ref": "Periodo T = {t} (el del reloj {r}, de referencia; los demás "
+                             "escalan con él)",
+    "app.seq.t.escaladas": " (fases escaladas como fracciones del periodo)",
+    "app.seq.t.reloj": "  {n}: sube en {s}, baja en {b}",
+    "app.seq.t.reloj_periodo": "  {n}: periodo {t}, sube en {s}, baja en {b}",
+    "app.seq.t.incert": "Incertidumbre de reloj u = {u}: cada holgura de setup y de hold entre "
+                        "elementos distintos pierde u (de un elemento a sí mismo, no).",
+    "app.seq.t.hiper": "Hiperperiodo (mínimo común múltiplo de los periodos) = {t}: se miran "
+                       "todas las ventanas de cada elemento dentro de él y se da la peor.",
+    "app.seq.t.mal": "✘ {msg}",
+    "app.seq.t.peor_captura": " (peor ventana: lanza en {l}, captura en {c})",
+    "app.seq.t.peor_cierre": " (peor ventana: lanza en {l}, cierre anterior en {c})",
+    "app.seq.t.falla_ventanas": "; falla en {m} de {n} ventanas",
+    "app.seq.t.ent_subida": "  Entrada externa {n}: cambia entre {a} y {b} tras la subida de {r}",
+    "app.seq.t.ent_bajada": "  Entrada externa {n}: cambia entre {a} y {b} tras la bajada de {r}",
+    "app.seq.t.sal_subida": "  Salida externa {n}: el dato {a} antes de la subida de {r}, estable "
+                            "hasta {b} antes",
+    "app.seq.t.sal_bajada": "  Salida externa {n}: el dato {a} antes de la bajada de {r}, estable "
+                            "hasta {b} antes",
+    "app.seq.t.setup_cab": "Setup (holgura = cierre de la ventana que captura − ts − llegada):",
+    "app.seq.t.holgura_ok": "  {o}→{d}: holgura {h} ✔",
+    "app.seq.t.holgura_mal": "  {o}→{d}: holgura {h} ✘",
+    "app.seq.t.captura_despues": " (captura {k} periodo(s) después)",
+    "app.seq.t.captura_mismo": " (captura en el mismo periodo)",
+    "app.seq.t.captura_antes": " (captura {k} periodo(s) antes)",
+    "app.seq.t.hold_cab": "Hold (holgura = salida más temprana − cierre anterior − th):",
+    "app.seq.t.prestamo": "Latch {n}: préstamo de tiempo {t}",
+    "app.seq.t.prestamo_varios": "Latch {n}: préstamo de tiempo {t} (el mayor de sus ventanas)",
+    "app.seq.t.cumple": "Cumple.",
+    "app.seq.t.no_cumple": "No cumple: {msg}",
+    "app.seq.t.meta_sinc": "⚠ Posible metaestabilidad en {n}: captura {lista} sin restricción "
+                           "(el análisis no garantiza su setup/hold; si cambia de forma "
+                           "asíncrona, es la primera etapa de un sincronizador de dos: estima "
+                           "su MTBF)",
+    "app.seq.t.meta_pon": "⚠ Posible metaestabilidad en {n}: captura {lista} sin restricción "
+                          "(el análisis no garantiza su setup/hold; si cambia de forma "
+                          "asíncrona, pon un sincronizador y estima su MTBF)",
+    "app.seq.t.meta_sin_sinc": "Metaestabilidad: no hay ningún sincronizador de dos etapas al "
+                               "que aplicar τ y T0 (sin tiempo de resolución no se estima el "
+                               "MTBF).",
+    "app.seq.t.tr": "  {n}: tiempo de resolución disponible t_r = T − tpd − ts de la 2.ª etapa "
+                    "= {t}",
+    "app.seq.t.tr_u": "  {n}: tiempo de resolución disponible t_r = T − tpd − ts de la 2.ª "
+                      "etapa − u = {t}",
+    "app.seq.t.sin_estimacion": "  {n}: sin estimación ({msg})",
+    "app.seq.t.mtbf": "  {n}: con τ = {tau}, T0 = {t0} y un cambio cada {i}: P(un cambio no se "
+                      "resuelve a tiempo) = (T0/T)·e^(−t_r/τ) = {p}; MTBF = {m} (unidades de la "
+                      "red; modelo estadístico)",
+    "app.seq.t.del_reloj": " del reloj {r}",
+    "app.seq.t.min_no_hay": "Periodo mínimo{q}: no hay (ningún periodo cumple)",
+    "app.seq.t.min": "Periodo mínimo{q} (fases como fracciones del periodo, exacto): {t}",
+    "app.seq.t.min_cero": "Periodo mínimo{q} (fases como fracciones del periodo, exacto): 0 "
+                          "(cualquier periodo positivo vale por abajo)",
+    "app.seq.t.max": "Periodo máximo{q}: {t} (por encima falla: la viabilidad no es monótona "
+                     "en esta red)",
+    "app.seq.t.exacto": "  Exacto en el modelo: cumple si y solo si el periodo está en "
+                        "[mínimo, máximo]; extremos comprobados con el análisis.",
+    "app.seq.t.solo_setup_no": "Solo por el setup{q}: ningún periodo cumple",
+    "app.seq.t.solo_setup": "Solo por el setup{q} (sin mirar el hold): periodo mínimo {t}",
+    "app.seq.t.solo_setup_max": "Solo por el setup{q} (sin mirar el hold): periodo mínimo {t}, "
+                                "máximo {m}",
+    "app.seq.t.lienzo": "Red leída del lienzo: {lista}",
+    "app.seq.t.elemento": "{n} ({tipo})",
+    # informe de un reloj
+    "app.seq.t.r.min": "Periodo mínimo: {t} ({msg})",
+    "app.seq.t.r.min_no_hay": "Periodo mínimo: no hay ({msg})",
+    "app.seq.t.r.setup_cab": "Setup registro → registro (T ≥ reloj_o + tpd_o + L + ts_d − "
+                             "reloj_d):",
+    "app.seq.t.r.setup": "  {o}→{d}: T ≥ {v}  [{det}]",
+    "app.seq.t.r.hold_cab": "Hold registro → registro (holgura = reloj_o + tcd_o + S − th_d − "
+                            "reloj_d):",
+    "app.seq.t.r.con_t_ok": "Con T = {t}: setup se cumple (holgura {h})",
+    "app.seq.t.r.con_t_mal": "Con T = {t}: setup falla (holgura {h})",
+    "app.seq.t.r.entradas": "Entradas: setup {s}, hold {h} (respecto al flanco nominal)",
+    "app.seq.t.r.salida": "Salida {o}: tpd {tpd}, tcd {tcd} desde el flanco",
+    "app.seq.t.r.camino": "Camino combinacional {e}→{o}: tcd {tcd}, tpd {tpd}",
+    "app.seq.t.r.desfase": "Desfase de reloj tolerable (peor caso, cualquier registro antes o "
+                           "después que otro): {d} (hold {h}, setup {s})",
+    "app.seq.t.r.desfase_hold": "Desfase de reloj tolerable (peor caso, cualquier registro antes "
+                                "o después que otro): {d} (hold {h})",
+    "app.seq.t.r.desfase_sin_t": "Desfase de reloj tolerable (peor caso, cualquier registro "
+                                 "antes o después que otro): {d} (hold {h}; sin periodo solo "
+                                 "cuenta el hold)",
+    "app.seq.t.r.negativo": "  Negativo: ni sin desfase se cumple.",
+    "app.seq.t.r.sin_desfase": "Desfase tolerable: no se calcula porque algún registro ya tiene "
+                               "desfase (reloj ≠ 0).",
+    "app.seq.t.r.tcd": "tcd mínimo de {n} para cumplir todos los hold: {t}",
+    "app.seq.t.r.tcd_ninguno": "tcd mínimo de {n} para cumplir todos los hold: ninguno basta "
+                               "(falla un hold que no pasa por él)",
+}
+registrar(TEXTOS)
+
 SCHEMA = "digital-fsm/1"
 MAX_ESTADOS_DIAGRAMA = 64
 MAX_PASOS_SIM = 512
@@ -47,7 +198,17 @@ BIESTABLE_EDITOR = {"D": "DFF", "T": "TFF", "JK": "JKFF", "SR": "SRFF"}
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_SEQ: {msg}")
+    return con_detalle(ValidationError(f"INVALID_SEQ: {msg}"), msg)
+
+
+def _linea(n: int, msg) -> str:
+    """«línea N: …» de los lectores de texto."""
+    return _m("app.seq.t.linea", n=n, msg=msg)
+
+
+def _tt(v: Fraction):
+    """Un tiempo exacto de ``seq.sta`` como campo (su texto si el número no da el mismo)."""
+    return campo(v, STA.texto)
 
 
 # -- diagrama -----------------------------------------------------------------------------
@@ -848,26 +1009,26 @@ def red_de_texto(texto: str) -> T.Red:
             o, ds = (x.strip() for x in lin.split("->", 1))
             destinos = [d for d in ds.replace(",", " ").split() if d]
             if not o or not destinos:
-                raise _bad(f"línea {n}: la conexión es «ORIGEN -> DESTINO»")
+                raise _bad(_linea(n, _m("app.seq.t.e.conexion")))
             cons += [(o, d) for d in destinos]
         else:
             pal = lin.split()
             tipo = pal[0].lower()
             if tipo not in ("reg", "comb") or len(pal) < 2:
-                raise _bad(f"línea {n}: no se entiende «{lin}» (usa entradas:, salidas:, reg, "
-                           "comb o ORIGEN -> DESTINO)")
+                raise _bad(_linea(n, _m("app.seq.t.e.no_se_entiende_red", lin=lin)))
             vals = {}
             for kv in pal[2:]:
                 if "=" not in kv:
-                    raise _bad(f"línea {n}: «{kv}» tiene que ser clave=valor")
+                    raise _bad(_linea(n, _m("app.seq.t.e.clave_valor", kv=kv)))
                 k, v = kv.split("=", 1)
                 vals[k.strip().lower()] = v.strip()
             pedidas = ("tcd", "tpd", "ts", "th") if tipo == "reg" else ("tcd", "tpd")
             sobra = set(vals) - set(pedidas) - ({"reloj"} if tipo == "reg" else set())
             falta = [k for k in pedidas if k not in vals]
             if sobra or falta:
-                raise _bad(f"línea {n}: {pal[1]} necesita {', '.join(pedidas)}"
-                           + (" (y opcionalmente reloj)" if tipo == "reg" else ""))
+                raise _bad(_linea(n, _m("app.seq.t.e.necesita_reg" if tipo == "reg"
+                                        else "app.seq.t.e.necesita", n=pal[1],
+                                        lista=", ".join(pedidas))))
             try:
                 if tipo == "reg":
                     comps.append(T.registro(pal[1], vals["tcd"], vals["tpd"], vals["ts"],
@@ -875,9 +1036,9 @@ def red_de_texto(texto: str) -> T.Red:
                 else:
                     comps.append(T.combinacional(pal[1], vals["tcd"], vals["tpd"]))
             except ValidationError as exc:
-                raise _bad(f"línea {n}: {re.sub(r'^[A-Z_]+: ', '', exc.message)}") from None
+                raise _bad(_linea(n, detalle(exc))) from None
     if not comps:
-        raise _bad("la red no tiene componentes")
+        raise _bad(_m("app.seq.t.e.sin_componentes"))
     return T.crear_red(comps, entradas, salidas, cons)
 
 
@@ -935,36 +1096,35 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
         if low.replace("=", " ").split()[0] == "incertidumbre":
             pal = lin.replace("=", " ").split()
             if len(pal) != 2:
-                raise _bad(f"línea {n}: la incertidumbre es «incertidumbre VALOR»")
+                raise _bad(_linea(n, _m("app.seq.t.e.incert_forma")))
             if incert is not None:
-                raise _bad(f"línea {n}: la incertidumbre aparece dos veces")
+                raise _bad(_linea(n, _m("app.seq.t.e.incert_dos")))
             incert = pal[1]
             continue
         if "->" in lin:
             o, ds = (x.strip() for x in lin.split("->", 1))
             destinos = [d for d in ds.replace(",", " ").split() if d]
             if not o or not destinos:
-                raise _bad(f"línea {n}: la conexión es «ORIGEN -> DESTINO»")
+                raise _bad(_linea(n, _m("app.seq.t.e.conexion")))
             cons += [(o, d) for d in destinos]
             continue
         pal = lin.split()
         tipo = pal[0].lower()
         if tipo == "reg":
-            raise _bad(f"línea {n}: con relojes con nombre usa «ff» (biestable con su reloj y "
-                       "flanco) en vez de «reg»")
+            raise _bad(_linea(n, _m("app.seq.t.e.usa_ff")))
         if tipo not in ("reloj", "ff", "latch", "comb", "entrada", "salida") or len(pal) < 2:
-            raise _bad(f"línea {n}: no se entiende «{lin}»")
+            raise _bad(_linea(n, _m("app.seq.t.e.no_se_entiende", lin=lin)))
         vals = {}
         for kv in pal[2:]:
             if "=" not in kv:
-                raise _bad(f"línea {n}: «{kv}» tiene que ser clave=valor")
+                raise _bad(_linea(n, _m("app.seq.t.e.clave_valor", kv=kv)))
             k, v = kv.split("=", 1)
             vals[k.strip().lower()] = v.strip()
         pedidas = _CLAVES_STA.get(tipo, ("tcd", "tpd"))
         opc = _OPCIONALES_STA.get(tipo, ())
         if set(vals) - set(pedidas) - set(opc) or any(k not in vals for k in pedidas):
-            raise _bad(f"línea {n}: {pal[1]} necesita {', '.join(pedidas)}"
-                       + (f" (y opcionalmente {', '.join(opc)})" if opc else ""))
+            raise _bad(_linea(n, _m("app.seq.t.e.necesita_opc" if opc else "app.seq.t.e.necesita",
+                                    n=pal[1], lista=", ".join(pedidas), opc=", ".join(opc))))
         try:
             if tipo == "reloj":
                 rel.append(STA.reloj(pal[1], vals["periodo"], vals["subida"], vals["bajada"]))
@@ -984,7 +1144,7 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
             else:
                 els.append(STA.comb(pal[1], vals["tcd"], vals["tpd"]))
         except ValidationError as exc:
-            raise _bad(f"línea {n}: {re.sub(r'^[A-Z_]+: ', '', exc.message)}") from None
+            raise _bad(_linea(n, detalle(exc))) from None
     return STA.crear_red(rel, els, ent, cons, incertidumbre=incert or 0)
 
 
@@ -997,20 +1157,23 @@ def _meta_de_texto(texto: str) -> dict | None:
         if not lin or lin.lower().split()[0] != "metaestabilidad":
             continue
         if meta is not None:
-            raise _bad(f"línea {n}: la metaestabilidad aparece dos veces")
-        meta = _meta_de_claves(lin.split()[1:], f"línea {n}: ")
+            raise _bad(_linea(n, _m("app.seq.t.e.meta_dos")))
+        meta = _meta_de_claves(lin.split()[1:], n)
     return meta
 
 
-def _meta_de_claves(pares, donde: str = "") -> dict:
+def _meta_de_claves(pares, linea: int | None = None) -> dict:
+    def donde(msg):
+        return msg if linea is None else _linea(linea, msg)
+
     vals = {}
     for kv in pares:
         if "=" not in kv:
-            raise _bad(f"{donde}«{kv}» tiene que ser clave=valor")
+            raise _bad(donde(_m("app.seq.t.e.clave_valor", kv=kv)))
         k, v = kv.split("=", 1)
         vals[k.strip().lower()] = v.strip()
     if set(vals) != {"tau", "t0", "intervalo"}:
-        raise _bad(f"{donde}la metaestabilidad es «metaestabilidad tau=.. t0=.. intervalo=..»")
+        raise _bad(donde(_m("app.seq.t.e.meta_forma")))
     return vals
 
 
@@ -1022,14 +1185,13 @@ def _dec(x: Fraction) -> Decimal:
 
 def _lineas_sincronizador(red: STA.RedSTA, pm, escala: Fraction, meta: dict | None) -> list:
     """Tiempo de resolución disponible y, con constantes, probabilidad y MTBF."""
-    t = STA.texto
     tr = STA.resolucion_disponible(red, pm.elemento, escala)
     if tr is None:
         return []
     e = red.elementos[pm.elemento]
     T = red.relojes[e.reloj].periodo * escala
-    lin = [f"  {pm.elemento}: tiempo de resolución disponible t_r = T − tpd − ts de la 2.ª etapa"
-           + (" − u" if red.incertidumbre else "") + f" = {t(tr)}"]
+    lin = [_m("app.seq.t.tr_u" if red.incertidumbre else "app.seq.t.tr", n=pm.elemento,
+              t=_tt(tr))]
     if meta is None:
         return lin
     try:
@@ -1037,110 +1199,111 @@ def _lineas_sincronizador(red: STA.RedSTA, pm, escala: Fraction, meta: dict | No
         p = META.probabilidad_sin_resolver(_dec(tr), meta["tau"], meta["t0"], Td)
         m = META.mtbf_periodos(Td, meta["tau"], meta["t0"], meta["intervalo"], _dec(tr))
     except ValidationError as exc:
-        return lin + [f"  {pm.elemento}: sin estimación ({re.sub(r'^[A-Z_]+: ', '', exc.message)})"]
-    lin.append(f"  {pm.elemento}: con τ = {meta['tau']}, T0 = {meta['t0']} y un cambio cada "
-               f"{meta['intervalo']}: P(un cambio no se resuelve a tiempo) = (T0/T)·e^(−t_r/τ) "
-               f"= {p:.4E}; MTBF = {m.mtbf_s:.4E} (unidades de la red; modelo estadístico)")
+        return lin + [_m("app.seq.t.sin_estimacion", n=pm.elemento, msg=detalle(exc))]
+    lin.append(_m("app.seq.t.mtbf", n=pm.elemento, tau=meta["tau"], t0=meta["t0"],
+                  i=meta["intervalo"], p=f"{p:.4E}", m=f"{m.mtbf_s:.4E}"))
     return lin
 
 
 def _informe_sta(red: STA.RedSTA, periodo: str = "", meta: dict | None = None) -> str:
-    t = STA.texto
+    t = _tt
     escala = Fraction(1)
     if periodo.strip():
         try:
             nuevo = Fraction(periodo.strip())
         except (ValueError, ZeroDivisionError):
-            raise _bad("periodo: un número") from None
+            raise _bad(_m("app.seq.t.e.periodo_numero")) from None
         if nuevo <= 0:
-            raise _bad("periodo: un número positivo")
+            raise _bad(_m("app.seq.t.e.periodo_positivo"))
         escala = nuevo / red.periodo
     inf = STA.analizar(red, escala)
     ref = next(iter(red.relojes))
     varios = len({r.periodo for r in red.relojes.values()}) > 1
-    lin = [f"Periodo T = {t(inf.periodo)}"
-           + (f" (el del reloj {ref}, de referencia; los demás escalan con él)" if varios else "")
-           + (" (fases escaladas como fracciones del periodo)" if escala != 1 else "")]
+    cab = (_m("app.seq.t.periodo_ref", t=t(inf.periodo), r=ref) if varios
+           else _m("app.seq.t.periodo", t=t(inf.periodo)))
+    lin = [junto(cab, _m("app.seq.t.escaladas")) if escala != 1 else cab]
     for r in red.relojes.values():
-        lin.append(f"  {r.nombre}: " + (f"periodo {t(r.periodo * escala)}, " if varios else "")
-                   + f"sube en {t(r.subida * escala)}, baja en {t(r.bajada * escala)}")
+        if varios:
+            lin.append(_m("app.seq.t.reloj_periodo", n=r.nombre, t=t(r.periodo * escala),
+                          s=t(r.subida * escala), b=t(r.bajada * escala)))
+        else:
+            lin.append(_m("app.seq.t.reloj", n=r.nombre, s=t(r.subida * escala),
+                          b=t(r.bajada * escala)))
     if red.incertidumbre:
-        lin.append(f"Incertidumbre de reloj u = {t(red.incertidumbre)}: cada holgura de setup y "
-                   "de hold entre elementos distintos pierde u (de un elemento a sí mismo, no).")
+        lin.append(_m("app.seq.t.incert", u=t(red.incertidumbre)))
     if varios:
-        lin.append(f"Hiperperiodo (mínimo común múltiplo de los periodos) = {t(inf.hiper)}: se "
-                   "miran todas las ventanas de cada elemento dentro de él y se da la peor.")
+        lin.append(_m("app.seq.t.hiper", t=t(inf.hiper)))
     if not inf.converge:
-        lin.append("✘ " + inf.motivo)
+        lin.append(_m("app.seq.t.mal", msg=inf.motivo))
     else:
-        def donde(p, cierre):
-            return (f" (peor ventana: lanza en {t(p.lanzamiento)}, {cierre} en {t(p.cierre)})"
-                    if varios else "")
+        def donde(p, clave):
+            return [_m(clave, l=t(p.lanzamiento), c=t(p.cierre))] if varios else []
 
         def ventanas(lista, p):
             mias = [q for q in lista if (q.origen, q.destino) == (p.origen, p.destino)]
             malas = sum(q.holgura < 0 for q in mias)
-            return (f"; falla en {malas} de {len(mias)} ventanas"
-                    if varios and 0 < malas < len(mias) else "")
+            return ([_m("app.seq.t.falla_ventanas", m=malas, n=len(mias))]
+                    if varios and 0 < malas < len(mias) else [])
+
+        def holgura(p):
+            return _m("app.seq.t.holgura_ok" if p.holgura >= 0 else "app.seq.t.holgura_mal",
+                      o=p.origen, d=p.destino, h=t(p.holgura))
+
+        def captura(p):
+            if varios:
+                return donde(p, "app.seq.t.peor_captura")
+            if p.k > 0:
+                return [_m("app.seq.t.captura_despues", k=p.k)]
+            if p.k == 0:
+                return [_m("app.seq.t.captura_mismo")]
+            return [_m("app.seq.t.captura_antes", k=-p.k)]
 
         externas = [e for e in red.elementos.values() if e.tipo in ("ent", "sal")]
         for e in externas:
             r = red.relojes[e.reloj]
             fl = "subida" if e.modo == "asc" else "bajada"
             if e.tipo == "ent":
-                lin.append(f"  Entrada externa {e.nombre}: cambia entre {t(e.tcd)} y {t(e.tpd)} "
-                           f"tras la {fl} de {r.nombre}")
+                lin.append(_m(f"app.seq.t.ent_{fl}", n=e.nombre, a=t(e.tcd), b=t(e.tpd),
+                              r=r.nombre))
             else:
-                lin.append(f"  Salida externa {e.nombre}: el dato {t(e.ts)} antes de la {fl} de "
-                           f"{r.nombre}, estable hasta {t(-e.th)} antes")
-        lin.append("Setup (holgura = cierre de la ventana que captura − ts − llegada):")
-        lin += [f"  {p.origen}→{p.destino}: holgura {t(p.holgura)} "
-                f"{'✔' if p.holgura >= 0 else '✘'}"
-                + (donde(p, "captura") if varios else
-                   f" (captura {p.k} periodo(s) después)" if p.k > 0 else
-                   " (captura en el mismo periodo)" if p.k == 0
-                   else f" (captura {-p.k} periodo(s) antes)")
-                + ventanas(inf.setup_ventanas, p)
+                lin.append(_m(f"app.seq.t.sal_{fl}", n=e.nombre, a=t(e.ts), b=t(-e.th),
+                              r=r.nombre))
+        lin.append(_m("app.seq.t.setup_cab"))
+        lin += [junto(holgura(p), *captura(p), *ventanas(inf.setup_ventanas, p))
                 for p in inf.setup]
-        lin.append("Hold (holgura = salida más temprana − cierre anterior − th):")
-        lin += [f"  {p.origen}→{p.destino}: holgura {t(p.holgura)} {'✔' if p.holgura >= 0 else '✘'}"
-                + donde(p, "cierre anterior") + ventanas(inf.hold_ventanas, p) for p in inf.hold]
+        lin.append(_m("app.seq.t.hold_cab"))
+        lin += [junto(holgura(p), *donde(p, "app.seq.t.peor_cierre"),
+                      *ventanas(inf.hold_ventanas, p)) for p in inf.hold]
         for j, v in inf.prestamo.items():
-            lin.append(f"Latch {j}: préstamo de tiempo {t(v)}" + (" (el mayor de sus ventanas)"
-                                                                 if varios else ""))
-        lin.append("Cumple." if inf.cumple else "No cumple: " + inf.motivo)
+            lin.append(_m("app.seq.t.prestamo_varios" if varios else "app.seq.t.prestamo",
+                          n=j, t=t(v)))
+        lin.append(_m("app.seq.t.cumple") if inf.cumple
+                   else _m("app.seq.t.no_cumple", msg=inf.motivo))
     for pm in STA.puntos_de_metaestabilidad(red):
-        lin.append(f"⚠ Posible metaestabilidad en {pm.elemento}: captura "
-                   f"{', '.join(pm.entradas)} sin restricción (el análisis no garantiza su "
-                   "setup/hold; si cambia de forma asíncrona, "
-                   + ("es la primera etapa de un sincronizador de dos: estima su MTBF)"
-                      if pm.sincronizador else "pon un sincronizador y estima su MTBF)"))
+        lin.append(_m("app.seq.t.meta_sinc" if pm.sincronizador else "app.seq.t.meta_pon",
+                      n=pm.elemento, lista=", ".join(pm.entradas)))
         lin += _lineas_sincronizador(red, pm, escala, meta)
     if meta is not None and not any(pm.sincronizador for pm in STA.puntos_de_metaestabilidad(red)):
-        lin.append("Metaestabilidad: no hay ningún sincronizador de dos etapas al que aplicar "
-                   "τ y T0 (sin tiempo de resolución no se estima el MTBF).")
+        lin.append(_m("app.seq.t.meta_sin_sinc"))
     pe = STA.periodo_exacto(red)
-    quien = f" del reloj {ref}" if varios else ""
+    quien = _m("app.seq.t.del_reloj", r=ref) if varios else ""
     if pe.vacio:
-        lin.append(f"Periodo mínimo{quien}: no hay (ningún periodo cumple)")
+        lin.append(_m("app.seq.t.min_no_hay", q=quien))
     else:
-        lin.append(f"Periodo mínimo{quien} (fases como fracciones del periodo, exacto): "
-                   + (t(pe.minimo) if pe.minimo > 0 else "0 (cualquier periodo positivo vale "
-                                                       "por abajo)"))
+        lin.append(_m("app.seq.t.min", q=quien, t=t(pe.minimo)) if pe.minimo > 0
+                   else _m("app.seq.t.min_cero", q=quien))
         if pe.maximo is not None:
-            lin.append(f"Periodo máximo{quien}: {t(pe.maximo)} (por encima falla: la "
-                       "viabilidad no es monótona en esta red)")
-        lin.append("  Exacto en el modelo: cumple si y solo si el periodo está en "
-                   "[mínimo, máximo]; extremos comprobados con el análisis.")
+            lin.append(_m("app.seq.t.max", q=quien, t=t(pe.maximo)))
+        lin.append(_m("app.seq.t.exacto"))
     ps = STA.periodo_exacto(red, solo_setup=True)
     if (ps.vacio, ps.minimo, ps.maximo) != (pe.vacio, pe.minimo, pe.maximo):
         if ps.vacio:
-            lin.append(f"Solo por el setup{quien}: ningún periodo cumple")
+            lin.append(_m("app.seq.t.solo_setup_no", q=quien))
+        elif ps.maximo is not None:
+            lin.append(_m("app.seq.t.solo_setup_max", q=quien, t=t(ps.minimo), m=t(ps.maximo)))
         else:
-            lin.append(f"Solo por el setup{quien} (sin mirar el hold): periodo mínimo "
-                       f"{t(ps.minimo)}" + (f", máximo {t(ps.maximo)}"
-                                            if ps.maximo is not None else ""))
-    return "\n".join(lin)
+            lin.append(_m("app.seq.t.solo_setup", q=quien, t=t(ps.minimo)))
+    return lineas(lin)
 
 
 def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: str = "",
@@ -1168,7 +1331,12 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
     - Falla cerrado si un reloj no sale directamente de una entrada, si hay tres estados,
       drenador abierto, pull-up o bus compartido, o si un PRE'/CLR' no está atado a una
       constante (las asíncronas no se analizan)."""
-    from academic_core.domain.digital.drc import FLIPFLOPS, GATES, TRISTATE, pines_biestable
+    from academic_core.domain.digital.drc import (
+        FLIPFLOPS,
+        GATES,
+        TRISTATE,
+        pines_biestable,
+    )
     els, wires = diseno.datos_planos()
     origen = diseno.plano().origen
     nombre = {k: origen.get(k, k) for k in els}
@@ -1177,44 +1345,41 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
     for k, e in els.items():
         t = e["type"]
         if t in TRISTATE or t in ("PULLUP", "BUS") or (t in GATES and e.get("od") is True):
-            raise _bad(f"{nombre[k]}: tres estados, drenador abierto, pull-up o bus: el análisis "
-                       "de temporización no los admite")
+            raise _bad(_m("app.seq.t.e.tres_estados", n=nombre[k]))
     ffs = [k for k, e in els.items() if e["type"] in FLIPFLOPS]
     if not ffs:
-        raise _bad("el esquema no tiene biestables")
+        raise _bad(_m("app.seq.t.e.sin_biestables"))
     for f in ffs:
         pins = pines_biestable(els[f])
         c = src.get((f, pins.index("CLK")))
         if c is None or els[c]["type"] != "INPUT":
-            raise _bad(f"{nombre[f]}: su CLK no sale directamente de una entrada (reloj generado "
-                       "o con puertas: no se analiza)")
+            raise _bad(_m("app.seq.t.e.clk_generado", n=nombre[f]))
         relojes[c] = None
         if els[f].get("asincronas"):
             for pin in ("PRE'", "CLR'"):
                 s_ = src.get((f, pins.index(pin)))
                 if s_ is None or els[s_]["type"] not in ("CONST0", "CONST1"):
-                    raise _bad(f"{nombre[f]}: {pin} no está atada a una constante (las "
-                               "asíncronas no se analizan)")
-    T_ = STA._f(periodo, "periodo")
+                    raise _bad(_m("app.seq.t.e.asincrona", n=nombre[f], pin=pin))
+    T_ = STA._f(periodo, _m("app.seq.t.que.periodo"))
     dadas = {}
     for trozo in fases.replace(",", ";").split(";"):
         if not trozo.strip():
             continue
         if "=" not in trozo or "/" not in trozo:
-            raise _bad(f"fases: «{trozo.strip()}» tiene que ser NOMBRE=subida/bajada[@periodo]")
+            raise _bad(_m("app.seq.t.e.fases_forma", x=trozo.strip()))
         nom, sb = (x.strip() for x in trozo.split("=", 1))
         sb, _, per = sb.partition("@")
         sub, baj = (x.strip() for x in sb.split("/", 1))
         dadas[nom] = (sub, baj, per.strip())
     por_nombre = {nombre[c]: c for c in relojes}
+    relojes_txt = ", ".join(sorted(por_nombre)) or _m("app.seq.t.ninguna")
     for nom in dadas:
         if nom not in por_nombre:
-            raise _bad(f"fases: «{nom}» no es una entrada de reloj del esquema "
-                       f"({', '.join(sorted(por_nombre)) or 'ninguna'})")
+            raise _bad(_m("app.seq.t.e.fases_reloj", x=nom, lista=relojes_txt))
     rel = []
     for c in relojes:
         sub, baj, per = dadas.get(nombre[c], ("0", str(T_ / 2), ""))
-        rel.append(STA.reloj(nombre[c], STA._f(per, f"periodo de {nombre[c]}") if per else T_,
+        rel.append(STA.reloj(nombre[c], STA._f(per, STA._q("periodo", nombre[c])) if per else T_,
                              sub, baj))
     # el de referencia (el primero) es uno con el periodo general, si lo hay
     rel.sort(key=lambda r: r.periodo != T_)
@@ -1222,37 +1387,39 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
     entradas_l = {nombre[k]: k for k, e in els.items() if k not in relojes and e["type"] == "INPUT"}
     salidas_l = {nombre[k]: k for k, e in els.items() if e["type"] == "OUTPUT"}
     elementos, cons = [], []
+    def externa(msg):
+        return _bad(_m("app.seq.t.externas", msg=msg))
+
     for nom, (rk, flanco, vals) in restr.items():
         if rk not in por_nombre:
-            raise _bad(f"externas: «{rk}» no es una entrada de reloj del esquema "
-                       f"({', '.join(sorted(por_nombre)) or 'ninguna'})")
+            raise externa(_m("app.seq.t.e.ext_reloj", x=rk, lista=relojes_txt))
+        if nom in entradas_l:
+            if set(vals) - {"min", "max"} or not {"min", "max"} <= set(vals):
+                raise externa(_m("app.seq.t.e.ext_entrada", n=nom))
+        elif nom in salidas_l:
+            if set(vals) - {"min", "max"} or "max" not in vals:
+                raise externa(_m("app.seq.t.e.ext_salida", n=nom))
+            if (salidas_l[nom], 0) not in src:
+                raise externa(_m("app.seq.t.e.ext_sin_conectar", n=nom))
+        else:
+            raise externa(_m("app.seq.t.e.ext_no_es", n=nom))
         try:
             if nom in entradas_l:
-                if set(vals) - {"min", "max"} or not {"min", "max"} <= set(vals):
-                    raise _bad(f"externas: la entrada {nom} necesita min= y max=")
                 elementos.append(STA.entrada_ext(nom, rk, vals["min"], vals["max"], flanco))
-            elif nom in salidas_l:
-                if set(vals) - {"min", "max"} or "max" not in vals:
-                    raise _bad(f"externas: la salida {nom} necesita max= (y opcionalmente min=)")
+            else:
                 k = salidas_l[nom]
-                if (k, 0) not in src:
-                    raise _bad(f"externas: la salida {nom} está sin conectar")
                 elementos.append(STA.salida_ext(nom, rk, vals["max"], vals.get("min", 0), flanco))
                 cons.append((nombre[src[(k, 0)]], nom))
-            else:
-                raise _bad(f"externas: «{nom}» no es una entrada de dato ni una salida del "
-                           "esquema")
         except ValidationError as exc:
-            if exc.message.startswith("INVALID_TIMING: externas"):
-                raise
-            raise _bad(f"externas: {re.sub(r'^[A-Z_]+: ', '', exc.message)}") from None
+            raise externa(detalle(exc)) from None
     ent = [nombre[k] for k, e in els.items() if k not in relojes and nombre[k] not in restr
            and e["type"] in ("INPUT", "CONST0", "CONST1")]
 
     def par(e):
         r = e.get("retardo", retardo)
         a, b = (r, r) if not isinstance(r, (list, tuple)) else r
-        a, b = STA._f(a, "retardo"), STA._f(b, "retardo")
+        que = _m("app.seq.t.que.retardo")
+        a, b = STA._f(a, que), STA._f(b, que)
         return min(a, b), max(a, b)
 
     for k, e in els.items():
@@ -1262,7 +1429,7 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
             elementos.append(STA.comb(nombre[k], cd, pd))
             for p in range(e["n"]):
                 if (k, p) not in src:
-                    raise _bad(f"{nombre[k]}: hay pines sin conectar")
+                    raise _bad(_m("app.seq.t.e.pines", n=nombre[k]))
                 cons.append((nombre[src[(k, p)]], nombre[k]))
         elif t in FLIPFLOPS:
             cd, pd = par(e)
@@ -1278,11 +1445,11 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
                 if pin in ("CLK", "PRE'", "CLR'"):
                     continue
                 if (k, p) not in src:
-                    raise _bad(f"{nombre[k]}: el pin {pin} está sin conectar")
+                    raise _bad(_m("app.seq.t.e.pin", n=nombre[k], pin=pin))
                 cons.append((nombre[src[(k, p)]], nombre[k]))
     for o, d in cons:
         if o in por_nombre:
-            raise _bad(f"{d}: la entrada de reloj «{o}» también se usa como dato (no se analiza)")
+            raise _bad(_m("app.seq.t.e.reloj_dato", d=d, o=o))
     return STA.crear_red(rel, elementos, ent, cons,
                          incertidumbre=incertidumbre.strip() or 0)
 
@@ -1293,12 +1460,13 @@ def _externas_de_texto(texto: str) -> dict:
     for trozo in texto.split(";"):
         if not trozo.strip():
             continue
+        forma = _bad(_m("app.seq.t.externas", msg=_m("app.seq.t.e.ext_forma", x=trozo.strip())))
         if ":" not in trozo:
-            raise _bad(f"externas: «{trozo.strip()}» tiene que ser NOMBRE: RELOJ min=.. max=..")
+            raise forma
         nom, resto = (x.strip() for x in trozo.split(":", 1))
         pal = resto.split()
         if not nom or not pal:
-            raise _bad(f"externas: «{trozo.strip()}» tiene que ser NOMBRE: RELOJ min=.. max=..")
+            raise forma
         flanco, vals = "asc", {}
         for x in pal[1:]:
             if x.lower() == "bajada":
@@ -1307,9 +1475,9 @@ def _externas_de_texto(texto: str) -> dict:
                 k, v = x.split("=", 1)
                 vals[k.strip().lower()] = v.strip()
             else:
-                raise _bad(f"externas: «{x}» tiene que ser clave=valor o «bajada»")
+                raise _bad(_m("app.seq.t.externas", msg=_m("app.seq.t.e.ext_kv", x=x)))
         if nom in out:
-            raise _bad(f"externas: «{nom}» aparece dos veces")
+            raise _bad(_m("app.seq.t.externas", msg=_m("app.seq.t.e.ext_dos", n=nom)))
         out[nom] = (pal[0], flanco, vals)
     return out
 
@@ -1323,9 +1491,10 @@ def temporizacion_lienzo(diseno, periodo: str, t_setup: str, t_hold: str, fases:
                              incertidumbre)
     meta = _meta_de_claves(metaestabilidad.replace(",", " ").split()) \
         if metaestabilidad.strip() else None
-    return ("Red leída del lienzo: " + ", ".join(
-        f"{e.nombre} ({e.tipo})" for e in red.elementos.values()) + "\n"
-        + _informe_sta(red, meta=meta))
+    cab = _m("app.seq.t.lienzo", lista=Compuesto(
+        [_m("app.seq.t.elemento", n=e.nombre, tipo=e.tipo) for e in red.elementos.values()],
+        ", "))
+    return lineas([cab, _informe_sta(red, meta=meta)])
 
 
 def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
@@ -1335,7 +1504,7 @@ def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
     ``tcd_de``: componente del que dar el tcd mínimo que cumple todos los hold."""
     if _es_sta(texto):
         if tcd_de.strip():
-            raise _bad("el tcd mínimo solo está para la red de un reloj (reg/comb)")
+            raise _bad(_m("app.seq.t.e.tcd_un_reloj"))
         return _informe_sta(red_sta_de_texto(texto), periodo, _meta_de_texto(texto))
     red = red_de_texto(texto)
     inf = T.analizar(red)
@@ -1344,49 +1513,51 @@ def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
         try:
             per = Decimal(periodo.strip())
         except Exception:  # noqa: BLE001 - texto no numérico
-            raise _bad("periodo: un número") from None
+            raise _bad(_m("app.seq.t.e.periodo_numero")) from None
         if not per.is_finite() or per <= 0:
-            raise _bad("periodo: un número positivo")
+            raise _bad(_m("app.seq.t.e.periodo_positivo"))
+    c = campo
     lin = []
     if inf.periodo_minimo is not None:
-        lin.append(f"Periodo mínimo: {inf.periodo_minimo} ({inf.motivo})")
+        lin.append(_m("app.seq.t.r.min", t=c(inf.periodo_minimo), msg=inf.motivo))
     else:
-        lin.append(f"Periodo mínimo: no hay ({inf.motivo})")
+        lin.append(_m("app.seq.t.r.min_no_hay", msg=inf.motivo))
     if inf.setup:
-        lin.append("Setup registro → registro (T ≥ reloj_o + tpd_o + L + ts_d − reloj_d):")
-        lin += [f"  {r.origen}→{r.destino}: T ≥ {r.valor}  [{r.detalle}]" for r in inf.setup]
-        lin.append("Hold registro → registro (holgura = reloj_o + tcd_o + S − th_d − reloj_d):")
-        lin += [f"  {r.origen}→{r.destino}: holgura {r.valor} {'✔' if r.valor >= 0 else '✘'}"
-                for r in inf.hold]
+        lin.append(_m("app.seq.t.r.setup_cab"))
+        lin += [_m("app.seq.t.r.setup", o=r.origen, d=r.destino, v=c(r.valor), det=r.detalle)
+                for r in inf.setup]
+        lin.append(_m("app.seq.t.r.hold_cab"))
+        lin += [_m("app.seq.t.holgura_ok" if r.valor >= 0 else "app.seq.t.holgura_mal",
+                   o=r.origen, d=r.destino, h=c(r.valor)) for r in inf.hold]
     if per is not None and inf.setup:
         peor = max(r.valor for r in inf.setup)
-        lin.append(f"Con T = {per}: setup {'se cumple' if per >= peor else 'falla'} "
-                   f"(holgura {per - peor})")
+        lin.append(_m("app.seq.t.r.con_t_ok" if per >= peor else "app.seq.t.r.con_t_mal",
+                      t=c(per), h=c(per - peor)))
     if inf.setup_entrada is not None:
-        lin.append(f"Entradas: setup {inf.setup_entrada}, hold {inf.hold_entrada} "
-                   "(respecto al flanco nominal)")
+        lin.append(_m("app.seq.t.r.entradas", s=c(inf.setup_entrada), h=c(inf.hold_entrada)))
     for o in inf.tpd_salida:
-        lin.append(f"Salida {o}: tpd {inf.tpd_salida[o]}, tcd {inf.tcd_salida[o]} desde el flanco")
+        lin.append(_m("app.seq.t.r.salida", o=o, tpd=c(inf.tpd_salida[o]),
+                      tcd=c(inf.tcd_salida[o])))
     for (e, o), (tc, tp) in inf.combinacional.items():
-        lin.append(f"Camino combinacional {e}→{o}: tcd {tc}, tpd {tp}")
-    if all(c.tipo != "reg" or c.reloj == 0 for c in red.componentes.values()):
+        lin.append(_m("app.seq.t.r.camino", e=e, o=o, tcd=c(tc), tpd=c(tp)))
+    if all(c_.tipo != "reg" or c_.reloj == 0 for c_ in red.componentes.values()):
         d = T.desfase_tolerable(red, per)
         if d.tolerable is not None:
-            partes = [f"hold {d.hold}"] + ([f"setup {d.setup}"] if d.setup is not None else [])
-            lin.append(f"Desfase de reloj tolerable (peor caso, cualquier registro antes o después "
-                       f"que otro): {d.tolerable} ({', '.join(partes)}"
-                       + ("" if per is not None else "; sin periodo solo cuenta el hold") + ")")
+            if d.setup is not None:
+                lin.append(_m("app.seq.t.r.desfase", d=c(d.tolerable), h=c(d.hold),
+                              s=c(d.setup)))
+            else:
+                lin.append(_m("app.seq.t.r.desfase_hold" if per is not None
+                              else "app.seq.t.r.desfase_sin_t", d=c(d.tolerable), h=c(d.hold)))
             if d.tolerable < 0:
-                lin.append("  Negativo: ni sin desfase se cumple.")
+                lin.append(_m("app.seq.t.r.negativo"))
     else:
-        lin.append("Desfase tolerable: no se calcula porque algún registro ya tiene desfase "
-                   "(reloj ≠ 0).")
+        lin.append(_m("app.seq.t.r.sin_desfase"))
     if tcd_de.strip():
         m = T.tcd_minimo(red, tcd_de.strip())
-        lin.append(f"tcd mínimo de {tcd_de.strip()} para cumplir todos los hold: "
-                   + (str(m) if m is not None else
-                      "ninguno basta (falla un hold que no pasa por él)"))
-    return "\n".join(lin)
+        lin.append(_m("app.seq.t.r.tcd", n=tcd_de.strip(), t=c(m)) if m is not None
+                   else _m("app.seq.t.r.tcd_ninguno", n=tcd_de.strip()))
+    return lineas(lin)
 
 
 def tablas_biestable(tipo: str) -> str:
