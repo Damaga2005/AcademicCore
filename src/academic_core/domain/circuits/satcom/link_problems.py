@@ -13,6 +13,7 @@ apertura efectiva) lo dicen en su docstring.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from decimal import Decimal
 
 from academic_core.domain.circuits.comms.metrics import ber_bfsk, ber_bpsk, ber_ook, ber_qpsk, from_db10, shannon_capacity, to_db10
@@ -1153,6 +1154,36 @@ def rice_average_ber_bpsk(*, average_ebno_db: object, rice_k: object) -> Decimal
         w = 1 if i in (0, panels) else (4 if i % 2 else 2)
         total = ctx.add(total, ctx.multiply(w, mgf))
     return ctx.divide(ctx.multiply(ctx.divide(total, 3), h), decimal_pi())
+
+
+def coherent_combining_ber_argument_multiplier(*, n_channels: object) -> Decimal:
+    """Multiplicador del argumento de la Q en BER BPSK al sumar coherentemente n canales
+    AWGN idénticos e independientes: la señal suma ×n en amplitud y la potencia de ruido ×n,
+    luego Eb/N0 efectiva ×n y el argumento ×√n (p. ej. n = 2 -> √2)."""
+    if isinstance(n_channels, bool) or not isinstance(n_channels, int) or n_channels < 1:
+        raise _fail(ControlStatus.INVALID, "n canales: entero ≥ 1")
+    return make_context().sqrt(n_channels)
+
+
+def repetition_code_ber(*, crossover_probability: object, repetitions: object) -> Decimal:
+    """BER con código de repetición (n impar) y decodificación por mayoría sobre un canal
+    binario simétrico de probabilidad de cruce p: Pb = Σ_{k>n/2} C(n,k)·p^k·(1−p)^(n−k)."""
+    p = _dec(crossover_probability, "probabilidad de cruce")
+    if not (0 <= p <= 1):
+        raise _fail(ControlStatus.INVALID, "probabilidad de cruce fuera de [0, 1]")
+    if isinstance(repetitions, bool) or not isinstance(repetitions, int) or repetitions < 1 or repetitions % 2 == 0:
+        raise _fail(ControlStatus.INVALID, "repeticiones: entero impar ≥ 1")
+    ctx = make_context()
+    q = ctx.subtract(1, p)
+    total = _D(0)
+    def _pow_int(base, exp: int) -> Decimal:
+        return _D(1) if exp == 0 else ctx.power(base, exp)
+
+    for k in range(repetitions // 2 + 1, repetitions + 1):
+        term = ctx.multiply(Decimal(math.comb(repetitions, k)),
+                            ctx.multiply(_pow_int(p, k), _pow_int(q, repetitions - k)))
+        total = ctx.add(total, term)
+    return total
 
 # --- No linealidad, sincronización y adquisición (semana 7) ----------------------------------
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: BER validada con GATE (PH-01c)
+
+- Motor: `coherent_combining_ber_argument_multiplier` (√n) y `repetition_code_ber` (mayoría, n impar) en `satcom/link_problems.py`.
+- Test oficial `tests/test_aero_validacion_oficial_gate_ber.py`: GATE EC 2014 Q51 (b en [1.4, 1.42] de la clave) y GATE EC 2016 Q49 (Pb en [0.025, 0.030] de la clave para p=0.1, n=3), con SHA-256 de papel y clave en el docstring.
+- Inventario: nuevo PH-01c OFICIAL. Total 61 ítems, 39 OFICIAL, 16 pendientes (ítem nuevo oficial, total sin cambio).
+
+
 ## 2026-12-10 — AerospaceLab: conversión dBi/dBd validada con Toronto (EN-03b)
 
 - Test oficial `tests/test_aero_validacion_oficial_toronto_dbd.py` (ECE422 nota 06: referencia dipolo semionda 1.64 dBi impresa; offset del motor 2.15 dB con tolerancia ±0.01 desde el redondeo impreso). EN-03b se divide en EN-03b (OFICIAL, dBd) y EN-03c (ORACULO, ancho de haz 70λ/D). Total 60 ítems, 38 OFICIAL, 16 pendientes (split neutro).

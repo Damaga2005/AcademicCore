@@ -127,6 +127,9 @@ ITEMS = [
      "entrada/salida en dB de ambas", "ORACULO",
      "tests de dominio F8-P5, oráculo erfinv de QPSK en test_aero_ganancia_codificacion.py y erfc en "
      "tests/test_aero_capa_fisica_extendida.py; sin ejercicio oficial de capa física de satélite (COVERAGE_CATALOG A-06)"),
+    ("PH-01c", "A-06", "BER BPSK con combining coherente de canales idénticos y código de "
+     "repetición por mayoría (GATE EC 2014 Q51 y 2016 Q49, claves oficiales)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_gate_ber.py"),
     ("PH-02", "A-06", "Tasa máxima teórica de Shannon C = B·log2(1+SNR) (York CSE3213 Ch.3: "
      "3000 Hz/3162 -> 34,860 bps y 1 MHz/63 -> 6 Mbps impresos)", "OFICIAL",
      "tests/test_aero_validacion_oficial_york_shannon.py"),
