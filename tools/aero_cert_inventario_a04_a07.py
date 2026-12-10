@@ -42,8 +42,9 @@ ITEMS = [
     ("EN-03b", "A-04", "Conversión dBi<->dBd (referencia dipolo semionda = 1.64 dBi impresa, "
      "Toronto ECE422 nota 06)", "OFICIAL",
      "tests/test_aero_validacion_oficial_toronto_dbd.py"),
-    ("EN-03c", "A-04", "Ancho de haz aproximado 70·lambda/D", "ORACULO",
-     "tests de dominio F8-P5 (identidades); el ejemplo de Benha trae errores aritméticos propios"),
+    ("EN-03c", "A-04", "Ancho de haz aproximado 70·lambda/D (EEEN 566 virtual lab: D=1 m a 10 GHz "
+     "-> 2.1° impreso)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_elimu_eeen566.py"),
     ("EN-04", "A-04", "Pérdida en espacio libre y potencia recibida (primitivas, dentro de S3-P6)",
      "OFICIAL", ENL),
     ("EN-05", "A-04", "Cadena genérica LinkLeg/forward_budget y presupuesto completo de enunciado "
@@ -133,7 +134,9 @@ ITEMS = [
     ("PH-02", "A-06", "Tasa máxima teórica de Shannon C = B·log2(1+SNR) (York CSE3213 Ch.3: "
      "3000 Hz/3162 -> 34,860 bps y 1 MHz/63 -> 6 Mbps impresos)", "OFICIAL",
      "tests/test_aero_validacion_oficial_york_shannon.py"),
-    ("PH-02b", "A-06", "C/N requerida por eficiencia espectral (inversa de Shannon en dB)",
+    ("PH-02b", "A-06", "Límite de Shannon de Eb/N0 (ln2 ≈ -1.6 dB impreso, Berkeley/Rabaey ec. 1.5)",
+     "OFICIAL", "tests/test_aero_validacion_oficial_berkeley_shannon.py"),
+    ("PH-02c", "A-06", "C/N requerida por eficiencia espectral para eta finita (inversa de Shannon en dB)",
      "ORACULO", "tests de dominio (eta=1 -> 0 dB en tests/test_aero_capa_fisica_extendida.py); sin caso oficial"),
     ("PH-03", "A-06", "Ganancia de codificación con la curva del código como dato", "PUBLICADA",
      "tests/test_aero_ganancia_codificacion.py (tutorial Langton «Link Budgets», no examen ni norma)"),

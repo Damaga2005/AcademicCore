@@ -17,9 +17,9 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-04            17          0          4          3          0          3
+A-04            18          0          3          3          0          3
 A-05             8          0          0          1          0          0
-A-06            12          1          3          2          1          0
+A-06            13          1          3          2          1          0
 A-07             3          0          0          0          0          3
 
 NO CERTIFICADO: 23 ítems pendientes
@@ -47,8 +47,8 @@ La lista ítem a ítem, con su evidencia, es la salida completa de la puerta (se
 
 | Grupo | Ítems | Estado |
 |---|---|---|
-| Cadena genérica e inversas sin caso oficial directo | EN-03c, EN-05, EN-10, EN-18b (margen en espacio profundo) | ORACULO |
-| BER/Shannon de frontera SIGNALS sin ejercicio oficial de satélite | PH-01, PH-02b | ORACULO |
+| Cadena genérica e inversas sin caso oficial directo | EN-05, EN-10, EN-18b (margen en espacio profundo) | ORACULO |
+| BER/Shannon de frontera SIGNALS sin ejercicio oficial de satélite | PH-01, PH-02c | ORACULO |
 | Saleh AM/AM-AM/PM con coeficientes como datos, sin caso oficial | PH-14b | ORACULO |
 | Ganancia de codificación solo con tutorial publicado | PH-03 | PUBLICADA |
 | El test aporta un dato derivado o el alcance está a medias | EN-13 (diversidad como dato), EN-15 (pointing/polarización/Rayleigh/BER Rice con modelo; Loo no), EN-20 (C/I adyacente compuesto, sin caso oficial), PH-13 (roll-off y eficiencia espectral con entrada, sin caso oficial), PH-12b (ALOHA: intentos/retardo con back-off fijo sí; política real no), RU-07 (componentes sí, incl. Sol atenuado por patrón; modelo de flujo solar no) | PARCIAL |

@@ -88,7 +88,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - Que el motor sea correcto en general. Cada coincidencia valida solo ese ejercicio con esos datos (reglas 1-2).
 - Que el inventario de A-01/A-02/A-03 sea exhaustivo para un temario aeroespacial. Es el alcance que hemos definido.
-- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (61 ítems: 40 OFICIAL, 1 PUBLICADA, 7 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (23 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
+- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (62 ítems: 42 OFICIAL, 1 PUBLICADA, 6 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (23 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
 - Los ítems ORACULO: los oráculos son independientes de la implementación en lo posible, pero no sustituyen a una solución oficial.
 
 ## 7. Cómo reproducir

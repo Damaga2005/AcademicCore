@@ -880,6 +880,13 @@ def shannon_max_rate_bps(*, bandwidth_hz: object, snr_linear: object) -> Decimal
     return shannon_capacity(b, snr).value
 
 
+
+def shannon_min_ebno_db() -> Decimal:
+    """Límite de Shannon de Eb/N0: mín{10·log10(2^η − 1) − 10·log10(η)} cuando η → 0,
+    igual a 10·log10(ln 2) ≈ −1,59 dB (por debajo no hay comunicación fiable a ningún η)."""
+    ctx = make_context()
+    return to_db10(ctx.ln(2))
+
 def shannon_required_cn_db(*, spectral_efficiency: object) -> Decimal:
     """C/N requerida por Shannon para una eficiencia η (bit/s·Hz): 10·log10(2^η − 1) dB
     (primitiva satcom.metrics). η = 1 -> 0 dB por definición."""

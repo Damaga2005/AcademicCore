@@ -21,6 +21,8 @@ con extracción de texto. Las fechas son de descarga.
 | NPTEL noc17-ec14 (ya estaba) | EN/RU/PH/DG mayoritarios | `tests/test_aero_enlace_nptel.py` y afines |
 | Elmasry, *Tactical Wireless Communications and Networks* (Wiley 2012) §6.4 | EN-19 (retardo GEO 120/240 ms) | `tests/test_aero_validacion_oficial_elmasry_retardo.py` |
 | George Mason Univ. MATH 447, «Solving the GPS Equations» (ejemplo resuelto) | EN-17 (posición+sesgo GPS) | `tests/test_aero_validacion_oficial_gmu_gps.py` |
+| UC Berkeley EECS (Rabaey, Low Energy Wireless Comm., cap. 1) | PH-02b (límite Eb/N0 = ln2 ≈ −1,6 dB) | `tests/test_aero_validacion_oficial_berkeley_shannon.py` |
+| EEEN 566 Virtual Laboratory (elimu.com) | EN-03c (beamwidth 70λ/D) | `tests/test_aero_validacion_oficial_elimu_eeen566.py` |
 | GATE EC 2014 Set-1 Q51 y 2016 Set-1 Q49 (papeles+claves IIT vía espejo Byju's) | PH-01c (combining √2 y repetición ×3) | `tests/test_aero_validacion_oficial_gate_ber.py` |
 
 ## Fuentes buscadas y *rechazadas* (con motivo)

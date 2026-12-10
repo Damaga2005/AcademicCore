@@ -1262,7 +1262,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - enlaces.
 
 ## A-04 Balance de enlace
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_problems.py` resuelve 32 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3 a 8) de PIRE, G/T, C/N, margen, SFD, back-off, C/N0 total, reparto de potencia VSAT, acoplador, atenuación con diversidad, IMD, IP3 en cascada, SFDR, sincronización TDMA, búsqueda Doppler, TCP sobre satélite (arranque lento, RTO, caudal por ventana) y sesgo de reloj GPS (más S5-P1 en propagación: 33 en total); 8 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI. Inventario de certificación propio desde 2026-12-10 (`AEROSPACE_CERTIFICACION_A04_A07.md`): 17 OFICIAL de 27 ítems A-04; puerta en NO CERTIFICADO.
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_problems.py` resuelve 32 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3 a 8) de PIRE, G/T, C/N, margen, SFD, back-off, C/N0 total, reparto de potencia VSAT, acoplador, atenuación con diversidad, IMD, IP3 en cascada, SFDR, sincronización TDMA, búsqueda Doppler, TCP sobre satélite (arranque lento, RTO, caudal por ventana) y sesgo de reloj GPS (más S5-P1 en propagación: 33 en total); 8 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI. Inventario de certificación propio desde 2026-12-10 (`AEROSPACE_CERTIFICACION_A04_A07.md`): 18 OFICIAL de 27 ítems A-04; puerta en NO CERTIFICADO.
 
 - potencia;
 - EIRP/PIRE;
@@ -1287,7 +1287,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - contribuciones del receptor.
 
 ## A-06 Capa física
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Ganancia de procesado CDMA y eficiencia de trama TDMA validadas en ejercicios NPTEL (S6-P2, P3, P5). No linealidad validada en NPTEL S7-P2 (productos de IMD), P4 (IP3 en cascada coherente/no coherente) y P9 (SFDR y back-off). BER, Shannon y Eb/N0 requerida existen en `comms`/`satcom` (F8-P4/P5) pero sin ejercicio oficial de capa física para satélite; ganancia de codificación implementada (`synthesis.coding_gain_db`) y validada solo con el tutorial de Langton «Link Budgets» (3/3 a 0,05 dB; no es examen ni norma); la curva BER del código entra como dato. Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 12 OFICIAL, 1 PUBLICADA de 19 ítems A-06; puerta en NO CERTIFICADO (Saleh AM/AM-AM/PM implementado con oráculo; ALOHA implementado como throughput con oráculo, retardo pendiente: PARCIAL).
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Ganancia de procesado CDMA y eficiencia de trama TDMA validadas en ejercicios NPTEL (S6-P2, P3, P5). No linealidad validada en NPTEL S7-P2 (productos de IMD), P4 (IP3 en cascada coherente/no coherente) y P9 (SFDR y back-off). BER, Shannon y Eb/N0 requerida existen en `comms`/`satcom` (F8-P4/P5) pero sin ejercicio oficial de capa física para satélite; ganancia de codificación implementada (`synthesis.coding_gain_db`) y validada solo con el tutorial de Langton «Link Budgets» (3/3 a 0,05 dB; no es examen ni norma); la curva BER del código entra como dato. Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 13 OFICIAL, 1 PUBLICADA de 20 ítems A-06; puerta en NO CERTIFICADO (Saleh AM/AM-AM/PM implementado con oráculo; ALOHA implementado como throughput con oráculo, retardo pendiente: PARCIAL).
 
 - modulación;
 - codificación;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: límite de Shannon (Berkeley) y beamwidth (lab EEEN 566) validados
+
+- Motor: `shannon_min_ebno_db` (límite η→0 de la inversa de Shannon) en `satcom/link_problems.py`.
+- Tests oficiales nuevos: `tests/test_aero_validacion_oficial_berkeley_shannon.py` (Rabaey/Berkeley ec. 1.5: −1.6 dB impreso) y `tests/test_aero_validacion_oficial_elimu_eeen566.py` (lab virtual: D=1 m, 10 GHz, η=60% → 38.2 dBi y 2.1° impresos).
+- Inventario: PH-02b se divide en PH-02b (OFICIAL, límite) y PH-02c (ORACULO, η finita); EN-03c pasa a OFICIAL. Total 62 ítems, 42 OFICIAL, **14 pendientes**.
+- Busqueda de esta ronda sin cosecha: GATE 2015 (pregunta bayesiana, no BER), GATE 2012 (extraccion ilegible/LFS inaccesible), ETSI TR 102 376-2 (figuras sin valor impreso transcribible), McMaster L04 (formula sin ejemplo numerico), MIT 16.36 (ejemplo sin solucion).
+
+
 ## 2026-12-10 — AerospaceLab: solver GPS validado con ejemplo de George Mason (EN-17)
 
 - Test oficial `tests/test_aero_validacion_oficial_gmu_gps.py` (MATH 447: 4 satélites y tiempos impresos, solución (−41.772709, −16.789194, 6370.059559) km y sesgo −0.003201 s reproducida a 2e-6 km / 1e-6 s). EN-17 pasa de PARCIAL a OFICIAL. Total 61 ítems, 40 OFICIAL, **15 pendientes**.
