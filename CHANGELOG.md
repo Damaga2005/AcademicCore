@@ -17,6 +17,11 @@
   - Si IBV < IS·BV/Vt, la ruptura empieza en BV, como en ngspice.
   - Se rechazan BV, IBV o NBV ≤ 0.
   - El importador de LTspice sigue marcando BV como aproximado: su semántica no se ha contrastado con LTspice.
+  - Exportación del zéner hecho en el editor, sin tarjeta original. Antes perdía la ruptura en silencio (`IS N` y nada más).
+    - Ahora escribe BV, IBV = 1 mA y NBV equivalentes, con xbv = Vz − nz·Vt·ln(Iz/Is).
+    - 4 casos simulan en ngspice igual que en el motor (< 10⁻⁵ V).
+    - Si no hay equivalente, se avisa.
+  - El fotodiodo exportado avisa de que la tarjeta no lleva la fotocorriente Iph.
   - Evidencia (`tests/test_circuits_spice_ruptura_diodo.py`):
     - 9 circuitos coinciden con ngspice a < 10⁻⁵ V: en ruptura, en la rodilla, con NBV y N, con AREA, a 100 °C, con IBV mínima, con RS, en directa, y con IBV del orden de IS·BV/Vt.
     - Las 3 mutaciones fallan de 1 a 7 pruebas. La del término −xbv/Vt solo se nota en el último caso.

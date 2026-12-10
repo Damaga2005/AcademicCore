@@ -1412,6 +1412,22 @@ def _avisos_de_destino(circuito: Circuit, variante: str) -> list[str]:
     return avisos
 
 
+def _ruptura_spice(is_, n, vt, vz, nz, iz) -> str:
+    """` BV=… IBV=… NBV=…` de ngspice equivalentes al zéner del motor (ver `_modelo_desde_motor`)."""
+    from decimal import localcontext
+    with localcontext() as ctx:
+        ctx.prec = 50
+        xbv = vz - nz * vt * (iz / is_).ln()
+        ibv = Decimal("1e-3")
+        arg = ibv / is_ + 1 - xbv / vt
+        if xbv <= 0 or arg <= 0:
+            raise EntradaInvalida("zéner sin BV equivalente en SPICE (xbv ≤ 0)")
+        bv = xbv + nz * vt * arg.ln()
+        if ibv < is_ * bv / vt:
+            raise EntradaInvalida("zéner sin BV equivalente en SPICE (IBV < IS·BV/Vt)")
+        return f" BV={_num(bv)} IBV={_num(ibv)} NBV={_num(nz)}"
+
+
 def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str = ""):
     """Tarjeta `.MODEL` equivalente a los parámetros del motor (o `None`).
 
@@ -1434,6 +1450,19 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             vt = b("Vt")
             texto = f"IS={b('Is')} N={b('n')}"
             tipo = "D"
+            kind = str(pr.get("kind", "")).upper()
+            if kind == "ZENER" and None not in (b("Vz"), b("nz"), b("Iz")):
+                # 2026-12-10: antes la ruptura se perdía en silencio. El término del motor
+                # −Iz·e^{−(V+Vz)/(nz·Vt)} es el de ngspice −IS·e^{−(V+xbv)/(NBV·Vt)} con
+                # xbv = Vz − nz·Vt·ln(Iz/IS) y NBV = nz; se escribe el BV que, con IBV = 1 mA,
+                # hace que ngspice ajuste justo ese xbv (spice_modelos._ruptura, a la inversa)
+                try:
+                    texto += _ruptura_spice(b("Is"), b("n"), vt, b("Vz"), b("nz"), b("Iz"))
+                except EntradaInvalida as exc:
+                    aviso = f"{comp.ref}: {exc}: el diodo exportado no rompe"
+            elif kind == "PHOTO":
+                aviso = (f"{comp.ref}: fotodiodo: la fotocorriente Iph no va en la tarjeta .MODEL "
+                         "(ngspice no la tiene); el diodo exportado es el de oscuridad")
         elif t == "Q" and None not in (b("Is"), b("Bf"), b("Br"), b("Nf"), b("Nr"), b("Vt")):
             vt = b("Vt")
             texto = (f"IS={b('Is')} BF={b('Bf')} BR={b('Br')} NF={b('Nf')} "

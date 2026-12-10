@@ -69,3 +69,44 @@ def test_variante_zener_y_rechazos():
     for malo in ("BV=0", "BV=-3", "BV=5 IBV=0", "BV=5 NBV=-1"):
         c, inf = SP.parse_spice(_net(malo, "-10", "", ""))
         assert next(x for x in c.components if x.type == "D").parameters == {}, malo
+
+
+# ------------------------------- exportación del zéner hecho en el editor (sin tarjeta) ----
+
+def _zener_editor(vs, iz, nz, vz="5.1", kind="ZENER"):
+    from decimal import Decimal as D
+
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.spice_modelos import VT_TNOM
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    q = lambda v, u: Quantity(D(v), parse_unit(u))  # noqa: E731
+    c = Circuit("z")
+    c.add(Component("V1", "V", q(vs, "V"), {"+": "1", "-": "0"}))
+    c.add(Component("R1", "R", q("1000", "ohm"), {"1": "1", "2": "2"}))
+    pr = {"kind": kind, "Is": q("1e-14", "A"), "n": q("1", "1"), "Vt": Quantity(VT_TNOM, parse_unit("V"))}
+    if kind == "ZENER":
+        pr.update({"Vz": q(vz, "V"), "nz": q(nz, "1"), "Iz": q(iz, "A")})
+    else:
+        pr["Iph"] = q("1e-6", "A")
+    c.add(Component("D1", "D", None, {"A": "2", "K": "0"}, pr))
+    return c
+
+
+@_ng
+@pytest.mark.external
+@pytest.mark.parametrize("vs, iz, nz", [("-10", "1e-3", "1"), ("-10", "1e-14", "1.5"), ("-5.3", "5e-3", "2"),
+                                        ("3", "1e-3", "1")])
+def test_zener_del_editor_exportado_simula_igual_en_ngspice(vs, iz, nz):
+    from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+    c = _zener_editor(vs, iz, nz)
+    v = {nv.node: float(nv.voltage.to_base()) for nv in solve_nonlinear_dc(c).node_voltages}
+    texto, _av = SP.genera_spice_informe(c, "ngspice")
+    assert " BV=" in texto           # antes la ruptura se perdía en silencio
+    assert abs(v["2"] - _ngspice(texto, ["2"])["2"]) < 1e-5
+
+
+def test_exportacion_sin_equivalente_y_fotodiodo_avisan():
+    texto, av = SP.genera_spice_informe(_zener_editor("-10", "1e3", "1", vz="0.1"), "ngspice")
+    assert " BV=" not in texto and any("no rompe" in a for a in av)
+    texto, av = SP.genera_spice_informe(_zener_editor("-1", None, None, kind="PHOTO"), "ngspice")
+    assert any("Iph" in a for a in av)
