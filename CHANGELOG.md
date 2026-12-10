@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: traza E0 del balance de enlace (EN-23)
+
+- Nuevo `domain/execution/linkbudget.py`: `explain_link_budget` ejecuta `statement_link_budget` real y registra INPUT/STEP/RESULT con CHECK por segundo camino (C/N0 vía G/T), más `replay_link_budget` desde los inputs grabados; enunciado inválido -> ERROR sin RESULT (patrón execution.maneuvers).
+- Tests `tests/test_aero_e0_enlace.py`: result = motor directo, CHECK PASS, replay equivalente y fallo cerrado. EN-23 pasa de HUECO a PARCIAL (la interfaz de calculadora sigue sin construir). La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: validación oficial de ruido (Toronto N0 y Trento Ej.1, RU-01/RU-01b)
 
 - Motor: `cascade_output_noise_power_dbw` en `satcom/link_problems.py`.

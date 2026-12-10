@@ -90,8 +90,9 @@ ITEMS = [
      "infraestructura de unidades; tests de dominio F8-P5"),
     ("EN-22", "A-04", "Informe SatcomDocument: determinismo, replay y serialización", "NA",
      "arquitectura/presentación; tests de dominio F8-P5"),
-    ("EN-23", "A-04", "Traza E0 del balance de enlace e interfaz de la calculadora de enlace", "HUECO",
-     "no hay explain_satcom ni panel de enlace; ui/aerospace.py solo dibuja órbitas (spec §2.4)"),
+    ("EN-23", "A-04", "Traza E0 del balance de enlace (execution/linkbudget.py, segundo camino por G/T) "
+     "e interfaz de la calculadora de enlace (sin panel todavía)", "PARCIAL",
+     "tests/test_aero_e0_enlace.py (result = motor, CHECK por G/T, replay, error sin RESULT); sin caso oficial E0"),
     # ---------------------------------------------------------------- A-05 ruido
     ("RU-01", "A-05", "Densidad de ruido N0 = k·T (Toronto/Sklar Tabla 1: TS = 4106 K -> "
      "N0 = -192.5 dBW/Hz impreso)", "OFICIAL",
