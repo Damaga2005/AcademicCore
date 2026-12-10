@@ -16,6 +16,7 @@ con extracción de texto. Las fechas son de descarga.
 | Univ. Trento DISI, *Examples_Noise_Figure.pdf* Ej.2 y Ej.1 Q4 | RU-04 Friis, RU-01b ruido | `tests/test_aero_validacion_oficial_unitn_friis.py`, `..._unitn_ruido.py` |
 | Toronto ECE422 (Hum), *Link Budgets* = Sklar (1998) p.229, Tablas 1-2 | EN-03, EN-05b, RU-01 | `tests/test_aero_validacion_oficial_toronto_linkbudget.py` |
 | Toronto ECE422, *Mars Pathfinder X-band Downlink Budget* | EN-18 (cadena Friis) | `tests/test_aero_validacion_oficial_toronto_pathfinder.py` |
+| Toronto ECE422, *Satellite Links* (TWTA, eq. 1) | PH-14 (saturación en potencias) | `tests/test_aero_validacion_oficial_toronto_twta.py` |
 | UPM ESAT, *Link budget exercise* (cubesat, con solución) | EN-05b, EN-15 (polarización) | `tests/test_aero_validacion_oficial_upm_cubesat.py` |
 | NPTEL noc17-ec14 (ya estaba) | EN/RU/PH/DG mayoritarios | `tests/test_aero_enlace_nptel.py` y afines |
 

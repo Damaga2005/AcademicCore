@@ -1063,6 +1063,23 @@ def saleh_am_am(*, input_amplitude: object, alpha_a: object, beta_a: object) -> 
     return ctx.divide(ctx.multiply(aa, ai), ctx.add(1, ctx.multiply(ba, ctx.multiply(ai, ai))))
 
 
+
+def saleh_output_power_dbw(*, input_power_dbw: object, small_signal_gain_db: object,
+                           saturated_output_dbw: object) -> Decimal:
+    """Salida del TWTA en forma de potencias (Saleh): Wout/Wsat = 4x/(1+x)² con x = Pin/Psat.
+    La densidad/potencia de entrada que satura, Psat, no se da: en pequeña señal
+    Wout ≈ (4·Wsat/Psat)·Pin, así que con la ganancia en pequeña señal y Wsat impresas el
+    motor la deriva dentro (Psat = 4·Wsat/G_lineal). Todas las potencias en la misma unidad
+    (dBW o densidad equivalente): solo entran ratios."""
+    pin = _dec(input_power_dbw, "potencia de entrada")
+    gain = _dec(small_signal_gain_db, "ganancia en pequeña señal")
+    wsat = _dec(saturated_output_dbw, "potencia de salida saturada")
+    ctx = make_context()
+    psat = ctx.divide(ctx.multiply(4, from_db10(wsat)), from_db10(gain))
+    x = ctx.divide(from_db10(pin), psat)
+    ratio = ctx.divide(ctx.multiply(4, x), ctx.multiply(ctx.add(1, x), ctx.add(1, x)))
+    return ctx.add(wsat, to_db10(ratio))
+
 def saleh_am_pm_phase_rad(*, input_amplitude: object, alpha_phi: object, beta_phi: object) -> Decimal:
     """AM/PM de Saleh (TWTA): Φ = αφ·Ai²/(1 + βφ·Ai²) en radianes. αφ puede ser de
     cualquier signo según la convención del dispositivo; los coeficientes los da el enunciado."""

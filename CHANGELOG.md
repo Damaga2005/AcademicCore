@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: saturación TWTA validada con Toronto (PH-14)
+
+- Motor: `saleh_output_power_dbw` en `satcom/link_problems.py` (forma en potencias Wout/Wsat = 4x/(1+x)² con Psat derivado internamente de ganancia y Wsat).
+- Test oficial `tests/test_aero_validacion_oficial_toronto_twta.py` (ECE422 nota 23: ganancia nominal 30 dB, Wsat 35 dBW, salida saturada a Pin = 10 dBW; compresión desde ~5 dBW).
+- Inventario: PH-14 se divide en PH-14 (OFICIAL, potencias) y PH-14b (ORACULO, coeficientes/AM-PM). Total 59 ítems, 36 OFICIAL, 17 pendientes (split neutro).
+
+
 ## 2026-12-10 — AerospaceLab: cadena Friis de espacio profundo validada (Mars Pathfinder, EN-18) y registro de búsqueda de fuentes
 
 - Motor: `friis_received_power_dbw` en `satcom/link_problems.py`.

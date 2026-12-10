@@ -151,8 +151,11 @@ ITEMS = [
      "satcom (directo: la guarda F8-P5 no permite importar comms/pulse)", "PARCIAL",
      "tests/test_aero_ancho_ocupado.py y tests/test_aero_capa_fisica_extendida.py (puntos de definición y dominio); "
      "la pregunta NPTEL S6-P7 está excluida por opciones incompletas"),
-    ("PH-14", "A-06", "Modelo AM/AM y AM/PM de Saleh del amplificador (TWTA) con coeficientes como "
-     "datos, y amplitud de entrada de compresión de 1 dB", "ORACULO",
+    ("PH-14", "A-06", "Saturación TWTA en forma de potencias de Saleh (Toronto ECE422 nota 23: "
+     "ganancia nominal 30 dB, Wsat = 35 dBW, salida saturada a Pin = 10 dBW impresa)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_toronto_twta.py"),
+    ("PH-14b", "A-06", "Saleh en coeficientes AM/AM-AM/PM del amplificador (TWTA) y amplitud de "
+     "entrada de compresión de 1 dB", "ORACULO",
      "tests/test_aero_saleh.py (oráculo float, máximo AM/AM y saturación de fase, punto de 1 dB); sin caso oficial"),
     ("PH-15", "A-06", "Preguntas NPTEL excluidas sin modelo justificable: S6-P1 (FDMA con actividad "
      "vocal), S6-P8 (enunciado cortado), S7-P8 (relación IMD3 2:1), S7-P10 (desfase de reloj 45 días)",
