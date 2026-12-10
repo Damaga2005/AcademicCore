@@ -197,6 +197,17 @@ todo lo construido desde la ampliación 1 (sigue ORACULO; puertas sin cambios).
 **Huecos que quedan:** MoC completo de tobera, efeméride de flujo solar,
 FEM 2D/3D y uniones, fatiga espectral, y validación oficial (ORACULO; puertas sin cambios).
 
+### Ampliación 6 (2026-12-10, también sin certificar)
+
+- **Fatiga espectral**: puntos de inflexión, conteo rainflow de 3 puntos (ciclos
+  interiores completos y residuales en mitades) y Miner directo desde la serie.
+  Verificado con casos derivados a mano (ciclo interior anidado, senoidal,
+  monótona) e invariante de recorrido total.
+- **FEM de viga** de Euler-Bernoulli (cargas nodales; sin distribuida, declarado)
+  verificado contra voladizo y biapoyada analíticos PL³/3EI y PL³/48EI.
+- **FEM 2D CST** de tensiones planas verificado con patch test de tensión uniforme
+  (σx exacta en ambos elementos, contracción de Poisson exacta).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

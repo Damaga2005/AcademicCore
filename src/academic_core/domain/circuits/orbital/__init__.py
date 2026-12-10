@@ -374,6 +374,16 @@ from academic_core.domain.circuits.orbital.nozzle_contour import (  # noqa: E402
     contour_wall_length_m,
     mach_from_area_ratio,
 )
+from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
+    FemBeamResult,
+    FemTriangleResult,
+    RainflowCycle,
+    beam_max_bending_stress_pa,
+    fem_beam_analysis,
+    fem_triangles_plane_stress,
+    rainflow_cycles,
+    rainflow_miner_damage,
+)
 ENGINE_VERSION = "f16-orbital/1"
 
 __all__ = [
@@ -461,5 +471,7 @@ __all__ = [
     "FemBarResult", "fem_bar_analysis", "plate_buckling_stress_pa", "BoltPreload",
     "bolt_preload", "NOZZLE_CONTOUR_VERSION", "BellContour", "area_mach_ratio",
     "mach_from_area_ratio", "bell_nozzle_contour", "contour_axial_length_m",
-    "contour_wall_length_m",
+    "contour_wall_length_m", "RainflowCycle", "rainflow_cycles", "rainflow_miner_damage",
+    "FemBeamResult", "fem_beam_analysis", "beam_max_bending_stress_pa",
+    "FemTriangleResult", "fem_triangles_plane_stress",
 ]

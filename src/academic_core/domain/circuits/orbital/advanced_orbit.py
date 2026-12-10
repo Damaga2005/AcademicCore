@@ -1967,3 +1967,305 @@ def bolted_joint_shear_group(*, bolt_positions_m: tuple, shear_force_x_n: object
         forces.append(decimal_sqrt(ctx.add(ctx.multiply(combined[0], combined[0]),
                                            ctx.multiply(combined[1], combined[1]))))
     return BoltGroupResult(tuple(forces), max(forces))
+
+# --- Fatiga espectral: puntos de inflexión y conteo rainflow (3 puntos) -----------------------
+
+@dataclass(frozen=True)
+class RainflowCycle:
+    """Ciclo contado: rango, media (mismas unidades de la serie) y conteo (1 entero, 0.5 residuo)."""
+    range_value: Decimal
+    mean_value: Decimal
+    count: Decimal
+
+
+def _turning_points(series: tuple) -> tuple:
+    pts = [_dec(v, "valor de la serie") for v in series]
+    if len(pts) < 2:
+        raise _fail(ControlStatus.INVALID, "serie de menos de 2 puntos")
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        d1 = pts[i] - pts[i - 1]
+        d2 = pts[i + 1] - pts[i]
+        if (d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0):
+            out.append(pts[i])
+        elif d1 == 0 and pts[i] != out[-1]:
+            # Meseta: conservar un solo extremo (el último distinto).
+            if len(out) < i + 1:
+                out.append(pts[i])
+    if pts[-1] != out[-1]:
+        out.append(pts[-1])
+    return tuple(out)
+
+
+def rainflow_cycles(series: tuple) -> tuple:
+    """Conteo rainflow de 3 puntos (Downling): ciclos completos interiores y medios
+    ciclos residuales, sobre los puntos de inflexión de la serie."""
+    ctx = make_context()
+    stack = []
+    cycles = []
+
+    def record(a, b, count):
+        cycles.append(RainflowCycle(ctx.abs(ctx.subtract(b, a)),
+                                    ctx.divide(ctx.add(a, b), 2), count))
+
+    for point in _turning_points(series):
+        stack.append(point)
+        while len(stack) >= 3:
+            x_rng = ctx.abs(ctx.subtract(stack[-1], stack[-2]))
+            y_rng = ctx.abs(ctx.subtract(stack[-2], stack[-3]))
+            if x_rng < y_rng:
+                break
+            if len(stack) == 3:
+                record(stack[0], stack[1], _D("0.5"))
+                stack.pop(0)
+            else:
+                record(stack[-3], stack[-2], _D(1))
+                last = stack.pop()
+                stack.pop()
+                stack.pop()
+                stack.append(last)
+    while len(stack) > 1:
+        record(stack[0], stack[1], _D("0.5"))
+        stack.pop(0)
+    return tuple(cycles)
+
+
+def rainflow_miner_damage(*, series: tuple, coefficient_a_mpa: object,
+                          exponent_b: object) -> MinerResult:
+    """Daño de Miner directo desde la serie: ciclos rainflow con σa = rango/2."""
+    cycles = rainflow_cycles(series)
+    blocks = tuple((cyc.count, ctx_half(cyc.range_value)) for cyc in cycles if cyc.count > 0)
+    return miner_cumulative_damage(blocks=blocks, coefficient_a_mpa=coefficient_a_mpa,
+                                   exponent_b=exponent_b)
+
+
+def ctx_half(v: Decimal) -> Decimal:
+    return v / 2
+
+
+# --- FEM de viga de Euler-Bernoulli ------------------------------------------------------------
+
+@dataclass(frozen=True)
+class FemBeamResult:
+    displacements_m: tuple
+    rotations_rad: tuple
+    element_end_moments_n_m: tuple
+    reactions: tuple
+
+
+def fem_beam_analysis(*, elements: tuple, nodal_loads: tuple,
+                      supports: tuple, extreme_fiber_m: object = None) -> FemBeamResult:
+    """FEM de viga de Euler-Bernoulli con cargas nodales.
+
+    Elementos (E_Pa, I_m4, L_m) entre nodos consecutivos; ``nodal_loads`` son pares
+    (Fy_N, M_N·m) por nodo (v positiva hacia arriba, θ = dv/dx, momento conjugado a θ);
+    ``supports`` son pares (fix_v, fix_theta) booleanos por nodo. Sin carga distribuida
+    (limitación declarada: usar mallas finas o cargas equivalentes del usuario)."""
+    if not elements:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un elemento")
+    n_nodes = len(elements) + 1
+    if len(nodal_loads) != n_nodes or len(supports) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "un apoyo y una carga por nodo")
+    ctx = make_context()
+    elems = [(_pos(e, "E"), _pos(i_m4, "I"), _pos(l, "L")) for e, i_m4, l in elements]
+    loads = [(_dec(fy, "carga Fy"), _dec(m, "momento nodal")) for fy, m in nodal_loads]
+    for fix_v, fix_t in supports:
+        if not isinstance(fix_v, bool) or not isinstance(fix_t, bool):
+            raise _fail(ControlStatus.INVALID, "apoyos: pares de booleanos (fix_v, fix_theta)")
+    ndof = 2 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    for idx, (e_mod, inertia, length) in enumerate(elems):
+        b = 0
+        dofs = (2 * idx, 2 * idx + 1, 2 * idx + 2, 2 * idx + 3)
+        ei = ctx.multiply(e_mod, inertia)
+        l2 = ctx.multiply(length, length)
+        l3 = ctx.multiply(l2, length)
+        ke = [[ctx.divide(ctx.multiply(12, ei), l3),
+               ctx.divide(ctx.multiply(6, ei), l2),
+               ctx.divide(ctx.multiply(-12, ei), l3),
+               ctx.divide(ctx.multiply(6, ei), l2)],
+              [ctx.divide(ctx.multiply(6, ei), l2),
+               ctx.divide(ctx.multiply(4, ei), length),
+               ctx.divide(ctx.multiply(-6, ei), l2),
+               ctx.divide(ctx.multiply(2, ei), length)],
+              [ctx.divide(ctx.multiply(-12, ei), l3),
+               ctx.divide(ctx.multiply(-6, ei), l2),
+               ctx.divide(ctx.multiply(12, ei), l3),
+               ctx.divide(ctx.multiply(-6, ei), l2)],
+              [ctx.divide(ctx.multiply(6, ei), l2),
+               ctx.divide(ctx.multiply(2, ei), length),
+               ctx.divide(ctx.multiply(-6, ei), l2),
+               ctx.divide(ctx.multiply(4, ei), length)]]
+        for a in range(4):
+            for bb in range(4):
+                stiff[dofs[a]][dofs[bb]] = ctx.add(stiff[dofs[a]][dofs[bb]], ke[a][bb])
+    rhs_all = []
+    for fy, m in loads:
+        rhs_all.extend([fy, m])
+    fixed = set()
+    for node, (fix_v, fix_t) in enumerate(supports):
+        if fix_v:
+            fixed.add(2 * node)
+        if fix_t:
+            fixed.add(2 * node + 1)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    end_moments = []
+    for idx, (e_mod, inertia, length) in enumerate(elems):
+        dofs = (2 * idx, 2 * idx + 1, 2 * idx + 2, 2 * idx + 3)
+        local = [disp[d] for d in dofs]
+        ei = ctx.multiply(e_mod, inertia)
+        l2 = ctx.multiply(length, length)
+        l3 = ctx.multiply(l2, length)
+        ke_row_start = [ctx.divide(ctx.multiply(6, ei), l2),
+                        ctx.divide(ctx.multiply(4, ei), length),
+                        ctx.divide(ctx.multiply(-6, ei), l2),
+                        ctx.divide(ctx.multiply(2, ei), length)]
+        ke_row_end = [ctx.divide(ctx.multiply(6, ei), l2),
+                      ctx.divide(ctx.multiply(2, ei), length),
+                      ctx.divide(ctx.multiply(-6, ei), l2),
+                      ctx.divide(ctx.multiply(4, ei), length)]
+        m_start = sum((ctx.multiply(ke_row_start[k], local[k]) for k in range(4)), _D(0))
+        m_end = sum((ctx.multiply(ke_row_end[k], local[k]) for k in range(4)), _D(0))
+        end_moments.append((m_start, m_end))
+    return FemBeamResult(
+        tuple(disp[0::2]), tuple(disp[1::2]), tuple(end_moments), reactions)
+
+
+def beam_max_bending_stress_pa(result: FemBeamResult, *, extreme_fiber_m: object,
+                               inertia_m4: object) -> Decimal:
+    """Tensión flectora máxima en extremos de elemento: σ = |M|·c/I (con M de FEM)."""
+    c_fiber = _pos(extreme_fiber_m, "fibra extrema c")
+    inertia = _pos(inertia_m4, "inercia I")
+    ctx = make_context()
+    moments = [ctx.abs(m) for pair in result.element_end_moments_n_m for m in pair]
+    if not moments:
+        raise _fail(ControlStatus.INVALID, "sin momentos en el resultado")
+    return ctx.divide(ctx.multiply(max(moments), c_fiber), inertia)
+
+
+# --- FEM 2D de tensiones planas (triángulo CST) ------------------------------------------------
+
+@dataclass(frozen=True)
+class FemTriangleResult:
+    displacements_m: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+def fem_triangles_plane_stress(*, nodes: tuple, elements: tuple, thickness_m: object,
+                               youngs_modulus_pa: object, poisson_ratio: object,
+                               nodal_forces_n: tuple,
+                               fixed_nodes: tuple = (),
+                               fixed_dofs: tuple = ()) -> FemTriangleResult:
+    """FEM 2D de tensiones planas con triángulos CST (3 nodos).
+
+    ``nodes``: pares (x,y) en metros. ``elements``: ternas de índices de nodo.
+    ``nodal_forces_n``: pares (Fx,Fy) por nodo. ``fixed_nodes``: nodos totalmente
+    fijos. Material único (E, ν) para toda la malla. Tensión constante por elemento."""
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    thick = _pos(thickness_m, "espesor")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = [_vec2_dec(p) for p in nodes]
+    ctx = make_context()
+    denom = ctx.subtract(1, ctx.multiply(nu, nu))
+    dmat = [[ctx.divide(e_mod, denom), ctx.divide(ctx.multiply(e_mod, nu), denom), _D(0)],
+            [ctx.divide(ctx.multiply(e_mod, nu), denom), ctx.divide(e_mod, denom), _D(0)],
+            [_D(0), _D(0), ctx.divide(ctx.multiply(e_mod, ctx.subtract(1, nu)), ctx.multiply(2, denom))]]
+    ndof = 2 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+    for tri in elements:
+        if len(tri) != 3:
+            raise _fail(ControlStatus.INVALID, "elemento triangular de 3 nodos")
+        idx = []
+        for node in tri:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        (x1, y1), (x2, y2), (x3, y3) = pts[idx[0]], pts[idx[1]], pts[idx[2]]
+        two_a = ctx.subtract(ctx.add(ctx.multiply(x2, y3), ctx.add(ctx.multiply(x3, y1), ctx.multiply(x1, y2))),
+                             ctx.add(ctx.multiply(x3, y2), ctx.add(ctx.multiply(x1, y3), ctx.multiply(x2, y1))))
+        if two_a == 0:
+            raise _fail(ControlStatus.INVALID, "elemento degenerado (área 0)")
+        # b_i, c_i del CST: b1=y2-y3, b2=y3-y1, b3=y1-y2 (cíclico con x).
+        b = (ctx.subtract(y2, y3), ctx.subtract(y3, y1), ctx.subtract(y1, y2))
+        cvec = (ctx.subtract(x3, x2), ctx.subtract(x1, x3), ctx.subtract(x2, x1))
+        area = ctx.divide(ctx.abs(two_a), 2)
+        bmat = [[_D(0)] * 6 for _ in range(3)]
+        for k in range(3):
+            bmat[0][2 * k] = ctx.divide(b[k], two_a)
+            bmat[1][2 * k + 1] = ctx.divide(cvec[k], two_a)
+            bmat[2][2 * k] = ctx.divide(cvec[k], two_a)
+            bmat[2][2 * k + 1] = ctx.divide(b[k], two_a)
+        ke = [[_D(0)] * 6 for _ in range(6)]
+        for a in range(6):
+            for bb in range(6):
+                acc = _D(0)
+                for i in range(3):
+                    for j in range(3):
+                        acc = ctx.add(acc, ctx.multiply(ctx.multiply(bmat[i][a], dmat[i][j]),
+                                                        bmat[j][bb]))
+                ke[a][bb] = ctx.multiply(ctx.multiply(thick, area), acc)
+        dofs = []
+        for node in idx:
+            dofs.extend([2 * node, 2 * node + 1])
+        for a in range(6):
+            for bb in range(6):
+                stiff[dofs[a]][dofs[bb]] = ctx.add(stiff[dofs[a]][dofs[bb]], ke[a][bb])
+        elem_data.append((idx, bmat, dofs))
+    rhs_all = []
+    for fx_raw, fy_raw in nodal_forces_n:
+        rhs_all.extend([_dec(fx_raw, "Fx"), _dec(fy_raw, "Fy")])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([2 * node, 2 * node + 1])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(2 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for _idx, bmat, dofs in elem_data:
+        local = [disp[d] for d in dofs]
+        strain = [sum((ctx.multiply(bmat[i][k], local[k]) for k in range(6)), _D(0))
+                  for i in range(3)]
+        stress = [sum((ctx.multiply(dmat[i][j], strain[j]) for j in range(3)), _D(0))
+                  for i in range(3)]
+        stresses.append(tuple(stress))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_pairs = tuple((disp[2 * i], disp[2 * i + 1]) for i in range(n_nodes))
+    return FemTriangleResult(disp_pairs, tuple(stresses), reactions)
+
+
+def _vec2_dec(value: object) -> tuple:
+    v = tuple(_dec(x, "coordenada") for x in value)
+    if len(v) != 2:
+        raise _fail(ControlStatus.INVALID, "nodo: 2 coordenadas")
+    return v

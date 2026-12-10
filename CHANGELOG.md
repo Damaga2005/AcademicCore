@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: sexta capa (rainflow/Miner, FEM viga, FEM CST 2D)
+
+- Rainflow de 3 puntos + Miner desde serie; FEM Euler-Bernoulli nodal; FEM CST tensiones planas con patch test.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — AerospaceLab: quinta capa (tobera cónica CF/óptimo, Miner, tornillos)
 
 - CF cónica con divergencia y fricción declarada + barrido de ángulo óptimo; Basquin/Miner; grupo de tornillos cortante+torsor.
