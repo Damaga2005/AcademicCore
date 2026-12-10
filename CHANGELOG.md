@@ -10,6 +10,14 @@
     - Prueba nueva `tests/test_circuits_uvigo_de_oficial.py`, que da también prueba con su id a UVIGO-DE-01, 03 y 04. Esos tres ya figuraban como «coincide», pero no tenían prueba. La VDS del 03 sale de `sim_op.dispositivos`.
     - Unitarias contra el OP no lineal del laboratorio.
     - Cuatro mutaciones fallan de 1 a 4 pruebas.
+- MOS de nivel 1 importado de SPICE: `LD` (`L_ef = L − 2·LD` en `Kp`), `RD`/`RS` y, si faltan, `RSH·NRD`/`RSH·NRS` (con los cuadrados de la instancia, 1 por defecto). Las resistencias entran en serie con nodos internos.
+  - Antes, de todos ellos se avisaba de que cambiaban el punto de trabajo, y no se modelaban.
+  - `WD` pasa a «sin efecto en continua»: medido con ngspice 42, el nivel 1 no lo usa (V(d) idéntico).
+  - Se rechazan `L − 2·LD ≤ 0` y las resistencias negativas.
+  - Evidencia (`tests/test_circuits_spice_mos_parasitas.py`):
+    - 7 circuitos coinciden con ngspice a < 10⁻⁵ V. Cada parámetro mueve V(d) entre 57 y 295 mV en ngspice.
+    - 3 mutaciones fallan de 2 a 5 pruebas.
+  - `test_circuits_ci5_cierre.py`: el aviso de «cambia el punto de trabajo» se comprueba ahora con `RBM`, porque VAF ya se modela.
 - La importación SPICE aplica `.temp` a diodos, BJT y MOS de nivel 1. Antes iba a `ignoradas` y todo se simulaba a 27 °C.
   - Con T ≠ TNOM, se escalan como ngspice (`TLEV = 0`):
     - Vt = kT/q;

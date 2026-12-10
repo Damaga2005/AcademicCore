@@ -1029,7 +1029,8 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     # la instancia se reexporta con sus llaves: si se sustituyeran, el netlist
     # dejaría de seguir al `.param` (el AREA={ar} saldría como el número de entonces)
     md: dict = {"spice_instancia": " ".join(resto_crudo[1:])} if resto[1:] else {}
-    otros = sorted(k for k in instancia if k not in ("AREA", "W", "L"))
+    otros = sorted(k for k in instancia
+                   if k not in ("AREA", "W", "L") + (("NRD", "NRS") if letra == "M" else ()))
     if otros or sueltos:
         inf.avisos.append(f"{ref}: {', '.join(otros + sueltos)} de la instancia guardados, "
                           "no simulados")

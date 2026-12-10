@@ -23,7 +23,9 @@ de **ngspice**, que es el oráculo del laboratorio):
   `W`/`L` de la instancia; ngspice usa `W = L = 100 µm` si faltan), `Vto`
   normalizado a la polaridad (`VTO` del NMOS, `−VTO` del PMOS: `|VTO|` en los
   de acumulación), `Lambda`, `Phi`, `Gamma` directos. Desde 2026-12-08 un MOS
-  de vaciamiento (`VTO` con el signo contrario) entra con `Vto ≤ 0`.
+  de vaciamiento (`VTO` con el signo contrario) entra con `Vto ≤ 0`. Desde
+  2026-12-10 `LD` da `L − 2·LD` en `Kp`, y `RD`/`RS` (o `RSH·NRD`/`RSH·NRS`)
+  entran en serie; `WD` no cambia la continua del nivel 1 (medido con ngspice).
 * **J** (`NJF`/`PJF`) — `Idss = BETA·VTO²·AREA`, `Vp = |VTO|`, `Lambda`;
   `RD`, `RS` en serie.
 
@@ -62,7 +64,7 @@ DEFECTOS = {
     "Q": {"IS": "1e-16", "BF": "100", "BR": "1", "NF": "1", "NR": "1",
           "RB": "0", "RC": "0", "RE": "0"},
     "M": {"KP": "2e-5", "VTO": "0", "LAMBDA": "0", "PHI": "0.6", "GAMMA": "0",
-          "LEVEL": "1"},
+          "LEVEL": "1", "LD": "0", "RD": "0", "RS": "0", "RSH": "0"},
     "J": {"BETA": "1e-4", "VTO": "-2", "LAMBDA": "0", "RD": "0", "RS": "0"},
 }
 
@@ -71,7 +73,7 @@ DEFECTOS = {
 CAMBIAN_DC = {
     "D": {"BV": None, "IBV": None, "ISR": "0", "IKF": None, "NBV": None},
     "Q": {"IRB": None, "RBM": None},
-    "M": {"LD": "0", "WD": "0", "RD": "0", "RS": "0", "RSH": "0"},
+    "M": {},
     "J": {"B": "1", "IS": None},
 }
 
@@ -110,7 +112,9 @@ SIN_EFECTO_DC = {
           "CCS", "VJS", "PS", "MJS", "MS", "TF", "XTF", "VTF", "ITF", "PTF", "TR", "EG",
           "XTB", "XTI", "KF", "AF", "FC", "TNOM", "VCEO", "ICRATING", "MFG", "TYPE", "SUBS"),
     "M": ("CGSO", "CGDO", "CGBO", "CBD", "CBS", "CJ", "MJ", "CJSW", "MJSW", "PB", "FC",
-          "KF", "AF", "TNOM", "IS", "JS", "MFG", "TYPE"),
+          "KF", "AF", "TNOM", "IS", "JS", "MFG", "TYPE",
+          # WD: el nivel 1 de ngspice no lo usa en continua (medido con ngspice 42, 2026-12-10)
+          "WD"),
     "J": ("CGS", "CGD", "PB", "FC", "M", "KF", "AF", "TNOM", "VTOTC", "BETATCE", "XTI",
           "MFG", "TYPE"),
 }
@@ -228,7 +232,24 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             # umbral normalizado a la polaridad: VTO del NMOS, −VTO del PMOS; > 0 es de
             # acumulación (|VTO|, como antes) y ≤ 0 de vaciamiento (admitido desde 2026-12-08)
             signo = 1 if polaridad == "NMOS" else -1
-            params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / l_, "A/V^2"),
+            # 2026-12-10: L efectiva L − 2·LD (difusión lateral), como el nivel 1 de ngspice
+            leff = l_ - 2 * val["LD"]
+            if leff <= 0:
+                raise EntradaInvalida(f"{ref}: L − 2·LD = {leff} ≤ 0")
+            # RD/RS de la tarjeta; si no se dan, RSH·NRD y RSH·NRS (cuadrados de la instancia,
+            # 1 por defecto), como ngspice
+            for pin, k, nsq in (("D", "RD", "NRD"), ("S", "RS", "NRS")):
+                if k in crudos:
+                    rr = val[k]
+                elif val["RSH"]:
+                    rr = val["RSH"] * _num(instancia.get(nsq, "1"), entorno, f"{ref}.{nsq}")
+                else:
+                    rr = Decimal(0)
+                if rr < 0:
+                    raise EntradaInvalida(f"{ref}: resistencia serie {k} = {rr} < 0")
+                if rr:
+                    series[pin] = rr
+            params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / leff, "A/V^2"),
                       "Vto": _q(signo * val["VTO"], "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
                       "Phi": _q(val["PHI"], "V"), "Gamma": _q(val["GAMMA"], "1")}
         else:  # J

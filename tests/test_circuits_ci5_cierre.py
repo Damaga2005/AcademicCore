@@ -372,9 +372,10 @@ def test_mos_de_vaciamiento_entra_con_umbral_negativo():
 
 def test_parametros_que_cambian_el_dc_se_avisan():
     _c, inf = SP.parse_spice("t\nV1 c 0 DC 5\nV2 b 0 DC 0.7\nQ1 c b 0 QN\n"
-                             ".model QN NPN(BF=100 VAF=50 CJE=1p TF=1n)\n.end\n")
+                             ".model QN NPN(BF=100 RBM=50 CJE=1p TF=1n)\n.end\n")
     texto = " ".join(inf.avisos)
-    assert "VAF = 50 cambia el punto de trabajo" in texto
+    # 2026-12-10: VAF ya se modela (Gummel-Poon de continua); RBM sigue sin modelarse
+    assert "RBM = 50 cambia el punto de trabajo" in texto
     assert "CJE, TF guardados" in texto
 
 
