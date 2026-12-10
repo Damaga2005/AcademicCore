@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: MIT
+"""Inventario canónico de certificación de A-04, A-05, A-06 y A-07 (AerospaceLab).
+
+Cada ítem: (id, familia, alcance, estado, evidencia). Los estados son los mismos que en
+``tools/aero_cert_inventario.py`` (A-01/A-02/A-03): ``OFICIAL`` solo con examen, libro, clave
+de respuestas o norma con solución impresa resuelto por el motor y coincidente (regla 11);
+``PUBLICADA`` es fuente publicada no oficial; ``ORACULO`` es evidencia independiente sin caso
+oficial; ``PARCIAL`` es que el test aporta un dato derivado o solo una parte del alcance tiene
+caso; ``HUECO`` es no implementado; ``NA`` no es validable por la regla 11 (arquitectura,
+presentación) y lleva motivo.
+
+Alcance: el de ``COVERAGE_CATALOG.md`` §A-04…§A-07 más las lagunas declaradas en la spec
+(``AEROSPACE_LAB.md`` §1.4 y §2.8, L13…L26) que caen en estas familias. Los patrones de antena
+(S.580, S.465, Apéndice 8) y la propagación UIT ya están inventariados en A-03: aquí solo se
+cita el presupuesto de interferencia que los consumiría (EN-20), sin duplicar ítems.
+
+Criterio NPTEL (única fuente oficial de A-04…A-07 salvo PH-03): respuesta de opción múltiple
+aceptada, coincidente si la opción más cercana al valor del motor es la aceptada y la
+desviación relativa es ≤ 5 % (enteros: igualdad). Es más débil que una tolerancia fina:
+valida la opción, no los decimales. Ya se aplicó así en A-02 (TV-04b, TV-23).
+
+La puerta (``tools/aero_cert_gate_a04_a07.py``) falla mientras haya ítems que no sean OFICIAL
+o NA. Este fichero solo se cambia con evidencia: un ítem sube a OFICIAL cuando su test de
+validación oficial existe y pasa (la puerta comprueba que el fichero citado exista).
+"""
+
+from __future__ import annotations
+
+ESTADOS = ("OFICIAL", "PUBLICADA", "ORACULO", "PARCIAL", "HUECO", "NA")
+
+ENL = "tests/test_aero_enlace_nptel.py"       # NPTEL noc17-ec14, semanas 3-8 (enlaces)
+DIA = "tests/test_aero_diagrama_enlace.py"    # mismos ejercicios NPTEL como diagrama
+F8 = "tests/test_f8p5_satcom.py"              # dominio/identidades F8-P5, sin caso oficial
+
+ITEMS = [
+    # ---------------------------------------------------------------- A-04 balance de enlace
+    ("EN-01", "A-04", "PIRE en contorno y desde apertura efectiva", "OFICIAL", ENL),
+    ("EN-02", "A-04", "Diámetro de antena transmisora desde el balance (NPTEL S3-P9)", "OFICIAL", ENL),
+    ("EN-03", "A-04", "Conversiones ganancia<->apertura, dBi<->dBd, ancho de haz aproximado", "ORACULO",
+     "tests de dominio F8-P5 (identidades); sin caso oficial"),
+    ("EN-04", "A-04", "Pérdida en espacio libre y potencia recibida (primitivas, dentro de S3-P6)",
+     "OFICIAL", ENL),
+    ("EN-05", "A-04", "Cadena genérica LinkLeg/forward_budget: C/N0, C/N, Eb/N0, receptor por G/T",
+     "ORACULO", "tests de dominio F8-P5; la cadena completa no tiene caso oficial directo"),
+    ("EN-06", "A-04", "Margen de subida desde el enunciado (NPTEL S3-P6)", "OFICIAL", ENL),
+    ("EN-07", "A-04", "G/T: primitiva Grx-10·log10(Tsys) y por comparación de baliza (NPTEL S4-P4)",
+     "OFICIAL", ENL),
+    ("EN-08", "A-04", "Ganancia de estación terrena para saturar el transpondedor (SFD, NPTEL S4-P2)",
+     "OFICIAL", ENL),
+    ("EN-09", "A-04", "C/N0 total del transpondedor transparente con IBO/OBO (NPTEL S4-P7)", "OFICIAL", ENL),
+    ("EN-10", "A-04", "Inversas cerradas: EIRP requerida, Ptx mínima, Rb máxima de módem y de Shannon",
+     "ORACULO", "tests de dominio F8-P5 (inversas de la cadena); sin caso oficial de satélite"),
+    ("EN-11", "A-04", "C/I total y SNR con interferentes (n-1) (NPTEL S4-P5, S4-P6)", "OFICIAL", ENL),
+    ("EN-12", "A-04", "Reparto de potencia entre portadoras VSAT y acoplador (NPTEL S5-P4, S5-P9)",
+     "OFICIAL", ENL),
+    ("EN-13", "A-04", "Atenuación conjunta con diversidad (la ganancia de diversidad entra como dato; "
+     "el cálculo desde lat/lon es A-03 UP-07)", "PARCIAL",
+     "tests/test_aero_enlace_nptel.py (S5-P7: resta trivial con el dato oficial de S5-P1)"),
+    ("EN-14", "A-04", "Atenuación por lluvia uniforme simplificada de enunciado (NPTEL S4-P3; "
+     "modelo declarado, no es P.618)", "OFICIAL", ENL),
+    ("EN-15", "A-04", "Pérdidas misceláneas tipadas sumadas (LossEntry: pointing, polarización… "
+     "son etiquetas, no modelos calculados)", "PARCIAL",
+     "tests/test_f8p5_satcom.py (suma y límites); sin modelos de pointing/PLF/multicamino"),
+    ("EN-16", "A-04", "TCP sobre satélite: arranque lento, RTO y caudal por ventana (NPTEL S8-P1/P2/P6/P8; "
+     "KB = 1000 B declarado)", "OFICIAL", ENL),
+    ("EN-17", "A-04", "Sesgo de reloj GPS con la posición del receptor dada (NPTEL S8-P9); resolver la "
+     "posición desde seudorrrangos no está implementado", "PARCIAL", ENL),
+    ("EN-18", "A-04", "Presupuesto de enlace de espacio profundo parametrizado", "HUECO",
+     "spec §1.4 tema 5 y laguna L25; sin función en satcom"),
+    ("EN-19", "A-04", "Latencia de propagación y RTT calculados desde la distancia", "HUECO",
+     "laguna L26; los casos TCP reciben el RTT/el salto como dato, no se calcula d/c"),
+    ("EN-20", "A-04", "Presupuesto C/I con interferencia de satélite adyacente usando el patrón de "
+     "antena (patrones ya inventariados en A-03)", "PARCIAL",
+     "sin caso compuesto; solo existen el patrón/necesidad por separado (A-03) y C/I total (EN-11)"),
+    ("EN-21", "A-04", "Álgebra dB con comprobación de etiquetas absolutas (DbValue)", "NA",
+     "infraestructura de unidades; tests de dominio F8-P5"),
+    ("EN-22", "A-04", "Informe SatcomDocument: determinismo, replay y serialización", "NA",
+     "arquitectura/presentación; tests de dominio F8-P5"),
+    ("EN-23", "A-04", "Traza E0 del balance de enlace e interfaz de la calculadora de enlace", "HUECO",
+     "no hay explain_satcom ni panel de enlace; ui/aerospace.py solo dibuja órbitas (spec §2.4)"),
+    # ---------------------------------------------------------------- A-05 ruido
+    ("RU-01", "A-05", "Primitivas N0 = k·T y N = k·T·B", "ORACULO",
+     "tests de dominio F8-P5 (identidades con k exacta); sin caso oficial directo"),
+    ("RU-02", "A-05", "Densidad de ruido del receptor desde la figura de ruido NF (NPTEL S3-P4)", "OFICIAL", ENL),
+    ("RU-03", "A-05", "Temperatura de sistema con antena, alimentador y receptor (NPTEL S3-P5)", "OFICIAL", ENL),
+    ("RU-04", "A-05", "Friis genérica de temperatura equivalente, hasta 8 etapas", "ORACULO",
+     "tests de dominio F8-P5; el caso oficial (RU-05) es solo de dos etapas con otra entrada"),
+    ("RU-05", "A-05", "Factor de ruido en cascada LNB + receptor (NPTEL S3-P7)", "OFICIAL", ENL),
+    ("RU-06", "A-05", "Factor Y: ruido de salida desde temperaturas caliente/fría (NPTEL S3-P8; "
+     "respuesta oficial gruesa, la identidad salida(T1)-salida(T2) está en el test)", "OFICIAL", ENL),
+    ("RU-07", "A-05", "Modelo de temperatura de antena/cielo Ta (lluvia Tm(1-10^(-A/10)), suelo/spillover, Sol)",
+     "HUECO", "noise.py declara Ta como entrada explícita limitada, sin modelo de cielo; "
+     "la pregunta NPTEL S1-P1 (conjunción solar) está excluida sin reconstruir el modelo"),
+    ("RU-08", "A-05", "Conversiones figura de ruido <-> temperatura equivalente <-> factor (compuestas en "
+     "S3-P7, S3-P8 y S7-P9)", "OFICIAL", ENL),
+    # ---------------------------------------------------------------- A-06 capa física y acceso
+    ("PH-01", "A-06", "Curvas BER exactas (BPSK/QPSK/BFSK/OOK) y Eb/N0 requerida por inversión",
+     "ORACULO", "tests de dominio F8-P5 y oráculo erfinv de QPSK en test_aero_ganancia_codificacion.py; "
+     "sin ejercicio oficial de capa física de satélite (COVERAGE_CATALOG A-06)"),
+    ("PH-02", "A-06", "Shannon: C/N requerida por eficiencia espectral y tasa máxima teórica", "ORACULO",
+     "tests de dominio F8-P5 / frontera SIGNALS_LAB; sin caso oficial de satélite"),
+    ("PH-03", "A-06", "Ganancia de codificación con la curva del código como dato", "PUBLICADA",
+     "tests/test_aero_ganancia_codificacion.py (tutorial Langton «Link Budgets», no examen ni norma)"),
+    ("PH-04", "A-06", "Ganancia de procesado CDMA: requerida y DS-CDMA (NPTEL S6-P2, S6-P3)", "OFICIAL", ENL),
+    ("PH-05", "A-06", "Portadoras FDMA soportadas por un transpondedor (presupuesto por portadora; "
+     "NPTEL S6-P4 da la FSPL como dato)", "OFICIAL", ENL),
+    ("PH-06", "A-06", "Eficiencia de trama TDMA (NPTEL S6-P5)", "OFICIAL", ENL),
+    ("PH-07", "A-06", "Instante de transmisión de ráfaga TDMA con retardo de un salto (NPTEL S7-P5)", "OFICIAL", ENL),
+    ("PH-08", "A-06", "Productos de intermodulación de orden impar hasta el 5 (NPTEL S7-P2)", "OFICIAL", ENL),
+    ("PH-09", "A-06", "IP3 de salida en cascada, coherente y no coherente (NPTEL S7-P4)", "OFICIAL", ENL),
+    ("PH-10", "A-06", "SFDR y back-off de salida libre de espurios (NPTEL S7-P9; el criterio grueso lo "
+     "completa una segunda transcripción en float)", "OFICIAL", ENL),
+    ("PH-11", "A-06", "Ancho de búsqueda por incertidumbre Doppler y derivas de reloj (NPTEL S7-P3)", "OFICIAL", ENL),
+    ("PH-12", "A-06", "Acceso aleatorio ALOHA puro y ranurado (throughput/retardo)", "HUECO",
+     "spec §1.4 tema 7 y laguna L23; sin función en satcom"),
+    ("PH-13", "A-06", "Ancho ocupado y eficiencia espectral con roll-off en un problema de enlace", "PARCIAL",
+     "existe la primitiva de frontera comms/pulse.py (occupied_bandwidth); la pregunta NPTEL S6-P7 está "
+     "excluida por opciones incompletas y no hay entrada satcom de enunciado"),
+    ("PH-14", "A-06", "Modelo AM/AM y AM/PM del amplificador (TWTA) y compresión P1dB como curva", "HUECO",
+     "solo hay aritmética de back-off (PH-10, EN-09); sin modelo AM/AM-AM/PM en satcom"),
+    ("PH-15", "A-06", "Preguntas NPTEL excluidas sin modelo justificable: S6-P1 (FDMA con actividad "
+     "vocal), S6-P8 (enunciado cortado), S7-P8 (relación IMD3 2:1), S7-P10 (desfase de reloj 45 días)",
+     "HUECO", "docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md (excluidas con motivo); no se codifica "
+     "una regla para el ejercicio"),
+    # ---------------------------------------------------------------- A-07 diagramas de enlace
+    ("DG-01", "A-07", "Diagrama de enlace v1 (evaluate/to_svg): niveles, C/N, C/N0 y margen; "
+     "NPTEL S3-P1 y S3-P6 montados como diagrama (mismos ejercicios, no casos nuevos)", "OFICIAL", DIA),
+    ("DG-02", "A-07", "Correspondencia SVG<->modelo (data-block-id = id del bloque) y escape de etiquetas",
+     "ORACULO", "tests de dominio del diagrama; el oráculo es el propio modelo, no una fuente externa"),
+    ("DG-03", "A-07", "Cadena receptora ruidosa v2 y diagrama solo de ruido (Friis en el diagrama); "
+     "NPTEL S3-P5 y S3-P7 como diagrama (mismos ejercicios)", "OFICIAL", DIA),
+    ("DG-04", "A-07", "Diagrama de transpondedor transparente v3 (evaluate_bent_pipe/bent_pipe_svg); "
+     "NPTEL S4-P7 como diagrama (mismo ejercicio)", "OFICIAL", DIA),
+    ("DG-05", "A-07", "Fallo cerrado del diagrama: orden de bloques, tipos desconocidos y parámetros",
+     "ORACULO", "tests de dominio del diagrama (rechazos); propiedad, sin caso oficial"),
+    ("DG-06", "A-07", "Interfaz gráfica del diagrama de enlace", "HUECO",
+     "COVERAGE_CATALOG A-07: «Sin interfaz gráfica»; solo existe el SVG del motor"),
+]

@@ -11,7 +11,7 @@
 | ¿Está certificado A-01/A-02/A-03? | **No.** `python tools/aero_cert_gate.py` sale con 1: 51 ítems pendientes de 158. |
 | ¿Está implementado todo el inventario de A-01/A-02/A-03? | Sí, en el sentido de que **no queda ningún HUECO**. Cada ítem tiene código y tests. 7 ítems siguen PARCIAL (§4). |
 | ¿Está validado todo con exámenes oficiales? | **No.** 87 ítems son OFICIAL. Los 51 restantes tienen solo fuente publicada no oficial, oráculos internos o una validación parcial. |
-| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md`, sin inventario ni puerta. |
+| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (23 pendientes de 52). |
 | ¿Pasa la suite? | En local, sí. La suite `-k "aero or orbital"` dio **4105 pasan, 158 xfail estrictos, 0 fallos, 0 errores, 0 omitidos**, pero se lanzó antes de los cuatro últimos commits del motor. Los 8 ficheros de test afectados por esos commits se ejecutaron aparte: 181 pasan y 2 son xfail. La CI de GitHub corre en el PR de integración (§8). |
 
 ## 2. Cómo leer los estados
@@ -88,13 +88,14 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - Que el motor sea correcto en general. Cada coincidencia valida solo ese ejercicio con esos datos (reglas 1-2).
 - Que el inventario de A-01/A-02/A-03 sea exhaustivo para un temario aeroespacial. Es el alcance que hemos definido.
-- A-04 a A-07: tienen validaciones oficiales NPTEL sueltas, pero no hay inventario ni puerta, así que no se puede afirmar su cobertura.
+- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (52 ítems: 27 OFICIAL, 1 PUBLICADA, 9 ORACULO, 5 PARCIAL, 8 HUECO, 2 NA), pero la puerta sigue en NO CERTIFICADO (23 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
 - Los ítems ORACULO: los oráculos son independientes de la implementación en lo posible, pero no sustituyen a una solución oficial.
 
 ## 7. Cómo reproducir
 
 ```bash
 PYTHONPATH=src python3 tools/aero_cert_gate.py
+PYTHONPATH=src python3 tools/aero_cert_gate_a04_a07.py
 ```
 
 ```bash
@@ -116,6 +117,7 @@ La puerta sale con 1 mientras haya pendientes. La suite completa tarda horas en 
 ## 9. Documentos relacionados
 
 - `AEROSPACE_CERTIFICACION_A01_A03.md`: salida completa de la puerta, ítem a ítem.
+- `AEROSPACE_CERTIFICACION_A04_A07.md`: inventario y puerta de A-04…A-07 (balance, ruido, capa física, diagramas), también NO CERTIFICADO.
 - `AEROSPACE_VALIDACION_OFICIAL.md`: índice de validaciones oficiales y lista de fuentes descartadas (con el motivo).
 - `AEROSPACE_VALIDACION_OFICIAL_*.md`: un documento por fuente (casos, tolerancias, xfail con diagnóstico).
 - `AEROSPACE_AE_*_MATRIX.md`: matrices de trazabilidad por motor.

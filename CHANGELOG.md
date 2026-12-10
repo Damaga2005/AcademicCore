@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: inventario y puerta de certificación de A-04…A-07
+
+- Nuevo `tools/aero_cert_inventario_a04_a07.py` (52 ítems EN/RU/PH/DG) y `tools/aero_cert_gate_a04_a07.py`, independientes de la puerta de A-01…A-03.
+- Resultado: 27 OFICIAL, 1 PUBLICADA, 9 ORACULO, 5 PARCIAL, 8 HUECO, 2 NA. **NO CERTIFICADO** (23 pendientes; la puerta sale con 1).
+- Nuevo `docs/labs/AEROSPACE_CERTIFICACION_A04_A07.md`; sincronizados `AEROSPACE_ESTADO_Y_LIMITACIONES.md` y `COVERAGE_CATALOG.md` (siguen ESPECIFICADO/PARCIAL). Sin cambios de motor.
+
 ## 2026-12-08 — AerospaceLab: documento de estado y limitaciones para integrar en main
 
 - Nuevo `docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md`: estado por familia, pendientes con su motivo, limitaciones técnicas, qué no está demostrado y cómo reproducir.
