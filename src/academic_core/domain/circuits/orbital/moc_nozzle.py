@@ -169,6 +169,36 @@ class MocContourResult:
     max_wall_angle_rad: Decimal
 
 
+def _planar_net_grid(*, theta_w_max, theta_first, gamma, rt, n_char):
+    """Red planar completa (abanico, eje, interiores, pared) sin envolver en resultado."""
+    g = gamma
+    ctx = make_context()
+    # 1) Abanico: puntos en el hombro (0, rt) con K−=2θ_i, K+=0 (ν=θ en el abanico).
+    fan = []
+    for i in range(n_char):
+        theta_i = ctx.add(theta_first, ctx.multiply(ctx.subtract(theta_w_max, theta_first),
+                                                    ctx.divide(i, n_char - 1)))
+        fan.append(_make_point(_D(0), rt, ctx.multiply(2, theta_i), _D(0), g))
+    # 2) Puntos en el eje desde cada rayo del abanico por su C−.
+    center = [_centerline_point(fan[i], g) for i in range(n_char)]
+    # 3) Puntos interiores P[i][j] (0-indexado): P[i][0] desde Fan[i+1] y Center[i].
+    interior = {}
+    for i in range(n_char - 1):
+        interior[(i, 0)] = _interior_point(fan[i + 1], center[i], g)
+    for j in range(1, n_char - 1):
+        for i in range(n_char - 1 - j):
+            interior[(i, j)] = _interior_point(interior[(i + 1, j - 1)],
+                                               interior[(i, j - 1)], g)
+    # 4) Pared de rectificación: Wall[0]=Fan[N-1]; desde la diagonal interior y Center[N-1].
+    k_minus_wall = ctx.multiply(2, theta_w_max)
+    wall = [fan[n_char - 1]]
+    for i in range(n_char - 1):
+        f_point = interior[(i, n_char - 2 - i)] if n_char - 2 - i >= 0 else center[i]
+        wall.append(_wall_design_point(f_point, wall[-1], k_minus_wall, g))
+    wall.append(_wall_design_point(center[n_char - 1], wall[-1], k_minus_wall, g))
+    return fan, center, interior, wall
+
+
 def moc_minimum_length_nozzle(*, exit_mach: object, gamma: object,
                               throat_half_height_m: object,
                               n_characteristics: int = 20,
@@ -197,30 +227,9 @@ def moc_minimum_length_nozzle(*, exit_mach: object, gamma: object,
         raise _fail(ControlStatus.INVALID,
                     "el primer giro del abanico debe ser menor que νe/2")
     ctx = make_context()
-    n_char = n_characteristics
-    # 1) Abanico: puntos en el hombro (0, rt) con K−=2θ_i, K+=0 (ν=θ en el abanico).
-    fan = []
-    for i in range(n_char):
-        theta_i = ctx.add(theta_first, ctx.multiply(ctx.subtract(theta_w_max, theta_first),
-                                                    ctx.divide(i, n_char - 1)))
-        fan.append(_make_point(_D(0), rt, ctx.multiply(2, theta_i), _D(0), g))
-    # 2) Puntos en el eje desde cada rayo del abanico por su C−.
-    center = [_centerline_point(fan[i], g) for i in range(n_char)]
-    # 3) Puntos interiores P[i][j] (0-indexado): P[i][0] desde Fan[i+1] y Center[i].
-    interior = {}
-    for i in range(n_char - 1):
-        interior[(i, 0)] = _interior_point(fan[i + 1], center[i], g)
-    for j in range(1, n_char - 1):
-        for i in range(n_char - 1 - j):
-            interior[(i, j)] = _interior_point(interior[(i + 1, j - 1)],
-                                               interior[(i, j - 1)], g)
-    # 4) Pared de rectificación: Wall[0]=Fan[N-1]; desde la diagonal interior y Center[N-1].
-    k_minus_wall = ctx.multiply(2, theta_w_max)
-    wall = [fan[n_char - 1]]
-    for i in range(n_char - 1):
-        f_point = interior[(i, n_char - 2 - i)] if n_char - 2 - i >= 0 else center[i]
-        wall.append(_wall_design_point(f_point, wall[-1], k_minus_wall, g))
-    wall.append(_wall_design_point(center[n_char - 1], wall[-1], k_minus_wall, g))
+    _fan, _center, _interior, wall = _planar_net_grid(
+        theta_w_max=theta_w_max, theta_first=theta_first, gamma=g, rt=rt,
+        n_char=n_characteristics)
     exit_point = wall[-1]
     return MocContourResult(
         wall_points=tuple(wall),
@@ -473,7 +482,7 @@ def _axisym_net_once(theta_w_max: Decimal, *, gamma: Decimal, rt: Decimal,
         f_point = interior[(i, n_char - 2 - i)]
         wall.append(_axisym_wall_design_point(f_point, wall[-1], a_wall, gamma, include_source))
     wall.append(_axisym_wall_design_point(center[n_char - 1], wall[-1], a_wall, gamma, include_source))
-    return tuple(wall)
+    return tuple(wall), fan, center, interior
 
 
 def moc_axisymmetric_nozzle(*, exit_mach: object, gamma: object,
@@ -510,21 +519,22 @@ def moc_axisymmetric_nozzle(*, exit_mach: object, gamma: object,
         raise _fail(ControlStatus.INVALID, "el primer giro debe ser menor que νe/2")
 
     def evaluate(theta_w_max):
-        wall = _axisym_net_once(theta_w_max, gamma=g, rt=rt, n_char=n_characteristics,
-                                theta_first=theta_first, include_source=include_source_terms)
-        return wall, wall[-1].nu_rad
+        wall, _fan, _center, _interior = _axisym_net_once(
+            theta_w_max, gamma=g, rt=rt, n_char=n_characteristics,
+            theta_first=theta_first, include_source=include_source_terms)
+        return wall, wall[-1].nu_rad, (_fan, _center, _interior)
 
     # Secante con salvaguarda en [νe/4, νe] para el ángulo del abanico.
     lo, hi = ctx.divide(nu_target, 4), nu_target
     x0 = theta_w0
-    wall0, f0 = evaluate(x0)
+    wall0, f0, _grid0 = evaluate(x0)
     if ctx.abs(ctx.subtract(f0, nu_target)) < _D("1E-18"):
         wall = wall0
     else:
         x1 = ctx.multiply(theta_w0, _D("1.05"))
         if x1 >= hi:
             x1 = ctx.divide(ctx.add(x0, hi), 2)
-        wall1, f1 = evaluate(x1)
+        wall1, f1, _grid1 = evaluate(x1)
         wall = wall1
         for _ in range(24):
             if ctx.abs(ctx.subtract(f1, nu_target)) < ctx.multiply(_D("1E-12"), ctx.max(1, nu_target)):
@@ -544,7 +554,7 @@ def moc_axisymmetric_nozzle(*, exit_mach: object, gamma: object,
                     hi = x1
             x0, f0 = x1, f1
             x1 = x_new
-            wall1, f1 = evaluate(x1)
+            wall1, f1, _grid1 = evaluate(x1)
             wall = wall1
         else:
             raise _fail(ControlStatus.UNSUPPORTED, "bucle exterior MoC sin converger")
@@ -557,3 +567,234 @@ def moc_axisymmetric_nozzle(*, exit_mach: object, gamma: object,
         height_ratio=ctx.divide(exit_point.y_m, rt),
         max_wall_angle_rad=max(p.theta_rad for p in wall),
     )
+
+# --- Líneas de corriente y conservación de masa sobre la red MoC --------------------------------
+# Trazado de streamlines a través del campo (θ, M) de la red (punto más cercano +
+# paso de Euler con ds fijo), diagnóstico de flujo másico por tubo y pared
+# corregida = streamline que parte del hombro. La red de características por sí
+# sola no impone continuidad; el trazado la mide tubo a tubo.
+
+@dataclass(frozen=True)
+class MocStreamlineTube:
+    throat_y0_m: Decimal
+    throat_y1_m: Decimal
+    exit_y0_m: Decimal
+    exit_y1_m: Decimal
+    mass_ratio: Decimal
+
+
+@dataclass(frozen=True)
+class MocStreamlineDiagnostic:
+    tubes: tuple
+    mean_mass_ratio: Decimal
+    max_mass_deviation: Decimal
+    corrected_wall_points: tuple
+    corrected_exit_height_m: Decimal
+    design_exit_height_m: Decimal
+
+
+def _mass_flux_normalized(ctx, mach: Decimal, gamma: Decimal) -> Decimal:
+    """(ρV)/(ρ*a*) isentrópico: M·(a/a*)·(ρ/ρ*) con relaciones T*(M), ρ*(M)."""
+    base = ctx.divide(ctx.add(gamma, 1),
+                      ctx.add(2, ctx.multiply(ctx.subtract(gamma, 1), ctx.multiply(mach, mach))))
+    a_ratio = decimal_sqrt(base)
+    rho_ratio = ctx.power(base, ctx.divide(1, ctx.subtract(gamma, 1)))
+    return ctx.multiply(ctx.multiply(mach, a_ratio), rho_ratio)
+
+
+def _trace_streamline_float(grid_xy, grid_theta_mach, x0, y0, theta0, ds, x_exit):
+    """Trazado Euler en float con campo por punto más cercano. Devuelve (puntos, y_exit, mach_exit)."""
+    import math as _math
+
+    def field(x, y):
+        # Media ponderada por inverso de distancia de los 4 puntos más cercanos
+        # (campo suave a partir de la red discreta; sin interpolación de malla porque
+        # la red es triangular en índices y degenerada en el hombro).
+        dists = sorted(((gx - x) * (gx - x) + (gy - y) * (gy - y), i)
+                       for i, (gx, gy) in enumerate(grid_xy))
+        w_sum = 0.0
+        theta_acc = 0.0
+        mach_acc = 0.0
+        for d2, i in dists[:4]:
+            w = 1.0 / (_math.sqrt(d2) + 1e-12)
+            w_sum += w
+            theta_acc += w * grid_theta_mach[i][0]
+            mach_acc += w * grid_theta_mach[i][1]
+        return theta_acc / w_sum, mach_acc / w_sum
+
+    pts = [(x0, y0)]
+    x, y = x0, y0
+    theta, mach = theta0, field(x, y)[1]
+    steps = 0
+    while x < x_exit and steps < 20000:
+        theta, mach = field(x, y)
+        x_new = x + ds * _math.cos(theta)
+        y_new = y + ds * _math.sin(theta)
+        if y_new < 0.0:
+            y_new = 0.0
+        x, y = x_new, y_new
+        pts.append((x, y))
+        steps += 1
+    # y en x_exit por interpolación lineal del último segmento.
+    if len(pts) >= 2 and pts[-1][0] > x_exit:
+        (x1, y1), (x2, y2) = pts[-2], pts[-1]
+        if x2 > x1:
+            y_exit = y1 + (y2 - y1) * (x_exit - x1) / (x2 - x1)
+        else:
+            y_exit = y2
+    else:
+        y_exit = pts[-1][1]
+    _t, mach_exit = field(x_exit, y_exit)
+    return pts, y_exit, mach_exit
+
+
+def moc_streamline_diagnostic(*, wall_points: tuple, grid_points: tuple,
+                              gamma: object, throat_radius_m: object,
+                              n_streamtubes: int = 12,
+                              axisymmetric: bool = False) -> MocStreamlineDiagnostic:
+    """Diagnóstico de conservación de masa trazando streamlines por la red MoC.
+
+    Tubos de flujo igual en la garganta (planos: Δy uniforme; axisimétricos:
+    Δ(y²) uniforme ⇒ Δy ∝ 1/y). Para cada tubo: ratio entre el flujo másico en
+    la salida (ρ·V·Δn·(r si axisimétrico)) y en la garganta (ρ*·a*·Δn·r). La
+    pared corregida es la streamline que parte del hombro (y=rt, θ=θ de pared
+    en el hombro) trazada por el mismo campo."""
+    import math as _math
+
+    g = _pos(gamma, "γ")
+    if g <= 1:
+        raise _fail(ControlStatus.INVALID, "γ > 1")
+    rt = _pos(throat_radius_m, "radio de garganta")
+    if isinstance(n_streamtubes, bool) or not isinstance(n_streamtubes, int) \
+            or n_streamtubes < 2:
+        raise _fail(ControlStatus.INVALID, "n_streamtubes: entero >= 2")
+    if not wall_points or not grid_points:
+        raise _fail(ControlStatus.INVALID, "sin puntos de pared o de red")
+    ctx = make_context()
+    rt_f = float(rt)
+    x_exit = float(wall_points[-1].x_m)
+    grid_xy = [(float(p.x_m), float(p.y_m)) for p in grid_points]
+    grid_tm = [(float(p.theta_rad), float(p.mach)) for p in grid_points]
+    # Semillas en la garganta (x=0): tubo k entre y_k e y_{k+1}.
+    if axisymmetric:
+        seeds_y = [rt_f * _math.sqrt(k / n_streamtubes) for k in range(n_streamtubes + 1)]
+    else:
+        seeds_y = [rt_f * k / n_streamtubes for k in range(n_streamtubes + 1)]
+    ds = rt_f / 60.0
+    traced = []
+    for k, y0 in enumerate(seeds_y):
+        is_wall = (k == n_streamtubes)
+        theta0 = float(wall_points[0].theta_rad) if is_wall else 0.0
+        # Primer paso con theta0 (hombro) o axial (garganta): el campo por punto
+        # más cercano es ambiguo en el hombro; se fuerza el primer avance.
+        pts = [(0.0, y0)]
+        x, y = 0.0, y0
+        x += ds * _math.cos(theta0)
+        y += ds * _math.sin(theta0)
+        if y < 0.0:
+            y = 0.0
+        pts.append((x, y))
+        # Resto por el campo.
+        rest, y_exit, mach_exit = _trace_streamline_float(
+            grid_xy, grid_tm, x, y, theta0, ds, x_exit)
+        pts.extend(rest[1:])
+        traced.append((pts, y_exit, mach_exit))
+    tubes = []
+    exit_ys = [t[1] for t in traced]
+    exit_ms = [t[2] for t in traced]
+    for k in range(n_streamtubes):
+        y_t0, y_t1 = seeds_y[k], seeds_y[k + 1]
+        y_e0, y_e1 = exit_ys[k], exit_ys[k + 1]
+        m_e = 0.5 * (exit_ms[k] + exit_ms[k + 1])
+        flux_e = float(_mass_flux_normalized(ctx, _D(str(m_e)), g))
+        dn_e = abs(y_e1 - y_e0)
+        if axisymmetric:
+            ratio = flux_e * (0.5 * (y_e0 + y_e1)) * dn_e / max(0.5 * (y_t0 + y_t1) * (y_t1 - y_t0), 1e-300)
+        else:
+            ratio = flux_e * dn_e / max(y_t1 - y_t0, 1e-300)
+        tubes.append(MocStreamlineTube(
+            _D(str(y_t0)), _D(str(y_t1)), _D(str(y_e0)), _D(str(y_e1)), _D(str(ratio))))
+    ratios = [float(t.mass_ratio) for t in tubes]
+    mean_ratio = sum(ratios) / len(ratios)
+    max_dev = max(abs(r - 1.0) for r in ratios)
+    wall_trace = traced[-1][0]
+    corrected = tuple((_D(str(x)), _D(str(y))) for x, y in wall_trace)
+    return MocStreamlineDiagnostic(
+        tubes=tuple(tubes),
+        mean_mass_ratio=_D(str(mean_ratio)),
+        max_mass_deviation=_D(str(max_dev)),
+        corrected_wall_points=corrected,
+        corrected_exit_height_m=_D(str(exit_ys[-1])),
+        design_exit_height_m=wall_points[-1].y_m,
+    )
+
+
+def moc_planar_streamline_diagnostic(*, exit_mach: object, gamma: object,
+                                     throat_half_height_m: object,
+                                     n_characteristics: int = 12,
+                                     n_streamtubes: int = 12) -> MocStreamlineDiagnostic:
+    """Diagnóstico de masa sobre la red planar de longitud mínima (Mach de diseño dado)."""
+    g = _pos(gamma, "γ")
+    rt = _pos(throat_half_height_m, "semialtura de garganta")
+    me = _pos(exit_mach, "Mach de salida")
+    ctx = make_context()
+    nu_exit = prandtl_meyer_rad(mach=me, gamma=g)
+    theta_w_max = ctx.divide(nu_exit, 2)
+    theta_first = ctx_deg(_D("0.375"))
+    fan, center, interior, wall = _planar_net_grid(
+        theta_w_max=theta_w_max, theta_first=theta_first, gamma=g, rt=rt,
+        n_char=n_characteristics)
+    grid = tuple(fan) + tuple(center) + tuple(interior.values()) + tuple(wall)
+    return moc_streamline_diagnostic(
+        wall_points=tuple(wall), grid_points=grid, gamma=g, throat_radius_m=rt,
+        n_streamtubes=n_streamtubes, axisymmetric=False)
+
+
+def moc_axisymmetric_streamline_diagnostic(*, exit_mach: object, gamma: object,
+                                           throat_radius_m: object,
+                                           n_characteristics: int = 12,
+                                           n_streamtubes: int = 12) -> MocStreamlineDiagnostic:
+    """Diagnóstico de masa sobre la red axisimétrica (convergida al Mach de diseño)."""
+    g = _pos(gamma, "γ")
+    rt = _pos(throat_radius_m, "radio de garganta")
+    me = _pos(exit_mach, "Mach de salida")
+    ctx = make_context()
+    nu_target = prandtl_meyer_rad(mach=me, gamma=g)
+    theta_first = ctx_deg(_D("0.375"))
+
+    def evaluate(theta_w_max):
+        wall, fan, center, interior = _axisym_net_once(
+            theta_w_max, gamma=g, rt=rt, n_char=n_characteristics,
+            theta_first=theta_first, include_source=True)
+        return wall, fan, center, interior, wall[-1].nu_rad
+
+    lo, hi = ctx.divide(nu_target, 4), nu_target
+    x0 = ctx.divide(nu_target, 2)
+    wall, fan, center, interior, f0 = evaluate(x0)
+    if ctx.abs(ctx.subtract(f0, nu_target)) >= ctx.multiply(_D("1E-12"), ctx.max(1, nu_target)):
+        x1 = ctx.multiply(x0, _D("1.05"))
+        if x1 >= hi:
+            x1 = ctx.divide(ctx.add(x0, hi), 2)
+        wall, fan, center, interior, f1 = evaluate(x1)
+        for _ in range(24):
+            if ctx.abs(ctx.subtract(f1, nu_target)) < ctx.multiply(_D("1E-12"), ctx.max(1, nu_target)):
+                break
+            denom = ctx.subtract(f1, f0)
+            if denom == 0:
+                raise _fail(ControlStatus.UNSUPPORTED, "secante degenerada (diagnóstico axi)")
+            x_new = ctx.subtract(x1, ctx.multiply(ctx.subtract(f1, nu_target),
+                                                   ctx.divide(ctx.subtract(x1, x0), denom)))
+            if not (lo < x_new < hi):
+                x_new = ctx.divide(ctx.add(lo, hi), 2) if f1 < nu_target else \
+                    ctx.divide(ctx.add(x1, hi), 2)
+                if f1 < nu_target:
+                    lo = x1
+                else:
+                    hi = x1
+            x0, f0 = x1, f1
+            x1 = x_new
+            wall, fan, center, interior, f1 = evaluate(x1)
+    grid = tuple(fan) + tuple(center) + tuple(interior.values()) + tuple(wall)
+    return moc_streamline_diagnostic(
+        wall_points=tuple(wall), grid_points=grid, gamma=g, throat_radius_m=rt,
+        n_streamtubes=n_streamtubes, axisymmetric=True)

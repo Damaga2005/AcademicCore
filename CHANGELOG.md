@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: líneas de corriente y masa en la red MoC (10ª capa)
+
+- Trazado de streamlines por el campo de las redes planar/axisimétrica, diagnóstico de masa por tubo y pared corregida del hombro.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — AerospaceLab: MoC axisimétrico con términos fuente (UPC §3.1.2)
 
 - Red axisimétrica por procesos unitarios con integral del término fuente sinμ·sinθ/r (punto medio + punto fijo amortiguado) y bucle exterior secante para imponer Me exacto; sin fuente reproduce la red planar a 7e-13.

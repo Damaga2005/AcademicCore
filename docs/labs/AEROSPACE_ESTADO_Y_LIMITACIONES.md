@@ -261,6 +261,17 @@ puertas sin cambios: 14 y 51 pendientes).
 **Huecos que quedan:** líneas de corriente con conservación de masa en la red
 MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 
+### Ampliación 10 (2026-12-10): líneas de corriente y conservación de masa en la red MoC
+
+- Trazado de streamlines por el campo (θ,M) de las redes MoC planar y
+  axisimétrica (campo ponderado por los 4 puntos más cercanos, paso fijo),
+  diagnóstico de flujo másico por tubo garganta→salida y pared corregida como
+  streamline del hombro. Planar: ratio medio 0,85 (cierre al 10–15 % con el
+  campo discreto); axisimétrica: 0,75, consistente con el déficit de área
+  conocido. El trazado diagnostica la inconsistencia sin streamlines en la
+  construcción de la red; imponerla exigiría reconstruir la red con la
+  conservación como condición de cierre (limitación declarada).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

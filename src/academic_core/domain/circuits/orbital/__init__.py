@@ -410,6 +410,13 @@ from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
 from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     moc_axisymmetric_nozzle,
 )
+from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
+    MocStreamlineDiagnostic,
+    MocStreamlineTube,
+    moc_axisymmetric_streamline_diagnostic,
+    moc_planar_streamline_diagnostic,
+    moc_streamline_diagnostic,
+)
 ENGINE_VERSION = "f16-orbital/1"
 
 __all__ = [
@@ -505,5 +512,7 @@ __all__ = [
     "fem_thermal_bar_transient", "BoltTensionGroupResult",
     "bolted_joint_tension_group", "bolt_bearing_stress_pa", "FemPlateResult",
     "fem_plate_mindlin", "MOC_NOZZLE_VERSION", "MocPoint", "MocContourResult",
-    "moc_minimum_length_nozzle", "moc_axisymmetric_nozzle",
+    "moc_minimum_length_nozzle", "moc_axisymmetric_nozzle", "MocStreamlineTube",
+    "MocStreamlineDiagnostic", "moc_streamline_diagnostic",
+    "moc_planar_streamline_diagnostic", "moc_axisymmetric_streamline_diagnostic",
 ]
