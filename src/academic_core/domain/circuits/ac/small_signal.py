@@ -186,7 +186,8 @@ class JFETSmallSignalParams:
 
 @dataclass(frozen=True)
 class BJTSmallSignalParams:
-    """Small-signal linearized parameters of an Ebers-Moll BJT at DC operating point."""
+    """Small-signal linearized parameters of a BJT at its DC operating point (Ebers-Moll, or
+    Gummel-Poon DC when the model has Vaf, Ikf, Ise…: then g_m and r_pi come from the Jacobian)."""
 
     ref: str
     collector: str
@@ -747,8 +748,14 @@ def solve_small_signal_ac(
                     status=ACStatus.DIVERGED,
                     diagnostics=(f"{c.ref}: non-finite BJT small-signal evaluation at DC bias",),
                 )
-            gm = gf
-            r_pi = ctx.divide(bp.Bf, gf) if gf > 0 else Decimal("Infinity")
+            if bp.gummel_poon:
+                # 2026-12-10: con Vaf, Ikf, Ise… gm y rπ salen del jacobiano (VC, VE fijos ⇒
+                # VCE fija): gF y Bf/gF serían los de Ebers-Moll, no los del modelo resuelto
+                gm = jac[0][1]
+                r_pi = ctx.divide(Decimal(1), jac[1][1]) if jac[1][1] > 0 else Decimal("Infinity")
+            else:
+                gm = gf
+                r_pi = ctx.divide(bp.Bf, gf) if gf > 0 else Decimal("Infinity")
             bjts_ss.append(BJTSmallSignalParams(
                 ref=c.ref,
                 collector=c.pins["C"],

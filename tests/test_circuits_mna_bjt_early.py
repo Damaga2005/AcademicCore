@@ -364,3 +364,56 @@ def test_gp_punto_de_trabajo_coincide_con_ngspice(caso):
     b = _ngspice(SP.genera_spice(c), nudos)
     for n in nudos:
         assert abs(ng[n] - b[n]) < 1e-5, (n, ng, b)
+
+
+CE_AC = """ce
+VCC vcc 0 DC 12
+VS in 0 DC 0 AC 1
+C1 in b 10u
+RB1 vcc b 100k
+RB2 b 0 22k
+RC vcc c 4.7k
+RL c 0 10k
+Q1 c b e QN
+RE e 0 1k
+CE e 0 1m
+.model QN NPN(IS=1e-15 BF=150 VAF=40 IKF=10m ISE=1e-14)
+.end
+"""
+
+
+def _ngspice_ac(netlist: str, nudo: str, f: str) -> complex:
+    cuerpo = netlist.strip()[: -len(".end")].rstrip()
+    control = "\n".join([".options reltol=1e-9 vntol=1e-12 abstol=1e-18", ".control",
+                         "set filetype=ascii", "set numdgt=15", f"ac lin 1 {f} {f}",
+                         f"print v({nudo})", "quit", ".endc", ".end"])
+    with tempfile.TemporaryDirectory() as d:
+        ruta = Path(d) / "c.cir"
+        ruta.write_text(cuerpo + "\n" + control + "\n", encoding="utf-8")
+        out = subprocess.run([shutil.which("ngspice_con") or "ngspice", "-b", str(ruta)],
+                             capture_output=True, text=True, timeout=60, cwd=d, check=False).stdout
+    m = re.search(re.escape(f"v({nudo})") + r"\s*=\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)", out, re.IGNORECASE)
+    assert m, out
+    return complex(float(m.group(1)), float(m.group(2)))
+
+
+@_ng
+@pytest.mark.external
+@pytest.mark.parametrize("f", ["100", "1k", "100k"])
+def test_ac_pequena_senal_con_gp_coincide_con_ngspice(f):
+    from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
+    c, inf = SP.parse_spice(CE_AC)
+    assert not inf.ignoradas
+    r = solve_small_signal_ac(c, f"{f}Hz")
+    assert r.status.name == "SOLVED", r.diagnostics
+    z = r.voltage_of("c")
+    lab = complex(float(z.re), float(z.im))
+    ng = _ngspice_ac(CE_AC, "c", f)
+    assert abs(lab - ng) / abs(ng) < 1e-5, (lab, ng)
+    # sin Early la ganancia es otra (más de un 1 %): el ro del jacobiano cuenta
+    c0, _ = SP.parse_spice(CE_AC.replace(" VAF=40", ""))
+    z0 = solve_small_signal_ac(c0, f"{f}Hz").voltage_of("c")
+    assert abs(complex(float(z0.re), float(z0.im)) - lab) / abs(lab) > 0.01
+    # los campos descriptivos son los del jacobiano, no los de Ebers-Moll
+    bp = r.bjt_parameters[0]
+    assert bp.g_m == bp.jacobian[0][1] and abs(bp.r_pi * bp.jacobian[1][1] - 1) < D("1e-25")

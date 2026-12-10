@@ -45,6 +45,8 @@
     - El jacobiano coincide con las diferencias finitas en activa, saturación y corte, también con todos los parámetros.
     - Se cumplen KCL, el límite `Vaf → ∞`, la pendiente de alta inyección (2V_t por década) y la de la fuga (N_E·V_t por década).
     - 8 mutaciones fallan de 3 a 11 pruebas.
+    - Pequeña señal: un emisor común con Gummel-Poon coincide con ngspice `.ac` a 100 Hz, 1 kHz y 100 kHz (< 10⁻⁵ relativo), y sin `VAF` la ganancia cambia más de un 1 %.
+      - Como en `sim_op`, `solve_small_signal_ac` toma ya `g_m` y `r_pi` del jacobiano cuando hay parámetros de Gummel-Poon; antes daba gF y Bf/gF.
   - Sin ejercicio oficial que lo valide, y sin Early en el BJT a tramos.
 - Más piezas de dispositivos, todas con segundo camino en el sello:
   - `calc_mos_estructura(…, phi_p, qox)`: φp dado por el enunciado y carga fija del óxido (`VFB − Q_ox/C_ox`). MIT-612-05 i y ii coinciden: −0,66 y −0,83 V; antes el ii quedaba fuera.
