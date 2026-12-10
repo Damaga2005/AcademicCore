@@ -55,6 +55,27 @@ con extracción de texto. Las fechas son de descarga.
 - **Benha Univ. (*Examples for Parabolic Antenna*):** ejemplos con errores aritméticos propios (beamwidth 2,29° cuando su propia cuenta 70·(3/90) da 2,33°; HPBW de 3,5° incoherente): no utilizable sin ajustar tolerancias a posteriori.
 - **MIT 16.36 L12:** plantea el ejemplo GEO (PR y Rb) sin imprimir la solución en las slides.
 
+## Tercera ronda: top global y Asia
+
+- **MIT 6.450 (OCW):** la página de assignments carga los recursos por API sin enlaces
+  directos a soluciones; sin problem sets con soluciones accesibles en esta ronda.
+- **Stanford EE359:** homeworks públicos sin soluciones oficiales enlazadas (los
+  "solutions" localizados son de terceros, no del curso).
+- **NUS/NTU/KAIST/IIT por código:** EE4211 (NUS) es Data Science for IoT, EE6403 (NTU)
+  es multimedia/procesado, EE641 (IIT Kanpur) es teoría EM avanzada: los códigos no
+  corresponden a comunicaciones por satélite y no hay notas con ejemplos numéricos
+  de enlace localizadas. Los únicos resultados asiáticos con números son agregadores
+  (Scribd/SlideShare/CourseHero) sin procedencia universitaria verificable.
+- **NPTEL/PSG lec16-18 (IIT Kharagpur):** transcripciones de las mismas lecciones del
+  curso noc17-ec14 ya explotado; la lec27 resuelve en clase el ejemplo FDMA de S6-P4
+  (ya OFICIAL) y ninguna justifica la actividad vocal de S6-P1.
+- **RF Cafe «Satellite Communication Lecture #9»:** slides sin atribución universitaria
+  visible; su tabla de Eb/N0 requerida por FEC (1/2, 3/4, 7/8 a BER 1e-6…1e-10) corrobora
+  la fuente PUBLICADA de PH-03 pero no es examen/libro/norma: PH-03 sigue PUBLICADA.
+- **York CSE3213 Ch.6 (MAC):** ejemplo impreso de ALOHA puro (50 kbps, tramas de 1000 B:
+  X = 160 ms, vulnerable 320 ms, Smax = 9,179 kbps) que revalida PH-12 (ya OFICIAL por
+  el Assignment #5); no trae retardo medio numérico para PH-12b.
+
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

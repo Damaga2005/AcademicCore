@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: tercera ronda de búsqueda (top global y Asia)
+
+- Ampliado `docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`: MIT 6.450 sin soluciones accesibles, Stanford EE359 sin soluciones oficiales, códigos NUS/NTU/IIT/KAIST no correspondientes a satélites, NPTEL lec16-18 como el mismo curso ya explotado, RF Cafe como corroboración PUBLICADA de PH-03 y York MAC como revalidación de PH-12. Sin cambios de motor ni de estados (17 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: segunda ronda de búsqueda de fuentes (registro)
 
 - Ampliado `docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md` con la segunda ronda: Toronto nota 23 usada (PH-14); York MAC (revalida PH-12, sin retardo numérico), OpenGNSSLab (incompleto/no universitario), manual DSN 810-005 de JPL (988 pp sin ejemplo de margen), Benha (errores aritméticos propios) y MIT 16.36 (ejemplo sin solución) rechazados con motivo. Sin cambios de motor ni de estados.
