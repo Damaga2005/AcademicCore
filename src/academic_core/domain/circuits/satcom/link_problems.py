@@ -321,6 +321,20 @@ def transponder_total_cn0_dbhz(*, sfd_dbw_m2: object, saturated_eirp_dbw: object
     return TransponderCn0(up, eirp_d, down, combine_ratios_db(up, down))
 
 
+def propagation_delay_s(*, distance_km: object) -> Decimal:
+    """Retardo de propagación en un trayecto de distancia d: τ = d/c (s, c exacta del SI).
+    Es solo el tiempo de vuelo en el vacío: sin retardo de procesado ni de cola."""
+    d = _pos(distance_km, "distancia")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(d, _KM), speed_of_light())
+
+
+def round_trip_delay_s(*, distance_km: object) -> Decimal:
+    """RTT ideal sobre la misma distancia: 2·d/c (s). Un salto usuario–satélite–usuario es
+    2 por el trayecto oblicuo; aquí la distancia es la de un trayecto, no el doble."""
+    return make_context().multiply(2, propagation_delay_s(distance_km=distance_km))
+
+
 # --- Acceso múltiple -------------------------------------------------------------------------
 
 def processing_gain_db(*, chip_rate: object, bit_rate: object) -> Decimal:

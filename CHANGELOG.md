@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: retardo de propagación y RTT desde la distancia (EN-19)
+
+- Motor: `propagation_delay_s` y `round_trip_delay_s` en `satcom/link_problems.py` (d/c y 2d/c con c exacta, Decimal y fallo cerrado; sin procesado ni cola).
+- Tests `tests/test_aero_retardo_propagacion.py`: oráculo float, identidad RTT = 2·d/c y dominio. Sin caso oficial: EN-19 pasa de HUECO a ORACULO. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: motor ALOHA puro y ranurado (PH-12)
 
 - Motor: `aloha_offered_load`, `aloha_throughput` y `aloha_max_throughput` en `satcom/link_problems.py` (Decimal, fallo cerrado; ranurado S = G·e^−G, puro S = G·e^−2G; máximos 1/e y 1/(2e)).

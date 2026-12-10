@@ -67,8 +67,10 @@ ITEMS = [
      "posición desde seudorrrangos no está implementado", "PARCIAL", ENL),
     ("EN-18", "A-04", "Presupuesto de enlace de espacio profundo parametrizado", "HUECO",
      "spec §1.4 tema 5 y laguna L25; sin función en satcom"),
-    ("EN-19", "A-04", "Latencia de propagación y RTT calculados desde la distancia", "HUECO",
-     "laguna L26; los casos TCP reciben el RTT/el salto como dato, no se calcula d/c"),
+    ("EN-19", "A-04", "Latencia de propagación y RTT calculados desde la distancia (d/c y 2d/c, "
+     "sin procesado ni cola)", "ORACULO",
+     "tests/test_aero_retardo_propagacion.py (oráculo float con c exacta e identidades); sin caso oficial "
+     "(los casos TCP reciben el RTT/el salto como dato)"),
     ("EN-20", "A-04", "Presupuesto C/I con interferencia de satélite adyacente usando el patrón de "
      "antena (patrones ya inventariados en A-03)", "PARCIAL",
      "sin caso compuesto; solo existen el patrón/necesidad por separado (A-03) y C/I total (EN-11)"),
