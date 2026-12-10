@@ -117,9 +117,10 @@ def _cw_float(r0, v0, dt, n):
     th = n * dt
     c, s = math.cos(th), math.sin(th)
     phi_rr = np.array([[4 - 3 * c, 0, 0], [6 * (s - th), 1, 0], [0, 0, c]])
-    phi_rv = np.array([[s / n, 2 * (1 - c) / n, 0], [2 * (c - 1) / n, s / n, 0], [0, 0, s / n]])
+    phi_rv = np.array([[s / n, 2 * (1 - c) / n, 0],
+                       [2 * (c - 1) / n, (4 * s - 3 * th) / n, 0], [0, 0, s / n]])
     phi_vr = np.array([[3 * n * s, 0, 0], [6 * n * (c - 1), 0, 0], [0, 0, -n * s]])
-    phi_vv = np.array([[c, 2 * s, 0], [-2 * s, c, 0], [0, 0, c]])
+    phi_vv = np.array([[c, 2 * s, 0], [-2 * s, 4 * c - 3, 0], [0, 0, c]])
     return phi_rr @ r0 + phi_rv @ v0, phi_vr @ r0 + phi_vv @ v0
 
 

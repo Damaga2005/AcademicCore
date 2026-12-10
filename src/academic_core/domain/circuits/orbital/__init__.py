@@ -325,6 +325,39 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     walker_coverage_fraction,
     walker_satellite_position_m,
 )
+from academic_core.domain.circuits.orbital.sgp4 import (  # noqa: E402
+    SGP4_VERSION,
+    GravConst,
+    Sgp4Result,
+    Sgp4Satellite,
+    gravity_constants,
+    sgp4_init,
+    sgp4_propagate,
+    sgp4_propagate_tle,
+)
+from academic_core.domain.circuits.orbital.equilibrium import (  # noqa: E402
+    EQUILIBRIUM_VERSION,
+    AdiabaticFlameResult,
+    EquilibriumResult,
+    SpeciesThermo,
+    adiabatic_equilibrium_temperature,
+    equilibrium_tp,
+    nasa_h_over_rt,
+    nasa_s_over_r,
+    species_enthalpy_j_mol,
+)
+from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
+    EncounterResult,
+    batch_od_general,
+    cantilever_beam_frequency_hz,
+    collision_probability_at_encounter,
+    euler_buckling_load_n,
+    lvdt_propagate,
+    mach_from_prandtl_meyer_rad,
+    prandtl_meyer_rad,
+    thin_wall_vessel_thickness_m,
+    von_mises_mpa,
+)
 ENGINE_VERSION = "f16-orbital/1"
 
 __all__ = [
@@ -401,4 +434,12 @@ __all__ = [
     "earth_dipole_field_tesla", "magnetic_torque_n_m", "ReactionWheelSizing",
     "reaction_wheel_sizing", "battery_capacity_ah", "solar_array_area_m2",
     "flat_plate_temperature_k", "CircularDecayResult", "circular_orbit_decay",
+    "SGP4_VERSION", "GravConst", "Sgp4Satellite", "Sgp4Result", "gravity_constants",
+    "sgp4_init", "sgp4_propagate", "sgp4_propagate_tle",
+    "EQUILIBRIUM_VERSION", "SpeciesThermo", "EquilibriumResult", "AdiabaticFlameResult",
+    "nasa_h_over_rt", "nasa_s_over_r", "species_enthalpy_j_mol", "equilibrium_tp",
+    "adiabatic_equilibrium_temperature", "EncounterResult", "lvdt_propagate",
+    "batch_od_general", "collision_probability_at_encounter", "euler_buckling_load_n",
+    "cantilever_beam_frequency_hz", "thin_wall_vessel_thickness_m", "von_mises_mpa",
+    "prandtl_meyer_rad", "mach_from_prandtl_meyer_rad",
 ]

@@ -144,6 +144,29 @@ de la covarianza temporal, métodos de características para tobera Rao, equilib
 químico tipo CEA (exige las tablas LOX/RP-1 no embebidas), efeméride de flujo solar,
 y todo el capítulo de estructuras. Tests: `tests/test_aero_avanzado_enlace.py` y
 `tests/test_aero_avanzado_orbita.py`.
+### Ampliación 2 (2026-12-10, también sin certificar)
+
+- **SGP4 near-Earth completo** (`orbital/sgp4.py`): traducción Decimal del algoritmo
+  de Vallado (WGS-72/84; init con arrastre Lyddane, seculares y cortoperiódicos
+  J2/J3/J4) validada contra la implementación de referencia `python-sgp4` a
+  <5·10⁻⁶ km en 30 días. Deep-space (≥225 min) sigue UNSUPPORTED declarado.
+- **LVDT elíptico numérico** (gradiente de gravedad en LVLH + variante exacta) y
+  **OD multimedida** (rango, rango-rate, az/el con estaciones rotantes GMST).
+- **Pc con covarianza propagada** por STM hasta el encuentro.
+- **Equilibrio químico general** (`orbital/equilibrium.py`): núcleo tipo CEA con los
+  datos NASA-7 como entrada (sin tablas embebidas; minimización de Gibbs TP con
+  continuación y temperatura adiabática por bisección).
+- **Estructuras básicas** (Euler, frecuencia de viga en voladizo, pared delgada,
+  von Mises) y **Prandtl-Meyer** con inversión por Newton.
+- Hallazgo de la validación cruzada: el STM CW inicial tenía mal Φrv[1][1]
+  (sinθ/n en vez de (4sinθ−3θ)/n); lo cazó el LVDT numérico, independiente.
+  Corregido y revalidado contra RK4 de las ecuaciones CW.
+
+**Huecos que quedan tras la ampliación 2:** términos deep-space del SGP4, contorno
+de tobera Rao por características, efeméride de flujo solar (exige datos medidos),
+estructuras más allá de los modelos básicos, y cualquier validación oficial de todo
+lo nuevo (sigue ORACULO). Tests: `tests/test_aero_sgp4.py`,
+`tests/test_aero_avanzado2_orbita.py`, `tests/test_aero_equilibrio.py`.
 ## 9. Documentos relacionados
 
 - `AEROSPACE_CERTIFICACION_A01_A03.md`: salida completa de la puerta, ítem a ítem.

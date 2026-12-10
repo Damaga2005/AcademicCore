@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: segunda capa (SGP4, LVDT, OD multimedida, equilibrio CEA-core, estructuras)
+
+- SGP4 near-Earth Decimal validado contra python-sgp4 (<5e-6 km/30d); deep-space UNSUPPORTED declarado.
+- LVDT elíptico numérico (lineal y exacto), OD con rango/range-rate/az-el y estaciones rotantes, Pc con covarianza propagada por STM.
+- Equilibrio químico TP/adiabático con datos NASA-7 como entrada (Newton+continuación en Decimal); estructuras básicas y Prandtl-Meyer/Newton.
+- Corrección: Φrv[1][1] y Φvv[1][1] del STM Clohessy-Wiltshire (detectado por el LVDT independiente).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes). Detalle en AEROSPACE_ESTADO_Y_LIMITACIONES.md §10.
+
 ## 2026-12-10 — AerospaceLab: motor avanzado completo (sin certificar)
 
 - Enlace: Q de Marcum + outage Rice, DOP/covarianza GNSS, ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida, TWTA con memoria, presupuesto FSOC, coherencia/OFDM. Órbita: fuerzas componibles (J2/arrastre/SRP/tercer cuerpo) + RK4, Edelbaum+espiral, Clohessy-Wiltshire+rendezvous, Pc 2D, OD batch por rangos, Walker+cobertura, TLE+secular-lite, cuaterniones/dipolo/rueda, EPS/térmica, decaimiento numérico.

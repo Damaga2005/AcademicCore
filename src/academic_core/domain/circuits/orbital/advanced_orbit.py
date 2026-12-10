@@ -473,13 +473,14 @@ def _cw_blocks(mean_motion: Decimal, dt: Decimal, ctx) -> tuple:
               (ctx.multiply(6, ctx.subtract(s, theta)), _D(1), _D(0)),
               (_D(0), _D(0), c)]
     phi_rv = [(ctx.divide(s, n), ctx.divide(ctx.multiply(2, ctx.subtract(1, c)), n), _D(0)),
-              (ctx.divide(ctx.multiply(2, ctx.subtract(c, 1)), n), ctx.divide(s, n), _D(0)),
+              (ctx.divide(ctx.multiply(2, ctx.subtract(c, 1)), n),
+               ctx.divide(ctx.subtract(ctx.multiply(4, s), ctx.multiply(3, theta)), n), _D(0)),
               (_D(0), _D(0), ctx.divide(s, n))]
     phi_vr = [(ctx.multiply(ctx.multiply(3, n), s), _D(0), _D(0)),
               (ctx.multiply(ctx.multiply(6, n), ctx.subtract(c, 1)), _D(0), _D(0)),
               (_D(0), _D(0), ctx.minus(ctx.multiply(n, s)))]
     phi_vv = [(c, ctx.multiply(2, s), _D(0)),
-              (ctx.multiply(-2, s), c, _D(0)),
+              (ctx.multiply(-2, s), ctx.subtract(ctx.multiply(4, c), 3), _D(0)),
               (_D(0), _D(0), c)]
     return phi_rr, phi_rv, phi_vr, phi_vv
 
@@ -1140,3 +1141,441 @@ def circular_orbit_decay(*, initial_altitude_m: object, duration_s: object,
         if a <= rb:
             raise _fail(ControlStatus.UNSUPPORTED, "la órbita alcanza la superficie en el intervalo")
     return CircularDecayResult(ctx.subtract(a, rb), a, steps)
+
+# --- Movimiento relativo elíptico (LVDT numérico) y OD multimedida ---------------------------
+# El LVDT lineal se integra numéricamente con el gradiente de gravedad en el marco LVLH
+# (sin formas cerradas f/g que transcribir mal): para referencia circular se reduce a
+# Clohessy-Wiltshire, lo que da un ancla de validación exacta. La variante exacta
+# propaga la diferencia no lineal de aceleraciones en el marco rotante.
+
+def _lvlh_basis(ctx, r_c: tuple, v_c: tuple):
+    rn = _norm(ctx, r_c)
+    xhat = _scale(ctx, r_c, ctx.divide(1, rn))
+    hvec = _cross(ctx, r_c, v_c)
+    hn = _norm(ctx, hvec)
+    if hn == 0:
+        raise _fail(ControlStatus.INVALID, "referencia rectilínea: LVLH indefinido")
+    zhat = _scale(ctx, hvec, ctx.divide(1, hn))
+    yhat = _cross(ctx, zhat, xhat)
+    omega = ctx.divide(hn, ctx.multiply(rn, rn))
+    rdot = ctx.divide(_dot(ctx, r_c, v_c), rn)
+    omega_dot = ctx.minus(ctx.multiply(ctx.multiply(2, omega), ctx.divide(rdot, rn)))
+    return (xhat, yhat, zhat), omega, omega_dot, rn
+
+
+def _lvdt_accel(t_s, rho, rho_dot, ref_r0, ref_v0, mu, linearized: bool, ctx):
+    prop = propagate_state(ref_r0, ref_v0, t_s, mu)
+    r_c, v_c = _vec3(prop.r_vec, "ref"), _vec3(prop.v_vec, "ref v")
+    basis, omega, omega_dot, rn = _lvlh_basis(ctx, r_c, v_c)
+    xhat, yhat, zhat = basis
+    om_vec = (lambda w: ( _D(0), _D(0), w))(omega)
+    if linearized:
+        # G_lv = Qᵀ G Q, G = -mu/r^3 (I - 3 rhat rhat^T) evaluado en la referencia.
+        coef = ctx.divide(ctx.minus(mu), ctx.power(rn, 3))
+        # G[i][j] = coef*(delta_ij - 3*xhat_i*xhat_j)
+        g_eci = [[ctx.multiply(coef, ctx.subtract(_D(1) if i == j else _D(0),
+                                                  ctx.multiply(3, ctx.multiply(xhat[i], xhat[j]))))
+                  for j in range(3)] for i in range(3)]
+        # G_lv[a][b] = basis[a]^T G basis[b]
+        g_lv = [[_D(0)] * 3 for _ in range(3)]
+        for a in range(3):
+            for b in range(3):
+                acc = _D(0)
+                for i in range(3):
+                    for j in range(3):
+                        acc = ctx.add(acc, ctx.multiply(ctx.multiply(basis[a][i], basis[b][j]),
+                                                        g_eci[i][j]))
+                g_lv[a][b] = acc
+        grav = tuple(sum((ctx.multiply(g_lv[a][k], rho[k]) for k in range(3)), _D(0))
+                     for a in range(3))
+    else:
+        def to_eci(w):
+            return tuple(sum((ctx.multiply(basis[k][i], w[k]) for k in range(3)), _D(0))
+                         for i in range(3))
+
+        def to_lv(w):
+            return tuple(_dot(ctx, basis[k], w) for k in range(3))
+
+        r_d = _add(ctx, r_c, to_eci(rho))
+        rd_n = _norm(ctx, r_d)
+        rc_n3 = ctx.power(rn, 3)
+        rd_n3 = ctx.power(rd_n, 3)
+        a_dep = _scale(ctx, r_d, ctx.minus(ctx.divide(mu, rd_n3)))
+        a_ref = _scale(ctx, r_c, ctx.minus(ctx.divide(mu, rc_n3)))
+        grav = to_lv(_sub(ctx, a_dep, a_ref))
+    # Términos del marco rotante: -2Ω×ρ̇ - Ω̇×ρ - Ω×(Ω×ρ), Ω = (0,0,ω)
+    cor = _scale(ctx, _cross(ctx, om_vec, rho_dot), ctx.minus(2))
+    euler = _scale(ctx, _cross(ctx, ( _D(0), _D(0), omega_dot), rho), -1)
+    cent = _scale(ctx, _cross(ctx, om_vec, _cross(ctx, om_vec, rho)), ctx.minus(1))
+    return tuple(ctx.add(ctx.add(grav[a], cor[a]), ctx.add(euler[a], cent[a])) for a in range(3))
+
+
+def lvdt_propagate(ref_r0_m: tuple, ref_v0_m_s: tuple, rel_r0_m: tuple,
+                   rel_v0_m_s: tuple, *, dt_s: object, mu_m3_s2: object,
+                   step_s: object, linearized: bool = True) -> tuple:
+    """Movimiento relativo en LVLH de una referencia elíptica (Tschauner-Hempel numérico).
+
+    Integra ρ̈ = G(ρ) − 2Ω×ρ̇ − Ω̇×ρ − Ω×(Ω×ρ) con RK4; ``linearized=True`` usa el gradiente
+    de gravedad en la referencia (LVDT lineal), ``False`` la diferencia exacta de
+    aceleraciones (relativo no lineal expresado en LVLH). Devuelve (ρ, ρ̇) en LVLH al
+    final. Para referencia circular el modo lineal reproduce Clohessy-Wiltshire."""
+    r0 = _vec3(ref_r0_m, "ref r0")
+    v0 = _vec3(ref_v0_m_s, "ref v0")
+    rho = _vec3(rel_r0_m, "relativo r0")
+    rho_dot = _vec3(rel_v0_m_s, "relativo v0")
+    dt = _dec(dt_s, "dt")
+    mu = _pos(mu_m3_s2, "mu")
+    h = _pos(step_s, "paso")
+    if dt < 0:
+        raise _fail(ControlStatus.INVALID, "dt >= 0")
+    ctx = make_context()
+    if dt == 0:
+        return rho, rho_dot
+    steps = _steps_for(dt, h)
+    if steps > 2_000_000:
+        raise _fail(ControlStatus.UNSUPPORTED, "demasiados pasos LVDT")
+    hh = ctx.divide(dt, steps)
+    t = _D(0)
+
+    def deriv(tt, rr, vv):
+        return vv, _lvdt_accel(tt, rr, vv, r0, v0, mu, linearized, ctx)
+
+    for _ in range(steps):
+        k1r, k1v = deriv(t, rho, rho_dot)
+        k2r, k2v = deriv(ctx.add(t, ctx.divide(hh, 2)),
+                         _add(ctx, rho, _scale(ctx, k1r, ctx.divide(hh, 2))),
+                         _add(ctx, rho_dot, _scale(ctx, k1v, ctx.divide(hh, 2))))
+        k3r, k3v = deriv(ctx.add(t, ctx.divide(hh, 2)),
+                         _add(ctx, rho, _scale(ctx, k2r, ctx.divide(hh, 2))),
+                         _add(ctx, rho_dot, _scale(ctx, k2v, ctx.divide(hh, 2))))
+        k4r, k4v = deriv(ctx.add(t, hh),
+                         _add(ctx, rho, _scale(ctx, k3r, hh)),
+                         _add(ctx, rho_dot, _scale(ctx, k3v, hh)))
+        rho = tuple(ctx.add(rho[i], ctx.multiply(hh, ctx.divide(
+            ctx.add(ctx.add(k1r[i], ctx.multiply(2, k2r[i])),
+                    ctx.add(ctx.multiply(2, k3r[i]), k4r[i])), 6))) for i in range(3))
+        rho_dot = tuple(ctx.add(rho_dot[i], ctx.multiply(hh, ctx.divide(
+            ctx.add(ctx.add(k1v[i], ctx.multiply(2, k2v[i])),
+                    ctx.add(ctx.multiply(2, k3v[i]), k4v[i])), 6))) for i in range(3))
+        t = ctx.add(t, hh)
+    return rho, rho_dot
+
+
+def _gmst_rad(ctx, jd: Decimal) -> Decimal:
+    from academic_core.domain.circuits.orbital.orbit_state import gmst_deg
+    return ctx.multiply(gmst_deg(jd), ctx.divide(decimal_pi(), 180))
+
+
+def _rot_z(ctx, vec: tuple, angle: Decimal) -> tuple:
+    c, s = decimal_cos(angle), decimal_sin(angle)
+    return (ctx.subtract(ctx.multiply(c, vec[0]), ctx.multiply(s, vec[1])),
+            ctx.add(ctx.multiply(s, vec[0]), ctx.multiply(c, vec[1])), vec[2])
+
+
+def _wrap_pi(ctx, x: Decimal) -> Decimal:
+    twopi = ctx.multiply(2, decimal_pi())
+    y = _mod_pos_lv(ctx, x)
+    return ctx.subtract(y, twopi) if y > decimal_pi() else y
+
+
+def _mod_pos_lv(ctx, x: Decimal) -> Decimal:
+    from decimal import ROUND_FLOOR
+    twopi = ctx.multiply(2, decimal_pi())
+    q = ctx.divide(x, twopi).to_integral_value(rounding=ROUND_FLOOR)
+    return ctx.subtract(x, ctx.multiply(q, twopi))
+
+
+def batch_od_general(*, measurements: tuple, initial_r_m: tuple, initial_v_m_s: tuple,
+                     epoch_jd: object, mu_m3_s2: object,
+                     weights: tuple | None = None,
+                     max_iterations: int = 25) -> OrbitDetermination:
+    """Batch Gauss-Newton multimedida: cada medida es (kind, estación_ECF_m, t_s, valor)
+    con kind en {'range','range_rate','azimuth','elevation'} (az/el esféricos declarados,
+    ángulos en radianes). Estaciones rotantes con GMST (``orbit_state.gmst_deg``) desde
+    el epoch JD. Pesos opcionales por medida (defecto 1 en unidades nativas)."""
+    mu = _pos(mu_m3_s2, "mu")
+    epoch = _dec(epoch_jd, "JD del epoch")
+    if len(measurements) < 6:
+        raise _fail(ControlStatus.INVALID, "≥ 6 medidas")
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) \
+            or max_iterations < 1:
+        raise _fail(ControlStatus.INVALID, "max_iterations: entero ≥ 1")
+    ctx = make_context()
+    meas = []
+    for kind, station_ecef, t_s, value in measurements:
+        if kind not in ("range", "range_rate", "azimuth", "elevation"):
+            raise _fail(ControlStatus.INVALID, f"tipo de medida desconocido: {kind}")
+        meas.append((kind, _vec3(station_ecef, "estación"), _dec(t_s, "t"), _dec(value, "valor")))
+    if weights is None:
+        wts = [_D(1)] * len(meas)
+    else:
+        if len(weights) != len(meas):
+            raise _fail(ControlStatus.INVALID, "un peso por medida")
+        wts = [_pos(w, "peso") for w in weights]
+
+    def modeled(st):
+        out = []
+        for kind, s_ecef, t_s, _val in meas:
+            prop = propagate_state(tuple(st[:3]), tuple(st[3:]), t_s, mu)
+            r_eci = _vec3(prop.r_vec, "r(t)")
+            v_eci = _vec3(prop.v_vec, "v(t)")
+            jd = ctx.add(epoch, ctx.divide(t_s, 86400))
+            gmst = _gmst_rad(ctx, jd)
+            s_eci = _rot_z(ctx, s_ecef, gmst)
+            rel = _sub(ctx, r_eci, s_eci)
+            rng = _norm(ctx, rel)
+            if kind == "range":
+                out.append(rng)
+            elif kind == "range_rate":
+                out.append(ctx.divide(_dot(ctx, rel, v_eci), rng))
+            else:
+                r_ecef = _rot_z(ctx, r_eci, ctx.minus(gmst))
+                rel_ecef = _sub(ctx, r_ecef, s_ecef)
+                from academic_core.domain.circuits.math import decimal_atan2 as _at2
+                lat = _at2(s_ecef[2], decimal_sqrt(ctx.add(ctx.multiply(s_ecef[0], s_ecef[0]),
+                                                           ctx.multiply(s_ecef[1], s_ecef[1]))))
+                lon = _at2(s_ecef[1], s_ecef[0])
+                slat, clat = decimal_sin(lat), decimal_cos(lat)
+                slon, clon = decimal_sin(lon), decimal_cos(lon)
+                east = (ctx.minus(slon), clon, _D(0))
+                north = (ctx.multiply(ctx.minus(slat), clon),
+                         ctx.multiply(ctx.minus(slat), slon), clat)
+                up = (ctx.multiply(clat, clon), ctx.multiply(clat, slon), slat)
+                ce = _dot(ctx, rel_ecef, east)
+                cn = _dot(ctx, rel_ecef, north)
+                cu = _dot(ctx, rel_ecef, up)
+                if kind == "azimuth":
+                    out.append(_mod_pos_lv(ctx, _at2(ce, cn)))
+                else:
+                    out.append(_asin_dec(ctx, ctx.divide(cu, rng)))
+        return out
+
+    def residuals_of(st):
+        mod = modeled(st)
+        res = []
+        for (kind, _s, _t, val), mval, w in zip(meas, mod, wts):
+            r_ = ctx.subtract(mval, val)
+            if kind == "azimuth":
+                r_ = _wrap_pi(ctx, r_)
+            res.append(ctx.multiply(w, r_))
+        return res
+
+    def jac_of(st, base_res):
+        steps_fd = [_D("0.5")] * 3 + [_D("0.0005")] * 3
+        jac = [[_D(0)] * 6 for _ in meas]
+        for k in range(6):
+            pert = list(st)
+            pert[k] = ctx.add(pert[k], steps_fd[k])
+            pres = residuals_of(pert)
+            for i in range(len(meas)):
+                jac[i][k] = ctx.divide(ctx.subtract(pres[i], base_res[i]), steps_fd[k])
+        return jac
+
+    state = list(_vec3(initial_r_m, "r inicial")) + list(_vec3(initial_v_m_s, "v inicial"))
+    converged = False
+    iterations = 0
+    for it in range(1, max_iterations + 1):
+        iterations = it
+        res = residuals_of(state)
+        jac = jac_of(state, res)
+        ata = [[sum((ctx.multiply(jac[i][a], jac[i][b]) for i in range(len(meas))), _D(0))
+                for b in range(6)] for a in range(6)]
+        atg = [sum((ctx.multiply(jac[i][a], res[i]) for i in range(len(meas))), _D(0))
+               for a in range(6)]
+        delta = _solve([list(row) for row in ata], [ctx.minus(v) for v in atg], ctx)
+        state = [ctx.add(state[i], delta[i]) for i in range(6)]
+        if max(ctx.abs(v) for v in delta[:3]) < _D("1E-7") and \
+                max(ctx.abs(v) for v in delta[3:]) < _D("1E-10"):
+            converged = True
+            break
+    if not converged:
+        raise _fail(ControlStatus.UNSUPPORTED, "OD multimedida sin convergencia")
+    res = residuals_of(state)
+    jac = jac_of(state, res)
+    ata = [[sum((ctx.multiply(jac[i][a], jac[i][b]) for i in range(len(meas))), _D(0))
+            for b in range(6)] for a in range(6)]
+    cov_unit = _invert_matrix([list(row) for row in ata], ctx)
+    rss = sum((ctx.multiply(v, v) for v in res), _D(0))
+    dof = len(meas) - 6
+    variance = ctx.divide(rss, dof) if dof > 0 else _D(1)
+    cov = tuple(tuple(ctx.multiply(variance, v) for v in row) for row in cov_unit)
+    rms = decimal_sqrt(ctx.divide(rss, len(meas)))
+    return OrbitDetermination(tuple(state[:3]), tuple(state[3:]), cov, rms,
+                              iterations, variance)
+
+
+def _asin_dec(ctx, x: Decimal) -> Decimal:
+    from academic_core.domain.circuits.math.trig import decimal_asin
+    return decimal_asin(x)
+
+
+@dataclass(frozen=True)
+class EncounterResult:
+    probability: CollisionProbability
+    relative_position_m: tuple
+    relative_velocity_m_s: tuple
+    primary_position_m: tuple
+    secondary_position_m: tuple
+
+
+def _stm_fd(r0, v0, dt, mu, ctx):
+    steps_fd = [_D("0.5")] * 3 + [_D("0.0005")] * 3
+    state0 = list(r0) + list(v0)
+    base = propagate_state(r0, v0, dt, mu)
+    cols = []
+    for k in range(6):
+        pert = list(state0)
+        pert[k] = ctx.add(pert[k], steps_fd[k])
+        prop = propagate_state(tuple(pert[:3]), tuple(pert[3:]), dt, mu)
+        d_state = list(prop.r_vec) + list(prop.v_vec)
+        b_state = list(base.r_vec) + list(base.v_vec)
+        cols.append([ctx.divide(ctx.subtract(d_state[i], b_state[i]), steps_fd[k])
+                     for i in range(6)])
+    # Phi[i][k] = cols[k][i]
+    return [[cols[k][i] for k in range(6)] for i in range(6)], base
+
+
+def _pos_covariance_from_6x6(phi, cov6, ctx):
+    # Cpos[a][b] = sum_{i,j} Phi[a][i] C[i][j] Phi[b][j]  (a,b en 0..2)
+    out = [[_D(0)] * 3 for _ in range(3)]
+    for a in range(3):
+        for b in range(3):
+            acc = _D(0)
+            for i in range(6):
+                for j in range(6):
+                    acc = ctx.add(acc, ctx.multiply(ctx.multiply(phi[a][i], phi[b][j]),
+                                                    cov6[i][j]))
+            out[a][b] = acc
+    return out
+
+
+def collision_probability_at_encounter(*, state_primary: tuple, covariance_primary_6x6: tuple,
+                                       state_secondary: tuple, covariance_secondary_6x6: tuple,
+                                       dt_s: object, mu_m3_s2: object,
+                                       hard_body_radius_m: object) -> EncounterResult:
+    """Pc en el encuentro tras propagar ambos estados (Kepler) y sus covarianzas 6x6 con
+    el STM por diferencias finitas hasta el epoch de encuentro (dt desde el epoch común)."""
+    mu = _pos(mu_m3_s2, "mu")
+    dt = _dec(dt_s, "dt")
+    ctx = make_context()
+    r1 = _vec3(state_primary[0], "r1"); v1 = _vec3(state_primary[1], "v1")
+    r2 = _vec3(state_secondary[0], "r2"); v2 = _vec3(state_secondary[1], "v2")
+    c1 = tuple(tuple(_dec(v, "cov1") for v in row) for row in covariance_primary_6x6)
+    c2 = tuple(tuple(_dec(v, "cov2") for v in row) for row in covariance_secondary_6x6)
+    if len(c1) != 6 or len(c2) != 6:
+        raise _fail(ControlStatus.INVALID, "covarianzas 6x6")
+    phi1, prop1 = _stm_fd(r1, v1, dt, mu, ctx)
+    phi2, prop2 = _stm_fd(r2, v2, dt, mu, ctx)
+    covp1 = _pos_covariance_from_6x6(phi1, c1, ctx)
+    covp2 = _pos_covariance_from_6x6(phi2, c2, ctx)
+    rel_r = _sub(ctx, _vec3(prop1.r_vec, "r1(t)"), _vec3(prop2.r_vec, "r2(t)"))
+    rel_v = _sub(ctx, _vec3(prop1.v_vec, "v1(t)"), _vec3(prop2.v_vec, "v2(t)"))
+    result = collision_probability(
+        relative_position_m=rel_r, relative_velocity_m_s=rel_v,
+        covariance_primary_m2=tuple(tuple(row) for row in covp1),
+        covariance_secondary_m2=tuple(tuple(row) for row in covp2),
+        hard_body_radius_m=hard_body_radius_m)
+    return EncounterResult(result, rel_r, rel_v, _vec3(prop1.r_vec, "r1(t)"),
+                           _vec3(prop2.r_vec, "r2(t)"))
+
+
+# --- Estructuras básicas y Prandtl-Meyer -----------------------------------------------------
+
+def euler_buckling_load_n(*, youngs_modulus_pa: object, second_moment_m4: object,
+                          length_m: object, end_factor_k: object = 1) -> Decimal:
+    """Carga crítica de Euler Pcr = π²EI/(KL)² (columna ideal, K como dato)."""
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    inertia = _pos(second_moment_m4, "segundo momento")
+    length = _pos(length_m, "longitud")
+    kfac = _pos(end_factor_k, "factor de extremos K")
+    ctx = make_context()
+    leff = ctx.multiply(kfac, length)
+    num = ctx.multiply(ctx.multiply(ctx.multiply(decimal_pi(), decimal_pi()), e_mod), inertia)
+    return ctx.divide(num, ctx.multiply(leff, leff))
+
+
+def cantilever_beam_frequency_hz(*, youngs_modulus_pa: object, second_moment_m4: object,
+                                 density_kg_m3: object, area_m2: object,
+                                 length_m: object) -> Decimal:
+    """Frecuencia propia fundamental de viga en voladizo: f1 = (1.875²/2π)·√(EI/(ρA·L⁴))."""
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    inertia = _pos(second_moment_m4, "segundo momento")
+    rho = _pos(density_kg_m3, "densidad")
+    area = _pos(area_m2, "área")
+    length = _pos(length_m, "longitud")
+    ctx = make_context()
+    ratio = ctx.divide(ctx.multiply(e_mod, inertia),
+                       ctx.multiply(ctx.multiply(rho, area), ctx.power(length, 4)))
+    return ctx.multiply(ctx.divide(ctx.power(_D("1.8751040687"), 2),
+                                   ctx.multiply(2, decimal_pi())),
+                        decimal_sqrt(ratio))
+
+
+def thin_wall_vessel_thickness_m(*, pressure_pa: object, radius_m: object,
+                                 allowable_stress_pa: object,
+                                 joint_efficiency: object = 1,
+                                 safety_factor: object = 1) -> Decimal:
+    """Espesor de pared delgada (Barlow): t = P·r·FS/(σ_allow·e_joint)."""
+    p = _nonneg(pressure_pa, "presión")
+    r = _pos(radius_m, "radio")
+    sigma = _pos(allowable_stress_pa, "tensión admisible")
+    eff = _dec(joint_efficiency, "eficiencia de junta")
+    fs = _pos(safety_factor, "factor de seguridad")
+    if not (0 < eff <= 1):
+        raise _fail(ControlStatus.INVALID, "eficiencia de junta en (0, 1]")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(ctx.multiply(p, r), fs), ctx.multiply(sigma, eff))
+
+
+def von_mises_mpa(*, s1_mpa: object, s2_mpa: object, s3_mpa: object) -> Decimal:
+    """Von Mises desde tensiones principales (MPa): √[½((s1−s2)²+(s2−s3)²+(s3−s1)²)]."""
+    s = [_dec(s1_mpa, "s1"), _dec(s2_mpa, "s2"), _dec(s3_mpa, "s3")]
+    ctx = make_context()
+    inside = _D(0)
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        d = ctx.subtract(s[i], s[j])
+        inside = ctx.add(inside, ctx.multiply(d, d))
+    return decimal_sqrt(ctx.divide(inside, 2))
+
+
+def prandtl_meyer_rad(*, mach: object, gamma: object) -> Decimal:
+    """Función de Prandtl-Meyer ν(M) (rad): √((γ+1)/(γ−1))·atan(√((γ−1)/(γ+1)(M²−1))) − atan(√(M²−1))."""
+    m = _pos(mach, "Mach")
+    g = _pos(gamma, "γ")
+    ctx = make_context()
+    if m < 1:
+        raise _fail(ControlStatus.INVALID, "Mach >= 1 para Prandtl-Meyer")
+    if g <= 1:
+        raise _fail(ControlStatus.INVALID, "γ > 1")
+    from academic_core.domain.circuits.math import decimal_atan2 as _at2
+    ratio = ctx.divide(ctx.add(g, 1), ctx.subtract(g, 1))
+    m2m1 = ctx.subtract(ctx.multiply(m, m), 1)
+    return ctx.subtract(ctx.multiply(decimal_sqrt(ratio),
+                                     _at2(decimal_sqrt(ctx.multiply(ctx.divide(1, ratio), m2m1)), 1)),
+                        _at2(decimal_sqrt(m2m1), 1))
+
+
+def mach_from_prandtl_meyer_rad(*, nu_rad: object, gamma: object,
+                                initial_mach: object = 2,
+                                tolerance: object = _D("1E-12")) -> Decimal:
+    """Inversión de Prandtl-Meyer por Newton (derivada numérica Decimal)."""
+    nu_t = _nonneg(nu_rad, "ν")
+    g = _pos(gamma, "γ")
+    m = _pos(initial_mach, "Mach inicial")
+    tol = _pos(tolerance, "tolerancia")
+    ctx = make_context()
+    if m < 1:
+        m = _D(1) + _D("1E-9")
+    for _ in range(100):
+        f = ctx.subtract(prandtl_meyer_rad(mach=m, gamma=g), nu_t)
+        if ctx.abs(f) < tol:
+            return m
+        hstep = ctx.multiply(_D("1E-6"), m)
+        dnu = ctx.divide(ctx.subtract(prandtl_meyer_rad(mach=ctx.add(m, hstep), gamma=g),
+                                      prandtl_meyer_rad(mach=m, gamma=g)), hstep)
+        if dnu == 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "derivada nula en inversión Prandtl-Meyer")
+        m = ctx.add(m, ctx.minus(ctx.divide(f, dnu)))
+        if m < 1:
+            m = _D(1) + _D("1E-9")
+    raise _fail(ControlStatus.UNSUPPORTED, "inversión Prandtl-Meyer sin converger")
