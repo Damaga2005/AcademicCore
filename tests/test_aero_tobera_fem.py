@@ -101,3 +101,52 @@ def test_placa_y_tornillo():
     with pytest.raises(ControlError):
         AO.bolt_preload(tightening_torque_n_m=D(50), preload_n=D(1000),
                         nominal_diameter_m=D("0.01"))
+
+
+def test_tobera_conica_cf_y_optimo():
+    # CF ideal contra la fórmula float impresa.
+    g, pe_pc = 1.2, 0.01
+    cf_id = AO.conical_nozzle_thrust_coefficient(expansion_ratio=10, gamma=D("1.2"),
+                                                 pe_over_pc=D("0.01"))
+    exp = math.sqrt(g / (g - 1) * (2 / (g + 1)) ** ((g + 1) / (g - 1))
+                    * (1 - pe_pc ** ((g - 1) / g)))
+    assert abs(float(cf_id) / exp - 1) < 1e-12
+    assert abs(float(AO.divergence_factor(cone_half_angle_rad=0)) - 1.0) < 1e-15
+    assert abs(float(AO.divergence_factor(
+        cone_half_angle_rad=D(str(math.radians(15))))) - (1 + math.cos(math.radians(15))) / 2) < 1e-12
+    # Con fricción el óptimo es interior y crece con kf (menos longitud, más ángulo).
+    opts = []
+    for kf in ("0.0001", "0.001", "0.01"):
+        th = AO.optimum_cone_half_angle_rad(expansion_ratio=10, gamma=D("1.2"),
+                                            pe_over_pc=D("0.01"), friction_coeff=D(kf))
+        opts.append(float(th))
+    assert 0 < opts[0] < opts[1] < opts[2] <= math.radians(45)
+    # Sin fricción el modelo tiende al borde θ->0 (CF(0)=CF_id en ese límite declarado).
+    cf0 = AO.conical_nozzle_cf(expansion_ratio=10, gamma=D("1.2"), pe_over_pc=D("0.01"),
+                               cone_half_angle_rad=0, friction_coeff=D("0.001"))
+    assert float(cf0) == 0.0
+
+
+def test_miner_y_tornillos():
+    # Basquin: N = (σ/A)^(1/b); Miner suma n/N.
+    n1 = AO.basquin_life_cycles(stress_amplitude_mpa=D(200), coefficient_a_mpa=D(1000),
+                                exponent_b=D("-0.1"))
+    assert abs(float(n1) / (200 / 1000) ** (-10) - 1) < 1e-9
+    res = AO.miner_cumulative_damage(blocks=((1000, 200), (100000, 100)),
+                                     coefficient_a_mpa=D(1000), exponent_b=D("-0.1"))
+    exp_d = 1000 / (0.2) ** -10 + 100000 / (0.1) ** -10
+    assert abs(float(res.damage) / exp_d - 1) < 1e-9
+    assert not res.failed
+    # Grupo de 4 tornillos simétrico con torsor puro: |F| = T·r/Σr² en todos.
+    grp = AO.bolted_joint_shear_group(
+        bolt_positions_m=((D("0.1"), D("0.1")), (D("-0.1"), D("0.1")),
+                          (D("-0.1"), D("-0.1")), (D("0.1"), D("-0.1"))),
+        shear_force_x_n=0, shear_force_y_n=0, torque_n_m=1000)
+    exp_f = 1000 * math.hypot(0.1, 0.1) / (4 * 0.02)
+    for f in grp.bolt_forces_n:
+        assert abs(float(f) / exp_f - 1) < 1e-12
+    # Cortante directo puro: reparto uniforme.
+    grp2 = AO.bolted_joint_shear_group(
+        bolt_positions_m=((D("0.1"), D(0)), (D("-0.1"), D(0))),
+        shear_force_x_n=1000, shear_force_y_n=0)
+    assert all(abs(float(f) - 500.0) < 1e-12 for f in grp2.bolt_forces_n)

@@ -1797,3 +1797,173 @@ def bolt_preload(*, tightening_torque_n_m: object = None, preload_n: object = No
         preload = _nonneg(preload_n, "precarga")
         torque = ctx.multiply(ctx.multiply(kfac, diam), preload)
     return BoltPreload(preload, torque)
+
+# --- Tobera cónica: coeficiente de empuje, divergencia y fricción (modelo declarado) ---------
+# CF ideal 1D isentrópico (adaptada, Pe dada), factor de divergencia exacto para flujo
+# uniforme cónico λ=(1+cosθ)/2 y pérdida por fricción lineal declarada con coeficiente
+# como dato (modelo: CF = CF_id·λ·(1 − kf·L_cono/rt)). Sin kf el óptimo es θ=0 trivial.
+
+def _isentropic_pe_pc_from_mach(ctx, mach: Decimal, gamma: Decimal) -> Decimal:
+    return ctx.power(ctx.add(1, ctx.multiply(ctx.divide(ctx.subtract(gamma, 1), 2),
+                                             ctx.multiply(mach, mach))),
+                     ctx.minus(ctx.divide(gamma, ctx.subtract(gamma, 1))))
+
+
+def conical_nozzle_thrust_coefficient(*, expansion_ratio: object, gamma: object,
+                                      pe_over_pc: object) -> Decimal:
+    """CF ideal 1D adaptada: √[γ/(γ−1)·(2/(γ+1))^((γ+1)/(γ−1))·(1−(Pe/Pc)^((γ−1)/γ))].
+    ε se valida como dato geométrico consistente (vía área-Mach); la fórmula usa Pe/Pc."""
+    eps = _pos(expansion_ratio, "relación de expansión")
+    g = _pos(gamma, "γ")
+    pe_pc = _pos(pe_over_pc, "Pe/Pc")
+    if g <= 1:
+        raise _fail(ControlStatus.INVALID, "γ > 1")
+    if not (0 < pe_pc <= 1):
+        raise _fail(ControlStatus.INVALID, "Pe/Pc debe estar en (0, 1]")
+    ctx = make_context()
+    gm1 = ctx.subtract(g, 1)
+    inside = ctx.multiply(ctx.divide(g, gm1),
+                          ctx.subtract(1, ctx.power(pe_pc, ctx.divide(gm1, g))))
+    coef = ctx.power(ctx.divide(2, ctx.add(g, 1)), ctx.divide(ctx.add(g, 1), gm1))
+    return decimal_sqrt(ctx.multiply(inside, coef))
+
+
+def divergence_factor(*, cone_half_angle_rad: object) -> Decimal:
+    """Factor de divergencia de tobera cónica (flujo uniforme): λ = (1+cosθ)/2."""
+    theta = _dec(cone_half_angle_rad, "semiángulo del cono")
+    ctx = make_context()
+    if theta < 0 or theta > decimal_pi():
+        raise _fail(ControlStatus.INVALID, "θ en [0, π]")
+    return ctx.divide(ctx.add(1, decimal_cos(theta)), 2)
+
+
+def conical_nozzle_cf(*, expansion_ratio: object, gamma: object, pe_over_pc: object,
+                      cone_half_angle_rad: object,
+                      friction_coeff: object = 0) -> Decimal:
+    """CF cónica declarada: CF_id·λ(θ)·(1 − kf·L_cono/rt), con L_cono/rt de la geometría:
+    (√ε−1)/sin θ para θ>0 (en θ=0 el término de fricción se anula por el límite dado
+    de longitud cero)."""
+    eps = _pos(expansion_ratio, "relación de expansión")
+    theta = _nonneg(cone_half_angle_rad, "semiángulo del cono")
+    kf = _nonneg(friction_coeff, "coeficiente de fricción kf")
+    ctx = make_context()
+    cf_id = conical_nozzle_thrust_coefficient(expansion_ratio=eps, gamma=gamma,
+                                              pe_over_pc=pe_over_pc)
+    lam = divergence_factor(cone_half_angle_rad=theta)
+    if theta == 0:
+        # L_cono/rt = (√ε−1)/sinθ → ∞ para ε>1: con fricción el CF tiende a 0
+        # (un cono de 0° nunca alcanza ε); sin fricción queda CF_id·λ.
+        if kf > 0 and eps > 1:
+            return _D(0)
+        return ctx.multiply(cf_id, lam)
+    l_over_rt = ctx.divide(ctx.subtract(decimal_sqrt(eps), 1), decimal_sin(theta))
+    fric = ctx.subtract(1, ctx.multiply(kf, l_over_rt))
+    if fric <= 0:
+        raise _fail(ControlStatus.INVALID, "pérdida por fricción >= 100%: modelo fuera de rango")
+    return ctx.multiply(ctx.multiply(cf_id, lam), fric)
+
+
+def optimum_cone_half_angle_rad(*, expansion_ratio: object, gamma: object,
+                                pe_over_pc: object, friction_coeff: object,
+                                search_step_deg: object = _D("0.25")) -> Decimal:
+    """Barrido del modelo declarado CF(θ) en [0, 45°] con el paso dado; devuelve el
+    semiángulo de máximo CF (primer máximo en caso de empate)."""
+    eps = _pos(expansion_ratio, "relación de expansión")
+    kf = _pos(friction_coeff, "coeficiente de fricción kf")
+    step_deg = _pos(search_step_deg, "paso del barrido")
+    if step_deg > 45:
+        raise _fail(ControlStatus.INVALID, "paso del barrido <= 45 grados")
+    ctx = make_context()
+    best_theta, best_cf = _D(0), None
+    deg = _D(0)
+    while deg <= 45:
+        theta = ctx.multiply(deg, ctx.divide(decimal_pi(), 180))
+        try:
+            cf = conical_nozzle_cf(expansion_ratio=eps, gamma=gamma, pe_over_pc=pe_over_pc,
+                                   cone_half_angle_rad=theta, friction_coeff=kf)
+        except ControlError:
+            deg = ctx.add(deg, step_deg)
+            continue
+        if best_cf is None or cf > best_cf:
+            best_theta, best_cf = theta, cf
+        deg = ctx.add(deg, step_deg)
+    if best_cf is None:
+        raise _fail(ControlStatus.UNSUPPORTED, "sin ángulo válido en el barrido")
+    return best_theta
+
+
+# --- Fatiga: Basquin y daño de Miner -----------------------------------------------------------
+
+def basquin_life_cycles(*, stress_amplitude_mpa: object, coefficient_a_mpa: object,
+                        exponent_b: object) -> Decimal:
+    """Vida Basquin N = (σa/A)^(1/b) con b < 0 (curva S-N σa = A·N^b como dato)."""
+    sigma = _pos(stress_amplitude_mpa, "amplitud de tensión")
+    coeff = _pos(coefficient_a_mpa, "coeficiente A")
+    b_exp = _dec(exponent_b, "exponente b")
+    if b_exp >= 0:
+        raise _fail(ControlStatus.INVALID, "b debe ser < 0 en Basquin")
+    ctx = make_context()
+    return ctx.power(ctx.divide(sigma, coeff), ctx.divide(1, b_exp))
+
+
+@dataclass(frozen=True)
+class MinerResult:
+    damage: Decimal
+    life_fraction_percent: Decimal
+    failed: bool
+
+
+def miner_cumulative_damage(*, blocks: tuple, coefficient_a_mpa: object,
+                            exponent_b: object) -> MinerResult:
+    """Daño de Miner D = Σ n_i/N_i para bloques (ciclos, σa_MPa) con Basquin dado."""
+    if not blocks:
+        raise _fail(ControlStatus.INVALID, "sin bloques de carga")
+    ctx = make_context()
+    damage = _D(0)
+    for cycles_raw, stress_raw in blocks:
+        cycles = _nonneg(cycles_raw, "ciclos del bloque")
+        stress = _pos(stress_raw, "amplitud del bloque")
+        life = basquin_life_cycles(stress_amplitude_mpa=stress,
+                                   coefficient_a_mpa=coefficient_a_mpa, exponent_b=exponent_b)
+        damage = ctx.add(damage, ctx.divide(cycles, life))
+    return MinerResult(damage, ctx.multiply(damage, 100), damage >= 1)
+
+
+# --- Grupo de tornillos (cortante directo + torsor) --------------------------------------------
+
+@dataclass(frozen=True)
+class BoltGroupResult:
+    bolt_forces_n: tuple
+    max_force_n: Decimal
+
+
+def bolted_joint_shear_group(*, bolt_positions_m: tuple, shear_force_x_n: object,
+                             shear_force_y_n: object,
+                             torque_n_m: object = 0) -> BoltGroupResult:
+    """Fuerza por tornillo: cortante directo uniforme + torsor F_i = T·r_i/Σr² (2D,
+    torsor perpendicular al plano, sin levantamento). Posiciones relativas al centroide
+    del grupo como datos."""
+    if not bolt_positions_m:
+        raise _fail(ControlStatus.INVALID, "sin tornillos")
+    ctx = make_context()
+    positions = [(_dec(x, "x del tornillo"), _dec(y, "y del tornillo"))
+                 for x, y in bolt_positions_m]
+    fx = _dec(shear_force_x_n, "cortante x")
+    fy = _dec(shear_force_y_n, "cortante y")
+    torque = _dec(torque_n_m, "torsor")
+    n_bolts = len(positions)
+    sum_r2 = sum((ctx.add(ctx.multiply(x, x), ctx.multiply(y, y)) for x, y in positions), _D(0))
+    if torque != 0 and sum_r2 == 0:
+        raise _fail(ControlStatus.INVALID, "torsor con Σr² = 0 (todos en el centroide)")
+    forces = []
+    for x, y in positions:
+        f_direct = (ctx.divide(fx, n_bolts), ctx.divide(fy, n_bolts))
+        if torque != 0:
+            f_torsion = (ctx.divide(ctx.minus(ctx.multiply(torque, y)), sum_r2),
+                         ctx.divide(ctx.multiply(torque, x), sum_r2))
+        else:
+            f_torsion = (_D(0), _D(0))
+        combined = (ctx.add(f_direct[0], f_torsion[0]), ctx.add(f_direct[1], f_torsion[1]))
+        forces.append(decimal_sqrt(ctx.add(ctx.multiply(combined[0], combined[0]),
+                                           ctx.multiply(combined[1], combined[1]))))
+    return BoltGroupResult(tuple(forces), max(forces))

@@ -196,6 +196,16 @@ todo lo construido desde la ampliación 1 (sigue ORACULO; puertas sin cambios).
 
 **Huecos que quedan:** MoC completo de tobera, efeméride de flujo solar,
 FEM 2D/3D y uniones, fatiga espectral, y validación oficial (ORACULO; puertas sin cambios).
+
+### Ampliación 5 (2026-12-10, también sin certificar)
+
+- **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
+  declarado de fricción lineal con coeficiente como dato; barrido del ángulo
+  óptimo (crece con la fricción, como debe). El MoC completo con reflexiones
+  sigue hueco declarado: reconstruirlo de memoria sin fuente verificable
+  produciría un contorno falso con aspecto correcto.
+- **Fatiga**: Basquin y daño de Miner. **Grupo de tornillos**: cortante directo
+  más torsor F_i = T·r_i/Σr².
 ## 9. Documentos relacionados
 
 - `AEROSPACE_CERTIFICACION_A01_A03.md`: salida completa de la puerta, ítem a ítem.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: quinta capa (tobera cónica CF/óptimo, Miner, tornillos)
+
+- CF cónica con divergencia y fricción declarada + barrido de ángulo óptimo; Basquin/Miner; grupo de tornillos cortante+torsor.
+- El MoC completo de tobera queda hueco declarado (no se fabrica sin fuente verificable).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — AerospaceLab: cuarta capa (contorno bell Huzel-Rao, FEM barra, placa, tornillos)
 
 - Contorno bell con arco de garganta + cono + Hermite (aproximación declarada; MoC completo sigue hueco), Mach área-Mach por Newton.
