@@ -7,15 +7,15 @@ Fecha: 2026-12-08 · Colección: MIT_612 · 15 casos intentados (máximo permiti
 | Estado | Nº | Casos |
 |---|---|---|
 | En alcance (intentados) | 15 | MIT-612-01 … MIT-612-15 |
-| Coincide | 9 | 01, 02, 03, 04, 05, 08, 09, 10, 11 |
+| Coincide | 10 | 01, 02, 03, 04, 05, 08, 09, 10, 11, 14 |
 | Discrepa | 1 | 15 |
 | Parcial | 3 | 06, 12, 13 |
-| No soportado | 2 | 07, 14 |
+| No soportado | 1 | 07 |
 | Excluido | 0 | — |
 
-Revisión del 2026-12-10: MIT-612-04 pasa de no soportado a coincide (`calc_dopado_desde_resistividad`).
+Revisión del 2026-12-10: MIT-612-04 (`calc_dopado_desde_resistividad`) y MIT-612-14 (`calc_mos_canal` sin µ) pasan de no soportado a coincide.
 
-Solo los 9 «coincide» cuentan como resueltos por el motor. Este conjunto valida únicamente
+Solo los 10 «coincide» cuentan como resueltos por el motor. Este conjunto valida únicamente
 esos ejercicios, no el motor en general.
 
 ## Fuentes usadas

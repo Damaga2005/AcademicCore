@@ -46,9 +46,50 @@ def _q(txt: str, unidad: str, que: str) -> Decimal:
     return _qdec(Fraction(_base(_mag(txt, unidad, que))))
 
 
+#: unidades compuestas que acepta la calculadora inversa (las de los enunciados), con su
+#: factor al SI; un número sin unidad se toma en SI
+_UNIDADES_COMPUESTAS = {
+    "resistividad": {"ω·m": 1, "ohm*m": 1, "ohm·m": 1, "ωm": 1, "ohmm": 1,
+                     "ω·cm": Fraction(1, 100), "ohm*cm": Fraction(1, 100),
+                     "ohm·cm": Fraction(1, 100), "ωcm": Fraction(1, 100), "ohmcm": Fraction(1, 100)},
+    "conductividad": {"s/m": 1, "s/cm": 100, "(ω·cm)^-1": 100, "(ohm*cm)^-1": 100,
+                      "(ω·m)^-1": 1, "(ohm*m)^-1": 1},
+    "concentracion": {"m^-3": 1, "m-3": 1, "1/m^3": 1, "m⁻³": 1,
+                      "cm^-3": 10**6, "cm-3": 10**6, "1/cm^3": 10**6, "cm⁻³": 10**6},
+    "permitividad": {"f/m": 1, "f/cm": 100},
+    "capacidad_area": {"f/m^2": 1, "f/m2": 1, "f/cm^2": 10**4, "f/cm2": 10**4},
+    "carga_area": {"c/m^2": 1, "c/m2": 1, "c/cm^2": 10**4, "c/cm2": 10**4},
+    "difusividad": {"m^2/s": 1, "m2/s": 1, "cm^2/s": Fraction(1, 10**4), "cm2/s": Fraction(1, 10**4)},
+    "generacion": {"m^-3s^-1": 1, "m^-3/s": 1, "1/(m^3*s)": 1,
+                   "cm^-3s^-1": 10**6, "cm^-3/s": 10**6, "1/(cm^3*s)": 10**6, "pares/(cm^3*s)": 10**6},
+    "movilidad": {"m^2/(v*s)": 1, "m^2/v/s": 1, "m2/vs": 1, "m^2/vs": 1, "m²/v·s": 1, "m²/(v·s)": 1,
+                  "cm^2/(v*s)": Fraction(1, 10**4), "cm^2/v/s": Fraction(1, 10**4),
+                  "cm2/vs": Fraction(1, 10**4), "cm^2/vs": Fraction(1, 10**4),
+                  "cm²/v·s": Fraction(1, 10**4), "cm²/(v·s)": Fraction(1, 10**4),
+                  "cm2/v/s": Fraction(1, 10**4), "cm2/(v*s)": Fraction(1, 10**4)},
+}
+
+
 def _num(txt: str, que: str) -> Decimal:
-    """Número plano SI (concentraciones, N, k): precedente dB/geo."""
-    return _qdec(Fraction(_base(_mag(txt, "1", que))))
+    """Número plano SI (concentraciones, N, k): precedente dB/geo.
+
+    Desde 2026-12-10 admite también las unidades compuestas de los enunciados de
+    dispositivos (``cm^-3``, ``F/cm``, ``cm^2/(V*s)``, ``C/cm^2``…, tabla
+    ``_UNIDADES_COMPUESTAS``) y las pasa al SI; una unidad que no está en la tabla sigue
+    siendo un error."""
+    try:
+        return _qdec(Fraction(_base(_mag(txt, "1", que))))
+    except EntradaInvalida:
+        partes = str(txt).strip().split(None, 1)
+        if len(partes) == 2:
+            u = partes[1].replace(" ", "").lower()
+            for tabla in _UNIDADES_COMPUESTAS.values():
+                if u in tabla:
+                    try:
+                        return _qdec(Fraction(partes[0]) * Fraction(tabla[u]))
+                    except (ValueError, ZeroDivisionError):
+                        break
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -129,24 +170,6 @@ def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0",
 # ---------------------------------------------------------------------------
 # Inversa: resistividad (o conductividad) → concentraciones y dopado (2026-12-10)
 # ---------------------------------------------------------------------------
-
-#: unidades compuestas que acepta la calculadora inversa (las de los enunciados), con su
-#: factor al SI; un número sin unidad se toma en SI
-_UNIDADES_COMPUESTAS = {
-    "resistividad": {"ω·m": 1, "ohm*m": 1, "ohm·m": 1, "ωm": 1, "ohmm": 1,
-                     "ω·cm": Fraction(1, 100), "ohm*cm": Fraction(1, 100),
-                     "ohm·cm": Fraction(1, 100), "ωcm": Fraction(1, 100), "ohmcm": Fraction(1, 100)},
-    "conductividad": {"s/m": 1, "s/cm": 100, "(ω·cm)^-1": 100, "(ohm*cm)^-1": 100,
-                      "(ω·m)^-1": 1, "(ohm*m)^-1": 1},
-    "concentracion": {"m^-3": 1, "m-3": 1, "1/m^3": 1, "m⁻³": 1,
-                      "cm^-3": 10**6, "cm-3": 10**6, "1/cm^3": 10**6, "cm⁻³": 10**6},
-    "movilidad": {"m^2/(v*s)": 1, "m^2/v/s": 1, "m2/vs": 1, "m^2/vs": 1, "m²/v·s": 1, "m²/(v·s)": 1,
-                  "cm^2/(v*s)": Fraction(1, 10**4), "cm^2/v/s": Fraction(1, 10**4),
-                  "cm2/vs": Fraction(1, 10**4), "cm^2/vs": Fraction(1, 10**4),
-                  "cm²/v·s": Fraction(1, 10**4), "cm²/(v·s)": Fraction(1, 10**4),
-                  "cm2/v/s": Fraction(1, 10**4), "cm2/(v*s)": Fraction(1, 10**4)},
-}
-
 
 def _compuesta(txt, clase: str, que: str) -> Decimal:
     """«10 Ω·cm», «1e10 cm^-3», «1350 cm^2/(V*s)»… al SI (Decimal); un número solo, en SI.
@@ -257,6 +280,85 @@ def calc_dopado_desde_resistividad(rho=None, sigma=None, tipo: str = "n", mu_n=N
                 "m⁻³ (y cm⁻³ en *_cm3)/Ω·m",
                 hipotesis=("dopado de un solo tipo, ionización completa",
                            "movilidades dadas o de libro, sin μ(N)"))
+
+
+# ---------------------------------------------------------------------------
+# Generación-recombinación uniforme: exceso estacionario y su decaimiento (2026-12-10)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-exceso-portadores", "dispositivos", "Generación uniforme: exceso estacionario y decaimiento",
+    (("G", "m⁻³s⁻¹"), ("tau", "s"), ("t", "s"), ("Nd", "1"), ("Na", "1")),
+    ("exceso", "exceso_t", "n", "p", "n_t", "p_t"),
+    "baja inyección (exceso ≪ mayoritarios), generación y vida media uniformes, sin difusión",
+    "dδ/dt = G − δ/τ: estacionario δ = G·τ; tras apagar, δ(t) = G·τ·e^(−t/τ)",
+    "integración numérica de dδ/dt (RK4) hasta el estacionario y durante el apagado", "DE"))
+
+
+def calc_exceso_portadores(g, tau, t=None, nd: str = "0", na: str = "0", ni=None):
+    """Exceso de portadores (``δn = δp``) con generación uniforme ``G`` y vida media de
+    minoritarios ``τ``: el estacionario ``G·τ`` y, si se da ``t``, el que queda ``t`` después
+    de apagar la generación, ``G·τ·e^(−t/τ)``. Con el dopado (y ``ni``) da también ``n`` y
+    ``p`` totales. ``G`` admite ``cm^-3s^-1`` y las concentraciones ``cm^-3``; las salidas
+    van en m⁻³ y también en cm⁻³ (``*_cm3``). Se avisa (``baja_inyeccion``) si el exceso no es
+    pequeño frente a los mayoritarios: entonces τ no sería constante."""
+    calc = CALC["CI-CALC-exceso-portadores"]
+    G = _num(g, "G (m⁻³s⁻¹)")
+    TAU = _q(tau, "s", "τ")
+    if G < 0 or TAU <= 0:
+        raise EntradaInvalida("G ≥ 0 y τ > 0")
+    T = _q(t, "s", "t") if t is not None else None
+    if T is not None and T < 0:
+        raise EntradaInvalida("t ≥ 0 (desde que se apaga la generación)")
+    Nd, Na = _num(nd, "Nd (m⁻³)"), _num(na, "Na (m⁻³)")
+    if Nd < 0 or Na < 0:
+        raise EntradaInvalida("Nd y Na ≥ 0")
+    tr = Traza()
+    with con_precision():
+        d0 = G * TAU
+        dt = d0 * (-(T / TAU)).exp() if T is not None else None
+        cm3 = Decimal(10) ** 6
+        out = {"exceso": d0, "exceso_cm3": d0 / cm3}
+        if dt is not None:
+            out.update({"exceso_t": dt, "exceso_t_cm3": dt / cm3})
+        if ni is not None or Nd or Na:
+            n_i = _num(ni, "ni (m⁻³)") if ni is not None else NI_SI_300
+            dif = Nd - Na
+            n0 = (dif + (dif * dif + 4 * n_i * n_i).sqrt()) / 2
+            p0 = n_i * n_i / n0
+            out.update({"n0": n0, "p0": p0, "n": n0 + d0, "p": p0 + d0,
+                        "n_cm3": (n0 + d0) / cm3, "p_cm3": (p0 + d0) / cm3})
+            if dt is not None:
+                out.update({"n_t": n0 + dt, "p_t": p0 + dt,
+                            "n_t_cm3": (n0 + dt) / cm3, "p_t_cm3": (p0 + dt) / cm3})
+            mayor = max(n0, p0)
+            out["baja_inyeccion"] = d0 <= mayor / 10
+    tr.anade("exceso", "dδ/dt = G − δ/τ", despues=f"δ = {d0} m⁻³" + (f"; δ(t) = {dt}" if dt is not None else ""),
+             motivo="estacionario: generación = recombinación; apagado: decaimiento exponencial")
+    # segundo camino: RK4 de dδ/dt = G − δ/τ desde 0 durante 60·τ (e^−60 ≈ 1e-26) y, con t,
+    # apagado durante t; paso τ/200
+    with con_precision():
+        h = TAU / 200
+        f_on = lambda d: G - d / TAU            # noqa: E731
+        f_off = lambda d: -d / TAU              # noqa: E731
+
+        def rk4(d, f, pasos, paso):
+            for _ in range(pasos):
+                k1 = f(d)
+                k2 = f(d + paso * k1 / 2)
+                k3 = f(d + paso * k2 / 2)
+                k4 = f(d + paso * k3)
+                d = d + paso * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+            return d
+        ds = rk4(Decimal(0), f_on, 12000, h)
+        ok = abs(ds - d0) <= d0 * Decimal("1e-12") if d0 else ds == 0
+        if dt is not None and ok:
+            pasos = max(1, int(T / h))
+            dts = rk4(d0, f_off, pasos, T / pasos)
+            ok = abs(dts - dt) <= max(dt, d0 * Decimal("1e-30")) * Decimal("1e-9")
+    return _res(calc, "δ = G·τ; δ(t) = G·τ·e^(−t/τ)", out, f"G={g}, τ={tau}, t={t}", tr, ok,
+                "RK4 de dδ/dt cuadra" if ok else "DIFIERE", "m⁻³ (y cm⁻³ en *_cm3)",
+                hipotesis=("baja inyección", "G y τ uniformes, sin difusión"))
 
 
 # ---------------------------------------------------------------------------
@@ -1225,6 +1327,129 @@ def calc_jfet(idss: str, vp: str, rs: str, rd: str, vcc: str,
                 "A/V")
 
 
+registra(Calculadora(
+    "CI-CALC-jfet-diseno", "dispositivos", "JFET autopolarizado: diseño de RS y RD",
+    (("Idss", "A"), ("Vp", "V"), ("ID", "A"), ("VDD", "V"), ("VD", "V")),
+    ("VGS", "RS", "RD", "ID", "VDS", "region"),
+    "canal N, puerta a masa por RG (sin corriente), fuente con RS, drenador con RD",
+    "ID entre 0 e Idss; VD entre VS y VDD", "punto Q directo (calc_jfet) con las R diseñadas",
+    "DE"))
+
+
+def calc_jfet_diseno(idss: str, vp: str, vdd: str, vd: str, id_: str | None = None,
+                     fraccion_idss: str | None = None):
+    """Diseño inverso de la autopolarización de un JFET de canal N (2026-12-10).
+
+    Se da la corriente de drenador (``id_`` o ``fraccion_idss``, p. ej. ``"1/2"`` para
+    ``ID = IDSS/2``) y la tensión de drenador ``vd``: ``VGS = VP·(1 − √(ID/IDSS))``,
+    ``RS = −VGS/ID`` y ``RD = (VDD − VD)/ID``. ``vp`` se admite con su signo de canal N
+    (negativo) o como módulo. ``RG`` no se calcula: solo debe ser grande (la puerta no
+    lleva corriente), no hay un valor que despejar. Segundo camino: ``calc_jfet`` con las R
+    diseñadas debe dar la misma ``ID``."""
+    calc = CALC["CI-CALC-jfet-diseno"]
+    Idss = _q(idss, "A", "Idss")
+    Vp = abs(_q(vp, "V", "Vp"))
+    Vdd, Vd = _q(vdd, "V", "VDD"), _q(vd, "V", "VD")
+    if (id_ is None) == (fraccion_idss is None):
+        raise EntradaInvalida("da ID o la fracción de IDSS (una de las dos)")
+    if Idss <= 0 or Vp <= 0:
+        raise EntradaInvalida("IDSS y |VP| positivos")
+    with con_precision():
+        if id_ is not None:
+            Id = _q(id_, "A", "ID")
+        else:
+            Id = Idss * _qdec(Fraction(fraccion_idss))
+        if not 0 < Id <= Idss:
+            raise EntradaInvalida("0 < ID ≤ IDSS")
+        vgs = -Vp * (1 - (Id / Idss).sqrt())
+        rs = -vgs / Id
+        rd = (Vdd - Vd) / Id
+        vs = Id * rs
+        if rd < 0 or Vd < vs:
+            raise EntradaInvalida("VD debe quedar entre VS e VDD")
+        vds = Vd - vs
+        region = "saturación" if vds >= vgs + Vp else "triodo"
+    tr = Traza()
+    tr.anade("jfet-diseno", "VGS = VP(1 − √(ID/IDSS))",
+             despues=f"VGS = {vgs} V, RS = {rs} Ω, RD = {rd} Ω ({region})",
+             motivo="la curva de transferencia da VGS; RS y RD salen de la ley de Ohm")
+    ok, det = True, "calc_jfet con las R diseñadas da la misma ID"
+    if rs > 0:
+        try:
+            directo = calc_jfet(str(Idss), str(Vp), str(rs), str(rd) if rd > 0 else "1e-30",
+                                str(Vdd))
+            ok = abs(directo.valor["ID"] - Id) <= Id * Decimal("1e-20")
+        except EntradaInvalida as exc:
+            ok, det = False, f"el punto Q directo no resuelve ({exc})"
+    else:
+        det = "ID = IDSS: VGS = 0 y RS = 0 (no hay recta de RS que contrastar)"
+    return _res(calc, "VGS = VP(1 − √(ID/IDSS)); RS = −VGS/ID; RD = (VDD − VD)/ID",
+                {"VGS": vgs, "RS": rs, "RD": rd, "ID": Id, "VDS": vds, "region": region},
+                f"IDSS={idss}, VP={vp}, VDD={vdd}, VD={vd}", tr, ok,
+                det if ok else "DIFIERE: " + det, "V/Ω/A",
+                hipotesis=("JFET cuadrático, canal N", "puerta sin corriente (RG sin valor)"))
+
+
+registra(Calculadora(
+    "CI-CALC-diodo-ajuste", "dispositivos", "Diodo: ajuste por dos puntos (m, I0) y modelo lineal (Vγ, Rf)",
+    (("I1", "A"), ("V1", "V"), ("I2", "A"), ("V2", "V"), ("VT", "V")),
+    ("m", "I0", "Vgamma", "Rf"),
+    "I = I0·(e^(V/(m·VT)) − 1); recta V = Vγ + Rf·I por los dos puntos",
+    "polarización directa (I1, I2 > 0, V2 > V1, I2 > I1)",
+    "los dos puntos sobre la exponencial y la recta ajustadas", "DE"))
+
+
+def calc_diodo_ajuste(i1: str, v1: str, i2: str, v2: str, vt: str = "25 mV",
+                      despreciar_uno: bool = False):
+    """Parámetros de un diodo a partir de dos puntos de su característica (2026-12-10).
+
+    Exponencial: ``m = (V2 − V1)/(VT·ln(I2/I1))`` si se desprecia el «−1»
+    (``despreciar_uno=True``, lo habitual en directa); sin despreciarlo, ``m`` se halla
+    por bisección de ``(e^(V2/mVT) − 1)/(e^(V1/mVT) − 1) = I2/I1`` (la razón es monótona en m).
+    ``I0 = I1/(e^(V1/(m·VT)) − 1)``. Modelo lineal por los dos puntos: ``Rf = (V2 − V1)/(I2 − I1)``
+    y ``Vγ = V1 − Rf·I1``. Segundo camino: los dos puntos evaluados en las curvas ajustadas."""
+    calc = CALC["CI-CALC-diodo-ajuste"]
+    I1, I2 = _q(i1, "A", "I1"), _q(i2, "A", "I2")
+    V1, V2 = _q(v1, "V", "V1"), _q(v2, "V", "V2")
+    VT = _q(vt, "V", "VT")
+    if min(I1, I2, VT) <= 0 or I2 <= I1 or V2 <= V1 or V1 <= 0:
+        raise EntradaInvalida("directa: 0 < I1 < I2, 0 < V1 < V2 y VT > 0")
+    tr = Traza()
+    with con_precision():
+        r = I2 / I1
+        m_aprox = (V2 - V1) / (VT * r.ln())
+        if despreciar_uno:
+            m = m_aprox
+        else:
+            def razon(mm):
+                return ((V2 / (mm * VT)).exp() - 1) / ((V1 / (mm * VT)).exp() - 1)
+            lo, hi = m_aprox / 4, m_aprox * 4
+            if not (razon(lo) > r > razon(hi)):
+                raise EntradaInvalida("no hay m que ajuste los dos puntos con el «−1»")
+            for _ in range(300):
+                mid = (lo + hi) / 2
+                if razon(mid) > r:
+                    lo = mid
+                else:
+                    hi = mid
+            m = (lo + hi) / 2
+        den = (V1 / (m * VT)).exp() - (0 if despreciar_uno else 1)
+        I0 = I1 / den
+        rf = (V2 - V1) / (I2 - I1)
+        vg = V1 - rf * I1
+        f = lambda v: I0 * ((v / (m * VT)).exp() - (0 if despreciar_uno else 1))  # noqa: E731
+        tol = Decimal("1e-20") if despreciar_uno else Decimal("1e-40") + Decimal(2) ** -250
+        ok = (abs(f(V1) - I1) <= I1 * Decimal("1e-20") + tol
+              and abs(f(V2) - I2) <= I2 * Decimal("1e-20") + I2 * Decimal("1e-60") + tol * I2
+              and abs(vg + rf * I2 - V2) <= abs(V2) * Decimal("1e-30"))
+    tr.anade("diodo-ajuste", "dos puntos", despues=f"m = {m}, I0 = {I0} A, Vγ = {vg} V, Rf = {rf} Ω",
+             motivo="exponencial y recta que pasan por los dos puntos")
+    return _res(calc, "m = ΔV/(VT·ln(I2/I1)); I0 = I1/(e^(V1/mVT) − 1); V = Vγ + Rf·I",
+                {"m": m, "I0": I0, "Vgamma": vg, "Rf": rf}, f"({i1}, {v1}), ({i2}, {v2})", tr, ok,
+                "los dos puntos están sobre la exponencial y la recta ajustadas" if ok else "DIFIERE",
+                "—/A/V/Ω", hipotesis=("directa", "VT dado"))
+
+
 def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region,
                   vg=Decimal(0)) -> tuple:
     """Mi (VD, VG, VS) evaluada con el JFET cuadrático (sin Newton)."""
@@ -1560,7 +1785,7 @@ def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                 "°C·K/W", validez="grados como números; Foster o Cauer unión→ambiente")
 
 
-__all__ = ["calc_semiconductor", "calc_dopado_desde_resistividad", "calc_pn", "calc_diodo", "calc_zener",
+__all__ = ["calc_semiconductor", "calc_dopado_desde_resistividad", "calc_exceso_portadores", "calc_jfet_diseno", "calc_diodo_ajuste", "calc_pn", "calc_diodo", "calc_zener",
            "calc_rectificador", "calc_bjt_q", "calc_bjt_ps", "calc_mos_q",
            "calc_mos_ps", "calc_jfet", "calc_parasitas", "calc_termica",
            "calc_gbw_etapa", "calc_red_termica"]

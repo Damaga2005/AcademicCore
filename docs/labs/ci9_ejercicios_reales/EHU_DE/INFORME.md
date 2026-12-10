@@ -17,11 +17,13 @@ justificada. Las redes de los casos circuitales están en `redes/`.
 | Estado | Casos |
 |---|---|
 | en alcance (catalogados) | 14 |
-| **coincide** | **4** (EHU-SEM-01, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12) |
-| discrepa | 0 |
+| **coincide** | **5** (EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12) |
+| discrepa | 2 (EHU-DIO-13, EHU-FET-01: una cifra cada uno) |
 | parcial | 5 (EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-DIO-05, EHU-FET-05) |
-| no soportado | 5 (EHU-SEM-03, EHU-DIO-02b, EHU-DIO-13, EHU-BJT-06, EHU-FET-01) |
+| no soportado | 2 (EHU-DIO-02b, EHU-BJT-06) |
 | excluido | 0 |
+
+Revisión del 2026-12-10: EHU-SEM-03 pasa a coincide (`calc_exceso_portadores`); EHU-DIO-13 (`calc_diodo_ajuste`) y EHU-FET-01 (`calc_jfet_diseno`) pasan de no soportado a discrepa en una cifra cada uno (I0 y RS); EHU-SEM-04 a parcial. Nota: el estado de EHU-DIO-02b aquí (no soportado) no concuerda con el informe consolidado (coincide desde el 2026-12-07) y no hay prueba con su id: queda sin resolver.
 
 Un conjunto que coincide valida solo esos ejercicios, no el motor en general.
 

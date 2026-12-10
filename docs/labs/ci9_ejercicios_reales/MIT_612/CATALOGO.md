@@ -250,15 +250,15 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 ### MIT-612-14
 - Fuente: MIT6_012F09_exam2_s08.pdf, pág. 6, Problema 2(c) (solución: MIT6_012F09_exam2_s08_sol.pdf, pág. 2)
 - Enunciado: MOSFET n de canal ideal con tox = 10 nm, εox = 3,5×10⁻¹³ F/cm, W = 50 µm, L = 10 µm, IDsat = 10 mA, VDS,sat = 5 V, VT = 1 V. Calcular la carga de inversión por unidad de área en el extremo de fuente y en el de drenador en el punto de polarización A (VDS = 2,5 V, VGS = 6 V).
-- Datos: tox, εox, W, L, IDsat, VDS,sat, VT; punto A con VDS = 2,5 V y VGS = 6 V (VGS es la respuesta del apartado a).
+- Datos: tox, εox, W, L, IDsat, VDS,sat, VT; punto A con VDS = 2,5 V sobre la curva cuyo codo es VDS,sat = 5 V (VGS = 6 V es la respuesta del apartado a: el motor la obtiene como VT + VDS,sat, no se le da).
 - Se pide: qN*(0) y qN*(L).
 - Respuesta oficial: qN*(0) = −1,75×10⁻⁶ C/cm²; qN*(L) = −8,75×10⁻⁷ C/cm².
 - Netlist (transcrito): no aplica.
-- Llamada al motor: no se llama.
-- Respuesta del motor: no se ejecuta.
-- Tolerancia: no aplica.
-- Estado: no soportado
-- Motivo/nota: `calc_mos_canal` (la calculadora de cargas del canal) exige la movilidad µ y el enunciado no la da; no hay calculadora que dé qN* a partir de Cox y VGS/VDS. Se descarta pasar µ de otro problema.
+- Llamada al motor: `P.calc_mos_canal(None, "50 um", "10 um", None, None, "2.5 V", vt="1 V", tox="10 nm", eps_ox="3.5e-13 F/cm", vds_sat="5 V")` (2026-12-10).
+- Respuesta del motor: qN*(0) = −1,75·10⁻⁶ C/cm²; qN*(L) = −8,75·10⁻⁷ C/cm² (sello verificado).
+- Tolerancia: relativa 0,5 %.
+- Estado: coincide
+- Motivo/nota: hasta el 2026-12-10, no soportado (`calc_mos_canal` exigía µ). Ahora admite `mu=None` (solo cargas) y `vds_sat`. Prueba: `tests/test_circuits_dispositivos_inversos_oficial.py`.
 
 ### MIT-612-15
 - Fuente: MIT6_012F09_exam2_s08.pdf, pág. 9, Problema 3(d) (solución: MIT6_012F09_exam2_s08_sol.pdf, pág. 3)

@@ -60,11 +60,11 @@ Convenciones generales de la transcripción:
 - **Se pide**: exceso de portadores `n', p'` en a) y b).
 - **Respuesta oficial**: a) `n' = p' = 10⁸ cm⁻³`; b) `n' = p' = 4,54·10³ cm⁻³`.
 - **Netlist (transcrito)**: n/a.
-- **Llamada al motor**: ninguna: no hay calculadora pública de generación-recombinación (régimen estacionario con `G·τ`) ni de decaimiento del exceso de portadores.
-- **Respuesta del motor**: n/a.
-- **Tolerancia**: n/a.
-- **Estado**: **no soportado**.
-- **Motivo/nota**: el motor calcula equilibrio, difusión de minoritarios y conmutación por control de carga, pero no el régimen estacionario con generación óptica ni el transitorio del exceso.
+- **Llamada al motor**: `D.calc_exceso_portadores("1e12 cm^-3s^-1", "100 us", t="1 ms", na="1e14 cm^-3", ni="1e10 cm^-3")` (2026-12-10).
+- **Respuesta del motor**: a) `n' = p' = 1,000·10⁸ cm⁻³`; b) `4,540·10³ cm⁻³` (sello verificado: RK4 de `dδ/dt`).
+- **Tolerancia**: relativa 0,5 %.
+- **Estado**: **coincide**.
+- **Motivo/nota**: hasta el 2026-12-10, no soportado (no había calculadora de generación-recombinación). Prueba: `tests/test_circuits_dispositivos_inversos_oficial.py`.
 
 ## EHU-SEM-04
 
@@ -183,10 +183,10 @@ Convenciones generales de la transcripción:
 - **Se pide**: a) `m` e `I0`; b) `Vγ` y `Rf`.
 - **Respuesta oficial**: a) `I = 100 pA·exp[V/(1,67·VT) − 1]` ⇒ `m = 1,67`, `I0 = 100 pA`; b) `V = 0,6 V + 2,5 Ω·I`.
 - **Netlist (transcrito)**: n/a.
-- **Llamada al motor**: ninguna: no hay calculadora de extracción de parámetros de modelo a partir de puntos I-V (las de diodo van de parámetros a corriente).
-- **Respuesta del motor**: n/a.
-- **Tolerancia**: n/a.
-- **Estado**: **no soportado**.
+- **Llamada al motor**: `D.calc_diodo_ajuste("0.25 mA", "0.6 V", "100 mA", "0.85 V", "25 mV")` (2026-12-10).
+- **Respuesta del motor**: `m = 1,669`, `I0 = 142,2 pA`, `Vγ = 0,5994 V`, `Rf = 2,506 Ω` (sello verificado).
+- **Tolerancia**: relativa 0,5 %.
+- **Estado**: **discrepa** en una cifra: `m`, `Vγ` y `Rf` **coinciden**; `I0 = 100 pA` oficial no se reproduce (142 pA; 143 pA con m = 1,67 redondeada). Va como `xfail` estricto en `tests/test_circuits_dispositivos_inversos_oficial.py`.
 
 ## EHU-BJT-06
 
@@ -211,11 +211,11 @@ Convenciones generales de la transcripción:
 - **Se pide**: `RD`, `RS`, `RG`.
 - **Respuesta oficial**: `RD = 400 Ω`; `RS = 320 Ω`; `RG = ?` (muy alta, del orden de MΩ).
 - **Netlist (transcrito)**: n/a (el circuito es una figura; el enunciado da los elementos, no los valores a calcular).
-- **Llamada al motor**: ninguna: `calc_jfet` resuelve el punto Q con `RD`/`RS` dados; no hay diseño inverso para JFET.
-- **Respuesta del motor**: n/a.
-- **Tolerancia**: n/a.
-- **Estado**: **no soportado**.
-- **Motivo/nota**: el motor solo tiene el modo directo para JFET (sí hay `calc_mos_diseno` para MOS). Verificar los valores oficiales metiéndolos al motor sería usar la respuesta como entrada, que el protocolo prohíbe.
+- **Llamada al motor**: `D.calc_jfet_diseno("15 mA", "-8 V", "12 V", "9 V", fraccion_idss="1/2")` (2026-12-10).
+- **Respuesta del motor**: `VGS = −2,343 V`, `RS = 312,4 Ω`, `RD = 400 Ω` (sello verificado: `calc_jfet` con esas R da la misma `ID`).
+- **Tolerancia**: relativa 0,5 %.
+- **Estado**: **discrepa** en una cifra: `RD` **coincide**; `RS = 320 Ω` oficial frente a 312,4 Ω (2,4 %), y `RG` se **excluye** (la solución no da valor).
+- **Motivo/nota**: hasta el 2026-12-10, no soportado (sin diseño inverso de JFET). La solución parece leer `VGS ≈ −2,4 V` de la gráfica de transferencia; sin la gráfica no se puede confirmar. `RS` va como `xfail` estricto en `tests/test_circuits_dispositivos_inversos_oficial.py`.
 
 ## EHU-FET-05
 
@@ -238,9 +238,9 @@ Convenciones generales de la transcripción:
 
 | Estado | Casos | Ids |
 |---|---|---|
-| coincide | 4 | EHU-SEM-01, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12 |
+| coincide | 5 | EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12 |
 | parcial | 5 | EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-DIO-05, EHU-FET-05 |
-| no soportado | 5 | EHU-SEM-03, EHU-DIO-02b, EHU-DIO-13, EHU-BJT-06, EHU-FET-01 |
-| discrepa | 0 | — |
+| no soportado | 2 | EHU-DIO-02b, EHU-BJT-06 |
+| discrepa | 2 | EHU-DIO-13, EHU-FET-01 (una cifra cada uno) |
 | excluido | 0 | — |
 | **Total catalogado** | **14** | |

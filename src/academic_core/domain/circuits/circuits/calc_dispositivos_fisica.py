@@ -380,19 +380,24 @@ def calc_mos_lineal(cox: str | None, w: str, l: str, mu: str, vgs: str, vds: str
 registra(Calculadora(
     "CI-CALC-mos-canal", "dispositivos", "MOSFET de canal largo: Q_n(0), Q_n(L), I_D, v(0) y V_T desde I_D",
     (("Cox", "1"), ("W", "m"), ("L", "m"), ("mu", "1"), ("VGS", "V"), ("VDS", "V"), ("Vt", "V")),
-    ("region", "Qn0", "QnL", "ID", "v0", "v_media", "Vt"),
+    ("region", "Qn0", "QnL", "ID", "v0", "v_media", "Vt", "qN0", "qNL", "qN0_cm2", "qNL_cm2"),
     "carga gradual sin λ: lineal Qn(y)=−Cox(VGS−V(y)−Vt); saturación ID=(W/2L)μCox(VGS−Vt)², Qn(L)=0",
     "VGS > Vt; con ``id_`` en lugar de ``vt`` se obtiene V_T asumiendo saturación",
     "ID por Simpson sobre Qn(V) hasta min(VDS, VGS−Vt)", "DE"))
 
 
-def calc_mos_canal(cox: str | None, w: str, l: str, mu: str, vgs: str, vds: str,
+def calc_mos_canal(cox: str | None, w: str, l: str, mu: str | None, vgs: str | None, vds: str,
                    vt: str | None = None, id_: str | None = None, *, tox: str | None = None,
-                   eps_ox: str | None = None):
+                   eps_ox: str | None = None, vds_sat: str | None = None):
     """Región (lineal o saturación) y cargas/velocidad en los extremos del canal.
 
     Con ``id_`` (A) y sin ``vt``: V_T = VGS − √(2·L·I_D/(W·μ·Cox)) (se exige saturación).
     Segundo camino: ID = (W/L)·μ·∫₀^{V_eff} Cox(VGS−V−Vt) dV por Simpson (V_eff = min(VDS, VGS−Vt)).
+
+    Desde 2026-12-10: ``mu=None`` da solo la región y las cargas (que no dependen de μ;
+    sin ``ID`` ni velocidades); ``vds_sat`` en lugar de ``vgs`` fija la puerta por
+    ``VGS = Vt + VDS,sat`` (la curva de la que se da el codo); ``qN0``/``qNL`` son las
+    cargas con su signo, ``Q_n(y) = −Cox·(VGS − V(y) − Vt)``.
     """
     calc = CALC["CI-CALC-mos-canal"]
     if (vt is None) == (id_ is None):
@@ -406,9 +411,17 @@ def calc_mos_canal(cox: str | None, w: str, l: str, mu: str, vgs: str, vds: str,
     else:
         Cox = _num(cox, "Cox (F/m²)")
     W, L = _q(w, "m", "W"), _q(l, "m", "L")
-    Mu = _num(mu, "μ (m²/V·s)")
-    Vgs, Vds = _q(vgs, "V", "VGS"), _q(vds, "V", "VDS")
-    if min(Cox, W, L, Mu) <= 0 or Vds <= 0:
+    Mu = _num(mu, "μ (m²/V·s)") if mu is not None else None
+    if (vgs is None) == (vds_sat is None):
+        raise EntradaInvalida("dar exactamente uno de VGS o VDS,sat")
+    if vds_sat is not None and vt is None:
+        raise EntradaInvalida("con VDS,sat hace falta Vt (VGS = Vt + VDS,sat)")
+    if mu is None and vt is None:
+        raise EntradaInvalida("sin μ no se puede obtener Vt desde ID: da Vt")
+    Vds = _q(vds, "V", "VDS")
+    Vgs = (_q(vgs, "V", "VGS") if vgs is not None
+           else _q(vt, "V", "Vt") + _q(vds_sat, "V", "VDS,sat"))
+    if min(Cox, W, L) <= 0 or (Mu is not None and Mu <= 0) or Vds <= 0:
         raise EntradaInvalida("Cox, W, L, μ y VDS positivos")
     tr = Traza()
     with con_precision():
@@ -428,6 +441,25 @@ def calc_mos_canal(cox: str | None, w: str, l: str, mu: str, vgs: str, vds: str,
         veff = vov if sat else Vds
         qn0 = Cox * vov
         qnl = Decimal(0) if sat else Cox * (vov - Vds)
+        if Mu is None:
+            # sin μ: solo cargas; segundo camino, la carga media de la integral de Q_n(V)
+            # por Simpson frente a la fórmula cerrada (Qn0 + QnL)/2 (Q_n es lineal en V)
+            n = 200
+            h = veff / n
+            f = lambda v: Cox * (vov - v)  # noqa: E731
+            sm = f(Decimal(0)) + f(veff) + sum((4 if i % 2 else 2) * f(h * i) for i in range(1, n))
+            media = sm * h / 3 / veff
+            cerrada = Cox * (vov - veff / 2)
+            ok = abs(media - cerrada) <= cerrada * Decimal("1e-20")
+            out = {"region": "saturación" if sat else "lineal", "Qn0": qn0, "QnL": qnl,
+                   "qN0": -qn0, "qNL": -qnl, "qN0_cm2": -qn0 / 10**4, "qNL_cm2": -qnl / 10**4,
+                   "Vt": Vth, "VGS": Vgs, "Cox": Cox}
+    if Mu is None:
+        tr.anade("mos-canal", "Qn(0), Qn(L)", despues=f"{out['region']}: Qn(0) = {qn0} C/m²",
+                 motivo="carga gradual; sin μ no hay ID")
+        return _res(calc, "Q_n(y) = −Cox(VGS − V(y) − Vt)", out, f"VGS={Vgs}, VDS={vds}", tr, ok,
+                    "carga media por Simpson coincide" if ok else "DIFIERE", "C/m²/V")
+    with con_precision():
         idd = (W / (2 * L)) * Mu * Cox * vov * vov if sat else (W / L) * Mu * Cox * (vov - Vds / 2) * Vds
         v0 = idd / (W * qn0)
         n = 200
@@ -438,7 +470,8 @@ def calc_mos_canal(cox: str | None, w: str, l: str, mu: str, vgs: str, vds: str,
         ok = abs(alt - idd) <= idd * Decimal("1e-20")
         vl = idd / (W * qnl) if qnl > 0 else None
         out = {"region": "saturación" if sat else "lineal", "Qn0": qn0, "QnL": qnl, "ID": idd, "v0": v0, "vL": vl,
-               "v_media": Mu * Vds / L, "Vt": Vth}
+               "v_media": Mu * Vds / L, "Vt": Vth, "qN0": -qn0, "qNL": -qnl,
+               "qN0_cm2": -qn0 / 10**4, "qNL_cm2": -qnl / 10**4, "VGS": Vgs, "Cox": Cox}
     tr.anade("mos-canal", "ID, Qn(0), Qn(L), v(0)", despues=f"{out['region']}: ID = {idd} A", motivo="carga gradual")
     return _res(calc, "ID por carga gradual", out, f"VGS={vgs}, VDS={vds}", tr, ok,
                 "ID por Simpson sobre Qn(V) coincide" if ok else "DIFIERE", "C/m²/A/m·s⁻¹/V")

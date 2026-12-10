@@ -2,6 +2,12 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Más calculadoras de dispositivos, todas con segundo camino en el sello. Regla 11 en `tests/test_circuits_dispositivos_inversos_oficial.py`; unitarias en `tests/test_circuits_dispositivos_inversos.py` (datos sintéticos de parámetros conocidos, ida y vuelta con la calculadora directa, límites y rechazos).
+  - `calc_exceso_portadores(g, tau, t, nd, na, ni)`: exceso estacionario `G·τ` y su decaimiento `G·τ·e^(−t/τ)`, con aviso de alta inyección. EHU-SEM-03 pasa de no soportado a **coincide**.
+  - `calc_diodo_ajuste(i1, v1, i2, v2, vt)`: `m` e `I0` por dos puntos (con el «−1», por bisección) y la recta `Vγ`, `Rf`. EHU-DIO-13 pasa de no soportado a **discrepa** en `I0` (el motor da 142 pA y la solución, 100 pA); `m`, `Vγ` y `Rf` coinciden.
+  - `calc_jfet_diseno(idss, vp, vdd, vd, id_ | fraccion_idss)`: diseño de la autopolarización (`VGS`, `RS`, `RD`). EHU-FET-01 pasa de no soportado a **discrepa** en `RS` (312,4 frente a 320 Ω; la solución parece leer `VGS` de la gráfica). `RD` coincide y `RG` se excluye.
+  - `calc_mos_canal` admite `mu=None` (solo cargas, sin `ID`) y `vds_sat` en lugar de `vgs` (`VGS = Vt + VDS,sat`), y da las cargas con signo (`qN0`, `qNL`, también en C/cm²). MIT-612-14 pasa de no soportado a **coincide**.
+  - `calc_dispositivos._num` (lo usan todas las calculadoras de dispositivos) admite unidades compuestas de enunciado: `cm^-3`, `F/cm`, `cm^2/(V*s)`, `C/cm^2`, `cm^2/s`, `cm^-3s^-1`… Una unidad que no está en la tabla sigue siendo un error.
 - Nueva calculadora `calc_dispositivos.calc_dopado_desde_resistividad(rho | sigma, tipo, mu_n, mu_p, ni, t, q)` (`CI-CALC-dopado-inverso`): de la resistividad o la conductividad a `n`, `p` y el dopado neto.
   - Exacta: cuadrática `σ = q(nμn + pμp)` con `np = ni²`, raíz mayoritaria.
   - Acepta las unidades de los enunciados (`Ω·cm`, `cm^-3`, `cm^2/(V*s)`), con una tabla cerrada: una unidad desconocida se rechaza. Admite la `q` del enunciado. Da también los resultados en cm⁻³.
