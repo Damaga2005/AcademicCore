@@ -2,6 +2,11 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Nueva `calc_dispositivos_fisica.calc_bjt_gummel(ic, ib, vbe, ae, we, wb, de, dh, tau_min, ni, vt, q)` (`CI-CALC-bjt-gummel`): problema inverso del npn de base corta.
+  - De `iC` e `iB` del diagrama de Gummel saca `βF`, `δB` (0 con τ = ∞), `δE`, `r = wE·NDE/(wB·NAB)`, `NAB` y `NDE`.
+  - Segundo camino: `calc_bjt_base_corta` hacia delante con esos dopados.
+  - Unitarias: ida y vuelta desde dopados conocidos, recombinación en base, rechazos. Una mutación de `NDE` hace fallar 7 pruebas.
+  - MIT-612-07 pasa de no soportado a **coincide**.
 - Regla 11 de EHU_DE (`tests/test_circuits_ehu_de_oficial.py`): EHU-SEM-01, EHU-DIO-01, EHU-DIO-02 y EHU-DIO-12 constaban como «coincide» sin ninguna prueba con su id. Ahora la tienen, y siguen coincidiendo.
   - EHU-DIO-02b se resuelve a **coincide**: el catálogo decía «no soportado» y la revisión `EHU_DE_2`, «coincide».
   - EHU-DIO-05 pasa de parcial a **coincide**.

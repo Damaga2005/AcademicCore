@@ -906,3 +906,79 @@ def calc_bjt_componentes(tipo: str, ne: str, nb: str, nc: str, we: str, wb: str,
 
 
 __all__ += ["calc_bjt_componentes"]
+
+
+# ------------------------------------------------ BJT: del diagrama de Gummel a los dopados (2026-12-10)
+registra(Calculadora(
+    "CI-CALC-bjt-gummel", "dispositivos",
+    "BJT npn: de i_C e i_B del diagrama de Gummel (a un v_BE) a β_F, δ_B, δ_E, r, N_AB y N_DE",
+    (("iC", "A"), ("iB", "A"), ("vBE", "V"), ("AE", "cm2"), ("wE", "µm"), ("wB", "µm"), ("De", "cm2/s"),
+     ("Dh", "cm2/s"), ("tau_min", "s")),
+    ("beta_F", "delta_B", "delta_E", "r", "NAB", "NDE", "NAB_cm3", "NDE_cm3"),
+    "β_F = i_C/i_B; δ_B = w_B²/(2D_eτ) (0 si τ = ∞); 1/β_F ≈ δ_E + δ_B; δ_E = D_h·N_AB·w_B/(D_e·N_DE·w_E) ⇒ "
+    "r = w_E·N_DE/(w_B·N_AB) = D_h/(D_e·δ_E); i_C = qA_E·n_i²·D_e/(N_AB·w_B)·(e^{v_BE/V_T} − 1) ⇒ N_AB; "
+    "N_DE = r·w_B·N_AB/w_E",
+    "npn de regiones cuasineutras cortas (w_E, w_B son las anchuras cuasineutras efectivas); inyección baja; "
+    "i_C e i_B leídos en el mismo v_BE de la zona ideal del diagrama",
+    "con los N_AB y N_DE obtenidos, calc_bjt_base_corta (hacia delante) da β_F = 1/δ_E y la i_C de difusión "
+    "reproduce la dada", "6.012"))
+
+
+def calc_bjt_gummel(ic: str, ib: str, vbe: str, ae: str, we: str, wb: str, de: str, dh: str, *,
+                    tau_min: str | None = None, ni: str | None = None, vt: str | None = None,
+                    q: str | None = None):
+    """Problema inverso del BJT npn de base corta: dopados de emisor y base desde el Gummel.
+
+    ``tau_min=None`` es τ = ∞ (sin recombinación en la base: δ_B = 0). ``ni`` por defecto 1e10 cm⁻³,
+    ``vt`` 0,025 V; ``q`` la del enunciado si la da (por defecto la exacta del SI)."""
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
+    calc = CALC["CI-CALC-bjt-gummel"]
+    IC, IB, VBE = _q(ic, "A", "iC"), _q(ib, "A", "iB"), _q(vbe, "V", "vBE")
+    AE = _leer(ae, "area", "AE")
+    WE, WB = _leer(we, "longitud", "wE"), _leer(wb, "longitud", "wB")
+    De, Dh = _leer(de, "difusividad", "De"), _leer(dh, "difusividad", "Dh")
+    NI = _leer(ni, "concentracion", "ni") if ni is not None else _leer("1e10 cm-3", "concentracion", "ni")
+    VT = _q(vt, "V", "kT/q") if vt is not None else Decimal("0.025")
+    QQ = _q(q, "C", "q") if q is not None else Q_C
+    TAU = _q(tau_min, "s", "τ_min") if tau_min is not None else None
+    if min(IC, IB, AE, WE, WB, De, Dh, NI, VT, QQ) <= 0 or VBE <= 0:
+        raise EntradaInvalida("i_C, i_B, v_BE, A_E, anchuras, difusividades, n_i, kT/q y q > 0")
+    if TAU is not None and TAU <= 0:
+        raise EntradaInvalida("τ_min > 0 (None para τ = ∞)")
+    tr = Traza()
+    with con_precision():
+        beta = IC / IB
+        dB = WB * WB / (2 * De * TAU) if TAU is not None else Decimal(0)
+        dE = 1 / beta - dB
+        if dE <= 0:
+            raise EntradaInvalida(f"1/β_F = {1 / beta} ≤ δ_B = {dB}: la recombinación en la base sola ya "
+                                  "baja β por debajo del medido; datos incompatibles con el modelo")
+        r = Dh / (De * dE)
+        f = (VBE / VT).exp() - 1
+        NAB = QQ * AE * NI * NI * De * f / (IC * WB)
+        NDE = r * WB * NAB / WE
+        out = {"beta_F": beta, "delta_B": dB, "delta_E": dE, "r": r, "NAB": NAB, "NDE": NDE,
+               "NAB_cm3": NAB / Decimal("1e6"), "NDE_cm3": NDE / Decimal("1e6")}
+        tr.anade("beta", "β_F = i_C/i_B", despues=f"β_F = {beta}", motivo="las dos curvas del Gummel en el mismo v_BE")
+        tr.anade("delta_B", "δ_B = w_B²/(2D_eτ_min)", despues=f"δ_B = {dB}",
+                 motivo="τ = ∞: la base no recombina" if TAU is None else "recombinación en la base")
+        tr.anade("delta_E", "δ_E = 1/β_F − δ_B; r = D_h/(D_e·δ_E)", despues=f"δ_E = {dE}, r = {r}",
+                 motivo="el defecto de inyección del emisor fija el cociente de dopados por anchura")
+        tr.anade("NAB", "N_AB = qA_E n_i² D_e (e^{v_BE/V_T} − 1)/(i_C w_B)", despues=f"N_AB = {NAB} m⁻³",
+                 motivo="i_C es la difusión de electrones por la base")
+        tr.anade("NDE", "N_DE = r·w_B·N_AB/w_E", despues=f"N_DE = {NDE} m⁻³", motivo="definición de r")
+        # segundo camino: hacia delante
+        ic2 = QQ * AE * De * (NI * NI / NAB) * f / WB
+        ib_e = QQ * AE * Dh * (NI * NI / NDE) * f / WE
+    fwd = calc_bjt_base_corta(f"{NDE} m-3", f"{NAB} m-3", "1e16 cm-3", f"{WE} m", f"{WB} m",
+                              f"{De} m2/s", f"{Dh} m2/s", ni=f"{NI} m-3", vt=f"{VT} V")
+    tol = Decimal("1e-15")
+    ok = (fwd.sello.veredicto == "verificado" and abs(fwd.valor["beta_F"] - 1 / dE) <= tol / dE
+          and abs(ic2 - IC) <= tol * IC and abs(ic2 / ib_e - 1 / dE) <= tol / dE)
+    return _res(calc, "β_F = i_C/i_B; N_AB desde i_C; N_DE = r·w_B·N_AB/w_E", out,
+                f"iC={ic}, iB={ib}, vBE={vbe}, AE={ae}, wE={we}, wB={wb}", tr, ok,
+                "calc_bjt_base_corta con esos dopados da β_F = 1/δ_E y la i_C dada" if ok else "DIFIERE", "m⁻³",
+                hipotesis=("regiones cortas", "inyección baja", "w_E, w_B cuasineutras efectivas"))
+
+
+__all__ += ["calc_bjt_gummel"]

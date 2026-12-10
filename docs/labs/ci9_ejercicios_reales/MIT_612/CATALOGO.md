@@ -145,11 +145,11 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 - Se pide: βF, δB, r, NAB, NDE.
 - Respuesta oficial: βF = 100; δB = 0; r = 50; NAB = 1×10¹⁷ cm⁻³; NDE = 1×10¹⁹ cm⁻³.
 - Netlist (transcrito): no aplica (transistor BJT).
-- Llamada al motor: no se llama.
-- Respuesta del motor: no se ejecuta.
-- Tolerancia: no aplica.
-- Estado: no soportado
-- Motivo/nota: `calc_bjt_base_corta` calcula βF hacia adelante desde NDE/NAB y `beta_objetivo` solo reescala a partir de un dopado ya conocido; no invierte los datos del Gummel plot (iC, iB a vBE) a dopados, y δB no está en su salida. Pasar NAB = 10¹⁷ (la respuesta) como entrada sería el caso especial prohibido; tampoco se hace.
+- Llamada al motor (2026-12-10): `P.calc_bjt_gummel("9.25 mA", "92.5 uA", "0.7 V", "1e-4 cm2", "0.25 um", "0.5 um", "20 cm2/s", "10 cm2/s", tau_min=None, ni="1e10 cm-3", vt="0.025 V")` (`P = calc_dispositivos_fisica`).
+- Respuesta del motor: `βF = 100`, `δB = 0`, `δE = 0,01`, `r = 50`, `NAB = 1,0020·10¹⁷ cm⁻³`, `NDE = 1,0020·10¹⁹ cm⁻³`; sello verificado (`calc_bjt_base_corta` hacia delante con esos dopados da `βF` y la `iC` dada).
+- Tolerancia: relativa 0,5 %; `δB` absoluta 1e-12. La solución no da `q`: con la del SI `NAB`, `NDE` salen +0,20 %.
+- Estado: coincide
+- Motivo/nota: hasta el 2026-12-10, no soportado. Prueba: `tests/test_circuits_dispositivos_inversos_oficial.py`. `VA`, `NDC`, `WC` no intervienen en lo pedido. Nota previa: `calc_bjt_base_corta` calcula βF hacia adelante desde NDE/NAB y `beta_objetivo` solo reescala a partir de un dopado ya conocido; no invierte los datos del Gummel plot (iC, iB a vBE) a dopados, y δB no está en su salida. Pasar NAB = 10¹⁷ (la respuesta) como entrada sería el caso especial prohibido; tampoco se hace.
 
 ### MIT-612-08
 - Fuente: MIT6_012F09_exam2_s06.pdf, pág. 8, Problema 3(a) (solución: MIT6_012F09_exam2_s06_sol.pdf, pág. 2)

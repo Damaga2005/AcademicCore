@@ -36,6 +36,7 @@ Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas
 ### BJT
 - BJT a tramos en circuito (`VBEon`, `β`, `VCEsat`): el solver exige Ebers-Moll con `Is`.
 - Cadena γ, αT, α, IC0 incompleta (solo βF, y difiere 5,9× de la solución oficial). (2026-12-10: `calc_bjt_componentes` con anchuras finitas; en EHU-BJT-06 coinciden `γ`, `αT`, `α`, `I_C0`, y `β` discrepa: 179,75 frente a 180,94.)
+- (2026-12-10) Inversión del Gummel a dopados: `calc_bjt_gummel`; MIT-612-07 coincide.
 - Política de diseño rígida (`V_E = V_CC/10`, `I_2 = 10·I_B`) frente a otros criterios de diseño.
 - Sin efecto Early en la corriente: `calc_espejo` usa `VA` solo para `Rout` y Ebers-Moll no tiene `VA`.
 

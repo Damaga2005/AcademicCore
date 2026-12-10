@@ -210,3 +210,46 @@ def test_union_perfil_rechaza_ni2_mal_dado(kw):
     from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_union_perfil
     with pytest.raises(EntradaInvalida):
         calc_union_perfil("abrupta", na="1e16 cm-3", nd="1e17 cm-3", **kw)
+
+
+# ---------------------------------------------------------------- BJT desde el diagrama de Gummel
+def _gummel(**kw):
+    base = dict(ic="9.25 mA", ib="92.5 uA", vbe="0.7 V", ae="1e-4 cm2", we="0.25 um", wb="0.5 um",
+                de="20 cm2/s", dh="10 cm2/s")
+    extra = {k: kw.pop(k) for k in list(kw) if k not in base}
+    base.update(kw)
+    return P.calc_bjt_gummel(*base.values(), **extra)
+
+
+def test_gummel_ida_y_vuelta_con_la_calculadora_directa():
+    # dopados conocidos → i_C, i_B por la física directa (con base_corta para β) → la inversa los recupera
+    nde, nab = Decimal("3e24"), Decimal("2e22")          # m⁻³
+    d = P.calc_bjt_base_corta(f"{nde} m-3", f"{nab} m-3", "1e16 cm-3", "0.3 um", "0.4 um", "25 cm2/s",
+                              "8 cm2/s", vbe="0.65 V")
+    beta = d.valor["beta_F"]
+    from academic_core.domain.circuits.circuits.calc_dispositivos import Q_C
+    ic = Q_C * Decimal("1e-8") * Decimal("25e-4") * d.valor["n_B0"] / Decimal("0.4e-6")
+    r = P.calc_bjt_gummel(f"{ic} A", f"{ic / beta} A", "0.65 V", "1e-4 cm2", "0.3 um", "0.4 um",
+                          "25 cm2/s", "8 cm2/s")
+    assert r.sello.veredicto == "verificado"
+    assert float(r.valor["NAB"]) == pytest.approx(float(nab), rel=1e-12)
+    assert float(r.valor["NDE"]) == pytest.approx(float(nde), rel=1e-12)
+
+
+def test_gummel_con_recombinacion_en_la_base():
+    r = _gummel(tau_min="1 us")
+    v = {k: float(x) for k, x in r.valor.items()}
+    assert v["delta_B"] == pytest.approx((0.5e-6) ** 2 / (2 * 20e-4 * 1e-6), rel=1e-12)
+    assert v["delta_E"] + v["delta_B"] == pytest.approx(1 / v["beta_F"], rel=1e-12)
+    assert r.sello.veredicto == "verificado"
+
+
+def test_gummel_rechaza_recombinacion_incompatible():
+    with pytest.raises(EntradaInvalida):
+        _gummel(tau_min="1 ps")          # δ_B ≫ 1/β
+
+
+@pytest.mark.parametrize("kw", [dict(ib="0 A"), dict(vbe="-0.1 V"), dict(wb="0 um"), dict(tau_min="0 s")])
+def test_gummel_rechaza_no_positivos(kw):
+    with pytest.raises(EntradaInvalida):
+        _gummel(**kw)

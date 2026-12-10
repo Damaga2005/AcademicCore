@@ -12,6 +12,11 @@ calculadora hace la cuenta. Fuentes:
   pág. 3.
 - EHU-BJT-06: UPV/EHU, `04_DE_bjt.pdf`, pág. 4, ejercicio 6; solución `05_DE_bjt_sol_.pdf`,
   pág. 3 (pnp: emisor p, base n, colector p; D y L son los de los minoritarios).
+- MIT-612-07: MIT 6.012, examen 2 de primavera de 2006, problema 2; `MIT6_012F09_exam2_s06.pdf`,
+  págs. 5-7 (solución `…_sol.pdf`, págs. 1-2). τ_min = ∞ se transcribe como `tau_min=None`; `VA`,
+  `NDC`, `WC` y `AC` no intervienen en lo pedido. `δB = 0` exacto: tolerancia absoluta 1e-12.
+  La solución no da `q`: el motor usa la del SI (con 1,6·10⁻¹⁹ saldría 1,0005·10¹⁷), y la
+  diferencia en `NAB`/`NDE` es +0,20 %, dentro del 0,5 %.
 - MIT-612-14: MIT 6.012, examen 2 de primavera de 2008, problema 2(c);
   `MIT6_012F09_exam2_s08_sol.pdf`, pág. 2.
 
@@ -51,6 +56,8 @@ FET01 = lambda: D.calc_jfet_diseno("15 mA", "-8 V", "12 V", "9 V", fraccion_idss
 BJT06 = lambda: P.calc_bjt_componentes(                                               # noqa: E731
     "pnp", "1e18 cm-3", "1e15 cm-3", "1e16 cm-3", "3 um", "2 um", "200 um",
     "5 cm2/s", "7 cm2/s", "6 cm2/s", "0.3 um", "50 um", "20 um", ni="1.5e10 cm-3", vt="25 mV")
+MIT07 = lambda: P.calc_bjt_gummel("9.25 mA", "92.5 uA", "0.7 V", "1e-4 cm2", "0.25 um", "0.5 um",  # noqa: E731
+                                  "20 cm2/s", "10 cm2/s", tau_min=None, ni="1e10 cm-3", vt="0.025 V")
 MIT14 = lambda: P.calc_mos_canal(None, "50 um", "10 um", None, None, "2.5 V", vt="1 V",  # noqa: E731
                                  tox="10 nm", eps_ox="3.5e-13 F/cm", vds_sat="5 V")
 
@@ -66,6 +73,11 @@ CATALOGO = [
     ("EHU-BJT-06", "EHU DE bjt ej. 6c", BJT06, "alfa_T", 0.9992, ("abs", 5e-5)),
     ("EHU-BJT-06", "EHU DE bjt ej. 6d", BJT06, "alfa", 0.9945, ("abs", 5e-5)),
     ("EHU-BJT-06", "EHU DE bjt ej. 6d", BJT06, "I_C0_cm2", -1.08e-11, 0.005),
+    ("MIT-612-07", "MIT 6.012 S06 examen 2, 2", MIT07, "beta_F", 100, 0.005),
+    ("MIT-612-07", "MIT 6.012 S06 examen 2, 2", MIT07, "delta_B", 0, ("abs", 1e-12)),
+    ("MIT-612-07", "MIT 6.012 S06 examen 2, 2", MIT07, "r", 50, 0.005),
+    ("MIT-612-07", "MIT 6.012 S06 examen 2, 2", MIT07, "NAB_cm3", 1e17, 0.005),
+    ("MIT-612-07", "MIT 6.012 S06 examen 2, 2", MIT07, "NDE_cm3", 1e19, 0.005),
     ("MIT-612-14", "MIT 6.012 S08 examen 2, 2(c)", MIT14, "qN0_cm2", -1.75e-6, 0.005),
     ("MIT-612-14", "MIT 6.012 S08 examen 2, 2(c)", MIT14, "qNL_cm2", -8.75e-7, 0.005),
 ]
@@ -99,4 +111,4 @@ def test_discrepancia(ident, fuente, llamada, magnitud, oficial, tol):
 
 
 def test_recuento():
-    assert (len(CATALOGO), len(DISCREPANCIAS), len(EXCLUIDOS)) == (12, 3, 1)
+    assert (len(CATALOGO), len(DISCREPANCIAS), len(EXCLUIDOS)) == (17, 3, 1)
