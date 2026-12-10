@@ -21,7 +21,7 @@ from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_
 from academic_core.domain.circuits.satcom.antennas import circular_area_m2, gain_linear_from_aperture
 from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
 from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz
-from academic_core.domain.circuits.satcom.noise import friis_temperature, noise_psd_w_hz
+from academic_core.domain.circuits.satcom.noise import MAX_FRIIS_STAGES, friis_temperature, noise_psd_w_hz
 from academic_core.domain.circuits.satcom.synthesis import required_ebno_from_ber
 
 ENGINE_VERSION = "ae-link-problems/1"
@@ -209,6 +209,60 @@ def y_factor_output_noise_dbm(*, gain_db: object, bandwidth_ghz: object, hot_k: 
     out_w = ctx.multiply(ctx.multiply(noise_psd_w_hz(ctx.add(ts, te)), ctx.multiply(b, _GHZ)), from_db10(g))
     return YFactorResult(y, te, ctx.add(to_db10(out_w), 30))
 
+
+
+def spillover_temperature_k(*, ground_temperature_k: object, spillover_fraction: object) -> Decimal:
+    """Temperatura de spillover: fracción de la potencia del diagrama que ve el suelo a su
+    temperatura física, T_spill = η_spill · T_suelo (K), con η_spill ∈ [0, 1] como dato."""
+    tg = _nonneg(ground_temperature_k, "temperatura del suelo")
+    frac = _dec(spillover_fraction, "fracción de spillover")
+    if not (0 <= frac <= 1):
+        raise _fail(ControlStatus.INVALID, "fracción de spillover fuera de [0, 1]")
+    return make_context().multiply(frac, tg)
+
+
+def antenna_temperature_k(*, sky_temperature_k: object, spillover_k: object,
+                          cosmic_temperature_k: object) -> Decimal:
+    """Temperatura de antena como suma de componentes dadas: cielo (absorción del trayecto,
+    ver sky_temperature_from_attenuation_k) + spillover + fondo cósmico (K). El Sol/conjunción
+    no tiene modelo aquí: si el enunciado lo da, entra como otro término explícito del suelo
+    o no entra; no se inventa."""
+    ctx = make_context()
+    total = _nonneg(sky_temperature_k, "T cielo")
+    total = ctx.add(total, _nonneg(spillover_k, "T spillover"))
+    return ctx.add(total, _nonneg(cosmic_temperature_k, "T cósmica"))
+
+
+@dataclass(frozen=True)
+class FriisCascadeDb:
+    factor_linear: Decimal
+    factor_db: Decimal
+    equivalent_temperature_k: Decimal
+
+
+def friis_cascade_from_db(*, stages: object, reference_temperature_k: object = 290) -> FriisCascadeDb:
+    """Cascada Friis desde la entrada habitual de enunciado: pares (ganancia dB, NF dB) por
+    etapa, ≤ 8. Te = Σ Te_i/Π_{j<i}G_j con Te_i = T0(F_i − 1) (una etapa con NF = 0 dB
+    contribuye 0 pero su ganancia sí cuenta en el denominador); F = 1 + Te/T0."""
+    if not isinstance(stages, (tuple, list)) or len(stages) == 0:
+        raise _fail(ControlStatus.INVALID, "cascada Friis: 1..8 etapas (ganancia dB, NF dB)")
+    if len(stages) > MAX_FRIIS_STAGES:
+        raise _fail(ControlStatus.INVALID, "cascada Friis: máximo 8 etapas")
+    t0 = _pos(reference_temperature_k, "T0")
+    ctx = make_context()
+    te_total = _D(0)
+    gain_product = _D(1)
+    for stage in stages:
+        if not isinstance(stage, (tuple, list)) or len(stage) != 2:
+            raise _fail(ControlStatus.INVALID, "etapa Friis: par (ganancia dB, NF dB)")
+        g_db = _dec(stage[0], "ganancia de etapa")
+        nf_db = _nonneg(stage[1], "NF de etapa")
+        te_i = ctx.multiply(t0, ctx.subtract(from_db10(nf_db), 1))
+        if te_i > 0:
+            te_total = ctx.add(te_total, ctx.divide(te_i, gain_product))
+        gain_product = ctx.multiply(gain_product, from_db10(g_db))
+    factor = ctx.add(1, ctx.divide(te_total, t0))
+    return FriisCascadeDb(factor, to_db10(factor), te_total)
 
 def g_over_t_by_comparison(*, reference_gt_dbk: object, reference_cn0_dbhz: object, cn0_dbhz: object) -> Decimal:
     """G/T de una estación midiendo la misma baliza que otra de G/T conocida en el mismo

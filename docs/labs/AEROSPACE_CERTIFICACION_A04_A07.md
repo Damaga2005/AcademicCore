@@ -47,11 +47,11 @@ La lista ítem a ítem, con su evidencia, es la salida completa de la puerta (se
 
 | Grupo | Ítems | Estado |
 |---|---|---|
-| Cadena genérica e inversas sin caso oficial directo | EN-03, EN-05, EN-10, RU-01, RU-04, EN-19 (retardo d/c), EN-18 (espacio profundo) | ORACULO |
+| Cadena genérica e inversas sin caso oficial directo | EN-03, EN-05, EN-10, RU-01, RU-04 (también en dB), EN-19 (retardo d/c), EN-18 (espacio profundo) | ORACULO |
 | BER/Shannon de frontera SIGNALS sin ejercicio oficial de satélite | PH-01, PH-02 | ORACULO |
 | Saleh AM/AM-AM/PM con coeficientes como datos, sin caso oficial | PH-14 | ORACULO |
 | Ganancia de codificación solo con tutorial publicado | PH-03 | PUBLICADA |
-| El test aporta un dato derivado o el alcance está a medias | EN-13 (diversidad como dato), EN-15 (pérdidas genéricas como etiquetas; pointing/polarización con modelo, multicamino no), EN-17 (posición GPS: sesgo oficial con posición dada; solver sin caso oficial), EN-20 (C/I adyacente compuesto, sin caso oficial), PH-13 (roll-off con entrada de enlace, sin caso oficial), PH-12 (ALOHA: throughput e intentos sí, retardo temporal no), RU-07 (cielo por absorción sí; resto de Ta no) | PARCIAL |
+| El test aporta un dato derivado o el alcance está a medias | EN-13 (diversidad como dato), EN-15 (pérdidas genéricas como etiquetas; pointing/polarización con modelo, multicamino no), EN-17 (posición GPS: sesgo oficial con posición dada; solver sin caso oficial), EN-20 (C/I adyacente compuesto, sin caso oficial), PH-13 (roll-off con entrada de enlace, sin caso oficial), PH-12 (ALOHA: throughput e intentos sí, retardo temporal no), RU-07 (cielo/spillover/cósmica sí; Sol no) | PARCIAL |
 | No implementado | EN-23 (E0/interfaz de enlace), PH-15 (preguntas NPTEL excluidas S6-P1/S6-P8/S7-P8/S7-P10), DG-06 (interfaz del diagrama) | HUECO |
 | Correspondencia SVG↔modelo y fallo cerrado del diagrama | DG-02, DG-05 | ORACULO |
 

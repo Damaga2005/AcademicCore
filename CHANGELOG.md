@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: componentes de temperatura de antena y Friis en dB (RU-07/RU-04)
+
+- Motor: `spillover_temperature_k` (η·T_suelo), `antenna_temperature_k` (suma cielo + spillover + cósmica como datos) y `friis_cascade_from_db` (pares ganancia/NF en dB, ≤8 etapas, etapa ideal con ganancia contando) en `satcom/link_problems.py`.
+- Tests `tests/test_aero_componentes_ruido.py`: oráculos float, equivalencia Friis en dB con la primitiva lineal, casos límite y dominio. Sin caso oficial: RU-07 sigue PARCIAL (sin modelo de Sol) y RU-04 ORACULO. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: espacio profundo, C/I adyacente, presupuesto completo e inversa de PIRE (EN-18/EN-20/EN-05/EN-10)
 
 - Motor: `deep_space_margin_db`, `adjacent_satellite_ci_db` (patrón S.465-6), `statement_link_budget` (cadena completa con Eb/N0 requerida por BER) y `required_eirp_for_cn0_dbhz` en `satcom/link_problems.py`, componiendo primitivas existentes sin duplicarlas.

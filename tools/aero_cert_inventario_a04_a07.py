@@ -90,14 +90,16 @@ ITEMS = [
      "tests de dominio F8-P5 (identidades con k exacta); sin caso oficial directo"),
     ("RU-02", "A-05", "Densidad de ruido del receptor desde la figura de ruido NF (NPTEL S3-P4)", "OFICIAL", ENL),
     ("RU-03", "A-05", "Temperatura de sistema con antena, alimentador y receptor (NPTEL S3-P5)", "OFICIAL", ENL),
-    ("RU-04", "A-05", "Friis genérica de temperatura equivalente, hasta 8 etapas", "ORACULO",
-     "tests de dominio F8-P5; el caso oficial (RU-05) es solo de dos etapas con otra entrada"),
+    ("RU-04", "A-05", "Friis genérica de temperatura equivalente, hasta 8 etapas (primitiva lineal "
+     "y entrada en dB por etapas)", "ORACULO",
+     "tests de dominio F8-P5 y tests/test_aero_componentes_ruido.py (oráculo float y equivalencia con la primitiva); "
+     "el caso oficial (RU-05) es solo de dos etapas con otra entrada"),
     ("RU-05", "A-05", "Factor de ruido en cascada LNB + receptor (NPTEL S3-P7)", "OFICIAL", ENL),
     ("RU-06", "A-05", "Factor Y: ruido de salida desde temperaturas caliente/fría (NPTEL S3-P8; "
      "respuesta oficial gruesa, la identidad salida(T1)-salida(T2) está en el test)", "OFICIAL", ENL),
-    ("RU-07", "A-05", "Temperatura de cielo por absorción Tm(1-10^(-A/10)) (componente única); "
-     "el resto de componentes de Ta (suelo/spillover, cósmica, Sol) siguen sin modelo", "PARCIAL",
-     "tests/test_aero_temperatura_cielo.py (oráculo float, límites y cadena lluvia->cielo); sin caso oficial. "
+    ("RU-07", "A-05", "Temperatura de antena por componentes: cielo por absorción, spillover "
+     "(fracción x T_suelo) y cósmica como datos, sumadas; sin modelo de Sol/conjunción", "PARCIAL",
+     "tests/test_aero_temperatura_cielo.py y tests/test_aero_componentes_ruido.py (oráculos float); sin caso oficial. "
      "noise.py sigue declarando Ta como entrada explícita limitada"),
     ("RU-08", "A-05", "Conversiones figura de ruido <-> temperatura equivalente <-> factor (compuestas en "
      "S3-P7, S3-P8 y S7-P9)", "OFICIAL", ENL),
