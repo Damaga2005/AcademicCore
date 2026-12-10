@@ -231,9 +231,14 @@ lazo, las tensiones salen del resto (MNA exacto) y su corriente queda libre. Cad
 estado es afín en ella, así que el intervalo de repartos válidos es exacto
 (`SolucionTramosBJT.reparto_indeterminado`, p. ej. `{"Q1.C": (mín, máx)}`). Esas corrientes no se
 dan como número: `corriente()` y `potencia_absorbida()` lo rechazan. Un lazo con KVL contradictoria
-se refuta. Con más de un lazo, o con fuentes controladas en el lazo, el estado queda **sin
-resolver** (no refutado). Pruebas en `tests/test_circuits_tramos_bjt.py`: dos BJT con β que limita
-o no, KVL contradictoria, dos diodos iguales, un diodo con una fuente del mismo valor y tres diodos.
+se refuta. Desde el mismo 2026-12-10 se tratan hasta 4 lazos a la vez (varias corrientes libres):
+el rango de cada corriente sale exacto por eliminación de Fourier–Motzkin. Con más lazos, o con
+fuentes controladas en el lazo, el estado queda **sin resolver** (no refutado). Pruebas en
+`tests/test_circuits_tramos_bjt.py`: dos y tres BJT con β que limita o no (fórmula cerrada), KVL
+contradictoria, dos y tres diodos iguales, un diodo con una fuente del mismo valor, seis diodos
+(por encima del tope). La eliminación se contrasta con `scipy.optimize.linprog` en 150 poliedros
+aleatorios de 2 y 3 variables (tolerancia 1e-7), y una mutación de la eliminación hace fallar 11
+pruebas.
 Solo se ha probado en esos circuitos hechos a mano, con el resultado deducido a mano; no hay ningún
 ejercicio oficial que lo use.
 

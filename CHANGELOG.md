@@ -2,10 +2,13 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
-- `solve_piecewise_bjt` resuelve el estado con **un** lazo formado solo por fuentes de tensión con KVL compatible: dos BJT saturados en paralelo C-E, diodos iguales ON en paralelo, o un diodo en paralelo con una fuente del mismo valor.
+- `solve_piecewise_bjt` resuelve el estado con lazos formados solo por fuentes de tensión con KVL compatible: dos BJT saturados en paralelo C-E, diodos iguales ON en paralelo, o un diodo en paralelo con una fuente del mismo valor.
   - Las tensiones salen exactas del circuito sin la fuente que cierra el lazo. La corriente de esa fuente es libre: se comprueba con una fuente de 1 A que no mueve ninguna tensión, y cada condición del estado es afín en ella.
   - El intervalo de repartos válidos es exacto: `SolucionTramosBJT.reparto_indeterminado`, más `otros_repartos` para los otros estados consistentes. Esas corrientes no se dan como número: `corriente()` y `potencia_absorbida()` lanzan `ModeloInconsistente`.
-  - Con KVL contradictoria, el estado se refuta. Con más de un lazo, o con fuentes controladas en el lazo, va a `sin_resolver` y no se refuta.
+  - Con KVL contradictoria, el estado se refuta.
+  - Se tratan hasta `TOPE_LAZOS = 4` lazos a la vez (tres diodos o tres BJT en paralelo). El rango exacto de cada corriente sale por eliminación de Fourier–Motzkin en `Fraction`.
+  - Con más lazos, o con fuentes controladas en el lazo, el estado va a `sin_resolver` y no se refuta.
+  - Contraste independiente: frente a `scipy.optimize.linprog` en 150 poliedros aleatorios (tolerancia 1e-7).
 - `SolucionTramosBJT.otros_estados` lista los otros estados consistentes. En paralelo, los extremos del reparto (un elemento en la frontera de otro estado) aparecen como alternativas.
 - Antes el estado se descartaba siempre (en un NOR RTL de dos BJT, `ModeloInconsistente`). Pruebas en `tests/test_circuits_tramos_bjt.py`, con valores deducidos a mano; ningún ejercicio oficial lo usa.
 - `tests/test_circuits_mos_vaciamiento.py` ya no fija la precisión `Decimal` global: dejaba `prec = 50` en el proceso.

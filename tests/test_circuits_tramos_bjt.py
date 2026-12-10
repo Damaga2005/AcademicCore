@@ -308,16 +308,52 @@ def test_diodo_en_paralelo_con_fuente_de_igual_valor():
     assert s.otros_repartos == ({"D1": (0, None), "V2": (None, F(43, 10**4))},)
 
 
-def test_tres_diodos_en_paralelo_dos_lazos_quedan_sin_resolver():
-    # tres diodos iguales en paralelo: con dos o tres ON hay dos lazos de fuentes (más de una
-    # corriente libre, no implementado): esos estados no se refutan, quedan sin resolver
+def test_tres_diodos_en_paralelo_dos_lazos_por_eliminacion():
+    # tres diodos iguales: con los tres ON hay dos lazos (dos corrientes libres); los 7
+    # estados con algún ON son consistentes (los que tienen OFF, en la frontera V = Vγ) y en
+    # el de los tres ON cada corriente va de 0 a la total, (5 − 0.7)/1k = 4.3 mA
     c = red("V1 a 0 5\nR1 a o 1k\nD1 o 0 DG\nD2 o 0 DG\nD3 o 0 DG\n")
     s = solve_piecewise_bjt(c, {k: _dg(k) for k in ("D1", "D2", "D3")})
-    assert s.v("o") == F(7, 10)
+    assert s.v("o") == F(7, 10) and s.sin_resolver == ()
     on = lambda e: sum(v == "ON" for v in e.values())
-    assert sorted(on(e) for e in [s.estados, *s.otros_estados]) == [1, 1, 1, 2, 2, 2]
-    assert [on(e) for e, _ in s.sin_resolver] == [3]
-    assert "varias corrientes libres" in s.sin_resolver[0][1]
+    assert sorted(on(e) for e in [s.estados, *s.otros_estados]) == [1, 1, 1, 2, 2, 2, 3]
+    total = F(43, 10**4)
+    assert _reparto_de(s, {"D1": "ON", "D2": "ON", "D3": "ON"}) == {
+        k: (0, total) for k in ("D1", "D2", "D3")}
+
+
+@pytest.mark.parametrize("beta, esperado", [
+    # N = 3 BJT saturados en paralelo, I_B = 0.43 mA cada uno, I_C total = 4.8 mA:
+    # I_C de cada uno ∈ [máx(0, 4.8 − 2·β·0.43), mín(β·0.43, 4.8)] mA (fórmula cerrada)
+    (100, (0, F(48, 10**4))),
+    (5, (F(48, 10**4) - 2 * 5 * F(43, 10**5), 5 * F(43, 10**5))),
+    (4, (F(48, 10**4) - 2 * 4 * F(43, 10**5), 4 * F(43, 10**5))),
+])
+def test_tres_bjt_saturados_en_paralelo_formula_cerrada(beta, esperado):
+    c = red("V1 a 0 5\nV3 cc 0 5\nR3 cc o 1k\n"
+            "R1 a x 10k\nR2 a y 10k\nR4 a z 10k\nQ1 o x 0 QP\nQ2 o y 0 QP\nQ3 o z 0 QP\n")
+    s = solve_piecewise_bjt(c, {k: q(k, beta=beta) for k in ("Q1", "Q2", "Q3")})
+    sat = {k: "SATURACION" for k in ("Q1", "Q2", "Q3")}
+    assert _reparto_de(s, sat) == {f"{k}.C": esperado for k in ("Q1", "Q2", "Q3")}
+    assert s.v("o") == F(1, 5)
+
+
+def test_tres_bjt_en_paralelo_con_beta_que_no_llega():
+    # β = 3: 3·β·I_B = 3.87 mA < 4.8 mA, no caben saturados; todos en activa
+    c = red("V1 a 0 5\nV3 cc 0 5\nR3 cc o 1k\n"
+            "R1 a x 10k\nR2 a y 10k\nR4 a z 10k\nQ1 o x 0 QP\nQ2 o y 0 QP\nQ3 o z 0 QP\n")
+    s = solve_piecewise_bjt(c, {k: q(k, beta=3) for k in ("Q1", "Q2", "Q3")})
+    assert s.estados == {k: "ACTIVA" for k in ("Q1", "Q2", "Q3")} and s.alternativas == 0
+    assert s.v("o") == 5 - 1000 * 3 * 3 * F(43, 10**5)
+
+
+def test_mas_lazos_que_el_tope_quedan_sin_resolver():
+    # seis diodos iguales: con los seis ON hay cinco lazos > TOPE_LAZOS = 4 → sin resolver
+    refs = [f"D{k}" for k in range(1, 7)]
+    c = red("V1 a 0 5\nR1 a o 1k\n" + "".join(f"{r} o 0 DG\n" for r in refs))
+    s = solve_piecewise_bjt(c, {r: _dg(r) for r in refs})
+    assert [sum(v == "ON" for v in e.values()) for e, _ in s.sin_resolver] == [6]
+    assert "tope" in s.sin_resolver[0][1]
 
 
 def test_tabla_verdad_diodos_y_resistencia_es_and():
@@ -365,3 +401,38 @@ def test_tabla_verdad_sin_nombre_y_rechazos():
         tabla_verdad(c, {"Q1": q()}, ["R1"], "c", 0, 5)
     with pytest.raises(EntradaInvalida):
         tabla_verdad(c, {"Q1": q()}, ["V1"], "c", 5, 0)
+
+
+def test_fourier_motzkin_frente_a_linprog():
+    # oráculo independiente: programación lineal en coma flotante (HiGHS de scipy) sobre
+    # poliedros aleatorios acotados de 2 y 3 variables; tolerancia 1e-7 (la de HiGHS)
+    import random
+    linprog = pytest.importorskip("scipy.optimize").linprog
+    from academic_core.domain.circuits.circuits.tramos_bjt import _factible, _fm_rango
+    rnd = random.Random(20261210)
+    comparados = 0
+    for _ in range(150):
+        n = rnd.choice((2, 3))
+        xs = [f"x{j}" for j in range(n)]
+        desig = []
+        for x in xs:                                           # caja −5 ≤ x ≤ 5
+            desig += [({x: F(1)}, F(5)), ({x: F(-1)}, F(5))]
+        for _ in range(rnd.randint(1, 5)):
+            co = {x: F(rnd.randint(-4, 4)) for x in xs}
+            desig.append(({x: a for x, a in co.items() if a}, F(rnd.randint(-6, 6))))
+        obj = {x: F(rnd.randint(-3, 3)) for x in xs}
+        obj = {x: a for x, a in obj.items() if a} or {xs[0]: F(1)}
+        A = [[-float(co.get(x, 0)) for x in xs] for co, _ in desig]   # −coef·x ≤ c
+        b = [float(c) for _, c in desig]
+        c_vec = [float(obj.get(x, 0)) for x in xs]
+        mn = linprog(c_vec, A_ub=A, b_ub=b, bounds=[(None, None)] * n, method="highs")
+        assert _factible(desig, xs) == (mn.status == 0), desig
+        if mn.status != 0:
+            continue
+        mx = linprog([-v for v in c_vec], A_ub=A, b_ub=b, bounds=[(None, None)] * n,
+                     method="highs")
+        lo, hi = _fm_rango(desig, xs, (F(0), obj))
+        assert float(lo) == pytest.approx(mn.fun, abs=1e-7)
+        assert float(hi) == pytest.approx(-mx.fun, abs=1e-7)
+        comparados += 1
+    assert comparados >= 50          # que no pase por no comparar nada

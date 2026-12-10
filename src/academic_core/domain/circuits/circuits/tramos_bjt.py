@@ -463,116 +463,178 @@ class _LazoContradictorio(Exception):
     """La KVL del lazo de fuentes no cuadra: el estado se refuta."""
 
 
-def _resuelve_con_lazo(equiv: Circuit):
-    """Equivalente con un lazo de fuentes de tensión **compatible** (p. ej. dos VCE,sat en
-    paralelo): las tensiones quedan fijadas pero el reparto de corriente por el lazo no.
+#: tope de corrientes libres (lazos de fuentes) que se tratan por eliminación de
+#: Fourier–Motzkin; con más, el estado queda sin resolver
+TOPE_LAZOS = 4
+#: tope de desigualdades durante la eliminación (crece de forma cuadrática por variable)
+TOPE_DESIGUALDADES = 20000
 
-    Se quita la fuente que cierra el lazo y se resuelve el resto (MNA exacto); su KVL se
-    comprueba exacta con esas tensiones. Su corriente es una incógnita libre ``x``: se
-    sustituye por una fuente de corriente de 1 A (+→− por dentro, el sentido de la corriente
-    de una fuente de tensión; el signo de esta convención lo fija un test) y se exige que **ninguna tensión cambie**; entonces cada
-    corriente es ``i0 + x·Δ``. Devuelve ``(t, i0, Δ, ref)`` o ``None`` si no hay lazo.
-    Falla cerrado (``ModeloInconsistente``) con más de un lazo, o si la corriente libre
-    mueve tensiones (fuentes controladas en el lazo); ``_LazoContradictorio`` si la KVL
-    del lazo no cuadra."""
+
+def _resuelve_con_lazo(equiv: Circuit):
+    """Equivalente con lazos de fuentes de tensión **compatibles** (p. ej. dos V_CE,sat en
+    paralelo, o tres diodos iguales ON): las tensiones quedan fijadas pero el reparto de
+    corriente por los lazos no.
+
+    Se quitan las fuentes que cierran lazos y se resuelve el resto (MNA exacto); la KVL de
+    cada una se comprueba exacta con esas tensiones. La corriente de cada una es una
+    incógnita libre ``x_j``: se sustituye por una fuente de corriente de 1 A (+→− por dentro,
+    el sentido de la corriente de una fuente de tensión; el signo de esta convención lo fija
+    un test) y se exige que **ninguna tensión cambie**; entonces cada corriente es
+    ``i0 + Σ x_j·Δ_j``. Devuelve ``(t, i0, [Δ_j], [ref_j])`` o ``None`` si no hay lazo.
+    Falla cerrado (``ModeloInconsistente``) con más de ``TOPE_LAZOS`` lazos o si una
+    corriente libre mueve tensiones (fuentes controladas en el lazo);
+    ``_LazoContradictorio`` si la KVL de un lazo no cuadra."""
     cierran = _fuentes_que_cierran_lazo(equiv)
     if not cierran:
         return None
-    if len(cierran) > 1:
+    if len(cierran) > TOPE_LAZOS:
         raise ModeloInconsistente(
-            f"{len(cierran)} lazos de fuentes de tensión ({', '.join(c.ref for c in cierran)}): "
-            "el reparto con varias corrientes libres no está implementado", ())
-    k = cierran[0]
-    resto = [c for c in equiv.components if c is not k]
-    red0 = Circuit(equiv.name + " [sin " + k.ref + "]")
-    for c in resto:
-        red0.add(c)
-    red0.nets.update(equiv.nets)
-    inf0 = resolver_dc(red0)
-    _kcl(red0, inf0)
-    t0 = {n: Fraction(v) for n, v in inf0.solucion.tensiones.items()}
+            f"{len(cierran)} lazos de fuentes de tensión: el tope del reparto por "
+            f"eliminación es {TOPE_LAZOS}", ())
+    quitadas = {id(c) for c in cierran}
+    resto = [c for c in equiv.components if id(c) not in quitadas]
+
+    def circuito(nombre, extra=()):
+        cto = Circuit(equiv.name + nombre)
+        for c in (*resto, *extra):
+            cto.add(c)
+        cto.nets.update(equiv.nets)
+        inf = resolver_dc(cto)
+        _kcl(cto, inf)
+        return ({n: Fraction(v) for n, v in inf.solucion.tensiones.items()},
+                {n: Fraction(v) for n, v in inf.solucion.corrientes.items()})
+    t0, i0 = circuito(" [sin " + ", ".join(c.ref for c in cierran) + "]")
     v = lambda n: Fraction(0) if n in ("0", "gnd", "GND") else t0[n]
-    if v(k.pins["+"]) - v(k.pins["-"]) != Fraction(k.value.value):
-        raise _LazoContradictorio(
-            f"lazo de fuentes cerrado por {k.ref}: V(+)−V(−) = "
-            f"{v(k.pins['+']) - v(k.pins['-'])} ≠ {Fraction(k.value.value)} (KVL contradictoria)")
+    for k in cierran:
+        if v(k.pins["+"]) - v(k.pins["-"]) != Fraction(k.value.value):
+            raise _LazoContradictorio(
+                f"lazo de fuentes cerrado por {k.ref}: V(+)−V(−) = "
+                f"{v(k.pins['+']) - v(k.pins['-'])} ≠ {Fraction(k.value.value)} "
+                "(KVL contradictoria)")
     usados = {c.ref.upper() for c in equiv.components}
-    iu = _nuevo_ref(usados, "I")
-    red1 = Circuit(equiv.name + " [" + k.ref + " → 1 A]")
-    for c in resto:
-        red1.add(c)
-    # convención interna de las fuentes de corriente (``parse_spice`` niega el valor de
-    # SPICE): el valor sale por el borne +; −1 A es 1 A de + a − por dentro
-    red1.add(Component(iu, "I", _qty(Fraction(-1), "A"), {"+": k.pins["+"], "-": k.pins["-"]}))
-    red1.nets.update(equiv.nets)
-    inf1 = resolver_dc(red1)
-    _kcl(red1, inf1)
-    t1 = {n: Fraction(x) for n, x in inf1.solucion.tensiones.items()}
-    if t1 != t0:
-        raise ModeloInconsistente(
-            f"la corriente del lazo de {k.ref} mueve tensiones (fuentes controladas en el "
-            "lazo): el reparto no se trata como libre", ())
-    i0 = {n: Fraction(x) for n, x in inf0.solucion.corrientes.items()}
-    i1 = {n: Fraction(x) for n, x in inf1.solucion.corrientes.items()}
-    delta = {n: i1.get(n, Fraction(0)) - i0.get(n, Fraction(0)) for n in set(i0) | set(i1)}
-    delta.pop(iu, None)
-    i0[k.ref.upper()] = Fraction(0)
-    delta[k.ref.upper()] = Fraction(1)
-    return t0, i0, delta, k.ref.upper()
+    deltas, libres = [], []
+    for k in cierran:
+        iu = _nuevo_ref(usados, "I")
+        # convención interna de las fuentes de corriente (``parse_spice`` niega el valor de
+        # SPICE): el valor sale por el borne +; −1 A es 1 A de + a − por dentro
+        fuente = Component(iu, "I", _qty(Fraction(-1), "A"), {"+": k.pins["+"], "-": k.pins["-"]})
+        t1, i1 = circuito(" [" + k.ref + " → 1 A]", (fuente,))
+        if t1 != t0:
+            raise ModeloInconsistente(
+                f"la corriente del lazo de {k.ref} mueve tensiones (fuentes controladas en el "
+                "lazo): el reparto no se trata como libre", ())
+        d = {n: i1.get(n, Fraction(0)) - i0.get(n, Fraction(0)) for n in set(i0) | set(i1)}
+        d.pop(iu, None)
+        for otra in cierran:
+            d[otra.ref.upper()] = Fraction(1 if otra is k else 0)
+        deltas.append(d)
+        libres.append(k.ref.upper())
+    for k in cierran:
+        i0[k.ref.upper()] = Fraction(0)
+    return t0, i0, deltas, libres
 
 
-def _intervalo_factible(h0: list, h1: list):
-    """Holguras afines ``h(x) = h0 + x·(h1 − h0) ≥ 0``: el intervalo ``(lo, hi)`` de ``x``
-    que las cumple todas (``None`` = sin cota) o ``None`` si es vacío o alguna no se mira."""
+def _fm_elimina(desig: list, var) -> list:
+    """Fourier–Motzkin exacto: ``desig`` es una lista de ``(coef: dict, c)`` con
+    ``c + Σ coef[v]·v ≥ 0``; devuelve el sistema sin ``var`` (su proyección)."""
+    pos, neg, out = [], [], []
+    for co, c in desig:
+        a = co.get(var, Fraction(0))
+        (pos if a > 0 else neg if a < 0 else out).append((co, c))
+    for cp, kp in pos:
+        ap = cp[var]
+        for cn, kn in neg:
+            an = -cn[var]
+            co = {}
+            for w in set(cp) | set(cn):
+                if w == var:
+                    continue
+                x = an * cp.get(w, Fraction(0)) + ap * cn.get(w, Fraction(0))
+                if x:
+                    co[w] = x
+            out.append((co, an * kp + ap * kn))
+            if len(out) > TOPE_DESIGUALDADES:
+                raise ModeloInconsistente(
+                    f"más de {TOPE_DESIGUALDADES} desigualdades al eliminar: el reparto no "
+                    "se trata", ())
+    # normaliza (divide por el mayor |coef|) y quita repetidas
+    vistas, limpio = set(), []
+    for co, c in out:
+        m = max((abs(x) for x in co.values()), default=Fraction(1))
+        clave = (tuple(sorted((str(w), x / m) for w, x in co.items())), c / m)
+        if clave not in vistas:
+            vistas.add(clave)
+            limpio.append(({w: x / m for w, x in co.items()}, c / m))
+    return limpio
+
+
+def _fm_rango(desig: list, libres: list, objetivo: tuple):
+    """Rango exacto ``(mín, máx)`` de ``c0 + Σ d_j·x_j`` (``objetivo = (c0, {x_j: d_j})``)
+    sobre el poliedro ``desig`` (factible); ``None`` = sin cota."""
+    c0, d = objetivo
+    y = ("objetivo",)
+    sistema = list(desig)
+    sistema.append(({y: Fraction(1), **{x: -a for x, a in d.items()}}, -c0))
+    sistema.append(({y: Fraction(-1), **{x: a for x, a in d.items()}}, c0))
+    for x in libres:
+        sistema = _fm_elimina(sistema, x)
     lo = hi = None
-    for (r, desc, a), (_, _, b) in zip(h0, h1):
-        if a is None or b is None:
-            return None
-        d = b - a
-        if d == 0:
-            if a < 0:
-                return None
-            continue
-        x = -a / d
-        if d > 0:
-            lo = x if lo is None else max(lo, x)
-        else:
-            hi = x if hi is None else min(hi, x)
-    if lo is not None and hi is not None and lo > hi:
-        return None
+    for co, c in sistema:
+        a = co.get(y, Fraction(0))
+        if a > 0:
+            lo = -c / a if lo is None else max(lo, -c / a)
+        elif a < 0:
+            hi = -c / a if hi is None else min(hi, -c / a)
     return lo, hi
 
 
-def _reparto(circuito, diodos, bjts, est, equiv, sust, t, i0, delta, libre):
-    """Con un lazo compatible: ``None`` si ningún valor de la corriente libre cumple las
-    condiciones del estado; si no, ``(i, indet)``: ``i`` con las corrientes que no dependen
-    de ella (o todas, si el intervalo es un punto) e ``indet`` con el intervalo de cada
-    corriente que sí depende (``{}`` si quedó determinada)."""
-    i1 = {n: i0.get(n, Fraction(0)) + delta.get(n, Fraction(0)) for n in set(i0) | set(delta)}
-    zona = _intervalo_factible(_holguras(circuito, diodos, bjts, est, equiv, sust, t, i0),
-                               _holguras(circuito, diodos, bjts, est, equiv, sust, t, i1))
-    if zona is None:
+def _factible(desig: list, libres: list) -> bool:
+    sistema = list(desig)
+    for x in libres:
+        sistema = _fm_elimina(sistema, x)
+    return all(c >= 0 for co, c in sistema)
+
+
+def _reparto(circuito, diodos, bjts, est, equiv, sust, t, i0, deltas, libres):
+    """Con lazos compatibles: ``None`` si ningún reparto de las corrientes libres cumple las
+    condiciones del estado; si no, ``(i, indet)``: ``i`` con las corrientes que quedan fijadas
+    (no dependen de las libres, o su rango es un punto) e ``indet`` con el rango exacto
+    ``(mín, máx)`` de cada una de las demás (``None`` = sin cota). Cada holgura del estado es
+    afín en las corrientes libres; el rango sale por eliminación de Fourier–Motzkin."""
+    claves = set(i0).union(*deltas)
+    h0 = _holguras(circuito, diodos, bjts, est, equiv, sust, t, i0)
+    if any(a is None for _, _, a in h0):
         return None
-    lo, hi = zona
-    if lo is not None and lo == hi:
-        return {n: i0.get(n, Fraction(0)) + lo * delta.get(n, Fraction(0))
-                for n in set(i0) | set(delta)}, {}
-    i = {n: x for n, x in i0.items() if delta.get(n, Fraction(0)) == 0}
+    desig = [({}, a) for _, _, a in h0]
+    for j, d in enumerate(deltas):
+        ij = {n: i0.get(n, Fraction(0)) + d.get(n, Fraction(0)) for n in claves}
+        hj = _holguras(circuito, diodos, bjts, est, equiv, sust, t, ij)
+        for k, ((_, _, a), (_, _, b)) in enumerate(zip(h0, hj)):
+            if b is None:
+                return None
+            if b != a:
+                desig[k][0][libres[j]] = b - a
+    if not _factible(desig, libres):
+        return None
     nombres = {}
-    for r, d in sust.items():
-        for clave, vref in d.items():
+    for r, dd in sust.items():
+        for clave, vref in dd.items():
             nombres[vref.upper()] = {"vb": f"{r}.B", "vc": f"{r}.C", "v": r}.get(clave)
     for c in circuito.components:
         if c.type.upper() == "V":
             nombres[c.ref.upper()] = c.ref.upper()
-    indet = {}
-    for n, d in delta.items():
-        if d == 0 or nombres.get(n) is None:
+    i, indet = {}, {}
+    for n in claves:
+        coef = {libres[j]: d[n] for j, d in enumerate(deltas) if d.get(n, Fraction(0))}
+        c0 = i0.get(n, Fraction(0))
+        if not coef:
+            i[n] = c0
             continue
-        ext = [None if x is None else i0.get(n, Fraction(0)) + x * d for x in (lo, hi)]
-        if d < 0:
-            ext.reverse()
-        indet[nombres[n]] = tuple(ext)
+        lo, hi = _fm_rango(desig, libres, (c0, coef))
+        if lo is not None and lo == hi:
+            i[n] = lo
+        elif nombres.get(n) is not None:
+            indet[nombres[n]] = (lo, hi)
     return i, indet
 
 
@@ -725,8 +787,9 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
                             motivo="lazo de fuentes que el reparto por intervalo no trata")
                 continue
             if lazo is not None:
-                t, i0, delta, libre = lazo
-                indet = _reparto(circuito, diodos, bjts, est, equiv, sust, t, i0, delta, libre)
+                t, i0, deltas, libres = lazo
+                libre = ", ".join(libres)
+                indet = _reparto(circuito, diodos, bjts, est, equiv, sust, t, i0, deltas, libres)
                 texto = ", ".join(f"{r}={e}" for r, e in est.items())
                 if indet is None:
                     ok, motivo = False, (f"lazo de fuentes por {libre}: ningún reparto de su "
