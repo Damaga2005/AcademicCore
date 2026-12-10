@@ -17,7 +17,7 @@ from decimal import Decimal
 
 from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import decimal_pi, decimal_sin, make_context
+from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
 from academic_core.domain.circuits.satcom.antennas import gain_linear_from_aperture
 from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
 from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz
@@ -346,6 +346,32 @@ def round_trip_delay_s(*, distance_km: object) -> Decimal:
     """RTT ideal sobre la misma distancia: 2·d/c (s). Un salto usuario–satélite–usuario es
     2 por el trayecto oblicuo; aquí la distancia es la de un trayecto, no el doble."""
     return make_context().multiply(2, propagation_delay_s(distance_km=distance_km))
+
+
+def pointing_loss_db(*, off_axis_deg: object, beamwidth_3db_deg: object) -> Decimal:
+    """Pérdida por apuntamiento, aproximación parabólica del lóbulo principal:
+    L = 12·(θ/θ_3dB)² dB (θ = desviación del eje, θ_3dB = ancho de haz a −3 dB). En
+    θ = θ_3dB/2 da 3 dB por construcción. Fuera del lóbulo principal la aproximación no
+    vale; el valor no se recorta."""
+    theta = _nonneg(off_axis_deg, "desviación del eje")
+    bw = _pos(beamwidth_3db_deg, "ancho de haz a -3 dB")
+    ctx = make_context()
+    ratio = ctx.divide(theta, bw)
+    return ctx.multiply(12, ctx.multiply(ratio, ratio))
+
+
+def polarization_loss_db(*, mismatch_deg: object) -> Decimal:
+    """Pérdida por desajuste de polarización lineal ideal: PLF = cos²φ,
+    L = −10·log10(cos²φ) dB, con φ el ángulo entre polarizaciones. En φ = ±90° (polarizaciones
+    cruzadas) la pérdida ideal es infinita: UNSUPPORTED, nunca un número recortado."""
+    phi = _dec(mismatch_deg, "desajuste de polarización")
+    ctx = make_context()
+    if ctx.abs(phi) > 90:
+        raise _fail(ControlStatus.INVALID, "desajuste de polarización fuera de [-90°, 90°]")
+    if ctx.abs(phi) == 90:
+        raise _fail(ControlStatus.UNSUPPORTED, "polarizaciones cruzadas: pérdida ideal infinita")
+    c = decimal_cos(ctx.divide(ctx.multiply(phi, decimal_pi()), 180))
+    return ctx.minus(to_db10(ctx.multiply(c, c)))
 
 
 # --- Acceso múltiple -------------------------------------------------------------------------

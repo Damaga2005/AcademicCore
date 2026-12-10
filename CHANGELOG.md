@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: pérdidas de apuntamiento y polarización con modelo (EN-15)
+
+- Motor: `pointing_loss_db` (aproximación parabólica 12·(θ/θ_3dB)²) y `polarization_loss_db` (lineal ideal −10·log10(cos²φ); polarizaciones cruzadas UNSUPPORTED) en `satcom/link_problems.py`.
+- Tests `tests/test_aero_perdidas_apunt_polariz.py`: puntos de definición (3 dB en θ_3dB/2, 12 dB en θ_3dB), oráculo float y dominio. Sin caso oficial: EN-15 sigue PARCIAL (multicamino sin modelo). La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: modelo de Saleh AM/AM-AM/PM (PH-14)
 
 - Motor: `saleh_am_am`, `saleh_am_pm_phase_rad` y `saleh_1db_compression_input_amplitude` en `satcom/link_problems.py` (Decimal, fallo cerrado; coeficientes del dispositivo como datos de enunciado).

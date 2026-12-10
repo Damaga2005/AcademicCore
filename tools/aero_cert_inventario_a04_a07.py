@@ -58,9 +58,10 @@ ITEMS = [
      "tests/test_aero_enlace_nptel.py (S5-P7: resta trivial con el dato oficial de S5-P1)"),
     ("EN-14", "A-04", "Atenuación por lluvia uniforme simplificada de enunciado (NPTEL S4-P3; "
      "modelo declarado, no es P.618)", "OFICIAL", ENL),
-    ("EN-15", "A-04", "Pérdidas misceláneas tipadas sumadas (LossEntry: pointing, polarización… "
-     "son etiquetas, no modelos calculados)", "PARCIAL",
-     "tests/test_f8p5_satcom.py (suma y límites); sin modelos de pointing/PLF/multicamino"),
+    ("EN-15", "A-04", "Pérdidas misceláneas tipadas sumadas (LossEntry) y modelos de apuntamiento "
+     "(parabólica 12·(θ/θ_3dB)²) y de polarización lineal ideal (cos²φ); multicamino sin modelo", "PARCIAL",
+     "tests/test_f8p5_satcom.py (suma y límites) y tests/test_aero_perdidas_apunt_polariz.py "
+     "(puntos de definición 3/12 dB, oráculo float, cruzadas UNSUPPORTED); sin caso oficial"),
     ("EN-16", "A-04", "TCP sobre satélite: arranque lento, RTO y caudal por ventana (NPTEL S8-P1/P2/P6/P8; "
      "KB = 1000 B declarado)", "OFICIAL", ENL),
     ("EN-17", "A-04", "Sesgo de reloj GPS con la posición del receptor dada (NPTEL S8-P9); resolver la "
