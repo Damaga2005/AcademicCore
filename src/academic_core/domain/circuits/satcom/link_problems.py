@@ -18,6 +18,7 @@ from decimal import Decimal
 from academic_core.domain.circuits.comms.metrics import ber_bfsk, ber_bpsk, ber_ook, ber_qpsk, from_db10, shannon_capacity, to_db10
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
+from academic_core.domain.circuits.math.trig import decimal_acos
 from academic_core.domain.circuits.satcom.antennas import circular_area_m2, gain_linear_from_aperture
 from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
 from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz, required_cn_db
@@ -286,6 +287,38 @@ def sun_noise_temperature_k(*, solar_flux_density_w_m2_hz: object, effective_are
     ae = _pos(effective_area_m2, "apertura efectiva")
     ctx = make_context()
     return ctx.divide(ctx.multiply(s, ae), ctx.multiply(2, boltzmann_k()))
+
+
+def angular_separation_deg(*, azimuth1_deg: object, elevation1_deg: object,
+                           azimuth2_deg: object, elevation2_deg: object) -> Decimal:
+    """Separación angular entre dos direcciones (azimut/elevación, grados):
+    cos γ = sen el1·sen el2 + cos el1·cos el2·cos(Δaz). Δaz se reduce módulo 360°."""
+    ctx = make_context()
+
+    def _sin_cos(az: Decimal, el: Decimal):
+        azr = ctx.divide(ctx.multiply(az, decimal_pi()), 180)
+        elr = ctx.divide(ctx.multiply(el, decimal_pi()), 180)
+        return decimal_sin(elr), decimal_cos(elr), azr
+
+    s1, c1, a1 = _sin_cos(_dec(azimuth1_deg, "azimut 1"), _dec(elevation1_deg, "elevación 1"))
+    s2, c2, a2 = _sin_cos(_dec(azimuth2_deg, "azimut 2"), _dec(elevation2_deg, "elevación 2"))
+    cos_d = decimal_cos(ctx.subtract(a1, a2))
+    cos_g = ctx.add(ctx.multiply(s1, s2), ctx.multiply(ctx.multiply(c1, c2), cos_d))
+    cos_g = max(_D(-1), min(_D(1), cos_g))
+    return ctx.divide(ctx.multiply(decimal_acos(cos_g, ctx), 180), decimal_pi())
+
+
+def sun_antenna_temperature_k(*, solar_flux_density_w_m2_hz: object, effective_area_m2: object,
+                              separation_deg: object, beamwidth_3db_deg: object) -> Decimal:
+    """Temperatura de Sol vista por la antena fuera del eje: la de boresight
+    (sun_noise_temperature_k) atenuada por la ganancia relativa del lóbulo principal
+    aproximado, 10^(−L_apunt(γ)/10) con L de pointing_loss_db. El Sol se trata como fuente
+    puntual para la atenuación por patrón; el flujo sigue siendo dato del enunciado."""
+    on_axis = sun_noise_temperature_k(solar_flux_density_w_m2_hz=solar_flux_density_w_m2_hz,
+                                      effective_area_m2=effective_area_m2)
+    loss = pointing_loss_db(off_axis_deg=separation_deg, beamwidth_3db_deg=beamwidth_3db_deg)
+    ctx = make_context()
+    return ctx.multiply(on_axis, from_db10(ctx.minus(loss)))
 
 def cascade_output_noise_power_dbw(*, stage_gains_db: object, equivalent_temperature_k: object,
                                    source_temperature_k: object, bandwidth_hz: object) -> Decimal:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: geometría solar para la temperatura de Sol (RU-07)
+
+- Motor: `angular_separation_deg` (ley de cosenos esférica en Decimal) y `sun_antenna_temperature_k` (Sol puntual atenuado por la pérdida de apuntamiento del lóbulo principal) en `satcom/link_problems.py`.
+- Tests `tests/test_aero_geometria_solar.py`: definición (0°/90°) y oráculo float. Sin caso oficial: RU-07 sigue PARCIAL. La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: temperatura de antena por el Sol (RU-07)
 
 - Motor: `sun_noise_temperature_k` (S·Ae/(2k), una polarización) y término solar opcional en `antenna_temperature_k`, en `satcom/link_problems.py`.
