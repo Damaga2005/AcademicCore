@@ -140,7 +140,8 @@ ITEMS = [
     ("AS-15", "A-01", "Cámara de combustión", "PARCIAL", BR),
     ("AS-16", "A-01", "Grano sólido con regresión dada: ṁ = ρ·r·S (grano frontal) y espesor r·tb", "OFICIAL",
      "tests/test_aero_validacion_oficial_tudelft_ae2203.py"),
-    ("AS-16b", "A-01", "Ley de Saint-Robert r = a·Pc^n (canal cilíndrico) y densidad ideal de mezcla", "PARCIAL", BR),
+    ("AS-16b", "A-01", "Ley de Saint-Robert r = a·Pc^n (canal cilíndrico, con Pc dada y acoplada "
+     "grano-tobera) y densidad ideal de mezcla", "PARCIAL", BR),
     ("AS-17", "A-01", "Atmósfera 1976 hasta 86 km (tabla I: 88/90; ρ a 84 y 85.5 km, xfail)", "OFICIAL",
      "tests/test_aero_validacion_oficial_us76_baja.py"),
     ("AS-17b", "A-01", "Atmósfera 1976 de 86 a 1000 km", "OFICIAL", US),

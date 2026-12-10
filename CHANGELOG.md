@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: combustión sólida acoplada grano-tobera (AS-16b)
+
+- Motor: `coupled_solid_burn` en `orbital/rocket.py` + `combustion_solido_acoplado` en `orbital/problems.py`: Pc de equilibrio en forma cerrada desde Saint-Robert y garganta sónica (c*), con checks de igualdad de gastos y de la ley de regresión; n fuera de [0,1) -> INVALID.
+- Tests `tests/test_aero_combustion_acoplada.py`: oráculo float de la forma cerrada, identidad de gastos contra `combustion_solido` y dominio. Sin caso oficial del acoplado: AS-16b sigue PARCIAL.
+
+
 ## 2026-12-10 — AerospaceLab: arrastre desde altitud con atmósfera del motor (AS-10)
 
 - Motor: `arrastre_desde_altitud` en `orbital/problems.py` (área desde ancho×alto; ρ y H de la atmósfera estándar 1976/extensión 86-1000 km del motor, H numérica).

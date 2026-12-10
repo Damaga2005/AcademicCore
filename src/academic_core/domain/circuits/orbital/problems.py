@@ -1571,6 +1571,23 @@ def combustion_solido(*, coefficient: str, exponent: str, chamber_pressure: str,
     return res
 
 
+
+
+def combustion_solido_acoplado(*, coefficient: str, exponent: str, density: str,
+                               channel_length: str, channel_diameter: str, throat_area: str,
+                               chamber_temperature: str, k: str, molar_mass: str) -> RK.CoupledSolidBurn:
+    """Pc de equilibrio grano-tobera desde el enunciado (sin dar Pc): Saint-Robert acoplado a
+    la garganta sónica. Tc, k y M son datos del enunciado (propiedades del gas)."""
+    res = RK.coupled_solid_burn(_number(coefficient, "a"), _number(exponent, "n"),
+                                S.parse_positive(density, "density", label="densidad"),
+                                S.parse_positive(channel_length, "length", label="longitud del canal"),
+                                S.parse_positive(channel_diameter, "length", label="diámetro del canal"),
+                                S.parse_positive(throat_area, "area", label="área de garganta"),
+                                S.parse_positive(chamber_temperature, "temperature", label="Tc"),
+                                _number(k, "k"), _number(molar_mass, "M"))
+    require_verified(res.checks, "combustión de sólido acoplada")
+    return res
+
 def grano_solido(*, burn_rate: str, density: str | None = None, burn_area: str | None = None,
                  end_burning_diameter: str | None = None, burn_time: str | None = None) -> RK.SolidGrain:
     """Grano con velocidad de regresión dada: gasto ṁ = ρ·r·S y espesor quemado r·tb.
