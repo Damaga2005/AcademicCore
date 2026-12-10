@@ -46,6 +46,15 @@ con extracción de texto. Las fechas son de descarga.
 - **Gusberti/MathWorks (Saleh):** simulaciones publicadas sin caso numérico cerrado que
   transcribir; candidato PUBLICADA en el futuro, no OFICIAL.
 
+## Segunda ronda (misma fecha, tras aceptar apuntes universitarios con problemas resueltos)
+
+- **Toronto ECE422 nota 23 (TWTA):** usada (PH-14, saturación en potencias). La nota 11/21 no aportan nada nuevo para EN-05/RU-04 (ya validados).
+- **York CSE3213 Ch.6 (MAC):** ejemplo impreso de ALOHA puro (50 kbps, tramas de 1000 B: X = 160 ms, periodo vulnerable 320 ms, Smax = 9,179 kbps con su 0,18 redondeado). Revalida PH-12 (ya OFICIAL por el Assignment #5); no trae retardo medio numérico para PH-12b.
+- **OpenGNSSLab SPP (tutorial):** imprime solución ECEF y correcciones por satélite, pero solo las coordenadas completas de G09; sin las de los otros 4 satélites no es transcribible sin derivar datos. Además declara no ser recurso universitario oficial: a lo sumo PUBLICADA futura. EN-17 sigue sin oficial.
+- **JPL DSN Handbook 810-005 (988 pp., Binder Change74):** referencia de estaciones/interfaces; búsqueda de texto completo sin ningún ejemplo resuelto de margen/C/N0 (solo fórmulas y datos de estación). No sirve para EN-10/EN-18b.
+- **Benha Univ. (*Examples for Parabolic Antenna*):** ejemplos con errores aritméticos propios (beamwidth 2,29° cuando su propia cuenta 70·(3/90) da 2,33°; HPBW de 3,5° incoherente): no utilizable sin ajustar tolerancias a posteriori.
+- **MIT 16.36 L12:** plantea el ejemplo GEO (PR y Rb) sin imprimir la solución en las slides.
+
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

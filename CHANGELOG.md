@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: segunda ronda de búsqueda de fuentes (registro)
+
+- Ampliado `docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md` con la segunda ronda: Toronto nota 23 usada (PH-14); York MAC (revalida PH-12, sin retardo numérico), OpenGNSSLab (incompleto/no universitario), manual DSN 810-005 de JPL (988 pp sin ejemplo de margen), Benha (errores aritméticos propios) y MIT 16.36 (ejemplo sin solución) rechazados con motivo. Sin cambios de motor ni de estados.
+
+
 ## 2026-12-10 — AerospaceLab: saturación TWTA validada con Toronto (PH-14)
 
 - Motor: `saleh_output_power_dbw` en `satcom/link_problems.py` (forma en potencias Wout/Wsat = 4x/(1+x)² con Psat derivado internamente de ganancia y Wsat).
