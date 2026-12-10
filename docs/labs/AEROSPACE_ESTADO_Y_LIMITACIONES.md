@@ -222,6 +222,31 @@ FEM 2D/3D y uniones, fatiga espectral, y validación oficial (ORACULO; puertas s
 - **Placa de Mindlin Q4** (flexión 2×2, cortante reducido) contra Navier (biapoyada
   uniforme) y contra Timoshenko (tira en voladizo).
 
+### Ampliación 8 (2026-12-10): los dos huecos cerrados con fuentes fiables
+
+Buscadas y verificadas en internet (2026-12-10), con fuentes primarias:
+
+- **MoC planar completo** (`orbital/moc_nozzle.py`): procedimiento de Rao tal como
+  lo sistematiza la tesis UPC «Study of minimum length supersonic nozzle design
+  using the Method of Characteristics» (§2.3.3 invariantes/ec. 2.22 y §3.1.1
+  zonas kernel/transición/rectificación, UPC Commons, acceso abierto) y el
+  flujo clásico de procesos unitarios (abadico centrado en garganta → puntos en
+  el eje → interiores → pared por C+ con K− = νe). Validado: salida exacta en
+  Mach y θ=0 por construcción; ratio de alturas a <3,5 % de la relación
+  isentrópica A/A* (Me=2,4/3,0); longitud decreciente con N como reporta la
+  tesis. Queda fuera, declarado: la variante axisimétrica con términos fuente
+  (∇· vía r finito, ec. 2.20–2.21 de la misma fuente) — la red actual es planar.
+- **Efeméride solar desde datos medidos NOAA** (`satcom/link_problems.py`):
+  parser del producto oficial DSD del SWPC (services.swpc.noaa.gov, formato
+  documentado en la propia cabecera del fichero), conversión F10.7 (sfu) →
+  densidad de flujo, Tb por RJ de disco uniforme (inversa exacta de la
+  primitiva existente) y cadena a ΔT de antena. No se embebe ninguna serie:
+  el motor consume el fichero diario oficial.
+
+**Huecos que quedan:** MoC axisimétrico con términos fuente, FEM 3D avanzado y
+uniones detalladas, y la validación oficial de todo lo construido (ORACULO;
+puertas sin cambios: 14 y 51 pendientes).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

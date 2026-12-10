@@ -1536,6 +1536,93 @@ def gnss_receiver_position(*, satellites_km: tuple, measured_delays_s: tuple,
     max_res = max(ctx.abs(res) for _, _, res in residuals(state))
     return GnssFix((state[0], state[1], state[2]), ctx.divide(state[3], c), iterations, max_res)
 
+# --- Efeméride solar desde datos medidos (NOAA SWPC DSD diario) --------------------------------
+# Fuente primaria: producto "Daily Solar Data" (DSD.txt) del Space Weather
+# Prediction Center de NOAA (https://services.swpc.noaa.gov/text/daily-solar-indices.txt),
+# cuyas cabeceras documentan las columnas. El motor parsea el formato y convierte el
+# flujo F10.7 medido (sfu, a 2800 MHz); no embebe ninguna serie temporal.
+
+@dataclass(frozen=True)
+class SwpcDailyRecord:
+    """Un día del DSD de NOAA SWPC: fecha, flujo F10.7 (sfu), número de manchas (SESC),
+    área (10⁻⁶ hemisferios) y regiones nuevas. None = ausente en el fichero (-999/*)."""
+    year: int
+    month: int
+    day: int
+    f107_sfu: Decimal | None
+    sunspot_number: Decimal | None
+    sunspot_area_1e_minus6: Decimal | None
+    new_regions: Decimal | None
+
+
+def _swpc_field(token: str) -> Decimal | None:
+    if token in ("-999", "*", "-9999"):
+        return None
+    try:
+        return _D(token)
+    except Exception:
+        return None
+
+
+def parse_swpc_daily_indices(text: str) -> tuple:
+    """Parsea el producto DSD diario de NOAA SWPC (cabeceras ':'/'#' se saltan).
+
+    Columnas (según la cabecera del propio fichero): Date (año mes día), Radio Flux
+    10.7cm, SESC Sunspot Number, Sunspot Area, New Regions, ... -999 y '*' = ausente."""
+    records = []
+    for line in str(text).splitlines():
+        stripped = line.strip()
+        if not stripped or stripped[0] in (":", "#"):
+            continue
+        parts = stripped.split()
+        if len(parts) < 7:
+            continue
+        try:
+            year, month, day = int(parts[0]), int(parts[1]), int(parts[2])
+        except ValueError:
+            continue
+        records.append(SwpcDailyRecord(
+            year=year, month=month, day=day,
+            f107_sfu=_swpc_field(parts[3]),
+            sunspot_number=_swpc_field(parts[4]),
+            sunspot_area_1e_minus6=_swpc_field(parts[5]),
+            new_regions=_swpc_field(parts[6]),
+        ))
+    if not records:
+        raise _fail(ControlStatus.INVALID, "sin registros en el texto DSD de NOAA SWPC")
+    return tuple(records)
+
+
+def f107_flux_density_w_m2_hz(*, f107_sfu: object) -> Decimal:
+    """Densidad de flujo del índice F10.7: S = F10.7 × 10⁻²² W·m⁻²·Hz⁻¹ (1 sfu = 10⁻²²)."""
+    f107 = _nonneg(f107_sfu, "F10.7 (sfu)")
+    ctx = make_context()
+    return ctx.multiply(f107, _D("1E-22"))
+
+
+def solar_brightness_temperature_from_flux(*, flux_density_w_m2_hz: object,
+                                           frequency_ghz: object) -> Decimal:
+    """Tb del disco solar desde S (RJ, disco uniforme): Tb = S·λ²/(2k·Ω_sol),
+    Ω_sol = π(R_sol/UA)² — inversa exacta de ``solar_flux_density_w_m2_hz``."""
+    s_flux = _nonneg(flux_density_w_m2_hz, "densidad de flujo")
+    f = _pos(frequency_ghz, "frecuencia")
+    ctx = make_context()
+    lam = wavelength_m(ctx.multiply(f, _GHZ))
+    omega = ctx.multiply(decimal_pi(), ctx.power(ctx.divide(_D("6.957E8"), _D("149597870700")), 2))
+    denom = ctx.multiply(ctx.multiply(2, boltzmann_k()), omega)
+    return ctx.divide(ctx.multiply(s_flux, ctx.multiply(lam, lam)), denom)
+
+
+def sun_noise_temperature_from_f107(*, f107_sfu: object, frequency_ghz: object,
+                                    effective_area_m2: object) -> Decimal:
+    """Temperatura de antena por el Sol desde el F10.7 medido: S(F10.7) → ΔT = S·Ae/(2k).
+    Ojo: el F10.7 clásico es a 2800 MHz; usarlo a otra frecuencia es el modelo
+    declarado de espectro plano del producto (el usuario decide la frecuencia)."""
+    s_flux = f107_flux_density_w_m2_hz(f107_sfu=f107_sfu)
+    _pos(frequency_ghz, "frecuencia")
+    return sun_noise_temperature_k(solar_flux_density_w_m2_hz=s_flux,
+                                   effective_area_m2=effective_area_m2)
+
 # --- Ampliación avanzada de enlace (motor nuevo, sin caso oficial todavía) ------------------
 # Marcum-Q / outage Rice, DOP GNSS, ACM DVB-S2X (tabla ETSI), TWTA con memoria, FSOC y
 # canal selectivo/OFDM. Todo ello es motor nuevo: se valida con oráculos numéricos

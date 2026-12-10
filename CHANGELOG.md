@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: los dos huecos cerrados con fuentes (MoC planar + efeméride NOAA)
+
+- MoC planar de longitud mínima (Rao/UPC §2.3.3+§3.1.1): salida exacta Me/θ=0, ratio de alturas <3.5% de A/A* isentrópica. Axisimétrico con fuente queda declarado.
+- Efeméride solar: parser del DSD oficial de NOAA SWPC + F10.7→flujo/Tb/ΔT. Sin series embebidas.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — AerospaceLab: octava capa (FEM 3D hex, térmico transitorio, placa Mindlin, tornillos tracción)
 
 - Hexaedros trilineales 3D con patch test; transitorio térmico 1D vs Fourier; grupo de tornillos a tracción excéntrica + bearing; placa Mindlin vs Navier/Timoshenko.
