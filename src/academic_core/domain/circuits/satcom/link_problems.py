@@ -217,6 +217,19 @@ def g_over_t_by_comparison(*, reference_gt_dbk: object, reference_cn0_dbhz: obje
                    ctx.subtract(_dec(cn0_dbhz, "C/N0"), _dec(reference_cn0_dbhz, "C/N0 ref")))
 
 
+def sky_temperature_from_attenuation_k(*, mean_atmospheric_temperature_k: object,
+                                          attenuation_db: object) -> Decimal:
+    """Temperatura de cielo por absorción atmosférica: T = Tm·(1 − 10^(−A/10)) (K), con Tm la
+    temperatura media de la atmósfera en el trayecto y A la atenuación del trayecto en dB
+    (lluvia/gases, la que dé el enunciado). Es solo esa componente: la temperatura de antena
+    total suma además las componentes que dé el enunciado (suelo/spillover, cósmica, Sol),
+    que aquí no se inventan."""
+    tm = _pos(mean_atmospheric_temperature_k, "Tm")
+    a = _nonneg(attenuation_db, "atenuación")
+    ctx = make_context()
+    return ctx.multiply(tm, ctx.subtract(1, from_db10(ctx.minus(a))))
+
+
 # --- Relaciones de potencia ------------------------------------------------------------------
 
 def combine_ratios_db(*ratios_db: object) -> Decimal:

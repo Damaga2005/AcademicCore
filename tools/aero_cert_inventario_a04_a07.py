@@ -90,9 +90,10 @@ ITEMS = [
     ("RU-05", "A-05", "Factor de ruido en cascada LNB + receptor (NPTEL S3-P7)", "OFICIAL", ENL),
     ("RU-06", "A-05", "Factor Y: ruido de salida desde temperaturas caliente/fría (NPTEL S3-P8; "
      "respuesta oficial gruesa, la identidad salida(T1)-salida(T2) está en el test)", "OFICIAL", ENL),
-    ("RU-07", "A-05", "Modelo de temperatura de antena/cielo Ta (lluvia Tm(1-10^(-A/10)), suelo/spillover, Sol)",
-     "HUECO", "noise.py declara Ta como entrada explícita limitada, sin modelo de cielo; "
-     "la pregunta NPTEL S1-P1 (conjunción solar) está excluida sin reconstruir el modelo"),
+    ("RU-07", "A-05", "Temperatura de cielo por absorción Tm(1-10^(-A/10)) (componente única); "
+     "el resto de componentes de Ta (suelo/spillover, cósmica, Sol) siguen sin modelo", "PARCIAL",
+     "tests/test_aero_temperatura_cielo.py (oráculo float, límites y cadena lluvia->cielo); sin caso oficial. "
+     "noise.py sigue declarando Ta como entrada explícita limitada"),
     ("RU-08", "A-05", "Conversiones figura de ruido <-> temperatura equivalente <-> factor (compuestas en "
      "S3-P7, S3-P8 y S7-P9)", "OFICIAL", ENL),
     # ---------------------------------------------------------------- A-06 capa física y acceso

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: temperatura de cielo por absorción atmosférica (RU-07)
+
+- Motor: `sky_temperature_from_attenuation_k` en `satcom/link_problems.py` (Tm·(1−10^(−A/10)) en Decimal, fallo cerrado; solo la componente de cielo por absorción, sin inventar suelo/spillover, cósmica ni Sol).
+- Tests `tests/test_aero_temperatura_cielo.py`: oráculo float, límites A = 0 y A → ∞, monotonía/linealidad y cadena lluvia uniforme → cielo. Sin caso oficial: RU-07 pasa de HUECO a PARCIAL. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: retardo de propagación y RTT desde la distancia (EN-19)
 
 - Motor: `propagation_delay_s` y `round_trip_delay_s` en `satcom/link_problems.py` (d/c y 2d/c con c exacta, Decimal y fallo cerrado; sin procesado ni cola).
