@@ -315,3 +315,59 @@ def test_ionizacion_rechazos(kw):
     base.update(kw)
     with pytest.raises(EntradaInvalida):
         D.calc_portadores_ionizacion(**base)
+
+
+# ---------------------------------------------------------------- regulador zéner: diseño
+def test_zener_diseno_relaciones():
+    r = P.calc_zener_diseno("12 V", "2 mA", "50 mA", "20 V", il="10 mA")
+    v = {k: float(x) for k, x in r.valor.items()}
+    assert r.sello.veredicto == "verificado"
+    assert v["R"] == pytest.approx(8 / 0.05, rel=1e-15)
+    assert v["IL_max"] == pytest.approx(0.048, rel=1e-15)
+    assert v["V_min"] < 20 < v["V_max"]          # la alimentación de diseño está dentro del margen
+
+
+def test_zener_diseno_en_el_limite_de_carga_solo_regula_a_la_v_de_diseno():
+    r = P.calc_zener_diseno("12 V", "2 mA", "50 mA", "20 V", il="48 mA")
+    assert float(r.valor["V_min"]) == pytest.approx(20, rel=1e-15)
+
+
+@pytest.mark.parametrize("args, kw", [(("12 V", "2 mA", "50 mA", "10 V"), {}),
+                                      (("12 V", "50 mA", "2 mA", "20 V"), {}),
+                                      (("12 V", "2 mA", "50 mA", "20 V"), {"il": "49 mA"}),
+                                      (("12 V", "2 mA", "50 mA", "20 V"), {"il": "-1 mA"})])
+def test_zener_diseno_rechazos(args, kw):
+    with pytest.raises(EntradaInvalida):
+        P.calc_zener_diseno(*args, **kw)
+
+
+# ---------------------------------------------------------------- barra iluminada con contactos óhmicos
+def test_barra_limites_y_balance():
+    larga = P.calc_barra_iluminada_contactos("1e20 cm^-3s^-1", "1 cm", "1 us", d="10 cm2/s", x=["0 um"])
+    v = larga.valor
+    assert larga.sello.veredicto == "verificado"
+    # a ≫ L: el centro alcanza G·τ y casi todo se recombina en volumen
+    assert float(v["exceso_centro"]) == pytest.approx(1e26 * 1e-6, rel=1e-9)
+    assert float(v["exceso_x"][0]) == float(v["exceso_centro"])
+    corta = P.calc_barra_iluminada_contactos("1e20 cm^-3s^-1", "1 um", "1 s", d="10 cm2/s").valor
+    # a ≪ L: sin recombinación en volumen, p′(0) → G·a²/(2D) (el apartado e del EHU-SEM-09)
+    assert float(corta["exceso_centro"]) == pytest.approx(1e26 * (1e-6) ** 2 / (2 * 1e-3), rel=1e-9)
+    assert float(corta["R_sup_area"]) == pytest.approx(2 * 1e26 * 1e-6, rel=1e-9)
+
+
+def test_barra_einstein_igual_que_difusividad():
+    a = P.calc_barra_iluminada_contactos("1e18 cm^-3s^-1", "50 um", "1 us", d="10 cm2/s")
+    b = P.calc_barra_iluminada_contactos("1e18 cm^-3s^-1", "50 um", "1 us", mu="400 cm^2/(V*s)", vt="25 mV")
+    assert a.valor["R_vol_area"] == b.valor["R_vol_area"] and a.valor["R_vol"] is None
+
+
+@pytest.mark.parametrize("kw", [dict(), dict(d="10 cm2/s", mu="400 cm^2/(V*s)", vt="25 mV"),
+                                dict(mu="400 cm^2/(V*s)"), dict(d="10 cm2/s", x=["200 um"])])
+def test_barra_rechazos(kw):
+    with pytest.raises(EntradaInvalida):
+        P.calc_barra_iluminada_contactos("1e18 cm^-3s^-1", "100 um", "1 us", **kw)
+
+
+def test_barra_falla_cerrado_si_el_segundo_camino_no_cabe():
+    r = P.calc_barra_iluminada_contactos("1e18 cm^-3s^-1", "10 cm", "1 ns", d="10 cm2/s")   # a/L ≈ 1e3·… ≫ 1e4
+    assert r.sello.veredicto != "verificado" and "no ejecutado" in r.sello.detalle

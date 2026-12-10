@@ -1068,3 +1068,159 @@ def calc_fotorresistencia(largo: str, seccion: str, ni: str, mu_n: str, mu_p: st
 
 
 __all__ += ["calc_fotorresistencia"]
+
+
+# ------------------------------------------------ regulador zéner: diseño de R y cotas (2026-12-10)
+registra(Calculadora(
+    "CI-CALC-zener-diseno", "dispositivos",
+    "Regulador zéner ideal: R para regular desde I_L = 0, I_L máxima y márgenes de la alimentación",
+    (("VZ", "V"), ("IZmin", "A"), ("IZmax", "A"), ("V", "V"), ("IL", "A")),
+    ("R", "IL_max", "V_min", "V_max"),
+    "con I_L = 0 toda la corriente va al zéner: R = (V − V_Z)/I_Zmax; la corriente de la fuente es fija "
+    "(V − V_Z)/R, así que I_L,max = I_Zmax − I_Zmin; con I_L dada: V = V_Z + R·(I_L + I_Z), I_Z ∈ [I_Zmin, I_Zmax]",
+    "zéner ideal (r_z = 0) entre I_Zmin e I_Zmax; carga en paralelo con el zéner; R en serie con la fuente",
+    "calc_zener_tres_estados (a tramos) con R_L = V_Z/I_L en V_min y V_max da I_Z = I_Zmin e I_Zmax", "DE"))
+
+
+def calc_zener_diseno(vz: str, iz_min: str, iz_max: str, v: str, il: str | None = None):
+    """Diseño inverso del regulador: ``R`` (regula en vacío sin pasar de ``I_Zmax``), la carga máxima y,
+    con ``il``, entre qué tensiones de alimentación sigue regulando."""
+    from academic_core.domain.circuits.circuits.circuitos_basicos import calc_zener_tres_estados
+    calc = CALC["CI-CALC-zener-diseno"]
+    VZ, V = _q(vz, "V", "V_Z"), _q(v, "V", "V")
+    I1, I2 = _q(iz_min, "A", "I_Zmin"), _q(iz_max, "A", "I_Zmax")
+    IL = _q(il, "A", "I_L") if il is not None else None
+    if VZ <= 0 or I1 < 0 or I2 <= I1:
+        raise EntradaInvalida("V_Z > 0 y 0 ≤ I_Zmin < I_Zmax")
+    if V <= VZ:
+        raise EntradaInvalida("la alimentación tiene que superar V_Z para regular")
+    if IL is not None and IL < 0:
+        raise EntradaInvalida("I_L ≥ 0")
+    tr = Traza()
+    with con_precision():
+        R = (V - VZ) / I2
+        ilm = I2 - I1
+        out = {"R": R, "IL_max": ilm, "V_min": None, "V_max": None}
+        tr.anade("R", "R = (V − V_Z)/I_Zmax", despues=f"R = {R} Ω", motivo="en vacío el zéner absorbe toda la corriente")
+        tr.anade("IL_max", "I_L,max = I_Zmax − I_Zmin", despues=f"I_L,max = {ilm} A",
+                 motivo="la corriente por R no cambia mientras el zéner regula: la carga se la quita al zéner")
+        if IL is not None:
+            if IL > ilm:
+                raise EntradaInvalida(f"I_L = {IL} A supera I_L,max = {ilm} A: con esa R no hay regulación a ninguna V")
+            out["V_min"] = VZ + R * (IL + I1)
+            out["V_max"] = VZ + R * (IL + I2)
+            tr.anade("cotas", "V = V_Z + R(I_L + I_Z)", despues=f"V ∈ [{out['V_min']}, {out['V_max']}] V",
+                     motivo="los extremos son I_Z = I_Zmin y I_Z = I_Zmax")
+    ok = True
+    det = "R e I_L,max por las ecuaciones del zéner ideal"
+    if IL is not None and IL > 0:
+        rl = VZ / IL
+        for vv, izo in ((out["V_min"], I1), (out["V_max"], I2)):
+            z = calc_zener_tres_estados(f"{vv} V", f"{R} ohm", f"{rl} ohm", f"{VZ} V")
+            ok = ok and z.valor["estado"] == "ruptura" and abs(z.valor["Iz"] - izo) <= Decimal("1e-20") + izo * Decimal("1e-20")
+        det = "calc_zener_tres_estados en V_min y V_max da I_Zmin e I_Zmax" if ok else "DIFIERE"
+    else:
+        # en vacío (R_L → ∞): I_Z = (V − V_Z)/R por la malla; con R_L enorme la calculadora a tramos debe coincidir
+        z = calc_zener_tres_estados(f"{V} V", f"{R} ohm", "1e30 ohm", f"{VZ} V")
+        ok = z.valor["estado"] == "ruptura" and abs(z.valor["Iz"] - I2) <= I2 * Decimal("1e-20")
+        det = "calc_zener_tres_estados en vacío da I_Z = I_Zmax" if ok else "DIFIERE"
+    return _res(calc, "R = (V − V_Z)/I_Zmax; I_L,max = I_Zmax − I_Zmin", out,
+                f"VZ={vz}, IZ∈[{iz_min}, {iz_max}], V={v}", tr, ok, det, "Ω",
+                hipotesis=("zéner ideal (r_z = 0)",))
+
+
+__all__ += ["calc_zener_diseno"]
+
+
+# ------------------------- barra iluminada con contactos óhmicos (S = ∞): continuidad con generación (2026-12-10)
+registra(Calculadora(
+    "CI-CALC-barra-iluminada-contactos", "dispositivos",
+    "Barra de longitud 2a con generación uniforme y contactos óhmicos: perfil del exceso y recombinación en volumen y superficie",
+    (("G", "cm-3s-1"), ("a", "µm"), ("tau", "s"), ("D", "cm2/s"), ("mu", "cm2/(V*s)"), ("vt", "V"), ("A", "cm2")),
+    ("L", "exceso_centro", "R_vol", "R_sup", "G_total", "R_vol_area", "R_sup_area", "exceso_x"),
+    "D p″ − p/τ + G = 0 con p(±a) = 0 ⇒ p′(x) = Gτ[1 − cosh(x/L)/cosh(a/L)], L = √(Dτ) (D = μ·kT/q si se da μ); "
+    "R_vol = A·G·(2a − 2L·tanh(a/L)); R_sup = 2A·G·L·tanh(a/L) (los dos flujos D·|p′′(±a)|); G_total = 2aAG",
+    "baja inyección (τ constante), generación uniforme, recombinación superficial infinita en x = ±a, 1D",
+    "diferencias finitas (≥ 2000 nodos y ≥ 20 por L) de la misma ecuación: R_vol por integración trapezoidal del perfil y "
+    "R_sup por los gradientes en los contactos; además R_vol + R_sup = G_total", "DE"))
+
+
+def calc_barra_iluminada_contactos(g: str, a: str, tau: str, *, d: str | None = None, mu: str | None = None,
+                                   vt: str | None = None, area: str | None = None, x: list | None = None):
+    """``a`` es la MITAD de la longitud (la barra va de −a a +a). La difusividad se da con ``d`` o con la
+    movilidad ``mu`` y ``vt`` (relación de Einstein). Con ``area`` las recombinaciones salen en pares/s;
+    sin ella, por unidad de área (``*_area``, pares/(m²·s)). ``x`` opcional: posiciones del perfil."""
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
+    calc = CALC["CI-CALC-barra-iluminada-contactos"]
+    G = _num(g, "G (m⁻³s⁻¹)")
+    AA = _leer(a, "longitud", "a")
+    TAU = _q(tau, "s", "τ")
+    if (d is None) == (mu is None):
+        raise EntradaInvalida("da la difusividad d o la movilidad mu (con vt), una de las dos")
+    if d is not None:
+        DD = _leer(d, "difusividad", "D")
+    else:
+        if vt is None:
+            raise EntradaInvalida("con la movilidad hace falta kT/q (vt)")
+        DD = _num(mu, "μ (m²/V·s)") * _q(vt, "V", "kT/q")
+    AR = _leer(area, "area", "A") if area is not None else None
+    if G < 0 or min(AA, TAU, DD) <= 0 or (AR is not None and AR <= 0):
+        raise EntradaInvalida("G ≥ 0; a, τ, D y A > 0")
+    xs = [_leer(xx, "longitud", "x") for xx in (x or [])]
+    if any(abs(xx) > AA for xx in xs):
+        raise EntradaInvalida("las posiciones tienen que estar en [−a, a]")
+    tr = Traza()
+    with con_precision():
+        L = (DD * TAU).sqrt()
+        e = (AA / L).exp()
+        th = (e - 1 / e) / (e + 1 / e)
+        ch_a = (e + 1 / e) / 2
+
+        def perfil(xx):
+            ex = (xx / L).exp()
+            return G * TAU * (1 - (ex + 1 / ex) / 2 / ch_a)
+        rv_a = G * (2 * AA - 2 * L * th)
+        rs_a = 2 * G * L * th
+        out = {"L": L, "exceso_centro": perfil(Decimal(0)), "R_vol_area": rv_a, "R_sup_area": rs_a,
+               "G_total": 2 * AA * G * AR if AR is not None else None,
+               "R_vol": rv_a * AR if AR is not None else None, "R_sup": rs_a * AR if AR is not None else None,
+               "exceso_x": [perfil(xx) for xx in xs]}
+        tr.anade("L", "L = √(Dτ)" + ("" if d is not None else ", D = μ·kT/q"), despues=f"D = {DD} m²/s, L = {L} m",
+                 motivo="longitud de difusión de los minoritarios")
+        tr.anade("perfil", "p′(x) = Gτ[1 − cosh(x/L)/cosh(a/L)]", despues=f"p′(0) = {out['exceso_centro']} m⁻³",
+                 motivo="solución par de D p″ − p/τ + G = 0 que se anula en los contactos")
+        tr.anade("recombinacion", "R_vol = G(2a − 2L tanh(a/L)), R_sup = 2GL tanh(a/L) (por área)",
+                 despues=f"R_vol = {rv_a}, R_sup = {rs_a} m⁻²s⁻¹", motivo="lo generado se recombina en volumen o sale por los contactos")
+    # segundo camino: diferencias finitas en float, con al menos 20 nodos por L (capa de los contactos);
+    # por encima de 400 000 nodos no se intenta y el sello queda en DIFIERE (falla cerrado)
+    a_f, L2, D_f, G_f, t_f = float(AA), float(L) ** 2, float(DD), float(G), float(TAU)
+    n = max(2000, int(40 * a_f / float(L)) + 2)
+    n += n % 2
+    if n > 400000:
+        return _res(calc, "p′(x) = Gτ[1 − cosh(x/L)/cosh(a/L)]", out, f"G={g}, a={a}, τ={tau}", tr, False,
+                    f"DIFIERE: a/L = {a_f / float(L):.3g} exige más de 400 000 nodos; segundo camino no ejecutado",
+                    "pares/s", hipotesis=("baja inyección", "generación uniforme", "S = ∞ en los contactos", "1D"))
+    h = 2 * a_f / n
+    dg = 2 + h * h / L2
+    rhs = h * h * G_f / D_f
+    cp, dp = [0.0] * (n + 1), [0.0] * (n + 1)
+    for i in range(1, n):
+        den = dg - cp[i - 1]
+        cp[i] = 1.0 / den
+        dp[i] = (rhs + dp[i - 1]) / den
+    p = [0.0] * (n + 1)
+    for i in range(n - 1, 0, -1):
+        p[i] = dp[i] + cp[i] * p[i + 1]
+    rv2 = sum((p[i] + p[i + 1]) / 2 * h for i in range(n)) / t_f
+    gr0 = (4 * p[1] - p[2]) / (2 * h)            # p(0)=0: derivada de 2º orden
+    rs2 = 2 * D_f * gr0
+    escala = max(G_f * 2 * a_f, 1e-300)
+    ok = (abs(rv2 - float(rv_a)) <= 1e-5 * escala and abs(rs2 - float(rs_a)) <= 1e-5 * escala
+          and abs(float(rv_a + rs_a) - G_f * 2 * a_f) <= 1e-12 * escala)
+    return _res(calc, "p′(x) = Gτ[1 − cosh(x/L)/cosh(a/L)]", out, f"G={g}, a={a}, τ={tau}", tr, ok,
+                "diferencias finitas dan las mismas recombinaciones y suman la generación" if ok else "DIFIERE",
+                "pares/s",
+                hipotesis=("baja inyección", "generación uniforme", "S = ∞ en los contactos", "1D"))
+
+
+__all__ += ["calc_barra_iluminada_contactos"]

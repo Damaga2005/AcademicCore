@@ -2,6 +2,12 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Nuevas `calc_dispositivos_fisica.calc_zener_diseno(vz, iz_min, iz_max, v, il)` (`CI-CALC-zener-diseno`) y `calc_barra_iluminada_contactos(g, a, tau, d | mu+vt, area, x)` (`CI-CALC-barra-iluminada-contactos`).
+  - `calc_zener_diseno`: `R` para regular en vacío, `I_L,max` y los márgenes de la alimentación. Segundo camino: el zéner a tramos.
+  - `calc_barra_iluminada_contactos`: continuidad con generación uniforme y contactos óhmicos (`S = ∞`), con el perfil `Gτ[1 − cosh(x/L)/cosh(a/L)]`, `R_vol` y `R_sup`.
+    - Segundo camino: diferencias finitas con al menos 20 nodos por L.
+    - Si hicieran falta más de 400 000 nodos, el sello queda en «difiere» con el motivo: falla cerrado.
+  - EHU-SEM-09 y EHU-DIO-10 pasan de no soportado a **coincide**. La solución de SEM-09 rotula pares/cm²·s, pero sus cifras son totales en pares/s.
 - Nueva `calc_dispositivos.calc_portadores_ionizacion(nd, na, ni, ionizacion, ionizacion_a)` (`CI-CALC-portadores-ionizacion`): `n` y `p` con la fracción ionizada (`"99 %"` o `"0.99"`) y la `ni` de la temperatura como datos.
   - Neutralidad exacta, con el minoritario sin cancelación; admite `ni = 0`.
   - Segundo camino: bisección logarítmica.

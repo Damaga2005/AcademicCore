@@ -51,7 +51,8 @@ Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas
 - Diseño inverso de JFET y ganancia de pequeña señal JFET como salida. (2026-12-10: diseño de la autopolarización, `calc_jfet_diseno`; EHU-FET-01 discrepa solo en `RS`, 312 frente a 320 Ω.)
 
 ### Semiconductores
-- Generación-recombinación en volumen y superficie; transitorio de exceso. (2026-12-10: en volumen con G y τ uniformes, `calc_exceso_portadores`; EHU-SEM-03 coincide. En superficie, no.)
+- Generación-recombinación en volumen y superficie; transitorio de exceso. (2026-12-10: en volumen con G y τ uniformes, `calc_exceso_portadores`; EHU-SEM-03 coincide. Con contactos óhmicos, S = ∞, `calc_barra_iluminada_contactos`; EHU-SEM-09 coincide. Con S finita, no.)
+- (2026-12-10) Diseño inverso del regulador zéner: `calc_zener_diseno`; EHU-DIO-10 coincide.
 - ~~Inversa resistividad → dopaje~~ (2026-12-10, `calc_dopado_desde_resistividad`: MIT-612-04 coincide, EHU-SEM-04 parcial). Sigue sin soporte la movilidad leída de gráficas.
 - ~~`calc_portadores`: `ni(T)` directa y fracciones de ionización parcial~~ (2026-12-10: `calc_portadores_ionizacion`; EHU-SEM-02 discrepa en una celda de 20).
 - ~~`calc_resistencia_barra`: fotorresistencia intrínseca (dopaje 0 y movilidades del enunciado)~~ (2026-12-10: `calc_fotorresistencia`; EHU-SEM-06 coincide).

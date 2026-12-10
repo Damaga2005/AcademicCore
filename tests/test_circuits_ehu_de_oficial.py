@@ -32,6 +32,15 @@ Tolerancias (las del catálogo, con su motivo):
   como resuelto: falta `Av`. Además, la tarjeta SPICE de FET-05 no
   se usa aquí, porque su BETA está derivada de los datos.
 
+Casos de la segunda pasada (`EHU_DE_2/CATALOGO.md`), con prueba desde el 2026-12-10:
+- EHU-SEM-09 (`00…`, pág. 7, ej. 9): `calc_barra_iluminada_contactos` con `a = 100 µm` (la
+  mitad de `2a = 200 µm`, que es como la define el enunciado), `μp` y `kT/q` (Einstein) y
+  `A`. La solución etiqueta `R_VOL`/`R_SUP` en «pares/cm²·s», pero sus cifras (4,77·10¹¹ y
+  1,52·10¹²) son totales con `A = 10⁻⁴ cm²`, en pares/s: por unidad de área serían 10⁴
+  veces mayores. Se compara con la salida total. Relativa 0,5 % (3 cifras). El perfil y el
+  apartado e son simbólicos y se excluyen.
+- EHU-DIO-10 (`02…`, pág. 8, ej. 10): `calc_zener_diseno`, zéner ideal. Relativa 0,5 %.
+
 Datos dados en otra forma, que la calculadora acepta tal cual (sin cuentas en el test):
 - EHU-DIO-01: `ni² = 6·10²⁶ cm⁻⁶` → `ni2=` (2026-12-10).
 - EHU-DIO-02 y 05: `τn` y `τp` en lugar de `Ln` y `Lp` → `tau_n=`, `tau_p=` (2026-12-10).
@@ -42,6 +51,7 @@ from __future__ import annotations
 import pytest
 
 from academic_core.domain.circuits.circuits import calc_dispositivos as cd
+from academic_core.domain.circuits.circuits import calc_dispositivos_fisica as P
 from academic_core.domain.circuits.circuits import dispositivos_ext as dx
 from academic_core.domain.circuits.circuits.fisica_semiconductores import (
     calc_portadores, calc_union_perfil,
@@ -77,6 +87,10 @@ def DIO02(v):
 
 DIO05 = lambda: dx.calc_is_diodo("50 cm2/s", "50 cm2/s", None, None, "6.25e16 cm-3", "6.25e15 cm-3",  # noqa: E731
                                  "1e-2 cm2", ni="2.5e13 cm-3", vt="25 mV", tau_n="2 us", tau_p="2 us")
+SEM09 = lambda: P.calc_barra_iluminada_contactos("1e18 cm^-3s^-1", "100 um", "1e-5 s",  # noqa: E731
+                                                 mu="400 cm^2/(V*s)", vt="25 mV", area="1e-4 cm2")
+DIO10a = lambda: P.calc_zener_diseno("50 V", "5 mA", "40 mA", "200 V")  # noqa: E731
+DIO10b = lambda: P.calc_zener_diseno("50 V", "5 mA", "40 mA", "200 V", il="25 mA")  # noqa: E731
 DIO12 = lambda: cd.calc_diodo(is_="100 nA", vcc="15 V", r="100 ohm")  # noqa: E731
 FET05 = lambda: cd.calc_jfet(idss="3 mA", vp="2.4 V", rs="470 ohm", rd="12 kohm", vcc="30 V")  # noqa: E731
 
@@ -98,6 +112,12 @@ CATALOGO = [
     ("EHU-DIO-05", "a: fracción de electrones", DIO05, "fraccion_electrones", 1 / 11, 0.01),
     ("EHU-DIO-05", "b: ISAT", DIO05, "IS", 0.88e-6, 0.01),
     ("EHU-DIO-12", "ID", DIO12, "Q_Id", 0.146, 0.01),
+    ("EHU-SEM-09", "R_VOL", SEM09, "R_vol", 4.77e11, 0.005),
+    ("EHU-SEM-09", "R_SUP", SEM09, "R_sup", 1.52e12, 0.005),
+    ("EHU-DIO-10", "a: R", DIO10a, "R", 3750, 0.005),
+    ("EHU-DIO-10", "a: I_max", DIO10a, "IL_max", 35e-3, 0.005),
+    ("EHU-DIO-10", "b: V_min", DIO10b, "V_min", 162.5, 0.005),
+    ("EHU-DIO-10", "b: V_max", DIO10b, "V_max", 293.75, 0.005),
 ] + [("EHU-SEM-02", f"{t}: {m}", SEM02(f, ni), f"{m}_cm3", ofi, 0.01)
      for t, f, ni, op, on in FILAS_SEM02 for m, ofi in (("p", op), ("n", on)) if (t, m) not in _SEM02_DISCREPA]
 DISCREPANCIAS = [("EHU-SEM-02", "251 K: n", SEM02("100 %", "7e7 cm^-3"), "n_cm3", 0.0055, 0.01)]
@@ -108,6 +128,7 @@ PARCIALES = [
 ]
 # Apartados que siguen sin soporte (no se prueban: el motor no da la magnitud)
 NO_SOPORTADOS = [
+    ("EHU-SEM-09", "perfil p′(x) y apartado e", "simbólicos: sin valor numérico (excluidos)"),
     ("EHU-FET-05", "b: Av", "calc_jfet da gm, no Av; la figura no dice si RS está desacoplada"),
 ]
 
@@ -150,5 +171,5 @@ def test_ehu_dio_12_con_el_netlist_transcrito():
 def test_recuento():
     casos = {c[0] for c in CATALOGO}
     assert casos == {"EHU-SEM-01", "EHU-SEM-02", "EHU-DIO-01", "EHU-DIO-02", "EHU-DIO-02b", "EHU-DIO-05",
-                     "EHU-DIO-12"}
-    assert (len(CATALOGO), len(DISCREPANCIAS), len(PARCIALES), len(NO_SOPORTADOS)) == (35, 1, 3, 1)
+                     "EHU-DIO-12", "EHU-SEM-09", "EHU-DIO-10"}
+    assert (len(CATALOGO), len(DISCREPANCIAS), len(PARCIALES), len(NO_SOPORTADOS)) == (41, 1, 3, 2)
