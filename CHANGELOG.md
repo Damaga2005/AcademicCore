@@ -2,6 +2,14 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Regla 11 de EHU_DE (`tests/test_circuits_ehu_de_oficial.py`): EHU-SEM-01, EHU-DIO-01, EHU-DIO-02 y EHU-DIO-12 constaban como «coincide» sin ninguna prueba con su id. Ahora la tienen, y siguen coincidiendo.
+  - EHU-DIO-02b se resuelve a **coincide**: el catálogo decía «no soportado» y la revisión `EHU_DE_2`, «coincide».
+  - EHU-DIO-05 pasa de parcial a **coincide**.
+  - SEM-02 (fila de 300 K) y FET-05 (punto Q) tienen prueba de su parte coincidente y siguen parciales.
+  - Para que el test no derive entradas:
+    - `calc_is_diodo` admite `tau_n`/`tau_p` en lugar de `Ln`/`Lp` (`L = √(Dτ)`) y da `fraccion_electrones`; a `V = 0` ya no divide por cero en el sello.
+    - `calc_union_perfil` admite `ni2=` («6e26 cm-6»).
+  - La tolerancia de SEM-02 pasa de 0,1 % a 0,5 % (3 cifras impresas): con 0,1 %, `n` fallaba por poco (+0,10 %).
 - Nueva `calc_dispositivos_fisica.calc_bjt_componentes(tipo, NE, NB, NC, wE, wB, wC, DE, DB, DC, LE, LB, LC, ni, vt, v_eb)` (`CI-CALC-bjt-componentes`): BJT npn o pnp con regiones de anchura finita (coth, sinh y cosh exactos, sin elegir «corta» o «larga»).
   - Da `γ`, `α_T`, `α`, `β`, `I_C0` (minoritarios del colector en inversa fuerte), `I_CBO` de Ebers–Moll y, con `v_eb`, las componentes y las corrientes de terminal por unidad de área (positivas entrando).
   - Segundo camino: perfil de la base por diferencias finitas (4000 nodos). Unitarias: identidades, espejo npn/pnp, límite de regiones cortas frente a `calc_bjt_base_corta` (oráculo independiente), base larga y rechazos. Una mutación de `α_T` hace fallar 6 pruebas.

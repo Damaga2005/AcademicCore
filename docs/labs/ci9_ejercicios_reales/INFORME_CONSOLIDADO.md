@@ -30,7 +30,8 @@ Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas
 ### Diodo y modelos a tramos
 - Diodo con modelo de tensión umbral (`Vγ`, `Rd`) no representable en el solver no lineal, que exige `Is`, `n`, `Vt`; tampoco LED con `Vγ`.
 - `tramos` no admite mezclar diodos `Vγ` con MOS o BJT, ni devuelve potencias.
-- No hay extracción de parámetros del diodo (`m`, `I0`, `Vγ`, `Rf`) desde puntos I-V.
+- No hay extracción de parámetros del diodo (`m`, `I0`, `Vγ`, `Rf`) desde puntos I-V. (2026-12-10: `calc_diodo_ajuste`; EHU-DIO-13 discrepa solo en `I0`.)
+- (2026-12-10) EHU_DE: los casos coincidentes ya tienen prueba de regla 11; EHU-DIO-02b y EHU-DIO-05 coinciden (`calc_is_diodo` con `tau_n`/`tau_p` y `fraccion_electrones`).
 
 ### BJT
 - BJT a tramos en circuito (`VBEon`, `β`, `VCEsat`): el solver exige Ebers-Moll con `Is`.

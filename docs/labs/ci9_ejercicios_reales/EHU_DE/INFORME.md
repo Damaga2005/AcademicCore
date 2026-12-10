@@ -17,13 +17,13 @@ justificada. Las redes de los casos circuitales están en `redes/`.
 | Estado | Casos |
 |---|---|
 | en alcance (catalogados) | 14 |
-| **coincide** | **5** (EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12) |
+| **coincide** | **7** (EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-02b, EHU-DIO-05, EHU-DIO-12) |
 | discrepa | 3 (EHU-DIO-13, EHU-FET-01, EHU-BJT-06: una cifra cada uno) |
-| parcial | 5 (EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-DIO-05, EHU-FET-05) |
-| no soportado | 1 (EHU-DIO-02b) |
+| parcial | 4 (EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-FET-05) |
+| no soportado | 0 |
 | excluido | 0 |
 
-Revisión del 2026-12-10: EHU-SEM-03 pasa a coincide (`calc_exceso_portadores`); EHU-DIO-13 (`calc_diodo_ajuste`) y EHU-FET-01 (`calc_jfet_diseno`) pasan de no soportado a discrepa en una cifra cada uno (I0 y RS); EHU-SEM-04 a parcial; EHU-BJT-06 pasa de no soportado a discrepa en `β` (`calc_bjt_componentes`: `γ`, `αT`, `α`, `I_C0` coinciden). Nota: el estado de EHU-DIO-02b aquí (no soportado) no concuerda con el informe consolidado (coincide desde el 2026-12-07) y no hay prueba con su id: queda sin resolver.
+Revisión del 2026-12-10: EHU-SEM-03 pasa a coincide (`calc_exceso_portadores`); EHU-DIO-13 (`calc_diodo_ajuste`) y EHU-FET-01 (`calc_jfet_diseno`) pasan de no soportado a discrepa en una cifra cada uno (I0 y RS); EHU-SEM-04 a parcial; EHU-BJT-06 pasa de no soportado a discrepa en `β` (`calc_bjt_componentes`: `γ`, `αT`, `α`, `I_C0` coinciden). Más tarde el mismo día: la incoherencia de EHU-DIO-02b (aquí «no soportado», «coincide» en la revisión `EHU_DE_2`) se resuelve a **coincide** con prueba; además, SEM-01, DIO-01, DIO-02 y DIO-12, que figuraban como «coincide» sin ninguna prueba con su id, la tienen ya (`tests/test_circuits_ehu_de_oficial.py`, el motor hace la cuenta: `ni2=` y `tau_n`/`tau_p` evitan entradas derivadas). EHU-DIO-05 pasa a coincide con la nueva salida `fraccion_electrones`. SEM-02 (fila de 300 K) y FET-05 (punto Q) tienen prueba de su parte coincidente y siguen parciales.
 
 Un conjunto que coincide valida solo esos ejercicios, no el motor en general.
 

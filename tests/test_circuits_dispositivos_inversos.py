@@ -159,3 +159,54 @@ def test_bjt_componentes_rechaza_no_positivos(kw):
 def test_bjt_componentes_rechaza_tipo():
     with pytest.raises(EntradaInvalida):
         _bjt("pmos")
+
+
+# ---------------------------------------------- calc_is_diodo con τ y fracción; calc_union_perfil con n_i²
+def test_is_diodo_con_tau_igual_que_con_la_longitud_de_otra_calculadora():
+    from academic_core.domain.circuits.circuits import dispositivos_ext as dx
+    from academic_core.domain.circuits.circuits import semiconductores as sc
+    ln = sc.calc_difusion_minoritarios("6 cm2/s", "0.5 ms", "0 cm-3", ["0 m"]).valor["L"]
+    lp = sc.calc_difusion_minoritarios("15 cm2/s", "50 us", "0 cm-3", ["0 m"]).valor["L"]
+    a = dx.calc_is_diodo("6 cm2/s", "15 cm2/s", f"{ln} m", f"{lp} m", "1e18 cm-3", "1e14 cm-3", "0.5 cm2",
+                         ni="1.5e10 cm-3", vt="25 mV")
+    b = dx.calc_is_diodo("6 cm2/s", "15 cm2/s", None, None, "1e18 cm-3", "1e14 cm-3", "0.5 cm2",
+                         ni="1.5e10 cm-3", vt="25 mV", tau_n="0.5 ms", tau_p="50 us")
+    assert b.sello.veredicto == "verificado"
+    assert float(b.valor["IS"]) == pytest.approx(float(a.valor["IS"]), rel=1e-12)
+
+
+def test_is_diodo_fraccion_de_electrones():
+    from academic_core.domain.circuits.circuits import dispositivos_ext as dx
+    sim = dx.calc_is_diodo("10 cm2/s", "10 cm2/s", "10 um", "10 um", "1e16 cm-3", "1e16 cm-3", "1e-4 cm2")
+    assert float(sim.valor["fraccion_electrones"]) == pytest.approx(0.5, rel=1e-15)
+    # p⁺n: casi toda la corriente son huecos inyectados en la zona n
+    pn = dx.calc_is_diodo("10 cm2/s", "10 cm2/s", "10 um", "10 um", "1e19 cm-3", "1e15 cm-3", "1e-4 cm2")
+    assert float(pn.valor["fraccion_electrones"]) == pytest.approx(1e15 / (1e19 + 1e15), rel=1e-12)
+
+
+def test_is_diodo_a_cero_voltios_no_revienta():
+    from academic_core.domain.circuits.circuits import dispositivos_ext as dx
+    r = dx.calc_is_diodo("10 cm2/s", "10 cm2/s", "10 um", "10 um", "1e16 cm-3", "1e16 cm-3", "1e-4 cm2", v="0 V")
+    assert r.sello.veredicto == "verificado" and r.valor["I"] == 0
+
+
+@pytest.mark.parametrize("ln, tau_n", [("10 um", "1 us"), (None, None)])
+def test_is_diodo_exige_longitud_o_vida_media_una_sola(ln, tau_n):
+    from academic_core.domain.circuits.circuits import dispositivos_ext as dx
+    with pytest.raises(EntradaInvalida):
+        dx.calc_is_diodo("10 cm2/s", "10 cm2/s", ln, "10 um", "1e16 cm-3", "1e16 cm-3", "1e-4 cm2", tau_n=tau_n)
+
+
+def test_union_perfil_con_ni_al_cuadrado():
+    from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_union_perfil
+    a = calc_union_perfil("abrupta", na="1e16 cm-3", nd="1e17 cm-3", ni="1e10 cm-3")
+    for txt in ("1e20 cm-6", "1e20 cm^-6", "1e32 m-6"):
+        b = calc_union_perfil("abrupta", na="1e16 cm-3", nd="1e17 cm-3", ni2=txt)
+        assert float(b.valor["Vbi"]) == pytest.approx(float(a.valor["Vbi"]), rel=1e-15)
+
+
+@pytest.mark.parametrize("kw", [dict(ni2="1e20"), dict(ni2="-1e20 cm-6"), dict(ni2="1e20 cm-6", ni="2e10 cm-3")])
+def test_union_perfil_rechaza_ni2_mal_dado(kw):
+    from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_union_perfil
+    with pytest.raises(EntradaInvalida):
+        calc_union_perfil("abrupta", na="1e16 cm-3", nd="1e17 cm-3", **kw)

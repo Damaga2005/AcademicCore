@@ -36,7 +36,7 @@ Convenciones generales de la transcripción:
 - **Respuesta del motor**: `p = 1.0000000000000225e17 cm⁻³`, `n = 2249.9999999999494 cm⁻³`, tipo P; sello OK
   («la bisección del nivel de Fermi reproduce n, p y E_F − E_i»).
 - **Tolerancia**: 10⁻⁶ relativa en `p0` (la solución oficial redondea `p0 ≈ NA`; la neutralidad exacta del motor difiere 2,25·10⁻¹³) y en `n0` (2,25·10⁻¹⁴).
-- **Estado**: **coincide**.
+- **Estado**: **coincide**. Prueba de regla 11 (desde 2026-12-10; antes no había ninguna con su id): `tests/test_circuits_ehu_de_oficial.py`.
 
 ## EHU-SEM-02
 
@@ -48,7 +48,7 @@ Convenciones generales de la transcripción:
 - **Netlist (transcrito)**: n/a (calculadora de dispositivo).
 - **Llamada al motor**: `calc_portadores("Si", "300 K", "1e17 cm-3", "1e18 cm-3", ni="1e10 cm-3")`.
 - **Respuesta del motor**: `p = 9.000000000000001e17 cm⁻³`, `n = 111.1111 cm⁻³`; aviso «E_F a menos de 3kT de una banda: degenerado, Boltzmann no vale» (la solución oficial no lo comenta).
-- **Tolerancia**: 0,1 % (la solución oficial da 2 cifras significativas); `p` coincide a 1,2·10⁻¹⁶, `n` a +0,1 %.
+- **Tolerancia**: 0,5 % (la solución imprime `9E17` y `111`: media unidad de la tercera cifra). El 0,1 % que figuraba aquí lo incumplía `n` por poco (+0,10 %). `p` coincide a 1,2·10⁻¹⁶. Prueba de la fila de 300 K (parcial): `tests/test_circuits_ehu_de_oficial.py`.
 - **Estado**: **parcial**.
 - **Motivo/nota**: solo es verificable la fila de 300 K (ionización 100 %, `ni` dada). El motor asume ionización total (no acepta el porcentaje de ionización) y su parámetro `ni` está anclado a 300 K y se escala con `T`, así que no puede recibir `ni(T)` de la tabla a `T ≠ 300 K`; además la fila `>500 K` no es una temperatura numérica. Las demás filas exigirían que el test calculase antes las concentraciones ionizadas (%,·dopaje), que es parte de la solución.
 
@@ -107,10 +107,11 @@ Convenciones generales de la transcripción:
 - **Llamada al motor**: `from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_union_perfil`;
   `calc_union_perfil("abrupta", na="5e14 cm-3", nd="1e16 cm-3", v="0 V", area="1 cm2", ni="2.449489742783178e13 cm-3", eps_r="16.3")`, idem con `v="-20 V"`
   (`ni = √(6·10²⁶)`, el dato del enunciado está en forma de `ni²`; el área no interviene en `ΦT`, `l` ni `Emax`).
+  Desde el 2026-12-10 la raíz la hace el motor: `ni2="6e26 cm-6"` en lugar de `ni=` (antes el test habría tenido que derivar la entrada).
 - **Respuesta del motor**: `V = 0`: `Vbi = 0,233392 V`, `W = 0,939682 µm`, `Emax = 0,496747 V/µm`;
   `V = −20 V`: `W = 8,749273 µm`, `Emax = 4,625160 V/µm`.
 - **Tolerancia**: 5 % porque la solución oficial usa `kT = 0,025 eV` (redondeado) frente a 25,852 mV del motor a 300 K, y no es autoconsistente (su `l(0) = 0,933 µm` corresponde a ≈25,85 mV mientras que su `ΦT` es de 25 mV). Desviaciones: `ΦT` +3,3 %; `l(0)` +0,7 %; `Emax(0)` +2,5 %; `l(−20)` −0,008 %; `Emax(−20)` +0,045 %.
-- **Estado**: **coincide**.
+- **Estado**: **coincide**. Prueba de regla 11 (desde 2026-12-10; antes no había ninguna con su id): `tests/test_circuits_ehu_de_oficial.py`.
 
 ## EHU-DIO-02
 
@@ -126,10 +127,11 @@ Convenciones generales de la transcripción:
      `lp = sc.calc_difusion_minoritarios("15 cm2/s", "50 us", "0 cm-3", ["0 m"]).valor["L"]`.
   2. `from academic_core.domain.circuits.circuits import dispositivos_ext as dx`;
      `dx.calc_is_diodo("6 cm2/s", "15 cm2/s", f"{ln} m", f"{lp} m", "1e18 cm-3", "1e14 cm-3", "0.5 cm2", ni="1.5e10 cm-3", v="<V>", vt="25 mV")`.
+  Desde el 2026-12-10, en una sola llamada con los datos del enunciado: `dx.calc_is_diodo("6 cm2/s", "15 cm2/s", None, None, "1e18 cm-3", "1e14 cm-3", "0.5 cm2", ni="1.5e10 cm-3", v="<V>", vt="25 mV", tau_n="0.5 ms", tau_p="50 us")` (mismos resultados).
 - **Respuesta del motor**: `Ln = 547,72 µm`, `Lp = 273,86 µm`, `IS = 9,87262·10⁻¹¹ A`;
   `I(0,2) = 2,941998·10⁻⁷ A`, `I(0,4) = 8,772914·10⁻⁴ A`, `I(0,6) = 2,615169 A`, `I(0,7) = 142,7834 A`, `I(−0,5) = −9,872616·10⁻¹¹ A`; sellos OK.
 - **Tolerancia**: 2 % (la solución oficial da 2-3 cifras y usa `VT = 25 mV`, convención no escrita en el enunciado pero reproducida por su tabla; el motor la acepta como dato `vt=`). Desviación máxima +1,45 % (fila 0,2 V); `IS` y las demás filas ≤0,6 %.
-- **Estado**: **coincide**.
+- **Estado**: **coincide**. Prueba de regla 11 (desde 2026-12-10; antes no había ninguna con su id): `tests/test_circuits_ehu_de_oficial.py`.
 
 ## EHU-DIO-02b
 
@@ -139,10 +141,10 @@ Convenciones generales de la transcripción:
 - **Respuesta oficial**: `−9,86·10⁻¹¹ A`.
 - **Netlist (transcrito)**: n/a.
 - **Llamada al motor**: la misma de EHU-DIO-02 con `v="-10 V"`.
-- **Respuesta del motor**: excepción `decimal.DivisionByZero` en `dispositivos_ext.py` (`rd = vt / (i_v + i_s)`): a −10 V, `exp(−400)` es indistinguible de 0 en la precisión del contexto y `i_v + i_s = 0`.
-- **Tolerancia**: n/a.
-- **Estado**: **no soportado**.
-- **Motivo/nota**: defecto del motor al calcular `r_d` en polarización inversa grande; la corriente pedida sería `−IS` y coincidiría, pero el motor no la devuelve. Se registra como carencia (no se corrige aquí).
+- **Respuesta del motor**: 2026-12-07, excepción `decimal.DivisionByZero` en `dispositivos_ext.py` (`rd = vt / (i_v + i_s)`). Tras la corrección de `r_d` en inversa (revisión `EHU_DE_2/REVISION.md`): `I(−10 V) = −9,872616·10⁻¹¹ A`, sello verificado.
+- **Tolerancia**: 2 %, la de EHU-DIO-02.
+- **Estado**: **coincide** (desde la revisión `EHU_DE_2`; este catálogo seguía diciendo «no soportado» hasta el 2026-12-10, sin prueba con su id). Prueba: `tests/test_circuits_ehu_de_oficial.py`.
+- **Motivo/nota**: el 2026-12-07 era un defecto del motor al calcular `r_d` en polarización inversa grande; ya corregido.
 
 ## EHU-DIO-05
 
@@ -154,10 +156,10 @@ Convenciones generales de la transcripción:
 - **Netlist (transcrito)**: n/a.
 - **Llamada al motor**: `dx.calc_is_diodo("50 cm2/s", "50 cm2/s", f"{ln} m", f"{lp} m", "6.25e16 cm-3", "6.25e15 cm-3", "1e-2 cm2", ni="2.5e13 cm-3", v="0.6 V", vt="25 mV")`
   con `ln = lp = sc.calc_difusion_minoritarios("50 cm2/s", "2 us", "0 cm-3", ["0 m"]).valor["L"]`.
-- **Respuesta del motor**: `IS = 8,811971·10⁻⁷ A = 0,8812 µA`; sello OK. (La fracción electrónica no es una salida.)
-- **Tolerancia**: 1 % en `ISAT` (solución oficial con 2 cifras: +0,14 %).
-- **Estado**: **parcial**.
-- **Motivo/nota**: (b) coincide; (a), la fracción `1/11`, no la devuelve el motor (solo da `IS` total).
+- **Respuesta del motor**: `IS = 8,811971·10⁻⁷ A = 0,8812 µA`; sello OK. Desde el 2026-12-10 (`tau_n="2 us"`, `tau_p="2 us"` y salida `fraccion_electrones`): fracción `0,0909091 = 1/11`.
+- **Tolerancia**: 1 % en `ISAT` (solución oficial con 2 cifras: +0,14 %) y en la fracción («1/11 aproximadamente»).
+- **Estado**: **coincide** (era parcial hasta el 2026-12-10). Prueba: `tests/test_circuits_ehu_de_oficial.py`.
+- **Motivo/nota**: antes (a), la fracción `1/11`, no la devolvía el motor (solo daba `IS` total).
 
 ## EHU-DIO-12
 
@@ -172,7 +174,7 @@ Convenciones generales de la transcripción:
   - segundo camino con el netlist: `spice.parse_spice(texto)` + `academic_core.domain.circuits.mna.nonlinear.solve_nonlinear_dc(c)`.
 - **Respuesta del motor**: `Q_Id = 0,1463303 A` (`Q_Vd = 0,366972 V`), sello OK; netlist: `I(D1) = 0,1463282 A`, `V(2) = 0,367183 V`.
 - **Tolerancia**: 1 % (solución oficial con 3 cifras: +0,23 %).
-- **Estado**: **coincide**.
+- **Estado**: **coincide**. Prueba de regla 11 (desde 2026-12-10; antes no había ninguna con su id): `tests/test_circuits_ehu_de_oficial.py`.
 - **Motivo/nota**: los dos caminos del motor coinciden entre sí; queda el límite de que la topología de la figura la pone el test.
 
 ## EHU-DIO-13
@@ -237,9 +239,9 @@ Convenciones generales de la transcripción:
 
 | Estado | Casos | Ids |
 |---|---|---|
-| coincide | 5 | EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12 |
-| parcial | 5 | EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-DIO-05, EHU-FET-05 |
-| no soportado | 1 | EHU-DIO-02b |
+| coincide | 7 | EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-02b, EHU-DIO-05, EHU-DIO-12 |
+| parcial | 4 | EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-FET-05 |
+| no soportado | 0 | — |
 | discrepa | 3 | EHU-DIO-13, EHU-FET-01, EHU-BJT-06 (una cifra cada uno) |
 | excluido | 0 | — |
 | **Total catalogado** | **14** | |
