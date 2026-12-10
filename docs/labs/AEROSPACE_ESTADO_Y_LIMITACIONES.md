@@ -88,7 +88,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - Que el motor sea correcto en general. Cada coincidencia valida solo ese ejercicio con esos datos (reglas 1-2).
 - Que el inventario de A-01/A-02/A-03 sea exhaustivo para un temario aeroespacial. Es el alcance que hemos definido.
-- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (52 ítems: 27 OFICIAL, 1 PUBLICADA, 12 ORACULO, 7 PARCIAL, 3 HUECO, 2 NA; PH-12 ALOHA y RU-07 cielo por absorción pasaron a PARCIAL y EN-19 retardo, PH-14 Saleh y EN-18 espacio profundo a ORACULO al implementarse en 2026-12-10), pero la puerta sigue en NO CERTIFICADO (23 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
+- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (53 ítems: 29 OFICIAL, 1 PUBLICADA, 11 ORACULO, 7 PARCIAL, 3 HUECO, 2 NA; con validación oficial nueva en 2026-12-10: York CSE3213 (ALOHA, PH-12) y Univ. Trento (Friis 3 etapas, RU-04); PH-12 se dividió en PH-12/PH-12b), pero la puerta sigue en NO CERTIFICADO (23 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
 - Los ítems ORACULO: los oráculos son independientes de la implementación en lo posible, pero no sustituyen a una solución oficial.
 
 ## 7. Cómo reproducir

@@ -650,6 +650,23 @@ def link_occupied_bandwidth_mhz(*, symbol_rate_msps: object, rolloff: object) ->
 
 
 
+
+def aloha_max_throughput_frames_per_s(*, channel_bit_rate_bps: object, frame_bits: object,
+                                     slotted: object) -> Decimal:
+    """Throughput máximo ALOHA en tramas/s: (tasa del canal / bits por trama) × S_max del modo
+    (1/(2e) puro, 1/e ranurado)."""
+    rb = _pos(channel_bit_rate_bps, "tasa del canal")
+    bits = _pos(frame_bits, "bits por trama")
+    ctx = make_context()
+    return ctx.multiply(ctx.divide(rb, bits), aloha_max_throughput(slotted=slotted))
+
+
+def aloha_empty_slot_probability(*, offered_load: object) -> Decimal:
+    """Proporción de slots vacíos en ALOHA ranurado: P0 = exp(−G) (Poisson de llegadas por slot)."""
+    g = _nonneg(offered_load, "carga ofrecida G")
+    ctx = make_context()
+    return ctx.exp(ctx.minus(g))
+
 def aloha_expected_delay_ms(*, offered_load: object, slotted: object, packet_duration_ms: object,
                             backoff_interval_ms: object) -> Decimal:
     """Retardo esperado ALOHA bajo un modelo declarado: E[intentos] transmisiones de duración

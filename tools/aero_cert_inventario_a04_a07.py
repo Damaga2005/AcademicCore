@@ -92,9 +92,8 @@ ITEMS = [
     ("RU-02", "A-05", "Densidad de ruido del receptor desde la figura de ruido NF (NPTEL S3-P4)", "OFICIAL", ENL),
     ("RU-03", "A-05", "Temperatura de sistema con antena, alimentador y receptor (NPTEL S3-P5)", "OFICIAL", ENL),
     ("RU-04", "A-05", "Friis genérica de temperatura equivalente, hasta 8 etapas (primitiva lineal "
-     "y entrada en dB por etapas)", "ORACULO",
-     "tests de dominio F8-P5 y tests/test_aero_componentes_ruido.py (oráculo float y equivalencia con la primitiva); "
-     "el caso oficial (RU-05) es solo de dos etapas con otra entrada"),
+     "y entrada en dB por etapas; Univ. Trento Examples_Noise_Figure Ej.2, 3 etapas en dB)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_unitn_friis.py"),
     ("RU-05", "A-05", "Factor de ruido en cascada LNB + receptor (NPTEL S3-P7)", "OFICIAL", ENL),
     ("RU-06", "A-05", "Factor Y: ruido de salida desde temperaturas caliente/fría (NPTEL S3-P8; "
      "respuesta oficial gruesa, la identidad salida(T1)-salida(T2) está en el test)", "OFICIAL", ENL),
@@ -123,9 +122,11 @@ ITEMS = [
     ("PH-10", "A-06", "SFDR y back-off de salida libre de espurios (NPTEL S7-P9; el criterio grueso lo "
      "completa una segunda transcripción en float)", "OFICIAL", ENL),
     ("PH-11", "A-06", "Ancho de búsqueda por incertidumbre Doppler y derivas de reloj (NPTEL S7-P3)", "OFICIAL", ENL),
-    ("PH-12", "A-06", "Acceso aleatorio ALOHA puro y ranurado: carga ofrecida, throughput, intentos "
-     "esperados sin límite y retardo con back-off fijo declarado como dato", "PARCIAL",
-     "tests/test_aero_aloha.py y tests/test_aero_capa_fisica_extendida.py (oráculos float); sin caso oficial"),
+    ("PH-12", "A-06", "ALOHA puro y ranurado: carga ofrecida, throughput, máximo teórico "
+     "(en tramas/s) y proporción de slots vacíos (York CSE3213 Winter 2010 Assignment #5 Q1-Q2)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_york_aloha.py"),
+    ("PH-12b", "A-06", "Intentos esperados sin límite y retardo ALOHA con back-off fijo declarado como dato",
+     "PARCIAL", "tests/test_aero_aloha.py y tests/test_aero_capa_fisica_extendida.py (oráculos float); sin caso oficial"),
     ("PH-13", "A-06", "Ancho ocupado de enlace (1+α)·Rs y eficiencia espectral Rb/B con entrada "
      "satcom (directo: la guarda F8-P5 no permite importar comms/pulse)", "PARCIAL",
      "tests/test_aero_ancho_ocupado.py y tests/test_aero_capa_fisica_extendida.py (puntos de definición y dominio); "

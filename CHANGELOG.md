@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: validación oficial ALOHA (York) y Friis (Trento)
+
+- Motor: `aloha_max_throughput_frames_per_s` y `aloha_empty_slot_probability` en `satcom/link_problems.py`.
+- Tests oficiales nuevos: `tests/test_aero_validacion_oficial_york_aloha.py` (York CSE3213 Winter 2010 Assignment #5, soluciones Q1-Q2: canal 56 kbps, tramas de 1000 bits, 10.304 tramas/s y 0.368 slots vacíos en el máximo) y `tests/test_aero_validacion_oficial_unitn_friis.py` (Univ. Trento, Examples_Noise_Figure Ej.2: cascada de 3 etapas G/F en dB, FQ = 3.495, TQ = 720.65 K; tolerancias desde el redondeo impreso de la fuente).
+- Inventario: PH-12 se divide en PH-12 (OFICIAL) y PH-12b (PARCIAL, intentos/retardo); RU-04 pasa a OFICIAL. Total 53 ítems, 29 OFICIAL, **22 pendientes**. La puerta sigue en NO CERTIFICADO.
+
+
 ## 2026-12-10 — AerospaceLab: retardo ALOHA, eficiencia espectral, BER en dB y Rayleigh (PH-12/PH-13/PH-01/PH-02/EN-15)
 
 - Motor en `satcom/link_problems.py`: `aloha_expected_delay_ms` (back-off fijo como dato), `spectral_efficiency_bps_per_hz`, `shannon_required_cn_db`, `ber_from_ebno_db`/`required_ebno_db_for_ber` y `rayleigh_outage_probability`/`rayleigh_fade_margin_db` (Decimal, fallo cerrado).
