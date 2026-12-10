@@ -17,10 +17,10 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-04            11          0          5          4          1          2
+A-04            13          0          5          4          1          2
 A-05             6          0          1          1          0          0
 A-06             8          1          3          2          1          0
-A-07             3          0          2          0          1          0
+A-07             3          0          0          0          1          2
 
 NO CERTIFICADO: 23 ítems pendientes
 ```
@@ -47,17 +47,16 @@ La lista ítem a ítem, con su evidencia, es la salida completa de la puerta (se
 
 | Grupo | Ítems | Estado |
 |---|---|---|
-| Cadena genérica e inversas sin caso oficial directo | EN-03, EN-05, EN-10, RU-01, EN-19 (retardo d/c), EN-18 (espacio profundo) | ORACULO |
+| Cadena genérica e inversas sin caso oficial directo | EN-03b, EN-05, EN-10, RU-01, EN-19 (retardo d/c), EN-18 (espacio profundo) | ORACULO |
 | BER/Shannon de frontera SIGNALS sin ejercicio oficial de satélite | PH-01, PH-02 | ORACULO |
 | Saleh AM/AM-AM/PM con coeficientes como datos, sin caso oficial | PH-14 | ORACULO |
 | Ganancia de codificación solo con tutorial publicado | PH-03 | PUBLICADA |
 | El test aporta un dato derivado o el alcance está a medias | EN-13 (diversidad como dato), EN-15 (pointing/polarización/Rayleigh con modelo; Rice/Loo no), EN-17 (posición GPS: sesgo oficial con posición dada; solver sin caso oficial), EN-20 (C/I adyacente compuesto, sin caso oficial), PH-13 (roll-off y eficiencia espectral con entrada, sin caso oficial), PH-12b (ALOHA: intentos/retardo con back-off fijo sí; política real no), RU-07 (cielo/spillover/cósmica sí; Sol no) | PARCIAL |
 | No implementado | EN-23 (E0/interfaz de enlace), PH-15 (preguntas NPTEL excluidas S6-P1/S6-P8/S7-P8/S7-P10), DG-06 (interfaz del diagrama) | HUECO |
-| Correspondencia SVG↔modelo y fallo cerrado del diagrama | DG-02, DG-05 | ORACULO |
 
 ## Cómo reproducir
 
 ```bash
 py -3 tools/aero_cert_gate_a04_a07.py
-py -3 -m pytest -q -p no:cacheprovider tests/test_aero_cert_inventario_a04_a07.py tests/test_aero_aloha.py tests/test_aero_retardo_propagacion.py tests/test_aero_temperatura_cielo.py tests/test_aero_saleh.py tests/test_aero_perdidas_apunt_polariz.py tests/test_aero_ancho_ocupado.py tests/test_aero_gnss_posicion.py tests/test_aero_validacion_oficial_york_aloha.py tests/test_aero_validacion_oficial_unitn_friis.py tests/test_aero_enlace_nptel.py tests/test_aero_diagrama_enlace.py tests/test_aero_ganancia_codificacion.py tests/test_f8p5_satcom.py
+py -3 -m pytest -q -p no:cacheprovider tests/test_aero_cert_inventario_a04_a07.py tests/test_aero_aloha.py tests/test_aero_retardo_propagacion.py tests/test_aero_temperatura_cielo.py tests/test_aero_saleh.py tests/test_aero_perdidas_apunt_polariz.py tests/test_aero_ancho_ocupado.py tests/test_aero_gnss_posicion.py tests/test_aero_validacion_oficial_york_aloha.py tests/test_aero_validacion_oficial_unitn_friis.py tests/test_aero_validacion_oficial_toronto_linkbudget.py tests/test_aero_validacion_oficial_upm_cubesat.py tests/test_aero_enlace_nptel.py tests/test_aero_diagrama_enlace.py tests/test_aero_ganancia_codificacion.py tests/test_f8p5_satcom.py
 ```

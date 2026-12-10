@@ -70,6 +70,17 @@ def _fspl_db(distance_m: Decimal, freq_hz: Decimal) -> Decimal:
 
 # --- Antenas y PIRE -------------------------------------------------------------------------
 
+
+def gain_from_diameter_db(*, diameter_m: object, efficiency: object, frequency_ghz: object) -> Decimal:
+    """Ganancia de una parábola desde el diámetro: G = η·4πA/λ² con A = πD²/4 (dBi)."""
+    diam = _pos(diameter_m, "diámetro")
+    eff = _dec(efficiency, "eficiencia")
+    if not (0 < eff <= 1):
+        raise _fail(ControlStatus.INVALID, "eficiencia en (0, 1]")
+    f = _pos(frequency_ghz, "frecuencia")
+    ctx = make_context()
+    return to_db10(gain_linear_from_aperture(circular_area_m2(diam), wavelength_m(ctx.multiply(f, _GHZ)), eff))
+
 def eirp_at_contour_dbw(*, tx_power_dbw: object, peak_gain_dbi: object, feeder_loss_db: object,
                         contour_db: object) -> Decimal:
     """PIRE en un contorno de la huella: P + G_pico − L_alim + contorno (contorno ≤ 0 dB)."""
@@ -482,6 +493,95 @@ def required_eirp_for_cn0_dbhz(*, required_cn0_dbhz: object, rx_g_over_t_dbk: ob
     ctx = make_context()
     fspl = _fspl_db(ctx.multiply(d, _KM), ctx.multiply(f, _GHZ))
     return ctx.add(ctx.subtract(ctx.add(ctx.add(req, fspl), lm), gt), k_dbw_per_k_hz())
+
+
+@dataclass(frozen=True)
+class GtLinkMargin:
+    eirp_dbw: Decimal
+    fspl_db: Decimal
+    polarization_loss_db: Decimal
+    total_loss_db: Decimal
+    cn0_dbhz: Decimal
+    cn_db: Decimal
+    margin_db: Decimal
+
+
+def _gt_cn0_dbhz(*, tx_power_dbw: object, tx_gain_dbi: object, tx_feeder_loss_db: object,
+                 distance_km: object, frequency_ghz: object, total_loss_db: Decimal,
+                 pol_loss_db: Decimal, rx_g_over_t_dbk: object):
+    """Núcleo común por G/T: PIRE − FSPL − pérdidas totales − polarización + G/T − k."""
+    ptx = _dec(tx_power_dbw, "potencia TX")
+    gtx = _dec(tx_gain_dbi, "ganancia TX")
+    ltx = _nonneg(tx_feeder_loss_db, "pérdida de alimentador TX")
+    d = _pos(distance_km, "distancia")
+    f = _pos(frequency_ghz, "frecuencia")
+    gt = _dec(rx_g_over_t_dbk, "G/T RX")
+    ctx = make_context()
+    eirp = ctx.subtract(ctx.add(ptx, gtx), ltx)
+    fspl = _fspl_db(ctx.multiply(d, _KM), ctx.multiply(f, _GHZ))
+    cn0 = ctx.subtract(ctx.subtract(ctx.subtract(ctx.add(eirp, gt), fspl), total_loss_db), pol_loss_db)
+    cn0 = ctx.subtract(cn0, k_dbw_per_k_hz())
+    return ctx, eirp, fspl, gt, cn0
+
+
+def _sum_losses(losses: object, label: str) -> Decimal:
+    if not isinstance(losses, (tuple, list)):
+        raise _fail(ControlStatus.INVALID, f"{label}: tupla de pérdidas en dB")
+    ctx = make_context()
+    total = _D(0)
+    for v in losses:
+        total = ctx.add(total, _nonneg(v, label))
+    return total
+
+
+def link_margin_gt_db(*, tx_power_dbw: object, tx_gain_dbi: object, tx_feeder_loss_db: object,
+                      distance_km: object, frequency_ghz: object, other_losses_db: object,
+                      polarization_mismatch_deg: object, rx_g_over_t_dbk: object,
+                      bandwidth_mhz: object, required_cn_db: object) -> GtLinkMargin:
+    """Margen por G/T desde componentes de enunciado: suma las pérdidas dadas (fade, otras,
+    borde de cobertura, implementación…), calcula la pérdida de polarización del ángulo dado
+    y aplica M = PIRE − FSPL − L_total + G/T − k − 10·log10(B) − C/N_req."""
+    total_loss = _sum_losses(other_losses_db, "pérdida")
+    pol = polarization_loss_db(mismatch_deg=polarization_mismatch_deg)
+    b = _pos(bandwidth_mhz, "ancho de banda")
+    req = _dec(required_cn_db, "C/N requerida")
+    ctx, eirp, fspl, _gt, cn0 = _gt_cn0_dbhz(
+        tx_power_dbw=tx_power_dbw, tx_gain_dbi=tx_gain_dbi, tx_feeder_loss_db=tx_feeder_loss_db,
+        distance_km=distance_km, frequency_ghz=frequency_ghz, total_loss_db=total_loss,
+        pol_loss_db=pol, rx_g_over_t_dbk=rx_g_over_t_dbk)
+    cn = ctx.subtract(cn0, to_db10(ctx.multiply(b, _MHZ)))
+    return GtLinkMargin(eirp, fspl, pol, total_loss, cn0, cn, ctx.subtract(cn, req))
+
+
+@dataclass(frozen=True)
+class DownlinkEbnoMargin:
+    eirp_dbw: Decimal
+    fspl_db: Decimal
+    polarization_loss_db: Decimal
+    cn0_dbhz: Decimal
+    ebno_db: Decimal
+    margin_db: Decimal
+
+
+def downlink_ebno_margin_db(*, tx_power_dbw: object, tx_gain_dbi: object, tx_feeder_loss_db: object,
+                            distance_km: object, frequency_ghz: object, atmospheric_loss_db: object,
+                            pointing_loss_db: object, polarization_mismatch_deg: object,
+                            rx_g_over_t_dbk: object, bit_rate_bps: object,
+                            required_ebno_db: object) -> DownlinkEbnoMargin:
+    """Margen Eb/N0 de bajada por G/T con pérdidas por componentes nombradas (atmosférica,
+    apuntamiento y polarización calculada del ángulo de desajuste): el motor suma y calcula;
+    el enunciado solo da cada componente."""
+    atm = _nonneg(atmospheric_loss_db, "pérdida atmosférica")
+    ptg = _nonneg(pointing_loss_db, "pérdida de apuntamiento")
+    pol = polarization_loss_db(mismatch_deg=polarization_mismatch_deg)
+    rb = _pos(bit_rate_bps, "tasa binaria")
+    req = _dec(required_ebno_db, "Eb/N0 requerida")
+    ctx, eirp, fspl, _gt, cn0 = _gt_cn0_dbhz(
+        tx_power_dbw=tx_power_dbw, tx_gain_dbi=tx_gain_dbi, tx_feeder_loss_db=tx_feeder_loss_db,
+        distance_km=distance_km, frequency_ghz=frequency_ghz, total_loss_db=make_context().add(atm, ptg),
+        pol_loss_db=pol, rx_g_over_t_dbk=rx_g_over_t_dbk)
+    ebno = ctx.subtract(cn0, to_db10(rb))
+    return DownlinkEbnoMargin(eirp, fspl, pol, cn0, ebno, ctx.subtract(ebno, req))
 
 def propagation_delay_s(*, distance_km: object) -> Decimal:
     """Retardo de propagación en un trayecto de distancia d: τ = d/c (s, c exacta del SI).

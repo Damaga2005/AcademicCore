@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: validación oficial Toronto/Sklar y UPM (EN-03/EN-05b); DG-02/DG-05 a NA
+
+- Motor: `gain_from_diameter_db`, `link_margin_gt_db` y `downlink_ebno_margin_db` (núcleo G/T común, pérdidas por componentes sumadas por el motor) en `satcom/link_problems.py`.
+- Tests oficiales nuevos: `tests/test_aero_validacion_oficial_toronto_linkbudget.py` (Sklar 1998 p.229 vía Toronto ECE422: ganancias 51.6/35.1 dBi y margen 8.0 dB; se documenta la fila Wr/N0 = 82.5 anterior a la pérdida de implementación) y `tests/test_aero_validacion_oficial_upm_cubesat.py` (UPM ESAT: EIRP 1.5 dBW, Eb/N0 36.07 dB, margen 24.07 dB).
+- Inventario: EN-03 se divide (ganancia por diámetro OFICIAL + EN-03b ORACULO), nuevo EN-05b OFICIAL, y DG-02/DG-05 pasan a NA de arquitectura (criterio AT-08/TV-10 de A-01). Total 55 ítems, 31 OFICIAL, **20 pendientes**.
+
+
 ## 2026-12-10 — AerospaceLab: validación oficial ALOHA (York) y Friis (Trento)
 
 - Motor: `aloha_max_throughput_frames_per_s` y `aloha_empty_slot_probability` en `satcom/link_problems.py`.

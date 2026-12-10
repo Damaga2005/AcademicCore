@@ -36,13 +36,19 @@ ITEMS = [
     # ---------------------------------------------------------------- A-04 balance de enlace
     ("EN-01", "A-04", "PIRE en contorno y desde apertura efectiva", "OFICIAL", ENL),
     ("EN-02", "A-04", "Diámetro de antena transmisora desde el balance (NPTEL S3-P9)", "OFICIAL", ENL),
-    ("EN-03", "A-04", "Conversiones ganancia<->apertura, dBi<->dBd, ancho de haz aproximado", "ORACULO",
+    ("EN-03", "A-04", "Ganancia desde apertura/diámetro y eficiencia (Toronto/Sklar: 51.6 y 35.1 dBi impresas "
+     "para parábolas de 20 ft y 3 ft al 55.1 % a 8 GHz)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_toronto_linkbudget.py"),
+    ("EN-03b", "A-04", "Conversiones dBi<->dBd y ancho de haz aproximado 70·lambda/D", "ORACULO",
      "tests de dominio F8-P5 (identidades); sin caso oficial"),
     ("EN-04", "A-04", "Pérdida en espacio libre y potencia recibida (primitivas, dentro de S3-P6)",
      "OFICIAL", ENL),
     ("EN-05", "A-04", "Cadena genérica LinkLeg/forward_budget y presupuesto completo de enunciado "
      "(statement_link_budget): C/N0, C/N, Eb/N0, requerida por BER y margen", "ORACULO",
      "tests de dominio F8-P5 y tests/test_aero_enlace_extendido.py (oráculo float con inversión BER por erfc); sin caso oficial directo"),
+    ("EN-05b", "A-04", "Presupuesto por G/T desde componentes de enunciado: Toronto/Sklar Tabla 2 "
+     "(margen C/N) y UPM cubesat (margen Eb/N0, polarización lineal-circular)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_toronto_linkbudget.py"),
     ("EN-06", "A-04", "Margen de subida desde el enunciado (NPTEL S3-P6)", "OFICIAL", ENL),
     ("EN-07", "A-04", "G/T: primitiva Grx-10·log10(Tsys) y por comparación de baliza (NPTEL S4-P4)",
      "OFICIAL", ENL),
@@ -142,13 +148,13 @@ ITEMS = [
     ("DG-01", "A-07", "Diagrama de enlace v1 (evaluate/to_svg): niveles, C/N, C/N0 y margen; "
      "NPTEL S3-P1 y S3-P6 montados como diagrama (mismos ejercicios, no casos nuevos)", "OFICIAL", DIA),
     ("DG-02", "A-07", "Correspondencia SVG<->modelo (data-block-id = id del bloque) y escape de etiquetas",
-     "ORACULO", "tests de dominio del diagrama; el oráculo es el propio modelo, no una fuente externa"),
+     "NA", "propiedad de arquitectura (mismo criterio NA que AT-08/TV-10 en A-01); tests de dominio del diagrama"),
     ("DG-03", "A-07", "Cadena receptora ruidosa v2 y diagrama solo de ruido (Friis en el diagrama); "
      "NPTEL S3-P5 y S3-P7 como diagrama (mismos ejercicios)", "OFICIAL", DIA),
     ("DG-04", "A-07", "Diagrama de transpondedor transparente v3 (evaluate_bent_pipe/bent_pipe_svg); "
      "NPTEL S4-P7 como diagrama (mismo ejercicio)", "OFICIAL", DIA),
     ("DG-05", "A-07", "Fallo cerrado del diagrama: orden de bloques, tipos desconocidos y parámetros",
-     "ORACULO", "tests de dominio del diagrama (rechazos); propiedad, sin caso oficial"),
+     "NA", "propiedad de arquitectura (mismo criterio NA que AT-08/TV-10 en A-01); tests de dominio del diagrama"),
     ("DG-06", "A-07", "Interfaz gráfica del diagrama de enlace", "HUECO",
      "COVERAGE_CATALOG A-07: «Sin interfaz gráfica»; solo existe el SVG del motor"),
 ]
