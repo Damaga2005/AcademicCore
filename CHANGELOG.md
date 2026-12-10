@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: espacio profundo, C/I adyacente, presupuesto completo e inversa de PIRE (EN-18/EN-20/EN-05/EN-10)
+
+- Motor: `deep_space_margin_db`, `adjacent_satellite_ci_db` (patrón S.465-6), `statement_link_budget` (cadena completa con Eb/N0 requerida por BER) y `required_eirp_for_cn0_dbhz` en `satcom/link_problems.py`, componiendo primitivas existentes sin duplicarlas.
+- Tests `tests/test_aero_enlace_extendido.py`: oráculos float independientes (incl. inversión BER por bisección sobre erfc) y dominio. Sin caso oficial: EN-18 pasa de HUECO a ORACULO; EN-20 sigue PARCIAL y EN-05/EN-10 ORACULO. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: solver GNSS posición+sesgo desde seudorrrangos (EN-17)
 
 - Motor: `gnss_receiver_position` en `satcom/link_problems.py` (Gauss-Newton en Decimal sobre [x, y, z, c·sesgo], ≥4 satélites, posición inicial del enunciado, eliminación gaussiana con pivoteo; singular o sin convergencia → UNSUPPORTED).

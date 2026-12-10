@@ -18,10 +18,11 @@ from decimal import Decimal
 from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
-from academic_core.domain.circuits.satcom.antennas import gain_linear_from_aperture
+from academic_core.domain.circuits.satcom.antennas import circular_area_m2, gain_linear_from_aperture
 from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
 from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz
 from academic_core.domain.circuits.satcom.noise import friis_temperature, noise_psd_w_hz
+from academic_core.domain.circuits.satcom.synthesis import required_ebno_from_ber
 
 ENGINE_VERSION = "ae-link-problems/1"
 
@@ -281,6 +282,51 @@ def uplink_cn_margin_db(*, eirp_dbw: object, distance_km: object, frequency_ghz:
     return ctx.subtract(ctx.subtract(c, n), th)
 
 
+
+@dataclass(frozen=True)
+class StatementLinkBudget:
+    eirp_dbw: Decimal
+    fspl_db: Decimal
+    received_power_dbw: Decimal
+    cn0_dbhz: Decimal
+    cn_db: Decimal
+    ebno_db: Decimal
+    required_ebno_db: Decimal
+    margin_db: Decimal
+
+
+def statement_link_budget(*, tx_power_dbw: object, tx_gain_dbi: object, tx_feeder_loss_db: object,
+                          distance_km: object, frequency_ghz: object, misc_loss_db: object,
+                          rx_gain_dbi: object, system_temperature_k: object, bandwidth_mhz: object,
+                          bit_rate_bps: object, scheme: object, target_ber: object) -> StatementLinkBudget:
+    """Presupuesto completo desde datos de enunciado (unidades de enlace): PIRE con
+    alimentador, FSPL(d, f), potencia recibida, C/N0, C/N, Eb/N0 y margen contra la Eb/N0
+    requerida por la curva exacta del esquema para la BER objetivo (inversión por bisección
+    de synthesis). Esquema sin curva exacta -> UNSUPPORTED heredado de synthesis."""
+    ptx = _dec(tx_power_dbw, "potencia TX")
+    gtx = _dec(tx_gain_dbi, "ganancia TX")
+    ltx = _nonneg(tx_feeder_loss_db, "pérdida de alimentador TX")
+    d = _pos(distance_km, "distancia")
+    f = _pos(frequency_ghz, "frecuencia")
+    lm = _nonneg(misc_loss_db, "pérdidas varias")
+    grx = _dec(rx_gain_dbi, "ganancia RX")
+    t = _pos(system_temperature_k, "T sistema")
+    b = _pos(bandwidth_mhz, "ancho de banda")
+    rb = _pos(bit_rate_bps, "tasa binaria")
+    ber = _dec(target_ber, "BER objetivo")
+    if not isinstance(scheme, str):
+        raise _fail(ControlStatus.INVALID, "esquema: str (bpsk/qpsk/bfsk/ook)")
+    ctx = make_context()
+    fhz = ctx.multiply(f, _GHZ)
+    eirp = ctx.subtract(ctx.add(ptx, gtx), ltx)
+    fspl = _fspl_db(ctx.multiply(d, _KM), fhz)
+    received = ctx.add(ctx.subtract(ctx.subtract(eirp, fspl), lm), grx)
+    cn0 = ctx.subtract(received, to_db10(noise_psd_w_hz(t)))
+    cn = ctx.subtract(cn0, to_db10(ctx.multiply(b, _MHZ)))
+    ebno = ctx.subtract(cn0, to_db10(rb))
+    req_db = to_db10(required_ebno_from_ber(scheme, ber))
+    return StatementLinkBudget(eirp, fspl, received, cn0, cn, ebno, req_db, ctx.subtract(ebno, req_db))
+
 def rain_attenuation_uniform_db(*, specific_attenuation_db_km: object, rain_height_km: object,
                                 elevation_deg: object, station_height_km: object = 0) -> Decimal:
     """Lluvia uniforme hasta la altura de lluvia: A = γ·(h_R − h_s)/sen θ (modelo plano,
@@ -333,6 +379,55 @@ def transponder_total_cn0_dbhz(*, sfd_dbw_m2: object, saturated_eirp_dbw: object
     down = ctx.subtract(ctx.add(ctx.subtract(eirp_d, _fspl_db(ctx.multiply(r, _KM), ctx.multiply(fd, _GHZ))), gt_es), k)
     return TransponderCn0(up, eirp_d, down, combine_ratios_db(up, down))
 
+
+
+@dataclass(frozen=True)
+class DeepSpaceMargin:
+    tx_gain_dbi: Decimal
+    eirp_dbw: Decimal
+    fspl_db: Decimal
+    cn0_dbhz: Decimal
+    margin_db: Decimal
+
+
+def deep_space_margin_db(*, tx_power_dbw: object, tx_diameter_m: object, tx_efficiency: object,
+                         frequency_ghz: object, distance_km: object, misc_loss_db: object,
+                         rx_g_over_t_dbk: object, required_cn0_dbhz: object) -> DeepSpaceMargin:
+    """Margen de espacio profundo desde el enunciado: la ganancia TX se calcula del diámetro
+    y la eficiencia (G = η·4πA/λ²), y el resto es el presupuesto habitual PIRE − FSPL − L +
+    G/T − k. Sin preset de misión ni de red DSN: distancias, G/T y pérdidas son datos."""
+    ptx = _dec(tx_power_dbw, "potencia TX")
+    diam = _pos(tx_diameter_m, "diámetro TX")
+    eff = _dec(tx_efficiency, "eficiencia TX")
+    if not (0 < eff <= 1):
+        raise _fail(ControlStatus.INVALID, "eficiencia TX en (0, 1]")
+    f = _pos(frequency_ghz, "frecuencia")
+    d = _pos(distance_km, "distancia")
+    lm = _nonneg(misc_loss_db, "pérdidas varias")
+    gt = _dec(rx_g_over_t_dbk, "G/T RX")
+    req = _dec(required_cn0_dbhz, "C/N0 requerida")
+    ctx = make_context()
+    fhz = ctx.multiply(f, _GHZ)
+    gain_db = to_db10(gain_linear_from_aperture(circular_area_m2(diam), wavelength_m(fhz), eff))
+    eirp = ctx.add(ptx, gain_db)
+    fspl = _fspl_db(ctx.multiply(d, _KM), fhz)
+    cn0 = ctx.subtract(ctx.subtract(ctx.subtract(ctx.add(eirp, gt), fspl), lm), k_dbw_per_k_hz())
+    return DeepSpaceMargin(gain_db, eirp, fspl, cn0, ctx.subtract(cn0, req))
+
+
+def required_eirp_for_cn0_dbhz(*, required_cn0_dbhz: object, rx_g_over_t_dbk: object,
+                               distance_km: object, frequency_ghz: object,
+                               misc_loss_db: object) -> Decimal:
+    """PIRE requerida para un C/N0 dado: EIRP = C/N0_req + FSPL(d, f) + L_misc − G/T + k
+    (inversa cerrada de la cadena de bajada, con FSPL calculado de la distancia)."""
+    req = _dec(required_cn0_dbhz, "C/N0 requerida")
+    gt = _dec(rx_g_over_t_dbk, "G/T RX")
+    d = _pos(distance_km, "distancia")
+    f = _pos(frequency_ghz, "frecuencia")
+    lm = _nonneg(misc_loss_db, "pérdidas varias")
+    ctx = make_context()
+    fspl = _fspl_db(ctx.multiply(d, _KM), ctx.multiply(f, _GHZ))
+    return ctx.add(ctx.subtract(ctx.add(ctx.add(req, fspl), lm), gt), k_dbw_per_k_hz())
 
 def propagation_delay_s(*, distance_km: object) -> Decimal:
     """Retardo de propagación en un trayecto de distancia d: τ = d/c (s, c exacta del SI).
@@ -578,6 +673,25 @@ def earth_station_reference_pattern_dbi(*, off_axis_deg: object, d_over_lambda: 
     return _D(-10)
 
 
+
+
+def adjacent_satellite_ci_db(*, wanted_eirp_dbw: object, interference_eirp_dbw: object,
+                             wanted_path_loss_db: object, interference_path_loss_db: object,
+                             rx_gain_on_axis_dbi: object, off_axis_deg: object,
+                             d_over_lambda: object) -> Decimal:
+    """C/I frente a un satélite adyacente: C = PIRE_d − L_d + G_rx(0); I = PIRE_i − L_i +
+    G_rx(φ) con G_rx(φ) del diagrama de referencia S.465-6 (arriba). Sin C/I total con el
+    ruido: para eso se combinan los cocientes con combine_ratios_db."""
+    pd = _dec(wanted_eirp_dbw, "PIRE deseada")
+    pi = _dec(interference_eirp_dbw, "PIRE interferente")
+    ld = _nonneg(wanted_path_loss_db, "pérdida deseada")
+    li = _nonneg(interference_path_loss_db, "pérdida interferente")
+    g0 = _dec(rx_gain_on_axis_dbi, "ganancia RX en eje")
+    g_off = earth_station_reference_pattern_dbi(off_axis_deg=off_axis_deg, d_over_lambda=d_over_lambda)
+    ctx = make_context()
+    c = ctx.add(ctx.subtract(pd, ld), g0)
+    i = ctx.add(ctx.subtract(pi, li), g_off)
+    return ctx.subtract(c, i)
 
 @dataclass(frozen=True)
 class Appendix8Pattern:

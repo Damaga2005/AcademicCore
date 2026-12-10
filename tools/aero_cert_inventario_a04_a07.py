@@ -40,16 +40,18 @@ ITEMS = [
      "tests de dominio F8-P5 (identidades); sin caso oficial"),
     ("EN-04", "A-04", "Pérdida en espacio libre y potencia recibida (primitivas, dentro de S3-P6)",
      "OFICIAL", ENL),
-    ("EN-05", "A-04", "Cadena genérica LinkLeg/forward_budget: C/N0, C/N, Eb/N0, receptor por G/T",
-     "ORACULO", "tests de dominio F8-P5; la cadena completa no tiene caso oficial directo"),
+    ("EN-05", "A-04", "Cadena genérica LinkLeg/forward_budget y presupuesto completo de enunciado "
+     "(statement_link_budget): C/N0, C/N, Eb/N0, requerida por BER y margen", "ORACULO",
+     "tests de dominio F8-P5 y tests/test_aero_enlace_extendido.py (oráculo float con inversión BER por erfc); sin caso oficial directo"),
     ("EN-06", "A-04", "Margen de subida desde el enunciado (NPTEL S3-P6)", "OFICIAL", ENL),
     ("EN-07", "A-04", "G/T: primitiva Grx-10·log10(Tsys) y por comparación de baliza (NPTEL S4-P4)",
      "OFICIAL", ENL),
     ("EN-08", "A-04", "Ganancia de estación terrena para saturar el transpondedor (SFD, NPTEL S4-P2)",
      "OFICIAL", ENL),
     ("EN-09", "A-04", "C/N0 total del transpondedor transparente con IBO/OBO (NPTEL S4-P7)", "OFICIAL", ENL),
-    ("EN-10", "A-04", "Inversas cerradas: EIRP requerida, Ptx mínima, Rb máxima de módem y de Shannon",
-     "ORACULO", "tests de dominio F8-P5 (inversas de la cadena); sin caso oficial de satélite"),
+    ("EN-10", "A-04", "Inversas cerradas: EIRP requerida (cadena y para C/N0 desde distancia/frecuencia), "
+     "Ptx mínima, Rb máxima de módem y de Shannon", "ORACULO",
+     "tests de dominio F8-P5 y tests/test_aero_enlace_extendido.py (inversa de PIRE con oráculo float); sin caso oficial de satélite"),
     ("EN-11", "A-04", "C/I total y SNR con interferentes (n-1) (NPTEL S4-P5, S4-P6)", "OFICIAL", ENL),
     ("EN-12", "A-04", "Reparto de potencia entre portadoras VSAT y acoplador (NPTEL S5-P4, S5-P9)",
      "OFICIAL", ENL),
@@ -67,15 +69,16 @@ ITEMS = [
     ("EN-17", "A-04", "Sesgo de reloj GPS con la posición dada (NPTEL S8-P9, oficial) y posición+sesgo "
      "desde seudorrangos por Gauss-Newton Decimal (≥4 satélites e inicial del enunciado; sin caso oficial)", "PARCIAL",
      "tests/test_aero_enlace_nptel.py (S8-P9) y tests/test_aero_gnss_posicion.py (caso sintético con oráculo float, singular y sin convergencia UNSUPPORTED)"),
-    ("EN-18", "A-04", "Presupuesto de enlace de espacio profundo parametrizado", "HUECO",
-     "spec §1.4 tema 5 y laguna L25; sin función en satcom"),
+    ("EN-18", "A-04", "Presupuesto de espacio profundo parametrizado desde el enunciado (ganancia por "
+     "diámetro/eficiencia, FSPL, G/T y pérdidas como datos; sin preset de misión ni de red DSN)", "ORACULO",
+     "tests/test_aero_enlace_extendido.py (oráculo float a 1 UA); sin caso oficial"),
     ("EN-19", "A-04", "Latencia de propagación y RTT calculados desde la distancia (d/c y 2d/c, "
      "sin procesado ni cola)", "ORACULO",
      "tests/test_aero_retardo_propagacion.py (oráculo float con c exacta e identidades); sin caso oficial "
      "(los casos TCP reciben el RTT/el salto como dato)"),
     ("EN-20", "A-04", "Presupuesto C/I con interferencia de satélite adyacente usando el patrón de "
-     "antena (patrones ya inventariados en A-03)", "PARCIAL",
-     "sin caso compuesto; solo existen el patrón/necesidad por separado (A-03) y C/I total (EN-11)"),
+     "antena S.465-6 (patrones ya inventariados en A-03)", "PARCIAL",
+     "tests/test_aero_enlace_extendido.py (compuesto con oráculo float S.465); sin caso oficial compuesto"),
     ("EN-21", "A-04", "Álgebra dB con comprobación de etiquetas absolutas (DbValue)", "NA",
      "infraestructura de unidades; tests de dominio F8-P5"),
     ("EN-22", "A-04", "Informe SatcomDocument: determinismo, replay y serialización", "NA",
