@@ -237,10 +237,12 @@ def p4_17():
                                inclination="28.5 deg")
 
 
-def p4_18():  # PARCIAL: ρ y H de la tabla de atmósfera; área frontal 2 m × 4 m dada ya hecha
-    return P.arrastre(mu=GM_E, body_radius=R_E, altitude="400 km", area="8 m^2",
-                      mass="1000 kg", drag_coefficient="2.67", density="2.62E-12 kg/m^3",
-                      scale_height="58.2 km")
+def p4_18():  # desde el enunciado: atmósfera 1976 del motor (ρ/H) y área 2 m × 4 m del motor.
+    # La tabla de la fuente da ρ = 2.62E-12, H = 58.2 km; US76-1976 del motor da 2.80E-12 y
+    # H ≈ 56.5 km, así que da/dP/dV/vida discrepan por modelo (ver MISMATCH).
+    return P.arrastre_desde_altitud(mu=GM_E, body_radius=R_E, altitude="400 km",
+                                    frontal_width="2 m", frontal_height="4 m",
+                                    mass="1000 kg", drag_coefficient="2.67")
 
 
 def p4_24():
@@ -464,6 +466,7 @@ CASES = [
     ("5.8-theta_f", p5_8, "theta_out_deg", "33.71", "deg"),
     ("5.8-Vf", p5_8, "v_out_m_s", "19698", "m/s"),
     ("5.8-gamma_f", p5_8, "gamma_out_deg", "14.07", "deg"),
+    ("4.18-V", p4_18, "v_m_s", "7669", "m/s"),
 ]
 
 # Discrepancias con la lectura estricta (xfail estricto; diagnóstico en el catálogo).
@@ -490,6 +493,11 @@ MISMATCH = [
     ("5.7-a", p5_7, "a_km", "-7204.3", "km"),
     ("5.8-b", p5_8, "impact_parameter_km", "-1777900", "km"),
     ("5.8-a", p5_8, "a_km", "-2155200", "km"),
+    # 4.18 desde el enunciado con la atmósfera 1976 del motor: difiere de la tabla de la fuente.
+    ("4.18-da", p4_18, "da_per_rev_m", "-16.2", "m"),
+    ("4.18-dP", p4_18, "dp_per_rev_s", "-0.0199", "s"),
+    ("4.18-dV", p4_18, "dv_per_rev_m_s", "0.00914", "m/s"),
+    ("4.18-L", p4_18, "lifetime_rev", "3600", "rev"),
 ]
 
 # PARCIALES: el test aporta datos que no están en el enunciado (gráficas, tablas, elección
@@ -501,7 +509,6 @@ PARTIAL_REASON = {
     "1.8": "Tc, M y k leídos de las gráficas LOX/queroseno (vía 1.7)",
     "1.9": "Tc, M, k de gráficas; L* = 110 cm elegido por el autor; Lc = 66 cm de la figura 1.7",
     "1.11": "densidades de los componentes de la tabla de propiedades",
-    "4.18": "ρ y H de la tabla de atmósfera; área frontal 2 m × 4 m multiplicada en el test",
 }
 PARTIAL = [
     ("1.5-Ve", p1_5, "ve_m_s", "2749", "m/s"),
@@ -515,14 +522,9 @@ PARTIAL = [
     ("1.9-Vc", p1_9, "chamber_volume_cm3", "193160", "cm^3"),
     ("1.9-Dc", p1_9, "chamber_diameter_cm", "56.6", "cm"),
     ("1.11-rho", p1_11, "density_g_ml", "1.767", "g/ml"),
-    ("4.18-V", p4_18, "v_m_s", "7669", "m/s"),
-    ("4.18-da", p4_18, "da_per_rev_m", "-16.2", "m"),
-    ("4.18-dP", p4_18, "dp_per_rev_s", "-0.0199", "s"),
-    ("4.18-dV", p4_18, "dv_per_rev_m_s", "0.00914", "m/s"),
 ]
 PARTIAL_MISMATCH = [
     ("1.8-Ae", p1_8, "exit_area_m2", "1.426", "m^2"),
-    ("4.18-L", p4_18, "lifetime_rev", "3600", "rev"),
 ]
 
 # Apartados con cifra impresa que el motor no resuelve desde el enunciado: ninguno en
@@ -593,4 +595,4 @@ def test_catalogue_counts():
     ids = [c[0] for c in CASES + MISMATCH + PARTIAL + PARTIAL_MISMATCH]
     assert len(ids) == len(set(ids))
     assert (len(CASES), len(MISMATCH), len(PARTIAL), len(PARTIAL_MISMATCH),
-            len(UNSUPPORTED)) == (150, 22, 15, 2, 0)
+            len(UNSUPPORTED)) == (151, 26, 11, 1, 0)

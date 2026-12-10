@@ -8,11 +8,11 @@
 
 | Pregunta | Respuesta |
 |---|---|
-| ¿Está certificado A-01/A-02/A-03? | **No.** `python tools/aero_cert_gate.py` sale con 1: 51 ítems pendientes de 158. |
+| ¿Está certificado A-01/A-02/A-03? | **No.** `python tools/aero_cert_gate.py` sale con 1: 51 ítems pendientes de 151. |
 | ¿Está implementado todo el inventario de A-01/A-02/A-03? | Sí, en el sentido de que **no queda ningún HUECO**. Cada ítem tiene código y tests. 7 ítems siguen PARCIAL (§4). |
 | ¿Está validado todo con exámenes oficiales? | **No.** 87 ítems son OFICIAL. Los 51 restantes tienen solo fuente publicada no oficial, oráculos internos o una validación parcial. |
-| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md`, sin inventario ni puerta. |
-| ¿Pasa la suite? | En local, sí. La suite `-k "aero or orbital"` dio **4105 pasan, 158 xfail estrictos, 0 fallos, 0 errores, 0 omitidos**, pero se lanzó antes de los cuatro últimos commits del motor. Los 8 ficheros de test afectados por esos commits se ejecutaron aparte: 181 pasan y 2 son xfail. La CI de GitHub corre en el PR de integración (§8). |
+| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (14 pendientes de 62). |
+| ¿Pasa la suite? | La suite completa `-k "aero or orbital"` **no se ha re-ejecutado en la sesión 2026-12-10** (la corrida histórica de 2026-12-08 dio 4105 pasan / 158 xfail antes de los últimos commits de entonces). En esta sesión se ejecutaron las suites dirigidas de cada capa (ver §8): todas en verde. La CI de GitHub no se ha ejecutado (sin push autorizado). |
 
 ## 2. Cómo leer los estados
 
@@ -44,7 +44,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 |---|---|---|---|
 | Solo con Braeunig o una web publicada | AM-12b, AS-01b, AS-04, AS-06, AS-07, AS-08, AS-09, AS-13, AS-27, AS-28 | PUBLICADA | Un examen o libro con solución impresa que el motor reproduzca. Las fuentes revisadas no lo traen o no coinciden (lista de descartes en `AEROSPACE_VALIDACION_OFICIAL.md`). |
 | Sin caso oficial | AT-10e, AM-16, AM-17, AS-11c, AS-23, AS-25, AS-25g, AS-33h | ORACULO | Caso oficial. AS-33h: el caso ASU L5 tiene una errata. AS-23: ASU L13 (Tundra) tiene una errata no reproducible y VT cap. 14 no trae solución. |
-| El motor no lo resuelve entero desde el enunciado | AS-10 (arrastre y vida), AS-14b (garganta y tobera adaptada), AS-15 (cámara de combustión), AS-16b (Saint-Robert y densidad de mezcla) | PARCIAL | Ampliar el motor para que no tenga que aportar datos el test, y además un caso oficial. |
+| El motor no lo resuelve entero desde el enunciado | AS-14b (garganta y tobera adaptada), AS-15 (cámara de combustión), AS-16b (Saint-Robert y densidad de mezcla) | PARCIAL | Ampliar el motor para que no tenga que aportar datos el test, y además un caso oficial. (AS-10 ya se resuelve desde el enunciado con `arrastre_desde_altitud` y US76-1976; discrepa de la tabla de Braeunig por modelo de atmósfera, ver su catálogo.) |
 
 ### A-02 (14 pendientes)
 
@@ -66,7 +66,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - **Alcance de modelos:**
   - orientación terrestre solo IAU 1976/1980/1982/1994; IAU 2000A y 2006/2000A no están implementados;
-  - J2 secular y arrastre educativos, sin SGP4/TLE, sin perturbaciones de Sol y Luna de alta fidelidad, sin presión de radiación y sin tres cuerpos;
+  - J2 secular y arrastre educativos en el inventario A-01/A-02; fuera del inventario (extensiones ORACULO 2026-12-10) existen SGP4 near-Earth y deep-space completos validados contra la implementación de referencia, pila de fuerzas con J2 vectorial/arrastre exponencial/SRP canónico/tercer cuerpo puntual (posiciones como datos) y RK4 general. Sin efemérides de alta fidelidad de Sol/Luna ni propagación operacional tipo SGP4/TLE en el inventario certificado;
   - propulsión limitada a lo inventariado (tobera ideal, Tsiolkovsky, etapas y cámara de combustión con datos dados).
 - **Fallo cerrado deliberado** (devuelve UNSUPPORTED o INVALID en vez de un valor dudoso):
   - lóbulo principal de S.465;
@@ -88,13 +88,14 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - Que el motor sea correcto en general. Cada coincidencia valida solo ese ejercicio con esos datos (reglas 1-2).
 - Que el inventario de A-01/A-02/A-03 sea exhaustivo para un temario aeroespacial. Es el alcance que hemos definido.
-- A-04 a A-07: tienen validaciones oficiales NPTEL sueltas, pero no hay inventario ni puerta, así que no se puede afirmar su cobertura.
+- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (62 ítems: 42 OFICIAL, 1 PUBLICADA, 6 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (14 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
 - Los ítems ORACULO: los oráculos son independientes de la implementación en lo posible, pero no sustituyen a una solución oficial.
 
 ## 7. Cómo reproducir
 
 ```bash
 PYTHONPATH=src python3 tools/aero_cert_gate.py
+PYTHONPATH=src python3 tools/aero_cert_gate_a04_a07.py
 ```
 
 ```bash
@@ -109,13 +110,181 @@ La puerta sale con 1 mientras haya pendientes. La suite completa tarda horas en 
 
 ## 8. Evidencia de ejecución en esta integración
 
-- **Local, `-k "aero or orbital"`:** 4105 pasan, 158 xfail, código de salida 0. Se lanzó antes de los commits de Barrowman, del eclipse con dos radios, del acimut de lanzamiento y del Apéndice 8.
+- **Sesión 2026-12-10 (esta actualización):** suites dirigidas por capa en verde (Marcum/ACM/FSOC, orbital avanzado, SGP4 vs python-sgp4, equilibrio vs scipy, FEM/Fatiga, MoC planar+axisimétrico+streamlines, NOAA) y ambas puertas regeneradas (51 y 14 pendientes, salidas con código 1). La suite completa `-k "aero or orbital"` **no** se re-ejecutó en esta sesión; la corrida histórica de 2026-12-08 (4105 pasan, 158 xfail) queda como registro de su fecha.
 - **Local, los 8 ficheros afectados por esos commits:** 181 pasan y 2 xfail.
 - **CI de GitHub:** se ejecuta en el PR de integración a `main`. Su resultado consta en el PR, no en este documento.
 
+
+## 10. Ampliación de motor (2026-12-10, sin certificar)
+
+Construido tras la caza de fuentes (commit de esta sesión, **ORACULO** en todas las
+piezas: validadas con oráculos float/scipy independientes, sin caso oficial; la puerta
+A-04…A-07 sigue en 14 pendientes y ninguna pieza nueva entra en el inventario):
+
+- **Enlace/capa física** (`satcom/link_problems.py`): Q de Marcum y outage Rice;
+  DOP/covarianza GNSS (GDOP/PDOP/HDOP/VDOP/TDOP); ACM con la tabla DVB-S2X de
+  ETSI TR 102 376-2 Tabla 1 embebida como datos citados (39 MODCODs, selección con
+  margen e histéresis, caudal); TWTA de Saleh con memoria de envolvente de primer
+  orden (modelo declarado); presupuesto FSOC (Friis óptico, puntería gaussiana,
+  fotones/bit, scintilación Rytov); ancho de banda de coherencia y prefijo cíclico OFDM.
+- **Órbita/vuelo** (`orbital/advanced_orbit.py`): pila de fuerzas componible (J2
+  vectorial, arrastre exponencial con abultamiento subsolar simplificado, SRP canónico,
+  tercer cuerpo puntual con posición dada) + RK4 general; bajo empuje (Edelbaum y
+  espiral tangencial numérica); Clohessy-Wiltshire y rendezvous impulsivo;
+  probabilidad de colisión 2D en el plano de encuentro; determinación orbital batch
+  desde rangos (dos cuerpos); constelaciones de Walker con cobertura muestreada;
+  TLE completo por columnas + **secular-lite** (sin cortoperiódicos, sin resonancia,
+  sin arrastre SGP4: Bstar parseado, no aplicado); actitud por cuaterniones, campo
+  dipolar y rueda de reacción; EPS/térmica básica; decaimiento circular numérico.
+
+**Huecos que quedan (declarados, no disfrazados):** SGP4 completo (cortoperiódicos y
+resonancias), determinación orbital con medidas de ángulos/Doppler y estaciones en
+rotación, LVDT elíptico (Tschauner-Hempel), probabilidad de colisión con propagación
+de la covarianza temporal, métodos de características para tobera Rao, equilibrio
+químico tipo CEA (exige las tablas LOX/RP-1 no embebidas), efeméride de flujo solar,
+y todo el capítulo de estructuras. Tests: `tests/test_aero_avanzado_enlace.py` y
+`tests/test_aero_avanzado_orbita.py`.
+### Ampliación 2 (2026-12-10, también sin certificar)
+
+- **SGP4 near-Earth completo** (`orbital/sgp4.py`): traducción Decimal del algoritmo
+  de Vallado (WGS-72/84; init con arrastre Lyddane, seculares y cortoperiódicos
+  J2/J3/J4) validada contra la implementación de referencia `python-sgp4` a
+  <5·10⁻⁶ km en 30 días.
+- **LVDT elíptico numérico** (gradiente de gravedad en LVLH + variante exacta) y
+  **OD multimedida** (rango, rango-rate, az/el con estaciones rotantes GMST).
+- **Pc con covarianza propagada** por STM hasta el encuentro.
+- **Equilibrio químico general** (`orbital/equilibrium.py`): núcleo tipo CEA con los
+  datos NASA-7 como entrada (sin tablas embebidas; minimización de Gibbs TP con
+  continuación y temperatura adiabática por bisección).
+- **Estructuras básicas** (Euler, frecuencia de viga en voladizo, pared delgada,
+  von Mises) y **Prandtl-Meyer** con inversión por Newton.
+- Hallazgo de la validación cruzada: el STM CW inicial tenía mal Φrv[1][1]
+  (sinθ/n en vez de (4sinθ−3θ)/n); lo cazó el LVDT numérico, independiente.
+  Corregido y revalidado contra RK4 de las ecuaciones CW.
+
+**Huecos que quedan tras la ampliación 2:** contorno
+de tobera Rao por características, efeméride de flujo solar (exige datos medidos),
+estructuras más allá de los modelos básicos, y cualquier validación oficial de todo
+lo nuevo (sigue ORACULO). Tests: `tests/test_aero_sgp4.py`,
+`tests/test_aero_avanzado2_orbita.py`, `tests/test_aero_equilibrio.py`.
+
+### Ampliación 3 (2026-12-10, también sin certificar)
+
+- **SGP4 deep-space completo**: traducción de `_dscom/_dpper/_dsinit/_dspace`
+  (seculares lunisolares, resonancias 12h/24h Euler-Maclaurin y periódicos largos
+  Lyddane). Validado contra `python-sgp4` en GEO (irez=1), Molniya (irez=2) y GPS
+  (irez=0): <2,5 m en 30 días en los tres regímenes. La validación cazó y corrigió
+  tres errores de transcripción (un factor (1+cos i) en f330, un signo en f522 y
+  una multiplicación por suma en xnddt de irez=2), cada uno aislado comparando
+  coeficientes con el oráculo Python puro de la referencia.
+- **Estructuras**: placa simplemente apoyada, fórmula secante, margen de seguridad,
+  σ combinada axial+flector, pandeo externo (von Mises) y diagrama de Goodman.
+
+**Huecos que quedan:** contorno Rao por características, efeméride de flujo solar,
+estructuras avanzadas (FEM, uniones, fatiga espectral), y validación oficial de
+todo lo construido desde la ampliación 1 (sigue ORACULO; puertas sin cambios).
+
+### Ampliación 4 (2026-12-10, también sin certificar)
+
+- **Contorno bell de tobera** (`orbital/nozzle_contour.py`): aproximación
+  Huzel-Rao declarada (arco de garganta 0.5·rt + cono + Hermite cúbica de retorno
+  a axial, longitud bell = 0.8 × cono equivalente) con Mach isentrópico de Newton
+  desde la relación área-Mach exacta. El MoC completo con reflexiones sigue como
+  hueco declarado: la aproximación no resuelve la red de características.
+- **FEM de barra axial 1D** (ensamblaje y resolución Decimal), **pandeo de placa**
+  y **precarga de tornillo** T = K·d·F.
+
+**Huecos que quedan:** MoC completo de tobera, efeméride de flujo solar,
+FEM 2D/3D y uniones, fatiga espectral, y validación oficial (ORACULO; puertas sin cambios).
+
+### Ampliación 6 (2026-12-10, también sin certificar)
+
+- **Fatiga espectral**: puntos de inflexión, conteo rainflow de 3 puntos (ciclos
+  interiores completos y residuales en mitades) y Miner directo desde la serie.
+  Verificado con casos derivados a mano (ciclo interior anidado, senoidal,
+  monótona) e invariante de recorrido total.
+- **FEM de viga** de Euler-Bernoulli (cargas nodales; sin distribuida, declarado)
+  verificado contra voladizo y biapoyada analíticos PL³/3EI y PL³/48EI.
+- **FEM 2D CST** de tensiones planas verificado con patch test de tensión uniforme
+  (σx exacta en ambos elementos, contracción de Poisson exacta).
+- **Viga con carga distribuida** uniforme (vector de cargas consistente de Hermite):
+  voladizo y biapoyada reproducen wL⁴/8EI y 5wL⁴/384EI exactos en nodos.
+- **FEM Q4 bilineal** (Gauss 2×2) con patch test superado, y **conducción térmica
+  1D** estacionaria con fuentes nodales, Dirichlet y convección (Robin), contra
+  perfil lineal y resistencias térmicas en serie.
+
+### Ampliación 7 (2026-12-10, también sin certificar)
+
+- **FEM 3D hexaédrico** trilineal (Gauss 2×2×2) con patch test de tracción uniforme.
+- **Térmico transitorio 1D** (Euler hacia atrás, masa consistente) contra la serie
+  de Fourier de la barra con extremos fijos.
+- **Tornillos a tracción excéntrica** y tensión de contacto (bearing).
+- **Placa de Mindlin Q4** (flexión 2×2, cortante reducido) contra Navier (biapoyada
+  uniforme) y contra Timoshenko (tira en voladizo).
+
+### Ampliación 8 (2026-12-10): los dos huecos cerrados con fuentes fiables
+
+Buscadas y verificadas en internet (2026-12-10), con fuentes primarias:
+
+- **MoC planar completo** (`orbital/moc_nozzle.py`): procedimiento de Rao tal como
+  lo sistematiza la tesis UPC «Study of minimum length supersonic nozzle design
+  using the Method of Characteristics» (§2.3.3 invariantes/ec. 2.22 y §3.1.1
+  zonas kernel/transición/rectificación, UPC Commons, acceso abierto) y el
+  flujo clásico de procesos unitarios (abadico centrado en garganta → puntos en
+  el eje → interiores → pared por C+ con K− = νe). Validado: salida exacta en
+  Mach y θ=0 por construcción; ratio de alturas a <3,5 % de la relación
+  isentrópica A/A* (Me=2,4/3,0); longitud decreciente con N como reporta la
+  tesis. Queda fuera, declarado: la variante axisimétrica con términos fuente
+  (∇· vía r finito, ec. 2.20–2.21 de la misma fuente) — la red actual es planar.
+- **Efeméride solar desde datos medidos NOAA** (`satcom/link_problems.py`):
+  parser del producto oficial DSD del SWPC (services.swpc.noaa.gov, formato
+  documentado en la propia cabecera del fichero), conversión F10.7 (sfu) →
+  densidad de flujo, Tb por RJ de disco uniforme (inversa exacta de la
+  primitiva existente) y cadena a ΔT de antena. No se embebe ninguna serie:
+  el motor consume el fichero diario oficial.
+
+**Huecos que quedan:** MoC axisimétrico con términos fuente, FEM 3D avanzado y
+uniones detalladas, y la validación oficial de todo lo construido (ORACULO;
+puertas sin cambios: 14 y 51 pendientes).
+
+### Ampliación 9 (2026-12-10): MoC axisimétrico
+
+- Red axiimétrica por procesos unitarios con la integral del término fuente
+  sinμ·sinθ/r (ec. 2.20–2.21 UPC) por punto medio e iteración de punto fijo
+  amortiguada con semilla planar; bucle exterior secante sobre el ángulo del
+  abanico que impone el Mach de salida exacto. Sin fuente reproduce la red
+  planar a 7·10⁻¹³ (misma implementación, dos procesos). Longitud menor que la
+  planar de igual diseño, como debe ser. Limitación declarada: sin líneas de
+  corriente no se impone la conservación de masa, y (h/rt)² difiere de A/A*
+  ~20 % (la tesis reporta déficit análogo en su red planar: 4,88 frente a 5,83).
+
+**Huecos que quedan:** líneas de corriente con conservación de masa en la red
+MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
+
+### Ampliación 10 (2026-12-10): líneas de corriente y conservación de masa en la red MoC
+
+- Trazado de streamlines por el campo (θ,M) de las redes MoC planar y
+  axisimétrica (campo ponderado por los 4 puntos más cercanos, paso fijo),
+  diagnóstico de flujo másico por tubo garganta→salida y pared corregida como
+  streamline del hombro. Planar: ratio medio 0,85 (cierre al 10–15 % con el
+  campo discreto); axisimétrica: 0,75, consistente con el déficit de área
+  conocido. El trazado diagnostica la inconsistencia sin streamlines en la
+  construcción de la red; imponerla exigiría reconstruir la red con la
+  conservación como condición de cierre (limitación declarada).
+
+### Ampliación 5 (2026-12-10, también sin certificar)
+
+- **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
+  declarado de fricción lineal con coeficiente como dato; barrido del ángulo
+  óptimo (crece con la fricción, como debe). El MoC completo con reflexiones
+  sigue hueco declarado: reconstruirlo de memoria sin fuente verificable
+  produciría un contorno falso con aspecto correcto.
+- **Fatiga**: Basquin y daño de Miner. **Grupo de tornillos**: cortante directo
+  más torsor F_i = T·r_i/Σr².
 ## 9. Documentos relacionados
 
 - `AEROSPACE_CERTIFICACION_A01_A03.md`: salida completa de la puerta, ítem a ítem.
+- `AEROSPACE_CERTIFICACION_A04_A07.md`: inventario y puerta de A-04…A-07 (balance, ruido, capa física, diagramas), también NO CERTIFICADO.
 - `AEROSPACE_VALIDACION_OFICIAL.md`: índice de validaciones oficiales y lista de fuentes descartadas (con el motivo).
 - `AEROSPACE_VALIDACION_OFICIAL_*.md`: un documento por fuente (casos, tolerancias, xfail con diagnóstico).
 - `AEROSPACE_AE_*_MATRIX.md`: matrices de trazabilidad por motor.

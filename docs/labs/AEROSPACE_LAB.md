@@ -233,6 +233,8 @@ Heredados del repositorio (los verifican tests existentes) y de los otros labora
 - **Redes y protocolos** (IP por satélite, TCP sobre GEO): solo la **latencia de propagación** como cálculo (§7.9).
 - **Teoría de códigos avanzada** (Viterbi, LDPC, BCH): el informe la declara fuera de alcance; solo ganancia de codificación como número de tabla.
 
+> **Nota 2026-12-10:** fuera del alcance de esta especificación se construyeron extensiones sin certificar (ORACULO): SGP4 completo, MoC de tobera, equilibrio químico, FEM/estructuras y FSOC. No forman parte del inventario de la asignatura ni cambian su alcance; se documentan en `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10.
+
 ### 1.5 Definición de «completo»
 
 El laboratorio está **completo** cuando, para cada bloque `BL-AE-n` esencial de §4.2:

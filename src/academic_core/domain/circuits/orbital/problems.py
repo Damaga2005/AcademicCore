@@ -1042,6 +1042,43 @@ def arrastre(*, mu: str, area: str, mass: str, drag_coefficient: str, density: s
     return res
 
 
+
+
+def arrastre_desde_altitud(*, mu: str, body_radius: str, altitude: str, frontal_width: str,
+                           frontal_height: str, mass: str, drag_coefficient: str) -> OS.DragDecay:
+    """Arrastre en órbita circular resolviendo la entrada desde el enunciado: el área frontal
+    es ancho×alto (datos), y la densidad y la altura de escala salen de la atmósfera estándar
+    1976 del motor (0-86 km) o de su extensión 86-1000 km, con H = −1/(d·lnρ/dh) numérica.
+    Sin ρ/H de tabla ajena: si el modelo de atmósfera difiere del de la fuente, el resultado
+    difiere de la cifra impresa en esa misma proporción (queda como mismatch documentado)."""
+    from academic_core.domain.circuits.orbital.us76_upper import upper_atmosphere
+
+    mu_v = S.parse_positive(mu, "mu", label="mu")
+    alt_m = S.parse_positive(altitude, "length", label="altitud")
+    radius = _apsis_radius(mu_v, None, altitude, body_radius, "órbita")
+    width = S.parse_positive(frontal_width, "length", label="ancho frontal")
+    height = S.parse_positive(frontal_height, "length", label="alto frontal")
+    ctx = make_context()
+    area = ctx.multiply(width, height)
+
+    def _density(h_m):
+        if h_m <= 86000:
+            return RK.standard_atmosphere(h_m).density_kg_m3
+        return upper_atmosphere(h_m).density_kg_m3
+
+    density = _density(alt_m)
+    h_lo = max(alt_m - 1000, Decimal(0))
+    h_hi = alt_m + 1000
+    d_ln = ctx.subtract(ctx.ln(_density(h_hi)), ctx.ln(_density(h_lo)))
+    if d_ln >= 0:
+        raise ControlError(ControlStatus.INCONSISTENT, "atmósfera: la densidad no decrece con la altitud")
+    scale_height = ctx.divide(ctx.minus(ctx.subtract(h_hi, h_lo)), d_ln)
+    res = OS.drag_decay(radius, mu_v, area,
+                        S.parse_positive(mass, "mass", label="masa"),
+                        _number(drag_coefficient, "C_D"), density, scale_height)
+    require_verified(res.checks, "arrastre desde altitud")
+    return res
+
 def nodos_interseccion(*, inclination_1: str, raan_1: str, inclination_2: str,
                        raan_2: str) -> OS.IntersectionNodes:
     res = OS.intersection_nodes(S.parse(inclination_1, "angle", label="i1"),
@@ -1533,6 +1570,23 @@ def combustion_solido(*, coefficient: str, exponent: str, chamber_pressure: str,
     require_verified(res.checks, "combustión de sólido")
     return res
 
+
+
+
+def combustion_solido_acoplado(*, coefficient: str, exponent: str, density: str,
+                               channel_length: str, channel_diameter: str, throat_area: str,
+                               chamber_temperature: str, k: str, molar_mass: str) -> RK.CoupledSolidBurn:
+    """Pc de equilibrio grano-tobera desde el enunciado (sin dar Pc): Saint-Robert acoplado a
+    la garganta sónica. Tc, k y M son datos del enunciado (propiedades del gas)."""
+    res = RK.coupled_solid_burn(_number(coefficient, "a"), _number(exponent, "n"),
+                                S.parse_positive(density, "density", label="densidad"),
+                                S.parse_positive(channel_length, "length", label="longitud del canal"),
+                                S.parse_positive(channel_diameter, "length", label="diámetro del canal"),
+                                S.parse_positive(throat_area, "area", label="área de garganta"),
+                                S.parse_positive(chamber_temperature, "temperature", label="Tc"),
+                                _number(k, "k"), _number(molar_mass, "M"))
+    require_verified(res.checks, "combustión de sólido acoplada")
+    return res
 
 def grano_solido(*, burn_rate: str, density: str | None = None, burn_area: str | None = None,
                  end_burning_diameter: str | None = None, burn_time: str | None = None) -> RK.SolidGrain:

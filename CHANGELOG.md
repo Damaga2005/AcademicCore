@@ -1,5 +1,289 @@
 # Changelog
 
+## 2026-12-10 — Docs aeroespaciales sincronizados con el estado real
+
+- Puertas regeneradas en AEROSPACE_CERTIFICACION_A01_A03/A04_A07 (51 y 14 pendientes, sin cambios de estado).
+- ESTADO_Y_LIMITACIONES, COVERAGE_CATALOG §7, matrices AE, F16, spec AEROSPACE_LAB, índice de validación y registro de búsqueda actualizados (capas 1–10 ORACULO, SGP4/MoC/NOAA, limitaciones vigentes).
+
+## 2026-12-10 — AerospaceLab: líneas de corriente y masa en la red MoC (10ª capa)
+
+- Trazado de streamlines por el campo de las redes planar/axisimétrica, diagnóstico de masa por tubo y pared corregida del hombro.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-10 — AerospaceLab: MoC axisimétrico con términos fuente (UPC §3.1.2)
+
+- Red axisimétrica por procesos unitarios con integral del término fuente sinμ·sinθ/r (punto medio + punto fijo amortiguado) y bucle exterior secante para imponer Me exacto; sin fuente reproduce la red planar a 7e-13.
+- Limitación declarada: sin líneas de corriente no se impone conservación de masa; (h/rt)² difiere de A/A* ~20% (déficit análogo reportado en la tesis).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-10 — AerospaceLab: los dos huecos cerrados con fuentes (MoC planar + efeméride NOAA)
+
+- MoC planar de longitud mínima (Rao/UPC §2.3.3+§3.1.1): salida exacta Me/θ=0, ratio de alturas <3.5% de A/A* isentrópica. Axisimétrico con fuente queda declarado.
+- Efeméride solar: parser del DSD oficial de NOAA SWPC + F10.7→flujo/Tb/ΔT. Sin series embebidas.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-10 — AerospaceLab: octava capa (FEM 3D hex, térmico transitorio, placa Mindlin, tornillos tracción)
+
+- Hexaedros trilineales 3D con patch test; transitorio térmico 1D vs Fourier; grupo de tornillos a tracción excéntrica + bearing; placa Mindlin vs Navier/Timoshenko.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes). Quedan declarados: MoC completo y efeméride solar (sin fuente/datos), FEM 3D avanzado, validación oficial.
+
+## 2026-12-10 — AerospaceLab: séptima capa (viga distribuida, Q4, térmica 1D)
+
+- Carga distribuida uniforme consistente en FEM de viga (soluciones exactas de voladizo/biapoyada).
+- Elemento Q4 bilinear de tensiones planas (patch test) y FEM térmico 1D con convección.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-10 — AerospaceLab: sexta capa (rainflow/Miner, FEM viga, FEM CST 2D)
+
+- Rainflow de 3 puntos + Miner desde serie; FEM Euler-Bernoulli nodal; FEM CST tensiones planas con patch test.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-10 — AerospaceLab: quinta capa (tobera cónica CF/óptimo, Miner, tornillos)
+
+- CF cónica con divergencia y fricción declarada + barrido de ángulo óptimo; Basquin/Miner; grupo de tornillos cortante+torsor.
+- El MoC completo de tobera queda hueco declarado (no se fabrica sin fuente verificable).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-10 — AerospaceLab: cuarta capa (contorno bell Huzel-Rao, FEM barra, placa, tornillos)
+
+- Contorno bell con arco de garganta + cono + Hermite (aproximación declarada; MoC completo sigue hueco), Mach área-Mach por Newton.
+- FEM axial 1D, pandeo de placa, precarga de tornillo.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-10 — AerospaceLab: tercera capa (SGP4 deep-space completo + estructuras)
+
+- SGP4 deep-space (dscom/dpper/dsinit/dspace) validado contra python-sgp4: GEO/Molniya/GPS <2.5 m en 30 días. Tres errores de transcripción cazados por comparación de coeficientes con el oráculo Python puro.
+- Estructuras: placa simplemente apoyada, secante, MS, combinada, von Mises externo, Goodman.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-10 — AerospaceLab: segunda capa (SGP4, LVDT, OD multimedida, equilibrio CEA-core, estructuras)
+
+- SGP4 near-Earth Decimal validado contra python-sgp4 (<5e-6 km/30d); deep-space UNSUPPORTED declarado.
+- LVDT elíptico numérico (lineal y exacto), OD con rango/range-rate/az-el y estaciones rotantes, Pc con covarianza propagada por STM.
+- Equilibrio químico TP/adiabático con datos NASA-7 como entrada (Newton+continuación en Decimal); estructuras básicas y Prandtl-Meyer/Newton.
+- Corrección: Φrv[1][1] y Φvv[1][1] del STM Clohessy-Wiltshire (detectado por el LVDT independiente).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes). Detalle en AEROSPACE_ESTADO_Y_LIMITACIONES.md §10.
+
+## 2026-12-10 — AerospaceLab: motor avanzado completo (sin certificar)
+
+- Enlace: Q de Marcum + outage Rice, DOP/covarianza GNSS, ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida, TWTA con memoria, presupuesto FSOC, coherencia/OFDM. Órbita: fuerzas componibles (J2/arrastre/SRP/tercer cuerpo) + RK4, Edelbaum+espiral, Clohessy-Wiltshire+rendezvous, Pc 2D, OD batch por rangos, Walker+cobertura, TLE+secular-lite, cuaterniones/dipolo/rueda, EPS/térmica, decaimiento numérico.
+- Tests nuevos con oráculos float/scipy: test_aero_avanzado_enlace.py (15) y test_aero_avanzado_orbita.py (10). Todo ORACULO: ninguna puerta cambia (A-04…A-07 sigue NO CERTIFICADO, 14 pendientes). Huecos declarados en docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md §10.
+
+
+## 2026-12-10 — AerospaceLab: sexta ronda de busqueda (barrido internacional)
+
+- Ampliado el registro de fuentes: UBC (lab sin valores impresos), TU München (solo indice), Télécom Paris (terrestre), y barridos por KTH/NTNU/DTU/JAXA/Tsinghua/KAIST/NASA/empresas sin material docente con solucion impresa accesible. Sin cambios de motor ni de estados (14 pendientes en A-04…A-07; el resto exige fuentes no accesibles o no existentes en forma transcribible).
+
+
+## 2026-12-10 — AerospaceLab: canal de Loo y flujo solar RJ (EN-15/RU-07)
+
+- Motor: `loo_average_ber_bpsk` (directa lognormal + difusa Rayleigh, integración sobre el shadowing con la BER Rice interna; s=0 se reduce a Rice) y `solar_flux_density_w_m2_hz` (disco uniforme RJ con Tb como dato) en `satcom/link_problems.py`; núcleo Craig de Rice parametrizable en paneles.
+- Tests `tests/test_aero_loo_sol.py`: oráculo float por integración adaptativa (quad sobre shadowing × Craig) e identidad Loo(s=0)=Rice. Sin caso oficial: EN-15 y RU-07 siguen PARCIAL. La puerta sigue en NO CERTIFICADO (16 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: límite de Shannon (Berkeley) y beamwidth (lab EEEN 566) validados
+
+- Motor: `shannon_min_ebno_db` (límite η→0 de la inversa de Shannon) en `satcom/link_problems.py`.
+- Tests oficiales nuevos: `tests/test_aero_validacion_oficial_berkeley_shannon.py` (Rabaey/Berkeley ec. 1.5: −1.6 dB impreso) y `tests/test_aero_validacion_oficial_elimu_eeen566.py` (lab virtual: D=1 m, 10 GHz, η=60% → 38.2 dBi y 2.1° impresos).
+- Inventario: PH-02b se divide en PH-02b (OFICIAL, límite) y PH-02c (ORACULO, η finita); EN-03c pasa a OFICIAL. Total 62 ítems, 42 OFICIAL, **14 pendientes**.
+- Busqueda de esta ronda sin cosecha: GATE 2015 (pregunta bayesiana, no BER), GATE 2012 (extraccion ilegible/LFS inaccesible), ETSI TR 102 376-2 (figuras sin valor impreso transcribible), McMaster L04 (formula sin ejemplo numerico), MIT 16.36 (ejemplo sin solucion).
+
+
+## 2026-12-10 — AerospaceLab: solver GPS validado con ejemplo de George Mason (EN-17)
+
+- Test oficial `tests/test_aero_validacion_oficial_gmu_gps.py` (MATH 447: 4 satélites y tiempos impresos, solución (−41.772709, −16.789194, 6370.059559) km y sesgo −0.003201 s reproducida a 2e-6 km / 1e-6 s). EN-17 pasa de PARCIAL a OFICIAL. Total 61 ítems, 40 OFICIAL, **15 pendientes**.
+
+
+## 2026-12-10 — AerospaceLab: BER validada con GATE (PH-01c)
+
+- Motor: `coherent_combining_ber_argument_multiplier` (√n) y `repetition_code_ber` (mayoría, n impar) en `satcom/link_problems.py`.
+- Test oficial `tests/test_aero_validacion_oficial_gate_ber.py`: GATE EC 2014 Q51 (b en [1.4, 1.42] de la clave) y GATE EC 2016 Q49 (Pb en [0.025, 0.030] de la clave para p=0.1, n=3), con SHA-256 de papel y clave en el docstring.
+- Inventario: nuevo PH-01c OFICIAL. Total 61 ítems, 39 OFICIAL, 16 pendientes (ítem nuevo oficial, total sin cambio).
+
+
+## 2026-12-10 — AerospaceLab: conversión dBi/dBd validada con Toronto (EN-03b)
+
+- Test oficial `tests/test_aero_validacion_oficial_toronto_dbd.py` (ECE422 nota 06: referencia dipolo semionda 1.64 dBi impresa; offset del motor 2.15 dB con tolerancia ±0.01 desde el redondeo impreso). EN-03b se divide en EN-03b (OFICIAL, dBd) y EN-03c (ORACULO, ancho de haz 70λ/D). Total 60 ítems, 38 OFICIAL, 16 pendientes (split neutro).
+- Busqueda Loo: Stanford EE359 L3 no trae la BER cerrada; sin fuente con la formula no se implementa.
+
+
+## 2026-12-10 — AerospaceLab: cuarta ronda de busqueda (GATE) y verificacion de cierre
+
+- Ampliado el registro de fuentes: GATE EC 2015 S1 descargado y revisado (su pregunta de error es bayesiana, no BER; sin Shannon), GATE 2012 con fuente ilegible en extraccion y espejo Git-LFS inaccesible, ExamSide sin listado completo. Sin cambios de motor ni de estados (16 pendientes en A-04…A-07).
+
+
+## 2026-12-10 — AerospaceLab: retardo GEO validado con libro (EN-19, Elmasry)
+
+- Test oficial `tests/test_aero_validacion_oficial_elmasry_retardo.py` (Elmasry 2012 §6.4: 120 ms ida / 240 ms vuelta impresos para GEO; tolerancia ±5 ms desde el redondeo aproximado de la fuente). EN-19 pasa de ORACULO a OFICIAL. Total 59 ítems, 37 OFICIAL, **16 pendientes**.
+
+
+## 2026-12-10 — AerospaceLab: tercera ronda de búsqueda (top global y Asia)
+
+- Ampliado `docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`: MIT 6.450 sin soluciones accesibles, Stanford EE359 sin soluciones oficiales, códigos NUS/NTU/IIT/KAIST no correspondientes a satélites, NPTEL lec16-18 como el mismo curso ya explotado, RF Cafe como corroboración PUBLICADA de PH-03 y York MAC como revalidación de PH-12. Sin cambios de motor ni de estados (17 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: segunda ronda de búsqueda de fuentes (registro)
+
+- Ampliado `docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md` con la segunda ronda: Toronto nota 23 usada (PH-14); York MAC (revalida PH-12, sin retardo numérico), OpenGNSSLab (incompleto/no universitario), manual DSN 810-005 de JPL (988 pp sin ejemplo de margen), Benha (errores aritméticos propios) y MIT 16.36 (ejemplo sin solución) rechazados con motivo. Sin cambios de motor ni de estados.
+
+
+## 2026-12-10 — AerospaceLab: saturación TWTA validada con Toronto (PH-14)
+
+- Motor: `saleh_output_power_dbw` en `satcom/link_problems.py` (forma en potencias Wout/Wsat = 4x/(1+x)² con Psat derivado internamente de ganancia y Wsat).
+- Test oficial `tests/test_aero_validacion_oficial_toronto_twta.py` (ECE422 nota 23: ganancia nominal 30 dB, Wsat 35 dBW, salida saturada a Pin = 10 dBW; compresión desde ~5 dBW).
+- Inventario: PH-14 se divide en PH-14 (OFICIAL, potencias) y PH-14b (ORACULO, coeficientes/AM-PM). Total 59 ítems, 36 OFICIAL, 17 pendientes (split neutro).
+
+
+## 2026-12-10 — AerospaceLab: cadena Friis de espacio profundo validada (Mars Pathfinder, EN-18) y registro de búsqueda de fuentes
+
+- Motor: `friis_received_power_dbw` en `satcom/link_problems.py`.
+- Test oficial `tests/test_aero_validacion_oficial_toronto_pathfinder.py` (Toronto ECE422: ganancia DSN 34 m 68.0 dBi, FSPL 276.6 dB, recibida -174.6 dBW impresos). EN-18 se divide en EN-18 (OFICIAL) y EN-18b (ORACULO, margen C/N0).
+- Nuevo `docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`: registro de la búsqueda exhaustiva (fuentes usadas y rechazadas con motivo: GATE, Columbia, Limoges, Pearce, Mangoud, Purdue, UPC, MIT, Benha, PSG, Gusberti/MathWorks).
+
+
+## 2026-12-10 — AerospaceLab: interfaz de balance y diagrama integrados en la página Aeroespacial (EN-23/DG-06)
+
+- UI: sección «Balance de enlace» en `OrbitPanel` (campos -> `statement_link_budget` + traza E0 con su CHECK mostrado) y `LinkDiagramPanel` embebido en la misma página (sin cabecera propia al integrarse).
+- Tests: el de producto nuevo comprueba que ambos controles calculan con el motor y fallan cerrado. Inventario: EN-23 y DG-06 pasan a NA de presentación/arquitectura (criterio AM-18/AM-19/TV-18 de A-01). Total 57 ítems, **17 pendientes**.
+
+
+## 2026-12-10 — AerospaceLab: combustión sólida acoplada grano-tobera (AS-16b)
+
+- Motor: `coupled_solid_burn` en `orbital/rocket.py` + `combustion_solido_acoplado` en `orbital/problems.py`: Pc de equilibrio en forma cerrada desde Saint-Robert y garganta sónica (c*), con checks de igualdad de gastos y de la ley de regresión; n fuera de [0,1) -> INVALID.
+- Tests `tests/test_aero_combustion_acoplada.py`: oráculo float de la forma cerrada, identidad de gastos contra `combustion_solido` y dominio. Sin caso oficial del acoplado: AS-16b sigue PARCIAL.
+
+
+## 2026-12-10 — AerospaceLab: arrastre desde altitud con atmósfera del motor (AS-10)
+
+- Motor: `arrastre_desde_altitud` en `orbital/problems.py` (área desde ancho×alto; ρ y H de la atmósfera estándar 1976/extensión 86-1000 km del motor, H numérica).
+- Braeunig 4.18 pasa de PARCIAL a resuelto desde el enunciado: la velocidad coincide (7669) y da/dP/dV/vida quedan mismatch estricto documentado por diferencia de modelo de atmósfera (US76 ρ=2.80E-12/H≈56.5 km frente a 2.62E-12/58.2 km de la fuente; con ρ/H de la fuente el motor coincidía). Recuento del catálogo: 151/26/11/1/0. AS-10 sigue PARCIAL en la puerta A-01.
+
+
+## 2026-12-10 — AerospaceLab: BER media sobre canal Rice (EN-15)
+
+- Motor: `rice_average_ber_bpsk` en `satcom/link_problems.py` (representación de Craig + MGF de Laplace Rice, Simpson en Decimal con 1440 paneles; K=0 recupera Rayleigh).
+- Tests `tests/test_aero_rice_ber.py`: contra integración adaptativa (quad) de la pdf Rice × Q en float para K = 0…100, límite Rayleigh cerrado y dominio. Nota: una primera serie de mezcla de Poisson fue refutada por el oráculo (BER > 0.5) y sustituida. Sin caso oficial: EN-15 sigue PARCIAL (Loo sin modelo). La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: geometría solar para la temperatura de Sol (RU-07)
+
+- Motor: `angular_separation_deg` (ley de cosenos esférica en Decimal) y `sun_antenna_temperature_k` (Sol puntual atenuado por la pérdida de apuntamiento del lóbulo principal) en `satcom/link_problems.py`.
+- Tests `tests/test_aero_geometria_solar.py`: definición (0°/90°) y oráculo float. Sin caso oficial: RU-07 sigue PARCIAL. La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: temperatura de antena por el Sol (RU-07)
+
+- Motor: `sun_noise_temperature_k` (S·Ae/(2k), una polarización) y término solar opcional en `antenna_temperature_k`, en `satcom/link_problems.py`.
+- Tests `tests/test_aero_temperatura_sol.py`: oráculo float, linealidad y suma de componentes. Sin caso oficial: RU-07 sigue PARCIAL. Búsqueda Rice sin fórmula cerrada en fuente accesible (Stanford/Illinois solo definen la distribución): BER Rice no implementada de memoria. La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: panel de diagrama de enlace en la UI (DG-06)
+
+- UI: `LinkDiagramPanel` en `ui/aerospace.py` (campos de la cadena, evalúa `satcom.link_diagram` y pinta su SVG vía QSvgRenderer desde el mismo modelo; inválido -> error visible sin resultado). No se integra aún en rutas/main_window ni en OrbitPanel.
+- Tests `tests/test_product_link_diagram_panel.py` (vista = motor directo, ids SVG en orden, rechazo). DG-06 pasa de HUECO a PARCIAL. La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: traza E0 del balance de enlace (EN-23)
+
+- Nuevo `domain/execution/linkbudget.py`: `explain_link_budget` ejecuta `statement_link_budget` real y registra INPUT/STEP/RESULT con CHECK por segundo camino (C/N0 vía G/T), más `replay_link_budget` desde los inputs grabados; enunciado inválido -> ERROR sin RESULT (patrón execution.maneuvers).
+- Tests `tests/test_aero_e0_enlace.py`: result = motor directo, CHECK PASS, replay equivalente y fallo cerrado. EN-23 pasa de HUECO a PARCIAL (la interfaz de calculadora sigue sin construir). La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: validación oficial de ruido (Toronto N0 y Trento Ej.1, RU-01/RU-01b)
+
+- Motor: `cascade_output_noise_power_dbw` en `satcom/link_problems.py`.
+- Tests oficiales nuevos: `tests/test_aero_validacion_oficial_unitn_ruido.py` (Trento Ej.1 Q4: -109/-121 dBW impresos, tolerancia ±1 dB desde el redondeo de la fuente) y caso N0 = k·TS en el test de Toronto (-192.5 dBW/Hz impreso).
+- Inventario: RU-01 se divide en RU-01 (OFICIAL, densidad) y RU-01b (OFICIAL, potencia de cascada). Total 57 ítems, 34 OFICIAL, **19 pendientes**.
+- Búsquedas sin caso aprovechable en esta ronda (documentadas en el commit): BER tipo GATE (la pregunta de 2003 es de SNR, no BER; Columbia/Limoges sin cifras impresas) y inversa de enlace EN-10 (Mangoud son diapositivas sin texto).
+
+
+## 2026-12-10 — AerospaceLab: validación oficial Shannon (York CSE3213 Ch.3, PH-02)
+
+- Motor: `shannon_max_rate_bps` (B·log2(1+SNR) con SNR lineal como dato) en `satcom/link_problems.py`.
+- Test oficial `tests/test_aero_validacion_oficial_york_shannon.py`: línea telefónica 3000 Hz/SNR 3162 -> 34,860 bps y canal 1 MHz/SNR 63 -> 6 Mbps impresos, con tolerancias desde el redondeo de la fuente.
+- Inventario: PH-02 se divide en PH-02 (OFICIAL, tasa máxima) y PH-02b (ORACULO, C/N requerida). Total 56 ítems, 32 OFICIAL, 20 pendientes (split neutro en el total).
+
+
+## 2026-12-10 — AerospaceLab: validación oficial Toronto/Sklar y UPM (EN-03/EN-05b); DG-02/DG-05 a NA
+
+- Motor: `gain_from_diameter_db`, `link_margin_gt_db` y `downlink_ebno_margin_db` (núcleo G/T común, pérdidas por componentes sumadas por el motor) en `satcom/link_problems.py`.
+- Tests oficiales nuevos: `tests/test_aero_validacion_oficial_toronto_linkbudget.py` (Sklar 1998 p.229 vía Toronto ECE422: ganancias 51.6/35.1 dBi y margen 8.0 dB; se documenta la fila Wr/N0 = 82.5 anterior a la pérdida de implementación) y `tests/test_aero_validacion_oficial_upm_cubesat.py` (UPM ESAT: EIRP 1.5 dBW, Eb/N0 36.07 dB, margen 24.07 dB).
+- Inventario: EN-03 se divide (ganancia por diámetro OFICIAL + EN-03b ORACULO), nuevo EN-05b OFICIAL, y DG-02/DG-05 pasan a NA de arquitectura (criterio AT-08/TV-10 de A-01). Total 55 ítems, 31 OFICIAL, **20 pendientes**.
+
+
+## 2026-12-10 — AerospaceLab: validación oficial ALOHA (York) y Friis (Trento)
+
+- Motor: `aloha_max_throughput_frames_per_s` y `aloha_empty_slot_probability` en `satcom/link_problems.py`.
+- Tests oficiales nuevos: `tests/test_aero_validacion_oficial_york_aloha.py` (York CSE3213 Winter 2010 Assignment #5, soluciones Q1-Q2: canal 56 kbps, tramas de 1000 bits, 10.304 tramas/s y 0.368 slots vacíos en el máximo) y `tests/test_aero_validacion_oficial_unitn_friis.py` (Univ. Trento, Examples_Noise_Figure Ej.2: cascada de 3 etapas G/F en dB, FQ = 3.495, TQ = 720.65 K; tolerancias desde el redondeo impreso de la fuente).
+- Inventario: PH-12 se divide en PH-12 (OFICIAL) y PH-12b (PARCIAL, intentos/retardo); RU-04 pasa a OFICIAL. Total 53 ítems, 29 OFICIAL, **22 pendientes**. La puerta sigue en NO CERTIFICADO.
+
+
+## 2026-12-10 — AerospaceLab: retardo ALOHA, eficiencia espectral, BER en dB y Rayleigh (PH-12/PH-13/PH-01/PH-02/EN-15)
+
+- Motor en `satcom/link_problems.py`: `aloha_expected_delay_ms` (back-off fijo como dato), `spectral_efficiency_bps_per_hz`, `shannon_required_cn_db`, `ber_from_ebno_db`/`required_ebno_db_for_ber` y `rayleigh_outage_probability`/`rayleigh_fade_margin_db` (Decimal, fallo cerrado).
+- Tests `tests/test_aero_capa_fisica_extendida.py`: oráculos float (erfc, ln/exp), ida/vuelta BER y Rayleigh, puntos η=1. Sin caso oficial: los ítems conservan su estado. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: componentes de temperatura de antena y Friis en dB (RU-07/RU-04)
+
+- Motor: `spillover_temperature_k` (η·T_suelo), `antenna_temperature_k` (suma cielo + spillover + cósmica como datos) y `friis_cascade_from_db` (pares ganancia/NF en dB, ≤8 etapas, etapa ideal con ganancia contando) en `satcom/link_problems.py`.
+- Tests `tests/test_aero_componentes_ruido.py`: oráculos float, equivalencia Friis en dB con la primitiva lineal, casos límite y dominio. Sin caso oficial: RU-07 sigue PARCIAL (sin modelo de Sol) y RU-04 ORACULO. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: espacio profundo, C/I adyacente, presupuesto completo e inversa de PIRE (EN-18/EN-20/EN-05/EN-10)
+
+- Motor: `deep_space_margin_db`, `adjacent_satellite_ci_db` (patrón S.465-6), `statement_link_budget` (cadena completa con Eb/N0 requerida por BER) y `required_eirp_for_cn0_dbhz` en `satcom/link_problems.py`, componiendo primitivas existentes sin duplicarlas.
+- Tests `tests/test_aero_enlace_extendido.py`: oráculos float independientes (incl. inversión BER por bisección sobre erfc) y dominio. Sin caso oficial: EN-18 pasa de HUECO a ORACULO; EN-20 sigue PARCIAL y EN-05/EN-10 ORACULO. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: solver GNSS posición+sesgo desde seudorrrangos (EN-17)
+
+- Motor: `gnss_receiver_position` en `satcom/link_problems.py` (Gauss-Newton en Decimal sobre [x, y, z, c·sesgo], ≥4 satélites, posición inicial del enunciado, eliminación gaussiana con pivoteo; singular o sin convergencia → UNSUPPORTED).
+- Tests `tests/test_aero_gnss_posicion.py`: caso sintético con oráculo float (math.dist) recuperado desde inicial desplazada, sesgo cruzado con la función previa, singular coplanario y rechazos. Sin caso oficial del solver: EN-17 sigue PARCIAL. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: ancho ocupado de enlace e intentos esperados ALOHA (PH-13/PH-12)
+
+- Motor: `link_occupied_bandwidth_mhz` (pasobanda (1+α)·Rs, α ∈ [0, 1]; directo porque la guarda F8-P5 prohíbe a satcom importar comms/pulse) y `aloha_expected_transmissions` (e^G / e^2G, sin límite de reintentos; no es un retardo temporal) en `satcom/link_problems.py`.
+- Tests `tests/test_aero_ancho_ocupado.py` y nuevos casos en `tests/test_aero_aloha.py` (intentos = G/S, e en el óptimo de cada modo, dominio). Sin caso oficial: PH-12 y PH-13 siguen PARCIAL. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: pérdidas de apuntamiento y polarización con modelo (EN-15)
+
+- Motor: `pointing_loss_db` (aproximación parabólica 12·(θ/θ_3dB)²) y `polarization_loss_db` (lineal ideal −10·log10(cos²φ); polarizaciones cruzadas UNSUPPORTED) en `satcom/link_problems.py`.
+- Tests `tests/test_aero_perdidas_apunt_polariz.py`: puntos de definición (3 dB en θ_3dB/2, 12 dB en θ_3dB), oráculo float y dominio. Sin caso oficial: EN-15 sigue PARCIAL (multicamino sin modelo). La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: modelo de Saleh AM/AM-AM/PM (PH-14)
+
+- Motor: `saleh_am_am`, `saleh_am_pm_phase_rad` y `saleh_1db_compression_input_amplitude` en `satcom/link_problems.py` (Decimal, fallo cerrado; coeficientes del dispositivo como datos de enunciado).
+- Tests `tests/test_aero_saleh.py`: oráculo float, máximo AM/AM en 1/√βa con decrecimiento en sobreexcitación, asíntota de fase y punto de compresión de 1 dB exacto. Sin caso oficial: PH-14 pasa de HUECO a ORACULO. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: temperatura de cielo por absorción atmosférica (RU-07)
+
+- Motor: `sky_temperature_from_attenuation_k` en `satcom/link_problems.py` (Tm·(1−10^(−A/10)) en Decimal, fallo cerrado; solo la componente de cielo por absorción, sin inventar suelo/spillover, cósmica ni Sol).
+- Tests `tests/test_aero_temperatura_cielo.py`: oráculo float, límites A = 0 y A → ∞, monotonía/linealidad y cadena lluvia uniforme → cielo. Sin caso oficial: RU-07 pasa de HUECO a PARCIAL. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: retardo de propagación y RTT desde la distancia (EN-19)
+
+- Motor: `propagation_delay_s` y `round_trip_delay_s` en `satcom/link_problems.py` (d/c y 2d/c con c exacta, Decimal y fallo cerrado; sin procesado ni cola).
+- Tests `tests/test_aero_retardo_propagacion.py`: oráculo float, identidad RTT = 2·d/c y dominio. Sin caso oficial: EN-19 pasa de HUECO a ORACULO. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: motor ALOHA puro y ranurado (PH-12)
+
+- Motor: `aloha_offered_load`, `aloha_throughput` y `aloha_max_throughput` en `satcom/link_problems.py` (Decimal, fallo cerrado; ranurado S = G·e^−G, puro S = G·e^−2G; máximos 1/e y 1/(2e)).
+- Tests `tests/test_aero_aloha.py`: oráculo float, máximos analíticos y su localización por barrido, propiedades y dominio. Sin caso oficial: PH-12 pasa de HUECO a PARCIAL (el retardo de acceso sigue sin implementar). La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
+## 2026-12-10 — AerospaceLab: inventario y puerta de certificación de A-04…A-07
+
+- Nuevo `tools/aero_cert_inventario_a04_a07.py` (52 ítems EN/RU/PH/DG) y `tools/aero_cert_gate_a04_a07.py`, independientes de la puerta de A-01…A-03.
+- Resultado: 27 OFICIAL, 1 PUBLICADA, 9 ORACULO, 5 PARCIAL, 8 HUECO, 2 NA. **NO CERTIFICADO** (23 pendientes; la puerta sale con 1).
+- Nuevo `docs/labs/AEROSPACE_CERTIFICACION_A04_A07.md`; sincronizados `AEROSPACE_ESTADO_Y_LIMITACIONES.md` y `COVERAGE_CATALOG.md` (siguen ESPECIFICADO/PARCIAL). Sin cambios de motor.
+
 ## 2026-12-08 — AerospaceLab: documento de estado y limitaciones para integrar en main
 
 - Nuevo `docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md`: estado por familia, pendientes con su motivo, limitaciones técnicas, qué no está demostrado y cómo reproducir.

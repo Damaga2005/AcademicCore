@@ -53,14 +53,14 @@ e = 5,0715 redondeados), y 5.4–5.7 resuelven de nuevo el Lambert de 5.3.
 
 | Categoría | Apartados |
 |---|---|
-| En alcance resueltos por el motor desde el enunciado | **172** |
-| — coinciden | **150** |
-| — discrepan (`xfail` estricto, diagnóstico abajo) | **22** |
-| Parciales (el test aporta datos de gráficas/tablas) | **17** (15 coinciden, 2 discrepan) — no cuentan |
+| En alcance resueltos por el motor desde el enunciado | **177** |
+| — coinciden | **151** |
+| — discrepan (`xfail` estricto, diagnóstico abajo) | **26** |
+| Parciales (el test aporta datos de gráficas/tablas) | **12** (11 coinciden, 1 discrepa) — no cuentan |
 | No soportados | **0** |
 | Excluidos | 0 |
 
-Problemas parciales: 1.5, 1.7, 1.8, 1.9, 1.11, 4.18. `test_catalogue_counts` fija 150 / 22 / 15 / 2 / 0.
+Problemas parciales: 1.5, 1.7, 1.8, 1.9, 1.11. `test_catalogue_counts` fija 151 / 26 / 11 / 1 / 0. El 4.18 ahora se resuelve desde el enunciado (`arrastre_desde_altitud`): la velocidad coincide y da/dP/dV/vida discrepan porque la atmósfera 1976 del motor (ρ = 2.80E-12, H ≈ 56.5 km a 400 km) difiere de la tabla de la fuente (ρ = 2.62E-12, H = 58.2 km); quedan como mismatch estricto.
 
 ## Tabla de casos
 
@@ -251,12 +251,12 @@ Valores del motor redondeados a 8 cifras para la tabla; el test compara con 50 d
 | 1.9-Vc | 193160 | 193160.72 | cm^3 | 1 | parcial, coincide (no cuenta) |
 | 1.9-Dc | 56.6 | 56.590371 | cm | 0.1 | parcial, coincide (no cuenta) |
 | 1.11-rho | 1.767 | 1.7670272 | g/ml | 0.001 | parcial, coincide (no cuenta) |
-| 4.18-V | 7669 | 7668.557 | m/s | 1 | parcial, coincide (no cuenta) |
-| 4.18-da | -16.2 | -16.15487 | m | 0.1 | parcial, coincide (no cuenta) |
-| 4.18-dP | -0.0199 | -0.019854591 | s | 0.0001 | parcial, coincide (no cuenta) |
-| 4.18-dV | 0.00914 | 0.0091385354 | m/s | 0.00001 | parcial, coincide (no cuenta) |
+| 4.18-V | 7669 | 7668.558 | m/s | 1 | coincide |
+| 4.18-da | -16.2 | -17.2809 | m | 0.1 | discrepa por modelo de atmósfera (xfail estricto) |
+| 4.18-dP | -0.0199 | -0.0212385 | s | 0.0001 | discrepa por modelo de atmósfera (xfail estricto) |
+| 4.18-dV | 0.00914 | 0.0097755 | m/s | 0.00001 | discrepa por modelo de atmósfera (xfail estricto) |
 | 1.8-Ae | 1.426 | 1.4245079 | m^2 | 0.001 | parcial, discrepa (xfail estricto, no cuenta) |
-| 4.18-L | 3600 | 3602.6287 | rev | 1 | parcial, discrepa (xfail estricto, no cuenta) |
+| 4.18-L | 3600 | 3266.61 | rev | 1 | discrepa por modelo de atmósfera (xfail estricto) |
 
 ## Diagnóstico de las discrepancias (no demostrado)
 
@@ -284,8 +284,11 @@ encadena resultados intermedios ya redondeados**, y la cifra final hereda ese re
 - **5.7-θ, 5.7-b, 5.7-a** y **5.8-b, 5.8-a**: la solución usa V∞ y θ redondeados (2 438,2 m/s, 150,451°;
   7 667 m/s, 134,67°); b = d·sin θ y a = −μ/V∞² amplifican ese redondeo. e y los ángulos finales coinciden.
 - **1.8-Ae** (parcial; 1,426 frente a 1,4245 m²): la solución usa Nm² = 10,15 y At = 0,1756 redondeados.
-- **4.18-L** (parcial; «L ~ 3 600» frente a 3 602,6 vueltas): la propia solución lo da como estimación
-  («~»); con la lectura estricta difiere 2,6.
+- **4.18-da/dP/dV/L** (desde el enunciado con US76-1976 del motor; −17,28 m, −0,02124 s,
+  0,009776 m/s y 3267 vueltas frente a −16,2, −0,0199, 0,00914 y 3600 impresos): la diferencia es el
+  modelo de atmósfera —la fuente usa ρ = 2,62E-12 kg/m³ y H = 58,2 km de su tabla; US76-1976 del motor
+  da ρ = 2,80E-12 y H ≈ 56,5 km—, no un error de la fórmula de arrastre (con ρ/H de la fuente el motor
+  coincidía, como en el corte anterior).
 
 ### Diagnósticos puestos a prueba (`tests/test_aero_diagnostico_braeunig.py`, no validación)
 

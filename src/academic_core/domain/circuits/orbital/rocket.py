@@ -1215,6 +1215,63 @@ def solid_burn(coefficient: Decimal, exponent: Decimal, chamber_pressure_pa: Dec
     return SolidBurn(r_mm, ab, q, checks)
 
 
+
+
+@dataclass(frozen=True)
+class CoupledSolidBurn:
+    chamber_pressure_pa: Decimal
+    burn_rate_mm_s: Decimal
+    burn_area_m2: Decimal
+    mass_flow_kg_s: Decimal
+    characteristic_velocity_m_s: Decimal
+    checks: tuple
+    hypotheses: tuple = ("equilibrio instantáneo grano-tobera: el gasto que genera el grano es el que traga la garganta",
+                         "ley de Saint-Robert r = a·Pc^n con Pc en Pa y r en mm/s (convención de la fuente)",
+                         "canal cilíndrico de superficie constante Ab = π·D·L; gas con Tc, k y M dados")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def coupled_solid_burn(coefficient: Decimal, exponent: Decimal, density_kg_m3: Decimal,
+                       channel_length_m: Decimal, channel_diameter_m: Decimal,
+                       throat_area_m2: Decimal, chamber_temperature_k: Decimal, k: Decimal,
+                       molar_mass: Decimal) -> CoupledSolidBurn:
+    """Pc de equilibrio acoplando Saint-Robert y garganta: ρ·Ab·a·Pc^n/1000 = Pc·At/c*, de donde
+    Pc = (ρ·Ab·a·c*/(1000·At))^(1/(1−n)) (exige n < 1: equilibrio estable). c* como en
+    throat_nozzle: √(R·Tc)/Γ con Γ = √k·(2/(k+1))^((k+1)/(2(k−1)))."""
+    a = _pos(coefficient, "a")
+    n = _dec(exponent, "n")
+    if n < 0 or n >= 1:
+        raise ControlError(ControlStatus.INVALID, "n debe estar en [0, 1) para equilibrio estable")
+    rho = _pos(density_kg_m3, "densidad")
+    lch = _pos(channel_length_m, "longitud del canal")
+    dch = _pos(channel_diameter_m, "diámetro del canal")
+    at = _pos(throat_area_m2, "área de garganta")
+    tc = _pos(chamber_temperature_k, "Tc")
+    kk = _pos(k, "k")
+    if kk <= 1:
+        raise ControlError(ControlStatus.INVALID, "k debe ser > 1")
+    m = _pos(molar_mass, "masa molar")
+    from academic_core.domain.circuits.math import decimal_pi
+    ctx = make_context()
+    r_gas = ctx.divide(R_UNIVERSAL, m)
+    gam = ctx.multiply(decimal_sqrt_(kk),
+                       _pow(ctx.divide(2, ctx.add(kk, 1)), ctx.divide(ctx.add(kk, 1), ctx.multiply(2, ctx.subtract(kk, 1)))))
+    cstar = ctx.divide(decimal_sqrt_(ctx.multiply(r_gas, tc)), gam)
+    ab = ctx.multiply(ctx.multiply(decimal_pi(), dch), lch)
+    base = ctx.divide(ctx.multiply(ctx.multiply(ctx.multiply(rho, ab), a), cstar), ctx.multiply(1000, at))
+    pc = _pow(base, ctx.divide(1, ctx.subtract(1, n)))
+    r_mm = ctx.multiply(a, _pow(pc, n))
+    q_grain = ctx.multiply(ctx.multiply(rho, ab), ctx.divide(r_mm, Decimal(1000)))
+    q_nozzle = ctx.divide(ctx.multiply(pc, at), cstar)
+    checks = (compare("gasto del grano = gasto de la garganta en equilibrio", q_grain, q_nozzle,
+                      Decimal("1E-25")),
+              compare("ln r = ln a + n ln Pc", ctx.ln(r_mm),
+                      ctx.add(ctx.ln(a), ctx.multiply(n, ctx.ln(pc)))))
+    return CoupledSolidBurn(pc, r_mm, ab, q_grain, cstar, checks)
+
 @dataclass(frozen=True)
 class SolidGrain:
     """Grano sólido con velocidad de regresión dada: ṁ = ρ·r·S y espesor quemado r·tb."""

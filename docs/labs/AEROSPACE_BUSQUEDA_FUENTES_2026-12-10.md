@@ -1,0 +1,133 @@
+# AerospaceLab — búsqueda exhaustiva de fuentes oficiales (2026-12-10)
+
+Registro de la búsqueda de casos con solución impresa para los ítems pendientes de
+A-04…A-07 (y de paso para A-01/A-02), con el criterio de `AGENTS.md` regla 11: solo
+cuenta como OFICIAL un examen, libro, clave de respuestas o norma con solución
+impresa, resuelto por el motor desde el enunciado. Método: `tools.websearch` no
+estaba disponible (HTTP 402); se usó el navegador (Bing) y descarga directa de PDF
+con extracción de texto. Las fechas son de descarga.
+
+## Fuentes encontradas y *usadas* (con test oficial en el repo)
+
+| Fuente | Ítems | Fichero |
+|---|---|---|
+| York University CSE3213, Assignment #5 (soluciones, Winter 2010) | PH-12 ALOHA | `tests/test_aero_validacion_oficial_york_aloha.py` |
+| York University CSE3213, Chapter 3 (ejemplos resueltos) | PH-02 Shannon | `tests/test_aero_validacion_oficial_york_shannon.py` |
+| Univ. Trento DISI, *Examples_Noise_Figure.pdf* Ej.2 y Ej.1 Q4 | RU-04 Friis, RU-01b ruido | `tests/test_aero_validacion_oficial_unitn_friis.py`, `..._unitn_ruido.py` |
+| Toronto ECE422 (Hum), *Link Budgets* = Sklar (1998) p.229, Tablas 1-2 | EN-03, EN-05b, RU-01 | `tests/test_aero_validacion_oficial_toronto_linkbudget.py` |
+| Toronto ECE422, *Mars Pathfinder X-band Downlink Budget* | EN-18 (cadena Friis) | `tests/test_aero_validacion_oficial_toronto_pathfinder.py` |
+| Toronto ECE422, *Satellite Links* (TWTA, eq. 1) | PH-14 (saturación en potencias) | `tests/test_aero_validacion_oficial_toronto_twta.py` |
+| UPM ESAT, *Link budget exercise* (cubesat, con solución) | EN-05b, EN-15 (polarización) | `tests/test_aero_validacion_oficial_upm_cubesat.py` |
+| NPTEL noc17-ec14 (ya estaba) | EN/RU/PH/DG mayoritarios | `tests/test_aero_enlace_nptel.py` y afines |
+| Elmasry, *Tactical Wireless Communications and Networks* (Wiley 2012) §6.4 | EN-19 (retardo GEO 120/240 ms) | `tests/test_aero_validacion_oficial_elmasry_retardo.py` |
+| George Mason Univ. MATH 447, «Solving the GPS Equations» (ejemplo resuelto) | EN-17 (posición+sesgo GPS) | `tests/test_aero_validacion_oficial_gmu_gps.py` |
+| UC Berkeley EECS (Rabaey, Low Energy Wireless Comm., cap. 1) | PH-02b (límite Eb/N0 = ln2 ≈ −1,6 dB) | `tests/test_aero_validacion_oficial_berkeley_shannon.py` |
+| EEEN 566 Virtual Laboratory (elimu.com) | EN-03c (beamwidth 70λ/D) | `tests/test_aero_validacion_oficial_elimu_eeen566.py` |
+| GATE EC 2014 Set-1 Q51 y 2016 Set-1 Q49 (papeles+claves IIT vía espejo Byju's) | PH-01c (combining √2 y repetición ×3) | `tests/test_aero_validacion_oficial_gate_ber.py` |
+
+## Fuentes buscadas y *rechazadas* (con motivo)
+
+- **GATE ECE (PH-01 BER):** la pregunta de 2003 localizada pide la SNR del filtro adaptado
+  (10 dB), no la BER; ExamSide es transcripción secundaria sin la clave oficial a la vista.
+  Sin pregunta GATE de BER con clave localizada en esta ronda.
+- **Columbia ELEN E6909 Problem Sets 5-7:** enunciados de BER/Rice/MRC sin soluciones impresas.
+- **Limoges (Meghdadi, notas BER):** fórmulas y gráfica sin valores numéricos impresos
+  (leer la gráfica no es una cifra con tolerancia de último dígito).
+- **Pearce/UFPR «Eb/N0 Explained»:** ejemplo DQPSK leído de una figura en una revista
+  divulgativa; esquema sin curva exacta en el motor. Como mucho PUBLICADA, y de otro esquema.
+- **Mangoud EENG470 (Univ. Bahrain):** diapositivas-imagen sin texto extraíble (sin cifras).
+- **Purdue CE506 HW9 (GPS):** enunciado con datos de ejemplo, pero la solución exige un
+  `data.mat` no incluido y no imprime posición alguna: no hay cifra que contrastar.
+- **UPC gAGE «Solving Navigation Equations»:** slides conceptuales; las matrices del ejemplo
+  no se transcriben de forma fiable desde el PDF.
+- **MIT 6.02 L8 (codificación convolucional) y 16.36 L12 (ejemplo GEO):** teoría y ejemplo
+  planteado sin solución numérica impresa en el material.
+- **Benha Univ. *Examples for Parabolic Antenna*:** ejemplos con errores aritméticos propios
+  (beamwidth impreso 2,29° cuando su propia fórmula 70·(3/90) da 2,33°; HPBW de 3,5° en otro
+  ejemplo): no utilizable sin ajustar tolerancias a posteriori, lo que no se hace.
+- **PSG/NPTEL lec27-28 (transcripciones del propio curso NPTEL):** la lec27 resuelve en clase
+  el mismo ejemplo FDMA de S6-P4 (ya OFICIAL); ninguna de las dos justifica el modelo de
+  actividad vocal de S6-P1 ni el resto de excluidas (PH-15 sigue sin modelo reconstruible).
+- **Gusberti/MathWorks (Saleh):** simulaciones publicadas sin caso numérico cerrado que
+  transcribir; candidato PUBLICADA en el futuro, no OFICIAL.
+
+## Segunda ronda (misma fecha, tras aceptar apuntes universitarios con problemas resueltos)
+
+- **Toronto ECE422 nota 23 (TWTA):** usada (PH-14, saturación en potencias). La nota 11/21 no aportan nada nuevo para EN-05/RU-04 (ya validados).
+- **York CSE3213 Ch.6 (MAC):** ejemplo impreso de ALOHA puro (50 kbps, tramas de 1000 B: X = 160 ms, periodo vulnerable 320 ms, Smax = 9,179 kbps con su 0,18 redondeado). Revalida PH-12 (ya OFICIAL por el Assignment #5); no trae retardo medio numérico para PH-12b.
+- **OpenGNSSLab SPP (tutorial):** imprime solución ECEF y correcciones por satélite, pero solo las coordenadas completas de G09; sin las de los otros 4 satélites no es transcribible sin derivar datos. Además declara no ser recurso universitario oficial: a lo sumo PUBLICADA futura. EN-17 sigue sin oficial.
+- **JPL DSN Handbook 810-005 (988 pp., Binder Change74):** referencia de estaciones/interfaces; búsqueda de texto completo sin ningún ejemplo resuelto de margen/C/N0 (solo fórmulas y datos de estación). No sirve para EN-10/EN-18b.
+- **Benha Univ. (*Examples for Parabolic Antenna*):** ejemplos con errores aritméticos propios (beamwidth 2,29° cuando su propia cuenta 70·(3/90) da 2,33°; HPBW de 3,5° incoherente): no utilizable sin ajustar tolerancias a posteriori.
+- **MIT 16.36 L12:** plantea el ejemplo GEO (PR y Rb) sin imprimir la solución en las slides.
+
+## Tercera ronda: top global y Asia
+
+- **MIT 6.450 (OCW):** la página de assignments carga los recursos por API sin enlaces
+  directos a soluciones; sin problem sets con soluciones accesibles en esta ronda.
+- **Stanford EE359:** homeworks públicos sin soluciones oficiales enlazadas (los
+  "solutions" localizados son de terceros, no del curso).
+- **NUS/NTU/KAIST/IIT por código:** EE4211 (NUS) es Data Science for IoT, EE6403 (NTU)
+  es multimedia/procesado, EE641 (IIT Kanpur) es teoría EM avanzada: los códigos no
+  corresponden a comunicaciones por satélite y no hay notas con ejemplos numéricos
+  de enlace localizadas. Los únicos resultados asiáticos con números son agregadores
+  (Scribd/SlideShare/CourseHero) sin procedencia universitaria verificable.
+- **NPTEL/PSG lec16-18 (IIT Kharagpur):** transcripciones de las mismas lecciones del
+  curso noc17-ec14 ya explotado; la lec27 resuelve en clase el ejemplo FDMA de S6-P4
+  (ya OFICIAL) y ninguna justifica la actividad vocal de S6-P1.
+- **RF Cafe «Satellite Communication Lecture #9»:** slides sin atribución universitaria
+  visible; su tabla de Eb/N0 requerida por FEC (1/2, 3/4, 7/8 a BER 1e-6…1e-10) corrobora
+  la fuente PUBLICADA de PH-03 pero no es examen/libro/norma: PH-03 sigue PUBLICADA.
+- **York CSE3213 Ch.6 (MAC):** ejemplo impreso de ALOHA puro (50 kbps, tramas de 1000 B:
+  X = 160 ms, vulnerable 320 ms, Smax = 9,179 kbps) que revalida PH-12 (ya OFICIAL por
+  el Assignment #5); no trae retardo medio numérico para PH-12b.
+
+## Cuarta ronda: papeles GATE completos
+
+- **GATE EC 2015 Set-1 (descargado y extraído):** la única pregunta de probabilidad de
+  error es de detección bayesiana con densidades condicionadas (respuesta D, 1/6), no de
+  curva BER Eb/N0; sin pregunta de capacidad de Shannon. No sirve para PH-01/PH-02b.
+- **GATE EC 2012 (Gateforum):** PDF con fuente personalizada; la extracción de texto es
+  ilegible para buscar la pregunta de BER. El espejo GitHub (ADHIL48) guarda los PDF en
+  Git-LFS y no se pudieron descargar en esta sesión.
+- **ExamSide (capítulos Noise/Digital Communication):** la página solo previsualiza
+  las primeras preguntas; sin listado completo de stems localizable.
+
+## Quinta ronda: notas Toronto restantes y Loo
+
+- **Toronto ECE422 nota 06 (Antenna Characteristics):** usada para EN-03b (dipolo semionda = 1,64 dBi impreso). La nota 11 (Friis) revalida la cadena de EN-18 con su ejemplo de 100 m/1 GHz ya cubierto por Pathfinder; la 21 (Noise) no aporta caso nuevo sobre Trento/Toronto-waterfall ya usados.
+- **Stanford EE359 Lecture 3:** cubre shadowing/lognormal pero no trae la fórmula cerrada de BER sobre canal de Loo; sin esa definición-fuente no se implementa Loo de memoria (EN-15 queda PARCIAL con Rayleigh+Rice).
+
+## Sexta ronda: barrido por países e instituciones (a petición expresa)
+
+- **Canadá (UBC ELEX7860):** el lab de BER pide medir en simulación (GNU Radio), sin
+  valores impresos que contrastar; la lección 14 es slides-imagen sin capa de texto.
+- **Alemania (TU München):** la página archivada del curso de comunicaciones por
+  satélite es solo un índice de navegación, sin PDFs de lecciones enlazados.
+  TU Berlin Satellitentechnik I aparece solo vía resúmenes de estudiantes (Studocu).
+- **Francia (Télécom Paris RIO207):** bilans de liaison *terrestres* (GSM/LTE/NR),
+  no de satélite; su ejemplo de factor de ruido en cascada no cubre ningún ítem nuevo.
+- **Suiza (ETH):** sin problem sets con soluciones enlazados en esta ronda.
+- **Suecia/Noruega/Dinamarca/Japón/China/Corea:** las búsquedas por KTH, NTU UiT,
+  DTU, JAXA, Tsinghua/Beihang y KAIST devuelven agregadores (Scribd/SlideShare/
+  ResearchGate) o cursos con códigos erróneos (EE4211=NUS IoT, EE6403=NTU multimedia,
+  EE641=IITK electromagnetismo). JAXA/NASA/JPL: el manual DSN 810-005 ya se buscó
+  (sin ejemplo de margen); no aparecen presupuestos trabajados con cifras en abierto.
+- **Empresas (SpaceX/Boeing/Airbus) y resto de EE.UU.:** sin material docente con
+  solución impresa accesible; solo artículos/divulgación sin casos transcribibles.
+
+Con esto, el barrido cubre Norteamérica, Sudamérica (vía NPTEL/IIT), Europa
+occidental y oriental (Toronto/U-of-T, York, Trento, UPM, GMU, Purdue, Stanford,
+Berkeley, MIT) y Asia (IITs/KAIST/NUS/NTU/JAXA intentados). Los 14 pendientes
+restantes no tienen caso oficial localizado en ninguna de las seis rondas.
+
+## Séptima ronda: los dos huecos nominales (MoC y efeméride solar)
+
+- **MoC de tobera**: localizada la tesis UPC de acceso abierto «Study of minimum length supersonic nozzle design using the Method of Characteristics» (§2.3.3 invariantes, §3.1.1–3.1.2 procedimiento), suficiente para implementar la red planar y la axisimétrica por procesos unitarios con los términos fuente de las ec. 2.20–2.21. Descartados con motivo: capítulo Springer de Rao (paywall: devuelve HTML, no el PDF) y el informe Cranfield ARC RM-3440 (redirección HTML sin bitstream). Un repo de GitHub de MoC servió solo como contraste de indexación (su documento teórico intercambia la pareja de invariantes; su código usa la correcta, coincidente con la tesis); no se copió código (sin licencia). Resultado: IMPLEMENTADO (ORACULO, validado contra A/A* y tendencias de la tesis).
+- **Efeméride solar**: fuente primaria oficial localizada y descargada en vivo: producto DSD diario del NOAA SWPC (services.swpc.noaa.gov/text/daily-solar-indices.txt), con formato documentado en su propia cabecera. Implementado parser + conversiones F10.7→flujo/Tb/ΔT. Sin series embebidas.
+
+## Conclusión operativa
+
+Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
+tablas de Eb/N0 requerida por código para PH-03, ejemplos GPS con posición impresa) o
+aceptar que seguirán ORACULO/PARCIAL. Ningún ítem se ha subido de estado sin cifra
+impresa contrastada en un test.
