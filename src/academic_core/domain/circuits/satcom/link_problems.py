@@ -15,12 +15,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
+from academic_core.domain.circuits.comms.metrics import ber_bfsk, ber_bpsk, ber_ook, ber_qpsk, from_db10, to_db10
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
 from academic_core.domain.circuits.satcom.antennas import circular_area_m2, gain_linear_from_aperture
 from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
-from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz
+from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz, required_cn_db
 from academic_core.domain.circuits.satcom.noise import MAX_FRIIS_STAGES, friis_temperature, noise_psd_w_hz
 from academic_core.domain.circuits.satcom.synthesis import required_ebno_from_ber
 
@@ -523,6 +523,24 @@ def polarization_loss_db(*, mismatch_deg: object) -> Decimal:
     return ctx.minus(to_db10(ctx.multiply(c, c)))
 
 
+
+def rayleigh_outage_probability(*, fade_margin_db: object) -> Decimal:
+    """Probabilidad de outage con desvanecimiento Rayleigh y margen M (dB):
+    P = 1 − exp(−10^(−M/10)). M puede ser cualquier dB finito (negativo = outage > 63%)."""
+    m = _dec(fade_margin_db, "margen de desvanecimiento")
+    ctx = make_context()
+    return ctx.subtract(1, ctx.exp(ctx.minus(from_db10(ctx.minus(m)))))
+
+
+def rayleigh_fade_margin_db(*, outage_probability: object) -> Decimal:
+    """Margen Rayleigh (dB) para una probabilidad de outage P ∈ (0, 1):
+    M = −10·log10(−ln(1−P)). P ≥ 1 exigiría margen infinito: INVALID, nunca recortado."""
+    p = _dec(outage_probability, "probabilidad de outage")
+    if not (0 < p < 1):
+        raise _fail(ControlStatus.INVALID, "probabilidad de outage en (0, 1)")
+    ctx = make_context()
+    return ctx.minus(to_db10(ctx.minus(ctx.ln(ctx.subtract(1, p)))))
+
 # --- Acceso múltiple -------------------------------------------------------------------------
 
 def processing_gain_db(*, chip_rate: object, bit_rate: object) -> Decimal:
@@ -630,6 +648,32 @@ def link_occupied_bandwidth_mhz(*, symbol_rate_msps: object, rolloff: object) ->
     ctx = make_context()
     return ctx.multiply(ctx.add(1, alpha), rs)
 
+
+
+def aloha_expected_delay_ms(*, offered_load: object, slotted: object, packet_duration_ms: object,
+                            backoff_interval_ms: object) -> Decimal:
+    """Retardo esperado ALOHA bajo un modelo declarado: E[intentos] transmisiones de duración
+    Tp más (E[intentos] − 1) esperas fijas de back-off Tb (ms). Sin back-off fijo dado por el
+    enunciado no hay retardo temporal calculable; el modelo no impone política alguna."""
+    tp = _pos(packet_duration_ms, "duración del paquete")
+    tb = _nonneg(backoff_interval_ms, "intervalo de back-off")
+    attempts = aloha_expected_transmissions(offered_load=offered_load, slotted=slotted)
+    ctx = make_context()
+    return ctx.add(ctx.multiply(attempts, tp),
+                   ctx.multiply(ctx.subtract(attempts, 1), tb))
+
+
+def spectral_efficiency_bps_per_hz(*, bit_rate_bps: object, occupied_bandwidth_mhz: object) -> Decimal:
+    """Eficiencia espectral de enlace η = Rb/B (bit/s·Hz), con B el ancho ocupado en MHz."""
+    rb = _pos(bit_rate_bps, "tasa binaria")
+    b = _pos(occupied_bandwidth_mhz, "ancho ocupado")
+    return make_context().divide(rb, make_context().multiply(b, _MHZ))
+
+
+def shannon_required_cn_db(*, spectral_efficiency: object) -> Decimal:
+    """C/N requerida por Shannon para una eficiencia η (bit/s·Hz): 10·log10(2^η − 1) dB
+    (primitiva satcom.metrics). η = 1 -> 0 dB por definición."""
+    return required_cn_db(_pos(spectral_efficiency, "eficiencia espectral"))
 
 def power_shared_carriers(*, transponder_power_dbw: object, fixed_carrier_dbw: object, fixed_carriers: int,
                           carrier_dbw: object) -> int:
@@ -829,6 +873,30 @@ def saleh_1db_compression_input_amplitude(*, beta_a: object) -> Decimal:
     ctx = make_context()
     return ctx.sqrt(ctx.divide(ctx.subtract(ctx.power(_D(10), _D("0.05")), 1), ba))
 
+
+
+def ber_from_ebno_db(*, scheme: object, ebno_db: object) -> Decimal:
+    """BER exacta en dB de entrada/salida: Eb/N0 (dB) -> BER por la curva exacta del esquema
+    (bpsk/qpsk/bfsk/ook de comms.metrics). Esquema sin curva exacta -> UNSUPPORTED."""
+    if not isinstance(scheme, str) or scheme.strip().lower() not in ("bpsk", "qpsk", "bfsk", "ook"):
+        raise _fail(ControlStatus.UNSUPPORTED, "BER necesita una curva EXACTA (bpsk/qpsk/bfsk/ook)")
+    lin = from_db10(_dec(ebno_db, "Eb/N0"))
+    s = scheme.strip().lower()
+    if s == "bpsk":
+        return ber_bpsk(lin).value
+    if s == "qpsk":
+        return ber_qpsk(lin).value
+    if s == "bfsk":
+        return ber_bfsk(lin).value
+    return ber_ook(lin).value
+
+
+def required_ebno_db_for_ber(*, scheme: object, target_ber: object) -> Decimal:
+    """Eb/N0 requerida (dB) para una BER objetivo: inversión por bisección de la curva exacta
+    (synthesis.required_ebno_from_ber) expresada en dB."""
+    if not isinstance(scheme, str):
+        raise _fail(ControlStatus.INVALID, "esquema: str (bpsk/qpsk/bfsk/ook)")
+    return to_db10(required_ebno_from_ber(scheme, _dec(target_ber, "BER objetivo")))
 
 # --- No linealidad, sincronización y adquisición (semana 7) ----------------------------------
 

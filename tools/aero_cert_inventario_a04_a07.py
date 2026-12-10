@@ -61,7 +61,8 @@ ITEMS = [
     ("EN-14", "A-04", "Atenuación por lluvia uniforme simplificada de enunciado (NPTEL S4-P3; "
      "modelo declarado, no es P.618)", "OFICIAL", ENL),
     ("EN-15", "A-04", "Pérdidas misceláneas tipadas sumadas (LossEntry) y modelos de apuntamiento "
-     "(parabólica 12·(θ/θ_3dB)²) y de polarización lineal ideal (cos²φ); multicamino sin modelo", "PARCIAL",
+     "(parabólica 12·(θ/θ_3dB)²), de polarización lineal ideal (cos²φ) y de multicamino Rayleigh "
+     "(margen/outage); Rice/Loo sin modelo", "PARCIAL",
      "tests/test_f8p5_satcom.py (suma y límites) y tests/test_aero_perdidas_apunt_polariz.py "
      "(puntos de definición 3/12 dB, oráculo float, cruzadas UNSUPPORTED); sin caso oficial"),
     ("EN-16", "A-04", "TCP sobre satélite: arranque lento, RTO y caudal por ventana (NPTEL S8-P1/P2/P6/P8; "
@@ -104,11 +105,12 @@ ITEMS = [
     ("RU-08", "A-05", "Conversiones figura de ruido <-> temperatura equivalente <-> factor (compuestas en "
      "S3-P7, S3-P8 y S7-P9)", "OFICIAL", ENL),
     # ---------------------------------------------------------------- A-06 capa física y acceso
-    ("PH-01", "A-06", "Curvas BER exactas (BPSK/QPSK/BFSK/OOK) y Eb/N0 requerida por inversión",
-     "ORACULO", "tests de dominio F8-P5 y oráculo erfinv de QPSK en test_aero_ganancia_codificacion.py; "
-     "sin ejercicio oficial de capa física de satélite (COVERAGE_CATALOG A-06)"),
-    ("PH-02", "A-06", "Shannon: C/N requerida por eficiencia espectral y tasa máxima teórica", "ORACULO",
-     "tests de dominio F8-P5 / frontera SIGNALS_LAB; sin caso oficial de satélite"),
+    ("PH-01", "A-06", "Curvas BER exactas (BPSK/QPSK/BFSK/OOK), Eb/N0 requerida por inversión y "
+     "entrada/salida en dB de ambas", "ORACULO",
+     "tests de dominio F8-P5, oráculo erfinv de QPSK en test_aero_ganancia_codificacion.py y erfc en "
+     "tests/test_aero_capa_fisica_extendida.py; sin ejercicio oficial de capa física de satélite (COVERAGE_CATALOG A-06)"),
+    ("PH-02", "A-06", "Shannon: C/N requerida por eficiencia espectral (dB) y tasa máxima teórica",
+     "ORACULO", "tests de dominio F8-P5, tests/test_aero_capa_fisica_extendida.py (η=1 -> 0 dB) / frontera SIGNALS_LAB; sin caso oficial de satélite"),
     ("PH-03", "A-06", "Ganancia de codificación con la curva del código como dato", "PUBLICADA",
      "tests/test_aero_ganancia_codificacion.py (tutorial Langton «Link Budgets», no examen ni norma)"),
     ("PH-04", "A-06", "Ganancia de procesado CDMA: requerida y DS-CDMA (NPTEL S6-P2, S6-P3)", "OFICIAL", ENL),
@@ -121,13 +123,13 @@ ITEMS = [
     ("PH-10", "A-06", "SFDR y back-off de salida libre de espurios (NPTEL S7-P9; el criterio grueso lo "
      "completa una segunda transcripción en float)", "OFICIAL", ENL),
     ("PH-11", "A-06", "Ancho de búsqueda por incertidumbre Doppler y derivas de reloj (NPTEL S7-P3)", "OFICIAL", ENL),
-    ("PH-12", "A-06", "Acceso aleatorio ALOHA puro y ranurado: carga ofrecida, throughput e intentos "
-     "esperados sin límite (el retardo temporal no está implementado: depende del back-off)", "PARCIAL",
-     "tests/test_aero_aloha.py (oráculo float, máximos 1/e y 1/(2e), intentos = G/S, propiedades y dominio); sin caso oficial"),
-    ("PH-13", "A-06", "Ancho ocupado de enlace (pasobanda) (1+α)·Rs con entrada satcom (directo: "
-     "la guarda F8-P5 no permite importar comms/pulse); eficiencia espectral en enlace sin caso", "PARCIAL",
-     "tests/test_aero_ancho_ocupado.py (puntos de definición α=0/1 y dominio); la pregunta NPTEL S6-P7 está "
-     "excluida por opciones incompletas"),
+    ("PH-12", "A-06", "Acceso aleatorio ALOHA puro y ranurado: carga ofrecida, throughput, intentos "
+     "esperados sin límite y retardo con back-off fijo declarado como dato", "PARCIAL",
+     "tests/test_aero_aloha.py y tests/test_aero_capa_fisica_extendida.py (oráculos float); sin caso oficial"),
+    ("PH-13", "A-06", "Ancho ocupado de enlace (1+α)·Rs y eficiencia espectral Rb/B con entrada "
+     "satcom (directo: la guarda F8-P5 no permite importar comms/pulse)", "PARCIAL",
+     "tests/test_aero_ancho_ocupado.py y tests/test_aero_capa_fisica_extendida.py (puntos de definición y dominio); "
+     "la pregunta NPTEL S6-P7 está excluida por opciones incompletas"),
     ("PH-14", "A-06", "Modelo AM/AM y AM/PM de Saleh del amplificador (TWTA) con coeficientes como "
      "datos, y amplitud de entrada de compresión de 1 dB", "ORACULO",
      "tests/test_aero_saleh.py (oráculo float, máximo AM/AM y saturación de fase, punto de 1 dB); sin caso oficial"),

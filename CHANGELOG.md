@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: retardo ALOHA, eficiencia espectral, BER en dB y Rayleigh (PH-12/PH-13/PH-01/PH-02/EN-15)
+
+- Motor en `satcom/link_problems.py`: `aloha_expected_delay_ms` (back-off fijo como dato), `spectral_efficiency_bps_per_hz`, `shannon_required_cn_db`, `ber_from_ebno_db`/`required_ebno_db_for_ber` y `rayleigh_outage_probability`/`rayleigh_fade_margin_db` (Decimal, fallo cerrado).
+- Tests `tests/test_aero_capa_fisica_extendida.py`: oráculos float (erfc, ln/exp), ida/vuelta BER y Rayleigh, puntos η=1. Sin caso oficial: los ítems conservan su estado. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: componentes de temperatura de antena y Friis en dB (RU-07/RU-04)
 
 - Motor: `spillover_temperature_k` (η·T_suelo), `antenna_temperature_k` (suma cielo + spillover + cósmica como datos) y `friis_cascade_from_db` (pares ganancia/NF en dB, ≤8 etapas, etapa ideal con ganancia contando) en `satcom/link_problems.py`.
