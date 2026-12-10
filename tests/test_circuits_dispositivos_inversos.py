@@ -284,3 +284,34 @@ def test_foto_resistencias_y_limites():
 def test_foto_rechazos(kw):
     with pytest.raises(EntradaInvalida):
         _foto(**kw)
+
+
+# ---------------------------------------------------------------- portadores con ionización parcial
+def test_ionizacion_total_coincide_con_calc_semiconductor():
+    a = D.calc_portadores_ionizacion("2e16 cm^-3", "5e15 cm^-3", "1e10 cm^-3", "100 %")
+    b = D.calc_semiconductor(t="300 K", nd="2e22", na="5e21", ni="1e16")
+    assert a.sello.veredicto == "verificado"
+    assert float(a.valor["n"]) == pytest.approx(float(b.valor["n"]), rel=1e-12)
+    assert float(a.valor["p"]) == pytest.approx(float(b.valor["p"]), rel=1e-12)
+
+
+def test_ionizacion_casos_limite():
+    nula = D.calc_portadores_ionizacion("1e17 cm^-3", "1e18 cm^-3", "3e9 cm^-3", "0")
+    assert nula.valor["n"] == nula.valor["p"] and nula.valor["tipo"] == "intrínseco"
+    cero = D.calc_portadores_ionizacion("1e17 cm^-3", "0 cm^-3", "0 cm^-3", "50 %")
+    assert float(cero.valor["n_cm3"]) == pytest.approx(5e16) and cero.valor["p"] == 0
+    # fracciones distintas para donadores y aceptores
+    dif = D.calc_portadores_ionizacion("1e17 cm^-3", "1e17 cm^-3", "1e10 cm^-3", "0.5", ionizacion_a="0.1")
+    assert dif.valor["tipo"] == "N" and float(dif.valor["n_cm3"]) == pytest.approx(4e16, rel=1e-12)
+    # minoritario sin cancelación: 1e20 frente a ni = 1 cm⁻³
+    m = D.calc_portadores_ionizacion("1e20 cm^-3", "0 cm^-3", "1 cm^-3")
+    assert float(m.valor["p_cm3"]) == pytest.approx(1e-20, rel=1e-12) and m.sello.veredicto == "verificado"
+
+
+@pytest.mark.parametrize("kw", [dict(ionizacion="120 %"), dict(ionizacion="-0.1"), dict(ionizacion="mucho"),
+                                dict(ni="-1 cm^-3")])
+def test_ionizacion_rechazos(kw):
+    base = dict(nd="1e17 cm^-3", na="0 cm^-3", ni="1e10 cm^-3")
+    base.update(kw)
+    with pytest.raises(EntradaInvalida):
+        D.calc_portadores_ionizacion(**base)

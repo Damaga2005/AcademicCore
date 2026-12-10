@@ -2,6 +2,10 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Nueva `calc_dispositivos.calc_portadores_ionizacion(nd, na, ni, ionizacion, ionizacion_a)` (`CI-CALC-portadores-ionizacion`): `n` y `p` con la fracción ionizada (`"99 %"` o `"0.99"`) y la `ni` de la temperatura como datos.
+  - Neutralidad exacta, con el minoritario sin cancelación; admite `ni = 0`.
+  - Segundo camino: bisección logarítmica.
+  - EHU-SEM-02 pasa de parcial a **discrepa** en una celda de 20: n a 251 K, 0,005444 frente a 0,0055; la solución parece repetir la fila del 99 %.
 - Nueva `calc_dispositivos_fisica.calc_fotorresistencia(L, A, ni, mu_n, mu_p, tau0, G, t | t_sobre_tau, q)` (`CI-CALC-fotorresistencia`): barra intrínseca con recombinación SRH de nivel centrado.
   - `τ = 2τ0`, exacta a cualquier inyección en el intrínseco, más el exceso, `R` a oscuras, iluminada y tras apagar la luz.
   - Segundo camino: RK4 con la U completa. Una mutación de `τ` hace fallar 7 pruebas.

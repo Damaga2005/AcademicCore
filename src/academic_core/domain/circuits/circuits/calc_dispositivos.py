@@ -287,6 +287,75 @@ def calc_dopado_desde_resistividad(rho=None, sigma=None, tipo: str = "n", mu_n=N
 # ---------------------------------------------------------------------------
 
 registra(Calculadora(
+    "CI-CALC-portadores-ionizacion", "dispositivos",
+    "Portadores en equilibrio con ionización parcial y n_i dada a esa temperatura",
+    (("Nd", "cm-3"), ("Na", "cm-3"), ("ni", "cm-3"), ("ionizacion", "1 | %"), ("ionizacion_a", "1 | %")),
+    ("Nd_ion", "Na_ion", "n", "p", "n_cm3", "p_cm3", "tipo"),
+    "N_d⁺ = f_d·N_d, N_a⁻ = f_a·N_a; neutralidad p − n = N_a⁻ − N_d⁺ con np = n_i²: raíz positiva exacta "
+    "(el minoritario por n_i²/mayoritario, sin cancelación); n_i = 0 ⇒ solo el neto",
+    "no degenerado (Boltzmann: np = n_i²); n_i y la fracción ionizada son DATOS (no se modelan con T)",
+    "bisección en escala logarítmica de n + N_a⁻ − N_d⁺ − n_i²/n = 0", "DE"))
+
+
+def _fraccion(txt, que):
+    t = str(txt).strip().replace(",", ".")
+    try:
+        x = Decimal(t[:-1].strip()) / 100 if t.endswith("%") else Decimal(t)
+    except Exception as e:  # noqa: BLE001
+        raise EntradaInvalida(f"{que}: fracción («0.99») o porcentaje («99 %»)") from e
+    if not (0 <= x <= 1):
+        raise EntradaInvalida(f"{que}: entre 0 y 1 (0 % y 100 %)")
+    return x
+
+
+def calc_portadores_ionizacion(nd, na, ni, ionizacion="100 %", ionizacion_a=None):
+    """``n`` y ``p`` con la fracción ionizada y la ``n_i`` de la temperatura como datos del
+    enunciado (tablas de ionización frente a T). ``ionizacion`` vale para las dos impurezas
+    salvo que se dé ``ionizacion_a`` para los aceptores. Admite ``n_i = 0`` (T → 0)."""
+    calc = CALC["CI-CALC-portadores-ionizacion"]
+    Nd, Na, NI = _num(nd, "Nd (m⁻³)"), _num(na, "Na (m⁻³)"), _num(ni, "ni (m⁻³)")
+    if min(Nd, Na, NI) < 0:
+        raise EntradaInvalida("Nd, Na y ni ≥ 0")
+    fd = _fraccion(ionizacion, "ionización")
+    fa = _fraccion(ionizacion_a, "ionización de aceptores") if ionizacion_a is not None else fd
+    tr = Traza()
+    with con_precision():
+        Ndi, Nai = fd * Nd, fa * Na
+        neto = Ndi - Nai                       # n − p
+        if NI == 0:
+            n, p = (neto, Decimal(0)) if neto >= 0 else (Decimal(0), -neto)
+        else:
+            may = abs(neto) / 2 + (neto * neto / 4 + NI * NI).sqrt()
+            mino = NI * NI / may
+            n, p = (may, mino) if neto >= 0 else (mino, may)
+        cm3 = Decimal(10) ** 6
+        tipo = "N" if n > p else ("P" if p > n else "intrínseco")
+        out = {"Nd_ion": Ndi, "Na_ion": Nai, "n": n, "p": p, "n_cm3": n / cm3, "p_cm3": p / cm3, "tipo": tipo}
+        tr.anade("ionizadas", "N_d⁺ = f·N_d, N_a⁻ = f·N_a", despues=f"N_d⁺ = {Ndi}, N_a⁻ = {Nai} m⁻³",
+                 motivo="solo las impurezas ionizadas aportan carga y portadores")
+        tr.anade("neutralidad", "n − p = N_d⁺ − N_a⁻; np = n_i²", despues=f"n = {n}, p = {p} m⁻³",
+                 motivo="raíz positiva de la cuadrática; el minoritario por acción de masas")
+        # segundo camino: bisección logarítmica de la neutralidad en n
+        if NI == 0:
+            ok = n - p == neto and n * p == 0
+        else:
+            def h(x):
+                return x - NI * NI / x - neto
+            lo, hi = NI * NI / (abs(neto) + 2 * NI), abs(neto) + 2 * NI
+            for _ in range(400):
+                mid = (lo * hi).sqrt()
+                if h(mid) > 0:
+                    hi = mid
+                else:
+                    lo = mid
+            nb = (lo * hi).sqrt()
+            ok = abs(nb - n) <= n * Decimal("1e-25") and abs(n * p - NI * NI) <= NI * NI * Decimal("1e-25")
+    return _res(calc, "n − p = N_d⁺ − N_a⁻, np = n_i²", out, f"Nd={nd}, Na={na}, ni={ni}, f={ionizacion}", tr, ok,
+                "la bisección de la neutralidad da la misma n" if ok else "DIFIERE", "m⁻³",
+                hipotesis=("no degenerado", "n_i e ionización dadas"))
+
+
+registra(Calculadora(
     "CI-CALC-exceso-portadores", "dispositivos", "Generación uniforme: exceso estacionario y decaimiento",
     (("G", "m⁻³s⁻¹"), ("tau", "s"), ("t", "s"), ("Nd", "1"), ("Na", "1")),
     ("exceso", "exceso_t", "n", "p", "n_t", "p_t"),
@@ -1785,7 +1854,7 @@ def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                 "°C·K/W", validez="grados como números; Foster o Cauer unión→ambiente")
 
 
-__all__ = ["calc_semiconductor", "calc_dopado_desde_resistividad", "calc_exceso_portadores", "calc_jfet_diseno", "calc_diodo_ajuste", "calc_pn", "calc_diodo", "calc_zener",
+__all__ = ["calc_semiconductor", "calc_portadores_ionizacion", "calc_dopado_desde_resistividad", "calc_exceso_portadores", "calc_jfet_diseno", "calc_diodo_ajuste", "calc_pn", "calc_diodo", "calc_zener",
            "calc_rectificador", "calc_bjt_q", "calc_bjt_ps", "calc_mos_q",
            "calc_mos_ps", "calc_jfet", "calc_parasitas", "calc_termica",
            "calc_gbw_etapa", "calc_red_termica"]

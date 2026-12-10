@@ -49,7 +49,10 @@ Convenciones generales de la transcripción:
 - **Llamada al motor**: `calc_portadores("Si", "300 K", "1e17 cm-3", "1e18 cm-3", ni="1e10 cm-3")`.
 - **Respuesta del motor**: `p = 9.000000000000001e17 cm⁻³`, `n = 111.1111 cm⁻³`; aviso «E_F a menos de 3kT de una banda: degenerado, Boltzmann no vale» (la solución oficial no lo comenta).
 - **Tolerancia**: 0,5 % (la solución imprime `9E17` y `111`: media unidad de la tercera cifra). El 0,1 % que figuraba aquí lo incumplía `n` por poco (+0,10 %). `p` coincide a 1,2·10⁻¹⁶. Prueba de la fila de 300 K (parcial): `tests/test_circuits_ehu_de_oficial.py`.
-- **Estado**: **parcial**.
+- **Llamada al motor (2026-12-10)**: por fila, `D.calc_portadores_ionizacion("1e17 cm^-3", "1e18 cm^-3", "<ni de la tabla> cm^-3", "<% de la tabla> %")` (`D = calc_dispositivos`); la fracción ionizada y la `ni` de cada fila entran como datos.
+- **Respuesta del motor (2026-12-10)**: p = 0 / 1e5 / 7e7 / 9e15 / 8,91e17 / 9e17 / 9e17 / 9e17 / 9e17 / 1,046e19; n = 0 / 1e5 / 7e7 / 0,5444 / 0,005499 / 0,005444 / 111,1 / 4e7 / 1e11 / 9,56e18 (sellos verificados).
+- **Estado (2026-12-10)**: **discrepa** en una celda de 20. Coinciden 19 con tolerancia relativa del 1 %: la solución imprime 1-3 cifras y a veces trunca, como en 1,046e19 → «1,05E19» o 9,56e18 → «9,5E18». La celda de 251 K, `n = 0,0055`, no se reproduce: la neutralidad exacta da 0,005444 (−1,0 %), y la solución parece repetir el valor de la fila del 99 %. Va como xfail estricto en `tests/test_circuits_ehu_de_oficial.py`.
+- **Estado anterior**: **parcial**.
 - **Motivo/nota**: solo es verificable la fila de 300 K (ionización 100 %, `ni` dada). El motor asume ionización total (no acepta el porcentaje de ionización) y su parámetro `ni` está anclado a 300 K y se escala con `T`, así que no puede recibir `ni(T)` de la tabla a `T ≠ 300 K`; además la fila `>500 K` no es una temperatura numérica. Las demás filas exigirían que el test calculase antes las concentraciones ionizadas (%,·dopaje), que es parte de la solución.
 
 ## EHU-SEM-03
@@ -242,8 +245,8 @@ Convenciones generales de la transcripción:
 | Estado | Casos | Ids |
 |---|---|---|
 | coincide | 8 | EHU-SEM-01, EHU-SEM-03, EHU-SEM-06, EHU-DIO-01, EHU-DIO-02, EHU-DIO-02b, EHU-DIO-05, EHU-DIO-12 |
-| parcial | 3 | EHU-SEM-02, EHU-SEM-04, EHU-FET-05 |
+| parcial | 2 | EHU-SEM-04, EHU-FET-05 |
 | no soportado | 0 | — |
-| discrepa | 3 | EHU-DIO-13, EHU-FET-01, EHU-BJT-06 (una cifra cada uno) |
+| discrepa | 4 | EHU-SEM-02, EHU-DIO-13, EHU-FET-01, EHU-BJT-06 (una cifra cada uno) |
 | excluido | 0 | — |
 | **Total catalogado** | **14** | |

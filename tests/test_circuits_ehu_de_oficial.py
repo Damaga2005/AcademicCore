@@ -20,10 +20,16 @@ Tolerancias (las del catálogo, con su motivo):
   como dato (`vt=`). Peor desviación: +1,45 %, en la fila 0,2 V.
 - EHU-DIO-05: relativa 1 % (2 cifras: 0,88 µA; «1/11 aproximadamente»).
 - EHU-DIO-12: relativa 1 % (3 cifras).
-- PARCIALES: EHU-SEM-02 (solo la fila de 300 K, relativa 0,5 %: la solución imprime `111`
-  con 3 cifras, y el 0,1 % del catálogo lo incumplía por poco: 111,11 es +0,10 %) y EHU-FET-05 (punto Q,
-  relativa 1 %). Se prueban, pero el caso entero no cuenta como resuelto: a SEM-02 le faltan
-  la ionización parcial y `ni(T)`; a FET-05, `Av`. Además, la tarjeta SPICE de FET-05 no
+- EHU-SEM-02 (desde 2026-12-10, las diez filas con `calc_portadores_ionizacion`, que toma la
+  fracción ionizada y la `ni` de la tabla como datos): relativa 1 %. La solución imprime
+  1-3 cifras y a veces trunca en vez de redondear (1,046·10¹⁹ → «1,05E19» es +0,4 %;
+  9,56·10¹⁸ → «9,5E18» es −0,6 %). La fila «>500 K» no es una temperatura, pero la
+  calculadora no la necesita: usa la `ni` de la tabla.
+  **Discrepa** (xfail estricto) la fila de 251 K (100 %), `n = 0,0055`: la neutralidad exacta
+  da `ni²/9·10¹⁷ = 0,005444`, un −1,0 %. Parece que la solución repite el valor de la
+  fila del 99 % (0,005499).
+- PARCIALES: EHU-FET-05 (punto Q, relativa 1 %). Se prueba, pero el caso entero no cuenta
+  como resuelto: falta `Av`. Además, la tarjeta SPICE de FET-05 no
   se usa aquí, porque su BETA está derivada de los datos.
 
 Datos dados en otra forma, que la calculadora acepta tal cual (sin cuentas en el test):
@@ -42,7 +48,21 @@ from academic_core.domain.circuits.circuits.fisica_semiconductores import (
 )
 
 SEM01 = lambda: calc_portadores("Si", "300 K", "0 cm-3", "1e17 cm-3", ni="1.5e10 cm-3")  # noqa: E731
-SEM02_300 = lambda: calc_portadores("Si", "300 K", "1e17 cm-3", "1e18 cm-3", ni="1e10 cm-3")  # noqa: E731
+
+
+def SEM02(ionizacion, ni):
+    return lambda: cd.calc_portadores_ionizacion("1e17 cm^-3", "1e18 cm^-3", ni, ionizacion)
+
+
+# filas de la tabla: (T, % ionizado, ni en cm⁻³, p oficial, n oficial)
+FILAS_SEM02 = [
+    ("0 K", "0 %", "0 cm^-3", 0, 0), ("200 K", "0 %", "1e5 cm^-3", 1e5, 1e5),
+    ("248 K", "0 %", "7e7 cm^-3", 7e7, 7e7), ("249 K", "1 %", "7e7 cm^-3", 9e15, 0.54),
+    ("250 K", "99 %", "7e7 cm^-3", 8.9e17, 0.0055), ("251 K", "100 %", "7e7 cm^-3", 9e17, 0.0055),
+    ("300 K", "100 %", "1e10 cm^-3", 9e17, 111), ("400 K", "100 %", "6e12 cm^-3", 9e17, 4e7),
+    ("500 K", "100 %", "3e14 cm^-3", 9e17, 1e11), (">500 K", "100 %", "1e19 cm^-3", 1.05e19, 9.5e18),
+]
+_SEM02_DISCREPA = {("251 K", "n")}
 
 
 def DIO01(v):
@@ -78,17 +98,16 @@ CATALOGO = [
     ("EHU-DIO-05", "a: fracción de electrones", DIO05, "fraccion_electrones", 1 / 11, 0.01),
     ("EHU-DIO-05", "b: ISAT", DIO05, "IS", 0.88e-6, 0.01),
     ("EHU-DIO-12", "ID", DIO12, "Q_Id", 0.146, 0.01),
-]
+] + [("EHU-SEM-02", f"{t}: {m}", SEM02(f, ni), f"{m}_cm3", ofi, 0.01)
+     for t, f, ni, op, on in FILAS_SEM02 for m, ofi in (("p", op), ("n", on)) if (t, m) not in _SEM02_DISCREPA]
+DISCREPANCIAS = [("EHU-SEM-02", "251 K: n", SEM02("100 %", "7e7 cm^-3"), "n_cm3", 0.0055, 0.01)]
 PARCIALES = [
-    ("EHU-SEM-02", "fila 300 K: p", SEM02_300, "p_cm3", 9e17, 0.005),
-    ("EHU-SEM-02", "fila 300 K: n", SEM02_300, "n_cm3", 111, 0.005),
     ("EHU-FET-05", "a: ID", FET05, "ID", 1.5e-3, 0.01),
     ("EHU-FET-05", "a: VGS", FET05, "VGS", -0.71, 0.01),
     ("EHU-FET-05", "a: VDS", FET05, "VDS", 11.3, 0.01),
 ]
 # Apartados que siguen sin soporte (no se prueban: el motor no da la magnitud)
 NO_SOPORTADOS = [
-    ("EHU-SEM-02", "las otras nueve filas", "ionización parcial y ni(T) de la tabla"),
     ("EHU-FET-05", "b: Av", "calc_jfet da gm, no Av; la figura no dice si RS está desacoplada"),
 ]
 
@@ -109,6 +128,13 @@ def test_parte_que_coincide_de_un_caso_parcial(ident, apartado, llamada, magnitu
     assert float(r.valor[magnitud]) == pytest.approx(oficial, rel=tol)
 
 
+@pytest.mark.xfail(strict=True, reason="cifra oficial no reproducible (ver docstring)")
+@pytest.mark.parametrize("ident, apartado, llamada, magnitud, oficial, tol", DISCREPANCIAS,
+                         ids=[f"{c[0]}-{c[1]}" for c in DISCREPANCIAS])
+def test_discrepancia(ident, apartado, llamada, magnitud, oficial, tol):
+    assert float(llamada().valor[magnitud]) == pytest.approx(oficial, rel=tol)
+
+
 def test_ehu_dio_12_con_el_netlist_transcrito():
     # segundo camino del motor: la malla serie de `redes/EHU-DIO-12.net`
     from academic_core.domain.circuits.circuits.spice import parse_spice
@@ -123,5 +149,6 @@ def test_ehu_dio_12_con_el_netlist_transcrito():
 
 def test_recuento():
     casos = {c[0] for c in CATALOGO}
-    assert casos == {"EHU-SEM-01", "EHU-DIO-01", "EHU-DIO-02", "EHU-DIO-02b", "EHU-DIO-05", "EHU-DIO-12"}
-    assert (len(CATALOGO), len(PARCIALES), len(NO_SOPORTADOS)) == (16, 5, 2)
+    assert casos == {"EHU-SEM-01", "EHU-SEM-02", "EHU-DIO-01", "EHU-DIO-02", "EHU-DIO-02b", "EHU-DIO-05",
+                     "EHU-DIO-12"}
+    assert (len(CATALOGO), len(DISCREPANCIAS), len(PARCIALES), len(NO_SOPORTADOS)) == (35, 1, 3, 1)
