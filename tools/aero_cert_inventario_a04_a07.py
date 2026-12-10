@@ -114,8 +114,11 @@ ITEMS = [
      "entrada/salida en dB de ambas", "ORACULO",
      "tests de dominio F8-P5, oráculo erfinv de QPSK en test_aero_ganancia_codificacion.py y erfc en "
      "tests/test_aero_capa_fisica_extendida.py; sin ejercicio oficial de capa física de satélite (COVERAGE_CATALOG A-06)"),
-    ("PH-02", "A-06", "Shannon: C/N requerida por eficiencia espectral (dB) y tasa máxima teórica",
-     "ORACULO", "tests de dominio F8-P5, tests/test_aero_capa_fisica_extendida.py (η=1 -> 0 dB) / frontera SIGNALS_LAB; sin caso oficial de satélite"),
+    ("PH-02", "A-06", "Tasa máxima teórica de Shannon C = B·log2(1+SNR) (York CSE3213 Ch.3: "
+     "3000 Hz/3162 -> 34,860 bps y 1 MHz/63 -> 6 Mbps impresos)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_york_shannon.py"),
+    ("PH-02b", "A-06", "C/N requerida por eficiencia espectral (inversa de Shannon en dB)",
+     "ORACULO", "tests de dominio (eta=1 -> 0 dB en tests/test_aero_capa_fisica_extendida.py); sin caso oficial"),
     ("PH-03", "A-06", "Ganancia de codificación con la curva del código como dato", "PUBLICADA",
      "tests/test_aero_ganancia_codificacion.py (tutorial Langton «Link Budgets», no examen ni norma)"),
     ("PH-04", "A-06", "Ganancia de procesado CDMA: requerida y DS-CDMA (NPTEL S6-P2, S6-P3)", "OFICIAL", ENL),

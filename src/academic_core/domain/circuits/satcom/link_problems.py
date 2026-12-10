@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.circuits.comms.metrics import ber_bfsk, ber_bpsk, ber_ook, ber_qpsk, from_db10, to_db10
+from academic_core.domain.circuits.comms.metrics import ber_bfsk, ber_bpsk, ber_ook, ber_qpsk, from_db10, shannon_capacity, to_db10
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
 from academic_core.domain.circuits.satcom.antennas import circular_area_m2, gain_linear_from_aperture
@@ -785,6 +785,14 @@ def spectral_efficiency_bps_per_hz(*, bit_rate_bps: object, occupied_bandwidth_m
     rb = _pos(bit_rate_bps, "tasa binaria")
     b = _pos(occupied_bandwidth_mhz, "ancho ocupado")
     return make_context().divide(rb, make_context().multiply(b, _MHZ))
+
+
+def shannon_capacity_bps(*, bandwidth_hz: object, snr_linear: object) -> Decimal:
+    """Capacidad de Shannon C = B·log2(1 + SNR) en bit/s, con B en Hz y la SNR lineal como
+    dato del enunciado (primitiva comms.metrics)."""
+    b = _pos(bandwidth_hz, "ancho de banda")
+    snr = _nonneg(snr_linear, "SNR lineal")
+    return shannon_capacity(b, snr).value
 
 
 def shannon_required_cn_db(*, spectral_efficiency: object) -> Decimal:

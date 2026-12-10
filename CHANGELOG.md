@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: validación oficial Shannon (York CSE3213 Ch.3, PH-02)
+
+- Motor: `shannon_capacity_bps` (B·log2(1+SNR) con SNR lineal como dato) en `satcom/link_problems.py`.
+- Test oficial `tests/test_aero_validacion_oficial_york_shannon.py`: línea telefónica 3000 Hz/SNR 3162 -> 34,860 bps y canal 1 MHz/SNR 63 -> 6 Mbps impresos, con tolerancias desde el redondeo de la fuente.
+- Inventario: PH-02 se divide en PH-02 (OFICIAL, tasa máxima) y PH-02b (ORACULO, C/N requerida). Total 56 ítems, 32 OFICIAL, 20 pendientes (split neutro en el total).
+
+
 ## 2026-12-10 — AerospaceLab: validación oficial Toronto/Sklar y UPM (EN-03/EN-05b); DG-02/DG-05 a NA
 
 - Motor: `gain_from_diameter_db`, `link_margin_gt_db` y `downlink_ebno_margin_db` (núcleo G/T común, pérdidas por componentes sumadas por el motor) en `satcom/link_problems.py`.
