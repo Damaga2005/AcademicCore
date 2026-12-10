@@ -76,9 +76,9 @@ ITEMS = [
      "(puntos de definición 3/12 dB, oráculo float, cruzadas UNSUPPORTED); sin caso oficial"),
     ("EN-16", "A-04", "TCP sobre satélite: arranque lento, RTO y caudal por ventana (NPTEL S8-P1/P2/P6/P8; "
      "KB = 1000 B declarado)", "OFICIAL", ENL),
-    ("EN-17", "A-04", "Sesgo de reloj GPS con la posición dada (NPTEL S8-P9, oficial) y posición+sesgo "
-     "desde seudorrangos por Gauss-Newton Decimal (≥4 satélites e inicial del enunciado; sin caso oficial)", "PARCIAL",
-     "tests/test_aero_enlace_nptel.py (S8-P9) y tests/test_aero_gnss_posicion.py (caso sintético con oráculo float, singular y sin convergencia UNSUPPORTED)"),
+    ("EN-17", "A-04", "Sesgo de reloj GPS y posición+sesgo desde seudorrangos (NPTEL S8-P9 con posición "
+     "dada; ejemplo resuelto GMU MATH 447 con Newton multivariado: coordenadas y sesgo impresos)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_gmu_gps.py"),
     ("EN-18", "A-04", "Cadena Friis de espacio profundo desde el enunciado: ganancia por diámetro/"
      "eficiencia, FSPL y potencia recibida (Toronto Mars Pathfinder X-band: 68.0 dBi, 276.6 dB y "
      "-174.6 dBW impresos a 191×10⁶ km y 8.42 GHz)", "OFICIAL",

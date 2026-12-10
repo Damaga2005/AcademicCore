@@ -20,6 +20,7 @@ con extracción de texto. Las fechas son de descarga.
 | UPM ESAT, *Link budget exercise* (cubesat, con solución) | EN-05b, EN-15 (polarización) | `tests/test_aero_validacion_oficial_upm_cubesat.py` |
 | NPTEL noc17-ec14 (ya estaba) | EN/RU/PH/DG mayoritarios | `tests/test_aero_enlace_nptel.py` y afines |
 | Elmasry, *Tactical Wireless Communications and Networks* (Wiley 2012) §6.4 | EN-19 (retardo GEO 120/240 ms) | `tests/test_aero_validacion_oficial_elmasry_retardo.py` |
+| George Mason Univ. MATH 447, «Solving the GPS Equations» (ejemplo resuelto) | EN-17 (posición+sesgo GPS) | `tests/test_aero_validacion_oficial_gmu_gps.py` |
 | GATE EC 2014 Set-1 Q51 y 2016 Set-1 Q49 (papeles+claves IIT vía espejo Byju's) | PH-01c (combining √2 y repetición ×3) | `tests/test_aero_validacion_oficial_gate_ber.py` |
 
 ## Fuentes buscadas y *rechazadas* (con motivo)

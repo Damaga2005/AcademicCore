@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: solver GPS validado con ejemplo de George Mason (EN-17)
+
+- Test oficial `tests/test_aero_validacion_oficial_gmu_gps.py` (MATH 447: 4 satélites y tiempos impresos, solución (−41.772709, −16.789194, 6370.059559) km y sesgo −0.003201 s reproducida a 2e-6 km / 1e-6 s). EN-17 pasa de PARCIAL a OFICIAL. Total 61 ítems, 40 OFICIAL, **15 pendientes**.
+
+
 ## 2026-12-10 — AerospaceLab: BER validada con GATE (PH-01c)
 
 - Motor: `coherent_combining_ber_argument_multiplier` (√n) y `repetition_code_ber` (mayoría, n impar) en `satcom/link_problems.py`.
