@@ -207,6 +207,11 @@ FEM 2D/3D y uniones, fatiga espectral, y validación oficial (ORACULO; puertas s
   verificado contra voladizo y biapoyada analíticos PL³/3EI y PL³/48EI.
 - **FEM 2D CST** de tensiones planas verificado con patch test de tensión uniforme
   (σx exacta en ambos elementos, contracción de Poisson exacta).
+- **Viga con carga distribuida** uniforme (vector de cargas consistente de Hermite):
+  voladizo y biapoyada reproducen wL⁴/8EI y 5wL⁴/384EI exactos en nodos.
+- **FEM Q4 bilineal** (Gauss 2×2) con patch test superado, y **conducción térmica
+  1D** estacionaria con fuentes nodales, Dirichlet y convección (Robin), contra
+  perfil lineal y resistencias térmicas en serie.
 
 ### Ampliación 5 (2026-12-10, también sin certificar)
 

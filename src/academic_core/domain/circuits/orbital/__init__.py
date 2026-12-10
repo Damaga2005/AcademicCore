@@ -384,6 +384,12 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     rainflow_cycles,
     rainflow_miner_damage,
 )
+from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
+    FemQuadResult,
+    FemThermalResult,
+    fem_quads_plane_stress,
+    fem_thermal_bar_1d,
+)
 ENGINE_VERSION = "f16-orbital/1"
 
 __all__ = [
@@ -473,5 +479,6 @@ __all__ = [
     "mach_from_area_ratio", "bell_nozzle_contour", "contour_axial_length_m",
     "contour_wall_length_m", "RainflowCycle", "rainflow_cycles", "rainflow_miner_damage",
     "FemBeamResult", "fem_beam_analysis", "beam_max_bending_stress_pa",
-    "FemTriangleResult", "fem_triangles_plane_stress",
+    "FemTriangleResult", "fem_triangles_plane_stress", "FemQuadResult",
+    "fem_quads_plane_stress", "FemThermalResult", "fem_thermal_bar_1d",
 ]

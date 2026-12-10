@@ -2054,7 +2054,8 @@ class FemBeamResult:
 
 
 def fem_beam_analysis(*, elements: tuple, nodal_loads: tuple,
-                      supports: tuple, extreme_fiber_m: object = None) -> FemBeamResult:
+                      supports: tuple, extreme_fiber_m: object = None,
+                      element_uniform_loads_n_m: tuple = ()) -> FemBeamResult:
     """FEM de viga de Euler-Bernoulli con cargas nodales.
 
     Elementos (E_Pa, I_m4, L_m) entre nodos consecutivos; ``nodal_loads`` son pares
@@ -2102,6 +2103,18 @@ def fem_beam_analysis(*, elements: tuple, nodal_loads: tuple,
     rhs_all = []
     for fy, m in loads:
         rhs_all.extend([fy, m])
+    if element_uniform_loads_n_m:
+        if len(element_uniform_loads_n_m) != len(elems):
+            raise _fail(ControlStatus.INVALID, "una carga uniforme por elemento")
+        for idx, q_raw in enumerate(element_uniform_loads_n_m):
+            q_load = _dec(q_raw, "carga uniforme")
+            length = elems[idx][2]
+            f_eq = [ctx.divide(ctx.multiply(q_load, length), 2),
+                    ctx.divide(ctx.multiply(q_load, ctx.multiply(length, length)), 12),
+                    ctx.divide(ctx.multiply(q_load, length), 2),
+                    ctx.minus(ctx.divide(ctx.multiply(q_load, ctx.multiply(length, length)), 12))]
+            for a in range(4):
+                rhs_all[2 * idx + a] = ctx.add(rhs_all[2 * idx + a], f_eq[a])
     fixed = set()
     for node, (fix_v, fix_t) in enumerate(supports):
         if fix_v:
@@ -2135,6 +2148,11 @@ def fem_beam_analysis(*, elements: tuple, nodal_loads: tuple,
                       ctx.divide(ctx.multiply(4, ei), length)]
         m_start = sum((ctx.multiply(ke_row_start[k], local[k]) for k in range(4)), _D(0))
         m_end = sum((ctx.multiply(ke_row_end[k], local[k]) for k in range(4)), _D(0))
+        if element_uniform_loads_n_m:
+            q_load = _dec(element_uniform_loads_n_m[idx], "carga uniforme")
+            ql2_12 = ctx.divide(ctx.multiply(q_load, l2), 12)
+            m_start = ctx.subtract(m_start, ql2_12)
+            m_end = ctx.add(m_end, ql2_12)
         end_moments.append((m_start, m_end))
     return FemBeamResult(
         tuple(disp[0::2]), tuple(disp[1::2]), tuple(end_moments), reactions)
@@ -2269,3 +2287,199 @@ def _vec2_dec(value: object) -> tuple:
     if len(v) != 2:
         raise _fail(ControlStatus.INVALID, "nodo: 2 coordenadas")
     return v
+
+# --- FEM 2D Q4 (bilinear) de tensiones planas y conducción térmica 1D --------------------------
+
+@dataclass(frozen=True)
+class FemQuadResult:
+    displacements_m: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+def fem_quads_plane_stress(*, nodes: tuple, elements: tuple, thickness_m: object,
+                           youngs_modulus_pa: object, poisson_ratio: object,
+                           nodal_forces_n: tuple,
+                           fixed_nodes: tuple = (),
+                           fixed_dofs: tuple = ()) -> FemQuadResult:
+    """FEM 2D de tensiones planas con cuadriláteros Q4 bilineales (Gauss 2×2).
+
+    Nodos y elementos en orden antihorario local (−1,−1),(1,−1),(1,1),(−1,1).
+    Tensiones recuperadas en el centroide del elemento. Resto de convenciones como
+    en ``fem_triangles_plane_stress``."""
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    thick = _pos(thickness_m, "espesor")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = [_vec2_dec(p) for p in nodes]
+    ctx = make_context()
+    denom = ctx.subtract(1, ctx.multiply(nu, nu))
+    dmat = [[ctx.divide(e_mod, denom), ctx.divide(ctx.multiply(e_mod, nu), denom), _D(0)],
+            [ctx.divide(ctx.multiply(e_mod, nu), denom), ctx.divide(e_mod, denom), _D(0)],
+            [_D(0), _D(0), ctx.divide(ctx.multiply(e_mod, ctx.subtract(1, nu)), ctx.multiply(2, denom))]]
+    ndof = 2 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    gauss = ctx.divide(1, decimal_sqrt(3))
+    gauss_pts = [(ctx.minus(gauss), ctx.minus(gauss)), (gauss, ctx.minus(gauss)),
+                 (gauss, gauss), (ctx.minus(gauss), gauss)]
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    elem_data = []
+    for quad in elements:
+        if len(quad) != 4:
+            raise _fail(ControlStatus.INVALID, "elemento cuadrilátero de 4 nodos")
+        idx = []
+        for node in quad:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        dofs = []
+        for node in idx:
+            dofs.extend([2 * node, 2 * node + 1])
+        ke = [[_D(0)] * 8 for _ in range(8)]
+
+        def b_at(xi, eta, coords=coords):
+            dn_dxi, dn_deta = [], []
+            for sx, sy in corners:
+                dn_dxi.append(ctx.multiply(_D("0.25") * sx, ctx.add(1, ctx.multiply(sy, eta))))
+                dn_deta.append(ctx.multiply(_D("0.25") * sy, ctx.add(1, ctx.multiply(sx, xi))))
+            dx_dxi = sum((ctx.multiply(dn_dxi[k], coords[k][0]) for k in range(4)), _D(0))
+            dy_dxi = sum((ctx.multiply(dn_dxi[k], coords[k][1]) for k in range(4)), _D(0))
+            dx_deta = sum((ctx.multiply(dn_deta[k], coords[k][0]) for k in range(4)), _D(0))
+            dy_deta = sum((ctx.multiply(dn_deta[k], coords[k][1]) for k in range(4)), _D(0))
+            det = ctx.subtract(ctx.multiply(dx_dxi, dy_deta), ctx.multiply(dy_dxi, dx_deta))
+            if det == 0:
+                raise _fail(ControlStatus.INVALID, "elemento degenerado (Jacobiano 0)")
+            bmat = [[_D(0)] * 8 for _ in range(3)]
+            for k in range(4):
+                dn_dx = ctx.divide(ctx.subtract(ctx.multiply(dy_deta, dn_dxi[k]),
+                                                ctx.multiply(dy_dxi, dn_deta[k])), det)
+                dn_dy = ctx.divide(ctx.subtract(ctx.multiply(dx_dxi, dn_deta[k]),
+                                                ctx.multiply(dx_deta, dn_dxi[k])), det)
+                bmat[0][2 * k] = dn_dx
+                bmat[1][2 * k + 1] = dn_dy
+                bmat[2][2 * k] = dn_dy
+                bmat[2][2 * k + 1] = dn_dx
+            return bmat, ctx.abs(det)
+
+        for xi, eta in gauss_pts:
+            bmat, detj = b_at(xi, eta, coords)
+            for a in range(8):
+                for bb in range(8):
+                    acc = _D(0)
+                    for i in range(3):
+                        for j in range(3):
+                            acc = ctx.add(acc, ctx.multiply(ctx.multiply(bmat[i][a], dmat[i][j]),
+                                                            bmat[j][bb]))
+                    ke[a][bb] = ctx.add(ke[a][bb], ctx.multiply(ctx.multiply(thick, detj), acc))
+        for a in range(8):
+            for bb in range(8):
+                stiff[dofs[a]][dofs[bb]] = ctx.add(stiff[dofs[a]][dofs[bb]], ke[a][bb])
+        elem_data.append((dofs, b_at, coords))
+    rhs_all = []
+    for fx_raw, fy_raw in nodal_forces_n:
+        rhs_all.extend([_dec(fx_raw, "Fx"), _dec(fy_raw, "Fy")])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([2 * node, 2 * node + 1])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(2 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, b_at, coords in elem_data:
+        bmat, _detj = b_at(_D(0), _D(0), coords)
+        local = [disp[d] for d in dofs]
+        strain = [sum((ctx.multiply(bmat[i][k], local[k]) for k in range(8)), _D(0))
+                  for i in range(3)]
+        stresses.append(tuple(
+            sum((ctx.multiply(dmat[i][j], strain[j]) for j in range(3)), _D(0))
+            for i in range(3)))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_pairs = tuple((disp[2 * i], disp[2 * i + 1]) for i in range(n_nodes))
+    return FemQuadResult(disp_pairs, tuple(stresses), reactions)
+
+
+@dataclass(frozen=True)
+class FemThermalResult:
+    temperatures_k: tuple
+    element_heat_flux_w_m2: tuple
+
+
+def fem_thermal_bar_1d(*, elements: tuple, nodal_heat_sources_w: tuple,
+                       fixed_temperatures_k: tuple = (),
+                       convection_bc: tuple = ()) -> FemThermalResult:
+    """FEM de conducción térmica estacionaria 1D (barra axial).
+
+    Elementos (k_W_mK, A_m2, L_m) entre nodos consecutivos. Fuentes de calor nodales
+    en W (positivas entrando). ``fixed_temperatures_k``: pares (nodo, T). BC de
+    convección: ternas (nodo, hA_W_K, T_inf) que añaden hA·T al sistema y hA·T_inf
+    al lado derecho. Flujos por elemento q'' = −k·dT/dx (constante por elemento)."""
+    if not elements:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un elemento")
+    n_nodes = len(elements) + 1
+    if len(nodal_heat_sources_w) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuente de calor por nodo")
+    ctx = make_context()
+    elems = [(_pos(k, "k"), _pos(a, "A"), _pos(l, "L")) for k, a, l in elements]
+    sources = [_dec(q, "fuente de calor") for q in nodal_heat_sources_w]
+    stiff = [[_D(0)] * n_nodes for _ in range(n_nodes)]
+    ks = []
+    for idx, (k_cond, area, length) in enumerate(elems):
+        g = ctx.divide(ctx.multiply(k_cond, area), length)
+        ks.append(g)
+        stiff[idx][idx] = ctx.add(stiff[idx][idx], g)
+        stiff[idx + 1][idx + 1] = ctx.add(stiff[idx + 1][idx + 1], g)
+        stiff[idx][idx + 1] = ctx.subtract(stiff[idx][idx + 1], g)
+        stiff[idx + 1][idx] = ctx.subtract(stiff[idx + 1][idx], g)
+    rhs = list(sources)
+    for node, ha_raw, t_inf_raw in convection_bc:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo de convección fuera de rango: {node}")
+        ha = _nonneg(ha_raw, "hA")
+        t_inf = _dec(t_inf_raw, "T_inf")
+        stiff[node][node] = ctx.add(stiff[node][node], ha)
+        rhs[node] = ctx.add(rhs[node], ctx.multiply(ha, t_inf))
+    temps = [_D(0)] * n_nodes
+    fixed = {}
+    for node, t_raw in fixed_temperatures_k:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed[node] = _dec(t_raw, "temperatura fija")
+    for node, val in fixed.items():
+        temps[node] = val
+    free = [i for i in range(n_nodes) if i not in fixed]
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        adj_rhs = []
+        for i in free:
+            adj = rhs[i]
+            for j, val in fixed.items():
+                adj = ctx.subtract(adj, ctx.multiply(stiff[i][j], val))
+            adj_rhs.append(adj)
+        sol = _solve(sub, adj_rhs, ctx)
+        for node, val in zip(free, sol):
+            temps[node] = val
+    fluxes = []
+    for idx, (k_cond, _area, length) in enumerate(elems):
+        grad = ctx.divide(ctx.subtract(temps[idx + 1], temps[idx]), length)
+        fluxes.append(ctx.minus(ctx.multiply(k_cond, grad)))
+    return FemThermalResult(tuple(temps), tuple(fluxes))

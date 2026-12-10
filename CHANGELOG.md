@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: séptima capa (viga distribuida, Q4, térmica 1D)
+
+- Carga distribuida uniforme consistente en FEM de viga (soluciones exactas de voladizo/biapoyada).
+- Elemento Q4 bilinear de tensiones planas (patch test) y FEM térmico 1D con convección.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — AerospaceLab: sexta capa (rainflow/Miner, FEM viga, FEM CST 2D)
 
 - Rainflow de 3 puntos + Miner desde serie; FEM Euler-Bernoulli nodal; FEM CST tensiones planas con patch test.
