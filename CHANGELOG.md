@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: canal de Loo y flujo solar RJ (EN-15/RU-07)
+
+- Motor: `loo_average_ber_bpsk` (directa lognormal + difusa Rayleigh, integración sobre el shadowing con la BER Rice interna; s=0 se reduce a Rice) y `solar_flux_density_w_m2_hz` (disco uniforme RJ con Tb como dato) en `satcom/link_problems.py`; núcleo Craig de Rice parametrizable en paneles.
+- Tests `tests/test_aero_loo_sol.py`: oráculo float por integración adaptativa (quad sobre shadowing × Craig) e identidad Loo(s=0)=Rice. Sin caso oficial: EN-15 y RU-07 siguen PARCIAL. La puerta sigue en NO CERTIFICADO (16 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: límite de Shannon (Berkeley) y beamwidth (lab EEEN 566) validados
 
 - Motor: `shannon_min_ebno_db` (límite η→0 de la inversa de Shannon) en `satcom/link_problems.py`.

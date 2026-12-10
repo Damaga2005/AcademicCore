@@ -1133,6 +1133,25 @@ def required_ebno_db_for_ber(*, scheme: object, target_ber: object) -> Decimal:
     return to_db10(required_ebno_from_ber(scheme, _dec(target_ber, "BER objetivo")))
 
 
+
+def _rice_ber_craig(gbar: Decimal, k_rice: Decimal, panels: int, ctx) -> Decimal:
+    """Integral de Craig de la BER Rice media (Simpson Decimal con ``panels`` subintervalos)."""
+    one_k = ctx.add(1, k_rice)
+    h = ctx.divide(ctx.divide(decimal_pi(), 2), panels)
+    total = _D(0)
+    for i in range(panels + 1):
+        if i == 0:
+            continue  # límite en φ=0: sen→0, M→0 para γbar>0
+        phi = ctx.multiply(h, i)
+        s = decimal_sin(phi)
+        u = ctx.divide(gbar, ctx.multiply(s, s))
+        denom = ctx.add(one_k, u)
+        mgf = ctx.multiply(ctx.divide(one_k, denom),
+                           ctx.exp(ctx.minus(ctx.divide(ctx.multiply(k_rice, u), denom))))
+        w = 1 if i in (0, panels) else (4 if i % 2 else 2)
+        total = ctx.add(total, ctx.multiply(w, mgf))
+    return ctx.divide(ctx.multiply(ctx.divide(total, 3), h), decimal_pi())
+
 def rice_average_ber_bpsk(*, average_ebno_db: object, rice_k: object) -> Decimal:
     """BER media de BPSK sobre canal Rice (K en lineal como dato, Eb/N0 media en dB).
 
@@ -1144,23 +1163,62 @@ def rice_average_ber_bpsk(*, average_ebno_db: object, rice_k: object) -> Decimal
     ebno_db = _dec(average_ebno_db, "Eb/N0 media")
     k_rice = _nonneg(rice_k, "factor K de Rice")
     ctx = make_context()
+    return _rice_ber_craig(from_db10(ebno_db), k_rice, 1440, ctx)
+
+
+
+def loo_average_ber_bpsk(*, average_ebno_db: object, direct_mean_power_db: object,
+                         shadowing_std_db: object) -> Decimal:
+    """BER media BPSK sobre canal de Loo (modelo declarado, sin caso oficial todavía).
+
+    Componente directa con potencia lognormalmente sombreada y componente difusa Rayleigh
+    de potencia media normalizada a 1: con v = ln(P_directa/P_difusa) ~ N(m, s²),
+    m = direct_mean_power_db·ln(10)/10 y s = shadowing_std_db·ln(10)/10 (dB -> neperios de
+    potencia). Condicionado a v, el canal es Rice con K = e^v y Eb/N0 media
+    γbar·(e^v+1)/(E[e^v]+1), E[e^v] = exp(m+s²/2); Pb = E_v[Pb_Rice] por Simpson sobre
+    [m−6s, m+6s] (interior Craig con 180 paneles). s = 0 se reduce a Rice con K = e^m."""
+    ebno_db = _dec(average_ebno_db, "Eb/N0 media")
+    mean_db = _dec(direct_mean_power_db, "media directa (dB)")
+    std_db = _nonneg(shadowing_std_db, "desviación de shadowing (dB)")
+    ctx = make_context()
     gbar = from_db10(ebno_db)
-    one_k = ctx.add(1, k_rice)
-    panels = 1440
-    h = ctx.divide(ctx.divide(decimal_pi(), 2), panels)
+    conv = ctx.divide(ctx.ln(10), 10)
+    m = ctx.multiply(mean_db, conv)
+    s = ctx.multiply(std_db, conv)
+    mean_direct = ctx.exp(ctx.add(m, ctx.divide(ctx.multiply(s, s), 2)))
+    if s == 0:
+        return _rice_ber_craig(gbar, ctx.exp(m), 1440, ctx)
+    panels = 160
+    lo = ctx.subtract(m, ctx.multiply(6, s))
+    h = ctx.divide(ctx.multiply(12, s), panels)
+    norm = ctx.multiply(s, ctx.sqrt(ctx.multiply(2, decimal_pi())))
     total = _D(0)
     for i in range(panels + 1):
-        if i == 0:
-            continue  # límite en φ=0: sen→0, M→0 para γbar>0 (peso de Simpson 1 pero valor 0)
-        phi = ctx.multiply(h, i)
-        s = decimal_sin(phi)
-        u = ctx.divide(gbar, ctx.multiply(s, s))
-        denom = ctx.add(one_k, u)
-        mgf = ctx.multiply(ctx.divide(one_k, denom),
-                           ctx.exp(ctx.minus(ctx.divide(ctx.multiply(k_rice, u), denom))))
+        v = ctx.add(lo, ctx.multiply(h, i))
+        z = ctx.divide(ctx.subtract(v, m), s)
+        pdf = ctx.divide(ctx.exp(ctx.minus(ctx.divide(ctx.multiply(z, z), 2))), norm)
+        if pdf == 0:
+            continue
+        k_rice = ctx.exp(v)
+        g_cond = ctx.multiply(gbar, ctx.divide(ctx.add(k_rice, 1), ctx.add(mean_direct, 1)))
+        ber = _rice_ber_craig(g_cond, k_rice, 180, ctx)
         w = 1 if i in (0, panels) else (4 if i % 2 else 2)
-        total = ctx.add(total, ctx.multiply(w, mgf))
-    return ctx.divide(ctx.multiply(ctx.divide(total, 3), h), decimal_pi())
+        total = ctx.add(total, ctx.multiply(w, ctx.multiply(pdf, ber)))
+    return ctx.multiply(ctx.divide(total, 3), h)
+
+
+def solar_flux_density_w_m2_hz(*, brightness_temperature_k: object, frequency_ghz: object) -> Decimal:
+    """Densidad de flujo espectral del Sol como disco uniforme Rayleigh-Jeans:
+    S = (2k·Tb/λ²)·Ω_sol, Ω_sol = π(R_sol/AU)² con R_sol nominal IAU 6.957E8 m y UA exacta.
+    Tb es dato del enunciado (p. ej. orden 1E4 K a 10 GHz en la Rec. UIT-R P.372, sin
+    eyecciones ni ciclo solar): modelo declarado, no efeméride ni flujo medido."""
+    tb = _pos(brightness_temperature_k, "temperatura de brillo")
+    f = _pos(frequency_ghz, "frecuencia")
+    ctx = make_context()
+    lam = wavelength_m(ctx.multiply(f, _GHZ))
+    omega = ctx.multiply(decimal_pi(), ctx.power(ctx.divide(_D("6.957E8"), _D("149597870700")), 2))
+    return ctx.multiply(ctx.divide(ctx.multiply(ctx.multiply(2, boltzmann_k()), tb),
+                                   ctx.multiply(lam, lam)), omega)
 
 
 def coherent_combining_ber_argument_multiplier(*, n_channels: object) -> Decimal:

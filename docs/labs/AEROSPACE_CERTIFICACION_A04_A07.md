@@ -51,7 +51,7 @@ La lista ítem a ítem, con su evidencia, es la salida completa de la puerta (se
 | BER/Shannon de frontera SIGNALS sin ejercicio oficial de satélite | PH-01, PH-02c | ORACULO |
 | Saleh AM/AM-AM/PM con coeficientes como datos, sin caso oficial | PH-14b | ORACULO |
 | Ganancia de codificación solo con tutorial publicado | PH-03 | PUBLICADA |
-| El test aporta un dato derivado o el alcance está a medias | EN-13 (diversidad como dato), EN-15 (pointing/polarización/Rayleigh/BER Rice con modelo; Loo no), EN-20 (C/I adyacente compuesto, sin caso oficial), PH-13 (roll-off y eficiencia espectral con entrada, sin caso oficial), PH-12b (ALOHA: intentos/retardo con back-off fijo sí; política real no), RU-07 (componentes sí, incl. Sol atenuado por patrón; modelo de flujo solar no) | PARCIAL |
+| El test aporta un dato derivado o el alcance está a medias | EN-13 (diversidad como dato), EN-15 (pointing/polarización/Rayleigh/Rice/Loo declarado con modelo; sin caso oficial), EN-20 (C/I adyacente compuesto, sin caso oficial), PH-13 (roll-off y eficiencia espectral con entrada, sin caso oficial), PH-12b (ALOHA: intentos/retardo con back-off fijo sí; política real no), RU-07 (componentes sí, incl. flujo RJ solar y Sol atenuado por patrón; efeméride no) | PARCIAL |
 | No implementado | EN-23 (E0/interfaz de enlace), PH-15 (preguntas NPTEL excluidas S6-P1/S6-P8/S7-P8/S7-P10) | HUECO |
 
 ## Cómo reproducir

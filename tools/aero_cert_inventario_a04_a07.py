@@ -72,7 +72,7 @@ ITEMS = [
      "modelo declarado, no es P.618)", "OFICIAL", ENL),
     ("EN-15", "A-04", "Pérdidas misceláneas tipadas sumadas (LossEntry) y modelos de apuntamiento "
      "(parabólica 12·(θ/θ_3dB)²), de polarización lineal ideal (cos²φ), de multicamino Rayleigh "
-     "(margen/outage) y BER media Rice (Craig+MGF, K como dato); Loo sin modelo", "PARCIAL",
+     "(margen/outage), BER media Rice (Craig+MGF) y BER media Loo (modelo declarado, shadowing lognormal)", "PARCIAL",
      "tests/test_f8p5_satcom.py (suma y límites) y tests/test_aero_perdidas_apunt_polariz.py "
      "(puntos de definición 3/12 dB, oráculo float, cruzadas UNSUPPORTED); sin caso oficial"),
     ("EN-16", "A-04", "TCP sobre satélite: arranque lento, RTO y caudal por ventana (NPTEL S8-P1/P2/P6/P8; "
@@ -118,7 +118,7 @@ ITEMS = [
      "respuesta oficial gruesa, la identidad salida(T1)-salida(T2) está en el test)", "OFICIAL", ENL),
     ("RU-07", "A-05", "Temperatura de antena por componentes: cielo por absorción, spillover "
      "(fracción x T_suelo), cósmica y Sol (S·Ae/(2k) con el flujo como dato, atenuado por el "
-     "patrón según la separación angular antena-Sol), sumadas; sin modelo de flujo solar", "PARCIAL",
+     "patrón según la separación angular antena-Sol), sumadas; flujo RJ de disco con Tb como dato y sin efeméride de flujo", "PARCIAL",
      "tests/test_aero_temperatura_cielo.py, tests/test_aero_componentes_ruido.py y tests/test_aero_temperatura_sol.py "
      "(oráculos float); sin caso oficial (NPTEL S1-P1 sigue excluida)"),
     ("RU-08", "A-05", "Conversiones figura de ruido <-> temperatura equivalente <-> factor (compuestas en "
