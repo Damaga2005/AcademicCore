@@ -67,8 +67,8 @@ ITEMS = [
     ("EN-14", "A-04", "Atenuación por lluvia uniforme simplificada de enunciado (NPTEL S4-P3; "
      "modelo declarado, no es P.618)", "OFICIAL", ENL),
     ("EN-15", "A-04", "Pérdidas misceláneas tipadas sumadas (LossEntry) y modelos de apuntamiento "
-     "(parabólica 12·(θ/θ_3dB)²), de polarización lineal ideal (cos²φ) y de multicamino Rayleigh "
-     "(margen/outage); Rice/Loo sin modelo", "PARCIAL",
+     "(parabólica 12·(θ/θ_3dB)²), de polarización lineal ideal (cos²φ), de multicamino Rayleigh "
+     "(margen/outage) y BER media Rice (Craig+MGF, K como dato); Loo sin modelo", "PARCIAL",
      "tests/test_f8p5_satcom.py (suma y límites) y tests/test_aero_perdidas_apunt_polariz.py "
      "(puntos de definición 3/12 dB, oráculo float, cruzadas UNSUPPORTED); sin caso oficial"),
     ("EN-16", "A-04", "TCP sobre satélite: arranque lento, RTO y caudal por ventana (NPTEL S8-P1/P2/P6/P8; "

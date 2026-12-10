@@ -1086,6 +1086,36 @@ def required_ebno_db_for_ber(*, scheme: object, target_ber: object) -> Decimal:
         raise _fail(ControlStatus.INVALID, "esquema: str (bpsk/qpsk/bfsk/ook)")
     return to_db10(required_ebno_from_ber(scheme, _dec(target_ber, "BER objetivo")))
 
+
+def rice_average_ber_bpsk(*, average_ebno_db: object, rice_k: object) -> Decimal:
+    """BER media de BPSK sobre canal Rice (K en lineal como dato, Eb/N0 media en dB).
+
+    Representación de Craig con la MGF de Laplace de la SNR Rice:
+    Pb = (1/π)·∫0^{π/2} M(1/sen²φ) dφ,
+    M(u) = (1+K)/(1+K+u·γbar) · exp(−K·u·γbar/(1+K+u·γbar)).
+    Integración de Simpson en Decimal (1440 subintervalos; en φ = 0 el integrando vale 0
+    para γbar > 0). K = 0 recupera Rayleigh: ½(1−√(γbar/(1+γbar)))."""
+    ebno_db = _dec(average_ebno_db, "Eb/N0 media")
+    k_rice = _nonneg(rice_k, "factor K de Rice")
+    ctx = make_context()
+    gbar = from_db10(ebno_db)
+    one_k = ctx.add(1, k_rice)
+    panels = 1440
+    h = ctx.divide(ctx.divide(decimal_pi(), 2), panels)
+    total = _D(0)
+    for i in range(panels + 1):
+        if i == 0:
+            continue  # límite en φ=0: sen→0, M→0 para γbar>0 (peso de Simpson 1 pero valor 0)
+        phi = ctx.multiply(h, i)
+        s = decimal_sin(phi)
+        u = ctx.divide(gbar, ctx.multiply(s, s))
+        denom = ctx.add(one_k, u)
+        mgf = ctx.multiply(ctx.divide(one_k, denom),
+                           ctx.exp(ctx.minus(ctx.divide(ctx.multiply(k_rice, u), denom))))
+        w = 1 if i in (0, panels) else (4 if i % 2 else 2)
+        total = ctx.add(total, ctx.multiply(w, mgf))
+    return ctx.divide(ctx.multiply(ctx.divide(total, 3), h), decimal_pi())
+
 # --- No linealidad, sincronización y adquisición (semana 7) ----------------------------------
 
 def intermodulation_products_mhz(*, f1_mhz: object, f2_mhz: object, max_order: int) -> tuple:

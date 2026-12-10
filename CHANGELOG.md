@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: BER media sobre canal Rice (EN-15)
+
+- Motor: `rice_average_ber_bpsk` en `satcom/link_problems.py` (representación de Craig + MGF de Laplace Rice, Simpson en Decimal con 1440 paneles; K=0 recupera Rayleigh).
+- Tests `tests/test_aero_rice_ber.py`: contra integración adaptativa (quad) de la pdf Rice × Q en float para K = 0…100, límite Rayleigh cerrado y dominio. Nota: una primera serie de mezcla de Poisson fue refutada por el oráculo (BER > 0.5) y sustituida. Sin caso oficial: EN-15 sigue PARCIAL (Loo sin modelo). La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: geometría solar para la temperatura de Sol (RU-07)
 
 - Motor: `angular_separation_deg` (ley de cosenos esférica en Decimal) y `sun_antenna_temperature_k` (Sol puntual atenuado por la pérdida de apuntamiento del lóbulo principal) en `satcom/link_problems.py`.
