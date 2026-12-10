@@ -183,6 +183,19 @@ lo nuevo (sigue ORACULO). Tests: `tests/test_aero_sgp4.py`,
 **Huecos que quedan:** contorno Rao por características, efeméride de flujo solar,
 estructuras avanzadas (FEM, uniones, fatiga espectral), y validación oficial de
 todo lo construido desde la ampliación 1 (sigue ORACULO; puertas sin cambios).
+
+### Ampliación 4 (2026-12-10, también sin certificar)
+
+- **Contorno bell de tobera** (`orbital/nozzle_contour.py`): aproximación
+  Huzel-Rao declarada (arco de garganta 0.5·rt + cono + Hermite cúbica de retorno
+  a axial, longitud bell = 0.8 × cono equivalente) con Mach isentrópico de Newton
+  desde la relación área-Mach exacta. El MoC completo con reflexiones sigue como
+  hueco declarado: la aproximación no resuelve la red de características.
+- **FEM de barra axial 1D** (ensamblaje y resolución Decimal), **pandeo de placa**
+  y **precarga de tornillo** T = K·d·F.
+
+**Huecos que quedan:** MoC completo de tobera, efeméride de flujo solar,
+FEM 2D/3D y uniones, fatiga espectral, y validación oficial (ORACULO; puertas sin cambios).
 ## 9. Documentos relacionados
 
 - `AEROSPACE_CERTIFICACION_A01_A03.md`: salida completa de la puerta, ítem a ítem.

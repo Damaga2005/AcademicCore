@@ -358,6 +358,22 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     thin_wall_vessel_thickness_m,
     von_mises_mpa,
 )
+from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
+    BoltPreload,
+    FemBarResult,
+    bolt_preload,
+    fem_bar_analysis,
+    plate_buckling_stress_pa,
+)
+from academic_core.domain.circuits.orbital.nozzle_contour import (  # noqa: E402
+    NOZZLE_CONTOUR_VERSION,
+    BellContour,
+    area_mach_ratio,
+    bell_nozzle_contour,
+    contour_axial_length_m,
+    contour_wall_length_m,
+    mach_from_area_ratio,
+)
 ENGINE_VERSION = "f16-orbital/1"
 
 __all__ = [
@@ -442,4 +458,8 @@ __all__ = [
     "batch_od_general", "collision_probability_at_encounter", "euler_buckling_load_n",
     "cantilever_beam_frequency_hz", "thin_wall_vessel_thickness_m", "von_mises_mpa",
     "prandtl_meyer_rad", "mach_from_prandtl_meyer_rad",
+    "FemBarResult", "fem_bar_analysis", "plate_buckling_stress_pa", "BoltPreload",
+    "bolt_preload", "NOZZLE_CONTOUR_VERSION", "BellContour", "area_mach_ratio",
+    "mach_from_area_ratio", "bell_nozzle_contour", "contour_axial_length_m",
+    "contour_wall_length_m",
 ]

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: cuarta capa (contorno bell Huzel-Rao, FEM barra, placa, tornillos)
+
+- Contorno bell con arco de garganta + cono + Hermite (aproximación declarada; MoC completo sigue hueco), Mach área-Mach por Newton.
+- FEM axial 1D, pandeo de placa, precarga de tornillo.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — AerospaceLab: tercera capa (SGP4 deep-space completo + estructuras)
 
 - SGP4 deep-space (dscom/dpper/dsinit/dspace) validado contra python-sgp4: GEO/Molniya/GPS <2.5 m en 30 días. Tres errores de transcripción cazados por comparación de coeficientes con el oráculo Python puro.

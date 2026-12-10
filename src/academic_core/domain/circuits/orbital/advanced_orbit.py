@@ -1689,3 +1689,111 @@ def combined_axial_bending_stress(*, axial_force_n: object, section_area_m2: obj
     s_axial = ctx.divide(force, area)
     s_bend = ctx.divide(ctx.abs(moment), z_mod)
     return CombinedStress(ctx.add(s_axial, s_bend), ctx.subtract(s_axial, s_bend))
+
+# --- FEM de barra axial, pandeo de placa y precarga de tornillo --------------------------------
+
+@dataclass(frozen=True)
+class FemBarResult:
+    """Resultado FEM de barra axial 1D: desplazamientos nodales, fuerza y tensión por
+    elemento, reacciones en apoyos. Unidades SI (m, N, Pa)."""
+    displacements_m: tuple
+    element_forces_n: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+def fem_bar_analysis(*, elements: tuple, nodal_forces_n: tuple,
+                     fixed_nodes: tuple = ()) -> FemBarResult:
+    """FEM de barra axial de 1D (elementos entre nodos consecutivos 0..N).
+
+    Cada elemento es (E_Pa, A_m2, L_m). ``nodal_forces_n`` tiene N+1 entradas (N =
+    número de elementos); ``fixed_nodes`` son los nodos con desplazamiento nulo.
+    Matriz de rigidez por ensamblaje (k = EA/L), resuelta en Decimal."""
+    if not elements:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un elemento")
+    n_nodes = len(elements) + 1
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "un valor de fuerza por nodo")
+    ctx = make_context()
+    elems = []
+    for e_mod_raw, area_raw, len_raw in elements:
+        elems.append((_pos(e_mod_raw, "E del elemento"), _pos(area_raw, "A del elemento"),
+                      _pos(len_raw, "L del elemento")))
+    forces = [_dec(f, "fuerza nodal") for f in nodal_forces_n]
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.add(node)
+    stiff = [[_D(0)] * n_nodes for _ in range(n_nodes)]
+    for idx, (e_mod, area, length) in enumerate(elems):
+        k = ctx.divide(ctx.multiply(e_mod, area), length)
+        stiff[idx][idx] = ctx.add(stiff[idx][idx], k)
+        stiff[idx + 1][idx + 1] = ctx.add(stiff[idx + 1][idx + 1], k)
+        stiff[idx][idx + 1] = ctx.subtract(stiff[idx][idx + 1], k)
+        stiff[idx + 1][idx] = ctx.subtract(stiff[idx + 1][idx], k)
+    free = [i for i in range(n_nodes) if i not in fixed]
+    disp = [_D(0)] * n_nodes
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        rhs = [forces[i] for i in free]
+        sol = _solve(sub, rhs, ctx)
+        for node, val in zip(free, sol):
+            disp[node] = val
+    elem_forces = []
+    elem_stresses = []
+    for idx, (e_mod, area, length) in enumerate(elems):
+        delta = ctx.subtract(disp[idx + 1], disp[idx])
+        force = ctx.multiply(ctx.divide(ctx.multiply(e_mod, area), length), delta)
+        elem_forces.append(force)
+        elem_stresses.append(ctx.divide(force, area))
+    reactions = []
+    for node in range(n_nodes):
+        reactions.append(ctx.subtract(
+            sum((ctx.multiply(stiff[node][j], disp[j]) for j in range(n_nodes)), _D(0)),
+            forces[node]))
+    return FemBarResult(tuple(disp), tuple(elem_forces), tuple(elem_stresses),
+                        tuple(reactions))
+
+
+def plate_buckling_stress_pa(*, youngs_modulus_pa: object, poisson_ratio: object,
+                             thickness_m: object, width_m: object,
+                             buckling_coeff_k: object = 4) -> Decimal:
+    """Tensión crítica de pandeo de placa (compresión uniaxial): σcr = kπ²E/(12(1−ν²))·(t/b)².
+    k = 4 placa simplemente apoyada larga (dato por defecto)."""
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    thick = _pos(thickness_m, "espesor")
+    width = _pos(width_m, "ancho")
+    kfac = _pos(buckling_coeff_k, "coeficiente de pandeo k")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    ctx = make_context()
+    ratio = ctx.divide(thick, width)
+    return ctx.divide(ctx.multiply(ctx.multiply(ctx.multiply(kfac, ctx.multiply(decimal_pi(), decimal_pi())),
+                                               e_mod), ctx.multiply(ratio, ratio)),
+                      ctx.multiply(12, ctx.subtract(1, ctx.multiply(nu, nu))))
+
+
+@dataclass(frozen=True)
+class BoltPreload:
+    preload_n: Decimal
+    tightening_torque_n_m: Decimal
+
+
+def bolt_preload(*, tightening_torque_n_m: object = None, preload_n: object = None,
+                 nominal_diameter_m: object, nut_factor_k: object = _D("0.2")) -> BoltPreload:
+    """Precarga de tornillo: T = K·d·F (K = factor de tuerca como dato, ~0.2 en seco).
+    Exactamente uno de (torque, precarga) debe darse; el otro se calcula."""
+    if (tightening_torque_n_m is None) == (preload_n is None):
+        raise _fail(ControlStatus.INVALID, "dé exactamente uno: par o precarga")
+    diam = _pos(nominal_diameter_m, "diámetro nominal")
+    kfac = _pos(nut_factor_k, "factor de tuerca K")
+    ctx = make_context()
+    if tightening_torque_n_m is not None:
+        torque = _nonneg(tightening_torque_n_m, "par de apriete")
+        preload = ctx.divide(torque, ctx.multiply(kfac, diam))
+    else:
+        preload = _nonneg(preload_n, "precarga")
+        torque = ctx.multiply(ctx.multiply(kfac, diam), preload)
+    return BoltPreload(preload, torque)
