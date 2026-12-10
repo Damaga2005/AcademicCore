@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
+
+- `solve_piecewise_bjt` resuelve el estado con **un** lazo formado solo por fuentes de tensión con KVL compatible: dos BJT saturados en paralelo C-E, diodos iguales ON en paralelo, o un diodo en paralelo con una fuente del mismo valor.
+  - Las tensiones salen exactas del circuito sin la fuente que cierra el lazo. La corriente de esa fuente es libre: se comprueba con una fuente de 1 A que no mueve ninguna tensión, y cada condición del estado es afín en ella.
+  - El intervalo de repartos válidos es exacto: `SolucionTramosBJT.reparto_indeterminado`, más `otros_repartos` para los otros estados consistentes. Esas corrientes no se dan como número: `corriente()` y `potencia_absorbida()` lanzan `ModeloInconsistente`.
+  - Con KVL contradictoria, el estado se refuta. Con más de un lazo, o con fuentes controladas en el lazo, va a `sin_resolver` y no se refuta.
+- `SolucionTramosBJT.otros_estados` lista los otros estados consistentes. En paralelo, los extremos del reparto (un elemento en la frontera de otro estado) aparecen como alternativas.
+- Antes el estado se descartaba siempre (en un NOR RTL de dos BJT, `ModeloInconsistente`). Pruebas en `tests/test_circuits_tramos_bjt.py`, con valores deducidos a mano; ningún ejercicio oficial lo usa.
+- `tests/test_circuits_mos_vaciamiento.py` ya no fija la precisión `Decimal` global: dejaba `prec = 50` en el proceso.
+- Las cuatro transcripciones oficiales de tramos llevan la marca `local-only` de §19.1.
+
 ## 2026-12-09 — Circuitos: problemas inversos con elementos a tramos (`inverso_tramos`)
 
 - Nuevo `academic_core.domain.circuits.circuits.inverso_tramos`.
@@ -33,7 +44,7 @@
   - Una fila con otro estado consistente que da otro bit, o con soluciones del OP no lineal que no se pueden mirar, es ambigua, y entonces no se nombra la función. Para eso `SolucionTramosBJT.otras_tensiones` guarda las tensiones de los otros estados consistentes.
   - UMA-16 y 18 (función **NOR**) pasan de parcial a **coincide** (`CATALOGO_FUNCION` en `tests/test_circuits_mos_tramos_oficial.py`).
   - Unitarias en `tests/test_circuits_tramos_bjt.py`: NOT y NOR RTL contra la fórmula cerrada, AND de diodos con dos y tres entradas, un nivel, tres niveles, umbral dado, una función sin nombre y rechazos.
-  - Límite anotado con prueba: dos BJT saturados en paralelo (C-E) dejan el MNA singular y se falla cerrado.
+  - Límite anotado con prueba: dos BJT saturados en paralelo (C-E) dejan el MNA singular y se falla cerrado (tratado el 2026-12-10, ver arriba).
 - `tramos_bjt.intervalos_regiones(circuito, modelos, fuente, desde, hasta, pedido)`: intervalos de la entrada en que unos MOS están en una región dada (o diodos y BJT en un estado).
   - Método numérico: 200 muestras y bisección de cada frontera hasta 1e-9. Devuelve un corchete por frontera; `soluciones_interiores()` resuelve el circuito en los puntos interiores.
   - No exhaustivo: un intervalo más estrecho que el paso puede perderse. Falla cerrado con estados sin resolver o alternativas en las muestras. En la bisección, un punto sin resolver no cuenta como sí ni como no, y el corchete se queda ancho y declarado (`fronteras_anchas`).

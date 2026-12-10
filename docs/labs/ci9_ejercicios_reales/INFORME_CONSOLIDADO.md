@@ -223,10 +223,19 @@ Además, en `tramos_bjt`:
 Hallazgo: UMA-03 y UMA-05 no tenían ninguna prueba de regla 11 en el repositorio; sus estados se
 apoyaban en ejecuciones anotadas en el catálogo. Ahora la tienen.
 
-Límite encontrado de paso: dos BJT saturados con colector y emisor en paralelo dejan dos fuentes
-`VCEsat` en paralelo, el MNA es singular y el estado se descarta. El motor falla cerrado
-(`ModeloInconsistente`) en un NOR RTL de dos transistores con las dos entradas altas. Queda
-anotado como carencia, con prueba.
+Límite encontrado de paso (2026-12-09), tratado el 2026-12-10: dos BJT saturados con colector y
+emisor en paralelo dejan dos fuentes `VCEsat` en paralelo; el MNA es singular y antes el estado se
+descartaba (`ModeloInconsistente` en un NOR RTL de dos transistores con las dos entradas altas).
+Ahora un lazo de fuentes **compatible** (KVL exacta) se resuelve: se quita la fuente que cierra el
+lazo, las tensiones salen del resto (MNA exacto) y su corriente queda libre. Cada condición del
+estado es afín en ella, así que el intervalo de repartos válidos es exacto
+(`SolucionTramosBJT.reparto_indeterminado`, p. ej. `{"Q1.C": (mín, máx)}`). Esas corrientes no se
+dan como número: `corriente()` y `potencia_absorbida()` lo rechazan. Un lazo con KVL contradictoria
+se refuta. Con más de un lazo, o con fuentes controladas en el lazo, el estado queda **sin
+resolver** (no refutado). Pruebas en `tests/test_circuits_tramos_bjt.py`: dos BJT con β que limita
+o no, KVL contradictoria, dos diodos iguales, un diodo con una fuente del mismo valor y tres diodos.
+Solo se ha probado en esos circuitos hechos a mano, con el resultado deducido a mano; no hay ningún
+ejercicio oficial que lo use.
 
 `identifica_parametros` admite además el objetivo de consumo y R proporcionales (`RBB/RC`
 constante). Con el PDF se revisó DE3-10: `P(MN)` impreso es `0.88 V × 0.491 mA = 3.44 mW`,

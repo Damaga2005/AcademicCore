@@ -226,13 +226,98 @@ def test_tabla_verdad_rtl_suma_en_base_es_nor():
     assert t.bits == (1, 0, 0, 0) and t.funcion == "NOR"
 
 
-def test_dos_bjt_saturados_en_paralelo_no_se_resuelven():
-    # límite conocido (2026-12-09): dos VCEsat en paralelo dejan el MNA singular y el estado
-    # se descarta; falla cerrado en vez de dar un reparto inventado
+def test_dos_bjt_saturados_en_paralelo_reparto_por_intervalo():
+    # dos VCE,sat en paralelo: V(o) = 0.2 queda fijada, I_C1 + I_C2 = (5 − 0.2)/1k = 4.8 mA,
+    # I_B = (5 − 0.7)/10k = 0.43 mA cada uno y β·I_B = 43 mA no limita: cada I_C ∈ [0, 4.8 mA]
     c = red("V1 a 0 5\nV2 b 0 5\nV3 cc 0 5\nR1 a x 10k\nR2 b y 10k\nR3 cc o 1k\n"
             "Q1 o x 0 QP\nQ2 o y 0 QP\n")
+    s = solve_piecewise_bjt(c, {"Q1": q("Q1"), "Q2": q("Q2")})
+    assert s.estados == {"Q1": "SATURACION", "Q2": "SATURACION"} and s.alternativas == 0
+    assert s.v("o") == F(1, 5) and s.corriente("V3") == -F(48, 10**4)
+    assert s.corriente("Q1.B") == s.corriente("Q2.B") == F(43, 10**5)
+    assert s.reparto_indeterminado == {"Q1.C": (0, F(48, 10**4)), "Q2.C": (0, F(48, 10**4))}
+    # el reparto no se inventa: pedir la corriente (o la potencia) de colector falla
+    for pedido in ("Q1.C", "Q2.E"):
+        with pytest.raises(ModeloInconsistente, match="no está determinada"):
+            s.corriente(pedido)
     with pytest.raises(ModeloInconsistente):
-        solve_piecewise_bjt(c, {"Q1": q("Q1"), "Q2": q("Q2")})
+        s.potencia_absorbida("Q1")
+
+
+def _reparto_de(s, estado):
+    """El reparto indeterminado del estado consistente ``estado`` (el primero u otro)."""
+    for e, r in [(s.estados, s.reparto_indeterminado), *zip(s.otros_estados, s.otros_repartos)]:
+        if e == estado:
+            return r
+    raise AssertionError(f"{estado} no es consistente")
+
+
+def test_bjt_saturados_en_paralelo_con_beta_que_limita():
+    # β = 6: β·I_B = 2.58 mA por transistor e I_C1 + I_C2 = 4.8 mA: ambos saturados con
+    # I_C ∈ [4.8 − 2.58, 2.58] = [2.22, 2.58] mA; los extremos (uno en activa justo en
+    # V_CE = V_CE,sat, frontera) también son consistentes y se cuentan como alternativas
+    c = ("V1 a 0 5\nV2 b 0 5\nV3 cc 0 5\nR1 a x 10k\nR2 b y 10k\nR3 cc o 1k\n"
+         "Q1 o x 0 QP\nQ2 o y 0 QP\n")
+    s6 = solve_piecewise_bjt(red(c), {"Q1": q("Q1", beta=6), "Q2": q("Q2", beta=6)})
+    todos = [s6.estados, *s6.otros_estados]
+    assert sorted(tuple(sorted(e.values())) for e in todos) == [
+        ("ACTIVA", "SATURACION"), ("ACTIVA", "SATURACION"), ("SATURACION", "SATURACION")]
+    assert s6.alternativas == 2 and s6.v("o") == F(1, 5)
+    assert all(t["o"] == F(1, 5) for t in s6.otras_tensiones)
+    sat = _reparto_de(s6, {"Q1": "SATURACION", "Q2": "SATURACION"})
+    assert sat == {"Q1.C": (F(222, 10**5), F(258, 10**5)), "Q2.C": (F(222, 10**5), F(258, 10**5))}
+    assert _reparto_de(s6, {"Q1": "ACTIVA", "Q2": "SATURACION"}) == {}
+    # con β = 5 (2.15 mA cada uno) 4.8 mA no caben: ambos en activa, V(o) = 5 − 1k·4.3 mA
+    s5 = solve_piecewise_bjt(red(c), {"Q1": q("Q1", beta=5), "Q2": q("Q2", beta=5)})
+    assert s5.estados == {"Q1": "ACTIVA", "Q2": "ACTIVA"} and not s5.reparto_indeterminado
+    assert s5.v("o") == F(7, 10) and s5.alternativas == 0
+    assert any("ningún reparto" in m for _, m in s5.refutados)
+
+
+def test_lazo_de_fuentes_contradictorio_se_refuta():
+    # V_CE,sat distintos (0.2 y 0.3) en paralelo: KVL imposible; ambos saturados se refuta
+    c = red("V1 a 0 5\nV2 b 0 5\nV3 cc 0 5\nR1 a x 10k\nR2 b y 10k\nR3 cc o 1k\n"
+            "Q1 o x 0 QP\nQ2 o y 0 QP\n")
+    with pytest.raises(ModeloInconsistente) as e:
+        solve_piecewise_bjt(c, {"Q1": q("Q1"), "Q2": q("Q2", vce_sat=F(3, 10))})
+    assert any("KVL contradictoria" in m for _, m in e.value.refutados)
+
+
+def test_diodos_iguales_en_paralelo_reparto_por_intervalo():
+    # dos diodos 0.7 en paralelo desde 5 V por 1k: V(o) = 0.7 y 4.3 mA en total. Uno ON y el
+    # otro OFF (justo en V = Vγ, frontera) son los extremos del reparto; ambos ON, el interior
+    c = red("V1 a 0 5\nR1 a o 1k\nD1 o 0 DG\nD2 o 0 DG\n")
+    s = solve_piecewise_bjt(c, {"D1": _dg("D1"), "D2": _dg("D2")})
+    todos = [s.estados, *s.otros_estados]
+    assert sorted(tuple(sorted(e.items())) for e in todos) == [
+        (("D1", "OFF"), ("D2", "ON")), (("D1", "ON"), ("D2", "OFF")), (("D1", "ON"), ("D2", "ON"))]
+    assert s.v("o") == F(7, 10) and all(t["o"] == F(7, 10) for t in s.otras_tensiones)
+    assert s.estados == {"D1": "OFF", "D2": "ON"} and s.corriente("D2") == F(43, 10**4)
+    assert _reparto_de(s, {"D1": "ON", "D2": "ON"}) == {"D1": (0, F(43, 10**4)),
+                                                         "D2": (0, F(43, 10**4))}
+
+
+def test_diodo_en_paralelo_con_fuente_de_igual_valor():
+    # D1 (0.7) en paralelo con V2 = 0.7: con D1 ON su corriente es libre en [0, ∞) y la de
+    # V2 (+→− por dentro) la complementa, sin cota inferior; D1 OFF (frontera) es el extremo 0
+    c = red("V1 a 0 5\nR1 a o 1k\nV2 o 0 0.7\nD1 o 0 DG\n")
+    s = solve_piecewise_bjt(c, {"D1": _dg("D1")})
+    assert s.v("o") == F(7, 10)
+    assert s.estados == {"D1": "OFF"} and s.otros_estados == ({"D1": "ON"},)
+    assert s.corriente("V2") == F(43, 10**4)
+    assert s.otros_repartos == ({"D1": (0, None), "V2": (None, F(43, 10**4))},)
+
+
+def test_tres_diodos_en_paralelo_dos_lazos_quedan_sin_resolver():
+    # tres diodos iguales en paralelo: con dos o tres ON hay dos lazos de fuentes (más de una
+    # corriente libre, no implementado): esos estados no se refutan, quedan sin resolver
+    c = red("V1 a 0 5\nR1 a o 1k\nD1 o 0 DG\nD2 o 0 DG\nD3 o 0 DG\n")
+    s = solve_piecewise_bjt(c, {k: _dg(k) for k in ("D1", "D2", "D3")})
+    assert s.v("o") == F(7, 10)
+    on = lambda e: sum(v == "ON" for v in e.values())
+    assert sorted(on(e) for e in [s.estados, *s.otros_estados]) == [1, 1, 1, 2, 2, 2]
+    assert [on(e) for e, _ in s.sin_resolver] == [3]
+    assert "varias corrientes libres" in s.sin_resolver[0][1]
 
 
 def test_tabla_verdad_diodos_y_resistencia_es_and():

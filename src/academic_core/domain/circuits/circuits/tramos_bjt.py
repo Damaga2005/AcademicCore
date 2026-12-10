@@ -145,6 +145,14 @@ class SolucionTramosBJT:
     #: tensiones de nodo de los otros estados también consistentes (los que cuenta
     #: ``alternativas`` salvo las soluciones de más del OP no lineal, que no se guardan)
     otras_tensiones: tuple = ()
+    #: los otros estados también consistentes, en el orden de ``otras_tensiones``, y el
+    #: ``reparto_indeterminado`` de cada uno (``{}`` si sus corrientes quedan fijadas)
+    otros_estados: tuple = ()
+    otros_repartos: tuple = ()
+    #: con un lazo de fuentes compatible (p. ej. dos BJT saturados en paralelo) las tensiones
+    #: quedan fijadas pero el reparto no: ``{"Q1.C": (mín, máx), ...}`` en A, ``None`` = sin
+    #: cota; esas corrientes no se dan como número (``corriente`` lo rechaza)
+    reparto_indeterminado: dict = field(default_factory=dict)
 
     def v(self, nodo: str) -> Fraction:
         if nodo in ("0", "gnd", "GND"):
@@ -157,6 +165,13 @@ class SolucionTramosBJT:
         """Corriente de una R (pin 1→2), de una fuente (+→− por dentro), de un diodo
         (A→K), o de colector/base de un BJT: ``"Q1.C"``, ``"Q1.B"``."""
         r = ref.upper()
+        if r in self.reparto_indeterminado or (r.endswith(".E") and (
+                r[:-2] + ".C" in self.reparto_indeterminado
+                or r[:-2] + ".B" in self.reparto_indeterminado)):
+            mn, mx = self.reparto_indeterminado.get(r, (None, None))
+            raise ModeloInconsistente(
+                f"la corriente de {ref} no está determinada: el lazo de fuentes deja libre el "
+                f"reparto (intervalo {mn} … {mx}; ver reparto_indeterminado)", ())
         if "." in r:
             q, terminal = r.split(".", 1)
             lec = self.bjt[q]
@@ -205,6 +220,7 @@ class SolucionTramosBJT:
             lec = self.bjt[r]
             if lec.estado == "CORTE":
                 return Fraction(0)
+            self.corriente(r + ".E")       # rechaza si el reparto del lazo no la fija
             return lec.vbe * lec.ib + lec.vce * lec.ic
         return self.tension_elemento(r) * self.corriente(r)
 
@@ -419,6 +435,147 @@ def _lazo_de_fuentes(equiv: Circuit) -> str | None:
     return None
 
 
+def _fuentes_que_cierran_lazo(equiv: Circuit) -> list:
+    """Las fuentes de tensión que cierran un lazo formado solo por fuentes de tensión
+    (bosque de expansión por unión-búsqueda, en el orden del circuito)."""
+    padre: dict = {}
+
+    def raiz(n):
+        n = "0" if n in ("0", "gnd", "GND") else n
+        padre.setdefault(n, n)
+        while padre[n] != n:
+            padre[n] = padre[padre[n]]
+            n = padre[n]
+        return n
+    out = []
+    for c in equiv.components:
+        if c.type.upper() != "V":
+            continue
+        a, b = raiz(c.pins["+"]), raiz(c.pins["-"])
+        if a == b:
+            out.append(c)
+        else:
+            padre[a] = b
+    return out
+
+
+class _LazoContradictorio(Exception):
+    """La KVL del lazo de fuentes no cuadra: el estado se refuta."""
+
+
+def _resuelve_con_lazo(equiv: Circuit):
+    """Equivalente con un lazo de fuentes de tensión **compatible** (p. ej. dos VCE,sat en
+    paralelo): las tensiones quedan fijadas pero el reparto de corriente por el lazo no.
+
+    Se quita la fuente que cierra el lazo y se resuelve el resto (MNA exacto); su KVL se
+    comprueba exacta con esas tensiones. Su corriente es una incógnita libre ``x``: se
+    sustituye por una fuente de corriente de 1 A (+→− por dentro, el sentido de la corriente
+    de una fuente de tensión; el signo de esta convención lo fija un test) y se exige que **ninguna tensión cambie**; entonces cada
+    corriente es ``i0 + x·Δ``. Devuelve ``(t, i0, Δ, ref)`` o ``None`` si no hay lazo.
+    Falla cerrado (``ModeloInconsistente``) con más de un lazo, o si la corriente libre
+    mueve tensiones (fuentes controladas en el lazo); ``_LazoContradictorio`` si la KVL
+    del lazo no cuadra."""
+    cierran = _fuentes_que_cierran_lazo(equiv)
+    if not cierran:
+        return None
+    if len(cierran) > 1:
+        raise ModeloInconsistente(
+            f"{len(cierran)} lazos de fuentes de tensión ({', '.join(c.ref for c in cierran)}): "
+            "el reparto con varias corrientes libres no está implementado", ())
+    k = cierran[0]
+    resto = [c for c in equiv.components if c is not k]
+    red0 = Circuit(equiv.name + " [sin " + k.ref + "]")
+    for c in resto:
+        red0.add(c)
+    red0.nets.update(equiv.nets)
+    inf0 = resolver_dc(red0)
+    _kcl(red0, inf0)
+    t0 = {n: Fraction(v) for n, v in inf0.solucion.tensiones.items()}
+    v = lambda n: Fraction(0) if n in ("0", "gnd", "GND") else t0[n]
+    if v(k.pins["+"]) - v(k.pins["-"]) != Fraction(k.value.value):
+        raise _LazoContradictorio(
+            f"lazo de fuentes cerrado por {k.ref}: V(+)−V(−) = "
+            f"{v(k.pins['+']) - v(k.pins['-'])} ≠ {Fraction(k.value.value)} (KVL contradictoria)")
+    usados = {c.ref.upper() for c in equiv.components}
+    iu = _nuevo_ref(usados, "I")
+    red1 = Circuit(equiv.name + " [" + k.ref + " → 1 A]")
+    for c in resto:
+        red1.add(c)
+    # convención interna de las fuentes de corriente (``parse_spice`` niega el valor de
+    # SPICE): el valor sale por el borne +; −1 A es 1 A de + a − por dentro
+    red1.add(Component(iu, "I", _qty(Fraction(-1), "A"), {"+": k.pins["+"], "-": k.pins["-"]}))
+    red1.nets.update(equiv.nets)
+    inf1 = resolver_dc(red1)
+    _kcl(red1, inf1)
+    t1 = {n: Fraction(x) for n, x in inf1.solucion.tensiones.items()}
+    if t1 != t0:
+        raise ModeloInconsistente(
+            f"la corriente del lazo de {k.ref} mueve tensiones (fuentes controladas en el "
+            "lazo): el reparto no se trata como libre", ())
+    i0 = {n: Fraction(x) for n, x in inf0.solucion.corrientes.items()}
+    i1 = {n: Fraction(x) for n, x in inf1.solucion.corrientes.items()}
+    delta = {n: i1.get(n, Fraction(0)) - i0.get(n, Fraction(0)) for n in set(i0) | set(i1)}
+    delta.pop(iu, None)
+    i0[k.ref.upper()] = Fraction(0)
+    delta[k.ref.upper()] = Fraction(1)
+    return t0, i0, delta, k.ref.upper()
+
+
+def _intervalo_factible(h0: list, h1: list):
+    """Holguras afines ``h(x) = h0 + x·(h1 − h0) ≥ 0``: el intervalo ``(lo, hi)`` de ``x``
+    que las cumple todas (``None`` = sin cota) o ``None`` si es vacío o alguna no se mira."""
+    lo = hi = None
+    for (r, desc, a), (_, _, b) in zip(h0, h1):
+        if a is None or b is None:
+            return None
+        d = b - a
+        if d == 0:
+            if a < 0:
+                return None
+            continue
+        x = -a / d
+        if d > 0:
+            lo = x if lo is None else max(lo, x)
+        else:
+            hi = x if hi is None else min(hi, x)
+    if lo is not None and hi is not None and lo > hi:
+        return None
+    return lo, hi
+
+
+def _reparto(circuito, diodos, bjts, est, equiv, sust, t, i0, delta, libre):
+    """Con un lazo compatible: ``None`` si ningún valor de la corriente libre cumple las
+    condiciones del estado; si no, ``(i, indet)``: ``i`` con las corrientes que no dependen
+    de ella (o todas, si el intervalo es un punto) e ``indet`` con el intervalo de cada
+    corriente que sí depende (``{}`` si quedó determinada)."""
+    i1 = {n: i0.get(n, Fraction(0)) + delta.get(n, Fraction(0)) for n in set(i0) | set(delta)}
+    zona = _intervalo_factible(_holguras(circuito, diodos, bjts, est, equiv, sust, t, i0),
+                               _holguras(circuito, diodos, bjts, est, equiv, sust, t, i1))
+    if zona is None:
+        return None
+    lo, hi = zona
+    if lo is not None and lo == hi:
+        return {n: i0.get(n, Fraction(0)) + lo * delta.get(n, Fraction(0))
+                for n in set(i0) | set(delta)}, {}
+    i = {n: x for n, x in i0.items() if delta.get(n, Fraction(0)) == 0}
+    nombres = {}
+    for r, d in sust.items():
+        for clave, vref in d.items():
+            nombres[vref.upper()] = {"vb": f"{r}.B", "vc": f"{r}.C", "v": r}.get(clave)
+    for c in circuito.components:
+        if c.type.upper() == "V":
+            nombres[c.ref.upper()] = c.ref.upper()
+    indet = {}
+    for n, d in delta.items():
+        if d == 0 or nombres.get(n) is None:
+            continue
+        ext = [None if x is None else i0.get(n, Fraction(0)) + x * d for x in (lo, hi)]
+        if d < 0:
+            ext.reverse()
+        indet[nombres[n]] = tuple(ext)
+    return i, indet
+
+
 def _resuelve_no_lineal(equiv: Circuit):
     """OP no lineal de CI-6 del equivalente: ``(t, i, mos, n_soluciones)`` en Fraction
     (convertidos de Decimal; no exactos)."""
@@ -446,12 +603,15 @@ def _lee(circuito, diodos, bjts, estado, equiv, sust, t, i) -> tuple[dict, dict]
         if e == "CORTE":
             ib = ic = Fraction(0)
         else:
-            ib = i[sust[r]["vb"]]
-            ic = Fraction(mod.beta) * ib if e == "ACTIVA" else i[sust[r]["vc"]]
+            ib = i.get(sust[r]["vb"])
+            if e == "ACTIVA":
+                ic = None if ib is None else Fraction(mod.beta) * ib
+            else:
+                ic = i.get(sust[r]["vc"])
         lect_b[r] = LecturaBJT(e, ib, ic, None if vbe is None else s * vbe,
                                None if vce is None else s * vce)
     for r in diodos:
-        lect_d[r] = i[sust[r]["v"]] if r in sust else Fraction(0)
+        lect_d[r] = i.get(sust[r]["v"]) if r in sust else Fraction(0)
     return lect_b, lect_d
 
 
@@ -535,7 +695,7 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
                         motivo="condiciones con los números del OP no lineal",
                         hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA") for r, e in est.items()))
             if ok:
-                consistentes.append((est, equiv, sust, t, i, mos, nsol))
+                consistentes.append((est, equiv, sust, t, i, mos, nsol, {}))
             else:
                 refutados.append((dict(est), motivo))
             continue
@@ -549,8 +709,41 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
             ok, motivo = False, str(exc)
         except Exception as exc:
             # el equivalente no tiene solución única (nodos que flotan con todo
-            # apagado, lazos de fuentes): solo los apagados se pueden mirar por puerto
-            if all(est[r] in ("OFF", "CORTE") for r in refs):
+            # apagado, lazos de fuentes): un lazo de fuentes compatible deja libre el
+            # reparto; si no, solo los apagados se pueden mirar por puerto
+            lazo, motivo_lazo = None, None
+            try:
+                lazo = _resuelve_con_lazo(equiv)
+            except _LazoContradictorio as e2:
+                motivo_lazo = str(e2)
+            except Exception as e2:
+                # varios lazos, o fuentes controladas en el lazo: ni refutado ni confirmado
+                texto = ", ".join(f"{r}={e}" for r, e in est.items())
+                sin_resolver.append((dict(est), f"lazo de fuentes sin tratar: {e2}"))
+                traza.anade("CHECK_ASSUMPTION", "TRAMOS_BJT", "estado " + texto,
+                            despues=f"SIN RESOLVER: {e2}",
+                            motivo="lazo de fuentes que el reparto por intervalo no trata")
+                continue
+            if lazo is not None:
+                t, i0, delta, libre = lazo
+                indet = _reparto(circuito, diodos, bjts, est, equiv, sust, t, i0, delta, libre)
+                texto = ", ".join(f"{r}={e}" for r, e in est.items())
+                if indet is None:
+                    ok, motivo = False, (f"lazo de fuentes por {libre}: ningún reparto de su "
+                                         "corriente cumple las condiciones del estado")
+                else:
+                    i, indet = indet
+                    traza.anade("CHECK_ASSUMPTION", "TRAMOS_BJT", "estado " + texto,
+                                despues="CONFIRMADA" + (" (reparto indeterminado)" if indet else ""),
+                                motivo=f"lazo de fuentes compatible cerrado por {libre}: las "
+                                "tensiones quedan fijadas, su corriente es libre y cada "
+                                "condición es afín en ella",
+                                hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA") for r, e in est.items()))
+                    consistentes.append((est, equiv, sust, t, i, {}, 1, indet))
+                    continue
+            elif motivo_lazo is not None:
+                ok, motivo = False, motivo_lazo
+            elif all(est[r] in ("OFF", "CORTE") for r in refs):
                 ok, motivo = _comprueba(circuito, diodos, bjts, est, equiv, sust, {}, {})
             else:
                 ok, motivo = False, f"el equivalente no resuelve ({exc})"
@@ -560,7 +753,7 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
                     motivo="cada estado se comprueba con los números de su circuito lineal",
                     hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA") for r, e in est.items()))
         if ok:
-            consistentes.append((est, equiv, sust, t, i, {}, 1))
+            consistentes.append((est, equiv, sust, t, i, {}, 1, {}))
         else:
             refutados.append((dict(est), motivo))
     if not consistentes:
@@ -568,7 +761,7 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
         raise ModeloInconsistente(
             "ningún estado a tramos cuadra (¿activa inversa, o un modelo que no es el del "
             "enunciado?)" + extra, tuple(refutados) + tuple(sin_resolver))
-    (est, equiv, sust, t, i, mos, nsol), resto = consistentes[0], consistentes[1:]
+    (est, equiv, sust, t, i, mos, nsol, indet), resto = consistentes[0], consistentes[1:]
     if sin_resolver:
         traza.anade("ASSUME", "TRAMOS_BJT", f"{len(sin_resolver)} estado(s) sin resolver",
                     despues="; ".join(", ".join(f"{r}={e}" for r, e in x[0].items()) for x in sin_resolver),
@@ -590,7 +783,10 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
                              refutados=tuple(refutados), alternativas=len(resto) + nsol - 1,
                              traza=traza, corrientes=corr, pines=pines, valores_v=vals, mos=mos,
                              sin_resolver=tuple(sin_resolver), no_lineal=bool(mos_refs),
-                             otras_tensiones=tuple(dict(x[3]) for x in resto))
+                             otras_tensiones=tuple(dict(x[3]) for x in resto),
+                             otros_estados=tuple(dict(x[0]) for x in resto),
+                             otros_repartos=tuple(dict(x[7]) for x in resto),
+                             reparto_indeterminado=indet)
 
 
 # --------------------------------------------------------------------------- #
