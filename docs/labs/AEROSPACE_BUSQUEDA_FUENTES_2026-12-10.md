@@ -120,6 +120,11 @@ occidental y oriental (Toronto/U-of-T, York, Trento, UPM, GMU, Purdue, Stanford,
 Berkeley, MIT) y Asia (IITs/KAIST/NUS/NTU/JAXA intentados). Los 14 pendientes
 restantes no tienen caso oficial localizado en ninguna de las seis rondas.
 
+## Séptima ronda: los dos huecos nominales (MoC y efeméride solar)
+
+- **MoC de tobera**: localizada la tesis UPC de acceso abierto «Study of minimum length supersonic nozzle design using the Method of Characteristics» (§2.3.3 invariantes, §3.1.1–3.1.2 procedimiento), suficiente para implementar la red planar y la axisimétrica por procesos unitarios con los términos fuente de las ec. 2.20–2.21. Descartados con motivo: capítulo Springer de Rao (paywall: devuelve HTML, no el PDF) y el informe Cranfield ARC RM-3440 (redirección HTML sin bitstream). Un repo de GitHub de MoC servió solo como contraste de indexación (su documento teórico intercambia la pareja de invariantes; su código usa la correcta, coincidente con la tesis); no se copió código (sin licencia). Resultado: IMPLEMENTADO (ORACULO, validado contra A/A* y tendencias de la tesis).
+- **Efeméride solar**: fuente primaria oficial localizada y descargada en vivo: producto DSD diario del NOAA SWPC (services.swpc.noaa.gov/text/daily-solar-indices.txt), con formato documentado en su propia cabecera. Implementado parser + conversiones F10.7→flujo/Tb/ΔT. Sin series embebidas.
+
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

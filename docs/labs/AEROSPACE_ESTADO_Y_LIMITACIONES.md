@@ -8,11 +8,11 @@
 
 | Pregunta | Respuesta |
 |---|---|
-| ¿Está certificado A-01/A-02/A-03? | **No.** `python tools/aero_cert_gate.py` sale con 1: 51 ítems pendientes de 158. |
+| ¿Está certificado A-01/A-02/A-03? | **No.** `python tools/aero_cert_gate.py` sale con 1: 51 ítems pendientes de 151. |
 | ¿Está implementado todo el inventario de A-01/A-02/A-03? | Sí, en el sentido de que **no queda ningún HUECO**. Cada ítem tiene código y tests. 7 ítems siguen PARCIAL (§4). |
 | ¿Está validado todo con exámenes oficiales? | **No.** 87 ítems son OFICIAL. Los 51 restantes tienen solo fuente publicada no oficial, oráculos internos o una validación parcial. |
-| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (23 pendientes de 52). |
-| ¿Pasa la suite? | En local, sí. La suite `-k "aero or orbital"` dio **4105 pasan, 158 xfail estrictos, 0 fallos, 0 errores, 0 omitidos**, pero se lanzó antes de los cuatro últimos commits del motor. Los 8 ficheros de test afectados por esos commits se ejecutaron aparte: 181 pasan y 2 son xfail. La CI de GitHub corre en el PR de integración (§8). |
+| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (14 pendientes de 62). |
+| ¿Pasa la suite? | La suite completa `-k "aero or orbital"` **no se ha re-ejecutado en la sesión 2026-12-10** (la corrida histórica de 2026-12-08 dio 4105 pasan / 158 xfail antes de los últimos commits de entonces). En esta sesión se ejecutaron las suites dirigidas de cada capa (ver §8): todas en verde. La CI de GitHub no se ha ejecutado (sin push autorizado). |
 
 ## 2. Cómo leer los estados
 
@@ -66,7 +66,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - **Alcance de modelos:**
   - orientación terrestre solo IAU 1976/1980/1982/1994; IAU 2000A y 2006/2000A no están implementados;
-  - J2 secular y arrastre educativos, sin SGP4/TLE, sin perturbaciones de Sol y Luna de alta fidelidad, sin presión de radiación y sin tres cuerpos;
+  - J2 secular y arrastre educativos en el inventario A-01/A-02; fuera del inventario (extensiones ORACULO 2026-12-10) existen SGP4 near-Earth y deep-space completos validados contra la implementación de referencia, pila de fuerzas con J2 vectorial/arrastre exponencial/SRP canónico/tercer cuerpo puntual (posiciones como datos) y RK4 general. Sin efemérides de alta fidelidad de Sol/Luna ni propagación operacional tipo SGP4/TLE en el inventario certificado;
   - propulsión limitada a lo inventariado (tobera ideal, Tsiolkovsky, etapas y cámara de combustión con datos dados).
 - **Fallo cerrado deliberado** (devuelve UNSUPPORTED o INVALID en vez de un valor dudoso):
   - lóbulo principal de S.465;
@@ -88,7 +88,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - Que el motor sea correcto en general. Cada coincidencia valida solo ese ejercicio con esos datos (reglas 1-2).
 - Que el inventario de A-01/A-02/A-03 sea exhaustivo para un temario aeroespacial. Es el alcance que hemos definido.
-- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (62 ítems: 42 OFICIAL, 1 PUBLICADA, 6 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (23 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
+- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (62 ítems: 42 OFICIAL, 1 PUBLICADA, 6 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (14 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
 - Los ítems ORACULO: los oráculos son independientes de la implementación en lo posible, pero no sustituyen a una solución oficial.
 
 ## 7. Cómo reproducir
@@ -110,7 +110,7 @@ La puerta sale con 1 mientras haya pendientes. La suite completa tarda horas en 
 
 ## 8. Evidencia de ejecución en esta integración
 
-- **Local, `-k "aero or orbital"`:** 4105 pasan, 158 xfail, código de salida 0. Se lanzó antes de los commits de Barrowman, del eclipse con dos radios, del acimut de lanzamiento y del Apéndice 8.
+- **Sesión 2026-12-10 (esta actualización):** suites dirigidas por capa en verde (Marcum/ACM/FSOC, orbital avanzado, SGP4 vs python-sgp4, equilibrio vs scipy, FEM/Fatiga, MoC planar+axisimétrico+streamlines, NOAA) y ambas puertas regeneradas (51 y 14 pendientes, salidas con código 1). La suite completa `-k "aero or orbital"` **no** se re-ejecutó en esta sesión; la corrida histórica de 2026-12-08 (4105 pasan, 158 xfail) queda como registro de su fecha.
 - **Local, los 8 ficheros afectados por esos commits:** 181 pasan y 2 xfail.
 - **CI de GitHub:** se ejecuta en el PR de integración a `main`. Su resultado consta en el PR, no en este documento.
 

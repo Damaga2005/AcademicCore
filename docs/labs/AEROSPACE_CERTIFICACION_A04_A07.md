@@ -22,7 +22,21 @@ A-05             8          0          0          1          0          0
 A-06            13          1          3          2          1          0
 A-07             3          0          0          0          0          3
 
-NO CERTIFICADO: 23 ítems pendientes
+NO CERTIFICADO: 14 ├¡tems pendientes
+  - EN-05 [A-04] ORACULO: Cadena gen├®rica LinkLeg/forward_budget y presupuesto completo de enunciado (statement_link_budget): C/N0, C/N, Eb/N0, requerida por BER y margen ÔÇö tests de dominio F8-P5 y tests/test_aero_enlace_extendido.py (or├ículo float con inversi├│n BER por erfc); sin caso oficial directo
+  - EN-10 [A-04] ORACULO: Inversas cerradas: EIRP requerida (cadena y para C/N0 desde distancia/frecuencia), Ptx m├¡nima, Rb m├íxima de m├│dem y de Shannon ÔÇö tests de dominio F8-P5 y tests/test_aero_enlace_extendido.py (inversa de PIRE con or├ículo float); sin caso oficial de sat├®lite
+  - EN-13 [A-04] PARCIAL: Atenuaci├│n conjunta con diversidad (la ganancia de diversidad entra como dato; el c├ílculo desde lat/lon es A-03 UP-07) ÔÇö tests/test_aero_enlace_nptel.py (S5-P7: resta trivial con el dato oficial de S5-P1)
+  - EN-15 [A-04] PARCIAL: P├®rdidas miscel├íneas tipadas sumadas (LossEntry) y modelos de apuntamiento (parab├│lica 12┬À(╬©/╬©_3dB)┬▓), de polarizaci├│n lineal ideal (cos┬▓¤å), de multicamino Rayleigh (margen/outage), BER media Rice (Craig+MGF) y BER media Loo (modelo declarado, shadowing lognormal) ÔÇö tests/test_f8p5_satcom.py (suma y l├¡mites) y tests/test_aero_perdidas_apunt_polariz.py (puntos de definici├│n 3/12 dB, or├ículo float, cruzadas UNSUPPORTED); sin caso oficial
+  - EN-18b [A-04] ORACULO: Margen C/N0 de espacio profundo (G/T, p├®rdidas y requerida como datos; sin preset de misi├│n ni de red DSN) ÔÇö tests/test_aero_enlace_extendido.py (or├ículo float a 1 UA); sin caso oficial
+  - EN-20 [A-04] PARCIAL: Presupuesto C/I con interferencia de sat├®lite adyacente usando el patr├│n de antena S.465-6 (patrones ya inventariados en A-03) ÔÇö tests/test_aero_enlace_extendido.py (compuesto con or├ículo float S.465); sin caso oficial compuesto
+  - RU-07 [A-05] PARCIAL: Temperatura de antena por componentes: cielo por absorci├│n, spillover (fracci├│n x T_suelo), c├│smica y Sol (S┬ÀAe/(2k) con el flujo como dato, atenuado por el patr├│n seg├║n la separaci├│n angular antena-Sol), sumadas; flujo RJ de disco con Tb como dato y sin efem├®ride de flujo ÔÇö tests/test_aero_temperatura_cielo.py, tests/test_aero_componentes_ruido.py y tests/test_aero_temperatura_sol.py (or├ículos float); sin caso oficial (NPTEL S1-P1 sigue excluida)
+  - PH-01 [A-06] ORACULO: Curvas BER exactas (BPSK/QPSK/BFSK/OOK), Eb/N0 requerida por inversi├│n y entrada/salida en dB de ambas ÔÇö tests de dominio F8-P5, or├ículo erfinv de QPSK en test_aero_ganancia_codificacion.py y erfc en tests/test_aero_capa_fisica_extendida.py; sin ejercicio oficial de capa f├¡sica de sat├®lite (COVERAGE_CATALOG A-06)
+  - PH-02c [A-06] ORACULO: C/N requerida por eficiencia espectral para eta finita (inversa de Shannon en dB) ÔÇö tests de dominio (eta=1 -> 0 dB en tests/test_aero_capa_fisica_extendida.py); sin caso oficial
+  - PH-03 [A-06] PUBLICADA: Ganancia de codificaci├│n con la curva del c├│digo como dato ÔÇö tests/test_aero_ganancia_codificacion.py (tutorial Langton ┬½Link Budgets┬╗, no examen ni norma)
+  - PH-12b [A-06] PARCIAL: Intentos esperados sin l├¡mite y retardo ALOHA con back-off fijo declarado como dato ÔÇö tests/test_aero_aloha.py y tests/test_aero_capa_fisica_extendida.py (or├ículos float); sin caso oficial
+  - PH-13 [A-06] PARCIAL: Ancho ocupado de enlace (1+╬▒)┬ÀRs y eficiencia espectral Rb/B con entrada satcom (directo: la guarda F8-P5 no permite importar comms/pulse) ÔÇö tests/test_aero_ancho_ocupado.py y tests/test_aero_capa_fisica_extendida.py (puntos de definici├│n y dominio); la pregunta NPTEL S6-P7 est├í excluida por opciones incompletas
+  - PH-14b [A-06] ORACULO: Saleh en coeficientes AM/AM-AM/PM del amplificador (TWTA) y amplitud de entrada de compresi├│n de 1 dB ÔÇö tests/test_aero_saleh.py (or├ículo float, m├íximo AM/AM y saturaci├│n de fase, punto de 1 dB); sin caso oficial
+  - PH-15 [A-06] HUECO: Preguntas NPTEL excluidas sin modelo justificable: S6-P1 (FDMA con actividad vocal), S6-P8 (enunciado cortado), S7-P8 (relaci├│n IMD3 2:1), S7-P10 (desfase de reloj 45 d├¡as) ÔÇö docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md (excluidas con motivo); no se codifica una regla para el ejercicio
 ```
 
 La lista ítem a ítem, con su evidencia, es la salida completa de la puerta (se regenera con

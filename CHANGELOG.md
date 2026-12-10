@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — Docs aeroespaciales sincronizados con el estado real
+
+- Puertas regeneradas en AEROSPACE_CERTIFICACION_A01_A03/A04_A07 (51 y 14 pendientes, sin cambios de estado).
+- ESTADO_Y_LIMITACIONES, COVERAGE_CATALOG §7, matrices AE, F16, spec AEROSPACE_LAB, índice de validación y registro de búsqueda actualizados (capas 1–10 ORACULO, SGP4/MoC/NOAA, limitaciones vigentes).
+
 ## 2026-12-10 — AerospaceLab: líneas de corriente y masa en la red MoC (10ª capa)
 
 - Trazado de streamlines por el campo de las redes planar/axisimétrica, diagnóstico de masa por tubo y pared corregida del hombro.
