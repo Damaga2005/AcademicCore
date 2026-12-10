@@ -235,3 +235,325 @@ def moc_minimum_length_nozzle(*, exit_mach: object, gamma: object,
 def ctx_deg(deg_value: Decimal) -> Decimal:
     ctx = make_context()
     return ctx.multiply(deg_value, ctx.divide(decimal_pi(), 180))
+
+# --- MoC axisimétrico: términos fuente (UPC ec. 2.20-2.21) -------------------------------------
+# A lo largo de C− (θ−μ): d(θ+ν)/dm = sinμ·sinθ/r; a lo largo de C+ (θ+μ):
+# d(θ−ν)/dm = −sinμ·sinθ/r, con r = coordenada radial (eje en r=0). Integración
+# del término fuente por punto medio sobre cada segmento, con iteración de punto
+# fijo por punto (el estado en P depende de la integral y de la posición de P).
+
+def _source_mid(ctx, pa: MocPoint, pb: MocPoint) -> Decimal:
+    """sinμ·sinθ/r en el punto medio del segmento a-b (r>0 salvo segmento al eje,
+    donde el punto medio sigue teniendo r>0)."""
+    r_mid = ctx.divide(ctx.add(pa.y_m, pb.y_m), 2)
+    if r_mid == 0:
+        return _D(0)
+    theta_mid = ctx.divide(ctx.add(pa.theta_rad, pb.theta_rad), 2)
+    mu_mid = ctx.divide(ctx.add(pa.mu_rad, pb.mu_rad), 2)
+    return ctx.divide(ctx.multiply(decimal_sin(mu_mid), decimal_sin(theta_mid)), r_mid)
+
+
+def _seg_len(ctx, pa: MocPoint, pb: MocPoint, x: Decimal, y: Decimal) -> Decimal:
+    dx = ctx.subtract(x, pa.x_m)
+    dy = ctx.subtract(y, pa.y_m)
+    return decimal_sqrt(ctx.add(ctx.multiply(dx, dx), ctx.multiply(dy, dy)))
+
+
+def _mach_from_nu_local(ctx, nu: Decimal, gamma: Decimal, guess_mach: Decimal) -> Decimal:
+    """Inversión ν(M) con Newton analítico (dν/dM = √(M²−1)/(M(1+(γ−1)/2·M²)))
+    y salvaguarda de bisección en [1, hi]. Robusta en M→1 (derivada nula)."""
+    if nu == 0:
+        return _D(1)
+    nu_max = ctx.multiply(ctx.divide(decimal_pi(), 2),
+                          ctx.subtract(decimal_sqrt(ctx.divide(ctx.add(gamma, 1),
+                                                               ctx.subtract(gamma, 1))), 1))
+    if nu >= nu_max:
+        raise _fail(ControlStatus.UNSUPPORTED, "ν fuera del rango físico (< νmax)")
+    lo = _D(1)
+    hi = ctx.max(guess_mach, _D("1.0000001"))
+    for _ in range(200):
+        if prandtl_meyer_rad(mach=hi, gamma=gamma) >= nu:
+            break
+        hi = ctx.multiply(hi, 2)
+    else:
+        raise _fail(ControlStatus.UNSUPPORTED, "inversión Prandtl-Meyer sin bracket")
+    m = guess_mach if lo < guess_mach < hi else ctx.divide(ctx.add(lo, hi), 2)
+    for _ in range(100):
+        f_val = ctx.subtract(prandtl_meyer_rad(mach=m, gamma=gamma), nu)
+        if ctx.abs(f_val) < _D("1E-18"):
+            return m
+        if f_val > 0:
+            hi = m
+        else:
+            lo = m
+        if m > 1:
+            deriv = ctx.divide(decimal_sqrt(ctx.subtract(ctx.multiply(m, m), 1)),
+                               ctx.multiply(m, ctx.add(1, ctx.multiply(
+                                   ctx.divide(ctx.subtract(gamma, 1), 2), ctx.multiply(m, m)))))
+        else:
+            deriv = _D(0)
+        m_new = ctx.subtract(m, ctx.divide(f_val, deriv)) if deriv != 0 else ctx.divide(ctx.add(lo, hi), 2)
+        if not (lo < m_new < hi):
+            m_new = ctx.divide(ctx.add(lo, hi), 2)
+        m = m_new
+    raise _fail(ControlStatus.UNSUPPORTED, "inversión Prandtl-Meyer sin converger (local)")
+
+
+def _state_from_nu(ctx, nu: Decimal, gamma: Decimal, guess_mach: Decimal):
+    mach = _mach_from_nu_local(ctx, nu, gamma, guess_mach)
+    return mach, _mu_from_mach(ctx, mach)
+
+
+def _axisym_centerline_point(r_point: MocPoint, gamma: Decimal,
+                             include_source: bool) -> MocPoint:
+    ctx = make_context()
+    seed = _centerline_point(r_point, gamma)
+    theta_p, nu_p, mach_p, mu_p = seed.theta_rad, seed.nu_rad, seed.mach, seed.mu_rad
+    x_p = seed.x_m
+    for _ in range(200):
+        probe = MocPoint(x_p, _D(0), theta_p, nu_p, mach_p, mu_p)
+        if include_source:
+            nu_new = ctx.add(ctx.add(r_point.theta_rad, r_point.nu_rad),
+                             ctx.multiply(_source_mid(ctx, r_point, probe),
+                                          _seg_len(ctx, r_point, probe, x_p, _D(0))))
+        else:
+            nu_new = ctx.add(r_point.theta_rad, r_point.nu_rad)
+        if nu_new < 0 or nu_new >= _nu_max(ctx, gamma):
+            nu_new = ctx.divide(ctx.add(nu_new, nu_p), 2)
+            if nu_new < 0 or nu_new >= _nu_max(ctx, gamma):
+                nu_new = nu_p
+        mach_new, mu_new = _state_from_nu(ctx, nu_new, gamma, mach_p)
+        m_minus = _tan(ctx, ctx.divide(ctx.add(ctx.subtract(r_point.theta_rad, r_point.mu_rad),
+                                               ctx.subtract(_D(0), mu_new)), 2))
+        if m_minus == 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "característica degenerada hacia el eje")
+        x_new = ctx.add(r_point.x_m, ctx.divide(ctx.minus(r_point.y_m), m_minus))
+        done = ctx.abs(ctx.subtract(nu_new, nu_p)) < _D("1E-22") \
+            and ctx.abs(ctx.subtract(x_new, x_p)) < _D("1E-16")
+        nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2) if not done else nu_new
+        mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, mach_p)
+        x_p = x_new if done else ctx.divide(ctx.add(x_p, x_new), 2)
+        if done:
+            break
+    return MocPoint(x_p, _D(0), _D(0), nu_p, mach_p, mu_p)
+
+
+def _nu_max(ctx, gamma: Decimal) -> Decimal:
+    return ctx.multiply(ctx.divide(decimal_pi(), 2),
+                        ctx.subtract(decimal_sqrt(ctx.divide(ctx.add(gamma, 1),
+                                                             ctx.subtract(gamma, 1))), 1))
+
+
+def _axisym_interior_point(r_point: MocPoint, l_point: MocPoint, gamma: Decimal,
+                           include_source: bool) -> MocPoint:
+    ctx = make_context()
+    a_r = ctx.add(r_point.theta_rad, r_point.nu_rad)
+    b_l = ctx.subtract(l_point.theta_rad, l_point.nu_rad)
+    seed = _interior_point(r_point, l_point, gamma)
+    theta_p, nu_p, mach_p, mu_p = seed.theta_rad, seed.nu_rad, seed.mach, seed.mu_rad
+    x_p, y_p = seed.x_m, seed.y_m
+    nu_max = _nu_max(ctx, gamma)
+    for _ in range(200):
+        probe = MocPoint(x_p, y_p, theta_p, nu_p, mach_p, mu_p)
+        if include_source:
+            a_val = ctx.add(a_r, ctx.multiply(_source_mid(ctx, r_point, probe),
+                                              _seg_len(ctx, r_point, probe, x_p, y_p)))
+            b_val = ctx.subtract(b_l, ctx.multiply(_source_mid(ctx, l_point, probe),
+                                                   _seg_len(ctx, l_point, probe, x_p, y_p)))
+        else:
+            a_val, b_val = a_r, b_l
+        theta_new = ctx.divide(ctx.add(a_val, b_val), 2)
+        nu_new = ctx.divide(ctx.subtract(a_val, b_val), 2)
+        if nu_new < 0 or nu_new >= nu_max:
+            # Dibujo hacia atrás: media con el estado actual y reintento.
+            theta_new = ctx.divide(ctx.add(theta_new, theta_p), 2)
+            nu_new = ctx.divide(ctx.add(nu_new, nu_p), 2)
+            if nu_new < 0 or nu_new >= nu_max:
+                nu_new = nu_p
+                theta_new = theta_p
+        mach_new, mu_new = _state_from_nu(ctx, nu_new, gamma, mach_p)
+        m_minus = _tan(ctx, ctx.divide(ctx.add(ctx.subtract(r_point.theta_rad, r_point.mu_rad),
+                                               ctx.subtract(theta_new, mu_new)), 2))
+        m_plus = _tan(ctx, ctx.divide(ctx.add(ctx.add(l_point.theta_rad, l_point.mu_rad),
+                                              ctx.add(theta_new, mu_new)), 2))
+        if m_minus == m_plus:
+            raise _fail(ControlStatus.UNSUPPORTED, "características paralelas (axisimétrico)")
+        x_new = ctx.divide(ctx.add(ctx.subtract(l_point.y_m, r_point.y_m),
+                                   ctx.subtract(ctx.multiply(m_minus, r_point.x_m),
+                                                ctx.multiply(m_plus, l_point.x_m))),
+                           ctx.subtract(m_minus, m_plus))
+        y_new = ctx.add(r_point.y_m, ctx.multiply(m_minus, ctx.subtract(x_new, r_point.x_m)))
+        done = ctx.abs(ctx.subtract(theta_new, theta_p)) < _D("1E-22") \
+            and ctx.abs(ctx.subtract(x_new, x_p)) < _D("1E-16")
+        if done:
+            theta_p, nu_p, mach_p, mu_p, x_p, y_p = theta_new, nu_new, mach_new, mu_new, x_new, y_new
+            break
+        theta_p = ctx.divide(ctx.add(theta_p, theta_new), 2)
+        nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2)
+        mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, mach_p)
+        x_p = ctx.divide(ctx.add(x_p, x_new), 2)
+        y_p = ctx.divide(ctx.add(y_p, y_new), 2)
+        if y_p < 0:
+            y_p = _D(0)
+    return MocPoint(x_p, y_p, theta_p, nu_p, mach_p, mu_p)
+
+
+def _axisym_wall_design_point(f_point: MocPoint, w_prev: MocPoint, a_wall: Decimal,
+                              gamma: Decimal, include_source: bool) -> MocPoint:
+    """Pared axisimétrica: A_P := a_wall (θ+ν prescrito de diseño), B_P transportado
+    desde F por su C+ con término fuente; intersección C+/tangente de pared."""
+    ctx = make_context()
+    b_f = ctx.subtract(f_point.theta_rad, f_point.nu_rad)
+    seed = _wall_design_point(f_point, w_prev, a_wall, gamma)
+    theta_p, nu_p, mach_p, mu_p = seed.theta_rad, seed.nu_rad, seed.mach, seed.mu_rad
+    x_p, y_p = seed.x_m, seed.y_m
+    nu_max = _nu_max(ctx, gamma)
+    for _ in range(200):
+        probe = MocPoint(x_p, y_p, theta_p, nu_p, mach_p, mu_p)
+        if include_source:
+            b_val = ctx.subtract(b_f, ctx.multiply(_source_mid(ctx, f_point, probe),
+                                                   _seg_len(ctx, f_point, probe, x_p, y_p)))
+        else:
+            b_val = b_f
+        theta_new = ctx.divide(ctx.add(a_wall, b_val), 2)
+        nu_new = ctx.divide(ctx.subtract(a_wall, b_val), 2)
+        if nu_new < 0 or nu_new >= nu_max:
+            theta_new = ctx.divide(ctx.add(theta_new, theta_p), 2)
+            nu_new = ctx.divide(ctx.add(nu_new, nu_p), 2)
+            if nu_new < 0 or nu_new >= nu_max:
+                nu_new = nu_p
+                theta_new = theta_p
+        mach_new, mu_new = _state_from_nu(ctx, nu_new, gamma, mach_p)
+        m_plus = _tan(ctx, ctx.divide(ctx.add(ctx.add(f_point.theta_rad, f_point.mu_rad),
+                                              ctx.add(theta_new, mu_new)), 2))
+        m_wall = _tan(ctx, ctx.divide(ctx.add(w_prev.theta_rad, theta_new), 2))
+        if m_plus == m_wall:
+            raise _fail(ControlStatus.UNSUPPORTED, "C+ paralela a la pared (axisimétrico)")
+        x_new = ctx.divide(ctx.add(ctx.subtract(w_prev.y_m, f_point.y_m),
+                                   ctx.subtract(ctx.multiply(m_plus, f_point.x_m),
+                                                ctx.multiply(m_wall, w_prev.x_m))),
+                           ctx.subtract(m_plus, m_wall))
+        y_new = ctx.add(f_point.y_m, ctx.multiply(m_plus, ctx.subtract(x_new, f_point.x_m)))
+        done = ctx.abs(ctx.subtract(theta_new, theta_p)) < _D("1E-22") \
+            and ctx.abs(ctx.subtract(x_new, x_p)) < _D("1E-16")
+        if done:
+            theta_p, nu_p, mach_p, mu_p, x_p, y_p = theta_new, nu_new, mach_new, mu_new, x_new, y_new
+            break
+        theta_p = ctx.divide(ctx.add(theta_p, theta_new), 2)
+        nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2)
+        mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, mach_p)
+        x_p = ctx.divide(ctx.add(x_p, x_new), 2)
+        y_p = ctx.divide(ctx.add(y_p, y_new), 2)
+        if y_p < 0:
+            y_p = _D(0)
+    return MocPoint(x_p, y_p, theta_p, nu_p, mach_p, mu_p)
+
+
+def _axisym_net_once(theta_w_max: Decimal, *, gamma: Decimal, rt: Decimal,
+                     n_char: int, theta_first: Decimal,
+                     include_source: bool) -> tuple:
+    """Una pasada completa de la red axisimétrica con θw_max de abanico dado."""
+    ctx = make_context()
+    fan = []
+    for i in range(n_char):
+        theta_i = ctx.add(theta_first, ctx.multiply(ctx.subtract(theta_w_max, theta_first),
+                                                    ctx.divide(i, n_char - 1)))
+        fan.append(_make_point(_D(0), rt, ctx.multiply(2, theta_i), _D(0), gamma))
+    center = [_axisym_centerline_point(fan[i], gamma, include_source) for i in range(n_char)]
+    interior = {}
+    for i in range(n_char - 1):
+        interior[(i, 0)] = _axisym_interior_point(fan[i + 1], center[i], gamma, include_source)
+    for j in range(1, n_char - 1):
+        for i in range(n_char - 1 - j):
+            interior[(i, j)] = _axisym_interior_point(interior[(i + 1, j - 1)],
+                                                      interior[(i, j - 1)], gamma, include_source)
+    a_wall = center[n_char - 1].nu_rad  # θ=0 en eje ⇒ ν_center = A transportado
+    wall = [fan[n_char - 1]]
+    for i in range(n_char - 1):
+        f_point = interior[(i, n_char - 2 - i)]
+        wall.append(_axisym_wall_design_point(f_point, wall[-1], a_wall, gamma, include_source))
+    wall.append(_axisym_wall_design_point(center[n_char - 1], wall[-1], a_wall, gamma, include_source))
+    return tuple(wall)
+
+
+def moc_axisymmetric_nozzle(*, exit_mach: object, gamma: object,
+                            throat_radius_m: object,
+                            n_characteristics: int = 16,
+                            first_turning_deg: object = _D("0.375"),
+                            include_source_terms: bool = True) -> MocContourResult:
+    """MoC axisimétrico de longitud mínima (términos fuente §2.20-2.21 UPC).
+
+    Igual que el planar, pero los invariantes se transportan con la integral
+    del término fuente sinμ·sinθ/r a lo largo de cada segmento (punto medio,
+    iteración de punto fijo por punto). Bucle exterior por secante sobre el
+    ángulo máximo del abanico para imponer el Mach de salida de diseño.
+    El contour es adimensional por rt (autosimilar): escala lineal con rt.
+    Con ``include_source_terms=False`` reproduce la red planar (validación).
+    Limitación declarada: la red no impone conservación de masa con líneas de
+    corriente; la altura de salida difiere de √(A/A*) (~10-20% en área), como
+    en la literatura del método sin streamlines."""
+    me = _pos(exit_mach, "Mach de salida")
+    g = _pos(gamma, "γ")
+    if g <= 1:
+        raise _fail(ControlStatus.INVALID, "γ > 1")
+    if me <= 1:
+        raise _fail(ControlStatus.INVALID, "Mach de salida debe ser > 1")
+    rt = _pos(throat_radius_m, "radio de garganta")
+    if isinstance(n_characteristics, bool) or not isinstance(n_characteristics, int) \
+            or n_characteristics < 3:
+        raise _fail(ControlStatus.INVALID, "n_characteristics: entero >= 3")
+    theta_first = ctx_deg(_dec(first_turning_deg, "primer giro del abanico"))
+    ctx = make_context()
+    nu_target = prandtl_meyer_rad(mach=me, gamma=g)
+    theta_w0 = ctx.divide(nu_target, 2)
+    if theta_first >= theta_w0:
+        raise _fail(ControlStatus.INVALID, "el primer giro debe ser menor que νe/2")
+
+    def evaluate(theta_w_max):
+        wall = _axisym_net_once(theta_w_max, gamma=g, rt=rt, n_char=n_characteristics,
+                                theta_first=theta_first, include_source=include_source_terms)
+        return wall, wall[-1].nu_rad
+
+    # Secante con salvaguarda en [νe/4, νe] para el ángulo del abanico.
+    lo, hi = ctx.divide(nu_target, 4), nu_target
+    x0 = theta_w0
+    wall0, f0 = evaluate(x0)
+    if ctx.abs(ctx.subtract(f0, nu_target)) < _D("1E-18"):
+        wall = wall0
+    else:
+        x1 = ctx.multiply(theta_w0, _D("1.05"))
+        if x1 >= hi:
+            x1 = ctx.divide(ctx.add(x0, hi), 2)
+        wall1, f1 = evaluate(x1)
+        wall = wall1
+        for _ in range(24):
+            if ctx.abs(ctx.subtract(f1, nu_target)) < ctx.multiply(_D("1E-12"), ctx.max(1, nu_target)):
+                wall = wall1
+                break
+            denom = ctx.subtract(f1, f0)
+            if denom == 0:
+                raise _fail(ControlStatus.UNSUPPORTED, "secante degenerada en MoC axisimétrico")
+            x_new = ctx.subtract(x1, ctx.multiply(ctx.subtract(f1, nu_target),
+                                                   ctx.divide(ctx.subtract(x1, x0), denom)))
+            if not (lo < x_new < hi):
+                x_new = ctx.divide(ctx.add(lo, hi), 2) if f1 < nu_target else \
+                    ctx.divide(ctx.add(x1, hi), 2)
+                if f1 < nu_target:
+                    lo = x1
+                else:
+                    hi = x1
+            x0, f0 = x1, f1
+            x1 = x_new
+            wall1, f1 = evaluate(x1)
+            wall = wall1
+        else:
+            raise _fail(ControlStatus.UNSUPPORTED, "bucle exterior MoC sin converger")
+    exit_point = wall[-1]
+    return MocContourResult(
+        wall_points=tuple(wall),
+        exit_mach=exit_point.mach,
+        exit_height_m=exit_point.y_m,
+        length_m=exit_point.x_m,
+        height_ratio=ctx.divide(exit_point.y_m, rt),
+        max_wall_angle_rad=max(p.theta_rad for p in wall),
+    )

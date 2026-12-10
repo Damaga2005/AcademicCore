@@ -247,6 +247,20 @@ Buscadas y verificadas en internet (2026-12-10), con fuentes primarias:
 uniones detalladas, y la validación oficial de todo lo construido (ORACULO;
 puertas sin cambios: 14 y 51 pendientes).
 
+### Ampliación 9 (2026-12-10): MoC axisimétrico
+
+- Red axiimétrica por procesos unitarios con la integral del término fuente
+  sinμ·sinθ/r (ec. 2.20–2.21 UPC) por punto medio e iteración de punto fijo
+  amortiguada con semilla planar; bucle exterior secante sobre el ángulo del
+  abanico que impone el Mach de salida exacto. Sin fuente reproduce la red
+  planar a 7·10⁻¹³ (misma implementación, dos procesos). Longitud menor que la
+  planar de igual diseño, como debe ser. Limitación declarada: sin líneas de
+  corriente no se impone la conservación de masa, y (h/rt)² difiere de A/A*
+  ~20 % (la tesis reporta déficit análogo en su red planar: 4,88 frente a 5,83).
+
+**Huecos que quedan:** líneas de corriente con conservación de masa en la red
+MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

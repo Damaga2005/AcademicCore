@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: MoC axisimétrico con términos fuente (UPC §3.1.2)
+
+- Red axisimétrica por procesos unitarios con integral del término fuente sinμ·sinθ/r (punto medio + punto fijo amortiguado) y bucle exterior secante para imponer Me exacto; sin fuente reproduce la red planar a 7e-13.
+- Limitación declarada: sin líneas de corriente no se impone conservación de masa; (h/rt)² difiere de A/A* ~20% (déficit análogo reportado en la tesis).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — AerospaceLab: los dos huecos cerrados con fuentes (MoC planar + efeméride NOAA)
 
 - MoC planar de longitud mínima (Rao/UPC §2.3.3+§3.1.1): salida exacta Me/θ=0, ratio de alturas <3.5% de A/A* isentrópica. Axisimétrico con fuente queda declarado.
