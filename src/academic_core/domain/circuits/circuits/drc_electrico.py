@@ -328,6 +328,9 @@ def modelos(circuito: Circuit) -> list:
         pide = set(REQUERIDOS[t])
         extractor = {"D": extract_diode_params, "Q": extract_bjt_params,
                      "M": extract_mosfet_params, "J": extract_jfet_params}[t]
+        if t == "Q":  # Gummel-Poon opcional (mna/bjt.py): Vaf, Var, Ikf, Ikr, Ise/Ne, Isc/Nc
+            from academic_core.domain.circuits.mna.bjt import OPTIONAL_PARAMS
+            pide = pide | (tiene & OPTIONAL_PARAMS)
         if t == "D" and "kind" in tiene:
             kind = str(c.parameters["kind"]).upper()
             pide = pide | {"kind"} | _DIODO_VARIANTE.get(kind, set())

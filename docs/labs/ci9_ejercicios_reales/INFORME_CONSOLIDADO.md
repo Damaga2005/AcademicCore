@@ -38,7 +38,7 @@ Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas
 - Cadena γ, αT, α, IC0 incompleta (solo βF, y difiere 5,9× de la solución oficial). (2026-12-10: `calc_bjt_componentes` con anchuras finitas; en EHU-BJT-06 coinciden `γ`, `αT`, `α`, `I_C0`, y `β` discrepa: 179,75 frente a 180,94.)
 - (2026-12-10) Inversión del Gummel a dopados: `calc_bjt_gummel`; MIT-612-07 coincide.
 - Política de diseño rígida (`V_E = V_CC/10`, `I_2 = 10·I_B`) frente a otros criterios de diseño.
-- Sin efecto Early en la corriente: `calc_espejo` usa `VA` solo para `Rout` y Ebers-Moll no tiene `VA`. (2026-12-10: `calc_espejo(…, vbe=)` lo aplica a la corriente; Ebers-Moll del solver DC y el BJT a tramos siguen sin `VA`.)
+- Sin efecto Early en la corriente: `calc_espejo` usa `VA` solo para `Rout` y Ebers-Moll no tiene `VA`. (2026-12-10: `calc_espejo(…, vbe=)` lo aplica a la corriente; el BJT a tramos sigue sin `VA`. Desde la misma fecha el BJT del solver no lineal admite Gummel-Poon de continua (`Vaf`, `Var`, `Ikf`, `Ikr`, fugas), contrastado con ngspice en ocho circuitos; ningún ejercicio oficial lo valida todavía.)
 
 ### MOS
 - MOS de vaciamiento (`Vto < 0`): lo rechazan el modelo nivel 1 y `calc_inversor_mos`.
@@ -47,7 +47,7 @@ Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas
 - `gm` incluye `(1+λVDS)` frente a la convención del curso (documentado; no es un error de cálculo).
 
 ### JFET
-- JFET + diodo por tramos; fuente de corriente JFET con rango de cumplimiento y límites de potencia.
+- JFET + diodo por tramos; fuente de corriente JFET con rango de cumplimiento y límites de potencia. (2026-12-10: `calc_jfet_fuente_corriente`, la serie R + diodo (Vγ, Rf) + JFET autopolarizado con el rango de U_E por saturación, V_DS,max y potencias; UVIGO-DE-02 coincide. Sigue sin haber un solver general que combine JFET y diodo por tramos. UVIGO-DE-01, 03 y 04 tienen ya prueba de regla 11: `tests/test_circuits_uvigo_de_oficial.py`.)
 - Diseño inverso de JFET y ganancia de pequeña señal JFET como salida. (2026-12-10: diseño de la autopolarización, `calc_jfet_diseno`; EHU-FET-01 discrepa solo en `RS`, 312 frente a 320 Ω.)
 
 ### Semiconductores

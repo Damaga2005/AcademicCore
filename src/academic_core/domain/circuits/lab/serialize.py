@@ -331,6 +331,9 @@ def canonical_parameters(comp):
         return out
     if t in ("Q", "M", "J"):
         want = _D_QUANTITY_FIELDS[t] | {"polarity"}
+        if t == "Q":  # optional Gummel-Poon DC parameters (mna/bjt.py)
+            from academic_core.domain.circuits.mna.bjt import OPTIONAL_PARAMS
+            want = want | (set(params) & OPTIONAL_PARAMS)
         if set(params) != want:
             _fail(f"{ref}: type {t} needs exactly parameters {sorted(want)}, "
                   f"got {sorted(params)}")

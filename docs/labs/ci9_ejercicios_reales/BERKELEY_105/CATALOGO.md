@@ -134,6 +134,10 @@ netlist se ignoran: no hay modelo de temperatura.
 - Tolerancia: no aplica.
 - Estado: **no soportado**
 - Motivo/nota: el modelo Ebers-Moll del motor usa `Is`, `Bf`, `Br`, `Nf`, `Nr`, `Vt` y `polarity` fijos; no modela `Is(T)` ni `Vt(T)`. Calcular `Is(240 K)` y `Vt(240 K)` a mano sería hacer parte de la solución. Además la respuesta oficial es cualitativa.
+- Revisión 2026-12-10: la importación SPICE aplica ya `.temp` a D y Q con el escalado de ngspice (`Vt`, `Is` con `EG`/`XTI`, β con `XTB`). Contrastado con ngspice en `tests/test_circuits_spice_temperatura.py`. El caso sigue **no soportado** por tres razones:
+  - la respuesta oficial es cualitativa («big decrease»/«little change»), y clasificarla exigiría un umbral que no da el enunciado;
+  - `VB` y `RB` siguen reconstruidos, no transcritos;
+  - el dato `dVBE(on)/dT = −2 mV/K` del enunciado no es un parámetro de la tarjeta: el escalado de ngspice lo da implícito, con otro valor.
 
 ### BERKELEY-105-04
 - Fuente: `H4.pdf`, pág. 1, problema 2, fila `e)` (T = 360 K); solución: `H4_Q2_solution.pdf`, pág. 2.
@@ -146,7 +150,7 @@ netlist se ignoran: no hay modelo de temperatura.
 - Respuesta del motor: no hay magnitud.
 - Tolerancia: no aplica.
 - Estado: **no soportado**
-- Motivo/nota: mismo motivo que el caso 03 (sin modelo de temperatura y respuesta oficial cualitativa).
+- Motivo/nota: mismo motivo que el caso 03. Desde el 2026-12-10 hay escalado con `.temp`, pero la respuesta oficial sigue siendo cualitativa y la polarización, reconstruida.
 
 ### BERKELEY-105-05
 - Fuente: `H4.pdf`, pág. 1, problema 2, fila `f)` (Is = 20 fA); solución: `H4_Q2_solution.pdf`, págs. 1-2.

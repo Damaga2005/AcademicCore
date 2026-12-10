@@ -282,10 +282,25 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
             on_e, on_c = vbe >= UMBRAL_UNION_BJT, vbc >= UMBRAL_UNION_BJT
             region = {(True, False): "activa", (True, True): "saturación",
                       (False, False): "corte", (False, True): "activa inversa"}[(on_e, on_c)]
-            # Ebers-Moll sin Early: gm = dIc/dVbe = gF; rπ = dVbe/dIb = Bf/gF
+            if not p.gummel_poon:
+                # Ebers-Moll sin Early: gm = dIc/dVbe = gF; rπ = dVbe/dIb = Bf/gF
+                gm, rpi, ro = gf, (p.Bf / gf if gf else None), None
+                ro_nota = "Ebers-Moll sin efecto Early: ro infinita"
+            else:
+                # con Gummel-Poon (Vaf, Ikf, Ise…), del jacobiano en el punto: gm = ∂IC/∂VB y 1/rπ = ∂IB/∂VB (VC, VE
+                # fijos ⇒ VCE fija), 1/ro = ∂IC/∂VC (VB, VE fijos ⇒ VBE fija)
+                from academic_core.domain.circuits.mna.bjt import bjt_jacobian
+                jac = bjt_jacobian(vc, vb, ve, p, ctx)
+                if jac is None:
+                    raise InvarianteRota(f"{c.ref}: jacobiano del BJT no finito")
+                gm = jac[0][1]
+                rpi = 1 / jac[1][1] if jac[1][1] else None
+                ro = 1 / jac[0][0] if jac[0][0] else None
+                ro_nota = (f"efecto Early con Vaf = {p.Vaf} V" if p.Vaf is not None
+                           else "Gummel-Poon sin Vaf: ro del jacobiano (sin Early directo)")
             out[c.ref] = {"tipo": "Q", "Ic": ic, "Ib": ib, "Ie": ie, "Vbe": vb - ve,
-                          "Vce": vc - ve, "gm": gf, "rpi": p.Bf / gf if gf else None,
-                          "ro": None, "ro_nota": "Ebers-Moll sin efecto Early: ro infinita",
+                          "Vce": vc - ve, "gm": gm, "rpi": rpi,
+                          "ro": ro, "ro_nota": ro_nota,
                           "P": vc * ic + vb * ib + ve * ie, "region": region,
                           "umbral_region": f"unión conduce si V ≥ {UMBRAL_UNION_BJT} V"}
         elif t == "M":

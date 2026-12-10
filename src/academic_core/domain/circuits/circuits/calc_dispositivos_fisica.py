@@ -1452,3 +1452,133 @@ def calc_potencial_equilibrio(nd: str, na: str, ni: str | None = None, *, vt: st
 
 
 __all__ += ["calc_potencial_equilibrio"]
+
+
+# ------------------------------------- fuente de corriente con JFET: rango de cumplimiento (2026-12-10)
+registra(Calculadora(
+    "CI-CALC-jfet-fuente-corriente", "dispositivos",
+    "Carga de corriente constante con JFET (puerta al extremo de R_S; R_S = 0: puerta al surtidor) en serie "
+    "con R y, opcionalmente, un diodo (V_γ, R_f) en directa: corriente y rango de la tensión de entrada "
+    "con los límites de V_DS,max y de potencia",
+    (("Idss", "A"), ("Vp", "V"), ("R", "Ω"), ("RS", "Ω"), ("Vgamma", "V"), ("Rf", "Ω"), ("VDSmax", "V"),
+     ("PJmax", "W"), ("PRmax", "W"), ("PDmax", "W")),
+    ("I", "VGS", "VDS_sat", "VDS_lim", "limita", "UE_min", "UE_max", "P_R", "P_D", "P_RS", "P_J_max"),
+    "saturación con λ = 0: I = Idss·(1 + V_GS/|Vp|)², V_GS = −I·R_S (R_S = 0 ⇒ I = Idss); "
+    "U_E = I·(R + R_f + R_S) + V_γ + V_DS; mínimo en el borde de saturación V_DS = V_GS + |Vp|; máximo con "
+    "V_DS,lim = mín(V_DS,max, P_J,max/I)",
+    "JFET cuadrático de canal n (magnitudes; el de canal p es el mismo con signos cambiados), λ = 0, sin "
+    "ruptura; diodo por tramos en directa (V_γ + R_f·I); R y diodo por debajo de sus potencias máximas",
+    "Newton/bisección independiente de la malla serie con el JFET completo (óhmica + saturación) en U_E,min y "
+    "justo por debajo: da I y deja de ser constante; I = Idss(1 − I·R_S/|Vp|)² por sustitución", "DE"))
+
+
+def _jfet_malla_serie(ue, idss, vp, rs, rserie, vg):
+    """Corriente de la malla serie (R + diodo + JFET con V_GS = −I·R_S) por bisección en I, con el JFET
+    completo: óhmica ``I = Idss·(2(V_GS+Vp)V_DS − V_DS²)/Vp²`` y saturación. Devuelve (I, V_DS)."""
+    from decimal import localcontext
+    with localcontext() as c:
+        c.prec = 60
+
+        def vds_de(i):
+            vov = vp - i * rs  # V_GS + |Vp|
+            if vov <= 0:
+                return None
+            isat = idss * vov * vov / (vp * vp)
+            if i > isat:
+                return None  # el JFET no puede dar esa corriente
+            disc = vov * vov - i * vp * vp / idss
+            return vov - (disc if disc > 0 else Decimal(0)).sqrt()
+
+        lo, hi = Decimal(0), idss
+        for _ in range(400):
+            mid = (lo + hi) / 2
+            v = vds_de(mid)
+            if v is not None and mid * (rserie + rs) + vg + v <= ue:
+                lo = mid
+            else:
+                hi = mid
+        return lo, vds_de(lo)
+
+
+def calc_jfet_fuente_corriente(idss: str, vp: str, r: str = "0 ohm", *, rs: str | None = None,
+                               vgamma: str | None = None, rf: str | None = None, vds_max: str | None = None,
+                               p_max: str | None = None, p_r_max: str | None = None, p_d_max: str | None = None):
+    """``vp`` es |V_P| (> 0). El diodo, si lo hay, se da con ``vgamma`` (y ``rf``, por defecto 0). Sin
+    ``vds_max`` ni ``p_max`` no hay límite superior en el modelo (``UE_max`` = None). Si R o el diodo pasan de
+    su potencia máxima con la corriente de la fuente, no hay rango: error."""
+    from decimal import localcontext
+    calc = CALC["CI-CALC-jfet-fuente-corriente"]
+    IDSS, VP = _q(idss, "A", "Idss"), abs(_q(vp, "V", "|Vp|"))
+    R = _q(r, "ohm", "R")
+    RS = _q(rs, "ohm", "R_S") if rs is not None else Decimal(0)
+    if rf is not None and vgamma is None:
+        raise EntradaInvalida("R_f sin V_γ: el diodo se da con vgamma")
+    VG = _q(vgamma, "V", "V_γ") if vgamma is not None else Decimal(0)
+    RF = _q(rf, "ohm", "R_f") if rf is not None else Decimal(0)
+    VDM = _q(vds_max, "V", "V_DS,max") if vds_max is not None else None
+    PJ = _q(p_max, "W", "P_J,max") if p_max is not None else None
+    PR = _q(p_r_max, "W", "P_R,max") if p_r_max is not None else None
+    PD = _q(p_d_max, "W", "P_D,max") if p_d_max is not None else None
+    if IDSS <= 0 or VP <= 0:
+        raise EntradaInvalida("Idss > 0 y |Vp| > 0")
+    if R < 0 or RS < 0 or RF < 0 or VG < 0:
+        raise EntradaInvalida("R, R_S, R_f, V_γ ≥ 0")
+    for nombre, x in (("V_DS,max", VDM), ("P_J,max", PJ), ("P_R,max", PR), ("P_D,max", PD)):
+        if x is not None and x <= 0:
+            raise EntradaInvalida(f"{nombre} > 0")
+    tr = Traza()
+    with con_precision():
+        if RS == 0:
+            I = IDSS
+            tr.anade("I", "V_GS = 0 ⇒ I = Idss", despues=f"I = {I} A", motivo="puerta unida al surtidor")
+        else:
+            a = RS * IDSS / VP
+            x = ((2 * a + 1) - (4 * a + 1).sqrt()) / (2 * a)  # raíz con I·R_S < |Vp|
+            I = IDSS * (1 - x) ** 2
+            tr.anade("I", "I = Idss(1 − I·R_S/|Vp|)² (raíz con V_GS > −|Vp|)", despues=f"I = {I} A",
+                     motivo="autopolarización: V_GS = −I·R_S")
+        VGS = -I * RS if RS else Decimal(0)
+        vsat = VGS + VP
+        serie = I * (R + RF + RS) + VG
+        ue_min = serie + vsat
+        tr.anade("UE_min", "U_E,min = I(R + R_f + R_S) + V_γ + (V_GS + |Vp|)", despues=f"U_E,min = {ue_min} V",
+                 motivo="por debajo el JFET entra en óhmica y la corriente deja de ser constante")
+        P_R, P_D, P_RS = I * I * R, VG * I + I * I * RF, I * I * RS
+        for nombre, p, pm in (("R", P_R, PR), ("diodo", P_D, PD)):
+            if pm is not None and p > pm:
+                raise EntradaInvalida(f"P({nombre}) = {p} W supera su máximo {pm} W: no hay rango de U_E")
+        cands = []
+        if VDM is not None:
+            cands.append((VDM, "V_DS,max"))
+        if PJ is not None:
+            cands.append((PJ / I, "P_J,max"))
+        if cands:
+            vlim, limita = min(cands, key=lambda t: t[0])
+            if vlim < vsat:
+                raise EntradaInvalida(f"V_DS,lim = {vlim} V < V_DS,sat = {vsat} V: el JFET nunca está en saturación "
+                                      "dentro de sus límites")
+            ue_max = serie + vlim
+            tr.anade("UE_max", "U_E,max = I(R + R_f + R_S) + V_γ + mín(V_DS,max, P_J,max/I)",
+                     despues=f"U_E,max = {ue_max} V (limita {limita})")
+        else:
+            vlim, limita, ue_max = None, None, None
+        out = {"I": I, "VGS": VGS, "VDS_sat": vsat, "VDS_lim": vlim, "limita": limita, "UE_min": ue_min,
+               "UE_max": ue_max, "P_R": P_R, "P_D": P_D, "P_RS": P_RS,
+               "P_J_max": I * vlim if vlim is not None else None}
+    # segundo camino: malla serie con el JFET completo, resuelta por bisección en U_E,min y un poco por debajo
+    with localcontext() as c:
+        c.prec = 60
+        i1, v1 = _jfet_malla_serie(ue_min, IDSS, VP, RS, R + RF, VG)
+        i0, _v0 = _jfet_malla_serie(ue_min - VP / 10, IDSS, VP, RS, R + RF, VG)
+        tol = Decimal("1e-25")
+        ok = (abs(i1 - I) <= I * tol + Decimal("1e-40") and v1 is not None and abs(v1 - vsat) <= VP * Decimal("1e-12")
+              and i0 < I * (1 - Decimal("1e-6"))
+              and abs(IDSS * (1 + VGS / VP) ** 2 - I) <= I * tol)
+    det = ("la malla serie con el JFET completo da I en U_E,min (borde de saturación) y menos corriente por debajo"
+           if ok else "DIFIERE")
+    return _res(calc, "I = Idss(1 + V_GS/|Vp|)²; U_E ∈ [serie + V_DS,sat, serie + V_DS,lim]", out,
+                f"Idss={idss}, |Vp|={vp}, R={r}, RS={rs}, Vγ={vgamma}, Rf={rf}, VDSmax={vds_max}, PJ={p_max}",
+                tr, ok, det, "V", hipotesis=("JFET cuadrático, λ = 0", "diodo por tramos en directa"))
+
+
+__all__ += ["calc_jfet_fuente_corriente"]

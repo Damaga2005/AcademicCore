@@ -72,5 +72,6 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_upc_discrepancias_oficial_cce_transitorios.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_parciales.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_tc.py` | sí | 0 | 0 |
+| `test_circuits_uvigo_de_oficial.py` | no | 0 | 0 |
 
-Ficheros: 68; con señales: 0; señales: 0; revisados a mano: 60.
+Ficheros: 69; con señales: 0; señales: 0; revisados a mano: 60.

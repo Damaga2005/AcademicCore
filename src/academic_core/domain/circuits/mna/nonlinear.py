@@ -252,6 +252,7 @@ def _canonical_structure(circuit: Circuit,
                 "Nf": str(bp.Nf),
                 "Nr": str(bp.Nr),
                 "Vt_V": str(bp.Vt),
+                **{k: str(x) for k, x in (("Vaf_V", bp.Vaf), ("Var_V", bp.Var), ("Ikf_A", bp.Ikf), ("Ikr_A", bp.Ikr), ("Ise_A", bp.Ise), ("Ne", bp.Ne), ("Isc_A", bp.Isc), ("Nc", bp.Nc)) if x is not None},
             }
         if c.type.upper() == "M" and mosfets and c.ref.upper() in mosfets:
             mp = mosfets[c.ref.upper()]
@@ -1276,6 +1277,7 @@ def _provenance(problem: MNAProblem, diodes: dict[str, DiodeParams],
                 "Nf": str(bp.Nf),
                 "Nr": str(bp.Nr),
                 "Vt_V": str(bp.Vt),
+                **{k: str(x) for k, x in (("Vaf_V", bp.Vaf), ("Var_V", bp.Var), ("Ikf_A", bp.Ikf), ("Ikr_A", bp.Ikr), ("Ise_A", bp.Ise), ("Ne", bp.Ne), ("Isc_A", bp.Isc), ("Nc", bp.Nc)) if x is not None},
             }
             for ref, bp in sorted(bjts.items())
         }

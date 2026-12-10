@@ -2,6 +2,50 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Nueva `calc_dispositivos_fisica.calc_jfet_fuente_corriente(idss, vp, r, rs, vgamma, rf, vds_max, p_max, p_r_max, p_d_max)` (`CI-CALC-jfet-fuente-corriente`): carga de corriente constante con JFET autopolarizado en serie con R y un diodo por tramos.
+  - Salidas: I, U_E,min (borde de saturación), U_E,max (V_DS,max o P_J,max/I, la menor) y las potencias. Si R o el diodo pasan de su potencia, o si el JFET no llega a saturar dentro de sus límites, se rechaza.
+  - Segundo camino: bisección de la malla serie con el JFET completo, óhmica incluida.
+  - Validación:
+    - UVIGO-DE-02 pasa de «no soportado» a **coincide**: 16 mA, 23,6035 V y 39,9035 V.
+    - Prueba nueva `tests/test_circuits_uvigo_de_oficial.py`, que da también prueba con su id a UVIGO-DE-01, 03 y 04. Esos tres ya figuraban como «coincide», pero no tenían prueba. La VDS del 03 sale de `sim_op.dispositivos`.
+    - Unitarias contra el OP no lineal del laboratorio.
+    - Cuatro mutaciones fallan de 1 a 4 pruebas.
+- La importación SPICE aplica `.temp` a diodos, BJT y MOS de nivel 1. Antes iba a `ignoradas` y todo se simulaba a 27 °C.
+  - Con T ≠ TNOM, se escalan como ngspice (`TLEV = 0`):
+    - Vt = kT/q;
+    - en el diodo, Is·exp((T/Tn − 1)·EG/(N·Vt) + (XTI/N)·ln(T/Tn));
+    - en el BJT, Is·e^f, β·(T/Tn)^XTB y las fugas ISE·e^(f/NE)/b e ISC·e^(f/NC)/b;
+    - en el MOS, KP·(T/Tn)^−1,5, y PHI(T) y VTO(T) con Eg(T), como `mos1temp.c`. Las uniones de sustrato no se modelan, y se avisa.
+  - EG, XTI, XTB y TNOM salen de la tarjeta, con los defectos de ngspice.
+  - Fallos cerrados:
+    - un JFET con VTOTC o BETATCE ≠ 0 también entra sin parámetros; sin ellos no cambia, como en ngspice;
+    - varias temperaturas o un barrido van a `ignoradas`.
+  - Evidencia (`tests/test_circuits_spice_temperatura.py`):
+    - 5 circuitos (diodo, diodo con EG/XTI/TNOM/AREA, NPN, NPN con XTB/ISE/VAF/IKF y PNP) coinciden con ngspice 42 a −40, 0, 85 y 150 °C, a < 10⁻⁵ V.
+    - 3 MOS (NMOS, NMOS con cuerpo y TNOM = 30 °C, PMOS con cuerpo) coinciden con ngspice a −40, 85 y 150 °C cuando se anula la fuga de las uniones de sustrato (`IS=1e-30`).
+    - Con la IS por defecto, a 150 °C difiere ~2·10⁻⁵ V. Es la fuga de nA de la unión drenador-sustrato, que el motor no modela; quitándola, la diferencia baja a ~10⁻⁸ V.
+    - 7 mutaciones fallan de 4 a 10 pruebas.
+  - BERKELEY-105-03/04 siguen «no soportado», ahora por la respuesta cualitativa y la polarización reconstruida.
+- Gummel-Poon de continua opcional en el BJT del OP no lineal (`mna/bjt.py`). Antes solo había Ebers-Moll.
+  - Parámetros nuevos, todos opcionales: `Vaf`, `Var` (Early directo e inverso), `Ikf`, `Ikr` (alta inyección), `Ise`/`Ne` y `Isc`/`Nc` (fugas de base). Cada fuga va en pareja con su idealidad.
+  - Las ecuaciones son las de SPICE: q1 = 1/(1 − V_BC/Vaf − V_BE/Var), q2 = IF/Ikf + IR/Ikr, qb = q1(1 + √(1 + 4q2))/2, I_CT = (IF − IR)/qb, más las fugas en IB e IC.
+  - Sin ninguno de esos parámetros, el camino de código es el de siempre.
+  - Qué falta: la resistencia de base modulada (`IRB`, `RBM`), que sigue avisando.
+  - Las tarjetas `.MODEL` se traducen al motor:
+    - `VAF`/`VA`, `VAR`/`VB`, `IKF`/`IK`, `IKR`, `ISE`/`NE` e `ISC`/`NC`. Un `0` significa infinito o sin fuga, como en ngspice.
+    - Si falta la idealidad, toma los defectos de ngspice: NE = 1,5 y NC = 2.
+    - `IKF`, `IKR`, `ISE` e `ISC` escalan con `AREA`.
+    - Se rechazan los valores negativos y los alias con valores distintos.
+    - La exportación escribe todos estos parámetros.
+  - DRC y el esquema de serialización los admiten.
+  - Las sensibilidades con cualquiera de ellos se rechazan (fallo cerrado): sus derivadas son las de Ebers-Moll.
+  - `sim_op.dispositivos` saca `gm`, `rπ` y `ro` del jacobiano. Con V_CE fija, gm = I_C/V_t − I_C/(V_A + V_CB); sin `Vaf`, `ro` sigue siendo infinita.
+  - Evidencia (`tests/test_circuits_mna_bjt_early.py`):
+    - 8 circuitos coinciden con ngspice 42 a < 10⁻⁵ V: 4 solo con Early y 4 con Gummel-Poon completo (alta inyección con `AREA`, saturación con ISC, PNP con alias), en importación y en exportación.
+    - El jacobiano coincide con las diferencias finitas en activa, saturación y corte, también con todos los parámetros.
+    - Se cumplen KCL, el límite `Vaf → ∞`, la pendiente de alta inyección (2V_t por década) y la de la fuga (N_E·V_t por década).
+    - 8 mutaciones fallan de 3 a 11 pruebas.
+  - Sin ejercicio oficial que lo valide, y sin Early en el BJT a tramos.
 - Más piezas de dispositivos, todas con segundo camino en el sello:
   - `calc_mos_estructura(…, phi_p, qox)`: φp dado por el enunciado y carga fija del óxido (`VFB − Q_ox/C_ox`). MIT-612-05 i y ii coinciden: −0,66 y −0,83 V; antes el ii quedaba fuera.
   - Nueva `calc_potencial_equilibrio(nd, na, ni, vt | phi_decada)` (`CI-CALC-potencial-equilibrio`): φ con el dopado neto. MIT-612-01 vi coincide (−0,36 V).

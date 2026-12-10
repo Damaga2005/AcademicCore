@@ -351,6 +351,10 @@ def _zener_terms(vd, p, ctx):
 
 
 def _bjt_partial(field_: str, vc, vb, ve, p, ctx) -> tuple:
+    if p.gummel_poon:
+        # the partials below are those of plain Ebers-Moll; with Gummel-Poon
+        # parameters (Vaf, Ikf, Ise…) they would be wrong: refused (fail closed)
+        raise _Undefined("BJT with Gummel-Poon parameters: sensitivity partials not derived")
     s = Decimal(1) if p.polarity == "NPN" else Decimal(-1)
     if_v, ir_v = bjt_injection_currents(vc, vb, ve, p, ctx)
     if not (if_v.is_finite() and ir_v.is_finite()):
