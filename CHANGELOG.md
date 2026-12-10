@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: octava capa (FEM 3D hex, térmico transitorio, placa Mindlin, tornillos tracción)
+
+- Hexaedros trilineales 3D con patch test; transitorio térmico 1D vs Fourier; grupo de tornillos a tracción excéntrica + bearing; placa Mindlin vs Navier/Timoshenko.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes). Quedan declarados: MoC completo y efeméride solar (sin fuente/datos), FEM 3D avanzado, validación oficial.
+
 ## 2026-12-10 — AerospaceLab: séptima capa (viga distribuida, Q4, térmica 1D)
 
 - Carga distribuida uniforme consistente en FEM de viga (soluciones exactas de voladizo/biapoyada).

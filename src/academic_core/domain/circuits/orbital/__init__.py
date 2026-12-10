@@ -390,6 +390,17 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     fem_quads_plane_stress,
     fem_thermal_bar_1d,
 )
+from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
+    BoltTensionGroupResult,
+    FemHexResult,
+    FemPlateResult,
+    FemThermalTransientResult,
+    bolt_bearing_stress_pa,
+    bolted_joint_tension_group,
+    fem_hex_plane,
+    fem_plate_mindlin,
+    fem_thermal_bar_transient,
+)
 ENGINE_VERSION = "f16-orbital/1"
 
 __all__ = [
@@ -481,4 +492,8 @@ __all__ = [
     "FemBeamResult", "fem_beam_analysis", "beam_max_bending_stress_pa",
     "FemTriangleResult", "fem_triangles_plane_stress", "FemQuadResult",
     "fem_quads_plane_stress", "FemThermalResult", "fem_thermal_bar_1d",
+    "FemHexResult", "fem_hex_plane", "FemThermalTransientResult",
+    "fem_thermal_bar_transient", "BoltTensionGroupResult",
+    "bolted_joint_tension_group", "bolt_bearing_stress_pa", "FemPlateResult",
+    "fem_plate_mindlin",
 ]

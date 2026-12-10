@@ -213,6 +213,15 @@ FEM 2D/3D y uniones, fatiga espectral, y validación oficial (ORACULO; puertas s
   1D** estacionaria con fuentes nodales, Dirichlet y convección (Robin), contra
   perfil lineal y resistencias térmicas en serie.
 
+### Ampliación 7 (2026-12-10, también sin certificar)
+
+- **FEM 3D hexaédrico** trilineal (Gauss 2×2×2) con patch test de tracción uniforme.
+- **Térmico transitorio 1D** (Euler hacia atrás, masa consistente) contra la serie
+  de Fourier de la barra con extremos fijos.
+- **Tornillos a tracción excéntrica** y tensión de contacto (bearing).
+- **Placa de Mindlin Q4** (flexión 2×2, cortante reducido) contra Navier (biapoyada
+  uniforme) y contra Timoshenko (tira en voladizo).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
