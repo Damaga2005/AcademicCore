@@ -64,8 +64,9 @@ ITEMS = [
      "(puntos de definición 3/12 dB, oráculo float, cruzadas UNSUPPORTED); sin caso oficial"),
     ("EN-16", "A-04", "TCP sobre satélite: arranque lento, RTO y caudal por ventana (NPTEL S8-P1/P2/P6/P8; "
      "KB = 1000 B declarado)", "OFICIAL", ENL),
-    ("EN-17", "A-04", "Sesgo de reloj GPS con la posición del receptor dada (NPTEL S8-P9); resolver la "
-     "posición desde seudorrrangos no está implementado", "PARCIAL", ENL),
+    ("EN-17", "A-04", "Sesgo de reloj GPS con la posición dada (NPTEL S8-P9, oficial) y posición+sesgo "
+     "desde seudorrangos por Gauss-Newton Decimal (≥4 satélites e inicial del enunciado; sin caso oficial)", "PARCIAL",
+     "tests/test_aero_enlace_nptel.py (S8-P9) y tests/test_aero_gnss_posicion.py (caso sintético con oráculo float, singular y sin convergencia UNSUPPORTED)"),
     ("EN-18", "A-04", "Presupuesto de enlace de espacio profundo parametrizado", "HUECO",
      "spec §1.4 tema 5 y laguna L25; sin función en satcom"),
     ("EN-19", "A-04", "Latencia de propagación y RTT calculados desde la distancia (d/c y 2d/c, "

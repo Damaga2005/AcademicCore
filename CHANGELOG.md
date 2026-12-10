@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: solver GNSS posición+sesgo desde seudorrrangos (EN-17)
+
+- Motor: `gnss_receiver_position` en `satcom/link_problems.py` (Gauss-Newton en Decimal sobre [x, y, z, c·sesgo], ≥4 satélites, posición inicial del enunciado, eliminación gaussiana con pivoteo; singular o sin convergencia → UNSUPPORTED).
+- Tests `tests/test_aero_gnss_posicion.py`: caso sintético con oráculo float (math.dist) recuperado desde inicial desplazada, sesgo cruzado con la función previa, singular coplanario y rechazos. Sin caso oficial del solver: EN-17 sigue PARCIAL. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: ancho ocupado de enlace e intentos esperados ALOHA (PH-13/PH-12)
 
 - Motor: `link_occupied_bandwidth_mhz` (pasobanda (1+α)·Rs, α ∈ [0, 1]; directo porque la guarda F8-P5 prohíbe a satcom importar comms/pulse) y `aloha_expected_transmissions` (e^G / e^2G, sin límite de reintentos; no es un retardo temporal) en `satcom/link_problems.py`.

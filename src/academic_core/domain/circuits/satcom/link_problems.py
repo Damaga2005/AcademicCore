@@ -852,3 +852,97 @@ def gnss_receiver_clock_offset_s(*, receiver_km: tuple, satellites_km: tuple, me
         rng = ctx.sqrt(sum((ctx.multiply(ctx.subtract(a, b), ctx.subtract(a, b)) for a, b in zip(s, rx)), _D(0)))
         acc = ctx.add(acc, ctx.subtract(_dec(tau, "retardo"), ctx.divide(rng, c)))
     return ctx.divide(acc, len(satellites_km))
+
+
+@dataclass(frozen=True)
+class GnssFix:
+    position_km: tuple
+    clock_bias_s: Decimal
+    iterations: int
+    max_abs_residual_km: Decimal
+
+
+def _solve_linear_decimal(matrix: list, rhs: list, ctx) -> list:
+    """Eliminación gaussiana con pivoteo parcial en Decimal; singular -> UNSUPPORTED."""
+    n = len(rhs)
+    aug = [list(matrix[i]) + [rhs[i]] for i in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: ctx.abs(aug[r][col]))
+        if aug[piv][col] == 0:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "sistema singular: geometría degenerada (satélites coplanarios)")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        for r in range(col + 1, n):
+            factor = ctx.divide(aug[r][col], aug[col][col])
+            for cc in range(col, n + 1):
+                aug[r][cc] = ctx.subtract(aug[r][cc], ctx.multiply(factor, aug[col][cc]))
+    out = [_D(0)] * n
+    for i in range(n - 1, -1, -1):
+        acc = aug[i][n]
+        for j in range(i + 1, n):
+            acc = ctx.subtract(acc, ctx.multiply(aug[i][j], out[j]))
+        out[i] = ctx.divide(acc, aug[i][i])
+    return out
+
+
+def gnss_receiver_position(*, satellites_km: tuple, measured_delays_s: tuple,
+                           initial_receiver_km: tuple, speed_of_light_km_s: object = None,
+                           max_iterations: int = 50) -> GnssFix:
+    """Posición del receptor y sesgo de reloj desde seudorrangos (Gauss-Newton en Decimal
+    sobre [x, y, z, c·sesgo]): hacen falta ≥ 4 satélites y una posición inicial aproximada
+    (la aporta el enunciado: el problema es local, con ambigüedad especular si los satélites
+    son coplanarios). Sin convergencia en ``max_iterations`` o con sistema singular ->
+    UNSUPPORTED, nunca un número recortado. c por defecto = 299 792,458 km/s."""
+    if not satellites_km or len(satellites_km) != len(measured_delays_s):
+        raise _fail(ControlStatus.INVALID, "un retardo por satélite")
+    if len(satellites_km) < 4:
+        raise _fail(ControlStatus.INVALID, "resolver posición y sesgo exige ≥ 4 satélites")
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) or max_iterations < 1:
+        raise _fail(ControlStatus.INVALID, "max_iterations: entero ≥ 1")
+    c = _D("299792.458") if speed_of_light_km_s is None else _pos(speed_of_light_km_s, "c")
+    sats = []
+    for sat in satellites_km:
+        s = tuple(_dec(v, "satélite") for v in sat)
+        if len(s) != 3:
+            raise _fail(ControlStatus.INVALID, "posición de satélite: 3 coordenadas")
+        sats.append(s)
+    taus = [_nonneg(t, "retardo") for t in measured_delays_s]
+    state = [_dec(v, "receptor inicial") for v in initial_receiver_km]
+    if len(state) != 3:
+        raise _fail(ControlStatus.INVALID, "posición inicial del receptor: 3 coordenadas")
+    state.append(_D(0))  # c·sesgo en km
+    ctx = make_context()
+    tol = _D("1E-10")  # km: paso de Gauss-Newton despreciable
+
+    def residuals(st):
+        rows = []
+        for s, tau in zip(sats, taus):
+            d = [ctx.subtract(s[i], st[i]) for i in range(3)]
+            rng = ctx.sqrt(sum((ctx.multiply(v, v) for v in d), _D(0)))
+            if rng == 0:
+                raise _fail(ControlStatus.INCONSISTENT, "receptor sobre un satélite: rango nulo")
+            res = ctx.subtract(ctx.add(rng, st[3]), ctx.multiply(c, tau))
+            rows.append((d, rng, res))
+        return rows
+
+    iterations = 0
+    for it in range(1, max_iterations + 1):
+        iterations = it
+        ata = [[_D(0)] * 4 for _ in range(4)]
+        atg = [_D(0)] * 4
+        for d, rng, res in residuals(state):
+            jac = [ctx.minus(ctx.divide(d[0], rng)), ctx.minus(ctx.divide(d[1], rng)),
+                   ctx.minus(ctx.divide(d[2], rng)), _D(1)]
+            for i in range(4):
+                atg[i] = ctx.add(atg[i], ctx.multiply(jac[i], res))
+                for j in range(4):
+                    ata[i][j] = ctx.add(ata[i][j], ctx.multiply(jac[i], jac[j]))
+        step = _solve_linear_decimal(ata, [ctx.minus(v) for v in atg], ctx)
+        state = [ctx.add(state[i], step[i]) for i in range(4)]
+        if all(ctx.abs(v) < tol for v in step):
+            break
+    else:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "Gauss-Newton sin convergencia en el número de iteraciones dado")
+    max_res = max(ctx.abs(res) for _, _, res in residuals(state))
+    return GnssFix((state[0], state[1], state[2]), ctx.divide(state[3], c), iterations, max_res)
