@@ -59,6 +59,7 @@ _UNIDADES_COMPUESTAS = {
     "permitividad": {"f/m": 1, "f/cm": 100},
     "capacidad_area": {"f/m^2": 1, "f/m2": 1, "f/cm^2": 10**4, "f/cm2": 10**4},
     "carga_area": {"c/m^2": 1, "c/m2": 1, "c/cm^2": 10**4, "c/cm2": 10**4},
+    "velocidad": {"m/s": 1, "cm/s": Fraction(1, 100)},
     "difusividad": {"m^2/s": 1, "m2/s": 1, "cm^2/s": Fraction(1, 10**4), "cm2/s": Fraction(1, 10**4)},
     "generacion": {"m^-3s^-1": 1, "m^-3/s": 1, "1/(m^3*s)": 1,
                    "cm^-3s^-1": 10**6, "cm^-3/s": 10**6, "1/(cm^3*s)": 10**6, "pares/(cm^3*s)": 10**6},

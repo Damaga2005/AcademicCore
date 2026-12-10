@@ -238,7 +238,7 @@ def test_gummel_ida_y_vuelta_con_la_calculadora_directa():
 
 def test_gummel_con_recombinacion_en_la_base():
     r = _gummel(tau_min="1 us")
-    v = {k: float(x) for k, x in r.valor.items()}
+    v = {k: float(x) for k, x in r.valor.items() if x is not None}
     assert v["delta_B"] == pytest.approx((0.5e-6) ** 2 / (2 * 20e-4 * 1e-6), rel=1e-12)
     assert v["delta_E"] + v["delta_B"] == pytest.approx(1 / v["beta_F"], rel=1e-12)
     assert r.sello.veredicto == "verificado"
@@ -371,3 +371,88 @@ def test_barra_rechazos(kw):
 def test_barra_falla_cerrado_si_el_segundo_camino_no_cabe():
     r = P.calc_barra_iluminada_contactos("1e18 cm^-3s^-1", "10 cm", "1 ns", d="10 cm2/s")   # a/L ≈ 1e3·… ≫ 1e4
     assert r.sello.veredicto != "verificado" and "no ejecutado" in r.sello.detalle
+
+
+# ------------------------------------------- barra iluminada con recombinación superficial finita (S)
+def _barra(**kw):
+    return P.calc_barra_iluminada_contactos("1e18 cm^-3s^-1", "100 um", "1e-5 s", d="10 cm2/s", **kw)
+
+
+@pytest.mark.parametrize("s", ["0 cm/s", "1 cm/s", "1e3 cm/s", "1e5 cm/s", "1e9 cm/s"])
+def test_barra_s_finita_igual_que_la_forma_cerrada_simetrica(s):
+    import math
+    r = _barra(s=s, x=["0 um", "50 um", "100 um"])
+    assert r.sello.veredicto == "verificado"
+    S, D, L, a, G, tau = float(s.split()[0]) * 1e-2, 1e-3, 1e-4, 1e-4, 1e24, 1e-5
+    for x, v in zip((0.0, 50e-6, 100e-6), r.valor["exceso_x"]):
+        ref = G * tau * (1 - S * math.cosh(x / L) / (S * math.cosh(a / L) + D / L * math.sinh(a / L)))
+        assert float(v) == pytest.approx(ref, rel=1e-9, abs=1e-6 * G * tau)
+    assert float(r.valor["R_sup_izq_area"]) == pytest.approx(float(r.valor["R_sup_der_area"]), rel=1e-15)
+
+
+def test_barra_s_limites_y_monotonia():
+    sup = [float(_barra(s=s).valor["R_sup_area"]) for s in ("0 cm/s", "10 cm/s", "1e3 cm/s", "1e5 cm/s", "inf")]
+    assert sup[0] == 0 and all(x < y for x, y in zip(sup, sup[1:]))          # más S, más recombinación superficial
+    inf = _barra().valor                                                      # por defecto: contactos óhmicos
+    casi = _barra(s="1e12 cm/s").valor
+    assert float(casi["R_sup_area"]) == pytest.approx(float(inf["R_sup_area"]), rel=1e-6)
+    nada = _barra(s="0 cm/s").valor
+    assert float(nada["exceso_centro"]) == pytest.approx(1e24 * 1e-5, rel=1e-12)  # sin superficies: G·τ uniforme
+
+
+def test_barra_asimetrica_balance_y_espejo():
+    a = _barra(s_izq="100 cm/s", s_der="inf").valor
+    b = _barra(s_izq="inf", s_der="100 cm/s").valor
+    assert float(a["R_sup_izq_area"]) == pytest.approx(float(b["R_sup_der_area"]), rel=1e-12)
+    assert float(a["exceso_izq"]) == pytest.approx(float(b["exceso_der"]), rel=1e-12)
+    total = a["R_vol_area"] + a["R_sup_izq_area"] + a["R_sup_der_area"]
+    assert float(total) == pytest.approx(1e24 * 2e-4, rel=1e-15)
+
+
+@pytest.mark.parametrize("kw", [dict(s="-1 cm/s"), dict(s="1 cm/s", s_izq="inf"), dict(s="rápida")])
+def test_barra_s_rechazos(kw):
+    with pytest.raises(EntradaInvalida):
+        _barra(**kw)
+
+
+# ------------------------------------------- Gummel con anchuras metalúrgicas
+_G = ("9.25 mA", "92.5 uA", "0.7 V", "1e-4 cm2", "0.25 um", "0.5 um", "20 cm2/s", "10 cm2/s")
+
+
+def test_gummel_metalurgicas_ida_y_vuelta():
+    r = P.calc_bjt_gummel(*_G, anchuras="metalurgicas", ndc="5e16 cm-3", vbc="-2 V")
+    v = r.valor
+    assert r.sello.veredicto == "verificado" and v["iteraciones"] > 1
+    # oráculo: con los dopados hallados, las zonas de vaciamiento de calc_pn_potenciales (BC, inversa) y
+    # la cuenta de Poisson de la BE reconstruyen las anchuras efectivas desde las metalúrgicas
+    pn = P.calc_pn_potenciales(f"{v['NAB']} m-3", "5e22 m-3", "2 V", vt="0.025 V", ni="1e16 m-3")
+    assert float(pn.valor["x_po"]) == pytest.approx(float(v["xpB_BC"]), rel=1e-12)
+    assert float(v["wB_eff"]) == pytest.approx(0.5e-6 - float(v["xpB_BE"]) - float(v["xpB_BC"]), rel=1e-12)
+    assert float(v["wE_eff"]) == pytest.approx(0.25e-6 - float(v["xnE_BE"]), rel=1e-12)
+    # y con esas anchuras efectivas, el modo «efectivas» da los mismos dopados
+    e = P.calc_bjt_gummel(_G[0], _G[1], _G[2], _G[3], f"{v['wE_eff']} m", f"{v['wB_eff']} m", _G[6], _G[7])
+    assert float(e.valor["NAB"]) == pytest.approx(float(v["NAB"]), rel=1e-12)
+    assert float(e.valor["NDE"]) == pytest.approx(float(v["NDE"]), rel=1e-12)
+
+
+def test_gummel_metalurgicas_mas_inversa_en_bc_ensancha_el_vaciamiento():
+    a = P.calc_bjt_gummel(*_G, anchuras="metalurgicas", ndc="5e16 cm-3", vbc="-1 V").valor
+    b = P.calc_bjt_gummel(*_G, anchuras="metalurgicas", ndc="5e16 cm-3", vbc="-10 V").valor
+    assert b["xpB_BC"] > a["xpB_BC"] and b["wB_eff"] < a["wB_eff"]
+
+
+def test_gummel_metalurgicas_falla_cerrado():
+    with pytest.raises(EntradaInvalida, match="perforada"):     # base perforada por una inversa enorme
+        P.calc_bjt_gummel(*_G, anchuras="metalurgicas", ndc="5e16 cm-3", vbc="-1000 V")
+    with pytest.raises(EntradaInvalida):
+        P.calc_bjt_gummel(*_G, anchuras="metalurgicas")                       # falta ndc
+    with pytest.raises(EntradaInvalida):
+        P.calc_bjt_gummel(*_G, ndc="5e16 cm-3")                               # ndc sin modo metalúrgico
+    with pytest.raises(EntradaInvalida):
+        P.calc_bjt_gummel(*_G, anchuras="raras")
+
+
+def test_pn_potenciales_sello_con_inversa_regresion():
+    # el sello comparaba φ(0) desde el lado p con φ(0) − V_inv: salía DIFIERE con cualquier V_inv > 0
+    for v in ("0 V", "0.5 V", "5 V", "50 V"):
+        assert P.calc_pn_potenciales("1e23", "1e22", v).sello.veredicto == "verificado"

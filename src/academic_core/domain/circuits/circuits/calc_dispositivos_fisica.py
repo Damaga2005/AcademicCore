@@ -92,9 +92,11 @@ def calc_pn_potenciales(na: str, nd: str, v_inv: str = "0 V", vt: str | None = N
              motivo="el salto φ_B se reparte en razón inversa a los dopados")
     with con_precision():
         ok = abs(Q_C * Na * xpo - Q_C * Nd * xno) <= abs(Q_C * Nd * xno) * _TOL
-        # continuidad de φ(0) desde el lado p (con la inversa, φ_p cae por debajo en V_inv)
+        # continuidad de φ(0) desde el lado p: el lado n queda en φ_n y el p baja a φ_p − V_inv, así que
+        # φ(0) visto desde el p es φ_p − V_inv + qN_a·x_po²/(2ε) y tiene que dar el MISMO φ(0).
+        # (Hasta el 2026-12-10 se comparaba con φ(0) − V_inv: el sello salía DIFIERE con cualquier V_inv > 0.)
         phi0_p = php - Vr + Q_C * Na * xpo * xpo / (2 * ES)
-        ok = ok and abs(phi0_p - (phi0 - Vr)) <= max(abs(phi0), Decimal(1)) * _TOL
+        ok = ok and abs(phi0_p - phi0) <= max(abs(phi0), Decimal(1)) * _TOL
     return _res(calc, "Poisson en vaciamiento",
                 {"phi_n": phn, "phi_p": php, "phi_B": phb, "x_no": xno, "x_po": xpo,
                  "phi_0": phi0, "n_0": n0, "p_0": p0, "x_i": xi, "Q_p": qp},
@@ -911,28 +913,44 @@ __all__ += ["calc_bjt_componentes"]
 # ------------------------------------------------ BJT: del diagrama de Gummel a los dopados (2026-12-10)
 registra(Calculadora(
     "CI-CALC-bjt-gummel", "dispositivos",
-    "BJT npn: de i_C e i_B del diagrama de Gummel (a un v_BE) a β_F, δ_B, δ_E, r, N_AB y N_DE",
+    "BJT npn: de i_C e i_B del diagrama de Gummel (a un v_BE) a β_F, δ_B, δ_E, r, N_AB y N_DE, "
+    "con anchuras efectivas o metalúrgicas",
     (("iC", "A"), ("iB", "A"), ("vBE", "V"), ("AE", "cm2"), ("wE", "µm"), ("wB", "µm"), ("De", "cm2/s"),
-     ("Dh", "cm2/s"), ("tau_min", "s")),
-    ("beta_F", "delta_B", "delta_E", "r", "NAB", "NDE", "NAB_cm3", "NDE_cm3"),
+     ("Dh", "cm2/s"), ("tau_min", "s"), ("anchuras", "efectivas|metalurgicas"), ("NDC", "cm-3"), ("vBC", "V")),
+    ("beta_F", "delta_B", "delta_E", "r", "NAB", "NDE", "NAB_cm3", "NDE_cm3", "wB_eff", "wE_eff",
+     "xpB_BE", "xnE_BE", "xpB_BC", "iteraciones"),
     "β_F = i_C/i_B; δ_B = w_B²/(2D_eτ) (0 si τ = ∞); 1/β_F ≈ δ_E + δ_B; δ_E = D_h·N_AB·w_B/(D_e·N_DE·w_E) ⇒ "
     "r = w_E·N_DE/(w_B·N_AB) = D_h/(D_e·δ_E); i_C = qA_E·n_i²·D_e/(N_AB·w_B)·(e^{v_BE/V_T} − 1) ⇒ N_AB; "
-    "N_DE = r·w_B·N_AB/w_E",
-    "npn de regiones cuasineutras cortas (w_E, w_B son las anchuras cuasineutras efectivas); inyección baja; "
-    "i_C e i_B leídos en el mismo v_BE de la zona ideal del diagrama",
-    "con los N_AB y N_DE obtenidos, calc_bjt_base_corta (hacia delante) da β_F = 1/δ_E y la i_C de difusión "
-    "reproduce la dada", "6.012"))
+    "N_DE = r·w_B·N_AB/w_E. Con anchuras metalúrgicas: w_B = W_B − x_p(BE) − x_p(BC), w_E = W_E − x_n(BE), "
+    "con x de vaciamiento abrupto (φ = V_T ln(N_A N_D/n_i²)) que dependen de los dopados buscados: punto fijo",
+    "npn de regiones cuasineutras cortas; inyección baja; i_C e i_B leídos en el mismo v_BE de la zona ideal; "
+    "uniones abruptas en vaciamiento total (φ − V > 0 en las dos); en modo metalúrgico, unicidad del punto fijo "
+    "no demostrada (se informa la solución a la que converge y se comprueba su residuo)",
+    "con los N_AB y N_DE obtenidos, calc_bjt_base_corta (hacia delante, con las anchuras efectivas) da β_F = 1/δ_E y "
+    "la i_C de difusión reproduce la dada; vaciamiento: calc_pn_potenciales en la unión BC (inversa) y "
+    "neutralidad + caída de Poisson en la BE", "6.012"))
 
 
 def calc_bjt_gummel(ic: str, ib: str, vbe: str, ae: str, we: str, wb: str, de: str, dh: str, *,
                     tau_min: str | None = None, ni: str | None = None, vt: str | None = None,
-                    q: str | None = None):
+                    q: str | None = None, anchuras: str = "efectivas", ndc: str | None = None,
+                    vbc: str = "0 V", eps_s: str | None = None):
     """Problema inverso del BJT npn de base corta: dopados de emisor y base desde el Gummel.
 
     ``tau_min=None`` es τ = ∞ (sin recombinación en la base: δ_B = 0). ``ni`` por defecto 1e10 cm⁻³,
-    ``vt`` 0,025 V; ``q`` la del enunciado si la da (por defecto la exacta del SI)."""
+    ``vt`` 0,025 V; ``q`` la del enunciado si la da (por defecto la exacta del SI).
+
+    ``anchuras="efectivas"`` (por defecto): ``we`` y ``wb`` ya son las anchuras cuasineutras.
+    ``anchuras="metalurgicas"``: ``we`` va del contacto a la unión BE y ``wb`` de unión a unión; la
+    calculadora resta las zonas de vaciamiento (BE a ``vbe``, BC a ``vbc`` con el dopado del colector
+    ``ndc``; ``eps_s`` por defecto 11,7·ε₀). Como esas zonas dependen de N_AB y N_DE, se resuelve por punto
+    fijo; si no converge, si la base queda perforada o si una unión sale del vaciamiento (φ − V ≤ 0), se
+    lanza un error en vez de dar un número."""
     from academic_core.domain.circuits.circuits.semiconductores import _leer
     calc = CALC["CI-CALC-bjt-gummel"]
+    modo = str(anchuras).strip().lower().replace("ú", "u")
+    if modo not in ("efectivas", "metalurgicas"):
+        raise EntradaInvalida("anchuras: «efectivas» o «metalurgicas»")
     IC, IB, VBE = _q(ic, "A", "iC"), _q(ib, "A", "iB"), _q(vbe, "V", "vBE")
     AE = _leer(ae, "area", "AE")
     WE, WB = _leer(we, "longitud", "wE"), _leer(wb, "longitud", "wB")
@@ -945,21 +963,76 @@ def calc_bjt_gummel(ic: str, ib: str, vbe: str, ae: str, we: str, wb: str, de: s
         raise EntradaInvalida("i_C, i_B, v_BE, A_E, anchuras, difusividades, n_i, kT/q y q > 0")
     if TAU is not None and TAU <= 0:
         raise EntradaInvalida("τ_min > 0 (None para τ = ∞)")
+    NDC = VBC = ES = None
+    if modo == "metalurgicas":
+        if ndc is None:
+            raise EntradaInvalida("con anchuras metalúrgicas hace falta el dopado del colector (ndc)")
+        NDC = _leer(ndc, "concentracion", "NDC")
+        VBC = _q(vbc, "V", "vBC")
+        ES = _num(eps_s, "ε_s (F/m)") if eps_s is not None else Decimal("11.7") * EPS0
+        if NDC <= 0 or ES <= 0:
+            raise EntradaInvalida("NDC y ε_s > 0")
+    elif ndc is not None or eps_s is not None or vbc != "0 V":
+        raise EntradaInvalida("ndc, vbc y eps_s solo tienen sentido con anchuras='metalurgicas'")
     tr = Traza()
     with con_precision():
         beta = IC / IB
-        dB = WB * WB / (2 * De * TAU) if TAU is not None else Decimal(0)
-        dE = 1 / beta - dB
-        if dE <= 0:
-            raise EntradaInvalida(f"1/β_F = {1 / beta} ≤ δ_B = {dB}: la recombinación en la base sola ya "
-                                  "baja β por debajo del medido; datos incompatibles con el modelo")
-        r = Dh / (De * dE)
         f = (VBE / VT).exp() - 1
-        NAB = QQ * AE * NI * NI * De * f / (IC * WB)
-        NDE = r * WB * NAB / WE
+        K = QQ * AE * NI * NI * De * f / IC            # = N_AB · w_B,eff
+
+        def dopados(wBe, wEe):
+            dB = wBe * wBe / (2 * De * TAU) if TAU is not None else Decimal(0)
+            dE = 1 / beta - dB
+            if dE <= 0:
+                raise EntradaInvalida(f"1/β_F = {1 / beta} ≤ δ_B = {dB}: la recombinación en la base sola ya "
+                                      "baja β por debajo del medido; datos incompatibles con el modelo")
+            r = Dh / (De * dE)
+            NAB = K / wBe
+            return dB, dE, r, NAB, r * wBe * NAB / wEe
+
+        def vaciamiento(NAB, NDE):
+            phi1 = VT * (NDE * NAB / (NI * NI)).ln()
+            phi2 = VT * (NAB * NDC / (NI * NI)).ln()
+            if phi1 - VBE <= 0 or phi2 - VBC <= 0:
+                raise EntradaInvalida(f"una unión sale del vaciamiento (φ_BE − v_BE = {phi1 - VBE} V, "
+                                          f"φ_BC − v_BC = {phi2 - VBC} V): el modelo de vaciamiento no vale")
+            xd1 = (2 * ES * (phi1 - VBE) / QQ * (1 / NAB + 1 / NDE)).sqrt()
+            xd2 = (2 * ES * (phi2 - VBC) / QQ * (1 / NAB + 1 / NDC)).sqrt()
+            xp1, xn1 = xd1 * NDE / (NDE + NAB), xd1 * NAB / (NDE + NAB)
+            xp2 = xd2 * NDC / (NDC + NAB)
+            wBe, wEe = WB - xp1 - xp2, WE - xn1
+            if wBe <= 0 or wEe <= 0:
+                raise EntradaInvalida(f"la zona cuasineutra desaparece (w_B,eff = {wBe} m, w_E,eff = {wEe} m): "
+                                          "base perforada o emisor vaciado")
+            return wBe, wEe, xp1, xn1, xp2, phi1
+
+        it = None
+        xs = (None, None, None)
+        if modo == "efectivas":
+            wBe, wEe = WB, WE
+            dB, dE, r, NAB, NDE = dopados(wBe, wEe)
+        else:
+            wBe, wEe = WB, WE
+            for it in range(1, 501):
+                dB, dE, r, NAB, NDE = dopados(wBe, wEe)
+                nB, nE, xp1, xn1, xp2, phi1 = vaciamiento(NAB, NDE)
+                cambio = max(abs(nB - wBe) / WB, abs(nE - wEe) / WE)
+                wBe, wEe = nB, nE
+                if cambio <= Decimal("1e-40"):
+                    break
+            else:
+                raise EntradaInvalida("el punto fijo de las anchuras efectivas no converge en 500 iteraciones")
+            dB, dE, r, NAB, NDE = dopados(wBe, wEe)
+            _, _, xp1, xn1, xp2, phi1 = vaciamiento(NAB, NDE)
+            xs = (xp1, xn1, xp2)
         out = {"beta_F": beta, "delta_B": dB, "delta_E": dE, "r": r, "NAB": NAB, "NDE": NDE,
-               "NAB_cm3": NAB / Decimal("1e6"), "NDE_cm3": NDE / Decimal("1e6")}
+               "NAB_cm3": NAB / Decimal("1e6"), "NDE_cm3": NDE / Decimal("1e6"),
+               "wB_eff": wBe, "wE_eff": wEe, "xpB_BE": xs[0], "xnE_BE": xs[1], "xpB_BC": xs[2], "iteraciones": it}
         tr.anade("beta", "β_F = i_C/i_B", despues=f"β_F = {beta}", motivo="las dos curvas del Gummel en el mismo v_BE")
+        if modo == "metalurgicas":
+            tr.anade("anchuras", "w_B = W_B − x_p(BE) − x_p(BC); w_E = W_E − x_n(BE) (punto fijo)",
+                     despues=f"w_B,eff = {wBe} m, w_E,eff = {wEe} m en {it} iteraciones",
+                     motivo="las zonas de vaciamiento no son cuasineutras: la difusión ocurre solo en lo que queda")
         tr.anade("delta_B", "δ_B = w_B²/(2D_eτ_min)", despues=f"δ_B = {dB}",
                  motivo="τ = ∞: la base no recombina" if TAU is None else "recombinación en la base")
         tr.anade("delta_E", "δ_E = 1/β_F − δ_B; r = D_h/(D_e·δ_E)", despues=f"δ_E = {dE}, r = {r}",
@@ -967,18 +1040,39 @@ def calc_bjt_gummel(ic: str, ib: str, vbe: str, ae: str, we: str, wb: str, de: s
         tr.anade("NAB", "N_AB = qA_E n_i² D_e (e^{v_BE/V_T} − 1)/(i_C w_B)", despues=f"N_AB = {NAB} m⁻³",
                  motivo="i_C es la difusión de electrones por la base")
         tr.anade("NDE", "N_DE = r·w_B·N_AB/w_E", despues=f"N_DE = {NDE} m⁻³", motivo="definición de r")
-        # segundo camino: hacia delante
-        ic2 = QQ * AE * De * (NI * NI / NAB) * f / WB
-        ib_e = QQ * AE * Dh * (NI * NI / NDE) * f / WE
-    fwd = calc_bjt_base_corta(f"{NDE} m-3", f"{NAB} m-3", "1e16 cm-3", f"{WE} m", f"{WB} m",
+        # segundo camino (1): hacia delante con las anchuras efectivas
+        ic2 = QQ * AE * De * (NI * NI / NAB) * f / wBe
+        ib_e = QQ * AE * Dh * (NI * NI / NDE) * f / wEe
+    fwd = calc_bjt_base_corta(f"{NDE} m-3", f"{NAB} m-3", "1e16 cm-3", f"{wEe} m", f"{wBe} m",
                               f"{De} m2/s", f"{Dh} m2/s", ni=f"{NI} m-3", vt=f"{VT} V")
     tol = Decimal("1e-15")
     ok = (fwd.sello.veredicto == "verificado" and abs(fwd.valor["beta_F"] - 1 / dE) <= tol / dE
           and abs(ic2 - IC) <= tol * IC and abs(ic2 / ib_e - 1 / dE) <= tol / dE)
+    det = "calc_bjt_base_corta con esos dopados da β_F = 1/δ_E y la i_C dada"
+    if modo == "metalurgicas":
+        # segundo camino (2): vaciamiento. BE: neutralidad y caída de Poisson; BC: calc_pn_potenciales si es inversa
+        xp1, xn1, xp2 = xs
+        with con_precision():
+            caida = QQ * (NAB * xp1 * xp1 + NDE * xn1 * xn1) / (2 * ES)
+            ok = ok and abs(NAB * xp1 - NDE * xn1) <= NAB * xp1 * tol and abs(caida - (phi1 - VBE)) <= tol
+        if VBC <= 0 and q is None:
+            pn = calc_pn_potenciales(f"{NAB} m-3", f"{NDC} m-3", f"{-VBC} V", vt=f"{VT} V", ni=f"{NI} m-3",
+                                     eps_s=f"{ES}")
+            ok = ok and pn.sello.veredicto == "verificado" and abs(pn.valor["x_po"] - xp2) <= xp2 * tol
+            det += "; calc_pn_potenciales da el mismo x_p en la unión BC y la BE cumple Poisson"
+        else:
+            with con_precision():
+                phi2 = VT * (NAB * NDC / (NI * NI)).ln()
+                xn2 = xp2 * NAB / NDC
+                caida2 = QQ * (NAB * xp2 * xp2 + NDC * xn2 * xn2) / (2 * ES)
+                ok = ok and abs(caida2 - (phi2 - VBC)) <= tol
+            det += "; las dos uniones cumplen neutralidad y la caída de Poisson"
     return _res(calc, "β_F = i_C/i_B; N_AB desde i_C; N_DE = r·w_B·N_AB/w_E", out,
-                f"iC={ic}, iB={ib}, vBE={vbe}, AE={ae}, wE={we}, wB={wb}", tr, ok,
-                "calc_bjt_base_corta con esos dopados da β_F = 1/δ_E y la i_C dada" if ok else "DIFIERE", "m⁻³",
-                hipotesis=("regiones cortas", "inyección baja", "w_E, w_B cuasineutras efectivas"))
+                f"iC={ic}, iB={ib}, vBE={vbe}, AE={ae}, wE={we}, wB={wb}, anchuras={modo}", tr, ok,
+                det if ok else "DIFIERE", "m⁻³",
+                hipotesis=("regiones cortas", "inyección baja",
+                           "w_E, w_B cuasineutras efectivas" if modo == "efectivas"
+                           else "uniones abruptas en vaciamiento; unicidad del punto fijo no demostrada"))
 
 
 __all__ += ["calc_bjt_gummel"]
@@ -1132,24 +1226,46 @@ def calc_zener_diseno(vz: str, iz_min: str, iz_max: str, v: str, il: str | None 
 __all__ += ["calc_zener_diseno"]
 
 
-# ------------------------- barra iluminada con contactos óhmicos (S = ∞): continuidad con generación (2026-12-10)
+# ------------------------- barra iluminada con recombinación superficial en los contactos (2026-12-10)
 registra(Calculadora(
     "CI-CALC-barra-iluminada-contactos", "dispositivos",
-    "Barra de longitud 2a con generación uniforme y contactos óhmicos: perfil del exceso y recombinación en volumen y superficie",
-    (("G", "cm-3s-1"), ("a", "µm"), ("tau", "s"), ("D", "cm2/s"), ("mu", "cm2/(V*s)"), ("vt", "V"), ("A", "cm2")),
-    ("L", "exceso_centro", "R_vol", "R_sup", "G_total", "R_vol_area", "R_sup_area", "exceso_x"),
-    "D p″ − p/τ + G = 0 con p(±a) = 0 ⇒ p′(x) = Gτ[1 − cosh(x/L)/cosh(a/L)], L = √(Dτ) (D = μ·kT/q si se da μ); "
-    "R_vol = A·G·(2a − 2L·tanh(a/L)); R_sup = 2A·G·L·tanh(a/L) (los dos flujos D·|p′′(±a)|); G_total = 2aAG",
-    "baja inyección (τ constante), generación uniforme, recombinación superficial infinita en x = ±a, 1D",
-    "diferencias finitas (≥ 2000 nodos y ≥ 20 por L) de la misma ecuación: R_vol por integración trapezoidal del perfil y "
-    "R_sup por los gradientes en los contactos; además R_vol + R_sup = G_total", "DE"))
+    "Barra de longitud 2a con generación uniforme y recombinación superficial S en cada extremo (0 ≤ S ≤ ∞): "
+    "perfil del exceso y recombinación en volumen y en cada superficie",
+    (("G", "cm-3s-1"), ("a", "µm"), ("tau", "s"), ("D", "cm2/s"), ("mu", "cm2/(V*s)"), ("vt", "V"), ("A", "cm2"),
+     ("S_izq", "cm/s | inf"), ("S_der", "cm/s | inf")),
+    ("L", "exceso_centro", "exceso_izq", "exceso_der", "R_vol", "R_sup", "R_sup_izq", "R_sup_der", "G_total",
+     "R_vol_area", "R_sup_area", "R_sup_izq_area", "R_sup_der_area", "exceso_x"),
+    "D p″ − p/τ + G = 0 en (−a, a) ⇒ p′(x) = Gτ + A·e^{x/L} + B·e^{−x/L}, L = √(Dτ) (D = μ·kT/q si se da μ); "
+    "contornos: S_izq·p(−a) = D·p′′(−a) y S_der·p(a) = −D·p′′(a) (flujo saliente = S·exceso); S = ∞ ⇒ p = 0 "
+    "(contacto óhmico). R_vol = ∫p/τ; R_sup de cada lado = flujo saliente; con S iguales: "
+    "p′ = Gτ[1 − S·cosh(x/L)/(S·cosh(a/L) + (D/L)·sinh(a/L))]",
+    "baja inyección (τ constante), generación uniforme, 1D, S constante en cada superficie",
+    "diferencias finitas (≥ 2000 nodos y ≥ 20 por L) con contornos de Robin por nodo fantasma: R_vol por "
+    "trapecios y R_sup por S·p (o por el gradiente si S = ∞); además R_vol + R_sup = G_total", "DE"))
+
+
+def _velocidad_superficial(txt):
+    if txt is None:
+        return None
+    t = str(txt).strip().lower()
+    if t in ("inf", "infinito", "infinita", "∞", "+inf"):
+        return None
+    v = _num(txt, "S (m/s)")
+    if v < 0:
+        raise EntradaInvalida("S ≥ 0 (o «inf» para un contacto óhmico)")
+    return v
 
 
 def calc_barra_iluminada_contactos(g: str, a: str, tau: str, *, d: str | None = None, mu: str | None = None,
-                                   vt: str | None = None, area: str | None = None, x: list | None = None):
+                                   vt: str | None = None, area: str | None = None, x: list | None = None,
+                                   s: str | None = None, s_izq: str | None = None, s_der: str | None = None):
     """``a`` es la MITAD de la longitud (la barra va de −a a +a). La difusividad se da con ``d`` o con la
     movilidad ``mu`` y ``vt`` (relación de Einstein). Con ``area`` las recombinaciones salen en pares/s;
-    sin ella, por unidad de área (``*_area``, pares/(m²·s)). ``x`` opcional: posiciones del perfil."""
+    sin ella, por unidad de área (``*_area``, pares/(m²·s)). ``x`` opcional: posiciones del perfil.
+
+    Velocidad de recombinación superficial: ``s`` para los dos extremos, o ``s_izq``/``s_der`` por separado
+    (en «cm/s» o «m/s»; «inf» = contacto óhmico). Por defecto, los dos contactos óhmicos (S = ∞): el
+    comportamiento anterior al 2026-12-10. S = 0 es una superficie que no recombina (sin flujo)."""
     from academic_core.domain.circuits.circuits.semiconductores import _leer
     calc = CALC["CI-CALC-barra-iluminada-contactos"]
     G = _num(g, "G (m⁻³s⁻¹)")
@@ -1166,61 +1282,100 @@ def calc_barra_iluminada_contactos(g: str, a: str, tau: str, *, d: str | None = 
     AR = _leer(area, "area", "A") if area is not None else None
     if G < 0 or min(AA, TAU, DD) <= 0 or (AR is not None and AR <= 0):
         raise EntradaInvalida("G ≥ 0; a, τ, D y A > 0")
+    if s is not None and (s_izq is not None or s_der is not None):
+        raise EntradaInvalida("da s (los dos extremos) o s_izq/s_der, no las dos formas")
+    S1 = _velocidad_superficial(s if s is not None else s_izq)
+    S2 = _velocidad_superficial(s if s is not None else s_der)
     xs = [_leer(xx, "longitud", "x") for xx in (x or [])]
     if any(abs(xx) > AA for xx in xs):
         raise EntradaInvalida("las posiciones tienen que estar en [−a, a]")
     tr = Traza()
     with con_precision():
         L = (DD * TAU).sqrt()
-        e = (AA / L).exp()
-        th = (e - 1 / e) / (e + 1 / e)
-        ch_a = (e + 1 / e) / 2
+        E = (AA / L).exp()
+        sh = (E - 1 / E) / 2
+        GT = G * TAU
+        # contorno: c·p + dd·p′ = 0 en cada extremo
+        c1, d1 = (Decimal(1), Decimal(0)) if S1 is None else (S1, -DD)
+        c2, d2 = (Decimal(1), Decimal(0)) if S2 is None else (S2, DD)
+        m11, m12 = (c1 + d1 / L) / E, (c1 - d1 / L) * E
+        m21, m22 = (c2 + d2 / L) * E, (c2 - d2 / L) / E
+        det = m11 * m22 - m12 * m21
+        if det == 0:
+            raise EntradaInvalida("contornos degenerados")
+        A_ = (-c1 * GT * m22 + c2 * GT * m12) / det
+        B_ = (-c2 * GT * m11 + c1 * GT * m21) / det
 
         def perfil(xx):
             ex = (xx / L).exp()
-            return G * TAU * (1 - (ex + 1 / ex) / 2 / ch_a)
-        rv_a = G * (2 * AA - 2 * L * th)
-        rs_a = 2 * G * L * th
-        out = {"L": L, "exceso_centro": perfil(Decimal(0)), "R_vol_area": rv_a, "R_sup_area": rs_a,
-               "G_total": 2 * AA * G * AR if AR is not None else None,
-               "R_vol": rv_a * AR if AR is not None else None, "R_sup": rs_a * AR if AR is not None else None,
-               "exceso_x": [perfil(xx) for xx in xs]}
+            return GT + A_ * ex + B_ / ex
+
+        def deriv(xx):
+            ex = (xx / L).exp()
+            return (A_ * ex - B_ / ex) / L
+        # flujo saliente: S·p en una superficie de S finita (es el contorno); con S = ∞, −D·p′ hacia fuera
+        j_izq = DD * deriv(-AA) if S1 is None else S1 * perfil(-AA)
+        j_der = -DD * deriv(AA) if S2 is None else S2 * perfil(AA)
+        rv_a = (2 * AA * GT + (A_ + B_) * 2 * L * sh) / TAU
+        rs_a = j_izq + j_der
+        porA = (lambda v: v * AR) if AR is not None else (lambda v: None)
+        out = {"L": L, "exceso_centro": perfil(Decimal(0)), "exceso_izq": perfil(-AA), "exceso_der": perfil(AA),
+               "R_vol_area": rv_a, "R_sup_area": rs_a, "R_sup_izq_area": j_izq, "R_sup_der_area": j_der,
+               "G_total": porA(2 * AA * G), "R_vol": porA(rv_a), "R_sup": porA(rs_a),
+               "R_sup_izq": porA(j_izq), "R_sup_der": porA(j_der), "exceso_x": [perfil(xx) for xx in xs]}
         tr.anade("L", "L = √(Dτ)" + ("" if d is not None else ", D = μ·kT/q"), despues=f"D = {DD} m²/s, L = {L} m",
                  motivo="longitud de difusión de los minoritarios")
-        tr.anade("perfil", "p′(x) = Gτ[1 − cosh(x/L)/cosh(a/L)]", despues=f"p′(0) = {out['exceso_centro']} m⁻³",
-                 motivo="solución par de D p″ − p/τ + G = 0 que se anula en los contactos")
-        tr.anade("recombinacion", "R_vol = G(2a − 2L tanh(a/L)), R_sup = 2GL tanh(a/L) (por área)",
-                 despues=f"R_vol = {rv_a}, R_sup = {rs_a} m⁻²s⁻¹", motivo="lo generado se recombina en volumen o sale por los contactos")
-    # segundo camino: diferencias finitas en float, con al menos 20 nodos por L (capa de los contactos);
-    # por encima de 400 000 nodos no se intenta y el sello queda en DIFIERE (falla cerrado)
-    a_f, L2, D_f, G_f, t_f = float(AA), float(L) ** 2, float(DD), float(G), float(TAU)
-    n = max(2000, int(40 * a_f / float(L)) + 2)
+        tr.anade("contornos", "S·p = flujo saliente en cada extremo (S = ∞: p = 0)",
+                 despues=f"S_izq = {'∞' if S1 is None else S1} m/s, S_der = {'∞' if S2 is None else S2} m/s",
+                 motivo="la superficie recombina a un ritmo proporcional al exceso que le llega")
+        tr.anade("perfil", "p′(x) = Gτ + A e^{x/L} + B e^{−x/L}", despues=f"A = {A_}, B = {B_} m⁻³; "
+                 f"p′(0) = {out['exceso_centro']} m⁻³", motivo="solución general de D p″ − p/τ + G = 0")
+        tr.anade("recombinacion", "R_vol = ∫p/τ dx; R_sup = flujos salientes (por área)",
+                 despues=f"R_vol = {rv_a}, R_sup = {j_izq} + {j_der} m⁻²s⁻¹",
+                 motivo="lo generado se recombina en volumen o en las superficies")
+    # segundo camino: diferencias finitas en float, ≥ 20 nodos por L; por encima de 400 000 no se intenta
+    a_f, L_f, D_f, G_f, t_f = float(AA), float(L), float(DD), float(G), float(TAU)
+    n = max(2000, int(40 * a_f / L_f) + 2)
     n += n % 2
+    hip = ("baja inyección", "generación uniforme", "S constante en cada superficie", "1D")
     if n > 400000:
-        return _res(calc, "p′(x) = Gτ[1 − cosh(x/L)/cosh(a/L)]", out, f"G={g}, a={a}, τ={tau}", tr, False,
-                    f"DIFIERE: a/L = {a_f / float(L):.3g} exige más de 400 000 nodos; segundo camino no ejecutado",
-                    "pares/s", hipotesis=("baja inyección", "generación uniforme", "S = ∞ en los contactos", "1D"))
+        return _res(calc, "p′(x) = Gτ + A e^{x/L} + B e^{−x/L}", out, f"G={g}, a={a}, τ={tau}", tr, False,
+                    f"DIFIERE: a/L = {a_f / L_f:.3g} exige más de 400 000 nodos; segundo camino no ejecutado",
+                    "pares/s", hipotesis=hip)
     h = 2 * a_f / n
-    dg = 2 + h * h / L2
+    dg = 2 + h * h / (L_f * L_f)
     rhs = h * h * G_f / D_f
-    cp, dp = [0.0] * (n + 1), [0.0] * (n + 1)
+    lo, di, up, b = [0.0] * (n + 1), [dg] * (n + 1), [0.0] * (n + 1), [rhs] * (n + 1)
     for i in range(1, n):
-        den = dg - cp[i - 1]
-        cp[i] = 1.0 / den
-        dp[i] = (rhs + dp[i - 1]) / den
+        lo[i], up[i] = -1.0, -1.0
+    if S1 is None:
+        di[0], up[0], b[0] = 1.0, 0.0, 0.0
+    else:
+        di[0], up[0] = dg + 2 * h * float(S1) / D_f, -2.0
+    if S2 is None:
+        di[n], lo[n], b[n] = 1.0, 0.0, 0.0
+    else:
+        di[n], lo[n] = dg + 2 * h * float(S2) / D_f, -2.0
+    cp, dp = [0.0] * (n + 1), [0.0] * (n + 1)
+    cp[0], dp[0] = up[0] / di[0], b[0] / di[0]
+    for i in range(1, n + 1):
+        den = di[i] - lo[i] * cp[i - 1]
+        cp[i] = up[i] / den if i < n else 0.0
+        dp[i] = (b[i] - lo[i] * dp[i - 1]) / den
     p = [0.0] * (n + 1)
-    for i in range(n - 1, 0, -1):
-        p[i] = dp[i] + cp[i] * p[i + 1]
+    p[n] = dp[n]
+    for i in range(n - 1, -1, -1):
+        p[i] = dp[i] - cp[i] * p[i + 1]
     rv2 = sum((p[i] + p[i + 1]) / 2 * h for i in range(n)) / t_f
-    gr0 = (4 * p[1] - p[2]) / (2 * h)            # p(0)=0: derivada de 2º orden
-    rs2 = 2 * D_f * gr0
+    ji2 = D_f * (-3 * p[0] + 4 * p[1] - p[2]) / (2 * h) if S1 is None else float(S1) * p[0]
+    jd2 = -D_f * (3 * p[n] - 4 * p[n - 1] + p[n - 2]) / (2 * h) if S2 is None else float(S2) * p[n]
     escala = max(G_f * 2 * a_f, 1e-300)
-    ok = (abs(rv2 - float(rv_a)) <= 1e-5 * escala and abs(rs2 - float(rs_a)) <= 1e-5 * escala
+    ok = (abs(rv2 - float(rv_a)) <= 1e-5 * escala and abs(ji2 - float(j_izq)) <= 1e-5 * escala
+          and abs(jd2 - float(j_der)) <= 1e-5 * escala
           and abs(float(rv_a + rs_a) - G_f * 2 * a_f) <= 1e-12 * escala)
-    return _res(calc, "p′(x) = Gτ[1 − cosh(x/L)/cosh(a/L)]", out, f"G={g}, a={a}, τ={tau}", tr, ok,
+    return _res(calc, "p′(x) = Gτ + A e^{x/L} + B e^{−x/L}", out, f"G={g}, a={a}, τ={tau}", tr, ok,
                 "diferencias finitas dan las mismas recombinaciones y suman la generación" if ok else "DIFIERE",
-                "pares/s",
-                hipotesis=("baja inyección", "generación uniforme", "S = ∞ en los contactos", "1D"))
+                "pares/s", hipotesis=hip)
 
 
 __all__ += ["calc_barra_iluminada_contactos"]

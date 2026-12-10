@@ -2,6 +2,19 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- `calc_bjt_gummel(…, anchuras="metalurgicas", ndc, vbc, eps_s)`: las anchuras pueden ser metalúrgicas.
+  - Resta las zonas de vaciamiento de las uniones BE (a `vbe`) y BC (a `vbc`, con `ndc`).
+  - Como esas zonas dependen de los dopados buscados, se resuelve por punto fijo. Es un error, nunca un número, si no converge, si la base queda perforada o si una unión sale del vaciamiento.
+  - Unicidad del punto fijo: no demostrada.
+  - Salidas nuevas: `wB_eff`, `wE_eff`, `xpB_BE`, `xnE_BE`, `xpB_BC` e `iteraciones`.
+  - Segundo camino, además del de antes: `calc_pn_potenciales` en la unión BC, y neutralidad y caída de Poisson en la BE.
+  - Por defecto sigue tratando las anchuras como efectivas (MIT-612-07 sin cambios).
+- `calc_barra_iluminada_contactos(…, s | s_izq, s_der)`: recombinación superficial S en cada extremo, sea 0, finita o «inf». Salidas nuevas: `R_sup_izq`, `R_sup_der` y el exceso en los bordes.
+  - Segundo camino: diferencias finitas con contornos de Robin por nodo fantasma.
+  - Por defecto, los dos contactos óhmicos (EHU-SEM-09 sin cambios).
+  - Unitarias: frente a la forma cerrada simétrica, límites S → 0 y S → ∞, monotonía, espejo asimétrico y balance.
+- Corregido el sello de `calc_pn_potenciales`. Comparaba φ(0) visto desde el lado p con φ(0) − V_inv, y salía «difiere» con cualquier inversa (V_inv > 0) aunque los valores eran correctos. Los valores no cambian. Regresión en `tests/test_circuits_dispositivos_inversos.py`.
+- Mutaciones de las tres cosas anteriores (vaciamiento BC en el lado equivocado, olvidar `x_p(BC)`, signo del contorno, flujo con el borde equivocado): fallan de 1 a 6 pruebas cada una.
 - Nuevas `calc_dispositivos_fisica.calc_zener_diseno(vz, iz_min, iz_max, v, il)` (`CI-CALC-zener-diseno`) y `calc_barra_iluminada_contactos(g, a, tau, d | mu+vt, area, x)` (`CI-CALC-barra-iluminada-contactos`).
   - `calc_zener_diseno`: `R` para regular en vacío, `I_L,max` y los márgenes de la alimentación. Segundo camino: el zéner a tramos.
   - `calc_barra_iluminada_contactos`: continuidad con generación uniforme y contactos óhmicos (`S = ∞`), con el perfil `Gτ[1 − cosh(x/L)/cosh(a/L)]`, `R_vol` y `R_sup`.
