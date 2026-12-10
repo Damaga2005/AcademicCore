@@ -18,7 +18,7 @@
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
 A-04            13          0          5          4          1          2
-A-05             6          0          1          1          0          0
+A-05             8          0          0          1          0          0
 A-06            10          1          3          2          1          0
 A-07             3          0          0          0          1          2
 
@@ -47,7 +47,7 @@ La lista ítem a ítem, con su evidencia, es la salida completa de la puerta (se
 
 | Grupo | Ítems | Estado |
 |---|---|---|
-| Cadena genérica e inversas sin caso oficial directo | EN-03b, EN-05, EN-10, RU-01, EN-19 (retardo d/c), EN-18 (espacio profundo) | ORACULO |
+| Cadena genérica e inversas sin caso oficial directo | EN-03b, EN-05, EN-10, EN-19 (retardo d/c), EN-18 (espacio profundo) | ORACULO |
 | BER/Shannon de frontera SIGNALS sin ejercicio oficial de satélite | PH-01, PH-02b | ORACULO |
 | Saleh AM/AM-AM/PM con coeficientes como datos, sin caso oficial | PH-14 | ORACULO |
 | Ganancia de codificación solo con tutorial publicado | PH-03 | PUBLICADA |

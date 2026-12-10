@@ -93,8 +93,12 @@ ITEMS = [
     ("EN-23", "A-04", "Traza E0 del balance de enlace e interfaz de la calculadora de enlace", "HUECO",
      "no hay explain_satcom ni panel de enlace; ui/aerospace.py solo dibuja órbitas (spec §2.4)"),
     # ---------------------------------------------------------------- A-05 ruido
-    ("RU-01", "A-05", "Primitivas N0 = k·T y N = k·T·B", "ORACULO",
-     "tests de dominio F8-P5 (identidades con k exacta); sin caso oficial directo"),
+    ("RU-01", "A-05", "Densidad de ruido N0 = k·T (Toronto/Sklar Tabla 1: TS = 4106 K -> "
+     "N0 = -192.5 dBW/Hz impreso)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_toronto_linkbudget.py"),
+    ("RU-01b", "A-05", "Potencia de ruido N = k·T·B y disponible a la salida de una cascada "
+     "(Univ. Trento Ej.1 Q4: -109 dBW y -121 dBW impresos para B = 10 MHz)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_unitn_ruido.py"),
     ("RU-02", "A-05", "Densidad de ruido del receptor desde la figura de ruido NF (NPTEL S3-P4)", "OFICIAL", ENL),
     ("RU-03", "A-05", "Temperatura de sistema con antena, alimentador y receptor (NPTEL S3-P5)", "OFICIAL", ENL),
     ("RU-04", "A-05", "Friis genérica de temperatura equivalente, hasta 8 etapas (primitiva lineal "

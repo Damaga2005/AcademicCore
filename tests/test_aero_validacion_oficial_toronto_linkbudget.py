@@ -51,6 +51,14 @@ def test_tabla2_margen_por_gt():
     assert abs(r.margin_db - D("8.0")) <= D("0.15")
 
 
+def test_toronto_n0_desde_ts_impresa():
+    # Fila 12 de la Tabla 1: N0 = k·TS con TS = 4106 K impreso en el texto -> -192.5 dBW/Hz.
+    from academic_core.domain.circuits.comms.metrics import to_db10
+    from academic_core.domain.circuits.satcom.noise import noise_psd_w_hz
+    got = to_db10(noise_psd_w_hz(D("4106")))
+    assert abs(got - D("-192.5")) <= D("0.1")
+
+
 @pytest.mark.parametrize("call", [
     lambda: LP.gain_from_diameter_db(diameter_m=D("6.096"), efficiency=D("1.2"), frequency_ghz=8),
     lambda: LP.gain_from_diameter_db(diameter_m=0, efficiency=D("0.551"), frequency_ghz=8),

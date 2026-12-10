@@ -275,6 +275,25 @@ def friis_cascade_from_db(*, stages: object, reference_temperature_k: object = 2
     factor = ctx.add(1, ctx.divide(te_total, t0))
     return FriisCascadeDb(factor, to_db10(factor), te_total)
 
+
+def cascade_output_noise_power_dbw(*, stage_gains_db: object, equivalent_temperature_k: object,
+                                   source_temperature_k: object, bandwidth_hz: object) -> Decimal:
+    """Potencia de ruido disponible a la salida de una cascada (dBW): N0 = G_total·k·(Ts + Teq)·B,
+    con G_total = producto de las ganancias por etapa (dB, sumadas aquí), Teq la temperatura
+    equivalente de la cascada y Ts la de la fuente de entrada."""
+    if not isinstance(stage_gains_db, (tuple, list)) or len(stage_gains_db) == 0:
+        raise _fail(ControlStatus.INVALID, "ganancias por etapa: tupla no vacía en dB")
+    teq = _nonneg(equivalent_temperature_k, "temperatura equivalente")
+    ts = _nonneg(source_temperature_k, "temperatura de la fuente")
+    b = _pos(bandwidth_hz, "ancho de banda")
+    ctx = make_context()
+    total_db = _D(0)
+    for g in stage_gains_db:
+        total_db = ctx.add(total_db, _dec(g, "ganancia de etapa"))
+    noise = ctx.multiply(from_db10(total_db),
+                         ctx.multiply(noise_psd_w_hz(ctx.add(ts, teq)), b))
+    return to_db10(noise)
+
 def g_over_t_by_comparison(*, reference_gt_dbk: object, reference_cn0_dbhz: object, cn0_dbhz: object) -> Decimal:
     """G/T de una estación midiendo la misma baliza que otra de G/T conocida en el mismo
     lugar (misma PIRE y trayecto): G/T = G/T_ref + (C/N0 − C/N0_ref)."""
@@ -787,7 +806,7 @@ def spectral_efficiency_bps_per_hz(*, bit_rate_bps: object, occupied_bandwidth_m
     return make_context().divide(rb, make_context().multiply(b, _MHZ))
 
 
-def shannon_capacity_bps(*, bandwidth_hz: object, snr_linear: object) -> Decimal:
+def shannon_max_rate_bps(*, bandwidth_hz: object, snr_linear: object) -> Decimal:
     """Capacidad de Shannon C = B·log2(1 + SNR) en bit/s, con B en Hz y la SNR lineal como
     dato del enunciado (primitiva comms.metrics)."""
     b = _pos(bandwidth_hz, "ancho de banda")

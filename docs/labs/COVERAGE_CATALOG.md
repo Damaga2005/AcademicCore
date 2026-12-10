@@ -1277,7 +1277,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - transpondedor.
 
 ## A-05 Ruido
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Densidad de ruido, T con antena y alimentador, Friis de dos etapas y factor Y validados en ejercicios oficiales NPTEL (S3-P4, P5, P7, P8). Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 6 OFICIAL de 8 ítems A-05; puerta en NO CERTIFICADO (componente de cielo por absorción implementada con oráculo en 2026-12-10; resto de Ta pendiente: PARCIAL).
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Densidad de ruido, T con antena y alimentador, Friis de dos etapas y factor Y validados en ejercicios oficiales NPTEL (S3-P4, P5, P7, P8). Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 8 OFICIAL de 9 ítems A-05; puerta en NO CERTIFICADO (componente de cielo por absorción implementada con oráculo en 2026-12-10; resto de Ta pendiente: PARCIAL).
 
 - temperatura de ruido;
 - figura de ruido;

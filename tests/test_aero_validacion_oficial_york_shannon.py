@@ -25,20 +25,20 @@ from academic_core.domain.circuits.satcom import link_problems as LP
 
 
 def test_york_shannon_linea_telefonica():
-    got = LP.shannon_capacity_bps(bandwidth_hz=3000, snr_linear=3162)
+    got = LP.shannon_max_rate_bps(bandwidth_hz=3000, snr_linear=3162)
     assert abs(got - D("34860")) <= D("30")
 
 
 def test_york_shannon_canal_1mhz_snr63():
-    got = LP.shannon_capacity_bps(bandwidth_hz=1_000_000, snr_linear=63)
+    got = LP.shannon_max_rate_bps(bandwidth_hz=1_000_000, snr_linear=63)
     assert abs(got - D("6000000")) <= D("1000")
 
 
 @pytest.mark.parametrize("call", [
-    lambda: LP.shannon_capacity_bps(bandwidth_hz=0, snr_linear=63),
-    lambda: LP.shannon_capacity_bps(bandwidth_hz=3000, snr_linear=D("-1")),
-    lambda: LP.shannon_capacity_bps(bandwidth_hz=3000.0, snr_linear=63),
-    lambda: LP.shannon_capacity_bps(bandwidth_hz=3000, snr_linear=True),
+    lambda: LP.shannon_max_rate_bps(bandwidth_hz=0, snr_linear=63),
+    lambda: LP.shannon_max_rate_bps(bandwidth_hz=3000, snr_linear=D("-1")),
+    lambda: LP.shannon_max_rate_bps(bandwidth_hz=3000.0, snr_linear=63),
+    lambda: LP.shannon_max_rate_bps(bandwidth_hz=3000, snr_linear=True),
 ])
 def test_dominio(call):
     with pytest.raises(ControlError):

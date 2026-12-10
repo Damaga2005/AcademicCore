@@ -1,8 +1,16 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: validación oficial de ruido (Toronto N0 y Trento Ej.1, RU-01/RU-01b)
+
+- Motor: `cascade_output_noise_power_dbw` en `satcom/link_problems.py`.
+- Tests oficiales nuevos: `tests/test_aero_validacion_oficial_unitn_ruido.py` (Trento Ej.1 Q4: -109/-121 dBW impresos, tolerancia ±1 dB desde el redondeo de la fuente) y caso N0 = k·TS en el test de Toronto (-192.5 dBW/Hz impreso).
+- Inventario: RU-01 se divide en RU-01 (OFICIAL, densidad) y RU-01b (OFICIAL, potencia de cascada). Total 57 ítems, 34 OFICIAL, **19 pendientes**.
+- Búsquedas sin caso aprovechable en esta ronda (documentadas en el commit): BER tipo GATE (la pregunta de 2003 es de SNR, no BER; Columbia/Limoges sin cifras impresas) y inversa de enlace EN-10 (Mangoud son diapositivas sin texto).
+
+
 ## 2026-12-10 — AerospaceLab: validación oficial Shannon (York CSE3213 Ch.3, PH-02)
 
-- Motor: `shannon_capacity_bps` (B·log2(1+SNR) con SNR lineal como dato) en `satcom/link_problems.py`.
+- Motor: `shannon_max_rate_bps` (B·log2(1+SNR) con SNR lineal como dato) en `satcom/link_problems.py`.
 - Test oficial `tests/test_aero_validacion_oficial_york_shannon.py`: línea telefónica 3000 Hz/SNR 3162 -> 34,860 bps y canal 1 MHz/SNR 63 -> 6 Mbps impresos, con tolerancias desde el redondeo de la fuente.
 - Inventario: PH-02 se divide en PH-02 (OFICIAL, tasa máxima) y PH-02b (ORACULO, C/N requerida). Total 56 ítems, 32 OFICIAL, 20 pendientes (split neutro en el total).
 
