@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: panel de diagrama de enlace en la UI (DG-06)
+
+- UI: `LinkDiagramPanel` en `ui/aerospace.py` (campos de la cadena, evalúa `satcom.link_diagram` y pinta su SVG vía QSvgRenderer desde el mismo modelo; inválido -> error visible sin resultado). No se integra aún en rutas/main_window ni en OrbitPanel.
+- Tests `tests/test_product_link_diagram_panel.py` (vista = motor directo, ids SVG en orden, rechazo). DG-06 pasa de HUECO a PARCIAL. La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: traza E0 del balance de enlace (EN-23)
 
 - Nuevo `domain/execution/linkbudget.py`: `explain_link_budget` ejecuta `statement_link_budget` real y registra INPUT/STEP/RESULT con CHECK por segundo camino (C/N0 vía G/T), más `replay_link_budget` desde los inputs grabados; enunciado inválido -> ERROR sin RESULT (patrón execution.maneuvers).

@@ -20,7 +20,7 @@ familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
 A-04            13          0          5          5          0          2
 A-05             8          0          0          1          0          0
 A-06            10          1          3          2          1          0
-A-07             3          0          0          0          1          2
+A-07             3          0          0          1          0          2
 
 NO CERTIFICADO: 23 ítems pendientes
 ```
@@ -52,7 +52,7 @@ La lista ítem a ítem, con su evidencia, es la salida completa de la puerta (se
 | Saleh AM/AM-AM/PM con coeficientes como datos, sin caso oficial | PH-14 | ORACULO |
 | Ganancia de codificación solo con tutorial publicado | PH-03 | PUBLICADA |
 | El test aporta un dato derivado o el alcance está a medias | EN-13 (diversidad como dato), EN-15 (pointing/polarización/Rayleigh con modelo; Rice/Loo no), EN-17 (posición GPS: sesgo oficial con posición dada; solver sin caso oficial), EN-20 (C/I adyacente compuesto, sin caso oficial), PH-13 (roll-off y eficiencia espectral con entrada, sin caso oficial), PH-12b (ALOHA: intentos/retardo con back-off fijo sí; política real no), RU-07 (cielo/spillover/cósmica sí; Sol no) | PARCIAL |
-| No implementado | EN-23 (E0/interfaz de enlace), PH-15 (preguntas NPTEL excluidas S6-P1/S6-P8/S7-P8/S7-P10), DG-06 (interfaz del diagrama) | HUECO |
+| No implementado | EN-23 (E0/interfaz de enlace), PH-15 (preguntas NPTEL excluidas S6-P1/S6-P8/S7-P8/S7-P10) | HUECO |
 
 ## Cómo reproducir
 

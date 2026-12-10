@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QByteArray, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -858,3 +858,110 @@ class OrbitPanel(QWidget):
         self.state = state
         self.status.setText(text)
         apply_status_style(self.status, state)
+
+class LinkDiagramPanel(QWidget):
+    """Diagrama de enlace: cadena de bloques del motor (satcom.link_diagram) evaluada y
+    pintada desde el mismo modelo — el SVG lleva un ``data-block-id`` por bloque y los
+    niveles son los de la evaluación, nunca geometría inventada por la vista."""
+
+    def __init__(self, _core=None, parent=None):
+        super().__init__(parent)
+        self.last_result = None
+        self.last_svg: str = ""
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(12)
+        header = PageHeader()
+        header.layout().setContentsMargins(12, 12, 12, 0)
+        root.addWidget(header)
+
+        inputs = Panel("Cadena de enlace")
+        self.fields: dict[str, QLineEdit] = {}
+        specs = (
+            ("eirp_dbw", "PIRE (dBW)", "80", "PIRE del transmisor, dBW"),
+            ("distance_km", "Distancia (km)", "35780", "Distancia del trayecto, km"),
+            ("frequency_ghz", "Frecuencia (GHz)", "6", "Frecuencia del enlace, GHz"),
+            ("medium_loss_db", "Pérdidas del medio (dB)", "2", "Atenuación del medio (atmósfera, lluvia…), dB >= 0"),
+            ("rx_gain_dbi", "Ganancia RX (dBi)", "45", "Ganancia de la antena receptora en el eje, dBi"),
+            ("system_temperature_k", "T sistema (K)", "290", "Temperatura de sistema en la entrada del receptor, K"),
+            ("bandwidth_mhz", "Ancho de banda (MHz)", "20", "Ancho de banda del receptor, MHz"),
+            ("threshold_cn_db", "Umbral C/N (dB)", "25", "C/N requerida para el margen, dB"),
+        )
+        grid = QGridLayout()
+        grid.setSpacing(6)
+        for i, (key, label, default, tip) in enumerate(specs):
+            lab = QLabel(label)
+            lab.setProperty("role", "key")
+            edit = QLineEdit(default)
+            edit.setToolTip(tip)
+            edit.setAccessibleName(label)
+            edit.returnPressed.connect(self.recompute)
+            lab.setBuddy(edit)
+            grid.addWidget(lab, i, 0)
+            grid.addWidget(edit, i, 1)
+            self.fields[key] = edit
+        inputs.body.addLayout(grid)
+        btn = QPushButton("Calcular diagrama")
+        btn.setAccessibleName("Calcular diagrama de enlace")
+        btn.clicked.connect(self.recompute)
+        inputs.add(btn)
+        root.addWidget(inputs)
+
+        view = Panel("Diagrama")
+        self.diagram_label = QLabel("Calcula una cadena para verla aquí.")
+        self.diagram_label.setAccessibleName("Vista del diagrama de enlace")
+        view.add(self.diagram_label)
+        root.addWidget(view, 1)
+
+        results = Panel("Resultados")
+        self.result_label = QLabel("En espera")
+        apply_status_style(self.result_label, UiState.IDLE)
+        results.add(self.result_label)
+        root.addWidget(results)
+
+    def _blocks(self):
+        from academic_core.domain.circuits.satcom.link_diagram import Block
+        v = {k: Decimal(edit.text().strip()) for k, edit in self.fields.items()}
+        return (
+            Block("fuente", "source_eirp", "Fuente (PIRE)", {"eirp_dbw": v["eirp_dbw"]}),
+            Block("fs", "free_space", "Espacio libre",
+                  {"distance_km": v["distance_km"], "frequency_ghz": v["frequency_ghz"]}),
+            Block("medio", "medium", "Medio", {"loss_db": v["medium_loss_db"]}),
+            Block("rx", "rx_antenna", "Antena RX", {"gain_dbi": v["rx_gain_dbi"]}),
+            Block("rxr", "receiver", "Receptor",
+                  {"system_temperature_k": v["system_temperature_k"],
+                   "bandwidth_mhz": v["bandwidth_mhz"], "threshold_cn_db": v["threshold_cn_db"]}),
+        )
+
+    def recompute(self) -> None:
+        from academic_core.domain.circuits.satcom.link_diagram import evaluate, to_svg
+        try:
+            blocks = self._blocks()
+            result = evaluate(blocks)
+        except Exception as exc:  # entrada inválida: error visible, sin resultado
+            self.last_result = None
+            self.last_svg = ""
+            self.diagram_label.setText("Sin diagrama: revisa los datos de la cadena.")
+            self.result_label.setText(f"error: {exc}")
+            apply_status_style(self.result_label, UiState.ERROR)
+            return
+        self.last_result = result
+        self.last_svg = to_svg(blocks, result)
+        from PySide6.QtSvg import QSvgRenderer
+        from PySide6.QtGui import QPixmap
+        renderer = QSvgRenderer(QByteArray(self.last_svg.encode("utf-8")))
+        pixmap = QPixmap(720, 180)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        from PySide6.QtGui import QPainter
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        self.diagram_label.setPixmap(pixmap)
+        margin = result.margin_db
+        self.result_label.setText(
+            f"C/N = {result.cn_db:.2f} dB · margen = {margin:.2f} dB" if margin is not None
+            else f"C/N = {result.cn_db:.2f} dB")
+        apply_status_style(self.result_label, UiState.SUCCESS)
+
+    def solve(self) -> None:  # alias usado por las pruebas de producto
+        self.recompute()

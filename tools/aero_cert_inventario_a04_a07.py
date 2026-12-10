@@ -163,6 +163,7 @@ ITEMS = [
      "NPTEL S4-P7 como diagrama (mismo ejercicio)", "OFICIAL", DIA),
     ("DG-05", "A-07", "Fallo cerrado del diagrama: orden de bloques, tipos desconocidos y parámetros",
      "NA", "propiedad de arquitectura (mismo criterio NA que AT-08/TV-10 en A-01); tests de dominio del diagrama"),
-    ("DG-06", "A-07", "Interfaz gráfica del diagrama de enlace", "HUECO",
-     "COVERAGE_CATALOG A-07: «Sin interfaz gráfica»; solo existe el SVG del motor"),
+    ("DG-06", "A-07", "Interfaz gráfica del diagrama de enlace (panel LinkDiagramPanel: evalúa y "
+     "pinta el SVG del motor; aún sin integrar en la navegación ni en OrbitPanel)", "PARCIAL",
+     "tests/test_product_link_diagram_panel.py (vista = motor, SVG con ids, rechazo de datos); tests de producto, sin caso oficial"),
 ]
