@@ -127,6 +127,139 @@ def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0",
 
 
 # ---------------------------------------------------------------------------
+# Inversa: resistividad (o conductividad) → concentraciones y dopado (2026-12-10)
+# ---------------------------------------------------------------------------
+
+#: unidades compuestas que acepta la calculadora inversa (las de los enunciados), con su
+#: factor al SI; un número sin unidad se toma en SI
+_UNIDADES_COMPUESTAS = {
+    "resistividad": {"ω·m": 1, "ohm*m": 1, "ohm·m": 1, "ωm": 1, "ohmm": 1,
+                     "ω·cm": Fraction(1, 100), "ohm*cm": Fraction(1, 100),
+                     "ohm·cm": Fraction(1, 100), "ωcm": Fraction(1, 100), "ohmcm": Fraction(1, 100)},
+    "conductividad": {"s/m": 1, "s/cm": 100, "(ω·cm)^-1": 100, "(ohm*cm)^-1": 100,
+                      "(ω·m)^-1": 1, "(ohm*m)^-1": 1},
+    "concentracion": {"m^-3": 1, "m-3": 1, "1/m^3": 1, "m⁻³": 1,
+                      "cm^-3": 10**6, "cm-3": 10**6, "1/cm^3": 10**6, "cm⁻³": 10**6},
+    "movilidad": {"m^2/(v*s)": 1, "m^2/v/s": 1, "m2/vs": 1, "m^2/vs": 1, "m²/v·s": 1, "m²/(v·s)": 1,
+                  "cm^2/(v*s)": Fraction(1, 10**4), "cm^2/v/s": Fraction(1, 10**4),
+                  "cm2/vs": Fraction(1, 10**4), "cm^2/vs": Fraction(1, 10**4),
+                  "cm²/v·s": Fraction(1, 10**4), "cm²/(v·s)": Fraction(1, 10**4),
+                  "cm2/v/s": Fraction(1, 10**4), "cm2/(v*s)": Fraction(1, 10**4)},
+}
+
+
+def _compuesta(txt, clase: str, que: str) -> Decimal:
+    """«10 Ω·cm», «1e10 cm^-3», «1350 cm^2/(V*s)»… al SI (Decimal); un número solo, en SI.
+    Una unidad que no está en la tabla se rechaza (nunca se adivina)."""
+    t = str(txt).strip()
+    partes = t.split(None, 1)
+    try:
+        num = Fraction(partes[0])
+    except (ValueError, ZeroDivisionError):
+        raise EntradaInvalida(f"{que}: «{txt}» no empieza por un número")
+    if len(partes) == 1:
+        return _qdec(num)
+    u = partes[1].replace(" ", "").lower()
+    tabla = _UNIDADES_COMPUESTAS[clase]
+    if u not in tabla:
+        raise EntradaInvalida(f"{que}: unidad «{partes[1]}» no admitida; son "
+                              + ", ".join(sorted(tabla)))
+    return _qdec(num * Fraction(tabla[u]))
+
+
+registra(Calculadora(
+    "CI-CALC-dopado-inverso", "dispositivos", "Resistividad → concentraciones y dopado",
+    (("rho", "Ω·m"), ("tipo", "n/p"), ("mu_n", "m²/V·s"), ("mu_p", "m²/V·s"), ("ni", "m⁻³")),
+    ("n", "p", "N", "n_cm3", "p_cm3", "N_cm3", "rho", "sigma", "cota_minoritarios"),
+    "Si no degenerado, dopado de un solo tipo, ionización completa",
+    "equilibrio térmico; movilidades dadas (no dependen de N aquí)",
+    "resistividad directa desde las concentraciones y acción de masas", "DE"))
+
+
+def calc_dopado_desde_resistividad(rho=None, sigma=None, tipo: str = "n", mu_n=None,
+                                   mu_p=None, ni=None, t: str = "300 K", q=None):
+    """De la resistividad (o la conductividad) de un semiconductor de un solo tipo a sus
+    concentraciones en equilibrio y su dopado.
+
+    σ = q·(n·μn + p·μp) con n·p = ni²: para tipo n, μn·n² − (σ/q)·n + μp·ni² = 0 y se toma la
+    raíz mayoritaria; ``N = n − p`` es el dopado neto (Nd). Para tipo p, lo mismo con los
+    papeles cambiados. Las magnitudes admiten las unidades de los enunciados (``Ω·cm``,
+    ``cm^-3``, ``cm^2/(V*s)``…); ``q`` (C) es la carga elemental del enunciado si la da
+    (por defecto la exacta del SI). Sin ``mu_n``/``mu_p`` se usan 0,135 y 0,048 m²/V·s.
+
+    ``cota_minoritarios`` = ``p·μp/(n·μn)`` (o al revés): lo que pesan los minoritarios en
+    la conductividad, es decir cuánto difiere ``n`` de la aproximación ``1/(ρ·q·μn)``. Las
+    movilidades son datos: no se calcula ``μ(N)`` (las de las gráficas de los textos no
+    son las de un modelo empírico)."""
+    calc = CALC["CI-CALC-dopado-inverso"]
+    if (rho is None) == (sigma is None):
+        raise EntradaInvalida("da la resistividad o la conductividad (una de las dos)")
+    if tipo not in ("n", "p"):
+        raise EntradaInvalida(f"tipo {tipo!r}: es «n» o «p»")
+    T = _q(t, "K", "T")
+    if rho is not None:
+        r = _compuesta(rho, "resistividad", "ρ")
+        if r <= 0:
+            raise EntradaInvalida("ρ debe ser positiva")
+        sig = 1 / r
+    else:
+        sig = _compuesta(sigma, "conductividad", "σ")
+        if sig <= 0:
+            raise EntradaInvalida("σ debe ser positiva")
+    MU_N = _compuesta(mu_n, "movilidad", "μn") if mu_n is not None else Decimal("0.135")
+    MU_P = _compuesta(mu_p, "movilidad", "μp") if mu_p is not None else Decimal("0.048")
+    q_e = _q(q, "C", "q") if q is not None else Q_C
+    if MU_N <= 0 or MU_P <= 0 or q_e <= 0 or T <= 0:
+        raise EntradaInvalida("μn, μp, q y T deben ser positivos")
+    with con_precision():
+        if ni is not None:
+            n_i = _compuesta(ni, "concentracion", "ni")
+            if n_i <= 0:
+                raise EntradaInvalida("ni debe ser positiva")
+        else:
+            eg_k = EG_SI / K_EV
+            t300 = T / Decimal(300)
+            n_i = NI_SI_300 * t300.sqrt() * t300 * (
+                (-eg_k * (1 / T - Decimal(1) / Decimal(300)) / 2).exp())
+        s_q = sig / q_e
+        mu_may, mu_min = (MU_N, MU_P) if tipo == "n" else (MU_P, MU_N)
+        disc = s_q * s_q - 4 * mu_may * mu_min * n_i * n_i
+        if disc < 0:
+            raise EntradaInvalida(
+                f"σ = {sig} S/m es menor que la del intrínseco con estas movilidades: no hay "
+                f"semiconductor de tipo {tipo} con esa resistividad")
+        may = (s_q + disc.sqrt()) / (2 * mu_may)
+        mino = n_i * n_i / may
+        if may < mino:
+            raise EntradaInvalida(
+                f"σ = {sig} S/m está por debajo de la del intrínseco, q·ni·(μn + μp): con esas "
+                f"movilidades no es de tipo {tipo} (la raíz mayor queda por debajo de ni)")
+        n, p = (may, mino) if tipo == "n" else (mino, may)
+        N = may - mino
+        cota = (mino * mu_min) / (may * mu_may)
+    tr = Traza()
+    tr.anade("dopado-inverso", "σ = q(nμn + pμp), np = ni²",
+             despues=f"n = {n} m⁻³, p = {p} m⁻³, N = {N} m⁻³",
+             motivo="cuadrática en la concentración mayoritaria: raíz mayor")
+    # segundo camino: la resistividad directa desde las concentraciones obtenidas (otra
+    # fórmula, la de calc_semiconductor) y la acción de masas
+    with con_precision():
+        sig2 = q_e * (n * MU_N + p * MU_P)
+        ok = (abs(sig2 - sig) <= sig * Decimal("1e-30")
+              and abs(n * p - n_i * n_i) <= n_i * n_i * Decimal("1e-30"))
+    with con_precision():
+        cm3 = Decimal(10) ** 6
+        valor = {"n": n, "p": p, "N": N, "n_cm3": n / cm3, "p_cm3": p / cm3, "N_cm3": N / cm3,
+                 "rho": 1 / sig, "sigma": sig, "ni": n_i, "cota_minoritarios": cota}
+    return _res(calc, "σ = q(nμn + pμp), np = ni²", valor,
+                f"ρ={rho}, σ={sigma}, tipo {tipo}", tr, ok,
+                "la resistividad directa y n·p = ni² cuadran" if ok else "DIFIERE",
+                "m⁻³ (y cm⁻³ en *_cm3)/Ω·m",
+                hipotesis=("dopado de un solo tipo, ionización completa",
+                           "movilidades dadas o de libro, sin μ(N)"))
+
+
+# ---------------------------------------------------------------------------
 # Unión PN abrupta: Vbi, W, campo máximo y capacidad
 # ---------------------------------------------------------------------------
 
@@ -1427,7 +1560,7 @@ def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                 "°C·K/W", validez="grados como números; Foster o Cauer unión→ambiente")
 
 
-__all__ = ["calc_semiconductor", "calc_pn", "calc_diodo", "calc_zener",
+__all__ = ["calc_semiconductor", "calc_dopado_desde_resistividad", "calc_pn", "calc_diodo", "calc_zener",
            "calc_rectificador", "calc_bjt_q", "calc_bjt_ps", "calc_mos_q",
            "calc_mos_ps", "calc_jfet", "calc_parasitas", "calc_termica",
            "calc_gbw_etapa", "calc_red_termica"]

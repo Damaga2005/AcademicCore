@@ -74,11 +74,11 @@ Convenciones generales de la transcripción:
 - **Se pide**: `n0`, `p0`, `μp`.
 - **Respuesta oficial**: `μp = 460 cm²/V·s`; `n0 = ND = 4,63·10¹⁴ cm⁻³`; `p0 = 2,16·10⁵ cm⁻³`.
 - **Netlist (transcrito)**: n/a.
-- **Llamada al motor**: ninguna que invierta resistividad → dopaje: `calc_resistencia_barra` va de dopaje a `ρ` y `movilidad` da `μ(N)`, pero `μp` del enunciado sale de gráficas.
-- **Respuesta del motor**: n/a.
-- **Tolerancia**: n/a.
-- **Estado**: **no soportado**.
-- **Motivo/nota**: falta la calculadora inversa `ρ → N`; además el modelo de movilidad del motor es empírico (Caughey–Thomas), no las gráficas del texto, así que un ajuste manual no sería el mismo dato.
+- **Llamada al motor**: `D.calc_dopado_desde_resistividad(rho="10 Ω·cm", tipo="n", mu_n="1350 cm^2/(V*s)", ni="1e10 cm^-3", q="1.6e-19 C")` (2026-12-10). Para `μp`, ninguna: sale de gráficas.
+- **Respuesta del motor**: `n0 = 4,6296·10¹⁴ cm⁻³`, `p0 = 2,1600·10⁵ cm⁻³` (sello verificado); `μp`: n/a.
+- **Tolerancia**: relativa 0,5 % (3 cifras impresas).
+- **Estado**: **parcial**: `n0` y `p0` **coinciden**; `μp` **no soportado**.
+- **Motivo/nota**: hasta el 2026-12-10 faltaba la calculadora inversa `ρ → N` (no soportado). `μp = 460` sigue sin soporte: sale de las gráficas del texto y el modelo de movilidad del motor es empírico (Caughey–Thomas), así que un ajuste manual no sería el mismo dato. Prueba: `tests/test_circuits_dopado_inverso_oficial.py`.
 
 ## EHU-SEM-06
 
@@ -239,8 +239,8 @@ Convenciones generales de la transcripción:
 | Estado | Casos | Ids |
 |---|---|---|
 | coincide | 4 | EHU-SEM-01, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12 |
-| parcial | 4 | EHU-SEM-02, EHU-SEM-06, EHU-DIO-05, EHU-FET-05 |
-| no soportado | 6 | EHU-SEM-03, EHU-SEM-04, EHU-DIO-02b, EHU-DIO-13, EHU-BJT-06, EHU-FET-01 |
+| parcial | 5 | EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-DIO-05, EHU-FET-05 |
+| no soportado | 5 | EHU-SEM-03, EHU-DIO-02b, EHU-DIO-13, EHU-BJT-06, EHU-FET-01 |
 | discrepa | 0 | — |
 | excluido | 0 | — |
 | **Total catalogado** | **14** | |

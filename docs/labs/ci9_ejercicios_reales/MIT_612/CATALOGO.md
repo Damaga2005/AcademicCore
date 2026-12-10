@@ -99,11 +99,11 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 - Se pide: n₀ y p₀.
 - Respuesta oficial: n₀ = 1/(ρqµe) = 3,9×10¹³ cm⁻³ ≈ 4×10¹³ cm⁻³; p₀ = ni²/n₀ = 2,56×10⁶ cm⁻³.
 - Netlist (transcrito): no aplica.
-- Llamada al motor: no se llama.
-- Respuesta del motor: no se ejecuta.
-- Tolerancia: no aplica.
-- Estado: no soportado
-- Motivo/nota: `calc_semiconductor` va de dopado a resistividad, no al revés; no hay calculadora inversa de ρ (o σ) a dopado. Resolverlo por bisección desde el test sería un caso parcial prohibido por la regla 11.
+- Llamada al motor: `D.calc_dopado_desde_resistividad(rho="100 Ω·cm", tipo="n", mu_n="1600 cm^2/(V*s)", ni="1e10 cm^-3")` (2026-12-10).
+- Respuesta del motor: n₀ = 3,9009·10¹³ cm⁻³; p₀ = 2,5635·10⁶ cm⁻³ (sello verificado).
+- Tolerancia: relativa 1,3 % para n₀ (2 cifras impresas) y 0,5 % para p₀.
+- Estado: coincide
+- Motivo/nota: hasta el 2026-12-10, no soportado (no había calculadora inversa ρ → dopado). `q` no la da el enunciado: se usa la del SI. Prueba: `tests/test_circuits_dopado_inverso_oficial.py`.
 
 ### MIT-612-05
 - Fuente: MIT6_012F09_exam1_s08.pdf, pág. 3, Problema 1(b) i (solución: MIT6_012F09_exam1_s08_sol.pdf, pág. 1)

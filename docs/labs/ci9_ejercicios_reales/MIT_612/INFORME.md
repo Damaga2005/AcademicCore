@@ -7,13 +7,15 @@ Fecha: 2026-12-08 · Colección: MIT_612 · 15 casos intentados (máximo permiti
 | Estado | Nº | Casos |
 |---|---|---|
 | En alcance (intentados) | 15 | MIT-612-01 … MIT-612-15 |
-| Coincide | 8 | 01, 02, 03, 05, 08, 09, 10, 11 |
+| Coincide | 9 | 01, 02, 03, 04, 05, 08, 09, 10, 11 |
 | Discrepa | 1 | 15 |
 | Parcial | 3 | 06, 12, 13 |
-| No soportado | 3 | 04, 07, 14 |
+| No soportado | 2 | 07, 14 |
 | Excluido | 0 | — |
 
-Solo los 8 «coincide» cuentan como resueltos por el motor. Este conjunto valida únicamente
+Revisión del 2026-12-10: MIT-612-04 pasa de no soportado a coincide (`calc_dopado_desde_resistividad`).
+
+Solo los 9 «coincide» cuentan como resueltos por el motor. Este conjunto valida únicamente
 esos ejercicios, no el motor en general.
 
 ## Fuentes usadas
@@ -41,8 +43,8 @@ en la carpeta (solo enunciados y hojas de fórmulas); si se hubieran catalogado 
 
 ## Carencias del motor detectadas (no se implementan aquí)
 
-1. No hay calculadora inversa de resistividad/conductividad a dopado (`calc_semiconductor` va
-   en el otro sentido) → MIT-612-04 no soportado.
+1. ~~No hay calculadora inversa de resistividad/conductividad a dopado~~: resuelto el 2026-12-10
+   con `calc_dopado_desde_resistividad`; MIT-612-04 coincide.
 2. No hay inversión de datos de Gummel (iC, iB a vBE) a dopados del BJT; `calc_bjt_base_corta`
    solo calcula hacia adelante y δB no está en su salida → MIT-612-07 no soportado.
 3. `calc_mos_canal` exige µ aunque qN* no depende de µ; el enunciado de MIT-612-14 no da µ

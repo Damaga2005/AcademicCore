@@ -19,8 +19,8 @@ justificada. Las redes de los casos circuitales están en `redes/`.
 | en alcance (catalogados) | 14 |
 | **coincide** | **4** (EHU-SEM-01, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12) |
 | discrepa | 0 |
-| parcial | 4 (EHU-SEM-02, EHU-SEM-06, EHU-DIO-05, EHU-FET-05) |
-| no soportado | 6 (EHU-SEM-03, EHU-SEM-04, EHU-DIO-02b, EHU-DIO-13, EHU-BJT-06, EHU-FET-01) |
+| parcial | 5 (EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-DIO-05, EHU-FET-05) |
+| no soportado | 5 (EHU-SEM-03, EHU-DIO-02b, EHU-DIO-13, EHU-BJT-06, EHU-FET-01) |
 | excluido | 0 |
 
 Un conjunto que coincide valida solo esos ejercicios, no el motor en general.
@@ -39,7 +39,7 @@ entorno). Se han excluido sin adivinar la topología a partir de la respuesta:
 
 1. **`calc_is_diodo` revienta en inversa grande**: con `V = −10 V` lanza `decimal.DivisionByZero` al calcular `rd = vt/(i_v + i_s)` porque `exp(−400)` es indistinguible de 0 en el contexto y `i_v + i_s = 0` (`dispositivos_ext.py`). Evidencia: EHU-DIO-02b.
 2. **Sin generación-recombinación ni transitorio de exceso**: no hay calculadora de régimen estacionario con `G` óptica (`G·τ`) ni de decaimiento del exceso. Evidencia: EHU-SEM-03.
-3. **Sin inversa resistividad → dopaje** (ni elección de movilidad por gráficas). Evidencia: EHU-SEM-04.
+3. **Sin inversa resistividad → dopaje** (ni elección de movilidad por gráficas). Evidencia: EHU-SEM-04. La inversa existe desde el 2026-12-10 (`calc_dopado_desde_resistividad`): `n0` y `p0` coinciden; `μp` de gráficas sigue sin soporte, y EHU-SEM-04 pasa a parcial.
 4. **Sin extracción de parámetros de modelo de diodo** (`m`, `I0`, `Vγ`, `Rf`) a partir de puntos I-V. Evidencia: EHU-DIO-13.
 5. **Cadena de componentes de corriente del BJT incompleta**: solo `β_F` del modelo de base corta (`calc_bjt_base_corta`); no da `γ`, `αT`, `α` ni `IC0`, y su `β_F = 1071` dista 5,9× del oficial 180,94 (emisor largo y recombinación en base fuera del modelo). Evidencia: EHU-BJT-06.
 6. **Sin diseño inverso de JFET**: `calc_jfet` solo resuelve el punto Q con `RD`/`RS` dados (para MOS sí existe `calc_mos_diseno`). Evidencia: EHU-FET-01.

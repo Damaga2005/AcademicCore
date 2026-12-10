@@ -2,6 +2,13 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Nueva calculadora `calc_dispositivos.calc_dopado_desde_resistividad(rho | sigma, tipo, mu_n, mu_p, ni, t, q)` (`CI-CALC-dopado-inverso`): de la resistividad o la conductividad a `n`, `p` y el dopado neto.
+  - Exacta: cuadrática `σ = q(nμn + pμp)` con `np = ni²`, raíz mayoritaria.
+  - Acepta las unidades de los enunciados (`Ω·cm`, `cm^-3`, `cm^2/(V*s)`), con una tabla cerrada: una unidad desconocida se rechaza. Admite la `q` del enunciado. Da también los resultados en cm⁻³.
+  - Rechaza una σ por debajo de la del intrínseco. `cota_minoritarios` dice cuánto pesan los minoritarios.
+  - Segundo camino: σ directa desde las concentraciones y la acción de masas.
+  - Regla 11 (`tests/test_circuits_dopado_inverso_oficial.py`): MIT-612-04 pasa de no soportado a **coincide**. EHU-SEM-04 pasa de no soportado a **parcial**: `n0` y `p0` coinciden; `μp`, leída de gráficas, sigue sin soporte.
+  - Unitarias en `tests/test_circuits_dopado_inverso.py`: ida y vuelta con `calc_semiconductor`, tipo p, frontera del intrínseco, unidades y rechazos.
 - `solve_piecewise_bjt` resuelve el estado con lazos formados solo por fuentes de tensión con KVL compatible: dos BJT saturados en paralelo C-E, diodos iguales ON en paralelo, o un diodo en paralelo con una fuente del mismo valor.
   - Las tensiones salen exactas del circuito sin la fuente que cierra el lazo. La corriente de esa fuente es libre: se comprueba con una fuente de 1 A que no mueve ninguna tensión, y cada condición del estado es afín en ella.
   - El intervalo de repartos válidos es exacto: `SolucionTramosBJT.reparto_indeterminado`, más `otros_repartos` para los otros estados consistentes. Esas corrientes no se dan como número: `corriente()` y `potencia_absorbida()` lanzan `ModeloInconsistente`.
