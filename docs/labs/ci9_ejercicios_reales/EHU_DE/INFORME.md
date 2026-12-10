@@ -18,12 +18,12 @@ justificada. Las redes de los casos circuitales están en `redes/`.
 |---|---|
 | en alcance (catalogados) | 14 |
 | **coincide** | **5** (EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12) |
-| discrepa | 2 (EHU-DIO-13, EHU-FET-01: una cifra cada uno) |
+| discrepa | 3 (EHU-DIO-13, EHU-FET-01, EHU-BJT-06: una cifra cada uno) |
 | parcial | 5 (EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-DIO-05, EHU-FET-05) |
-| no soportado | 2 (EHU-DIO-02b, EHU-BJT-06) |
+| no soportado | 1 (EHU-DIO-02b) |
 | excluido | 0 |
 
-Revisión del 2026-12-10: EHU-SEM-03 pasa a coincide (`calc_exceso_portadores`); EHU-DIO-13 (`calc_diodo_ajuste`) y EHU-FET-01 (`calc_jfet_diseno`) pasan de no soportado a discrepa en una cifra cada uno (I0 y RS); EHU-SEM-04 a parcial. Nota: el estado de EHU-DIO-02b aquí (no soportado) no concuerda con el informe consolidado (coincide desde el 2026-12-07) y no hay prueba con su id: queda sin resolver.
+Revisión del 2026-12-10: EHU-SEM-03 pasa a coincide (`calc_exceso_portadores`); EHU-DIO-13 (`calc_diodo_ajuste`) y EHU-FET-01 (`calc_jfet_diseno`) pasan de no soportado a discrepa en una cifra cada uno (I0 y RS); EHU-SEM-04 a parcial; EHU-BJT-06 pasa de no soportado a discrepa en `β` (`calc_bjt_componentes`: `γ`, `αT`, `α`, `I_C0` coinciden). Nota: el estado de EHU-DIO-02b aquí (no soportado) no concuerda con el informe consolidado (coincide desde el 2026-12-07) y no hay prueba con su id: queda sin resolver.
 
 Un conjunto que coincide valida solo esos ejercicios, no el motor en general.
 
@@ -43,7 +43,7 @@ entorno). Se han excluido sin adivinar la topología a partir de la respuesta:
 2. **Sin generación-recombinación ni transitorio de exceso**: no hay calculadora de régimen estacionario con `G` óptica (`G·τ`) ni de decaimiento del exceso. Evidencia: EHU-SEM-03.
 3. **Sin inversa resistividad → dopaje** (ni elección de movilidad por gráficas). Evidencia: EHU-SEM-04. La inversa existe desde el 2026-12-10 (`calc_dopado_desde_resistividad`): `n0` y `p0` coinciden; `μp` de gráficas sigue sin soporte, y EHU-SEM-04 pasa a parcial.
 4. **Sin extracción de parámetros de modelo de diodo** (`m`, `I0`, `Vγ`, `Rf`) a partir de puntos I-V. Evidencia: EHU-DIO-13.
-5. **Cadena de componentes de corriente del BJT incompleta**: solo `β_F` del modelo de base corta (`calc_bjt_base_corta`); no da `γ`, `αT`, `α` ni `IC0`, y su `β_F = 1071` dista 5,9× del oficial 180,94 (emisor largo y recombinación en base fuera del modelo). Evidencia: EHU-BJT-06.
+5. **Cadena de componentes de corriente del BJT incompleta**: solo `β_F` del modelo de base corta (`calc_bjt_base_corta`); no da `γ`, `αT`, `α` ni `IC0`, y su `β_F = 1071` dista 5,9× del oficial 180,94 (emisor largo y recombinación en base fuera del modelo). Evidencia: EHU-BJT-06. Desde el 2026-12-10 `calc_bjt_componentes` (anchuras finitas, coth/cosh exactos) da `γ`, `αT`, `α`, `β`, `I_C0` e `I_CBO`: coinciden todas salvo `β` (179,75 frente a 180,94).
 6. **Sin diseño inverso de JFET**: `calc_jfet` solo resuelve el punto Q con `RD`/`RS` dados (para MOS sí existe `calc_mos_diseno`). Evidencia: EHU-FET-01.
 7. **La ganancia de pequeña señal del JFET no se devuelve**: `calc_jfet` da `gm` pero no `Av` (hay camino AC de JFET en el MNA, pero no calculadora de ejercicio). Evidencia: EHU-FET-05.
 8. **`calc_portadores` no acepta `ni(T)` directa ni fracciones de ionización**: su `ni` está anclado a 300 K y se escala con `T`; asume ionización total. Evidencia: EHU-SEM-02.

@@ -196,12 +196,11 @@ Convenciones generales de la transcripción:
 - **Se pide**: `γ`, `αT`, `α`, `β`, `IC0` (y las corrientes).
 - **Respuesta oficial**: `γ = 0,9953`; `αT = 0,9992`; `α = 0,9945`, `β = 180,94`; `IC0 = −1,08·10⁻¹¹ A/cm²`.
 - **Netlist (transcrito)**: n/a.
-- **Llamada al motor**: `from academic_core.domain.circuits.circuits import calc_dispositivos_fisica as cf`;
-  `cf.calc_bjt_base_corta("1e18 cm-3", "1e15 cm-3", "1e16 cm-3", "3 um", "2 um", "5 cm2/s", "7 cm2/s", ni="1.5e10 cm-3", vt="25 mV")`.
-- **Respuesta del motor**: solo `β_F = 1071,43` (y las concentraciones de equilibrio); `γ`, `αT`, `α` ni `IC0` se producen.
-- **Tolerancia**: n/a.
-- **Estado**: **no soportado**.
-- **Motivo/nota**: el motor solo da `β_F` de un modelo de regiones cortas sin recombinación en base. El ejercicio usa el emisor largo (`wE = 3 µm > LnE = 0,3 µm`), la recombinación en base (`αT < 1`) e `IC0`, que el modelo no cubre; además `β_F = 1071` difiere unas 5,9 veces del `β = 180,94` oficial.
+- **Llamada al motor** (2026-12-10): `cf.calc_bjt_componentes("pnp", "1e18 cm-3", "1e15 cm-3", "1e16 cm-3", "3 um", "2 um", "200 um", "5 cm2/s", "7 cm2/s", "6 cm2/s", "0.3 um", "50 um", "20 um", ni="1.5e10 cm-3", vt="25 mV")`.
+- **Respuesta del motor**: `γ = 0,995263`, `αT = 0,999201`, `α = 0,994467`, `β = 179,750`, `I_C0 = −1,0815·10⁻¹¹ A/cm²` (y `I_CBO` de Ebers–Moll `−1,880·10⁻¹¹ A/cm²`); sello verificado (perfil de la base por diferencias finitas).
+- **Tolerancia**: absoluta 5·10⁻⁵ en `γ`, `αT`, `α` (impresas con 4 decimales, cerca de 1); relativa 0,5 % en `β` e `I_C0`.
+- **Estado**: **discrepa** en una cifra: `γ`, `αT`, `α` e `I_C0` **coinciden**; `β = 180,94` oficial no se reproduce (179,75, −0,66 %). Va como `xfail` estricto en `tests/test_circuits_dispositivos_inversos_oficial.py`.
+- **Motivo/nota**: β = α/(1 − α) es muy sensible a α (1 − α ≈ 0,0055). Hipótesis no confirmada: el 180,94 oficial sale de multiplicar `γ` y `αT` ya redondeados (0,9953·0,9992 = 0,99450). `I_C0` se compara con la salida «minoritarios del colector con la unión C en inversa fuerte» (convención de corrientes entrando, de ahí el signo); el `I_CBO` de Ebers–Moll con emisor abierto no coincide con el oficial. El apartado e (corrientes) no se cataloga porque el catálogo no transcribió la tensión ni las cifras oficiales. Antes (`calc_bjt_base_corta`) era no soportado: solo daba `β_F = 1071`.
 
 ## EHU-FET-01
 
@@ -240,7 +239,7 @@ Convenciones generales de la transcripción:
 |---|---|---|
 | coincide | 5 | EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-12 |
 | parcial | 5 | EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-DIO-05, EHU-FET-05 |
-| no soportado | 2 | EHU-DIO-02b, EHU-BJT-06 |
-| discrepa | 2 | EHU-DIO-13, EHU-FET-01 (una cifra cada uno) |
+| no soportado | 1 | EHU-DIO-02b |
+| discrepa | 3 | EHU-DIO-13, EHU-FET-01, EHU-BJT-06 (una cifra cada uno) |
 | excluido | 0 | — |
 | **Total catalogado** | **14** | |

@@ -95,3 +95,67 @@ def test_unidades_compuestas_de_num():
     assert D._num("1e12 cm^-3s^-1", "x") == Decimal("1e18")
     with pytest.raises(EntradaInvalida):
         D._num("3 furlong", "x")
+
+
+# ---------------------------------------------------------------- BJT: componentes con anchuras finitas
+def _bjt(tipo="pnp", **kw):
+    base = dict(ne="1e18 cm-3", nb="1e15 cm-3", nc="1e16 cm-3", we="3 um", wb="2 um", wc="200 um",
+                de="5 cm2/s", db="7 cm2/s", dc="6 cm2/s", le="0.3 um", lb="50 um", lc="20 um")
+    base.update(kw)
+    return P.calc_bjt_componentes(tipo, base.pop("ne"), base.pop("nb"), base.pop("nc"), base.pop("we"),
+                                  base.pop("wb"), base.pop("wc"), base.pop("de"), base.pop("db"),
+                                  base.pop("dc"), base.pop("le"), base.pop("lb"), base.pop("lc"),
+                                  ni="1.5e10 cm-3", vt="25 mV", **base)
+
+
+def test_bjt_componentes_identidades_y_sello():
+    r = _bjt(v_eb="0.6 V")
+    v = {k: float(x) for k, x in r.valor.items()}
+    assert r.sello.veredicto == "verificado"
+    assert v["alfa"] == pytest.approx(v["gamma"] * v["alfa_T"], rel=1e-15)
+    assert v["beta"] == pytest.approx(v["alfa"] / (1 - v["alfa"]), rel=1e-12)
+    assert v["J_E"] + v["J_B"] + v["J_C"] == pytest.approx(0, abs=1e-9 * v["J_E"])
+    # pnp: la corriente entra por el emisor y sale por base y colector
+    assert v["J_E"] > 0 and v["J_B"] < 0 and v["J_C"] < 0 and v["I_C0"] < 0
+    # el I_CBO de Ebers–Moll añade la contribución de la base: es mayor en módulo
+    assert abs(v["I_CBO_EM"]) > abs(v["I_C0"])
+
+
+def test_bjt_componentes_npn_es_el_espejo_del_pnp():
+    a, b = _bjt("pnp", v_eb="0.6 V").valor, _bjt("npn", v_eb="0.6 V").valor
+    for k in ("gamma", "alfa_T", "alfa", "beta"):
+        assert a[k] == b[k]
+    for k in ("I_C0", "I_CBO_EM", "J_E", "J_B", "J_C"):
+        assert a[k] + b[k] == 0
+
+
+def test_bjt_componentes_limite_de_regiones_cortas_coincide_con_base_corta():
+    # oráculo independiente: con L ≫ w el β debe tender a 1/δ_E de calc_bjt_base_corta
+    r = _bjt(le="1 m", lb="1 m", lc="1 m")
+    # base_corta es npn: D_e es la del minoritario de la base (aquí huecos, 7) y D_h la del emisor (5)
+    rc = P.calc_bjt_base_corta("1e18 cm-3", "1e15 cm-3", "1e16 cm-3", "3 um", "2 um", "7 cm2/s", "5 cm2/s",
+                               ni="1.5e10 cm-3", vt="25 mV")
+    assert rc.sello.veredicto == "verificado"
+    assert float(r.valor["alfa_T"]) == pytest.approx(1, abs=1e-9)
+    assert float(r.valor["beta"]) == pytest.approx(float(rc.valor["beta_F"]), rel=1e-6)
+
+
+def test_bjt_componentes_base_larga_hunde_el_transporte():
+    assert float(_bjt(wb="200 um").valor["alfa_T"]) < 0.2
+    assert float(_bjt(wb="0.01 um").valor["alfa_T"]) == pytest.approx(1, abs=1e-7)
+
+
+def test_bjt_componentes_sin_tension_no_da_componentes():
+    v = _bjt().valor
+    assert v["J_E"] is None and v["J_C"] is None and v["gamma"] is not None
+
+
+@pytest.mark.parametrize("kw", [dict(nb="0 cm-3"), dict(lb="-1 um"), dict(wc="0 um")])
+def test_bjt_componentes_rechaza_no_positivos(kw):
+    with pytest.raises(EntradaInvalida):
+        _bjt(**kw)
+
+
+def test_bjt_componentes_rechaza_tipo():
+    with pytest.raises(EntradaInvalida):
+        _bjt("pmos")

@@ -778,3 +778,131 @@ def calc_diodo_tramos_polarizado(dopado: str, xp: str, xn: str, ni: str | None =
 
 
 __all__ += ["calc_diodo_tramos_polarizado"]
+
+
+# ------------------------------------- BJT: componentes de corriente con regiones de anchura finita (2026-12-10)
+registra(Calculadora(
+    "CI-CALC-bjt-componentes", "dispositivos",
+    "BJT (npn o pnp) con regiones de anchura finita: γ, α_T, α, β, I_C0 y componentes de corriente",
+    (("tipo", "1"), ("NE", "cm-3"), ("NB", "cm-3"), ("NC", "cm-3"), ("wE", "µm"), ("wB", "µm"), ("wC", "µm"),
+     ("DE", "cm2/s"), ("DB", "cm2/s"), ("DC", "cm2/s"), ("LE", "µm"), ("LB", "µm"), ("LC", "µm"), ("V_EB", "V")),
+    ("gamma", "alfa_T", "alfa", "beta", "I_C0", "I_C0_cm2", "I_CBO_EM", "I_CBO_EM_cm2",
+     "J_iny_B", "J_iny_E", "J_col_B", "J_E", "J_B", "J_C"),
+    "minoritarios de equilibrio n_i²/N; difusión en cada región con longitud L y anchura w: "
+    "J = qD·n_o/L·coth(w/L) (inyección), qD·n_o/L/sinh(w/L) (transferencia por la base); "
+    "γ = J_iny_B/(J_iny_B + J_iny_E), α_T = 1/cosh(w_B/L_B), α = γ·α_T, β = α/(1 − α); "
+    "I_C0 = componente de minoritarios del colector con la unión C en inversa fuerte, "
+    "I_CBO_EM = a22 − a12²/a11 de Ebers–Moll (emisor abierto). Corrientes por unidad de área, "
+    "positivas ENTRANDO al terminal (convención de Millman: en un pnp I_C0 < 0)",
+    "inyección baja; regiones cuasineutras uniformes con contacto óhmico ideal al final (exceso nulo); "
+    "sin generación/recombinación en las zonas de carga espacial; activa directa con la unión C en inversa "
+    "fuerte (exceso de la base en el borde del colector ≈ 0)",
+    "perfil de minoritarios de la base por diferencias finitas (p″ = p/L², 4000 nodos, en float): "
+    "α_T = J(w_B)/J(0) y γ con esa J(0)", "DE"))
+
+
+def _cosh(x: Decimal) -> Decimal:
+    e = x.exp()
+    return (e + 1 / e) / 2
+
+
+def _sinh(x: Decimal) -> Decimal:
+    e = x.exp()
+    return (e - 1 / e) / 2
+
+
+def calc_bjt_componentes(tipo: str, ne: str, nb: str, nc: str, we: str, wb: str, wc: str,
+                         de: str, db: str, dc: str, le: str, lb: str, lc: str, *,
+                         ni: str | None = None, vt: str | None = None, v_eb: str | None = None):
+    """Cadena de componentes de corriente del BJT (Shockley con anchuras finitas).
+
+    ``tipo`` es "pnp" o "npn"; N, w, D y L son los de los MINORITARIOS de cada región (en un pnp, D_E y
+    L_E son de electrones en el emisor, D_B y L_B de huecos en la base…). ``v_eb`` es la tensión que
+    polariza en directa la unión de emisor (en módulo); sin ella solo se dan los factores e I_C0.
+    No se aproxima nada por "región corta" o "larga": se usan coth, sinh y cosh exactos."""
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
+    calc = CALC["CI-CALC-bjt-componentes"]
+    t = str(tipo).strip().lower()
+    if t not in ("pnp", "npn"):
+        raise EntradaInvalida("tipo: 'pnp' o 'npn'")
+    NE, NB, NC = (_leer(x, "concentracion", n) for x, n in ((ne, "NE"), (nb, "NB"), (nc, "NC")))
+    WE, WB, WC = (_leer(x, "longitud", n) for x, n in ((we, "wE"), (wb, "wB"), (wc, "wC")))
+    LE, LB, LC = (_leer(x, "longitud", n) for x, n in ((le, "LE"), (lb, "LB"), (lc, "LC")))
+    DE, DB, DC = (_leer(x, "difusividad", n) for x, n in ((de, "DE"), (db, "DB"), (dc, "DC")))
+    NI = _leer(ni, "concentracion", "ni") if ni is not None else _leer("1e10 cm-3", "concentracion", "ni")
+    VT = _q(vt, "V", "kT/q") if vt is not None else Decimal("0.025")
+    if min(NE, NB, NC, WE, WB, WC, LE, LB, LC, DE, DB, DC, NI, VT) <= 0:
+        raise EntradaInvalida("dopados, anchuras, longitudes de difusión, difusividades, n_i y kT/q > 0")
+    V = _q(v_eb, "V", "V_EB") if v_eb is not None else None
+    s = Decimal(-1) if t == "pnp" else Decimal(1)   # signo de la corriente de colector ENTRANDO (Millman)
+    tr = Traza()
+    with con_precision():
+        nE, nBo, nCo = NI * NI / NE, NI * NI / NB, NI * NI / NC
+        cE = DE * nE / LE * (_cosh(WE / LE) / _sinh(WE / LE))
+        cB = DB * nBo / LB * (_cosh(WB / LB) / _sinh(WB / LB))
+        tB = DB * nBo / LB / _sinh(WB / LB)
+        cC = DC * nCo / LC * (_cosh(WC / LC) / _sinh(WC / LC))
+        gamma = cB / (cB + cE)
+        aT = 1 / _cosh(WB / LB)
+        alfa = gamma * aT
+        beta = alfa / (1 - alfa)
+        a11, a12, a22 = Q_C * (cB + cE), Q_C * tB, Q_C * (cB + cC)
+        ic0 = s * Q_C * cC
+        icbo = s * (a22 - a12 * a12 / a11)
+        cm2 = Decimal("1e-4")
+        out = {"gamma": gamma, "alfa_T": aT, "alfa": alfa, "beta": beta,
+               "I_C0": ic0, "I_C0_cm2": ic0 * cm2, "I_CBO_EM": icbo, "I_CBO_EM_cm2": icbo * cm2,
+               "J_iny_B": None, "J_iny_E": None, "J_col_B": None, "J_E": None, "J_B": None, "J_C": None}
+        tr.anade("equilibrio", "minoritarios = n_i²/N", despues=f"E: {nE}, B: {nBo}, C: {nCo} m⁻³",
+                 motivo="acción de masas en cada región")
+        tr.anade("gamma", "γ = (D_B n_B/L_B coth(w_B/L_B)) / (… + D_E n_E/L_E coth(w_E/L_E))",
+                 despues=f"γ = {gamma}", motivo="fracción de la corriente de emisor que llevan los minoritarios inyectados en la base")
+        tr.anade("transporte", "α_T = 1/cosh(w_B/L_B)", despues=f"α_T = {aT}",
+                 motivo="cociente entre el flujo que llega al colector y el que entra en la base")
+        tr.anade("alfa_beta", "α = γ·α_T; β = α/(1 − α)", despues=f"α = {alfa}, β = {beta}",
+                 motivo="ganancias en base común y emisor común")
+        tr.anade("I_C0", "I_C0 = qD_C n_C/L_C coth(w_C/L_C) (inversa fuerte)", despues=f"I_C0 = {ic0} A/m²",
+                 motivo="minoritarios del colector arrastrados por la unión de colector en inversa")
+        tr.anade("I_CBO", "I_CBO = a22 − a12²/a11 (Ebers–Moll, I_E = 0)", despues=f"I_CBO = {icbo} A/m²",
+                 motivo="incluye además la contribución de la base al colector con el emisor abierto")
+        if V is not None:
+            f = (V / VT).exp() - 1
+            jB, jE, jC = Q_C * cB * f, Q_C * cE * f, Q_C * tB * f
+            JE = -s * (jB + jE)
+            JC = s * jC + ic0
+            out.update({"J_iny_B": jB, "J_iny_E": jE, "J_col_B": jC, "J_E": JE, "J_C": JC, "J_B": -(JE + JC)})
+            tr.anade("componentes", "J = q·(coef)·(e^{V/V_T} − 1)",
+                     despues=f"J_E = {JE}, J_C = {JC}, J_B = {out['J_B']} A/m²",
+                     motivo="suma de componentes en cada terminal (positivas entrando)")
+    # segundo camino: perfil de la base por diferencias finitas
+    n = 4000
+    h = float(WB) / n
+    L2 = float(LB) ** 2
+    # p(0) = 1 (exceso normalizado), p(w) = 0; -p[i-1] + (2 + h²/L²) p[i] - p[i+1] = 0
+    dgl = 2 + h * h / L2
+    cp = [0.0] * (n + 1)
+    dp = [0.0] * (n + 1)
+    for i in range(1, n):
+        den = dgl - cp[i - 1]            # Thomas con a = c = −1 (cp[0] = 0)
+        cp[i] = 1.0 / den
+        dp[i] = ((1.0 if i == 1 else 0.0) + dp[i - 1]) / den
+    p = [0.0] * (n + 1)
+    p[0] = 1.0
+    for i in range(n - 1, 0, -1):
+        p[i] = dp[i] + cp[i] * p[i + 1]
+    # derivadas de segundo orden en los extremos
+    d0 = -(-3 * p[0] + 4 * p[1] - p[2]) / (2 * h)
+    dw = -(3 * p[n] - 4 * p[n - 1] + p[n - 2]) / (2 * h)
+    aT2 = dw / d0
+    cB2 = float(DB * nBo) * d0
+    g2 = cB2 / (cB2 + float(cE))
+    ok = abs(aT2 - float(aT)) <= 1e-6 and abs(g2 - float(gamma)) <= 1e-6
+    return _res(calc, "γ, α_T, α = γα_T, β = α/(1 − α), I_C0", out,
+                f"{t}, NE={ne}, NB={nb}, NC={nc}, wB={wb}, LB={lb}", tr, ok,
+                "diferencias finitas en la base dan los mismos α_T y γ" if ok else f"DIFIERE (α_T={aT2}, γ={g2})",
+                "A/m² (corrientes)",
+                hipotesis=("inyección baja", "regiones uniformes con contacto óhmico ideal",
+                           "unión C en inversa fuerte", "sin recombinación en las zonas de carga espacial"))
+
+
+__all__ += ["calc_bjt_componentes"]

@@ -2,6 +2,10 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Nueva `calc_dispositivos_fisica.calc_bjt_componentes(tipo, NE, NB, NC, wE, wB, wC, DE, DB, DC, LE, LB, LC, ni, vt, v_eb)` (`CI-CALC-bjt-componentes`): BJT npn o pnp con regiones de anchura finita (coth, sinh y cosh exactos, sin elegir «corta» o «larga»).
+  - Da `γ`, `α_T`, `α`, `β`, `I_C0` (minoritarios del colector en inversa fuerte), `I_CBO` de Ebers–Moll y, con `v_eb`, las componentes y las corrientes de terminal por unidad de área (positivas entrando).
+  - Segundo camino: perfil de la base por diferencias finitas (4000 nodos). Unitarias: identidades, espejo npn/pnp, límite de regiones cortas frente a `calc_bjt_base_corta` (oráculo independiente), base larga y rechazos. Una mutación de `α_T` hace fallar 6 pruebas.
+  - Regla 11: EHU-BJT-06 pasa de no soportado a **discrepa** en `β` (179,75 frente a 180,94); `γ`, `α_T`, `α` e `I_C0` coinciden.
 - Más calculadoras de dispositivos, todas con segundo camino en el sello. Regla 11 en `tests/test_circuits_dispositivos_inversos_oficial.py`; unitarias en `tests/test_circuits_dispositivos_inversos.py` (datos sintéticos de parámetros conocidos, ida y vuelta con la calculadora directa, límites y rechazos).
   - `calc_exceso_portadores(g, tau, t, nd, na, ni)`: exceso estacionario `G·τ` y su decaimiento `G·τ·e^(−t/τ)`, con aviso de alta inyección. EHU-SEM-03 pasa de no soportado a **coincide**.
   - `calc_diodo_ajuste(i1, v1, i2, v2, vt)`: `m` e `I0` por dos puntos (con el «−1», por bisección) y la recta `Vγ`, `Rf`. EHU-DIO-13 pasa de no soportado a **discrepa** en `I0` (el motor da 142 pA y la solución, 100 pA); `m`, `Vγ` y `Rf` coinciden.

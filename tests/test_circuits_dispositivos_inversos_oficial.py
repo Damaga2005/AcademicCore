@@ -10,12 +10,16 @@ calculadora hace la cuenta. Fuentes:
 - EHU-DIO-13: UPV/EHU, `02_DE_diodo.pdf`, pág. 9, ejercicio 13; solución `03…`, pág. 7.
 - EHU-FET-01: UPV/EHU, `06_DE_fet.pdf`, pág. 3, ejercicio 1; solución `07_DE_fet_sol_.pdf`,
   pág. 3.
+- EHU-BJT-06: UPV/EHU, `04_DE_bjt.pdf`, pág. 4, ejercicio 6; solución `05_DE_bjt_sol_.pdf`,
+  pág. 3 (pnp: emisor p, base n, colector p; D y L son los de los minoritarios).
 - MIT-612-14: MIT 6.012, examen 2 de primavera de 2008, problema 2(c);
   `MIT6_012F09_exam2_s08_sol.pdf`, pág. 2.
 
 Tolerancia: relativa 0,5 % (las respuestas se imprimen con 2 o 3 cifras: 4,54·10³,
 −1,75·10⁻⁶, 1,67, 2,5). Para `Vγ = 0,6 V` y `Rf = 2,5 Ω`, impresas con 1 y 2 cifras, la
-misma 0,5 % es más estricta que media unidad de su última cifra.
+misma 0,5 % es más estricta que media unidad de su última cifra. Para `γ`, `α_T` y `α` de
+EHU-BJT-06 (impresas con 4 decimales y muy cerca de 1, donde una tolerancia relativa no
+discrimina) la tolerancia es ABSOLUTA de 5·10⁻⁵, media unidad del cuarto decimal.
 
 Discrepancias (``xfail`` estricto, se cuentan aparte):
 - EHU-DIO-13 `I0 = 100 pA`: con los dos puntos dados, `I0 = I1/e^(V1/mVT)` da 142 pA
@@ -24,6 +28,12 @@ Discrepancias (``xfail`` estricto, se cuentan aparte):
 - EHU-FET-01 `RS = 320 Ω`: la ley cuadrática con `IDSS = 15 mA` y `VP = −8 V` da
   `VGS = −2,343 V` y `RS = 312,4 Ω` (2,4 % menos); la solución parece leer `VGS` de la
   gráfica (≈ −2,4 V); sin la gráfica no se puede confirmar.
+- EHU-BJT-06 `β = 180,94`: la calculadora da `β = α/(1 − α) = 179,75` (0,66 % menos). β es
+  muy sensible a α (1 − α ≈ 0,0055); el 180,94 oficial es lo que sale de 0,9953·0,9992
+  redondeados (α = 0,99450), pero eso es una hipótesis: sin el desarrollo no se confirma.
+Nota EHU-BJT-06 `I_C0`: se compara la salida `I_C0_cm2` (minoritarios del colector con la
+unión C en inversa fuerte, convención de corrientes entrando); el `I_CBO` de Ebers–Moll que
+da también la calculadora (−1,88·10⁻¹¹ A/cm²) NO coincide con el oficial.
 Excluido: EHU-FET-01 `RG`: la solución no da valor («muy alta»).
 """
 
@@ -38,10 +48,13 @@ SEM03 = lambda: D.calc_exceso_portadores("1e12 cm^-3s^-1", "100 us", t="1 ms",  
                                          na="1e14 cm^-3", ni="1e10 cm^-3")
 DIO13 = lambda: D.calc_diodo_ajuste("0.25 mA", "0.6 V", "100 mA", "0.85 V", "25 mV")  # noqa: E731
 FET01 = lambda: D.calc_jfet_diseno("15 mA", "-8 V", "12 V", "9 V", fraccion_idss="1/2")  # noqa: E731
+BJT06 = lambda: P.calc_bjt_componentes(                                               # noqa: E731
+    "pnp", "1e18 cm-3", "1e15 cm-3", "1e16 cm-3", "3 um", "2 um", "200 um",
+    "5 cm2/s", "7 cm2/s", "6 cm2/s", "0.3 um", "50 um", "20 um", ni="1.5e10 cm-3", vt="25 mV")
 MIT14 = lambda: P.calc_mos_canal(None, "50 um", "10 um", None, None, "2.5 V", vt="1 V",  # noqa: E731
                                  tox="10 nm", eps_ox="3.5e-13 F/cm", vds_sat="5 V")
 
-# (id, fuente, llamada, magnitud, oficial, tolerancia relativa)
+# (id, fuente, llamada, magnitud, oficial, tolerancia: relativa, o ("abs", x) absoluta)
 CATALOGO = [
     ("EHU-SEM-03", "EHU DE semiconductores ej. 3a", SEM03, "exceso_cm3", 1e8, 0.005),
     ("EHU-SEM-03", "EHU DE semiconductores ej. 3b", SEM03, "exceso_t_cm3", 4.54e3, 0.005),
@@ -49,14 +62,25 @@ CATALOGO = [
     ("EHU-DIO-13", "EHU DE diodo ej. 13b", DIO13, "Vgamma", 0.6, 0.005),
     ("EHU-DIO-13", "EHU DE diodo ej. 13b", DIO13, "Rf", 2.5, 0.005),
     ("EHU-FET-01", "EHU DE FET ej. 1", FET01, "RD", 400, 0.005),
+    ("EHU-BJT-06", "EHU DE bjt ej. 6b", BJT06, "gamma", 0.9953, ("abs", 5e-5)),
+    ("EHU-BJT-06", "EHU DE bjt ej. 6c", BJT06, "alfa_T", 0.9992, ("abs", 5e-5)),
+    ("EHU-BJT-06", "EHU DE bjt ej. 6d", BJT06, "alfa", 0.9945, ("abs", 5e-5)),
+    ("EHU-BJT-06", "EHU DE bjt ej. 6d", BJT06, "I_C0_cm2", -1.08e-11, 0.005),
     ("MIT-612-14", "MIT 6.012 S08 examen 2, 2(c)", MIT14, "qN0_cm2", -1.75e-6, 0.005),
     ("MIT-612-14", "MIT 6.012 S08 examen 2, 2(c)", MIT14, "qNL_cm2", -8.75e-7, 0.005),
 ]
 DISCREPANCIAS = [
     ("EHU-DIO-13", "EHU DE diodo ej. 13a", DIO13, "I0", 100e-12, 0.005),
     ("EHU-FET-01", "EHU DE FET ej. 1", FET01, "RS", 320, 0.005),
+    ("EHU-BJT-06", "EHU DE bjt ej. 6d", BJT06, "beta", 180.94, 0.005),
 ]
 EXCLUIDOS = [("EHU-FET-01", "RG", "la solución no da valor: «muy alta»")]
+
+
+def _aprox(oficial, tol):
+    if isinstance(tol, tuple):
+        return pytest.approx(oficial, rel=0, abs=tol[1])
+    return pytest.approx(oficial, rel=tol)
 
 
 @pytest.mark.parametrize("ident, fuente, llamada, magnitud, oficial, tol", CATALOGO,
@@ -64,15 +88,15 @@ EXCLUIDOS = [("EHU-FET-01", "RG", "la solución no da valor: «muy alta»")]
 def test_oficial(ident, fuente, llamada, magnitud, oficial, tol):
     r = llamada()
     assert r.sello.veredicto == "verificado"
-    assert float(r.valor[magnitud]) == pytest.approx(oficial, rel=tol)
+    assert float(r.valor[magnitud]) == _aprox(oficial, tol)
 
 
 @pytest.mark.xfail(strict=True, reason="cifra oficial no reproducible (ver docstring)")
 @pytest.mark.parametrize("ident, fuente, llamada, magnitud, oficial, tol", DISCREPANCIAS,
                          ids=[f"{c[0]}-{c[3]}" for c in DISCREPANCIAS])
 def test_discrepancia(ident, fuente, llamada, magnitud, oficial, tol):
-    assert float(llamada().valor[magnitud]) == pytest.approx(oficial, rel=tol)
+    assert float(llamada().valor[magnitud]) == _aprox(oficial, tol)
 
 
 def test_recuento():
-    assert (len(CATALOGO), len(DISCREPANCIAS), len(EXCLUIDOS)) == (8, 2, 1)
+    assert (len(CATALOGO), len(DISCREPANCIAS), len(EXCLUIDOS)) == (12, 3, 1)
