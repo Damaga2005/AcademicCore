@@ -21,7 +21,7 @@ from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_
 from academic_core.domain.circuits.satcom.antennas import circular_area_m2, gain_linear_from_aperture
 from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
 from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz, required_cn_db
-from academic_core.domain.circuits.satcom.noise import MAX_FRIIS_STAGES, friis_temperature, noise_psd_w_hz
+from academic_core.domain.circuits.satcom.noise import MAX_FRIIS_STAGES, boltzmann_k, friis_temperature, noise_psd_w_hz
 from academic_core.domain.circuits.satcom.synthesis import required_ebno_from_ber
 
 ENGINE_VERSION = "ae-link-problems/1"
@@ -233,15 +233,16 @@ def spillover_temperature_k(*, ground_temperature_k: object, spillover_fraction:
 
 
 def antenna_temperature_k(*, sky_temperature_k: object, spillover_k: object,
-                          cosmic_temperature_k: object) -> Decimal:
+                          cosmic_temperature_k: object, sun_temperature_k: object = 0) -> Decimal:
     """Temperatura de antena como suma de componentes dadas: cielo (absorción del trayecto,
-    ver sky_temperature_from_attenuation_k) + spillover + fondo cósmico (K). El Sol/conjunción
-    no tiene modelo aquí: si el enunciado lo da, entra como otro término explícito del suelo
-    o no entra; no se inventa."""
+    ver sky_temperature_from_attenuation_k) + spillover + fondo cósmico + Sol (K). El término
+    solar lo calcula sun_noise_temperature_k del flujo dado (0 por defecto: sin Sol en el
+    haz); ningún componente se inventa aquí."""
     ctx = make_context()
     total = _nonneg(sky_temperature_k, "T cielo")
     total = ctx.add(total, _nonneg(spillover_k, "T spillover"))
-    return ctx.add(total, _nonneg(cosmic_temperature_k, "T cósmica"))
+    total = ctx.add(total, _nonneg(cosmic_temperature_k, "T cósmica"))
+    return ctx.add(total, _nonneg(sun_temperature_k, "T Sol"))
 
 
 @dataclass(frozen=True)
@@ -275,6 +276,16 @@ def friis_cascade_from_db(*, stages: object, reference_temperature_k: object = 2
     factor = ctx.add(1, ctx.divide(te_total, t0))
     return FriisCascadeDb(factor, to_db10(factor), te_total)
 
+
+
+def sun_noise_temperature_k(*, solar_flux_density_w_m2_hz: object, effective_area_m2: object) -> Decimal:
+    """Temperatura de antena por el Sol (una polarización): T = S·Ae/(2k), con S la densidad
+    de flujo solar en W/m²/Hz y Ae la apertura efectiva en m². El factor 2 es el de una sola
+    polarización ante radiación no polarizada; el flujo lo da el enunciado/efeméride."""
+    s = _nonneg(solar_flux_density_w_m2_hz, "densidad de flujo solar")
+    ae = _pos(effective_area_m2, "apertura efectiva")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(s, ae), ctx.multiply(2, boltzmann_k()))
 
 def cascade_output_noise_power_dbw(*, stage_gains_db: object, equivalent_temperature_k: object,
                                    source_temperature_k: object, bandwidth_hz: object) -> Decimal:

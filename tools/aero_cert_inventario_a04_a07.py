@@ -109,9 +109,10 @@ ITEMS = [
     ("RU-06", "A-05", "Factor Y: ruido de salida desde temperaturas caliente/fría (NPTEL S3-P8; "
      "respuesta oficial gruesa, la identidad salida(T1)-salida(T2) está en el test)", "OFICIAL", ENL),
     ("RU-07", "A-05", "Temperatura de antena por componentes: cielo por absorción, spillover "
-     "(fracción x T_suelo) y cósmica como datos, sumadas; sin modelo de Sol/conjunción", "PARCIAL",
-     "tests/test_aero_temperatura_cielo.py y tests/test_aero_componentes_ruido.py (oráculos float); sin caso oficial. "
-     "noise.py sigue declarando Ta como entrada explícita limitada"),
+     "(fracción x T_suelo), cósmica y Sol (S·Ae/(2k) con el flujo como dato), sumadas; sin modelo "
+     "de flujo solar ni de geometría de conjunción", "PARCIAL",
+     "tests/test_aero_temperatura_cielo.py, tests/test_aero_componentes_ruido.py y tests/test_aero_temperatura_sol.py "
+     "(oráculos float); sin caso oficial (NPTEL S1-P1 sigue excluida)"),
     ("RU-08", "A-05", "Conversiones figura de ruido <-> temperatura equivalente <-> factor (compuestas en "
      "S3-P7, S3-P8 y S7-P9)", "OFICIAL", ENL),
     # ---------------------------------------------------------------- A-06 capa física y acceso

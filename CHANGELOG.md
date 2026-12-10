@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: temperatura de antena por el Sol (RU-07)
+
+- Motor: `sun_noise_temperature_k` (S·Ae/(2k), una polarización) y término solar opcional en `antenna_temperature_k`, en `satcom/link_problems.py`.
+- Tests `tests/test_aero_temperatura_sol.py`: oráculo float, linealidad y suma de componentes. Sin caso oficial: RU-07 sigue PARCIAL. Búsqueda Rice sin fórmula cerrada en fuente accesible (Stanford/Illinois solo definen la distribución): BER Rice no implementada de memoria. La puerta sigue en NO CERTIFICADO (19 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: panel de diagrama de enlace en la UI (DG-06)
 
 - UI: `LinkDiagramPanel` en `ui/aerospace.py` (campos de la cadena, evalúa `satcom.link_diagram` y pinta su SVG vía QSvgRenderer desde el mismo modelo; inválido -> error visible sin resultado). No se integra aún en rutas/main_window ni en OrbitPanel.
