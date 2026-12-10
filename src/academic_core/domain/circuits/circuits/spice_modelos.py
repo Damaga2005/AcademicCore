@@ -10,7 +10,9 @@ Qué se hace, dispositivo por dispositivo (convención y valores por defecto
 de **ngspice**, que es el oráculo del laboratorio):
 
 * **D** — `Is = IS·AREA`, `n = N`, `Vt = k·TNOM/q` con `TNOM = 27 °C`.
-  `RS` entra como resistencia en serie (`RS/AREA`) con un nodo interno.
+  `RS` entra como resistencia en serie (`RS/AREA`) con un nodo interno. Desde
+  2026-12-10 la ruptura (`BV`, `IBV`, `NBV`) pasa a la variante ZENER del motor
+  con el `xbv` de ngspice (ver `_ruptura`).
 * **Q** (`NPN`/`PNP`) — Ebers-Moll del motor: `Is = IS·AREA`, `Bf = BF`,
   `Br = BR`, `Nf = NF`, `Nr = NR`, `Vt` como arriba. `RB`, `RC`, `RE` en
   serie (divididas por `AREA`). Desde 2026-12-10 entra también la parte de
@@ -71,7 +73,7 @@ DEFECTOS = {
 #: parámetros que, fuera de su valor por defecto, cambian el punto DC de ngspice
 #: y el motor no modela (se avisa de que el DC diferirá)
 CAMBIAN_DC = {
-    "D": {"BV": None, "IBV": None, "ISR": "0", "IKF": None, "NBV": None},
+    "D": {"ISR": "0", "IKF": None},
     "Q": {"IRB": None, "RBM": None},
     "M": {},
     "J": {"B": "1", "IS": None},
@@ -182,6 +184,8 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     usados = set(DEFECTOS[letra]) | set(CAMBIAN_DC[letra])
     if letra == "Q":
         usados |= GP_CLAVES
+    if letra == "D":
+        usados |= set(RUPTURA)
     resto = sorted(k for k in crudos if k not in usados)
     desconocidos = [k for k in resto if k not in SIN_EFECTO_DC.get(letra, ())]
     resto = [k for k in resto if k not in desconocidos]
@@ -265,7 +269,60 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     series[pin] = val[k] / area
     if temp_c is not None:
         params = _a_temperatura(letra, ref, params, crudos, entorno, Decimal(temp_c), avisos)
+    if letra == "D" and "BV" in crudos:
+        params = _ruptura(ref, params, crudos, entorno, area, avisos)
     return params, series, avisos
+
+
+#: claves de la ruptura del diodo que se modelan (2026-12-10)
+RUPTURA = ("BV", "IBV", "NBV")
+
+
+def _ruptura(ref, params, crudos, entorno, area, avisos):
+    """`BV`, `IBV`, `NBV` del diodo → variante ZENER del motor (2026-12-10).
+
+    ngspice (`diotemp.c`) no rompe en `BV`: ajusta `xbv` para que por la ruptura pasen
+    `IBV` (sin `AREA`, medido) en `−BV`, resolviendo ``csat·(exp((BV − xbv)/(NBV·Vt)) − 1 + xbv/Vt) = IBV``
+    por punto fijo, y en `diode load` usa ``−csat·exp(−(xbv + V)/(NBV·Vt))`` por debajo de
+    `−xbv`. La variante ZENER del motor tiene esa forma con ``Vz = xbv``, ``Iz = csat`` y
+    ``nz = NBV``; difiere en del orden de `csat` (fA) cerca de la ruptura. Aquí el punto fijo
+    se lleva a convergencia; ngspice para con `RELTOL·IBV` (con `RELTOL = 1e-3`, `xbv` puede
+    diferir unos µV). Si `IBV < csat·BV/Vt`, ngspice sube `IBV` a ese valor y `xbv = BV`.
+    """
+    with localcontext() as ctx:
+        ctx.prec = 50
+        bv = _num(crudos["BV"], entorno, f"{ref}.BV")
+        if bv <= 0:
+            raise EntradaInvalida(f"{ref}: BV = {bv} ≤ 0")
+        ibv = _num(crudos.get("IBV", "1e-3"), entorno, f"{ref}.IBV")
+        if ibv <= 0:
+            raise EntradaInvalida(f"{ref}: IBV = {ibv} ≤ 0")
+        csat, vt = params["Is"].to_base(), params["Vt"].to_base()
+        nbv = (_num(crudos["NBV"], entorno, f"{ref}.NBV") if "NBV" in crudos
+               else params["n"].to_base())
+        if nbv <= 0:
+            raise EntradaInvalida(f"{ref}: NBV = {nbv} ≤ 0")
+        # IBV NO escala con AREA en ngspice 42 (medido: con IBV·AREA la tensión de ruptura
+        # difería 28 mV con AREA = 3; sin escalar coincide a 1e-8 V)
+        cbv = ibv
+        if cbv < csat * bv / vt:
+            xbv = bv
+            avisos.append(f"{ref}: IBV < IS·BV/Vt: como ngspice, la ruptura empieza en BV")
+        else:
+            xbv = bv - nbv * vt * (1 + cbv / csat).ln()
+            for _ in range(500):
+                nuevo = bv - nbv * vt * (cbv / csat + 1 - xbv / vt).ln()
+                if abs(nuevo - xbv) <= abs(xbv) * Decimal("1e-40"):
+                    xbv = nuevo
+                    break
+                xbv = nuevo
+            else:
+                raise EntradaInvalida(f"{ref}: el ajuste de la ruptura (xbv) no converge")
+        out = dict(params)
+        out.update({"kind": "ZENER", "Vz": _q(xbv, "V"), "nz": _q(nbv, "1"), "Iz": _q(csat, "A")})
+        avisos.append(f"{ref}: ruptura BV = {bv} V con IBV = {cbv} A → zéner del motor con "
+                      f"Vz = {xbv:.9g} V (el xbv de ngspice)")
+        return out
 
 
 #: valores por defecto de ngspice para el escalado con la temperatura

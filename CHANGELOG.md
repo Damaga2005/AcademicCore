@@ -10,6 +10,16 @@
     - Prueba nueva `tests/test_circuits_uvigo_de_oficial.py`, que da también prueba con su id a UVIGO-DE-01, 03 y 04. Esos tres ya figuraban como «coincide», pero no tenían prueba. La VDS del 03 sale de `sim_op.dispositivos`.
     - Unitarias contra el OP no lineal del laboratorio.
     - Cuatro mutaciones fallan de 1 a 4 pruebas.
+- Ruptura del diodo importado de SPICE: `BV`, `IBV` y `NBV` pasan a la variante ZENER del motor. Antes solo se avisaba, y el diodo no rompía.
+  - Vz es el `xbv` que ajusta ngspice para que por la ruptura pasen IBV en −BV. Iz = IS y nz = NBV, que por defecto vale N.
+  - Va después del escalado con `.temp`.
+  - Hallazgo medido: ngspice 42 no escala IBV con `AREA`. Con IBV·AREA, la ruptura difería 28 mV con AREA = 3.
+  - Si IBV < IS·BV/Vt, la ruptura empieza en BV, como en ngspice.
+  - Se rechazan BV, IBV o NBV ≤ 0.
+  - El importador de LTspice sigue marcando BV como aproximado: su semántica no se ha contrastado con LTspice.
+  - Evidencia (`tests/test_circuits_spice_ruptura_diodo.py`):
+    - 9 circuitos coinciden con ngspice a < 10⁻⁵ V: en ruptura, en la rodilla, con NBV y N, con AREA, a 100 °C, con IBV mínima, con RS, en directa, y con IBV del orden de IS·BV/Vt.
+    - Las 3 mutaciones fallan de 1 a 7 pruebas. La del término −xbv/Vt solo se nota en el último caso.
 - MOS de nivel 1 importado de SPICE: `LD` (`L_ef = L − 2·LD` en `Kp`), `RD`/`RS` y, si faltan, `RSH·NRD`/`RSH·NRS` (con los cuadrados de la instancia, 1 por defecto). Las resistencias entran en serie con nodos internos.
   - Antes, de todos ellos se avisaba de que cambiaban el punto de trabajo, y no se modelaban.
   - `WD` pasa a «sin efecto en continua»: medido con ngspice 42, el nivel 1 no lo usa (V(d) idéntico).
