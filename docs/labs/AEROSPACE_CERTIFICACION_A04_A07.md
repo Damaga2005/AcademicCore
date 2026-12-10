@@ -17,7 +17,7 @@
 
 ```
 familia    OFICIAL  PUBLICADA    ORACULO    PARCIAL      HUECO         NA
-A-04            14          0          5          4          0          3
+A-04            15          0          4          4          0          3
 A-05             8          0          0          1          0          0
 A-06            11          1          3          2          1          0
 A-07             3          0          0          0          0          3

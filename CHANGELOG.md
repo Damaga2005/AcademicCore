@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: retardo GEO validado con libro (EN-19, Elmasry)
+
+- Test oficial `tests/test_aero_validacion_oficial_elmasry_retardo.py` (Elmasry 2012 §6.4: 120 ms ida / 240 ms vuelta impresos para GEO; tolerancia ±5 ms desde el redondeo aproximado de la fuente). EN-19 pasa de ORACULO a OFICIAL. Total 59 ítems, 37 OFICIAL, **16 pendientes**.
+
+
 ## 2026-12-10 — AerospaceLab: tercera ronda de búsqueda (top global y Asia)
 
 - Ampliado `docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`: MIT 6.450 sin soluciones accesibles, Stanford EE359 sin soluciones oficiales, códigos NUS/NTU/IIT/KAIST no correspondientes a satélites, NPTEL lec16-18 como el mismo curso ya explotado, RF Cafe como corroboración PUBLICADA de PH-03 y York MAC como revalidación de PH-12. Sin cambios de motor ni de estados (17 pendientes).

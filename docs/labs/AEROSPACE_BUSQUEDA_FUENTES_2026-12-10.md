@@ -19,6 +19,7 @@ con extracción de texto. Las fechas son de descarga.
 | Toronto ECE422, *Satellite Links* (TWTA, eq. 1) | PH-14 (saturación en potencias) | `tests/test_aero_validacion_oficial_toronto_twta.py` |
 | UPM ESAT, *Link budget exercise* (cubesat, con solución) | EN-05b, EN-15 (polarización) | `tests/test_aero_validacion_oficial_upm_cubesat.py` |
 | NPTEL noc17-ec14 (ya estaba) | EN/RU/PH/DG mayoritarios | `tests/test_aero_enlace_nptel.py` y afines |
+| Elmasry, *Tactical Wireless Communications and Networks* (Wiley 2012) §6.4 | EN-19 (retardo GEO 120/240 ms) | `tests/test_aero_validacion_oficial_elmasry_retardo.py` |
 
 ## Fuentes buscadas y *rechazadas* (con motivo)
 

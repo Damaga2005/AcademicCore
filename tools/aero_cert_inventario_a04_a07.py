@@ -84,9 +84,8 @@ ITEMS = [
      "sin preset de misión ni de red DSN)", "ORACULO",
      "tests/test_aero_enlace_extendido.py (oráculo float a 1 UA); sin caso oficial"),
     ("EN-19", "A-04", "Latencia de propagación y RTT calculados desde la distancia (d/c y 2d/c, "
-     "sin procesado ni cola)", "ORACULO",
-     "tests/test_aero_retardo_propagacion.py (oráculo float con c exacta e identidades); sin caso oficial "
-     "(los casos TCP reciben el RTT/el salto como dato)"),
+     "sin procesado ni cola; Elmasry §6.4: 120/240 ms impresos para GEO)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_elmasry_retardo.py"),
     ("EN-20", "A-04", "Presupuesto C/I con interferencia de satélite adyacente usando el patrón de "
      "antena S.465-6 (patrones ya inventariados en A-03)", "PARCIAL",
      "tests/test_aero_enlace_extendido.py (compuesto con oráculo float S.465); sin caso oficial compuesto"),
