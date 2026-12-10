@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: cuarta ronda de busqueda (GATE) y verificacion de cierre
+
+- Ampliado el registro de fuentes: GATE EC 2015 S1 descargado y revisado (su pregunta de error es bayesiana, no BER; sin Shannon), GATE 2012 con fuente ilegible en extraccion y espejo Git-LFS inaccesible, ExamSide sin listado completo. Sin cambios de motor ni de estados (16 pendientes en A-04…A-07).
+
+
 ## 2026-12-10 — AerospaceLab: retardo GEO validado con libro (EN-19, Elmasry)
 
 - Test oficial `tests/test_aero_validacion_oficial_elmasry_retardo.py` (Elmasry 2012 §6.4: 120 ms ida / 240 ms vuelta impresos para GEO; tolerancia ±5 ms desde el redondeo aproximado de la fuente). EN-19 pasa de ORACULO a OFICIAL. Total 59 ítems, 37 OFICIAL, **16 pendientes**.

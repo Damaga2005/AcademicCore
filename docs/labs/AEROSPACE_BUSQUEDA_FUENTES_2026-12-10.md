@@ -77,6 +77,17 @@ con extracción de texto. Las fechas son de descarga.
   X = 160 ms, vulnerable 320 ms, Smax = 9,179 kbps) que revalida PH-12 (ya OFICIAL por
   el Assignment #5); no trae retardo medio numérico para PH-12b.
 
+## Cuarta ronda: papeles GATE completos
+
+- **GATE EC 2015 Set-1 (descargado y extraído):** la única pregunta de probabilidad de
+  error es de detección bayesiana con densidades condicionadas (respuesta D, 1/6), no de
+  curva BER Eb/N0; sin pregunta de capacidad de Shannon. No sirve para PH-01/PH-02b.
+- **GATE EC 2012 (Gateforum):** PDF con fuente personalizada; la extracción de texto es
+  ilegible para buscar la pregunta de BER. El espejo GitHub (ADHIL48) guarda los PDF en
+  Git-LFS y no se pudieron descargar en esta sesión.
+- **ExamSide (capítulos Noise/Digital Communication):** la página solo previsualiza
+  las primeras preguntas; sin listado completo de stems localizable.
+
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
