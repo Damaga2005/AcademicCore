@@ -374,6 +374,38 @@ def tdma_frame_efficiency(*, bit_rate_mbps: object, frame_ms: object, overhead_b
     return ctx.subtract(1, ctx.divide(oh, total))
 
 
+def aloha_offered_load(*, arrival_rate_per_s: object, packet_duration_ms: object) -> Decimal:
+    """Carga ofrecida ALOHA G = λ·Tp (adimensional): tasa de llegada λ (paquetes/s) por duración
+    del paquete Tp (ms). Sin retardo de acceso: el retardo depende de la política de
+    retransmisión, que el enunciado debe dar."""
+    lam = _nonneg(arrival_rate_per_s, "tasa de llegada")
+    tp = _pos(packet_duration_ms, "duración del paquete")
+    ctx = make_context()
+    return ctx.multiply(lam, ctx.divide(tp, 1000))
+
+
+def _aloha_slotted(slotted: object) -> bool:
+    if not isinstance(slotted, bool):
+        raise _fail(ControlStatus.INVALID, "ranurado: bool (True = ranurado, False = puro)")
+    return slotted
+
+
+def aloha_throughput(*, offered_load: object, slotted: object) -> Decimal:
+    """Throughput ALOHA (paquetes útiles por tiempo de paquete, como G): ranurado
+    S = G·exp(−G) (periodo vulnerable Tp) y puro S = G·exp(−2G) (periodo vulnerable 2Tp)."""
+    g = _nonneg(offered_load, "carga ofrecida G")
+    k = 1 if _aloha_slotted(slotted) else 2
+    ctx = make_context()
+    return ctx.multiply(g, ctx.exp(ctx.minus(ctx.multiply(k, g))))
+
+
+def aloha_max_throughput(*, slotted: object) -> Decimal:
+    """Máximo teórico del throughput ALOHA: ranurado 1/e (en G = 1) y puro 1/(2e) (en G = 1/2)."""
+    k = 1 if _aloha_slotted(slotted) else 2
+    ctx = make_context()
+    return ctx.divide(1, ctx.multiply(k, ctx.exp(1)))
+
+
 def power_shared_carriers(*, transponder_power_dbw: object, fixed_carrier_dbw: object, fixed_carriers: int,
                           carrier_dbw: object) -> int:
     """Transpondedor linealizado repartido en potencia: tras reservar ``fixed_carriers``

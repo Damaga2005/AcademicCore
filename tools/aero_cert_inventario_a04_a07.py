@@ -111,8 +111,9 @@ ITEMS = [
     ("PH-10", "A-06", "SFDR y back-off de salida libre de espurios (NPTEL S7-P9; el criterio grueso lo "
      "completa una segunda transcripción en float)", "OFICIAL", ENL),
     ("PH-11", "A-06", "Ancho de búsqueda por incertidumbre Doppler y derivas de reloj (NPTEL S7-P3)", "OFICIAL", ENL),
-    ("PH-12", "A-06", "Acceso aleatorio ALOHA puro y ranurado (throughput/retardo)", "HUECO",
-     "spec §1.4 tema 7 y laguna L23; sin función en satcom"),
+    ("PH-12", "A-06", "Acceso aleatorio ALOHA puro y ranurado: carga ofrecida y throughput "
+     "(el retardo de acceso no está implementado: depende de la retransmisión)", "PARCIAL",
+     "tests/test_aero_aloha.py (oráculo float, máximos 1/e y 1/(2e), propiedades y dominio); sin caso oficial"),
     ("PH-13", "A-06", "Ancho ocupado y eficiencia espectral con roll-off en un problema de enlace", "PARCIAL",
      "existe la primitiva de frontera comms/pulse.py (occupied_bandwidth); la pregunta NPTEL S6-P7 está "
      "excluida por opciones incompletas y no hay entrada satcom de enunciado"),

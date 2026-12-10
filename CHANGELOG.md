@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: motor ALOHA puro y ranurado (PH-12)
+
+- Motor: `aloha_offered_load`, `aloha_throughput` y `aloha_max_throughput` en `satcom/link_problems.py` (Decimal, fallo cerrado; ranurado S = G·e^−G, puro S = G·e^−2G; máximos 1/e y 1/(2e)).
+- Tests `tests/test_aero_aloha.py`: oráculo float, máximos analíticos y su localización por barrido, propiedades y dominio. Sin caso oficial: PH-12 pasa de HUECO a PARCIAL (el retardo de acceso sigue sin implementar). La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: inventario y puerta de certificación de A-04…A-07
 
 - Nuevo `tools/aero_cert_inventario_a04_a07.py` (52 ítems EN/RU/PH/DG) y `tools/aero_cert_gate_a04_a07.py`, independientes de la puerta de A-01…A-03.
