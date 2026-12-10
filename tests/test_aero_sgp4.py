@@ -50,8 +50,38 @@ def test_sgp4_contra_referencia(dt_s, whichconst):
         assert abs(float(out.velocity_m_s[i]) / 1000.0 - v_lib[i]) < 1e-7  # km/s
 
 
-def test_sgp4_deep_space_unsupported():
-    line1, line2 = _lines(mean_motion=1.0027379, inclination=0.05)
-    tle = parse_tle(line1, line2)
-    with pytest.raises(ControlError):
-        sgp4_init(tle)
+def _deep_lines(sat_, inc, raan, ecc, argp, m0, mm):
+    line1 = f"1 {sat_}U 98067A   24001.50000000  .00000000  00000-0  00000-0 0  9000"
+    chars = list(" " * 69)
+
+    def put(start, text):
+        for i, ch in enumerate(text):
+            chars[start + i] = ch
+
+    put(0, f"2 {sat_}")
+    put(8, f"{inc:8.4f}")
+    put(17, f"{raan:8.4f}")
+    put(26, f"{int(round(ecc * 1e7)):07d}")
+    put(34, f"{argp:8.4f}")
+    put(43, f"{m0:8.4f}")
+    put(52, f"{mm:11.8f}")
+    return line1, "".join(chars)
+
+
+@pytest.mark.parametrize("args", [
+    ("40001", 0.05, 100.0, 0.0003, 80.0, 120.0, 1.0027379),   # GEO, irez=1
+    ("29200", 63.4, 80.0, 0.72, 270.0, 10.0, 2.0060),          # Molniya, irez=2
+    ("24876", 55.0, 40.0, 0.01, 30.0, 200.0, 2.0053),          # GPS, irez=0
+])
+def test_sgp4_deep_space_contra_referencia(args):
+    line1, line2 = _deep_lines(*args)
+    sat = sgp4api.Satrec.twoline2rv(line1, line2, 1)
+    jd, fr = sgp4api.jday(2024, 1, 1, 12, 0, 0)
+    sg = sgp4_init(parse_tle(line1, line2))
+    assert sg.method == "d"
+    for dt_s in (0, 86400, 7 * 86400, 30 * 86400):
+        err, r_lib, v_lib = sat.sgp4(jd, fr + dt_s / 86400.0)
+        assert err == 0
+        out = sgp4_propagate(sg, dt_s=D(dt_s))
+        for i in range(3):
+            assert abs(float(out.position_m[i]) / 1000.0 - r_lib[i]) < 1e-2  # km

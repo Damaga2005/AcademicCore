@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: tercera capa (SGP4 deep-space completo + estructuras)
+
+- SGP4 deep-space (dscom/dpper/dsinit/dspace) validado contra python-sgp4: GEO/Molniya/GPS <2.5 m en 30 días. Tres errores de transcripción cazados por comparación de coeficientes con el oráculo Python puro.
+- Estructuras: placa simplemente apoyada, secante, MS, combinada, von Mises externo, Goodman.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — AerospaceLab: segunda capa (SGP4, LVDT, OD multimedida, equilibrio CEA-core, estructuras)
 
 - SGP4 near-Earth Decimal validado contra python-sgp4 (<5e-6 km/30d); deep-space UNSUPPORTED declarado.

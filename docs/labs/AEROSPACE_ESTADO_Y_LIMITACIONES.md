@@ -149,7 +149,7 @@ y todo el capítulo de estructuras. Tests: `tests/test_aero_avanzado_enlace.py` 
 - **SGP4 near-Earth completo** (`orbital/sgp4.py`): traducción Decimal del algoritmo
   de Vallado (WGS-72/84; init con arrastre Lyddane, seculares y cortoperiódicos
   J2/J3/J4) validada contra la implementación de referencia `python-sgp4` a
-  <5·10⁻⁶ km en 30 días. Deep-space (≥225 min) sigue UNSUPPORTED declarado.
+  <5·10⁻⁶ km en 30 días.
 - **LVDT elíptico numérico** (gradiente de gravedad en LVLH + variante exacta) y
   **OD multimedida** (rango, rango-rate, az/el con estaciones rotantes GMST).
 - **Pc con covarianza propagada** por STM hasta el encuentro.
@@ -162,11 +162,27 @@ y todo el capítulo de estructuras. Tests: `tests/test_aero_avanzado_enlace.py` 
   (sinθ/n en vez de (4sinθ−3θ)/n); lo cazó el LVDT numérico, independiente.
   Corregido y revalidado contra RK4 de las ecuaciones CW.
 
-**Huecos que quedan tras la ampliación 2:** términos deep-space del SGP4, contorno
+**Huecos que quedan tras la ampliación 2:** contorno
 de tobera Rao por características, efeméride de flujo solar (exige datos medidos),
 estructuras más allá de los modelos básicos, y cualquier validación oficial de todo
 lo nuevo (sigue ORACULO). Tests: `tests/test_aero_sgp4.py`,
 `tests/test_aero_avanzado2_orbita.py`, `tests/test_aero_equilibrio.py`.
+
+### Ampliación 3 (2026-12-10, también sin certificar)
+
+- **SGP4 deep-space completo**: traducción de `_dscom/_dpper/_dsinit/_dspace`
+  (seculares lunisolares, resonancias 12h/24h Euler-Maclaurin y periódicos largos
+  Lyddane). Validado contra `python-sgp4` en GEO (irez=1), Molniya (irez=2) y GPS
+  (irez=0): <2,5 m en 30 días en los tres regímenes. La validación cazó y corrigió
+  tres errores de transcripción (un factor (1+cos i) en f330, un signo en f522 y
+  una multiplicación por suma en xnddt de irez=2), cada uno aislado comparando
+  coeficientes con el oráculo Python puro de la referencia.
+- **Estructuras**: placa simplemente apoyada, fórmula secante, margen de seguridad,
+  σ combinada axial+flector, pandeo externo (von Mises) y diagrama de Goodman.
+
+**Huecos que quedan:** contorno Rao por características, efeméride de flujo solar,
+estructuras avanzadas (FEM, uniones, fatiga espectral), y validación oficial de
+todo lo construido desde la ampliación 1 (sigue ORACULO; puertas sin cambios).
 ## 9. Documentos relacionados
 
 - `AEROSPACE_CERTIFICACION_A01_A03.md`: salida completa de la puerta, ítem a ítem.

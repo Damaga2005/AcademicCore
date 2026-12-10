@@ -1579,3 +1579,113 @@ def mach_from_prandtl_meyer_rad(*, nu_rad: object, gamma: object,
         if m < 1:
             m = _D(1) + _D("1E-9")
     raise _fail(ControlStatus.UNSUPPORTED, "inversión Prandtl-Meyer sin converger")
+
+# --- Estructuras (ampliación): placa, columna excéntrica, márgenes, Goodman -------------------
+
+def simply_supported_plate_frequency_hz(*, length_a_m: object, length_b_m: object,
+                                        thickness_m: object, density_kg_m3: object,
+                                        youngs_modulus_pa: object,
+                                        poisson_ratio: object) -> Decimal:
+    """Modo fundamental (1,1) de placa rectangular simplemente apoyada:
+    f = (π/2)·√(D/(ρh))·(1/a² + 1/b²), D = Eh³/(12(1−ν²))."""
+    a_len = _pos(length_a_m, "lado a")
+    b_len = _pos(length_b_m, "lado b")
+    h = _pos(thickness_m, "espesor")
+    rho = _pos(density_kg_m3, "densidad")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    ctx = make_context()
+    flex_d = ctx.divide(ctx.multiply(e_mod, ctx.power(h, 3)),
+                        ctx.multiply(12, ctx.subtract(1, ctx.multiply(nu, nu))))
+    inside = ctx.divide(flex_d, ctx.multiply(rho, h))
+    bracket = ctx.add(ctx.divide(1, ctx.multiply(a_len, a_len)),
+                      ctx.divide(1, ctx.multiply(b_len, b_len)))
+    from academic_core.domain.circuits.math import decimal_pi as _pi
+    return ctx.divide(ctx.multiply(ctx.multiply(_pi(), decimal_sqrt(inside)), bracket), 2)
+
+
+def eccentric_column_max_stress_pa(*, load_n: object, eccentricity_m: object,
+                                   section_area_m2: object, outer_fiber_m: object,
+                                   radius_of_gyration_m: object, youngs_modulus_pa: object,
+                                   length_m: object, end_factor_k: object = 1) -> Decimal:
+    """Fórmula secante: σmax = (P/A)·[1 + (e·c/r²)·sec((KL/2r)·√(P/(EA)))])."""
+    load = _nonneg(load_n, "carga")
+    ecc = _nonneg(eccentricity_m, "excentricidad")
+    area = _pos(section_area_m2, "área")
+    c_fiber = _pos(outer_fiber_m, "fibra extrema c")
+    r_g = _pos(radius_of_gyration_m, "radio de giro")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    length = _pos(length_m, "longitud")
+    kfac = _pos(end_factor_k, "factor K")
+    ctx = make_context()
+    p_over_a = ctx.divide(load, area)
+    arg = ctx.multiply(ctx.divide(ctx.multiply(kfac, length), ctx.multiply(2, r_g)),
+                       decimal_sqrt(ctx.divide(load, ctx.multiply(e_mod, area))))
+    # sec(arg) = 1/cos(arg); si cos(arg) <= 0 la columna ya pandearía: UNSUPPORTED.
+    cos_arg = decimal_cos(arg)
+    if cos_arg <= 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "argumento secante >= π/2: pandeo alcanzado")
+    factor = ctx.add(1, ctx.multiply(ctx.divide(ctx.multiply(ecc, c_fiber),
+                                                ctx.multiply(r_g, r_g)),
+                                     ctx.divide(1, cos_arg)))
+    return ctx.multiply(p_over_a, factor)
+
+
+def margin_of_safety(*, allowable: object, applied: object,
+                     safety_factor: object = 1) -> Decimal:
+    """Margen de seguridad MS = admisible/(aplicado·FS) − 1 (adimensional; negativo = falla)."""
+    allow = _dec(allowable, "admisible")
+    appl = _pos(applied, "aplicado")
+    fs = _pos(safety_factor, "factor de seguridad")
+    ctx = make_context()
+    return ctx.subtract(ctx.divide(allow, ctx.multiply(appl, fs)), 1)
+
+
+def cylinder_external_buckling_pressure_pa(*, youngs_modulus_pa: object, diameter_m: object,
+                                           thickness_m: object,
+                                           length_m: object) -> Decimal:
+    """Presión externa crítica de pandeo (fórmula de von Mises para carcasa cilíndrica):
+    Pcr = 2.6·E·(t/D)^2.5/(L/D) (aproximación empírica clásica, L/D moderado)."""
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    diam = _pos(diameter_m, "diámetro")
+    thick = _pos(thickness_m, "espesor")
+    length = _pos(length_m, "longitud")
+    ctx = make_context()
+    td = ctx.divide(thick, diam)
+    ld = ctx.divide(length, diam)
+    return ctx.divide(ctx.multiply(ctx.multiply(_D("2.6"), e_mod), ctx.power(td, _D("2.5"))), ld)
+
+
+def goodman_allowable_alternating_mpa(*, endurance_limit_mpa: object,
+                                      ultimate_strength_mpa: object,
+                                      mean_stress_mpa: object) -> Decimal:
+    """Diagrama de Goodman: σa,adm = Se·(1 − σm/Sut) (lineal, σm < Sut)."""
+    se = _nonneg(endurance_limit_mpa, "límite de fatiga Se")
+    sut = _pos(ultimate_strength_mpa, "resistencia última Sut")
+    sm = _dec(mean_stress_mpa, "tensión media")
+    ctx = make_context()
+    if sm >= sut:
+        raise _fail(ControlStatus.INVALID, "σm >= Sut: fuera del diagrama de Goodman")
+    return ctx.multiply(se, ctx.subtract(1, ctx.divide(sm, sut)))
+
+
+@dataclass(frozen=True)
+class CombinedStress:
+    max_stress_pa: Decimal
+    min_stress_pa: Decimal
+
+
+def combined_axial_bending_stress(*, axial_force_n: object, section_area_m2: object,
+                                  bending_moment_n_m: object,
+                                  section_modulus_m3: object) -> CombinedStress:
+    """σ = ±P/A ± M/Z: devuelve las tensiones extremas (tracción del axial como dato con signo)."""
+    force = _dec(axial_force_n, "esfuerzo axial")
+    area = _pos(section_area_m2, "área")
+    moment = _dec(bending_moment_n_m, "momento flector")
+    z_mod = _pos(section_modulus_m3, "módulo resistente")
+    ctx = make_context()
+    s_axial = ctx.divide(force, area)
+    s_bend = ctx.divide(ctx.abs(moment), z_mod)
+    return CombinedStress(ctx.add(s_axial, s_bend), ctx.subtract(s_axial, s_bend))

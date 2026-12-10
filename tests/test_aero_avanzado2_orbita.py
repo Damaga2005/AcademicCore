@@ -238,3 +238,46 @@ def test_estructuras_y_prandtl_meyer():
     assert abs(float(m_back) - 2.0) < 1e-9
     with pytest.raises(ControlError):
         AO.prandtl_meyer_rad(mach=D("0.5"), gamma=D("1.4"))
+
+
+def test_estructuras_ampliacion():
+    # Placa simplemente apoyada (1,1): identidad float.
+    f = AO.simply_supported_plate_frequency_hz(
+        length_a_m=D("0.6"), length_b_m=D("0.4"), thickness_m=D("0.005"),
+        density_kg_m3=D(2700), youngs_modulus_pa=D("70E9"), poisson_ratio=D("0.33"))
+    flex_d = 70e9 * 0.005 ** 3 / (12 * (1 - 0.33 ** 2))
+    exp_f = (math.pi / 2) * math.sqrt(flex_d / (2700 * 0.005)) * (1 / 0.36 + 1 / 0.16)
+    assert abs(float(f) / exp_f - 1) < 1e-12
+    # Columna excéntrica (secante): identidad float y límite e->0 = P/A.
+    sig = AO.eccentric_column_max_stress_pa(
+        load_n=D(10000), eccentricity_m=D("0.01"), section_area_m2=D("0.001"),
+        outer_fiber_m=D("0.025"), radius_of_gyration_m=D("0.02"),
+        youngs_modulus_pa=D("200E9"), length_m=D(1))
+    arg = (1.0 / (2 * 0.02)) * math.sqrt(10000 / (200e9 * 0.001))
+    exp_s = (10000 / 0.001) * (1 + (0.01 * 0.025 / 0.02 ** 2) / math.cos(arg))
+    assert abs(float(sig) / exp_s - 1) < 1e-12
+    sig0 = AO.eccentric_column_max_stress_pa(
+        load_n=D(10000), eccentricity_m=D(0), section_area_m2=D("0.001"),
+        outer_fiber_m=D("0.025"), radius_of_gyration_m=D("0.02"),
+        youngs_modulus_pa=D("200E9"), length_m=D(1))
+    assert float(sig0) == 1e7
+    # Márgenes y combinada.
+    assert abs(float(AO.margin_of_safety(allowable=D(500), applied=D(200),
+                                         safety_factor=D("1.25"))) - 1.0) < 1e-15
+    comb = AO.combined_axial_bending_stress(axial_force_n=D(10000),
+                                            section_area_m2=D("0.001"),
+                                            bending_moment_n_m=D(500),
+                                            section_modulus_m3=D("0.0001"))
+    assert abs(float(comb.max_stress_pa) - (1e7 + 5e6)) < 1e-6
+    assert abs(float(comb.min_stress_pa) - (1e7 - 5e6)) < 1e-6
+    # Goodman y pandeo externo (identidades float).
+    ga = AO.goodman_allowable_alternating_mpa(endurance_limit_mpa=D(200),
+                                             ultimate_strength_mpa=D(600),
+                                             mean_stress_mpa=D(150))
+    assert abs(float(ga) - 150.0) < 1e-12
+    pcr = AO.cylinder_external_buckling_pressure_pa(youngs_modulus_pa=D("200E9"),
+                                                    diameter_m=D("0.5"),
+                                                    thickness_m=D("0.005"),
+                                                    length_m=D(1))
+    exp_p = 2.6 * 200e9 * (0.005 / 0.5) ** 2.5 / 2.0
+    assert abs(float(pcr) / exp_p - 1) < 1e-12
