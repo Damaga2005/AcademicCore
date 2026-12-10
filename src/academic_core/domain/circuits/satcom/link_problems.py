@@ -18,7 +18,8 @@ from decimal import Decimal
 
 from academic_core.domain.circuits.comms.metrics import ber_bfsk, ber_bpsk, ber_ook, ber_qpsk, from_db10, shannon_capacity, to_db10
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import decimal_cos, decimal_pi, decimal_sin, make_context
+from academic_core.domain.circuits.math import decimal_atan2, decimal_cos, decimal_pi, decimal_sin, decimal_sqrt, make_context
+from academic_core.domain.circuits.math.trig import decimal_asin
 from academic_core.domain.circuits.math.trig import decimal_acos
 from academic_core.domain.circuits.satcom.antennas import circular_area_m2, gain_linear_from_aperture
 from academic_core.domain.circuits.satcom.constants import speed_of_light, wavelength_m
@@ -1534,3 +1535,433 @@ def gnss_receiver_position(*, satellites_km: tuple, measured_delays_s: tuple,
                     "Gauss-Newton sin convergencia en el número de iteraciones dado")
     max_res = max(ctx.abs(res) for _, _, res in residuals(state))
     return GnssFix((state[0], state[1], state[2]), ctx.divide(state[3], c), iterations, max_res)
+
+# --- Ampliación avanzada de enlace (motor nuevo, sin caso oficial todavía) ------------------
+# Marcum-Q / outage Rice, DOP GNSS, ACM DVB-S2X (tabla ETSI), TWTA con memoria, FSOC y
+# canal selectivo/OFDM. Todo ello es motor nuevo: se valida con oráculos numéricos
+# independientes, pero ningún ítem pasa a OFICIAL sin un caso con solución impresa.
+
+def marcum_q1(*, first_argument: object, second_argument: object) -> Decimal:
+    """Q1(a, b) de Marcum (a, b ≥ 0): cola de la chi-cuadrado no central de 2 g.d.l.
+
+    Serie de mezcla de Poisson (términos positivos, estable en Decimal):
+    Q1(a,b) = Σ_j e^{-λ}λ^j/j! · e^{-μ}Σ_{k≤j} μ^k/k!, con λ = a²/2, μ = b²/2
+    (supervivencia chi-cuadrado central de 2+2j g.d.l.). Se suma hasta que el término
+    de Poisson es < 1E-47 y j > λ; si no converge en 200 000 términos -> UNSUPPORTED."""
+    a = _nonneg(first_argument, "argumento a de Marcum")
+    b = _nonneg(second_argument, "argumento b de Marcum")
+    ctx = make_context()
+    lam = ctx.divide(ctx.multiply(a, a), 2)
+    mu = ctx.divide(ctx.multiply(b, b), 2)
+    pmf = _D(1) if lam == 0 else ctx.exp(ctx.minus(lam))
+    term_k = ctx.exp(ctx.minus(mu))  # e^{-μ}·μ^0/0!
+    surv = term_k
+    total = _D(0)
+    j = 0
+    while True:
+        total = ctx.add(total, ctx.multiply(pmf, surv))
+        if j > lam and pmf < _D("1E-47"):
+            break
+        j += 1
+        if j > 200000:
+            raise _fail(ControlStatus.UNSUPPORTED, "serie de Marcum-Q sin converger")
+        if lam == 0:
+            pmf = _D(0)
+        else:
+            pmf = ctx.multiply(pmf, ctx.divide(lam, j))
+        term_k = ctx.multiply(term_k, ctx.divide(mu, j)) if mu != 0 else _D(0)
+        surv = ctx.add(surv, term_k)
+    return total
+
+
+def rice_outage_probability(*, fade_margin_db: object, rice_k: object) -> Decimal:
+    """P(outage) Rice para un margen de desvanecimiento dado: 1 − Q1(√(2K), √(2(1+K)·x)),
+    x = 10^{−M/10}. K = 0 recupera Rayleigh: 1 − e^{−x} (``rayleigh_outage_probability``)."""
+    margin = _dec(fade_margin_db, "margen de desvanecimiento")
+    k_rice = _nonneg(rice_k, "factor K de Rice")
+    ctx = make_context()
+    x = from_db10(ctx.minus(margin))
+    a = decimal_sqrt(ctx.multiply(2, k_rice))
+    b = decimal_sqrt(ctx.multiply(ctx.multiply(2, ctx.add(1, k_rice)), x))
+    return ctx.subtract(1, marcum_q1(first_argument=a, second_argument=b))
+
+
+def _invert_matrix_decimal(matrix: list, ctx) -> list:
+    """Inversa Gauss-Jordan con pivoteo parcial en Decimal; singular -> UNSUPPORTED."""
+    n = len(matrix)
+    aug = [list(matrix[i]) + [_D(1) if i == j else _D(0) for j in range(n)] for i in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: ctx.abs(aug[r][col]))
+        if aug[piv][col] == 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "matriz singular (geometría degenerada)")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pv = aug[col][col]
+        aug[col] = [ctx.divide(v, pv) for v in aug[col]]
+        for r in range(n):
+            if r != col and aug[r][col] != 0:
+                factor = aug[r][col]
+                aug[r] = [ctx.subtract(v, ctx.multiply(factor, u)) for v, u in zip(aug[r], aug[col])]
+    return [row[n:] for row in aug]
+
+
+@dataclass(frozen=True)
+class GnssDop:
+    """Diluciones (σ=1) y covarianzas de la solución [x,y,z,c·δt] (km², s² según bloque).
+
+    covariance: (HᵀH)⁻¹ 4×4 con H de seudorango; position_covariance_enu_km2: rotada a
+    Este/Norte/Arriba con la vertical esférica del receptor (lat/lon esféricos de su ECEF)."""
+    gdop: Decimal
+    pdop: Decimal
+    hdop: Decimal
+    vdop: Decimal
+    tdop: Decimal
+    covariance: tuple
+    position_covariance_enu_km2: tuple
+
+
+def gnss_dop(*, receiver_km: tuple, satellites_km: tuple) -> GnssDop:
+    """DOPs y covarianza GNSS en la geometría dada (H = [−û_i, 1] por satélite, û_i unitario
+    receptor→satélite). Hacen falta ≥ 4 satélites y geometría no degenerada; si no, error."""
+    if not satellites_km or len(satellites_km) < 4:
+        raise _fail(ControlStatus.INVALID, "DOP exige ≥ 4 satélites")
+    rec = tuple(_dec(v, "receptor") for v in receiver_km)
+    if len(rec) != 3:
+        raise _fail(ControlStatus.INVALID, "receptor: 3 coordenadas")
+    ctx = make_context()
+    hth = [[_D(0)] * 4 for _ in range(4)]
+    for sat in satellites_km:
+        s = tuple(_dec(v, "satélite") for v in sat)
+        if len(s) != 3:
+            raise _fail(ControlStatus.INVALID, "satélite: 3 coordenadas")
+        d = [ctx.subtract(s[i], rec[i]) for i in range(3)]
+        rng = decimal_sqrt(sum((ctx.multiply(v, v) for v in d), _D(0)))
+        if rng == 0:
+            raise _fail(ControlStatus.INCONSISTENT, "receptor sobre un satélite: rango nulo")
+        row = [ctx.minus(ctx.divide(d[0], rng)), ctx.minus(ctx.divide(d[1], rng)),
+               ctx.minus(ctx.divide(d[2], rng)), _D(1)]
+        for i in range(4):
+            for j in range(4):
+                hth[i][j] = ctx.add(hth[i][j], ctx.multiply(row[i], row[j]))
+    cov = _invert_matrix_decimal(hth, ctx)
+    trace4 = sum((cov[i][i] for i in range(4)), _D(0))
+    # Marco ENU esférico: lon = atan2(y, x), lat = asin(z/r) del receptor ECEF.
+    r_norm = decimal_sqrt(sum((ctx.multiply(v, v) for v in rec), _D(0)))
+    if r_norm == 0:
+        raise _fail(ControlStatus.INCONSISTENT, "receptor en el origen: vertical indefinida")
+    lon = decimal_atan2(rec[1], rec[0])
+    lat = decimal_asin(ctx.divide(rec[2], r_norm))
+    slon, clon, slat, clat = decimal_sin(lon), decimal_cos(lon), decimal_sin(lat), decimal_cos(lat)
+    east = (ctx.minus(slon), clon, _D(0))
+    north = (ctx.multiply(ctx.minus(slat), clon), ctx.multiply(ctx.minus(slat), slon), clat)
+    up = (ctx.multiply(clat, clon), ctx.multiply(clat, slon), slat)
+    enu_rows = (east, north, up)
+    cov_xyz = [row[:3] for row in cov[:3]]
+    cov_enu = [[_D(0)] * 3 for _ in range(3)]
+    for a in range(3):
+        for b in range(3):
+            acc = _D(0)
+            for i in range(3):
+                for j in range(3):
+                    acc = ctx.add(acc, ctx.multiply(ctx.multiply(enu_rows[a][i], enu_rows[b][j]),
+                                                    cov_xyz[i][j]))
+            cov_enu[a][b] = acc
+    return GnssDop(
+        gdop=decimal_sqrt(trace4),
+        pdop=decimal_sqrt(ctx.add(ctx.add(cov[0][0], cov[1][1]), cov[2][2])),
+        hdop=decimal_sqrt(ctx.add(cov_enu[0][0], cov_enu[1][1])),
+        vdop=decimal_sqrt(cov_enu[2][2]),
+        tdop=decimal_sqrt(cov[3][3]),
+        covariance=tuple(tuple(row) for row in cov),
+        position_covariance_enu_km2=tuple(tuple(row) for row in cov_enu),
+    )
+
+
+@dataclass(frozen=True)
+class Modcod:
+    """MODCOD DVB-S2X: nombre canónico, eficiencia espectral (bit/símbolo, sin pilotos) y
+    Es/N0 ideal requerido (dB, AWGN lineal, FER=10^-5)."""
+    name: str
+    spectral_efficiency_bps_per_symbol: Decimal
+    required_esno_db: Decimal
+
+
+DVBS2X_MODCOD_PROVENANCE = (
+    "ETSI TR 102 376-2 V1.2.1 (2021-01), Table 1: normal FECFRAMEs, 50 iterations, "
+    "quasi-error-free FER=10^-5, AWGN linear channel (normative Es/N0) and spectral "
+    "efficiency without pilots. Transcription from the ETSI PDF."
+)
+
+DVBS2X_MODCODS: tuple = tuple(Modcod(name, Decimal(eff), Decimal(esno)) for name, eff, esno in (
+    ("QPSK 2/9", "0.434841", "-2.85"),
+    ("QPSK 13/45", "0.567805", "-2.03"),
+    ("QPSK 9/20", "0.889135", "0.22"),
+    ("QPSK 11/20", "1.088581", "1.45"),
+    ("8APSK 5/9-L", "1.647211", "4.73"),
+    ("8APSK 26/45-L", "1.713601", "5.13"),
+    ("8PSK 23/36", "1.896173", "6.12"),
+    ("8PSK 25/36", "2.062148", "7.02"),
+    ("8PSK 13/18", "2.145136", "7.49"),
+    ("16APSK 1/2-L", "1.972253", "5.97"),
+    ("16APSK 8/15-L", "2.104850", "6.55"),
+    ("16APSK 5/9-L", "2.193247", "6.84"),
+    ("16APSK 26/45", "2.281645", "7.51"),
+    ("16APSK 3/5", "2.370043", "7.80"),
+    ("16APSK 3/5-L", "2.370043", "7.41"),
+    ("16APSK 28/45", "2.458441", "8.10"),
+    ("16APSK 23/36", "2.524739", "8.38"),
+    ("16APSK 2/3-L", "2.635236", "8.43"),
+    ("16APSK 25/36", "2.745734", "9.27"),
+    ("16APSK 13/18", "2.856231", "9.71"),
+    ("16APSK 7/9", "3.077225", "10.65"),
+    ("16APSK 77/90", "3.386618", "11.99"),
+    ("32APSK 2/3-L", "3.291954", "11.10"),
+    ("32APSK 32/45", "3.510192", "11.75"),
+    ("32APSK 11/15", "3.620536", "12.17"),
+    ("32APSK 7/9", "3.841226", "13.05"),
+    ("64APSK 32/45-L", "4.206428", "13.98"),
+    ("64APSK 11/15", "4.338659", "14.81"),
+    ("64APSK 7/9", "4.603122", "15.47"),
+    ("64APSK 4/5", "4.735354", "15.87"),
+    ("64APSK 5/6", "4.936639", "16.55"),
+    ("128APSK 3/4", "5.163248", "17.73"),
+    ("128APSK 7/9", "5.355556", "18.53"),
+    ("256APSK 29/45-L", "5.065690", "16.98"),
+    ("256APSK 2/3-L", "5.241514", "17.24"),
+    ("256APSK 31/45-L", "5.417338", "18.10"),
+    ("256APSK 32/45", "5.593162", "18.59"),
+    ("256APSK 11/15-L", "5.768987", "18.84"),
+    ("256APSK 3/4", "5.900855", "19.57"),
+))
+
+
+@dataclass(frozen=True)
+class AcmSelection:
+    """Resultado ACM: MODCOD elegido (None si ninguno es viable), su eficiencia y el margen
+    efectivo restante (disponible − requerido − margen de enlace aplicado)."""
+    modcod: Modcod | None
+    available_esno_db: Decimal
+    link_margin_db: Decimal
+    effective_margin_db: Decimal | None
+
+
+def _best_modcod(threshold_db: Decimal) -> Modcod | None:
+    best = None
+    for m in DVBS2X_MODCODS:
+        if m.required_esno_db <= threshold_db and (
+                best is None or m.spectral_efficiency_bps_per_symbol
+                > best.spectral_efficiency_bps_per_symbol):
+            best = m
+    return best
+
+
+def acm_select_modcod(*, available_esno_db: object,
+                      link_margin_db: object = 0) -> AcmSelection:
+    """ACM sin memoria: MODCOD DVB-S2X de máxima eficiencia con Es/N0_req ≤ disponible −
+    margen. Si ninguno llega, ``modcod`` es None (enlace no viable, nunca recortado)."""
+    avail = _dec(available_esno_db, "Es/N0 disponible")
+    margin = _nonneg(link_margin_db, "margen de enlace")
+    ctx = make_context()
+    best = _best_modcod(ctx.subtract(avail, margin))
+    eff = None if best is None else ctx.subtract(ctx.subtract(avail, margin),
+                                                  best.required_esno_db)
+    return AcmSelection(best, avail, margin, eff)
+
+
+def acm_select_with_hysteresis(*, available_esno_db: object, previous_modcod_name: str,
+                               link_margin_db: object = 0,
+                               hysteresis_db: object = 0) -> AcmSelection:
+    """ACM con histéresis: se baja de inmediato si el MODCOD previo deja de ser viable; para
+    subir se exige además la histéresis (el candidato debe caber con ``hysteresis_db`` extra
+    de guarda). Sin nombre previo conocido -> selección directa."""
+    avail = _dec(available_esno_db, "Es/N0 disponible")
+    margin = _nonneg(link_margin_db, "margen de enlace")
+    hyst = _nonneg(hysteresis_db, "histéresis")
+    ctx = make_context()
+    threshold = ctx.subtract(avail, margin)
+    best = _best_modcod(threshold)
+    prev = next((m for m in DVBS2X_MODCODS if m.name == previous_modcod_name), None)
+    chosen = best
+    if prev is not None and best is not None and prev.required_esno_db <= threshold:
+        if best.spectral_efficiency_bps_per_symbol > prev.spectral_efficiency_bps_per_symbol:
+            # Subida: solo con guarda de histéresis.
+            if ctx.add(best.required_esno_db, hyst) > threshold:
+                chosen = prev
+        elif best.spectral_efficiency_bps_per_symbol < prev.spectral_efficiency_bps_per_symbol:
+            chosen = prev  # sin subida necesaria: quedarse (prev es viable)
+    elif prev is not None and best is None and prev.required_esno_db <= threshold:
+        chosen = prev
+    eff = None if chosen is None else ctx.subtract(threshold, chosen.required_esno_db)
+    return AcmSelection(chosen, avail, margin, eff)
+
+
+def acm_throughput_bps(*, symbol_rate_msps: object, available_esno_db: object,
+                       rolloff: object, link_margin_db: object = 0) -> Decimal:
+    """Caudal ACM (bit/s) = Rs·η/(1+rolloff) con la selección sin memoria; 0 si ningún
+    MODCOD es viable. η de la tabla ETSI sin pilotos (nota 4 de la Tabla 1)."""
+    rs = _pos(symbol_rate_msps, "tasa de símbolos")
+    roll = _nonneg(rolloff, "rolloff")
+    sel = acm_select_modcod(available_esno_db=available_esno_db,
+                            link_margin_db=link_margin_db)
+    if sel.modcod is None:
+        return _D(0)
+    ctx = make_context()
+    return ctx.multiply(ctx.multiply(rs, _MHZ),
+                        ctx.divide(sel.modcod.spectral_efficiency_bps_per_symbol,
+                                   ctx.add(1, roll)))
+
+
+@dataclass(frozen=True)
+class TwtaMemoryOutput:
+    """Salida TWTA con memoria de primer orden (modelo declarado): amplitudes efectivas de
+    entrada tras el retardo, salida AM/AM y fase AM/PM por muestra."""
+    effective_input_amplitude: tuple
+    output_amplitude: tuple
+    output_phase_rad: tuple
+
+
+def twta_memory_saleh_output(*, input_amplitudes: tuple, sample_interval_s: object,
+                             memory_time_constant_s: object, alpha_a: object,
+                             beta_a: object, alpha_phi: object, beta_phi: object) -> TwtaMemoryOutput:
+    """TWTA de Saleh con memoria de envolvente de primer orden (modelo declarado, no el
+    modelo estándar con memoria de ningún organismo): la amplitud de entrada efectiva
+    sigue u_eff[n] = u_eff[n−1] + (1−e^{−dt/τ})(u[n]−u_eff[n−1]), con u_eff[0] = u[0]
+    (régimen previo estacionario); la salida es Saleh(u_eff) muestra a muestra. τ = 0
+    reproduce Saleh sin memoria. Amplitudes adimensionales, como en ``saleh_am_am``."""
+    if not input_amplitudes:
+        raise _fail(ControlStatus.INVALID, "secuencia de entrada vacía")
+    dt = _pos(sample_interval_s, "intervalo de muestra")
+    tau = _nonneg(memory_time_constant_s, "constante de tiempo de memoria")
+    ctx = make_context()
+    amps = [_nonneg(v, "amplitud de entrada") for v in input_amplitudes]
+    # Validar los coeficientes de Saleh por las primitivas (fallan si no son > 0, salvo alpha_phi=0 válido allí).
+    if tau == 0:
+        eff = list(amps)
+    else:
+        gain = ctx.subtract(1, ctx.exp(ctx.minus(ctx.divide(dt, tau))))
+        eff = [amps[0]]
+        for u in amps[1:]:
+            eff.append(ctx.add(eff[-1], ctx.multiply(gain, ctx.subtract(u, eff[-1]))))
+    out_a = tuple(saleh_am_am(input_amplitude=v, alpha_a=alpha_a, beta_a=beta_a) for v in eff)
+    out_p = tuple(saleh_am_pm_phase_rad(input_amplitude=v, alpha_phi=alpha_phi,
+                                        beta_phi=beta_phi) for v in eff)
+    return TwtaMemoryOutput(tuple(eff), out_a, out_p)
+
+
+def optical_antenna_gain_db(*, diameter_m: object, wavelength_um: object,
+                            efficiency: object) -> Decimal:
+    """Ganancia óptica de una apertura circular: G = (πD/λ)²·η (dBi), como en RF."""
+    diam = _pos(diameter_m, "diámetro")
+    eff = _dec(efficiency, "eficiencia")
+    if not (0 < eff <= 1):
+        raise _fail(ControlStatus.INVALID, "eficiencia en (0, 1]")
+    lam = ctx_mul_um(_pos(wavelength_um, "longitud de onda"))
+    ctx = make_context()
+    area = circular_area_m2(diam)
+    return to_db10(gain_linear_from_aperture(area, lam, eff))
+
+
+def ctx_mul_um(value_um: Decimal) -> Decimal:
+    return value_um * _D("1E-6")
+
+
+def optical_pointing_loss_db(*, offset_rad: object, beam_divergence_rad: object) -> Decimal:
+    """Pérdida de apuntamiento gaussiana: intensidad ∝ exp(−2(θ/θ_div)²), con θ_div =
+    semiángulo 1/e² del haz. Devuelve la pérdida positiva en dB."""
+    off = _nonneg(offset_rad, "desviación de apuntamiento")
+    div = _pos(beam_divergence_rad, "divergencia del haz")
+    ctx = make_context()
+    ratio = ctx.divide(off, div)
+    # 10·log10(e^{2x²}) = (20/ln 10)·x²
+    return ctx.multiply(ctx.divide(_D(20), ctx.ln(_D(10))), ctx.multiply(ratio, ratio))
+
+
+def photon_energy_j(*, wavelength_um: object) -> Decimal:
+    """Energía de fotón h·c/λ (J), λ en µm (h exacta del SI, c exacta)."""
+    lam = ctx_mul_um(_pos(wavelength_um, "longitud de onda"))
+    ctx = make_context()
+    h = _D("6.62607015E-34")
+    return ctx.divide(ctx.multiply(h, speed_of_light()), lam)
+
+
+def fsoc_received_power_dbw(*, tx_power_dbw: object, tx_diameter_m: object,
+                            tx_efficiency: object, wavelength_um: object,
+                            distance_km: object, rx_diameter_m: object,
+                            rx_efficiency: object, tx_pointing_loss_db: object = 0,
+                            rx_pointing_loss_db: object = 0,
+                            atmospheric_loss_db: object = 0,
+                            tx_optics_loss_db: object = 0,
+                            rx_optics_loss_db: object = 0) -> Decimal:
+    """Friis óptico (FSOC, espacio libre): Pr = Pt·Gt·Gr·(λ/4πd)² con ganancias de apertura
+    y todas las pérdidas (apuntamiento gaussiano, atmósfera, ópticas) entrando en dB."""
+    ctx = make_context()
+    gt = optical_antenna_gain_db(diameter_m=tx_diameter_m, efficiency=tx_efficiency,
+                                  wavelength_um=wavelength_um)
+    gr = optical_antenna_gain_db(diameter_m=rx_diameter_m, efficiency=rx_efficiency,
+                                  wavelength_um=wavelength_um)
+    lam = ctx_mul_um(_pos(wavelength_um, "longitud de onda"))
+    d = ctx.multiply(_pos(distance_km, "distancia"), _KM)
+    fspl = ctx.multiply(20, ctx.log10(ctx.divide(ctx.multiply(ctx.multiply(4, decimal_pi()), d), lam)))  # 20log10(4πd/λ) > 0
+    losses = _sum_losses((tx_pointing_loss_db, rx_pointing_loss_db, atmospheric_loss_db,
+                          tx_optics_loss_db, rx_optics_loss_db), "pérdida FSOC")
+    return ctx.subtract(ctx.add(ctx.add(_dec(tx_power_dbw, "potencia TX"), gt), gr),
+                        ctx.add(fspl, losses))
+
+
+def photons_per_bit(*, received_power_dbw: object, bit_rate_bps: object,
+                    wavelength_um: object) -> Decimal:
+    """Fotones por bit = Pr/(hν·Rb) (Pr desde dBW)."""
+    p_dbw = _dec(received_power_dbw, "potencia recibida")
+    rb = _pos(bit_rate_bps, "tasa de bits")
+    ctx = make_context()
+    p = from_db10(p_dbw)
+    e_ph = photon_energy_j(wavelength_um=wavelength_um)
+    return ctx.divide(p, ctx.multiply(e_ph, rb))
+
+
+def scintillation_index_plane_wave(*, cn2_m_to_minus_2_3: object,
+                                   wavelength_um: object, path_length_m: object) -> Decimal:
+    """Índice de scintilación de Rytov (onda plana): σ_I² = 1.23·C_n²·k^{7/6}·L^{11/6}.
+    Modelo declarado de turbulencia débil; sin promediado de apertura ni saturación."""
+    cn2 = _nonneg(cn2_m_to_minus_2_3, "C_n²")
+    lam = ctx_mul_um(_pos(wavelength_um, "longitud de onda"))
+    length = _pos(path_length_m, "longitud de trayectoria")
+    if cn2 == 0:
+        return _D(0)
+    ctx = make_context()
+    k_wave = ctx.divide(ctx.multiply(2, decimal_pi()), lam)
+    return ctx.multiply(ctx.multiply(_D("1.23"), cn2),
+                        ctx.multiply(ctx.power(k_wave, ctx.divide(_D("7"), 6)),
+                                     ctx.power(length, ctx.divide(_D("11"), 6))))
+
+
+def coherence_bandwidth_hz(*, rms_delay_spread_s: object,
+                           rule_factor: object = 5) -> Decimal:
+    """Ancho de banda de coherencia (regla práctica declarada): Bc = 1/(factor·σ_τ), con
+    factor = 5 por defecto (correlación ≈ 0.5); el factor entra como dato."""
+    spread = _pos(rms_delay_spread_s, "dispersión temporal RMS")
+    factor = _pos(rule_factor, "factor de regla")
+    ctx = make_context()
+    return ctx.divide(1, ctx.multiply(factor, spread))
+
+
+@dataclass(frozen=True)
+class OfdmCyclicPrefix:
+    """Prefijo cíclico OFDM: duración útil, mínima requerida y eficiencia (modelo declarado:
+    el prefijo debe cubrir el exceso máximo de retardo; la guarda es un factor como dato)."""
+    useful_symbol_duration_s: Decimal
+    required_prefix_duration_s: Decimal
+    efficiency: Decimal
+    valid: bool
+
+
+def ofdm_cyclic_prefix(*, max_excess_delay_s: object, subcarrier_spacing_hz: object,
+                       guard_factor: object = 1) -> OfdmCyclicPrefix:
+    """Tu = 1/Δf; prefijo requerido = factor·τ_max (válido si factor ≥ 1: el prefijo cubre el
+    máximo exceso); eficiencia = Tu/(Tu+Tcp)."""
+    tau = _nonneg(max_excess_delay_s, "exceso máximo de retardo")
+    df = _pos(subcarrier_spacing_hz, "espaciado de subportadoras")
+    guard = _pos(guard_factor, "factor de guarda")
+    ctx = make_context()
+    tu = ctx.divide(1, df)
+    tcp = ctx.multiply(guard, tau)
+    return OfdmCyclicPrefix(tu, tcp, ctx.divide(tu, ctx.add(tu, tcp)), guard >= 1)

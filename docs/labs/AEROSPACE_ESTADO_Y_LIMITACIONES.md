@@ -114,6 +114,36 @@ La puerta sale con 1 mientras haya pendientes. La suite completa tarda horas en 
 - **Local, los 8 ficheros afectados por esos commits:** 181 pasan y 2 xfail.
 - **CI de GitHub:** se ejecuta en el PR de integración a `main`. Su resultado consta en el PR, no en este documento.
 
+
+## 10. Ampliación de motor (2026-12-10, sin certificar)
+
+Construido tras la caza de fuentes (commit de esta sesión, **ORACULO** en todas las
+piezas: validadas con oráculos float/scipy independientes, sin caso oficial; la puerta
+A-04…A-07 sigue en 14 pendientes y ninguna pieza nueva entra en el inventario):
+
+- **Enlace/capa física** (`satcom/link_problems.py`): Q de Marcum y outage Rice;
+  DOP/covarianza GNSS (GDOP/PDOP/HDOP/VDOP/TDOP); ACM con la tabla DVB-S2X de
+  ETSI TR 102 376-2 Tabla 1 embebida como datos citados (39 MODCODs, selección con
+  margen e histéresis, caudal); TWTA de Saleh con memoria de envolvente de primer
+  orden (modelo declarado); presupuesto FSOC (Friis óptico, puntería gaussiana,
+  fotones/bit, scintilación Rytov); ancho de banda de coherencia y prefijo cíclico OFDM.
+- **Órbita/vuelo** (`orbital/advanced_orbit.py`): pila de fuerzas componible (J2
+  vectorial, arrastre exponencial con abultamiento subsolar simplificado, SRP canónico,
+  tercer cuerpo puntual con posición dada) + RK4 general; bajo empuje (Edelbaum y
+  espiral tangencial numérica); Clohessy-Wiltshire y rendezvous impulsivo;
+  probabilidad de colisión 2D en el plano de encuentro; determinación orbital batch
+  desde rangos (dos cuerpos); constelaciones de Walker con cobertura muestreada;
+  TLE completo por columnas + **secular-lite** (sin cortoperiódicos, sin resonancia,
+  sin arrastre SGP4: Bstar parseado, no aplicado); actitud por cuaterniones, campo
+  dipolar y rueda de reacción; EPS/térmica básica; decaimiento circular numérico.
+
+**Huecos que quedan (declarados, no disfrazados):** SGP4 completo (cortoperiódicos y
+resonancias), determinación orbital con medidas de ángulos/Doppler y estaciones en
+rotación, LVDT elíptico (Tschauner-Hempel), probabilidad de colisión con propagación
+de la covarianza temporal, métodos de características para tobera Rao, equilibrio
+químico tipo CEA (exige las tablas LOX/RP-1 no embebidas), efeméride de flujo solar,
+y todo el capítulo de estructuras. Tests: `tests/test_aero_avanzado_enlace.py` y
+`tests/test_aero_avanzado_orbita.py`.
 ## 9. Documentos relacionados
 
 - `AEROSPACE_CERTIFICACION_A01_A03.md`: salida completa de la puerta, ítem a ítem.

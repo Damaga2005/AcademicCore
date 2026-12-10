@@ -1,0 +1,1142 @@
+# SPDX-License-Identifier: MIT
+"""AE ampliado: fuerzas reales, bajo empuje, encuentro, constelaciones, TLE y plataforma.
+
+Capacidades nuevas (todas Decimal, sin caso oficial todavía; se validan con oráculos
+numéricos independientes en los tests y NO cambian ninguna puerta de certificación):
+
+* pila de fuerzas (dos cuerpos + J2 vectorial + arrastre con atmósfera exponencial y
+  abultamiento tipo Harris-Priester simplificado + SRP canónico + tercer cuerpo puntual
+  con posición dada) e integrador RK4 general;
+* transferencia de bajo empuje: Edelbaum (Δv) y espiral tangencial numérica;
+* movimiento relativo de Clohessy-Wiltshire y rendezvous impulsivo;
+* probabilidad de colisión 2D en el plano de encuentro;
+* determinación orbital batch por mínimos cuadrados desde rangos (dos cuerpos);
+* constelaciones de Walker (delta/estrella) y cobertura muestreada en el epoch;
+* TLE: parseo completo de columnas y propagación secular J2 (SGP4-lite declarado:
+  SIN términos cortoperiódicos, SIN resonancia de período profundo y SIN arrastre
+  SGP4; el Bstar se parsea pero no se aplica);
+* actitud: cuaterniones (propagación exacta a ω constante), par magnético y campo
+  dipolar terrestre, dimensionado de rueda de reacción;
+* EPS/térmica básica y decaimiento circular numérico con atmósfera exponencial.
+
+Las posiciones del Sol/terceros cuerpos y la atmósfera entran como datos (vectores y
+parámetros del enunciado/modelo): ningún efeméride se inventa aquí.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
+    decimal_atan2,
+    decimal_cos,
+    decimal_pi,
+    decimal_sin,
+    decimal_sqrt,
+    make_context,
+)
+from academic_core.domain.circuits.orbital.orbit_state import j2_rates
+from academic_core.domain.circuits.orbital.state_vector import propagate_state, state_from_elements
+from academic_core.domain.circuits.orbital.transfers import acos as _acos
+
+ADVANCED_ORBIT_VERSION = "ae-advanced-orbit/1"
+
+_D = Decimal
+_G0 = _D("9.80665")
+_SIGMA_SB = _D("5.670374419E-8")  # Stefan-Boltzmann exacta (SI)
+_MU0_OVER_4PI = _D("1E-7")  # μ0/4π; μ0 medida difiere de 4πe-7 en <1e-9 (aprox. declarada)
+
+
+def _fail(status: ControlStatus, message: str) -> ControlError:
+    return ControlError(status, message)
+
+
+def _dec(value: object, label: str) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
+        raise _fail(ControlStatus.INVALID, f"{label}: se espera Decimal o int")
+    v = _D(value)
+    if not v.is_finite():
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser finito")
+    return v
+
+
+def _pos(value: object, label: str) -> Decimal:
+    v = _dec(value, label)
+    if v <= 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser > 0")
+    return v
+
+
+def _nonneg(value: object, label: str) -> Decimal:
+    v = _dec(value, label)
+    if v < 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser >= 0")
+    return v
+
+
+def _vec3(value: object, label: str) -> tuple:
+    v = tuple(_dec(x, label) for x in value)
+    if len(v) != 3:
+        raise _fail(ControlStatus.INVALID, f"{label}: vector de 3 componentes")
+    return v
+
+
+def _dot(ctx, a: tuple, b: tuple) -> Decimal:
+    return ctx.add(ctx.add(ctx.multiply(a[0], b[0]), ctx.multiply(a[1], b[1])),
+                   ctx.multiply(a[2], b[2]))
+
+
+def _cross(ctx, a: tuple, b: tuple) -> tuple:
+    return (
+        ctx.subtract(ctx.multiply(a[1], b[2]), ctx.multiply(a[2], b[1])),
+        ctx.subtract(ctx.multiply(a[2], b[0]), ctx.multiply(a[0], b[2])),
+        ctx.subtract(ctx.multiply(a[0], b[1]), ctx.multiply(a[1], b[0])),
+    )
+
+
+def _norm(ctx, a: tuple) -> Decimal:
+    return decimal_sqrt(_dot(ctx, a, a))
+
+
+def _add(ctx, a: tuple, b: tuple) -> tuple:
+    return tuple(ctx.add(a[i], b[i]) for i in range(3))
+
+
+def _sub(ctx, a: tuple, b: tuple) -> tuple:
+    return tuple(ctx.subtract(a[i], b[i]) for i in range(3))
+
+
+def _scale(ctx, a: tuple, s: Decimal) -> tuple:
+    return tuple(ctx.multiply(s, v) for v in a)
+
+
+def _unit(ctx, a: tuple, label: str) -> tuple:
+    n = _norm(ctx, a)
+    if n == 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: vector nulo")
+    return _scale(ctx, a, ctx.divide(1, n))
+
+
+def _invert_matrix(matrix: list, ctx) -> list:
+    """Gauss-Jordan Decimal con pivoteo parcial; singular -> UNSUPPORTED."""
+    n = len(matrix)
+    aug = [list(matrix[i]) + [_D(1) if i == j else _D(0) for j in range(n)] for i in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: ctx.abs(aug[r][col]))
+        if aug[piv][col] == 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "matriz singular (geometría degenerada)")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pv = aug[col][col]
+        aug[col] = [ctx.divide(v, pv) for v in aug[col]]
+        for r in range(n):
+            if r != col and aug[r][col] != 0:
+                factor = aug[r][col]
+                aug[r] = [ctx.subtract(v, ctx.multiply(factor, u))
+                          for v, u in zip(aug[r], aug[col])]
+    return [row[n:] for row in aug]
+
+
+def _solve(matrix: list, rhs: list, ctx) -> list:
+    inv = _invert_matrix(matrix, ctx)
+    return [sum((ctx.multiply(inv[i][k], rhs[k]) for k in range(len(rhs))), _D(0))
+            for i in range(len(rhs))]
+
+
+# --- Pila de fuerzas ------------------------------------------------------------------------
+
+def j2_acceleration_m_s2(r_vec: tuple, *, mu_m3_s2: object, j2: object,
+                         body_radius_m: object) -> tuple:
+    """Aceleración perturbadora J2 (vectorial, marco inercial con el eje z polar)."""
+    r = _vec3(r_vec, "posición")
+    mu, j2v, rb = _pos(mu_m3_s2, "mu"), _nonneg(j2, "J2"), _pos(body_radius_m, "radio")
+    ctx = make_context()
+    rn = _norm(ctx, r)
+    if rn == 0:
+        raise _fail(ControlStatus.INVALID, "posición nula")
+    r2 = ctx.multiply(rn, rn)
+    r5 = ctx.multiply(ctx.multiply(r2, r2), rn)
+    coef = ctx.multiply(ctx.multiply(ctx.multiply(_D("-1.5"), j2v), mu),
+                        ctx.divide(ctx.multiply(rb, rb), r5))
+    z2_r2 = ctx.divide(ctx.multiply(r[2], r[2]), r2)
+    fx = ctx.subtract(1, ctx.multiply(5, z2_r2))
+    fz = ctx.subtract(3, ctx.multiply(5, z2_r2))
+    return (ctx.multiply(coef, ctx.multiply(r[0], fx)),
+            ctx.multiply(coef, ctx.multiply(r[1], fx)),
+            ctx.multiply(coef, ctx.multiply(r[2], fz)))
+
+
+def exponential_density_kg_m3(*, altitude_m: object, reference_altitude_m: object,
+                              reference_density_kg_m3: object,
+                              scale_height_m: object) -> Decimal:
+    """ρ(h) = ρ_ref·exp(−(h−h_ref)/H) (modelo dado como datos)."""
+    h = _dec(altitude_m, "altitud")
+    href = _dec(reference_altitude_m, "altitud de referencia")
+    rho0 = _nonneg(reference_density_kg_m3, "densidad de referencia")
+    height = _pos(scale_height_m, "altura de escala")
+    ctx = make_context()
+    return ctx.multiply(rho0, ctx.exp(ctx.minus(ctx.divide(ctx.subtract(h, href), height))))
+
+
+def drag_acceleration_m_s2(*, velocity_rel_atmosphere_m_s: tuple,
+                           density_kg_m3: object,
+                           ballistic_coefficient_kg_m2: object) -> tuple:
+    """Arrastre: a = −(ρ/2B)|v_rel|·v_rel, B = m/(Cd·A) en kg/m²."""
+    v = _vec3(velocity_rel_atmosphere_m_s, "velocidad relativa")
+    ctx = make_context()
+    rho = _nonneg(density_kg_m3, "densidad")
+    bcoef = _pos(ballistic_coefficient_kg_m2, "coeficiente balístico")
+    if rho == 0:
+        return (_D(0), _D(0), _D(0))
+    factor = ctx.minus(ctx.divide(rho, ctx.multiply(2, bcoef)))
+    speed = _norm(ctx, v)
+    return _scale(ctx, v, ctx.multiply(factor, speed))
+
+
+def srp_acceleration_m_s2(*, sun_direction_unit: tuple, solar_pressure_1au_pa: object,
+                          cr_area_to_mass_m2_kg: object,
+                          heliocentric_distance_au: object = 1) -> tuple:
+    """SRP de placa plana canónica: a = P·Cr·(A/m)·(−ŝ), ŝ = unitario cuerpo→Sol,
+    P = P_1UA/d². La presión a 1 UA es un dato (valor de diseño típico 4.54e-6 Pa)."""
+    s = _unit(make_context(), _vec3(sun_direction_unit, "dirección al Sol"), "dirección al Sol")
+    ctx = make_context()
+    pressure = _nonneg(solar_pressure_1au_pa, "presión solar a 1 UA")
+    cr_am = _nonneg(cr_area_to_mass_m2_kg, "Cr·A/m")
+    dist = _pos(heliocentric_distance_au, "distancia heliocéntrica (UA)")
+    coef = ctx.divide(ctx.multiply(pressure, cr_am), ctx.multiply(dist, dist))
+    return _scale(ctx, s, ctx.minus(coef))
+
+
+def third_body_acceleration_m_s2(r_vec: tuple, *, body_position_m: tuple,
+                                 body_mu_m3_s2: object) -> tuple:
+    """Perturbación de tercer cuerpo puntual (posición respecto al cuerpo central):
+    a = μ_b[(r_b−r)/|r_b−r|³ − r_b/|r_b|³] (directa menos indirecta)."""
+    r = _vec3(r_vec, "posición")
+    rb = _vec3(body_position_m, "posición del tercer cuerpo")
+    mu_b = _nonneg(body_mu_m3_s2, "mu del tercer cuerpo")
+    ctx = make_context()
+    d = _sub(ctx, rb, r)
+    dn, rbn = _norm(ctx, d), _norm(ctx, rb)
+    if dn == 0 or rbn == 0:
+        raise _fail(ControlStatus.INVALID, "tercer cuerpo sobre la nave o el cuerpo central")
+    dn3 = ctx.multiply(ctx.multiply(dn, dn), dn)
+    rb3 = ctx.multiply(ctx.multiply(rbn, rbn), rbn)
+    return tuple(ctx.subtract(ctx.multiply(mu_b, ctx.divide(d[i], dn3)),
+                               ctx.multiply(mu_b, ctx.divide(rb[i], rb3))) for i in range(3))
+
+
+@dataclass(frozen=True)
+class PerturbedAcceleration:
+    """Modelo de aceleración componible: dos cuerpos + perturbaciones opcionales como datos.
+
+    Convenciones: ``sun_direction_unit`` apunta del cuerpo central hacia el Sol; el
+    abultamiento atmosférico (tipo Harris-Priester simplificado, amplitud constante como
+    dato) se centra en la dirección subsolar; la atmósfera se mueve a
+    ``atmosphere_velocity_m_s`` (0 = inerte, declarado). Los terceros cuerpos son pares
+    (mu, posición fija o callable(t)->vec3) respecto al cuerpo central."""
+    mu_m3_s2: Decimal
+    j2: Decimal | None = None
+    body_radius_m: Decimal | None = None
+    ballistic_coefficient_kg_m2: Decimal | None = None
+    density_reference_kg_m3: Decimal | None = None
+    density_reference_altitude_m: Decimal | None = None
+    density_scale_height_m: Decimal | None = None
+    atmosphere_bulge_amplitude: Decimal = _D(0)
+    atmosphere_velocity_m_s: tuple = (_D(0), _D(0), _D(0))
+    sun_direction_unit: tuple | None = None
+    solar_pressure_1au_pa: Decimal | None = None
+    cr_area_to_mass_m2_kg: Decimal | None = None
+    heliocentric_distance_au: Decimal = _D(1)
+    third_bodies: tuple = ()
+
+    def __post_init__(self):
+        if self.j2 is not None and self.body_radius_m is None:
+            raise _fail(ControlStatus.INVALID, "J2 exige body_radius_m")
+        if self.ballistic_coefficient_kg_m2 is not None and (
+                self.density_reference_kg_m3 is None or self.body_radius_m is None
+                or self.density_scale_height_m is None):
+            raise _fail(ControlStatus.INVALID,
+                        "arrastre exige densidad de referencia, radio y altura de escala")
+        if self.sun_direction_unit is not None and (
+                self.solar_pressure_1au_pa is None or self.cr_area_to_mass_m2_kg is None):
+            raise _fail(ControlStatus.INVALID, "SRP exige presión y Cr·A/m")
+
+    def density_at(self, r_vec: tuple) -> Decimal:
+        ctx = make_context()
+        r = _vec3(r_vec, "posición")
+        rn = _norm(ctx, r)
+        alt = ctx.subtract(rn, self.body_radius_m)
+        rho = exponential_density_kg_m3(
+            altitude_m=alt, reference_altitude_m=self.density_reference_altitude_m,
+            reference_density_kg_m3=self.density_reference_kg_m3,
+            scale_height_m=self.density_scale_height_m)
+        if self.atmosphere_bulge_amplitude and self.sun_direction_unit is not None:
+            rhat = _scale(ctx, r, ctx.divide(1, rn))
+            cos_psi = _dot(ctx, rhat, _vec3(self.sun_direction_unit, "dirección al Sol"))
+            rho = ctx.multiply(rho, ctx.add(1, ctx.multiply(self.atmosphere_bulge_amplitude,
+                                                            cos_psi)))
+        return rho
+
+    def __call__(self, t_s: Decimal, r_vec: tuple, v_vec: tuple) -> tuple:
+        ctx = make_context()
+        r = _vec3(r_vec, "posición")
+        v = _vec3(v_vec, "velocidad")
+        rn = _norm(ctx, r)
+        if rn == 0:
+            raise _fail(ControlStatus.INVALID, "posición nula")
+        rn3 = ctx.multiply(ctx.multiply(rn, rn), rn)
+        a = _scale(ctx, r, ctx.minus(ctx.divide(_pos(self.mu_m3_s2, "mu"), rn3)))
+        if self.j2 is not None:
+            a = _add(ctx, a, j2_acceleration_m_s2(
+                r, mu_m3_s2=self.mu_m3_s2, j2=self.j2, body_radius_m=self.body_radius_m))
+        if self.ballistic_coefficient_kg_m2 is not None:
+            v_rel = _sub(ctx, v, _vec3(self.atmosphere_velocity_m_s, "atmósfera"))
+            a = _add(ctx, a, drag_acceleration_m_s2(
+                velocity_rel_atmosphere_m_s=v_rel, density_kg_m3=self.density_at(r),
+                ballistic_coefficient_kg_m2=self.ballistic_coefficient_kg_m2))
+        if self.sun_direction_unit is not None:
+            a = _add(ctx, a, srp_acceleration_m_s2(
+                sun_direction_unit=self.sun_direction_unit,
+                solar_pressure_1au_pa=self.solar_pressure_1au_pa,
+                cr_area_to_mass_m2_kg=self.cr_area_to_mass_m2_kg,
+                heliocentric_distance_au=self.heliocentric_distance_au))
+        for body_mu, pos in self.third_bodies:
+            pos_vec = pos(t_s) if callable(pos) else pos
+            a = _add(ctx, a, third_body_acceleration_m_s2(
+                r, body_position_m=pos_vec, body_mu_m3_s2=body_mu))
+        return a
+
+
+@dataclass(frozen=True)
+class Rk4Propagation:
+    r_vec_m: tuple
+    v_vec_m_s: tuple
+    steps: int
+    step_s: Decimal
+    elapsed_s: Decimal
+
+
+def rk4_propagate(acceleration, r0_vec: tuple, v0_vec: tuple, duration_s: object,
+                  step_s: object, t0_s: object = 0) -> Rk4Propagation:
+    """RK4 clásico sobre (r, v) con a(t, r, v) dado: pasos = ceil(duración/paso) con
+    paso efectivo = duración/pasos. Sin adaptación: la precisión la manda el paso."""
+    r = _vec3(r0_vec, "r0")
+    v = _vec3(v0_vec, "v0")
+    duration = _dec(duration_s, "duración")
+    nominal = _pos(step_s, "paso")
+    t = _dec(t0_s, "t0")
+    if duration < 0:
+        raise _fail(ControlStatus.INVALID, "duración >= 0")
+    if duration == 0:
+        return Rk4Propagation(r, v, 0, nominal, _D(0))
+    steps = _steps_for(duration, nominal)
+    if steps > 2_000_000:
+        raise _fail(ControlStatus.UNSUPPORTED, "demasiados pasos RK4 (refine el paso)")
+    ctx = make_context()
+    h = ctx.divide(duration, steps)
+
+    def deriv(tt, rr, vv):
+        return vv, acceleration(tt, rr, vv)
+
+    for _ in range(steps):
+        k1r, k1v = deriv(t, r, v)
+        k2r, k2v = deriv(ctx.add(t, ctx.divide(h, 2)),
+                         _add(ctx, r, _scale(ctx, k1r, ctx.divide(h, 2))),
+                         _add(ctx, v, _scale(ctx, k1v, ctx.divide(h, 2))))
+        k3r, k3v = deriv(ctx.add(t, ctx.divide(h, 2)),
+                         _add(ctx, r, _scale(ctx, k2r, ctx.divide(h, 2))),
+                         _add(ctx, v, _scale(ctx, k2v, ctx.divide(h, 2))))
+        k4r, k4v = deriv(ctx.add(t, h),
+                         _add(ctx, r, _scale(ctx, k3r, h)),
+                         _add(ctx, v, _scale(ctx, k3v, h)))
+        r = tuple(ctx.add(r[i], ctx.multiply(h, ctx.divide(
+            ctx.add(ctx.add(k1r[i], ctx.multiply(2, k2r[i])),
+                    ctx.add(ctx.multiply(2, k3r[i]), k4r[i])), 6))) for i in range(3))
+        v = tuple(ctx.add(v[i], ctx.multiply(h, ctx.divide(
+            ctx.add(ctx.add(k1v[i], ctx.multiply(2, k2v[i])),
+                    ctx.add(ctx.multiply(2, k3v[i]), k4v[i])), 6))) for i in range(3))
+        t = ctx.add(t, h)
+    return Rk4Propagation(r, v, steps, h, duration)
+
+
+def _steps_for(duration: Decimal, step: Decimal) -> int:
+    ratio = duration / step
+    n = int(ratio)
+    return n if _D(n) >= ratio else n + 1
+
+
+# --- Bajo empuje ----------------------------------------------------------------------------
+
+def edelbaum_delta_v(*, r1_m: object, r2_m: object, delta_inclination_rad: object,
+                     mu_m3_s2: object) -> Decimal:
+    """Δv de Edelbaum entre circulares: √[v1²+v2²−2v1v2·cos((π/2)·Δi)] (aprox. óptima de
+    empuje continuo; Δi en [0, π]). Coplanar recupera |v2−v1|."""
+    r1, r2, mu = _pos(r1_m, "r1"), _pos(r2_m, "r2"), _pos(mu_m3_s2, "mu")
+    di = _dec(delta_inclination_rad, "Δi")
+    ctx = make_context()
+    if di < 0 or di > decimal_pi():
+        raise _fail(ControlStatus.INVALID, "Δi en [0, π]")
+    v1 = decimal_sqrt(ctx.divide(mu, r1))
+    v2 = decimal_sqrt(ctx.divide(mu, r2))
+    arg = ctx.multiply(ctx.divide(decimal_pi(), 2), di)
+    inside = ctx.subtract(ctx.add(ctx.multiply(v1, v1), ctx.multiply(v2, v2)),
+                          ctx.multiply(ctx.multiply(2, ctx.multiply(v1, v2)),
+                                       decimal_cos(arg)))
+    return decimal_sqrt(inside)
+
+
+def low_thrust_propellant_fraction(*, delta_v_m_s: object, isp_s: object) -> Decimal:
+    """Fracción de propelente 1 − exp(−Δv/(Isp·g0)) (masa constante en la espiral no se
+    modela durante el empuje; la fracción es el coste contable)."""
+    dv, isp = _nonneg(delta_v_m_s, "Δv"), _pos(isp_s, "Isp")
+    ctx = make_context()
+    return ctx.subtract(1, ctx.exp(ctx.minus(ctx.divide(dv, ctx.multiply(isp, _G0)))))
+
+
+@dataclass(frozen=True)
+class LowThrustSpiral:
+    transfer_time_s: Decimal
+    delta_v_m_s: Decimal
+    final_radius_m: Decimal
+    steps: int
+
+
+def low_thrust_spiral(*, r1_m: object, r2_m: object, mu_m3_s2: object,
+                      thrust_n: object, mass_kg: object, step_s: object,
+                      max_duration_s: object) -> LowThrustSpiral:
+    """Espiral coplanar de empuje tangencial constante (empuje/masa constantes, ley de
+    guiado tangencial pura) hasta cruzar r2; RK4 con el paso dado. Δv = a_t·t."""
+    r1, r2, mu = _pos(r1_m, "r1"), _pos(r2_m, "r2"), _pos(mu_m3_s2, "mu")
+    thrust, mass = _pos(thrust_n, "empuje"), _pos(mass_kg, "masa")
+    h = _pos(step_s, "paso")
+    max_t = _pos(max_duration_s, "duración máxima")
+    ctx = make_context()
+    at = ctx.divide(thrust, mass)
+    sign = _D(1) if r2 >= r1 else _D(-1)
+    # Estado circular inicial en el eje x, velocidad +y.
+    r = (r1, _D(0), _D(0))
+    v = (_D(0), decimal_sqrt(ctx.divide(mu, r1)), _D(0))
+
+    def accel(rr, vv):
+        rn = _norm(ctx, rr)
+        rn3 = ctx.multiply(ctx.multiply(rn, rn), rn)
+        a = _scale(ctx, rr, ctx.minus(ctx.divide(mu, rn3)))
+        rhat = _scale(ctx, rr, ctx.divide(1, rn))
+        tang = _sub(ctx, vv, _scale(ctx, rhat, _dot(ctx, vv, rhat)))
+        tn = _norm(ctx, tang)
+        if tn == 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "dirección tangencial indefinida")
+        return _add(ctx, a, _scale(ctx, tang, ctx.divide(ctx.multiply(sign, at), tn)))
+
+    t = _D(0)
+    steps = 0
+    prev_err = ctx.subtract(r1, r2)
+    while ctx.abs(t) < max_t:
+        # Un paso RK4.
+        k1r, k1v = v, accel(r, v)
+        k2r = _add(ctx, v, _scale(ctx, k1v, ctx.divide(h, 2)))
+        k2v = accel(_add(ctx, r, _scale(ctx, k1r, ctx.divide(h, 2))),
+                    _add(ctx, v, _scale(ctx, k1v, ctx.divide(h, 2))))
+        k3r = _add(ctx, v, _scale(ctx, k2v, ctx.divide(h, 2)))
+        k3v = accel(_add(ctx, r, _scale(ctx, k2r, ctx.divide(h, 2))),
+                    _add(ctx, v, _scale(ctx, k2v, ctx.divide(h, 2))))
+        k4r = _add(ctx, v, _scale(ctx, k3v, h))
+        k4v = accel(_add(ctx, r, _scale(ctx, k3r, h)), _add(ctx, v, _scale(ctx, k3v, h)))
+        r = tuple(ctx.add(r[i], ctx.multiply(h, ctx.divide(
+            ctx.add(ctx.add(k1r[i], ctx.multiply(2, k2r[i])),
+                    ctx.add(ctx.multiply(2, k3r[i]), k4r[i])), 6))) for i in range(3))
+        v = tuple(ctx.add(v[i], ctx.multiply(h, ctx.divide(
+            ctx.add(ctx.add(k1v[i], ctx.multiply(2, k2v[i])),
+                    ctx.add(ctx.multiply(2, k3v[i]), k4v[i])), 6))) for i in range(3))
+        t = ctx.add(t, h)
+        steps += 1
+        if steps > 2_000_000:
+            raise _fail(ControlStatus.UNSUPPORTED, "espiral sin completar (pasos)")
+        err = ctx.subtract(_norm(ctx, r), r2)
+        if (prev_err < 0 and err >= 0) or (prev_err > 0 and err <= 0) or err == 0:
+            if steps > 1:
+                break
+        prev_err = err
+    else:
+        raise _fail(ControlStatus.UNSUPPORTED, "espiral sin alcanzar r2 en la duración máxima")
+    return LowThrustSpiral(t, ctx.multiply(at, t), _norm(ctx, r), steps)
+
+
+# --- Movimiento relativo (Clohessy-Wiltshire) ----------------------------------------------
+
+def _cw_blocks(mean_motion: Decimal, dt: Decimal, ctx) -> tuple:
+    n = mean_motion
+    theta = ctx.multiply(n, dt)
+    c, s = decimal_cos(theta), decimal_sin(theta)
+    phi_rr = [(ctx.subtract(4, ctx.multiply(3, c)), _D(0), _D(0)),
+              (ctx.multiply(6, ctx.subtract(s, theta)), _D(1), _D(0)),
+              (_D(0), _D(0), c)]
+    phi_rv = [(ctx.divide(s, n), ctx.divide(ctx.multiply(2, ctx.subtract(1, c)), n), _D(0)),
+              (ctx.divide(ctx.multiply(2, ctx.subtract(c, 1)), n), ctx.divide(s, n), _D(0)),
+              (_D(0), _D(0), ctx.divide(s, n))]
+    phi_vr = [(ctx.multiply(ctx.multiply(3, n), s), _D(0), _D(0)),
+              (ctx.multiply(ctx.multiply(6, n), ctx.subtract(c, 1)), _D(0), _D(0)),
+              (_D(0), _D(0), ctx.minus(ctx.multiply(n, s)))]
+    phi_vv = [(c, ctx.multiply(2, s), _D(0)),
+              (ctx.multiply(-2, s), c, _D(0)),
+              (_D(0), _D(0), c)]
+    return phi_rr, phi_rv, phi_vr, phi_vv
+
+
+def clohessy_wiltshire_state(rel_r0_m: tuple, rel_v0_m_s: tuple, *, dt_s: object,
+                             mean_motion_rad_s: object) -> tuple:
+    """Estado relativo CW tras dt (marco LVLH: x radial, y a lo largo, z cruzado; órbita
+    de referencia circular). Devuelve (r, v). Linealizado: válido cerca de la referencia."""
+    r0 = _vec3(rel_r0_m, "r0 relativo")
+    v0 = _vec3(rel_v0_m_s, "v0 relativo")
+    dt = _dec(dt_s, "dt")
+    n = _pos(mean_motion_rad_s, "movimiento medio")
+    ctx = make_context()
+    phi_rr, phi_rv, phi_vr, phi_vv = _cw_blocks(n, dt, ctx)
+
+    def apply(block_a, block_b):
+        return tuple(ctx.add(sum((ctx.multiply(block_a[i][k], r0[k]) for k in range(3)), _D(0)),
+                             sum((ctx.multiply(block_b[i][k], v0[k]) for k in range(3)), _D(0)))
+                     for i in range(3))
+
+    return apply(phi_rr, phi_rv), apply(phi_vr, phi_vv)
+
+
+@dataclass(frozen=True)
+class CwRendezvous:
+    dv1_m_s: Decimal
+    dv2_m_s: Decimal
+    total_dv_m_s: Decimal
+    required_initial_velocity_m_s: tuple
+    predicted_final_velocity_m_s: tuple
+
+
+def cw_rendezvous(rel_r0_m: tuple, rel_v0_m_s: tuple, rel_rf_m: tuple,
+                  rel_vf_m: tuple, *, dt_s: object,
+                  mean_motion_rad_s: object) -> CwRendezvous:
+    """Dos impulsos CW: v0 necesaria para llegar a rf en dt (Φrv⁻¹) y Δv de llegada contra
+    vf pedida. Φrv singular (p. ej. dt = período completo) -> UNSUPPORTED."""
+    r0 = _vec3(rel_r0_m, "r0")
+    v0 = _vec3(rel_v0_m_s, "v0")
+    rf = _vec3(rel_rf_m, "rf")
+    vf = _vec3(rel_vf_m, "vf")
+    dt = _pos(dt_s, "dt")
+    n = _pos(mean_motion_rad_s, "movimiento medio")
+    ctx = make_context()
+    phi_rr, phi_rv, phi_vr, phi_vv = _cw_blocks(n, dt, ctx)
+    rhs = [ctx.subtract(rf[i], sum((ctx.multiply(phi_rr[i][k], r0[k]) for k in range(3)), _D(0)))
+           for i in range(3)]
+    v0_req = _solve([list(row) for row in phi_rv], rhs, ctx)
+    vf_pred = tuple(ctx.add(sum((ctx.multiply(phi_vr[i][k], r0[k]) for k in range(3)), _D(0)),
+                            sum((ctx.multiply(phi_vv[i][k], v0_req[k]) for k in range(3)), _D(0)))
+                    for i in range(3))
+    dv1 = _norm(ctx, _sub(ctx, tuple(v0_req), v0))
+    dv2 = _norm(ctx, _sub(ctx, vf, vf_pred))
+    return CwRendezvous(dv1, dv2, ctx.add(dv1, dv2), tuple(v0_req), vf_pred)
+
+
+# --- Probabilidad de colisión (plano de encuentro) -----------------------------------------
+
+@dataclass(frozen=True)
+class CollisionProbability:
+    probability: Decimal
+    miss_distance_m: Decimal
+    encounter_covariance_m2: tuple
+    method: str = "integral gaussiana 2D sobre el disco de radio duro (polar Simpson/trapecio)"
+
+
+def _mat3(value: object, label: str) -> tuple:
+    rows = tuple(tuple(_dec(v, label) for v in row) for row in value)
+    if len(rows) != 3 or any(len(r) != 3 for r in rows):
+        raise _fail(ControlStatus.INVALID, f"{label}: matriz 3x3")
+    return rows
+
+
+def collision_probability(*, relative_position_m: tuple, relative_velocity_m_s: tuple,
+                          covariance_primary_m2: tuple,
+                          covariance_secondary_m2: tuple,
+                          hard_body_radius_m: object) -> CollisionProbability:
+    """Pc en el plano de encuentro (Foster): integral de la gaussiana 2D (media = vector
+    de máximo acercamiento proyectado, covarianza = suma proyectada) sobre el disco de
+    radio duro combinado. Integración polar: Simpson en ρ (24 paneles) × trapecio en θ
+    (180 puntos, periódica). Covarianzas 3x3 y velocidad relativa como datos."""
+    rel_r = _vec3(relative_position_m, "posición relativa")
+    rel_v = _vec3(relative_velocity_m_s, "velocidad relativa")
+    rhb = _pos(hard_body_radius_m, "radio duro combinado")
+    c1, c2 = _mat3(covariance_primary_m2, "covarianza primaria"), \
+        _mat3(covariance_secondary_m2, "covarianza secundaria")
+    ctx = make_context()
+    vhat = _unit(ctx, rel_v, "velocidad relativa")
+    seed = (_D(1), _D(0), _D(0)) if ctx.abs(vhat[0]) < _D("0.9") else (_D(0), _D(1), _D(0))
+    e1 = _unit(ctx, _sub(ctx, seed, _scale(ctx, vhat, _dot(ctx, seed, vhat))), "base e1")
+    e2 = _cross(ctx, vhat, e1)
+    b = (_dot(ctx, rel_r, e1), _dot(ctx, rel_r, e2))
+    miss = decimal_sqrt(ctx.add(ctx.multiply(b[0], b[0]), ctx.multiply(b[1], b[1])))
+
+    # Suma 3x3 y proyección P·Σ·Pᵀ con P de filas e1, e2.
+    total3 = [[ctx.add(c1[i][j], c2[i][j]) for j in range(3)] for i in range(3)]
+    basis = (e1, e2)
+    cov2 = [[_D(0)] * 2 for _ in range(2)]
+    for a in range(2):
+        for bb in range(2):
+            acc = _D(0)
+            for i in range(3):
+                for j in range(3):
+                    acc = ctx.add(acc, ctx.multiply(ctx.multiply(basis[a][i], basis[bb][j]),
+                                                    total3[i][j]))
+            cov2[a][bb] = acc
+    det = ctx.subtract(ctx.multiply(cov2[0][0], cov2[1][1]),
+                       ctx.multiply(cov2[0][1], cov2[1][0]))
+    if det <= 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "covarianza del encuentro no definida positiva")
+    inv = [[ctx.divide(cov2[1][1], det), ctx.minus(ctx.divide(cov2[0][1], det))],
+           [ctx.minus(ctx.divide(cov2[1][0], det)), ctx.divide(cov2[0][0], det)]]
+    norm_const = ctx.divide(1, ctx.multiply(ctx.multiply(2, decimal_pi()), decimal_sqrt(det)))
+    n_rho, n_theta = 24, 180
+    h_rho = ctx.divide(rhb, n_rho)
+    h_theta = ctx.divide(ctx.multiply(2, decimal_pi()), n_theta)
+    total = _D(0)
+    for it in range(n_theta):
+        theta = ctx.multiply(h_theta, it)
+        ct, st = decimal_cos(theta), decimal_sin(theta)
+        inner = _D(0)
+        for ir in range(n_rho + 1):
+            rho = ctx.multiply(h_rho, ir)
+            x = ctx.multiply(rho, ct)
+            y = ctx.multiply(rho, st)
+            dx = ctx.subtract(x, b[0])
+            dy = ctx.subtract(y, b[1])
+            quad = ctx.add(ctx.add(ctx.multiply(ctx.multiply(inv[0][0], dx), dx),
+                                   ctx.multiply(ctx.multiply(
+                                       ctx.add(inv[0][1], inv[1][0]), dx), dy)),
+                           ctx.multiply(ctx.multiply(inv[1][1], dy), dy))
+            dens = ctx.multiply(norm_const, ctx.exp(ctx.minus(ctx.divide(quad, 2))))
+            w = 1 if ir in (0, n_rho) else (4 if ir % 2 else 2)
+            inner = ctx.add(inner, ctx.multiply(w, ctx.multiply(dens, rho)))
+        total = ctx.add(total, inner)
+    prob = ctx.multiply(ctx.multiply(total, ctx.divide(h_rho, 3)), h_theta)
+    return CollisionProbability(prob, miss, tuple(tuple(row) for row in cov2))
+
+
+# --- Determinación orbital batch (rangos, dos cuerpos) --------------------------------------
+
+@dataclass(frozen=True)
+class OrbitDetermination:
+    r_vec_m: tuple
+    v_vec_m_s: tuple
+    covariance: tuple
+    rms_residual_m: Decimal
+    iterations: int
+    variance_estimate_m2: Decimal
+
+
+def batch_orbit_determination(*, station_positions_m: tuple, measurement_times_s: tuple,
+                              measured_ranges_m: tuple, initial_r_m: tuple,
+                              initial_v_m_s: tuple, mu_m3_s2: object,
+                              max_iterations: int = 20) -> OrbitDetermination:
+    """Batch Gauss-Newton sobre el estado inicial (epoch t=0) desde rangos a estaciones
+    fijas en el marco inercial (limitación declarada: sin rotación terrestre). Propaga
+    dos cuerpos (Kepler universal) y jacobiano por diferencias finitas hacia adelante.
+    La varianza se estima de los residuos si hay grados de libertad; si m=6, unitaria."""
+    mu = _pos(mu_m3_s2, "mu")
+    stations = [_vec3(s, "estación") for s in station_positions_m]
+    times = [_dec(t, "tiempo de medida") for t in measurement_times_s]
+    ranges = [_pos(r, "rango medido") for r in measured_ranges_m]
+    if not (len(stations) == len(times) == len(ranges)):
+        raise _fail(ControlStatus.INVALID, "una estación y un rango por medida")
+    if len(times) < 6:
+        raise _fail(ControlStatus.INVALID, "hacen falta ≥ 6 medidas para 6 incógnitas")
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) \
+            or max_iterations < 1:
+        raise _fail(ControlStatus.INVALID, "max_iterations: entero ≥ 1")
+    ctx = make_context()
+    state = list(_vec3(initial_r_m, "r inicial")) + list(_vec3(initial_v_m_s, "v inicial"))
+    steps_fd = [_D("0.5"), _D("0.5"), _D("0.5"),
+                _D("0.0005"), _D("0.0005"), _D("0.0005")]
+
+    def ranges_of(st):
+        out = []
+        for s, t in zip(stations, times):
+            prop = propagate_state(tuple(st[:3]), tuple(st[3:]), t, mu)
+            r_t = _vec3(prop.r_vec, "r(t)")
+            out.append(_norm(ctx, _sub(ctx, r_t, s)))
+        return out
+
+    base_ranges = ranges_of(state)
+    iterations = 0
+    converged = False
+    for it in range(1, max_iterations + 1):
+        iterations = it
+        res = [ctx.subtract(base_ranges[i], ranges[i]) for i in range(len(times))]
+        jac = [[_D(0)] * 6 for _ in range(len(times))]
+        for k in range(6):
+            perturbed = list(state)
+            perturbed[k] = ctx.add(perturbed[k], steps_fd[k])
+            pr = ranges_of(perturbed)
+            for i in range(len(times)):
+                jac[i][k] = ctx.divide(ctx.subtract(pr[i], base_ranges[i]), steps_fd[k])
+        ata = [[sum((ctx.multiply(jac[i][a], jac[i][bb]) for i in range(len(times))), _D(0))
+                for bb in range(6)] for a in range(6)]
+        atg = [sum((ctx.multiply(jac[i][a], res[i]) for i in range(len(times))), _D(0))
+               for a in range(6)]
+        delta = _solve([list(row) for row in ata], [ctx.minus(v) for v in atg], ctx)
+        state = [ctx.add(state[i], delta[i]) for i in range(6)]
+        base_ranges = ranges_of(state)
+        if max(ctx.abs(v) for v in delta[:3]) < _D("1E-7") and \
+                max(ctx.abs(v) for v in delta[3:]) < _D("1E-10"):
+            converged = True
+            break
+    if not converged:
+        raise _fail(ControlStatus.UNSUPPORTED, "batch OD sin convergencia")
+    res = [ctx.subtract(base_ranges[i], ranges[i]) for i in range(len(times))]
+    rss = sum((ctx.multiply(v, v) for v in res), _D(0))
+    rms = decimal_sqrt(ctx.divide(rss, len(times)))
+    jac = [[_D(0)] * 6 for _ in range(len(times))]
+    for k in range(6):
+        perturbed = list(state)
+        perturbed[k] = ctx.add(perturbed[k], steps_fd[k])
+        pr = ranges_of(perturbed)
+        for i in range(len(times)):
+            jac[i][k] = ctx.divide(ctx.subtract(pr[i], base_ranges[i]), steps_fd[k])
+    ata = [[sum((ctx.multiply(jac[i][a], jac[i][bb]) for i in range(len(times))), _D(0))
+            for bb in range(6)] for a in range(6)]
+    cov_unit = _invert_matrix([list(row) for row in ata], ctx)
+    dof = len(times) - 6
+    variance = ctx.divide(rss, dof) if dof > 0 else _D(1)
+    cov = tuple(tuple(ctx.multiply(variance, v) for v in row) for row in cov_unit)
+    return OrbitDetermination(tuple(state[:3]), tuple(state[3:]), cov, rms,
+                              iterations, variance)
+
+
+# --- Constelaciones de Walker ----------------------------------------------------------------
+
+@dataclass(frozen=True)
+class WalkerSatellite:
+    index: int
+    plane: int
+    slot_in_plane: int
+    a_m: Decimal
+    inclination_rad: Decimal
+    raan_rad: Decimal
+    mean_anomaly_rad: Decimal
+
+
+def walker_constellation(*, total_satellites: int, num_planes: int, altitude_m: object,
+                         inclination_rad: object, pattern: str, phasing: int,
+                         body_radius_m: object) -> tuple:
+    """Constelación de Walker T/P/S (T total, P planos, S por plano = T/P, F = phasing):
+    ΔΩ = 2π/P (delta) o π/P (estrella, planos sobre 180°); M0(p,s) = 2πs/S + F·2πp/T.
+    Circular a la altitud dada. Devuelve los elementos por satélite."""
+    for label, val in (("total", total_satellites), ("planos", num_planes),
+                       ("phasing", phasing)):
+        if isinstance(val, bool) or not isinstance(val, int):
+            raise _fail(ControlStatus.INVALID, f"{label}: entero")
+    if pattern not in ("delta", "star"):
+        raise _fail(ControlStatus.INVALID, "pattern: 'delta' o 'star'")
+    if num_planes < 1 or total_satellites < num_planes or total_satellites % num_planes:
+        raise _fail(ControlStatus.INVALID, "T debe ser múltiplo de P y ≥ P")
+    if not (0 <= phasing < num_planes):
+        raise _fail(ControlStatus.INVALID, "F en [0, P)")
+    alt = _pos(altitude_m, "altitud")
+    rb = _pos(body_radius_m, "radio del cuerpo")
+    inc = _dec(inclination_rad, "inclinación")
+    ctx = make_context()
+    if inc < 0 or inc > decimal_pi():
+        raise _fail(ControlStatus.INVALID, "inclinación en [0, π]")
+    per_plane = total_satellites // num_planes
+    a = ctx.add(rb, alt)
+    span = decimal_pi() if pattern == "star" else ctx.multiply(2, decimal_pi())
+    draan = ctx.divide(span, num_planes)
+    sats = []
+    idx = 0
+    for p in range(num_planes):
+        for s in range(per_plane):
+            m0 = ctx.add(ctx.divide(ctx.multiply(ctx.multiply(2, decimal_pi()), s), per_plane),
+                         ctx.divide(ctx.multiply(ctx.multiply(
+                             ctx.multiply(2, decimal_pi()), phasing), p), total_satellites))
+            sats.append(WalkerSatellite(idx, p, s, a, inc, ctx.multiply(draan, p),
+                                        ctx.remainder(m0, ctx.multiply(2, decimal_pi()))))
+            idx += 1
+    return tuple(sats)
+
+
+def walker_satellite_position_m(sat: WalkerSatellite) -> tuple:
+    """Posición ECI de un satélite Walker circular en el epoch (M = M0, selección ω=0)."""
+    ctx = make_context()
+    r = sat.a_m
+    u = sat.mean_anomaly_rad
+    co, so = decimal_cos(sat.raan_rad), decimal_sin(sat.raan_rad)
+    ci, si = decimal_cos(sat.inclination_rad), decimal_sin(sat.inclination_rad)
+    cu, su = decimal_cos(u), decimal_sin(u)
+    return (
+        ctx.multiply(r, ctx.subtract(ctx.multiply(co, cu),
+                                     ctx.multiply(ctx.multiply(so, su), ci))),
+        ctx.multiply(r, ctx.add(ctx.multiply(so, cu),
+                                ctx.multiply(ctx.multiply(co, su), ci))),
+        ctx.multiply(r, ctx.multiply(su, si)),
+    )
+
+
+def walker_coverage_fraction(satellites: tuple, *, altitude_m: object,
+                             body_radius_m: object, min_elevation_rad: object,
+                             latitude_step_deg: object = 5,
+                             longitude_step_deg: object = 5) -> Decimal:
+    """Fracción muestreada de la esfera cubierta en el epoch (instantánea): rejilla
+    lat/lon inercial con el paso dado; un punto está cubierto si algún satélite está a
+    ángulo central ≤ λmax (de ``ground.coverage`` para la elevación mínima)."""
+    from academic_core.domain.circuits.orbital.ground import coverage as _coverage
+    alt = _pos(altitude_m, "altitud")
+    rb = _pos(body_radius_m, "radio")
+    elev = _dec(min_elevation_rad, "elevación mínima")
+    lat_step = _pos(latitude_step_deg, "paso de latitud")
+    lon_step = _pos(longitude_step_deg, "paso de longitud")
+    ctx = make_context()
+    lam_max = _coverage(alt, elev, rb).central_angle_rad
+    cos_lam = decimal_cos(lam_max)
+    sat_units = []
+    for sat in satellites:
+        pos = walker_satellite_position_m(sat)
+        sat_units.append(_unit(ctx, pos, "satélite"))
+    deg = ctx.divide(decimal_pi(), 180)
+    n_lat = int(ctx.divide(_D(160), lat_step)) + 1
+    n_lon = int(ctx.divide(_D(360), lon_step))
+    covered = total = 0
+    for ilat in range(n_lat):
+        lat_deg = ctx.add(_D(-80), ctx.multiply(_D(ilat), lat_step))
+        if lat_deg > 80:
+            break
+        lat = ctx.multiply(lat_deg, deg)
+        clat, slat = decimal_cos(lat), decimal_sin(lat)
+        for ilon in range(n_lon):
+            lon = ctx.multiply(ctx.multiply(_D(ilon), lon_step), deg)
+            point = (ctx.multiply(clat, decimal_cos(lon)),
+                     ctx.multiply(clat, decimal_sin(lon)), slat)
+            total += 1
+            if any(_dot(ctx, point, s) >= cos_lam for s in sat_units):
+                covered += 1
+    if total == 0:
+        raise _fail(ControlStatus.INVALID, "rejilla vacía")
+    return ctx.divide(_D(covered), total)
+
+
+# --- TLE / secular (SGP4-lite declarado) ----------------------------------------------------
+
+@dataclass(frozen=True)
+class TleElements:
+    epoch_julian_date: Decimal
+    epoch_year: int
+    mean_motion_rev_day: Decimal
+    eccentricity: Decimal
+    inclination_rad: Decimal
+    raan_rad: Decimal
+    arg_perigee_rad: Decimal
+    mean_anomaly_rad: Decimal
+    bstar_1_per_earth_radius: Decimal
+
+
+def _jdn(year: int, month: int, day: int) -> int:
+    a = (14 - month) // 12
+    y = year + 4800 - a
+    m = month + 12 * a - 3
+    return day + (153 * m + 2) // 5 + 365 * y + y // 4 - y // 100 + y // 400 - 32045
+
+
+def _parse_bstar(field: str) -> Decimal:
+    f = field.strip()
+    if not f:
+        return _D(0)
+    exp_marker = len(f) - 2
+    mantissa_digits = f[:exp_marker].replace(".", "").replace("+", "").replace("-", "")
+    sign = _D(-1) if f.startswith("-") else _D(1)
+    exponent = int(f[exp_marker:exp_marker + 2])
+    ctx = make_context()
+    return ctx.multiply(sign, ctx.multiply(
+        _D(int(mantissa_digits)) / _D(100000), ctx.power(_D(10), exponent)))
+
+
+def parse_tle(line1: str, line2: str) -> TleElements:
+    """Parseo TLE por columnas estándar (epoch, movimiento medio, e, i, Ω, ω, M, Bstar).
+    Bstar: notación implícita ±0.ddddd×10^±e. Año de 2 dígitos: 57–99 → 19xx, 00–56 → 20xx."""
+    if len(line1) < 61 or len(line2) < 63:
+        raise _fail(ControlStatus.INVALID, "líneas TLE demasiado cortas")
+    ctx = make_context()
+    deg2rad = ctx.divide(decimal_pi(), 180)
+    year2 = int(line1[18:20])
+    year = 1900 + year2 if year2 >= 57 else 2000 + year2
+    doy = _D(line1[20:32].strip())
+    epoch_jd = _D(_jdn(year, 1, 1)) - _D("0.5") + (doy - 1)
+    ecc = _D("0." + line2[26:33].strip())
+    return TleElements(
+        epoch_julian_date=epoch_jd,
+        epoch_year=year,
+        mean_motion_rev_day=_D(line2[52:63].strip()),
+        eccentricity=ecc,
+        inclination_rad=ctx.multiply(_D(line2[8:16].strip()), deg2rad),
+        raan_rad=ctx.multiply(_D(line2[17:25].strip()), deg2rad),
+        arg_perigee_rad=ctx.multiply(_D(line2[34:42].strip()), deg2rad),
+        mean_anomaly_rad=ctx.multiply(_D(line2[43:51].strip()), deg2rad),
+        bstar_1_per_earth_radius=_parse_bstar(line1[53:61]),
+    )
+
+
+@dataclass(frozen=True)
+class SecularElements:
+    """Elementos tras propagación secular J2 (SGP4-lite): a de Kepler del movimiento
+    medio del TLE, Ω/ω por tasas seculares de primer orden (``j2_rates``), M a ritmo
+    kepleriano. Sin cortoperiódicos, sin arrastre (Bstar no aplicado), sin resonancia."""
+    a_m: Decimal
+    eccentricity: Decimal
+    inclination_rad: Decimal
+    raan_rad: Decimal
+    arg_perigee_rad: Decimal
+    mean_anomaly_rad: Decimal
+
+
+def _cbrt(x: Decimal) -> Decimal:
+    """Raíz cúbica real: potencia fraccionaria Decimal + Newton sobre |x| (12 pasos)."""
+    ctx = make_context()
+    if x == 0:
+        return _D(0)
+    ax = ctx.abs(x)
+    y = ctx.power(ax, _D("0.3333333333333333333333333333333333333333333333333333"))
+    for _ in range(12):
+        y = ctx.divide(ctx.add(ctx.multiply(2, y), ctx.divide(ax, ctx.multiply(y, y))), 3)
+    return y if x > 0 else ctx.minus(y)
+
+
+def tle_secular_propagate(tle: TleElements, *, dt_s: object, mu_m3_s2: object,
+                          j2: object, body_radius_m: object) -> SecularElements:
+    """Secular J2 sobre los elementos medios del TLE (ver ``SecularElements``)."""
+    dt = _dec(dt_s, "dt")
+    mu = _pos(mu_m3_s2, "mu")
+    ctx = make_context()
+    n_rev_day = _pos(tle.mean_motion_rev_day, "movimiento medio")
+    n = ctx.divide(ctx.multiply(ctx.multiply(2, decimal_pi()), n_rev_day), 86400)
+    a = _cbrt(ctx.divide(mu, ctx.multiply(n, n)))
+    rates = j2_rates(a, tle.eccentricity, tle.inclination_rad, mu,
+                     _pos(body_radius_m, "radio"), _pos(j2, "J2"))
+    deg2rad = ctx.divide(decimal_pi(), 180)
+    days = ctx.divide(dt, 86400)
+    two_pi = ctx.multiply(2, decimal_pi())
+
+    def wrap(x: Decimal) -> Decimal:
+        y = ctx.remainder(x, two_pi)
+        return ctx.add(y, two_pi) if y < 0 else y
+
+    raan = wrap(ctx.add(tle.raan_rad, ctx.multiply(
+        ctx.multiply(rates.raan_rate_deg_day, deg2rad), days)))
+    argp = wrap(ctx.add(tle.arg_perigee_rad, ctx.multiply(
+        ctx.multiply(rates.perigee_rate_deg_day, deg2rad), days)))
+    mean_anom = wrap(ctx.add(tle.mean_anomaly_rad, ctx.multiply(n, dt)))
+    return SecularElements(a, tle.eccentricity, tle.inclination_rad, raan, argp, mean_anom)
+
+
+# --- Actitud: cuaterniones, campo dipolar, rueda de reacción --------------------------------
+
+def _q_norm(ctx, q: tuple) -> Decimal:
+    return decimal_sqrt(sum((ctx.multiply(v, v) for v in q), _D(0)))
+
+
+def _q_mul(ctx, a: tuple, b: tuple) -> tuple:
+    aw, ax, ay, az = a
+    bw, bx, by, bz = b
+    return (
+        ctx.subtract(ctx.subtract(ctx.multiply(aw, bw), ctx.multiply(ax, bx)),
+                     ctx.add(ctx.multiply(ay, by), ctx.multiply(az, bz))),
+        ctx.add(ctx.add(ctx.multiply(aw, bx), ctx.multiply(ax, bw)),
+                ctx.subtract(ctx.multiply(ay, bz), ctx.multiply(az, by))),
+        ctx.add(ctx.add(ctx.multiply(aw, by), ctx.multiply(ay, bw)),
+                ctx.subtract(ctx.multiply(az, bx), ctx.multiply(ax, bz))),
+        ctx.add(ctx.add(ctx.multiply(aw, bz), ctx.multiply(az, bw)),
+                ctx.subtract(ctx.multiply(ax, by), ctx.multiply(ay, bx))),
+    )
+
+
+def quaternion_propagate_constant_omega(q0_wxyz: tuple, omega_body_rad_s: tuple,
+                                        dt_s: object) -> tuple:
+    """q(t) = q0 ⊗ exp(ω·dt/2) para ω constante en el cuerpo (marco ω×q a la derecha:
+    incremento en cuerpo). q se normaliza a la entrada (declarado). Devuelve (w,x,y,z)."""
+    q = tuple(_dec(v, "cuaternión") for v in q0_wxyz)
+    if len(q) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión (w,x,y,z)")
+    omega = _vec3(omega_body_rad_s, "velocidad angular del cuerpo")
+    dt = _dec(dt_s, "dt")
+    ctx = make_context()
+    qn = _q_norm(ctx, q)
+    if qn == 0:
+        raise _fail(ControlStatus.INVALID, "cuaternión nulo")
+    q = tuple(ctx.divide(v, qn) for v in q)
+    wn = _norm(ctx, omega)
+    half = ctx.divide(ctx.multiply(wn, dt), 2)
+    c = decimal_cos(half)
+    if wn == 0:
+        dq = (_D(1), _D(0), _D(0), _D(0))
+    else:
+        s = ctx.divide(decimal_sin(half), wn)
+        dq = (c, ctx.multiply(s, omega[0]), ctx.multiply(s, omega[1]),
+              ctx.multiply(s, omega[2]))
+    out = _q_mul(ctx, q, dq)
+    on = _q_norm(ctx, out)
+    return tuple(ctx.divide(v, on) for v in out)
+
+
+def quaternion_rotate_vector(q_wxyz: tuple, vec: tuple) -> tuple:
+    """Rota vec por el cuaternión unitario q: v' = q v q⁻¹ (componente vectorial)."""
+    ctx = make_context()
+    q = tuple(_dec(v, "cuaternión") for v in q_wxyz)
+    if len(q) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión (w,x,y,z)")
+    qn = _q_norm(ctx, q)
+    if qn == 0:
+        raise _fail(ControlStatus.INVALID, "cuaternión nulo")
+    q = tuple(ctx.divide(v, qn) for v in q)
+    conj = (q[0], ctx.minus(q[1]), ctx.minus(q[2]), ctx.minus(q[3]))
+    vq = _q_mul(ctx, q, (_D(0),) + _vec3(vec, "vector"))
+    out = _q_mul(ctx, vq, conj)
+    return out[1:]
+
+
+def earth_dipole_field_tesla(r_vec_m: tuple, dipole_moment_a_m2: tuple) -> tuple:
+    """Campo dipolar terrestre B = (μ0/4π r³)[3r̂(r̂·m) − m], m vector dado (A·m²)."""
+    r = _vec3(r_vec_m, "posición")
+    m = _vec3(dipole_moment_a_m2, "momento dipolar")
+    ctx = make_context()
+    rn = _norm(ctx, r)
+    if rn == 0:
+        raise _fail(ControlStatus.INVALID, "posición nula")
+    rhat = _scale(ctx, r, ctx.divide(1, rn))
+    rm = _dot(ctx, rhat, m)
+    field = _sub(ctx, _scale(ctx, rhat, ctx.multiply(3, rm)), m)
+    coef = ctx.divide(_MU0_OVER_4PI, ctx.multiply(ctx.multiply(rn, rn), rn))
+    return _scale(ctx, field, coef)
+
+
+def magnetic_torque_n_m(dipole_moment_a_m2: tuple, field_tesla: tuple) -> tuple:
+    """Par magnético τ = m × B (N·m)."""
+    ctx = make_context()
+    return _cross(ctx, _vec3(dipole_moment_a_m2, "momento"), _vec3(field_tesla, "campo"))
+
+
+@dataclass(frozen=True)
+class ReactionWheelSizing:
+    stored_momentum_n_m_s: Decimal
+    required_wheel_speed_rad_s: Decimal
+
+
+def reaction_wheel_sizing(*, disturbance_torque_n_m: object, accumulation_time_s: object,
+                          wheel_inertia_kg_m2: object) -> ReactionWheelSizing:
+    """Rueda para acumular el momento de un par de perturbación constante durante un
+    tiempo: h = τ·t; velocidad mínima ω = h/I de la rueda dada."""
+    tau = _nonneg(disturbance_torque_n_m, "par de perturbación")
+    t = _nonneg(accumulation_time_s, "tiempo de acumulación")
+    inertia = _pos(wheel_inertia_kg_m2, "inercia de la rueda")
+    ctx = make_context()
+    h = ctx.multiply(tau, t)
+    return ReactionWheelSizing(h, ctx.divide(h, inertia))
+
+
+# --- EPS y térmica básicas -------------------------------------------------------------------
+
+def battery_capacity_ah(*, load_w: object, eclipse_duration_s: object,
+                        depth_of_discharge: object, discharge_efficiency: object,
+                        bus_voltage_v: object) -> Decimal:
+    """Capacidad de batería (Ah) para sostener la carga en eclipse: P·t/(DoD·η·V·3600)."""
+    power = _nonneg(load_w, "carga")
+    t = _nonneg(eclipse_duration_s, "duración del eclipse")
+    dod = _dec(depth_of_discharge, "profundidad de descarga")
+    eff = _dec(discharge_efficiency, "eficiencia de descarga")
+    volts = _pos(bus_voltage_v, "tensión del bus")
+    if not (0 < dod <= 1) or not (0 < eff <= 1):
+        raise _fail(ControlStatus.INVALID, "DoD y eficiencia en (0, 1]")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(ctx.multiply(power, t), 1),
+                      ctx.multiply(ctx.multiply(ctx.multiply(dod, eff), volts), 3600))
+
+
+def solar_array_area_m2(*, required_power_w: object, cell_efficiency: object,
+                        packing_factor: object = 1, pointing_cos: object = 1,
+                        degradation_factor: object = 1,
+                        solar_constant_w_m2: object = _D("1361")) -> Decimal:
+    """Área de panel (m²) para la potencia requerida: P/(S·η·f_pack·cos·f_deg)."""
+    power = _pos(required_power_w, "potencia requerida")
+    eff = _dec(cell_efficiency, "eficiencia de célula")
+    pack = _dec(packing_factor, "factor de empaquetado")
+    cosi = _dec(pointing_cos, "coseno de incidencia")
+    degr = _dec(degradation_factor, "factor de degradación")
+    solar = _pos(solar_constant_w_m2, "constante solar")
+    if not (0 < eff <= 1 and 0 < pack <= 1 and 0 < cosi <= 1 and 0 < degr <= 1):
+        raise _fail(ControlStatus.INVALID, "factores en (0, 1]")
+    ctx = make_context()
+    return ctx.divide(power, ctx.multiply(ctx.multiply(ctx.multiply(solar, eff), pack),
+                                          ctx.multiply(cosi, degr)))
+
+
+def flat_plate_temperature_k(*, absorptivity: object, emissivity: object,
+                             absorbed_flux_w_m2: object,
+                             emitting_sides: int = 2) -> Decimal:
+    """Equilibrio radiativo de placa plana: T = [α·S/(ε·σ·N_p_caras)]^{1/4} (K)."""
+    alpha = _dec(absorptivity, "absortividad")
+    eps = _dec(emissivity, "emisividad")
+    flux = _nonneg(absorbed_flux_w_m2, "flujo absorbido")
+    if isinstance(emitting_sides, bool) or emitting_sides not in (1, 2):
+        raise _fail(ControlStatus.INVALID, "emitting_sides: 1 o 2")
+    if not (0 < alpha <= 1) or not (0 < eps <= 1):
+        raise _fail(ControlStatus.INVALID, "α y ε en (0, 1]")
+    ctx = make_context()
+    ratio = ctx.divide(ctx.multiply(alpha, flux),
+                       ctx.multiply(ctx.multiply(eps, _SIGMA_SB), emitting_sides))
+    return ctx.power(ratio, _D("0.25"))
+
+
+@dataclass(frozen=True)
+class CircularDecayResult:
+    final_altitude_m: Decimal
+    final_semimajor_m: Decimal
+    steps: int
+
+
+def circular_orbit_decay(*, initial_altitude_m: object, duration_s: object,
+                         ballistic_coefficient_kg_m2: object,
+                         density_reference_kg_m3: object,
+                         density_reference_altitude_m: object,
+                         density_scale_height_m: object, mu_m3_s2: object,
+                         body_radius_m: object, step_s: object) -> CircularDecayResult:
+    """Decaimiento circular numérico (RK4 sobre a): ȧ = −ρ·v³·a²/(μ·B), v = √(μ/a), con
+    atmósfera exponencial de referencia dada. Complementa a ``drag_decay`` (por vuelta)."""
+    alt = _dec(initial_altitude_m, "altitud inicial")
+    duration = _nonneg(duration_s, "duración")
+    bcoef = _pos(ballistic_coefficient_kg_m2, "coeficiente balístico")
+    mu = _pos(mu_m3_s2, "mu")
+    rb = _pos(body_radius_m, "radio del cuerpo")
+    h = _pos(step_s, "paso")
+    ctx = make_context()
+    a = ctx.add(rb, alt)
+
+    def deriv(aa: Decimal) -> Decimal:
+        rho = exponential_density_kg_m3(
+            altitude_m=ctx.subtract(aa, rb),
+            reference_altitude_m=density_reference_altitude_m,
+            reference_density_kg_m3=density_reference_kg_m3,
+            scale_height_m=density_scale_height_m)
+        v = decimal_sqrt(ctx.divide(mu, aa))
+        return ctx.minus(ctx.divide(
+            ctx.multiply(ctx.multiply(rho, ctx.power(v, 3)), ctx.multiply(aa, aa)),
+            ctx.multiply(mu, bcoef)))
+
+    if duration == 0:
+        return CircularDecayResult(alt, a, 0)
+    steps = _steps_for(duration, h)
+    if steps > 2_000_000:
+        raise _fail(ControlStatus.UNSUPPORTED, "demasiados pasos de decaimiento")
+    hh = ctx.divide(duration, steps)
+    for _ in range(steps):
+        k1 = deriv(a)
+        k2 = deriv(ctx.add(a, ctx.multiply(ctx.divide(hh, 2), k1)))
+        k3 = deriv(ctx.add(a, ctx.multiply(ctx.divide(hh, 2), k2)))
+        k4 = deriv(ctx.add(a, ctx.multiply(hh, k3)))
+        a = ctx.add(a, ctx.multiply(hh, ctx.divide(
+            ctx.add(ctx.add(k1, ctx.multiply(2, k2)), ctx.add(ctx.multiply(2, k3), k4)), 6)))
+        if a <= rb:
+            raise _fail(ControlStatus.UNSUPPORTED, "la órbita alcanza la superficie en el intervalo")
+    return CircularDecayResult(ctx.subtract(a, rb), a, steps)

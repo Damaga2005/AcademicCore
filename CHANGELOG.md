@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: motor avanzado completo (sin certificar)
+
+- Enlace: Q de Marcum + outage Rice, DOP/covarianza GNSS, ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida, TWTA con memoria, presupuesto FSOC, coherencia/OFDM. Órbita: fuerzas componibles (J2/arrastre/SRP/tercer cuerpo) + RK4, Edelbaum+espiral, Clohessy-Wiltshire+rendezvous, Pc 2D, OD batch por rangos, Walker+cobertura, TLE+secular-lite, cuaterniones/dipolo/rueda, EPS/térmica, decaimiento numérico.
+- Tests nuevos con oráculos float/scipy: test_aero_avanzado_enlace.py (15) y test_aero_avanzado_orbita.py (10). Todo ORACULO: ninguna puerta cambia (A-04…A-07 sigue NO CERTIFICADO, 14 pendientes). Huecos declarados en docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md §10.
+
+
 ## 2026-12-10 — AerospaceLab: sexta ronda de busqueda (barrido internacional)
 
 - Ampliado el registro de fuentes: UBC (lab sin valores impresos), TU München (solo indice), Télécom Paris (terrestre), y barridos por KTH/NTNU/DTU/JAXA/Tsinghua/KAIST/NASA/empresas sin material docente con solucion impresa accesible. Sin cambios de motor ni de estados (14 pendientes en A-04…A-07; el resto exige fuentes no accesibles o no existentes en forma transcribible).
