@@ -10,11 +10,18 @@ ni Ebers-Moll). Cada BJT tiene tres estados:
 * ``SATURACION``: ``V_BE = V_BE,sat`` y ``V_CE = V_CE,sat``; exige ``I_B ≥ 0``,
   ``I_C ≥ 0`` e ``I_C ≤ β·I_B``.
 
+Activa inversa (2026-12-10), solo si el modelo trae ``beta_r`` (β inversa): un cuarto
+estado ``INVERSA`` con ``V_BC = V_BC,on`` e ``I_E = −β_R·I_B`` (entra por el emisor), es
+decir ``I_C = −(β_R + 1)·I_B``; exige ``I_B ≥ 0`` y ``V_BE ≤ V_BE,sat``. Para que las
+regiones encajen, con ``beta_r`` la saturación admite también la saturación inversa:
+``I_C ≥ −(β_R + 1)·I_B`` en vez de ``I_C ≥ 0``. ``V_BC,on`` es el mismo umbral que usa el
+corte (por defecto ``V_BE,sat − V_CE,sat``, la tensión colector-base en saturación).
+
 Para el PNP las mismas relaciones con ``V_EB``, ``V_EC`` y las corrientes que salen de
 base y colector. ``V_BE,sat`` vale ``V_BE,on`` si no se da, y ``V_BC,on`` vale
 ``V_BE,sat − V_CE,sat`` (la tensión de la unión colector-base en saturación) si no se
-da. La activa inversa no se modela: si el circuito la necesita, ningún estado cuadra y
-se dice (``ModeloInconsistente``), no se muestra un estado violado.
+da. Sin ``beta_r`` la activa inversa no se modela: si el circuito la necesita, ningún
+estado cuadra y se dice (``ModeloInconsistente``), no se muestra un estado violado.
 
 Los diodos usan ``tramos.ModeloDiodo`` (ideal, Vγ, Vγ+Rs y Zener) con las mismas
 condiciones que ``tramos``.
@@ -75,6 +82,12 @@ TOPE_COMBINACIONES = 6561
 #: se refuta; entre ±este valor se acepta como frontera
 TOLERANCIA_NO_LINEAL = Fraction(1, 10**15)
 ESTADOS_BJT = ("CORTE", "ACTIVA", "SATURACION")
+ESTADOS_BJT_CON_INVERSA = ESTADOS_BJT + ("INVERSA",)
+
+
+def estados_bjt(mod) -> tuple:
+    """Los estados que se enumeran para un BJT: con ``beta_r``, también ``INVERSA``."""
+    return ESTADOS_BJT if getattr(mod, "beta_r", None) is None else ESTADOS_BJT_CON_INVERSA
 
 
 @dataclass(frozen=True)
@@ -88,6 +101,8 @@ class ModeloBJTTramos:
     polaridad: str = "NPN"
     vbe_sat: Fraction | None = None
     vbc_on: Fraction | None = None
+    #: β inversa; si se da, se enumera también la activa inversa (``INVERSA``)
+    beta_r: Fraction | None = None
 
     def __post_init__(self):
         if self.polaridad not in ("NPN", "PNP"):
@@ -98,6 +113,8 @@ class ModeloBJTTramos:
             raise EntradaInvalida(f"{self.ref}: V_BE,on y V_CE,sat no son negativas")
         if self.vbe_sat is not None and Fraction(self.vbe_sat) < 0:
             raise EntradaInvalida(f"{self.ref}: V_BE,sat no es negativa")
+        if self.beta_r is not None and Fraction(self.beta_r) <= 0:
+            raise EntradaInvalida(f"{self.ref}: β_R debe ser > 0")
 
     @property
     def vbe_s(self) -> Fraction:
@@ -296,6 +313,17 @@ def _equivalente(circuito: Circuit, diodos: dict, bjts: dict, estado: dict):
             b, col, em = c.pins["B"], c.pins["C"], c.pins["E"]
             npn = mod.polaridad == "NPN"
             vb = _nuevo_ref(usados, "V")
+            if e == "INVERSA":
+                # la unión de colector conduce: la sustituta va + en B (NPN) o en C (PNP) y
+                # su corriente +→− es la de base; I_E = −β_R·I_B, que por dentro va de E a C
+                copia.add(Component(vb, "V", _qty(mod.vbc_umbral, "V"),
+                                    {"+": b, "-": col} if npn else {"+": col, "-": b}))
+                f = _nuevo_ref(usados, "F")
+                copia.add(Component(f, "F", _qv(Fraction(mod.beta_r), ""),
+                                    {"+": col, "-": em} if npn else {"+": em, "-": col},
+                                    {"control_ref": vb}))
+                sust[r] = {"vb": vb, "f": f}
+                continue
             vbe = Fraction(mod.vbe_on) if e == "ACTIVA" else mod.vbe_s
             # la sustituta de la unión de emisor va + en B (NPN) o en E (PNP):
             # su corriente +→− es la de base en el sentido de la polaridad
@@ -373,12 +401,21 @@ def _holguras(circuito, diodos, bjts, estado, equiv, sust, t, i) -> list:
             continue
         ib = i.get(sust[r]["vb"])
         h.append((r, "I_B", ib))
+        if e == "INVERSA":
+            vbe = _tension(t, equiv, b, em)
+            h.append((r, "V_BE,sat − V_BE", None if vbe is None else mod.vbe_s - s * vbe))
+            continue
         if e == "ACTIVA":
             vce = _tension(t, equiv, col, em)
             h.append((r, "V_CE − V_CE,sat", None if vce is None else s * vce - Fraction(mod.vce_sat)))
         else:
             ic = i.get(sust[r]["vc"])
-            h.append((r, "I_C", ic))
+            if mod.beta_r is None:
+                h.append((r, "I_C", ic))
+            else:
+                h.append((r, "I_C + (β_R + 1)·I_B",
+                          None if (ic is None or ib is None)
+                          else ic + (Fraction(mod.beta_r) + 1) * ib))
             h.append((r, "β·I_B − I_C",
                       None if (ic is None or ib is None) else Fraction(mod.beta) * ib - ic))
     return h
@@ -668,6 +705,8 @@ def _lee(circuito, diodos, bjts, estado, equiv, sust, t, i) -> tuple[dict, dict]
             ib = i.get(sust[r]["vb"])
             if e == "ACTIVA":
                 ic = None if ib is None else Fraction(mod.beta) * ib
+            elif e == "INVERSA":
+                ic = None if ib is None else -(Fraction(mod.beta_r) + 1) * ib
             else:
                 ic = i.get(sust[r]["vc"])
         lect_b[r] = LecturaBJT(e, ib, ic, None if vbe is None else s * vbe,
@@ -717,7 +756,7 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
         raise EntradaInvalida("sin diodos, BJT ni MOS no hay nada no lineal que resolver")
     tol = TOLERANCIA_NO_LINEAL if mos_refs else Fraction(0)
     refs = sorted(diodos) + sorted(bjts)
-    listas = [_estados_de(diodos[r]) if r in diodos else ESTADOS_BJT for r in refs]
+    listas = [_estados_de(diodos[r]) if r in diodos else estados_bjt(bjts[r]) for r in refs]
     combos = 1
     for lst in listas:
         combos *= len(lst)
@@ -1082,8 +1121,8 @@ def _salida_simetrica(circuito: Circuit, modelos: dict, grupos: dict, salida: st
     diodos = {r: m for r, m in modelos.items() if isinstance(m, ModeloDiodo)}
     bjts = {r: m for r, m in modelos.items() if isinstance(m, ModeloBJTTramos)}
     claves = sorted(grupos)
-    listas = [_estados_de(modelos[grupos[r][0]]) if grupos[r][0] in diodos else ESTADOS_BJT
-              for r in claves]
+    listas = [_estados_de(modelos[grupos[r][0]]) if grupos[r][0] in diodos
+              else estados_bjt(modelos[grupos[r][0]]) for r in claves]
     salidas = set()
     for ts in itertools.product(*listas):
         est = {}
@@ -1222,7 +1261,7 @@ def _clasifica(circuito: Circuit, modelos: dict):
     if not bjts and not diodos:
         raise EntradaInvalida("sin diodos ni BJT no hay tramos que probar")
     refs = sorted(diodos) + sorted(bjts)
-    listas = [_estados_de(diodos[r]) if r in diodos else ESTADOS_BJT for r in refs]
+    listas = [_estados_de(diodos[r]) if r in diodos else estados_bjt(bjts[r]) for r in refs]
     combos = 1
     for lst in listas:
         combos *= len(lst)
@@ -1729,4 +1768,4 @@ __all__ = ["ModeloBJTTramos", "LecturaBJT", "SolucionTramosBJT", "solve_piecewis
            "TramoBJT", "CaracteristicaBJT", "caracteristica_bjt", "NivelesLogicos",
            "niveles_logicos", "TablaVerdad", "tabla_verdad", "TOLERANCIA_NIVEL",
            "IntervalosRegiones", "intervalos_regiones", "TOLERANCIA_FRONTERA",
-           "ESTADOS_BJT", "TOPE_COMBINACIONES", "TOLERANCIA_NO_LINEAL"]
+           "ESTADOS_BJT", "ESTADOS_BJT_CON_INVERSA", "estados_bjt", "TOPE_COMBINACIONES", "TOLERANCIA_NO_LINEAL"]

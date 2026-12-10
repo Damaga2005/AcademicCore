@@ -13,6 +13,11 @@
 - Antes el estado se descartaba siempre (en un NOR RTL de dos BJT, `ModeloInconsistente`). Pruebas en `tests/test_circuits_tramos_bjt.py`, con valores deducidos a mano; ningún ejercicio oficial lo usa.
 - `tests/test_circuits_mos_vaciamiento.py` ya no fija la precisión `Decimal` global: dejaba `prec = 50` en el proceso.
 - Las cuatro transcripciones oficiales de tramos llevan la marca `local-only` de §19.1.
+- **Activa inversa** del BJT a tramos, solo si `ModeloBJTTramos(beta_r=…)`: cuarto estado `INVERSA` con `V_BC = V_BC,on` e `I_C = −(β_R + 1)·I_B`.
+  - Exige `I_B ≥ 0` y `V_BE ≤ V_BE,sat`. Para que las regiones encajen, con `beta_r` la saturación admite la saturación inversa: `I_C ≥ −(β_R + 1)·I_B`.
+  - Sin `beta_r` todo sigue igual (falla cerrado si hace falta la inversa).
+  - Lo usan `solve_piecewise_bjt`, `caracteristica_bjt`, `fan_out` y `despeja_fuentes` (`estados_bjt`).
+  - Pruebas a mano: NPN y PNP espejo, barrido de 81 puntos sin huecos ni solapes, característica con sus dos rupturas. **No hay ningún ejercicio oficial transcrito con activa inversa**: sin validación de regla 11.
 
 ## 2026-12-09 — Circuitos: problemas inversos con elementos a tramos (`inverso_tramos`)
 

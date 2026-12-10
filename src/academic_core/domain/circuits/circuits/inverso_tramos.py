@@ -58,7 +58,7 @@ from academic_core.domain.circuits.circuits.tramos import (
     ModeloDiodo, ModeloInconsistente, _nuevo_ref, _qty,
 )
 from academic_core.domain.circuits.circuits.tramos_bjt import (
-    ESTADOS_BJT, ModeloBJTTramos, SolucionTramosBJT, _comprueba, _equivalente, _kcl, _lee,
+    ESTADOS_BJT, ModeloBJTTramos, estados_bjt, SolucionTramosBJT, _comprueba, _equivalente, _kcl, _lee,
     _tension, caracteristica_bjt, niveles_logicos, solve_piecewise_bjt,
 )
 from academic_core.domain.circuits.circuits.tramos import _estados_de
@@ -250,7 +250,7 @@ def despeja_fuentes(circuito: Circuit, modelos: dict, incognitas, medidas,
             raise EntradaInvalida(f"no hay ningún {m.donde[0]} en {circuito.name}")
     diodos, bjts = _clasifica_inverso(circuito, modelos)
     refs = sorted(diodos) + sorted(bjts)
-    listas = [_estados_de(diodos[r]) if r in diodos else ESTADOS_BJT for r in refs]
+    listas = [_estados_de(diodos[r]) if r in diodos else estados_bjt(bjts[r]) for r in refs]
     k = len(incs)
     # cada R incógnita se sustituye por una fuente de corriente (+ en el pin 1): su corriente
     # +→− por dentro es la de la R del pin 1 al 2

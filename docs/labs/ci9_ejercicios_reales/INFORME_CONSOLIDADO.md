@@ -242,6 +242,12 @@ pruebas.
 Solo se ha probado en esos circuitos hechos a mano, con el resultado deducido a mano; no hay ningún
 ejercicio oficial que lo use.
 
+Activa inversa (2026-12-10): `ModeloBJTTramos(beta_r=…)` añade el estado `INVERSA`
+(`V_BC = V_BC,on`, `I_C = −(β_R + 1)·I_B`) y extiende la saturación a la saturación inversa,
+para que las regiones encajen sin huecos (un barrido de 81 puntos da siempre un solo estado).
+Sin `beta_r` el motor sigue fallando cerrado. Ninguna colección transcrita tiene un ejercicio
+oficial con activa inversa, así que solo está probada con circuitos y valores hechos a mano.
+
 `identifica_parametros` admite además el objetivo de consumo y R proporcionales (`RBB/RC`
 constante). Con el PDF se revisó DE3-10: `P(MN)` impreso es `0.88 V × 0.491 mA = 3.44 mW`,
 y ese producto da 0.432 mW (error aritmético de la solución).

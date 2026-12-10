@@ -436,3 +436,61 @@ def test_fourier_motzkin_frente_a_linprog():
         assert float(hi) == pytest.approx(-mx.fun, abs=1e-7)
         comparados += 1
     assert comparados >= 50          # que no pase por no comparar nada
+
+
+# --------------------------------------------------------------------------- #
+# Activa inversa (beta_r): valores deducidos a mano
+# --------------------------------------------------------------------------- #
+
+INVERSA = "V1 bs 0 5\nRB bs b 100k\nV2 ee 0 10\nRE ee e 1k\nQ1 0 b e QP\n"
+
+
+def test_activa_inversa_npn_a_mano():
+    # colector a masa, base por 100k desde 5 V, emisor por 1k a 10 V: la unión de colector
+    # conduce (V_BC = V_BC,on = 0.7 − 0.2 = 0.5), I_B = (5 − 0.5)/100k = 45 µA,
+    # I_E = −β_R·I_B = −90 µA (entra), V(e) = 10 − 1k·90 µA = 9.91, I_C = −3·45 µA
+    s = solve_piecewise_bjt(red(INVERSA), {"Q1": q("Q1", beta_r=2)})
+    assert s.estados == {"Q1": "INVERSA"} and s.alternativas == 0
+    assert s.v("b") == F(1, 2) and s.v("e") == F(991, 100)
+    lec = s.bjt["Q1"]
+    assert (lec.ib, lec.ic, lec.vbe, lec.vce) == (F(45, 10**6), -F(135, 10**6),
+                                                 F(1, 2) - F(991, 100), -F(991, 100))
+    assert s.corriente("Q1.E") == -F(90, 10**6)
+    # sin β_R no se modela: falla cerrado
+    with pytest.raises(ModeloInconsistente):
+        solve_piecewise_bjt(red(INVERSA), {"Q1": q("Q1")})
+
+
+def test_activa_inversa_pnp_espejo():
+    # el mismo circuito con todas las tensiones cambiadas de signo y un PNP: las lecturas
+    # (V_EB, V_EC y corrientes que salen) son las mismas
+    c = red("V1 bs 0 -5\nRB bs b 100k\nV2 ee 0 -10\nRE ee e 1k\nQ1 0 b e QPN\n")
+    s = solve_piecewise_bjt(c, {"Q1": q("Q1", beta_r=2, polaridad="PNP")})
+    assert s.estados == {"Q1": "INVERSA"}
+    assert s.v("b") == -F(1, 2) and s.v("e") == -F(991, 100)
+    assert (s.bjt["Q1"].ib, s.bjt["Q1"].ic) == (F(45, 10**6), -F(135, 10**6))
+
+
+def test_con_beta_r_las_regiones_encajan_sin_huecos():
+    # barrido de V2 de −10 a 10 V en pasos de 0.25: siempre hay un estado y solo uno (la
+    # saturación inversa I_C ≥ −(β_R + 1)·I_B cubre el paso entre saturación e inversa)
+    for k in range(-40, 41):
+        c = red(INVERSA.replace("V2 ee 0 10", f"V2 ee 0 {k / 4}"))
+        s = solve_piecewise_bjt(c, {"Q1": q("Q1", beta_r=2)})
+        assert s.alternativas == 0, (k, s.estados, s.otros_estados)
+
+
+def test_caracteristica_con_activa_inversa_rupturas_a_mano():
+    # V(e) frente a V2: ACTIVA, SATURACION e INVERSA. Rupturas: saturación-inversa cuando
+    # V_BE llega a 0.7 con V(e) = −0.2, V2 = −0.2 + 1k·90 µA = −0.11; activa-saturación
+    # cuando I_C = β·I_B = 4.5 mA, I_E = 4.545 mA, V2 = −0.2 − 4.545 = −4.745
+    car = caracteristica_bjt(red(INVERSA), {"Q1": q("Q1", beta_r=2)}, "V2", "e", -10, 10)
+    assert [t.estados for t in car.tramos] == [
+        (("Q1", "ACTIVA"),), (("Q1", "SATURACION"),), (("Q1", "INVERSA"),)]
+    assert [t.hasta for t in car.tramos[:2]] == [-F(4745, 1000), -F(11, 100)]
+    assert car.tramos[1].pendiente == 0 and car.tramos[2].pendiente == 1
+
+
+def test_beta_r_no_positiva_se_rechaza():
+    with pytest.raises(EntradaInvalida):
+        q("Q1", beta_r=0)
