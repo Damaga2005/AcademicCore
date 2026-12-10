@@ -377,6 +377,45 @@ class OrbitPanel(QWidget):
         track.add(self.track_result)
         left.addWidget(track)
 
+
+        # -- balance de enlace: campos -> motor de enunciado + traza E0 ------------------
+        link = Panel("Balance de enlace")
+        link_tip = QLabel("Presupuesto completo (PIRE, C/N0, Eb/N0 y margen) con el motor de enunciado; "
+                          "cada cálculo deja su traza E0 verificada por segundo camino.")
+        link_tip.setObjectName("CardStatus")
+        link_tip.setWordWrap(True)
+        link.add(link_tip)
+        self.link_fields: dict = {}
+        for key, label, default, unit in (
+                ("tx_power_dbw", "Potencia TX", "10", "dBW"),
+                ("tx_gain_dbi", "Ganancia TX", "30", "dBi"),
+                ("tx_feeder_loss_db", "Pérdida alimentador TX", "1", "dB"),
+                ("distance_km", "Distancia", "35780", "km"),
+                ("frequency_ghz", "Frecuencia", "4", "GHz"),
+                ("misc_loss_db", "Pérdidas varias", "2", "dB"),
+                ("rx_gain_dbi", "Ganancia RX", "40", "dBi"),
+                ("system_temperature_k", "T sistema", "290", "K"),
+                ("bandwidth_mhz", "Ancho de banda", "20", "MHz"),
+                ("bit_rate_bps", "Tasa binaria", "10000000", "bit/s"),
+                ("scheme", "Esquema (bpsk/qpsk/bfsk/ook)", "bpsk", ""),
+                ("target_ber", "BER objetivo", "1E-5", "")):
+            self.link_fields[key] = self._link_field(link, label, default, unit)
+        self.btn_link = QPushButton("Calcular balance")
+        self.btn_link.setProperty("class", "subtle")
+        self.btn_link.setAccessibleName("Calcular balance de enlace")
+        self.btn_link.clicked.connect(self.compute_link_budget)
+        link.add(self.btn_link)
+        self.link_result = QLabel("")
+        self.link_result.setObjectName("CardStatus")
+        self.link_result.setWordWrap(True)
+        self.link_result.setAccessibleName("Resultado del balance de enlace")
+        link.add(self.link_result)
+        self.last_link_budget = None
+        self.last_link_trace = None
+        left.addWidget(link)
+
+        self.link_diagram_panel = LinkDiagramPanel(_core, show_header=False)
+        left.addWidget(self.link_diagram_panel)
         # -- ejercicios: el servicio corrige con el motor; aquí no se calcula nada -----------
         from academic_core.application.aero_exercises import AeroExerciseService
         self.exercises = getattr(_core, "aero_exercises", None) or AeroExerciseService()
@@ -546,6 +585,46 @@ class OrbitPanel(QWidget):
         splitter.addWidget(right_w)
         splitter.setStretchFactor(1, 1)
 
+    @staticmethod
+    def _link_field(panel, text: str, value: str, unit: str) -> QLineEdit:
+        label = QLabel(text)
+        label.setProperty("role", "key")
+        edit = QLineEdit(value)
+        edit.setAccessibleName(text)
+        label.setBuddy(edit)
+        panel.add(label)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(edit, 1)
+        if unit:
+            unit_label = QLabel(unit)
+            unit_label.setProperty("role", "metric-unit")
+            row.addWidget(unit_label)
+        panel.body.addLayout(row)
+        return edit
+
+    def compute_link_budget(self) -> None:
+        """Balance desde los campos: el motor de enunciado calcula y la traza E0 verifica
+        por segundo camino; aquí solo se muestran ambos resultados."""
+        from academic_core.domain.circuits.satcom import link_problems as LP
+        from academic_core.domain.execution.linkbudget import explain_link_budget
+        texts = {k: edit.text().strip() for k, edit in self.link_fields.items()}
+        try:
+            values = {k: Decimal(v) for k, v in texts.items() if k != "scheme"}
+            res = LP.statement_link_budget(scheme=texts["scheme"], **values)
+            trace = explain_link_budget(**texts)
+        except Exception as exc:
+            self.last_link_budget = None
+            self.last_link_trace = None
+            self.link_result.setText(f"error: {exc}")
+            return
+        self.last_link_budget = res
+        self.last_link_trace = trace
+        checks = trace.checks()
+        ok = bool(checks) and checks[0].check.status.name == "PASS"
+        self.link_result.setText(
+            f"Eb/N0 = {res.ebno_db:.2f} dB · requerida {res.required_ebno_db:.2f} dB · "
+            f"margen {res.margin_db:.2f} dB · traza E0: {'OK' if ok else 'revisar'}")
     @staticmethod
     def _field(panel, text: str, value: str, tip: str, placeholder: str = "") -> QLineEdit:
         label = QLabel(text)
@@ -864,16 +943,17 @@ class LinkDiagramPanel(QWidget):
     pintada desde el mismo modelo — el SVG lleva un ``data-block-id`` por bloque y los
     niveles son los de la evaluación, nunca geometría inventada por la vista."""
 
-    def __init__(self, _core=None, parent=None):
+    def __init__(self, _core=None, parent=None, show_header: bool = True):
         super().__init__(parent)
         self.last_result = None
         self.last_svg: str = ""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(12)
-        header = PageHeader()
-        header.layout().setContentsMargins(12, 12, 12, 0)
-        root.addWidget(header)
+        if show_header:
+            header = PageHeader()
+            header.layout().setContentsMargins(12, 12, 12, 0)
+            root.addWidget(header)
 
         inputs = Panel("Cadena de enlace")
         self.fields: dict[str, QLineEdit] = {}

@@ -39,6 +39,26 @@ def test_panel_diagrama_igual_al_motor(qtbot, tmp_path):
     assert not panel.diagram_label.pixmap().isNull()
 
 
+def test_orbit_panel_integra_balance_y_diagrama(qtbot, tmp_path):
+    from academic_core.domain.circuits.satcom import link_problems as LP
+    from academic_core.ui.aerospace import OrbitPanel
+    panel = OrbitPanel(_core(tmp_path))
+    qtbot.addWidget(panel)
+    assert panel.link_diagram_panel is not None
+    panel.compute_link_budget()
+    assert panel.last_link_budget is not None
+    direct = LP.statement_link_budget(tx_power_dbw=10, tx_gain_dbi=30, tx_feeder_loss_db=1,
+                                      distance_km=35780, frequency_ghz=4, misc_loss_db=2,
+                                      rx_gain_dbi=40, system_temperature_k=290, bandwidth_mhz=20,
+                                      bit_rate_bps=10_000_000, scheme="bpsk", target_ber=D("1E-5"))
+    assert panel.last_link_budget.margin_db == direct.margin_db
+    assert panel.last_link_trace is not None and panel.last_link_trace.checks()
+    panel.link_fields["distance_km"].setText("-5")
+    panel.compute_link_budget()
+    assert panel.last_link_budget is None
+    assert "error" in panel.link_result.text().lower()
+
+
 def test_panel_rechaza_datos_invalidos(qtbot, tmp_path):
     from academic_core.ui.aerospace import LinkDiagramPanel
     panel = LinkDiagramPanel(_core(tmp_path))

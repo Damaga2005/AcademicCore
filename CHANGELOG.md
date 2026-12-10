@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: interfaz de balance y diagrama integrados en la página Aeroespacial (EN-23/DG-06)
+
+- UI: sección «Balance de enlace» en `OrbitPanel` (campos -> `statement_link_budget` + traza E0 con su CHECK mostrado) y `LinkDiagramPanel` embebido en la misma página (sin cabecera propia al integrarse).
+- Tests: el de producto nuevo comprueba que ambos controles calculan con el motor y fallan cerrado. Inventario: EN-23 y DG-06 pasan a NA de presentación/arquitectura (criterio AM-18/AM-19/TV-18 de A-01). Total 57 ítems, **17 pendientes**.
+
+
 ## 2026-12-10 — AerospaceLab: combustión sólida acoplada grano-tobera (AS-16b)
 
 - Motor: `coupled_solid_burn` en `orbital/rocket.py` + `combustion_solido_acoplado` en `orbital/problems.py`: Pc de equilibrio en forma cerrada desde Saint-Robert y garganta sónica (c*), con checks de igualdad de gastos y de la ley de regresión; n fuera de [0,1) -> INVALID.

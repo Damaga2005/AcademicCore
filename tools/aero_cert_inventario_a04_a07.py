@@ -91,8 +91,9 @@ ITEMS = [
     ("EN-22", "A-04", "Informe SatcomDocument: determinismo, replay y serialización", "NA",
      "arquitectura/presentación; tests de dominio F8-P5"),
     ("EN-23", "A-04", "Traza E0 del balance de enlace (execution/linkbudget.py, segundo camino por G/T) "
-     "e interfaz de la calculadora de enlace (sin panel todavía)", "PARCIAL",
-     "tests/test_aero_e0_enlace.py (result = motor, CHECK por G/T, replay, error sin RESULT); sin caso oficial E0"),
+     "e interfaz de la calculadora en la página Aeroespacial (sección Balance de enlace de OrbitPanel)", "NA",
+     "presentación/arquitectura (criterio NA de A-01: AM-18/AM-19); tests/test_aero_e0_enlace.py y "
+     "tests/test_product_link_diagram_panel.py"),
     # ---------------------------------------------------------------- A-05 ruido
     ("RU-01", "A-05", "Densidad de ruido N0 = k·T (Toronto/Sklar Tabla 1: TS = 4106 K -> "
      "N0 = -192.5 dBW/Hz impreso)", "OFICIAL",
@@ -164,7 +165,7 @@ ITEMS = [
      "NPTEL S4-P7 como diagrama (mismo ejercicio)", "OFICIAL", DIA),
     ("DG-05", "A-07", "Fallo cerrado del diagrama: orden de bloques, tipos desconocidos y parámetros",
      "NA", "propiedad de arquitectura (mismo criterio NA que AT-08/TV-10 en A-01); tests de dominio del diagrama"),
-    ("DG-06", "A-07", "Interfaz gráfica del diagrama de enlace (panel LinkDiagramPanel: evalúa y "
-     "pinta el SVG del motor; aún sin integrar en la navegación ni en OrbitPanel)", "PARCIAL",
-     "tests/test_product_link_diagram_panel.py (vista = motor, SVG con ids, rechazo de datos); tests de producto, sin caso oficial"),
+    ("DG-06", "A-07", "Interfaz gráfica del diagrama de enlace integrada en la página Aeroespacial "
+     "(LinkDiagramPanel dentro de OrbitPanel: evalúa y pinta el SVG del motor)", "NA",
+     "presentación (criterio NA de A-01: AM-19/TV-18); tests/test_product_link_diagram_panel.py"),
 ]
