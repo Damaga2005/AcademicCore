@@ -1,0 +1,53 @@
+# AerospaceLab — búsqueda exhaustiva de fuentes oficiales (2026-12-10)
+
+Registro de la búsqueda de casos con solución impresa para los ítems pendientes de
+A-04…A-07 (y de paso para A-01/A-02), con el criterio de `AGENTS.md` regla 11: solo
+cuenta como OFICIAL un examen, libro, clave de respuestas o norma con solución
+impresa, resuelto por el motor desde el enunciado. Método: `tools.websearch` no
+estaba disponible (HTTP 402); se usó el navegador (Bing) y descarga directa de PDF
+con extracción de texto. Las fechas son de descarga.
+
+## Fuentes encontradas y *usadas* (con test oficial en el repo)
+
+| Fuente | Ítems | Fichero |
+|---|---|---|
+| York University CSE3213, Assignment #5 (soluciones, Winter 2010) | PH-12 ALOHA | `tests/test_aero_validacion_oficial_york_aloha.py` |
+| York University CSE3213, Chapter 3 (ejemplos resueltos) | PH-02 Shannon | `tests/test_aero_validacion_oficial_york_shannon.py` |
+| Univ. Trento DISI, *Examples_Noise_Figure.pdf* Ej.2 y Ej.1 Q4 | RU-04 Friis, RU-01b ruido | `tests/test_aero_validacion_oficial_unitn_friis.py`, `..._unitn_ruido.py` |
+| Toronto ECE422 (Hum), *Link Budgets* = Sklar (1998) p.229, Tablas 1-2 | EN-03, EN-05b, RU-01 | `tests/test_aero_validacion_oficial_toronto_linkbudget.py` |
+| Toronto ECE422, *Mars Pathfinder X-band Downlink Budget* | EN-18 (cadena Friis) | `tests/test_aero_validacion_oficial_toronto_pathfinder.py` |
+| UPM ESAT, *Link budget exercise* (cubesat, con solución) | EN-05b, EN-15 (polarización) | `tests/test_aero_validacion_oficial_upm_cubesat.py` |
+| NPTEL noc17-ec14 (ya estaba) | EN/RU/PH/DG mayoritarios | `tests/test_aero_enlace_nptel.py` y afines |
+
+## Fuentes buscadas y *rechazadas* (con motivo)
+
+- **GATE ECE (PH-01 BER):** la pregunta de 2003 localizada pide la SNR del filtro adaptado
+  (10 dB), no la BER; ExamSide es transcripción secundaria sin la clave oficial a la vista.
+  Sin pregunta GATE de BER con clave localizada en esta ronda.
+- **Columbia ELEN E6909 Problem Sets 5-7:** enunciados de BER/Rice/MRC sin soluciones impresas.
+- **Limoges (Meghdadi, notas BER):** fórmulas y gráfica sin valores numéricos impresos
+  (leer la gráfica no es una cifra con tolerancia de último dígito).
+- **Pearce/UFPR «Eb/N0 Explained»:** ejemplo DQPSK leído de una figura en una revista
+  divulgativa; esquema sin curva exacta en el motor. Como mucho PUBLICADA, y de otro esquema.
+- **Mangoud EENG470 (Univ. Bahrain):** diapositivas-imagen sin texto extraíble (sin cifras).
+- **Purdue CE506 HW9 (GPS):** enunciado con datos de ejemplo, pero la solución exige un
+  `data.mat` no incluido y no imprime posición alguna: no hay cifra que contrastar.
+- **UPC gAGE «Solving Navigation Equations»:** slides conceptuales; las matrices del ejemplo
+  no se transcriben de forma fiable desde el PDF.
+- **MIT 6.02 L8 (codificación convolucional) y 16.36 L12 (ejemplo GEO):** teoría y ejemplo
+  planteado sin solución numérica impresa en el material.
+- **Benha Univ. *Examples for Parabolic Antenna*:** ejemplos con errores aritméticos propios
+  (beamwidth impreso 2,29° cuando su propia fórmula 70·(3/90) da 2,33°; HPBW de 3,5° en otro
+  ejemplo): no utilizable sin ajustar tolerancias a posteriori, lo que no se hace.
+- **PSG/NPTEL lec27-28 (transcripciones del propio curso NPTEL):** la lec27 resuelve en clase
+  el mismo ejemplo FDMA de S6-P4 (ya OFICIAL); ninguna de las dos justifica el modelo de
+  actividad vocal de S6-P1 ni el resto de excluidas (PH-15 sigue sin modelo reconstruible).
+- **Gusberti/MathWorks (Saleh):** simulaciones publicadas sin caso numérico cerrado que
+  transcribir; candidato PUBLICADA en el futuro, no OFICIAL.
+
+## Conclusión operativa
+
+Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
+tablas de Eb/N0 requerida por código para PH-03, ejemplos GPS con posición impresa) o
+aceptar que seguirán ORACULO/PARCIAL. Ningún ítem se ha subido de estado sin cifra
+impresa contrastada en un test.

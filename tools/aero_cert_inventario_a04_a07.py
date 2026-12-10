@@ -76,8 +76,12 @@ ITEMS = [
     ("EN-17", "A-04", "Sesgo de reloj GPS con la posición dada (NPTEL S8-P9, oficial) y posición+sesgo "
      "desde seudorrangos por Gauss-Newton Decimal (≥4 satélites e inicial del enunciado; sin caso oficial)", "PARCIAL",
      "tests/test_aero_enlace_nptel.py (S8-P9) y tests/test_aero_gnss_posicion.py (caso sintético con oráculo float, singular y sin convergencia UNSUPPORTED)"),
-    ("EN-18", "A-04", "Presupuesto de espacio profundo parametrizado desde el enunciado (ganancia por "
-     "diámetro/eficiencia, FSPL, G/T y pérdidas como datos; sin preset de misión ni de red DSN)", "ORACULO",
+    ("EN-18", "A-04", "Cadena Friis de espacio profundo desde el enunciado: ganancia por diámetro/"
+     "eficiencia, FSPL y potencia recibida (Toronto Mars Pathfinder X-band: 68.0 dBi, 276.6 dB y "
+     "-174.6 dBW impresos a 191×10⁶ km y 8.42 GHz)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_toronto_pathfinder.py"),
+    ("EN-18b", "A-04", "Margen C/N0 de espacio profundo (G/T, pérdidas y requerida como datos; "
+     "sin preset de misión ni de red DSN)", "ORACULO",
      "tests/test_aero_enlace_extendido.py (oráculo float a 1 UA); sin caso oficial"),
     ("EN-19", "A-04", "Latencia de propagación y RTT calculados desde la distancia (d/c y 2d/c, "
      "sin procesado ni cola)", "ORACULO",

@@ -518,6 +518,27 @@ class DeepSpaceMargin:
     margin_db: Decimal
 
 
+
+@dataclass(frozen=True)
+class FriisReceivedPower:
+    fspl_db: Decimal
+    received_power_dbw: Decimal
+
+
+def friis_received_power_dbw(*, eirp_dbw: object, distance_km: object, frequency_ghz: object,
+                             other_losses_db: object, rx_gain_dbi: object) -> FriisReceivedPower:
+    """Potencia recibida de Friis desde el enunciado: Wr = PIRE − FSPL(d, f) − ΣL + Gr,
+    con las pérdidas extraordinarias como tupla de componentes que suma el motor."""
+    eirp = _dec(eirp_dbw, "PIRE")
+    d = _pos(distance_km, "distancia")
+    f = _pos(frequency_ghz, "frecuencia")
+    grx = _dec(rx_gain_dbi, "ganancia RX")
+    total_loss = _sum_losses(other_losses_db, "pérdida")
+    ctx = make_context()
+    fspl = _fspl_db(ctx.multiply(d, _KM), ctx.multiply(f, _GHZ))
+    received = ctx.add(ctx.subtract(ctx.subtract(eirp, fspl), total_loss), grx)
+    return FriisReceivedPower(fspl, received)
+
 def deep_space_margin_db(*, tx_power_dbw: object, tx_diameter_m: object, tx_efficiency: object,
                          frequency_ghz: object, distance_km: object, misc_loss_db: object,
                          rx_g_over_t_dbk: object, required_cn0_dbhz: object) -> DeepSpaceMargin:

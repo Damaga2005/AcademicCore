@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: cadena Friis de espacio profundo validada (Mars Pathfinder, EN-18) y registro de búsqueda de fuentes
+
+- Motor: `friis_received_power_dbw` en `satcom/link_problems.py`.
+- Test oficial `tests/test_aero_validacion_oficial_toronto_pathfinder.py` (Toronto ECE422: ganancia DSN 34 m 68.0 dBi, FSPL 276.6 dB, recibida -174.6 dBW impresos). EN-18 se divide en EN-18 (OFICIAL) y EN-18b (ORACULO, margen C/N0).
+- Nuevo `docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`: registro de la búsqueda exhaustiva (fuentes usadas y rechazadas con motivo: GATE, Columbia, Limoges, Pearce, Mangoud, Purdue, UPC, MIT, Benha, PSG, Gusberti/MathWorks).
+
+
 ## 2026-12-10 — AerospaceLab: interfaz de balance y diagrama integrados en la página Aeroespacial (EN-23/DG-06)
 
 - UI: sección «Balance de enlace» en `OrbitPanel` (campos -> `statement_link_budget` + traza E0 con su CHECK mostrado) y `LinkDiagramPanel` embebido en la misma página (sin cabecera propia al integrarse).
