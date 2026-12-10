@@ -582,6 +582,37 @@ def appendix8_earth_station_pattern(*, off_axis_deg: object, gmax_dbi: object) -
         g, region = (_D(-10) if big else ctx.subtract(10, ctx.multiply(10, log_dl))), "trasero"
     return Appendix8Pattern(g, dl, g1, phi_m, phi_r, phi_b, region)
 
+def saleh_am_am(*, input_amplitude: object, alpha_a: object, beta_a: object) -> Decimal:
+    """AM/AM de Saleh (TWTA): Ao = αa·Ai/(1 + βa·Ai²), mismas unidades de amplitud a la entrada
+    y a la salida. Los coeficientes son del dispositivo y los da el enunciado; βa = 0 es el
+    amplificador lineal de ganancia αa."""
+    ai = _nonneg(input_amplitude, "amplitud de entrada")
+    aa = _pos(alpha_a, "αa")
+    ba = _nonneg(beta_a, "βa")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(aa, ai), ctx.add(1, ctx.multiply(ba, ctx.multiply(ai, ai))))
+
+
+def saleh_am_pm_phase_rad(*, input_amplitude: object, alpha_phi: object, beta_phi: object) -> Decimal:
+    """AM/PM de Saleh (TWTA): Φ = αφ·Ai²/(1 + βφ·Ai²) en radianes. αφ puede ser de
+    cualquier signo según la convención del dispositivo; los coeficientes los da el enunciado."""
+    ai = _nonneg(input_amplitude, "amplitud de entrada")
+    ap = _dec(alpha_phi, "αφ")
+    bp = _nonneg(beta_phi, "βφ")
+    ctx = make_context()
+    ai2 = ctx.multiply(ai, ai)
+    return ctx.divide(ctx.multiply(ap, ai2), ctx.add(1, ctx.multiply(bp, ai2)))
+
+
+def saleh_1db_compression_input_amplitude(*, beta_a: object) -> Decimal:
+    """Amplitud de entrada del punto de compresión de 1 dB del AM/AM de Saleh: la ganancia de
+    amplitud αa/(1 + βa·Ai²) cae a 10^(−1/20) de su valor en pequeño señal, de donde
+    Ai = √((10^(1/20) − 1)/βa). Exige βa > 0 (sin βa no hay compresión)."""
+    ba = _pos(beta_a, "βa")
+    ctx = make_context()
+    return ctx.sqrt(ctx.divide(ctx.subtract(ctx.power(_D(10), _D("0.05")), 1), ba))
+
+
 # --- No linealidad, sincronización y adquisición (semana 7) ----------------------------------
 
 def intermodulation_products_mhz(*, f1_mhz: object, f2_mhz: object, max_order: int) -> tuple:

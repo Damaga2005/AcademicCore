@@ -120,8 +120,9 @@ ITEMS = [
     ("PH-13", "A-06", "Ancho ocupado y eficiencia espectral con roll-off en un problema de enlace", "PARCIAL",
      "existe la primitiva de frontera comms/pulse.py (occupied_bandwidth); la pregunta NPTEL S6-P7 está "
      "excluida por opciones incompletas y no hay entrada satcom de enunciado"),
-    ("PH-14", "A-06", "Modelo AM/AM y AM/PM del amplificador (TWTA) y compresión P1dB como curva", "HUECO",
-     "solo hay aritmética de back-off (PH-10, EN-09); sin modelo AM/AM-AM/PM en satcom"),
+    ("PH-14", "A-06", "Modelo AM/AM y AM/PM de Saleh del amplificador (TWTA) con coeficientes como "
+     "datos, y amplitud de entrada de compresión de 1 dB", "ORACULO",
+     "tests/test_aero_saleh.py (oráculo float, máximo AM/AM y saturación de fase, punto de 1 dB); sin caso oficial"),
     ("PH-15", "A-06", "Preguntas NPTEL excluidas sin modelo justificable: S6-P1 (FDMA con actividad "
      "vocal), S6-P8 (enunciado cortado), S7-P8 (relación IMD3 2:1), S7-P10 (desfase de reloj 45 días)",
      "HUECO", "docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md (excluidas con motivo); no se codifica "

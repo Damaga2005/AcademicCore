@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: modelo de Saleh AM/AM-AM/PM (PH-14)
+
+- Motor: `saleh_am_am`, `saleh_am_pm_phase_rad` y `saleh_1db_compression_input_amplitude` en `satcom/link_problems.py` (Decimal, fallo cerrado; coeficientes del dispositivo como datos de enunciado).
+- Tests `tests/test_aero_saleh.py`: oráculo float, máximo AM/AM en 1/√βa con decrecimiento en sobreexcitación, asíntota de fase y punto de compresión de 1 dB exacto. Sin caso oficial: PH-14 pasa de HUECO a ORACULO. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: temperatura de cielo por absorción atmosférica (RU-07)
 
 - Motor: `sky_temperature_from_attenuation_k` en `satcom/link_problems.py` (Tm·(1−10^(−A/10)) en Decimal, fallo cerrado; solo la componente de cielo por absorción, sin inventar suelo/spillover, cósmica ni Sol).
