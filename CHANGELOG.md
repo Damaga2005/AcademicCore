@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: ancho ocupado de enlace e intentos esperados ALOHA (PH-13/PH-12)
+
+- Motor: `link_occupied_bandwidth_mhz` (pasobanda (1+α)·Rs, α ∈ [0, 1]; directo porque la guarda F8-P5 prohíbe a satcom importar comms/pulse) y `aloha_expected_transmissions` (e^G / e^2G, sin límite de reintentos; no es un retardo temporal) en `satcom/link_problems.py`.
+- Tests `tests/test_aero_ancho_ocupado.py` y nuevos casos en `tests/test_aero_aloha.py` (intentos = G/S, e en el óptimo de cada modo, dominio). Sin caso oficial: PH-12 y PH-13 siguen PARCIAL. La puerta sigue en NO CERTIFICADO (23 pendientes).
+
+
 ## 2026-12-10 — AerospaceLab: pérdidas de apuntamiento y polarización con modelo (EN-15)
 
 - Motor: `pointing_loss_db` (aproximación parabólica 12·(θ/θ_3dB)²) y `polarization_loss_db` (lineal ideal −10·log10(cos²φ); polarizaciones cruzadas UNSUPPORTED) en `satcom/link_problems.py`.

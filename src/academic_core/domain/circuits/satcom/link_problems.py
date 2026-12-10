@@ -452,11 +452,34 @@ def aloha_throughput(*, offered_load: object, slotted: object) -> Decimal:
     return ctx.multiply(g, ctx.exp(ctx.minus(ctx.multiply(k, g))))
 
 
+def aloha_expected_transmissions(*, offered_load: object, slotted: object) -> Decimal:
+    """Intentos esperados por paquete entregado en el modelo ALOHA sin límite de reintentos
+    (G incluye las retransmisiones): 1/P(éxito) = exp(G) ranurado y exp(2G) puro.
+    No es un retardo temporal: sin política de back-off no hay tiempo que calcular."""
+    g = _nonneg(offered_load, "carga ofrecida G")
+    k = 1 if _aloha_slotted(slotted) else 2
+    ctx = make_context()
+    return ctx.exp(ctx.multiply(k, g))
+
+
 def aloha_max_throughput(*, slotted: object) -> Decimal:
     """Máximo teórico del throughput ALOHA: ranurado 1/e (en G = 1) y puro 1/(2e) (en G = 1/2)."""
     k = 1 if _aloha_slotted(slotted) else 2
     ctx = make_context()
     return ctx.divide(1, ctx.multiply(k, ctx.exp(1)))
+
+
+def link_occupied_bandwidth_mhz(*, symbol_rate_msps: object, rolloff: object) -> Decimal:
+    """Ancho ocupado de enlace (pasobanda) B = (1+α)·Rs en MHz, con Rs en Msímbolos/s y
+    α ∈ [0, 1]. Es el doble de la primitiva de frontera comms/pulse (banda base (1+α)·Rs/2),
+    calculada aquí directamente: la guarda de capas F8-P5 solo permite a satcom importar
+    comms.metrics/bits, no comms.pulse."""
+    rs = _pos(symbol_rate_msps, "Rs")
+    alpha = _dec(rolloff, "roll-off")
+    if alpha < 0 or alpha > 1:
+        raise _fail(ControlStatus.INVALID, "roll-off fuera de [0, 1]")
+    ctx = make_context()
+    return ctx.multiply(ctx.add(1, alpha), rs)
 
 
 def power_shared_carriers(*, transponder_power_dbw: object, fixed_carrier_dbw: object, fixed_carriers: int,

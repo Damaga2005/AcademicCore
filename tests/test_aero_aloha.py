@@ -66,6 +66,21 @@ def test_propiedades():
         assert LP.aloha_throughput(offered_load=g, slotted=False) <= LP.aloha_max_throughput(slotted=False)
 
 
+def test_intentos_esperados_contra_oraculo():
+    # Sin límite de reintentos: 1/P(éxito) = e^G (ranurado) / e^(2G) (puro); también = G/S.
+    for g in (D("0.25"), D("0.5"), D("1"), D("2")):
+        gf = float(g)
+        assert abs(float(LP.aloha_expected_transmissions(offered_load=g, slotted=True)) - math.exp(gf)) <= 1e-12 * math.exp(gf), g
+        assert abs(float(LP.aloha_expected_transmissions(offered_load=g, slotted=False)) - math.exp(2 * gf)) <= 1e-12 * math.exp(2 * gf), g
+        for slotted in (True, False):
+            s = float(LP.aloha_throughput(offered_load=g, slotted=slotted))
+            attempts = float(LP.aloha_expected_transmissions(offered_load=g, slotted=slotted))
+            assert abs(attempts - gf / s) <= 1e-9 * attempts, (g, slotted)
+    # En el óptimo de cada modo (G = 1 ranurado, G = 1/2 puro) los intentos esperados coinciden: e.
+    assert abs(float(LP.aloha_expected_transmissions(offered_load=1, slotted=True)) - math.e) < 1e-12
+    assert abs(float(LP.aloha_expected_transmissions(offered_load=D("0.5"), slotted=False)) - math.e) < 1e-12
+
+
 @pytest.mark.parametrize("call", [
     lambda: LP.aloha_offered_load(arrival_rate_per_s=D("-1"), packet_duration_ms=10),
     lambda: LP.aloha_offered_load(arrival_rate_per_s=100, packet_duration_ms=0),
@@ -76,6 +91,8 @@ def test_propiedades():
     lambda: LP.aloha_throughput(offered_load=1, slotted=1),                            # entero no es el flag
     lambda: LP.aloha_throughput(offered_load=1, slotted="ranurado"),
     lambda: LP.aloha_max_throughput(slotted=None),
+    lambda: LP.aloha_expected_transmissions(offered_load=D("-1"), slotted=True),
+    lambda: LP.aloha_expected_transmissions(offered_load=1, slotted=0),
 ])
 def test_dominio(call):
     with pytest.raises(ControlError):

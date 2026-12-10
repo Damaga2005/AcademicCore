@@ -115,12 +115,13 @@ ITEMS = [
     ("PH-10", "A-06", "SFDR y back-off de salida libre de espurios (NPTEL S7-P9; el criterio grueso lo "
      "completa una segunda transcripción en float)", "OFICIAL", ENL),
     ("PH-11", "A-06", "Ancho de búsqueda por incertidumbre Doppler y derivas de reloj (NPTEL S7-P3)", "OFICIAL", ENL),
-    ("PH-12", "A-06", "Acceso aleatorio ALOHA puro y ranurado: carga ofrecida y throughput "
-     "(el retardo de acceso no está implementado: depende de la retransmisión)", "PARCIAL",
-     "tests/test_aero_aloha.py (oráculo float, máximos 1/e y 1/(2e), propiedades y dominio); sin caso oficial"),
-    ("PH-13", "A-06", "Ancho ocupado y eficiencia espectral con roll-off en un problema de enlace", "PARCIAL",
-     "existe la primitiva de frontera comms/pulse.py (occupied_bandwidth); la pregunta NPTEL S6-P7 está "
-     "excluida por opciones incompletas y no hay entrada satcom de enunciado"),
+    ("PH-12", "A-06", "Acceso aleatorio ALOHA puro y ranurado: carga ofrecida, throughput e intentos "
+     "esperados sin límite (el retardo temporal no está implementado: depende del back-off)", "PARCIAL",
+     "tests/test_aero_aloha.py (oráculo float, máximos 1/e y 1/(2e), intentos = G/S, propiedades y dominio); sin caso oficial"),
+    ("PH-13", "A-06", "Ancho ocupado de enlace (pasobanda) (1+α)·Rs con entrada satcom (directo: "
+     "la guarda F8-P5 no permite importar comms/pulse); eficiencia espectral en enlace sin caso", "PARCIAL",
+     "tests/test_aero_ancho_ocupado.py (puntos de definición α=0/1 y dominio); la pregunta NPTEL S6-P7 está "
+     "excluida por opciones incompletas"),
     ("PH-14", "A-06", "Modelo AM/AM y AM/PM de Saleh del amplificador (TWTA) con coeficientes como "
      "datos, y amplitud de entrada de compresión de 1 dB", "ORACULO",
      "tests/test_aero_saleh.py (oráculo float, máximo AM/AM y saturación de fase, punto de 1 dB); sin caso oficial"),
