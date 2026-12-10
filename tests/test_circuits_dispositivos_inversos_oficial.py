@@ -23,6 +23,12 @@ calculadora hace la cuenta. Fuentes:
   `NDC`, `WC` y `AC` no intervienen en lo pedido. `δB = 0` exacto: tolerancia absoluta 1e-12.
   La solución no da `q`: el motor usa la del SI (con 1,6·10⁻¹⁹ saldría 1,0005·10¹⁷), y la
   diferencia en `NAB`/`NDE` es +0,20 %, dentro del 0,5 %.
+- MIT-612-05: MIT 6.012, examen 1 de primavera de 2008, problema 1(b) i-ii; solución, pág. 1.
+  El enunciado da φp = −0,36 V (regla de 60 mV), que entra tal cual (`phi_p=`), y en ii
+  `Qox = 2·10⁻⁸ C/cm²` (`qox=`). Relativa 0,5 %.
+- MIT-612-01 vi: MIT 6.012, examen 1 de primavera de 2006, problema 1(a) vi; solución, pág. 1.
+  φp de la barra compensada (B = 2·10¹⁶, As = 10¹⁶ cm⁻³) con la regla de 60 mV/década que fijan
+  los enunciados (`phi_decada="0.06 V"`). Relativa 0,5 %.
 - MIT-612-14: MIT 6.012, examen 2 de primavera de 2008, problema 2(c);
   `MIT6_012F09_exam2_s08_sol.pdf`, pág. 2.
 
@@ -66,6 +72,12 @@ BJT06 = lambda: P.calc_bjt_componentes(                                         
     "5 cm2/s", "7 cm2/s", "6 cm2/s", "0.3 um", "50 um", "20 um", ni="1.5e10 cm-3", vt="25 mV")
 MIT07 = lambda: P.calc_bjt_gummel("9.25 mA", "92.5 uA", "0.7 V", "1e-4 cm2", "0.25 um", "0.5 um",  # noqa: E731
                                   "20 cm2/s", "10 cm2/s", tau_min=None, ni="1e10 cm-3", vt="0.025 V")
+MIT05i = lambda: P.calc_mos_estructura("1e16 cm^-3", "30 nm", phi_g="0.3 V", eps_ox="3.5e-13 F/cm",  # noqa: E731
+                                       phi_p="-0.36 V")
+MIT05ii = lambda: P.calc_mos_estructura("1e16 cm^-3", "30 nm", phi_g="0.3 V", eps_ox="3.5e-13 F/cm",  # noqa: E731
+                                        phi_p="-0.36 V", qox="2e-8 C/cm^2")
+MIT01vi = lambda: P.calc_potencial_equilibrio("1e16 cm^-3", "2e16 cm^-3", "1e10 cm^-3",  # noqa: E731
+                                              phi_decada="0.06 V")
 MIT14 = lambda: P.calc_mos_canal(None, "50 um", "10 um", None, None, "2.5 V", vt="1 V",  # noqa: E731
                                  tox="10 nm", eps_ox="3.5e-13 F/cm", vds_sat="5 V")
 
@@ -92,6 +104,9 @@ CATALOGO = [
     ("MIT-612-07", "MIT 6.012 S06 examen 2, 2", MIT07, "r", 50, 0.005),
     ("MIT-612-07", "MIT 6.012 S06 examen 2, 2", MIT07, "NAB_cm3", 1e17, 0.005),
     ("MIT-612-07", "MIT 6.012 S06 examen 2, 2", MIT07, "NDE_cm3", 1e19, 0.005),
+    ("MIT-612-05", "MIT 6.012 S08 examen 1, 1(b) i", MIT05i, "VFB", -0.66, 0.005),
+    ("MIT-612-05", "MIT 6.012 S08 examen 1, 1(b) ii", MIT05ii, "VFB", -0.83, 0.005),
+    ("MIT-612-01", "MIT 6.012 S06 examen 1, 1(a) vi", MIT01vi, "phi", -0.36, 0.005),
     ("MIT-612-14", "MIT 6.012 S08 examen 2, 2(c)", MIT14, "qN0_cm2", -1.75e-6, 0.005),
     ("MIT-612-14", "MIT 6.012 S08 examen 2, 2(c)", MIT14, "qNL_cm2", -8.75e-7, 0.005),
 ]
@@ -126,4 +141,4 @@ def test_discrepancia(ident, fuente, llamada, magnitud, oficial, tol):
 
 
 def test_recuento():
-    assert (len(CATALOGO), len(DISCREPANCIAS), len(EXCLUIDOS)) == (23, 3, 2)
+    assert (len(CATALOGO), len(DISCREPANCIAS), len(EXCLUIDOS)) == (26, 3, 2)

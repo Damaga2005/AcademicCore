@@ -55,7 +55,7 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 - Respuesta del motor: p = 1,0000×10¹⁶ cm⁻³; n = 1,0000×10⁴ cm⁻³; σ = 96,13 S/m = 0,9613 S/cm; veredicto «verificado».
 - Tolerancia: 1 % porque la solución oficial imprime 2 cifras significativas (0,96).
 - Estado: coincide
-- Motivo/nota: el apartado vi (φp = −0,36 V) no se cubre: no hay calculadora de potencial a partir de p₀ y `calc_pn_potenciales` parte de los dopados brutos (con NA = 2×10¹⁶ daría −0,378 V, no el −0,36 V del dopado neto).
+- Motivo/nota: desde el 2026-12-10 el apartado vi (φp = −0,36 V) **coincide** con `F.calc_potencial_equilibrio("1e16 cm^-3", "2e16 cm^-3", "1e10 cm^-3", phi_decada="0.06 V")` → −0,3600 V (dopado neto, regla de 60 mV de los enunciados); prueba en `tests/test_circuits_dispositivos_inversos_oficial.py`. Antes no se cubría: no hay calculadora de potencial a partir de p₀ y `calc_pn_potenciales` parte de los dopados brutos (con NA = 2×10¹⁶ daría −0,378 V, no el −0,36 V del dopado neto).
 
 ### MIT-612-02
 - Fuente: MIT6_012F09_exam1_s06.pdf, pág. 8, Problema 3(a) i–ii con NA1 = NA2 = 10¹⁵ cm⁻³ (solución: MIT6_012F09_exam1_s06_sol.pdf, pág. 2)
@@ -119,7 +119,7 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 - Respuesta del motor: VFB = −0,645388 V; φ_F = 0,345388 V; veredicto «verificado».
 - Tolerancia: 3 % porque la solución usa la regla de 60 mV/década (φp = −0,36) y el motor usa kT/q = 0,025 V exacto (φF = 0,3454).
 - Estado: coincide
-- Motivo/nota: el apartado ii (carga de óxido) queda fuera: `calc_mos_estructura` no acepta carga en el óxido, y `calc_vfb` sí la acepta pero exige un dopado de puerta en vez del φm dado.
+- Motivo/nota: desde el 2026-12-10 `calc_mos_estructura` acepta el φp del enunciado (`phi_p="-0.36 V"`) y la carga de óxido (`qox="2e-8 C/cm^2"`): i da −0,66 V y ii −0,8314 V (oficial −0,83), los dos **coinciden** al 0,5 %; prueba en `tests/test_circuits_dispositivos_inversos_oficial.py`. Antes el apartado ii quedaba fuera: `calc_mos_estructura` no acepta carga en el óxido, y `calc_vfb` sí la acepta pero exige un dopado de puerta en vez del φm dado.
 
 ### MIT-612-06
 - Fuente: MIT6_012F09_exam1_s08.pdf, pág. 5, Problema 2(a) i–ii (solución: MIT6_012F09_exam1_s08_sol.pdf, pág. 2)

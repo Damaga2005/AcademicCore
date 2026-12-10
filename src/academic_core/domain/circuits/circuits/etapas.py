@@ -662,7 +662,52 @@ def calc_bjt_modelos(ic: str, beta: str, vt: str | None = None, va: str | None =
                 hipotesis=("sin rb, rc ni capacidades", "r_o solo si se da V_A"))
 
 
-__all__ = [
+# ---------------------------------------------------------------------------
+# Inversa de CI-CALC-bjt-modelos: de g_m a la polarización (2026-12-10)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-bjt-desde-gm", "dispositivos", "BJT: corriente de colector y modelo a partir de g_m",
+    (("gm", "S"), ("Vt", "V"), ("beta", "1 | inf"), ("VA", "V")),
+    ("IC", "re", "r_pi", "ro", "alfa"),
+    "I_C = g_m·V_T; r_e = α/g_m (= 1/g_m con β → ∞); r_π = β/g_m; r_o = V_A/I_C",
+    "activa directa, baja frecuencia; g_m de la exponencial ideal (n = 1)",
+    "calc_bjt_modelos con la I_C obtenida devuelve la misma g_m, r_e y r_π", "AC"))
+
+
+def calc_bjt_desde_gm(gm: str, vt: str | None = None, beta: str | None = None, va: str | None = None):
+    """La polarización que hace falta para una ``g_m`` (diseño: «con g_m = 31,4 mS, ¿qué I_C?»).
+    ``beta=None`` (o «inf») es β → ∞: α = 1, r_e = 1/g_m y r_π infinita (no se da)."""
+    calc = CALC["CI-CALC-bjt-desde-gm"]
+    GM = _q(gm, "S", "gm")
+    V_T = _vt(vt)
+    binf = beta is None or str(beta).strip().lower() in ("inf", "∞", "infinito")
+    B = None if binf else _num(beta, "beta")
+    Va = _q(va, "V", "VA") if va is not None else None
+    if GM <= 0 or (B is not None and B <= 0) or (Va is not None and Va <= 0):
+        raise EntradaInvalida("g_m > 0, β > 0 y V_A > 0")
+    tr = Traza()
+    with con_precision():
+        ic = GM * V_T
+        alfa = Decimal(1) if B is None else B / (B + 1)
+        re = alfa / GM
+        rpi = None if B is None else B / GM
+        ro = Va / ic if Va is not None else None
+        tr.anade("IC", "I_C = g_m·V_T", despues=f"I_C = {ic} A", motivo="g_m = I_C/V_T despejada")
+        tr.anade("re", "r_e = α/g_m", despues=f"r_e = {re} Ω" + ("" if rpi is None else f", r_π = {rpi} Ω"),
+                 motivo="resistencia vista desde el emisor (entrada de una base común)")
+    # segundo camino: la directa
+    bd = "1e40" if B is None else f"{B}"
+    d = calc_bjt_modelos(f"{ic} A", bd, vt=f"{V_T} V", va=None if Va is None else f"{Va} V")
+    ok = (d.sello.veredicto == "verificado" and _cerca(d.valor["gm"], GM, Decimal("1e-24"))
+          and _cerca(d.valor["re"], re, Decimal("1e-24") if B is not None else Decimal("1e-30")))
+    return _res(calc, "I_C = g_m·V_T", {"IC": ic, "re": re, "r_pi": rpi, "ro": ro, "alfa": alfa},
+                f"gm={gm}, Vt={vt}", tr, ok,
+                "calc_bjt_modelos con esa I_C da la misma g_m y r_e" if ok else "DIFIERE", "A",
+                hipotesis=("activa directa", "exponencial ideal"))
+
+
+__all__ = ["calc_bjt_desde_gm", 
     "calc_bjt_modelos", "calc_ec_re_parcial", "calc_potenciometro_emisor", "calc_margen_dinamico_bjt",
     "calc_margen_dinamico_mos", "calc_efecto_desacoplo", "clasifica_etapa", "calc_etapa_mos",
     "calc_acoplamiento",

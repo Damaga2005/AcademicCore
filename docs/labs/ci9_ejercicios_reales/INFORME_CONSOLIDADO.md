@@ -38,11 +38,11 @@ Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas
 - Cadena γ, αT, α, IC0 incompleta (solo βF, y difiere 5,9× de la solución oficial). (2026-12-10: `calc_bjt_componentes` con anchuras finitas; en EHU-BJT-06 coinciden `γ`, `αT`, `α`, `I_C0`, y `β` discrepa: 179,75 frente a 180,94.)
 - (2026-12-10) Inversión del Gummel a dopados: `calc_bjt_gummel`; MIT-612-07 coincide.
 - Política de diseño rígida (`V_E = V_CC/10`, `I_2 = 10·I_B`) frente a otros criterios de diseño.
-- Sin efecto Early en la corriente: `calc_espejo` usa `VA` solo para `Rout` y Ebers-Moll no tiene `VA`.
+- Sin efecto Early en la corriente: `calc_espejo` usa `VA` solo para `Rout` y Ebers-Moll no tiene `VA`. (2026-12-10: `calc_espejo(…, vbe=)` lo aplica a la corriente; Ebers-Moll del solver DC y el BJT a tramos siguen sin `VA`.)
 
 ### MOS
 - MOS de vaciamiento (`Vto < 0`): lo rechazan el modelo nivel 1 y `calc_inversor_mos`.
-- `calc_mos_canal` exige μ y `calc_mos_estructura` no acepta carga de óxido junto a φm.
+- ~~`calc_mos_canal` exige μ y `calc_mos_estructura` no acepta carga de óxido junto a φm~~ (2026-12-10: `mu=None`; `phi_p` y `qox`).
 - El inversor CMOS del motor ata ambas puertas.
 - `gm` incluye `(1+λVDS)` frente a la convención del curso (documentado; no es un error de cálculo).
 

@@ -456,3 +456,65 @@ def test_pn_potenciales_sello_con_inversa_regresion():
     # el sello comparaba φ(0) desde el lado p con φ(0) − V_inv: salía DIFIERE con cualquier V_inv > 0
     for v in ("0 V", "0.5 V", "5 V", "50 V"):
         assert P.calc_pn_potenciales("1e23", "1e22", v).sello.veredicto == "verificado"
+
+
+# ------------------------------------------- MOS con φ_p dado y carga de óxido; potencial; gm → IC; espejo Early
+def test_mos_estructura_phi_p_y_qox():
+    base = P.calc_mos_estructura("1e22", "30 nm", phi_g="0.3 V", ni="1e16", vt="0.025 V")
+    igual = P.calc_mos_estructura("1e22", "30 nm", phi_g="0.3 V", ni="1e16", vt="0.025 V",
+                                  phi_p=f"{-base.valor['phi_F']} V")
+    assert float(igual.valor["VFB"]) == pytest.approx(float(base.valor["VFB"]), rel=1e-15)
+    assert float(igual.valor["Vt"]) == pytest.approx(float(base.valor["Vt"]), rel=1e-15)
+    q = P.calc_mos_estructura("1e22", "30 nm", phi_g="0.3 V", ni="1e16", vt="0.025 V", qox="1e-4 C/m2")
+    assert q.sello.veredicto == "verificado"
+    d = q.valor["VFB"] - base.valor["VFB"]
+    assert float(d) == pytest.approx(-1e-4 / float(base.valor["Cox"]), rel=1e-15)   # carga positiva: VFB baja
+    assert float(q.valor["Vt"] - base.valor["Vt"]) == pytest.approx(float(d), rel=1e-15)
+
+
+@pytest.mark.parametrize("kw", [dict(phi_g="0.3 V", phi_p="0.2 V"), dict(qox="1e-4 C/m2")])
+def test_mos_estructura_rechazos_nuevos(kw):
+    with pytest.raises(EntradaInvalida):
+        P.calc_mos_estructura("1e22", "30 nm", **kw)
+
+
+def test_potencial_equilibrio():
+    n = P.calc_potencial_equilibrio("1e17 cm^-3", "0", "1e10 cm^-3", vt="0.025 V")
+    assert n.sello.veredicto == "verificado" and n.valor["tipo"] == "N"
+    assert float(n.valor["phi"]) == pytest.approx(0.025 * 16.11809565095832, rel=1e-9)   # ln(1e7)
+    i = P.calc_potencial_equilibrio("1e16 cm^-3", "1e16 cm^-3", "1e10 cm^-3", vt="0.025 V")
+    assert i.valor["phi"] == 0 and i.valor["tipo"] == "intrínseco"
+    # compensado: manda el neto, no el bruto
+    c = P.calc_potencial_equilibrio("1e16 cm^-3", "2e16 cm^-3", "1e10 cm^-3", phi_decada="0.06 V")
+    b = P.calc_potencial_equilibrio("0", "2e16 cm^-3", "1e10 cm^-3", phi_decada="0.06 V")
+    assert float(c.valor["phi"]) > float(b.valor["phi"])
+    with pytest.raises(EntradaInvalida):
+        P.calc_potencial_equilibrio("1e16 cm^-3", "0", "1e10 cm^-3", vt="0.025 V", phi_decada="0.06 V")
+
+
+def test_bjt_desde_gm_ida_y_vuelta():
+    from academic_core.domain.circuits.circuits import etapas as E
+    r = E.calc_bjt_desde_gm("40 mS", vt="25 mV", beta="100", va="50 V")
+    v = r.valor
+    assert r.sello.veredicto == "verificado"
+    assert float(v["IC"]) == pytest.approx(1e-3, rel=1e-15)
+    assert float(v["r_pi"]) == pytest.approx(2500, rel=1e-15)
+    assert float(v["ro"]) == pytest.approx(5e4, rel=1e-15)
+    assert float(v["re"]) == pytest.approx(100 / 101 / 0.04, rel=1e-15)
+    for kw in (dict(gm="0 S"), dict(gm="1 mS", beta="-1")):
+        with pytest.raises(EntradaInvalida):
+            E.calc_bjt_desde_gm(**kw)
+
+
+def test_espejo_early():
+    from academic_core.domain.circuits.circuits import calc_analogico as A
+    sin = A.calc_espejo("1 mA", beta="100", va="1e30 V", vce="5 V", vbe="0.7 V")
+    viejo = A.calc_espejo("1 mA", beta="100", va="1e30 V", vce="5 V")
+    assert float(sin.valor["Iout"]) == pytest.approx(float(viejo.valor["Iout"]), rel=1e-20)
+    con = A.calc_espejo("1 mA", beta="1e30", va="50 V", vce="5.7 V", vbe="0.7 V")
+    assert con.sello.veredicto == "verificado"
+    assert float(con.valor["cambio_relativo"]) == pytest.approx(5 / 50.7, rel=1e-12)
+    igual = A.calc_espejo("1 mA", beta="1e30", va="50 V", vce="0.7 V", vbe="0.7 V")
+    assert abs(float(igual.valor["cambio_relativo"])) < 1e-20          # misma V_CE: sin desplazamiento
+    with pytest.raises(EntradaInvalida):
+        A.calc_espejo("1 mA", vbe="0 V")

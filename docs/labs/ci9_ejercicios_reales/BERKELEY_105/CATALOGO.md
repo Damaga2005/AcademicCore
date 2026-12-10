@@ -182,7 +182,7 @@ netlist se ignoran: no hay modelo de temperatura.
   ```
 - Respuesta del motor: `Iout = 0,961538 mA`; `error = 0,0384615` → **−3,846 %**.
 - Tolerancia: 5 % (el enunciado pide 5 % de exactitud; la tabla da −4 % entero). El 3,846 % dista un 3,8 % del 4 %.
-- Estado: **coincide**
+- Estado: **coincide**. Prueba (desde 2026-12-10; antes no había ninguna con su id): `tests/test_circuits_berkeley_105_oficial.py`, con la nueva salida `cambio_relativo` = −0,03846, que es lo que se pide, con signo.
 - Motivo/nota: el caso cubre solo la columna `Io2`. La columna `Io1` (0 %) no se cuenta: no hay calculadora dedicada y el solver DC necesitaría la polarización reconstruida.
 
 ### BERKELEY-105-07
@@ -199,8 +199,8 @@ netlist se ignoran: no hay modelo de temperatura.
   ```
 - Respuesta del motor: `Iout = 1 mA` (sin cambio), `Rout = 50 kΩ`.
 - Tolerancia: no aplica (no hay valor de corriente que comparar).
-- Estado: **no soportado**
-- Motivo/nota: `calc_espejo` usa `VA` solo para `Rout`, no para desplazar `Iout`; el modelo BJT del solver DC tampoco tiene parámetro `VA` (efecto Early). El 6,6 % oficial sale del factor `(1 + VCE/VA)` sobre la corriente, que el motor no aplica.
+- Estado: **no soportado** (sin cambio el 2026-12-10). Desde esa fecha `calc_espejo(…, vbe=)` aplica el Early a la corriente, con ρ = (1 + V_CE/V_A)/(1 + V_BE/V_A). Con V_BE = 0,65 V daría +5,2 %, no +6,6 %. El 6,6 % oficial es V_CE/V_A (desprecia el Early de la referencia), y la V_CE ≈ 3,3 V sale de la solución, no del enunciado; sin la figura no se puede transcribir el caso sin hacer parte de la solución.
+- Motivo/nota (anterior): `calc_espejo` usa `VA` solo para `Rout`, no para desplazar `Iout`; el modelo BJT del solver DC tampoco tiene parámetro `VA` (efecto Early). El 6,6 % oficial sale del factor `(1 + VCE/VA)` sobre la corriente, que el motor no aplica.
 
 ### BERKELEY-105-08
 - Fuente: `FINAL.pdf`, pág. 4, problema 3 (transimpedancia); solución: `FINAL_solution.pdf`, pág. 3.
@@ -236,8 +236,9 @@ netlist se ignoran: no hay modelo de temperatura.
   ```
 - Respuesta del motor: `gm = 31,4 mS`; `re = 31,8471 Ω`.
 - Tolerancia: 1 %.
-- Estado: **parcial**
-- Motivo/nota: el motor comprueba la relación directa `IC → gm, re`, pero la `IC` es una salida de la solución oficial que el test introduce como dato; no hay calculadora inversa `gm → IC` (ni un diseño de la polarización).
+- Revisión 2026-12-10: `E.calc_bjt_desde_gm("31.4 mS", vt="25 mV")` → `IC = 785 µA`, `re = 31,847 Ω`; sello verificado (`calc_bjt_modelos` a la inversa). **Coincide** al 1 %. Prueba: `tests/test_circuits_berkeley_105_oficial.py`. Aviso: en la solución `gm` sale del apartado anterior (`Rin = 1/gm`), y lo que se valida es el paso gm → IC.
+- Estado: **coincide** (era parcial hasta el 2026-12-10)
+- Motivo/nota (anterior): el motor comprobaba la relación directa `IC → gm, re`, pero la `IC` es una salida de la solución oficial que el test introduce como dato; no hay calculadora inversa `gm → IC` (ni un diseño de la polarización).
 
 ### BERKELEY-105-10
 - Fuente: `FINAL.pdf`, pág. 5, problema 4 (etapa MOS); solución: `FINAL_solution.pdf`, págs. 3-4.

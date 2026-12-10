@@ -2,6 +2,14 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Más piezas de dispositivos, todas con segundo camino en el sello:
+  - `calc_mos_estructura(…, phi_p, qox)`: φp dado por el enunciado y carga fija del óxido (`VFB − Q_ox/C_ox`). MIT-612-05 i y ii coinciden: −0,66 y −0,83 V; antes el ii quedaba fuera.
+  - Nueva `calc_potencial_equilibrio(nd, na, ni, vt | phi_decada)` (`CI-CALC-potencial-equilibrio`): φ con el dopado neto. MIT-612-01 vi coincide (−0,36 V).
+  - Nueva `etapas.calc_bjt_desde_gm(gm, vt, beta, va)` (`CI-CALC-bjt-desde-gm`): la inversa de `calc_bjt_modelos`. BERKELEY-105-09 pasa de parcial a **coincide**.
+  - `calc_espejo(…, vbe)`: el efecto Early entra en la corriente (ρ = (1 + V_CE/V_A)/(1 + V_BE/V_A)), y nueva salida `cambio_relativo` con signo.
+    - BERKELEY-105-06 tiene por fin prueba con su id.
+    - BERKELEY-105-07 sigue sin soporte: su 6,6 % desprecia el Early de la referencia y usa una V_CE de la solución.
+  - Nueva prueba de regla 11: `tests/test_circuits_berkeley_105_oficial.py`. Una mutación de cada pieza hace fallar de 1 a 3 pruebas.
 - `calc_bjt_gummel(…, anchuras="metalurgicas", ndc, vbc, eps_s)`: las anchuras pueden ser metalúrgicas.
   - Resta las zonas de vaciamiento de las uniones BE (a `vbe`) y BC (a `vbc`, con `ndc`).
   - Como esas zonas dependen de los dopados buscados, se resuelve por punto fijo. Es un error, nunca un número, si no converge, si la base queda perforada o si una unión sale del vaciamiento.

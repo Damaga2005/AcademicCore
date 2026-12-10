@@ -5,6 +5,7 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | Fichero | Revisado a mano (2026-11-29) | Pruebas con señales | Señales |
 |---|---|---|---|
 | `test_circuits_ac2_upc_garcia.py` | sí | 0 | 0 |
+| `test_circuits_berkeley_105_oficial.py` | no | 0 | 0 |
 | `test_circuits_dispositivos_inversos_oficial.py` | no | 0 | 0 |
 | `test_circuits_dopado_inverso_oficial.py` | no | 0 | 0 |
 | `test_circuits_ehu_de_oficial.py` | no | 0 | 0 |
@@ -72,4 +73,4 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_upc_discrepancias_oficial_parciales.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_tc.py` | sí | 0 | 0 |
 
-Ficheros: 67; con señales: 0; señales: 0; revisados a mano: 60.
+Ficheros: 68; con señales: 0; señales: 0; revisados a mano: 60.

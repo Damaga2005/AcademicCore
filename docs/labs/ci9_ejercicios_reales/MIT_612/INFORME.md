@@ -29,10 +29,8 @@ en la carpeta (solo enunciados y hojas de fórmulas); si se hubieran catalogado 
 
 - **Finales** (`MIT6_012F09_final*.pdf`): sin solución oficial en la carpeta; no trabajados.
 - **Apartados no cubiertos dentro de exámenes usados** (no suman al recuento):
-  - S06 e1 P1a-vi (φp = −0,36 V): sin calculadora de potencial a partir de p₀; `calc_pn_potenciales`
-    parte de dopados brutos y con NA = 2×10¹⁶ daría −0,378 V.
-  - S08 e1 P1b-ii (VFB con Qox = −0,83 V): `calc_mos_estructura` no acepta carga de óxido;
-    `calc_vfb` la acepta pero exige dopado de puerta en vez de φm.
+  - ~~S06 e1 P1a-vi (φp = −0,36 V)~~: coincide desde el 2026-12-10 (`calc_potencial_equilibrio`, dopado neto).
+  - ~~S08 e1 P1b-ii (VFB con Qox = −0,83 V)~~: coincide desde el 2026-12-10 (`calc_mos_estructura` con `phi_p` y `qox`).
   - S08 e1 P2a-iii (I₃ = 0,93 mA): la suma de corrientes y el área los hace el test.
   - S08 e2 P2a/b/d/e/f: invertir la curva ID-VDS para K y VGS, y las velocidades con μ que
     el enunciado no da.
@@ -49,9 +47,9 @@ en la carpeta (solo enunciados y hojas de fórmulas); si se hubieran catalogado 
    2026-12-10 con `calc_bjt_gummel` (con δB); MIT-612-07 coincide.
 3. ~~`calc_mos_canal` exige µ~~ (resuelto el 2026-12-10) aunque qN* no depende de µ; el enunciado de MIT-612-14 no da µ
    → MIT-612-14 no soportado.
-4. `calc_mos_estructura` no acepta carga fija en el óxido junto con φm (solo `calc_vfb`, con
+4. ~~`calc_mos_estructura` no acepta carga fija~~ (resuelto el 2026-12-10) en el óxido junto con φm (solo `calc_vfb`, con
    dopado de puerta) → apartado ii de MIT-612-05.
-5. `calc_pn_potenciales` usa la concentración bruta del lado p (2×10¹⁶) en vez del dopado neto
+5. ~~`calc_pn_potenciales` usa la concentración bruta~~ (resuelto el 2026-12-10 con `calc_potencial_equilibrio`, que usa el dopado neto) del lado p (2×10¹⁶) en vez del dopado neto
    (10¹⁶) para φ_p en una región compensada → apartado vi de MIT-612-01.
 6. La calculadora de inversor CMOS ata las dos puertas a la entrada; no modela el inversor
    con puerta p fija en VGG del examen S08 e2 P3. Además el punto de trabajo de una salida

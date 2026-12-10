@@ -116,10 +116,16 @@ registra(Calculadora(
 
 def calc_mos_estructura(na: str, tox: str, phi_g: str | None = None, qn: str | None = None,
                         vt: str | None = None, ni: str | None = None,
-                        eps_s: str | None = None, eps_ox: str | None = None):
+                        eps_s: str | None = None, eps_ox: str | None = None, *,
+                        phi_p: str | None = None, qox: str | None = None):
     """φ_F, C_ox, γ, x_d,máx, C_mín y campo en el semiconductor al umbral;
     con ``phi_g`` (potencial de la puerta respecto al nivel intrínseco) también VFB y V_T;
     con ``qn`` (|carga de inversión|, C/m²) también V_GB = V_T + |Qn|/C_ox.
+
+    2026-12-10: ``phi_p`` es el potencial del sustrato cuando el enunciado lo da (p. ej. «−0,36 V» con la
+    regla de 60 mV/década): manda sobre ``V_T·ln(N_a/n_i)`` y φ_F = −φ_p. ``qox`` es la carga fija del
+    óxido por unidad de área (C/m² o «C/cm^2»), en lámina junto a la interfaz óxido-silicio:
+    VFB = φ_p − φ_puerta − Q_ox/C_ox.
 
     Segundo camino: bisección en la tensión de puerta hasta φ_s = 2φ_F, que no usa
     la forma cerrada V_T = VFB + 2φ_F + γ√(2φ_F).
@@ -129,9 +135,15 @@ def calc_mos_estructura(na: str, tox: str, phi_g: str | None = None, qn: str | N
     VT, NI, ES, EO = _cte(vt, ni, eps_s, eps_ox)
     if Na <= NI or tx <= 0:
         raise EntradaInvalida("Na > ni (sustrato p) y t_ox > 0")
+    PP = _q(phi_p, "V", "φ_p") if phi_p is not None else None
+    if PP is not None and PP >= 0:
+        raise EntradaInvalida("φ_p de un sustrato p es negativo")
+    QOX = _num(qox, "Q_ox (C/m²)") if qox is not None else Decimal(0)
+    if qox is not None and phi_g is None:
+        raise EntradaInvalida("Q_ox solo cambia VFB y V_T: hace falta phi_g")
     tr = Traza()
     with con_precision():
-        phif = VT * _ln(Na / NI)
+        phif = -PP if PP is not None else VT * _ln(Na / NI)
         cox = EO / tx
         gamma = (2 * ES * Q_C * Na).sqrt() / cox
         xdm = (2 * ES * 2 * phif / (Q_C * Na)).sqrt()
@@ -143,7 +155,10 @@ def calc_mos_estructura(na: str, tox: str, phi_g: str | None = None, qn: str | N
         ok = True
         if phi_g is not None:
             pg = _q(phi_g, "V", "phi_g")
-            vfb = -phif - pg
+            vfb = -phif - pg - QOX / cox
+            if qox is not None:
+                tr.anade("Qox", "ΔVFB = −Q_ox/C_ox", despues=f"ΔVFB = {-QOX / cox} V",
+                         motivo="la carga positiva del óxido atrae electrones: hace falta menos tensión para la banda plana")
             vth = vfb + 2 * phif + gamma * (2 * phif).sqrt()
             out.update({"VFB": vfb, "Vt": vth})
             lo, hi = vfb, vfb + Decimal(100)
@@ -1379,3 +1394,61 @@ def calc_barra_iluminada_contactos(g: str, a: str, tau: str, *, d: str | None = 
 
 
 __all__ += ["calc_barra_iluminada_contactos"]
+
+
+# ------------------------------------------- potencial de equilibrio con dopado compensado (2026-12-10)
+registra(Calculadora(
+    "CI-CALC-potencial-equilibrio", "dispositivos",
+    "Potencial de equilibrio (respecto al nivel intrínseco) de una región con donadores y aceptores",
+    (("Nd", "cm-3"), ("Na", "cm-3"), ("ni", "cm-3"), ("vt", "V"), ("phi_decada", "V")),
+    ("n0", "p0", "n0_cm3", "p0_cm3", "phi", "tipo"),
+    "n_0, p_0 de la neutralidad con el dopado NETO (compensado); φ = V_T·ln(n_0/n_i) = −V_T·ln(p_0/n_i); con la "
+    "regla de década, φ = (V/década)·log10(n_0/n_i)",
+    "no degenerado, ionización total, equilibrio térmico",
+    "calc_portadores_ionizacion (100 %) da las mismas n_0, p_0 y φ se recalcula desde p_0 (el otro portador)",
+    "6.012"))
+
+
+def calc_potencial_equilibrio(nd: str, na: str, ni: str | None = None, *, vt: str | None = None,
+                              phi_decada: str | None = None):
+    """φ de una región uniforme. Con donadores y aceptores a la vez manda el dopado NETO: en una región
+    con N_a = 2·10¹⁶ y N_d = 10¹⁶ cm⁻³, p_0 ≈ 10¹⁶ y no 2·10¹⁶. ``phi_decada`` («0.06 V»: la regla de
+    60 mV/década de 6.012) sustituye a V_T·ln por (V/década)·log10."""
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_portadores_ionizacion
+    calc = CALC["CI-CALC-potencial-equilibrio"]
+    Nd, Na = _num(nd, "Nd (m⁻³)"), _num(na, "Na (m⁻³)")
+    NI = _num(ni, "ni (m⁻³)") if ni is not None else Decimal("1e16")
+    if min(Nd, Na) < 0 or NI <= 0:
+        raise EntradaInvalida("Nd, Na ≥ 0 y ni > 0")
+    if vt is not None and phi_decada is not None:
+        raise EntradaInvalida("da vt o phi_decada, no los dos")
+    tr = Traza()
+    with con_precision():
+        if phi_decada is not None:
+            k = _q(phi_decada, "V", "V/década") / Decimal(10).ln()
+        else:
+            k = _q(vt, "V", "kT/q") if vt is not None else VT_300
+        if k <= 0:
+            raise EntradaInvalida("kT/q (o V/década) > 0")
+        neto = Nd - Na
+        may = abs(neto) / 2 + (neto * neto / 4 + NI * NI).sqrt()
+        mino = NI * NI / may
+        n0, p0 = (may, mino) if neto >= 0 else (mino, may)
+        phi = k * _ln(n0 / NI)
+        out = {"n0": n0, "p0": p0, "n0_cm3": n0 / Decimal("1e6"), "p0_cm3": p0 / Decimal("1e6"), "phi": phi,
+               "tipo": "N" if neto > 0 else ("P" if neto < 0 else "intrínseco")}
+        tr.anade("neto", "N_d − N_a; n_0 p_0 = n_i²", despues=f"n_0 = {n0}, p_0 = {p0} m⁻³",
+                 motivo="los donadores y aceptores se compensan: solo el exceso aporta portadores")
+        tr.anade("phi", "φ = k·ln(n_0/n_i)" + (" con k = (V/década)/ln 10" if phi_decada is not None else ""),
+                 despues=f"φ = {phi} V", motivo="Boltzmann: φ mide la distancia del nivel de Fermi al intrínseco")
+    seg = calc_portadores_ionizacion(f"{Nd} m^-3", f"{Na} m^-3", f"{NI} m^-3", "100 %")
+    with con_precision():
+        phi2 = -k * _ln(seg.valor["p"] / NI)
+        ok = (seg.sello.veredicto == "verificado" and abs(seg.valor["n"] - n0) <= n0 * Decimal("1e-25")
+              and abs(phi2 - phi) <= Decimal("1e-25"))
+    return _res(calc, "φ = k·ln(n_0/n_i)", out, f"Nd={nd}, Na={na}, ni={ni}", tr, ok,
+                "calc_portadores_ionizacion da los mismos portadores y φ desde p_0 coincide" if ok else "DIFIERE", "V",
+                hipotesis=("no degenerado", "ionización total"))
+
+
+__all__ += ["calc_potencial_equilibrio"]
