@@ -97,6 +97,29 @@ con extracción de texto. Las fechas son de descarga.
 - **Toronto ECE422 nota 06 (Antenna Characteristics):** usada para EN-03b (dipolo semionda = 1,64 dBi impreso). La nota 11 (Friis) revalida la cadena de EN-18 con su ejemplo de 100 m/1 GHz ya cubierto por Pathfinder; la 21 (Noise) no aporta caso nuevo sobre Trento/Toronto-waterfall ya usados.
 - **Stanford EE359 Lecture 3:** cubre shadowing/lognormal pero no trae la fórmula cerrada de BER sobre canal de Loo; sin esa definición-fuente no se implementa Loo de memoria (EN-15 queda PARCIAL con Rayleigh+Rice).
 
+## Sexta ronda: barrido por países e instituciones (a petición expresa)
+
+- **Canadá (UBC ELEX7860):** el lab de BER pide medir en simulación (GNU Radio), sin
+  valores impresos que contrastar; la lección 14 es slides-imagen sin capa de texto.
+- **Alemania (TU München):** la página archivada del curso de comunicaciones por
+  satélite es solo un índice de navegación, sin PDFs de lecciones enlazados.
+  TU Berlin Satellitentechnik I aparece solo vía resúmenes de estudiantes (Studocu).
+- **Francia (Télécom Paris RIO207):** bilans de liaison *terrestres* (GSM/LTE/NR),
+  no de satélite; su ejemplo de factor de ruido en cascada no cubre ningún ítem nuevo.
+- **Suiza (ETH):** sin problem sets con soluciones enlazados en esta ronda.
+- **Suecia/Noruega/Dinamarca/Japón/China/Corea:** las búsquedas por KTH, NTU UiT,
+  DTU, JAXA, Tsinghua/Beihang y KAIST devuelven agregadores (Scribd/SlideShare/
+  ResearchGate) o cursos con códigos erróneos (EE4211=NUS IoT, EE6403=NTU multimedia,
+  EE641=IITK electromagnetismo). JAXA/NASA/JPL: el manual DSN 810-005 ya se buscó
+  (sin ejemplo de margen); no aparecen presupuestos trabajados con cifras en abierto.
+- **Empresas (SpaceX/Boeing/Airbus) y resto de EE.UU.:** sin material docente con
+  solución impresa accesible; solo artículos/divulgación sin casos transcribibles.
+
+Con esto, el barrido cubre Norteamérica, Sudamérica (vía NPTEL/IIT), Europa
+occidental y oriental (Toronto/U-of-T, York, Trento, UPM, GMU, Purdue, Stanford,
+Berkeley, MIT) y Asia (IITs/KAIST/NUS/NTU/JAXA intentados). Los 14 pendientes
+restantes no tienen caso oficial localizado en ninguna de las seis rondas.
+
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

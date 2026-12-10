@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: sexta ronda de busqueda (barrido internacional)
+
+- Ampliado el registro de fuentes: UBC (lab sin valores impresos), TU München (solo indice), Télécom Paris (terrestre), y barridos por KTH/NTNU/DTU/JAXA/Tsinghua/KAIST/NASA/empresas sin material docente con solucion impresa accesible. Sin cambios de motor ni de estados (14 pendientes en A-04…A-07; el resto exige fuentes no accesibles o no existentes en forma transcribible).
+
+
 ## 2026-12-10 — AerospaceLab: canal de Loo y flujo solar RJ (EN-15/RU-07)
 
 - Motor: `loo_average_ber_bpsk` (directa lognormal + difusa Rayleigh, integración sobre el shadowing con la BER Rice interna; s=0 se reduce a Rice) y `solar_flux_density_w_m2_hz` (disco uniforme RJ con Tb como dato) en `satcom/link_problems.py`; núcleo Craig de Rice parametrizable en paneles.
