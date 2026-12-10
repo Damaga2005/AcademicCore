@@ -982,3 +982,89 @@ def calc_bjt_gummel(ic: str, ib: str, vbe: str, ae: str, we: str, wb: str, de: s
 
 
 __all__ += ["calc_bjt_gummel"]
+
+
+# ------------------------------------------ fotorresistencia de semiconductor intrínseco (2026-12-10)
+registra(Calculadora(
+    "CI-CALC-fotorresistencia", "dispositivos",
+    "Fotorresistencia intrínseca con recombinación SRH de nivel centrado: τ, exceso, R a oscuras, iluminada y tras apagar",
+    (("L", "cm"), ("A", "cm2"), ("ni", "cm-3"), ("mu_n", "cm2/(V*s)"), ("mu_p", "cm2/(V*s)"), ("tau0", "s"),
+     ("G", "cm-3s-1"), ("t", "s"), ("t_sobre_tau", "1")),
+    ("tau", "exceso", "exceso_cm3", "R_oscuridad", "R_iluminada", "cociente", "exceso_t", "R_t"),
+    "U = (pn − n_i²)/(τ_0(n + p + 2n_i)); intrínseco con n = p = n_i + δ ⇒ U = δ/(2τ_0) EXACTO a cualquier inyección: "
+    "τ = 2τ_0; δ = Gτ; R = L/(q·n·(μ_n + μ_p)·A); tras apagar δ(t) = δ·e^{−t/τ}",
+    "semiconductor intrínseco (n_0 = p_0 = n_i), generación uniforme, movilidades constantes, contactos óhmicos",
+    "RK4 de dδ/dt = G − U(δ) con la U de SRH completa (sin simplificar) hasta el estacionario y el decaimiento",
+    "DE"))
+
+
+def calc_fotorresistencia(largo: str, seccion: str, ni: str, mu_n: str, mu_p: str, tau0: str, g: str, *,
+                          t: str | None = None, t_sobre_tau: str | None = None, q: str | None = None):
+    """Barra intrínseca iluminada. ``t`` (o ``t_sobre_tau``, el tiempo en unidades de τ, como en
+    «un tiempo τ después de apagar») da el exceso y la resistencia tras apagar la luz."""
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
+    calc = CALC["CI-CALC-fotorresistencia"]
+    L, A = _leer(largo, "longitud", "L"), _leer(seccion, "area", "A")
+    NI = _num(ni, "n_i (m⁻³)")
+    MUN, MUP = _num(mu_n, "μ_n"), _num(mu_p, "μ_p")
+    T0 = _q(tau0, "s", "τ_0")
+    G = _num(g, "G (m⁻³s⁻¹)")
+    QQ = _q(q, "C", "q") if q is not None else Q_C
+    if min(L, A, NI, MUN, MUP, T0, QQ) <= 0 or G < 0:
+        raise EntradaInvalida("L, A, n_i, movilidades, τ_0 y q > 0; G ≥ 0")
+    if t is not None and t_sobre_tau is not None:
+        raise EntradaInvalida("da t o t_sobre_tau, no los dos")
+    tr = Traza()
+    with con_precision():
+        tau = 2 * T0
+        d0 = G * tau
+        k = L / (QQ * (MUN + MUP) * A)
+        Ro, Ri = k / NI, k / (NI + d0)
+        out = {"tau": tau, "exceso": d0, "exceso_cm3": d0 / Decimal("1e6"), "R_oscuridad": Ro,
+               "R_iluminada": Ri, "cociente": Ro / Ri, "exceso_t": None, "R_t": None}
+        tt = None
+        if t is not None:
+            tt = _q(t, "s", "t")
+        elif t_sobre_tau is not None:
+            tt = _num(t_sobre_tau, "t/τ") * tau
+        if tt is not None:
+            if tt < 0:
+                raise EntradaInvalida("t ≥ 0 (desde que se apaga la luz)")
+            dt = d0 * (-(tt / tau)).exp()
+            out.update({"exceso_t": dt, "R_t": k / (NI + dt)})
+        tr.anade("U", "n = p = n_i + δ ⇒ U = δ(2n_i + δ)/(τ_0(4n_i + 2δ)) = δ/(2τ_0)", despues=f"τ = {tau} s",
+                 motivo="en el intrínseco la simplificación es exacta: τ no depende del nivel de inyección")
+        tr.anade("exceso", "δ = G·τ", despues=f"δ = {d0} m⁻³", motivo="generación = recombinación")
+        tr.anade("R", "R = L/(q(n μ_n + p μ_p)A)", despues=f"R_osc = {Ro} Ω, R_ilum = {Ri} Ω",
+                 motivo="la luz añade δ a n y a p")
+        if tt is not None:
+            tr.anade("apagado", "δ(t) = δ·e^{−t/τ}", despues=f"δ = {out['exceso_t']}, R = {out['R_t']} Ω",
+                     motivo="decaimiento lineal en δ: exponencial exacta")
+    # segundo camino: RK4 en float con la U completa, en unidades de τ_0
+    ni_f, g_f, t0 = float(NI), float(G), float(T0)
+
+    def U(d):
+        n = p = ni_f + d
+        return (n * p - ni_f * ni_f) / (t0 * (n + p + 2 * ni_f))
+
+    def rk4(d, gen, tfin, pasos):
+        h = tfin / pasos
+        for _ in range(pasos):
+            k1 = gen - U(d)
+            k2 = gen - U(d + h * k1 / 2)
+            k3 = gen - U(d + h * k2 / 2)
+            k4 = gen - U(d + h * k3)
+            d += h * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+        return d
+    d_est = rk4(0.0, g_f, 80 * t0, 8000)
+    ok = abs(d_est - float(d0)) <= 1e-8 * max(float(d0), 1.0)
+    if tt is not None:
+        d_t = rk4(float(d0), 0.0, float(tt), 4000) if tt > 0 else float(d0)
+        ok = ok and abs(d_t - float(out["exceso_t"])) <= 1e-8 * max(float(d0), 1.0)
+    return _res(calc, "τ = 2τ_0; δ = Gτ; R = L/(qn(μ_n+μ_p)A)", out,
+                f"L={largo}, A={seccion}, ni={ni}, τ0={tau0}, G={g}", tr, ok,
+                "RK4 con la U de SRH completa da el mismo exceso" if ok else "DIFIERE", "Ω",
+                hipotesis=("intrínseco", "generación uniforme", "movilidades constantes"))
+
+
+__all__ += ["calc_fotorresistencia"]

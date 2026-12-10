@@ -54,7 +54,7 @@ Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas
 - Generación-recombinación en volumen y superficie; transitorio de exceso. (2026-12-10: en volumen con G y τ uniformes, `calc_exceso_portadores`; EHU-SEM-03 coincide. En superficie, no.)
 - ~~Inversa resistividad → dopaje~~ (2026-12-10, `calc_dopado_desde_resistividad`: MIT-612-04 coincide, EHU-SEM-04 parcial). Sigue sin soporte la movilidad leída de gráficas.
 - `calc_portadores`: `ni(T)` directa y fracciones de ionización parcial.
-- `calc_resistencia_barra`: fotorresistencia intrínseca (dopaje 0 y movilidades del enunciado).
+- ~~`calc_resistencia_barra`: fotorresistencia intrínseca (dopaje 0 y movilidades del enunciado)~~ (2026-12-10: `calc_fotorresistencia`; EHU-SEM-06 coincide).
 
 ### Lógica y análisis
 - Familias lógicas (niveles, márgenes, fan-out, consumo), incluida RTL.

@@ -2,6 +2,10 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Nueva `calc_dispositivos_fisica.calc_fotorresistencia(L, A, ni, mu_n, mu_p, tau0, G, t | t_sobre_tau, q)` (`CI-CALC-fotorresistencia`): barra intrínseca con recombinación SRH de nivel centrado.
+  - `τ = 2τ0`, exacta a cualquier inyección en el intrínseco, más el exceso, `R` a oscuras, iluminada y tras apagar la luz.
+  - Segundo camino: RK4 con la U completa. Una mutación de `τ` hace fallar 7 pruebas.
+  - EHU-SEM-06 pasa de parcial a **coincide**; el apartado a, simbólico, se excluye.
 - Nueva `calc_dispositivos_fisica.calc_bjt_gummel(ic, ib, vbe, ae, we, wb, de, dh, tau_min, ni, vt, q)` (`CI-CALC-bjt-gummel`): problema inverso del npn de base corta.
   - De `iC` e `iB` del diagrama de Gummel saca `βF`, `δB` (0 con τ = ∞), `δE`, `r = wE·NDE/(wB·NAB)`, `NAB` y `NDE`.
   - Segundo camino: `calc_bjt_base_corta` hacia delante con esos dopados.

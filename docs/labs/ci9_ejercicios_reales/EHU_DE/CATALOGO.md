@@ -93,8 +93,10 @@ Convenciones generales de la transcripción:
   (`ni` en m⁻³ y `μ` en m²/V·s, como pide la firma).
 - **Respuesta del motor**: `ρ = 2273,7738 Ω·m` (`n = p = 1,5·10¹⁶ m⁻³`); sello OK.
 - **Tolerancia**: 0,1 % para `R_osc`: `R = ρ·L/A = 2273,7738·0,01/5·10⁻⁷ = 45,475 MΩ` frente a `45,5 MΩ` (−0,054 %; la solución oficial da 3 cifras).
-- **Estado**: **parcial**.
-- **Motivo/nota**: el motor solo produce `ρ` intrínseca; el paso a `R` lo hace el test. `τ` a alta inyección, el exceso, `R` iluminada y el transitorio no tienen calculadora, y `calc_resistencia_barra` no admite dopaje 0 ni movilidades del enunciado.
+- **Llamada al motor (2026-12-10)**: `P.calc_fotorresistencia("1 cm", "0.005 cm2", "1.5e10 cm^-3", "1350 cm^2/(V*s)", "480 cm^2/(V*s)", "3.18e-6 s", "2.36e18 cm^-3s^-1", t_sobre_tau="1")` (`P = calc_dispositivos_fisica`).
+- **Respuesta del motor (2026-12-10)**: `τ = 6,36 µs`, `δ = 1,501·10¹³ cm⁻³`, `R_osc = 45,475 MΩ`, `R_ilum = 45,401 kΩ`, `cociente = 1001,6`, `R(t = τ) = 123,20 kΩ`; sello verificado (RK4 con la U de SRH completa).
+- **Estado**: **coincide** desde el 2026-12-10 (tolerancia relativa 0,5 % en todo; peor desviación `R_ilum` −0,22 %, que la solución da como «R_osc/1000»). El apartado a (expresión de U) es simbólico: **excluido**. Prueba: `tests/test_circuits_dispositivos_inversos_oficial.py`. «Un tiempo τ después» entra como `t_sobre_tau="1"`; la solución escribe «t = 63,6 µs», pero sus 123 kΩ son los de t = τ = 6,36 µs.
+- **Motivo/nota** (estado anterior, parcial): el motor solo producía `ρ` intrínseca; el paso a `R` lo hacía el test. `τ` a alta inyección, el exceso, `R` iluminada y el transitorio no tienen calculadora, y `calc_resistencia_barra` no admite dopaje 0 ni movilidades del enunciado.
 
 ## EHU-DIO-01
 
@@ -239,8 +241,8 @@ Convenciones generales de la transcripción:
 
 | Estado | Casos | Ids |
 |---|---|---|
-| coincide | 7 | EHU-SEM-01, EHU-SEM-03, EHU-DIO-01, EHU-DIO-02, EHU-DIO-02b, EHU-DIO-05, EHU-DIO-12 |
-| parcial | 4 | EHU-SEM-02, EHU-SEM-04, EHU-SEM-06, EHU-FET-05 |
+| coincide | 8 | EHU-SEM-01, EHU-SEM-03, EHU-SEM-06, EHU-DIO-01, EHU-DIO-02, EHU-DIO-02b, EHU-DIO-05, EHU-DIO-12 |
+| parcial | 3 | EHU-SEM-02, EHU-SEM-04, EHU-FET-05 |
 | no soportado | 0 | — |
 | discrepa | 3 | EHU-DIO-13, EHU-FET-01, EHU-BJT-06 (una cifra cada uno) |
 | excluido | 0 | — |

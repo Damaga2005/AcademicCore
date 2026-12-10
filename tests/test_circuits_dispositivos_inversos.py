@@ -253,3 +253,34 @@ def test_gummel_rechaza_recombinacion_incompatible():
 def test_gummel_rechaza_no_positivos(kw):
     with pytest.raises(EntradaInvalida):
         _gummel(**kw)
+
+
+# ---------------------------------------------------------------- fotorresistencia intrínseca
+def _foto(**kw):
+    return P.calc_fotorresistencia("2 mm", "1 mm2", "1e10 cm^-3", "1400 cm^2/(V*s)", "450 cm^2/(V*s)",
+                                   "1 us", kw.pop("g", "1e20 cm^-3s^-1"), **kw)
+
+
+def test_foto_tau_no_depende_de_la_inyeccion():
+    # baja y alta inyección: en el intrínseco U = δ/(2τ0) exacta; el sello integra la U completa
+    for g in ("1e10 cm^-3s^-1", "1e20 cm^-3s^-1", "1e26 cm^-3s^-1"):
+        r = _foto(g=g)
+        assert r.sello.veredicto == "verificado"
+        assert float(r.valor["tau"]) == pytest.approx(2e-6, rel=1e-15)
+
+
+def test_foto_resistencias_y_limites():
+    v = {k: x for k, x in _foto(t="0 s").valor.items()}
+    from academic_core.domain.circuits.circuits.calc_dispositivos import Q_C
+    ro = Decimal("2e-3") / (Q_C * Decimal("1e16") * Decimal("0.185") * Decimal("1e-6"))
+    assert float(v["R_oscuridad"]) == pytest.approx(float(ro), rel=1e-15)
+    assert v["R_t"] == v["R_iluminada"]                     # t = 0: aún iluminada
+    lejos = _foto(t_sobre_tau="200").valor["R_t"]
+    assert float(lejos) == pytest.approx(float(v["R_oscuridad"]), rel=1e-12)   # mucho después: oscuridad
+    assert _foto(g="0 cm^-3s^-1").valor["cociente"] == 1
+
+
+@pytest.mark.parametrize("kw", [dict(t="1 us", t_sobre_tau="1"), dict(t="-1 us"), dict(g="-1 cm^-3s^-1")])
+def test_foto_rechazos(kw):
+    with pytest.raises(EntradaInvalida):
+        _foto(**kw)
