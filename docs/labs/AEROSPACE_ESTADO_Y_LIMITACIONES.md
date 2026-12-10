@@ -44,7 +44,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 |---|---|---|---|
 | Solo con Braeunig o una web publicada | AM-12b, AS-01b, AS-04, AS-06, AS-07, AS-08, AS-09, AS-13, AS-27, AS-28 | PUBLICADA | Un examen o libro con solución impresa que el motor reproduzca. Las fuentes revisadas no lo traen o no coinciden (lista de descartes en `AEROSPACE_VALIDACION_OFICIAL.md`). |
 | Sin caso oficial | AT-10e, AM-16, AM-17, AS-11c, AS-23, AS-25, AS-25g, AS-33h | ORACULO | Caso oficial. AS-33h: el caso ASU L5 tiene una errata. AS-23: ASU L13 (Tundra) tiene una errata no reproducible y VT cap. 14 no trae solución. |
-| El motor no lo resuelve entero desde el enunciado | AS-10 (arrastre y vida), AS-14b (garganta y tobera adaptada), AS-15 (cámara de combustión), AS-16b (Saint-Robert y densidad de mezcla) | PARCIAL | Ampliar el motor para que no tenga que aportar datos el test, y además un caso oficial. |
+| El motor no lo resuelve entero desde el enunciado | AS-14b (garganta y tobera adaptada), AS-15 (cámara de combustión), AS-16b (Saint-Robert y densidad de mezcla) | PARCIAL | Ampliar el motor para que no tenga que aportar datos el test, y además un caso oficial. (AS-10 ya se resuelve desde el enunciado con `arrastre_desde_altitud` y US76-1976; discrepa de la tabla de Braeunig por modelo de atmósfera, ver su catálogo.) |
 
 ### A-02 (14 pendientes)
 

@@ -121,7 +121,9 @@ ITEMS = [
     ("AS-08b", "A-01", "Argumento de latitud del nodo de intersección (punto del encendido)", "OFICIAL",
      "tests/test_aero_validacion_oficial_asu_plano.py"),
     ("AS-09", "A-01", "Tasas J2 seculares y lunisolares", "PUBLICADA", BR),
-    ("AS-10", "A-01", "Arrastre por vuelta y vida", "PARCIAL", BR),
+    ("AS-10", "A-01", "Arrastre por vuelta y vida desde el enunciado (atmósfera 1976 del motor y área "
+     "desde dimensiones; con la ρ/H de la tabla de Braeunig coincide, con US76-1976 difiere por modelo)",
+     "PARCIAL", BR),
     ("AS-11", "A-01", "Elementos desde (r, v)", "OFICIAL", "tests/test_aero_validacion_oficial_asu_elementos_desde_estado.py"),
     ("AS-11b", "A-01", "Elementos desde (r, v), elipse ecuatorial (ϖ; Ω y ω indefinidos)", "OFICIAL",
      "tests/test_aero_validacion_oficial_vt_elementos.py"),

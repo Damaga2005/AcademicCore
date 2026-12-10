@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: arrastre desde altitud con atmósfera del motor (AS-10)
+
+- Motor: `arrastre_desde_altitud` en `orbital/problems.py` (área desde ancho×alto; ρ y H de la atmósfera estándar 1976/extensión 86-1000 km del motor, H numérica).
+- Braeunig 4.18 pasa de PARCIAL a resuelto desde el enunciado: la velocidad coincide (7669) y da/dP/dV/vida quedan mismatch estricto documentado por diferencia de modelo de atmósfera (US76 ρ=2.80E-12/H≈56.5 km frente a 2.62E-12/58.2 km de la fuente; con ρ/H de la fuente el motor coincidía). Recuento del catálogo: 151/26/11/1/0. AS-10 sigue PARCIAL en la puerta A-01.
+
+
 ## 2026-12-10 — AerospaceLab: BER media sobre canal Rice (EN-15)
 
 - Motor: `rice_average_ber_bpsk` en `satcom/link_problems.py` (representación de Craig + MGF de Laplace Rice, Simpson en Decimal con 1440 paneles; K=0 recupera Rayleigh).
