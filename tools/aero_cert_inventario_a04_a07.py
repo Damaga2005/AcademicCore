@@ -39,8 +39,11 @@ ITEMS = [
     ("EN-03", "A-04", "Ganancia desde apertura/diámetro y eficiencia (Toronto/Sklar: 51.6 y 35.1 dBi impresas "
      "para parábolas de 20 ft y 3 ft al 55.1 % a 8 GHz)", "OFICIAL",
      "tests/test_aero_validacion_oficial_toronto_linkbudget.py"),
-    ("EN-03b", "A-04", "Conversiones dBi<->dBd y ancho de haz aproximado 70·lambda/D", "ORACULO",
-     "tests de dominio F8-P5 (identidades); sin caso oficial"),
+    ("EN-03b", "A-04", "Conversión dBi<->dBd (referencia dipolo semionda = 1.64 dBi impresa, "
+     "Toronto ECE422 nota 06)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_toronto_dbd.py"),
+    ("EN-03c", "A-04", "Ancho de haz aproximado 70·lambda/D", "ORACULO",
+     "tests de dominio F8-P5 (identidades); el ejemplo de Benha trae errores aritméticos propios"),
     ("EN-04", "A-04", "Pérdida en espacio libre y potencia recibida (primitivas, dentro de S3-P6)",
      "OFICIAL", ENL),
     ("EN-05", "A-04", "Cadena genérica LinkLeg/forward_budget y presupuesto completo de enunciado "

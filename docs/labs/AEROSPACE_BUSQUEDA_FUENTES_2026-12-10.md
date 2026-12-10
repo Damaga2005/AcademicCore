@@ -88,6 +88,11 @@ con extracción de texto. Las fechas son de descarga.
 - **ExamSide (capítulos Noise/Digital Communication):** la página solo previsualiza
   las primeras preguntas; sin listado completo de stems localizable.
 
+## Quinta ronda: notas Toronto restantes y Loo
+
+- **Toronto ECE422 nota 06 (Antenna Characteristics):** usada para EN-03b (dipolo semionda = 1,64 dBi impreso). La nota 11 (Friis) revalida la cadena de EN-18 con su ejemplo de 100 m/1 GHz ya cubierto por Pathfinder; la 21 (Noise) no aporta caso nuevo sobre Trento/Toronto-waterfall ya usados.
+- **Stanford EE359 Lecture 3:** cubre shadowing/lognormal pero no trae la fórmula cerrada de BER sobre canal de Loo; sin esa definición-fuente no se implementa Loo de memoria (EN-15 queda PARCIAL con Rayleigh+Rice).
+
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

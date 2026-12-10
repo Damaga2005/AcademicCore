@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 — AerospaceLab: conversión dBi/dBd validada con Toronto (EN-03b)
+
+- Test oficial `tests/test_aero_validacion_oficial_toronto_dbd.py` (ECE422 nota 06: referencia dipolo semionda 1.64 dBi impresa; offset del motor 2.15 dB con tolerancia ±0.01 desde el redondeo impreso). EN-03b se divide en EN-03b (OFICIAL, dBd) y EN-03c (ORACULO, ancho de haz 70λ/D). Total 60 ítems, 38 OFICIAL, 16 pendientes (split neutro).
+- Busqueda Loo: Stanford EE359 L3 no trae la BER cerrada; sin fuente con la formula no se implementa.
+
+
 ## 2026-12-10 — AerospaceLab: cuarta ronda de busqueda (GATE) y verificacion de cierre
 
 - Ampliado el registro de fuentes: GATE EC 2015 S1 descargado y revisado (su pregunta de error es bayesiana, no BER; sin Shannon), GATE 2012 con fuente ilegible en extraccion y espejo Git-LFS inaccesible, ExamSide sin listado completo. Sin cambios de motor ni de estados (16 pendientes en A-04…A-07).

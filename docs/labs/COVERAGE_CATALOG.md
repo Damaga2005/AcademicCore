@@ -1262,7 +1262,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - enlaces.
 
 ## A-04 Balance de enlace
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_problems.py` resuelve 32 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3 a 8) de PIRE, G/T, C/N, margen, SFD, back-off, C/N0 total, reparto de potencia VSAT, acoplador, atenuación con diversidad, IMD, IP3 en cascada, SFDR, sincronización TDMA, búsqueda Doppler, TCP sobre satélite (arranque lento, RTO, caudal por ventana) y sesgo de reloj GPS (más S5-P1 en propagación: 33 en total); 8 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI. Inventario de certificación propio desde 2026-12-10 (`AEROSPACE_CERTIFICACION_A04_A07.md`): 15 OFICIAL de 26 ítems A-04; puerta en NO CERTIFICADO.
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_problems.py` resuelve 32 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3 a 8) de PIRE, G/T, C/N, margen, SFD, back-off, C/N0 total, reparto de potencia VSAT, acoplador, atenuación con diversidad, IMD, IP3 en cascada, SFDR, sincronización TDMA, búsqueda Doppler, TCP sobre satélite (arranque lento, RTO, caudal por ventana) y sesgo de reloj GPS (más S5-P1 en propagación: 33 en total); 8 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI. Inventario de certificación propio desde 2026-12-10 (`AEROSPACE_CERTIFICACION_A04_A07.md`): 16 OFICIAL de 27 ítems A-04; puerta en NO CERTIFICADO.
 
 - potencia;
 - EIRP/PIRE;
