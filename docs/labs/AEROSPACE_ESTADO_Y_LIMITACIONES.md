@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 42 (2026-12-11): cierre de las Oleadas 1 y 2
+
+- Oleada 2 (kernels de diseño preliminar en 'spacecraft_systems.py'): ADCS en bucle cerrado float (cuerpo rígido, PD con saturación de par/momento de rueda y gyro con sesgo/ruido; conservación de H/KE a 1e-15 en giro libre y convergencia PD en tests), perfil EPS por órbita con SOC (oráculo de fracciones), red térmica nodal transitoria/estacionaria (350/450 K a mano), modos FEM de viga (Cholesky+Jacobi propios; <0,03 % vs analítico y coincidencia con NumPy en el humo), fiabilidad serie/paralelo y árbol de fallos (cortes mínimos + probabilidad exacta), dosis por espectro dado y presión de viento solar como datos, y bisagra de despliegue con latch.
+- Oleada 1 (producto): pestaña «Misión y sistemas» en el panel avanzado con los 13 solvers nuevos, Workbench inicial operable por filas de presupuesto ('mission_rollup_from_budgets') e informe de misión reproducible ('mission_report_from_budgets', AE-REP-001).
+- Reconciliación: AE-GNC-001/002, AE-EPS-001, AE-THM-001, AE-STR-001/002, AE-ENV-001, AE-REL-001 y AE-PRO-001 pasan a IMPLEMENTADO (básico) con límites declarados (estimación ideal en GNC, sin AP8/AE8, sin FMEA tabular, sin tablas oficiales de propulsión). AE-UI-001 sigue PARCIAL (sin 3D/globo). Puertas sin cambios: 14 y 51 pendientes, NO CERTIFICADO. Quedan abiertas las oleadas 3–6.
+
 ### Ampliación 41 (2026-12-11): cierre de la Oleada 0 (AE-SYS-001…004)
 
 - 'system_model.py': modelo común de misión versionado (cuerpo canónico, marco del conjunto cerrado ECI/ORBITAL, epoch JD gregoriano, SI Decimal), requisitos AE-* fail-closed sin evidencia no hay IMPLEMENTADO (§9.31), procedencia con SHA256 y rollup integrado masa/potencia/datos/térmico/Δv/enlace con `ready` fail-closed.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: cierre de las Oleadas 1 y 2 (42ª capa)
+
+- Oleada 2: kernels `spacecraft_systems.py` — ADCS bucle cerrado, EPS por órbita, red térmica nodal, modos FEM de viga (error <0,03 % vs analítico), fiabilidad/FTA, entorno como datos y bisagra con latch; validados con oráculos independientes en tests.
+- Oleada 1: pestaña «Misión y sistemas» (13 solvers), Workbench inicial por filas de presupuesto e informe de misión reproducible exportable (`mission_report_from_budgets`).
+- Reconciliación: 10 requisitos AE pasan a IMPLEMENTADO (básico) con límites explícitos; AE-UI-001 sigue PARCIAL (sin 3D). Puertas sin cambios (14 y 51 pendientes); oleadas 3–6 abiertas.
+
 ## 2026-12-11 — AerospaceLab: cierre de la Oleada 0 (41ª capa)
 
 - Modelo común de misión (`system_model.py`, AE-SYS-001…004): contratos fail-closed de marco/tiempo/unidades/procedencia y rollup integrado de presupuestos.

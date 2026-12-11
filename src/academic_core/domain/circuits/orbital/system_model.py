@@ -45,9 +45,12 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 def _dec(value: object, label: str) -> Decimal:
-    if isinstance(value, bool) or not isinstance(value, Decimal) or not value.is_finite():
-        raise ControlError(ControlStatus.INVALID, f"{label}: se espera Decimal finito")
-    return value
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
+        raise ControlError(ControlStatus.INVALID, f"{label}: se espera Decimal o int")
+    v = Decimal(value)
+    if not v.is_finite():
+        raise ControlError(ControlStatus.INVALID, f"{label}: debe ser finito")
+    return v
 
 
 def _nonneg(value: object, label: str) -> Decimal:
@@ -289,3 +292,115 @@ def mission_model_to_dict(model: MissionModel) -> dict:
              "thermal_rejection_w": str(s.thermal_rejection_w)}
             for s in model.subsystems],
     }
+
+def _model_from_budgets(*, mission_id, central_body, frame, epoch_jd,
+                        subsystem_names, dry_mass_kg, wet_mass_kg, power_demand_w,
+                        delta_v_capability_m_s, delta_v_required_m_s,
+                        mass_capacity_kg=None, power_capacity_w=None,
+                        link_margin_db=None) -> MissionModel:
+    names = tuple(_text(n, "nombre de subsistema") for n in subsystem_names)
+    columns = (dry_mass_kg, wet_mass_kg, power_demand_w,
+               delta_v_capability_m_s, delta_v_required_m_s)
+    lengths = {len(names)} | {len(c) for c in columns}
+    if len(lengths) != 1:
+        raise ControlError(ControlStatus.INVALID,
+                           "una fila por subsistema en cada columna de presupuesto")
+    subsystems = tuple(
+        SubsystemBudget(names[i], _nonneg(columns[0][i], "masa seca"),
+                        _nonneg(columns[1][i], "masa húmeda"),
+                        _nonneg(columns[2][i], "potencia"),
+                        _nonneg(columns[3][i], "Δv capacidad"),
+                        _nonneg(columns[4][i], "Δv requerida"))
+        for i in range(len(names)))
+    return MissionModel(mission_id, mission_id, central_body, frame, epoch_jd,
+                        subsystems=subsystems, mass_capacity_kg=mass_capacity_kg,
+                        power_capacity_w=power_capacity_w, link_margin_db=link_margin_db)
+
+
+def mission_rollup_from_budgets(*, mission_id, central_body, frame, epoch_jd,
+                                subsystem_names, dry_mass_kg, wet_mass_kg,
+                                power_demand_w, delta_v_capability_m_s,
+                                delta_v_required_m_s, mass_capacity_kg=None,
+                                power_capacity_w=None,
+                                link_margin_db=None) -> MissionRollup:
+    """Rollup operable desde filas de presupuesto (para el Workbench de UI)."""
+    return mission_rollup(_model_from_budgets(
+        mission_id=mission_id, central_body=central_body, frame=frame,
+        epoch_jd=epoch_jd, subsystem_names=subsystem_names,
+        dry_mass_kg=dry_mass_kg, wet_mass_kg=wet_mass_kg,
+        power_demand_w=power_demand_w,
+        delta_v_capability_m_s=delta_v_capability_m_s,
+        delta_v_required_m_s=delta_v_required_m_s,
+        mass_capacity_kg=mass_capacity_kg, power_capacity_w=power_capacity_w,
+        link_margin_db=link_margin_db))
+
+
+def mission_report_markdown(model: MissionModel) -> str:
+    """Informe reproducible de misión (AE-REP-001 básico): presupuestos
+    integrados, requisitos con evidencia, procedencia e incidencias.
+    Determinista para un modelo dado (sin marcas de tiempo)."""
+    roll = mission_rollup(model)
+    lines = [
+        f"# Informe de misión — {model.name} ({model.mission_id})",
+        "",
+        f"Esquema: {SYSTEM_MODEL_VERSION} | Cuerpo central: {model.central_body} | "
+        f"Marco: {model.frame} | Epoch JD: {model.epoch_jd}",
+        "",
+        "## Presupuestos integrados",
+        "",
+        f"- Masa seca total: {roll.total_dry_mass_kg} kg",
+        f"- Masa húmeda total: {roll.total_wet_mass_kg} kg",
+        f"- Potencia demandada total: {roll.total_power_w} W",
+        f"- Δv capacidad total: {roll.total_delta_v_capability_m_s} m/s",
+        f"- Δv requerida total: {roll.total_delta_v_required_m_s} m/s",
+        f"- Margen de Δv: {roll.delta_v_margin_m_s} m/s",
+        f"- Volumen de datos total: {roll.total_data_volume_mbit} Mbit",
+        f"- Rechazo térmico total: {roll.total_thermal_rejection_w} W",
+        f"- Estado del rollup: {'LISTO' if roll.ready else 'CON INCIDENCIAS'}",
+        "",
+        "## Subsistemas",
+        "",
+    ]
+    for sub in model.subsystems:
+        lines.append(
+            f"- {sub.name}: seca {sub.dry_mass_kg} kg, húmeda {sub.wet_mass_kg} kg, "
+            f"potencia {sub.power_demand_w} W, Δv {sub.delta_v_required_m_s}/"
+            f"{sub.delta_v_capability_m_s} m/s")
+    lines += ["", "## Requisitos y evidencia", ""]
+    if model.requirements:
+        for req in model.requirements:
+            ev = ", ".join(req.evidence) if req.evidence else "sin evidencia"
+            lines.append(f"- {req.req_id} [{req.status}] {ev}")
+    else:
+        lines.append("- sin requisitos declarados en el modelo")
+    lines += ["", "## Procedencia", ""]
+    if model.provenance:
+        for prov in model.provenance:
+            sha = prov.sha256 if prov.sha256 else "sin SHA256"
+            lines.append(f"- {prov.source_id} ({prov.kind}): {prov.reference} [{sha}]")
+    else:
+        lines.append("- sin procedencia declarada en el modelo")
+    lines += ["", "## Incidencias", ""]
+    if roll.issues:
+        lines.extend(f"- {issue}" for issue in roll.issues)
+    else:
+        lines.append("- ninguna")
+    return "\n".join(lines) + "\n"
+
+
+def mission_report_from_budgets(*, mission_id, central_body, frame, epoch_jd,
+                                subsystem_names, dry_mass_kg, wet_mass_kg,
+                                power_demand_w, delta_v_capability_m_s,
+                                delta_v_required_m_s, mass_capacity_kg=None,
+                                power_capacity_w=None,
+                                link_margin_db=None) -> str:
+    """Informe de misión operable desde filas de presupuesto (Workbench)."""
+    return mission_report_markdown(_model_from_budgets(
+        mission_id=mission_id, central_body=central_body, frame=frame,
+        epoch_jd=epoch_jd, subsystem_names=subsystem_names,
+        dry_mass_kg=dry_mass_kg, wet_mass_kg=wet_mass_kg,
+        power_demand_w=power_demand_w,
+        delta_v_capability_m_s=delta_v_capability_m_s,
+        delta_v_required_m_s=delta_v_required_m_s,
+        mass_capacity_kg=mass_capacity_kg, power_capacity_w=power_capacity_w,
+        link_margin_db=link_margin_db))

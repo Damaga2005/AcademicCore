@@ -117,6 +117,8 @@ LP = "academic_core.domain.circuits.satcom.link_problems"
 ADV = "academic_core.domain.circuits.orbital.advanced_orbit"
 ROCKET = "academic_core.domain.circuits.orbital.rocket"
 ANT = "academic_core.domain.circuits.satcom.antennas"
+SC = "academic_core.domain.circuits.orbital.spacecraft_systems"
+SYS = "academic_core.domain.circuits.orbital.system_model"
 
 _SOLVERS = (
     _Solver("moc_planar", "MoC planar (longitud mínima)", MOC, "moc_minimum_length_nozzle", (
@@ -405,7 +407,110 @@ _SOLVERS = (
         _p("initial_covariance_6x6", "P0 6x6", "((1000000,0,0,0,0,0),(0,1000000,0,0,0,0),(0,0,1000000,0,0,0),(0,0,0,0.25,0,0),(0,0,0,0,0.25,0),(0,0,0,0,0,0.25))", "", "mesh"),
         _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
         _p("process_noise_covariance_6x6", "Q por predicción (vacío = 0)", "", "", "mesh", True),
-        _p("initial_time_s", "Epoch inicial", "0", "s"))),    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
+        _p("initial_time_s", "Epoch inicial", "0", "s"))),    _Solver("gnc_loop", "ADCS bucle cerrado (PD + ruedas, float)", SC,
+            "attitude_closed_loop_simulation", (
+        _p("initial_quaternion_wxyz", "q inicial (w,x,y,z)", "(1,0,0,0)", "", "mesh"),
+        _p("initial_angular_velocity_rad_s", "ω inicial", "(0,0,0)", "", "mesh"),
+        _p("target_quaternion_wxyz", "q objetivo (w,x,y,z)", "(0.976296007,0.216439614,0,0)", "", "mesh"),
+        _p("principal_moments_kg_m2", "Momentos principales", "(10,12,14)", "", "mesh"),
+        _p("duration_s", "Duración", "30", "s"), _p("step_s", "Paso", "0.05", "s"),
+        _p("kp_n_m_rad", "kp", "0.5", "N·m/rad"), _p("kd_n_m_s_rad", "kd", "3", "N·m·s/rad"),
+        _p("wheel_torque_max_n_m", "Par máx. rueda", "0.2", "N·m"),
+        _p("wheel_momentum_capacity_nms", "Capacidad de momento", "50", "N·m·s"),
+        _p("gyro_bias_rad_s", "Sesgo de gyro", "(0.001,0,0)", "", "mesh"),
+        _p("gyro_noise_std_rad_s", "σ de gyro", "0.0005", "rad/s"),
+        _p("external_torque_n_m", "Par exterior", "(0,0,0)", "", "mesh"),
+        _p("seed", "Semilla de ruido", "7", "", "int"))),
+    _Solver("eps_profile", "EPS: perfil SOC por órbita", SC,
+            "eps_orbit_power_profile", (
+        _p("orbital_period_s", "Periodo", "5400", "s"),
+        _p("eclipse_duration_s", "Eclipse", "1800", "s"),
+        _p("solar_array_power_w", "Potencia de array", "1000", "W"),
+        _p("load_sun_w", "Carga en sol", "400", "W"),
+        _p("load_eclipse_w", "Carga en eclipse", "200", "W"),
+        _p("battery_capacity_ah", "Capacidad", "20", "Ah"),
+        _p("bus_voltage_v", "Tensión de bus", "28", "V"),
+        _p("depth_of_discharge_limit", "DoD límite", "0.3"),
+        _p("charge_efficiency", "η carga", "0.9"),
+        _p("discharge_efficiency", "η descarga", "1"),
+        _p("num_orbits", "Órbitas", "5", "", "int"),
+        _p("initial_soc", "SOC inicial", "0.8"))),
+    _Solver("thermal_transient", "Red térmica nodal (transitorio)", SC,
+            "thermal_node_network_transient", (
+        _p("node_heat_capacities_j_k", "Capacidades (J/K)", "(100,100)", "", "mesh"),
+        _p("links", "Enlaces (i,j,g)", "((0,1,1))", "", "mesh"),
+        _p("boundaries", "Fronteras (nodo,g,T)", "((0,2,300))", "", "mesh"),
+        _p("external_power_w", "Potencia externa (W)", "(0,100)", "", "mesh"),
+        _p("temperatures0_k", "T iniciales (K)", "(300,350)", "", "mesh"),
+        _p("duration_s", "Duración", "5000", "s"), _p("step_s", "Paso", "10", "s"))),
+    _Solver("thermal_steady", "Red térmica nodal (estacionario)", SC,
+            "thermal_node_network_steady_state", (
+        _p("num_nodes", "Nodos", "2", "", "int"),
+        _p("links", "Enlaces (i,j,g)", "((0,1,1))", "", "mesh"),
+        _p("boundaries", "Fronteras (nodo,g,T)", "((0,2,300))", "", "mesh"),
+        _p("external_power_w", "Potencia externa (W)", "(0,100)", "", "mesh"))),
+    _Solver("fem_modal", "Modos FEM de viga (frecuencias)", SC,
+            "fem_beam_modal_frequencies", (
+        _p("elements", "Elementos (E,I,ρA,L)", "((200000000000,0.000008,5,0.5),(200000000000,0.000008,5,0.5),(200000000000,0.000008,5,0.5),(200000000000,0.000008,5,0.5))", "", "mesh"),
+        _p("supports", "Apoyos (fix_v,fix_θ)", "((True,True),(False,False),(False,False),(False,False),(False,False))", "", "mesh"),
+        _p("num_modes", "Nº de modos (vacío = todos)", "", "", "int", True))),
+    _Solver("rel_series", "Fiabilidad serie/paralelo", SC, "mission_reliability", (
+        _p("failure_rates_per_hour", "Tasas λ (1/h)", "(0.001,0.002,0.0005)", "", "mesh"),
+        _p("duration_h", "Duración", "1000", "h"),
+        _p("mode", "Modo (series/parallel)", "series", "", "text"))),
+    _Solver("fault_cuts", "Árbol de fallos: cortes mínimos", SC,
+            "fault_tree_minimal_cut_sets", (
+        _p("tree", "Árbol (AND/OR + hojas)", "(('AND','A',('OR','B','C')))", "", "mesh"),)),
+    _Solver("fault_prob", "Árbol de fallos: P(tope)", SC,
+            "fault_tree_top_probability", (
+        _p("tree", "Árbol (AND/OR + hojas)", "(('AND','A',('OR','B','C')))", "", "mesh"),
+        _p("event_probabilities", "Probabilidades (evento,p)", "(('A',0.1),('B',0.2),('C',0.3))", "", "mesh"))),
+    _Solver("radiation_dose", "Dosis por espectro (datos)", SC, "radiation_dose_gy", (
+        _p("bin_fluences_cm2", "Fluencias (cm^-2)", "(1000000000,2000000000)", "", "mesh"),
+        _p("dose_factors_gy_cm2", "Factores (Gy·cm2)", "(1E-9,2E-9)", "", "mesh"),
+        _p("shielding_attenuation", "Atenuación blindaje", "0.5"))),
+    _Solver("solar_wind", "Presión de viento solar", SC, "solar_wind_pressure_pa", (
+        _p("density_cm3", "Densidad", "5", "cm^-3"),
+        _p("speed_m_s", "Velocidad", "400000", "m/s"))),
+    _Solver("hinge", "Bisagra de despliegue (latch)", SC,
+            "hinge_deployment_simulation", (
+        _p("moment_of_inertia_kg_m2", "Inercia", "2", "kg·m²"),
+        _p("spring_torque_n_m", "Par de muelle", "0.5", "N·m"),
+        _p("damping_n_m_s_rad", "Amortiguamiento", "0.8", "N·m·s/rad"),
+        _p("target_angle_rad", "Ángulo destino", "1.57", "rad"),
+        _p("duration_s", "Duración", "30", "s"), _p("step_s", "Paso", "0.02", "s"),
+        _p("initial_angle_rad", "Ángulo inicial", "0", "rad"),
+        _p("initial_rate_rad_s", "Velocidad inicial", "0", "rad/s"))),
+    _Solver("mission_rollup_ui", "Workbench: rollup de misión", SYS,
+            "mission_rollup_from_budgets", (
+        _p("mission_id", "ID de misión", "demo-leo", "", "text"),
+        _p("central_body", "Cuerpo central", "Earth", "", "text"),
+        _p("frame", "Marco", "ECI", "", "text"),
+        _p("epoch_jd", "Epoch JD", "2460000.5"),
+        _p("subsystem_names", "Subsistemas", "('bus','payload')", "", "mesh"),
+        _p("dry_mass_kg", "Masas secas", "(100,50)", "", "mesh"),
+        _p("wet_mass_kg", "Masas húmedas", "(150,80)", "", "mesh"),
+        _p("power_demand_w", "Potencias", "(800,200)", "", "mesh"),
+        _p("delta_v_capability_m_s", "Δv capacidad", "(3000,0)", "", "mesh"),
+        _p("delta_v_required_m_s", "Δv requerida", "(2500,0)", "", "mesh"),
+        _p("mass_capacity_kg", "Capacidad de masa", "1000", "kg"),
+        _p("power_capacity_w", "Capacidad de potencia", "2000", "W"),
+        _p("link_margin_db", "Margen de enlace", "3", "dB"))),
+    _Solver("mission_report_ui", "Workbench: informe de misión", SYS,
+            "mission_report_from_budgets", (
+        _p("mission_id", "ID de misión", "demo-leo", "", "text"),
+        _p("central_body", "Cuerpo central", "Earth", "", "text"),
+        _p("frame", "Marco", "ECI", "", "text"),
+        _p("epoch_jd", "Epoch JD", "2460000.5"),
+        _p("subsystem_names", "Subsistemas", "('bus','payload')", "", "mesh"),
+        _p("dry_mass_kg", "Masas secas", "(100,50)", "", "mesh"),
+        _p("wet_mass_kg", "Masas húmedas", "(150,80)", "", "mesh"),
+        _p("power_demand_w", "Potencias", "(800,200)", "", "mesh"),
+        _p("delta_v_capability_m_s", "Δv capacidad", "(3000,0)", "", "mesh"),
+        _p("delta_v_required_m_s", "Δv requerida", "(2500,0)", "", "mesh"),
+        _p("mass_capacity_kg", "Capacidad de masa", "1000", "kg"),
+        _p("power_capacity_w", "Capacidad de potencia", "2000", "W"),
+        _p("link_margin_db", "Margen de enlace", "3", "dB"))),    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
         _p("nodal_loads_n_m", "Cargas (Fx,Fy,Fz,Mx,My,Mz)", "", "", "mesh"),
@@ -974,6 +1079,10 @@ _GROUPS = (
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
                      "cr3bp_points", "cr3bp_prop", "seq_od",
                      "cw_rendezvous", "walker_const", "lvdt")),
+    ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
+                     "fem_modal", "rel_series", "fault_cuts", "fault_prob",
+                     "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
+                     "mission_report_ui")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

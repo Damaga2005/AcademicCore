@@ -8,31 +8,31 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 8074,
+      "bytes": 10900,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "a1fefe49634b39037b4b1c0013378a681899d313b1ceb067db94a7c1b71e2d2c",
+      "sha256": "75134fd3987afa9bcdfc8a258f45c1688e039fb5ff47d3c3f34aa41676eb4a8f",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 47256,
+      "bytes": 48644,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "ea7637afb3fc2699ccfb9b6c759e9c094dbbab0864eae4d1b89e3bff4575198f",
+      "sha256": "4d7799d71b81379ccb290bac9bb6743cccc5c641609921705d2d35af4e7d34c6",
       "source_id": "estado-limitaciones"
     },
     {
       "bytes": 114762,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "e89f05d4eee6823e309839b4ef512a6f7a1723f0d7d08049eb419761840000ef",
+      "sha256": "1f3ee4ea535c133f0994cab9a23c61c3b1149f00383b037fd2fd616911c87553",
       "source_id": "catalogo-cobertura"
     },
     {
-      "bytes": 12259,
+      "bytes": 18193,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/system_model.py",
-      "sha256": "2735f6b57015ea040557610a4d11a65cd272754d92ab045104883d6d35816553",
+      "sha256": "9e25016870e62edb77e175988cbcf6b0be87915719f3e676a884ccd23bcd142d",
       "source_id": "modelo-sistema"
     },
     {
@@ -237,12 +237,12 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Equilibrio con NASA-7 como dato, toberas, inyectores; tablas oficiales embebidas: no (AS-14b/AS-15)",
+      "evidence": "Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01)",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-PRO-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Edelbaum + espiral RK4 tangencial (capa 2); optimización de trayectorias: no",
@@ -253,60 +253,77 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Cuaterniones/atitud básica y sizing de rueda (capa 3); dinámica completa: no",
-      "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence": "Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42) + sizing de rueda (capa 3)",
+      "evidence_paths": [
+        "src/academic_core/domain/circuits/orbital/spacecraft_systems.py"
+      ],
+      "evidence_refs": [
+        "src/academic_core/domain/circuits/orbital/spacecraft_systems.py"
+      ],
       "req_id": "AE-GNC-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "Sin subsistema de sensores/actuadores/estimación en bucle cerrado",
+      "evidence": "`attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42); conocimiento de actitud ideal declarado, sin estimador todavía",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "attitude_closed_loop_simulation"
+      ],
       "req_id": "AE-GNC-002",
-      "status": "AUSENTE",
-      "status_code": "absent"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "Frecuencia de voladizo, pandeo FEM por autovalores (capa 26), cargas FEM; modos propios FEM: no",
+      "evidence": "`fem_beam_modal_frequencies` (modos propios FEM de viga, capa 42; <0,03 % vs analítico en tests), pandeo FEM por autovalores (capa 26) y cargas FEM",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "fem_beam_modal_frequencies"
+      ],
       "req_id": "AE-STR-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "Uniones (capas 12/15/18/23/36) y materiales como datos E/ν; mecanismos: no",
+      "evidence": "Uniones (capas 12/15/18/23/36), materiales como datos E/ν y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "hinge_deployment_simulation"
+      ],
       "req_id": "AE-STR-002",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "Dimensionado básico de panel/batería (capa 3); red de distribución/perfiles: no",
+      "evidence": "Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución detallada: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "eps_orbit_power_profile"
+      ],
       "req_id": "AE-EPS-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "FEM térmica 1D estacionaria/transitoria (capa 8); red térmica orbital: no",
+      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8)",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "thermal_node_network_*"
+      ],
       "req_id": "AE-THM-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "Sin entorno de radiación/plasma/charging (los mapas UIT de A-03 son propagación RF, no entorno de partículas)",
+      "evidence": "`radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42); sin AP8/AE8 embebidos: entorno solo como datos",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "radiation_dose_gy",
+        "solar_wind_pressure_pa"
+      ],
       "req_id": "AE-ENV-001",
-      "status": "AUSENTE",
-      "status_code": "absent"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "`forward_budget` + ACM + FSOC; cadena fuente→red y regenerativo: no",
@@ -385,12 +402,14 @@
       "status_code": "absent"
     },
     {
-      "evidence": "Sin FMEA/FTA (solo margen de seguridad puntual)",
+      "evidence": "`mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42); FMEA tabular: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "mission_reliability"
+      ],
       "req_id": "AE-REL-001",
-      "status": "AUSENTE",
-      "status_code": "absent"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch); co-simulación general: no",
@@ -417,7 +436,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel Aeroespacial por familias con plots (capas 30–38); workbench 3D/globo: no",
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42); workbench 3D/globo: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-UI-001",
@@ -425,23 +444,27 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Docs de validación con SHA256 y ESTADO/CHANGELOG; informe exportable único de misión: no",
+      "evidence": "`mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe reproducible por modelo, capa 42) + docs con SHA256 de la capa 41",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "mission_report_markdown",
+        "mission_report_from_budgets",
+        "system_model.py"
+      ],
       "req_id": "AE-REP-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     }
   ],
   "schema": "aero-spec-matrix/1",
   "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
   "summary": {
     "by_status_code": {
-      "absent": 5,
-      "basic": 4,
+      "absent": 2,
+      "basic": 14,
       "implemented": 5,
       "oracle": 3,
-      "partial": 18
+      "partial": 11
     },
     "total": 35
   }

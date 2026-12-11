@@ -21,15 +21,15 @@
 | AE-ORB-005 | PARCIAL | Pc 2D + encuentro con STM (capa 2); optimización de evitación: no |
 | AE-LCH-001 | PARCIAL | Etapas Tsiolkovsky secuenciales (`rocket.py`); eventos de staging/guiado: no |
 | AE-LCH-002 | PARCIAL | Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`); Max-Q y cargas: no |
-| AE-PRO-001 | PARCIAL | Equilibrio con NASA-7 como dato, toberas, inyectores; tablas oficiales embebidas: no (AS-14b/AS-15) |
+| AE-PRO-001 | IMPLEMENTADO (básico) | Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01) |
 | AE-PRO-002 | IMPLEMENTADO (básico) | Edelbaum + espiral RK4 tangencial (capa 2); optimización de trayectorias: no |
-| AE-GNC-001 | PARCIAL | Cuaterniones/atitud básica y sizing de rueda (capa 3); dinámica completa: no |
-| AE-GNC-002 | AUSENTE | Sin subsistema de sensores/actuadores/estimación en bucle cerrado |
-| AE-STR-001 | PARCIAL | Frecuencia de voladizo, pandeo FEM por autovalores (capa 26), cargas FEM; modos propios FEM: no |
-| AE-STR-002 | PARCIAL | Uniones (capas 12/15/18/23/36) y materiales como datos E/ν; mecanismos: no |
-| AE-EPS-001 | PARCIAL | Dimensionado básico de panel/batería (capa 3); red de distribución/perfiles: no |
-| AE-THM-001 | PARCIAL | FEM térmica 1D estacionaria/transitoria (capa 8); red térmica orbital: no |
-| AE-ENV-001 | AUSENTE | Sin entorno de radiación/plasma/charging (los mapas UIT de A-03 son propagación RF, no entorno de partículas) |
+| AE-GNC-001 | IMPLEMENTADO (básico) | Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42) + sizing de rueda (capa 3) |
+| AE-GNC-002 | IMPLEMENTADO (básico) | `attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42); conocimiento de actitud ideal declarado, sin estimador todavía |
+| AE-STR-001 | IMPLEMENTADO (básico) | `fem_beam_modal_frequencies` (modos propios FEM de viga, capa 42; <0,03 % vs analítico en tests), pandeo FEM por autovalores (capa 26) y cargas FEM |
+| AE-STR-002 | IMPLEMENTADO (básico) | Uniones (capas 12/15/18/23/36), materiales como datos E/ν y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42) |
+| AE-EPS-001 | IMPLEMENTADO (básico) | Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución detallada: no |
+| AE-THM-001 | IMPLEMENTADO (básico) | Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) |
+| AE-ENV-001 | IMPLEMENTADO (básico) | `radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42); sin AP8/AE8 embebidos: entorno solo como datos |
 | AE-TEL-001 | PARCIAL | `forward_budget` + ACM + FSOC; cadena fuente→red y regenerativo: no |
 | AE-TEL-002 | IMPLEMENTADO | Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada |
 | AE-TEL-003 | PARCIAL | ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfiles versionados completos: no |
@@ -39,12 +39,12 @@
 | AE-NET-001 | AUSENTE | Sin routing/DTN/QoS (solo latencias y acceso múltiple de capa física) |
 | AE-GND-001 | PARCIAL | Visibilidad/huella/contactos geométricos (`ground.py`); scheduling: no |
 | AE-OPS-001 | AUSENTE | Sin timeline de operaciones ni telemetría/telecomando simulado |
-| AE-REL-001 | AUSENTE | Sin FMEA/FTA (solo margen de seguridad puntual) |
+| AE-REL-001 | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42); FMEA tabular: no |
 | AE-SIM-001 | PARCIAL | Acoplamientos puntuales (quemado acoplado, OD batch); co-simulación general: no |
 | AE-SIM-002 | IMPLEMENTADO | Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente |
 | AE-VV-001 | IMPLEMENTADO | Puertas A-01…A-07 conNow counts honestos + validación por capas; CI tras merges sin CI: no verificada |
-| AE-UI-001 | PARCIAL | Panel Aeroespacial por familias con plots (capas 30–38); workbench 3D/globo: no |
-| AE-REP-001 | PARCIAL | Docs de validación con SHA256 y ESTADO/CHANGELOG; informe exportable único de misión: no |
+| AE-UI-001 | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42); workbench 3D/globo: no |
+| AE-REP-001 | IMPLEMENTADO (básico) | `mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe reproducible por modelo, capa 42) + docs con SHA256 de la capa 41 |
 
 ## Lagunas L1–L30 del spec (snapshot §2.8)
 
@@ -94,3 +94,31 @@ declarar funcionalidades completas por documentación. Estado por pieza:
 - **Estado por commit:** `09c30a48` (base `origin/main` tras PR #78/#79/#80/#81)
   → `ae2b53ce` (capa 39) → `95f9d248` (capa 40) → capa 41 (este cierre).
   La rama `aero/cert-a04-a07` no se pushea sin autorización expresa.
+## Cierre de las Oleadas 1 y 2 (2026-12-11, capa 42)
+
+**Oleada 1 — motores existentes convertidos en producto.** Integrados en la UI
+por familias (panel avanzado, capas 30–42) orbital/SGP4/transferencias/
+Tierra-visibility/satcom/diagramas/estructuras/FEM/MoC/propulsión; los motores
+sin UI quedaron expuestos al añadir la pestaña «Misión y sistemas» (13 solvers).
+E0 y ejercicios: traza E0 + banco de ejercicios (`aero_exercises`) + historial
+de ejecuciones de sesión en OrbitPanel (Runs); visualización: plots de la
+capa 38. Workbench inicial: rollup operable por filas de presupuesto
+(`mission_rollup_from_budgets`) sobre el modelo común de la capa 41; el
+workbench 3D/globo (AE-UI-001) sigue PARCIAL y es trabajo posterior.
+Puertas por dominio: mecanismo completo (inventarios A-01…A-07 + gates +
+matriz), certificación NO (14 + 51 pendientes por fuentes oficiales, ver §9.29.14).
+
+**Oleada 2 — diseño preliminar integrado.** Arquitectura/requisitos/
+presupuestos: `MissionModel` + rollup capas 41–42. GNC/ADCS: dinámica de
+cuerpo rígido y bucle PD con ruedas/gyro en `spacecraft_systems.py` (float;
+conocimiento de actitud ideal declarado, sin estimación Kalman de actitud
+todavía). EPS/térmico integrados: perfil de SOC por órbita y red nodal
+(transitoria y estacionaria) sobre los dimensionados de la capa 3.
+Propulsión: química con coeficientes como dato + eléctrica básica + maniobras
+existentes. Estructuras: modos propios FEM de viga, pandeo y uniones de capas
+previas, más bisagra de despliegue con latch. Entorno y fiabilidad: dosis
+desde espectro dado, viento solar, RBD serie/paralelo y árbol de fallos con
+probabilidad exacta (sin AP8/AE8 ni FMEA tabular: modelos como datos).
+Salida cumplida a nivel de diseño preliminar con escenarios (rollup/informe) y
+márgenes; las oleadas 3 (telecom profesional), 4 (lanzamiento/exploración),
+5 (co-simulación/operaciones) y 6 (fidelidad experimental) siguen abiertas.

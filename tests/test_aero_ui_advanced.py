@@ -73,7 +73,7 @@ def test_orbit_panel_incluye_avanzado(qtbot, tmp_path):
 def test_panel_agrupa_por_familias(panel):
     from academic_core.ui.aero_advanced import _GROUPS, _SOLVERS
 
-    assert panel.tabs.count() == len(_GROUPS) == 9
+    assert panel.tabs.count() == len(_GROUPS) == 10
     assert sum(len(sids) for _t, sids in _GROUPS) == len(_SOLVERS)
     panel.select_solver("moc_conserved")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "MoC"
@@ -115,6 +115,19 @@ def test_panel_od_secuencial(panel):
     radius = math.sqrt(sum(float(x) ** 2 for x in r.r_vec_m))
     assert 6.8e6 < radius < 6.95e6
     assert "covariance_6x6" in panel.result_text.toPlainText()
+
+def test_panel_mision_y_sistemas(panel):
+    panel.select_solver("gnc_loop")
+    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Misión y sistemas"
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.final_pointing_error_rad < 0.02
+    panel.select_solver("fem_modal")
+    panel.calculate()
+    assert abs(panel.last_result.frequencies_hz[0] / 79.14 - 1) < 0.01
+    panel.select_solver("mission_report_ui")
+    panel.calculate()
+    assert panel.result_text.toPlainText().startswith("# Informe de misión")
 
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
