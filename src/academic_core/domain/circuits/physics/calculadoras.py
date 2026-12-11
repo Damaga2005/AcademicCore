@@ -17,6 +17,7 @@ from academic_core.domain.circuits.physics import (
     capacitat,
     cinematica,
     cinematica_elemental,
+    cobertura_fundamental,
     clasica_motor,
     colisiones,
     corrent_continu,
@@ -75,6 +76,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "impulso_y_momento_lineal": dinamica.impulso_y_momento_lineal,
     "curva_peraltada_rozamiento": dinamica.curva_peraltada_rozamiento,
     "escalera_apoyada_estatica": dinamica.escalera_apoyada_estatica,
+    "viga_biapoyada_cargas": cobertura_fundamental.viga_biapoyada_cargas,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -137,6 +139,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "equiparticion_energia_gas": termodinamica.equiparticion_energia_gas,
     "proceso_termodinamico": termodinamica.proceso_termodinamico,
     "ciclo_carnot": termodinamica.ciclo_carnot,
+    "exergia_flujo_gas_ideal": cobertura_fundamental.exergia_flujo_gas_ideal,
     "ciclo_otto": termodinamica.ciclo_otto,
     "oscilaciones_piston_gas": termodinamica.oscilaciones_piston_gas,
 
@@ -302,16 +305,20 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_efecte_fotoelectric_compton": cuantica_estat_solid.calculadora_efecte_fotoelectric_compton,
     "calculadora_schrodinger_pou_i_tunel": cuantica_estat_solid.calculadora_schrodinger_pou_i_tunel,
     "calculadora_semiconductors_fermi_i_dopatge": cuantica_estat_solid.calculadora_semiconductors_fermi_i_dopatge,
+    "semiconductor_canonico": cobertura_fundamental.semiconductor_canonico,
+    "banda_parabolica_dos": cobertura_fundamental.banda_parabolica_dos,
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
     "calculadora_hidrodinamica_bernoulli_poiseuille": gravitacio_i_fluids.calculadora_hidrodinamica_bernoulli_poiseuille,
+    "elasticidad_deformacion": cobertura_fundamental.elasticidad_deformacion,
 
     # 32. Incidencia de Ondas, Guías de Ondas Metálicas y Dieléctricas Planas (Slabs)
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,
     "calculadora_guia_ones_rectangular_i_slab": guies_dones_i_incidencia.calculadora_guia_ones_rectangular_i_slab,
+    "fibra_optica_parametros": cobertura_fundamental.fibra_optica_parametros,
 
     # 33. Medios con Pérdidas, Conducción Óhmica y Dieléctricos con Disipación (Tema 5)
     "calculadora_medis_amb_perdues_general": medis_amb_perdues.calculadora_medis_amb_perdues_general,

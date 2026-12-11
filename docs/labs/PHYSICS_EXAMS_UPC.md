@@ -600,7 +600,7 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
     'certifica': True
 }
 ```
-La suite de física actual —`tests/test_physics_*.py` y `tests/test_fisica_*.py` (39 ficheros, 718 tests recogidos)— se ejecutó el 2026-12-11 en local con resultado verde (código de salida 0, con 4 tests omitidos). Esta auditoría documental no ejecutó la suite completa del repositorio ni la CI; los tests contrastan los casos catalogados y no prueban la corrección general del motor.
+La suite de física actual —`tests/test_physics_*.py` y `tests/test_fisica_*.py` (39 ficheros, 728 tests recogidos)— se ejecutó el 2026-12-11 en local con resultado verde (código de salida 0, con 4 tests omitidos). Esta auditoría documental no ejecutó la suite completa del repositorio ni la CI; los tests contrastan los casos catalogados y no prueban la corrección general del motor.
 
 ---
 

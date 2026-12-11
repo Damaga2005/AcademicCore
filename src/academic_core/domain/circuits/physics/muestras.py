@@ -1392,6 +1392,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "A_nucleones": 4,
         "masa_nucleo_u": 4.001506,
     },
+    # Oleada 2 (cobertura fundamental, spec §9.24)
+    "viga_biapoyada_cargas": {"L_m": 4.0, "cargas": [[1.0, 100.0], [3.0, 200.0]], "x_seccion_m": 2.0},
+    "elasticidad_deformacion": {"modo": "traccion", "N": 10000.0, "L_m": 2.0, "area_m2": 0.001, "E_Pa": 200000000000.0},
+    "exergia_flujo_gas_ideal": {"T_K": 500.0, "p_Pa": 200000.0, "T0_K": 300.0, "p0_Pa": 100000.0, "cp_J_kgK": 1005.0, "R_J_kgK": 287.0, "m_kg": 2.0},
+    "fibra_optica_parametros": {"n1": 1.46, "n2": 1.45, "radio_nucleo_m": 4e-06, "lambda_vacio_m": 1.55e-06, "longitud_m": 2000.0, "atenuacion_db_km": 0.2},
+    "semiconductor_canonico": {"material_id": "Si", "T_K": 300.0, "Nd_m3": 1e22, "Na_m3": 0.0},
+    "banda_parabolica_dos": {"masa_efectiva_rel": 0.26, "k_m1": 1e9, "E_evaluacion_eV": 0.1},
+
 }
 
 

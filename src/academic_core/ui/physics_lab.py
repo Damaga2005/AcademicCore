@@ -51,6 +51,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "leyes_newton", "gravedad_efectiva", "cuna_sin_rozamiento",
         "friccion_viscosa_1d", "impulso_y_momento_lineal", "calculadora_dinamica_newton_general",
         "curva_peraltada_rozamiento", "escalera_apoyada_estatica",
+        "viga_biapoyada_cargas",
     )),
     ("03 · Trabajo, Energía y Conservación", (
         "calculadora_energia_pozo_potencial_general", "trabajo_y_potencia", "trabajo_circulacion_poligonal",
@@ -85,10 +86,12 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "oscilaciones_piston_gas", "variacion_entropia_gas_ideal", "entropia_boltzmann",
         "distribucion_maxwell_boltzmann_velocidades", "distribucion_maxwell_boltzmann_energias", "atmosfera_barometrica_distribucion",
         "niveles_poblacion_boltzmann",
+        "exergia_flujo_gas_ideal",
     )),
     ("09 · Gravitación, Órbitas y Mecánica de Fluidos", (
         "calculadora_gravitacio_kepler_orbites", "calculadora_maniobres_hohmann", "calculadora_hidrostatica_arquimedes",
         "calculadora_hidrodinamica_bernoulli_poiseuille", "calculadora_camp_gravitatori_newtonia",
+        "elasticidad_deformacion",
     )),
     ("10 · Electrostática y Potencial", (
         "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson", "canvi_base_cilindriques_esferiques",
@@ -142,6 +145,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("18 · Física Cuántica y Semiconductores", (
         "calculadora_radiacio_cos_negre_planck", "calculadora_efecte_fotoelectric_compton", "calculadora_schrodinger_pou_i_tunel",
         "calculadora_semiconductors_fermi_i_dopatge", "calculadora_fisica_nuclear_i_particules",
+        "semiconductor_canonico", "banda_parabolica_dos",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (
         "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",
@@ -152,6 +156,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_incidencia_oblicua_i_conductors", "calculadora_guia_ones_rectangular_i_slab", "calculadora_medis_amb_perdues_general",
         "incidencia_normal_dielectric_reflexio_transmissio", "multiples_reflexions_slab_dielectric", "radar_pulsat_abast_atenuacio_i_ambiguitat",
         "triangulacio_radar_directe_i_reflexio_terra", "escalfament_termic_pols_electromagnetic",
+        "fibra_optica_parametros",
     )),
     ("21 · Metrología Experimental y Errores", (
         "propagacion_errores", "estadistica_experimental",

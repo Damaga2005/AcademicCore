@@ -217,6 +217,14 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `calculadora_ona_mecanica_corda` | `acustica_ones.py` | PHY-WAV-002 | EXISTENTE-CÓDIGO |
 | `calculadora_ones_estacionaries_tubs` | `acustica_ones.py` | PHY-WAV-002 | EXISTENTE-CÓDIGO |
 
+| \
+| `viga_biapoyada_cargas` | `cobertura_fundamental.py` | PHY-MEC-002 | EXISTENTE-CÓDIGO |
+| `elasticidad_deformacion` | `cobertura_fundamental.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
+| `exergia_flujo_gas_ideal` | `cobertura_fundamental.py` | PHY-TER-002 | EXISTENTE-CÓDIGO |
+| \
+| `fibra_optica_parametros` | `cobertura_fundamental.py` | PHY-PHO-002 | EXISTENTE-CÓDIGO |
+| `semiconductor_canonico` | `cobertura_fundamental.py` | PHY-MAT-001 | EXISTENTE-CÓDIGO |
+| `banda_parabolica_dos` | `cobertura_fundamental.py` | PHY-SEM-001 | EXISTENTE-CÓDIGO |
 ## B. Símbolos públicos no-operación (contrato, catálogos, corrector, enunciado, inventario)
 
 | Símbolo | Fichero | PHY-ID |
