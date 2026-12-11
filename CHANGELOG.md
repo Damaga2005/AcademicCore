@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: constantes de todos los planetas (33ª capa)
+
+- Registro en orbital/bodies.py: Sol, 8 planetas y Luna (masa, radios medio/ecuatorial, mu pinneado, procedencia); Tierra reutiliza las constantes del repo. Lookup insensible con alias sol/luna/tierra; Plutón excluido (enano).
+- Validado por escapes superficiales conocidos (<0,5 %) y consistencia exacta con EARTH. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: mini-pestañas por familia en la UI (32ª capa)
 
 - El panel avanzado agrupa los 48 solvers en 8 mini-pestañas por familia (MoC, Enlace y BER, Shannon, Antena y Sol, Fatiga, Estructuras y uniones, Propulsión, FEM) con selector dentro de cada grupo; resultados independientes por solver.

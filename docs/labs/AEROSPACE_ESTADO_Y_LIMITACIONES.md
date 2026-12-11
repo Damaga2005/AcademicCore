@@ -402,6 +402,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - El QTabWidget pasa de una pestaña por solver (48) a **ocho mini-pestañas por familia** —MoC, Enlace y BER, Shannon, Antena y Sol, Fatiga, Estructuras y uniones, Propulsión, FEM (mallas)— con selector de solver dentro de cada grupo y páginas conservadas por solver (los resultados no se pisan entre tipos).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 33 (2026-12-11): constantes de todos los planetas (registro en bodies)
+
+- Registro `PLANETS`/`ALL_BODIES` en `orbital/bodies.py`: Sol, los 8 planetas y la Luna con masa, radio medio y ecuatorial, μ pinneado convencional y procedencia por cuerpo (valores nominales NASA/JPL e IAU redondeados como se guardan; la Tierra reutiliza las constantes del repo —mu/masa/radio medio idénticos a `EARTH`— más el radio ecuatorial WGS84). Lookup insensible a mayúsculas con alias sol/luna/tierra; Plutón excluido deliberadamente (planeta enano desde 2006).
+- Validación: escapes superficiales ecuatoriales recomputados desde μ/R almacenados contra los valores conocidos de referencia (11,19 Earth, 59,5 Jupiter, 617,7 Sun… a <0,5 %) y velocidad circular terrestre 7,906 km/s. Son constantes de referencia para diseño/educación, no efemérides (las posiciones siguen viniendo de elementos como dato).
+- Todo ORACULO como datos de referencia; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

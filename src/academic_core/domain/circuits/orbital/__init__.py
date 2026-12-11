@@ -14,7 +14,18 @@ from academic_core.domain.circuits.orbital.calendar_dates import (
     calendar_from_julian_date,
     epoch_plus_seconds,
 )
-from academic_core.domain.circuits.orbital.bodies import EARTH, CentralBody, make_body
+from academic_core.domain.circuits.orbital.bodies import (
+    ALL_BODIES,
+    EARTH,
+    MOON,
+    PLANET_ORDER,
+    PLANETS,
+    SUN,
+    CentralBody,
+    PlanetConstants,
+    make_body,
+    planet_constants,
+)
 from academic_core.domain.circuits.orbital.constants import (
     EARTH_MASS_KG,
     EARTH_MU_M3_S2,
@@ -462,7 +473,8 @@ __all__ = [
     "EARTH_ATTITUDE_VERSION", "EarthAttitude", "earth_attitude_iau1980", "gmst_iau1982",
     "nutation_iau1980", "precession_matrix_iau1976", "tai_minus_utc",
     "ENGINE_VERSION",
-    "EARTH", "CentralBody", "make_body",
+    "EARTH", "CentralBody", "make_body", "PlanetConstants", "PLANETS",
+    "ALL_BODIES", "SUN", "MOON", "PLANET_ORDER", "planet_constants",
     "G_NEWTON", "G_PROVENANCE", "EARTH_MASS_KG", "EARTH_RADIUS_M",
     "EARTH_MU_M3_S2", "EARTH_PROVENANCE", "newton_g", "gravitational_parameter",
     "radius_from_altitude_m", "altitude_from_radius_m",
