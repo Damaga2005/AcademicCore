@@ -433,6 +433,90 @@ Todos los ejercicios y experimentos de este laboratorio deben poder recorrer el 
 ### Modo experimento
 `Hipótesis → Configuración → Simulación/Cálculo → Medición → Resultado → Comparación → Error → Explicación`
 
+
+Debe permitir comparar, cuando tenga sentido, teoría frente a cálculo numérico, simulación o medición, dejando explícita la causa de las discrepancias.
+
+### Interoperabilidad
+El laboratorio expone y consume resultados mediante contratos estables, sin importar directamente la UI de otros laboratorios:
+- `MATH_LAB → todos`: álgebra, cálculo, unidades, métodos numéricos y verificación.
+- `DIGITAL_DESIGN_LAB → CIRCUITS_LAB`: lógica digital y HDL.
+- `CIRCUITS_LAB → SIGNALS_LAB`: circuitos como sistemas físicos.
+- `SIGNALS_LAB → CIRCUITS_LAB / AEROSPACE_LAB`: señales, modulación, ruido y métricas.
+- `SIGNALS_LAB → AEROSPACE_LAB`: capa física y comunicaciones.
+- `AEROSPACE_LAB` integra los resultados anteriores para problemas de sistema.
+
+La interfaz concreta de la futura **Labs App** queda fuera de este documento: aquí se define el comportamiento del laboratorio y sus contratos, no su diseño visual.
+
+
+
+### Capacidad transversal — Corrector académico
+
+El laboratorio debe integrarse con un **Corrector Académico común**. La corrección no se limita a comparar el resultado final: debe localizar, cuando sea posible, el **primer punto incorrecto** del procedimiento y clasificar el tipo de error.
+
+Debe poder distinguir al menos:
+- resultado correcto;
+- unidad incorrecta;
+- procedimiento incorrecto;
+- error algebraico;
+- error numérico;
+- error de redondeo;
+- error conceptual;
+- hipótesis o convención incorrecta;
+- dato mal interpretado;
+- método inadecuado;
+- paso omitido;
+- signo incorrecto;
+- incompatibilidad dimensional.
+
+El corrector debe explicar la causa del error y su propagación hacia los pasos posteriores cuando pueda determinarla. Cada laboratorio aporta sus reglas de dominio, pero la clasificación, trazabilidad y contrato de corrección son comunes.
+
+
+### Capacidades transversales adicionales — contrato académico
+
+Todos los laboratorios deben integrarse con las siguientes capacidades comunes, sin duplicar su infraestructura por dominio:
+
+#### Incertidumbre y error
+- incertidumbre absoluta y relativa;
+- propagación de incertidumbre a través de expresiones y cadenas de cálculo;
+- separación entre error sistemático y aleatorio cuando proceda;
+- sensibilidad respecto a parámetros;
+- intervalos y tolerancias cuando sean aplicables;
+- Monte Carlo reproducible cuando el problema lo requiera;
+- comparación entre incertidumbre experimental, tolerancia y discrepancia teórica.
+
+#### Validación de entradas
+Antes de resolver, validar unidades, dimensiones, dominios matemáticos, rangos físicos, parámetros incompatibles, condiciones iniciales e hipótesis contradictorias. Los errores de entrada deben identificarse antes de presentar un resultado como válido.
+
+#### Experimentos reproducibles y datos
+Una práctica puede conservar configuración, versión del motor, parámetros, semilla aleatoria, datos de entrada, datos crudos, procesamiento, resultados, incertidumbre y conclusión. Debe ser posible reproducir una ejecución cuando el modelo lo permita.
+
+#### Gráficas académicas
+Las gráficas forman parte del resultado estructurado y conservan datos, ejes, unidades, escalas, procedencia y método de generación. El catálogo común debe permitir reutilizar representaciones entre laboratorios sin imponer una interfaz concreta.
+
+#### Intentos, pistas y aprendizaje
+Un ejercicio puede conservar múltiples intentos del estudiante. El sistema debe registrar el primer error detectado, correcciones y ayudas utilizadas. Las pistas pueden progresar desde una indicación conceptual hasta el siguiente paso y la solución completa, sin sustituir el razonamiento del estudiante.
+
+#### Comparación de métodos
+Cuando existan varios métodos válidos, el resultado puede comparar método analítico, simbólico, numérico, aproximado o simulado, mostrando diferencias, precisión, coste y condiciones de validez.
+
+#### Instrumentación y medición
+Los laboratorios que trabajen con medidas deben poder consumir una capa común de instrumentos virtuales y datos de medición. El instrumento, su configuración y la incertidumbre asociada forman parte de la procedencia del dato.
+
+#### Informe reproducible
+Una práctica completa debe poder transformarse posteriormente en un informe con enunciado, datos, hipótesis, procedimiento, cálculos, gráficas, mediciones, errores, incertidumbre, corrección y conclusión. La generación documental concreta queda fuera del diseño visual de este documento.
+
+
+### Capacidades específicas adicionales — AerospaceLab
+
+- Los modelos físicos deben declarar parámetros, unidades, marco de referencia, hipótesis y dominio de validez.
+- La incertidumbre debe poder propagarse por órbita, geometría, enlace y métricas de comunicación cuando proceda.
+- Las ejecuciones deben conservar época, cuerpo de referencia, modelo físico, parámetros, configuración y versión del motor para reproducibilidad.
+- Las gráficas/diagramas deben conservar procedencia para órbitas, visibilidad, huellas, enlaces y balances.
+
+## Catálogo maestro de cobertura
+
+La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada.
+
 ---
 
 # PARTE 9 — Especificación maestra ampliada: laboratorio aeroespacial y de telecomunicaciones espaciales de extremo a extremo
