@@ -3903,6 +3903,158 @@ def fem_tet10_3d(*, nodes: tuple, elements: tuple,
         tuple(_D(str(disp[3 * i + k])) for k in range(3)) for i in range(n_nodes))
     return FemTet10Result(disp_triples, tuple(stresses), reactions)
 
+# --- FEM axisimétrico (r, z) para sólidos de revolución -----------------------------------------
+
+@dataclass(frozen=True)
+class FemAxisymResult:
+    displacements_m: tuple  # por nodo: (u_r, u_z)
+    element_stresses_pa: tuple  # por elemento en el centroide: (σr, σz, σθ, τrz)
+    reactions_n: tuple  # plano, 2 por nodo
+
+
+def fem_axisymmetric_rz(*, nodes: tuple, elements: tuple,
+                        youngs_modulus_pa: object, poisson_ratio: object,
+                        nodal_forces_n: tuple,
+                        fixed_nodes: tuple = (),
+                        fixed_dofs: tuple = ()) -> FemAxisymResult:
+    """FEM axisimétrico con cuadriláteros Q4 en el semiplano (r, z).
+
+    Elementos de 4 nodos en orden horario (r1,z1),(r2,z1),(r2,z2),(r1,z2);
+    deformación circunferencial εθ = u_r/r e integración con peso 2π·r
+    (Gauss 2×2). Tensiones (σr, σz, σθ, τrz) en el centroide. Declarado:
+    todos los radios deben ser > 0 (sin nodos en el eje: para sólidos con
+    eje se emplaza el primer anillo en r>0 o se usa otro modelo); sin
+    fuerzas de volumen ni presión como carga distribuida (el usuario da las
+    fuerzas nodales equivalentes, p. ej. de presión interior)."""
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = []
+    for p in nodes:
+        v = tuple(_dec(x, "coordenada") for x in p)
+        if len(v) != 2:
+            raise _fail(ControlStatus.INVALID, "nodo: 2 coordenadas (r, z)")
+        if v[0] <= 0:
+            raise _fail(ControlStatus.INVALID,
+                        "radio debe ser > 0 (sin nodos en el eje en este modelo)")
+        pts.append(v)
+    ctx = make_context()
+    lam = ctx.divide(ctx.multiply(e_mod, nu),
+                     ctx.multiply(ctx.add(1, nu), ctx.subtract(1, ctx.multiply(2, nu))))
+    mu_s = ctx.divide(e_mod, ctx.multiply(2, ctx.add(1, nu)))
+    diag_n = ctx.add(lam, ctx.multiply(2, mu_s))
+    dmat = [[diag_n, lam, lam, _D(0)],
+            [lam, diag_n, lam, _D(0)],
+            [lam, lam, diag_n, _D(0)],
+            [_D(0), _D(0), _D(0), mu_s]]
+    gauss = ctx.divide(1, decimal_sqrt(3))
+    gauss_pts = [(-gauss, -gauss), (gauss, -gauss), (gauss, gauss), (-gauss, gauss)]
+    corners_loc = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    ndof = 2 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+
+    def b_at(xi, eta, coords):
+        dn_dloc = [[ctx.multiply(_D("0.25") * sx, ctx.add(1, ctx.multiply(sy, eta))),
+                    ctx.multiply(_D("0.25") * sy, ctx.add(1, ctx.multiply(sx, xi)))]
+                   for (sx, sy) in corners_loc]
+        shape = [ctx.multiply(_D("0.25"), ctx.multiply(ctx.add(1, ctx.multiply(sx, xi)),
+                                                       ctx.add(1, ctx.multiply(sy, eta))))
+                 for (sx, sy) in corners_loc]
+        jac = [[sum((ctx.multiply(dn_dloc[k][a], coords[k][b]) for k in range(4)), _D(0))
+                for b in range(2)] for a in range(2)]
+        det = ctx.subtract(ctx.multiply(jac[0][0], jac[1][1]),
+                           ctx.multiply(jac[0][1], jac[1][0]))
+        if det <= 0:
+            raise _fail(ControlStatus.INVALID,
+                        "elemento invertido o degenerado (detJ ≤ 0)")
+        inv = [[ctx.divide(jac[1][1], det), ctx.divide(ctx.minus(jac[0][1]), det)],
+               [ctx.divide(ctx.minus(jac[1][0]), det), ctx.divide(jac[0][0], det)]]
+        r_g = sum((ctx.multiply(shape[k], coords[k][0]) for k in range(4)), _D(0))
+        bmat = [[_D(0)] * 8 for _ in range(4)]
+        for k in range(4):
+            gr = ctx.add(ctx.multiply(inv[0][0], dn_dloc[k][0]),
+                         ctx.multiply(inv[0][1], dn_dloc[k][1]))
+            gz = ctx.add(ctx.multiply(inv[1][0], dn_dloc[k][0]),
+                         ctx.multiply(inv[1][1], dn_dloc[k][1]))
+            bmat[0][2 * k] = gr
+            bmat[1][2 * k + 1] = gz
+            bmat[2][2 * k] = ctx.divide(shape[k], r_g)
+            bmat[3][2 * k] = gz
+            bmat[3][2 * k + 1] = gr
+        return bmat, det, r_g
+
+    for elem in elements:
+        if len(elem) != 4:
+            raise _fail(ControlStatus.INVALID, "elemento axisimétrico de 4 nodos")
+        idx = []
+        for node in elem:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        dofs = []
+        for node in idx:
+            dofs.extend([2 * node, 2 * node + 1])
+        ke = [[_D(0)] * 8 for _ in range(8)]
+        for xi, eta in gauss_pts:
+            bmat, detj, r_g = b_at(xi, eta, coords)
+            weight = ctx.multiply(ctx.multiply(2, decimal_pi()),
+                                  ctx.multiply(r_g, detj))
+            for a in range(8):
+                for bb in range(8):
+                    acc = _D(0)
+                    for i in range(4):
+                        for j in range(4):
+                            if dmat[i][j] != 0 and bmat[i][a] != 0 and bmat[j][bb] != 0:
+                                acc = ctx.add(acc, ctx.multiply(
+                                    ctx.multiply(bmat[i][a], dmat[i][j]), bmat[j][bb]))
+                    ke[a][bb] = ctx.add(ke[a][bb], ctx.multiply(weight, acc))
+        for a in range(8):
+            for bb in range(8):
+                stiff[dofs[a]][dofs[bb]] = ctx.add(stiff[dofs[a]][dofs[bb]], ke[a][bb])
+        elem_data.append((dofs, coords))
+    rhs_all = []
+    for fr_raw, fz_raw in nodal_forces_n:
+        rhs_all.extend([_dec(fr_raw, "Fr"), _dec(fz_raw, "Fz")])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([2 * node, 2 * node + 1])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(2 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, coords in elem_data:
+        bmat, _det, _rg = b_at(_D(0), _D(0), coords)
+        local = [disp[d] for d in dofs]
+        strain = [sum((ctx.multiply(bmat[i][k], local[k]) for k in range(8)), _D(0))
+                  for i in range(4)]
+        stresses.append(tuple(
+            sum((ctx.multiply(dmat[i][j], strain[j]) for j in range(4)), _D(0))
+            for i in range(4)))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_pairs = tuple((disp[2 * i], disp[2 * i + 1]) for i in range(n_nodes))
+    return FemAxisymResult(disp_pairs, tuple(stresses), reactions)
+
 # --- Cercha espacial 3D, palanca en unión atornillada y pandeo de cilindro -----------------------
 
 @dataclass(frozen=True)

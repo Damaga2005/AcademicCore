@@ -355,6 +355,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'fatigue_paris_life_variable_y': Y(a) polinómico como datos (coeficientes ascendentes), integración Simpson Decimal en ln a (400 paneles por defecto); el umbral ΔKth se evalúa solo en ai (declarado). Validado contra Simpson float independiente en el test (<1e-5) y contra la forma analítica de Y constante (recupera 'fatigue_paris_life' salvo error de cuadratura).
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 25 (2026-12-11): FEM axisimétrico (r, z) de sólidos de revolución
+
+- 'fem_axisymmetric_rz': Q4 en el semiplano (r,z) con εθ = u_r/r y peso 2π·r (Gauss 2×2), Decimal como el resto del FEM; radios > 0 exigidos (sin nodos en el eje, declarado). Validado contra la solución exacta de Lamé de cilindro grueso a presión interior (σr/σθ en todo el espesor a <0,2 %, σz≈0): un primer humo con u_r fijado en un nodo destruía el campo —en axisimétrico el único modo rígido es u_z— y quedó fijado como lección en el test.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

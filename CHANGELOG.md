@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: FEM axisimétrico (r,z) (25ª capa)
+
+- 'fem_axisymmetric_rz': Q4 con termino circunferencial y peso 2πr; validado contra Lame (cilindro grueso a presion) a <0,2 % en σr/σθ. Leccion fijada: solo fijar u_z (unico modo rigido axisimetrico).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: Paris con Y(a) variable (24ª capa)
 
 - 'fatigue_paris_life_variable_y': Y(a) polinómico como datos, Simpson Decimal en ln a; validado contra Simpson float independiente y contra la forma analítica de Y constante.
