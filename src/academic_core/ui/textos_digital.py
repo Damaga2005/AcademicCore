@@ -1346,11 +1346,22 @@ from academic_core.domain.digital.calc import (
     multiplicacion as _multiplicacion,  # noqa: F401
 )
 from academic_core.domain.digital.calc import varias as _varias  # noqa: F401
+from academic_core.domain.digital.seq import asincrono as _asincrono  # noqa: F401
+from academic_core.domain.digital.seq import biestables as _biestables  # noqa: F401
+from academic_core.domain.digital.seq import circuito as _circuito  # noqa: F401
+from academic_core.domain.digital.seq import fsm as _fsm  # noqa: F401
+from academic_core.domain.digital.seq import (
+    maestro_esclavo as _maestro_esclavo,  # noqa: F401
+)
+from academic_core.domain.digital.seq import memorias as _memorias  # noqa: F401
 from academic_core.domain.digital.seq import metaestabilidad as _meta  # noqa: F401
+from academic_core.domain.digital.seq import plantillas as _plantillas  # noqa: F401
+from academic_core.domain.digital.seq import sintesis as _sintesis  # noqa: F401
 from academic_core.domain.digital.seq import sta as _sta  # noqa: F401
 from academic_core.domain.digital.seq import (
     temporizacion as _temporizacion,  # noqa: F401
 )
+from academic_core.domain.digital.seq import texto as _texto  # noqa: F401
 
 ES.update({f"mensaje.{k}": v for k, v in _MSG.PLANTILLAS.items()})
 

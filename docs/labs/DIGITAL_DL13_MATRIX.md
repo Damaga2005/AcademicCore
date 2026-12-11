@@ -34,7 +34,7 @@ filas en cada nodo y una cota incremental: la función de 10 variables de la pru
 (§3.17). El corte 18 crea los mensajes del dominio con los números aparte y migra a ellos
 las calculadoras con decimales: con la región española, sus resultados y pasos salen con
 coma (§3.18). El corte 19 termina las calculadoras: todos sus textos y errores tienen plantilla
-y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo), a la metaestabilidad y los sincronizadores y a sus errores; arregla un prefijo «externas:» repetido (§3.20). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
+y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo), a la metaestabilidad y los sincronizadores y a sus errores; y después a las máquinas de estados, el contador, las memorias, la FIFO y el maestro-esclavo; arregla un prefijo «externas:» repetido y códigos de error que se colaban (§3.20). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -969,8 +969,8 @@ los tiempos como campos); en `application/digital_seq.py`, los lectores de texto
 con las líneas del sincronizador y el MTBF), la red del lienzo (`red_sta_de_esquema`,
 `_externas_de_texto`, `temporizacion_lienzo`) y el informe de un reloj (`temporizacion`). La
 pestaña «Bloques» muestra la salida con `TX.mensaje` y los errores con su `detalle`. El resto
-de `digital_seq.py` (máquinas de estados, contador, memorias, FIFO, sincronizador,
-maestro-esclavo) sigue sin plantilla.
+de `digital_seq.py` se migró después en este mismo corte (abajo, «Máquinas de estados y
+bloques»).
 
 **Piezas nuevas en `mensajes.py`:**
 - `Compuesto` (`lineas`, `junto`): un texto unido (`str`, el de siempre) que guarda sus partes;
@@ -1039,11 +1039,64 @@ exponente; `Infinity`/`NaN` quedan como texto. Pruebas: `test_notacion_cientific
   la pestaña);
 - 740 plantillas y 2 036 claves en el catálogo; el inventario baja de 1 511 a **1 451**.
 
-**Lo que no cubre:** los números dentro de las listas de instantes y flancos y los valores que
-escribe el usuario y se repiten tal cual (objetivo en años, σ) van con su escritura de siempre.
-Los nombres de los componentes y los tipos del lienzo («reg», «ff», «ent»)
-van tal cual. Lo no migrado de `digital_seq.py` (arriba). La suite completa y la CI no se han
-vuelto a pasar tras los cortes 17 a 20.
+**Listas de números y valores escritos**, añadido después:
+- `mensajes.Lista` (`lista(elementos, sep)`): en español, el texto de siempre (el `join`); en la
+  interfaz, cada número con la región y, si la coma es decimal, «; » como separador
+  (`regional.separador_lista`), que es lo que acepta `entrada_lista` al escribir. Las listas de
+  flancos e índices de los sincronizadores van como `Lista`;
+- un valor que escribe el usuario (objetivo en años, σ) va como número solo si su texto es
+  exactamente el escrito (`_escrito`); si no («1e6», espacios), tal cual;
+- **cambio deliberado del español:** «Flancos en …; la 2.ª etapa…» pasa a «Flancos en ….
+  La 2.ª etapa…», para que ese «;» no se confunda con el de la lista;
+- pruebas: `test_lista_de_numeros_con_la_region`, `test_lista_con_punto_decimal`,
+  `test_sincronizadores_listas_y_valores_escritos`.
+
+**Máquinas de estados y bloques**, añadido después:
+- **motores:** `seq/fsm.py` (errores, diagnóstico de un diagrama, pasos de las dos
+  minimizaciones), `seq/sintesis.py` (errores y pasos), `seq/texto.py` (lector de la tabla de
+  estados), `seq/circuito.py`, `seq/plantillas.py`, `seq/asincrono.py` (errores, avisos de pulsos
+  estrechos con los tiempos como campos), `seq/memorias.py` (también FIFO_UNDERFLOW/OVERFLOW),
+  `seq/maestro_esclavo.py` y `seq/biestables.py` (también UNSTABLE_LATCH). Todo `_bad` guarda su
+  `Mensaje` en `detalle`; las etiquetas con palabras («el estado», «bits de dirección», «Q
+  inicial») son `Mensaje` anidados y los símbolos (S, R, D[k]) van tal cual;
+- **aplicación** (`digital_seq.py`): edición y lectura del diagrama (`Diagrama`), diagnóstico
+  (devuelve `lineas`; las cabeceras de `TEXTOS_DIAGNOSTICO` son ya `Mensaje`), plantillas,
+  minimización, síntesis, simulación, equivalencia, circuito dibujado y `fsm_de_esquema` /
+  `distinguir_esquema`, contador asíncrono, memoria, FIFO, tablas de biestables, ventana y
+  simulaciones maestro-esclavo. Las filas de las tablas (estados, códigos, bits) son notación y
+  quedan como texto; las cabeceras, frases y «sí»/«no»/«prohibido», con plantilla. La vista
+  muestra cada informe con `TX.mensaje`;
+- **arreglos deliberados** (el español cambia): el código del error interior ya no se cuela
+  en el mensaje («INVALID_FSM_TEXT: INVALID_FSM: …» → «INVALID_FSM_TEXT: …»; «Q0.T:
+  INVALID_EXPR: …» → «Q0.T: …» en `asincrono` y `circuito`; la FIFO dice «✘ pop con la FIFO
+  vacía» en vez de «✘ FIFO_UNDERFLOW: pop…»), y la errata «hay estados repetidas» pasa a
+  «repetidos». Prueba de regresión: `test_regresion_codigos_internos_y_errata`. Una prueba
+  anterior dependía del código en el texto de la FIFO (`test_servicio_calculadoras` buscaba
+  «OVERFLOW»/«UNDERFLOW»); ahora comprueba la frase («✘ push con la FIFO llena») y que el código
+  ya no sale;
+- comparación con la versión anterior (mismo guion sobre HEAD y sobre el código nuevo): 226
+  casos (las 9 plantillas con minimización, síntesis en 3 codificaciones × 4 biestables,
+  simulación, equivalencia y diagnóstico; FSM y diagramas mal escritos, contador con y sin
+  módulo y pulsos estrechos, memorias, FIFO con desbordes, tablas de biestables, ventana y
+  simulaciones maestro-esclavo, errores de los motores). Idénticos 222; los 4 restantes son el
+  arreglo de la FIFO. Las 9 minimizaciones, comparadas además como texto, idénticas;
+- pruebas: `test_informes_de_fsm_con_plantilla`, `test_bloques_con_plantilla` (con el idioma de
+  prueba), `test_bloques_con_la_coma_de_la_region` («tpd = 1,5», instantes con coma,
+  «16.777.216 palabras»), `test_errores_de_fsm_y_bloques_con_plantilla` (9 errores) y
+  `test_vista_de_fsm_muestra_las_plantillas` (los botones de la pestaña);
+- 996 plantillas y 2 292 claves en el catálogo; el inventario baja de 1 451 a **1 246**.
+
+**Lo que no cubre:** las explicaciones de «Muéstrame por qué» (títulos de la traza, que son
+datos); el texto de ejemplo de la red de dos fases (es una entrada); los nombres de los
+componentes y los tipos del lienzo («reg», «ff», «ent»), tal cual; las filas de las tablas;
+`seq/bloques.py` y `seq/registros.py`, que no usa la pestaña (los usan los ejercicios). Con
+otro idioma las columnas de las tablas pueden no quedar alineadas con sus cabeceras. Fuera de
+la pestaña secuencial siguen 1 246 textos sin plantilla (editor, DRC, MSI, lectura, ejercicios…).
+Batería DL (`tests/test_dl8*`, `test_dl13*`, `test_dl6*`, `-n 4`): 1 444 passed, 4 xfailed y 2
+fallos: la prueba de la FIFO de arriba (corregida; `test_dl8b_secuencial.py` después: 189 passed)
+y `test_r4_desplazar_a_zoom_1`, de rendimiento, que pasa sola (falla con la carga de 4 procesos;
+no tocada por este corte). Las de DL-12 que usan estos motores: 94 passed. La suite completa y
+la CI no se han vuelto a pasar tras los cortes 17 a 20.
 
 ### 3.19 Corte 19: el resto de las calculadoras y sus errores
 

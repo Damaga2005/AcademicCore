@@ -49,6 +49,8 @@ from collections import deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
 
@@ -59,20 +61,53 @@ MAX_ANCHO_ORGANIZACION = 4096
 _SUFIJO = {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
 
 
+#: textos de las memorias y la FIFO (DL-13 corte 20)
+TEXTOS = {
+    "mem.e.entero": "{que} tiene que ser un entero entre {lo} y {hi} (es {x})",
+    "mem.que.bits_dir": "bits de dirección",
+    "mem.que.ancho": "ancho",
+    "mem.que.direccion": "dirección",
+    "mem.que.dato": "dato",
+    "mem.que.profundidad": "profundidad",
+    "mem.que.palabras": "número de palabras",
+    "mem.que.lineas": "líneas de dirección",
+    "mem.e.rom": "la ROM de {n} palabras necesita {n} valores",
+    "mem.e.bit": "{que}: 0 o 1",
+    "mem.e.sin_dato": "escribir necesita un dato",
+    "mem.e.modo": "modo: {lista}",
+    "mem.e.vacia": "pop con la FIFO vacía",
+    "mem.e.push_dato": "push necesita un dato",
+    "mem.e.llena": "push con la FIFO llena",
+    "mem.e.organizacion": "organización «{t}»: se espera palabras × ancho, p. ej. 4k × 8",
+    "mem.e.potencias": "las palabras del chip y de la memoria tienen que ser potencias de dos",
+    "mem.e.ampliacion": "no se puede hacer {ob} con chips {ch}: hacen falta más palabras y un "
+                        "ancho múltiplo del del chip",
+    "mem.e.simular": "para simular, el chip puede tener como mucho {n} bits de dirección",
+    "mem.e.cuadrada": "palabras y ancho en potencias de dos para una matriz cuadrada",
+    "mem.e.no_cuadrado": "{o}: 2^{e} bits no forman un cuadrado",
+    "mem.e.columna": "{o}: una columna de {c} bits no guarda una palabra",
+}
+registrar(TEXTOS)
+
+
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_MEMORY: {msg}")
+    return con_detalle(ValidationError(f"INVALID_MEMORY: {msg}"), msg)
+
+
+def _fifo(codigo: str, msg) -> DomainError:
+    return con_detalle(DomainError(f"{codigo}: {msg}", code="AC-DOM-001"), msg)
 
 
 def _entero(x, lo: int, hi: int, que: str) -> int:
     if isinstance(x, bool) or not isinstance(x, int) or not lo <= x <= hi:
-        raise _bad(f"{que} tiene que ser un entero entre {lo} y {hi} (es {x!r})")
+        raise _bad(_m("mem.e.entero", que=que, lo=lo, hi=hi, x=repr(x)))
     return x
 
 
 class _Base:
     def __init__(self, bits_dir: int, ancho: int):
-        self.bits_dir = _entero(bits_dir, 1, MAX_BITS_DIR, "bits de dirección")
-        self.ancho = _entero(ancho, 1, MAX_ANCHO, "ancho")
+        self.bits_dir = _entero(bits_dir, 1, MAX_BITS_DIR, _m("mem.que.bits_dir"))
+        self.ancho = _entero(ancho, 1, MAX_ANCHO, _m("mem.que.ancho"))
 
     @property
     def palabras(self) -> int:
@@ -83,10 +118,10 @@ class _Base:
         return self.palabras * self.ancho
 
     def _dir(self, d) -> int:
-        return _entero(d, 0, self.palabras - 1, "dirección")
+        return _entero(d, 0, self.palabras - 1, _m("mem.que.direccion"))
 
     def _dato(self, x) -> int:
-        return _entero(x, 0, (1 << self.ancho) - 1, "dato")
+        return _entero(x, 0, (1 << self.ancho) - 1, _m("mem.que.dato"))
 
 
 class ROM(_Base):
@@ -94,7 +129,7 @@ class ROM(_Base):
         super().__init__(bits_dir, ancho)
         cont = list(contenido)
         if len(cont) != self.palabras:
-            raise _bad(f"la ROM de {self.palabras} palabras necesita {self.palabras} valores")
+            raise _bad(_m("mem.e.rom", n=self.palabras))
         self.contenido = tuple(self._dato(x) for x in cont)
 
     def leer(self, d: int) -> int:
@@ -114,10 +149,10 @@ class RAMAsincrona(_Base):
     def acceso(self, d: int, we: int = 0, dato: int | None = None) -> int | None:
         d = self._dir(d)
         if we not in (0, 1) or isinstance(we, bool):
-            raise _bad("WE: 0 o 1")
+            raise _bad(_m("mem.e.bit", que="WE"))
         if we:
             if dato is None:
-                raise _bad("escribir necesita un dato")
+                raise _bad(_m("mem.e.sin_dato"))
             self.mem[d] = self._dato(dato)
         return self.mem.get(d)
 
@@ -128,7 +163,7 @@ class RAMSincrona(_Base):
     def __init__(self, bits_dir: int, ancho: int, modo: str = "lectura_primero"):
         super().__init__(bits_dir, ancho)
         if modo not in self.MODOS:
-            raise _bad(f"modo: {', '.join(self.MODOS)}")
+            raise _bad(_m("mem.e.modo", lista=", ".join(self.MODOS)))
         self.modo = modo
         self.mem: dict[int, int] = {}
         self.salida: int | None = None
@@ -139,11 +174,11 @@ class RAMSincrona(_Base):
         en ``d_esc`` (por defecto la misma dirección). Devuelve la salida tras el flanco."""
         d_lect = self._dir(d_lect)
         if we not in (0, 1) or isinstance(we, bool):
-            raise _bad("WE: 0 o 1")
+            raise _bad(_m("mem.e.bit", que="WE"))
         viejo = self.mem.get(d_lect)
         if we:
             if dato is None:
-                raise _bad("escribir necesita un dato")
+                raise _bad(_m("mem.e.sin_dato"))
             self.mem[self._dir(d_lect if d_esc is None else d_esc)] = self._dato(dato)
         self.salida = viejo if self.modo == "lectura_primero" else self.mem.get(d_lect)
         return self.salida
@@ -151,8 +186,8 @@ class RAMSincrona(_Base):
 
 class FIFO:
     def __init__(self, profundidad: int, ancho: int):
-        self.profundidad = _entero(profundidad, 1, 1 << 12, "profundidad")
-        self.ancho = _entero(ancho, 1, MAX_ANCHO, "ancho")
+        self.profundidad = _entero(profundidad, 1, 1 << 12, _m("mem.que.profundidad"))
+        self.ancho = _entero(ancho, 1, MAX_ANCHO, _m("mem.que.ancho"))
         self._q: deque = deque()
 
     @property
@@ -171,18 +206,18 @@ class FIFO:
         """Un flanco; devuelve el dato que sale (``pop``) o ``None``."""
         for nom, v in (("push", push), ("pop", pop)):
             if v not in (0, 1) or isinstance(v, bool):
-                raise _bad(f"{nom}: 0 o 1")
+                raise _bad(_m("mem.e.bit", que=nom))
         sale = None
         if pop:
             if self.vacia:
-                raise DomainError("FIFO_UNDERFLOW: pop con la FIFO vacía", code="AC-DOM-001")
+                raise _fifo("FIFO_UNDERFLOW", _m("mem.e.vacia"))
             sale = self._q.popleft()
         if push:
             if dato is None:
-                raise _bad("push necesita un dato")
+                raise _bad(_m("mem.e.push_dato"))
             if len(self._q) == self.profundidad:
-                raise DomainError("FIFO_OVERFLOW: push con la FIFO llena", code="AC-DOM-001")
-            self._q.append(_entero(dato, 0, (1 << self.ancho) - 1, "dato"))
+                raise _fifo("FIFO_OVERFLOW", _m("mem.e.llena"))
+            self._q.append(_entero(dato, 0, (1 << self.ancho) - 1, _m("mem.que.dato")))
         return sale
 
     def contenido(self) -> tuple:
@@ -226,8 +261,8 @@ class Organizacion:
 
 
 def _org(palabras, ancho) -> Organizacion:
-    palabras = _entero(palabras, 1, 1 << MAX_BITS_ORGANIZACION, "número de palabras")
-    return Organizacion(palabras, _entero(ancho, 1, MAX_ANCHO_ORGANIZACION, "ancho"))
+    palabras = _entero(palabras, 1, 1 << MAX_BITS_ORGANIZACION, _m("mem.que.palabras"))
+    return Organizacion(palabras, _entero(ancho, 1, MAX_ANCHO_ORGANIZACION, _m("mem.que.ancho")))
 
 
 def organizacion(texto) -> Organizacion:
@@ -236,7 +271,7 @@ def organizacion(texto) -> Organizacion:
         return texto
     m = re.fullmatch(r"\s*(\d+)\s*([kKmMgG]?)\s*[x×X*]\s*(\d+)\s*", str(texto))
     if not m:
-        raise _bad(f"organización «{texto}»: se espera palabras × ancho, p. ej. 4k × 8")
+        raise _bad(_m("mem.e.organizacion", t=str(texto)))
     return _org(int(m.group(1)) * _SUFIJO[m.group(2).upper()], int(m.group(3)))
 
 
@@ -279,10 +314,9 @@ class Ampliacion:
 def ampliacion(chip, objetivo) -> Ampliacion:
     ch, ob = organizacion(chip), organizacion(objetivo)
     if not _potencia_de_dos(ch.palabras) or not _potencia_de_dos(ob.palabras):
-        raise _bad("las palabras del chip y de la memoria tienen que ser potencias de dos")
+        raise _bad(_m("mem.e.potencias"))
     if ob.palabras < ch.palabras or ob.ancho < ch.ancho or ob.ancho % ch.ancho:
-        raise _bad(f"no se puede hacer {ob.texto()} con chips {ch.texto()}: hacen falta más "
-                   "palabras y un ancho múltiplo del del chip")
+        raise _bad(_m("mem.e.ampliacion", ob=ob.texto(), ch=ch.texto()))
     k, K = ch.bits_dir, ob.bits_dir if ob.palabras > 1 else 0
     par = ob.ancho // ch.ancho
     return Ampliacion(ch, ob, par, ob.palabras // ch.palabras,
@@ -299,17 +333,16 @@ class MemoriaAmpliada:
         self.plan = ampliacion(chip, objetivo)
         ch = self.plan.chip
         if ch.bits_dir > MAX_BITS_DIR:
-            raise _bad(f"para simular, el chip puede tener como mucho {MAX_BITS_DIR} bits de "
-                       "dirección")
+            raise _bad(_m("mem.e.simular", n=MAX_BITS_DIR))
         self.chips = [[RAMAsincrona(ch.bits_dir, ch.ancho) for _ in range(self.plan.en_paralelo)]
                       for _ in range(self.plan.bancos)]
         self.ultimo_cs: int | None = None
 
     def acceso(self, d: int, we: int = 0, dato: int | None = None) -> int | None:
         ob, ch = self.plan.objetivo, self.plan.chip
-        d = _entero(d, 0, ob.palabras - 1, "dirección")
+        d = _entero(d, 0, ob.palabras - 1, _m("mem.que.direccion"))
         if dato is not None:
-            dato = _entero(dato, 0, (1 << ob.ancho) - 1, "dato")
+            dato = _entero(dato, 0, (1 << ob.ancho) - 1, _m("mem.que.dato"))
         bajas = d & (ch.palabras - 1)
         cs = d >> ch.bits_dir                     # salida activa del decodificador
         self.ultimo_cs = cs
@@ -327,7 +360,7 @@ def multiplexado_direcciones(palabras: int, lineas: int) -> dict:
     """Una dirección de ``palabras`` posiciones dada por ``lineas`` patillas: bits de
     dirección, veces que se usan las patillas y bits en cada vez (de mayor a menor peso)."""
     o = _org(palabras, 1)
-    lineas = _entero(lineas, 1, MAX_BITS_ORGANIZACION, "líneas de dirección")
+    lineas = _entero(lineas, 1, MAX_BITS_ORGANIZACION, _m("mem.que.lineas"))
     n = o.bits_dir
     veces = -(-n // lineas)
     reparto = [lineas] * (n // lineas) + ([n % lineas] if n % lineas else [])
@@ -370,11 +403,11 @@ def organizacion_cuadrada(org) -> ChipCuadrado:
     o = organizacion(org)
     bits = o.bits_totales
     if not _potencia_de_dos(o.palabras) or not _potencia_de_dos(o.ancho):
-        raise _bad("palabras y ancho en potencias de dos para una matriz cuadrada")
+        raise _bad(_m("mem.e.cuadrada"))
     e = bits.bit_length() - 1
     if e % 2:
-        raise _bad(f"{o.texto()}: 2^{e} bits no forman un cuadrado")
+        raise _bad(_m("mem.e.no_cuadrado", o=o.texto(), e=e))
     columnas = 1 << (e // 2)
     if columnas < o.ancho:
-        raise _bad(f"{o.texto()}: una columna de {columnas} bits no guarda una palabra")
+        raise _bad(_m("mem.e.columna", o=o.texto(), c=columnas))
     return ChipCuadrado(o, columnas, columnas // o.ancho)

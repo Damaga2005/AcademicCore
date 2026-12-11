@@ -63,27 +63,70 @@ from decimal import Decimal
 
 from academic_core.domain.digital.boolean.expr import BoolExpr, evaluate, variables
 from academic_core.domain.digital.boolean.parse import parse_expr
+from academic_core.domain.digital.mensajes import campo, con_detalle, detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import biestables as B
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
+
+#: textos de los circuitos secuenciales asíncronos (DL-13 corte 20)
+TEXTOS = {
+    "asin.e.exacto": "{que} tiene que ser exacto (entero, Decimal o texto), no {x}",
+    "asin.e.no_numero": "{que} «{x}» no es un número",
+    "asin.e.no_negativo": "{que} tiene que ser finito y ≥ 0",
+    "asin.e.expr": "{que}: {msg}",
+    "asin.que.tpd": "tpd de {n}",
+    "asin.que.tpd_clr": "tpd_clr de {n}",
+    "asin.que.clr": "CLR de {n}",
+    "asin.que.pre": "PRE de {n}",
+    "asin.que.periodo": "periodo",
+    "asin.que.ancho": "ancho mínimo",
+    "asin.e.flanco": "flanco «{f}»: asc o desc",
+    "asin.e.pines": "{n} ({tipo}) necesita exactamente los pines {lista}",
+    "asin.e.inicial": "valor inicial de {n}: 0 o 1",
+    "asin.e.n_biestables": "entre 1 y {n} biestables",
+    "asin.e.nombres": "nombres de biestables repetidos o «CLK»",
+    "asin.e.reloj": "reloj de {n}: «CLK» o un biestable (con ' para negarlo)",
+    "asin.e.raros": "{n}.{que} usa nombres que no son biestables",
+    "asin.e.periodo": "periodo > 0 y entre 0 y 4096 pulsos",
+    "asin.e.ancho": "ancho mínimo > 0",
+    "asin.e.clr_pre": "CLR y PRE de {n} activas a la vez en t = {t}",
+    "asin.v.asincrona": "{a} de {n} activa solo {d} (desde t = {t}; mínimo {tw})",
+    "asin.e.eventos": "más de {n} eventos (¿oscila?)",
+    "asin.v.pulso": "pulso de {n} de {d} (desde t = {t}) usado como reloj; mínimo {tw}",
+    "asin.e.sr": "{n} (SR) con S = R = 1 en t = {t}",
+    "asin.causa.flanco": "flanco de {r}",
+    "asin.v.semiperiodo": "semiperiodo de CLK {m} menor que el ancho mínimo {tw}",
+    "asin.e.todo_estrecho": "con el semiperiodo de CLK menor que el ancho mínimo todos los "
+                            "flancos de CLK son estrechos: usa la lectura conservadora",
+    "asin.e.caminos": "más de {n} simulaciones: demasiados pulsos estrechos",
+    "asin.e.bits": "entre 1 y {n} bits",
+    "asin.e.sentido": "sentido: asc o desc",
+    "asin.e.modulo": "módulo entre 2 y {n}, solo contando hacia arriba",
+}
+registrar(TEXTOS)
 
 MAX_BIESTABLES = 12
 MAX_EVENTOS = 200_000
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_ASYNC_SEQ: {msg}")
+    return con_detalle(ValidationError(f"INVALID_ASYNC_SEQ: {msg}"), msg)
+
+
+def _prohibido(msg) -> DomainError:
+    return con_detalle(DomainError(f"FORBIDDEN_INPUT: {msg}", code="AC-DOM-001"), msg)
 
 
 def _t(x, que: str) -> Decimal:
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
-        raise _bad(f"{que} tiene que ser exacto (entero, Decimal o texto), no {x!r}")
+        raise _bad(_m("asin.e.exacto", que=que, x=repr(x)))
     try:
         d = Decimal(str(x).strip())
     except ArithmeticError:
-        raise _bad(f"{que} «{x}» no es un número") from None
+        raise _bad(_m("asin.e.no_numero", que=que, x=str(x))) from None
     if not d.is_finite() or d < 0:
-        raise _bad(f"{que} tiene que ser finito y ≥ 0")
+        raise _bad(_m("asin.e.no_negativo", que=que))
     return d
 
 
@@ -93,7 +136,7 @@ def _expr(x, que: str) -> BoolExpr | None:
     try:
         return parse_expr(str(x))
     except ValidationError as exc:
-        raise _bad(f"{que}: {exc}") from None
+        raise _bad(_m("asin.e.expr", que=que, msg=detalle(exc))) from None
 
 
 @dataclass(frozen=True)
@@ -115,17 +158,19 @@ def biestable(nombre: str, tipo: str, reloj: str, pines: Mapping[str, object] | 
               ) -> BiestableA:
     t = B.tipo_valido(tipo)
     if flanco not in B.FLANCOS:
-        raise _bad(f"flanco «{flanco}»: asc o desc")
+        raise _bad(_m("asin.e.flanco", f=str(flanco)))
     pines = dict(pines or ({"T": "1"} if t == "T" else {}))
     if set(pines) != set(B.PINES[t]):
-        raise _bad(f"{nombre} ({t}) necesita exactamente los pines {', '.join(B.PINES[t])}")
+        raise _bad(_m("asin.e.pines", n=str(nombre), tipo=t, lista=", ".join(B.PINES[t])))
     if inicial not in (0, 1) or isinstance(inicial, bool):
-        raise _bad(f"valor inicial de {nombre}: 0 o 1")
-    tpd = _t(tpd, f"tpd de {nombre}")
+        raise _bad(_m("asin.e.inicial", n=str(nombre)))
+    tpd = _t(tpd, _m("asin.que.tpd", n=str(nombre)))
     return BiestableA(str(nombre), t, str(reloj), flanco,
                       {p: _expr(v, f"{nombre}.{p}") for p, v in pines.items()},
-                      _expr(clr, f"CLR de {nombre}"), _expr(pre, f"PRE de {nombre}"), tpd,
-                      tpd if tpd_clr is None else _t(tpd_clr, f"tpd_clr de {nombre}"), inicial)
+                      _expr(clr, _m("asin.que.clr", n=str(nombre))),
+                      _expr(pre, _m("asin.que.pre", n=str(nombre))), tpd,
+                      tpd if tpd_clr is None else _t(tpd_clr, _m("asin.que.tpd_clr", n=str(nombre))),
+                      inicial)
 
 
 @dataclass(frozen=True)
@@ -161,24 +206,24 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
     reloj interno. Si un pulso suprimido no resulta estrecho, ``coherente`` es False."""
     bs = list(biestables)
     if not 1 <= len(bs) <= MAX_BIESTABLES:
-        raise _bad(f"entre 1 y {MAX_BIESTABLES} biestables")
+        raise _bad(_m("asin.e.n_biestables", n=MAX_BIESTABLES))
     nombres = tuple(b.nombre for b in bs)
     if len(set(nombres)) != len(nombres) or "CLK" in nombres:
-        raise _bad("nombres de biestables repetidos o «CLK»")
+        raise _bad(_m("asin.e.nombres"))
     conocidos = set(nombres)
     for b in bs:
         if b.reloj.rstrip("'") not in conocidos | {"CLK"} or b.reloj.count("'") > 1:
-            raise _bad(f"reloj de {b.nombre}: «CLK» o un biestable (con ' para negarlo)")
+            raise _bad(_m("asin.e.reloj", n=b.nombre))
         for que, e in list(b.pines.items()) + [("CLR", b.clr), ("PRE", b.pre)]:
             if e is not None and set(variables(e)) - conocidos:
-                raise _bad(f"{b.nombre}.{que} usa nombres que no son biestables")
-    periodo = _t(periodo, "periodo")
+                raise _bad(_m("asin.e.raros", n=b.nombre, que=que))
+    periodo = _t(periodo, _m("asin.que.periodo"))
     if periodo <= 0 or isinstance(pulsos, bool) or not isinstance(pulsos, int) or not 0 <= pulsos <= 4096:
-        raise _bad("periodo > 0 y entre 0 y 4096 pulsos")
+        raise _bad(_m("asin.e.periodo"))
     medio = periodo / 2
-    tw = None if ancho_minimo is None else _t(ancho_minimo, "ancho mínimo")
+    tw = None if ancho_minimo is None else _t(ancho_minimo, _m("asin.que.ancho"))
     if tw is not None and tw <= 0:
-        raise _bad("ancho mínimo > 0")
+        raise _bad(_m("asin.e.ancho"))
     relojes_internos = {b.reloj.rstrip("'") for b in bs} - {"CLK"}
     ultimo_cambio = {b.nombre: None for b in bs}
     desde_asinc: dict = {}
@@ -218,16 +263,16 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
             c = evaluate(b.clr, val) if b.clr is not None else 0
             p = evaluate(b.pre, val) if b.pre is not None else 0
             if c and p:
-                raise DomainError(f"FORBIDDEN_INPUT: CLR y PRE de {b.nombre} activas a la vez en "
-                                  f"t = {t}", code="AC-DOM-001")
+                raise _prohibido(_m("asin.e.clr_pre", n=b.nombre, t=campo(t)))
             nueva = "CLR" if c else "PRE" if p else None
             if nueva != activa[b.nombre]:
                 vieja = activa[b.nombre]
                 estrecho = bool(vieja and tw is not None and t - desde_asinc[b.nombre] < tw)
                 if estrecho:
                     golpes.append((t, b.nombre))
-                    violaciones.append(f"{vieja} de {b.nombre} activa solo {t - desde_asinc[b.nombre]}"
-                                       f" (desde t = {desde_asinc[b.nombre]}; mínimo {tw})")
+                    violaciones.append(_m("asin.v.asincrona", a=vieja, n=b.nombre,
+                                          d=campo(t - desde_asinc[b.nombre]),
+                                          t=campo(desde_asinc[b.nombre]), tw=campo(tw)))
                     estrechos.append((desde_asinc[b.nombre],
                                       ("A", b.nombre, n_activacion[b.nombre])))
                 suprimida[b.nombre] = None
@@ -252,7 +297,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
             lote.append(heapq.heappop(cola))
         n += len(lote)
         if n > MAX_EVENTOS:
-            raise _bad(f"más de {MAX_EVENTOS} eventos (¿oscila?)")
+            raise _bad(_m("asin.e.eventos", n=MAX_EVENTOS))
         if any(x[2] == "CLK" and x[3] == 1 for x in lote):
             asentados.append(codigo())
             t_asentados.append(t)
@@ -269,8 +314,8 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
                     u = ultimo_cambio[nombre]
                     if u is not None and t - u < tw:
                         golpes += [(t, b.nombre) for b in bs if b.reloj.rstrip("'") == nombre]
-                        violaciones.append(f"pulso de {nombre} de {t - u} (desde t = {u}) usado como "
-                                           f"reloj; mínimo {tw}")
+                        violaciones.append(_m("asin.v.pulso", n=nombre, d=campo(t - u), t=campo(u),
+                                              tw=campo(tw)))
                 if nombre != "CLK":
                     ultimo_cambio[nombre] = t
                     cambios_senal.setdefault(nombre, []).append(t)
@@ -300,9 +345,8 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
                                   {c[0] for c in cambios} else _previo(b.nombre, cambios, val),
                                   entradas[b.nombre])
             if qn is None:
-                raise DomainError(f"FORBIDDEN_INPUT: {b.nombre} (SR) con S = R = 1 en t = {t}",
-                                  code="AC-DOM-001")
-            programar(t + b.tpd, b.nombre, qn, f"flanco de {b.reloj}")
+                raise _prohibido(_m("asin.e.sr", n=b.nombre, t=campo(t)))
+            programar(t + b.tpd, b.nombre, qn, _m("asin.causa.flanco", r=b.reloj))
         mirar_asincronas(t)
     asentados.append(codigo())
     t_asentados.append(fin)
@@ -311,7 +355,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
         if t1 - t0 < medio:
             trans.append((t0, c0, t1 - t0))
     if tw is not None and medio < tw:
-        violaciones.insert(0, f"semiperiodo de CLK {medio} menor que el ancho mínimo {tw}")
+        violaciones.insert(0, _m("asin.v.semiperiodo", m=campo(medio), tw=campo(tw)))
         golpes += [(medio, b.nombre) for b in bs if b.reloj == "CLK" and pulsos]
     if tw is not None:
         for t, clave, sen in flancos_internos:
@@ -362,12 +406,11 @@ def lecturas_posibles(biestables: Iterable[BiestableA], periodo, pulsos: int, an
     Con más de ``max_caminos`` simulaciones se rinde (``INVALID_ASYNC``).
     """
     bs = list(biestables)
-    tw = _t(ancho_minimo, "ancho mínimo")
+    tw = _t(ancho_minimo, _m("asin.que.ancho"))
     if tw <= 0:
-        raise _bad("ancho mínimo > 0")
-    if _t(periodo, "periodo") / 2 < tw:
-        raise _bad("con el semiperiodo de CLK menor que el ancho mínimo todos los flancos de CLK "
-                   "son estrechos: usa la lectura conservadora")
+        raise _bad(_m("asin.e.ancho"))
+    if _t(periodo, _m("asin.que.periodo")) / 2 < tw:
+        raise _bad(_m("asin.e.todo_estrecho"))
     hojas: dict = {}
     n_sim = 0
     base = None
@@ -376,7 +419,7 @@ def lecturas_posibles(biestables: Iterable[BiestableA], periodo, pulsos: int, an
         nonlocal n_sim, base
         n_sim += 1
         if n_sim > max_caminos:
-            raise _bad(f"más de {max_caminos} simulaciones: demasiados pulsos estrechos")
+            raise _bad(_m("asin.e.caminos", n=max_caminos))
         sim = simular(bs, periodo, pulsos, tw, _suprimir=sup)
         if base is None:
             base = sim
@@ -443,14 +486,14 @@ def contador(n: int, sentido: str = "asc", modulo: int | None = None, tpd=1, tpd
     instante (un estado intermedio) y se anota en ``Simulacion.sin_asentar``.
     """
     if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MAX_BIESTABLES:
-        raise _bad(f"entre 1 y {MAX_BIESTABLES} bits")
+        raise _bad(_m("asin.e.bits", n=MAX_BIESTABLES))
     if sentido not in ("asc", "desc"):
-        raise _bad("sentido: asc o desc")
+        raise _bad(_m("asin.e.sentido"))
     clr = None
     if modulo is not None:
         if sentido != "asc" or isinstance(modulo, bool) or not isinstance(modulo, int) \
                 or not 2 <= modulo < (1 << n):
-            raise _bad(f"módulo entre 2 y {(1 << n) - 1}, solo contando hacia arriba")
+            raise _bad(_m("asin.e.modulo", n=(1 << n) - 1))
         unos = [f"Q{k}" for k in range(n) if modulo >> k & 1]
         clr = parse_expr(" ".join(unos)) if len(unos) > 1 else parse_expr(unos[0])
     out = []

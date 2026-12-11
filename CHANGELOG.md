@@ -1,12 +1,15 @@
 # Changelog
 
-## 2026-12-09 - Diseño Digital, DL-13 corte 20: informes de temporización con plantilla
+## 2026-12-09 - Diseño Digital, DL-13 corte 20: informes de temporización, máquinas de estados y bloques con plantilla
 
 - Los informes de temporización (red de un reloj, análisis con fases y latches, red del lienzo, sincronizador y MTBF) y sus mensajes de error pasan a `Mensaje`: con otro idioma y con la región española se muestran desde el catálogo y con coma. El texto en español no cambia (comparado con la versión anterior en 563 casos; 560 idénticos y 3 del fallo siguiente).
 - Arreglado un fallo que ya existía: los errores de «externas» de la red del lienzo repetían el prefijo («externas: externas: …»).
 - La probabilidad y el MTBF del informe con fases (notación científica) llevan la coma de la región en la mantisa: «6,1705E-6». En español el texto no cambia.
 - Metaestabilidad y sincronizadores de la pestaña «Bloques» (MTBF, salidas posibles, resolución en tiempo continuo) y los errores de `seq/metaestabilidad.py`, con plantilla y la coma de la región, también en notación científica. Comparado con la versión anterior en 2 039 casos: idénticos salvo uno, un fallo que ya existía: un objetivo en años como «x» dejaba escapar `InvalidOperation`; ahora es un error de la app. Quedan 1 451 textos sin plantilla.
-- 740 plantillas (2 036 claves en el catálogo); quedan 1 451 textos del dominio sin plantilla (trinquete). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.20.
+- Las listas de flancos e instantes llevan los números con la región y, con la coma decimal, separados por «; » («Flancos en 12,5; 25,0»); el objetivo en años y σ, como número si es lo que se escribió. «Flancos en …; la 2.ª etapa» pasa a «Flancos en …. La 2.ª etapa».
+- Máquinas de estados (diagrama, diagnóstico, minimización, síntesis, simulación, equivalencia, circuito dibujado) y bloques (contador asíncrono, memorias, FIFO, tablas de biestables, maestro-esclavo), con sus errores y los de los motores `seq/*`, con plantilla. Comparado con la versión anterior en 226 casos: 222 idénticos y 4 del arreglo siguiente.
+- Arreglado: el código del error interior se colaba en el mensaje («INVALID_FSM_TEXT: INVALID_FSM: …», «Q0.T: INVALID_EXPR: …», «✘ FIFO_UNDERFLOW: pop con la FIFO vacía»); y «hay estados repetidas» pasa a «repetidos».
+- 996 plantillas (2 292 claves en el catálogo); quedan 1 246 textos del dominio sin plantilla (trinquete). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.20.
 
 ## 2026-12-09 - Diseño Digital, DL-13 corte 19: todas las calculadoras con plantilla, también sus errores
 

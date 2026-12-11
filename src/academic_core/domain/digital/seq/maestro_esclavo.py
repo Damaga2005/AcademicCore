@@ -35,13 +35,27 @@ from decimal import Decimal
 from fractions import Fraction
 from math import gcd
 
+from academic_core.domain.digital.mensajes import campo, con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
 
 PUERTAS = ("inv", "invd", "g1", "g2", "g3", "g4", "g5", "g6", "g7", "g8")
 
 
+#: textos del maestro-esclavo de puertas (DL-13 corte 20)
+TEXTOS = {
+    "me.e.puerta": "puerta desconocida «{k}» (son {lista})",
+    "me.e.exacto": "retardo de {p}: un número exacto (entero, texto, Decimal o fracción), no {v}",
+    "me.e.no_numero": "retardo de {p}: «{v}» no es un número",
+    "me.e.positivo": "retardo de {p}: tiene que ser positivo",
+    "me.e.maximo": "máximo: tiene que ser positivo",
+    "me.e.tope": "ni en {tope} se captura bien: sube el máximo",
+}
+registrar(TEXTOS)
+
+
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_SEQ: {msg}")
+    return con_detalle(ValidationError(f"INVALID_SEQ: {msg}"), msg)
 
 
 def _dec(x: Fraction) -> Decimal:
@@ -52,18 +66,17 @@ def _retardos(retardos) -> dict:
     out = {}
     for k in retardos:
         if k not in PUERTAS:
-            raise _bad(f"puerta desconocida «{k}» (son {', '.join(PUERTAS)})")
+            raise _bad(_m("me.e.puerta", k=str(k), lista=", ".join(PUERTAS)))
     for p in PUERTAS:
         v = retardos.get(p, 1)
         if isinstance(v, bool) or not isinstance(v, (int, str, Decimal, Fraction)):
-            raise _bad(f"retardo de {p}: un número exacto (entero, texto, Decimal o fracción), "
-                       f"no {v!r}")
+            raise _bad(_m("me.e.exacto", p=p, v=repr(v)))
         try:
             f = Fraction(str(v).strip()) if not isinstance(v, (int, Fraction)) else Fraction(v)
         except (ValueError, ZeroDivisionError):
-            raise _bad(f"retardo de {p}: «{v}» no es un número") from None
+            raise _bad(_m("me.e.no_numero", p=p, v=str(v))) from None
         if f <= 0:
-            raise _bad(f"retardo de {p}: tiene que ser positivo")
+            raise _bad(_m("me.e.positivo", p=p))
         out[p] = f
     return out
 
@@ -164,7 +177,7 @@ def ventana_d_maestro_esclavo(retardos=None, maximo=None) -> Ventana:
     G = _mcd(list(r.values()))
     tope = Fraction(str(maximo)) if maximo is not None else total
     if tope <= 0:
-        raise _bad("máximo: tiene que ser positivo")
+        raise _bad(_m("me.e.maximo"))
     semi = semiperiodo(r)
     puntos = [k * G / 2 for k in range(int(tope / (G / 2)) + 1)]
     resultado = []
@@ -178,7 +191,7 @@ def ventana_d_maestro_esclavo(retardos=None, maximo=None) -> Ventana:
             else:
                 break
         if m is None:
-            raise _bad(f"ni en {tope} se captura bien: sube el máximo")
+            raise _bad(_m("me.e.tope", tope=campo(tope)))
         incluido = (m / G).denominator == 1
         resultado.append((m if incluido else m - G / 2, incluido))
     (s, si), (h, hi) = resultado

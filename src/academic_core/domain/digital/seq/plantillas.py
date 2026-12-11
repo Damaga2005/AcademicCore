@@ -18,12 +18,23 @@
 
 from __future__ import annotations
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq.fsm import FSM, desde_tabla
 from academic_core.errors import ValidationError
 
+#: textos (DL-13 corte 20)
+TEXTOS = {
+    "fpl.e.patron": "el patrón es una cadena de 1 a 16 bits",
+    "fpl.e.tipo": "tipo: moore o mealy",
+    "fpl.e.k": "k entre 1 y 64",
+    "fpl.e.n": "N entre 2 y 4096",
+}
+registrar(TEXTOS)
+
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_FSM_TEMPLATE: {msg}")
+    return con_detalle(ValidationError(f"INVALID_FSM_TEMPLATE: {msg}"), msg)
 
 
 def _fallo(patron: str, s: str) -> int:
@@ -37,9 +48,9 @@ def _fallo(patron: str, s: str) -> int:
 def detector_secuencia(patron: str, solapamiento: bool = True, tipo: str = "moore") -> FSM:
     patron = str(patron).replace(" ", "")
     if not 1 <= len(patron) <= 16 or set(patron) - {"0", "1"}:
-        raise _bad("el patrón es una cadena de 1 a 16 bits")
+        raise _bad(_m("fpl.e.patron"))
     if tipo not in ("moore", "mealy"):
-        raise _bad("tipo: moore o mealy")
+        raise _bad(_m("fpl.e.tipo"))
     n = len(patron)
     if tipo == "moore":
         est = [f"S{k}" for k in range(n + 1)]
@@ -76,13 +87,13 @@ def detector_flanco(tipo: str = "mealy") -> FSM:
                            {"CERO": ["CERO", "FLANCO"], "FLANCO": ["CERO", "UNO"],
                             "UNO": ["CERO", "UNO"]},
                            {"CERO": "0", "FLANCO": "1", "UNO": "0"})
-    raise _bad("tipo: moore o mealy")
+    raise _bad(_m("fpl.e.tipo"))
 
 
 def antirrebote(k: int) -> FSM:
     """Estados (salida, cuenta de ciclos seguidos con la entrada distinta de la salida)."""
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= 64:
-        raise _bad("k entre 1 y 64")
+        raise _bad(_m("fpl.e.k"))
     est = [f"{y}_{c}" for y in (0, 1) for c in range(k)]
     sig = {}
     for y in (0, 1):
@@ -102,7 +113,7 @@ def antirrebote(k: int) -> FSM:
 
 def divisor(n: int) -> FSM:
     if isinstance(n, bool) or not isinstance(n, int) or not 2 <= n <= 4096:
-        raise _bad("N entre 2 y 4096")
+        raise _bad(_m("fpl.e.n"))
     est = [f"C{i}" for i in range(n)]
     return desde_tabla("moore", [], ["Y"], est, est[0],
                        {e: [est[(i + 1) % n]] for i, e in enumerate(est)},

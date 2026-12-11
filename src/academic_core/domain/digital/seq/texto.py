@@ -20,15 +20,32 @@ por ``#`` se ignoran. El orden de las filas es el orden de los estados.
 
 from __future__ import annotations
 
+from academic_core.domain.digital.mensajes import con_detalle, detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq.fsm import FSM, desde_tabla
 from academic_core.errors import ValidationError
+
+#: textos (DL-13 corte 20)
+TEXTOS = {
+    "ftx.e.largo": "la tabla es un texto de como mucho {n} caracteres",
+    "ftx.linea": "línea {k}: {msg}",
+    "ftx.e.fila": "una fila es «estado | siguientes | salida»",
+    "ftx.e.ni_cabecera": "ni cabecera «clave: valor» ni fila «estado | … | …»",
+    "ftx.e.clave": "clave desconocida «{c}» ({lista})",
+    "ftx.e.repetida": "«{c}» repetida",
+    "ftx.e.orden": "las cabeceras van antes que las filas",
+    "ftx.e.faltan": "faltan cabeceras: {lista}",
+    "ftx.e.sin_filas": "no hay filas de estados",
+    "ftx.e.estado_repetido": "estado «{e}» repetido",
+}
+registrar(TEXTOS)
 
 MAX_TEXTO = 200_000
 _CLAVES = ("tipo", "entradas", "salidas", "inicial")
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_FSM_TEXT: {msg}")
+    return con_detalle(ValidationError(f"INVALID_FSM_TEXT: {msg}"), msg)
 
 
 def a_texto(m: FSM) -> str:
@@ -49,7 +66,7 @@ def _lista(v: str) -> list[str]:
 
 def desde_texto(texto: str) -> FSM:
     if not isinstance(texto, str) or len(texto) > MAX_TEXTO:
-        raise _bad(f"la tabla es un texto de como mucho {MAX_TEXTO} caracteres")
+        raise _bad(_m("ftx.e.largo", n=MAX_TEXTO))
     cab: dict = {}
     filas = []
     for k, bruta in enumerate(texto.splitlines(), 1):
@@ -59,35 +76,35 @@ def desde_texto(texto: str) -> FSM:
         if "|" in lin:
             partes = [p.strip() for p in lin.split("|")]
             if len(partes) != 3:
-                raise _bad(f"línea {k}: una fila es «estado | siguientes | salida»")
+                raise _bad(_m("ftx.linea", k=k, msg=_m("ftx.e.fila")))
             filas.append((k, partes))
             continue
         if ":" not in lin:
-            raise _bad(f"línea {k}: ni cabecera «clave: valor» ni fila «estado | … | …»")
+            raise _bad(_m("ftx.linea", k=k, msg=_m("ftx.e.ni_cabecera")))
         clave, valor = (x.strip() for x in lin.split(":", 1))
         clave = clave.lower()
         if clave not in _CLAVES:
-            raise _bad(f"línea {k}: clave desconocida «{clave}» ({', '.join(_CLAVES)})")
+            raise _bad(_m("ftx.linea", k=k, msg=_m("ftx.e.clave", c=clave, lista=", ".join(_CLAVES))))
         if clave in cab:
-            raise _bad(f"línea {k}: «{clave}» repetida")
+            raise _bad(_m("ftx.linea", k=k, msg=_m("ftx.e.repetida", c=clave)))
         if filas:
-            raise _bad(f"línea {k}: las cabeceras van antes que las filas")
+            raise _bad(_m("ftx.linea", k=k, msg=_m("ftx.e.orden")))
         cab[clave] = valor
     faltan = [c for c in _CLAVES if c not in cab]
     if faltan:
-        raise _bad("faltan cabeceras: " + ", ".join(faltan))
+        raise _bad(_m("ftx.e.faltan", lista=", ".join(faltan)))
     if not filas:
-        raise _bad("no hay filas de estados")
+        raise _bad(_m("ftx.e.sin_filas"))
     tipo = cab["tipo"].lower()
     entradas, salidas = _lista(cab["entradas"]), _lista(cab["salidas"])
     estados, sig, sal = [], {}, {}
     for k, (e, s, o) in filas:
         if e in sig:
-            raise _bad(f"línea {k}: estado «{e}» repetido")
+            raise _bad(_m("ftx.linea", k=k, msg=_m("ftx.e.estado_repetido", e=e)))
         estados.append(e)
         sig[e] = _lista(s)
         sal[e] = (o if o != "-" else "") if tipo == "moore" else _lista(o)
     try:
         return desde_tabla(tipo, entradas, salidas, estados, cab["inicial"], sig, sal)
     except ValidationError as exc:
-        raise _bad(str(exc)) from None
+        raise _bad(detalle(exc)) from None

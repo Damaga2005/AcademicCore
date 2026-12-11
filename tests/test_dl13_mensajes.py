@@ -30,6 +30,7 @@ from academic_core.domain.digital import mensajes as M
 from academic_core.domain.digital.calc import bases as B
 from academic_core.domain.digital.calc import ieee754 as I
 from academic_core.domain.digital.calc import varias as V
+from academic_core.errors import AcademicCoreError
 from academic_core.ui import textos_digital as TX
 
 ES = QLocale(QLocale.Language.Spanish, QLocale.Country.Spain)
@@ -111,7 +112,8 @@ def test_toda_plantilla_se_usa_en_el_codigo():
     fuente = "\n".join(f.read_text(encoding="utf-8") for f in ficheros)
     dinamicas = ("ieee.clase.", "ieee.valor.",   # m(f"ieee.clase.{c}"), m(f"ieee.valor.{c}")
                  "sta.que.", "tmp.que.",          # _q(que, nombre): m(f"sta.que.{que}", ...)
-                 "app.seq.t.ent_", "app.seq.t.sal_")   # m(f"app.seq.t.ent_{fl}", ...)
+                 "app.seq.t.ent_", "app.seq.t.sal_",   # m(f"app.seq.t.ent_{fl}", ...)
+                 "fsm.e.repetidas_")                  # m(f"fsm.e.repetidas_{que}")
     sin_uso = [k for k in M.PLANTILLAS
                if f'"{k}"' not in fuente.replace(f'"{k}": ', "")
                and not k.startswith(dinamicas)]
@@ -667,11 +669,142 @@ def test_sincronizadores_listas_y_valores_escritos(en_espanol):
     assert "Etapas para un MTBF ≥ 1e6 años" in TX.mensaje(otro)   # no es un decimal simple
 
 
+# -- máquinas de estados, contador, memorias, FIFO y maestro-esclavo (corte 20) ------------
+
+_FSM_TXT = "tipo: moore\nentradas: X\nsalidas: Y\ninicial: S0\nS0 | S0 S1 | 0\nS1 | S0 S2 | 0\n" \
+           "S2 | S0 S2 | 1\n"
+
+
+def test_informes_de_fsm_con_plantilla(idioma_prueba):
+    """Cada frase de los informes de la pestaña de máquinas de estados sale de su plantilla
+    (el idioma de prueba la pone entre corchetes); las filas de las tablas son notación."""
+    from academic_core.application import digital_seq as Q
+    from academic_core.domain.digital.seq.texto import a_texto
+    texto_min, _ = Q.minimizacion(_FSM_TXT)
+    mi = TX.mensaje(texto_min)
+    assert mi.startswith("[Particiones (Moore 1956):]\n  [P0 (por salida)")
+    assert "[Tabla de implicación (otro método):]" in mi
+    assert "[✔ La reducida es equivalente a la original (búsqueda en anchura)]" in mi
+    si = TX.mensaje(Q.sintesis(_FSM_TXT).texto)
+    for frase in ("[Tabla de transición codificada:]", "[Ecuaciones (mínimo de Quine-McCluskey):]",
+                  "[✔ Circuito de las ecuaciones equivalente a la FSM]"):
+        assert frase in si
+    sim = TX.mensaje(Q.simulacion(_FSM_TXT, "0 1 1 0").texto)
+    assert sim.startswith("[ciclo  estado  entrada  salida  siguiente]\n")
+    assert sim.endswith("[Estado final: S0 (salida 0)]")
+    otra = a_texto(Q.plantilla(Q.plantillas()[0]))
+    eq = TX.mensaje(Q.equivalencia(_FSM_TXT, otra))
+    assert eq.startswith("[") and "\n[ciclo  A: estado/salida   B: estado/salida]" in eq
+    assert TX.mensaje(Q.equivalencia(_FSM_TXT, _FSM_TXT)).startswith("[✔ Equivalentes")
+    d = Q.Diagrama("moore", ["x"], ["y"], "", {}, [])
+    a, b = d.nuevo_estado(0, 0), d.nuevo_estado(1, 1)
+    d.nuevo_arco(a, b, "1")
+    diag = TX.mensaje(Q.diagnostico_texto(Q.fsm_de_diagrama(d)[1], TX.textos_diagnostico_fsm()))
+    lineas = diag.split("\n")
+    assert lineas[0].startswith("[") and len(lineas) > 1
+    assert all(x.startswith(("  [·", "[  · ")) for x in lineas[1:]), lineas
+
+
+def test_bloques_con_plantilla(idioma_prueba):
+    from academic_core.application import digital_seq as Q
+    cont, _ = Q.contador_asincrono(3, "asc", 5, "1", "20", 8, "3")
+    c = TX.mensaje(cont)
+    assert c.startswith("[Contador asíncrono de 3 bits ([ascendente], módulo 5 con puesta a cero")
+    assert "\n[Estados asentados (antes de cada flanco de subida de CLK): " in c
+    assert "\n[Cambios: " in c
+    mem = TX.mensaje(Q.memoria("4k × 8", "1k × 4", "6"))
+    assert mem.startswith("[Memoria 4k × 8: 4096 palabras") and "\n[Con chips 1k × 4:" in mem
+    fi = TX.mensaje(Q.fifo(2, 4, "push 5, push 6, push 7"))
+    assert fi.startswith("[flanco  operación") and "[sí]" in fi and "[no]" in fi
+    assert "✘ [push con la FIFO llena]" in fi
+    assert "[prohibido]" in TX.mensaje(Q.tablas_biestable("SR"))
+    assert TX.mensaje(Q.ventana_maestro_esclavo("")).startswith("[D maestro-esclavo de puertas")
+    assert "[✔ Coincide con el biestable D" in TX.mensaje(Q.maestro_esclavo("0110", "0101"))
+    assert TX.mensaje(Q.maestro_esclavo_jk("0000", "0000", "0101")).endswith(
+        "[Con estas entradas el de puertas y el de flanco de bajada coinciden.]")
+
+
+def test_bloques_con_la_coma_de_la_region(en_espanol):
+    from academic_core.application import digital_seq as Q
+    cont, _ = Q.contador_asincrono(4, "asc", None, "1.5", "20", 4)
+    c = TX.mensaje(cont)
+    assert "), tpd = 1,5\n" in c
+    assert "  t = 21,5: " in c or "t=21,5 " in c
+    assert "." not in c.split("Cambios: ")[1]          # los instantes de los cambios, con coma
+    ven = TX.mensaje(Q.ventana_maestro_esclavo("inv=1.5"))
+    assert "rejilla de paso 0,25 " in ven
+    assert TX.mensaje(Q.memoria("16M x 1", "", "")).startswith(
+        "Memoria 16M × 1: 16.777.216 palabras")   # miles agrupados, como en la región
+
+
+def test_errores_de_fsm_y_bloques_con_plantilla(idioma_prueba):
+    from academic_core.application import digital_seq as Q
+    from academic_core.domain.digital.seq import asincrono as A
+    from academic_core.domain.digital.seq import biestables as B
+    from academic_core.domain.digital.seq import memorias as MEM
+    from academic_core.domain.digital.seq.texto import desde_texto
+    casos = [(lambda: Q.plantilla("nada"), "[plantilla desconocida «nada»]"),
+             (lambda: Q.Diagrama.desde_json("{}"), "[se esperaba "),
+             (lambda: Q.simulacion(_FSM_TXT, "0 " * 5000), "[como mucho "),
+             (lambda: Q.fifo(2, 4, "push"), "[«push»: push necesita un dato]"),
+             (lambda: Q.maestro_esclavo("01", "0"), "[D y CLK son cadenas de bits"),
+             (lambda: MEM.organizacion("3x"), "[organización «3x»: se espera"),
+             (lambda: B.tipo_valido("Q"), "[biestable desconocido 'Q':"),
+             (lambda: A.contador(0), "[entre 1 y "),
+             (lambda: desde_texto("tipo: moore\nentradas: X\nsalidas: Y\ninicial: S9\n"
+                                  "S0 | S0 S0 | 0\n"), "[el estado inicial «S9»")]
+    for f, esperado in casos:
+        with pytest.raises(AcademicCoreError) as e:
+            f()
+        assert TX.mensaje(M.detalle(e.value)).startswith(esperado), (esperado, e.value)
+
+
+def test_regresion_codigos_internos_y_errata():
+    """Arreglos del corte 20: el código del error interior ya no se cuela en el mensaje
+    (texto de la FSM, expresiones de circuitos y biestables asíncronos, FIFO) y «estados
+    repetidos» concuerda."""
+    from academic_core.application import digital_seq as Q
+    from academic_core.domain.digital.seq import asincrono as A
+    from academic_core.domain.digital.seq import circuito as C
+    from academic_core.domain.digital.seq import fsm as F
+    from academic_core.domain.digital.seq.texto import desde_texto
+    errores = []
+    for f in (lambda: desde_texto("tipo: moore\nentradas: X\nsalidas: Y\ninicial: S9\n"
+                                  "S0 | S0 S0 | 0\n"),
+              lambda: A.biestable("Q0", "T", "CLK", {"T": "a+"}),
+              lambda: C.crear(["x"], [("Q0", "D", {"D": "x+"})], {})):
+        with pytest.raises(AcademicCoreError) as e:
+            f()
+        errores.append(str(e.value))
+    assert errores[0] == ("INVALID_FSM_TEXT: el estado inicial «S9» no está entre los "
+                          "estados")
+    assert errores[1] == "INVALID_ASYNC_SEQ: Q0.T: falta un operando después de «+» (posición 2)"
+    assert errores[2] == ("INVALID_SEQ_CIRCUIT: Q0.D: falta un operando después de «+» "
+                          "(posición 2)")
+    assert "     0  ✘ pop con la FIFO vacía" in Q.fifo(2, 4, "pop")
+    assert "     0  ✘ dato tiene que ser un entero entre 0 y 15 (es 999)" in Q.fifo(2, 4, "push 999")
+    with pytest.raises(AcademicCoreError, match="hay estados repetidos$"):
+        F.desde_tabla("moore", ["x"], ["y"], ["A", "A"], "A", {"A": ["A", "A"]}, {"A": "0"})
+
+
+def test_vista_de_fsm_muestra_las_plantillas(qapp, idioma_prueba):
+    from academic_core.ui.digital_seq_view import DigitalSeqView
+    v = DigitalSeqView()
+    v.tabla.setPlainText(_FSM_TXT)
+    v.minimizar()
+    assert v.min_txt.toPlainText().startswith("[Particiones (Moore 1956):]")
+    v.secuencia.setText("0 1 1")
+    v.simular()
+    assert v.sim_txt.toPlainText().startswith("[ciclo  estado")
+    v.sintetizar()
+    assert "[Tabla de transición codificada:]" in v.sint_txt.toPlainText()
+
+
 # -- inventario de lo que falta -------------------------------------------------------------
 
 #: textos armados del dominio y de la aplicación digitales fuera de ``Mensaje``: f-strings y
 #: literales con palabras (no docstrings). Solo puede bajar (trinquete); lo que falta migrar.
-TOPE_TEXTOS_SIN_PLANTILLA = 1451
+TOPE_TEXTOS_SIN_PLANTILLA = 1246
 
 
 def _textos_sin_plantilla(detalle: dict | None = None) -> int:

@@ -773,8 +773,9 @@ def test_servicio_calculadoras():
     txt, señales = SQ.contador_asincrono(3, "asc", 5)
     assert "transitorio" in txt.lower() or "101" in txt
     t = SQ.fifo(2, 4, "push 1, push 2, pop push 3, push 4")
-    assert "✘" in t and "OVERFLOW" in t           # el cuarto push desborda: se dice y se para
-    assert "UNDERFLOW" in SQ.fifo(1, 4, "pop")
+    # el cuarto push desborda: se dice y se para (sin el código FIFO_OVERFLOW desde el corte 20)
+    assert "✘ push con la FIFO llena" in t and "OVERFLOW" not in t
+    assert "✘ pop con la FIFO vacía" in SQ.fifo(1, 4, "pop")
     with pytest.raises(ValidationError):
         SQ.fifo(1, 4, "push")
     assert "MTBF" in SQ.metaestabilidad(2, "100e6", "1e6", "1e-9", "1e-9", "2e-10", "1e-10")

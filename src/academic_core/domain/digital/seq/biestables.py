@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
 
 TIPOS = ("D", "T", "JK", "SR")
@@ -40,20 +42,40 @@ _EXCITACION = {
 }
 
 
+#: textos de los biestables (DL-13 corte 20)
+TEXTOS = {
+    "bie.e.bit": "{que} tiene que ser 0 o 1 (es {x})",
+    "bie.e.tipo": "biestable desconocido {t}: {lista}",
+    "bie.e.faltan": "faltan entradas del biestable {t}: {lista}",
+    "bie.e.flanco": "flanco «{f}»: asc o desc",
+    "bie.e.sin_clk": "muestra {k}: falta CLK",
+    "bie.e.faltan_muestra": "muestra {k}: faltan {lista}",
+    "bie.e.latch": "el latch D de puertas no se estabiliza",
+    "bie.e.inestable": "el biestable de puertas no se estabiliza",
+    "bie.que.q_inicial": "Q inicial",
+    "bie.que.clk_anterior": "CLK anterior",
+}
+registrar(TEXTOS)
+
+
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_FLIPFLOP: {msg}")
+    return con_detalle(ValidationError(f"INVALID_FLIPFLOP: {msg}"), msg)
+
+
+def _inestable(msg) -> ValidationError:
+    return con_detalle(ValidationError(f"UNSTABLE_LATCH: {msg}"), msg)
 
 
 def _bit(x, que: str) -> int:
     if isinstance(x, bool) or x not in (0, 1):
-        raise _bad(f"{que} tiene que ser 0 o 1 (es {x!r})")
+        raise _bad(_m("bie.e.bit", que=que, x=repr(x)))
     return int(x)
 
 
 def tipo_valido(tipo: str) -> str:
     t = str(tipo).upper()
     if t not in TIPOS:
-        raise _bad(f"biestable desconocido {tipo!r}: {', '.join(TIPOS)}")
+        raise _bad(_m("bie.e.tipo", t=repr(tipo), lista=", ".join(TIPOS)))
     return t
 
 
@@ -63,7 +85,7 @@ def caracteristica(tipo: str, q: int, entradas: Mapping[str, int]) -> int | None
     q = _bit(q, "q")
     faltan = [p for p in PINES[t] if p not in entradas]
     if faltan:
-        raise _bad(f"faltan entradas del biestable {t}: {', '.join(faltan)}")
+        raise _bad(_m("bie.e.faltan", t=t, lista=", ".join(faltan)))
     v = {p: _bit(entradas[p], p) for p in PINES[t]}
     if t == "D":
         return v["D"]
@@ -145,7 +167,7 @@ FLANCOS = ("asc", "desc")
 
 def _flanco(f: str) -> str:
     if f not in FLANCOS:
-        raise _bad(f"flanco «{f}»: asc o desc")
+        raise _bad(_m("bie.e.flanco", f=str(f)))
     return f
 
 
@@ -160,7 +182,7 @@ def paso_asincrono(tipo: str, q: int, clk_antes: int, clk: int, entradas: Mappin
     """
     t = tipo_valido(tipo)
     _flanco(flanco)
-    q, ca, c = _bit(q, "Q"), _bit(clk_antes, "CLK anterior"), _bit(clk, "CLK")
+    q, ca, c = _bit(q, "Q"), _bit(clk_antes, _m("bie.que.clk_anterior")), _bit(clk, "CLK")
     pre_n, clr_n = _bit(pre_n, "PRE'"), _bit(clr_n, "CLR'")
     if not pre_n and not clr_n:
         return 1, 1, "prohibida"
@@ -183,14 +205,14 @@ def simular_biestable(tipo: str, muestras, q0: int = 0, flanco: str = "asc"
     ``CLR'`` (1 si faltan). El primer CLK hace de valor anterior del segundo (en la primera
     muestra no hay flanco). Devuelve (Q, motivo) por muestra."""
     t = tipo_valido(tipo)
-    q, ca, out = _bit(q0, "Q inicial"), None, []
+    q, ca, out = _bit(q0, _m("bie.que.q_inicial")), None, []
     for k, m in enumerate(muestras):
         if "CLK" not in m:
-            raise _bad(f"muestra {k}: falta CLK")
+            raise _bad(_m("bie.e.sin_clk", k=k))
         c = _bit(m["CLK"], "CLK")
         faltan = [p for p in PINES[t] if p not in m]
         if faltan:
-            raise _bad(f"muestra {k}: faltan {', '.join(faltan)}")
+            raise _bad(_m("bie.e.faltan_muestra", k=k, lista=", ".join(faltan)))
         q2, _, mot = paso_asincrono(t, q, c if ca is None else ca, c, {p: m[p] for p in PINES[t]},
                                     m.get("PRE'", 1), m.get("CLR'", 1), flanco)
         # Con PRE' = CLR' = 0 la salida es Q = Q' = 1; lo que queda al soltar depende de cuál
@@ -218,7 +240,7 @@ def _latch_d_puertas(d: int, g: int, q: int, qn: int) -> tuple[int, int, int]:
         if (q2, qn2) == (q, qn):
             return q, qn, it
         q, qn = q2, qn2
-    raise ValidationError("UNSTABLE_LATCH: el latch D de puertas no se estabiliza")
+    raise _inestable(_m("bie.e.latch"))
 
 
 def maestro_esclavo_d(muestras, q0: int = 0) -> list[dict]:
@@ -230,7 +252,7 @@ def maestro_esclavo_d(muestras, q0: int = 0) -> list[dict]:
     en :func:`simular_biestable`). Devuelve por muestra Qm, Q' del maestro, Q, Q' y las
     iteraciones de las puertas. El oráculo es el biestable D de :func:`simular_biestable`.
     """
-    q0 = _bit(q0, "Q inicial")
+    q0 = _bit(q0, _m("bie.que.q_inicial"))
     qm, qmn, q, qn = q0, 1 - q0, q0, 1 - q0
     clk = None
     out = []
@@ -253,7 +275,7 @@ def _relajar(f, estado: dict, rondas: int = 16) -> tuple[dict, int]:
         if nuevo == estado:
             return estado, it
         estado = nuevo
-    raise ValidationError("UNSTABLE_LATCH: el biestable de puertas no se estabiliza")
+    raise _inestable(_m("bie.e.inestable"))
 
 
 def maestro_esclavo_jk(muestras, q0: int = 0) -> list[dict]:
@@ -276,7 +298,7 @@ def maestro_esclavo_jk(muestras, q0: int = 0) -> list[dict]:
     de CLK tarda más que el camino CLK → a → Qm (dos puertas): el maestro cambia al subir el
     reloj y el esclavo, aún abierto, lo deja pasar (carrera por desfase del reloj). Este
     modelo no ve esa carrera."""
-    q0 = _bit(q0, "Q inicial")
+    q0 = _bit(q0, _m("bie.que.q_inicial"))
     st = {"Qm": q0, "Qmn": 1 - q0, "Q": q0, "Qn": 1 - q0}
 
     def red(j, k, clk):

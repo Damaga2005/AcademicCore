@@ -19,17 +19,33 @@ from dataclasses import dataclass, field
 
 from academic_core.domain.digital.boolean.expr import BoolExpr, evaluate, variables
 from academic_core.domain.digital.boolean.parse import parse_expr
+from academic_core.domain.digital.mensajes import con_detalle, detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import biestables as B
 from academic_core.domain.digital.seq.fsm import FSM
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
+
+#: textos (DL-13 corte 20)
+TEXTOS = {
+    "scir.e.expr": "{que}: {msg}",
+    "scir.que.salida": "salida {k}",
+    "scir.e.max_entradas": "como mucho {n} entradas",
+    "scir.e.inicial": "valor inicial de {n} tiene que ser 0 o 1",
+    "scir.e.pines": "{n} ({tipo}) necesita exactamente los pines {lista}",
+    "scir.e.sin_registros": "hace falta al menos un registro",
+    "scir.e.max_registros": "como mucho {n} registros",
+    "scir.e.repetidos": "nombres de entradas y registros repetidos",
+    "scir.e.raras": "{que} usa nombres que no son entradas ni registros: {lista}",
+}
+registrar(TEXTOS)
 
 MAX_REGISTROS = 12
 MAX_ENTRADAS = 8
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_SEQ_CIRCUIT: {msg}")
+    return con_detalle(ValidationError(f"INVALID_SEQ_CIRCUIT: {msg}"), msg)
 
 
 def _expr(x, que: str) -> BoolExpr:
@@ -38,7 +54,7 @@ def _expr(x, que: str) -> BoolExpr:
     try:
         return parse_expr(str(x))
     except ValidationError as exc:
-        raise _bad(f"{que}: {exc}") from None
+        raise _bad(_m("scir.e.expr", que=que, msg=detalle(exc))) from None
 
 
 @dataclass(frozen=True)
@@ -65,30 +81,30 @@ def crear(entradas: Sequence[str], registros: Iterable[tuple], salidas: Mapping[
     """``registros``: tuplas (nombre, tipo, {pin: expresión}[, inicial])."""
     entradas = tuple(str(e) for e in entradas)
     if len(entradas) > MAX_ENTRADAS:
-        raise _bad(f"como mucho {MAX_ENTRADAS} entradas")
+        raise _bad(_m("scir.e.max_entradas", n=MAX_ENTRADAS))
     regs = []
     for t in registros:
         nombre, tipo, pines = t[0], B.tipo_valido(t[1]), dict(t[2])
         ini = t[3] if len(t) > 3 else 0
         if ini not in (0, 1) or isinstance(ini, bool):
-            raise _bad(f"valor inicial de {nombre} tiene que ser 0 o 1")
+            raise _bad(_m("scir.e.inicial", n=nombre))
         if set(pines) != set(B.PINES[tipo]):
-            raise _bad(f"{nombre} ({tipo}) necesita exactamente los pines {', '.join(B.PINES[tipo])}")
+            raise _bad(_m("scir.e.pines", n=nombre, tipo=tipo, lista=", ".join(B.PINES[tipo])))
         regs.append(Registro(str(nombre), tipo,
                              {p: _expr(v, f"{nombre}.{p}") for p, v in pines.items()}, ini))
     if not regs:
-        raise _bad("hace falta al menos un registro")
+        raise _bad(_m("scir.e.sin_registros"))
     if len(regs) > MAX_REGISTROS:
-        raise _bad(f"como mucho {MAX_REGISTROS} registros")
+        raise _bad(_m("scir.e.max_registros", n=MAX_REGISTROS))
     nombres = list(entradas) + [r.nombre for r in regs]
     if len(set(nombres)) != len(nombres):
-        raise _bad("nombres de entradas y registros repetidos")
-    sal = {str(k): _expr(v, f"salida {k}") for k, v in salidas.items()}
+        raise _bad(_m("scir.e.repetidos"))
+    sal = {str(k): _expr(v, _m("scir.que.salida", k=str(k))) for k, v in salidas.items()}
     conocidas = set(nombres)
     for que, e in [(f"{r.nombre}.{p}", x) for r in regs for p, x in r.pines.items()] + list(sal.items()):
         raras = set(variables(e)) - conocidas
         if raras:
-            raise _bad(f"{que} usa nombres que no son entradas ni registros: {', '.join(sorted(raras))}")
+            raise _bad(_m("scir.e.raras", que=que, lista=", ".join(sorted(raras))))
     return CircuitoSecuencial(entradas, tuple(regs), sal)
 
 

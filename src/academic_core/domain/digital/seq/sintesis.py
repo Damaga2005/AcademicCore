@@ -23,13 +23,37 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from academic_core.domain.digital.boolean.expr import VAR_RE, BoolExpr, Const, evaluate, to_text
+from academic_core.domain.digital.boolean.expr import (
+    VAR_RE,
+    BoolExpr,
+    Const,
+    evaluate,
+    to_text,
+)
 from academic_core.domain.digital.boolean.qm import quine_mccluskey
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import biestables as B
 from academic_core.domain.digital.seq import circuito as C
 from academic_core.domain.digital.seq.fsm import FSM, bits_estado, distinguir
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
+
+#: textos (DL-13 corte 20)
+TEXTOS = {
+    "sint.e.asignacion": "la asignación tiene que dar a cada estado un código de bits de la misma longitud",
+    "sint.e.mismo_codigo": "dos estados con el mismo código",
+    "sint.e.metodo": "asignación desconocida {x}: {lista}",
+    "sint.e.no_usados": "tratamiento de códigos no usados desconocido {x}: {lista}",
+    "sint.e.nombres_bit": "hacen falta {k} nombres de bit",
+    "sint.e.variable": "«{v}» no vale como variable de una ecuación (una letra y subíndice opcional)",
+    "sint.e.chocan": "los nombres de bits y de entradas chocan",
+    "sint.e.demasiadas": "demasiadas variables para minimizar ({n} > {m})",
+    "sint.p.asignacion": "asignación ({metodo}): {lista}",
+    "sint.p.dada": "dada",
+    "sint.p.biestables": "biestables {tipo}, {k} bits ({bits}); códigos no usados: {nu}",
+}
+registrar(TEXTOS)
 
 METODOS = ("binario", "gray", "one-hot")
 NO_USADOS = ("indiferente", "inicial")
@@ -37,7 +61,7 @@ MAX_VARIABLES = 10
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_FSM_SYNTHESIS: {msg}")
+    return con_detalle(ValidationError(f"INVALID_FSM_SYNTHESIS: {msg}"), msg)
 
 
 def codificar(estados: Sequence[str], metodo="binario") -> dict[str, str]:
@@ -48,12 +72,12 @@ def codificar(estados: Sequence[str], metodo="binario") -> dict[str, str]:
         cod = {e: str(metodo.get(e, "")).replace(" ", "") for e in estados}
         largos = {len(v) for v in cod.values()}
         if len(largos) != 1 or 0 in largos or any(set(v) - {"0", "1"} for v in cod.values()):
-            raise _bad("la asignación tiene que dar a cada estado un código de bits de la misma longitud")
+            raise _bad(_m("sint.e.asignacion"))
         if len(set(cod.values())) != n:
-            raise _bad("dos estados con el mismo código")
+            raise _bad(_m("sint.e.mismo_codigo"))
         return cod
     if metodo not in METODOS:
-        raise _bad(f"asignación desconocida {metodo!r}: {', '.join(METODOS)}")
+        raise _bad(_m("sint.e.metodo", x=repr(metodo), lista=", ".join(METODOS)))
     if metodo == "one-hot":
         return {e: format(1 << (n - 1 - i), f"0{n}b") for i, e in enumerate(estados)}
     k = max(1, bits_estado(n))
@@ -101,21 +125,21 @@ def sintetizar(m: FSM, codificacion="binario", biestable: str = "D",
                criterio: str = "literales") -> SintesisFSM:
     tipo = B.tipo_valido(biestable)
     if no_usados not in NO_USADOS:
-        raise _bad(f"tratamiento de códigos no usados desconocido {no_usados!r}: {', '.join(NO_USADOS)}")
+        raise _bad(_m("sint.e.no_usados", x=repr(no_usados), lista=", ".join(NO_USADOS)))
     cod = codificar(m.estados, codificacion)
     k = len(next(iter(cod.values())))
     bits = tuple(nombres_bits) if nombres_bits is not None else tuple(f"Q{k - 1 - i}" for i in range(k))
     if len(bits) != k:
-        raise _bad(f"hacen falta {k} nombres de bit")
+        raise _bad(_m("sint.e.nombres_bit", k=k))
     for v in list(bits) + list(m.entradas):
         if not VAR_RE.match(v):
-            raise _bad(f"«{v}» no vale como variable de una ecuación (una letra y subíndice opcional)")
+            raise _bad(_m("sint.e.variable", v=v))
     if len(set(bits) | set(m.entradas)) != k + len(m.entradas):
-        raise _bad("los nombres de bits y de entradas chocan")
+        raise _bad(_m("sint.e.chocan"))
     n_in = len(m.entradas)
     nv = k + n_in
     if nv > MAX_VARIABLES:
-        raise _bad(f"demasiadas variables para minimizar ({nv} > {MAX_VARIABLES})")
+        raise _bad(_m("sint.e.demasiadas", n=nv, m=MAX_VARIABLES))
     vars_todas = tuple(bits) + tuple(m.entradas)
     por_codigo = {int(v, 2): e for e, v in cod.items()}
     funcs = _funciones_biestable(tipo, bits)
@@ -126,9 +150,10 @@ def sintetizar(m: FSM, codificacion="binario", biestable: str = "D",
         unos[s], indif[s] = set(), set()
     filas = []
     ini = int(cod[m.inicial], 2)
-    pasos = [f"asignación ({codificacion if isinstance(codificacion, str) else 'dada'}): "
-             + ", ".join(f"{e}={cod[e]}" for e in m.estados),
-             f"biestables {tipo}, {k} bits ({', '.join(bits)}); códigos no usados: {no_usados}"]
+    pasos = [_m("sint.p.asignacion",
+                metodo=codificacion if isinstance(codificacion, str) else _m("sint.p.dada"),
+                lista=", ".join(f"{e}={cod[e]}" for e in m.estados)),
+             _m("sint.p.biestables", tipo=tipo, k=k, bits=", ".join(bits), nu=no_usados)]
     for code in range(1 << k):
         e = por_codigo.get(code)
         for comb in range(1 << n_in):

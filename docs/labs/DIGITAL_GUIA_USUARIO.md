@@ -193,11 +193,19 @@ Lo mismo en los informes de temporización de la pestaña «Bloques» (red de un
 y la del lienzo) y en sus errores: `Periodo mínimo: 7,75`. La probabilidad y el MTBF del
 sincronizador de ese informe van en notación científica con la coma en la mantisa
 (`6,1705E-6`), igual que en las calculadoras de MTBF, salidas posibles del sincronizador y
-resolución en tiempo continuo. Las listas de instantes y de flancos se escriben como antes.
+resolución en tiempo continuo. En las listas de instantes y de flancos, con la coma decimal
+los números se separan con punto y coma (`Flancos en 12,5; 25,0; 37,5`), como se escriben al
+entrar.
 
-Lo que sigue con punto decimal:
-- los demás textos que generan los motores: máquinas de estados, contador, memorias, FIFO,
-  maestro-esclavo, explicaciones;
+También los informes de la pestaña de máquinas de estados (diagnóstico del diagrama,
+minimización, síntesis, simulación, equivalencia) y los de «Bloques» (contador asíncrono,
+memorias, FIFO, tablas de biestables, maestro-esclavo), con sus errores: `tpd = 1,5`,
+`16.777.216 palabras`. Las filas de las tablas (estados, códigos, bits) son notación y no
+cambian; sus cabeceras sí salen del catálogo.
+
+Lo que sigue con punto decimal y en español:
+- los textos que generan los motores del resto de la página (editor y comprobación del
+  esquema, MSI, lectura de imágenes, ejercicios) y las explicaciones de «Muéstrame por qué»;
 - los ficheros que se guardan.
 
 «Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la

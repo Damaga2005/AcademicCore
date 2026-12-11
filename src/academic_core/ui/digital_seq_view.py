@@ -745,8 +745,8 @@ class DigitalSeqView(QWidget):
         self.sal.setText(" ".join(m.salidas))
         self.tabla.setPlainText(a_texto(m))
         self.diagrama.activo = None
-        self.diag.setText(Q.diagnostico_texto(Q.fsm_de_diagrama(self.diagrama.diagrama)[1],
-                                             TX.textos_diagnostico_fsm()))
+        self.diag.setText(TX.mensaje(Q.diagnostico_texto(
+            Q.fsm_de_diagrama(self.diagrama.diagrama)[1], TX.textos_diagnostico_fsm())))
         self.diagrama.update()
 
     def cargar_plantilla(self) -> None:
@@ -776,7 +776,7 @@ class DigitalSeqView(QWidget):
             self.tabla.setPlainText("")
             self.diagrama.update()
             return
-        self.diag.setText(Q.diagnostico_texto(diag, TX.textos_diagnostico_fsm()))
+        self.diag.setText(TX.mensaje(Q.diagnostico_texto(diag, TX.textos_diagnostico_fsm())))
         if m is not None:
             self.tabla.setPlainText(a_texto(m))
         self.diagrama.update()
@@ -808,7 +808,7 @@ class DigitalSeqView(QWidget):
             txt, self._reducida = Q.minimizacion(t)
         except AcademicCoreError as exc:
             txt, self._reducida = "✘ " + _msg(exc), ""
-        self.min_txt.setPlainText(txt)
+        self.min_txt.setPlainText(TX.mensaje(txt))
         self.b_reducida.setEnabled(bool(self._reducida))
 
     def _usar_reducida(self) -> None:
@@ -822,7 +822,7 @@ class DigitalSeqView(QWidget):
         try:
             self._sint = Q.sintesis(t, self.cod.currentText().strip(), self.bies.currentText(),
                                     self.no_usados.currentData(), self.min_antes.isChecked())
-            self.sint_txt.setPlainText(self._sint.texto)
+            self.sint_txt.setPlainText(TX.mensaje(self._sint.texto))
         except AcademicCoreError as exc:
             self._sint = None
             self.sint_txt.setPlainText("✘ " + _msg(exc))
@@ -856,7 +856,7 @@ class DigitalSeqView(QWidget):
             self._sim = None
             self.sim_txt.setPlainText("✘ " + _msg(exc))
             return
-        self.sim_txt.setPlainText(self._sim.texto)
+        self.sim_txt.setPlainText(TX.mensaje(self._sim.texto))
         self.crono.poner_ciclos(self._sim.senales)
         self.ir_a_paso(0)
 
@@ -882,7 +882,7 @@ class DigitalSeqView(QWidget):
         if t is None:
             return
         try:
-            self.eq_txt.setPlainText(Q.equivalencia(t, self.tabla_b.toPlainText()))
+            self.eq_txt.setPlainText(TX.mensaje(Q.equivalencia(t, self.tabla_b.toPlainText())))
         except AcademicCoreError as exc:
             self.eq_txt.setPlainText("✘ " + _msg(exc))
 
@@ -910,7 +910,7 @@ class DigitalSeqView(QWidget):
                                                 entrada(self.cnt_periodo.text().strip()),
                                                 self.cnt_pulsos.value(),
                                                 entrada(self.cnt_ancho.text().strip()) or None)
-            self.bloq_txt.setPlainText(txt)
+            self.bloq_txt.setPlainText(TX.mensaje(txt))
             from decimal import Decimal, InvalidOperation
             try:
                 per = Decimal(entrada(self.cnt_periodo.text().strip()))

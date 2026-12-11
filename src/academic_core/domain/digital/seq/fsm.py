@@ -35,9 +35,65 @@ from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from academic_core.domain.digital.mensajes import Compuesto, con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
 
 from . import _distinguir_extraido as _X
+
+#: textos de las máquinas de estados (DL-13 corte 20)
+TEXTOS = {
+    "fsm.e.nombre": "{que} «{x}» no es un nombre válido (1–32 letras, cifras o _.'+-)",
+    "fsm.e.bits": "{que} «{s}» tiene que tener {n} símbolos 0 o 1",
+    "fsm.e.bits_guiones": "{que} «{s}» tiene que tener {n} símbolos 0, 1 o -",
+    "fsm.que.entrada": "la entrada",
+    "fsm.que.salida": "la salida",
+    "fsm.que.estado": "el estado",
+    "fsm.que.inicial": "el estado inicial",
+    "fsm.que.condicion": "la condición",
+    "fsm.que.salida_arco": "la salida del arco",
+    "fsm.que.salida_de": "la salida de {e}",
+    "fsm.e.comb": "combinación de entrada fuera de rango: {x}",
+    "fsm.e.tipo": "tipo desconocido {x}: moore o mealy",
+    "fsm.e.repetidas_entradas": "hay entradas repetidas",
+    "fsm.e.repetidas_salidas": "hay salidas repetidas",
+    "fsm.e.repetidas_estados": "hay estados repetidos",   # antes «repetidas» (errata)
+    "fsm.e.max_entradas": "como mucho {n} entradas",
+    "fsm.e.sin_estados": "hace falta al menos un estado",
+    "fsm.e.max_estados": "como mucho {n} estados",
+    "fsm.e.inicial": "el estado inicial «{e}» no está entre los estados",
+    "fsm.e.arco": "arco con un estado desconocido: {o} → {d}",
+    "fsm.d.falta": "{e}: ningún arco para la entrada {c} (no exhaustivo)",
+    "fsm.d.solape": "{e}: {n} arcos para la entrada {c} (→ {lista}; no excluyentes)",
+    "fsm.d.sin_salida": "{e}: salida sin definir",
+    "fsm.d.sin_salida_arco": "{e}: salida sin definir en el arco {cond}",
+    "fsm.d.inalcanzable": "{e}: inalcanzable desde {i} (aviso)",
+    "fsm.e.mal_formado": "diagrama mal formado: {lista}",
+    "fsm.e.fila": "la fila de {e} tiene que tener {n} siguientes",
+    "fsm.e.fila_salida": "la salida de {e} tiene que tener {n} valores",
+    "fsm.e.estado": "estado desconocido «{e}»",
+    "fsm.p.p0": "P0 (por salida): {p}",
+    "fsm.p.fin": "P{k} = P{j}: no cambia, fin",
+    "fsm.p.pk": "P{k}: {p}",
+    "fsm.p.x0": "X inicial (salidas distintas): {lista}",
+    "fsm.p.ninguno": "ninguno",
+    "fsm.p.ronda_fin": "ronda {k}: nada nuevo, fin",
+    "fsm.p.ronda": "ronda {k}: X en {lista}",
+    "fsm.p.equivalentes": "equivalentes: {lista}",
+    "fsm.e.dimensiones": "las dos máquinas tienen que tener el mismo número de entradas y salidas",
+    "fsm.e.partida": "estado de partida desconocido",
+    "fsm.e.mealy_entrada": "en Mealy hace falta al menos una entrada",
+    "fsm.e.solo_moore": "solo para Moore",
+    "fsm.e.longitud": "longitud fuera de rango (como mucho 2^16 secuencias)",
+    "fsm.e.n_estados": "el número de estados tiene que ser un entero ≥ 1",
+    "fsm.e.enteros": "hacen falta enteros ≥ 1",
+    "fsm.e.enteros0": "bits, entradas y salidas tienen que ser enteros ≥ 0",
+    "fsm.e.composicion": "las salidas de la primera tienen que ser tantas como las entradas de "
+                         "la segunda",
+    "fsm.e.demasiados": "demasiados estados en la composición",
+    "fsm.e.chocan": "los nombres compuestos chocan (acórtalos)",
+}
+registrar(TEXTOS)
 
 TIPOS = ("moore", "mealy")
 MAX_ESTADOS = 4096
@@ -46,13 +102,13 @@ _NOMBRE = re.compile(r"[A-Za-z0-9_.'+-]{1,32}\Z")
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_FSM: {msg}")
+    return con_detalle(ValidationError(f"INVALID_FSM: {msg}"), msg)
 
 
 def _nombre(x, que: str) -> str:
     s = str(x).strip()
     if not _NOMBRE.match(s):
-        raise _bad(f"{que} «{x}» no es un nombre válido (1–32 letras, cifras o _.'+-)")
+        raise _bad(_m("fsm.e.nombre", que=que, x=str(x)))
     return s
 
 
@@ -60,8 +116,7 @@ def _bits(s, n: int, que: str, guiones: bool = False) -> str:
     s = str(s).replace(" ", "")
     ok = "01-" if guiones else "01"
     if len(s) != n or any(c not in ok for c in s):
-        extra = ", 1 o -" if guiones else " o 1"
-        raise _bad(f"{que} «{s}» tiene que tener {n} símbolos 0{extra}")
+        raise _bad(_m("fsm.e.bits_guiones" if guiones else "fsm.e.bits", que=que, s=s, n=n))
     return s
 
 
@@ -82,9 +137,9 @@ class FSM:
     def combinacion(self, x) -> int:
         """Entero de una combinación dada como entero o como cadena de bits."""
         if isinstance(x, str):
-            return int(_bits(x, len(self.entradas), "la entrada"), 2) if self.entradas else 0
+            return int(_bits(x, len(self.entradas), _m("fsm.que.entrada")), 2) if self.entradas else 0
         if isinstance(x, bool) or not isinstance(x, int) or not 0 <= x < self.n_comb:
-            raise _bad(f"combinación de entrada fuera de rango: {x!r}")
+            raise _bad(_m("fsm.e.comb", x=repr(x)))
         return x
 
     def texto_comb(self, c: int) -> str:
@@ -129,22 +184,22 @@ def _patron_cubre(patron: str, comb: int, n: int) -> bool:
 def _cabecera(tipo, entradas, salidas, estados, inicial):
     tipo = str(tipo).lower()
     if tipo not in TIPOS:
-        raise _bad(f"tipo desconocido {tipo!r}: moore o mealy")
-    entradas = tuple(_nombre(e, "la entrada") for e in entradas)
-    salidas = tuple(_nombre(s, "la salida") for s in salidas)
-    estados = tuple(_nombre(e, "el estado") for e in estados)
+        raise _bad(_m("fsm.e.tipo", x=repr(tipo)))
+    entradas = tuple(_nombre(e, _m("fsm.que.entrada")) for e in entradas)
+    salidas = tuple(_nombre(s, _m("fsm.que.salida")) for s in salidas)
+    estados = tuple(_nombre(e, _m("fsm.que.estado")) for e in estados)
     for que, xs in (("entradas", entradas), ("salidas", salidas), ("estados", estados)):
         if len(set(xs)) != len(xs):
-            raise _bad(f"hay {que} repetidas")
+            raise _bad(_m(f"fsm.e.repetidas_{que}"))
     if len(entradas) > MAX_ENTRADAS:
-        raise _bad(f"como mucho {MAX_ENTRADAS} entradas")
+        raise _bad(_m("fsm.e.max_entradas", n=MAX_ENTRADAS))
     if not estados:
-        raise _bad("hace falta al menos un estado")
+        raise _bad(_m("fsm.e.sin_estados"))
     if len(estados) > MAX_ESTADOS:
-        raise _bad(f"como mucho {MAX_ESTADOS} estados")
-    inicial = _nombre(inicial, "el estado inicial")
+        raise _bad(_m("fsm.e.max_estados", n=MAX_ESTADOS))
+    inicial = _nombre(inicial, _m("fsm.que.inicial"))
     if inicial not in estados:
-        raise _bad(f"el estado inicial «{inicial}» no está entre los estados")
+        raise _bad(_m("fsm.e.inicial", e=inicial))
     return tipo, entradas, salidas, estados, inicial
 
 
@@ -160,13 +215,13 @@ def diagnosticar(tipo, entradas, salidas, estados, inicial, arcos: Iterable[Arco
     d = Diagnostico(True)
     for a in arcos:
         if a.origen not in estados or a.destino not in estados:
-            raise _bad(f"arco con un estado desconocido: {a.origen} → {a.destino}")
-        pat = _bits(a.condicion, n, "la condición", guiones=True) if n else ""
+            raise _bad(_m("fsm.e.arco", o=a.origen, d=a.destino))
+        pat = _bits(a.condicion, n, _m("fsm.que.condicion"), guiones=True) if n else ""
         if tipo == "mealy":
             if a.salida is None:
                 d.sin_salida_definida.append((a.origen, a.condicion))
             else:
-                _bits(a.salida, ns, "la salida del arco")
+                _bits(a.salida, ns, _m("fsm.que.salida_arco"))
         for c in range(1 << n):
             if _patron_cubre(pat, c, n):
                 destinos[(a.origen, c)].append((a.destino, a.salida))
@@ -174,20 +229,21 @@ def diagnosticar(tipo, entradas, salidas, estados, inicial, arcos: Iterable[Arco
     for (e, c), ds in destinos.items():
         if not ds:
             d.faltan.append((e, c))
-            d.mensajes.append(f"{e}: ningún arco para la entrada {fmt(c)} (no exhaustivo)")
+            d.mensajes.append(_m("fsm.d.falta", e=e, c=fmt(c)))
         elif len(ds) > 1:
             d.solapes.append((e, c, tuple(x for x, _ in ds)))
-            d.mensajes.append(f"{e}: {len(ds)} arcos para la entrada {fmt(c)} "
-                              f"(→ {', '.join(x for x, _ in ds)}; no excluyentes)")
+            d.mensajes.append(_m("fsm.d.solape", e=e, n=len(ds), c=fmt(c),
+                                 lista=", ".join(x for x, _ in ds)))
     if tipo == "moore":
         sm = dict(salidas_moore or {})
         for e in estados:
             if e not in sm:
                 d.sin_salida_definida.append((e, None))
             else:
-                _bits(sm[e], ns, f"la salida de {e}")
+                _bits(sm[e], ns, _m("fsm.que.salida_de", e=e))
     for e, cond in d.sin_salida_definida:
-        d.mensajes.append(f"{e}: salida sin definir" + (f" en el arco {cond}" if cond else ""))
+        d.mensajes.append(_m("fsm.d.sin_salida_arco", e=e, cond=cond) if cond
+                          else _m("fsm.d.sin_salida", e=e))
     d.bien_formada = not (d.faltan or d.solapes or d.sin_salida_definida)
     if d.bien_formada:
         alc = {inicial}
@@ -201,7 +257,7 @@ def diagnosticar(tipo, entradas, salidas, estados, inicial, arcos: Iterable[Arco
                     pila.append(x)
         d.inalcanzables = tuple(e for e in estados if e not in alc)
         for e in d.inalcanzables:
-            d.mensajes.append(f"{e}: inalcanzable desde {inicial} (aviso)")
+            d.mensajes.append(_m("fsm.d.inalcanzable", e=e, i=inicial))
     return d
 
 
@@ -211,7 +267,7 @@ def desde_arcos(tipo, entradas, salidas, estados, inicial, arcos: Iterable[Arco]
     arcos = list(arcos)
     d = diagnosticar(tipo, entradas, salidas, estados, inicial, arcos, salidas_moore)
     if not d.bien_formada:
-        raise _bad("diagrama mal formado: " + "; ".join(d.mensajes))
+        raise _bad(_m("fsm.e.mal_formado", lista=Compuesto(d.mensajes, "; ")))
     tipo, entradas, salidas, estados, inicial = _cabecera(tipo, entradas, salidas, estados,
                                                           inicial)
     n = len(entradas)
@@ -240,14 +296,14 @@ def desde_tabla(tipo, entradas, salidas, estados, inicial,
     for e in estados:
         fila = list(siguiente.get(e, ()))
         if len(fila) != 1 << n:
-            raise _bad(f"la fila de {e} tiene que tener {1 << n} siguientes")
+            raise _bad(_m("fsm.e.fila", e=e, n=1 << n))
         for c, x in enumerate(fila):
             cond = format(c, f"0{n}b") if n else ""
             s = None
             if tipo == "mealy":
                 ss = list(salida.get(e, ()))
                 if len(ss) != 1 << n:
-                    raise _bad(f"la salida de {e} tiene que tener {1 << n} valores")
+                    raise _bad(_m("fsm.e.fila_salida", e=e, n=1 << n))
                 s = ss[c]
             arcos.append(Arco(e, cond, x, s))
     return desde_arcos(tipo, entradas, salidas, estados, inicial, arcos,
@@ -270,7 +326,7 @@ def simular(m: FSM, secuencia: Iterable, estado: str | None = None) -> tuple[lis
     cada paso es la del estado actual; la del final es ``m.salida[final]``."""
     e = m.inicial if estado is None else estado
     if e not in m.estados:
-        raise _bad(f"estado desconocido «{e}»")
+        raise _bad(_m("fsm.e.estado", e=e))
     pasos = []
     for k, x in enumerate(secuencia):
         c = m.combinacion(x)
@@ -318,7 +374,7 @@ def minimizar(m: FSM) -> Minimizacion:
     ids: dict = {}
     clase = {e: ids.setdefault(firma[e], len(ids)) for e in m.estados}
     parts = [bloques(clase)]
-    pasos = [f"P0 (por salida): {_txt_part(parts[0])}"]
+    pasos = [_m("fsm.p.p0", p=_txt_part(parts[0]))]
     while True:
         claves: dict = {}
         nueva = {}
@@ -327,10 +383,10 @@ def minimizar(m: FSM) -> Minimizacion:
             nueva[e] = claves.setdefault(k, len(claves))
         p = bloques(nueva)
         if len(p) == len(parts[-1]):
-            pasos.append(f"P{len(parts)} = P{len(parts) - 1}: no cambia, fin")
+            pasos.append(_m("fsm.p.fin", k=len(parts), j=len(parts) - 1))
             break
         parts.append(p)
-        pasos.append(f"P{len(parts) - 1}: {_txt_part(p)}")
+        pasos.append(_m("fsm.p.pk", k=len(parts) - 1, p=_txt_part(p)))
         clase = nueva
     finales = parts[-1]
     rep = {e: b[0] for b in finales for e in b}
@@ -372,7 +428,9 @@ def tabla_implicacion(m: FSM) -> TablaImplicacion:
     x0 = frozenset(p for p in pares if m.firma_salida(p[0]) != m.firma_salida(p[1]))
     cond = {p: tuple((m.siguiente[(p[0], c)], m.siguiente[(p[1], c)]) for c in range(m.n_comb))
             for p in pares if p not in x0}
-    pasos = [f"X inicial (salidas distintas): {', '.join('(' + ','.join(p) + ')' for p in sorted(x0, key=pares.index)) or 'ninguno'}"]
+    pasos = [_m("fsm.p.x0", lista=", ".join("(" + ",".join(p) + ")"
+                                         for p in sorted(x0, key=pares.index))
+                or _m("fsm.p.ninguno"))]
     marcados = set(x0)
     rondas = [frozenset(x0)]
     while True:
@@ -385,14 +443,15 @@ def tabla_implicacion(m: FSM) -> TablaImplicacion:
                     nuevos.add(p)
                     break
         if not nuevos:
-            pasos.append(f"ronda {len(rondas)}: nada nuevo, fin")
+            pasos.append(_m("fsm.p.ronda_fin", k=len(rondas)))
             break
         marcados |= nuevos
         rondas.append(frozenset(nuevos))
-        pasos.append(f"ronda {len(rondas) - 1}: X en "
-                     + ", ".join("(" + ",".join(p) + ")" for p in pares if p in nuevos))
+        pasos.append(_m("fsm.p.ronda", k=len(rondas) - 1,
+                        lista=", ".join("(" + ",".join(p) + ")" for p in pares if p in nuevos)))
     eq = tuple(p for p in pares if p not in marcados)
-    pasos.append("equivalentes: " + (", ".join("(" + ",".join(p) + ")" for p in eq) or "ninguno"))
+    pasos.append(_m("fsm.p.equivalentes",
+                    lista=", ".join("(" + ",".join(p) + ")" for p in eq) or _m("fsm.p.ninguno")))
     return TablaImplicacion(pares, x0, cond, rondas, frozenset(marcados), eq, pasos)
 
 
@@ -421,7 +480,7 @@ def clases_desde_pares(estados: Sequence[str], pares_eq: Iterable[tuple[str, str
 
 def _compatibles(a: FSM, b: FSM) -> None:
     if len(a.entradas) != len(b.entradas) or len(a.salidas) != len(b.salidas):
-        raise _bad("las dos máquinas tienen que tener el mismo número de entradas y salidas")
+        raise _bad(_m("fsm.e.dimensiones"))
 
 
 def distinguir(a: FSM, b: FSM, ea: str | None = None, eb: str | None = None) -> list[int] | None:
@@ -459,7 +518,7 @@ def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
     ea = a.inicial if ea is None else ea
     eb = b.inicial if eb is None else eb
     if ea not in a.estados or eb not in b.estados:
-        raise _bad("estado de partida desconocido")
+        raise _bad(_m("fsm.e.partida"))
     comun, pa, pb = _a_tablas(a, b)
     r = _ejecuta(_X.tabla_bfs, *comun, _nat(len(a.estados)), _nat(len(b.estados)),
                  ("Pair", _nat(pa[ea]), _nat(pb[eb])))
@@ -615,7 +674,7 @@ def estados_previos(m: FSM, secuencia: Sequence, salida_final: str) -> tuple[str
     """Estados desde los que, tras ``secuencia``, la máquina (Moore) muestra
     ``salida_final``; en Mealy, la salida del último paso."""
     if not secuencia and m.tipo == "mealy":
-        raise _bad("en Mealy hace falta al menos una entrada")
+        raise _bad(_m("fsm.e.mealy_entrada"))
     out = []
     for e in m.estados:
         pasos, fin = simular(m, secuencia, e)
@@ -629,9 +688,9 @@ def secuencias_desde_cualquier_estado(m: FSM, longitud: int, salida_final: str) 
     """Secuencias de ``longitud`` entradas que, **desde cualquier estado**, dejan la
     salida (Moore) en ``salida_final`` (p. ej. la combinación de una cerradura)."""
     if m.tipo != "moore":
-        raise _bad("solo para Moore")
+        raise _bad(_m("fsm.e.solo_moore"))
     if not 0 <= longitud <= 12 or longitud * len(m.entradas) > 16:
-        raise _bad("longitud fuera de rango (como mucho 2^16 secuencias)")
+        raise _bad(_m("fsm.e.longitud"))
     out = []
     n = len(m.entradas)
     for k in range(m.n_comb ** longitud):
@@ -646,7 +705,7 @@ def secuencias_desde_cualquier_estado(m: FSM, longitud: int, salida_final: str) 
 def bits_estado(n_estados: int) -> int:
     """Biestables mínimos para ``n_estados`` (codificación binaria; 1 estado → 0 bits)."""
     if isinstance(n_estados, bool) or not isinstance(n_estados, int) or n_estados < 1:
-        raise _bad("el número de estados tiene que ser un entero ≥ 1")
+        raise _bad(_m("fsm.e.n_estados"))
     return (n_estados - 1).bit_length()
 
 
@@ -655,7 +714,7 @@ def cota_estados(componentes: Iterable[int]) -> int:
     producto (cada una puede estar en cualquiera de los suyos)."""
     xs = list(componentes)
     if not xs or any(isinstance(x, bool) or not isinstance(x, int) or x < 1 for x in xs):
-        raise _bad("hacen falta enteros ≥ 1")
+        raise _bad(_m("fsm.e.enteros"))
     return math.prod(xs)
 
 
@@ -664,7 +723,7 @@ def tamano_rom(bits: int, n_entradas: int, n_salidas: int) -> tuple[int, int, in
     dirección = estado + entradas; dato = siguiente estado + salidas."""
     for v in (bits, n_entradas, n_salidas):
         if isinstance(v, bool) or not isinstance(v, int) or v < 0:
-            raise _bad("bits, entradas y salidas tienen que ser enteros ≥ 0")
+            raise _bad(_m("fsm.e.enteros0"))
     pos = 1 << (bits + n_entradas)
     ancho = bits + n_salidas
     return pos, ancho, pos * ancho
@@ -674,7 +733,7 @@ def serie(a: FSM, b: FSM) -> FSM:
     """La salida de ``a`` alimenta la entrada de ``b``; solo los estados alcanzables desde
     (inicial_a, inicial_b). Moore si las dos lo son; si no, Mealy."""
     if len(a.salidas) != len(b.entradas):
-        raise _bad("las salidas de la primera tienen que ser tantas como las entradas de la segunda")
+        raise _bad(_m("fsm.e.composicion"))
     tipo = "moore" if a.tipo == b.tipo == "moore" else "mealy"
     ini = (a.inicial, b.inicial)
     vistos = [ini]
@@ -696,7 +755,7 @@ def serie(a: FSM, b: FSM) -> FSM:
                 idx[nxt] = len(vistos)
                 vistos.append(nxt)
                 if len(vistos) > MAX_ESTADOS:
-                    raise _bad("demasiados estados en la composición")
+                    raise _bad(_m("fsm.e.demasiados"))
             sig[(nom((x, y)), c)] = nom(nxt)
             if tipo == "mealy":
                 sal[(nom((x, y)), c)] = b.sal(y, oa)
@@ -704,5 +763,5 @@ def serie(a: FSM, b: FSM) -> FSM:
             sal[nom((x, y))] = b.salida[y]
     estados = tuple(nom(p) for p in vistos)
     if len(set(estados)) != len(estados):
-        raise _bad("los nombres compuestos chocan (acórtalos)")
+        raise _bad(_m("fsm.e.chocan"))
     return FSM(tipo, a.entradas, b.salidas, estados, nom(ini), sig, sal)

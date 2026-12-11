@@ -239,6 +239,142 @@ TEXTOS = {
     "app.seq.m.s.supuesto": "Supuesto: la 1.ª etapa se resuelve (al valor viejo o al nuevo) "
                             "antes de que la siguiente la muestree; la probabilidad de que no "
                             "ocurra la da el MTBF. Todas las etapas empiezan a 0.",
+    # -- máquinas de estados: diagrama, minimización, síntesis, simulación (corte 20) --
+    "app.seq.f.e.json": "JSON no válido: {msg}",
+    "app.seq.f.e.esquema": "se esperaba {s}",
+    "app.seq.f.e.incompleto": "diagrama incompleto: {msg}",
+    "app.seq.f.e.max_estados": "como mucho {n} estados en el diagrama",
+    "app.seq.f.e.no_existe": "no existe el estado {e}",
+    "app.seq.f.e.ya_existe": "ya existe el estado {e}",
+    "app.seq.f.e.condicion": "la condición es un patrón de {n} símbolos 0, 1 o -",
+    "app.seq.f.e.salida_mealy": "la salida Mealy es una cadena de {n} bits",
+    "app.seq.f.d.bien": "✔ Diagrama bien formado: cada estado tiene exactamente un arco por "
+                        "combinación.",
+    "app.seq.f.d.avisos": "✔ Bien formado, con avisos:",
+    "app.seq.f.d.mal": "✘ Mal formado:",
+    "app.seq.f.d.punto": "  · {m}",
+    "app.seq.f.e.plantilla": "plantilla desconocida «{n}»",
+    "app.seq.f.min.particiones": "Particiones (Moore 1956):",
+    "app.seq.f.min.implicacion": "Tabla de implicación (otro método):",
+    "app.seq.f.min.pares": "Tabla de pares (X = distinguibles; ✓ = equivalentes):",
+    "app.seq.f.min.grande": "  (más de 16 estados: no se dibuja)",
+    "app.seq.f.min.clases": "{marca} Los dos métodos dan las mismas clases: {c}",
+    "app.seq.f.min.reducida_ok": "✔ La reducida es equivalente a la original (búsqueda en anchura)",
+    "app.seq.f.min.reducida_no": "✘ La reducida difiere con la secuencia {cx}",
+    "app.seq.f.sin.tabla": "Tabla de transición codificada:",
+    "app.seq.f.sin.cabecera": "  código entrada → siguiente salida | {f}",
+    "app.seq.f.sin.ecuaciones": "Ecuaciones (mínimo de Quine-McCluskey):",
+    "app.seq.f.sin.verif_ok": "✔ Ecuaciones evaluadas con la característica de cada biestable = "
+                              "tabla de la FSM",
+    "app.seq.f.sin.verif_no": "✘ Ecuaciones evaluadas con la característica de cada biestable = "
+                              "tabla de la FSM: {d}",
+    "app.seq.f.sin.equiv_ok": "✔ Circuito de las ecuaciones equivalente a la FSM",
+    "app.seq.f.sin.equiv_no": "✘ Circuito de las ecuaciones equivalente a la FSM (contraejemplo {cx})",
+    "app.seq.f.sin.no_usados": "Códigos no usados:",
+    "app.seq.f.sin.atrapado": "  {c}: ⚠ se queda atrapado en códigos no usados",
+    "app.seq.f.sin.recupera": "  {c}: acaba siempre en un código usado",
+    "app.seq.f.sin.dibujo_ok": "✔ Circuito dibujado (biestables y puertas), simulado en el motor "
+                               "ampliado estado a estado, equivalente a la FSM",
+    "app.seq.f.sin.dibujo_no": "✘ El circuito dibujado difiere de la FSM con la secuencia {cx}",
+    "app.seq.f.sin.dibujo_nada": "· Circuito dibujado no generado: {msg}",
+    "app.seq.f.e.ciclos_rango": "entre 0 y {n} ciclos",
+    "app.seq.f.e.ciclos_max": "como mucho {n} ciclos",
+    "app.seq.f.sim.cabecera": "ciclo  estado  entrada  salida  siguiente",
+    "app.seq.f.sim.final": "Estado final: {e}",
+    "app.seq.f.sim.final_moore": "Estado final: {e} (salida {s})",
+    "app.seq.f.eq.error": "✘ {msg}",
+    "app.seq.f.eq.si": "✔ Equivalentes: ninguna secuencia de entradas da salidas distintas desde "
+                       "los iniciales (búsqueda en anchura de la máquina producto).",
+    "app.seq.f.eq.no": "✘ Distintas. Secuencia más corta que las distingue: {s}",
+    "app.seq.f.eq.cabecera": "ciclo  A: estado/salida   B: estado/salida",
+    "app.seq.f.eq.moore": "(en Moore la diferencia está en la salida del estado al que se llega)",
+    # -- circuito dibujado ⇄ FSM --
+    "app.seq.c.e.nombres": "los nombres de entradas, bits y CLK tienen que ser distintos",
+    "app.seq.c.e.operador": "operador no admitido en el circuito dibujado: {t}",
+    "app.seq.c.e.ecuacion": "falta la ecuación de {pin} de {b}",
+    "app.seq.c.e.reloj": "no hay una entrada «{r}» que haga de reloj",
+    "app.seq.c.e.latch": "{lista}: latch por nivel; una FSM por flanco no lo modela (usa la "
+                         "temporización con latches o el motor de eventos)",
+    "app.seq.c.e.flancos": "biestables con flancos distintos: no es una FSM de un solo flanco",
+    "app.seq.c.e.asincrona": "{f}: {nom} no está atada a 1 constante (asíncrona usada: el "
+                             "comportamiento no es el de una FSM síncrona)",
+    "app.seq.c.e.dominio": "{f}: su reloj no es «{r}» (un solo dominio de reloj)",
+    "app.seq.c.e.max_bits": "biestables + entradas ≤ {n} para enumerarlos",
+    "app.seq.c.e.valor": "{que} vale {v}: el esquema no da un valor 0/1 (¿pines al aire, bucle?)",
+    "app.seq.c.que.desde": "{f} (desde {b})",
+    "app.seq.c.que.en": "{o} (en {b})",
+    "app.seq.c.e.inicial_x": "algún biestable empieza en X (desconocido): sin estado inicial no "
+                             "hay FSM que comparar; ponle un valor inicial o un reset",
+    "app.seq.c.e.entradas": "entradas distintas: esquema {c}, FSM {m}",
+    "app.seq.c.e.salidas": "salidas distintas: esquema {c}, FSM {m}",
+    # -- bloques: contador asíncrono, memorias, FIFO, biestables, maestro-esclavo --
+    "app.seq.b.c.asc": "ascendente",
+    "app.seq.b.c.desc": "descendente",
+    "app.seq.b.c.titulo": "Contador asíncrono de {n} bits ({sentido}), tpd = {tpd}",
+    "app.seq.b.c.titulo_mod": "Contador asíncrono de {n} bits ({sentido}, módulo {m} con puesta "
+                              "a cero asíncrona), tpd = {tpd}",
+    "app.seq.b.c.asentados": "Estados asentados (antes de cada flanco de subida de CLK): {l}",
+    "app.seq.b.c.transitorios": "Estados transitorios (duran menos de medio periodo): {n}",
+    "app.seq.b.c.transitorio": "  t = {t}: {c} ({v}) durante {d}",
+    "app.seq.b.c.rizado": "⚠ {n} muestras tomadas en mitad del rizado (n·tpd ≥ periodo/2): esos "
+                          "«asentados» son estados intermedios. Primeras: {l}",
+    "app.seq.b.c.muestra": "t = {t}: {c}",
+    "app.seq.b.c.estrechos": "⚠ {n} pulsos más estrechos que el mínimo (el resultado real no "
+                             "está garantizado):",
+    "app.seq.b.c.violacion": "  {v}",
+    "app.seq.b.c.conservadora": "Lectura conservadora (X = no garantizado tras un pulso "
+                                "estrecho): {l}",
+    "app.seq.b.c.enumerada": "Lectura enumerada (cada pulso estrecho actúa del todo o no actúa; "
+                             "{n} secuencias posibles): {l}",
+    "app.seq.b.c.enumerada_no": "Lectura enumerada: no ({msg})",
+    "app.seq.b.c.cambios": "Cambios: {l}",
+    "app.seq.b.c.cambio": "t={t} {n}={v}",
+    "app.seq.b.mem.org": "Memoria {o}: {p} palabras de {a} bits = {b} bits; {d} líneas de "
+                         "dirección y {a} de datos",
+    "app.seq.b.mem.cuadrado": "Chip cuadrado: {c} columnas (decodificador {lc} a {c}), {pc} "
+                              "palabras por columna ({mx} multiplexores de {pc} a 1); dirección = "
+                              "{lc} bits de columna + {ld} de desplazamiento",
+    "app.seq.b.mem.cuadrado_no": "Chip cuadrado: no ({msg})",
+    "app.seq.b.mem.chips": "Con chips {ch}: {par} por banco (ancho), {b} bancos, {n} chips; "
+                           "líneas comunes {l0}–{l1}; decodificador {dec} con {ld}",
+    "app.seq.b.mem.chips_sin": "Con chips {ch}: {par} por banco (ancho), {b} bancos, {n} chips; "
+                               "líneas comunes {l0}–{l1}; sin decodificador",
+    "app.seq.b.mem.multiplexado": "Con {n} patillas de dirección: {b} bits en {v} veces ({l})",
+    "app.seq.b.fifo.sin_dato": "«{t}»: push necesita un dato",
+    "app.seq.b.fifo.op": "«{t}»: usa push N o pop",
+    "app.seq.b.fifo.cabecera": "flanco  operación        sale  cuenta  llena  vacía  contenido",
+    "app.seq.b.fifo.error": "{k}  ✘ {msg}",
+    "app.seq.b.si": "sí",
+    "app.seq.b.no": "no",
+    "app.seq.b.bie.titulo": "Biestable {t}",
+    "app.seq.b.bie.caracteristica": "Tabla característica:",
+    "app.seq.b.bie.excitacion": "Tabla de excitación:",
+    "app.seq.b.bie.prohibido": "prohibido",
+    "app.seq.b.me.e.retardo": "«{kv}»: escribe PUERTA=retardo ({lista})",
+    "app.seq.b.me.titulo": "D maestro-esclavo de puertas (inv, invd, g1–g4 maestro, g5–g8 "
+                           "esclavo), flanco de subida, en el motor de eventos:",
+    "app.seq.b.me.ge": "≥ {t}",
+    "app.seq.b.me.gt": "> {t}",
+    "app.seq.b.me.setup": "Setup necesario: s {l} (cota suficiente: {c})",
+    "app.seq.b.me.hold": "Hold necesario: h {l} (cota suficiente: {c})",
+    "app.seq.b.me.exacto": "Exacto en este modelo: 4 contextos (Q y D anteriores), un cambio de "
+                           "D, rejilla de paso {p} hasta {m} (el resultado solo cambia en "
+                           "múltiplos de {q}); «>» quiere decir que en el valor exacto depende del "
+                           "orden de sucesos simultáneos. Sin metaestabilidad ni anchura mínima de "
+                           "pulso aparte del retardo inercial.",
+    "app.seq.b.me.e.d": "D y CLK son cadenas de bits de la misma longitud",
+    "app.seq.b.me.cab_d": "inst  D  CLK  Qm  Q   (maestro transparente con CLK = 0, esclavo con "
+                          "CLK = 1)",
+    "app.seq.b.me.coincide": "{marca} Coincide con el biestable D de flanco ascendente (modelo de "
+                             "comportamiento)",
+    "app.seq.b.me.e.jk": "J, K y CLK son cadenas de bits de la misma longitud",
+    "app.seq.b.me.cab_jk": "inst  J  K  CLK  Qm  Q   flanco↓   (maestro con CLK = 1, esclavo "
+                           "con CLK = 0)",
+    "app.seq.b.me.captura": "  ← captura de unos",
+    "app.seq.b.me.difiere": "El de puertas difiere del de flanco: un pulso de J (o K) durante "
+                            "CLK = 1 queda capturado en el maestro aunque desaparezca antes de "
+                            "bajar el reloj.",
+    "app.seq.b.me.igual": "Con estas entradas el de puertas y el de flanco de bajada coinciden.",
 }
 registrar(TEXTOS)
 
@@ -284,9 +420,9 @@ class Diagrama:
         try:
             d = json_seguro.cargar(texto)
         except (TypeError, ValueError) as exc:
-            raise _bad(f"JSON no válido: {exc}") from None
+            raise _bad(_m("app.seq.f.e.json", msg=str(exc))) from None
         if not isinstance(d, dict) or d.get("schema") != SCHEMA:
-            raise _bad(f"se esperaba {SCHEMA}")
+            raise _bad(_m("app.seq.f.e.esquema", s=SCHEMA))
         try:
             g = cls(str(d["tipo"]), [str(x) for x in d["entradas"]],
                     [str(x) for x in d["salidas"]], str(d["inicial"]),
@@ -297,20 +433,20 @@ class Diagrama:
                       "salida": None if a.get("salida") is None else str(a["salida"])}
                      for a in d["arcos"]])
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
-            raise _bad(f"diagrama incompleto: {exc}") from None
+            raise _bad(_m("app.seq.f.e.incompleto", msg=str(exc))) from None
         if len(g.estados) > MAX_ESTADOS_DIAGRAMA:
-            raise _bad(f"como mucho {MAX_ESTADOS_DIAGRAMA} estados en el diagrama")
+            raise _bad(_m("app.seq.f.e.max_estados", n=MAX_ESTADOS_DIAGRAMA))
         return g
 
     # edición (la vista llama a estas; cada una valida lo que puede sin la máquina entera)
     def nuevo_estado(self, x: int, y: int, nombre: str | None = None) -> str:
         if len(self.estados) >= MAX_ESTADOS_DIAGRAMA:
-            raise _bad(f"como mucho {MAX_ESTADOS_DIAGRAMA} estados en el diagrama")
+            raise _bad(_m("app.seq.f.e.max_estados", n=MAX_ESTADOS_DIAGRAMA))
         k = len(self.estados)
         while nombre is None or nombre in self.estados:
             nombre = f"S{k}"
             k += 1
-        F._nombre(nombre, "el estado")
+        F._nombre(nombre, _m("fsm.que.estado"))
         self.estados[nombre] = {"x": int(x), "y": int(y),
                                 "salida": "0" * len(self.salidas) if self.tipo == "moore" else ""}
         if not self.inicial:
@@ -318,11 +454,11 @@ class Diagrama:
         return nombre
 
     def renombrar(self, viejo: str, nuevo: str) -> None:
-        F._nombre(nuevo, "el estado")
+        F._nombre(nuevo, _m("fsm.que.estado"))
         if viejo not in self.estados:
-            raise _bad(f"no existe el estado {viejo}")
+            raise _bad(_m("app.seq.f.e.no_existe", e=str(viejo)))
         if nuevo != viejo and nuevo in self.estados:
-            raise _bad(f"ya existe el estado {nuevo}")
+            raise _bad(_m("app.seq.f.e.ya_existe", e=str(nuevo)))
         self.estados = {(nuevo if k == viejo else k): v for k, v in self.estados.items()}
         for a in self.arcos:
             a["origen"] = nuevo if a["origen"] == viejo else a["origen"]
@@ -339,14 +475,14 @@ class Diagrama:
     def nuevo_arco(self, origen: str, destino: str, condicion: str, salida: str | None = None) -> None:
         for e in (origen, destino):
             if e not in self.estados:
-                raise _bad(f"no existe el estado {e}")
+                raise _bad(_m("app.seq.f.e.no_existe", e=str(e)))
         cond = str(condicion).replace(" ", "")
         if len(cond) != len(self.entradas) or set(cond) - set("01-"):
-            raise _bad(f"la condición es un patrón de {len(self.entradas)} símbolos 0, 1 o -")
+            raise _bad(_m("app.seq.f.e.condicion", n=len(self.entradas)))
         if self.tipo == "mealy":
             sal = str(salida or "").replace(" ", "")
             if len(sal) != len(self.salidas) or set(sal) - {"0", "1"}:
-                raise _bad(f"la salida Mealy es una cadena de {len(self.salidas)} bits")
+                raise _bad(_m("app.seq.f.e.salida_mealy", n=len(self.salidas)))
         else:
             sal = None
         self.arcos.append({"origen": origen, "destino": destino, "condicion": cond, "salida": sal})
@@ -415,9 +551,9 @@ def fsm_de_diagrama(d: Diagrama) -> tuple[F.FSM | None, F.Diagnostico]:
 #: cabeceras del diagnóstico de un diagrama (la interfaz pasa las de su catálogo, DL-13 corte 16);
 #: los mensajes de ``fsm.diagnosticar`` van tal cual
 TEXTOS_DIAGNOSTICO: dict[str, str] = {
-    "bien": "✔ Diagrama bien formado: cada estado tiene exactamente un arco por combinación.",
-    "avisos": "✔ Bien formado, con avisos:",
-    "mal": "✘ Mal formado:",
+    "bien": _m("app.seq.f.d.bien"),
+    "avisos": _m("app.seq.f.d.avisos"),
+    "mal": _m("app.seq.f.d.mal"),
 }
 
 
@@ -425,7 +561,7 @@ def diagnostico_texto(diag: F.Diagnostico, textos: Mapping[str, str] = TEXTOS_DI
     if diag.bien_formada and not diag.mensajes:
         return textos["bien"]
     cab = textos["avisos"] if diag.bien_formada else textos["mal"]
-    return "\n".join([cab] + [f"  · {m}" for m in diag.mensajes])
+    return lineas([cab] + [_m("app.seq.f.d.punto", m=m) for m in diag.mensajes])
 
 
 def plantillas() -> list[str]:
@@ -434,7 +570,7 @@ def plantillas() -> list[str]:
 
 def plantilla(nombre: str) -> F.FSM:
     if nombre not in P.PLANTILLAS:
-        raise _bad(f"plantilla desconocida «{nombre}»")
+        raise _bad(_m("app.seq.f.e.plantilla", n=str(nombre)))
     return P.PLANTILLAS[nombre]()
 
 
@@ -444,9 +580,9 @@ def minimizacion(texto: str) -> tuple[str, str]:
     m = desde_texto(texto)
     mi = F.minimizar(m)
     ti = F.tabla_implicacion(m)
-    lin = ["Particiones (Moore 1956):"] + [f"  {p}" for p in mi.pasos]
-    lin += ["", "Tabla de implicación (otro método):"] + [f"  {p}" for p in ti.pasos]
-    lin += ["", "Tabla de pares (X = distinguibles; ✓ = equivalentes):"]
+    lin = [_m("app.seq.f.min.particiones")] + [junto("  ", p) for p in mi.pasos]
+    lin += ["", _m("app.seq.f.min.implicacion")] + [junto("  ", p) for p in ti.pasos]
+    lin += ["", _m("app.seq.f.min.pares")]
     est = list(m.estados)
     if len(est) <= 16:
         for i in range(1, len(est)):
@@ -457,15 +593,15 @@ def minimizacion(texto: str) -> tuple[str, str]:
             lin.append(f"  {est[i]:>6} " + " ".join(f"{c:^4}" for c in celdas))
         lin.append("         " + " ".join(f"{e:^4}" for e in est[:-1]))
     else:
-        lin.append("  (más de 16 estados: no se dibuja)")
+        lin.append(_m("app.seq.f.min.grande"))
     clases_t = sorted(tuple(c) for c in F.clases_desde_pares(m.estados, ti.equivalentes))
     coinciden = clases_t == sorted(tuple(c) for c in mi.clases)
-    lin += ["", ("✔" if coinciden else "✘") + " Los dos métodos dan las mismas clases: "
-            + " ".join("{" + ", ".join(c) + "}" for c in mi.clases)]
+    lin += ["", _m("app.seq.f.min.clases", marca="✔" if coinciden else "✘",
+                   c=" ".join("{" + ", ".join(c) + "}" for c in mi.clases))]
     cx = F.distinguir(m, mi.reducida)
-    lin.append(("✔ La reducida es equivalente a la original (búsqueda en anchura)" if cx is None
-                else f"✘ La reducida difiere con la secuencia {cx}"))
-    return "\n".join(lin), a_texto(mi.reducida)
+    lin.append(_m("app.seq.f.min.reducida_ok") if cx is None
+               else _m("app.seq.f.min.reducida_no", cx=str(cx)))
+    return lineas(lin), a_texto(mi.reducida)
 
 
 @dataclass(frozen=True)
@@ -491,38 +627,37 @@ def sintesis(texto: str, codificacion: str = "binario", biestable: str = "D",
     s = S.sintetizar(m, codificacion, biestable, no_usados)
     v = S.verificar(s)
     lin = list(s.pasos) + [""]
-    lin.append("Tabla de transición codificada:")
+    lin.append(_m("app.seq.f.sin.tabla"))
     funcs = [f for f in s.ecuaciones if f not in m.salidas]
-    lin.append("  código entrada → siguiente salida | " + " ".join(funcs))
+    lin.append(_m("app.seq.f.sin.cabecera", f=" ".join(funcs)))
     for fila in s.filas[:256]:
         exc = " ".join("X" if fila.excitacion[f] is None else str(fila.excitacion[f]) for f in funcs)
         lin.append(f"  {fila.codigo:>6} {m.texto_comb(fila.comb):>7} → {fila.siguiente:>8} "
                    f"{fila.salida or '—':>6} | {exc}")
-    lin += ["", "Ecuaciones (mínimo de Quine-McCluskey):"]
+    lin += ["", _m("app.seq.f.sin.ecuaciones")]
     ecs = {f: S.ecuacion_texto(e) for f, e in s.ecuaciones.items()}
     lin += [f"  {f} = {t}" for f, t in ecs.items()]
-    lin += ["", ("✔" if v.ok else "✘") + " Ecuaciones evaluadas con la característica de cada "
-            "biestable = tabla de la FSM" + ("" if v.ok else f": {v.discrepancias[:3]}"),
-            ("✔" if v.equivalente else "✘") + " Circuito de las ecuaciones equivalente a la FSM"
-            + ("" if v.equivalente else f" (contraejemplo {v.contraejemplo})")]
+    lin += ["", (_m("app.seq.f.sin.verif_ok") if v.ok
+                 else _m("app.seq.f.sin.verif_no", d=str(v.discrepancias[:3]))),
+            (_m("app.seq.f.sin.equiv_ok") if v.equivalente
+             else _m("app.seq.f.sin.equiv_no", cx=str(v.contraejemplo)))]
     rec = S.recuperacion(s)
     if rec:
         lin.append("")
-        lin.append("Códigos no usados:")
+        lin.append(_m("app.seq.f.sin.no_usados"))
         for r in rec:
-            lin.append(f"  {r.codigo}: " + ("⚠ se queda atrapado en códigos no usados" if r.sin_salida
-                                             else "acaba siempre en un código usado"))
+            lin.append(_m("app.seq.f.sin.atrapado" if r.sin_salida else "app.seq.f.sin.recupera",
+                          c=r.codigo))
     diseno, ok_dib = None, False
     try:
         diseno = circuito_dibujado(s)
         cx = distinguir_esquema(diseno, m)
         ok_dib = cx is None
-        lin.append(("✔ Circuito dibujado (biestables y puertas), simulado en el motor ampliado "
-                    "estado a estado, equivalente a la FSM") if ok_dib else
-                   f"✘ El circuito dibujado difiere de la FSM con la secuencia {cx}")
+        lin.append(_m("app.seq.f.sin.dibujo_ok") if ok_dib
+                   else _m("app.seq.f.sin.dibujo_no", cx=str(cx)))
     except ValidationError as exc:
-        lin.append("· Circuito dibujado no generado: " + exc.message.split(": ", 1)[-1])
-    return SintesisVista("\n".join(lin), ecs, diseno, v.ok and v.equivalente and (ok_dib or diseno is None))
+        lin.append(_m("app.seq.f.sin.dibujo_nada", msg=detalle(exc)))
+    return SintesisVista(lineas(lin), ecs, diseno, v.ok and v.equivalente and (ok_dib or diseno is None))
 
 
 @dataclass(frozen=True)
@@ -538,12 +673,12 @@ def _secuencia(m: F.FSM, texto: str) -> list[int]:
     if not m.entradas:
         n = int(partes[0]) if partes else 8
         if not 0 <= n <= MAX_PASOS_SIM:
-            raise _bad(f"entre 0 y {MAX_PASOS_SIM} ciclos")
+            raise _bad(_m("app.seq.f.e.ciclos_rango", n=MAX_PASOS_SIM))
         return [0] * n
     if len(partes) == 1 and len(m.entradas) == 1:
         partes = list(partes[0])
     if len(partes) > MAX_PASOS_SIM:
-        raise _bad(f"como mucho {MAX_PASOS_SIM} ciclos")
+        raise _bad(_m("app.seq.f.e.ciclos_max", n=MAX_PASOS_SIM))
     return [m.combinacion(p) for p in partes]
 
 
@@ -551,17 +686,18 @@ def simulacion(texto: str, secuencia: str) -> SimulacionVista:
     m = desde_texto(texto)
     seq = _secuencia(m, secuencia)
     pasos, fin = F.simular(m, seq)
-    lin = ["ciclo  estado  entrada  salida  siguiente"]
+    lin = [_m("app.seq.f.sim.cabecera")]
     for p in pasos:
         lin.append(f"{p.ciclo:>5}  {p.estado:>6}  {m.texto_comb(p.entrada):>7}  "
                    f"{p.salida or '—':>6}  {p.siguiente}")
-    lin.append(f"Estado final: {fin}" + (f" (salida {m.salida[fin]})" if m.tipo == "moore" else ""))
+    lin.append(_m("app.seq.f.sim.final_moore", e=fin, s=m.salida[fin]) if m.tipo == "moore"
+               else _m("app.seq.f.sim.final", e=fin))
     senales = [("estado", [p.estado for p in pasos])]
     for k, x in enumerate(m.entradas):
         senales.append((x, [(p.entrada >> (len(m.entradas) - 1 - k)) & 1 for p in pasos]))
     for k, y in enumerate(m.salidas):
         senales.append((y, [int(p.salida[k]) for p in pasos]))
-    return SimulacionVista(pasos, fin, "\n".join(lin), senales)
+    return SimulacionVista(pasos, fin, lineas(lin), senales)
 
 
 def equivalencia(texto_a: str, texto_b: str) -> str:
@@ -569,19 +705,18 @@ def equivalencia(texto_a: str, texto_b: str) -> str:
     try:
         cx = F.distinguir(a, b)
     except ValidationError as exc:
-        return "✘ " + exc.message.split(": ", 1)[-1]
+        return _m("app.seq.f.eq.error", msg=detalle(exc))
     if cx is None:
-        return ("✔ Equivalentes: ninguna secuencia de entradas da salidas distintas desde los "
-                "iniciales (búsqueda en anchura de la máquina producto).")
+        return _m("app.seq.f.eq.si")
     pa, _ = F.simular(a, cx)
     pb, _ = F.simular(b, cx)
-    lin = [f"✘ Distintas. Secuencia más corta que las distingue: "
-           f"{' '.join(a.texto_comb(c) for c in cx)}", "ciclo  A: estado/salida   B: estado/salida"]
+    lin = [_m("app.seq.f.eq.no", s=" ".join(a.texto_comb(c) for c in cx)),
+           _m("app.seq.f.eq.cabecera")]
     for k, (x, y) in enumerate(zip(pa, pb)):
         lin.append(f"{k:>5}  {x.estado:>8}/{x.salida or '—':<6}  {y.estado:>8}/{y.salida or '—'}")
     if a.tipo == "moore" and b.tipo == "moore" and pa and pb and pa[-1].salida == pb[-1].salida:
-        lin.append("(en Moore la diferencia está en la salida del estado al que se llega)")
-    return "\n".join(lin)
+        lin.append(_m("app.seq.f.eq.moore"))
+    return lineas(lin)
 
 
 def por_que(texto: str, codificacion: str = "binario", biestable: str = "D",
@@ -623,7 +758,7 @@ def circuito_dibujado(s: S.SintesisFSM, nombre: str = "fsm"):
     d = DigitalDesign(nombre)
     ids = set(m.entradas) | set(s.bits) | {"CLK"}
     if len(ids) != len(m.entradas) + len(s.bits) + 1:
-        raise _bad("los nombres de entradas, bits y CLK tienen que ser distintos")
+        raise _bad(_m("app.seq.c.e.nombres"))
 
     def entrada(eid: str, y: int, modo: dict | None = None):
         d.elements[eid] = {"type": "INPUT", "x": 1, "y": y, "mode": "const", "initial": "LOW",
@@ -675,7 +810,7 @@ def circuito_dibujado(s: S.SintesisFSM, nombre: str = "fsm"):
             pp = max(p for _, p in hs) + 1
             r = (puerta(tipo, [h for h, _ in hs], pp), pp)
         else:
-            raise _bad(f"operador no admitido en el circuito dibujado: {type(e).__name__}")
+            raise _bad(_m("app.seq.c.e.operador", t=type(e).__name__))
         cache[e] = r
         return r
 
@@ -688,7 +823,7 @@ def circuito_dibujado(s: S.SintesisFSM, nombre: str = "fsm"):
             f = f"{pin}{b[1:]}" if b.startswith("Q") and b[1:].isdigit() and f"{pin}{b[1:]}" in s.ecuaciones \
                 else f"{pin}_{b}"
             if f not in s.ecuaciones:
-                raise _bad(f"falta la ecuación de {pin} de {b}")
+                raise _bad(_m("app.seq.c.e.ecuacion", pin=pin, b=b))
             d.wires.append((red(s.ecuaciones[f])[0], b, p))
     for k, y in enumerate(m.salidas):
         oid = f"out_{y}"
@@ -716,17 +851,16 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
     els, wires = diseno.datos_planos()
     ffs = secuenciales(els)
     if not ffs:
-        raise _bad("el esquema no tiene biestables")
+        raise _bad(_m("app.seq.t.e.sin_biestables"))
     if reloj not in els or els[reloj]["type"] != "INPUT":
-        raise _bad(f"no hay una entrada «{reloj}» que haga de reloj")
+        raise _bad(_m("app.seq.c.e.reloj", r=str(reloj)))
     src = {(dd, p): ss for ss, dd, p in wires}
     latches = [f for f in ffs if els[f]["type"] == "DLATCH"]
     if latches:
-        raise _bad(f"{', '.join(latches)}: latch por nivel; una FSM por flanco no lo modela "
-                   "(usa la temporización con latches o el motor de eventos)")
+        raise _bad(_m("app.seq.c.e.latch", lista=", ".join(latches)))
     flancos = {els[f].get("flanco", "asc") for f in ffs}
     if len(flancos) > 1:
-        raise _bad("biestables con flancos distintos: no es una FSM de un solo flanco")
+        raise _bad(_m("app.seq.c.e.flancos"))
     activo = flancos.pop()
     for f in ffs:
         e = els[f]
@@ -735,15 +869,14 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
             for nom in ("PRE'", "CLR'"):
                 s_ = src.get((f, pins.index(nom)))
                 if s_ is None or els[s_]["type"] != "CONST1":
-                    raise _bad(f"{f}: {nom} no está atada a 1 constante (asíncrona usada: el "
-                               "comportamiento no es el de una FSM síncrona)")
+                    raise _bad(_m("app.seq.c.e.asincrona", f=f, nom=nom))
         if src.get((f, pins.index("CLK"))) != reloj:
-            raise _bad(f"{f}: su reloj no es «{reloj}» (un solo dominio de reloj)")
+            raise _bad(_m("app.seq.c.e.dominio", f=f, r=str(reloj)))
     reposo, pulso = (0, 1) if activo == "asc" else (1, 0)
     entradas = sorted(k for k, e in els.items() if e["type"] == "INPUT" and k != reloj)
     salidas = sorted(k for k, e in els.items() if e["type"] == "OUTPUT")
     if len(ffs) + len(entradas) > MAX_BITS_ESQUEMA:
-        raise _bad(f"biestables + entradas ≤ {MAX_BITS_ESQUEMA} para enumerarlos")
+        raise _bad(_m("app.seq.c.e.max_bits", n=MAX_BITS_ESQUEMA))
     origen = diseno.plano().origen
     nombres = {k: origen.get(k, k) for k in entradas}
     nf, ne = len(ffs), len(entradas)
@@ -751,13 +884,12 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
 
     def leer(v, que):
         if v not in ("0", "1"):
-            raise _bad(f"{que} vale {v}: el esquema no da un valor 0/1 (¿pines al aire, bucle?)")
+            raise _bad(_m("app.seq.c.e.valor", que=que, v=str(v)))
         return v
 
     ini = "".join(str(els[f].get("inicial", 0)) for f in ffs)
     if "X" in ini:
-        raise _bad("algún biestable empieza en X (desconocido): sin estado inicial no hay FSM "
-                   "que comparar; ponle un valor inicial o un reset")
+        raise _bad(_m("app.seq.c.e.inicial_x"))
     todos = [format(c, f"0{nf}b") for c in range(1 << nf)]
     pendientes = [ini] if solo_alcanzables else list(todos)
     vistos = set(pendientes)
@@ -772,9 +904,9 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
             h0[reloj] = reposo
             v0 = d2.evaluar_secuencial([h0])
             v1 = d2.evaluar_secuencial([h0, {**h0, reloj: pulso}])
-            nuevo = "".join(leer(v1[f], f"{f} (desde {bits})") for f in ffs)
+            nuevo = "".join(leer(v1[f], _m("app.seq.c.que.desde", f=f, b=bits)) for f in ffs)
             sig[(bits, comb)] = nuevo
-            sal[(bits, comb)] = "".join(leer(v0[o], f"{o} (en {bits})") for o in salidas)
+            sal[(bits, comb)] = "".join(leer(v0[o], _m("app.seq.c.que.en", o=o, b=bits)) for o in salidas)
             if nuevo not in vistos:
                 vistos.add(nuevo)
                 pendientes.append(nuevo)
@@ -793,10 +925,10 @@ def distinguir_esquema(diseno, m: F.FSM, reloj: str = "CLK") -> list | None:
     iniciales). Entradas y salidas se emparejan por nombre (salida ``out_Y`` ↔ ``Y``)."""
     c = fsm_de_esquema(diseno, reloj)
     if list(c.entradas) != sorted(m.entradas):
-        raise _bad(f"entradas distintas: esquema {list(c.entradas)}, FSM {list(m.entradas)}")
+        raise _bad(_m("app.seq.c.e.entradas", c=str(list(c.entradas)), m=str(list(m.entradas))))
     orden_s = [f"out_{y}" if f"out_{y}" in c.salidas else y for y in m.salidas]
     if sorted(orden_s) != list(c.salidas):
-        raise _bad(f"salidas distintas: esquema {list(c.salidas)}, FSM {list(m.salidas)}")
+        raise _bad(_m("app.seq.c.e.salidas", c=str(list(c.salidas)), m=str(list(m.salidas))))
     # reordenar las entradas de la FSM como las del esquema (alfabético) y sus salidas
     perm_e = [list(m.entradas).index(x) for x in c.entradas]
     perm_s = [list(c.salidas).index(o) for o in orden_s]
@@ -845,37 +977,38 @@ def contador_asincrono(n: int, sentido: str = "asc", modulo: int | None = None, 
     tomadas en mitad del rizado y, con ``ancho_minimo``, de los pulsos demasiado estrechos."""
     bs = A.contador(n, sentido, modulo, tpd)
     sim = A.simular(bs, periodo, pulsos, ancho_minimo or None)
-    lin = [f"Contador asíncrono de {n} bits ({'ascendente' if sentido == 'asc' else 'descendente'}"
-           + (f", módulo {modulo} con puesta a cero asíncrona" if modulo else "") + f"), tpd = {tpd}",
-           "Estados asentados (antes de cada flanco de subida de CLK): "
-           + " ".join(str(int(c, 2)) for c in sim.asentados)]
+    sentido_m = _m("app.seq.b.c.asc" if sentido == "asc" else "app.seq.b.c.desc")
+    lin = [(_m("app.seq.b.c.titulo_mod", n=n, sentido=sentido_m, m=campo(modulo), tpd=_escrito(tpd))
+            if modulo else _m("app.seq.b.c.titulo", n=n, sentido=sentido_m, tpd=_escrito(tpd))),
+           _m("app.seq.b.c.asentados", l=lista([int(c, 2) for c in sim.asentados], " "))]
     if sim.transitorios:
-        lin.append(f"Estados transitorios (duran menos de medio periodo): {len(sim.transitorios)}")
+        lin.append(_m("app.seq.b.c.transitorios", n=len(sim.transitorios)))
         for t, c, dur in sim.transitorios[:40]:
-            lin.append(f"  t = {t}: {c} ({int(c, 2)}) durante {dur}")
+            lin.append(_m("app.seq.b.c.transitorio", t=campo(t), c=c, v=int(c, 2), d=campo(dur)))
     if sim.sin_asentar:
-        lin.append(f"⚠ {len(sim.sin_asentar)} muestras tomadas en mitad del rizado (n·tpd ≥ "
-                   "periodo/2): esos «asentados» son estados intermedios. Primeras: "
-                   + ", ".join(f"t = {t}: {c}" for t, c in sim.sin_asentar[:5]))
+        lin.append(_m("app.seq.b.c.rizado", n=len(sim.sin_asentar),
+                      l=Compuesto([_m("app.seq.b.c.muestra", t=campo(t), c=c)
+                                   for t, c in sim.sin_asentar[:5]], ", ")))
+
+    def lectura(codigos):
+        return lista([c if "X" in c else int(c, 2) for c in codigos], " ")
+
     if sim.violaciones:
-        lin.append(f"⚠ {len(sim.violaciones)} pulsos más estrechos que el mínimo (el resultado real "
-                   "no está garantizado):")
-        lin += [f"  {v}" for v in sim.violaciones[:20]]
-        lin.append("Lectura conservadora (X = no garantizado tras un pulso estrecho): "
-                   + " ".join(c if "X" in c else str(int(c, 2)) for c in sim.asentados_x))
+        lin.append(_m("app.seq.b.c.estrechos", n=len(sim.violaciones)))
+        lin += [_m("app.seq.b.c.violacion", v=v) for v in sim.violaciones[:20]]
+        lin.append(_m("app.seq.b.c.conservadora", l=lectura(sim.asentados_x)))
         try:
             lec = A.lecturas_posibles(bs, periodo, pulsos, ancho_minimo)
-            lin.append(f"Lectura enumerada (cada pulso estrecho actúa del todo o no actúa; "
-                       f"{len(lec.caminos)} secuencias posibles): "
-                       + " ".join(c if "X" in c else str(int(c, 2)) for c in lec.asentados_x))
+            lin.append(_m("app.seq.b.c.enumerada", n=len(lec.caminos), l=lectura(lec.asentados_x)))
         except ValidationError as exc:
-            lin.append(f"Lectura enumerada: no ({str(exc).split(': ', 1)[-1]})")
-    lin.append("Cambios: " + "; ".join(f"t={e.t} {e.nombre}={e.valor}" for e in sim.eventos[:60]
-                                        if e.nombre != "CLK"))
+            lin.append(_m("app.seq.b.c.enumerada_no", msg=detalle(exc)))
+    lin.append(_m("app.seq.b.c.cambios", l=Compuesto(
+        [_m("app.seq.b.c.cambio", t=campo(e.t), n=e.nombre, v=e.valor)
+         for e in sim.eventos[:60] if e.nombre != "CLK"], "; ")))
     senales = [("CLK", [(e.t, e.valor) for e in sim.eventos if e.nombre == "CLK"])]
     for nm in sim.nombres:
         senales.append((nm, [(e.t, e.valor) for e in sim.eventos if e.nombre == nm]))
-    return "\n".join(lin), senales
+    return lineas(lin), senales
 
 
 def memoria(organizacion: str, chip: str = "", lineas: str = "") -> str:
@@ -883,28 +1016,26 @@ def memoria(organizacion: str, chip: str = "", lineas: str = "") -> str:
     hace con chips más pequeños (bancos y decodificador); el chip DRAM cuadrado si se puede;
     con ``lineas``, el multiplexado de direcciones."""
     o = MEM.organizacion(organizacion)
-    lin = [(f"Memoria {o.texto()}: {o.palabras} palabras de {o.ancho} bits = {o.bits_totales} "
-            f"bits; {o.bits_dir} líneas de dirección y {o.ancho} de datos")]
+    lin = [_m("app.seq.b.mem.org", o=o.texto(), p=o.palabras, a=o.ancho, b=o.bits_totales,
+              d=o.bits_dir)]
     try:
         c = MEM.organizacion_cuadrada(o)
-        lin.append(f"Chip cuadrado: {c.columnas} columnas (decodificador {c.lineas_columna} a "
-                   f"{c.columnas}), {c.palabras_por_columna} palabras por columna "
-                   f"({c.muxes} multiplexores de {c.palabras_por_columna} a 1); dirección = "
-                   f"{c.lineas_columna} bits de columna + {c.lineas_desplazamiento} de desplazamiento")
+        lin.append(_m("app.seq.b.mem.cuadrado", c=c.columnas, lc=c.lineas_columna,
+                      pc=c.palabras_por_columna, mx=c.muxes, ld=c.lineas_desplazamiento))
     except ValidationError as exc:
-        lin.append(f"Chip cuadrado: no ({str(exc).removeprefix('INVALID_MEMORY: ')})")
+        lin.append(_m("app.seq.b.mem.cuadrado_no", msg=detalle(exc)))
     if chip.strip():
         a = MEM.ampliacion(chip, o)
-        lin.append(f"Con chips {a.chip.texto()}: {a.en_paralelo} por banco (ancho), {a.bancos} "
-                   f"bancos, {a.chips} chips; líneas comunes {a.lineas_comunes[0]}–"
-                   f"{a.lineas_comunes[-1]}"
-                   + (f"; decodificador {a.decodificador} con {', '.join(a.lineas_decodificador)}"
-                      if a.decodificador else "; sin decodificador"))
+        datos = {"ch": a.chip.texto(), "par": a.en_paralelo, "b": a.bancos, "n": a.chips,
+                 "l0": a.lineas_comunes[0], "l1": a.lineas_comunes[-1]}
+        lin.append(_m("app.seq.b.mem.chips", dec=str(a.decodificador),
+                      ld=", ".join(a.lineas_decodificador), **datos) if a.decodificador
+                   else _m("app.seq.b.mem.chips_sin", **datos))
     if lineas.strip():
         r = MEM.multiplexado_direcciones(o.palabras, int(lineas))
-        lin.append(f"Con {lineas} patillas de dirección: {r['bits_direccion']} bits en "
-                   f"{r['veces']} veces ({' + '.join(map(str, r['bits_por_vez']))})")
-    return "\n".join(lin)
+        lin.append(_m("app.seq.b.mem.multiplexado", n=_escrito(lineas), b=r["bits_direccion"],
+                      v=r["veces"], l=lista(r["bits_por_vez"], " + ")))
+    return Compuesto(lin, "\n")              # «lineas» es aquí el argumento
 
 
 def fifo(profundidad: int, ancho: int, operaciones: str) -> str:
@@ -923,26 +1054,32 @@ def fifo(profundidad: int, ancho: int, operaciones: str) -> str:
                 try:
                     dato = int(pal[i + 1], 0)
                 except (IndexError, ValueError):
-                    raise _bad(f"«{trozo.strip()}»: push necesita un dato") from None
+                    raise _bad(_m("app.seq.b.fifo.sin_dato", t=trozo.strip())) from None
                 i += 2
             elif pal[i].lower() == "pop":
                 pop = 1
                 i += 1
             else:
-                raise _bad(f"«{pal[i]}»: usa push N o pop")
+                raise _bad(_m("app.seq.b.fifo.op", t=pal[i]))
         ops.append((push, pop, dato))
     f = MEM.FIFO(profundidad, ancho)
-    lin = ["flanco  operación        sale  cuenta  llena  vacía  contenido"]
+    lin = [_m("app.seq.b.fifo.cabecera")]
+
+    def si_no(v: bool):                     # «sí»/«no» alineado a la derecha en 5 columnas
+        t = _m("app.seq.b.si" if v else "app.seq.b.no")
+        return junto(" " * max(0, 5 - len(t)), t)
+
     for k, (push, pop, dato) in enumerate(ops):
         try:
             s = f.flanco(push, pop, dato)
         except Exception as exc:  # noqa: BLE001 - desbordamiento: se dice y se para
-            lin.append(f"{k:>6}  ✘ {getattr(exc, 'message', str(exc))}")
+            # sin el código del error («FIFO_OVERFLOW: …»), como los demás informes
+            lin.append(_m("app.seq.b.fifo.error", k=f"{k:>6}", msg=detalle(exc)))
             break
         op = " + ".join(x for x in (f"push {dato}" if push else "", "pop" if pop else "") if x) or "—"
-        lin.append(f"{k:>6}  {op:<15}  {'' if s is None else s:>4}  {f.cuenta:>6}  "
-                   f"{'sí' if f.llena else 'no':>5}  {'sí' if f.vacia else 'no':>5}  {list(f.contenido())}")
-    return "\n".join(lin)
+        lin.append(junto(f"{k:>6}  {op:<15}  {'' if s is None else s:>4}  {f.cuenta:>6}  ",
+                         si_no(f.llena), "  ", si_no(f.vacia), f"  {list(f.contenido())}"))
+    return lineas(lin)
 
 
 def _escrito(x: str):
@@ -1634,14 +1771,15 @@ def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
 def tablas_biestable(tipo: str) -> str:
     t = B.tipo_valido(tipo)
     pines = B.PINES[t]
-    lin = [f"Biestable {t}", "Tabla característica:", "  " + " ".join(pines) + "  Q  Q⁺"]
+    lin = [_m("app.seq.b.bie.titulo", t=t), _m("app.seq.b.bie.caracteristica"),
+           "  " + " ".join(pines) + "  Q  Q⁺"]
     for ent, q, qs in B.tabla_caracteristica(t):
-        lin.append("  " + " ".join(str(ent[p]) for p in pines) + f"  {q}  "
-                   + ("prohibido" if qs is None else str(qs)))
-    lin += ["Tabla de excitación:", "  Q  Q⁺  " + " ".join(pines)]
+        lin.append(junto("  " + " ".join(str(ent[p]) for p in pines) + f"  {q}  ",
+                         _m("app.seq.b.bie.prohibido") if qs is None else str(qs)))
+    lin += [_m("app.seq.b.bie.excitacion"), "  Q  Q⁺  " + " ".join(pines)]
     for q, qs, exc in B.tabla_excitacion(t):
         lin.append(f"  {q}  {qs}   " + " ".join("X" if exc[p] is None else str(exc[p]) for p in pines))
-    return "\n".join(lin)
+    return lineas(lin)
 
 
 def ventana_maestro_esclavo(retardos: str) -> str:
@@ -1651,41 +1789,35 @@ def ventana_maestro_esclavo(retardos: str) -> str:
     r = {}
     for kv in retardos.replace(",", " ").split():
         if "=" not in kv:
-            raise _bad(f"«{kv}»: escribe PUERTA=retardo ({', '.join(ME.PUERTAS)})")
+            raise _bad(_m("app.seq.b.me.e.retardo", kv=kv, lista=", ".join(ME.PUERTAS)))
         k, v = kv.split("=", 1)
         r[k.strip()] = v.strip()
     v = ME.ventana_d_maestro_esclavo(r)
-    t = STA.texto
+    def t(x):
+        return campo(x, STA.texto)
 
     def lado(m, incluido):
-        return f"≥ {t(m)}" if incluido else f"> {t(m)}"
+        return _m("app.seq.b.me.ge" if incluido else "app.seq.b.me.gt", t=t(m))
 
-    return "\n".join([
-        "D maestro-esclavo de puertas (inv, invd, g1–g4 maestro, g5–g8 esclavo), flanco de "
-        "subida, en el motor de eventos:",
-        f"Setup necesario: s {lado(v.setup, v.setup_incluido)} (cota suficiente: "
-        f"{t(v.cota_setup)})",
-        f"Hold necesario: h {lado(v.hold, v.hold_incluido)} (cota suficiente: {t(v.cota_hold)})",
-        f"Exacto en este modelo: 4 contextos (Q y D anteriores), un cambio de D, rejilla de paso "
-        f"{t(v.paso / 2)} hasta {t(v.maximo)} (el resultado solo cambia en múltiplos de "
-        f"{t(v.paso)}); «>» quiere decir que en el valor exacto depende del orden de sucesos "
-        "simultáneos. Sin metaestabilidad ni anchura mínima de pulso aparte del retardo "
-        "inercial."])
+    return lineas([
+        _m("app.seq.b.me.titulo"),
+        _m("app.seq.b.me.setup", l=lado(v.setup, v.setup_incluido), c=t(v.cota_setup)),
+        _m("app.seq.b.me.hold", l=lado(v.hold, v.hold_incluido), c=t(v.cota_hold)),
+        _m("app.seq.b.me.exacto", p=t(v.paso / 2), m=t(v.maximo), q=t(v.paso))])
 
 
 def maestro_esclavo(d: str, clk: str) -> str:
     d, clk = d.replace(" ", ""), clk.replace(" ", "")
     if len(d) != len(clk) or set(d + clk) - {"0", "1"} or not d:
-        raise _bad("D y CLK son cadenas de bits de la misma longitud")
+        raise _bad(_m("app.seq.b.me.e.d"))
     out = B.maestro_esclavo_d(list(zip(map(int, d), map(int, clk))))
     ref = B.simular_biestable("D", [{"CLK": int(c), "D": int(x)} for x, c in zip(d, clk)])
-    lin = ["inst  D  CLK  Qm  Q   (maestro transparente con CLK = 0, esclavo con CLK = 1)"]
+    lin = [_m("app.seq.b.me.cab_d")]
     for k, (x, c, o) in enumerate(zip(d, clk, out)):
         lin.append(f"{k:>4}  {x}  {c:>3}  {o['Qm']:>2}  {o['Q']}")
     igual = [o["Q"] for o in out] == [q for q, _ in ref]
-    lin.append(("✔" if igual else "✘") + " Coincide con el biestable D de flanco ascendente "
-               "(modelo de comportamiento)")
-    return "\n".join(lin)
+    lin.append(_m("app.seq.b.me.coincide", marca="✔" if igual else "✘"))
+    return lineas(lin)
 
 
 def maestro_esclavo_jk(j: str, k: str, clk: str) -> str:
@@ -1693,17 +1825,16 @@ def maestro_esclavo_jk(j: str, k: str, clk: str) -> str:
     de comportamiento: donde difieren es por la captura de unos."""
     j, k, clk = (x.replace(" ", "") for x in (j, k, clk))
     if not (len(j) == len(k) == len(clk)) or set(j + k + clk) - {"0", "1"} or not j:
-        raise _bad("J, K y CLK son cadenas de bits de la misma longitud")
+        raise _bad(_m("app.seq.b.me.e.jk"))
     out = B.maestro_esclavo_jk(list(zip(map(int, j), map(int, k), map(int, clk))))
     ref = B.simular_biestable("JK", [{"CLK": int(c), "J": int(a), "K": int(b)}
                                      for a, b, c in zip(j, k, clk)], 0, "desc")
-    lin = ["inst  J  K  CLK  Qm  Q   flanco↓   (maestro con CLK = 1, esclavo con CLK = 0)"]
+    lin = [_m("app.seq.b.me.cab_jk")]
     for n, (a, b, c, o, (qr, _)) in enumerate(zip(j, k, clk, out, ref)):
-        marca = "  ← captura de unos" if o["Q"] != qr else ""
-        lin.append(f"{n:>4}  {a}  {b}  {c:>3}  {o['Qm']:>2}  {o['Q']}   {qr:>7}{marca}")
+        fila = f"{n:>4}  {a}  {b}  {c:>3}  {o['Qm']:>2}  {o['Q']}   {qr:>7}"
+        lin.append(junto(fila, _m("app.seq.b.me.captura")) if o["Q"] != qr else fila)
     if any(o["Q"] != qr for o, (qr, _) in zip(out, ref)):
-        lin.append("El de puertas difiere del de flanco: un pulso de J (o K) durante CLK = 1 queda "
-                   "capturado en el maestro aunque desaparezca antes de bajar el reloj.")
+        lin.append(_m("app.seq.b.me.difiere"))
     else:
-        lin.append("Con estas entradas el de puertas y el de flanco de bajada coinciden.")
-    return "\n".join(lin)
+        lin.append(_m("app.seq.b.me.igual"))
+    return lineas(lin)
