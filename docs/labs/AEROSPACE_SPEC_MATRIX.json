@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 12255,
+      "bytes": 12420,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "40fb7e61cc3de787661a3cb455c0693f44fa5b034a8e115db6f93d535706b018",
+      "sha256": "a174394a88d18cc1a3f19b6b2a64085744385c4c4b710bfaa615fa9d31a0049d",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 65322,
+      "bytes": 66381,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "9dddb5aaa5b12fb46412ca74658af33f1e6c66c3e3d4003501f051772b7c3cf8",
+      "sha256": "74f9b7954bbcce50c8b0a348e6ad536f1a9cce8506bd39d15694c4d6e56c1f26",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114761,
+      "bytes": 114762,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "26264429739e2bee4d5502dcbe23f2fe3a2316536e7054f59482d0fa503280d3",
+      "sha256": "5a22e5c7f3f04f0b5f1d1cbc8bddba54241acf38b05858b41531e5dd4769a2b6",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -413,12 +413,14 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Sin timeline de operaciones ni telemetría/telecomando simulado",
+      "evidence": "`mission_operations_simulation` timeline con telemetría, telecomandos, fallos inyectados y safe-mode (capa 63, básico)",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "mission_operations_simulation"
+      ],
       "req_id": "AE-OPS-001",
-      "status": "AUSENTE",
-      "status_code": "absent"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "`mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45)",
@@ -432,7 +434,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch); co-simulación general: no",
+      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); co-simulación general de subsistemas: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-SIM-001",
@@ -484,8 +486,7 @@
   "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
   "summary": {
     "by_status_code": {
-      "absent": 1,
-      "basic": 22,
+      "basic": 23,
       "implemented": 5,
       "oracle": 3,
       "partial": 4

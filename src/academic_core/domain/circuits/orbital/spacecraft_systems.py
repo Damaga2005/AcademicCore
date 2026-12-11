@@ -1580,6 +1580,212 @@ def gnss_ins_fusion(*, x0_m: object, v0_m_s: object, true_accel_m_s2: object,
                          abs(state[2] - bias_true),
                          state[0], state[2], updates)
 
+# --- Simulación integrada de operaciones (Oleada 5, float declarado) ------------
+
+@dataclass(frozen=True)
+class MissionOpsResult:
+    telemetry: tuple
+    mode_transitions: tuple
+    fault_events: tuple
+    total_downlinked_bits: Decimal
+    min_soc: float
+    temp_min_k: float
+    temp_max_k: float
+    final_soc: float
+    final_mode: str
+
+
+def mission_operations_simulation(*, duration_s: object, step_s: object,
+                                  orbital_period_s: object,
+                                  eclipse_duration_s: object,
+                                  array_power_w: object, load_nominal_w: object,
+                                  load_safe_w: object,
+                                  battery_capacity_wh: object,
+                                  initial_soc: object,
+                                  thermal_capacity_j_k: object,
+                                  thermal_sink_k: object,
+                                  thermal_k_w_k: object,
+                                  heater_safe_w: object = 0,
+                                  heat_fraction: object = 0.8,
+                                  tau_pointing_s: object = 60,
+                                  drift_rate_safe_rad_s: object = 0,
+                                  drift_rate_fault_rad_s: object = 0.001,
+                                  initial_pointing_error_rad: object = 0,
+                                  soc_safe_threshold: object = 0.3,
+                                  soc_recover_threshold: object = 0.4,
+                                  pointing_limit_rad: object = 0.05,
+                                  temp_min_k: object = 273,
+                                  temp_max_k: object = 323,
+                                  contacts: tuple = (),
+                                  faults: tuple = (),
+                                  telecommands: tuple = (),
+                                  telemetry_interval_s: object = 600) -> MissionOpsResult:
+    """Simulación de operaciones/misión virtual reproducible (Oleada 5 básico):
+    bucle determinista que acopla batería (sol/eclipse con array y cargas por
+    modo), térmica nodal única (calor = fracción de la carga eléctrica,
+    sumidero como dato), error de apuntado (decaimiento de primer orden en
+    nominal, deriva en safe/fallo) y enlace (contactos como datos). Los
+    fallos inyectados (subsystem, t0, severidad, duración) degradan el
+    subsistema indicado; la DETECCIÓN por umbrales (SOC, apuntado, T)
+    entra en safe-mode (carga reducida + calefactor) y la recuperación
+    exige condiciones normales con histéresis. Telecomandos como datos:
+    enter_safe / exit_safe / reset_pointing. Telemetría periódica con
+    bits descargados acumulados por contactos (con fallo de enlace)."""
+    duration = _f(duration_s, "duración")
+    step = _f(step_s, "paso")
+    period = _f(orbital_period_s, "periodo orbital")
+    eclipse = _f(eclipse_duration_s, "eclipse")
+    array_w = _f(array_power_w, "potencia de array")
+    load_nom = _f(load_nominal_w, "carga nominal")
+    load_safe = _f(load_safe_w, "carga safe")
+    cap_wh = _f(battery_capacity_wh, "capacidad de batería")
+    soc = _f(initial_soc, "SOC inicial")
+    c_th = _f(thermal_capacity_j_k, "capacidad térmica")
+    t_sink = _f(thermal_sink_k, "T sumidero")
+    k_sink = _f(thermal_k_w_k, "k sumidero")
+    heater_safe = _f(heater_safe_w, "calefactor safe")
+    heat_frac = _f(heat_fraction, "fracción de calor")
+    tau_p = _f(tau_pointing_s, "tau de apuntado")
+    drift_safe = _f(drift_rate_safe_rad_s, "deriva en safe")
+    drift_fault = _f(drift_rate_fault_rad_s, "deriva por fallo de actitud")
+    soc_safe = _f(soc_safe_threshold, "umbral SOC safe")
+    soc_rec = _f(soc_recover_threshold, "umbral SOC recuperación")
+    point_lim = _f(pointing_limit_rad, "límite de apuntado")
+    t_min = _f(temp_min_k, "T mínima")
+    t_max = _f(temp_max_k, "T máxima")
+    tel_int = _f(telemetry_interval_s, "intervalo de telemetría")
+    err0 = _f(initial_pointing_error_rad, "error de apuntado inicial")
+    if min(duration, step, period, cap_wh, c_th, k_sink, tau_p, tel_int) <= 0 \
+            or not (0.0 <= soc <= 1.0) or not (0.0 <= eclipse < period) \
+            or min(array_w, load_nom, load_safe, heater_safe) < 0 \
+            or not (0.0 < soc_safe < soc_rec <= 1.0) \
+            or point_lim <= 0 or t_max <= t_min or drift_safe < 0 or drift_fault < 0 \
+            or not (0.0 <= heat_frac <= 1.0):
+        raise _fail(ControlStatus.INVALID, "parámetros de operaciones no válidos")
+    parsed_contacts = []
+    seen_c = set()
+    for cid, station, sat, t0, t1, rate in contacts:
+        if not isinstance(cid, str) or not cid.strip() or cid in seen_c:
+            raise _fail(ControlStatus.INVALID, f"contacto duplicado o sin id: {cid!r}")
+        seen_c.add(cid)
+        start_v, end_v = _f(t0, "inicio de contacto"), _f(t1, "fin de contacto")
+        if end_v <= start_v:
+            raise _fail(ControlStatus.INVALID, "contacto con fin <= inicio")
+        parsed_contacts.append((cid, station, sat, start_v, end_v,
+                                _pos(rate, "tasa de contacto")))
+    parsed_faults = []
+    for t_inj, subsystem, severity, dur_f in faults:
+        if subsystem not in ("battery", "attitude", "thermal", "link"):
+            raise _fail(ControlStatus.INVALID,
+                        f"subsistema de fallo desconocido: {subsystem!r}")
+        sev = _f(severity, "severidad del fallo")
+        if not (0.0 < sev <= 1.0):
+            raise _fail(ControlStatus.INVALID, "severidad en (0, 1]")
+        t0f = _f(t_inj, "instante de inyección")
+        df = _f(dur_f, "duración del fallo")
+        if t0f < 0 or df <= 0:
+            raise _fail(ControlStatus.INVALID, "inyección/duración de fallo no válidas")
+        parsed_faults.append((t0f, subsystem, sev, df))
+    parsed_cmds = []
+    for t_cmd, action in telecommands:
+        if action not in ("enter_safe", "exit_safe", "reset_pointing"):
+            raise _fail(ControlStatus.INVALID, f"telecomando desconocido: {action!r}")
+        parsed_cmds.append((_f(t_cmd, "instante de telecomando"), action))
+    e_wh = soc * cap_wh
+    temp = t_sink + 20.0
+    err = err0
+    mode = "nominal"
+    manual = False
+    downlinked = 0.0
+    telemetry = []
+    transitions = []
+    fault_events = []
+    active = {}
+    cmd_idx = 0
+    parsed_cmds.sort()
+    n_steps = int(math.ceil(duration / step)) if duration > 0 else 0
+    if n_steps > 2_000_000:
+        raise _fail(ControlStatus.UNSUPPORTED, "demasiados pasos de operaciones")
+    min_soc = soc
+    temp_min_seen = temp_max_seen = temp
+    tel_next = 0.0
+    for k in range(n_steps + 1):
+        t = k * step
+        if t > duration:
+            t = duration
+        # Telecomandos programados en este instante.
+        while cmd_idx < len(parsed_cmds) and parsed_cmds[cmd_idx][0] <= t + 1e-12:
+            _tc, action = parsed_cmds[cmd_idx]
+            cmd_idx += 1
+            if action == "enter_safe":
+                if mode != "safe":
+                    mode = "safe"
+                    transitions.append((t, "safe", "telecomando"))
+                manual = True
+            elif action == "exit_safe":
+                manual = False
+                if mode != "nominal":
+                    mode = "nominal"
+                    transitions.append((t, "nominal", "telecomando"))
+            elif action == "reset_pointing":
+                err = 0.0
+        # Fallos activos en este instante.
+        active = {}
+        for t0f, subsystem, sev, df in parsed_faults:
+            if t0f <= t < t0f + df:
+                active[subsystem] = max(active.get(subsystem, 0.0), sev)
+        if k == 0 or t >= duration:
+            pass
+        else:
+            in_sun = (t % period) >= eclipse if period > 0 else True
+            arr = array_w if in_sun else 0.0
+            if "battery" in active:
+                arr *= (1.0 - active["battery"])
+            load = load_safe if mode == "safe" else load_nom
+            e_wh += (arr - load) * step / 3600.0
+            e_wh = min(cap_wh, max(0.0, e_wh))
+            k_eff = k_sink * (1.0 + active.get("thermal", 0.0))
+            heater = heater_safe if mode == "safe" else 0.0
+            dq = heat_frac * load + heater - k_eff * (temp - t_sink)
+            temp += dq * step / c_th
+            if mode == "safe":
+                err += drift_safe * step
+            else:
+                err *= math.exp(-step / tau_p) if tau_p > 0 else 0.0
+            if "attitude" in active:
+                err += drift_fault * active["attitude"] * step
+            for _cid, _st, _sat, t0c, t1c, rate in parsed_contacts:
+                if t0c <= t < t1c:
+                    eff_rate = float(rate) * (1.0 - active.get("link", 0.0))
+                    downlinked += eff_rate * step
+            soc_now = e_wh / cap_wh
+            min_soc = min(min_soc, soc_now)
+            temp_min_seen = min(temp_min_seen, temp)
+            temp_max_seen = max(temp_max_seen, temp)
+            # Detección / recuperación con histéresis (salvo manual).
+            bad = (soc_now < soc_safe or err > point_lim
+                   or temp < t_min or temp > t_max)
+            if mode == "nominal" and bad:
+                mode = "safe"
+                transitions.append((t, "safe", "deteccion"))
+                fault_events.append((t, "safe_mode", "detectado"))
+            elif mode == "safe" and not manual:
+                good = (soc_now > soc_rec and err < point_lim / 2.0
+                        and t_min <= temp <= t_max)
+                if good:
+                    mode = "nominal"
+                    transitions.append((t, "nominal", "recuperacion"))
+                    fault_events.append((t, "safe_mode", "recuperado"))
+        if t + 1e-12 >= tel_next:
+            telemetry.append((t, e_wh / cap_wh, temp, err, mode, downlinked))
+            tel_next = t + tel_int
+        if t >= duration:
+            break
+    return MissionOpsResult(tuple(telemetry), tuple(transitions),
+                            tuple(fault_events), Decimal(str(downlinked)),
+                            min_soc, temp_min_seen, temp_max_seen,
+                            e_wh / cap_wh, mode)
+
 # --- Ascenso vertical con arrastre: Max-Q y cargas (float declarado) ------------
 
 @dataclass(frozen=True)

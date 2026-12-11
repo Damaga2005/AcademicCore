@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 5 simulación de operaciones (63ª capa)
+
+- `mission_operations_simulation`: misión virtual determinista con telemetría, telecomandos, inyección de fallos por subsistema, detección por umbrales, safe-mode con histéresis y recuperación; validada con SOC/descarga analíticos por fase.
+- Solver mission_ops en la UI. AE-OPS-001 a básico; puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 4 porkchop lambertiano (62ª capa)
 
 - `lambert_porkchop_search`: mínimo de Δv sobre época/TOF con Lambert por tiro directo RK4 validado contra el motor Decimal (<2 m/s en v1/v2, llegada a 0,2 km); en geometría alineada recupera el óptimo de Hohmann a <1 %.
