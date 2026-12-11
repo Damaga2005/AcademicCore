@@ -1160,3 +1160,209 @@ def bielliptic_optimize_apogee(*, r1_m: Decimal, r2_m: Decimal,
               (hohmann.dv_total_m_s - best.dv_total_m_s) / hohmann.dv_total_m_s)
     return BiellipticOptimizationResult(rb_opt, best.dv_total_m_s,
                                         hohmann.dv_total_m_s, saving, iterations)
+
+def _solve3f(matrix, rhs):
+    aug = [list(matrix[i]) + [rhs[i]] for i in range(3)]
+    for col in range(3):
+        piv = max(range(col, 3), key=lambda r: abs(aug[r][col]))
+        if abs(aug[piv][col]) < 1e-300:
+            return None
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pv = aug[col][col]
+        aug[col] = [v / pv for v in aug[col]]
+        for row in range(3):
+            if row != col and aug[row][col] != 0.0:
+                factor = aug[row][col]
+                aug[row] = [aug[row][j] - factor * aug[col][j] for j in range(4)]
+    return [aug[i][3] for i in range(3)]
+
+
+def _lambert_float(r1v, r2v, tof, mu_f):
+    """Lambert por tiro directo (float): Newton/LM sobre v1 propagando
+    Kepler RK4 de paso fijo. Guess vis-viva con a=(r1+r2)/2 en el marco
+    perifocal de r1 (progrado). Devuelve (v1, v2) o None si no converge.
+    Verificado contra `lambert_p_iteration` del motor en tests."""
+    r1n = math.sqrt(sum(v * v for v in r1v))
+    r2n = math.sqrt(sum(v * v for v in r2v))
+    if r1n == 0.0 or r2n == 0.0 or tof <= 0:
+        return None
+    er = [v / r1n for v in r1v]
+    cross = (r1v[1] * r2v[2] - r1v[2] * r2v[1],
+             r1v[2] * r2v[0] - r1v[0] * r2v[2],
+             r1v[0] * r2v[1] - r1v[1] * r2v[0])
+    cn = math.sqrt(sum(v * v for v in cross))
+    if cn > 1e-12 * r1n * r2n:
+        h_dir = [v / cn for v in cross]
+    else:
+        h_dir = (0.0, 0.0, 1.0)
+    et = (h_dir[1] * er[2] - h_dir[2] * er[1],
+          h_dir[2] * er[0] - h_dir[0] * er[2],
+          h_dir[0] * er[1] - h_dir[1] * er[0])
+    a_guess = 0.5 * (r1n + r2n)
+    vt0 = math.sqrt(mu_f * max(2.0 / r1n - 1.0 / a_guess, 1e-18))
+    v_guess = [vt0 * et[i] for i in range(3)]
+
+    def prop(vv):
+        state = list(r1v) + list(vv)
+        n_steps = 400
+        h = tof / n_steps
+        for _ in range(n_steps):
+            def deriv(s):
+                rn = math.sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2])
+                f = -mu_f / (rn ** 3)
+                return [s[3], s[4], s[5], f * s[0], f * s[1], f * s[2]]
+
+            k1 = deriv(state)
+            s2 = [state[i] + 0.5 * h * k1[i] for i in range(6)]
+            k2 = deriv(s2)
+            s3 = [state[i] + 0.5 * h * k2[i] for i in range(6)]
+            k3 = deriv(s3)
+            s4 = [state[i] + h * k3[i] for i in range(6)]
+            k4 = deriv(s4)
+            state = [state[i] + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0
+                     for i in range(6)]
+        return state
+
+    def resid(vv):
+        s = prop(vv)
+        return [s[i] - r2v[i] for i in range(3)], s
+
+    tol_pos = max(1.0, 1e-9 * r2n)
+    u = list(v_guess)
+    r_vec, state_now = resid(u)
+    norm = math.sqrt(sum(v * v for v in r_vec))
+    lam = 1e-6
+    for _iter in range(40):
+        if norm < tol_pos:
+            return u, state_now[3:]
+        jac = [[0.0] * 3 for _ in range(3)]
+        for col in range(3):
+            pert = list(u)
+            pert[col] += 0.01
+            rp, _sp = resid(pert)
+            for row in range(3):
+                jac[row][col] = (rp[row] - r_vec[row]) / 0.01
+        accepted = False
+        for _try in range(14):
+            jtj = [[sum(jac[k][i] * jac[k][j] for k in range(3))
+                    for j in range(3)] for i in range(3)]
+            for i in range(3):
+                jtj[i][i] += lam * (abs(jtj[i][i]) + 1e-300)
+            rhs = [-sum(jac[k][i] * r_vec[k] for k in range(3)) for i in range(3)]
+            delta = _solve3f(jtj, rhs)
+            if delta is None:
+                lam *= 10.0
+                continue
+            cand = [u[i] + delta[i] for i in range(3)]
+            rc, state_c = resid(cand)
+            nc = math.sqrt(sum(v * v for v in rc))
+            if nc < norm:
+                u, r_vec, norm, state_now = cand, rc, nc, state_c
+                lam = max(lam / 3.0, 1e-12)
+                accepted = True
+                break
+            lam *= 10.0
+            if lam > 1e12:
+                break
+        if not accepted:
+            return None
+    return (u, state_now[3:]) if norm < 100 * tol_pos else None
+
+@dataclass(frozen=True)
+class PorkchopResult:
+    departure_time_s: Decimal
+    arrival_time_s: Decimal
+    tof_s: Decimal
+    vinf_departure_m_s: Decimal
+    vinf_arrival_m_s: Decimal
+    total_dv_m_s: Decimal
+    v1_vec_m_s: tuple
+    v2_vec_m_s: tuple
+    evaluations: int
+    hypotheses: tuple = ("planetas circulares coplanares progrados (datos)",
+                         "Lambert corto progrado por punto de rejilla",
+                         "búsqueda en rejilla + refinado por patrón")
+
+
+def lambert_porkchop_search(*, mu_m3_s2: Decimal, r1_m: Decimal, r2_m: Decimal,
+                            theta1_0_rad: Decimal, theta2_0_rad: Decimal,
+                            departure_start_s: Decimal, departure_end_s: Decimal,
+                            tof_min_s: Decimal, tof_max_s: Decimal,
+                            grid_step_s: Decimal) -> PorkchopResult:
+    """Porkchop lambertiano: minimiza |v∞ salida| + |v∞ llegada| sobre
+    (época de salida, TOF) con planetas circulares coplanares progrados
+    cuyos radios/fases iniciales son datos. Lambert flotante propio
+    (tiro directo RK4) validado contra `lambert_p_iteration` del
+    motor; refinado local por patrón tras la rejilla."""
+    mu = _pos(mu_m3_s2, "mu")
+    r1d = _pos(r1_m, "r1")
+    r2d = _pos(r2_m, "r2")
+    th1 = _dec(theta1_0_rad, "fase inicial planeta 1")
+    th2 = _dec(theta2_0_rad, "fase inicial planeta 2")
+    t0d = _dec(departure_start_s, "inicio ventana salida")
+    t1d = _dec(departure_end_s, "fin ventana salida")
+    tof_min = _pos(tof_min_s, "TOF mínimo")
+    tof_max = _pos(tof_max_s, "TOF máximo")
+    step_d = _pos(grid_step_s, "paso de rejilla")
+    if t1d < t0d or tof_max < tof_min:
+        raise ControlError(ControlStatus.INVALID, "ventanas de búsqueda vacías")
+    mu_f = float(mu)
+    r1f, r2f = float(r1d), float(r2d)
+    n1 = math.sqrt(mu_f / r1f ** 3)
+    n2 = math.sqrt(mu_f / r2f ** 3)
+    evaluations = 0
+
+    def evaluate(t_dep, tof):
+        nonlocal evaluations
+        evaluations += 1
+        a1 = float(th1) + n1 * t_dep
+        a2 = float(th2) + n2 * (t_dep + tof)
+        p1 = (r1f * math.cos(a1), r1f * math.sin(a1), 0.0)
+        p2 = (r2f * math.cos(a2), r2f * math.sin(a2), 0.0)
+        vp1 = (-n1 * p1[1], n1 * p1[0], 0.0)
+        vp2 = (-n2 * p2[1], n2 * p2[0], 0.0)
+        sol = _lambert_float(p1, p2, tof, mu_f)
+        if sol is None:
+            return None
+        v1v, v2v = sol
+        vi1 = math.sqrt(sum((v1v[i] - vp1[i]) ** 2 for i in range(3)))
+        vi2 = math.sqrt(sum((vp2[i] - v2v[i]) ** 2 for i in range(3)))
+        return (vi1 + vi2, vi1, vi2, v1v, v2v)
+
+    best = None
+    t_dep = float(t0d)
+    while t_dep <= float(t1d) + 1e-9:
+        tof = float(tof_min)
+        while tof <= float(tof_max) + 1e-9:
+            res = evaluate(t_dep, tof)
+            if res is not None and (best is None or res[0] < best[0][0]):
+                best = (res, t_dep, tof)
+            tof += float(step_d)
+        t_dep += float(step_d)
+    if best is None:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "sin transferencia lambertiana en la rejilla dada")
+    (_tot, _vi1, _vi2, _v1, _v2), b_dep, b_tof = best[0], best[1], best[2]
+    step_h = float(step_d)
+    for _round in range(14):
+        improved = False
+        for d_dep, d_tof in ((step_h, 0.0), (-step_h, 0.0), (0.0, step_h),
+                             (0.0, -step_h), (step_h, step_h), (step_h, -step_h),
+                             (-step_h, step_h), (-step_h, -step_h)):
+            cand_dep = b_dep + d_dep
+            cand_tof = b_tof + d_tof
+            if not (float(t0d) - 1e-9 <= cand_dep <= float(t1d) + 1e-9
+                    and float(tof_min) - 1e-9 <= cand_tof <= float(tof_max) + 1e-9):
+                continue
+            res = evaluate(cand_dep, cand_tof)
+            if res is not None and res[0] < best[0][0]:
+                best = (res, cand_dep, cand_tof)
+                improved = True
+        if not improved:
+            step_h *= 0.5
+    (total, vi1, vi2, v1v, v2v), b_dep, b_tof = best
+    return PorkchopResult(
+        Decimal(str(b_dep)), Decimal(str(b_dep + b_tof)), Decimal(str(b_tof)),
+        Decimal(str(vi1)), Decimal(str(vi2)), Decimal(str(total)),
+        tuple(Decimal(str(v)) for v in v1v),
+        tuple(Decimal(str(v)) for v in v2v), evaluations)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 4 porkchop lambertiano (62ª capa)
+
+- `lambert_porkchop_search`: mínimo de Δv sobre época/TOF con Lambert por tiro directo RK4 validado contra el motor Decimal (<2 m/s en v1/v2, llegada a 0,2 km); en geometría alineada recupera el óptimo de Hohmann a <1 %.
+- Solver porkchop en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 4 optimizador bielíptico; halo retirado tras intento (61ª capa)
 
 - `bielliptic_optimize_apogee`: mínimo del Δv bielíptico por búsqueda áurea en log(rb), validado contra rejilla densa independiente y la asíntota (√2−1)(vc1+vc2) (error 0,0001 %); ratio 20 ahorra 5,2 % vs Hohmann.
