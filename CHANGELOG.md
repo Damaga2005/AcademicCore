@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: grupo soldado con flexión fuera del plano (18ª capa)
+
+- 'weld_rectangular_group_bending': axil+Mx/My por primeros principios sobre la línea de garganta; validado contra integración numérica del perímetro (<1e-6).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: validación oficial GATE 2025 (17ª capa, ronda 9)
 
 - Papers/claves EC-AE 2025 oficiales (IIT Roorkee) con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2025.md; 3 casos por el motor (dmin EC Q33, elipse dos radios AE Q53, inyectores AE Q63). AE Q32 descartado con motivo (entrada inversa).

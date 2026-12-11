@@ -3578,6 +3578,76 @@ def fem_hex20_3d(*, nodes: tuple, elements: tuple,
         tuple(_D(str(disp[3 * i + k])) for k in range(3)) for i in range(n_nodes))
     return FemHex20Result(disp_triples, tuple(stresses), reactions)
 
+# --- Grupo soldado rectangular con flexión fuera del plano ---------------------------------------
+
+@dataclass(frozen=True)
+class WeldBendingResult:
+    throat_area_m2: Decimal
+    section_modulus_x_m3: Decimal
+    section_modulus_y_m3: Decimal
+    max_tensile_stress_pa: Decimal
+    max_compressive_stress_pa: Decimal
+    critical_point_m: tuple
+    utilization: object  # Decimal si se da admisible; None en caso contrario
+
+
+def weld_rectangular_group_bending(*, width_m: object, depth_m: object,
+                                   throat_m: object, axial_tension_n: object = _D(0),
+                                   bending_moment_x_n_m: object = _D(0),
+                                   bending_moment_y_n_m: object = _D(0),
+                                   allowable_tensile_pa: object = None) -> WeldBendingResult:
+    """Grupo soldado rectangular cerrado bajo axil y flexión fuera del plano.
+
+    Tensión normal en la garganta σ(x,y) = P/A_g + Mx·y/(g·Ix) + My·x/(g·Iy),
+    con A_g = g·perímetro e Ix = g·∫y²ds, Iy = g·∫x²ds sobre los 4 cordones
+    (b × d, garganta g como dato). Máximos en las esquinas (σ lineal).
+    Declarado: sin cortante directo en el plano (úsese
+    ``weld_rectangular_group``) ni concentración en esquinas; método de la
+    línea de garganta (primeros principios), no tabla de código.
+    """
+    b = _pos(width_m, "ancho b")
+    d = _pos(depth_m, "profundidad d")
+    t = _pos(throat_m, "garganta g")
+    force_p = _dec(axial_tension_n, "tracción axial")
+    moment_x = _dec(bending_moment_x_n_m, "momento Mx")
+    moment_y = _dec(bending_moment_y_n_m, "momento My")
+    allow = _pos(allowable_tensile_pa, "admisible") if allowable_tensile_pa is not None else None
+    ctx = make_context()
+    perimeter = ctx.multiply(2, ctx.add(b, d))
+    throat_area = ctx.multiply(t, perimeter)
+    b2 = ctx.multiply(b, b)
+    d2 = ctx.multiply(d, d)
+    # ∫y²ds: horizontales 2·b·(d/2)² = b·d²/2; verticales 2·d³/12 = d³/6.
+    i_line_x = ctx.add(ctx.divide(ctx.multiply(b, d2), 2),
+                       ctx.divide(ctx.multiply(d2, d), 6))
+    i_line_y = ctx.add(ctx.divide(ctx.multiply(d, b2), 2),
+                       ctx.divide(ctx.multiply(b2, b), 6))
+    i_x = ctx.multiply(t, i_line_x)
+    i_y = ctx.multiply(t, i_line_y)
+    sigma_axial = ctx.divide(force_p, throat_area)
+    hb = ctx.divide(b, 2)
+    hd = ctx.divide(d, 2)
+    best_max = None
+    best_min = None
+    for sx in (1, -1):
+        for sy in (1, -1):
+            x_c = ctx.multiply(hb, sx)
+            y_c = ctx.multiply(hd, sy)
+            sigma = ctx.add(
+                ctx.add(sigma_axial, ctx.divide(ctx.multiply(moment_x, y_c), i_x)),
+                ctx.divide(ctx.multiply(moment_y, x_c), i_y))
+            if best_max is None or sigma > best_max[0]:
+                best_max = (sigma, (x_c, y_c))
+            if best_min is None or sigma < best_min[0]:
+                best_min = (sigma, (x_c, y_c))
+    max_tension, crit = best_max
+    min_stress = best_min[0]
+    util = ctx.divide(max_tension, allow) if allow is not None else None
+    sec_x = ctx.divide(i_x, hd)
+    sec_y = ctx.divide(i_y, hb)
+    return WeldBendingResult(throat_area, sec_x, sec_y, max_tension,
+                             min_stress, crit, util)
+
 # --- Unión atornillada pretensada (precarga + flexión fuera del plano) ---------------------------
 
 @dataclass(frozen=True)

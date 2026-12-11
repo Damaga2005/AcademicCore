@@ -314,6 +314,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - AE Q32 (etapas idénticas) no incorporado con motivo: la entrada del motor necesita Δv/ε que el enunciado no da (producir la cantidad exigiría derivar en el test).
 - Entradas nuevas: `minimum_distance_from_generator_matrix` (satcom), `injector_thrust` (rocket) y `orbita_desde_dos_radios` (problems). Sin cambios de inventario ni de conteos (64 ítems, 14 pendientes; NO CERTIFICADO).
 
+### Ampliación 18 (2026-12-11): grupo soldado con flexión fuera del plano
+
+- 'weld_rectangular_group_bending': axil + Mx/My fuera del plano por primeros principios (σ lineal en la garganta desde ∫y²ds/∫x²ds de los 4 cordones), complementando al grupo cortante/torsor de la capa 12. Validado contra integración numérica independiente del perímetro (área, Ix, Iy y tensiones de esquina a <1e-6). Sin cortante en el plano combinado (declarado; se compone con la capa 12).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
