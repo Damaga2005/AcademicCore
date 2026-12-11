@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 56 (2026-12-11): ronda 27, cursos con solución ya incorporados o sin cierre contra el motor
+
+- ASU MAE462 Lectures 8–9 re-descargadas: su ejemplo combinado i+Ω es la evidencia ya existente de AM-04b y el bielíptico la de AM-09; la teoría de reparto óptimo no trae numérico nuevo para AM-16.
+- Princeton MAE342 L4: simbólico sin ejemplo completo. EURASIP 2024 (Saleh↔Volterra): tabla γ sin coeficientes α/β de Saleh impresos ni función de motor para el matching; PH-14b intacto.
+- Detalle en BUSQUEDA (ronda 27). 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
 ### Ampliación 55 (2026-12-11): cierre total de lo empezado en esta rama
 
 - Esta rama (`aero/cert-a04-a07`, capas 39–55) se integra en `main` vía PR y merge, como las integraciones anteriores de AerospaceLab. Es el último commit de la rama; el historial de `main` registra el merge.

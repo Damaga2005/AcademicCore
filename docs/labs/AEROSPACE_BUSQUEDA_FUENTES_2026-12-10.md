@@ -455,6 +455,29 @@ agotado también por sinónimos.
 - **0 promociones.** Sin una fuente oficial nueva con par completo
   (o una aportada por el titular), los 65 pendientes no pueden cambiar
   de estado sin inventar evidencia.
+## Vigesimoséptima ronda (2026-12-11): cursos universitarios con solución (ASU/Princeton/EURASIP), sin casos nuevos
+
+Búsqueda vía navegador integrado (los buscadores por HTTP están bloqueados
+desde este entorno) sobre problemas con solución impresa en cursos:
+
+- **ASU MAE462 (M. Peet) Lectures 8–9** (`control.asu.edu`, SHA256
+  `07005a29…` y `0fbabc46…`): el ejemplo numérico combinado i+Ω
+  (55°→40°, Ω 0°→45°, a=1.8ER, θ=35,74°, Δv=0,457 ER/TU) y el bielíptico
+  191 km→376310 km (r*=80ER, Δv₁≈0,4 ER/TU) ya son la evidencia de AM-04b
+  (`test_aero_validacion_oficial_asu_plano.py`) y AM-09
+  (`test_aero_validacion_oficial_asu_bieliptica.py`), incorporados en
+  rondas anteriores. La teoría de reparto óptimo de plano entre quemados
+  no trae ejemplo numérico nuevo para AM-16.
+- **Princeton MAE342 Lecture 4** (Stengel): fórmulas simbólicas de
+  Hohmann y guiado por gravedad, sin ejemplo numérico completo nuevo.
+- **EURASIP 2024 (Saleh↔Volterra)**: publica la tabla de coeficientes
+  óptimos γ₁,γ₃ del modelo polinomial casado, pero no imprime los
+  coeficientes α/β de Saleh usados ni define un problema cerrable con el
+  motor de PH-14b (AM/AM-AM/PM y compresión 1 dB). Sin promoción.
+
+**0 promociones.** Las fuentes de curso con solución para estos alcances
+ya estaban incorporadas (ASU) o no cierran contra el motor (Princeton
+simbólico, EURASIP sin coeficientes de Saleh impresos).
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
