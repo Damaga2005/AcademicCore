@@ -1409,6 +1409,22 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "fibra_dispersion_modal": {"n1": 1.46, "n2": 1.45, "radio_nucleo_m": 4e-06, "lambda_vacio_m": 1.55e-06, "longitud_m": 10000.0, "delta_lambda_nm": 0.1, "D_cromatica_ps_nm_km": 17.0},
     "enlace_optico_modulado": {"potencia_fuente_dBm": 0.0, "atenuacion_fibra_dB": 2.0, "perdida_insercion_dB": 1.5, "ganancia_dB": 0.0, "profundidad_modulacion": 0.5, "responsividad_A_W": 0.9},
 
+    # Cierre oleada 2: cobertura clasica (mecanica/fluidos/termo/ondas/optica/superconductor)
+    "equilibrio_general_2d": {"fuerzas_conocidas_N": [[0.0, -500.0]], "direcciones": [[-0.8, 0.6], [0.8, 0.6]]},
+    "tensor_inercia_rotacion_3d": {"masa_kg": 10.0, "a_m": 2.0, "b_m": 1.0, "c_m": 0.5, "omega_rad_s": [1.0, 2.0, 3.0]},
+    "fuerza_hidrostatica_plana": {"densidad_kg_m3": 1000.0, "g_m_s2": 9.81, "ancho_m": 2.0, "longitud_m": 3.0, "profundidad_centroide_m": 2.0, "angulo_inclinacion_grados": 60.0},
+    "perdida_carga_darcy": {"modo": "laminar", "diametro_m": 0.1, "longitud_m": 50.0, "velocidad_m_s": 0.01, "densidad_kg_m3": 1000.0, "viscosidad_dinamica_pa_s": 0.001, "g_m_s2": 9.81},
+    "elasticidad_poisson_corte": {"E_Pa": 200000000000.0, "coeficiente_poisson": 0.3, "tension_axial_Pa": 100000000.0, "tension_cortante_Pa": 50000000.0},
+    "destruccion_exergia_proceso": {"T0_K": 300.0, "generacion_entropia_JK": 2.0, "exergia_entrada_J": 10000.0, "exergia_salida_J": 9000.0, "trabajo_util_J": 400.0},
+    "ciclos_termicos_avanzados": {"modo": "diesel", "T1_K": 300.0, "relacion_compresion": 18.0, "relacion_corte": 2.0, "gamma": 1.4, "R_J_kgK": 287.0},
+    "cambio_fase_energia": {"m_kg": 1.0, "cp_liquido_J_kgK": 4186.0, "T_inicial_K": 293.0, "T_fusion_K": 373.0, "calor_latente_J_kg": 2257000.0, "cp_vapor_J_kgK": 1996.0, "T_final_K": 393.0},
+    "intercambiador_calor_ntu": {"tipo_flujo": "contracorriente", "m_caliente_kg_s": 1.0, "cp_caliente_J_kgK": 4180.0, "m_frio_kg_s": 1.5, "cp_frio_J_kgK": 4180.0, "UA_WK": 5000.0, "T_caliente_in_K": 350.0, "T_frio_in_K": 300.0},
+    "ondas_dispersion_viga": {"E_Pa": 200000000000.0, "I_m4": 1e-06, "rhoA_kg_m": 7.85, "k_m1": 10.0},
+    "acustica_potencia_directividad": {"presion_rms_Pa": 0.063, "distancia_m": 1.0, "densidad_kg_m3": 1.2, "velocidad_sonido_m_s": 343.0, "factor_directividad": 2.0},
+    "instrumentos_opticos_aumentos": {"modo": "telescopio", "focal_objetivo_m": 1.0, "focal_ocular_m": 0.05},
+    "superconductor_criticos": {"Tc_K": 9.0, "T_K": 4.0, "Bc0_T": 0.1, "lambda0_nm": 40.0, "B_aplicado_T": 0.01},
+    "mareas_potencial_efectivo": {"M_fuente_kg": 7.35e22, "distancia_m": 3.84e8, "radio_cuerpo_m": 6371000.0},
+
 }
 
 

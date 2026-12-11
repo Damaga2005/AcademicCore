@@ -17,6 +17,7 @@ from academic_core.domain.circuits.physics import (
     capacitat,
     cinematica,
     cinematica_elemental,
+    cobertura_clasica,
     cobertura_fundamental,
     clasica_motor,
     colisiones,
@@ -79,6 +80,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "curva_peraltada_rozamiento": dinamica.curva_peraltada_rozamiento,
     "escalera_apoyada_estatica": dinamica.escalera_apoyada_estatica,
     "viga_biapoyada_cargas": cobertura_fundamental.viga_biapoyada_cargas,
+    "equilibrio_general_2d": cobertura_clasica.equilibrio_general_2d,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -119,6 +121,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "rodadura_plano_inclinado": solido_rigido.rodadura_plano_inclinado,
     "frenado_zapata_cilindro": solido_rigido.frenado_zapata_cilindro,
     "atwood_con_inercia_polea": solido_rigido.atwood_con_inercia_polea,
+    "tensor_inercia_rotacion_3d": cobertura_clasica.tensor_inercia_rotacion_3d,
     "cilindro_deslizamiento_a_rodadura": solido_rigido.cilindro_deslizamiento_a_rodadura,
 
     # 9. Conservación de Energía y Colisiones (UPC Tema B.3)
@@ -135,6 +138,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "radiacion_stefan_boltzmann": transferencia_calor.radiacion_stefan_boltzmann,
     "ley_desplazamiento_wien": transferencia_calor.ley_desplazamiento_wien,
     "conveccion_termica": transferencia_calor.conveccion_termica,
+    "intercambiador_calor_ntu": cobertura_clasica.intercambiador_calor_ntu,
 
     # 11. Termodinámica Clásica y Procesos de Gases Ideales (UPC Temas C.1, C.3, C.4, C.5)
     "gas_ideal_estado": termodinamica.gas_ideal_estado,
@@ -142,7 +146,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "proceso_termodinamico": termodinamica.proceso_termodinamico,
     "ciclo_carnot": termodinamica.ciclo_carnot,
     "exergia_flujo_gas_ideal": cobertura_fundamental.exergia_flujo_gas_ideal,
+    "destruccion_exergia_proceso": cobertura_clasica.destruccion_exergia_proceso,
     "ciclo_otto": termodinamica.ciclo_otto,
+    "ciclos_termicos_avanzados": cobertura_clasica.ciclos_termicos_avanzados,
+    "cambio_fase_energia": cobertura_clasica.cambio_fase_energia,
     "oscilaciones_piston_gas": termodinamica.oscilaciones_piston_gas,
 
     # 12. Entropía y Mecánica Estadística de Maxwell-Boltzmann (UPC Temas C.5, C.6)
@@ -290,12 +297,15 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_ona_mecanica_corda": acustica_ones.calculadora_ona_mecanica_corda,
     "calculadora_acustica_i_decibels": acustica_ones.calculadora_acustica_i_decibels,
     "calculadora_ones_estacionaries_tubs": acustica_ones.calculadora_ones_estacionaries_tubs,
+    "ondas_dispersion_viga": cobertura_clasica.ondas_dispersion_viga,
     "calculadora_doppler_acustic": acustica_ones.calculadora_doppler_acustic,
+    "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
 
     # 28. Óptica Geométrica y Trazado Matricial ABCD
     "calculadora_snell_reflexio_total": optica_geometrica_abcd.calculadora_snell_reflexio_total,
     "calculadora_lents_primes_i_dioptres": optica_geometrica_abcd.calculadora_lents_primes_i_dioptres,
     "calculadora_optica_matricial_abcd": optica_geometrica_abcd.calculadora_optica_matricial_abcd,
+    "instrumentos_opticos_aumentos": cobertura_clasica.instrumentos_opticos_aumentos,
 
     # 29. Óptica Ondulatoria, Interferencia, Difracción y Polarización
     "calculadora_interferencia_young_films": optica_ondulatoria.calculadora_interferencia_young_films,
@@ -314,13 +324,18 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "heterounion_bandas": estado_solido.heterounion_bandas,
     "recombinacion_srh": estado_solido.recombinacion_srh,
     "contacto_metal_semiconductor": estado_solido.contacto_metal_semiconductor,
+    "superconductor_criticos": cobertura_clasica.superconductor_criticos,
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
+    "mareas_potencial_efectivo": cobertura_clasica.mareas_potencial_efectivo,
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
     "calculadora_hidrodinamica_bernoulli_poiseuille": gravitacio_i_fluids.calculadora_hidrodinamica_bernoulli_poiseuille,
     "elasticidad_deformacion": cobertura_fundamental.elasticidad_deformacion,
+    "fuerza_hidrostatica_plana": cobertura_clasica.fuerza_hidrostatica_plana,
+    "perdida_carga_darcy": cobertura_clasica.perdida_carga_darcy,
+    "elasticidad_poisson_corte": cobertura_clasica.elasticidad_poisson_corte,
 
     # 32. Incidencia de Ondas, Guías de Ondas Metálicas y Dieléctricas Planas (Slabs)
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,

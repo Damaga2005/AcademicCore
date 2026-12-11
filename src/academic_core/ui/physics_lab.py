@@ -52,6 +52,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "friccion_viscosa_1d", "impulso_y_momento_lineal", "calculadora_dinamica_newton_general",
         "curva_peraltada_rozamiento", "escalera_apoyada_estatica",
         "viga_biapoyada_cargas",
+        "equilibrio_general_2d",
     )),
     ("03 · Trabajo, Energía y Conservación", (
         "calculadora_energia_pozo_potencial_general", "trabajo_y_potencia", "trabajo_circulacion_poligonal",
@@ -65,7 +66,8 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "colision_masa_pesada", "choque_con_muelle_1d",
     )),
     ("05 · Rotación y Sólido Rígido", (
-        "calculadora_solido_rigido_rodadura_general", "momento_cinetico_particula", "momento_fuerza_y_fuerzas_centrales",
+        "calculadora_solido_rigido_rodadura_general",
+        "tensor_inercia_rotacion_3d", "momento_cinetico_particula", "momento_fuerza_y_fuerzas_centrales",
         "rotacion_radio_variable", "momento_inercia_geometrias", "teorema_steiner",
         "momento_inercia_compuesto", "rodadura_rueda", "rodadura_billar",
         "rodadura_plano_inclinado", "frenado_zapata_cilindro", "atwood_con_inercia_polea",
@@ -73,10 +75,12 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("06 · Oscilaciones y Ondas Mecánicas", (
         "oscilador_armonico_simple", "oscilador_amortiguado", "calculadora_ona_mecanica_corda",
-        "calculadora_ones_estacionaries_tubs", "oscilador_forzado_estacionario", "calculadora_vibracions_ones_harmonica_optica",
+        "calculadora_ones_estacionaries_tubs",
+        "ondas_dispersion_viga", "oscilador_forzado_estacionario", "calculadora_vibracions_ones_harmonica_optica",
     )),
     ("07 · Acústica y Efecto Doppler", (
         "calculadora_acustica_i_decibels", "calculadora_doppler_acustic",
+        "acustica_potencia_directividad",
     )),
     ("08 · Termodinámica y Transferencia de Calor", (
         "radiacion_stefan_boltzmann", "calculadora_termodinamica_processos_cicles_general", "equilibrio_termico_contacto",
@@ -87,11 +91,15 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "distribucion_maxwell_boltzmann_velocidades", "distribucion_maxwell_boltzmann_energias", "atmosfera_barometrica_distribucion",
         "niveles_poblacion_boltzmann",
         "exergia_flujo_gas_ideal",
+        "destruccion_exergia_proceso", "ciclos_termicos_avanzados",
+        "intercambiador_calor_ntu", "cambio_fase_energia",
     )),
     ("09 · Gravitación, Órbitas y Mecánica de Fluidos", (
         "calculadora_gravitacio_kepler_orbites", "calculadora_maniobres_hohmann", "calculadora_hidrostatica_arquimedes",
         "calculadora_hidrodinamica_bernoulli_poiseuille", "calculadora_camp_gravitatori_newtonia",
         "elasticidad_deformacion",
+        "elasticidad_poisson_corte",
+        "fuerza_hidrostatica_plana", "perdida_carga_darcy", "mareas_potencial_efectivo",
     )),
     ("10 · Electrostática y Potencial", (
         "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson", "canvi_base_cilindriques_esferiques",
@@ -138,6 +146,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("16 · Óptica Geométrica y Matricial ABCD", (
         "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres", "calculadora_optica_matricial_abcd",
+        "instrumentos_opticos_aumentos",
     )),
     ("17 · Óptica Ondulatoria y Polarización", (
         "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster",
@@ -149,6 +158,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "semiconductor_canonico", "banda_parabolica_dos",
         "transporte_semiconductor_canonico", "union_pn_canonica", "heterounion_bandas",
         "recombinacion_srh", "contacto_metal_semiconductor",
+        "superconductor_criticos",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (
         "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",

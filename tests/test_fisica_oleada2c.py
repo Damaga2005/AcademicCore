@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: MIT
+"""Cierre de la oleada 2 (cobertura clasica): equilibrio general, tensor,
+hidrostatica plana, Darcy, Poisson, destruccion de exergia, ciclos
+avanzados, NTU, dispersion en viga, acustica, instrumentos,
+superconductor, mareas y cambio de fase.
+
+Valores esperados recomputados desde las formulas declaradas (regresiones
+de comportamiento, no validacion oficial).
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from academic_core.domain.circuits.physics import muestras
+from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+from academic_core.domain.circuits.physics.enunciado import proponer_borrador
+
+
+def _calc(op, entrada=None):
+    datos = dict(muestras.MUESTRAS[op]) if entrada is None else entrada
+    return calcular({"operacion": op, "entrada": datos})
+
+
+def test_equilibrio_general_2d():
+    r = _calc("equilibrio_general_2d")
+    assert r.ok
+    assert r.valores["magnitud_1_N"] == pytest.approx(500.0 / 1.2)
+    assert r.valores["magnitud_2_N"] == pytest.approx(500.0 / 1.2)
+    with pytest.raises(Exception):
+        _calc("equilibrio_general_2d", {
+            "fuerzas_conocidas_N": [[0.0, -500.0]],
+            "direcciones": [[1.0, 0.0], [2.0, 0.0]]})
+
+
+def test_tensor_inercia_rotacion_3d():
+    r = _calc("tensor_inercia_rotacion_3d")
+    assert r.ok
+    assert r.valores["Ixx_kg_m2"] == pytest.approx(10.0 * (1.0 + 0.25) / 12.0)
+    assert r.valores["Izz_kg_m2"] == pytest.approx(10.0 * (4.0 + 1.0) / 12.0)
+    assert r.valores["Lx"] == pytest.approx(r.valores["Ixx_kg_m2"] * 1.0)
+    assert r.valores["energia_rotacional_J"] == pytest.approx(
+        0.5 * (r.valores["Ixx_kg_m2"] + 4.0 * r.valores["Iyy_kg_m2"] + 9.0 * r.valores["Izz_kg_m2"]))
+
+
+def test_fuerza_hidrostatica_plana():
+    r = _calc("fuerza_hidrostatica_plana")
+    assert r.ok
+    assert r.valores["fuerza_N"] == pytest.approx(1000.0 * 9.81 * 2.0 * 6.0)
+    yc = 2.0 / math.sin(math.radians(60.0))
+    yp_esp = yc + (2.0 * 27.0 / 12.0) / (yc * 6.0)
+    assert r.valores["centro_presion_desde_superficie_m"] == pytest.approx(yp_esp)
+
+
+def test_perdida_carga_darcy_laminar_y_turbulento():
+    r = _calc("perdida_carga_darcy")
+    assert r.ok
+    assert r.valores["numero_reynolds"] == pytest.approx(1000.0)
+    assert r.valores["factor_friccion"] == pytest.approx(0.064)
+    assert r.valores["caida_presion_Pa"] == pytest.approx(
+        32.0 * 0.001 * 50.0 * 0.01 / 0.01)
+    rt = _calc("perdida_carga_darcy", {
+        "modo": "turbulento", "diametro_m": 0.1, "longitud_m": 50.0,
+        "velocidad_m_s": 2.0, "densidad_kg_m3": 1000.0,
+        "viscosidad_dinamica_pa_s": 0.001, "g_m_s2": 9.81, "factor_friccion": 0.02})
+    assert rt.ok
+    assert rt.valores["perdida_carga_m"] == pytest.approx(0.02 * 500.0 * 4.0 / (2 * 9.81))
+
+
+def test_elasticidad_poisson_corte():
+    r = _calc("elasticidad_poisson_corte")
+    assert r.ok
+    assert r.valores["modulo_corte_G_Pa"] == pytest.approx(200e9 / (2 * 1.3))
+    assert r.valores["modulo_bulk_K_Pa"] == pytest.approx(200e9 / (3 * 0.4))
+    assert r.valores["deformacion_lateral"] == pytest.approx(-0.3 * 5e-4)
+    with pytest.raises(Exception):
+        _calc("elasticidad_poisson_corte", {
+            "E_Pa": 200e9, "coeficiente_poisson": 0.5,
+            "tension_axial_Pa": 1e8, "tension_cortante_Pa": 0.0})
+
+
+def test_destruccion_exergia_gouy_stodola():
+    r = _calc("destruccion_exergia_proceso")
+    assert r.ok
+    assert r.valores["destruccion_exergia_J"] == pytest.approx(600.0)
+    assert r.valores["destruccion_por_balance_J"] == pytest.approx(600.0)
+
+
+def test_ciclos_diesel_brayton_stirling():
+    r = _calc("ciclos_termicos_avanzados")
+    assert r.ok
+    gamma, r_comp, alfa = 1.4, 18.0, 2.0
+    eta_esp = 1.0 - r_comp ** (1 - gamma) * ((alfa ** gamma - 1) / (gamma * (alfa - 1)))
+    assert r.valores["rendimiento"] == pytest.approx(eta_esp)
+    rb = _calc("ciclos_termicos_avanzados", {
+        "modo": "brayton", "T1_K": 300.0, "relacion_presiones": 8.0,
+        "T3_K": 1400.0, "gamma": 1.4, "cp_J_kgK": 1005.0})
+    assert rb.ok
+    assert rb.valores["rendimiento"] == pytest.approx(1.0 - 8.0 ** (-0.4 / 1.4))
+    rs = _calc("ciclos_termicos_avanzados", {
+        "modo": "stirling", "T_caliente_K": 650.0, "T_fria_K": 300.0,
+        "Q_caliente_J": 10000.0, "gamma": 1.4})
+    assert rs.valores["rendimiento"] == pytest.approx(1 - 300 / 650)
+    assert rs.valores["trabajo_neto_J_kg"] == pytest.approx(10000 * (1 - 300 / 650))
+
+
+def test_intercambiador_ntu_contracorriente():
+    r = _calc("intercambiador_calor_ntu")
+    assert r.ok
+    ch, cc = 4180.0, 6270.0
+    cr = ch / cc
+    ntu = 5000.0 / ch
+    exp_term = math.exp(-ntu * (1 - cr))
+    eps = (1 - exp_term) / (1 - cr * exp_term)
+    assert r.valores["efectividad"] == pytest.approx(eps)
+    assert r.valores["Q_W"] == pytest.approx(eps * ch * 50.0)
+
+
+def test_ondas_dispersion_viga():
+    r = _calc("ondas_dispersion_viga")
+    assert r.ok
+    omega = math.sqrt(200e9 * 1e-6 / 7.85) * 100.0
+    assert r.valores["omega_rad_s"] == pytest.approx(omega)
+    assert r.valores["velocidad_grupo_m_s"] == pytest.approx(2 * omega / 10.0)
+
+
+def test_acustica_potencia_directividad():
+    r = _calc("acustica_potencia_directividad")
+    assert r.ok
+    inten = 0.063 ** 2 / (1.2 * 343.0)
+    assert r.valores["intensidad_W_m2"] == pytest.approx(inten)
+    assert r.valores["potencia_fuente_W"] == pytest.approx(inten * 4 * math.pi / 2.0)
+    assert r.valores["nivel_presion_dB"] == pytest.approx(20 * math.log10(0.063 / 20e-6), rel=1e-9)
+
+
+def test_instrumentos_opticos_aumentos():
+    r = _calc("instrumentos_opticos_aumentos")
+    assert r.ok and r.valores["aumento"] == pytest.approx(-20.0)
+    rl = _calc("instrumentos_opticos_aumentos", {
+        "modo": "lupa", "focal_m": 0.05, "distancia_observacion_m": 0.25})
+    assert rl.valores["aumento"] == pytest.approx(6.0)
+    rm = _calc("instrumentos_opticos_aumentos", {
+        "modo": "microscopio", "focal_objetivo_m": 0.01, "focal_ocular_m": 0.05,
+        "distancia_tubo_m": 0.16, "distancia_observacion_m": 0.25})
+    assert rm.valores["aumento"] == pytest.approx(-96.0)
+
+
+def test_superconductor_criticos():
+    r = _calc("superconductor_criticos")
+    assert r.ok
+    assert r.valores["Bc_T"] == pytest.approx(0.1 * (1 - (4 / 9) ** 2))
+    assert r.valores["lambda_L_T_nm"] == pytest.approx(40.0 / math.sqrt(1 - (4 / 9) ** 4))
+    assert "superconductor" in r.valores["estado"]
+    with pytest.raises(Exception):
+        _calc("superconductor_criticos", {
+            "Tc_K": 9.0, "T_K": 9.5, "Bc0_T": 0.1, "lambda0_nm": 40.0, "B_aplicado_T": 0.01})
+
+
+def test_mareas_y_cambio_de_fase():
+    r = _calc("mareas_potencial_efectivo")
+    g = _cte("G")
+    assert r.valores["aceleracion_marea_axial_m_s2"] == pytest.approx(
+        2 * g * 7.35e22 * 6371000.0 / 3.84e8 ** 3)
+    rf = _calc("cambio_fase_energia")
+    assert rf.ok
+    assert rf.valores["Q_total_J"] == pytest.approx(
+        4186.0 * 80.0 + 2257000.0 + 1996.0 * 20.0)
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ("Calcula el tensor de inercia de una caja y su energia de rotacion en 3D.",
+     "tensor_inercia_rotacion_3d"),
+    ("Perdida de carga por Darcy Weisbach en una tuberia en regimen laminar.",
+     "perdida_carga_darcy"),
+    ("Intercambiador de calor en contracorriente por el metodo NTU: efectividad y Q.",
+     "intercambiador_calor_ntu"),
+    ("Dispersion en una viga Euler-Bernoulli: velocidad de fase y de grupo.",
+     "ondas_dispersion_viga"),
+])
+def test_enunciado_recomienda_cierre_clasico(texto, esperado):
+    assert proponer_borrador(texto).operacion == esperado

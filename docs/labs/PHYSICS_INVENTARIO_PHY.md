@@ -225,6 +225,20 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `fibra_optica_parametros` | `cobertura_fundamental.py` | PHY-PHO-002 | EXISTENTE-CÓDIGO |
 | `semiconductor_canonico` | `cobertura_fundamental.py` | PHY-MAT-001 | EXISTENTE-CÓDIGO |
 | `banda_parabolica_dos` | `cobertura_fundamental.py` | PHY-SEM-001 | EXISTENTE-CÓDIGO |
+| `acustica_potencia_directividad` | `cobertura_clasica.py` | PHY-ACU-001 | EXISTENTE-CÓDIGO |
+| `intercambiador_calor_ntu` | `cobertura_clasica.py` | PHY-CAL-001 | EXISTENTE-CÓDIGO |
+| `elasticidad_poisson_corte` | `cobertura_clasica.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
+| `fuerza_hidrostatica_plana` | `cobertura_clasica.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
+| `perdida_carga_darcy` | `cobertura_clasica.py` | PHY-FLU-002 | EXISTENTE-CÓDIGO |
+| `mareas_potencial_efectivo` | `cobertura_clasica.py` | PHY-GRA-001 | EXISTENTE-CÓDIGO |
+| `superconductor_criticos` | `cobertura_clasica.py` | PHY-MAT-004 | EXISTENTE-CÓDIGO |
+| `equilibrio_general_2d` | `cobertura_clasica.py` | PHY-MEC-002 | EXISTENTE-CÓDIGO |
+| `tensor_inercia_rotacion_3d` | `cobertura_clasica.py` | PHY-MEC-006 | EXISTENTE-CÓDIGO |
+| `instrumentos_opticos_aumentos` | `cobertura_clasica.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
+| `cambio_fase_energia` | `cobertura_clasica.py` | PHY-TER-001 | EXISTENTE-CÓDIGO |
+| `ciclos_termicos_avanzados` | `cobertura_clasica.py` | PHY-TER-002 | EXISTENTE-CÓDIGO |
+| `destruccion_exergia_proceso` | `cobertura_clasica.py` | PHY-TER-002 | EXISTENTE-CÓDIGO |
+| `ondas_dispersion_viga` | `cobertura_clasica.py` | PHY-WAV-002 | EXISTENTE-CÓDIGO |
 ## B. Símbolos públicos no-operación (contrato, catálogos, corrector, enunciado, inventario)
 
 | Símbolo | Fichero | PHY-ID |
