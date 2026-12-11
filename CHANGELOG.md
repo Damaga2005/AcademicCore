@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: utilidades de enunciados GATE 2019 (29ª capa, ronda 16)
+
+- Papers EC/AE 2019 escaneados leídos por OCR; sin clave oficial accesible (portal 2019 caído, archivo sin claves 2019): ninguna validación incorporada.
+- Entradas ORACULO nuevas: delta_v_from_burnout_mass y linear_codeword_from_examples, con tests de consistencia etiquetados como no oficiales.
+- Sin cambios de inventario (64 ítems, 14 pendientes; NO CERTIFICADO).
+
 ## 2026-12-11 — AerospaceLab: validación oficial GATE 2021 con OCR (28ª capa, ronda 15)
 
 - RapidOCR instalado: barridos EC/AE 2021 escaneados completos; 4 casos por el motor (campo antena EC Q55, propelente AE Q8, velocidad circular AE Q25, Isp tobera AE Q44) con claves cruzadas.

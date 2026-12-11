@@ -1226,6 +1226,62 @@ def block_decoder_success_probability(*, block_length: int, correction_capabilit
         block_length=block_length, correction_capability=correction_capability,
         crossover_probability=crossover_probability))
 
+
+def linear_codeword_from_examples(message: str, examples: tuple) -> str:
+    """Palabra de código de un mensaje dada por pares mensaje→código de un código lineal.
+
+    Resuelve sobre GF(2): expresa el mensaje como combinación XOR de los
+    mensajes de ejemplo (base lineal por bit pivote) y aplica la misma
+    combinación a las palabras. Si el mensaje no está en el span de los
+    ejemplos, UNSUPPORTED (el código no queda determinado)."""
+    if not isinstance(message, str) or not message or any(c not in "01" for c in message):
+        raise _fail(ControlStatus.INVALID, "el mensaje debe ser una cadena de bits 0/1")
+    if not examples:
+        raise _fail(ControlStatus.INVALID, "sin ejemplos")
+    parsed = []
+    msg_width = code_width = None
+    for item in examples:
+        msg_s, code_s = item
+        for s in (msg_s, code_s):
+            if not isinstance(s, str) or not s or any(c not in "01" for c in s):
+                raise _fail(ControlStatus.INVALID, "ejemplos: cadenas de bits 0/1")
+        if msg_width is None:
+            msg_width, code_width = len(msg_s), len(code_s)
+        elif len(msg_s) != msg_width or len(code_s) != code_width:
+            raise _fail(ControlStatus.INVALID, "ejemplos con anchos distintos")
+        parsed.append((int(msg_s, 2), int(code_s, 2)))
+    # Base lineal sobre GF(2) con pivote = bit más significativo.
+    basis = {}
+    for msg_v, code_v in parsed:
+        m_acc, c_acc = msg_v, code_v
+        while m_acc:
+            pivot = m_acc.bit_length() - 1
+            if pivot not in basis:
+                basis[pivot] = (m_acc, c_acc)
+                break
+            b_msg, b_code = basis[pivot]
+            m_acc ^= b_msg
+            c_acc ^= b_code
+        else:
+            continue
+        if m_acc == 0 and c_acc != 0:
+            raise _fail(ControlStatus.INVALID,
+                        "ejemplos inconsistentes (mensaje nulo con código no nulo)")
+    target = int(message, 2) if len(message) == msg_width else None
+    if target is None:
+        raise _fail(ControlStatus.INVALID, "el mensaje debe tener el ancho de los ejemplos")
+    acc = 0
+    m_acc = target
+    while m_acc:
+        pivot = m_acc.bit_length() - 1
+        if pivot not in basis:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "mensaje fuera del span de los ejemplos: código no determinado")
+        b_msg, b_code = basis[pivot]
+        m_acc ^= b_msg
+        acc ^= b_code
+    return format(acc, f"0{code_width}b")
+
 def _rice_ber_craig(gbar: Decimal, k_rice: Decimal, panels: int, ctx) -> Decimal:
     """Integral de Craig de la BER Rice media (Simpson Decimal con ``panels`` subintervalos)."""
     one_k = ctx.add(1, k_rice)

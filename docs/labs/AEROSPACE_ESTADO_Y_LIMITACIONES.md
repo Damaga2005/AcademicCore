@@ -380,6 +380,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Entradas nuevas: `electric_field_amplitude_from_directive_gain` (antennas) y `propellant_mass_burned` (rocket). Sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
 - Lo evaluado sinenconstruir de la capa 26 sigue igual: MoC local, efemérides embebidas/IAU2000, palanca flexible y cierre de grieta (motivos allí).
 
+### Ampliación 29 (2026-12-11): utilidades de enunciados GATE 2019 localizados (ronda 16)
+
+- 'delta_v_from_burnout_mass' (rocket) y 'linear_codeword_from_examples' (satcom, álgebra GF(2) con base de ejemplos): consistencia interna verificada (Δv = Ve·ln(1,72); palabra 0010 → 1100001 por linealidad). **No son validación oficial**: las claves GATE 2019 no fueron accesibles desde el portal del organizador (DNS caído; archivo 2026 sin claves 2019).
+- Ronda 16 de búsqueda negativa para certificación (detalle en el registro); sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

@@ -1624,3 +1624,16 @@ def propellant_mass_burned(*, thrust_n: object, exhaust_velocity_m_s: object,
     burn = _pos(burn_time_s, "duración del encendido")
     ctx = make_context()
     return ctx.divide(ctx.multiply(thrust_v, burn), ve)
+
+def delta_v_from_burnout_mass(*, burnout_mass_kg: object,
+                              propellant_consumed_kg: object,
+                              exhaust_velocity_m_s: object) -> Decimal:
+    """Δv de Tsiolkovsky desde la masa al quemado y el propelente consumido.
+
+    Δv = Ve·ln((m_f + m_p)/m_f); inversa directa de ``ideal_rocket`` con los
+    datos tal como los da un enunciado (masa final y propelente quemado)."""
+    m_final = _pos(burnout_mass_kg, "masa al quemado")
+    m_prop = _pos(propellant_consumed_kg, "propelente consumido")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    ctx = make_context()
+    return ctx.multiply(ve, ctx.ln(ctx.divide(ctx.add(m_final, m_prop), m_final)))

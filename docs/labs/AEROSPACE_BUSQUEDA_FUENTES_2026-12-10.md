@@ -244,6 +244,18 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
   (AM-02, AM-12, AM-13) o sin ítem propio (EC Q55), y la evidencia es de
   fichero único. Detalle y SHA256 en
   `AEROSPACE_VALIDACION_OFICIAL_GATE2021.md`.
+## Decimosexta ronda: GATE 2019 localizado por OCR, sin clave oficial accesible
+
+- Papers EC/AE 2019 del archivo oficial (portal 2026) escaneados y leídos
+  con RapidOCR (instalado en la ronda 15): barrido con aciertos (EC Q7
+  código lineal, EC Q47 umbral con ruido uniforme; AE Q42/Q45/Q46).
+- Claves 2019 no localizables en fuente primaria: portal del organizador
+  (IIT Madras) caído por DNS, carpeta `Answer_keys2019/` inexistente en el
+  archivo 2026 (404) y buscadores solo con secundarios. Sin clave oficial
+  no se incorporó ninguna validación (regla 11); dos utilidades ORACULO
+  motivadas por los enunciados (Δv desde masa al quemado y palabra lineal
+  desde ejemplos GF(2)) quedaron con tests de consistencia etiquetados
+  como no oficiales. Detalle en `AEROSPACE_VALIDACION_OFICIAL_GATE2019.md`.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
