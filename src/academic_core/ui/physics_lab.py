@@ -12,19 +12,24 @@ las 198 operaciones físicas registradas del catálogo de AcademicCore:
 from __future__ import annotations
 import html
 import json
+import math
 from typing import Any
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
+from PySide6.QtGui import QFontDatabase, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QCompleter,
+    QDoubleSpinBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QSlider,
     QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
     QTextBrowser,
     QVBoxLayout,
     QWidget,
@@ -32,7 +37,8 @@ from PySide6.QtWidgets import (
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
-from academic_core.ui.lab_view import PlotView
+from academic_core.ui.lab_view import PlotView, PlotView3D
+from academic_core.domain.circuits.physics.graficas import fotogramas_prefijo, lineas_campo_carga_puntual
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -302,6 +308,46 @@ class VisorTrazaFisica(QWidget):
         self.btn_ant.setEnabled(hay and i > 0)
         self.btn_sig.setEnabled(hay and i < len(self.pasos) - 1)
         self.btn_reprod.setEnabled(len(self.pasos) > 1)
+class LienzoDCL(QWidget):
+    """Lienzo vectorial del diagrama de cuerpo libre (PHY-VIS-002).
+
+    Dibuja las fuerzas suministradas/editadas en la tabla vecina como
+    flechas desde el cuerpo central, con escala declarada: la longitud
+    es proporcional a la magnitud vectorial (escala lineal por máximo).
+    Seleccionable en tanto que los datos viven en la tabla editable; la
+    resultante se calcula fuera del pintado.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.fuerzas: list[tuple[str, float, float]] = []
+        self.setMinimumSize(320, 220)
+        self.setAccessibleName("Diagrama de cuerpo libre editable")
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        cx, cy = ancho / 2.0, alto / 2.0
+        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.drawLine(0, int(cy), ancho, int(cy))
+        pintor.drawLine(int(cx), 0, int(cx), alto)
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.drawRect(int(cx - 14), int(cy - 10), 28, 20)
+        mag_max = max((math.hypot(fx, fy) for _, fx, fy in self.fuerzas), default=0.0)
+        if mag_max > 0:
+            escala = 0.42 * min(ancho, alto) / mag_max
+            for nombre, fx, fy in self.fuerzas:
+                ex, ey = cx + fx * escala, cy - fy * escala
+                pintor.drawLine(int(cx), int(cy), int(ex), int(ey))
+                ang = math.atan2(cy - ey, ex - cx)
+                for des in (2.6, -2.6):
+                    hx = ex - 9 * math.cos(ang + des)
+                    hy = ey + 9 * math.sin(ang + des)
+                    pintor.drawLine(int(ex), int(ey), int(hx), int(hy))
+                pintor.drawText(int(ex) + 4, int(ey) - 4, nombre)
+        pintor.end()
+
+
 class PhysicsLabPanel(QWidget):
     """Panel principal del Laboratorio de Física de AcademicCore."""
     def __init__(self, app=None, parent=None):
@@ -375,8 +421,75 @@ class PhysicsLabPanel(QWidget):
         lay_grafica = QVBoxLayout(widget_grafica)
         lay_grafica.addWidget(self.grafica, 1)
         lay_grafica.addWidget(self.lbl_grafica_desc)
+        # Animación temporal (PHY-VIS-004) y paneles coordinados (PHY-VIS-005):
+        # un único índice temporal sincroniza gráfica (prefijo calculado),
+        # etiqueta de lectura con tiempo físico y valor. Sin interpolación:
+        # cada fotograma es un prefijo de la serie del resultado.
+        self._series_completas: list = []
+        self._fotogramas: tuple = ()
+        self._timer_anim = QTimer(self)
+        self._timer_anim.setInterval(60)
+        self._timer_anim.timeout.connect(self._avanzar_animacion)
+        fila_anim = QHBoxLayout()
+        self.btn_reproducir = QPushButton("▶ Reproducir")
+        self.btn_reproducir.setToolTip("Reproduce/pausa la animación temporal de la gráfica")
+        self.btn_reproducir.clicked.connect(self._alternar_reproduccion)
+        self.btn_paso_anim = QPushButton("Paso →")
+        self.btn_paso_anim.clicked.connect(self._paso_animacion)
+        self.slider_anim = QSlider(Qt.Orientation.Horizontal)
+        self.slider_anim.setRange(0, 100)
+        self.slider_anim.setValue(100)
+        self.slider_anim.setToolTip("Scrubber temporal: coordina gráfica y lectura")
+        self.slider_anim.valueChanged.connect(self._sincronizar_tiempo)
+        self.lbl_lectura = QLabel("sin gráfica temporal")
+        fila_anim.addWidget(self.btn_reproducir)
+        fila_anim.addWidget(self.btn_paso_anim)
+        fila_anim.addWidget(self.slider_anim, 1)
+        lay_grafica.addLayout(fila_anim)
+        lay_grafica.addWidget(self.lbl_lectura)
         self.pestañas_resultados.addTab(self.texto_informe, "Informe Textual")
         self.pestañas_resultados.addTab(widget_grafica, "Gráfica")
+        # DCL editable (PHY-VIS-002): tabla de fuerzas + lienzo vectorial.
+        widget_dcl = QWidget()
+        lay_dcl = QVBoxLayout(widget_dcl)
+        self.tabla_dcl = QTableWidget(0, 3)
+        self.tabla_dcl.setHorizontalHeaderLabels(["Nombre", "Fx (N)", "Fy (N)"])
+        self.tabla_dcl.itemChanged.connect(self._actualizar_dcl)
+        self.lienzo_dcl = LienzoDCL()
+        self.lbl_resultante_dcl = QLabel("Resultante: —")
+        fila_dcl = QHBoxLayout()
+        self.btn_anadir_fuerza = QPushButton("Añadir fuerza")
+        self.btn_anadir_fuerza.clicked.connect(lambda: self._anadir_fuerza_dcl())
+        self.btn_eliminar_fuerza = QPushButton("Eliminar fuerza seleccionada")
+        self.btn_eliminar_fuerza.clicked.connect(self._eliminar_fuerza_dcl)
+        fila_dcl.addWidget(self.btn_anadir_fuerza)
+        fila_dcl.addWidget(self.btn_eliminar_fuerza)
+        lay_dcl.addWidget(self.tabla_dcl, 1)
+        lay_dcl.addLayout(fila_dcl)
+        lay_dcl.addWidget(self.lienzo_dcl, 1)
+        lay_dcl.addWidget(self.lbl_resultante_dcl)
+        self.pestañas_resultados.addTab(widget_dcl, "DCL (editable)")
+        # Campo 3D (PHY-VIS-003): reutiliza PlotView3D con líneas radiales.
+        widget_campo = QWidget()
+        lay_campo = QVBoxLayout(widget_campo)
+        self.vista3d = PlotView3D("Campo de carga puntual")
+        fila_campo = QHBoxLayout()
+        fila_campo.addWidget(QLabel("Carga (nC):"))
+        self.spin_carga = QDoubleSpinBox()
+        self.spin_carga.setRange(-100.0, 100.0)
+        self.spin_carga.setDecimals(1)
+        self.spin_carga.setValue(10.0)
+        self.spin_carga.valueChanged.connect(self._actualizar_campo3d)
+        fila_campo.addWidget(self.spin_carga)
+        fila_campo.addStretch(1)
+        lay_campo.addLayout(fila_campo)
+        lay_campo.addWidget(self.vista3d, 1)
+        self.lbl_campo_desc = QLabel("—")
+        lay_campo.addWidget(self.lbl_campo_desc)
+        self.pestañas_resultados.addTab(widget_campo, "Campo 3D")
+        self._actualizar_campo3d()
+        self._anadir_fuerza_dcl("Peso", 0.0, -49.0)
+        self._anadir_fuerza_dcl("Normal", 0.0, 49.0)
         # Sello de verificación visual: la pill del PageHeader, sin el prefijo «Estado:»,
         # que pasa a la etiqueta de la cabecera (spec §8.1).
         self.lbl_sello = QLabel("Listo para calcular")
@@ -475,6 +588,11 @@ class PhysicsLabPanel(QWidget):
             theme.apply_status_style(self.lbl_sello, "ERROR")
             self.texto_resumen.setPlainText(f"Excepción ocurrida durante el cálculo:\n{exc}")
             self.grafica.set_series([])
+            self._series_completas = []
+            self._fotogramas = ()
+            self._timer_anim.stop()
+            self.lbl_lectura.setText("sin gráfica temporal")
+            self.btn_reproducir.setText("▶ Reproducir")
             self.lbl_grafica_desc.setText("este resultado no tiene gráfica")
     def _mostrar_resultado(self, res: ResultadoFisica) -> None:
         # 1. Actualizar sello de verificación
@@ -516,4 +634,114 @@ class PhysicsLabPanel(QWidget):
         self.texto_informe.setPlainText(res.como_texto())
         series_graf = [(s.name, list(s.xs), list(s.ys)) for s in (res.grafica.series if res.grafica else ())]
         self.grafica.set_series(series_graf)
+        # Animación/paneles coordinados: fotogramas por prefijo de la 1ª serie.
+        self._series_completas = series_graf
+        if series_graf:
+            _nom0, _xs0, _ys0 = series_graf[0]
+            self._fotogramas = fotogramas_prefijo(_xs0, _ys0, 101)
+        else:
+            self._fotogramas = ()
+        self.slider_anim.blockSignals(True)
+        self.slider_anim.setValue(100)
+        self.slider_anim.blockSignals(False)
+        self._sincronizar_tiempo(100)
         self.lbl_grafica_desc.setText(res.grafica.describe() if res.grafica else "este resultado no tiene gráfica")
+    # -- PHY-VIS-002: diagrama de cuerpo libre editable --
+    def _fuerzas_dcl(self) -> list[tuple[str, float, float]]:
+        fuerzas: list[tuple[str, float, float]] = []
+        for fila in range(self.tabla_dcl.rowCount()):
+            nombre_item = self.tabla_dcl.item(fila, 0)
+            nombre = nombre_item.text() if nombre_item else f"F{fila + 1}"
+            valores = []
+            for col in (1, 2):
+                item = self.tabla_dcl.item(fila, col)
+                try:
+                    valores.append(float(item.text()) if item else 0.0)
+                except ValueError:
+                    valores.append(0.0)
+            fuerzas.append((nombre or f"F{fila + 1}", valores[0], valores[1]))
+        return fuerzas
+
+    def _actualizar_dcl(self, *_args) -> None:
+        fuerzas = self._fuerzas_dcl()
+        self.lienzo_dcl.fuerzas = fuerzas
+        self.lienzo_dcl.update()
+        fx_total = sum(fx for _, fx, _ in fuerzas)
+        fy_total = sum(fy for _, _, fy in fuerzas)
+        mag_total = math.hypot(fx_total, fy_total)
+        escala_ref = max([1.0] + [math.hypot(fx, fy) for _, fx, fy in fuerzas])
+        equilibrado = abs(fx_total) <= 1e-9 * escala_ref and abs(fy_total) <= 1e-9 * escala_ref
+        estado = "en equilibrio (ΣF ≈ 0)" if equilibrado else "no equilibrado"
+        self.lbl_resultante_dcl.setText(
+            f"Resultante: ΣFx={fx_total:.6g} N, ΣFy={fy_total:.6g} N, "
+            f"|ΣF|={mag_total:.6g} N — {estado}"
+        )
+
+    def _anadir_fuerza_dcl(self, nombre: str = "Fuerza", fx: float = 0.0, fy: float = 0.0) -> None:
+        fila = self.tabla_dcl.rowCount()
+        self.tabla_dcl.insertRow(fila)
+        for col, texto in enumerate((nombre, f"{fx:.6g}", f"{fy:.6g}")):
+            self.tabla_dcl.setItem(fila, col, QTableWidgetItem(texto))
+        self._actualizar_dcl()
+
+    def _eliminar_fuerza_dcl(self) -> None:
+        fila = self.tabla_dcl.currentRow()
+        if fila >= 0:
+            self.tabla_dcl.removeRow(fila)
+        self._actualizar_dcl()
+
+    # -- PHY-VIS-003: campo 3D de carga puntual --
+    def _actualizar_campo3d(self, *_args) -> None:
+        q_nc = self.spin_carga.value()
+        curvas = lineas_campo_carga_puntual(q_nc * 1e-9)
+        self.vista3d.set_datos(list(curvas), [])
+        if q_nc > 0:
+            sentido = "saliente (Q > 0)"
+        elif q_nc < 0:
+            sentido = "entrante (Q < 0)"
+        else:
+            sentido = "sin líneas (Q = 0)"
+        self.lbl_campo_desc.setText(
+            f"Carga {q_nc:.6g} nC: líneas de campo radiales {sentido}. "
+            "Criterio de dibujo (§9.15.4): densidad y escala de escena "
+            "normalizadas, no magnitudes físicas; escena radial 1–5 m. "
+            "Arrastra para rotar la cámara."
+        )
+
+    # -- PHY-VIS-004/005: animación temporal y paneles coordinados --
+    def _sincronizar_tiempo(self, valor: int) -> None:
+        """Índice temporal único: actualiza gráfica y lectura a la vez."""
+        if not self._fotogramas or not self._series_completas:
+            self.lbl_lectura.setText("sin gráfica temporal")
+            return
+        idx = int(round(valor / 100 * (len(self._fotogramas) - 1)))
+        xs_f, ys_f = self._fotogramas[idx]
+        nombre = self._series_completas[0][0]
+        series = [(nombre, list(xs_f), list(ys_f))] + list(self._series_completas[1:])
+        self.grafica.set_series(series)
+        self.lbl_lectura.setText(
+            f"{self.grafica.x_label}: {xs_f[-1]:.6g} · "
+            f"{self.grafica.y_label}: {ys_f[-1]:.6g} "
+            f"(fotograma {idx + 1}/{len(self._fotogramas)})"
+        )
+
+    def _alternar_reproduccion(self) -> None:
+        if self._timer_anim.isActive():
+            self._timer_anim.stop()
+            self.btn_reproducir.setText("▶ Reproducir")
+            return
+        if self.slider_anim.value() >= 100:
+            self.slider_anim.setValue(0)
+        self._timer_anim.start()
+        self.btn_reproducir.setText("⏸ Pausar")
+
+    def _avanzar_animacion(self) -> None:
+        valor = self.slider_anim.value() + 2
+        if valor >= 100:
+            self.slider_anim.setValue(100)
+            self._alternar_reproduccion()
+        else:
+            self.slider_anim.setValue(valor)
+
+    def _paso_animacion(self) -> None:
+        self.slider_anim.setValue(min(100, self.slider_anim.value() + 5))

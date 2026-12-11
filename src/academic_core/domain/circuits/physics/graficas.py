@@ -46,3 +46,67 @@ def muestrear(
             xs.append(float(x))
             ys.append(y)
     return tuple(xs), tuple(ys)
+
+def fotogramas_prefijo(
+    xs: Sequence[float], ys: Sequence[float], n_fotogramas: int = 25
+) -> tuple[tuple[tuple[float, ...], tuple[float, ...]], ...]:
+    """Fotogramas temporales como prefijos crecientes de una serie calculada.
+
+    Cada fotograma es la serie truncada en un conteo creciente de puntos
+    (de 2 a N), de modo que reproducirlos dibuja la curva «en el tiempo»
+    sin interpolar: son estados calculados, no transiciones inventadas
+    (§9.15.5). Devuelve tupla de (xs_prefijo, ys_prefijo).
+    """
+    if n_fotogramas < 2:
+        raise ValueError("fotogramas_prefijo requiere n_fotogramas >= 2")
+    xs_t = tuple(float(x) for x in xs)
+    ys_t = tuple(float(y) for y in ys)
+    if len(xs_t) != len(ys_t):
+        raise ValueError("xs e ys deben tener la misma longitud")
+    total = len(xs_t)
+    if total < 2:
+        return ((xs_t, ys_t),) if total == 1 else ()
+    conteos: list[int] = []
+    for i in range(n_fotogramas):
+        k = 2 + round((total - 2) * i / (n_fotogramas - 1))
+        if not conteos or k > conteos[-1]:
+            conteos.append(k)
+    if conteos[-1] != total:
+        conteos.append(total)
+    return tuple((xs_t[:k], ys_t[:k]) for k in conteos)
+
+
+def lineas_campo_carga_puntual(
+    q_c: float, n_lineas: int = 12, r_min: float = 1.0, r_max: float = 5.0,
+    n_puntos: int = 25,
+) -> tuple[tuple[str, tuple[float, ...], tuple[float, ...], tuple[float, ...]], ...]:
+    """Líneas radiales del campo de una carga puntual para escenas 3D (§9.15.4).
+
+    Direcciones deterministas (esfera de Fibonacci) y muestreo radial
+    uniforme entre r_min y r_max. El criterio de dibujo se declara: las
+    líneas son radiales y su densidad/escala es visual (normalización de
+    escena), no una magnitud física; el sentido entrante/saliente lo da
+    el signo de q_c y se nombra en cada curva. Con q_c == 0 no hay líneas.
+    Formato: curvas (nombre, xs, ys, zs) para `PlotView3D.set_datos`.
+    """
+    if n_lineas < 1 or n_puntos < 2 or not (0.0 < r_min < r_max):
+        raise ValueError("lineas_campo_carga_puntual: n_lineas>=1, n_puntos>=2, 0<r_min<r_max")
+    if q_c == 0.0:
+        return ()
+    sentido = "saliente" if q_c > 0 else "entrante"
+    radios = tuple(r_min + (r_max - r_min) * i / (n_puntos - 1) for i in range(n_puntos))
+    curvas = []
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    for i in range(n_lineas):
+        y_dir = 1.0 - (i / max(1, n_lineas - 1)) * 2.0 if n_lineas > 1 else 0.0
+        rad = math.sqrt(max(0.0, 1.0 - y_dir * y_dir))
+        theta = golden * i
+        dx, dy, dz = math.cos(theta) * rad, y_dir, math.sin(theta) * rad
+        curvas.append((
+            f"línea E {sentido}",
+            tuple(dx * r for r in radios),
+            tuple(dy * r for r in radios),
+            tuple(dz * r for r in radios),
+        ))
+    return tuple(curvas)
+
