@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: tetraedros 3D y propagación de grietas (13ª capa)
+
+- 'fem_tetrahedra_3d': tet4 de deformación constante validado con patch test de tracción uniforme (exacto) y voladizo mallado (locking al 36 % de la viga, declarado).
+- 'fatigue_paris_life' / 'critical_crack_length_m': Paris con Y constante y umbral ΔKth en MPa√m, validado contra integración numérica independiente.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: pórtico espacial 3D y grupo soldado (12ª capa)
 
 - 'fem_frame3d_analysis': Euler-Bernoulli 3D (axil+torsión+doble flexión) con transformación local; validado contra voladizo analítico en ambos planos (Iy≠Iz), torsión, axil, elemento inclinado y equilibrio.

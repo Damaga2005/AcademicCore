@@ -284,6 +284,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'weld_rectangular_group': cordones en ángulo en rectángulo cerrado por el método del área de garganta (cortante directo + torsor en el plano; J por los 4 segmentos). Validado contra integración numérica independiente del perímetro (J a 3e-8 relativo, resultante en esquina coincidente). Sin flexión fuera del plano (declarado).
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO). La red sin cerrar y el resto de capas quedan intactos.
 
+### Ampliación 13 (2026-12-11): tetraedros 3D y propagación de grietas (Paris)
+
+- 'fem_tetrahedra_3d': tetraedro lineal de deformación constante (1 punto de Gauss exacto, gradientes por inversa de la matriz nodal; un error de transposición aquí se detectó y corrigió con el patch test antes de darlo por válido). Patch test de tracción uniforme sobre cubo de Kuhn: σx exacto en los 6 elementos, resto ~0 y desplazamientos de Poisson exactos. Voladizo mallado 8×2×2: punta al 36 % de la solución de viga — locking tet4 declarado, fijado como cota en los tests.
+- 'fatigue_paris_life' + 'critical_crack_length_m': ley de Paris con Y constante en unidades MPa/MPa√m (coherentes con Miner/Basquin), integración analítica validada contra Simpson numérico independiente (relativo <1e-6 en m=3,2 y en la rama logarítmica m=2), umbral ΔKth con parada en cycles=0, y ac desde Kc. Sin Y(a) ni retardación (declarado).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

@@ -3137,3 +3137,204 @@ def weld_rectangular_group(*, width_m: object, depth_m: object, throat_m: object
     util = ctx.divide(max_shear, allow) if allow is not None else None
     return WeldGroupResult(perimeter, j_polar, tau_direct, tau_tors_crit,
                            max_shear, crit, util)
+
+# --- FEM 3D tetraédrico lineal y propagación de grietas (Paris) ----------------------------------
+
+@dataclass(frozen=True)
+class FemTetResult:
+    displacements_m: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+def fem_tetrahedra_3d(*, nodes: tuple, elements: tuple,
+                      youngs_modulus_pa: object, poisson_ratio: object,
+                      nodal_forces_n: tuple,
+                      fixed_nodes: tuple = (),
+                      fixed_dofs: tuple = ()) -> FemTetResult:
+    """FEM 3D con tetraedros lineales de 4 nodos (deformación constante).
+
+    Integración exacta de 1 punto (B constante por elemento); tensiones
+    (σx, σy, σz, τxy, τyz, τzx) en el centroide. Limitación declarada: tet4
+    bloquea en flexión con mallas gruesas (desplazamientos por debajo de la
+    solución de viga); sin fuerzas de volumen.
+    """
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = [_vec3(p, "coordenadas de nodo") for p in nodes]
+    ctx = make_context()
+    lam = ctx.divide(ctx.multiply(e_mod, nu),
+                     ctx.multiply(ctx.add(1, nu), ctx.subtract(1, ctx.multiply(2, nu))))
+    mu_shear = ctx.divide(e_mod, ctx.multiply(2, ctx.add(1, nu)))
+    diag_n = ctx.add(lam, ctx.multiply(2, mu_shear))
+    dmat = [[diag_n if i == j else (lam if i < 3 and j < 3 else _D(0)) for j in range(6)]
+            for i in range(6)]
+    for i in range(3, 6):
+        dmat[i][i] = mu_shear
+
+    def cross3(a, b):
+        return (ctx.subtract(ctx.multiply(a[1], b[2]), ctx.multiply(a[2], b[1])),
+                ctx.subtract(ctx.multiply(a[2], b[0]), ctx.multiply(a[0], b[2])),
+                ctx.subtract(ctx.multiply(a[0], b[1]), ctx.multiply(a[1], b[0])))
+
+    ndof = 3 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+    for elem in elements:
+        if len(elem) != 4:
+            raise _fail(ControlStatus.INVALID, "elemento tetraédrico de 4 nodos")
+        idx = []
+        for node in elem:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        edges = [tuple(ctx.subtract(coords[k][axis], coords[0][axis]) for axis in range(3))
+                 for k in (1, 2, 3)]
+        c23 = cross3(edges[1], edges[2])
+        det3 = sum((ctx.multiply(edges[0][k], c23[k]) for k in range(3)), _D(0))
+        if det3 == 0:
+            raise _fail(ControlStatus.INVALID, "tetraedro degenerado (volumen 0)")
+        volume = ctx.divide(ctx.abs(det3), 6)
+        tmat = [[_D(1), coords[k][0], coords[k][1], coords[k][2]] for k in range(4)]
+        inv = _invert_matrix([list(row) for row in tmat], ctx)
+        bmat = [[_D(0)] * 12 for _ in range(6)]
+        for k in range(4):
+            gx, gy, gz = inv[1][k], inv[2][k], inv[3][k]
+            bmat[0][3 * k] = gx
+            bmat[1][3 * k + 1] = gy
+            bmat[2][3 * k + 2] = gz
+            bmat[3][3 * k] = gy
+            bmat[3][3 * k + 1] = gx
+            bmat[4][3 * k + 1] = gz
+            bmat[4][3 * k + 2] = gy
+            bmat[5][3 * k] = gz
+            bmat[5][3 * k + 2] = gx
+        dofs = []
+        for node in idx:
+            dofs.extend([3 * node, 3 * node + 1, 3 * node + 2])
+        ke = [[_D(0)] * 12 for _ in range(12)]
+        for a in range(12):
+            for bb in range(12):
+                acc = _D(0)
+                for i in range(6):
+                    if bmat[i][a] == 0:
+                        continue
+                    for j in range(6):
+                        if dmat[i][j] != 0 and bmat[j][bb] != 0:
+                            acc = ctx.add(acc, ctx.multiply(
+                                ctx.multiply(bmat[i][a], dmat[i][j]), bmat[j][bb]))
+                ke[a][bb] = ctx.multiply(volume, acc)
+        for a in range(12):
+            for bb in range(12):
+                if ke[a][bb] != 0:
+                    stiff[dofs[a]][dofs[bb]] = ctx.add(stiff[dofs[a]][dofs[bb]], ke[a][bb])
+        elem_data.append((dofs, bmat))
+    rhs_all = []
+    for fx_raw, fy_raw, fz_raw in nodal_forces_n:
+        rhs_all.extend([_dec(fx_raw, "Fx"), _dec(fy_raw, "Fy"), _dec(fz_raw, "Fz")])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([3 * node, 3 * node + 1, 3 * node + 2])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1, 2):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(3 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, bmat in elem_data:
+        local = [disp[d] for d in dofs]
+        strain = [sum((ctx.multiply(bmat[i][k], local[k]) for k in range(12)), _D(0))
+                  for i in range(6)]
+        stresses.append(tuple(
+            sum((ctx.multiply(dmat[i][j], strain[j]) for j in range(6)), _D(0))
+            for i in range(6)))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_triples = tuple((disp[3 * i], disp[3 * i + 1], disp[3 * i + 2]) for i in range(n_nodes))
+    return FemTetResult(disp_triples, tuple(stresses), reactions)
+
+
+@dataclass(frozen=True)
+class ParisLifeResult:
+    cycles: Decimal
+    delta_k_initial_mpa_sqrt_m: Decimal
+    delta_k_final_mpa_sqrt_m: Decimal
+    final_crack_m: Decimal
+    stopped_at_threshold: bool
+
+
+def fatigue_paris_life(*, initial_crack_m: object, critical_crack_m: object,
+                       stress_range_mpa: object, paris_coefficient: object,
+                       paris_exponent: object, geometry_factor: object = _D(1),
+                       threshold_delta_k_mpa_sqrt_m: object = None) -> ParisLifeResult:
+    """Vida a propagación de París con Y constante (unidades MPa, MPa√m, m).
+
+    Ley da/dN = C·(ΔK)^m con ΔK(a) = Y·Δσ·√(πa); integración analítica en a
+    (equivalente a la numérica para Y constante). Si ΔK(ai) < ΔKth no hay
+    crecimiento (cycles=0, stopped_at_threshold=True). Sin retardación ni
+    Y(a) variable (declarado); ac suele venir de ``critical_crack_length_m``.
+    """
+    a_i = _pos(initial_crack_m, "grieta inicial")
+    a_c = _pos(critical_crack_m, "grieta crítica")
+    if a_c <= a_i:
+        raise _fail(ControlStatus.INVALID, "la grieta crítica debe ser mayor que la inicial")
+    d_sigma = _pos(stress_range_mpa, "rango de tensión Δσ")
+    coef_c = _pos(paris_coefficient, "coeficiente de Paris C")
+    exponent_m = _pos(paris_exponent, "exponente de Paris m")
+    y_fac = _pos(geometry_factor, "factor geométrico Y")
+    thr = (_nonneg(threshold_delta_k_mpa_sqrt_m, "umbral ΔKth")
+           if threshold_delta_k_mpa_sqrt_m is not None else None)
+    ctx = make_context()
+    pi_v = decimal_pi()
+
+    def delta_k(a):
+        return ctx.multiply(ctx.multiply(y_fac, d_sigma),
+                            decimal_sqrt(ctx.multiply(pi_v, a)))
+
+    dk_i = delta_k(a_i)
+    dk_f = delta_k(a_c)
+    if thr is not None and dk_i < thr:
+        return ParisLifeResult(_D(0), dk_i, dk_i, a_i, True)
+    # da/dN = C·(Y·Δσ)^m·π^(m/2)·a^(m/2); integral analítica en a.
+    coef = ctx.multiply(ctx.multiply(coef_c, ctx.power(ctx.multiply(y_fac, d_sigma), exponent_m)),
+                        ctx.power(pi_v, ctx.divide(exponent_m, 2)))
+    expo = ctx.subtract(1, ctx.divide(exponent_m, 2))
+    if expo == 0:
+        cycles = ctx.divide(ctx.ln(ctx.divide(a_c, a_i)), coef)
+    else:
+        cycles = ctx.divide(
+            ctx.subtract(ctx.power(a_c, expo), ctx.power(a_i, expo)),
+            ctx.multiply(expo, coef))
+    if cycles <= 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "vida de Paris no positiva")
+    return ParisLifeResult(cycles, dk_i, dk_f, a_c, False)
+
+
+def critical_crack_length_m(*, fracture_toughness_mpa_sqrt_m: object,
+                            max_stress_mpa: object,
+                            geometry_factor: object = _D(1)) -> Decimal:
+    """Longitud crítica de grieta desde Kc: ac = (1/π)·(Kc/(Y·σmax))²."""
+    k_c = _pos(fracture_toughness_mpa_sqrt_m, "tenacidad Kc")
+    s_max = _pos(max_stress_mpa, "tensión máxima")
+    y_fac = _pos(geometry_factor, "factor geométrico Y")
+    ctx = make_context()
+    ratio = ctx.divide(k_c, ctx.multiply(y_fac, s_max))
+    return ctx.divide(ctx.multiply(ratio, ratio), decimal_pi())
