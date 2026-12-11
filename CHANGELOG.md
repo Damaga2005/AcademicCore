@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2024 (20ª capa, ronda 10)
+
+- Papers/claves finales EC-AE 2024 oficiales (IISc, vía API de medios WP) con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2024.md; 2 casos por el motor (AE Q57 gasto, AE Q60 velocidades en ápsides); Q26 descartado con motivo.
+- Entradas nuevas: mass_flow_from_thrust_and_specific_impulse, razon_velocidades_apsides. Sin cambios de inventario (64 ítems, 14 pendientes).
+
 ## 2026-12-11 — AerospaceLab: tetraedro cuadrático tet10 (19ª capa)
 
 - 'fem_tet10_3d': baricéntrico, Gauss 4 puntos, float con interfaz Decimal; patch exacto y voladizo al 95,6 % de la viga (sin locking tet4).

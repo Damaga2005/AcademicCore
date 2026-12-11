@@ -157,6 +157,22 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
 - Sin promociones ni cambios de conteo: los ítems afectados ya eran OFICIAL
   y la puerta exige un único fichero de evidencia por ítem; los casos quedan
   como regresión y trazabilidad en el documento de la fuente.
+## Décima ronda: GATE 2024 oficial (IISc) vía API de medios del portal
+
+- El buscador integrado (402) y el navegador integrado (motor no disponible)
+  siguieron caídos; Bing por fetch devuelve resultados basura en este locale
+  y DuckDuckGo-litte localizó el organizador correcto (IISc, no IITM: el
+  subdominio adivinado no resolvía). La página de papers es WordPress con
+  carga JS (sin PDFs en el HTML); los adjuntos se localizaron por la API
+  `/wp-json/wp/v2/media` (search EC24/AE24): EC24S7.pdf, AE24S5.pdf y claves
+  finales, con SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2024.md`.
+- AE 2024: 3 aciertos de barrido (Q26 geo, Q57 gasto desde empuje, Q60
+  cociente de velocidades lunares). Incorporados Q57 y Q60 con dos entradas
+  de motor nuevas; Q26 descartado con motivo (cuantitativo solo en la opción
+  falsa; el resto, definicional).
+- EC 2024 (S7): sin enunciados aprovechables para los pendientes (único
+  acierto: control de actitud). Sin promociones: los ítems afectados ya eran
+  OFICIAL y la evidencia del inventario es un único fichero por ítem.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

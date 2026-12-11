@@ -910,6 +910,24 @@ def orbita_desde_dos_radios(*, mu: str | None = None, body_radius: str | None = 
     res = OS.ellipse_from_elements(a_semi, ecc, _opt_mu(mu), _opt_radius(body_radius))
     require_verified(res.checks, "órbita desde dos radios")
     return res
+
+def razon_velocidades_apsides(*, body_radius: str | None = None,
+                              r_perigee: str | None = None,
+                              altitude_perigee: str | None = None,
+                              r_apogee: str | None = None,
+                              altitude_apogee: str | None = None) -> Decimal:
+    """Cociente vp/va en una elipse desde sus ápsides: vp/va = ra/rp.
+
+    Sale del momento angular específico (rp·vp = ra·va) de la elipse por
+    ápsides del motor; no necesita μ (se cancela), así que el enunciado
+    puede dar solo radios/altitudes."""
+    el = elipse_por_apsides(body_radius=body_radius, r_perigee=r_perigee,
+                            altitude_perigee=altitude_perigee,
+                            r_apogee=r_apogee, altitude_apogee=altitude_apogee)
+    ctx = make_context()
+    return ctx.divide(el.ra_m, el.rp_m)
+
+
 def elipse_desde_perigeo(*, mu: str, v_perigee: str, body_radius: str | None = None,
                          r_perigee: str | None = None,
                          altitude_perigee: str | None = None) -> OS.Ellipse:

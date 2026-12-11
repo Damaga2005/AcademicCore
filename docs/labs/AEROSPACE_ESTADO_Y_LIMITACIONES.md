@@ -325,6 +325,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Patch test de tracción uniforme en un elemento (cargas consistentes derivadas a mano desde ∇L del tetraedro unidad): σx exacto a 5e-8, resto ~0. Voladizo Kuhn 4×1×1 con puntos medios compartidos: punta al 95,6 % de la solución de viga (tet4 lineal: 36 %); fijado como cota 0,88–1,02 en tests.
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 20 (2026-12-11): validación oficial GATE 2024 (ronda 10)
+
+- Papers y claves finales EC/AE 2024 del portal oficial (IISc Bengaluru) vía su API de medios, con SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2024.md`; 2 casos nuevos corridos por el motor (AE Q57 gasto másico, AE Q60 cociente de velocidades en ápsides lunares).
+- Entradas nuevas: `mass_flow_from_thrust_and_specific_impulse` (rocket) y `razon_velocidades_apsides` (problems), para producir lo preguntado sin derivar μ ni ṁ en el test. AE Q26 descartado con motivo (definicional salvo la opción falsa cuantitativa).
+- Sin cambios de inventario ni de conteos (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

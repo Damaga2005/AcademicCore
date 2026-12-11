@@ -1585,3 +1585,14 @@ def injector_thrust(*, injector_count: int, injector_diameter_m: object,
     velocity = decimal_sqrt(ctx.multiply(ctx.multiply(2, rho), dp))
     mdot = ctx.multiply(ctx.multiply(ctx.multiply(cd, injector_count), area_one), velocity)
     return InjectorThrust(mdot, ctx.multiply(mdot, ve))
+
+def mass_flow_from_thrust_and_specific_impulse(
+        *, thrust_n: object, specific_impulse_s: object,
+        gravity_m_s2: object = G0_STANDARD) -> Decimal:
+    """Gasto másico desde empuje e Isp: ṁ = F/(Isp·g0) (inversa de
+    ``specific_impulse``)."""
+    thrust_v = _pos(thrust_n, "empuje")
+    isp = _pos(specific_impulse_s, "Isp")
+    g0 = _pos(gravity_m_s2, "gravedad g0")
+    ctx = make_context()
+    return ctx.divide(thrust_v, ctx.multiply(isp, g0))
