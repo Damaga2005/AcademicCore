@@ -1050,7 +1050,7 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
                "spice_model_type": modelo["tipo"]})
     try:
         params, series, avisos = SM.aplica(letra, ref, modelo, instancia, inf.parametros,
-                                           inf.temperatura)
+                                           inf.temperatura, modula_base=True)
     except EntradaInvalida as exc:
         inf.avisos.append(f"{exc}: el elemento entra sin parámetros del motor")
         c.add(Component(ref, letra, None, nodos, {}, md))
@@ -1476,6 +1476,10 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                 if b(motor) is not None:  # parte de continua de Gummel-Poon (mna/bjt.py)
                     texto += f" {clave}={b(motor)}"
             tipo = str(pr.get("polarity", "NPN")).upper()
+            if b("Rbm") is not None:  # 2026-12-11: resistencia de base modulada (mna/bjt.py)
+                aviso = (f"{comp.ref}: Rbm/Irb: la R de base en serie sale como resistencia aparte "
+                         "y la tarjeta no lleva RB/RBM/IRB; ngspice no la modulará y el punto "
+                         "de trabajo diferirá")
         elif t == "M" and str(pr.get("Model", "")).upper() == "EKV":
             # CI-7 ola 44: el EKV del motor no tiene tarjeta equivalente (el EKV de
             # ngspice es otro modelo con otros parámetros): no se inventa un LEVEL=1

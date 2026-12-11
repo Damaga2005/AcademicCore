@@ -19,8 +19,10 @@ de **ngspice**, que es el oráculo del laboratorio):
   continua de Gummel-Poon: `VAF` (`VA`), `VAR` (`VB`), `IKF` (`IK`), `IKR`
   (`0` = infinito, como en ngspice), `ISE`/`NE` e `ISC`/`NC` (con los defectos
   de ngspice `NE = 1,5`, `NC = 2`; `ISE`, `ISC`, `IKF`, `IKR` escalan con
-  `AREA`). Con `IRB`/`RBM` (resistencia de base modulada) el punto de trabajo
-  de ngspice **no es** el del motor: se avisa.
+  `AREA`). Desde 2026-12-11, en la importación de netlists, `RBM` (y `IRB`) con
+  `RB > 0` entran como `Rbm = RBM/AREA` e `Irb = IRB·AREA`: el motor de continua
+  modula la `R` de base en serie como ngspice (`mna/bjt.py`). En la de `.lib`
+  (sin resistencias en serie) se sigue avisando.
 * **M** (`NMOS`/`PMOS`, `LEVEL=1`) — `Kp = KP·W/L` (Shichman-Hodges, con
   `W`/`L` de la instancia; ngspice usa `W = L = 100 µm` si faltan), `Vto`
   normalizado a la polaridad (`VTO` del NMOS, `−VTO` del PMOS: `|VTO|` en los
@@ -149,7 +151,8 @@ def _q(v: Decimal, unidad: str) -> Quantity:
 
 
 def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
-           entorno: dict | None = None, temp_c: Decimal | None = None) -> tuple[dict, dict, list]:
+           entorno: dict | None = None, temp_c: Decimal | None = None,
+           modula_base: bool = False) -> tuple[dict, dict, list]:
     """Parámetros del motor para un elemento con su `.MODEL`.
 
     `modelo` es `{"tipo": "NPN", "params": {"BF": "200", …}}`; `instancia`,
@@ -160,6 +163,13 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
 
     `temp_c` (°C, de `.temp`; 2026-12-10): la temperatura de simulación. Si
     difiere de `TNOM`, ver `_a_temperatura` (D, Q, M de nivel 1, J sin coeficientes).
+
+    `modula_base` (2026-12-11; lo pasa la importación de netlists, que crea la R de base en
+    serie): con `RB > 0` y `RBM` dado, el BJT recibe `Rbm = RBM/AREA` e `Irb = IRB·AREA`
+    (si `IRB > 0`) y el motor de continua modula esa R (`mna/bjt.py`). Sin `RBM`, `IRB` no
+    cambia nada en ngspice (rbb = RB) y con `RB = 0` tampoco (medido con ngspice 42). Sin
+    `modula_base` (la importación de `.lib`, que no crea resistencias en serie) se avisa como
+    antes.
     """
     entorno = entorno or {}
     tipo = modelo["tipo"].upper()
@@ -189,6 +199,8 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
         raise EntradaInvalida(f"{ref}: AREA tiene que ser > 0")
     avisos: list[str] = []
     for k, defecto in CAMBIAN_DC[letra].items():
+        if modula_base and letra == "Q" and k in ("IRB", "RBM"):
+            continue                      # entran en el motor (abajo)
         if k in crudos and (defecto is None or val[k] != Decimal(defecto)):
             avisos.append(f"{ref}: {k} = {crudos[k]} cambia el punto de trabajo de "
                           "ngspice y el motor del laboratorio no lo modela")
@@ -273,6 +285,23 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             for pin, k in (("B", "RB"), ("C", "RC"), ("E", "RE")):
                 if val[k]:
                     series[pin] = val[k] / area
+            if modula_base and ({"RBM", "IRB"} & set(crudos)) and not val["RB"]:
+                avisos.append(f"{ref}: RBM/IRB sin RB: sin base interna, ngspice no los usa "
+                              "(no cambian el punto de trabajo)")
+            elif modula_base and "IRB" in crudos and "RBM" not in crudos:
+                avisos.append(f"{ref}: IRB sin RBM: ngspice toma RBM = RB y la resistencia de "
+                              "base queda constante (no cambia el punto de trabajo)")
+            if modula_base and "RBM" in crudos and val["RB"]:
+                # 2026-12-11: resistencia de base modulada (ngspice: rbpr = RBM/AREA,
+                # xjrb = IRB·AREA; IRB = 0 es «sin IRB»)
+                if val["RBM"] < 0:
+                    raise EntradaInvalida(f"{ref}: RBM = {val['RBM']} < 0")
+                params["Rbm"] = _q(val["RBM"] / area, "ohm")
+                irb = val.get("IRB", Decimal(0)) if "IRB" in crudos else Decimal(0)
+                if irb < 0:
+                    raise EntradaInvalida(f"{ref}: IRB = {irb} < 0")
+                if irb > 0:
+                    params["Irb"] = _q(irb * area, "A")
         elif letra == "M":
             if val["LEVEL"] != 1:
                 raise EntradaInvalida(f"{ref}: LEVEL={crudos.get('LEVEL')} fuera de B.6 "

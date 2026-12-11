@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-11 — Circuitos: resistencia de base modulada del BJT (`RBM`, `IRB`)
+
+- Qué cambia: antes, un `.MODEL` con `RBM`/`IRB` se importaba con la `R` de base constante (`RB`) y un aviso, y el punto de trabajo no era el de ngspice. Ahora el BJT admite `Rbm` (Ω, ≥ 0) e `Irb` (A, > 0; solo con `Rbm`), dos parámetros opcionales de `mna/bjt.py`.
+- Cómo se modela, sin cambiar los pines del BJT:
+  - El pin `B` es la base interna. La `R` de base en serie (la que ya creaba la importación) se queda en el circuito.
+  - El Newton de continua suma la corrección (V_X − V_B')·(1/rbb − 1/RB), de modo que esa `R` lleva (V_X − V_B')/rbb.
+  - El jacobiano es analítico; se comprueba con diferencias finitas.
+  - `base_resistor` exige exactamente una `R` y el BJT en la base interna. Si no, falla cerrado (INVALID).
+- Fórmulas: las de `bjtload.c` de ngspice tal como las recuerdo. No las he contrastado con el código fuente, pero las confirmé numéricamente con ngspice 42 antes de implementarlas (residuo ≤ 1e-12 V con un modelo propio en mpmath):
+  - sin `IRB`: rbb = RBM + (RB − RBM)/qb;
+  - con `IRB`: rbb = RBM + 3·(RB − RBM)·(tan z − z)/(z·tan²z), con z = (−1 + √(1 + 14,59025·x))/(2,4317·√x) y x = max(IB/IRB, 1e-9). IB es la corriente de base intrínseca.
+- Importación de netlists:
+  - `Rbm = RBM/AREA`, `Irb = IRB·AREA`.
+  - Con `RB = 0`, o con `IRB` sin `RBM`, ngspice no cambia nada (medido). Se dice en un aviso, en lugar del antiguo «cambia el punto de trabajo».
+  - La importación de `.lib`, que no crea resistencias en serie, sigue avisando como antes.
+- Solo el punto de trabajo de continua lo modela. El resto falla cerrado en vez de usar la `R` constante:
+  - `extract_bjt_params` rechaza `Rbm`/`Irb` salvo con `allow_rbb=True`;
+  - transitorio y pequeña señal: INVALID;
+  - sensibilidad de continua y traza de Newton (observer): UNSUPPORTED;
+  - una F/H controlada por esa `R`: INVALID.
+- Otras piezas actualizadas:
+  - Aceptan los parámetros y usan 1/rbb para la corriente y la potencia de esa `R`: `sim_op` (KCL propia y balance), el observable `resistor_current`, el DRC (`E-MODELO`, que también comprueba la estructura), la serialización y `PARAM_REGISTRY`.
+  - La exportación de un circuito importado conserva la tarjeta original. La de un BJT del editor con `Rbm` avisa de que ngspice no lo modulará.
+- Validación: `tests/test_circuits_spice_bjt_rbb.py`, 27 pruebas.
+  - 11 circuitos contra ngspice 42 con `gmin=1e-30`: NPN y PNP, forma `IRB` y forma qb con VAF/VAR/IKF/IKR/ISE, RBM = 0, saturación, AREA = 2, `.temp` 85 y −40. Residuo ≤ 2e-12 V; tolerancia 1e-9 V.
+  - Control de sensibilidad: con la `R` constante, tres de ellos difieren > 1e-3 V.
+  - También el gradiente de rbb y el jacobiano del sistema contra diferencias finitas, los fallos cerrados y el DRC, la serialización y la exportación.
+  - Diez mutaciones fallan de 1 a 14 pruebas.
+- Pruebas ajustadas a la nueva conducta, sin quitar comprobaciones:
+  - `test_circuits_ci4_biblioteca_componentes.py`: el parámetro «que no es del motor» pasa de `Rbm` a `Tf`;
+  - `test_circuits_ci5_cierre.py`: con `RB = 0`, `RBM` ya no «cambia el punto de trabajo».
+- Qué no cubre:
+  - Ningún análisis distinto del punto de trabajo DC: en AC, ngspice usa la gx del punto y aquí falla cerrado.
+  - `TRB1`/`TRB2`/`TRM1`/`TRM2` con `.temp`. Siguen como parámetros desconocidos con aviso; ngspice sí los aplica (medido a 85 °C).
+  - El rescate por gmin stepping de `sim_op` añade resistencias a la base interna, así que en estos circuitos ese rescate falla cerrado.
+  - No hay examen oficial con `RBM`/`IRB`: el oráculo es ngspice, y esto valida estos circuitos, no todo ngspice.
+
 ## 2026-12-11 — Circuitos: `.temp` en el canal del JFET y región inversa de ngspice en el diodo
 
 - `.temp` en el canal del JFET importado de SPICE: antes, con VTOTC, TCV, BETATCE o BEX ≠ 0, la importación fallaba cerrado.
@@ -17,7 +54,7 @@
     - 3 barridos y 5 circuitos de alta impedancia, con `gmin=1e-30` en ngspice. El motor no tiene GMIN; con el de defecto, en 1 GΩ manda GMIN.
     - Residuo ≤ 5e-12 V. Cinco mutaciones fallan de 2 a 9 pruebas.
 - Sin cambio y con motivo:
-  - `IRB`/`RBM` del BJT: requiere un nudo interno de base con resistencia no lineal, un cambio de arquitectura.
+  - `IRB`/`RBM` del BJT: requiere un nudo interno de base con resistencia no lineal, un cambio de arquitectura (resuelto después, sin cambiar los pines: ver la entrada «resistencia de base modulada» de este mismo día).
   - EHU-FET-05, EHU-BJT-12, EHU-DIO-16 y BERKELEY-03, 04 y 07: bloqueados por la fuente (figura ausente, respuesta cualitativa o datos que no da el enunciado). Los PDF no están en el contenedor ni en Drive.
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`

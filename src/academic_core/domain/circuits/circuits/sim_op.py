@@ -273,7 +273,7 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
                           "rd": 1 / g if g else None, "P": vd * i,
                           "region": "directa" if vd > 0 else "inversa"}
         elif t == "Q":
-            p = extract_bjt_params(c)
+            p = extract_bjt_params(c, allow_rbb=True)  # B = base interna si hay Rbm/Irb
             vc, vb, ve = V(c.pins["C"]), V(c.pins["B"]), V(c.pins["E"])
             ic, ib, ie = bjt_terminal_currents(vc, vb, ve, p, ctx)
             gf, gr = bjt_conductances(vc, vb, ve, p, ctx)
@@ -439,10 +439,29 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
     return out
 
 
+def _resistencias_de_base(circuito: Circuit, v: dict) -> dict:
+    """2026-12-11: ref de la R de base en serie de un BJT con Rbm/Irb → rbb en el punto.
+
+    Esa R lleva (V_X − V_B')/rbb, no V/Rb (mna/bjt.py); el resto de resistencias, su valor.
+    """
+    from academic_core.domain.circuits.mna.bjt import base_resistor, bjt_rbb, extract_bjt_params
+    out = {}
+    ctx = Context(prec=50)
+    for c in circuito.components:
+        if c.type.upper() != "Q" or not ({"Rbm", "Irb"} & set(c.parameters or {})):
+            continue
+        p = extract_bjt_params(c, allow_rbb=True)
+        r, _ext, rb = base_resistor(circuito, c)
+        out[r.ref] = bjt_rbb(v.get(c.pins["C"], Decimal(0)), v.get(c.pins["B"], Decimal(0)),
+                             v.get(c.pins["E"], Decimal(0)), p, rb, ctx)[0]
+    return out
+
+
 def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> dict:
     """Ensamblado propio: corriente que **sale** de cada nodo por cada
     elemento (KCL: la suma por nodo debe ser 0)."""
     sale: dict = {}
+    rbb = _resistencias_de_base(circuito, v)
 
     def add(n, i):
         sale[n] = sale.get(n, Decimal(0)) + i
@@ -452,7 +471,7 @@ def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> 
     for c in circuito.components:
         t = c.type.upper()
         if t == "R":
-            i = (V(c.pins["1"]) - V(c.pins["2"])) / c.value.to_base()
+            i = (V(c.pins["1"]) - V(c.pins["2"])) / rbb.get(c.ref, c.value.to_base())
             add(c.pins["1"], i)
             add(c.pins["2"], -i)
         elif t == "I":
@@ -508,10 +527,12 @@ def verifica_no_lineal(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> tup
     gnd = _problema(circuito).ground
     kcl = max((abs(i) for n, i in sale.items() if n != gnd), default=Decimal(0))
     pot = {}
+    rbb = _resistencias_de_base(circuito, v)
     for c in circuito.components:
         t = c.type.upper()
         if t == "R":
-            pot[c.ref] = (v.get(c.pins["1"], 0) - v.get(c.pins["2"], 0)) ** 2 / c.value.to_base()
+            pot[c.ref] = (v.get(c.pins["1"], 0) - v.get(c.pins["2"], 0)) ** 2 \
+                / rbb.get(c.ref, c.value.to_base())
         elif t == "V":
             pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * ibr[c.ref.upper()]
         elif t == "I":

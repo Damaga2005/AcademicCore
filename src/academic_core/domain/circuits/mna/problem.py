@@ -182,7 +182,9 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
             from academic_core.domain.circuits.mna.bjt import (
                 extract_bjt_params,
             )
-            extract_bjt_params(c)
+            # structural check only: each analysis re-extracts and refuses the
+            # modulated base resistance (Rbm, Irb) unless it models it (mna/bjt.py)
+            extract_bjt_params(c, allow_rbb=True)
             continue
         if c.type.upper() == "M":
             if not allow_mosfets:

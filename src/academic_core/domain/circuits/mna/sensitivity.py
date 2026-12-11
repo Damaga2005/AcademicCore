@@ -748,6 +748,13 @@ def solve_dc_sensitivity(circuit: Circuit, config: SensitivityConfig,
             f"operating point not converged ({result.status.value}); "
             f"sensitivity is only defined at a converged point",
             result.status.value)
+    if state.system.rbb_links:
+        # 2026-12-11: the partials of the modulated base resistance (Rbm, Irb) and of its
+        # series resistor are not derived (fail closed)
+        return _sens_fail(SensitivityStatus.UNSUPPORTED,
+                          f"{', '.join(sorted(state.system.rbb_links))}: modulated base "
+                          "resistance (Rbm, Irb): sensitivity partials not derived",
+                          result.status.value)
     ctx = make_context()
     pb = state.problem
     n = pb.size

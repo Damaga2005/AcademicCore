@@ -14,7 +14,7 @@ NJF/PJF) en una `LibItem` de procedencia «modelo de fabricante» con:
 * los parámetros del motor que salen de la tarjeta con la misma
   correspondencia que la importación de netlists (`spice_modelos.aplica`);
 * `aproximado=True` si la tarjeta lleva algo que cambia el punto de trabajo
-  y el motor no modela (BV, IRB/RBM…; desde 2026-12-10 VAF, VAR, IKF, IKR, ISE/NE e ISC/NC sí entran: Gummel-Poon de continua), con la
+  y el motor no modela (BV, IRB/RBM —la pieza no lleva la R de base en serie que la importación de netlists sí crea y modula desde 2026-12-11—…; desde 2026-12-10 VAF, VAR, IKF, IKR, ISE/NE e ISC/NC sí entran: Gummel-Poon de continua), con la
   lista en `notes`. **No** se presenta como el dispositivo completo.
 
 Falla cerrado: un fichero cifrado (PSpice `$CDNENCSTART`, LTspice

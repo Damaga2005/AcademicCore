@@ -20,8 +20,20 @@ Model parameters (passed via `Component.parameters`):
         qb = q1·(1 + sqrt(1 + 4·q2))/2,  ICT = (IF - IR)/qb,
         IC = ICT - IR/Br - ILC,  IB = IF/Bf + ILE + IR/Br + ILC,
         ILE = Ise·(exp(V_F/(Ne·Vt)) - 1),  ILC = Isc·(exp(V_R/(Nc·Vt)) - 1),
-      the DC of SPICE Gummel-Poon without RB modulation (IRB, RBM) and
-      without series resistances (those enter as separate resistors).
+      the DC of SPICE Gummel-Poon; series resistances enter as separate resistors.
+    - OPTIONAL modulated base resistance (2026-12-11), ngspice's RBM/IRB:
+        Rbm  minimum base resistance (ohm, >= 0)
+        Irb  current where the base resistance falls halfway (A, > 0; needs Rbm)
+      The pin "B" is then the INTERNAL base: the circuit must hold exactly one
+      resistor R (value Rb) between that net and the external base, and nothing
+      else on the internal net (`base_resistor`). The DC solver replaces that
+      resistor's 1/Rb by 1/rbb, with IB the intrinsic base current:
+        no Irb:  rbb = Rbm + (Rb - Rbm)/qb      (qb as above; 1 for Ebers-Moll)
+        Irb:     rbb = Rbm + 3·(Rb - Rbm)·(tan z - z)/(z·tan²z),
+                 z = (-1 + sqrt(1 + 14.59025·x))/(2.4317·sqrt(x)), x = max(IB/Irb, 1e-9)
+      Only the nonlinear DC operating point models it (`extract_bjt_params`
+      refuses it unless called with ``allow_rbb=True``): every other analysis
+      fails closed instead of using the constant Rb.
 
 All calculations use Python `decimal.Decimal` under explicit contexts.
 Float is strictly forbidden in physics and solver evaluation.
@@ -38,6 +50,7 @@ from academic_core.domain.circuits.math.trig import make_context
 from academic_core.domain.circuits.units import (
     CURRENT,
     DIMENSIONLESS,
+    RESISTANCE,
     VOLTAGE,
     Quantity,
 )
@@ -57,6 +70,8 @@ PARAM_ISE = "Ise"
 PARAM_NE = "Ne"
 PARAM_ISC = "Isc"
 PARAM_NC = "Nc"
+PARAM_RBM = "Rbm"
+PARAM_IRB = "Irb"
 
 REQUIRED_PARAMS = frozenset({
     PARAM_POLARITY,
@@ -67,12 +82,16 @@ REQUIRED_PARAMS = frozenset({
     PARAM_NR,
     PARAM_VT,
 })
+#: optional modulated base resistance (ngspice RBM, IRB); only the nonlinear DC
+#: operating point models it (see the module docstring)
+RBB_PARAMS = frozenset({PARAM_RBM, PARAM_IRB})
 #: optional Gummel-Poon DC parameters; none = plain Ebers-Moll
 OPTIONAL_PARAMS = frozenset({PARAM_VAF, PARAM_VAR, PARAM_IKF, PARAM_IKR,
-                             PARAM_ISE, PARAM_NE, PARAM_ISC, PARAM_NC})
+                             PARAM_ISE, PARAM_NE, PARAM_ISC, PARAM_NC}) | RBB_PARAMS
 _OPTIONAL_DIMS = {PARAM_VAF: VOLTAGE, PARAM_VAR: VOLTAGE, PARAM_IKF: CURRENT,
                   PARAM_IKR: CURRENT, PARAM_ISE: CURRENT, PARAM_NE: DIMENSIONLESS,
-                  PARAM_ISC: CURRENT, PARAM_NC: DIMENSIONLESS}
+                  PARAM_ISC: CURRENT, PARAM_NC: DIMENSIONLESS,
+                  PARAM_RBM: RESISTANCE, PARAM_IRB: CURRENT}
 
 
 @dataclass(frozen=True)
@@ -96,6 +115,13 @@ class BJTParams:
     Ne: Decimal | None = None
     Isc: Decimal | None = None  # ampere, > 0 (with Nc)
     Nc: Decimal | None = None
+    Rbm: Decimal | None = None  # ohm, >= 0; None = no base-resistance modulation
+    Irb: Decimal | None = None  # ampere, > 0 (only with Rbm)
+
+    @property
+    def rb_modulated(self) -> bool:
+        """True when the base resistance is modulated (Rbm given)."""
+        return self.Rbm is not None
 
     @property
     def gummel_poon(self) -> bool:
@@ -104,7 +130,7 @@ class BJTParams:
                                             self.Ise, self.Isc))
 
 
-def extract_bjt_params(comp: Component) -> BJTParams:
+def extract_bjt_params(comp: Component, *, allow_rbb: bool = False) -> BJTParams:
     """Validate and extract BJT parameters from a Q component.
 
     Raises `InvalidCircuitError` if:
@@ -114,6 +140,8 @@ def extract_bjt_params(comp: Component) -> BJTParams:
     - Parameters are not Quantity instances (except polarity which is str)
     - Wrong dimensions, non-finite values, or non-positive values
     - polarity is not 'NPN' or 'PNP'
+    - Rbm/Irb given and ``allow_rbb`` is False (only the nonlinear DC operating
+      point models the modulated base resistance; the rest fail closed)
     Never invents defaults.
     """
     if comp.type.upper() != "Q":
@@ -128,6 +156,14 @@ def extract_bjt_params(comp: Component) -> BJTParams:
         raise InvalidCircuitError(
             f"{comp.ref}: BJT needs exactly parameters {sorted(REQUIRED_PARAMS)} "
             f"(plus optional {sorted(OPTIONAL_PARAMS)}), got {sorted(params)}")
+
+    if RBB_PARAMS & set(params):
+        if not allow_rbb:
+            raise InvalidCircuitError(
+                f"{comp.ref}: modulated base resistance (Rbm, Irb) is only modelled by the "
+                "nonlinear DC operating point; this analysis does not support it")
+        if PARAM_IRB in params and PARAM_RBM not in params:
+            raise InvalidCircuitError(f"{comp.ref}: BJT parameter 'Irb' needs 'Rbm'")
 
     raw_pol = params[PARAM_POLARITY]
     if not isinstance(raw_pol, str) or raw_pol.upper() not in ("NPN", "PNP"):
@@ -164,9 +200,10 @@ def extract_bjt_params(comp: Component) -> BJTParams:
         if not val.is_finite():
             raise InvalidCircuitError(
                 f"{comp.ref}: BJT parameter {key!r} is non-finite ({raw.format()})")
-        if val <= 0:
+        if val < 0 or (val == 0 and key != PARAM_RBM):
             raise InvalidCircuitError(
-                f"{comp.ref}: BJT parameter {key!r} must be > 0, got {raw.format()}")
+                f"{comp.ref}: BJT parameter {key!r} must be > 0"
+                f"{' (>= 0 for Rbm)' if key == PARAM_RBM else ''}, got {raw.format()}")
         base[key] = val
 
     ctx = make_context()
@@ -193,6 +230,8 @@ def extract_bjt_params(comp: Component) -> BJTParams:
         Ne=base.get(PARAM_NE),
         Isc=base.get(PARAM_ISC),
         Nc=base.get(PARAM_NC),
+        Rbm=base.get(PARAM_RBM),
+        Irb=base.get(PARAM_IRB),
     )
 
 
@@ -501,3 +540,145 @@ def bjt_companion(
         return currents, jac, (eq_list[0], eq_list[1], eq_list[2])
     except (Overflow, InvalidOperation):
         return currents, jac, None
+
+
+# ---------------------------------------------------------------------------
+# Modulated base resistance (2026-12-11): ngspice RBM / IRB
+# ---------------------------------------------------------------------------
+
+#: constants of ngspice's IRB formula (bjtload.c), dimensionless
+_IRB_A = Decimal("14.59025")
+_IRB_B = Decimal("2.4317")
+_IRB_XMIN = Decimal("1e-9")
+
+
+def base_resistor(circuit, comp: Component) -> tuple[Component, str, Decimal]:
+    """The series base resistor of a BJT with ``Rbm``: ``(R, external net, Rb in ohm)``.
+
+    The BJT's pin "B" is the internal base. Raises ``InvalidCircuitError``
+    unless exactly two pins touch that net, the BJT's "B" and one side of a
+    resistor ``R`` whose other side is another net, with a finite value > 0.
+    Without that structure the modulation has no resistor to act on: fail closed.
+    """
+    nb = comp.pins["B"]
+    if nb in (comp.pins["C"], comp.pins["E"]):
+        raise InvalidCircuitError(
+            f"{comp.ref}: modulated base resistance needs an internal base net of its own")
+    touching = [(c, pin) for c in circuit.components for pin, net in c.pins.items()
+                if net == nb and not (c is comp and pin == "B")]
+    if len(touching) != 1 or touching[0][0].type.upper() != "R":
+        raise InvalidCircuitError(
+            f"{comp.ref}: modulated base resistance (Rbm) needs exactly one resistor R "
+            f"between the internal base net {nb!r} and the external base, and nothing "
+            f"else on {nb!r}; found {sorted(c.ref + ':' + pin for c, pin in touching)}")
+    r, pin = touching[0]
+    other = r.pins["2" if pin == "1" else "1"]
+    if other == nb:
+        raise InvalidCircuitError(f"{comp.ref}: base resistor {r.ref} is shorted on {nb!r}")
+    val = r.value
+    if not isinstance(val, Quantity) or val.dimension != RESISTANCE \
+            or not val.to_base().is_finite() or val.to_base() <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: base resistor {r.ref} needs a finite value > 0")
+    return r, other, val.to_base()
+
+
+def _inverse_qb(vf, vr, if_val, ir_val, gf, gr, p, ctx):
+    """(1/qb, ∂/∂V_F, ∂/∂V_R) in NPN sign: 1/qb = u·r with u = 1 − V_R/Vaf − V_F/Var and
+    r = 2/(1 + sqrt(1 + 4·q2)), the same factors as `_gp_eval` (1 for Ebers-Moll)."""
+    one, two = Decimal(1), Decimal(2)
+    u, du_f, du_r = one, Decimal(0), Decimal(0)
+    if p.Vaf is not None:
+        u = ctx.subtract(u, ctx.divide(vr, p.Vaf))
+        du_r = ctx.minus(ctx.divide(one, p.Vaf))
+    if p.Var is not None:
+        u = ctx.subtract(u, ctx.divide(vf, p.Var))
+        du_f = ctx.minus(ctx.divide(one, p.Var))
+    rr, dr_f, dr_r = one, Decimal(0), Decimal(0)
+    if p.Ikf is not None or p.Ikr is not None:
+        q2, dq2_f, dq2_r = Decimal(0), Decimal(0), Decimal(0)
+        if p.Ikf is not None:
+            q2 = ctx.add(q2, ctx.divide(if_val, p.Ikf))
+            dq2_f = ctx.divide(gf, p.Ikf)
+        if p.Ikr is not None:
+            q2 = ctx.add(q2, ctx.divide(ir_val, p.Ikr))
+            dq2_r = ctx.divide(gr, p.Ikr)
+        rad = ctx.add(one, ctx.multiply(Decimal(4), q2))
+        if rad <= 0:
+            raise InvalidOperation("Gummel-Poon: 1 + 4·q2 <= 0")
+        sq = rad.sqrt(ctx)
+        rr = ctx.divide(two, ctx.add(one, sq))
+        k = ctx.minus(ctx.divide(Decimal(4), ctx.multiply(ctx.multiply(ctx.add(one, sq),
+                                                                        ctx.add(one, sq)), sq)))
+        dr_f, dr_r = ctx.multiply(k, dq2_f), ctx.multiply(k, dq2_r)
+    w = ctx.multiply(u, rr)
+    return (w, ctx.add(ctx.multiply(du_f, rr), ctx.multiply(u, dr_f)),
+            ctx.add(ctx.multiply(du_r, rr), ctx.multiply(u, dr_r)))
+
+
+def _irb_factor(x, ctx):
+    """(f, df/dx) of f(x) = (tan z − z)/(z·tan²z), z(x) of ngspice's IRB formula (x > 0)."""
+    from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin
+    one, two = Decimal(1), Decimal(2)
+    sx = x.sqrt(ctx)
+    s = ctx.add(one, ctx.multiply(_IRB_A, x)).sqrt(ctx)
+    z = ctx.divide(ctx.subtract(s, one), ctx.multiply(_IRB_B, sx))
+    t = ctx.divide(decimal_sin(z, ctx), decimal_cos(z, ctx))
+    t2 = ctx.multiply(t, t)
+    f = ctx.divide(ctx.subtract(t, z), ctx.multiply(z, t2))
+    # f'(z) = [z·t⁴ − (t − z)·(t² + 2·z·t·(1 + t²))] / (z²·t⁴)
+    num = ctx.subtract(ctx.multiply(z, ctx.multiply(t2, t2)),
+                       ctx.multiply(ctx.subtract(t, z),
+                                    ctx.add(t2, ctx.multiply(ctx.multiply(two, ctx.multiply(z, t)),
+                                                             ctx.add(one, t2)))))
+    df_dz = ctx.divide(num, ctx.multiply(ctx.multiply(z, z), ctx.multiply(t2, t2)))
+    # z'(x) = [A·sqrt(x)/(2·s) − (s − 1)/(2·sqrt(x))] / (B·x)
+    dz_dx = ctx.divide(ctx.subtract(ctx.divide(ctx.multiply(_IRB_A, sx), ctx.multiply(two, s)),
+                                    ctx.divide(ctx.subtract(s, one), ctx.multiply(two, sx))),
+                       ctx.multiply(_IRB_B, x))
+    return f, ctx.multiply(df_dz, dz_dx)
+
+
+def bjt_rbb(vc: Decimal, vb: Decimal, ve: Decimal, p: BJTParams, rb: Decimal, ctx
+            ) -> tuple[Decimal, tuple[Decimal, Decimal, Decimal]]:
+    """Modulated base resistance ``rbb`` and its gradient over [VC, VB, VE] (VB internal).
+
+    ``rb`` is the series resistor's value (ngspice's RB). See the module
+    docstring for the two forms. Raises ``InvalidOperation`` when the
+    evaluation is non-finite or rbb <= 0 (callers treat it as a failed
+    evaluation, never as a result).
+    """
+    if p.Rbm is None:
+        raise InvalidOperation("bjt_rbb needs Rbm")
+    span = ctx.subtract(rb, p.Rbm)
+    zero = Decimal(0)
+    if p.Irb is not None:
+        _ic, ib, _ie = bjt_terminal_currents(vc, vb, ve, p, ctx)
+        jac = bjt_jacobian(vc, vb, ve, p, ctx)
+        if jac is None or not ib.is_finite():
+            raise InvalidOperation("BJT evaluation non-finite")
+        sign = Decimal(1) if p.polarity == "NPN" else Decimal(-1)
+        x = ctx.divide(ctx.multiply(sign, ib), p.Irb)
+        if x < _IRB_XMIN:                    # ngspice: MAX(cb/xjrb, 1e-9), flat there
+            f, _df = _irb_factor(_IRB_XMIN, ctx)
+            grad = (zero, zero, zero)
+        else:
+            f, df = _irb_factor(x, ctx)
+            k = ctx.divide(ctx.multiply(ctx.multiply(Decimal(3), span), df), p.Irb)
+            grad = tuple(ctx.multiply(k, ctx.multiply(sign, jac[1][j])) for j in range(3))
+        rbb = ctx.add(p.Rbm, ctx.multiply(ctx.multiply(Decimal(3), span), f))
+    else:
+        if_val, ir_val = bjt_injection_currents(vc, vb, ve, p, ctx)
+        gf, gr = bjt_conductances(vc, vb, ve, p, ctx)
+        if not all(v.is_finite() for v in (if_val, ir_val, gf, gr)):
+            raise InvalidOperation("BJT evaluation non-finite")
+        vf, vr = _junction_voltages(vc, vb, ve, p, ctx)
+        w, dw_f, dw_r = _inverse_qb(vf, vr, if_val, ir_val, gf, gr, p, ctx)
+        rbb = ctx.add(p.Rbm, ctx.multiply(span, w))
+        d_f, d_r = ctx.multiply(span, dw_f), ctx.multiply(span, dw_r)
+        if p.polarity == "NPN":    # V_F = VB − VE, V_R = VB − VC
+            grad = (ctx.minus(d_r), ctx.add(d_f, d_r), ctx.minus(d_f))
+        else:                      # V_F = VE − VB, V_R = VC − VB
+            grad = (d_r, ctx.minus(ctx.add(d_f, d_r)), d_f)
+    if not (rbb.is_finite() and all(g.is_finite() for g in grad)) or rbb <= 0:
+        raise InvalidOperation(f"modulated base resistance non-finite or <= 0 ({rbb})")
+    return rbb, grad

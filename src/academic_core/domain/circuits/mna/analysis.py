@@ -37,7 +37,7 @@ from academic_core.domain.circuits.math.trig import (
     decimal_pi,
     make_context,
 )
-from academic_core.domain.circuits.mna.bjt import bjt_terminal_currents
+from academic_core.domain.circuits.mna.bjt import bjt_rbb, bjt_terminal_currents
 from academic_core.domain.circuits.mna.diode import (
     shockley_current,
     variant_current,
@@ -151,7 +151,9 @@ PARAM_REGISTRY: dict[str, dict[str, tuple[tuple, str]]] = {
           # optional Gummel-Poon DC part (2026-12-10, mna/bjt.py)
           "Vaf": (VOLTAGE, _POS), "Var": (VOLTAGE, _POS), "Ikf": (CURRENT, _POS),
           "Ikr": (CURRENT, _POS), "Ise": (CURRENT, _POS), "Ne": (DIMENSIONLESS, _POS),
-          "Isc": (CURRENT, _POS), "Nc": (DIMENSIONLESS, _POS)},
+          "Isc": (CURRENT, _POS), "Nc": (DIMENSIONLESS, _POS),
+          # optional modulated base resistance (2026-12-11, mna/bjt.py; DC operating point only)
+          "Rbm": (RESISTANCE, _NONNEG), "Irb": (CURRENT, _POS)},
     "M": {"Kp": (KP_DIM, _POS), "Vto": (VOLTAGE, _FINITE),
           "Lambda": (LAMBDA_DIM, _NONNEG), "Phi": (VOLTAGE, _NONNEG),
           "Gamma": (DIMENSIONLESS, _NONNEG)},
@@ -493,6 +495,13 @@ def observable_value(spec: ObservableSpec, state: NewtonState) -> Decimal:
         v = ctx.subtract(_node_v(state, c.pins["1"]),
                          _node_v(state, c.pins["2"]))
         r = c.value.to_base()
+        # 2026-12-11: the series base resistor of a BJT with Rbm/Irb carries V/rbb, not V/Rb
+        for q_ref, (r_ref, _x, _rb) in state.system.rbb_links.items():
+            if r_ref.upper() == loc.upper():
+                q = by_ref[q_ref]
+                r, _g = bjt_rbb(_node_v(state, q.pins["C"]), _node_v(state, q.pins["B"]),
+                                _node_v(state, q.pins["E"]), state.system.bjt_models[q_ref],
+                                _rb, ctx)
         if spec.kind == OBS_RESISTOR_CURRENT:
             return ctx.divide(v, r)
         return ctx.divide(ctx.multiply(v, v), r)

@@ -354,7 +354,13 @@ def modelos(circuito: Circuit) -> list:
                                  "(abre el editor de modelo)"))
             continue
         try:
-            extractor(c)
+            if t == "Q":   # Rbm/Irb (2026-12-11): su R de base en serie se comprueba también
+                from academic_core.domain.circuits.mna.bjt import RBB_PARAMS, base_resistor
+                extract_bjt_params(c, allow_rbb=True)
+                if tiene & RBB_PARAMS:
+                    base_resistor(circuito, c)
+            else:
+                extractor(c)
         except InvalidCircuitError as exc:
             out.append(_hallazgo("E-MODELO", "error", c.ref,
                                  f"parámetro del modelo fuera de su dominio ({exc})"))
