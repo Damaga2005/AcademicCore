@@ -63,6 +63,12 @@ from academic_core.ui.waveform import WaveformWidget
 from academic_core.ui.workers import ServiceWorker
 
 
+def _num(texto) -> str:
+    """DL-13 (§16.2): un número exacto que el servicio da como texto, con los separadores de
+    la región; lo que no es un número (vacío, «—») tal cual."""
+    return numero(texto) if texto else ""
+
+
 def _flechas_en_espanol(raiz) -> None:
     """Las flechas con que se desplazan las pestañas que no caben las crea Qt con el nombre
     accesible en inglés («Scroll Left»/«Scroll Right»): se nombran en español (§16)."""
@@ -478,15 +484,15 @@ class LogicAnalyzerPanel(QWidget):
     def _trigger_text(view) -> str:
         parts = []
         if view.trigger_channel:
-            parts.append(TX.t("captura.disparo_canal_flanco_pre", trigger_channel=view.trigger_channel, trigger_edge=view.trigger_edge, pre_trigger=view.pre_trigger, post_trigger=view.post_trigger))
+            parts.append(TX.t("captura.disparo_canal_flanco_pre", trigger_channel=view.trigger_channel, trigger_edge=view.trigger_edge, pre_trigger=_num(view.pre_trigger), post_trigger=_num(view.post_trigger)))
         if view.status == "TRIGGERED":
             parts.append(TX.t("captura.disparo_t_s_transicion", fired_edge=view.fired_edge,
-                              trigger_time=view.trigger_time, trigger_index=view.trigger_index,
+                              trigger_time=_num(view.trigger_time), trigger_index=view.trigger_index,
                               trigger_channel=view.trigger_channel))
         if view.window is not None:
-            parts.append(TX.t("captura.ventana_s", v=view.window[0], v2=view.window[1]))
+            parts.append(TX.t("captura.ventana_s", v=_num(view.window[0]), v2=_num(view.window[1])))
         if view.requested_window is not None and view.requested_window != view.window:
-            parts.append(TX.t("captura.pedida_s_recortada_rango", v=view.requested_window[0], v2=view.requested_window[1]))
+            parts.append(TX.t("captura.pedida_s_recortada_rango", v=_num(view.requested_window[0]), v2=_num(view.requested_window[1])))
         if view.digest:
             parts.append(TX.t("captura.digest", v=view.digest[:16]))
         return " · ".join(parts)
@@ -566,12 +572,12 @@ class LogicAnalyzerPanel(QWidget):
 
     @staticmethod
     def transition_text(x) -> str:
-        lines = [TX.t("captura.tiempo_s_2", v=x.time or '—'), TX.t("captura.canal_transicion", channel=x.channel, index=x.index),
+        lines = [TX.t("captura.tiempo_s_2", v=numero(x.time) if x.time else '—'), TX.t("captura.canal_transicion", channel=x.channel, index=x.index),
                  TX.t("captura.anterior", v=x.previous or '—'), TX.t("captura.nuevo", v=x.new or '—'), TX.t("captura.driver", v=x.driver or '—'),
-                 TX.t("captura.cambio_2", why=x.why)]
+                 TX.t("captura.cambio_2", why=TX.mensaje(x.why))]
         if x.cause:
             lines.append(TX.t("captura.causa_registrada", cause=x.cause))
-        lines.append(TX.t("captura.comprobaciones") + ("; ".join(x.checks) if x.checks else "—"))
+        lines.append(TX.t("captura.comprobaciones") + ("; ".join(TX.mensaje(c) for c in x.checks) if x.checks else "—"))
         lines.append(TX.t("captura.eventos_traza", v=', '.join(x.event_ids) or '—'))
         return "\n".join(lines)
 
@@ -617,7 +623,7 @@ class LogicAnalyzerPanel(QWidget):
     def _on_error(self, exc) -> None:
         self.btn_run.setEnabled(True)
         ui = show_ui_error(self, exc, TX.t("captura.analizador_logico"))
-        self._set_state(UiState.ERROR, f"ERROR {ui.error_code}: {ui.safe_message}")
+        self._set_state(UiState.ERROR, f"ERROR {ui.error_code}: {TX.error(exc, ui.safe_message)}")
 
     def _set_state(self, state: UiState, text: str | None) -> None:
         self.state = state

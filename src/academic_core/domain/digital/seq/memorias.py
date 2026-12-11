@@ -49,6 +49,7 @@ from collections import deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.entities import DomainError
@@ -100,7 +101,7 @@ def _fifo(codigo: str, msg) -> DomainError:
 
 def _entero(x, lo: int, hi: int, que: str) -> int:
     if isinstance(x, bool) or not isinstance(x, int) or not lo <= x <= hi:
-        raise _bad(_m("mem.e.entero", que=que, lo=lo, hi=hi, x=repr(x)))
+        raise _bad(_m("mem.e.entero", que=que, lo=lo, hi=hi, x=_campo(x, repr)))
     return x
 
 
@@ -271,7 +272,7 @@ def organizacion(texto) -> Organizacion:
         return texto
     m = re.fullmatch(r"\s*(\d+)\s*([kKmMgG]?)\s*[x×X*]\s*(\d+)\s*", str(texto))
     if not m:
-        raise _bad(_m("mem.e.organizacion", t=str(texto)))
+        raise _bad(_m("mem.e.organizacion", t=_campo(texto)))
     return _org(int(m.group(1)) * _SUFIJO[m.group(2).upper()], int(m.group(3)))
 
 

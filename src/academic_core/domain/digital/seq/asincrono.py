@@ -64,6 +64,7 @@ from decimal import Decimal
 from academic_core.domain.digital.boolean.expr import BoolExpr, evaluate, variables
 from academic_core.domain.digital.boolean.parse import parse_expr
 from academic_core.domain.digital.mensajes import campo, con_detalle, detalle, registrar
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import biestables as B
 from academic_core.domain.entities import DomainError
@@ -120,11 +121,11 @@ def _prohibido(msg) -> DomainError:
 
 def _t(x, que: str) -> Decimal:
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
-        raise _bad(_m("asin.e.exacto", que=que, x=repr(x)))
+        raise _bad(_m("asin.e.exacto", que=que, x=_campo(x, repr)))
     try:
         d = Decimal(str(x).strip())
     except ArithmeticError:
-        raise _bad(_m("asin.e.no_numero", que=que, x=str(x))) from None
+        raise _bad(_m("asin.e.no_numero", que=que, x=_campo(x))) from None
     if not d.is_finite() or d < 0:
         raise _bad(_m("asin.e.no_negativo", que=que))
     return d
@@ -158,18 +159,18 @@ def biestable(nombre: str, tipo: str, reloj: str, pines: Mapping[str, object] | 
               ) -> BiestableA:
     t = B.tipo_valido(tipo)
     if flanco not in B.FLANCOS:
-        raise _bad(_m("asin.e.flanco", f=str(flanco)))
+        raise _bad(_m("asin.e.flanco", f=_campo(flanco)))
     pines = dict(pines or ({"T": "1"} if t == "T" else {}))
     if set(pines) != set(B.PINES[t]):
-        raise _bad(_m("asin.e.pines", n=str(nombre), tipo=t, lista=", ".join(B.PINES[t])))
+        raise _bad(_m("asin.e.pines", n=_campo(nombre), tipo=t, lista=", ".join(B.PINES[t])))
     if inicial not in (0, 1) or isinstance(inicial, bool):
-        raise _bad(_m("asin.e.inicial", n=str(nombre)))
-    tpd = _t(tpd, _m("asin.que.tpd", n=str(nombre)))
+        raise _bad(_m("asin.e.inicial", n=_campo(nombre)))
+    tpd = _t(tpd, _m("asin.que.tpd", n=_campo(nombre)))
     return BiestableA(str(nombre), t, str(reloj), flanco,
                       {p: _expr(v, f"{nombre}.{p}") for p, v in pines.items()},
-                      _expr(clr, _m("asin.que.clr", n=str(nombre))),
-                      _expr(pre, _m("asin.que.pre", n=str(nombre))), tpd,
-                      tpd if tpd_clr is None else _t(tpd_clr, _m("asin.que.tpd_clr", n=str(nombre))),
+                      _expr(clr, _m("asin.que.clr", n=_campo(nombre))),
+                      _expr(pre, _m("asin.que.pre", n=_campo(nombre))), tpd,
+                      tpd if tpd_clr is None else _t(tpd_clr, _m("asin.que.tpd_clr", n=_campo(nombre))),
                       inicial)
 
 

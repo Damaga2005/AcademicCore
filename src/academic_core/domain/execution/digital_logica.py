@@ -63,7 +63,8 @@ TEXTOS = {
     "ex.log.funcion_texto_alumno": "Función (texto del alumno)",
     "ex.log.no_pudo_leer_funcion": "No se pudo leer la función",
     "ex.log.tabla_filas_sobre": "Tabla de {v} filas sobre {v2}",
-    "ex.log.convenio_primera_variable_bit": "Convenio: la primera variable es el bit de más peso; cada subexpresión se calcula sobre todas las filas a la vez (máscaras de bits).",
+    "ex.log.convenio_primera_variable_bit": "Convenio: la primera variable es el bit de más peso; cada subexpresión se "
+                                            "calcula sobre todas las filas a la vez (máscaras de bits).",
     "ex.log.detallan_filas_m_m": "Se detallan {max_filas} de {v} filas; Σm y ΠM las resumen todas.",
     "ex.log.funcion_dio_indices_no": "la función se dio por índices: no hay expresión que evaluar",
     "ex.log.evaluacion_recursiva_fila_fila": "evaluación recursiva fila a fila = tabla por máscaras",
@@ -81,7 +82,8 @@ TEXTOS = {
     "ex.log.motor_fuerza_bruta": "motor {n}, fuerza bruta {n2}",
     "ex.log.mas_variables_no_enumera": "más de {max_fuerza_bruta} variables: no se enumera",
     "ex.log.parte": "Se parte de {v}",
-    "ex.log.funcion_indices_indiferentes_parte": "Una función por índices o con indiferentes parte de su canónica; los indiferentes se fijan donde reducen.",
+    "ex.log.funcion_indices_indiferentes_parte": "Una función por índices o con indiferentes parte de su canónica; los "
+                                                 "indiferentes se fijan donde reducen.",
     "ex.log.pasos_encadenan_desde_expresion": "los pasos se encadenan desde la expresión de partida hasta el resultado",
     "ex.log.cada_paso_equivalente_fila": "cada paso es equivalente (fila a fila)",
     "ex.log.cada_paso_su_subtermino": "cada paso y su subtérmino son equivalentes en las {n} filas",
@@ -178,14 +180,16 @@ def explicar_tabla(texto: str) -> ExecutionTrace:
     t = spec.table()
     inter = intermediate_columns(spec.expr, nombres) if spec.expr is not None else ()
     sets = [(c, set(rows)) for c, rows in inter]
-    base = rec.event(EventKind.STEP, _m("ex.log.tabla_filas_sobre", v=_v(2 ** n), v2=_v(', '.join(nombres))), refs=tuple(ids),
+    base = rec.event(EventKind.STEP, _m("ex.log.tabla_filas_sobre", v=_v(2 ** n), v2=_v(', '.join(nombres))),
+                     refs=tuple(ids),
                      why=_m("ex.log.convenio_primera_variable_bit"),
                      values=(("variables", _txt(" ".join(nombres))), ("filas", _n(2 ** n))))
     for i in range(min(2 ** n, MAX_FILAS)):
         v = t.value(i)
         val = "X" if v is None else str(v)
         partes = [f"{c} = {int(i in s)}" for c, s in sets]
-        rec.event(EventKind.STEP, _corta(_m("ex.log.b.fila", i=_v(i), v=_v(_bits(i, n)), v2=_v(t.outputs[0]), val=_v(val))),
+        rec.event(EventKind.STEP, _corta(_m("ex.log.b.fila", i=_v(i), v=_v(_bits(i, n)), v2=_v(t.outputs[0]),
+                                            val=_v(val))),
                   refs=(base,), why=_corta("; ".join(partes)) or None,
                   values=(("fila", _n(i)), ("valor", _txt(val))), result=_txt(val))
     if 2 ** n > MAX_FILAS:
@@ -196,7 +200,8 @@ def explicar_tabla(texto: str) -> ExecutionTrace:
                                           ("pi", _txt(pi_texto(t.maxterms(), t.dont_cares())))),
                     result=_txt(sigma_texto(t.minterms(), t.dont_cares())))
     if spec.expr is None:
-        rec.check(_m("ex.log.a.evaluacion_fila_fila"), _txt(_m("ex.log.a.sin_expresion")), _txt(_m("ex.log.a.sin_expresion")), None,
+        rec.check(_m("ex.log.a.evaluacion_fila_fila"), _txt(_m("ex.log.a.sin_expresion")),
+                  _txt(_m("ex.log.a.sin_expresion")), None,
                   refs=(res,), detail=_m("ex.log.funcion_dio_indices_no"))
     else:
         malas = [i for i in range(2 ** n) if evaluate(spec.expr, _env(nombres, i)) != t.value(i)]
@@ -223,9 +228,13 @@ def explicar_canonica(texto: str) -> ExecutionTrace:
         prev = rec.event(EventKind.STEP, _corta(p.texto), refs=(prev,),
                          values=(("fila", _n(p.fila)),) if p.fila is not None else ())
     ceros = t.maxterms()
-    prev = rec.event(EventKind.STEP, _corta(_junto(_m("ex.log.a.filas"), t.outputs[0], " = 0: ", ", ".join(map(str, ceros)) or _m("ex.log.ninguna"))), refs=(prev,))
+    prev = rec.event(EventKind.STEP,
+                     _corta(_junto(_m("ex.log.a.filas"), t.outputs[0], " = 0: ",
+                                   ", ".join(map(str, ceros)) or _m("ex.log.ninguna"))),
+                     refs=(prev,))
     for i in ceros[:MAX_FILAS]:
-        prev = rec.event(EventKind.STEP, _m("ex.log.fila_m_1_variable", i=_v(i), v=_v(_bits(i, n)), i2=_v(i)), refs=(prev,), values=(("fila", _n(i)),))
+        prev = rec.event(EventKind.STEP, _m("ex.log.fila_m_1_variable", i=_v(i), v=_v(_bits(i, n)), i2=_v(i)),
+                         refs=(prev,), values=(("fila", _n(i)),))
     sop, pos = sop_canonica(t), pos_canonica(t)
     res = rec.event(EventKind.RESULT, _corta(f"{sigma_texto(t.minterms(), t.dont_cares())} = "
                                              f"{pi_texto(ceros, t.dont_cares())}"), refs=(prev,),
@@ -261,7 +270,8 @@ def explicar_karnaugh(texto: str, forma: str = "sop", criterio: str = "literales
     spec, m, r = _resolver(rec, texto, forma, criterio, ids)
     if r is None:
         return rec.finish()
-    base = rec.event(EventKind.STEP, _m("ex.log.mapa_variables", n=_v(m.n), v=_v(', '.join(m.nombres))), refs=tuple(ids),
+    base = rec.event(EventKind.STEP, _m("ex.log.mapa_variables", n=_v(m.n), v=_v(', '.join(m.nombres))),
+                     refs=tuple(ids),
                      why=_m("ex.log.filas_columnas_codigo_gray"),
                      values=(("unos", _txt(",".join(map(str, spec.unos)) or "-")),
                              ("indiferentes", _txt(",".join(map(str, spec.indiferentes)) or "-"))))
@@ -310,18 +320,21 @@ def explicar_qm(texto: str, forma: str = "sop", criterio: str = "literales") -> 
     if r is None:
         return rec.finish()
     letra = "m" if forma == "sop" else "M"
-    prev = rec.event(EventKind.STEP, _corta(_junto(_m("ex.log.tabulacion_desde", letra=_v(letra), v=_v(','.join(map(str, r.unos)))), f" + d({','.join(map(str, r.indiferentes))})"
+    prev = rec.event(EventKind.STEP, _corta(_junto(_m("ex.log.tabulacion_desde", letra=_v(letra),
+                                                      v=_v(','.join(map(str, r.unos)))), f" + d({','.join(map(str, r.indiferentes))})"
                                                if r.indiferentes else "")), refs=tuple(ids))
     for col in r.columnas:
         filas = sum(len(g) for _, g in col.grupos)
         comb = sum(f.combinado for _, g in col.grupos for f in g)
-        prev = rec.event(EventKind.STEP, _m("ex.log.a.columna_implicantes_combinan", numero=_v(col.numero), filas=_v(filas), comb=_v(comb)),
+        prev = rec.event(EventKind.STEP, _m("ex.log.a.columna_implicantes_combinan", numero=_v(col.numero),
+                                            filas=_v(filas), comb=_v(comb)),
                          refs=(prev,), values=(("filas", _n(filas)), ("combinados", _n(comb))))
     nombres = r.nombres
     primos = rec.event(EventKind.STEP, _corta(_m("ex.log.primos", lista=", ".join(
         f"{r.etiquetas[p]} = {to_text(p.expr(nombres, forma))}" for p in r.primos))), refs=(prev,),
         values=(("primos", _n(len(r.primos))),))
-    prev = rec.event(EventKind.STEP, _corta(_m("ex.log.esenciales", lista=", ".join(r.etiquetas[p] for p in r.esenciales)
+    prev = rec.event(EventKind.STEP, _corta(_m("ex.log.esenciales", lista=", ".join(r.etiquetas[p]
+                                                                                    for p in r.esenciales)
                                                   or _m("ex.log.ninguno"))), refs=(primos,))
     for linea in (*r.pasos, *r.petrick)[:MAX_FILAS]:
         prev = rec.event(EventKind.STEP, _corta(linea), refs=(prev,))
@@ -339,7 +352,8 @@ def explicar_qm(texto: str, forma: str = "sop", criterio: str = "literales") -> 
                   detail=_m("ex.log.motor_fuerza_bruta", n=_v(len(motor)), n2=_v(len(bruta))) if motor != bruta else "")
     else:
         rec.check(_m("ex.log.primos_fuerza_bruta_sobre"), _txt(f"n = {n}"), _txt(f"n ≤ {MAX_FUERZA_BRUTA}"),
-                  None, refs=(primos,), detail=_m("ex.log.mas_variables_no_enumera", max_fuerza_bruta=_v(MAX_FUERZA_BRUTA)))
+                  None, refs=(primos,), detail=_m("ex.log.mas_variables_no_enumera",
+                                                  max_fuerza_bruta=_v(MAX_FUERZA_BRUTA)))
     _funcion_ok(rec, sol.expr, spec, (res,), _m("ex.log.a.solucion_evaluada_fila_fila"))
     return rec.finish()
 
@@ -397,7 +411,8 @@ def explicar_simplificacion(texto: str, objetivo: str = "sop") -> ExecutionTrace
                      why=_m("ex.log.funcion_indices_indiferentes_parte")
                      if dc or any(c in texto for c in "Σ∑Π∏") else None)
     for i, p in enumerate(r.pasos, 1):
-        prev = rec.event(EventKind.STEP, _corta(_m("ex.log.paso_ley", i=_v(i), ley=Nombre(p.ley.nombre), antes=T(p.antes), despues=T(p.despues))),
+        prev = rec.event(EventKind.STEP, _corta(_m("ex.log.paso_ley", i=_v(i), ley=Nombre(p.ley.nombre),
+                                                   antes=T(p.antes), despues=T(p.despues))),
                          refs=(prev,), formula=_corta(p.enunciado), why=_corta(p.justificacion),
                          values=(("paso", _n(i)), ("ley", _txt(p.ley.id)),
                                  ("subtermino", _txt(T(p.sub_antes)))))

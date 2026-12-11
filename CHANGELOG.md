@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-13 corte 22: captura del analizador, ficheros y porqué del álgebra con plantilla
+
+- La explicación de la captura del analizador lógico (`execution/digital.py`, común con el servicio de explicaciones) sale del catálogo; la vista del analizador la muestra en el idioma en uso y escribe los instantes con la región. Sus 6 errores siguen en inglés en `str(exc)` (contrato E0) y llevan la plantilla en el detalle.
+- Los informes (Markdown, LaTeX, PDF), la exportación del paso a paso y las descripciones del proyecto se guardan en el idioma en uso y con la región. VCD, BLIF y PLA no llevan texto para personas.
+- El nombre de la ley en minúsculas dentro del porqué («… por idempotencia») y las notas de las leyes, con plantilla; también las palabras sueltas que iban como campo («con», «combinaciones», «pasa»…), la ayuda de los bloques MSI y 214 números que se escribían antes de la plantilla.
+- Arreglados los sitios donde una operación con el texto perdía la plantilla (errores de la expresión al desplazar la posición, de riesgos, carreras, CSV, BLIF, PLA; QM; título de las calculadoras; una plantilla con las llaves dobladas). Nueva auditoría dinámica con un idioma de prueba y un tercer recuento (etiquetas de una palabra, en 0). Las líneas de más de 120 columnas, de 408 a 59.
+- En español el texto no cambia (897 casos del dominio, 134 de «Muéstrame por qué», 24 capturas y 128 ficheros comparados: idénticos). 2 758 plantillas (4 054 claves). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.22.
+
 ## 2026-12-11 - Diseño Digital, DL-13 corte 21: tablas alineadas en otro idioma, el resto de textos del dominio y «Muéstrame por qué» con plantilla
 
 - Las tablas de los informes secuenciales (simulación, equivalencia, síntesis, FIFO, biestables, maestro-esclavo) guardan cabecera y celdas: en otro idioma las columnas siguen alineadas con sus cabeceras traducidas. En español el texto no cambia.

@@ -24,6 +24,7 @@ from academic_core.domain.digital.calc.comun import (
     verificar,
 )
 from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import AcademicCoreError
@@ -209,7 +210,7 @@ def _cifra_bcd(d: int, codigo: str) -> str:
         return a_bits(d + 3, 4)
     if codigo == "2de5":
         return DOS_DE_CINCO[d]
-    raise error(_m("cod.e.bcd", codigo=str(codigo), lista=", ".join(CODIGOS_BCD)))
+    raise error(_m("cod.e.bcd", codigo=_campo(codigo), lista=", ".join(CODIGOS_BCD)))
 
 
 def bcd(numero, codigo: str = "8421") -> Resultado:
@@ -302,8 +303,8 @@ def paridad_2d(filas: list[str], impar: bool = False) -> Resultado:
     if esquina:
         total_ok = (sum(f.count("1") for f in filas)) % 2 == obj
     res = Resultado(_m("cod.titulo.paridad_2d"), "")
-    res.pasos.append(_m("cod.p2d.filas", lista=str(malas_f) if malas_f else _m("cod.ninguna")))
-    res.pasos.append(_m("cod.p2d.columnas", lista=str(malas_c) if malas_c else _m("cod.ninguna")))
+    res.pasos.append(_m("cod.p2d.filas", lista=_campo(malas_f) if malas_f else _m("cod.ninguna")))
+    res.pasos.append(_m("cod.p2d.columnas", lista=_campo(malas_c) if malas_c else _m("cod.ninguna")))
     if esquina:
         res.pasos.append(_m("cod.paridad_global",
                             estado=_m("cod.correcta" if total_ok else "cod.incorrecta")))
@@ -429,13 +430,13 @@ def hamming_codificar(datos: str, extendido: bool = False) -> Resultado:
         palabra[i] = next(it)
     res = Resultado(_m("cod.titulo.hamming_secded" if extendido else "cod.titulo.hamming",
                        k=k, n=n), "")
-    res.pasos.append(_m("cod.hamming.posiciones", r=r, par=str([1 << j for j in range(r)]),
-                        datos=str(posiciones_datos)))
+    res.pasos.append(_m("cod.hamming.posiciones", r=r, par=_campo([1 << j for j in range(r)]),
+                        datos=_campo(posiciones_datos)))
     for j in range(r):
         p = 1 << j
         cubre = [i for i in range(1, n + 1) if i & p and i != p]
         palabra[p] = sum(palabra[i] for i in cubre) % 2
-        res.pasos.append(_m("cod.hamming.p", p=p, cubre=str(cubre), v=palabra[p]))
+        res.pasos.append(_m("cod.hamming.p", p=p, cubre=_campo(cubre), v=palabra[p]))
     if extendido:
         palabra[0] = sum(palabra[1:]) % 2
         res.pasos.append(_m("cod.hamming.p0", v=palabra[0]))
@@ -515,7 +516,7 @@ def posicion_por_fallos(fallan: list[int], r) -> Resultado:
     for i in fallan:
         i = entero(i, _m("cod.que.pi"), 0, r - 1)
         e |= 1 << i
-    res = Resultado(_m("cod.titulo.fallos", lista=str([f"p{i}" for i in sorted(fallan)])), str(e),
+    res = Resultado(_m("cod.titulo.fallos", lista=_campo([f"p{i}" for i in sorted(fallan)])), str(e),
                     [_m("cod.fallos.indice", r=r - 1, bits=a_bits(e, r), e=e)])
     cubre = {i for i in range(1, 1 << r) if all(((i >> j) & 1) == (j in fallan) for j in range(r))}
     return verificar(res, cubre == {e} if e else not fallan,
@@ -563,7 +564,7 @@ def crc(mensaje: str, formato: str = "bits", width=8, poly=0x07, init=0, refin=F
         refout=False, xorout=0, preset: str | None = None) -> Resultado:
     if preset:
         if preset not in CRC_PRESETS:
-            raise error(_m("cod.e.crc", preset=str(preset), lista=", ".join(CRC_PRESETS)))
+            raise error(_m("cod.e.crc", preset=_campo(preset), lista=", ".join(CRC_PRESETS)))
         width, poly, init, refin, refout, xorout = CRC_PRESETS[preset]
     w = entero(width, _m("cod.que.anchura"), 1, 64)
     poly, init, xorout = (entero(x, _m(que), 0, (1 << w) - 1) for x, que in

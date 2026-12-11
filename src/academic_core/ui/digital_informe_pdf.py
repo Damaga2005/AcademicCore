@@ -33,7 +33,8 @@ def informe_pdf(diseno) -> bytes:
     _asegura_fuentes()
     png = esquema_png(diseno, 1.0)
     img = QImage.fromData(png, "PNG")
-    html = informe(diseno, "html", f'<p><img src="{FIGURA}" width="{min(img.width(), 640)}"></p>')
+    html = informe(diseno, "html", f'<p><img src="{FIGURA}" width="{min(img.width(), 640)}"></p>',
+                   TX.mensaje)
     doc = QTextDocument()
     doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(FIGURA), img)
     doc.setHtml(html)

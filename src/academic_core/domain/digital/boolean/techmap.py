@@ -42,13 +42,19 @@ TEXTOS = {
     "dd.bool.techmap.1_variables_distintas": "de 1 a {max_variables} variables distintas",
     "dd.bool.techmap.indices_fuera_rango_repetidos": "índices fuera de rango o repetidos entre unos e indiferentes",
     "dd.bool.techmap.mapeo_no_reproduce_fila": "el mapeo no reproduce la fila {r}",
-    "dd.bool.techmap.multiplexor_seleccion_expansion_shannon": "Multiplexor {tamano} con selección {sel} (expansión de Shannon):",
-    "dd.bool.techmap.alguna_entrada_necesita_puertas": "Alguna entrada necesita puertas: elige otras variables de selección o un multiplexor mayor para que todas sean 0, 1 o un literal.",
+    "dd.bool.techmap.multiplexor_seleccion_expansion_shannon": "Multiplexor {tamano} con selección {sel} (expansión de "
+                                                               "Shannon):",
+    "dd.bool.techmap.alguna_entrada_necesita_puertas": "Alguna entrada necesita puertas: elige otras variables de "
+                                                       "selección o un multiplexor mayor para que todas sean 0, 1 o un "
+                                                       "literal.",
     "dd.bool.techmap.verificado_contra_tabla_verdad": "✔ Verificado contra la tabla de verdad",
-    "dd.bool.techmap.seleccion_debe_ser_1": "la selección debe ser de 1 a {max_seleccion} variables distintas de la función",
+    "dd.bool.techmap.seleccion_debe_ser_1": "la selección debe ser de 1 a {max_seleccion} variables distintas de la "
+                                            "función",
     "dd.bool.techmap.f_or_or_salidas": "F = OR({lista}): una OR de las salidas de los unos",
-    "dd.bool.techmap.f_nor_hay_menos": "F = NOR({lista}): hay menos ceros que unos, así que se usa una NOR de las salidas de los ceros",
-    "dd.bool.techmap.decodificador_di_1_solo": "Decodificador {k}→{v} (Dᵢ = 1 solo en la fila i) y {txt}.\n✔ Verificado contra la tabla de verdad",
+    "dd.bool.techmap.f_nor_hay_menos": "F = NOR({lista}): hay menos ceros que unos, así que se usa una NOR de las "
+                                       "salidas de los ceros",
+    "dd.bool.techmap.decodificador_di_1_solo": "Decodificador {k}→{v} (Dᵢ = 1 solo en la fila i) y {txt}.\n✔ "
+                                               "Verificado contra la tabla de verdad",
     "dd.bool.techmap.decodificador_como_mucho_entradas": "decodificador de como mucho {max_seleccion} entradas",
     "dd.bool.techmap.indiferentes_graban_como_0": "Los indiferentes ({indiferentes_a_0}) se graban como 0.",
     "dd.bool.techmap.rom_admite_1_12": "la ROM admite de 1 a 12 bits de dirección",
@@ -113,7 +119,8 @@ class MapeoMux:
         sel = ", ".join(self.seleccion)
         out = [_m("dd.bool.techmap.multiplexor_seleccion_expansion_shannon", tamano=_v(self.tamano), sel=_v(sel))]
         for e in self.entradas:
-            out.append(_m("dd.bool.techmap.b.entrada", v=_v(int(e.codigo, 2)), sel=_v(sel), codigo=_v(e.codigo), v2=_v(to_text(e.dato)), tipo=_v(e.tipo)))
+            out.append(_m("dd.bool.techmap.b.entrada", v=_v(int(e.codigo, 2)), sel=_v(sel), codigo=_v(e.codigo),
+                          v2=_v(to_text(e.dato)), tipo=_v(e.tipo)))
         if any(e.tipo == "expresión" for e in self.entradas):
             out.append(_m("dd.bool.techmap.alguna_entrada_necesita_puertas"))
         out.append(_m("dd.bool.techmap.verificado_contra_tabla_verdad"))
@@ -213,7 +220,8 @@ class MapeoROM:
         return _m("dd.bool.techmap.b.bits", n=_v(len(self.palabras)), n2=_v(len(self.salidas)))
 
     def explicacion(self) -> str:
-        cab = _m("dd.bool.techmap.a.rom_direccion_palabra", tamano=_v(self.tamano), v=_v(''.join(self.nombres)), v2=_v(''.join(self.salidas)))
+        cab = _m("dd.bool.techmap.a.rom_direccion_palabra", tamano=_v(self.tamano), v=_v(''.join(self.nombres)),
+                 v2=_v(''.join(self.salidas)))
         filas = [f"  {format(i, f'0{len(self.nombres)}b')}  →  {w}"
                  for i, w in enumerate(self.palabras)]
         nota = ([_m("dd.bool.techmap.indiferentes_graban_como_0", indiferentes_a_0=_v(self.indiferentes_a_0))]

@@ -65,7 +65,9 @@ from academic_core.domain.digital.boolean.expr import (
     to_text,
     variables,
 )
+from academic_core.domain.digital.mensajes import Capital as _Capital
 from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
@@ -74,6 +76,9 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    "dd.ejercicios.w.prueba": "Prueba {contra}.",
+    "dd.ejercicios.w.combinacion": "combinación",
+    "dd.ejercicios.w.combinaciones": "combinaciones",
     "dd.ejercicios.tiene_ser_entero": "{que} tiene que ser un entero ≥ {minimo}",
     "dd.ejercicios.esperaba_lista_indices": "{que}: se esperaba una lista de índices",
     "dd.ejercicios.indice_no_existe_variables": "{que}: el índice {v} no existe con {n} variables",
@@ -101,30 +106,38 @@ TEXTOS = {
     "dd.ejercicios.entrega_expresion_solo_vale": "con entrega «expresion» solo vale la restricción «forma»",
     "dd.ejercicios.entrega_expresion_ejercicios_salida": "la entrega «expresion» es para ejercicios de una salida",
     "dd.ejercicios.restriccion_forma_entrega_expresion": "la restricción «forma» es para la entrega «expresion»",
-    "dd.ejercicios.fila_deberia_valer_vale": "con {asign} (fila {fila}), {salida} debería valer {esperado} y vale {dado}",
+    "dd.ejercicios.fila_deberia_valer_vale": "con {asign} (fila {fila}), {salida} debería valer {esperado} y vale "
+                                             "{dado}",
     "dd.ejercicios.no_puede_corregir": "No se puede corregir: {motivo}",
     "dd.ejercicios.salida_no_coincide_enunciado": "la salida {s} no coincide con el enunciado en {n} {v}",
     "dd.ejercicios.tiene_valer_1_tuya": "{nombre} tiene que valer 1 en {v} (con {v2}); la tuya vale 1 en {v3}.",
     "dd.ejercicios.not_hace_nand_nor": "Una NOT se hace con una NAND (o una NOR) con las entradas unidas.",
     "dd.ejercicios.usas_puertas_no_estan": "Usas puertas {v}, que no están permitidas.",
     "dd.ejercicios.como_mucho_puertas": "como mucho {max_puertas} puertas",
-    "dd.ejercicios.tu_circuito_tiene_puertas": "Tu circuito tiene {puertas} puertas (NOT incluidas) y el límite es {max_puertas}.",
-    "dd.ejercicios.alguna_puerta_tiene_entradas": "Alguna puerta tiene {fan_in_max} entradas y el límite es {max_fan_in}.",
+    "dd.ejercicios.tu_circuito_tiene_puertas": "Tu circuito tiene {puertas} puertas (NOT incluidas) y el límite es "
+                                               "{max_puertas}.",
+    "dd.ejercicios.alguna_puerta_tiene_entradas": "Alguna puerta tiene {fan_in_max} entradas y el límite es "
+                                                  "{max_fan_in}.",
     "dd.ejercicios.puerta_ancha_puede_partir": "Una puerta ancha se puede partir en un árbol.",
     "dd.ejercicios.como_mucho_niveles": "como mucho {max_niveles} niveles",
-    "dd.ejercicios.camino_mas_largo_pasa": "El camino más largo pasa por {niveles} puertas y el límite es {max_niveles}.",
+    "dd.ejercicios.camino_mas_largo_pasa": "El camino más largo pasa por {niveles} puertas y el límite es "
+                                           "{max_niveles}.",
     "dd.ejercicios.correcto_funcion_coincide_cumple": "Correcto: la función coincide y cumple las restricciones.",
     "dd.ejercicios.este_ejercicio_entrega_como": "este ejercicio se entrega como expresión",
-    "dd.ejercicios.cada_entrada_tiene_llamarse": "cada entrada tiene que llamarse como una variable del enunciado ({v}); no lo están: {v2}",
-    "dd.ejercicios.salidas_circuito_tienen_llamarse": "las salidas del circuito ({v}) tienen que llamarse como las del enunciado ({v2})",
+    "dd.ejercicios.cada_entrada_tiene_llamarse": "cada entrada tiene que llamarse como una variable del enunciado "
+                                                 "({v}); no lo están: {v2}",
+    "dd.ejercicios.salidas_circuito_tienen_llamarse": "las salidas del circuito ({v}) tienen que llamarse como las del "
+                                                      "enunciado ({v2})",
     "dd.ejercicios.este_ejercicio_entrega_como_2": "este ejercicio se entrega como circuito",
     "dd.ejercicios.usa_variables_no_estan": "usa variables que no están en el enunciado: {v}",
     "dd.ejercicios.forma_2": "forma de {nombre}",
     "dd.ejercicios.expresion_no_literales": "La expresión no es una {nombre} de literales.",
     "dd.ejercicios.desarrolla_hasta_solo_queden": "Desarrolla hasta que solo queden ",
-    "dd.ejercicios.quine_mccluskey_no_ha": "Quine-McCluskey no ha certificado el mínimo de esta función (supera el tope de Petrick), así que no se sabe si la tuya lo es.",
+    "dd.ejercicios.quine_mccluskey_no_ha": "Quine-McCluskey no ha certificado el mínimo de esta función (supera el "
+                                           "tope de Petrick), así que no se sabe si la tuya lo es.",
     "dd.ejercicios.tuya_tiene_minima_tiene": "La tuya tiene {v}; la mínima tiene {v2}.",
-    "dd.ejercicios.busca_agrupaciones_mas_grandes": "Busca agrupaciones más grandes en el mapa de Karnaugh o quita los términos que cubren unos ya cubiertos.",
+    "dd.ejercicios.busca_agrupaciones_mas_grandes": "Busca agrupaciones más grandes en el mapa de Karnaugh o quita los "
+                                                    "términos que cubren unos ya cubiertos.",
     "dd.ejercicios.circuito_entrega_como_elements": "un circuito se entrega como (elements, wires)",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.ejercicios.a.sin_leer": "sin leer",
@@ -243,7 +256,8 @@ def cargar(crudo: Mapping) -> Ejercicio:
     if not isinstance(crudo, Mapping):
         raise _bad(_m("dd.ejercicios.esperaba_objeto"))
     if crudo.get("esquema") != ESQUEMA:
-        raise _bad(_m("dd.ejercicios.esquema_desconocido_espera", v=repr(crudo.get('esquema')), esquema=_v(ESQUEMA)))
+        raise _bad(_m("dd.ejercicios.esquema_desconocido_espera", v=_campo(crudo.get('esquema'), repr),
+                      esquema=_v(ESQUEMA)))
     sobran = set(crudo) - _CLAVES
     if sobran:
         raise _bad(_m("dd.ejercicios.claves_desconocidas", v=_v(', '.join(sorted(sobran)))))
@@ -262,7 +276,7 @@ def cargar(crudo: Mapping) -> Ejercicio:
     n = len(vs)
     entrega = crudo.get("entrega", "circuito")
     if entrega not in ENTREGAS:
-        raise _bad(_m("dd.ejercicios.entrega_circuito_expresion", entrega=repr(entrega)))
+        raise _bad(_m("dd.ejercicios.entrega_circuito_expresion", entrega=_campo(entrega, repr)))
     salidas_crudas = crudo.get("salidas")
     if not isinstance(salidas_crudas, (list, tuple)) or not salidas_crudas \
             or len(salidas_crudas) > MAX_SALIDAS:
@@ -273,10 +287,10 @@ def cargar(crudo: Mapping) -> Ejercicio:
                                                    "tabla"}:
             raise _bad(_m("dd.ejercicios.cada_salida_nombre_unos"))
         if sum(k in s for k in ("expresion", "tabla")) + ("unos" in s or "indiferentes" in s) > 1:
-            raise _bad(_m("dd.ejercicios.sola_forma_unos_indiferentes", v=repr(s.get('nombre'))))
+            raise _bad(_m("dd.ejercicios.sola_forma_unos_indiferentes", v=_campo(s.get('nombre'), repr)))
         nombre = s.get("nombre")
         if not isinstance(nombre, str) or not VAR_RE.fullmatch(nombre) or nombre in vs:
-            raise _bad(_m("dd.ejercicios.nombre_salida_no_valido", nombre=repr(nombre)))
+            raise _bad(_m("dd.ejercicios.nombre_salida_no_valido", nombre=_campo(nombre, repr)))
         if "tabla" in s:
             t = s["tabla"]
             if not isinstance(t, str) or len(t) != 1 << n or set(t) - set("01Xx-"):
@@ -289,7 +303,8 @@ def cargar(crudo: Mapping) -> Ejercicio:
             e = parse_expr(s["expresion"])
             fuera = set(variables(e)) - set(vs)
             if fuera:
-                raise _bad(_m("dd.ejercicios.expresion_usa_variables_no", nombre=_v(nombre), v=_v(', '.join(sorted(fuera)))))
+                raise _bad(_m("dd.ejercicios.expresion_usa_variables_no", nombre=_v(nombre),
+                              v=_v(', '.join(sorted(fuera)))))
             unos = tuple(r for r in range(1 << n) if evaluate(e, _env(vs, r)))
             indif: tuple[int, ...] = ()
         else:
@@ -315,7 +330,7 @@ def cargar(crudo: Mapping) -> Ejercicio:
         raise _bad(_m("dd.ejercicios.max_fan_in_menos"))
     forma = r.get("forma", "libre")
     if forma not in FORMAS:
-        raise _bad(_m("dd.ejercicios.forma", forma=repr(forma), v=_v(', '.join(FORMAS))))
+        raise _bad(_m("dd.ejercicios.forma", forma=_campo(forma, repr), v=_v(', '.join(FORMAS))))
     if entrega == "expresion":
         if tipos is not None or any(v is not None for v in lims.values()):
             raise _bad(_m("dd.ejercicios.entrega_expresion_solo_vale"))
@@ -344,7 +359,8 @@ class Contraejemplo:
 
     def texto(self) -> str:
         asign = ", ".join(f"{v} = {b}" for v, b in self.entradas)
-        return (_m("dd.ejercicios.fila_deberia_valer_vale", asign=_v(asign), fila=_v(self.fila), salida=_v(self.salida), esperado=_v(self.esperado), dado=_v(self.dado)))
+        return (_m("dd.ejercicios.fila_deberia_valer_vale", asign=_v(asign), fila=_v(self.fila), salida=_v(self.salida),
+                   esperado=_v(self.esperado), dado=_v(self.dado)))
 
 
 @dataclass(frozen=True)
@@ -433,18 +449,23 @@ def _sigma(unos: Iterable[int], dc: Iterable[int] = ()) -> str:
 
 def _pistas_funcion(ej: Ejercicio, errores, contra: Contraejemplo, exprs) -> tuple[str, ...]:
     malas = [(s, f) for s, f in errores if f]
-    p1 = _Compuesto((_m("dd.ejercicios.salida_no_coincide_enunciado", s=_v(s), n=_v(len(f)), v=_v('combinación' if len(f) == 1 else 'combinaciones')) for s, f in malas), "; ")
-    p1 = p1[0].upper() + p1[1:] + "."
-    p2 = "Prueba " + contra.texto() + "."
+    p1 = _Compuesto((_m("dd.ejercicios.salida_no_coincide_enunciado", s=_v(s), n=_v(len(f)),
+                        v=_m("dd.ejercicios.w.combinacion") if len(f) == 1 else _m("dd.ejercicios.w.combinaciones")) for s, f in malas),
+                    "; ")
+    p1 = _junto(_Capital(p1), ".")
+    p2 = _m("dd.ejercicios.w.prueba", contra=contra.texto())
     s = next(x for x in ej.salidas if x.nombre == contra.salida)
     tuyas = tuple(f for f in range(1 << ej.n)
                   if evaluate(exprs[s.nombre], _env(ej.variables, f)))
-    p3 = (_m("dd.ejercicios.tiene_valer_1_tuya", nombre=_v(s.nombre), v=_v(_sigma(s.unos, s.indiferentes)), v2=_v(', '.join(ej.variables)), v3=_v(_sigma(tuyas))))
+    p3 = (_m("dd.ejercicios.tiene_valer_1_tuya", nombre=_v(s.nombre), v=_v(_sigma(s.unos, s.indiferentes)),
+             v2=_v(', '.join(ej.variables)), v3=_v(_sigma(tuyas))))
     return p1, p2, p3
 
 
 def _pistas_restricciones(incumple: list[tuple[str, str, str]]) -> tuple[str, ...]:
-    p1 = _junto(_m("dd.ejercicios.a.funcion_correcta_pero_no"), _m("dd.ejercicios.a.restriccion") if len(incumple) == 1 else _m("dd.ejercicios.a.restricciones"), ": ", ", ".join(c for c, _, _ in incumple), ".")
+    p1 = _junto(_m("dd.ejercicios.a.funcion_correcta_pero_no"),
+                _m("dd.ejercicios.a.restriccion") if len(incumple) == 1 else _m("dd.ejercicios.a.restricciones"), ": ",
+                ", ".join(c for c, _, _ in incumple), ".")
     p2 = " ".join(d for _, d, _ in incumple)
     p3 = " ".join(x for _, _, x in incumple if x)
     return tuple(p for p in (p1, p2, p3) if p)
@@ -501,13 +522,16 @@ def _incumplimientos_circuito(r: Restricciones, m: Medidas) -> list[tuple[str, s
                         _m("dd.ejercicios.usas_puertas_no_estan", v=_v(', '.join(otras))), consejo))
     if r.max_puertas is not None and m.puertas > r.max_puertas:
         out.append((_m("dd.ejercicios.como_mucho_puertas", max_puertas=_v(r.max_puertas)),
-                    (_m("dd.ejercicios.tu_circuito_tiene_puertas", puertas=_v(m.puertas), max_puertas=_v(r.max_puertas))), ""))
+                    (_m("dd.ejercicios.tu_circuito_tiene_puertas", puertas=_v(m.puertas),
+                        max_puertas=_v(r.max_puertas))), ""))
     if r.max_fan_in is not None and m.fan_in_max > r.max_fan_in:
         out.append((_m("dd.ejercicios.a.fan_in", max_fan_in=_v(r.max_fan_in)),
-                    (_m("dd.ejercicios.alguna_puerta_tiene_entradas", fan_in_max=_v(m.fan_in_max), max_fan_in=_v(r.max_fan_in))), _m("dd.ejercicios.puerta_ancha_puede_partir")))
+                    (_m("dd.ejercicios.alguna_puerta_tiene_entradas", fan_in_max=_v(m.fan_in_max),
+                        max_fan_in=_v(r.max_fan_in))), _m("dd.ejercicios.puerta_ancha_puede_partir")))
     if r.max_niveles is not None and m.niveles > r.max_niveles:
         out.append((_m("dd.ejercicios.como_mucho_niveles", max_niveles=_v(r.max_niveles)),
-                    (_m("dd.ejercicios.camino_mas_largo_pasa", niveles=_v(m.niveles), max_niveles=_v(r.max_niveles))), ""))
+                    (_m("dd.ejercicios.camino_mas_largo_pasa", niveles=_v(m.niveles),
+                        max_niveles=_v(r.max_niveles))), ""))
     return out
 
 
@@ -549,7 +573,10 @@ def corregir_circuito(ej: Ejercicio, elements: Mapping[str, Mapping],
         return _ilegible(ej, str(e).removeprefix("INVALID_DESIGN: "), canon)
     malas = [i for i, v in f.variables if i != v or v not in ej.variables]
     if malas:
-        return _ilegible(ej, _m("dd.ejercicios.cada_entrada_tiene_llamarse", v=_v(', '.join(ej.variables)), v2=_v(', '.join(malas))), canon)
+        return _ilegible(ej,
+                         _m("dd.ejercicios.cada_entrada_tiene_llamarse", v=_v(', '.join(ej.variables)),
+                            v2=_v(', '.join(malas))),
+                         canon)
     nombres = [s.nombre for s in ej.salidas]
     if len(nombres) == 1 and len(f.salidas) == 1:
         exprs = {nombres[0]: f.exprs[f.salidas[0]]}
@@ -557,7 +584,8 @@ def corregir_circuito(ej: Ejercicio, elements: Mapping[str, Mapping],
         faltan = [s for s in nombres if s not in f.salidas]
         sobran = [s for s in f.salidas if s not in nombres]
         if faltan or sobran:
-            return _ilegible(ej, _m("dd.ejercicios.salidas_circuito_tienen_llamarse", v=_v(', '.join(f.salidas)), v2=_v(', '.join(nombres))),
+            return _ilegible(ej, _m("dd.ejercicios.salidas_circuito_tienen_llamarse", v=_v(', '.join(f.salidas)),
+                                    v2=_v(', '.join(nombres))),
                              canon)
         exprs = {s: f.exprs[s] for s in nombres}
     errores, contra = _comparar(ej, exprs)
@@ -615,7 +643,8 @@ def corregir_expresion(ej: Ejercicio, texto: str) -> Correccion:
         if coste is None:
             incumple.append((_m("dd.ejercicios.forma_2", nombre=_v(nombre)),
                              _m("dd.ejercicios.expresion_no_literales", nombre=_v(nombre)),
-                             _junto(_m("dd.ejercicios.desarrolla_hasta_solo_queden"), _m("dd.ejercicios.a.productos_literales_sumados") if base == "sop"
+                             _junto(_m("dd.ejercicios.desarrolla_hasta_solo_queden"),
+                                    _m("dd.ejercicios.a.productos_literales_sumados") if base == "sop"
                                 else _m("dd.ejercicios.a.sumas_literales_multiplicadas"))))
         elif forma.endswith("_minima") and contra is None:
             q = quine_mccluskey(ej.n, s.unos, s.indiferentes, nombres=ej.variables,
@@ -627,7 +656,8 @@ def corregir_expresion(ej: Ejercicio, texto: str) -> Correccion:
                 if (coste[0], coste[1]) > (minimo.literales, minimo.terminos):
                     incumple.append((
                         _m("dd.ejercicios.b.minima", nombre=_v(nombre)),
-                        (_m("dd.ejercicios.tuya_tiene_minima_tiene", v=_v(_lt(*coste)), v2=_v(_lt(minimo.literales, minimo.terminos)))),
+                        (_m("dd.ejercicios.tuya_tiene_minima_tiene", v=_v(_lt(*coste)),
+                            v2=_v(_lt(minimo.literales, minimo.terminos)))),
                         (_m("dd.ejercicios.busca_agrupaciones_mas_grandes"))))
     return _veredicto(ej, errores, contra, exprs, incumple, medidas, canon, sin_ver)
 

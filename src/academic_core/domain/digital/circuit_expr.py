@@ -51,8 +51,12 @@ from academic_core.errors import ValidationError
 TEXTOS = {
     "dd.circuit_expr.demasiadas_entradas_nombrarlas_letra": "demasiadas entradas para nombrarlas con una letra",
     "dd.circuit_expr.diseno_tiene_bucle_combinacional": "el diseño tiene un bucle combinacional",
-    "dd.circuit_expr.circuito_tiene_biestables_tiene": "el circuito tiene biestables: tiene estado y no define una función de las entradas; simúlalo en «Temporización» o en el modo en vivo, o analízalo en «Secuencial»",
-    "dd.circuit_expr.circuito_tiene_tres_estados": "el circuito tiene tres estados, drenador abierto o pull-up: sus redes pueden valer Z o X, así que no define una función 0/1 por sí solo; simúlalo en «Temporización» o en el modo en vivo",
+    "dd.circuit_expr.circuito_tiene_biestables_tiene": "el circuito tiene biestables: tiene estado y no define una "
+                                                       "función de las entradas; simúlalo en «Temporización» o en el "
+                                                       "modo en vivo, o analízalo en «Secuencial»",
+    "dd.circuit_expr.circuito_tiene_tres_estados": "el circuito tiene tres estados, drenador abierto o pull-up: sus "
+                                                   "redes pueden valer Z o X, así que no define una función 0/1 por sí "
+                                                   "solo; simúlalo en «Temporización» o en el modo en vivo",
     "dd.circuit_expr.circuito_tiene_errores_diseno": "el circuito tiene errores de diseño y no define una función: ",
     "dd.circuit_expr.anade_menos_puerta": "añade al menos una puerta",
     "dd.circuit_expr.diseno_tiene_bucle_combinacional_2": "el diseño tiene un bucle combinacional",
@@ -167,7 +171,8 @@ def _comprobar(elements: Mapping[str, Mapping], wires: list, *, semantica: bool 
     errores = [h for h in check_design(elements, wires, semantica=semantica)
                if h.gravedad == "error"]
     if errores:
-        raise _bad(_junto(_m("dd.circuit_expr.circuito_tiene_errores_diseno"), _Compuesto((f"{h.elemento}: {h.mensaje}" for h in errores[:4]), "; ")))
+        raise _bad(_junto(_m("dd.circuit_expr.circuito_tiene_errores_diseno"),
+                          _Compuesto((f"{h.elemento}: {h.mensaje}" for h in errores[:4]), "; ")))
     if not any(e.get("type") in _GATE or e.get("type") == "NOT" or e.get("type") == OUTPUT
                for e in elements.values()):
         raise _bad(_m("dd.circuit_expr.anade_menos_puerta"))

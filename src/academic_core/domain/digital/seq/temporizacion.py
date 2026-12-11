@@ -41,6 +41,7 @@ from academic_core.domain.digital.mensajes import (
     con_detalle,
     registrar,
 )
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
 
@@ -88,11 +89,11 @@ def _bad(msg: str) -> ValidationError:
 
 def _t(x, que: str, negativo: bool = False) -> Decimal:
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
-        raise _bad(_m("tmp.e.exacto", que=que, x=repr(x)))
+        raise _bad(_m("tmp.e.exacto", que=que, x=_campo(x, repr)))
     try:
         d = Decimal(str(x).strip())
     except ArithmeticError:
-        raise _bad(_m("tmp.e.no_numero", que=que, x=str(x))) from None
+        raise _bad(_m("tmp.e.no_numero", que=que, x=_campo(x))) from None
     if not d.is_finite() or (d < 0 and not negativo):
         raise _bad(_m("tmp.e.finito" if negativo else "tmp.e.finito_positivo", que=que))
     return d
@@ -100,7 +101,7 @@ def _t(x, que: str, negativo: bool = False) -> Decimal:
 
 def _q(que: str, nombre) -> str:
     """«tcd de R1» y compañía (qué dato está mal), como ``Mensaje``."""
-    return _m(f"tmp.que.{que}", n=str(nombre))
+    return _m(f"tmp.que.{que}", n=_campo(nombre))
 
 
 @dataclass(frozen=True)
@@ -119,14 +120,14 @@ def registro(nombre, tcd, tpd, ts, th, reloj=0) -> Componente:
                    _t(ts, _q("ts", nombre)), _t(th, _q("th", nombre), True),
                    _t(reloj, _q("desfase", nombre), True))
     if c.tcd > c.tpd:
-        raise _bad(_m("tmp.e.tcd_tpd", n=str(nombre)))
+        raise _bad(_m("tmp.e.tcd_tpd", n=_campo(nombre)))
     return c
 
 
 def combinacional(nombre, tcd, tpd) -> Componente:
     c = Componente(str(nombre), "comb", _t(tcd, _q("tcd", nombre)), _t(tpd, _q("tpd", nombre)))
     if c.tcd > c.tpd:
-        raise _bad(_m("tmp.e.tcd_tpd", n=str(nombre)))
+        raise _bad(_m("tmp.e.tcd_tpd", n=_campo(nombre)))
     return c
 
 
@@ -153,13 +154,13 @@ def crear_red(componentes: Iterable[Componente], entradas: Iterable[str], salida
     preds: dict = {n: [] for n in list(comps) + list(sal)}
     for o, d in conexiones:
         if o not in comps and o not in ent:
-            raise _bad(_m("tmp.e.origen", o=str(o)))
+            raise _bad(_m("tmp.e.origen", o=_campo(o)))
         if d not in comps and d not in sal:
-            raise _bad(_m("tmp.e.destino", d=str(d)))
+            raise _bad(_m("tmp.e.destino", d=_campo(d)))
         preds[d].append(o)
     for n, ps in preds.items():
         if not ps and (n in sal or comps[n].tipo == "reg" or comps[n].tipo == "comb"):
-            raise _bad(_m("tmp.e.sin_entrada", n=str(n)))
+            raise _bad(_m("tmp.e.sin_entrada", n=_campo(n)))
     # orden topológico de los combinacionales (Kahn); un bucle combinacional es un error
     combs = [n for n, c in comps.items() if c.tipo == "comb"]
     grado = {n: sum(1 for p in preds[n] if p in comps and comps[p].tipo == "comb") for n in combs}
@@ -313,7 +314,7 @@ def tcd_minimo(red: Red, nombre: str) -> Decimal | None:
     (el resto de tiempos como están). ``None`` si ningún valor basta (falla un hold que no
     pasa por el componente)."""
     if nombre not in red.componentes:
-        raise _bad(_m("tmp.e.desconocido", n=str(nombre)))
+        raise _bad(_m("tmp.e.desconocido", n=_campo(nombre)))
     total = sum((x.tpd + (x.th or 0) + abs(x.reloj) for x in red.componentes.values()), Decimal(0))
     M = total * 4 + 1
     h0 = analizar(red, {nombre: Decimal(0)}).hold

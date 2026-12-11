@@ -40,6 +40,9 @@ from dataclasses import dataclass
 
 from academic_core.domain.digital.boolean.expr import VAR_RE
 from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.domain.digital.mensajes import campo as _campo
+from academic_core.domain.digital.mensajes import con_detalle as _con_detalle
+from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -47,10 +50,12 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.fmt.pla.entrada_llama_variables_son": "la entrada «{n}» se llama {nuevo} (las variables son una letra y, si acaso, un número)",
+    "dd.fmt.pla.entrada_llama_variables_son": "la entrada «{n}» se llama {nuevo} (las variables son una letra y, si "
+                                              "acaso, un número)",
     "dd.fmt.pla.contenido_tiene_ser_texto": "el contenido tiene que ser texto",
     "dd.fmt.pla.demasiado_grande_mas_caracteres": "demasiado grande (más de {max_texto} caracteres)",
-    "dd.fmt.pla.variables_multivaluadas_codificacion_no": "«{palabra}» (variables multivaluadas o codificación) no se admite",
+    "dd.fmt.pla.variables_multivaluadas_codificacion_no": "«{palabra}» (variables multivaluadas o codificación) no se "
+                                                          "admite",
     "dd.fmt.pla.lleva_numero": "«{palabra}» lleva un número",
     "dd.fmt.pla.i_repetido": ".i repetido",
     "dd.fmt.pla.i_entre_1": ".i entre 1 y {max_entradas}",
@@ -93,7 +98,7 @@ _SAL = {"0": "0", "1": "1", "-": "-", "~": "~", "4": "1", "2": "-", "3": "~"}
 
 def _bad(msg: str, linea: int | None = None) -> ValidationError:
     donde = _m("dd.fmt.pla.b.linea", linea=_v(linea)) if linea is not None else ""
-    return ValidationError(f"INVALID_PLA: {msg}{donde}")
+    return _con_detalle(ValidationError(f"INVALID_PLA: {msg}{donde}"), _junto(msg, donde))
 
 
 @dataclass(frozen=True)
@@ -216,9 +221,9 @@ def leer_pla(texto: str) -> PLA:
             raise _bad(_m("dd.fmt.pla.cubo_tiene_tener_simbolos", ni=_v(ni), no=_v(no)), num)
         ent, sal = s[:ni], s[ni:]
         if any(c not in _ENT for c in ent):
-            raise _bad(_m("dd.fmt.pla.simbolo_no_valido_plano", ent=repr(ent)), num)
+            raise _bad(_m("dd.fmt.pla.simbolo_no_valido_plano", ent=_campo(ent, repr)), num)
         if any(c not in _SAL for c in sal):
-            raise _bad(_m("dd.fmt.pla.simbolo_no_valido_plano_2", sal=repr(sal)), num)
+            raise _bad(_m("dd.fmt.pla.simbolo_no_valido_plano_2", sal=_campo(sal, repr)), num)
         cubos.append(("".join(_ENT[c] for c in ent), "".join(_SAL[c] for c in sal), num))
         hay_cubos = True
         if len(cubos) > MAX_CUBOS:

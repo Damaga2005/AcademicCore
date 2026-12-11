@@ -23,6 +23,7 @@ from academic_core.domain.digital.calc import (
 )
 from academic_core.domain.digital.calc import multiplicacion as mult
 from academic_core.domain.digital.calc.comun import Resultado, error
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
@@ -51,11 +52,14 @@ TEXTOS = {
     "app.calc.c21.paridad_filas_columnas": "Paridad por filas y columnas",
     "app.calc.c21.polinomio_sin_bit_alto": "Polinomio sin el bit alto (a medida, hex)",
     "app.calc.c21.division_polinomios_mod_2": "División de polinomios mod 2 (comprobar una trama)",
-    "app.calc.c21.sin_anadir_ceros_resto": "Sin añadir ceros: resto 0 ⇔ la trama es múltiplo del generador (sin error detectado).",
+    "app.calc.c21.sin_anadir_ceros_resto": "Sin añadir ceros: resto 0 ⇔ la trama es múltiplo del generador (sin error "
+                                           "detectado).",
     "app.calc.c21.binario_punto": "a (binario con punto)",
     "app.calc.c21.b_binario_punto": "b (binario con punto)",
     "app.calc.c21.bits_fraccionarios_cociente": "Bits fraccionarios del cociente (÷)",
-    "app.calc.c21.suma_resta_bits_fraccionarios": "Suma y resta: los bits fraccionarios del mayor; producto: la suma; división: x, truncando hacia cero. Bits enteros: los mínimos para el resultado exacto.",
+    "app.calc.c21.suma_resta_bits_fraccionarios": "Suma y resta: los bits fraccionarios del mayor; producto: la suma; "
+                                                  "división: x, truncando hacia cero. Bits enteros: los mínimos para "
+                                                  "el resultado exacto.",
     "app.calc.c21.nan_entrada_propaga_su": " Un NaN de entrada se propaga con su carga (el de a si hay dos).",
     "app.calc.c21.bytes_hex_texto_saltando": "bytes (hex) → texto, saltando los bytes inválidos",
     "app.calc.c21.bits_palabra": "Bits por palabra",
@@ -69,7 +73,8 @@ TEXTOS = {
     "app.calc.c21.t_subida_tipo_opcional": "t_subida por tipo (opcional)",
     "app.calc.c21.salidas_estables_menos_opcional": "Salidas estables al menos (opcional, con t_cd)",
     # añadidas con el convertidor (DL-13 corte 21)
-    "app.calc.a.traza_e0_verificacion_reproduccion": "Traza E0 {operation} · {v}… · verificación {value} · reproducción {rep}",
+    "app.calc.a.traza_e0_verificacion_reproduccion": "Traza E0 {operation} · {v}… · verificación {value} · "
+                                                     "reproducción {rep}",
 }
 registrar(TEXTOS)
 
@@ -162,18 +167,21 @@ CALCULADORAS: tuple[Calc, ...] = (
          lambda a, b, bits, metodo: mult.division(a, b, bits, metodo == "rest")),
     Calc("gray", "Código Gray", "Códigos",
          (("bits", "Bits (o n para la lista)", "texto", "1011"), ("dir", "Sentido", "opcion", "a_gray",
-          (("a_gray", "binario → Gray"), ("a_bin", "Gray → binario"), ("lista", _m("app.calc.c21.lista_reflejada_n_bits"))))),
+          (("a_gray", "binario → Gray"), ("a_bin", "Gray → binario"),
+           ("lista", _m("app.calc.c21.lista_reflejada_n_bits"))))),
          lambda bits, dir: (codigos.bin_a_gray(bits) if dir == "a_gray" else
                             codigos.gray_a_bin(bits) if dir == "a_bin" else codigos.lista_gray(bits))),
     Calc("bcd", "BCD", "Códigos",
          (("numero", "Número decimal", "texto", "1995"), ("codigo", "Código", "opcion", "8421",
-          (("8421", "8421 natural"), ("aiken", "Aiken (2421)"), ("exceso3", "exceso 3"), ("2de5", "2-de-5 (7-4-2-1-0)")))),
+          (("8421", "8421 natural"), ("aiken", "Aiken (2421)"), ("exceso3", "exceso 3"),
+           ("2de5", "2-de-5 (7-4-2-1-0)")))),
          lambda numero, codigo: codigos.bcd(numero, codigo)),
     Calc("suma_bcd", "Suma BCD (corrección +6)", "Códigos",
          (("a", "a", "texto", "58"), ("b", "b", "texto", "67")),
          lambda a, b: codigos.suma_bcd(a, b)),
     Calc("paridad", "Paridad", "Detección y corrección",
-         (("bits", "Bits", "texto", "1011001"), ("tipo", "Paridad", "opcion", "par", (("par", "par"), ("impar", "impar")))),
+         (("bits", "Bits", "texto", "1011001"), ("tipo", "Paridad", "opcion", "par", (("par", "par"),
+                                                                                      ("impar", "impar")))),
          lambda bits, tipo: codigos.paridad(bits, tipo == "impar")),
     Calc("paridad_2d", _m("app.calc.c21.paridad_filas_columnas"), "Detección y corrección",
          (("filas", "Filas (separadas por / o ;), la última es la de paridad", "texto", "1011 / 0110 / 0011 / 011"),
@@ -193,7 +201,8 @@ CALCULADORAS: tuple[Calc, ...] = (
          (("mensaje", "Mensaje", "texto", "123456789"), ("formato", "Formato", "opcion", "texto",
           (("texto", "texto (UTF-8)"), ("hex", "bytes en hex"), ("bits", "bits"))),
           ("preset", "CRC", "opcion", "CRC-32", tuple((k, k) for k in codigos.CRC_PRESETS) + (("", "a medida"),)),
-          ("ancho", "Anchura (a medida)", "entero", 8), ("poli", _m("app.calc.c21.polinomio_sin_bit_alto"), "texto", "0x07")),
+          ("ancho", "Anchura (a medida)", "entero", 8), ("poli", _m("app.calc.c21.polinomio_sin_bit_alto"), "texto",
+                                                         "0x07")),
          lambda mensaje, formato, preset, ancho, poli: (codigos.crc(mensaje, formato, preset=preset) if preset
                                                          else codigos.crc(mensaje, formato, ancho, int(str(poli), 0)))),
     Calc("div_mod2", _m("app.calc.c21.division_polinomios_mod_2"), "Detección y corrección",
@@ -228,10 +237,12 @@ CALCULADORAS: tuple[Calc, ...] = (
          lambda valor, formato, modo, pequenez: ieee754.codificar(valor, formato, modo, pequenez),
          _FMT_AYUDA),
     Calc("ieee_dec", "IEEE 754: bits → decimal exacto", "Coma fija y flotante",
-         (("bits", "Patrón (0x… o binario)", "texto", "0x3DCCCCCD"), ("formato", "Formato", "opcion_libre", "single", _FMT)),
+         (("bits", "Patrón (0x… o binario)", "texto", "0x3DCCCCCD"), ("formato", "Formato", "opcion_libre", "single",
+                                                                      _FMT)),
          lambda bits, formato: ieee754.decodificar(bits, formato), _FMT_AYUDA),
     Calc("ieee_op", "IEEE 754: operación", "Coma fija y flotante",
-         (("a", "a", "texto", "0.1"), ("op", "Operación", "opcion", "+", (("+", "+"), ("-", "−"), ("*", "×"), ("/", "÷"))),
+         (("a", "a", "texto", "0.1"), ("op", "Operación", "opcion", "+", (("+", "+"), ("-", "−"), ("*", "×"),
+                                                                          ("/", "÷"))),
           ("b", "b", "texto", "0.2"), ("formato", "Formato", "opcion_libre", "double", _FMT),
           ("modo", "Redondeo", "opcion", "rne", _MOD),
           ("pequenez", "Pequeñez (underflow)", "opcion", "antes", _PEQ),
@@ -304,7 +315,7 @@ GRUPOS = tuple(dict.fromkeys(c.grupo for c in CALCULADORAS))
 
 def calculadora(cid: str) -> Calc:
     if cid not in _POR_ID:
-        raise error(_m("app.calc.e.desconocida", cid=str(cid)))
+        raise error(_m("app.calc.e.desconocida", cid=_campo(cid)))
     return _POR_ID[cid]
 
 
@@ -421,5 +432,6 @@ def por_que(cid: str, valores: dict, diseno=None) -> PorQueCalculo:
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lineas.append(_junto(marca, " ", e.check.what))
-    lineas.append(_m("app.calc.a.traza_e0_verificacion_reproduccion", operation=_vm(tr.operation), v=_vm(tr.digest()[:16]), value=_vm(tr.verification.status.value), rep=_vm(rep)))
+    lineas.append(_m("app.calc.a.traza_e0_verificacion_reproduccion", operation=_vm(tr.operation),
+                     v=_vm(tr.digest()[:16]), value=_vm(tr.verification.status.value), rep=_vm(rep)))
     return PorQueCalculo(tr, _lineas(lineas), rep)

@@ -36,6 +36,7 @@ from fractions import Fraction
 from math import gcd
 
 from academic_core.domain.digital.mensajes import campo, con_detalle, registrar
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
 
@@ -66,15 +67,15 @@ def _retardos(retardos) -> dict:
     out = {}
     for k in retardos:
         if k not in PUERTAS:
-            raise _bad(_m("me.e.puerta", k=str(k), lista=", ".join(PUERTAS)))
+            raise _bad(_m("me.e.puerta", k=_campo(k), lista=", ".join(PUERTAS)))
     for p in PUERTAS:
         v = retardos.get(p, 1)
         if isinstance(v, bool) or not isinstance(v, (int, str, Decimal, Fraction)):
-            raise _bad(_m("me.e.exacto", p=p, v=repr(v)))
+            raise _bad(_m("me.e.exacto", p=p, v=_campo(v, repr)))
         try:
             f = Fraction(str(v).strip()) if not isinstance(v, (int, Fraction)) else Fraction(v)
         except (ValueError, ZeroDivisionError):
-            raise _bad(_m("me.e.no_numero", p=p, v=str(v))) from None
+            raise _bad(_m("me.e.no_numero", p=p, v=_campo(v))) from None
         if f <= 0:
             raise _bad(_m("me.e.positivo", p=p))
         out[p] = f

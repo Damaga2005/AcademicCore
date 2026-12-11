@@ -31,7 +31,9 @@ from academic_core.application.digital_design import (
 from academic_core.domain.digital.boolean.canonical import sop_canonica
 from academic_core.domain.digital.boolean.expr import to_text
 from academic_core.domain.digital.boolean.qm import quine_mccluskey
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -39,6 +41,30 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    "app.informe.resumen": "Resumen",
+    "app.informe.entradas": "Entradas ({n}): {lista}",
+    "app.informe.salidas": "Salidas ({n}): {lista}",
+    "app.informe.elementos": "Elementos: {lista}",
+    "app.informe.tipo_por": "{tipo} × {n}",
+    "app.informe.ninguno": "ninguno",
+    "app.informe.comprobaciones": "Comprobaciones (DRC)",
+    "app.informe.sin_errores": "Sin errores.",
+    "app.informe.biestables": "Biestables",
+    "app.informe.col_biestable": "Biestable",
+    "app.informe.col_tipo": "Tipo",
+    "app.informe.col_flanco": "Flanco",
+    "app.informe.col_inicial": "Inicial",
+    "app.informe.funcion_logica": "Función lógica",
+    "app.informe.omitida": "Omitida: {motivo}.",
+    "app.informe.variables": "Variables",
+    "app.informe.col_variable": "Variable",
+    "app.informe.tabla_verdad": "Tabla de verdad",
+    "app.informe.expresiones": "Expresiones",
+    "app.informe.canonica": "{salida} (canónica)",
+    "app.informe.minima": "{salida} (mínima)",
+    "app.informe.minima_sin_certificar": "{salida} (mínima, sin certificar)",
+    "app.informe.esquema": "Esquema",
+    "app.informe.sin_figura": "(sin figura)",
     "app.informe.formato_md_tex_html": "formato {formato}: md, tex o html",
     "app.informe.informe_circuito": "Informe del circuito «{name}»",
     "app.informe.hay_errores_drc": "hay errores del DRC",
@@ -65,17 +91,26 @@ def _md(s: str) -> str:
     return "".join("\\" + c if c in "\\`*_[]|<>" else c for c in str(s))
 
 
+def _intercalar(partes, sep=", "):
+    """``a, b, c`` sin perder las plantillas de las partes (DL-13)."""
+    for i, x in enumerate(partes):
+        if i:
+            yield sep
+        yield x
+
+
 def _expr_tex(e) -> str:
     return to_text(e, "ascii").replace("*", r"\cdot ").replace(" ^ ", r" \oplus ")
 
 
 class _Doc:
-    def __init__(self, formato: str):
+    def __init__(self, formato: str, texto=str):
         self.f = formato
+        self.texto = texto            # DL-13: el texto en el idioma en uso, antes de escaparlo
         self.l: list[str] = []
 
     def esc(self, s):
-        return {"md": _md, "tex": _tex, "html": _html.escape}[self.f](s)
+        return {"md": _md, "tex": _tex, "html": _html.escape}[self.f](self.texto(s))
 
     def titulo(self, s, nivel=1):
         if self.f == "md":
@@ -120,7 +155,7 @@ class _Doc:
 
     def expr(self, nombre, e):
         if self.f == "md":
-            self.l += [f"- `{nombre} = {to_text(e, 'ascii')}`"]
+            self.l += [f"- `{self.texto(nombre)} = {to_text(e, 'ascii')}`"]
         elif self.f == "tex":
             self.l.append(f"\\[ \\text{{{self.esc(nombre)}}} = {_expr_tex(e)} \\]")
         else:
@@ -128,65 +163,74 @@ class _Doc:
                           "</code></p>")
 
 
-def informe(diseno: DigitalDesign, formato: str = "md", figura: str | None = None) -> str:
+def informe(diseno: DigitalDesign, formato: str = "md", figura: str | None = None,
+            texto=str) -> str:
     """Informe del diseño en ``formato`` (``md``, ``tex`` o ``html``). ``figura``: en md y
-    tex, el nombre del fichero de imagen del esquema; en html, el texto SVG."""
+    tex, el nombre del fichero de imagen del esquema; en html, el texto SVG. ``texto``
+    (DL-13): cómo se escribe cada texto con plantilla antes de escaparlo; por omisión, en
+    español (la interfaz pasa ``TX.mensaje``, el idioma y la región en uso)."""
     if formato not in FORMATOS:
-        raise _err(ValidationError, "INVALID_REPORT", _m("app.informe.formato_md_tex_html", formato=repr(formato)))
-    d = _Doc(formato)
+        raise _err(ValidationError, "INVALID_REPORT",
+                   _m("app.informe.formato_md_tex_html", formato=_campo(formato, repr)))
+    d = _Doc(formato, texto)
     els = diseno.elements
     entradas = [e for e, x in els.items() if x["type"] == INPUT]
     salidas = [e for e, x in els.items() if x["type"] == OUTPUT]
     d.titulo(_m("app.informe.informe_circuito", name=_v(diseno.name)))
-    d.titulo("Resumen", 2)
+    d.titulo(_m("app.informe.resumen"), 2)
     tipos = Counter(x["type"] for x in els.values())
-    d.lista([f"Entradas ({len(entradas)}): {', '.join(entradas) or '—'}",
-             f"Salidas ({len(salidas)}): {', '.join(salidas) or '—'}",
-             "Elementos: " + (", ".join(f"{t} × {n}" for t, n in sorted(tipos.items()))
-                              or "ninguno")])
+    d.lista([_m("app.informe.entradas", n=len(entradas), lista=", ".join(entradas) or "—"),
+             _m("app.informe.salidas", n=len(salidas), lista=", ".join(salidas) or "—"),
+             _m("app.informe.elementos", lista=_junto(*_intercalar(
+                 [_m("app.informe.tipo_por", tipo=t, n=n) for t, n in sorted(tipos.items())]))
+                if tipos else _m("app.informe.ninguno"))])
     problemas = diseno.problems()
     secuencial = diseno.es_secuencial()
-    d.titulo("Comprobaciones (DRC)", 2)
+    d.titulo(_m("app.informe.comprobaciones"), 2)
     errores = [p for p in problemas if not p.startswith("tiene biestables")]
-    d.lista(errores) if errores else d.parrafo("Sin errores.")
+    d.lista(errores) if errores else d.parrafo(_m("app.informe.sin_errores"))
     if secuencial:
-        d.titulo("Biestables", 2)
+        d.titulo(_m("app.informe.biestables"), 2)
         filas = [(eid, x["type"], x.get("flanco", "asc"), str(x.get("inicial", 0)))
                  for eid, x in els.items() if x["type"] in FLIPFLOPS]
-        d.tabla(("Biestable", "Tipo", "Flanco", "Inicial"), filas)
+        d.tabla((_m("app.informe.col_biestable"), _m("app.informe.col_tipo"), _m("app.informe.col_flanco"),
+                 _m("app.informe.col_inicial")), filas)
     analizable = not errores and not secuencial and not diseno.tiene_tres_estados()
-    d.titulo("Función lógica", 2)
+    d.titulo(_m("app.informe.funcion_logica"), 2)
     if not analizable:
         motivo = (_m("app.informe.hay_errores_drc") if errores else
                   _m("app.informe.circuito_tiene_biestables_no")
                   if secuencial else _m("app.informe.usa_tres_estados_drenador"))
-        d.parrafo(f"Omitida: {motivo}.")
+        d.parrafo(_m("app.informe.omitida", motivo=motivo))
     else:
         f = diseno.funcion()
         if len(f.variables) > MAX_VARIABLES:
-            d.parrafo(_m("app.informe.omitida_variables_informe_llega", n=_v(len(f.variables)), max_variables=_v(MAX_VARIABLES)))
+            d.parrafo(_m("app.informe.omitida_variables_informe_llega", n=_v(len(f.variables)),
+                         max_variables=_v(MAX_VARIABLES)))
         else:
             t = f.tabla()
-            d.titulo("Variables", 3)
-            d.tabla(("Variable", _m("app.informe.entrada_esquema")), [(v, i) for i, v in f.variables])
-            d.titulo("Tabla de verdad", 3)
+            d.titulo(_m("app.informe.variables"), 3)
+            d.tabla((_m("app.informe.col_variable"), _m("app.informe.entrada_esquema")),
+                    [(v, i) for i, v in f.variables])
+            d.titulo(_m("app.informe.tabla_verdad"), 3)
             filas = [(str(i), *map(str, bits), *("X" if v is None else str(v) for v in vals))
                      for i, bits, vals in t.rows("binario")]
             d.tabla(("#", *t.variables, *t.outputs), filas)
-            d.titulo("Expresiones", 3)
+            d.titulo(_m("app.informe.expresiones"), 3)
             for o in t.outputs:
-                d.expr(f"{o} (canónica)", sop_canonica(t, o))
+                d.expr(_m("app.informe.canonica", salida=o), sop_canonica(t, o))
                 r = quine_mccluskey(t.n, t.minterms(o), t.dont_cares(o), nombres=t.variables)
                 if r.soluciones:
-                    d.expr(f"{o} (mínima{'' if r.certificado else ', sin certificar'})",
+                    d.expr(_m("app.informe.minima" if r.certificado else "app.informe.minima_sin_certificar",
+                              salida=o),
                            r.soluciones[0].expr)
             if d.f == "md":
                 d.l.append("")
-    d.titulo("Esquema", 2)
+    d.titulo(_m("app.informe.esquema"), 2)
     if figura is None:
-        d.parrafo("(sin figura)")
+        d.parrafo(_m("app.informe.sin_figura"))
     elif formato == "md":
-        d.parrafo(f"![Esquema]({figura})", crudo=True)
+        d.parrafo(f"![{_md(texto(_m('app.informe.esquema')))}]({figura})", crudo=True)
     elif formato == "tex":
         d.parrafo(f"\\includegraphics[width=\\linewidth]{{{_tex(figura)}}}", crudo=True)
     else:

@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import valor as _v
@@ -34,7 +35,8 @@ TEXTOS = {
     "dd.bool.expr.expresion_supera_profundidad_maxima": "la expresión supera la profundidad máxima ({max_expr_depth})",
     "dd.bool.expr.expresion_supera_tamano_maximo": "la expresión supera el tamaño máximo ({max_expr_nodes} nodos)",
     "dd.bool.expr.constante_0_1_no": "una constante es 0 o 1, no {value}",
-    "dd.bool.expr.nombre_variable_no_valido": "nombre de variable no válido: {name} (una letra y, si acaso, un subíndice numérico: A, x1, B_2)",
+    "dd.bool.expr.nombre_variable_no_valido": "nombre de variable no válido: {name} (una letra y, si acaso, un "
+                                              "subíndice numérico: A, x1, B_2)",
     "dd.bool.expr.esperaba_boolexpr_no": "se esperaba BoolExpr, no {name}",
     "dd.bool.expr.variable_debe_valer_0": "la variable {k} debe valer 0 o 1, no {v}",
     "dd.bool.expr.falta_valor_variable": "falta el valor de la variable {name}",
@@ -110,7 +112,7 @@ class Const(BoolExpr):
 
     def __init__(self, value: int):
         if isinstance(value, bool) or value not in (0, 1):
-            raise _bad(_m("dd.bool.expr.constante_0_1_no", value=repr(value)))
+            raise _bad(_m("dd.bool.expr.constante_0_1_no", value=_campo(value, repr)))
         object.__setattr__(self, "value", int(value))
         self._finish((self.RANK, int(value)), ())
 
@@ -121,7 +123,7 @@ class Var(BoolExpr):
 
     def __init__(self, name: str):
         if not isinstance(name, str) or not VAR_RE.fullmatch(name):
-            raise _bad(_m("dd.bool.expr.nombre_variable_no_valido", name=repr(name)))
+            raise _bad(_m("dd.bool.expr.nombre_variable_no_valido", name=_campo(name, repr)))
         object.__setattr__(self, "name", name)
         # El último campo coloca ``x'`` (0) justo antes de ``x`` (1): los literales
         # se ordenan por variable y las sumas de minitérminos salen en orden creciente.
@@ -269,7 +271,7 @@ def evaluate(e: BoolExpr, env: Mapping[str, int]) -> int:
     _check(e)
     for k, v in env.items():
         if isinstance(v, bool) or v not in (0, 1):
-            raise _bad(_m("dd.bool.expr.variable_debe_valer_0", k=_v(k), v=repr(v)))
+            raise _bad(_m("dd.bool.expr.variable_debe_valer_0", k=_v(k), v=_campo(v, repr)))
     return _ev(e, env)
 
 
@@ -345,7 +347,7 @@ class Notacion:
                 "imp": imp, "iff": iff}
         for k, v in vals.items():
             if v not in SIMBOLOS[k]:
-                raise _bad(_m("dd.bool.expr.simbolo_no_admitido", v=_v(k.upper()), v2=repr(v)))
+                raise _bad(_m("dd.bool.expr.simbolo_no_admitido", v=_v(k.upper()), v2=_campo(v, repr)))
         for name, v in zip(("not_", "and_", "or_", "xor", "xnor", "imp", "iff"), vals.values()):
             object.__setattr__(self, name, v)
 
@@ -393,7 +395,7 @@ def to_text(e: BoolExpr, style: str = "unicode", compact: bool = True,
         st = notacion._style()
         return _txt(e, st, compact and st["juxt"])
     if style not in _STYLES:
-        raise _bad(_m("dd.bool.expr.estilo_desconocido", style=repr(style)))
+        raise _bad(_m("dd.bool.expr.estilo_desconocido", style=_campo(style, repr)))
     return _txt(e, _STYLES[style], compact)
 
 

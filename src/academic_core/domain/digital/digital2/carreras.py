@@ -42,6 +42,7 @@ from itertools import combinations
 
 from academic_core.domain.digital.digital2 import valores as V
 from academic_core.domain.digital.digital2.motor import Circuito
+from academic_core.domain.digital.mensajes import con_detalle as _con_detalle
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
@@ -52,7 +53,9 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.d2.carreras.analisis_transiciones_no_admite": "{id}: el análisis de transiciones no admite {tipo} (tres estados)",
+    "dd.d2.carreras.w.plural": "s",
+    "dd.d2.carreras.analisis_transiciones_no_admite": "{id}: el análisis de transiciones no admite {tipo} (tres "
+                                                      "estados)",
     "dd.d2.carreras.red_tiene_varios_conductores": "la red {salida} tiene varios conductores",
     "dd.d2.carreras.no_entrada_circuito": "{que}: «{k}» no es una entrada del circuito ({v})",
     "dd.d2.carreras.tiene_valer_0_1": "{que}: {k} tiene que valer 0 o 1",
@@ -69,8 +72,11 @@ TEXTOS = {
     "dd.d2.carreras.sin_riesgo_cambio_como": "{red}: sin riesgo ({inicial} → {fin}, {max_cambios} cambio{v} como mucho)",
     "dd.d2.carreras.puede_oscilar_cambios_no": "{red}: puede oscilar (cambios no acotados), finales posibles {v}",
     "dd.d2.carreras.carrera_critica_puede_acabar": "{red}: carrera crítica, puede acabar en {fin}",
-    "dd.d2.carreras.riesgo_hasta_cambios_ejemplo": "{red}: riesgo {tipo} ({origen}) {inicial} → {fin}, hasta {max_cambios} cambios; por ejemplo, si cambian en este orden: {pasos}",
-    "dd.d2.carreras.transicion_modelo_estados_explorados": "Transición {v} — modelo «{modelo}», {estados} estados explorados",
+    "dd.d2.carreras.riesgo_hasta_cambios_ejemplo": "{red}: riesgo {tipo} ({origen}) {inicial} → {fin}, hasta "
+                                                   "{max_cambios} cambios; por ejemplo, si cambian en este orden: "
+                                                   "{pasos}",
+    "dd.d2.carreras.transicion_modelo_estados_explorados": "Transición {v} — modelo «{modelo}», {estados} estados "
+                                                           "explorados",
     "dd.d2.carreras.modelo": "modelo «{modelo}» ({v})",
     "dd.d2.carreras.red_no_existe_2": "la red {r} no existe",
     "dd.d2.carreras.elementos_excitados_vez_tope": "{n} elementos excitados a la vez (tope {max_excitados})",
@@ -88,7 +94,7 @@ MAX_CAMBIAN = 16
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(msg)
+    return _con_detalle(ValidationError(msg), msg)
 
 
 @dataclass(frozen=True)
@@ -260,13 +266,17 @@ class Veredicto:
     def texto(self) -> str:
         fin = "/".join(self.finales)
         if self.tipo == "ninguno":
-            return (_m("dd.d2.carreras.sin_riesgo_cambio_como", red=_v(self.red), inicial=_v(self.inicial), fin=_v(fin), max_cambios=_v(self.max_cambios), v=_v('s' if self.max_cambios != 1 else '')))
+            return (_m("dd.d2.carreras.sin_riesgo_cambio_como", red=_v(self.red), inicial=_v(self.inicial), fin=_v(fin),
+                       max_cambios=_v(self.max_cambios),
+                       v=_m("dd.d2.carreras.w.plural") if self.max_cambios != 1 else ""))
         if self.tipo == "oscilación":
             return _m("dd.d2.carreras.puede_oscilar_cambios_no", red=_v(self.red), v=_v(fin or '—'))
         if self.tipo == "carrera":
             return _m("dd.d2.carreras.carrera_critica_puede_acabar", red=_v(self.red), fin=_v(fin))
         pasos = " → ".join("{" + ", ".join(s) + "}" for s in self.testigo)
-        return (_m("dd.d2.carreras.riesgo_hasta_cambios_ejemplo", red=_v(self.red), tipo=_v(self.tipo), origen=_v(self.origen), inicial=_v(self.inicial), fin=_v(fin), max_cambios=_v(self.max_cambios), pasos=_v(pasos)))
+        return (_m("dd.d2.carreras.riesgo_hasta_cambios_ejemplo", red=_v(self.red), tipo=_v(self.tipo),
+                   origen=_v(self.origen), inicial=_v(self.inicial), fin=_v(fin), max_cambios=_v(self.max_cambios),
+                   pasos=_v(pasos)))
 
 
 @dataclass(frozen=True)
@@ -279,7 +289,9 @@ class InformeTransicion:
     veredictos: dict[str, Veredicto]
 
     def texto(self) -> str:
-        cab = (_m("dd.d2.carreras.transicion_modelo_estados_explorados", v=_v(', '.join(f'{e}: {self.desde[e]}→{self.hasta[e]}' for e in self.cambian)), modelo=_v(self.modelo), estados=_v(self.estados)))
+        cab = (_m("dd.d2.carreras.transicion_modelo_estados_explorados",
+                  v=_v(', '.join(f'{e}: {self.desde[e]}→{self.hasta[e]}' for e in self.cambian)),
+                  modelo=_v(self.modelo), estados=_v(self.estados)))
         return _lineas([cab, *(v.texto() for v in self.veredictos.values())])
 
 
@@ -381,7 +393,10 @@ def carreras(c: Circuito, desde, hasta, modelo: str = "puertas",
         s = estados[k]
         exc = [i for i in range(len(elems)) if objetivo(s, i) != s[i]]
         if len(exc) > MAX_EXCITADOS:
-            raise _err(DomainError, "STATE_LIMIT", _m("dd.d2.carreras.elementos_excitados_vez_tope", n=_v(len(exc)), max_excitados=_v(MAX_EXCITADOS)), code='AC-DOM-001')
+            raise _err(DomainError, "STATE_LIMIT",
+                       _m("dd.d2.carreras.elementos_excitados_vez_tope", n=_v(len(exc)),
+                          max_excitados=_v(MAX_EXCITADOS)),
+                       code='AC-DOM-001')
         out, ps = [], []
         for r in range(1, len(exc) + 1):
             for gan in combinations(exc, r):
@@ -391,7 +406,8 @@ def carreras(c: Circuito, desde, hasta, modelo: str = "puertas",
                 t = tuple(t)
                 if t not in ids:
                     if len(estados) >= MAX_ESTADOS:
-                        raise _err(DomainError, "STATE_LIMIT", _m("dd.d2.carreras.mas_estados", max_estados=_v(MAX_ESTADOS)), code='AC-DOM-001')
+                        raise _err(DomainError, "STATE_LIMIT",
+                                   _m("dd.d2.carreras.mas_estados", max_estados=_v(MAX_ESTADOS)), code='AC-DOM-001')
                     ids[t] = len(estados)
                     estados.append(t)
                 out.append(ids[t])
@@ -490,7 +506,8 @@ def cambios_transporte(c: Circuito, desde, hasta, modelo: str = "puertas") -> di
             total *= x + 1
         estados += total
         if estados > MAX_ESTADOS:
-            raise _err(DomainError, "STATE_LIMIT", _m("dd.d2.carreras.mas_estados_cota_transporte", max_estados=_v(MAX_ESTADOS)), code='AC-DOM-001')
+            raise _err(DomainError, "STATE_LIMIT",
+                       _m("dd.d2.carreras.mas_estados_cota_transporte", max_estados=_v(MAX_ESTADOS)), code='AC-DOM-001')
         mejor: dict[tuple, int] = {}
         orden = sorted(_productos(lim), key=sum)
         for pos in orden:

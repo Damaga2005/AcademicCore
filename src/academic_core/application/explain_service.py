@@ -45,15 +45,25 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from academic_core.application.digital_service import AnalyzerRequest, DigitalAnalysisService
-from academic_core.application.explain_render import ExplanationView, build_view, render_markdown, render_text
+from academic_core.application.digital_service import (
+    AnalyzerRequest,
+    DigitalAnalysisService,
+)
+from academic_core.application.explain_render import (
+    ExplanationView,
+    build_view,
+    render_markdown,
+    render_text,
+)
 from academic_core.domain.circuits import digital_circuit
+from academic_core.domain.digital.mensajes import junto
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.execution import EventKind, ExecutionTrace, compare
 from academic_core.domain.execution import analog as analog_trace
 from academic_core.domain.execution import analog_detail as detail_trace
-from academic_core.domain.execution import engineering_deep as deep_trace
 from academic_core.domain.execution import control as control_trace
 from academic_core.domain.execution import digital as digital_trace
+from academic_core.domain.execution import engineering_deep as deep_trace
 from academic_core.domain.execution import equation as equation_trace
 from academic_core.domain.execution import newton as newton_trace
 from academic_core.domain.execution import orbital as orbital_trace
@@ -406,8 +416,7 @@ def transition_explanation(trace: ExecutionTrace, channel: str, index: int) -> T
     transitions = [e for e in trace.events if e.kind is EventKind.STEP and e.title.startswith(prefix)
                    and {"time", "previous", "new"} <= {n for n, _ in e.values}]
     if index >= len(transitions):
-        return TransitionExplanationView(channel, index, "", "", "", "", "La transición no está detallada en la traza "
-                                         "(fuera de rango o por encima del límite de detalle).", "", (), (), False)
+        return TransitionExplanationView(channel, index, "", "", "", "", _m("ex.dig.transicion_no_detallada"), "", (), (), False)
     event = transitions[index]
     values = dict(event.values)
     time = f"{values['time'].number.normalize():f}" if values["time"].number is not None else ""
@@ -416,13 +425,12 @@ def transition_explanation(trace: ExecutionTrace, channel: str, index: int) -> T
               and "driver" in {n for n, _ in trace.event(c).values}]
     cause = causes[0] if causes else None
     driver = dict(cause.values)["driver"].text if cause is not None else ""
-    why = (cause.why or "") if cause is not None else (
-        "La traza no es pedagógica o no registra la causa de esta transición; no se inventa.")
+    why = (cause.why or "") if cause is not None else _m("ex.dig.traza_sin_causa")
     checks = []
     for c in trace.checks():
         what = c.check.what
         if (driver and driver in what) or "verify" in what or "digital-trace" in what:
-            checks.append(f"{c.check.status.value}: {what}")
+            checks.append(junto(c.check.status.value, ": ", what))
     return TransitionExplanationView(
         channel, index, time, values["previous"].text or "", values["new"].text or "", driver, why,
         (cause.formula or "") if cause is not None else "", tuple(checks),

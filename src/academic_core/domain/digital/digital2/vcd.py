@@ -53,7 +53,8 @@ def _codigo(k: int) -> str:
 def _escala(instantes, unidad: str) -> tuple[str, int]:
     """(texto de ``$timescale``, factor entero por el que se multiplican los instantes)."""
     if unidad not in _UNIDADES:
-        raise _err(ValidationError, "INVALID_VCD", _m("dd.d2.vcd.unidad", unidad=_v(unidad), v=_v(', '.join(_UNIDADES))))
+        raise _err(ValidationError, "INVALID_VCD", _m("dd.d2.vcd.unidad", unidad=_v(unidad),
+                                                      v=_v(', '.join(_UNIDADES))))
     for k in range(3 * (len(_UNIDADES) - _UNIDADES.index(unidad) - 1) + 1):
         f = Decimal(10) ** k
         if all((t * f) == (t * f).to_integral_value() for t in instantes):

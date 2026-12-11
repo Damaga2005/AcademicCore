@@ -336,7 +336,7 @@ class DigitalStepView(QWidget):
     def demostracion(self, formato: str) -> str | None:
         if self.vista is None:
             return None
-        return digital_lab.exportar_demostracion(self.vista, formato, self.nivel.currentData())
+        return digital_lab.exportar_demostracion(self.vista, formato, self.nivel.currentData(), TX.mensaje)
 
     def _exportar(self, formato: str) -> None:  # pragma: no cover - diálogo del sistema
         texto = self.demostracion(formato)

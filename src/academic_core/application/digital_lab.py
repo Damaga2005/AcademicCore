@@ -25,6 +25,8 @@ from academic_core.domain.digital.boolean.rewrite import (
     comprobar_paso,
     formatear_paso,
 )
+from academic_core.domain.digital.mensajes import NombreEnMinusculas as _Min
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import lineas as _lineas
@@ -35,21 +37,27 @@ from academic_core.errors import AcademicCoreError, ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    "app.lab.w.plural": "s",
+    "app.lab.w.logico": "lógico",
     "app.lab.resultado_traza": "Resultado: {r}",
     "app.lab.grupo_debe_ser_lista": "el grupo {k} debe ser una lista de números de celda separados por comas",
     "app.lab.escribe_menos_grupo_p": "escribe al menos un grupo, p. ej. 0,1,4,5; 3,7",
     "app.lab.escribe_funcion_linea": "escribe una función por línea",
     "app.lab.todas_funciones_deben_usar": "todas las funciones deben usar las mismas variables, en el mismo orden",
-    "app.lab.mapas_paralelo_misma_letra": "Mapas en paralelo (la misma letra es el mismo término; en mayúscula, compartido):",
+    "app.lab.mapas_paralelo_misma_letra": "Mapas en paralelo (la misma letra es el mismo término; en mayúscula, "
+                                          "compartido):",
     "app.lab.realizacion_desconocida": "realización desconocida {tipo}",
     "app.lab.valor_0_1_x": "un valor 0, 1 o X por fila",
-    "app.lab.indiferentes_dos_funciones_deben": "con indiferentes en las dos, las funciones deben usar las mismas variables en el mismo orden",
+    "app.lab.indiferentes_dos_funciones_deben": "con indiferentes en las dos, las funciones deben usar las mismas "
+                                                "variables en el mismo orden",
     "app.lab.otra_funcion_usa_variables": "la otra función usa variables que no están en la de los indiferentes",
     "app.lab.circuito_tiene_salidas_llama": "el circuito tiene las salidas {v}; llama a la función como una de ellas",
     "app.lab.funcion_usa_no_son": "la función usa {v}, que no son entradas del circuito",
     "app.lab.circuito_tiene_salidas_llama_2": "el circuito tiene las salidas {v}; llama a la función como una de ellas",
-    "app.lab.filas_variables_evaluando_circuito": "{{f}} filas de {{n}} variables, evaluando el circuito puerta a puerta: es más hondo que la profundidad máxima de una expresión",
-    "app.lab.escribe_funcion_esperada_modelo": "escribe la función esperada (modelo de referencia) o pega un CSV con las salidas esperadas",
+    "app.lab.filas_variables_evaluando_circuito": "{f} filas de {n} variables, evaluando el circuito puerta a puerta: "
+                                                  "es más hondo que la profundidad máxima de una expresión",
+    "app.lab.escribe_funcion_esperada_modelo": "escribe la función esperada (modelo de referencia) o pega un CSV con "
+                                               "las salidas esperadas",
     "app.lab.referencia_usa_no_entrada": "la referencia usa {v}, que no es una entrada del circuito",
     "app.lab.escribe_si_p_entonces": "escribe «si P entonces Q» (o «P -> Q»)",
     "app.lab.definicion_sin": "definición sin «=»: {v}",
@@ -57,8 +65,11 @@ TEXTOS = {
     "app.lab.inercial_filtra_impulsos_cortos": "Inercial (filtra impulsos cortos)",
     "app.lab.escribe_suma_productos_producto": "escribe una suma de productos (o un producto de sumas)",
     "app.lab.sin_riesgos_estaticos_cambios": "Sin riesgos estáticos de {v} para cambios de una sola variable.",
-    "app.lab.comprobado_terminos_anadidos_no": "✔ comprobado: los términos añadidos no cambian la función y la cubierta nueva no tiene riesgos",
-    "app.lab.solo_riesgos_estaticos_cambio": "Solo riesgos estáticos de un cambio en dos niveles; los dinámicos, los de varios cambios y los de circuitos multinivel, con «Analizar transición».",
+    "app.lab.comprobado_terminos_anadidos_no": "✔ comprobado: los términos añadidos no cambian la función y la "
+                                               "cubierta nueva no tiene riesgos",
+    "app.lab.solo_riesgos_estaticos_cambio": "Solo riesgos estáticos de un cambio en dos niveles; los dinámicos, los "
+                                             "de varios cambios y los de circuitos multinivel, con «Analizar "
+                                             "transición».",
     "app.lab.escribe_puerta_retardo_tplh": "«{trozo}»: escribe puerta=retardo (o =tplh/tphl)",
     "app.lab.no_puerta_circuito": "«{k}» no es una puerta del circuito",
     "app.lab.retardo_tplh_tphl": "«{trozo}»: retardo o tplh/tphl",
@@ -72,8 +83,11 @@ TEXTOS = {
     "app.lab.sin_riesgo_como_mucho": "{n}: sin riesgo ({inicial} → {fin}, como mucho {max_cambios} cambio{v})",
     "app.lab.puede_oscilar_cambios_no": "{n}: puede oscilar (cambios no acotados); finales posibles {v}",
     "app.lab.carrera_critica_puede_acabar": "{n}: carrera crítica, puede acabar en {fin}",
-    "app.lab.riesgo_hasta_cambios_produce": "⚠ {n}: riesgo {tipo} ({v}) ({inicial} → {fin}, hasta {max_cambios} cambios); se produce si cambian en este orden: {pasos}",
-    "app.lab.maximo_exacto_modelo_elegido": "Máximo exacto en el modelo elegido con retardos inerciales (todos los órdenes de cambio, cualquier retardo). Valor final por simulación ternaria de Eichelberger (conservadora): ",
+    "app.lab.riesgo_hasta_cambios_produce": "⚠ {n}: riesgo {tipo} ({v}) ({inicial} → {fin}, hasta {max_cambios} "
+                                            "cambios); se produce si cambian en este orden: {pasos}",
+    "app.lab.maximo_exacto_modelo_elegido": "Máximo exacto en el modelo elegido con retardos inerciales (todos los "
+                                            "órdenes de cambio, cualquier retardo). Valor final por simulación "
+                                            "ternaria de Eichelberger (conservadora): ",
     "app.lab.reproduccion_desde_entradas": "Reproducción desde las entradas: {status}",
     "app.lab.no_hay_explicacion_fila": "no hay explicación de la fila {fila}",
     "app.lab.falta_valor": "falta el valor de {v}",
@@ -96,8 +110,10 @@ TEXTOS = {
     "app.lab.a.sin_cambios": "sin cambios",
     "app.lab.a.funcion": "de función",
     "app.lab.a.retardos_transporte_no_filtran": "Con retardos de transporte (no filtran impulsos), cota de cambios: ",
-    "app.lab.a.verificacion_comprobaciones_fallidas": "Verificación: {value} ({checks} comprobaciones, {failed} fallidas)",
-    "app.lab.a.traza_e0_verificacion_reproduccion": "Traza E0 {operation} · {v}… · verificación {value} · reproducción {rep}",
+    "app.lab.a.verificacion_comprobaciones_fallidas": "Verificación: {value} ({checks} comprobaciones, {failed} "
+                                                      "fallidas)",
+    "app.lab.a.traza_e0_verificacion_reproduccion": "Traza E0 {operation} · {v}… · verificación {value} · reproducción "
+                                                    "{rep}",
     # añadidas con el convertidor (DL-13 corte 21)
     "app.lab.b.variables": "Variables: {v}",
     "app.lab.b.tcd": ", tcd {contaminacion}",
@@ -322,7 +338,8 @@ def multisalida(texto: str) -> str:
         ml = extraer_comunes([(n, e) for n, e in res.exprs]).explicacion()
     except AcademicCoreError as exc:   # p. ej. una salida constante 1: sin factorizar
         ml = _junto(_m("app.lab.a.sin_factorizacion_multinivel"), exc.message.split(": ", 1)[-1])
-    return (_junto(res.explicacion(), _mapas_paralelos(nombres, fs, res), _m("app.lab.a.multinivel_subexpresiones_comunes"), ml))
+    return (_junto(res.explicacion(), _mapas_paralelos(nombres, fs, res),
+                   _m("app.lab.a.multinivel_subexpresiones_comunes"), ml))
 
 
 def _mapas_paralelos(nombres, fs, res) -> str:
@@ -380,7 +397,7 @@ def realizacion(texto: str, tipo: str, seleccion: str = "") -> str:
     if tipo == "espresso":
         r = espresso(len(v), u, d, nombres=v)
         return _lineas([f"F = {r.texto()}   ({r.coste.texto()})", *r.registro, r.sello])
-    raise _err(ValidationError, "INVALID_MAPPING", _m("app.lab.realizacion_desconocida", tipo=repr(tipo)))
+    raise _err(ValidationError, "INVALID_MAPPING", _m("app.lab.realizacion_desconocida", tipo=_campo(tipo, repr)))
 
 
 # -- tabla de verdad (DL-0, §5.1) -------------------------------------------------------------
@@ -480,7 +497,8 @@ def comprobar_circuito(diseno, texto: str, metodo: str = "auto"):
     (nombre_b, eb), = b.items()
     salida = nombre_b if nombre_b in f.salidas else (f.salidas[0] if len(f.salidas) == 1 else None)
     if salida is None:
-        raise _err(ValidationError, "INVALID_DESIGN", _m("app.lab.circuito_tiene_salidas_llama", v=_v(', '.join(f.salidas))))
+        raise _err(ValidationError, "INVALID_DESIGN",
+                   _m("app.lab.circuito_tiene_salidas_llama", v=_v(', '.join(f.salidas))))
     r = equivalencia(f.exprs[salida], eb, metodo, nombres=f.orden if not db else vb,
                      indiferentes=db)
     return r
@@ -506,9 +524,11 @@ def _comprobar_circuito_profundo(diseno, texto: str, error):
     (nombre_b, eb), = b.items()
     orden = tuple(v for _, v in nombres)
     if set(vb) - set(orden):
-        raise _err(ValidationError, "INVALID_EXPR", _m("app.lab.funcion_usa_no_son", v=_v(', '.join(sorted(set(vb) - set(orden))))))
+        raise _err(ValidationError, "INVALID_EXPR",
+                   _m("app.lab.funcion_usa_no_son", v=_v(', '.join(sorted(set(vb) - set(orden))))))
     if len(salidas) != 1 and nombre_b not in salidas:
-        raise _err(ValidationError, "INVALID_DESIGN", _m("app.lab.circuito_tiene_salidas_llama_2", v=_v(', '.join(salidas))))
+        raise _err(ValidationError, "INVALID_DESIGN",
+                   _m("app.lab.circuito_tiene_salidas_llama_2", v=_v(', '.join(salidas))))
     salida = nombre_b if nombre_b in salidas else salidas[0]
     n = len(orden)
     indif = set(db or ())
@@ -519,10 +539,10 @@ def _comprobar_circuito_profundo(diseno, texto: str, error):
         a = evaluar_plano(els, wires, {i: env[v] for i, v in nombres})[salida]
         bb = int(evaluate(eb, {v: env[v] for v in vb}))
         if a != bb:
-            return Equivalencia(False, "tabla", orden, _DETALLE_PROFUNDO.format(n=n, f=1 << n),
+            return Equivalencia(False, "tabla", orden, _m("app.lab.filas_variables_evaluando_circuito", n=n, f=1 << n),
                                 contraejemplo=env, salidas_que_difieren=(salida,),
                                 valores={salida: (a, bb)})
-    return Equivalencia(True, "tabla", orden, _DETALLE_PROFUNDO.format(n=n, f=1 << n))
+    return Equivalencia(True, "tabla", orden, _m("app.lab.filas_variables_evaluando_circuito", n=n, f=1 << n))
 
 
 def _entradas_y_salidas(els, wires):
@@ -538,7 +558,6 @@ def _entradas_y_salidas(els, wires):
     return nombres, tuple(salidas)
 
 
-_DETALLE_PROFUNDO = (_m("app.lab.filas_variables_evaluando_circuito"))
 
 
 def comprobar_circuitos(json_a: str, json_b: str, metodo: str = "auto"):
@@ -729,12 +748,15 @@ def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
     origen = diseno.plano().origen
     vistas = alias or {r: r for r in c.redes if els.get(r, {}).get("type") not in ("INPUT",)}
     gl: list = []
-    lineas = [_junto(_m("app.lab.a.modelo_retardo", modelo=_v(modelo), v=_v(retardo or 0)), _junto(_m("app.lab.b.tcd", contaminacion=_v(contaminacion)), _m("app.lab.a.puertas_laxas") if laxa else "")
+    lineas = [_junto(_m("app.lab.a.modelo_retardo", modelo=_v(modelo), v=_v(retardo or 0)), _junto(_m("app.lab.b.tcd",
+                                                                                                      contaminacion=_v(contaminacion)),
+                                                                                                   _m("app.lab.a.puertas_laxas") if laxa else "")
                  if modelo == "ventana" else ""), _m("app.lab.a.digital_trace_2", v=_v(traza.digest[:16]))]
     for nombre, red in sorted(vistas.items()):
         cs = cambios_efectivos(traza, red)
         txt = ", ".join(f"{v}@{t}" for t, v in cs) or _m("app.lab.a.sin_cambios")
-        lineas.append(_m("app.lab.b.inicial", v=_v(origen.get(nombre, nombre)), v2=_v(traza.iniciales[red]), txt=_v(txt)))
+        lineas.append(_m("app.lab.b.inicial", v=_v(origen.get(nombre, nombre)), v2=_v(traza.iniciales[red]),
+                         txt=_v(txt)))
         for g in glitches(traza, red, instantes):
             gl.append(g)
             lineas.append("  ⚠ " + g.texto(origen.get(nombre, nombre)))
@@ -754,10 +776,12 @@ def _asignacion(texto: str, nombres: dict, que: str) -> dict:
     out: dict = {}
     for trozo in [x.strip() for x in texto.replace(";", ",").split(",") if x.strip()]:
         if "=" not in trozo:
-            raise _err(ValidationError, "INVALID_VALUE", _m("app.lab.escribe_entrada_0_entrada", que=_v(que), trozo=_v(trozo)))
+            raise _err(ValidationError, "INVALID_VALUE",
+                       _m("app.lab.escribe_entrada_0_entrada", que=_v(que), trozo=_v(trozo)))
         k, v = (x.strip() for x in trozo.split("=", 1))
         if k not in nombres:
-            raise _err(ValidationError, "INVALID_VALUE", _m("app.lab.no_entrada", que=_v(que), k=_v(k), v=_v(', '.join(sorted(nombres)))))
+            raise _err(ValidationError, "INVALID_VALUE",
+                       _m("app.lab.no_entrada", que=_v(que), k=_v(k), v=_v(', '.join(sorted(nombres)))))
         out[nombres[k]] = v
     return out
 
@@ -798,25 +822,31 @@ def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas")
         return f"{n}.{pin}" if pin else n
 
     cab = ", ".join(f"{nom(e)}: {a[e]}→{b[e]}" for e in inf.cambian)
-    lineas = [(_m("app.lab.transicion_estados_explorados", cab=_v(cab), v=_v(dict(MODELOS_CARRERA)[modelo].lower()), estados=_v(inf.estados)))]
+    lineas = [(_m("app.lab.transicion_estados_explorados", cab=_v(cab), v=_Min(dict(MODELOS_CARRERA)[modelo]),
+                  estados=_v(inf.estados)))]
     for r, v in inf.veredictos.items():
         n, fin_ = nombre_red[r], "/".join(v.finales)
         if v.tipo == "ninguno":
-            lineas.append(_m("app.lab.sin_riesgo_como_mucho", n=_v(n), inicial=_v(v.inicial), fin=_v(fin_), max_cambios=_v(v.max_cambios), v=_v('s' if v.max_cambios != 1 else '')))
+            lineas.append(_m("app.lab.sin_riesgo_como_mucho", n=_v(n), inicial=_v(v.inicial), fin=_v(fin_),
+                             max_cambios=_v(v.max_cambios), v=_m("app.lab.w.plural") if v.max_cambios != 1 else ""))
         elif v.tipo == "oscilación":
             lineas.append(_m("app.lab.puede_oscilar_cambios_no", n=_v(n), v=_v(fin_ or '—')))
         elif v.tipo == "carrera":
             lineas.append(_m("app.lab.carrera_critica_puede_acabar", n=_v(n), fin=_v(fin_)))
         else:
             pasos = " → ".join("{" + ", ".join(nom(x) for x in paso) + "}" for paso in v.testigo)
-            lineas.append(_m("app.lab.riesgo_hasta_cambios_produce", n=_v(n), tipo=_v(v.tipo), v=_v(_m("app.lab.a.funcion") if v.origen == 'función' else 'lógico'), inicial=_v(v.inicial), fin=_v(fin_), max_cambios=_v(v.max_cambios), pasos=_v(pasos)))
+            lineas.append(_m("app.lab.riesgo_hasta_cambios_produce", n=_v(n), tipo=_v(v.tipo),
+                             v=_m("app.lab.a.funcion") if v.origen == 'función' else _m("app.lab.w.logico"),
+                             inicial=_v(v.inicial), fin=_v(fin_), max_cambios=_v(v.max_cambios), pasos=_v(pasos)))
     try:
         tr = cambios_transporte(c, a, b, modelo)
     except ValidationError:                     # con realimentación no se calcula
         tr = None
     if tr is not None:
-        lineas.append(_junto(_m("app.lab.a.retardos_transporte_no_filtran"), ", ".join(f"{nombre_red[r]} ≤ {tr[r]}" for r in inf.veredictos)))
-    lineas.append(_junto(_m("app.lab.maximo_exacto_modelo_elegido"), ", ".join(f"{nombre_red[r]} = {fin[r]}" for r in inf.veredictos)))
+        lineas.append(_junto(_m("app.lab.a.retardos_transporte_no_filtran"),
+                             ", ".join(f"{nombre_red[r]} ≤ {tr[r]}" for r in inf.veredictos)))
+    lineas.append(_junto(_m("app.lab.maximo_exacto_modelo_elegido"),
+                         ", ".join(f"{nombre_red[r]} = {fin[r]}" for r in inf.veredictos)))
     return _lineas(lineas)
 
 
@@ -883,9 +913,11 @@ def resaltado(vista: PasoAPasoVista, i: int) -> list[str]:
     return list(dict.fromkeys(x for x in ids if x))
 
 
-def exportar_demostracion(vista: PasoAPasoVista, formato: str = "markdown", nivel: str = "paso") -> str:
+def exportar_demostracion(vista: PasoAPasoVista, formato: str = "markdown", nivel: str = "paso",
+                          texto=str) -> str:
+    """``texto`` (DL-13): cómo se escriben los textos (la interfaz pasa ``TX.mensaje``)."""
     from academic_core.domain.digital.digital2.pasos import exportar
-    return exportar(vista.historia, formato, nivel, vista.nombres)
+    return exportar(vista.historia, formato, nivel, vista.nombres, texto=texto)
 
 
 def comprobar_paso_a_paso(vista: PasoAPasoVista) -> str:
@@ -901,7 +933,8 @@ def comprobar_paso_a_paso(vista: PasoAPasoVista) -> str:
     copia = circuito_desde_json(circuito_a_json(h.circuito))
     rep = replay(tr, lambda t: reproducir(t, copia, vista.nombres))
     lineas = [_m("app.lab.b.traza_e0", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.outcome.value)),
-              (_m("app.lab.a.verificacion_comprobaciones_fallidas", value=_v(tr.verification.status.value), checks=_v(tr.verification.checks), failed=_v(tr.verification.failed)))]
+              (_m("app.lab.a.verificacion_comprobaciones_fallidas", value=_v(tr.verification.status.value),
+                  checks=_v(tr.verification.checks), failed=_v(tr.verification.failed)))]
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lineas.append(f"  {marca} {e.check.what}")
@@ -956,7 +989,8 @@ def por_que(que: str, texto: str, forma: str = "sop", fila: int | None = None,
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lineas.append(_junto(marca, " ", e.check.what, *((" (", e.check.detail, ")") if e.check.detail else ())))
-    lineas.append(_m("app.lab.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
+    lineas.append(_m("app.lab.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]),
+                     value=_v(tr.verification.status.value), rep=_v(rep)))
     return PorQueVista(tr, _lineas(lineas), rep)
 
 
@@ -1075,7 +1109,8 @@ def _texto_por_que(tr, rep: str) -> str:
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lineas.append(_junto(marca, " ", e.check.what, *((" (", e.check.detail, ")") if e.check.detail else ())))
-    lineas.append(_m("app.lab.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
+    lineas.append(_m("app.lab.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]),
+                     value=_v(tr.verification.status.value), rep=_v(rep)))
     return _lineas(lineas)
 
 

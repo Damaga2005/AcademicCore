@@ -38,7 +38,7 @@ SRC = Path(DIG.__file__).parent
 #: las trazas E0 de «Muéstrame por qué» del laboratorio digital (corte 21); ``execution/digital.py``
 #: es la del motor F8-Q, compartida con el servicio de explicaciones: fuera
 TRAZAS = tuple(SRC.parent / "execution" / f"{m}.py"
-               for m in ("digital2", "digital_calc", "digital_fsm", "digital_logica", "digital_verif"))
+               for m in ("digital", "digital2", "digital_calc", "digital_fsm", "digital_logica", "digital_verif"))
 
 
 @pytest.fixture
@@ -122,13 +122,15 @@ def test_el_catalogo_importa_todo_modulo_que_registra_plantillas():
     assert con == set(TX.MODULOS_CON_PLANTILLAS)
 
 def test_toda_plantilla_se_usa_en_el_codigo():
-    ficheros = [*SRC.rglob("*.py"), *(SRC.parent.parent / "application").glob("digital*.py"), *TRAZAS]
+    ficheros = [*SRC.rglob("*.py"), *(SRC.parent.parent / "application").glob("digital*.py"), *TRAZAS,
+                SRC.parent.parent / "application" / "explain_service.py"]   # la explicación de una transición
     fuente = "\n".join(f.read_text(encoding="utf-8") for f in ficheros)
     dinamicas = ("ieee.clase.", "ieee.valor.",   # m(f"ieee.clase.{c}"), m(f"ieee.valor.{c}")
                  "sta.que.", "tmp.que.",          # _q(que, nombre): m(f"sta.que.{que}", ...)
                  "app.seq.t.ent_", "app.seq.t.sal_",   # m(f"app.seq.t.ent_{fl}", ...)
                  "fsm.e.repetidas_",                  # m(f"fsm.e.repetidas_{que}")
-                 "app.seq.col.")                      # _col(c): m(f"app.seq.col.{c}")
+                 "app.seq.col.",                      # _col(c): m(f"app.seq.col.{c}")
+                 "dd.msi.doc.")                       # la docstring de cada tipo MSI (ayuda)
     sin_uso = [k for k in M.PLANTILLAS
                if f'"{k}"' not in fuente.replace(f'"{k}": ', "")
                and not k.startswith(dinamicas)]
@@ -849,7 +851,11 @@ def test_vista_de_fsm_muestra_las_plantillas(qapp, idioma_prueba):
 #: VCD, 2 salidas de herramientas externas que se comparan tal cual (``digital_externos``),
 #: 1 metadato XML de la imagen marcada y 1 ``TEXTOS`` anotado de ``descripcion.py`` (ya se
 #: traduce con ``TX.textos_descripcion``; el recuento solo reconoce ``TEXTOS = {...}``).
-TOPE_TEXTOS_SIN_PLANTILLA = 13
+#: Corte 22: el alcance crece con ``execution/digital.py`` (la explicación de la captura del
+#: analizador) y sus 6 errores en inglés del contrato E0 (``str(exc)``, que buscan las pruebas
+#: E0.1; lo que ve la persona va con plantilla en ``detalle``): 13 + 6 = 19. Lo que ya estaba
+#: en el alcance sigue en 13.
+TOPE_TEXTOS_SIN_PLANTILLA = 19
 
 
 def _textos_sin_plantilla(detalle: dict | None = None) -> int:
@@ -891,13 +897,16 @@ def _textos_sin_plantilla(detalle: dict | None = None) -> int:
 #: primero no ve. Quedan fuera los literales idénticos a un texto del catálogo (etiquetas que la
 #: interfaz traduce con ``TX.tr``), las claves y nombres sin espacios, las líneas de formatos de
 #: fichero (``.latch``, LaTeX, XML) y los argumentos de comparaciones, índices, ``split``… y de
-#: ``m``/``t``/``tr``. Solo puede bajar. Los 27 de corte 21, a propósito: 2 errores de
+#: ``m``/``t``/``tr``. Solo puede bajar. Los 24 de corte 22, a propósito: 2 errores de
 #: programación de ``mensajes.py``, 1 excepción interna del BDD (``INCONCLUSIVE``), 6 líneas
-#: de cabecera del VCD, 2 líneas del informe Markdown de ``digital2/pasos.py`` y 5 del
-#: generador de informes ``digital_informe.py`` (ficheros: siguen en español), 2 órdenes
-#: de herramientas externas, 2 netlists de ejemplo que se cargan en un editor, 3
-#: descripciones del formato de proyecto y 4 registros de captura en inglés.
-TOPE_TEXTOS_CORTOS_SIN_PLANTILLA = 27
+#: de cabecera del VCD (directivas del formato), 1 línea del informe de ``digital2/pasos.py``
+#: que solo lleva el identificador del formato (`` `digital-trace/2` ``), 2 órdenes de
+#: herramientas externas, 2 netlists de ejemplo que se cargan en un editor, 4 registros de
+#: captura en inglés y los 6 errores en inglés del contrato E0 de ``execution/digital.py``
+#: (nuevo en el alcance; lo que ve la persona va con plantilla en ``detalle``). Los informes
+#: (``digital_informe.py``, 5), el informe de ``pasos.py`` (1) y las descripciones del
+#: formato de proyecto (3) ya van con plantilla: 27 − 9 + 6 = 24.
+TOPE_TEXTOS_CORTOS_SIN_PLANTILLA = 24
 
 _NO_ARGS = {"startswith", "endswith", "split", "rsplit", "replace", "find", "rfind", "index",
             "strip", "lstrip", "rstrip", "join", "count", "partition", "rpartition",
@@ -966,6 +975,82 @@ def test_inventario_amplio_de_textos_del_dominio():
     print(f"\ntextos cortos sin plantilla (recuento amplio): {n}")
     assert n <= TOPE_TEXTOS_CORTOS_SIN_PLANTILLA, "\n".join(lista)
 
+#: tercer recuento (DL-13 corte 22): las etiquetas de **una sola palabra** sin campos, que los
+#: otros dos no ven («Prueba », « negada», «(nada)», «combinaciones»…). Cuenta un literal de una
+#: palabra (3+ letras, con minúsculas) que no es del catálogo, ni de ``TEXTOS``/``__all__``, ni
+#: una docstring, ni un argumento de comparaciones, índices, ``split``/``startswith``…, y que
+#: **parece texto para personas**: va pegado con ``+``, es un campo de un ``Mensaje`` (dentro
+#: de ``_v(…)`` o como argumento de ``_m``, también tras un ``x if c else y``) o empieza en
+#: mayúscula / lleva espacios o «:» alrededor. Quedan fuera las directivas de un formato de
+#: fichero (``.inputs ``, ``.ilb ``), trozos de código (``max(``, ``Notacion(``) y las etiquetas
+#: de tipos internas (``Nil``, ``Pair``, ``BSeq``…; ``Cin``/``Cout`` son pines). Solo puede bajar.
+TOPE_ETIQUETAS_SUELTAS = 0
+_ETIQUETAS_INTERNAS = {"Nil", "Pair", "Cons", "Some", "Left", "Right", "Found", "Cont", "True",
+                       "False", "None", "Infinity", "Cin", "Cout", "BSeq", "BTimeout"}
+
+
+def _etiquetas_sueltas_sin_plantilla(lista: list | None = None) -> int:
+    import ast
+    catalogo = {v for k, v in TX.ES.items() if not k.startswith("mensaje.")}
+    raiz = SRC.parent.parent
+    n = 0
+    for f in [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py"), *TRAZAS]:
+        arbol = ast.parse(f.read_text(encoding="utf-8"))
+        padres = {id(h): x for x in ast.walk(arbol) for h in ast.iter_child_nodes(x)}
+        fuera = {id(x.body[0].value) for x in ast.walk(arbol)
+                 if isinstance(x, (ast.Module, ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef))
+                 and x.body and isinstance(x.body[0], ast.Expr)
+                 and isinstance(x.body[0].value, ast.Constant)}
+        for x in ast.walk(arbol):
+            if isinstance(x, (ast.Assign, ast.AnnAssign)):
+                obj = x.targets if isinstance(x, ast.Assign) else [x.target]
+                if any(isinstance(o, ast.Name) and (o.id.startswith("TEXTOS") or o.id == "__all__")
+                       for o in obj):
+                    fuera |= {id(c) for c in ast.walk(x.value)}
+            if isinstance(x, ast.JoinedStr):
+                fuera |= {id(v) for v in x.values}
+        for x in ast.walk(arbol):
+            if id(x) in fuera or not (isinstance(x, ast.Constant) and isinstance(x.value, str)):
+                continue
+            lit = x.value
+            pal = lit.strip(" :·.()")
+            if not re.fullmatch(r"[A-Za-záéíóúñÁÉÍÓÚÑ]{3,}", pal) or not re.search(r"[a-záéíóúñ]{2}", pal) \
+                    or pal in _ETIQUETAS_INTERNAS or lit in catalogo or lit.startswith(".") \
+                    or lit.endswith("("):
+                continue
+            p = padres.get(id(x))
+            if isinstance(p, ast.Tuple):                 # startswith(("a", "b"))
+                p = padres.get(id(p))
+            if isinstance(p, (ast.Compare, ast.Assert, ast.FormattedValue)) or \
+                    (isinstance(p, ast.Subscript) and p.slice is x) or \
+                    (isinstance(p, ast.Dict) and any(k is x for k in p.keys)):
+                continue
+            if isinstance(p, ast.Call):
+                fn = p.func
+                if (fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")) in _NO_ARGS:
+                    continue
+            h, q = x, padres.get(id(x))
+            while isinstance(q, (ast.IfExp, ast.BoolOp)) and (not isinstance(q, ast.IfExp) or q.test is not h):
+                h, q = q, padres.get(id(q))
+            es_campo = (isinstance(q, ast.Call) and getattr(q.func, "id", "") in ("_v", "valor")
+                        and q.args and q.args[0] is h) or \
+                (isinstance(q, ast.keyword) and getattr(padres[id(q)].func, "id", "") in ("_m", "m"))
+            pegado = isinstance(padres.get(id(x)), ast.BinOp) and isinstance(padres[id(x)].op, ast.Add)
+            etiqueta = pal[0].isupper() or lit != lit.strip() or lit.endswith(":")
+            if es_campo or pegado or etiqueta:
+                n += 1
+                if lista is not None:
+                    lista.append(f"{f.relative_to(raiz)}:{x.lineno}: {lit!r}")
+    return n
+
+
+def test_inventario_de_etiquetas_de_una_palabra():
+    lista: list = []
+    n = _etiquetas_sueltas_sin_plantilla(lista)
+    print(f"\netiquetas de una palabra sin plantilla: {n}")
+    assert n <= TOPE_ETIQUETAS_SUELTAS, "\n".join(lista)
+
+
 def test_inventario_de_textos_del_dominio():
     detalle: dict = {}
     n = _textos_sin_plantilla(detalle)
@@ -1009,9 +1094,120 @@ def test_resto_del_dominio_con_plantilla(idioma_prueba):
 
 def test_resto_del_dominio_con_la_coma_de_la_region(en_espanol):
     from academic_core.domain.digital import drc as DRC
-    h = DRC.check_design({"g1": {"type": "AND", "n": 1234}}, [])[0]
-    assert TX.mensaje(h.mensaje) == "AND con 1.234 entradas (admite 2 a 8)" or \
-        TX.mensaje(h.mensaje) == h.mensaje
+    h = DRC.check_design({"g1": {"type": "AND", "n": 12345}}, [])[0]
+    assert h.mensaje == "AND con 12345 entradas (admite 2 a 8)"      # el español de siempre
+    assert TX.mensaje(h.mensaje) == "AND con 12.345 entradas (admite 2 a 8)"  # repr → número
+
+
+# -- DL-13 corte 22 -----------------------------------------------------------------------------
+
+def test_ley_en_minusculas_y_notas_con_plantilla(idioma_prueba):
+    """«… por idempotencia» y la nota de la ley salen en el idioma en uso (antes, en español
+    dentro de la frase traducida)."""
+    from academic_core.application import digital_lab as L
+    texto = TX.mensaje(L.por_que("algebra", "F(A,B,C) = Σm(1,3,5,7)").texto)
+    assert "[idempotencia]" in texto or "[absorción]" in texto or "[adyacencia (combinación)]" in texto
+    x = M.NombreEnMinusculas("Idempotencia")
+    assert x == "idempotencia" and x.original == "Idempotencia"
+    assert pickle.loads(pickle.dumps(x)).original == "Idempotencia"
+    assert TX.mensaje(x) == "[idempotencia]"
+    assert TX.mensaje(M.NombreEnMinusculas("no está en el catálogo")) == "no está en el catálogo"
+
+
+def test_capital_fijo_y_campo_de_un_mensaje(idioma_prueba):
+    from academic_core.domain.digital import (
+        ejercicios,  # noqa: F401 - registra sus plantillas
+    )
+    c = M.Capital(M.m("dd.ejercicios.w.prueba", contra="x"))
+    assert c == "Prueba x." and pickle.loads(pickle.dumps(c)) == c
+    assert TX.mensaje(c) == "[Prueba x.]"
+    assert TX.mensaje(M.Capital(M.m("dd.ejercicios.w.combinaciones"))) == "[combinaciones]"
+    assert M.fijo(87.4, ".0f") == Decimal(87) and M.fijo(5, "03b") == "101"
+    assert M.fijo(255, "X") == "FF" and M.fijo(Decimal("2.5"), ".2f") == Decimal("2.50")
+    y = M.m("dd.ejercicios.w.prueba", contra="z")
+    assert M.campo(y) is y and M.campo(7) == 7 and M.campo(Decimal("1E+3")) == "1E+3"
+
+
+def test_errores_del_dominio_llevan_plantilla_tambien_en_la_traza(idioma_prueba):
+    """El mensaje de un error que la traza E0 anota guarda la plantilla (mismo texto), y la
+    posición de un error tras la cabecera ``F(…) =`` se corre sin perderla."""
+    from academic_core.application import digital_lab as L
+    from academic_core.domain.digital.boolean import parse as P
+    r = L.por_que("tabla", "A+")
+    assert "✘ [falta un operando después de «+» (posición 2)]" in TX.mensaje(r.texto)
+    with pytest.raises(P.BoolParseError) as e:
+        P.parse_function("F(A,B) = A + + B")
+    assert e.value.detalle == "falta un operando antes de «+» en la posición 14"
+    assert TX.error(e.value) == "[falta un operando antes de «+» en la posición 14]"
+    from academic_core.domain.digital.boolean import hazards as H
+    with pytest.raises(Exception) as e2:
+        H.riesgos_estaticos(P.parse_expr("A⊕B"))
+    assert TX.error(e2.value).startswith("[la expresión tiene que ser")
+
+
+def test_ficheros_e_informes_en_el_idioma(idioma_prueba):
+    """El informe (md/tex/html), la demostración exportada y las descripciones de contenidos
+    del proyecto: con ``texto=TX.mensaje``, en el idioma en uso; sin él, el español de siempre
+    (y el formato del fichero intacto)."""
+    from academic_core.application import digital_galeria as GAL
+    from academic_core.application import digital_lab as L
+    from academic_core.application.digital_informe import informe
+    from academic_core.application.digital_proyectos import TIPOS_CONTENIDO
+    d = GAL.ejemplo("semisumador")
+    md = informe(d, "md", None, TX.mensaje)
+    # (Markdown escapa los corchetes del idioma de prueba)
+    assert "## \\[Resumen\\]" in md and "- \\[Entradas (2): A, B\\]" in md and "\\[Sin errores.\\]" in md
+    assert "## Resumen" in informe(d, "md") and "Sin errores." in informe(d, "md")
+    tex = informe(d, "tex", "e.pdf", TX.mensaje)
+    assert "\\subsection*{[Esquema]}" in tex and tex.startswith("\\documentclass")
+    assert "<h2>[Función lógica]</h2>" in informe(d, "html", "<svg/>", TX.mensaje)
+    pasos = L.exportar_demostracion(L.preparar_paso_a_paso(d), "markdown", "paso", TX.mensaje)
+    assert pasos.startswith("# [Simulación paso a paso]")
+    assert "[Traza] `digital-trace/2`" in pasos and "[Arranque] (t = 0)" in pasos
+    assert TX.mensaje(TIPOS_CONTENIDO["fsm"]).startswith("[diagrama de estados")
+    assert TIPOS_CONTENIDO["informe"] == "{formato: md|tex|html, texto} (informes DL-10)"
+
+
+def test_explicacion_de_la_captura_en_el_idioma(idioma_prueba):
+    """La explicación de una transición del analizador lógico (execution/digital.py, que
+    comparte ``explain_service``) sale del catálogo; sus errores, con plantilla en ``detalle``
+    y ``str(exc)`` en inglés como antes."""
+    from academic_core.application.digital_service import (
+        AnalyzerRequest,
+        DigitalAnalysisService,
+    )
+    from academic_core.application.explain_service import (
+        ExplainService,
+        transition_explanation,
+    )
+    from academic_core.domain.execution import digital as ED
+    svc = DigitalAnalysisService()
+    ex = ExplainService(None, digital=svc)
+    tr = ex.capture_trace(AnalyzerRequest("half_adder", ("a", "b", "sum", "carry"), "0", "6"), True)
+    x = transition_explanation(tr, "sum", 0)
+    assert TX.mensaje(x.why).startswith("[Causa de") or TX.mensaje(x.why).startswith("[")
+    assert all(TX.mensaje(c).split(": ", 1)[1].startswith("[") for c in x.checks)
+    fuera = transition_explanation(tr, "sum", 999)
+    assert TX.mensaje(fuera.why) == "[La transición no está detallada en la traza (fuera de rango o por encima del límite de detalle).]"
+    with pytest.raises(Exception) as e:
+        ED.explain_capture(None, None)
+    assert "explain_capture needs a DigitalCircuit" in str(e.value)
+    assert TX.error(e.value) == "[explain_capture necesita un DigitalCircuit y un CaptureConfig]"
+
+
+def test_ayuda_msi_y_palabras_sueltas_en_el_idioma(idioma_prueba):
+    from academic_core.domain.digital import msi as MSI
+    a = TX.mensaje(MSI.ayuda("MUX"))
+    assert a.startswith("[MUX — [2^k : 1. Entradas D") and "[Parámetros:" not in a.split("\n")[0]
+    from academic_core.domain.digital import ejercicios as EJ
+    from academic_core.domain.digital.digital2 import (
+        carreras,  # noqa: F401 - sus plantillas
+    )
+    # las palabras que eran campos sueltos («combinaciones», «s» del plural, «pasa»/«falla»)
+    for clave in ("dd.ejercicios.w.combinaciones", "dd.d2.carreras.w.plural", "ex.verif.w.pasa",
+                  "dd.bool.kmap.w.valen", "app.lab.w.logico", "dd.drc.w.negada"):
+        assert TX.mensaje(M.m(clave)) == f"[{M.PLANTILLAS[clave]}]"
+    assert EJ is not None
 
 
 def test_vistas_muestran_el_resto_con_plantilla(qapp, idioma_prueba):

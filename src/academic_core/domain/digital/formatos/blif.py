@@ -39,6 +39,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from academic_core.domain.digital.mensajes import campo as _campo
+from academic_core.domain.digital.mensajes import con_detalle as _con_detalle
+from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -51,7 +54,8 @@ TEXTOS = {
     "dd.fmt.blif.cubierta_mezcla_filas_on": "la cubierta de «{out}» mezcla filas del ON-set (1) y del OFF-set (0)",
     "dd.fmt.blif.linea_fuera_cubierta": "línea fuera de una cubierta: {v}",
     "dd.fmt.blif.cubierta_constante_1_0": "la cubierta de una constante es «1» (o «0»)",
-    "dd.fmt.blif.cada_fila_cubierta_plano": "cada fila de la cubierta es «plano-de-entrada salida», separados por un espacio",
+    "dd.fmt.blif.cada_fila_cubierta_plano": "cada fila de la cubierta es «plano-de-entrada salida», separados por un "
+                                            "espacio",
     "dd.fmt.blif.plano_entrada_simbolos_0": "plano de entrada {ent}: {n_in} símbolos de 0, 1, -",
     "dd.fmt.blif.plano_salida_0_1": "plano de salida {sal}: 0 o 1",
     "dd.fmt.blif.mas_filas": "más de {max_filas} filas",
@@ -84,7 +88,8 @@ TEXTOS = {
     "dd.fmt.blif.exdc_no_salida_primaria": ".exdc de «{salida}», que no es una salida primaria",
     "dd.fmt.blif.exdc_usa_algo_no": ".exdc de «{salida}» usa algo que no es entrada primaria",
     "dd.fmt.blif.exdc_repetido_salida": ".exdc repetido para una salida",
-    "dd.fmt.blif.ciclo_combinacional_todo_lazo": "ciclo combinacional por «{x}» (todo lazo tiene que pasar por un latch)",
+    "dd.fmt.blif.ciclo_combinacional_todo_lazo": "ciclo combinacional por «{x}» (todo lazo tiene que pasar por un "
+                                                 "latch)",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.fmt.blif.b.linea": " (línea {linea})",
 }
@@ -105,7 +110,7 @@ TIPOS_LATCH = ("re", "fe", "ah", "al")
 
 def _bad(msg: str, linea: int | None = None) -> ValidationError:
     donde = _m("dd.fmt.blif.b.linea", linea=_v(linea)) if linea is not None else ""
-    return ValidationError(f"INVALID_BLIF: {msg}{donde}")
+    return _con_detalle(ValidationError(f"INVALID_BLIF: {msg}{donde}"), _junto(msg, donde))
 
 
 @dataclass(frozen=True)
@@ -222,7 +227,7 @@ def _leer_modelos(texto: str) -> list[Modelo]:
         clave = pal[0]
         if not clave.startswith("."):
             if nodo is None:
-                raise _bad(_m("dd.fmt.blif.linea_fuera_cubierta", v=repr(' '.join(pal))), num)
+                raise _bad(_m("dd.fmt.blif.linea_fuera_cubierta", v=_campo(' '.join(pal), repr)), num)
             n_in = len(nodo[0]) - 1
             if n_in == 0:
                 if pal != ["1"] and pal != ["0"]:
@@ -233,9 +238,9 @@ def _leer_modelos(texto: str) -> list[Modelo]:
                     raise _bad(_m("dd.fmt.blif.cada_fila_cubierta_plano"), num)
                 ent, sal = pal
                 if len(ent) != n_in or set(ent) - {"0", "1", "-"}:
-                    raise _bad(_m("dd.fmt.blif.plano_entrada_simbolos_0", ent=repr(ent), n_in=_v(n_in)), num)
+                    raise _bad(_m("dd.fmt.blif.plano_entrada_simbolos_0", ent=_campo(ent, repr), n_in=_v(n_in)), num)
                 if sal not in ("0", "1"):
-                    raise _bad(_m("dd.fmt.blif.plano_salida_0_1", sal=repr(sal)), num)
+                    raise _bad(_m("dd.fmt.blif.plano_salida_0_1", sal=_campo(sal, repr)), num)
                 nodo[1].append((ent, sal))
             filas += 1
             if filas > MAX_FILAS:
@@ -280,7 +285,7 @@ def _leer_modelos(texto: str) -> list[Modelo]:
             if len(resto) in (1, 3):
                 v = resto[-1]
                 if v not in ("0", "1", "2", "3"):
-                    raise _bad(_m("dd.fmt.blif.valor_inicial_0_1", v=repr(v)), num)
+                    raise _bad(_m("dd.fmt.blif.valor_inicial_0_1", v=_campo(v, repr)), num)
                 inicial = int(v) if v in ("0", "1") else "X"
                 resto = resto[:-1]
             tipo = control = None
@@ -289,7 +294,7 @@ def _leer_modelos(texto: str) -> list[Modelo]:
                 if tipo == "as":
                     raise _bad(_m("dd.fmt.blif.latch_asincronos_as_no"), num)
                 if tipo not in TIPOS_LATCH:
-                    raise _bad(_m("dd.fmt.blif.tipo_latch_re_fe", tipo=repr(tipo)), num)
+                    raise _bad(_m("dd.fmt.blif.tipo_latch_re_fe", tipo=_campo(tipo, repr)), num)
                 if control == "NIL":
                     control = None
             m.latches.append(Latch(ent, sal, tipo, control, inicial))
@@ -300,7 +305,7 @@ def _leer_modelos(texto: str) -> list[Modelo]:
             con: dict[str, str] = {}
             for x in pal[2:]:
                 if x.count("=") != 1 or x.startswith("=") or x.endswith("="):
-                    raise _bad(_m("dd.fmt.blif.conexion_formal_actual", x=repr(x)), num)
+                    raise _bad(_m("dd.fmt.blif.conexion_formal_actual", x=_campo(x, repr)), num)
                 f, a = x.split("=")
                 if f in con:
                     raise _bad(_m("dd.fmt.blif.formal_esta_conectado_dos", f=_v(f)), num)

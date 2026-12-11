@@ -49,6 +49,7 @@ from datetime import UTC, datetime
 
 from academic_core.application.digital_design import DigitalDesign
 from academic_core.domain.digital import json_seguro
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
@@ -57,7 +58,8 @@ from academic_core.errors import AcademicCoreError, ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "app.proyectos.expresiones_booleanas_linea_f": "expresiones booleanas, una por línea, «F = …» o sueltas (parser DL-0)",
+    "app.proyectos.expresiones_booleanas_linea_f": "expresiones booleanas, una por línea, «F = …» o sueltas (parser "
+                                                   "DL-0)",
     "app.proyectos.calculadora_dl_6_sus": "{{calculadora, valores}}: una calculadora de DL-6 y sus campos",
     "app.proyectos.no_puede_estar_vacio": "{que}: no puede estar vacío",
     "app.proyectos.como_mucho_caracteres_imprimibles": "{que}: como mucho {max_nombre} caracteres imprimibles",
@@ -91,7 +93,8 @@ TEXTOS = {
     "app.proyectos.no_existe_proyecto": "no existe el proyecto {name}",
     "app.proyectos.nombre_proyecto_2": "nombre del proyecto",
     "app.proyectos.proyecto_ya_existe_2": "el proyecto ya existe: {new_name}",
-    "app.proyectos.proyecto_tiene_disenos_contenidos": "el proyecto {project} tiene diseños o contenidos; bórralos o muévelos antes",
+    "app.proyectos.proyecto_tiene_disenos_contenidos": "el proyecto {project} tiene diseños o contenidos; bórralos o "
+                                                       "muévelos antes",
     "app.proyectos.no_existe_diseno": "no existe el diseño {name} en {project}",
     "app.proyectos.nombre_diseno": "nombre del diseño",
     "app.proyectos.nombre_diseno_2": "nombre del diseño",
@@ -119,6 +122,9 @@ TEXTOS = {
     "app.proyectos.a.fsm_desde_estado_inicial": "FSM desde el estado inicial",
     "app.proyectos.a.tabla_completa": "tabla completa",
     # añadidas con el convertidor (DL-13 corte 21)
+    "app.proyectos.desc_banco_pruebas": "{{entradas, salidas, csv}}: vectores en CSV (testbench.leer_csv, DL-4)",
+    "app.proyectos.desc_fsm": "diagrama de estados digital-fsm/1 (pestaña Secuencial, DL-8)",
+    "app.proyectos.desc_informe": "{{formato: md|tex|html, texto}} (informes DL-10)",
 }
 registrar(TEXTOS)
 
@@ -126,9 +132,9 @@ ETIQUETAS = ("manual", "autoguardado", _m("app.proyectos.a.antes_borrar"), "rest
 #: tipo → qué es (y con qué se valida)
 TIPOS_CONTENIDO = {
     "expresion": _m("app.proyectos.expresiones_booleanas_linea_f"),
-    "banco_pruebas": "{entradas, salidas, csv}: vectores en CSV (testbench.leer_csv, DL-4)",
-    "fsm": "diagrama de estados digital-fsm/1 (pestaña Secuencial, DL-8)",
-    "informe": "{formato: md|tex|html, texto} (informes DL-10)",
+    "banco_pruebas": _m("app.proyectos.desc_banco_pruebas"),
+    "fsm": _m("app.proyectos.desc_fsm"),
+    "informe": _m("app.proyectos.desc_informe"),
     "calculadora": _m("app.proyectos.calculadora_dl_6_sus"),
 }
 MAX_CONTENIDO = 512 * 1024
@@ -175,7 +181,7 @@ def _id(valor, tipo: str) -> str:
     except (ValueError, TypeError):
         ok = False
     if not ok:
-        raise _bad(_m("app.proyectos.no_id", valor=repr(valor), tipo=_v(tipo)))
+        raise _bad(_m("app.proyectos.no_id", valor=_campo(valor, repr), tipo=_v(tipo)))
     return valor
 
 
@@ -688,9 +694,11 @@ class DigitalProjectsService:
         return calcular(c["calculadora"], c["valores"], d)
 
     def guarda_informe(self, project: str, diseno: str, formato: str = "md",
-                       name: str | None = None) -> str:
+                       name: str | None = None, texto_de=str) -> str:
+        """``texto_de`` (DL-13): cómo se escriben los textos del informe (la interfaz pasa
+        ``TX.mensaje``, el idioma y la región en uso; por omisión, en español)."""
         from academic_core.application.digital_informe import informe
-        texto = informe(self.abre(project, diseno), formato)
+        texto = informe(self.abre(project, diseno), formato, texto=texto_de)
         n = name or f"{diseno}.{formato}"
         self.guarda_contenido(project, "informe", n, {"formato": formato, "texto": texto})
         return n

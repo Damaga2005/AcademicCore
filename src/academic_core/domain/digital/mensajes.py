@@ -29,6 +29,7 @@ Las plantillas se registran por módulo con :func:`registrar`; una clave repetid
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from decimal import Decimal
 from fractions import Fraction
@@ -95,6 +96,33 @@ class Nombre(str):
     una ley del álgebra, usado como campo de un ``Mensaje``. Igual al texto español."""
 
     __slots__ = ()
+
+
+class NombreEnMinusculas(str):
+    """Un :class:`Nombre` del catálogo escrito en minúsculas dentro de una frase («… por
+    idempotencia»): igual al texto español en minúsculas; la interfaz traduce ``original``
+    con ``TX.tr`` y lo pasa a minúsculas."""
+
+    def __new__(cls, nombre: str):
+        x = super().__new__(cls, str(nombre).lower())
+        x.original = str(nombre)
+        return x
+
+    def __reduce__(self):
+        return (NombreEnMinusculas, (self.original,))
+
+
+class Capital(str):
+    """Un texto (con plantilla) con la primera letra en mayúscula, como ``t[0].upper() +
+    t[1:]``: igual a eso en español; la interfaz traduce ``texto`` y pone la mayúscula."""
+
+    def __new__(cls, texto: str):
+        x = super().__new__(cls, texto[:1].upper() + texto[1:])
+        x.texto = texto
+        return x
+
+    def __reduce__(self):
+        return (Capital, (self.texto,))
 
 
 class Cientifico(str):
@@ -242,7 +270,22 @@ def campo(v, como=str):
     un texto a plantilla no cambia ni un carácter del español."""
     if es_numero(v) and texto_es(v) == como(v):
         return v
+    if como is str and isinstance(v, str):
+        return v                            # un Mensaje sigue siendo Mensaje (el mismo texto)
     return como(v)
+
+
+def fijo(v, spec: str):
+    """``format(v, spec)`` (formato fijo, p. ej. ``".0f"``) como campo: el número exacto que
+    escribe ese formato si es un decimal (``Decimal`` de su texto, que se escribe igual en
+    español y con la coma de la región en la interfaz); si no (binario, hexadecimal,
+    relleno: ``"03b"``, ``"X"``, ``">4"``), el texto tal cual."""
+    texto = format(v, spec)
+    if spec[-1:] in ("f", "F", "d") and re.fullmatch(r"-?\d+(\.\d+)?", texto):
+        d = Decimal(texto)
+        if texto_es(d) == texto:
+            return d
+    return texto
 
 
 def detalle(exc) -> str:
@@ -315,11 +358,13 @@ def junto(*partes) -> Compuesto:
 
 __all__ = [
     "PLANTILLAS",
+    "Capital",
     "Cientifico",
     "Compuesto",
     "Lista",
     "Mensaje",
     "Nombre",
+    "NombreEnMinusculas",
     "Tabla",
     "campo",
     "cientifico",
@@ -328,6 +373,7 @@ __all__ = [
     "detalle",
     "error",
     "es_numero",
+    "fijo",
     "junto",
     "lineas",
     "lista",

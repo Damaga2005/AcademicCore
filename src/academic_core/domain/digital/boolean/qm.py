@@ -62,6 +62,7 @@ from academic_core.domain.digital.boolean.expr import (
     to_text,
 )
 from academic_core.domain.digital.control import Cancelado, comprobar
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import junto as _junto
@@ -72,11 +73,13 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.bool.qm.mas_implicantes_primos_demasiado": "más de {max_primos} implicantes primos: demasiado grande para Quine-McCluskey exacto",
+    "dd.bool.qm.mas_implicantes_primos_demasiado": "más de {max_primos} implicantes primos: demasiado grande para "
+                                                   "Quine-McCluskey exacto",
     "dd.bool.qm.soluciones_minimas": "; {k} soluciones mínimas",
     "dd.bool.qm.listan_soluciones_minimas_puede": "; se listan {k} soluciones mínimas y puede haber más",
     "dd.bool.qm.minima_certificada_quine_mccluskey": "✔ Mínima certificada (Quine-McCluskey + Petrick, {v}{extra})",
-    "dd.bool.qm.verificada_no_certificada_como": "✔ Verificada · ⚠ no certificada como mínima (se superó el tope de Petrick)",
+    "dd.bool.qm.verificada_no_certificada_como": "✔ Verificada · ⚠ no certificada como mínima (se superó el tope de "
+                                                 "Petrick)",
     "dd.bool.qm.no_hay_unos_cubrir": "(no hay unos que cubrir)",
     "dd.bool.qm.quine_mccluskey_sobre_m": "Quine-McCluskey sobre los {nombre}: m({v})",
     "dd.bool.qm.indiferentes_tomados_como_1": "; indiferentes tomados como 1: {v}",
@@ -89,15 +92,21 @@ TEXTOS = {
     "dd.bool.qm.hace_falta_nombre_variable": "hace falta un nombre por variable",
     "dd.bool.qm.primos_solo_cubren_indiferentes": "Primos que solo cubren indiferentes (no entran en la tabla): ",
     "dd.bool.qm.unica_fila_columna_cubre": "{v} = {v2} es {tipo}: única fila de la columna {v3}; cubre {v4}",
-    "dd.bool.qm.columna_dominada_toda_fila": "Columna {a} dominada por la {b} (toda fila que cubre {b2} cubre {a2}): se quita {a3}",
-    "dd.bool.qm.fila_dominada_cubre_lo": "Fila {v} dominada por {v2} (cubre lo mismo o menos y cuesta más): se quita {v3}",
-    "dd.bool.qm.demasiados_productos_escribirlos_buscan": "Demasiados productos para escribirlos: se buscan las coberturas mínimas por ramificación y poda (exacta: solo descarta ramas que ya cuestan más que la mejor).",
+    "dd.bool.qm.columna_dominada_toda_fila": "Columna {a} dominada por la {b} (toda fila que cubre {b2} cubre {a2}): "
+                                             "se quita {a3}",
+    "dd.bool.qm.fila_dominada_cubre_lo": "Fila {v} dominada por {v2} (cubre lo mismo o menos y cuesta más): se quita "
+                                         "{v3}",
+    "dd.bool.qm.demasiados_productos_escribirlos_buscan": "Demasiados productos para escribirlos: se buscan las "
+                                                          "coberturas mínimas por ramificación y poda (exacta: solo "
+                                                          "descarta ramas que ya cuestan más que la mejor).",
     "dd.bool.qm.ramificacion_poda_supera_tope": "La ramificación y poda supera el tope de {v} nodos: sin certificado.",
     "dd.bool.qm.busqueda_minimo_cancelada": "búsqueda del mínimo cancelada",
     "dd.bool.qm.implicante_cubre_cero": "un implicante cubre un cero",
     "dd.bool.qm.cobertura_deja_unos_sin": "la cobertura deja unos sin cubrir",
-    "dd.bool.qm.quine_mccluskey_multisalida_implicantes": "Quine-McCluskey multisalida: implicantes primos de cada producto de funciones",
-    "dd.bool.qm.coste_comparticion_puertas_entradas": "Coste con compartición: {pc} puertas, {ec} entradas; sin compartir: {ps} puertas, {es} entradas",
+    "dd.bool.qm.quine_mccluskey_multisalida_implicantes": "Quine-McCluskey multisalida: implicantes primos de cada "
+                                                          "producto de funciones",
+    "dd.bool.qm.coste_comparticion_puertas_entradas": "Coste con compartición: {pc} puertas, {ec} entradas; sin "
+                                                      "compartir: {ps} puertas, {es} entradas",
     "dd.bool.qm.minimo_certificado_modelo_puertas": "✔ Mínimo certificado del modelo (puertas, luego entradas)",
     "dd.bool.qm.multisalida_1_funciones": "multisalida: de 1 a {max_salidas} funciones",
     "dd.bool.qm.nombres_salida_repetidos": "nombres de salida repetidos",
@@ -109,7 +118,8 @@ TEXTOS = {
     "dd.bool.qm.a.minimo_puertas_desempate_entradas": "mínimo de puertas (desempate: entradas)",
     "dd.bool.qm.a.minimo_entradas_puerta_desempate": "mínimo de entradas de puerta (desempate: puertas)",
     "dd.bool.qm.a.minimo_puertas_entradas": "mínimo de puertas + entradas",
-    "dd.bool.qm.a.terminos_literales_puertas_entradas": "{terminos} términos, {literales} literales, {puertas} puertas, {entradas} entradas",
+    "dd.bool.qm.a.terminos_literales_puertas_entradas": "{terminos} términos, {literales} literales, {puertas} "
+                                                        "puertas, {entradas} entradas",
     "dd.bool.qm.a.incluye_not": " (incluye {nots} NOT)",
     "dd.bool.qm.a.ceros_producto_sumas": "ceros (producto de sumas)",
     "dd.bool.qm.a.implicantes_primos": "Implicantes primos: ",
@@ -264,8 +274,9 @@ class CosteQM:
         return (self.puertas + self.entradas, self.literales)
 
     def texto(self) -> str:
-        s = (_m("dd.bool.qm.a.terminos_literales_puertas_entradas", terminos=_v(self.terminos), literales=_v(self.literales), puertas=_v(self.puertas), entradas=_v(self.entradas)))
-        return s + (_m("dd.bool.qm.a.incluye_not", nots=_v(self.nots)) if self.nots else "")
+        s = (_m("dd.bool.qm.a.terminos_literales_puertas_entradas", terminos=_v(self.terminos),
+                literales=_v(self.literales), puertas=_v(self.puertas), entradas=_v(self.entradas)))
+        return _junto(s, _m("dd.bool.qm.a.incluye_not", nots=_v(self.nots)) if self.nots else "")
 
 
 def coste_de(imps: Iterable[Implicante], forma: str = "sop", not_gratis: bool = True) -> CosteQM:
@@ -422,7 +433,10 @@ class ResultadoQM:
     def explicacion(self) -> str:
         """Bloque «como en un libro de texto»: tabulación, cobertura, Petrick, soluciones."""
         nombre = "unos" if self.forma == "sop" else _m("dd.bool.qm.a.ceros_producto_sumas")
-        partes = [_junto(_m("dd.bool.qm.quine_mccluskey_sobre_m", nombre=_v(nombre), v=_v(','.join(map(str, self.unos)))), _m("dd.bool.qm.b.indiferentes_d", v=_v(','.join(map(str, self.indiferentes))))
+        partes = [_junto(_m("dd.bool.qm.quine_mccluskey_sobre_m", nombre=_v(nombre),
+                            v=_v(','.join(map(str, self.unos)))), _m("dd.bool.qm.b.indiferentes_d",
+                                                                                                                              v=_v(','.join(map(str,
+                                                                                                                                                self.indiferentes))))
                      if self.indiferentes else ""),
                   "", self.tabulacion_texto(), "",
                   _junto(_m("dd.bool.qm.a.implicantes_primos"), ", ".join(
@@ -447,7 +461,7 @@ def _check(n: int, unos: Iterable[int], indif: Iterable[int]) -> tuple[tuple[int
     u, d = tuple(sorted(set(unos))), tuple(sorted(set(indif)))
     for x in u + d:
         if not isinstance(x, int) or not 0 <= x < (1 << n):
-            raise _bad(_m("dd.bool.qm.indice_fila_fuera_rango", x=repr(x)))
+            raise _bad(_m("dd.bool.qm.indice_fila_fuera_rango", x=_campo(x, repr)))
     if set(u) & set(d):
         raise _bad(_junto(_m("dd.bool.qm.b2.indice_no_puede_ser"), ", ".join(map(str, sorted(set(u) & set(d))))))
     return u, d
@@ -486,7 +500,8 @@ def _petrick(columnas: dict[int, frozenset], etiqueta, tope: int | None = None
                          if tope is None else _m("dd.bool.qm.a.mas_productos", tope=_v(tope_)))
             return [], texto, False
     lista = sorted(productos, key=lambda p: (len(p), sorted(map(etiqueta, p))))
-    texto.append(_junto("P = ", " + ".join("·".join(sorted(map(etiqueta, p))) for p in lista), _m("dd.bool.qm.a.tras_multiplicar_absorber")))
+    texto.append(_junto("P = ", " + ".join("·".join(sorted(map(etiqueta, p))) for p in lista),
+                        _m("dd.bool.qm.a.tras_multiplicar_absorber")))
     return lista, texto, True
 
 
@@ -505,9 +520,9 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
     los ceros se calculan aquí). Índices con la variable de más peso a la izquierda.
     """
     if forma not in FORMAS:
-        raise _bad(_m("dd.bool.qm.forma_desconocida_sop_pos", forma=repr(forma)))
+        raise _bad(_m("dd.bool.qm.forma_desconocida_sop_pos", forma=_campo(forma, repr)))
     if criterio not in CRITERIOS:
-        raise _bad(_m("dd.bool.qm.criterio_desconocido", criterio=repr(criterio), v=_v(', '.join(CRITERIOS))))
+        raise _bad(_m("dd.bool.qm.criterio_desconocido", criterio=_campo(criterio, repr), v=_v(', '.join(CRITERIOS))))
     u, d = _check(n, unos, indiferentes)
     nombres = tuple(nombres) if nombres is not None else tuple("ABCDEFGHIJKL"[:n])
     if len(nombres) != n:
@@ -545,7 +560,10 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
                 cubre = sorted(m for m in cols if p in cols[m])
                 (esenciales if ronda == 1 else elegidos).append(p)
                 tipo = "esencial" if ronda == 1 else _m("dd.bool.qm.a.esencial_tabla_reducida")
-                pasos.append(_m("dd.bool.qm.unica_fila_columna_cubre", v=_v(et(p)), v2=_v(to_text(p.expr(nombres, forma))), tipo=_v(tipo), v3=_v(', '.join(str(m) for m in cubre if len(cols[m]) == 1)), v4=_v(', '.join(map(str, cubre)))))
+                pasos.append(_m("dd.bool.qm.unica_fila_columna_cubre", v=_v(et(p)),
+                                v2=_v(to_text(p.expr(nombres, forma))), tipo=_v(tipo),
+                                v3=_v(', '.join(str(m) for m in cubre if len(cols[m]) == 1)),
+                                v4=_v(', '.join(map(str, cubre)))))
                 for m in cubre:
                     for q in cols.pop(m):
                         filas[q].discard(m)
@@ -559,7 +577,8 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
                     continue
                 if cols[b] <= cols[a] and (cols[b] != cols[a] or a > b):
                     quitar.add(a)
-                    pasos.append(_m("dd.bool.qm.columna_dominada_toda_fila", a=_v(a), b=_v(b), b2=_v(b), a2=_v(a), a3=_v(a)))
+                    pasos.append(_m("dd.bool.qm.columna_dominada_toda_fila", a=_v(a), b=_v(b), b2=_v(b), a2=_v(a),
+                                    a3=_v(a)))
                     break
         for a in quitar:
             for q in cols.pop(a):

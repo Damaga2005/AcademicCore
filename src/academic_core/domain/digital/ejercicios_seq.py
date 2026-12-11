@@ -15,6 +15,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import valor as _v
@@ -130,7 +131,8 @@ def cargar(crudo: Mapping) -> EjercicioSeq:
     if not isinstance(crudo, Mapping):
         raise _bad(_m("dd.ejercicios_seq.esperaba_objeto"))
     if crudo.get("esquema") != ESQUEMA:
-        raise _bad(_m("dd.ejercicios_seq.esquema_desconocido_espera", v=repr(crudo.get('esquema')), esquema=_v(ESQUEMA)))
+        raise _bad(_m("dd.ejercicios_seq.esquema_desconocido_espera", v=_campo(crudo.get('esquema'), repr),
+                      esquema=_v(ESQUEMA)))
     sobran = set(crudo) - _CLAVES
     if sobran:
         raise _bad(_m("dd.ejercicios_seq.claves_desconocidas", v=_v(', '.join(sorted(sobran)))))

@@ -33,6 +33,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import valor as _v
@@ -40,7 +41,8 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.msi_retardos.retardo_depende_valores_varias": "el retardo depende de los valores (varias fórmulas no comparables): {v}",
+    "dd.msi_retardos.retardo_depende_valores_varias": "el retardo depende de los valores (varias fórmulas no "
+                                                      "comparables): {v}",
     "dd.msi_retardos.tiene_ser_numero": "{k} tiene que ser un número",
     "dd.msi_retardos.no_puede_ser_negativo": "{k} no puede ser negativo",
     "dd.msi_retardos.falta_valor": "falta el valor de {k}",
@@ -175,7 +177,7 @@ def sta(nodos: Sequence[Nodo], salidas: Sequence[str]) -> tuple[Retardo, dict[st
             llega[nd.id] = Retardo.cero()
             continue
         if nd.tipo not in TIPOS:
-            raise _bad(_m("dd.msi_retardos.tipo_bloque_desconocido", tipo=repr(nd.tipo)))
+            raise _bad(_m("dd.msi_retardos.tipo_bloque_desconocido", tipo=_campo(nd.tipo, repr)))
         if not nd.entradas:
             raise _bad(_m("dd.msi_retardos.bloque_sin_entradas", id=_v(nd.id)))
         t = None
@@ -308,7 +310,7 @@ def etapas(nodos: Sequence[Nodo], salidas: Sequence[str],
             llega[nd.id], et[nd.id] = Retardo.cero(), -1
             continue
         if nd.tipo not in TIPOS:
-            raise _bad(_m("dd.msi_retardos.tipo_bloque_desconocido_2", tipo=repr(nd.tipo)))
+            raise _bad(_m("dd.msi_retardos.tipo_bloque_desconocido_2", tipo=_campo(nd.tipo, repr)))
         k = etapa.get(nd.id)
         if not isinstance(k, int) or isinstance(k, bool) or k < 0:
             raise _bad(_m("dd.msi_retardos.sin_etapa_entero_0", id=_v(nd.id)))

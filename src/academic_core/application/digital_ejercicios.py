@@ -44,9 +44,11 @@ TEXTOS = {
     "app.ejercicios.este_ejercicio_entrega_como_2": "este ejercicio se entrega como expresión",
     "app.ejercicios.este_ejercicio_entrega_como_3": "este ejercicio se entrega como circuito",
     "app.ejercicios.diseno_no_puede_leer": "el diseño no se puede leer ({name})",
-    "app.ejercicios.necesita_repositorio_ejercicios_entregados": "{que} necesita el repositorio de ejercicios entregados",
+    "app.ejercicios.necesita_repositorio_ejercicios_entregados": "{que} necesita el repositorio de ejercicios "
+                                                                 "entregados",
     "app.ejercicios.student_id_obligatorio": "student_id obligatorio",
-    "app.ejercicios.no_quedan_ejercicios_nuevos": "no quedan ejercicios nuevos de {plantilla} (nivel {nivel}) en {max_semillas} semillas",
+    "app.ejercicios.no_quedan_ejercicios_nuevos": "no quedan ejercicios nuevos de {plantilla} (nivel {nivel}) en "
+                                                  "{max_semillas} semillas",
     "app.ejercicios.pista_0_ninguna_1": "pista: 0 (ninguna), 1, 2 o 3",
     "app.ejercicios.ese_ejercicio_no_consta": "ese ejercicio no consta como entregado a este alumno",
     "app.ejercicios.ejercicio_no_trae_circuito": "el ejercicio no trae un circuito solución",
@@ -146,7 +148,8 @@ class DigitalExercisesService:
                               datetime.now(UTC).isoformat())
                 return {"ejercicio": c, "contenido": h, "plantilla": plantilla,
                         "nivel": nivel, "semilla": semilla}
-        raise ValidationError(_m("app.ejercicios.no_quedan_ejercicios_nuevos", plantilla=_v(plantilla), nivel=_v(nivel), max_semillas=_v(MAX_SEMILLAS)))
+        raise ValidationError(_m("app.ejercicios.no_quedan_ejercicios_nuevos", plantilla=_v(plantilla), nivel=_v(nivel),
+                                 max_semillas=_v(MAX_SEMILLAS)))
 
     def corrige_entregado(self, student_id: str, crudo: dict, entrega, pista: int = 0) -> dict:
         """Corrige y guarda el intento si el ejercicio se le entregó a ese alumno (si no,

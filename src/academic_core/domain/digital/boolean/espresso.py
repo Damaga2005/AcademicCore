@@ -34,12 +34,15 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.bool.espresso.verificada_tabla_reducida_no": "✔ Verificada (tabla {v}/{v2}) · ⚠ Reducida, no certificada como mínima (heurística tipo Espresso)",
-    "dd.bool.espresso.espresso_admite_1_variables": "Espresso admite de 1 a {max_variables} variables (el tope de la tabla)",
+    "dd.bool.espresso.verificada_tabla_reducida_no": "✔ Verificada (tabla {v}/{v2}) · ⚠ Reducida, no certificada como "
+                                                     "mínima (heurística tipo Espresso)",
+    "dd.bool.espresso.espresso_admite_1_variables": "Espresso admite de 1 a {max_variables} variables (el tope de la "
+                                                    "tabla)",
     "dd.bool.espresso.hace_falta_nombre_variable": "hace falta un nombre por variable",
     "dd.bool.espresso.indice_fila_fuera_rango": "índice de fila fuera de rango",
     "dd.bool.espresso.indice_no_puede_ser": "un índice no puede ser a la vez 1 e indiferente",
-    "dd.bool.espresso.mas_unos_demasiado_grande": "más de {max_unos_iniciales} unos: demasiado grande para empezar por minitérminos",
+    "dd.bool.espresso.mas_unos_demasiado_grande": "más de {max_unos_iniciales} unos: demasiado grande para empezar por "
+                                                  "minitérminos",
     "dd.bool.espresso.vuelta_sin_mejora_fin": "Vuelta {v}: sin mejora; fin",
     "dd.bool.espresso.espresso_cubrio_cero": "Espresso cubrió un cero",
     "dd.bool.espresso.espresso_dejo_unos_sin": "Espresso dejó unos sin cubrir",
@@ -47,7 +50,8 @@ TEXTOS = {
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.bool.espresso.a.partida_miniterminos": "Partida: {n} minitérminos",
     "dd.bool.espresso.a.vuelta_1_expand_irredundant": "Vuelta 1: EXPAND + IRREDUNDANT → {n} cubos, {v} literales",
-    "dd.bool.espresso.a.vuelta_reduce_expand_irredundant": "Vuelta {v}: REDUCE + EXPAND + IRREDUNDANT → {n} cubos, {v2} literales",
+    "dd.bool.espresso.a.vuelta_reduce_expand_irredundant": "Vuelta {v}: REDUCE + EXPAND + IRREDUNDANT → {n} cubos, "
+                                                           "{v2} literales",
 }
 registrar(TEXTOS)
 
@@ -215,7 +219,8 @@ def espresso(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (), *,
         vueltas += 1
         if coste(cand) < coste(best):
             best = cand
-            registro.append(_m("dd.bool.espresso.a.vuelta_reduce_expand_irredundant", v=_v(v + 1), n=_v(len(best)), v2=_v(coste(best)[0])))
+            registro.append(_m("dd.bool.espresso.a.vuelta_reduce_expand_irredundant", v=_v(v + 1), n=_v(len(best)),
+                               v2=_v(coste(best)[0])))
         else:
             registro.append(_m("dd.bool.espresso.vuelta_sin_mejora_fin", v=_v(v + 1)))
             break

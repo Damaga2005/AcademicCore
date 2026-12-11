@@ -19,6 +19,7 @@ verificación por su segundo camino. La traza no rehace el cálculo ni inventa p
 
 from __future__ import annotations
 
+from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -76,7 +77,8 @@ def explicar_calculo(cid: str, valores: dict, ejecutar, contexto=()) -> Executio
                   why=_m("ex.calc.a.detallan_pasos", max_pasos=_v(MAX_PASOS), n=_v(len(r.pasos))))
     for a in r.avisos:
         rec.event(EventKind.WARNING, _corta(a), refs=(prev,) if prev else ())
-    res = rec.event(EventKind.RESULT, _corta(f"{r.titulo}: {r.valor}"), refs=(rec.last,),
+    res = rec.event(EventKind.RESULT, _corta(_junto(r.titulo, ": ",
+                                                    r.valor if isinstance(r.valor, str) else str(r.valor))), refs=(rec.last,),
                     values=(("valor", _txt(r.valor)),), result=_txt(r.valor))
     metodo = r.metodo or _m("ex.calc.sin_segundo_camino")
     rec.check(_m("ex.calc.verificacion_otro_metodo", v=_v(_corta(metodo))),

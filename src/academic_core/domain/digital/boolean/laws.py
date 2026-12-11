@@ -242,18 +242,21 @@ def _validar_catalogo(leyes: tuple[Ley, ...] = LEYES) -> dict[str, tuple[BoolExp
         casos = _nario_instances(ley) if ley.nario else [(pat, rep)]
         for a, b in casos:
             if not _equivalentes(a, b):
-                raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.ley_no_valida", id=_v(ley.id), v=_v(to_text(a)), v2=_v(to_text(b))))
+                raise _err(LawCatalogError, "INTERNAL",
+                           _m("dd.bool.laws.ley_no_valida", id=_v(ley.id), v=_v(to_text(a)), v2=_v(to_text(b))))
     for ley in leyes:
         if ley.dual is None:
             continue
         if ley.dual not in parsed:
-            raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.dual_desconocido", id=_v(ley.id), dual=_v(ley.dual)))
+            raise _err(LawCatalogError, "INTERNAL",
+                       _m("dd.bool.laws.dual_desconocido", id=_v(ley.id), dual=_v(ley.dual)))
         pat, rep = parsed[ley.id]
         dpat, drep = parsed[ley.dual]
         if not (_equivalentes(dual_de(pat), dpat) and _equivalentes(dual_de(rep), drep)):
             raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.no_dual", dual=_v(ley.dual), id=_v(ley.id)))
         if por_id[ley.dual].dual != ley.id:
-            raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.dualidad_no_reciproca", id=_v(ley.id), dual=_v(ley.dual)))
+            raise _err(LawCatalogError, "INTERNAL",
+                       _m("dd.bool.laws.dualidad_no_reciproca", id=_v(ley.id), dual=_v(ley.dual)))
     return parsed
 
 

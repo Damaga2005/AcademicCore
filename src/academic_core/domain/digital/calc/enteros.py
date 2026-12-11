@@ -30,6 +30,7 @@ from academic_core.domain.digital.calc.comun import (
     error,
     verificar,
 )
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 
@@ -132,7 +133,7 @@ def rango(n, rep: str = "c2", k=None) -> tuple[int, int]:
     if rep == "exceso":
         kk = _k(n, k)
         return -kk, (1 << n) - 1 - kk
-    raise error(_m("ent.e.rep", rep=str(rep), lista=", ".join(REPRESENTACIONES)))
+    raise error(_m("ent.e.rep", rep=_campo(rep), lista=", ".join(REPRESENTACIONES)))
 
 
 def codificar(valor, n, rep: str = "c2", k=None) -> Resultado:
@@ -190,7 +191,7 @@ def decodificar_valor(bits: str, rep: str = "c2", k=None) -> int:
         return u - (1 << n) if bs[0] else u
     if rep == "exceso":
         return u - _k(n, k)
-    raise error(_m("ent.e.rep_corta", rep=str(rep)))
+    raise error(_m("ent.e.rep_corta", rep=_campo(rep)))
 
 
 def decodificar(bits: str, rep: str = "c2", k=None) -> Resultado:
@@ -278,7 +279,7 @@ def operando(x, n: int) -> int:
     if s.startswith(("0x", "0b")):
         u = int(s, 0)
         if u >= 1 << n:
-            raise error(_m("ent.e.mas_bits", x=str(x), n=n))
+            raise error(_m("ent.e.mas_bits", x=_campo(x), n=n))
         return u
     v = entero(s, _m("ent.que.operando"))
     if not -(1 << (n - 1)) <= v <= (1 << n) - 1:
@@ -295,7 +296,7 @@ def suma_c2(a, b, n, restar: bool = False) -> Resultado:
         sumando, c0 = (~pb) & mask, 1
     else:
         sumando, c0 = pb, 0
-    res = Resultado(_m("ent.titulo.resta" if restar else "ent.titulo.suma", a=str(a), b=str(b), n=n),
+    res = Resultado(_m("ent.titulo.resta" if restar else "ent.titulo.suma", a=_campo(a), b=_campo(b), n=n),
                     "")
     p = res.pasos
     sa, sb = a_bits(pa, n), a_bits(pb, n)

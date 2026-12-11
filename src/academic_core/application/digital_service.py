@@ -54,6 +54,7 @@ from academic_core.domain.circuits.digital import (
     verify_capture,
     verify_replay,
 )
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
@@ -64,8 +65,10 @@ from academic_core.logging_config import get_logger, log_event, new_correlation_
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
     "app.service.glitch_retardo_cero_xor3": "Glitch de retardo cero en XOR3",
-    "app.service.tres_entradas_conmutan_vez": "Tres entradas conmutan a la vez: Y muestra transiciones con la misma marca de tiempo.",
-    "app.service.entrada_conmuta_nand_n": "Una entrada conmuta en una NAND de N entradas; las otras 15 se mantienen en ALTO.",
+    "app.service.tres_entradas_conmutan_vez": "Tres entradas conmutan a la vez: Y muestra transiciones con la misma "
+                                              "marca de tiempo.",
+    "app.service.entrada_conmuta_nand_n": "Una entrada conmuta en una NAND de N entradas; las otras 15 se mantienen en "
+                                          "ALTO.",
     "app.service.xor_b_b_nor": "XOR(A,A,B) = B y NOR(A,B,A) sobre nodos compartidos.",
     "app.service.must_be_text": "{what} must be text",
     "app.service.must_be_plain_decimal": "{what} must be a plain decimal number of seconds, e.g. 0 or 1.25",
@@ -316,7 +319,8 @@ class DigitalAnalysisService:
 
     # -- discovery ------------------------------------------------------------
     def demos(self) -> tuple[DemoInfo, ...]:
-        mine = tuple(DemoInfo(k, _m("app.service.a.mi_diseno", name=_v(d.name)), _m("app.service.circuito_dibujado_editor_digital"))
+        mine = tuple(DemoInfo(k, _m("app.service.a.mi_diseno", name=_v(d.name)),
+                              _m("app.service.circuito_dibujado_editor_digital"))
                      for k, d in self._designs.items())
         return tuple(_DEMOS[k][0] for k in sorted(_DEMOS)) + mine
 
@@ -331,7 +335,8 @@ class DigitalAnalysisService:
         if isinstance(demo, str) and demo in self._designs:
             return self._designs[demo].build()
         if not isinstance(demo, str) or demo not in _DEMOS:
-            raise _err(ValidationError, "UNKNOWN_DEMO", _m("app.service.is_not_an_available", v=repr(str(demo)[:64])))
+            raise _err(ValidationError, "UNKNOWN_DEMO",
+                       _m("app.service.is_not_an_available", v=_campo(str(demo)[:64], repr)))
         return _DEMOS[demo][1]()
 
     def new_circuit(self, demo: str) -> DigitalCircuit:
@@ -353,7 +358,8 @@ class DigitalAnalysisService:
         trigger = None
         if request.trigger_channel:
             if request.edge not in EDGES:
-                raise _err(ValidationError, "INVALID_TRIGGER", _m("app.service.edge_must_be_one", v=_v(', '.join(EDGES))))
+                raise _err(ValidationError, "INVALID_TRIGGER",
+                           _m("app.service.edge_must_be_one", v=_v(', '.join(EDGES))))
             trigger = TriggerConfig(request.trigger_channel, TriggerEdge(request.edge),
                                     _time(request.pre_trigger, "pre-trigger"),
                                     _time(request.post_trigger, "post-trigger"))

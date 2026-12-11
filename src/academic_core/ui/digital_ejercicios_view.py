@@ -729,7 +729,7 @@ class DigitalEjerciciosView(QWidget):
 
     def guardar_informe(self, formato: str = "md"):
         try:
-            n = self.proy.guarda_informe(self._p(), self.nombre.text(), formato)
+            n = self.proy.guarda_informe(self._p(), self.nombre.text(), formato, texto_de=TX.mensaje)
         except AcademicCoreError as e:
             self._fallo(e)
             return None

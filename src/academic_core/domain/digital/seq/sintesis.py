@@ -31,6 +31,7 @@ from academic_core.domain.digital.boolean.expr import (
     to_text,
 )
 from academic_core.domain.digital.boolean.qm import quine_mccluskey
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import biestables as B
@@ -77,7 +78,7 @@ def codificar(estados: Sequence[str], metodo="binario") -> dict[str, str]:
             raise _bad(_m("sint.e.mismo_codigo"))
         return cod
     if metodo not in METODOS:
-        raise _bad(_m("sint.e.metodo", x=repr(metodo), lista=", ".join(METODOS)))
+        raise _bad(_m("sint.e.metodo", x=_campo(metodo, repr), lista=", ".join(METODOS)))
     if metodo == "one-hot":
         return {e: format(1 << (n - 1 - i), f"0{n}b") for i, e in enumerate(estados)}
     k = max(1, bits_estado(n))
@@ -125,7 +126,7 @@ def sintetizar(m: FSM, codificacion="binario", biestable: str = "D",
                criterio: str = "literales") -> SintesisFSM:
     tipo = B.tipo_valido(biestable)
     if no_usados not in NO_USADOS:
-        raise _bad(_m("sint.e.no_usados", x=repr(no_usados), lista=", ".join(NO_USADOS)))
+        raise _bad(_m("sint.e.no_usados", x=_campo(no_usados, repr), lista=", ".join(NO_USADOS)))
     cod = codificar(m.estados, codificacion)
     k = len(next(iter(cod.values())))
     bits = tuple(nombres_bits) if nombres_bits is not None else tuple(f"Q{k - 1 - i}" for i in range(k))

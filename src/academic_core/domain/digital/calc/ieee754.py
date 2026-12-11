@@ -45,6 +45,7 @@ from academic_core.domain.digital.calc.comun import (
     racional,
     verificar,
 )
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 
@@ -179,7 +180,7 @@ def formato(nombre: str) -> Formato:
     m = _PERSONAL.fullmatch(str(nombre).strip().lower())
     if m and 2 <= int(m.group(1)) <= 20 and 1 <= int(m.group(2)) <= 240:
         return Formato(m.group(0), int(m.group(1)), int(m.group(2)))
-    raise error(_m("ieee.e.formato", nombre=str(nombre), lista=", ".join(FORMATOS)))
+    raise error(_m("ieee.e.formato", nombre=_campo(nombre), lista=", ".join(FORMATOS)))
 
 
 def _pot2(k: int) -> Fraction:
@@ -253,13 +254,13 @@ def decodificar(texto: str, nombre: str = "single") -> Resultado:
     s, e, m = campos(p, f)
     c = clase(p, f)
     bits = format(p, f"0{f.total}b")
-    res = Resultado(_m("ieee.titulo.decodificar", texto=str(texto), nombre=nombre), "")
+    res = Resultado(_m("ieee.titulo.decodificar", texto=_campo(texto), nombre=nombre), "")
     res.pasos.append(_m("ieee.campos", s=bits[0], e=bits[1:1 + f.e], f=bits[1 + f.e:]))
     res.pasos.append(_m("ieee.exponente", e=e, sesgo=f.bias))
     v = valor_exacto(p, f)
     if c == "normal":
         res.pasos.append(_m("ieee.normal", s=s, f=bits[1 + f.e:], e=e, sesgo=f.bias,
-                           sig=str(1 + Fraction(m, 1 << f.m)), k=e - f.bias))
+                           sig=_campo(1 + Fraction(m, 1 << f.m)), k=e - f.bias))
     elif c == "subnormal":
         res.pasos.append(_m("ieee.subnormal", s=s, f=bits[1 + f.e:], emin=f.emin))
     else:
@@ -308,7 +309,7 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
               pequenez: str = "antes") -> tuple[int, dict, list[str]]:
     """Patrón y banderas del número real exacto ``x``."""
     if modo not in MODOS:
-        raise error(_m("ieee.e.modo", modo=str(modo), lista=", ".join(MODOS)))
+        raise error(_m("ieee.e.modo", modo=_campo(modo), lista=", ".join(MODOS)))
     if pequenez not in PEQUENEZ:
         raise error(_m("ieee.e.pequenez", lista=", ".join(PEQUENEZ)))
     ban = {"inexacto": False, "overflow": False, "underflow": False}
@@ -324,7 +325,7 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
         k -= 1
     elif _pot2(k + 1) <= a:
         k += 1
-    pasos.append(_m("ieee.magnitud", a=str(a), k=k, k1=k + 1))
+    pasos.append(_m("ieee.magnitud", a=_campo(a), k=k, k1=k + 1))
     if pequenez == "antes":
         tiny = k < f.emin
     else:                                              # redondeando con exponente sin límite
@@ -335,7 +336,7 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
     sig = _redondea(escala, modo, neg)
     if escala != sig:
         ban["inexacto"] = True
-        pasos.append(_m("ieee.redondea", m=f.m, escala=str(escala), modo=modo, sig=sig))
+        pasos.append(_m("ieee.redondea", m=f.m, escala=_campo(escala), modo=modo, sig=sig))
     else:
         pasos.append(_m("ieee.exacto", m=f.m, sig=sig))
     if sig >= 1 << (f.m + 1):                          # el redondeo pasó a la siguiente potencia
@@ -424,7 +425,7 @@ def codificar(texto: str, nombre: str = "single", modo: str = "rne",
               pequenez: str = "antes") -> Resultado:
     f = formato(nombre)
     v, c, patron = _entrada(texto, f)
-    res = Resultado(_m("ieee.titulo.codificar", texto=str(texto), nombre=nombre, modo=modo), "")
+    res = Resultado(_m("ieee.titulo.codificar", texto=_campo(texto), nombre=nombre, modo=modo), "")
     ban = {"inexacto": False, "overflow": False, "underflow": False}
     err = None
     if patron is not None:                           # un patrón ya es del formato: identidad
@@ -446,8 +447,8 @@ def codificar(texto: str, nombre: str = "single", modo: str = "rne",
                      redondeado=valor_exacto(p, f), error_relativo=err)
     if err is not None:
         res.pasos.append(_m("ieee.guardado", v=valor_exacto(p, f)))
-        res.pasos.append(_m("ieee.error_relativo", err=str(err)) if err == 0 else
-                         _m("ieee.error_relativo_cota", err=str(err), k=f.m + 1))
+        res.pasos.append(_m("ieee.error_relativo", err=_campo(err)) if err == 0 else
+                         _m("ieee.error_relativo_cota", err=_campo(err), k=f.m + 1))
     activas = [k for k, x in ban.items() if x]
     if activas:
         res.avisos.append(_m("ieee.banderas", lista=", ".join(activas)))
@@ -521,7 +522,7 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
     pa, pb = ca.datos["patron"], cb.datos["patron"]
     va, vb = valor_exacto(pa, f), valor_exacto(pb, f)
     kla, klb = clase(pa, f), clase(pb, f)
-    res = Resultado(_m("ieee.titulo.operacion", a=str(a), op=op, b=str(b), nombre=nombre, modo=modo), "")
+    res = Resultado(_m("ieee.titulo.operacion", a=_campo(a), op=op, b=_campo(b), nombre=nombre, modo=modo), "")
     res.pasos.append(_m("ieee.operando", x="a", patron=ca.valor, v=va if va is not None else kla))
     res.pasos.append(_m("ieee.operando", x="b", patron=cb.valor, v=vb if vb is not None else klb))
     ban = {"inexacto": False, "overflow": False, "underflow": False, "invalida": False,
@@ -596,7 +597,7 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
                 res.pasos.append(_m("ieee.alinear", ea=ea - f.bias, eb=eb - f.bias, d=abs(ea - eb)))
             elif op == "×":
                 res.pasos.append(_m("ieee.producto"))
-            res.pasos.append(_m("ieee.resultado_exacto", v=str(exacto)))
+            res.pasos.append(_m("ieee.resultado_exacto", v=_campo(exacto)))
             # signo del cero exacto: + salvo en rdn (o si ambos sumandos son −0)
             signo_cero = 0
             if exacto == 0:
@@ -616,7 +617,7 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
     res.datos.update(patron=resultado, bits=bits, banderas=ban, valor=q)
     if res.datos.get("exacto") not in (None, 0) and q is not None:
         res.datos["error_relativo"] = abs(q - res.datos["exacto"]) / abs(res.datos["exacto"])
-        res.pasos.append(_m("ieee.error_relativo", err=str(res.datos["error_relativo"])))
+        res.pasos.append(_m("ieee.error_relativo", err=_campo(res.datos["error_relativo"])))
     activas = [k for k, x in ban.items() if x]
     if activas:
         res.avisos.append(_m("ieee.banderas", lista=", ".join(activas)))

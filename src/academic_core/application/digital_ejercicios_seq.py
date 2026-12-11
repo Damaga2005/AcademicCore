@@ -57,6 +57,7 @@ from academic_core.domain.digital.ejercicios_seq import (  # noqa: F401  (reexpo
     cargar,
 )
 from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
@@ -65,6 +66,10 @@ from academic_core.errors import AcademicCoreError, ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    "app.ejercicios_seq.w.descendente": "descendente",
+    "app.ejercicios_seq.w.ascendente": "ascendente",
+    "app.ejercicios_seq.w.con": "con",
+    "app.ejercicios_seq.w.sin": "sin",
     "app.ejercicios_seq.hace_pero_incumple": "Hace lo que se pide, pero incumple: {lista}.",
     "app.ejercicios_seq.ademas_incumple": " Además incumple: {lista}.",
     "app.ejercicios_seq.ya_estado_inicial": "ya en el estado inicial",
@@ -79,17 +84,27 @@ TEXTOS = {
     "app.ejercicios_seq.biestables_como_mucho": "{n} biestables; como mucho {max_biestables}",
     "app.ejercicios_seq.puertas_como_mucho": "{n} puertas; como mucho {max_puertas}",
     "app.ejercicios_seq.puertas_solo_admiten": "puertas {v}; solo se admiten {v2}",
-    "app.ejercicios_seq.comportamiento_pedido_revisa_restricciones": "El comportamiento es el pedido; revisa las restricciones.",
-    "app.ejercicios_seq.cuenta_biestables_puertas_circuito": "Cuenta los biestables y las puertas del circuito (los biestables no son puertas) frente a los límites del enunciado.",
-    "app.ejercicios_seq.correcto_comporta_como_fsm": "Correcto: se comporta como la FSM del enunciado con cualquier secuencia de entradas.",
+    "app.ejercicios_seq.comportamiento_pedido_revisa_restricciones": "El comportamiento es el pedido; revisa las "
+                                                                     "restricciones.",
+    "app.ejercicios_seq.cuenta_biestables_puertas_circuito": "Cuenta los biestables y las puertas del circuito (los "
+                                                             "biestables no son puertas) frente a los límites del "
+                                                             "enunciado.",
+    "app.ejercicios_seq.correcto_comporta_como_fsm": "Correcto: se comporta como la FSM del enunciado con cualquier "
+                                                     "secuencia de entradas.",
     "app.ejercicios_seq.incorrecto_circuito_distingue_fsm": "Incorrecto: el circuito se distingue de la FSM {cuando}",
     "app.ejercicios_seq.secuencia": " con la secuencia {v}.",
-    "app.ejercicios_seq.primera_diferencia_aparece_desde": "La primera diferencia aparece {cuando} desde el estado inicial.",
+    "app.ejercicios_seq.primera_diferencia_aparece_desde": "La primera diferencia aparece {cuando} desde el estado "
+                                                           "inicial.",
     "app.ejercicios_seq.mira_salida_primeros_estados": "Mira la salida de los primeros estados.",
     "app.ejercicios_seq.salidas_esperadas_paso_paso": "Salidas esperadas paso a paso: {v}; las de tu circuito: {v2}.",
     "app.ejercicios_seq.circuito_no_puede_leer": "el circuito no se puede leer ({name})",
-    "app.ejercicios_seq.disena_contador_sincrono_modulo": "Diseña un contador síncrono {v} módulo {modulo} con biestables {ff} y reloj «CLK». Las salidas {v2} dan la cuenta en binario (empieza en 0{v3}).",
-    "app.ejercicios_seq.disena_detector_secuencia_solapamiento": "Diseña un detector {v} de la secuencia {patron} ({v2} solapamiento) con biestables D, entrada X, salida Y y reloj «CLK». Y = 1 cuando se acaba de recibir la secuencia.",
+    "app.ejercicios_seq.disena_contador_sincrono_modulo": "Diseña un contador síncrono {v} módulo {modulo} con "
+                                                          "biestables {ff} y reloj «CLK». Las salidas {v2} dan la "
+                                                          "cuenta en binario (empieza en 0{v3}).",
+    "app.ejercicios_seq.disena_detector_secuencia_solapamiento": "Diseña un detector {v} de la secuencia {patron} "
+                                                                 "({v2} solapamiento) con biestables D, entrada X, "
+                                                                 "salida Y y reloj «CLK». Y = 1 cuando se acaba de "
+                                                                 "recibir la secuencia.",
     "app.ejercicios_seq.como_mucho_biestables": " Como mucho {bits} biestables.",
     "app.ejercicios_seq.solucion_generada_no_pasa": "la solución generada no pasa el corrector ({mensaje})",
     # añadidas con el convertidor (DL-13 corte 21)
@@ -157,7 +172,8 @@ def corregir(ej: EjercicioSeq, diseno) -> CorreccionSeq:
     inc = []
     tipos_ff = sorted({els[f]["type"] for f in ffs})
     if r.biestables is not None and set(tipos_ff) - set(r.biestables):
-        inc.append(_m("app.ejercicios_seq.biestables_solo_admiten", v=_v(', '.join(tipos_ff)), v2=_v(', '.join(r.biestables))))
+        inc.append(_m("app.ejercicios_seq.biestables_solo_admiten", v=_v(', '.join(tipos_ff)),
+                      v2=_v(', '.join(r.biestables))))
     if r.max_biestables is not None and len(ffs) > r.max_biestables:
         inc.append(_m("app.ejercicios_seq.biestables_como_mucho", n=_v(len(ffs)), max_biestables=_v(r.max_biestables)))
     if r.max_puertas is not None and len(puertas) > r.max_puertas:
@@ -190,7 +206,8 @@ def corregir(ej: EjercicioSeq, diseno) -> CorreccionSeq:
         cuando = (_m("app.ejercicios_seq.ya_estado_inicial") if k == 0 else
                   _m("app.ejercicios_seq.tras_flancos", k=_v(k),
                      flancos=_m("app.ejercicios_seq.flancos" if k > 1 else "app.ejercicios_seq.flanco")))
-        mensaje = _junto(_m("app.ejercicios_seq.incorrecto_circuito_distingue_fsm", cuando=_v(cuando)), _m("app.ejercicios_seq.secuencia", v=_v(' '.join(seq))) if k else ".")
+        mensaje = _junto(_m("app.ejercicios_seq.incorrecto_circuito_distingue_fsm", cuando=_v(cuando)),
+                         _m("app.ejercicios_seq.secuencia", v=_v(' '.join(seq))) if k else ".")
         if inc:
             mensaje = _junto(mensaje, _m("app.ejercicios_seq.ademas_incumple", lista=_Compuesto(inc, "; ")))
         pistas = (_m("app.ejercicios_seq.primera_diferencia_aparece_desde", cuando=_v(cuando)),
@@ -238,7 +255,8 @@ def generar(plantilla: str, semilla, nivel: int = 1) -> dict:
     from academic_core.domain.digital.seq.plantillas import detector_secuencia
     from academic_core.domain.digital.seq.texto import a_texto
     if plantilla not in PLANTILLAS:
-        raise _gbad(_m("app.ejercicios_seq.b2.plantilla", plantilla=repr(plantilla), v=_v(', '.join(PLANTILLAS))))
+        raise _gbad(_m("app.ejercicios_seq.b2.plantilla", plantilla=_campo(plantilla, repr),
+                       v=_v(', '.join(PLANTILLAS))))
     if nivel not in NIVELES:
         raise _gbad(_m("app.ejercicios_seq.b2.nivel_1_2_3"))
     if isinstance(semilla, bool) or not isinstance(semilla, (int, str)):
@@ -249,7 +267,10 @@ def generar(plantilla: str, semilla, nivel: int = 1) -> dict:
         sentido = "desc" if nivel == 3 and rng.random() < 0.5 else "asc"
         ff = {1: "D", 2: "T", 3: "JK"}[nivel]
         m = fsm_contador(modulo, sentido)
-        texto = (_m("app.ejercicios_seq.disena_contador_sincrono_modulo", v=_v('descendente' if sentido == 'desc' else 'ascendente'), modulo=_v(modulo), ff=_v(ff), v2=_v(', '.join(m.salidas)), v3=_v('' if sentido == 'asc' else _m("app.ejercicios_seq.b2.despues_pasa", v=_v(modulo - 1)))))
+        texto = (_m("app.ejercicios_seq.disena_contador_sincrono_modulo",
+                    v=_m("app.ejercicios_seq.w.descendente") if sentido == 'desc' else _m("app.ejercicios_seq.w.ascendente"),
+                    modulo=_v(modulo), ff=_v(ff), v2=_v(', '.join(m.salidas)),
+                    v3=_v('' if sentido == 'asc' else _m("app.ejercicios_seq.b2.despues_pasa", v=_v(modulo - 1)))))
     else:
         n = {1: 2, 2: 3, 3: 4}[nivel]
         patron = "".join(rng.choice("01") for _ in range(n))
@@ -259,12 +280,14 @@ def generar(plantilla: str, semilla, nivel: int = 1) -> dict:
         solap = True if nivel < 3 else rng.random() < 0.5
         ff = "D"
         m = detector_secuencia(patron, solap, tipo)
-        texto = (_m("app.ejercicios_seq.disena_detector_secuencia_solapamiento", v=_v(tipo.capitalize()), patron=_v(patron), v2=_v('con' if solap else 'sin')))
+        texto = (_m("app.ejercicios_seq.disena_detector_secuencia_solapamiento", v=_v(tipo.capitalize()),
+                    patron=_v(patron), v2=_m("app.ejercicios_seq.w.con") if solap else _m("app.ejercicios_seq.w.sin")))
     bits = max(1, (len(m.estados) - 1).bit_length())
     s = S.sintetizar(m, "binario", ff)
     d = circuito_dibujado(s, f"solucion-{plantilla}")
     crudo = {"esquema": ESQUEMA, "id": f"gen:{plantilla}:{nivel}:{semilla}",
-             "enunciado": _junto(texto, _m("app.ejercicios_seq.como_mucho_biestables", bits=_v(bits))), "fsm": a_texto(m),
+             "enunciado": _junto(texto, _m("app.ejercicios_seq.como_mucho_biestables",
+                                           bits=_v(bits))), "fsm": a_texto(m),
              "restricciones": {"biestables": [_EDITOR[ff]], "max_biestables": bits},
              "bloque": plantilla,
              "solucion": {"ecuaciones": {f: S.ecuacion_texto(e) for f, e in s.ecuaciones.items()},

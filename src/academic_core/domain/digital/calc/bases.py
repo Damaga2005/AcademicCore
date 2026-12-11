@@ -26,6 +26,7 @@ from academic_core.domain.digital.calc.comun import (
     error,
     verificar,
 )
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 
@@ -131,8 +132,8 @@ def convertir(texto: str, base_origen: int = 10, base_destino: int = 2,
     v = leer(texto, b1)
     signo, a = ("-" if v < 0 else ""), abs(v)
     n_ent, frac = a.numerator // a.denominator, a - a.numerator // a.denominator
-    res = Resultado(_m("bases.titulo.convertir", texto=str(texto), b1=b1, b2=b2), "")
-    res.pasos.append(_m("bases.valor_exacto", v=str(v)))
+    res = Resultado(_m("bases.titulo.convertir", texto=_campo(texto), b1=b1, b2=b2), "")
+    res.pasos.append(_m("bases.valor_exacto", v=_campo(v)))
     # parte entera: división sucesiva
     digitos, q = [], n_ent
     if q == 0:
@@ -162,11 +163,11 @@ def convertir(texto: str, base_origen: int = 10, base_destino: int = 2,
         visto[f] = len(cifras_f)
         x = f * b2
         d = x.numerator // x.denominator
-        res.pasos.append(_m("bases.multiplica", f=str(f), b=b2, x=str(x), c=DIGITOS[d], resto=str(x - d)))
+        res.pasos.append(_m("bases.multiplica", f=_campo(f), b=b2, x=_campo(x), c=DIGITOS[d], resto=_campo(x - d)))
         cifras_f.append(DIGITOS[d])
         f = x - d
     if inicio_periodo is not None:
-        res.pasos.append(_m("bases.periodo", f=str(f), pos=inicio_periodo + 1))
+        res.pasos.append(_m("bases.periodo", f=_campo(f), pos=inicio_periodo + 1))
         fr = "".join(cifras_f[:inicio_periodo]) + "(" + "".join(cifras_f[inicio_periodo:]) + ")"
     else:
         fr = "".join(cifras_f)
@@ -269,7 +270,7 @@ def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
     sb, db = _cifras(b, base, _m("bases.que.segundo"))
     va, vb = sa * _valor(da, base), sb * _valor(db, base)
     pasos: list[str] = []
-    res = Resultado(_m("bases.titulo.aritmetica", a=str(a), op=op, b=str(b), base=base), "", pasos)
+    res = Resultado(_m("bases.titulo.aritmetica", a=_campo(a), op=op, b=_campo(b), base=base), "", pasos)
     if op in ("+", "-"):                 # "" y "+-" no son operaciones
         vb2 = vb if op == "+" else -vb
         if (va >= 0) == (vb2 >= 0):                     # mismo signo: se suman magnitudes
@@ -319,7 +320,7 @@ def aritmetica(a: str, b: str, op: str, base: int = 10) -> Resultado:
         ok = exacto[0] * vb + exacto[1] == va and abs(exacto[1]) < abs(vb)
         return verificar(res, ok, _m("bases.metodo.division"))
     else:
-        raise error(_m("bases.e.operacion", op=str(op)))
+        raise error(_m("bases.e.operacion", op=_campo(op)))
     res.valor = r
     res.datos["valor"] = exacto
     got = leer(r, base)

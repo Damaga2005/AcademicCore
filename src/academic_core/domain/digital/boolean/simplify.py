@@ -58,6 +58,7 @@ from academic_core.domain.digital.boolean.rewrite import (
 )
 from academic_core.domain.digital.boolean.truth import MAX_VARIABLES
 from academic_core.domain.digital.control import comprobar
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
@@ -66,7 +67,8 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.bool.simplify.reducida_no_certificada_como": "Reducida, no certificada como mínima (sin certificado de Quine-McCluskey para esta expresión)",
+    "dd.bool.simplify.reducida_no_certificada_como": "Reducida, no certificada como mínima (sin certificado de "
+                                                     "Quine-McCluskey para esta expresión)",
     "dd.bool.simplify.alcanzo_tope_pasos": "se alcanzó el tope de {max_pasos} pasos",
     "dd.bool.simplify.forma_expandida_supera_terminos": "la forma expandida supera {max_terminos} términos",
     "dd.bool.simplify.forma_expandida_supera_terminos_2": "la forma expandida supera {max_terminos} términos",
@@ -74,17 +76,27 @@ TEXTOS = {
     "dd.bool.simplify.duplica_usarlo_dos_veces": "se duplica {v} para usarlo dos veces",
     "dd.bool.simplify.no_reencontro_adyacencia": "no se reencontró la adyacencia",
     "dd.bool.simplify.anade_consenso_absorber_termino": "se añade el consenso {v} para absorber {n} término(s)",
-    "dd.bool.simplify.anade_consenso_combinarlo_despues": "se añade el consenso {v} para combinarlo después por adyacencia",
-    "dd.bool.simplify.no_reduccion_algebraica_usa": "{v} no es una reducción algebraica: usa la síntesis a puertas (Karnaugh y síntesis)",
+    "dd.bool.simplify.anade_consenso_combinarlo_despues": "se añade el consenso {v} para combinarlo después por "
+                                                          "adyacencia",
+    "dd.bool.simplify.no_reduccion_algebraica_usa": "{v} no es una reducción algebraica: usa la síntesis a puertas "
+                                                    "(Karnaugh y síntesis)",
     "dd.bool.simplify.objetivo_desconocido_sop_pos": "objetivo desconocido {objetivo} (sop o pos)",
-    "dd.bool.simplify.mas_variables_no_puede": "más de {max_variables} variables: no se puede verificar cada paso por tabla (BDD/SAT llegan en DL-4)",
+    "dd.bool.simplify.mas_variables_no_puede": "más de {max_variables} variables: no se puede verificar cada paso por "
+                                               "tabla (BDD/SAT llegan en DL-4)",
     "dd.bool.simplify.resultado_parcial": "Resultado parcial: {lim}",
     "dd.bool.simplify.resultado_no_equivale_original": "el resultado no equivale al original ({cx})",
-    "dd.bool.simplify.forma_objetivo_tiene_mas": "La forma objetivo tiene más literales que la expresión de partida (la expansión a suma de productos o producto de sumas puede crecer)",
-    "dd.bool.simplify.minima_coincide_minimo_certificado": "Mínima: coincide con el mínimo certificado por Quine-McCluskey + Petrick ({lits} literales, {terms} términos).",
-    "dd.bool.simplify.reducida_no_minima_minimo": "Reducida, no mínima: el mínimo certificado por Quine-McCluskey tiene {literales} literales y {terminos} términos: F = {v} (el álgebra se quedó en {lits} literales, {terms} términos).",
+    "dd.bool.simplify.forma_objetivo_tiene_mas": "La forma objetivo tiene más literales que la expresión de partida "
+                                                 "(la expansión a suma de productos o producto de sumas puede crecer)",
+    "dd.bool.simplify.minima_coincide_minimo_certificado": "Mínima: coincide con el mínimo certificado por "
+                                                           "Quine-McCluskey + Petrick ({lits} literales, {terms} "
+                                                           "términos).",
+    "dd.bool.simplify.reducida_no_minima_minimo": "Reducida, no mínima: el mínimo certificado por Quine-McCluskey "
+                                                  "tiene {literales} literales y {terminos} términos: F = {v} (el "
+                                                  "álgebra se quedó en {lits} literales, {terms} términos).",
     "dd.bool.simplify.resultado_no_respeta_filas": "el resultado no respeta las filas especificadas",
-    "dd.bool.simplify.indiferentes_tomados_como_1": "Indiferentes tomados como 1: {v}; como 0: {v2} (elegidos donde reducen, según el mínimo de Quine-McCluskey). El resultado es válido solo para las combinaciones especificadas.",
+    "dd.bool.simplify.indiferentes_tomados_como_1": "Indiferentes tomados como 1: {v}; como 0: {v2} (elegidos donde "
+                                                    "reducen, según el mínimo de Quine-McCluskey). El resultado es "
+                                                    "válido solo para las combinaciones especificadas.",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.bool.simplify.a.minimo_puertas": "mínimo de puertas",
     "dd.bool.simplify.a.limite_fan_in": "límite de fan-in",
@@ -199,10 +211,12 @@ class _Motor:
                         resto = [x for j, x in enumerate(n.args) if j != i]
                         nuevo = self.s_(*(self.t_(*resto, b) for b in a.args))
                         if isinstance(nuevo, S) and len(nuevo.args) > self.max_terminos:
-                            raise _Limite(_m("dd.bool.simplify.forma_expandida_supera_terminos", max_terminos=_v(self.max_terminos)))
+                            raise _Limite(_m("dd.bool.simplify.forma_expandida_supera_terminos",
+                                             max_terminos=_v(self.max_terminos)))
                         despues = reemplazar(self.cur, ruta, nuevo)
                         if isinstance(despues, S) and len(despues.args) > self.max_terminos:
-                            raise _Limite(_m("dd.bool.simplify.forma_expandida_supera_terminos_2", max_terminos=_v(self.max_terminos)))
+                            raise _Limite(_m("dd.bool.simplify.forma_expandida_supera_terminos_2",
+                                             max_terminos=_v(self.max_terminos)))
                         op = "+" if S is Or else "·"
                         sust = f"A := {to_text(self.t_(*resto))}, B {op} C := {to_text(a)}"
                         self.add(paso(POR_ID[self.l_dist], self.cur, despues, n, nuevo, sust,
@@ -281,8 +295,10 @@ class _Motor:
                     self.add(paso(POR_ID[self.l_cons], self.cur, nuevo, self.S(terms[i], terms[j]),
                                   self.S(terms[i], terms[j], ce),
                                   f"A := {x}, B := {to_text(ra)}, C := {to_text(rb)}", sentido="←",
-                                  nota=(_m("dd.bool.simplify.anade_consenso_absorber_termino", v=_v(to_text(ce)), n=_v(len(absorbidos)))) if absorbidos and
-                                  ganancia > 0 else (_m("dd.bool.simplify.anade_consenso_combinarlo_despues", v=_v(to_text(ce))))))
+                                  nota=(_m("dd.bool.simplify.anade_consenso_absorber_termino", v=_v(to_text(ce)),
+                                           n=_v(len(absorbidos)))) if absorbidos and
+                                  ganancia > 0 else (_m("dd.bool.simplify.anade_consenso_combinarlo_despues",
+                                                        v=_v(to_text(ce))))))
                     return True
         return False
 
@@ -322,11 +338,14 @@ def simplificar(e: BoolExpr, objetivo: str = "sop", *, max_pasos: int = 500,
                 max_terminos: int = 256) -> Simplificacion:
     """Reduce ``e`` con pasos verificados hacia una suma (``sop``) o producto (``pos``)."""
     if objetivo in OBJETIVOS_DL2:
-        raise _err(ValidationError, "INVALID_STRATEGY", _m("dd.bool.simplify.no_reduccion_algebraica_usa", v=_v(OBJETIVOS_DL2[objetivo])))
+        raise _err(ValidationError, "INVALID_STRATEGY",
+                   _m("dd.bool.simplify.no_reduccion_algebraica_usa", v=_v(OBJETIVOS_DL2[objetivo])))
     if objetivo not in OBJETIVOS:
-        raise _err(ValidationError, "INVALID_STRATEGY", _m("dd.bool.simplify.objetivo_desconocido_sop_pos", objetivo=repr(objetivo)))
+        raise _err(ValidationError, "INVALID_STRATEGY",
+                   _m("dd.bool.simplify.objetivo_desconocido_sop_pos", objetivo=_campo(objetivo, repr)))
     if len(variables(e)) > MAX_VARIABLES:
-        raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.simplify.mas_variables_no_puede", max_variables=_v(MAX_VARIABLES)))
+        raise _err(ValidationError, "INVALID_EXPR",
+                   _m("dd.bool.simplify.mas_variables_no_puede", max_variables=_v(MAX_VARIABLES)))
     m = _Motor(e, objetivo, max_pasos, max_terminos)
     res = Simplificacion(e, e, objetivo)
     try:
@@ -380,7 +399,8 @@ def _certificar(res: Simplificacion) -> None:
         res.avisos.append(_m("dd.bool.simplify.minima_coincide_minimo_certificado", lits=_v(lits), terms=_v(terms)))
     else:
         res.minima = False
-        res.avisos.append(_m("dd.bool.simplify.reducida_no_minima_minimo", literales=_v(best.coste.literales), terminos=_v(best.coste.terminos), v=_v(best.texto()), lits=_v(lits), terms=_v(terms)))
+        res.avisos.append(_m("dd.bool.simplify.reducida_no_minima_minimo", literales=_v(best.coste.literales),
+                             terminos=_v(best.coste.terminos), v=_v(best.texto()), lits=_v(lits), terms=_v(terms)))
 
 
 def simplificar_funcion(nombres, unos, indiferentes=(), objetivo: str = "sop", *,

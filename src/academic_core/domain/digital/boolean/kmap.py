@@ -36,12 +36,21 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.bool.kmap.mapas_karnaugh_van_variables": "los mapas de Karnaugh van de {min_variables_k} a {max_variables_k} variables",
+    "dd.bool.kmap.w.ceros_parentesis": " (ceros)",
+    "dd.bool.kmap.w.unos": "unos",
+    "dd.bool.kmap.w.ceros": "ceros",
+    "dd.bool.kmap.w.vale": "vale",
+    "dd.bool.kmap.w.valen": "valen",
+    "dd.bool.kmap.mapas_karnaugh_van_variables": "los mapas de Karnaugh van de {min_variables_k} a {max_variables_k} "
+                                                 "variables",
     "dd.bool.kmap.nombres_valores_longitud_incorrecta": "nombres o valores con longitud incorrecta",
     "dd.bool.kmap.cada_celda_vale_0": "cada celda vale 0, 1 o X",
-    "dd.bool.kmap.dos_mapas_apilados_uno": "Dos mapas apilados (uno por valor de {v}): la misma celda en los dos mapas es adyacente.",
-    "dd.bool.kmap.cuatro_mapas_apilados_gray": "Cuatro mapas apilados en Gray por {v} (00, 01, 11, 10): la misma celda en mapas vecinos es adyacente, y el primero con el último.",
-    "dd.bool.kmap.mapas_karnaugh_van_variables_2": "los mapas de Karnaugh van de {min_variables_k} a {max_variables_k} variables",
+    "dd.bool.kmap.dos_mapas_apilados_uno": "Dos mapas apilados (uno por valor de {v}): la misma celda en los dos mapas "
+                                           "es adyacente.",
+    "dd.bool.kmap.cuatro_mapas_apilados_gray": "Cuatro mapas apilados en Gray por {v} (00, 01, 11, 10): la misma celda "
+                                               "en mapas vecinos es adyacente, y el primero con el último.",
+    "dd.bool.kmap.mapas_karnaugh_van_variables_2": "los mapas de Karnaugh van de {min_variables_k} a {max_variables_k} "
+                                                   "variables",
     "dd.bool.kmap.celda_no_puede_ser": "una celda no puede ser 1 e indiferente a la vez",
     "dd.bool.kmap.indice_fuera_rango": "índice fuera de rango: {i}",
     "dd.bool.kmap.ninguna_variable_cambia_grupo": "ninguna variable cambia: el grupo es una sola celda",
@@ -51,13 +60,15 @@ TEXTOS = {
     "dd.bool.kmap.usa_indiferentes": "; usa los indiferentes {v}",
     "dd.bool.kmap.tiene_celdas_fuera_mapa": "tiene celdas fuera del mapa (0 a {v})",
     "dd.bool.kmap.tiene_celdas_tamano_debe": "tiene {n} celdas: el tamaño debe ser potencia de 2",
-    "dd.bool.kmap.sus_celdas_no_forman": "sus celdas no forman un rectángulo de Karnaugh (recuerda que los bordes opuestos se tocan)",
+    "dd.bool.kmap.sus_celdas_no_forman": "sus celdas no forman un rectángulo de Karnaugh (recuerda que los bordes "
+                                         "opuestos se tocan)",
     "dd.bool.kmap.solo_cubre_indiferentes_no": "solo cubre indiferentes: no hace falta",
     "dd.bool.kmap.no_maximal_puede_ampliar": "no es maximal: se puede ampliar a las celdas {v} → {v2}",
     "dd.bool.kmap.faltan_cubrir": "Faltan por cubrir {v} {v2}.",
     "dd.bool.kmap.grupo_sobra_sus_ya": "El grupo {k} sobra: sus {v} ya están cubiertos por otros grupos.",
     "dd.bool.kmap.cobertura_minima_f": "Cobertura mínima: F = {expresion} ({v}).",
-    "dd.bool.kmap.cobertura_correcta_pero_no": "La cobertura es correcta pero no mínima ({v}); el mínimo tiene {v2}: F = {v3}.",
+    "dd.bool.kmap.cobertura_correcta_pero_no": "La cobertura es correcta pero no mínima ({v}); el mínimo tiene {v2}: F "
+                                               "= {v3}.",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.bool.kmap.a.grupo_celdas": "Grupo {numero}{que}: celdas {v} → {term} ({motivo}{extra})",
     "dd.bool.kmap.a.esta_vacio": "está vacío",
@@ -92,7 +103,8 @@ class MapaK:
 
     def __post_init__(self):
         if not MIN_VARIABLES_K <= self.n <= MAX_VARIABLES_K:
-            raise _bad(_m("dd.bool.kmap.mapas_karnaugh_van_variables", min_variables_k=_v(MIN_VARIABLES_K), max_variables_k=_v(MAX_VARIABLES_K)))
+            raise _bad(_m("dd.bool.kmap.mapas_karnaugh_van_variables", min_variables_k=_v(MIN_VARIABLES_K),
+                          max_variables_k=_v(MAX_VARIABLES_K)))
         if len(self.nombres) != self.n or len(self.valores) != 1 << self.n:
             raise _bad(_m("dd.bool.kmap.nombres_valores_longitud_incorrecta"))
         if any(v not in (UNO, CERO, INDIF) for v in self.valores):
@@ -213,7 +225,8 @@ def mapa(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterable[int
     nombres = tuple(nombres)
     n = len(nombres)
     if not MIN_VARIABLES_K <= n <= MAX_VARIABLES_K:
-        raise _bad(_m("dd.bool.kmap.mapas_karnaugh_van_variables_2", min_variables_k=_v(MIN_VARIABLES_K), max_variables_k=_v(MAX_VARIABLES_K)))
+        raise _bad(_m("dd.bool.kmap.mapas_karnaugh_van_variables_2", min_variables_k=_v(MIN_VARIABLES_K),
+                      max_variables_k=_v(MAX_VARIABLES_K)))
     vals = [CERO] * (1 << n)
     u, d = set(unos), set(indiferentes)
     if u & d:
@@ -245,8 +258,9 @@ def explicar_grupo(m: MapaK, imp: Implicante, numero: int, forma: str = "sop") -
     if xs:
         extra = (_m("dd.bool.kmap.usa_indiferente", v=_v(xs[0])) if len(xs) == 1 else
                  _m("dd.bool.kmap.usa_indiferentes", v=_v(', '.join(map(str, xs)))))
-    que = "" if forma == "sop" else " (ceros)"
-    return _m("dd.bool.kmap.a.grupo_celdas", numero=_v(numero), que=_v(que), v=_v(', '.join(map(str, celdas))), term=_v(term), motivo=_v(motivo), extra=_v(extra))
+    que = "" if forma == "sop" else _m("dd.bool.kmap.w.ceros_parentesis")
+    return _m("dd.bool.kmap.a.grupo_celdas", numero=_v(numero), que=_v(que), v=_v(', '.join(map(str, celdas))),
+              term=_v(term), motivo=_v(motivo), extra=_v(extra))
 
 
 def explicar_solucion(m: MapaK, res: ResultadoQM, indice: int = 0) -> tuple[str, ...]:
@@ -300,13 +314,18 @@ def revisar_grupos(m: MapaK, grupos: Sequence[Iterable[int]], forma: str = "sop"
                 msgs.append(_m("dd.bool.kmap.sus_celdas_no_forman"))
             malas = [c for c in cs if m.valores[c] == prohibido]
             if malas:
-                msgs.append(_m("dd.bool.kmap.a.incluye", v=_v(_m("dd.bool.kmap.a.celda") if len(malas) == 1 else _m("dd.bool.kmap.a.celdas")), v2=_v(', '.join(map(str, malas))), v3=_v('vale' if len(malas) == 1 else 'valen'), prohibido=_v(prohibido)))
+                msgs.append(_m("dd.bool.kmap.a.incluye",
+                               v=_v(_m("dd.bool.kmap.a.celda") if len(malas) == 1 else _m("dd.bool.kmap.a.celdas")),
+                               v2=_v(', '.join(map(str, malas))),
+                               v3=_m("dd.bool.kmap.w.vale") if len(malas) == 1 else _m("dd.bool.kmap.w.valen"),
+                               prohibido=_v(prohibido)))
             elif imp is not None and all(m.valores[c] == INDIF for c in cs):
                 msgs.append(_m("dd.bool.kmap.solo_cubre_indiferentes_no"))
             elif imp is not None and imp not in primos:
                 mayor = next(p for p in sorted(primos, key=lambda p: -len(p.minterminos()))
                              if p.contiene(imp))
-                msgs.append(_m("dd.bool.kmap.no_maximal_puede_ampliar", v=_v(', '.join(map(str, mayor.minterminos()))), v2=_v(to_text(mayor.expr(m.nombres, forma)))))
+                msgs.append(_m("dd.bool.kmap.no_maximal_puede_ampliar", v=_v(', '.join(map(str, mayor.minterminos()))),
+                               v2=_v(to_text(mayor.expr(m.nombres, forma)))))
                 imp_ok = True  # válido pero mejorable
                 diags.append(Diagnostico(k, cs, imp_ok, imp, tuple(msgs)))
                 continue
@@ -324,9 +343,12 @@ def revisar_grupos(m: MapaK, grupos: Sequence[Iterable[int]], forma: str = "sop"
     sobran.sort()
     mensajes: list[str] = []
     if sin:
-        mensajes.append(_m("dd.bool.kmap.faltan_cubrir", v=_v(_m("dd.bool.kmap.a.celda") if len(sin) == 1 else _m("dd.bool.kmap.a.celdas")), v2=_v(', '.join(map(str, sin)))))
+        mensajes.append(_m("dd.bool.kmap.faltan_cubrir",
+                           v=_v(_m("dd.bool.kmap.a.celda") if len(sin) == 1 else _m("dd.bool.kmap.a.celdas")),
+                           v2=_v(', '.join(map(str, sin)))))
     for k in sobran:
-        mensajes.append(_m("dd.bool.kmap.grupo_sobra_sus_ya", k=_v(k), v=_v('unos' if forma == 'sop' else 'ceros')))
+        mensajes.append(_m("dd.bool.kmap.grupo_sobra_sus_ya", k=_v(k),
+                           v=_m("dd.bool.kmap.w.unos") if forma == 'sop' else _m("dd.bool.kmap.w.ceros")))
     errores = [d for d in diags if not d.valido]
     no_max = [d for d in diags if d.valido and d.mensajes]
     correcta = not errores and not sin and not sobran
@@ -344,5 +366,6 @@ def revisar_grupos(m: MapaK, grupos: Sequence[Iterable[int]], forma: str = "sop"
             if minima:
                 mensajes.append(_m("dd.bool.kmap.cobertura_minima_f", expresion=_v(expresion), v=_v(c.texto())))
             else:
-                mensajes.append(_m("dd.bool.kmap.cobertura_correcta_pero_no", v=_v(c.texto()), v2=_v(best.texto()), v3=_v(sol.minima.texto())))
+                mensajes.append(_m("dd.bool.kmap.cobertura_correcta_pero_no", v=_v(c.texto()), v2=_v(best.texto()),
+                                   v3=_v(sol.minima.texto())))
     return Revision(tuple(diags), sin, tuple(sobran), correcta, minima, tuple(mensajes), expresion)

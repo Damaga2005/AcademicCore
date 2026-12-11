@@ -108,7 +108,8 @@ def espresso_externo(texto_pla: str) -> Resultado:
         except (subprocess.TimeoutExpired, OSError) as e:
             return Resultado("error", str(e))
     if p.returncode != 0:
-        return Resultado("error", _m("app.externos.b.codigo", returncode=_v(p.returncode), v=_v(p.stderr.strip()[:500])))
+        return Resultado("error", _m("app.externos.b.codigo", returncode=_v(p.returncode),
+                                     v=_v(p.stderr.strip()[:500])))
     try:
         tabla = leer_pla(p.stdout).tabla
     except ValidationError as e:               # salida que no se reconoce: no es un éxito

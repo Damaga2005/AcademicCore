@@ -209,11 +209,14 @@ la región cuando el motor los da como número (no cuando son un valor que escri
 código).
 
 Las explicaciones de «Muéstrame por qué» también, con el nombre de la ley de cada paso del
-álgebra; las líneas que son notación (sumas en columna, Gray, BCD) no cambian.
+álgebra (también cuando va dentro de la frase del paso) y sus notas; las líneas que son
+notación (sumas en columna, Gray, BCD) no cambian. También la explicación de la captura del
+analizador lógico, con los instantes escritos con la región.
 
-Lo que sigue con punto decimal y en español:
-- la explicación de la captura del analizador lógico;
-- los ficheros que se guardan (informes, VCD, BLIF, PLA, proyectos).
+Los informes (Markdown, LaTeX, PDF) y la exportación del paso a paso se guardan en el idioma en
+uso y con la coma de la región. VCD, BLIF y PLA son formatos de otras herramientas y no llevan
+texto para leer: no cambian. Los valores que escribiste entre comillas se muestran
+tal como los escribiste.
 
 «Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la
 región. Pegado en un campo de un número, vale igual (la coma se acepta al escribir).
@@ -262,8 +265,8 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
 
 - No hay textos en inglés. La página está preparada para otro idioma: sus textos y los
   nombres de leyes, plantillas, calculadoras y opciones salen de un catálogo, y también los
-  mensajes de los motores y «Muéstrame por qué» (salvo la explicación de la captura del
-  analizador).
+  mensajes de los motores, «Muéstrame por qué», la explicación de la captura del analizador
+  y los informes que se guardan.
 - La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
 - La lectura desde imagen es un borrador: no está certificada.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede

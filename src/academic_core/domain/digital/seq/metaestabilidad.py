@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from itertools import pairwise
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
@@ -78,11 +79,11 @@ def _bad(msg: str) -> ValidationError:
 
 def _d(x, que: str, positivo: bool = True) -> Decimal:
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
-        raise _bad(_m("meta.e.exacto", que=que, x=repr(x)))
+        raise _bad(_m("meta.e.exacto", que=que, x=_campo(x, repr)))
     try:
         d = Decimal(str(x).strip())
     except ArithmeticError:
-        raise _bad(_m("meta.e.no_numero", que=que, x=str(x))) from None
+        raise _bad(_m("meta.e.no_numero", que=que, x=_campo(x))) from None
     if not d.is_finite() or d < 0 or (positivo and d == 0):
         raise _bad(_m("meta.e.positivo" if positivo else "meta.e.no_negativo", que=que))
     return d
@@ -395,11 +396,11 @@ def sincronizador_posibles(inicial: int, cambios, periodo, flancos: int, etapas:
 def _ds(x, que: str) -> Decimal:
     """Como :func:`_d` pero admite negativos (distancias con signo)."""
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
-        raise _bad(_m("meta.e.exacto", que=que, x=repr(x)))
+        raise _bad(_m("meta.e.exacto", que=que, x=_campo(x, repr)))
     try:
         d = Decimal(str(x).strip())
     except ArithmeticError:
-        raise _bad(_m("meta.e.no_numero", que=que, x=str(x))) from None
+        raise _bad(_m("meta.e.no_numero", que=que, x=_campo(x))) from None
     if not d.is_finite():
         raise _bad(_m("meta.e.finito", que=que))
     return d

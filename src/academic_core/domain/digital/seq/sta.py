@@ -80,6 +80,7 @@ from decimal import Decimal
 from fractions import Fraction
 from math import ceil, floor, gcd
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
@@ -162,12 +163,12 @@ def _bad(msg: str) -> ValidationError:
 
 def _f(x, que: str, negativo: bool = False) -> Fraction:
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal, Fraction)):
-        raise _bad(_m("sta.e.exacto", que=que, x=repr(x)))
+        raise _bad(_m("sta.e.exacto", que=que, x=_campo(x, repr)))
     try:
         v = x if isinstance(x, Fraction) else (
             Fraction(x) if isinstance(x, (int, Decimal)) else Fraction(str(x).strip()))
     except Exception:  # noqa: BLE001 - texto no numérico
-        raise _bad(_m("sta.e.no_numero", que=que, x=str(x))) from None
+        raise _bad(_m("sta.e.no_numero", que=que, x=_campo(x))) from None
     if v < 0 and not negativo:
         raise _bad(_m("sta.e.negativo", que=que))
     return v
@@ -195,7 +196,7 @@ def _tt(v: Fraction):
 
 def _q(que: str, nombre) -> str:
     """«tcd de R1» y compañía (qué dato está mal), como ``Mensaje``."""
-    return _m(f"sta.que.{que}", n=str(nombre))
+    return _m(f"sta.que.{que}", n=_campo(nombre))
 
 
 @dataclass(frozen=True)
@@ -207,13 +208,13 @@ class Reloj:
 
 
 def reloj(nombre, periodo, subida, bajada) -> Reloj:
-    t = _f(periodo, _m("sta.que.periodo", n=str(nombre)))
-    s = _f(subida, _m("sta.que.subida", n=str(nombre)))
-    b = _f(bajada, _m("sta.que.bajada", n=str(nombre)))
+    t = _f(periodo, _m("sta.que.periodo", n=_campo(nombre)))
+    s = _f(subida, _m("sta.que.subida", n=_campo(nombre)))
+    b = _f(bajada, _m("sta.que.bajada", n=_campo(nombre)))
     if t <= 0:
-        raise _bad(_m("sta.e.periodo_positivo", n=str(nombre)))
+        raise _bad(_m("sta.e.periodo_positivo", n=_campo(nombre)))
     if not (0 <= s < t and 0 <= b < t) or s == b:
-        raise _bad(_m("sta.e.fases", n=str(nombre)))
+        raise _bad(_m("sta.e.fases", n=_campo(nombre)))
     return Reloj(str(nombre), t, s, b)
 
 
@@ -233,22 +234,22 @@ class Elemento:
 
 def ff(nombre, tcd, tpd, ts, th, reloj, flanco="asc") -> Elemento:
     if flanco not in ("asc", "desc"):
-        raise _bad(_m("sta.e.flanco", n=str(nombre)))
+        raise _bad(_m("sta.e.flanco", n=_campo(nombre)))
     e = Elemento(str(nombre), "ff", _f(tcd, _q("tcd", nombre)), _f(tpd, _q("tpd", nombre)),
                  _f(ts, _q("ts", nombre)), _f(th, _q("th", nombre), True), str(reloj), flanco)
     if e.tcd > e.tpd:
-        raise _bad(_m("sta.e.tcd_tpd", n=str(nombre)))
+        raise _bad(_m("sta.e.tcd_tpd", n=_campo(nombre)))
     return e
 
 
 def latch(nombre, tcd, tpd, tcdq, tpdq, ts, th, reloj, nivel="alto") -> Elemento:
     if nivel not in ("alto", "bajo"):
-        raise _bad(_m("sta.e.nivel", n=str(nombre)))
+        raise _bad(_m("sta.e.nivel", n=_campo(nombre)))
     e = Elemento(str(nombre), "latch", _f(tcd, _q("tcd", nombre)), _f(tpd, _q("tpd", nombre)),
                  _f(ts, _q("ts", nombre)), _f(th, _q("th", nombre), True), str(reloj), nivel,
                  _f(tcdq, _q("tcdq", nombre)), _f(tpdq, _q("tpdq", nombre)))
     if e.tcd > e.tpd or e.tcdq > e.tpdq:
-        raise _bad(_m("sta.e.tcd_tpd_latch", n=str(nombre)))
+        raise _bad(_m("sta.e.tcd_tpd_latch", n=_campo(nombre)))
     return e
 
 
@@ -256,11 +257,11 @@ def entrada_ext(nombre, reloj, minimo, maximo, flanco="asc") -> Elemento:
     """Entrada externa que cambia entre ``minimo`` y ``maximo`` después de un flanco de
     ``reloj`` (``set_input_delay -min/-max``)."""
     if flanco not in ("asc", "desc"):
-        raise _bad(_m("sta.e.flanco", n=str(nombre)))
+        raise _bad(_m("sta.e.flanco", n=_campo(nombre)))
     e = Elemento(str(nombre), "ent", _f(minimo, _q("min", nombre)),
                  _f(maximo, _q("max", nombre)), reloj=str(reloj), modo=flanco)
     if e.tcd > e.tpd:
-        raise _bad(_m("sta.e.min_max", n=str(nombre)))
+        raise _bad(_m("sta.e.min_max", n=_campo(nombre)))
     return e
 
 
@@ -269,18 +270,18 @@ def salida_ext(nombre, reloj, maximo, minimo=0, flanco="asc") -> Elemento:
     dato ``maximo`` antes del flanco y estable hasta ``minimo`` antes de él
     (``set_output_delay -max/-min``; los dos pueden ser negativos)."""
     if flanco not in ("asc", "desc"):
-        raise _bad(_m("sta.e.flanco", n=str(nombre)))
+        raise _bad(_m("sta.e.flanco", n=_campo(nombre)))
     mx = _f(maximo, _q("max", nombre), True)
     mn = _f(minimo, _q("min", nombre), True)
     if mn > mx:
-        raise _bad(_m("sta.e.min_max", n=str(nombre)))
+        raise _bad(_m("sta.e.min_max", n=_campo(nombre)))
     return Elemento(str(nombre), "sal", Fraction(0), Fraction(0), mx, -mn, str(reloj), flanco)
 
 
 def comb(nombre, tcd, tpd) -> Elemento:
     e = Elemento(str(nombre), "comb", _f(tcd, _q("tcd", nombre)), _f(tpd, _q("tpd", nombre)))
     if e.tcd > e.tpd:
-        raise _bad(_m("sta.e.tcd_tpd", n=str(nombre)))
+        raise _bad(_m("sta.e.tcd_tpd", n=_campo(nombre)))
     return e
 
 
@@ -319,7 +320,7 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
         if e.nombre in els:
             raise _bad(_m("sta.e.elemento_repetido", n=e.nombre))
         if e.tipo != "comb" and e.reloj not in rel:
-            raise _bad(_m("sta.e.reloj_desconocido", n=e.nombre, r=str(e.reloj)))
+            raise _bad(_m("sta.e.reloj_desconocido", n=e.nombre, r=_campo(e.reloj)))
         els[e.nombre] = e
     ent = tuple(map(str, entradas))
     nombres = list(rel) + list(els) + list(ent)
@@ -328,17 +329,17 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
     preds: dict = {n: [] for n in els}
     for o, d in conexiones:
         if o not in els and o not in ent:
-            raise _bad(_m("sta.e.origen", o=str(o)))
+            raise _bad(_m("sta.e.origen", o=_campo(o)))
         if d not in els:
-            raise _bad(_m("sta.e.destino", d=str(d)))
+            raise _bad(_m("sta.e.destino", d=_campo(d)))
         if o in els and els[o].tipo == "sal":
-            raise _bad(_m("sta.e.salida_ext", o=str(o)))
+            raise _bad(_m("sta.e.salida_ext", o=_campo(o)))
         if els[d].tipo == "ent":
-            raise _bad(_m("sta.e.entrada_ext", d=str(d)))
+            raise _bad(_m("sta.e.entrada_ext", d=_campo(d)))
         preds[d].append(o)
     for n, ps in preds.items():
         if not ps and els[n].tipo != "ent":
-            raise _bad(_m("sta.e.sin_entrada", n=str(n)))
+            raise _bad(_m("sta.e.sin_entrada", n=_campo(n)))
     combs = [n for n, e in els.items() if e.tipo == "comb"]
     grado = {n: sum(1 for p in preds[n] if p in els and els[p].tipo == "comb") for n in combs}
     sucs: dict = {n: [] for n in combs}

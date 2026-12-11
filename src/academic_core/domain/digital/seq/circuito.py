@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 
 from academic_core.domain.digital.boolean.expr import BoolExpr, evaluate, variables
 from academic_core.domain.digital.boolean.parse import parse_expr
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import biestables as B
@@ -100,7 +101,7 @@ def crear(entradas: Sequence[str], registros: Iterable[tuple], salidas: Mapping[
     nombres = list(entradas) + [r.nombre for r in regs]
     if len(set(nombres)) != len(nombres):
         raise _bad(_m("scir.e.repetidos"))
-    sal = {str(k): _expr(v, _m("scir.que.salida", k=str(k))) for k, v in salidas.items()}
+    sal = {str(k): _expr(v, _m("scir.que.salida", k=_campo(k))) for k, v in salidas.items()}
     conocidas = set(nombres)
     for que, e in [(f"{r.nombre}.{p}", x) for r in regs for p, x in r.pines.items()] + list(sal.items()):
         raras = set(variables(e)) - conocidas

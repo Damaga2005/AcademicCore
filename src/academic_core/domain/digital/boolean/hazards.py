@@ -34,6 +34,7 @@ from academic_core.domain.digital.boolean.expr import (
     variables,
 )
 from academic_core.domain.digital.boolean.qm import Implicante
+from academic_core.domain.digital.mensajes import con_detalle as _con_detalle
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -41,12 +42,14 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.bool.hazards.expresion_tiene_ser_suma": "la expresión tiene que ser una suma de productos (o un producto de sumas) de literales, tal como se va a construir",
+    "dd.bool.hazards.expresion_tiene_ser_suma": "la expresión tiene que ser una suma de productos (o un producto de "
+                                                "sumas) de literales, tal como se va a construir",
     "dd.bool.hazards.termino_contiene_siempre": "un término contiene {v} y {v2}' (siempre {v3})",
     "dd.bool.hazards.forma_sop_pos": "forma «sop» o «pos»",
     "dd.bool.hazards.constante_no_tiene_riesgos": "una constante no tiene riesgos",
     "dd.bool.hazards.sin_mas_variables": "sin más variables",
-    "dd.bool.hazards.riesgo_cambiar_celdas_lo": "riesgo {tipo} al cambiar {variable} con {ctx} (celdas {v} y {v2}); lo quita el término {v3}",
+    "dd.bool.hazards.riesgo_cambiar_celdas_lo": "riesgo {tipo} al cambiar {variable} con {ctx} (celdas {v} y {v2}); lo "
+                                                "quita el término {v3}",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.bool.hazards.a.estatico_1": "estático de 1",
     "dd.bool.hazards.a.estatico_0": "estático de 0",
@@ -55,7 +58,7 @@ registrar(TEXTOS)
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(msg)
+    return _con_detalle(ValidationError(msg), msg)
 
 
 def _literal(e: BoolExpr) -> tuple[str, bool]:
@@ -77,7 +80,8 @@ def _termino(e: BoolExpr, nombres: Sequence[str], forma: str) -> Implicante:
         # SOP: el producto vale 1 donde x = 1 (o 0 si negada). POS: la suma vale 0 donde x = 0.
         uno = (not neg) if forma == "sop" else neg
         if fijos & bit and bool(valor & bit) != uno:
-            raise _bad(_m("dd.bool.hazards.termino_contiene_siempre", v=_v(v), v2=_v(v), v3=_v('0' if forma == 'sop' else '1')))
+            raise _bad(_m("dd.bool.hazards.termino_contiene_siempre", v=_v(v), v2=_v(v),
+                          v3=_v('0' if forma == 'sop' else '1')))
         fijos |= bit
         valor |= bit if uno else 0
     return Implicante(n, valor, ((1 << n) - 1) & ~fijos)
@@ -105,7 +109,9 @@ class Riesgo:
 
     def texto(self, nombres: Sequence[str], forma: str) -> str:
         ctx = ", ".join(f"{v} = {b}" for v, b in self.contexto) or _m("dd.bool.hazards.sin_mas_variables")
-        return (_m("dd.bool.hazards.riesgo_cambiar_celdas_lo", tipo=_v(self.tipo), variable=_v(self.variable), ctx=_v(ctx), v=_v(self.celdas[0]), v2=_v(self.celdas[1]), v3=_v(_txt(self.consenso, nombres, forma))))
+        return (_m("dd.bool.hazards.riesgo_cambiar_celdas_lo", tipo=_v(self.tipo), variable=_v(self.variable),
+                   ctx=_v(ctx), v=_v(self.celdas[0]), v2=_v(self.celdas[1]), v3=_v(_txt(self.consenso, nombres,
+                                                                                        forma))))
 
 
 def _txt(imp: Implicante, nombres: Sequence[str], forma: str) -> str:
@@ -153,7 +159,8 @@ def _riesgos(nombres, cubos, forma) -> list[Riesgo]:
             fijos = (~a.guiones | ~bb.guiones) & ((1 << n) - 1) & ~b
             consenso = Implicante(n, m & fijos, ((1 << n) - 1) & ~fijos)
             ctx = tuple((w, (m >> (n - 1 - j)) & 1) for j, w in enumerate(nombres) if j != k)
-            out.append(Riesgo(_m("dd.bool.hazards.a.estatico_1") if forma == "sop" else _m("dd.bool.hazards.a.estatico_0"), v,
+            out.append(Riesgo(_m("dd.bool.hazards.a.estatico_1") if forma == "sop"
+                              else _m("dd.bool.hazards.a.estatico_0"), v,
                               (m, m2), ctx, consenso))
     return out
 

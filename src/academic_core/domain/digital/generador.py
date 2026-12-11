@@ -41,6 +41,7 @@ from academic_core.domain.digital.boolean.canonical import (
     sigma_texto,
 )
 from academic_core.domain.digital.boolean.expr import to_text
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import valor as _v
@@ -55,11 +56,13 @@ TEXTOS = {
     "dd.generador.plantilla": "plantilla {plantilla}: {v}",
     "dd.generador.nivel_1_2_3": "nivel 1, 2 o 3",
     "dd.generador.semilla_entero_texto": "la semilla es un entero o un texto",
-    "dd.generador.escribe_minimo_literales_igualdad": "Escribe {v} de {funcion} (mínimo en literales y, a igualdad, en términos).",
+    "dd.generador.escribe_minimo_literales_igualdad": "Escribe {v} de {funcion} (mínimo en literales y, a igualdad, en "
+                                                      "términos).",
     "dd.generador.solo_puertas_nand": "solo con puertas NAND",
     "dd.generador.solo_puertas_nor": "solo con puertas NOR",
     "dd.generador.puertas_quieras": "con las puertas que quieras",
-    "dd.generador.dibuja_circuito_como_mucho": "Dibuja un circuito para {funcion}, {tipos} y como mucho {limite} puertas (las NOT cuentan). Llama a las entradas {v}.",
+    "dd.generador.dibuja_circuito_como_mucho": "Dibuja un circuito para {funcion}, {tipos} y como mucho {limite} "
+                                               "puertas (las NOT cuentan). Llama a las entradas {v}.",
     "dd.generador.solucion_generada_no_pasa": "la solución generada no pasa el corrector ({mensaje})",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.generador.a.suma_productos_minima": "la suma de productos mínima",
@@ -106,7 +109,7 @@ def generar(plantilla: str, semilla, nivel: int = 1) -> dict:
     from academic_core.domain.digital.boolean.synth import sintetizar
 
     if plantilla not in PLANTILLAS:
-        raise _bad(_m("dd.generador.plantilla", plantilla=repr(plantilla), v=_v(', '.join(PLANTILLAS))))
+        raise _bad(_m("dd.generador.plantilla", plantilla=_campo(plantilla, repr), v=_v(', '.join(PLANTILLAS))))
     if nivel not in NIVELES:
         raise _bad(_m("dd.generador.nivel_1_2_3"))
     if isinstance(semilla, bool) or not isinstance(semilla, (int, str)):
@@ -127,7 +130,10 @@ def generar(plantilla: str, semilla, nivel: int = 1) -> dict:
         q = quine_mccluskey(n, unos, dc, nombres=nombres, forma=forma)
         texto = to_text(q.minima.expr, "ascii")
         crudo = {**base, "entrega": "expresion",
-                 "enunciado": (_m("dd.generador.escribe_minimo_literales_igualdad", v=_v(_m("dd.generador.a.suma_productos_minima") if forma == 'sop' else _m("dd.generador.a.producto_sumas_minimo")), funcion=_v(funcion))),
+                 "enunciado": (_m("dd.generador.escribe_minimo_literales_igualdad",
+                                  v=_v(_m("dd.generador.a.suma_productos_minima") if forma == 'sop'
+                                       else _m("dd.generador.a.producto_sumas_minimo")),
+                                  funcion=_v(funcion))),
                  "restricciones": {"forma": f"{forma}_minima"},
                  "solucion": {"expresion": texto, "pasos": list(q.pasos),
                               "literales": q.minima.coste.literales,
@@ -148,7 +154,8 @@ def generar(plantilla: str, semilla, nivel: int = 1) -> dict:
         if plantilla != "implementar":
             restr["tipos"] = ["NAND" if objetivo == "nand" else "NOR"]
         crudo = {**base, "entrega": "circuito",
-                 "enunciado": (_m("dd.generador.dibuja_circuito_como_mucho", funcion=_v(funcion), tipos=_v(tipos), limite=_v(limite), v=_v(', '.join(nombres)))),
+                 "enunciado": (_m("dd.generador.dibuja_circuito_como_mucho", funcion=_v(funcion), tipos=_v(tipos),
+                                  limite=_v(limite), v=_v(', '.join(nombres)))),
                  "restricciones": restr,
                  "solucion": {"expresion": to_text(s.solucion.expr, "ascii"),
                               "puertas": limite,

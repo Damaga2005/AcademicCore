@@ -33,6 +33,7 @@ from academic_core.domain.digital.boolean import (
 )
 from academic_core.domain.digital.boolean.equiv import Equivalencia, equivalencia
 from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -351,7 +352,7 @@ def leer_imagen(datos: bytes, tipo: str, *, cancelacion: V.Cancelacion | None = 
         raise ValueError(_m("app.lectura_imagen.imagen_pasa_50_mib"))
     lectores = {"expresion": leer_expresion, "tabla": leer_tabla, "karnaugh": leer_karnaugh}
     if tipo not in lectores:
-        raise ValueError(_m("app.lectura_imagen.tipo_desconocido", tipo=repr(tipo)))
+        raise ValueError(_m("app.lectura_imagen.tipo_desconocido", tipo=_campo(tipo, repr)))
     _tramo(cancelacion, 0, 10)
     r = M.leer(bytes(datos))
     if r is None:
@@ -434,7 +435,7 @@ def texto_karnaugh(t: TruthTable, salida: str | None = None) -> str:
     """``F(A,B,C) = Σm(…) + d(…)``: lo que entiende la pestaña «Karnaugh y síntesis»."""
     s = salida or t.outputs[0]
     if s not in t.outputs:
-        raise ValueError(_m("app.lectura_imagen.tabla_no_tiene_salida", s=repr(s)))
+        raise ValueError(_m("app.lectura_imagen.tabla_no_tiene_salida", s=_campo(s, repr)))
     return f"{s}({','.join(t.variables)}) = {sigma_texto(t.minterms(s), t.dont_cares(s))}"
 
 

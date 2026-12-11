@@ -583,6 +583,7 @@ class DigitalEditorView(QWidget):
     def fix(self, finding) -> str | None:
         msg = self._do(TX.t("editor.arreglar_2", regla=finding.regla), self.design.arreglar, finding)
         if msg:
+            msg = TX.mensaje(msg) if isinstance(msg, str) else msg   # DL-13: con plantilla
             self.hint.emit(msg)
         return msg
 
@@ -1751,7 +1752,7 @@ class DigitalEditorPage(QWidget):
         self.bloque.addItem(TX.t("editor.componente"), "")
         for tipo in M.CATALOGO:
             self.bloque.addItem(tipo, tipo)
-            self.bloque.setItemData(self.bloque.count() - 1, M.ayuda(tipo),
+            self.bloque.setItemData(self.bloque.count() - 1, TX.mensaje(M.ayuda(tipo)),
                                     Qt.ItemDataRole.ToolTipRole)
         self.bloque.setToolTip(TX.t("editor.coloca_componente_msi_dl"))
         self.bloque.activated.connect(self._bloque)

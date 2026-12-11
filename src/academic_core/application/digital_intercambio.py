@@ -50,11 +50,15 @@ from academic_core.errors import ValidationError
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
     "app.intercambio.reloj_global_si_no": "reloj_global: sí o no",
-    "app.intercambio.latch_sin_tipo_sin": "latch sin tipo o sin reloj ({v}): BLIF los ata a un reloj global que no define; para tomarlo como un DFF de flanco ascendente con una entrada de reloj nueva, impórtalo con «reloj global»",
+    "app.intercambio.latch_sin_tipo_sin": "latch sin tipo o sin reloj ({v}): BLIF los ata a un reloj global que no "
+                                          "define; para tomarlo como un DFF de flanco ascendente con una entrada de "
+                                          "reloj nueva, impórtalo con «reloj global»",
     "app.intercambio.latch_sin_reloj_crea": "latch sin reloj: se crea la entrada de reloj «{reloj_global}»",
     "app.intercambio.latch_no_tiene_tipo": "el latch de «{salida}» no tiene tipo: se toma un DFF de flanco ascendente",
-    "app.intercambio.latch_realimenta_directamente_pone": "el latch de «{salida}» se realimenta directamente: se pone una puerta AND con las dos entradas unidas (Q AND Q = Q)",
-    "app.intercambio.exdc_indiferentes_externas_no": ".exdc (indiferentes externas) no tiene equivalente en el diseño: se ignora",
+    "app.intercambio.latch_realimenta_directamente_pone": "el latch de «{salida}» se realimenta directamente: se pone "
+                                                          "una puerta AND con las dos entradas unidas (Q AND Q = Q)",
+    "app.intercambio.exdc_indiferentes_externas_no": ".exdc (indiferentes externas) no tiene equivalente en el diseño: "
+                                                     "se ignora",
     "app.intercambio.tiene_pin_sin_conectar": "«{e}» tiene el pin {p} sin conectar",
     "app.intercambio.drenador_abierto_blif_generico": "«{e}» es de drenador abierto: BLIF genérico no lo expresa",
     "app.intercambio.tiene_pre_clr_asincronas": "«{e}» tiene PRE'/CLR' asíncronas: BLIF no las expresa",

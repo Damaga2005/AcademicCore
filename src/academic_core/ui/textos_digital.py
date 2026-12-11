@@ -1418,6 +1418,7 @@ MODULOS_CON_PLANTILLAS = (
     "academic_core.domain.digital.testability",
     "academic_core.domain.digital.testbench",
     "academic_core.domain.digital.visores",
+    "academic_core.domain.execution.digital",
     "academic_core.domain.execution.digital2",
     "academic_core.domain.execution.digital_calc",
     "academic_core.domain.execution.digital_fsm",
@@ -1488,6 +1489,14 @@ def mensaje(x) -> str:
         sep = separador_lista() if x.sep == ", " else x.sep
         return sep.join(numero(_MSG.decimal_de(v)) if _MSG.es_numero(v) else str(v)
                         for v in x.elementos)
+    if isinstance(x, _MSG.Capital):
+        dentro = mensaje(x.texto)
+        return dentro[:1].upper() + dentro[1:]
+    if isinstance(x, _MSG.NombreEnMinusculas):
+        try:
+            return tr(x.original).lower()
+        except KeyError:                  # un nombre que el catálogo no tiene: tal cual
+            return str(x)
     if isinstance(x, _MSG.Nombre):
         try:
             return tr(x)
@@ -1524,7 +1533,8 @@ def error(exc: BaseException, defecto: str | None = None) -> str:
         return mensaje(detalle)
     if defecto is not None:
         return defecto
-    return (getattr(exc, "message", None) or str(exc)).split(": ", 1)[-1]
+    texto = getattr(exc, "message", None)
+    return (texto if isinstance(texto, str) and texto else str(exc)).split(": ", 1)[-1]
 
 def usar(idioma: str) -> None:
     """Elige el idioma; tiene que tener todas las claves del español."""

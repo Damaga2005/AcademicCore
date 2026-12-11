@@ -34,6 +34,7 @@ from academic_core.domain.digital import esquema as E
 from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital import visores as V
 from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import valor as _v
@@ -106,19 +107,23 @@ TEXTOS = {
     "app.design.campos_desconocidos_2": "campos desconocidos en {eid}: {v}",
     "app.design.tipo_desconocido": "tipo desconocido en {eid}",
     "app.design.giro_volteo_no_valido": "giro o volteo no válido en {eid}",
-    "app.design.tiene_biestables_motor_certificado": "tiene biestables: el motor certificado no los admite; simúlalo en «Temporización» o en el modo en vivo (motor ampliado)",
-    "app.design.tiene_tres_estados_drenador": "tiene tres estados, drenador abierto o pull-up: el motor certificado no los admite; simúlalo en «Temporización» (motor ampliado)",
+    "app.design.tiene_biestables_motor_certificado": "tiene biestables: el motor certificado no los admite; simúlalo "
+                                                     "en «Temporización» o en el modo en vivo (motor ampliado)",
+    "app.design.tiene_tres_estados_drenador": "tiene tres estados, drenador abierto o pull-up: el motor certificado no "
+                                              "los admite; simúlalo en «Temporización» (motor ampliado)",
     "app.design.anade_menos_puerta": "añade al menos una puerta",
     "app.design.pin_sin_conectar": "{gid}: pin {pin} sin conectar",
     "app.design.salida_sin_conectar": "{v}: salida sin conectar",
-    "app.design.circuito_aplanado_tiene_redes": "el circuito aplanado tiene {n} redes y el motor certificado admite {max_nets}",
+    "app.design.circuito_aplanado_tiene_redes": "el circuito aplanado tiene {n} redes y el motor certificado admite "
+                                                "{max_nets}",
     "app.design.historia_modo_vivo_admite": "la historia del modo en vivo admite {max_historia} pasos; reinicia",
     "app.design.no_tiene_arreglo_automatico": "{regla} en {elemento} no tiene arreglo automático",
     "app.design.borrado_no_alimentaba_nada": "Borrado {eid}, que no alimentaba nada.",
     "app.design.entradas_repetidas_quitadas_xx": "{eid}: entradas repetidas quitadas (x·x = x, x + x = x).",
     "app.design.no_constante_tabla_verdad": "{eid} no es constante en la tabla de verdad",
     "app.design.sustituida_constante": "{eid} sustituida por la constante {valor}.",
-    "app.design.analizador_muestra_como_mucho": "el analizador muestra como mucho {max_probes} señales y el circuito tiene {n} entradas y salidas",
+    "app.design.analizador_muestra_como_mucho": "el analizador muestra como mucho {max_probes} señales y el circuito "
+                                                "tiene {n} entradas y salidas",
     "app.design.formato_desconocido_esperaba_digital": "formato desconocido (se esperaba digital-design/1 o /2)",
     "app.design.demasiados_elementos": "demasiados elementos",
     "app.design.id_no_valido": "id no válido: {eid}",
@@ -1030,9 +1035,9 @@ class DigitalDesign:
                 raise _bad(_m("app.design.demasiados_elementos"))
             for eid, e in doc["elements"].items():
                 if not _ID.fullmatch(eid):
-                    raise _bad(_m("app.design.id_no_valido", eid=repr(eid)))
+                    raise _bad(_m("app.design.id_no_valido", eid=_campo(eid, repr)))
                 if not isinstance(e, dict):
-                    raise _bad(_m("app.design.elemento_no_valido", eid=repr(eid)))
+                    raise _bad(_m("app.design.elemento_no_valido", eid=_campo(eid, repr)))
                 if doc["schema"] == SCHEMA and e.get("type") not in E.TIPOS_V1:
                     raise _bad(_m("app.design.tipo_desconocido_2", eid=_v(eid)))
                 d.elements[eid] = dict(e)

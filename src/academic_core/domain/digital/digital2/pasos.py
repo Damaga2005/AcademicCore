@@ -45,20 +45,29 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    "dd.d2.pasos.w.estimulo": "estímulo",
+    "dd.d2.pasos.w.puerta": "puerta",
+    "dd.d2.pasos.titulo": "Simulación paso a paso",
+    "dd.d2.pasos.traza": "Traza",
+    "dd.d2.pasos.arranque": "Arranque",
     "dd.d2.pasos.posicion_fuera_0": "posición {pos} fuera de 0..{n}",
     "dd.d2.pasos.eventos_paso_paso_admite": "{n} eventos: el paso a paso admite {max_pasos}",
     "dd.d2.pasos.nivel": "nivel «{nivel}» ({v})",
     "dd.d2.pasos.no_hay_paso": "no hay paso {i}",
     "dd.d2.pasos.sigue": "{red} sigue en {despues}",
     "dd.d2.pasos.estimulo_tenia_declarado_valor": "El estímulo {cond} tenía declarado el valor {valor} en t = {v}.",
-    "dd.d2.pasos.punto_control_puerta_modelo": "Punto de control de la puerta {cond} ({funcion}, modelo de ventana tcd/tpd): con las entradas ({ent}) y su historia, la salida vale {valor}.",
-    "dd.d2.pasos.puerta_calculo_entradas": "La puerta {cond} ({funcion}) calculó {valor} con las entradas ({ent}) {cuando}.",
+    "dd.d2.pasos.punto_control_puerta_modelo": "Punto de control de la puerta {cond} ({funcion}, modelo de ventana "
+                                               "tcd/tpd): con las entradas ({ent}) y su historia, la salida vale "
+                                               "{valor}.",
+    "dd.d2.pasos.puerta_calculo_entradas": "La puerta {cond} ({funcion}) calculó {valor} con las entradas ({ent}) "
+                                           "{cuando}.",
     "dd.d2.pasos.cambio_llega_despues_retardo": "El cambio llega {v} después (retardo hacia {valor}).",
     "dd.d2.pasos.red_tiene_conductor_resolucion": "La red tiene {n} conductor(es) ({txt}); resolución IEEE 1164 = {res}",
     "dd.d2.pasos.pull_up_queda": ", y con el pull-up queda {v}",
     "dd.d2.pasos.red_no_cambia_asi": "La red no cambia, así que no se reevalúa ninguna puerta.",
     "dd.d2.pasos.reevaluan_puertas_leen": "Se reevalúan las puertas que la leen: ",
-    "dd.d2.pasos.anula_cambio_pendiente_previsto": "Se anula el cambio pendiente de {v} a {valor} previsto en t = {v2}: la nueva evaluación lo sustituye (modelo {modelo}).",
+    "dd.d2.pasos.anula_cambio_pendiente_previsto": "Se anula el cambio pendiente de {v} a {valor} previsto en t = "
+                                                   "{v2}: la nueva evaluación lo sustituye (modelo {modelo}).",
     "dd.d2.pasos.no_hay_paso_2": "no hay paso {i}",
     "dd.d2.pasos.posicion_fuera_0_2": "posición {pos} fuera de 0..{n}",
     "dd.d2.pasos.flanco_subida_bajada": "el flanco es de «subida» o de «bajada»",
@@ -201,35 +210,45 @@ def explicar(h: Historia, i: int, nivel: str = "paso", nombres: dict | None = No
     p = h.pasos[i]
     N = lambda x: _nombre(x, nombres)
     red, cond = N(p.red), N(p.conductor)
-    cambio = f"{red}: {p.antes} → {p.despues}" if p.cambia else _m("dd.d2.pasos.sigue", red=_v(red), despues=_v(p.despues))
+    cambio = f"{red}: {p.antes} → {p.despues}" if p.cambia else _m("dd.d2.pasos.sigue", red=_v(red),
+                                                                   despues=_v(p.despues))
     cab = _m("dd.d2.pasos.b.t_paso", v=_v(_t(p.t)), v2=_v(i + 1), cambio=_v(cambio))
     if nivel == "resumen":
-        quien = "estímulo" if p.tipo == "estimulo" else (p.funcion or "puerta")
-        return f"{cab} ({quien} {cond})"
+        quien = (_m("dd.d2.pasos.w.estimulo") if p.tipo == "estimulo"
+                 else (p.funcion or _m("dd.d2.pasos.w.puerta")))
+        return _junto(cab, " (", quien, " ", cond, ")")
     lineas = [cab]
     if p.tipo == "estimulo":
         lineas.append(_m("dd.d2.pasos.estimulo_tenia_declarado_valor", cond=_v(cond), valor=_v(p.valor), v=_v(_t(p.t))))
     else:
         ent = ", ".join(f"{N(r)}={v}" for r, v in (p.entradas or ()))
         if p.tipo == "control":
-            lineas.append(_m("dd.d2.pasos.punto_control_puerta_modelo", cond=_v(cond), funcion=_v(p.funcion), ent=_v(ent), valor=_v(p.valor)))
+            lineas.append(_m("dd.d2.pasos.punto_control_puerta_modelo", cond=_v(cond), funcion=_v(p.funcion),
+                             ent=_v(ent), valor=_v(p.valor)))
         else:
             cuando = (_m("dd.d2.pasos.a.arrancar_t_0") if p.causa is None
-                      else _m("dd.d2.pasos.a.t_cambiar_paso", v=_v(_t(p.programado)), v2=_v(N(h.pasos[p.causa].red)), v3=_v(p.causa + 1)))
-            lineas.append(_m("dd.d2.pasos.puerta_calculo_entradas", cond=_v(cond), funcion=_v(p.funcion), valor=_v(p.valor), ent=_v(ent), cuando=_v(cuando)))
+                      else _m("dd.d2.pasos.a.t_cambiar_paso", v=_v(_t(p.programado)), v2=_v(N(h.pasos[p.causa].red)),
+                              v3=_v(p.causa + 1)))
+            lineas.append(_m("dd.d2.pasos.puerta_calculo_entradas", cond=_v(cond), funcion=_v(p.funcion),
+                             valor=_v(p.valor), ent=_v(ent), cuando=_v(cuando)))
             d = p.t - (p.programado or Decimal(0))
             lineas.append(_m("dd.d2.pasos.cambio_llega_despues_retardo", v=_v(_t(d)), valor=_v(p.valor)))
     if nivel == "detallado":
         g = h.circuito.puertas.get(p.conductor)
         if g is not None:
-            lineas.append(_junto(_m("dd.d2.pasos.a.modelo_tplh_tphl", modelo=_v(g.modelo), v=_v(_t(g.tplh)), v2=_v(_t(g.tphl))), _m("dd.d2.pasos.b.tcd", v=_v(_t(g.tcd))) if g.tcd is not None else "", _m("dd.d2.pasos.a.drenador_abierto_1_deja") if g.od else "", "."))
+            lineas.append(_junto(_m("dd.d2.pasos.a.modelo_tplh_tphl", modelo=_v(g.modelo), v=_v(_t(g.tplh)),
+                                    v2=_v(_t(g.tphl))),
+                                 _m("dd.d2.pasos.b.tcd", v=_v(_t(g.tcd))) if g.tcd is not None else "",
+                                 _m("dd.d2.pasos.a.drenador_abierto_1_deja") if g.od else "", "."))
         conductores = h.circuito.conductores(p.red)
         if len(conductores) > 1 or p.red in h.circuito.pullups or p.valor != p.despues:
             est = h.estado(i + 1)
             aportes = _aportes(h, i)
             txt = ", ".join(f"{N(c)}={aportes.get(c, '?')}" for c in conductores)
             res = V.resolver([aportes[c] for c in conductores if c in aportes])
-            lineas.append(_junto(_m("dd.d2.pasos.red_tiene_conductor_resolucion", n=_v(len(conductores)), txt=_v(txt), res=_v(res)), _m("dd.d2.pasos.pull_up_queda", v=_v(est[p.red])) if p.red in h.circuito.pullups
+            lineas.append(_junto(_m("dd.d2.pasos.red_tiene_conductor_resolucion", n=_v(len(conductores)), txt=_v(txt),
+                                    res=_v(res)), _m("dd.d2.pasos.pull_up_queda",
+                                                     v=_v(est[p.red])) if p.red in h.circuito.pullups
                              and res == "Z" else "", "."))
         if not p.cambia:
             lineas.append(_m("dd.d2.pasos.red_no_cambia_asi"))
@@ -238,7 +257,8 @@ def explicar(h: Historia, i: int, nivel: str = "paso", nombres: dict | None = No
             if lect:
                 lineas.append(_junto(_m("dd.d2.pasos.reevaluan_puertas_leen"), ", ".join(map(N, lect)), "."))
         for a in p.anuladas:
-            lineas.append(_m("dd.d2.pasos.anula_cambio_pendiente_previsto", v=_v(N(a.conductor)), valor=_v(a.valor), v2=_v(_t(a.previsto)), modelo=_v(h.circuito.puertas[a.conductor].modelo)))
+            lineas.append(_m("dd.d2.pasos.anula_cambio_pendiente_previsto", v=_v(N(a.conductor)), valor=_v(a.valor),
+                             v2=_v(_t(a.previsto)), modelo=_v(h.circuito.puertas[a.conductor].modelo)))
     return _lineas(lineas)
 
 
@@ -430,18 +450,23 @@ def _latex(texto: str) -> str:
 
 
 def exportar(h: Historia, formato: str = "markdown", nivel: str = "paso",
-             nombres: dict | None = None, solo_cambios: bool = True) -> str:
-    """La demostración completa (§12.4), generada desde la historia con las plantillas."""
+             nombres: dict | None = None, solo_cambios: bool = True, texto=str) -> str:
+    """La demostración completa (§12.4), generada desde la historia con las plantillas.
+    ``texto`` (DL-13): cómo se escribe cada texto con plantilla antes de darle el formato;
+    por omisión, en español (la interfaz pasa ``TX.mensaje``)."""
     if formato not in FORMATOS:
         raise _bad(_m("dd.d2.pasos.formato", formato=_v(formato), v=_v(', '.join(FORMATOS))))
     pasos = [p for p in h.pasos if p.cambia or not solo_cambios]
     ini = ", ".join(f"{_nombre(r, nombres)}={v}" for r, v in sorted(h.inicio.items()))
-    bloques = [explicar(h, p.i, nivel, nombres) for p in pasos]
+    bloques = [texto(explicar(h, p.i, nivel, nombres)) for p in pasos]
+    titulo = texto(_m("dd.d2.pasos.titulo"))
+    traza = texto(_m("dd.d2.pasos.traza"))
+    arranque = texto(_m("dd.d2.pasos.arranque"))
     if formato == "html":
         from html import escape
-        out = ["<html><body>", "<h1>Simulación paso a paso</h1>",
-               f"<p>Traza <code>digital-trace/2</code> · <code>{h.traza.digest}</code></p>",
-               f"<p>Arranque (t = 0): {escape(ini)}</p>"]
+        out = ["<html><body>", f"<h1>{escape(titulo)}</h1>",
+               f"<p>{escape(traza)} <code>digital-trace/2</code> · <code>{h.traza.digest}</code></p>",
+               f"<p>{escape(arranque)} (t = 0): {escape(ini)}</p>"]
         for b in bloques:
             cab, *resto = b.split("\n")
             out.append(f"<h2>{escape(cab)}</h2>")
@@ -449,15 +474,15 @@ def exportar(h: Historia, formato: str = "markdown", nivel: str = "paso",
         out.append("</body></html>")
         return "\n".join(out) + "\n"
     if formato == "markdown":
-        out = ["# Simulación paso a paso", "", f"Traza `digital-trace/2` · `{h.traza.digest}`",
-               "", f"Arranque (t = 0): {ini}", ""]
+        out = [f"# {titulo}", "", f"{traza} `digital-trace/2` · `{h.traza.digest}`",
+               "", f"{arranque} (t = 0): {ini}", ""]
         for b in bloques:
             cab, *resto = b.split("\n")
             out += [f"## {cab}", "", *resto, ""]
         return _lineas(out)
-    out = [r"\section*{Simulación paso a paso}",
-           r"Traza \texttt{digital-trace/2} $\cdot$ \texttt{" + h.traza.digest[:16] + "}", "",
-           "Arranque ($t = 0$): " + _latex(ini), "", r"\begin{enumerate}"]
+    out = [r"\section*{" + _latex(titulo) + "}",
+           _latex(traza) + r" \texttt{digital-trace/2} $\cdot$ \texttt{" + h.traza.digest[:16] + "}", "",
+           _latex(arranque) + " ($t = 0$): " + _latex(ini), "", r"\begin{enumerate}"]
     for b in bloques:
         cab, *resto = b.split("\n")
         out.append(r"\item \textbf{" + _latex(cab) + "}" + "".join(r"\\ " + _latex(x) for x in resto))

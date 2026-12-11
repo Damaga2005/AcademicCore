@@ -36,6 +36,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from academic_core.domain.digital.mensajes import Compuesto, con_detalle, registrar
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
@@ -112,7 +113,7 @@ def _bad(msg: str) -> ValidationError:
 def _nombre(x, que: str) -> str:
     s = str(x).strip()
     if not _NOMBRE.match(s):
-        raise _bad(_m("fsm.e.nombre", que=que, x=str(x)))
+        raise _bad(_m("fsm.e.nombre", que=que, x=_campo(x)))
     return s
 
 
@@ -143,7 +144,7 @@ class FSM:
         if isinstance(x, str):
             return int(_bits(x, len(self.entradas), _m("fsm.que.entrada")), 2) if self.entradas else 0
         if isinstance(x, bool) or not isinstance(x, int) or not 0 <= x < self.n_comb:
-            raise _bad(_m("fsm.e.comb", x=repr(x)))
+            raise _bad(_m("fsm.e.comb", x=_campo(x, repr)))
         return x
 
     def texto_comb(self, c: int) -> str:
@@ -188,7 +189,7 @@ def _patron_cubre(patron: str, comb: int, n: int) -> bool:
 def _cabecera(tipo, entradas, salidas, estados, inicial):
     tipo = str(tipo).lower()
     if tipo not in TIPOS:
-        raise _bad(_m("fsm.e.tipo", x=repr(tipo)))
+        raise _bad(_m("fsm.e.tipo", x=_campo(tipo, repr)))
     entradas = tuple(_nombre(e, _m("fsm.que.entrada")) for e in entradas)
     salidas = tuple(_nombre(s, _m("fsm.que.salida")) for s in salidas)
     estados = tuple(_nombre(e, _m("fsm.que.estado")) for e in estados)

@@ -58,6 +58,8 @@ from itertools import pairwise
 
 from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital.digital2 import valores as V
+from academic_core.domain.digital.mensajes import campo as _campo
+from academic_core.domain.digital.mensajes import con_detalle as _con_detalle
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
@@ -119,7 +121,7 @@ _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}\Z")
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(msg)
+    return _con_detalle(ValidationError(msg), msg)
 
 
 def _dom(razon: str, msg: str) -> DomainError:
@@ -129,7 +131,7 @@ def _dom(razon: str, msg: str) -> DomainError:
 def tiempo(t, que: str = _m("dd.d2.motor.a.tiempo")) -> Decimal:
     """Tiempo exacto ≥ 0: ``Decimal``, entero o texto decimal (nunca float)."""
     if isinstance(t, bool) or not isinstance(t, (Decimal, int, str)):
-        raise _bad(_m("dd.d2.motor.tiene_ser_exacto_decimal", que=_v(que), t=repr(t)))
+        raise _bad(_m("dd.d2.motor.tiene_ser_exacto_decimal", que=_v(que), t=_campo(t, repr)))
     try:
         d = Decimal(str(t).strip()) if isinstance(t, str) else Decimal(t)
     except ArithmeticError:
@@ -167,7 +169,9 @@ class Puerta:
         if self.tipo in V.BIESTABLES:
             n = len(V.BIESTABLES[self.tipo]) + 1 + (2 if self.asincronas else 0)
             if len(self.entradas) != n:
-                raise _bad(_junto(_m("dd.d2.motor.b2.lleva_entradas_datos_clk", id=_v(self.id), tipo=_v(self.tipo), n=_v(n)), ", PRE', CLR')" if self.asincronas else ")"))
+                raise _bad(_junto(_m("dd.d2.motor.b2.lleva_entradas_datos_clk", id=_v(self.id), tipo=_v(self.tipo),
+                                     n=_v(n)),
+                                  ", PRE', CLR')" if self.asincronas else ")"))
             if self.flanco not in V.FLANCOS:
                 raise _bad(_m("dd.d2.motor.flanco_asc_desc", id=_v(self.id), flanco=_v(self.flanco)))
             if self.modelo != "inercial":
@@ -411,7 +415,7 @@ class Simulador:
             return nominal
         d = self._retardo_de(p, nuevo, nominal)
         if not isinstance(d, Decimal) or not d.is_finite() or d < 0:
-            raise _bad(_m("dd.d2.motor.retardo_tiene_dar_decimal", id=_v(p.id), d=repr(d)))
+            raise _bad(_m("dd.d2.motor.retardo_tiene_dar_decimal", id=_v(p.id), d=_campo(d, repr)))
         return d
 
     # -- cola --------------------------------------------------------------------------------
@@ -666,7 +670,8 @@ class Simulador:
         ultimo, n = self._delta
         n = n + 1 if t == ultimo else 1
         if n > self.max_delta:
-            raise _dom("INVALID_CYCLE", _m("dd.d2.motor.mas_eventos_t_bucle", max_delta=_v(self.max_delta), t=_v(t), cond=_v(cond)))
+            raise _dom("INVALID_CYCLE",
+                       _m("dd.d2.motor.mas_eventos_t_bucle", max_delta=_v(self.max_delta), t=_v(t), cond=_v(cond)))
         self._delta = (t, n)
         self._procesados += 1
         self.ahora = t
@@ -742,7 +747,8 @@ def circuito_a_dict(c: Circuito) -> dict:
         "puertas": [{"id": p.id, "tipo": p.tipo, "entradas": list(p.entradas), "salida": p.salida,
                      "tplh": T(p.tplh), "tphl": T(p.tphl), "modelo": p.modelo, "tcd": T(p.tcd),
                      "laxa": p.laxa, "od": p.od, **({"flanco": p.flanco, "asincronas": p.asincronas}
-                                                    if p.es_biestable else {})} for p in sorted(c.puertas.values(), key=lambda p: p.id)],
+                                                    if p.es_biestable else {})} for p in sorted(c.puertas.values(),
+                                                                                                key=lambda p: p.id)],
         "estimulos": [{"id": e.id, "red": e.red, "cambios": [[T(t), v] for t, v in e.cambios]}
                       for e in sorted(c.estimulos.values(), key=lambda e: e.id)],
     }

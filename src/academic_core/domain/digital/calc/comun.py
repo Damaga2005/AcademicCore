@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
@@ -98,7 +99,7 @@ def entero(x, que: str | None = None, lo: int | None = None, hi: int | None = No
         try:
             v = int(s, 0) if s.lower().startswith(("0x", "0b", "0o", "-0x", "-0b", "-0o")) else int(s)
         except ValueError:
-            raise error(_m("calc.e.no_entero", que=que, x=str(x))) from None
+            raise error(_m("calc.e.no_entero", que=que, x=_campo(x))) from None
     if lo is not None and v < lo:
         raise error(_m("calc.e.minimo", que=que, lo=lo))
     if hi is not None and v > hi:
@@ -120,9 +121,9 @@ def racional(x, que: str | None = None) -> Fraction:
             return Fraction(int(a), int(b))
         d = Decimal(s)
     except (InvalidOperation, ValueError, ZeroDivisionError):
-        raise error(_m("calc.e.no_numero", que=que, x=str(x))) from None
+        raise error(_m("calc.e.no_numero", que=que, x=_campo(x))) from None
     if not d.is_finite():
-        raise error(_m("calc.e.no_finito", que=que, x=str(x)))
+        raise error(_m("calc.e.no_finito", que=que, x=_campo(x)))
     return Fraction(d)
 
 

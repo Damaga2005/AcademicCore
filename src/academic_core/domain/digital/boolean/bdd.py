@@ -157,7 +157,8 @@ class BDD:
                 continue
             if isinstance(x, Var):
                 if x.name not in self.nivel:
-                    raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.bdd.variable_no_esta_orden", name=_v(x.name)))
+                    raise _err(ValidationError, "INVALID_EXPR",
+                               _m("dd.bool.bdd.variable_no_esta_orden", name=_v(x.name)))
                 memo[x] = self.var(x.name)
                 continue
             hijos = x.children
@@ -194,7 +195,8 @@ class BDD:
             return self.o(self.no(vs[0]), vs[1])
         if t is Iff:
             return self.no(self.xor(vs[0], vs[1]))
-        raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.bdd.operador_sin_bdd", name=_v(t.__name__)))  # pragma: no cover
+        raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.bdd.operador_sin_bdd",
+                                                       name=_v(t.__name__)))  # pragma: no cover
 
     # -- consultas -----------------------------------------------------------------------
     def tamano(self, f: int) -> int:

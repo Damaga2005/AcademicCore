@@ -39,6 +39,7 @@ from academic_core.domain.digital.mensajes import (
     registrar,
 )
 from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.digital.seq import asincrono as A
@@ -394,7 +395,8 @@ TEXTOS = {
                             "bajar el reloj.",
     "app.seq.b.me.igual": "Con estas entradas el de puertas y el de flanco de bajada coinciden.",
     # añadidas con el convertidor (DL-13 corte 21)
-    "app.seq.a.traza_e0_verificacion_reproduccion": "Traza E0 {operation} · {v}… · verificación {value} · reproducción {rep}",
+    "app.seq.a.traza_e0_verificacion_reproduccion": "Traza E0 {operation} · {v}… · verificación {value} · reproducción "
+                                                    "{rep}",
     # añadidas con el convertidor (DL-13 corte 21)
 }
 registrar(TEXTOS)
@@ -441,7 +443,7 @@ class Diagrama:
         try:
             d = json_seguro.cargar(texto)
         except (TypeError, ValueError) as exc:
-            raise _bad(_m("app.seq.f.e.json", msg=str(exc))) from None
+            raise _bad(_m("app.seq.f.e.json", msg=_campo(exc))) from None
         if not isinstance(d, dict) or d.get("schema") != SCHEMA:
             raise _bad(_m("app.seq.f.e.esquema", s=SCHEMA))
         try:
@@ -454,7 +456,7 @@ class Diagrama:
                       "salida": None if a.get("salida") is None else str(a["salida"])}
                      for a in d["arcos"]])
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
-            raise _bad(_m("app.seq.f.e.incompleto", msg=str(exc))) from None
+            raise _bad(_m("app.seq.f.e.incompleto", msg=_campo(exc))) from None
         if len(g.estados) > MAX_ESTADOS_DIAGRAMA:
             raise _bad(_m("app.seq.f.e.max_estados", n=MAX_ESTADOS_DIAGRAMA))
         return g
@@ -477,9 +479,9 @@ class Diagrama:
     def renombrar(self, viejo: str, nuevo: str) -> None:
         F._nombre(nuevo, _m("fsm.que.estado"))
         if viejo not in self.estados:
-            raise _bad(_m("app.seq.f.e.no_existe", e=str(viejo)))
+            raise _bad(_m("app.seq.f.e.no_existe", e=_campo(viejo)))
         if nuevo != viejo and nuevo in self.estados:
-            raise _bad(_m("app.seq.f.e.ya_existe", e=str(nuevo)))
+            raise _bad(_m("app.seq.f.e.ya_existe", e=_campo(nuevo)))
         self.estados = {(nuevo if k == viejo else k): v for k, v in self.estados.items()}
         for a in self.arcos:
             a["origen"] = nuevo if a["origen"] == viejo else a["origen"]
@@ -496,7 +498,7 @@ class Diagrama:
     def nuevo_arco(self, origen: str, destino: str, condicion: str, salida: str | None = None) -> None:
         for e in (origen, destino):
             if e not in self.estados:
-                raise _bad(_m("app.seq.f.e.no_existe", e=str(e)))
+                raise _bad(_m("app.seq.f.e.no_existe", e=_campo(e)))
         cond = str(condicion).replace(" ", "")
         if len(cond) != len(self.entradas) or set(cond) - set("01-"):
             raise _bad(_m("app.seq.f.e.condicion", n=len(self.entradas)))
@@ -591,7 +593,7 @@ def plantillas() -> list[str]:
 
 def plantilla(nombre: str) -> F.FSM:
     if nombre not in P.PLANTILLAS:
-        raise _bad(_m("app.seq.f.e.plantilla", n=str(nombre)))
+        raise _bad(_m("app.seq.f.e.plantilla", n=_campo(nombre)))
     return P.PLANTILLAS[nombre]()
 
 
@@ -617,10 +619,11 @@ def minimizacion(texto: str) -> tuple[str, str]:
         lin.append(_m("app.seq.f.min.grande"))
     clases_t = sorted(tuple(c) for c in F.clases_desde_pares(m.estados, ti.equivalentes))
     coinciden = clases_t == sorted(tuple(c) for c in mi.clases)
-    lin += ['', _m("app.seq.f.min.clases", marca='✔' if coinciden else '✘', c=' '.join('{' + ', '.join(c) + '}' for c in mi.clases))]
+    lin += ['', _m("app.seq.f.min.clases", marca='✔' if coinciden else '✘',
+                   c=' '.join('{' + ', '.join(c) + '}' for c in mi.clases))]
     cx = F.distinguir(m, mi.reducida)
     lin.append(_m("app.seq.f.min.reducida_ok") if cx is None
-               else _m("app.seq.f.min.reducida_no", cx=str(cx)))
+               else _m("app.seq.f.min.reducida_no", cx=_campo(cx)))
     return lineas(lin), a_texto(mi.reducida)
 
 
@@ -662,7 +665,9 @@ def sintesis(texto: str, codificacion: str = "binario", biestable: str = "D",
     lin += ['', _m("app.seq.f.sin.ecuaciones")]
     ecs = {f: S.ecuacion_texto(e) for f, e in s.ecuaciones.items()}
     lin += [f"  {f} = {t}" for f, t in ecs.items()]
-    lin += ['', _m("app.seq.f.sin.verif_ok") if v.ok else _m("app.seq.f.sin.verif_no", d=str(v.discrepancias[:3])), _m("app.seq.f.sin.equiv_ok") if v.equivalente else _m("app.seq.f.sin.equiv_no", cx=str(v.contraejemplo))]
+    lin += ['', _m("app.seq.f.sin.verif_ok") if v.ok else _m("app.seq.f.sin.verif_no", d=_campo(v.discrepancias[:3])),
+            _m("app.seq.f.sin.equiv_ok") if v.equivalente else _m("app.seq.f.sin.equiv_no",
+                                                                                                                                                                             cx=_campo(v.contraejemplo))]
     rec = S.recuperacion(s)
     if rec:
         lin.append("")
@@ -676,7 +681,7 @@ def sintesis(texto: str, codificacion: str = "binario", biestable: str = "D",
         cx = distinguir_esquema(diseno, m)
         ok_dib = cx is None
         lin.append(_m("app.seq.f.sin.dibujo_ok") if ok_dib
-                   else _m("app.seq.f.sin.dibujo_no", cx=str(cx)))
+                   else _m("app.seq.f.sin.dibujo_no", cx=_campo(cx)))
     except ValidationError as exc:
         lin.append(_m("app.seq.f.sin.dibujo_nada", msg=detalle(exc)))
     return SintesisVista(lineas(lin), ecs, diseno, v.ok and v.equivalente and (ok_dib or diseno is None))
@@ -769,7 +774,8 @@ def por_que(texto: str, codificacion: str = "binario", biestable: str = "D",
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lin.append(junto(marca, " ", e.check.what, *((" (", e.check.detail, ")") if e.check.detail else ())))
-    lin.append(_m("app.seq.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
+    lin.append(_m("app.seq.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]),
+                  value=_v(tr.verification.status.value), rep=_v(rep)))
     return PorQueVista(tr, lineas(lin), rep)
 
 
@@ -880,7 +886,7 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
     if not ffs:
         raise _bad(_m("app.seq.t.e.sin_biestables"))
     if reloj not in els or els[reloj]["type"] != "INPUT":
-        raise _bad(_m("app.seq.c.e.reloj", r=str(reloj)))
+        raise _bad(_m("app.seq.c.e.reloj", r=_campo(reloj)))
     src = {(dd, p): ss for ss, dd, p in wires}
     latches = [f for f in ffs if els[f]["type"] == "DLATCH"]
     if latches:
@@ -898,7 +904,7 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
                 if s_ is None or els[s_]["type"] != "CONST1":
                     raise _bad(_m("app.seq.c.e.asincrona", f=f, nom=nom))
         if src.get((f, pins.index("CLK"))) != reloj:
-            raise _bad(_m("app.seq.c.e.dominio", f=f, r=str(reloj)))
+            raise _bad(_m("app.seq.c.e.dominio", f=f, r=_campo(reloj)))
     reposo, pulso = (0, 1) if activo == "asc" else (1, 0)
     entradas = sorted(k for k, e in els.items() if e["type"] == "INPUT" and k != reloj)
     salidas = sorted(k for k, e in els.items() if e["type"] == "OUTPUT")
@@ -911,7 +917,7 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
 
     def leer(v, que):
         if v not in ("0", "1"):
-            raise _bad(_m("app.seq.c.e.valor", que=que, v=str(v)))
+            raise _bad(_m("app.seq.c.e.valor", que=que, v=_campo(v)))
         return v
 
     ini = "".join(str(els[f].get("inicial", 0)) for f in ffs)
@@ -952,10 +958,10 @@ def distinguir_esquema(diseno, m: F.FSM, reloj: str = "CLK") -> list | None:
     iniciales). Entradas y salidas se emparejan por nombre (salida ``out_Y`` ↔ ``Y``)."""
     c = fsm_de_esquema(diseno, reloj)
     if list(c.entradas) != sorted(m.entradas):
-        raise _bad(_m("app.seq.c.e.entradas", c=str(list(c.entradas)), m=str(list(m.entradas))))
+        raise _bad(_m("app.seq.c.e.entradas", c=_campo(list(c.entradas)), m=_campo(list(m.entradas))))
     orden_s = [f"out_{y}" if f"out_{y}" in c.salidas else y for y in m.salidas]
     if sorted(orden_s) != list(c.salidas):
-        raise _bad(_m("app.seq.c.e.salidas", c=str(list(c.salidas)), m=str(list(m.salidas))))
+        raise _bad(_m("app.seq.c.e.salidas", c=_campo(list(c.salidas)), m=_campo(list(m.salidas))))
     # reordenar las entradas de la FSM como las del esquema (alfabético) y sus salidas
     perm_e = [list(m.entradas).index(x) for x in c.entradas]
     perm_s = [list(c.salidas).index(o) for o in orden_s]
@@ -1055,7 +1061,7 @@ def memoria(organizacion: str, chip: str = "", lineas: str = "") -> str:
         a = MEM.ampliacion(chip, o)
         datos = {"ch": a.chip.texto(), "par": a.en_paralelo, "b": a.bancos, "n": a.chips,
                  "l0": a.lineas_comunes[0], "l1": a.lineas_comunes[-1]}
-        lin.append(_m("app.seq.b.mem.chips", dec=str(a.decodificador),
+        lin.append(_m("app.seq.b.mem.chips", dec=_campo(a.decodificador),
                       ld=", ".join(a.lineas_decodificador), **datos) if a.decodificador
                    else _m("app.seq.b.mem.chips_sin", **datos))
     if lineas.strip():
@@ -1774,7 +1780,8 @@ def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
         lin.append(_m("app.seq.t.r.setup_cab"))
         lin += [_m("app.seq.t.r.setup", o=r.origen, d=r.destino, v=c(r.valor), det=r.detalle) for r in inf.setup]
         lin.append(_m("app.seq.t.r.hold_cab"))
-        lin += [_m("app.seq.t.holgura_ok" if r.valor >= 0 else "app.seq.t.holgura_mal", o=r.origen, d=r.destino, h=c(r.valor)) for r in inf.hold]
+        lin += [_m("app.seq.t.holgura_ok" if r.valor >= 0 else "app.seq.t.holgura_mal", o=r.origen, d=r.destino,
+                   h=c(r.valor)) for r in inf.hold]
     if per is not None and inf.setup:
         peor = max(r.valor for r in inf.setup)
         lin.append(_m("app.seq.t.r.con_t_ok" if per >= peor else "app.seq.t.r.con_t_mal",

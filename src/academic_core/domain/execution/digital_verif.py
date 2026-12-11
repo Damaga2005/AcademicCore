@@ -53,14 +53,25 @@ from academic_core.errors import AcademicCoreError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    "ex.verif.w.nada": "(nada)",
+    "ex.verif.w.pasa": "pasa",
+    "ex.verif.w.falla": "falla",
+    "ex.verif.w.difieren": "difieren",
+    "ex.verif.w.equivalentes": "equivalentes",
+    "ex.verif.w.detecta": "Detecta {lista}",
+    "ex.verif.w.redundantes": "Redundantes: {lista}",
     "ex.verif.tipo_bloque_sin_evaluador": "tipo de bloque {t} sin evaluador independiente",
     "ex.verif.motor_rechazo_datos": "El motor rechazó los datos",
     "ex.verif.comparan_dos_tablas_fila": "Se comparan las dos tablas fila a fila",
-    "ex.verif.circuito_mas_hondo_expresion": "El circuito es más hondo que una expresión: en cada fila se evalúa puerta a puerta y se compara con la función escrita.",
-    "ex.verif.cada_parte_tabula_sobre": "Cada parte se tabula sobre todas las filas a la vez (máscaras de bits); una fila difiere si alguna salida vale distinto.",
+    "ex.verif.circuito_mas_hondo_expresion": "El circuito es más hondo que una expresión: en cada fila se evalúa "
+                                             "puerta a puerta y se compara con la función escrita.",
+    "ex.verif.cada_parte_tabula_sobre": "Cada parte se tabula sobre todas las filas a la vez (máscaras de bits); una "
+                                        "fila difiere si alguna salida vale distinto.",
     "ex.verif.bdd_miter_xor_dos": "BDD del miter (XOR de las dos partes)",
-    "ex.verif.si_bdd_miter_constante": "Si el BDD del miter es la constante 0, ninguna fila distingue las partes; si no, su camino de menor índice a 1 es el contraejemplo.",
-    "ex.verif.si_miter_no_tiene": "Si el miter no tiene solución, las partes son equivalentes; si la tiene, se busca la de menor índice.",
+    "ex.verif.si_bdd_miter_constante": "Si el BDD del miter es la constante 0, ninguna fila distingue las partes; si "
+                                       "no, su camino de menor índice a 1 es el contraejemplo.",
+    "ex.verif.si_miter_no_tiene": "Si el miter no tiene solución, las partes son equivalentes; si la tiene, se busca "
+                                  "la de menor índice.",
     "ex.verif.primera_red_comun_difiere": "Primera red común que difiere: {primera_red_distinta}",
     "ex.verif.contraejemplo_distingue_dos_partes": "el contraejemplo distingue las dos partes (oráculo independiente)",
     "ex.verif.enumeracion_todas_filas": "enumeración de todas las filas",
@@ -68,14 +79,19 @@ TEXTOS = {
     "ex.verif.primera_fila_difiere": " (primera fila que difiere)",
     "ex.verif.filas_difieren": "{n} filas difieren",
     "ex.verif.vectores_simulados": "{n} vectores simulados con {motor}",
-    "ex.verif.cada_vector_fija_entradas": "Cada vector fija las entradas; se simula el circuito y se compara cada salida esperada con la obtenida (X: no se comprueba).",
+    "ex.verif.cada_vector_fija_entradas": "Cada vector fija las entradas; se simula el circuito y se compara cada "
+                                          "salida esperada con la obtenida (X: no se comprueba).",
     "ex.verif.frente_evaluador_puertas_propio": "{motor} frente al evaluador de puertas propio",
-    "ex.verif.siempre_p_q_falla": "«Siempre que P, Q» falla solo si hay una combinación con P = 1 y Q = 0: se busca una solución de P·Q'.",
+    "ex.verif.siempre_p_q_falla": "«Siempre que P, Q» falla solo si hay una combinación con P = 1 y Q = 0: se busca "
+                                  "una solución de P·Q'.",
     "ex.verif.enumeracion_filas_primera_p": "enumeración de las {v} filas (primera con P = 1 y Q = 0)",
     "ex.verif.filas_violan": "{n} filas violan",
     "ex.verif.fallos_stuck_at_2": "{n} fallos stuck-at (2 por red)",
-    "ex.verif.cada_fallo_pendiente_busca": "Para cada fallo pendiente se busca, con un miter entre el circuito bueno y el que tiene la red forzada, una entrada que los distinga; ese vector se simula con los demás fallos pendientes.",
-    "ex.verif.ninguna_entrada_distingue_circuito": "Ninguna entrada distingue el circuito bueno del que tiene el fallo: esa lógica no influye en las salidas.",
+    "ex.verif.cada_fallo_pendiente_busca": "Para cada fallo pendiente se busca, con un miter entre el circuito bueno y "
+                                           "el que tiene la red forzada, una entrada que los distinga; ese vector se "
+                                           "simula con los demás fallos pendientes.",
+    "ex.verif.ninguna_entrada_distingue_circuito": "Ninguna entrada distingue el circuito bueno del que tiene el "
+                                                   "fallo: esa lógica no influye en las salidas.",
     "ex.verif.cada_fallo_detectado_cambia": "cada fallo detectado cambia una salida con su vector (inyección propia)",
     "ex.verif.redundantes_no_detectan_ninguna": "los redundantes no se detectan con ninguna entrada",
     "ex.verif.redundantes_no_detectan_ninguna_2": "los redundantes no se detectan con ninguna de las {v} entradas",
@@ -381,11 +397,14 @@ def explicar_equivalencia(entradas: Sequence[tuple[str, str]], ejecutar) -> Exec
     if r.equivalentes is False:
         cx = r.contraejemplo
         partes = [_m("ex.verif.a.salida_primera_segunda", s=_v(s), a=_v(a), b=_v(b)) for s, (a, b) in r.valores.items()]
-        prev = rec.event(EventKind.STEP, _corta(_m("ex.verif.a.contraejemplo_fila", fila=_v(r.fila), bits=_v(r.bits), v=_v(_asig(nombres, cx)))),
+        prev = rec.event(EventKind.STEP, _corta(_m("ex.verif.a.contraejemplo_fila", fila=_v(r.fila), bits=_v(r.bits),
+                                                   v=_v(_asig(nombres, cx)))),
                          refs=(prev,), why=_corta("; ".join(partes)),
                          values=(("fila", _n(r.fila)),))
         if r.primera_red_distinta:
-            prev = rec.event(EventKind.STEP, _m("ex.verif.primera_red_comun_difiere", primera_red_distinta=_v(r.primera_red_distinta)), refs=(prev,))
+            prev = rec.event(EventKind.STEP,
+                             _m("ex.verif.primera_red_comun_difiere", primera_red_distinta=_v(r.primera_red_distinta)),
+                             refs=(prev,))
     veredicto = {True: "equivalentes", False: "difieren", None: _m("ex.verif.a.no_concluyente")}[r.equivalentes]
     res = rec.event(EventKind.RESULT, _corta(r.sello), refs=(prev,),
                     values=(("veredicto", _txt(veredicto)),),
@@ -405,7 +424,8 @@ def explicar_equivalencia(entradas: Sequence[tuple[str, str]], ejecutar) -> Exec
         rec.check(que, _txt(_m("ex.verif.a.sin_enumerar")), _txt(veredicto), None, refs=(res,),
                   detail=_m("ex.verif.b.variables", n=_v(len(nombres)), max_exhaustivo=_v(MAX_EXHAUSTIVO)))
     elif r.equivalentes is None:
-        rec.check(que, _txt("difieren" if malas else "equivalentes"), _txt(veredicto), None,
+        rec.check(que, _txt(_m("ex.verif.w.difieren") if malas else _m("ex.verif.w.equivalentes")), _txt(veredicto),
+                  None,
                   refs=(res,), detail=_m("ex.verif.a.motor_no_concluyo_enumeracion"))
     else:
         esperado = _m("ex.verif.b.fila", fila=_v(r.fila)) if r.equivalentes is False else _m("ex.verif.a.ninguna_fila")
@@ -433,8 +453,9 @@ def explicar_banco(entradas: Sequence[tuple[str, str]], ejecutar) -> ExecutionTr
         esp = " ".join(f"{k}={'X' if v is None else v}" for k, v in rv.vector.esperadas)
         obt = " ".join(f"{k}={v}" for k, v in rv.obtenidas if k in dict(rv.vector.esperadas)) \
             or " ".join(f"{k}={v}" for k, v in rv.obtenidas)
-        titulo = _m("ex.verif.b.vector", indice=_v(rv.indice), ent=_v(ent), v=_v('pasa' if rv.ok else 'falla'))
-        why = _m("ex.verif.a.esperado_obtenido", v=_v(esp or '(nada)'), obt=_v(obt))
+        titulo = _m("ex.verif.b.vector", indice=_v(rv.indice), ent=_v(ent),
+                    v=_m("ex.verif.w.pasa") if rv.ok else _m("ex.verif.w.falla"))
+        why = _m("ex.verif.a.esperado_obtenido", v=esp or _m("ex.verif.w.nada"), obt=_v(obt))
         if rv.fallos:
             why = _junto(why, _m("ex.verif.b.difieren", v=_v(', '.join(rv.fallos))))
         rec.event(EventKind.STEP, _corta(titulo), refs=(base,), why=_corta(why),
@@ -480,9 +501,11 @@ def explicar_asercion(entradas: Sequence[tuple[str, str]], ejecutar) -> Executio
     prev = rec.event(EventKind.STEP, _corta(_m("ex.verif.b.pq_frente_0", v=_v(to_text(and_(p, Not(q)))))),
                      refs=(base,), why=_corta(_m("ex.verif.b.metodo_2", metodo=_v(r.metodo), detalle=_v(r.detalle))))
     if r.equivalentes is False:
-        prev = rec.event(EventKind.STEP, _corta(_m("ex.verif.a.contraejemplo_fila_p_1", fila=_v(r.fila), v=_v(_asig(nombres, r.contraejemplo)))),
+        prev = rec.event(EventKind.STEP, _corta(_m("ex.verif.a.contraejemplo_fila_p_1", fila=_v(r.fila),
+                                                   v=_v(_asig(nombres, r.contraejemplo)))),
                          refs=(prev,), values=(("fila", _n(r.fila)),))
-    veredicto = {True: _m("ex.verif.a.cumple"), False: _m("ex.verif.a.no_cumple"), None: _m("ex.verif.a.no_concluyente")}[r.equivalentes]
+    veredicto = {True: _m("ex.verif.a.cumple"), False: _m("ex.verif.a.no_cumple"),
+                 None: _m("ex.verif.a.no_concluyente")}[r.equivalentes]
     res = rec.event(EventKind.RESULT, _corta(a.sello), refs=(prev,),
                     values=(("veredicto", _txt(veredicto)),),
                     result=_txt(veredicto + (f" en {r.bits}" if r.equivalentes is False else "")))
@@ -520,17 +543,21 @@ def explicar_atpg(entradas: Sequence[tuple[str, str]], ejecutar) -> ExecutionTra
         dets = [f.nombre for f, i in inf.detectados if i == k]
         bits = " ".join(f"{e}={v[e]}" for e in inf.entradas)
         rec.event(EventKind.STEP, _corta(_m("ex.verif.b.vector_2", k=_v(k), bits=_v(bits))), refs=(base,),
-                  why=_corta("Detecta " + ", ".join(dets)), values=(("vector", _n(k)),))
+                  why=_corta(_m("ex.verif.w.detecta", lista=", ".join(dets))), values=(("vector", _n(k)),))
     if inf.redundantes:
-        rec.event(EventKind.STEP, _corta("Redundantes: " + ", ".join(f.nombre for f in inf.redundantes)),
+        rec.event(EventKind.STEP, _corta(_m("ex.verif.w.redundantes",
+                                            lista=", ".join(f.nombre for f in inf.redundantes))),
                   refs=(base,), why=_m("ex.verif.ninguna_entrada_distingue_circuito"))
     if inf.no_concluyentes:
-        rec.event(EventKind.WARNING, _corta(_junto(_m("ex.verif.a.no_concluyentes"), ", ".join(f.nombre for f in inf.no_concluyentes))),
+        rec.event(EventKind.WARNING, _corta(_junto(_m("ex.verif.a.no_concluyentes"),
+                                                   ", ".join(f.nombre for f in inf.no_concluyentes))),
                   refs=(base,))
-    res = rec.event(EventKind.RESULT, _m("ex.verif.b.cobertura", cobertura_texto=_v(inf.cobertura_texto)), refs=(rec.last,),
+    res = rec.event(EventKind.RESULT, _m("ex.verif.b.cobertura", cobertura_texto=_v(inf.cobertura_texto)),
+                    refs=(rec.last,),
                     values=(("detectados", _n(len(inf.detectados))),
                             ("redundantes", _n(len(inf.redundantes)))),
-                    result=_txt(_m("ex.verif.a.detectados_vectores", n=_v(len(inf.detectados)), n2=_v(len(inf.fallos)), n3=_v(len(inf.vectores)))))
+                    result=_txt(_m("ex.verif.a.detectados_vectores", n=_v(len(inf.detectados)), n2=_v(len(inf.fallos)),
+                                   n3=_v(len(inf.vectores)))))
     salidas = tuple(salidas)
 
     def sal(env, fallo=None):
@@ -546,7 +573,8 @@ def explicar_atpg(entradas: Sequence[tuple[str, str]], ejecutar) -> ExecutionTra
         n = len(inf.entradas)
         if n > MAX_EXHAUSTIVO:
             rec.check(_m("ex.verif.redundantes_no_detectan_ninguna"), _txt(_m("ex.verif.a.sin_enumerar")),
-                      _txt(0), None, refs=(res,), detail=_m("ex.verif.b.entradas", n=_v(n), max_exhaustivo=_v(MAX_EXHAUSTIVO)))
+                      _txt(0), None, refs=(res,), detail=_m("ex.verif.b.entradas", n=_v(n),
+                                                            max_exhaustivo=_v(MAX_EXHAUSTIVO)))
         else:
             todos = [_env(inf.entradas, i) for i in range(1 << n)]
             det = [f.nombre for f in inf.redundantes

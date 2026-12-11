@@ -52,8 +52,10 @@ TEXTOS = {
     "ex.d2.explicar_simulacion_necesita_circuito": "explicar_simulacion necesita un Circuito de DL-5",
     "ex.d2.horizonte_vacio_hasta_agotar": "Horizonte (vacío: hasta agotar los eventos)",
     "ex.d2.simulacion_dirigida_eventos_motor": "Simulación dirigida por eventos (motor DL-5)",
-    "ex.d2.orden_canonico_tiempo_secuencia": "Orden canónico (tiempo, secuencia); cada evento guarda el evento durante cuyo proceso se programó y las entradas con que se calculó.",
-    "ex.d2.detallan_cambios_traza_completa": "Se detallan {max_detalle} de {n} cambios; la traza completa está en digital-trace/2 (digest del resultado).",
+    "ex.d2.orden_canonico_tiempo_secuencia": "Orden canónico (tiempo, secuencia); cada evento guarda el evento durante "
+                                             "cuyo proceso se programó y las entradas con que se calculó.",
+    "ex.d2.detallan_cambios_traza_completa": "Se detallan {max_detalle} de {n} cambios; la traza completa está en "
+                                             "digital-trace/2 (digest del resultado).",
     "ex.d2.simulacion_cambios_red": "Simulación con {n} cambios de red",
     "ex.d2.entradas_cada_evento_estado": "entradas de cada evento = estado tras su causa",
     "ex.d2.simulacion_sin_registro_mismo": "simulación sin registro: mismo digest",
@@ -104,9 +106,11 @@ def explicar_simulacion(circuito: Circuito, hasta=None, nombres: dict | None = N
                  *sorted(circuito.estimulos.values(), key=lambda e: e.id)]
     for el in elementos[:MAX_CIRCUITO]:
         if hasattr(el, "tipo"):
-            t = (_m("ex.d2.a.puerta_tplh_tphl", id=_v(el.id), tipo=_v(el.tipo), v=_v(', '.join(el.entradas)), salida=_v(el.salida), tplh=_v(el.tplh), tphl=_v(el.tphl), modelo=_v(el.modelo)))
+            t = (_m("ex.d2.a.puerta_tplh_tphl", id=_v(el.id), tipo=_v(el.tipo), v=_v(', '.join(el.entradas)),
+                    salida=_v(el.salida), tplh=_v(el.tplh), tphl=_v(el.tphl), modelo=_v(el.modelo)))
         else:
-            t = _junto(_m("ex.d2.b.estimulo", id=_v(el.id), red=_v(el.red)), ", ".join(f"{v}@{x}" for x, v in el.cambios))
+            t = _junto(_m("ex.d2.b.estimulo", id=_v(el.id), red=_v(el.red)),
+                       ", ".join(f"{v}@{x}" for x, v in el.cambios))
         conductor_ev[el.id] = rec.event(EventKind.VALUE, _corta(t), refs=(ins[0],))
     if len(elementos) > MAX_CIRCUITO:
         rec.event(EventKind.WARNING, _m("ex.d2.a.circuito_resumido"), refs=(ins[0],),

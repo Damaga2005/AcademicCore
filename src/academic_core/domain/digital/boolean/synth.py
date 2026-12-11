@@ -41,6 +41,7 @@ from academic_core.domain.digital.boolean.expr import (
 )
 from academic_core.domain.digital.boolean.qm import Solucion, quine_mccluskey
 from academic_core.domain.digital.boolean.truth import truth_table
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import lineas as _lineas
@@ -60,14 +61,17 @@ TEXTOS = {
     "dd.bool.synth.sin_puertas": "sin puertas",
     "dd.bool.synth.informe": "Informe: {informe}",
     "dd.bool.synth.titulo": "Síntesis {objetivo}:",
-    "dd.bool.synth.puertas_entradas_puerta_niveles": "{puertas} puertas ({tipos}); {entradas} entradas de puerta; {niveles} niveles; fan-out máximo {fanout_max}; {literales} literales en la expresión",
+    "dd.bool.synth.puertas_entradas_puerta_niveles": "{puertas} puertas ({tipos}); {entradas} entradas de puerta; "
+                                                     "{niveles} niveles; fan-out máximo {fanout_max}; {literales} "
+                                                     "literales en la expresión",
     "dd.bool.synth.funcion_no_necesita_puertas": "la función no necesita puertas (constante o una variable sola)",
     "dd.bool.synth.red_no_cabe_editor": "la red no cabe en el editor (máximo 64 elementos)",
     "dd.bool.synth.objetivo_desconocido": "objetivo desconocido {objetivo}: {v}",
     "dd.bool.synth.fan_in_maximo_debe": "el fan-in máximo debe ser un entero ≥ 2",
     "dd.bool.synth.f_g_g_minima": "F = (G)', con G = {nombre_forma} mínima de F' (Quine-McCluskey sobre los ceros)",
     "dd.bool.synth.morgan_sobre_negacion_interior": "De Morgan sobre la negación interior",
-    "dd.bool.synth.cada_termino_negado_literal": "cada término negado es una {fam}; un literal x se niega con {fam2}(x, x)",
+    "dd.bool.synth.cada_termino_negado_literal": "cada término negado es una {fam}; un literal x se niega con "
+                                                 "{fam2}(x, x)",
     "dd.bool.synth.variables_negadas_x_x": "las variables negadas con {fam}(x, x)",
     "dd.bool.synth.paso_no_equivale": "el paso «{descripcion}» no equivale",
     "dd.bool.synth.red_no_implementa_funcion": "la red no implementa la función",
@@ -115,7 +119,9 @@ class Informe:
 
     def texto(self) -> str:
         tipos = ", ".join(f"{n} {t}" for t, n in self.por_tipo) or "ninguna"
-        return (_m("dd.bool.synth.puertas_entradas_puerta_niveles", puertas=_v(self.puertas), tipos=_v(tipos), entradas=_v(self.entradas), niveles=_v(self.niveles), fanout_max=_v(self.fanout_max), literales=_v(self.literales)))
+        return (_m("dd.bool.synth.puertas_entradas_puerta_niveles", puertas=_v(self.puertas), tipos=_v(tipos),
+                   entradas=_v(self.entradas), niveles=_v(self.niveles), fanout_max=_v(self.fanout_max),
+                   literales=_v(self.literales)))
 
 
 @dataclass(frozen=True)
@@ -302,7 +308,8 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
                criterio: str = "literales", not_gratis: bool = True) -> Sintesis:
     """Red de puertas para la función, desde su mínimo certificado."""
     if objetivo not in OBJETIVOS_SINTESIS:
-        raise _bad(_m("dd.bool.synth.objetivo_desconocido", objetivo=repr(objetivo), v=_v(', '.join(OBJETIVOS_SINTESIS))))
+        raise _bad(_m("dd.bool.synth.objetivo_desconocido", objetivo=_campo(objetivo, repr),
+                      v=_v(', '.join(OBJETIVOS_SINTESIS))))
     if fan_in is not None and (not isinstance(fan_in, int) or isinstance(fan_in, bool) or fan_in < 2):
         raise _bad(_m("dd.bool.synth.fan_in_maximo_debe"))
     nombres = tuple(nombres)
@@ -419,7 +426,8 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
               (("F", constante),) if constante is not None else ())
     for p in pasos:   # cada paso, verificado
         if not _iguales_en_cuidado(p.expr, F, nombres, cuidado):
-            raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.synth.paso_no_equivale", descripcion=_v(p.descripcion)))
+            raise _err(StepVerificationError, "INTERNAL",
+                       _m("dd.bool.synth.paso_no_equivale", descripcion=_v(p.descripcion)))
     if not _iguales_en_cuidado(red.exprs()["F"], F, nombres, cuidado):
         raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.synth.red_no_implementa_funcion"))
     tt_f = truth_table(F, nombres)

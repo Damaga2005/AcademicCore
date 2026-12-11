@@ -35,7 +35,8 @@ from academic_core.errors import ValidationError
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
     "dd.testbench.vectores_correctos": "✔ {n}/{n2} vectores correctos ({motor})",
-    "dd.testbench.vectores_fallan_primero_vale": "✘ {fallan} de {n} vectores fallan; el primero es el {indice} ({ent}): {s} vale {v} y se esperaba {v2}",
+    "dd.testbench.vectores_fallan_primero_vale": "✘ {fallan} de {n} vectores fallan; el primero es el {indice} "
+                                                 "({ent}): {s} vale {v} y se esperaba {v2}",
     "dd.testbench.estimulo_exhaustivo_admite_1": "el estímulo exhaustivo admite de 1 a {max_exhaustivo} entradas",
     "dd.testbench.1_vectores": "de 1 a {max_vectores} vectores",
     "dd.testbench.csv_necesita_cabecera_menos": "el CSV necesita una cabecera y al menos un vector",
@@ -110,7 +111,8 @@ class InformeBanco:
         ent = ", ".join(f"{k}={v}" for k, v in f.vector.entradas)
         ob, es = dict(f.obtenidas), dict(f.vector.esperadas)
         s = f.fallos[0]
-        return (_m("dd.testbench.vectores_fallan_primero_vale", fallan=_v(self.fallan), n=_v(n), indice=_v(f.indice), ent=_v(ent), s=_v(s), v=_v(ob[s]), v2=_v(es[s])))
+        return (_m("dd.testbench.vectores_fallan_primero_vale", fallan=_v(self.fallan), n=_v(n), indice=_v(f.indice),
+                   ent=_v(ent), s=_v(s), v=_v(ob[s]), v2=_v(es[s])))
 
     def tabla(self) -> str:
         out = []
@@ -118,7 +120,8 @@ class InformeBanco:
             ent = " ".join(f"{k}={v}" for k, v in r.vector.entradas)
             ob = " ".join(f"{k}={v}" for k, v in r.obtenidas)
             es = " ".join(f"{k}={'X' if v is None else v}" for k, v in r.vector.esperadas)
-            out.append(_m("dd.testbench.b.esperado", v=_v('✔' if r.ok else '✘'), indice=format(r.indice, '>4'), ent=_v(ent), ob=_v(ob), es=_v(es)))
+            out.append(_m("dd.testbench.b.esperado", v=_v('✔' if r.ok else '✘'), indice=format(r.indice, '>4'),
+                          ent=_v(ent), ob=_v(ob), es=_v(es)))
         return _lineas(out)
 
 
@@ -219,7 +222,8 @@ def ejecutar_diseno(elements: Mapping[str, Mapping], wires: Iterable,
     wires = list(wires)
     errores = [h for h in check_design(elements, wires) if h.gravedad == "error"]
     if errores:
-        raise _bad(_junto(_m("dd.testbench.circuito_tiene_errores_diseno"), _Compuesto((f"{h.elemento}: {h.mensaje}" for h in errores[:3]), "; ")))
+        raise _bad(_junto(_m("dd.testbench.circuito_tiene_errores_diseno"),
+                          _Compuesto((f"{h.elemento}: {h.mensaje}" for h in errores[:3]), "; ")))
     src = {(d, p): s for s, d, p in wires}
     ins = [e for e, d in elements.items() if d["type"] == "INPUT"]
 
@@ -274,7 +278,8 @@ class Asercion:
         if r.equivalentes:
             return _m("dd.testbench.cumple_siempre", txt=_v(txt), detalle=_v(r.detalle))
         asig = ", ".join(f"{v}={r.contraejemplo[v]}" for v in r.variables)
-        return _m("dd.testbench.no_cumple_da_pero", asig=_v(asig), v=_v(to_text(self.antecedente)), v2=_v(to_text(self.consecuente)))
+        return _m("dd.testbench.no_cumple_da_pero", asig=_v(asig), v=_v(to_text(self.antecedente)),
+                  v2=_v(to_text(self.consecuente)))
 
 
 def comprobar_asercion(antecedente: BoolExpr, consecuente: BoolExpr, metodo: str = "auto",

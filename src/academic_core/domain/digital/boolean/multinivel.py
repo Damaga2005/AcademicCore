@@ -43,12 +43,19 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.bool.multinivel.factorizacion_parte_suma_productos": "la factorización parte de una suma de productos de literales",
+    "dd.bool.multinivel.factorizacion_parte_suma_productos": "la factorización parte de una suma de productos de "
+                                                             "literales",
     "dd.bool.multinivel.mas_terminos": "más de {max_cubos} términos",
-    "dd.bool.multinivel.dos_niveles_f_literales": "Dos niveles: F = {v}  ({lit_dos_niveles} literales, {puertas_dos_niveles} puertas)\nMultinivel:  F = {v2}  ({lit_multinivel} literales, {puertas_multinivel} puertas)\n✔ Equivalentes (tabla). Factorización heurística (división algebraica por núcleos): no se garantiza la mínima.",
+    "dd.bool.multinivel.dos_niveles_f_literales": "Dos niveles: F = {v}  ({lit_dos_niveles} literales, "
+                                                  "{puertas_dos_niveles} puertas)\nMultinivel:  F = {v2}  "
+                                                  "({lit_multinivel} literales, {puertas_multinivel} puertas)\n✔ "
+                                                  "Equivalentes (tabla). Factorización heurística (división algebraica "
+                                                  "por núcleos): no se garantiza la mínima.",
     "dd.bool.multinivel.factorizacion_no_equivale": "la factorización no equivale",
-    "dd.bool.multinivel.literales_dos_niveles_separado": "Literales: {lit_antes} en dos niveles por separado → {lit_despues} con los nodos compartidos",
-    "dd.bool.multinivel.cada_salida_equivale_su": "✔ Cada salida equivale a su SOP de partida (tabla, sustituyendo los nodos)",
+    "dd.bool.multinivel.literales_dos_niveles_separado": "Literales: {lit_antes} en dos niveles por separado → "
+                                                         "{lit_despues} con los nodos compartidos",
+    "dd.bool.multinivel.cada_salida_equivale_su": "✔ Cada salida equivale a su SOP de partida (tabla, sustituyendo los "
+                                                  "nodos)",
     "dd.bool.multinivel.hace_falta_menos_funcion": "hace falta al menos una función",
     "dd.bool.multinivel.no_queda_letra_libre": "no queda una letra libre para nombrar los nodos",
     "dd.bool.multinivel.salida_no_equivale": "la salida {s} no equivale",
@@ -217,7 +224,10 @@ class Factorizacion:
     puertas_multinivel: int
 
     def explicacion(self) -> str:
-        return (_m("dd.bool.multinivel.dos_niveles_f_literales", v=_v(to_text(self.original)), lit_dos_niveles=_v(self.lit_dos_niveles), puertas_dos_niveles=_v(self.puertas_dos_niveles), v2=_v(to_text(self.factorizada)), lit_multinivel=_v(self.lit_multinivel), puertas_multinivel=_v(self.puertas_multinivel)))
+        return (_m("dd.bool.multinivel.dos_niveles_f_literales", v=_v(to_text(self.original)),
+                   lit_dos_niveles=_v(self.lit_dos_niveles), puertas_dos_niveles=_v(self.puertas_dos_niveles),
+                   v2=_v(to_text(self.factorizada)), lit_multinivel=_v(self.lit_multinivel),
+                   puertas_multinivel=_v(self.puertas_multinivel)))
 
 
 def _iguales(a: BoolExpr, b: BoolExpr) -> bool:
@@ -250,7 +260,8 @@ class Multinivel:
     def explicacion(self) -> str:
         out = [f"{n} = {to_text(e)}" for n, e in self.nodos]
         out += [f"{s} = {to_text(e)}" for s, e in self.salidas]
-        out.append(_m("dd.bool.multinivel.literales_dos_niveles_separado", lit_antes=_v(self.lit_antes), lit_despues=_v(self.lit_despues)))
+        out.append(_m("dd.bool.multinivel.literales_dos_niveles_separado", lit_antes=_v(self.lit_antes),
+                      lit_despues=_v(self.lit_despues)))
         out.append(_m("dd.bool.multinivel.cada_salida_equivale_su"))
         return _lineas(out)
 

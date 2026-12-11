@@ -159,7 +159,7 @@ class DigitalIntercambioView(QWidget):
             return None
         self._tabla = tabla
         self.btn_al_editor.setEnabled(True)
-        self.estado_in.setText(TX.t("intercambio.tabla_entradas_salidas_importada", n=tabla.n, v=len(tabla.outputs)) + "".join(f"\n⚠ {a}" for a in avisos))
+        self.estado_in.setText(TX.t("intercambio.tabla_entradas_salidas_importada", n=tabla.n, v=len(tabla.outputs)) + "".join(f"\n⚠ {TX.mensaje(a)}" for a in avisos))
         return tabla
 
     def tabla_al_editor(self):
@@ -177,7 +177,7 @@ class DigitalIntercambioView(QWidget):
     @staticmethod
     def _resumen(imp, que) -> str:
         return TX.t("intercambio.elementos", que=que, v=len(imp.diseno.elements)) + "".join(
-            f"\n⚠ {a}" for a in imp.avisos)
+            f"\n⚠ {TX.mensaje(a)}" for a in imp.avisos)
 
     def _abrir(self) -> None:
         ruta, _ = QFileDialog.getOpenFileName(self, "Abrir", "",
@@ -221,10 +221,10 @@ class DigitalIntercambioView(QWidget):
             from academic_core.ui.digital_imagen import esquema_pdf
             return esquema_pdf(d)
         if formato in ("md", "tex"):
-            return informe(d, formato, "esquema.svg" if formato == "md" else "esquema.pdf")
+            return informe(d, formato, "esquema.svg" if formato == "md" else "esquema.pdf", TX.mensaje)
         if formato == "html":
             from academic_core.ui.digital_svg import esquema_svg
-            return informe(d, "html", esquema_svg(d))
+            return informe(d, "html", esquema_svg(d), TX.mensaje)
         if formato == "informe_pdf":
             from academic_core.ui.digital_informe_pdf import informe_pdf
             return informe_pdf(d)

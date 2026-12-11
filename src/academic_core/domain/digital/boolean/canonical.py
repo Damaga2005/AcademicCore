@@ -33,6 +33,7 @@ from academic_core.domain.digital.boolean.truth import (
     truth_table,
 )
 from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import junto as _junto
@@ -53,21 +54,28 @@ TEXTOS = {
     "dd.bool.canonical.suma_miniterminos": "{name} = {v}, suma de los minitérminos",
     "dd.bool.canonical.variable_no_esta_orden": "la variable {v} no está en el orden de variables dado",
     "dd.bool.canonical.constante_no_hay_terminos": "Constante: no hay términos que expandir",
-    "dd.bool.canonical.expresion_no_suma_productos": "La expresión no es una suma de productos de literales; la forma canónica se obtiene de su tabla de verdad (",
-    "dd.bool.canonical.contiene_variable_su_negacion": "{txt} contiene una variable y su negación: vale 0 (X·X' = 0) y se quita",
+    "dd.bool.canonical.expresion_no_suma_productos": "La expresión no es una suma de productos de literales; la forma "
+                                                     "canónica se obtiene de su tabla de verdad (",
+    "dd.bool.canonical.contiene_variable_su_negacion": "{txt} contiene una variable y su negación: vale 0 (X·X' = 0) y "
+                                                       "se quita",
     "dd.bool.canonical.literal_repetido_xx_x": "{txt}: literal repetido, X·X = X",
-    "dd.bool.canonical.cada_termino_multiplica_x": "Cada término se multiplica por (X + X') = 1 por cada variable X que le falta",
-    "dd.bool.canonical.aplica_distributiva_cada_termino": "Se aplica la distributiva: cada término queda como suma de minitérminos",
+    "dd.bool.canonical.cada_termino_multiplica_x": "Cada término se multiplica por (X + X') = 1 por cada variable X "
+                                                   "que le falta",
+    "dd.bool.canonical.aplica_distributiva_cada_termino": "Se aplica la distributiva: cada término queda como suma de "
+                                                          "minitérminos",
     "dd.bool.canonical.quitan_miniterminos_repetidos_x": "Se quitan los minitérminos repetidos (X + X = X): ",
     "dd.bool.canonical.forma_canonica": "Forma canónica {v}",
     "dd.bool.canonical.suma_productos": "una suma de productos",
     "dd.bool.canonical.variable_no_esta_orden_2": "la variable {v} no está en el orden de variables dado",
     "dd.bool.canonical.constante_no_hay_sumas": "Constante: no hay sumas que expandir",
-    "dd.bool.canonical.expresion_no_producto_sumas": "La expresión no es un producto de sumas de literales; la forma canónica se obtiene de su tabla de verdad (",
-    "dd.bool.canonical.contiene_variable_su_negacion_2": "{txt} contiene una variable y su negación: vale 1 (X + X' = 1) y se quita",
+    "dd.bool.canonical.expresion_no_producto_sumas": "La expresión no es un producto de sumas de literales; la forma "
+                                                     "canónica se obtiene de su tabla de verdad (",
+    "dd.bool.canonical.contiene_variable_su_negacion_2": "{txt} contiene una variable y su negación: vale 1 (X + X' = "
+                                                         "1) y se quita",
     "dd.bool.canonical.literal_repetido_x_x": "{txt}: literal repetido, X + X = X",
     "dd.bool.canonical.cada_suma_le_anade": "A cada suma se le añade X·X' = 0 por cada variable X que le falta",
-    "dd.bool.canonical.aplica_distributiva_bc_b": "Se aplica la distributiva A + BC = (A + B)(A + C): cada suma queda como producto de maxitérminos",
+    "dd.bool.canonical.aplica_distributiva_bc_b": "Se aplica la distributiva A + BC = (A + B)(A + C): cada suma queda "
+                                                  "como producto de maxitérminos",
     "dd.bool.canonical.quitan_maxiterminos_repetidos_xx": "Se quitan los maxitérminos repetidos (X·X = X): ",
     "dd.bool.canonical.forma_canonica_2": "Forma canónica {v}",
     # añadidas con el convertidor (DL-13 corte 21)
@@ -127,7 +135,7 @@ def maxterm(i: int, names: Sequence[str]) -> BoolExpr:
 
 def _row(i: int, n: int) -> None:
     if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < (1 << n):
-        raise _bad(_m("dd.bool.canonical.fila_fuera_rango_0", i=repr(i), v=_v((1 << n) - 1)))
+        raise _bad(_m("dd.bool.canonical.fila_fuera_rango_0", i=_campo(i, repr), v=_v((1 << n) - 1)))
 
 
 def sop_canonica(table: TruthTable, output: str | None = None) -> BoolExpr:
@@ -184,9 +192,12 @@ def _verified(pasos: list[Paso], ref: TruthTable, output: str | None = None) -> 
         if p.expr is not None and p.fila is not None:
             got = truth_table(p.expr, ref.variables).minterms()
             if got != (p.fila,):
-                raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.canonical.paso_no_minitermino_m", descripcion=_v(p.descripcion), fila=_v(p.fila)))
+                raise _err(StepVerificationError, "INTERNAL",
+                           _m("dd.bool.canonical.paso_no_minitermino_m", descripcion=_v(p.descripcion),
+                              fila=_v(p.fila)))
         elif p.expr is not None and not _agrees(p.expr, ref, output):
-            raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.canonical.paso_no_equivalente_funcion", descripcion=_v(p.descripcion)))
+            raise _err(StepVerificationError, "INTERNAL",
+                       _m("dd.bool.canonical.paso_no_equivalente_funcion", descripcion=_v(p.descripcion)))
     return pasos
 
 
@@ -197,7 +208,10 @@ def tabla_a_funcion_pasos(table: TruthTable, output: str | None = None) -> list[
     name = output or table.outputs[table._o(output)]
     ones = table.minterms(output)
     dcs = table.dont_cares(output)
-    pasos = [Paso(_junto(_m("dd.bool.canonical.filas_1", name=_v(name)), ", ".join(map(str, ones)) or "ninguna", _m("dd.bool.canonical.indiferentes_toman_como_0", v=_v(', '.join(map(str, dcs)))) if dcs
+    pasos = [Paso(_junto(_m("dd.bool.canonical.filas_1", name=_v(name)), ", ".join(map(str, ones)) or "ninguna",
+                         _m("dd.bool.canonical.indiferentes_toman_como_0",
+                                                                                                                    v=_v(', '.join(map(str,
+                                                                                                                                       dcs)))) if dcs
                      else ""))]
     for i in ones:
         bits = "".join(map(str, table.bits(i)))
@@ -292,10 +306,13 @@ def expandir_a_canonica(expr: BoolExpr, variables_order: Sequence[str] | None = 
                     row |= bit << (len(names) - 1 - k)
                 expanded.append(row)
         # Or aplana y ordena; los repetidos se conservan hasta el paso de idempotencia.
-        pasos.append(Paso(_m("dd.bool.canonical.aplica_distributiva_cada_termino"), or_(*(minterm(i, names) for i in expanded))))
+        pasos.append(Paso(_m("dd.bool.canonical.aplica_distributiva_cada_termino"),
+                          or_(*(minterm(i, names) for i in expanded))))
         if len(set(expanded)) < len(expanded):
             reps = sorted({i for i in expanded if expanded.count(i) > 1})
-            pasos.append(Paso(_junto(_m("dd.bool.canonical.quitan_miniterminos_repetidos_x"), ", ".join(f"m{i}" for i in reps)), final))
+            pasos.append(Paso(_junto(_m("dd.bool.canonical.quitan_miniterminos_repetidos_x"),
+                                     ", ".join(f"m{i}" for i in reps)),
+                              final))
     pasos.append(Paso(_m("dd.bool.canonical.forma_canonica", v=_v(sigma_texto(ref.minterms()))), final))
     return final, _verified(pasos, ref)
 
@@ -367,7 +384,8 @@ def expandir_a_canonica_pos(expr: BoolExpr, variables_order: Sequence[str] | Non
             _, resto = expandir_a_canonica_pos(pos, names)
             return final, _verified(previos + resto[1:], ref)
         return final, _verified([
-            Paso(_junto(_m("dd.bool.canonical.expresion_no_producto_sumas"), pi_texto(ref.maxterms()), ")"), final)], ref)
+            Paso(_junto(_m("dd.bool.canonical.expresion_no_producto_sumas"), pi_texto(ref.maxterms()), ")"),
+                 final)], ref)
 
     pasos: list[Paso] = [Paso(_m("dd.bool.canonical.a.expresion_partida_producto_sumas"), expr)]
     clean: list[dict[str, int]] = []
@@ -414,7 +432,9 @@ def expandir_a_canonica_pos(expr: BoolExpr, variables_order: Sequence[str] | Non
                           and_(*(maxterm(i, names) for i in expanded))))
         if len(set(expanded)) < len(expanded):
             reps = sorted({i for i in expanded if expanded.count(i) > 1})
-            pasos.append(Paso(_junto(_m("dd.bool.canonical.quitan_maxiterminos_repetidos_xx"), ", ".join(f"M{i}" for i in reps)), final))
+            pasos.append(Paso(_junto(_m("dd.bool.canonical.quitan_maxiterminos_repetidos_xx"),
+                                     ", ".join(f"M{i}" for i in reps)),
+                              final))
     pasos.append(Paso(_m("dd.bool.canonical.forma_canonica_2", v=_v(pi_texto(ref.maxterms()))), final))
     return final, _verified(pasos, ref)
 

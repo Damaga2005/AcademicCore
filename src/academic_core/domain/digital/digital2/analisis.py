@@ -67,7 +67,8 @@ class Glitch:
 
     def texto(self, red: str) -> str:
         seq = ", ".join(f"{v} en t = {t}" for t, v in self.cambios)
-        return _m("dd.d2.analisis.glitch_tras_estimulo_t", tipo=_v(self.tipo), red=_v(red), desde=_v(self.desde), seq=_v(seq))
+        return _m("dd.d2.analisis.glitch_tras_estimulo_t", tipo=_v(self.tipo), red=_v(red), desde=_v(self.desde),
+                  seq=_v(seq))
 
 
 def glitches(traza: Traza, red: str, instantes: Iterable) -> list[Glitch]:

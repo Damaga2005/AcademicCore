@@ -37,6 +37,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
@@ -45,6 +46,8 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    "dd.msi.w.con": "con",
+    "dd.msi.w.sin": "sin",
     "dd.msi.tiene_ser_entero_entre": "{nombre} tiene que ser un entero entre {lo} y {hi}",
     "dd.msi.componente_no_tiene_pin": "el componente no tiene el pin {pin}",
     "dd.msi.puerta_sin_entradas": "puerta sin entradas",
@@ -60,10 +63,12 @@ TEXTOS = {
     "dd.msi.detector_paridad_bits": "detector de paridad {tipo} de {n} bits",
     "dd.msi.modo_rotar_logico_aritmetico": "modo: rotar, logico o aritmetico",
     "dd.msi.sentido_izquierda_derecha": "sentido: izquierda o derecha",
-    "dd.msi.desplazamiento_aritmetico_derecha_izquierda": "el desplazamiento aritmético es a la derecha (a la izquierda es el lógico)",
+    "dd.msi.desplazamiento_aritmetico_derecha_izquierda": "el desplazamiento aritmético es a la derecha (a la "
+                                                          "izquierda es el lógico)",
     "dd.msi.desplazador_barril_bits": "desplazador de barril de {n} bits ({modo}, {sentido})",
     "dd.msi.sumador_rizado_bits": "sumador de rizado de {n} bits",
-    "dd.msi.sumador_anticipacion_acarreo_bits": "sumador con anticipación de acarreo de {n} bits (bloques de {bloque}, {niveles} nivel(es))",
+    "dd.msi.sumador_anticipacion_acarreo_bits": "sumador con anticipación de acarreo de {n} bits (bloques de {bloque}, "
+                                                "{niveles} nivel(es))",
     "dd.msi.sumador_seleccion_acarreo_bits": "sumador de selección de acarreo de {n} bits (bloques de {bloque})",
     "dd.msi.sumador_restador_bits": "sumador/restador de {n} bits",
     "dd.msi.multiplicador_matriz_bits": "multiplicador en matriz de {n}×{n2} bits",
@@ -79,14 +84,16 @@ TEXTOS = {
     "dd.msi.mintermino_fuera_rango": "mintérmino fuera de rango en {nombre}: {m}",
     "dd.msi.mintermino_no_puede_ser": "{nombre}: un mintérmino no puede ser 1 e indiferente a la vez",
     "dd.msi.nombres_salida_repetidos_iguales": "nombres de salida repetidos o iguales a la entrada X",
-    "dd.msi.autocomprobacion_da_deberia_dar": "autocomprobación: {tipo} da {v} en {nombre} con {pin} = {i} y debería dar {e}; no se construye",
+    "dd.msi.autocomprobacion_da_deberia_dar": "autocomprobación: {tipo} da {v} en {nombre} con {pin} = {i} y debería "
+                                              "dar {e}; no se construye",
     "dd.msi.productos_salida": "los productos por salida",
     "dd.msi.necesita_productos_pal_solo": "{nombre} necesita {n} productos y la PAL solo tiene {terminos} por salida",
     "dd.msi.pal_entradas_productos_salida": "PAL de {n} entradas, {terminos} productos por salida",
     "dd.msi.bits_direccion": "los bits de dirección",
     "dd.msi.contenido_tiene_tener_palabras": "el contenido tiene que tener {v} palabras",
     "dd.msi.palabra_fuera_rango_0": "palabra fuera de rango: {v} (de 0 a {v2})",
-    "dd.msi.autocomprobacion_rom_da_direccion": "autocomprobación: la ROM da {v} en la dirección {v2} y debería dar {v3}; no se construye",
+    "dd.msi.autocomprobacion_rom_da_direccion": "autocomprobación: la ROM da {v} en la dirección {v2} y debería dar "
+                                                "{v3}; no se construye",
     "dd.msi.entradas_lista_nombres_distintos": "entradas: una lista de nombres distintos",
     "dd.msi.hace_falta_menos_funcion_2": "hace falta al menos una función",
     "dd.msi.variables_no_son_entradas": "{nombre}: variables que no son entradas: {v}",
@@ -104,7 +111,8 @@ TEXTOS = {
     "dd.msi.red_tiene_bucle": "la red tiene un bucle",
     "dd.msi.falta_entrada": "falta la entrada {nombre}",
     "dd.msi.tiene_ser_entero_0": "{nombre} tiene que ser un entero de 0 a {v}",
-    "dd.msi.componente_tiene_biestables_simulalo": "el componente tiene biestables: simúlalo por ciclos (simular_ciclos)",
+    "dd.msi.componente_tiene_biestables_simulalo": "el componente tiene biestables: simúlalo por ciclos "
+                                                   "(simular_ciclos)",
     "dd.msi.estado_no_valido": "estado no válido para {q}",
     "dd.msi.faltan_entradas": "faltan entradas: {v}",
     "dd.msi.bits_entrada": "los bits de entrada",
@@ -143,7 +151,8 @@ TEXTOS = {
     "dd.msi.a.paso": "el paso",
     "dd.msi.a.dividendo": "el dividendo",
     "dd.msi.a.divisor": "el divisor",
-    "dd.msi.a.parametros_ejemplo_entradas_salidas": "{tipo} — {doc}\nParámetros: {v}\nEjemplo {v2}: entradas {v3}; salidas {v4}; {num_puertas} puertas, {n} biestables.",
+    "dd.msi.a.parametros_ejemplo_entradas_salidas": "{tipo} — {doc}\nParámetros: {v}\nEjemplo {v2}: entradas {v3}; "
+                                                    "salidas {v4}; {num_puertas} puertas, {n} biestables.",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.msi.a.signo": "con signo",
     "dd.msi.a.ceros": "con ceros",
@@ -192,7 +201,7 @@ class Componente:
         for p in (*self.entradas, *self.salidas):
             if p.nombre == pin:
                 return [p.nombre] if p.anchura == 1 else [f"{p.nombre}{k}" for k in range(p.anchura)]
-        raise _bad(_m("dd.msi.componente_no_tiene_pin", pin=repr(pin)))
+        raise _bad(_m("dd.msi.componente_no_tiene_pin", pin=_campo(pin, repr)))
 
     @property
     def num_puertas(self) -> int:
@@ -418,7 +427,8 @@ def comparador(n: int, signo: bool = False) -> Componente:
     r.salida("MEN", [men])
     return r.componente("CMP", {"n": n, "signo": signo}, [("A", n), ("B", n)],
                         [("MAY", 1), ("IG", 1), ("MEN", 1)],
-                        _m("dd.msi.comparador_bits_signo", n=_v(n), v=_v('con' if signo else 'sin')))
+                        _m("dd.msi.comparador_bits_signo", n=_v(n),
+                           v=_m("dd.msi.w.con") if signo else _m("dd.msi.w.sin")))
 
 
 def generador_paridad(n: int, tipo: str = "par") -> Componente:
@@ -618,7 +628,8 @@ def sumador_cla(n: int, bloque: int = 4, niveles: int = 1) -> Componente:
             s += [r.ox(p[i + q], entra[q]) for q in range(j - i)]
             c = cs[-1]
         return s, (cb[-1] if niveles == 2 else c)
-    return _sumador("CLA", n, f, _m("dd.msi.sumador_anticipacion_acarreo_bits", n=_v(n), bloque=_v(bloque), niveles=_v(niveles)), bloque=bloque,
+    return _sumador("CLA", n, f, _m("dd.msi.sumador_anticipacion_acarreo_bits", n=_v(n), bloque=_v(bloque),
+                                    niveles=_v(niveles)), bloque=bloque,
                     niveles=niveles)
 
 
@@ -643,7 +654,8 @@ def sumador_seleccion(n: int, bloque: int = 4) -> Componente:
             s += [r.o(r.y(nc, x0), r.y(c, x1)) for x0, x1 in zip(s0, s1, strict=True)]
             c = r.o(r.y(nc, c0[-1]), r.y(c, c1[-1]))
         return s, c
-    return _sumador("CSEL", n, f, _m("dd.msi.sumador_seleccion_acarreo_bits", n=_v(n), bloque=_v(bloque)), bloque=bloque)
+    return _sumador("CSEL", n, f, _m("dd.msi.sumador_seleccion_acarreo_bits", n=_v(n), bloque=_v(bloque)),
+                    bloque=bloque)
 
 
 def sumador_restador(n: int) -> Componente:
@@ -877,11 +889,11 @@ def _funciones(n: int, funciones) -> list[tuple[str, list[int], list[int]]]:
         else:
             nombre, unos, indif = f
         if not isinstance(nombre, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,15}", nombre):
-            raise _bad(_m("dd.msi.nombre_salida_no_valido", nombre=repr(nombre)))
+            raise _bad(_m("dd.msi.nombre_salida_no_valido", nombre=_campo(nombre, repr)))
         unos, indif = list(unos), list(indif)
         for m in (*unos, *indif):
             if isinstance(m, bool) or not isinstance(m, int) or not 0 <= m < 1 << n:
-                raise _bad(_m("dd.msi.mintermino_fuera_rango", nombre=_v(nombre), m=repr(m)))
+                raise _bad(_m("dd.msi.mintermino_fuera_rango", nombre=_v(nombre), m=_campo(m, repr)))
         if set(unos) & set(indif):
             raise _bad(_m("dd.msi.mintermino_no_puede_ser", nombre=_v(nombre)))
         out.append((nombre, sorted(set(unos)), sorted(set(indif))))
@@ -913,7 +925,8 @@ def _validar_tabla(c: Componente, pin: str, esperado: dict[str, list[int | None]
     for nombre, tabla in esperado.items():
         for i, (o, e) in enumerate(zip(obt, tabla, strict=True)):
             if e is not None and o[nombre] != e:
-                raise _bad(_m("dd.msi.autocomprobacion_da_deberia_dar", tipo=_v(c.tipo), v=_v(o[nombre]), nombre=_v(nombre), pin=_v(pin), i=_v(i), e=_v(e)))
+                raise _bad(_m("dd.msi.autocomprobacion_da_deberia_dar", tipo=_v(c.tipo), v=_v(o[nombre]),
+                              nombre=_v(nombre), pin=_v(pin), i=_v(i), e=_v(e)))
     return c
 
 
@@ -979,7 +992,8 @@ def pal(n: int, funciones, terminos: int = 4) -> Componente:
     for nombre, unos, indif in fs:
         imps = list(quine_mccluskey(n, unos, indif, nombres=nombres).minima.implicantes) if unos else []
         if len(imps) > terminos:
-            raise _bad(_m("dd.msi.necesita_productos_pal_solo", nombre=_v(nombre), n=_v(len(imps)), terminos=_v(terminos)))
+            raise _bad(_m("dd.msi.necesita_productos_pal_solo", nombre=_v(nombre), n=_v(len(imps)),
+                          terminos=_v(terminos)))
         plano[nombre] = [t.patron for t in imps]
         prods = [_producto(r, x, nx, t, n) for t in imps]
         r.salida(nombre, [r.o(*prods) if prods else r.const(0)])
@@ -1001,7 +1015,7 @@ def rom(a: int, w: int, contenido) -> Componente:
         raise _bad(_m("dd.msi.contenido_tiene_tener_palabras", v=_v(1 << a)))
     for v in contenido:
         if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v < 1 << w:
-            raise _bad(_m("dd.msi.palabra_fuera_rango_0", v=repr(v), v2=_v((1 << w) - 1)))
+            raise _bad(_m("dd.msi.palabra_fuera_rango_0", v=_campo(v, repr), v2=_v((1 << w) - 1)))
     r = _Red()
     ad = r.entrada("A", a)
     na = [r.no(x) for x in ad]
@@ -1022,7 +1036,8 @@ def rom(a: int, w: int, contenido) -> Componente:
     obt = evaluar_lote(c, [{"A": i} for i in range(1 << a)])
     malos = [i for i in range(1 << a) if obt[i]["D"] != contenido[i]]
     if malos:
-        raise _bad(_m("dd.msi.autocomprobacion_rom_da_direccion", v=_v(obt[malos[0]]['D']), v2=_v(malos[0]), v3=_v(contenido[malos[0]])))
+        raise _bad(_m("dd.msi.autocomprobacion_rom_da_direccion", v=_v(obt[malos[0]]['D']), v2=_v(malos[0]),
+                      v3=_v(contenido[malos[0]])))
     return c
 
 
@@ -1338,7 +1353,7 @@ def simular_ciclos(c: Componente, pasos: Sequence[Mapping[str, int]],
     if estado is not None:
         for q, v in estado.items():
             if q not in est or v not in (0, 1):
-                raise _bad(_m("dd.msi.estado_no_valido", q=repr(q)))
+                raise _bad(_m("dd.msi.estado_no_valido", q=_campo(q, repr)))
             est[q] = v
     src = {(d, p): s for s, d, p in c.wires}
     out = []
@@ -1374,7 +1389,8 @@ def extension(n: int, m: int, signo: bool = True) -> Componente:
     alto = a[-1] if signo else r.const(0)
     r.salida("Y", a + [alto] * (m - n))
     return r.componente("SEXT", {"n": n, "m": m, "signo": signo}, [("A", n)], [("Y", m)],
-                        _m("dd.msi.a.extension_bits", v=_v(_m("dd.msi.a.signo") if signo else _m("dd.msi.a.ceros")), n=_v(n), m=_v(m)))
+                        _m("dd.msi.a.extension_bits", v=_v(_m("dd.msi.a.signo") if signo else _m("dd.msi.a.ceros")),
+                           n=_v(n), m=_v(m)))
 
 
 def registro_scan(n: int) -> Componente:
@@ -1474,6 +1490,13 @@ PLANTILLAS: dict[str, dict] = {
 }
 
 
+#: DL-13: la documentación de cada constructor del catálogo es el «qué hace» de su ayuda en el
+#: editor; se registra como plantilla ``dd.msi.doc.<TIPO>`` (el texto de la docstring en una
+#: línea, con las llaves dobladas) para que la ayuda salga en el idioma en uso.
+registrar({f"dd.msi.doc.{t}": " ".join((f.__doc__ or "").split()).replace("{", "{{").replace("}", "}}")
+           for t, f in CATALOGO.items()})
+
+
 def dividir_fijo(dividendo: str, divisor_: str) -> tuple[str, str]:
     """División sin signo en **coma fija** con el divisor de puertas (:func:`divisor`), como
     se hace a mano: los operandos en binario con punto (``"111001.000"``, ``"1100"``). Si el
@@ -1509,10 +1532,12 @@ def ayuda(tipo: str) -> str:
     """Ayuda de un tipo del catálogo para el editor: qué hace (la documentación del
     constructor), sus parámetros con los de ejemplo y los pines del ejemplo."""
     if tipo not in CATALOGO:
-        raise _bad(_m("dd.msi.componente_desconocido", tipo=repr(tipo)))
+        raise _bad(_m("dd.msi.componente_desconocido", tipo=_campo(tipo, repr)))
     import inspect
     f = CATALOGO[tipo]
     doc = " ".join((f.__doc__ or "").split())
     c = f(**PLANTILLAS[tipo])
     pines = lambda ps: ", ".join(f"{p.nombre}[{p.anchura}]" for p in ps)
-    return (_m("dd.msi.a.parametros_ejemplo_entradas_salidas", tipo=_v(tipo), doc=_v(doc), v=_v(inspect.signature(f)), v2=_v(PLANTILLAS[tipo]), v3=_v(pines(c.entradas)), v4=_v(pines(c.salidas)), num_puertas=_v(c.num_puertas), n=_v(len(c.biestables))))
+    return (_m("dd.msi.a.parametros_ejemplo_entradas_salidas", tipo=_v(tipo),
+               doc=_m(f"dd.msi.doc.{tipo}") if doc else doc, v=_v(inspect.signature(f)), v2=_v(PLANTILLAS[tipo]),
+               v3=_v(pines(c.entradas)), v4=_v(pines(c.salidas)), num_puertas=_v(c.num_puertas), n=_v(len(c.biestables))))

@@ -16,6 +16,9 @@ filas puede ser cualquiera (``to_csv`` en orden Gray también se lee).
 from __future__ import annotations
 
 from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.domain.digital.mensajes import campo as _campo
+from academic_core.domain.digital.mensajes import con_detalle as _con_detalle
+from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -50,7 +53,7 @@ MAX_TEXTO = 8_000_000
 
 def _bad(msg: str, linea: int | None = None) -> ValidationError:
     donde = _m("dd.fmt.tabla_csv.b.linea", linea=_v(linea)) if linea is not None else ""
-    return ValidationError(f"INVALID_CSV: {msg}{donde}")
+    return _con_detalle(ValidationError(f"INVALID_CSV: {msg}{donde}"), _junto(msg, donde))
 
 
 def leer_tabla_csv(texto: str, n_entradas: int | None = None) -> TruthTable:
@@ -94,7 +97,7 @@ def leer_tabla_csv(texto: str, n_entradas: int | None = None) -> TruthTable:
             raise _bad(_m("dd.fmt.tabla_csv.bits_variables_son_0"), num)
         m = int("".join(bits), 2)
         if celdas[0] != str(m):
-            raise _bad(_m("dd.fmt.tabla_csv.fila_dice_bits_son", v=repr(celdas[0]), m=_v(m)), num)
+            raise _bad(_m("dd.fmt.tabla_csv.fila_dice_bits_son", v=_campo(celdas[0], repr), m=_v(m)), num)
         if m in vistas:
             raise _bad(_m("dd.fmt.tabla_csv.combinacion_esta_repetida", m=_v(m)), num)
         vistas.add(m)
@@ -104,7 +107,7 @@ def leer_tabla_csv(texto: str, n_entradas: int | None = None) -> TruthTable:
             elif v.upper() == "X":
                 indif[j] |= 1 << m
             elif v != "0":
-                raise _bad(_m("dd.fmt.tabla_csv.valor_salida_0_1", v=repr(v)), num)
+                raise _bad(_m("dd.fmt.tabla_csv.valor_salida_0_1", v=_campo(v, repr)), num)
     try:
         return TruthTable(tuple(variables), tuple(salidas), tuple(unos), tuple(indif))
     except ValidationError as e:

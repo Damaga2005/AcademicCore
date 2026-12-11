@@ -47,15 +47,18 @@ TEXTOS = {
     "ex.fsm.tabla_estados": "Tabla de estados ({v}/{n})",
     "ex.fsm.no_pudo_leer_tabla": "No se pudo leer la tabla de estados",
     "ex.fsm.estados_inalcanzables_desde_inicial": "Estados inalcanzables desde el inicial: ",
-    "ex.fsm.conservan_minimizacion_pueden_ser": "Se conservan en la minimización (pueden ser equivalentes a otros); no afectan al comportamiento desde el inicial.",
-    "ex.fsm.particiones_separan_estados_cuyos": "Particiones: se separan los estados cuyos siguientes caen en bloques distintos; para cuando una ronda no cambia nada.",
+    "ex.fsm.conservan_minimizacion_pueden_ser": "Se conservan en la minimización (pueden ser equivalentes a otros); no "
+                                                "afectan al comportamiento desde el inicial.",
+    "ex.fsm.particiones_separan_estados_cuyos": "Particiones: se separan los estados cuyos siguientes caen en bloques "
+                                                "distintos; para cuando una ronda no cambia nada.",
     "ex.fsm.clases_particiones_clases_tabla": "clases por particiones = clases por tabla de implicación",
     "ex.fsm.misma_clase_ninguna_secuencia": "misma clase ⇔ ninguna secuencia los distingue (búsqueda en anchura)",
     "ex.fsm.misma_clase_ninguna_secuencia_2": "misma clase ⇔ ninguna secuencia los distingue",
     "ex.fsm.demasiados_pares_comprobarlos_uno": "demasiados pares para comprobarlos uno a uno",
     "ex.fsm.maquina_reducida_equivalente_original": "máquina reducida equivalente a la original",
     "ex.fsm.m_d_sobre_minimo": "Σm{v} + d{v2} sobre {v3}; mínimo de Quine-McCluskey",
-    "ex.fsm.ecuaciones_evaluadas_caracteristica_siguiente": "ecuaciones evaluadas con la característica = siguiente y salidas de la FSM",
+    "ex.fsm.ecuaciones_evaluadas_caracteristica_siguiente": "ecuaciones evaluadas con la característica = siguiente y "
+                                                            "salidas de la FSM",
     "ex.fsm.cada_ecuacion_fila_fila": "cada ecuación, fila a fila, cumple su tabla (sin contar indiferentes)",
     "ex.fsm.quedan_atrapados": "; se quedan atrapados: {v}",
     "ex.fsm.todos_acaban_codigo_usado": "; todos acaban en un código usado",
@@ -113,7 +116,8 @@ def explicar_sintesis(texto: str, codificacion: str = "binario", biestable: str 
     except AcademicCoreError as exc:
         rec.fail(exc, _m("ex.fsm.no_pudo_leer_tabla"), refs=ids)
         return rec.finish()
-    base = rec.event(EventKind.STEP, _m("ex.fsm.a.fsm_estados_entradas_salidas", tipo=_v(m.tipo), n=_v(len(m.estados)), n2=_v(len(m.entradas)), n3=_v(len(m.salidas))), refs=ids,
+    base = rec.event(EventKind.STEP, _m("ex.fsm.a.fsm_estados_entradas_salidas", tipo=_v(m.tipo), n=_v(len(m.estados)),
+                                        n2=_v(len(m.entradas)), n3=_v(len(m.salidas))), refs=ids,
                      why=_m("ex.fsm.a.tabla_completa_determinista_si"),
                      values=(("estados", _n(len(m.estados))),))
     inal = [e for e in m.estados if e not in F.alcanzables(m)]
@@ -170,7 +174,8 @@ def explicar_sintesis(texto: str, codificacion: str = "binario", biestable: str 
         exc = ", ".join(f"{f} = {'X' if fila.excitacion[f] is None else fila.excitacion[f]}"
                         for f in funcs)
         prev = rec.event(EventKind.STEP, _corta(
-            _m("ex.fsm.a.salida", codigo=_v(fila.codigo), v=_v(maquina.texto_comb(fila.comb)), siguiente=_v(fila.siguiente), v2=_v(fila.salida or '—'))), refs=(asig,), why=_corta(exc) or None,
+            _m("ex.fsm.a.salida", codigo=_v(fila.codigo), v=_v(maquina.texto_comb(fila.comb)),
+               siguiente=_v(fila.siguiente), v2=_v(fila.salida or '—'))), refs=(asig,), why=_corta(exc) or None,
             values=(("fila", _n(k)),))
     if len(s.filas) > MAX_FILAS:
         rec.event(EventKind.WARNING, _m("ex.fsm.a.filas_no_detalladas"), refs=(asig,),
@@ -180,7 +185,8 @@ def explicar_sintesis(texto: str, codificacion: str = "binario", biestable: str 
         t = S.ecuacion_texto(e)
         ecs.append(f"{f} = {t}")
         rec.event(EventKind.STEP, _corta(f"{f} = {t}"), refs=(asig,),
-                  why=_corta(_m("ex.fsm.m_d_sobre_minimo", v=_v(tuple(s.unos[f])), v2=_v(tuple(s.indiferentes[f])), v3=_v(', '.join(s.variables[f])))),
+                  why=_corta(_m("ex.fsm.m_d_sobre_minimo", v=_v(tuple(s.unos[f])), v2=_v(tuple(s.indiferentes[f])),
+                                v3=_v(', '.join(s.variables[f])))),
                   values=(("funcion", _txt(f)),))
     res = rec.event(EventKind.RESULT, _corta("; ".join(ecs)), refs=(asig,),
                     result=_txt(_corta("; ".join(ecs))))
@@ -207,7 +213,9 @@ def explicar_sintesis(texto: str, codificacion: str = "binario", biestable: str 
     if rec_:
         atrapan = [r.codigo for r in rec_ if r.sin_salida]
         rec.event(EventKind.WARNING if atrapan else EventKind.STEP,
-                  _corta(_junto(_m("ex.fsm.a.codigos_no_usados"), ", ".join(r.codigo for r in rec_), _m("ex.fsm.quedan_atrapados", v=_v(', '.join(atrapan))) if atrapan else
+                  _corta(_junto(_m("ex.fsm.a.codigos_no_usados"), ", ".join(r.codigo for r in rec_),
+                                _m("ex.fsm.quedan_atrapados",
+                                                                                                        v=_v(', '.join(atrapan))) if atrapan else
                             _m("ex.fsm.todos_acaban_codigo_usado"))), refs=(res,))
     return rec.finish()
 

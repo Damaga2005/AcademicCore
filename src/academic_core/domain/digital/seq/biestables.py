@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
@@ -70,14 +71,14 @@ def _inestable(msg) -> ValidationError:
 
 def _bit(x, que: str) -> int:
     if isinstance(x, bool) or x not in (0, 1):
-        raise _bad(_m("bie.e.bit", que=que, x=repr(x)))
+        raise _bad(_m("bie.e.bit", que=que, x=_campo(x, repr)))
     return int(x)
 
 
 def tipo_valido(tipo: str) -> str:
     t = str(tipo).upper()
     if t not in TIPOS:
-        raise _bad(_m("bie.e.tipo", t=repr(tipo), lista=", ".join(TIPOS)))
+        raise _bad(_m("bie.e.tipo", t=_campo(tipo, repr), lista=", ".join(TIPOS)))
     return t
 
 
@@ -169,7 +170,7 @@ FLANCOS = ("asc", "desc")
 
 def _flanco(f: str) -> str:
     if f not in FLANCOS:
-        raise _bad(_m("bie.e.flanco", f=str(f)))
+        raise _bad(_m("bie.e.flanco", f=_campo(f)))
     return f
 
 

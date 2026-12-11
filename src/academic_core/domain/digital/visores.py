@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import valor as _v
@@ -70,9 +71,9 @@ def _entero(x) -> bool:
 def comprobar(vista: str, ancho: int, filas=None, base=None) -> str | None:
     """Motivo por el que la vista no vale para esa salida, o ``None`` si vale."""
     if vista not in VISTAS:
-        return _m("dd.visores.vista_desconocida", vista=repr(vista), v=_v(', '.join(VISTAS)))
+        return _m("dd.visores.vista_desconocida", vista=_campo(vista, repr), v=_v(', '.join(VISTAS)))
     if not _entero(ancho) or not 1 <= ancho <= MAX_ANCHO:
-        return _m("dd.visores.anchura_no_valida", ancho=repr(ancho))
+        return _m("dd.visores.anchura_no_valida", ancho=_campo(ancho, repr))
     if vista != "sonda" and base is not None:
         return _m("dd.visores.base_solo_sonda")
     if vista != "matriz" and filas is not None:

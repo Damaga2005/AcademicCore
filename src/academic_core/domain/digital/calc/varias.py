@@ -31,6 +31,7 @@ from academic_core.domain.digital.calc.comun import (
     racional,
     verificar,
 )
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import AcademicCoreError
@@ -223,7 +224,7 @@ def coma_fija(valor, m, n, con_signo: bool = True, redondeo: str = "par",
     lo = -(1 << (m + n)) if con_signo else 0
     hi = (1 << (m + n)) - 1
     res = Resultado(_m("varias.titulo.q" if con_signo else "varias.titulo.q_sin",
-                       valor=str(valor), m=m, n=n), "")
+                       valor=_campo(valor), m=m, n=n), "")
     res.pasos.append(_m("varias.q.bits", total=total, n=n, lsb=_fr(lsb), lo=_fr(lo * lsb),
                         hi=_fr(hi * lsb)))
     esc = x * (1 << n)
@@ -273,10 +274,10 @@ def _fx_valor(texto: str, con_signo: bool) -> tuple[Fraction, int, int]:
     pesa negativo (complemento a 2)."""
     t = str(texto).strip().replace(" ", "").replace("_", "")
     if t.count(".") > 1 or not t.replace(".", "") or set(t.replace(".", "")) - {"0", "1"}:
-        raise error(_m("varias.e.fx_binario", texto=str(texto)))
+        raise error(_m("varias.e.fx_binario", texto=_campo(texto)))
     ent, _, fr = t.partition(".")
     if not ent:
-        raise error(_m("varias.e.fx_entera", texto=str(texto)))
+        raise error(_m("varias.e.fx_entera", texto=_campo(texto)))
     bits = ent + fr
     u = int(bits, 2)
     if con_signo and bits[0] == "1":
@@ -315,9 +316,9 @@ def fx_operacion(a: str, b: str, op: str = "+", con_signo: bool = True, x=None) 
     if op not in ops:
         raise error(_m("varias.e.operacion"))
     op = ops[op]
-    res = Resultado(_m("varias.titulo.fx", a=str(a), op=op, b=str(b),
+    res = Resultado(_m("varias.titulo.fx", a=_campo(a), op=op, b=_campo(b),
                        modo=_m("varias.fx.c2" if con_signo else "varias.fila.sin_signo")), "")
-    res.pasos.append(_m("varias.fx.operandos", a=str(a), va=_fr(va), na=ea + fa, fa=fa, b=str(b),
+    res.pasos.append(_m("varias.fx.operandos", a=_campo(a), va=_fr(va), na=ea + fa, fa=fa, b=_campo(b),
                         vb=_fr(vb), nb=eb + fb, fb=fb))
     if op in ("+", "−"):
         fr = max(fa, fb)
@@ -373,8 +374,8 @@ def formato_minimo(minimo, maximo, resolucion, con_signo: bool = True) -> Result
     while not cabe(k):
         k += 1
     n = k + p
-    res = Resultado(_m("varias.titulo.formato", minimo=str(minimo), maximo=str(maximo),
-                       r=str(resolucion)),
+    res = Resultado(_m("varias.titulo.formato", minimo=_campo(minimo), maximo=_campo(maximo),
+                       r=_campo(resolucion)),
                     _m("varias.valor.formato", n=n, p=p))
     res.pasos.append(_m("varias.formato.p", r=_fr(r), p=p, lsb=_fr(lsb)))
     if con_signo:
@@ -422,7 +423,7 @@ def logica(formula: str) -> Resultado:
         clase = _m("varias.clase.contradiccion")
     else:
         clase = _m("varias.clase.contingencia")
-    res = Resultado(_m("varias.titulo.cita", texto=str(formula)), clase)
+    res = Resultado(_m("varias.titulo.cita", texto=_campo(formula)), clase)
     res.pasos.append(_m("varias.logica.resumen", nv=len(vs), nf=len(filas), unos=unos))
     modelo = next((env for env, v in filas if v), None)
     contra = next((env for env, v in filas if not v), None)
@@ -490,7 +491,7 @@ def memoria(palabras, ancho) -> Resultado:
     # una fracción que no es entera se escribe «a/b», como antes (texto)
     res.pasos.append(_m("varias.capacidad", w=w, a=a, bits=bits_total,
                         bytes=by if by.denominator == 1 else str(by)))
-    res.pasos.append(_m("varias.prefijos", kib=str(by / 1024), kb=str(by / 1000)))
+    res.pasos.append(_m("varias.prefijos", kib=_campo(by / 1024), kb=_campo(by / 1000)))
     res.datos.update(lineas=lineas, bits=bits_total, bytes=by)
     return verificar(res, (1 << lineas) >= w and (lineas == 0 or (1 << (lineas - 1)) < w),
                      _m("varias.metodo.memoria"))
@@ -520,7 +521,7 @@ def magnitud(texto, unidad: str) -> Fraction:
     s = str(texto).strip().replace(" ", "")
     m = re.fullmatch(r"([-+0-9.,/eE]+)([kmuµnpMGT]?)(" + unidad + r")?", s)
     if not m:
-        raise error(_m("varias.e.magnitud", texto=str(texto), unidad=unidad))
+        raise error(_m("varias.e.magnitud", texto=_campo(texto), unidad=unidad))
     pref = m.group(2)
     if unidad == "s" and pref == "M":
         raise error(_m("varias.e.prefijo_m"))
@@ -575,7 +576,7 @@ def reloj(frecuencia=None, periodo=None, t_alto=None) -> Resultado:
         if not 0 <= th <= T:
             raise error(_m("varias.e.t_alto"))
         ciclo = th / T
-        res.pasos.append(_m("varias.ciclo", ciclo=str(ciclo), pct=_dec(ciclo * 100)))
+        res.pasos.append(_m("varias.ciclo", ciclo=_campo(ciclo), pct=_dec(ciclo * 100)))
         res.datos["ciclo"] = ciclo
     return verificar(res, f * T == 1, _m("varias.metodo.reloj"))
 
@@ -628,7 +629,7 @@ def transistores(tipo: str, k: int) -> int:
         return 0
     if tipo in ("BUFIF1", "BUFIF0", "BUS"):
         raise error(_m("varias.e.triestado", tipo=tipo))
-    raise error(_m("varias.e.tipo", tipo=str(tipo)))
+    raise error(_m("varias.e.tipo", tipo=_campo(tipo)))
 
 
 def costes(elements: dict, wires: list) -> Resultado:
@@ -802,7 +803,7 @@ def convertir_expresion(texto: str, destino: str = "sop") -> Resultado:
     if not vs:
         raise error(_m("varias.e.sin_variables"))
     tt = truth_table(e, vs)
-    res = Resultado(_m("varias.titulo.convertir", texto=str(texto), destino=str(destino)), "")
+    res = Resultado(_m("varias.titulo.convertir", texto=_campo(texto), destino=_campo(destino)), "")
     if destino in ("sop", "pos"):
         out = sop_canonica(tt) if destino == "sop" else pos_canonica(tt)
         res.valor = to_text(out)

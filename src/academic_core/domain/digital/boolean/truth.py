@@ -37,6 +37,7 @@ from academic_core.domain.digital.boolean.expr import (
     variables,
     walk,
 )
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import valor as _v
@@ -44,7 +45,8 @@ from academic_core.errors import ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
-    "dd.bool.truth.demasiadas_variables_maximo_tabla": "demasiadas variables: {n} (máximo {max_variables} para una tabla exhaustiva)",
+    "dd.bool.truth.demasiadas_variables_maximo_tabla": "demasiadas variables: {n} (máximo {max_variables} para una "
+                                                       "tabla exhaustiva)",
     "dd.bool.truth.nombre_variable_no_valido": "nombre de variable no válido: {v}",
     "dd.bool.truth.variable_repetida": "variable repetida",
     "dd.bool.truth.variable_no_esta_entre": "la variable {name} no está entre las columnas de la tabla",
@@ -78,10 +80,11 @@ def _bad(msg: str) -> ValidationError:
 def _check_vars(names: Sequence[str]) -> tuple[str, ...]:
     names = tuple(names)
     if len(names) > MAX_VARIABLES:
-        raise _bad(_m("dd.bool.truth.demasiadas_variables_maximo_tabla", n=_v(len(names)), max_variables=_v(MAX_VARIABLES)))
+        raise _bad(_m("dd.bool.truth.demasiadas_variables_maximo_tabla", n=_v(len(names)),
+                      max_variables=_v(MAX_VARIABLES)))
     for v in names:
         if not isinstance(v, str) or not VAR_RE.fullmatch(v):
-            raise _bad(_m("dd.bool.truth.nombre_variable_no_valido", v=repr(v)))
+            raise _bad(_m("dd.bool.truth.nombre_variable_no_valido", v=_campo(v, repr)))
     if len(set(names)) != len(names):
         raise _bad(_m("dd.bool.truth.variable_repetida"))
     return names
@@ -182,7 +185,7 @@ class TruthTable:
         try:
             return self.outputs.index(output)
         except ValueError:
-            raise _bad(_m("dd.bool.truth.no_existe_salida", output=repr(output))) from None
+            raise _bad(_m("dd.bool.truth.no_existe_salida", output=_campo(output, repr))) from None
 
     # -- consultas ---------------------------------------------------------------
     def bits(self, row: int) -> tuple[int, ...]:
@@ -214,7 +217,7 @@ class TruthTable:
         idx: Iterable[int] = range(self.size) if order == "binario" else gray_order(self.n) \
             if order == "gray" else None
         if idx is None:
-            raise _bad(_m("dd.bool.truth.orden_desconocido_binario_gray", order=repr(order)))
+            raise _bad(_m("dd.bool.truth.orden_desconocido_binario_gray", order=_campo(order, repr)))
         for i in idx:
             yield i, self.bits(i), tuple(self.value(i, o) for o in self.outputs)
 
@@ -291,7 +294,7 @@ def truth_table(expr: BoolExpr | Mapping[str, BoolExpr],
         raise _bad(_m("dd.bool.truth.no_hay_ninguna_expresion"))
     for name, e in exprs.items():
         if not isinstance(e, BoolExpr):
-            raise _bad(_m("dd.bool.truth.salida_no_boolexpr", name=repr(name)))
+            raise _bad(_m("dd.bool.truth.salida_no_boolexpr", name=_campo(name, repr)))
     if variables_order is None:
         seen: set[str] = set()
         for e in exprs.values():
@@ -316,7 +319,7 @@ def truth_table_from_indices(variables_order: Sequence[str], ones: Iterable[int]
         m = 0
         for i in seq:
             if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < size:
-                raise _bad(_m("dd.bool.truth.fuera_rango_0", what=_v(what), i=repr(i), v=_v(size - 1)))
+                raise _bad(_m("dd.bool.truth.fuera_rango_0", what=_v(what), i=_campo(i, repr), v=_v(size - 1)))
             if (m >> i) & 1:
                 raise _bad(_m("dd.bool.truth.repetido", what=_v(what), i=_v(i)))
             m |= 1 << i

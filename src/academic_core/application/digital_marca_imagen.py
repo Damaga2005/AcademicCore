@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 from academic_core.application.digital_design import DigitalDesign
 from academic_core.domain.digital import json_seguro
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import ValidationError
@@ -36,17 +37,20 @@ from academic_core.errors import ValidationError
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
     "app.marca_imagen.trozo_png_esta_danado": "el trozo {v} del PNG está dañado",
-    "app.marca_imagen.diseno_demasiado_grande_incrustarlo": "el diseño es demasiado grande para incrustarlo en la imagen",
+    "app.marca_imagen.diseno_demasiado_grande_incrustarlo": "el diseño es demasiado grande para incrustarlo en la "
+                                                            "imagen",
     "app.marca_imagen.imagen_ya_lleva_diseno": "la imagen ya lleva un diseño incrustado",
     "app.marca_imagen.marca_png_esta_mal": "la marca del PNG está mal formada",
     "app.marca_imagen.png_lleva_mas_diseno": "el PNG lleva más de un diseño incrustado",
     "app.marca_imagen.svg_ya_lleva_diseno": "el SVG ya lleva un diseño incrustado",
     "app.marca_imagen.no_svg": "no es un SVG",
-    "app.marca_imagen.diseno_demasiado_grande_incrustarlo_2": "el diseño es demasiado grande para incrustarlo en la imagen",
+    "app.marca_imagen.diseno_demasiado_grande_incrustarlo_2": "el diseño es demasiado grande para incrustarlo en la "
+                                                              "imagen",
     "app.marca_imagen.svg_lleva_mas_diseno": "el SVG lleva más de un diseño incrustado",
     "app.marca_imagen.no_hay_datos_pasan": "no hay datos o pasan del límite",
     "app.marca_imagen.marca_pasa_limite": "la marca pasa del límite",
-    "app.marca_imagen.huella_no_coincide_diseno": "la huella no coincide: el diseño incrustado se ha cambiado o está dañado",
+    "app.marca_imagen.huella_no_coincide_diseno": "la huella no coincide: el diseño incrustado se ha cambiado o está "
+                                                  "dañado",
     # añadidas con el convertidor (DL-13 corte 21)
     "app.marca_imagen.b2.no_png": "no es un PNG",
     "app.marca_imagen.b2.png_cortado": "PNG cortado",
@@ -109,7 +113,7 @@ def _trozos(png: bytes):
         datos = png[i + 8:i + 8 + n]
         (crc,) = struct.unpack(">I", png[i + 8 + n:fin])
         if crc != zlib.crc32(tipo + datos) & 0xFFFFFFFF:
-            raise MarcaNoValida(_m("app.marca_imagen.trozo_png_esta_danado", v=repr(tipo.decode('latin-1'))))
+            raise MarcaNoValida(_m("app.marca_imagen.trozo_png_esta_danado", v=_campo(tipo.decode('latin-1'), repr)))
         yield tipo, datos, i
         if tipo == b"IEND":
             return

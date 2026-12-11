@@ -54,7 +54,8 @@ def cargar(texto: str | bytes | bytearray):
     if len(texto) > MAX_CARACTERES:
         raise json.JSONDecodeError(_m("dd.json_seguro.json_pasa_caracteres", max_caracteres=_v(MAX_CARACTERES)), "", 0)
     if profundidad(texto) > MAX_PROFUNDIDAD:
-        raise json.JSONDecodeError(_m("dd.json_seguro.json_anida_mas_niveles", max_profundidad=_v(MAX_PROFUNDIDAD)), "", 0)
+        raise json.JSONDecodeError(_m("dd.json_seguro.json_anida_mas_niveles", max_profundidad=_v(MAX_PROFUNDIDAD)), "",
+                                   0)
     return json.loads(texto)
 
 

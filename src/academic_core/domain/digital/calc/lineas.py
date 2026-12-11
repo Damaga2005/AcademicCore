@@ -28,6 +28,7 @@ sustitutos U+D800–DFFF, fuera de U+10FFFF). Verificación: el códec UTF-8 de 
 from __future__ import annotations
 
 from academic_core.domain.digital.calc.comun import Resultado, bits_de, error, verificar
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 
@@ -72,7 +73,7 @@ def codificar_linea(bits: str, codigo: str = "manchester", convenio: str = "ieee
                     relleno: int | None = None) -> Resultado:
     datos = bits_de(bits)
     if codigo not in CODIGOS_LINEA:
-        raise error(_m("lin.e.codigo", codigo=str(codigo), lista=", ".join(CODIGOS_LINEA)))
+        raise error(_m("lin.e.codigo", codigo=_campo(codigo), lista=", ".join(CODIGOS_LINEA)))
     rellenos: list[int] = []
     if relleno is None:
         b = list(datos)
@@ -121,7 +122,7 @@ def codificar_linea(bits: str, codigo: str = "manchester", convenio: str = "ieee
     res.datos.update(niveles=niveles, codigo=codigo, bits_linea=b, rellenos=rellenos)
     if relleno is not None:
         res.pasos.append(_m("lin.relleno", k=relleno,
-                            pos=str(rellenos) if rellenos else _m("lin.ninguna"),
+                            pos=_campo(rellenos) if rellenos else _m("lin.ninguna"),
                             bits="".join(map(str, b))))
     res.pasos.append(_m("lin.niveles", niveles=res.valor))
     vuelta = decodificar_linea(niveles, codigo, convenio)
@@ -166,7 +167,7 @@ def decodificar_linea(niveles: list[int], codigo: str, convenio: str = "ieee") -
     elif codigo == "ami":
         out = [int(a != 0) for a, _ in pares]
     else:
-        raise error(_m("lin.e.codigo_corto", codigo=str(codigo)))
+        raise error(_m("lin.e.codigo_corto", codigo=_campo(codigo)))
     return out
 
 

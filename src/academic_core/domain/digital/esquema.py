@@ -86,6 +86,7 @@ from academic_core.domain.digital.drc import (
     comparte_red,
     pines_biestable,
 )
+from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -117,7 +118,8 @@ TEXTOS = {
     "dd.esquema.pin_recibe_dos_fuentes": "el pin {p} de {d} recibe dos fuentes ({v} y {s}): cortocircuito",
     "dd.esquema.deja_sola_fuente_pin": "deja una sola fuente en el pin",
     "dd.esquema.red_tiene_dos_fuentes": "la red «{net}» tiene dos fuentes ({v} y {eid}): cortocircuito",
-    "dd.esquema.deja_sola_etiqueta_cable": "deja una sola etiqueta con cable de entrada por nombre, o usa solo buffers de tres estados o puertas de drenador abierto como fuentes",
+    "dd.esquema.deja_sola_etiqueta_cable": "deja una sola etiqueta con cable de entrada por nombre, o usa solo buffers "
+                                           "de tres estados o puertas de drenador abierto como fuentes",
     "dd.esquema.red_no_tiene_fuente": "la red «{net}» no tiene fuente",
     "dd.esquema.conecta_etiqueta_mismo_nombre": "conecta una etiqueta con el mismo nombre a una salida",
     "dd.esquema.nadie_lee_red": "nadie lee la red «{net}»",
@@ -224,7 +226,7 @@ def _interior(e: Mapping, nivel: int) -> Interior | str:
         from academic_core.domain.digital import msi
         tipo, params = e.get("componente"), e.get("params", {})
         if tipo not in msi.CATALOGO:
-            return _m("dd.esquema.componente_desconocido", tipo=repr(tipo))
+            return _m("dd.esquema.componente_desconocido", tipo=_campo(tipo, repr))
         if not isinstance(params, Mapping):
             return _m("dd.esquema.parametros_componente_tienen_ser")
         try:
@@ -253,7 +255,8 @@ def _interior(e: Mapping, nivel: int) -> Interior | str:
     errores += [h for h in check_design(a.elements, a.wires) if h.gravedad == "error"]
     if errores:
         h = errores[0]
-        return _m("dd.esquema.subcircuito_tiene_errores", n=_v(len(errores)), elemento=_v(h.elemento), mensaje=_v(h.mensaje))
+        return _m("dd.esquema.subcircuito_tiene_errores", n=_v(len(errores)), elemento=_v(h.elemento),
+                  mensaje=_v(h.mensaje))
     from academic_core.domain.digital.boolean.expr import _natural
     orden = sorted(d["elements"], key=lambda i: (_natural(i), i))
 
@@ -346,12 +349,12 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
         if t not in TIPOS:
             continue                                  # lo informa check_design (DRC-11)
         if e.get("rot", 0) not in ROTS:
-            add(Hallazgo("error", "DRC-11", eid, _m("dd.esquema.giro_no_valido", v=repr(e.get('rot'))),
+            add(Hallazgo("error", "DRC-11", eid, _m("dd.esquema.giro_no_valido", v=_campo(e.get('rot'), repr)),
                          _m("dd.esquema.a.usa_0_90_180")))
         if not isinstance(e.get("flip", False), bool):
             add(Hallazgo("error", "DRC-11", eid, _m("dd.esquema.a.volteo_no_valido"), _m("dd.esquema.a.usa_si_no")))
         if t in (INPUT, OUTPUT, SPLIT, JOIN) and not 1 <= anchura(e) <= MAX_BUS:
-            add(Hallazgo("error", "DRC-11", eid, _m("dd.esquema.anchura_no_valida", v=repr(e.get('width'))),
+            add(Hallazgo("error", "DRC-11", eid, _m("dd.esquema.anchura_no_valida", v=_campo(e.get('width'), repr)),
                          _m("dd.esquema.usa_1_bits", max_bus=_v(MAX_BUS))))
             malos.add(eid)
         if t in (SPLIT, JOIN) and anchura(e) < 2 and eid not in malos:
@@ -359,7 +362,7 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
                          _m("dd.esquema.pon_anchura_bus")))
             malos.add(eid)
         if t == LABEL and not _ID.fullmatch(str(e.get("net", ""))):
-            add(Hallazgo("error", "DRC-07", eid, _m("dd.esquema.nombre_red_no_valido", v=repr(e.get('net'))),
+            add(Hallazgo("error", "DRC-07", eid, _m("dd.esquema.nombre_red_no_valido", v=_campo(e.get('net'), repr)),
                          _m("dd.esquema.usa_letras_digitos_sin")))
             malos.add(eid)
         if t == NOTE and len(str(e.get("text", ""))) > MAX_NOTA:
@@ -380,12 +383,12 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
         try:
             s, d, p = w
         except (TypeError, ValueError):
-            add(Hallazgo("error", "DRC-07", "?", _m("dd.esquema.cable_mal_formado", w=repr(w)),
+            add(Hallazgo("error", "DRC-07", "?", _m("dd.esquema.cable_mal_formado", w=_campo(w, repr)),
                          _m("dd.esquema.a.cable_origen_destino_pin")))
             continue
         s, d = str(s), str(d)
         if d not in elements or not isinstance(elements[d], Mapping):
-            add(Hallazgo("error", "DRC-07", s, _m("dd.esquema.cable_va_no_existe", d=repr(d)),
+            add(Hallazgo("error", "DRC-07", s, _m("dd.esquema.cable_va_no_existe", d=_campo(d, repr)),
                          _m("dd.esquema.a.borra_cable_crea_elemento")))
             continue
         if elements[d].get("type") not in TIPOS:
@@ -395,14 +398,16 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
                 add(Hallazgo("error", "DRC-11", d, _m("dd.esquema.cable_entra_no_tiene", d=_v(d)),
                              _m("dd.esquema.a.entradas_constantes_notas_no")))
             else:
-                add(Hallazgo("error", "DRC-11", d, _m("dd.esquema.pin_no_existe", p=repr(p), d=_v(d)),
+                add(Hallazgo("error", "DRC-11", d, _m("dd.esquema.pin_no_existe", p=_campo(p, repr), d=_v(d)),
                              _m("dd.esquema.usa_pin_0", v=_v(num_pines(elements[d]) - 1))))
             continue
         if not es_fuente(elements, s):
             _cable_malo(add, elements, s, d, p)
             continue
         if (d, p) in src:
-            add(Hallazgo("error", "DRC-03", d, _m("dd.esquema.pin_recibe_dos_fuentes", p=_v(p), d=_v(d), v=_v(src[d, p]), s=_v(s)), _m("dd.esquema.deja_sola_fuente_pin")))
+            add(Hallazgo("error", "DRC-03", d,
+                         _m("dd.esquema.pin_recibe_dos_fuentes", p=_v(p), d=_v(d), v=_v(src[d, p]), s=_v(s)),
+                         _m("dd.esquema.deja_sola_fuente_pin")))
             continue
         src[(d, p)] = s
 
@@ -425,7 +430,8 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
                 if de_tres_estados(eid) and de_tres_estados(driver[net]):
                     compartidas.setdefault(net, [driver[net]]).append(eid)
                     continue
-                add(Hallazgo("error", "DRC-03", eid, _m("dd.esquema.red_tiene_dos_fuentes", net=_v(net), v=_v(driver[net]), eid=_v(eid)),
+                add(Hallazgo("error", "DRC-03", eid, _m("dd.esquema.red_tiene_dos_fuentes", net=_v(net),
+                                                        v=_v(driver[net]), eid=_v(eid)),
                              _m("dd.esquema.deja_sola_etiqueta_cable")))
             else:
                 driver[net] = eid
@@ -486,7 +492,9 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
             if bits is None:
                 return None
             if len(bits) != anchura(e):
-                add(Hallazgo("error", "DRC-08", eid, _m("dd.esquema.recibe_bus_bits_separa", n=_v(len(bits)), v=_v(anchura(e))), _m("dd.esquema.iguala_anchuras")))
+                add(Hallazgo("error", "DRC-08", eid,
+                             _m("dd.esquema.recibe_bus_bits_separa", n=_v(len(bits)), v=_v(anchura(e))),
+                             _m("dd.esquema.iguala_anchuras")))
                 malos.add(eid)
                 return None
             return [bits[int(k)]]
@@ -510,7 +518,8 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
                 if bits is None:
                     return None
                 if len(bits) != 1:
-                    add(Hallazgo("error", "DRC-08", eid, _m("dd.esquema.pin_recibe_bus_bits", i=_v(i), n=_v(len(bits))), _m("dd.esquema.cada_pin_union_bit")))
+                    add(Hallazgo("error", "DRC-08", eid, _m("dd.esquema.pin_recibe_bus_bits", i=_v(i), n=_v(len(bits))),
+                                 _m("dd.esquema.cada_pin_union_bit")))
                     malos.add(eid)
                     return None
                 out.extend(bits)
@@ -594,7 +603,9 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
                     continue
                 w = anchura(e) if t == OUTPUT else 1
                 if len(bits) != w:
-                    add(Hallazgo("error", "DRC-08", eid, _m("dd.esquema.a.pin_espera_bit_s", p=_v(p), w=_v(w), n=_v(len(bits))), _m("dd.esquema.iguala_anchuras_usa_separador")))
+                    add(Hallazgo("error", "DRC-08", eid,
+                                 _m("dd.esquema.a.pin_espera_bit_s", p=_v(p), w=_v(w), n=_v(len(bits))),
+                                 _m("dd.esquema.iguala_anchuras_usa_separador")))
                     continue
                 if t == OUTPUT and w > 1:
                     for i, b in enumerate(bits):
@@ -607,17 +618,23 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
             for p, (nombre, w, _b) in enumerate(inn.entradas):
                 s = src.get((eid, p))
                 if s is None:
-                    add(Hallazgo("error", "DRC-01", eid, _m("dd.esquema.pin_esta_sin_conectar", p=_v(p), nombre=_v(nombre)),
+                    add(Hallazgo("error", "DRC-01", eid, _m("dd.esquema.pin_esta_sin_conectar", p=_v(p),
+                                                            nombre=_v(nombre)),
                                  _m("dd.esquema.conecta_bus_bit_s", w=_v(w))))
                     bien = False
                     continue
                 bits_ = resolver(s)
                 if bits_ is None:
                     if not bucle:
-                        add(Hallazgo("error", "DRC-01", eid, _m("dd.esquema.pin_recibe_no_tiene_2", p=_v(p), nombre=_v(nombre), s=_v(s)), _m("dd.esquema.a.completa_cableado_esa_red")))
+                        add(Hallazgo("error", "DRC-01", eid,
+                                     _m("dd.esquema.pin_recibe_no_tiene_2", p=_v(p), nombre=_v(nombre), s=_v(s)),
+                                     _m("dd.esquema.a.completa_cableado_esa_red")))
                     bien = False
                 elif len(bits_) != w:
-                    add(Hallazgo("error", "DRC-08", eid, _m("dd.esquema.a.pin_espera_bit_s_2", p=_v(p), nombre=_v(nombre), w=_v(w), n=_v(len(bits_))), _m("dd.esquema.iguala_anchuras_2")))
+                    add(Hallazgo("error", "DRC-08", eid,
+                                 _m("dd.esquema.a.pin_espera_bit_s_2", p=_v(p), nombre=_v(nombre), w=_v(w),
+                                    n=_v(len(bits_))),
+                                 _m("dd.esquema.iguala_anchuras_2")))
                     bien = False
             if bien:
                 for s_, d_, p_ in inn.wires:
@@ -634,18 +651,20 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0
             if t == SPLIT and (eid, 0) in src:
                 resolver(f"{eid}.0")                        # comprueba la anchura
     if bucle:
-        add(Hallazgo("error", "DRC-04", bucle[0], _m("dd.esquema.bucle_formado_solo_cableado"), _m("dd.esquema.a.rompe_bucle")))
+        add(Hallazgo("error", "DRC-04", bucle[0], _m("dd.esquema.bucle_formado_solo_cableado"),
+                     _m("dd.esquema.a.rompe_bucle")))
     flat_wires = [w for w in flat_wires if w[0] in flat and w[1] in flat]
     bits = {r: resolver(r) for r in sorted(set(src.values()))}
     if bucle and not any(h.regla == "DRC-04" and h.elemento == bucle[0] for h in hall):
-        add(Hallazgo("error", "DRC-04", bucle[0], _m("dd.esquema.bucle_formado_solo_cableado_2"), _m("dd.esquema.a.rompe_bucle")))
+        add(Hallazgo("error", "DRC-04", bucle[0], _m("dd.esquema.bucle_formado_solo_cableado_2"),
+                     _m("dd.esquema.a.rompe_bucle")))
     return Aplanado(flat, flat_wires, origen, _unicos(hall), bits)
 
 
 def _cable_malo(add, elements, s, d, p) -> None:
     m = _REF.fullmatch(str(s))
     if not m or m.group(1) not in elements:
-        add(Hallazgo("error", "DRC-07", str(d), _m("dd.esquema.cable_viene_no_existe", s=repr(s)),
+        add(Hallazgo("error", "DRC-07", str(d), _m("dd.esquema.cable_viene_no_existe", s=_campo(s, repr)),
                      _m("dd.esquema.a.borra_cable_crea_elemento")))
     else:
         add(Hallazgo("error", "DRC-07", str(d), _m("dd.esquema.no_puede_ser_origen", s=_v(s)),
