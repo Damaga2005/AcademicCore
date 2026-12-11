@@ -1179,6 +1179,40 @@ def block_decoder_failure_probability(*, block_length: int, correction_capabilit
         total = ctx.add(total, term)
     return total
 
+
+def minimum_distance_from_generator_matrix(generator_rows: tuple) -> int:
+    """Distancia mínima de Hamming de un código lineal desde su matriz generadora.
+
+    ``generator_rows`` son las filas de G como cadenas de bits ('0101…');
+    se enumeran las 2^k combinaciones (k ≤ 20) y se devuelve el mínimo peso
+    de las palabras no nulas. Solo códigos lineales binarios."""
+    if not generator_rows:
+        raise _fail(ControlStatus.INVALID, "sin filas generadoras")
+    rows = []
+    width = None
+    for row in generator_rows:
+        if not isinstance(row, str) or not row or any(c not in "01" for c in row):
+            raise _fail(ControlStatus.INVALID, "cada fila debe ser una cadena de bits 0/1")
+        if width is None:
+            width = len(row)
+        elif len(row) != width:
+            raise _fail(ControlStatus.INVALID, "filas con longitudes distintas")
+        rows.append(int(row, 2))
+    if len(rows) > 20:
+        raise _fail(ControlStatus.UNSUPPORTED, "k > 20 no enumerado")
+    best = None
+    for mask in range(1, 1 << len(rows)):
+        codeword = 0
+        for i, r in enumerate(rows):
+            if mask >> i & 1:
+                codeword ^= r
+        weight = bin(codeword).count("1")
+        if weight and (best is None or weight < best):
+            best = weight
+    if best is None:
+        raise _fail(ControlStatus.INVALID, "matriz generadora nula: sin palabras no nulas")
+    return best
+
 def _rice_ber_craig(gbar: Decimal, k_rice: Decimal, panels: int, ctx) -> Decimal:
     """Integral de Craig de la BER Rice media (Simpson Decimal con ``panels`` subintervalos)."""
     one_k = ctx.add(1, k_rice)

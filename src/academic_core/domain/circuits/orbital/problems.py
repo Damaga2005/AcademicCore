@@ -28,7 +28,7 @@ import re
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import decimal_sqrt, make_context
+from academic_core.domain.circuits.math import decimal_cos, decimal_sqrt, make_context
 from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.orbital import statement as S
 from academic_core.domain.circuits.orbital.interplanetary import (
@@ -877,6 +877,39 @@ def elipse_por_apsides(*, mu: str | None = None, body_radius: str | None = None,
     return res
 
 
+
+def orbita_desde_dos_radios(*, mu: str | None = None, body_radius: str | None = None,
+                            radius_1: str, true_anomaly_1: str,
+                            radius_2: str, true_anomaly_2: str) -> OS.Ellipse:
+    """Elipse desde dos radios a anomalías verdaderas dadas (desde el periapsis).
+
+    De 1/r_i = u + v·cosθ_i con u = 1/p, v = e/p (sistema lineal 2×2); exige
+    cosθ_1 ≠ cosθ_2 y elipse resultante (0 ≤ e < 1)."""
+    r1 = S.parse_positive(radius_1, "length", label="radio 1")
+    r2 = S.parse_positive(radius_2, "length", label="radio 2")
+    th1 = S.parse(true_anomaly_1, "angle", label="anomalía 1")
+    th2 = S.parse(true_anomaly_2, "angle", label="anomalía 2")
+    ctx = make_context()
+    c1 = decimal_cos(th1)
+    c2 = decimal_cos(th2)
+    if c1 == c2:
+        raise ControlError(ControlStatus.INVALID,
+                           "anomalías con el mismo coseno: la elipse no queda determinada")
+    inv1 = ctx.divide(1, r1)
+    inv2 = ctx.divide(1, r2)
+    v_coef = ctx.divide(ctx.subtract(inv2, inv1), ctx.subtract(c2, c1))
+    u_coef = ctx.subtract(inv1, ctx.multiply(v_coef, c1))
+    if u_coef <= 0:
+        raise ControlError(ControlStatus.INVALID, "sin elipse (1/p ≤ 0) desde los dos radios")
+    p_semi = ctx.divide(1, u_coef)
+    ecc = ctx.divide(v_coef, u_coef)
+    if ecc < 0 or ecc >= 1:
+        raise ControlError(ControlStatus.INVALID,
+                           "los dos radios no definen una elipse (e fuera de [0,1))")
+    a_semi = ctx.divide(p_semi, ctx.subtract(1, ctx.multiply(ecc, ecc)))
+    res = OS.ellipse_from_elements(a_semi, ecc, _opt_mu(mu), _opt_radius(body_radius))
+    require_verified(res.checks, "órbita desde dos radios")
+    return res
 def elipse_desde_perigeo(*, mu: str, v_perigee: str, body_radius: str | None = None,
                          r_perigee: str | None = None,
                          altitude_perigee: str | None = None) -> OS.Ellipse:

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.math import decimal_pi, decimal_sqrt, make_context
 from academic_core.domain.circuits.orbital.transfers import Check, compare
 
 G0_STANDARD = Decimal("9.80665")
@@ -1557,3 +1557,31 @@ def ideal_rocket_from_characteristic_velocity(
     thrust_v = ctx.multiply(ctx.multiply(cf, pc), at)
     isp = ctx.divide(thrust_v, ctx.multiply(mdot, g0))
     return IdealRocketFromCharacteristicVelocity(pc, thrust_v, isp)
+
+@dataclass(frozen=True)
+class InjectorThrust:
+    mass_flow_kg_s: Decimal
+    thrust_n: Decimal
+
+
+def injector_thrust(*, injector_count: int, injector_diameter_m: object,
+                    discharge_coefficient: object, propellant_density_kg_m3: object,
+                    pressure_difference_pa: object,
+                    exhaust_velocity_m_s: object) -> InjectorThrust:
+    """Empuje de un motor líquido desde sus inyectores: ṁ = Cd·N·A·√(2ρΔp), F = ṁ·Ve.
+
+    Datos directos de enunciado; sin pérdidas de línea ni presión de cámara
+    separada (Δp es el salto en los inyectores, como dato)."""
+    if isinstance(injector_count, bool) or not isinstance(injector_count, int) \
+            or injector_count < 1:
+        raise ControlError(ControlStatus.INVALID, "injector_count: entero >= 1")
+    diam = _pos(injector_diameter_m, "diámetro de inyector")
+    cd = _pos(discharge_coefficient, "coeficiente de descarga Cd")
+    rho = _pos(propellant_density_kg_m3, "densidad del propelente")
+    dp = _pos(pressure_difference_pa, "salto de presión en inyectores")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    ctx = make_context()
+    area_one = ctx.divide(ctx.multiply(decimal_pi(), ctx.multiply(diam, diam)), 4)
+    velocity = decimal_sqrt(ctx.multiply(ctx.multiply(2, rho), dp))
+    mdot = ctx.multiply(ctx.multiply(ctx.multiply(cd, injector_count), area_one), velocity)
+    return InjectorThrust(mdot, ctx.multiply(mdot, ve))

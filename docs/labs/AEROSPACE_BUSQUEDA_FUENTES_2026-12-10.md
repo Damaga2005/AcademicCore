@@ -142,6 +142,21 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
 - Sin cambio (sin enunciado en GATE 2026 para ellos): EN-05, EN-10, EN-13,
   EN-15, EN-18b, EN-20, RU-07, PH-01 (resto), PH-02c, PH-12b, PH-13, PH-14b y
   PH-15. En particular Q55 es la capacidad directa, no la inversa de PH-02c.
+## Novena ronda: GATE 2025 oficial (EC/AE) desde el portal del organizador
+
+- El portal 2025 (IIT Roorkee) responde con certificado no verificable en un
+  cliente y 404 en la ruta adivinada (`QPs-answer-keys.html`); la página real
+  es `question-papers.html`, localizada desde la portada. Descarga por
+  urllib con contexto sin verificar (certificado del portal), SHA256 en
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2025.md`.
+- Escaneo por palabras clave de EC (1601 líneas) y AE (1232): 4 aciertos
+  (EC dmin; AE etapas, excentricidad por dos radios, inyectores). Incorporados
+  3 con entrada de motor directa (dmin por enumeración, elipse por dos radios,
+  empuje de inyectores); descartado AE Q32 con motivo (la entrada necesita
+  Δv/ε ausentes del enunciado).
+- Sin promociones ni cambios de conteo: los ítems afectados ya eran OFICIAL
+  y la puerta exige un único fichero de evidencia por ítem; los casos quedan
+  como regresión y trazabilidad en el documento de la fuente.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

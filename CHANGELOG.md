@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2025 (17ª capa, ronda 9)
+
+- Papers/claves EC-AE 2025 oficiales (IIT Roorkee) con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2025.md; 3 casos por el motor (dmin EC Q33, elipse dos radios AE Q53, inyectores AE Q63). AE Q32 descartado con motivo (entrada inversa).
+- Entradas nuevas: minimum_distance_from_generator_matrix, injector_thrust, orbita_desde_dos_radios. Sin cambios de inventario (64 ítems, 14 pendientes).
+
 ## 2026-12-11 — AerospaceLab: validación oficial GATE 2026 (16ª capa, ronda 8)
 
 - Descargados del portal oficial gate2026.iitg.ac.in los papers EC/AE 2026 y claves (SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2026.md); 7 casos corridos por el motor.

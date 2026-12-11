@@ -308,6 +308,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Entradas de motor nuevas para producir lo preguntado sin derivar en el test: `block_decoder_failure_probability` y `shannon_capacity_bps_from_dbm` (satcom), `ideal_rocket_from_characteristic_velocity` (rocket) y `aceleracion_neta_despegue_gasto_constante` (problems).
 - La inversa de Shannon (PH-02c) sigue sin caso oficial: Q55 valida la directa. Puertas: 14 y 51 pendientes, NO CERTIFICADO.
 
+### Ampliación 17 (2026-12-11): validación oficial GATE 2025 (ronda 9)
+
+- Papers y claves EC/AE 2025 del portal oficial (IIT Roorkee) descargados con SHA256 (`AEROSPACE_VALIDACION_OFICIAL_GATE2025.md`); 3 casos nuevos corridos por el motor: dmin de código (EC Q33), elipse por dos radios (AE Q53) e inyectores (AE Q63).
+- AE Q32 (etapas idénticas) no incorporado con motivo: la entrada del motor necesita Δv/ε que el enunciado no da (producir la cantidad exigiría derivar en el test).
+- Entradas nuevas: `minimum_distance_from_generator_matrix` (satcom), `injector_thrust` (rocket) y `orbita_desde_dos_radios` (problems). Sin cambios de inventario ni de conteos (64 ítems, 14 pendientes; NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
