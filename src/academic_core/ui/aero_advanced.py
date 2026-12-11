@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QStackedWidget,
     QTabWidget,
     QTextEdit,
     QVBoxLayout,
@@ -691,23 +692,76 @@ class _SolverPage(QWidget):
         self.status.setText("ÉXITO")
 
 
+_GROUPS = (
+    ("MoC", ("moc_planar", "moc_axi", "moc_conserved", "moc_axi_diag")),
+    ("Enlace y BER", ("ber_ebno", "req_ebno", "repetition_ber", "decoder_fail",
+                     "decoder_ok", "dmin", "linear_codeword", "rice_ber", "loo_ber")),
+    ("Shannon", ("shannon_dbm", "shannon_max", "shannon_req_cn")),
+    ("Antena y Sol", ("efield", "sun_temp", "solar_flux", "f107_flux", "sun_temp_f107")),
+    ("Fatiga", ("paris", "paris_variable", "walker", "critical_crack", "y_center")),
+    ("Estructuras y uniones", ("shell_buckling", "weld_torsion", "weld_bending",
+                               "bolt_tension", "bolt_shear", "bolt_prying",
+                               "preloaded_joint", "bolt_preload")),
+    ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",
+                    "delta_v_burnout", "injector", "conical_cf")),
+    ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
+)
+
+
+class _GroupPage(QWidget):
+    """Selector de solver dentro de una familia + sus páginas apiladas."""
+
+    def __init__(self, specs, pages, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        self.combo = QComboBox()
+        self.combo.setAccessibleName("Solver del grupo")
+        for spec in specs:
+            self.combo.addItem(spec.title, spec.sid)
+        self.stack = QStackedWidget()
+        for spec in specs:
+            self.stack.addWidget(pages[spec.sid])
+        self.combo.currentIndexChanged.connect(self.stack.setCurrentIndex)
+        layout.addWidget(self.combo)
+        layout.addWidget(self.stack, 1)
+
+    @property
+    def current_page(self):
+        return self.stack.currentWidget()
+
+    def select_solver(self, sid: str) -> None:
+        idx = self.combo.findData(sid)
+        if idx >= 0:
+            self.combo.setCurrentIndex(idx)
+
+
 class AeroAdvancedPanel(Panel):
-    """Una mini-pestaña por tipo de solver (sin selector único agrupado)."""
+    """Una mini-pestaña por familia de solvers (MoC, Enlace, Fatiga, FEM…)."""
 
     def __init__(self, parent=None):
         super().__init__("Aeroespacial avanzado", parent)
         self.tabs = QTabWidget()
-        self.tabs.setAccessibleName("Solvers aeroespaciales avanzados")
+        self.tabs.setAccessibleName("Familias de solvers aeroespaciales")
         self._pages = {}
-        for spec in _SOLVERS:
-            page = _SolverPage(spec)
-            self._pages[spec.sid] = page
-            self.tabs.addTab(page, _TAB_LABELS.get(spec.sid, spec.title))
+        self._groups = {}
+        specs_by_id = {s.sid: s for s in _SOLVERS}
+        for group_title, sids in _GROUPS:
+            specs = [specs_by_id[sid] for sid in sids]
+            pages = {}
+            for spec in specs:
+                page = _SolverPage(spec)
+                pages[spec.sid] = page
+                self._pages[spec.sid] = page
+            group_page = _GroupPage(specs, pages)
+            self._groups[group_title] = group_page
+            self.tabs.addTab(group_page, group_title)
         self.add(self.tabs)
 
     @property
     def _current_page(self):
-        return self.tabs.currentWidget()
+        return self.tabs.currentWidget().current_page
 
     @property
     def _fields(self):
@@ -726,9 +780,20 @@ class AeroAdvancedPanel(Panel):
         return self._current_page.result_text
 
     def select_solver(self, sid: str) -> None:
+        for group_page in self._groups.values():
+            if sid in {spec.sid for spec in _SOLVERS
+                       if self._pages[spec.sid] in group_page.stack.children()}:
+                self.tabs.setCurrentWidget(group_page)
+                group_page.select_solver(sid)
+                return
+        # Respaldo: buscar por las páginas registradas.
         page = self._pages.get(sid)
         if page is not None:
-            self.tabs.setCurrentWidget(page)
+            for group_page in self._groups.values():
+                if group_page.stack.currentWidget() is page or page in group_page.stack.children():
+                    self.tabs.setCurrentWidget(group_page)
+                    group_page.select_solver(sid)
+                    return
 
     def calculate(self) -> None:
         self._current_page.calculate()

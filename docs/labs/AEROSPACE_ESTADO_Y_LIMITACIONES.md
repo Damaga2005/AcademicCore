@@ -397,6 +397,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - El panel «Aeroespacial avanzado» deja el selector único agrupado: ahora es un QTabWidget con una mini-pestaña por solver (48 registrados; se corrige el «42» de la capa 30), cada una con su formulario, botón y resultado independientes (sin pisarse entre tipos). La API de tests se conserva por delegación a la página actual (`select_solver`/`calculate`/`last_result`/`_fields`).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 32 (2026-12-11): mini-pestañas por familia en el panel avanzado
+
+- El QTabWidget pasa de una pestaña por solver (48) a **ocho mini-pestañas por familia** —MoC, Enlace y BER, Shannon, Antena y Sol, Fatiga, Estructuras y uniones, Propulsión, FEM (mallas)— con selector de solver dentro de cada grupo y páginas conservadas por solver (los resultados no se pisan entre tipos).
+- Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

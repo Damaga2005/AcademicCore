@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: mini-pestañas por familia en la UI (32ª capa)
+
+- El panel avanzado agrupa los 48 solvers en 8 mini-pestañas por familia (MoC, Enlace y BER, Shannon, Antena y Sol, Fatiga, Estructuras y uniones, Propulsión, FEM) con selector dentro de cada grupo; resultados independientes por solver.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: mini-pestaña por tipo de solver en la UI (31ª capa)
 
 - El panel avanzado pasa de selector único a QTabWidget con una mini-pestaña por solver (48; se corrige el 42 de la capa 30), cada una con formulario/resultado independientes.

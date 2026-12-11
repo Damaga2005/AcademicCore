@@ -69,14 +69,15 @@ def test_orbit_panel_incluye_avanzado(qtbot, tmp_path):
     assert uy < 0  # el apex desciende con la carga vertical aplicada
 
 
-def test_panel_una_minipestana_por_solver(panel):
-    from academic_core.ui.aero_advanced import _SOLVERS
+def test_panel_agrupa_por_familias(panel):
+    from academic_core.ui.aero_advanced import _GROUPS, _SOLVERS
 
-    assert panel.tabs.count() == len(_SOLVERS)
+    assert panel.tabs.count() == len(_GROUPS) == 8
+    assert sum(len(sids) for _t, sids in _GROUPS) == len(_SOLVERS)
     panel.select_solver("moc_conserved")
-    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "MoC conservado"
+    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "MoC"
     panel.select_solver("frame3d")
-    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Pórtico 3D"
+    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "FEM (mallas)"
     # Cada pestaña conserva su propio resultado (no se pisa entre tipos).
     panel.calculate()
     assert panel.last_result is not None
