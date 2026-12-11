@@ -272,6 +272,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
   construcción de la red; imponerla exigiría reconstruir la red con la
   conservación como condición de cierre (limitación declarada).
 
+### Ampliación 11 (2026-12-11): cierre integral de masa en la red MoC axisimétrica
+
+- Diagnóstico previo en float (validado contra la red Decimal a 9 dígitos): el déficit de área de la red sin cerrar crece al refinar (n=12/24/36: (h/rt)²/A* = 0,782/0,719/0,691), luego es estructural (abanico puntual en el hombro), no de discretización. Imponer solo la pared como streamline del hombro converge a un punto fijo con la altura aún baja (masa media 0,79), porque el campo interior no depende de la pared en esta topología.
+- Solver nuevo 'moc_axisymmetric_nozzle_conserved' (float, ORACULO, en Decimal a la salida): bucle exterior por secante sobre λ, factor que escala el término fuente sinμ·sinθ/r, calibrado para imponer la altura isentrópica √(A/A*)·rt junto con el Mach de salida. λ observado: 0,85 (Me=1,8), 0,80 (Me=2,4), 0,67 (Me=3); longitudes siempre menores que la planar (5,37<7,82 a Me=2,4). La streamline del hombro trazada cierra al −3,7 % (Me=2,4) y la masa media por tubo es 0,94: cierre integral exacto, no local — limitación declarada en el resultado (λ y diagnóstico incluidos). A Me=3 la media por tubo medida es 0,66 (el trazador de campo cercano degrada a Me alto).
+- La red Decimal sin cerrar queda intacta como contraste (λ=1); las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

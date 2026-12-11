@@ -411,6 +411,10 @@ from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     moc_axisymmetric_nozzle,
 )
 from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
+    MocConservedContourResult,
+    moc_axisymmetric_nozzle_conserved,
+)
+from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     MocStreamlineDiagnostic,
     MocStreamlineTube,
     moc_axisymmetric_streamline_diagnostic,
@@ -513,6 +517,7 @@ __all__ = [
     "bolted_joint_tension_group", "bolt_bearing_stress_pa", "FemPlateResult",
     "fem_plate_mindlin", "MOC_NOZZLE_VERSION", "MocPoint", "MocContourResult",
     "moc_minimum_length_nozzle", "moc_axisymmetric_nozzle", "MocStreamlineTube",
+    "MocConservedContourResult", "moc_axisymmetric_nozzle_conserved",
     "MocStreamlineDiagnostic", "moc_streamline_diagnostic",
     "moc_planar_streamline_diagnostic", "moc_axisymmetric_streamline_diagnostic",
 ]
