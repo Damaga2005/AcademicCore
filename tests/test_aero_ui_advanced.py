@@ -164,6 +164,21 @@ def test_globo_arrastre_y_track_desde_resultado(panel):
     assert len(w.track_points) == 3
     assert w.grab() is not None
 
+def test_globo_huella_y_terminador(panel):
+    w = panel.globe_widget
+    fp = w._footprint_points()
+    term = w._terminator_points()
+    assert len(fp) == 37 and len(term) == 37
+    norm_sun = sum(v * v for v in w._sun_dir)
+    assert abs(norm_sun - 1.0) < 0.01
+    # Huella: todos los puntos a ángulo central psi constante del subpunto.
+    import math as _m
+    u = w.track_points[0]
+    dots = [sum(a * b for a, b in zip(p, u)) for p in fp]
+    assert max(dots) - min(dots) < 1e-9
+    assert abs(dots[0] - 6371000.0 / w._track_radii[0]) < 1e-9
+    assert w.grab() is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

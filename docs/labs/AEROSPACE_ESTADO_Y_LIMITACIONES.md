@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 49 (2026-12-11): globo con huella/terminador y descarga AP8/AE8 intentada
+
+- Globo 3D: círculo de huella de cobertura desde la altitud del punto inicial de la trayectoria (Tierra esférica declarada) y terminador día/noche desde la dirección solar real (`ground.sun_position`, Meeus baja precisión) para el JD de ejemplo; arrastre y track del resultado se mantienen.
+- AP8/AE8: intento de descarga oficial (SPENVIS reestructurado tras CGI con rutas de datos en 404; OMNIWeb sin enlaces; CCMC según ronda 21 en BUSQUEDA). Los coeficientes quedan explícitamente EXTERNOS y trazables como datos de entrada de 'trapped_dose_from_spectrum_table' (capa 48); no se inventan.
+- Sin promociones oficiales nuevas; puertas NO CERTIFICADO (14 + 51).
+
 ### Ampliación 48 (2026-12-11): interfaz AP8/AE8 por tablas suministradas y globo 3D interactivo
 
 - 'trapped_dose_from_spectrum_table' en 'spacecraft_systems.py': dosis desde tablas de espectro suministradas por el usuario (formato AP8/AE8 o cualquier tabla) con interpolación log-log entre nodos y extrapolación prohibida; los coeficientes oficiales AP8/AE8 no se embeben ni se inventan (quedan como dato externo trazable). Solver 'trapped_dose' en la UI; test con ley de potencias exacta.

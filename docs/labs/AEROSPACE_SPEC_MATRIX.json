@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 11262,
+      "bytes": 11369,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "f3c80e1227c898f4ab2a6edd5029b105e8c8aaab31d40155992304853d92ae44",
+      "sha256": "03bd460fbf56287ee798078a79d9b22608c3e098718172aba72a76e6ccaea18c",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 53687,
+      "bytes": 54448,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "6efcd653e40987be8a76cfa076d2cb432dfbc75b853ee00a8aa8733ce2d0739c",
+      "sha256": "2b7a1629f683c04a9cf00b5ea36bb19a82802a92e873f4c0e679dd1c914f77dc",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114763,
+      "bytes": 114764,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "e453218b598b08c3fd7ba89712d919de93f2f8105a33752044ead4995d22013e",
+      "sha256": "af9db3c385298679e4f9a52a16e37b7cb37094ef533e22495646cfe79723c07d",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -317,7 +317,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48, coeficientes no embebidos)",
+      "evidence": "`radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49)",
       "evidence_paths": [],
       "evidence_refs": [
         "radiation_dose_gy",
@@ -444,7 +444,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48); workbench 3D completo: no",
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49); workbench 3D completo: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-UI-001",

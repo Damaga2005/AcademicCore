@@ -870,6 +870,13 @@ class _GlobeWidget(QWidget):
         self._view = 0.0
         self._tilt = 0.41
         self._last_pos = None
+        self._track_radii = []
+        try:
+            from academic_core.domain.circuits.orbital.ground import sun_position
+            sun = sun_position(Decimal("2460300.5"))
+            self._sun_dir = tuple(float(v) for v in sun.unit_eci)
+        except Exception:
+            self._sun_dir = (1.0, 0.0, 0.0)
         self.track_points = []
         try:
             from academic_core.domain.circuits.orbital.advanced_orbit import (
@@ -883,6 +890,7 @@ class _GlobeWidget(QWidget):
                     whichconst="wgs72")
                 pos = tuple(float(v) for v in res.position_m)
                 norm = math.sqrt(sum(v * v for v in pos))
+                self._track_radii.append(norm)
                 self.track_points.append(tuple(v / norm for v in pos))
         except Exception:
             self.track_points = []
@@ -911,13 +919,50 @@ class _GlobeWidget(QWidget):
         except Exception:
             return
         pts = []
+        radii = []
         for pos in positions:
             norm = math.sqrt(sum(v * v for v in pos))
             if norm > 0:
                 pts.append(tuple(v / norm for v in pos))
+                radii.append(norm)
         if pts:
             self.track_points = pts
+            self._track_radii = radii
             self.update()
+
+    def _footprint_points(self):
+        if not self.track_points:
+            return []
+        u = self.track_points[0]
+        r_head = self._track_radii[0] if self._track_radii else 7000000.0
+        cos_psi = min(1.0, 6371000.0 / r_head)
+        sin_psi = math.sqrt(max(0.0, 1.0 - cos_psi ** 2))
+        seed = (0.0, 0.0, 1.0) if abs(u[2]) < 0.9 else (1.0, 0.0, 0.0)
+        dot = sum(seed[i] * u[i] for i in range(3))
+        e1 = tuple(seed[i] - dot * u[i] for i in range(3))
+        n1 = math.sqrt(sum(v * v for v in e1)) or 1.0
+        e1 = tuple(v / n1 for v in e1)
+        e2 = (u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2],
+              u[0] * e1[1] - u[1] * e1[0])
+        pts = []
+        for k in range(37):
+            t = math.radians(10 * k)
+            pts.append(tuple(cos_psi * u[i] + sin_psi * (math.cos(t) * e1[i] + math.sin(t) * e2[i])
+                             for i in range(3)))
+        return pts
+
+    def _terminator_points(self):
+        s = self._sun_dir
+        seed = (0.0, 0.0, 1.0) if abs(s[2]) < 0.9 else (1.0, 0.0, 0.0)
+        dot = sum(seed[i] * s[i] for i in range(3))
+        a = tuple(seed[i] - dot * s[i] for i in range(3))
+        na = math.sqrt(sum(v * v for v in a)) or 1.0
+        a = tuple(v / na for v in a)
+        b = (s[1] * a[2] - s[2] * a[1], s[2] * a[0] - s[0] * a[2],
+             s[0] * a[1] - s[1] * a[0])
+        return [tuple(math.cos(math.radians(10 * k)) * a[i]
+                      + math.sin(math.radians(10 * k)) * b[i] for i in range(3))
+                for k in range(37)]
 
     def _advance(self):
         self._view += 0.01
@@ -980,6 +1025,12 @@ class _GlobeWidget(QWidget):
             self._draw_front(p, meridian, cx, cy, radius)
         color = getattr(tokens, "accent", None) or QColor(220, 60, 60)
         p.setPen(QPen(QColor(color), 2))
+        p.setPen(QPen(QColor(tokens.secondary), 1))
+        self._draw_front(p, self._footprint_points(), cx, cy, radius)
+        _term_pen = QPen(QColor(tokens.secondary), 1)
+        _term_pen.setStyle(Qt.PenStyle.DashLine)
+        p.setPen(_term_pen)
+        self._draw_front(p, self._terminator_points(), cx, cy, radius)
         if self.track_points:
             self._draw_front(p, self.track_points, cx, cy, radius)
             head = self._rotate(self.track_points[0])

@@ -348,6 +348,12 @@ también sin DNS (fallo `getaddrinfo` en los tres, 2026-12-11).
 - CSIR-NET June 2025: clave final oficial descargable (`FINAL_KEY_CSIR_JUNE_2025.pdf`, SHA256 `1c712514c25150ca5d505ab9f3b6fb679c9a1fb51d27fc09dc86a14da285b3b5`, 5 pp., todos los subjects por Question ID), pero la home no publica los cuestionarios: sin enunciados no hay caso regla 11.
 - URSC Advt. 01:2026: página oficial con clave final solo de Scientist/Engineer SC (Industrial Engineering) y sin cuestionario enlazado (CBT de ISRO: no se publican los papers).
 - 0 promociones. Las claves sin enunciado no validan ningún ítem.
+## Vigesimoprimera ronda (2026-12-11): descarga oficial AP8/AE8 intentada sin fichero enlazado
+
+- ESA SPENVIS: el portal clásico quedó tras su CGI (`htbin/spenvis.exe`) y el nuevo sistema (SPENVIS 5, contrato ESTEC) está en desarrollo; las rutas históricas de datos (`/spenvis/help/data/ap8/ap8min.dat` y variantes) devuelven 404 y `help.php`/`models.php` no enlazan los ficheros.
+- NASA OMNIWeb: sin enlaces directos a datos AP8/AE8 en la portada (solo ModelWeb/CCMC).
+- - NASA CCMC (ModelWeb): la página de modelos no enlaza ficheros de datos AP8/AE8 descargables (solo formularios de ejecución web).
+- Conclusión: los coeficientes AP8/AE8 permanecen EXTERNOS por diseño (interfaz de la capa 48 lista para consumir tablas suministradas con procedencia); no se embeben datos de terceros sin fuente oficial descargable ni se inventan coeficientes.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

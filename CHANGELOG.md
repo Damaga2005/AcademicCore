@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: globo con huella y terminador; AP8/AE8 externos documentados (49ª capa)
+
+- Globo: huella de cobertura y terminador solar (dirección real de `ground.sun_position`) sobre el wireframe ortográfico interactivo.
+- AP8/AE8: descarga oficial intentada en SPENVIS/OMNI/CCMC sin fichero enlazado; coeficientes externos declarados (interfaz por tablas de la capa 48 lista para consumirlos con procedencia).
+- 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: interfaz AP8/AE8 por tablas y globo 3D interactivo (48ª capa)
 
 - `trapped_dose_from_spectrum_table`: dosis atrapada desde tablas suministradas (interpolación log-log, sin extrapolar ni inventar coeficientes AP8/AE8), con solver en UI y test de ley de potencias.
