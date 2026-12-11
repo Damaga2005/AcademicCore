@@ -192,7 +192,9 @@ def test_temperatura_con_isr_coincide_con_ngspice(caso):
     assert abs(lab["b"] - ng["b"]) < 1e-7, (caso, lab["b"], ng["b"])
 
 
-def test_sensibilidad_con_isr_falla_cerrado():
+def test_sensibilidad_con_isr_ya_no_se_rechaza():
+    # hasta el 2026-12-11 fallaba cerrado; las derivadas analíticas se contrastan con
+    # diferencias finitas del motor y de ngspice en test_circuits_sensibilidad_diodo_ngspice.py
     from academic_core.domain.circuits.mna import sensitivity as S
-    with pytest.raises(S._Undefined):
-        S._diode_partial("Is", D("0.7"), _p(), make_context())
+    d = S._diode_partial("Is", D("0.7"), _p(), make_context())
+    assert d.is_finite() and d > 0

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-11 — Circuitos: sensibilidad del diodo con `Ikf`, `Isr` y la cola inversa
+
+- Qué cambia: `solve_dc_sensitivity` rechazaba (fallo cerrado) los diodos con `Ikf` o `Isr`, y los puntos en la cola inversa de ngspice (`RevTail`). Como todo diodo importado lleva `RevTail`, la sensibilidad de un diodo importado en inversa fallaba siempre. Ahora las derivadas parciales `dI/dp` de esas ramas son analíticas (`sensitivity._shockley_partial`).
+  - Cubre `Is`, `n`, `Vt`, `Ikf`, `Isr`, `Nr`, `Vj` y `M`, y el zéner con `RevTail` por encima y por debajo de −Vz.
+  - `RevTail` es un modo, no un parámetro continuo: pedir su derivada falla cerrado (UNSUPPORTED). Pedir la de un parámetro que el diodo no tiene, también.
+- Validación: `tests/test_circuits_sensibilidad_diodo_ngspice.py`, 17 pruebas.
+  - Diferencias finitas centradas del propio motor en 8 circuitos que cubren directa con rodilla, recombinación en directa y en inversa leve, cola inversa (con y sin `Ikf`/`Isr`) y zéner en los dos tramos. Las regiones se miden en la prueba. Tolerancia: 1e-6 relativa.
+  - Diferencias finitas de ngspice 42 en 6 de esos circuitos (sin GMIN). Tolerancia: 2e-4 relativa. Con el GMIN por defecto, la pendiente en la cola salía un 0,1 % distinta (1e-12 S en paralelo con 1 GΩ, medido).
+  - Ocho mutaciones de las derivadas nuevas: cada una falla de 1 a 6 pruebas.
+  - Las tres pruebas que fijaban el rechazo anterior pasan a comprobar el comportamiento nuevo.
+- Sin probar: los puntos de cambio de rama (V = −3·n·Vt, V = −Vz, corriente nula con la rodilla), que no tienen derivada. Las sensibilidades de Gummel-Poon, del JFET de Sydney o con uniones de puerta, y de `Rbm`/`Irb` siguen rechazándose.
+- Documentación: en `docs/labs/ci9_ejercicios_reales/UMA_DE_2/CATALOGO.md`, la tabla resumen seguía con los estados de la primera pasada (UMA-11, 16 y 18 «parcial», UMA-12 «no soportado»). Se sincroniza con sus fichas, que ya decían «coincide» con prueba.
+
 ## 2026-12-11 — Circuitos: auditoría de las discrepancias oficiales y coeficientes térmicos de las resistencias parásitas
 
 - Ejercicios oficiales en los que el motor discrepa: auditoría independiente en `tests/test_circuits_discrepancias_oficiales_auditoria.py` (7 pruebas, aritmética exacta y `mpmath`, sin usar el motor como oráculo).
@@ -18,7 +31,7 @@
   - La regla es la que esperaba de SPICE, y se midió con ngspice 42: coincide en 7 modelos × 3 temperaturas, con un residuo ≤ 7e-12 V (tolerancia 1e-9 V). Control: sin coeficientes, ngspice da puntos que difieren > 1e-3 V.
   - Un factor ≤ 0 o dos alias con valores distintos fallan cerrado.
   - Validación: `tests/test_circuits_spice_resistencias_temperatura.py`, 28 pruebas. Seis mutaciones fallan de 3 a 13 pruebas.
-  - Queda fuera: RD/RS del MOS y del JFET. No he comprobado si ngspice 42 les da coeficientes térmicos.
+  - Queda fuera: RD/RS del MOS y del JFET. Comprobado después: ngspice 42 no les da coeficientes térmicos (avisa «unrecognized parameter… ignored» con TRD1, TRS1, TRD, TRS y TCD, y el punto no cambia), así que no hay nada que aplicar.
 
 ## 2026-12-11 — Circuitos: resistencia de base modulada del BJT (`RBM`, `IRB`)
 

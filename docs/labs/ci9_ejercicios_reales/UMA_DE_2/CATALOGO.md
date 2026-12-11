@@ -365,16 +365,18 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 
 ## Resumen del catálogo
 
+(Tabla sincronizada el 2026-12-11 con el estado de cada ficha; antes conservaba los estados de la pasada inicial.)
+
 | Id | Examen | Problema | Estado |
 |---|---|---|---|
-| UMA-11 | 7 | P1 | parcial |
-| UMA-12 | 8 | P1 | no soportado |
+| UMA-11 | 7 | P1 | **coincide** |
+| UMA-12 | 8 | P1 | **coincide** |
 | UMA-13 | 8 | P3(a) | **coincide** |
 | UMA-14 | 8 | P3(b) | **coincide** |
 | UMA-15 | 9 | P1 | **coincide** |
-| UMA-16 | 9 | P2 | parcial |
+| UMA-16 | 9 | P2 | **coincide** |
 | UMA-17 | 10 | P2 | **coincide** |
-| UMA-18 | 10 | P3 | parcial |
+| UMA-18 | 10 | P3 | **coincide** |
 | UMA-19 | 11 | P5 | **coincide** |
 | UMA-20 | 11 | P6 | **coincide** |
 | UMA-21 | (revisión de UMA-05a) | — | **coincide** |

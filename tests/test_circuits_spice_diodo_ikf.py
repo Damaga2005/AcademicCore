@@ -135,8 +135,11 @@ def test_tarjeta_ikf_area_alias_y_rechazos():
             aplica("D", "D1", {"tipo": "D", "params": malo}, {})
 
 
-def test_sensibilidad_con_ikf_falla_cerrado():
+def test_sensibilidad_con_ikf_ya_no_se_rechaza():
+    # hasta el 2026-12-11 fallaba cerrado; contraste en test_circuits_sensibilidad_diodo_ngspice.py
     from academic_core.domain.circuits.mna import sensitivity as S
-    with pytest.raises(S._Undefined):
-        S._diode_partial("Is", D("0.7"), DI.DiodeParams(D("1e-14"), D(1), D("0.025"), D("1e-3")),
-                         make_context())
+    ctx = make_context()
+    con = S._diode_partial("Is", D("0.7"), DI.DiodeParams(D("1e-14"), D(1), D("0.025"), D("1e-3")),
+                           ctx)
+    sin = S._diode_partial("Is", D("0.7"), DI.DiodeParams(D("1e-14"), D(1), D("0.025")), ctx)
+    assert 0 < con < sin  # la rodilla reduce la sensibilidad a Is

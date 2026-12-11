@@ -137,10 +137,13 @@ def test_revtail_solo_admite_1_y_la_importacion_lo_activa():
     assert p.RevTail == 1
 
 
-def test_sensibilidad_falla_cerrado_solo_en_la_cola():
+def test_sensibilidad_en_la_cola():
+    # hasta el 2026-12-11 fallaba cerrado en la cola; ahora dI/dIs = -(1 + a^3) allí
+    # (contraste en test_circuits_sensibilidad_diodo_ngspice.py)
     from academic_core.domain.circuits.mna import sensitivity as S
     ctx = make_context()
-    with pytest.raises(S._Undefined):
-        S._diode_partial("Is", D(-1), _p(), ctx)
+    p = _p()
+    a = 3 * p.n * p.Vt / (D(-1) * ctx.exp(D(1)))
+    assert abs(S._diode_partial("Is", D(-1), p, ctx) + (1 + a ** 3)) < D("1e-25")  # la cuenta de la prueba va a 28 cifras
     assert S._diode_partial("Is", D("0.5"), _p(), ctx) == S._diode_partial(
         "Is", D("0.5"), DI.DiodeParams(D("1e-12"), D("1.5"), D("0.025")), ctx)
