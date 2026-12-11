@@ -229,6 +229,12 @@ def test_panel_bielliptic_opt(panel):
     r = panel.last_result
     assert r is not None and float(r.saving_fraction) > 0.04
 
+def test_panel_porkchop(panel):
+    panel.select_solver("porkchop")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and 4000.0 < float(r.total_dv_m_s) < 7000.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 62 (2026-12-11): Oleada 4 — porkchop lambertiano Tierra–Marte
+
+- 'lambert_porkchop_search' (maneuvers): búsqueda del mínimo |v∞| de salida+llegada sobre (época, TOF) con planetas circulares coplanares como datos, rejilla + refinado por patrón. El Lambert flotante es por tiro directo RK4 (Newton/LM sobre v1) porque la formulación BMW de variables universales convergía a una raíz espuria en Δν≈170° (verificado propagando: error de llegada de 22616 km frente a 0,2 km del tiro directo).
+- Validación: el Lambert flotante reproduce v1/v2 del motor Decimal (`lambert_p_iteration`) a <2 m/s en geometría de 170°; con fases alineadas el porkchop recupera el óptimo de Hohmann (Δv total a <1 % del analítico de vis-viva, TOF a <2 %). Solver 'porkchop' en «Órbita avanzada».
+- Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 61 (2026-12-11): Oleada 4 — optimizador bielíptico (halo retirado tras el intento documentado)
 
 - 'bielliptic_optimize_apogee' (maneuvers): búsqueda áurea en log₁₀(rb) del Δv bielíptico mínimo con coste del motor recalculado en Decimal; devuelve rb óptimo, Δv óptimo, Δv de Hohmann y ahorro. Validación: rejilla densa independiente en float (Δv a <1,5 %) y asíntota analítica (√2−1)(vc1+vc2) con error 0,0001 % a rb=1e5·r2; ratio 20 ahorra 5,2 % y ratio 5 degenera a Hohmann en la frontera, como exige la teoría.

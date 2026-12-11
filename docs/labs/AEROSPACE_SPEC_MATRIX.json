@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 12196,
+      "bytes": 12255,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "6e420664214e647e17736e54d9f797def61c9fd92a167b44b846fca1b263e5ac",
+      "sha256": "40fb7e61cc3de787661a3cb455c0693f44fa5b034a8e115db6f93d535706b018",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 64459,
+      "bytes": 65322,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "9017078b37ae7ab08f9061196cdfcd387665f75f89d5f3f38f12ea811923e93f",
+      "sha256": "9dddb5aaa5b12fb46412ca74658af33f1e6c66c3e3d4003501f051772b7c3cf8",
       "source_id": "estado-limitaciones"
     },
     {
       "bytes": 114761,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "bc329dcb05e53971fe7816b4de3fcbcfc13081db262437ad9cfff090c4baf41d",
+      "sha256": "26264429739e2bee4d5502dcbe23f2fe3a2316536e7054f59482d0fa503280d3",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -181,10 +181,11 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia y optimizador bielíptico `bielliptic_optimize_apogee` (capa 61) (fuera de inventario certificado)",
+      "evidence": "Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia y optimizador bielíptico `bielliptic_optimize_apogee` (capa 61) y porkchop lambertiano `lambert_porkchop_search` (capa 62) (fuera de inventario certificado)",
       "evidence_paths": [],
       "evidence_refs": [
-        "bielliptic_optimize_apogee"
+        "bielliptic_optimize_apogee",
+        "lambert_porkchop_search"
       ],
       "req_id": "AE-ORB-002",
       "status": "IMPLEMENTADO (ORACULO)",
