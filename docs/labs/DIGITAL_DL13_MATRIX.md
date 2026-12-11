@@ -78,7 +78,7 @@ actualizar la matriz).
 |---|---|---|---|
 | Tabla de verdad de 16 variables | < 1 s | 2,2 ms | **hecho** (`test_r1_*`) |
 | Quine-McCluskey de 8 variables | < 1 s | corte 1: 125 s y sin certificar. **Corte 2** (ramificación y poda): 30 funciones al azar, **todas certificadas**; mediana ≈ 0,2 s, 27/30 < 1 s, máximo 9–11 s. **Corte 3** (fijación por coste reducido): mediana 0,15 s, **28/30 < 1 s**, máximo 2,5 s. **Corte 12** (cota lagrangiana): mediana 0,16 s, **30/30 < 1 s**, máximo 0,39 s, todas certificadas | **hecho** en esas 30 funciones (`test_r2_quine_mccluskey_de_8_variables`, ya sin xfail) |
-| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada). **Corte 12**: la función de la prueba (semilla 10) **certificada** en 19,5 s (≈21 600 nodos; medido con la suite completa corriendo a la vez); de 8 funciones al azar, 6 certificadas (1,6–19,9 s) y 2 sin certificar a los ~31 s. **Corte 17**: dominancia de filas en cada nodo y cota incremental, §3.17 | Tiempo: **hecho en esas 8 funciones con `scipy` instalado** (corte 25, §3.25): las 8 certificadas en menos de 5 s, la 14 y la 16 por HiGHS; sin `scipy`, como en el corte 17. Antes, **parcial** (corte 17): la función de la prueba, certificada en ~2 s (`test_r2_quine_mccluskey_de_10_variables`, ya sin xfail); de las 8 funciones medidas, 6 certificadas en 1,1–2,1 s, la 16 certificada en 17,4 s y la 14 sin certificar (tope de nodos a los 6,6 s). Progreso y cancelación: **hecho** en la pestaña Álgebra y, desde el corte 4, en «Síntesis», «Multisalida» y «Otras realizaciones» de la pestaña Karnaugh (`test_dl13_cancelar.py`). «Resolver» y «Tus grupos» siguen sin hilo (el mapa llega a 6 variables). Corte 4: cota lagrangiana probada y retirada (más lenta, §3.4) |
+| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada). **Corte 12**: la función de la prueba (semilla 10) **certificada** en 19,5 s (≈21 600 nodos; medido con la suite completa corriendo a la vez); de 8 funciones al azar, 6 certificadas (1,6–19,9 s) y 2 sin certificar a los ~31 s. **Corte 17**: dominancia de filas en cada nodo y cota incremental, §3.17 | Tiempo: **hecho en esas 8 funciones con `scipy` instalado** (corte 25, §3.25): las 8 certificadas en menos de 5 s, la 14 y la 16 por HiGHS; sin `scipy`, como en el corte 17. Antes, **parcial** (corte 17): la función de la prueba, certificada en ~2 s (`test_r2_quine_mccluskey_de_10_variables`, ya sin xfail); de las 8 funciones medidas, 6 certificadas en 1,1–2,1 s, la 16 certificada en 17,4 s y la 14 sin certificar (tope de nodos a los 6,6 s). Progreso y cancelación: **hecho** en la pestaña Álgebra y, desde el corte 4, en «Síntesis», «Multisalida» y «Otras realizaciones» de la pestaña Karnaugh (`test_dl13_cancelar.py`). «Resolver» y «Revisar mis grupos», también desde el corte 25 (§3.25); antes seguían sin hilo (el mapa llega a 6 variables). Corte 4: cota lagrangiana probada y retirada (más lenta, §3.4) |
 | Simulación de 100 000 eventos | < 2 s | 101 100 eventos en 0,53 s | **hecho** (`test_r3_*`) |
 | Lienzo de 5 000 elementos, desplazar a zoom 1 | ≥ 30 fps | 39–41 fps | **hecho** (`test_r4_desplazar_a_zoom_1`) |
 | Lienzo de 5 000 elementos con todo a la vista | ≥ 30 fps | corte 1: 17,5 fps; **corte 3: 50 fps** al desplazar (28–32 fps si la caché se rehace en cada imagen, medido aparte) | **hecho** (`test_r4_desplazar_con_todo_a_la_vista`; caché comprobada en `test_dl13_lienzo_lod.py`) |
@@ -92,7 +92,7 @@ actualizar la matriz).
 | Lector de expresiones propio, nunca `eval` | `domain/digital/boolean` | `grep eval(` en código digital: 0 | existía |
 | Topes de tamaño de ficheros | `MAX_TRACE_FILE_BYTES`, `LI.MAX_IMAGEN`, `MAX_ELEMENTS` | pruebas de DL-3/DL-10/DL-11 | existía |
 | Exportación: nombres saneados, sin sobrescribir sin confirmar | `digital_intercambio.escribe_fichero` | pruebas DL-10 | existía |
-| Imágenes solo locales (D1) | Tesseract/OpenCV locales | `test_architecture.py` (capas) | existía; **Ollama no instalado**: el aviso por host no local no se ha probado con él |
+| Imágenes solo locales (D1) | Tesseract/OpenCV locales | `test_architecture.py` (capas) | hecho; la página digital **no llama a Ollama** (solo lo usa el tutor de circuitos); Ollama instalado y medido aparte en el corte 25 (`DIGITAL_DL11_MATRIX.md` §1.5), sin integrar |
 | Oráculos externos sin shell, con tiempo máximo y directorio temporal | `application/digital_externos.py` (`subprocess.run` con lista de argumentos, `timeout`) | `test_dl10_externos.py::test_tiempo_agotado_es_error` | existía |
 | Entradas hostiles (JSON profundo, BLIF malicioso, imágenes corruptas) | `domain/digital/json_seguro.py` (profundidad y tamaño antes de decodificar) en todo JSON que llega de fuera; cabecera del PNG y límite de píxeles de OpenCV antes de decodificar; topes que ya existían en BLIF, PLA, CSV y trazas | `test_dl13_privacidad_entradas.py`: 9 entradas × 9 textos hostiles, 6 imágenes hostiles, portapapeles, parámetros y ejercicios; inventario de `json.loads` | **hecho** (corte 14) en las entradas y los casos de la prueba; 3 defectos arreglados (§3.14) |
 | Sin telemetría; sin compartir sin acción explícita | el código digital no importa nada de red | `test_dl13_privacidad_entradas.py`: ningún módulo de red en 100+ ficheros; la página construida y usada sin una sola conexión; procesos solo la consulta local de Tesseract; los oráculos y el OCR no se llaman al construir las vistas | **hecho** (corte 14) para la página digital y los flujos probados; la ventana principal comprueba Stirling PDF en `127.0.0.1` (común a la app, fuera de DL-13) |
@@ -123,7 +123,7 @@ estado vale para los casos nombrados, no para «cualquier» entrada.
 | Punto | Estado |
 |---|---|
 | Documentación de usuario del laboratorio digital | **hecho** (corte 8): `docs/labs/DIGITAL_GUIA_USUARIO.md` (pestañas, funciones, editor y teclado, en vivo, descripción textual, álgebra, Karnaugh, desde imagen, región, límites, lo que falta). `tests/test_dl13_guia_usuario.py`: cada control citado existe, cada límite es la constante del código y las teclas son las del editor. No prueba que la guía sea clara ni completa |
-| Certificación final | **pendiente**: requiere cerrar lo anterior, DL-11 esquemas (sin empezar) y que el usuario decida sobre Ollama y sobre el «umbral acordado» de §13.5 |
+| Certificación final | **pendiente**: requiere cerrar lo anterior, DL-11 esquemas (corte 5: solo IEC sintéticos; 0 de 2 oficiales ANSI) y que el usuario decida sobre el «umbral acordado» de §13.5 |
 
 ## 2. Recuento
 
@@ -960,7 +960,7 @@ En la coma fija los valores se escriben como fracciones («3/8»), que no depend
 Las baterías afectadas (DL-6, DL-7, DL-10 informes, DL-12, textos y región, criterios, flujo e
 idioma): **851 passed**.
 
-### 3.25 Corte 25: QM de 10 variables con un solver entero opcional
+### 3.25 Corte 25: QM de 10 variables con un solver entero opcional, y Karnaugh en un hilo
 
 **Decisión del usuario (2026-12-11):** usar `scipy` como opcional para certificar QM.
 - No se declara como extra en `pyproject.toml`: la regla D10 del proyecto
@@ -1032,6 +1032,26 @@ Dos pruebas que comprobaban que superar el tope deja sin certificado
 `test_dl13_qm_poda.py::test_tope_de_nodos_falla_cerrado`) quitan ahora el solver opcional: con
 él, HiGHS certifica, que es el comportamiento nuevo.
 
+**«Resolver» y «Revisar mis grupos» en un hilo** (`ui/digital_karnaugh_view.py`). La guía ya
+decía que «Resolver» iba en segundo plano, pero no era así. Ahora los dos usan el mismo
+`_lanzar` que síntesis, multisalida y realizaciones:
+- si el cálculo termina en 300 ms, se pinta antes de volver;
+- si no, la ventana sigue respondiendo con «Calculando…», el avance y un botón «Cancelar»
+  (nombres accesibles «Cancelar la resolución del mapa» y «Cancelar la revisión de tus
+  grupos»);
+- solo hay un cálculo a la vez: los cinco botones se desactivan mientras tanto.
+
+Medido (fuera del repositorio, `scratchpad/k6.py`): 150 funciones de 6 variables con los 5
+criterios y las dos formas (1 500 resoluciones); la más lenta tarda 0,3 s. El hilo cubre
+casos peores que no se han encontrado.
+
+Pruebas, en `test_dl13_cancelar.py`, 5 nuevas:
+- rápido, se pinta antes de volver;
+- un error va al estado o al veredicto;
+- lento, no bloquea y se cancela, con «Resolver» y con «Revisar» (con un cálculo falso que
+  consulta el control);
+- los nombres accesibles.
+
 **Lo que no cubre.**
 - Cuando certifica HiGHS, el mínimo depende de que HiGHS sea correcto (coma flotante con
   tolerancias). Se comprueba la cobertura y la coherencia de su cota dual, pero no se
@@ -1042,6 +1062,16 @@ Dos pruebas que comprobaban que superar el tope deja sin certificado
   máximo de 10 s.
 - La CI digital instala `scipy` (oráculos de pruebas), así que allí se ejercita el camino con
   HiGHS. El camino sin `scipy` se prueba bloqueando el módulo.
+
+**Defecto encontrado en la batería completa.** La primera versión dejaba literales `float`
+en `qm.py`, y la prueba de pureza del dominio (`test_dl0_boolean.py::
+test_paquete_digital_puro_y_sin_float`) fallaba. Ahora la respuesta de HiGHS se lee con
+`Fraction` (brecha exactamente 0, tolerancia `1/10**6` en la cota dual). Después:
+`test_dl0_boolean`, `test_dl13_qm_highs`, `test_dl13_qm_poda` y `test_dl2_karnaugh_qm`,
+349 pasan.
+
+**Esquemas desde imagen.** El otro alcance elegido en este corte es el corte 5 de DL-11
+(`DIGITAL_DL11_MATRIX.md` §1.4, §1.5 y §3.3).
 
 ### 3.24 Corte 24: lo que el corte 23 dejó sin demostrar del inglés
 

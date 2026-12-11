@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QStackedWidget,
@@ -233,7 +234,7 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_pegar.setToolTip(TX.t("desde_imagen.pega_imagen_portapapeles_tambien"))
         self.tipo = QComboBox()
         for k, t in LI.TIPOS:
-            self.tipo.addItem(TX.tr(t), k)
+            self.tipo.addItem(TX.t("desde_imagen.esquema_puertas") if k == "esquema" else TX.tr(t), k)
         self.tipo.setAccessibleName(TX.t("desde_imagen.contiene_imagen"))
         self.btn_leer = QPushButton(TX.t("desde_imagen.leer"))
         self.btn_leer.setEnabled(False)
@@ -296,7 +297,11 @@ class DigitalDesdeImagenView(QWidget):
         self.tabla.setAccessibleName(TX.t("desde_imagen.tabla_leida_editable_primera"))
         self.diseno = QLabel("")
         self.diseno.setWordWrap(True)
-        for w in (self.expr, self.tabla, self.diseno):
+        self.lista = QPlainTextEdit()
+        self.lista.setFont(mono)
+        self.lista.setAccessibleName(TX.t("desde_imagen.lista_puertas_editable"))
+        self.lista.setPlaceholderText(TX.t("desde_imagen.aqui_aparece_lista_puertas"))
+        for w in (self.expr, self.tabla, self.diseno, self.lista):
             self.pila.addWidget(w)
         der.addWidget(self.pila, 1)
         self.notas = QTextBrowser()
@@ -579,6 +584,13 @@ class DigitalDesdeImagenView(QWidget):
             self._pon_estado(r.estado, lec.expr is not None, lec.revisar)
             self._pon_notas(lec.error, lec.dudosos, lec.avisos, lec.cambios)
             self.imagen.elementos = r.elementos
+        elif isinstance(r, LI.BorradorEsquema):
+            lec = r.lectura
+            self.pila.setCurrentWidget(self.lista)
+            self.lista.setPlainText(r.texto)
+            self._pon_estado(r.estado, lec.error is None, lec.revisar)
+            self._pon_notas(lec.error, lec.dudosas, lec.avisos, ())
+            self.imagen.elementos = r.elementos
         elif isinstance(r, LI.BorradorKarnaugh):
             lec = r.lectura
             self.pila.setCurrentWidget(self.tabla)
@@ -646,7 +658,10 @@ class DigitalDesdeImagenView(QWidget):
         return filas
 
     def _leido_confirmado(self):
-        """Lo que queda escrito, como función: ``ExpresionConfirmada`` o ``TruthTable``."""
+        """Lo que queda escrito, como función: ``ExpresionConfirmada``, ``TruthTable`` o, de
+        un esquema, ``LecturaEsquema`` (puertas y expresión de cada salida)."""
+        if isinstance(self._resultado, LI.BorradorEsquema):
+            return LI.confirmar_esquema(self.lista.toPlainText())
         if isinstance(self._resultado, LI.BorradorTabla):
             return LI.confirmar_tabla(self._celdas())
         if isinstance(self._resultado, LI.BorradorKarnaugh):
@@ -657,7 +672,15 @@ class DigitalDesdeImagenView(QWidget):
 
     def _salida(self, t) -> str:
         s = self.salida.currentText()
-        return s if s in t.outputs else t.outputs[0]
+        nombres = [n for n, _e in t.expresiones] if isinstance(t, LI.LecturaEsquema) else t.outputs
+        return s if s in nombres else nombres[0]
+
+    def _texto_de(self, leido) -> str:
+        if isinstance(leido, LI.ExpresionConfirmada):
+            return leido.texto
+        if isinstance(leido, LI.LecturaEsquema):
+            return LI.expresion_esquema(leido, self._salida(leido))
+        return LI.texto_karnaugh(leido, self._salida(leido))
 
     def comparar(self):
         try:
@@ -668,7 +691,10 @@ class DigitalDesdeImagenView(QWidget):
             from academic_core.application.digital_lab import _funcion
             spec = _funcion(texto)
             enun = spec.expr if spec.expr is not None else spec.table()
-            lado = leido.expr if isinstance(leido, LI.ExpresionConfirmada) else leido
+            if isinstance(leido, LI.LecturaEsquema):
+                lado = dict(leido.expresiones)[self._salida(leido)]
+            else:
+                lado = leido.expr if isinstance(leido, LI.ExpresionConfirmada) else leido
             r = LI.comparar(lado, enun, self._salida(leido) if lado is leido else None)
         except (AcademicCoreError, ValueError) as exc:
             self.comparacion.setText(f"✘ {_msg(exc)}")
@@ -684,9 +710,7 @@ class DigitalDesdeImagenView(QWidget):
 
     def confirmar_algebra(self) -> str | None:
         try:
-            leido = self._leido_confirmado()
-            texto = (leido.texto if isinstance(leido, LI.ExpresionConfirmada)
-                     else LI.texto_karnaugh(leido, self._salida(leido)))
+            texto = self._texto_de(self._leido_confirmado())
         except (AcademicCoreError, ValueError) as exc:
             self.estado.setText(f"✘ {_msg(exc)}")
             return None
@@ -695,11 +719,7 @@ class DigitalDesdeImagenView(QWidget):
 
     def confirmar_karnaugh(self) -> str | None:
         try:
-            leido = self._leido_confirmado()
-            if isinstance(leido, LI.ExpresionConfirmada):
-                texto = leido.texto
-            else:
-                texto = LI.texto_karnaugh(leido, self._salida(leido))
+            texto = self._texto_de(self._leido_confirmado())
         except (AcademicCoreError, ValueError) as exc:
             self.estado.setText(f"✘ {_msg(exc)}")
             return None
@@ -715,7 +735,10 @@ class DigitalDesdeImagenView(QWidget):
                 if isinstance(leido, LI.ExpresionConfirmada):
                     self.estado.setText(TX.t("desde_imagen.expresion_va_algebra_karnaugh"))
                     return None
-                d = tabla_a_diseno(leido).diseno
+                if isinstance(leido, LI.LecturaEsquema):
+                    d = LI.esquema_a_diseno(leido)
+                else:
+                    d = tabla_a_diseno(leido).diseno
         except (AcademicCoreError, ValueError) as exc:
             self.estado.setText(f"✘ {_msg(exc)}")
             return None
@@ -746,6 +769,8 @@ class DigitalDesdeImagenView(QWidget):
         self.salida.clear()
         if isinstance(r, (LI.BorradorTabla, LI.BorradorKarnaugh)) and r.lectura.tabla is not None:
             self.salida.addItems(list(r.lectura.tabla.outputs))
+        elif isinstance(r, LI.BorradorEsquema):
+            self.salida.addItems([t for t, _o in r.lectura.salidas])
         self.salida.setVisible(self.salida.count() > 1)
 
 

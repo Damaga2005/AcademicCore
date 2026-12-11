@@ -9,6 +9,9 @@ corrige y lo confirma antes de usarlo; nada se simula ni se guarda desde aquí.
 - ``leer_expresion``: una línea de texto (``F = A̅·B + …``, también cadenas
   ``F = X = Y``). Las barras de negación se buscan en la imagen, porque el OCR no las ve.
 - ``leer_tabla``: una tabla con cabecera (nombres) y filas de 0/1/X, con o sin rejilla.
+- ``leer_esquema``: un esquema de puertas IEC (rectángulos con «&», «≥1», «=1», «1»),
+  como el que exporta esta app (DL-11 corte 5): da la lista de puertas como texto
+  editable; ``confirmar_esquema`` la vuelve expresiones y ``esquema_a_diseno``, circuito.
 - ``comparar``: si se da la expresión o la tabla del enunciado, dice si lo leído es la
   misma función (§13.4, paso 7) y, si no, en qué combinación difiere.
 
@@ -23,6 +26,7 @@ import re
 from dataclasses import dataclass, replace
 
 from academic_core.domain.digital import lectura as L
+from academic_core.domain.digital import lectura_esquema as LE
 from academic_core.domain.digital.boolean import (
     BoolExpr,
     parse_expr,
@@ -61,6 +65,9 @@ TEXTOS = {
     "app.lectura_imagen.a.reconocido_automaticamente_revisa": "Reconocido automáticamente — revisa",
     "app.lectura_imagen.a.tabla_no_puede_leer": "la tabla no se puede leer",
     "app.lectura_imagen.a.mapa_no_puede_leer": "el mapa no se puede leer",
+    # esquemas de puertas (DL-11 corte 5)
+    "app.lectura_imagen.esquema_no_leido": "el esquema no se ha leído",
+    "app.lectura_imagen.salida_no_esta": "el esquema no tiene la salida {s}",
 }
 registrar(TEXTOS)
 
@@ -281,8 +288,112 @@ def comparar(leido: BoolExpr | TruthTable, enunciado: str | BoolExpr | TruthTabl
 Cancelacion = V.Cancelacion
 Cancelado = V.Cancelado
 VisionNoDisponible = V.VisionNoDisponible
+LecturaEsquema = LE.LecturaEsquema
+
+
+@dataclass(frozen=True)
+class BorradorEsquema:
+    lectura: LE.LecturaEsquema
+    texto: str                                # la lista de puertas, editable
+    imagen_sha256: str
+    estado: str = ESTADO
+    #: puertas y terminales en coordenadas de la imagen leída (dudosos en ámbar)
+    elementos: tuple[L.Elemento, ...] = ()
+
+
+def leer_esquema(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
+                 umbral: int = L.UMBRAL_CONFIANZA) -> BorradorEsquema:
+    """Imagen de un **esquema de puertas** con símbolos IEC en rectángulos y terminales
+    con su nombre recuadrado (``lectura_esquema.leer_esquema``). Solo combinacional."""
+    from academic_core.infrastructure import vision_esquema as VE
+    V.exigir()
+    gris = V.cargar(datos)
+    _tramo(cancelacion, 10, 95)
+    d = VE.dibujo(gris, cancelacion=cancelacion)
+    _tramo(cancelacion, 95, 100)
+    marcos = [LE.MarcoE(m.caja.x0, m.caja.y0, m.caja.x1, m.caja.y1, m.texto, _pct(m.confianza),
+                        tuple(LE.SimboloE(s.caja.x0, s.caja.ancho, s.caja.alto, s.agujeros)
+                              for s in m.simbolos)) for m in d.marcos]
+    lec = LE.leer_esquema(marcos, [LE.SegmentoE(s.x0, s.y0, s.x1, s.y1) for s in d.segmentos],
+                          d.puntos, d.anillos, d.grosor, umbral=umbral)
+    cajas = {p.caja: p for p in lec.puertas if p.caja is not None}
+    elems = []
+    for mc in marcos:
+        p = cajas.get((mc.x0, mc.y0, mc.x1, mc.y1))
+        if p is not None:
+            elems.append(L.Elemento(f"{p.nombre} {p.tipo}", mc.x0, mc.y0, mc.x1, mc.y1,
+                                    mc.confianza, p.dudosa))
+        else:
+            elems.append(L.Elemento(mc.texto, mc.x0, mc.y0, mc.x1, mc.y1, mc.confianza,
+                                    mc.confianza < umbral or lec.error is not None))
+    return BorradorEsquema(lec, lec.texto(), _sha(datos), elementos=tuple(elems))
+
+
+def confirmar_esquema(texto: str) -> LE.LecturaEsquema:
+    """La lista revisada → puertas, salidas y la expresión de cada salida."""
+    lec = LE.leer_lista(texto)
+    if lec.error is not None:
+        raise ValueError(lec.error)
+    return lec
+
+
+def expresion_esquema(lec: LE.LecturaEsquema, salida: str | None = None) -> str:
+    """``Y = …`` de una salida del esquema confirmado (la primera si no se dice)."""
+    if not lec.expresiones:
+        raise ValueError(_m("app.lectura_imagen.esquema_no_leido"))
+    if salida is None:
+        t, e = lec.expresiones[0]
+    else:
+        hay = dict(lec.expresiones)
+        if salida not in hay:
+            raise ValueError(_m("app.lectura_imagen.salida_no_esta", s=_v(salida)))
+        t, e = salida, hay[salida]
+    return f"{t} = {to_text(e)}"
+
+
+def esquema_a_diseno(lec: LE.LecturaEsquema, nombre: str = "desde_esquema"):
+    """Esquema confirmado → diseño del editor, **con las mismas puertas** (no una forma
+    mínima). Un ``BUF`` no existe en el editor: su salida es su entrada, con un cable."""
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.application.digital_intercambio import _colocar
+    if not lec.expresiones:
+        raise ValueError(_m("app.lectura_imagen.esquema_no_leido"))
+    d = DigitalDesign(nombre)
+    ref: dict[str, str] = {}
+    for e in lec.entradas:
+        eid = d.add_input()
+        d.rename(eid, e)
+        ref[e] = e
+    pendientes = list(lec.puertas)
+    while pendientes:                       # en orden de dependencias (no hay lazos)
+        resto = []
+        for p in pendientes:
+            if not all(f in ref for f in p.entradas):
+                resto.append(p)
+                continue
+            if p.tipo == "BUF":
+                ref[p.nombre] = ref[p.entradas[0]]
+                continue
+            gid = d.add_gate(p.tipo)
+            d.rename(gid, p.nombre)
+            if p.tipo != "NOT":
+                d.set_arity(p.nombre, len(p.entradas))
+            for k, f in enumerate(p.entradas):
+                d.connect(ref[f], p.nombre, k)
+            ref[p.nombre] = p.nombre
+        if len(resto) == len(pendientes):
+            raise ValueError(_m("dd.esquema.realimentacion"))
+        pendientes = resto
+    for t, o in lec.salidas:
+        oid = d.add_output()
+        d.rename(oid, t)
+        d.connect(ref[o], t, 0)
+    _colocar(d)
+    return d
+
+
 TIPOS = (("expresion", "Expresión"), ("tabla", "Tabla de verdad"),
-         ("karnaugh", "Mapa de Karnaugh"))
+         ("karnaugh", "Mapa de Karnaugh"), ("esquema", "Esquema de puertas"))
 MAX_IMAGEN = V.MAX_BYTES
 
 
@@ -350,7 +461,8 @@ def leer_imagen(datos: bytes, tipo: str, *, cancelacion: V.Cancelacion | None = 
         raise ValueError(_m("app.lectura_imagen.no_hay_imagen_2"))
     if len(datos) > MAX_IMAGEN:
         raise ValueError(_m("app.lectura_imagen.imagen_pasa_50_mib"))
-    lectores = {"expresion": leer_expresion, "tabla": leer_tabla, "karnaugh": leer_karnaugh}
+    lectores = {"expresion": leer_expresion, "tabla": leer_tabla, "karnaugh": leer_karnaugh,
+                "esquema": leer_esquema}
     if tipo not in lectores:
         raise ValueError(_m("app.lectura_imagen.tipo_desconocido", tipo=_campo(tipo, repr)))
     _tramo(cancelacion, 0, 10)

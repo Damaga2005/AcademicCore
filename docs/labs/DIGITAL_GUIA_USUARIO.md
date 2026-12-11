@@ -30,7 +30,7 @@ En la barra lateral, «Lógica digital» abre la página del laboratorio. Tiene 
 | «Calculadoras» | Bases, códigos, aritmética de enteros… con los pasos («Muéstrame por qué»); el resultado se puede «Enviar al circuito» o «Enviar al álgebra». |
 | «Secuencial» | Diagramas de estados y subpestañas «Tabla», «Minimización», «Síntesis», «Simulación», «Equivalencia» y «Bloques». |
 | «Importar / Exportar» | Leer BLIF, PLA o CSV («Vista previa», «Importar», «Al editor») y exportar el esquema y los informes. |
-| «Desde imagen» | Leer una expresión, una tabla o un mapa de Karnaugh de una foto (§6). |
+| «Desde imagen» | Leer una expresión, una tabla, un mapa de Karnaugh o un esquema de puertas de una imagen (§6). |
 | «Ejercicios y proyectos» | Ejercicios generados o del banco, corrección con contraejemplo, y proyectos con versiones. |
 
 Los errores de lectura («no entiendo esta expresión») se escriben en la línea de estado de cada
@@ -143,7 +143,7 @@ quedan 374 literales cuando el mínimo es 297. Para el mínimo, usa «Karnaugh y
    «Minimizar juntas» para compartir términos.
 5. «Otras realizaciones»: la función con multiplexores y otros bloques.
 
-«Resolver», «Sintetizar» y «Minimizar juntas» van en segundo plano, igual que el álgebra. Pasados
+«Resolver», «Revisar mis grupos», «Sintetizar», «Minimizar juntas» y «Calcular» van en segundo plano, igual que el álgebra. Pasados
 300 ms se ve el avance y aparece «Cancelar». Solo hay un cálculo a la vez.
 
 **Límite conocido.** Hasta 12 variables se aceptan. Con 10 variables y muchos implicantes, la
@@ -160,8 +160,8 @@ Sin `scipy`, todo funciona como arriba.
 
 ## 6. Desde imagen
 
-1. Abre, pega o arrastra una imagen y elige qué contiene: expresión, tabla de verdad o mapa de
-   Karnaugh.
+1. Abre, pega o arrastra una imagen y elige qué contiene: expresión, tabla de verdad, mapa de
+   Karnaugh o esquema de puertas.
 2. Si la foto está torcida, usa «Proponer esquinas» o «Esquinas», y después «Enderezar» y
    «Recortar».
 3. Pulsa «Leer». Va en segundo plano y se puede «Cancelar».
@@ -176,13 +176,33 @@ equivocarse**: revisa siempre el borrador.
 Nada se simula ni se calcula con lo leído hasta que pulsas uno de esos tres botones: lo que se
 envía es lo que hay en el borrador, con tus correcciones.
 
+**Esquema de puertas.** Solo se leen esquemas con los símbolos en **rectángulos** (norma IEC:
+`&`, `≥1`, `=1`, `1`, con la burbuja de negación a la salida) y las entradas y salidas con su
+nombre recuadrado, como los que exporta esta aplicación. Los símbolos de formas curvas (norma
+ANSI, los de muchos libros) **no** se leen: la lectura falla y lo dice. El borrador es una
+lista, una puerta por línea y después cada salida:
+
+```
+G1 = NAND(A, B)
+Y = G1
+```
+
+Corrígela si hace falta (tipo de puerta, entradas, nombres). Con varias salidas, elige cuál
+se envía al Álgebra o a Karnaugh. «Al editor» abre el circuito **con las mismas puertas**. Un
+nombre leído con poca seguridad sale en ámbar; un nombre que no vale como variable
+(`in1`) se cambia por una letra en la expresión y se avisa.
+
 **Exactitud medida** (detalle en `DIGITAL_DL11_MATRIX.md` §1.2 y §3):
 - en 40 expresiones impresas y fotografiadas de forma sintética, preparadas con las esquinas
   propuestas, 31 se leen exactas y 9 salen marcadas para revisar;
 - las tablas de verdad fotografiadas casi nunca se leen bien (salen marcadas);
 - en 240 lecturas sintéticas, ninguna salió equivocada sin marca;
 - en ejercicios resueltos de MIT 6.004, 20 lecturas coinciden con lo impreso, 2 discrepan y
-  6 no se leen.
+  6 no se leen;
+- esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
+  tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
+  demás fallan o salen marcados. Ninguno salió equivocado sin marca. Los dos esquemas
+  resueltos de MIT 6.004 usan símbolos ANSI y no se leen (`DIGITAL_DL11_MATRIX.md` §1.4, §3.3).
 
 ## 7. Números y región
 
@@ -285,6 +305,7 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
   idioma se aplica al volver a abrir la aplicación. No hay más idiomas. La página de inicio
   sigue diciendo «Lógica digital».
 - La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
-- La lectura desde imagen es un borrador: no está certificada.
+- La lectura desde imagen es un borrador: no está certificada. Los esquemas solo con símbolos
+  en rectángulos (IEC); ni ANSI, ni a mano, ni fotos.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede
   quedarse sin certificado si no tienes `scipy` (§5).

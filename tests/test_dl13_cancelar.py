@@ -230,3 +230,60 @@ def test_karnaugh_cancelar_tiene_nombres_accesibles(kvista):
     assert [b.accessibleName() for b in (kvista.btn_sint_cancelar, kvista.btn_multi_cancelar,
                                          kvista.btn_real_cancelar)] == [
         "Cancelar la síntesis", "Cancelar la multisalida", "Cancelar la realización"]
+
+
+# -- DL-13 corte 25: «Resolver» y «Revisar mis grupos» también en un hilo ------------------
+def _lento(*_a, **_k):
+    """Un cálculo que no acaba hasta que se cancela (consulta el control como QM)."""
+    from academic_core.domain.digital.control import comprobar
+    k = 0
+    while True:
+        k += 1
+        comprobar("qm", k)
+        time.sleep(0.01)
+
+
+def test_karnaugh_resolver_rapido_se_pinta_antes_de_volver(kvista):
+    kvista.entrada.setText("F(A,B,C) = Σm(3,5,6,7)")
+    kvista.resolver()
+    assert not kvista.calculando()
+    assert kvista.vista is not None and kvista.solucion.count() >= 1
+    assert "certificada" in kvista.sello.text()
+    kvista.grupos.setText("3,7; 5,7; 6,7")
+    kvista.revisar()
+    assert not kvista.calculando() and "Grupo 1" in kvista.veredicto.text()
+
+
+def test_karnaugh_resolver_error_va_al_estado(kvista):
+    kvista.entrada.setText("esto no es una función")
+    kvista.resolver()
+    assert kvista.vista is None and kvista.estado.text() and not kvista.estado.text().startswith("✘")
+    kvista.revisar()
+    assert kvista.veredicto.text().startswith("✘ ")
+
+
+@pytest.mark.parametrize("accion,boton,salida", [
+    ("resolver", "btn_resolver_cancelar", "estado"),
+    ("revisar", "btn_revisar_cancelar", "veredicto"),
+])
+def test_karnaugh_resolver_y_revisar_lentos_no_bloquean_y_se_cancelan(
+        kvista, qtbot, monkeypatch, accion, boton, salida):
+    monkeypatch.setattr(digital_lab, "karnaugh", _lento)
+    monkeypatch.setattr(digital_lab, "revisar", _lento)
+    kvista.entrada.setText("F(A,B,C) = Σm(3,5,6,7)")
+    t0 = time.perf_counter()
+    getattr(kvista, accion)()
+    assert time.perf_counter() - t0 < 5
+    assert kvista.calculando()
+    assert not any(b.isEnabled() for b in kvista._botones())
+    assert getattr(kvista, boton).isEnabled()
+    qtbot.waitUntil(lambda: "nodos" in getattr(kvista, salida).text(), timeout=30000)
+    getattr(kvista, boton).click()
+    qtbot.waitUntil(lambda: not kvista.calculando(), timeout=30000)
+    assert "cancelado" in getattr(kvista, salida).text().lower()
+    assert all(b.isEnabled() for b in kvista._botones()) and not getattr(kvista, boton).isEnabled()
+
+
+def test_karnaugh_cancelar_resolver_y_revisar_con_nombre(kvista):
+    assert kvista.btn_resolver_cancelar.accessibleName() == "Cancelar la resolución del mapa"
+    assert kvista.btn_revisar_cancelar.accessibleName() == "Cancelar la revisión de tus grupos"

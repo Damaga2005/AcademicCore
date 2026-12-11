@@ -361,3 +361,38 @@ def test_recuento_mapas():
     assert {k for k, v in filas.items() if v == "fuera"} == {c[0] for c in MAPAS_FUERA}
     assert (f"mapas en el alcance {len(ids)}; coinciden {len(MAPAS)}; discrepan 0; sin "
             f"soporte {len(MAPAS_SIN_SOPORTE)}; fuera del alcance {len(MAPAS_FUERA)}") in sec
+
+
+# -- esquemas de puertas (DL-11 corte 5) ------------------------------------------------------
+#
+# Los únicos esquemas con solución oficial que hay en estos PDF (tutorial 4, problemas 1 y
+# 2.A) están dibujados con símbolos **ANSI** (formas curvas, sombreadas); el motor lee solo
+# los IEC en rectángulos. Están en el alcance de «esquema desde imagen», así que cuentan
+# como **sin soporte** (no resueltos por el motor) y se exige que fallen cerrados.
+# (id, pdf, página, zona, respuesta oficial, por qué no)
+ESQUEMAS_SIN_SOPORTE = [
+    ("t04-p2-p1", "t04", 2, (380, 370, 1320, 770),
+     "H: 00→1, 01→1, 10→0, 11→1 (y H = A'B' + A'B + AB)", "símbolos ANSI"),
+    ("t04-p3-p2a", "t04", 3, (50, 1430, 610, 1910),
+     "F(A,B,C,D) = A'B + AC'D + AB'C", "símbolos ANSI sombreados"),
+]
+
+
+@pytest.mark.parametrize("caso", ESQUEMAS_SIN_SOPORTE, ids=[c[0] for c in ESQUEMAS_SIN_SOPORTE])
+def test_esquema_sin_soporte_no_da_lectura(caso, paginas):
+    from academic_core.application.digital_lectura_imagen import leer_esquema
+    _id, pdf, pag, zona, *_resto = caso
+    lec = leer_esquema(_recorte(paginas(pdf, pag), zona)).lectura
+    assert lec.error is not None and not lec.expresiones and lec.revisar
+
+
+def test_recuento_esquemas():
+    """El catálogo de esquemas (``DIGITAL_DL11_MATRIX.md`` §3.3) dice lo mismo que esta prueba."""
+    import pathlib
+    doc = (pathlib.Path(__file__).resolve().parents[1] / "docs" / "labs"
+           / "DIGITAL_DL11_MATRIX.md").read_text(encoding="utf-8")
+    sec = doc.split("\n## 3.3 ", 1)[1].split("\n## ", 1)[0]
+    filas = dict(re.findall(r"^\| ([a-z0-9-]+) \|.*\| \**(coincide|discrepa|sin soporte|fuera)"
+                            r"\**[^|]*\|$", sec, re.MULTILINE))
+    assert {k for k, v in filas.items() if v == "sin soporte"} == {c[0] for c in ESQUEMAS_SIN_SOPORTE}
+    assert not {k for k, v in filas.items() if v in ("coincide", "discrepa")}

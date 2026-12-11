@@ -1,4 +1,4 @@
-# Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 a 4: matriz de trazabilidad
+# Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 a 5: matriz de trazabilidad
 
 Fecha: 2026-12-08. Rama: `claude/peaceful-shannon-ge2ab1`.
 
@@ -6,7 +6,7 @@ Alcance de DL-11 según `DIGITAL_DESIGN_LAB.md` §13 y §19: expresiones y tabla
 (opción D), después esquemas con el pipeline híbrido local (opción C, decisión D1),
 revisión obligatoria, conjunto de evaluación y pipeline genérico compartido (§13.3.3).
 
-**Estado: cortes 1 (lectura, opciones D y E), 2 (pestaña «Desde imagen»), 3 (recorte, perspectiva, enderezado y superposición) y 4 (mapa de Karnaugh impreso → celdas; sin agrupaciones) hechos; esquemas y manuscrito sin empezar; fotos medidas solo con «fotos» sintéticas.**
+**Estado: cortes 1 (lectura, opciones D y E), 2 (pestaña «Desde imagen»), 3 (recorte, perspectiva, enderezado y superposición) y 4 (mapa de Karnaugh impreso → celdas; sin agrupaciones) hechos; corte 5 (esquema de puertas **IEC en rectángulos, al estilo de esta app** → lista de puertas, borrador sin certificar) hecho y medido solo con PNG sintéticos de la app; esquemas ANSI, manuscrito y fotos reales sin soporte o sin medir.**
 Este corte lee **expresiones booleanas impresas de una línea** (con barras de negación) y
 **tablas de verdad impresas completas** (con rejilla, con marcos sueltos o escritas como
 texto), y recupera el diseño exacto de las imágenes PNG/SVG que exporta la propia app. Todo
@@ -18,7 +18,11 @@ El corte 4 (2026-12-08) lee **mapas de Karnaugh impresos con las celdas recuadra
 «Mapa de Karnaugh desde foto → celdas»): códigos Gray fuera con los nombres, cabecera dentro
 (esquina con o sin diagonal) o corchetes; **no** lee las agrupaciones (lazos) dibujadas
 (§1.3, §3.2).
-**No** hay esquemas, ni manuscritos, ni Ollama, y no se ha medido ninguna foto real (§4). El umbral de aceptación del §13.5 («umbral acordado»)
+El corte 5 (2026-12-11) lee **esquemas de puertas** dibujados con símbolos IEC 60617 en
+rectángulos («&», «≥1», «=1», «1», burbuja de negación a la salida) y terminales con su
+nombre recuadrado, como los que exporta esta app (§1.4, §2, §3.3). **No** lee símbolos ANSI
+(los dos esquemas oficiales que hay son ANSI: sin soporte, §3.3), ni manuscritos; no se ha
+medido ninguna foto real; Ollama se ha medido aparte y **no** se usa (§1.5). El umbral de aceptación del §13.5 («umbral acordado»)
 **no** se ha fijado: lo decide la persona responsable; aquí solo se miden y se registran las
 métricas (§1).
 
@@ -97,6 +101,65 @@ sobrevivieron 3 de mapas (código con signos sin dudoso, esquina con tres trozos
 letras de más como nombre); se añadieron las pruebas que los distinguen (§2). Resultado
 final: 43/44 (vive solo el equivalente de cortes anteriores).
 
+### 1.4 Esquemas de puertas exportados por la app (corte 5)
+
+`tests/test_dl11_esquema_imagen.py`: la prueba arma 30 circuitos combinacionales al azar en el
+editor (2–4 entradas `A`…`D`, 2–5 puertas AND/OR/NAND/NOR/XOR/XNOR/NOT, salida `Y`), los
+exporta a PNG con el exportador de la app a varias escalas, **quita la marca** (vuelve a
+codificar la imagen: así no hay atajo exacto) y los lee con `leer_imagen(…, "esquema")`. El
+oráculo es el **motor del editor** (`DigitalDesign.evaluar`) sobre el circuito elegido.
+Clases: exacto (misma función y nombres, sin marca), marcado (bien y marcado), cerrado (sin
+expresión, con el motivo), marcado mal (mal y con un elemento dudoso) y **silencioso** (mal
+y sin ningún dudoso). Se exige solo **0 silenciosos**.
+
+Comando: `OMP_THREAD_LIMIT=1 QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -p no:cacheprovider -q -s tests/test_dl11_esquema_imagen.py -k silenciosos`
+
+| Escala del PNG (trazo) | Exactos | Marcados | Cerrados | Marcados mal | Silenciosos |
+|---|---|---|---|---|---|
+| 1,5 (2 px) | 11 | 11 | 8 | 0 | **0** |
+| 1,75 (2–3 px) | 10 | 1 | 7 | 12 | **0** |
+| 2 (4 px, la de la app) | 30 | 0 | 0 | 0 | **0** |
+| 2,5 | 11 | 10 | 9 | 0 | **0** |
+| 3 | 21 | 0 | 9 | 0 | **0** |
+
+Los 12 «marcados mal» a escala 1,75 son todos la «C» leída «Cc» (Tesseract la lee así a
+cualquier ampliación con esta fuente): sale con confianza 0, en ámbar, y la función leída
+es la buena; la persona corrige el nombre. Los cerrados son, sobre todo, cables que se
+pierden en los puntos de unión con trazo fino o grueso y redes que se unen («dos salidas
+mueven una red»): fallan cerrados con el motivo.
+
+Durante la medida salieron y se corrigieron, en este orden (cada uno con su prueba):
+la letra «A»/«B» (con agujeros) tomada por «&» → si el OCR lee un nombre, es un terminal;
+«C» leída «Cc» → si el número de caracteres no cuadra con los glifos, se relee ampliada ×3 y
+si no, confianza 0; con trazo de 2 px la burbuja sale **rellena** (un punto) y la puerta
+negada se leía como la no negada **sin avisar** (a escala 1,75) → se mide en cada pin de
+salida hasta dónde llega la tinta por las diagonales (una burbuja llega casi el doble que un
+punto de pin; referencia, el pin que menos llega); a escala 2,5–3 Hough daba anillos falsos
+sobre puntos rellenos → un anillo tiene que ser hueco a ¾ del radio; cruces de cables finos
+que dejaban un «punto» pequeño tras la erosión y unían redes → solo valen los puntos del
+tamaño de los mayores; un punto de unión engordaba el cable más de 3 trazos y se perdía →
+el grosor de un tramo es la mediana a lo largo, no su caja. Se probó también borrar los
+puntos y alargar los cables hasta su centro: empeoraba la escala 2 (de 30 a 11 exactos) y
+se deshizo.
+
+### 1.5 Ollama (decisión del usuario: «instalarlo y probarlo»)
+
+Instalado en local (Ollama en el contenedor de desarrollo, solo CPU) con el modelo de visión
+`qwen2.5vl:3b`. Medición, fuera de pytest: los 19 recuadros (símbolos y nombres) de 3
+esquemas sintéticos a escala 2, cada uno recortado y enviado al modelo con la pregunta «qué
+hay escrito dentro», comparado con la lectura de Tesseract, que en esa escala es la correcta
+(30/30 esquemas exactos, §1.4).
+
+| Modelo | Coinciden | Distintos | Tiempo por recuadro |
+|---|---|---|---|
+| `qwen2.5vl:3b` | 14/19 | 5 (`=1` leído `1` dos veces y `≥1` dos veces; `C` leído `c`) | ~23 s |
+
+Conclusión: en este estilo de dibujo no mejora a Tesseract, confunde símbolos de puerta (un
+XOR pasaría a OR o a buffer, en silencio) y tarda ~23 s por recuadro en CPU (la lectura completa de un esquema con Tesseract, 0,4–0,9 s en 3 esquemas medidos). **No se integra**:
+la página digital no llama a Ollama. No se ha medido con esquemas ANSI ni con fotos, que es
+donde un modelo así podría aportar; tampoco con modelos más grandes ni con GPU. Muestra
+pequeña (19 recuadros, 3 esquemas): no generaliza.
+
 ## 2. Matriz: alcance → implementación → pruebas → estado
 
 | § | Elemento | Implementación | Pruebas / evidencia | Estado |
@@ -110,12 +173,13 @@ final: 43/44 (vive solo el equivalente de cortes anteriores).
 | 13.7 | Dependencias opcionales que explican qué instalar | `vision.disponibilidad()` / `exigir()`; extra `vision` en `pyproject.toml`; `ACADEMICCORE_TESSERACT` | `test_dependencias_que_faltan` (sin Tesseract, sin idioma «eng», sin OpenCV) | hecho |
 | 13.7 | Hilo aparte con cancelación | `vision.Cancelacion`; cada llamada a Tesseract se puede cancelar (mata el proceso) y tiene tiempo máximo (60 s) | `test_cancelar_mata_tesseract`, `test_tiempo_maximo_y_fallo_de_tesseract` (Tesseract falso que duerme) | hecho; la pestaña lee en un hilo con «Cancelar» y barra de actividad (corte 2) |
 | 13.3 E | Round-trip de imágenes exportadas por la app | `application/digital_marca_imagen.py`: el `digital-design` va en un trozo `iTXt` del PNG y en `<metadata>` del SVG, con SHA-256; `leer` comprueba el CRC de cada trozo, la huella y revalida con `DigitalDesign.from_json`. La pestaña Importar/Exportar incrusta la marca al exportar PNG y SVG | `test_dl11_marca.py` (mismo JSON y misma tabla de vuelta; mismos píxeles; CRC roto, huella, diseño inválido con huella rehecha, PNG cortado, sin IEND, marca repetida, formato raro; lo que no es nuestro → `None`) | hecho. La huella **no es una firma**; leer la marca desde la UI no existe aún |
-| 13.3.3 | Pipeline genérico compartido | `infrastructure/vision.py` no conoce puertas ni tablas (cajas, componentes, celdas, OCR); la interpretación está en `domain/digital/lectura.py` | `test_architecture.py` | hecho para OCR; **sin cliente de Ollama** |
+| 13.3.3 | Pipeline genérico compartido | `infrastructure/vision.py` no conoce puertas ni tablas (cajas, componentes, celdas, OCR); la interpretación está en `domain/digital/lectura.py` | `test_architecture.py` | hecho para OCR y esquemas (`vision_esquema.py` da solo geometría: marcos, tramos, puntos, anillos y texto; qué puerta es lo decide el dominio); **Ollama no se usa** en la página digital (medido y descartado, §1.5) |
 | 13.4 pasos 1, 3, 4, 6 | Pestaña «Desde imagen»: abrir, pegar o arrastrar; leer en un hilo con «Cancelar» y barra de actividad; borrador editable (línea de texto o tabla) con el rótulo; dudas y avisos con el color de aviso del tema; **lo que se confirma es lo escrito tras revisarlo** (`confirmar_expresion` exige que los tramos de una cadena sean la misma función; `confirmar_tabla` relee la tabla con las mismas reglas); enviar al Álgebra, a Karnaugh (`F(…) = Σm(…) + d(…)`, eligiendo la salida si hay varias) o al editor (circuito de la tabla con `tabla_a_diseno`, o el diseño incrustado); si falta Tesseract, lo dice y las imágenes de la app se siguen leyendo | `ui/digital_desde_imagen_view.py`, `application/digital_lectura_imagen.py` (`leer_imagen`, `confirmar_*`, `texto_karnaugh`, `falta`), `ui/logic_analyzer.py` | `test_dl11_ui_desde_imagen.py` (11: marca exacta al editor, marca dañada, corrección humana, lectura fallida, cadena que no cuadra, comparar, tabla editada a Karnaugh y al editor con simulación, varias salidas, **cancelar con Tesseract falso**, sin Tesseract, OCR real hasta el Álgebra, integración en el panel real) | hecho (pasos 2 y 3: fila siguiente, corte 3) |
 | 13.4 paso 2 | Recorte, perspectiva y enderezado | `vision.recortar`; `vision.enderezar` (cuatro esquinas en cualquier orden, convexas; homografía; después `igualar_fondo`, que divide por el fondo estimado y quita el grano, y `limpiar_borde`, que pasa a papel la franja del 4 % del borde salvo la tinta que entra hacia dentro); `vision.esquinas_papel` (hoja clara sobre fondo oscuro: Otsu, cierre y el mayor contorno de 4 lados, o `None`); `vision.inclinacion` (pies de los símbolos altos; búsqueda a pasos de 0,25° en ±15° y ajuste por mínimos cuadrados de una pendiente común a todas las líneas; con menos de 1° no se gira); `vision.rotar` rellena con el color del papel. Servicio: `recortar`, `corregir_perspectiva`, `proponer_esquinas`, `enderezar`. Pestaña: «Recortar» (arrastrar), «Esquinas» (cuatro clics), «Proponer esquinas», «Aplicar», «Enderezar», «Deshacer» (pila) | `test_dl11_preparar.py`: giro de PIL deshecho con ±1,0° (medido ≤ 0,43°); homografía conocida → la tinta enderezada cubre ≥ 95 % de la original y sobra ≤ 5 %; esquinas propuestas a ≤ 2 % de la diagonal; sin hoja → `None`; recorte = cortar la matriz; esquinas que no valen; borde. UI: aplicar/deshacer, arrastre con el ratón en píxeles de la imagen, esquinas propuestas, enderezar | hecho para impreso; **fotos reales no medidas** |
 | 13.4 paso 3 | Borrador superpuesto a la imagen, dudoso en ámbar | Dominio: `Elemento` (texto, caja, confianza, dudoso) por glifo y barra en `LecturaExpresion.elementos`, también en una lectura fallida (el glifo que la hace fallar va en ámbar); `LecturaTabla.marcadas` (celda de la rejilla o ficha de la tabla de texto). Servicio: `BorradorExpresion/BorradorTabla.elementos` en píxeles de la imagen leída. Pestaña: `Lienzo` dibuja las cajas (borde del acento; lo dudoso, borde y relleno de aviso del tema) con ayuda emergente «texto · confianza» | `test_dl11_lectura.py` (cajas y marcas con geometría conocida; tablas de rejilla y de texto); `test_cajas_de_la_expresion_sobre_cada_caracter` (cada caja sobre el carácter que dibujó la prueba); `test_cajas_de_las_tablas`; UI: el píxel del borde tiene el color de aviso o el de acento del tema | hecho |
 | 13.4 paso 7 | Comparar con el enunciado desde la pestaña | `comparar` de la vista: ✔, o ✘ con la combinación que difiere | `test_comparar_con_el_enunciado` | hecho |
 | 13.6 | Mapa de Karnaugh impreso → celdas (corte 4) | Dominio `lectura.leer_karnaugh` (rejilla de celdas leídas, tramos de filas y columnas y `Etiqueta`s de alrededor): tres rotulados — códigos Gray fuera (cada código va a la columna o fila que tiene debajo; los nombres, el rótulo de letras de ese lado con tantas letras como bits), cabecera dentro (primera fila y columna con códigos **Gray**; esquina «AB CD»: columnas y después filas) y corchetes (una letra por variable; cubre la celda o el par de celdas seguidas más cercano; siempre dudoso: «variables deducidas…»). Falla cerrado: códigos no Gray, nombres que faltan o sobran, códigos solo en parte, letras repetidas o de más, variable en filas y columnas, celda vacía o que no es 0/1/X (marcada), rejilla no rectangular; 2–4 variables de una letra. Visión: `rotulos` (borra la rejilla, quita rayas largas, lee cada grupo de tinta como una línea con mayúsculas y cifras, a su tamaño y ampliado: si no coinciden, confianza 0; con un solo trazo, también como carácter suelto; «OL» → «01» releído con «01», confianza 0), `tramos`, `esquina` (celda con diagonal: letras de arriba = columnas, de abajo = filas), `releer_celda`; `celdas` junta los trozos de una celda partida (diagonal) y no deja que un agujero diminuto quite una celda. Servicio `leer_karnaugh` (celdas fuera de 0/1/X o un código de una cifra entre códigos de dos se releen con esa lista, **confianza 0**), `rejilla_karnaugh`, `confirmar_karnaugh`; tipo «Mapa de Karnaugh» en la pestaña (rejilla editable, se confirma lo escrito) | `test_dl11_karnaugh.py` (oráculo independiente: función al azar y maqueta de la prueba en los tres rotulados, 150 por rotulado, órdenes Gray girados e invertidos; cada camino de fallo; rejilla editable → misma función, 120); `test_dl11_karnaugh_imagen.py` (mapas dibujados con PIL, OCR real, §1.3); validación oficial §3.2; UI: `test_mapa_de_karnaugh_leido_se_edita_y_se_confirma`, `test_mapa_no_leido_muestra_lo_leido_y_explica_el_formato`; mutación (mapas) | hecho para mapas **impresos y recuadrados**; **agrupaciones no** |
+| 13.3.1 / 13.6 | Esquema de puertas impreso → lista de puertas y expresión de cada salida (corte 5) | Visión genérica `infrastructure/vision_esquema.py` (`dibujo`): marcos (rectángulos cerrados), su texto por OCR (sin lo que toca el borde; relectura ampliada si los caracteres no cuadran con los glifos) y la forma de cada trazo de dentro; tramos H/V (grosor mediano a lo largo); puntos de unión (los del tamaño de los mayores); anillos (Hough, huecos) y burbujas por tamaño en los pines de salida. Dominio `domain/digital/lectura_esquema.py` (`leer_esquema`): símbolo por la **forma** («&» un trazo con agujeros, «≥1» ángulo + raya + 1, «=1» dos rayas + 1, «1»), OCR solo para contrastar (distinto → dudoso; «=1» en un «≥1» se admite: Tesseract no conoce «≥»); letra con agujeros y nombre por OCR → terminal; burbuja a la derecha → negada; redes por unión de tramos que se tocan en un extremo o en un punto (un cruce sin punto **no** une); pines = extremos junto al lado del marco. Falla cerrado: sin marcos, marco sin entender, dos orígenes en una red, pin sin origen, número de entradas, burbuja en una entrada, terminal con cables a los dos lados, nombre repetido o igual a una puerta, sin salidas, realimentación, trazo < 2 px. Avisos: puerta o entrada sin usar, nombre que no vale como variable (se renombra). Dudas: símbolo con OCR distinto, nombre con confianza < umbral. Lo leído es la **lista editable** (`G1 = NAND(A, B)`, `Y = G1`); se confirma lo escrito (`leer_lista`, `confirmar_esquema`), va al Álgebra/Karnaugh (`expresion_esquema`, eligiendo la salida) o al editor **con las mismas puertas** (`esquema_a_diseno`; BUF = cable; más de 8 entradas falla). Pestaña: tipo «Esquema de puertas», lista editable, cajas sobre la imagen | `test_dl11_esquema.py` (120: 60 redes al azar dibujadas como geometría por la prueba, con cruces sin punto, frente a la red evaluada por la prueba; cruce con y sin punto; cada camino de fallo; lista; al editor frente al motor del editor, 25); `test_dl11_esquema_imagen.py` (§1.4, OCR real, 5 escalas); `test_dl11_ui_desde_imagen.py` (4 de esquema); validación oficial §3.3 (2 sin soporte); mutación a mano del dominio (6 mutantes: cruces que unen 68 fallos, sin burbujas 43, sin dos orígenes 1, sin nombre dudoso 1, sin aridad 1, orden de pines 1: todos detectados) | hecho para **IEC en rectángulos, al estilo de esta app, imagen limpia**; ANSI, manuscrito y fotos **no** |
 | 13.5 | Conjunto de evaluación con métrica de exactitud | Oficial: §3. Sintético: §1 | `test_dl11_validacion_oficial.py`, `test_dl11_vision.py` | medido; **umbral no acordado** |
 
 ## 3. Validación oficial (regla 11)
@@ -251,10 +315,37 @@ sin soporte cuentan como no resueltos por el motor. `test_recuento_mapas` compru
 cifras contra las listas de la prueba. Valida solo estos recortes, a 200 ppp; en los cuatro
 con corchetes la lectura sale **para revisar** (lo exige el diseño), no limpia.
 
+## 3.3 Validación oficial de esquemas (corte 5)
+
+Mismo zip y PDF que §3 (comprobados por SHA-256). Los únicos esquemas con solución oficial de
+estos PDF están dibujados con **símbolos ANSI** (formas curvas); el motor solo lee IEC en
+rectángulos. Están en el alcance de «esquema desde imagen», así que la prueba les pasa el
+recorte al motor (`leer_esquema`) y exige que **fallen cerrados**; cuentan como **no
+resueltos**. Tolerancia: no aplica.
+
+| Id | Página | Oficial | Motor | Resultado |
+|---|---|---|---|---|
+| t04-p2-p1 | T4 p. 2, problema 1 | `H`: 00→1, 01→1, 10→0, 11→1 | «no se entiende el rectángulo…» (falla cerrado) | sin soporte |
+| t04-p3-p2a | T4 p. 3, problema 2.A | `F = A'B + AC'D + AB'C` | «no hay ningún terminal de salida conectado» (falla cerrado) | sin soporte |
+
+Recuento de esquemas: **en el alcance 2; coinciden 0; discrepan 0; sin soporte 2**.
+`test_recuento_esquemas` comprueba estas cifras. **Ningún esquema oficial lo resuelve el
+motor**: la única evidencia de que lee esquemas es la sintética de §1.4 (PNG de la propia
+app), que **no** sustituye a la regla 11.
+
 ## 4. Lo que NO está demostrado (ni hecho)
 
-- **Esquemas** desde imagen (§13.3.1, OpenCV + Ollama), diagramas de estados y cronogramas
-  (§13.6): **sin empezar**.
+- **Esquemas** desde imagen (corte 5): solo símbolos IEC 60617 en rectángulos con el texto
+  dentro, terminales recuadrados, cables horizontales y verticales, burbujas solo a la
+  salida; medido **solo** con PNG de esta app (§1.4), sin marca, a 5 escalas y 30 circuitos
+  de 2–5 puertas de 2 entradas como mucho. **Ningún** esquema oficial resuelto (los dos que
+  hay son ANSI, §3.3). **No**: símbolos ANSI (curvos), puertas de 3+ entradas dibujadas por
+  otros, buses, biestables o MSI, cables en diagonal, nombres de más de una palabra o con
+  barras, burbujas en las entradas (falla cerrado), manuscrito, fotos, otros programas de
+  dibujo. «0 silenciosos» es lo medido en 150 lecturas, no una garantía: un nombre mal leído
+  con confianza alta (p. ej. «out1» → «outl») sale sin marca; el nombre lo revisa la
+  persona. La burbuja por tamaño supone el estilo de esta app (punto de pin a la salida).
+  Diagramas de estados y cronogramas (§13.6): **sin empezar**.
 - **Mapas de Karnaugh** (corte 4): solo impresos, con las celdas recuadradas, 2–4 variables
   de una letra y rotulados de una de las tres formas de §2. **No** se leen las agrupaciones
   (lazos) dibujadas, ni mapas con lazos encima de las celdas (3 oficiales sin soporte, §3.2),
@@ -262,8 +353,8 @@ con corchetes la lectura sale **para revisar** (lo exige el diseño), no limpia.
   celda o par de celdas **seguidas** más cercano: un corchete partido entre los dos bordes no
   se entiende (falla cerrado). Mapas fotografiados: **no medidos**. Las variables «O», «I» y
   «L» se confunden con códigos (salen con confianza 0). En el sintético, el estilo
-  «cabecera dentro» depende de leer la esquina con diagonal (§1.3). Ollama no está instalado; el cliente con
-  `images` no existe.
+  «cabecera dentro» depende de leer la esquina con diagonal (§1.3). Ollama: medido aparte y no
+  usado (§1.5).
 - **Interfaz**: la barra es de actividad, sin porcentaje (Tesseract no da progreso). Probada
   solo offscreen (sin pantalla real ni lector de pantalla). Las cajas superpuestas no son
   editables (se corrige en el texto o la tabla). La imagen preparada ya no lleva el diseño

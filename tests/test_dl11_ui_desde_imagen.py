@@ -456,3 +456,57 @@ def test_mapa_no_leido_muestra_lo_leido_y_explica_el_formato(vista):
     assert [vista.tabla.item(0, k).text() for k in range(4)] == filas[0]
     assert "esquina" in vista.notas.toPlainText()
     assert vista.confirmar_karnaugh() is None
+
+
+# -- esquema de puertas (DL-11 corte 5) -------------------------------------------------------
+
+def _borrador_esquema(texto="G1 = NAND(A, B)\nG2 = NOT(A)\nY = G1\nZ = G2"):
+    from academic_core.domain.digital import lectura_esquema as LE
+    return LI.BorradorEsquema(LE.leer_lista(texto), texto, "0" * 64)
+
+
+def test_el_tipo_esquema_esta_en_la_lista(vista):
+    assert vista.tipo.findData("esquema") >= 0
+
+
+def test_esquema_leido_se_edita_y_se_confirma(vista):
+    vista._datos = b"x"
+    vista._leido(_borrador_esquema())
+    assert vista.pila.currentWidget() is vista.lista
+    assert vista.lista.toPlainText().startswith("G1 = NAND(A, B)")
+    assert vista.salida.count() == 2 and vista.salida.isVisibleTo(vista)
+    vista.salida.setCurrentText("Y")
+    y = vista.confirmar_algebra()
+    assert y.startswith("Y = ") and parse_expr(y.split("=", 1)[1]) == parse_expr("NAND(A, B)")
+    vista.salida.setCurrentText("Z")
+    assert vista.confirmar_karnaugh() == "Z = A'"
+    # la persona corrige la lista (NAND → NOR): se confirma lo escrito
+    vista.lista.setPlainText("G1 = NOR(A, B)\nG2 = NOT(A)\nY = G1\nZ = G2")
+    vista.salida.setCurrentText("Y")
+    assert parse_expr(vista.confirmar_algebra().split("=", 1)[1]) == parse_expr("NOR(A, B)")
+    d = vista.confirmar_editor()
+    assert sorted(el["type"] for el in d.elements.values()) == ["INPUT", "INPUT", "NOR", "NOT",
+                                                                "OUTPUT", "OUTPUT"]
+    for a in (0, 1):
+        for b in (0, 1):
+            r = d.evaluar({"A": a, "B": b})
+            assert (r["Y"], r["Z"]) == (int(not (a or b)), 1 - a)
+    vista.enunciado.setText("(A + B)'")
+    assert vista.comparar().equivalentes
+
+
+def test_esquema_con_lista_mal_lo_dice(vista):
+    vista._datos = b"x"
+    vista._leido(_borrador_esquema())
+    vista.lista.setPlainText("G1 = FOO(A)\nY = G1")
+    assert vista.confirmar_algebra() is None and "✘" in vista.estado.text()
+    assert vista.confirmar_editor() is None
+
+
+def test_esquema_que_no_se_pudo_leer(vista):
+    from academic_core.domain.digital import lectura_esquema as LE
+    lec = LE.leer_esquema([], [], [], [], 3)
+    vista._datos = b"x"
+    vista._leido(LI.BorradorEsquema(lec, "", "0" * 64))
+    assert vista.pila.currentWidget() is vista.lista
+    assert "✘" in vista.notas.toPlainText()

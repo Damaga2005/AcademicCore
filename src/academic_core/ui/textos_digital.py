@@ -52,6 +52,8 @@ ES: dict[str, str] = {
     "avance.multisalida": "{k} combinaciones de coberturas revisadas",
     "accesible.cancelar_simplificacion": "Cancelar la simplificación",
     "accesible.cancelar_sintesis": "Cancelar la síntesis",
+    "accesible.cancelar_resolver": "Cancelar la resolución del mapa",
+    "accesible.cancelar_revision": "Cancelar la revisión de tus grupos",
     "accesible.cancelar_multisalida": "Cancelar la multisalida",
     "accesible.cancelar_realizacion": "Cancelar la realización",
     # editor: descripción textual y valores (§16.1)
@@ -993,6 +995,10 @@ _FRASES: dict[str, str] = {
     "check.redes_primer_circuito": "\nRedes del primer circuito: ",
     "check.redes_segundo_circuito": "\nRedes del segundo circuito: ",
     "desde_imagen.dudoso": " · dudoso",
+    # esquemas de puertas (DL-11 corte 5)
+    "desde_imagen.esquema_puertas": "Esquema de puertas",
+    "desde_imagen.lista_puertas_editable": "Lista de puertas leída (editable)",
+    "desde_imagen.aqui_aparece_lista_puertas": "Aquí aparece la lista de puertas leída, una por línea («G1 = NAND(A, B)») y después cada salida («Y = G1»); corrígela si hace falta",
     "desde_imagen.enderezada_girada": "Enderezada (girada {grados:+.2f}°)",
     "desde_imagen.imagenes_exportadas_esta_app": ". Las imágenes exportadas por esta app se leen igual (llevan el diseño).",
     "desde_imagen.leer_imagenes_ocr_falta": "⚠ Para leer imágenes con OCR falta: ",
@@ -1444,6 +1450,7 @@ MODULOS_CON_PLANTILLAS = (
     "academic_core.domain.digital.generador",
     "academic_core.domain.digital.json_seguro",
     "academic_core.domain.digital.lectura",
+    "academic_core.domain.digital.lectura_esquema",
     "academic_core.domain.digital.msi",
     "academic_core.domain.digital.msi_retardos",
     "academic_core.domain.digital.seq.asincrono",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-11 corte 5 y DL-13 corte 25 (cont.): esquemas de puertas desde imagen y Karnaugh en un hilo
+
+- «Desde imagen» lee esquemas de puertas con símbolos IEC en rectángulos (`&`, `≥1`, `=1`, `1`, burbuja de negación) y terminales recuadrados, como los que exporta la app. Geometría genérica en `infrastructure/vision_esquema.py` (marcos, tramos, puntos de unión, burbujas, OCR del rótulo); interpretación en `domain/digital/lectura_esquema.py` (redes por unión de tramos, un cruce sin punto no conecta). El borrador es una lista editable (`G1 = NAND(A, B)`, `Y = G1`); va al Álgebra, a Karnaugh o al editor con las mismas puertas. Falla cerrado: símbolo desconocido, red con dos orígenes, aridad imposible, trazo de menos de 2 px, nombre repetido.
+- Medido en 30 esquemas sintéticos exportados por la app sin el diseño incrustado, a 5 escalas: a escala 2 los 30 exactos; a 1,5–3, de 10 a 21 exactos y el resto fallan o salen marcados; **0 errores silenciosos en 150 lecturas**. Los 2 esquemas resueltos de MIT 6.004 encontrados usan símbolos ANSI y no se leen (2 sin soporte, 0 resueltos). Pruebas: `test_dl11_esquema.py`, `test_dl11_esquema_imagen.py`. Matriz: `docs/labs/DIGITAL_DL11_MATRIX.md` §1.4, §3.3.
+- Ollama instalado y medido aparte sobre los rótulos de los esquemas; no se integra (§1.5 de la matriz DL-11).
+- Karnaugh: «Resolver» y «Revisar mis grupos» corren en un hilo con «Cancelar» (`test_dl13_cancelar.py`).
+- Arreglado: el uso de HiGHS dejaba literales `float` en el dominio digital (prueba de pureza); ahora usa `Fraction`.
+
 ## 2026-12-11 - Diseño Digital, DL-13 corte 25: QM de 10 variables con un solver entero opcional
 
 - Si `scipy` está instalado, Quine-McCluskey resuelve los núcleos cíclicos grandes con programación lineal entera (HiGHS). Solo con los criterios de literales y de términos. El motor verifica la cobertura y la usa como cota de su propia búsqueda: si esta termina, el certificado es propio y lista los empates; si no, lo da HiGHS y el sello lo dice. Falla cerrado si HiGHS no demuestra el óptimo.

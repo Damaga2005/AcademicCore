@@ -91,7 +91,9 @@ class DigitalKarnaughView(QWidget):
         top.addWidget(self.entrada, 1)
         self.btn_por_que = QPushButton(TX.t("karnaugh.muestrame"))
         self.btn_por_que.setToolTip(TX.t("karnaugh.grupos_mapa_tabulacion_quine"))
-        for w in (self.forma, self.criterio, self.not_gratis, self.btn, self.btn_por_que):
+        self.btn_resolver_cancelar = self._boton_cancelar(TX.t("accesible.cancelar_resolver"))
+        for w in (self.forma, self.criterio, self.not_gratis, self.btn, self.btn_resolver_cancelar,
+                  self.btn_por_que):
             top.addWidget(w)
 
         self.sello = QLabel("")
@@ -137,6 +139,8 @@ class DigitalKarnaughView(QWidget):
         fila_g.addWidget(self.btn_anadir)
         fila_g.addWidget(self.btn_limpiar)
         fila_g.addWidget(self.btn_revisar)
+        self.btn_revisar_cancelar = self._boton_cancelar(TX.t("accesible.cancelar_revision"))
+        fila_g.addWidget(self.btn_revisar_cancelar)
         lg.addLayout(fila_g)
         lg.addWidget(self.veredicto)
 
@@ -231,7 +235,8 @@ class DigitalKarnaughView(QWidget):
         self._tarea: tuple | None = None     # (salida, botón cancelar, al terminar)
         self._avance = _Avance(self)
         self._avance.cambio.connect(self._progreso)
-        for b in (self.btn_sint_cancelar, self.btn_multi_cancelar, self.btn_real_cancelar):
+        for b in (self.btn_sint_cancelar, self.btn_multi_cancelar, self.btn_real_cancelar,
+                  self.btn_resolver_cancelar, self.btn_revisar_cancelar):
             b.clicked.connect(self.cancelar)
 
         self.btn.clicked.connect(self.resolver)
@@ -248,13 +253,16 @@ class DigitalKarnaughView(QWidget):
 
     # -- acciones ------------------------------------------------------------------------
     def resolver(self) -> None:
-        try:
-            v = digital_lab.karnaugh(self.entrada.text(), self.forma.currentData(),
-                                     self.criterio.currentData(), self.not_gratis.isChecked())
-        except AcademicCoreError as exc:
+        """«Resolver» en un hilo (DL-13 corte 25), con «Cancelar» y avance."""
+        self._lanzar(digital_lab.karnaugh, (self.entrada.text(), self.forma.currentData(),
+                                            self.criterio.currentData(), self.not_gratis.isChecked()),
+                     self.estado, self.btn_resolver_cancelar, self._resuelto)
+
+    def _resuelto(self, v, error: str | None) -> None:
+        if v is None:
             self.vista = None
             self.sello.setText("")
-            self.estado.setText(_msg(exc))
+            self.estado.setText((error or "").removeprefix("✘ "))
             self.tabla.clear()
             self.tabla.setRowCount(0)
             self.tabla.setColumnCount(0)
@@ -322,11 +330,14 @@ class DigitalKarnaughView(QWidget):
         t.resizeColumnsToContents()
 
     def revisar(self) -> None:
-        try:
-            r = digital_lab.revisar(self.entrada.text(), self.grupos.text(),
-                                    self.forma.currentData(), self.criterio.currentData())
-        except AcademicCoreError as exc:
-            self.veredicto.setText("✘ " + _msg(exc))
+        """«Revisar mis grupos» en un hilo (DL-13 corte 25): calcula el mínimo para comparar."""
+        self._lanzar(digital_lab.revisar, (self.entrada.text(), self.grupos.text(),
+                                           self.forma.currentData(), self.criterio.currentData()),
+                     self.veredicto, self.btn_revisar_cancelar, self._revisado)
+
+    def _revisado(self, r, error: str | None) -> None:
+        if r is None:
+            self.veredicto.setText(error or "")
             return
         lineas = []
         for d in r.grupos:
@@ -347,7 +358,14 @@ class DigitalKarnaughView(QWidget):
         b.setEnabled(False)
         return b
 
-    def _lanzar(self, fn, args: tuple, salida: QPlainTextEdit, cancelar: QPushButton,
+    @staticmethod
+    def _poner(salida, texto: str) -> None:
+        (salida.setPlainText if isinstance(salida, QPlainTextEdit) else salida.setText)(texto)
+
+    def _botones(self) -> tuple[QPushButton, ...]:
+        return (self.btn, self.btn_revisar, self.btn_sint, self.btn_multi, self.btn_real)
+
+    def _lanzar(self, fn, args: tuple, salida, cancelar: QPushButton,
                 al_terminar, kwargs: dict | None = None) -> None:
         """Calcula ``fn(*args)`` en un hilo: si acaba en ``ESPERA_MS`` el resultado se
         pinta antes de volver; si no, la ventana sigue respondiendo con «Calculando…», el
@@ -362,10 +380,10 @@ class DigitalKarnaughView(QWidget):
                                      progreso=lambda etapa, k: avance(etapa, k), **(kwargs or {}))
         self._worker.signals.finished.connect(self._hecho)
         self._worker.signals.failed.connect(self._fallo)
-        for b in (self.btn_sint, self.btn_multi, self.btn_real):
+        for b in self._botones():
             b.setEnabled(False)
         cancelar.setEnabled(True)
-        salida.setPlainText(TX.t("calculo.calculando"))
+        self._poner(salida, TX.t("calculo.calculando"))
         bucle = QEventLoop()
         self._worker.signals.finished.connect(bucle.quit)
         self._worker.signals.failed.connect(bucle.quit)
@@ -380,18 +398,18 @@ class DigitalKarnaughView(QWidget):
     def cancelar(self) -> None:
         if self._worker is not None and self._tarea is not None:
             self._cancelar.set()
-            self._tarea[0].setPlainText(TX.t("calculo.cancelando"))
+            self._poner(self._tarea[0], TX.t("calculo.cancelando"))
 
     def _progreso(self, etapa: str, k: int) -> None:
         if self._worker is None or self._tarea is None:
             return
         clave = {"qm": "avance.qm", "multisalida": "avance.multisalida"}.get(etapa)
         que = TX.t(clave, k=k) if clave else f"{etapa} {k}"
-        self._tarea[0].setPlainText(TX.t("calculo.avance", que=que))
+        self._poner(self._tarea[0], TX.t("calculo.avance", que=que))
 
     def _fin(self):
         tarea, self._tarea, self._worker = self._tarea, None, None
-        for b in (self.btn_sint, self.btn_multi, self.btn_real):
+        for b in self._botones():
             b.setEnabled(True)
         tarea[1].setEnabled(False)
         return tarea
