@@ -532,6 +532,8 @@ from academic_core.domain.circuits.orbital.spacecraft_systems import (  # noqa: 
     mission_monte_carlo_availability,
     mission_evidence_export,
     mission_replay_from_evidence,
+    SensitivityResult,
+    monte_carlo_sensitivity,
     LaunchAscentResult,
     launch_ascent_maxq,
 )
@@ -682,7 +684,8 @@ __all__ = [
     "contact_schedule", "DtnDelivery", "DtnResult", "dtn_route_bundles", "OpticalPatResult", "optical_pat_budget",
     "GnssInsResult", "gnss_ins_fusion", "MissionOpsResult", "mission_operations_simulation", "MissionMcResult",
     "mission_monte_carlo_availability", "mission_evidence_export",
-    "mission_replay_from_evidence", "LaunchAscentResult", "launch_ascent_maxq",
+    "mission_replay_from_evidence", "SensitivityResult",
+    "monte_carlo_sensitivity", "LaunchAscentResult", "launch_ascent_maxq",
     "Cr3bpResult",
     "cr3bp_collinear_points", "cr3bp_propagate",
     "fatigue_walker_life", "geometry_factor_center_crack_finite_width", "finite_wing_lift_slope_per_rad",

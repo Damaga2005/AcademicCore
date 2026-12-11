@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 12599,
+      "bytes": 12636,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "d851f82641a0bfe25de7161577dbbeaac297cd1442039696da784b4f70f9e854",
+      "sha256": "45371235a3c12dd0eec6c682a570c82c3cd0c977372a2e92263a47e4a758dc82",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 68110,
+      "bytes": 68998,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "4647cf5119badc0013a835393bdd7166a01b82aa25403939c46a60e316a8a9cf",
+      "sha256": "ce75f3d3a639d6a154efd18e68e85b5a6f7e62ed1fe5a205032e407906b60165",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114763,
+      "bytes": 114762,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "a79330c93d9895e8a74717a0b801aec2e5a2b73835d0e825252856bee04851bf",
+      "sha256": "d2d89907c4bdfc8057a93f515bdb978f9a75a6ccf5c30ecedea71f6e65750fcf",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -450,7 +450,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); benchmark de fidelidad Kepler vs RK4-fuerzas con oráculo scipy (capa 65); sin CI disponible en la cuenta",
+      "evidence": "Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); benchmark de fidelidad Kepler vs RK4-fuerzas con oráculo scipy (capa 65) y sensibilidad Monte Carlo (capa 66); sin CI disponible en la cuenta",
       "evidence_paths": [
         "docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md"
       ],

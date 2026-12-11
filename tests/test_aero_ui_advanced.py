@@ -254,6 +254,13 @@ def test_panel_fidelity(panel):
     r = panel.last_result
     assert r is not None and float(r.div_kepler_full_final_km) > 50.0
 
+def test_panel_sensitivity(panel):
+    panel.select_solver("monte_carlo_sensitivity")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.num_samples == 12
+    assert len(r.pearson_min_soc) == 3
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

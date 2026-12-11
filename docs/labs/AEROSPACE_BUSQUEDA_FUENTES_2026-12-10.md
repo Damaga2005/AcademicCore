@@ -494,6 +494,19 @@ simbólico, EURASIP sin coeficientes de Saleh impresos).
   independiente y contra el límite asintótico analítico
   (√2−1)(vc1+vc2) (error 0,0001 % en rb=1e5·r2). Sin cambios de
   inventario (ningún ítem pendiente nuevo se promociona con esto).
+## Vigesimonovena ronda (2026-12-11): intento halo por bifurcación desde la familia planar, aún sin rama halo
+
+Reintentada la corrección halo con un enfoque distinto al tiro directo
+con guess lineal (ronda 28): continuación de la familia Lyapunov planar
+(bien condicionada; corrección exacta a 1e-12) y medida del avance de
+fase vertical sobre ella. La fase cruza 2π entre Ax=0,010 (6,20 rad) y
+Ax=0,015 (6,33 rad), localizando la bifurcación 1:1 en Ax≈0,0133. Pero
+el Newton/LM halo desde ese punto (con Az pequeño sembrado) colapsa de
+nuevo a la rama trivial casi vertical (x_amp→0, z antiperiódica): el
+jacobiano es singular en la bifurcación y el LM se desliza a la solución
+trivial cercana. Sin un guess Richardson de tercer orden verificado por
+residuo, el kernel halo sigue retirado (no se entregan órbitas falsas);
+la familia planar corregida sí queda como técnica reutilizable.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
