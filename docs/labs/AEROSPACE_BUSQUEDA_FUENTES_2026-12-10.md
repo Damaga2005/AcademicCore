@@ -213,6 +213,19 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
 - Sin incorporaciones ni cambios de inventario. Detalle y hashes en
   `AEROSPACE_VALIDACION_OFICIAL_GATE2120.md`.
 
+## Decimocuarta ronda: GATE 2021/2019 intentados (escaneados, sin OCR)
+
+- GATE 2021 (EC/AE) en el archivo del portal 2026: papers descargados pero
+  son PDF escaneados (39/35 páginas → 39/35 líneas extraídas). Comprobado
+  en el entorno: sin binario tesseract ni librerías OCR (pytesseract/
+  easyocr/paddleocr ausentes); sin OCR no hay barrido fiable ni
+  transcripción garantizada. Claves 2021 sí descargables.
+- GATE 2019 (EC/AE) en el mismo archivo: también escaneados (31/18 líneas).
+  Sus claves no siguen el patrón `Answer_keys2019/` (404) y la página del
+  portal no enlaza años anteriores a 2022. GATE 2018: el patrón de URL no
+  resuelve (404 en papers y claves).
+- Sin incorporaciones. Las rondas 8–12 ya minaron 2022–2026 con texto
+  extraíble; 2021/2019 quedan pendientes de un OCR que el entorno no ofrece.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
