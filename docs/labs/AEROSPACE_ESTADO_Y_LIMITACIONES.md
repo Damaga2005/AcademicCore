@@ -11,7 +11,7 @@
 | ¿Está certificado A-01/A-02/A-03? | **No.** `python tools/aero_cert_gate.py` sale con 1: 51 ítems pendientes de 151. |
 | ¿Está implementado todo el inventario de A-01/A-02/A-03? | Sí, en el sentido de que **no queda ningún HUECO**. Cada ítem tiene código y tests. 7 ítems siguen PARCIAL (§4). |
 | ¿Está validado todo con exámenes oficiales? | **No.** 87 ítems son OFICIAL. Los 51 restantes tienen solo fuente publicada no oficial, oráculos internos o una validación parcial. |
-| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (14 pendientes de 62). |
+| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (14 pendientes de 64). |
 | ¿Pasa la suite? | La suite completa `-k "aero or orbital"` **no se ha re-ejecutado en la sesión 2026-12-10** (la corrida histórica de 2026-12-08 dio 4105 pasan / 158 xfail antes de los últimos commits de entonces). En esta sesión se ejecutaron las suites dirigidas de cada capa (ver §8): todas en verde. La CI de GitHub no se ha ejecutado (sin push autorizado). |
 
 ## 2. Cómo leer los estados
@@ -88,7 +88,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - Que el motor sea correcto en general. Cada coincidencia valida solo ese ejercicio con esos datos (reglas 1-2).
 - Que el inventario de A-01/A-02/A-03 sea exhaustivo para un temario aeroespacial. Es el alcance que hemos definido.
-- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (62 ítems: 42 OFICIAL, 1 PUBLICADA, 6 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (14 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
+- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (64 ítems: 44 OFICIAL, 1 PUBLICADA, 6 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (14 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
 - Los ítems ORACULO: los oráculos son independientes de la implementación en lo posible, pero no sustituyen a una solución oficial.
 
 ## 7. Cómo reproducir
@@ -271,6 +271,94 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
   conocido. El trazado diagnostica la inconsistencia sin streamlines en la
   construcción de la red; imponerla exigiría reconstruir la red con la
   conservación como condición de cierre (limitación declarada).
+
+### Ampliación 11 (2026-12-11): cierre integral de masa en la red MoC axisimétrica
+
+- Diagnóstico previo en float (validado contra la red Decimal a 9 dígitos): el déficit de área de la red sin cerrar crece al refinar (n=12/24/36: (h/rt)²/A* = 0,782/0,719/0,691), luego es estructural (abanico puntual en el hombro), no de discretización. Imponer solo la pared como streamline del hombro converge a un punto fijo con la altura aún baja (masa media 0,79), porque el campo interior no depende de la pared en esta topología.
+- Solver nuevo 'moc_axisymmetric_nozzle_conserved' (float, ORACULO, en Decimal a la salida): bucle exterior por secante sobre λ, factor que escala el término fuente sinμ·sinθ/r, calibrado para imponer la altura isentrópica √(A/A*)·rt junto con el Mach de salida. λ observado: 0,85 (Me=1,8), 0,80 (Me=2,4), 0,67 (Me=3); longitudes siempre menores que la planar (5,37<7,82 a Me=2,4). La streamline del hombro trazada cierra al −3,7 % (Me=2,4) y la masa media por tubo es 0,94: cierre integral exacto, no local — limitación declarada en el resultado (λ y diagnóstico incluidos). A Me=3 la media por tubo medida es 0,66 (el trazador de campo cercano degrada a Me alto).
+- La red Decimal sin cerrar queda intacta como contraste (λ=1); las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 12 (2026-12-11): pórtico espacial 3D y grupo soldado
+
+- 'fem_frame3d_analysis': viga Euler-Bernoulli 3D (axil, torsión de Saint-Venant y flexión en dos planos) con transformación por ejes locales y dirección de referencia (fallback Y→Z documentado). Validación contra las soluciones analíticas de voladizo: PL³/3EI en ambos planos con Iy≠Iz (detecta intercambios de eje), PL²/2EI en giros con signo, TL/GJ, PL/EA, elemento inclinado en Y, dos elementos ensamblados y equilibrio de reacciones; todo a la precisión Decimal. Sin cargas distribuidas ni alabeo (declarado).
+- 'weld_rectangular_group': cordones en ángulo en rectángulo cerrado por el método del área de garganta (cortante directo + torsor en el plano; J por los 4 segmentos). Validado contra integración numérica independiente del perímetro (J a 3e-8 relativo, resultante en esquina coincidente). Sin flexión fuera del plano (declarado).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO). La red sin cerrar y el resto de capas quedan intactos.
+
+### Ampliación 13 (2026-12-11): tetraedros 3D y propagación de grietas (Paris)
+
+- 'fem_tetrahedra_3d': tetraedro lineal de deformación constante (1 punto de Gauss exacto, gradientes por inversa de la matriz nodal; un error de transposición aquí se detectó y corrigió con el patch test antes de darlo por válido). Patch test de tracción uniforme sobre cubo de Kuhn: σx exacto en los 6 elementos, resto ~0 y desplazamientos de Poisson exactos. Voladizo mallado 8×2×2: punta al 36 % de la solución de viga — locking tet4 declarado, fijado como cota en los tests.
+- 'fatigue_paris_life' + 'critical_crack_length_m': ley de Paris con Y constante en unidades MPa/MPa√m (coherentes con Miner/Basquin), integración analítica validada contra Simpson numérico independiente (relativo <1e-6 en m=3,2 y en la rama logarítmica m=2), umbral ΔKth con parada en cycles=0, y ac desde Kc. Sin Y(a) ni retardación (declarado).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 14 (2026-12-11): hexaedro cuadrático hex20
+
+- 'fem_hex20_3d': serendípity de 20 nodos con Gauss 3×3×3, en float con entrada/salida Decimal (el Decimal puro ×27 Gauss ×60 GDL sería prohibitivo en tests; precedente: el trazado del MoC conservado). Derivadas de forma validadas por diferencias finitas en desarrollo; detJ ≤ 0 se rechaza (elemento invertido).
+- Patch test de tracción uniforme en un elemento exacto (cargas consistentes por integración Gauss de cara reimplementada en el test). Voladizo de 4 elementos: punta al 96,5 % de la solución de viga (frente al 36 % del tet4: sin locking apreciable en flexión), fijado como cota 0,9–1,05 en tests.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 15 (2026-12-11): unión atornillada pretensada
+
+- 'preloaded_bolted_joint': precarga (directa o por par vía 'bolt_preload') + reparto rígido por axil/momento de vuelco + reparto de rigideces Φ (tornillo +Φ·F_ext, apriete −(1−Φ)·F_ext), separación cuando el apriete se anula y utilización frente a carga de prueba. Validado contra aritmética cerrada (Φ=0,25: axil, flexión ±2000 N, separación a M=4000 N·m, ruta par→precarga 200 N·m→50 kN). Sin efecto palanca (prying) — declarado.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 16 (2026-12-11): validación oficial GATE 2026 (ronda 8)
+
+- Descargados del portal oficial gate2026.iitg.ac.in los papers EC/AE 2026 y sus claves (SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2026.md`); 7 casos corridos por el motor en `tests/test_aero_validacion_oficial_gate2026.py`.
+- Promociones: PH-01b (BER QPSK con Eb/N0 en dB, EC Q44) y PH-03b (fallo de decodificador Hamming, EC Q63) como ítems OFICIAL nuevos; evidencia adicional en PH-02, AS-01, AS-11b, AM-12 y AM-13c. A-04…A-07: 64 ítems, 44 OFICIAL, 14 pendientes.
+- Entradas de motor nuevas para producir lo preguntado sin derivar en el test: `block_decoder_failure_probability` y `shannon_capacity_bps_from_dbm` (satcom), `ideal_rocket_from_characteristic_velocity` (rocket) y `aceleracion_neta_despegue_gasto_constante` (problems).
+- La inversa de Shannon (PH-02c) sigue sin caso oficial: Q55 valida la directa. Puertas: 14 y 51 pendientes, NO CERTIFICADO.
+
+### Ampliación 17 (2026-12-11): validación oficial GATE 2025 (ronda 9)
+
+- Papers y claves EC/AE 2025 del portal oficial (IIT Roorkee) descargados con SHA256 (`AEROSPACE_VALIDACION_OFICIAL_GATE2025.md`); 3 casos nuevos corridos por el motor: dmin de código (EC Q33), elipse por dos radios (AE Q53) e inyectores (AE Q63).
+- AE Q32 (etapas idénticas) no incorporado con motivo: la entrada del motor necesita Δv/ε que el enunciado no da (producir la cantidad exigiría derivar en el test).
+- Entradas nuevas: `minimum_distance_from_generator_matrix` (satcom), `injector_thrust` (rocket) y `orbita_desde_dos_radios` (problems). Sin cambios de inventario ni de conteos (64 ítems, 14 pendientes; NO CERTIFICADO).
+
+### Ampliación 18 (2026-12-11): grupo soldado con flexión fuera del plano
+
+- 'weld_rectangular_group_bending': axil + Mx/My fuera del plano por primeros principios (σ lineal en la garganta desde ∫y²ds/∫x²ds de los 4 cordones), complementando al grupo cortante/torsor de la capa 12. Validado contra integración numérica independiente del perímetro (área, Ix, Iy y tensiones de esquina a <1e-6). Sin cortante en el plano combinado (declarado; se compone con la capa 12).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 19 (2026-12-11): tetraedro cuadrático tet10
+
+- 'fem_tet10_3d': 10 nodos (4 vértices + 6 aristas, orden documentado), baricéntricas, Gauss de 4 puntos exacta grado 3, float con entrada/salida Decimal. Derivadas de forma validadas por diferencias finitas independientes en desarrollo.
+- Patch test de tracción uniforme en un elemento (cargas consistentes derivadas a mano desde ∇L del tetraedro unidad): σx exacto a 5e-8, resto ~0. Voladizo Kuhn 4×1×1 con puntos medios compartidos: punta al 95,6 % de la solución de viga (tet4 lineal: 36 %); fijado como cota 0,88–1,02 en tests.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 20 (2026-12-11): validación oficial GATE 2024 (ronda 10)
+
+- Papers y claves finales EC/AE 2024 del portal oficial (IISc Bengaluru) vía su API de medios, con SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2024.md`; 2 casos nuevos corridos por el motor (AE Q57 gasto másico, AE Q60 cociente de velocidades en ápsides lunares).
+- Entradas nuevas: `mass_flow_from_thrust_and_specific_impulse` (rocket) y `razon_velocidades_apsides` (problems), para producir lo preguntado sin derivar μ ni ṁ en el test. AE Q26 descartado con motivo (definicional salvo la opción falsa cuantitativa).
+- Sin cambios de inventario ni de conteos (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+
+### Ampliación 21 (2026-12-11): validación oficial GATE 2023 (ronda 11)
+
+- Papers y claves EC/AE 2023 oficiales (archivo en el portal GATE 2026 de IITG) con SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2023.md`; barrido completo: EC sin casos aprovechables; AE con un caso incorporado (Q63, altitud circular desde periodo) y tres descartados con motivo (Q35 ramjet sin ítem/motor, Q38 exigiría derivar en el test, Q65 estequiometría sin familia).
+- Entrada nueva `altitud_orbita_circular_desde_periodo` (problems): μ = G·M dentro del motor, para no derivar la constante en el test.
+- Sin cambios de inventario ni de conteos (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+
+### Ampliación 22 (2026-12-11): validación oficial GATE 2022 (ronda 12)
+
+- Archivo oficial 2022 en el portal GATE 2026 (papers `doc/download/2022/`, claves `doc/download/Answer_keys2022/`), SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2022.md`. Caso incorporado: EC Q62 (P(decodificación correcta) Hamming = 0,8503, clave 0,84–0,86) con la entrada nueva `block_decoder_success_probability`.
+- Descartados con motivo: EC Q29/Q61/Q63 y AE Q46/Q60 (conceptuales, argmax en el test, detector ML ausente o inversa sin entrada). Sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+
+### Ampliación 23 (2026-12-11): cercha espacial, palanca y pandeo de cilindro
+
+- 'fem_truss3d_analysis': barras de dos fuerzas en 3D (EA/L rotada, solo traslaciones), validada contra PL/EA guiada y dos barras simétricas (estática + compatibilidad, N = −P/√2); mecanismo singular → ControlError por matriz singular, fijado en tests.
+- 'bolted_joint_prying': efecto palanca simplificado de placa rígida (factor (a+b)/a en tracción desde el equilibrio ΣF/ΣM de la semibrida, contacto en el borde); sin flexibilidad de brida ni precarga (declarado). Validado contra la estática cerrada y los límites b=0 / a→∞.
+- 'axial_shell_buckling_stress_pa': σ_cr clásico de Donnell con ν y knockdown como datos; validado contra la fórmula exacta y la aproximación 0,605·E·t/R.
+- Ronda 14 de búsqueda (negativa): GATE 2021/2019 escaneados sin OCR disponible; 2018 sin patrón resoluble. Detalle en el registro de búsqueda.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 24 (2026-12-11): Paris con factor geométrico Y(a) variable
+
+- 'fatigue_paris_life_variable_y': Y(a) polinómico como datos (coeficientes ascendentes), integración Simpson Decimal en ln a (400 paneles por defecto); el umbral ΔKth se evalúa solo en ai (declarado). Validado contra Simpson float independiente en el test (<1e-5) y contra la forma analítica de Y constante (recupera 'fatigue_paris_life' salvo error de cuadratura).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 25 (2026-12-11): FEM axisimétrico (r, z) de sólidos de revolución
+
+- 'fem_axisymmetric_rz': Q4 en el semiplano (r,z) con εθ = u_r/r y peso 2π·r (Gauss 2×2), Decimal como el resto del FEM; radios > 0 exigidos (sin nodos en el eje, declarado). Validado contra la solución exacta de Lamé de cilindro grueso a presión interior (σr/σθ en todo el espesor a <0,2 %, σz≈0): un primer humo con u_r fijado en un nodo destruía el campo —en axisimétrico el único modo rígido es u_z— y quedó fijado como lección en el test.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
 ### Ampliación 5 (2026-12-10, también sin certificar)
 

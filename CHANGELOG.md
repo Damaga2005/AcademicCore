@@ -1,5 +1,88 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: FEM axisimétrico (r,z) (25ª capa)
+
+- 'fem_axisymmetric_rz': Q4 con termino circunferencial y peso 2πr; validado contra Lame (cilindro grueso a presion) a <0,2 % en σr/σθ. Leccion fijada: solo fijar u_z (unico modo rigido axisimetrico).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: Paris con Y(a) variable (24ª capa)
+
+- 'fatigue_paris_life_variable_y': Y(a) polinómico como datos, Simpson Decimal en ln a; validado contra Simpson float independiente y contra la forma analítica de Y constante.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: cercha espacial, palanca y pandeo de cilindro (23ª capa)
+
+- 'fem_truss3d_analysis' (barras 3D, validada por estática+compatibilidad), 'bolted_joint_prying' (placa rígida declarada, equilibrio de semibrida) y 'axial_shell_buckling_stress_pa' (Donnell con knockdown como dato).
+- Ronda 14 de busqueda negativa (GATE 2021/2019 escaneados sin OCR; 2018 sin patron): registro en BUSQUEDA.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — Docs aeroespaciales: ronda 13 de búsqueda GATE 2021/2020 (sin casos nuevos)
+
+- 2021 escaneado sin OCR disponible en el entorno; 2020 con texto extraíble y 0 aciertos en el barrido amplio. Registro con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2120.md. Sin cambios de inventario (64 ítems, 14 pendientes).
+
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2022 (22ª capa, ronda 12)
+
+- Archivo oficial 2022 en el portal GATE 2026 (SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2022.md); EC Q62 Hamming P(correcta)=0,8503 por el motor (clave 0,84-0,86) con block_decoder_success_probability nueva.
+- Sin cambios de inventario (64 ítems, 14 pendientes).
+
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2023 (21ª capa, ronda 11)
+
+- AE Q63 (altitud circular desde periodo) corrido por el motor con SHA256 y descartes motivados en AEROSPACE_VALIDACION_OFICIAL_GATE2023.md; EC 2023 sin casos aprovechables.
+- Entrada nueva altitud_orbita_circular_desde_periodo (mu=G*M dentro del motor). Sin cambios de inventario (64 ítems, 14 pendientes).
+
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2024 (20ª capa, ronda 10)
+
+- Papers/claves finales EC-AE 2024 oficiales (IISc, vía API de medios WP) con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2024.md; 2 casos por el motor (AE Q57 gasto, AE Q60 velocidades en ápsides); Q26 descartado con motivo.
+- Entradas nuevas: mass_flow_from_thrust_and_specific_impulse, razon_velocidades_apsides. Sin cambios de inventario (64 ítems, 14 pendientes).
+
+## 2026-12-11 — AerospaceLab: tetraedro cuadrático tet10 (19ª capa)
+
+- 'fem_tet10_3d': baricéntrico, Gauss 4 puntos, float con interfaz Decimal; patch exacto y voladizo al 95,6 % de la viga (sin locking tet4).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: grupo soldado con flexión fuera del plano (18ª capa)
+
+- 'weld_rectangular_group_bending': axil+Mx/My por primeros principios sobre la línea de garganta; validado contra integración numérica del perímetro (<1e-6).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2025 (17ª capa, ronda 9)
+
+- Papers/claves EC-AE 2025 oficiales (IIT Roorkee) con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2025.md; 3 casos por el motor (dmin EC Q33, elipse dos radios AE Q53, inyectores AE Q63). AE Q32 descartado con motivo (entrada inversa).
+- Entradas nuevas: minimum_distance_from_generator_matrix, injector_thrust, orbita_desde_dos_radios. Sin cambios de inventario (64 ítems, 14 pendientes).
+
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2026 (16ª capa, ronda 8)
+
+- Descargados del portal oficial gate2026.iitg.ac.in los papers EC/AE 2026 y claves (SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2026.md); 7 casos corridos por el motor.
+- Promociones: PH-01b (QPSK BER, EC Q44) y PH-03b (fallo Hamming, EC Q63) OFICIAL; evidencia adicional en PH-02, AS-01, AS-11b, AM-12, AM-13c. A-04..A-07: 64 ítems, 44 OFICIAL, 14 pendientes (NO CERTIFICADO).
+- Entradas nuevas: block_decoder_failure_probability, shannon_capacity_bps_from_dbm, ideal_rocket_from_characteristic_velocity, aceleracion_neta_despegue_gasto_constante.
+
+## 2026-12-11 — AerospaceLab: unión atornillada pretensada (15ª capa)
+
+- 'preloaded_bolted_joint': precarga (directa o por par) + Φ de rigideces + separación por flexión fuera del plano; validado contra aritmética cerrada.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: hexaedro cuadrático hex20 (14ª capa)
+
+- 'fem_hex20_3d': serendípity 20 nodos, Gauss 3×3×3, float interno con interfaz Decimal; patch test exacto y voladizo al 96,5 % de la viga (sin locking tet4).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: tetraedros 3D y propagación de grietas (13ª capa)
+
+- 'fem_tetrahedra_3d': tet4 de deformación constante validado con patch test de tracción uniforme (exacto) y voladizo mallado (locking al 36 % de la viga, declarado).
+- 'fatigue_paris_life' / 'critical_crack_length_m': Paris con Y constante y umbral ΔKth en MPa√m, validado contra integración numérica independiente.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: pórtico espacial 3D y grupo soldado (12ª capa)
+
+- 'fem_frame3d_analysis': Euler-Bernoulli 3D (axil+torsión+doble flexión) con transformación local; validado contra voladizo analítico en ambos planos (Iy≠Iz), torsión, axil, elemento inclinado y equilibrio.
+- 'weld_rectangular_group': grupo rectangular soldado por área de garganta (cortante directo+torsor); validado contra integración numérica del perímetro (J a 3e-8).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: cierre integral de masa en el MoC axisimétrico (11ª capa)
+
+- Nuevo 'moc_axisymmetric_nozzle_conserved' (float→Decimal): secante exterior sobre el factor λ del término fuente que impone la altura de salida isentrópica √(A/A*)·rt y el Mach de diseño (λ≈0,80 a Me=2,4; longitud 5,37 < planar 7,82; streamline del hombro al −3,7 %, masa media 0,94). Diagnóstico: el déficit sin cerrar crece al refinar (estructural, no de discretización) y la imposición de pared sola no cierra (campo interior independiente de la pared). λ≠1 declarado: cierre integral, no local.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-10 — Docs aeroespaciales sincronizados con el estado real
 
 - Puertas regeneradas en AEROSPACE_CERTIFICACION_A01_A03/A04_A07 (51 y 14 pendientes, sin cambios de estado).

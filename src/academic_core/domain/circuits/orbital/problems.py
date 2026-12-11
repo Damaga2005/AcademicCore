@@ -28,7 +28,7 @@ import re
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import decimal_sqrt, make_context
+from academic_core.domain.circuits.math import decimal_cos, decimal_sqrt, make_context
 from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.orbital import statement as S
 from academic_core.domain.circuits.orbital.interplanetary import (
@@ -669,6 +669,42 @@ def cohete_ideal(*, dry_mass: str, isp: str, g0: str = "9.80665 m/s^2", propella
     require_verified(res.checks, "cohete ideal")
     return res
 
+def aceleracion_despegue_gasto_constante(*, total_mass: str, propellant_mass: str,
+                                         burn_time: str, isp: str,
+                                         g0: str = "9.80665 m/s^2"):
+    """Aceleración neta en el despegue de un cohete ideal de gasto constante.
+
+    Entrada literal de enunciado (masa total y propulsante dados); el motor
+    deriva masa en seco y gasto. Devuelve el resultado de ``ideal_rocket``."""
+    from academic_core.domain.circuits.orbital.rocket import ideal_rocket
+
+    total = S.parse_positive(total_mass, "mass", label="masa total")
+    prop = S.parse_positive(propellant_mass, "mass", label="masa de propulsante")
+    if prop >= total:
+        raise ControlError(ControlStatus.INVALID,
+                           "el propulsante debe ser menor que la masa total")
+    ctx = make_context()
+    res = ideal_rocket(ctx.subtract(total, prop),
+                       S.parse_positive(isp, "time", label="Isp"),
+                       S.parse_positive(g0, "acceleration", label="g0"),
+                       propellant_mass_kg=prop,
+                       burn_time_s=S.parse_positive(burn_time, "time", label="duración"))
+    require_verified(res.checks, "despegue gasto constante")
+    return res
+
+def aceleracion_neta_despegue_gasto_constante(*, total_mass: str, propellant_mass: str,
+                                              burn_time: str, isp: str,
+                                              g0: str = "9.80665 m/s^2") -> Decimal:
+    """Aceleración neta (empuje/masa − g0) en el despegue vertical, gasto constante.
+
+    Es la aceleración vivida por el vehículo al despegar (la de
+    ``ideal_rocket`` es empuje/masa, sin restar la gravedad)."""
+    res = aceleracion_despegue_gasto_constante(
+        total_mass=total_mass, propellant_mass=propellant_mass,
+        burn_time=burn_time, isp=isp, g0=g0)
+    ctx = make_context()
+    return ctx.subtract(res.acceleration_begin_m_s2,
+                        S.parse_positive(g0, "acceleration", label="g0"))
 
 def propulsante_suspension(*, mu: str, body_radius: str, height: str, dry_mass: str, isp: str,
                            time: str, g0: str = "9.80665 m/s^2"):
@@ -839,6 +875,77 @@ def elipse_por_apsides(*, mu: str | None = None, body_radius: str | None = None,
     res = OS.ellipse_from_apsides(rp, ra, mu_v, _opt_radius(body_radius))
     require_verified(res.checks, "elipse por ápsides")
     return res
+
+
+
+def orbita_desde_dos_radios(*, mu: str | None = None, body_radius: str | None = None,
+                            radius_1: str, true_anomaly_1: str,
+                            radius_2: str, true_anomaly_2: str) -> OS.Ellipse:
+    """Elipse desde dos radios a anomalías verdaderas dadas (desde el periapsis).
+
+    De 1/r_i = u + v·cosθ_i con u = 1/p, v = e/p (sistema lineal 2×2); exige
+    cosθ_1 ≠ cosθ_2 y elipse resultante (0 ≤ e < 1)."""
+    r1 = S.parse_positive(radius_1, "length", label="radio 1")
+    r2 = S.parse_positive(radius_2, "length", label="radio 2")
+    th1 = S.parse(true_anomaly_1, "angle", label="anomalía 1")
+    th2 = S.parse(true_anomaly_2, "angle", label="anomalía 2")
+    ctx = make_context()
+    c1 = decimal_cos(th1)
+    c2 = decimal_cos(th2)
+    if c1 == c2:
+        raise ControlError(ControlStatus.INVALID,
+                           "anomalías con el mismo coseno: la elipse no queda determinada")
+    inv1 = ctx.divide(1, r1)
+    inv2 = ctx.divide(1, r2)
+    v_coef = ctx.divide(ctx.subtract(inv2, inv1), ctx.subtract(c2, c1))
+    u_coef = ctx.subtract(inv1, ctx.multiply(v_coef, c1))
+    if u_coef <= 0:
+        raise ControlError(ControlStatus.INVALID, "sin elipse (1/p ≤ 0) desde los dos radios")
+    p_semi = ctx.divide(1, u_coef)
+    ecc = ctx.divide(v_coef, u_coef)
+    if ecc < 0 or ecc >= 1:
+        raise ControlError(ControlStatus.INVALID,
+                           "los dos radios no definen una elipse (e fuera de [0,1))")
+    a_semi = ctx.divide(p_semi, ctx.subtract(1, ctx.multiply(ecc, ecc)))
+    res = OS.ellipse_from_elements(a_semi, ecc, _opt_mu(mu), _opt_radius(body_radius))
+    require_verified(res.checks, "órbita desde dos radios")
+    return res
+
+
+def altitud_orbita_circular_desde_periodo(*, periodo_s: str, masa_kg: str,
+                                          constante_gravitacional: str,
+                                          radio_m: str) -> Decimal:
+    """Altitud de una órbita circular desde su periodo, con μ = G·M en el motor.
+
+    Números llanos en SI (s, kg, N·m²/kg², m), como los imprime el enunciado;
+    devuelve la altitud sobre la superficie del cuerpo."""
+    periodo = _number(periodo_s, "periodo")
+    masa = _number(masa_kg, "masa del planeta")
+    grav = _number(constante_gravitacional, "constante gravitacional")
+    radio = _number(radio_m, "radio del planeta")
+    if periodo <= 0 or masa <= 0 or grav <= 0 or radio <= 0:
+        raise ControlError(ControlStatus.INVALID,
+                           "periodo, masa, constante y radio deben ser > 0")
+    ctx = make_context()
+    mu_v = ctx.multiply(grav, masa)
+    orbit = circular_orbit_from_period(periodo, mu_v)
+    return ctx.subtract(orbit.r_m, radio)
+
+def razon_velocidades_apsides(*, body_radius: str | None = None,
+                              r_perigee: str | None = None,
+                              altitude_perigee: str | None = None,
+                              r_apogee: str | None = None,
+                              altitude_apogee: str | None = None) -> Decimal:
+    """Cociente vp/va en una elipse desde sus ápsides: vp/va = ra/rp.
+
+    Sale del momento angular específico (rp·vp = ra·va) de la elipse por
+    ápsides del motor; no necesita μ (se cancela), así que el enunciado
+    puede dar solo radios/altitudes."""
+    el = elipse_por_apsides(body_radius=body_radius, r_perigee=r_perigee,
+                            altitude_perigee=altitude_perigee,
+                            r_apogee=r_apogee, altitude_apogee=altitude_apogee)
+    ctx = make_context()
+    return ctx.divide(el.ra_m, el.rp_m)
 
 
 def elipse_desde_perigeo(*, mu: str, v_perigee: str, body_radius: str | None = None,

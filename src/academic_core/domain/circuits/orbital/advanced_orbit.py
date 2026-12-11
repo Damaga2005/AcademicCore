@@ -2914,3 +2914,1368 @@ def fem_plate_mindlin(*, nodes: tuple, elements: tuple, thickness_m: object,
                      rhs_all[d]) for d in range(ndof))
     disp_triples = tuple((disp[3 * i], disp[3 * i + 1], disp[3 * i + 2]) for i in range(n_nodes))
     return FemPlateResult(disp_triples, tuple(moments), reactions)
+
+# --- Pórtico espacial 3D (viga Euler-Bernoulli en 3D) -------------------------------------------
+
+@dataclass(frozen=True)
+class FemFrame3dResult:
+    displacements: tuple  # por nodo: (ux, uy, uz, θx, θy, θz) en SI
+    element_end_forces_local: tuple  # por elemento: 12 fuerzas locales (ni, nj)
+    reactions: tuple  # plano, 6 por nodo
+
+
+def fem_frame3d_analysis(*, nodes: tuple, elements: tuple, nodal_loads_n_m: tuple,
+                         supports: tuple, reference_directions: tuple = ()) -> FemFrame3dResult:
+    """FEM de pórtico espacial: vigas Euler-Bernoulli 3D con torsión.
+
+    Nodos (x, y, z) en metros. Elementos (ni, nj, E, G, A, Iy, Iz, J): eje local
+    x de ni a nj; ejes locales y, z por la dirección de referencia (por defecto
+    la global Y, o la Z si el eje es paralelo a Y; ``reference_directions`` puede
+    dar una por elemento o None). GDL por nodo (ux, uy, uz, θx, θy, θz) globales;
+    cargas (Fx, Fy, Fz, Mx, My, Mz) y apoyos de 6 booleanos por nodo. Sin cargas
+    distribuidas ni alabeo (declarado); J > 0 exigido (torsión de Saint-Venant).
+    """
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    ctx = make_context()
+    pts = [_vec3(p, "coordenadas de nodo") for p in nodes]
+    n_nodes = len(pts)
+    if len(nodal_loads_n_m) != n_nodes or len(supports) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una carga y un apoyo por nodo")
+    if reference_directions and len(reference_directions) != len(elements):
+        raise _fail(ControlStatus.INVALID, "una dirección de referencia por elemento")
+
+    def dot3(a, b):
+        return sum((ctx.multiply(a[k], b[k]) for k in range(3)), _D(0))
+
+    def cross3(a, b):
+        return (ctx.subtract(ctx.multiply(a[1], b[2]), ctx.multiply(a[2], b[1])),
+                ctx.subtract(ctx.multiply(a[2], b[0]), ctx.multiply(a[0], b[2])),
+                ctx.subtract(ctx.multiply(a[0], b[1]), ctx.multiply(a[1], b[0])))
+
+    def unit3(v):
+        nrm = decimal_sqrt(dot3(v, v))
+        return tuple(ctx.divide(v[k], nrm) for k in range(3))
+
+    ndof = 6 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+    for ei, elem in enumerate(elements):
+        if len(elem) != 8:
+            raise _fail(ControlStatus.INVALID,
+                        "elemento de pórtico: (ni, nj, E, G, A, Iy, Iz, J)")
+        ni, nj, e_raw, g_raw, a_raw, iy_raw, iz_raw, j_raw = elem
+        for nd in (ni, nj):
+            if isinstance(nd, bool) or not isinstance(nd, int) or not (0 <= nd < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {nd}")
+        e_mod = _pos(e_raw, "E")
+        g_mod = _pos(g_raw, "G")
+        area = _pos(a_raw, "A")
+        iy = _pos(iy_raw, "Iy")
+        iz = _pos(iz_raw, "Iz")
+        jt = _pos(j_raw, "J")
+        axis = tuple(ctx.subtract(pts[nj][k], pts[ni][k]) for k in range(3))
+        length = _norm(ctx, axis)
+        if length == 0:
+            raise _fail(ControlStatus.INVALID, "elemento de longitud nula")
+        ex = tuple(ctx.divide(axis[k], length) for k in range(3))
+        ref_raw = reference_directions[ei] if reference_directions else None
+        if ref_raw is None:
+            ref_y = (_D(0), _D(1), _D(0))
+            ref = ref_y if ctx.abs(dot3(ex, ref_y)) < _D("0.9") else (_D(0), _D(0), _D(1))
+        else:
+            ref_vec = _vec3(ref_raw, "dirección de referencia")
+            if _norm(ctx, ref_vec) == 0:
+                raise _fail(ControlStatus.INVALID, "dirección de referencia nula")
+            ref = unit3(ref_vec)
+            if ctx.abs(dot3(ex, ref)) >= _D("0.999"):
+                raise _fail(ControlStatus.INVALID,
+                            "dirección de referencia paralela al eje del elemento")
+        ez = unit3(cross3(ex, ref))
+        ey = cross3(ez, ex)
+        rot = [ex, ey, ez]
+        # Rigidez local 12x12: axial, torsión y flexiones (Euler-Bernoulli).
+        kl = [[_D(0)] * 12 for _ in range(12)]
+
+        def add_block(idxs, mat):
+            for a in range(4):
+                for b in range(4):
+                    kl[idxs[a]][idxs[b]] = ctx.add(kl[idxs[a]][idxs[b]], mat[a][b])
+
+        def beam_block(ei_, sign):
+            l2 = ctx.multiply(length, length)
+            l3 = ctx.multiply(l2, length)
+            a12 = ctx.divide(ctx.multiply(12, ei_), l3)
+            a6 = ctx.divide(ctx.multiply(6, ei_), l2)
+            a4 = ctx.divide(ctx.multiply(4, ei_), length)
+            a2 = ctx.divide(ctx.multiply(2, ei_), length)
+            return [[a12, ctx.multiply(sign, a6), ctx.minus(a12), ctx.multiply(sign, a6)],
+                    [ctx.multiply(sign, a6), a4, ctx.minus(ctx.multiply(sign, a6)), a2],
+                    [ctx.minus(a12), ctx.minus(ctx.multiply(sign, a6)), a12,
+                     ctx.minus(ctx.multiply(sign, a6))],
+                    [ctx.multiply(sign, a6), a2, ctx.minus(ctx.multiply(sign, a6)), a4]]
+
+        add_block([1, 5, 7, 11], beam_block(ctx.multiply(e_mod, iz), _D(1)))
+        add_block([2, 4, 8, 10], beam_block(ctx.multiply(e_mod, iy), _D(-1)))
+        ea_l = ctx.divide(ctx.multiply(e_mod, area), length)
+        gj_l = ctx.divide(ctx.multiply(g_mod, jt), length)
+        for (ia, ib, val) in ((0, 0, ea_l), (0, 6, ctx.minus(ea_l)), (6, 0, ctx.minus(ea_l)),
+                              (6, 6, ea_l), (3, 3, gj_l), (3, 9, ctx.minus(gj_l)),
+                              (9, 3, ctx.minus(gj_l)), (9, 9, gj_l)):
+            kl[ia][ib] = ctx.add(kl[ia][ib], val)
+        # Transformación T = diag(R, R, R, R); kg = T^T · kl · T.
+        tmat = [[_D(0)] * 12 for _ in range(12)]
+        for blk in range(4):
+            for i in range(3):
+                for j in range(3):
+                    tmat[3 * blk + i][3 * blk + j] = rot[i][j]
+        tmp = [[sum((ctx.multiply(kl[i][k], tmat[k][j]) for k in range(12)), _D(0))
+                for j in range(12)] for i in range(12)]
+        kg = [[sum((ctx.multiply(tmat[k][i], tmp[k][j]) for k in range(12)), _D(0))
+               for j in range(12)] for i in range(12)]
+        dofs = list(range(6 * ni, 6 * ni + 6)) + list(range(6 * nj, 6 * nj + 6))
+        for a in range(12):
+            for b in range(12):
+                if kg[a][b] != 0:
+                    stiff[dofs[a]][dofs[b]] = ctx.add(stiff[dofs[a]][dofs[b]], kg[a][b])
+        elem_data.append((dofs, kl, tmat))
+    rhs_all = []
+    for load in nodal_loads_n_m:
+        if len(load) != 6:
+            raise _fail(ControlStatus.INVALID, "carga nodal: 6 componentes")
+        rhs_all.extend(_dec(v, "carga nodal") for v in load)
+    fixed = set()
+    for node, sup in enumerate(supports):
+        if len(sup) != 6 or any(not isinstance(s, bool) for s in sup):
+            raise _fail(ControlStatus.INVALID, "apoyo: 6 booleanos por nodo")
+        for d, is_fixed in enumerate(sup):
+            if is_fixed:
+                fixed.add(6 * node + d)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    end_forces = []
+    for dofs, kl, tmat in elem_data:
+        u_glob = [disp[d] for d in dofs]
+        u_loc = [sum((ctx.multiply(tmat[i][k], u_glob[k]) for k in range(12)), _D(0))
+                 for i in range(12)]
+        end_forces.append(tuple(
+            sum((ctx.multiply(kl[i][k], u_loc[k]) for k in range(12)), _D(0))
+            for i in range(12)))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_nodes = tuple(tuple(disp[6 * i + k] for k in range(6)) for i in range(n_nodes))
+    return FemFrame3dResult(disp_nodes, tuple(end_forces), reactions)
+
+
+# --- Grupo soldado rectangular (unión soldada) ---------------------------------------------------
+
+@dataclass(frozen=True)
+class WeldGroupResult:
+    perimeter_m: Decimal
+    polar_moment_m4: Decimal
+    direct_shear_pa: Decimal
+    torsional_shear_pa: Decimal
+    max_shear_pa: Decimal
+    critical_point_m: tuple
+    utilization: object  # Decimal si se da admisible; None en caso contrario
+
+
+def weld_rectangular_group(*, width_m: object, depth_m: object, throat_m: object,
+                           shear_force_n: object, in_plane_moment_n_m: object,
+                           allowable_shear_pa: object = None) -> WeldGroupResult:
+    """Grupo soldado rectangular cerrado (4 cordones) por el área de garganta.
+
+    Lados b (x) × d (y), garganta ``throat_m`` (para cordón de lados iguales,
+    g = 0,707·h; se da como dato). Cortante directo uniforme en el plano
+    (dirección y) más cortante torsor por momento en el plano (M_z), con el
+    momento polar de la garganta J = g·∫(x²+y²)ds sobre los 4 segmentos;
+    resultante máxima en las 4 esquinas. Sin flexión fuera del plano ni
+    reparto por rigidez (método simplificado declarado, tipo Shigley).
+    """
+    b = _pos(width_m, "ancho b")
+    d = _pos(depth_m, "profundidad d")
+    t = _pos(throat_m, "garganta g")
+    force_y = _dec(shear_force_n, "cortante Vy")
+    moment_z = _dec(in_plane_moment_n_m, "momento en el plano Mz")
+    allow = _pos(allowable_shear_pa, "admisible") if allowable_shear_pa is not None else None
+    ctx = make_context()
+    perimeter = ctx.multiply(2, ctx.add(b, d))
+    b2 = ctx.multiply(b, b)
+    d2 = ctx.multiply(d, d)
+    j_line = ctx.add(
+        ctx.add(ctx.divide(ctx.multiply(b2, b), 6), ctx.divide(ctx.multiply(d2, d), 6)),
+        ctx.add(ctx.divide(ctx.multiply(b, d2), 2),
+                ctx.divide(ctx.multiply(b2, d), 2)))
+    # ∫(x²+y²)ds por segmento: horizontales b³/6 + b·d²/2; verticales d³/6 + b²·d/2.
+    j_polar = ctx.multiply(t, j_line)
+    tau_direct = ctx.divide(force_y, ctx.multiply(t, perimeter))
+    hb = ctx.divide(b, 2)
+    hd = ctx.divide(d, 2)
+    best = None
+    for sx in (1, -1):
+        for sy in (1, -1):
+            x_c = ctx.multiply(hb, sx)
+            y_c = ctx.multiply(hd, sy)
+            tau_tx = ctx.divide(ctx.minus(ctx.multiply(moment_z, y_c)), j_polar)
+            tau_ty = ctx.add(ctx.divide(ctx.multiply(moment_z, x_c), j_polar), tau_direct)
+            res = decimal_sqrt(ctx.add(ctx.multiply(tau_tx, tau_tx),
+                                         ctx.multiply(tau_ty, tau_ty)))
+            if best is None or res > best[0]:
+                tau_tors = decimal_sqrt(ctx.add(
+                    ctx.multiply(ctx.divide(ctx.multiply(moment_z, x_c), j_polar),
+                                 ctx.divide(ctx.multiply(moment_z, x_c), j_polar)),
+                    ctx.multiply(ctx.divide(ctx.multiply(moment_z, y_c), j_polar),
+                                 ctx.divide(ctx.multiply(moment_z, y_c), j_polar))))
+                best = (res, tau_tors, (x_c, y_c))
+    max_shear, tau_tors_crit, crit = best
+    util = ctx.divide(max_shear, allow) if allow is not None else None
+    return WeldGroupResult(perimeter, j_polar, tau_direct, tau_tors_crit,
+                           max_shear, crit, util)
+
+# --- FEM 3D tetraédrico lineal y propagación de grietas (Paris) ----------------------------------
+
+@dataclass(frozen=True)
+class FemTetResult:
+    displacements_m: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+def fem_tetrahedra_3d(*, nodes: tuple, elements: tuple,
+                      youngs_modulus_pa: object, poisson_ratio: object,
+                      nodal_forces_n: tuple,
+                      fixed_nodes: tuple = (),
+                      fixed_dofs: tuple = ()) -> FemTetResult:
+    """FEM 3D con tetraedros lineales de 4 nodos (deformación constante).
+
+    Integración exacta de 1 punto (B constante por elemento); tensiones
+    (σx, σy, σz, τxy, τyz, τzx) en el centroide. Limitación declarada: tet4
+    bloquea en flexión con mallas gruesas (desplazamientos por debajo de la
+    solución de viga); sin fuerzas de volumen.
+    """
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = [_vec3(p, "coordenadas de nodo") for p in nodes]
+    ctx = make_context()
+    lam = ctx.divide(ctx.multiply(e_mod, nu),
+                     ctx.multiply(ctx.add(1, nu), ctx.subtract(1, ctx.multiply(2, nu))))
+    mu_shear = ctx.divide(e_mod, ctx.multiply(2, ctx.add(1, nu)))
+    diag_n = ctx.add(lam, ctx.multiply(2, mu_shear))
+    dmat = [[diag_n if i == j else (lam if i < 3 and j < 3 else _D(0)) for j in range(6)]
+            for i in range(6)]
+    for i in range(3, 6):
+        dmat[i][i] = mu_shear
+
+    def cross3(a, b):
+        return (ctx.subtract(ctx.multiply(a[1], b[2]), ctx.multiply(a[2], b[1])),
+                ctx.subtract(ctx.multiply(a[2], b[0]), ctx.multiply(a[0], b[2])),
+                ctx.subtract(ctx.multiply(a[0], b[1]), ctx.multiply(a[1], b[0])))
+
+    ndof = 3 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+    for elem in elements:
+        if len(elem) != 4:
+            raise _fail(ControlStatus.INVALID, "elemento tetraédrico de 4 nodos")
+        idx = []
+        for node in elem:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        edges = [tuple(ctx.subtract(coords[k][axis], coords[0][axis]) for axis in range(3))
+                 for k in (1, 2, 3)]
+        c23 = cross3(edges[1], edges[2])
+        det3 = sum((ctx.multiply(edges[0][k], c23[k]) for k in range(3)), _D(0))
+        if det3 == 0:
+            raise _fail(ControlStatus.INVALID, "tetraedro degenerado (volumen 0)")
+        volume = ctx.divide(ctx.abs(det3), 6)
+        tmat = [[_D(1), coords[k][0], coords[k][1], coords[k][2]] for k in range(4)]
+        inv = _invert_matrix([list(row) for row in tmat], ctx)
+        bmat = [[_D(0)] * 12 for _ in range(6)]
+        for k in range(4):
+            gx, gy, gz = inv[1][k], inv[2][k], inv[3][k]
+            bmat[0][3 * k] = gx
+            bmat[1][3 * k + 1] = gy
+            bmat[2][3 * k + 2] = gz
+            bmat[3][3 * k] = gy
+            bmat[3][3 * k + 1] = gx
+            bmat[4][3 * k + 1] = gz
+            bmat[4][3 * k + 2] = gy
+            bmat[5][3 * k] = gz
+            bmat[5][3 * k + 2] = gx
+        dofs = []
+        for node in idx:
+            dofs.extend([3 * node, 3 * node + 1, 3 * node + 2])
+        ke = [[_D(0)] * 12 for _ in range(12)]
+        for a in range(12):
+            for bb in range(12):
+                acc = _D(0)
+                for i in range(6):
+                    if bmat[i][a] == 0:
+                        continue
+                    for j in range(6):
+                        if dmat[i][j] != 0 and bmat[j][bb] != 0:
+                            acc = ctx.add(acc, ctx.multiply(
+                                ctx.multiply(bmat[i][a], dmat[i][j]), bmat[j][bb]))
+                ke[a][bb] = ctx.multiply(volume, acc)
+        for a in range(12):
+            for bb in range(12):
+                if ke[a][bb] != 0:
+                    stiff[dofs[a]][dofs[bb]] = ctx.add(stiff[dofs[a]][dofs[bb]], ke[a][bb])
+        elem_data.append((dofs, bmat))
+    rhs_all = []
+    for fx_raw, fy_raw, fz_raw in nodal_forces_n:
+        rhs_all.extend([_dec(fx_raw, "Fx"), _dec(fy_raw, "Fy"), _dec(fz_raw, "Fz")])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([3 * node, 3 * node + 1, 3 * node + 2])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1, 2):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(3 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, bmat in elem_data:
+        local = [disp[d] for d in dofs]
+        strain = [sum((ctx.multiply(bmat[i][k], local[k]) for k in range(12)), _D(0))
+                  for i in range(6)]
+        stresses.append(tuple(
+            sum((ctx.multiply(dmat[i][j], strain[j]) for j in range(6)), _D(0))
+            for i in range(6)))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_triples = tuple((disp[3 * i], disp[3 * i + 1], disp[3 * i + 2]) for i in range(n_nodes))
+    return FemTetResult(disp_triples, tuple(stresses), reactions)
+
+
+@dataclass(frozen=True)
+class ParisLifeResult:
+    cycles: Decimal
+    delta_k_initial_mpa_sqrt_m: Decimal
+    delta_k_final_mpa_sqrt_m: Decimal
+    final_crack_m: Decimal
+    stopped_at_threshold: bool
+
+
+def fatigue_paris_life(*, initial_crack_m: object, critical_crack_m: object,
+                       stress_range_mpa: object, paris_coefficient: object,
+                       paris_exponent: object, geometry_factor: object = _D(1),
+                       threshold_delta_k_mpa_sqrt_m: object = None) -> ParisLifeResult:
+    """Vida a propagación de París con Y constante (unidades MPa, MPa√m, m).
+
+    Ley da/dN = C·(ΔK)^m con ΔK(a) = Y·Δσ·√(πa); integración analítica en a
+    (equivalente a la numérica para Y constante). Si ΔK(ai) < ΔKth no hay
+    crecimiento (cycles=0, stopped_at_threshold=True). Sin retardación ni
+    Y(a) variable (declarado); ac suele venir de ``critical_crack_length_m``.
+    """
+    a_i = _pos(initial_crack_m, "grieta inicial")
+    a_c = _pos(critical_crack_m, "grieta crítica")
+    if a_c <= a_i:
+        raise _fail(ControlStatus.INVALID, "la grieta crítica debe ser mayor que la inicial")
+    d_sigma = _pos(stress_range_mpa, "rango de tensión Δσ")
+    coef_c = _pos(paris_coefficient, "coeficiente de Paris C")
+    exponent_m = _pos(paris_exponent, "exponente de Paris m")
+    y_fac = _pos(geometry_factor, "factor geométrico Y")
+    thr = (_nonneg(threshold_delta_k_mpa_sqrt_m, "umbral ΔKth")
+           if threshold_delta_k_mpa_sqrt_m is not None else None)
+    ctx = make_context()
+    pi_v = decimal_pi()
+
+    def delta_k(a):
+        return ctx.multiply(ctx.multiply(y_fac, d_sigma),
+                            decimal_sqrt(ctx.multiply(pi_v, a)))
+
+    dk_i = delta_k(a_i)
+    dk_f = delta_k(a_c)
+    if thr is not None and dk_i < thr:
+        return ParisLifeResult(_D(0), dk_i, dk_i, a_i, True)
+    # da/dN = C·(Y·Δσ)^m·π^(m/2)·a^(m/2); integral analítica en a.
+    coef = ctx.multiply(ctx.multiply(coef_c, ctx.power(ctx.multiply(y_fac, d_sigma), exponent_m)),
+                        ctx.power(pi_v, ctx.divide(exponent_m, 2)))
+    expo = ctx.subtract(1, ctx.divide(exponent_m, 2))
+    if expo == 0:
+        cycles = ctx.divide(ctx.ln(ctx.divide(a_c, a_i)), coef)
+    else:
+        cycles = ctx.divide(
+            ctx.subtract(ctx.power(a_c, expo), ctx.power(a_i, expo)),
+            ctx.multiply(expo, coef))
+    if cycles <= 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "vida de Paris no positiva")
+    return ParisLifeResult(cycles, dk_i, dk_f, a_c, False)
+
+
+def critical_crack_length_m(*, fracture_toughness_mpa_sqrt_m: object,
+                            max_stress_mpa: object,
+                            geometry_factor: object = _D(1)) -> Decimal:
+    """Longitud crítica de grieta desde Kc: ac = (1/π)·(Kc/(Y·σmax))²."""
+    k_c = _pos(fracture_toughness_mpa_sqrt_m, "tenacidad Kc")
+    s_max = _pos(max_stress_mpa, "tensión máxima")
+    y_fac = _pos(geometry_factor, "factor geométrico Y")
+    ctx = make_context()
+    ratio = ctx.divide(k_c, ctx.multiply(y_fac, s_max))
+    return ctx.divide(ctx.multiply(ratio, ratio), decimal_pi())
+
+def fatigue_paris_life_variable_y(*, initial_crack_m: object, critical_crack_m: object,
+                                  stress_range_mpa: object, paris_coefficient: object,
+                                  paris_exponent: object, y_coefficients: tuple,
+                                  threshold_delta_k_mpa_sqrt_m: object = None,
+                                  panels: int = 400) -> ParisLifeResult:
+    """Vida de Paris con factor geométrico Y(a) polinómico dado como coeficientes.
+
+    Y(a) = Σ_k c_k·a^k (a en metros, coeficientes ascendentes como datos);
+    da/dN = C·(Y(a)·Δσ·√(πa))^m integrada numéricamente (Simpson Decimal en
+    u = ln a, ``panels`` subintervalos pares). El umbral ΔKth se evalúa solo
+    en a_i (declarado: Y(a) no se garantiza monótona). Con Y constante
+    (un solo coeficiente) reproduce ``fatigue_paris_life`` salvo el error de
+    cuadratura."""
+    a_i = _pos(initial_crack_m, "grieta inicial")
+    a_c = _pos(critical_crack_m, "grieta crítica")
+    if a_c <= a_i:
+        raise _fail(ControlStatus.INVALID, "la grieta crítica debe ser mayor que la inicial")
+    d_sigma = _pos(stress_range_mpa, "rango de tensión Δσ")
+    coef_c = _pos(paris_coefficient, "coeficiente de Paris C")
+    exponent_m = _pos(paris_exponent, "exponente de Paris m")
+    if not y_coefficients:
+        raise _fail(ControlStatus.INVALID, "sin coeficientes de Y(a)")
+    coeffs = [_dec(c, "coeficiente de Y(a)") for c in y_coefficients]
+    if isinstance(panels, bool) or not isinstance(panels, int) or panels < 2 or panels % 2:
+        raise _fail(ControlStatus.INVALID, "panels: entero par >= 2")
+    thr = (_nonneg(threshold_delta_k_mpa_sqrt_m, "umbral ΔKth")
+           if threshold_delta_k_mpa_sqrt_m is not None else None)
+    ctx = make_context()
+    pi_v = decimal_pi()
+
+    def y_at(a):
+        total = _D(0)
+        power_a = _D(1)
+        for c in coeffs:
+            total = ctx.add(total, ctx.multiply(c, power_a))
+            power_a = ctx.multiply(power_a, a)
+        return total
+
+    def delta_k_at(a):
+        y_v = y_at(a)
+        if y_v <= 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "Y(a) no positiva en el intervalo")
+        return ctx.multiply(ctx.multiply(y_v, d_sigma),
+                            decimal_sqrt(ctx.multiply(pi_v, a)))
+
+    dk_i = delta_k_at(a_i)
+    dk_f = delta_k_at(a_c)
+    if thr is not None and dk_i < thr:
+        return ParisLifeResult(_D(0), dk_i, dk_i, a_i, True)
+    u_lo = ctx.ln(a_i)
+    u_hi = ctx.ln(a_c)
+    h = ctx.divide(ctx.subtract(u_hi, u_lo), panels)
+    total = _D(0)
+    for i in range(panels + 1):
+        u_i = ctx.add(u_lo, ctx.multiply(h, i))
+        a_i_pt = ctx.exp(u_i)
+        dk = delta_k_at(a_i_pt)
+        integrand = ctx.divide(a_i_pt, ctx.multiply(coef_c, ctx.power(dk, exponent_m)))
+        weight = _D(1) if i in (0, panels) else (_D(4) if i % 2 else _D(2))
+        total = ctx.add(total, ctx.multiply(weight, integrand))
+    cycles = ctx.divide(ctx.multiply(total, h), 3)
+    if cycles <= 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "vida de Paris no positiva")
+    return ParisLifeResult(cycles, dk_i, dk_f, a_c, False)
+
+# --- FEM 3D hexaédrico cuadrático (hex20 serendípity, float) -------------------------------------
+# Hex8 trilineal ya existe en Decimal; el hex20 en Decimal sería prohibitivo
+# (60 GDL × 27 Gauss), así que este solver trabaja en float a la entrada/salida
+# Decimal, como el trazado de streamlines del MoC. Orden de nodos del elemento:
+# 8 esquinas como _HEX_CORNERS y 12 puntos medios de arista en el orden de
+# _HEX20_EDGES. Gauss 3×3×3 completo; detJ ≤ 0 en un punto de Gauss es
+# elemento invertido/degenerado (INVALID). Tensiones en el centroide.
+
+import math as _math_f
+
+
+@dataclass(frozen=True)
+class FemHex20Result:
+    displacements_m: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+_HEX20_EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6),
+                (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
+
+
+def _hex20_shape(xi, eta, zeta):
+    """Funciones de forma serendípity de 20 nodos y derivadas locales."""
+    shape = [0.0] * 20
+    deriv = [[0.0, 0.0, 0.0] for _ in range(20)]
+    for k, (sx, sy, sz) in enumerate(_HEX_CORNERS):
+        s = xi * sx + eta * sy + zeta * sz
+        fx = 1.0 + xi * sx
+        fy = 1.0 + eta * sy
+        fz = 1.0 + zeta * sz
+        shape[k] = 0.125 * fx * fy * fz * (s - 2.0)
+        deriv[k][0] = 0.125 * sx * fy * fz * (s + xi * sx - 1.0)
+        deriv[k][1] = 0.125 * sy * fx * fz * (s + eta * sy - 1.0)
+        deriv[k][2] = 0.125 * sz * fx * fy * (s + zeta * sz - 1.0)
+    for e_idx, (n1, n2) in enumerate(_HEX20_EDGES):
+        k = 8 + e_idx
+        c1 = _HEX_CORNERS[n1]
+        c2 = _HEX_CORNERS[n2]
+        axis = next(a for a in range(3) if c1[a] != c2[a])
+        signs = [c1[0], c1[1], c1[2]]
+        if axis == 0:
+            sy, sz = signs[1], signs[2]
+            shape[k] = 0.25 * (1.0 - xi * xi) * (1.0 + eta * sy) * (1.0 + zeta * sz)
+            deriv[k][0] = -0.5 * xi * (1.0 + eta * sy) * (1.0 + zeta * sz)
+            deriv[k][1] = 0.25 * (1.0 - xi * xi) * sy * (1.0 + zeta * sz)
+            deriv[k][2] = 0.25 * (1.0 - xi * xi) * (1.0 + eta * sy) * sz
+        elif axis == 1:
+            sx, sz = signs[0], signs[2]
+            shape[k] = 0.25 * (1.0 + xi * sx) * (1.0 - eta * eta) * (1.0 + zeta * sz)
+            deriv[k][0] = 0.25 * sx * (1.0 - eta * eta) * (1.0 + zeta * sz)
+            deriv[k][1] = -0.5 * eta * (1.0 + xi * sx) * (1.0 + zeta * sz)
+            deriv[k][2] = 0.25 * (1.0 + xi * sx) * (1.0 - eta * eta) * sz
+        else:
+            sx, sy = signs[0], signs[1]
+            shape[k] = 0.25 * (1.0 + xi * sx) * (1.0 + eta * sy) * (1.0 - zeta * zeta)
+            deriv[k][0] = 0.25 * sx * (1.0 + eta * sy) * (1.0 - zeta * zeta)
+            deriv[k][1] = 0.25 * (1.0 + xi * sx) * sy * (1.0 - zeta * zeta)
+            deriv[k][2] = -0.5 * zeta * (1.0 + xi * sx) * (1.0 + eta * sy)
+    return shape, deriv
+
+
+def _solve_linear_float(matrix, rhs):
+    """Eliminación gaussiana con pivote parcial (float)."""
+    n = len(rhs)
+    aug = [list(matrix[i]) + [rhs[i]] for i in range(n)]
+    scale = max((abs(aug[i][i]) for i in range(n)), default=0.0)
+    if scale == 0.0:
+        raise _fail(ControlStatus.UNSUPPORTED, "matriz singular (FEM hex20)")
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(aug[r][col]))
+        if abs(aug[piv][col]) <= 1e-13 * scale:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "matriz singular o mecanismo (FEM hex20): revisa apoyos")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pivot_row = aug[col]
+        for r in range(col + 1, n):
+            factor = aug[r][col] / pivot_row[col]
+            if factor != 0.0:
+                row_r = aug[r]
+                for c in range(col, n + 1):
+                    row_r[c] -= factor * pivot_row[c]
+    sol = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        acc = aug[i][n] - sum(aug[i][j] * sol[j] for j in range(i + 1, n))
+        sol[i] = acc / aug[i][i]
+    return sol
+
+
+def fem_hex20_3d(*, nodes: tuple, elements: tuple,
+                 youngs_modulus_pa: object, poisson_ratio: object,
+                 nodal_forces_n: tuple,
+                 fixed_nodes: tuple = (),
+                 fixed_dofs: tuple = ()) -> FemHex20Result:
+    """FEM 3D con hexaedros cuadráticos serendípity de 20 nodos (Gauss 3×3×3).
+
+    Nodos y elementos en el orden documentado en la sección; entrada Decimal
+    validada y cálculo en float (salida en Decimal). Tensiones
+    (σx, σy, σz, τxy, τyz, τzx) en el centroide. Sin fuerzas de volumen
+    (declarado); detJ ≤ 0 en algún punto de Gauss se rechaza.
+    """
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    e_mod = float(_pos(youngs_modulus_pa, "módulo de Young"))
+    nu = float(_dec(poisson_ratio, "coeficiente de Poisson"))
+    if not (-1.0 < nu < 0.5):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = []
+    for p in nodes:
+        v = tuple(float(_dec(x, "coordenada")) for x in p)
+        if len(v) != 3:
+            raise _fail(ControlStatus.INVALID, "nodo: 3 coordenadas")
+        pts.append(v)
+    lam = e_mod * nu / ((1.0 + nu) * (1.0 - 2.0 * nu))
+    mu_s = e_mod / (2.0 * (1.0 + nu))
+    diag_n = lam + 2.0 * mu_s
+    gauss_1d = [(-_math_f.sqrt(0.6), 5.0 / 9.0), (0.0, 8.0 / 9.0),
+                (_math_f.sqrt(0.6), 5.0 / 9.0)]
+    ndof = 3 * n_nodes
+    stiff = [[0.0] * ndof for _ in range(ndof)]
+    elem_data = []
+
+    def b_at(xi, eta, zeta, coords):
+        _shape, dn_dloc = _hex20_shape(xi, eta, zeta)
+        jac = [[sum(dn_dloc[k][a] * coords[k][b] for k in range(20))
+                for b in range(3)] for a in range(3)]
+        det = (jac[0][0] * (jac[1][1] * jac[2][2] - jac[1][2] * jac[2][1])
+               - jac[0][1] * (jac[1][0] * jac[2][2] - jac[1][2] * jac[2][0])
+               + jac[0][2] * (jac[1][0] * jac[2][1] - jac[1][1] * jac[2][0]))
+        if det <= 0.0:
+            raise _fail(ControlStatus.INVALID,
+                        "elemento invertido o degenerado (detJ ≤ 0 en un punto de Gauss)")
+        inv = [[0.0] * 3 for _ in range(3)]
+        inv[0][0] = (jac[1][1] * jac[2][2] - jac[1][2] * jac[2][1]) / det
+        inv[0][1] = (jac[0][2] * jac[2][1] - jac[0][1] * jac[2][2]) / det
+        inv[0][2] = (jac[0][1] * jac[1][2] - jac[0][2] * jac[1][1]) / det
+        inv[1][0] = (jac[1][2] * jac[2][0] - jac[1][0] * jac[2][2]) / det
+        inv[1][1] = (jac[0][0] * jac[2][2] - jac[0][2] * jac[2][0]) / det
+        inv[1][2] = (jac[0][2] * jac[1][0] - jac[0][0] * jac[1][2]) / det
+        inv[2][0] = (jac[1][0] * jac[2][1] - jac[1][1] * jac[2][0]) / det
+        inv[2][1] = (jac[0][1] * jac[2][0] - jac[0][0] * jac[2][1]) / det
+        inv[2][2] = (jac[0][0] * jac[1][1] - jac[0][1] * jac[1][0]) / det
+        bmat = [[0.0] * 60 for _ in range(6)]
+        for k in range(20):
+            gx = inv[0][0] * dn_dloc[k][0] + inv[0][1] * dn_dloc[k][1] + inv[0][2] * dn_dloc[k][2]
+            gy = inv[1][0] * dn_dloc[k][0] + inv[1][1] * dn_dloc[k][1] + inv[1][2] * dn_dloc[k][2]
+            gz = inv[2][0] * dn_dloc[k][0] + inv[2][1] * dn_dloc[k][1] + inv[2][2] * dn_dloc[k][2]
+            bmat[0][3 * k] = gx
+            bmat[1][3 * k + 1] = gy
+            bmat[2][3 * k + 2] = gz
+            bmat[3][3 * k] = gy
+            bmat[3][3 * k + 1] = gx
+            bmat[4][3 * k + 1] = gz
+            bmat[4][3 * k + 2] = gy
+            bmat[5][3 * k] = gz
+            bmat[5][3 * k + 2] = gx
+        return bmat, det
+
+    for elem in elements:
+        if len(elem) != 20:
+            raise _fail(ControlStatus.INVALID, "elemento hexaédrico20 de 20 nodos")
+        idx = []
+        for node in elem:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        dofs = []
+        for node in idx:
+            dofs.extend([3 * node, 3 * node + 1, 3 * node + 2])
+        ke = [[0.0] * 60 for _ in range(60)]
+        for gx_, wx in gauss_1d:
+            for gy_, wy in gauss_1d:
+                for gz_, wz in gauss_1d:
+                    bmat, detj = b_at(gx_, gy_, gz_, coords)
+                    weight = wx * wy * wz * detj
+                    db = [[0.0] * 60 for _ in range(6)]
+                    for b in range(60):
+                        db[0][b] = diag_n * bmat[0][b] + lam * (bmat[1][b] + bmat[2][b])
+                        db[1][b] = lam * bmat[0][b] + diag_n * bmat[1][b] + lam * bmat[2][b]
+                        db[2][b] = lam * (bmat[0][b] + bmat[1][b]) + diag_n * bmat[2][b]
+                        db[3][b] = mu_s * bmat[3][b]
+                        db[4][b] = mu_s * bmat[4][b]
+                        db[5][b] = mu_s * bmat[5][b]
+                    for a in range(60):
+                        ke_a = ke[a]
+                        for bb in range(60):
+                            acc = 0.0
+                            for i in range(6):
+                                ba = bmat[i][a]
+                                if ba != 0.0:
+                                    acc += ba * db[i][bb]
+                            ke_a[bb] += weight * acc
+        for a in range(60):
+            for bb in range(60):
+                if ke[a][bb] != 0.0:
+                    stiff[dofs[a]][dofs[bb]] += ke[a][bb]
+        elem_data.append((dofs, coords))
+    rhs_all = []
+    for fx_raw, fy_raw, fz_raw in nodal_forces_n:
+        rhs_all.extend([float(_dec(fx_raw, "Fx")), float(_dec(fy_raw, "Fy")),
+                        float(_dec(fz_raw, "Fz"))])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([3 * node, 3 * node + 1, 3 * node + 2])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1, 2):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(3 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [0.0] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve_linear_float(sub, [rhs_all[i] for i in free])
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, coords in elem_data:
+        bmat, _det = b_at(0.0, 0.0, 0.0, coords)
+        local = [disp[d] for d in dofs]
+        strain = [sum(bmat[i][k] * local[k] for k in range(60)) for i in range(6)]
+        sig = [diag_n * strain[0] + lam * (strain[1] + strain[2]),
+               lam * strain[0] + diag_n * strain[1] + lam * strain[2],
+               lam * (strain[0] + strain[1]) + diag_n * strain[2],
+               mu_s * strain[3], mu_s * strain[4], mu_s * strain[5]]
+        stresses.append(tuple(_D(str(v)) for v in sig))
+    reactions = tuple(
+        _D(str(sum(stiff[d][j] * disp[j] for j in range(ndof)) - rhs_all[d]))
+        for d in range(ndof))
+    disp_triples = tuple(
+        tuple(_D(str(disp[3 * i + k])) for k in range(3)) for i in range(n_nodes))
+    return FemHex20Result(disp_triples, tuple(stresses), reactions)
+
+# --- Grupo soldado rectangular con flexión fuera del plano ---------------------------------------
+
+@dataclass(frozen=True)
+class WeldBendingResult:
+    throat_area_m2: Decimal
+    section_modulus_x_m3: Decimal
+    section_modulus_y_m3: Decimal
+    max_tensile_stress_pa: Decimal
+    max_compressive_stress_pa: Decimal
+    critical_point_m: tuple
+    utilization: object  # Decimal si se da admisible; None en caso contrario
+
+
+def weld_rectangular_group_bending(*, width_m: object, depth_m: object,
+                                   throat_m: object, axial_tension_n: object = _D(0),
+                                   bending_moment_x_n_m: object = _D(0),
+                                   bending_moment_y_n_m: object = _D(0),
+                                   allowable_tensile_pa: object = None) -> WeldBendingResult:
+    """Grupo soldado rectangular cerrado bajo axil y flexión fuera del plano.
+
+    Tensión normal en la garganta σ(x,y) = P/A_g + Mx·y/(g·Ix) + My·x/(g·Iy),
+    con A_g = g·perímetro e Ix = g·∫y²ds, Iy = g·∫x²ds sobre los 4 cordones
+    (b × d, garganta g como dato). Máximos en las esquinas (σ lineal).
+    Declarado: sin cortante directo en el plano (úsese
+    ``weld_rectangular_group``) ni concentración en esquinas; método de la
+    línea de garganta (primeros principios), no tabla de código.
+    """
+    b = _pos(width_m, "ancho b")
+    d = _pos(depth_m, "profundidad d")
+    t = _pos(throat_m, "garganta g")
+    force_p = _dec(axial_tension_n, "tracción axial")
+    moment_x = _dec(bending_moment_x_n_m, "momento Mx")
+    moment_y = _dec(bending_moment_y_n_m, "momento My")
+    allow = _pos(allowable_tensile_pa, "admisible") if allowable_tensile_pa is not None else None
+    ctx = make_context()
+    perimeter = ctx.multiply(2, ctx.add(b, d))
+    throat_area = ctx.multiply(t, perimeter)
+    b2 = ctx.multiply(b, b)
+    d2 = ctx.multiply(d, d)
+    # ∫y²ds: horizontales 2·b·(d/2)² = b·d²/2; verticales 2·d³/12 = d³/6.
+    i_line_x = ctx.add(ctx.divide(ctx.multiply(b, d2), 2),
+                       ctx.divide(ctx.multiply(d2, d), 6))
+    i_line_y = ctx.add(ctx.divide(ctx.multiply(d, b2), 2),
+                       ctx.divide(ctx.multiply(b2, b), 6))
+    i_x = ctx.multiply(t, i_line_x)
+    i_y = ctx.multiply(t, i_line_y)
+    sigma_axial = ctx.divide(force_p, throat_area)
+    hb = ctx.divide(b, 2)
+    hd = ctx.divide(d, 2)
+    best_max = None
+    best_min = None
+    for sx in (1, -1):
+        for sy in (1, -1):
+            x_c = ctx.multiply(hb, sx)
+            y_c = ctx.multiply(hd, sy)
+            sigma = ctx.add(
+                ctx.add(sigma_axial, ctx.divide(ctx.multiply(moment_x, y_c), i_x)),
+                ctx.divide(ctx.multiply(moment_y, x_c), i_y))
+            if best_max is None or sigma > best_max[0]:
+                best_max = (sigma, (x_c, y_c))
+            if best_min is None or sigma < best_min[0]:
+                best_min = (sigma, (x_c, y_c))
+    max_tension, crit = best_max
+    min_stress = best_min[0]
+    util = ctx.divide(max_tension, allow) if allow is not None else None
+    sec_x = ctx.divide(i_x, hd)
+    sec_y = ctx.divide(i_y, hb)
+    return WeldBendingResult(throat_area, sec_x, sec_y, max_tension,
+                             min_stress, crit, util)
+
+# --- FEM 3D tetraédrico cuadrático (tet10, float) ------------------------------------------------
+# Complemento del tet4 lineal: 4 vértices + 6 puntos medios de arista
+# (orden de aristas _TET10_EDGES), funciones N_i = L_i(2L_i−1) (vértices) y
+# N_ij = 4·L_i·L_j (aristas) en coordenadas baricéntricas L. Gauss de 4
+# puntos (exacta grado 3) sobre el elemento afín; cálculo en float con
+# entrada/salida Decimal, como el hex20. Tensiones en el centroide.
+
+@dataclass(frozen=True)
+class FemTet10Result:
+    displacements_m: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+_TET10_EDGES = [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)]
+
+
+def _tet10_shape(lam, grad_lam):
+    """(N, gradientes cartesianos) en un punto con baricéntricas ``lam``."""
+    shape = [0.0] * 10
+    grads = [[0.0, 0.0, 0.0] for _ in range(10)]
+    for i in range(4):
+        shape[i] = lam[i] * (2.0 * lam[i] - 1.0)
+        factor = 4.0 * lam[i] - 1.0
+        for b in range(3):
+            grads[i][b] = factor * grad_lam[i][b]
+    for e_idx, (i, j) in enumerate(_TET10_EDGES):
+        k = 4 + e_idx
+        shape[k] = 4.0 * lam[i] * lam[j]
+        for b in range(3):
+            grads[k][b] = 4.0 * (lam[j] * grad_lam[i][b] + lam[i] * grad_lam[j][b])
+    return shape, grads
+
+
+def fem_tet10_3d(*, nodes: tuple, elements: tuple,
+                 youngs_modulus_pa: object, poisson_ratio: object,
+                 nodal_forces_n: tuple,
+                 fixed_nodes: tuple = (),
+                 fixed_dofs: tuple = ()) -> FemTet10Result:
+    """FEM 3D con tetraedros cuadráticos de 10 nodos (Gauss 4 puntos).
+
+    Nodos del elemento: 4 vértices y 6 puntos medios de arista en el orden
+    de ``_TET10_EDGES``. Entrada Decimal validada, cálculo en float.
+    Tensiones (σx, σy, σz, τxy, τyz, τzx) en el centroide; sin fuerzas de
+    volumen (declarado). Voladizo con mallas razonables sin el locking
+    volumétrico del tet4 (validado en tests frente a la solución de viga).
+    """
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    e_mod = float(_pos(youngs_modulus_pa, "módulo de Young"))
+    nu = float(_dec(poisson_ratio, "coeficiente de Poisson"))
+    if not (-1.0 < nu < 0.5):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = []
+    for p in nodes:
+        v = tuple(float(_dec(x, "coordenada")) for x in p)
+        if len(v) != 3:
+            raise _fail(ControlStatus.INVALID, "nodo: 3 coordenadas")
+        pts.append(v)
+    lam_c = e_mod * nu / ((1.0 + nu) * (1.0 - 2.0 * nu))
+    mu_s = e_mod / (2.0 * (1.0 + nu))
+    diag_n = lam_c + 2.0 * mu_s
+    # Regla de 4 puntos (grado 3): permutaciones de (α, β, β, β), pesos 1/4.
+    alpha = 0.5854101956241379
+    beta = 0.1381965972936625
+    gauss_lam = [(alpha, beta, beta, beta), (beta, alpha, beta, beta),
+                 (beta, beta, alpha, beta), (beta, beta, beta, alpha)]
+    ndof = 3 * n_nodes
+    stiff = [[0.0] * ndof for _ in range(ndof)]
+    elem_data = []
+    for elem in elements:
+        if len(elem) != 10:
+            raise _fail(ControlStatus.INVALID, "elemento tetraédrico10 de 10 nodos")
+        idx = []
+        for node in elem:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        corners = coords[:4]
+        edges = [tuple(corners[k][axis] - corners[0][axis] for axis in range(3))
+                 for k in (1, 2, 3)]
+        det3 = (edges[0][0] * (edges[1][1] * edges[2][2] - edges[1][2] * edges[2][1])
+                - edges[0][1] * (edges[1][0] * edges[2][2] - edges[1][2] * edges[2][0])
+                + edges[0][2] * (edges[1][0] * edges[2][1] - edges[1][1] * edges[2][0]))
+        if det3 == 0.0:
+            raise _fail(ControlStatus.INVALID, "tetraedro degenerado (volumen 0)")
+        volume = abs(det3) / 6.0
+        tmat = [[1.0, corners[k][0], corners[k][1], corners[k][2]] for k in range(4)]
+        # Inversa 4x4 por eliminación (filas = nodos).
+        aug = [row[:] + [1.0 if i == j else 0.0 for j in range(4)] for i, row in enumerate(tmat)]
+        for col in range(4):
+            piv = max(range(col, 4), key=lambda r: abs(aug[r][col]))
+            if abs(aug[piv][col]) < 1e-300:
+                raise _fail(ControlStatus.INVALID, "tetraedro degenerado (volumen 0)")
+            aug[col], aug[piv] = aug[piv], aug[col]
+            piv_val = aug[col][col]
+            aug[col] = [v / piv_val for v in aug[col]]
+            for r in range(4):
+                if r != col and aug[r][col] != 0.0:
+                    factor = aug[r][col]
+                    aug[r] = [rv - factor * cv for rv, cv in zip(aug[r], aug[col])]
+        inv = [row[4:] for row in aug]
+        grad_lam = [(inv[1][k], inv[2][k], inv[3][k]) for k in range(4)]
+
+        def b_at(lam_vals):
+            _shape, grads = _tet10_shape(lam_vals, grad_lam)
+            bmat = [[0.0] * 30 for _ in range(6)]
+            for k in range(10):
+                gx, gy, gz = grads[k]
+                bmat[0][3 * k] = gx
+                bmat[1][3 * k + 1] = gy
+                bmat[2][3 * k + 2] = gz
+                bmat[3][3 * k] = gy
+                bmat[3][3 * k + 1] = gx
+                bmat[4][3 * k + 1] = gz
+                bmat[4][3 * k + 2] = gy
+                bmat[5][3 * k] = gz
+                bmat[5][3 * k + 2] = gx
+            return bmat
+
+        dofs = []
+        for node in idx:
+            dofs.extend([3 * node, 3 * node + 1, 3 * node + 2])
+        ke = [[0.0] * 30 for _ in range(30)]
+        weight_v = volume / 4.0
+        for lam_vals in gauss_lam:
+            bmat = b_at(lam_vals)
+            db = [[0.0] * 30 for _ in range(6)]
+            for b in range(30):
+                db[0][b] = diag_n * bmat[0][b] + lam_c * (bmat[1][b] + bmat[2][b])
+                db[1][b] = lam_c * bmat[0][b] + diag_n * bmat[1][b] + lam_c * bmat[2][b]
+                db[2][b] = lam_c * (bmat[0][b] + bmat[1][b]) + diag_n * bmat[2][b]
+                db[3][b] = mu_s * bmat[3][b]
+                db[4][b] = mu_s * bmat[4][b]
+                db[5][b] = mu_s * bmat[5][b]
+            for a in range(30):
+                ke_a = ke[a]
+                for bb in range(30):
+                    acc = 0.0
+                    for i in range(6):
+                        ba = bmat[i][a]
+                        if ba != 0.0:
+                            acc += ba * db[i][bb]
+                    ke_a[bb] += weight_v * acc
+        for a in range(30):
+            for bb in range(30):
+                if ke[a][bb] != 0.0:
+                    stiff[dofs[a]][dofs[bb]] += ke[a][bb]
+        elem_data.append((dofs, b_at((0.25, 0.25, 0.25, 0.25))))
+    rhs_all = []
+    for fx_raw, fy_raw, fz_raw in nodal_forces_n:
+        rhs_all.extend([float(_dec(fx_raw, "Fx")), float(_dec(fy_raw, "Fy")),
+                        float(_dec(fz_raw, "Fz"))])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([3 * node, 3 * node + 1, 3 * node + 2])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1, 2):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(3 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [0.0] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve_linear_float(sub, [rhs_all[i] for i in free])
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, bmat in elem_data:
+        local = [disp[d] for d in dofs]
+        strain = [sum(bmat[i][k] * local[k] for k in range(30)) for i in range(6)]
+        sig = [diag_n * strain[0] + lam_c * (strain[1] + strain[2]),
+               lam_c * strain[0] + diag_n * strain[1] + lam_c * strain[2],
+               lam_c * (strain[0] + strain[1]) + diag_n * strain[2],
+               mu_s * strain[3], mu_s * strain[4], mu_s * strain[5]]
+        stresses.append(tuple(_D(str(v)) for v in sig))
+    reactions = tuple(
+        _D(str(sum(stiff[d][j] * disp[j] for j in range(ndof)) - rhs_all[d]))
+        for d in range(ndof))
+    disp_triples = tuple(
+        tuple(_D(str(disp[3 * i + k])) for k in range(3)) for i in range(n_nodes))
+    return FemTet10Result(disp_triples, tuple(stresses), reactions)
+
+# --- FEM axisimétrico (r, z) para sólidos de revolución -----------------------------------------
+
+@dataclass(frozen=True)
+class FemAxisymResult:
+    displacements_m: tuple  # por nodo: (u_r, u_z)
+    element_stresses_pa: tuple  # por elemento en el centroide: (σr, σz, σθ, τrz)
+    reactions_n: tuple  # plano, 2 por nodo
+
+
+def fem_axisymmetric_rz(*, nodes: tuple, elements: tuple,
+                        youngs_modulus_pa: object, poisson_ratio: object,
+                        nodal_forces_n: tuple,
+                        fixed_nodes: tuple = (),
+                        fixed_dofs: tuple = ()) -> FemAxisymResult:
+    """FEM axisimétrico con cuadriláteros Q4 en el semiplano (r, z).
+
+    Elementos de 4 nodos en orden horario (r1,z1),(r2,z1),(r2,z2),(r1,z2);
+    deformación circunferencial εθ = u_r/r e integración con peso 2π·r
+    (Gauss 2×2). Tensiones (σr, σz, σθ, τrz) en el centroide. Declarado:
+    todos los radios deben ser > 0 (sin nodos en el eje: para sólidos con
+    eje se emplaza el primer anillo en r>0 o se usa otro modelo); sin
+    fuerzas de volumen ni presión como carga distribuida (el usuario da las
+    fuerzas nodales equivalentes, p. ej. de presión interior)."""
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = []
+    for p in nodes:
+        v = tuple(_dec(x, "coordenada") for x in p)
+        if len(v) != 2:
+            raise _fail(ControlStatus.INVALID, "nodo: 2 coordenadas (r, z)")
+        if v[0] <= 0:
+            raise _fail(ControlStatus.INVALID,
+                        "radio debe ser > 0 (sin nodos en el eje en este modelo)")
+        pts.append(v)
+    ctx = make_context()
+    lam = ctx.divide(ctx.multiply(e_mod, nu),
+                     ctx.multiply(ctx.add(1, nu), ctx.subtract(1, ctx.multiply(2, nu))))
+    mu_s = ctx.divide(e_mod, ctx.multiply(2, ctx.add(1, nu)))
+    diag_n = ctx.add(lam, ctx.multiply(2, mu_s))
+    dmat = [[diag_n, lam, lam, _D(0)],
+            [lam, diag_n, lam, _D(0)],
+            [lam, lam, diag_n, _D(0)],
+            [_D(0), _D(0), _D(0), mu_s]]
+    gauss = ctx.divide(1, decimal_sqrt(3))
+    gauss_pts = [(-gauss, -gauss), (gauss, -gauss), (gauss, gauss), (-gauss, gauss)]
+    corners_loc = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    ndof = 2 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+
+    def b_at(xi, eta, coords):
+        dn_dloc = [[ctx.multiply(_D("0.25") * sx, ctx.add(1, ctx.multiply(sy, eta))),
+                    ctx.multiply(_D("0.25") * sy, ctx.add(1, ctx.multiply(sx, xi)))]
+                   for (sx, sy) in corners_loc]
+        shape = [ctx.multiply(_D("0.25"), ctx.multiply(ctx.add(1, ctx.multiply(sx, xi)),
+                                                       ctx.add(1, ctx.multiply(sy, eta))))
+                 for (sx, sy) in corners_loc]
+        jac = [[sum((ctx.multiply(dn_dloc[k][a], coords[k][b]) for k in range(4)), _D(0))
+                for b in range(2)] for a in range(2)]
+        det = ctx.subtract(ctx.multiply(jac[0][0], jac[1][1]),
+                           ctx.multiply(jac[0][1], jac[1][0]))
+        if det <= 0:
+            raise _fail(ControlStatus.INVALID,
+                        "elemento invertido o degenerado (detJ ≤ 0)")
+        inv = [[ctx.divide(jac[1][1], det), ctx.divide(ctx.minus(jac[0][1]), det)],
+               [ctx.divide(ctx.minus(jac[1][0]), det), ctx.divide(jac[0][0], det)]]
+        r_g = sum((ctx.multiply(shape[k], coords[k][0]) for k in range(4)), _D(0))
+        bmat = [[_D(0)] * 8 for _ in range(4)]
+        for k in range(4):
+            gr = ctx.add(ctx.multiply(inv[0][0], dn_dloc[k][0]),
+                         ctx.multiply(inv[0][1], dn_dloc[k][1]))
+            gz = ctx.add(ctx.multiply(inv[1][0], dn_dloc[k][0]),
+                         ctx.multiply(inv[1][1], dn_dloc[k][1]))
+            bmat[0][2 * k] = gr
+            bmat[1][2 * k + 1] = gz
+            bmat[2][2 * k] = ctx.divide(shape[k], r_g)
+            bmat[3][2 * k] = gz
+            bmat[3][2 * k + 1] = gr
+        return bmat, det, r_g
+
+    for elem in elements:
+        if len(elem) != 4:
+            raise _fail(ControlStatus.INVALID, "elemento axisimétrico de 4 nodos")
+        idx = []
+        for node in elem:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        dofs = []
+        for node in idx:
+            dofs.extend([2 * node, 2 * node + 1])
+        ke = [[_D(0)] * 8 for _ in range(8)]
+        for xi, eta in gauss_pts:
+            bmat, detj, r_g = b_at(xi, eta, coords)
+            weight = ctx.multiply(ctx.multiply(2, decimal_pi()),
+                                  ctx.multiply(r_g, detj))
+            for a in range(8):
+                for bb in range(8):
+                    acc = _D(0)
+                    for i in range(4):
+                        for j in range(4):
+                            if dmat[i][j] != 0 and bmat[i][a] != 0 and bmat[j][bb] != 0:
+                                acc = ctx.add(acc, ctx.multiply(
+                                    ctx.multiply(bmat[i][a], dmat[i][j]), bmat[j][bb]))
+                    ke[a][bb] = ctx.add(ke[a][bb], ctx.multiply(weight, acc))
+        for a in range(8):
+            for bb in range(8):
+                stiff[dofs[a]][dofs[bb]] = ctx.add(stiff[dofs[a]][dofs[bb]], ke[a][bb])
+        elem_data.append((dofs, coords))
+    rhs_all = []
+    for fr_raw, fz_raw in nodal_forces_n:
+        rhs_all.extend([_dec(fr_raw, "Fr"), _dec(fz_raw, "Fz")])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([2 * node, 2 * node + 1])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(2 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, coords in elem_data:
+        bmat, _det, _rg = b_at(_D(0), _D(0), coords)
+        local = [disp[d] for d in dofs]
+        strain = [sum((ctx.multiply(bmat[i][k], local[k]) for k in range(8)), _D(0))
+                  for i in range(4)]
+        stresses.append(tuple(
+            sum((ctx.multiply(dmat[i][j], strain[j]) for j in range(4)), _D(0))
+            for i in range(4)))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_pairs = tuple((disp[2 * i], disp[2 * i + 1]) for i in range(n_nodes))
+    return FemAxisymResult(disp_pairs, tuple(stresses), reactions)
+
+# --- Cercha espacial 3D, palanca en unión atornillada y pandeo de cilindro -----------------------
+
+@dataclass(frozen=True)
+class FemTruss3dResult:
+    displacements_m: tuple
+    element_axial_forces_n: tuple  # tracción positiva
+    reactions: tuple  # plano, 3 por nodo
+
+
+def fem_truss3d_analysis(*, nodes: tuple, elements: tuple, nodal_forces_n: tuple,
+                         supports: tuple) -> FemTruss3dResult:
+    """Cercha espacial de barras de dos fuerzas (rigidez axial EA/L rotada).
+
+    Elementos (ni, nj, E, A); cargas (Fx, Fy, Fz) y apoyos de 3 booleanos por
+    nodo; solo traslaciones (sin momentos en los nudos, declarado)."""
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    ctx = make_context()
+    pts = [_vec3(p, "coordenadas de nodo") for p in nodes]
+    n_nodes = len(pts)
+    if len(nodal_forces_n) != n_nodes or len(supports) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una carga y un apoyo por nodo")
+    ndof = 3 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+    for elem in elements:
+        if len(elem) != 4:
+            raise _fail(ControlStatus.INVALID, "elemento de cercha: (ni, nj, E, A)")
+        ni, nj, e_raw, a_raw = elem
+        for nd in (ni, nj):
+            if isinstance(nd, bool) or not isinstance(nd, int) or not (0 <= nd < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {nd}")
+        e_mod = _pos(e_raw, "E")
+        area = _pos(a_raw, "A")
+        dvec = tuple(ctx.subtract(pts[nj][k], pts[ni][k]) for k in range(3))
+        length = _norm(ctx, dvec)
+        if length == 0:
+            raise _fail(ControlStatus.INVALID, "elemento de longitud nula")
+        direction = tuple(ctx.divide(dvec[k], length) for k in range(3))
+        k_axial = ctx.divide(ctx.multiply(e_mod, area), length)
+        dofs = [3 * ni, 3 * ni + 1, 3 * ni + 2, 3 * nj, 3 * nj + 1, 3 * nj + 2]
+        for a in range(3):
+            for b in range(3):
+                val = ctx.multiply(k_axial, ctx.multiply(direction[a], direction[b]))
+                stiff[dofs[a]][dofs[b]] = ctx.add(stiff[dofs[a]][dofs[b]], val)
+                stiff[dofs[a]][dofs[b + 3]] = ctx.subtract(stiff[dofs[a]][dofs[b + 3]], val)
+                stiff[dofs[a + 3]][dofs[b]] = ctx.subtract(stiff[dofs[a + 3]][dofs[b]], val)
+                stiff[dofs[a + 3]][dofs[b + 3]] = ctx.add(stiff[dofs[a + 3]][dofs[b + 3]], val)
+        elem_data.append((ni, nj, k_axial, direction))
+    rhs_all = []
+    for load in nodal_forces_n:
+        if len(load) != 3:
+            raise _fail(ControlStatus.INVALID, "carga nodal: 3 componentes")
+        rhs_all.extend(_dec(v, "carga nodal") for v in load)
+    fixed = set()
+    for node, sup in enumerate(supports):
+        if len(sup) != 3 or any(not isinstance(s, bool) for s in sup):
+            raise _fail(ControlStatus.INVALID, "apoyo: 3 booleanos por nodo")
+        for d, is_fixed in enumerate(sup):
+            if is_fixed:
+                fixed.add(3 * node + d)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    axial_forces = []
+    for ni, nj, k_axial, direction in elem_data:
+        elong = sum((ctx.multiply(ctx.subtract(disp[3 * nj + a], disp[3 * ni + a]),
+                                   direction[a]) for a in range(3)), _D(0))
+        axial_forces.append(ctx.multiply(k_axial, elong))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_triples = tuple(tuple(disp[3 * i + k] for k in range(3)) for i in range(n_nodes))
+    return FemTruss3dResult(disp_triples, tuple(axial_forces), reactions)
+
+
+@dataclass(frozen=True)
+class BoltPryingResult:
+    external_forces_n: tuple
+    bolt_forces_n: tuple
+    prying_forces_n: tuple
+    max_bolt_force_n: Decimal
+
+
+def bolted_joint_prying(*, bolt_offsets_m: tuple, axial_force_n: object,
+                        overturning_moment_n_m: object, prying_arm_a_m: object,
+                        load_arm_b_m: object) -> BoltPryingResult:
+    """Fuerza en tornillos con efecto palanca (prying) simplificado de placa rígida.
+
+    Reparto rígido F_ext,i = F/n + M·y_i/Σy² (como ``bolted_joint_tension_group``);
+    en el lado traccionado, el equilibrio de la placa hasta el contacto en el
+    borde (a = distancia tornillo→borde, b = tornillo→línea de carga) amplifica
+    el tornillo por (a+b)/a y la diferencia es la fuerza de palanca; en
+    compresión no hay palanca. Declarado: placa rígida y contacto en el borde
+    (sin flexibilidad de brida tipo Shigley ni precarga)."""
+    if not bolt_offsets_m:
+        raise _fail(ControlStatus.INVALID, "sin tornillos")
+    ctx = make_context()
+    arm_a = _pos(prying_arm_a_m, "brazo a (tornillo-borde)")
+    arm_b = _nonneg(load_arm_b_m, "brazo b (tornillo-carga)")
+    offs = [_dec(y, "offset del tornillo") for y in bolt_offsets_m]
+    axial = _dec(axial_force_n, "carga axial")
+    moment = _dec(overturning_moment_n_m, "momento de vuelco")
+    sum_y2 = sum((ctx.multiply(y, y) for y in offs), _D(0))
+    if moment != 0 and sum_y2 == 0:
+        raise _fail(ControlStatus.INVALID, "momento con Σy² = 0")
+    factor = ctx.divide(ctx.add(arm_a, arm_b), arm_a)
+    externals = []
+    bolt_forces = []
+    prying = []
+    for y in offs:
+        f_ext = ctx.add(ctx.divide(axial, len(offs)),
+                        ctx.divide(ctx.multiply(moment, y), sum_y2) if sum_y2 else _D(0))
+        if f_ext > 0:
+            f_bolt = ctx.multiply(f_ext, factor)
+        else:
+            f_bolt = f_ext
+        externals.append(f_ext)
+        bolt_forces.append(f_bolt)
+        prying.append(ctx.subtract(f_bolt, f_ext))
+    return BoltPryingResult(tuple(externals), tuple(bolt_forces),
+                            tuple(prying), max(bolt_forces))
+
+
+def axial_shell_buckling_stress_pa(*, youngs_modulus_pa: object, poisson_ratio: object,
+                                   thickness_m: object, radius_m: object,
+                                   knockdown_factor: object = _D(1)) -> Decimal:
+    """Tensión crítica clásica de pandeo elástico de un cilindro bajo compresión axial.
+
+    σ_cr = k·E·t / (R·√(3(1−ν²))) (fórmula clásica lineal de Donnell; para
+    ν=0,3 vale ≈0,605·k·E·t/R). ``knockdown_factor`` en (0,1] como dato
+    (imperfección real; 1 = clásico sin reducir). Sin presión ni cargas
+    combinadas (declarado)."""
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    thick = _pos(thickness_m, "espesor")
+    radius = _pos(radius_m, "radio")
+    knock = _dec(knockdown_factor, "factor de reducción")
+    if not (0 < knock <= 1):
+        raise _fail(ControlStatus.INVALID, "el factor de reducción debe estar en (0, 1]")
+    ctx = make_context()
+    denom = ctx.multiply(radius, decimal_sqrt(
+        ctx.multiply(3, ctx.subtract(1, ctx.multiply(nu, nu)))))
+    return ctx.divide(ctx.multiply(ctx.multiply(knock, e_mod), thick), denom)
+
+# --- Unión atornillada pretensada (precarga + flexión fuera del plano) ---------------------------
+
+@dataclass(frozen=True)
+class PreloadedJointResult:
+    external_forces_n: tuple
+    bolt_forces_total_n: tuple
+    clamp_forces_n: tuple
+    max_bolt_force_n: Decimal
+    min_clamp_force_n: Decimal
+    separated: bool
+    proof_utilization: object  # Decimal si se da proof_force_n; None en caso contrario
+
+
+def preloaded_bolted_joint(*, bolt_offsets_m: tuple, axial_force_n: object,
+                           overturning_moment_n_m: object, stiffness_ratio: object,
+                           preload_force_n: object = None,
+                           tightening_torque_n_m: object = None,
+                           nominal_diameter_m: object = None,
+                           nut_factor_k: object = _D("0.2"),
+                           proof_force_n: object = None) -> PreloadedJointResult:
+    """Junta atornillada pretensada con tracción axial y momento de vuelco.
+
+    Reparación rígida de placa (como ``bolted_joint_tension_group``) combinada
+    con el reparto de rigideces de Shigley: con Φ = kb/(kb+km) como dato
+    (0<Φ<1), la carga exterior por tornillo F_ext_i = F/n + M·y_i/Σy² eleva la
+    fuerza en el tornillo a Fpre + Φ·F_ext_i y reduce el apriete a
+    Fpre − (1−Φ)·F_ext_i; hay separación local si el apriete se anula.
+    La precarga se da directa o vía par con ``bolt_preload`` (exactamente una
+    ruta). Sin efecto palanca (prying) — declarado: Φ constante y placa rígida.
+    """
+    if not bolt_offsets_m:
+        raise _fail(ControlStatus.INVALID, "sin tornillos")
+    if (preload_force_n is None) == (tightening_torque_n_m is None):
+        raise _fail(ControlStatus.INVALID, "dé exactamente uno: precarga o par de apriete")
+    ctx = make_context()
+    phi = _dec(stiffness_ratio, "factor Φ")
+    if not (0 < phi < 1):
+        raise _fail(ControlStatus.INVALID, "Φ debe estar en (0, 1)")
+    if preload_force_n is not None:
+        preload = _nonneg(preload_force_n, "precarga por tornillo")
+    else:
+        if nominal_diameter_m is None:
+            raise _fail(ControlStatus.INVALID,
+                        "diámetro nominal requerido para precarga por par")
+        bp = bolt_preload(tightening_torque_n_m=tightening_torque_n_m,
+                          nominal_diameter_m=nominal_diameter_m,
+                          nut_factor_k=nut_factor_k)
+        preload = bp.preload_n
+    proof = _pos(proof_force_n, "carga de prueba del tornillo") \
+        if proof_force_n is not None else None
+    offs = [_dec(y, "offset del tornillo") for y in bolt_offsets_m]
+    axial = _dec(axial_force_n, "carga axial")
+    moment = _dec(overturning_moment_n_m, "momento de vuelco")
+    sum_y2 = sum((ctx.multiply(y, y) for y in offs), _D(0))
+    if moment != 0 and sum_y2 == 0:
+        raise _fail(ControlStatus.INVALID, "momento con Σy² = 0")
+    n_bolts = len(offs)
+    one_minus_phi = ctx.subtract(1, phi)
+    externals = []
+    bolt_forces = []
+    clamp_forces = []
+    for y in offs:
+        f_ext = ctx.add(ctx.divide(axial, n_bolts),
+                        ctx.divide(ctx.multiply(moment, y), sum_y2) if sum_y2 else _D(0))
+        externals.append(f_ext)
+        bolt_forces.append(ctx.add(preload, ctx.multiply(phi, f_ext)))
+        clamp_forces.append(ctx.subtract(preload, ctx.multiply(one_minus_phi, f_ext)))
+    max_bolt = max(bolt_forces)
+    min_clamp = min(clamp_forces)
+    util = ctx.divide(max_bolt, proof) if proof is not None else None
+    return PreloadedJointResult(tuple(externals), tuple(bolt_forces),
+                                tuple(clamp_forces), max_bolt, min_clamp,
+                                min_clamp <= 0, util)

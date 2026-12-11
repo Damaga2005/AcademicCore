@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.math import decimal_pi, decimal_sqrt, make_context
 from academic_core.domain.circuits.orbital.transfers import Check, compare
 
 G0_STANDARD = Decimal("9.80665")
@@ -1531,3 +1531,68 @@ def barrowman(nose: str, l_nose: Decimal, d: Decimal, d_front: Decimal, d_rear: 
 def compare_abs_(name: str, value: Decimal, tol: Decimal) -> Check:
     ctx = make_context()
     return Check(name, ctx.abs(value) <= ctx.abs(tol), ctx.abs(value), ctx.abs(tol))
+
+@dataclass(frozen=True)
+class IdealRocketFromCharacteristicVelocity:
+    chamber_pressure_pa: Decimal
+    thrust_n: Decimal
+    specific_impulse_s: Decimal
+
+
+def ideal_rocket_from_characteristic_velocity(
+        *, characteristic_exhaust_velocity_m_s: object, mass_flow_kg_s: object,
+        thrust_coefficient: object, throat_area_m2: object,
+        gravity_m_s2: object = G0_STANDARD) -> IdealRocketFromCharacteristicVelocity:
+    """Cohete ideal desde la velocidad característica de escape c*.
+
+    pc = c*·ṁ/At; F = Cf·pc·At; Isp (con gravedad) = F/(ṁ·g0). Datos de
+    enunciado directos; sin término de presión separado (va en Cf)."""
+    c_star = _pos(characteristic_exhaust_velocity_m_s, "velocidad característica c*")
+    mdot = _pos(mass_flow_kg_s, "gasto másico")
+    cf = _pos(thrust_coefficient, "coeficiente de empuje Cf")
+    at = _pos(throat_area_m2, "área de garganta")
+    g0 = _pos(gravity_m_s2, "gravedad g0")
+    ctx = make_context()
+    pc = ctx.divide(ctx.multiply(c_star, mdot), at)
+    thrust_v = ctx.multiply(ctx.multiply(cf, pc), at)
+    isp = ctx.divide(thrust_v, ctx.multiply(mdot, g0))
+    return IdealRocketFromCharacteristicVelocity(pc, thrust_v, isp)
+
+@dataclass(frozen=True)
+class InjectorThrust:
+    mass_flow_kg_s: Decimal
+    thrust_n: Decimal
+
+
+def injector_thrust(*, injector_count: int, injector_diameter_m: object,
+                    discharge_coefficient: object, propellant_density_kg_m3: object,
+                    pressure_difference_pa: object,
+                    exhaust_velocity_m_s: object) -> InjectorThrust:
+    """Empuje de un motor líquido desde sus inyectores: ṁ = Cd·N·A·√(2ρΔp), F = ṁ·Ve.
+
+    Datos directos de enunciado; sin pérdidas de línea ni presión de cámara
+    separada (Δp es el salto en los inyectores, como dato)."""
+    if isinstance(injector_count, bool) or not isinstance(injector_count, int) \
+            or injector_count < 1:
+        raise ControlError(ControlStatus.INVALID, "injector_count: entero >= 1")
+    diam = _pos(injector_diameter_m, "diámetro de inyector")
+    cd = _pos(discharge_coefficient, "coeficiente de descarga Cd")
+    rho = _pos(propellant_density_kg_m3, "densidad del propelente")
+    dp = _pos(pressure_difference_pa, "salto de presión en inyectores")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    ctx = make_context()
+    area_one = ctx.divide(ctx.multiply(decimal_pi(), ctx.multiply(diam, diam)), 4)
+    velocity = decimal_sqrt(ctx.multiply(ctx.multiply(2, rho), dp))
+    mdot = ctx.multiply(ctx.multiply(ctx.multiply(cd, injector_count), area_one), velocity)
+    return InjectorThrust(mdot, ctx.multiply(mdot, ve))
+
+def mass_flow_from_thrust_and_specific_impulse(
+        *, thrust_n: object, specific_impulse_s: object,
+        gravity_m_s2: object = G0_STANDARD) -> Decimal:
+    """Gasto másico desde empuje e Isp: ṁ = F/(Isp·g0) (inversa de
+    ``specific_impulse``)."""
+    thrust_v = _pos(thrust_n, "empuje")
+    isp = _pos(specific_impulse_s, "Isp")
+    g0 = _pos(gravity_m_s2, "gravedad g0")
+    ctx = make_context()
+    return ctx.divide(thrust_v, ctx.multiply(isp, g0))

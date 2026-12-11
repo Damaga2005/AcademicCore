@@ -125,6 +125,107 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
 - **MoC de tobera**: localizada la tesis UPC de acceso abierto «Study of minimum length supersonic nozzle design using the Method of Characteristics» (§2.3.3 invariantes, §3.1.1–3.1.2 procedimiento), suficiente para implementar la red planar y la axisimétrica por procesos unitarios con los términos fuente de las ec. 2.20–2.21. Descartados con motivo: capítulo Springer de Rao (paywall: devuelve HTML, no el PDF) y el informe Cranfield ARC RM-3440 (redirección HTML sin bitstream). Un repo de GitHub de MoC servió solo como contraste de indexación (su documento teórico intercambia la pareja de invariantes; su código usa la correcta, coincidente con la tesis); no se copió código (sin licencia). Resultado: IMPLEMENTADO (ORACULO, validado contra A/A* y tendencias de la tesis).
 - **Efeméride solar**: fuente primaria oficial localizada y descargada en vivo: producto DSD diario del NOAA SWPC (services.swpc.noaa.gov/text/daily-solar-indices.txt), con formato documentado en su propia cabecera. Implementado parser + conversiones F10.7→flujo/Tb/ΔT. Sin series embebidas.
 
+## Octava ronda: GATE 2026 oficial (EC/AE) desde el portal del organizador
+
+- Herramientas fallidas esta sesión, con evidencia: el buscador integrado
+  devuelve HTTP 402/429; el navegador integrado no está disponible (revisión
+  de motor incompatible); DuckDuckGo HTML responde 202 (desafío); un
+  subdominio adivinado no resuelve DNS. Vía válida: fetch directo al portal
+  oficial `gate2026.iitg.ac.in` (página de papers y claves del organizador).
+- Descargados EC.pdf/EC_Keys.pdf/AE.pdf/AE_Keys.pdf (SHA256 y casos en
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2026.md`). Búsqueda por palabras clave en
+  el texto extraído de EC (2262 líneas) y AE (1257): 7 enunciados aprovechables
+  (EC Q44/Q55/Q63; AE Q36/Q39/Q41/Q55), todos corridos por el motor.
+- Promociones: PH-01b y PH-03b nuevos ítems OFICIAL (escisión honesta de
+  PH-01 y PH-03, que conservan su estado). Evidencia adicional GATE 2026 en
+  PH-02, AS-01, AS-11b, AM-12 y AM-13c (sin cambio de estado).
+- Sin cambio (sin enunciado en GATE 2026 para ellos): EN-05, EN-10, EN-13,
+  EN-15, EN-18b, EN-20, RU-07, PH-01 (resto), PH-02c, PH-12b, PH-13, PH-14b y
+  PH-15. En particular Q55 es la capacidad directa, no la inversa de PH-02c.
+## Novena ronda: GATE 2025 oficial (EC/AE) desde el portal del organizador
+
+- El portal 2025 (IIT Roorkee) responde con certificado no verificable en un
+  cliente y 404 en la ruta adivinada (`QPs-answer-keys.html`); la página real
+  es `question-papers.html`, localizada desde la portada. Descarga por
+  urllib con contexto sin verificar (certificado del portal), SHA256 en
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2025.md`.
+- Escaneo por palabras clave de EC (1601 líneas) y AE (1232): 4 aciertos
+  (EC dmin; AE etapas, excentricidad por dos radios, inyectores). Incorporados
+  3 con entrada de motor directa (dmin por enumeración, elipse por dos radios,
+  empuje de inyectores); descartado AE Q32 con motivo (la entrada necesita
+  Δv/ε ausentes del enunciado).
+- Sin promociones ni cambios de conteo: los ítems afectados ya eran OFICIAL
+  y la puerta exige un único fichero de evidencia por ítem; los casos quedan
+  como regresión y trazabilidad en el documento de la fuente.
+## Décima ronda: GATE 2024 oficial (IISc) vía API de medios del portal
+
+- El buscador integrado (402) y el navegador integrado (motor no disponible)
+  siguieron caídos; Bing por fetch devuelve resultados basura en este locale
+  y DuckDuckGo-litte localizó el organizador correcto (IISc, no IITM: el
+  subdominio adivinado no resolvía). La página de papers es WordPress con
+  carga JS (sin PDFs en el HTML); los adjuntos se localizaron por la API
+  `/wp-json/wp/v2/media` (search EC24/AE24): EC24S7.pdf, AE24S5.pdf y claves
+  finales, con SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2024.md`.
+- AE 2024: 3 aciertos de barrido (Q26 geo, Q57 gasto desde empuje, Q60
+  cociente de velocidades lunares). Incorporados Q57 y Q60 con dos entradas
+  de motor nuevas; Q26 descartado con motivo (cuantitativo solo en la opción
+  falsa; el resto, definicional).
+- EC 2024 (S7): sin enunciados aprovechables para los pendientes (único
+  acierto: control de actitud). Sin promociones: los ítems afectados ya eran
+  OFICIAL y la evidencia del inventario es un único fichero por ítem.
+## Undécima ronda: GATE 2023 oficial (archivo en el portal 2026 de IITG)
+
+- El subdominio adivinado gate2023.iitg.ac.in no resuelve DNS; DuckDuckGo
+  lite localizó el archivo oficial dentro del portal GATE 2026 de IIT
+  Guwahati (`doc/download/2023/` y `doc/download/Answer_keys2023/`), de donde
+  se descargaron EC/AE 2023 y claves con SHA256 (ver
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2023.md`).
+- EC 2023: 0 aciertos de barrido (sin enlace/BER/Shannon). AE 2023: 5
+  aciertos; incorporado Q63 (altitud circular desde periodo, con μ = G·M
+  dentro del motor); descartados Q35 (ramjet sin ítem ni motor), Q38
+  (exigiría derivar la masa final en el test) y Q65 (estequiometría sin
+  familia de motor) con motivo.
+- Sin promociones: el único caso incorporado cae en un ítem ya OFICIAL
+  (AM-02) y la evidencia del inventario es de fichero único.
+## Duodécima ronda: GATE 2022 oficial (archivo del portal 2026)
+
+- El portal GATE 2026 de IIT Guwahati archiva papers 2022 en
+  `doc/download/2022/` y claves en `doc/download/Answer_keys2022/` (la URL
+  adivinada `EC_ANS_GATE2022.pdf` daba 404; la real, localizada por DDG lite,
+  es `ec_2022.pdf`). Descargados EC/AE 2022 con SHA256 (ver
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2022.md`).
+- EC 2022: incorporado Q62 (probabilidad de decodificación correcta Hamming;
+  complemento calculado dentro del motor). Descartados Q29/Q61/Q63 con
+  motivo. AE 2022: descartados Q46 (MSQ de fórmula) y Q60 (inversa sin
+  entrada directa) con motivo.
+- Sin promociones: PH-03b ya era OFICIAL con la evidencia de GATE 2026
+  (fichero único por ítem); el caso 2022 queda como regresión adicional
+  documentada.
+## Decimotercera ronda: GATE 2021/2020 en el archivo oficial (sin casos nuevos)
+
+- Mismo archivo del portal GATE 2026: los papers 2021 (EC/AE) existen y se
+  descargaron, pero son PDF escaneados sin capa de texto (39/35 líneas
+  extraídas en 39/35 páginas); sin OCR disponible no son barridos ni
+  transcribibles con garantía. Las claves 2021 sí se descargaron.
+- Los papers 2020 (EC/AE) sí tienen texto extraíble y el barrido amplio
+  (capacity/entropy/SNR/noise/BER/satellite/orbit/propellant/…) dio 0
+  aciertos en ambos; sus claves por el patrón del portal devuelven 404.
+- Sin incorporaciones ni cambios de inventario. Detalle y hashes en
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2120.md`.
+
+## Decimocuarta ronda: GATE 2021/2019 intentados (escaneados, sin OCR)
+
+- GATE 2021 (EC/AE) en el archivo del portal 2026: papers descargados pero
+  son PDF escaneados (39/35 páginas → 39/35 líneas extraídas). Comprobado
+  en el entorno: sin binario tesseract ni librerías OCR (pytesseract/
+  easyocr/paddleocr ausentes); sin OCR no hay barrido fiable ni
+  transcripción garantizada. Claves 2021 sí descargables.
+- GATE 2019 (EC/AE) en el mismo archivo: también escaneados (31/18 líneas).
+  Sus claves no siguen el patrón `Answer_keys2019/` (404) y la página del
+  portal no enlaza años anteriores a 2022. GATE 2018: el patrón de URL no
+  resuelve (404 en papers y claves).
+- Sin incorporaciones. Las rondas 8–12 ya minaron 2022–2026 con texto
+  extraíble; 2021/2019 quedan pendientes de un OCR que el entorno no ofrece.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

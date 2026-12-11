@@ -21,6 +21,7 @@ en la red). Implementación propia en Decimal; sin copiar código.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
@@ -500,7 +501,9 @@ def moc_axisymmetric_nozzle(*, exit_mach: object, gamma: object,
     Con ``include_source_terms=False`` reproduce la red planar (validación).
     Limitación declarada: la red no impone conservación de masa con líneas de
     corriente; la altura de salida difiere de √(A/A*) (~10-20% en área), como
-    en la literatura del método sin streamlines."""
+    en la literatura del método sin streamlines. Existe
+    :func:`moc_axisymmetric_nozzle_conserved` con cierre integral de masa
+    (factor λ calibrado) que impone la altura isentrópica."""
     me = _pos(exit_mach, "Mach de salida")
     g = _pos(gamma, "γ")
     if g <= 1:
@@ -567,6 +570,415 @@ def moc_axisymmetric_nozzle(*, exit_mach: object, gamma: object,
         height_ratio=ctx.divide(exit_point.y_m, rt),
         max_wall_angle_rad=max(p.theta_rad for p in wall),
     )
+
+# --- MoC axisimétrico con cierre integral de masa (float) ---------------------------------------
+# La red Decimal anterior (λ=1) no impone conservación de masa: (h/rt)² queda
+# ~22 % por debajo de A/A* y el déficit crece al refinar la red (12→24→36:
+# 0,782→0,719→0,691), así que es estructural —el abanico puntual en el hombro
+# no es una onda simple axisimétrica exacta—, no un error de discretización.
+# Este solver añade un bucle exterior por secante sobre un factor λ que escala
+# el término fuente sinμ·sinθ/r, calibrado en cada caso para imponer a la vez
+# la altura de salida isentrópica √(A/A*)·rt y el ν de salida en la pared (el
+# bucle interior). λ≠1: es un cierre integral (área y Mach de salida exactos por
+# construcción), no conservación local; la altura trazada de la streamline del
+# hombro y el ratio medio de masa por tubo se devuelven como diagnóstico. Con
+# λ=1 este solver float reproduce la red Decimal (misma altura de salida a 9
+# dígitos en Me=2,4, γ=1,4, n=12).
+
+@dataclass(frozen=True)
+class _FMocPoint:
+    x: float
+    y: float
+    th: float
+    nu: float
+    mach: float
+    mu: float
+
+
+@dataclass(frozen=True)
+class MocConservedContourResult:
+    """Contorno axisimétrico con cierre integral de masa: pared, salida exacta
+    en área (√(A/A*)·rt) y Mach de diseño, factor λ del término fuente usado
+    para calibrar el cierre, y diagnóstico de trazado (altura de salida de la
+    streamline del hombro y ratio medio de masa por tubo, que miden el resto
+    de inconsistencia local no cerrada por λ)."""
+    wall_points: tuple
+    exit_mach: Decimal
+    exit_height_m: Decimal
+    length_m: Decimal
+    height_ratio: Decimal
+    max_wall_angle_rad: Decimal
+    required_exit_height_m: Decimal
+    source_scale: Decimal
+    traced_exit_height_m: Decimal
+    mean_mass_ratio: Decimal
+
+
+def _nu_of_mach_f(mach: float, gamma: float) -> float:
+    if mach <= 1.0:
+        return 0.0
+    return (math.sqrt((gamma + 1) / (gamma - 1))
+            * math.atan(math.sqrt((gamma - 1) / (gamma + 1) * (mach * mach - 1)))
+            - math.atan(math.sqrt(mach * mach - 1)))
+
+
+def _nu_max_f(gamma: float) -> float:
+    return math.pi / 2 * (math.sqrt((gamma + 1) / (gamma - 1)) - 1)
+
+
+def _mach_from_nu_f(nu: float, gamma: float) -> float:
+    """Inversión ν(M) en float: Newton con salvaguarda de bisección; ν se
+    acota por debajo de νmax para que el bracket siempre exista."""
+    if nu <= 0.0:
+        return 1.0
+    nu = min(nu, _nu_max_f(gamma) * (1.0 - 1e-9))
+    lo, hi = 1.0, 2.0
+    tries = 0
+    while _nu_of_mach_f(hi, gamma) < nu and tries < 80:
+        hi *= 2.0
+        tries += 1
+    m = min(max(1.0 + nu, lo), hi)
+    for _ in range(80):
+        f_val = _nu_of_mach_f(m, gamma) - nu
+        if abs(f_val) < 1e-12:
+            break
+        if f_val > 0:
+            hi = m
+        else:
+            lo = m
+        if m > 1.0:
+            deriv = math.sqrt(m * m - 1) / (m * (1 + (gamma - 1) / 2 * m * m))
+        else:
+            deriv = 0.0
+        m_new = m - f_val / deriv if deriv > 0 else 0.5 * (lo + hi)
+        if not lo < m_new < hi:
+            m_new = 0.5 * (lo + hi)
+        m = m_new
+    return m
+
+
+def _fpoint(x: float, y: float, th: float, nu: float, gamma: float) -> _FMocPoint:
+    nu_c = min(max(nu, 0.0), _nu_max_f(gamma) * (1.0 - 1e-9))
+    mach = _mach_from_nu_f(nu_c, gamma)
+    return _FMocPoint(x, y, th, nu_c, mach, math.asin(min(1.0, 1.0 / mach)))
+
+
+def _source_mid_f(pa: _FMocPoint, pb: _FMocPoint, lam: float) -> float:
+    r_mid = 0.5 * (pa.y + pb.y)
+    if r_mid == 0.0:
+        return 0.0
+    return lam * math.sin(0.5 * (pa.mu + pb.mu)) * math.sin(0.5 * (pa.th + pb.th)) / r_mid
+
+
+def _seg_len_f(pa: _FMocPoint, x: float, y: float) -> float:
+    return math.hypot(x - pa.x, y - pa.y)
+
+
+def _float_centerline(rp: _FMocPoint, gamma: float, lam: float) -> _FMocPoint:
+    numx = _nu_max_f(gamma)
+    seed_nu = rp.th + rp.nu
+    mach = _mach_from_nu_f(seed_nu, gamma)
+    mu = math.asin(min(1.0, 1.0 / mach))
+    m_minus = math.tan(0.5 * ((rp.th - rp.mu) + (0.0 - mu)))
+    x = rp.x - rp.y / m_minus
+    nu = seed_nu
+    for _ in range(120):
+        probe = _fpoint(x, 0.0, 0.0, nu, gamma)
+        nu_new = seed_nu + _source_mid_f(rp, probe, lam) * _seg_len_f(rp, x, 0.0)
+        if nu_new < 0.0 or nu_new >= numx:
+            nu_new = 0.5 * (nu_new + nu)
+            if nu_new < 0.0 or nu_new >= numx:
+                nu_new = nu
+        mach_new = _mach_from_nu_f(nu_new, gamma)
+        mu_new = math.asin(min(1.0, 1.0 / mach_new))
+        m_minus = math.tan(0.5 * ((rp.th - rp.mu) + (0.0 - mu_new)))
+        x_new = rp.x - rp.y / m_minus
+        done = abs(nu_new - nu) < 1e-12 and abs(x_new - x) < 1e-10
+        if done:
+            return _fpoint(x_new, 0.0, 0.0, nu_new, gamma)
+        nu = 0.5 * (nu + nu_new)
+        x = 0.5 * (x + x_new)
+    return _fpoint(x, 0.0, 0.0, nu, gamma)
+
+
+def _float_interior(rp: _FMocPoint, lp: _FMocPoint, gamma: float, lam: float) -> _FMocPoint:
+    numx = _nu_max_f(gamma)
+    a_r = rp.th + rp.nu
+    b_l = lp.th - lp.nu
+    th = 0.5 * (a_r + b_l)
+    nu = 0.5 * (a_r - b_l)
+
+    def intersect(th_, mu_):
+        m_minus = math.tan(0.5 * ((rp.th - rp.mu) + (th_ - mu_)))
+        m_plus = math.tan(0.5 * ((lp.th + lp.mu) + (th_ + mu_)))
+        x_ = (lp.y - rp.y + m_minus * rp.x - m_plus * lp.x) / (m_minus - m_plus)
+        return x_, rp.y + m_minus * (x_ - rp.x)
+
+    mach = _mach_from_nu_f(nu, gamma)
+    x, y = intersect(th, math.asin(min(1.0, 1.0 / mach)))
+    for _ in range(120):
+        probe = _fpoint(x, y, th, nu, gamma)
+        a_val = a_r + _source_mid_f(rp, probe, lam) * _seg_len_f(rp, x, y)
+        b_val = b_l - _source_mid_f(lp, probe, lam) * _seg_len_f(lp, x, y)
+        th_new = 0.5 * (a_val + b_val)
+        nu_new = 0.5 * (a_val - b_val)
+        if nu_new < 0.0 or nu_new >= numx:
+            th_new = 0.5 * (th_new + th)
+            nu_new = 0.5 * (nu_new + nu)
+            if nu_new < 0.0 or nu_new >= numx:
+                nu_new, th_new = nu, th
+        mach_new = _mach_from_nu_f(nu_new, gamma)
+        mu_new = math.asin(min(1.0, 1.0 / mach_new))
+        x_new, y_new = intersect(th_new, mu_new)
+        done = abs(th_new - th) < 1e-12 and abs(x_new - x) < 1e-10
+        if done:
+            return _fpoint(x_new, max(y_new, 0.0), th_new, nu_new, gamma)
+        th = 0.5 * (th + th_new)
+        nu = 0.5 * (nu + nu_new)
+        x = 0.5 * (x + x_new)
+        y = max(0.0, 0.5 * (y + y_new))
+    return _fpoint(x, y, th, nu, gamma)
+
+
+def _float_wall_design(f_point: _FMocPoint, w_prev: _FMocPoint, a_wall: float,
+                       gamma: float, lam: float) -> _FMocPoint:
+    numx = _nu_max_f(gamma)
+    b_f = f_point.th - f_point.nu
+    th = 0.5 * (a_wall + b_f)
+    nu = 0.5 * (a_wall - b_f)
+
+    def intersect(th_, mu_):
+        m_plus = math.tan(0.5 * ((f_point.th + f_point.mu) + (th_ + mu_)))
+        m_wall = math.tan(0.5 * (w_prev.th + th_))
+        x_ = (w_prev.y - f_point.y + m_plus * f_point.x
+              - m_wall * w_prev.x) / (m_plus - m_wall)
+        return x_, f_point.y + m_plus * (x_ - f_point.x)
+
+    mach = _mach_from_nu_f(nu, gamma)
+    x, y = intersect(th, math.asin(min(1.0, 1.0 / mach)))
+    for _ in range(120):
+        probe = _fpoint(x, y, th, nu, gamma)
+        b_val = b_f - _source_mid_f(f_point, probe, lam) * _seg_len_f(f_point, x, y)
+        th_new = 0.5 * (a_wall + b_val)
+        nu_new = 0.5 * (a_wall - b_val)
+        if nu_new < 0.0 or nu_new >= numx:
+            th_new = 0.5 * (th_new + th)
+            nu_new = 0.5 * (nu_new + nu)
+            if nu_new < 0.0 or nu_new >= numx:
+                nu_new, th_new = nu, th
+        mach_new = _mach_from_nu_f(nu_new, gamma)
+        mu_new = math.asin(min(1.0, 1.0 / mach_new))
+        x_new, y_new = intersect(th_new, mu_new)
+        done = abs(th_new - th) < 1e-12 and abs(x_new - x) < 1e-10
+        if done:
+            return _fpoint(x_new, max(y_new, 0.0), th_new, nu_new, gamma)
+        th = 0.5 * (th + th_new)
+        nu = 0.5 * (nu + nu_new)
+        x = 0.5 * (x + x_new)
+        y = max(0.0, 0.5 * (y + y_new))
+    return _fpoint(x, y, th, nu, gamma)
+
+
+def _float_net_once(theta_w: float, *, gamma: float, rt: float, n_char: int,
+                    theta_first: float, lam: float):
+    """Red axisimétrica float completa con el término fuente escalado por λ."""
+    fan = []
+    for i in range(n_char):
+        thi = theta_first + (theta_w - theta_first) * i / (n_char - 1)
+        fan.append(_fpoint(0.0, rt, thi, thi, gamma))
+    center = [_float_centerline(fan[i], gamma, lam) for i in range(n_char)]
+    interior = {}
+    for i in range(n_char - 1):
+        interior[(i, 0)] = _float_interior(fan[i + 1], center[i], gamma, lam)
+    for j in range(1, n_char - 1):
+        for i in range(n_char - 1 - j):
+            interior[(i, j)] = _float_interior(
+                interior[(i + 1, j - 1)], interior[(i, j - 1)], gamma, lam)
+    a_wall = center[n_char - 1].nu
+    wall = [fan[n_char - 1]]
+    for i in range(n_char - 1):
+        wall.append(_float_wall_design(
+            interior[(i, n_char - 2 - i)], wall[-1], a_wall, gamma, lam))
+    wall.append(_float_wall_design(center[n_char - 1], wall[-1], a_wall, gamma, lam))
+    return wall, fan, center, interior
+
+
+def _float_solve_theta_w(target_nu: float, lam: float, tw_guess, *,
+                         gamma: float, rt: float, n_char: int, theta_first: float):
+    """Secante sobre θw_max (con arranque en caliente) para ν de salida = target."""
+    lo, hi = target_nu / 4, target_nu
+
+    def evaluate(theta_w):
+        wall, fan, center, interior = _float_net_once(
+            theta_w, gamma=gamma, rt=rt, n_char=n_char,
+            theta_first=theta_first, lam=lam)
+        return wall, fan, center, interior, wall[-1].nu
+
+    x0 = tw_guess if (tw_guess is not None and lo < tw_guess < hi) else target_nu / 2
+    wall0, fan0, center0, interior0, f0 = evaluate(x0)
+    if abs(f0 - target_nu) < 1e-11:
+        return wall0, fan0, center0, interior0, x0
+    x1 = x0 * 1.05
+    if x1 >= hi:
+        x1 = 0.5 * (x0 + hi)
+    wall1, fan1, center1, interior1, f1 = evaluate(x1)
+    for _ in range(40):
+        if abs(f1 - target_nu) < 1e-10 * max(1.0, target_nu):
+            return wall1, fan1, center1, interior1, x1
+        denom = f1 - f0
+        if denom == 0.0:
+            raise _fail(ControlStatus.UNSUPPORTED, "secante degenerada en MoC conservado")
+        x_new = x1 - (f1 - target_nu) * (x1 - x0) / denom
+        if not lo < x_new < hi:
+            x_new = 0.5 * (lo + hi) if f1 < target_nu else 0.5 * (x1 + hi)
+            if f1 < target_nu:
+                lo = x1
+            else:
+                hi = x1
+        x0, f0 = x1, f1
+        x1 = x_new
+        wall1, fan1, center1, interior1, f1 = evaluate(x1)
+    raise _fail(ControlStatus.UNSUPPORTED, "secante de θw sin converger (MoC conservado)")
+
+
+def _area_ratio_f(mach: float, gamma: float) -> float:
+    return (1.0 / mach) * ((2.0 / (gamma + 1.0))
+                           * (1.0 + (gamma - 1.0) / 2.0 * mach * mach)) ** ((gamma + 1.0) / (2.0 * (gamma - 1.0)))
+
+
+def _flux_norm_f(mach: float, gamma: float) -> float:
+    base = (gamma + 1.0) / (2.0 + (gamma - 1.0) * mach * mach)
+    return mach * math.sqrt(base) * base ** (1.0 / (gamma - 1.0))
+
+
+def _conserved_mass_diagnostic(wall, fan, center, interior, gamma: float, rt: float):
+    """Traza las streamlines axisimétricas por la red float ya cerrada y
+    devuelve (altura trazada del hombro, ratio medio de masa por tubo)."""
+    grid = list(fan) + list(center) + list(interior.values()) + list(wall)
+    grid_xy = [(p.x, p.y) for p in grid]
+    grid_tm = [(p.th, p.mach) for p in grid]
+    x_exit = wall[-1].x
+    n_tubes = 12
+    ds = rt / 60.0
+    seeds_y = [rt * math.sqrt(k / n_tubes) for k in range(n_tubes + 1)]
+    exit_ys = []
+    exit_ms = []
+    for k, y0 in enumerate(seeds_y):
+        theta0 = wall[0].th if k == n_tubes else 0.0
+        x_start = ds * math.cos(theta0)
+        y_start = max(0.0, y0 + ds * math.sin(theta0))
+        _pts, y_exit, mach_exit = _trace_streamline_float(
+            grid_xy, grid_tm, x_start, y_start, theta0, ds, x_exit)
+        exit_ys.append(y_exit)
+        exit_ms.append(mach_exit)
+    ratios = []
+    for k in range(n_tubes):
+        m_e = 0.5 * (exit_ms[k] + exit_ms[k + 1])
+        flux_e = _flux_norm_f(m_e, gamma)
+        num = flux_e * 0.5 * (exit_ys[k] + exit_ys[k + 1]) * abs(exit_ys[k + 1] - exit_ys[k])
+        den = 0.5 * (seeds_y[k] + seeds_y[k + 1]) * (seeds_y[k + 1] - seeds_y[k])
+        ratios.append(num / max(den, 1e-300))
+    return exit_ys[-1], sum(ratios) / len(ratios)
+
+
+def moc_axisymmetric_nozzle_conserved(*, exit_mach: object, gamma: object,
+                                      throat_radius_m: object,
+                                      n_characteristics: int = 16,
+                                      first_turning_deg: object = _D("0.375")) -> MocConservedContourResult:
+    """Diseño axisimétrico de longitud mínima con cierre integral de masa.
+
+    Como :func:`moc_axisymmetric_nozzle`, pero con un bucle exterior por
+    secante sobre el factor λ del término fuente que impone la altura de
+    salida isentrópica √(A/A*(Me))·rt (a la vez que el bucle interior impone
+    el Mach de salida en la pared). En float; el resultado se devuelve en
+    Decimal. Limitaciones declaradas: λ≠1 (cierre integral, no local — ver el
+    diagnóstico de trazado en el resultado) y abanico puntual en el hombro,
+    igual que en la red sin cerrar.
+    """
+    me = _pos(exit_mach, "Mach de salida")
+    g = _pos(gamma, "γ")
+    if g <= 1:
+        raise _fail(ControlStatus.INVALID, "γ > 1")
+    if me <= 1:
+        raise _fail(ControlStatus.INVALID, "Mach de salida debe ser > 1")
+    rt = _pos(throat_radius_m, "radio de garganta")
+    if isinstance(n_characteristics, bool) or not isinstance(n_characteristics, int) \
+            or n_characteristics < 6:
+        raise _fail(ControlStatus.INVALID, "n_characteristics: entero >= 6")
+    theta_first_deg = float(_dec(first_turning_deg, "primer giro del abanico"))
+    me_f, g_f, rt_f = float(me), float(g), float(rt)
+    if me_f <= 1.0 or g_f <= 1.0 or not (me_f < 1e6):
+        raise _fail(ControlStatus.UNSUPPORTED, "parámetros fuera de rango (MoC conservado)")
+    nu_target = _nu_of_mach_f(me_f, g_f)
+    theta_first = math.radians(theta_first_deg)
+    if theta_first >= nu_target / 2:
+        raise _fail(ControlStatus.INVALID, "el primer giro debe ser menor que νe/2")
+    req_h = math.sqrt(_area_ratio_f(me_f, g_f)) * rt_f
+
+    converged = {}
+
+    def eval_h(lam: float, tw_guess):
+        wall, fan, center, interior, tw = _float_solve_theta_w(
+            nu_target, lam, tw_guess, gamma=g_f, rt=rt_f,
+            n_char=n_characteristics, theta_first=theta_first)
+        converged["result"] = (wall, fan, center, interior, tw, lam)
+        return wall[-1].y, tw
+
+    lo, hi = 0.0, 1.0
+    h_lo, tw_warm = eval_h(lo, nu_target / 2)
+    if h_lo < req_h:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "ni con λ=0 (planar) se alcanza la altura requerida")
+    h_hi, tw_warm = eval_h(hi, tw_warm)
+    tries = 0
+    while h_hi > req_h and hi < 8.0 and tries < 6:
+        lo, h_lo = hi, h_hi
+        hi *= 1.5
+        h_hi, tw_warm = eval_h(hi, tw_warm)
+        tries += 1
+    if h_hi > req_h:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "sin cierre de área: λ no acota la altura requerida")
+    lam_found = None
+    for _ in range(40):
+        if h_hi == h_lo:
+            lam = 0.5 * (lo + hi)
+        else:
+            lam = lo + (req_h - h_lo) * (hi - lo) / (h_hi - h_lo)
+        if not lo < lam < hi:
+            lam = 0.5 * (lo + hi)
+        h_lam, tw_warm = eval_h(lam, tw_warm)
+        if abs(h_lam - req_h) <= 2e-4 * req_h:
+            lam_found = lam
+            break
+        if h_lam > req_h:
+            lo, h_lo = lam, h_lam
+        else:
+            hi, h_hi = lam, h_lam
+    if lam_found is None:
+        raise _fail(ControlStatus.UNSUPPORTED, "bucle de cierre λ sin converger")
+    wall, fan, center, interior, _tw, lam = converged["result"]
+    traced_y, mean_ratio = _conserved_mass_diagnostic(
+        wall, fan, center, interior, g_f, rt_f)
+    ctx = make_context()
+    exit_point = wall[-1]
+    wall_dec = tuple(
+        MocPoint(_D(str(p.x)), _D(str(p.y)), _D(str(p.th)), _D(str(p.nu)),
+                 _D(str(p.mach)), _D(str(p.mu)))
+        for p in wall)
+    return MocConservedContourResult(
+        wall_points=wall_dec,
+        exit_mach=_D(str(exit_point.mach)),
+        exit_height_m=_D(str(exit_point.y)),
+        length_m=_D(str(exit_point.x)),
+        height_ratio=ctx.divide(_D(str(exit_point.y)), rt),
+        max_wall_angle_rad=max(p.theta_rad for p in wall_dec),
+        required_exit_height_m=_D(str(req_h)),
+        source_scale=_D(str(lam)),
+        traced_exit_height_m=_D(str(traced_y)),
+        mean_mass_ratio=_D(str(mean_ratio)),
+    )
+
 
 # --- Líneas de corriente y conservación de masa sobre la red MoC --------------------------------
 # Trazado de streamlines a través del campo (θ, M) de la red (punto más cercano +
