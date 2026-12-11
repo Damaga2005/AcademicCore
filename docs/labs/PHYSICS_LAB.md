@@ -4,7 +4,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D10)
 
 ---
 
-> **Addendum normativo — 2026-12-11.** Las secciones históricas de este documento conservan el diseño, los inventarios y las decisiones de su fecha de redacción. La **PARTE 9** añade la especificación maestra multidisciplinar vigente de PhysicsLab: amplía el alcance por campos de la física, fija contratos transversales, visualización científica, simulación, verificación y criterios de aceptación. La **ampliación §§9.28–9.37** incorpora una auditoría de código existente y define explícitamente ciencia e ingeniería de materiales, física de semiconductores, dispositivos, fotónica y tecnología de fabricación/litografía; no exige prácticas experimentales como condición de cobertura. No convierte automáticamente inventarios, calculadoras ni pruebas históricas en capacidades implementadas, validadas o certificadas. Las cifras de operaciones y bloques de la UI que aparecen en secciones anteriores son fotografías históricas y deberán reconciliarse con el catálogo maestro antes de usarse como métricas actuales.
+> **Addendum normativo — 2026-12-11.** Las secciones históricas de este documento conservan el diseño, los inventarios y las decisiones de su fecha de redacción. La **PARTE 9** añade la especificación maestra multidisciplinar vigente de PhysicsLab: amplía el alcance por campos de la física, fija contratos transversales, visualización científica, simulación, verificación y criterios de aceptación. La **ampliación §§9.28–9.45** incorpora auditoría de código, contraste con planes universitarios e industria, ciencia e ingeniería de materiales, física de semiconductores, dispositivos, fotónica, fabricación/litografía, integración avanzada y una matriz corregida de cobertura; no exige prácticas experimentales como condición de cobertura. No convierte automáticamente inventarios, calculadoras ni pruebas históricas en capacidades implementadas, validadas o certificadas. Las cifras de operaciones y bloques de la UI que aparecen en secciones anteriores son fotografías históricas y deberán reconciliarse con el catálogo maestro antes de usarse como métricas actuales.
 
 ## Índice de la ampliación normativa
 
@@ -22,7 +22,11 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D10)
 | 9.28–9.29 | Auditoría del código existente y reparto PhysicsLab / CircuitsLab / SignalsLab |
 | 9.30–9.31 | Ciencia de materiales, estado sólido, semiconductores y energía de gap |
 | 9.32–9.34 | Microfabricación y litografía DUV/EUV, dispositivos y fotónica |
-| 9.35–9.37 | Mapa teórico EAFO, requisitos nuevos y hoja de ruta de cierre |
+| 9.35–9.37 | Mapa teórico EAFO, requisitos nuevos y primera hoja de ruta |
+| 9.38–9.39 | Correcciones de auditoría, contraste universitario y alcance académico real |
+| 9.40–9.41 | Cadena industrial de semiconductores, equipos, proceso e integración |
+| 9.42–9.43 | Mapa de brechas: dispositivos, materiales, fotónica, empaquetado y modelos |
+| 9.44–9.45 | No obligatoriedad de prácticas, criterios y roadmap priorizado |
 
 ---
 
@@ -1943,3 +1947,425 @@ Los estados PARCIAL-CÓDIGO indican que existe una base identificable, no que la
 - Las pruebas de un examen EAFO no sustituyen la cobertura de teoría ni acreditan automáticamente litografía, materiales o fabricación.
 
 **Conclusión normativa:** PhysicsLab será responsable de la física y teoría de campos, luz, materiales, estado sólido, semiconductores y procesos físicos de microfabricación. CircuitsLab será responsable del comportamiento terminal de dispositivos y de su integración en circuitos. La teoría compartida tendrá un único modelo canónico, trazable y reutilizable. El objetivo no es crear otra colección de calculadoras, sino un entorno coherente que conecte desde la estructura atómica y las bandas de energía hasta la fabricación del chip y el funcionamiento de sus dispositivos.
+
+
+---
+
+# 9.38 Segunda auditoría del repositorio: correcciones y estado real (2026-12-11)
+
+Esta auditoría amplía y corrige §9.28. Se contrastaron el árbol completo de la rama, el catálogo maestro `COVERAGE_CATALOG.md`, `CIRCUITS_MATRIX.md`, los gates F8-H/I/J/K y CI-9.1/CI-9.7/CI-9.8/CI-9.38, código de dominio, UI y tests. No se ejecutó una suite nueva en esta auditoría.
+
+## 9.38.1 Hallazgo crítico: el estado posterior a F8-K estaba infrarrepresentado
+
+F8-K describe correctamente su alcance certificado original: MOSFET Level 1/Shichman-Hodges, JFET cuadrático y diodos Zener/LED/Schottky/fotodiodo en punto de operación DC. Sus exclusiones originales incluyen transitorio, capacitancias de unión, ruido, BSIM/RF, dinámica óptica y resistencias serie. **Pero F8-K no es el inventario actual completo**: hay trabajo posterior documentado en C-09 y en fases CI-9.
+
+El catálogo C-09 registra, entre otras capacidades posteriores:
+- Física de semiconductores: portadores, neutralidad, Fermi-Dirac degenerado, cristalografía, perfiles de unión abruptos/graduales, bandas SVG, dopaje y dependencia térmica.
+- Transporte: deriva-difusión, relación de Einstein, Hall, difusión de minoritarios, continuidad, extracción C-V, perfiles de dopaje, movilidad dependiente de material/dopaje/temperatura y resistencia de barra.
+- Diodos y dispositivos: generación-recombinación, corriente inversa, ruptura, capacidad de difusión, conmutación, ionización parcial, MOS de vaciamiento, umbral y efecto cuerpo, subumbral/EKV, Gummel-Poon DC y parámetros adicionales SPICE.
+- Validación: contrastes ngspice para familias y parámetros concretos, incluidos casos térmicos, JFET, diodos y BJT.
+
+La matriz `CIRCUITS_MATRIX.md` contiene **CI-DEV-01 a CI-DEV-41**. Sus estados ENLAZADO significan que hay símbolos y pruebas enlazados; no significan que cada familia esté evaluada o certificada. La propia matriz conserva numerosos campos de oráculo como «no evaluado», y C-09 continúa marcado PARCIAL. Por ello:
+- No se debe decir que toda la física de dispositivos está ausente.
+- Tampoco se debe decir que el conjunto está completo o certificado.
+- F8-H/I/J/K certifican los contratos de sus gates, no automáticamente cada extensión posterior ni todos los regímenes de los modelos.
+
+## 9.38.2 Inventario técnico corregido
+
+| Subdominio | Código/evidencia localizada | Estado honesto |
+|---|---|---|
+| Portadores, dopaje y Fermi | `fisica_semiconductores.py`: Si/Ge/GaAs, Varshni, Boltzmann, Fermi-Dirac y dos cuadraturas | Implementación sustancial; catálogo de materiales reducido y límites de modelo |
+| Cristalografía | SC/BCC/FCC/diamante, Miller, espaciado y densidades | Parcial; no sustituye una biblioteca cristalográfica general |
+| Unión PN y bandas | Unión abrupta/gradual, Poisson integrado, C-V, diagrama de bandas SVG | Implementación sustancial en modelos declarados |
+| Transporte | Arrastre/difusión, Einstein, Hall, difusión minoritaria, movilidad, resistividad | Implementación amplia pero con huecos materiales y de régimen |
+| MOS | Umbral, vaciamiento, cuerpo, Q, pequeña señal paramétrica, subumbral/EKV en parte del stack | Parcial; no equivale a TCAD ni a un modelo compacto avanzado universal |
+| BJT | Ebers-Moll y extensiones DC de Gummel-Poon/efectos Early y resistencias de base documentadas | Parcial por régimen; sensibilidades y otros análisis pueden rechazar parámetros |
+| JFET y diodos | Ley cuadrática, modelo Sydney, uniones de puerta, temperatura y variantes SPICE | Parcial por modelo, importación y análisis |
+| LED/láser/fotodetector/solar | Heterounión, LED, láser, PIN/APD, ruido, NEP, célula solar y módulo FV | Motores reales existentes; cobertura física y modelos no son exhaustivos |
+| UI de física general | `ui/physics_lab.py`: 20 grupos de navegación, incluido un grupo de cuántica/semiconductores; docstring declara 189 operaciones | La pantalla no expone de forma granular toda la capacidad de C-09 |
+| UI optoelectrónica | Paneles en `ui/optoelectronica.py`, llamados desde `ui/circuits.py` | Existe, pero la navegación pertenece a CircuitsLab/Engineering, no a una experiencia unificada de PhysicsLab |
+| Materiales generales | No se identificó un dominio integral de ciencia de materiales | Pendiente |
+| Litografía y fabricación | No se identificó motor de proceso/litografía, resist, OPC, overlay o flujo de oblea | Pendiente |
+| Fibra y fotónica integrada | Hay óptica, Maxwell y guía slab; no se identificó solver integral de fibra ni fotónica integrada | Parcial / pendiente |
+
+## 9.38.3 Corrección sobre (E_g) y datos de materiales
+
+El código tiene una clase `Material` y tabla `MATERIALES` en `fisica_semiconductores.py` con Si, Ge y GaAs, incluyendo (E_g), (N_c), (N_v), (n_i), permitividad y parámetros de Varshni. Hay también valores de gap en otros módulos y valores de referencia de GaN en pruebas de optoelectrónica. Por tanto, la afirmación correcta es:
+- Ya existe una tabla pequeña y funcional de semiconductores, no una base completa de materiales.
+- (E_g) no es todavía una fuente única de verdad compartida por todos los motores.
+- Los valores de (n_i), (N_c), (N_v), movilidad y (E_g(T,x)) deben conservar procedencia y modelo; no mezclar tablas incompatibles como si fueran una única constante universal.
+- Hay que consolidar un catálogo versionado con composición, fase, orientación, temperatura, incertidumbre, modelo constitutivo y fuente.
+
+## 9.38.4 Frontera real de la UI
+
+La UI general de PhysicsLab agrupa teoría de física, Maxwell, óptica y una entrada genérica de semiconductores. Las funciones de LED, láser, fotodetector y célula solar tienen paneles específicos conectados desde la UI de circuitos. Los cálculos avanzados de C-09 también residen en paquetes de CircuitsLab. La carencia inmediata no es necesariamente escribir más fórmulas: es exponer la teoría y los resultados en una taxonomía coherente, enlazada y sin duplicación.
+
+---
+
+# 9.39 Contraste con planes de universidades de referencia
+
+El contraste se ha hecho con catálogos y descripciones oficiales de asignaturas, no con rankings. Se toman MIT, Stanford, UC Berkeley, Cornell y TU Delft como muestras complementarias. Sus planes no son idénticos ni todos los contenidos pertenecen a una única asignatura; el patrón importante es la progresión entre materiales, física de dispositivos, procesos, fotónica, integración y fiabilidad.
+
+## 9.39.1 MIT
+
+Los catálogos MIT incluyen:
+- **3.155/6.2600 Micro/Nano Processing Technology:** grabado húmedo/seco, deposición química/física, litografía, procesos térmicos y caracterización.
+- **3.156/3.46 Photonic Materials and Devices:** materiales ópticos, óptica geométrica/electromagnética/guiada, interacción luz-materia, LED, láser, fotodetectores, moduladores, fibra, guías, filtros, cristales fotónicos, deposición, grabado e integración.
+- **3.43/6.6500 Integrated Microelectronic Devices:** unión PN, MOS, contactos metal-semiconductor, MOSFET, BJT y escalado de canal corto.
+- **3.157 Organic Electronic Materials and Devices:** semiconductores orgánicos, OLED, OTFT, OPV, estructura molecular, dopaje, fotofísica y transporte.
+- **3.008 Atoms to Devices:** cadena desde limpieza de oblea, difusión, litografía y metalización hasta dispositivo, coste y sostenibilidad.
+
+Fuentes oficiales:
+- MIT Course Catalog — [Materials Science and Engineering](https://catalog.mit.edu/schools/engineering/materials-science-engineering/)
+- MIT Course Catalog — [Electrical Engineering and Computer Science](https://catalog.mit.edu/schools/engineering/electrical-engineering-computer-science/)
+- MIT Electronic Materials Research Group — [Undergraduate Courses](https://photonics.mit.edu/academics/undergraduate-courses/)
+
+## 9.39.2 Stanford
+
+El catálogo de Stanford incluye explícitamente:
+- EE 116: dispositivos semiconductores para energía y electrónica.
+- EE 134: introducción a fotónica.
+- EE 142: electromagnetismo de ingeniería.
+- EE 212: procesos de fabricación de circuitos integrados.
+- EE 216: principios y modelos de dispositivos semiconductores.
+- EE 218: dispositivos y tecnología de potencia.
+- EE 236A/B: óptica moderna y ondas guiadas.
+- EE 247: comunicaciones por fibra óptica.
+
+En materiales, Stanford permite concentraciones en propiedades electrónicas y fotónicas, y conecta materiales, dispositivos, fabricación, sensores y micro/nanofabricación.
+
+Fuentes oficiales:
+- [Stanford EE undergraduate curriculum](https://bulletin.stanford.edu/programs/undergraduate/electrical-engineering/bachelor-of-science)
+- [Stanford MSE focus areas](https://mse.stanford.edu/academics-admissions/undergraduate-program/major/focus-area)
+
+## 9.39.3 UC Berkeley
+
+Berkeley presenta una cadena especialmente relevante:
+- Enlace entre estructura electrónica, bandas, semiconductores intrínsecos/extrínsecos, transporte, recombinación, nanostructuras, uniones, células solares y LED.
+- Procesado de semiconductores: crecimiento de cristales, defectos, dopaje, difusión, implantación, metalización, litografía y grabado.
+- Caracterización estructural, eléctrica y óptica.
+- Materiales dieléctricos/magnéticos, películas delgadas y materiales ópticos.
+
+Fuentes oficiales:
+- [Berkeley MSE courses](https://mse.berkeley.edu/courses/)
+- [Berkeley graduate MSE course catalog](https://graduate.catalog.berkeley.edu/departments/MATSCI/courses)
+
+## 9.39.4 Cornell
+
+Cornell conecta explícitamente:
+- Termodinámica de sistemas condensados.
+- Cinética, difusión y transformaciones de fase.
+- Estructura y propiedades electrónicas/mecánicas.
+- Dispositivos semiconductores y fotónicos: PN, células solares, LED, láser, HBT, CMOS, FinFET, GaN HEMT, túnel, Flash y DRAM.
+- Integración de materiales y empaquetado electrónico.
+
+Fuentes oficiales:
+- [Cornell MSE graduate program](https://courses.cornell.edu/programs/materials-science-engineering-meng/)
+- [Cornell MSE courses](https://courses.cornell.edu/courses/mse/)
+
+## 9.39.5 TU Delft
+
+TU Delft confirma que la formación de ingeniería electrónica debe conectar:
+- Física del estado sólido y física de dispositivos.
+- Microfabricación y tecnología IC/MEMS.
+- Fiabilidad de microelectrónica.
+- Packaging avanzado e integración de sistemas.
+- Fotónica, sensores, instrumentación y circuitos.
+
+Fuente oficial:
+- [TU Delft Electronic Components, Technology and Materials — courses](https://ectm.et.tudelft.nl/Education/courses.php)
+
+## 9.39.6 Conclusión del contraste académico
+
+La especificación anterior cubría bien la física general, Maxwell, óptica y parte de semiconductores, pero no alcanzaba el nivel de un itinerario universitario completo de materiales/dispositivos/procesos. Faltaban, como familias de primera clase:
+1. Ciencia de materiales y relación proceso-estructura-propiedad.
+2. Física avanzada de semiconductores y dispositivos.
+3. Procesos de micro/nanofabricación.
+4. Fotónica y materiales ópticos.
+5. Fiabilidad, caracterización y empaquetado.
+6. Memorias y dispositivos emergentes.
+
+---
+
+# 9.40 Contraste con la industria: qué tecnología existe fuera del aula
+
+El objetivo no es copiar catálogos comerciales ni prometer simulación industrial. Es que el usuario pueda entender y calcular la física que hay detrás de las tecnologías reales.
+
+## 9.40.1 Litografía y equipos: ASML, ZEISS e imec
+
+La litografía moderna obliga a unir óptica, electromagnetismo, materiales, química de resist, mecánica de precisión, control, metrología y estadística:
+- Proyección óptica DUV y EUV.
+- Inmersión DUV y apertura numérica superior a uno.
+- EUV de 13,5 nm, espejos multicapa y vacío.
+- High-NA EUV con NA 0,55, óptica anamórfica y campos de exposición.
+- Máscaras reflectivas, pellicles, contaminación, estabilidad térmica y vibración.
+- OPC, máscaras de fase, stitching, overlay, foco/dosis y defectos estocásticos.
+- Medida e inspección de máscara y oblea.
+
+Fuentes industriales:
+- ASML — [Lithography principles](https://www.asml.com/en/technology/lithography-principles)
+- ASML — [Lenses and mirrors](https://www.asml.com/technology/lithography-principles/lenses-and-mirrors)
+- ASML — [EUV lithography systems](https://www.asml.com/en/products/euv-lithography-systems)
+- imec — [Advanced patterning](https://www.imec-int.com/en/expertise/cmos-advanced/patterning)
+- imec — [High-NA EUV ecosystem and process integration](https://www.imec-int.com/en/articles/case-high-na-euv-unlocking-next-era-chip-manufacturing)
+
+## 9.40.2 Materiales y procesos: Applied Materials y Lam Research
+
+La fabricación industrial no se limita a litografía. La cadena de procesos incluye:
+- Crecimiento epitaxial y preparación de superficies.
+- PVD, CVD, PECVD, ALD y deposición selectiva.
+- Grabado conductor/dieléctrico, RIE, DRIE, grabado criogénico y selectivo.
+- Implantación iónica, modificación térmica y recocido.
+- CMP, limpieza, strip, metalización y electroplating.
+- Control de películas, defectos, uniformidad y perfiles de proceso.
+
+Fuentes:
+- Applied Materials — [Semiconductor products](https://www.appliedmaterials.com/us/en/semiconductor/products.html)
+- Lam Research — [Etch](https://www.lamresearch.com/products/our-processes/etch/)
+- Lam Research — [Products and process technologies](https://www.lamresearch.com/products/our-products/)
+
+## 9.40.3 Metrología, inspección y rendimiento: KLA e imec
+
+La tecnología de proceso depende de poder medir:
+- Dimensiones críticas y colocación de patrones.
+- Espesor, tensión y composición de películas.
+- Overlay y alineamiento entre capas.
+- Rugosidad, topografía y defectos.
+- Uniformidad wafer-to-wafer, die-to-die y lot-to-lot.
+- Variabilidad, rendimiento, capacidad de proceso y causa raíz.
+
+Fuente: [KLA — SEC filing: process control and metrology](https://ir.kla.com/sec-filings/all-sec-filings/content/0000319201-26-000027/klac-20260630.htm)
+
+## 9.40.4 Arquitectura de transistor y escalado: TSMC e Intel
+
+La teoría de dispositivos debe ir más allá del MOSFET plano:
+- FinFET y electrostática multi-gate.
+- Gate-all-around y nanosheets.
+- Escalado de longitud de canal, fugas y variabilidad.
+- Contactos, resistencia y capacitancia parásita.
+- Middle-of-Line y Back-End-of-Line.
+- Alimentación por la cara posterior y redes de potencia.
+- Cooptimización de transistor, interconexión, diseño y empaquetado.
+
+Fuentes:
+- TSMC — [Logic technology](https://www.tsmc.com/english/dedicatedFoundry/technology/logic)
+- TSMC — [2 nm nanosheet technology research](https://research.tsmc.com/page/transistor-structure/59.html)
+- Intel — [Process technology](https://www.intel.com/content/www/us/en/foundry/process.html)
+
+## 9.40.5 Empaquetado avanzado y sistemas heterogéneos: TSMC y Micron
+
+Un chip moderno no termina en el transistor ni en el die:
+- Chiplets y partición funcional.
+- Interposer de silicio y RDL.
+- Integración 2.5D y apilado 3D.
+- TSV, microbumps y hybrid bonding.
+- HBM y apilado de memorias.
+- Integridad de señal y potencia entre dies.
+- Gestión térmica, tensiones, warpage y fiabilidad del paquete.
+
+Fuentes:
+- TSMC — [3DFabric](https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/3DFabric.htm)
+- TSMC — [CoWoS](https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/cowos.htm)
+- TSMC — [SoIC](https://www.tsmc.com/english/dedicatedFoundry/technology/SoIC_inDepth)
+- Micron — [High-bandwidth memory](https://www.micron.com/products/memory/hbm)
+
+## 9.40.6 Materiales de potencia y electrónica de energía: Infineon
+
+La cobertura de semiconductores debe incluir materiales y dispositivos de potencia:
+- Silicio, SiC y GaN.
+- MOSFET de potencia, IGBT, diodos rápidos y Schottky.
+- GaN HEMT y dispositivos de banda ancha.
+- Campo crítico, movilidad, pérdidas de conducción y conmutación.
+- Ruptura, avalancha, resistencia térmica, SOA y fiabilidad.
+- Integración con convertidores, accionamientos, automoción y energía.
+
+Fuentes:
+- Infineon — [Power semiconductor portfolio](https://www.infineon.com/products/power)
+- Infineon — [Power and sensing selection guide 2026](https://www.infineon.com/product-information/pmselectionguide)
+
+---
+
+# 9.41 Mapa de contenidos que faltan para una cobertura universitaria e industrial
+
+La siguiente lista convierte el benchmark en requisitos técnicos. No implica que deban residir todos en el mismo módulo de interfaz; define el mapa conceptual y las dependencias.
+
+## 9.41.1 Ciencia e ingeniería de materiales (PHY-MAT)
+
+**Fundamentos y estructura**
+- Enlace atómico, estructura electrónica, energía cohesiva y potenciales interatómicos.
+- Redes de Bravais, cristalografía, simetría, redes recíprocas, difracción y textura.
+- Cristales, policristales, amorfos, vidrios, cerámicas, metales, polímeros y compuestos.
+- Superficies, interfaces, granos, límites de grano y películas delgadas.
+
+**Termodinámica y cinética**
+- Energía libre, potencial químico, equilibrio de fases y diagramas binarios/ternarios.
+- Regla de fases, regla de la palanca, solvus/liquidus/solidus, eutéctico/eutectoide.
+- Difusión, leyes de Fick, Arrhenius, difusión en volumen/superficie/grano.
+- Nucleación, crecimiento, precipitación, transformaciones, TTT/CCT y tratamientos térmicos.
+
+**Defectos y propiedades**
+- Vacantes, intersticiales, sustitucionales, dislocaciones y defectos extendidos.
+- Elasticidad, plasticidad, endurecimiento, fractura, fatiga, creep y tenacidad.
+- Conductividad, permitividad, polarización, pérdidas y ruptura dieléctrica.
+- Magnetismo, dominios, histéresis, anisotropía y espintrónica.
+- Propiedades ópticas, índice complejo, absorción, dispersión, emisión y fotónica.
+- Corrosión, oxidación, degradación y estabilidad ambiental.
+
+**Materiales funcionales y emergentes**
+- Si, Ge, GaAs, InP, GaN, AlGaN, SiC y aleaciones.
+- Óxidos funcionales, high-k, ferroelectricos y piezoeléctricos.
+- Materiales magnéticos, superconductores y multiferroicos.
+- Semiconductores orgánicos, OLED/OPV, polímeros conductores.
+- Materiales 2D, grafeno, dicalcogenuros y heteroestructuras van der Waals.
+- Nanomateriales, puntos cuánticos, nanohilos y materiales fotónicos.
+
+**Caracterización y selección**
+- XRD, SEM, TEM, AFM, EDS, XPS, SIMS, RBS, elipsometría y perfilometría.
+- Hall, cuatro puntas, C-V, I-V, espectroscopia óptica, PL y Raman.
+- DSC/TGA, ensayos mecánicos y análisis de fallo.
+- Extracción de parámetros, incertidumbre, resolución, sensibilidad y trazabilidad.
+
+## 9.41.2 Física de semiconductores y dispositivos (PHY-SEM / PHY-DEV)
+
+- Bandas E(k), zonas de Brillouin, masas efectivas, DOS y densidad conjunta.
+- Estadística de Fermi-Dirac, potencial químico, degeneración y no equilibrio.
+- Ionización incompleta, freeze-out, narrowing del gap y dependencia con temperatura/composición.
+- Transporte drift-diffusion, ecuación de continuidad, Poisson, recombinación SRH/radiativa/Auger.
+- Transporte balístico, cuasi-balístico, túnel, hot carriers y efectos de alta inyección.
+- Unión PN, Schottky, contactos óhmicos, MOS capacitor y heterouniones.
+- MOSFET planar, FinFET, GAA/nanosheet y escalado electrostático.
+- HEMT/GaN, SiC MOSFET, IGBT, superjunction y dispositivos de potencia.
+- BJT/HBT, JFET, MESFET y modelos de alta frecuencia.
+- Diodos túnel, resonant tunneling y TFET como familias de investigación.
+- DRAM, SRAM, NAND/NOR Flash, 3D NAND, MRAM, ReRAM, PCM y FeRAM.
+- Sensores Hall, fotodetectores, CMOS image sensors, MEMS y NEMS.
+- ESD, latch-up, hot-carrier degradation, BTI, TDDB, electromigración y SOA.
+- Modelos compactos, extracción de parámetros, TCAD y límites de SPICE.
+
+## 9.41.3 Microfabricación y proceso (PHY-FAB)
+
+- Crecimiento de lingote, corte, pulido, limpieza y preparación de oblea.
+- Oxidación térmica, nitruración, dieléctricos high-k y control de interfaz.
+- Difusión, implantación iónica, daño de red, canalización, recocido y activación.
+- Epitaxia, CVD, LPCVD, PECVD, MOCVD, MBE, PVD, ALD y deposición selectiva.
+- Fotolitografía i-line, KrF, ArF, inmersión, EUV y High-NA EUV.
+- Máscaras, retículas, pellicles, resist positivo/negativo, CAR, metal-oxide resist, underlayers y bake.
+- Óptica de proyección, coherencia, NA, pupil, aberraciones, polarización, PSF/MTF y ventana de proceso.
+- OPC, phase-shift, inverse lithography, source-mask optimization, multipatterning y stitching.
+- Efectos estocásticos, shot noise, LER/LWR, defectos de resist y sensibilidad de dosis.
+- Grabado húmedo, plasma, RIE, ICP, DRIE, ALE, selectividad y perfiles de alto aspect ratio.
+- CMP, limpieza, strip, contaminación metálica/orgánica/partículas y control de superficie.
+- FEOL, MOL/MEOL, BEOL, contactos, siliciuros, barreras, vias, interconexión Cu/Ru/Co y low-k.
+- Metrología, inspección, overlay, CD, defect density, SPC, yield y process window.
+- Integración de proceso, presupuesto térmico, compatibilidad de materiales y control de variabilidad.
+
+## 9.41.4 Fotónica y optoelectrónica (PHY-PHO)
+
+- Óptica guiada y electromagnetismo en medios dispersivos/absorbentes.
+- Modos de fibra, V-number, LP/HE/EH/TE/TM, dispersión modal/cromática y pérdidas.
+- Guías integradas, silicon photonics, acopladores, interferómetros y resonadores de anillo.
+- Cristales fotónicos, plasmones, metamateriales y óptica nanofotónica.
+- LED, OLED, láser semiconductor, DFB/DBR, VCSEL, láser de cascada cuántica.
+- PIN/APD/SPAD, fotodetección coherente, responsividad, NEP y ancho de banda.
+- Moduladores electroópticos, Pockels/Kerr, Mach-Zehnder y moduladores de anillo.
+- WDM, acoplo, presupuesto óptico y enlaces datacom/telecom.
+- Materiales ópticos: Si, SiN, InP, GaAs, LiNbO3, polímeros y heterointegración.
+
+## 9.41.5 Integración avanzada y empaquetado (PHY-PKG)
+
+- Interposer, RDL, TSV, microbumps, hybrid bonding y fan-out.
+- 2.5D, 3D, chiplets, die-to-die y wafer-to-wafer.
+- HBM y memorias apiladas; canales, ancho de banda y energía por bit.
+- Integridad de señal, integridad de potencia, crosstalk, retorno, skew y SI/PI.
+- Disipación térmica, resistencia de contacto, hotspots, expansión diferencial y warpage.
+- Fiabilidad de uniones, ciclos térmicos, electromigración, fatiga y delaminación.
+
+---
+
+# 9.42 Reparto de propiedad entre laboratorios
+
+| Tema | Propietario | Consumidores |
+|---|---|---|
+| Física general, campos, ondas, óptica y cuántica | PhysicsLab | AerospaceLab, SignalsLab, CircuitsLab |
+| Materiales, estado sólido y propiedades constitutivas | PhysicsLab | CircuitsLab, DigitalLab, AerospaceLab |
+| Física de dispositivos semiconductores | PhysicsLab | CircuitsLab |
+| Modelo terminal y solver de circuitos de diodos/BJT/MOS/JFET | CircuitsLab | PhysicsLab como referencia de física |
+| Proceso de fabricación, litografía y materiales de proceso | PhysicsLab / PHY-FAB | CircuitsLab, documentación y diseño de chips |
+| Fotónica física, materiales, guías y dispositivos ópticos | PhysicsLab | SignalsLab, AerospaceLab |
+| Circuitos fotónicos, drivers, TIA y redes eléctricas | CircuitsLab | SignalsLab |
+| Modulación, canal, BER, DSP y enlace | SignalsLab | AerospaceLab |
+| Empaquetado, interconexión, SI/PI y térmica de sistema | CircuitsLab con modelos materiales de PhysicsLab | DigitalLab, SignalsLab |
+| Lógica, arquitectura digital, temporización y verificación RTL | DigitalLab | CircuitsLab y arquitectura de chips |
+
+No se duplicará un modelo constitutivo por estar utilizado en dos disciplinas. El catálogo de materiales debe ser compartido; el modelo físico y el modelo terminal son capas distintas.
+
+---
+
+# 9.43 Simuladores teóricos que faltan y visualización necesaria
+
+No se requiere reproducir software industrial cerrado. Sí se requieren modelos educativos y de ingeniería, de fidelidad declarada:
+
+1. **Materiales:** diagrama de fase interactivo, difusión 1D, perfil de dopaje, curva esfuerzo-deformación, difractograma XRD y mapas de propiedades.
+2. **Semiconductores:** bandas E(k), DOS, Fermi, Poisson 1D, PN, MOS capacitor, curvas I-V/C-V, recombinación y transporte.
+3. **Dispositivos:** regiones de operación, familias I-V, pequeña señal, dependencia térmica, SOA y comparación entre modelos.
+4. **Litografía:** máscara→óptica→imagen aérea→resist→patrón; explorar λ, NA, k1, dosis, foco, aberración, CD, DOF, OPC y variabilidad.
+5. **Procesos:** sección transversal de la oblea por pasos, deposición, conformalidad, grabado isotrópico/anisotrópico, implantación, difusión y CMP.
+6. **Metrología/yield:** mapas wafer, CD/overlay, distribución de defectos, SPC, rendimiento y sensibilidad de parámetros.
+7. **Fotónica:** modos de guía/fibra, campo transversal, dispersión, resonadores, espectros, transferencia y presupuesto óptico.
+8. **Packaging:** stack 2.5D/3D, TSV, interposer, HBM, RDL, perfil térmico y parásitos de interconexión.
+
+Toda figura será generada desde parámetros calculados, con unidades y supuestos visibles. Los diagramas de proceso no se etiquetarán como simulación industrial calibrada si solo son modelos esquemáticos.
+
+---
+
+# 9.44 Sin prácticas obligatorias: alcance de teoría, cálculo y simulación
+
+La completitud de PhysicsLab **no depende de prácticas presenciales, montaje físico, sala limpia, adquisición de medidas ni instrumentación real**. Los contenidos experimentales/metrológicos que se mantengan se limitarán a la teoría de medida, caracterización, interpretación de datos, incertidumbre y validación de modelos.
+
+El producto debe ofrecer:
+- Teoría explicada y derivaciones.
+- Modelos analíticos y numéricos.
+- Calculadoras con hipótesis y límites.
+- Simulación y exploración paramétrica.
+- Gráficas, diagramas, escenas y animaciones científicas.
+- Ejemplos resueltos, problemas teóricos y datos de referencia.
+- Comparación con fuentes y modelos publicados.
+
+Los ejercicios de resolución y los datos sintéticos son instrumentos de aprendizaje/verificación, no prácticas de laboratorio. No se exigirá que el usuario controle equipos, fabrique muestras ni ejecute un protocolo experimental para completar una materia.
+
+---
+
+# 9.45 Criterios de aceptación y roadmap revisado
+
+## 9.45.1 Auditoría de cobertura
+
+Cada requisito nuevo debe enlazarse a:
+- ID estable PHY-* o CI-DEV-*.
+- Símbolo de código y archivo, si existe.
+- Ruta UI real.
+- Tests y oráculo independiente.
+- Gate y alcance certificado, si existe.
+- Limitaciones conocidas.
+- Fuente académica o industrial.
+- Estado: EXISTENTE-CÓDIGO, PARCIAL-CÓDIGO, DOCUMENTADO-SIN-CÓDIGO, PENDIENTE o CERTIFICADO.
+
+«Existe un test» no equivale a cobertura total. «ENLAZADO» en CIRCUITS_MATRIX no equivale a oráculo evaluado. «CERTIFIED» de un gate no se hereda a parámetros o regímenes añadidos después.
+
+## 9.45.2 Prioridades
+
+1. **P0 — Reconciliación canónica:** incorporar PhysicsLab al catálogo maestro, reconciliar CI-DEV-01..41, UI y gates; corregir inventarios históricos y separar modelos compartidos.
+2. **P0 — Catálogo único de materiales:** propiedades, composición, fase, temperatura, incertidumbre y procedencia; consolidar Eg/ni/movilidad/permitividad.
+3. **P1 — Física avanzada de dispositivos:** completar modelos MOS escalados, GAA/nanosheet, FinFET, GaN/SiC, memorias y fiabilidad con niveles de fidelidad.
+4. **P1 — Ciencia de materiales:** termodinámica, cinética, fases, defectos, difusión, propiedades y caracterización.
+5. **P1 — Microfabricación:** flujo FEOL/MOL/BEOL, litografía, resist, deposición, grabado, implantación, CMP e integración.
+6. **P1 — Metrología y yield:** CD, overlay, defectividad, incertidumbre, SPC y rendimiento.
+7. **P1 — Fotónica:** fibra, guías, silicon photonics, moduladores, resonadores y dispositivos.
+8. **P1 — Packaging:** 2.5D/3D, chiplets, HBM, TSV, hybrid bonding, SI/PI y térmica.
+9. **P2 — Simulación avanzada:** TCAD educativo, modelos de proceso, óptica vectorial avanzada, materiales 2D, fotónica nanométrica y modelos estocásticos.
+10. **P2 — Industria y sostenibilidad:** coste, consumo de materiales/agua/energía, impacto ambiental, seguridad de proceso y análisis de ciclo de vida.
+
+## 9.45.3 Definition of Done
+
+PhysicsLab no se considerará de nivel universitario-industrial por enumerar temas. Para cada familia P0/P1 debe existir una cadena comprobable de teoría→modelo→resultado→visualización→test/oráculo→límite declarado. La litografía debe poder calcular resolución, DOF, exposición y sensibilidad; los procesos deben representar secuencias y perfiles; los dispositivos deben distinguir física, modelo compacto y circuito; los materiales deben llevar fuente y rango de validez; y la integración debe conectar die, interposer, paquete y sistema.
+
+**Conclusión:** el alcance correcto de PhysicsLab es la física y ciencia de materiales que permite entender desde la estructura atómica y los portadores hasta la fabricación, integración y fiabilidad de sistemas electrónicos y fotónicos modernos. CircuitsLab resuelve los circuitos y modelos terminales; PhysicsLab aporta la teoría y los modelos físicos compartidos. Las prácticas físicas no son requisito.
