@@ -4,6 +4,32 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D10)
 
 ---
 
+> **Addendum normativo — 2026-12-11.** Las secciones históricas de este documento conservan el diseño, los inventarios y las decisiones de su fecha de redacción. La **PARTE 9** añade la especificación maestra multidisciplinar vigente de PhysicsLab: amplía el alcance por campos de la física, fija contratos transversales, visualización científica, simulación, verificación y criterios de aceptación. La **ampliación §§9.28–9.45** incorpora auditoría de código, contraste con planes universitarios e industria, ciencia e ingeniería de materiales, física de semiconductores, dispositivos, fotónica, fabricación/litografía, integración avanzada y una matriz corregida de cobertura; no exige prácticas experimentales como condición de cobertura. No convierte automáticamente inventarios, calculadoras ni pruebas históricas en capacidades implementadas, validadas o certificadas. Las cifras de operaciones y bloques de la UI que aparecen en secciones anteriores son fotografías históricas y deberán reconciliarse con el catálogo maestro antes de usarse como métricas actuales.
+
+## Índice de la ampliación normativa
+
+| Sección | Contenido |
+|---|---|
+| 9.1–9.3 | Visión, alcance, taxonomía de campos y arquitectura científica |
+| 9.4–9.6 | Mecánica, dinámica, gravitación, fluidos y física de medios continuos |
+| 9.7–9.9 | Electromagnetismo, circuitos físicos, ondas y acústica |
+| 9.10–9.12 | Termodinámica, transferencia de calor, física estadística y materia |
+| 9.13–9.15 | Óptica, física cuántica, atómica, nuclear, partículas y relatividad |
+| 9.16–9.18 | Física experimental, métodos computacionales y visualización científica |
+| 9.19–9.21 | Experiencia académica, interoperabilidad, requisitos no funcionales |
+| 9.22–9.24 | Verificación, validación, cobertura y prioridades |
+| 9.25–9.27 | Problemas de referencia, requisitos PHY-* y criterios globales de aceptación |
+| 9.28–9.29 | Auditoría del código existente y reparto PhysicsLab / CircuitsLab / SignalsLab |
+| 9.30–9.31 | Ciencia de materiales, estado sólido, semiconductores y energía de gap |
+| 9.32–9.34 | Microfabricación y litografía DUV/EUV, dispositivos y fotónica |
+| 9.35–9.37 | Mapa teórico EAFO, requisitos nuevos y primera hoja de ruta |
+| 9.38–9.39 | Correcciones de auditoría, contraste universitario y alcance académico real |
+| 9.40–9.41 | Cadena industrial de semiconductores, equipos, proceso e integración |
+| 9.42–9.43 | Mapa de brechas: dispositivos, materiales, fotónica, empaquetado y modelos |
+| 9.44–9.45 | No obligatoriedad de prácticas, criterios y roadmap priorizado |
+
+---
+
 ## 0. Cómo leer este documento
 
 Este documento es una **especificación formal de diseño e ingeniería**, alineada con el estándar de `MATH_LAB.md`, `CIRCUITS_LAB.md` y `SIGNALS_LAB.md`. Define qué problemas físicos resuelve el laboratorio, cómo se formulan matemáticamente, qué pasos de derivación y razonamiento físico se muestran al estudiante, y cómo se verifica cada resultado mediante dos caminos independientes.
@@ -600,3 +626,1775 @@ El Laboratorio de Física cuenta con una interfaz gráfica interactiva nativa ba
 
 
 
+
+
+# PARTE 9 — Especificación maestra multidisciplinar de PhysicsLab
+
+## 9.1 Visión, misión y alcance del laboratorio
+
+PhysicsLab será un laboratorio científico y académico integrado para **formular, resolver, experimentar, simular, visualizar, verificar y explicar fenómenos físicos**, desde la física general universitaria hasta modelos avanzados de ingeniería cuando exista justificación, datos y capacidad de validación.
+
+No será una colección de calculadoras aisladas. El usuario podrá partir de un fenómeno o problema, identificar el sistema físico, declarar hipótesis, seleccionar leyes constitutivas, definir geometría y condiciones iniciales/frontera, resolverlo por métodos analíticos o numéricos, inspeccionar su evolución y contrastar el resultado con principios independientes o datos experimentales.
+
+El alcance se organiza por disciplinas y subdisciplinas, evitando que «Mecánica», «Electromagnetismo» o «Termodinámica» sean categorías demasiado amplias para describir la cobertura real. Cada campo tendrá:
+- Modelos físicos y ecuaciones aplicables, con dominio de validez.
+- Magnitudes, unidades, constantes, parámetros y convenciones.
+- Soluciones analíticas cuando existan y métodos numéricos cuando sean necesarios.
+- Procedimientos de resolución explicados y trazables.
+- Representaciones visuales específicas de la disciplina.
+- Problemas académicos, ejercicios guiados y escenarios abiertos.
+- Casos de referencia, pruebas de límites, oráculos independientes y evidencias.
+- Estado explícito: especificado, implementado, probado, validado o certificado, sin confundirlos.
+
+### 9.1.1 Objetivos de producto
+
+1. **Comprensión física:** explicar por qué se aplica una ley, qué hipótesis exige y qué significa el resultado.
+2. **Resolución rigurosa:** resolver problemas con datos explícitos, unidades coherentes y convenciones de signo declaradas.
+3. **Exploración visual:** mostrar geometrías, vectores, campos, trayectorias, diagramas, curvas, superficies y evolución temporal.
+4. **Experimentación:** permitir configurar experiencias, importar mediciones, ajustar modelos y cuantificar incertidumbre.
+5. **Simulación:** estudiar sistemas dinámicos y distribuidos mediante integradores y discretizaciones adecuados.
+6. **Verificación:** contrastar resultados por caminos realmente independientes, no por repetir la misma fórmula en otra función.
+7. **Aprendizaje:** guiar desde la interpretación del enunciado hasta la comprobación de plausibilidad y la comunicación del resultado.
+8. **Ingeniería:** conectar fenómenos físicos con sus aplicaciones en electrónica, telecomunicaciones, materiales, energía, mecánica y sistemas aeroespaciales, respetando las fronteras entre laboratorios.
+
+### 9.1.2 Alcance y límites
+
+PhysicsLab cubrirá física clásica, electromagnetismo, ondas, óptica, termodinámica, física estadística, física moderna, cuántica, atómica, nuclear, partículas y fundamentos de materia condensada/semiconductores. También incorporará métodos experimentales y computacionales transversales.
+
+No pretende sustituir herramientas profesionales especializadas de CFD, FEM, CAD, simulación cuántica de muchos cuerpos, diseño de circuitos o software de adquisición certificado. Cuando se ofrezca una aproximación reducida, se declarará su fidelidad, hipótesis, límites y propósito docente. Las capacidades especializadas podrán crecer por módulos sin presentar un modelo de aula como herramienta industrial validada.
+
+## 9.2 Taxonomía de campos y cobertura por disciplina
+
+La navegación y el catálogo deben separar, como mínimo, las siguientes áreas. La clasificación será jerárquica y extensible; una operación podrá pertenecer a varias áreas mediante etiquetas, pero tendrá un identificador canónico único.
+
+| Código | Campo | Subcampos principales |
+|---|---|---|
+| PHY-MEC | Mecánica clásica | Cinemática, estática, dinámica, trabajo y energía, sistemas de partículas, colisiones, rotación, sólido rígido, oscilaciones |
+| PHY-GRA | Gravitación | Campo y potencial, órbitas, mareas, sistemas de masas, potenciales centrales |
+| PHY-FLU | Fluidos | Hidrostática, hidrodinámica, viscosidad, flujo interno/externo, ondas en fluidos |
+| PHY-ELC | Electrostática | Cargas, campo, potencial, Gauss, conductores, dieléctricos, condensadores |
+| PHY-COR | Corriente y conducción | Corriente, resistividad, redes DC, potencia, conducción en materiales |
+| PHY-MAG | Magnetismo | Lorentz, Biot-Savart, Ampère, materia magnética, circuitos magnéticos |
+| PHY-IND | Inducción | Faraday-Lenz, inductancia, transitorios, energía y acoplamiento |
+| PHY-MAX | Maxwell y ondas EM | Ecuaciones de Maxwell, potenciales, ondas, radiación, Poynting, condiciones de contorno |
+| PHY-WAV | Ondas y vibraciones | MAS, amortiguamiento, forzamiento, resonancia, ondas mecánicas, interferencia |
+| PHY-ACU | Acústica | Presión sonora, intensidad, impedancia acústica, Doppler, resonadores |
+| PHY-TER | Termodinámica | Sistemas, estados, ecuaciones de estado, procesos, ciclos, leyes y entropía |
+| PHY-CAL | Transferencia de calor | Conducción, convección, radiación y problemas transitorios |
+| PHY-STA | Física estadística | Micro/macroestados, distribuciones, ensambles, fluctuaciones |
+| PHY-OPT | Óptica | Geométrica, matricial, interferencia, difracción, polarización y óptica física |
+| PHY-QNT | Física cuántica | Formalismo, estados, operadores, ecuación de Schrödinger y medición |
+| PHY-ATM | Física atómica y molecular | Espectros, niveles, transiciones, enlaces y estructura |
+| PHY-NUC | Física nuclear | Núcleo, desintegración, reacciones, energía de enlace y radiación |
+| PHY-PAR | Física de partículas | Cinemática relativista, partículas, interacciones y leyes de conservación |
+| PHY-REL | Relatividad | Especial, espacio-tiempo, cuadrivectores y fundamentos de relatividad general |
+| PHY-MAT | Materia condensada y materiales | Redes, bandas, portadores, dieléctricos, magnetismo, superconductividad |
+| PHY-EXP | Física experimental | Medición, calibración, incertidumbre, regresión, análisis de datos y laboratorio |
+| PHY-CMP | Física computacional | EDO/EDP, métodos numéricos, Monte Carlo, optimización y simulación |
+
+Los nombres son una taxonomía de producto, no una afirmación de que todas las subáreas ya estén implementadas. Los estados de cobertura se asignarán a cada requisito atómico.
+
+## 9.3 Modelo científico común
+
+### 9.3.1 Descripción de un problema físico
+
+Toda ejecución se representará mediante un modelo versionado con:
+- Sistema, subsistema, frontera y entorno.
+- Geometría, topología y dimensionalidad (0D, 1D, 2D o 3D).
+- Variables de estado, parámetros, magnitudes observables y unidades.
+- Condiciones iniciales, condiciones de contorno y excitaciones.
+- Leyes fundamentales y constitutivas seleccionadas.
+- Hipótesis, idealizaciones, aproximaciones y régimen de validez.
+- Constantes físicas, fuente y versión.
+- Método de solución, tolerancias, discretización e integrador.
+- Incertidumbre de entradas, parámetros y modelo.
+- Resultados, residuos, balances, trazas y visualizaciones.
+- Identificadores de las pruebas y referencias que respaldan el resultado.
+
+### 9.3.2 Hipótesis físicas y regímenes
+
+Las hipótesis no serán texto decorativo. Se validarán cuando sea posible: régimen estacionario/transitorio, lineal/no lineal, isotermo/adiabático, continuo/discreto, ideal/no ideal, campo débil/fuerte, aproximación paraxial, medio homogéneo/isótropo, régimen clásico/cuántico, no relativista/relativista, laminar/turbulento y equilibrio/no equilibrio.
+
+Cuando una condición no pueda verificarse numéricamente, el sistema la marcará como asumida por el usuario. Una hipótesis incumplida deberá generar advertencia, rechazo o degradación explícita del modelo, nunca una respuesta aparentemente exacta.
+
+### 9.3.3 Unidades, constantes y convenciones
+
+- Integración con el motor de unidades común de AcademicCore y análisis dimensional completo.
+- SI coherente como representación interna; unidades de aula y laboratorio en presentación.
+- Tratamiento explícito de ángulos, temperatura absoluta/diferencial, magnitudes logarítmicas y unidades electromagnéticas.
+- Catálogo de constantes con valor, incertidumbre, procedencia, versión y sistema de unidades.
+- Convenciones de signo y orientación visibles: trabajo, calor, corriente, potencial, flujo, normales, ejes, fase y polarización.
+- Prohibición de introducir valores por defecto silenciosos. Un dato requerido ausente debe producir error accionable; un valor derivado por una ley debe quedar identificado como tal.
+
+### 9.3.4 Soluciones y contratos
+
+Cada resultado contendrá, según proceda: formulación simbólica, solución analítica, aproximación numérica, unidades, hipótesis evaluadas, método, convergencia, incertidumbre, advertencias, residuos, balances, pasos explicados y referencias. Se distinguirán claramente:
+- Solución exacta o simbólica.
+- Solución analítica bajo hipótesis.
+- Solución numérica convergida.
+- Estimación de orden de magnitud.
+- Resultado experimental ajustado.
+- Resultado no soportado o fuera del dominio de validez.
+
+## 9.4 Mecánica clásica: cinemática, estática y dinámica
+
+### 9.4.1 Cinemática de partículas
+
+- Movimiento rectilíneo y curvilíneo 1D/2D/3D.
+- Posición, desplazamiento, velocidad y aceleración vectorial.
+- Movimiento con aceleración dependiente de tiempo, velocidad o posición.
+- Coordenadas cartesianas, polares, cilíndricas, esféricas y componentes intrínsecas.
+- Movimiento circular, angular, helicoidal y relativo.
+- Marcos móviles, rotatorios y acelerados; velocidades y aceleraciones relativas.
+- Trayectorias paramétricas, curvatura, radio de curvatura, triedro de Frenet y hodógrafas.
+- Movimiento con restricciones geométricas y vínculos cinemáticos.
+- Cinemática de mecanismos simples cuando el modelo sea explícito.
+
+**Visualizaciones:** trayectoria 2D/3D con vectores v y a; componentes tangencial/normal; gráficas x(t), v(t), a(t); diagramas paramétricos; hodógrafa; comparación entre marcos; animación de la partícula con cursor temporal y lectura de estado.
+
+### 9.4.2 Estática y equilibrio
+
+- Diagramas de cuerpo libre para partículas y cuerpos rígidos.
+- Equilibrio traslacional y rotacional.
+- Reacciones en apoyos, tensiones, poleas, cables, barras y estructuras isostáticas elementales.
+- Rozamiento estático y dinámico, conos de fricción y condiciones de deslizamiento.
+- Centro de gravedad, centroide y estabilidad.
+- Equilibrio de cuerpos apoyados, vuelco y pérdida de contacto.
+- Sistemas de fuerzas distribuidas y reducción a fuerza y momento resultantes.
+
+**Visualizaciones:** dibujo de cuerpo libre editable, vectores con escala, apoyos y reacciones, momentos alrededor de puntos, mapa de fuerzas, polígono de fuerzas y representación de regiones de equilibrio. Las fuerzas desconocidas y las supuestas deben distinguirse.
+
+### 9.4.3 Dinámica newtoniana
+
+- Leyes de Newton en marcos inerciales.
+- Sistemas con contacto, tensiones, muelles, rozamiento, arrastre lineal/cuadrático y fuerzas dependientes de posición.
+- Planos inclinados, poleas, cuñas, bloques acoplados y sistemas con restricciones.
+- Marcos no inerciales: fuerzas ficticias, centrífuga, Coriolis y Euler.
+- Dinámica en coordenadas polares y trayectoria curva.
+- Movimiento bajo fuerza variable y problemas inversos.
+- Resistencia de medios y velocidad terminal.
+- Dinámica de partículas cargadas cuando la fuerza electromagnética sea el modelo dominante, coordinada con PHY-ELC/MAG.
+
+**Visualizaciones:** DCL por cuerpo, diagramas de interacción, aceleraciones y restricciones, gráficas de fuerzas y respuesta temporal, animación de sistemas acoplados y comparación de modelos con/sin rozamiento.
+
+### 9.4.4 Trabajo, energía y potenciales
+
+- Trabajo de fuerza constante y variable; integrales de línea.
+- Energía cinética, potencial y mecánica.
+- Fuerzas conservativas/no conservativas y potenciales escalares.
+- Potenciales 1D/3D, puntos críticos, estabilidad, barreras y puntos de retorno.
+- Potencia instantánea y media.
+- Conservación y balances con disipación.
+- Oscilaciones en pozos no armónicos y cuadraturas cuando sean convergentes.
+
+**Visualizaciones:** U(x), F(x) = −dU/dx, niveles de energía, regiones permitidas/prohibidas, retratos de fase, curvas de energía cinética/potencial/total y mapas de potencial 2D/3D.
+
+### 9.4.5 Sistemas de partículas y colisiones
+
+- Centro de masas, marco del centro de masas y teorema de König.
+- Momento lineal y angular total.
+- Sistemas de masa variable en el alcance del modelo.
+- Colisiones elásticas, inelásticas y explosiones en 1D/2D/3D.
+- Coeficiente de restitución, impulso y fuerzas medias.
+- Sistemas de partículas con vínculos y fuerzas internas/externas.
+- Transferencia de momento y energía entre subsistemas.
+
+**Visualizaciones:** posiciones y trayectorias antes/después, centro de masas, vectores de momento, diagramas de impulso, balances de energía y animación de colisiones.
+
+### 9.4.6 Rotación y sólido rígido
+
+- Cinemática angular y dinámica alrededor de ejes fijos.
+- Tensor de inercia, ejes principales, Steiner y diagonalización.
+- Momento angular y torque en 3D.
+- Rodadura, deslizamiento y transición entre regímenes.
+- Giroscopios y precesión en modelos adecuados.
+- Rotación libre de cuerpos rígidos y ecuaciones de Euler.
+- Cuerpos compuestos, poleas, ruedas, discos, cilindros y sistemas acoplados.
+
+**Visualizaciones:** cuerpo 3D con ejes principales, tensor de inercia, vectores ω, L y τ, cono de precesión, energía rotacional, instantáneas de rodadura y curvas angulares.
+
+## 9.5 Gravitación y mecánica celeste
+
+- Ley de gravitación universal, campo, potencial y energía.
+- Distribuciones esféricas y no esféricas dentro de modelos especificados.
+- Órbitas keplerianas, energía orbital, momento angular, velocidad de escape y leyes de Kepler.
+- Problema de dos cuerpos, masa reducida y coordenadas relativas.
+- Potenciales centrales, órbitas y estabilidad.
+- Mareas, potencial efectivo y fuerzas diferenciales.
+- Problema de N cuerpos y simulación gravitatoria como capacidad avanzada.
+- Conexión con AerospaceLab: aquí se cubren fundamentos y problemas físicos generales; la ingeniería de misión, propagación operacional y telecomunicaciones espaciales pertenecen a AerospaceLab.
+
+**Visualizaciones:** líneas de campo y equipotenciales gravitatorias, superficies de potencial, órbitas, vectores de velocidad/fuerza, energía vs. tiempo, animaciones de sistemas de masas y mapas de estabilidad.
+
+## 9.6 Fluidos y física de medios continuos
+
+### 9.6.1 Hidrostática
+
+- Presión absoluta/manométrica, variación hidrostática y manometría.
+- Principios de Pascal y Arquímedes.
+- Fuerzas sobre superficies planas y curvas.
+- Centros de presión, flotación y estabilidad de cuerpos sumergidos.
+- Interfaces, vasos comunicantes y fluidos estratificados cuando proceda.
+
+### 9.6.2 Hidrodinámica
+
+- Ecuación de continuidad y conservación de masa.
+- Bernoulli con hipótesis, pérdidas y máquinas hidráulicas en modelos de alcance declarado.
+- Caudal volumétrico/másico, velocidad media y perfiles.
+- Viscosidad, ley de Newton de viscosidad y regímenes laminar/transicional/turbulento.
+- Reynolds, Poiseuille, Couette, Hagen-Poiseuille y pérdidas de carga.
+- Ecuaciones de Navier-Stokes como formulación y como objetivo de modelos numéricos avanzados.
+- Flujo compresible e incompresible; ecuaciones de estado y ondas de presión cuando proceda.
+- Tensión superficial, capilaridad y fenómenos interfaciales como extensión.
+
+### 9.6.3 Continuo, elasticidad y deformación
+
+- Esfuerzo y deformación, tensor de tensiones y deformaciones.
+- Ley de Hooke generalizada y elasticidad lineal isotrópica.
+- Módulos de Young, corte y compresibilidad; coeficiente de Poisson.
+- Dilatación térmica, flexión y torsión en modelos de resistencia de materiales.
+- Ondas elásticas y propagación en sólidos.
+- Límites de elasticidad, plasticidad y viscoelasticidad como módulos avanzados.
+
+**Visualizaciones:** líneas de corriente, trayectorias y líneas de emisión; perfiles de presión/velocidad; mapas de presión; vectores de velocidad; campos de tensión/deformación; secciones de flujo; diagramas de cuerpo libre de compuertas; curvas esfuerzo-deformación. Los campos CFD/FEM se etiquetarán como analíticos, reducidos o numéricos según corresponda.
+
+## 9.7 Electromagnetismo — cobertura integral por subcampo
+
+Electromagnetismo debe constituir un dominio principal con navegación propia y subcampos diferenciados. No se reducirá a una lista plana de fórmulas ni se confundirá el electromagnetismo físico con el diseño detallado de circuitos electrónicos, que mantiene frontera con CircuitsLab.
+
+### 9.7.1 Cargas, electrostática y ley de Coulomb
+
+- Cargas puntuales y distribuciones lineales, superficiales y volumétricas.
+- Superposición, fuerza eléctrica y sistemas de cargas.
+- Campo eléctrico vectorial y potencial escalar.
+- Dipolos, multipolos y aproximaciones lejanas.
+- Integración de campo y potencial en geometrías canónicas y arbitrarias cuando el método lo soporte.
+- Trabajo, energía potencial, energía de ensamblado y fuerzas derivadas de energía.
+- Movimiento de cargas en campos electrostáticos.
+
+**Visualizaciones:** vectores E, líneas de campo, mapas de potencial, superficies equipotenciales, densidad de carga, geometría de fuentes y trazado de trayectorias de partículas de prueba.
+
+### 9.7.2 Ley de Gauss y conductores
+
+- Flujo eléctrico y ley de Gauss integral/diferencial.
+- Simetrías esférica, cilíndrica y planar.
+- Conductores en equilibrio, cavidades, inducción y apantallamiento.
+- Cargas ligadas y libres, condiciones de contorno y puesta a tierra.
+- Sistemas multicapa y discontinuidades de campo.
+- Distribuciones no uniformes y soluciones por tramos.
+- Singularidades, regiones interiores/exteriores y límites geométricos.
+
+**Visualizaciones:** superficies gaussianas 3D, flujo por caras, mapas radiales, perfiles E(r) y V(r), potencial por tramos y comparación de condiciones de contorno.
+
+### 9.7.3 Capacidad y dieléctricos
+
+- Condensadores planos, cilíndricos, esféricos y geometrías especiales.
+- Asociaciones serie/paralelo y redes electrostáticas.
+- Dieléctricos lineales/no lineales, polarización y susceptibilidad.
+- Permisividad, desplazamiento eléctrico D y condiciones de contorno.
+- Dieléctricos multicapa, conductores intermedios y casos con Q o V constantes.
+- Energía y densidad de energía, presión electrostática y fuerzas.
+- Ruptura dieléctrica y límites de campo cuando existan datos.
+
+**Visualizaciones:** cortes de condensadores, distribución de E y D por capas, polarización, potencial, densidad de energía, fuerza vs. separación y comparación de configuraciones.
+
+### 9.7.4 Corriente eléctrica y conducción
+
+- Corriente, densidad de corriente y velocidad de deriva.
+- Conductividad, resistividad, dependencia térmica y geometría de conductores.
+- Ley de Ohm local y global.
+- Potencia y efecto Joule.
+- Continuidad de carga y ecuación de continuidad.
+- Conducción en materiales y medios con pérdidas.
+- Redes DC y leyes de Kirchhoff como física de redes; análisis electrónico avanzado y componentes pertenecen a CircuitsLab.
+
+**Visualizaciones:** mapas J y E, perfiles de potencial, densidad de potencia, flujo de corriente, pérdidas térmicas y diagramas de red cuando el problema sea de corriente continua.
+
+### 9.7.5 Magnetostática y fuentes de campo
+
+- Fuerza de Lorentz y movimiento de partículas cargadas.
+- Fuerza sobre conductores y espiras.
+- Biot-Savart y ley de Ampère.
+- Hilos, espiras, polígonos, solenoides, toroides y distribuciones continuas.
+- Momento dipolar, torque y energía magnética.
+- Materiales magnéticos, magnetización, H, B y M.
+- Diamagnetismo, paramagnetismo, ferromagnetismo y modelos de histéresis como extensión.
+- Efectos Hall y aplicaciones fundamentales.
+
+**Visualizaciones:** líneas de B, vectores, superficies y mapas de magnitud, cortes axiales, patrones de espiras/solenoides, fuerza entre conductores, trayectorias helicoidales y mapas de magnetización.
+
+### 9.7.6 Inducción electromagnética
+
+- Flujo magnético y ley de Faraday-Lenz.
+- FEM por movimiento y por variación temporal del campo.
+- Inductancia propia y mutua, acoplamiento y energía.
+- Circuitos RL y transitorios físicos, con frontera para el diseño electrónico.
+- Corrientes de Foucault y frenado electromagnético.
+- Generación electromagnética y espiras móviles.
+- Balance de energía mecánica, eléctrica, magnética y disipativa.
+
+**Visualizaciones:** flujo vs. tiempo, FEM inducida, corriente, campo y potencia; diagramas de espiras y movimiento; animación de inducción; mapa de corrientes inducidas y balance energético.
+
+### 9.7.7 Ecuaciones de Maxwell y potenciales
+
+- Las cuatro ecuaciones de Maxwell en forma integral y diferencial.
+- Forma macroscópica en medios materiales.
+- Corriente de desplazamiento y continuidad.
+- Potenciales escalar y vectorial.
+- Gauge y transformaciones de gauge a nivel adecuado.
+- Condiciones de contorno y problemas de interfaz.
+- Conservación de carga y energía electromagnética.
+- Teorema de Poynting y flujo de energía.
+
+**Visualizaciones:** campos E/H/B/D sincronizados, superficies de flujo, diagramas de contorno, evolución de campos, flujo de Poynting y comparación entre formulación integral y diferencial.
+
+### 9.7.8 Ondas electromagnéticas y propagación
+
+- Ecuación de onda y soluciones planas, esféricas y cilíndricas cuando proceda.
+- Polarización lineal, circular y elíptica.
+- Velocidad de fase/grupo, longitud de onda, frecuencia y número de onda.
+- Impedancia intrínseca, reflexión, transmisión y coeficientes de Fresnel.
+- Incidencia normal y oblicua, medios dieléctricos, conductores y medios con pérdidas.
+- Profundidad de penetración, atenuación, dispersión y absorción.
+- Ondas estacionarias, interferencia, pulsos, paquetes y dispersión.
+- Vector de Poynting instantáneo y promedio.
+- Guías de onda y modos como extensión coordinada con SignalsLab/CircuitsLab según el nivel.
+
+**Visualizaciones:** campos vectoriales E y H con fase, frentes de onda, polarización animada, elipses de polarización, diagramas espacio-tiempo (z,t), fasores, espectro, reflexión/transmisión, ondas estacionarias, perfiles de amplitud/fase y vector de Poynting.
+
+### 9.7.9 Radiación y campos variables
+
+- Dipolos eléctricos y magnéticos oscilantes en aproximaciones declaradas.
+- Radiación, potencia y patrón angular.
+- Campos cercanos/lejanos y condiciones de validez.
+- Conservación de energía y momento de radiación.
+- Radiación de cargas aceleradas como extensión avanzada, sin afirmar cobertura completa si solo se implementa una aproximación.
+
+**Visualizaciones:** patrón polar y 3D, distribución angular de potencia, campos cercano/lejano, polarización y flujo radiado.
+
+## 9.8 Ondas mecánicas, vibraciones y acústica
+
+### 9.8.1 Oscilaciones
+
+- MAS, osciladores amortiguados y forzados.
+- Regímenes subamortiguado, crítico y sobreamortiguado.
+- Resonancia, ancho de banda, fase y factor de calidad.
+- Osciladores acoplados y modos normales.
+- Péndulos físicos y simples, sistemas masa-muelle y torsionales.
+- Respuesta transitoria y estacionaria.
+- Vibración libre/forzada y aislamiento de vibraciones.
+
+### 9.8.2 Ondas mecánicas
+
+- Ecuación de onda, soluciones progresivas y estacionarias.
+- Cuerdas, barras, membranas, fluidos y medios elásticos.
+- Reflexión, transmisión, superposición, interferencia y batidos.
+- Dispersión, velocidad de fase y de grupo.
+- Energía, potencia, intensidad y transporte.
+- Condiciones de contorno y resonancias.
+- Pulsos, trenes de ondas y ondas no sinusoidales.
+
+### 9.8.3 Acústica
+
+- Presión sonora, intensidad, nivel de presión sonora y decibelios.
+- Impedancia acústica, reflexión y transmisión.
+- Fuentes, propagación, absorción y atenuación.
+- Doppler, batidos, resonadores, tubos y cavidades.
+- Modos acústicos y ondas estacionarias.
+- Potencia acústica y directividad en modelos básicos.
+- Ruido, espectro y análisis temporal.
+
+**Visualizaciones:** desplazamiento, velocidad y presión como campos; animación de ondas; nodos y vientres; modos normales; curvas de resonancia; espectrogramas, FFT, espectros, mapas de presión sonora y diagramas de fase. Las amplitudes de presión, intensidad y potencia no se confundirán en escalas logarítmicas.
+
+## 9.9 Termodinámica y transferencia de calor
+
+### 9.9.1 Fundamentos y sistemas
+
+- Sistema, entorno, frontera, propiedades intensivas/extensivas y estados.
+- Equilibrio térmico y principio cero.
+- Temperatura, escalas y termometría.
+- Presión, volumen, composición y ecuaciones de estado.
+- Sustancias puras, mezclas y cambios de fase cuando existan modelos/datos.
+- Tablas y diagramas de propiedades con fuente, versión e interpolación declaradas.
+
+### 9.9.2 Primer principio y procesos
+
+- Energía interna, calor, trabajo, entalpía y capacidades caloríficas.
+- Sistemas cerrados y volúmenes de control.
+- Procesos isotermos, isóbaros, isócoros, adiabáticos y politrópicos.
+- Gases ideales y modelos de gases reales con dominio de validez.
+- Trabajo de frontera, trabajo de eje y balances de energía.
+- Ciclos termodinámicos y máquinas térmicas.
+
+### 9.9.3 Segundo principio y exergía
+
+- Entropía, reversibilidad e irreversibilidad.
+- Desigualdad de Clausius y generación de entropía.
+- Ciclos de Carnot, motores, refrigeradores y bombas de calor.
+- Rendimiento y COP.
+- Exergía y destrucción de exergía como módulo avanzado.
+- Balances de entropía en sistemas cerrados y abiertos.
+
+### 9.9.4 Ciclos y sistemas térmicos
+
+- Carnot, Otto, Diesel, Brayton, Rankine y Stirling en el nivel que permitan sus modelos.
+- Compresión/expansión, turbinas, compresores, bombas, intercambiadores y cámaras.
+- Ciclos reales con eficiencias isentrópicas y pérdidas declaradas.
+- Refrigeración y bombas de calor.
+- Sistemas combinados y análisis paramétrico.
+
+### 9.9.5 Transferencia de calor
+
+- Conducción estacionaria y transitoria, ley de Fourier y resistencias térmicas.
+- Geometrías planas, cilíndricas y esféricas.
+- Convección natural/forzada con correlaciones y rangos de validez.
+- Radiación térmica, Stefan-Boltzmann, emisividad y factores de forma.
+- Aletas, aislamiento, contactos térmicos e intercambiadores.
+- Problemas 1D/2D/3D y redes térmicas reducidas.
+- Números adimensionales: Biot, Fourier, Nusselt, Prandtl, Reynolds y Grashof según el modelo.
+
+**Visualizaciones:** diagramas p-V, T-S, h-s y T-v; ciclos animados; tablas de estados; perfiles de temperatura; redes de resistencias; mapas térmicos; flujos de calor; curvas transitorias; balances energéticos y de entropía. Los diagramas termodinámicos deben indicar sentido del ciclo y convención de signos.
+
+## 9.10 Física estadística y materia
+
+### 9.10.1 Mecánica estadística
+
+- Microestados, macroestados, multiplicidad y entropía de Boltzmann.
+- Ensambles microcanónico, canónico y gran canónico en el alcance implementado.
+- Distribuciones de Maxwell-Boltzmann, Bose-Einstein y Fermi-Dirac.
+- Función de partición, energía media, fluctuaciones y capacidades caloríficas.
+- Estadística clásica/cuántica y criterios de transición.
+- Gases ideales clásicos y degenerados como modelos diferenciados.
+
+### 9.10.2 Materia condensada y sólidos
+
+- Redes cristalinas, celdas, planos, índices de Miller y difracción de rayos X a nivel básico.
+- Vibraciones de red, fonones y capacidad calorífica.
+- Bandas de energía, gap, densidad de estados y nivel de Fermi.
+- Metales, aislantes y semiconductores.
+- Portadores, dopaje, movilidad y conductividad.
+- Dieléctricos, polarización, susceptibilidad y pérdidas.
+- Magnetismo en sólidos, dominios e histéresis.
+- Superconductividad y efecto Meissner en modelos introductorios.
+- Propiedades mecánicas, térmicas y eléctricas de materiales con tablas trazables.
+
+**Visualizaciones:** red cristalina 3D, planos y direcciones, diagramas E-k, bandas y gap, densidad de estados, ocupación de Fermi-Dirac, distribución de portadores, curvas I-V conceptuales, histéresis B-H y propiedades frente a temperatura.
+
+## 9.11 Óptica geométrica y física
+
+### 9.11.1 Óptica geométrica
+
+- Reflexión y refracción, Snell, reflexión total interna y ángulo de Brewster.
+- Espejos planos y esféricos, lentes delgadas y sistemas de lentes.
+- Convenciones de signos, ecuación de Gauss y aumentos.
+- Sistemas centrados y matrices ABCD.
+- Dioptrios, interfaces y sistemas paraxiales.
+- Instrumentos ópticos básicos: lupa, microscopio y telescopio.
+- Aberraciones como extensión y con fidelidad declarada.
+
+### 9.11.2 Óptica ondulatoria
+
+- Interferencia de dos y múltiples fuentes.
+- Young, películas delgadas, interferómetros y coherencia.
+- Difracción de Fresnel/Fraunhofer, rendija, abertura circular y redes.
+- Polarización, ley de Malus, Jones y Stokes cuando proceda.
+- Birrefringencia, retardadores y actividad óptica.
+- Dispersión cromática, velocidad de grupo y pulsos ópticos.
+- Fibra óptica y guiado modal como extensión coordinada con SignalsLab.
+
+**Visualizaciones:** diagramas de rayos editables, construcción de imágenes, matrices ABCD, frentes de onda, patrones de interferencia/difracción, distribución de intensidad, espectro, elipses de polarización, esfera de Poincaré cuando se implemente y animaciones de propagación. Las figuras deben respetar fase, coherencia, escala y condiciones de observación.
+
+## 9.12 Física moderna, cuántica, atómica, nuclear y partículas
+
+### 9.12.1 Fundamentos cuánticos
+
+- Cuantización, fotones, cuerpo negro, fotoeléctrico y Compton.
+- De Broglie, dualidad onda-partícula y principio de incertidumbre.
+- Estados, funciones de onda, normalización, operadores y observables.
+- Ecuación de Schrödinger independiente y dependiente del tiempo en sistemas abordables.
+- Pozos, barreras, oscilador armónico, túnel y potenciales por tramos.
+- Valores propios, degeneración y condiciones de contorno.
+- Superposición, evolución temporal, medición y probabilidades.
+- Espín y sistemas de dos niveles como extensión avanzada.
+
+### 9.12.2 Física atómica y molecular
+
+- Modelo de Bohr como aproximación histórica y espectros de hidrógeno.
+- Niveles, transiciones, series espectrales y reglas de selección en el alcance.
+- Estructura electrónica y orbitales atómicos a nivel declarado.
+- Espectros moleculares rotacionales/vibracionales como extensión.
+- Interacción luz-materia y absorción/emisión.
+
+### 9.12.3 Física nuclear
+
+- Estructura nuclear, defecto de masa y energía de enlace.
+- Estabilidad, modelos nucleares introductorios y valle de estabilidad.
+- Desintegración alfa, beta y gamma, actividad y semivida.
+- Reacciones, fisión, fusión y valor Q.
+- Interacción y atenuación de radiación en materia en modelos declarados.
+- Dosimetría introductoria y protección radiológica solo con fuentes y límites adecuados.
+
+### 9.12.4 Física de partículas
+
+- Familias de partículas, leptones, quarks, hadrones y bosones.
+- Carga, número bariónico/leptónico, sabor y otras cantidades conservadas.
+- Cinemática relativista de colisiones y umbrales.
+- Diagramas de interacción a nivel conceptual, sin confundirlos con cálculo exacto de amplitudes.
+- Reacciones permitidas/prohibidas según leyes de conservación.
+- Vida media, canales de desintegración y secciones eficaces cuando haya datos.
+
+### 9.12.5 Relatividad
+
+- Relatividad especial, transformaciones de Lorentz y simultaneidad.
+- Tiempo propio, dilatación temporal, contracción y composición de velocidades.
+- Cuadrivectores, energía-momento e invariantes.
+- Colisiones y umbrales relativistas.
+- Equivalencia masa-energía y dinámica relativista.
+- Introducción a espacio-tiempo y relatividad general en nivel conceptual; soluciones exactas de Einstein no se asumirán cubiertas por el motor introductorio.
+
+**Visualizaciones:** ψ(x), densidad de probabilidad, nodos y estados; niveles y transiciones; túnel y barreras; bandas; espectros; diagramas de energía-momento; diagramas espacio-tiempo y conos de luz; curvas de desintegración y balances de reacciones. La representación de una función de onda compleja deberá separar módulo, fase y densidad de probabilidad.
+
+## 9.13 Física experimental, metrología y tratamiento de datos
+
+- Magnitudes medidas, resolución, rango, calibración, trazabilidad y certificados de instrumentos.
+- Errores sistemáticos, aleatorios, resolución, deriva y sesgo.
+- Incertidumbre tipo A/B, incertidumbre combinada y expandida, propagación lineal y Monte Carlo.
+- Cifras significativas y redondeo coherente con la incertidumbre.
+- Regresión lineal/no lineal, mínimos cuadrados, ponderación y análisis de residuos.
+- Ajuste de parámetros, intervalos de confianza, correlación y detección de outliers con criterios explícitos.
+- Comparación entre modelo y experimento, residuos normalizados y pruebas de bondad de ajuste.
+- Importación de CSV y formatos científicos, unidades por columna y metadatos de adquisición.
+- Repetición de medidas, propagación de incertidumbre y registro de condiciones ambientales.
+- Diseño de experimentos, variables controladas y análisis de sensibilidad.
+- Informes de laboratorio reproducibles con datos originales, procesado y conclusiones separadas.
+
+**Visualizaciones:** puntos experimentales con barras de error, curvas ajustadas, bandas de confianza/predicción, residuos, histogramas, distribución, correlaciones, calibraciones y comparación teoría-experimento. Nunca se dibujará una línea ideal ocultando la dispersión de los datos.
+
+## 9.14 Física computacional y métodos numéricos
+
+### 9.14.1 Métodos generales
+
+- Resolución simbólica y simplificación bajo hipótesis.
+- Raíces, optimización y sistemas algebraicos.
+- Integración numérica, cuadratura adaptativa y tratamiento de singularidades.
+- EDO: Euler, Runge-Kutta, métodos adaptativos, Verlet/symplectic cuando corresponda.
+- EDP: diferencias finitas, volúmenes finitos, elementos finitos y métodos espectrales como familias, con implementación y validación separadas.
+- Álgebra lineal, autovalores, autovectores y modos.
+- Monte Carlo, muestreo, propagación de incertidumbre y análisis de sensibilidad.
+- Ajuste de parámetros, problemas inversos y regularización.
+- Estabilidad, convergencia, consistencia y estimación de error numérico.
+
+### 9.14.2 Contrato de simulación
+
+Toda simulación declarará:
+- Variables de estado y ecuaciones.
+- Condiciones iniciales y de frontera.
+- Parámetros, unidades y escalas características.
+- Método, paso temporal/espacial, tolerancias y criterio de parada.
+- Conservación esperada y magnitudes monitorizadas.
+- Convergencia y refinamiento de malla/paso.
+- Error numérico, sensibilidad e incertidumbre.
+- Coste computacional y límites.
+- Datos y versión reproducible.
+
+El sistema distinguirá error físico del modelo, error de discretización, error de integración, error de redondeo y error de datos.
+
+## 9.15 Sistema de visualización científica obligatorio
+
+**Las gráficas, dibujos, diagramas y animaciones son una parte esencial de PhysicsLab.** Cada campo tendrá visualizaciones diseñadas para explicar su física, no solo gráficas genéricas. La interfaz permitirá pasar de la ecuación a la geometría, de la geometría a la evolución temporal y de esta a los valores cuantitativos.
+
+### 9.15.1 Reglas visuales transversales
+
+- Cada figura indicará título, variables, unidades, ejes, escala, marco de referencia, condiciones y leyenda.
+- Se distinguirán hipótesis, datos medidos, curvas ajustadas, resultados calculados, referencias y predicciones.
+- Los vectores tendrán dirección, sentido y escala; los campos tendrán leyenda de magnitud y unidades.
+- Los diagramas incluirán símbolos, conectores, nodos, referencias y convenciones de signo.
+- El usuario podrá inspeccionar valores exactos y coordenadas; no se dependerá solo de una imagen.
+- Se admitirán zoom, pan, selección, cursores, anotaciones, comparación y exportación.
+- Se indicarán las escalas logarítmicas, normalizaciones, proyecciones y exageraciones geométricas.
+- Los colores no serán el único canal informativo; se usarán trazos, símbolos, etiquetas y paletas accesibles.
+- Se sincronizarán gráficas relacionadas y el instante seleccionado con la animación.
+- Las figuras de informes tendrán calidad editorial y metadatos reproducibles.
+
+### 9.15.2 Catálogo visual mínimo por campo
+
+| Campo | Gráficas, dibujos y visualizaciones obligatorias |
+|---|---|
+| Cinemática | Trayectoria 2D/3D, x(t), v(t), a(t), hodógrafa, vectores, curvatura, comparación de marcos y animación |
+| Estática | DCL editable, fuerzas y momentos, apoyos, reacciones, polígono de fuerzas y regiones de equilibrio |
+| Dinámica | DCL por cuerpo, diagramas de interacción, fuerzas vs. tiempo, respuesta temporal, fase y animación de sistemas acoplados |
+| Energía | U(x), F(x), niveles de energía, regiones permitidas, retrato de fase y balance energético |
+| Partículas/colisiones | Centro de masas, vectores de momento, impulsos, trayectorias pre/post y balance de energía |
+| Sólido rígido | Modelo 3D, ejes principales, tensor de inercia, ω/L/τ, precesión y curvas angulares |
+| Gravitación | Líneas de campo, equipotenciales, superficies de potencial, órbitas, energía y animación de masas |
+| Fluidos | Líneas de corriente, trayectorias, perfiles, mapas de presión/velocidad, secciones y campos vectoriales |
+| Elasticidad | Geometría, cargas, apoyos, mallas, deformada, tensión, deformación y curva esfuerzo-deformación |
+| Electrostática | Distribución de carga, líneas E, mapas V, equipotenciales, superficies gaussianas y perfiles por tramos |
+| Capacidad/dieléctricos | Cortes técnicos, capas, E/D/P, potencial, energía, fuerzas y mapas de campo |
+| Corriente | Diagramas de red, sentido de corriente, J/E, potencial, potencia y densidad de Joule |
+| Magnetismo | Líneas B/H, vectores, cortes, trayectorias de Lorentz, espiras y mapas de magnetización |
+| Inducción | Flujo, FEM, corriente, fuerza, potencia, campos inducidos y animación temporal |
+| Maxwell | Campos E/B/H/D sincronizados, flujo, contornos, Poynting y propagación de campos |
+| Ondas EM | Frentes de onda, E/H con fase, fasores, polarización, (z,t), espectro, reflexión/transmisión y Poynting |
+| Oscilaciones | x/v/a, fase, retrato de fase, resonancia, amplitud/fase vs. frecuencia y modos normales |
+| Ondas mecánicas | Perfiles espaciales, mapas x-t, ondas estacionarias, nodos, interferencia y animación |
+| Acústica | Presión, intensidad, dB, espectro, espectrograma, resonancias, Doppler y mapas acústicos |
+| Termodinámica | p-V, T-S, h-s, T-v, ciclos, estados, tablas y balances |
+| Calor | Redes térmicas, perfiles, mapas de temperatura, flujos y respuesta transitoria |
+| Estadística | Distribuciones, histogramas, partición, ocupación, fluctuaciones y comparación de ensambles |
+| Óptica geométrica | Diagramas de rayos, lentes, espejos, imágenes, matrices ABCD y aberraciones |
+| Óptica ondulatoria | Frentes, interferencia, difracción, intensidad, polarización, Jones/Stokes y espectro |
+| Cuántica | Función de onda compleja, módulo, fase, probabilidad, nodos, niveles y animación de evolución |
+| Atómica/nuclear | Niveles, espectros, transiciones, curvas de desintegración, balances y diagramas de reacción |
+| Partículas/relatividad | Diagramas energía-momento, cuadrivectores, espacio-tiempo, conos de luz y colisiones |
+| Materiales | Redes 3D, bandas E-k, DOS, Fermi, curvas I-V, B-H, propiedades vs. temperatura |
+| Experimental | Puntos y barras de error, ajuste, residuos, calibración, histogramas y bandas de confianza |
+| Computacional | Malla, condiciones de contorno, convergencia, mapas de error, campos, animaciones y Monte Carlo |
+
+### 9.15.3 Dibujos técnicos y diagramas
+
+Se requiere un editor/visor vectorial para:
+- DCL, esquemas de fuerzas, restricciones, poleas, apoyos y geometría de sistemas.
+- Esquemas de condensadores, conductores, dieléctricos, espiras, bobinas y fuentes.
+- Diagramas de circuitos físicos sencillos, redes y convenciones de referencia, con enlace a CircuitsLab para electrónica detallada.
+- Secciones de medios, interfaces, capas y condiciones de contorno.
+- Diagramas de rayos, lentes, espejos, interferómetros y montajes ópticos.
+- Esquemas de experimentos, sensores, instrumentos y conexiones.
+- Redes cristalinas, celdas, planos y estructuras de materiales.
+- Diagramas de energía, niveles, transiciones y reacciones.
+- Diagramas de proceso, ciclos, volúmenes de control y balances.
+
+Los elementos deberán ser seleccionables, editables cuando proceda, dimensionables, etiquetables y exportables como SVG/PDF. Si se requiere editar nodos y conectores, no se aceptará una imagen raster como sustituto.
+
+### 9.15.4 Escenas 3D y campos
+
+- Visualización de geometrías y sistemas de referencia.
+- Vectores, campos, líneas de campo, superficies equipotenciales y mapas escalares.
+- Cortes, secciones, isosuperficies, streamlines y glyphs.
+- Mallas y condiciones de contorno para simulaciones.
+- Control de cámara, capas, transparencia, escala y clipping.
+- Selección de punto para consultar magnitudes y unidades.
+- Comparación de escenas y estados temporales.
+
+La densidad de líneas y la escala de vectores no se interpretarán como magnitudes físicas si son normalizaciones visuales; se declarará el criterio de dibujo.
+
+### 9.15.5 Animaciones y controles temporales
+
+Las animaciones representarán estados calculados, no transiciones arbitrarias. Incluirán reproducir/pausar, paso, velocidad, scrubber, tiempo físico, reinicio y consulta de magnitudes. Se contemplan movimiento, colisiones, oscilaciones, propagación de ondas, rotación, campos variables, inducción, transferencia de calor, procesos y ciclos, rayos, interferencia, evolución cuántica y simulaciones numéricas.
+
+La interpolación entre pasos será identificada; no se presentará como un estado numérico resuelto. Las escalas temporales y espaciales podrán comprimirse para visualización, con indicación explícita.
+
+### 9.15.6 Gráficas, informes y exportación
+
+- Exportación de figuras vectoriales SVG/PDF y raster PNG con resolución configurable.
+- Exportación de datos CSV y formatos científicos adecuados con unidades y metadatos.
+- Guardado de diagramas editables dentro del proyecto.
+- Inclusión de figura, pie, leyenda, método, unidades, hipótesis, fuente y versión en informes.
+- Reproducción de figuras a partir del escenario guardado.
+- No usar capturas de pantalla como único medio de exportación científica.
+
+### 9.15.7 Verificación visual
+
+- Comprobar ejes, unidades, escalas, transformaciones y convenciones.
+- Contrastar vectores/campos con casos analíticos y simetrías.
+- Comprobar integrales visualizadas frente a resultados numéricos.
+- Validar la geometría de rayos, DCL, superficies, cortes y mallas.
+- Probar sincronización entre animación, gráfica y tabla.
+- Comprobar que el renderizador no altera resultados.
+- Probar exportación, accesibilidad, rendimiento y regresión visual.
+- Verificar que incertidumbre, datos ausentes y estados no soportados se representan correctamente.
+
+## 9.16 Experiencia académica y flujo de resolución
+
+El flujo común será:
+
+1. Seleccionar disciplina y subcampo o describir el fenómeno.
+2. Elegir un ejercicio oficial, una muestra canónica, un problema guiado o un escenario propio.
+3. Interpretar el enunciado: incógnitas, datos, unidades, geometría y condiciones.
+4. Dibujar/inspeccionar el sistema físico y definir ejes, signos y referencias.
+5. Declarar hipótesis y seleccionar el modelo físico.
+6. Formular ecuaciones y comprobar dimensiones.
+7. Resolver analíticamente, numéricamente o mediante una combinación.
+8. Mostrar desarrollo paso a paso, con explicación física y algebraica.
+9. Verificar por un camino independiente y revisar balances.
+10. Interpretar el resultado, comprobar órdenes de magnitud y límites.
+11. Explorar gráficas, diagramas, escenas y parámetros.
+12. Guardar la sesión, resultados, datos, evidencias y un informe reproducible.
+
+### 9.16.1 Modos de aprendizaje
+
+- **Aprender:** teoría contextual, definiciones, derivaciones, ejemplos y visualización manipulable.
+- **Practicar:** ejercicios graduados, pistas, pasos y retroalimentación.
+- **Resolver:** problema completo con procedimiento y verificación.
+- **Experimentar:** configuración de montaje, adquisición/importación, ajuste e incertidumbre.
+- **Simular:** condiciones iniciales/frontera, parámetros, método y análisis temporal/espacial.
+- **Investigar:** escenario abierto, comparación de modelos, sensibilidad y exportación.
+- **Examinar:** condiciones y formato de pruebas oficiales, sin revelar soluciones cuando el modo lo prohíba.
+
+### 9.16.2 Corrector físico
+
+El corrector distinguirá:
+- Resultado numérico incorrecto.
+- Unidad o dimensión incorrecta.
+- Convención de signo o dirección equivocada.
+- Hipótesis física incompatible.
+- Ley física mal seleccionada.
+- Procedimiento incompleto o inválido.
+- Error algebraico o de cálculo.
+- Aproximación aplicada fuera de su dominio.
+- Redondeo prematuro o cifras significativas incorrectas.
+- Resultado correcto por camino no justificado.
+- Resultado no verificable por falta de datos.
+
+No marcará como correcto un resultado que coincida por casualidad si el razonamiento contradice el modelo. Admitirá expresiones equivalentes, cambios de unidades y métodos alternativos válidos.
+
+## 9.17 Fuentes académicas y trazabilidad de ejercicios
+
+- Cada ejercicio tendrá identificador, fuente, edición, página, convocatoria, apartado y estado de transcripción.
+- Se separarán ejercicios oficiales, ejercicios de libros, ejemplos docentes y ejercicios originales generados por reglas.
+- La solución oficial será un oráculo para el caso concreto, no prueba de universalidad.
+- Los enunciados, figuras y soluciones se conservarán con sus derechos y límites de uso.
+- Los problemas de M. Net, exámenes UPC y módulos de fotónica se vincularán a las áreas pertinentes sin duplicar la fuente.
+- La matriz ejercicio→operación→modelo→visualización→test→evidencia será consultable.
+- Un enunciado ambiguo se marcará y no se usará como caso dorado hasta resolver la ambigüedad.
+
+## 9.18 Interoperabilidad y formatos
+
+- CSV/TSV para medidas y series tabulares con esquema de unidades.
+- JSON versionado para peticiones, escenarios y resultados.
+- SVG/PDF/PNG para figuras y diagramas.
+- HDF5/NetCDF cuando el tamaño y estructura de datos científicos lo justifiquen.
+- VTK/VTU u otro formato de malla interoperable cuando se incorporen campos numéricos 2D/3D.
+- Formatos de datos experimentales y espectrales con metadatos y unidades.
+- Exportación de expresiones LaTeX y tablas de resultados.
+- Importación con validación de esquema, unidades, valores finitos y procedencia.
+
+La interoperabilidad no autoriza a interpretar automáticamente un archivo ambiguo. Se mostrará una vista previa del mapeo de columnas, magnitudes y unidades antes de procesar.
+
+## 9.19 Arquitectura de producto e interfaz
+
+- PhysicsLab estará integrado en AcademicCore y reutilizará Learn, Practice, documentos, unidades comunes, resultados, evaluación y persistencia.
+- La interfaz tendrá navegación por disciplina, subcampo, modelo, ejercicio y visualización.
+- La experiencia debe evolucionar hacia la arquitectura nativa de AcademicCore; la migración PySide6/Qt Quick-QML seguirá el roadmap general y no se confundirá con el motor físico.
+- Los motores serán independientes de la UI; las vistas consumirán resultados tipados y datos de visualización, no leerán internals de funciones.
+- Las gráficas y diagramas compartirán una capa de presentación científica reutilizable, con adaptadores específicos por disciplina.
+- Las operaciones largas mostrarán progreso, cancelación segura y estado.
+- Se conservarán configuraciones, ejecuciones, figuras y trazas en proyectos reproducibles.
+- No se exigirá conexión a servicios externos ni API keys para el núcleo determinista y científico.
+
+## 9.20 Requisitos no funcionales
+
+- Determinismo cuando el método y la semilla lo permitan.
+- Precisión y tolerancias documentadas por operación.
+- Rendimiento escalable y cancelación de simulaciones.
+- Separación entre cálculo, presentación y persistencia.
+- Seguridad al importar datos y procesar archivos.
+- Accesibilidad, internacionalización y claridad de unidades.
+- Compatibilidad Windows y empaquetado coherente con AcademicCore.
+- Logs científicos sin pérdida de información crítica.
+- Versionado de modelos, constantes, datos y formatos.
+- Reproducibilidad de resultados y figuras.
+- Manejo explícito de errores, singularidades, divergencias y datos fuera de dominio.
+
+## 9.21 Fronteras con otros laboratorios
+
+- **MathLab:** álgebra, cálculo, ecuaciones diferenciales, integración, matrices y análisis numérico genérico. PhysicsLab define el modelo físico y consume esas capacidades; MathLab no importa PhysicsLab.
+- **CircuitsLab:** diseño y análisis detallado de circuitos eléctricos/electrónicos, componentes, redes y dispositivos. PhysicsLab cubre las leyes físicas de carga, campo, conducción, magnetismo e inducción.
+- **SignalsLab:** tratamiento de señales, transformadas y sistemas de señal. PhysicsLab cubre la propagación física de ondas y su interacción con medios; el procesado de señales se delega.
+- **DigitalLab:** lógica y sistemas digitales; solo se conecta cuando una práctica física requiera instrumentación o adquisición digital.
+- **AerospaceLab:** dinámica orbital de misión, subsistemas y telecomunicaciones espaciales. PhysicsLab proporciona fundamentos físicos reutilizables; AerospaceLab es dueño del flujo de ingeniería aeroespacial.
+- Los contratos entre laboratorios serán explícitos, tipados y versionados. No se duplicará un motor bajo otro nombre.
+
+## 9.22 Verificación y validación por niveles
+
+Se aplicarán niveles diferenciados:
+- **V0 — contrato:** entradas, salidas, unidades, errores y datos requeridos.
+- **V1 — fórmula:** identidades, límites y casos analíticos.
+- **V2 — oráculo independiente:** segunda implementación o principio físico independiente.
+- **V3 — casos oficiales:** comparación con soluciones publicadas o exámenes originales.
+- **V4 — numérico:** convergencia, refinamiento de paso/malla y estabilidad.
+- **V5 — propiedades físicas:** conservación, simetrías, positividad, reciprocidad y balances.
+- **V6 — dominio:** barridos de parámetros, singularidades, casos límite y regímenes.
+- **V7 — mutación:** capacidad de detectar errores introducidos deliberadamente.
+- **V8 — visual:** representación, unidades, geometría, exportación y sincronización.
+- **V9 — experimental:** contraste con datos medidos y su incertidumbre cuando existan.
+
+Una operación no heredará el nivel de otra. Un test interno no es certificación; un caso oficial no valida todos los regímenes; una visualización correcta no prueba el cálculo subyacente.
+
+### 9.22.1 Verificadores por disciplina
+
+- Mecánica: energía/momento/momento angular, dinámica directa vs. integración y soluciones de referencia.
+- Fluidos: continuidad, balances, soluciones canónicas y convergencia de malla.
+- Electromagnetismo: Gauss, Ampère, Faraday, continuidad de carga, condiciones de contorno y Poynting.
+- Ondas: ecuación de onda, relaciones de dispersión, energía, condiciones de contorno y espectro.
+- Termodinámica: balances de masa/energía/entropía, ecuaciones de estado y límites reversibles.
+- Óptica: trazado de rayos vs. matrices, Fresnel, conservación de energía y patrones analíticos.
+- Cuántica: normalización, ortogonalidad, valores propios, probabilidades y límites clásicos.
+- Física estadística: normalización de distribuciones, límites termodinámicos y relaciones entre ensambles.
+- Experimental: residuos, incertidumbre, calibración y recuperación de parámetros sintéticos conocidos.
+
+## 9.23 Matriz maestra y control de cobertura
+
+Cada requisito atómico debe registrar:
+- ID estable.
+- Disciplina y subdisciplina.
+- Descripción y alcance exacto.
+- Modelo y ecuaciones.
+- Datos, constantes y procedencia.
+- Estado de implementación.
+- Nivel de verificación/validación.
+- Ruta de UI y flujo académico.
+- Gráficas, dibujos y visualizaciones asociadas.
+- Ejercicios y referencias.
+- Tests, oráculos, tolerancias y limitaciones.
+- Responsable de integración y dependencias.
+
+Las cifras históricas de 138, 149, 196 o 198 elementos mencionadas en documentos distintos no se combinarán como si midieran la misma unidad. Antes de declarar cobertura global se normalizarán operaciones, alias, motores universales, casos de examen y entradas de UI en un catálogo canónico.
+
+## 9.24 Priorización por oleadas
+
+1. **Oleada 0 — reconciliación:** catálogo canónico, estado real, dependencias, trazabilidad y corrección de documentación histórica.
+2. **Oleada 1 — núcleo común:** contratos, unidades, constantes, hipótesis, procedimientos, corrector y resultados tipados.
+3. **Oleada 2 — cobertura física fundamental:** cerrar lagunas en mecánica, electromagnetismo, termodinámica, ondas y óptica; reutilizar motores ya existentes.
+4. **Oleada 3 — visualización científica:** gráficas por disciplina, DCL, campos, rayos, ciclos, animaciones y paneles coordinados conectados a datos reales.
+5. **Oleada 4 — experimentación y simulación:** datos experimentales, incertidumbre, EDO/EDP, convergencia y modelos numéricos.
+6. **Oleada 5 — física moderna y materiales:** ampliar modelos cuánticos, estadísticos, nucleares, relativistas y de estado sólido con límites claros.
+7. **Oleada 6 — validación externa:** casos publicados, oráculos independientes, referencias experimentales y revisión técnica de modelos avanzados.
+
+No se añadirá un motor nuevo si una capacidad existente no está inventariada, expuesta, explicada y validada primero, salvo que sea una dependencia demostrada.
+
+## 9.25 Escenarios y problemas de referencia
+
+Se definen familias de escenarios integradores:
+- **P-01 Mecánica de sistema acoplado:** poleas, bloques, rozamiento, tensiones, energía y pérdida de contacto.
+- **P-02 Dinámica 2D/3D:** trayectoria, marcos, fuerza variable y comparación Newton-energía.
+- **P-03 Sólido rígido:** rodadura, inercia, torque, energía y precesión.
+- **P-04 Gravitación:** campo/potencial, órbita, energía y perturbación.
+- **P-05 Fluido:** hidrostática, continuidad, Bernoulli, viscosidad y pérdidas.
+- **P-06 Electrostática multicapa:** cargas, conductores, dieléctricos, Gauss, potencial y fuerza.
+- **P-07 Red de corriente continua:** Kirchhoff, potencia, resistividad y calentamiento.
+- **P-08 Magnetismo e inducción:** trayectoria de carga, flujo, FEM, corriente y balance energético.
+- **P-09 Maxwell y onda EM:** campos, polarización, interfaz, Poynting y propagación.
+- **P-10 Oscilador forzado:** transitorio, resonancia, fase, energía y factor Q.
+- **P-11 Acústica:** fuente móvil, Doppler, resonancia y espectro.
+- **P-12 Ciclo termodinámico:** estados, p-V, T-S, trabajo, calor y entropía.
+- **P-13 Transferencia de calor:** conducción/convección/radiación y respuesta transitoria.
+- **P-14 Óptica geométrica:** sistema de lentes, rayos, imagen y matrices ABCD.
+- **P-15 Interferencia/difracción:** coherencia, patrón espacial y distribución de intensidad.
+- **P-16 Cuántica 1D:** pozo, barrera, estados, normalización y túnel.
+- **P-17 Física atómica/nuclear:** niveles, espectro, desintegración y balance energético.
+- **P-18 Relatividad:** cuadrimomento, colisión y umbral.
+- **P-19 Material semiconductor:** bandas, Fermi, portadores y temperatura.
+- **P-20 Laboratorio experimental:** medidas, ajuste, incertidumbre y contraste con modelo.
+
+Cada escenario tendrá una formulación reproducible, datos, hipótesis, solución de referencia, tolerancias, pruebas y visualizaciones esperadas.
+
+## 9.26 Requisitos iniciales estables de PhysicsLab
+
+Los siguientes IDs amplían el registro y deben mantenerse estables. Son objetivos de especificación, no afirmaciones de implementación.
+
+| ID | Requisito | Prioridad |
+|---|---|---|
+| PHY-CORE-001 | Modelo físico versionado con geometría, condiciones, hipótesis y unidades | P0 |
+| PHY-CORE-002 | Catálogo de constantes y convenciones trazables | P0 |
+| PHY-CORE-003 | Contrato único de resultados, trazas, avisos e incertidumbre | P0 |
+| PHY-CORE-004 | Corrector que diagnostica error físico, dimensional, algebraico y de procedimiento | P0 |
+| PHY-MEC-001 | Cinemática vectorial y marcos de referencia | P0 |
+| PHY-MEC-002 | Estática y DCL editable | P0 |
+| PHY-MEC-003 | Dinámica newtoniana y sistemas acoplados | P0 |
+| PHY-MEC-004 | Trabajo, energía, potenciales y estabilidad | P0 |
+| PHY-MEC-005 | Sistemas de partículas, colisiones y momento | P1 |
+| PHY-MEC-006 | Sólido rígido, tensor de inercia y rotación 3D | P1 |
+| PHY-GRA-001 | Campo, potencial y dinámica gravitatoria | P1 |
+| PHY-FLU-001 | Hidrostática e hidrodinámica con hipótesis | P1 |
+| PHY-FLU-002 | Viscosidad, pérdidas y perfiles de flujo | P2 |
+| PHY-ELC-001 | Cargas, campo, potencial y Gauss | P0 |
+| PHY-ELC-002 | Conductores, dieléctricos y condiciones de contorno | P0 |
+| PHY-ELC-003 | Capacidad, energía y fuerzas | P0 |
+| PHY-COR-001 | Corriente, conducción y redes DC | P0 |
+| PHY-MAG-001 | Lorentz, Biot-Savart y Ampère | P0 |
+| PHY-IND-001 | Faraday-Lenz, inductancia y balances energéticos | P0 |
+| PHY-MAX-001 | Maxwell, potenciales y continuidad | P1 |
+| PHY-MAX-002 | Ondas EM, polarización, medios y Poynting | P1 |
+| PHY-WAV-001 | Osciladores, amortiguamiento y resonancia | P0 |
+| PHY-WAV-002 | Ondas mecánicas, estacionarias y dispersión | P1 |
+| PHY-ACU-001 | Acústica, Doppler, espectro y resonadores | P1 |
+| PHY-TER-001 | Estados, procesos y primer principio | P0 |
+| PHY-TER-002 | Segundo principio, entropía y ciclos | P0 |
+| PHY-CAL-001 | Conducción, convección y radiación térmica | P1 |
+| PHY-STA-001 | Distribuciones y fundamentos de mecánica estadística | P2 |
+| PHY-OPT-001 | Óptica geométrica y matrices ABCD | P0 |
+| PHY-OPT-002 | Interferencia, difracción y polarización | P1 |
+| PHY-QNT-001 | Estados, Schrödinger y problemas cuánticos 1D | P1 |
+| PHY-ATM-001 | Niveles y espectros atómicos/moleculares | P2 |
+| PHY-NUC-001 | Desintegración, reacciones y energía de enlace | P2 |
+| PHY-PAR-001 | Partículas y leyes de conservación | P2 |
+| PHY-REL-001 | Relatividad especial y cuadrivectores | P1 |
+| PHY-MAT-001 | Bandas, portadores y materiales semiconductores | P1 |
+| PHY-EXP-001 | Incertidumbre, calibración y propagación | P0 |
+| PHY-EXP-002 | Regresión, residuos y comparación teoría-experimento | P0 |
+| PHY-CMP-001 | Integradores y análisis de convergencia | P1 |
+| PHY-CMP-002 | Solución numérica de campos/EDP por métodos declarados | P2 |
+| PHY-VIS-001 | Motor de gráficas científicas con inspección y exportación | P0 |
+| PHY-VIS-002 | Editor/visor de dibujos técnicos y diagramas físicos | P0 |
+| PHY-VIS-003 | Visualización 2D/3D de campos, geometrías y mallas | P1 |
+| PHY-VIS-004 | Animación temporal sincronizada con datos calculados | P1 |
+| PHY-VIS-005 | Paneles coordinados y layouts reproducibles | P1 |
+| PHY-VIS-006 | Pruebas visuales, científicas, accesibles y de rendimiento | P0 |
+| PHY-VIS-007 | Visualización de incertidumbre, dispersión y residuos | P1 |
+| PHY-ACA-001 | Flujo de aprendizaje, práctica, resolución y laboratorio | P0 |
+| PHY-ACA-002 | Trazabilidad de ejercicios oficiales y fuentes | P0 |
+| PHY-INT-001 | Interoperabilidad de datos, figuras y escenarios | P1 |
+
+Prioridades: P0 = cimientos y requisitos sin los que el laboratorio no cumple su función; P1 = núcleo profesional/académico; P2 = capacidades avanzadas que requieren datos, modelos o infraestructura adicional.
+
+## 9.27 Criterios globales de aceptación y mantenimiento
+
+PhysicsLab no se considerará completo por acumular un número alto de calculadoras. Se exigirá:
+
+- Cobertura por disciplina y subdisciplina, con huecos explícitos.
+- Una sola definición canónica de cada operación y alias controlados.
+- Hipótesis, unidades, constantes y convenciones visibles y validadas.
+- Procedimientos físicos y matemáticos correctos, no solo resultado final.
+- Segundo camino de verificación verdaderamente independiente.
+- Casos oficiales y referencias con trazabilidad de fuente y alcance.
+- Pruebas de límites, singularidades, regímenes y datos inválidos.
+- Gráficas, dibujos y animaciones conectados a los datos del motor y verificados.
+- Incertidumbre y limitaciones comunicadas correctamente.
+- Integración en Learn/Practice/documentos y persistencia reproducible.
+- Documentación sincronizada con código, matrices, tests y UI.
+
+Toda implementación deberá actualizar simultáneamente:
+1. Especificación del campo.
+2. Catálogo canónico de operaciones y modelos.
+3. Matriz de cobertura y estado.
+4. Contratos y documentación de API.
+5. Tests y oráculos independientes.
+6. Muestras y ejercicios.
+7. Rutas UI y visualizaciones.
+8. Informes y changelog.
+
+Un requisito no pasará a IMPLEMENTADO por existir una función con nombre similar; no pasará a VALIDADO por tener solo tests internos; no pasará a CERTIFICADO por una muestra o un examen aislado. Los estados y las evidencias serán por requisito y por régimen físico.
+
+**Resultado esperado:** PhysicsLab será un laboratorio integrado y multidisciplinar de física, capaz de conectar teoría, procedimiento, cálculo, experimentación, simulación y visualización. Cada disciplina tendrá profundidad propia, instrumentos gráficos adecuados y rigor científico verificable, sin confundir amplitud de la especificación con madurez real de implementación.
+
+
+---
+
+# 9.28 Auditoría de implementación existente y límites reales (2026-12-11)
+
+Esta sección se ha contrastado con el árbol y los archivos de código de la rama de PhysicsLab, no solo con títulos de documentación. Es una fotografía de auditoría estática: **no se han ejecutado tests en esta revisión**. La presencia de una función, test o gate no equivale por sí sola a certificación integral de toda la disciplina.
+
+## 9.28.1 Capacidades físicas ya presentes
+
+| Área | Evidencia localizada | Lectura correcta del estado |
+|---|---|---|
+| Electromagnetismo clásico y Maxwell | `physics/maxwell_ones.py`, `electromagnetisme_motor.py`, `electrostatica.py`, `camp_magnetic.py`, `induccio_magnetica.py` | Hay motores para Maxwell, campos, ondas, inducción, Poynting y problemas electromagnéticos. No debe reescribirse como si no existiera. |
+| Ondas EM, polarización y pulsos | `ones_electromagnetiques_cw.py`, `ones_electromagnetiques_pulsades.py`, `ones_electromagnetiques_motor.py` | Cobertura sustancial de ondas armónicas y pulsadas, campos fasoriales/temporales, polarización, retardo, sensores y reflexiones. |
+| Medios materiales y pérdidas | `medis_dielectrics_magnetics.py`, `medis_amb_perdues.py` | Hay modelos de dieléctricos, conductores, pérdidas, profundidad pelicular, impedancia compleja, Fresnel y balances de potencia. |
+| Incidencia y guías | `guies_dones_i_incidencia.py` | Hay incidencia oblicua, contornos y guías rectangulares metálicas / estructuras tipo slab. No se debe inferir de ello un solver completo de fibra óptica o de guías dieléctricas arbitrarias. |
+| Óptica | `optica_geometrica_abcd.py`, `optica_ondulatoria.py` | Hay Snell, reflexión total, lentes, ABCD, interferencia, películas, difracción, redes, Malus y Brewster. |
+| Física cuántica y estado sólido básico | `physics/cuantica_estat_solid.py` | Hay Planck, fotoeléctrico, Compton, De Broglie, Schrödinger 1D, túnel, Fermi-Dirac, dopaje y conductividad en un modelo simplificado. |
+| Materiales semiconductores | `circuits/circuits/fisica_semiconductores.py` | Hay tabla de Si, Ge y GaAs; gap, Nc/Nv/ni, Varshni, portadores, Fermi-Dirac degenerado, dopaje, cristales SC/BCC/FCC/diamante, índices de Miller, unión PN, perfil de carga y diagrama de bandas SVG. |
+| Física de dispositivos | `circuits/circuits/calc_dispositivos.py`, `calc_dispositivos_fisica.py`, `fisica_semiconductores.py` | Hay cálculos de unión PN, potenciales, vaciamiento, MOS, transporte y parámetros de dispositivos, con límites explícitos en los modelos. |
+| Optoelectrónica | `circuits/circuits/optoelectronica.py` | Hay heterouniones, relación Eg-longitud de onda, LED, láser, fotodiodos/APD, responsividad, ruido, NEP y células solares. Hay UI específica en `ui/optoelectronica.py`. |
+| Dispositivos circuitales | Gates F8-H, F8-I, F8-J y F8-K; tests asociados | Hay modelos y análisis circuitales de diodos, BJT, MOSFET, JFET y variantes. Los límites de cada gate siguen siendo vinculantes. |
+| Ejercicios EAFO | `tests/test_physics_examenes_parciales_eafo.py`, `...finales_eafo.py`, `...reevaluaciones_eafo.py` | Existe un corpus de pruebas basado en exámenes EAFO. Es evidencia de cobertura de problemas seleccionados, no un sustituto de un mapa completo del temario. |
+
+## 9.28.2 Huecos de integración y afirmaciones que no deben hacerse
+
+1. **PhysicsLab y CircuitsLab están separados en el código.** La UI `ui/physics_lab.py` expone grupos de física general, Maxwell, óptica y semiconductores básicos; la UI de láser, fotodetector, célula solar y otras capacidades optoelectrónicas se encuentra en la parte de ingeniería/circuitos. La especificación debe mostrar esa frontera y permitir navegación e intercambio de modelos sin duplicar fórmulas.
+2. **El gap ya existe, pero no es un modelo completo de materiales.** El código calcula Eg y su relación con longitud de onda, y lo usa en bandas, portadores, heterouniones y LED. No hay que crear una segunda calculadora de Eg. Sí falta un modelo común, versionado y extensible de propiedades de materiales, composición, temperatura, incertidumbre y procedencia.
+3. **La cristalografía existente no equivale a ciencia de materiales completa.** `calc_cristal` cubre redes y planos de algunas estructuras; no cubre por sí solo diagramas de fase, defectos, difusión, dislocaciones, transformaciones, tratamientos, fractura, fatiga, creep, películas delgadas ni caracterización integral.
+4. **Los modelos de dispositivos tienen fronteras concretas.** F8-K documenta MOSFET Level 1, JFET cuadrático y diodos Zener/LED/Schottky/fotodiodo para punto de operación DC; declara fuera transitorio, capacitancias de unión, ruido, temperatura, BSIM/RF y dinámica óptica. F8-J certifica análisis AC de pequeña señal con diodo/BJT, pero declara MOSFET como elemento no soportado por ese camino. No presentar el conjunto como simulador universal de dispositivos.
+5. **No se ha localizado un motor de litografía ni de fabricación de obleas.** La búsqueda de código y rutas no encontró un dominio dedicado a litografía, ASML/EUV, resistencias fotosensibles, exposición, overlay, OPC o integración de proceso. Es un hueco real de especificación e implementación.
+6. **No se ha identificado un solver integral de fibra óptica.** La guía tipo slab y la óptica general son cimientos reutilizables; modos LP/HE/TE/TM de fibra, V-number, dispersión modal/material/de guía, pérdidas, acoplo y presupuesto óptico requieren cobertura explícita y verificación.
+7. **F8-A no es el motor de física de dispositivos.** F8-A es una base de conocimiento y reconocimiento de conceptos de circuitos cuyo propio gate excluye modelos semiconductores y solvers. No debe usarse como prueba de cobertura de física de materiales ni de fabricación.
+
+## 9.28.3 Reglas de estado
+
+- **EXISTENTE-CÓDIGO:** existe implementación identificable; todavía hay que asociar cada requisito con tests, límites y verificación.
+- **PARCIAL-CÓDIGO:** existe un caso, modelo o régimen, pero no la familia completa.
+- **DOCUMENTADO-SIN-CÓDIGO:** la teoría está especificada, pero no hay implementación identificada.
+- **PENDIENTE:** no se encontró implementación ni especificación suficiente.
+- **CERTIFICADO:** solo se admite cuando el gate correspondiente y sus evidencias cubren exactamente el requisito y régimen indicado.
+
+Los estados se asignarán a requisitos atómicos, nunca a una disciplina completa por extrapolación.
+
+---
+
+# 9.29 Reparto canónico: dónde vive cada teoría
+
+PhysicsLab no absorberá toda la electrónica por el hecho de que sus fundamentos sean físicos. Se establecen las siguientes responsabilidades:
+
+| Contenido | Laboratorio propietario | Relación / frontera |
+|---|---|---|
+| Electrostática, magnetostática, inducción y Maxwell | PhysicsLab | Física fundamental de campos y medios. |
+| Ondas EM, polarización, reflexión, refracción, Poynting y radiación | PhysicsLab | Fundamentos de propagación y energía. |
+| Óptica física, coherencia, interferencia, difracción y óptica de imagen | PhysicsLab | Base física de fotónica y litografía óptica. |
+| Estado sólido, estructura de bandas, Eg, Fermi, portadores, dopaje y transporte microscópico | PhysicsLab | Modelo constitutivo que consumen los modelos de dispositivos. |
+| Ciencia e ingeniería de materiales | PhysicsLab, dominio PHY-MAT | Propiedades y comportamiento físico de sólidos, películas y materiales funcionales. |
+| Física de fabricación: deposición, difusión, implantación, oxidación, litografía, grabado y CMP | PhysicsLab, dominio PHY-FAB | Teoría física y modelos de proceso; no es una práctica obligatoria. |
+| Diodos, BJT, MOSFET, JFET, HEMT y dispositivos como componentes | CircuitsLab | Modelos terminales, regiones de operación, punto Q, pequeña señal y circuito. La física microscópica se referencia desde PhysicsLab. |
+| Amplificadores, redes, filtros, osciladores, RF y simulación de circuitos | CircuitsLab | No duplicar en PhysicsLab. |
+| LED, láser, fotodiodo, APD y célula solar: física de generación/recombinación y conversión | PhysicsLab para el modelo físico; CircuitsLab para el modelo eléctrico y su uso en redes | Un único modelo material/dispositivo compartido, dos vistas de dominio. |
+| Fibra óptica, guías dieléctricas, moduladores y enlaces ópticos | PhysicsLab para electromagnetismo/fotónica; SignalsLab/AerospaceLab para sistemas y enlace cuando corresponda | La frontera se decide por nivel físico frente a sistema. |
+| Arquitectura de conocimiento de circuitos F8-A | CircuitsLab | No es propietario de la física de semiconductores ni de litografía. |
+
+**Regla de dependencia:** PhysicsLab puede proporcionar propiedades físicas, ecuaciones constitutivas y modelos de materiales a CircuitsLab. CircuitsLab puede consumirlos para resolver componentes y circuitos. No se crearán dos fuentes independientes de Eg, movilidad, permitividad, temperatura o parámetros de material.
+
+---
+
+# 9.30 Ciencia e ingeniería de materiales (PHY-MAT)
+
+El alcance debe ir más allá de la tabla de semiconductores. Incluirá materiales metálicos, cerámicos, polímeros, semiconductores, dieléctricos, magnéticos, superconductores, compuestos, materiales ópticos, materiales 2D y nanomateriales.
+
+## 9.30.1 Estructura y cristalografía
+- Redes de Bravais, celdas unidad, sistemas cristalinos y factores de empaquetamiento.
+- SC, BCC, FCC, HCP, diamante, zincblenda, wurtzita, perovskitas y estructuras relevantes.
+- Índices de Miller y Miller-Bravais, planos, direcciones, espaciados interplanares, densidades lineales/superficiales/volumétricas.
+- Factor de estructura, difracción de rayos X, ley de Bragg, selección de reflexiones y estimación de parámetros de red.
+- Materiales monocristalinos, policristalinos, amorfos, texturas y orientación.
+- Anisotropía cristalina y propiedades tensoriales.
+
+## 9.30.2 Defectos, difusión y microestructura
+- Vacantes, intersticiales, sustitucionales, impurezas, dislocaciones, defectos de línea/superficie/volumen y límites de grano.
+- Concentración de defectos en equilibrio y energía de formación.
+- Difusión de Fick I/II, difusión dependiente de temperatura, Arrhenius, perfiles y profundidad de difusión.
+- Difusión intersticial/sustitucional, mecanismos, difusión en superficie y fronteras de grano.
+- Nucleación, crecimiento, recristalización, recuperación y tamaño de grano.
+- Relación microestructura-propiedad y límites de los modelos efectivos.
+
+## 9.30.3 Diagramas de fase y transformaciones
+- Sistemas de uno y varios componentes, solubilidad, fases y regiones.
+- Diagramas binarios, regla de la palanca, líneas liquidus/solidus/solvus y eutéctico/eutectoide/peritéctico.
+- Transformaciones, cinética, nucleación y crecimiento; diagramas TTT/CCT cuando proceda.
+- Tratamientos térmicos, temple, revenido, recocido y endurecimiento por precipitación.
+- Equilibrio frente a cinética: no inferir microestructura final solo desde el diagrama de equilibrio.
+
+## 9.30.4 Propiedades mecánicas y térmicas
+- Elasticidad lineal, ley de Hooke generalizada, tensores de esfuerzo/deformación y constantes elásticas.
+- Plasticidad, fluencia, endurecimiento, dislocaciones y curvas tensión-deformación.
+- Dureza, tenacidad, fractura, fatiga, creep, pandeo y mecanismos de fallo.
+- Expansión, capacidad calorífica, conductividad y difusividad térmica; anisotropía y contacto térmico.
+- Materiales compuestos, reglas de mezclas, laminados y orientación de fibras.
+
+## 9.30.5 Propiedades eléctricas, magnéticas y ópticas
+- Conductividad, resistividad, movilidad, Hall, permitividad compleja, pérdidas y ruptura dieléctrica.
+- Diamagnetismo, paramagnetismo, ferromagnetismo, ferrimagnetismo, antiferromagnetismo, histéresis y dominios.
+- Superconductividad: transición, efecto Meissner, campos críticos y modelos constitutivos con límites.
+- Absorción, transmisión, reflexión, índice complejo, dispersión, birrefringencia, electroóptica y magnetoóptica.
+- Relación entre composición, estructura, defectos, temperatura y propiedades medidas.
+
+## 9.30.6 Caracterización y selección
+- XRD, SEM, TEM, AFM, espectroscopia, elipsometría, perfilometría, cuatro puntas, Hall, DSC/TGA y ensayos mecánicos.
+- Ajuste de parámetros, incertidumbre, calibración, resolución, sensibilidad y limitaciones instrumentales.
+- Selección multicriterio de material según requisitos térmicos, eléctricos, ópticos, mecánicos, coste y proceso.
+- Biblioteca de materiales con composición, fase, proceso, temperatura, rango de validez, fuente, incertidumbre y versión.
+
+**Visualizaciones:** celdas 3D y planos Miller; difractogramas XRD; diagramas de fase; curvas esfuerzo-deformación; perfiles de difusión; curvas B-H; bandas y DOS; mapas de propiedades y comparativas con incertidumbre.
+
+---
+
+# 9.31 Física del estado sólido y semiconductores (PHY-SEM)
+
+Esta familia será el puente entre física cuántica, materiales, fotónica y electrónica de dispositivos.
+
+## 9.31.1 Estructura electrónica
+- Potenciales periódicos, teorema de Bloch, red recíproca y zonas de Brillouin.
+- Modelo de electrones casi libres y tight-binding como niveles de aproximación.
+- Bandas permitidas/prohibidas, curvatura, masa efectiva, extremos directos/indirectos y alineación de bandas.
+- Estructura E(k), densidad de estados 1D/2D/3D y densidad conjunta de estados.
+- Fermi-Dirac, potencial químico, nivel de Fermi, estadística de Boltzmann y transición degenerada/no degenerada.
+- Gap dependiente de temperatura y composición; Varshni y modelos alternativos con dominio declarado.
+- Aleaciones, bowing parameter, heteroestructuras y offsets de banda.
+
+## 9.31.2 Portadores y transporte
+- Electrones y huecos, concentración intrínseca/extrínseca, neutralidad y ley de acción de masas.
+- Dopantes donadores/aceptores, ionización incompleta, freeze-out, régimen extrínseco e intrínseco.
+- Movilidad, dispersión por fonones/impurezas, conductividad, resistividad y dependencia térmica.
+- Ecuación de deriva-difusión, relación de Einstein, corrientes de deriva y difusión.
+- Continuidad de portadores, recombinación/generación SRH, radiativa y Auger.
+- Longitud/tiempo de difusión, cuasi-niveles de Fermi y no equilibrio.
+- Efectos Hall, magnetorresistencia y transporte en campos.
+- Límites de movilidad, alta inyección, degeneración y transporte balístico cuando se modele.
+
+## 9.31.3 Uniones y heteroestructuras
+- Unión PN abrupta/gradual, equilibrio, potencial interno, región de vaciamiento y Poisson.
+- Polarización directa/inversa, capacitancia de unión, ruptura Zener/avalancha y recombinación.
+- Heterouniones tipo I/II/III, regla de Anderson y límites de afinidad electrónica, alineación y confinamiento.
+- Pozos cuánticos, barreras, superredes y túnel resonante.
+- Contactos metal-semiconductor, Schottky, óhmicos y resistencia de contacto.
+- Interfaces, estados superficiales, trampas, carga fija y estados de interfaz.
+
+## 9.31.4 Optoelectrónica desde la física del sólido
+- Transiciones interbanda directas/indirectas, absorción, emisión espontánea/estimulada y recombinación.
+- Coeficientes de absorción, profundidad óptica, generación de pares electrón-hueco y respuesta espectral.
+- Excitones y confinamiento cuántico cuando el modelo sea apropiado.
+- Emisión radiativa/no radiativa, eficiencia cuántica interna/externa y extracción.
+- Fotoconductividad, fotovoltaico, fotodiodo, APD, LED y láser como familias físicas.
+- Fotodetectores: responsividad, eficiencia cuántica, corriente oscura, ruido shot/térmico, NEP y ancho de banda.
+- Célula solar: generación, recombinación, curva I-V, VOC, ISC, factor de forma, MPP y eficiencia.
+
+## 9.31.5 E_gap: fuente única de verdad
+El gap (E_g) ya aparece en el código existente y **no se implementará como una calculadora aislada duplicada**. Debe convertirse en una propiedad canónica de material con:
+- valor y unidad, temperatura, composición y fase;
+- tipo de gap (directo/indirecto) y puntos de banda relevantes;
+- dependencia con temperatura y composición, modelo usado y parámetros;
+- incertidumbre, procedencia bibliográfica y versión;
+- relación con (lambda_g = hc/E_g), absorción y emisión;
+- compatibilidad entre la misma ficha de material usada por PhysicsLab, LED/láser/fotodiodo y modelos circuitales.
+
+Se reconciliarán las fuentes actuales: tabla `MATERIALES` de `fisica_semiconductores.py`, constantes/valores de `calc_dispositivos.py` y funciones de `optoelectronica.py`. Las discrepancias de valores de libro, modelos de (n_i) y convenciones no se ocultarán: se versionarán y mostrarán.
+
+**Visualizaciones:** E(k), bandas 1D/2D, DOS, nivel de Fermi, ocupación, bandas de unión PN y heterounión, perfil de potencial/campo/carga, recombinación, espectros de absorción/emisión y curvas I-V.
+
+---
+
+# 9.32 Microfabricación, tecnología de semiconductores y litografía (PHY-FAB)
+
+La fabricación de circuitos integrados y dispositivos se incluye como teoría físico-tecnológica avanzada de PhysicsLab. Se cubrirá de forma neutral respecto al fabricante; ASML es un referente industrial de sistemas de litografía, no una dependencia ni una API del producto. **No se exige una práctica física de sala limpia ni un simulador industrial de producción para declarar cubierta la teoría.**
+
+## 9.32.1 Flujo de fabricación de una oblea
+- Sustrato, crecimiento de monocristal, lingote, corte, lapeado, pulido y limpieza.
+- Oxidación térmica, nitruración y formación de dieléctricos.
+- Deposición PVD, CVD, PECVD, LPCVD y ALD; conformalidad, cobertura, tasa y uniformidad.
+- Fotolitografía, grabado húmedo/seco, plasma, RIE/DRIE y selectividad.
+- Implantación iónica, energía/dosis/profundidad, canalización y recocido/activación.
+- Difusión, epitaxia, deposición de metales, siliciuros, contactos y metalización.
+- CMP, planarización, limpieza, contaminación y control de partículas.
+- Integración FEOL/MEOL/BEOL, interconexiones, dieléctricos low-k/high-k, barreras y encapsulado.
+- Secuencia de proceso, presupuesto térmico, compatibilidad de materiales y restricciones de integración.
+
+## 9.32.2 Fotolitografía óptica
+- Máscara/retícula, iluminación, condensador, apertura numérica, objetivo de proyección y wafer.
+- Resolución y profundidad de foco; criterio de Rayleigh (CD = k_1lambda/NA) y (DOF = k_2lambda/NA^2), declarando convenciones y límites.
+- DUV (incluido 248/193 nm), inmersión, múltiples patrones y límites de resolución.
+- Resist positivo/negativo, química fotoactiva, exposición, post-exposure bake, revelado, contraste, sensibilidad y rugosidad de borde.
+- Máscara, pellicle, defectos, contaminación, uniformidad y control de dosis.
+- Difracción, coherencia parcial, aberraciones, polarización, pupil shaping y ventana de proceso.
+- OPC, phase-shift masks, computational lithography, corrección de proximidad y patrones asistidos.
+- Overlay, focus/dose control, CD uniformity, line-edge/line-width roughness y stochastic defects.
+- Metrología de máscara/wafer, inspección, defectividad, rendimiento y control estadístico de proceso.
+
+## 9.32.3 Litografía EUV y sistemas de alta NA
+- Fuente EUV alrededor de 13,5 nm y generación/colección de radiación.
+- Óptica reflectiva multicapa; ausencia de lentes refractivas convencionales por absorción, espejos, reflectividad, contaminación y degradación.
+- Iluminación, máscara reflectiva, pellicle, vacío, transporte de energía y control térmico.
+- NA, resolución, profundidad de foco, aberraciones, sombras de máscara y efectos 3D.
+- EUV de alta NA, reducción de campo, stitching, overlay y retos de resist.
+- Fotones discretos, shot noise, variación estocástica de resist, defectos aleatorios y trade-offs dosis-resolución-rugosidad.
+- Comparación física DUV/EUV y límites de patrones múltiples, sin convertir especificaciones comerciales cambiantes en constantes del motor.
+
+## 9.32.4 Grabado, deposición y control de proceso
+- Cinética de reacción superficial, transporte de masa, plasma, sheath, energía iónica y anisotropía.
+- Selectividad, perfil, aspect ratio, loading, microloading y uniformidad.
+- ALD: ciclos de adsorción/saturación y crecimiento por ciclo; CVD/PVD y modelos de transporte.
+- Implantación, stopping range, straggle, canalización y activación.
+- Difusión y perfiles dopantes; junction depth y gradientes.
+- CMP: retirada, presión, velocidad, selectividad, dishing y erosion.
+- Presupuesto térmico acumulado y difusión de dopantes a través de pasos sucesivos.
+
+## 9.32.5 Rendimiento, variabilidad y fiabilidad
+- Variación de CD, overlay, espesor, dopaje, rugosidad y parámetros eléctricos.
+- Defect density, yield, modelos estadísticos y sensibilidad paramétrica.
+- Variabilidad intradado/interdado/oblea/lote, Monte Carlo y propagación a prestaciones.
+- Electromigración, BTI, hot-carrier, TDDB, fatiga térmica y mecanismos de fallo.
+- Control estadístico de proceso, cartas de control, capacidad de proceso y análisis de causa.
+
+**Visualizaciones:** sección transversal de la oblea por pasos; stack de capas; rayos y pupila de proyección; PSF/MTF y patrón de intensidad; máscara-resist-wafer; perfiles de exposición y revelado; perfil de grabado; distribución de CD/overlay; mapas de oblea y rendimiento. Los modelos deberán declarar si son analíticos, semiempíricos, de campo o meramente ilustrativos.
+
+---
+
+# 9.33 Dispositivos electrónicos: frontera entre física y circuito (PHY-DEV / CIRCUITS)
+
+PhysicsLab será propietario de la explicación física y de las ecuaciones microscópicas; CircuitsLab seguirá siendo propietario de los modelos terminales, análisis de circuito y simulación de redes.
+
+## 9.33.1 Física del dispositivo
+- Unión PN, diodos de señal/potencia, Zener, Schottky, varactor y PIN.
+- BJT: inyección, transporte, recombinación, regiones de operación y efectos de alta inyección.
+- MOS capacitor: acumulación, vaciamiento, inversión, flat-band, umbral, cargas y capacitancias.
+- MOSFET: canal, regiones, transconductancia, modulación de longitud, cuerpo, subumbral y efectos de canal corto.
+- JFET y MESFET; HEMT y heteroestructuras de alta movilidad.
+- IGBT y dispositivos de potencia: deriva, bloqueo, conducción, conmutación y pérdidas.
+- Diodos túnel, resonant tunneling y dispositivos de transporte cuántico como extensión.
+- LED, láser, fotodiodo, APD, célula solar y moduladores electroópticos.
+- Sensores Hall, magnetorresistivos, piezorresistivos y dispositivos MEMS cuando se justifique.
+
+## 9.33.2 Modelos y niveles de fidelidad
+- Modelo ideal y de primer orden para docencia.
+- Modelos analíticos de carga, corriente y capacitancias.
+- Modelo de pequeña señal derivado del punto de operación.
+- Modelos de alta frecuencia, carga almacenada, tiempos de tránsito y parásitos.
+- Modelos de potencia, térmicos y electro-térmicos.
+- Modelos compactos industriales (p. ej. BSIM) solo mediante especificación/versionado y validación apropiada.
+- Separación entre modelo físico, modelo compacto, tarjeta SPICE y circuito resuelto.
+
+La implementación existente F8-H/I/J/K se reutiliza y sus límites se respetan. La ampliación no puede etiquetar como implementados los regímenes que los gates excluyen. La integración de pequeña señal MOS, transitorios con carga almacenada, capacitancias dependientes de tensión, temperatura, ruido y modelos avanzados queda como trabajo explícito si no existe evidencia posterior.
+
+---
+
+# 9.34 Fotónica y dispositivos ópticos (PHY-PHO)
+
+## 9.34.1 Fundamentos
+- Ondas en medios dispersivos y absorbentes; índice complejo, velocidad de grupo/fase y dispersión.
+- Polarización, birrefringencia, retardadores y cristales anisótropos.
+- Interferencia, coherencia temporal/espacial, cavidades, resonadores y factor Q.
+- Difracción, guías dieléctricas, confinamiento, modos y acoplo.
+- Materiales electroópticos, efecto Pockels/Kerr, modulación de fase/amplitud y límites de linealidad.
+- Óptica integrada, guías de índice, acopladores, interferómetros y resonadores de anillo.
+- Cristales fotónicos, bandgap fotónico, dispersión de Bloch y defectos como extensión avanzada.
+
+## 9.34.2 Fibras ópticas y guías dieléctricas
+- Fibra step-index/graded-index, perfil radial de índice y apertura numérica.
+- Parámetro normalizado (V), corte monomodo, modos LP y soluciones vectoriales HE/EH/TE/TM según régimen.
+- Dispersión modal, cromática/material/de guía y dispersión por polarización.
+- Atenuación, absorción, scattering Rayleigh, pérdidas por curvatura y empalmes.
+- Acoplo, reflexión de Fresnel, conectores, presupuesto de potencia y margen.
+- Soluciones de modos, campos transversales, constante de propagación y velocidad de grupo.
+- Diferencia entre fibra multimodo, monomodo y guías integradas.
+
+La guía tipo slab existente será un punto de partida reutilizable, pero no acredita por sí sola la cobertura completa de fibra óptica.
+
+## 9.34.3 Fuentes, amplificación y detección
+- Emisión espontánea y estimulada, inversión de población, ganancia, cavidad y umbral láser.
+- Modos longitudinales/transversales, linewidth, coherencia, estabilidad y ruido.
+- LED y fuentes espontáneas; espectro, eficiencia y extracción.
+- Fotodiodos PIN/APD, responsividad, quantum efficiency, dark current, shot noise, thermal noise y NEP.
+- Células fotovoltaicas y respuesta espectral.
+- Modulación directa/externa, moduladores electroópticos y fotodetección coherente como ampliación.
+- Enlace óptico: presupuesto de potencia, dispersión, ancho de banda y sensibilidad del receptor; el sistema completo se coordina con SignalsLab/AerospaceLab.
+
+Los motores actuales de láser, LED, fotodiodo, APD y célula solar se inventariarán como capacidades existentes de ingeniería y se expondrán en una vista coherente de fotónica, sin copiar sus fórmulas.
+
+---
+
+# 9.35 Mapa teórico de asignaturas y áreas
+
+Este mapa organiza los contenidos por naturaleza científica, no por el nombre de una pantalla o de una asignatura. Los contenidos EAFO deben quedar identificables dentro de PhysicsLab; la teoría de estado sólido y (E_g) se enlaza con materiales y dispositivos; la electrónica de circuito se deriva a CircuitsLab.
+
+| Familia de teoría | Destino principal | Contenidos que deben quedar localizables |
+|---|---|---|
+| Electromagnetismo aplicado (EAFO) | PhysicsLab / PHY-EM | Maxwell, ondas planas y pulsadas, potencia, Poynting, medios, pérdidas, incidencia, Fresnel, polarización y propagación. |
+| Fotónica (EAFO) | PhysicsLab / PHY-PHO | Interferencia, coherencia, películas, polarización, láser, detección, guías y fibra óptica. |
+| Estado sólido | PhysicsLab / PHY-SEM | Estructura cristalina, bandas, E(k), DOS, Fermi, portadores, dopaje y transporte. |
+| Energía de banda prohibida (E_g) | PhysicsLab / PHY-SEM + catálogo PHY-MAT | Propiedad canónica del material, función de temperatura/composición y enlace con absorción/emisión. |
+| Ciencia e ingeniería de materiales | PhysicsLab / PHY-MAT | Estructura, defectos, fases, difusión, propiedades, caracterización y selección. |
+| Fabricación de semiconductores | PhysicsLab / PHY-FAB | Oblea, oxidación, deposición, litografía DUV/EUV, grabado, implantación, CMP, integración y yield. |
+| Física de dispositivos | PhysicsLab / PHY-DEV | Transporte y funcionamiento microscópico de uniones y dispositivos. |
+| Electrónica analógica/digital y modelos terminales | CircuitsLab | Diodos, BJT, MOS, JFET, amplificadores, filtros, polarización, pequeña señal, transitorio y SPICE. |
+| Sistemas de comunicación óptica | SignalsLab / AerospaceLab según contexto | Enlace, modulación, canal, ruido, presupuesto y arquitectura; consume los modelos de fotónica. |
+
+No se crearán bloques de prácticas como condición de aceptación. Los ejemplos, problemas resueltos, simulaciones teóricas y datasets sintéticos podrán utilizarse para verificar modelos, pero el alcance es la teoría y su capacidad de cálculo/representación.
+
+---
+
+# 9.36 Requisitos nuevos estables
+
+| ID | Requisito | Estado tras auditoría | Prioridad |
+|---|---|---|---|
+| PHY-MAT-002 | Cristalografía ampliada y biblioteca de materiales con procedencia | PARCIAL-CÓDIGO | P1 |
+| PHY-MAT-003 | Defectos, difusión, microestructura y diagramas de fase | PENDIENTE | P1 |
+| PHY-MAT-004 | Propiedades mecánicas, térmicas, eléctricas, magnéticas y ópticas | PARCIAL-CÓDIGO | P1 |
+| PHY-MAT-005 | Caracterización y selección multicriterio de materiales | PENDIENTE | P2 |
+| PHY-SEM-001 | Estructura de bandas E(k), Brillouin y DOS | PARCIAL-CÓDIGO | P1 |
+| PHY-SEM-002 | Eg canónico dependiente de material, temperatura y composición | PARCIAL-CÓDIGO | P0 |
+| PHY-SEM-003 | Portadores, Fermi-Dirac degenerado, dopaje y freeze-out | PARCIAL-CÓDIGO | P1 |
+| PHY-SEM-004 | Deriva-difusión, continuidad y recombinación completa | PARCIAL-CÓDIGO | P1 |
+| PHY-SEM-005 | PN, MOS capacitor, heterouniones y contactos | PARCIAL-CÓDIGO | P1 |
+| PHY-FAB-001 | Flujo completo de fabricación de obleas y procesos FEOL/MEOL/BEOL | PENDIENTE | P1 |
+| PHY-FAB-002 | Litografía DUV, inmersión, resolución, DOF y resist | PENDIENTE | P1 |
+| PHY-FAB-003 | Litografía EUV/High-NA, óptica reflectiva y efectos estocásticos | PENDIENTE | P1 |
+| PHY-FAB-004 | Grabado, deposición, implantación, difusión, CMP y presupuesto térmico | PENDIENTE | P1 |
+| PHY-FAB-005 | Overlay, defectividad, variabilidad, yield y fiabilidad | PENDIENTE | P2 |
+| PHY-DEV-001 | Modelos físicos de dispositivos y regímenes de operación | PARCIAL-CÓDIGO | P0 |
+| PHY-DEV-002 | Reconciliación de modelos físicos con F8-H/I/J/K y CircuitsLab | PARCIAL-CÓDIGO | P0 |
+| PHY-PHO-001 | Láser, LED, fotodetector y célula solar como familias físicas unificadas | PARCIAL-CÓDIGO | P1 |
+| PHY-PHO-002 | Fibra óptica, modos, V-number, dispersión y pérdidas | PARCIAL-CÓDIGO | P1 |
+| PHY-PHO-003 | Guías dieléctricas, óptica integrada, moduladores y resonadores | PARCIAL-CÓDIGO | P2 |
+| PHY-PHO-004 | Cristales fotónicos y fotónica avanzada | PENDIENTE | P2 |
+| PHY-INT-002 | Catálogo compartido de materiales y parámetros entre PhysicsLab/CircuitsLab | PENDIENTE | P0 |
+| PHY-INT-003 | Navegación UI entre teoría física y vista de dispositivo/circuito | PENDIENTE | P1 |
+
+Los estados PARCIAL-CÓDIGO indican que existe una base identificable, no que la familia completa esté validada. Los requisitos P0/P1/P2 mantienen el significado de prioridad definido en §9.26.
+
+---
+
+# 9.37 Hoja de ruta revisada y aceptación
+
+## Oleadas propuestas
+
+1. **Reconciliación inmediata:** inventariar todas las operaciones, clases, registros, vistas UI, servicios y tests de semiconductores/optoelectrónica; enlazar cada símbolo de código a los IDs PHY y CIRCUITS correspondientes.
+2. **Fuente única de materiales y Eg:** consolidar Si, Ge, GaAs y ampliar el esquema para composición, temperatura, fase, incertidumbre, fuente y modelos; eliminar valores duplicados o divergentes sin trazabilidad.
+3. **Cerrar estado sólido:** E(k), DOS, masas efectivas, transporte, recombinación, heteroestructuras, contactos y modelos de no equilibrio; reutilizar Fermi-Dirac y Poisson existentes.
+4. **Cerrar fotónica EAFO:** fibra y guías dieléctricas, dispersión, pérdidas, fuentes/detectores, modulación y visualizaciones; reutilizar óptica, Maxwell, láser y fotodetectores existentes.
+5. **Añadir PHY-MAT:** defectos, difusión, fases, propiedades, caracterización y selección de materiales.
+6. **Añadir PHY-FAB:** litografía DUV/EUV, óptica de proyección, resist, grabado, deposición, implantación, CMP, integración y rendimiento.
+7. **Cerrar frontera de dispositivos:** mantener en CircuitsLab el punto Q, modelos terminales, pequeña señal y SPICE; hacer que consuma las propiedades físicas canónicas y ampliar los regímenes excluidos por F8-J/K mediante fases separadas.
+8. **Validación y exposición:** pruebas independientes, casos de referencia, límites, sensibilidad, documentación, rutas UI y visualizaciones conectadas a los modelos.
+
+## Criterios de aceptación específicos
+
+- No duplicar la implementación de (E_g), Fermi-Dirac, portadores, LED, láser, fotodiodo, heterounión ni modelos de dispositivos ya existentes.
+- Cada capacidad existente debe tener referencia a archivo, símbolo, tests, gate, régimen cubierto y limitaciones.
+- La ficha de material debe ser la fuente única para valores compartidos por estado sólido, optoelectrónica y dispositivos.
+- Distinguir estructura de bandas de modelo compacto de transistor; distinguir física de dispositivo de análisis de circuito.
+- Resolver y representar al menos un caso de cada familia: banda/portadores, PN, MOS, heterounión, LED/láser/fotodetector, fibra/guía, exposición litográfica, deposición/etch y difusión.
+- La litografía debe permitir explorar cuantitativamente longitud de onda, NA, (k_1), CD, DOF, dosis y variabilidad, con límites de modelo explícitos.
+- Las visualizaciones de proceso deberán ser cortes esquemáticos basados en parámetros calculados; no presentarlas como simulación industrial validada.
+- Ninguna práctica presencial o de laboratorio es requisito de completitud.
+- Los gates F8-H/I/J/K se citarán con su alcance exacto; nunca se heredará su certificación a un modelo o régimen no incluido.
+- Las pruebas de un examen EAFO no sustituyen la cobertura de teoría ni acreditan automáticamente litografía, materiales o fabricación.
+
+**Conclusión normativa:** PhysicsLab será responsable de la física y teoría de campos, luz, materiales, estado sólido, semiconductores y procesos físicos de microfabricación. CircuitsLab será responsable del comportamiento terminal de dispositivos y de su integración en circuitos. La teoría compartida tendrá un único modelo canónico, trazable y reutilizable. El objetivo no es crear otra colección de calculadoras, sino un entorno coherente que conecte desde la estructura atómica y las bandas de energía hasta la fabricación del chip y el funcionamiento de sus dispositivos.
+
+
+---
+
+# 9.38 Segunda auditoría del repositorio: correcciones y estado real (2026-12-11)
+
+Esta auditoría amplía y corrige §9.28. Se contrastaron el árbol completo de la rama, el catálogo maestro `COVERAGE_CATALOG.md`, `CIRCUITS_MATRIX.md`, los gates F8-H/I/J/K y CI-9.1/CI-9.7/CI-9.8/CI-9.38, código de dominio, UI y tests. No se ejecutó una suite nueva en esta auditoría.
+
+## 9.38.1 Hallazgo crítico: el estado posterior a F8-K estaba infrarrepresentado
+
+F8-K describe correctamente su alcance certificado original: MOSFET Level 1/Shichman-Hodges, JFET cuadrático y diodos Zener/LED/Schottky/fotodiodo en punto de operación DC. Sus exclusiones originales incluyen transitorio, capacitancias de unión, ruido, BSIM/RF, dinámica óptica y resistencias serie. **Pero F8-K no es el inventario actual completo**: hay trabajo posterior documentado en C-09 y en fases CI-9.
+
+El catálogo C-09 registra, entre otras capacidades posteriores:
+- Física de semiconductores: portadores, neutralidad, Fermi-Dirac degenerado, cristalografía, perfiles de unión abruptos/graduales, bandas SVG, dopaje y dependencia térmica.
+- Transporte: deriva-difusión, relación de Einstein, Hall, difusión de minoritarios, continuidad, extracción C-V, perfiles de dopaje, movilidad dependiente de material/dopaje/temperatura y resistencia de barra.
+- Diodos y dispositivos: generación-recombinación, corriente inversa, ruptura, capacidad de difusión, conmutación, ionización parcial, MOS de vaciamiento, umbral y efecto cuerpo, subumbral/EKV, Gummel-Poon DC y parámetros adicionales SPICE.
+- Validación: contrastes ngspice para familias y parámetros concretos, incluidos casos térmicos, JFET, diodos y BJT.
+
+La matriz `CIRCUITS_MATRIX.md` contiene **CI-DEV-01 a CI-DEV-41**. Sus estados ENLAZADO significan que hay símbolos y pruebas enlazados; no significan que cada familia esté evaluada o certificada. La propia matriz conserva numerosos campos de oráculo como «no evaluado», y C-09 continúa marcado PARCIAL. Por ello:
+- No se debe decir que toda la física de dispositivos está ausente.
+- Tampoco se debe decir que el conjunto está completo o certificado.
+- F8-H/I/J/K certifican los contratos de sus gates, no automáticamente cada extensión posterior ni todos los regímenes de los modelos.
+
+## 9.38.2 Inventario técnico corregido
+
+| Subdominio | Código/evidencia localizada | Estado honesto |
+|---|---|---|
+| Portadores, dopaje y Fermi | `fisica_semiconductores.py`: Si/Ge/GaAs, Varshni, Boltzmann, Fermi-Dirac y dos cuadraturas | Implementación sustancial; catálogo de materiales reducido y límites de modelo |
+| Cristalografía | SC/BCC/FCC/diamante, Miller, espaciado y densidades | Parcial; no sustituye una biblioteca cristalográfica general |
+| Unión PN y bandas | Unión abrupta/gradual, Poisson integrado, C-V, diagrama de bandas SVG | Implementación sustancial en modelos declarados |
+| Transporte | Arrastre/difusión, Einstein, Hall, difusión minoritaria, movilidad, resistividad | Implementación amplia pero con huecos materiales y de régimen |
+| MOS | Umbral, vaciamiento, cuerpo, Q, pequeña señal paramétrica, subumbral/EKV en parte del stack | Parcial; no equivale a TCAD ni a un modelo compacto avanzado universal |
+| BJT | Ebers-Moll y extensiones DC de Gummel-Poon/efectos Early y resistencias de base documentadas | Parcial por régimen; sensibilidades y otros análisis pueden rechazar parámetros |
+| JFET y diodos | Ley cuadrática, modelo Sydney, uniones de puerta, temperatura y variantes SPICE | Parcial por modelo, importación y análisis |
+| LED/láser/fotodetector/solar | Heterounión, LED, láser, PIN/APD, ruido, NEP, célula solar y módulo FV | Motores reales existentes; cobertura física y modelos no son exhaustivos |
+| UI de física general | `ui/physics_lab.py`: 20 grupos de navegación, incluido un grupo de cuántica/semiconductores; docstring declara 189 operaciones | La pantalla no expone de forma granular toda la capacidad de C-09 |
+| UI optoelectrónica | Paneles en `ui/optoelectronica.py`, llamados desde `ui/circuits.py` | Existe, pero la navegación pertenece a CircuitsLab/Engineering, no a una experiencia unificada de PhysicsLab |
+| Materiales generales | No se identificó un dominio integral de ciencia de materiales | Pendiente |
+| Litografía y fabricación | No se identificó motor de proceso/litografía, resist, OPC, overlay o flujo de oblea | Pendiente |
+| Fibra y fotónica integrada | Hay óptica, Maxwell y guía slab; no se identificó solver integral de fibra ni fotónica integrada | Parcial / pendiente |
+
+## 9.38.3 Corrección sobre (E_g) y datos de materiales
+
+El código tiene una clase `Material` y tabla `MATERIALES` en `fisica_semiconductores.py` con Si, Ge y GaAs, incluyendo (E_g), (N_c), (N_v), (n_i), permitividad y parámetros de Varshni. Hay también valores de gap en otros módulos y valores de referencia de GaN en pruebas de optoelectrónica. Por tanto, la afirmación correcta es:
+- Ya existe una tabla pequeña y funcional de semiconductores, no una base completa de materiales.
+- (E_g) no es todavía una fuente única de verdad compartida por todos los motores.
+- Los valores de (n_i), (N_c), (N_v), movilidad y (E_g(T,x)) deben conservar procedencia y modelo; no mezclar tablas incompatibles como si fueran una única constante universal.
+- Hay que consolidar un catálogo versionado con composición, fase, orientación, temperatura, incertidumbre, modelo constitutivo y fuente.
+
+## 9.38.4 Frontera real de la UI
+
+La UI general de PhysicsLab agrupa teoría de física, Maxwell, óptica y una entrada genérica de semiconductores. Las funciones de LED, láser, fotodetector y célula solar tienen paneles específicos conectados desde la UI de circuitos. Los cálculos avanzados de C-09 también residen en paquetes de CircuitsLab. La carencia inmediata no es necesariamente escribir más fórmulas: es exponer la teoría y los resultados en una taxonomía coherente, enlazada y sin duplicación.
+
+---
+
+
+
+## 9.38.5 Discrepancia cuantitativa de catálogo y UI
+
+El recuento estático de la rama auditada encontró:
+- `physics/calculadoras.py`: **198 entradas** explícitas en el registro `CALCULADORAS`.
+- `ui/physics_lab.py`: **20 grupos** de navegación y **53 nombres de operación** enumerados explícitamente en `BLOQUES_FISICA`.
+- El docstring de esa UI afirma «189 operaciones físicas certificadas».
+
+Estas tres cifras no son equivalentes y no deben presentarse como una única métrica. La diferencia 198 frente a 189 requiere explicar si hay alias, operaciones internas, retiradas o un recuento histórico. Las 53 entradas de UI tampoco prueban que las otras 145 estén ausentes: pueden existir rutas separadas o llamadas genéricas, pero no están enumeradas en esos grupos. Se requiere una reconciliación automática registry→UI→test→oráculo→PHY-ID y eliminar la palabra «certificadas» del docstring salvo que cada entrada tenga evidencia de certificación individual. Hasta entonces, el estado global de PhysicsLab permanece PARCIAL.
+
+
+# 9.39 Contraste con planes de universidades de referencia
+
+El contraste se ha hecho con catálogos y descripciones oficiales de asignaturas, no con rankings. Se toman MIT, Stanford, UC Berkeley, Cornell y TU Delft como muestras complementarias. Sus planes no son idénticos ni todos los contenidos pertenecen a una única asignatura; el patrón importante es la progresión entre materiales, física de dispositivos, procesos, fotónica, integración y fiabilidad.
+
+## 9.39.1 MIT
+
+Los catálogos MIT incluyen:
+- **3.155/6.2600 Micro/Nano Processing Technology:** grabado húmedo/seco, deposición química/física, litografía, procesos térmicos y caracterización.
+- **3.156/3.46 Photonic Materials and Devices:** materiales ópticos, óptica geométrica/electromagnética/guiada, interacción luz-materia, LED, láser, fotodetectores, moduladores, fibra, guías, filtros, cristales fotónicos, deposición, grabado e integración.
+- **3.43/6.6500 Integrated Microelectronic Devices:** unión PN, MOS, contactos metal-semiconductor, MOSFET, BJT y escalado de canal corto.
+- **3.157 Organic Electronic Materials and Devices:** semiconductores orgánicos, OLED, OTFT, OPV, estructura molecular, dopaje, fotofísica y transporte.
+- **3.008 Atoms to Devices:** cadena desde limpieza de oblea, difusión, litografía y metalización hasta dispositivo, coste y sostenibilidad.
+
+Fuentes oficiales:
+- MIT Course Catalog — [Materials Science and Engineering](https://catalog.mit.edu/schools/engineering/materials-science-engineering/)
+- MIT Course Catalog — [Electrical Engineering and Computer Science](https://catalog.mit.edu/schools/engineering/electrical-engineering-computer-science/)
+- MIT Electronic Materials Research Group — [Undergraduate Courses](https://photonics.mit.edu/academics/undergraduate-courses/)
+
+## 9.39.2 Stanford
+
+El catálogo de Stanford incluye explícitamente:
+- EE 116: dispositivos semiconductores para energía y electrónica.
+- EE 134: introducción a fotónica.
+- EE 142: electromagnetismo de ingeniería.
+- EE 212: procesos de fabricación de circuitos integrados.
+- EE 216: principios y modelos de dispositivos semiconductores.
+- EE 218: dispositivos y tecnología de potencia.
+- EE 236A/B: óptica moderna y ondas guiadas.
+- EE 247: comunicaciones por fibra óptica.
+
+En materiales, Stanford permite concentraciones en propiedades electrónicas y fotónicas, y conecta materiales, dispositivos, fabricación, sensores y micro/nanofabricación.
+
+Fuentes oficiales:
+- [Stanford EE undergraduate curriculum](https://bulletin.stanford.edu/programs/undergraduate/electrical-engineering/bachelor-of-science)
+- [Stanford MSE focus areas](https://mse.stanford.edu/academics-admissions/undergraduate-program/major/focus-area)
+
+## 9.39.3 UC Berkeley
+
+Berkeley presenta una cadena especialmente relevante:
+- Enlace entre estructura electrónica, bandas, semiconductores intrínsecos/extrínsecos, transporte, recombinación, nanostructuras, uniones, células solares y LED.
+- Procesado de semiconductores: crecimiento de cristales, defectos, dopaje, difusión, implantación, metalización, litografía y grabado.
+- Caracterización estructural, eléctrica y óptica.
+- Materiales dieléctricos/magnéticos, películas delgadas y materiales ópticos.
+
+Fuentes oficiales:
+- [Berkeley MSE courses](https://mse.berkeley.edu/courses/)
+- [Berkeley graduate MSE course catalog](https://graduate.catalog.berkeley.edu/departments/MATSCI/courses)
+
+## 9.39.4 Cornell
+
+Cornell conecta explícitamente:
+- Termodinámica de sistemas condensados.
+- Cinética, difusión y transformaciones de fase.
+- Estructura y propiedades electrónicas/mecánicas.
+- Dispositivos semiconductores y fotónicos: PN, células solares, LED, láser, HBT, CMOS, FinFET, GaN HEMT, túnel, Flash y DRAM.
+- Integración de materiales y empaquetado electrónico.
+
+Fuentes oficiales:
+- [Cornell MSE graduate program](https://courses.cornell.edu/programs/materials-science-engineering-meng/)
+- [Cornell MSE courses](https://courses.cornell.edu/courses/mse/)
+
+## 9.39.5 TU Delft
+
+TU Delft confirma que la formación de ingeniería electrónica debe conectar:
+- Física del estado sólido y física de dispositivos.
+- Microfabricación y tecnología IC/MEMS.
+- Fiabilidad de microelectrónica.
+- Packaging avanzado e integración de sistemas.
+- Fotónica, sensores, instrumentación y circuitos.
+
+Fuente oficial:
+- [TU Delft Electronic Components, Technology and Materials — courses](https://ectm.et.tudelft.nl/Education/courses.php)
+
+## 9.39.6 Asia: Tsinghua, KAIST, NTU y Asia University
+
+La muestra asiática confirma que la formación de semiconductores se organiza como una secuencia interdisciplinar y no como una extensión pequeña de electrónica básica:
+
+- **Tsinghua University — Electronic Engineering:** su catálogo incluye Semiconductor Physics and Devices I/II, Microelectronic Fabrication Technologies, Fundamentals of Integrated Circuits, Introduction to Nanoelectronics, caracterización de materiales/dispositivos micro y nanoelectrónicos, Graphene and Two-Dimensional Nanoelectronic Technologies, Integrated Circuit Packaging Technologies y principios de nanofabricación para dispositivos electrónicos y fotónicos. La School of Materials Science añade procesamiento/caracterización de cerámicas, tecnologías avanzadas de procesado, modelado multiescala y fabricación avanzada de chips.
+- **KAIST — Electrical Engineering:** la asignatura Introduction to Integrated Photonics cubre guías, acopladores, gratings, resonadores, moduladores y fotodetectores, y conecta fundamentos de fotónica con modelado/simulación de dispositivos. Understanding of Optoelectronic Devices enlaza física de semiconductores, emisores y fotodetectores.
+- **Nanyang Technological University (NTU Singapore) — EEE:** el currículo incluye Semiconductor Fundamentals, Engineering Electromagnetics, Semiconductor Devices & Processing, Introduction to Photonics e Integrated Electronics. Es una evidencia de que dispositivos, procesos, fotónica, campos y circuitos deben poder navegarse como áreas relacionadas.
+- **Asia University (Taiwán) — Bachelor Program of Semiconductor, cohorte 2026:** el programa integra electrónica, informática, ciencia de materiales y gestión; el plan publicado incluye Materials Science, Electronic Materials, Semiconductor Device Physics, Semiconductor Fabrication Technology y Semiconductor Packaging and Testing Technology. Es especialmente útil como referencia de itinerario vertical desde materiales hasta encapsulado.
+
+Fuentes oficiales:
+- Tsinghua — [Department of Electronic Engineering curriculum](https://www.ee.tsinghua.edu.cn/en/Academics/Curriculum.htm)
+- KAIST — [Introduction to Integrated Photonics](https://ee.kaist.ac.kr/en/node/introduction-to-integrated-photonics/)
+- NTU — [EEE undergraduate curriculum](https://www.ntu.edu.sg/eee/admissions/programmes/undergraduate-programmes/curriculum-%28eee%29-direct-entry)
+- Asia University — [Semiconductor programme overview](https://semi.asia.edu.tw/en/Program_overview/overview) y [curriculum](https://semi.asia.edu.tw/en/Curriculum/curriculum)
+
+**Lectura para AcademicCore:** esta comparación obliga a que PHY-MAT, PHY-SEM, PHY-DEV, PHY-FAB, PHY-PHO y PHY-PKG formen una ruta integrada, con dependencias explícitas. No basta con que cada una aparezca como un capítulo independiente.
+
+## 9.39.7 Conclusión del contraste académico
+
+La especificación anterior cubría bien la física general, Maxwell, óptica y parte de semiconductores, pero no alcanzaba el nivel de un itinerario universitario completo de materiales/dispositivos/procesos. Faltaban, como familias de primera clase:
+1. Ciencia de materiales y relación proceso-estructura-propiedad.
+2. Física avanzada de semiconductores y dispositivos.
+3. Procesos de micro/nanofabricación.
+4. Fotónica y materiales ópticos.
+5. Fiabilidad, caracterización y empaquetado.
+6. Memorias y dispositivos emergentes.
+
+---
+
+# 9.40 Contraste con la industria: qué tecnología existe fuera del aula
+
+El objetivo no es copiar catálogos comerciales ni prometer simulación industrial. Es que el usuario pueda entender y calcular la física que hay detrás de las tecnologías reales.
+
+## 9.40.1 Litografía y equipos: ASML, ZEISS e imec
+
+La litografía moderna obliga a unir óptica, electromagnetismo, materiales, química de resist, mecánica de precisión, control, metrología y estadística:
+- Proyección óptica DUV y EUV.
+- Inmersión DUV y apertura numérica superior a uno.
+- EUV de 13,5 nm, espejos multicapa y vacío.
+- High-NA EUV con NA 0,55, óptica anamórfica y campos de exposición.
+- Máscaras reflectivas, pellicles, contaminación, estabilidad térmica y vibración.
+- OPC, máscaras de fase, stitching, overlay, foco/dosis y defectos estocásticos.
+- Medida e inspección de máscara y oblea.
+
+Fuentes industriales:
+- ASML — [Lithography principles](https://www.asml.com/en/technology/lithography-principles)
+- ASML — [Lenses and mirrors](https://www.asml.com/technology/lithography-principles/lenses-and-mirrors)
+- ASML — [EUV lithography systems](https://www.asml.com/en/products/euv-lithography-systems)
+- imec — [Advanced patterning](https://www.imec-int.com/en/expertise/cmos-advanced/patterning)
+- imec — [High-NA EUV ecosystem and process integration](https://www.imec-int.com/en/articles/case-high-na-euv-unlocking-next-era-chip-manufacturing)
+
+## 9.40.2 Materiales y procesos: Applied Materials y Lam Research
+
+La fabricación industrial no se limita a litografía. La cadena de procesos incluye:
+- Crecimiento epitaxial y preparación de superficies.
+- PVD, CVD, PECVD, ALD y deposición selectiva.
+- Grabado conductor/dieléctrico, RIE, DRIE, grabado criogénico y selectivo.
+- Implantación iónica, modificación térmica y recocido.
+- CMP, limpieza, strip, metalización y electroplating.
+- Control de películas, defectos, uniformidad y perfiles de proceso.
+
+Fuentes:
+- Applied Materials — [Semiconductor products](https://www.appliedmaterials.com/us/en/semiconductor/products.html)
+- Lam Research — [Etch](https://www.lamresearch.com/products/our-processes/etch/)
+- Lam Research — [Products and process technologies](https://www.lamresearch.com/products/our-products/)
+
+## 9.40.3 Metrología, inspección y rendimiento: KLA e imec
+
+La tecnología de proceso depende de poder medir:
+- Dimensiones críticas y colocación de patrones.
+- Espesor, tensión y composición de películas.
+- Overlay y alineamiento entre capas.
+- Rugosidad, topografía y defectos.
+- Uniformidad wafer-to-wafer, die-to-die y lot-to-lot.
+- Variabilidad, rendimiento, capacidad de proceso y causa raíz.
+
+Fuente: [KLA — SEC filing: process control and metrology](https://ir.kla.com/sec-filings/all-sec-filings/content/0000319201-26-000027/klac-20260630.htm)
+
+## 9.40.4 Arquitectura de transistor y escalado: TSMC e Intel
+
+La teoría de dispositivos debe ir más allá del MOSFET plano:
+- FinFET y electrostática multi-gate.
+- Gate-all-around y nanosheets.
+- Escalado de longitud de canal, fugas y variabilidad.
+- Contactos, resistencia y capacitancia parásita.
+- Middle-of-Line y Back-End-of-Line.
+- Alimentación por la cara posterior y redes de potencia.
+- Cooptimización de transistor, interconexión, diseño y empaquetado.
+
+Fuentes:
+- TSMC — [Logic technology](https://www.tsmc.com/english/dedicatedFoundry/technology/logic)
+- TSMC — [2 nm nanosheet technology research](https://research.tsmc.com/page/transistor-structure/59.html)
+- Intel — [Process technology](https://www.intel.com/content/www/us/en/foundry/process.html)
+
+## 9.40.5 Empaquetado avanzado y sistemas heterogéneos: TSMC y Micron
+
+Un chip moderno no termina en el transistor ni en el die:
+- Chiplets y partición funcional.
+- Interposer de silicio y RDL.
+- Integración 2.5D y apilado 3D.
+- TSV, microbumps y hybrid bonding.
+- HBM y apilado de memorias.
+- Integridad de señal y potencia entre dies.
+- Gestión térmica, tensiones, warpage y fiabilidad del paquete.
+
+Fuentes:
+- TSMC — [3DFabric](https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/3DFabric.htm)
+- TSMC — [CoWoS](https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/cowos.htm)
+- TSMC — [SoIC](https://www.tsmc.com/english/dedicatedFoundry/technology/SoIC_inDepth)
+- Micron — [High-bandwidth memory](https://www.micron.com/products/memory/hbm)
+
+## 9.40.6 Materiales de potencia y electrónica de energía: Infineon
+
+La cobertura de semiconductores debe incluir materiales y dispositivos de potencia:
+- Silicio, SiC y GaN.
+- MOSFET de potencia, IGBT, diodos rápidos y Schottky.
+- GaN HEMT y dispositivos de banda ancha.
+- Campo crítico, movilidad, pérdidas de conducción y conmutación.
+- Ruptura, avalancha, resistencia térmica, SOA y fiabilidad.
+- Integración con convertidores, accionamientos, automoción y energía.
+
+Fuentes:
+- Infineon — [Power semiconductor portfolio](https://www.infineon.com/products/power)
+- Infineon — [Power and sensing selection guide 2026](https://www.infineon.com/product-information/pmselectionguide)
+
+---
+
+# 9.41 Mapa de contenidos que faltan para una cobertura universitaria e industrial
+
+La siguiente lista convierte el benchmark en requisitos técnicos. No implica que deban residir todos en el mismo módulo de interfaz; define el mapa conceptual y las dependencias.
+
+## 9.41.1 Ciencia e ingeniería de materiales (PHY-MAT)
+
+**Fundamentos y estructura**
+- Enlace atómico, estructura electrónica, energía cohesiva y potenciales interatómicos.
+- Redes de Bravais, cristalografía, simetría, redes recíprocas, difracción y textura.
+- Cristales, policristales, amorfos, vidrios, cerámicas, metales, polímeros y compuestos.
+- Superficies, interfaces, granos, límites de grano y películas delgadas.
+
+**Termodinámica y cinética**
+- Energía libre, potencial químico, equilibrio de fases y diagramas binarios/ternarios.
+- Regla de fases, regla de la palanca, solvus/liquidus/solidus, eutéctico/eutectoide.
+- Difusión, leyes de Fick, Arrhenius, difusión en volumen/superficie/grano.
+- Nucleación, crecimiento, precipitación, transformaciones, TTT/CCT y tratamientos térmicos.
+
+**Defectos y propiedades**
+- Vacantes, intersticiales, sustitucionales, dislocaciones y defectos extendidos.
+- Elasticidad, plasticidad, endurecimiento, fractura, fatiga, creep y tenacidad.
+- Conductividad, permitividad, polarización, pérdidas y ruptura dieléctrica.
+- Magnetismo, dominios, histéresis, anisotropía y espintrónica.
+- Propiedades ópticas, índice complejo, absorción, dispersión, emisión y fotónica.
+- Corrosión, oxidación, degradación y estabilidad ambiental.
+
+**Materiales funcionales y emergentes**
+- Si, Ge, GaAs, InP, GaN, AlGaN, SiC y aleaciones.
+- Óxidos funcionales, high-k, ferroelectricos y piezoeléctricos.
+- Materiales magnéticos, superconductores y multiferroicos.
+- Semiconductores orgánicos, OLED/OPV, polímeros conductores.
+- Materiales 2D, grafeno, dicalcogenuros y heteroestructuras van der Waals.
+- Nanomateriales, puntos cuánticos, nanohilos y materiales fotónicos.
+
+**Caracterización y selección**
+- XRD, SEM, TEM, AFM, EDS, XPS, SIMS, RBS, elipsometría y perfilometría.
+- Hall, cuatro puntas, C-V, I-V, espectroscopia óptica, PL y Raman.
+- DSC/TGA, ensayos mecánicos y análisis de fallo.
+- Extracción de parámetros, incertidumbre, resolución, sensibilidad y trazabilidad.
+
+## 9.41.2 Física de semiconductores y dispositivos (PHY-SEM / PHY-DEV)
+
+- Bandas E(k), zonas de Brillouin, masas efectivas, DOS y densidad conjunta.
+- Estadística de Fermi-Dirac, potencial químico, degeneración y no equilibrio.
+- Ionización incompleta, freeze-out, narrowing del gap y dependencia con temperatura/composición.
+- Transporte drift-diffusion, ecuación de continuidad, Poisson, recombinación SRH/radiativa/Auger.
+- Transporte balístico, cuasi-balístico, túnel, hot carriers y efectos de alta inyección.
+- Unión PN, Schottky, contactos óhmicos, MOS capacitor y heterouniones.
+- MOSFET planar, FinFET, GAA/nanosheet y escalado electrostático.
+- HEMT/GaN, SiC MOSFET, IGBT, superjunction y dispositivos de potencia.
+- BJT/HBT, JFET, MESFET y modelos de alta frecuencia.
+- Diodos túnel, resonant tunneling y TFET como familias de investigación.
+- DRAM, SRAM, NAND/NOR Flash, 3D NAND, MRAM, ReRAM, PCM y FeRAM.
+- Sensores Hall, fotodetectores, CMOS image sensors, MEMS y NEMS.
+- ESD, latch-up, hot-carrier degradation, BTI, TDDB, electromigración y SOA.
+- Modelos compactos, extracción de parámetros, TCAD y límites de SPICE.
+
+## 9.41.3 Microfabricación y proceso (PHY-FAB)
+
+- Crecimiento de lingote, corte, pulido, limpieza y preparación de oblea.
+- Oxidación térmica, nitruración, dieléctricos high-k y control de interfaz.
+- Difusión, implantación iónica, daño de red, canalización, recocido y activación.
+- Epitaxia, CVD, LPCVD, PECVD, MOCVD, MBE, PVD, ALD y deposición selectiva.
+- Fotolitografía i-line, KrF, ArF, inmersión, EUV y High-NA EUV.
+- Máscaras, retículas, pellicles, resist positivo/negativo, CAR, metal-oxide resist, underlayers y bake.
+- Óptica de proyección, coherencia, NA, pupil, aberraciones, polarización, PSF/MTF y ventana de proceso.
+- OPC, phase-shift, inverse lithography, source-mask optimization, multipatterning y stitching.
+- Efectos estocásticos, shot noise, LER/LWR, defectos de resist y sensibilidad de dosis.
+- Grabado húmedo, plasma, RIE, ICP, DRIE, ALE, selectividad y perfiles de alto aspect ratio.
+- CMP, limpieza, strip, contaminación metálica/orgánica/partículas y control de superficie.
+- FEOL, MOL/MEOL, BEOL, contactos, siliciuros, barreras, vias, interconexión Cu/Ru/Co y low-k.
+- Metrología, inspección, overlay, CD, defect density, SPC, yield y process window.
+- Integración de proceso, presupuesto térmico, compatibilidad de materiales y control de variabilidad.
+
+## 9.41.4 Fotónica y optoelectrónica (PHY-PHO)
+
+- Óptica guiada y electromagnetismo en medios dispersivos/absorbentes.
+- Modos de fibra, V-number, LP/HE/EH/TE/TM, dispersión modal/cromática y pérdidas.
+- Guías integradas, silicon photonics, acopladores, interferómetros y resonadores de anillo.
+- Cristales fotónicos, plasmones, metamateriales y óptica nanofotónica.
+- LED, OLED, láser semiconductor, DFB/DBR, VCSEL, láser de cascada cuántica.
+- PIN/APD/SPAD, fotodetección coherente, responsividad, NEP y ancho de banda.
+- Moduladores electroópticos, Pockels/Kerr, Mach-Zehnder y moduladores de anillo.
+- WDM, acoplo, presupuesto óptico y enlaces datacom/telecom.
+- Materiales ópticos: Si, SiN, InP, GaAs, LiNbO3, polímeros y heterointegración.
+
+## 9.41.5 Integración avanzada y empaquetado (PHY-PKG)
+
+- Interposer, RDL, TSV, microbumps, hybrid bonding y fan-out.
+- 2.5D, 3D, chiplets, die-to-die y wafer-to-wafer.
+- HBM y memorias apiladas; canales, ancho de banda y energía por bit.
+- Integridad de señal, integridad de potencia, crosstalk, retorno, skew y SI/PI.
+- Disipación térmica, resistencia de contacto, hotspots, expansión diferencial y warpage.
+- Fiabilidad de uniones, ciclos térmicos, electromigración, fatiga y delaminación.
+
+---
+
+# 9.42 Reparto de propiedad entre laboratorios
+
+| Tema | Propietario | Consumidores |
+|---|---|---|
+| Física general, campos, ondas, óptica y cuántica | PhysicsLab | AerospaceLab, SignalsLab, CircuitsLab |
+| Materiales, estado sólido y propiedades constitutivas | PhysicsLab | CircuitsLab, DigitalLab, AerospaceLab |
+| Física de dispositivos semiconductores | PhysicsLab | CircuitsLab |
+| Modelo terminal y solver de circuitos de diodos/BJT/MOS/JFET | CircuitsLab | PhysicsLab como referencia de física |
+| Proceso de fabricación, litografía y materiales de proceso | PhysicsLab / PHY-FAB | CircuitsLab, documentación y diseño de chips |
+| Fotónica física, materiales, guías y dispositivos ópticos | PhysicsLab | SignalsLab, AerospaceLab |
+| Circuitos fotónicos, drivers, TIA y redes eléctricas | CircuitsLab | SignalsLab |
+| Modulación, canal, BER, DSP y enlace | SignalsLab | AerospaceLab |
+| Empaquetado, interconexión, SI/PI y térmica de sistema | CircuitsLab con modelos materiales de PhysicsLab | DigitalLab, SignalsLab |
+| Lógica, arquitectura digital, temporización y verificación RTL | DigitalLab | CircuitsLab y arquitectura de chips |
+
+No se duplicará un modelo constitutivo por estar utilizado en dos disciplinas. El catálogo de materiales debe ser compartido; el modelo físico y el modelo terminal son capas distintas.
+
+---
+
+# 9.43 Simuladores teóricos que faltan y visualización necesaria
+
+No se requiere reproducir software industrial cerrado. Sí se requieren modelos educativos y de ingeniería, de fidelidad declarada:
+
+1. **Materiales:** diagrama de fase interactivo, difusión 1D, perfil de dopaje, curva esfuerzo-deformación, difractograma XRD y mapas de propiedades.
+2. **Semiconductores:** bandas E(k), DOS, Fermi, Poisson 1D, PN, MOS capacitor, curvas I-V/C-V, recombinación y transporte.
+3. **Dispositivos:** regiones de operación, familias I-V, pequeña señal, dependencia térmica, SOA y comparación entre modelos.
+4. **Litografía:** máscara→óptica→imagen aérea→resist→patrón; explorar λ, NA, k1, dosis, foco, aberración, CD, DOF, OPC y variabilidad.
+5. **Procesos:** sección transversal de la oblea por pasos, deposición, conformalidad, grabado isotrópico/anisotrópico, implantación, difusión y CMP.
+6. **Metrología/yield:** mapas wafer, CD/overlay, distribución de defectos, SPC, rendimiento y sensibilidad de parámetros.
+7. **Fotónica:** modos de guía/fibra, campo transversal, dispersión, resonadores, espectros, transferencia y presupuesto óptico.
+8. **Packaging:** stack 2.5D/3D, TSV, interposer, HBM, RDL, perfil térmico y parásitos de interconexión.
+
+Toda figura será generada desde parámetros calculados, con unidades y supuestos visibles. Los diagramas de proceso no se etiquetarán como simulación industrial calibrada si solo son modelos esquemáticos.
+
+---
+
+# 9.44 Sin prácticas obligatorias: alcance de teoría, cálculo y simulación
+
+La completitud de PhysicsLab **no depende de prácticas presenciales, montaje físico, sala limpia, adquisición de medidas ni instrumentación real**. Los contenidos experimentales/metrológicos que se mantengan se limitarán a la teoría de medida, caracterización, interpretación de datos, incertidumbre y validación de modelos.
+
+El producto debe ofrecer:
+- Teoría explicada y derivaciones.
+- Modelos analíticos y numéricos.
+- Calculadoras con hipótesis y límites.
+- Simulación y exploración paramétrica.
+- Gráficas, diagramas, escenas y animaciones científicas.
+- Ejemplos resueltos, problemas teóricos y datos de referencia.
+- Comparación con fuentes y modelos publicados.
+
+Los ejercicios de resolución y los datos sintéticos son instrumentos de aprendizaje/verificación, no prácticas de laboratorio. No se exigirá que el usuario controle equipos, fabrique muestras ni ejecute un protocolo experimental para completar una materia.
+
+---
+
+# 9.45 Criterios de aceptación y roadmap revisado
+
+## 9.45.1 Auditoría de cobertura
+
+Cada requisito nuevo debe enlazarse a:
+- ID estable PHY-* o CI-DEV-*.
+- Símbolo de código y archivo, si existe.
+- Ruta UI real.
+- Tests y oráculo independiente.
+- Gate y alcance certificado, si existe.
+- Limitaciones conocidas.
+- Fuente académica o industrial.
+- Estado: EXISTENTE-CÓDIGO, PARCIAL-CÓDIGO, DOCUMENTADO-SIN-CÓDIGO, PENDIENTE o CERTIFICADO.
+
+«Existe un test» no equivale a cobertura total. «ENLAZADO» en CIRCUITS_MATRIX no equivale a oráculo evaluado. «CERTIFIED» de un gate no se hereda a parámetros o regímenes añadidos después.
+
+## 9.45.2 Prioridades
+
+1. **P0 — Reconciliación canónica:** incorporar PhysicsLab al catálogo maestro, reconciliar CI-DEV-01..41, UI y gates; corregir inventarios históricos y separar modelos compartidos.
+2. **P0 — Catálogo único de materiales:** propiedades, composición, fase, temperatura, incertidumbre y procedencia; consolidar Eg/ni/movilidad/permitividad.
+3. **P1 — Física avanzada de dispositivos:** completar modelos MOS escalados, GAA/nanosheet, FinFET, GaN/SiC, memorias y fiabilidad con niveles de fidelidad.
+4. **P1 — Ciencia de materiales:** termodinámica, cinética, fases, defectos, difusión, propiedades y caracterización.
+5. **P1 — Microfabricación:** flujo FEOL/MOL/BEOL, litografía, resist, deposición, grabado, implantación, CMP e integración.
+6. **P1 — Metrología y yield:** CD, overlay, defectividad, incertidumbre, SPC y rendimiento.
+7. **P1 — Fotónica:** fibra, guías, silicon photonics, moduladores, resonadores y dispositivos.
+8. **P1 — Packaging:** 2.5D/3D, chiplets, HBM, TSV, hybrid bonding, SI/PI y térmica.
+9. **P2 — Simulación avanzada:** TCAD educativo, modelos de proceso, óptica vectorial avanzada, materiales 2D, fotónica nanométrica y modelos estocásticos.
+10. **P2 — Industria y sostenibilidad:** coste, consumo de materiales/agua/energía, impacto ambiental, seguridad de proceso y análisis de ciclo de vida.
+
+## 9.45.3 Definition of Done
+
+PhysicsLab no se considerará de nivel universitario-industrial por enumerar temas. Para cada familia P0/P1 debe existir una cadena comprobable de teoría→modelo→resultado→visualización→test/oráculo→límite declarado. La litografía debe poder calcular resolución, DOF, exposición y sensibilidad; los procesos deben representar secuencias y perfiles; los dispositivos deben distinguir física, modelo compacto y circuito; los materiales deben llevar fuente y rango de validez; y la integración debe conectar die, interposer, paquete y sistema.
+
+**Conclusión:** el alcance correcto de PhysicsLab es la física y ciencia de materiales que permite entender desde la estructura atómica y los portadores hasta la fabricación, integración y fiabilidad de sistemas electrónicos y fotónicos modernos. CircuitsLab resuelve los circuitos y modelos terminales; PhysicsLab aporta la teoría y los modelos físicos compartidos. Las prácticas físicas no son requisito.

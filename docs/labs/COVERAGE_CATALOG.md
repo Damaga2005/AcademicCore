@@ -1,8 +1,8 @@
 # Catálogo maestro de cobertura de Laboratorios
 
-Fecha de revisión documental: 2026-10-25 (versión base: 2026-10-01); familias de Circuitos reconciliadas el 2026-12-08 (§4)
+Fecha de revisión documental: 2026-12-11 (base histórica: 2026-10-01); familias de Circuitos reconciliadas parcialmente hasta 2026-12-11 (§4); PhysicsLab incorporado en §11
 
-Este documento establece el nivel de exhaustividad obligatorio para los cinco laboratorios de AcademicCore. Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
+Este documento establece el nivel de exhaustividad obligatorio para los seis laboratorios de AcademicCore (MathLab, CircuitsLab, SignalsLab, Digital Design Lab, AerospaceLab y PhysicsLab). Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
 
 ## 1. Estados
 
@@ -1458,3 +1458,79 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 | Cap. 6: Medis materials | Condensador plano con dieléctricos múltiples | Continuidad de desplazamiento $D = \sigma_f$ en interfases | Neutralidad de carga ligada $\sum \sigma_b = 0$ y energía dual (`VERIFIED`) |
 | Cap. 6: Medis materials | Corteza dieléctrica esférica | Cargas de polarización $\sigma_b = \vec{P}\cdot\hat{n}$ | Salto de potencial $\Delta V$ a través de la corteza dieléctrica |
 | Cap. 6: Medis materials | Medios magnéticos y ley de Curie | Magnetización $\vec{M}$ y alineamiento térmico | Relación constitutiva $\vec{B} = \mu_0 (\vec{H} + \vec{M})$ y $K_m = 1 + \chi_m$ (`VERIFIED`) |
+
+
+---
+
+# 11. PHYSICS_LAB — cobertura específica (incorporado 2026-12-11)
+
+**Estado global: PARCIAL.** PhysicsLab tiene código de física general y electromagnetismo en `src/academic_core/domain/circuits/physics/`, UI en `src/academic_core/ui/physics_lab.py`, y una base importante de semiconductores/optoelectrónica dentro de CircuitsLab. La especificación normativa está en `PHYSICS_LAB.md`. Hasta esta incorporación, PhysicsLab no tenía sección propia en este catálogo maestro: eso era una laguna de gobierno de cobertura, no prueba de ausencia de código.
+
+## 11.1 Inventario actual observado
+
+| Familia | Evidencia en repositorio | Estado honesto |
+|---|---|---|
+| Mecánica clásica | Cinemática, dinámica, energía, sistemas de partículas, colisiones y sólido rígido | Base implementada; cobertura por subfamilia por reconciliar |
+| Termodinámica y calor | Procesos, ciclos, entropía, conducción, convección y radiación | Base implementada; cobertura por régimen por reconciliar |
+| Gravitación y fluidos | Órbitas, Hohmann, hidrostática y modelos Bernoulli/Poiseuille | Parcial |
+| Electrostática y magnetismo | Coulomb, Gauss, conductores, dieléctricos, Biot-Savart, Ampère, Lorentz e inducción | Base amplia |
+| Maxwell y ondas EM | Maxwell integral, corriente de desplazamiento, ondas CW/pulsadas, Poynting, incidencia, medios con pérdidas | Base amplia; no equivale a todos los problemas de propagación |
+| Óptica | ABCD, Snell, interferencia, difracción, polarización | Base implementada; fotónica integrada pendiente |
+| Física cuántica | Planck, fotoeléctrico/Compton, Schrödinger 1D y túnel | Parcial |
+| Estado sólido/semiconductores | `fisica_semiconductores.py`, `semiconductores.py`, `dispositivos_ext.py`, `calc_dispositivos*.py` | Base importante, pero distribuida entre PhysicsLab y CircuitsLab |
+| Optoelectrónica | `optoelectronica.py`: heterounión, LED, láser, PIN/APD, ruido, NEP, célula solar y FV | Motores y paneles existentes en Engineering/Circuits UI; integración con PhysicsLab pendiente |
+| Ciencia general de materiales | No se identificó un catálogo completo de materiales/procesos/propiedades | Pendiente |
+| Litografía y microfabricación | No se identificó motor de litografía, resist, OPC, overlay o secuencia FEOL/MOL/BEOL | Pendiente |
+| Fibra y fotónica integrada | Guía tipo slab y bases de óptica/EM; no se identificó solver integral de fibra | Parcial / pendiente |
+| Packaging avanzado | No se identificó un dominio completo de chiplets, 2.5D/3D, HBM, TSV e integración | Pendiente |
+
+
+**Discrepancia de inventario UI/registro (revisión estática 2026-12-11):** `physics/calculadoras.py` contiene 198 entradas explícitas; `ui/physics_lab.py` enumera 53 nombres en 20 grupos; su docstring declara 189 operaciones «certificadas». No se deben tratar como métricas equivalentes. Falta reconciliar alias, rutas adicionales, tests y certificación requisito a requisito. La UI visible no enumera por sí sola el registro completo.
+
+## 11.2 Reconciliación obligatoria con CircuitsLab C-09
+
+La matriz `CIRCUITS_MATRIX.md` contiene CI-DEV-01 a CI-DEV-41 y el catálogo C-09 continúa en PARCIAL. Sus enlaces a símbolos y pruebas no significan que todas las familias tengan oráculo independiente evaluado. Se debe conservar la propiedad del código:
+- PhysicsLab: física microscópica, materiales, bandas, transporte, procesos y fotónica física.
+- CircuitsLab: modelos terminales, punto de operación, análisis de circuito, SPICE, pequeña señal y redes.
+- Compartidos: parámetros de materiales, constantes y ecuaciones constitutivas; una única fuente de verdad.
+
+F8-H/I/J/K certifican los alcances explícitos de sus gates. No certifican por herencia extensiones posteriores, modelos compactos no incluidos, toda la matriz CI-DEV ni todos los regímenes de temperatura/frecuencia.
+
+## 11.3 Mapa de requisitos de PhysicsLab
+
+| ID / familia | Qué debe cubrir | Estado inicial |
+|---|---|---|
+| PHY-MEC | Cinemática, estática, dinámica, energía, rotación, colisiones y gravitación | PARCIAL-CÓDIGO |
+| PHY-EM | Electrostática, magnetismo, inducción, Maxwell, medios y ondas | PARCIAL-CÓDIGO |
+| PHY-TER | Termodinámica, ciclos y transferencia de calor | PARCIAL-CÓDIGO |
+| PHY-WAV | Oscilaciones, ondas mecánicas y acústica | PARCIAL-CÓDIGO |
+| PHY-OPT | Óptica geométrica, ondulatoria, polarización y guías | PARCIAL-CÓDIGO |
+| PHY-QNT | Cuántica, atómica, nuclear, partículas y relatividad | PARCIAL-CÓDIGO |
+| PHY-MAT | Materiales, estructura, defectos, fases, propiedades y caracterización | PARCIAL-CÓDIGO / PENDIENTE por subfamilia |
+| PHY-SEM | Bandas, Eg, portadores, transporte, heteroestructuras y no equilibrio | PARCIAL-CÓDIGO |
+| PHY-DEV | Física de dispositivos semiconductores | PARCIAL-CÓDIGO; propiedad circuital en C-09 |
+| PHY-FAB | Fabricación de obleas, litografía DUV/EUV, deposición, grabado, implantación y CMP | PENDIENTE |
+| PHY-PHO | Fotónica, fibra, guías, moduladores y fotónica integrada | PARCIAL-CÓDIGO / PENDIENTE por subfamilia |
+| PHY-PKG | Packaging 2.5D/3D, chiplets, HBM, TSV, RDL, hybrid bonding, SI/PI y térmica | PENDIENTE |
+| PHY-MET | Metrología de proceso, CD/overlay, inspección, SPC y yield | PENDIENTE |
+| PHY-VIS | Visualización científica ligada a resultados y parámetros | PARCIAL-CÓDIGO |
+| PHY-INT | Navegación UI, materiales compartidos y contratos con otros laboratorios | PENDIENTE |
+
+## 11.4 Reglas de certificación
+
+- Una calculadora aislada no certifica una disciplina.
+- El estado ENLAZADO de `CIRCUITS_MATRIX.md` no sustituye evaluación de oráculo, cobertura de casos límite ni revisión del régimen físico.
+- Los gates F8-H/I/J/K conservan su alcance original; las extensiones posteriores requieren evidencias y gates propios.
+- La presencia de un modelo en CircuitsLab no prueba que sea accesible desde PhysicsLab.
+- La existencia de una visualización SVG no certifica una escena científica interactiva ni su validez física.
+- No se exige práctica presencial, fabricación real, instrumentación ni sala limpia. Se exige teoría, cálculo, simulación y visualización reproducible.
+- El catálogo de materiales debe tener procedencia, versión, composición, fase, temperatura, incertidumbre y dominio de validez.
+
+## 11.5 Próximas acciones
+
+1. Reconciliar cada operación de `physics/calculadoras.py` con un PHY-* y con su test/oráculo.
+2. Enlazar CI-DEV-01..41 con PHY-SEM/PHY-DEV y conservar los límites de CircuitsLab.
+3. Separar visualmente teoría física de análisis circuital sin duplicar motores.
+4. Crear el catálogo compartido de materiales y parámetros.
+5. Añadir cobertura teórica de ciencia de materiales, fabricación/litografía, fotónica integrada y packaging avanzado.
+6. Añadir modelos teóricos y visualizaciones, con fidelidad y limitaciones declaradas.
