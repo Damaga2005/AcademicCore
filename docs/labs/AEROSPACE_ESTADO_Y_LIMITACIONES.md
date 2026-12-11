@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 46 (2026-12-11): ronda 18, barrido de papers GATE oficiales sin coincidencias nuevas
+
+- Barrido por palabras clave de los 59 ficheros oficiales GATE 2019/2021–2026 del entorno contra el alcance exacto de los pendientes (AM-16, AM-17/AS-25, AT-10e, TV-03…TV-20, EN-05/10/18b, PH-01/02c/12b/14b, UP-23): sin hits nuevos; los únicos aciertos son los casos 2026 ya incorporados (Q44/Q55) o conceptuales/sin clave (2019 Q47).
+- GATE 2017/2015/2013 también con DNS muerto. Detalle en la ronda 18 de `AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`. 0 promociones; puertas NO CERTIFICADO (14 + 51), reclasificación vigente.
+
 ### Ampliación 45 (2026-12-11): red EPS detallada, FMEA tabular y globo mínimo
 
 - 'eps_distribution_network' (Decimal): cargas en buses secundarios tras convertidores (eficiencias como datos) sobre bus principal, con arnés I²R y margen de fuente; validado contra fracciones exactas en tests.

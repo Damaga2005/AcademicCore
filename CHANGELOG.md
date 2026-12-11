@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ronda 18 de caza oficial sin promociones (46ª capa)
+
+- Barrido sistemático de los papers/claves GATE oficiales 2019/2021–2026 descargados contra los alcances pendientes: sin coincidencias nuevas exactas; GATE 2017/2015/2013 confirman DNS muerto.
+- 0 incorporaciones regla 11 y 0 promociones; inventarios intactos (NO CERTIFICADO, 14 + 51).
+
 ## 2026-12-11 — AerospaceLab: red EPS detallada, FMEA tabular y globo mínimo (45ª capa)
 
 - Red de distribución EPS (`eps_distribution_network`): convertidores por carga, arnés I²R y margen de fuente, con oráculo de fracciones.

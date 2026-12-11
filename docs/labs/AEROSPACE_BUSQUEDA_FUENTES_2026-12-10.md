@@ -296,6 +296,29 @@ cortes y avisos) y el QP EC 2026 también está escaneado (40 pp., sin capa
 de texto), así que ni siquiera sirve para barrido sin OCR + clave. La
 ronda 17 se mantiene en 0 promociones.
 
+## Decimoctava ronda (2026-12-11): barrido de los papers GATE oficiales 2021–2026 ya descargados, sin coincidencias nuevas
+
+Método: barrido por palabras clave (plane change, launch/gravity loss,
+Hohmann, huella/visibilidad, Doppler, refracción, link budget/EIRP/Eb-No,
+BER, Shannon, ALOHA, Saleh/TWTA, lluvia) sobre los 59 ficheros
+txt/PDF de los archivos oficiales GATE 2019/2021/2022/2023/2024/2025/2026
+presentes en el entorno, contrastado contra el alcance exacto de los 36
+SIN_CASO_OFICIAL y demás pendientes. Portales GATE 2017/2015/2013:
+también sin DNS (fallo `getaddrinfo` en los tres, 2026-12-11).
+
+- Sin hits para AM-16 (plane change), AT-10e (Hohmann tangente), TV-05
+  (Doppler), TV-14 (refracción), PH-12b (ALOHA), PH-14b (Saleh/TWTA) y
+  UP-23 (lluvia) en ningún paper oficial descargado.
+- Los hits restantes ya estaban incorporados o no son caso regla 11:
+  GATE 2026 EC Q44 (BER QPSK con aproximación erfc dada en el enunciado:
+  valida la opción más cercana, no la curva exacta de PH-01) y EC Q55
+  (capacidad de Shannon directa, no la inversa de PH-02c); GATE 2026 AE
+  Q41 (aceleración al despegue, no el presupuesto de Δv de AM-17);
+  GATE 2024 AE (geostacionaria: conceptual, sin cálculo); GATE 2019 EC
+  Q47 (umbral con ruido uniforme: sin clave oficial, ronda 16).
+- **0 promociones.** Los papers oficiales accesibles con clave (2021–2026)
+  quedan minados para estos alcances; lo que falta exige o bien portales
+  hoy muertos (2013–2020) o bien claves que UPSC/ISRO no publican.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
