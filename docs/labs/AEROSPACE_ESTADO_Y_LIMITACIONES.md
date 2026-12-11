@@ -414,6 +414,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'turbomachinery_euler_specific_work_j_kg' (w = U2Vθ2 − U1Vθ1, signo declarado) y 'turbomachinery_temperature_rise_k' (ΔT0 = w/cp): media-line Euler sin pérdidas ni mapas (declarado).
 - Todo ORACULO salvo el caso GATE citado; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 35 (2026-12-11): plasticidad uniaxial de barra
+
+- 'elastoplastic_bar_stress_history': return-mapping radial 1D con endurecimiento isótropo lineal (σy(κ)=σy0+H·κ) e historia de deformación total impuesta; oráculos analíticos en tests (perfectamente plástico con fluencia inversa en el ciclo, endurecimiento resuelto por compatibilidad). Sin endurecimiento cinemático ni ablandamiento (declarado). Spec en el grupo Estructuras de la UI.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

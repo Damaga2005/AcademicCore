@@ -227,6 +227,12 @@ _SOLVERS = (
             "geometry_factor_center_crack_finite_width", (
         _p("crack_half_length_m", "Semilongitud a", "0.04", "m"),
         _p("plate_width_m", "Ancho W", "0.1", "m"))),
+    _Solver("plastic_bar", "Barra elastoplástica 1D (historia)", ADV,
+            "elastoplastic_bar_stress_history", (
+        _p("youngs_modulus_pa", "Módulo E", "200000000000", "Pa"),
+        _p("yield_stress_pa", "Tensión de fluencia inicial", "250000000", "Pa"),
+        _p("hardening_modulus_pa", "Endurecimiento H", "2000000000", "Pa"),
+        _p("total_strains", "Deformaciones totales (tupla)", "(0, 0.001, 0.002, 0.01, 0, -0.01)", "", "mesh"))),
     _Solver("shell_buckling", "Pandeo clásico de cilindro (axial)", ADV,
             "axial_shell_buckling_stress_pa", (
         _p("youngs_modulus_pa", "Módulo E", "200000000000", "Pa"),
@@ -699,7 +705,7 @@ _GROUPS = (
     ("Shannon", ("shannon_dbm", "shannon_max", "shannon_req_cn")),
     ("Antena y Sol", ("efield", "sun_temp", "solar_flux", "f107_flux", "sun_temp_f107")),
     ("Fatiga", ("paris", "paris_variable", "walker", "critical_crack", "y_center")),
-    ("Estructuras y uniones", ("shell_buckling", "weld_torsion", "weld_bending",
+    ("Estructuras y uniones", ("plastic_bar", "shell_buckling", "weld_torsion", "weld_bending",
                                "bolt_tension", "bolt_shear", "bolt_prying",
                                "preloaded_joint", "bolt_preload")),
     ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",

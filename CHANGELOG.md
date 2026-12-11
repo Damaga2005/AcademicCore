@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: plasticidad 1D de barra (35ª capa)
+
+- 'elastoplastic_bar_stress_history': return-mapping radial con endurecimiento isótropo; validado contra ciclos analíticos (fluencia inversa incluida). Spec en Estructuras de la UI.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: ala finita y turbomaquinaria media (34ª capa)
 
 - 'finite_wing_lift_slope_per_rad'/'finite_wing_lift_coefficient' (valida GATE 2025 AE Q56: CL=0,4405 en clave 0,43-0,45) y Euler de turbomaquinaria con ΔT0=w/cp.

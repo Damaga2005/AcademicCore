@@ -4194,6 +4194,53 @@ def geometry_factor_center_crack_finite_width(*, crack_half_length_m: object,
         raise _fail(ControlStatus.UNSUPPORTED, "secante no positiva en el rango dado")
     return decimal_sqrt(ctx.divide(1, cos_v))
 
+# --- Plasticidad uniaxial (barra elastoplástica con endurecimiento isótropo) ---------------------
+
+@dataclass(frozen=True)
+class ElastoplasticBarResult:
+    stresses_pa: tuple
+    plastic_strains: tuple
+    cumulative_plastic_strain: Decimal
+    final_stress_pa: Decimal
+
+
+def elastoplastic_bar_stress_history(*, youngs_modulus_pa: object,
+                                     yield_stress_pa: object,
+                                     hardening_modulus_pa: object,
+                                     total_strains: tuple) -> ElastoplasticBarResult:
+    """Historia tensión-deformación de una barra 1D elastoplástica (return radial).
+
+    Deformación total impuesta por pasos; tensión de fluencia isótropa
+    σ_y(κ) = σ_y0 + H·κ con κ la deformación plástica acumulada. Corrección
+    plástica Δγ = (|σ_trial| − σ_y(κ_prev))/(E+H) cuando hay fluencia.
+    Sin endurecimiento cinemático (el límite elástico inverso crece con κ)."""
+    if not total_strains:
+        raise _fail(ControlStatus.INVALID, "sin historia de deformación")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    sig_y0 = _pos(yield_stress_pa, "tensión de fluencia")
+    hardening = _nonneg(hardening_modulus_pa, "módulo de endurecimiento")
+    ctx = make_context()
+    ep = _D(0)
+    kappa = _D(0)
+    stresses = []
+    plastic = []
+    for raw in total_strains:
+        eps = _dec(raw, "deformación total")
+        trial = ctx.multiply(e_mod, ctx.subtract(eps, ep))
+        sig_y = ctx.add(sig_y0, ctx.multiply(hardening, kappa))
+        if ctx.abs(trial) <= sig_y:
+            sigma = trial
+        else:
+            sign = _D(1) if trial > 0 else _D(-1)
+            d_gamma = ctx.divide(ctx.subtract(ctx.abs(trial), sig_y),
+                                 ctx.add(e_mod, hardening))
+            sigma = ctx.subtract(trial, ctx.multiply(sign, ctx.multiply(e_mod, d_gamma)))
+            ep = ctx.add(ep, ctx.multiply(sign, d_gamma))
+            kappa = ctx.add(kappa, d_gamma)
+        stresses.append(sigma)
+        plastic.append(ep)
+    return ElastoplasticBarResult(tuple(stresses), tuple(plastic), kappa, stresses[-1])
+
 # --- Ala finita y turbomaquinaria media (Euler) --------------------------------------------------
 
 def finite_wing_lift_slope_per_rad(*, section_lift_slope_per_rad: object,
