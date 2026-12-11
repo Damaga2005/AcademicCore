@@ -14,11 +14,11 @@ validación oficial completa del subcampo (regla 11).
 | Sección | Cobertura principal actual | Veredicto | Hueco / acción |
 |---|---|---|---|
 | 9.4.1 Cinemática | MRU/MRUA/parabólico, intrínsecas, polar, relativo, MCU (PHY-MEC-001, 9 ops) | Cubierto | Hodógrafa y vínculos cinemáticos generales: hueco menor (visualización, oleada 3) |
-| 9.4.2 Estática | Escalera, viga biapoyada, equilibrio_general_2d (PHY-MEC-002, 3 ops) | Cubierto-Parcial | DCL editable y solver 3D: oleada 3 (visualización) |
+| 9.4.2 Estática | Escalera, viga biapoyada, equilibrio_general_2d y equilibrio_general_3d (PHY-MEC-002, 4 ops) | Cubierto | DCL editable: oleada 3 (visualización) |
 | 9.4.3 Dinámica | Newton, cuña, fricción viscosa (vel. terminal), marcos no inerciales (PHY-MEC-003) | Cubierto-Parcial | Problema inverso con fuerza variable solo vía integración de a(t)/a(v) existente |
 | 9.4.4 Trabajo/energía | Trabajo/potencia, pozo 1D, péndulo, cúpula, Lennard-Jones (PHY-MEC-004) | Cubierto | Periodo de oscilaciones no armónicas por cuadratura: hueco menor |
 | 9.4.5 Partículas/colisiones | CM, König, masa reducida, restitución, slingshot (PHY-MEC-005, 14 ops) | Cubierto | Masa variable solo en el caso de radio variable |
-| 9.4.6 Rotación/sólido rígido | Inercias, Steiner, rodadura ×3, Atwood, tensor_inercia_rotacion_3d (PHY-MEC-006, 11 ops) | Parcial | Precesión/giroscopio y rotación libre (Euler): sin operación dedicada |
+| 9.4.6 Rotación/sólido rígido | Inercias, Steiner, rodadura ×3, Atwood, tensor_inercia_rotacion_3d, precesion_y_rotacion_libre (PHY-MEC-006, 12 ops) | Cubierto-Parcial | Rotación libre general no axisimétrica (Euler completo): hueco acotado |
 | 9.5 Gravitación | Campo/potencial, Kepler, Hohmann, g(h), mareas_potencial_efectivo (PHY-GRA-001, 5 ops) | Parcial | Potencial efectivo orbital completo: hueco |
 | 9.6.1 Hidrostática | Arquímedes/Torricelli, fuerza_hidrostatica_plana con centro de presión (PHY-FLU-001) | Cubierto | Vasos comunicantes/estratificados solo vía motor de fluidos: parcial menor |
 | 9.6.2 Hidrodinámica | Continuidad/Bernoulli/Poiseuille/Reynolds + perdida_carga_darcy (laminar/turbulento) | Parcial | Navier-Stokes numérico: oleada 4; tensión superficial: hueco |
@@ -29,20 +29,20 @@ validación oficial completa del subcampo (regla 11).
 | 9.7.4 Corriente continua | Deriva, Ohm, Joule, Kirchhoff, RC, galvanómetros (PHY-COR-001) | Cubierto | — |
 | 9.7.5 Magnetostática | Lorentz, Biot-Savart, Ampère, Hall (PHY-MAG-001, 16 ops) | Cubierto | Histéresis ferromagnética: hueco (extensión declarada en el spec) |
 | 9.7.6 Inducción | Faraday-Lenz, raíles, RL, auto/mutua (PHY-IND-001) | Cubierto | — |
-| 9.7.7 Maxwell/potenciales | Maxwell integral, operadores diferenciales, desplazamiento (PHY-MAX-001) | Parcial | Gauge formal y condiciones de contorno generales: hueco |
+| 9.7.7 Maxwell/potenciales | Maxwell integral, operadores, desplazamiento, potenciales_gauge (gauge temporal-independiente y continuidad) | Cubierto | Condiciones de contorno generales: parcial vía ops por geometría |
 | 9.7.8 Ondas EM | 34 ops MAX-002 (planas, Poynting, medios, pulsadas, CW) | Cubierto | Profundidad de penetración solo vía motor de medios con pérdidas (1 op) |
 | 9.7.9 Radiación | Antena dipolar, presión de radiación, Poynting (MAX-002) | Parcial | Criterios campo cercano/lejano explícitos: hueco menor |
-| 9.8.1 Oscilaciones | MAS, amortiguado, forzado (PHY-WAV-001) | Cubierto | Osciladores acoplados/modos normales y aislamiento: hueco |
+| 9.8.1 Oscilaciones | MAS, amortiguado, forzado, osciladores_acoplados_modos_normales | Cubierto | Aislamiento de vibraciones (transmisibilidad): hueco menor sin op dedicada |
 | 9.8.2 Ondas mecánicas | Cuerda, estacionarias/tubos, ondas_dispersion_viga | Parcial | Membranas y barras con dispersión propia: hueco menor |
-| 9.8.3 Acústica | Decibelios, Doppler, acustica_potencia_directividad | Parcial | Batidos y análisis de espectro/ruido: hueco |
+| 9.8.3 Acústica | Decibelios, Doppler, batidos_ondas, acustica_potencia_directividad | Parcial | Ruido/espectro temporal: hueco |
 | 9.9.1 Fundamentos termo | Gas ideal, equipartición, cambio_fase_energia (calor latente con datos de entrada) | Parcial | Tablas de propiedades con fuente: hueco de datos (oleada 5/6) |
 | 9.9.2 Primer principio | Procesos IUPAC, Otto motor (PHY-TER-001) | Cubierto | Volúmenes de control: parcial vía procesos |
 | 9.9.3 Segundo principio | Entropía ×2, Carnot, exergía de flujo, destruccion_exergia_proceso (Gouy-Stodola) | Cubierto | Balances en volumen de control abiertos: parcial vía procesos |
-| 9.9.4 Ciclos | Carnot, Otto, ciclos_termicos_avanzados (Diesel/Brayton/Stirling) | Parcial | Rankine con tablas de vapor: hueco de datos |
-| 9.9.5 Transferencia de calor | Conducción, convección, radiación, intercambiador_calor_ntu (contracorriente/paralelo) | Parcial | Aletas, NTU cruzado y números adimensionales como salidas: hueco menor |
+| 9.9.4 Ciclos | Carnot, Otto, ciclos_termicos_avanzados (Diesel/Brayton/Stirling/Rankine con entalpías suministradas) | Parcial | Rankine con tablas de vapor reales: hueco de datos (oleada 5/6) |
+| 9.9.5 Transferencia de calor | Conducción, convección, radiación, intercambiador NTU, aleta_e_intercambiador_cruzado | Parcial | Números adimensionales como salidas y transitorio 2D: hueco menor |
 | 9.10.1 Estadística | Maxwell-Boltzmann ×2, atmósfera, Boltzmann (PHY-STA-001) | Cubierto | — |
 | 9.10.2 Materia condensada | Semiconductor canónico, transporte/Hall, PN, heterounión, SRH, contacto, banda/DOS, superconductor_criticos | Parcial | Magnetismo de sólidos/histéresis: hueco; superconductividad solo modelo de dos fluidos introductorio |
-| 9.11.1 Óptica geométrica | Snell, lentes, ABCD, instrumentos_opticos_aumentos (lupa/telescopio/microscopio) | Parcial | Aberraciones con fidelidad declarada: hueco |
+| 9.11.1 Óptica geométrica | Snell, lentes, ABCD, instrumentos_opticos_aumentos, aberracion_esferica_lente (trazado exacto) | Parcial | Aberración cromática y otras aberraciones: hueco |
 | 9.11.2 Óptica ondulatoria | Young, difracción ×2, polarización, retardadores, slab (PHY-OPT-002) | Cubierto | Actividad óptica: hueco menor |
 | 9.12.1 Cuántica 1D | Planck, fotoeléctrico/Compton, Schrödinger pozo/túnel (PHY-QNT-001) | Parcial | Operadores/degeneración formales y oscilador cuántico: hueco |
 | 9.12.2 Átomos/moléculas | Bohr/Rydberg dentro de la op. nuclear (PHY-NUC-001) | Parcial | Espectros moleculares: hueco |
@@ -50,4 +50,4 @@ validación oficial completa del subcampo (regla 11).
 | 9.12.4 Partículas | Conservación Q/B/L dentro de la op. nuclear | Parcial | Sin operación dedicada de conservación en colisiones relativistas |
 | 9.12.5 Relatividad | Cinemática/dinámica relativista (PHY-REL-001) | Parcial | Colisiones relativistas y umbrales explícitos: hueco |
 
-**Cierre de la oleada 2 (2026-12-11).** Todas las operaciones planificadas en la versión anterior de esta matriz están implementadas (14 ops clásicas en `physics/cobertura_clasica.py`, registro en 225) y las filas §9.4–§9.11 quedan Cubierto o Parcial-justificado. Lo que sigue abierto está asignado explícitamente: visualización/DCL (oleada 3), simulación numérica Navier-Stokes (oleada 4), y datos con fuente para tablas de propiedades/Rankine y validación externa (oleadas 5/6). Ningún hueco se da por cerrado sin operación: ver columna Acción por fila.
+**Cierre definitivo de la oleada 2 (2026-12-11).** Con la tanda final (equilibrio 3D, tensor/precesión, acoplados, batidos, aleta/NTU cruzado, dispersión en viga, potencia acústica, instrumentos, aberración esférica, potenciales/gauge y Rankine con entalpías suministradas; registro en 232), todas las filas §9.4–§9.11 quedan Cubierto o Parcial-justificado. Lo que sigue abierto está asignado explícitamente: visualización/DCL (oleada 3), simulación numérica (oleada 4), y datos con fuente para tablas de propiedades/Rankine y validación externa (oleadas 5/6). Ningún hueco se da por cerrado sin operación: ver columna Acción por fila.

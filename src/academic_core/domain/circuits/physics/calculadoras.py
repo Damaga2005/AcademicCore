@@ -18,6 +18,7 @@ from academic_core.domain.circuits.physics import (
     cinematica,
     cinematica_elemental,
     cobertura_clasica,
+    oleada2_cierre,
     cobertura_fundamental,
     clasica_motor,
     colisiones,
@@ -81,6 +82,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "escalera_apoyada_estatica": dinamica.escalera_apoyada_estatica,
     "viga_biapoyada_cargas": cobertura_fundamental.viga_biapoyada_cargas,
     "equilibrio_general_2d": cobertura_clasica.equilibrio_general_2d,
+    "equilibrio_general_3d": oleada2_cierre.equilibrio_general_3d,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -100,6 +102,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "oscilador_armonico_simple": oscilaciones.oscilador_armonico_simple,
     "oscilador_amortiguado": oscilaciones.oscilador_amortiguado,
     "oscilador_forzado_estacionario": oscilaciones.oscilador_forzado_estacionario,
+    "osciladores_acoplados_modos_normales": oleada2_cierre.osciladores_acoplados_modos_normales,
 
     # 6. Metrología y Errores Experimentales
     "propagacion_errores": errores.propagacion_errores,
@@ -139,6 +142,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "ley_desplazamiento_wien": transferencia_calor.ley_desplazamiento_wien,
     "conveccion_termica": transferencia_calor.conveccion_termica,
     "intercambiador_calor_ntu": cobertura_clasica.intercambiador_calor_ntu,
+    "aleta_e_intercambiador_cruzado": oleada2_cierre.aleta_e_intercambiador_cruzado,
 
     # 11. Termodinámica Clásica y Procesos de Gases Ideales (UPC Temas C.1, C.3, C.4, C.5)
     "gas_ideal_estado": termodinamica.gas_ideal_estado,
@@ -217,6 +221,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     # 19. Ecuaciones de Maxwell y Ondas Electromagnéticas (Tipler Cap. 30)
     "corrent_desplacament_camp_induit_condensador": maxwell_ones.corrent_desplacament_camp_induit_condensador,
     "equacions_maxwell_sistema_integral": maxwell_ones.equacions_maxwell_sistema_integral,
+    "potenciales_gauge": oleada2_cierre.potenciales_gauge,
     "ona_electromagnetica_plana_relacions": maxwell_ones.ona_electromagnetica_plana_relacions,
     "vector_poynting_i_intensitat": maxwell_ones.vector_poynting_i_intensitat,
     "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
@@ -291,6 +296,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_energia_pozo_potencial_general": clasica_motor.calculadora_energia_pozo_potencial_general,
     "calculadora_sistemes_particules_colisions_general": clasica_motor.calculadora_sistemes_particules_colisions_general,
     "calculadora_solido_rigido_rodadura_general": clasica_motor.calculadora_solido_rigido_rodadura_general,
+    "precesion_y_rotacion_libre": oleada2_cierre.precesion_y_rotacion_libre,
     "calculadora_termodinamica_processos_cicles_general": clasica_motor.calculadora_termodinamica_processos_cicles_general,
 
     # 27. Ondas Mecánicas y Acústica
@@ -298,14 +304,17 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_acustica_i_decibels": acustica_ones.calculadora_acustica_i_decibels,
     "calculadora_ones_estacionaries_tubs": acustica_ones.calculadora_ones_estacionaries_tubs,
     "ondas_dispersion_viga": cobertura_clasica.ondas_dispersion_viga,
+    "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
     "calculadora_doppler_acustic": acustica_ones.calculadora_doppler_acustic,
     "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
+    "batidos_ondas": oleada2_cierre.batidos_ondas,
 
     # 28. Óptica Geométrica y Trazado Matricial ABCD
     "calculadora_snell_reflexio_total": optica_geometrica_abcd.calculadora_snell_reflexio_total,
     "calculadora_lents_primes_i_dioptres": optica_geometrica_abcd.calculadora_lents_primes_i_dioptres,
     "calculadora_optica_matricial_abcd": optica_geometrica_abcd.calculadora_optica_matricial_abcd,
     "instrumentos_opticos_aumentos": cobertura_clasica.instrumentos_opticos_aumentos,
+    "aberracion_esferica_lente": oleada2_cierre.aberracion_esferica_lente,
 
     # 29. Óptica Ondulatoria, Interferencia, Difracción y Polarización
     "calculadora_interferencia_young_films": optica_ondulatoria.calculadora_interferencia_young_films,
@@ -324,6 +333,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "heterounion_bandas": estado_solido.heterounion_bandas,
     "recombinacion_srh": estado_solido.recombinacion_srh,
     "contacto_metal_semiconductor": estado_solido.contacto_metal_semiconductor,
+    "superconductor_criticos": cobertura_clasica.superconductor_criticos,
     "superconductor_criticos": cobertura_clasica.superconductor_criticos,
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos

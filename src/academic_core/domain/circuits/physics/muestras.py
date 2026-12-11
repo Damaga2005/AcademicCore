@@ -1425,6 +1425,15 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "superconductor_criticos": {"Tc_K": 9.0, "T_K": 4.0, "Bc0_T": 0.1, "lambda0_nm": 40.0, "B_aplicado_T": 0.01},
     "mareas_potencial_efectivo": {"M_fuente_kg": 7.35e22, "distancia_m": 3.84e8, "radio_cuerpo_m": 6371000.0},
 
+    # Cierre oleada 2: clasica, estado solido ampliado y fotonica
+    "equilibrio_general_3d": {"fuerzas_conocidas_N": [[0.0, 0.0, -500.0]], "direcciones": [[-0.5773502691896258, 0.5773502691896258, 0.5773502691896258], [0.5773502691896258, -0.5773502691896258, 0.5773502691896258], [0.5773502691896258, 0.5773502691896258, -0.5773502691896258]]},
+    "precesion_y_rotacion_libre": {"modo": "libre", "I1_kg_m2": 2.0, "I2_kg_m2": 2.0, "I3_kg_m2": 3.0, "omega_inicial_rad_s": [1.0, 0.0, 2.0], "t_evaluacion_s": 0.5},
+    "osciladores_acoplados_modos_normales": {"m1_kg": 1.0, "m2_kg": 1.0, "k1_N_m": 100.0, "k2_N_m": 50.0, "k3_N_m": 100.0},
+    "batidos_ondas": {"A": 1.0, "f1_Hz": 440.0, "f2_Hz": 444.0, "t_s": 0.125},
+    "aleta_e_intercambiador_cruzado": {"modo": "aleta", "k_W_mK": 200.0, "perimetro_m": 0.1, "area_transversal_m2": 0.001, "longitud_m": 0.1, "h_W_m2K": 50.0, "T_base_K": 350.0, "T_fluido_K": 300.0},
+    "aberracion_esferica_lente": {"indice_n": 1.5, "focal_paraxial_m": 0.1, "radio_lente_m": 0.03, "altura_rayo_m": 0.02},
+    "potenciales_gauge": {"E_dado_V_m": [-1.0, 0.0, 0.0], "B_dado_T": [0.0, 0.0, 2.0], "grad_phi_V_m": [1.0, 0.0, 0.0], "dAdt_constante": [0.0, 0.0, 0.0], "matriz_M_3x3": [[0.0, -2.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]], "A0": [0.0, 0.0, 0.0], "punto_r_m": [1.0, 1.0, 1.0], "gradiente_chi": [0.1, 0.0, 0.0], "phi_en_origen_V": 5.0},
+
 }
 
 

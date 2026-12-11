@@ -347,8 +347,8 @@ def ciclos_termicos_avanzados(entrada: dict[str, Any], traza: Trace) -> dict[str
     Segundo camino: rendimiento por formula cerrada del ciclo.
     """
     modo = req(entrada, "modo")
-    if modo not in ("diesel", "brayton", "stirling"):
-        raise error("BAD_INPUT", f"modo no soportado: {modo!r} (diesel, brayton, stirling)")
+    if modo not in ("diesel", "brayton", "stirling", "rankine"):
+        raise error("BAD_INPUT", f"modo no soportado: {modo!r} (diesel, brayton, stirling, rankine)")
     gamma = num(entrada, "gamma")
     if gamma <= 1.0:
         raise error("BAD_INPUT", "gamma debe ser > 1")
@@ -399,6 +399,25 @@ def ciclos_termicos_avanzados(entrada: dict[str, Any], traza: Trace) -> dict[str
                    "q_out_J_kg": q_out, "trabajo_neto_J_kg": trabajo, "rendimiento": eta}
         despues = f"Brayton eta={eta:.6g}, W={trabajo:.6g} J/kg"
         regla = "ciclos.brayton_aire_estandar"
+    elif modo == "rankine":
+        h1 = num(entrada, "h1_turbina_entrada_J_kg")
+        h2 = num(entrada, "h2_turbina_salida_J_kg")
+        h3 = num(entrada, "h3_bomba_entrada_J_kg")
+        h4 = num(entrada, "h4_bomba_salida_J_kg")
+        q_in = h1 - h4
+        q_out = h2 - h3
+        trabajo_turbina = h1 - h2
+        trabajo_bomba = h4 - h3
+        trabajo = trabajo_turbina - trabajo_bomba
+        if q_in <= 0:
+            raise error("BAD_INPUT", "q_in = h1-h4 debe ser > 0 con las entalpias suministradas")
+        eta = trabajo / q_in
+        verificado = math.isclose(eta, (q_in - q_out) / q_in, rel_tol=0.0, abs_tol=0.0)
+        valores = {"q_in_J_kg": q_in, "q_out_J_kg": q_out,
+                   "trabajo_neto_J_kg": trabajo, "rendimiento": eta,
+                   "trabajo_turbina_J_kg": trabajo_turbina, "trabajo_bomba_J_kg": trabajo_bomba}
+        despues = f"Rankine eta={eta:.6g}, W={trabajo:.6g} J/kg"
+        regla = "ciclos.rankine_entalpias_suministradas"
     else:
         t_cal = num(entrada, "T_caliente_K")
         t_fria = num(entrada, "T_fria_K")
@@ -417,6 +436,7 @@ def ciclos_termicos_avanzados(entrada: dict[str, Any], traza: Trace) -> dict[str
     unidades = {
         "T2_K": "K", "T3_K": "K", "T4_K": "K", "q_in_J_kg": "J/kg",
         "q_out_J_kg": "J/kg", "trabajo_neto_J_kg": "J/kg", "rendimiento": "1",
+        "trabajo_turbina_J_kg": "J/kg", "trabajo_bomba_J_kg": "J/kg",
     }
     traza.add(
         kind="metodo", rule=regla,
