@@ -46,6 +46,7 @@ from academic_core.domain.digital.mensajes import con_detalle as _con_detalle
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import palabra as _palabra
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.entities import DomainError
@@ -84,6 +85,10 @@ TEXTOS = {
     "dd.d2.carreras.modelo_2": "modelo «{modelo}» ({v})",
     "dd.d2.carreras.cota_transporte_solo_calcula": "la cota de transporte solo se calcula sin realimentación",
     "dd.d2.carreras.mas_estados_cota_transporte": "más de {max_estados} estados en la cota de transporte",
+    "dd.d2.carreras.w.estatico": "estático",
+    "dd.d2.carreras.w.dinamico": "dinámico",
+    "dd.d2.carreras.w.funcion": "función",
+    "dd.d2.carreras.w.logico": "lógico",
 }
 registrar(TEXTOS)
 
@@ -143,12 +148,12 @@ def _binario(m: Mapping[str, str], entradas: Sequence[str], que: str) -> dict[st
     m = {k: V.valor(v) for k, v in dict(m).items()}
     for k, v in m.items():
         if k not in entradas:
-            raise _bad(_m("dd.d2.carreras.no_entrada_circuito", que=_v(que), k=_v(k), v=_v(', '.join(entradas))))
+            raise _bad(_m("dd.d2.carreras.no_entrada_circuito", que=_palabra(que), k=_v(k), v=_v(', '.join(entradas))))
         if v not in "01":
-            raise _bad(_m("dd.d2.carreras.tiene_valer_0_1", que=_v(que), k=_v(k)))
+            raise _bad(_m("dd.d2.carreras.tiene_valer_0_1", que=_palabra(que), k=_v(k)))
     falta = [e for e in entradas if e not in m]
     if falta:
-        raise _bad(_m("dd.d2.carreras.falta_valor", que=_v(que), v=_v(', '.join(falta))))
+        raise _bad(_m("dd.d2.carreras.falta_valor", que=_palabra(que), v=_v(', '.join(falta))))
     return m
 
 
@@ -253,6 +258,16 @@ def cambios_de_funcion(c: Circuito, red_salida: str, desde, hasta) -> int:
 
 # ------------------------------------------------------------------------- carreras (GMW)
 
+_NOMBRES = {"estático": "dd.d2.carreras.w.estatico", "dinámico": "dd.d2.carreras.w.dinamico",
+            "función": "dd.d2.carreras.w.funcion", "lógico": "dd.d2.carreras.w.logico"}
+
+
+def nombre(clase: str | None):
+    """Una clase de riesgo («estático», «dinámico») o su origen («función», «lógico») para
+    mostrarla: con plantilla, para que se traduzca (el dato sigue siendo la palabra)."""
+    return _m(_NOMBRES[clase]) if clase in _NOMBRES else _v(clase)
+
+
 @dataclass(frozen=True)
 class Veredicto:
     red: str
@@ -274,8 +289,8 @@ class Veredicto:
         if self.tipo == "carrera":
             return _m("dd.d2.carreras.carrera_critica_puede_acabar", red=_v(self.red), fin=_v(fin))
         pasos = " → ".join("{" + ", ".join(s) + "}" for s in self.testigo)
-        return (_m("dd.d2.carreras.riesgo_hasta_cambios_ejemplo", red=_v(self.red), tipo=_v(self.tipo),
-                   origen=_v(self.origen), inicial=_v(self.inicial), fin=_v(fin), max_cambios=_v(self.max_cambios),
+        return (_m("dd.d2.carreras.riesgo_hasta_cambios_ejemplo", red=_v(self.red), tipo=nombre(self.tipo),
+                   origen=nombre(self.origen), inicial=_v(self.inicial), fin=_v(fin), max_cambios=_v(self.max_cambios),
                    pasos=_v(pasos)))
 
 
@@ -291,7 +306,7 @@ class InformeTransicion:
     def texto(self) -> str:
         cab = (_m("dd.d2.carreras.transicion_modelo_estados_explorados",
                   v=_v(', '.join(f'{e}: {self.desde[e]}→{self.hasta[e]}' for e in self.cambian)),
-                  modelo=_v(self.modelo), estados=_v(self.estados)))
+                  modelo=_palabra(self.modelo), estados=_v(self.estados)))
         return _lineas([cab, *(v.texto() for v in self.veredictos.values())])
 
 

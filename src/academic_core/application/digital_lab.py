@@ -25,18 +25,25 @@ from academic_core.domain.digital.boolean.rewrite import (
     comprobar_paso,
     formatear_paso,
 )
+from academic_core.domain.digital.mensajes import Nombre as _Nombre
 from academic_core.domain.digital.mensajes import NombreEnMinusculas as _Min
 from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import palabra as _palabra
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import AcademicCoreError, ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    # el texto de un sello del contrato (``Seal.as_text``, común con otros Labs) con plantilla
+    "app.lab.sello.verificado": "{marca} Verificado",
+    "app.lab.sello.solo_numerico": "{marca} Solo numérico",
+    "app.lab.sello.discrepa": "{marca} Discrepa",
+    "app.lab.sello.con_metodo": "{base} ({metodo})",
     "app.lab.w.plural": "s",
     "app.lab.w.logico": "lógico",
     "app.lab.resultado_traza": "Resultado: {r}",
@@ -122,6 +129,18 @@ TEXTOS = {
 }
 registrar(TEXTOS)
 
+
+def _sello_texto(sello) -> str:
+    """``sello.as_text()`` (el mismo texto) con plantilla: el veredicto y el método, que el
+    dominio digital da como ``Mensaje``, se traducen en la interfaz."""
+    k = {"verificado": "app.lab.sello.verificado", "solo_numerico": "app.lab.sello.solo_numerico",
+         "discrepa": "app.lab.sello.discrepa"}.get(sello.verdict)
+    if k is None:
+        return sello.as_text()
+    base = _m(k, marca=_v(sello.mark))
+    r = _m("app.lab.sello.con_metodo", base=_v(base), metodo=_v(sello.method)) if sello.method else base
+    return r
+
 OBJETIVOS = (("sop", "Suma de productos (SOP)"), ("pos", "Producto de sumas (POS)"))
 
 
@@ -156,7 +175,7 @@ def _pasos(pasos: list[PasoAlgebra], notacion: Notacion) -> tuple[PasoVista, ...
             return to_text(e, notacion=notacion)
         antes, sub = T(p.antes), T(p.sub_antes)
         pos = _buscar_termino(antes, sub) if sub != antes else -1
-        out.append(PasoVista(i, p.ley.nombre, f"{i}. {p.ley.nombre}: {T(p.despues)}",
+        out.append(PasoVista(i, p.ley.nombre, _junto(f"{i}. ", _Nombre(p.ley.nombre), ": ", T(p.despues)),
                              formatear_paso(p, i, n, notacion=notacion), antes,
                              T(p.despues), sub, pos))
     return tuple(out)
@@ -171,7 +190,7 @@ def reducir(texto: str, objetivo: str = "sop") -> ReduccionVista:
     r, nota, names, unos, dc = resolver_simplificacion(texto, objetivo)
     mts = sigma_texto(unos, dc) if names else ""
     res = r.resultado_contrato()
-    return ReduccionVista(texto, to_text(r.final, notacion=nota), res.sello.as_text(),
+    return ReduccionVista(texto, to_text(r.final, notacion=nota), _sello_texto(res.sello),
                           _pasos(r.pasos, nota), tuple(r.avisos), mts, r.parcial)
 
 
@@ -748,7 +767,7 @@ def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
     origen = diseno.plano().origen
     vistas = alias or {r: r for r in c.redes if els.get(r, {}).get("type") not in ("INPUT",)}
     gl: list = []
-    lineas = [_junto(_m("app.lab.a.modelo_retardo", modelo=_v(modelo), v=_v(retardo or 0)), _junto(_m("app.lab.b.tcd",
+    lineas = [_junto(_m("app.lab.a.modelo_retardo", modelo=_palabra(modelo), v=_v(retardo or 0)), _junto(_m("app.lab.b.tcd",
                                                                                                       contaminacion=_v(contaminacion)),
                                                                                                    _m("app.lab.a.puertas_laxas") if laxa else "")
                  if modelo == "ventana" else ""), _m("app.lab.a.digital_trace_2", v=_v(traza.digest[:16]))]
@@ -777,11 +796,11 @@ def _asignacion(texto: str, nombres: dict, que: str) -> dict:
     for trozo in [x.strip() for x in texto.replace(";", ",").split(",") if x.strip()]:
         if "=" not in trozo:
             raise _err(ValidationError, "INVALID_VALUE",
-                       _m("app.lab.escribe_entrada_0_entrada", que=_v(que), trozo=_v(trozo)))
+                       _m("app.lab.escribe_entrada_0_entrada", que=_palabra(que), trozo=_v(trozo)))
         k, v = (x.strip() for x in trozo.split("=", 1))
         if k not in nombres:
             raise _err(ValidationError, "INVALID_VALUE",
-                       _m("app.lab.no_entrada", que=_v(que), k=_v(k), v=_v(', '.join(sorted(nombres)))))
+                       _m("app.lab.no_entrada", que=_palabra(que), k=_v(k), v=_v(', '.join(sorted(nombres)))))
         out[nombres[k]] = v
     return out
 
@@ -796,6 +815,7 @@ def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas")
         carreras,
         ternario,
     )
+    from academic_core.domain.digital.digital2.carreras import nombre as _nombre_riesgo
     from academic_core.domain.digital.digital2.puente import desde_plano
     els, wires = diseno.datos_planos()
     c, alias = desde_plano(els, wires)
@@ -835,7 +855,7 @@ def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas")
             lineas.append(_m("app.lab.carrera_critica_puede_acabar", n=_v(n), fin=_v(fin_)))
         else:
             pasos = " → ".join("{" + ", ".join(nom(x) for x in paso) + "}" for paso in v.testigo)
-            lineas.append(_m("app.lab.riesgo_hasta_cambios_produce", n=_v(n), tipo=_v(v.tipo),
+            lineas.append(_m("app.lab.riesgo_hasta_cambios_produce", n=_v(n), tipo=_nombre_riesgo(v.tipo),
                              v=_m("app.lab.a.funcion") if v.origen == 'función' else _m("app.lab.w.logico"),
                              inicial=_v(v.inicial), fin=_v(fin_), max_cambios=_v(v.max_cambios), pasos=_v(pasos)))
     try:

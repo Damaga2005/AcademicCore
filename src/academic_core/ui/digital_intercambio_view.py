@@ -180,7 +180,7 @@ class DigitalIntercambioView(QWidget):
             f"\n⚠ {TX.mensaje(a)}" for a in imp.avisos)
 
     def _abrir(self) -> None:
-        ruta, _ = QFileDialog.getOpenFileName(self, "Abrir", "",
+        ruta, _ = QFileDialog.getOpenFileName(self, TX.t("ejercicios.abrir"), "",
                                               TX.t("intercambio.blif_pla_csv_blif"))
         if not ruta:
             return
@@ -251,7 +251,7 @@ class DigitalIntercambioView(QWidget):
     def _guardar(self) -> None:
         formato = self.fmt_out.currentData()
         ext = next(e for k, _t, e in EXPORTAR if k == formato)
-        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar", f"circuito{ext}",
+        ruta, _ = QFileDialog.getSaveFileName(self, TX.t("ejercicios.guardar"), f"circuito{ext}",
                                               TX.t("intercambio.todos", ext=ext))
         if not ruta:
             return
@@ -259,8 +259,8 @@ class DigitalIntercambioView(QWidget):
             self.guardar_en(ruta, formato)
         except FileExistsError:
             from academic_core.ui.dialogs import confirm
-            if not confirm(self, TX.t("intercambio.fichero_ya_existe_sobrescribirlo"), title="Sobrescribir",
-                           confirm_text="Sobrescribir", destructive=True):
+            if not confirm(self, TX.t("intercambio.fichero_ya_existe_sobrescribirlo"), title=TX.t("intercambio.sobrescribir"),
+                           confirm_text=TX.t("intercambio.sobrescribir"), destructive=True):
                 return
             try:
                 self.guardar_en(ruta, formato, sobrescribir=True)

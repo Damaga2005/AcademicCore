@@ -118,6 +118,9 @@ TEXTOS = {
     "app.proyectos.no_existe_contenido_2": "no existe el contenido {tipo} «{name}» en {project}",
     # añadidas con el convertidor (DL-13 corte 21)
     "app.proyectos.a.antes_borrar": "antes de borrar",
+    "app.proyectos.et.manual": "manual",
+    "app.proyectos.et.autoguardado": "autoguardado",
+    "app.proyectos.et.restaurada": "restaurada",
     "app.proyectos.a.salidas_paso_paso": "salidas paso a paso",
     "app.proyectos.a.fsm_desde_estado_inicial": "FSM desde el estado inicial",
     "app.proyectos.a.tabla_completa": "tabla completa",
@@ -129,6 +132,24 @@ TEXTOS = {
 registrar(TEXTOS)
 
 ETIQUETAS = ("manual", "autoguardado", _m("app.proyectos.a.antes_borrar"), "restaurada")
+#: las etiquetas tal como se guardan → su plantilla (para mostrarlas en el idioma en uso)
+_ETIQUETA_PLANTILLA = {"manual": "app.proyectos.et.manual", "autoguardado": "app.proyectos.et.autoguardado",
+                       "antes de borrar": "app.proyectos.a.antes_borrar",
+                       "restaurada": "app.proyectos.et.restaurada"}
+_DESDE = re.compile(r"desde la versión (\d+)")
+
+
+def _etiqueta(etiqueta: str) -> str:
+    """La etiqueta guardada de una versión, con su plantilla si es una de la app."""
+    k = _ETIQUETA_PLANTILLA.get(etiqueta)
+    return _m(k) if k else etiqueta
+
+
+def _nota_guardada(etiqueta: str, nota: str) -> str:
+    """La nota guardada; la que pone la app al restaurar, con su plantilla (la de la persona,
+    tal cual)."""
+    d = _DESDE.fullmatch(nota) if etiqueta == "restaurada" else None
+    return _m("app.proyectos.desde_version", n=_v(int(d.group(1)))) if d else nota
 #: tipo → qué es (y con qué se valida)
 TIPOS_CONTENIDO = {
     "expresion": _m("app.proyectos.expresiones_booleanas_linea_f"),
@@ -527,7 +548,8 @@ class DigitalProjectsService:
 
     # -- versiones ------------------------------------------------------------------------
     def versiones(self, project: str, name: str) -> list[Version]:
-        return [Version(v["version"], v["etiqueta"], v["nota"], v["creado"], v["sha"])
+        return [Version(v["version"], _etiqueta(v["etiqueta"]), _nota_guardada(v["etiqueta"], v["nota"]),
+                        v["creado"], v["sha"])
                 for v in self.repo.versions(project, name)]
 
     def _version(self, project: str, name: str, n: int) -> str:

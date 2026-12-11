@@ -218,6 +218,14 @@ uso y con la coma de la región. VCD, BLIF y PLA son formatos de otras herramien
 texto para leer: no cambian. Los valores que escribiste entre comillas se muestran
 tal como los escribiste.
 
+**En inglés.** Con la variable de entorno `ACORE_IDIOMA_DIGITAL=en` al abrir la aplicación,
+la página digital sale en inglés: pestañas, botones, mensajes de los motores, explicaciones
+de «Muéstrame por qué», informes y la ayuda de los componentes MSI. Lo que escribes tú y lo que leen los motores
+no cambia: la sintaxis de las listas y opciones (`sí`/`no`, `asc`/`desc`, `subida`/`bajada`,
+`par`/`impar`) y los nombres de los campos JSON siguen en español. Dos textos de componentes
+comunes de la aplicación, fuera de la página digital, siguen en español. Sin la variable, o
+con un idioma que no existe, la página sale en español.
+
 «Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la
 región. Pegado en un campo de un número, vale igual (la coma se acepta al escribir).
 
@@ -263,10 +271,9 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
 
 ## 9. Lo que la aplicación aún no hace
 
-- No hay textos en inglés. La página está preparada para otro idioma: sus textos y los
-  nombres de leyes, plantillas, calculadoras y opciones salen de un catálogo, y también los
-  mensajes de los motores, «Muéstrame por qué», la explicación de la captura del analizador
-  y los informes que se guardan.
+- El inglés (§7) no lo ha revisado ningún hablante nativo ni un profesor: es una traducción
+  revisada a mano y por muestreo. No se elige desde la propia aplicación, sino con una variable
+  de entorno al abrirla. No hay más idiomas.
 - La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
 - La lectura desde imagen es un borrador: no está certificada.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede

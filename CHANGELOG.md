@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-13 corte 23: la página digital en inglés
+
+- Catálogo entero en inglés (`ui/textos_digital_en.py`, 4 126 claves, mismas claves y campos que el español). Con `ACORE_IDIOMA_DIGITAL=en` al abrir la aplicación, la página digital sale en inglés; sin la variable, en español. La sintaxis que se escribe (`sí`/`no`, `asc`/`desc`, `subida`/`bajada`…) sigue en español en los dos idiomas. Traducción manual revisada por bloques y por muestreo, sin revisión de un hablante nativo.
+- Comprobado con un detector de español: ninguna entrada inglesa con palabras españolas, más de 25 000 líneas de salidas del dominio, de «Muéstrame por qué» y de las vistas en inglés sin español, y la página entera en inglés con solo «Estado» y «Más acciones» (componentes comunes) en español.
+- Palabras que el motor ponía como dato («ninguno», «expresión», «estático», «minitérmino», «columnas», «desde», «inercial», banderas IEEE 754, el método «tabla»…) pasan a plantilla (`mensajes.palabra`).
+- Lo que el corte 22 dejó sin demostrar: el recorte de los textos largos de las trazas conserva la plantilla (`Recorte`); los nombres de las clases de estímulo, con plantilla; el diálogo de parámetros MSI muestra la ayuda en el idioma en uso (antes, la primera línea de la docstring, cortada); el sello de la reducción, las etiquetas de versión, el enunciado de un ejercicio guardado y los tipos de contenido se traducen. Pruebas nuevas: `test_dl13_idioma_en.py` y `test_dl13_plantillas_corte23.py`. 2 795 plantillas. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.23.
+
 ## 2026-12-11 - Diseño Digital, DL-13 corte 22: captura del analizador, ficheros y porqué del álgebra con plantilla
 
 - La explicación de la captura del analizador lógico (`execution/digital.py`, común con el servicio de explicaciones) sale del catálogo; la vista del analizador la muestra en el idioma en uso y escribe los instantes con la región. Sus 6 errores siguen en inglés en `str(exc)` (contrato E0) y llevan la plantilla en el detalle.

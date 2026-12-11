@@ -353,7 +353,7 @@ class DigitalDesdeImagenView(QWidget):
         try:
             falta = LI.falta()
         except (OSError, AcademicCoreError) as exc:  # comprobar no debe tumbar la pestaña
-            falta = [TX.t("desde_imagen.no_pudo_comprobar_vision", exc=exc)]
+            falta = [TX.t("desde_imagen.no_pudo_comprobar_vision", exc=TX.error(exc, str(exc)))]
         self._falta = falta
         if falta:
             self.dependencias.setText(
@@ -441,7 +441,7 @@ class DigitalDesdeImagenView(QWidget):
         try:
             if self.imagen.modo == "recorte" and self.imagen.recorte is not None:
                 nueva = LI.recortar(self._datos, self.imagen.recorte)
-                que = "Recortada"
+                que = TX.t("desde_imagen.recortada")
             elif self.imagen.modo == "esquinas" and len(self.imagen.esquinas) == 4:
                 nueva = LI.corregir_perspectiva(self._datos, self.imagen.esquinas)
                 que = TX.t("desde_imagen.perspectiva_corregida")

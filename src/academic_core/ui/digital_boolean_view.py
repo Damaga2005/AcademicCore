@@ -215,10 +215,10 @@ class DigitalBooleanView(QWidget):
     def _hecho(self, r) -> None:
         self._fin()
         self.reduccion = r
-        self.resultado.setText(f"F = {r.final}   ·   {r.sello}   ·   {r.minterminos}")
+        self.resultado.setText(f"F = {r.final}   ·   {TX.mensaje(r.sello)}   ·   {r.minterminos}")
         self.estado.setText(" ".join(TX.mensaje(a) for a in r.avisos))
         for p in r.pasos:
-            self.lista.addItem(p.resumen)
+            self.lista.addItem(TX.mensaje(p.resumen))
         if r.pasos:
             self.lista.setCurrentRow(0)
             self.paso_antes.setText(r.pasos[0].antes)

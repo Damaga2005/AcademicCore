@@ -262,7 +262,7 @@ class DigitalKarnaughView(QWidget):
             self.detalle.clear()
             return
         self.vista = v
-        self.sello.setText(v.sello)
+        self.sello.setText(TX.mensaje(v.sello))
         self.estado.setText(" ".join(TX.mensaje(a) for a in v.avisos))
         self.solucion.blockSignals(True)
         self.solucion.clear()
@@ -331,7 +331,7 @@ class DigitalKarnaughView(QWidget):
         lineas = []
         for d in r.grupos:
             estado = "✔" if d.valido and not d.mensajes else ("⚠" if d.valido else "✘")
-            detalle = "; ".join(TX.mensaje(x) for x in d.mensajes) or "correcto"
+            detalle = "; ".join(TX.mensaje(x) for x in d.mensajes) or TX.t("karnaugh.correcto")
             lineas.append(TX.t("karnaugh.grupo", estado=estado, numero=d.numero, v=', '.join(map(str, d.celdas)), detalle=detalle))
         lineas += [TX.mensaje(x) for x in r.mensajes]
         self.veredicto.setText("\n".join(lineas))

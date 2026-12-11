@@ -149,7 +149,7 @@ class DigitalTruthTableView(QWidget):
         t = self.tabla
         if v is None:
             return
-        cab = ["Fila", *v.variables, *v.intermedias, v.salida]
+        cab = [TX.t("truth.fila"), *v.variables, *v.intermedias, v.salida]
         t.clear()
         t.setColumnCount(len(cab))
         t.setRowCount(len(v.filas))

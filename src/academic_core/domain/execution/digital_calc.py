@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import recorta as _recorta
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.execution.model import (
@@ -57,7 +58,7 @@ def _txt(x: object) -> TraceValue:
 
 def _corta(t: str) -> str:
     t = t if isinstance(t, str) else str(t)          # un Mensaje sigue siendo Mensaje
-    return t if len(t) <= 500 else t[:497] + "…"
+    return _recorta(t)
 
 
 def explicar_calculo(cid: str, valores: dict, ejecutar, contexto=()) -> ExecutionTrace:

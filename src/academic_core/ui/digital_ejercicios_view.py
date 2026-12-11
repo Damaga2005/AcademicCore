@@ -63,6 +63,13 @@ def _msg(exc: Exception) -> str:
     return TX.error(exc)
 
 
+def _tipo(t: str) -> str:
+    """El nombre de un tipo de contenido del proyecto en el idioma en uso (o el id tal cual)."""
+    return {"expresion": TX.t("ejercicios.tipo.expresion"), "banco_pruebas": TX.t("ejercicios.tipo.banco_pruebas"),
+            "fsm": TX.t("ejercicios.tipo.fsm"), "informe": TX.t("ejercicios.tipo.informe"),
+            "calculadora": TX.t("ejercicios.tipo.calculadora")}.get(t, t)
+
+
 class DigitalEjerciciosView(QWidget):
     #: un circuito (solución o versión guardada) que pasa al editor
     abrir_en_editor = Signal(object)
@@ -221,8 +228,8 @@ class DigitalEjerciciosView(QWidget):
         self.tipo_contenido = QComboBox()
         self.tipo_contenido.setAccessibleName(TX.t("ejercicios.tipo_contenido"))
         for t, ayuda in TIPOS_CONTENIDO.items():
-            self.tipo_contenido.addItem(t, t)
-            self.tipo_contenido.setItemData(self.tipo_contenido.count() - 1, ayuda, 3)
+            self.tipo_contenido.addItem(_tipo(t), t)
+            self.tipo_contenido.setItemData(self.tipo_contenido.count() - 1, TX.mensaje(ayuda), 3)
         self.nombre_contenido = QLineEdit()
         self.nombre_contenido.setPlaceholderText(TX.t("ejercicios.nombre_contenido"))
         self.nombre_contenido.setAccessibleName(TX.t("ejercicios.nombre_contenido_2"))
@@ -299,9 +306,9 @@ class DigitalEjerciciosView(QWidget):
         es_texto = crudo.get("entrega", "circuito") == "expresion"
         self.respuesta.setEnabled(es_texto)
         self.respuesta.clear()
-        self.btn_corregir.setText("Corregir" if es_texto else TX.t("ejercicios.corregir_circuito_editor"))
-        enun = crudo.get("enunciado") or TX.t("ejercicios.ejercicio_2", v=crudo.get('id', ''))
-        self.enunciado.setText(enun)
+        self.btn_corregir.setText(TX.t("ejercicios.corregir") if es_texto else TX.t("ejercicios.corregir_circuito_editor"))
+        enun = self.ex.enunciado(crudo) or TX.t("ejercicios.ejercicio_2", v=crudo.get('id', ''))
+        self.enunciado.setText(TX.mensaje(enun))
         self.resultado.setPlainText("")
         for b in (self.btn_corregir, self.btn_pista):
             b.setEnabled(True)
@@ -496,8 +503,8 @@ class DigitalEjerciciosView(QWidget):
         if self.proy is None or not self._p() or not n:
             return
         for v in self.proy.versiones(self._p(), n):
-            it = QListWidgetItem(f"v{v.version} · {v.etiqueta} · {v.creado[:19]}"
-                                 + (f" · {v.nota}" if v.nota else ""))
+            it = QListWidgetItem(f"v{v.version} · {TX.mensaje(v.etiqueta)} · {v.creado[:19]}"
+                                 + (f" · {TX.mensaje(v.nota)}" if v.nota else ""))
             it.setData(256, v.version)
             self.versiones.addItem(it)
 
@@ -603,7 +610,7 @@ class DigitalEjerciciosView(QWidget):
         lin += [TX.t("ejercicios.cable", s=s, d=d, p=p) for s, d, p in c.cables_anadidos]
         lin += [TX.t("ejercicios.cable_2", s=s, d=d, p=p) for s, d, p in c.cables_quitados]
         if c.funcional == "equivalentes":
-            lin.append(TX.t("ejercicios.funcion_equivalentes", metodo=c.metodo))
+            lin.append(TX.t("ejercicios.funcion_equivalentes", metodo=TX.mensaje(c.metodo)))
         elif c.funcional == "distintos":
             env, dif = c.contraejemplo
             ent = ", ".join(f"{k}={v}" for k, v in env)
@@ -651,7 +658,7 @@ class DigitalEjerciciosView(QWidget):
         if self.proy is None or not self._p():
             return
         for t, n in self.proy.contenidos(self._p()):
-            it = QListWidgetItem(f"{t} · {n}")
+            it = QListWidgetItem(f"{_tipo(t)} · {n}")
             it.setData(256, (t, n))
             self.contenidos.addItem(it)
 
@@ -722,9 +729,9 @@ class DigitalEjerciciosView(QWidget):
         except AcademicCoreError as e:
             self._fallo(e)
             return None
-        self.comparacion.setPlainText(TX.t("ejercicios.banco_sobre", banco=banco, diseno=diseno, sello=r.sello)
-                                      + r.tabla())
-        self._hecho(r.sello)
+        self.comparacion.setPlainText(TX.t("ejercicios.banco_sobre", banco=banco, diseno=diseno,
+                                           sello=TX.mensaje(r.sello)) + TX.mensaje(r.tabla()))
+        self._hecho(TX.mensaje(r.sello))
         return r
 
     def guardar_informe(self, formato: str = "md"):

@@ -130,7 +130,9 @@ def test_toda_plantilla_se_usa_en_el_codigo():
                  "app.seq.t.ent_", "app.seq.t.sal_",   # m(f"app.seq.t.ent_{fl}", ...)
                  "fsm.e.repetidas_",                  # m(f"fsm.e.repetidas_{que}")
                  "app.seq.col.",                      # _col(c): m(f"app.seq.col.{c}")
-                 "dd.msi.doc.")                       # la docstring de cada tipo MSI (ayuda)
+                 "dd.msi.doc.",                        # la docstring de cada tipo MSI (ayuda)
+                 "ex.dig.clase.",                     # el nombre de cada clase de estímulo (F8-Q)
+                 "w.")                                # palabra(x): m(f"w.{x}") (palabras sueltas)
     sin_uso = [k for k in M.PLANTILLAS
                if f'"{k}"' not in fuente.replace(f'"{k}": ', "")
                and not k.startswith(dinamicas)]

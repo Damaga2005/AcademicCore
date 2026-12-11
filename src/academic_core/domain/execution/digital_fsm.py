@@ -27,6 +27,7 @@ from __future__ import annotations
 from academic_core.domain.digital.boolean.expr import evaluate
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import recorta as _recorta
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.digital.seq import fsm as F
@@ -96,7 +97,7 @@ def _n(x: int) -> TraceValue:
 
 
 def _corta(t: str) -> str:
-    return t if len(t) <= 500 else t[:497] + "…"
+    return _recorta(t)
 
 
 def explicar_sintesis(texto: str, codificacion: str = "binario", biestable: str = "D",

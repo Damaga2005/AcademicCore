@@ -42,6 +42,7 @@ from academic_core.domain.digital.boolean.truth import intermediate_columns
 from academic_core.domain.digital.mensajes import Nombre, registrar
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import recorta as _recorta
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.execution.model import (
     EventKind,
@@ -130,7 +131,7 @@ def _n(x: int) -> TraceValue:
 
 
 def _corta(t: str) -> str:
-    return t if len(t) <= 500 else t[:497] + "…"
+    return _recorta(t)
 
 
 def _entrada(rec: TraceRecorder, texto: str, opciones: dict) -> list[str]:

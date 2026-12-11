@@ -336,7 +336,7 @@ class DigitalCheckView(QWidget):
             self.eq_sello.setText("✘ " + _msg(exc))
             self.eq_txt.clear()
             return
-        self.eq_sello.setText(r.sello)
+        self.eq_sello.setText(TX.mensaje(r.sello))
         if o != "texto":
             try:
                 self._contraejemplo = digital_lab.contraejemplo_en_esquema(
@@ -376,7 +376,7 @@ class DigitalCheckView(QWidget):
             self.banco_sello.setText("✘ " + _msg(exc))
             self.banco_txt.clear()
             return
-        self.banco_sello.setText(r.sello)
+        self.banco_sello.setText(TX.mensaje(r.sello))
         self.banco_txt.setPlainText(TX.mensaje(r.tabla()))
 
     def comprobar_asercion(self) -> None:
@@ -386,7 +386,7 @@ class DigitalCheckView(QWidget):
         except AcademicCoreError as exc:
             self.aser_sello.setText("✘ " + _msg(exc))
             return
-        self.aser_sello.setText(r.sello)
+        self.aser_sello.setText(TX.mensaje(r.sello))
 
     def por_que(self, que: str) -> None:
         """«Muéstrame por qué» (DL-7) de una pestaña de comprobación: la traza E0 en su detalle."""

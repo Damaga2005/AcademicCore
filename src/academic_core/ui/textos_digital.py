@@ -14,10 +14,15 @@ en las llamadas de interfaz de las vistas, y la página entera construida con ot
 **Fuera del catálogo**: los textos que vienen del dominio y de la capa de aplicación
 (nombres de leyes, plantillas, galería, criterios, calculadoras, mensajes de los motores) y
 los de componentes comunes de la app. Están contados en esa prueba.
+
+Idiomas: el español (``ES``, el de referencia) y el inglés (``textos_digital_en.EN``,
+traducido a mano clave a clave). La página arranca en el que diga la variable de entorno
+``ACORE_IDIOMA_DIGITAL`` (:func:`usar_el_del_entorno`; sin ella, español).
 """
 
 from __future__ import annotations
 
+import os
 import re
 
 ES: dict[str, str] = {
@@ -569,6 +574,36 @@ _VISTAS: dict[str, str] = {
     "step.red_buscar_cambios_flancos": "Red para buscar cambios y flancos",
     "step.redes_punto_parada": "Redes con punto de parada",
     "step.reproducir": "Reproducir",
+    "step.pausa": "Pausa",
+    "karnaugh.correcto": "correcto",
+    "seq.nombre": "Nombre",
+    "seq.no": "No",
+    "seq.si": "Sí",
+    "imagen.esquema": "Esquema",
+    "onda.tramo": "{v} de {a} a {b}",
+    "editor.op.conectar": "Conectar",
+    "editor.op.alinear": "Alinear",
+    "editor.op.distribuir": "Distribuir",
+    "editor.op.reconectar": "Reconectar",
+    "editor.op.renombrar": "Renombrar",
+    "editor.dlg.vista": "Vista",
+    "editor.dlg.sonda": "Sonda",
+    "editor.dlg.base": "Base",
+    "editor.dlg.texto": "Texto",
+    "editor.dlg.latch": "Latch {eid}",
+    "editor.dlg.biestable": "Biestable {eid}",
+    "intercambio.sobrescribir": "Sobrescribir",
+    "truth.fila": "Fila",
+    "captura.op.verificar": "Verificar",
+    "captura.op.repetir": "Repetir",
+    "captura.op.guardar": "Guardar",
+    "captura.op.canales": "Canales",
+    "desde_imagen.recortada": "Recortada",
+    "ejercicios.tipo.expresion": "expresion",
+    "ejercicios.tipo.banco_pruebas": "banco_pruebas",
+    "ejercicios.tipo.fsm": "fsm",
+    "ejercicios.tipo.informe": "informe",
+    "ejercicios.tipo.calculadora": "calculadora",
     "step.reproducir_simulacion_evento_evento": "Reproducir la simulación evento a evento",
     "step.responder": "Responder",
     "step.retardo_contaminacion_modelo_ventana": "Retardo de contaminación (modelo de ventana)",
@@ -727,6 +762,11 @@ ES.update(_VISTAS_2)
 
 #: Textos de constantes de módulo: se traducen donde se muestran con :func:`tr`.
 _MODULO: dict[str, str] = {
+    "editor.grupo.constantes": "Constantes",
+    "editor.grupo.etiquetas": "Etiquetas",
+    "editor.grupo.notas": "Notas",
+    "editor.grupo.buses": "Buses",
+    "editor.grupo.puertas": "Puertas",
     "desde_imagen.filtro_imagenes": "Imágenes (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp *.svg);;Todos (*)",
     "ejercicios.veredicto_correcto": "✔ Correcto",
     "ejercicios.veredicto_incorrecto": "✘ Incorrecto",
@@ -1430,7 +1470,12 @@ for _mod in MODULOS_CON_PLANTILLAS:
 
 ES.update({f"mensaje.{k}": v for k, v in _MSG.PLANTILLAS.items()})
 
-TEXTOS: dict[str, dict[str, str]] = {"es": ES}
+from .textos_digital_en import (
+    EN as _EN,
+)
+
+#: idiomas: el español (el de referencia) y el inglés, con las mismas claves
+TEXTOS: dict[str, dict[str, str]] = {"es": ES, "en": _EN}
 _actual = "es"
 
 
@@ -1489,6 +1534,9 @@ def mensaje(x) -> str:
         sep = separador_lista() if x.sep == ", " else x.sep
         return sep.join(numero(_MSG.decimal_de(v)) if _MSG.es_numero(v) else str(v)
                         for v in x.elementos)
+    if isinstance(x, _MSG.Recorte):
+        dentro = mensaje(x.texto)
+        return dentro if len(dentro) <= x.maximo else dentro[:x.corte] + "…"
     if isinstance(x, _MSG.Capital):
         dentro = mensaje(x.texto)
         return dentro[:1].upper() + dentro[1:]
@@ -1555,4 +1603,18 @@ def faltan(idioma: str) -> set[str]:
     return set(ES) - set(TEXTOS.get(idioma, {}))
 
 
-__all__ = ["ES", "TEXTOS", "error", "faltan", "idioma", "mensaje", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar"]
+#: variable de entorno que elige el idioma de la página al arrancar (``es`` si no está)
+VARIABLE_IDIOMA = "ACORE_IDIOMA_DIGITAL"
+
+
+def usar_el_del_entorno() -> str:
+    """Elige el idioma que dice ``ACORE_IDIOMA_DIGITAL`` (``es``, ``en``…); sin ella, o con
+    un idioma que no existe o al que le faltan claves, se queda el español. Devuelve el
+    idioma en uso."""
+    pedido = os.environ.get(VARIABLE_IDIOMA, "").strip().lower()
+    if pedido and pedido in TEXTOS and not faltan(pedido):
+        usar(pedido)
+    return _actual
+
+
+__all__ = ["ES", "TEXTOS", "VARIABLE_IDIOMA", "error", "faltan", "idioma", "mensaje", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar", "usar_el_del_entorno"]

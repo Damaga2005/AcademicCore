@@ -40,6 +40,7 @@ from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import palabra as _palabra
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
 
@@ -236,7 +237,7 @@ def explicar(h: Historia, i: int, nivel: str = "paso", nombres: dict | None = No
     if nivel == "detallado":
         g = h.circuito.puertas.get(p.conductor)
         if g is not None:
-            lineas.append(_junto(_m("dd.d2.pasos.a.modelo_tplh_tphl", modelo=_v(g.modelo), v=_v(_t(g.tplh)),
+            lineas.append(_junto(_m("dd.d2.pasos.a.modelo_tplh_tphl", modelo=_palabra(g.modelo), v=_v(_t(g.tplh)),
                                     v2=_v(_t(g.tphl))),
                                  _m("dd.d2.pasos.b.tcd", v=_v(_t(g.tcd))) if g.tcd is not None else "",
                                  _m("dd.d2.pasos.a.drenador_abierto_1_deja") if g.od else "", "."))
@@ -258,7 +259,7 @@ def explicar(h: Historia, i: int, nivel: str = "paso", nombres: dict | None = No
                 lineas.append(_junto(_m("dd.d2.pasos.reevaluan_puertas_leen"), ", ".join(map(N, lect)), "."))
         for a in p.anuladas:
             lineas.append(_m("dd.d2.pasos.anula_cambio_pendiente_previsto", v=_v(N(a.conductor)), valor=_v(a.valor),
-                             v2=_v(_t(a.previsto)), modelo=_v(h.circuito.puertas[a.conductor].modelo)))
+                             v2=_v(_t(a.previsto)), modelo=_palabra(h.circuito.puertas[a.conductor].modelo)))
     return _lineas(lineas)
 
 

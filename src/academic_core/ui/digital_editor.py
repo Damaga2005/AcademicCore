@@ -138,8 +138,10 @@ KEYS = {Qt.Key.Key_V: "select", Qt.Key.Key_W: "wire", Qt.Key.Key_I: INPUT, Qt.Ke
         Qt.Key.Key_L: LABEL, Qt.Key.Key_T: NOTE}
 INVERTED = {"NOT", "NAND", "NOR", "XNOR"}
 SYMBOL = {"NOT": "1", "AND": "&", "NAND": "&", "OR": "≥1", "NOR": "≥1", "XOR": "=1", "XNOR": "=1"}
+#: grupos del árbol de elementos (textos del catálogo, ``TX.tr`` donde se muestran)
 NOMBRE = {INPUT: "Entradas", OUTPUT: "Salidas", CONST0: "Constantes", CONST1: "Constantes",
           LABEL: "Etiquetas", NOTE: "Notas", SPLIT: "Buses", JOIN: "Buses"}
+GRUPO_PUERTAS = "Puertas"
 
 
 # -- compatibilidad (zoom 1, sin desplazamiento) ---------------------------------------------
@@ -169,6 +171,13 @@ def _drc_fallido(exc) -> tuple:
 #: Por debajo de estos píxeles por celda se dibuja en modo simplificado (cajas y cables sin
 #: símbolos, pines ni texto): con miles de elementos a la vista el detalle no se distingue.
 LOD_PX = 7
+
+
+def _resumen_msi(tipo: str) -> str:
+    """Qué hace el componente MSI ``tipo`` (su documentación, con plantilla ``dd.msi.doc``:
+    en el idioma en uso), recortado a 160 caracteres para el diálogo de parámetros."""
+    doc = TX.mensaje(M.ayuda_doc(tipo)) if tipo in M.CATALOGO else ""
+    return doc if len(doc) <= 160 else doc[:159] + "…"
 
 
 class DigitalEditorView(QWidget):
@@ -435,7 +444,7 @@ class DigitalEditorView(QWidget):
         return bool(self._do(TX.t("editor.editar_subcircuito"), self.design.set_sub, eid, diseno))
 
     def wire(self, src: str, dst: str, pin: int):
-        return self._do("Conectar", self.design.connect, src, dst, pin)
+        return self._do(TX.t("editor.op.conectar"), self.design.connect, src, dst, pin)
 
     def resaltar(self, ids) -> None:
         """DL-7: marca elementos (y los cables que salen de ellos) con el color de aviso del
@@ -467,10 +476,10 @@ class DigitalEditorView(QWidget):
         return self._do(TX.t("editor.voltear"), lambda: [self.design.flip(i) for i in ids]) if ids else None
 
     def align_selection(self, how: str):
-        return self._do("Alinear", self.design.align, list(self.selection), how)
+        return self._do(TX.t("editor.op.alinear"), self.design.align, list(self.selection), how)
 
     def distribute_selection(self, axis: str):
-        return self._do("Distribuir", self.design.distribute, list(self.selection), axis)
+        return self._do(TX.t("editor.op.distribuir"), self.design.distribute, list(self.selection), axis)
 
     def copy_selection(self) -> str | None:
         if not self.selection:
@@ -759,7 +768,7 @@ class DigitalEditorView(QWidget):
                 def mover():
                     self.design.disconnect(*old)
                     self.design.connect(src, *target)
-                self._do("Reconectar", mover)
+                self._do(TX.t("editor.op.reconectar"), mover)
         self.update()
 
     def mouseDoubleClickEvent(self, e) -> None:
@@ -902,7 +911,7 @@ class DigitalEditorView(QWidget):
         elif t == MSI:
             texto, ok = QInputDialog.getMultiLineText(
                 self, TX.t("editor.parametros", v=el['componente']),
-                (M.CATALOGO[el["componente"]].__doc__ or "").strip().split("\n")[0] + "\n(JSON)",
+                _resumen_msi(el["componente"]) + "\n(JSON)",
                 json.dumps(el.get("params", {}), ensure_ascii=False))
             if ok:
                 self.set_msi_params(eid, texto)
@@ -921,7 +930,7 @@ class DigitalEditorView(QWidget):
             if ok:
                 self._do(TX.t("editor.renombrar_red"), self.design.set_net, eid, net)
         elif t == NOTE:
-            txt, ok = QInputDialog.getMultiLineText(self, TX.t("editor.nota"), "Texto", el.get("text", ""))
+            txt, ok = QInputDialog.getMultiLineText(self, TX.t("editor.nota"), TX.t("editor.dlg.texto"), el.get("text", ""))
             if ok:
                 self._do(TX.t("editor.editar_nota"), self.design.set_text, eid, txt)
         elif t == OUTPUT:
@@ -950,7 +959,7 @@ class DigitalEditorView(QWidget):
                    "7seg": TX.t("editor.segmentos_g_punto"), "hex": TX.t("editor.visor_hexadecimal"),
                    "matriz": TX.t("editor.matriz_led_2")}
         actual = list(nombres).index(el.get("vista", "sonda"))
-        txt, ok = QInputDialog.getItem(self, "Vista", TX.t("editor.como_ve", eid=eid),
+        txt, ok = QInputDialog.getItem(self, TX.t("editor.dlg.vista"), TX.t("editor.como_ve", eid=eid),
                                        list(nombres.values()), actual, False)
         if not ok:
             return
@@ -962,7 +971,7 @@ class DigitalEditorView(QWidget):
             if not ok:
                 return
         if vista == "sonda":
-            base, ok = QInputDialog.getItem(self, "Sonda", "Base", list(V.BASES),
+            base, ok = QInputDialog.getItem(self, TX.t("editor.dlg.sonda"), TX.t("editor.dlg.base"), list(V.BASES),
                                             list(V.BASES).index(el.get("base", "hex")), False)
             if not ok:
                 return
@@ -973,7 +982,7 @@ class DigitalEditorView(QWidget):
             return
         eid = next(iter(self.selection))
         new, ok = QInputDialog.getText(self, "Renombrar", TX.t("editor.nuevo_nombre", eid=eid), text=eid)
-        if ok and self._do("Renombrar", self.design.rename, eid, new):
+        if ok and self._do(TX.t("editor.op.renombrar"), self.design.rename, eid, new):
             self.select([new])
 
     def edit_flipflop(self, eid: str) -> None:
@@ -982,7 +991,7 @@ class DigitalEditorView(QWidget):
         from academic_core.ui.dialogs import prompt_form
         el = self.design.elements[eid]
         latch = el["type"] == "DLATCH"
-        got = prompt_form(self, f"{'Latch' if latch else 'Biestable'} {eid}", [
+        got = prompt_form(self, (TX.t("editor.dlg.latch", eid=eid) if latch else TX.t("editor.dlg.biestable", eid=eid)), [
             ("flanco", TX.t("editor.transparente") if latch else TX.t("editor.flanco_activo"),
              [("EN = 1", "asc"), ("EN = 0", "desc")] if latch else
              [(TX.t("editor.ascendente"), "asc"), (TX.t("editor.descendente"), "desc")], "combo"),
@@ -994,7 +1003,7 @@ class DigitalEditorView(QWidget):
              TX.t("editor.retardo_reloj_q_vacio"),
              (el.get("retardo") or [""])[0], "text"),
         ], context=TX.t("editor.motor_ampliado_simula_biestable"),
-            primary="Aplicar")
+            primary=TX.t("desde_imagen.aplicar"))
         if got:
             def aplicar():
                 self.design.set_flipflop(eid, got["flanco"],
@@ -1020,7 +1029,7 @@ class DigitalEditorView(QWidget):
             ("step", TX.t("editor.paso_s_patron"), el["step"], "text"),
             ("states", TX.t("editor.patron_h_l"), el["states"], "text"),
             ("width", TX.t("editor.anchura_bits_bus"), el.get("width", 1), "int"),
-        ], context=TX.t("editor.como_cambia_esta_entrada"), primary="Aplicar")
+        ], context=TX.t("editor.como_cambia_esta_entrada"), primary=TX.t("desde_imagen.aplicar"))
         if got:
             width = int(got.pop("width", 1))
             for k in ("start", "period", "step"):
@@ -1969,9 +1978,9 @@ class DigitalEditorPage(QWidget):
             extra = e.get("net") or e.get("text") or ""
             if filtro and filtro not in eid.lower() and filtro not in str(extra).lower():
                 continue
-            g = NOMBRE.get(e["type"], "Puertas")
+            g = NOMBRE.get(e["type"], GRUPO_PUERTAS)
             if g not in grupos:
-                grupos[g] = QTreeWidgetItem([g])
+                grupos[g] = QTreeWidgetItem([TX.tr(g)])
                 self.tree.addTopLevelItem(grupos[g])
             it = QTreeWidgetItem([f"{eid} ({e['type']}{' ' + str(extra)[:20] if extra else ''})"])
             it.setData(0, Qt.ItemDataRole.UserRole, eid)

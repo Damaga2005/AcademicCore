@@ -72,6 +72,7 @@ TEXTOS = {
     "dd.bool.equiv.distinto_numero_salidas_frente": "distinto número de salidas: {n} frente a {n2}",
     "dd.bool.equiv.salidas_tienen_ids_distintos": "Las salidas tienen ids distintos: se emparejan por orden (",
     # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.equiv.w.tabla": "tabla",
     "dd.bool.equiv.a.no_concluyente": "⚠ No concluyente ({detalle})",
     "dd.bool.equiv.a.sin_comprobar": "sin comprobar",
     "dd.bool.equiv.a.no_concluyente_2": "no concluyente: {detalle}",
@@ -89,7 +90,8 @@ registrar(TEXTOS)
 
 METODOS = ("auto", "tabla", "bdd", "sat")
 AUTO_TABLA_HASTA = 16
-NOMBRE_METODO = {"tabla": "tabla", "bdd": "BDD", "sat": "SAT"}
+#: nombre de cada método para mostrarlo («tabla», con plantilla: se traduce)
+NOMBRE_METODO = {"tabla": _m("dd.bool.equiv.w.tabla"), "bdd": "BDD", "sat": "SAT"}
 
 
 def _bad(msg: str) -> ValidationError:

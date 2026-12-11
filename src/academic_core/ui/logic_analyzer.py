@@ -98,6 +98,7 @@ STATUS_TEXT = {
 class LogicAnalyzerPanel(QWidget):
     def __init__(self, app, parent=None):
         super().__init__(parent)
+        TX.usar_el_del_entorno()     # ACORE_IDIOMA_DIGITAL=en: la página en inglés
         self.app = app
         self.digital = app.digital
         self.view = None
@@ -415,7 +416,7 @@ class LogicAnalyzerPanel(QWidget):
         try:
             infos = self.digital.channels(self.demo.currentData())
         except Exception as exc:
-            show_ui_error(self, exc, "Canales")
+            show_ui_error(self, exc, TX.t("captura.op.canales"))
             return
         for info in infos:
             item = QListWidgetItem(TX.t("captura.nodo_inicio", channel_id=info.channel_id, net_id=info.net_id, initial=info.initial))
@@ -525,7 +526,7 @@ class LogicAnalyzerPanel(QWidget):
         from academic_core.errors import ui_error_for_code
         show_value(self, ui_error_for_code(
             result.status, severity="INFO" if result.status == "EQUIVALENT" else "WARNING",
-            action=TX.t("captura.repeticion_vuelve_ejecutar_digital")), "Verificar")
+            action=TX.t("captura.repeticion_vuelve_ejecutar_digital")), TX.t("captura.op.verificar"))
         self.status.setText(TX.t("captura.verificacion", status=result.status))
 
     def trace_text(self) -> str | None:
@@ -584,7 +585,7 @@ class LogicAnalyzerPanel(QWidget):
     def replay(self) -> None:
         text = self.trace_text()
         if not text:
-            show_ui_error(self, ValueError(TX.t("captura.aun_no_hay_nada")), "Repetir")
+            show_ui_error(self, ValueError(TX.t("captura.aun_no_hay_nada")), TX.t("captura.op.repetir"))
             return
         try:
             result = self.digital.replay_trace(text)
@@ -596,7 +597,7 @@ class LogicAnalyzerPanel(QWidget):
     def _save(self) -> None:
         text = self.trace_text()
         if not text:
-            show_ui_error(self, ValueError(TX.t("captura.no_hay_nada_capturado")), "Guardar")
+            show_ui_error(self, ValueError(TX.t("captura.no_hay_nada_capturado")), TX.t("captura.op.guardar"))
             return
         path, _ = QFileDialog.getSaveFileName(self, TX.t("captura.guardar_traza_digital"), "", TX.t("captura.traza_digital_json"))
         if not path:

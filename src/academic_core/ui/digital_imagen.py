@@ -55,14 +55,14 @@ def svg_a_png(svg: str, escala: float = 2.0) -> bytes:
     return bytes(buf.data())
 
 
-def svg_a_pdf(svg: str, titulo: str = "Esquema") -> bytes:
+def svg_a_pdf(svg: str, titulo: str | None = None) -> bytes:
     r = _renderizador(svg)
     tam = r.defaultSize()
     buf = QBuffer()
     buf.open(QBuffer.OpenModeFlag.WriteOnly)
     pdf = QPdfWriter(buf)
     pdf.setResolution(96)
-    pdf.setTitle(titulo)
+    pdf.setTitle(TX.t("imagen.esquema") if titulo is None else titulo)
     ancho, alto = max(tam.width(), 1), max(tam.height(), 1)
     pdf.setPageLayout(QPageLayout(
         QPageSize(QSizeF(ancho * 72 / 96, alto * 72 / 96), QPageSize.Unit.Point),

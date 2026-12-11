@@ -60,6 +60,7 @@ from academic_core.domain.digital.boolean.truth import MAX_VARIABLES
 from academic_core.domain.digital.control import comprobar
 from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import lista as _lista
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
@@ -100,6 +101,7 @@ TEXTOS = {
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.bool.simplify.a.minimo_puertas": "mínimo de puertas",
     "dd.bool.simplify.a.limite_fan_in": "límite de fan-in",
+    "dd.bool.simplify.w.ninguno": "ninguno",
 }
 registrar(TEXTOS)
 
@@ -439,7 +441,7 @@ def simplificar_funcion(nombres, unos, indiferentes=(), objetivo: str = "sop", *
     cuidado = set(range(1 << len(nombres))) - set(indif)
     if any(tt.value(m) != (1 if m in unos else 0) for m in cuidado):  # pragma: no cover
         raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.simplify.resultado_no_respeta_filas"))
-    lista = lambda xs: ", ".join(map(str, xs)) or "ninguno"
-    r.avisos.insert(0, _m("dd.bool.simplify.indiferentes_tomados_como_1", v=_v(lista(a1)), v2=_v(lista(a0))))
+    lista = lambda xs: _lista(xs) if xs else _m("dd.bool.simplify.w.ninguno")
+    r.avisos.insert(0, _m("dd.bool.simplify.indiferentes_tomados_como_1", v=lista(a1), v2=lista(a0)))
     return r
 

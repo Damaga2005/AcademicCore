@@ -55,6 +55,7 @@ TEXTOS = {
     "dd.testbench.a.no_concluyente": "⚠ No concluyente: {txt} ({detalle})",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.testbench.b.esperado": "{v} {indice}  {ent}  →  {ob}   (esperado {es})",
+    "dd.testbench.w.expresion": "expresión",
 }
 registrar(TEXTOS)
 
@@ -103,11 +104,16 @@ class InformeBanco:
         return next((r for r in self.resultados if not r.ok), None)
 
     @property
+    def nombre_motor(self) -> str:
+        """El motor para mostrarlo: «expresión» con plantilla (se traduce); «F8-Q», un nombre."""
+        return _m("dd.testbench.w.expresion") if self.motor == "expresión" else self.motor
+
+    @property
     def sello(self) -> str:
         n = len(self.resultados)
         f = self.primer_fallo
         if f is None:
-            return _m("dd.testbench.vectores_correctos", n=_v(n), n2=_v(n), motor=_v(self.motor))
+            return _m("dd.testbench.vectores_correctos", n=_v(n), n2=_v(n), motor=self.nombre_motor)
         ent = ", ".join(f"{k}={v}" for k, v in f.vector.entradas)
         ob, es = dict(f.obtenidas), dict(f.vector.esperadas)
         s = f.fallos[0]

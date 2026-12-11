@@ -65,6 +65,7 @@ from academic_core.domain.digital.boolean.truth import TruthTable
 from academic_core.domain.digital.mensajes import fijo as _fijo
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import palabra as _palabra
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
 
@@ -779,7 +780,7 @@ def _por_corchetes(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, in
     k = n.bit_length() - 1
     if len(etiquetas) != k:
         que = "columnas" if eje == "x" else "filas"
-        return _m("dd.lectura.hacen_falta_letras_junto", k=_v(k), que=_v(que), n=_v(len(etiquetas)))
+        return _m("dd.lectura.hacen_falta_letras_junto", k=_v(k), que=_palabra(que), n=_v(len(etiquetas)))
     centros = [Fraction(a + b, 2) for a, b in tramos]
     cubre: dict[str, set[int]] = {}
     for e in etiquetas:
@@ -933,7 +934,7 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
                      cols=cols, fils=fils, cc=cc, cf=cf)
     for eje, cods, vs in (("columnas", cc, cols), ("filas", cf, fils)):
         if not _es_gray(cods) or len(cods[0]) != len(vs):
-            return falla(_m("dd.lectura.codigos_no_son_codigo", eje=_v(eje), v=_v(' '.join(cods)), n=_v(len(vs))),
+            return falla(_m("dd.lectura.codigos_no_son_codigo", eje=_palabra(eje), v=_v(' '.join(cods)), n=_v(len(vs))),
                          cols=cols, fils=fils, cc=cc, cf=cf)
     cuerpo = [f[c0:] for f in rej[f0:]]
     if len(cuerpo) != len(cf) or len(cuerpo[0]) != len(cc):

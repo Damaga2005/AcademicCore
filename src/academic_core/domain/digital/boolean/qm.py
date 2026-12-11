@@ -68,6 +68,7 @@ from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import palabra as _palabra
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
 
@@ -559,7 +560,7 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
             for p in unicos:
                 cubre = sorted(m for m in cols if p in cols[m])
                 (esenciales if ronda == 1 else elegidos).append(p)
-                tipo = "esencial" if ronda == 1 else _m("dd.bool.qm.a.esencial_tabla_reducida")
+                tipo = _palabra("esencial") if ronda == 1 else _m("dd.bool.qm.a.esencial_tabla_reducida")
                 pasos.append(_m("dd.bool.qm.unica_fila_columna_cubre", v=_v(et(p)),
                                 v2=_v(to_text(p.expr(nombres, forma))), tipo=_v(tipo),
                                 v3=_v(', '.join(str(m) for m in cubre if len(cols[m]) == 1)),

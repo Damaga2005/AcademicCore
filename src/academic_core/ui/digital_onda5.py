@@ -115,7 +115,7 @@ class OndaWidget(QWidget):
         partes = []
         for nombre, inicial, cambios in self._senales:
             ts = tramos_de(inicial, cambios, self._fin)
-            partes.append(f"{nombre}: " + ", ".join(f"{v} de {numero(a)} a {numero(b)}"
+            partes.append(f"{nombre}: " + ", ".join(TX.t("onda.tramo", v=v, a=numero(a), b=numero(b))
                                                     for a, b, v in ts))
         return "; ".join(partes)
 

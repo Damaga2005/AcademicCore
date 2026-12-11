@@ -281,7 +281,7 @@ class DigitalStepView(QWidget):
         if on and (self.rep is None or self.estudio is not None):
             self.btn_reproducir.setChecked(False)
             return
-        self.btn_reproducir.setText("Pausa" if on else "Reproducir")
+        self.btn_reproducir.setText(TX.t("step.pausa") if on else TX.t("step.reproducir"))
         if on:
             if self.rep.pos >= len(self.rep.h):
                 self.rep.ir(0)
@@ -315,7 +315,7 @@ class DigitalStepView(QWidget):
 
     def _pregunta(self) -> None:
         q = self.estudio.pregunta() if self.estudio else None
-        self.pregunta.setText(q or TX.t("step.no_quedan_cambios_predecir"))
+        self.pregunta.setText(TX.mensaje(q) if q else TX.t("step.no_quedan_cambios_predecir"))
         self.btn_responder.setEnabled(q is not None)
         self.marcador.setText(f"{self.estudio.aciertos}/{self.estudio.preguntas}" if self.estudio else "")
 

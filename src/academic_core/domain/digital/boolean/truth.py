@@ -40,6 +40,7 @@ from academic_core.domain.digital.boolean.expr import (
 from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import palabra as _palabra
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
 
@@ -319,9 +320,9 @@ def truth_table_from_indices(variables_order: Sequence[str], ones: Iterable[int]
         m = 0
         for i in seq:
             if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < size:
-                raise _bad(_m("dd.bool.truth.fuera_rango_0", what=_v(what), i=_campo(i, repr), v=_v(size - 1)))
+                raise _bad(_m("dd.bool.truth.fuera_rango_0", what=_palabra(what), i=_campo(i, repr), v=_v(size - 1)))
             if (m >> i) & 1:
-                raise _bad(_m("dd.bool.truth.repetido", what=_v(what), i=_v(i)))
+                raise _bad(_m("dd.bool.truth.repetido", what=_palabra(what), i=_v(i)))
             m |= 1 << i
         masks.append(m)
     if masks[0] & masks[1]:

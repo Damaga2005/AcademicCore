@@ -34,8 +34,12 @@ from academic_core.domain.digital.digital2.motor import (
     tiempo,
 )
 from academic_core.domain.digital.digital2.pasos import explicar, historia
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import palabra as _palabra
+from academic_core.domain.digital.mensajes import partir_lineas as _partir_lineas
+from academic_core.domain.digital.mensajes import recorta as _recorta
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.execution.model import (
@@ -90,7 +94,7 @@ def _t(x: Decimal) -> TraceValue:
 
 
 def _corta(texto: str) -> str:
-    return texto if len(texto) <= 500 else texto[:497] + "…"
+    return _recorta(texto)
 
 
 def explicar_simulacion(circuito: Circuito, hasta=None, nombres: dict | None = None) -> ExecutionTrace:
@@ -107,7 +111,7 @@ def explicar_simulacion(circuito: Circuito, hasta=None, nombres: dict | None = N
     for el in elementos[:MAX_CIRCUITO]:
         if hasattr(el, "tipo"):
             t = (_m("ex.d2.a.puerta_tplh_tphl", id=_v(el.id), tipo=_v(el.tipo), v=_v(', '.join(el.entradas)),
-                    salida=_v(el.salida), tplh=_v(el.tplh), tphl=_v(el.tphl), modelo=_v(el.modelo)))
+                    salida=_v(el.salida), tplh=_v(el.tplh), tphl=_v(el.tphl), modelo=_palabra(el.modelo)))
         else:
             t = _junto(_m("ex.d2.b.estimulo", id=_v(el.id), red=_v(el.red)),
                        ", ".join(f"{v}@{x}" for x, v in el.cambios))
@@ -127,11 +131,11 @@ def explicar_simulacion(circuito: Circuito, hasta=None, nombres: dict | None = N
     ev_de_paso: dict[int, str] = {}
     cambios = [p for p in h.pasos if p.cambia]
     for p in cambios[:MAX_DETALLE]:
-        cab, *resto = explicar(h, p.i, "paso", nombres).split("\n")
+        cab, *resto = _partir_lineas(explicar(h, p.i, "paso", nombres))
         refs = [r for r in (ev_de_paso.get(p.causa) if p.causa is not None else None,
                             conductor_ev.get(p.conductor), sim_id) if r]
         ev_de_paso[p.i] = rec.event(
-            EventKind.STEP, _corta(cab), refs=tuple(dict.fromkeys(refs)), why=_corta(" ".join(resto)) or None,
+            EventKind.STEP, _corta(cab), refs=tuple(dict.fromkeys(refs)), why=_corta(_Compuesto(resto, " ")) or None,
             values=(("t", _t(p.t)), ("red", _txt(p.red)), ("antes", _txt(p.antes)),
                     ("despues", _txt(p.despues)), ("conductor", _txt(p.conductor))),
             result=_txt(p.despues))

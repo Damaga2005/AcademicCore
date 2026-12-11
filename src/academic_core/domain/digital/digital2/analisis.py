@@ -26,7 +26,11 @@ from academic_core.domain.digital.mensajes import valor as _v
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
     "dd.d2.analisis.glitch_tras_estimulo_t": "glitch {tipo} en {red} tras el estímulo de t = {desde}: {seq}",
+    "dd.d2.analisis.w.estatico": "estático",
+    "dd.d2.analisis.w.dinamico": "dinámico",
 }
+#: la clase de un glitch, con plantilla para mostrarla
+_CLASE = {"estático": "dd.d2.analisis.w.estatico", "dinámico": "dd.d2.analisis.w.dinamico"}
 registrar(TEXTOS)
 
 
@@ -67,7 +71,7 @@ class Glitch:
 
     def texto(self, red: str) -> str:
         seq = ", ".join(f"{v} en t = {t}" for t, v in self.cambios)
-        return _m("dd.d2.analisis.glitch_tras_estimulo_t", tipo=_v(self.tipo), red=_v(red), desde=_v(self.desde),
+        return _m("dd.d2.analisis.glitch_tras_estimulo_t", tipo=_m(_CLASE[self.tipo]), red=_v(red), desde=_v(self.desde),
                   seq=_v(seq))
 
 

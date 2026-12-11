@@ -64,8 +64,15 @@ TEXTOS = {
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.bool.techmap.b.entrada": "  entrada {v} ({sel} = {codigo}): {v2}   [{tipo}]",
     "dd.bool.techmap.b.bits": "{n} × {n2} bits",
+    "dd.bool.techmap.w.constante": "constante",
+    "dd.bool.techmap.w.literal": "literal",
+    "dd.bool.techmap.w.expresion": "expresión",
 }
 registrar(TEXTOS)
+
+#: el tipo de una entrada de datos del multiplexor, con plantilla para mostrarlo
+_TIPO_ENTRADA = {"constante": "dd.bool.techmap.w.constante", "literal": "dd.bool.techmap.w.literal",
+                 "expresión": "dd.bool.techmap.w.expresion"}
 
 MAX_SELECCION = 6
 
@@ -120,7 +127,7 @@ class MapeoMux:
         out = [_m("dd.bool.techmap.multiplexor_seleccion_expansion_shannon", tamano=_v(self.tamano), sel=_v(sel))]
         for e in self.entradas:
             out.append(_m("dd.bool.techmap.b.entrada", v=_v(int(e.codigo, 2)), sel=_v(sel), codigo=_v(e.codigo),
-                          v2=_v(to_text(e.dato)), tipo=_v(e.tipo)))
+                          v2=_v(to_text(e.dato)), tipo=_m(_TIPO_ENTRADA[e.tipo])))
         if any(e.tipo == "expresión" for e in self.entradas):
             out.append(_m("dd.bool.techmap.alguna_entrada_necesita_puertas"))
         out.append(_m("dd.bool.techmap.verificado_contra_tabla_verdad"))

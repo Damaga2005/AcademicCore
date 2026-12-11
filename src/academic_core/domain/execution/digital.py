@@ -114,6 +114,12 @@ def _err(codigo: str, interno: str, msg):
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    # el nombre de cada clase de estímulo del motor (en español, el de la clase, como lo
+    # escribía la explicación; otro idioma puede darle un nombre propio)
+    "ex.dig.clase.ConstantStimulus": "ConstantStimulus",
+    "ex.dig.clase.ToggleStimulus": "ToggleStimulus",
+    "ex.dig.clase.PulseStimulus": "PulseStimulus",
+    "ex.dig.clase.PatternStimulus": "PatternStimulus",
     "ex.dig.e.necesita_circuito": "explain_capture necesita un DigitalCircuit y un CaptureConfig",
     "ex.dig.e.delta_pedagogico": "la causalidad delta es un modo pedagógico",
     "ex.dig.e.contexto_reservado": "{nombre} es un nombre de contexto reservado",
@@ -207,6 +213,12 @@ TEXTOS = {
 }
 registrar(TEXTOS)
 
+
+def _clase(x) -> str:
+    """El nombre de la clase de ``x`` (un estímulo) como plantilla, o tal cual si no la hay."""
+    n = type(x).__name__
+    return _m(f"ex.dig.clase.{n}") if f"ex.dig.clase.{n}" in TEXTOS else n
+
 OPERATION = "digital.logic-analyzer"
 CONFIG_INPUTS = ("channels", "start", "end", "trigger_channel", "edge", "pre_trigger", "post_trigger",
                  "max_events")
@@ -278,7 +290,7 @@ def _describe_circuit(rec: TraceRecorder, circuit: DigitalCircuit) -> dict[str, 
     for s in stimuli:
         edges = s.edges()
         ids[s.stimulus_id] = rec.event(
-            EventKind.VALUE, _m("ex.dig.estimulo", stimulus_id=_v(s.stimulus_id), name=_v(type(s).__name__),
+            EventKind.VALUE, _m("ex.dig.estimulo", stimulus_id=_v(s.stimulus_id), name=_v(_clase(s)),
                                 net_id=_v(s.net_id)),
             values=(("net", _txt(s.net_id)), ("edges", TraceValue.of_number(len(edges))),
                     ("first_edge", _t(edges[0][0]) if edges else _txt("-"))))
@@ -496,7 +508,7 @@ def _causality(rec: TraceRecorder, circuit: DigitalCircuit, shown: DigitalTrace,
                       _m("ex.dig.causa_t_s_estimulo", probe_id=_v(probe_id), name=_v(s.state.name), when=_v(when),
                          driver=_v(driver)),
                       refs=tuple(r for r in (event_id, drivers.get(driver)) if r),
-                      why=(_m("ex.dig.estimulo_programa_flanco_t", name=_v(type(stim).__name__), driver=_v(driver),
+                      why=(_m("ex.dig.estimulo_programa_flanco_t", name=_v(_clase(stim)), driver=_v(driver),
                               name2=_v(s.state.name), when=_v(when), net_id=_v(ch.net_id)) if scheduled else
                            _m("ex.dig.estimulo_no_declara_ese", driver=_v(driver))),
                       values=(("driver", _txt(driver)), ("kind", _txt("stimulus")), ("time", _t(s.time)),
@@ -675,7 +687,7 @@ def _delta_causality(rec: TraceRecorder, circuit: DigitalCircuit, twin: DigitalC
                          stable_id=_v(ev.stable_id)),
                       refs=tuple(r for r in (eid, drivers.get(ev.stable_id)) if r),
                       why=(_m("ex.dig.evento_procesado_secuencia_estimulo", v=_v(k + 1), sequence=_v(ev.sequence),
-                              name=_v(type(stim).__name__), stable_id=_v(ev.stable_id), when=_v(when)) if scheduled else
+                              name=_v(_clase(stim)), stable_id=_v(ev.stable_id), when=_v(when)) if scheduled else
                            _m("ex.dig.estimulo_no_declara_ese_2")),
                       values=base + (("kind", _txt("stimulus")), ("new", _txt(s.state.name))),
                       result=_txt(s.state.name))

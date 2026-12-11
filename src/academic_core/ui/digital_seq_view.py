@@ -266,13 +266,13 @@ class DiagramaEstados(QWidget):
     def editar_estado(self, e: str) -> None:
         from academic_core.ui.dialogs import prompt_form
         v = self.diagrama.estados[e]
-        campos = [("nombre", "Nombre", e, "text")]
+        campos = [("nombre", TX.t("seq.nombre"), e, "text")]
         if self.diagrama.tipo == "moore":
             campos.append(("salida", TX.t("seq.salida_2", v=' '.join(self.diagrama.salidas)),
                            v.get("salida", ""), "text"))
-        campos.append(("inicial", TX.t("seq.estado_inicial"), [("No", "no"), ("Sí", "si")]
-                       if self.diagrama.inicial != e else [("Sí", "si"), ("No", "no")], "combo"))
-        got = prompt_form(self, TX.t("seq.estado_2", e=e), campos, primary="Aplicar")
+        campos.append(("inicial", TX.t("seq.estado_inicial"), [(TX.t("seq.no"), "no"), (TX.t("seq.si"), "si")]
+                       if self.diagrama.inicial != e else [(TX.t("seq.si"), "si"), (TX.t("seq.no"), "no")], "combo"))
+        got = prompt_form(self, TX.t("seq.estado_2", e=e), campos, primary=TX.t("desde_imagen.aplicar"))
         if not got:
             return
         try:

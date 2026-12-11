@@ -38,8 +38,10 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import reduce as _reduce
 
 from academic_core.domain.digital.boolean import evaluate
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
 from academic_core.domain.digital.mensajes import junto as _junto
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import recorta as _recorta
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.execution.model import (
@@ -166,7 +168,7 @@ def _n(x: int) -> TraceValue:
 
 def _corta(t: str) -> str:
     t = t if isinstance(t, str) else str(t)          # un Mensaje sigue siendo Mensaje
-    return t if len(t) <= 500 else t[:497] + "…"
+    return _recorta(t)
 
 
 def _env(nombres: Sequence[str], i: int) -> dict[str, int]:
@@ -399,7 +401,7 @@ def explicar_equivalencia(entradas: Sequence[tuple[str, str]], ejecutar) -> Exec
         partes = [_m("ex.verif.a.salida_primera_segunda", s=_v(s), a=_v(a), b=_v(b)) for s, (a, b) in r.valores.items()]
         prev = rec.event(EventKind.STEP, _corta(_m("ex.verif.a.contraejemplo_fila", fila=_v(r.fila), bits=_v(r.bits),
                                                    v=_v(_asig(nombres, cx)))),
-                         refs=(prev,), why=_corta("; ".join(partes)),
+                         refs=(prev,), why=_corta(_Compuesto(partes, "; ")),
                          values=(("fila", _n(r.fila)),))
         if r.primera_red_distinta:
             prev = rec.event(EventKind.STEP,
@@ -446,7 +448,7 @@ def explicar_banco(entradas: Sequence[tuple[str, str]], ejecutar) -> ExecutionTr
     if caso is None:
         return rec.finish()
     inf, oraculo = caso
-    base = rec.event(EventKind.STEP, _m("ex.verif.vectores_simulados", n=_v(len(inf.resultados)), motor=_v(inf.motor)),
+    base = rec.event(EventKind.STEP, _m("ex.verif.vectores_simulados", n=_v(len(inf.resultados)), motor=inf.nombre_motor),
                      refs=tuple(ids), why=_m("ex.verif.cada_vector_fija_entradas"))
     for rv in inf.resultados[:MAX_VECTORES]:
         ent = " ".join(f"{k}={v}" for k, v in rv.vector.entradas)
@@ -472,11 +474,11 @@ def explicar_banco(entradas: Sequence[tuple[str, str]], ejecutar) -> ExecutionTr
             ob = oraculo(rv.vector.env)
             if any(ob[k] != v for k, v in rv.obtenidas):
                 distintos.append(rv.indice)
-        rec.check(_m("ex.verif.frente_evaluador_puertas_propio", motor=_v(inf.motor)),
+        rec.check(_m("ex.verif.frente_evaluador_puertas_propio", motor=inf.nombre_motor),
                   _txt(len(distintos)), _txt(0), not distintos, refs=(res,),
                   detail=_m("ex.verif.b.vectores", v=_v(distintos[:8])) if distintos else "")
     except OraculoNoAplicable as exc:
-        _sin_oraculo(rec, _m("ex.verif.frente_evaluador_puertas_propio", motor=_v(inf.motor)), exc, (res,))
+        _sin_oraculo(rec, _m("ex.verif.frente_evaluador_puertas_propio", motor=inf.nombre_motor), exc, (res,))
     mal = [rv.indice for rv in inf.resultados
            if rv.ok != all(v is None or dict(rv.obtenidas).get(k) == v
                            for k, v in rv.vector.esperadas)]
@@ -488,6 +490,7 @@ def explicar_banco(entradas: Sequence[tuple[str, str]], ejecutar) -> ExecutionTr
 # -- aserciones ---------------------------------------------------------------------------------
 def explicar_asercion(entradas: Sequence[tuple[str, str]], ejecutar) -> ExecutionTrace:
     """``ejecutar()`` → el ``Asercion`` de DL-4 (``testbench.comprobar_asercion``)."""
+    from academic_core.domain.digital.boolean.equiv import NOMBRE_METODO
     from academic_core.domain.digital.boolean.expr import Not, and_, to_text
     rec = TraceRecorder(ASERCION)
     ids = _entradas(rec, entradas)
@@ -499,7 +502,7 @@ def explicar_asercion(entradas: Sequence[tuple[str, str]], ejecutar) -> Executio
     base = rec.event(EventKind.STEP, _corta(f"P = {to_text(p)}; Q = {to_text(q)}"),
                      refs=tuple(ids), why=_m("ex.verif.siempre_p_q_falla"))
     prev = rec.event(EventKind.STEP, _corta(_m("ex.verif.b.pq_frente_0", v=_v(to_text(and_(p, Not(q)))))),
-                     refs=(base,), why=_corta(_m("ex.verif.b.metodo_2", metodo=_v(r.metodo), detalle=_v(r.detalle))))
+                     refs=(base,), why=_corta(_m("ex.verif.b.metodo_2", metodo=_v(NOMBRE_METODO.get(r.metodo, r.metodo)), detalle=_v(r.detalle))))
     if r.equivalentes is False:
         prev = rec.event(EventKind.STEP, _corta(_m("ex.verif.a.contraejemplo_fila_p_1", fila=_v(r.fila),
                                                    v=_v(_asig(nombres, r.contraejemplo)))),

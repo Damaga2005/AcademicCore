@@ -45,8 +45,10 @@ from academic_core.domain.digital.calc.comun import (
     racional,
     verificar,
 )
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
 from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import palabra as _palabra
 from academic_core.domain.digital.mensajes import registrar
 
 #: nombre → (bits de exponente, bits de fracción)
@@ -345,7 +347,7 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
         pasos.append(_m("ieee.desborda_sig"))
     if tiny and ban["inexacto"]:
         ban["underflow"] = True
-        pasos.append(_m("ieee.underflow", emin=f.emin, pequenez=pequenez))
+        pasos.append(_m("ieee.underflow", emin=f.emin, pequenez=_palabra(pequenez)))
     if sig < (1 << f.m):                               # subnormal (o cero)
         e_campo = 0
         frac = sig
@@ -451,7 +453,7 @@ def codificar(texto: str, nombre: str = "single", modo: str = "rne",
                          _m("ieee.error_relativo_cota", err=_campo(err), k=f.m + 1))
     activas = [k for k, x in ban.items() if x]
     if activas:
-        res.avisos.append(_m("ieee.banderas", lista=", ".join(activas)))
+        res.avisos.append(_m("ieee.banderas", lista=_Compuesto([_palabra(a) for a in activas], ", ")))
     if patron is not None:
         if v is None:                                # ∞ o NaN: no hay valor que recodificar
             res.pasos.append(_m("ieee.sin_segundo"))
@@ -620,7 +622,7 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
         res.pasos.append(_m("ieee.error_relativo", err=_campo(res.datos["error_relativo"])))
     activas = [k for k, x in ban.items() if x]
     if activas:
-        res.avisos.append(_m("ieee.banderas", lista=", ".join(activas)))
+        res.avisos.append(_m("ieee.banderas", lista=_Compuesto([_palabra(a) for a in activas], ", ")))
     ok = True
     if res.datos.get("exacto") is not None:
         ok = _comprueba_redondeo(res.datos["exacto"], resultado, f, modo, "finito")

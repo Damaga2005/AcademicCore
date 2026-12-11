@@ -36,7 +36,7 @@ from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _v
-from academic_core.errors import ValidationError
+from academic_core.errors import AcademicCoreError, ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
@@ -216,6 +216,25 @@ class DigitalExercisesService:
     def plantillas(self) -> list[tuple[str, str]]:
         from academic_core.application import digital_ejercicios_seq as SQ
         return list(GEN.PLANTILLAS.items()) + list(SQ.PLANTILLAS.items())
+
+    def enunciado(self, crudo: dict) -> str:
+        """El enunciado de ``crudo`` para mostrarlo. Un ejercicio generado que se guardó (JSON)
+        trae el enunciado como texto plano; si al regenerarlo desde su id sale el mismo
+        texto, se devuelve el regenerado, con su plantilla (DL-13). Si no, tal cual."""
+        enun = crudo.get("enunciado")
+        partes = str(crudo.get("id", "")).split(":", 3)
+        if not isinstance(enun, str) or len(partes) != 4 or partes[0] != "gen" \
+                or not partes[2].isdigit():
+            return enun
+        _, plantilla, nivel, semilla = partes
+        for s in ((int(semilla),) if semilla.lstrip("-").isdigit() else ()) + (semilla,):
+            try:
+                nuevo = self.genera(plantilla, s, int(nivel)).get("enunciado")
+            except (AcademicCoreError, ValueError, TypeError):
+                continue
+            if nuevo == enun:
+                return nuevo
+        return enun
 
     def genera(self, plantilla: str, semilla, nivel: int = 1) -> dict:
         from academic_core.application import digital_ejercicios_seq as SQ

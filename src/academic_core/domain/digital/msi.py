@@ -1528,6 +1528,13 @@ def dividir_fijo(dividendo: str, divisor_: str) -> tuple[str, str]:
     return texto(o["Q"], fq), texto(o["R"], fd)
 
 
+def ayuda_doc(tipo: str) -> str:
+    """La documentación del constructor de ``tipo`` en una línea, con su plantilla
+    ``dd.msi.doc.<TIPO>`` (DL-13): «qué hace» el componente, traducible."""
+    doc = " ".join((CATALOGO[tipo].__doc__ or "").split())
+    return _m(f"dd.msi.doc.{tipo}") if doc else doc
+
+
 def ayuda(tipo: str) -> str:
     """Ayuda de un tipo del catálogo para el editor: qué hace (la documentación del
     constructor), sus parámetros con los de ejemplo y los pines del ejemplo."""

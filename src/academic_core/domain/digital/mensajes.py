@@ -346,14 +346,60 @@ class Compuesto(str):
         return f"Compuesto({self.partes!r}, {self.sep!r})"
 
 
+class Recorte(str):
+    """Un texto largo recortado como hacen las trazas E0 con lo que pasa de ``maximo``
+    caracteres (``t[:corte] + "…"``): igual a eso en español; guarda el ``texto`` entero (con
+    su plantilla) para que la interfaz lo traduzca y lo recorte después (DL-13)."""
+
+    def __new__(cls, texto: str, maximo: int, corte: int):
+        x = super().__new__(cls, texto[:corte] + "…")
+        x.texto, x.maximo, x.corte = texto, maximo, corte
+        return x
+
+    def __reduce__(self):
+        return (Recorte, (self.texto, self.maximo, self.corte))
+
+
+def recorta(texto: str, maximo: int = 500, corte: int = 497) -> str:
+    """``texto`` si cabe en ``maximo`` caracteres; si no, ``texto[:corte] + "…"`` sin perder
+    la plantilla."""
+    return texto if len(texto) <= maximo else Recorte(texto, maximo, corte)
+
+
 def lineas(partes) -> Compuesto:
     """Un informe de varias líneas: ``"\n".join(partes)`` sin perder las plantillas."""
     return Compuesto(partes, "\n")
 
 
+def partir_lineas(x: str) -> list:
+    """``x.split("\n")`` sin perder las plantillas: si ``x`` es un informe de varias líneas
+    (:func:`lineas`) cuyas partes no llevan saltos dentro, sus partes; si no, el ``split``."""
+    if isinstance(x, Compuesto) and x.sep == "\n" and not any("\n" in p for p in x.partes):
+        return list(x.partes)
+    return x.split("\n")
+
+
 def junto(*partes) -> Compuesto:
     """Partes pegadas sin separador (``a + b``) sin perder las plantillas."""
     return Compuesto(partes, "")
+
+
+#: palabras sueltas que el dominio pone como campo de una plantilla («las columnas», «el
+#: minitérmino», «detectado antes de redondear», «modelo inercial»): cada una con su plantilla
+#: ``w.<palabra sin tildes>`` para que se traduzca (DL-13 corte 23); el dato sigue siendo la
+#: palabra. Las que la persona escribe como opción (``asc``, ``par``...) no están: son sintaxis.
+PALABRAS = ("columnas", "filas", "minitérmino", "indiferente", "esencial", "inexacto",
+            "invalida", "antes", "despues", "desde", "hasta", "inercial", "transporte", "ventana")
+_SIN_TILDE = str.maketrans("áéíóú", "aeiou")
+registrar({f"w.{p.translate(_SIN_TILDE)}": p for p in PALABRAS})
+
+
+def palabra(x):
+    """``x`` como campo: si es una de :data:`PALABRAS`, con su plantilla (se traduce); si no,
+    el valor tal cual (:func:`valor`)."""
+    if type(x) is str and x in PALABRAS:
+        return m(f"w.{x.translate(_SIN_TILDE)}")
+    return valor(x)
 
 
 __all__ = [
@@ -365,6 +411,7 @@ __all__ = [
     "Mensaje",
     "Nombre",
     "NombreEnMinusculas",
+    "Recorte",
     "Tabla",
     "campo",
     "cientifico",
@@ -379,6 +426,9 @@ __all__ = [
     "lista",
     "m",
     "maquetar",
+    "palabra",
+    "partir_lineas",
+    "recorta",
     "registrar",
     "texto_es",
     "valor",
