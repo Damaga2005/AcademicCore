@@ -212,9 +212,11 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   entre 9 y 29 de 30. Ninguno salió equivocado sin marca. De los dos esquemas resueltos de
   MIT 6.004 (ANSI), uno coincide con la solución y el otro da la función buena pero lee mal el
   nombre de una entrada (sale marcado). De 18 exámenes resueltos de otra universidad (UW CSE
-  369, ANSI), 17 coinciden con la solución y 1 no se lee (falla con el motivo): tiene un
-  inversor muy pequeño. Cuatro fotos de circuitos dibujados a mano no se leyeron (fallan con el motivo). Se admiten burbujas en las entradas de una puerta (`DIGITAL_DL11_MATRIX.md`
-  §1.4, §1.6, §3.3, §3.4, §3.5).
+  369, ANSI), leídos de la página entera (la aplicación busca ella misma el dibujo), los 18
+  coinciden con la solución; el lector se ajustó con ellos. De dos exámenes de otras dos
+  universidades, que no se usaron para ajustar, ninguno se lee (fallan con el motivo). Si en
+  la imagen hay más de un dibujo con puertas, recórtala: no se adivina cuál es. Cuatro fotos de circuitos dibujados a mano no se leyeron (fallan con el motivo). Se admiten burbujas en las entradas de una puerta (`DIGITAL_DL11_MATRIX.md`
+  §1.4, §1.6, §3.3, §3.4, §3.5, §3.6).
 
 ## 7. Números y región
 

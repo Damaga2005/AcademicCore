@@ -706,6 +706,42 @@ def _dentro(x: int, y: int, c: V.Caja) -> bool:
     return c.x0 <= x <= c.x1 and c.y0 <= y <= c.y1
 
 
+def regiones(gris, *, minimo: int = 60, maximo: int = 8) -> list[V.Caja]:
+    """Zonas de la página que pueden ser un dibujo: cada componente de tinta de ``minimo``
+    px o más de ancho y de alto, crecida con las componentes cercanas cuyo centro cae a su
+    altura (terminales, nombres, el círculo de una salida); el texto de encima o de debajo
+    no entra. Como mucho ``maximo`` zonas, de mayor a menor. Qué zona es un esquema lo
+    decide quien lee (la que tiene puertas): aquí solo hay geometría."""
+    cv2, np = V._cv()
+    b = (gris < 128).astype(np.uint8)
+    _n, _lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
+    comps = [(int(x), int(y), int(x + w), int(y + h)) for x, y, w, h, _a in st[1:]]
+    semillas = sorted((c for c in comps if c[2] - c[0] >= minimo and c[3] - c[1] >= minimo),
+                      key=lambda c: -(c[2] - c[0]) * (c[3] - c[1]))
+    out: list[V.Caja] = []
+    for x0, y0, x1, y1 in semillas:
+        if any(z.x0 <= x0 and z.y0 <= y0 and x1 <= z.x1 and y1 <= z.y1 for z in out):
+            continue
+        d = max(10, min(x1 - x0, y1 - y0) // 12)
+        cambio = True
+        while cambio:
+            cambio = False
+            for cx0, cy0, cx1, cy1 in comps:
+                if x0 <= cx0 and y0 <= cy0 and cx1 <= x1 and cy1 <= y1:
+                    continue
+                medio = (cy0 + cy1) // 2
+                # un nombre (componente baja) puede estar algo más lejos de su terminal
+                e = 3 * d if 3 * (cy1 - cy0) <= y1 - y0 else d
+                if y0 <= medio <= y1 and cx1 >= x0 - e and cx0 <= x1 + e and cy1 - cy0 <= y1 - y0:
+                    x0, y0, x1, y1 = min(x0, cx0), min(y0, cy0), max(x1, cx1), max(y1, cy1)
+                    cambio = True
+        m = max(4, d // 2)
+        out.append(V.Caja(max(0, x0 - m), max(0, y0 - m), min(b.shape[1], x1 + m), min(b.shape[0], y1 + m)))
+        if len(out) >= maximo:
+            break
+    return out
+
+
 def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) -> Dibujo:
     """Geometría del esquema: marcos con su texto, segmentos, puntos, anillos y, si se da
     ``es_cuerpo`` (``Forma`` → bool), cuerpos de puertas de forma distintiva y rótulos."""

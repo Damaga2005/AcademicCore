@@ -1422,6 +1422,8 @@ EN: dict[str, str] = {
     "mensaje.dd.esquema.entradas_puerta": "{g} ({tipo}) has {n} inputs connected",
     "mensaje.dd.esquema.realimentacion": "there is feedback (a loop between gates): only combinational circuits are read",
     "mensaje.dd.esquema.trazo_cruzado": "there is a stroke at ({x}, {y}) that crosses a wire and goes to no gate or terminal: it may be a small gate that was not recognised",
+    "mensaje.dd.esquema.sin_esquema_en_pagina": "no area with gates was found on the page",
+    "mensaje.dd.esquema.varios_esquemas": "there are {n} areas with gates on the page: crop the one you want to read",
     "mensaje.dd.esquema.burbuja_entrada": "there is a negation bubble on an input, at ({x}, {y}), that no wire reaches",
     "mensaje.dd.esquema.sin_salidas": "no output terminal is connected",
     "mensaje.dd.esquema.terminal_dos_lados": "terminal «{t}» has wires on both sides",

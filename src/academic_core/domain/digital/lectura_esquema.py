@@ -50,6 +50,8 @@ from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 
 TEXTOS = {
+    "dd.esquema.sin_esquema_en_pagina": "no se ha encontrado en la página ninguna zona con puertas",
+    "dd.esquema.varios_esquemas": "hay {n} zonas con puertas en la página: recorta la que quieras leer",
     "dd.esquema.sin_marcos": "no se ha encontrado ninguna puerta (ni en rectángulo ni de forma distintiva) ni terminal",
     "dd.esquema.cuerpo_sin_entender": "no se entiende la forma de ({x}, {y}): no es una puerta AND, OR, XOR ni NOT",
     "dd.esquema.rotulo_sin_entender": "no se entiende el nombre «{t}» de ({x}, {y})",
@@ -216,12 +218,14 @@ def _decrece(p: Sequence[int], desde: int, tol: int = 30) -> bool:
     return all(p[i + 1] <= p[i] + tol for i in range(desde, len(p) - 1))
 
 
-def _recta(p: Sequence[int], tol: int, desde: int, hasta: int) -> bool:
+def _recta(p: Sequence[int], tol: int, desde: int, hasta: int, inicio: int = 0) -> bool:
     """¿Baja ``p`` en línea recta (mínimos cuadrados, en enteros) de ``desde`` o más en la
     primera columna a ``hasta`` o menos en la última, sin apartarse más de ``tol``? La recta
     ajustada y no la que pasa por la primera columna: en un triángulo pequeño (16 px, medido
-    en UW CSE 369) el fondo y la punta se comen un píxel de trazo cada uno."""
-    n, xs = len(p), FRACCIONES
+    en UW CSE 369) el fondo y la punta se comen un píxel de trazo cada uno. ``inicio``: la
+    primera columna que cuenta."""
+    p, xs = p[inicio:], FRACCIONES[inicio:]
+    n = len(p)
     sx, sy = sum(xs), sum(p)
     sxx, sxy = sum(x * x for x in xs), sum(x * y for x, y in zip(xs, p))
     den = n * sxx - sx * sx
@@ -250,8 +254,13 @@ def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
         if p[0] >= 850 and min(p[1:5]) >= 850 and p[-1] <= 560 and _decrece(p, 4) \
                 and p[-2] < p[-3] - 50 and p[-1] < p[-2] - 50:
             return "&"                    # techo plano y frente curvo
-        if _recta(p, 120 + 1000 // f.alto, 700, 400):
-            return "1"                    # triángulo
+        tol = 120 + 1000 // f.alto
+        pico = max(range(len(p)), key=lambda i: (p[i], -i))
+        if _recta(p, tol, 700, 400) or (pico <= 2 and p[0] >= 700 and _recta(p, tol, 850, 400, pico)):
+            # triángulo; en uno pequeño, el trazo gordo rellena las esquinas agudas del
+            # fondo y el hueco crece hasta la segunda o tercera columna antes de bajar en
+            # recta (medido: 20 × 18 px en UW CSE 369, Sp24)
+            return "1"
         return None
     if 50 <= f.fondo <= 400 and min(p[2:6]) >= 750 and p[-1] <= 450 and _decrece(p, 3) \
             and p[-2] <= p[-4] - 100:

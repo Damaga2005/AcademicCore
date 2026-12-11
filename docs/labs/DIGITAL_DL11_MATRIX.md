@@ -1,12 +1,12 @@
 # Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 a 6: matriz de trazabilidad
 
-Fecha: 2026-12-08 (UW CSE 369: 2026-12-11). Rama: `claude/peaceful-shannon-ge2ab1`.
+Fecha: 2026-12-08 (UW CSE 369 y reservado 2: 2026-12-11). Rama: `claude/peaceful-shannon-ge2ab1`.
 
 Alcance de DL-11 según `DIGITAL_DESIGN_LAB.md` §13 y §19: expresiones y tablas por OCR
 (opción D), después esquemas con el pipeline híbrido local (opción C, decisión D1),
 revisión obligatoria, conjunto de evaluación y pipeline genérico compartido (§13.3.3).
 
-**Estado: cortes 1 (lectura, opciones D y E), 2 (pestaña «Desde imagen»), 3 (recorte, perspectiva, enderezado y superposición) y 4 (mapa de Karnaugh impreso → celdas; sin agrupaciones) hechos; corte 5 (esquema de puertas **IEC en rectángulos, al estilo de esta app** → lista de puertas, borrador sin certificar) hecho y medido solo con PNG sintéticos de la app; corte 6 (puertas **ANSI** de forma distintiva y nombres sueltos junto al cable; exportación con símbolos ANSI) hecho, medido con PNG sintéticos de la app y **2 recortes oficiales** (1 coincide, 1 discrepa en un nombre) y, desde el 2026-12-11, con **18 esquemas ANSI de exámenes de UW CSE 369 con solución oficial** (§3.4: 11 de desarrollo coinciden; 7 reservados: 6 coinciden y 1 falla cerrado); manuscrito y fotos reales sin soporte o sin medir.**
+**Estado: cortes 1 (lectura, opciones D y E), 2 (pestaña «Desde imagen»), 3 (recorte, perspectiva, enderezado y superposición) y 4 (mapa de Karnaugh impreso → celdas; sin agrupaciones) hechos; corte 5 (esquema de puertas **IEC en rectángulos, al estilo de esta app** → lista de puertas, borrador sin certificar) hecho y medido solo con PNG sintéticos de la app; corte 6 (puertas **ANSI** de forma distintiva y nombres sueltos junto al cable; exportación con símbolos ANSI) hecho, medido con PNG sintéticos de la app y **2 recortes oficiales** (1 coincide, 1 discrepa en un nombre) y, desde el 2026-12-11, con **18 esquemas ANSI de exámenes de UW CSE 369 con solución oficial** (§3.4, leídos de la página entera: 11 de desarrollo y 7 reservados coinciden, uno de ellos ajustado después) y con un **reservado 2** de 2 fuentes nuevas no vistas (§3.6: 0 coinciden, 2 fallan cerrados); manuscrito y fotos reales sin soporte o sin medir.**
 Este corte lee **expresiones booleanas impresas de una línea** (con barras de negación) y
 **tablas de verdad impresas completas** (con rejilla, con marcos sueltos o escritas como
 texto), y recupera el diseño exacto de las imágenes PNG/SVG que exporta la propia app. Todo
@@ -244,7 +244,8 @@ la lectura de un esquema entero fallaría cerrada por trazo fino.
 | 13.6 | Mapa de Karnaugh impreso → celdas (corte 4) | Dominio `lectura.leer_karnaugh` (rejilla de celdas leídas, tramos de filas y columnas y `Etiqueta`s de alrededor): tres rotulados — códigos Gray fuera (cada código va a la columna o fila que tiene debajo; los nombres, el rótulo de letras de ese lado con tantas letras como bits), cabecera dentro (primera fila y columna con códigos **Gray**; esquina «AB CD»: columnas y después filas) y corchetes (una letra por variable; cubre la celda o el par de celdas seguidas más cercano; siempre dudoso: «variables deducidas…»). Falla cerrado: códigos no Gray, nombres que faltan o sobran, códigos solo en parte, letras repetidas o de más, variable en filas y columnas, celda vacía o que no es 0/1/X (marcada), rejilla no rectangular; 2–4 variables de una letra. Visión: `rotulos` (borra la rejilla, quita rayas largas, lee cada grupo de tinta como una línea con mayúsculas y cifras, a su tamaño y ampliado: si no coinciden, confianza 0; con un solo trazo, también como carácter suelto; «OL» → «01» releído con «01», confianza 0), `tramos`, `esquina` (celda con diagonal: letras de arriba = columnas, de abajo = filas), `releer_celda`; `celdas` junta los trozos de una celda partida (diagonal) y no deja que un agujero diminuto quite una celda. Servicio `leer_karnaugh` (celdas fuera de 0/1/X o un código de una cifra entre códigos de dos se releen con esa lista, **confianza 0**), `rejilla_karnaugh`, `confirmar_karnaugh`; tipo «Mapa de Karnaugh» en la pestaña (rejilla editable, se confirma lo escrito) | `test_dl11_karnaugh.py` (oráculo independiente: función al azar y maqueta de la prueba en los tres rotulados, 150 por rotulado, órdenes Gray girados e invertidos; cada camino de fallo; rejilla editable → misma función, 120); `test_dl11_karnaugh_imagen.py` (mapas dibujados con PIL, OCR real, §1.3); validación oficial §3.2; UI: `test_mapa_de_karnaugh_leido_se_edita_y_se_confirma`, `test_mapa_no_leido_muestra_lo_leido_y_explica_el_formato`; mutación (mapas) | hecho para mapas **impresos y recuadrados**; **agrupaciones no** |
 | 13.3.1 / 13.6 | Esquema de puertas impreso → lista de puertas y expresión de cada salida (corte 5) | Visión genérica `infrastructure/vision_esquema.py` (`dibujo`): marcos (rectángulos cerrados), su texto por OCR (sin lo que toca el borde; relectura ampliada si los caracteres no cuadran con los glifos) y la forma de cada trazo de dentro; tramos H/V (grosor mediano a lo largo); puntos de unión (los del tamaño de los mayores); anillos (Hough, huecos) y burbujas por tamaño en los pines de salida. Dominio `domain/digital/lectura_esquema.py` (`leer_esquema`): símbolo por la **forma** («&» un trazo con agujeros, «≥1» ángulo + raya + 1, «=1» dos rayas + 1, «1»), OCR solo para contrastar (distinto → dudoso; «=1» en un «≥1» se admite: Tesseract no conoce «≥»); letra con agujeros y nombre por OCR → terminal; burbuja a la derecha → negada; redes por unión de tramos que se tocan en un extremo o en un punto (un cruce sin punto **no** une); pines = extremos junto al lado del marco. Falla cerrado: sin marcos, marco sin entender, dos orígenes en una red, pin sin origen, número de entradas, burbuja en una entrada, terminal con cables a los dos lados, nombre repetido o igual a una puerta, sin salidas, realimentación, trazo < 2 px. Avisos: puerta o entrada sin usar, nombre que no vale como variable (se renombra). Dudas: símbolo con OCR distinto, nombre con confianza < umbral. Lo leído es la **lista editable** (`G1 = NAND(A, B)`, `Y = G1`); se confirma lo escrito (`leer_lista`, `confirmar_esquema`), va al Álgebra/Karnaugh (`expresion_esquema`, eligiendo la salida) o al editor **con las mismas puertas** (`esquema_a_diseno`; BUF = cable; más de 8 entradas falla). Pestaña: tipo «Esquema de puertas», lista editable, cajas sobre la imagen | `test_dl11_esquema.py` (120: 60 redes al azar dibujadas como geometría por la prueba, con cruces sin punto, frente a la red evaluada por la prueba; cruce con y sin punto; cada camino de fallo; lista; al editor frente al motor del editor, 25); `test_dl11_esquema_imagen.py` (§1.4, OCR real, 5 escalas); `test_dl11_ui_desde_imagen.py` (4 de esquema); validación oficial §3.3 (2 sin soporte); mutación a mano del dominio (6 mutantes: cruces que unen 68 fallos, sin burbujas 43, sin dos orígenes 1, sin nombre dudoso 1, sin aridad 1, orden de pines 1: todos detectados) | hecho para **IEC en rectángulos, al estilo de esta app, imagen limpia**; ANSI desde el corte 6 (fila siguiente); manuscrito y fotos **no** |
 | 13.3.1 / 13.6 (corte 6) | Puertas ANSI de forma distintiva y nombres sueltos | Visión: `Cuerpo` (hueco cerrado no rectangular, `Forma` con perfil y fondo en milésimas, arco de XOR en la máscara fina, burbuja en la punta o Hough, `salida_alta`), `Rotulo` (palabras de componentes pequeños, raya encima suelta o pegada, OCR por letras y del recorte entero). Dominio: `simbolo_por_perfil` (AND, OR, XOR, NOT; resto → ninguno), `leer_esquema(…, cuerpos, rotulos)`: nombre junto a un extremo **libre** de cable horizontal → entrada o salida; `Ā` → puerta NOT implícita con aviso; el mismo nombre en dos sitios → una entrada; tramos en línea con hueco ≤ 2·trazo+1 solo entre extremos libres; extremo libre que se pasa ≤ 3·trazo de un cable perpendicular (punto de unión no visto). Falla cerrado: cuerpo sin entender, salida dudosa, salida con raya, nombre ilegible junto a un cable, dos nombres en una red, terminal con varios cables. Exportación: `esquema_svg/png/pdf(…, estilo="ansi")` | `test_dl11_esquema_ansi.py` (39: perfiles calculados por la prueba con la fórmula de cada figura, 6 formas que no son puertas, 7 puertas, nombres con raya y argumentos, cada fallo cerrado, tramos en línea, SVG ANSI que conserva la red (reconstruida con el lector de `test_dl10_imagen`) y un cuerpo y burbuja por puerta; «Importar / Exportar» con el estilo del editor); `test_dl11_esquema_imagen.py` en los dos estilos; validación oficial §3.3; mutación a mano (7 mutantes: XOR→OR, sin salida dudosa, espalda del AND, hueco sin extremos libres, extremo en pin; todos detectados tras añadir 2 pruebas) | hecho para **ANSI dibujado de izquierda a derecha, imagen limpia**; medido con PNG de la app, 2 recortes oficiales de MIT y 18 de UW CSE 369 (§3.4); manuscrito, fotos, giros **no** |
-| 13.3.1 / 13.6 (UW CSE 369, 2026-12-11) | Lo que salió de 18 exámenes oficiales de otro autor | Visión: burbujas en las **entradas** (`_burbujas_entrada`: anillo hueco y redondo delante del fondo, hueco cerrado de ≥ r px), terminal **redondo** «(F)» (`_redondos`), el círculo de un terminal no es burbuja, inversores pequeños (hueco mínimo 2g+2), tramos horizontales cortos (g+3) y verticales de 2g+2, recorte de marco de un trazo o, si no queda nada, un tercio, relectura de un nombre que no empieza por letra solo con letras (confianza 0). Dominio: burbuja de entrada → puerta NOT implícita (sin cable que llegue → falla cerrado); NOT por recta de mínimos cuadrados en enteros (`_recta`); cable grueso partido a lo largo = uno; **salto** de un cable sobre otro (dos tramos en línea con hueco ≤ 5·(2g+1) que cruza un perpendicular); la salida de una puerta solo a media altura; punto de unión pegado a una entrada = pin; **un cruce sin punto no une aunque un cable venga partido en el cruce**; **trazo que no llega a ningún pin y cruza un cable usado → falla cerrado** (`trazo_cruzado`) | `test_dl11_esquema.py` (17 pruebas nuevas, cada regla con su mutante muerto a mano: salto, cruce partido, trazo suelto, arco del salto, cable grueso, salida a media altura, punto pegado, burbuja de entrada, círculo de terminal, `_recta`); `test_dl11_validacion_oficial_uw.py` (18 F + 45 líneas intermedias oficiales) | hecho para **estos 18 recortes**; el inversor de 16 px de Sp24 **no** se reconoce (falla cerrado) |
+| 13.3.1 / 13.6 (UW CSE 369, 2026-12-11) | Lo que salió de 18 exámenes oficiales de otro autor | Visión: burbujas en las **entradas** (`_burbujas_entrada`: anillo hueco y redondo delante del fondo, hueco cerrado de ≥ r px), terminal **redondo** «(F)» (`_redondos`), el círculo de un terminal no es burbuja, inversores pequeños (hueco mínimo 2g+2), tramos horizontales cortos (g+3) y verticales de 2g+2, recorte de marco de un trazo o, si no queda nada, un tercio, relectura de un nombre que no empieza por letra solo con letras (confianza 0). Dominio: burbuja de entrada → puerta NOT implícita (sin cable que llegue → falla cerrado); NOT por recta de mínimos cuadrados en enteros (`_recta`); cable grueso partido a lo largo = uno; **salto** de un cable sobre otro (dos tramos en línea con hueco ≤ 5·(2g+1) que cruza un perpendicular); la salida de una puerta solo a media altura; punto de unión pegado a una entrada = pin; **un cruce sin punto no une aunque un cable venga partido en el cruce**; **trazo que no llega a ningún pin y cruza un cable usado → falla cerrado** (`trazo_cruzado`) | `test_dl11_esquema.py` (17 pruebas nuevas, cada regla con su mutante muerto a mano: salto, cruce partido, trazo suelto, arco del salto, cable grueso, salida a media altura, punto pegado, burbuja de entrada, círculo de terminal, `_recta`); `test_dl11_validacion_oficial_uw.py` (18 F + 48 líneas intermedias oficiales) | hecho para **estas 18 páginas**; el inversor de 16 px de Sp24 se reconoce desde que la recta del NOT puede empezar en el pico (ajustado sobre Sp24) |
+| 13.3.1 (página entera, 2026-12-11) | El motor busca el esquema en la página | Visión: `regiones` (componentes de ≥ 60×60 px crecidas con las cercanas a su altura; un nombre, más lejos). Aplicación: `leer_esquema_en_pagina` lee cada zona y se queda con la **única** que tiene puertas (cuerpos con un cable que sale de su lado derecho, o marcos con símbolo que no son celdas de una rejilla); ninguna o más de una → falla cerrado (`sin_esquema_en_pagina`, `varios_esquemas`). Dominio: NOT con las esquinas del fondo rellenas (`_recta(…, inicio)` desde el pico) | `test_dl11_esquema_imagen.py` (página sintética con texto y un esquema, con y sin mapa de Karnaugh, en los dos estilos; dos esquemas; ninguno; mutantes de `celda` y de «una sola zona» muertos; el de `con_salida` solo lo mata la validación UW, que no corre en CI); `test_dl11_esquema_ansi.py` (inversor con esquinas rellenas y 3 contraejemplos; 3 mutantes muertos); `test_dl11_validacion_oficial_uw.py` y `_reservado2.py` | hecho; probado en un maquetado (UW), páginas sintéticas y 2 páginas de §3.6 |
 | 13.5 | Conjunto de evaluación con métrica de exactitud | Oficial: §3. Sintético: §1 | `test_dl11_validacion_oficial.py`, `test_dl11_vision.py` | medido; **umbral no acordado** |
 
 ## 3. Validación oficial (regla 11)
@@ -419,9 +420,13 @@ lee los 18 PDF de enunciado de `ACADEMICCORE_UW_CSE369_DIR` y comprueba el SHA-2
 («A», «B», «C», «D») y la salida en un círculo «(F)». Otro autor y otro programa de dibujo
 que los de la app y que MIT.
 
-Qué transcribe la prueba: la zona del circuito en la página 2 renderizada a 200 ppp, la F
+Qué transcribe la prueba: **la página 2 entera** renderizada a 200 ppp (con el texto de la
+pregunta, la otra pregunta —un mapa de Karnaugh o un recuadro vacío— y la cabecera), la F
 oficial y las líneas intermedias oficiales `X`, `Y`, `Z` (rotuladas en el dibujo de la
-solución). Qué hace el motor: `leer_esquema` sobre el recorte. Se compara (tolerancia:
+solución). Qué hace el motor: `leer_esquema_en_pagina` sobre la página: busca él mismo las
+zonas con dibujo (`vision_esquema.regiones`), lee la única que tiene puertas y falla cerrado
+si no hay ninguna o hay más de una (no adivina cuál es la pregunta). Hasta este corte la zona
+la ponía la prueba; ya no. Se compara (tolerancia:
 ninguna, lógica exacta) **(1)** la función de `F` en todas las combinaciones, con los nombres
 oficiales de las entradas (`test_esquema_oficial_uw`), y **(2)** que cada línea intermedia
 oficial sea la función de alguna puerta leída (`test_linea_intermedia_oficial_uw`; la función
@@ -449,7 +454,7 @@ corte) y **reservado** (7 que no se miraron al ajustar).
 | uw-Au20 | reservado | `(A·B̄ + (B + (A·C)'))' (= 0)` | 5; `F = NOR(AB', B + NAND(A, C))` | coincide |
 | uw-Sp18 | reservado | `((A+C)'·(B + A·C̄))'` | 5; `F = NAND(B + AC', NOR(A, C))` | coincide |
 | uw-Sp20 | reservado | `(((Ā+B)·C̄)·(C+D)')'` | 6; `F = NAND(C'·(A' + B), NOR(C, D))` | coincide |
-| uw-Sp24 | reservado | `((A·B)' + B)'·(A+C̄) (= 0)` | falla cerrado: «hay un trazo en (175, 179) que cruza un cable y no va a ninguna puerta ni terminal» (el inversor de C, 16 px, no se reconoce) | **sin soporte** |
+| uw-Sp24 | reservado | `((A·B)' + B)'·(A+C̄) (= 0)` | 5 (inversor de 16 px); `F = (A + C')·NOR(B, NAND(A, B))` | coincide (ajustado sobre él: ver la historia) |
 | uw-Wi18 | reservado | `((A+B)·B̄ + (A·C)')'` | 5; `F = NOR(B'·(A + B), NAND(A, C))` | coincide |
 | uw-Wi22 | reservado | `(A·B̄ + (B + (A·C)'))' (= 0)` | 5; `F = NOR(AB', B + NAND(A, C))` | coincide |
 | uw-Wi24 | reservado | `((A+C)·B̄ + (B·C)')'` | 5; `F = NOR(B'·(A + C), NAND(B, C))` | coincide |
@@ -457,13 +462,13 @@ corte) y **reservado** (7 que no se miraron al ajustar).
 Recuento (`test_recuento_uw` comprueba estas cifras):
 
 - desarrollo: en el alcance 11; coinciden 11; discrepan 0; sin soporte 0
-- reservado: en el alcance 7; coinciden 6; discrepan 0; sin soporte 1
+- reservado: en el alcance 7; coinciden 7; discrepan 0; sin soporte 0
 
-Líneas intermedias: 45 comparadas (3 por convocatoria; Sp26 y Wi26 no tienen y Sp24 falla
-cerrado), 44 coinciden; 1 discrepa por la propia clave (Wi20,
+Líneas intermedias: 48 comparadas (3 por convocatoria; Sp26 y Wi26 no tienen), 47
+coinciden; 1 discrepa por la propia clave (Wi20,
 «Y = B̄X», `xfail` estricto): la F oficial de la misma solución dice C̄ y el dibujo tiene el
 inversor en C, que es lo que lee el motor (las dos F son equivalentes). Casi todas las
-lecturas salen **marcadas** (14 de 17 con un nombre dudoso, casi siempre «C»), así que
+lecturas salen **marcadas** (15 de 18 con un nombre dudoso, casi siempre «C»), así que
 ninguna se daría por buena sin revisar.
 
 **Historia del conjunto reservado, sin maquillar.** (a) Primera ejecución, al terminar el
@@ -476,9 +481,14 @@ por casualidad (es la constante 0). Causa: la visión partía el cable justo en 
 triángulo y los dos trozos se unían a ese fondo como dos «T»; además la regla nueva del
 salto podía puentear un hueco así. Arreglo: un **cruce sin punto no une aunque uno de los
 cables venga partido justo en el cruce**, y **un trazo que no llega a ningún pin y cruza un
-cable usado hace fallar cerrado** («trazo_cruzado»). Sp24 queda **sin soporte** (falla
-cerrado); el inversor pequeño sigue sin reconocerse. Desde (b), el conjunto reservado ya no
-es del todo independiente: Sp24 motivó dos reglas.
+cable usado hace fallar cerrado** («trazo_cruzado»). Sp24 quedó **sin soporte** (falla
+cerrado). (c) Después («todo lo que sigue sin demostrar»): el inversor de 16 px no se
+reconocía porque el trazo rellena las esquinas del fondo y el perfil sube antes de bajar
+(888, 1000, 1000, 888, 777…); la regla del NOT admite ahora que la recta empiece en el pico
+si el pico está en las tres primeras columnas y la primera ya pasa del 70 % (prueba de unidad
+con contraejemplos y mutantes). Sp24 se lee bien: 7 de 7 en F y en las líneas intermedias.
+**Desde (b), el conjunto reservado ya no es independiente en Sp24**: motivó tres reglas y se
+ajustó sobre él; la evidencia independiente del ajuste es el reservado 2 (§3.6).
 
 **Errores silenciosos que encontró este banco en el conjunto de desarrollo** (antes de
 arreglarlos, el motor daba una función equivocada sin marcarla): una burbuja en la entrada de
@@ -490,10 +500,14 @@ cuadrados en enteros), cable grueso partido a lo largo, la salida de una puerta 
 altura, punto de unión pegado a una entrada.
 
 Lo que esto **no** demuestra: 18 recortes de **un** curso, un autor y un estilo, renderizados
-a 200 ppp; el lector se ajustó con 11 de ellos; el reservado son 7 (6 coinciden, 1 falla
-cerrado) y uno de ellos ya motivó reglas. Se compara la función de F y de las líneas
-rotuladas, no la estructura puerta a puerta completa. El recorte (zona) lo pone la prueba
-(sin el texto de la pregunta: con texto dentro del recorte el trazo estimado cambia).
+a 200 ppp; el lector se ajustó con 11 de ellos; el reservado son 7 (7 coinciden) y Sp24 ya
+no es independiente (se ajustó sobre él). Se compara la función de F y de las líneas
+rotuladas, no la estructura puerta a puerta completa. La búsqueda de la zona se ha probado en
+estas 18 páginas (un mismo maquetado) y en páginas sintéticas
+(`test_pagina_entera_lee_el_unico_esquema`, `test_pagina_con_dos_esquemas_falla_cerrado`,
+`test_pagina_sin_esquema_falla_cerrado`); en páginas de otro maquetado puede no encontrar la
+zona o partirla (ver §3.6, Wellington: los nombres A y B quedaban fuera hasta ampliar la
+distancia para componentes bajas).
 
 ## 3.5 Circuitos dibujados a mano y fotografiados (Wellesley CS 240): medidos, sin soporte
 
@@ -512,10 +526,41 @@ original, 685–1 088 px de ancho), con `leer_imagen(…, "esquema")`, sin ajust
 | problema 2 | tabla de `(A'A + (BC')')' + B` | «hay un trazo que cruza un cable y no va a ninguna puerta» | **sin soporte** (falla cerrado) |
 | práctica extra 2 | tabla de `(A + ABC')B` | «no se ha encontrado ninguna puerta ni terminal» | **sin soporte** (falla cerrado) |
 
-Recuento: **en el alcance 4; coinciden 0; discrepan 0; sin soporte 4**. Ninguno da una
+Recuento: **en el alcance 4; coinciden 0; discrepan 0; sin soporte 4**. Vuelto a medir con
+el código de este corte (lectura de recorte y de página entera): las 4 siguen fallando
+cerradas (la 3.ª, en modo página, «hay 2 zonas con puertas»). Ninguno da una
 función sin avisar (0 silenciosos en 4), pero el motor **no lee** circuitos dibujados a mano
 y fotografiados. No hay prueba automática: no se gana nada con fijar 4 fallos cerrados de un
 PDF que no se versiona; queda como medida registrada aquí.
+
+## 3.6 Reservado 2: fuentes nuevas, ejecutadas una sola vez antes de tocar nada
+
+Buscadas en internet **después** de terminar el ajuste con UW, de autores y estilos que el
+lector no había visto, y ejecutadas una vez con `leer_esquema_en_pagina` sobre la página
+entera a 200 ppp, sin ajustar nada. No se versionan; la prueba
+(`tests/test_dl11_validacion_oficial_reservado2.py`) lee los PDF de
+`ACADEMICCORE_DL11_RESERVADO2_DIR`, comprueba el SHA-256 y exige que el estado siga siendo el
+catalogado (un caso «sin soporte» debe fallar cerrado; si empezara a leerse, la prueba falla
+para compararlo con la respuesta oficial). `digital.yml` los descarga en Linux, comprueba
+las huellas y exige `reservado2`, pero **ningún CI se ha ejecutado** (GitHub no arranca los
+trabajos por facturación de la cuenta): solo se ha ejecutado en local.
+
+| Id | Fuente | Respuesta oficial | Motor (primera y única pasada) | Resultado |
+|---|---|---|---|---|
+| wgtn-engr101-2007-q3 | Victoria University of Wellington, ENGR101, *Sample test questions – answers* (2007), pregunta 3, pág. 1; `https://ecs.wgtn.ac.nz/foswiki/pub/Main/ExamArchiveENGR101/2007-sample-terms-test-answers.pdf`, SHA-256 `91bd9edb6e711445d1f5d668226f0dc118beba45e56c4d23ab257d2cab1ac81b` | opción (a) rodeada: `(A.B) + C` con una raya entera encima | «la entrada 1 de G1 no está conectada a nada que la mueva» (la zona dejaba fuera los nombres A y B) | **sin soporte** |
+| berkeley-cs61c-sp16-mt2-q1a | UC Berkeley, CS61C primavera 2016, *Midterm 2 solutions*, Q1 a, pág. 3 (archivo de HKN); `https://hkn.eecs.berkeley.edu/examfiles/cs61c_sp16_mt2_sol.pdf`, SHA-256 `fc21979f5008378b624022a62fd60f286b5b3514ef4aae2fa2d6c394057047d2` | tabla de verdad: Out = 1 en ABC = 000, 001, 100 | «no se entiende el rectángulo de (28, 332): ni símbolo de puerta ni nombre» (captura de Logisim: cables verdes y pines cuadrados) | **sin soporte** |
+
+Recuento (`test_recuento_reservado2` comprueba estas cifras):
+
+- reservado 2: en el alcance 2; coinciden 0; discrepan 0; sin soporte 2
+
+**Después** de registrar la primera pasada (y por tanto sin valor de evidencia independiente
+a partir de aquí) se amplió `regiones` para que un nombre (componente baja) entre en la zona a
+3 veces la distancia normal: en Wellington la zona ya incluye A y B, pero sigue fallando
+cerrado («la entrada 1 de G2 no está conectada…»): la OR no se reconoce (sus cables de entrada
+llegan a las puntas del fondo curvo) y el cable de salida de la OR no la toca en el dibujo. No
+se ha seguido ajustando sobre este caso. Lo que esto **no** demuestra: 2 casos no son una
+muestra; 0 de 2 coinciden y 0 son silenciosos: el lector no generaliza a estos dos estilos.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
@@ -529,9 +574,12 @@ PDF que no se versiona; queda como medida registrada aquí.
   cable horizontal, una raya encima solo en entradas; la tabla de símbolos del usuario se
   midió solo ampliada ×2–×5 y símbolo a símbolo (§1.6). Desde el 2026-12-11, además, 18
   esquemas ANSI de exámenes de UW CSE 369 (§3.4): 11 de desarrollo, con los que se ajustó
-  el lector, y 7 reservados (6 coinciden, 1 falla cerrado); un solo curso y estilo, a 200 ppp.
-  Burbujas en las entradas: medidas solo en esos exámenes y en geometría sintética. Inversores
-  de ~16 px junto a otra puerta: **no** se reconocen (fallan cerrado). **No**: puertas de 3+
+  el lector, y 7 reservados (7 coinciden, pero Sp24 se ajustó después sobre él); un solo
+  curso y estilo, a 200 ppp, leídos de la página entera (el motor busca la zona). Reservado 2
+  (§3.6), dos fuentes nuevas no vistas: 0 de 2 coinciden, las 2 fallan cerradas (Wellington,
+  ANSI de otro programa; Berkeley, captura de Logisim). Burbujas en las entradas: medidas solo
+  en esos exámenes y en geometría sintética. Inversores de ~16 px: uno (Sp24), ajustado sobre
+  él. **No**: puertas de 3+
   entradas dibujadas por otros salvo la OR del recorte oficial, buses, biestables o MSI,
   cables en diagonal, nombres de más de una palabra o con barras, manuscrito, fotos, otros
   programas de dibujo. «0 silenciosos» es lo medido en 150 lecturas, no una garantía: un nombre mal leído

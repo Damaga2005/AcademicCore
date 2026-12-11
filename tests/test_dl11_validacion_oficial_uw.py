@@ -9,14 +9,14 @@ necesita el directorio con los 18 PDF de enunciado en ``ACADEMICCORE_UW_CSE369_D
 salvo que ``ACADEMICCORE_EXIGIR_EXTERNOS`` incluya ``uw369``: entonces falla.
 
 Qué transcribe la prueba (y nada más):
-- dónde está el circuito: la página 2 del PDF de **enunciado** renderizada con
-  ``pdftoppm -r 200`` y una zona en píxeles (el circuito con sus terminales, sin el texto de
-  la pregunta);
+- dónde está el circuito: la página 2 del PDF de **enunciado**, entera, renderizada con
+  ``pdftoppm -r 200`` (la página tiene el texto de la pregunta, otra pregunta con un mapa de
+  Karnaugh o un recuadro vacío y la cabecera: el motor busca él mismo la zona con puertas);
 - la respuesta oficial de la solución (``-soln.pdf``, la línea ``F = …``, con ``'`` por la
   raya de negación y ``*`` por el AND).
 
-Qué hace el motor (entrada pública): ``application.digital_lectura_imagen.leer_esquema`` sobre
-los bytes PNG del recorte. La prueba compara la función de la salida ``F`` que da el motor
+Qué hace el motor (entrada pública): ``application.digital_lectura_imagen.leer_esquema_en_pagina``
+sobre los bytes PNG de la página entera. La prueba compara la función de la salida ``F`` que da el motor
 con la oficial, con los **nombres** oficiales de las entradas, en todas las combinaciones.
 Tolerancia: ninguna (lógica exacta). Se compara la función de ``F``, no la estructura puerta a
 puerta.
@@ -66,26 +66,26 @@ SHA256 = {
     "Wi26": "8d580270208384ee0235b6bfecafcaf884ad1d6a3737e14c6af2a20c794e6972",
 }
 
-# (convocatoria, conjunto, zona x0 y0 x1 y1 a 200 ppp en la página 2, F oficial)
+# (convocatoria, conjunto, F oficial); el circuito está en la página 2 del enunciado
 ESQUEMAS = [
-    ("Au16", "desarrollo", (241, 414, 838, 622), "(A*B'*C)' + (B+C)'"),
-    ("Sp17", "desarrollo", (244, 417, 876, 637), "(A'+C)'*B + (A*C)'"),
-    ("Sp19", "desarrollo", (245, 418, 876, 637), "(A+C)*(A*(B+C))'"),
-    ("Sp21", "desarrollo", (267, 395, 972, 716), "((A+B')*C + (C*D)')'"),
-    ("Sp22", "desarrollo", (286, 400, 926, 648), "((A'*B')' + (B' + A*C))'"),
-    ("Sp23", "desarrollo", (245, 385, 876, 605), "((A+B)' + C')*(B*C')'"),
-    ("Sp26", "desarrollo", (487, 379, 1294, 671), "(A+B)*((B+C')*C')"),
-    ("Wi17", "desarrollo", (244, 354, 835, 559), "((A*B)' + C)'*(B+C')"),
-    ("Wi20", "desarrollo", (245, 406, 876, 626), "((A+B)*C'*(B+C)')'"),
-    ("Wi23", "desarrollo", (240, 380, 823, 609), "((A*B)' + C'*(B+C))'"),
-    ("Wi26", "desarrollo", (465, 417, 1308, 726), "((A+B)' + (A*B)')*C'"),
-    ("Au20", "reservado", (245, 406, 876, 626), "(A*B' + (B + (A*C)'))'"),
-    ("Sp18", "reservado", (244, 417, 875, 637), "((A+C)'*(B + A*C'))'"),
-    ("Sp20", "reservado", (275, 391, 983, 715), "(((A'+B)*C')*(C+D)')'"),
-    ("Sp24", "reservado", (245, 386, 876, 605), "((A*B)' + B)'*(A+C')"),
-    ("Wi18", "reservado", (244, 417, 876, 637), "((A+B)*B' + (A*C)')'"),
-    ("Wi22", "reservado", (245, 406, 876, 626), "(A*B' + (B + (A*C)'))'"),
-    ("Wi24", "reservado", (245, 385, 876, 605), "((A+C)*B' + (B*C)')'"),
+    ("Au16", "desarrollo", "(A*B'*C)' + (B+C)'"),
+    ("Sp17", "desarrollo", "(A'+C)'*B + (A*C)'"),
+    ("Sp19", "desarrollo", "(A+C)*(A*(B+C))'"),
+    ("Sp21", "desarrollo", "((A+B')*C + (C*D)')'"),
+    ("Sp22", "desarrollo", "((A'*B')' + (B' + A*C))'"),
+    ("Sp23", "desarrollo", "((A+B)' + C')*(B*C')'"),
+    ("Sp26", "desarrollo", "(A+B)*((B+C')*C')"),
+    ("Wi17", "desarrollo", "((A*B)' + C)'*(B+C')"),
+    ("Wi20", "desarrollo", "((A+B)*C'*(B+C)')'"),
+    ("Wi23", "desarrollo", "((A*B)' + C'*(B+C))'"),
+    ("Wi26", "desarrollo", "((A+B)' + (A*B)')*C'"),
+    ("Au20", "reservado", "(A*B' + (B + (A*C)'))'"),
+    ("Sp18", "reservado", "((A+C)'*(B + A*C'))'"),
+    ("Sp20", "reservado", "(((A'+B)*C')*(C+D)')'"),
+    ("Sp24", "reservado", "((A*B)' + B)'*(A+C')"),
+    ("Wi18", "reservado", "((A+B)*B' + (A*C)')'"),
+    ("Wi22", "reservado", "(A*B' + (B + (A*C)'))'"),
+    ("Wi24", "reservado", "((A+C)*B' + (B*C)')'"),
 ]
 #: líneas intermedias de la solución oficial (``X``, ``Y``, ``Z`` rotulados en el dibujo), tal
 #: como están impresas; una línea puede usar otra (``Z = B + Y``). Sp26 y Wi26 no tienen.
@@ -115,12 +115,11 @@ INTERMEDIAS_DISCREPAN = {
 #: discrepancias conocidas (``xfail`` estricto: si se arreglan, la prueba lo dice)
 DISCREPAN: dict[str, str] = {}
 #: el motor no lo lee: falla cerrado, con el motivo
-SIN_SOPORTE: dict[str, str] = {
-    "Sp24": "el inversor de C mide 16 px y no se reconoce como puerta; desde este corte falla "
-            "cerrado («un trazo cruza un cable y no va a ninguna puerta»). Antes se leía A + C "
-            "en vez de A + C̄ **sin aviso**, y la F coincidía porque la F oficial es la "
-            "constante 0: lo destapó la comparación de las líneas intermedias",
-}
+SIN_SOPORTE: dict[str, str] = {}
+#: historia: Sp24 (el inversor de C, 20 × 18 px) se leía A + C en vez de A + C̄ **sin aviso**
+#: (la F oficial es la constante 0 y coincidía igual; lo destapó la comparación de las líneas
+#: intermedias); después falló cerrado («un trazo cruza un cable…») y desde que el NOT se
+#: reconoce aunque el trazo rellene las esquinas del fondo, se lee bien
 
 
 def _exigido() -> bool:
@@ -160,16 +159,6 @@ def pagina2():
     shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _recorte(png: bytes, zona) -> bytes:
-    import cv2
-    import numpy as np
-    img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
-    x0, y0, x1, y1 = zona
-    ok, buf = cv2.imencode(".png", img[y0:y1, x0:x1])
-    assert ok
-    return buf.tobytes()
-
-
 def _marcas(c):
     if c[0] in DISCREPAN:
         return [pytest.mark.xfail(strict=True, reason=DISCREPAN[c[0]])]
@@ -179,18 +168,18 @@ def _marcas(c):
 @pytest.mark.parametrize("caso", [pytest.param(c, id=c[0]) for c in ESQUEMAS
                                   if c[0] in SIN_SOPORTE])
 def test_sin_soporte_falla_cerrado(caso, pagina2):
-    from academic_core.application.digital_lectura_imagen import leer_esquema
-    conv, _conjunto, zona, _oficial = caso
-    lec = leer_esquema(_recorte(pagina2(conv), zona)).lectura
+    from academic_core.application.digital_lectura_imagen import leer_esquema_en_pagina
+    conv, _conjunto, _oficial = caso
+    lec = leer_esquema_en_pagina(pagina2(conv))[0].lectura
     assert lec.error is not None and not lec.expresiones, lec.texto()
 
 
 @pytest.mark.parametrize("caso", [pytest.param(c, id=c[0], marks=_marcas(c)) for c in ESQUEMAS
                                   if c[0] not in SIN_SOPORTE])
 def test_esquema_oficial_uw(caso, pagina2):
-    from academic_core.application.digital_lectura_imagen import leer_esquema
-    conv, _conjunto, zona, oficial = caso
-    lec = leer_esquema(_recorte(pagina2(conv), zona)).lectura
+    from academic_core.application.digital_lectura_imagen import leer_esquema_en_pagina
+    conv, _conjunto, oficial = caso
+    lec = leer_esquema_en_pagina(pagina2(conv))[0].lectura
     assert lec.error is None, lec.error
     e = parse_expr(oficial)
     entradas = sorted({c for c in oficial if c.isalpha()})
@@ -221,24 +210,24 @@ def _intermedia(conv: str, nombre: str) -> str:
 
 
 def _casos_intermedios():
-    for conv, _c, zona, _f in ESQUEMAS:
+    for conv, _c, _f in ESQUEMAS:
         if conv in SIN_SOPORTE:
             continue
         for nombre, _e in INTERMEDIAS.get(conv, ()):
             marca = ([pytest.mark.xfail(strict=True, reason=INTERMEDIAS_DISCREPAN[(conv, nombre)])]
                      if (conv, nombre) in INTERMEDIAS_DISCREPAN else [])
-            yield pytest.param(conv, zona, nombre, id=f"{conv}-{nombre}", marks=marca)
+            yield pytest.param(conv, nombre, id=f"{conv}-{nombre}", marks=marca)
 
 
-@pytest.mark.parametrize("conv,zona,nombre", list(_casos_intermedios()))
-def test_linea_intermedia_oficial_uw(conv, zona, nombre, pagina2):
+@pytest.mark.parametrize("conv,nombre", list(_casos_intermedios()))
+def test_linea_intermedia_oficial_uw(conv, nombre, pagina2):
     """Cada línea intermedia oficial (X, Y, Z) es la función de **alguna** puerta leída. La
     función de cada puerta la da el propio motor: la lista leída, con una salida más por
     puerta, pasa por ``leer_lista``. Refuerza la comparación de F donde es débil (en Sp22 la
     F oficial es la constante 0)."""
-    from academic_core.application.digital_lectura_imagen import leer_esquema
+    from academic_core.application.digital_lectura_imagen import leer_esquema_en_pagina
     from academic_core.domain.digital.lectura_esquema import leer_lista
-    lec = leer_esquema(_recorte(pagina2(conv), zona)).lectura
+    lec = leer_esquema_en_pagina(pagina2(conv))[0].lectura
     assert lec.error is None, lec.error
     texto = lec.texto() + "".join(f"\nP_{p.nombre} = {p.nombre}" for p in lec.puertas)
     por_puerta = leer_lista(texto)
@@ -257,7 +246,7 @@ def test_la_respuesta_oficial_distingue():
     entrada cambia la función en todas salvo las de ``NO_DEPENDE`` (un lector que perdiera
     una burbuja o un inversor en el camino de esa entrada fallaría)."""
     sin_efecto = set()
-    for conv, _c, _z, oficial in ESQUEMAS:
+    for conv, _c, oficial in ESQUEMAS:
         e = parse_expr(oficial)
         ents = sorted({c for c in oficial if c.isalpha()})
         filas = list(itertools.product((0, 1), repeat=len(ents)))

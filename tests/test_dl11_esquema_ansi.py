@@ -353,3 +353,31 @@ def test_exportar_sigue_el_estilo_del_editor(qtbot, tmp_path):
     assert 'class="cuerpo"' in p.intercambio.exportar("svg")
     assert 'class="cuerpo"' in p.intercambio.exportar("html")
     assert p.intercambio.exportar("png")[:4] == b"\x89PNG"
+
+
+def _forma_de(perfil, ancho=20, alto=18):
+    return LE.FormaE(ancho, alto, tuple(perfil), tuple(500 for _ in perfil), 1, 0)
+
+
+def test_inversor_pequeno_con_esquinas_rellenas():
+    # medido en UW CSE 369 Sp24 (triángulo de 20×18 px a 200 ppp): el trazo rellena las
+    # esquinas del fondo y el perfil sube antes de bajar en recta
+    sp24 = (888, 1000, 1000, 888, 777, 666, 555, 444, 333, 222, 166)
+    assert LE.simbolo_por_perfil(_forma_de(sp24)) == "1"
+    # contraejemplos: el pico tarde (la recta empieza a mitad: una AND pequeña o una
+    # mancha) y un fondo que no llega arriba no son un inversor
+    tarde = (700, 800, 900, 1000, 777, 666, 555, 444, 333, 222, 166)
+    assert LE.simbolo_por_perfil(_forma_de(tarde)) != "1"
+    bajo = (500, 600, 600, 500, 444, 400, 355, 300, 255, 200, 166)
+    assert LE.simbolo_por_perfil(_forma_de(bajo)) != "1"
+    hueco = (300,) + tuple(1000 - x for x in F[1:])              # el fondo, casi vacío
+    assert LE.simbolo_por_perfil(_forma_de(hueco)) != "1"
+
+
+def test_recta_desde_una_columna():
+    baja = [1000 - x for x in F]
+    subida = [600, 900] + baja[2:]
+    assert not LE._recta(subida, 10, 900, 100)                 # las dos primeras estorban
+    assert LE._recta(subida, 10, 900, 100, 2) is False          # desde la 2: empieza en 800
+    assert LE._recta(subida, 10, 750, 100, 2)
+    assert LE._recta(baja, 10, 900, 100, 0) == LE._recta(baja, 10, 900, 100)

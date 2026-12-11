@@ -155,3 +155,75 @@ def test_cancelar_la_lectura():
     c.cancelar()
     with pytest.raises(Cancelado):
         LI.leer_imagen(cv2.imencode(".png", img)[1].tobytes(), "esquema", cancelacion=c)
+
+
+def _pagina(*esquemas, mapa=False):
+    """Una página de enunciado: texto arriba y abajo, los esquemas en fila y, si se pide, un
+    mapa de Karnaugh con unos y ceros (celdas que parecen marcos IEC «1»)."""
+    import cv2
+    import numpy as np
+    pag = np.full((1400, 1800), 255, np.uint8)
+    cv2.putText(pag, "1. Write a Boolean expression for the circuit below.", (60, 80),
+                cv2.FONT_HERSHEY_SIMPLEX, 1.1, 0, 2)
+    x = 60
+    for png in esquemas:
+        im = cv2.imdecode(np.frombuffer(png, np.uint8), 0)
+        h, w = im.shape
+        pag[200:200 + h, x:x + w] = im
+        x += w + 200
+    cv2.putText(pag, "2. Simplify F using the Karnaugh map.", (60, 1050),
+                cv2.FONT_HERSHEY_SIMPLEX, 1.1, 0, 2)
+    if mapa:
+        for i in range(5):
+            cv2.line(pag, (300 + 80 * i, 1100), (300 + 80 * i, 1260), 0, 2)
+        for j in range(3):
+            cv2.line(pag, (300, 1100 + 80 * j), (620, 1100 + 80 * j), 0, 2)
+        for i, j in itertools.product(range(4), range(2)):
+            cv2.putText(pag, "10"[(i + j) % 2], (325 + 80 * i, 1160 + 80 * j),
+                        cv2.FONT_HERSHEY_SIMPLEX, 1.2, 0, 2)
+    return cv2.imencode(".png", pag)[1].tobytes()
+
+
+def _exactos(estilo, n):
+    from academic_core.application import digital_lectura_imagen as LI
+    from academic_core.ui.digital_imagen import esquema_png
+    out = []
+    for s in range(N):
+        d, ins = _circuito(s)
+        png = _sin_marca(esquema_png(d, 2.0, estilo))
+        r = LI.leer_imagen(png, "esquema")
+        if r.lectura.error is None and _clase(r, d, ins) == "exacto":
+            out.append((png, r))
+            if len(out) == n:
+                return out
+    raise AssertionError("no hay bastantes esquemas leídos exactos")
+
+
+@pytest.mark.parametrize("estilo", ["iec", "ansi"])
+def test_pagina_entera_lee_el_unico_esquema(qapp, estilo):
+    _hace_falta()
+    from academic_core.application import digital_lectura_imagen as LI
+    (png, directo), = _exactos(estilo, 1)
+    for mapa in (False, True):
+        r, zona = LI.leer_esquema_en_pagina(_pagina(png, mapa=mapa))
+        assert r.lectura.error is None, (mapa, r.lectura.error)
+        assert r.texto == directo.texto, mapa
+        _x0, y0, _x1, y1 = zona
+        assert 100 < y0 and y1 < 1000                          # la zona del dibujo, sin el texto
+
+
+def test_pagina_con_dos_esquemas_falla_cerrado(qapp):
+    _hace_falta()
+    from academic_core.application import digital_lectura_imagen as LI
+    (a, _r1), (b, _r2) = _exactos("ansi", 2)
+    r, zona = LI.leer_esquema_en_pagina(_pagina(a, b))
+    assert zona is None and not r.lectura.expresiones
+    assert r.lectura.error is not None and "2" in r.lectura.error
+
+
+def test_pagina_sin_esquema_falla_cerrado():
+    _hace_falta()
+    from academic_core.application import digital_lectura_imagen as LI
+    for mapa in (False, True):
+        r, zona = LI.leer_esquema_en_pagina(_pagina(mapa=mapa))
+        assert zona is None and r.lectura.error is not None and not r.lectura.expresiones

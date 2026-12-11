@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-11: el esquema se busca en la página entera; reservado 2
+
+- `leer_esquema_en_pagina` (aplicación) y `vision_esquema.regiones`: el motor busca él mismo las zonas con dibujo de una página de enunciado y lee la única que tiene puertas; con ninguna o con varias falla cerrado («no se ha encontrado en la página ninguna zona con puertas», «hay N zonas con puertas en la página: recorta la que quieras leer»). Un mapa de Karnaugh (celdas «1» pegadas) y la letra «D» del texto no cuentan como puertas. La validación UW CSE 369 transcribe ahora solo la página entera (antes la prueba ponía la zona).
+- Inversor pequeño con las esquinas del fondo rellenas (UW Sp24, 16 px): se reconoce. UW CSE 369: 18 de 18 coinciden en F y 47 de 48 líneas intermedias (la otra discrepa por la propia clave, `xfail` estricto); Sp24 se ajustó sobre él y ya no es evidencia independiente.
+- **Reservado 2** (`test_dl11_validacion_oficial_reservado2.py`, §3.6): dos fuentes nuevas, nunca usadas para ajustar, ejecutadas una vez: Wellington ENGR101 2007 Q3 y Berkeley CS61C sp16 MT2 Q1 (Logisim). **0 de 2 coinciden; las 2 fallan cerradas; 0 silenciosas.** `digital.yml` los descarga y exige `reservado2`; ejecutado solo en local (CI parado por facturación). Las 4 fotos a mano de Wellesley, vueltas a medir: siguen fallando cerradas.
+- Sintético (30 × 5 escalas × 2 estilos) vuelto a medir: mismas cifras que antes y 0 silenciosos.
+
 ## 2026-12-11 - Diseño Digital, DL-11: esquemas ANSI de exámenes oficiales de UW CSE 369
 
 - Buscado en internet lo que no estaba demostrado: el banco público de exámenes de **UW CSE 369** (Quiz 1, «Write out a Boolean expression for the circuit diagram below»), 18 convocatorias 2016–2026 con solución oficial. Nueva prueba `test_dl11_validacion_oficial_uw.py`: el motor lee el recorte del enunciado y se compara la función de F y las líneas intermedias oficiales X, Y, Z (los PDF no se versionan; se comprueba su SHA-256; `digital.yml` los descarga y exige `uw369`). Resultado: desarrollo 11/11 coinciden; reservado 6/7 coinciden y 1 (Sp24) falla cerrado. Cuatro F oficiales son la constante 0: por eso se comparan también las líneas intermedias, que destaparon un error silencioso en Sp24 (inversor de 16 px no visto).

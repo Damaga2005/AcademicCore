@@ -306,12 +306,19 @@ def leer_esquema(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     """Imagen de un **esquema de puertas**: símbolos IEC en rectángulos o de forma
     distintiva ANSI, y terminales con su nombre recuadrado o suelto junto al cable
     (``lectura_esquema.leer_esquema``). Solo combinacional."""
-    from academic_core.infrastructure import vision_esquema as VE
     V.exigir()
     gris = V.cargar(datos)
     _tramo(cancelacion, 10, 95)
-    d = VE.dibujo(gris, cancelacion=cancelacion, es_cuerpo=lambda f: LE.simbolo_por_perfil(_forma(f)) is not None)
+    borrador, _n = _leer_gris(gris, _sha(datos), umbral, cancelacion)
     _tramo(cancelacion, 95, 100)
+    return borrador
+
+
+def _leer_gris(gris, sha: str, umbral: int, cancelacion=None, desplaza: tuple[int, int] = (0, 0)):
+    """(borrador, puertas que ve la visión) de un esquema en gris; ``desplaza`` pasa las
+    cajas de los elementos a coordenadas de la página."""
+    from academic_core.infrastructure import vision_esquema as VE
+    d = VE.dibujo(gris, cancelacion=cancelacion, es_cuerpo=lambda f: LE.simbolo_por_perfil(_forma(f)) is not None)
     marcos = [LE.MarcoE(m.caja.x0, m.caja.y0, m.caja.x1, m.caja.y1, m.texto, _pct(m.confianza),
                         tuple(LE.SimboloE(s.caja.x0, s.caja.ancho, s.caja.alto, s.agujeros)
                               for s in m.simbolos)) for m in d.marcos]
@@ -339,7 +346,48 @@ def leer_esquema(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     for ro in rotulos:
         elems.append(L.Elemento(("¬" if ro.raya else "") + ro.texto, ro.x0, ro.y0, ro.x1, ro.y1,
                                 ro.confianza, ro.confianza < umbral or ro.raya or lec.error is not None))
-    return BorradorEsquema(lec, lec.texto(), _sha(datos), elementos=tuple(elems))
+    dx, dy = desplaza
+    elems = [L.Elemento(e.texto, e.x0 + dx, e.y0 + dy, e.x1 + dx, e.y1 + dy, e.confianza, e.dudoso)
+             for e in elems] if desplaza != (0, 0) else elems
+    # un marco pegado a otro es una celda de una rejilla (un mapa de Karnaugh: la celda «1»
+    # parece una puerta IEC; medido en la misma página de UW CSE 369), no una puerta
+    pegado = 2 * d.grosor + 2
+
+    def celda(m) -> bool:
+        return any(n is not m and n.x0 - pegado <= m.x1 and m.x0 <= n.x1 + pegado
+                   and n.y0 - pegado <= m.y1 and m.y0 <= n.y1 + pegado for n in marcos)
+    def con_salida(c) -> bool:
+        # la letra «D» del rótulo de un mapa tiene la forma de una AND, pero no le sale cable
+        alcance = 3 * d.grosor + max((r for _x, _y, r in d.anillos), default=0) * 2
+        return any(sg.y0 == sg.y1 and c.y0 <= sg.y0 <= c.y1 and c.x1 - d.grosor <= sg.x0 <= c.x1 + alcance
+                   for sg in d.segmentos)
+    vistas = sum(1 for c in cuerpos if con_salida(c)) + sum(1 for mc in marcos
+                                if LE.simbolo_por_forma(mc.simbolos) is not None and not celda(mc))
+    return BorradorEsquema(lec, lec.texto(), sha, elementos=tuple(elems)), vistas
+
+
+def leer_esquema_en_pagina(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
+                           umbral: int = L.UMBRAL_CONFIANZA) -> tuple[BorradorEsquema, tuple[int, int, int, int] | None]:
+    """Una página entera (un enunciado con texto alrededor): busca las zonas con dibujo
+    (``vision_esquema.regiones``) y lee la única que tenga puertas. Devuelve el borrador y
+    la zona (x0, y0, x1, y1). Sin ninguna zona con puertas, o con más de una, falla cerrado:
+    no adivina cuál es la pregunta (recorta la imagen y léela con ``leer_esquema``)."""
+    from academic_core.infrastructure import vision_esquema as VE
+    V.exigir()
+    gris = V.cargar(datos)
+    sha = _sha(datos)
+    zonas = VE.regiones(gris)
+    con_puertas = []
+    for k, z in enumerate(zonas):
+        _tramo(cancelacion, 5 + 90 * k // max(1, len(zonas)), 5 + 90 * (k + 1) // max(1, len(zonas)))
+        borrador, vistas = _leer_gris(gris[z.y0:z.y1, z.x0:z.x1], sha, umbral, cancelacion, (z.x0, z.y0))
+        if vistas:
+            con_puertas.append((borrador, (z.x0, z.y0, z.x1, z.y1)))
+    if len(con_puertas) == 1:
+        return con_puertas[0]
+    error = (LE._m("dd.esquema.sin_esquema_en_pagina") if not con_puertas else
+             LE._m("dd.esquema.varios_esquemas", n=len(con_puertas)))
+    return BorradorEsquema(LE.LecturaEsquema(error=error), "", sha), None
 
 
 def _forma(f) -> LE.FormaE:
