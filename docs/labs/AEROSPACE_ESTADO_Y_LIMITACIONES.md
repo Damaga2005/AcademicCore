@@ -424,6 +424,13 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'bolted_joint_prying_flexible': semibrida como viga de dos tramos (raíz→tornillo→borde) con muelle del tornillo k_b y rigidez rotacional de raíz k_θ como datos, contacto unilateral en el borde por conjunto activo. Límites verificados: raíz blanda + brida gruesa → factor rígido (a+b)/a y contacto activo (T = P + Q); raíz guiada → sin contacto y T = P. El spike previo en float mostró que sin rigidez rotacional en raíz no hay contacto (T = P): la rigidez de raíz es un dato del modelo, declarado en la firma. Sin precarga en este modelo (la pretensada de la capa 15 no incluye palanca) — declarado.
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 37 (2026-12-11): pestaña Órbita avanzada en la UI (SGP4 + propagadores)
+
+- Nuevo grupo «Órbita avanzada» en el panel: SGP4 desde las dos líneas TLE (preset con el ejemplo ISS del propio repo, Δt = 3600 s por defecto), Edelbaum, espiral de bajo empuje, Clohessy-Wiltshire y rendezvous CW, constelación Walker y LVDT (Tschauner-Hempel numérico), todos con presets editables de los ejemplos de regresión del motor.
+- Entrada nueva `sgp4_propagate_tle_lines` (advanced_orbit): parseo TLE + propagación SGP4 en una sola llamada de enunciado.
+- OD por lotes queda fuera del panel (entradas matriciales de estaciones/medidas; el motor sigue accesible por API) — declarado.
+- Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

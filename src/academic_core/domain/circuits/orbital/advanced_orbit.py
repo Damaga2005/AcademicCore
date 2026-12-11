@@ -4322,6 +4322,15 @@ def bolted_joint_prying_flexible(*, external_load_per_bolt_n: object,
     prying = ctx.subtract(bolt_force, load_p)
     return BoltPryingFlexibleResult(bolt_force, prying, True, u[2], _D(0))
 
+
+def sgp4_propagate_tle_lines(*, line1: str, line2: str, dt_s: object,
+                             whichconst: str = "wgs72"):
+    """SGP4 desde las dos líneas TLE en texto (parseo + propagación del motor)."""
+    from academic_core.domain.circuits.orbital.sgp4 import sgp4_propagate_tle
+
+    return sgp4_propagate_tle(parse_tle(line1, line2), dt_s=dt_s,
+                              whichconst=whichconst)
+
 # --- Ala finita y turbomaquinaria media (Euler) --------------------------------------------------
 
 def finite_wing_lift_slope_per_rad(*, section_lift_slope_per_rad: object,

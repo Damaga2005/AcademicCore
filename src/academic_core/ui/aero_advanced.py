@@ -333,7 +333,49 @@ _SOLVERS = (
             "conical_nozzle_thrust_coefficient", (
         _p("expansion_ratio", "Relación de expansión", "10"),
         _p("gamma", "γ", "1.4"), _p("pe_over_pc", "pe/pc", "0.002"))),
-    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
+    _Solver("sgp4_tle", "SGP4 desde TLE (líneas 1-2)", ADV, "sgp4_propagate_tle_lines", (
+        _p("line1", "Línea 1 del TLE", "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9000", "", "text"),
+        _p("line2", "Línea 2 del TLE", "2 25544  51.6416 247.4627 0006703  69.9862  25.2906 15.49560530", "", "text"),
+        _p("dt_s", "Δt desde época", "3600", "s"),
+        _p("whichconst", "Constantes (wgs72/wgs84)", "wgs72", "", "text"))),
+    _Solver("edelbaum", "Δv de Edelbaum (circulares)", ADV, "edelbaum_delta_v", (
+        _p("r1_m", "Radio inicial r1", "7000000", "m"), _p("r2_m", "Radio final r2", "8000000", "m"),
+        _p("delta_inclination_rad", "Δi", "0.5", "rad"),
+        _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"))),
+    _Solver("low_thrust", "Espiral de bajo empuje (RK4)", ADV, "low_thrust_spiral", (
+        _p("r1_m", "Radio inicial", "7000000", "m"), _p("r2_m", "Radio final", "8000000", "m"),
+        _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
+        _p("thrust_n", "Empuje", "5", "N"), _p("mass_kg", "Masa", "1000", "kg"),
+        _p("step_s", "Paso RK4", "600", "s"), _p("max_duration_s", "Duración máx", "300000", "s"))),
+    _Solver("cw_state", "Clohessy-Wiltshire (estado relativo)", ADV, "clohessy_wiltshire_state", (
+        _p("rel_r0_m", "r0 relativo (x,y,z)", "(0,1000,0)", "", "mesh"),
+        _p("rel_v0_m_s", "v0 relativo (x,y,z)", "(0,0,0)", "", "mesh"),
+        _p("dt_s", "Δt", "600", "s"),
+        _p("mean_motion_rad_s", "Movimiento medio n", "0.0011", "rad/s"))),
+    _Solver("cw_rendezvous", "Rendezvous CW (dos impulsos)", ADV, "cw_rendezvous", (
+        _p("rel_r0_m", "r0 relativo", "(0,1000,0)", "", "mesh"),
+        _p("rel_v0_m_s", "v0 relativo", "(0,0,0)", "", "mesh"),
+        _p("rel_rf_m", "rf relativo", "(0,10000,0)", "", "mesh"),
+        _p("rel_vf_m", "vf pedida", "(0,0,0)", "", "mesh"),
+        _p("dt_s", "Δt", "3600", "s"),
+        _p("mean_motion_rad_s", "Movimiento medio n", "0.0011", "rad/s"))),
+    _Solver("walker_const", "Constelación Walker T/P/S", ADV, "walker_constellation", (
+        _p("total_satellites", "Satélites T", "24", "", "int"),
+        _p("num_planes", "Planos P", "6", "", "int"),
+        _p("altitude_m", "Altitud", "800000", "m"),
+        _p("inclination_rad", "Inclinación", "0.9599", "rad"),
+        _p("pattern", "Patrón (delta/star)", "delta", "", "text"),
+        _p("phasing", "Fase F", "1", "", "int"),
+        _p("body_radius_m", "Radio del cuerpo", "6371000", "m"))),
+    _Solver("lvdt", "LVDT (Tschauner-Hempel numérico)", ADV, "lvdt_propagate", (
+        _p("ref_r0_m", "r0 referencia", "(7000000,0,0)", "", "mesh"),
+        _p("ref_v0_m_s", "v0 referencia", "(0,7546,0)", "", "mesh"),
+        _p("rel_r0_m", "r0 relativo", "(0,1000,0)", "", "mesh"),
+        _p("rel_v0_m_s", "v0 relativo", "(0,0,0)", "", "mesh"),
+        _p("dt_s", "Δt", "600", "s"),
+        _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
+        _p("step_s", "Paso RK4", "60", "s"),
+        _p("linearized", "Modo lineal", "true", "", "bool"))),    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
         _p("nodal_loads_n_m", "Cargas (Fx,Fy,Fz,Mx,My,Mz)", "", "", "mesh"),
@@ -720,6 +762,8 @@ _GROUPS = (
                                "preloaded_joint", "bolt_preload")),
     ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",
                     "delta_v_burnout", "injector", "conical_cf")),
+    ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state",
+                     "cw_rendezvous", "walker_const", "lvdt")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

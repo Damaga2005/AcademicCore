@@ -8,6 +8,7 @@ motor se muestra como texto «error: …» sin inventar resultados."""
 from __future__ import annotations
 
 import os
+import math
 from decimal import Decimal as D
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -72,7 +73,7 @@ def test_orbit_panel_incluye_avanzado(qtbot, tmp_path):
 def test_panel_agrupa_por_familias(panel):
     from academic_core.ui.aero_advanced import _GROUPS, _SOLVERS
 
-    assert panel.tabs.count() == len(_GROUPS) == 8
+    assert panel.tabs.count() == len(_GROUPS) == 9
     assert sum(len(sids) for _t, sids in _GROUPS) == len(_SOLVERS)
     panel.select_solver("moc_conserved")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "MoC"
@@ -83,3 +84,16 @@ def test_panel_agrupa_por_familias(panel):
     assert panel.last_result is not None
     panel.select_solver("moc_conserved")
     assert panel.last_result is None
+
+
+def test_panel_sgp4_y_orbital_avanzado(panel):
+    panel.select_solver("sgp4_tle")
+    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and not r.decayed
+    radius = math.sqrt(sum(float(x) ** 2 for x in r.position_m))
+    assert 6.6e6 < radius < 7.0e6  # ISS de ejemplo: ~6770 km
+    panel.select_solver("cw_state")
+    panel.calculate()
+    assert panel.last_result is not None

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: pestaña Órbita avanzada en la UI (37ª capa)
+
+- Grupo «Órbita avanzada» en el panel: SGP4 desde TLE (entrada nueva sgp4_propagate_tle_lines), Edelbaum, espiral de bajo empuje, CW y rendezvous, Walker y LVDT con presets de regresión. OD por lotes fuera del panel (declarado).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: palanca con brida flexible (36ª capa)
 
 - 'bolted_joint_prying_flexible': viga de brida en dos tramos con muelle de tornillo y rigidez rotacional de raíz como datos, contacto unilateral por conjunto activo; límites rígido (a+b)/a y guiado sin contacto verificados. Sin precarga en este modelo (declarado).
