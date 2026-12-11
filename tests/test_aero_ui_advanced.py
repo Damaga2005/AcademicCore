@@ -235,6 +235,12 @@ def test_panel_porkchop(panel):
     r = panel.last_result
     assert r is not None and 4000.0 < float(r.total_dv_m_s) < 7000.0
 
+def test_panel_mission_ops(panel):
+    panel.select_solver("mission_ops")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and float(r.total_downlinked_bits) > 3e6
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

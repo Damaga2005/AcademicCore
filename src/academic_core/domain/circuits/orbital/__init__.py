@@ -524,6 +524,8 @@ from academic_core.domain.circuits.orbital.spacecraft_systems import (  # noqa: 
     optical_pat_budget,
     GnssInsResult,
     gnss_ins_fusion,
+    MissionOpsResult,
+    mission_operations_simulation,
     LaunchAscentResult,
     launch_ascent_maxq,
 )
@@ -671,7 +673,7 @@ __all__ = [
     "attitude_ekf_closed_loop_simulation", "EpsLoadRow", "EpsDistributionResult",
     "eps_distribution_network", "FmeaRow", "FmeaResult", "fmea_table", "fmea_critical_items", "TrappedSpectrumResult", "trapped_dose_from_spectrum_table", "ContactSegment", "ContactScheduleResult",
     "contact_schedule", "DtnDelivery", "DtnResult", "dtn_route_bundles", "OpticalPatResult", "optical_pat_budget",
-    "GnssInsResult", "gnss_ins_fusion", "LaunchAscentResult", "launch_ascent_maxq",
+    "GnssInsResult", "gnss_ins_fusion", "MissionOpsResult", "mission_operations_simulation", "LaunchAscentResult", "launch_ascent_maxq",
     "Cr3bpResult",
     "cr3bp_collinear_points", "cr3bp_propagate",
     "fatigue_walker_life", "geometry_factor_center_crack_finite_width", "finite_wing_lift_slope_per_rad",

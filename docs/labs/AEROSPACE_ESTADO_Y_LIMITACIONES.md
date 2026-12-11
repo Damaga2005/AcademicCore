@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 63 (2026-12-11): Oleada 5 (arranque) — simulación integrada de operaciones
+
+- 'mission_operations_simulation' (AE-OPS-001 básico): bucle determinista que acopla batería (array/cargas por modo sol/eclipse), térmica de un nodo, error de apuntado (decaimiento nominal, deriva en safe/fallo) y enlace por contactos como datos; fallos inyectados por subsistema con severidad/duración, detección por umbrales con entrada en safe-mode e histéresis de recuperación, telecomandos programados (enter_safe/exit_safe/reset_pointing) y telemetría periódica con bits descargados.
+- Validación analítica por construcción: SOC a una órbita exacto (0,600), instante de detección en el eclipse (4200±100 s), descarga con fallo de enlace a la mitad (2,7 Mbit), SOC con fallo de batería en banda analítica y recuperación a nominal tras la recarga.
+- Solver 'mission_ops' en «Misión y sistemas». AE-OPS-001 pasa a IMPLEMENTADO (básico); AE-SIM-001 sigue PARCIAL (co-simulación general no). Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 62 (2026-12-11): Oleada 4 — porkchop lambertiano Tierra–Marte
 
 - 'lambert_porkchop_search' (maneuvers): búsqueda del mínimo |v∞| de salida+llegada sobre (época, TOF) con planetas circulares coplanares como datos, rejilla + refinado por patrón. El Lambert flotante es por tiro directo RK4 (Newton/LM sobre v1) porque la formulación BMW de variables universales convergía a una raíz espuria en Δν≈170° (verificado propagando: error de llegada de 22616 km frente a 0,2 km del tiro directo).
