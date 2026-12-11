@@ -123,16 +123,17 @@ def _grosor(b) -> int:
 def _marcos(b, g: int):
     cv2, _np = V._cv()
     cont, jer = cv2.findContours(b, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
-    out = []
+    out: list = []
     if jer is None:
         return out
     for c, h in zip(cont, jer[0]):
         if h[3] < 0:
             continue                      # solo huecos: el interior de un rectángulo
         x, y, w, hh = cv2.boundingRect(c)
-        if w < 6 * g or hh < 6 * g:
-            continue
-        if cv2.contourArea(c) < 0.92 * w * hh:
+        if w < 5 * g or hh < 5 * g:
+            continue                      # (medido: terminales de 34 px con trazo de 6)
+        area = cv2.contourArea(c)
+        if area < 0.90 * w * hh:
             continue                      # no es un rectángulo
         out.append(V.Caja(x, y, x + w, y + hh))
     # quita los huecos que son el espacio entre cables (sin borde propio: lado con tinta
@@ -145,10 +146,45 @@ def _marcos(b, g: int):
     return buenos
 
 
+def _redondos(b, g: int) -> list:
+    """Terminales redondos: huecos circulares con el borde de tinta entera (medido: la
+    salida «(F)» de UW CSE 369, con el umbral de las formas: con el de 128 el círculo fino
+    se rompe). Que tengan un nombre dentro lo exige después el OCR, como en los marcos."""
+    cv2, _np = V._cv()
+    cont, jer = cv2.findContours(b, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+    redondos, buenos = [], []
+    if jer is None:
+        return buenos
+    for c, h in zip(cont, jer[0]):
+        x, y, w, hh = cv2.boundingRect(c)
+        if h[3] < 0 or w < 4 * g or hh < 4 * g:
+            continue                      # (una burbuja de negación mide menos de 4 trazos)
+        if abs(w - hh) <= max(2, w // 10) and 0.68 * w * hh <= cv2.contourArea(c) <= 0.85 * w * hh:
+            redondos.append(V.Caja(x, y, x + w, y + hh))
+    for c in redondos:
+        cx, cy = (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2
+        r = (c.x1 - c.x0) / 2 + 1
+        borde = [b[round(cy + r * _np.sin(t / 16 * _np.pi)), round(cx + r * _np.cos(t / 16 * _np.pi))]
+                 for t in range(32)]
+        if sum(int(v) for v in borde) >= 29:
+            buenos.append(c)
+    return buenos
+
+
 def _limpio(gris, caja: V.Caja, g: int):
-    """El interior del marco sin lo que toca su borde (pines, burbujas)."""
+    """El interior del marco sin lo que toca su borde (pines, burbujas). Se recorta un trazo;
+    si así no queda nada, un tercio: en un terminal pequeño (34 px con trazo de 6, UW CSE
+    369) la letra llega a un trazo del borde y se tiraba como si tocara el borde. (Recortar
+    siempre un tercio baja la confianza del OCR en las imágenes de la app: medido a escala 2.)"""
+    limpio, simbolos = _limpio_con(gris, caja, g)
+    if not simbolos and g // 3 < g:
+        limpio, simbolos = _limpio_con(gris, caja, max(1, g // 3))
+    return limpio, simbolos
+
+
+def _limpio_con(gris, caja: V.Caja, m: int):
     cv2, np = V._cv()
-    rec = gris[caja.y0 + g:caja.y1 - g, caja.x0 + g:caja.x1 - g]
+    rec = gris[caja.y0 + m:caja.y1 - m, caja.x0 + m:caja.x1 - m]
     b = (rec < 128).astype(np.uint8)
     n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
     limpio = np.full_like(rec, 255)
@@ -203,15 +239,16 @@ def _texto(limpio, simbolos, cancelacion, limpia=_LIMPIA) -> tuple[str, float]:
     return texto, 0.0
 
 
-def _segmentos(b, g: int, largo: int) -> list[Segmento]:
-    """Tramos horizontales y verticales. El grosor de un tramo es la **mediana** de su
+def _segmentos(b, g: int, largo: int, largo_v: int | None = None) -> list[Segmento]:
+    """Tramos horizontales (de ``largo`` o más) y verticales (de ``largo_v``). El grosor de un tramo es la **mediana** de su
     grosor a lo largo (no el de su caja): un punto de unión que lo cruza lo engorda solo en
     unos píxeles (medido a escala 3, donde el punto mide más de 3 trazos). Un componente
     cuyo grosor mediano pasa de 2 trazos (un punto suelto, una letra) no es un cable."""
     cv2, np = V._cv()
     out = []
     for horizontal in (True, False):
-        k = cv2.getStructuringElement(cv2.MORPH_RECT, (largo, 1) if horizontal else (1, largo))
+        lv = largo if largo_v is None else largo_v
+        k = cv2.getStructuringElement(cv2.MORPH_RECT, (largo, 1) if horizontal else (1, lv))
         m = cv2.morphologyEx(b, cv2.MORPH_OPEN, k)
         _n, lab, st, _c = cv2.connectedComponentsWithStats(m, connectivity=4)
         for i, (x, y, w, h, _a) in enumerate(st[1:], 1):
@@ -304,8 +341,9 @@ def _burbujas_por_tamano(b, g: int, marcos) -> list[tuple[int, int, int]]:
     horizontal que sale del lado derecho de un marco) se mide hasta dónde llega la tinta por
     las diagonales: medido en los PNG de esta app, una burbuja llega casi el doble que el
     punto de un pin. La referencia es el pin que menos llega (los terminales de entrada
-    nunca llevan burbuja)."""
+    nunca llevan burbuja, y por eso tampoco se busca en ellos)."""
     pines = []                                    # (x del borde, y)
+    nombres = set()                               # pines de terminales: sin burbuja
     for m in marcos:
         borde = m.caja.x1 - g // 2
         # lo que asoma justo a la derecha del borde: el punto del pin, la burbuja o el
@@ -320,6 +358,8 @@ def _burbujas_por_tamano(b, g: int, marcos) -> list[tuple[int, int, int]]:
                 while y1 < fin and b[y1, x]:
                     y1 += 1
                 pines.append((borde, (y + y1 - 1) // 2))
+                if m.texto[:1].isalpha():
+                    nombres.add(pines[-1])
                 y = y1
             y += 1
     alc = [(_alcance(b, x, y, 1, 6 * g), x, y) for x, y in set(pines)]
@@ -330,6 +370,8 @@ def _burbujas_por_tamano(b, g: int, marcos) -> list[tuple[int, int, int]]:
     # la columna cruza una burbuja por arriba, por el centro y por abajo: una sola por zona
     for e, x, y in sorted(alc, reverse=True):
         r = round(e * 1.41)
+        if (x, y) in nombres:
+            continue                  # un terminal (medido: el punto de unión pegado a «B»)
         if 10 * e >= 16 * ref and not any(ox == x and abs(oy - y) <= orr + g for ox, oy, orr in out):
             out.append((x, y, r))
     return out
@@ -447,7 +489,7 @@ def _burbuja_en(b, g: int, x: int, y: int, rmax: int, lejos: int = 0) -> tuple[i
     aguda de un triángulo, el trazo sobresale del hueco y la burbuja empieza ~2 trazos
     después, y en una tabla de símbolos ampliada su centro queda ~g + 1 px más abajo)."""
     mejor = None
-    for r in range(max(2, g + 1), max(3, rmax) + 1):
+    for r in range(max(2, min(g + 1, g // 2 + 2)), max(3, rmax) + 1):
         for cy in range(y - g - 1, y + g + 2):
             for cx in range(x + r - 2 * g, x + r + max(3 * g, lejos) + 1):
                 if cx + r >= b.shape[1] or cx - r < 0 or cy - r < 0 or cy + r >= b.shape[0]:
@@ -460,6 +502,57 @@ def _burbuja_en(b, g: int, x: int, y: int, rmax: int, lejos: int = 0) -> tuple[i
                 if hueco <= 0.35 and (mejor is None or (borde, -abs(cy - y)) > mejor[0]):
                     mejor = ((borde, -abs(cy - y)), cx, cy, r)
     return None if mejor is None else (mejor[1], mejor[2], mejor[3])
+
+
+def _hueco_cerrado(b, cx: int, cy: int, r: int) -> bool:
+    """¿El blanco del centro es un hueco pequeño, cerrado por tinta a menos de ``2r``, y
+    redondo, de ``r`` o más de ancho y de alto? (El rincón estrecho entre el arco de una XOR
+    y su fondo deja un hueco cerrado de 2×3 px: medido a escala 1,5; el de una burbuja de
+    verdad, 6×6 o más con r = 5, en UW CSE 369.)"""
+    cv2, np = V._cv()
+    x0, y0 = max(0, cx - 2 * r), max(0, cy - 2 * r)
+    parche = (b[y0:cy + 2 * r + 1, x0:cx + 2 * r + 1] == 0).astype(np.uint8)
+    _n, lab = cv2.connectedComponents(parche, connectivity=4)
+    k = lab[cy - y0, cx - x0]
+    if k == 0:
+        return False
+    zona = lab == k
+    if zona[0].any() or zona[-1].any() or zona[:, 0].any() or zona[:, -1].any():
+        return False
+    ys, xs = np.nonzero(zona)
+    w, h = int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1
+    return min(w, h) >= r and abs(w - h) <= max(2, max(w, h) // 4)
+
+
+def _burbujas_entrada(b, g: int, cu: Cuerpo) -> list[tuple[int, int, int]]:
+    """Burbujas de negación en las entradas de una puerta: anillos huecos pequeños (radio
+    de ``g + 1`` a ``2g + 1``) entre algo antes del fondo y el fondo cóncavo (medido: la
+    burbuja de la entrada de una OR de UW CSE 369 queda dentro de la caja de la puerta)."""
+    k, f = cu.caja, cu.forma
+    hondo = f.fondo * f.ancho // 1000
+    halladas: list[tuple[float, int, int, int]] = []
+    for r in range(g + 1, 2 * g + 2):
+        for cy in range(k.y0 + g, k.y1 - g + 1):
+            # el centro, a la izquierda del fondo (dentro del hueco de un triángulo, el
+            # blanco cerrado no es una burbuja: medido en UW CSE 369)
+            for cx in range(k.x0 - r - 2 * g, k.x0 + g + 1 + hondo + g - r + 1):
+                if cx - r < 0 or cy - r < 0 or cx + r >= b.shape[1] or cy + r >= b.shape[0]:
+                    continue
+                if b[cy, cx] or not b[cy, cx - r]:
+                    continue              # centro hueco y tinta a la izquierda (el cable)
+                borde = _fraccion(b, cx, cy, r)
+                if borde < 0.85:
+                    continue
+                if r > 2 * g and _fraccion(b, cx, cy, max(1.0, r - 1.5 * g)) > 0.35:
+                    continue
+                if not _hueco_cerrado(b, cx, cy, r):
+                    continue              # el interior de un triángulo no es una burbuja
+                halladas.append((borde, cx, cy, r))
+    out: list[tuple[int, int, int]] = []
+    for _borde, cx, cy, r in sorted(halladas, reverse=True):
+        if not any(abs(cx - x) <= r + q and abs(cy - y) <= r + q for x, y, q in out):
+            out.append((cx, cy, r))
+    return out
 
 
 def _salida_alta(b, g: int, x: int, y: int, largo: int) -> int:
@@ -494,7 +587,7 @@ def _cuerpos(b, g: int, prohibido, es_cuerpo, fina=None) -> list[Cuerpo]:
         if hh[3] < 0:
             continue
         x, y, w, h = cv2.boundingRect(c)
-        if w < 6 * g or h < 6 * g or prohibido[y + h // 2, x + w // 2]:
+        if w < 2 * g + 2 or h < 2 * g + 2 or prohibido[y + h // 2, x + w // 2]:
             continue
         if prohibido.rodea(int(c[0][0][0]), int(c[0][0][1])):
             continue
@@ -514,6 +607,7 @@ def _cuerpos(b, g: int, prohibido, es_cuerpo, fina=None) -> list[Cuerpo]:
 
 
 _LIMPIA_ROTULO = re.compile(r"[^0-9A-Za-z_(),]")
+_LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 
 def _raya_pegada(m, g: int, alto_letra: int) -> int:
@@ -594,6 +688,16 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
             doble = len(texto) == 1 and len(otro) > 1 and set(otro.lower()) == {texto.lower()}
             if otro and not doble:
                 texto, conf = otro, min((q.confianza for q in ps), default=0.0)
+        if texto and not texto[0].isalpha():
+            # un nombre empieza por letra: «A» pequeña y gruesa leída «4» (medido en UW
+            # CSE 369); se relee solo con letras y queda dudosa (confianza 0)
+            borde = cv2.copyMakeBorder(limpio, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+            ps = V.palabras(cv2.resize(borde, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC),
+                            psm=10 if len(texto) == 1 else 7, cancelacion=cancelacion,
+                            lista_blanca=_LETRAS + "0123456789_()," if len(texto) > 1 else _LETRAS)
+            otro = _LIMPIA_ROTULO.sub("", "".join(q.texto for q in ps))
+            if otro[:1].isalpha():
+                texto, conf = otro, 0.0
         out.append(Rotulo(V.Caja(x0, y0, x1, y1), texto, conf, raya))
     return out
 
@@ -610,6 +714,8 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     g = _grosor(b)
     marcos_c = _marcos(b, g)
     cuerpos: list[Cuerpo] = []
+    marcos_c += [c for c in _redondos((gris < UMBRAL_FORMAS).astype(np.uint8), g)
+                 if not any(o.x0 <= c.x0 and c.x1 <= o.x1 and o.y0 <= c.y0 and c.y1 <= o.y1 for o in marcos_c)]
     lab, pequenas = (None, [])
     # las curvas finas de un dibujo de baja resolución (un PDF escaneado) se rompen con el
     # umbral de 128 (medido en MIT 6.004, tutorial 4): las formas se buscan con uno más alto
@@ -645,13 +751,19 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     for cu in cuerpos:
         k = cu.caja
         sin_marcos[max(0, k.y0):k.y1 + 1, max(0, k.x0):k.x1 + 1] = 0
+    # un anillo que se mete en un marco más de dos trazos no es una burbuja (medido: Hough
+    # da un círculo de radio 24 alrededor del terminal «B» y del punto de unión de al lado
+    # en UW CSE 369, y al borrarlo se borraba el punto)
     anillos = [a for a in _anillos(gris, b, g)
-               if not any(m.caja.x0 + 2 * g < a[0] < m.caja.x1 - 2 * g
-                          and m.caja.y0 + 2 * g < a[1] < m.caja.y1 - 2 * g for m in marcos)
+               if not any(m.caja.x0 + 3 * g < a[0] + a[2] and a[0] - a[2] < m.caja.x1 - 3 * g
+                          and m.caja.y0 + 3 * g < a[1] + a[2] and a[1] - a[2] < m.caja.y1 - 3 * g
+                          for m in marcos)
                and not any(cu.caja.x0 < a[0] < cu.caja.x1 and cu.caja.y0 < a[1] < cu.caja.y1
                            for cu in cuerpos)]
     for cu in list(cuerpos):
         bb = _burbuja_en(bc, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 3), cu.forma.alto // 6)
+        if bb is not None and any(_dentro(bb[0], bb[1], m.caja) for m in marcos):
+            bb = None                    # el círculo de un terminal «(F)», no una burbuja
         if bb is None:                   # la que ya encontró la transformada de Hough
             bb = next((a for a in anillos if abs(a[1] - cu.punta[1]) <= g
                        and cu.punta[0] - g <= a[0] - a[2] <= cu.punta[0] + 3 * g), None)
@@ -661,11 +773,15 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
             continue
         alta = _salida_alta(bc, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 4))
         cuerpos[cuerpos.index(cu)] = Cuerpo(cu.caja, cu.forma, cu.arco, cu.punta, alta)
+    for cu in cuerpos:
+        for bb in _burbujas_entrada(bc, g, cu):
+            if not any(abs(bb[0] - a[0]) <= bb[2] + a[2] and abs(bb[1] - a[1]) <= bb[2] + a[2] for a in anillos):
+                anillos.append(bb)
     puntos = _puntos(b, g)
     anillos += [a for a in _burbujas_por_tamano(b, g, marcos)
                 if not any(abs(a[0] - o[0]) <= 2 * g and abs(a[1] - o[1]) <= o[2] + a[2] for o in anillos)]
     for x, y, r in anillos:
-        cv2.circle(sin_marcos, (x, y), r + g, 0, -1)
+        cv2.circle(sin_marcos, (x, y), r + g // 2 + 1, 0, -1)
     rotulos: list[Rotulo] = []
     if es_cuerpo is not None:
         fuera = [(k, c) for k, c in pequenas
@@ -676,7 +792,9 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         rotulos = _rotulos(gris, g, lab, fuera, cancelacion)
         for k, _c in fuera:
             sin_marcos[lab == k] = 0
-    segs = _segmentos(sin_marcos, g, largo=max(2 * g + 2, 6))
+    # un cable horizontal corto tras una burbuja (medido en UW CSE 369: g + 3) sí cuenta; un
+    # tramo vertical tan corto es el arco trasero de una XOR ANSI (medido: escala 2,5)
+    segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6))
     return Dibujo(int(gris.shape[1]), int(gris.shape[0]), int(g), tuple(marcos), tuple(segs),
                   tuple(puntos), tuple(anillos), tuple(cuerpos), tuple(rotulos))
 

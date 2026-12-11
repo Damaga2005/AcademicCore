@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-11: esquemas ANSI de exámenes oficiales de UW CSE 369
+
+- Buscado en internet lo que no estaba demostrado: el banco público de exámenes de **UW CSE 369** (Quiz 1, «Write out a Boolean expression for the circuit diagram below»), 18 convocatorias 2016–2026 con solución oficial. Nueva prueba `test_dl11_validacion_oficial_uw.py`: el motor lee el recorte del enunciado y se compara la función de F y las líneas intermedias oficiales X, Y, Z (los PDF no se versionan; se comprueba su SHA-256; `digital.yml` los descarga y exige `uw369`). Resultado: desarrollo 11/11 coinciden; reservado 6/7 coinciden y 1 (Sp24) falla cerrado. Cuatro F oficiales son la constante 0: por eso se comparan también las líneas intermedias, que destaparon un error silencioso en Sp24 (inversor de 16 px no visto).
+- Errores silenciosos encontrados y arreglados: burbuja en la entrada de una OR no vista; el círculo del terminal «(F)» tomado por burbuja de salida (AND leída NAND); cable que atraviesa un inversor no reconocido (ahora falla cerrado: «un trazo cruza un cable y no va a ninguna puerta»). Nuevo: burbujas en las entradas (NOT implícita), terminal redondo, cable que salta sobre otro, inversores pequeños, cable grueso partido, un cruce sin punto no une aunque un cable venga partido en el cruce. 17 pruebas de unidad nuevas, cada regla con su mutante muerto a mano.
+- Sintético (30 esquemas × 5 escalas, dos estilos): igual o mejor que antes y 0 silenciosos (ANSI 1,5: de 9 a 10 exactos y de 12 a 8 cerrados; ANSI 3: de 22 a 29 exactos). Matriz: `docs/labs/DIGITAL_DL11_MATRIX.md` §3.4. No demuestra otros autores, fotos ni manuscritos; el lector se ajustó con los 11 de desarrollo.
+
 ## 2026-12-11 - Diseño Digital, DL-11 corte 6: puertas ANSI desde imagen y exportación ANSI
 
 - «Desde imagen» lee también esquemas con puertas **ANSI de forma distintiva** (AND, OR, XOR, NOT y sus negadas con burbuja) y nombres sueltos junto al extremo libre de un cable; un nombre con raya encima (`Ā`) se lee como `NOT(A)` con aviso. La visión mide la forma de cada hueco cerrado (perfil de altura y fondo, en enteros) y el dominio decide (`simbolo_por_perfil`); lo que no encaja falla cerrado, igual que una salida con algo que podría ser una burbuja sin reconocer. A petición del usuario, con su tabla de símbolos (medida en local, no subida).

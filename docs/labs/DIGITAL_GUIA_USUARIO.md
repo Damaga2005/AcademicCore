@@ -211,7 +211,10 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien
   entre 9 y 29 de 30. Ninguno salió equivocado sin marca. De los dos esquemas resueltos de
   MIT 6.004 (ANSI), uno coincide con la solución y el otro da la función buena pero lee mal el
-  nombre de una entrada (sale marcado) (`DIGITAL_DL11_MATRIX.md` §1.4, §1.6, §3.3).
+  nombre de una entrada (sale marcado). De 18 exámenes resueltos de otra universidad (UW CSE
+  369, ANSI), 17 coinciden con la solución y 1 no se lee (falla con el motivo): tiene un
+  inversor muy pequeño. Se admiten burbujas en las entradas de una puerta (`DIGITAL_DL11_MATRIX.md`
+  §1.4, §1.6, §3.3, §3.4).
 
 ## 7. Números y región
 

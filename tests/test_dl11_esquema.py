@@ -258,10 +258,167 @@ def test_puerta_con_una_entrada():
     _falla(d.leer(), "dd.esquema.entradas_puerta")
 
 
-def test_burbuja_en_una_entrada_no_se_admite():
+def _tabla(lec, salida, entradas):
+    e = dict(lec.expresiones)[salida]
+    return [int(evaluate(e, dict(zip(entradas, b))))
+            for b in itertools.product((0, 1), repeat=len(entradas))]
+
+
+def test_burbuja_en_una_entrada_niega_esa_entrada():
+    # la burbuja delante del pin de A (medido en UW CSE 369: una OR con una entrada negada)
     d = _base()
     d.anillos.append((200 - R, 135, R))
+    lec = d.leer()
+    assert lec.error is None, lec.error
+    assert _tabla(lec, "Y", ("A", "B")) == [0, 1, 0, 0]          # A'·B
+    assert [p.tipo for p in lec.puertas].count("NOT") == 1
+
+
+def test_burbuja_de_entrada_sin_cable_no_se_admite():
+    # una burbuja a la izquierda de la puerta a la que no llega ningún cable: falla cerrado
+    d = _base()
+    d.anillos.append((200 - R, 145, R))
     _falla(d.leer(), "dd.esquema.burbuja_entrada")
+
+
+def test_circulo_de_un_terminal_no_es_burbuja():
+    # el círculo de «(F)» (UW CSE 369) cae junto a la salida de la última puerta: no la niega
+    d = Dibujo()
+    d.terminal("A", 0, 0)
+    d.terminal("B", 0, 40)
+    d.puerta("G1", "AND", 200, 120, 2)
+    d.marcos.append(_marco(246, 133, 270, 157, "Y"))           # «(F)» pegado a la puerta
+    d.pin_xy[("Y", 0)] = (246, 145)
+    d.cable("A", ("G1", 0), 100)
+    d.cable("B", ("G1", 1), 110)
+    d.segmentos.append(LE.SegmentoE(240, 145, 246, 145))
+    d.anillos.append((250, 145, 2 * R))                          # el círculo del terminal
+    lec = d.leer()
+    assert lec.error is None, lec.error
+    assert _tabla(lec, "Y", ("A", "B")) == [0, 0, 0, 1]
+
+
+def _base_con_salto(hueco_x, cruza=True):
+    """_base con el cable de A partido en x = 150 ± hueco/2; si ``cruza``, el cable de B
+    pasa en vertical por x = 150 (un cable que salta sobre otro con un semicírculo)."""
+    d = Dibujo()
+    d.terminal("A", 0, 0)
+    d.terminal("B", 0, 40)
+    d.puerta("G1", "AND", 200, 120, 2)
+    d.terminal("Y", 500, 300, entrada=False)
+    d.cable("A", ("G1", 0), 100)
+    d.cable("B", ("G1", 1), 150 if cruza else 110)
+    d.cable("G1", ("Y", 0), 400)
+    tramo = next(s for s in d.segmentos if s.y0 == s.y1 == 135)
+    d.segmentos.remove(tramo)
+    d.segmentos += [LE.SegmentoE(tramo.x0, 135, 150 - hueco_x // 2, 135),
+                    LE.SegmentoE(150 + hueco_x // 2, 135, tramo.x1, 135)]
+    return d
+
+
+def test_salto_sobre_un_cable_une_los_dos_tramos():
+    lec = _base_con_salto(20).leer()
+    assert lec.error is None, lec.error
+    assert _tabla(lec, "Y", ("A", "B")) == [0, 0, 0, 1]
+
+
+def test_hueco_sin_cable_que_cruce_no_se_une():
+    _falla(_base_con_salto(20, cruza=False).leer(), "dd.esquema.sin_origen")
+
+
+def test_hueco_demasiado_largo_no_es_un_salto():
+    # 5 veces el hueco de un trazo roto (2g+1 = 7) es el máximo: 40 px ya no se une
+    _falla(_base_con_salto(40).leer(), "dd.esquema.sin_origen")
+
+
+def test_cruce_sin_punto_con_un_cable_partido_no_une():
+    # la visión parte el cable de A justo donde lo cruza el de B (UW CSE 369 Sp24): los dos
+    # trozos tocan el vertical por los dos lados, pero es un cruce sin punto y no une
+    lec = _base_con_salto(0).leer()
+    assert lec.error is None, lec.error
+    assert _tabla(lec, "Y", ("A", "B")) == [0, 0, 0, 1]
+
+
+def test_trazo_suelto_que_cruza_un_cable_falla_cerrado():
+    # tinta sin explicar sobre un cable (el fondo de un inversor que no se reconoció)
+    d = _base()
+    d.segmentos.append(LE.SegmentoE(150, 120, 150, 150))
+    _falla(d.leer(), "dd.esquema.trazo_cruzado")
+
+
+def test_trazo_suelto_que_no_cruza_nada_no_molesta():
+    d = _base()
+    d.segmentos.append(LE.SegmentoE(150, 300, 150, 330))
+    assert d.leer().error is None
+
+
+def test_arco_de_un_salto_no_es_un_trazo_suelto():
+    # el semicírculo del salto deja un trozo recto paralelo al cable, dentro del hueco, que
+    # cruza el cable que se salta (medido en UW CSE 369 Wi26)
+    d = _base_con_salto(20)
+    d.segmentos.append(LE.SegmentoE(144, 126, 156, 126))
+    lec = d.leer()
+    assert lec.error is None, lec.error
+    assert _tabla(lec, "Y", ("A", "B")) == [0, 0, 0, 1]
+
+
+def test_cable_grueso_partido_a_lo_largo_es_uno():
+    # dos tramos paralelos solapados a 2 px (< t): el mismo cable visto dos veces
+    d = _base()
+    tramo = next(s for s in d.segmentos if s.y0 == s.y1 == 12)
+    d.segmentos.append(LE.SegmentoE(tramo.x0 + 5, 14, tramo.x1 - 5, 14))
+    lec = d.leer()
+    assert lec.error is None, lec.error
+    assert _tabla(lec, "Y", ("A", "B")) == [0, 0, 0, 1]
+
+
+def test_cable_que_pasa_por_debajo_no_es_la_salida():
+    # un cable que empieza junto al borde derecho de la puerta pero abajo del todo (UW CSE
+    # 369: pasaba bajo una NOR) no es su salida; la salida sale a media altura
+    d = _base()
+    d.terminal("C", 0, 400)
+    d.terminal("Z", 500, 400, entrada=False)
+    # C → Z, con un ramal que sube y acaba junto a la esquina inferior derecha de G1
+    d.segmentos += [LE.SegmentoE(40, 412, 500, 412), LE.SegmentoE(320, 168, 320, 412),
+                    LE.SegmentoE(242, 168, 320, 168)]
+    lec = d.leer()
+    assert lec.error is None, lec.error
+    assert _tabla(lec, "Y", ("A", "B", "C")) == [0, 0, 0, 0, 0, 0, 1, 1]
+    assert _tabla(lec, "Z", ("A", "B", "C")) == [0, 1] * 4
+
+
+def test_punto_de_union_pegado_a_la_entrada_es_un_pin():
+    # el ramal del punto a la puerta es más corto que un trazo y no se ve (medido: fondo
+    # cóncavo de una OR ANSI a escala 2,5): el punto, en un cable vertical, es el pin
+    d = _base()
+    d.segmentos = [s for s in d.segmentos if not (s.y0 == s.y1 == 155)]    # B → G1.1 corto
+    d.segmentos = [s for s in d.segmentos if not (s.x0 == s.x1 == 110)]
+    d.segmentos += [LE.SegmentoE(110, 52, 190, 52), LE.SegmentoE(190, 52, 190, 200)]
+    d.puntos.append((190, 155, 2 * G))
+    lec = d.leer()
+    assert lec.error is None, lec.error
+    assert _tabla(lec, "Y", ("A", "B")) == [0, 0, 0, 1]
+
+
+def test_punto_lejos_de_la_puerta_no_es_un_pin():
+    d = _base()
+    d.segmentos = [s for s in d.segmentos if not (s.y0 == s.y1 == 155)]
+    d.segmentos = [s for s in d.segmentos if not (s.x0 == s.x1 == 110)]
+    d.segmentos += [LE.SegmentoE(110, 52, 160, 52), LE.SegmentoE(160, 52, 160, 200)]
+    d.puntos.append((160, 155, 2 * G))
+    _falla(d.leer(), "dd.esquema.entradas_puerta")
+
+
+def test_recta_en_enteros():
+    # la recta ajustada (mínimos cuadrados) y no la que pasa por la primera columna
+    xs = LE.FRACCIONES
+    baja = [1000 - x for x in xs]
+    assert LE._recta(baja, 10, 900, 100)
+    assert not LE._recta([1000] * len(xs), 10, 900, 100)            # no baja
+    assert not LE._recta([y + (40 if i == 5 else 0) for i, y in enumerate(baja)], 10, 900, 100)
+    assert not LE._recta(baja, 10, 990, 100)                         # empieza más abajo
+    assert LE._recta([y - (1 if i in (0, len(xs) - 1) else 0) for i, y in enumerate(baja)],
+                     10, 900, 100)                                   # puntas comidas
 
 
 def test_realimentacion():
