@@ -590,6 +590,23 @@ _SOLVERS = (
         _p("target_energies_mev", "Energías destino (MeV)", "(3.1622776601683795,31.622776601683793)", "", "mesh"),
         _p("dose_factors_gy_cm2", "Factores de dosis (Gy·cm2)", "(1E-9,2E-9)", "", "mesh"),
         _p("shielding_attenuation", "Atenuación blindaje", "0.5"))),
+    _Solver("regen_budget", "Transpondedor regenerativo E2E", LP,
+            "regenerative_transponder_budget", (
+        _p("symbol_rate_msps", "Tasa de símbolos", "30", "Msps"),
+        _p("rolloff", "Rolloff", "0.2"),
+        _p("uplink_esno_db", "Es/N0 subida", "10", "dB"),
+        _p("link_margin_db", "Margen de enlace", "1", "dB"),
+        _p("downlink_sat_eirp_dbw", "EIRP satélite bajada", "40", "dBW"),
+        _p("downlink_distance_km", "Distancia bajada", "38000", "km"),
+        _p("downlink_frequency_ghz", "Frecuencia bajada", "12", "GHz"),
+        _p("earth_g_over_t_dbk", "G/T terrena", "25", "dB/K"))),
+    _Solver("contact_sched", "Planificador de contactos", SC, "contact_schedule", (
+        _p("windows", "Ventanas (id,estación,sat,t0,t1,rate)", "(('W1','STA','SAT1',0,100,1000),('W3','STA','SAT1',120,200,500),('W2','STB','SAT1',150,250,2000))", "", "mesh"),
+        _p("tasks", "Tareas (id,sat,bits,listo)", "(('T1','SAT1',150000,0),('T2','SAT1',50000,0))", "", "mesh"))),
+    _Solver("dtn_route", "DTN store-and-forward", SC, "dtn_route_bundles", (
+        _p("contacts", "Contactos (id,A,B,t0,t1,rate)", "(('c1','A','B',0,100,1000),('c2','B','C',50,200,1000),('c3','A','C',0,10,1000))", "", "mesh"),
+        _p("bundles", "Bundles (id,src,dst,bits,listo,ttl)", "(('B1','A','C',50000,0,1000),('B2','A','C',10000,0,1000))", "", "mesh"),
+        _p("max_hops", "Saltos máximos", "8", "", "int"))),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -1391,7 +1408,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

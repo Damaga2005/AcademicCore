@@ -30,14 +30,14 @@
 | AE-EPS-001 | IMPLEMENTADO (básico) | Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución `eps_distribution_network` con arnés I²R (capa 45) |
 | AE-THM-001 | IMPLEMENTADO (básico) | Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) |
 | AE-ENV-001 | IMPLEMENTADO (básico) | `radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49) |
-| AE-TEL-001 | PARCIAL | `forward_budget` + ACM + FSOC; cadena fuente→red y regenerativo: no |
+| AE-TEL-001 | IMPLEMENTADO (básico) | `forward_budget` + ACM + FSOC; cadena fuente→red y cadena regenerativa end-to-end `regenerative_transponder_budget` con ACM en ambos enlaces y cuello declarado (capa 57) |
 | AE-TEL-002 | IMPLEMENTADO | Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada |
 | AE-TEL-003 | PARCIAL | ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfiles versionados completos: no |
 | AE-TEL-004 | PARCIAL | C/I adyacente (EN-20), disponibilidad por lluvia UIT (A-03, ORACULO) |
 | AE-OPT-001 | PARCIAL | Presupuesto FSOC (capa 3); PAT/apuntado fino: no |
 | AE-GNSS-001 | PARCIAL | Solver de pseudodistancias y DOP (satcom); fusión GNSS/INS: no |
-| AE-NET-001 | AUSENTE | Sin routing/DTN/QoS (solo latencias y acceso múltiple de capa física) |
-| AE-GND-001 | PARCIAL | Visibilidad/huella/contactos geométricos (`ground.py`); scheduling: no |
+| AE-NET-001 | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57); QoS/prioridades: no |
+| AE-GND-001 | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) |
 | AE-OPS-001 | AUSENTE | Sin timeline de operaciones ni telemetría/telecomando simulado |
 | AE-REL-001 | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45) |
 | AE-SIM-001 | PARCIAL | Acoplamientos puntuales (quemado acoplado, OD batch); co-simulación general: no |

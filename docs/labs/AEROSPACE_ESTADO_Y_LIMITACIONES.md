@@ -436,6 +436,13 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 57 (2026-12-11): Oleada 3 (1ª parte) — cadena regenerativa, contactos y DTN
+
+- 'regenerative_transponder_budget' (satcom): demodulación a bordo con selección ACM DVB-S2X de subida, regeneración y remodulación de bajada con presupuesto propio (EIRP/FSPL/G-T); tasa entregada = mínimo de enlaces con cuello declarado y cero si un enlace no tiene MODCOD viable. Validado contra C/N0 recomputado en float.
+- 'contact_schedule' (AE-GND-001): planificador greedy por prioridad sin solapes de estación/satélite sobre ventanas como datos (la geometría sigue en `ground`), con completaciones y volumen no programado explícitos.
+- 'dtn_route_bundles' (AE-NET-001 básico): store-and-forward con llegada más temprana temporal, serialización por contacto, TTL y límite de saltos; QoS/prioridades quedan fuera.
+- Solvers 'regen_budget', 'contact_sched' y 'dtn_route' en «Misión y sistemas». AE-TEL-001, AE-GND-001 y AE-NET-001 pasan a IMPLEMENTADO (básico) con límites escritos. Segunda mitad de la oleada (PAT, fusión GNSS/INS, perfiles versionados): capa siguiente. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 56 (2026-12-11): ronda 27, cursos con solución ya incorporados o sin cierre contra el motor
 
 - ASU MAE462 Lectures 8–9 re-descargadas: su ejemplo combinado i+Ω es la evidencia ya existente de AM-04b y el bielíptico la de AM-09; la teoría de reparto óptimo no trae numérico nuevo para AM-16.

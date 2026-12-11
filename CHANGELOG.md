@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 3 (1ª parte) regenerativo/contactos/DTN (57ª capa)
+
+- Cadena regenerativa end-to-end con ACM en ambos enlaces y cuello de botella declarado; planificador de contactos greedy sin solapes; DTN store-and-forward con TTL (AE-TEL-001/GND-001/NET-001 a básico con límites).
+- Solvers regen_budget/contact_sched/dtn_route en la UI; tests con oráculos manuales. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: ronda 27, cursos con solución sin casos nuevos (56ª capa)
 
 - ASU MAE462 L8/L9 re-minadas: ejemplos ya incorporados como evidencia de AM-04b/AM-09; sin numérico de reparto óptimo para AM-16.

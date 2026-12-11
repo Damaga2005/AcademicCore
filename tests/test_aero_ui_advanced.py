@@ -187,6 +187,17 @@ def test_globo_sombra_nocturna(panel):
                for x, y in pts)
     assert w.grab() is not None
 
+def test_panel_oleada3_regen_contactos_dtn(panel):
+    panel.select_solver("regen_budget")
+    panel.calculate()
+    assert panel.last_result is not None and panel.last_result.bottleneck == "uplink"
+    panel.select_solver("contact_sched")
+    panel.calculate()
+    assert dict(panel.last_result.completion_times)["T1"] == D(205)
+    panel.select_solver("dtn_route")
+    panel.calculate()
+    assert panel.last_result.deliveries[0].hops == ("c1", "c2")
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

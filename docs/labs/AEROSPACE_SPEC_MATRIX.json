@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 11432,
+      "bytes": 11683,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "2297e593f178ea4edbccf3417e16dba306460156b5e92a3da6d06fc08588c03c",
+      "sha256": "0456784eb164ed9f9bd86d6463be06eae9c2fa6c5741ec8a9bc48f991a04e2d3",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 59569,
+      "bytes": 60709,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "9751172dce5218acc8152ee2c26e3e7e0d8111a6c75e78c5aaceb0b53b33848f",
+      "sha256": "98d14257f385c3ec8e35595da06a567f520f3ad240fc583ec110540ae5ed3f24",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114764,
+      "bytes": 114765,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "cd26b68470bf6169eb87c974ac54f7634062fbab4c886ba8822705c000c22134",
+      "sha256": "0a92dffdf2f0bbfd0d82bc646e4080054d731a3aa8f421e07a8490819a7c741a",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -329,14 +329,15 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`forward_budget` + ACM + FSOC; cadena fuente→red y regenerativo: no",
+      "evidence": "`forward_budget` + ACM + FSOC; cadena fuente→red y cadena regenerativa end-to-end `regenerative_transponder_budget` con ACM en ambos enlaces y cuello declarado (capa 57)",
       "evidence_paths": [],
       "evidence_refs": [
-        "forward_budget"
+        "forward_budget",
+        "regenerative_transponder_budget"
       ],
       "req_id": "AE-TEL-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada",
@@ -379,22 +380,25 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Sin routing/DTN/QoS (solo latencias y acceso múltiple de capa física)",
-      "evidence_paths": [],
-      "evidence_refs": [],
-      "req_id": "AE-NET-001",
-      "status": "AUSENTE",
-      "status_code": "absent"
-    },
-    {
-      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); scheduling: no",
+      "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57); QoS/prioridades: no",
       "evidence_paths": [],
       "evidence_refs": [
-        "ground.py"
+        "dtn_route_bundles"
+      ],
+      "req_id": "AE-NET-001",
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
+    },
+    {
+      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57)",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "ground.py",
+        "contact_schedule"
       ],
       "req_id": "AE-GND-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Sin timeline de operaciones ni telemetría/telecomando simulado",
@@ -468,11 +472,11 @@
   "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
   "summary": {
     "by_status_code": {
-      "absent": 2,
-      "basic": 14,
+      "absent": 1,
+      "basic": 17,
       "implemented": 5,
       "oracle": 3,
-      "partial": 11
+      "partial": 9
     },
     "total": 35
   }

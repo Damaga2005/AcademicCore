@@ -1252,3 +1252,187 @@ def trapped_dose_from_spectrum_table(*, table_energies_mev: tuple,
         total = ctx.add(total, ctx.multiply(flu, fac))
     return TrappedSpectrumResult(ctx.multiply(total, shield), tuple(interp),
                                  tuple(targets))
+
+# --- Planificación de contactos y DTN (Oleada 3, terrena/espacio) ----------------
+
+@dataclass(frozen=True)
+class ContactSegment:
+    task_id: str
+    window_id: str
+    station: str
+    satellite: str
+    start_s: Decimal
+    end_s: Decimal
+    bits_transferred: Decimal
+
+
+@dataclass(frozen=True)
+class ContactScheduleResult:
+    segments: tuple
+    completion_times: tuple
+    unscheduled: tuple
+    total_bits_transferred: Decimal
+
+
+def contact_schedule(*, windows: tuple, tasks: tuple) -> ContactScheduleResult:
+    """Planificación greedy de contactos en orden de prioridad dado: cada
+    tarea (id, satélite, volumen_bits, t_listo) se descarga por ventanas
+    cronológicas sin solapar estación ni satélite (un solo enlace por
+    recurso). Las ventanas vienen como datos (geometría en `ground`)."""
+    parsed = []
+    seen_w = set()
+    for wid, station, sat, t0, t1, rate in windows:
+        for label, txt in (("ventana", wid), ("estación", station), ("satélite", sat)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        if wid in seen_w:
+            raise _fail(ControlStatus.INVALID, f"ventana duplicada: {wid}")
+        seen_w.add(wid)
+        start_v = _dec(t0, "inicio de ventana")
+        end_v = _dec(t1, "fin de ventana")
+        if end_v <= start_v:
+            raise _fail(ControlStatus.INVALID, "ventana con fin <= inicio")
+        parsed.append((wid, station, sat, start_v, end_v, _pos(rate, "tasa de ventana")))
+    parsed.sort(key=lambda w: (w[3], w[1], w[2], w[0]))
+    ctx = make_context()
+    station_free = {}
+    sat_free = {}
+    segments = []
+    completions = []
+    unscheduled = []
+    seen_t = set()
+    for tid, sat, volume, ready in tasks:
+        if not isinstance(tid, str) or not tid.strip() or tid in seen_t:
+            raise _fail(ControlStatus.INVALID, f"tarea duplicada o sin id: {tid!r}")
+        seen_t.add(tid)
+        remaining = _nonneg(volume, "volumen de tarea")
+        ready_v = _nonneg(ready, "instante listo de la tarea")
+        total_task = remaining
+        finish = Decimal(0) if remaining == 0 else None
+        for wid, station, wsat, t0, t1, rate in parsed:
+            if remaining <= 0:
+                break
+            if wsat != sat:
+                continue
+            start = max(t0, ready_v, station_free.get(station, Decimal(0)),
+                        sat_free.get(sat, Decimal(0)))
+            if start >= t1:
+                continue
+            cap = ctx.multiply(ctx.subtract(t1, start), rate)
+            xfer = min(remaining, cap)
+            end = ctx.add(start, ctx.divide(xfer, rate))
+            segments.append(ContactSegment(tid, wid, station, sat, start, end, xfer))
+            station_free[station] = end
+            sat_free[sat] = end
+            remaining = ctx.subtract(remaining, xfer)
+            if remaining == 0:
+                finish = end
+        completions.append((tid, finish))
+        if remaining > 0:
+            unscheduled.append((tid, remaining))
+        _ = total_task
+    return ContactScheduleResult(tuple(segments), tuple(completions),
+                                 tuple(unscheduled),
+                                 sum((s.bits_transferred for s in segments), Decimal(0)))
+
+
+@dataclass(frozen=True)
+class DtnDelivery:
+    bundle_id: str
+    delivered: bool
+    arrival_s: Decimal | None
+    hops: tuple
+
+
+@dataclass(frozen=True)
+class DtnResult:
+    deliveries: tuple
+    contact_busy_until: tuple
+    undelivered: tuple
+
+
+def dtn_route_bundles(*, contacts: tuple, bundles: tuple,
+                      max_hops: int = 8) -> DtnResult:
+    """Ruteo DTN store-and-forward greedy: por bundle en orden dado, camino de
+    llegada más temprana (Dijkstra temporal con esperas) sobre contactos
+    dirigidos datos, serializando cada contacto por su tiempo de ocupación.
+    Cada salto transmite el bundle completo (store-and-forward); los bundles
+    que no llegan antes de su TTL no se transmiten."""
+    import heapq as _heapq
+
+    if isinstance(max_hops, bool) or not isinstance(max_hops, int) or max_hops < 1:
+        raise _fail(ControlStatus.INVALID, "max_hops: entero >= 1")
+    ctx = make_context()
+    by_id = {}
+    adjacency = {}
+    for cid, frm, to, t0, t1, rate in contacts:
+        for label, txt in (("contacto", cid), ("nodo origen", frm), ("nodo destino", to)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        if cid in by_id:
+            raise _fail(ControlStatus.INVALID, f"contacto duplicado: {cid}")
+        start_v = _dec(t0, "inicio de contacto")
+        end_v = _dec(t1, "fin de contacto")
+        if end_v <= start_v:
+            raise _fail(ControlStatus.INVALID, "contacto con fin <= inicio")
+        rec = (cid, frm, to, start_v, end_v, _pos(rate, "tasa de contacto"))
+        by_id[cid] = rec
+        adjacency.setdefault(frm, []).append(rec)
+    for lst in adjacency.values():
+        lst.sort(key=lambda r: (r[3], r[0]))
+    contact_free = {cid: Decimal(0) for cid in by_id}
+    deliveries = []
+    undelivered = []
+    seen_b = set()
+    for bid, src, dst, size, ready, ttl in bundles:
+        for label, txt in (("bundle", bid), ("origen", src), ("destino", dst)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        if bid in seen_b:
+            raise _fail(ControlStatus.INVALID, f"bundle duplicado: {bid}")
+        seen_b.add(bid)
+        sz = _pos(size, "tamaño del bundle")
+        rd = _nonneg(ready, "instante listo del bundle")
+        deadline = None if ttl is None else ctx.add(rd, _pos(ttl, "TTL"))
+        if src == dst:
+            deliveries.append(DtnDelivery(bid, True, rd, ()))
+            continue
+        dur = ctx.divide(sz, Decimal(1))  # se divide por contacto (tasa propia)
+        _ = dur
+        dist = {src: (rd, ())}
+        heap = [(rd, 0, 0, src, ())]
+        counter = 1
+        best = None
+        while heap:
+            arr, hops, _, node, path = _heapq.heappop(heap)
+            cur = dist.get(node)
+            if cur is None or arr != cur[0] or path != cur[1]:
+                continue
+            if node == dst:
+                best = (arr, path)
+                break
+            if hops >= max_hops:
+                continue
+            for cid, frm, to, t0, t1, rate in adjacency.get(node, ()):
+                start = max(arr, t0, contact_free[cid])
+                end = ctx.add(start, ctx.divide(sz, rate))
+                if end > t1 or (deadline is not None and end > deadline):
+                    continue
+                prev = dist.get(to)
+                if prev is None or end < prev[0]:
+                    dist[to] = (end, path + ((cid, start, end),))
+                    _heapq.heappush(heap, (end, hops + 1, counter, to,
+                                           path + ((cid, start, end),)))
+                    counter += 1
+        if best is None:
+            deliveries.append(DtnDelivery(bid, False, None, ()))
+            undelivered.append(bid)
+        else:
+            arr, path = best
+            for cid, _s, e in path:
+                contact_free[cid] = e
+            deliveries.append(DtnDelivery(
+                bid, True, arr, tuple(cid for cid, _s, _e in path)))
+    busy = tuple((cid, contact_free[cid]) for cid in sorted(contact_free)
+                 if contact_free[cid] > 0)
+    return DtnResult(tuple(deliveries), busy, tuple(undelivered))
