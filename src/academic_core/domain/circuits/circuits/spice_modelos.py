@@ -124,7 +124,9 @@ SIN_EFECTO_DC = {
           "CJSW", "MJSW", "VPK", "IAVE", "IPK", "MFG", "TYPE", "DIOLEV"),
     "Q": ("CJE", "VJE", "PE", "MJE", "ME", "CJC", "VJC", "PC", "MJC", "MC", "XCJC", "CJS",
           "CCS", "VJS", "PS", "MJS", "MS", "TF", "XTF", "VTF", "ITF", "PTF", "TR", "EG",
-          "XTB", "XTI", "KF", "AF", "FC", "TNOM", "VCEO", "ICRATING", "MFG", "TYPE", "SUBS"),
+          "XTB", "XTI", "KF", "AF", "FC", "TNOM", "VCEO", "ICRATING", "MFG", "TYPE", "SUBS",
+          # 2026-12-11: térmicos de RB/RC/RE/RBM; a TNOM no cambian nada (con .temp, sí entran)
+          "TRB1", "TRB", "TRB2", "TRC1", "TRC", "TRC2", "TRE1", "TRE", "TRE2", "TRM1", "TRM2"),
     "M": ("CGSO", "CGDO", "CGBO", "CBD", "CBS", "CJ", "MJ", "CJSW", "MJSW", "PB", "FC",
           "KF", "AF", "TNOM", "IS", "JS", "MFG", "TYPE",
           # WD: el nivel 1 de ngspice no lo usa en continua (medido con ngspice 42, 2026-12-10)
@@ -205,6 +207,8 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             avisos.append(f"{ref}: {k} = {crudos[k]} cambia el punto de trabajo de "
                           "ngspice y el motor del laboratorio no lo modela")
     usados = set(DEFECTOS[letra]) | set(CAMBIAN_DC[letra])
+    if temp_c is not None:   # coeficientes de las resistencias en serie (2026-12-11)
+        usados |= {k for ks in TR_SERIE.get(letra, {}).values() for grupo in ks for k in grupo}
     if letra == "Q":
         usados |= GP_CLAVES
     if letra == "D":
@@ -361,9 +365,60 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     series[pin] = val[k] / area
     if temp_c is not None:
         params = _a_temperatura(letra, ref, params, crudos, entorno, Decimal(temp_c), avisos)
+        params, series = _resistencias_a_temperatura(letra, ref, params, series, crudos, entorno,
+                                                     Decimal(temp_c))
     if letra == "D" and "BV" in crudos:
         params = _ruptura(ref, params, crudos, entorno, area, avisos)
     return params, series, avisos
+
+
+#: coeficientes térmicos de las resistencias parásitas (2026-12-11): pin (o parámetro del
+#: motor) → (lineal, cuadrático), con sus alias de ngspice
+TR_SERIE = {"D": {"A": (("TRS1", "TRS"), ("TRS2",))},
+            "Q": {"B": (("TRB1", "TRB"), ("TRB2",)), "C": (("TRC1", "TRC"), ("TRC2",)),
+                  "E": (("TRE1", "TRE"), ("TRE2",)), "Rbm": (("TRM1",), ("TRM2",))}}
+
+
+def _resistencias_a_temperatura(letra, ref, params, series, crudos, entorno, temp_c):
+    """R(T) = R·(1 + TR1·ΔT + TR2·ΔT²), ΔT = T − TNOM, en las resistencias en serie (y `Rbm`).
+
+    Medido con ngspice 42 (2026-12-11, `tests/test_circuits_spice_resistencias_temperatura.py`):
+    RS del diodo con TRS1/TRS2; RB, RC, RE y RBM del BJT con TRB, TRC, TRE y TRM. Sin
+    coeficientes (o a TNOM) no cambia nada. Un factor ≤ 0 falla cerrado.
+    """
+    tabla = TR_SERIE.get(letra)
+    if not tabla:
+        return params, series
+    with localcontext() as ctx:
+        ctx.prec = 50
+        dt = temp_c - _num(crudos.get("TNOM", "27"), entorno, f"{ref}.TNOM")
+        if dt == 0:
+            return params, series
+        series, params = dict(series), dict(params)
+        for destino, (lineales, cuadraticos) in tabla.items():
+            coef = []
+            for claves in (lineales, cuadraticos):
+                vals = [_num(crudos[k], entorno, f"{ref}.{k}") for k in claves if k in crudos]
+                if len(vals) == 2 and vals[0] != vals[1]:
+                    raise EntradaInvalida(f"{ref}: {'/'.join(claves)} (alias) con valores distintos")
+                coef.append(vals[0] if vals else Decimal(0))
+            if not any(coef):
+                continue
+            factor = 1 + coef[0] * dt + coef[1] * dt * dt
+            if destino in series:
+                r = series[destino] * factor
+            elif destino in params:
+                r = params[destino].to_base() * factor
+            else:
+                continue
+            if r < 0 or (r == 0 and destino != "Rbm"):
+                raise EntradaInvalida(f"{ref}: resistencia en serie de {destino} ≤ 0 a "
+                                      f"{temp_c} °C (factor térmico {factor})")
+            if destino in series:
+                series[destino] = r
+            else:
+                params[destino] = _q(r, "ohm")
+        return params, series
 
 
 #: claves de la ruptura del diodo que se modelan (2026-12-10)

@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-11 — Circuitos: auditoría de las discrepancias oficiales y coeficientes térmicos de las resistencias parásitas
+
+- Ejercicios oficiales en los que el motor discrepa: auditoría independiente en `tests/test_circuits_discrepancias_oficiales_auditoria.py` (7 pruebas, aritmética exacta y `mpmath`, sin usar el motor como oráculo).
+  - Siguen siendo `xfail` estrictos; no se cambia nada para que coincidan y no se cuentan como resueltos.
+  - En los 4 casos de calculadora (DIO-13, FET-01, BJT-06, SEM-02), el valor del motor es la cuenta correcta con los datos del enunciado.
+  - Cifra oficial explicada por un desliz que la reproduce (hipótesis apoyada por los números, no prueba de lo que hizo el autor):
+    - EHU-FET-01 `RS = 320 Ω`: √½ ≈ 0,7 da 8·0,3/7,5 mA = 320 Ω exactos. Es nuevo; antes se suponía una lectura de gráfica.
+    - EHU-BJT-06 `β = 180,94`: sale de γ y α_T ya redondeados. Ahora está comprobado en aritmética exacta.
+    - EHU-SEM-02 `n(251 K)`: repite la fila del 99 %.
+    - UMA-DE3-10: el producto escrito (0,88 V × 0,491 mA) da 0,432 mW, y 3,44 mW es la potencia de VDD; `IDD` está truncado.
+    - UMA-DE3-11: la resta escrita 0,041 − 0,029 da 0,012, no 0,011.
+  - Sin explicación: EHU-DIO-13 `I0 = 100 pA`. Con m exacta I0 no depende de VT, y ninguna m de 1,60 a 1,70 con VT de 25, 25,85 o 26 mV lo da.
+  - UMA-DE3-02 sigue con la nota anterior: la solución iguala VBEon a VIL y su tabla da 0,622 V. No se ha vuelto a verificar porque requiere el PDF.
+- Coeficientes térmicos de las resistencias en serie con `.temp`: R(T) = R·(1 + TR1·ΔT + TR2·ΔT²), ΔT = T − TNOM.
+  - Se aplican al RS del diodo (`TRS1`/`TRS`, `TRS2`) y a RB, RC, RE y `Rbm` del BJT (`TRB1`/`TRB`, `TRC1`/`TRC`, `TRE1`/`TRE` con sus `…2`, y `TRM1`/`TRM2`). Antes no entraban: los del diodo se guardaban como «sin efecto DC» y los del BJT como desconocidos.
+  - La regla es la que esperaba de SPICE, y se midió con ngspice 42: coincide en 7 modelos × 3 temperaturas, con un residuo ≤ 7e-12 V (tolerancia 1e-9 V). Control: sin coeficientes, ngspice da puntos que difieren > 1e-3 V.
+  - Un factor ≤ 0 o dos alias con valores distintos fallan cerrado.
+  - Validación: `tests/test_circuits_spice_resistencias_temperatura.py`, 28 pruebas. Seis mutaciones fallan de 3 a 13 pruebas.
+  - Queda fuera: RD/RS del MOS y del JFET. No he comprobado si ngspice 42 les da coeficientes térmicos.
+
 ## 2026-12-11 — Circuitos: resistencia de base modulada del BJT (`RBM`, `IRB`)
 
 - Qué cambia: antes, un `.MODEL` con `RBM`/`IRB` se importaba con la `R` de base constante (`RB`) y un aviso, y el punto de trabajo no era el de ngspice. Ahora el BJT admite `Rbm` (Ω, ≥ 0) e `Irb` (A, > 0; solo con `Rbm`), dos parámetros opcionales de `mna/bjt.py`.
@@ -33,7 +53,7 @@
   - `test_circuits_ci5_cierre.py`: con `RB = 0`, `RBM` ya no «cambia el punto de trabajo».
 - Qué no cubre:
   - Ningún análisis distinto del punto de trabajo DC: en AC, ngspice usa la gx del punto y aquí falla cerrado.
-  - `TRB1`/`TRB2`/`TRM1`/`TRM2` con `.temp`. Siguen como parámetros desconocidos con aviso; ngspice sí los aplica (medido a 85 °C).
+  - `TRB1`/`TRB2`/`TRM1`/`TRM2` con `.temp`. Siguen como parámetros desconocidos con aviso; ngspice sí los aplica (medido a 85 °C). Resuelto después ese mismo día (entrada «coeficientes térmicos de las resistencias parásitas»).
   - El rescate por gmin stepping de `sim_op` añade resistencias a la base interna, así que en estos circuitos ese rescate falla cerrado.
   - No hay examen oficial con `RBM`/`IRB`: el oráculo es ngspice, y esto valida estos circuitos, no todo ngspice.
 

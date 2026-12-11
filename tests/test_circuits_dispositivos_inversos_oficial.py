@@ -41,13 +41,17 @@ discrimina) la tolerancia es ABSOLUTA de 5·10⁻⁵, media unidad del cuarto de
 Discrepancias (``xfail`` estricto, se cuentan aparte):
 - EHU-DIO-13 `I0 = 100 pA`: con los dos puntos dados, `I0 = I1/e^(V1/mVT)` da 142 pA
   (143 pA con m = 1,67 redondeada); el «100 pA» oficial no se reproduce con ningún
-  redondeo de m.
+  redondeo de m. 2026-12-11 (`test_circuits_discrepancias_oficiales_auditoria.py`): con m
+  exacta I0 no depende de VT, y ninguna m de 1,60 a 1,70 con VT de 25, 25,85 o 26 mV lo da.
 - EHU-FET-01 `RS = 320 Ω`: la ley cuadrática con `IDSS = 15 mA` y `VP = −8 V` da
   `VGS = −2,343 V` y `RS = 312,4 Ω` (2,4 % menos); la solución parece leer `VGS` de la
-  gráfica (≈ −2,4 V); sin la gráfica no se puede confirmar.
+  gráfica (≈ −2,4 V); sin la gráfica no se puede confirmar. 2026-12-11: hay una explicación
+  más simple que reproduce la cifra exacta: √½ ≈ 0,7 da VGS = −8·0,3 = −2,4 V y
+  RS = 2,4/7,5 mA = 320 Ω (hipótesis apoyada por los números, no confirmada).
 - EHU-BJT-06 `β = 180,94`: la calculadora da `β = α/(1 − α) = 179,75` (0,66 % menos). β es
   muy sensible a α (1 − α ≈ 0,0055); el 180,94 oficial es lo que sale de 0,9953·0,9992
-  redondeados (α = 0,99450), pero eso es una hipótesis: sin el desarrollo no se confirma.
+  redondeados (α = 0,99450), pero eso es una hipótesis: sin el desarrollo no se confirma
+  (2026-12-11: comprobado en aritmética exacta que da 180,94 a ±0,005).
 Nota EHU-BJT-06 `I_C0`: se compara la salida `I_C0_cm2` (minoritarios del colector con la
 unión C en inversa fuerte, convención de corrientes entrando); el `I_CBO` de Ebers–Moll que
 da también la calculadora (−1,88·10⁻¹¹ A/cm²) NO coincide con el oficial.
