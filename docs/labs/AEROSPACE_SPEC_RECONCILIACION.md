@@ -20,7 +20,7 @@
 | AE-ORB-004 | IMPLEMENTADO (ORACULO) | EKF secuencial escalar de rangos (capa 40) + OD batch por rangos/multimedida (capas 2–3); filtro secuencial multimedida: no |
 | AE-ORB-005 | IMPLEMENTADO (básico) | Pc 2D + encuentro con STM (capa 2); `collision_avoidance_maneuver` desplazamiento B-plane + Δv norma mínima con verificación no lineal (capa 59) |
 | AE-LCH-001 | PARCIAL | Etapas Tsiolkovsky secuenciales (`rocket.py`); eventos de staging/guiado: no |
-| AE-LCH-002 | PARCIAL | Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`); Max-Q y cargas: no |
+| AE-LCH-002 | IMPLEMENTADO (básico) | Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60); dispersión Monte Carlo: no |
 | AE-PRO-001 | IMPLEMENTADO (básico) | Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01) |
 | AE-PRO-002 | IMPLEMENTADO (básico) | Edelbaum + espiral RK4 tangencial (capa 2); optimización de trayectorias: no |
 | AE-GNC-001 | IMPLEMENTADO (básico) | Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42) + sizing de rueda (capa 3) |

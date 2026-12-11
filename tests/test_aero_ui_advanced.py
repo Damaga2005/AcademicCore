@@ -216,6 +216,13 @@ def test_panel_avoidance(panel):
     assert r is not None and float(r.dv_magnitude_m_s) > 0
     assert float(r.verified_probability) <= float(r.target_probability) * 2
 
+def test_panel_launch_ascent(panel):
+    panel.select_solver("launch_ascent")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.liftoff
+    assert float(r.max_q_pa) > 50000.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -640,6 +640,14 @@ _SOLVERS = (
         _p("hard_body_radius_m", "Radio duro", "10", "m"),
         _p("target_probability", "Pc objetivo", "1.668E-5"),
         _p("burn_time_s", "Instante de quemado", "0", "s"))),
+    _Solver("launch_ascent", "Ascenso: Max-Q y cargas", SC,
+            "launch_ascent_maxq", (
+        _p("initial_mass_kg", "Masa inicial", "10000", "kg"),
+        _p("propellant_mass_kg", "Propelente", "8000", "kg"),
+        _p("thrust_n", "Empuje", "392270", "N"),
+        _p("mass_flow_kg_s", "Gasto másico", "160", "kg/s"),
+        _p("cd_area_m2", "Cd·A", "1", "m²"),
+        _p("step_s", "Paso RK4", "0.5", "s"))),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -1434,7 +1442,7 @@ _GROUPS = (
                                "bolt_tension", "bolt_shear", "bolt_prying", "bolt_prying_flex",
                                "preloaded_joint", "bolt_preload")),
     ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",
-                    "delta_v_burnout", "injector", "conical_cf")),
+                    "delta_v_burnout", "injector", "conical_cf", "launch_ascent")),
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
                      "cr3bp_points", "cr3bp_prop", "seq_od",
                      "cw_rendezvous", "walker_const", "lvdt", "avoidance")),
