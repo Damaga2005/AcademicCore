@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: pandeo FEM, Walker, Y centrada y ramjet (26ª capa)
+
+- 'fem_beam_buckling_load_n' (autovalor K/Kg, Euler exacto), 'fatigue_walker_life', 'geometry_factor_center_crack_finite_width' y 'ramjet_specific_impulse_from_efficiency' (incorpora GATE 2023 Q35).
+- Evaluado sin construir, con motivo: MoC local, efemerides embebidas/IAU2000, palanca flexible y cierre de grieta (detalle en ESTADO).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: FEM axisimétrico (r,z) (25ª capa)
 
 - 'fem_axisymmetric_rz': Q4 con termino circunferencial y peso 2πr; validado contra Lame (cilindro grueso a presion) a <0,2 % en σr/σθ. Leccion fijada: solo fijar u_z (unico modo rigido axisimetrico).
