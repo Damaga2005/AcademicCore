@@ -10,6 +10,7 @@ from academic_core.domain.circuits.satcom.antennas import (
     dbi_to_dbd,
     gain_kind_result,
     gain_linear_from_aperture,
+    electric_field_amplitude_from_directive_gain,
 )
 from academic_core.domain.circuits.satcom.constants import (
     BOLTZMANN_J_K,
@@ -127,7 +128,7 @@ __all__ = [
     "dbd_to_dbi",
     "dbi_to_dbd",
     "circular_area_m2",
-    "gain_linear_from_aperture",
+    "gain_linear_from_aperture", "electric_field_amplitude_from_directive_gain",
     "aperture_from_gain_linear",
     "beamwidth_approx_deg",
     "gain_kind_result",

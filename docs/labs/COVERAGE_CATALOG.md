@@ -1271,7 +1271,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - enlaces.
 
 ## A-04 Balance de enlace
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_problems.py` resuelve 32 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3 a 8) de PIRE, G/T, C/N, margen, SFD, back-off, C/N0 total, reparto de potencia VSAT, acoplador, atenuación con diversidad, IMD, IP3 en cascada, SFDR, sincronización TDMA, búsqueda Doppler, TCP sobre satélite (arranque lento, RTO, caudal por ventana) y sesgo de reloj GPS (más S5-P1 en propagación: 33 en total); 8 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI.
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_problems.py` resuelve 32 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3 a 8) de PIRE, G/T, C/N, margen, SFD, back-off, C/N0 total, reparto de potencia VSAT, acoplador, atenuación con diversidad, IMD, IP3 en cascada, SFDR, sincronización TDMA, búsqueda Doppler, TCP sobre satélite (arranque lento, RTO, caudal por ventana) y sesgo de reloj GPS (más S5-P1 en propagación: 33 en total); 8 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI. Inventario de certificación propio desde 2026-12-10 (`AEROSPACE_CERTIFICACION_A04_A07.md`): 18 OFICIAL de 27 ítems A-04; puerta en NO CERTIFICADO.
 
 - potencia;
 - EIRP/PIRE;
@@ -1286,7 +1286,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - transpondedor.
 
 ## A-05 Ruido
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Densidad de ruido, T con antena y alimentador, Friis de dos etapas y factor Y validados en ejercicios oficiales NPTEL (S3-P4, P5, P7, P8).
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Densidad de ruido, T con antena y alimentador, Friis de dos etapas y factor Y validados en ejercicios oficiales NPTEL (S3-P4, P5, P7, P8). Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 8 OFICIAL de 9 ítems A-05; puerta en NO CERTIFICADO (componente de cielo por absorción implementada con oráculo en 2026-12-10; resto de Ta pendiente: PARCIAL).
 
 - temperatura de ruido;
 - figura de ruido;
@@ -1296,7 +1296,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - contribuciones del receptor.
 
 ## A-06 Capa física
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Ganancia de procesado CDMA y eficiencia de trama TDMA validadas en ejercicios NPTEL (S6-P2, P3, P5). No linealidad validada en NPTEL S7-P2 (productos de IMD), P4 (IP3 en cascada coherente/no coherente) y P9 (SFDR y back-off). BER, Shannon y Eb/N0 requerida existen en `comms`/`satcom` (F8-P4/P5) pero sin ejercicio oficial de capa física para satélite; ganancia de codificación implementada (`synthesis.coding_gain_db`) y validada solo con el tutorial de Langton «Link Budgets» (3/3 a 0,05 dB; no es examen ni norma); la curva BER del código entra como dato.
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Ganancia de procesado CDMA y eficiencia de trama TDMA validadas en ejercicios NPTEL (S6-P2, P3, P5). No linealidad validada en NPTEL S7-P2 (productos de IMD), P4 (IP3 en cascada coherente/no coherente) y P9 (SFDR y back-off). BER, Shannon y Eb/N0 requerida existen en `comms`/`satcom` (F8-P4/P5) pero sin ejercicio oficial de capa física para satélite; ganancia de codificación implementada (`synthesis.coding_gain_db`) y validada solo con el tutorial de Langton «Link Budgets» (3/3 a 0,05 dB; no es examen ni norma); la curva BER del código entra como dato. Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 13 OFICIAL, 1 PUBLICADA de 20 ítems A-06; puerta en NO CERTIFICADO (Saleh AM/AM-AM/PM implementado con oráculo; ALOHA implementado como throughput con oráculo, retardo pendiente: PARCIAL).
 
 - modulación;
 - codificación;
@@ -1307,7 +1307,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - límites de enlace.
 
 ## A-07 Diagramas de enlace
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_diagram.py` (`ae-link-diagram/1`): cadena tipada de bloques (fuente/PIRE, alimentador, antena Tx, contorno, espacio libre, medio, antena Rx por ganancia o apertura, receptor) con orden validado (fallo cerrado), niveles bloque a bloque, C, N, C/N, C/N0, margen y SVG con `data-block-id` = id del modelo. Validado montando como diagrama dos ejercicios oficiales NPTEL (S3-P1 y S3-P6) y comprobando la correspondencia SVG↔modelo; mutaciones 5/5. `ae-link-diagram/2`: cadena receptora con alimentador ruidoso, LNA/LNB y receptor (Friis), y diagramas solo de ruido; S3-P5 y S3-P7 reproducidos como diagrama, mutaciones 6/6. `ae-link-diagram/3`: transpondedor transparente (subida → `transponder` → bajada): IBO = SFD − Φ (o IBO dado), OBO = relación·IBO, PIRE de bajada = PIRE_sat − OBO, C/N0 total por suma de inversos; receptor por G/T; `evaluate_bent_pipe` y `bent_pipe_svg`. NPTEL S4-P7 como diagrama da la opción aceptada (92,5 dBHz) y coincide con `link_problems.transponder_total_cn0_dbhz`; mutaciones 6/6 (λ²/4π solo por la segunda transcripción). Sin interfaz gráfica. Sin CI.
+**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_diagram.py` (`ae-link-diagram/1`): cadena tipada de bloques (fuente/PIRE, alimentador, antena Tx, contorno, espacio libre, medio, antena Rx por ganancia o apertura, receptor) con orden validado (fallo cerrado), niveles bloque a bloque, C, N, C/N, C/N0, margen y SVG con `data-block-id` = id del modelo. Validado montando como diagrama dos ejercicios oficiales NPTEL (S3-P1 y S3-P6) y comprobando la correspondencia SVG↔modelo; mutaciones 5/5. `ae-link-diagram/2`: cadena receptora con alimentador ruidoso, LNA/LNB y receptor (Friis), y diagramas solo de ruido; S3-P5 y S3-P7 reproducidos como diagrama, mutaciones 6/6. `ae-link-diagram/3`: transpondedor transparente (subida → `transponder` → bajada): IBO = SFD − Φ (o IBO dado), OBO = relación·IBO, PIRE de bajada = PIRE_sat − OBO, C/N0 total por suma de inversos; receptor por G/T; `evaluate_bent_pipe` y `bent_pipe_svg`. NPTEL S4-P7 como diagrama da la opción aceptada (92,5 dBHz) y coincide con `link_problems.transponder_total_cn0_dbhz`; mutaciones 6/6 (λ²/4π solo por la segunda transcripción). Panel de diagrama construido como widget (sin integrar en navegación). Sin CI. Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 3 OFICIAL de 6 ítems A-07 (los mismos ejercicios NPTEL por el camino del diagrama, no casos nuevos); puerta en NO CERTIFICADO.
 
 - transmisor;
 - antena;
@@ -1317,6 +1317,8 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - transpondedor;
 - cadena de cálculo;
 - correspondencia diagrama↔modelo.
+
+**Síntesis 2026-12-10 (A-01…A-07):** puertas en NO CERTIFICADO — A-01/A-02/A-03: 51 pendientes de 151 ítems (87 OFICIAL); A-04…A-07: 14 pendientes de 64 (44 OFICIAL). Sobre el inventario se construyeron treinta y ocho capas de motor **sin certificar (ORACULO)**, fuera de los ítems de las puertas: enlace avanzado (Marcum-Q/outage Rice, DOP GNSS, ACM DVB-S2X con tabla ETSI embebida, TWTA con memoria, FSOC, OFDM), órbita avanzada (fuerzas+RK4, Edelbaum/espiral, Clohessy-Wiltshire, Pc con STM, OD por rangos y multimedida, Walker, LVDT, actitud, EPS/térmica), SGP4 near-Earth y deep-space validados contra la implementación de referencia python-sgp4, equilibrio químico tipo CEA con datos NASA-7 como entrada, estructuras y FEM (barra, viga, CST, Q4, hexaedros, Mindlin, térmica estacionaria y transitoria), fatiga espectral (rainflow/Miner), contorno bell y MoC planar+axisimétrico con diagnóstico de masa por streamlines (fuentes: tesis UPC de MoC y datos NOAA SWPC), y efeméride solar desde el producto diario oficial DSD de NOAA. Detalle y límites: `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10 (ampliaciones 1–10).
 
 ---
 

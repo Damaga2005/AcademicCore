@@ -94,3 +94,12 @@ tiempo del entorno hacia el 36 % de la recolección, sin fallos ni errores hasta
 Se ejecutaron aparte, y pasan, `test_f16_orbital`, `test_f8p5_satcom`, `test_architecture`,
 `test_product_aerospace`, `test_circuits_ci_r_sin_referencias`, `test_mathlab_docs_contra_motor` y
 `test_mathlab_validacion_oficial`. **CI de GitHub: no ejecutada.**
+
+## Anexo 2026-12-10 (extensiones ORACULO fuera del inventario)
+
+| Capacidad | Motor | Evidencia |
+|---|---|---|
+| SGP4 near-Earth y deep-space (TLE) | `orbital/sgp4.py` | vs python-sgp4 (<5e-6 km/30d near; <2.5e-3 km/30d deep) |
+| Fuerzas combinables + RK4 general | `orbital/advanced_orbit.py` (PerturbedAcceleration) | tests/test_aero_avanzado_orbita.py |
+| CW/LVDT, rendezvous, Pc con STM, OD, Walker | id. | tests/test_aero_avanzado2_orbita.py |
+| MoC planar/axisimétrico + streamlines | `orbital/moc_nozzle.py` | tests/test_aero_moc_sol.py, test_aero_moc_axi.py, test_aero_moc_stream.py |

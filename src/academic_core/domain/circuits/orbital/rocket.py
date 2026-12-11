@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.math import decimal_pi, decimal_sqrt, make_context
 from academic_core.domain.circuits.orbital.transfers import Check, compare
 
 G0_STANDARD = Decimal("9.80665")
@@ -1215,6 +1215,63 @@ def solid_burn(coefficient: Decimal, exponent: Decimal, chamber_pressure_pa: Dec
     return SolidBurn(r_mm, ab, q, checks)
 
 
+
+
+@dataclass(frozen=True)
+class CoupledSolidBurn:
+    chamber_pressure_pa: Decimal
+    burn_rate_mm_s: Decimal
+    burn_area_m2: Decimal
+    mass_flow_kg_s: Decimal
+    characteristic_velocity_m_s: Decimal
+    checks: tuple
+    hypotheses: tuple = ("equilibrio instantáneo grano-tobera: el gasto que genera el grano es el que traga la garganta",
+                         "ley de Saint-Robert r = a·Pc^n con Pc en Pa y r en mm/s (convención de la fuente)",
+                         "canal cilíndrico de superficie constante Ab = π·D·L; gas con Tc, k y M dados")
+
+    @property
+    def verified(self) -> bool:
+        return _verified(self.checks)
+
+
+def coupled_solid_burn(coefficient: Decimal, exponent: Decimal, density_kg_m3: Decimal,
+                       channel_length_m: Decimal, channel_diameter_m: Decimal,
+                       throat_area_m2: Decimal, chamber_temperature_k: Decimal, k: Decimal,
+                       molar_mass: Decimal) -> CoupledSolidBurn:
+    """Pc de equilibrio acoplando Saint-Robert y garganta: ρ·Ab·a·Pc^n/1000 = Pc·At/c*, de donde
+    Pc = (ρ·Ab·a·c*/(1000·At))^(1/(1−n)) (exige n < 1: equilibrio estable). c* como en
+    throat_nozzle: √(R·Tc)/Γ con Γ = √k·(2/(k+1))^((k+1)/(2(k−1)))."""
+    a = _pos(coefficient, "a")
+    n = _dec(exponent, "n")
+    if n < 0 or n >= 1:
+        raise ControlError(ControlStatus.INVALID, "n debe estar en [0, 1) para equilibrio estable")
+    rho = _pos(density_kg_m3, "densidad")
+    lch = _pos(channel_length_m, "longitud del canal")
+    dch = _pos(channel_diameter_m, "diámetro del canal")
+    at = _pos(throat_area_m2, "área de garganta")
+    tc = _pos(chamber_temperature_k, "Tc")
+    kk = _pos(k, "k")
+    if kk <= 1:
+        raise ControlError(ControlStatus.INVALID, "k debe ser > 1")
+    m = _pos(molar_mass, "masa molar")
+    from academic_core.domain.circuits.math import decimal_pi
+    ctx = make_context()
+    r_gas = ctx.divide(R_UNIVERSAL, m)
+    gam = ctx.multiply(decimal_sqrt_(kk),
+                       _pow(ctx.divide(2, ctx.add(kk, 1)), ctx.divide(ctx.add(kk, 1), ctx.multiply(2, ctx.subtract(kk, 1)))))
+    cstar = ctx.divide(decimal_sqrt_(ctx.multiply(r_gas, tc)), gam)
+    ab = ctx.multiply(ctx.multiply(decimal_pi(), dch), lch)
+    base = ctx.divide(ctx.multiply(ctx.multiply(ctx.multiply(rho, ab), a), cstar), ctx.multiply(1000, at))
+    pc = _pow(base, ctx.divide(1, ctx.subtract(1, n)))
+    r_mm = ctx.multiply(a, _pow(pc, n))
+    q_grain = ctx.multiply(ctx.multiply(rho, ab), ctx.divide(r_mm, Decimal(1000)))
+    q_nozzle = ctx.divide(ctx.multiply(pc, at), cstar)
+    checks = (compare("gasto del grano = gasto de la garganta en equilibrio", q_grain, q_nozzle,
+                      Decimal("1E-25")),
+              compare("ln r = ln a + n ln Pc", ctx.ln(r_mm),
+                      ctx.add(ctx.ln(a), ctx.multiply(n, ctx.ln(pc)))))
+    return CoupledSolidBurn(pc, r_mm, ab, q_grain, cstar, checks)
+
 @dataclass(frozen=True)
 class SolidGrain:
     """Grano sólido con velocidad de regresión dada: ṁ = ρ·r·S y espesor quemado r·tb."""
@@ -1474,3 +1531,109 @@ def barrowman(nose: str, l_nose: Decimal, d: Decimal, d_front: Decimal, d_rear: 
 def compare_abs_(name: str, value: Decimal, tol: Decimal) -> Check:
     ctx = make_context()
     return Check(name, ctx.abs(value) <= ctx.abs(tol), ctx.abs(value), ctx.abs(tol))
+
+@dataclass(frozen=True)
+class IdealRocketFromCharacteristicVelocity:
+    chamber_pressure_pa: Decimal
+    thrust_n: Decimal
+    specific_impulse_s: Decimal
+
+
+def ideal_rocket_from_characteristic_velocity(
+        *, characteristic_exhaust_velocity_m_s: object, mass_flow_kg_s: object,
+        thrust_coefficient: object, throat_area_m2: object,
+        gravity_m_s2: object = G0_STANDARD) -> IdealRocketFromCharacteristicVelocity:
+    """Cohete ideal desde la velocidad característica de escape c*.
+
+    pc = c*·ṁ/At; F = Cf·pc·At; Isp (con gravedad) = F/(ṁ·g0). Datos de
+    enunciado directos; sin término de presión separado (va en Cf)."""
+    c_star = _pos(characteristic_exhaust_velocity_m_s, "velocidad característica c*")
+    mdot = _pos(mass_flow_kg_s, "gasto másico")
+    cf = _pos(thrust_coefficient, "coeficiente de empuje Cf")
+    at = _pos(throat_area_m2, "área de garganta")
+    g0 = _pos(gravity_m_s2, "gravedad g0")
+    ctx = make_context()
+    pc = ctx.divide(ctx.multiply(c_star, mdot), at)
+    thrust_v = ctx.multiply(ctx.multiply(cf, pc), at)
+    isp = ctx.divide(thrust_v, ctx.multiply(mdot, g0))
+    return IdealRocketFromCharacteristicVelocity(pc, thrust_v, isp)
+
+@dataclass(frozen=True)
+class InjectorThrust:
+    mass_flow_kg_s: Decimal
+    thrust_n: Decimal
+
+
+def injector_thrust(*, injector_count: int, injector_diameter_m: object,
+                    discharge_coefficient: object, propellant_density_kg_m3: object,
+                    pressure_difference_pa: object,
+                    exhaust_velocity_m_s: object) -> InjectorThrust:
+    """Empuje de un motor líquido desde sus inyectores: ṁ = Cd·N·A·√(2ρΔp), F = ṁ·Ve.
+
+    Datos directos de enunciado; sin pérdidas de línea ni presión de cámara
+    separada (Δp es el salto en los inyectores, como dato)."""
+    if isinstance(injector_count, bool) or not isinstance(injector_count, int) \
+            or injector_count < 1:
+        raise ControlError(ControlStatus.INVALID, "injector_count: entero >= 1")
+    diam = _pos(injector_diameter_m, "diámetro de inyector")
+    cd = _pos(discharge_coefficient, "coeficiente de descarga Cd")
+    rho = _pos(propellant_density_kg_m3, "densidad del propelente")
+    dp = _pos(pressure_difference_pa, "salto de presión en inyectores")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    ctx = make_context()
+    area_one = ctx.divide(ctx.multiply(decimal_pi(), ctx.multiply(diam, diam)), 4)
+    velocity = decimal_sqrt(ctx.multiply(ctx.multiply(2, rho), dp))
+    mdot = ctx.multiply(ctx.multiply(ctx.multiply(cd, injector_count), area_one), velocity)
+    return InjectorThrust(mdot, ctx.multiply(mdot, ve))
+
+def mass_flow_from_thrust_and_specific_impulse(
+        *, thrust_n: object, specific_impulse_s: object,
+        gravity_m_s2: object = G0_STANDARD) -> Decimal:
+    """Gasto másico desde empuje e Isp: ṁ = F/(Isp·g0) (inversa de
+    ``specific_impulse``)."""
+    thrust_v = _pos(thrust_n, "empuje")
+    isp = _pos(specific_impulse_s, "Isp")
+    g0 = _pos(gravity_m_s2, "gravedad g0")
+    ctx = make_context()
+    return ctx.divide(thrust_v, ctx.multiply(isp, g0))
+
+def ramjet_specific_impulse_from_efficiency(
+        *, overall_efficiency: object, heat_of_combustion_j_kg: object,
+        flight_speed_m_s: object, gravity_m_s2: object = G0_STANDARD) -> Decimal:
+    """Isp (base combustible) de un ramjet desde su eficiencia global.
+
+    η = F·V/(ṁf·h) ⇒ Isp = F/(ṁf·g0) = η·h/(V·g0). Datos directos de
+    enunciado; sin pérdidas de admisión/tobera separadas (van en η)."""
+    eta = _dec(overall_efficiency, "eficiencia global η")
+    if not (0 < eta <= 1):
+        raise _fail(ControlStatus.INVALID, "η debe estar en (0, 1]")
+    heat = _pos(heat_of_combustion_j_kg, "calor de combustión")
+    speed = _pos(flight_speed_m_s, "velocidad de vuelo")
+    g0 = _pos(gravity_m_s2, "gravedad g0")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(eta, heat), ctx.multiply(speed, g0))
+
+
+def propellant_mass_burned(*, thrust_n: object, exhaust_velocity_m_s: object,
+                           burn_time_s: object) -> Decimal:
+    """Propelente quemado en un encendido de empuje y velocidad de escape constantes.
+
+    m_p = F·t/Ve (gasto ṁ = F/Ve constante); sin gravedad ni arrastre."""
+    thrust_v = _pos(thrust_n, "empuje")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    burn = _pos(burn_time_s, "duración del encendido")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(thrust_v, burn), ve)
+
+def delta_v_from_burnout_mass(*, burnout_mass_kg: object,
+                              propellant_consumed_kg: object,
+                              exhaust_velocity_m_s: object) -> Decimal:
+    """Δv de Tsiolkovsky desde la masa al quemado y el propelente consumido.
+
+    Δv = Ve·ln((m_f + m_p)/m_f); inversa directa de ``ideal_rocket`` con los
+    datos tal como los da un enunciado (masa final y propelente quemado)."""
+    m_final = _pos(burnout_mass_kg, "masa al quemado")
+    m_prop = _pos(propellant_consumed_kg, "propelente consumido")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    ctx = make_context()
+    return ctx.multiply(ve, ctx.ln(ctx.divide(ctx.add(m_final, m_prop), m_final)))

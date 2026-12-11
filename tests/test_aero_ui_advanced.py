@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: MIT
+"""UI del panel avanzado (capas 11–29): cálculo real del motor desde la pantalla.
+
+Offscreen: se instancia AeroAdvancedPanel, se selecciona solver, se pulsa
+Calcular y se contrasta ``last_result`` con valores conocidos; el error del
+motor se muestra como texto «error: …» sin inventar resultados."""
+
+from __future__ import annotations
+
+import os
+import math
+from decimal import Decimal as D
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture()
+def panel(qtbot):
+    from academic_core.ui.aero_advanced import AeroAdvancedPanel
+
+    p = AeroAdvancedPanel()
+    qtbot.addWidget(p)
+    return p
+
+
+def test_panel_moc_conservado(panel):
+    panel.select_solver("moc_conserved")
+    panel.calculate()
+    assert panel.last_result is not None
+    r = panel.last_result
+    assert abs(float(r.exit_height_m) / float(r.required_exit_height_m) - 1) < 0.01
+    assert "exit_height_m" in panel.result_text.toPlainText()
+
+
+def test_panel_frame_preset(panel):
+    panel.select_solver("frame3d")
+    panel.calculate()
+    assert panel.last_result is not None
+    vy = float(panel.last_result.displacements[2][1])
+    expected = -1000.0 * 8.0 / (3 * 200e9 * 20e-6)
+    assert abs(vy / expected - 1) < 1e-9
+
+
+def test_panel_error_visible(panel):
+    panel.select_solver("moc_conserved")
+    panel._fields["exit_mach"].setText("abc")
+    panel.calculate()
+    assert panel.last_result is None
+    assert panel.result_text.toPlainText().startswith("error:")
+
+
+def test_orbit_panel_incluye_avanzado(qtbot, tmp_path):
+    os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    from academic_core.ui.aerospace import OrbitPanel
+
+    core = AcademicApp(Settings.load())
+    core.settings.ensure_dirs()
+    panel = OrbitPanel(core)
+    qtbot.addWidget(panel)
+    assert hasattr(panel, "aero_advanced_panel")
+    advanced = panel.aero_advanced_panel
+    advanced.select_solver("truss3d")
+    advanced.calculate()
+    assert advanced.last_result is not None
+    uy = float(advanced.last_result.displacements_m[2][1])
+    assert uy < 0  # el apex desciende con la carga vertical aplicada
+
+
+def test_panel_agrupa_por_familias(panel):
+    from academic_core.ui.aero_advanced import _GROUPS, _SOLVERS
+
+    assert panel.tabs.count() == len(_GROUPS) == 9
+    assert sum(len(sids) for _t, sids in _GROUPS) == len(_SOLVERS)
+    panel.select_solver("moc_conserved")
+    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "MoC"
+    panel.select_solver("frame3d")
+    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "FEM (mallas)"
+    # Cada pestaña conserva su propio resultado (no se pisa entre tipos).
+    panel.calculate()
+    assert panel.last_result is not None
+    panel.select_solver("moc_conserved")
+    assert panel.last_result is None
+
+
+def test_panel_plots_moc_frame_sgp4(panel):
+    panel.select_solver("moc_conserved")
+    panel.calculate()
+    page = panel._current_page
+    assert page.plot_data is not None
+    assert len(page.plot_data[0]) >= 2  # pared + eje
+    panel.select_solver("frame3d")
+    panel.calculate()
+    page = panel._current_page
+    assert page.plot_data is not None
+    styles = {s for _pts, s in page.plot_data[0]}
+    assert styles == {"primary", "secondary"}
+    panel.select_solver("sgp4_tle")
+    panel.calculate()
+    page = panel._current_page
+    assert page.plot_data is not None
+    # 0..5400 s cada 300 s = 19 puntos de la trayectoria inercial.
+    assert len(page.plot_data[0][0][0]) == 19
+
+
+def test_panel_sgp4_y_orbital_avanzado(panel):
+    panel.select_solver("sgp4_tle")
+    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and not r.decayed
+    radius = math.sqrt(sum(float(x) ** 2 for x in r.position_m))
+    assert 6.6e6 < radius < 7.0e6  # ISS de ejemplo: ~6770 km
+    panel.select_solver("cw_state")
+    panel.calculate()
+    assert panel.last_result is not None

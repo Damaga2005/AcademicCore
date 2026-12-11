@@ -123,3 +123,12 @@ QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider tests/test_aero_e
 ```
 `17 passed`, `13 passed`, `7 passed`, `9 passed`, `52 passed` (fichero a fichero). Relacionados: `993 passed, 3 skipped, 28 xfailed` (24 ficheros aero, F16, satcom, arquitectura, producto, UX, E0 y E01–E04, docs contra motor y `ci_r_sin_referencias`; código de salida 0).
 Suite completa y CI de GitHub: **no ejecutadas**.
+
+## Anexo 2026-12-10 (extensiones ORACULO fuera del inventario)
+
+| Capacidad | Motor | Evidencia |
+|---|---|---|
+| Equilibrio químico TP/adiabático (datos NASA-7) | `orbital/equilibrium.py` | tests/test_aero_equilibrio.py (vs scipy SLSQP) |
+| Contorno bell Huzel-Rao + área-Mach | `orbital/nozzle_contour.py` | tests/test_aero_tobera_fem.py |
+| Tobera cónica CF/divergencia/fricción y óptimo | `orbital/advanced_orbit.py` | id. |
+| Bajo empuje (Edelbaum + espiral) | id. | tests/test_aero_avanzado_orbita.py |

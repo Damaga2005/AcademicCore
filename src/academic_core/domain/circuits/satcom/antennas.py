@@ -17,10 +17,11 @@ from academic_core.domain.circuits.comms.metrics import (
     APPROXIMATION,
     EXACT,
     MetricResult,
+    from_db10,
     to_db10,
 )
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import decimal_pi, make_context
+from academic_core.domain.circuits.math import decimal_pi, decimal_sqrt, make_context
 from academic_core.domain.circuits.satcom.constants import check_magnitude
 
 DBD_TO_DBI_OFFSET = Decimal("2.15")
@@ -159,3 +160,23 @@ class Antenna:
         assert self.efficiency is not None
         glin = gain_linear_from_aperture(area, wave, self.efficiency)
         return to_db10(glin)
+
+
+def electric_field_amplitude_from_directive_gain(
+        *, total_power_w: Decimal, directive_gain_db: Decimal,
+        distance_m: Decimal) -> Decimal:
+    """Amplitud pico del campo eléctrico en la dirección de ganancia directriz.
+
+    E_pk = √(2·η0·Pt·G/(4πR²)) = √(60·Pt·G)/R, con η0 = 120π Ω (espacio
+    libre) y G lineal desde dB. Es amplitud pico (√2 × valor eficaz);
+    antena ideal sin pérdidas adicionales declaradas."""
+    for name, val in (("potencia total", total_power_w), ("distancia", distance_m)):
+        if not isinstance(val, Decimal) or not val.is_finite() or val <= 0:
+            raise ControlError(ControlStatus.INVALID, f"{name}: debe ser Decimal > 0")
+    if not isinstance(directive_gain_db, Decimal) or not directive_gain_db.is_finite():
+        raise ControlError(ControlStatus.INVALID, "ganancia directriz: debe ser Decimal finito")
+    ctx = make_context()
+    g_lin = from_db10(directive_gain_db)
+    return ctx.divide(
+        decimal_sqrt(ctx.multiply(60, ctx.multiply(total_power_w, g_lin))),
+        distance_m)

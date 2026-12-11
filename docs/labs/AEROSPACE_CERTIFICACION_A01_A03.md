@@ -1,6 +1,6 @@
 # AerospaceLab — certificación de A-01, A-02 y A-03 (inventario canónico)
 
-> **Estado 2026-12-08: NO CERTIFICADO.** La puerta `python tools/aero_cert_gate.py` sale con 1 mientras haya
+> **Estado 2026-12-08, actualizado 2026-12-10: NO CERTIFICADO.** La puerta `python tools/aero_cert_gate.py` sale con 1 mientras haya
 > ítems que no sean OFICIAL o NA. El inventario está en `tools/aero_cert_inventario.py`. Solo cuenta como OFICIAL un
 > examen, libro, clave de respuestas o norma con solución impresa, resuelto por el motor y coincidente.
 > Lo publicado no oficial (Braeunig, apuntes web, fuentes secundarias) **no certifica**.
@@ -29,12 +29,12 @@ NO CERTIFICADO: 51 ítems pendientes
   - AS-07 [A-01] PUBLICADA: Hipérbola desde (r, v, φ), tiempo hiperbólico — tests/test_aero_validacion_publicada_orbital_mechanics_space.py
   - AS-08 [A-01] PUBLICADA: Nodos de intersección — tests/test_aero_validacion_oficial_braeunig.py
   - AS-09 [A-01] PUBLICADA: Tasas J2 seculares y lunisolares — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-10 [A-01] PARCIAL: Arrastre por vuelta y vida — tests/test_aero_validacion_oficial_braeunig.py
+  - AS-10 [A-01] PARCIAL: Arrastre por vuelta y vida desde el enunciado (atmósfera 1976 del motor y área desde dimensiones; con la ρ/H de la tabla de Braeunig coincide, con US76-1976 difiere por modelo) — tests/test_aero_validacion_oficial_braeunig.py
   - AS-11c [A-01] ORACULO: Elementos desde (r, v), circular (u, l) — tests de dominio
   - AS-13 [A-01] PUBLICADA: Salida/aproximación hiperbólica, sobrevuelo — tests/test_aero_validacion_oficial_braeunig.py
   - AS-14b [A-01] PARCIAL: Garganta desde el caudal (Pt, Tt, At) y tobera adaptada a una altitud — tests/test_aero_validacion_oficial_braeunig.py
   - AS-15 [A-01] PARCIAL: Cámara de combustión — tests/test_aero_validacion_oficial_braeunig.py
-  - AS-16b [A-01] PARCIAL: Ley de Saint-Robert r = a·Pc^n (canal cilíndrico) y densidad ideal de mezcla — tests/test_aero_validacion_oficial_braeunig.py
+  - AS-16b [A-01] PARCIAL: Ley de Saint-Robert r = a·Pc^n (canal cilíndrico, con Pc dada y acoplada grano-tobera) y densidad ideal de mezcla — tests/test_aero_validacion_oficial_braeunig.py
   - AS-23 [A-01] ORACULO: Diseño Molniya (a, e, ápsides desde T y perigeo) — tests de dominio; la fuente VT cap. 14 da e, i, T sin solución; ASU L13 (Tundra) tiene una errata no reproducible (e = 0.7459 frente a 0.9095)
   - AS-25 [A-01] ORACULO: Pérdidas de lanzamiento calculadas (giro gravitatorio) — tests de dominio
   - AS-25g [A-01] ORACULO: Guiado de tangente lineal y re-guiado (25b-25f) — tests de dominio

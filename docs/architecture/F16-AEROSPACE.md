@@ -91,3 +91,7 @@ clamps ni defaults mágicos.
 2. `min/h/day/deg` no son unidades del parser (helpers explícitos).
 3. Sin E2E contra efemérides reales (sin TLE; no se finge).
 4. `ORBITAL` es etiqueta de marco, no transformación implementada.
+
+## Adenda 2026-12-10 (fuera del alcance F16 original, sin certificar)
+
+El alcance original de esta fase excluía propagación de alta fidelidad, J2, arrastre, radiación, maniobras, actitud, GPS, 3D y TLE. Todo ello se construyó después como extensiones ORACULO fuera del inventario F16: `orbital/advanced_orbit.py` (fuerzas J2/arrastre/SRP/tercer cuerpo, RK4, bajo empuje, Clohessy-Wiltshire, colisión 2D, OD batch y multimedida, Walker, LVDT, actitud, EPS/térmica), `orbital/sgp4.py` (SGP4 near-Earth y deep-space contra la referencia), `orbital/moc_nozzle.py` (MoC planar y axisimétrico), `orbital/equilibrium.py` (equilibrio químico con datos NASA-7) y `orbital/nozzle_contour.py` (bell Huzel-Rao). El alcance F16 original no cambia: estas piezas no certifican ningún ítem (ver `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10).
