@@ -29,7 +29,10 @@ def test_regresion_experimental_pendiente_r2_y_prediccion():
     assert r.valores["r_cuadrado"] > 0.99
     assert r.valores["prediccion_en_x"] == pytest.approx(
         r.valores["intercepto"] + r.valores["pendiente"] * 5.0)
-    assert r.grafica is not None and len(r.grafica.series) == 2
+    assert r.grafica is not None
+    # PHY-VIS-007: datos + ajuste con banda ±1σ + residuos
+    assert [s.name for s in r.grafica.series] == [
+        "datos", "ajuste", "ajuste +1σ", "ajuste -1σ", "residuos"]
     assert r.tipo_solucion == "experimental"
     with pytest.raises(Exception):
         _calc("regresion_experimental", {

@@ -26,7 +26,8 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 
-from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
+from academic_core.domain.circuits.physics.graficas import grafica_con_banda as _grafica_con_banda
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_residuos as _serie_residuos, serie_xy as _serie_xy
 def contar_cifras_significativas(valor_str: str) -> int:
     """Determina el número de cifras significativas de un número en formato cadena (UPC 6.1)."""
     s = valor_str.strip().replace(",", ".")
@@ -311,6 +312,7 @@ def regresion_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     r_cuadrado_sse = 1.0 - sse_directo / syy if syy > 0 else 0.0
     verificado = math.isclose(sse_directo, sse_forma, rel_tol=1e-9, abs_tol=1e-12) \
         and math.isclose(r_cuadrado_corr, r_cuadrado_sse, rel_tol=1e-9, abs_tol=1e-12)
+    s2 = 0.0
     if n > 2 and sse_directo >= 0:
         s2 = sse_directo / (n - 2)
         se_pendiente = math.sqrt(s2 / sxx)
@@ -320,9 +322,20 @@ def regresion_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         se_intercepto = 0.0
     prediccion = intercepto + pendiente * x_eval
     _xs_g, _ys_g = _muestrear(lambda x: intercepto + pendiente * x, min(xs), max(xs))
+    # PHY-VIS-007: banda ±1σ de la media ajustada y serie de residuos.
+    _sigmas = tuple(
+        math.sqrt(s2 * (1.0 / n + (x - x_media) ** 2 / sxx)) if sxx > 0 else 0.0
+        for x in _xs_g
+    )
+    _banda = _grafica_con_banda(
+        "ajuste", _xs_g, _ys_g, _sigmas, "x", "y",
+        "Regresión lineal experimental: datos, ajuste con banda ±1σ de la media y residuos",
+    )
+    _pred_datos = [intercepto + pendiente * x for x in xs]
     grafica_reg = _grafica_xy(
-        [_serie_xy("datos", tuple(xs), tuple(ys)), _serie_xy("ajuste", _xs_g, _ys_g)],
-        "x", "y", "Regresión lineal experimental con recta ajustada",
+        [_serie_xy("datos", tuple(xs), tuple(ys)), *_banda.series,
+         _serie_residuos(xs, ys, _pred_datos)],
+        "x", "y", _banda.description,
     )
     traza.add(
         kind="metodo", rule="experimental.regresion_lineal",

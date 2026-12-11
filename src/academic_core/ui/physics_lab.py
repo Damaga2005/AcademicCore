@@ -14,13 +14,15 @@ import html
 import json
 import math
 from typing import Any
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFontDatabase, QKeySequence, QPainter, QPen, QShortcut
+from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtGui import QFontDatabase, QKeySequence, QPainter, QPdfWriter, QPen, QShortcut
+from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QCompleter,
     QDoubleSpinBox,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -38,7 +40,7 @@ from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.lab_view import PlotView, PlotView3D
-from academic_core.domain.circuits.physics.graficas import fotogramas_prefijo, lineas_campo_carga_puntual
+from academic_core.domain.circuits.physics.graficas import csv_de_grafica, fotogramas_prefijo, lineas_campo_carga_puntual
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -427,6 +429,7 @@ class PhysicsLabPanel(QWidget):
         # cada fotograma es un prefijo de la serie del resultado.
         self._series_completas: list = []
         self._fotogramas: tuple = ()
+        self._grafica_actual = None
         self._timer_anim = QTimer(self)
         self._timer_anim.setInterval(60)
         self._timer_anim.timeout.connect(self._avanzar_animacion)
@@ -447,6 +450,15 @@ class PhysicsLabPanel(QWidget):
         fila_anim.addWidget(self.slider_anim, 1)
         lay_grafica.addLayout(fila_anim)
         lay_grafica.addWidget(self.lbl_lectura)
+        # Exportación de figuras/datos (§9.15.6): vectorial SVG/PDF, raster PNG, CSV.
+        fila_exp = QHBoxLayout()
+        for _fmt, _txt in (("svg", "Exportar SVG"), ("pdf", "Exportar PDF"),
+                           ("png", "Exportar PNG"), ("csv", "Exportar CSV")):
+            _btn = QPushButton(_txt)
+            _btn.clicked.connect(lambda _ok=False, f=_fmt: self._exportar_grafica(f))
+            fila_exp.addWidget(_btn)
+        fila_exp.addStretch(1)
+        lay_grafica.addLayout(fila_exp)
         self.pestañas_resultados.addTab(self.texto_informe, "Informe Textual")
         self.pestañas_resultados.addTab(widget_grafica, "Gráfica")
         # DCL editable (PHY-VIS-002): tabla de fuerzas + lienzo vectorial.
@@ -487,6 +499,17 @@ class PhysicsLabPanel(QWidget):
         self.lbl_campo_desc = QLabel("—")
         lay_campo.addWidget(self.lbl_campo_desc)
         self.pestañas_resultados.addTab(widget_campo, "Campo 3D")
+        # Incertidumbre y residuos (PHY-VIS-007): banda ±1σ y residuos del ajuste.
+        widget_incert = QWidget()
+        lay_incert = QVBoxLayout(widget_incert)
+        self.grafica_banda = PlotView("Ajuste con banda ±1σ", "x", "y")
+        self.grafica_residuos = PlotView("Residuos", "x", "residuo (unidades de y)")
+        self.lbl_incert_desc = QLabel(
+            "este resultado no incluye visualización de incertidumbre/residuos")
+        lay_incert.addWidget(self.grafica_banda, 1)
+        lay_incert.addWidget(self.grafica_residuos, 1)
+        lay_incert.addWidget(self.lbl_incert_desc)
+        self.pestañas_resultados.addTab(widget_incert, "Incertidumbre")
         self._actualizar_campo3d()
         self._anadir_fuerza_dcl("Peso", 0.0, -49.0)
         self._anadir_fuerza_dcl("Normal", 0.0, 49.0)
@@ -590,6 +613,11 @@ class PhysicsLabPanel(QWidget):
             self.grafica.set_series([])
             self._series_completas = []
             self._fotogramas = ()
+            self._grafica_actual = None
+            self.grafica_banda.set_series([])
+            self.grafica_residuos.set_series([])
+            self.lbl_incert_desc.setText(
+                "este resultado no incluye visualización de incertidumbre/residuos")
             self._timer_anim.stop()
             self.lbl_lectura.setText("sin gráfica temporal")
             self.btn_reproducir.setText("▶ Reproducir")
@@ -635,6 +663,7 @@ class PhysicsLabPanel(QWidget):
         series_graf = [(s.name, list(s.xs), list(s.ys)) for s in (res.grafica.series if res.grafica else ())]
         self.grafica.set_series(series_graf)
         # Animación/paneles coordinados: fotogramas por prefijo de la 1ª serie.
+        self._grafica_actual = res.grafica
         self._series_completas = series_graf
         if series_graf:
             _nom0, _xs0, _ys0 = series_graf[0]
@@ -645,6 +674,22 @@ class PhysicsLabPanel(QWidget):
         self.slider_anim.setValue(100)
         self.slider_anim.blockSignals(False)
         self._sincronizar_tiempo(100)
+        # PHY-VIS-007: banda ±1σ y residuos si la operación los emite.
+        _por_nombre = {n: (xs, ys) for n, xs, ys in series_graf}
+        _banda = [(n, xs, ys) for n, xs, ys in series_graf
+                  if n in ("datos", "ajuste", "ajuste +1σ", "ajuste -1σ")]
+        self.grafica_banda.set_series(_banda)
+        if "residuos" in _por_nombre:
+            _xs_r, _ys_r = _por_nombre["residuos"]
+            _cero = [("cero", [min(_xs_r), max(_xs_r)], [0.0, 0.0])] if _xs_r else []
+            self.grafica_residuos.set_series(
+                [("residuos", list(_xs_r), list(_ys_r))] + _cero)
+            self.lbl_incert_desc.setText(
+                "Banda ±1σ de la media ajustada y residuos (observado − predicho) frente a x")
+        else:
+            self.grafica_residuos.set_series([])
+            self.lbl_incert_desc.setText(
+                "este resultado no incluye visualización de incertidumbre/residuos")
         self.lbl_grafica_desc.setText(res.grafica.describe() if res.grafica else "este resultado no tiene gráfica")
     # -- PHY-VIS-002: diagrama de cuerpo libre editable --
     def _fuerzas_dcl(self) -> list[tuple[str, float, float]]:
@@ -745,3 +790,39 @@ class PhysicsLabPanel(QWidget):
 
     def _paso_animacion(self) -> None:
         self.slider_anim.setValue(min(100, self.slider_anim.value() + 5))
+    # -- Exportación de figuras/datos (§9.15.6) --
+    def _renderizar_grafica_a(self, ruta: str, formato: str) -> bool:
+        """Renderiza la gráfica actual a `ruta` (svg/pdf/png/csv)."""
+        if formato == "csv":
+            if self._grafica_actual is None:
+                return False
+            with open(ruta, "w", encoding="utf-8") as fh:
+                fh.write(csv_de_grafica(self._grafica_actual))
+            return True
+        if formato == "svg":
+            generador = QSvgGenerator()
+            generador.setFileName(ruta)
+            generador.setSize(self.grafica.size())
+            pintor = QPainter(generador)
+            self.grafica.render(pintor, QPoint(0, 0))
+            pintor.end()
+            return True
+        if formato == "pdf":
+            escritor = QPdfWriter(ruta)
+            pintor = QPainter(escritor)
+            self.grafica.render(pintor, QPoint(0, 0))
+            pintor.end()
+            return True
+        if formato == "png":
+            return bool(self.grafica.grab().save(ruta, "PNG"))
+        return False
+
+    def _exportar_grafica(self, formato: str) -> None:
+        ruta, _ = QFileDialog.getSaveFileName(
+            self, f"Exportar gráfica ({formato.upper()})", f"grafica.{formato}")
+        if not ruta:
+            return
+        if self._renderizar_grafica_a(ruta, formato):
+            self.lbl_grafica_desc.setText(f"Gráfica exportada a {ruta}")
+        else:
+            self.lbl_grafica_desc.setText("No hay gráfica exportable para este resultado")

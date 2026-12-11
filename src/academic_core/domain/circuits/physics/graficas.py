@@ -110,3 +110,68 @@ def lineas_campo_carga_puntual(
         ))
     return tuple(curvas)
 
+def grafica_con_banda(
+    nombre: str,
+    xs: Sequence[float],
+    ys: Sequence[float],
+    sigma: float | Sequence[float],
+    x_label: str,
+    y_label: str,
+    descripcion: str,
+) -> Graph:
+    """Gráfica con banda de incertidumbre ±1σ alrededor de una curva (PHY-VIS-007).
+
+    Series: nombre (valor central), ``nombre +1σ`` y ``nombre -1σ``.
+    `sigma` puede ser un escalar o una secuencia de igual longitud.
+    """
+    xs_t = tuple(float(x) for x in xs)
+    ys_t = tuple(float(y) for y in ys)
+    if len(xs_t) != len(ys_t) or not xs_t:
+        raise ValueError("grafica_con_banda: xs e ys de igual longitud no vacía")
+    if isinstance(sigma, (int, float)):
+        sig_t = tuple(float(sigma) for _ in ys_t)
+    else:
+        sig_t = tuple(float(s) for s in sigma)
+    if len(sig_t) != len(ys_t):
+        raise ValueError("grafica_con_banda: sigma de igual longitud que ys")
+    return grafica_xy(
+        [
+            serie_xy(nombre, xs_t, ys_t),
+            serie_xy(f"{nombre} +1σ", xs_t, [y + s for y, s in zip(ys_t, sig_t)]),
+            serie_xy(f"{nombre} -1σ", xs_t, [y - s for y, s in zip(ys_t, sig_t)]),
+        ],
+        x_label,
+        y_label,
+        descripcion,
+    )
+
+
+def serie_residuos(
+    xs: Sequence[float],
+    ys_observados: Sequence[float],
+    ys_predichos: Sequence[float],
+    nombre: str = "residuos",
+) -> Serie:
+    """Serie de residuos observado − predicho frente a x (PHY-VIS-007)."""
+    xs_t = tuple(float(x) for x in xs)
+    obs = tuple(float(y) for y in ys_observados)
+    pred = tuple(float(y) for y in ys_predichos)
+    if not (len(xs_t) == len(obs) == len(pred)):
+        raise ValueError("serie_residuos: xs, observados y predichos de igual longitud")
+    return serie_xy(nombre, xs_t, [o - p for o, p in zip(obs, pred)])
+
+
+def csv_de_grafica(graph: Graph) -> str:
+    """CSV textual de un `Graph` con metadatos (ejes y descripción), §9.15.6."""
+    lineas = [
+        f"# x: {graph.x_label}",
+        f"# y: {graph.y_label}",
+        f"# descripcion: {graph.description}",
+    ]
+    for serie in graph.series:
+        lineas.append(f"# serie: {serie.name}")
+        lineas.append("x,y")
+        for x, y in zip(serie.xs, serie.ys):
+            lineas.append(f"{x:.17g},{y:.17g}")
+    return "\n".join(lineas) + "\n"
+

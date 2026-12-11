@@ -1,5 +1,8 @@
 # Changelog
 
+- Visualización de incertidumbre/residuos y exportación (PHY-VIS-007, §9.15.6): `graficas.grafica_con_banda` y `graficas.serie_residuos`; la regresión experimental emite ahora datos + ajuste con banda ±1σ de la media + residuos reales; pestaña «Incertidumbre» en la UI con ambas vistas; botones de exportación SVG/PDF/PNG/CSV de la gráfica actual (`graficas.csv_de_grafica` con metadatos). §9.53 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_visualizacion3.py` (4 tests: helpers de banda/residuos, regresión con oráculo OLS independiente, CSV con metadatos y panel con exportación real a SVG/PDF/PNG/CSV) + oleada 4/núcleo/visualización 2 en verde; suite de física completa sobre el árbol final: 50 ficheros, 833 tests, exit 0.
+
 - Segunda tanda de visualización (PHY-VIS-002..005): pestaña «DCL (editable)» con tabla de fuerzas, lienzo vectorial y resultante/equilibrio en vivo; pestaña «Campo 3D» reutilizando `PlotView3D` con líneas radiales de carga puntual (`graficas.lineas_campo_carga_puntual`, criterio de dibujo declarado); animación temporal en la pestaña «Gráfica» con scrubber, reproducir/pausar y paso sobre fotogramas prefijo (`graficas.fotogramas_prefijo`, sin interpolación); y paneles coordinados mediante un único índice temporal que sincroniza gráfica y lectura. §9.52 de `PHYSICS_LAB.md`. GaN y Rankine con vapor real se mantienen como excluidos declarados (NO02/NO03): sin fuente completa en el repo.
 - Verificación: `test_fisica_visualizacion2.py` (5 tests: helpers de dominio, DCL editable con resultante, campo 3D con signo de carga, animación y paneles coordinados con temporizador real) + oleada 3/núcleo/visor en verde; suite de física completa sobre el árbol final: 49 ficheros, 829 tests, exit 0.
 
