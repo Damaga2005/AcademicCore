@@ -1612,3 +1612,15 @@ def ramjet_specific_impulse_from_efficiency(
     g0 = _pos(gravity_m_s2, "gravedad g0")
     ctx = make_context()
     return ctx.divide(ctx.multiply(eta, heat), ctx.multiply(speed, g0))
+
+
+def propellant_mass_burned(*, thrust_n: object, exhaust_velocity_m_s: object,
+                           burn_time_s: object) -> Decimal:
+    """Propelente quemado en un encendido de empuje y velocidad de escape constantes.
+
+    m_p = F·t/Ve (gasto ṁ = F/Ve constante); sin gravedad ni arrastre."""
+    thrust_v = _pos(thrust_n, "empuje")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    burn = _pos(burn_time_s, "duración del encendido")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(thrust_v, burn), ve)

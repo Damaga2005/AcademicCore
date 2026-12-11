@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2021 con OCR (28ª capa, ronda 15)
+
+- RapidOCR instalado: barridos EC/AE 2021 escaneados completos; 4 casos por el motor (campo antena EC Q55, propelente AE Q8, velocidad circular AE Q25, Isp tobera AE Q44) con claves cruzadas.
+- Entradas nuevas: electric_field_amplitude_from_directive_gain y propellant_mass_burned. Sin cambios de inventario (64 ítems, 14 pendientes).
+
 ## 2026-12-11 — AerospaceLab: caza de fallos y regresión (27ª capa)
 
 - Checks independientes (pórtico inclinado, cercha aleatoria vs oráculo float, round-trip orbital, inversa BER, MoC planar Me=3 al 97,9 % de A/A*) convertidos en regresión permanente; sin fallos de motor (los dos avisos iniciales eran del script de caza). Parches Q4/CST exactos y Mindlin al 99,2 % de viga+cortante también fijados en tests.

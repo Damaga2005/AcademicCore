@@ -226,6 +226,24 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
   resuelve (404 en papers y claves).
 - Sin incorporaciones. Las rondas 8–12 ya minaron 2022–2026 con texto
   extraíble; 2021/2019 quedan pendientes de un OCR que el entorno no ofrece.
+## Decimoquinta ronda: GATE 2021 con OCR instalado (RapidOCR)
+
+- Instalado RapidOCR (onnxruntime) en el entorno y OCR de los papers
+  escaneados EC/AE 2021 completos (74 páginas), con barrido por palabras
+  clave. La clave EC 2021 también está escaneada: su rango de Q55 se leyó
+  por OCR y se cruzó con la física (amplitud pico √2·E_rms dentro del rango;
+  el valor eficaz, fuera).
+- Incorporados 4 casos con entradas de motor directas (EC Q55 campo de
+  antena pico —con `electric_field_amplitude_from_directive_gain` nueva—;
+  AE Q8 propelente quemado —nueva—, Q25 velocidad circular y Q44 Isp de
+  tobera con las entradas existentes). Descartados en el barrido: EC Q34
+  (código válido entre opciones: exigiría derivar la matriz de paridad de
+  los pares dados en el test o una entrada a medida), AE Q26/Q45/Q46
+  (control/turbomaquinaria fuera de alcance o sin entrada).
+- Sin promociones ni cambios de inventario: los ítems ya eran OFICIAL
+  (AM-02, AM-12, AM-13) o sin ítem propio (EC Q55), y la evidencia es de
+  fichero único. Detalle y SHA256 en
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2021.md`.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

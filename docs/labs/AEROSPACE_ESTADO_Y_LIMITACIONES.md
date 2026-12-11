@@ -374,6 +374,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Los dos «fallos» iniciales de la caza eran del propio script (campo inexistente y métrica relativa sobre un GDL casi nulo, y una cercha mecanismo mal planteada que el motor rechaza correctamente como singular): quedan como tests de regresión en 'test_aero_hunt_regression.py', no como cambios de motor. Se añaden además patch tests exactos de Q4/CST y voladizo de Mindlin al 99,2 % de la teoría de viga+cortante.
 - Sin cambios de motor ni de inventario (64 ítems, 14 pendientes; NO CERTIFICADO).
 
+### Ampliación 28 (2026-12-11): validación oficial GATE 2021 con OCR (ronda 15)
+
+- Instalado RapidOCR y barridos los papers escaneados EC/AE 2021 completos (74 páginas): 4 casos incorporados con el motor (campo de antena pico EC Q55, propelente quemado AE Q8, velocidad circular AE Q25 e Isp de tobera AE Q44), con claves cruzadas (EC por OCR de su clave escaneada con contraste pico/eficaz; AE por texto).
+- Entradas nuevas: `electric_field_amplitude_from_directive_gain` (antennas) y `propellant_mass_burned` (rocket). Sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+- Lo evaluado sinenconstruir de la capa 26 sigue igual: MoC local, efemérides embebidas/IAU2000, palanca flexible y cierre de grieta (motivos allí).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
