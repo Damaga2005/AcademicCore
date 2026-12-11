@@ -565,6 +565,132 @@ def deep_space_margin_db(*, tx_power_dbw: object, tx_diameter_m: object, tx_effi
     cn0 = ctx.subtract(ctx.subtract(ctx.subtract(ctx.add(eirp, gt), fspl), lm), k_dbw_per_k_hz())
     return DeepSpaceMargin(gain_db, eirp, fspl, cn0, ctx.subtract(cn0, req))
 
+@dataclass(frozen=True)
+class RegenerativeBudget:
+    uplink_modcod_name: str | None
+    uplink_rate_bps: Decimal
+    downlink_cn0_dbhz: Decimal
+    downlink_esno_db: Decimal
+    downlink_modcod_name: str | None
+    delivered_rate_bps: Decimal
+    uplink_margin_db: Decimal | None
+    downlink_margin_db: Decimal | None
+    bottleneck: str
+
+
+def regenerative_transponder_budget(*, symbol_rate_msps: object, rolloff: object,
+                                    uplink_esno_db: object, link_margin_db: object = 0,
+                                    downlink_sat_eirp_dbw: object,
+                                    downlink_distance_km: object,
+                                    downlink_frequency_ghz: object,
+                                    earth_g_over_t_dbk: object) -> RegenerativeBudget:
+    """Cadena regenerativa end-to-end: demodulación a bordo (selección ACM por
+    la Es/N0 de subida dada), regeneración de los bits con el MODCOD de subida
+    y remodulación en bajada con su propio presupuesto (EIRP del satélite,
+    FSPL, G/T terrena). La tasa entregada es el mínimo de ambos enlaces en
+    eficiencia espectral (misma tasa de símbolos); el cuello de botella se
+    declara. Sin MODCOD viable en un enlace, tasa entregada cero en ese
+    cuello (nunca recortada)."""
+    rs_msps = _pos(symbol_rate_msps, "tasa de símbolos")
+    alpha = _dec(rolloff, "rolloff")
+    if alpha < 0 or alpha > 1:
+        raise _fail(ControlStatus.INVALID, "rolloff en [0, 1]")
+    up_esno = _dec(uplink_esno_db, "Es/N0 de subida")
+    margin = _nonneg(link_margin_db, "margen de enlace")
+    eirp_sat = _dec(downlink_sat_eirp_dbw, "EIRP del satélite (bajada)")
+    d_km = _pos(downlink_distance_km, "distancia de bajada")
+    f_ghz = _pos(downlink_frequency_ghz, "frecuencia de bajada")
+    gt = _dec(earth_g_over_t_dbk, "G/T terrena")
+    ctx = make_context()
+    rs_sym = ctx.divide(ctx.multiply(rs_msps, _MHZ), ctx.add(1, alpha))
+    up_sel = acm_select_modcod(available_esno_db=up_esno, link_margin_db=margin)
+    fspl = _fspl_db(ctx.multiply(d_km, _KM), ctx.multiply(f_ghz, _GHZ))
+    cn0_down = ctx.subtract(ctx.add(ctx.subtract(eirp_sat, fspl), gt),
+                            k_dbw_per_k_hz())
+    esno_down = ctx.subtract(cn0_down, to_db10(rs_sym))
+    down_sel = acm_select_modcod(available_esno_db=esno_down, link_margin_db=margin)
+    if up_sel.modcod is None or down_sel.modcod is None:
+        bottleneck = "uplink" if up_sel.modcod is None else "downlink"
+        return RegenerativeBudget(
+            None if up_sel.modcod is None else up_sel.modcod.name,
+            Decimal(0), cn0_down, esno_down,
+            None if down_sel.modcod is None else down_sel.modcod.name,
+            Decimal(0), up_sel.effective_margin_db, down_sel.effective_margin_db,
+            bottleneck)
+    eta_up = up_sel.modcod.spectral_efficiency_bps_per_symbol
+    eta_down = down_sel.modcod.spectral_efficiency_bps_per_symbol
+    rate_up = ctx.multiply(eta_up, rs_sym)
+    rate_down = ctx.multiply(eta_down, rs_sym)
+    if eta_up < eta_down:
+        bottleneck, delivered = "uplink", rate_up
+    elif eta_down < eta_up:
+        bottleneck, delivered = "downlink", rate_down
+    else:
+        bottleneck, delivered = "equal", rate_up
+    return RegenerativeBudget(up_sel.modcod.name, rate_up, cn0_down, esno_down,
+                              down_sel.modcod.name, delivered,
+                              up_sel.effective_margin_db,
+                              down_sel.effective_margin_db, bottleneck)
+
+@dataclass(frozen=True)
+class AcmProfile:
+    """Perfil ACM versionado (AE-TEL-003 básico): pincha la tabla MODCOD
+    embebida con su procedencia normativa y la política de selección
+    (margen e histéresis declarados del perfil, no de la norma)."""
+
+    name: str
+    version: str
+    provenance: str
+    hysteresis_db: Decimal
+    link_margin_db: Decimal
+
+    def __post_init__(self):
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise _fail(ControlStatus.INVALID, "perfil ACM: nombre no vacío")
+        _text(self.version, "versión del perfil") if False else None
+        if not isinstance(self.version, str) or not self.version.strip():
+            raise _fail(ControlStatus.INVALID, "versión del perfil no vacía")
+        if not isinstance(self.provenance, str) or not self.provenance.strip():
+            raise _fail(ControlStatus.INVALID, "procedencia del perfil no vacía")
+        _nonneg(self.hysteresis_db, "histéresis del perfil")
+        _nonneg(self.link_margin_db, "margen del perfil")
+
+
+_ACM_PROFILES_CACHE = None
+
+
+def _acm_profiles():
+    global _ACM_PROFILES_CACHE
+    if _ACM_PROFILES_CACHE is None:
+        _ACM_PROFILES_CACHE = {
+            "dvb-s2x-tr102376-2-v1.2.1": AcmProfile(
+                "dvb-s2x-tr102376-2-v1.2.1", "ETSI TR 102 376-2 V1.2.1 Table 1",
+                DVBS2X_MODCOD_PROVENANCE, Decimal("0.5"), Decimal("1.0")),
+        }
+    return _ACM_PROFILES_CACHE
+
+
+def acm_profile(name: object) -> AcmProfile:
+    profiles = _acm_profiles()
+    if not isinstance(name, str) or name not in profiles:
+        raise _fail(ControlStatus.INVALID, f"perfil ACM desconocido: {name!r}")
+    return profiles[name]
+
+
+def acm_select_with_profile(*, available_esno_db: object, profile_name: object,
+                            previous_modcod_name: object = None) -> AcmSelection:
+    """Selección ACM bajo un perfil versionado: sin MODCOD previo, selección
+    directa con el margen del perfil; con previo, histéresis del perfil."""
+    prof = acm_profile(profile_name)
+    if previous_modcod_name is None:
+        return acm_select_modcod(available_esno_db=available_esno_db,
+                                 link_margin_db=prof.link_margin_db)
+    return acm_select_with_hysteresis(
+        available_esno_db=available_esno_db,
+        previous_modcod_name=previous_modcod_name,
+        link_margin_db=prof.link_margin_db,
+        hysteresis_db=prof.hysteresis_db)
+
 
 def required_eirp_for_cn0_dbhz(*, required_cn0_dbhz: object, rx_g_over_t_dbk: object,
                                distance_km: object, frequency_ghz: object,

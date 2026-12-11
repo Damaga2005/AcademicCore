@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 11432,
+      "bytes": 11926,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "2297e593f178ea4edbccf3417e16dba306460156b5e92a3da6d06fc08588c03c",
+      "sha256": "f748cf992ba7e6b4a4954d54b4a723ee6e13b55e43212a002da228808895340f",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 59569,
+      "bytes": 61761,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "9751172dce5218acc8152ee2c26e3e7e0d8111a6c75e78c5aaceb0b53b33848f",
+      "sha256": "4591546faab842d88f014ba49b3eac16afa07989e1b3960b408eb082743b4edb",
       "source_id": "estado-limitaciones"
     },
     {
       "bytes": 114764,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "cd26b68470bf6169eb87c974ac54f7634062fbab4c886ba8822705c000c22134",
+      "sha256": "812a45f41ad76cf777ba23a012226c0b25efffbcb1194a44dce1a21f28736032",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -329,14 +329,15 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`forward_budget` + ACM + FSOC; cadena fuente→red y regenerativo: no",
+      "evidence": "`forward_budget` + ACM + FSOC; cadena fuente→red y cadena regenerativa end-to-end `regenerative_transponder_budget` con ACM en ambos enlaces y cuello declarado (capa 57)",
       "evidence_paths": [],
       "evidence_refs": [
-        "forward_budget"
+        "forward_budget",
+        "regenerative_transponder_budget"
       ],
       "req_id": "AE-TEL-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada",
@@ -347,12 +348,14 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfiles versionados completos: no",
+      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "acm_select_with_profile"
+      ],
       "req_id": "AE-TEL-003",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "C/I adyacente (EN-20), disponibilidad por lluvia UIT (A-03, ORACULO)",
@@ -363,38 +366,45 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Presupuesto FSOC (capa 3); PAT/apuntado fino: no",
-      "evidence_paths": [],
-      "evidence_refs": [],
-      "req_id": "AE-OPT-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
-    },
-    {
-      "evidence": "Solver de pseudodistancias y DOP (satcom); fusión GNSS/INS: no",
-      "evidence_paths": [],
-      "evidence_refs": [],
-      "req_id": "AE-GNSS-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
-    },
-    {
-      "evidence": "Sin routing/DTN/QoS (solo latencias y acceso múltiple de capa física)",
-      "evidence_paths": [],
-      "evidence_refs": [],
-      "req_id": "AE-NET-001",
-      "status": "AUSENTE",
-      "status_code": "absent"
-    },
-    {
-      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); scheduling: no",
+      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo PAT fino: no",
       "evidence_paths": [],
       "evidence_refs": [
-        "ground.py"
+        "optical_pat_budget"
+      ],
+      "req_id": "AE-OPT-001",
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
+    },
+    {
+      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D completo: no",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "gnss_ins_fusion"
+      ],
+      "req_id": "AE-GNSS-001",
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
+    },
+    {
+      "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57); QoS/prioridades: no",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "dtn_route_bundles"
+      ],
+      "req_id": "AE-NET-001",
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
+    },
+    {
+      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57)",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "ground.py",
+        "contact_schedule"
       ],
       "req_id": "AE-GND-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Sin timeline de operaciones ni telemetría/telecomando simulado",
@@ -468,11 +478,11 @@
   "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
   "summary": {
     "by_status_code": {
-      "absent": 2,
-      "basic": 14,
+      "absent": 1,
+      "basic": 20,
       "implemented": 5,
       "oracle": 3,
-      "partial": 11
+      "partial": 6
     },
     "total": 35
   }

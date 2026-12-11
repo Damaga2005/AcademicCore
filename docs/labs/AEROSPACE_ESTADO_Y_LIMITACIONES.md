@@ -436,6 +436,20 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 58 (2026-12-11): Oleada 3 (2ª parte) — PAT, fusión GNSS/INS y perfiles ACM
+
+- 'optical_pat_budget' (AE-OPT-001 básico): pérdida de apuntamiento parabólica 12·(θ/θ3dB)² con sesgo+jitter RSS y tiempo de adquisición por barrido del cono de incertidumbre; validado a mano (1,5 dB, 100 posiciones, 10 s). El lazo PAT fino/turbulencia queda fuera, declarado.
+- 'gnss_ins_fusion' (AE-GNSS-001 básico): Kalman 1D [posición, velocidad, sesgo] con predicción INS y fixes GNSS periódicos; error RMS 0,27 m frente a 90,9 m de la INS sola en el escenario de test y sesgo estimado a 7,5e-4 m/s². INS 3D completo: no.
+- 'acm_profile'/'acm_select_with_profile' (AE-TEL-003 básico): perfil versionado DVB-S2X (ETSI TR 102 376-2 V1.2.1) con margen e histéresis declarados del perfil. Resto de estándares: no.
+- Solvers 'optical_pat', 'gnss_ins' y 'acm_profile_select' en «Misión y sistemas». AE-OPT-001, AE-GNSS-001 y AE-TEL-003 pasan a IMPLEMENTADO (básico) con límites escritos. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
+### Ampliación 57 (2026-12-11): Oleada 3 (1ª parte) — cadena regenerativa, contactos y DTN
+
+- 'regenerative_transponder_budget' (satcom): demodulación a bordo con selección ACM DVB-S2X de subida, regeneración y remodulación de bajada con presupuesto propio (EIRP/FSPL/G-T); tasa entregada = mínimo de enlaces con cuello declarado y cero si un enlace no tiene MODCOD viable. Validado contra C/N0 recomputado en float.
+- 'contact_schedule' (AE-GND-001): planificador greedy por prioridad sin solapes de estación/satélite sobre ventanas como datos (la geometría sigue en `ground`), con completaciones y volumen no programado explícitos.
+- 'dtn_route_bundles' (AE-NET-001 básico): store-and-forward con llegada más temprana temporal, serialización por contacto, TTL y límite de saltos; QoS/prioridades quedan fuera.
+- Solvers 'regen_budget', 'contact_sched' y 'dtn_route' en «Misión y sistemas». AE-TEL-001, AE-GND-001 y AE-NET-001 pasan a IMPLEMENTADO (básico) con límites escritos. Segunda mitad de la oleada (PAT, fusión GNSS/INS, perfiles versionados): capa siguiente. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 56 (2026-12-11): ronda 27, cursos con solución ya incorporados o sin cierre contra el motor
 
 - ASU MAE462 Lectures 8–9 re-descargadas: su ejemplo combinado i+Ω es la evidencia ya existente de AM-04b y el bielíptico la de AM-09; la teoría de reparto óptimo no trae numérico nuevo para AM-16.
