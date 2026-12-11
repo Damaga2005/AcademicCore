@@ -1,12 +1,16 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
-> **Estado**: IMPLEMENTADO; certificación pendiente de reconciliación (ver `SIGNALS_LAB.md` §Estado: 91/91 y 127/127 son snapshots históricos, no recuento vigente).  
+> **Estado**: núcleo de señales implementado; cobertura global parcial y sin certificación de familia (véase `SIGNALS_LAB.md` §§34–41).  
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
 > **Suite de pruebas**: 186 pruebas en `tests/test_signals*.py` (14 ficheros) pasaron en local en 2026-10-23; sin CI remoto. No se publica un total vigente.  
-> **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918) y *Transmissió de Senyals (TRS)* (230914), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
+> **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
 
 ---
+
+## Auditoría documental 2026-12-11
+
+La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las 186 pruebas indicadas más abajo son un resultado local histórico de 2026-10-23, no un total vigente. La UI actual tiene 12 pestañas; los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
 
 ## 1. Principios Arquitectónicos y Reglas de Implementación
 
@@ -35,7 +39,7 @@ Para auditar y revisar este laboratorio de forma rigurosa, se deben considerar l
 
 ## 2. Inventario Exhaustivo Módulo por Módulo (`domain/circuits/signals/`)
 
-A continuación se detalla cada uno de los **22 módulos de dominio** en `src/academic_core/domain/circuits/signals/`, sin omitir ninguna función ni clase:
+A continuación se detalla cada uno de los **25 apartados de módulos de dominio** en `src/academic_core/domain/circuits/signals/`, sin omitir ninguna función ni clase:
 
 ### 2.1 `model.py` — Estructuras Fundamentales de Señal y Eje
 - **`SignalKind(str, Enum)`**: Tipos canónicos de señal:
@@ -311,7 +315,7 @@ signals = app.signals
 ## 4. Panel de Interfaz de Usuario y Motor Gráfico de Alta Fidelidad
 
 ### 4.1 Catálogo de los 16 Motores Gráficos Especializados (`src/academic_core/ui/signals_plots.py`)
-Para garantizar que **el 100% de las gráficas de teoría, exámenes y ejercicios prácticos** (tanto de Senyals i Sistemes como de Transmissió de Senyals) se puedan representar con calidad de publicación, antialiasing subpíxel y sin dependencias pesadas (cero dependencias de matplotlib), el laboratorio implementa 16 widgets nativos (`QPainter`) y 16 exportadores vectoriales SVG independientes:
+El catálogo actual contiene 16 widgets nativos (`QPainter`) y 16 exportadores vectoriales SVG independientes. Es una cobertura visual amplia, pero no equivale a demostrar que el 100% de las figuras de cualquier asignatura o examen esté cubierto:
 
 1. **`PoleZeroPlotWidget` / `export_pole_zero_svg`**: Plano complejo $Z$ y $s$, círculo unidad, polos, ceros, multiplicidades y sombreado general de ROC.
 2. **`StemPlotWidget` / `export_stem_svg`**: Gráfico discreto *stem-and-leaf* multiserie ($x[n], h[n], y[n]$) con envolvente continua.
@@ -355,7 +359,7 @@ Para garantizar que **el 100% de las gráficas de teoría, exámenes y ejercicio
     - Líneas guía del piso de ruido térmico $N_{\text{floor}}$ y umbral de sensibilidad del receptor $P_{\text{sens}}$.
     - Acotación visual del Margen de Desvanecimiento (Fade Margin), resaltado en verde (enlace viable) o rojo (no viable).
 
-### 4.2 Panel Interactivo de 10 Módulos (`SignalsLabPanel`)
+### 4.2 Panel Interactivo de 12 pestañas (`SignalsLabPanel`)
 Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/ui/signals_lab.py), cuenta con divisor responsive `QSplitter` en cada pestaña con controles a la izquierda, pestañas gráficas especializadas en la parte superior derecha y el informe analítico inferior:
 1. **1. Muestreo y Aliasing**: Muestras $x[n]$ con envolvente continua y espectro replicado $X_s(f)$ con detección de aliasing.
 2. **2. Sistemas LTI y Plano Z**: Diagrama de polos/ceros/ROC en plano Z y diagrama de Bode de magnitud y fase.
@@ -364,15 +368,17 @@ Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/D
 5. **5. Radar y Filtro Adaptado**: Pico de correlación cruzada $r_{xy}[\tau]$ y espectrograma STFT 2D del eco recibido.
 6. **6. Cuantización ADC y SQNR**: Curva escalera de cuantización $Q(x)$, diente de sierra del error $e(x)$ y telemetría de bits/SQNR.
 7. **7. Modulación y FDM**: Distribución de portadoras, anchos de banda, bandas de guarda y verificación gráfica de colisiones espectrales.
-8. **8. TRS: Constelaciones I/Q y BER**: Selector interactivo de modulaciones (BPSK a 64-QAM), simulación estocástica del canal AWGN y curvas waterfall de BER vs $E_b/N_0$ con el límite de Shannon.
-9. **9. TRS: Banda Base y Ojo**: Generación de códigos de línea (NRZ, RZ, Manchester, AMI), pulsos Nyquist (RC y RRC) y visualización del Diagrama de Ojo con márgenes de ruido y jitter.
-10. **10. TRS: Ruido y Enlace RF**: Cascada de Friis multietapa, cálculo exhaustivo del balance de enlace (EIRP, pérdidas de trayectoria, sensibilidad, margen) y Carta de Smith RF para adaptación.
+8. **8. Comunicaciones digitales: Constelaciones I/Q y BER**: Selector interactivo de modulaciones (BPSK a 64-QAM), simulación estocástica del canal AWGN y curvas waterfall de BER vs $E_b/N_0$ con el límite de Shannon.
+9. **9. Comunicaciones digitales: Banda Base y Ojo**: Generación de códigos de línea (NRZ, RZ, Manchester, AMI), pulsos Nyquist (RC y RRC) y visualización del Diagrama de Ojo con márgenes de ruido y jitter.
+10. **10. Comunicaciones: Ruido y Enlace RF**: Cascada de Friis multietapa, cálculo exhaustivo del balance de enlace (EIRP, pérdidas de trayectoria, sensibilidad, margen) y Carta de Smith RF para adaptación.
+11. **11. Laboratorio Acústico y Audio Real**: WAV, tonos/chirp/ruido, aliasing audible, cuantización/dither, filtros, DTMF y reproducción.
+12. **12. Síntesis de Fourier y Gibbs**: síntesis por armónicos, ventanas/suavizado, sobreoscilación de Gibbs y demostrador de incertidumbre de Gabor.
 
 ---
 
 ## 5. Batería Completa de Verificación y Auditoría
 
-La totalidad de los 40 problemas de examen de referencia (`ES-01` a `ES-40`), la suite analítica completa de SIS y los nuevos módulos de Transmissió de Senyals (TRS) se auditan automáticamente mediante pytest.
+Las suites disponibles contienen casos de aceptación de exámenes, análisis de SIS, comunicaciones y módulos gráficos. La existencia de identificadores ES-01…ES-40 no significa que los 40 casos estén actualmente certificados; véase la reconciliación de §§34–41 de la especificación maestra.
 
 ### Ejecución de las Pruebas:
 Para reproducir la verificación completa, ejecute el siguiente comando en el terminal:
@@ -401,7 +407,7 @@ tests\test_signals_exhaustive_audit.py ......................            [100%]
 ============================= 127 passed in 3.84s =============================
 ```
 
-**127 de 127 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico, fidelidad gráfica y cobertura exhaustiva tanto para *Senyals i Sistemes* como para *Transmissió de Senyals (TRS)* en AcademicCore.
+**Snapshot histórico: 127 de 127 pruebas superadas** en esa ejecución. No acredita cobertura exhaustiva ni es un resultado vigente; la auditoría documental de 2026-12-11 no ha ejecutado la suite.
 
 ---
 
