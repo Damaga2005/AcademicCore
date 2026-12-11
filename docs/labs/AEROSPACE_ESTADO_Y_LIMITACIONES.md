@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 50 (2026-12-11): ronda 22, par ISRO ICRB 2025 localizado sin coincidencia de alcance
+
+- Localizado el primer par oficial completo fuera de GATE: QP Set A + clave final revisada del Scientist/Engineer SC 2025 (ISRO ICRB:02(EMC):2025, escrito 26-10-2025), con SHA256 de ambos PDF en BUSQUEDA (ronda 22).
+- Candidatas cruzadas con clave y descartadas por alcance exacto: Electronics Q22 (Friis paso único, no el presupuesto completo de EN-05 y sin función de motor desde A_e sin frecuencia), Q57 (Shannon directo, PH-02 ya OFICIAL, no la inversa PH-02c), Mechanical Q17 (Tsiolkovsky ideal, no el `launch_budget` de AM-17) y Q31 (coast del booster, ni AM-17 ni AS-25).
+- 0 promociones; puertas NO CERTIFICADO (14 + 51), sin cambios de inventario.
+
 ### Ampliación 49 (2026-12-11): globo con huella/terminador y descarga AP8/AE8 intentada
 
 - Globo 3D: círculo de huella de cobertura desde la altitud del punto inicial de la trayectoria (Tierra esférica declarada) y terminador día/noche desde la dirección solar real (`ground.sun_position`, Meeus baja precisión) para el JD de ejemplo; arrastre y track del resultado se mantienen.

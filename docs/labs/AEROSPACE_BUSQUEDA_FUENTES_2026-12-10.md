@@ -354,6 +354,45 @@ también sin DNS (fallo `getaddrinfo` en los tres, 2026-12-11).
 - NASA OMNIWeb: sin enlaces directos a datos AP8/AE8 en la portada (solo ModelWeb/CCMC).
 - - NASA CCMC (ModelWeb): la página de modelos no enlaza ficheros de datos AP8/AE8 descargables (solo formularios de ejecución web).
 - Conclusión: los coeficientes AP8/AE8 permanecen EXTERNOS por diseño (interfaz de la capa 48 lista para consumir tablas suministradas con procedencia); no se embeben datos de terceros sin fuente oficial descargable ni se inventan coeficientes.
+## Vigesimosegunda ronda (2026-12-11): primer par QP+AK oficial ISRO localizado (ICRB 02(EMC):2025), sin coincidencias de alcance pendiente
+
+Las páginas detalle de ISRO Careers enlazan por fin el par completo del
+examen Scientist/Engineer SC 2025 (escrito 26-10-2025, post codes BE001/
+BE001A Electronics y BE002 Mechanical):
+
+- QP Set A Electronics (44 pp., bilingüe):
+  `.../2026/August/ELECTRONICS_2025_27082026.pdf`, SHA256
+  `bdde70d65b135cebfa48548d382387e385e83f828bc3823cf748a928f6fbb50e`.
+- Clave final revisada Electronics (tras objeciones, 15-05-2026), SHA256
+  `16871c420a5a30ee396dc0b06977128dc5dedb0b76664475f13161c2bc85841b`.
+- QP Mechanical 2025, SHA256
+  `107464091bc78802ec50e6c3cdfc3cdcaa9e6876b1d70c4a0042b32af80e9343`;
+  clave revisada, SHA256
+  `50ca07b06084cd455eab0286b56c0b534ab5deee6f9e08801f08d869c3a8c000`.
+
+Candidatas contrastadas (enunciado completo + clave cruzada), ninguna
+promociona un pendiente por alcance exacto:
+
+- **Electronics Q22** (Friis con área efectiva 10 m² a 40000 km, 2 W,
+  17 dBi): la clave revisada da (c) −133 dBW, que coincide con
+  P_r = P_t·G_t·A_e/(4πd²). Pero es un solo paso de potencia recibida, sin
+  BW/T/BER/tasa: no cubre el presupuesto completo de EN-05, y el motor no
+  tiene función directa P_r(EIRP, A_e, d) sin frecuencia (que el enunciado
+  no da). Se anota para EN-01 (ya OFICIAL), no promociona EN-05.
+- **Electronics Q57** (Shannon, 3 kHz, SNR 30 dB): clave (a) ~30 kbps,
+  coherente con 29,9 kbps del motor. Es capacidad directa —ya OFICIAL en
+  PH-02— y no la inversa por eficiencia de PH-02c.
+- **Mechanical Q17** (inversión de Tsiolkovsky: Δv=2 km/s en 50 s con
+  ṁ=100 kg/s desde 10000 kg): clave (a) 2886 m/s. AM-17 es
+  `launch_budget` (velocidad orbital ± rotación del sitio + pérdidas
+  dadas), que este enunciado ideal no ejercita.
+- **Mechanical Q31** (altura máxima y tiempo del booster separado):
+  clave (d) 3,125 km y 45 s. Cinemática de coast sin Δv ni pérdidas de
+  giro: no es AM-17 ni AS-25.
+
+**0 promociones.** El par ISRO queda como fuente oficial localizada y
+minada para estos alcances; se reutilizará en rondas futuras si aparecen
+preguntas de presupuesto completo.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

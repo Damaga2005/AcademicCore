@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ronda 22, par ISRO ICRB 2025 localizado sin promociones (50ª capa)
+
+- Primer par QP+AK oficial no-GATE localizado (ISRO Scientist/Engineer SC 2025, Electronics/Mechanical, con SHA256), minado contra EN-05/EN-10/PH-01/PH-02c/AM-16/AM-17: Q22/Q57/Q17/Q31 verificadas contra clave pero fuera del alcance pendiente exacto.
+- 0 promociones regla 11; inventarios intactos (NO CERTIFICADO, 14 + 51).
+
 ## 2026-12-11 — AerospaceLab: globo con huella y terminador; AP8/AE8 externos documentados (49ª capa)
 
 - Globo: huella de cobertura y terminador solar (dirección real de `ground.sun_position`) sobre el wireframe ortográfico interactivo.
