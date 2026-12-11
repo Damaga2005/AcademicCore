@@ -440,7 +440,7 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 
 - 'system_model.py': modelo común de misión versionado (cuerpo canónico, marco del conjunto cerrado ECI/ORBITAL, epoch JD gregoriano, SI Decimal), requisitos AE-* fail-closed sin evidencia no hay IMPLEMENTADO (§9.31), procedencia con SHA256 y rollup integrado masa/potencia/datos/térmico/Δv/enlace con `ready` fail-closed.
 - 'tools/aero_spec_matrix.py' genera 'docs/labs/AEROSPACE_SPEC_MATRIX.json' desde la reconciliación (35 requisitos, estados normalizados, rutas de evidencia) con registro de procedencia SHA256 de artefactos del repo; test que regenera y compara, comprueba rutas y rehashes.
-- Cierre documentado en la reconciliación: contratos, estado por commit (09c30a48 base, 39, 40, 41) y deuda de CI (run 48876883247 en main: jobs no arrancados por billing/spending limit de GitHub, no fallo de código). Puertas sin cambios: 14 y 51 pendientes, NO CERTIFICADO. Las oleadas 1–6 siguen abiertas.
+- Cierre documentado en la reconciliación: contratos, estado por commit (09c30a48 base, 39, 40, 41) y sin CI disponible (run 48876883247 en main: jobs no arrancados por billing/spending limit de GitHub, no fallo de código). Puertas sin cambios: 14 y 51 pendientes, NO CERTIFICADO. Las oleadas 1–6 siguen abiertas.
 
 ### Ampliación 40 (2026-12-11): OD secuencial EKF de rangos (AE-ORB-004)
 

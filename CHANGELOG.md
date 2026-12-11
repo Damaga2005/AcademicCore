@@ -4,7 +4,7 @@
 
 - Modelo común de misión (`system_model.py`, AE-SYS-001…004): contratos fail-closed de marco/tiempo/unidades/procedencia y rollup integrado de presupuestos.
 - Matriz requisito–evidencia machine-readable (`AEROSPACE_SPEC_MATRIX.json` generada por `tools/aero_spec_matrix.py`, 35 requisitos con SHA256 de artefactos) y test de reproducibilidad.
-- Cierre de Oleada 0 documentado con estado por commit y deuda de CI remota por billing de GitHub (run 48876883247, jobs no arrancados). Puertas sin cambios (14 y 51 pendientes); oleadas 1–6 abiertas.
+- Cierre de Oleada 0 documentado con estado por commit y sin CI remota disponible por billing de GitHub (run 48876883247, jobs no arrancados). Puertas sin cambios (14 y 51 pendientes); oleadas 1–6 abiertas.
 
 ## 2026-12-11 — AerospaceLab: OD secuencial EKF de rangos (40ª capa)
 

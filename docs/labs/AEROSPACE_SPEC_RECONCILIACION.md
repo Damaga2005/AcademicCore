@@ -84,13 +84,13 @@ declarar funcionalidades completas por documentación. Estado por pieza:
   (pytest dirigido de la capa + `tools/aero_cert_gate.py` y
   `tools/aero_cert_gate_a04_a07.py` con `PYTHONPATH=src`); resultado honesto:
   NO CERTIFICADO en ambas (14 y 51 pendientes), sin cambios por esta capa.
-- **Deuda de CI — bloqueada fuera del repo:** en `main` (`09c30a48`), el run
+- **CI remota: no hay CI disponible en esta cuenta:** en `main` (`09c30a48`), el run
   48876883247 terminó en `failure` con los jobs sin arrancar (2–4 s):
   «The job was not started because recent account payments have failed or
   your spending limit needs to be increased» (billing/spending limit de la
-  cuenta de GitHub). No es un fallo de código: ningún job llegó a ejecutar.
-  Queda como acción manual del titular (regularizar billing); la verificación
-  local equivalente es la del ESTADO de cada capa.
+  cuenta de GitHub). No hay CI que ejecutar ni deuda de código: ningún job
+  llegó a ejecutar. La verificación de la oleada es local (pytest dirigido +
+  gates), como en cada capa del ESTADO.
 - **Estado por commit:** `09c30a48` (base `origin/main` tras PR #78/#79/#80/#81)
   → `ae2b53ce` (capa 39) → `95f9d248` (capa 40) → capa 41 (este cierre).
   La rama `aero/cert-a04-a07` no se pushea sin autorización expresa.
