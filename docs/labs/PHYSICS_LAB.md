@@ -22,8 +22,6 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D10)
 
 ---
 
----
-
 ## 0. Cómo leer este documento
 
 Este documento es una **especificación formal de diseño e ingeniería**, alineada con el estándar de `MATH_LAB.md`, `CIRCUITS_LAB.md` y `SIGNALS_LAB.md`. Define qué problemas físicos resuelve el laboratorio, cómo se formulan matemáticamente, qué pasos de derivación y razonamiento físico se muestran al estudiante, y cómo se verifica cada resultado mediante dos caminos independientes.
