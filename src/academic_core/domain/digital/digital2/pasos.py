@@ -36,7 +36,52 @@ from academic_core.domain.digital.digital2.motor import (
     Simulador,
     Traza,
 )
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.d2.pasos.posicion_fuera_0": "posición {pos} fuera de 0..{n}",
+    "dd.d2.pasos.eventos_paso_paso_admite": "{n} eventos: el paso a paso admite {max_pasos}",
+    "dd.d2.pasos.nivel": "nivel «{nivel}» ({v})",
+    "dd.d2.pasos.no_hay_paso": "no hay paso {i}",
+    "dd.d2.pasos.sigue": "{red} sigue en {despues}",
+    "dd.d2.pasos.estimulo_tenia_declarado_valor": "El estímulo {cond} tenía declarado el valor {valor} en t = {v}.",
+    "dd.d2.pasos.punto_control_puerta_modelo": "Punto de control de la puerta {cond} ({funcion}, modelo de ventana tcd/tpd): con las entradas ({ent}) y su historia, la salida vale {valor}.",
+    "dd.d2.pasos.puerta_calculo_entradas": "La puerta {cond} ({funcion}) calculó {valor} con las entradas ({ent}) {cuando}.",
+    "dd.d2.pasos.cambio_llega_despues_retardo": "El cambio llega {v} después (retardo hacia {valor}).",
+    "dd.d2.pasos.red_tiene_conductor_resolucion": "La red tiene {n} conductor(es) ({txt}); resolución IEEE 1164 = {res}",
+    "dd.d2.pasos.pull_up_queda": ", y con el pull-up queda {v}",
+    "dd.d2.pasos.red_no_cambia_asi": "La red no cambia, así que no se reevalúa ninguna puerta.",
+    "dd.d2.pasos.reevaluan_puertas_leen": "Se reevalúan las puertas que la leen: ",
+    "dd.d2.pasos.anula_cambio_pendiente_previsto": "Se anula el cambio pendiente de {v} a {valor} previsto en t = {v2}: la nueva evaluación lo sustituye (modelo {modelo}).",
+    "dd.d2.pasos.no_hay_paso_2": "no hay paso {i}",
+    "dd.d2.pasos.posicion_fuera_0_2": "posición {pos} fuera de 0..{n}",
+    "dd.d2.pasos.flanco_subida_bajada": "el flanco es de «subida» o de «bajada»",
+    "dd.d2.pasos.red_no_existe": "la red {red} no existe",
+    "dd.d2.pasos.t_actua_estimulo_sobre": "En t = {v} actúa el estímulo {v2} sobre {v3}",
+    "dd.d2.pasos.t_cambia_salida": "En t = {v} cambia la salida de {v2} ({funcion})",
+    "dd.d2.pasos.valor_toma_ahora_vale": "{base}. ¿Qué valor toma {v}? (ahora vale {antes})",
+    "dd.d2.pasos.no_quedan_cambios_predecir": "no quedan cambios por predecir",
+    "dd.d2.pasos.no_valor": "«{valor}» no es un valor ({v})",
+    "dd.d2.pasos.formato": "formato «{formato}» ({v})",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.d2.pasos.a.arrancar_t_0": "al arrancar (t = 0)",
+    "dd.d2.pasos.a.t_cambiar_paso": "en t = {v}, al cambiar {v2} (paso {v3})",
+    "dd.d2.pasos.a.modelo_tplh_tphl": "Modelo {modelo}; tplh = {v}, tphl = {v2}",
+    "dd.d2.pasos.a.drenador_abierto_1_deja": " (drenador abierto: un 1 deja la red en Z)",
+    "dd.d2.pasos.a.entradas": " con entradas ",
+    # añadidas con el convertidor (DL-13 corte 21)
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.d2.pasos.b.t_paso": "t = {v} · paso {v2}: {cambio}",
+    "dd.d2.pasos.b.tcd": ", tcd = {v}",
+    "dd.d2.pasos.b.era": "✘ era {despues}. ",
+}
+registrar(TEXTOS)
 
 NIVELES = ("resumen", "paso", "detallado")
 FORMATOS = ("markdown", "latex", "html")
@@ -45,7 +90,7 @@ _CADA = 256                        # estados guardados para reponer rápido al r
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_STEP: {msg}")
+    return con_detalle(ValidationError(f"INVALID_STEP: {msg}"), msg)
 
 
 @dataclass(frozen=True)
@@ -84,7 +129,7 @@ class Historia:
     def estado(self, pos: int) -> dict[str, str]:
         """Valor de cada red tras procesar ``pos`` eventos (0 = tras el arranque)."""
         if not 0 <= pos <= len(self.pasos):
-            raise _bad(f"posición {pos} fuera de 0..{len(self.pasos)}")
+            raise _bad(_m("dd.d2.pasos.posicion_fuera_0", pos=_v(pos), n=_v(len(self.pasos))))
         base = (pos // _CADA) * _CADA
         if base not in self._estados:
             k = max(b for b in [0, *self._estados] if b <= base)
@@ -118,7 +163,7 @@ def historia(circuito: Circuito, hasta=None, max_pasos: int = MAX_PASOS) -> Hist
     sin_causa = tuple(sim.anulaciones)
     traza = sim.ejecutar(hasta=hasta)
     if len(sim.registro) > max_pasos:
-        raise _bad(f"{len(sim.registro)} eventos: el paso a paso admite {max_pasos}")
+        raise _bad(_m("dd.d2.pasos.eventos_paso_paso_admite", n=_v(len(sim.registro)), max_pasos=_v(max_pasos)))
     indice = {e.seq: k for k, e in enumerate(sim.registro)}
     anul: dict[int, list[Anulacion]] = {}
     for a in sim.anulaciones[len(sin_causa):]:
@@ -150,61 +195,51 @@ def _t(t: Decimal) -> str:
 def explicar(h: Historia, i: int, nivel: str = "paso", nombres: dict | None = None) -> str:
     """Texto del paso ``i`` con plantillas; ``nombres`` traduce ids del motor a rótulos."""
     if nivel not in NIVELES:
-        raise _bad(f"nivel «{nivel}» ({', '.join(NIVELES)})")
+        raise _bad(_m("dd.d2.pasos.nivel", nivel=_v(nivel), v=_v(', '.join(NIVELES))))
     if not 0 <= i < len(h.pasos):
-        raise _bad(f"no hay paso {i}")
+        raise _bad(_m("dd.d2.pasos.no_hay_paso", i=_v(i)))
     p = h.pasos[i]
     N = lambda x: _nombre(x, nombres)
     red, cond = N(p.red), N(p.conductor)
-    cambio = f"{red}: {p.antes} → {p.despues}" if p.cambia else f"{red} sigue en {p.despues}"
-    cab = f"t = {_t(p.t)} · paso {i + 1}: {cambio}"
+    cambio = f"{red}: {p.antes} → {p.despues}" if p.cambia else _m("dd.d2.pasos.sigue", red=_v(red), despues=_v(p.despues))
+    cab = _m("dd.d2.pasos.b.t_paso", v=_v(_t(p.t)), v2=_v(i + 1), cambio=_v(cambio))
     if nivel == "resumen":
         quien = "estímulo" if p.tipo == "estimulo" else (p.funcion or "puerta")
         return f"{cab} ({quien} {cond})"
     lineas = [cab]
     if p.tipo == "estimulo":
-        lineas.append(f"El estímulo {cond} tenía declarado el valor {p.valor} en t = {_t(p.t)}.")
+        lineas.append(_m("dd.d2.pasos.estimulo_tenia_declarado_valor", cond=_v(cond), valor=_v(p.valor), v=_v(_t(p.t))))
     else:
         ent = ", ".join(f"{N(r)}={v}" for r, v in (p.entradas or ()))
         if p.tipo == "control":
-            lineas.append(f"Punto de control de la puerta {cond} ({p.funcion}, modelo de "
-                          f"ventana tcd/tpd): con las entradas ({ent}) y su historia, la salida "
-                          f"vale {p.valor}.")
+            lineas.append(_m("dd.d2.pasos.punto_control_puerta_modelo", cond=_v(cond), funcion=_v(p.funcion), ent=_v(ent), valor=_v(p.valor)))
         else:
-            cuando = ("al arrancar (t = 0)" if p.causa is None
-                      else f"en t = {_t(p.programado)}, al cambiar "
-                           f"{N(h.pasos[p.causa].red)} (paso {p.causa + 1})")
-            lineas.append(f"La puerta {cond} ({p.funcion}) calculó {p.valor} con las entradas "
-                          f"({ent}) {cuando}.")
+            cuando = (_m("dd.d2.pasos.a.arrancar_t_0") if p.causa is None
+                      else _m("dd.d2.pasos.a.t_cambiar_paso", v=_v(_t(p.programado)), v2=_v(N(h.pasos[p.causa].red)), v3=_v(p.causa + 1)))
+            lineas.append(_m("dd.d2.pasos.puerta_calculo_entradas", cond=_v(cond), funcion=_v(p.funcion), valor=_v(p.valor), ent=_v(ent), cuando=_v(cuando)))
             d = p.t - (p.programado or Decimal(0))
-            lineas.append(f"El cambio llega {_t(d)} después (retardo hacia {p.valor}).")
+            lineas.append(_m("dd.d2.pasos.cambio_llega_despues_retardo", v=_v(_t(d)), valor=_v(p.valor)))
     if nivel == "detallado":
         g = h.circuito.puertas.get(p.conductor)
         if g is not None:
-            lineas.append(f"Modelo {g.modelo}; tplh = {_t(g.tplh)}, tphl = {_t(g.tphl)}"
-                          + (f", tcd = {_t(g.tcd)}" if g.tcd is not None else "")
-                          + (" (drenador abierto: un 1 deja la red en Z)" if g.od else "") + ".")
+            lineas.append(_junto(_m("dd.d2.pasos.a.modelo_tplh_tphl", modelo=_v(g.modelo), v=_v(_t(g.tplh)), v2=_v(_t(g.tphl))), _m("dd.d2.pasos.b.tcd", v=_v(_t(g.tcd))) if g.tcd is not None else "", _m("dd.d2.pasos.a.drenador_abierto_1_deja") if g.od else "", "."))
         conductores = h.circuito.conductores(p.red)
         if len(conductores) > 1 or p.red in h.circuito.pullups or p.valor != p.despues:
             est = h.estado(i + 1)
             aportes = _aportes(h, i)
             txt = ", ".join(f"{N(c)}={aportes.get(c, '?')}" for c in conductores)
             res = V.resolver([aportes[c] for c in conductores if c in aportes])
-            lineas.append(f"La red tiene {len(conductores)} conductor(es) ({txt}); "
-                          f"resolución IEEE 1164 = {res}"
-                          + (f", y con el pull-up queda {est[p.red]}" if p.red in h.circuito.pullups
-                             and res == "Z" else "") + ".")
+            lineas.append(_junto(_m("dd.d2.pasos.red_tiene_conductor_resolucion", n=_v(len(conductores)), txt=_v(txt), res=_v(res)), _m("dd.d2.pasos.pull_up_queda", v=_v(est[p.red])) if p.red in h.circuito.pullups
+                             and res == "Z" else "", "."))
         if not p.cambia:
-            lineas.append("La red no cambia, así que no se reevalúa ninguna puerta.")
+            lineas.append(_m("dd.d2.pasos.red_no_cambia_asi"))
         else:
             lect = sorted(g.id for g in h.circuito.puertas.values() if p.red in g.entradas)
             if lect:
-                lineas.append("Se reevalúan las puertas que la leen: " + ", ".join(map(N, lect)) + ".")
+                lineas.append(_junto(_m("dd.d2.pasos.reevaluan_puertas_leen"), ", ".join(map(N, lect)), "."))
         for a in p.anuladas:
-            lineas.append(f"Se anula el cambio pendiente de {N(a.conductor)} a {a.valor} "
-                          f"previsto en t = {_t(a.previsto)}: la nueva evaluación lo sustituye "
-                          f"(modelo {h.circuito.puertas[a.conductor].modelo}).")
-    return "\n".join(lineas)
+            lineas.append(_m("dd.d2.pasos.anula_cambio_pendiente_previsto", v=_v(N(a.conductor)), valor=_v(a.valor), v2=_v(_t(a.previsto)), modelo=_v(h.circuito.puertas[a.conductor].modelo)))
+    return _lineas(lineas)
 
 
 def _aportes(h: Historia, i: int) -> dict[str, str]:
@@ -225,7 +260,7 @@ class Camino:
 
 def camino_causal(h: Historia, i: int) -> Camino:
     if not 0 <= i < len(h.pasos):
-        raise _bad(f"no hay paso {i}")
+        raise _bad(_m("dd.d2.pasos.no_hay_paso_2", i=_v(i)))
     cadena, k, vistos = [], i, set()
     while k is not None and k not in vistos:
         vistos.add(k)
@@ -258,7 +293,7 @@ class Reproductor:
 
     def ir(self, pos: int) -> int:
         if not 0 <= pos <= len(self.h):
-            raise _bad(f"posición {pos} fuera de 0..{len(self.h)}")
+            raise _bad(_m("dd.d2.pasos.posicion_fuera_0_2", pos=_v(pos), n=_v(len(self.h))))
         self.pos = pos
         return pos
 
@@ -315,7 +350,7 @@ class Reproductor:
     def hasta_flanco(self, red: str, sentido: str = "subida") -> bool:
         self._red(red)
         if sentido not in ("subida", "bajada"):
-            raise _bad("el flanco es de «subida» o de «bajada»")
+            raise _bad(_m("dd.d2.pasos.flanco_subida_bajada"))
         a, b = ("0", "1") if sentido == "subida" else ("1", "0")
         return self._buscar(lambda p: p.red == red and p.antes == a and p.despues == b)
 
@@ -325,7 +360,7 @@ class Reproductor:
 
     def _red(self, red: str | None) -> None:
         if red is not None and red not in self.h.circuito.redes:
-            raise _bad(f"la red {red} no existe")
+            raise _bad(_m("dd.d2.pasos.red_no_existe", red=_v(red)))
 
 
 # -- modo estudio --------------------------------------------------------------------------------
@@ -363,26 +398,26 @@ class Estudio:
             return None
         N = lambda x: _nombre(x, self.nombres)
         if p.tipo == "estimulo":
-            base = f"En t = {_t(p.t)} actúa el estímulo {N(p.conductor)} sobre {N(p.red)}"
+            base = _m("dd.d2.pasos.t_actua_estimulo_sobre", v=_v(_t(p.t)), v2=_v(N(p.conductor)), v3=_v(N(p.red)))
         else:
-            base = f"En t = {_t(p.t)} cambia la salida de {N(p.conductor)} ({p.funcion})"
+            base = _m("dd.d2.pasos.t_cambia_salida", v=_v(_t(p.t)), v2=_v(N(p.conductor)), funcion=_v(p.funcion))
             if self.con_entradas and p.entradas is not None:
-                base += " con entradas " + ", ".join(f"{N(r)}={v}" for r, v in p.entradas)
-        return f"{base}. ¿Qué valor toma {N(p.red)}? (ahora vale {p.antes})"
+                base = _junto(base, _m("dd.d2.pasos.a.entradas"), ", ".join(f"{N(r)}={v}" for r, v in p.entradas))
+        return _m("dd.d2.pasos.valor_toma_ahora_vale", base=_v(base), v=_v(N(p.red)), antes=_v(p.antes))
 
     def responder(self, valor: str) -> Correccion:
         p = self._siguiente()
         if p is None:
-            raise _bad("no quedan cambios por predecir")
+            raise _bad(_m("dd.d2.pasos.no_quedan_cambios_predecir"))
         v = str(valor).strip().upper()
         if v not in V.VALORES:
-            raise _bad(f"«{valor}» no es un valor ({', '.join(V.VALORES)})")
+            raise _bad(_m("dd.d2.pasos.no_valor", valor=_v(valor), v=_v(', '.join(V.VALORES))))
         self.preguntas += 1
         ok = v == p.despues
         self.aciertos += ok
         self.r.ir(p.i + 1)
         texto = explicar(self.r.h, p.i, "paso", self.nombres)
-        return Correccion(ok, p.despues, ("✔ " if ok else f"✘ era {p.despues}. ") + texto)
+        return Correccion(ok, p.despues, ("✔ " if ok else _m("dd.d2.pasos.b.era", despues=_v(p.despues))) + texto)
 
 
 # -- exportar ----------------------------------------------------------------------------------
@@ -398,7 +433,7 @@ def exportar(h: Historia, formato: str = "markdown", nivel: str = "paso",
              nombres: dict | None = None, solo_cambios: bool = True) -> str:
     """La demostración completa (§12.4), generada desde la historia con las plantillas."""
     if formato not in FORMATOS:
-        raise _bad(f"formato «{formato}» ({', '.join(FORMATOS)})")
+        raise _bad(_m("dd.d2.pasos.formato", formato=_v(formato), v=_v(', '.join(FORMATOS))))
     pasos = [p for p in h.pasos if p.cambia or not solo_cambios]
     ini = ", ".join(f"{_nombre(r, nombres)}={v}" for r, v in sorted(h.inicio.items()))
     bloques = [explicar(h, p.i, nivel, nombres) for p in pasos]
@@ -419,7 +454,7 @@ def exportar(h: Historia, formato: str = "markdown", nivel: str = "paso",
         for b in bloques:
             cab, *resto = b.split("\n")
             out += [f"## {cab}", "", *resto, ""]
-        return "\n".join(out)
+        return _lineas(out)
     out = [r"\section*{Simulación paso a paso}",
            r"Traza \texttt{digital-trace/2} $\cdot$ \texttt{" + h.traza.digest[:16] + "}", "",
            "Arranque ($t = 0$): " + _latex(ini), "", r"\begin{enumerate}"]

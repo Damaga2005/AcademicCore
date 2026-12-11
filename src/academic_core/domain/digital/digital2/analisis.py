@@ -19,6 +19,15 @@ from decimal import Decimal
 from itertools import pairwise
 
 from academic_core.domain.digital.digital2.motor import Traza, tiempo
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.d2.analisis.glitch_tras_estimulo_t": "glitch {tipo} en {red} tras el estímulo de t = {desde}: {seq}",
+}
+registrar(TEXTOS)
 
 
 def cambios_efectivos(traza: Traza, red: str) -> list[tuple[Decimal, str]]:
@@ -58,7 +67,7 @@ class Glitch:
 
     def texto(self, red: str) -> str:
         seq = ", ".join(f"{v} en t = {t}" for t, v in self.cambios)
-        return f"glitch {self.tipo} en {red} tras el estímulo de t = {self.desde}: {seq}"
+        return _m("dd.d2.analisis.glitch_tras_estimulo_t", tipo=_v(self.tipo), red=_v(red), desde=_v(self.desde), seq=_v(seq))
 
 
 def glitches(traza: Traza, red: str, instantes: Iterable) -> list[Glitch]:

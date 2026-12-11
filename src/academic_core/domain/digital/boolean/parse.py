@@ -56,7 +56,56 @@ from academic_core.domain.digital.boolean.expr import (
     Xor,
     variables,
 )
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.parse.no_valido_constantes_son": "«{v}» no es válido: las constantes son 0 y 1",
+    "dd.bool.parse.solo_admite_cabecera_f": "«=» solo se admite en la cabecera F(A,B,…)=…; usa parse_function",
+    "dd.bool.parse.barra_negacion_debe_ir": "la barra de negación debe ir sobre una letra o constante",
+    "dd.bool.parse.caracter_no_reconocido": "carácter no reconocido «{ch}»",
+    "dd.bool.parse.subindice_no_valido_usa": "subíndice no válido: usa hasta 4 cifras (x1, B_12)",
+    "dd.bool.parse.nombre_variable_no_valido": "nombre de variable no válido «{name}»",
+    "dd.bool.parse.expresion_anida_demasiado_maximo": "la expresión anida demasiado (máximo {max_depth} niveles)",
+    "dd.bool.parse.expresion_esta_vacia": "la expresión está vacía",
+    "dd.bool.parse.falta_operando_despues_posicion": "falta un operando después de «{text}» (posición {v})",
+    "dd.bool.parse.falta_operando_antes_posicion": "falta un operando antes de «{text}» en la posición {v}",
+    "dd.bool.parse.parentesis_vacio_posicion": "paréntesis vacío en la posición {v}",
+    "dd.bool.parse.falta_operando_antes_posicion_2": "falta un operando antes de «{text}» en la posición {v}",
+    "dd.bool.parse.no_asociativa_escribela_como": "«{text}» no es asociativa: escríbela como función, {value}(A, B)",
+    "dd.bool.parse.sobra_posicion_no_hay": "sobra el «{text}» de la posición {v}: no hay ningún paréntesis abierto",
+    "dd.bool.parse.sobra_posicion": "sobra «{text}» en la posición {v}",
+    "dd.bool.parse.necesita_sus_operandos_entre": "«{text}» necesita sus operandos entre paréntesis: {value}(A, B)",
+    "dd.bool.parse.sobra_posicion_2": "sobra «{text}» en la posición {v}",
+    "dd.bool.parse.falta_cerrar_parentesis_abierto": "falta cerrar el paréntesis abierto en la posición {v}",
+    "dd.bool.parse.sobra_posicion_falta_cerrar": "sobra «{text}» en la posición {v} (¿falta cerrar el paréntesis de la posición {v2}?)",
+    "dd.bool.parse.posicion_no_cierra_posicion": "el «{text}» de la posición {v} no cierra el «{text2}» de la posición {v2}",
+    "dd.bool.parse.necesita_operando_s_tiene": "{value} necesita {want} operando(s) y tiene {n}",
+    "dd.bool.parse.esperaba_texto_no": "se esperaba texto, no {name}",
+    "dd.bool.parse.expresion_demasiado_larga_maximo": "la expresión es demasiado larga (máximo {max_text} caracteres)",
+    "dd.bool.parse.expresion_anida_demasiado_leerla": "la expresión anida demasiado para leerla",
+    "dd.bool.parse.lista_indices_hueco_entre": "lista de índices con un hueco entre comas",
+    "dd.bool.parse.demasiados_indices_maximo": "demasiados índices (máximo {max_indices})",
+    "dd.bool.parse.no_indice_fila_valido": "«{p}» no es un índice de fila válido",
+    "dd.bool.parse.indice_repetido_lista": "índice repetido en la lista: {v}",
+    "dd.bool.parse.esperaba_texto_no_2": "se esperaba texto, no {name}",
+    "dd.bool.parse.texto_demasiado_largo_maximo": "el texto es demasiado largo (máximo {max_text} caracteres)",
+    "dd.bool.parse.cabecera_debe_listar_variables": "la cabecera debe listar variables válidas: F(A,B,C)=…",
+    "dd.bool.parse.variable_repetida_cabecera": "variable repetida en la cabecera",
+    "dd.bool.parse.demasiadas_variables_maximo": "demasiadas variables (máximo {max_variables})",
+    "dd.bool.parse.tras_lista_solo_admite": "tras la lista solo se admite «+ d(…)» (indiferentes)",
+    "dd.bool.parse.indice_aparece_vez_lista": "el índice {v} aparece a la vez en la lista principal y en d(…)",
+    "dd.bool.parse.indice_necesita_mas_variables": "el índice {top} necesita más de {max_variables} variables",
+    "dd.bool.parse.sin_cabecera_suponen_variable": "sin cabecera: se suponen {nvar} variable(s) {v} (la de más peso a la izquierda)",
+    "dd.bool.parse.indice_no_existe_variable": "el índice {top} no existe con {n} variable(s) (máximo {v})",
+    "dd.bool.parse.variable_no_esta_cabecera": "la variable {v} no está en la cabecera {nombre}({v2})",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.parse.a.menos": "al menos {lo}",
+}
+registrar(TEXTOS)
 
 #: Longitud máxima del texto de entrada.
 MAX_TEXT = 4096
@@ -93,6 +142,7 @@ class BoolParseError(ValidationError):
         super().__init__(f"INVALID_EXPR: {mensaje}")
         self.mensaje = mensaje
         self.posicion = posicion
+        con_detalle(self, mensaje)          # el texto con su plantilla, para la interfaz
 
 
 @dataclass(frozen=True)
@@ -132,11 +182,10 @@ def _tokenize(text: str, letras_constantes: bool) -> list[_Tok]:
             j = i
             while j < n and text[j].isdigit():
                 j += 1
-            raise BoolParseError(f"«{text[i:j]}» no es válido: las constantes son 0 y 1",
+            raise BoolParseError(_m("dd.bool.parse.no_valido_constantes_son", v=_v(text[i:j])),
                                  i + 1)
         if ch == "=" and not text.startswith("=>", i):
-            raise BoolParseError("«=» solo se admite en la cabecera F(A,B,…)=…; "
-                                 "usa parse_function", i + 1)
+            raise BoolParseError(_m("dd.bool.parse.solo_admite_cabecera_f"), i + 1)
         sym = next(((s, k) for s, k in _SYMBOLS if text.startswith(s, i)), None)
         if sym:
             toks.append(_Tok(sym[1], sym[0], i, sym[0]))
@@ -146,9 +195,9 @@ def _tokenize(text: str, letras_constantes: bool) -> list[_Tok]:
             i = _letters(text, i, toks, letras_constantes)
             continue
         if ch in _OVERLINES:
-            raise BoolParseError("la barra de negación debe ir sobre una letra o constante",
+            raise BoolParseError(_m("dd.bool.parse.barra_negacion_debe_ir"),
                                  i + 1)
-        raise BoolParseError(f"carácter no reconocido «{ch}»", i + 1)
+        raise BoolParseError(_m("dd.bool.parse.caracter_no_reconocido", ch=_v(ch)), i + 1)
     return toks
 
 
@@ -179,13 +228,13 @@ def _letters(text: str, i: int, toks: list[_Tok], letras_constantes: bool) -> in
             sub = m.group()
             k = m.end()
         elif m is None and k < n and (text[k] == "_" or text[k].isdigit()):
-            raise BoolParseError("subíndice no válido: usa hasta 4 cifras (x1, B_12)", k + 1)
+            raise BoolParseError(_m("dd.bool.parse.subindice_no_valido_usa"), k + 1)
         name = base + sub
         if letras_constantes and not sub and base in _LETTER_CONST:
             toks.append(_Tok("CONST", _LETTER_CONST[base], start, name))
         else:
             if not VAR_RE.fullmatch(name):  # pragma: no cover - garantizado por la regex
-                raise BoolParseError(f"nombre de variable no válido «{name}»", start + 1)
+                raise BoolParseError(_m("dd.bool.parse.nombre_variable_no_valido", name=_v(name)), start + 1)
             toks.append(_Tok("VAR", name, start, name))
         if ch != base:
             toks.append(_Tok("NOTPOST", None, start, "̄"))
@@ -235,7 +284,7 @@ class _Parser:
     def enter(self, tok: _Tok | None) -> None:
         self.depth += 1
         if self.depth > MAX_DEPTH:
-            raise BoolParseError(f"la expresión anida demasiado (máximo {MAX_DEPTH} niveles)",
+            raise BoolParseError(_m("dd.bool.parse.expresion_anida_demasiado_maximo", max_depth=_v(MAX_DEPTH)),
                                  tok.pos + 1 if tok else None)
 
     def leave(self) -> None:
@@ -244,21 +293,18 @@ class _Parser:
     def need_operand(self, after: _Tok | None) -> None:
         if self.peek() is None:
             if after is None:
-                raise BoolParseError("la expresión está vacía")
-            raise BoolParseError(f"falta un operando después de «{after.text}» "
-                                 f"(posición {after.pos + 1})", after.pos + 1)
+                raise BoolParseError(_m("dd.bool.parse.expresion_esta_vacia"))
+            raise BoolParseError(_m("dd.bool.parse.falta_operando_despues_posicion", text=_v(after.text), v=_v(after.pos + 1)), after.pos + 1)
         k = self.kind()
         if k in ("AND", "OR", "XOR", "XNOR", "IMP", "IFF", "NOTPOST", "COMMA"):
             tok = self.peek()
-            raise BoolParseError(f"falta un operando antes de «{tok.text}» "
-                                 f"en la posición {tok.pos + 1}", tok.pos + 1)
+            raise BoolParseError(_m("dd.bool.parse.falta_operando_antes_posicion", text=_v(tok.text), v=_v(tok.pos + 1)), tok.pos + 1)
         if k == "RP":
             tok = self.peek()
             if after is not None and after.kind == "LP":
-                raise BoolParseError(f"paréntesis vacío en la posición {after.pos + 1}",
+                raise BoolParseError(_m("dd.bool.parse.parentesis_vacio_posicion", v=_v(after.pos + 1)),
                                      after.pos + 1)
-            raise BoolParseError(f"falta un operando antes de «{tok.text}» "
-                                 f"en la posición {tok.pos + 1}", tok.pos + 1)
+            raise BoolParseError(_m("dd.bool.parse.falta_operando_antes_posicion_2", text=_v(tok.text), v=_v(tok.pos + 1)), tok.pos + 1)
 
     # gramática ------------------------------------------------------------------
     def parse(self) -> BoolExpr:
@@ -267,12 +313,10 @@ class _Parser:
         tok = self.peek()
         if tok is not None:
             if tok.kind == "KW" and tok.value in ("NAND", "NOR"):
-                raise BoolParseError(f"«{tok.text}» no es asociativa: escríbela como función, "
-                                     f"{tok.value}(A, B)", tok.pos + 1)
+                raise BoolParseError(_m("dd.bool.parse.no_asociativa_escribela_como", text=_v(tok.text), value=_v(tok.value)), tok.pos + 1)
             if tok.kind == "RP":
-                raise BoolParseError(f"sobra el «{tok.text}» de la posición {tok.pos + 1}: "
-                                     "no hay ningún paréntesis abierto", tok.pos + 1)
-            raise BoolParseError(f"sobra «{tok.text}» en la posición {tok.pos + 1}",
+                raise BoolParseError(_m("dd.bool.parse.sobra_posicion_no_hay", text=_v(tok.text), v=_v(tok.pos + 1)), tok.pos + 1)
+            raise BoolParseError(_m("dd.bool.parse.sobra_posicion", text=_v(tok.text), v=_v(tok.pos + 1)),
                                  tok.pos + 1)
         return e
 
@@ -364,25 +408,20 @@ class _Parser:
         if k == "FUNC":
             return self.func()
         if tok is not None and tok.kind == "KW":
-            raise BoolParseError(f"«{tok.text}» necesita sus operandos entre paréntesis: "
-                                 f"{tok.value}(A, B)", tok.pos + 1)
+            raise BoolParseError(_m("dd.bool.parse.necesita_sus_operandos_entre", text=_v(tok.text), value=_v(tok.value)), tok.pos + 1)
         self.need_operand(self.t[self.i - 1] if self.i else None)
-        raise BoolParseError(f"sobra «{tok.text}» en la posición {tok.pos + 1}",
+        raise BoolParseError(_m("dd.bool.parse.sobra_posicion_2", text=_v(tok.text), v=_v(tok.pos + 1)),
                              tok.pos + 1)  # pragma: no cover - need_operand ya lanza
 
     def close(self, opener: _Tok) -> None:
         tok = self.peek()
         if tok is None:
-            raise BoolParseError(f"falta cerrar el paréntesis abierto en la posición "
-                                 f"{opener.pos + 1}", opener.pos + 1)
+            raise BoolParseError(_m("dd.bool.parse.falta_cerrar_parentesis_abierto", v=_v(opener.pos + 1)), opener.pos + 1)
         if tok.kind != "RP":
-            raise BoolParseError(f"sobra «{tok.text}» en la posición {tok.pos + 1} "
-                                 f"(¿falta cerrar el paréntesis de la posición "
-                                 f"{opener.pos + 1}?)", tok.pos + 1)
+            raise BoolParseError(_m("dd.bool.parse.sobra_posicion_falta_cerrar", text=_v(tok.text), v=_v(tok.pos + 1), v2=_v(opener.pos + 1)), tok.pos + 1)
         pair = {"(": ")", "[": "]"}[opener.text]
         if tok.text != pair:
-            raise BoolParseError(f"el «{tok.text}» de la posición {tok.pos + 1} no cierra el "
-                                 f"«{opener.text}» de la posición {opener.pos + 1}",
+            raise BoolParseError(_m("dd.bool.parse.posicion_no_cierra_posicion", text=_v(tok.text), v=_v(tok.pos + 1), text2=_v(opener.text), v2=_v(opener.pos + 1)),
                                  tok.pos + 1)
         self.take()
 
@@ -401,9 +440,8 @@ class _Parser:
         self.close(lp)
         self.leave()
         if len(args) < lo or (hi is not None and len(args) > hi):
-            want = f"{lo}" if hi == lo else f"al menos {lo}" if hi is None else f"{lo}"
-            raise BoolParseError(f"{name_tok.value} necesita {want} operando(s) y tiene "
-                                 f"{len(args)}", name_tok.pos + 1)
+            want = f"{lo}" if hi == lo else _m("dd.bool.parse.a.menos", lo=_v(lo)) if hi is None else f"{lo}"
+            raise BoolParseError(_m("dd.bool.parse.necesita_operando_s_tiene", value=_v(name_tok.value), want=_v(want), n=_v(len(args))), name_tok.pos + 1)
         return cls(*args)
 
 
@@ -453,15 +491,15 @@ def parse_con_notacion(text: str, *, letras_constantes: bool = False
 
 def _parse(text: str, letras_constantes: bool):
     if not isinstance(text, str):
-        raise BoolParseError(f"se esperaba texto, no {type(text).__name__}")
+        raise BoolParseError(_m("dd.bool.parse.esperaba_texto_no", name=_v(type(text).__name__)))
     if len(text) > MAX_TEXT:
-        raise BoolParseError(f"la expresión es demasiado larga (máximo {MAX_TEXT} caracteres)")
+        raise BoolParseError(_m("dd.bool.parse.expresion_demasiado_larga_maximo", max_text=_v(MAX_TEXT)))
     toks = _tokenize(text, letras_constantes)
     parser = _Parser(toks, text)
     try:
         return parser.parse(), toks, parser
     except RecursionError:  # red de seguridad: nunca una excepción cruda
-        raise BoolParseError("la expresión anida demasiado para leerla") from None
+        raise BoolParseError(_m("dd.bool.parse.expresion_anida_demasiado_leerla")) from None
     except BoolParseError:
         raise
     except ValidationError as exc:  # tope de tamaño/profundidad del árbol (expr.py)
@@ -511,18 +549,18 @@ def _indices(body: str, where: int) -> tuple[int, ...]:
     if parts == [""]:
         return ()
     if any(p == "" for p in parts):
-        raise BoolParseError("lista de índices con un hueco entre comas", where + 1)
+        raise BoolParseError(_m("dd.bool.parse.lista_indices_hueco_entre"), where + 1)
     if len(parts) > MAX_INDICES:
-        raise BoolParseError(f"demasiados índices (máximo {MAX_INDICES})", where + 1)
+        raise BoolParseError(_m("dd.bool.parse.demasiados_indices_maximo", max_indices=_v(MAX_INDICES)), where + 1)
     vals = []
     for p in parts:
         if not p.isdigit() or len(p) > 7:
-            raise BoolParseError(f"«{p}» no es un índice de fila válido", where + 1)
+            raise BoolParseError(_m("dd.bool.parse.no_indice_fila_valido", p=_v(p)), where + 1)
         vals.append(int(p))
     seen: set[int] = set()
     for v in vals:
         if v in seen:
-            raise BoolParseError(f"índice repetido en la lista: {v}", where + 1)
+            raise BoolParseError(_m("dd.bool.parse.indice_repetido_lista", v=_v(v)), where + 1)
         seen.add(v)
     return tuple(sorted(vals))
 
@@ -532,21 +570,21 @@ def parse_function(text: str, *, letras_constantes: bool = False) -> FunctionSpe
     from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, truth_table
 
     if not isinstance(text, str):
-        raise BoolParseError(f"se esperaba texto, no {type(text).__name__}")
+        raise BoolParseError(_m("dd.bool.parse.esperaba_texto_no_2", name=_v(type(text).__name__)))
     if len(text) > MAX_TEXT:
-        raise BoolParseError(f"el texto es demasiado largo (máximo {MAX_TEXT} caracteres)")
+        raise BoolParseError(_m("dd.bool.parse.texto_demasiado_largo_maximo", max_text=_v(MAX_TEXT)))
     nombre, cab, body, offset = None, None, text, 0
     m = _HEADER.match(text)
     if m:
         nombre = m.group(1)
         names = [v.strip() for v in m.group(2).split(",")]
         if names == [""] or any(not VAR_RE.fullmatch(v) for v in names):
-            raise BoolParseError("la cabecera debe listar variables válidas: F(A,B,C)=…",
+            raise BoolParseError(_m("dd.bool.parse.cabecera_debe_listar_variables"),
                                  m.start(2) + 1)
         if len(set(names)) != len(names):
-            raise BoolParseError("variable repetida en la cabecera", m.start(2) + 1)
+            raise BoolParseError(_m("dd.bool.parse.variable_repetida_cabecera"), m.start(2) + 1)
         if len(names) > MAX_VARIABLES:
-            raise BoolParseError(f"demasiadas variables (máximo {MAX_VARIABLES})",
+            raise BoolParseError(_m("dd.bool.parse.demasiadas_variables_maximo", max_variables=_v(MAX_VARIABLES)),
                                  m.start(2) + 1)
         cab = tuple(names)
         body, offset = m.group(3), m.start(3)
@@ -562,24 +600,21 @@ def parse_function(text: str, *, letras_constantes: bool = False) -> FunctionSpe
         if rest.strip():
             md = _DC.match(rest)
             if not md:
-                raise BoolParseError("tras la lista solo se admite «+ d(…)» (indiferentes)",
+                raise BoolParseError(_m("dd.bool.parse.tras_lista_solo_admite"),
                                      offset + mm.end() + 1)
             dcs = _indices(md.group(1), offset + mm.end() + md.start(1))
         both = sorted(set(main) & set(dcs))
         if both:
-            raise BoolParseError(f"el índice {both[0]} aparece a la vez en la lista principal y "
-                                 "en d(…)")
+            raise BoolParseError(_m("dd.bool.parse.indice_aparece_vez_lista", v=_v(both[0])))
         top = max(main + dcs, default=0)
         if cab is None:
             nvar = max(1, top.bit_length())
             if nvar > MAX_VARIABLES:
-                raise BoolParseError(f"el índice {top} necesita más de {MAX_VARIABLES} variables")
+                raise BoolParseError(_m("dd.bool.parse.indice_necesita_mas_variables", top=_v(top), max_variables=_v(MAX_VARIABLES)))
             cab = tuple(_DEFAULT_NAMES[:nvar])
-            avisos.append(f"sin cabecera: se suponen {nvar} variable(s) {', '.join(cab)} "
-                          f"(la de más peso a la izquierda)")
+            avisos.append(_m("dd.bool.parse.sin_cabecera_suponen_variable", nvar=_v(nvar), v=_v(', '.join(cab))))
         elif top >= 1 << len(cab):
-            raise BoolParseError(f"el índice {top} no existe con {len(cab)} variable(s) "
-                                 f"(máximo {(1 << len(cab)) - 1})")
+            raise BoolParseError(_m("dd.bool.parse.indice_no_existe_variable", top=_v(top), n=_v(len(cab)), v=_v((1 << len(cab)) - 1)))
         if forma == "pi":
             zeros = set(main)
             ones = tuple(i for i in range(1 << len(cab)) if i not in zeros and i not in dcs)
@@ -601,7 +636,6 @@ def parse_function(text: str, *, letras_constantes: bool = False) -> FunctionSpe
     else:
         extra = [v for v in used if v not in cab]
         if extra:
-            raise BoolParseError(f"la variable {extra[0]} no está en la cabecera "
-                                 f"{nombre}({', '.join(cab)})")
+            raise BoolParseError(_m("dd.bool.parse.variable_no_esta_cabecera", v=_v(extra[0]), nombre=_v(nombre), v2=_v(', '.join(cab))))
     tt = truth_table(expr, cab)
     return FunctionSpec(nombre, tuple(cab), "expresion", tt.minterms(), (), expr, tuple(avisos))

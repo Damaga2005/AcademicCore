@@ -29,7 +29,34 @@ from dataclasses import dataclass
 
 from academic_core.application.digital_design import DigitalDesign
 from academic_core.domain.digital import json_seguro
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.marca_imagen.trozo_png_esta_danado": "el trozo {v} del PNG está dañado",
+    "app.marca_imagen.diseno_demasiado_grande_incrustarlo": "el diseño es demasiado grande para incrustarlo en la imagen",
+    "app.marca_imagen.imagen_ya_lleva_diseno": "la imagen ya lleva un diseño incrustado",
+    "app.marca_imagen.marca_png_esta_mal": "la marca del PNG está mal formada",
+    "app.marca_imagen.png_lleva_mas_diseno": "el PNG lleva más de un diseño incrustado",
+    "app.marca_imagen.svg_ya_lleva_diseno": "el SVG ya lleva un diseño incrustado",
+    "app.marca_imagen.no_svg": "no es un SVG",
+    "app.marca_imagen.diseno_demasiado_grande_incrustarlo_2": "el diseño es demasiado grande para incrustarlo en la imagen",
+    "app.marca_imagen.svg_lleva_mas_diseno": "el SVG lleva más de un diseño incrustado",
+    "app.marca_imagen.no_hay_datos_pasan": "no hay datos o pasan del límite",
+    "app.marca_imagen.marca_pasa_limite": "la marca pasa del límite",
+    "app.marca_imagen.huella_no_coincide_diseno": "la huella no coincide: el diseño incrustado se ha cambiado o está dañado",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.marca_imagen.b2.no_png": "no es un PNG",
+    "app.marca_imagen.b2.png_cortado": "PNG cortado",
+    "app.marca_imagen.b2.png_cortado_2": "PNG cortado",
+    "app.marca_imagen.b2.png_sin_final_iend": "PNG sin final (IEND)",
+    "app.marca_imagen.b2.marca_png_esta_comprimida": "la marca del PNG está comprimida o mal formada",
+    "app.marca_imagen.b2.marca_png_no_texto": "la marca del PNG no es texto UTF-8",
+    "app.marca_imagen.b2.marca_no_tiene_formato": "la marca no tiene el formato esperado",
+}
+registrar(TEXTOS)
 
 CLAVE = "academiccore-digital-design"
 FORMATO = "academiccore-marca/1"
@@ -69,35 +96,35 @@ def _trozo(tipo: bytes, datos: bytes) -> bytes:
 def _trozos(png: bytes):
     """(tipo, datos, inicio) de cada trozo; falla si el PNG está cortado o un CRC no cuadra."""
     if not png.startswith(_FIRMA_PNG):
-        raise MarcaNoValida("no es un PNG")
+        raise MarcaNoValida(_m("app.marca_imagen.b2.no_png"))
     i = len(_FIRMA_PNG)
     while i < len(png):
         if i + 12 > len(png):
-            raise MarcaNoValida("PNG cortado")
+            raise MarcaNoValida(_m("app.marca_imagen.b2.png_cortado"))
         (n,) = struct.unpack(">I", png[i:i + 4])
         tipo = png[i + 4:i + 8]
         fin = i + 12 + n
         if fin > len(png):
-            raise MarcaNoValida("PNG cortado")
+            raise MarcaNoValida(_m("app.marca_imagen.b2.png_cortado_2"))
         datos = png[i + 8:i + 8 + n]
         (crc,) = struct.unpack(">I", png[i + 8 + n:fin])
         if crc != zlib.crc32(tipo + datos) & 0xFFFFFFFF:
-            raise MarcaNoValida(f"el trozo {tipo.decode('latin-1')!r} del PNG está dañado")
+            raise MarcaNoValida(_m("app.marca_imagen.trozo_png_esta_danado", v=repr(tipo.decode('latin-1'))))
         yield tipo, datos, i
         if tipo == b"IEND":
             return
         i = fin
-    raise MarcaNoValida("PNG sin final (IEND)")
+    raise MarcaNoValida(_m("app.marca_imagen.b2.png_sin_final_iend"))
 
 
 def incrustar_png(png: bytes, diseno: DigitalDesign) -> bytes:
     texto = marca(diseno).encode("utf-8")
     if len(texto) > MAX_MARCA:
-        raise ValueError("el diseño es demasiado grande para incrustarlo en la imagen")
+        raise ValueError(_m("app.marca_imagen.diseno_demasiado_grande_incrustarlo"))
     fin = None
     for tipo, datos, inicio in _trozos(bytes(png)):
         if tipo == b"iTXt" and datos.split(b"\0", 1)[0] == CLAVE.encode("latin-1"):
-            raise ValueError("la imagen ya lleva un diseño incrustado")
+            raise ValueError(_m("app.marca_imagen.imagen_ya_lleva_diseno"))
         if tipo == b"IEND":
             fin = inicio
     # iTXt: clave \0 sin comprimir(0) método(0) \0 idioma \0 clave traducida \0 texto UTF-8
@@ -115,16 +142,16 @@ def _marca_png(png: bytes) -> str | None:
         if clave != CLAVE.encode("latin-1"):
             continue
         if len(resto) < 2 or resto[0] != 0:
-            raise MarcaNoValida("la marca del PNG está comprimida o mal formada")
+            raise MarcaNoValida(_m("app.marca_imagen.b2.marca_png_esta_comprimida"))
         partes = resto[2:].split(b"\0", 2)            # idioma, clave traducida, texto
         if len(partes) != 3:
-            raise MarcaNoValida("la marca del PNG está mal formada")
+            raise MarcaNoValida(_m("app.marca_imagen.marca_png_esta_mal"))
         try:
             marcas.append(partes[2].decode("utf-8"))
         except UnicodeDecodeError:
-            raise MarcaNoValida("la marca del PNG no es texto UTF-8") from None
+            raise MarcaNoValida(_m("app.marca_imagen.b2.marca_png_no_texto")) from None
     if len(marcas) > 1:
-        raise MarcaNoValida("el PNG lleva más de un diseño incrustado")
+        raise MarcaNoValida(_m("app.marca_imagen.png_lleva_mas_diseno"))
     return marcas[0] if marcas else None
 
 
@@ -137,14 +164,14 @@ _SVG_MARCA = re.compile(r'<metadata id="' + CLAVE + r'"><!\[CDATA\[(.*?)\]\]></m
 
 def incrustar_svg(svg: str, diseno: DigitalDesign) -> str:
     if _SVG_MARCA.search(svg) or f'id="{CLAVE}"' in svg:
-        raise ValueError("el SVG ya lleva un diseño incrustado")
+        raise ValueError(_m("app.marca_imagen.svg_ya_lleva_diseno"))
     m = _SVG_ABRE.search(svg)
     if m is None:
-        raise ValueError("no es un SVG")
+        raise ValueError(_m("app.marca_imagen.no_svg"))
     # «>» solo puede aparecer dentro de cadenas JSON: escapado, el CDATA no se puede cerrar
     texto = marca(diseno).replace(">", "\\u003e")
     if len(texto.encode("utf-8")) > MAX_MARCA:
-        raise ValueError("el diseño es demasiado grande para incrustarlo en la imagen")
+        raise ValueError(_m("app.marca_imagen.diseno_demasiado_grande_incrustarlo_2"))
     return (svg[:m.end()] + f'<metadata id="{CLAVE}"><![CDATA[{texto}]]></metadata>'
             + svg[m.end():])
 
@@ -152,7 +179,7 @@ def incrustar_svg(svg: str, diseno: DigitalDesign) -> str:
 def _marca_svg(svg: str) -> str | None:
     ms = _SVG_MARCA.findall(svg)
     if len(ms) > 1:
-        raise MarcaNoValida("el SVG lleva más de un diseño incrustado")
+        raise MarcaNoValida(_m("app.marca_imagen.svg_lleva_mas_diseno"))
     return ms[0] if ms else None
 
 
@@ -163,7 +190,7 @@ def leer(datos: bytes | str) -> DisenoIncrustado | None:
     if isinstance(datos, str):
         datos = datos.encode("utf-8")
     if not isinstance(datos, (bytes, bytearray)) or len(datos) > MAX_IMAGEN:
-        raise MarcaNoValida("no hay datos o pasan del límite")
+        raise MarcaNoValida(_m("app.marca_imagen.no_hay_datos_pasan"))
     datos = bytes(datos)
     if datos.startswith(_FIRMA_PNG):
         formato, texto = "png", _marca_png(datos)
@@ -178,7 +205,7 @@ def leer(datos: bytes | str) -> DisenoIncrustado | None:
     if texto is None:
         return None
     if len(texto.encode("utf-8")) > MAX_MARCA:
-        raise MarcaNoValida("la marca pasa del límite")
+        raise MarcaNoValida(_m("app.marca_imagen.marca_pasa_limite"))
     try:
         doc = json_seguro.cargar(texto)
         ok = (isinstance(doc, dict) and doc.get("formato") == FORMATO
@@ -186,10 +213,9 @@ def leer(datos: bytes | str) -> DisenoIncrustado | None:
     except ValueError:
         ok = False
     if not ok:
-        raise MarcaNoValida("la marca no tiene el formato esperado")
+        raise MarcaNoValida(_m("app.marca_imagen.b2.marca_no_tiene_formato"))
     if _sha(doc["diseno"]) != doc["sha256"]:
-        raise MarcaNoValida("la huella no coincide: el diseño incrustado se ha cambiado "
-                            "o está dañado")
+        raise MarcaNoValida(_m("app.marca_imagen.huella_no_coincide_diseno"))
     return DisenoIncrustado(DigitalDesign.from_json(doc["diseno"]), doc["sha256"], formato)
 
 

@@ -41,21 +41,60 @@ from academic_core.domain.digital.boolean.expr import (
 )
 from academic_core.domain.digital.boolean.qm import Solucion, quine_mccluskey
 from academic_core.domain.digital.boolean.truth import truth_table
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
 
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.synth.obj.and_or": "dos niveles AND-OR (SOP mínima)",
+    "dd.bool.synth.obj.or_and": "dos niveles OR-AND (POS mínima)",
+    "dd.bool.synth.obj.nand": "solo NAND (desde la SOP mínima)",
+    "dd.bool.synth.obj.nor": "solo NOR (desde la POS mínima)",
+    "dd.bool.synth.obj.aoi": "AND-OR-INVERT (AOI: la SOP mínima de F' y un NOR final)",
+    "dd.bool.synth.obj.oai": "OR-AND-INVERT (OAI: la POS mínima de F' y un NAND final)",
+    "dd.bool.synth.red": "Red: {red}",
+    "dd.bool.synth.sin_puertas": "sin puertas",
+    "dd.bool.synth.informe": "Informe: {informe}",
+    "dd.bool.synth.titulo": "Síntesis {objetivo}:",
+    "dd.bool.synth.puertas_entradas_puerta_niveles": "{puertas} puertas ({tipos}); {entradas} entradas de puerta; {niveles} niveles; fan-out máximo {fanout_max}; {literales} literales en la expresión",
+    "dd.bool.synth.funcion_no_necesita_puertas": "la función no necesita puertas (constante o una variable sola)",
+    "dd.bool.synth.red_no_cabe_editor": "la red no cabe en el editor (máximo 64 elementos)",
+    "dd.bool.synth.objetivo_desconocido": "objetivo desconocido {objetivo}: {v}",
+    "dd.bool.synth.fan_in_maximo_debe": "el fan-in máximo debe ser un entero ≥ 2",
+    "dd.bool.synth.f_g_g_minima": "F = (G)', con G = {nombre_forma} mínima de F' (Quine-McCluskey sobre los ceros)",
+    "dd.bool.synth.morgan_sobre_negacion_interior": "De Morgan sobre la negación interior",
+    "dd.bool.synth.cada_termino_negado_literal": "cada término negado es una {fam}; un literal x se niega con {fam2}(x, x)",
+    "dd.bool.synth.variables_negadas_x_x": "las variables negadas con {fam}(x, x)",
+    "dd.bool.synth.paso_no_equivale": "el paso «{descripcion}» no equivale",
+    "dd.bool.synth.red_no_implementa_funcion": "la red no implementa la función",
+    "dd.bool.synth.expresion_minima_no_funcion": "la expresión mínima no es la función",
+    "dd.bool.synth.funcion_constante_no_hace": "La función es constante ({constante}): no hace falta ninguna puerta.",
+    "dd.bool.synth.f_basta_cable_sin": "F = {salida}: basta un cable, sin puertas.",
+    "dd.bool.synth.fan_in_maximo_puertas": "Fan-in máximo {fan_in}: las puertas más anchas se descomponen en árbol.",
+    "dd.bool.synth.red_no_implementa": "la red no implementa {s}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.synth.a.minima_quine_mccluskey": "{nombre_forma} mínima (Quine-McCluskey)",
+    "dd.bool.synth.a.doble_negacion": "doble negación",
+}
+registrar(TEXTOS)
+
 OBJETIVOS_SINTESIS = {
-    "and_or": "dos niveles AND-OR (SOP mínima)",
-    "or_and": "dos niveles OR-AND (POS mínima)",
-    "nand": "solo NAND (desde la SOP mínima)",
-    "nor": "solo NOR (desde la POS mínima)",
-    "aoi": "AND-OR-INVERT (AOI: la SOP mínima de F' y un NOR final)",
-    "oai": "OR-AND-INVERT (OAI: la POS mínima de F' y un NAND final)",
+    "and_or": _m("dd.bool.synth.obj.and_or"),
+    "or_and": _m("dd.bool.synth.obj.or_and"),
+    "nand": _m("dd.bool.synth.obj.nand"),
+    "nor": _m("dd.bool.synth.obj.nor"),
+    "aoi": _m("dd.bool.synth.obj.aoi"),
+    "oai": _m("dd.bool.synth.obj.oai"),
 }
 MAX_PUERTAS_EDITOR = 60   # el editor admite 64 elementos (entradas incluidas)
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_SYNTHESIS: {msg}")
+    return con_detalle(ValidationError(f"INVALID_SYNTHESIS: {msg}"), msg)
 
 
 @dataclass(frozen=True)
@@ -76,9 +115,7 @@ class Informe:
 
     def texto(self) -> str:
         tipos = ", ".join(f"{n} {t}" for t, n in self.por_tipo) or "ninguna"
-        return (f"{self.puertas} puertas ({tipos}); {self.entradas} entradas de puerta; "
-                f"{self.niveles} niveles; fan-out máximo {self.fanout_max}; "
-                f"{self.literales} literales en la expresión")
+        return (_m("dd.bool.synth.puertas_entradas_puerta_niveles", puertas=_v(self.puertas), tipos=_v(tipos), entradas=_v(self.entradas), niveles=_v(self.niveles), fanout_max=_v(self.fanout_max), literales=_v(self.literales)))
 
 
 @dataclass(frozen=True)
@@ -118,9 +155,9 @@ class Red:
         """La red como elementos y cables de ``digital-design/1`` (sin estímulos: los pone la
         capa de aplicación). Falla si no tiene puertas o no cabe en el editor."""
         if not self.puertas:
-            raise _bad("la función no necesita puertas (constante o una variable sola)")
+            raise _bad(_m("dd.bool.synth.funcion_no_necesita_puertas"))
         if len(self.puertas) + len(self.nombres) > 64:
-            raise _bad("la red no cabe en el editor (máximo 64 elementos)")
+            raise _bad(_m("dd.bool.synth.red_no_cabe_editor"))
         elements: dict[str, dict] = {}
         wires: list[tuple[str, str, int]] = []
         for k, v in enumerate(self.nombres):
@@ -242,15 +279,16 @@ class Sintesis:
     avisos: list[str] = field(default_factory=list)
 
     def explicacion(self) -> str:
-        out = [f"Síntesis {OBJETIVOS_SINTESIS[self.objetivo]}:"]
+        out = [_m("dd.bool.synth.titulo", objetivo=OBJETIVOS_SINTESIS[self.objetivo])]
         for i, p in enumerate(self.pasos, 1):
             out.append(f"{i}. {p.descripcion}: F = {to_text(p.expr)}   ✔")
-        out.append("Red: " + ("; ".join(f"{p.id} = {p.tipo}({', '.join(p.entradas)})"
-                                          for p in self.red.puertas) or "sin puertas"))
+        out.append(_m("dd.bool.synth.red", red="; ".join(f"{p.id} = {p.tipo}({', '.join(p.entradas)})"
+                                                 for p in self.red.puertas)
+                      or _m("dd.bool.synth.sin_puertas")))
         if self.informe:
-            out.append("Informe: " + self.informe.texto())
+            out.append(_m("dd.bool.synth.informe", informe=self.informe.texto()))
         out += self.avisos
-        return "\n".join(out)
+        return _lineas(out)
 
 
 def _iguales_en_cuidado(a: BoolExpr, b: BoolExpr, nombres: Sequence[str], cuidado: set[int]) -> bool:
@@ -264,9 +302,9 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
                criterio: str = "literales", not_gratis: bool = True) -> Sintesis:
     """Red de puertas para la función, desde su mínimo certificado."""
     if objetivo not in OBJETIVOS_SINTESIS:
-        raise _bad(f"objetivo desconocido {objetivo!r}: {', '.join(OBJETIVOS_SINTESIS)}")
+        raise _bad(_m("dd.bool.synth.objetivo_desconocido", objetivo=repr(objetivo), v=_v(', '.join(OBJETIVOS_SINTESIS))))
     if fan_in is not None and (not isinstance(fan_in, int) or isinstance(fan_in, bool) or fan_in < 2):
-        raise _bad("el fan-in máximo debe ser un entero ≥ 2")
+        raise _bad(_m("dd.bool.synth.fan_in_maximo_debe"))
     nombres = tuple(nombres)
     unos, indif = tuple(sorted(set(unos))), tuple(sorted(set(indiferentes)))
     n = len(nombres)
@@ -282,10 +320,9 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
     F = Not(sol.expr) if inverso else sol.expr
     nombre_forma = "SOP" if forma == "sop" else "POS"
     if inverso:
-        pasos = [PasoSintesis(f"F = (G)', con G = {nombre_forma} mínima de F' (Quine-McCluskey "
-                              "sobre los ceros)", F)]
+        pasos = [PasoSintesis(_m("dd.bool.synth.f_g_g_minima", nombre_forma=_v(nombre_forma)), F)]
     else:
-        pasos = [PasoSintesis(f"{nombre_forma} mínima (Quine-McCluskey)", F)]
+        pasos = [PasoSintesis(_m("dd.bool.synth.a.minima_quine_mccluskey", nombre_forma=_v(nombre_forma)), F)]
     c = _Constructor(nombres, fan_in)
     terms = [p.literales_de(nombres, forma) for p in sol.implicantes]
 
@@ -329,9 +366,9 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
                  else or_(*(lit_expr(v, ng) for v, ng in t)) for t in terms]
         outer = or_ if forma == "sop" else and_
         neg_inner = [Not(x) for x in inner]
-        pasos.append(PasoSintesis("doble negación", Not(Not(outer(*inner)))))
+        pasos.append(PasoSintesis(_m("dd.bool.synth.a.doble_negacion"), Not(Not(outer(*inner)))))
         dm = Not(and_(*neg_inner)) if forma == "sop" else Not(or_(*neg_inner))
-        pasos.append(PasoSintesis("De Morgan sobre la negación interior", dm))
+        pasos.append(PasoSintesis(_m("dd.bool.synth.morgan_sobre_negacion_interior"), dm))
         G = Nand if fam == "NAND" else Nor
 
         def como_puerta(t):
@@ -346,8 +383,7 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
             t = terms[0]
             final = G(como_puerta(t), como_puerta(t)) if len(t) > 1 else (
                 G(Var(t[0][0]), Var(t[0][0])) if t[0][1] else Var(t[0][0]))
-        pasos.append(PasoSintesis(f"cada término negado es una {fam}; un literal x se niega "
-                                  f"con {fam}(x, x)", final))
+        pasos.append(PasoSintesis(_m("dd.bool.synth.cada_termino_negado_literal", fam=_v(fam), fam2=_v(fam)), final))
 
         def inv_lits(e: BoolExpr) -> BoolExpr:
             if isinstance(e, Not) and isinstance(e.arg, Var):
@@ -358,7 +394,7 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
 
         final2 = inv_lits(final)
         if final2 != final:
-            pasos.append(PasoSintesis(f"las variables negadas con {fam}(x, x)", final2))
+            pasos.append(PasoSintesis(_m("dd.bool.synth.variables_negadas_x_x", fam=_v(fam)), final2))
 
         def red_term(t):
             if len(t) > 1:
@@ -383,19 +419,19 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
               (("F", constante),) if constante is not None else ())
     for p in pasos:   # cada paso, verificado
         if not _iguales_en_cuidado(p.expr, F, nombres, cuidado):
-            raise StepVerificationError(f"INTERNAL: el paso «{p.descripcion}» no equivale")
+            raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.synth.paso_no_equivale", descripcion=_v(p.descripcion)))
     if not _iguales_en_cuidado(red.exprs()["F"], F, nombres, cuidado):
-        raise StepVerificationError("INTERNAL: la red no implementa la función")
+        raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.synth.red_no_implementa_funcion"))
     tt_f = truth_table(F, nombres)
     if any(tt_f.value(m) != 1 for m in unos) or any(tt_f.value(m) != 0 for m in cuidado - set(unos)):
-        raise StepVerificationError("INTERNAL: la expresión mínima no es la función")
+        raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.synth.expresion_minima_no_funcion"))
     s = Sintesis(objetivo, nombres, sol, red, pasos, red.informe(sol.coste.literales))
     if constante is not None:
-        s.avisos.append(f"La función es constante ({constante}): no hace falta ninguna puerta.")
+        s.avisos.append(_m("dd.bool.synth.funcion_constante_no_hace", constante=_v(constante)))
     elif not red.puertas:
-        s.avisos.append(f"F = {salida}: basta un cable, sin puertas.")
+        s.avisos.append(_m("dd.bool.synth.f_basta_cable_sin", salida=_v(salida)))
     if fan_in is not None:
-        s.avisos.append(f"Fan-in máximo {fan_in}: las puertas más anchas se descomponen en árbol.")
+        s.avisos.append(_m("dd.bool.synth.fan_in_maximo_puertas", fan_in=_v(fan_in)))
     return s
 
 
@@ -427,5 +463,5 @@ def sintetizar_multisalida(nombres: Sequence[str],
     for (s, unos, indif), (_, e) in zip(funciones, res.exprs):
         cuidado = set(range(1 << len(nombres))) - set(indif)
         if not _iguales_en_cuidado(ex[s], e, nombres, cuidado):
-            raise StepVerificationError(f"INTERNAL: la red no implementa {s}")
+            raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.synth.red_no_implementa", s=_v(s)))
     return res, red

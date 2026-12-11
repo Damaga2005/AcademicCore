@@ -51,7 +51,7 @@ VECTORES = (("exhaustivo", "Exhaustivo"), ("aleatorio", "Aleatorio sembrado"), (
 
 
 def _msg(exc: AcademicCoreError) -> str:
-    return exc.message.split(": ", 1)[-1]
+    return TX.error(exc)
 
 
 def _texto(mono) -> QPlainTextEdit:
@@ -344,7 +344,7 @@ class DigitalCheckView(QWidget):
             except AcademicCoreError:
                 self._contraejemplo = None
         self.btn_contraejemplo.setEnabled(self._contraejemplo is not None)
-        txt = r.explicacion()
+        txt = TX.mensaje(r.explicacion())
         if r.redes_a:
             txt += TX.t("check.redes_primer_circuito") + ", ".join(f"{k}={v}" for k, v in r.redes_a.items())
             txt += TX.t("check.redes_segundo_circuito") + ", ".join(f"{k}={v}" for k, v in r.redes_b.items())
@@ -377,7 +377,7 @@ class DigitalCheckView(QWidget):
             self.banco_txt.clear()
             return
         self.banco_sello.setText(r.sello)
-        self.banco_txt.setPlainText(r.tabla())
+        self.banco_txt.setPlainText(TX.mensaje(r.tabla()))
 
     def comprobar_asercion(self) -> None:
         try:
@@ -407,7 +407,7 @@ class DigitalCheckView(QWidget):
         except AcademicCoreError as exc:
             destino.setPlainText("✘ " + _msg(exc))
             return
-        destino.setPlainText(v.texto)
+        destino.setPlainText(TX.mensaje(v.texto))
 
     def _sync_modelo(self) -> None:
         ventana = self.modelo.currentData() == "ventana"
@@ -416,8 +416,8 @@ class DigitalCheckView(QWidget):
 
     def buscar_riesgos(self) -> None:
         try:
-            self.tiempo_txt.setPlainText(digital_lab.riesgos(self.riesgo_expr.text(),
-                                                             self.riesgo_forma.currentData()))
+            self.tiempo_txt.setPlainText(TX.mensaje(digital_lab.riesgos(self.riesgo_expr.text(),
+                                                             self.riesgo_forma.currentData())))
         except AcademicCoreError as exc:
             self.tiempo_txt.setPlainText("✘ " + _msg(exc))
 
@@ -431,9 +431,9 @@ class DigitalCheckView(QWidget):
 
     def analizar_transicion(self) -> None:
         try:
-            self.tiempo_txt.setPlainText(digital_lab.analizar_transicion(
+            self.tiempo_txt.setPlainText(TX.mensaje(digital_lab.analizar_transicion(
                 self._editor(), self.tr_desde.text(), self.tr_hasta.text(),
-                self.tr_modelo.currentData()))
+                self.tr_modelo.currentData())))
         except AcademicCoreError as exc:
             self.tiempo_txt.setPlainText("✘ " + _msg(exc))
 
@@ -443,7 +443,7 @@ class DigitalCheckView(QWidget):
                 self._editor(), entrada(self.retardo.text()), self.modelo.currentData(),
                 entrada(self.tcd.text()), self.laxa.isChecked(), entrada(self.hasta.text()),
                 entrada_pares(self.por_puerta.text()))
-            self.tiempo_txt.setPlainText(r.texto)
+            self.tiempo_txt.setPlainText(TX.mensaje(r.texto))
             self.onda.set_traza(r.traza, list(r.redes))
             self._simulacion = r
             self.btn_vcd.setEnabled(True)
@@ -467,7 +467,7 @@ class DigitalCheckView(QWidget):
 
     def analizar(self) -> None:
         try:
-            self.test_txt.setPlainText(digital_lab.testabilidad(self._editor(),
-                                                                 self.metodo.currentData()))
+            self.test_txt.setPlainText(TX.mensaje(digital_lab.testabilidad(self._editor(),
+                                                                 self.metodo.currentData())))
         except AcademicCoreError as exc:
             self.test_txt.setPlainText("✘ " + _msg(exc))

@@ -36,7 +36,7 @@ from academic_core.ui.regional import entrada
 
 
 def _msg(exc: AcademicCoreError) -> str:
-    return str(exc).split(": ", 1)[-1]
+    return TX.error(exc, str(exc).split(": ", 1)[-1])
 
 
 class DigitalStepView(QWidget):
@@ -269,7 +269,7 @@ class DigitalStepView(QWidget):
             self._marcar([])
             return
         i = r.pos - 1
-        self.texto.setPlainText(digital_lab.explicar_paso(v, i, self.nivel.currentData()))
+        self.texto.setPlainText(TX.mensaje(digital_lab.explicar_paso(v, i, self.nivel.currentData())))
         self._marcar(digital_lab.resaltado(v, i))
 
     def _marcar(self, ids) -> None:
@@ -329,7 +329,7 @@ class DigitalStepView(QWidget):
             return
         self.respuesta.clear()
         self._mostrar()
-        self.texto.setPlainText(c.explicacion)
+        self.texto.setPlainText(TX.mensaje(c.explicacion))
         self._pregunta()
 
     # -- exportar y E0 -----------------------------------------------------------------------
@@ -368,6 +368,6 @@ class DigitalStepView(QWidget):
         if self.vista is None:
             return
         try:
-            self.texto.setPlainText(digital_lab.comprobar_paso_a_paso(self.vista))
+            self.texto.setPlainText(TX.mensaje(digital_lab.comprobar_paso_a_paso(self.vista)))
         except AcademicCoreError as exc:
             self.texto.setPlainText("✘ " + _msg(exc))

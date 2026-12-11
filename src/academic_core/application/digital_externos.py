@@ -26,7 +26,27 @@ from pathlib import Path
 
 from academic_core.domain.digital.boolean.truth import TruthTable
 from academic_core.domain.digital.formatos.pla import leer_pla
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.externos.herramienta_desconocida": "herramienta desconocida: {herramienta}",
+    "app.externos.tiempo_agotado_s": "tiempo agotado ({tiempo} s)",
+    "app.externos.no_pudo_ejecutar": "no se pudo ejecutar: {e}",
+    "app.externos.salida_no_reconocida": "salida no reconocida: {e}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.externos.a.espresso_no_esta_instalado": "espresso no está instalado",
+    "app.externos.a.abc_no_esta_instalado": "ABC no está instalado",
+    "app.externos.a.yosys_no_esta_instalado": "Yosys no está instalado",
+    # añadidas con el convertidor (DL-13 corte 21)
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.externos.b.codigo": "código {returncode}: {v}",
+    "app.externos.b.codigo_2": "código {cod}: {v}",
+}
+registrar(TEXTOS)
 
 TIEMPO = 60                 # segundos (entero: el dominio digital no usa float)
 NOMBRES = {"espresso": ("espresso",), "abc": ("abc", "yosys-abc", "berkeley-abc"),
@@ -50,7 +70,7 @@ class Resultado:
 def buscar(herramienta: str) -> str | None:
     """Ruta del ejecutable o ``None``."""
     if herramienta not in NOMBRES:
-        raise ValueError(f"herramienta desconocida: {herramienta}")
+        raise ValueError(_m("app.externos.herramienta_desconocida", herramienta=_v(herramienta)))
     propio = os.environ.get(f"ACADEMICCORE_{herramienta.upper()}")
     if propio:
         return propio if os.path.isfile(propio) and os.access(propio, os.X_OK) else None
@@ -70,16 +90,16 @@ def _ejecutar(args, cwd) -> tuple[int | None, str]:
         p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=TIEMPO,
                            check=False)
     except subprocess.TimeoutExpired:
-        return None, f"tiempo agotado ({TIEMPO} s)"
+        return None, _m("app.externos.tiempo_agotado_s", tiempo=_v(TIEMPO))
     except OSError as e:
-        return None, f"no se pudo ejecutar: {e}"
+        return None, _m("app.externos.no_pudo_ejecutar", e=_v(e))
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
 def espresso_externo(texto_pla: str) -> Resultado:
     exe = buscar("espresso")
     if exe is None:
-        return Resultado("no_disponible", "espresso no está instalado")
+        return Resultado("no_disponible", _m("app.externos.a.espresso_no_esta_instalado"))
     with tempfile.TemporaryDirectory() as d:
         Path(d, "f.pla").write_text(texto_pla, encoding="utf-8")
         try:
@@ -88,18 +108,18 @@ def espresso_externo(texto_pla: str) -> Resultado:
         except (subprocess.TimeoutExpired, OSError) as e:
             return Resultado("error", str(e))
     if p.returncode != 0:
-        return Resultado("error", f"código {p.returncode}: {p.stderr.strip()[:500]}")
+        return Resultado("error", _m("app.externos.b.codigo", returncode=_v(p.returncode), v=_v(p.stderr.strip()[:500])))
     try:
         tabla = leer_pla(p.stdout).tabla
     except ValidationError as e:               # salida que no se reconoce: no es un éxito
-        return Resultado("error", f"salida no reconocida: {e}")
+        return Resultado("error", _m("app.externos.salida_no_reconocida", e=_v(e)))
     return Resultado("hecho", "", tabla)
 
 
 def abc_cec(blif_a: str, blif_b: str) -> Resultado:
     exe = buscar("abc")
     if exe is None:
-        return Resultado("no_disponible", "ABC no está instalado")
+        return Resultado("no_disponible", _m("app.externos.a.abc_no_esta_instalado"))
     with tempfile.TemporaryDirectory() as d:
         Path(d, "a.blif").write_text(blif_a, encoding="utf-8")
         Path(d, "b.blif").write_text(blif_b, encoding="utf-8")
@@ -111,13 +131,13 @@ def abc_cec(blif_a: str, blif_b: str) -> Resultado:
         return Resultado("equivalentes", sal.strip()[-500:])
     if cod == 0 and "networks are not equivalent" in baja:
         return Resultado("distintos", sal.strip()[-500:])
-    return Resultado("error", f"código {cod}: {sal.strip()[-500:]}")
+    return Resultado("error", _m("app.externos.b.codigo_2", cod=_v(cod), v=_v(sal.strip()[-500:])))
 
 
 def yosys_acepta_blif(blif: str) -> Resultado:
     exe = buscar("yosys")
     if exe is None:
-        return Resultado("no_disponible", "Yosys no está instalado")
+        return Resultado("no_disponible", _m("app.externos.a.yosys_no_esta_instalado"))
     with tempfile.TemporaryDirectory() as d:
         Path(d, "f.blif").write_text(blif, encoding="utf-8")
         guion = "read_blif f.blif; hierarchy -auto-top; check -assert"

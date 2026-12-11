@@ -25,7 +25,85 @@ from academic_core.domain.digital.boolean.rewrite import (
     comprobar_paso,
     formatear_paso,
 )
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import AcademicCoreError, ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.lab.grupo_debe_ser_lista": "el grupo {k} debe ser una lista de números de celda separados por comas",
+    "app.lab.escribe_menos_grupo_p": "escribe al menos un grupo, p. ej. 0,1,4,5; 3,7",
+    "app.lab.escribe_funcion_linea": "escribe una función por línea",
+    "app.lab.todas_funciones_deben_usar": "todas las funciones deben usar las mismas variables, en el mismo orden",
+    "app.lab.mapas_paralelo_misma_letra": "Mapas en paralelo (la misma letra es el mismo término; en mayúscula, compartido):",
+    "app.lab.realizacion_desconocida": "realización desconocida {tipo}",
+    "app.lab.valor_0_1_x": "un valor 0, 1 o X por fila",
+    "app.lab.indiferentes_dos_funciones_deben": "con indiferentes en las dos, las funciones deben usar las mismas variables en el mismo orden",
+    "app.lab.otra_funcion_usa_variables": "la otra función usa variables que no están en la de los indiferentes",
+    "app.lab.circuito_tiene_salidas_llama": "el circuito tiene las salidas {v}; llama a la función como una de ellas",
+    "app.lab.funcion_usa_no_son": "la función usa {v}, que no son entradas del circuito",
+    "app.lab.circuito_tiene_salidas_llama_2": "el circuito tiene las salidas {v}; llama a la función como una de ellas",
+    "app.lab.filas_variables_evaluando_circuito": "{{f}} filas de {{n}} variables, evaluando el circuito puerta a puerta: es más hondo que la profundidad máxima de una expresión",
+    "app.lab.escribe_funcion_esperada_modelo": "escribe la función esperada (modelo de referencia) o pega un CSV con las salidas esperadas",
+    "app.lab.referencia_usa_no_entrada": "la referencia usa {v}, que no es una entrada del circuito",
+    "app.lab.escribe_si_p_entonces": "escribe «si P entonces Q» (o «P -> Q»)",
+    "app.lab.definicion_sin": "definición sin «=»: {v}",
+    "app.lab.salida_no_depende": "La salida {s} no depende de: {v}",
+    "app.lab.inercial_filtra_impulsos_cortos": "Inercial (filtra impulsos cortos)",
+    "app.lab.escribe_suma_productos_producto": "escribe una suma de productos (o un producto de sumas)",
+    "app.lab.sin_riesgos_estaticos_cambios": "Sin riesgos estáticos de {v} para cambios de una sola variable.",
+    "app.lab.comprobado_terminos_anadidos_no": "✔ comprobado: los términos añadidos no cambian la función y la cubierta nueva no tiene riesgos",
+    "app.lab.solo_riesgos_estaticos_cambio": "Solo riesgos estáticos de un cambio en dos niveles; los dinámicos, los de varios cambios y los de circuitos multinivel, con «Analizar transición».",
+    "app.lab.escribe_puerta_retardo_tplh": "«{trozo}»: escribe puerta=retardo (o =tplh/tphl)",
+    "app.lab.no_puerta_circuito": "«{k}» no es una puerta del circuito",
+    "app.lab.retardo_tplh_tphl": "«{trozo}»: retardo o tplh/tphl",
+    "app.lab.escribe_puerta_retardo_tplh_2": "escribe puerta=retardo (o =tplh/tphl)",
+    "app.lab.modelo_ventana_necesita_tcd": "el modelo de ventana necesita el tcd",
+    "app.lab.sin_glitches_estos_retardos": "Sin glitches con estos retardos (no demuestra que no haya riesgos).",
+    "app.lab.escribe_entrada_0_entrada": "{que}: «{trozo}»: escribe entrada=0 o entrada=1",
+    "app.lab.no_entrada": "{que}: «{k}» no es una entrada ({v})",
+    "app.lab.circuito_no_tiene_entradas": "el circuito no tiene entradas",
+    "app.lab.transicion_estados_explorados": "Transición {cab} — {v}; {estados} estados explorados",
+    "app.lab.sin_riesgo_como_mucho": "{n}: sin riesgo ({inicial} → {fin}, como mucho {max_cambios} cambio{v})",
+    "app.lab.puede_oscilar_cambios_no": "{n}: puede oscilar (cambios no acotados); finales posibles {v}",
+    "app.lab.carrera_critica_puede_acabar": "{n}: carrera crítica, puede acabar en {fin}",
+    "app.lab.riesgo_hasta_cambios_produce": "⚠ {n}: riesgo {tipo} ({v}) ({inicial} → {fin}, hasta {max_cambios} cambios); se produce si cambian en este orden: {pasos}",
+    "app.lab.maximo_exacto_modelo_elegido": "Máximo exacto en el modelo elegido con retardos inerciales (todos los órdenes de cambio, cualquier retardo). Valor final por simulación ternaria de Eichelberger (conservadora): ",
+    "app.lab.reproduccion_desde_entradas": "Reproducción desde las entradas: {status}",
+    "app.lab.no_hay_explicacion_fila": "no hay explicación de la fila {fila}",
+    "app.lab.falta_valor": "falta el valor de {v}",
+    "app.lab.falta_valor_2": "falta el valor de {v}",
+    "app.lab.falta_texto_digest": "falta el texto de {k} (digest {v}…)",
+    "app.lab.no_hay_circuito_editor": "no hay circuito en el editor",
+    "app.lab.diseno_no_traza": "el diseño no es el de la traza",
+    "app.lab.origen": "origen «{origen}»",
+    "app.lab.operacion": "operación «{op}»",
+    "app.lab.carga_antes_diseno_comparar": "carga antes el diseño con el que comparar",
+    "app.lab.no_hay_circuito_editor_2": "no hay circuito en el editor",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.lab.a.sin_factorizacion_multinivel": "Sin factorización multinivel: ",
+    "app.lab.a.multinivel_subexpresiones_comunes": "\n\nMultinivel (subexpresiones comunes):\n",
+    "app.lab.a.sin_riesgos": "Sin riesgos: ",
+    "app.lab.a.sin_verificar": "✘ sin verificar",
+    "app.lab.a.modelo_retardo": "Modelo {modelo}; retardo {v}",
+    "app.lab.a.puertas_laxas": ", puertas laxas",
+    "app.lab.a.digital_trace_2": "digital-trace/2 · {v}…",
+    "app.lab.a.sin_cambios": "sin cambios",
+    "app.lab.a.funcion": "de función",
+    "app.lab.a.retardos_transporte_no_filtran": "Con retardos de transporte (no filtran impulsos), cota de cambios: ",
+    "app.lab.a.verificacion_comprobaciones_fallidas": "Verificación: {value} ({checks} comprobaciones, {failed} fallidas)",
+    "app.lab.a.traza_e0_verificacion_reproduccion": "Traza E0 {operation} · {v}… · verificación {value} · reproducción {rep}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.lab.b.variables": "Variables: {v}",
+    "app.lab.b.tcd": ", tcd {contaminacion}",
+    "app.lab.b.inicial": "{v} (inicial {v2}): {txt}",
+    "app.lab.b.traza_e0": "Traza E0 {operation} · {v}… · {value}",
+}
+registrar(TEXTOS)
 
 OBJETIVOS = (("sop", "Suma de productos (SOP)"), ("pos", "Producto de sumas (POS)"))
 
@@ -173,10 +251,9 @@ def parse_grupos(texto: str) -> list[list[int]]:
         try:
             grupos.append([int(x) for x in parte.replace(" ", ",").split(",") if x.strip()])
         except ValueError:
-            raise ValidationError(f"INVALID_GROUPS: el grupo {k} debe ser una lista de números "
-                                  "de celda separados por comas") from None
+            raise _err(ValidationError, "INVALID_GROUPS", _m("app.lab.grupo_debe_ser_lista", k=_v(k))) from None
     if not grupos:
-        raise ValidationError("INVALID_GROUPS: escribe al menos un grupo, p. ej. 0,1,4,5; 3,7")
+        raise _err(ValidationError, "INVALID_GROUPS", _m("app.lab.escribe_menos_grupo_p"))
     return grupos
 
 
@@ -233,20 +310,18 @@ def multisalida(texto: str) -> str:
     from academic_core.errors import ValidationError
     specs = [_funcion(linea) for linea in texto.splitlines() if linea.strip()]
     if not specs:
-        raise ValidationError("INVALID_FUNCTION: escribe una función por línea")
+        raise _err(ValidationError, "INVALID_FUNCTION", _m("app.lab.escribe_funcion_linea"))
     nombres = specs[0].variables
     if any(s.variables != nombres for s in specs):
-        raise ValidationError("INVALID_FUNCTION: todas las funciones deben usar las mismas "
-                              "variables, en el mismo orden")
+        raise _err(ValidationError, "INVALID_FUNCTION", _m("app.lab.todas_funciones_deben_usar"))
     from academic_core.domain.digital.boolean.multinivel import extraer_comunes
     fs = [(s.nombre or f"F{i}", s.unos, s.indiferentes) for i, s in enumerate(specs, 1)]
     res = qm_multisalida(len(nombres), fs, nombres=nombres)
     try:
         ml = extraer_comunes([(n, e) for n, e in res.exprs]).explicacion()
     except AcademicCoreError as exc:   # p. ej. una salida constante 1: sin factorizar
-        ml = "Sin factorización multinivel: " + exc.message.split(": ", 1)[-1]
-    return (res.explicacion() + _mapas_paralelos(nombres, fs, res)
-            + "\n\nMultinivel (subexpresiones comunes):\n" + ml)
+        ml = _junto(_m("app.lab.a.sin_factorizacion_multinivel"), exc.message.split(": ", 1)[-1])
+    return (_junto(res.explicacion(), _mapas_paralelos(nombres, fs, res), _m("app.lab.a.multinivel_subexpresiones_comunes"), ml))
 
 
 def _mapas_paralelos(nombres, fs, res) -> str:
@@ -268,11 +343,11 @@ def _mapas_paralelos(nombres, fs, res) -> str:
     for i, p in enumerate(todos):
         c = "abcdefghijklmnopqrstuvwxyz"[i % 26]
         letra[p] = c.upper() if p in res.compartidos else c
-    out = ["", "Mapas en paralelo (la misma letra es el mismo término; en mayúscula, compartido):"]
+    out = ["", _m("app.lab.mapas_paralelo_misma_letra")]
     for (nombre, unos, indif), (_, ts) in zip(fs, res.usados):
         m = mapa(nombres, unos, indif)
         out += ["", f"{nombre}:", m.texto(list(ts), "".join(letra[p] for p in ts))]
-    return "\n".join(out)
+    return _lineas(out)
 
 
 def realizacion(texto: str, tipo: str, seleccion: str = "") -> str:
@@ -303,8 +378,8 @@ def realizacion(texto: str, tipo: str, seleccion: str = "") -> str:
         return factorizar(sop).explicacion()
     if tipo == "espresso":
         r = espresso(len(v), u, d, nombres=v)
-        return "\n".join([f"F = {r.texto()}   ({r.coste.texto()})", *r.registro, r.sello])
-    raise ValidationError(f"INVALID_MAPPING: realización desconocida {tipo!r}")
+        return _lineas([f"F = {r.texto()}   ({r.coste.texto()})", *r.registro, r.sello])
+    raise _err(ValidationError, "INVALID_MAPPING", _m("app.lab.realizacion_desconocida", tipo=repr(tipo)))
 
 
 # -- tabla de verdad (DL-0, §5.1) -------------------------------------------------------------
@@ -353,7 +428,7 @@ def funcion_desde_valores(nombres, valores, nombre: str = "F") -> str:
     from academic_core.errors import ValidationError
     nombres = tuple(nombres)
     if len(valores) != 1 << len(nombres) or any(v not in ("0", "1", "X") for v in valores):
-        raise ValidationError("INVALID_FUNCTION: un valor 0, 1 o X por fila")
+        raise _err(ValidationError, "INVALID_FUNCTION", _m("app.lab.valor_0_1_x"))
     unos = [i for i, v in enumerate(valores) if v == "1"]
     dc = [i for i, v in enumerate(valores) if v == "X"]
     return f"{nombre}({','.join(nombres)}) = {sigma_texto(unos, dc)}"
@@ -381,14 +456,12 @@ def comprobar(texto_a: str, texto_b: str, metodo: str = "auto"):
     (ea,), (eb,) = a.values(), b.values()
     nombres = tuple(dict.fromkeys(va + vb))
     if da and db and va != vb:
-        raise ValidationError("INVALID_FUNCTION: con indiferentes en las dos, las funciones "
-                              "deben usar las mismas variables en el mismo orden")
+        raise _err(ValidationError, "INVALID_FUNCTION", _m("app.lab.indiferentes_dos_funciones_deben"))
     if da or db:   # los índices de los indiferentes se refieren a las variables de su lado
         nombres = va if da else vb
         otras = vb if da else va
         if not set(otras) <= set(nombres):
-            raise ValidationError("INVALID_FUNCTION: la otra función usa variables que no "
-                                  "están en la de los indiferentes")
+            raise _err(ValidationError, "INVALID_FUNCTION", _m("app.lab.otra_funcion_usa_variables"))
     return equivalencia(ea, eb, metodo, nombres=nombres, indiferentes=set(da) | set(db))
 
 
@@ -406,8 +479,7 @@ def comprobar_circuito(diseno, texto: str, metodo: str = "auto"):
     (nombre_b, eb), = b.items()
     salida = nombre_b if nombre_b in f.salidas else (f.salidas[0] if len(f.salidas) == 1 else None)
     if salida is None:
-        raise ValidationError(f"INVALID_DESIGN: el circuito tiene las salidas "
-                              f"{', '.join(f.salidas)}; llama a la función como una de ellas")
+        raise _err(ValidationError, "INVALID_DESIGN", _m("app.lab.circuito_tiene_salidas_llama", v=_v(', '.join(f.salidas))))
     r = equivalencia(f.exprs[salida], eb, metodo, nombres=f.orden if not db else vb,
                      indiferentes=db)
     return r
@@ -433,11 +505,9 @@ def _comprobar_circuito_profundo(diseno, texto: str, error):
     (nombre_b, eb), = b.items()
     orden = tuple(v for _, v in nombres)
     if set(vb) - set(orden):
-        raise ValidationError(f"INVALID_EXPR: la función usa {', '.join(sorted(set(vb) - set(orden)))}, "
-                              "que no son entradas del circuito")
+        raise _err(ValidationError, "INVALID_EXPR", _m("app.lab.funcion_usa_no_son", v=_v(', '.join(sorted(set(vb) - set(orden))))))
     if len(salidas) != 1 and nombre_b not in salidas:
-        raise ValidationError(f"INVALID_DESIGN: el circuito tiene las salidas "
-                              f"{', '.join(salidas)}; llama a la función como una de ellas")
+        raise _err(ValidationError, "INVALID_DESIGN", _m("app.lab.circuito_tiene_salidas_llama_2", v=_v(', '.join(salidas))))
     salida = nombre_b if nombre_b in salidas else salidas[0]
     n = len(orden)
     indif = set(db or ())
@@ -467,8 +537,7 @@ def _entradas_y_salidas(els, wires):
     return nombres, tuple(salidas)
 
 
-_DETALLE_PROFUNDO = ("{f} filas de {n} variables, evaluando el circuito puerta a puerta: es "
-                     "más hondo que la profundidad máxima de una expresión")
+_DETALLE_PROFUNDO = (_m("app.lab.filas_variables_evaluando_circuito"))
 
 
 def comprobar_circuitos(json_a: str, json_b: str, metodo: str = "auto"):
@@ -498,15 +567,13 @@ def banco_de_pruebas(diseno, vectores: str = "exhaustivo", referencia: str = "",
         vs = leer_csv(vectores, ids, list(f.salidas))
         return ejecutar_diseno(*diseno.datos_planos(), vs)
     if not referencia.strip():
-        raise ValidationError("INVALID_TESTBENCH: escribe la función esperada (modelo de "
-                              "referencia) o pega un CSV con las salidas esperadas")
+        raise _err(ValidationError, "INVALID_TESTBENCH", _m("app.lab.escribe_funcion_esperada_modelo"))
     ref, vr, _ = _lado(referencia)
     (e,), = [list(ref.values())]
     from academic_core.domain.digital.boolean.multinivel import _sustituir
     falta = [v for v in vr if v not in ids and v not in dict(f.variables).values()]
     if falta:
-        raise ValidationError(f"INVALID_TESTBENCH: la referencia usa {falta[0]}, que no es una "
-                              "entrada del circuito")
+        raise _err(ValidationError, "INVALID_TESTBENCH", _m("app.lab.referencia_usa_no_entrada", v=_v(falta[0])))
     var_a_id = {v: i for i, v in f.variables}
     from academic_core.domain.digital.boolean.expr import Var as _V
     e = _sustituir(e, {v: _V(i) for v, i in var_a_id.items() if v != i and v in vr})
@@ -526,13 +593,13 @@ def asercion(texto: str, contexto: str = "", metodo: str = "auto"):
     m = _re.fullmatch(r"\s*(?:si\s+)?(.+?)\s*(?:entonces|->|=>|⇒)\s*(.+?)\s*", texto,
                       _re.IGNORECASE | _re.DOTALL)
     if not m:
-        raise ValidationError("INVALID_ASSERTION: escribe «si P entonces Q» (o «P -> Q»)")
+        raise _err(ValidationError, "INVALID_ASSERTION", _m("app.lab.escribe_si_p_entonces"))
     defs = {}
     for linea in contexto.splitlines():
         if not linea.strip():
             continue
         if "=" not in linea:
-            raise ValidationError(f"INVALID_ASSERTION: definición sin «=»: {linea.strip()}")
+            raise _err(ValidationError, "INVALID_ASSERTION", _m("app.lab.definicion_sin", v=_v(linea.strip())))
         k, v = linea.split("=", 1)
         defs[k.strip()] = parse_expr(v)
     p, q = (_sustituir(parse_expr(x), defs) for x in m.groups())
@@ -548,14 +615,14 @@ def testabilidad(diseno, metodo: str = "auto") -> str:
         _, nunca = soporte(f.exprs[s], f.orden)
         nombre = {v: i for i, v in f.variables}
         if nunca:
-            lineas.append(f"La salida {s} no depende de: {', '.join(nombre[v] for v in nunca)}")
-    return "\n".join([atpg(*diseno.datos_planos(), metodo).explicacion(), *lineas])
+            lineas.append(_m("app.lab.salida_no_depende", s=_v(s), v=_v(', '.join(nombre[v] for v in nunca))))
+    return _lineas([atpg(*diseno.datos_planos(), metodo).explicacion(), *lineas])
 
 
 
 # -- DL-5: riesgos y simulación con retardos ------------------------------------------------------
 
-MODELOS_RETARDO = (("inercial", "Inercial (filtra impulsos cortos)"),
+MODELOS_RETARDO = (("inercial", _m("app.lab.inercial_filtra_impulsos_cortos")),
                    ("transporte", "Transporte (pasa todo)"),
                    ("ventana", "Ventana tcd/tpd (6.004)"))
 
@@ -567,20 +634,17 @@ def riesgos(texto: str, forma: str = "sop") -> str:
     from academic_core.domain.digital.boolean.expr import to_text
     from academic_core.domain.digital.boolean.hazards import riesgos_estaticos
     if not texto.strip():
-        raise ValidationError("INVALID_EXPR: escribe una suma de productos (o un producto de sumas)")
+        raise _err(ValidationError, "INVALID_EXPR", _m("app.lab.escribe_suma_productos_producto"))
     inf = riesgos_estaticos(parse_expr(texto), None, forma)
-    lineas = [f"Variables: {', '.join(inf.nombres)}"]
+    lineas = [_m("app.lab.b.variables", v=_v(', '.join(inf.nombres)))]
     if inf.sin_riesgos:
-        lineas.append(f"Sin riesgos estáticos de {'1' if forma == 'sop' else '0'} para cambios de "
-                      "una sola variable.")
+        lineas.append(_m("app.lab.sin_riesgos_estaticos_cambios", v=_v('1' if forma == 'sop' else '0')))
     else:
         lineas += [r.texto(inf.nombres, forma) for r in inf.riesgos]
-        lineas.append("Sin riesgos: " + to_text(inf.arreglada(), "unicode"))
-    lineas.append(("✔ comprobado: los términos añadidos no cambian la función y la cubierta nueva "
-                   "no tiene riesgos") if inf.verificado else "✘ sin verificar")
-    lineas.append("Solo riesgos estáticos de un cambio en dos niveles; los dinámicos, los de "
-                  "varios cambios y los de circuitos multinivel, con «Analizar transición».")
-    return "\n".join(lineas)
+        lineas.append(_junto(_m("app.lab.a.sin_riesgos"), to_text(inf.arreglada(), "unicode")))
+    lineas.append((_m("app.lab.comprobado_terminos_anadidos_no")) if inf.verificado else _m("app.lab.a.sin_verificar"))
+    lineas.append(_m("app.lab.solo_riesgos_estaticos_cambio"))
+    return _lineas(lineas)
 
 
 @dataclass(frozen=True)
@@ -597,14 +661,14 @@ def _retardos_por_puerta(texto: str, origen: dict, puertas: set) -> dict:
     out: dict = {}
     for trozo in [x.strip() for x in texto.replace(";", ",").split(",") if x.strip()]:
         if "=" not in trozo:
-            raise ValidationError(f"INVALID_DELAY: «{trozo}»: escribe puerta=retardo (o =tplh/tphl)")
+            raise _err(ValidationError, "INVALID_DELAY", _m("app.lab.escribe_puerta_retardo_tplh", trozo=_v(trozo)))
         k, v = (x.strip() for x in trozo.split("=", 1))
         planas = [p for p in puertas if origen.get(p, p) == k]
         if not planas:
-            raise ValidationError(f"INVALID_DELAY: «{k}» no es una puerta del circuito")
+            raise _err(ValidationError, "INVALID_DELAY", _m("app.lab.no_puerta_circuito", k=_v(k)))
         par = tuple(x.strip() for x in v.split("/")) if "/" in v else (v, v)
         if len(par) != 2 or not all(par):
-            raise ValidationError(f"INVALID_DELAY: «{trozo}»: retardo o tplh/tphl")
+            raise _err(ValidationError, "INVALID_DELAY", _m("app.lab.retardo_tplh_tphl", trozo=_v(trozo)))
         for p in planas:
             out[p] = par
     return out
@@ -619,7 +683,7 @@ def guardar_retardos(diseno, por_puerta: str) -> int:
     puertas = {e for e, x in els.items() if x["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1", "BUS")}
     pares = _retardos_por_puerta(por_puerta, origen, puertas)
     if not pares:
-        raise ValidationError("INVALID_DELAY: escribe puerta=retardo (o =tplh/tphl)")
+        raise _err(ValidationError, "INVALID_DELAY", _m("app.lab.escribe_puerta_retardo_tplh_2"))
     estado = diseno.snapshot()
     try:
         for p, (lh, hl) in pares.items():
@@ -636,7 +700,7 @@ def _circuito_ampliado(diseno, retardo: str, modelo: str, contaminacion: str, la
     from academic_core.domain.digital.digital2.puente import desde_plano
     els, wires = diseno.datos_planos()
     if modelo == "ventana" and not str(contaminacion).strip():
-        raise ValidationError("INVALID_DELAY: el modelo de ventana necesita el tcd")
+        raise _err(ValidationError, "INVALID_DELAY", _m("app.lab.modelo_ventana_necesita_tcd"))
     origen0 = diseno.plano().origen
     puertas = {e for e, x in els.items() if x["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1", "BUS")}
     retardos = _retardos_por_puerta(por_puerta, origen0, puertas)
@@ -664,21 +728,20 @@ def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
     origen = diseno.plano().origen
     vistas = alias or {r: r for r in c.redes if els.get(r, {}).get("type") not in ("INPUT",)}
     gl: list = []
-    lineas = [f"Modelo {modelo}; retardo {retardo or 0}"
-              + (f", tcd {contaminacion}" + (", puertas laxas" if laxa else "")
-                 if modelo == "ventana" else ""), f"digital-trace/2 · {traza.digest[:16]}…"]
+    lineas = [_junto(_m("app.lab.a.modelo_retardo", modelo=_v(modelo), v=_v(retardo or 0)), _junto(_m("app.lab.b.tcd", contaminacion=_v(contaminacion)), _m("app.lab.a.puertas_laxas") if laxa else "")
+                 if modelo == "ventana" else ""), _m("app.lab.a.digital_trace_2", v=_v(traza.digest[:16]))]
     for nombre, red in sorted(vistas.items()):
         cs = cambios_efectivos(traza, red)
-        txt = ", ".join(f"{v}@{t}" for t, v in cs) or "sin cambios"
-        lineas.append(f"{origen.get(nombre, nombre)} (inicial {traza.iniciales[red]}): {txt}")
+        txt = ", ".join(f"{v}@{t}" for t, v in cs) or _m("app.lab.a.sin_cambios")
+        lineas.append(_m("app.lab.b.inicial", v=_v(origen.get(nombre, nombre)), v2=_v(traza.iniciales[red]), txt=_v(txt)))
         for g in glitches(traza, red, instantes):
             gl.append(g)
             lineas.append("  ⚠ " + g.texto(origen.get(nombre, nombre)))
     if not gl:
-        lineas.append("Sin glitches con estos retardos (no demuestra que no haya riesgos).")
+        lineas.append(_m("app.lab.sin_glitches_estos_retardos"))
     entradas = [(origen.get(r, r), r) for r in els if els[r]["type"] == "INPUT"]
     salidas = [(origen.get(n, n), r) for n, r in sorted(vistas.items())]
-    return SimulacionVista(traza, alias, "\n".join(lineas), tuple(gl), tuple(entradas + salidas))
+    return SimulacionVista(traza, alias, _lineas(lineas), tuple(gl), tuple(entradas + salidas))
 
 
 MODELOS_CARRERA = (("puertas", "Retardo en las puertas (cables ideales)"),
@@ -690,11 +753,10 @@ def _asignacion(texto: str, nombres: dict, que: str) -> dict:
     out: dict = {}
     for trozo in [x.strip() for x in texto.replace(";", ",").split(",") if x.strip()]:
         if "=" not in trozo:
-            raise ValidationError(f"INVALID_VALUE: {que}: «{trozo}»: escribe entrada=0 o entrada=1")
+            raise _err(ValidationError, "INVALID_VALUE", _m("app.lab.escribe_entrada_0_entrada", que=_v(que), trozo=_v(trozo)))
         k, v = (x.strip() for x in trozo.split("=", 1))
         if k not in nombres:
-            raise ValidationError(f"INVALID_VALUE: {que}: «{k}» no es una entrada "
-                                  f"({', '.join(sorted(nombres))})")
+            raise _err(ValidationError, "INVALID_VALUE", _m("app.lab.no_entrada", que=_v(que), k=_v(k), v=_v(', '.join(sorted(nombres)))))
         out[nombres[k]] = v
     return out
 
@@ -716,7 +778,7 @@ def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas")
     origen = diseno.plano().origen
     entradas = {origen.get(r, r): r for r in els if els[r]["type"] == "INPUT"}
     if not entradas:
-        raise ValidationError("INVALID_VALUE: el circuito no tiene entradas")
+        raise _err(ValidationError, "INVALID_VALUE", _m("app.lab.circuito_no_tiene_entradas"))
     a = _asignacion(desde, entradas, "desde")
     b = {**a, **_asignacion(hasta, entradas, "hasta")}
     for r in els:                                # las constantes, fijas
@@ -735,34 +797,26 @@ def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas")
         return f"{n}.{pin}" if pin else n
 
     cab = ", ".join(f"{nom(e)}: {a[e]}→{b[e]}" for e in inf.cambian)
-    lineas = [(f"Transición {cab} — {dict(MODELOS_CARRERA)[modelo].lower()}; "
-               f"{inf.estados} estados explorados")]
+    lineas = [(_m("app.lab.transicion_estados_explorados", cab=_v(cab), v=_v(dict(MODELOS_CARRERA)[modelo].lower()), estados=_v(inf.estados)))]
     for r, v in inf.veredictos.items():
         n, fin_ = nombre_red[r], "/".join(v.finales)
         if v.tipo == "ninguno":
-            lineas.append(f"{n}: sin riesgo ({v.inicial} → {fin_}, como mucho {v.max_cambios} "
-                          f"cambio{'s' if v.max_cambios != 1 else ''})")
+            lineas.append(_m("app.lab.sin_riesgo_como_mucho", n=_v(n), inicial=_v(v.inicial), fin=_v(fin_), max_cambios=_v(v.max_cambios), v=_v('s' if v.max_cambios != 1 else '')))
         elif v.tipo == "oscilación":
-            lineas.append(f"{n}: puede oscilar (cambios no acotados); finales posibles {fin_ or '—'}")
+            lineas.append(_m("app.lab.puede_oscilar_cambios_no", n=_v(n), v=_v(fin_ or '—')))
         elif v.tipo == "carrera":
-            lineas.append(f"{n}: carrera crítica, puede acabar en {fin_}")
+            lineas.append(_m("app.lab.carrera_critica_puede_acabar", n=_v(n), fin=_v(fin_)))
         else:
             pasos = " → ".join("{" + ", ".join(nom(x) for x in paso) + "}" for paso in v.testigo)
-            lineas.append(f"⚠ {n}: riesgo {v.tipo} ({'de función' if v.origen == 'función' else 'lógico'})"
-                          f" ({v.inicial} → {fin_}, hasta {v.max_cambios} cambios); se produce si "
-                          f"cambian en este orden: {pasos}")
+            lineas.append(_m("app.lab.riesgo_hasta_cambios_produce", n=_v(n), tipo=_v(v.tipo), v=_v(_m("app.lab.a.funcion") if v.origen == 'función' else 'lógico'), inicial=_v(v.inicial), fin=_v(fin_), max_cambios=_v(v.max_cambios), pasos=_v(pasos)))
     try:
         tr = cambios_transporte(c, a, b, modelo)
     except ValidationError:                     # con realimentación no se calcula
         tr = None
     if tr is not None:
-        lineas.append("Con retardos de transporte (no filtran impulsos), cota de cambios: "
-                      + ", ".join(f"{nombre_red[r]} ≤ {tr[r]}" for r in inf.veredictos))
-    lineas.append("Máximo exacto en el modelo elegido con retardos inerciales (todos los "
-                  "órdenes de cambio, cualquier retardo). Valor final por simulación ternaria "
-                  "de Eichelberger (conservadora): "
-                  + ", ".join(f"{nombre_red[r]} = {fin[r]}" for r in inf.veredictos))
-    return "\n".join(lineas)
+        lineas.append(_junto(_m("app.lab.a.retardos_transporte_no_filtran"), ", ".join(f"{nombre_red[r]} ≤ {tr[r]}" for r in inf.veredictos)))
+    lineas.append(_junto(_m("app.lab.maximo_exacto_modelo_elegido"), ", ".join(f"{nombre_red[r]} = {fin[r]}" for r in inf.veredictos)))
+    return _lineas(lineas)
 
 
 def exportar_vcd(vista: SimulacionVista, unidad: str = "ns") -> str:
@@ -845,14 +899,13 @@ def comprobar_paso_a_paso(vista: PasoAPasoVista) -> str:
     tr = explicar_simulacion(h.circuito, vista.hasta, vista.nombres)
     copia = circuito_desde_json(circuito_a_json(h.circuito))
     rep = replay(tr, lambda t: reproducir(t, copia, vista.nombres))
-    lineas = [f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · {tr.outcome.value}",
-              (f"Verificación: {tr.verification.status.value} "
-               f"({tr.verification.checks} comprobaciones, {tr.verification.failed} fallidas)")]
+    lineas = [_m("app.lab.b.traza_e0", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.outcome.value)),
+              (_m("app.lab.a.verificacion_comprobaciones_fallidas", value=_v(tr.verification.status.value), checks=_v(tr.verification.checks), failed=_v(tr.verification.failed)))]
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lineas.append(f"  {marca} {e.check.what}")
-    lineas.append(f"Reproducción desde las entradas: {rep.status}")
-    return "\n".join(lineas)
+    lineas.append(_m("app.lab.reproduccion_desde_entradas", status=_v(rep.status)))
+    return _lineas(lineas)
 
 
 # -- DL-7: «Muéstrame por qué» (trazas E0 de la lógica combinacional) ----------------------------
@@ -889,7 +942,7 @@ def por_que(que: str, texto: str, forma: str = "sop", fila: int | None = None,
         pasos = [e for e in pasos if any(n == "fila" and v.is_number and int(v.number) == fila
                                          for n, v in e.values)]
         if not pasos:
-            raise ValidationError(f"INVALID_INPUT: no hay explicación de la fila {fila}")
+            raise _err(ValidationError, "INVALID_INPUT", _m("app.lab.no_hay_explicacion_fila", fila=_v(fila)))
     for e in pasos:
         lineas.append(("⚠ " if e.kind.value == "WARNING" else "") + e.title)
         if e.why:
@@ -902,8 +955,7 @@ def por_que(que: str, texto: str, forma: str = "sop", fila: int | None = None,
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lineas.append(f"{marca} {e.check.what}" + (f" ({e.check.detail})" if e.check.detail else ""))
-    lineas.append(f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · verificación "
-                  f"{tr.verification.status.value} · reproducción {rep}")
+    lineas.append(_m("app.lab.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
     return PorQueVista(tr, "\n".join(lineas), rep)
 
 
@@ -928,13 +980,13 @@ def _plano_y_oraculo(plano, var_a_id, salidas):
         try:
             return f(env)
         except KeyError as exc:
-            raise OraculoNoAplicable(f"falta el valor de {exc.args[0]}") from None
+            raise OraculoNoAplicable(_m("app.lab.falta_valor", v=_v(exc.args[0]))) from None
 
     def columnas(nombres):
         try:
             return f.columnas(nombres)
         except KeyError as exc:
-            raise OraculoNoAplicable(f"falta el valor de {exc.args[0]}") from None
+            raise OraculoNoAplicable(_m("app.lab.falta_valor_2", v=_v(exc.args[0]))) from None
     g.columnas = columnas
     return g
 
@@ -950,15 +1002,15 @@ def _ejecutar_comprobacion(op: str, e: dict, diseno, textos: dict):
         if k + ".sha256" in e:
             d = e[k + ".sha256"]
             if d not in textos:
-                raise ValidationError(f"INVALID_TRACE: falta el texto de {k} (digest {d[:12]}…)")
+                raise _err(ValidationError, "INVALID_TRACE", _m("app.lab.falta_texto_digest", k=_v(k), v=_v(d[:12])))
             return textos[d]
         return e.get(k, "")
 
     def editor():
         if diseno is None:
-            raise ValidationError("INVALID_DESIGN: no hay circuito en el editor")
+            raise _err(ValidationError, "INVALID_DESIGN", _m("app.lab.no_hay_circuito_editor"))
         if e.get("diseno.sha256") != _sha(diseno.to_json()):
-            raise ValidationError("INVALID_TRACE: el diseño no es el de la traza")
+            raise _err(ValidationError, "INVALID_TRACE", _m("app.lab.diseno_no_traza"))
         return diseno
 
     metodo = e.get("metodo", "auto")
@@ -991,7 +1043,7 @@ def _ejecutar_comprobacion(op: str, e: dict, diseno, textos: dict):
                      else list(zip(fa_.salidas, fb_.salidas)))
             return (r, _plano_y_oraculo(pa, comun, [x for x, _ in pares]),
                     _plano_y_oraculo(pb, comun, [y for _, y in pares]), set())
-        raise ValidationError(f"INVALID_INPUT: origen «{origen}»")
+        raise _err(ValidationError, "INVALID_INPUT", _m("app.lab.origen", origen=_v(origen)))
     if op == "digital.testbench":
         d = editor()
         inf = banco_de_pruebas(d, val("vectores"), val("referencia"), int(e.get("semilla", 1)),
@@ -1005,7 +1057,7 @@ def _ejecutar_comprobacion(op: str, e: dict, diseno, textos: dict):
         d = editor()
         plano = d.datos_planos()
         return atpg(*plano, metodo), plano[0], plano[1], d.funcion().salidas
-    raise ValidationError(f"INVALID_INPUT: operación «{op}»")
+    raise _err(ValidationError, "INVALID_INPUT", _m("app.lab.operacion", op=_v(op)))
 
 
 def _texto_por_que(tr, rep: str) -> str:
@@ -1022,9 +1074,8 @@ def _texto_por_que(tr, rep: str) -> str:
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lineas.append(f"{marca} {e.check.what}" + (f" ({e.check.detail})" if e.check.detail else ""))
-    lineas.append(f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · verificación "
-                  f"{tr.verification.status.value} · reproducción {rep}")
-    return "\n".join(lineas)
+    lineas.append(_m("app.lab.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
+    return _lineas(lineas)
 
 
 def por_que_comprobacion(que: str, diseno=None, *, origen: str = "texto", a: str = "",
@@ -1062,7 +1113,7 @@ def por_que_comprobacion(que: str, diseno=None, *, origen: str = "texto", a: str
             pon("b", b)
         if origen == "diseno":
             if not diseno_b:
-                raise ValidationError("INVALID_DESIGN: carga antes el diseño con el que comparar")
+                raise _err(ValidationError, "INVALID_DESIGN", _m("app.lab.carga_antes_diseno_comparar"))
             pon("diseno_b", diseno_b)
     elif que == "banco":
         for k, v in (("vectores", vectores), ("referencia", referencia), ("semilla", semilla),
@@ -1076,7 +1127,7 @@ def por_que_comprobacion(que: str, diseno=None, *, origen: str = "texto", a: str
         pon("metodo", metodo)
     if usa_diseno:
         if diseno is None:
-            raise ValidationError("INVALID_DESIGN: no hay circuito en el editor")
+            raise _err(ValidationError, "INVALID_DESIGN", _m("app.lab.no_hay_circuito_editor_2"))
         entradas.append(("diseno.sha256", _sha(diseno.to_json())))
     explicar = {"equivalencia": V.explicar_equivalencia, "banco": V.explicar_banco,
                 "asercion": V.explicar_asercion, "atpg": V.explicar_atpg}[que]

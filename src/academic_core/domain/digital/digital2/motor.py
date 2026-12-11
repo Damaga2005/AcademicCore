@@ -58,8 +58,54 @@ from itertools import pairwise
 
 from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital.digital2 import valores as V
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.d2.motor.tiene_ser_exacto_decimal": "{que} tiene que ser exacto (Decimal, entero o texto), no {t}",
+    "dd.d2.motor.no_numero": "{que} «{t}» no es un número",
+    "dd.d2.motor.tiene_ser_finito_0": "{que} tiene que ser finito y ≥ 0 (es {d})",
+    "dd.d2.motor.no_identificador_valido": "{que} «{x}» no es un identificador válido",
+    "dd.d2.motor.tipo_desconocido": "tipo «{tipo}» desconocido",
+    "dd.d2.motor.flanco_asc_desc": "{id}: flanco «{flanco}» (asc o desc)",
+    "dd.d2.motor.biestable_solo_admite_modelo": "{id}: un biestable solo admite el modelo inercial",
+    "dd.d2.motor.flanco_asincronas_son_solo": "{id}: flanco y asíncronas son solo de biestables",
+    "dd.d2.motor.buffer_tres_estados_lleva": "{id}: un buffer de tres estados lleva (dato, habilitación)",
+    "dd.d2.motor.modelo_retardo": "modelo de retardo «{modelo}» ({v})",
+    "dd.d2.motor.modelo_ventana_necesita_tcd": "{id}: el modelo «ventana» necesita tcd",
+    "dd.d2.motor.tcd_no_puede_superar": "{id}: tcd ({tcd}) no puede superar tpd ({tpd})",
+    "dd.d2.motor.tcd_laxa_solo_valen": "{id}: tcd y laxa solo valen con el modelo «ventana»",
+    "dd.d2.motor.drenador_abierto_puertas_no": "{id}: el drenador abierto es para puertas, no para {tipo}",
+    "dd.d2.motor.biestable_tiene_estado_lo": "{id}: un biestable tiene estado; lo evalúa el simulador",
+    "dd.d2.motor.instantes_tienen_ser_estrictamente": "{id}: los instantes tienen que ser estrictamente crecientes",
+    "dd.d2.motor.red_no_existe": "la red {rid} no existe",
+    "dd.d2.motor.red_ya_existe": "la red {rid} ya existe",
+    "dd.d2.motor.circuito_admite_redes": "el circuito admite {max_redes} redes",
+    "dd.d2.motor.id_ya_existe": "el id {cid} ya existe",
+    "dd.d2.motor.red_no_existe_2": "{id}: la red {r} no existe",
+    "dd.d2.motor.red_no_existe_3": "{id}: la red {red} no existe",
+    "dd.d2.motor.esperaba": "se esperaba {schema_traza}",
+    "dd.d2.motor.traza_no_valida": "traza no válida: {exc}",
+    "dd.d2.motor.retardo_tiene_dar_decimal": "{id}: retardo_de tiene que dar un Decimal finito ≥ 0, no {d}",
+    "dd.d2.motor.mas_eventos": "más de {max_eventos} eventos",
+    "dd.d2.motor.mas_eventos_t_bucle": "más de {max_delta} eventos en t = {t} (bucle de retardo cero por {cond})",
+    "dd.d2.motor.json_circuito_no_valido": "JSON de circuito no válido: {exc}",
+    "dd.d2.motor.esperaba_2": "se esperaba {schema_circuito}",
+    "dd.d2.motor.circuito_incompleto": "circuito {schema_circuito} incompleto: {exc}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.d2.motor.b2.lleva_entradas_datos_clk": "{id}: un {tipo} lleva {n} entradas (datos, CLK",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.d2.motor.a.tiempo": "el tiempo",
+    "dd.d2.motor.a.puerta": "la puerta",
+    "dd.d2.motor.a.red": "la red",
+    "dd.d2.motor.a.estimulo": "el estímulo",
+}
+registrar(TEXTOS)
 
 SCHEMA_TRAZA = "digital-trace/2"
 #: Redes del motor ampliado (DL-5). 8 192 desde DL-13 c10 (antes 4 096): un diseño del
@@ -80,22 +126,22 @@ def _dom(razon: str, msg: str) -> DomainError:
     return DomainError(f"{razon}: {msg}", code="AC-DOM-001")
 
 
-def tiempo(t, que: str = "el tiempo") -> Decimal:
+def tiempo(t, que: str = _m("dd.d2.motor.a.tiempo")) -> Decimal:
     """Tiempo exacto ≥ 0: ``Decimal``, entero o texto decimal (nunca float)."""
     if isinstance(t, bool) or not isinstance(t, (Decimal, int, str)):
-        raise _bad(f"{que} tiene que ser exacto (Decimal, entero o texto), no {t!r}")
+        raise _bad(_m("dd.d2.motor.tiene_ser_exacto_decimal", que=_v(que), t=repr(t)))
     try:
         d = Decimal(str(t).strip()) if isinstance(t, str) else Decimal(t)
     except ArithmeticError:
-        raise _bad(f"{que} «{t}» no es un número") from None
+        raise _bad(_m("dd.d2.motor.no_numero", que=_v(que), t=_v(t))) from None
     if not d.is_finite() or d < 0:
-        raise _bad(f"{que} tiene que ser finito y ≥ 0 (es {d})")
+        raise _bad(_m("dd.d2.motor.tiene_ser_finito_0", que=_v(que), d=_v(d)))
     return d
 
 
 def _id(x, que: str) -> str:
     if not isinstance(x, str) or not _ID.fullmatch(x):
-        raise _bad(f"{que} «{x}» no es un identificador válido")
+        raise _bad(_m("dd.d2.motor.no_identificador_valido", que=_v(que), x=_v(x)))
     return x
 
 
@@ -115,40 +161,39 @@ class Puerta:
     asincronas: bool = False     # DL-8, biestables: lleva PRE' y CLR' (activas a 0) al final
 
     def __post_init__(self):
-        _id(self.id, "la puerta")
+        _id(self.id, _m("dd.d2.motor.a.puerta"))
         if self.tipo not in V.PUERTAS + V.TRIESTADO + tuple(V.BIESTABLES):
-            raise _bad(f"tipo «{self.tipo}» desconocido")
+            raise _bad(_m("dd.d2.motor.tipo_desconocido", tipo=_v(self.tipo)))
         if self.tipo in V.BIESTABLES:
             n = len(V.BIESTABLES[self.tipo]) + 1 + (2 if self.asincronas else 0)
             if len(self.entradas) != n:
-                raise _bad(f"{self.id}: un {self.tipo} lleva {n} entradas (datos, CLK"
-                           + (", PRE', CLR')" if self.asincronas else ")"))
+                raise _bad(_junto(_m("dd.d2.motor.b2.lleva_entradas_datos_clk", id=_v(self.id), tipo=_v(self.tipo), n=_v(n)), ", PRE', CLR')" if self.asincronas else ")"))
             if self.flanco not in V.FLANCOS:
-                raise _bad(f"{self.id}: flanco «{self.flanco}» (asc o desc)")
+                raise _bad(_m("dd.d2.motor.flanco_asc_desc", id=_v(self.id), flanco=_v(self.flanco)))
             if self.modelo != "inercial":
-                raise _bad(f"{self.id}: un biestable solo admite el modelo inercial")
+                raise _bad(_m("dd.d2.motor.biestable_solo_admite_modelo", id=_v(self.id)))
         elif self.flanco != "asc" or self.asincronas:
-            raise _bad(f"{self.id}: flanco y asíncronas son solo de biestables")
+            raise _bad(_m("dd.d2.motor.flanco_asincronas_son_solo", id=_v(self.id)))
         if self.tipo in V.TRIESTADO and len(self.entradas) != 2:
-            raise _bad(f"{self.id}: un buffer de tres estados lleva (dato, habilitación)")
-        object.__setattr__(self, "entradas", tuple(_id(e, "la red") for e in self.entradas))
-        _id(self.salida, "la red")
+            raise _bad(_m("dd.d2.motor.buffer_tres_estados_lleva", id=_v(self.id)))
+        object.__setattr__(self, "entradas", tuple(_id(e, _m("dd.d2.motor.a.red")) for e in self.entradas))
+        _id(self.salida, _m("dd.d2.motor.a.red"))
         object.__setattr__(self, "tplh", tiempo(self.tplh, "tplh"))
         object.__setattr__(self, "tphl", tiempo(self.tphl, "tphl"))
         if self.modelo not in MODELOS:
-            raise _bad(f"modelo de retardo «{self.modelo}» ({', '.join(MODELOS)})")
+            raise _bad(_m("dd.d2.motor.modelo_retardo", modelo=_v(self.modelo), v=_v(', '.join(MODELOS))))
         if self.modelo == "ventana":
             if self.tcd is None:
-                raise _bad(f"{self.id}: el modelo «ventana» necesita tcd")
+                raise _bad(_m("dd.d2.motor.modelo_ventana_necesita_tcd", id=_v(self.id)))
             object.__setattr__(self, "tcd", tiempo(self.tcd, "tcd"))
             if self.tcd > self.tpd:
-                raise _bad(f"{self.id}: tcd ({self.tcd}) no puede superar tpd ({self.tpd})")
+                raise _bad(_m("dd.d2.motor.tcd_no_puede_superar", id=_v(self.id), tcd=_v(self.tcd), tpd=_v(self.tpd)))
         elif self.tcd is not None or self.laxa:
-            raise _bad(f"{self.id}: tcd y laxa solo valen con el modelo «ventana»")
+            raise _bad(_m("dd.d2.motor.tcd_laxa_solo_valen", id=_v(self.id)))
         if self.tipo in V.PUERTAS:
             V.puerta(self.tipo, ["0"] * len(self.entradas))     # valida la aridad
         if self.od and self.tipo not in V.PUERTAS:
-            raise _bad(f"{self.id}: el drenador abierto es para puertas, no para {self.tipo}")
+            raise _bad(_m("dd.d2.motor.drenador_abierto_puertas_no", id=_v(self.id), tipo=_v(self.tipo)))
 
     @property
     def es_biestable(self) -> bool:
@@ -156,7 +201,7 @@ class Puerta:
 
     def evaluar(self, ins) -> str:
         if self.es_biestable:
-            raise _bad(f"{self.id}: un biestable tiene estado; lo evalúa el simulador")
+            raise _bad(_m("dd.d2.motor.biestable_tiene_estado_lo", id=_v(self.id)))
         if self.tipo in V.TRIESTADO:
             return V.triestado(self.tipo, *ins)
         v = V.puerta(self.tipo, ins)
@@ -182,11 +227,11 @@ class Estimulo:
     cambios: tuple[tuple[Decimal, str], ...]
 
     def __post_init__(self):
-        _id(self.id, "el estímulo")
-        _id(self.red, "la red")
+        _id(self.id, _m("dd.d2.motor.a.estimulo"))
+        _id(self.red, _m("dd.d2.motor.a.red"))
         cs = tuple((tiempo(t), V.valor(v)) for t, v in self.cambios)
         if any(b[0] <= a[0] for a, b in pairwise(cs)):
-            raise _bad(f"{self.id}: los instantes tienen que ser estrictamente crecientes")
+            raise _bad(_m("dd.d2.motor.instantes_tienen_ser_estrictamente", id=_v(self.id)))
         object.__setattr__(self, "cambios", cs)
 
 
@@ -201,35 +246,35 @@ class Circuito:
         """Resistencia de pull-up en la red: si ningún conductor la fija (todos en ``Z``, o
         ninguno), vale ``1`` (el ``H`` débil de IEEE 1164 leído con ``to_X01``)."""
         if rid not in self.redes:
-            raise _bad(f"la red {rid} no existe")
+            raise _bad(_m("dd.d2.motor.red_no_existe", rid=_v(rid)))
         self.pullups.add(rid)
         return rid
 
     def red(self, rid: str, inicial="U") -> str:
-        _id(rid, "la red")
+        _id(rid, _m("dd.d2.motor.a.red"))
         if rid in self.redes:
-            raise _bad(f"la red {rid} ya existe")
+            raise _bad(_m("dd.d2.motor.red_ya_existe", rid=_v(rid)))
         if len(self.redes) >= MAX_REDES:
-            raise _dom("NET_LIMIT", f"el circuito admite {MAX_REDES} redes")
+            raise _dom("NET_LIMIT", _m("dd.d2.motor.circuito_admite_redes", max_redes=_v(MAX_REDES)))
         self.redes[rid] = V.valor(inicial)
         return rid
 
     def _conductor(self, cid: str) -> None:
         if cid in self.puertas or cid in self.estimulos:
-            raise _bad(f"el id {cid} ya existe")
+            raise _bad(_m("dd.d2.motor.id_ya_existe", cid=_v(cid)))
 
     def puerta(self, p: Puerta) -> Puerta:
         self._conductor(p.id)
         for r in p.entradas + (p.salida,):
             if r not in self.redes:
-                raise _bad(f"{p.id}: la red {r} no existe")
+                raise _bad(_m("dd.d2.motor.red_no_existe_2", id=_v(p.id), r=_v(r)))
         self.puertas[p.id] = p
         return p
 
     def estimulo(self, e: Estimulo) -> Estimulo:
         self._conductor(e.id)
         if e.red not in self.redes:
-            raise _bad(f"{e.id}: la red {e.red} no existe")
+            raise _bad(_m("dd.d2.motor.red_no_existe_3", id=_v(e.id), red=_v(e.red)))
         self.estimulos[e.id] = e
         return e
 
@@ -276,7 +321,7 @@ class Traza:
         try:
             d = json_seguro.cargar(texto)
             if d.get("schema") != SCHEMA_TRAZA:
-                raise _bad(f"se esperaba {SCHEMA_TRAZA}")
+                raise _bad(_m("dd.d2.motor.esperaba", schema_traza=_v(SCHEMA_TRAZA)))
             ini = {c["red"]: V.valor(c["inicial"]) for c in d["canales"]}
             cam = {c["red"]: tuple((tiempo(t), V.valor(v)) for t, v in c["cambios"])
                    for c in d["canales"]}
@@ -284,7 +329,7 @@ class Traza:
         except ValidationError:
             raise
         except (KeyError, TypeError, ValueError, AttributeError) as exc:   # «[1,2]»: sin .get
-            raise _bad(f"traza no válida: {exc}") from None
+            raise _bad(_m("dd.d2.motor.traza_no_valida", exc=_v(exc))) from None
 
 
 @dataclass(frozen=True)
@@ -366,14 +411,14 @@ class Simulador:
             return nominal
         d = self._retardo_de(p, nuevo, nominal)
         if not isinstance(d, Decimal) or not d.is_finite() or d < 0:
-            raise _bad(f"{p.id}: retardo_de tiene que dar un Decimal finito ≥ 0, no {d!r}")
+            raise _bad(_m("dd.d2.motor.retardo_tiene_dar_decimal", id=_v(p.id), d=repr(d)))
         return d
 
     # -- cola --------------------------------------------------------------------------------
     def _programar(self, t: Decimal, conductor: str, v: str,
                    entradas: tuple[str, ...] | None = None) -> None:
         if self._seq >= self.max_eventos:
-            raise _dom("EVENT_LIMIT", f"más de {self.max_eventos} eventos")
+            raise _dom("EVENT_LIMIT", _m("dd.d2.motor.mas_eventos", max_eventos=_v(self.max_eventos)))
         if self.registrar:
             self._origen[self._seq] = (self._causa, entradas,
                                        self.ahora if self._causa is not None else None)
@@ -621,8 +666,7 @@ class Simulador:
         ultimo, n = self._delta
         n = n + 1 if t == ultimo else 1
         if n > self.max_delta:
-            raise _dom("INVALID_CYCLE", f"más de {self.max_delta} eventos en t = {t} "
-                       f"(bucle de retardo cero por {cond})")
+            raise _dom("INVALID_CYCLE", _m("dd.d2.motor.mas_eventos_t_bucle", max_delta=_v(self.max_delta), t=_v(t), cond=_v(cond)))
         self._delta = (t, n)
         self._procesados += 1
         self.ahora = t
@@ -716,9 +760,9 @@ def circuito_desde_json(texto: str) -> Circuito:
     try:
         d = json_seguro.cargar(texto)
     except (TypeError, ValueError) as exc:
-        raise _bad(f"JSON de circuito no válido: {exc}") from None
+        raise _bad(_m("dd.d2.motor.json_circuito_no_valido", exc=_v(exc))) from None
     if not isinstance(d, dict) or d.get("schema") != SCHEMA_CIRCUITO:
-        raise _bad(f"se esperaba {SCHEMA_CIRCUITO}")
+        raise _bad(_m("dd.d2.motor.esperaba_2", schema_circuito=_v(SCHEMA_CIRCUITO)))
     try:
         c = Circuito()
         for r, v in d["redes"].items():
@@ -732,5 +776,5 @@ def circuito_desde_json(texto: str) -> Circuito:
         for e in d["estimulos"]:
             c.estimulo(Estimulo(e["id"], e["red"], tuple((t, v) for t, v in e["cambios"])))
     except (KeyError, TypeError, AttributeError) as exc:
-        raise _bad(f"circuito {SCHEMA_CIRCUITO} incompleto: {exc}") from None
+        raise _bad(_m("dd.d2.motor.circuito_incompleto", schema_circuito=_v(SCHEMA_CIRCUITO), exc=_v(exc))) from None
     return c

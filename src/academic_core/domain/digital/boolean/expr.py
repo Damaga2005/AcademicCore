@@ -22,7 +22,28 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.expr.necesita_o_mas": "{tipo} necesita {n} operandos o más",
+    "dd.bool.expr.necesita_exactamente": "{tipo} necesita exactamente {n} operandos",
+    "dd.bool.expr.expresion_supera_profundidad_maxima": "la expresión supera la profundidad máxima ({max_expr_depth})",
+    "dd.bool.expr.expresion_supera_tamano_maximo": "la expresión supera el tamaño máximo ({max_expr_nodes} nodos)",
+    "dd.bool.expr.constante_0_1_no": "una constante es 0 o 1, no {value}",
+    "dd.bool.expr.nombre_variable_no_valido": "nombre de variable no válido: {name} (una letra y, si acaso, un subíndice numérico: A, x1, B_2)",
+    "dd.bool.expr.esperaba_boolexpr_no": "se esperaba BoolExpr, no {name}",
+    "dd.bool.expr.variable_debe_valer_0": "la variable {k} debe valer 0 o 1, no {v}",
+    "dd.bool.expr.falta_valor_variable": "falta el valor de la variable {name}",
+    "dd.bool.expr.nodo_desconocido": "nodo desconocido {name}",
+    "dd.bool.expr.simbolo_no_admitido": "símbolo no admitido para {v}: {v2}",
+    "dd.bool.expr.notacion_debe_ser_notacion": "notacion debe ser una Notacion",
+    "dd.bool.expr.estilo_desconocido": "estilo desconocido: {style}",
+}
+registrar(TEXTOS)
 
 #: Profundidad máxima de un árbol (garantiza que la recursión no desborda).
 MAX_EXPR_DEPTH = 400
@@ -37,7 +58,7 @@ _LETTER_RUN = re.compile(r"[A-Za-z]+(?![0-9_])")
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_EXPR: {msg}")
+    return con_detalle(ValidationError(f"INVALID_EXPR: {msg}"), msg)
 
 
 def _natural(name: str) -> tuple:
@@ -55,9 +76,9 @@ class BoolExpr:
         depth = 1 + max((c.depth for c in children), default=0)
         size = 1 + sum(c.size for c in children)
         if depth > MAX_EXPR_DEPTH:
-            raise _bad(f"la expresión supera la profundidad máxima ({MAX_EXPR_DEPTH})")
+            raise _bad(_m("dd.bool.expr.expresion_supera_profundidad_maxima", max_expr_depth=_v(MAX_EXPR_DEPTH)))
         if size > MAX_EXPR_NODES:
-            raise _bad(f"la expresión supera el tamaño máximo ({MAX_EXPR_NODES} nodos)")
+            raise _bad(_m("dd.bool.expr.expresion_supera_tamano_maximo", max_expr_nodes=_v(MAX_EXPR_NODES)))
         object.__setattr__(self, "_key", key)
         object.__setattr__(self, "_hash", hash(key))
         object.__setattr__(self, "depth", depth)
@@ -89,7 +110,7 @@ class Const(BoolExpr):
 
     def __init__(self, value: int):
         if isinstance(value, bool) or value not in (0, 1):
-            raise _bad(f"una constante es 0 o 1, no {value!r}")
+            raise _bad(_m("dd.bool.expr.constante_0_1_no", value=repr(value)))
         object.__setattr__(self, "value", int(value))
         self._finish((self.RANK, int(value)), ())
 
@@ -100,8 +121,7 @@ class Var(BoolExpr):
 
     def __init__(self, name: str):
         if not isinstance(name, str) or not VAR_RE.fullmatch(name):
-            raise _bad(f"nombre de variable no válido: {name!r} (una letra y, si acaso, "
-                       "un subíndice numérico: A, x1, B_2)")
+            raise _bad(_m("dd.bool.expr.nombre_variable_no_valido", name=repr(name)))
         object.__setattr__(self, "name", name)
         # El último campo coloca ``x'`` (0) justo antes de ``x`` (1): los literales
         # se ordenan por variable y las sumas de minitérminos salen en orden creciente.
@@ -143,9 +163,9 @@ class _Nary(BoolExpr):
         if self.SORT:
             args = tuple(sorted(args))
         if len(args) < self.MIN or (self.MAX is not None and len(args) > self.MAX):
-            n = f"{self.MIN}" if self.MAX is None else f"exactamente {self.MAX}"
-            raise _bad(f"{type(self).__name__} necesita {n} operandos o más"
-                       if self.MAX is None else f"{type(self).__name__} necesita {n} operandos")
+            raise _bad(_m("dd.bool.expr.necesita_o_mas", tipo=type(self).__name__, n=_v(self.MIN))
+                       if self.MAX is None else
+                       _m("dd.bool.expr.necesita_exactamente", tipo=type(self).__name__, n=_v(self.MAX)))
         object.__setattr__(self, "args", tuple(args))
         self._finish((self.RANK, tuple(a._key for a in args)), tuple(args))
 
@@ -210,7 +230,7 @@ class Iff(_Nary):
 
 def _check(e) -> None:
     if not isinstance(e, BoolExpr):
-        raise _bad(f"se esperaba BoolExpr, no {type(e).__name__}")
+        raise _bad(_m("dd.bool.expr.esperaba_boolexpr_no", name=_v(type(e).__name__)))
 
 
 def and_(*xs: BoolExpr) -> BoolExpr:
@@ -249,7 +269,7 @@ def evaluate(e: BoolExpr, env: Mapping[str, int]) -> int:
     _check(e)
     for k, v in env.items():
         if isinstance(v, bool) or v not in (0, 1):
-            raise _bad(f"la variable {k} debe valer 0 o 1, no {v!r}")
+            raise _bad(_m("dd.bool.expr.variable_debe_valer_0", k=_v(k), v=repr(v)))
     return _ev(e, env)
 
 
@@ -261,7 +281,7 @@ def _ev(e: BoolExpr, env: Mapping[str, int]) -> int:
         try:
             return int(env[e.name])
         except KeyError:
-            raise _bad(f"falta el valor de la variable {e.name}") from None
+            raise _bad(_m("dd.bool.expr.falta_valor_variable", name=_v(e.name))) from None
     if t is Not:
         return 1 - _ev(e.arg, env)
     vals = [_ev(a, env) for a in e.args]
@@ -281,7 +301,7 @@ def _ev(e: BoolExpr, env: Mapping[str, int]) -> int:
         return int((not vals[0]) or vals[1])
     if t is Iff:
         return int(vals[0] == vals[1])
-    raise _bad(f"nodo desconocido {t.__name__}")  # pragma: no cover
+    raise _bad(_m("dd.bool.expr.nodo_desconocido", name=_v(t.__name__)))  # pragma: no cover
 
 
 # -- impresión ------------------------------------------------------------------
@@ -325,7 +345,7 @@ class Notacion:
                 "imp": imp, "iff": iff}
         for k, v in vals.items():
             if v not in SIMBOLOS[k]:
-                raise _bad(f"símbolo no admitido para {k.upper()}: {v!r}")
+                raise _bad(_m("dd.bool.expr.simbolo_no_admitido", v=_v(k.upper()), v2=repr(v)))
         for name, v in zip(("not_", "and_", "or_", "xor", "xnor", "imp", "iff"), vals.values()):
             object.__setattr__(self, name, v)
 
@@ -369,11 +389,11 @@ def to_text(e: BoolExpr, style: str = "unicode", compact: bool = True,
     """
     if notacion is not None:
         if not isinstance(notacion, Notacion):
-            raise _bad("notacion debe ser una Notacion")
+            raise _bad(_m("dd.bool.expr.notacion_debe_ser_notacion"))
         st = notacion._style()
         return _txt(e, st, compact and st["juxt"])
     if style not in _STYLES:
-        raise _bad(f"estilo desconocido: {style!r}")
+        raise _bad(_m("dd.bool.expr.estilo_desconocido", style=repr(style)))
     return _txt(e, _STYLES[style], compact)
 
 

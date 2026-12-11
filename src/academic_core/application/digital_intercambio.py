@@ -41,14 +41,37 @@ from academic_core.domain.digital.boolean.truth import TruthTable
 from academic_core.domain.digital.formatos import blif as B
 from academic_core.domain.digital.formatos.pla import escribir_pla, leer_pla
 from academic_core.domain.digital.formatos.tabla_csv import leer_tabla_csv
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.intercambio.reloj_global_si_no": "reloj_global: sí o no",
+    "app.intercambio.latch_sin_tipo_sin": "latch sin tipo o sin reloj ({v}): BLIF los ata a un reloj global que no define; para tomarlo como un DFF de flanco ascendente con una entrada de reloj nueva, impórtalo con «reloj global»",
+    "app.intercambio.latch_sin_reloj_crea": "latch sin reloj: se crea la entrada de reloj «{reloj_global}»",
+    "app.intercambio.latch_no_tiene_tipo": "el latch de «{salida}» no tiene tipo: se toma un DFF de flanco ascendente",
+    "app.intercambio.latch_realimenta_directamente_pone": "el latch de «{salida}» se realimenta directamente: se pone una puerta AND con las dos entradas unidas (Q AND Q = Q)",
+    "app.intercambio.exdc_indiferentes_externas_no": ".exdc (indiferentes externas) no tiene equivalente en el diseño: se ignora",
+    "app.intercambio.tiene_pin_sin_conectar": "«{e}» tiene el pin {p} sin conectar",
+    "app.intercambio.drenador_abierto_blif_generico": "«{e}» es de drenador abierto: BLIF genérico no lo expresa",
+    "app.intercambio.tiene_pre_clr_asincronas": "«{e}» tiene PRE'/CLR' asíncronas: BLIF no las expresa",
+    "app.intercambio.sr_su_estado_prohibido": "«{e}» es un SR: su estado prohibido (S = R = 1) no se expresa",
+    "app.intercambio.no_puede_exportar_blif": "«{e}» ({t}) no se puede exportar a BLIF genérico",
+    "app.intercambio.mas_entradas": "más de {max_entradas_nodo} entradas",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.intercambio.a.llama_editor": "«{nombre}» se llama «{cand}» en el editor",
+}
+registrar(TEXTOS)
 
 _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,31}\Z")
 MAX_ARIDAD = 8
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_EXPORT: {msg}")
+    return con_detalle(ValidationError(f"INVALID_EXPORT: {msg}"), msg)
 
 
 @dataclass(frozen=True)
@@ -81,7 +104,7 @@ class _Constructor:
             cand = base[:32 - len(suf)] + suf
             k += 1
         if cand != nombre:
-            self.avisos.append(f"«{nombre}» se llama «{cand}» en el editor")
+            self.avisos.append(_m("app.intercambio.a.llama_editor", nombre=_v(nombre), cand=_v(cand)))
         self.usados.add(cand)
         return cand
 
@@ -134,13 +157,11 @@ def blif_a_diseno(texto: str, *, reloj_global: bool = False) -> Importado:
     """BLIF → diseño del editor (ver el módulo). Falla cerrado si el BLIF no es válido o
     si tiene latches sin tipo o sin reloj y no se pide ``reloj_global``."""
     if not isinstance(reloj_global, bool):
-        raise _bad("reloj_global: sí o no")
+        raise _bad(_m("app.intercambio.reloj_global_si_no"))
     red = B.leer_blif(texto)
     sin_reloj = [la.salida for la in red.latches if la.tipo is None or la.control is None]
     if sin_reloj and not reloj_global:
-        raise _bad(f"latch sin tipo o sin reloj ({', '.join(sin_reloj[:5])}): BLIF los ata "
-                   "a un reloj global que no define; para tomarlo como un DFF de flanco "
-                   "ascendente con una entrada de reloj nueva, impórtalo con «reloj global»")
+        raise _bad(_m("app.intercambio.latch_sin_tipo_sin", v=_v(', '.join(sin_reloj[:5]))))
     k = _Constructor(red.nombre if _ID.fullmatch(red.nombre) else "importado")
     d = k.d
     for i, s in enumerate((*red.entradas, *red.relojes)):
@@ -155,10 +176,9 @@ def blif_a_diseno(texto: str, *, reloj_global: bool = False) -> Importado:
                 reloj_global = k.id_para("clk")
                 d.elements[reloj_global] = {"type": INPUT, "x": 0, "y": -2,
                                             **default_stim(len(red.entradas))}
-                k.avisos.append(f"latch sin reloj: se crea la entrada de reloj «{reloj_global}»")
+                k.avisos.append(_m("app.intercambio.latch_sin_reloj_crea", reloj_global=_v(reloj_global)))
             if la.tipo is None:
-                k.avisos.append(f"el latch de «{la.salida}» no tiene tipo: se toma un DFF "
-                                "de flanco ascendente")
+                k.avisos.append(_m("app.intercambio.latch_no_tiene_tipo", salida=_v(la.salida)))
         tipo = {"re": "DFF", "fe": "DFF", "ah": "DLATCH", "al": "DLATCH", None: "DFF"}[la.tipo]
         fid = d.add_gate(tipo)
         d.set_flipflop(fid, flanco="desc" if la.tipo in ("fe", "al") else "asc",
@@ -173,8 +193,7 @@ def blif_a_diseno(texto: str, *, reloj_global: bool = False) -> Importado:
         if dato == fid:
             # el editor no deja que un elemento se alimente a sí mismo: Q → AND(Q, Q) → D
             dato = k.puerta("AND", [fid, fid])
-            k.avisos.append(f"el latch de «{la.salida}» se realimenta directamente: se pone "
-                            "una puerta AND con las dos entradas unidas (Q AND Q = Q)")
+            k.avisos.append(_m("app.intercambio.latch_realimenta_directamente_pone", salida=_v(la.salida)))
         d.connect(dato, fid, 0)
         d.connect(k.ref[la.control] if (la.tipo and la.control) else reloj_global, fid, 1)
     for j, s in enumerate(red.salidas):
@@ -185,8 +204,7 @@ def blif_a_diseno(texto: str, *, reloj_global: bool = False) -> Importado:
         if s in red.entradas:
             k.nombres[f"{s}#salida"] = oid
     if red.exdc:
-        k.avisos.append(".exdc (indiferentes externas) no tiene equivalente en el diseño: "
-                        "se ignora")
+        k.avisos.append(_m("app.intercambio.exdc_indiferentes_externas_no"))
     _colocar(d)
     return Importado(d, tuple(k.avisos), dict(k.nombres))
 
@@ -241,7 +259,7 @@ def diseno_a_blif(dis: DigitalDesign, nombre: str | None = None) -> str:
 
     def ent(e: str, p: int) -> str:
         if (e, p) not in fuente:
-            raise _bad(f"«{e}» tiene el pin {p} sin conectar")
+            raise _bad(_m("app.intercambio.tiene_pin_sin_conectar", e=_v(e), p=_v(p)))
         return fuente[(e, p)]
 
     controles: set[str] = set()
@@ -253,15 +271,15 @@ def diseno_a_blif(dis: DigitalDesign, nombre: str | None = None) -> str:
             nodos.append(B.Nodo(e, (), ("",) if t.endswith("1") else (), True))
         elif t in GATES:
             if x.get("od") is True:
-                raise _bad(f"«{e}» es de drenador abierto: BLIF genérico no lo expresa")
+                raise _bad(_m("app.intercambio.drenador_abierto_blif_generico", e=_v(e)))
             n = 1 if t == "NOT" else int(x["n"])
             cubos, on = _cubierta(t, n)
             nodos.append(B.Nodo(e, tuple(ent(e, p) for p in range(n)), cubos, on))
         elif t in FLIPFLOPS:
             if x.get("asincronas") is True:
-                raise _bad(f"«{e}» tiene PRE'/CLR' asíncronas: BLIF no las expresa")
+                raise _bad(_m("app.intercambio.tiene_pre_clr_asincronas", e=_v(e)))
             if t == "SRFF":
-                raise _bad(f"«{e}» es un SR: su estado prohibido (S = R = 1) no se expresa")
+                raise _bad(_m("app.intercambio.sr_su_estado_prohibido", e=_v(e)))
             clk = ent(e, 1 if t != "JKFF" else 2)
             controles.add(clk)
             if t in ("DFF", "DLATCH"):
@@ -276,9 +294,9 @@ def diseno_a_blif(dis: DigitalDesign, nombre: str | None = None) -> str:
             tipo = ("re" if asc else "fe") if t != "DLATCH" else ("ah" if asc else "al")
             latches.append(B.Latch(d, e, tipo, clk, x.get("inicial", 0)))
         else:
-            raise _bad(f"«{e}» ({t}) no se puede exportar a BLIF genérico")
+            raise _bad(_m("app.intercambio.no_puede_exportar_blif", e=_v(e), t=_v(t)))
     if problemas:
-        raise _bad("; ".join(problemas[:4]))
+        raise _bad(_Compuesto(problemas[:4], "; "))
     usadas_datos = {s for s, dst, p in wires if not (
         els[dst]["type"] in FLIPFLOPS and p == E.num_pines(els[dst]) - 1)}
     relojes = [e for e in entradas if e in controles and e not in usadas_datos
@@ -301,7 +319,7 @@ def tabla_a_diseno(tabla: TruthTable, nombre: str = "desde_tabla") -> Importado:
     cobertura)."""
     from academic_core.domain.digital.boolean.espresso import espresso
     if tabla.n > B.MAX_ENTRADAS_NODO:
-        raise _bad(f"más de {B.MAX_ENTRADAS_NODO} entradas")
+        raise _bad(_m("app.intercambio.mas_entradas", max_entradas_nodo=_v(B.MAX_ENTRADAS_NODO)))
     nodos = []
     for o in tabla.outputs:
         unos, indif = list(tabla.minterms(o)), list(tabla.dont_cares(o))

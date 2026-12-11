@@ -49,16 +49,87 @@ from datetime import UTC, datetime
 
 from academic_core.application.digital_design import DigitalDesign
 from academic_core.domain.digital import json_seguro
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import AcademicCoreError, ValidationError
 
-ETIQUETAS = ("manual", "autoguardado", "antes de borrar", "restaurada")
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.proyectos.expresiones_booleanas_linea_f": "expresiones booleanas, una por línea, «F = …» o sueltas (parser DL-0)",
+    "app.proyectos.calculadora_dl_6_sus": "{{calculadora, valores}}: una calculadora de DL-6 y sus campos",
+    "app.proyectos.no_puede_estar_vacio": "{que}: no puede estar vacío",
+    "app.proyectos.como_mucho_caracteres_imprimibles": "{que}: como mucho {max_nombre} caracteres imprimibles",
+    "app.proyectos.nota_texto_como_mucho": "la nota es un texto de como mucho {max_nota} caracteres",
+    "app.proyectos.no_id": "{valor} no es un id de {tipo}",
+    "app.proyectos.diseno_digitaldesign_su_json": "el diseño es un DigitalDesign o su JSON",
+    "app.proyectos.diseno_secuencial": "el diseño es secuencial",
+    "app.proyectos.mas_entradas": "más de {max_entradas_equiv} entradas",
+    "app.proyectos.entradas_no_llaman_igual": "las entradas no se llaman igual en los dos diseños",
+    "app.proyectos.salidas_no_llaman_igual": "las salidas no se llaman igual en los dos diseños",
+    "app.proyectos.entradas_no_llaman_igual_2": "las entradas no se llaman igual en los dos diseños",
+    "app.proyectos.salidas_no_llaman_igual_2": "las salidas no se llaman igual en los dos diseños",
+    "app.proyectos.mas_entradas_2": "más de {max_entradas_equiv} entradas",
+    "app.proyectos.tipo_contenido_desconocido": "tipo de contenido desconocido «{tipo}»: {v}",
+    "app.proyectos.expresiones_van_como_texto": "las expresiones van como texto",
+    "app.proyectos.1_expresiones": "de 1 a {max_lineas_expr} expresiones",
+    "app.proyectos.salida_repetida": "salida repetida: «{nombre}»",
+    "app.proyectos.contenido_objeto": "el contenido «{tipo}» es un objeto",
+    "app.proyectos.banco_pruebas": "el banco de pruebas es {{entradas, salidas, csv}}",
+    "app.proyectos.entradas_salidas_listas_nombres": "entradas y salidas: listas de nombres distintos; csv: texto",
+    "app.proyectos.informe_texto": "el informe es {{formato: {v}, texto}}",
+    "app.proyectos.calculadora": "la calculadora es {{calculadora, valores}}",
+    "app.proyectos.calculadora_no_tiene_campo": "la calculadora {id} no tiene el campo «{k}»",
+    "app.proyectos.valor_no_admitido": "valor no admitido en «{k}»",
+    "app.proyectos.contenido_pasa_caracteres": "el contenido pasa de {max_contenido} caracteres",
+    "app.proyectos.tema_enlaza_junto_su": "un tema se enlaza junto con su asignatura",
+    "app.proyectos.no_existe_asignatura": "no existe la asignatura {s}",
+    "app.proyectos.tema_no_asignatura": "el tema {t} no es de la asignatura {s}",
+    "app.proyectos.nombre_proyecto": "nombre del proyecto",
+    "app.proyectos.proyecto_ya_existe": "el proyecto ya existe: {name}",
+    "app.proyectos.no_existe_proyecto": "no existe el proyecto {name}",
+    "app.proyectos.nombre_proyecto_2": "nombre del proyecto",
+    "app.proyectos.proyecto_ya_existe_2": "el proyecto ya existe: {new_name}",
+    "app.proyectos.proyecto_tiene_disenos_contenidos": "el proyecto {project} tiene diseños o contenidos; bórralos o muévelos antes",
+    "app.proyectos.no_existe_diseno": "no existe el diseño {name} en {project}",
+    "app.proyectos.nombre_diseno": "nombre del diseño",
+    "app.proyectos.nombre_diseno_2": "nombre del diseño",
+    "app.proyectos.no_existe_version": "no existe la versión {n} de {name}",
+    "app.proyectos.version_esta_alterada_sha256": "la versión {n} de {name} está alterada (sha256 distinto)",
+    "app.proyectos.desde_version": "desde la versión {n}",
+    "app.proyectos.diseno_ya_existe": "el diseño ya existe: {name}",
+    "app.proyectos.no_hay_versiones": "no hay versiones de {name}",
+    "app.proyectos.nombre_diseno_3": "nombre del diseño",
+    "app.proyectos.diseno_ya_existe_2": "el diseño ya existe: {new_name}",
+    "app.proyectos.copia": "copia de {project}/{name}",
+    "app.proyectos.nombre_diseno_4": "nombre del diseño",
+    "app.proyectos.nombre_ya_esta_usado": "el nombre {new_name} ya está usado (o tiene historial)",
+    "app.proyectos.ya_tiene_diseno_historial": "{to_project} ya tiene un diseño (o historial) llamado {name}",
+    "app.proyectos.solo_asocian_ejercicios_entregan": "solo se asocian ejercicios que se entregan como circuito",
+    "app.proyectos.diseno_no_tiene_ejercicio": "el diseño {name} no tiene un ejercicio asociado",
+    "app.proyectos.nombre_contenido": "nombre del contenido",
+    "app.proyectos.no_existe_contenido": "no existe el contenido {tipo} «{name}» en {project}",
+    "app.proyectos.contenido_esta_alterado_sha256": "el contenido {tipo} «{name}» está alterado (sha256 distinto)",
+    "app.proyectos.contenido_no_canonico": "el contenido {tipo} «{name}» no es canónico",
+    "app.proyectos.no_existe_contenido_2": "no existe el contenido {tipo} «{name}» en {project}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.proyectos.a.antes_borrar": "antes de borrar",
+    "app.proyectos.a.salidas_paso_paso": "salidas paso a paso",
+    "app.proyectos.a.fsm_desde_estado_inicial": "FSM desde el estado inicial",
+    "app.proyectos.a.tabla_completa": "tabla completa",
+    # añadidas con el convertidor (DL-13 corte 21)
+}
+registrar(TEXTOS)
+
+ETIQUETAS = ("manual", "autoguardado", _m("app.proyectos.a.antes_borrar"), "restaurada")
 #: tipo → qué es (y con qué se valida)
 TIPOS_CONTENIDO = {
-    "expresion": "expresiones booleanas, una por línea, «F = …» o sueltas (parser DL-0)",
+    "expresion": _m("app.proyectos.expresiones_booleanas_linea_f"),
     "banco_pruebas": "{entradas, salidas, csv}: vectores en CSV (testbench.leer_csv, DL-4)",
     "fsm": "diagrama de estados digital-fsm/1 (pestaña Secuencial, DL-8)",
     "informe": "{formato: md|tex|html, texto} (informes DL-10)",
-    "calculadora": "{calculadora, valores}: una calculadora de DL-6 y sus campos",
+    "calculadora": _m("app.proyectos.calculadora_dl_6_sus"),
 }
 MAX_CONTENIDO = 512 * 1024
 MAX_LINEAS_EXPR = 64
@@ -69,7 +140,7 @@ MAX_ENTRADAS_EQUIV = 16
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_DIGITAL_PROJECT: {msg}")
+    return con_detalle(ValidationError(f"INVALID_DIGITAL_PROJECT: {msg}"), msg)
 
 
 def _ahora() -> datetime:
@@ -82,16 +153,16 @@ def _sha(texto: str) -> str:
 
 def _nombre(n, que: str) -> str:
     if not isinstance(n, str) or not n.strip():
-        raise _bad(f"{que}: no puede estar vacío")
+        raise _bad(_m("app.proyectos.no_puede_estar_vacio", que=_v(que)))
     n = n.strip()
     if len(n) > MAX_NOMBRE or any(not c.isprintable() for c in n):
-        raise _bad(f"{que}: como mucho {MAX_NOMBRE} caracteres imprimibles")
+        raise _bad(_m("app.proyectos.como_mucho_caracteres_imprimibles", que=_v(que), max_nombre=_v(MAX_NOMBRE)))
     return n
 
 
 def _nota(nota) -> str:
     if not isinstance(nota, str) or len(nota) > MAX_NOTA:
-        raise _bad(f"la nota es un texto de como mucho {MAX_NOTA} caracteres")
+        raise _bad(_m("app.proyectos.nota_texto_como_mucho", max_nota=_v(MAX_NOTA)))
     return nota.strip()
 
 
@@ -104,7 +175,7 @@ def _id(valor, tipo: str) -> str:
     except (ValueError, TypeError):
         ok = False
     if not ok:
-        raise _bad(f"{valor!r} no es un id de {tipo}")
+        raise _bad(_m("app.proyectos.no_id", valor=repr(valor), tipo=_v(tipo)))
     return valor
 
 
@@ -115,7 +186,7 @@ def _contenido(diseno) -> str:
     elif isinstance(diseno, (str, bytes)):
         texto = diseno.decode() if isinstance(diseno, bytes) else diseno
     else:
-        raise _bad("el diseño es un DigitalDesign o su JSON")
+        raise _bad(_m("app.proyectos.diseno_digitaldesign_su_json"))
     return DigitalDesign.from_json(texto).to_json()
 
 
@@ -150,7 +221,7 @@ def _funcion(d: DigitalDesign):
     """(nombres de entrada, {salida: expresión}) o ``ValidationError`` con el motivo."""
     from academic_core.domain.digital.circuit_expr import design_to_exprs
     if d.es_secuencial():
-        raise _bad("el diseño es secuencial")
+        raise _bad(_m("app.proyectos.diseno_secuencial"))
     f = design_to_exprs(*d.datos_planos())
     return tuple(v for _i, v in f.variables), {s: f.exprs[s] for s in f.salidas}
 
@@ -172,7 +243,7 @@ def _fsm_de(d: DigitalDesign):
     entradas = sorted(var)
     salidas = sorted(f.salidas)
     if len(entradas) > MAX_ENTRADAS_EQUIV:
-        raise _bad(f"más de {MAX_ENTRADAS_EQUIV} entradas")
+        raise _bad(_m("app.proyectos.mas_entradas", max_entradas_equiv=_v(MAX_ENTRADAS_EQUIV)))
     n = len(entradas)
     filas = []
     for c in range(1 << n):
@@ -194,9 +265,9 @@ def _equivalencia_secuencial(a: DigitalDesign, b: DigitalDesign) -> tuple[str, s
     except AcademicCoreError as e:          # también INVALID_CYCLE del motor (bucles)
         return "sin_verificar", str(e).split(": ", 1)[-1], ()
     if list(ma.entradas) != list(mb.entradas):
-        return "sin_verificar", "las entradas no se llaman igual en los dos diseños", ()
+        return "sin_verificar", _m("app.proyectos.entradas_no_llaman_igual"), ()
     if list(ma.salidas) != list(mb.salidas):
-        return "sin_verificar", "las salidas no se llaman igual en los dos diseños", ()
+        return "sin_verificar", _m("app.proyectos.salidas_no_llaman_igual"), ()
     seq = distinguir(ma, mb)
     if seq is None:
         return "equivalentes", "", ()
@@ -206,7 +277,7 @@ def _equivalencia_secuencial(a: DigitalDesign, b: DigitalDesign) -> tuple[str, s
     ta = _traza(ma, seq, list(ma.salidas), None, mixto)
     tb = _traza(mb, seq, list(mb.salidas), None, mixto)
     return "distintos", "", ((("secuencia", texto),),
-                             (("salidas paso a paso", ",".join(ta), ",".join(tb)),))
+                             ((_m("app.proyectos.a.salidas_paso_paso"), ",".join(ta), ",".join(tb)),))
 
 
 def _equivalencia(a: DigitalDesign, b: DigitalDesign) -> tuple[str, str, tuple]:
@@ -220,11 +291,11 @@ def _equivalencia(a: DigitalDesign, b: DigitalDesign) -> tuple[str, str, tuple]:
     except ValidationError as e:
         return "sin_verificar", str(e).split(": ", 1)[-1], ()
     if set(va) != set(vb) or len(set(va)) != len(va):
-        return "sin_verificar", "las entradas no se llaman igual en los dos diseños", ()
+        return "sin_verificar", _m("app.proyectos.entradas_no_llaman_igual_2"), ()
     if set(fa) != set(fb):
-        return "sin_verificar", "las salidas no se llaman igual en los dos diseños", ()
+        return "sin_verificar", _m("app.proyectos.salidas_no_llaman_igual_2"), ()
     if len(va) > MAX_ENTRADAS_EQUIV:
-        return "sin_verificar", f"más de {MAX_ENTRADAS_EQUIV} entradas", ()
+        return "sin_verificar", _m("app.proyectos.mas_entradas_2", max_entradas_equiv=_v(MAX_ENTRADAS_EQUIV)), ()
     nombres = sorted(va)
     n = len(nombres)
     for fila in range(1 << n):
@@ -247,8 +318,8 @@ def compara_disenos(a: DigitalDesign, b: DigitalDesign) -> Comparacion:
     wa, wb = {tuple(w) for w in a.wires}, {tuple(w) for w in b.wires}
     funcional, motivo, cx = _equivalencia(a, b)
     metodo = "" if funcional == "sin_verificar" else (
-        "FSM desde el estado inicial" if a.es_secuencial() or b.es_secuencial()
-        else "tabla completa")
+        _m("app.proyectos.a.fsm_desde_estado_inicial") if a.es_secuencial() or b.es_secuencial()
+        else _m("app.proyectos.a.tabla_completa"))
     return Comparacion(tuple(sorted(set(eb) - set(ea))), tuple(sorted(set(ea) - set(eb))),
                        tuple(cambiados), tuple(sorted(wb - wa)), tuple(sorted(wa - wb)),
                        funcional, motivo, cx, metodo)
@@ -257,24 +328,24 @@ def compara_disenos(a: DigitalDesign, b: DigitalDesign) -> Comparacion:
 def _contenido_tipado(tipo: str, valor) -> str:
     """Valida ``valor`` según ``tipo`` y devuelve su texto canónico (falla cerrado)."""
     if tipo not in TIPOS_CONTENIDO:
-        raise _bad(f"tipo de contenido desconocido «{tipo}»: {', '.join(TIPOS_CONTENIDO)}")
+        raise _bad(_m("app.proyectos.tipo_contenido_desconocido", tipo=_v(tipo), v=_v(', '.join(TIPOS_CONTENIDO))))
     if tipo == "expresion":
         from academic_core.domain.digital.boolean.parse import parse_expr
         if not isinstance(valor, str):
-            raise _bad("las expresiones van como texto")
+            raise _bad(_m("app.proyectos.expresiones_van_como_texto"))
         lineas = [x.strip() for x in valor.strip().splitlines() if x.strip()]
         if not lineas or len(lineas) > MAX_LINEAS_EXPR:
-            raise _bad(f"de 1 a {MAX_LINEAS_EXPR} expresiones")
+            raise _bad(_m("app.proyectos.1_expresiones", max_lineas_expr=_v(MAX_LINEAS_EXPR)))
         nombres = set()
         for x in lineas:
             m = _CON_NOMBRE.match(x)               # «F = …» («=>» es la implicación)
             nombre, expr = (m.group(1), m.group(2)) if m else ("", x)
             if nombre:
                 if nombre in nombres:
-                    raise _bad(f"salida repetida: «{nombre}»")
+                    raise _bad(_m("app.proyectos.salida_repetida", nombre=_v(nombre)))
                 nombres.add(nombre)
             parse_expr(expr)                       # BoolParseError es ValidationError
-        texto = "\n".join(lineas)
+        texto = _lineas(lineas)
     elif tipo == "fsm":
         from academic_core.application.digital_seq import Diagrama
         t = valor.a_json() if hasattr(valor, "a_json") else \
@@ -282,29 +353,29 @@ def _contenido_tipado(tipo: str, valor) -> str:
         texto = Diagrama.desde_json(t).a_json()
     else:
         if not isinstance(valor, dict):
-            raise _bad(f"el contenido «{tipo}» es un objeto")
+            raise _bad(_m("app.proyectos.contenido_objeto", tipo=_v(tipo)))
         if tipo == "banco_pruebas":
             from academic_core.domain.digital.testbench import leer_csv
             if set(valor) != {"entradas", "salidas", "csv"}:
-                raise _bad("el banco de pruebas es {entradas, salidas, csv}")
+                raise _bad(_m("app.proyectos.banco_pruebas"))
             ent, sal, csv = valor["entradas"], valor["salidas"], valor["csv"]
             if not (isinstance(ent, list) and isinstance(sal, list) and isinstance(csv, str)
                     and ent and all(isinstance(x, str) and x for x in ent + sal)
                     and len(set(ent + sal)) == len(ent) + len(sal)):
-                raise _bad("entradas y salidas: listas de nombres distintos; csv: texto")
+                raise _bad(_m("app.proyectos.entradas_salidas_listas_nombres"))
             leer_csv(csv, ent, sal)
             canon = {"entradas": ent, "salidas": sal, "csv": csv.strip()}
         elif tipo == "informe":
             from academic_core.application.digital_informe import FORMATOS
             if set(valor) != {"formato", "texto"} or valor["formato"] not in FORMATOS \
                     or not isinstance(valor["texto"], str) or not valor["texto"].strip():
-                raise _bad(f"el informe es {{formato: {'|'.join(FORMATOS)}, texto}}")
+                raise _bad(_m("app.proyectos.informe_texto", v=_v('|'.join(FORMATOS))))
             canon = dict(valor)
         else:                                       # calculadora
             from academic_core.application.digital_calc import calculadora
             if set(valor) != {"calculadora", "valores"} or \
                     not isinstance(valor["valores"], dict):
-                raise _bad("la calculadora es {calculadora, valores}")
+                raise _bad(_m("app.proyectos.calculadora"))
             try:
                 c = calculadora(str(valor["calculadora"]))
             except ValueError as e:
@@ -312,13 +383,13 @@ def _contenido_tipado(tipo: str, valor) -> str:
             claves = {campo[0] for campo in c.campos}
             for k, v in valor["valores"].items():
                 if k not in claves:
-                    raise _bad(f"la calculadora {c.id} no tiene el campo «{k}»")
+                    raise _bad(_m("app.proyectos.calculadora_no_tiene_campo", id=_v(c.id), k=_v(k)))
                 if not isinstance(v, (str, int, bool)):
-                    raise _bad(f"valor no admitido en «{k}»")
+                    raise _bad(_m("app.proyectos.valor_no_admitido", k=_v(k)))
             canon = {"calculadora": c.id, "valores": dict(valor["valores"])}
         texto = json.dumps(canon, sort_keys=True, ensure_ascii=False)
     if len(texto) > MAX_CONTENIDO:
-        raise _bad(f"el contenido pasa de {MAX_CONTENIDO} caracteres")
+        raise _bad(_m("app.proyectos.contenido_pasa_caracteres", max_contenido=_v(MAX_CONTENIDO)))
     return texto
 
 
@@ -342,20 +413,20 @@ class DigitalProjectsService:
     def _enlace(self, subject_id, topic_id) -> tuple[str, str]:
         s, t = _id(subject_id, "subject"), _id(topic_id, "topic")
         if t and not s:
-            raise _bad("un tema se enlaza junto con su asignatura")
+            raise _bad(_m("app.proyectos.tema_enlaza_junto_su"))
         if self.academic is not None and s:
             if self.academic.get_subject(s) is None:
-                raise _bad(f"no existe la asignatura {s}")
+                raise _bad(_m("app.proyectos.no_existe_asignatura", s=_v(s)))
             if t and t not in {x.stable_id for x in self.academic.topics_of(s)}:
-                raise _bad(f"el tema {t} no es de la asignatura {s}")
+                raise _bad(_m("app.proyectos.tema_no_asignatura", t=_v(t), s=_v(s)))
         return s, t
 
     # -- proyectos ------------------------------------------------------------------------
     def crea_proyecto(self, name: str, *, subject_id: str = "", topic_id: str = "",
                       description: str = "") -> str:
-        name = _nombre(name, "nombre del proyecto")
+        name = _nombre(name, _m("app.proyectos.nombre_proyecto"))
         if self.repo.get_project(name) is not None:
-            raise _bad(f"el proyecto ya existe: {name}")
+            raise _bad(_m("app.proyectos.proyecto_ya_existe", name=_v(name)))
         s, tp = self._enlace(subject_id, topic_id)
         self.repo.put_project(name, s, tp, _nota(description), _ahora().isoformat())
         return name
@@ -366,7 +437,7 @@ class DigitalProjectsService:
     def _proyecto(self, name: str) -> dict:
         p = self.repo.get_project(name)
         if p is None:
-            raise _bad(f"no existe el proyecto {name}")
+            raise _bad(_m("app.proyectos.no_existe_proyecto", name=_v(name)))
         return p
 
     def enlaza(self, project: str, *, subject_id: str = "", topic_id: str = "") -> None:
@@ -376,11 +447,11 @@ class DigitalProjectsService:
         self.repo.update_project(project, s, tp, p["description"])
 
     def renombra_proyecto(self, project: str, new_name: str) -> str:
-        new_name = _nombre(new_name, "nombre del proyecto")
+        new_name = _nombre(new_name, _m("app.proyectos.nombre_proyecto_2"))
         self._proyecto(project)
         if new_name != project:
             if self.repo.get_project(new_name) is not None:
-                raise _bad(f"el proyecto ya existe: {new_name}")
+                raise _bad(_m("app.proyectos.proyecto_ya_existe_2", new_name=_v(new_name)))
             self.repo.rename_project(project, new_name)
         return new_name
 
@@ -388,8 +459,7 @@ class DigitalProjectsService:
         """Solo un proyecto sin diseños vivos (los borrados y su historial se van con él)."""
         self._proyecto(project)
         if self.repo.designs_of(project) or self.repo.items_of(project):
-            raise _bad(f"el proyecto {project} tiene diseños o contenidos; bórralos o "
-                       "muévelos antes")
+            raise _bad(_m("app.proyectos.proyecto_tiene_disenos_contenidos", project=_v(project)))
         self.repo.delete_project(project)
 
     def disenos(self, project: str) -> list[str]:
@@ -400,13 +470,13 @@ class DigitalProjectsService:
     def _fila(self, project: str, name: str) -> dict:
         f = self.repo.get_design(project, name)
         if f is None:
-            raise _bad(f"no existe el diseño {name} en {project}")
+            raise _bad(_m("app.proyectos.no_existe_diseno", name=_v(name), project=_v(project)))
         return f
 
     def guarda(self, project: str, name: str, diseno, *, nota: str = "") -> int | None:
         """Guarda el diseño; versión «manual» nueva si cambió o si lleva nota."""
         self._proyecto(project)
-        name = _nombre(name, "nombre del diseño")
+        name = _nombre(name, _m("app.proyectos.nombre_diseno"))
         texto, nota = _contenido(diseno), _nota(nota)
         previa = self.repo.versions(project, name)
         cambia = not previa or previa[0]["sha"] != _sha(texto)
@@ -420,7 +490,7 @@ class DigitalProjectsService:
     def autoguarda(self, project: str, name: str, diseno, *, ahora: datetime | None = None,
                    intervalo_s: int = 60, keep: int = 20) -> int | None:
         self._proyecto(project)
-        name = _nombre(name, "nombre del diseño")
+        name = _nombre(name, _m("app.proyectos.nombre_diseno_2"))
         texto = _contenido(diseno)
         ahora = ahora or _ahora()
         fila = self.repo.get_design(project, name)
@@ -457,9 +527,9 @@ class DigitalProjectsService:
     def _version(self, project: str, name: str, n: int) -> str:
         v = self.repo.version(project, name, n)
         if v is None:
-            raise _bad(f"no existe la versión {n} de {name}")
+            raise _bad(_m("app.proyectos.no_existe_version", n=_v(n), name=_v(name)))
         if _sha(v["contenido"]) != v["sha"]:
-            raise _bad(f"la versión {n} de {name} está alterada (sha256 distinto)")
+            raise _bad(_m("app.proyectos.version_esta_alterada_sha256", n=_v(n), name=_v(name)))
         return v["contenido"]
 
     def abre_version(self, project: str, name: str, n: int) -> DigitalDesign:
@@ -479,7 +549,7 @@ class DigitalProjectsService:
         return self.repo.put_design(project, name, texto, fila["ejercicio"],
                                     _ahora().isoformat(),
                                     {"sha": _sha(texto), "etiqueta": "restaurada",
-                                     "nota": f"desde la versión {n}",
+                                     "nota": _m("app.proyectos.desde_version", n=_v(n)),
                                      "creado": _ahora().isoformat()})
 
     def compara(self, project: str, name: str, a: int, b: int | None = None) -> Comparacion:
@@ -492,7 +562,7 @@ class DigitalProjectsService:
     def borra(self, project: str, name: str) -> int:
         texto = self._fila(project, name)["contenido"]
         return self.repo.delete_design(project, name, texto, sha=_sha(texto),
-                                       etiqueta="antes de borrar", nota="",
+                                       etiqueta=_m("app.proyectos.a.antes_borrar"), nota="",
                                        creado=_ahora().isoformat())
 
     def borrados_recuperables(self, project: str) -> list[str]:
@@ -500,10 +570,10 @@ class DigitalProjectsService:
 
     def recupera(self, project: str, name: str) -> DigitalDesign:
         if self.repo.get_design(project, name) is not None:
-            raise _bad(f"el diseño ya existe: {name}")
+            raise _bad(_m("app.proyectos.diseno_ya_existe", name=_v(name)))
         versiones = self.repo.versions(project, name)
         if not versiones:
-            raise _bad(f"no hay versiones de {name}")
+            raise _bad(_m("app.proyectos.no_hay_versiones", name=_v(name)))
         texto = self._version(project, name, versiones[0]["version"])
         self.repo.put_design(project, name, texto, "", _ahora().isoformat())
         return DigitalDesign.from_json(texto)
@@ -511,28 +581,28 @@ class DigitalProjectsService:
     # -- duplicar, renombrar, mover -------------------------------------------------------
     def duplica(self, project: str, name: str, new_name: str,
                 to_project: str | None = None) -> str:
-        new_name = _nombre(new_name, "nombre del diseño")
+        new_name = _nombre(new_name, _m("app.proyectos.nombre_diseno_3"))
         destino = project if to_project is None else to_project
         fila = self._fila(project, name)
         self._proyecto(destino)
         if self.repo.get_design(destino, new_name) is not None:
-            raise _bad(f"el diseño ya existe: {new_name}")
+            raise _bad(_m("app.proyectos.diseno_ya_existe_2", new_name=_v(new_name)))
         d = DigitalDesign.from_json(fila["contenido"])
         d.name = new_name[:64]
         texto = d.to_json()
         self.repo.put_design(destino, new_name, texto, fila["ejercicio"], _ahora().isoformat(),
                              {"sha": _sha(texto), "etiqueta": "manual",
-                              "nota": f"copia de {project}/{name}",
+                              "nota": _m("app.proyectos.copia", project=_v(project), name=_v(name)),
                               "creado": _ahora().isoformat()})
         return new_name
 
     def renombra(self, project: str, name: str, new_name: str) -> str:
-        new_name = _nombre(new_name, "nombre del diseño")
+        new_name = _nombre(new_name, _m("app.proyectos.nombre_diseno_4"))
         self._fila(project, name)
         if new_name != name:
             if self.repo.get_design(project, new_name) is not None or \
                     self.repo.versions(project, new_name):
-                raise _bad(f"el nombre {new_name} ya está usado (o tiene historial)")
+                raise _bad(_m("app.proyectos.nombre_ya_esta_usado", new_name=_v(new_name)))
             self.repo.relocate(project, name, project, new_name)
         return new_name
 
@@ -543,7 +613,7 @@ class DigitalProjectsService:
             return
         if self.repo.get_design(to_project, name) is not None or \
                 self.repo.versions(to_project, name):
-            raise _bad(f"{to_project} ya tiene un diseño (o historial) llamado {name}")
+            raise _bad(_m("app.proyectos.ya_tiene_diseno_historial", to_project=_v(to_project), name=_v(name)))
         self.repo.relocate(project, name, to_project, name)
 
     # -- ejercicio asociado ---------------------------------------------------------------
@@ -556,7 +626,7 @@ class DigitalProjectsService:
         if crudo is not None:
             ej = DigitalExercisesService().carga(crudo)      # combinacional o secuencial
             if ej.entrega != "circuito":
-                raise _bad("solo se asocian ejercicios que se entregan como circuito")
+                raise _bad(_m("app.proyectos.solo_asocian_ejercicios_entregan"))
             texto = json.dumps(crudo, sort_keys=True, ensure_ascii=False)
         self.repo.put_design(project, name, fila["contenido"], texto, fila["modificado"])
 
@@ -568,14 +638,14 @@ class DigitalProjectsService:
         from academic_core.application.digital_ejercicios import DigitalExercisesService
         crudo = self.ejercicio(project, name)
         if crudo is None:
-            raise _bad(f"el diseño {name} no tiene un ejercicio asociado")
+            raise _bad(_m("app.proyectos.diseno_no_tiene_ejercicio", name=_v(name)))
         return DigitalExercisesService().corrige(crudo, self._fila(project, name)["contenido"])
 
     # -- otros contenidos -----------------------------------------------------------------
     def guarda_contenido(self, project: str, tipo: str, name: str, valor) -> str:
         """Guarda (o sustituye) un contenido; devuelve su sha256."""
         self._proyecto(project)
-        name = _nombre(name, "nombre del contenido")
+        name = _nombre(name, _m("app.proyectos.nombre_contenido"))
         texto = _contenido_tipado(tipo, valor)
         self.repo.put_item(project, tipo, name, texto, _sha(texto), _ahora().isoformat())
         return _sha(texto)
@@ -589,16 +659,16 @@ class DigitalProjectsService:
         """El contenido: texto (expresión), ``Diagrama`` (fsm) o dict (los demás)."""
         f = self.repo.get_item(project, tipo, name)
         if f is None:
-            raise _bad(f"no existe el contenido {tipo} «{name}» en {project}")
+            raise _bad(_m("app.proyectos.no_existe_contenido", tipo=_v(tipo), name=_v(name), project=_v(project)))
         if _sha(f["contenido"]) != f["sha"]:
-            raise _bad(f"el contenido {tipo} «{name}» está alterado (sha256 distinto)")
+            raise _bad(_m("app.proyectos.contenido_esta_alterado_sha256", tipo=_v(tipo), name=_v(name)))
         if _contenido_tipado(tipo, _valor_de(tipo, f["contenido"])) != f["contenido"]:
-            raise _bad(f"el contenido {tipo} «{name}» no es canónico")
+            raise _bad(_m("app.proyectos.contenido_no_canonico", tipo=_v(tipo), name=_v(name)))
         return _valor_de(tipo, f["contenido"])
 
     def borra_contenido(self, project: str, tipo: str, name: str) -> None:
         if self.repo.get_item(project, tipo, name) is None:
-            raise _bad(f"no existe el contenido {tipo} «{name}» en {project}")
+            raise _bad(_m("app.proyectos.no_existe_contenido_2", tipo=_v(tipo), name=_v(name), project=_v(project)))
         self.repo.delete_item(project, tipo, name)
 
     def prueba(self, project: str, banco: str, diseno: str):

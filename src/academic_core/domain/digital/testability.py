@@ -29,13 +29,35 @@ from academic_core.domain.digital.boolean.expr import (
     evaluate,
     variables,
 )
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.testability.diseno_tiene_bucle_combinacional": "el diseño tiene un bucle combinacional",
+    "dd.testability.mas_fallos_circuito_demasiado": "más de {max_fallos} fallos: circuito demasiado grande para el ATPG",
+    "dd.testability.fallos_stuck_at_2": "Fallos stuck-at: {n} (2 por red). Detectados: {n2}; redundantes: {n3}; no concluyentes: {n4}. Cobertura: {cobertura_texto}",
+    "dd.testability.vectores_prueba": "Vectores de prueba ({n}):",
+    "dd.testability.redundantes_ninguna_entrada_detecta": "Redundantes (ninguna entrada los detecta: lógica que sobra): ",
+    "dd.testability.circuito_tiene_errores_diseno": "el circuito tiene errores de diseño: ",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.testability.a.no_concluyentes": "No concluyentes: ",
+    "dd.testability.a.metodos_usados": "Métodos usados: ",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.testability.b.detecta": "  {k}: {bits}   detecta {v}",
+}
+registrar(TEXTOS)
 
 MAX_FALLOS = 400
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_DESIGN: {msg}")
+    return con_detalle(ValidationError(f"INVALID_DESIGN: {msg}"), msg)
 
 
 def soporte(e: BoolExpr, nombres=None) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -111,7 +133,7 @@ def _traducir(elements: Mapping[str, Mapping], wires: Iterable, fallo: Fallo | N
             del pendientes[g]
             avance = True
         if not avance:
-            raise _bad("el diseño tiene un bucle combinacional")
+            raise _bad(_m("dd.testability.diseno_tiene_bucle_combinacional"))
     explicitas = [g for g, e in gates.items() if e["type"] == OUTPUT]
     salidas = tuple(sorted(explicitas or (g for g in gates if fanout.get(g, 0) == 0),
                            key=lambda s: (_natural(s), s)))
@@ -129,7 +151,7 @@ def fallos_stuck_at(elements: Mapping[str, Mapping]) -> list[Fallo]:
                    key=lambda s: (elements[s]["type"] != "INPUT", _natural(s), s))
     out = [Fallo(r, v) for r in redes for v in (0, 1)]
     if len(out) > MAX_FALLOS:
-        raise _bad(f"más de {MAX_FALLOS} fallos: circuito demasiado grande para el ATPG")
+        raise _bad(_m("dd.testability.mas_fallos_circuito_demasiado", max_fallos=_v(MAX_FALLOS)))
     return out
 
 
@@ -156,23 +178,19 @@ class InformeATPG:
         return f"{decimas // 10}.{decimas % 10} %"
 
     def explicacion(self) -> str:
-        resumen = (f"Fallos stuck-at: {len(self.fallos)} (2 por red). Detectados: "
-                   f"{len(self.detectados)}; redundantes: {len(self.redundantes)}; no "
-                   f"concluyentes: {len(self.no_concluyentes)}. Cobertura: "
-                   f"{self.cobertura_texto}")
+        resumen = (_m("dd.testability.fallos_stuck_at_2", n=_v(len(self.fallos)), n2=_v(len(self.detectados)), n3=_v(len(self.redundantes)), n4=_v(len(self.no_concluyentes)), cobertura_texto=_v(self.cobertura_texto)))
         out = [resumen,
-               f"Vectores de prueba ({len(self.vectores)}):"]
+               _m("dd.testability.vectores_prueba", n=_v(len(self.vectores)))]
         for k, v in enumerate(self.vectores):
             dets = [f.nombre for f, i in self.detectados if i == k]
             bits = " ".join(f"{e}={v[e]}" for e in self.entradas)
-            out.append(f"  {k}: {bits}   detecta {', '.join(dets)}")
+            out.append(_m("dd.testability.b.detecta", k=_v(k), bits=_v(bits), v=_v(', '.join(dets))))
         if self.redundantes:
-            out.append("Redundantes (ninguna entrada los detecta: lógica que sobra): "
-                       + ", ".join(f.nombre for f in self.redundantes))
+            out.append(_junto(_m("dd.testability.redundantes_ninguna_entrada_detecta"), ", ".join(f.nombre for f in self.redundantes)))
         if self.no_concluyentes:
-            out.append("No concluyentes: " + ", ".join(f.nombre for f in self.no_concluyentes))
-        out.append("Métodos usados: " + ", ".join(sorted(set(self.metodos))))
-        return "\n".join(out)
+            out.append(_junto(_m("dd.testability.a.no_concluyentes"), ", ".join(f.nombre for f in self.no_concluyentes)))
+        out.append(_junto(_m("dd.testability.a.metodos_usados"), ", ".join(sorted(set(self.metodos)))))
+        return _lineas(out)
 
 
 def atpg(elements: Mapping[str, Mapping], wires: Iterable, metodo: str = "auto") -> InformeATPG:
@@ -182,8 +200,7 @@ def atpg(elements: Mapping[str, Mapping], wires: Iterable, metodo: str = "auto")
     wires = list(wires)
     errores = [h for h in check_design(elements, wires) if h.gravedad == "error"]
     if errores:
-        raise _bad("el circuito tiene errores de diseño: "
-                   + "; ".join(f"{h.elemento}: {h.mensaje}" for h in errores[:3]))
+        raise _bad(_junto(_m("dd.testability.circuito_tiene_errores_diseno"), _Compuesto((f"{h.elemento}: {h.mensaje}" for h in errores[:3]), "; ")))
     bueno, names, salidas = _traducir(elements, wires, None)
     orden = tuple(v for _, v in names)
     id_de = {v: i for i, v in names}

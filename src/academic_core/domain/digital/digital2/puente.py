@@ -29,7 +29,21 @@ from academic_core.domain.digital.digital2.motor import (
     Puerta,
     tiempo,
 )
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _vm
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.d2.puente.no_tres_estados_ni": "{b}: {s} no es de tres estados ni de drenador abierto y comparte la red",
+    "dd.d2.puente.tipo_no_admitido_motor": "{eid}: tipo «{t}» no admitido en el motor ampliado",
+    "dd.d2.puente.hay_pines_sin_conectar": "{eid}: hay pines sin conectar",
+    "dd.d2.puente.hay_pines_sin_conectar_2": "{eid}: hay pines sin conectar",
+    "dd.d2.puente.resistencia_pull_up_sin": "{eid}: resistencia de pull-up sin conectar",
+    "dd.d2.puente.salida_sin_conectar": "{eid}: salida sin conectar",
+}
+registrar(TEXTOS)
 
 
 def _v(state) -> str:
@@ -87,8 +101,7 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
     for s, b in red_de.items():
         e = elements.get(s, {})
         if e.get("type") not in ("BUFIF1", "BUFIF0") and e.get("od") is not True:
-            raise ValidationError(f"{b}: {s} no es de tres estados ni de drenador abierto y "
-                                  "comparte la red")
+            raise ValidationError(_m("dd.d2.puente.no_tres_estados_ni", b=_vm(b), s=_vm(s)))
     for eid, e in elements.items():
         t = e["type"]
         if t in (OUTPUT, PULLUP):
@@ -107,7 +120,7 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
         elif t in FFS:
             c.red(eid, str(e.get("inicial", 0)))
         else:
-            raise ValidationError(f"{eid}: tipo «{t}» no admitido en el motor ampliado")
+            raise ValidationError(_m("dd.d2.puente.tipo_no_admitido_motor", eid=_vm(eid), t=_vm(t)))
     for eid, e in elements.items():
         t = e["type"]
         if t == INPUT:
@@ -119,7 +132,7 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
             try:
                 ins = tuple(red_de.get(src[(eid, p)], src[(eid, p)]) for p in range(e["n"]))
             except KeyError:
-                raise ValidationError(f"{eid}: hay pines sin conectar") from None
+                raise ValidationError(_m("dd.d2.puente.hay_pines_sin_conectar", eid=_vm(eid))) from None
             r = retardos.get(eid, e.get("retardo", retardo))
             tplh, tphl = (r, r) if not isinstance(r, (tuple, list)) else r
             extra = {"tcd": contaminacion, "laxa": laxa} if modelo == "ventana" else {}
@@ -131,17 +144,17 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
             try:
                 ins = tuple(red_de.get(src[(eid, p)], src[(eid, p)]) for p in range(n))
             except KeyError:
-                raise ValidationError(f"{eid}: hay pines sin conectar") from None
+                raise ValidationError(_m("dd.d2.puente.hay_pines_sin_conectar_2", eid=_vm(eid))) from None
             r = retardos.get(eid, e.get("retardo", retardo))
             tplh, tphl = (r, r) if not isinstance(r, (tuple, list)) else r
             c.puerta(Puerta(f"c_{eid}", t, ins, eid, tplh, tphl, "inercial",
                             flanco=e.get("flanco", "asc"), asincronas=e.get("asincronas") is True))
         elif t == PULLUP:
             if (eid, 0) not in src:
-                raise ValidationError(f"{eid}: resistencia de pull-up sin conectar")
+                raise ValidationError(_m("dd.d2.puente.resistencia_pull_up_sin", eid=_vm(eid)))
             c.pullup(red_de.get(src[(eid, 0)], src[(eid, 0)]))
         elif t == OUTPUT:
             if (eid, 0) not in src:
-                raise ValidationError(f"{eid}: salida sin conectar")
+                raise ValidationError(_m("dd.d2.puente.salida_sin_conectar", eid=_vm(eid)))
             alias[eid] = red_de.get(src[(eid, 0)], src[(eid, 0)])
     return c, alias

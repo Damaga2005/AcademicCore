@@ -23,6 +23,7 @@ from academic_core.domain.digital.calc.comun import (
     error,
     verificar,
 )
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import AcademicCoreError
@@ -282,7 +283,7 @@ def paridad_2d(filas: list[str], impar: bool = False) -> Resultado:
     """Bloque con paridad por filas y columnas (la última columna y la última fila son de
     paridad). Si la fila de paridad es tan larga como las demás, lleva además la esquina
     (paridad global). Localiza y corrige un error simple; con más, lo dice."""
-    filas = ["".join(map(str, bits_de(f, _m("cod.que.fila")))) for f in filas]
+    filas = [_Compuesto(map(str, bits_de(f, _m("cod.que.fila"))), "") for f in filas]
     if len(filas) < 2:
         raise error(_m("cod.e.una_fila"))
     datos = filas[:-1]
@@ -365,7 +366,7 @@ def distancia(a: str, b: str) -> Resultado:
 def codigo(palabras: list[str]) -> Resultado:
     """Distancia mínima, errores que detecta (d − 1) y que corrige ⌊(d − 1)/2⌋, y las palabras
     recibidas con un error simple que no se pueden corregir (equidistantes de dos)."""
-    ps = ["".join(map(str, bits_de(p, _m("cod.que.palabra")))) for p in palabras]
+    ps = [_Compuesto(map(str, bits_de(p, _m("cod.que.palabra"))), "") for p in palabras]
     if len(ps) < 2 or len({len(p) for p in ps}) != 1:
         raise error(_m("cod.e.dos_palabras"))
     if len(set(ps)) != len(ps):

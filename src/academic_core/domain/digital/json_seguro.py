@@ -15,6 +15,18 @@ import json
 import re
 from itertools import accumulate
 
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.json_seguro.esperaba_texto_json": "se esperaba texto JSON",
+    "dd.json_seguro.json_pasa_caracteres": "el JSON pasa de {max_caracteres} caracteres",
+    "dd.json_seguro.json_anida_mas_niveles": "el JSON anida más de {max_profundidad} niveles",
+}
+registrar(TEXTOS)
+
 #: más que de sobra para cualquier documento de la app (un diseño anida 5 o 6 niveles)
 MAX_PROFUNDIDAD = 200
 #: 20 millones de caracteres: un diseño de 5 000 elementos ocupa unos pocos megas
@@ -38,11 +50,11 @@ def cargar(texto: str | bytes | bytearray):
     if isinstance(texto, (bytes, bytearray)):
         texto = bytes(texto).decode("utf-8")
     if not isinstance(texto, str):
-        raise json.JSONDecodeError("se esperaba texto JSON", "", 0)
+        raise json.JSONDecodeError(_m("dd.json_seguro.esperaba_texto_json"), "", 0)
     if len(texto) > MAX_CARACTERES:
-        raise json.JSONDecodeError(f"el JSON pasa de {MAX_CARACTERES} caracteres", "", 0)
+        raise json.JSONDecodeError(_m("dd.json_seguro.json_pasa_caracteres", max_caracteres=_v(MAX_CARACTERES)), "", 0)
     if profundidad(texto) > MAX_PROFUNDIDAD:
-        raise json.JSONDecodeError(f"el JSON anida más de {MAX_PROFUNDIDAD} niveles", "", 0)
+        raise json.JSONDecodeError(_m("dd.json_seguro.json_anida_mas_niveles", max_profundidad=_v(MAX_PROFUNDIDAD)), "", 0)
     return json.loads(texto)
 
 

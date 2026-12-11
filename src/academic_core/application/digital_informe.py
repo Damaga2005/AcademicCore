@@ -31,7 +31,24 @@ from academic_core.application.digital_design import (
 from academic_core.domain.digital.boolean.canonical import sop_canonica
 from academic_core.domain.digital.boolean.expr import to_text
 from academic_core.domain.digital.boolean.qm import quine_mccluskey
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.informe.formato_md_tex_html": "formato {formato}: md, tex o html",
+    "app.informe.informe_circuito": "Informe del circuito «{name}»",
+    "app.informe.hay_errores_drc": "hay errores del DRC",
+    "app.informe.circuito_tiene_biestables_no": "el circuito tiene biestables (no es una función de las entradas)",
+    "app.informe.usa_tres_estados_drenador": "usa tres estados o drenador abierto",
+    "app.informe.omitida_variables_informe_llega": "Omitida: {n} variables (el informe llega a {max_variables}).",
+    "app.informe.entrada_esquema": "Entrada del esquema",
+    "app.informe.figura_svg_no_puede": "la figura SVG no puede llevar scripts",
+}
+registrar(TEXTOS)
 
 MAX_VARIABLES = 8
 FORMATOS = ("md", "tex", "html")
@@ -115,12 +132,12 @@ def informe(diseno: DigitalDesign, formato: str = "md", figura: str | None = Non
     """Informe del diseño en ``formato`` (``md``, ``tex`` o ``html``). ``figura``: en md y
     tex, el nombre del fichero de imagen del esquema; en html, el texto SVG."""
     if formato not in FORMATOS:
-        raise ValidationError(f"INVALID_REPORT: formato {formato!r}: md, tex o html")
+        raise _err(ValidationError, "INVALID_REPORT", _m("app.informe.formato_md_tex_html", formato=repr(formato)))
     d = _Doc(formato)
     els = diseno.elements
     entradas = [e for e, x in els.items() if x["type"] == INPUT]
     salidas = [e for e, x in els.items() if x["type"] == OUTPUT]
-    d.titulo(f"Informe del circuito «{diseno.name}»")
+    d.titulo(_m("app.informe.informe_circuito", name=_v(diseno.name)))
     d.titulo("Resumen", 2)
     tipos = Counter(x["type"] for x in els.values())
     d.lista([f"Entradas ({len(entradas)}): {', '.join(entradas) or '—'}",
@@ -140,19 +157,18 @@ def informe(diseno: DigitalDesign, formato: str = "md", figura: str | None = Non
     analizable = not errores and not secuencial and not diseno.tiene_tres_estados()
     d.titulo("Función lógica", 2)
     if not analizable:
-        motivo = ("hay errores del DRC" if errores else
-                  "el circuito tiene biestables (no es una función de las entradas)"
-                  if secuencial else "usa tres estados o drenador abierto")
+        motivo = (_m("app.informe.hay_errores_drc") if errores else
+                  _m("app.informe.circuito_tiene_biestables_no")
+                  if secuencial else _m("app.informe.usa_tres_estados_drenador"))
         d.parrafo(f"Omitida: {motivo}.")
     else:
         f = diseno.funcion()
         if len(f.variables) > MAX_VARIABLES:
-            d.parrafo(f"Omitida: {len(f.variables)} variables (el informe llega a "
-                      f"{MAX_VARIABLES}).")
+            d.parrafo(_m("app.informe.omitida_variables_informe_llega", n=_v(len(f.variables)), max_variables=_v(MAX_VARIABLES)))
         else:
             t = f.tabla()
             d.titulo("Variables", 3)
-            d.tabla(("Variable", "Entrada del esquema"), [(v, i) for i, v in f.variables])
+            d.tabla(("Variable", _m("app.informe.entrada_esquema")), [(v, i) for i, v in f.variables])
             d.titulo("Tabla de verdad", 3)
             filas = [(str(i), *map(str, bits), *("X" if v is None else str(v) for v in vals))
                      for i, bits, vals in t.rows("binario")]
@@ -175,7 +191,7 @@ def informe(diseno: DigitalDesign, formato: str = "md", figura: str | None = Non
         d.parrafo(f"\\includegraphics[width=\\linewidth]{{{_tex(figura)}}}", crudo=True)
     else:
         if "<script" in figura.lower():
-            raise ValidationError("INVALID_REPORT: la figura SVG no puede llevar scripts")
+            raise _err(ValidationError, "INVALID_REPORT", _m("app.informe.figura_svg_no_puede"))
         d.l.append(figura)
     cuerpo = "\n".join(d.l).rstrip() + "\n"
     if formato == "tex":

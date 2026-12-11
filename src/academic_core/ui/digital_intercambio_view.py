@@ -51,8 +51,7 @@ MAX_FICHERO = 8_000_000
 
 
 def _msg(exc: Exception) -> str:
-    texto = getattr(exc, "message", None) or str(exc)
-    return texto.split(": ", 1)[-1]
+    return TX.error(exc)
 
 
 class DigitalIntercambioView(QWidget):

@@ -36,7 +36,52 @@ from academic_core.domain.digital.boolean.laws import (
 )
 from academic_core.domain.digital.boolean.parse import BoolParseError, parse_expr
 from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, truth_table
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.rewrite.mas_variables_comprobacion_exhaustiva": "más de {max_variables} variables: la comprobación exhaustiva no es posible (BDD/SAT llegan en DL-4)",
+    "dd.bool.rewrite.paso_no_equivalente_contraejemplo": "el paso «{nombre}» no es equivalente ({v} → {v2}; contraejemplo {cx})",
+    "dd.bool.rewrite.subtermino_afectado": "         subtérmino afectado: {sub}",
+    "dd.bool.rewrite.no_puede_leer_paso": "no se puede leer el paso: {mensaje}",
+    "dd.bool.rewrite.ley_desconocida": "ley desconocida {ley_id}",
+    "dd.bool.rewrite.paso_no_valido_expresion": "el paso no es válido: con {v} la expresión de antes vale {va} y la de después {vb}",
+    "dd.bool.rewrite.paso_valido_equivalente_combinaciones": "paso válido: equivalente ✔ ({filas}/{filas2} combinaciones)",
+    "dd.bool.rewrite.paso_valido": "paso válido: es {v} ({enunciado})",
+    "dd.bool.rewrite.paso_valido_aplicada_reves": "paso válido: es {v} aplicada al revés ({reemplazo_txt} = {patron_txt})",
+    "dd.bool.rewrite.resultado_equivalente_combinaciones_pero": "el resultado es equivalente ✔ ({filas}/{filas2} combinaciones), pero no es una sola aplicación de {v} ({enunciado})",
+    "dd.bool.rewrite.comprobacion_tabla_verdad": "Comprobación por tabla de verdad",
+    "dd.bool.rewrite.no_hay_ley_aplicable": "no hay ley aplicable",
+    "dd.bool.rewrite.tabla_verdad": "tabla de verdad {filas}/{filas2}",
+    "dd.bool.rewrite.difiere": "difiere en {cx}",
+    "dd.bool.rewrite.variable_no_aparece_expresion": "la variable {var} no aparece en la expresión",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.rewrite.a.literales_puertas": "{literales} literales, {puertas} puertas",
+    "dd.bool.rewrite.a.equivalente_combinaciones": "equivalente ✔ ({filas}/{filas2} combinaciones)",
+    "dd.bool.rewrite.a.paso": "Paso {i} de {n}",
+    "dd.bool.rewrite.a.literales_puertas_2": "Literales: {literales} → {literales2} · Puertas: {puertas} → {puertas2}",
+    "dd.bool.rewrite.a.sin_pasos_expresion_ya": "Sin pasos: la expresión ya está reducida",
+    "dd.bool.rewrite.a.tabla_verdad": "tabla de verdad",
+    "dd.bool.rewrite.a.expansion_shannon": "Expansión de Shannon",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.rewrite.b.texto": "{v} = {v2} por {v3}",
+    "dd.bool.rewrite.b.texto_2": " con {sustitucion}",
+    "dd.bool.rewrite.b.ley": "[Ley: {nombre}  {enunciado}]",
+    "dd.bool.rewrite.b.antes": "Antes:   {nombre} = {antes}",
+    "dd.bool.rewrite.b.antes_2": "Antes:   {nombre} = ",
+    "dd.bool.rewrite.b.despues": "Después: {nombre} = {despues}",
+    "dd.bool.rewrite.b.texto_3": "{sub} = {v} por {v2}",
+    "dd.bool.rewrite.b.justificacion": "Justificación: {just}",
+    "dd.bool.rewrite.b.comprobacion": "Comprobación: {comprobacion}",
+    "dd.bool.rewrite.b.texto_4": " con {sustitucion_texto}",
+}
+registrar(TEXTOS)
 
 #: Leyes que el modo asistido no ofrece por defecto (síntesis universal, DL-2).
 NO_OFRECIDAS = frozenset({"nand_not", "nor_not"})
@@ -51,7 +96,7 @@ class Coste:
     puertas: int
 
     def texto(self) -> str:
-        return f"{self.literales} literales, {self.puertas} puertas"
+        return _m("dd.bool.rewrite.a.literales_puertas", literales=_v(self.literales), puertas=_v(self.puertas))
 
 
 def coste(e: BoolExpr) -> Coste:
@@ -66,8 +111,7 @@ def comparar(a: BoolExpr, b: BoolExpr, names: Sequence[str] | None = None
     names = tuple(names) if names is not None else tuple(
         sorted(set(variables(a)) | set(variables(b))))
     if len(names) > MAX_VARIABLES:
-        raise ValidationError(f"INVALID_EXPR: más de {MAX_VARIABLES} variables: la comprobación "
-                              "exhaustiva no es posible (BDD/SAT llegan en DL-4)")
+        raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.rewrite.mas_variables_comprobacion_exhaustiva", max_variables=_v(MAX_VARIABLES)))
     ta, tb = truth_table(a, names), truth_table(b, names)
     diff = ta.ones[0] ^ tb.ones[0]
     if not diff:
@@ -98,14 +142,14 @@ class PasoAlgebra:
 
     @property
     def justificacion(self) -> str:
-        base = f"{to_text(self.sub_antes)} = {to_text(self.sub_despues)} por {self.ley.nombre.lower()}"
+        base = _m("dd.bool.rewrite.b.texto", v=_v(to_text(self.sub_antes)), v2=_v(to_text(self.sub_despues)), v3=_v(self.ley.nombre.lower()))
         if self.sustitucion:
-            base += f" con {self.sustitucion}"
+            base = _junto(base, _m("dd.bool.rewrite.b.texto_2", sustitucion=_v(self.sustitucion)))
         return base + (f" ({self.nota})" if self.nota else "")
 
     @property
     def comprobacion(self) -> str:
-        return f"equivalente ✔ ({self.filas}/{self.filas} combinaciones)"
+        return _m("dd.bool.rewrite.a.equivalente_combinaciones", filas=_v(self.filas), filas2=_v(self.filas))
 
 
 def paso(ley: Ley, antes: BoolExpr, despues: BoolExpr, sub_antes: BoolExpr,
@@ -115,9 +159,7 @@ def paso(ley: Ley, antes: BoolExpr, despues: BoolExpr, sub_antes: BoolExpr,
     ok, filas, cx = comparar(antes, despues)
     ok_local, _, _ = comparar(sub_antes, sub_despues)
     if not (ok and ok_local):
-        raise StepVerificationError(
-            f"INTERNAL: el paso «{ley.nombre}» no es equivalente "
-            f"({to_text(antes)} → {to_text(despues)}; contraejemplo {cx})")
+        raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.rewrite.paso_no_equivalente_contraejemplo", nombre=_v(ley.nombre), v=_v(to_text(antes)), v2=_v(to_text(despues)), cx=_v(cx)))
     return PasoAlgebra(ley, antes, despues, sub_antes, sub_despues, sustitucion, filas,
                        coste(antes), coste(despues), sentido, nota)
 
@@ -132,23 +174,21 @@ def formatear_paso(p: PasoAlgebra, i: int, n: int, *, nombre: str = "F",
     def T(e: BoolExpr) -> str:
         return to_text(e, notacion=notacion)
     antes, despues, sub = T(p.antes), T(p.despues), T(p.sub_antes)
-    lines = [f"Paso {i} de {n}".ljust(36) + f"[Ley: {p.ley.nombre}  {p.enunciado}]",
-             f"Antes:   {nombre} = {antes}"]
+    lines = [_junto(_m("dd.bool.rewrite.a.paso", i=_v(i), n=_v(n)).ljust(36), _m("dd.bool.rewrite.b.ley", nombre=_v(p.ley.nombre), enunciado=_v(p.enunciado))),
+             _m("dd.bool.rewrite.b.antes", nombre=_v(nombre), antes=_v(antes))]
     pos = _buscar_termino(antes, sub)
     if pos >= 0 and sub != antes:
-        pad = " " * (len(f"Antes:   {nombre} = ") + pos)
+        pad = " " * (len(_m("dd.bool.rewrite.b.antes_2", nombre=_v(nombre))) + pos)
         lines.append(pad + "└" + "─" * max(0, len(sub) - 2) + "┘")
-    lines.append(f"         subtérmino afectado: {sub}"
-                 + (f"  ({p.sustitucion})" if p.sustitucion else ""))
-    lines.append(f"Después: {nombre} = {despues}")
-    just = f"{sub} = {T(p.sub_despues)} por {p.ley.nombre.lower()}"
+    lines.append(_junto(_m("dd.bool.rewrite.subtermino_afectado", sub=_v(sub)), f"  ({p.sustitucion})" if p.sustitucion else ""))
+    lines.append(_m("dd.bool.rewrite.b.despues", nombre=_v(nombre), despues=_v(despues)))
+    just = _m("dd.bool.rewrite.b.texto_3", sub=_v(sub), v=_v(T(p.sub_despues)), v2=_v(p.ley.nombre.lower()))
     if p.sustitucion:
-        just += f" con {p.sustitucion}"
-    lines.append(f"Justificación: {just}" + (f" ({p.nota})" if p.nota else ""))
-    lines.append(f"Comprobación: {p.comprobacion}")
-    lines.append(f"Literales: {p.coste_antes.literales} → {p.coste_despues.literales} · "
-                 f"Puertas: {p.coste_antes.puertas} → {p.coste_despues.puertas}")
-    return "\n".join(lines)
+        just = _junto(just, _m("dd.bool.rewrite.b.texto_2", sustitucion=_v(p.sustitucion)))
+    lines.append(_junto(_m("dd.bool.rewrite.b.justificacion", just=_v(just)), f" ({p.nota})" if p.nota else ""))
+    lines.append(_m("dd.bool.rewrite.b.comprobacion", comprobacion=_v(p.comprobacion)))
+    lines.append(_m("dd.bool.rewrite.a.literales_puertas_2", literales=_v(p.coste_antes.literales), literales2=_v(p.coste_despues.literales), puertas=_v(p.coste_antes.puertas), puertas2=_v(p.coste_despues.puertas)))
+    return _lineas(lines)
 
 
 def _buscar_termino(texto: str, sub: str) -> int:
@@ -204,31 +244,27 @@ def comprobar_paso(antes: BoolExpr | str, despues: BoolExpr | str,
         a = parse_expr(antes) if isinstance(antes, str) else antes
         b = parse_expr(despues) if isinstance(despues, str) else despues
     except BoolParseError as exc:
-        return Veredicto(False, f"no se puede leer el paso: {exc.mensaje}")
+        return Veredicto(False, _m("dd.bool.rewrite.no_puede_leer_paso", mensaje=_v(exc.mensaje)))
     if ley_id is not None and ley_id not in POR_ID:
-        raise ValidationError(f"INVALID_LAW: ley desconocida {ley_id!r}")
+        raise _err(ValidationError, "INVALID_LAW", _m("dd.bool.rewrite.ley_desconocida", ley_id=repr(ley_id)))
     ok, filas, cx = comparar(a, b)
     if not ok:
         names = tuple(cx)
         va = truth_table(a, names).value(_fila(cx, names))
         vb = truth_table(b, names).value(_fila(cx, names))
-        return Veredicto(False, f"el paso no es válido: con {_txt_valores(cx)} la expresión de "
-                         f"antes vale {va} y la de después {vb}", cx, False)
+        return Veredicto(False, _m("dd.bool.rewrite.paso_no_valido_expresion", v=_v(_txt_valores(cx)), va=_v(va), vb=_v(vb)), cx, False)
     if ley_id is None:
-        return Veredicto(True, f"paso válido: equivalente ✔ ({filas}/{filas} combinaciones)")
+        return Veredicto(True, _m("dd.bool.rewrite.paso_valido_equivalente_combinaciones", filas=_v(filas), filas2=_v(filas)))
     ley = POR_ID[ley_id]
     for c in coincidencias(a, ley, limite=2000):
         if c.resultado == b:
-            return Veredicto(True, f"paso válido: es {ley.nombre.lower()} ({ley.enunciado})"
-                             + (f" con {c.sustitucion_texto}" if c.sustitucion_texto else ""),
+            return Veredicto(True, _junto(_m("dd.bool.rewrite.paso_valido", v=_v(ley.nombre.lower()), enunciado=_v(ley.enunciado)), _m("dd.bool.rewrite.b.texto_4", sustitucion_texto=_v(c.sustitucion_texto)) if c.sustitucion_texto else ""),
                              None, True, paso_de(c, a))
     for c in coincidencias(b, ley, limite=2000):   # la ley usada de derecha a izquierda
         if c.resultado == a:
-            return Veredicto(True, f"paso válido: es {ley.nombre.lower()} aplicada al revés "
-                             f"({ley.reemplazo_txt} = {ley.patron_txt})", None, True,
+            return Veredicto(True, _m("dd.bool.rewrite.paso_valido_aplicada_reves", v=_v(ley.nombre.lower()), reemplazo_txt=_v(ley.reemplazo_txt), patron_txt=_v(ley.patron_txt)), None, True,
                              paso(ley, a, b, c.despues, c.antes, c.sustitucion_texto, sentido="←"))
-    return Veredicto(True, f"el resultado es equivalente ✔ ({filas}/{filas} combinaciones), pero "
-                     f"no es una sola aplicación de {ley.nombre.lower()} ({ley.enunciado})",
+    return Veredicto(True, _m("dd.bool.rewrite.resultado_equivalente_combinaciones_pero", filas=_v(filas), filas2=_v(filas), v=_v(ley.nombre.lower()), enunciado=_v(ley.enunciado)),
                      None, False)
 
 
@@ -254,7 +290,7 @@ def a_traza(pasos: Sequence[PasoAlgebra], nivel: str = "paso"):
                conditions=(p.sustitucion,) if p.sustitucion else (),
                why=p.justificacion)
     if pasos:
-        tr.add(VERIFICACION, "digital.equivalencia", "Comprobación por tabla de verdad",
+        tr.add(VERIFICACION, "digital.equivalencia", _m("dd.bool.rewrite.comprobacion_tabla_verdad"),
                before=to_text(pasos[0].antes), after=to_text(pasos[-1].despues),
                why=pasos[-1].comprobacion)
     return tr
@@ -270,10 +306,10 @@ def resultado_contrato(original: BoolExpr, final: BoolExpr, pasos: Sequence[Paso
     tr = a_traza(pasos)
     if not len(tr):
         from academic_core.domain.circuits.mathlab.trace import VERIFICACION
-        tr.add(VERIFICACION, "digital.equivalencia", "Sin pasos: la expresión ya está reducida",
-               before=to_text(original), after=to_text(final), why="no hay ley aplicable")
-    sello = V.Seal(V.VERIFIED, f"tabla de verdad {filas}/{filas}") if ok else \
-        V.Seal(V.DISCREPANT, "tabla de verdad", f"difiere en {cx}")
+        tr.add(VERIFICACION, "digital.equivalencia", _m("dd.bool.rewrite.a.sin_pasos_expresion_ya"),
+               before=to_text(original), after=to_text(final), why=_m("dd.bool.rewrite.no_hay_ley_aplicable"))
+    sello = V.Seal(V.VERIFIED, _m("dd.bool.rewrite.tabla_verdad", filas=_v(filas), filas2=_v(filas))) if ok else \
+        V.Seal(V.DISCREPANT, _m("dd.bool.rewrite.a.tabla_verdad"), _m("dd.bool.rewrite.difiere", cx=_v(cx)))
     return Resultado(OPERACION, exacto=to_text(final), traza=tr, sello=sello,
                      avisos=tuple(avisos))
 
@@ -281,7 +317,7 @@ def resultado_contrato(original: BoolExpr, final: BoolExpr, pasos: Sequence[Paso
 
 # -- expansión de Shannon (§4.3) -------------------------------------------------------------
 
-SHANNON = Ley("shannon", "Expansión de Shannon", "shannon", "F", "A·F(A=1) + A'·F(A=0)", "expande")
+SHANNON = Ley("shannon", _m("dd.bool.rewrite.a.expansion_shannon"), "shannon", "F", "A·F(A=1) + A'·F(A=0)", "expande")
 
 
 def cofactor(e: BoolExpr, var: str, valor: int) -> BoolExpr:
@@ -301,7 +337,7 @@ def expansion_shannon(e: BoolExpr, var: str) -> PasoAlgebra:
     """``F = A·F(A=1) + A'·F(A=0)`` sobre la variable ``var``, como paso verificado."""
     from academic_core.domain.digital.boolean.expr import And, Not, Or
     if var not in variables(e):
-        raise ValidationError(f"INVALID_EXPR: la variable {var} no aparece en la expresión")
+        raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.rewrite.variable_no_aparece_expresion", var=_v(var)))
     x = Var(var)
     nuevo = Or(And(x, cofactor(e, var, 1)), And(Not(x), cofactor(e, var, 0)))
     return paso(SHANNON, e, nuevo, e, nuevo, f"A := {var}, F := {to_text(e)}")

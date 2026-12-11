@@ -15,7 +15,27 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.ejercicios_seq.lista_no_vacia": "{k}: una lista no vacía de {v}",
+    "dd.ejercicios_seq.entero_1": "{k}: un entero ≥ 1",
+    "dd.ejercicios_seq.esperaba_objeto": "se esperaba un objeto",
+    "dd.ejercicios_seq.esquema_desconocido_espera": "esquema {v} desconocido (se espera {esquema})",
+    "dd.ejercicios_seq.claves_desconocidas": "claves desconocidas: {v}",
+    "dd.ejercicios_seq.falta_id_texto_1": "falta el id (texto de 1 a 200 caracteres)",
+    "dd.ejercicios_seq.enunciado_tiene_ser_texto": "el enunciado tiene que ser texto (máximo 20 000 caracteres)",
+    "dd.ejercicios_seq.fsm_texto_maquina_estados": "fsm: el texto de la máquina de estados",
+    "dd.ejercicios_seq.fsm": "fsm: {v}",
+    "dd.ejercicios_seq.fsm_entradas_orden_alfabetico": "fsm: entradas en orden alfabético y ningún nombre «CLK»",
+    "dd.ejercicios_seq.fsm_menos_salida": "fsm: al menos una salida",
+    "dd.ejercicios_seq.restricciones_solo": "restricciones: solo {v}",
+}
+registrar(TEXTOS)
 
 ESQUEMA = "digital-seq-exercise/1"
 TIPOS_BIESTABLE = ("DFF", "TFF", "JKFF", "SRFF")
@@ -25,7 +45,7 @@ _CLAVES_R = {"biestables", "max_biestables", "max_puertas", "tipos"}
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_EXERCISE: {msg}")
+    return con_detalle(ValidationError(f"INVALID_EXERCISE: {msg}"), msg)
 
 
 def _sha(partes) -> str:
@@ -94,13 +114,13 @@ def _lista(r, k, validos):
     if v is None:
         return None
     if not isinstance(v, (list, tuple)) or not v or any(t not in validos for t in v):
-        raise _bad(f"{k}: una lista no vacía de {', '.join(validos)}")
+        raise _bad(_m("dd.ejercicios_seq.lista_no_vacia", k=_v(k), v=_v(', '.join(validos))))
     return tuple(sorted(set(v), key=validos.index))
 
 
 def _entero(v, k):
     if isinstance(v, bool) or not isinstance(v, int) or v < 1:
-        raise _bad(f"{k}: un entero ≥ 1")
+        raise _bad(_m("dd.ejercicios_seq.entero_1", k=_v(k)))
     return v
 
 
@@ -108,31 +128,31 @@ def cargar(crudo: Mapping) -> EjercicioSeq:
     from academic_core.domain.digital.ejercicios import TIPOS_PUERTA
     from academic_core.domain.digital.seq.texto import a_texto, desde_texto
     if not isinstance(crudo, Mapping):
-        raise _bad("se esperaba un objeto")
+        raise _bad(_m("dd.ejercicios_seq.esperaba_objeto"))
     if crudo.get("esquema") != ESQUEMA:
-        raise _bad(f"esquema {crudo.get('esquema')!r} desconocido (se espera {ESQUEMA})")
+        raise _bad(_m("dd.ejercicios_seq.esquema_desconocido_espera", v=repr(crudo.get('esquema')), esquema=_v(ESQUEMA)))
     sobran = set(crudo) - _CLAVES
     if sobran:
-        raise _bad(f"claves desconocidas: {', '.join(sorted(sobran))}")
+        raise _bad(_m("dd.ejercicios_seq.claves_desconocidas", v=_v(', '.join(sorted(sobran)))))
     id_ = crudo.get("id")
     if not isinstance(id_, str) or not id_.strip() or len(id_) > 200:
-        raise _bad("falta el id (texto de 1 a 200 caracteres)")
+        raise _bad(_m("dd.ejercicios_seq.falta_id_texto_1"))
     enunciado = crudo.get("enunciado", "")
     if not isinstance(enunciado, str) or len(enunciado) > 20_000:
-        raise _bad("el enunciado tiene que ser texto (máximo 20 000 caracteres)")
+        raise _bad(_m("dd.ejercicios_seq.enunciado_tiene_ser_texto"))
     if not isinstance(crudo.get("fsm"), str):
-        raise _bad("fsm: el texto de la máquina de estados")
+        raise _bad(_m("dd.ejercicios_seq.fsm_texto_maquina_estados"))
     try:
         m = desde_texto(crudo["fsm"])
     except ValidationError as e:
-        raise _bad(f"fsm: {str(e).split(': ', 1)[-1]}") from e
+        raise _bad(_m("dd.ejercicios_seq.fsm", v=_v(str(e).split(': ', 1)[-1]))) from e
     if list(m.entradas) != sorted(m.entradas) or "CLK" in m.entradas or "CLK" in m.salidas:
-        raise _bad("fsm: entradas en orden alfabético y ningún nombre «CLK»")
+        raise _bad(_m("dd.ejercicios_seq.fsm_entradas_orden_alfabetico"))
     if not m.salidas:
-        raise _bad("fsm: al menos una salida")
+        raise _bad(_m("dd.ejercicios_seq.fsm_menos_salida"))
     r = crudo.get("restricciones", {}) or {}
     if not isinstance(r, Mapping) or set(r) - _CLAVES_R:
-        raise _bad(f"restricciones: solo {', '.join(sorted(_CLAVES_R))}")
+        raise _bad(_m("dd.ejercicios_seq.restricciones_solo", v=_v(', '.join(sorted(_CLAVES_R)))))
     restr = RestriccionesSeq(
         _lista(r, "biestables", TIPOS_BIESTABLE),
         None if r.get("max_biestables") is None else _entero(r["max_biestables"],

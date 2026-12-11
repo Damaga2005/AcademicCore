@@ -203,10 +203,14 @@ memorias, FIFO, tablas de biestables, maestro-esclavo), con sus errores: `tpd = 
 `16.777.216 palabras`. Las filas de las tablas (estados, códigos, bits) son notación y no
 cambian; sus cabeceras sí salen del catálogo.
 
+Los mensajes del resto de la página (álgebra, Karnaugh, comprobación del esquema y del
+diseño, MSI, lectura de imágenes, ejercicios) también salen del catálogo; sus números van con
+la región cuando el motor los da como número (no cuando son un valor que escribiste o un
+código).
+
 Lo que sigue con punto decimal y en español:
-- los textos que generan los motores del resto de la página (editor y comprobación del
-  esquema, MSI, lectura de imágenes, ejercicios) y las explicaciones de «Muéstrame por qué»;
-- los ficheros que se guardan.
+- las explicaciones de «Muéstrame por qué»;
+- los ficheros que se guardan (informes, VCD, BLIF, PLA, proyectos).
 
 «Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la
 región. Pegado en un campo de un número, vale igual (la coma se acepta al escribir).
@@ -254,8 +258,8 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
 ## 9. Lo que la aplicación aún no hace
 
 - No hay textos en inglés. La página está preparada para otro idioma: sus textos y los
-  nombres de leyes, plantillas, calculadoras y opciones salen de un catálogo. Los mensajes y
-  explicaciones que generan los motores aún no.
+  nombres de leyes, plantillas, calculadoras y opciones salen de un catálogo, y también los
+  mensajes de los motores; las explicaciones de «Muéstrame por qué» aún no.
 - La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
 - La lectura desde imagen es un borrador: no está certificada.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede

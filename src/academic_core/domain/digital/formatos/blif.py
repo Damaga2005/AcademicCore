@@ -39,7 +39,56 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.fmt.blif.contenido_tiene_ser_texto": "el contenido tiene que ser texto",
+    "dd.fmt.blif.demasiado_grande_mas_caracteres": "demasiado grande (más de {max_texto} caracteres)",
+    "dd.fmt.blif.cubierta_mezcla_filas_on": "la cubierta de «{out}» mezcla filas del ON-set (1) y del OFF-set (0)",
+    "dd.fmt.blif.linea_fuera_cubierta": "línea fuera de una cubierta: {v}",
+    "dd.fmt.blif.cubierta_constante_1_0": "la cubierta de una constante es «1» (o «0»)",
+    "dd.fmt.blif.cada_fila_cubierta_plano": "cada fila de la cubierta es «plano-de-entrada salida», separados por un espacio",
+    "dd.fmt.blif.plano_entrada_simbolos_0": "plano de entrada {ent}: {n_in} símbolos de 0, 1, -",
+    "dd.fmt.blif.plano_salida_0_1": "plano de salida {sal}: 0 o 1",
+    "dd.fmt.blif.mas_filas": "más de {max_filas} filas",
+    "dd.fmt.blif.no_admite_puertas_biblioteca": "«{palabra}» no se admite (puertas de biblioteca, FSM o restricciones)",
+    "dd.fmt.blif.model_lleva_nombre": ".model lleva un nombre",
+    "dd.fmt.blif.modelo_esta_repetido": "el modelo «{v}» está repetido",
+    "dd.fmt.blif.names_lleva_menos_senal": ".names lleva al menos la señal de salida",
+    "dd.fmt.blif.puerta_mas_entradas": "una puerta de más de {max_entradas_nodo} entradas",
+    "dd.fmt.blif.latch_dentro_exdc": ".latch dentro de .exdc",
+    "dd.fmt.blif.latch_entrada_salida_tipo": ".latch entrada salida [tipo control] [inicial]",
+    "dd.fmt.blif.valor_inicial_0_1": "valor inicial {v}: 0, 1, 2 o 3",
+    "dd.fmt.blif.latch_asincronos_as_no": "los latch asíncronos («as») no se admiten",
+    "dd.fmt.blif.tipo_latch_re_fe": "tipo de latch {tipo}: re, fe, ah o al",
+    "dd.fmt.blif.subckt_lleva_modelo_conexiones": ".subckt lleva el modelo y las conexiones formal=actual",
+    "dd.fmt.blif.conexion_formal_actual": "conexión {x}: formal=actual",
+    "dd.fmt.blif.formal_esta_conectado_dos": "el formal «{f}» está conectado dos veces",
+    "dd.fmt.blif.palabra_clave_desconocida": "palabra clave desconocida «{palabra}»",
+    "dd.fmt.blif.no_hay_ningun_modelo": "no hay ningún modelo",
+    "dd.fmt.blif.jerarquia_mas_niveles": "jerarquía de más de {max_profundidad} niveles",
+    "dd.fmt.blif.modelo_no_definido": "modelo «{sub}» no definido",
+    "dd.fmt.blif.modelo_contiene_si_mismo": "el modelo «{sub}» se contiene a sí mismo",
+    "dd.fmt.blif.no_tiene_terminales": "«{sub}» no tiene los terminales {v}",
+    "dd.fmt.blif.entradas_sin_conectar": "«{sub}»: entradas sin conectar {faltan}",
+    "dd.fmt.blif.mas_nodos_aplanar": "más de {max_nodos} nodos al aplanar",
+    "dd.fmt.blif.repetidas": "{que} repetidas",
+    "dd.fmt.blif.senal_no_puede_ser": "una señal no puede ser entrada y reloj",
+    "dd.fmt.blif.red_tiene_dos_conductores": "la red «{salida}» tiene dos conductores",
+    "dd.fmt.blif.red_tiene_dos_conductores_2": "la red «{salida}» tiene dos conductores",
+    "dd.fmt.blif.redes_sin_definir": "redes sin definir: {v}",
+    "dd.fmt.blif.exdc_no_salida_primaria": ".exdc de «{salida}», que no es una salida primaria",
+    "dd.fmt.blif.exdc_usa_algo_no": ".exdc de «{salida}» usa algo que no es entrada primaria",
+    "dd.fmt.blif.exdc_repetido_salida": ".exdc repetido para una salida",
+    "dd.fmt.blif.ciclo_combinacional_todo_lazo": "ciclo combinacional por «{x}» (todo lazo tiene que pasar por un latch)",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.fmt.blif.b.linea": " (línea {linea})",
+}
+registrar(TEXTOS)
 
 MAX_TEXTO = 2_000_000
 MAX_NODOS = 5000
@@ -55,7 +104,7 @@ TIPOS_LATCH = ("re", "fe", "ah", "al")
 
 
 def _bad(msg: str, linea: int | None = None) -> ValidationError:
-    donde = f" (línea {linea})" if linea is not None else ""
+    donde = _m("dd.fmt.blif.b.linea", linea=_v(linea)) if linea is not None else ""
     return ValidationError(f"INVALID_BLIF: {msg}{donde}")
 
 
@@ -135,9 +184,9 @@ def _lineas(texto: str):
 
 def _leer_modelos(texto: str) -> list[Modelo]:
     if not isinstance(texto, str):
-        raise _bad("el contenido tiene que ser texto")
+        raise _bad(_m("dd.fmt.blif.contenido_tiene_ser_texto"))
     if len(texto) > MAX_TEXTO:
-        raise _bad(f"demasiado grande (más de {MAX_TEXTO} caracteres)")
+        raise _bad(_m("dd.fmt.blif.demasiado_grande_mas_caracteres", max_texto=_v(MAX_TEXTO)))
     modelos: list[Modelo] = []
     actual: Modelo | None = None
     nodo: tuple[list[str], list[tuple[str, str]], int] | None = None
@@ -153,7 +202,7 @@ def _leer_modelos(texto: str) -> list[Modelo]:
         ins, out = tuple(nombres[:-1]), nombres[-1]
         planos = {s for _c, s in cubierta}
         if len(planos) > 1:
-            raise _bad(f"la cubierta de «{out}» mezcla filas del ON-set (1) y del OFF-set (0)",
+            raise _bad(_m("dd.fmt.blif.cubierta_mezcla_filas_on", out=_v(out)),
                        num)
         if not cubierta:
             n = Nodo(out, ins, (), True)                     # constante 0
@@ -173,35 +222,34 @@ def _leer_modelos(texto: str) -> list[Modelo]:
         clave = pal[0]
         if not clave.startswith("."):
             if nodo is None:
-                raise _bad(f"línea fuera de una cubierta: {' '.join(pal)!r}", num)
+                raise _bad(_m("dd.fmt.blif.linea_fuera_cubierta", v=repr(' '.join(pal))), num)
             n_in = len(nodo[0]) - 1
             if n_in == 0:
                 if pal != ["1"] and pal != ["0"]:
-                    raise _bad("la cubierta de una constante es «1» (o «0»)", num)
+                    raise _bad(_m("dd.fmt.blif.cubierta_constante_1_0"), num)
                 nodo[1].append(("", pal[0]))
             else:
                 if len(pal) != 2:
-                    raise _bad("cada fila de la cubierta es «plano-de-entrada salida», "
-                               "separados por un espacio", num)
+                    raise _bad(_m("dd.fmt.blif.cada_fila_cubierta_plano"), num)
                 ent, sal = pal
                 if len(ent) != n_in or set(ent) - {"0", "1", "-"}:
-                    raise _bad(f"plano de entrada {ent!r}: {n_in} símbolos de 0, 1, -", num)
+                    raise _bad(_m("dd.fmt.blif.plano_entrada_simbolos_0", ent=repr(ent), n_in=_v(n_in)), num)
                 if sal not in ("0", "1"):
-                    raise _bad(f"plano de salida {sal!r}: 0 o 1", num)
+                    raise _bad(_m("dd.fmt.blif.plano_salida_0_1", sal=repr(sal)), num)
                 nodo[1].append((ent, sal))
             filas += 1
             if filas > MAX_FILAS:
-                raise _bad(f"más de {MAX_FILAS} filas")
+                raise _bad(_m("dd.fmt.blif.mas_filas", max_filas=_v(MAX_FILAS)))
             continue
         cerrar_nodo()
         if clave in NO_ADMITIDAS:
-            raise _bad(f"«{clave}» no se admite (puertas de biblioteca, FSM o restricciones)",
+            raise _bad(_m("dd.fmt.blif.no_admite_puertas_biblioteca", palabra=_v(clave)),
                        num)
         if clave == ".model":
             if len(pal) != 2:
-                raise _bad(".model lleva un nombre", num)
+                raise _bad(_m("dd.fmt.blif.model_lleva_nombre"), num)
             if any(m.nombre == pal[1] for m in modelos):
-                raise _bad(f"el modelo «{pal[1]}» está repetido", num)
+                raise _bad(_m("dd.fmt.blif.modelo_esta_repetido", v=_v(pal[1])), num)
             actual = Modelo(pal[1])
             modelos.append(actual)
             en_exdc = False
@@ -214,58 +262,58 @@ def _leer_modelos(texto: str) -> list[Modelo]:
              ".output": m.salidas, ".clock": m.relojes}[clave].extend(pal[1:])
         elif clave == ".names":
             if len(pal) < 2:
-                raise _bad(".names lleva al menos la señal de salida", num)
+                raise _bad(_m("dd.fmt.blif.names_lleva_menos_senal"), num)
             if len(pal) - 2 > MAX_ENTRADAS_NODO:
-                raise _bad(f"una puerta de más de {MAX_ENTRADAS_NODO} entradas", num)
+                raise _bad(_m("dd.fmt.blif.puerta_mas_entradas", max_entradas_nodo=_v(MAX_ENTRADAS_NODO)), num)
             modelo_actual(num)
             nodo = (pal[1:], [], num)
         elif clave == ".latch":
             m = modelo_actual(num)
             if en_exdc:
-                raise _bad(".latch dentro de .exdc", num)
+                raise _bad(_m("dd.fmt.blif.latch_dentro_exdc"), num)
             args = pal[1:]
             if len(args) not in (2, 3, 4, 5):
-                raise _bad(".latch entrada salida [tipo control] [inicial]", num)
+                raise _bad(_m("dd.fmt.blif.latch_entrada_salida_tipo"), num)
             ent, sal = args[0], args[1]
             resto = args[2:]
             inicial: int | str = "X"
             if len(resto) in (1, 3):
                 v = resto[-1]
                 if v not in ("0", "1", "2", "3"):
-                    raise _bad(f"valor inicial {v!r}: 0, 1, 2 o 3", num)
+                    raise _bad(_m("dd.fmt.blif.valor_inicial_0_1", v=repr(v)), num)
                 inicial = int(v) if v in ("0", "1") else "X"
                 resto = resto[:-1]
             tipo = control = None
             if resto:
                 tipo, control = resto
                 if tipo == "as":
-                    raise _bad("los latch asíncronos («as») no se admiten", num)
+                    raise _bad(_m("dd.fmt.blif.latch_asincronos_as_no"), num)
                 if tipo not in TIPOS_LATCH:
-                    raise _bad(f"tipo de latch {tipo!r}: re, fe, ah o al", num)
+                    raise _bad(_m("dd.fmt.blif.tipo_latch_re_fe", tipo=repr(tipo)), num)
                 if control == "NIL":
                     control = None
             m.latches.append(Latch(ent, sal, tipo, control, inicial))
         elif clave == ".subckt":
             m = modelo_actual(num)
             if len(pal) < 2:
-                raise _bad(".subckt lleva el modelo y las conexiones formal=actual", num)
+                raise _bad(_m("dd.fmt.blif.subckt_lleva_modelo_conexiones"), num)
             con: dict[str, str] = {}
             for x in pal[2:]:
                 if x.count("=") != 1 or x.startswith("=") or x.endswith("="):
-                    raise _bad(f"conexión {x!r}: formal=actual", num)
+                    raise _bad(_m("dd.fmt.blif.conexion_formal_actual", x=repr(x)), num)
                 f, a = x.split("=")
                 if f in con:
-                    raise _bad(f"el formal «{f}» está conectado dos veces", num)
+                    raise _bad(_m("dd.fmt.blif.formal_esta_conectado_dos", f=_v(f)), num)
                 con[f] = a
             m.subcircuitos.append((pal[1], con, num))
         elif clave == ".exdc":
             modelo_actual(num)
             en_exdc = True
         else:
-            raise _bad(f"palabra clave desconocida «{clave}»", num)
+            raise _bad(_m("dd.fmt.blif.palabra_clave_desconocida", palabra=_v(clave)), num)
     cerrar_nodo()
     if not modelos:
-        raise _bad("no hay ningún modelo")
+        raise _bad(_m("dd.fmt.blif.no_hay_ningun_modelo"))
     return modelos
 
 
@@ -277,7 +325,7 @@ def _aplanar(modelos: list[Modelo]) -> RedBLIF:
 
     def expandir(m: Modelo, ren: dict[str, str], prefijo: str, pila: tuple[str, ...]):
         if len(pila) > MAX_PROFUNDIDAD:
-            raise _bad(f"jerarquía de más de {MAX_PROFUNDIDAD} niveles")
+            raise _bad(_m("dd.fmt.blif.jerarquia_mas_niveles", max_profundidad=_v(MAX_PROFUNDIDAD)))
         r = lambda s: ren.get(s, prefijo + s)
         for n in m.nodos:
             nodos.append(Nodo(r(n.salida), tuple(r(x) for x in n.entradas), n.cubos, n.on))
@@ -286,21 +334,21 @@ def _aplanar(modelos: list[Modelo]) -> RedBLIF:
                                  None if la.control is None else r(la.control), la.inicial))
         for k, (sub, con, num) in enumerate(m.subcircuitos):
             if sub not in por_nombre:
-                raise _bad(f"modelo «{sub}» no definido", num)
+                raise _bad(_m("dd.fmt.blif.modelo_no_definido", sub=_v(sub)), num)
             if sub in pila:
-                raise _bad(f"el modelo «{sub}» se contiene a sí mismo", num)
+                raise _bad(_m("dd.fmt.blif.modelo_contiene_si_mismo", sub=_v(sub)), num)
             hijo = por_nombre[sub]
             formales = set(hijo.entradas) | set(hijo.salidas)
             sobran = set(con) - formales
             if sobran:
-                raise _bad(f"«{sub}» no tiene los terminales {sorted(sobran)}", num)
+                raise _bad(_m("dd.fmt.blif.no_tiene_terminales", sub=_v(sub), v=_v(sorted(sobran))), num)
             faltan = [f for f in hijo.entradas if f not in con]
             if faltan:
-                raise _bad(f"«{sub}»: entradas sin conectar {faltan}", num)
+                raise _bad(_m("dd.fmt.blif.entradas_sin_conectar", sub=_v(sub), faltan=_v(faltan)), num)
             ren_hijo = {f: r(a) for f, a in con.items()}
             expandir(hijo, ren_hijo, f"{prefijo}{sub}{k}/", (*pila, sub))
             if len(nodos) + len(latches) > MAX_NODOS:
-                raise _bad(f"más de {MAX_NODOS} nodos al aplanar")
+                raise _bad(_m("dd.fmt.blif.mas_nodos_aplanar", max_nodos=_v(MAX_NODOS)))
 
     expandir(raiz, {s: s for s in (*raiz.entradas, *raiz.salidas, *raiz.relojes)}, "",
              (raiz.nombre,))
@@ -325,19 +373,19 @@ def _comprobar(red: RedBLIF) -> None:
     for que, lista in (("entradas", red.entradas), ("salidas", red.salidas),
                        ("relojes", red.relojes)):
         if len(set(lista)) != len(lista):
-            raise _bad(f"{que} repetidas")
+            raise _bad(_m("dd.fmt.blif.repetidas", que=_v(que)))
     if set(red.entradas) & set(red.relojes):
-        raise _bad("una señal no puede ser entrada y reloj")
+        raise _bad(_m("dd.fmt.blif.senal_no_puede_ser"))
     conductores: dict[str, str] = {}
     for s in (*red.entradas, *red.relojes):
         conductores[s] = "entrada"
     for n in red.nodos:
         if n.salida in conductores:
-            raise _bad(f"la red «{n.salida}» tiene dos conductores")
+            raise _bad(_m("dd.fmt.blif.red_tiene_dos_conductores", salida=_v(n.salida)))
         conductores[n.salida] = "puerta"
     for la in red.latches:
         if la.salida in conductores:
-            raise _bad(f"la red «{la.salida}» tiene dos conductores")
+            raise _bad(_m("dd.fmt.blif.red_tiene_dos_conductores_2", salida=_v(la.salida)))
         conductores[la.salida] = "latch"
     usadas = [x for n in red.nodos for x in n.entradas]
     usadas += [la.entrada for la in red.latches]
@@ -345,14 +393,14 @@ def _comprobar(red: RedBLIF) -> None:
     usadas += list(red.salidas)
     sin = sorted({x for x in usadas if x not in conductores})
     if sin:
-        raise _bad(f"redes sin definir: {', '.join(sin[:8])}")
+        raise _bad(_m("dd.fmt.blif.redes_sin_definir", v=_v(', '.join(sin[:8]))))
     for d in red.exdc:
         if d.salida not in red.salidas:
-            raise _bad(f".exdc de «{d.salida}», que no es una salida primaria")
+            raise _bad(_m("dd.fmt.blif.exdc_no_salida_primaria", salida=_v(d.salida)))
         if set(d.entradas) - set(red.entradas):
-            raise _bad(f".exdc de «{d.salida}» usa algo que no es entrada primaria")
+            raise _bad(_m("dd.fmt.blif.exdc_usa_algo_no", salida=_v(d.salida)))
     if len({d.salida for d in red.exdc}) != len(red.exdc):
-        raise _bad(".exdc repetido para una salida")
+        raise _bad(_m("dd.fmt.blif.exdc_repetido_salida"))
     _orden(red)                                   # sin ciclos combinacionales
 
 
@@ -377,8 +425,7 @@ def _orden(red: RedBLIF) -> list[Nodo]:
                 x = n.entradas[i]
                 if x in por_salida:
                     if estado.get(x) == 1:
-                        raise _bad(f"ciclo combinacional por «{x}» (todo lazo tiene que "
-                                   "pasar por un latch)")
+                        raise _bad(_m("dd.fmt.blif.ciclo_combinacional_todo_lazo", x=_v(x)))
                     if estado.get(x) != 2:
                         pila.append((x, 0))
             else:

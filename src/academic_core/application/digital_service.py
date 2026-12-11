@@ -32,6 +32,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
+from academic_core.application.digital_design import DigitalDesign
 from academic_core.domain.circuits.digital import (
     MAX_TIME,
     MAX_TRACE_JSON_BYTES,
@@ -53,9 +54,32 @@ from academic_core.domain.circuits.digital import (
     verify_capture,
     verify_replay,
 )
-from academic_core.application.digital_design import DigitalDesign
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import IntegrationError, ValidationError
 from academic_core.logging_config import get_logger, log_event, new_correlation_id
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.service.glitch_retardo_cero_xor3": "Glitch de retardo cero en XOR3",
+    "app.service.tres_entradas_conmutan_vez": "Tres entradas conmutan a la vez: Y muestra transiciones con la misma marca de tiempo.",
+    "app.service.entrada_conmuta_nand_n": "Una entrada conmuta en una NAND de N entradas; las otras 15 se mantienen en ALTO.",
+    "app.service.xor_b_b_nor": "XOR(A,A,B) = B y NOR(A,B,A) sobre nodos compartidos.",
+    "app.service.must_be_text": "{what} must be text",
+    "app.service.must_be_plain_decimal": "{what} must be a plain decimal number of seconds, e.g. 0 or 1.25",
+    "app.service.circuito_dibujado_editor_digital": "Circuito dibujado en el editor digital.",
+    "app.service.is_not_an_available": "{v} is not an available circuit",
+    "app.service.expected_an_analyzerrequest": "expected an AnalyzerRequest",
+    "app.service.channels_must_be_list": "channels must be a list of channel ids",
+    "app.service.edge_must_be_one": "edge must be one of {v}",
+    "app.service.edge_pre_post_need": "edge / pre / post need a trigger channel",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.service.a.mi_diseno": "Mi diseño: {name}",
+    # añadidas con el convertidor (DL-13 corte 21)
+}
+registrar(TEXTOS)
 
 logger = get_logger("academic_core.application.digital")
 
@@ -134,14 +158,14 @@ _DEMOS = {
     "half_adder": (DemoInfo("half_adder", "Semisumador (XOR / AND)",
                             "S = A XOR B, C = A AND B; A y B cambian a ritmos distintos."),
                    _half_adder),
-    "xor3_glitch": (DemoInfo("xor3_glitch", "Glitch de retardo cero en XOR3",
-                             "Tres entradas conmutan a la vez: Y muestra transiciones con la misma marca de tiempo."),
+    "xor3_glitch": (DemoInfo("xor3_glitch", _m("app.service.glitch_retardo_cero_xor3"),
+                             _m("app.service.tres_entradas_conmutan_vez")),
                     _xor3_glitch),
     "wide_nand": (DemoInfo("wide_nand", "NAND de 16 entradas",
-                           "Una entrada conmuta en una NAND de N entradas; las otras 15 se mantienen en ALTO."),
+                           _m("app.service.entrada_conmuta_nand_n")),
                   _wide_nand),
     "repeated_inputs": (DemoInfo("repeated_inputs", "Nodos de entrada repetidos",
-                                 "XOR(A,A,B) = B y NOR(A,B,A) sobre nodos compartidos."),
+                                 _m("app.service.xor_b_b_nor")),
                         _repeated_inputs),
 }
 
@@ -274,11 +298,10 @@ def capture_view(result: CaptureResult, source: str) -> CaptureView:
 
 def _time(text: object, what: str) -> Decimal:
     if not isinstance(text, str):
-        raise ValidationError(f"INVALID_TIME: {what} must be text")
+        raise _err(ValidationError, "INVALID_TIME", _m("app.service.must_be_text", what=_v(what)))
     raw = text.strip()
     if not raw or len(raw) > MAX_TIME_TEXT or not _TIME_TEXT.match(raw):
-        raise ValidationError(f"INVALID_TIME: {what} must be a plain decimal number of seconds, "
-                              f"e.g. 0 or 1.25")
+        raise _err(ValidationError, "INVALID_TIME", _m("app.service.must_be_plain_decimal", what=_v(what)))
     return Decimal(raw)  # exact; range checks happen in the domain
 
 
@@ -293,7 +316,7 @@ class DigitalAnalysisService:
 
     # -- discovery ------------------------------------------------------------
     def demos(self) -> tuple[DemoInfo, ...]:
-        mine = tuple(DemoInfo(k, f"Mi diseño: {d.name}", "Circuito dibujado en el editor digital.")
+        mine = tuple(DemoInfo(k, _m("app.service.a.mi_diseno", name=_v(d.name)), _m("app.service.circuito_dibujado_editor_digital"))
                      for k, d in self._designs.items())
         return tuple(_DEMOS[k][0] for k in sorted(_DEMOS)) + mine
 
@@ -308,7 +331,7 @@ class DigitalAnalysisService:
         if isinstance(demo, str) and demo in self._designs:
             return self._designs[demo].build()
         if not isinstance(demo, str) or demo not in _DEMOS:
-            raise ValidationError(f"UNKNOWN_DEMO: {str(demo)[:64]!r} is not an available circuit")
+            raise _err(ValidationError, "UNKNOWN_DEMO", _m("app.service.is_not_an_available", v=repr(str(demo)[:64])))
         return _DEMOS[demo][1]()
 
     def new_circuit(self, demo: str) -> DigitalCircuit:
@@ -324,18 +347,18 @@ class DigitalAnalysisService:
     # -- configuration --------------------------------------------------------
     def build_config(self, request: AnalyzerRequest) -> CaptureConfig:
         if not isinstance(request, AnalyzerRequest):
-            raise ValidationError("INVALID_CAPTURE: expected an AnalyzerRequest")
+            raise _err(ValidationError, "INVALID_CAPTURE", _m("app.service.expected_an_analyzerrequest"))
         if isinstance(request.channels, str) or not isinstance(request.channels, (tuple, list)):
-            raise ValidationError("INVALID_CAPTURE: channels must be a list of channel ids")
+            raise _err(ValidationError, "INVALID_CAPTURE", _m("app.service.channels_must_be_list"))
         trigger = None
         if request.trigger_channel:
             if request.edge not in EDGES:
-                raise ValidationError(f"INVALID_TRIGGER: edge must be one of {', '.join(EDGES)}")
+                raise _err(ValidationError, "INVALID_TRIGGER", _m("app.service.edge_must_be_one", v=_v(', '.join(EDGES))))
             trigger = TriggerConfig(request.trigger_channel, TriggerEdge(request.edge),
                                     _time(request.pre_trigger, "pre-trigger"),
                                     _time(request.post_trigger, "post-trigger"))
         elif request.edge or request.pre_trigger or request.post_trigger:
-            raise ValidationError("INVALID_TRIGGER: edge / pre / post need a trigger channel")
+            raise _err(ValidationError, "INVALID_TRIGGER", _m("app.service.edge_pre_post_need"))
         return CaptureConfig(tuple(request.channels), _time(request.start, "start"),
                              _time(request.end, "end"), trigger)
 

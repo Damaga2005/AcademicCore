@@ -28,6 +28,7 @@ from academic_core.errors import ValidationError
 
 #: textos (DL-13 corte 20)
 TEXTOS = {
+    "scir.prohibida": "{nombre} (SR) recibe S = R = 1 en el estado {estado}",
     "scir.e.expr": "{que}: {msg}",
     "scir.que.salida": "salida {k}",
     "scir.e.max_entradas": "como mucho {n} entradas",
@@ -124,8 +125,8 @@ def paso(c: CircuitoSecuencial, codigo: int, comb: int) -> tuple[int, str]:
         pins = {p: evaluate(e, env) for p, e in r.pines.items()}
         qn = B.caracteristica(r.tipo, q, pins)
         if qn is None:
-            raise DomainError(f"FORBIDDEN_INPUT: {r.nombre} (SR) recibe S = R = 1 en el estado "
-                              f"{codigo:0{len(c.registros)}b}", code="AC-DOM-001")
+            msg = _m("scir.prohibida", nombre=r.nombre, estado=format(codigo, f"0{len(c.registros)}b"))
+            raise con_detalle(DomainError(f"FORBIDDEN_INPUT: {msg}", code="AC-DOM-001"), msg)
         sig = (sig << 1) | qn
     out = "".join(str(evaluate(e, env)) for e in c.salidas.values())
     return sig, out

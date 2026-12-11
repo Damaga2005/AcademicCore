@@ -32,7 +32,17 @@ from academic_core.domain.digital.boolean.expr import (
     Xnor,
     Xor,
 )
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.sat.operador_sin_cnf": "operador sin CNF: {name}",
+}
+registrar(TEXTOS)
 
 MAX_CONFLICTOS = 200_000
 
@@ -143,7 +153,7 @@ def tseitin(exprs: Mapping[object, BoolExpr], cnf: CNF | None = None,
             elif t is Iff:
                 memo[x] = -nario("xor", vs)
             else:  # pragma: no cover
-                raise ValidationError(f"INVALID_EXPR: operador sin CNF: {t.__name__}")
+                raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.sat.operador_sin_cnf", name=_v(t.__name__)))
         out[clave] = memo[e]
     return cnf, out
 

@@ -30,23 +30,52 @@ from academic_core.domain.digital.boolean.expr import (
 )
 from academic_core.domain.digital.boolean.qm import quine_mccluskey
 from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, truth_table
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.techmap.1_variables_distintas": "de 1 a {max_variables} variables distintas",
+    "dd.bool.techmap.indices_fuera_rango_repetidos": "índices fuera de rango o repetidos entre unos e indiferentes",
+    "dd.bool.techmap.mapeo_no_reproduce_fila": "el mapeo no reproduce la fila {r}",
+    "dd.bool.techmap.multiplexor_seleccion_expansion_shannon": "Multiplexor {tamano} con selección {sel} (expansión de Shannon):",
+    "dd.bool.techmap.alguna_entrada_necesita_puertas": "Alguna entrada necesita puertas: elige otras variables de selección o un multiplexor mayor para que todas sean 0, 1 o un literal.",
+    "dd.bool.techmap.verificado_contra_tabla_verdad": "✔ Verificado contra la tabla de verdad",
+    "dd.bool.techmap.seleccion_debe_ser_1": "la selección debe ser de 1 a {max_seleccion} variables distintas de la función",
+    "dd.bool.techmap.f_or_or_salidas": "F = OR({lista}): una OR de las salidas de los unos",
+    "dd.bool.techmap.f_nor_hay_menos": "F = NOR({lista}): hay menos ceros que unos, así que se usa una NOR de las salidas de los ceros",
+    "dd.bool.techmap.decodificador_di_1_solo": "Decodificador {k}→{v} (Dᵢ = 1 solo en la fila i) y {txt}.\n✔ Verificado contra la tabla de verdad",
+    "dd.bool.techmap.decodificador_como_mucho_entradas": "decodificador de como mucho {max_seleccion} entradas",
+    "dd.bool.techmap.indiferentes_graban_como_0": "Los indiferentes ({indiferentes_a_0}) se graban como 0.",
+    "dd.bool.techmap.rom_admite_1_12": "la ROM admite de 1 a 12 bits de dirección",
+    "dd.bool.techmap.hace_falta_menos_salida": "hace falta al menos una salida",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.techmap.a.rom_direccion_palabra": "ROM de {tamano}: dirección = {v}, palabra = {v2}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.techmap.b.entrada": "  entrada {v} ({sel} = {codigo}): {v2}   [{tipo}]",
+    "dd.bool.techmap.b.bits": "{n} × {n2} bits",
+}
+registrar(TEXTOS)
 
 MAX_SELECCION = 6
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_MAPPING: {msg}")
+    return con_detalle(ValidationError(f"INVALID_MAPPING: {msg}"), msg)
 
 
 def _check(nombres, unos, indif):
     nombres = tuple(nombres)
     n = len(nombres)
     if not 1 <= n <= MAX_VARIABLES or len(set(nombres)) != n:
-        raise _bad(f"de 1 a {MAX_VARIABLES} variables distintas")
+        raise _bad(_m("dd.bool.techmap.1_variables_distintas", max_variables=_v(MAX_VARIABLES)))
     u, d = tuple(sorted(set(unos))), tuple(sorted(set(indif)))
     if any(not 0 <= x < 1 << n for x in u + d) or set(u) & set(d):
-        raise _bad("índices fuera de rango o repetidos entre unos e indiferentes")
+        raise _bad(_m("dd.bool.techmap.indices_fuera_rango_repetidos"))
     return nombres, n, u, d
 
 
@@ -56,7 +85,7 @@ def _verificar(e: BoolExpr, nombres, unos, indif) -> None:
     u, d = set(unos), set(indif)
     for r in range(1 << len(nombres)):
         if r not in d and tt.value(r) != (1 if r in u else 0):
-            raise StepVerificationError(f"INTERNAL: el mapeo no reproduce la fila {r}")
+            raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.techmap.mapeo_no_reproduce_fila", r=_v(r)))
 
 
 # -- multiplexor ---------------------------------------------------------------------------
@@ -82,15 +111,13 @@ class MapeoMux:
 
     def explicacion(self) -> str:
         sel = ", ".join(self.seleccion)
-        out = [f"Multiplexor {self.tamano} con selección {sel} (expansión de Shannon):"]
+        out = [_m("dd.bool.techmap.multiplexor_seleccion_expansion_shannon", tamano=_v(self.tamano), sel=_v(sel))]
         for e in self.entradas:
-            out.append(f"  entrada {int(e.codigo, 2)} ({sel} = {e.codigo}): {to_text(e.dato)}"
-                       f"   [{e.tipo}]")
+            out.append(_m("dd.bool.techmap.b.entrada", v=_v(int(e.codigo, 2)), sel=_v(sel), codigo=_v(e.codigo), v2=_v(to_text(e.dato)), tipo=_v(e.tipo)))
         if any(e.tipo == "expresión" for e in self.entradas):
-            out.append("Alguna entrada necesita puertas: elige otras variables de selección "
-                       "o un multiplexor mayor para que todas sean 0, 1 o un literal.")
-        out.append("✔ Verificado contra la tabla de verdad")
-        return "\n".join(out)
+            out.append(_m("dd.bool.techmap.alguna_entrada_necesita_puertas"))
+        out.append(_m("dd.bool.techmap.verificado_contra_tabla_verdad"))
+        return _lineas(out)
 
 
 def a_multiplexor(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterable[int] = (),
@@ -101,8 +128,7 @@ def a_multiplexor(nombres: Sequence[str], unos: Iterable[int], indiferentes: Ite
     sel = tuple(seleccion) if seleccion is not None else nombres[:-1]
     if not sel or len(sel) > MAX_SELECCION or len(set(sel)) != len(sel) \
             or any(v not in nombres for v in sel):
-        raise _bad(f"la selección debe ser de 1 a {MAX_SELECCION} variables distintas de la "
-                   "función")
+        raise _bad(_m("dd.bool.techmap.seleccion_debe_ser_1", max_seleccion=_v(MAX_SELECCION)))
     datos = tuple(v for v in nombres if v not in sel)
     pos = {v: n - 1 - k for k, v in enumerate(nombres)}
     entradas = []
@@ -150,12 +176,10 @@ class MapeoDecodificador:
         k = len(self.nombres)
         lista = ", ".join(f"D{i}" for i in self.salidas)
         if self.puerta == "OR":
-            txt = f"F = OR({lista}): una OR de las salidas de los unos"
+            txt = _m("dd.bool.techmap.f_or_or_salidas", lista=_v(lista))
         else:
-            txt = (f"F = NOR({lista}): hay menos ceros que unos, así que se usa una NOR de las "
-                   "salidas de los ceros")
-        return (f"Decodificador {k}→{1 << k} (Dᵢ = 1 solo en la fila i) y {txt}.\n"
-                "✔ Verificado contra la tabla de verdad")
+            txt = (_m("dd.bool.techmap.f_nor_hay_menos", lista=_v(lista)))
+        return (_m("dd.bool.techmap.decodificador_di_1_solo", k=_v(k), v=_v(1 << k), txt=_v(txt)))
 
 
 def a_decodificador(nombres: Sequence[str], unos: Iterable[int],
@@ -163,7 +187,7 @@ def a_decodificador(nombres: Sequence[str], unos: Iterable[int],
     from academic_core.domain.digital.boolean.canonical import minterm
     nombres, n, u, d = _check(nombres, unos, indiferentes)
     if n > MAX_SELECCION:
-        raise _bad(f"decodificador de como mucho {MAX_SELECCION} entradas")
+        raise _bad(_m("dd.bool.techmap.decodificador_como_mucho_entradas", max_seleccion=_v(MAX_SELECCION)))
     ceros = tuple(i for i in range(1 << n) if i not in u and i not in d)
     if len(ceros) < len(u):
         e = Not(or_(*(minterm(i, nombres) for i in ceros))) if ceros else Const(1)
@@ -186,16 +210,15 @@ class MapeoROM:
 
     @property
     def tamano(self) -> str:
-        return f"{len(self.palabras)} × {len(self.salidas)} bits"
+        return _m("dd.bool.techmap.b.bits", n=_v(len(self.palabras)), n2=_v(len(self.salidas)))
 
     def explicacion(self) -> str:
-        cab = f"ROM de {self.tamano}: dirección = {''.join(self.nombres)}, " \
-              f"palabra = {''.join(self.salidas)}"
+        cab = _m("dd.bool.techmap.a.rom_direccion_palabra", tamano=_v(self.tamano), v=_v(''.join(self.nombres)), v2=_v(''.join(self.salidas)))
         filas = [f"  {format(i, f'0{len(self.nombres)}b')}  →  {w}"
                  for i, w in enumerate(self.palabras)]
-        nota = ([f"Los indiferentes ({self.indiferentes_a_0}) se graban como 0."]
+        nota = ([_m("dd.bool.techmap.indiferentes_graban_como_0", indiferentes_a_0=_v(self.indiferentes_a_0))]
                 if self.indiferentes_a_0 else [])
-        return "\n".join([cab, *filas, *nota])
+        return _lineas([cab, *filas, *nota])
 
 
 def a_rom(nombres: Sequence[str],
@@ -204,9 +227,9 @@ def a_rom(nombres: Sequence[str],
     nombres = tuple(nombres)
     n = len(nombres)
     if not 1 <= n <= 12:
-        raise _bad("la ROM admite de 1 a 12 bits de dirección")
+        raise _bad(_m("dd.bool.techmap.rom_admite_1_12"))
     if not funciones:
-        raise _bad("hace falta al menos una salida")
+        raise _bad(_m("dd.bool.techmap.hace_falta_menos_salida"))
     datos = []
     nd = 0
     for nombre, unos, indif in funciones:

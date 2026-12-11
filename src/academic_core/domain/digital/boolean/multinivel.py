@@ -34,7 +34,26 @@ from academic_core.domain.digital.boolean.expr import (
     variables,
 )
 from academic_core.domain.digital.boolean.truth import truth_table
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.multinivel.factorizacion_parte_suma_productos": "la factorización parte de una suma de productos de literales",
+    "dd.bool.multinivel.mas_terminos": "más de {max_cubos} términos",
+    "dd.bool.multinivel.dos_niveles_f_literales": "Dos niveles: F = {v}  ({lit_dos_niveles} literales, {puertas_dos_niveles} puertas)\nMultinivel:  F = {v2}  ({lit_multinivel} literales, {puertas_multinivel} puertas)\n✔ Equivalentes (tabla). Factorización heurística (división algebraica por núcleos): no se garantiza la mínima.",
+    "dd.bool.multinivel.factorizacion_no_equivale": "la factorización no equivale",
+    "dd.bool.multinivel.literales_dos_niveles_separado": "Literales: {lit_antes} en dos niveles por separado → {lit_despues} con los nodos compartidos",
+    "dd.bool.multinivel.cada_salida_equivale_su": "✔ Cada salida equivale a su SOP de partida (tabla, sustituyendo los nodos)",
+    "dd.bool.multinivel.hace_falta_menos_funcion": "hace falta al menos una función",
+    "dd.bool.multinivel.no_queda_letra_libre": "no queda una letra libre para nombrar los nodos",
+    "dd.bool.multinivel.salida_no_equivale": "la salida {s} no equivale",
+}
+registrar(TEXTOS)
 
 Lit = tuple[str, int]          # (variable, 1 directa / 0 negada)
 Cubo = frozenset               # frozenset[Lit]
@@ -43,7 +62,7 @@ MAX_NODOS = 8
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_EXPR: {msg}")
+    return con_detalle(ValidationError(f"INVALID_EXPR: {msg}"), msg)
 
 
 # -- SOP como conjunto de cubos -----------------------------------------------------------
@@ -65,10 +84,10 @@ def cubos_de(e: BoolExpr) -> list[Cubo]:
             elif isinstance(x, Not) and isinstance(x.arg, Var):
                 c.add((x.arg.name, 0))
             else:
-                raise _bad("la factorización parte de una suma de productos de literales")
+                raise _bad(_m("dd.bool.multinivel.factorizacion_parte_suma_productos"))
         out.append(frozenset(c))
     if len(out) > MAX_CUBOS:
-        raise _bad(f"más de {MAX_CUBOS} términos")
+        raise _bad(_m("dd.bool.multinivel.mas_terminos", max_cubos=_v(MAX_CUBOS)))
     return sorted(set(out), key=_clave_cubo)
 
 
@@ -198,12 +217,7 @@ class Factorizacion:
     puertas_multinivel: int
 
     def explicacion(self) -> str:
-        return (f"Dos niveles: F = {to_text(self.original)}  ({self.lit_dos_niveles} literales, "
-                f"{self.puertas_dos_niveles} puertas)\n"
-                f"Multinivel:  F = {to_text(self.factorizada)}  ({self.lit_multinivel} literales, "
-                f"{self.puertas_multinivel} puertas)\n"
-                "✔ Equivalentes (tabla). Factorización heurística (división algebraica por "
-                "núcleos): no se garantiza la mínima.")
+        return (_m("dd.bool.multinivel.dos_niveles_f_literales", v=_v(to_text(self.original)), lit_dos_niveles=_v(self.lit_dos_niveles), puertas_dos_niveles=_v(self.puertas_dos_niveles), v2=_v(to_text(self.factorizada)), lit_multinivel=_v(self.lit_multinivel), puertas_multinivel=_v(self.puertas_multinivel)))
 
 
 def _iguales(a: BoolExpr, b: BoolExpr) -> bool:
@@ -219,7 +233,7 @@ def factorizar(sop: BoolExpr) -> Factorizacion:
     F = cubos_de(sop)
     e = _factor(F)
     if not _iguales(e, sop):  # pragma: no cover - la división algebraica es exacta
-        raise StepVerificationError("INTERNAL: la factorización no equivale")
+        raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.multinivel.factorizacion_no_equivale"))
     base = sop_expr(F)
     return Factorizacion(base, e, _literales(base), _literales(e), _puertas(base), _puertas(e))
 
@@ -236,10 +250,9 @@ class Multinivel:
     def explicacion(self) -> str:
         out = [f"{n} = {to_text(e)}" for n, e in self.nodos]
         out += [f"{s} = {to_text(e)}" for s, e in self.salidas]
-        out.append(f"Literales: {self.lit_antes} en dos niveles por separado → "
-                   f"{self.lit_despues} con los nodos compartidos")
-        out.append("✔ Cada salida equivale a su SOP de partida (tabla, sustituyendo los nodos)")
-        return "\n".join(out)
+        out.append(_m("dd.bool.multinivel.literales_dos_niveles_separado", lit_antes=_v(self.lit_antes), lit_despues=_v(self.lit_despues)))
+        out.append(_m("dd.bool.multinivel.cada_salida_equivale_su"))
+        return _lineas(out)
 
 
 def _sustituir(e: BoolExpr, nodos: Mapping[str, BoolExpr]) -> BoolExpr:
@@ -256,13 +269,13 @@ def extraer_comunes(funciones: Sequence[tuple[str, BoolExpr]]) -> Multinivel:
     """Saca núcleos comunes a varias salidas como nodos ``T1, T2…`` y factoriza el resto."""
     from academic_core.domain.digital.boolean.canonical import StepVerificationError
     if not funciones:
-        raise _bad("hace falta al menos una función")
+        raise _bad(_m("dd.bool.multinivel.hace_falta_menos_funcion"))
     usados = set()
     for _, e in funciones:
         usados |= set(variables(e))
     letra = next((c for c in "TUWZYXSRQP" if not any(v.startswith(c) for v in usados)), None)
     if letra is None:  # pragma: no cover
-        raise _bad("no queda una letra libre para nombrar los nodos")
+        raise _bad(_m("dd.bool.multinivel.no_queda_letra_libre"))
     sops = {s: cubos_de(e) for s, e in funciones}
     antes = sum(_lits(F) for F in sops.values())
     nodos: list[tuple[str, list[Cubo]]] = []
@@ -301,6 +314,6 @@ def extraer_comunes(funciones: Sequence[tuple[str, BoolExpr]]) -> Multinivel:
         for _ in range(len(nodos_e) + 1):
             expandida = _sustituir(expandida, sub)
         if not _iguales(expandida, original):  # pragma: no cover
-            raise StepVerificationError(f"INTERNAL: la salida {s} no equivale")
+            raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.multinivel.salida_no_equivale", s=_v(s)))
     despues = sum(_literales(e) for _, e in nodos_e) + sum(_literales(e) for _, e in salidas)
     return Multinivel(nodos_e, salidas, antes, despues)

@@ -52,7 +52,8 @@ def _msg(exc: Exception) -> str:
     """El mensaje sin el código del error (``INVALID_EXPR: …`` → ``…``)."""
     texto = getattr(exc, "message", None) or str(exc)
     cod, sep, resto = texto.partition(": ")
-    return resto if sep and cod.replace("_", "").isalnum() and cod.isupper() else texto
+    return TX.error(exc, resto if sep and cod.replace("_", "").isalnum() and cod.isupper()
+                    else texto)
 
 
 def _filas_de(lec) -> list[list[str]]:
@@ -551,7 +552,7 @@ class DigitalDesdeImagenView(QWidget):
         if isinstance(exc, LI.Cancelado):
             self.estado.setText(TX.t("desde_imagen.lectura_cancelada"))
         elif isinstance(exc, LI.VisionNoDisponible):
-            self.estado.setText(f"✘ {exc}")
+            self.estado.setText(f"✘ {TX.error(exc, str(exc))}")
         elif isinstance(exc, (AcademicCoreError, ValueError)):
             self.estado.setText(f"✘ {_msg(exc)}")
         else:
@@ -623,10 +624,10 @@ class DigitalDesdeImagenView(QWidget):
         rojo = f'style="color:{tk.error_ink}"'
         partes = []
         if error:
-            partes.append(f"<p {rojo}>✘ {escape(error)}</p>")
-        partes += [f"<p {ambar}>⚠ {escape(a)}</p>" for a in avisos]
-        partes += [f"<p {ambar}>? {escape(d)}</p>" for d in dudosos]
-        partes += [f"<p>↻ {escape(c)}</p>" for c in cambios]
+            partes.append(f"<p {rojo}>✘ {escape(TX.mensaje(error))}</p>")
+        partes += [f"<p {ambar}>⚠ {escape(TX.mensaje(a))}</p>" for a in avisos]
+        partes += [f"<p {ambar}>? {escape(TX.mensaje(d))}</p>" for d in dudosos]
+        partes += [f"<p>↻ {escape(TX.mensaje(c))}</p>" for c in cambios]
         self.notas.setHtml("".join(partes))
 
     # -- comparar y confirmar -------------------------------------------------------------------

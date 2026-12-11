@@ -32,7 +32,30 @@ from academic_core.application.correction import AttemptEvidence, ItemEvidence
 from academic_core.domain.digital import conceptos as CO
 from academic_core.domain.digital import ejercicios as EJ
 from academic_core.domain.digital import generador as GEN
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.ejercicios.este_ejercicio_entrega_como": "este ejercicio se entrega como circuito",
+    "app.ejercicios.este_ejercicio_entrega_como_2": "este ejercicio se entrega como expresión",
+    "app.ejercicios.este_ejercicio_entrega_como_3": "este ejercicio se entrega como circuito",
+    "app.ejercicios.diseno_no_puede_leer": "el diseño no se puede leer ({name})",
+    "app.ejercicios.necesita_repositorio_ejercicios_entregados": "{que} necesita el repositorio de ejercicios entregados",
+    "app.ejercicios.student_id_obligatorio": "student_id obligatorio",
+    "app.ejercicios.no_quedan_ejercicios_nuevos": "no quedan ejercicios nuevos de {plantilla} (nivel {nivel}) en {max_semillas} semillas",
+    "app.ejercicios.pista_0_ninguna_1": "pista: 0 (ninguna), 1, 2 o 3",
+    "app.ejercicios.ese_ejercicio_no_consta": "ese ejercicio no consta como entregado a este alumno",
+    "app.ejercicios.ejercicio_no_trae_circuito": "el ejercicio no trae un circuito solución",
+    "app.ejercicios.ejercicio_no_trae_circuito_2": "el ejercicio no trae un circuito solución",
+    "app.ejercicios.pista_0_ninguna_1_2": "pista: 0 (ninguna), 1, 2 o 3",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.ejercicios.a.diseno_digital": "Diseño Digital",
+}
+registrar(TEXTOS)
 
 ENGINE = "digital-exercises/1"
 
@@ -47,7 +70,7 @@ def _corregir(ej, entrega):
     if isinstance(ej, SQ.EjercicioSeq):
         from academic_core.application.digital_design import DigitalDesign
         if not isinstance(entrega, (str, bytes, DigitalDesign)):
-            raise ValidationError("INVALID_EXERCISE: este ejercicio se entrega como circuito")
+            raise _err(ValidationError, "INVALID_EXERCISE", _m("app.ejercicios.este_ejercicio_entrega_como"))
         return SQ.corregir(ej, entrega)
     return _corregir_comb(ej, entrega)
 
@@ -57,13 +80,13 @@ def _corregir_comb(ej: EJ.Ejercicio, entrega) -> EJ.Correccion:
     JSON o ``(elements, wires)``). Un diseño que no se puede leer o aplanar es ilegible."""
     if ej.entrega == "expresion":
         if not isinstance(entrega, str):
-            raise ValidationError("INVALID_EXERCISE: este ejercicio se entrega como expresión")
+            raise _err(ValidationError, "INVALID_EXERCISE", _m("app.ejercicios.este_ejercicio_entrega_como_2"))
         return EJ.corregir_expresion(ej, entrega)
     from academic_core.application.digital_design import DigitalDesign
     if isinstance(entrega, tuple) and len(entrega) == 2:
         return EJ.corregir_circuito(ej, *entrega)
     if not isinstance(entrega, (str, bytes, DigitalDesign)):
-        raise ValidationError("INVALID_EXERCISE: este ejercicio se entrega como circuito")
+        raise _err(ValidationError, "INVALID_EXERCISE", _m("app.ejercicios.este_ejercicio_entrega_como_3"))
     try:
         d = entrega if isinstance(entrega, DigitalDesign) else DigitalDesign.from_json(entrega)
         planos = d.datos_planos()
@@ -71,7 +94,7 @@ def _corregir_comb(ej: EJ.Ejercicio, entrega) -> EJ.Correccion:
         return EJ.ilegible(ej, str(e))
     except (KeyError, TypeError, ValueError, AttributeError) as e:
         # un JSON con campos que faltan o de otro tipo: ilegible, nunca una excepción
-        return EJ.ilegible(ej, f"el diseño no se puede leer ({type(e).__name__})")
+        return EJ.ilegible(ej, _m("app.ejercicios.diseno_no_puede_leer", name=_v(type(e).__name__)))
     return EJ.corregir_circuito(ej, *planos)
 
 
@@ -95,13 +118,13 @@ class DigitalExercisesService:
 
     def _repo(self, que: str):
         if self.repo is None:
-            raise ValidationError(f"{que} necesita el repositorio de ejercicios entregados")
+            raise ValidationError(_m("app.ejercicios.necesita_repositorio_ejercicios_entregados", que=_v(que)))
         return self.repo
 
     @staticmethod
     def _alumno(student_id) -> str:
         if not isinstance(student_id, str) or not student_id.strip():
-            raise ValidationError("student_id obligatorio")
+            raise ValidationError(_m("app.ejercicios.student_id_obligatorio"))
         return student_id
 
     def siguiente(self, student_id: str, plantilla: str, nivel: int = 1,
@@ -123,8 +146,7 @@ class DigitalExercisesService:
                               datetime.now(UTC).isoformat())
                 return {"ejercicio": c, "contenido": h, "plantilla": plantilla,
                         "nivel": nivel, "semilla": semilla}
-        raise ValidationError(f"no quedan ejercicios nuevos de {plantilla} (nivel {nivel}) "
-                              f"en {MAX_SEMILLAS} semillas")
+        raise ValidationError(_m("app.ejercicios.no_quedan_ejercicios_nuevos", plantilla=_v(plantilla), nivel=_v(nivel), max_semillas=_v(MAX_SEMILLAS)))
 
     def corrige_entregado(self, student_id: str, crudo: dict, entrega, pista: int = 0) -> dict:
         """Corrige y guarda el intento si el ejercicio se le entregó a ese alumno (si no,
@@ -133,11 +155,11 @@ class DigitalExercisesService:
         repo = self._repo("corrige_entregado()")
         self._alumno(student_id)
         if isinstance(pista, bool) or pista not in (0, 1, 2, 3):
-            raise ValidationError("pista: 0 (ninguna), 1, 2 o 3")
+            raise ValidationError(_m("app.ejercicios.pista_0_ninguna_1"))
         h = contenido_de(crudo)
         e = repo.entrega(student_id, h)
         if e is None:
-            raise ValidationError("ese ejercicio no consta como entregado a este alumno")
+            raise ValidationError(_m("app.ejercicios.ese_ejercicio_no_consta"))
         r = self.corrige(crudo, entrega)
         repo.registra_intento(student_id, h, r["digest"], e["plantilla"], e["nivel"],
                               r["veredicto"], pista, datetime.now(UTC).isoformat())
@@ -172,12 +194,11 @@ class DigitalExercisesService:
         if _es_seq(crudo):
             dis = (crudo.get("solucion") or {}).get("diseno")
             if not dis:
-                raise ValidationError("INVALID_EXERCISE: el ejercicio no trae un circuito "
-                                      "solución")
+                raise _err(ValidationError, "INVALID_EXERCISE", _m("app.ejercicios.ejercicio_no_trae_circuito"))
             return DigitalDesign.from_json(json.dumps(dis))
         sol = (crudo.get("solucion") or {}).get("circuito")
         if not sol:
-            raise ValidationError("INVALID_EXERCISE: el ejercicio no trae un circuito solución")
+            raise _err(ValidationError, "INVALID_EXERCISE", _m("app.ejercicios.ejercicio_no_trae_circuito_2"))
         d = DigitalDesign(f"solucion {crudo.get('id', '')}".strip())
         k = 0
         for eid, e in sol["elements"].items():
@@ -205,7 +226,7 @@ class DigitalExercisesService:
         from academic_core.domain.planning import StudyConcept
         creados = {"asignatura": 0, "temas": 0, "conceptos": 0}
         if academic.get_subject(CO.SUBJECT) is None:
-            academic.add_subject(E.Subject(CO.SUBJECT, "DD", "Diseño Digital", "DD"))
+            academic.add_subject(E.Subject(CO.SUBJECT, "DD", _m("app.ejercicios.a.diseno_digital"), "DD"))
             creados["asignatura"] = 1
         temas = {t.stable_id for t in academic.topics_of(CO.SUBJECT)}
         existentes = {c.stable_id for c in personal.concepts(CO.SUBJECT)}
@@ -228,7 +249,7 @@ class DigitalExercisesService:
         pista más profunda que se usó (``Correccion.pistas``)."""
         from academic_core.domain.circuits.tutor.modos import efecto_pista
         if isinstance(pista, bool) or pista not in (0, 1, 2, 3):
-            raise ValidationError("pista: 0 (ninguna), 1, 2 o 3")
+            raise ValidationError(_m("app.ejercicios.pista_0_ninguna_1_2"))
         ej = self.carga(crudo)
         c = _corregir(ej, entrega)
         bloque = crudo.get("bloque")

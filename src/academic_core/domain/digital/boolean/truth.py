@@ -37,7 +37,34 @@ from academic_core.domain.digital.boolean.expr import (
     variables,
     walk,
 )
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.truth.demasiadas_variables_maximo_tabla": "demasiadas variables: {n} (máximo {max_variables} para una tabla exhaustiva)",
+    "dd.bool.truth.nombre_variable_no_valido": "nombre de variable no válido: {v}",
+    "dd.bool.truth.variable_repetida": "variable repetida",
+    "dd.bool.truth.variable_no_esta_entre": "la variable {name} no está entre las columnas de la tabla",
+    "dd.bool.truth.nodo_desconocido": "nodo desconocido {name}",
+    "dd.bool.truth.salidas_deben_tener_nombres": "las salidas deben tener nombres distintos y haber al menos una",
+    "dd.bool.truth.mascara_unos_otra_indiferentes": "una máscara de unos y otra de indiferentes por salida",
+    "dd.bool.truth.mascara_fuera_rango_filas": "máscara fuera del rango de filas",
+    "dd.bool.truth.fila_no_puede_ser": "una fila no puede ser 1 e indiferente a la vez",
+    "dd.bool.truth.hay_varias_salidas_indica": "hay varias salidas: indica cuál",
+    "dd.bool.truth.no_existe_salida": "no existe la salida {output}",
+    "dd.bool.truth.fila_fuera_rango_0": "fila {row} fuera de rango (0..{v})",
+    "dd.bool.truth.orden_desconocido_binario_gray": "orden desconocido {order} (binario o gray)",
+    "dd.bool.truth.numero_variables_fuera_rango": "número de variables fuera de rango: {n}",
+    "dd.bool.truth.no_hay_ninguna_expresion": "no hay ninguna expresión",
+    "dd.bool.truth.salida_no_boolexpr": "la salida {name} no es una BoolExpr",
+    "dd.bool.truth.fuera_rango_0": "{what} {i} fuera de rango (0..{v})",
+    "dd.bool.truth.repetido": "{what} {i} repetido",
+    "dd.bool.truth.fila_no_puede_ser_2": "una fila no puede ser minitérmino e indiferente a la vez",
+}
+registrar(TEXTOS)
 
 #: Tope de variables de una tabla exhaustiva (1 048 576 filas). Más allá, DL-4 (BDD/SAT).
 MAX_VARIABLES = 20
@@ -45,19 +72,18 @@ SCHEMA = "dl-truth-table/1"
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_TABLE: {msg}")
+    return con_detalle(ValidationError(f"INVALID_TABLE: {msg}"), msg)
 
 
 def _check_vars(names: Sequence[str]) -> tuple[str, ...]:
     names = tuple(names)
     if len(names) > MAX_VARIABLES:
-        raise _bad(f"demasiadas variables: {len(names)} (máximo {MAX_VARIABLES} para una tabla "
-                   "exhaustiva)")
+        raise _bad(_m("dd.bool.truth.demasiadas_variables_maximo_tabla", n=_v(len(names)), max_variables=_v(MAX_VARIABLES)))
     for v in names:
         if not isinstance(v, str) or not VAR_RE.fullmatch(v):
-            raise _bad(f"nombre de variable no válido: {v!r}")
+            raise _bad(_m("dd.bool.truth.nombre_variable_no_valido", v=repr(v)))
     if len(set(names)) != len(names):
-        raise _bad("variable repetida")
+        raise _bad(_m("dd.bool.truth.variable_repetida"))
     return names
 
 
@@ -80,7 +106,7 @@ def _mask(e: BoolExpr, cols: Mapping[str, int], full: int, memo: dict) -> int:
         try:
             r = cols[e.name]
         except KeyError:
-            raise _bad(f"la variable {e.name} no está entre las columnas de la tabla") from None
+            raise _bad(_m("dd.bool.truth.variable_no_esta_entre", name=_v(e.name))) from None
     elif t is Not:
         r = full ^ _mask(e.arg, cols, full, memo)
     else:
@@ -108,7 +134,7 @@ def _mask(e: BoolExpr, cols: Mapping[str, int], full: int, memo: dict) -> int:
         elif t is Iff:
             r = full ^ (ms[0] ^ ms[1])
         else:  # pragma: no cover
-            raise _bad(f"nodo desconocido {t.__name__}")
+            raise _bad(_m("dd.bool.truth.nodo_desconocido", name=_v(t.__name__)))
     memo[e] = r
     return r
 
@@ -125,15 +151,15 @@ class TruthTable:
     def __post_init__(self):
         _check_vars(self.variables)
         if not self.outputs or len(set(self.outputs)) != len(self.outputs):
-            raise _bad("las salidas deben tener nombres distintos y haber al menos una")
+            raise _bad(_m("dd.bool.truth.salidas_deben_tener_nombres"))
         if not (len(self.ones) == len(self.dont_care) == len(self.outputs)):
-            raise _bad("una máscara de unos y otra de indiferentes por salida")
+            raise _bad(_m("dd.bool.truth.mascara_unos_otra_indiferentes"))
         full = self.full
         for o, d in zip(self.ones, self.dont_care):
             if o < 0 or d < 0 or o & ~full or d & ~full:
-                raise _bad("máscara fuera del rango de filas")
+                raise _bad(_m("dd.bool.truth.mascara_fuera_rango_filas"))
             if o & d:
-                raise _bad("una fila no puede ser 1 e indiferente a la vez")
+                raise _bad(_m("dd.bool.truth.fila_no_puede_ser"))
 
     # -- tamaño ------------------------------------------------------------------
     @property
@@ -151,17 +177,17 @@ class TruthTable:
     def _o(self, output: str | None) -> int:
         if output is None:
             if len(self.outputs) != 1:
-                raise _bad("hay varias salidas: indica cuál")
+                raise _bad(_m("dd.bool.truth.hay_varias_salidas_indica"))
             return 0
         try:
             return self.outputs.index(output)
         except ValueError:
-            raise _bad(f"no existe la salida {output!r}") from None
+            raise _bad(_m("dd.bool.truth.no_existe_salida", output=repr(output))) from None
 
     # -- consultas ---------------------------------------------------------------
     def bits(self, row: int) -> tuple[int, ...]:
         if not 0 <= row < self.size:
-            raise _bad(f"fila {row} fuera de rango (0..{self.size - 1})")
+            raise _bad(_m("dd.bool.truth.fila_fuera_rango_0", row=_v(row), v=_v(self.size - 1)))
         return tuple((row >> (self.n - 1 - k)) & 1 for k in range(self.n))
 
     def value(self, row: int, output: str | None = None) -> int | None:
@@ -188,7 +214,7 @@ class TruthTable:
         idx: Iterable[int] = range(self.size) if order == "binario" else gray_order(self.n) \
             if order == "gray" else None
         if idx is None:
-            raise _bad(f"orden desconocido {order!r} (binario o gray)")
+            raise _bad(_m("dd.bool.truth.orden_desconocido_binario_gray", order=repr(order)))
         for i in idx:
             yield i, self.bits(i), tuple(self.value(i, o) for o in self.outputs)
 
@@ -249,7 +275,7 @@ def _indices(mask: int) -> tuple[int, ...]:
 def gray_order(n: int) -> tuple[int, ...]:
     """Índices de fila en código Gray reflejado (``0,1,3,2,6,7,5,4`` para 3 variables)."""
     if not 0 <= n <= MAX_VARIABLES:
-        raise _bad(f"número de variables fuera de rango: {n}")
+        raise _bad(_m("dd.bool.truth.numero_variables_fuera_rango", n=_v(n)))
     return tuple(i ^ (i >> 1) for i in range(1 << n))
 
 
@@ -262,10 +288,10 @@ def truth_table(expr: BoolExpr | Mapping[str, BoolExpr],
     """
     exprs = {"F": expr} if isinstance(expr, BoolExpr) else dict(expr)
     if not exprs:
-        raise _bad("no hay ninguna expresión")
+        raise _bad(_m("dd.bool.truth.no_hay_ninguna_expresion"))
     for name, e in exprs.items():
         if not isinstance(e, BoolExpr):
-            raise _bad(f"la salida {name!r} no es una BoolExpr")
+            raise _bad(_m("dd.bool.truth.salida_no_boolexpr", name=repr(name)))
     if variables_order is None:
         seen: set[str] = set()
         for e in exprs.values():
@@ -290,13 +316,13 @@ def truth_table_from_indices(variables_order: Sequence[str], ones: Iterable[int]
         m = 0
         for i in seq:
             if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < size:
-                raise _bad(f"{what} {i!r} fuera de rango (0..{size - 1})")
+                raise _bad(_m("dd.bool.truth.fuera_rango_0", what=_v(what), i=repr(i), v=_v(size - 1)))
             if (m >> i) & 1:
-                raise _bad(f"{what} {i} repetido")
+                raise _bad(_m("dd.bool.truth.repetido", what=_v(what), i=_v(i)))
             m |= 1 << i
         masks.append(m)
     if masks[0] & masks[1]:
-        raise _bad("una fila no puede ser minitérmino e indiferente a la vez")
+        raise _bad(_m("dd.bool.truth.fila_no_puede_ser_2"))
     return TruthTable(names, (output,), (masks[0],), (masks[1],))
 
 

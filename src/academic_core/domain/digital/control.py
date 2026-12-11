@@ -14,7 +14,15 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
 from academic_core.errors import AcademicCoreError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.control.calculo_cancelado": "cálculo cancelado",
+}
+registrar(TEXTOS)
 
 
 class Cancelado(AcademicCoreError):
@@ -50,7 +58,7 @@ def comprobar(etapa: str = "", cuenta: int | None = None) -> None:
     if c is None:
         return
     if c.cancelar is not None and c.cancelar():
-        raise Cancelado("cálculo cancelado")
+        raise Cancelado(_m("dd.control.calculo_cancelado"))
     if cuenta is not None and c.progreso is not None:
         c.progreso(etapa, cuenta)
 

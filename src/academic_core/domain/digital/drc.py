@@ -53,7 +53,83 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.digital.components import ARITY_RANGE, GateKind
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.drc.buses_aplanan_bit_bit": "los buses se aplanan bit a bit antes del DRC; la anchura se comprueba en domain/digital/esquema.py",
+    "dd.drc.gravedad_desconocida": "gravedad desconocida {gravedad}",
+    "dd.drc.elements_debe_ser_diccionario": "elements debe ser un diccionario id → elemento",
+    "dd.drc.max_fanout_debe_ser": "max_fanout debe ser un entero ≥ 1",
+    "dd.drc.nombre_no_valido": "nombre no válido {eid}",
+    "dd.drc.usa_letras_digitos_max": "usa letras, dígitos o _ (máx. 32) sin empezar por dígito",
+    "dd.drc.entrada_sin_estimulo_valido": "entrada sin estímulo válido",
+    "dd.drc.drenador_abierto_no_valido": "drenador abierto no válido {v}",
+    "dd.drc.buffer_tres_estados_tiene": "un buffer de tres estados tiene dato y habilitación",
+    "dd.drc.bus_une_2_64": "un bus une de 2 a 64 salidas",
+    "dd.drc.tipo_elemento_desconocido": "tipo de elemento desconocido {kind}",
+    "dd.drc.borralo_cambialo_entrada_puerta": "bórralo o cámbialo por una entrada o una puerta",
+    "dd.drc.cable_mal_formado": "cable mal formado {w}",
+    "dd.drc.cable_viene_no_existe": "el cable viene de {s}, que no existe",
+    "dd.drc.cable_va_no_existe": "el cable va a {d}, que no existe",
+    "dd.drc.cable_sale_salida_output": "un cable sale de una salida (OUTPUT)",
+    "dd.drc.salida_solo_muestra_su": "una salida solo muestra su valor; conecta la puerta que la alimenta",
+    "dd.drc.cable_entra": "un cable entra en {v}",
+    "dd.drc.entradas_constantes_no_tienen": "las entradas y las constantes no tienen pines de entrada",
+    "dd.drc.pin_no_existe": "el pin {p} no existe en {d}",
+    "dd.drc.usa_pin_0": "usa un pin de 0 a {v}",
+    "dd.drc.pin_recibe_dos_fuentes": "el pin {p} de {d} recibe dos fuentes ({prev} y {s}): cortocircuito",
+    "dd.drc.deja_sola_fuente_pin": "deja una sola fuente en el pin",
+    "dd.drc.salida_sin_conectar": "salida sin conectar",
+    "dd.drc.conectala_red_debe_subir": "conéctala a la red que debe subir a 1",
+    "dd.drc.conecta_puerta_entrada_debe": "conecta la puerta (o la entrada) que debe mostrar",
+    "dd.drc.pin_sin_conectar": "pin {p} sin conectar",
+    "dd.drc.conecta_entrada_u_otra": "conecta una entrada u otra puerta",
+    "dd.drc.red_une_varias_fuentes": "la red {gid} une varias fuentes y {s} no es de tres estados ni de drenador abierto: cortocircuito",
+    "dd.drc.solo_salidas_tres_estados": "solo salidas de tres estados o de drenador abierto pueden compartir una red",
+    "dd.drc.recibe_varias_veces": "{kind} recibe varias veces {v}",
+    "dd.drc.recibe_constante": "{kind} recibe la constante {v}",
+    "dd.drc.recibe_su_negacion_vale": "{kind} recibe {x} y su negación ({s}): vale siempre {val}",
+    "dd.drc.entrada_no_alimenta_ninguna": "la entrada no alimenta ninguna puerta",
+    "dd.drc.fan_out_mayor": "fan-out {v} mayor que {max_fanout}",
+    "dd.drc.reparte_carga_buffer_duplica": "reparte la carga con un buffer o duplica la puerta",
+    "dd.drc.bucle_combinacional_entre": "bucle combinacional entre ",
+    "dd.drc.rompe_realimentacion_biestable_dff": "rompe la realimentación con un biestable (DFF, TFF, JKFF o SRFF)",
+    "dd.drc.tres_estados_drenador_abierto": "tres estados, drenador abierto o pull-up en {v}: el circuito puede dejar redes en Z o en conflicto (X)",
+    "dd.drc.simulalo_temporizacion_motor_ampliado": "simúlalo en «Temporización» (motor ampliado); la tabla de verdad, la equivalencia y el motor certificado no lo admiten",
+    "dd.drc.biestables_circuito_tiene_estado": "biestables en {v}: el circuito tiene estado y no define una función de las entradas",
+    "dd.drc.simulalo_temporizacion_modo_vivo": "simúlalo en «Temporización» o en el modo en vivo (motor ampliado); la tabla de verdad, la equivalencia combinacional y el motor certificado no lo admiten",
+    "dd.drc.comprobacion_semantica_redundancias_no": "comprobación semántica de redundancias no hecha: ",
+    "dd.drc.demas_reglas_si_comprobaron": "las demás reglas sí se comprobaron; la lógica redundante por tabla no se ha revisado en este diseño",
+    "dd.drc.vale_siempre_cualquier_entrada": "{v} vale siempre {v2} para cualquier entrada",
+    "dd.drc.sustituyela_constante_revisa_cableado": "sustitúyela por la constante o revisa el cableado",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.drc.a.elige_modo_const_toggle": "elige un modo: const, toggle o pattern",
+    "dd.drc.a.usa_si_no": "usa sí o no",
+    "dd.drc.a.entradas_admite": "{kind} con {n} entradas (admite {lo} a {hi})",
+    "dd.drc.a.corrige_numero_entradas": "corrige el número de entradas",
+    "dd.drc.a.entradas": "{kind} con {n} entradas",
+    "dd.drc.a.no_valido": "{kind} con {v} no válido",
+    "dd.drc.a.flanco_asc_desc_inicial": "flanco asc o desc, inicial 0, 1 o X, asíncronas sí o no",
+    "dd.drc.a.cable_origen_puerta_pin": "un cable es (origen, puerta, pin)",
+    "dd.drc.a.borra_cable_crea_elemento": "borra el cable o crea el elemento",
+    "dd.drc.a.entrada_input": "una entrada (INPUT)",
+    "dd.drc.a.constante": "una constante",
+    "dd.drc.a.resistencia_pull_up_sin": "resistencia de pull-up sin conectar",
+    "dd.drc.a.simplificable_idempotencia_xor_cancelacion": "es simplificable (idempotencia o, en XOR, cancelación)",
+    "dd.drc.a.conectala_borrala": "conéctala o bórrala",
+    "dd.drc.a.constante_no_alimenta_nada": "la constante no alimenta nada",
+    "dd.drc.a.salida_puerta_no_usa": "la salida de la puerta no se usa",
+    "dd.drc.a.llevala_salida_output_u": "llévala a una salida (OUTPUT) u otra puerta, o bórrala",
+    "dd.drc.a.equivale_entrada": "{v} equivale a la entrada {v2}{neg}",
+    "dd.drc.a.puerta_redundante_simplifica_logica": "la puerta es redundante: simplifica la lógica",
+}
+registrar(TEXTOS)
 
 INPUT = "INPUT"
 OUTPUT = "OUTPUT"                      # DL-3: salida explícita (sonda/LED), un pin
@@ -108,8 +184,7 @@ _ORDER = {"error": 0, "aviso": 1, "info": 2}
 #: Reglas que DL-0 sabe comprobar (las no aplicables están documentadas arriba).
 RULES = ("DRC-01", "DRC-02", "DRC-02b", "DRC-03", "DRC-04", "DRC-05", "DRC-06", "DRC-07",
          "DRC-09", "DRC-10", "DRC-11", "DRC-13", "DRC-14")
-NOT_APPLICABLE = {"DRC-08": "los buses se aplanan bit a bit antes del DRC; la anchura "
-                              "se comprueba en domain/digital/esquema.py"}
+NOT_APPLICABLE = {"DRC-08": _m("dd.drc.buses_aplanan_bit_bit")}
 
 
 @dataclass(frozen=True, order=True)
@@ -124,7 +199,7 @@ class Hallazgo:
 
     def __post_init__(self):
         if self.gravedad not in _ORDER:
-            raise ValidationError(f"INVALID_DRC: gravedad desconocida {self.gravedad!r}")
+            raise _err(ValidationError, "INVALID_DRC", _m("dd.drc.gravedad_desconocida", gravedad=repr(self.gravedad)))
 
 
 def _sort_key(h: Hallazgo):
@@ -138,9 +213,9 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
     ``semantica=False`` omite DRC-10 semántico (tablas de verdad de cada puerta), que solo
     da avisos: lo usa quien solo necesita saber si hay errores (el modo en vivo)."""
     if not isinstance(elements, Mapping):
-        raise ValidationError("INVALID_DRC: elements debe ser un diccionario id → elemento")
+        raise _err(ValidationError, "INVALID_DRC", _m("dd.drc.elements_debe_ser_diccionario"))
     if isinstance(max_fanout, bool) or not isinstance(max_fanout, int) or max_fanout < 1:
-        raise ValidationError("INVALID_DRC: max_fanout debe ser un entero ≥ 1")
+        raise _err(ValidationError, "INVALID_DRC", _m("dd.drc.max_fanout_debe_ser"))
     out: list[Hallazgo] = []
     add = out.append
 
@@ -149,24 +224,24 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
     pins: dict[str, int] = {}          # elementos con pines de entrada: puertas y salidas
     for eid, e in elements.items():
         if not isinstance(eid, str) or not _ID.fullmatch(eid):
-            add(Hallazgo("error", "DRC-07", str(eid), f"nombre no válido {eid!r}",
-                         "usa letras, dígitos o _ (máx. 32) sin empezar por dígito"))
+            add(Hallazgo("error", "DRC-07", str(eid), _m("dd.drc.nombre_no_valido", eid=repr(eid)),
+                         _m("dd.drc.usa_letras_digitos_max")))
         kind = e.get("type") if isinstance(e, Mapping) else None
         if kind == INPUT:
             if e.get("mode") not in MODES:
-                add(Hallazgo("aviso", "DRC-05", str(eid), "entrada sin estímulo válido",
-                             "elige un modo: const, toggle o pattern"))
+                add(Hallazgo("aviso", "DRC-05", str(eid), _m("dd.drc.entrada_sin_estimulo_valido"),
+                             _m("dd.drc.a.elige_modo_const_toggle")))
         elif kind in GATES:
             if "od" in e and not isinstance(e["od"], bool):
-                add(Hallazgo("error", "DRC-11", str(eid), f"drenador abierto no válido {e['od']!r}",
-                             "usa sí o no"))
+                add(Hallazgo("error", "DRC-11", str(eid), _m("dd.drc.drenador_abierto_no_valido", v=repr(e['od'])),
+                             _m("dd.drc.a.usa_si_no")))
             n = e.get("n")
             lo, hi = ARITY_RANGE[GateKind(kind)]
             hi = min(hi, DESIGN_MAX_ARITY)
             if isinstance(n, bool) or not isinstance(n, int) or not lo <= n <= hi:
                 add(Hallazgo("error", "DRC-11", str(eid),
-                             f"{kind} con {n!r} entradas (admite {lo} a {hi})",
-                             "corrige el número de entradas"))
+                             _m("dd.drc.a.entradas_admite", kind=_v(kind), n=repr(n), lo=_v(lo), hi=_v(hi)),
+                             _m("dd.drc.a.corrige_numero_entradas")))
                 continue
             gates[eid] = (kind, n)
             pins[eid] = n
@@ -175,9 +250,9 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
             ok = (n == 2) if kind in TRISTATE else (isinstance(n, int) and not isinstance(n, bool)
                                                    and 2 <= n <= 64)
             if not ok:
-                add(Hallazgo("error", "DRC-11", str(eid), f"{kind} con {n!r} entradas",
-                             "un buffer de tres estados tiene dato y habilitación"
-                             if kind in TRISTATE else "un bus une de 2 a 64 salidas"))
+                add(Hallazgo("error", "DRC-11", str(eid), _m("dd.drc.a.entradas", kind=_v(kind), n=repr(n)),
+                             _m("dd.drc.buffer_tres_estados_tiene")
+                             if kind in TRISTATE else _m("dd.drc.bus_une_2_64")))
                 continue
             gates[eid] = (kind, n)
             pins[eid] = n
@@ -188,8 +263,8 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                                     and not isinstance(e.get("inicial", 0), bool)))
                    if not ok]
             if mal:
-                add(Hallazgo("error", "DRC-11", str(eid), f"{kind} con {', '.join(mal)} no válido",
-                             "flanco asc o desc, inicial 0, 1 o X, asíncronas sí o no"))
+                add(Hallazgo("error", "DRC-11", str(eid), _m("dd.drc.a.no_valido", kind=_v(kind), v=_v(', '.join(mal))),
+                             _m("dd.drc.a.flanco_asc_desc_inicial")))
                 continue
             n = len(pines_biestable(e))
             gates[eid] = (kind, n)
@@ -199,8 +274,8 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
         elif kind in CONSTS:
             pass
         else:
-            add(Hallazgo("error", "DRC-11", str(eid), f"tipo de elemento desconocido {kind!r}",
-                         "bórralo o cámbialo por una entrada o una puerta"))
+            add(Hallazgo("error", "DRC-11", str(eid), _m("dd.drc.tipo_elemento_desconocido", kind=repr(kind)),
+                         _m("dd.drc.borralo_cambialo_entrada_puerta")))
 
     # Cables: DRC-03 (dos fuentes en un pin), DRC-07 (referencias), DRC-11 (pin)
     src_of: dict[tuple[str, int], str] = {}
@@ -209,36 +284,36 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
         try:
             s, d, p = w
         except (TypeError, ValueError):
-            add(Hallazgo("error", "DRC-07", "?", f"cable mal formado {w!r}",
-                         "un cable es (origen, puerta, pin)"))
+            add(Hallazgo("error", "DRC-07", "?", _m("dd.drc.cable_mal_formado", w=repr(w)),
+                         _m("dd.drc.a.cable_origen_puerta_pin")))
             continue
         if s not in elements:
-            add(Hallazgo("error", "DRC-07", str(d), f"el cable viene de {s!r}, que no existe",
-                         "borra el cable o crea el elemento"))
+            add(Hallazgo("error", "DRC-07", str(d), _m("dd.drc.cable_viene_no_existe", s=repr(s)),
+                         _m("dd.drc.a.borra_cable_crea_elemento")))
             continue
         if d not in elements:
-            add(Hallazgo("error", "DRC-07", str(s), f"el cable va a {d!r}, que no existe",
-                         "borra el cable o crea el elemento"))
+            add(Hallazgo("error", "DRC-07", str(s), _m("dd.drc.cable_va_no_existe", d=repr(d)),
+                         _m("dd.drc.a.borra_cable_crea_elemento")))
             continue
         if isinstance(elements[s], Mapping) and elements[s].get("type") == OUTPUT:
-            add(Hallazgo("error", "DRC-11", str(s), "un cable sale de una salida (OUTPUT)",
-                         "una salida solo muestra su valor; conecta la puerta que la alimenta"))
+            add(Hallazgo("error", "DRC-11", str(s), _m("dd.drc.cable_sale_salida_output"),
+                         _m("dd.drc.salida_solo_muestra_su")))
             continue
         if d not in pins:
             if isinstance(elements[d], Mapping) and elements[d].get("type") in (INPUT, *CONSTS):
                 add(Hallazgo("error", "DRC-11", str(d),
-                             f"un cable entra en {'una entrada (INPUT)' if elements[d].get('type') == INPUT else 'una constante'}",
-                             "las entradas y las constantes no tienen pines de entrada"))
+                             _m("dd.drc.cable_entra", v=_v(_m("dd.drc.a.entrada_input") if elements[d].get('type') == INPUT else _m("dd.drc.a.constante"))),
+                             _m("dd.drc.entradas_constantes_no_tienen")))
             continue
         if isinstance(p, bool) or not isinstance(p, int) or not 0 <= p < pins[d]:
-            add(Hallazgo("error", "DRC-11", str(d), f"el pin {p!r} no existe en {d}",
-                         f"usa un pin de 0 a {pins[d] - 1}"))
+            add(Hallazgo("error", "DRC-11", str(d), _m("dd.drc.pin_no_existe", p=repr(p), d=_v(d)),
+                         _m("dd.drc.usa_pin_0", v=_v(pins[d] - 1))))
             continue
         prev = src_of.get((d, p))
         if prev is not None:
             add(Hallazgo("error", "DRC-03", str(d),
-                         f"el pin {p} de {d} recibe dos fuentes ({prev} y {s}): cortocircuito",
-                         "deja una sola fuente en el pin"))
+                         _m("dd.drc.pin_recibe_dos_fuentes", p=_v(p), d=_v(d), prev=_v(prev), s=_v(s)),
+                         _m("dd.drc.deja_sola_fuente_pin")))
             continue
         src_of[(d, p)] = s
         fanout[s] = fanout.get(s, 0) + 1
@@ -248,25 +323,23 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
         if src_of.get((oid, 0)) is None:
             es_pu = isinstance(elements.get(oid), Mapping) and elements[oid].get("type") == PULLUP
             add(Hallazgo("error", "DRC-01", oid,
-                         "resistencia de pull-up sin conectar" if es_pu else "salida sin conectar",
-                         "conéctala a la red que debe subir a 1" if es_pu
-                         else "conecta la puerta (o la entrada) que debe mostrar"))
+                         _m("dd.drc.a.resistencia_pull_up_sin") if es_pu else _m("dd.drc.salida_sin_conectar"),
+                         _m("dd.drc.conectala_red_debe_subir") if es_pu
+                         else _m("dd.drc.conecta_puerta_entrada_debe")))
 
     # DRC-01, DRC-09, DRC-10
     for gid, (kind, n) in sorted(gates.items()):
         ins = [src_of.get((gid, p)) for p in range(n)]
         for p, s in enumerate(ins):
             if s is None:
-                add(Hallazgo("error", "DRC-01", gid, f"pin {p} sin conectar",
-                             "conecta una entrada u otra puerta"))
+                add(Hallazgo("error", "DRC-01", gid, _m("dd.drc.pin_sin_conectar", p=_v(p)),
+                             _m("dd.drc.conecta_entrada_u_otra")))
         conn = [s for s in ins if s is not None]
         if kind == BUS:
             for s in conn:
                 if not comparte_red(elements.get(s)):
-                    add(Hallazgo("error", "DRC-03", gid, f"la red {gid} une varias fuentes y "
-                                 f"{s} no es de tres estados ni de drenador abierto: cortocircuito",
-                                 "solo salidas de tres estados o de drenador abierto pueden "
-                                 "compartir una red"))
+                    add(Hallazgo("error", "DRC-03", gid, _m("dd.drc.red_une_varias_fuentes", gid=_v(gid), s=_v(s)),
+                                 _m("dd.drc.solo_salidas_tres_estados")))
             continue
         if kind in TRISTATE or kind in FLIPFLOPS:
             continue
@@ -275,12 +348,12 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
             reps = []  # NAND(x, x) / NOR(x, x): inversor por diseño (síntesis solo NAND/NOR)
         if reps:
             add(Hallazgo("info", "DRC-09", gid,
-                         f"{kind} recibe varias veces {', '.join(reps)}",
-                         "es simplificable (idempotencia o, en XOR, cancelación)"))
+                         _m("dd.drc.recibe_varias_veces", kind=_v(kind), v=_v(', '.join(reps))),
+                         _m("dd.drc.a.simplificable_idempotencia_xor_cancelacion")))
         ks = sorted({s for s in conn if isinstance(elements.get(s), Mapping)
                      and elements[s].get("type") in CONSTS})
         if ks:
-            add(Hallazgo("info", "DRC-10", gid, f"{kind} recibe la constante {', '.join(ks)}",
+            add(Hallazgo("info", "DRC-10", gid, _m("dd.drc.recibe_constante", kind=_v(kind), v=_v(', '.join(ks))),
                          "simplifica: x·1 = x, x·0 = 0, x + 0 = x, x + 1 = 1, x ⊕ 1 = x'"))
         if kind in ("AND", "NAND", "OR", "NOR"):
             for s in set(conn):
@@ -289,7 +362,7 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                     if x is not None and x in conn:
                         val = {"AND": "0", "NAND": "1", "OR": "1", "NOR": "0"}[kind]
                         add(Hallazgo("info", "DRC-10", gid,
-                                     f"{kind} recibe {x} y su negación ({s}): vale siempre {val}",
+                                     _m("dd.drc.recibe_su_negacion_vale", kind=_v(kind), x=_v(x), s=_v(s), val=_v(val)),
                                      "simplifica: x·x' = 0, x + x' = 1"))
 
     # DRC-02, DRC-02b y DRC-06
@@ -297,18 +370,18 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
     for eid, e in sorted(elements.items(), key=lambda kv: str(kv[0])):
         tipo = e.get("type") if isinstance(e, Mapping) else None
         if tipo == INPUT and fanout.get(eid, 0) == 0:
-            add(Hallazgo("aviso", "DRC-02b", str(eid), "la entrada no alimenta ninguna puerta",
-                         "conéctala o bórrala"))
+            add(Hallazgo("aviso", "DRC-02b", str(eid), _m("dd.drc.entrada_no_alimenta_ninguna"),
+                         _m("dd.drc.a.conectala_borrala")))
         elif tipo in CONSTS and fanout.get(eid, 0) == 0:
-            add(Hallazgo("aviso", "DRC-02b", str(eid), "la constante no alimenta nada",
-                         "conéctala o bórrala"))
+            add(Hallazgo("aviso", "DRC-02b", str(eid), _m("dd.drc.a.constante_no_alimenta_nada"),
+                         _m("dd.drc.a.conectala_borrala")))
         elif con_salidas and eid in gates and fanout.get(eid, 0) == 0:
-            add(Hallazgo("aviso", "DRC-02", str(eid), "la salida de la puerta no se usa",
-                         "llévala a una salida (OUTPUT) u otra puerta, o bórrala"))
+            add(Hallazgo("aviso", "DRC-02", str(eid), _m("dd.drc.a.salida_puerta_no_usa"),
+                         _m("dd.drc.a.llevala_salida_output_u")))
         if fanout.get(eid, 0) > max_fanout:
             add(Hallazgo("aviso", "DRC-06", str(eid),
-                         f"fan-out {fanout[eid]} mayor que {max_fanout}",
-                         "reparte la carga con un buffer o duplica la puerta"))
+                         _m("dd.drc.fan_out_mayor", v=_v(fanout[eid]), max_fanout=_v(max_fanout)),
+                         _m("dd.drc.reparte_carga_buffer_duplica")))
 
     # DRC-04: bucle combinacional (Tarjan iterativo sobre puertas)
     succ: dict[str, list[str]] = {g: [] for g in gates}
@@ -319,22 +392,18 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
     for comp in _sccs(succ):
         if len(comp) > 1 or comp[0] in succ[comp[0]]:
             add(Hallazgo("error", "DRC-04", comp[0],
-                         "bucle combinacional entre " + ", ".join(comp),
-                         "rompe la realimentación con un biestable (DFF, TFF, JKFF o SRFF)"))
+                         _junto(_m("dd.drc.bucle_combinacional_entre"), ", ".join(comp)),
+                         _m("dd.drc.rompe_realimentacion_biestable_dff")))
 
     tres = cinco_valores(elements)
     if tres:
-        add(Hallazgo("info", "DRC-13", tres[0], f"tres estados, drenador abierto o pull-up en "
-                     f"{', '.join(tres[:6])}: el circuito puede dejar redes en Z o en conflicto (X)",
-                     "simúlalo en «Temporización» (motor ampliado); la tabla de verdad, la "
-                     "equivalencia y el motor certificado no lo admiten"))
+        add(Hallazgo("info", "DRC-13", tres[0], _m("dd.drc.tres_estados_drenador_abierto", v=_v(', '.join(tres[:6]))),
+                     _m("dd.drc.simulalo_temporizacion_motor_ampliado")))
 
     seq = secuenciales(elements)
     if seq:
-        add(Hallazgo("info", "DRC-14", seq[0], f"biestables en {', '.join(seq[:6])}: el "
-                     "circuito tiene estado y no define una función de las entradas",
-                     "simúlalo en «Temporización» o en el modo en vivo (motor ampliado); la tabla "
-                     "de verdad, la equivalencia combinacional y el motor certificado no lo admiten"))
+        add(Hallazgo("info", "DRC-14", seq[0], _m("dd.drc.biestables_circuito_tiene_estado", v=_v(', '.join(seq[:6]))),
+                     _m("dd.drc.simulalo_temporizacion_modo_vivo")))
 
     # DRC-10 (semántico): con el diseño sin errores, cada puerta se traduce a expresión
     # y se mira su tabla: salida constante, o igual a una entrada (o a su negación).
@@ -356,10 +425,8 @@ def _redundancias(elements, src_of, gates, ya: set[str]) -> list[Hallazgo]:
         # p. ej. una cadena más profunda que MAX_EXPR_DEPTH: la parte semántica no se puede
         # hacer, y se dice (no se da por comprobada); las reglas estructurales sí se hicieron
         return [Hallazgo("info", "DRC-10", "*",
-                         "comprobación semántica de redundancias no hecha: "
-                         + exc.message.split(": ", 1)[-1],
-                         "las demás reglas sí se comprobaron; la lógica redundante por tabla "
-                         "no se ha revisado en este diseño")]
+                         _junto(_m("dd.drc.comprobacion_semantica_redundancias_no"), exc.message.split(": ", 1)[-1]),
+                         _m("dd.drc.demas_reglas_si_comprobaron"))]
     if not f.orden or len(f.orden) > MAX_VARIABLES:
         return []
     tt = truth_table(dict(f.exprs), f.orden)
@@ -373,8 +440,8 @@ def _redundancias(elements, src_of, gates, ya: set[str]) -> list[Hallazgo]:
         m = tt.ones[tt.outputs.index(g)]
         if m in (0, full):
             out.append(Hallazgo("info", "DRC-10", g,
-                                f"{gates[g][0]} vale siempre {1 if m else 0} para cualquier entrada",
-                                "sustitúyela por la constante o revisa el cableado"))
+                                _m("dd.drc.vale_siempre_cualquier_entrada", v=_v(gates[g][0]), v2=_v(1 if m else 0)),
+                                _m("dd.drc.sustituyela_constante_revisa_cableado")))
             continue
         if gates[g] == ("NOT", 1) and src_of.get((g, 0)) in nombre:
             continue  # un inversor de una entrada es su negación por diseño
@@ -385,8 +452,8 @@ def _redundancias(elements, src_of, gates, ya: set[str]) -> list[Hallazgo]:
             if m in (c, full ^ c) and not (len(f.orden) == 1 and gates[g][0] == "NOT"):
                 neg = "" if m == c else " negada"
                 out.append(Hallazgo("info", "DRC-10", g,
-                                    f"{gates[g][0]} equivale a la entrada {nombre[v]}{neg}",
-                                    "la puerta es redundante: simplifica la lógica"))
+                                    _m("dd.drc.a.equivale_entrada", v=_v(gates[g][0]), v2=_v(nombre[v]), neg=_v(neg)),
+                                    _m("dd.drc.a.puerta_redundante_simplifica_logica")))
                 break
     return out
 

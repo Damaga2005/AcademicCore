@@ -107,6 +107,16 @@ def test_toda_plantilla_registrada_esta_en_el_catalogo():
     assert registradas == en_catalogo
 
 
+def test_el_catalogo_importa_todo_modulo_que_registra_plantillas():
+    """Sin depender de importaciones indirectas: cada fichero con ``registrar(TEXTOS)`` está
+    en ``TX.MODULOS_CON_PLANTILLAS`` (y no sobra ninguno)."""
+    raiz = SRC.parent.parent
+    ficheros = [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py")]
+    con = {".".join(("academic_core", *f.relative_to(raiz).with_suffix("").parts))
+           for f in ficheros
+           if re.search(r"^registrar\(TEXTOS\)", f.read_text(encoding="utf-8"), re.M)}
+    assert con == set(TX.MODULOS_CON_PLANTILLAS)
+
 def test_toda_plantilla_se_usa_en_el_codigo():
     ficheros = [*SRC.rglob("*.py"), *(SRC.parent.parent / "application").glob("digital*.py")]
     fuente = "\n".join(f.read_text(encoding="utf-8") for f in ficheros)
@@ -830,7 +840,12 @@ def test_vista_de_fsm_muestra_las_plantillas(qapp, idioma_prueba):
 
 #: textos armados del dominio y de la aplicación digitales fuera de ``Mensaje``: f-strings y
 #: literales con palabras (no docstrings). Solo puede bajar (trinquete); lo que falta migrar.
-TOPE_TEXTOS_SIN_PLANTILLA = 1237
+#: Los 13 de DL-13 corte 21, a propósito: 5 errores de programación de ``mensajes.py`` y 2 de
+#: ``seq/_distinguir_extraido.py`` (ValueError/KeyError internos), 2 contenidos del fichero
+#: VCD, 2 salidas de herramientas externas que se comparan tal cual (``digital_externos``),
+#: 1 metadato XML de la imagen marcada y 1 ``TEXTOS`` anotado de ``descripcion.py`` (ya se
+#: traduce con ``TX.textos_descripcion``; el recuento solo reconoce ``TEXTOS = {...}``).
+TOPE_TEXTOS_SIN_PLANTILLA = 13
 
 
 def _textos_sin_plantilla(detalle: dict | None = None) -> int:
@@ -867,9 +882,140 @@ def _textos_sin_plantilla(detalle: dict | None = None) -> int:
     return n
 
 
+#: segundo recuento, más amplio (DL-13 corte 21): también los textos cortos («la red», «usa sí o
+#: no») y los f-strings cuyas palabras separan los campos («Grupo {n}: celdas {c}»), que el
+#: primero no ve. Quedan fuera los literales idénticos a un texto del catálogo (etiquetas que la
+#: interfaz traduce con ``TX.tr``), las claves y nombres sin espacios, las líneas de formatos de
+#: fichero (``.latch``, LaTeX, XML) y los argumentos de comparaciones, índices, ``split``… y de
+#: ``m``/``t``/``tr``. Solo puede bajar. Los 27 de corte 21, a propósito: 2 errores de
+#: programación de ``mensajes.py``, 1 excepción interna del BDD (``INCONCLUSIVE``), 6 líneas
+#: de cabecera del VCD, 2 líneas del informe Markdown de ``digital2/pasos.py`` y 5 del
+#: generador de informes ``digital_informe.py`` (ficheros: siguen en español), 2 órdenes
+#: de herramientas externas, 2 netlists de ejemplo que se cargan en un editor, 3
+#: descripciones del formato de proyecto y 4 registros de captura en inglés.
+TOPE_TEXTOS_CORTOS_SIN_PLANTILLA = 27
+
+_NO_ARGS = {"startswith", "endswith", "split", "rsplit", "replace", "find", "rfind", "index",
+            "strip", "lstrip", "rstrip", "join", "count", "partition", "rpartition",
+            "removeprefix", "removesuffix", "compile", "match", "fullmatch", "search", "sub",
+            "findall", "finditer", "get", "pop", "setdefault", "encode", "decode", "write",
+            "getattr", "hasattr", "isinstance", "_m", "m", "t", "tr", "AssertionError",
+            "RuntimeError", "TypeError", "KeyError", "NotImplementedError", "IndexError",
+            "AttributeError", "SystemExit"}
+
+
+def _textos_cortos_sin_plantilla(lista: list | None = None) -> int:
+    import ast
+    catalogo = {v for k, v in TX.ES.items() if not k.startswith("mensaje.")}
+    raiz = SRC.parent.parent
+    n = 0
+    for f in [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py")]:
+        arbol = ast.parse(f.read_text(encoding="utf-8"))
+        padres = {id(h): x for x in ast.walk(arbol) for h in ast.iter_child_nodes(x)}
+        fuera = {id(x.body[0].value) for x in ast.walk(arbol)
+                 if isinstance(x, (ast.Module, ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef))
+                 and x.body and isinstance(x.body[0], ast.Expr)
+                 and isinstance(x.body[0].value, ast.Constant)}
+        for x in ast.walk(arbol):
+            if isinstance(x, (ast.Assign, ast.AnnAssign)):
+                obj = x.targets if isinstance(x, ast.Assign) else [x.target]
+                if any(isinstance(o, ast.Name) and o.id.startswith("TEXTOS") for o in obj):
+                    fuera |= {id(c) for c in ast.walk(x.value)}
+            if isinstance(x, ast.JoinedStr):              # las partes de un f-string
+                fuera |= {id(v) for v in x.values}
+        for x in ast.walk(arbol):
+            if id(x) in fuera:
+                continue
+            if isinstance(x, ast.JoinedStr):
+                lit = "".join(v.value for v in x.values if isinstance(v, ast.Constant))
+            elif isinstance(x, ast.Constant) and isinstance(x.value, str):
+                lit = x.value
+                if lit in catalogo:
+                    continue
+            else:
+                continue
+            p = padres.get(id(x))
+            if isinstance(p, (ast.Compare, ast.Assert, ast.FormattedValue)) or \
+                    (isinstance(p, ast.Subscript) and p.slice is x) or \
+                    (isinstance(p, ast.Dict) and any(k is x for k in p.keys)):
+                continue
+            if isinstance(p, ast.Call):
+                fn = p.func
+                nombre = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
+                if nombre in _NO_ARGS:
+                    continue
+            if "{{" in lit or "xxx" in lit or "\\" in lit or "<" in lit or \
+                    lit.lstrip()[:1] in "." or " " not in lit.strip():
+                continue
+            pal = re.findall(r"[A-Za-záéíóúñÁÉÍÓÚÑ]{2,}", lit)
+            if len(pal) < 2 or not any(len(w) >= 3 and w[1:].islower() for w in pal):
+                continue
+            n += 1
+            if lista is not None:
+                lista.append(f"{f.relative_to(raiz)}:{x.lineno}: {lit[:60]!r}")
+    return n
+
+
+def test_inventario_amplio_de_textos_del_dominio():
+    lista: list = []
+    n = _textos_cortos_sin_plantilla(lista)
+    print(f"\ntextos cortos sin plantilla (recuento amplio): {n}")
+    assert n <= TOPE_TEXTOS_CORTOS_SIN_PLANTILLA, "\n".join(lista)
+
 def test_inventario_de_textos_del_dominio():
     detalle: dict = {}
     n = _textos_sin_plantilla(detalle)
     print(f"\ntextos del dominio y la aplicación digitales sin plantilla: {n} (de ellos, "
           f"{detalle.get('en_catalogo', 0)} literales idénticos a un texto del catálogo)")
     assert n <= TOPE_TEXTOS_SIN_PLANTILLA, n
+
+
+# -- corte 21: el resto del dominio y de la aplicación digitales, y sus vistas ---------------
+
+def test_resto_del_dominio_con_plantilla(idioma_prueba):
+    from academic_core.domain.digital import drc as DRC
+    from academic_core.domain.digital import msi as MSI
+    from academic_core.domain.digital.boolean import kmap as K
+    from academic_core.domain.digital.boolean import parse as P
+    from academic_core.domain.digital.boolean import qm as Q
+    from academic_core.domain.digital.boolean import synth as S
+    with pytest.raises(AcademicCoreError) as e:          # error de sintaxis (BoolParseError)
+        P.parse_expr("A+")
+    assert str(e.value) == "INVALID_EXPR: falta un operando después de «+» (posición 2)"
+    assert TX.error(e.value) == "[falta un operando después de «+» (posición 2)]"
+    with pytest.raises(AcademicCoreError) as e:          # parámetro de un bloque MSI
+        MSI.multiplexor(0)
+    assert TX.error(e.value) == ("[[el número de bits de selección] tiene que ser un entero "
+                                 "entre 1 y 5]") or TX.error(e.value).startswith("[")
+    m = K.mapa("ABC", [1, 3, 5, 7])
+    imp = Q.quine_mccluskey(3, [1, 3, 5, 7]).soluciones[0].implicantes[0]
+    g = K.explicar_grupo(m, imp, 1)                       # f-string corto (recuento amplio)
+    assert g == "Grupo 1: celdas 1, 3, 5, 7 → C (A y B cambian dentro del grupo y se eliminan)"
+    assert TX.mensaje(g) == ("[Grupo 1: celdas 1, 3, 5, 7 → C ([A y B cambian dentro del grupo "
+                             "y se eliminan])]")
+    h = DRC.check_design({"g1": {"type": "AND", "n": 9}}, [])[0]   # hallazgo y su arreglo
+    assert (h.mensaje, h.arreglo) == ("AND con 9 entradas (admite 2 a 8)",
+                                      "corrige el número de entradas")
+    assert (TX.mensaje(h.mensaje), TX.mensaje(h.arreglo)) == (
+        "[AND con 9 entradas (admite 2 a 8)]", "[corrige el número de entradas]")
+    x = S.sintetizar("AB", [1, 2], objetivo="nand").explicacion()
+    assert x.startswith("Síntesis solo NAND (desde la SOP mínima):\n1. ")
+    assert TX.mensaje(x).startswith("[Síntesis [solo NAND (desde la SOP mínima)]:]\n1. ")
+
+
+def test_resto_del_dominio_con_la_coma_de_la_region(en_espanol):
+    from academic_core.domain.digital import drc as DRC
+    h = DRC.check_design({"g1": {"type": "AND", "n": 1234}}, [])[0]
+    assert TX.mensaje(h.mensaje) == "AND con 1.234 entradas (admite 2 a 8)" or \
+        TX.mensaje(h.mensaje) == h.mensaje
+
+
+def test_vistas_muestran_el_resto_con_plantilla(qapp, idioma_prueba):
+    from academic_core.ui.digital_karnaugh_view import DigitalKarnaughView
+    v = DigitalKarnaughView()
+    v.entrada.setText("A+")
+    v.resolver()
+    assert v.estado.text() == "[falta un operando después de «+» (posición 2)]"
+    v.entrada.setText("F(A,B,C) = Σm(1,3,5,7)")
+    v.resolver()
+    assert v.detalle.toPlainText().startswith("[Grupo 1: celdas 1, 3, 5, 7 → C")

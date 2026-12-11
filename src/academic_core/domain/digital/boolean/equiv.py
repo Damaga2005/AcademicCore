@@ -41,7 +41,48 @@ from academic_core.domain.digital.boolean.expr import (
 )
 from academic_core.domain.digital.boolean.sat import menor_modelo, tseitin
 from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, truth_table
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.equiv.difiere_combinacion": "✘ Difiere en la combinación {bits} ({asign})",
+    "dd.bool.equiv.salida_primera_vale_segunda": "Salida {s}: la primera vale {a} y la segunda {b} en la fila {fila}",
+    "dd.bool.equiv.primera_red_comun_difiere": "Primera red común que difiere: {primera_red_distinta}",
+    "dd.bool.equiv.equivalencia": "Equivalencia por {v}",
+    "dd.bool.equiv.difiere_combinacion_2": "difiere en la combinación {bits}",
+    "dd.bool.equiv.hace_falta_menos_salida": "hace falta al menos una salida",
+    "dd.bool.equiv.esperaba_expresion_diccionario_salidas": "se esperaba una expresión o un diccionario de salidas",
+    "dd.bool.equiv.variable_no_esta_lista": "la variable {v} no está en la lista de variables",
+    "dd.bool.equiv.metodo_desconocido": "método desconocido {metodo}: {v}",
+    "dd.bool.equiv.dos_partes_deben_tener": "las dos partes deben tener las mismas salidas: {v} frente a {v2}",
+    "dd.bool.equiv.indice_indiferente_fuera_rango": "índice de indiferente fuera de rango",
+    "dd.bool.equiv.ignoran_filas_indiferentes": "Se ignoran las filas indiferentes: {v}",
+    "dd.bool.equiv.tabla_llega_variables_usa": "la tabla llega a {max_variables} variables; usa BDD o SAT",
+    "dd.bool.equiv.contraejemplo_no_distingue_funciones": "el contraejemplo no distingue las funciones",
+    "dd.bool.equiv.bdd_miter_nodos_creados": "BDD del miter: {v} nodos ({v2} creados)",
+    "dd.bool.equiv.dos_circuitos_deben_tener": "los dos circuitos deben tener las mismas entradas (por id): {v} frente a {v2}",
+    "dd.bool.equiv.distinto_numero_salidas_frente": "distinto número de salidas: {n} frente a {n2}",
+    "dd.bool.equiv.salidas_tienen_ids_distintos": "Las salidas tienen ids distintos: se emparejan por orden (",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.equiv.a.no_concluyente": "⚠ No concluyente ({detalle})",
+    "dd.bool.equiv.a.sin_comprobar": "sin comprobar",
+    "dd.bool.equiv.a.no_concluyente_2": "no concluyente: {detalle}",
+    "dd.bool.equiv.a.bdd_supero_tope_nodos": "El BDD superó el tope de nodos; se usa SAT.",
+    "dd.bool.equiv.a.sat_tseitin_cdcl_variables": "SAT (Tseitin + CDCL): {nvars} variables, {n} cláusulas, {conflictos} conflictos",
+    "dd.bool.equiv.a.tope_conflictos_alcanzado": "; tope de conflictos alcanzado",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.equiv.b.verificado": "✔ Verificado ({detalle})",
+    "dd.bool.equiv.b.equivalente": "✔ Equivalente ({v})",
+    "dd.bool.equiv.b.metodo": "Método: {v} — {detalle}",
+    "dd.bool.equiv.b.tabla": "tabla {filas}/{filas2}",
+}
+registrar(TEXTOS)
 
 METODOS = ("auto", "tabla", "bdd", "sat")
 AUTO_TABLA_HASTA = 16
@@ -49,7 +90,7 @@ NOMBRE_METODO = {"tabla": "tabla", "bdd": "BDD", "sat": "SAT"}
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_EXPR: {msg}")
+    return con_detalle(ValidationError(f"INVALID_EXPR: {msg}"), msg)
 
 
 @dataclass(frozen=True)
@@ -81,25 +122,24 @@ class Equivalencia:
     @property
     def sello(self) -> str:
         if self.equivalentes is None:
-            return f"⚠ No concluyente ({self.detalle})"
+            return _m("dd.bool.equiv.a.no_concluyente", detalle=_v(self.detalle))
         if self.equivalentes:
             if self.metodo == "tabla":
-                return f"✔ Verificado ({self.detalle})"
-            return f"✔ Equivalente ({NOMBRE_METODO[self.metodo]})"
+                return _m("dd.bool.equiv.b.verificado", detalle=_v(self.detalle))
+            return _m("dd.bool.equiv.b.equivalente", v=_v(NOMBRE_METODO[self.metodo]))
         asign = ", ".join(f"{v}={self.contraejemplo[v]}" for v in self.variables)
-        return f"✘ Difiere en la combinación {self.bits} ({asign})"
+        return _m("dd.bool.equiv.difiere_combinacion", bits=_v(self.bits), asign=_v(asign))
 
     def explicacion(self) -> str:
-        out = [self.sello, f"Método: {NOMBRE_METODO.get(self.metodo, self.metodo)} — {self.detalle}"]
+        out = [self.sello, _m("dd.bool.equiv.b.metodo", v=_v(NOMBRE_METODO.get(self.metodo, self.metodo)), detalle=_v(self.detalle))]
         if self.equivalentes is False:
             for s in self.salidas_que_difieren:
                 a, b = self.valores[s]
-                out.append(f"Salida {s}: la primera vale {a} y la segunda {b} en la fila "
-                           f"{self.fila}")
+                out.append(_m("dd.bool.equiv.salida_primera_vale_segunda", s=_v(s), a=_v(a), b=_v(b), fila=_v(self.fila)))
             if self.primera_red_distinta:
-                out.append(f"Primera red común que difiere: {self.primera_red_distinta}")
+                out.append(_m("dd.bool.equiv.primera_red_comun_difiere", primera_red_distinta=_v(self.primera_red_distinta)))
         out += list(self.avisos)
-        return "\n".join(out)
+        return _lineas(out)
 
     def resultado_contrato(self, operacion: str = "digital.equivalence"):
         """El resultado con el contrato de MATH_LAB §5.9. ✔ si equivalentes, ✘ si difieren;
@@ -108,15 +148,15 @@ class Equivalencia:
         from academic_core.domain.circuits.mathlab.contract import Resultado
         from academic_core.domain.circuits.mathlab.trace import VERIFICACION, Trace
         tr = Trace()
-        tr.add(VERIFICACION, operacion, f"Equivalencia por {NOMBRE_METODO.get(self.metodo)}",
+        tr.add(VERIFICACION, operacion, _m("dd.bool.equiv.equivalencia", v=_v(NOMBRE_METODO.get(self.metodo))),
                before="", after=self.sello, why=self.detalle)
         if self.equivalentes is True:
             sello = V.Seal(V.VERIFIED, f"{NOMBRE_METODO[self.metodo]}: {self.detalle}")
         elif self.equivalentes is False:
             sello = V.Seal(V.DISCREPANT, NOMBRE_METODO[self.metodo],
-                           f"difiere en la combinación {self.bits}")
+                           _m("dd.bool.equiv.difiere_combinacion_2", bits=_v(self.bits)))
         else:
-            sello = V.Seal(V.NUMERIC_ONLY, "sin comprobar", f"no concluyente: {self.detalle}")
+            sello = V.Seal(V.NUMERIC_ONLY, _m("dd.bool.equiv.a.sin_comprobar"), _m("dd.bool.equiv.a.no_concluyente_2", detalle=_v(self.detalle)))
         return Resultado(operacion, exacto=self.equivalentes, traza=tr, sello=sello,
                          avisos=self.avisos)
 
@@ -126,9 +166,9 @@ def _como_dict(x) -> dict[str, BoolExpr]:
         return {"F": x}
     if isinstance(x, Mapping):
         if not x:
-            raise _bad("hace falta al menos una salida")
+            raise _bad(_m("dd.bool.equiv.hace_falta_menos_salida"))
         return dict(x)
-    raise _bad("se esperaba una expresión o un diccionario de salidas")
+    raise _bad(_m("dd.bool.equiv.esperaba_expresion_diccionario_salidas"))
 
 
 def _orden(nombres, a: Mapping, b: Mapping) -> tuple[str, ...]:
@@ -139,7 +179,7 @@ def _orden(nombres, a: Mapping, b: Mapping) -> tuple[str, ...]:
         nombres = tuple(nombres)
         falta = sorted(vs - set(nombres))
         if falta:
-            raise _bad(f"la variable {falta[0]} no está en la lista de variables")
+            raise _bad(_m("dd.bool.equiv.variable_no_esta_lista", v=_v(falta[0])))
         return nombres
     return tuple(sorted(vs, key=lambda s: (_natural(s), s)))
 
@@ -154,27 +194,26 @@ def equivalencia(a, b, metodo: str = "auto", *, nombres: Sequence[str] | None = 
                  max_conflictos: int | None = None) -> Equivalencia:
     """¿Son ``a`` y ``b`` la misma función (en las filas especificadas)?"""
     if metodo not in METODOS:
-        raise _bad(f"método desconocido {metodo!r}: {', '.join(METODOS)}")
+        raise _bad(_m("dd.bool.equiv.metodo_desconocido", metodo=repr(metodo), v=_v(', '.join(METODOS))))
     A, B = _como_dict(a), _como_dict(b)
     if set(A) != set(B):
-        raise _bad("las dos partes deben tener las mismas salidas: "
-                   f"{sorted(A)} frente a {sorted(B)}")
+        raise _bad(_m("dd.bool.equiv.dos_partes_deben_tener", v=_v(sorted(A)), v2=_v(sorted(B))))
     salidas = sorted(A, key=lambda s: (_natural(s), s))
     names = _orden(nombres, A, B)
     dc = tuple(sorted(set(indiferentes)))
     if dc and (not names or any(not 0 <= i < 1 << len(names) for i in dc)):
-        raise _bad("índice de indiferente fuera de rango")
+        raise _bad(_m("dd.bool.equiv.indice_indiferente_fuera_rango"))
     if not names:     # sin variables: constantes
         names = ()
     n = len(names)
     avisos: list[str] = []
     if dc:
-        avisos.append(f"Se ignoran las filas indiferentes: {', '.join(map(str, dc))}")
+        avisos.append(_m("dd.bool.equiv.ignoran_filas_indiferentes", v=_v(', '.join(map(str, dc)))))
     elegido = metodo
     if metodo == "auto":
         elegido = "tabla" if n <= AUTO_TABLA_HASTA else "bdd"
     if elegido == "tabla" and n > MAX_VARIABLES:
-        raise _bad(f"la tabla llega a {MAX_VARIABLES} variables; usa BDD o SAT")
+        raise _bad(_m("dd.bool.equiv.tabla_llega_variables_usa", max_variables=_v(MAX_VARIABLES)))
     cuidado = Not(or_(*(_minterm(i, names) for i in dc))) if dc else None
 
     res = None
@@ -187,7 +226,7 @@ def equivalencia(a, b, metodo: str = "auto", *, nombres: Sequence[str] | None = 
             if metodo != "auto":
                 return Equivalencia(None, "bdd", names, exc.message.split(": ", 1)[-1],
                                     avisos=tuple(avisos))
-            avisos.append("El BDD superó el tope de nodos; se usa SAT.")
+            avisos.append(_m("dd.bool.equiv.a.bdd_supero_tope_nodos"))
             elegido = "sat"
     if elegido == "sat":
         res = _por_sat(A, B, salidas, names, cuidado, max_conflictos)
@@ -201,7 +240,7 @@ def equivalencia(a, b, metodo: str = "auto", *, nombres: Sequence[str] | None = 
     valores = {s: (evaluate(A[s], cx), evaluate(B[s], cx)) for s in salidas}
     difieren = tuple(s for s in salidas if valores[s][0] != valores[s][1])
     if not difieren:  # pragma: no cover - un método dio un contraejemplo falso
-        raise StepVerificationError("INTERNAL: el contraejemplo no distingue las funciones")
+        raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.equiv.contraejemplo_no_distingue_funciones"))
     return Equivalencia(False, elegido, names, detalle, cx, difieren,
                         {s: valores[s] for s in difieren}, avisos=tuple(avisos))
 
@@ -221,9 +260,9 @@ def _por_tabla(A, B, salidas, names, dc):
         diff |= (ta.ones[k] ^ tb.ones[k]) & care
     filas = ta.size - len(dc)
     if not diff:
-        return True, f"tabla {filas}/{filas}", None
+        return True, _m("dd.bool.equiv.b.tabla", filas=_v(filas), filas2=_v(filas)), None
     fila = (diff & -diff).bit_length() - 1
-    return False, f"tabla {filas}/{filas}", dict(zip(names, ta.bits(fila)))
+    return False, _m("dd.bool.equiv.b.tabla", filas=_v(filas), filas2=_v(filas)), dict(zip(names, ta.bits(fila)))
 
 
 def _miter(A, B, salidas, cuidado):
@@ -235,7 +274,7 @@ def _por_bdd(A, B, salidas, names, cuidado, max_nodos):
     from academic_core.domain.digital.boolean.bdd import MAX_NODOS
     bdd = BDD(names, max_nodos or MAX_NODOS)
     f = bdd.desde_expr(_miter(A, B, salidas, cuidado))
-    detalle = f"BDD del miter: {bdd.tamano(f)} nodos ({len(bdd.nodos) - 2} creados)"
+    detalle = _m("dd.bool.equiv.bdd_miter_nodos_creados", v=_v(bdd.tamano(f)), v2=_v(len(bdd.nodos) - 2))
     if f == 0:
         return True, detalle, None
     return False, detalle, bdd.menor_solucion(f)
@@ -245,10 +284,9 @@ def _por_sat(A, B, salidas, names, cuidado, max_conflictos):
     from academic_core.domain.digital.boolean.sat import MAX_CONFLICTOS
     cnf, lits = tseitin({"m": _miter(A, B, salidas, cuidado)})
     r, cx, conflictos = menor_modelo(cnf, lits["m"], names, max_conflictos or MAX_CONFLICTOS)
-    detalle = f"SAT (Tseitin + CDCL): {cnf.nvars} variables, {len(cnf.clausulas)} cláusulas, " \
-              f"{conflictos} conflictos"
+    detalle = _m("dd.bool.equiv.a.sat_tseitin_cdcl_variables", nvars=_v(cnf.nvars), n=_v(len(cnf.clausulas)), conflictos=_v(conflictos))
     if r is None:
-        return None, detalle + "; tope de conflictos alcanzado", None
+        return None, _junto(detalle, _m("dd.bool.equiv.a.tope_conflictos_alcanzado")), None
     if r is False:
         return True, detalle, None
     return False, detalle, cx
@@ -277,8 +315,7 @@ def equivalencia_de_circuitos(dis_a, dis_b, metodo: str = "auto") -> Equivalenci
     ids_a = {i for i, _ in fa.variables}
     ids_b = {i for i, _ in fb.variables}
     if ids_a != ids_b:
-        raise _bad("los dos circuitos deben tener las mismas entradas (por id): "
-                   f"{sorted(ids_a)} frente a {sorted(ids_b)}")
+        raise _bad(_m("dd.bool.equiv.dos_circuitos_deben_tener", v=_v(sorted(ids_a)), v2=_v(sorted(ids_b))))
     ids = sorted(ids_a, key=lambda s: (_natural(s), s))
     comun = {i: f"v{k + 1}" for k, i in enumerate(ids)}     # nombres neutros para comparar
     avisos: list[str] = []
@@ -286,10 +323,9 @@ def equivalencia_de_circuitos(dis_a, dis_b, metodo: str = "auto") -> Equivalenci
         pares = [(x, x) for x in sal_a]
     else:
         if len(sal_a) != len(sal_b):
-            raise _bad(f"distinto número de salidas: {len(sal_a)} frente a {len(sal_b)}")
+            raise _bad(_m("dd.bool.equiv.distinto_numero_salidas_frente", n=_v(len(sal_a)), n2=_v(len(sal_b))))
         pares = list(zip(sal_a, sal_b))
-        avisos.append("Las salidas tienen ids distintos: se emparejan por orden ("
-                      + ", ".join(f"{x}↔{y}" for x, y in pares) + ")")
+        avisos.append(_junto(_m("dd.bool.equiv.salidas_tienen_ids_distintos"), ", ".join(f"{x}↔{y}" for x, y in pares), ")"))
 
     def neutro(f, e):
         return _sustituir(e, {var: Var(comun[i]) for i, var in f.variables})

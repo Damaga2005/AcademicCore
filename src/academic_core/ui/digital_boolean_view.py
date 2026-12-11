@@ -207,7 +207,7 @@ class DigitalBooleanView(QWidget):
         if isinstance(exc, Cancelado):
             self.estado.setText(TX.t("calculo.simplificacion_cancelada"))
         elif isinstance(exc, AcademicCoreError):
-            self.estado.setText(exc.message.split(": ", 1)[-1])
+            self.estado.setText(TX.error(exc))
         else:
             self.estado.setText(TX.t("calculo.error_inesperado", error=exc))
         self._nav()
@@ -216,7 +216,7 @@ class DigitalBooleanView(QWidget):
         self._fin()
         self.reduccion = r
         self.resultado.setText(f"F = {r.final}   ·   {r.sello}   ·   {r.minterminos}")
-        self.estado.setText(" ".join(r.avisos))
+        self.estado.setText(" ".join(TX.mensaje(a) for a in r.avisos))
         for p in r.pasos:
             self.lista.addItem(p.resumen)
         if r.pasos:
@@ -232,24 +232,24 @@ class DigitalBooleanView(QWidget):
         try:
             v = digital_lab.por_que("algebra", self.entrada.text(), self.objetivo.currentData())
         except AcademicCoreError as exc:
-            self.detalle.setPlainText("✘ " + exc.message.split(": ", 1)[-1])
+            self.detalle.setPlainText("✘ " + TX.error(exc))
             return
-        self.detalle.setPlainText(v.texto)
+        self.detalle.setPlainText(TX.mensaje(v.texto))
 
     def comprobar(self) -> None:
         try:
             ok, msg = digital_lab.corregir_paso(self.paso_antes.text(), self.paso_despues.text(),
                                                 self.ley.currentData())
         except AcademicCoreError as exc:
-            ok, msg = False, exc.message.split(": ", 1)[-1]
-        self.veredicto.setText(("✔ " if ok else "✘ ") + msg)
+            ok, msg = False, TX.error(exc)
+        self.veredicto.setText(("✔ " if ok else "✘ ") + TX.mensaje(msg))
 
     # -- navegación --------------------------------------------------------------------
     def _mostrar(self, row: int) -> None:
         if self.reduccion is None or not 0 <= row < len(self.reduccion.pasos):
             return
         p = self.reduccion.pasos[row]
-        self.detalle.setPlainText(p.detalle)
+        self.detalle.setPlainText(TX.mensaje(p.detalle))
         self.expr_paso.setText(_resaltar(p.antes, p.pos_sub, len(p.subtermino)))
         self._nav()
 

@@ -40,7 +40,45 @@ from dataclasses import dataclass
 
 from academic_core.domain.digital.boolean.expr import VAR_RE
 from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.fmt.pla.entrada_llama_variables_son": "la entrada «{n}» se llama {nuevo} (las variables son una letra y, si acaso, un número)",
+    "dd.fmt.pla.contenido_tiene_ser_texto": "el contenido tiene que ser texto",
+    "dd.fmt.pla.demasiado_grande_mas_caracteres": "demasiado grande (más de {max_texto} caracteres)",
+    "dd.fmt.pla.variables_multivaluadas_codificacion_no": "«{palabra}» (variables multivaluadas o codificación) no se admite",
+    "dd.fmt.pla.lleva_numero": "«{palabra}» lleva un número",
+    "dd.fmt.pla.i_repetido": ".i repetido",
+    "dd.fmt.pla.i_entre_1": ".i entre 1 y {max_entradas}",
+    "dd.fmt.pla.repetido": ".o repetido",
+    "dd.fmt.pla.entre_1": ".o entre 1 y {max_salidas}",
+    "dd.fmt.pla.va_despues_i": "«{palabra}» va después de .i y .o",
+    "dd.fmt.pla.lleva_nombres": "«{palabra}» lleva {esperado} nombres",
+    "dd.fmt.pla.nombres_repetidos": "«{palabra}»: nombres repetidos",
+    "dd.fmt.pla.type_va_antes_cubos": ".type va antes de los cubos",
+    "dd.fmt.pla.type_uno": ".type: uno de {v}",
+    "dd.fmt.pla.phase_lleva_cadena_0": ".phase lleva una cadena de 0 y 1, una por salida",
+    "dd.fmt.pla.p_lleva_numero": ".p lleva un número",
+    "dd.fmt.pla.palabra_clave_desconocida": "palabra clave desconocida «{palabra}»",
+    "dd.fmt.pla.faltan_i_antes_cubos": "faltan .i y .o antes de los cubos",
+    "dd.fmt.pla.cubo_tiene_tener_simbolos": "el cubo tiene que tener {ni} + {no} símbolos",
+    "dd.fmt.pla.simbolo_no_valido_plano": "símbolo no válido en el plano de entrada: {ent}",
+    "dd.fmt.pla.simbolo_no_valido_plano_2": "símbolo no válido en el plano de salida: {sal}",
+    "dd.fmt.pla.mas_cubos": "más de {max_cubos} cubos",
+    "dd.fmt.pla.faltan_i": "faltan .i y .o",
+    "dd.fmt.pla.salida_tiene_fila_on": "la salida {v} tiene la fila {fila} en el ON-set y en el OFF-set a la vez",
+    "dd.fmt.pla.salida_tiene_fila_dc": "la salida {v} tiene la fila {fila} en el DC-set y en el OFF-set a la vez",
+    "dd.fmt.pla.type_fdr_salida_deja": "con .type fdr la salida {v} deja la fila {v2} sin especificar",
+    "dd.fmt.pla.escribe_type_fd_fr": "se escribe con .type fd o fr",
+    "dd.fmt.pla.mas_entradas": "más de {max_entradas} entradas",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.fmt.pla.b.linea": " (línea {linea})",
+}
+registrar(TEXTOS)
 
 MAX_TEXTO = 2_000_000
 MAX_ENTRADAS = 16            # la tabla de verdad se expande entera
@@ -54,7 +92,7 @@ _SAL = {"0": "0", "1": "1", "-": "-", "~": "~", "4": "1", "2": "-", "3": "~"}
 
 
 def _bad(msg: str, linea: int | None = None) -> ValidationError:
-    donde = f" (línea {linea})" if linea is not None else ""
+    donde = _m("dd.fmt.pla.b.linea", linea=_v(linea)) if linea is not None else ""
     return ValidationError(f"INVALID_PLA: {msg}{donde}")
 
 
@@ -84,8 +122,7 @@ def _nombres_validos(nombres: Sequence[str], defecto: str) -> tuple[tuple[str, .
             while nuevo in usados or nuevo in nombres:
                 j += 100
                 nuevo = f"{defecto}{j}"
-            avisos.append(f"la entrada «{n}» se llama {nuevo} (las variables son una letra "
-                          "y, si acaso, un número)")
+            avisos.append(_m("dd.fmt.pla.entrada_llama_variables_son", n=_v(n), nuevo=_v(nuevo)))
             out.append(nuevo)
         usados.add(out[-1])
     return tuple(out), avisos
@@ -106,9 +143,9 @@ def _minterminos(cubo: str) -> list[int]:
 
 def leer_pla(texto: str) -> PLA:
     if not isinstance(texto, str):
-        raise _bad("el contenido tiene que ser texto")
+        raise _bad(_m("dd.fmt.pla.contenido_tiene_ser_texto"))
     if len(texto) > MAX_TEXTO:
-        raise _bad(f"demasiado grande (más de {MAX_TEXTO} caracteres)")
+        raise _bad(_m("dd.fmt.pla.demasiado_grande_mas_caracteres", max_texto=_v(MAX_TEXTO)))
     ni = no = None
     ilb = ob = None
     tipo = "fd"
@@ -125,69 +162,69 @@ def leer_pla(texto: str) -> PLA:
             if clave in (".e", ".end"):
                 break
             if clave in NO_ADMITIDAS:
-                raise _bad(f"«{clave}» (variables multivaluadas o codificación) no se admite",
+                raise _bad(_m("dd.fmt.pla.variables_multivaluadas_codificacion_no", palabra=_v(clave)),
                            num)
             if clave in (".i", ".o"):
                 if len(pal) != 2 or not pal[1].isdigit():
-                    raise _bad(f"«{clave}» lleva un número", num)
+                    raise _bad(_m("dd.fmt.pla.lleva_numero", palabra=_v(clave)), num)
                 v = int(pal[1])
                 if clave == ".i":
                     if ni is not None:
-                        raise _bad(".i repetido", num)
+                        raise _bad(_m("dd.fmt.pla.i_repetido"), num)
                     if not 1 <= v <= MAX_ENTRADAS:
-                        raise _bad(f".i entre 1 y {MAX_ENTRADAS}", num)
+                        raise _bad(_m("dd.fmt.pla.i_entre_1", max_entradas=_v(MAX_ENTRADAS)), num)
                     ni = v
                 else:
                     if no is not None:
-                        raise _bad(".o repetido", num)
+                        raise _bad(_m("dd.fmt.pla.repetido"), num)
                     if not 1 <= v <= MAX_SALIDAS:
-                        raise _bad(f".o entre 1 y {MAX_SALIDAS}", num)
+                        raise _bad(_m("dd.fmt.pla.entre_1", max_salidas=_v(MAX_SALIDAS)), num)
                     no = v
             elif clave in (".ilb", ".ob"):
                 if ni is None or no is None:
-                    raise _bad(f"«{clave}» va después de .i y .o", num)
+                    raise _bad(_m("dd.fmt.pla.va_despues_i", palabra=_v(clave)), num)
                 nombres = pal[1:]
                 esperado = ni if clave == ".ilb" else no
                 if len(nombres) != esperado:
-                    raise _bad(f"«{clave}» lleva {esperado} nombres", num)
+                    raise _bad(_m("dd.fmt.pla.lleva_nombres", palabra=_v(clave), esperado=_v(esperado)), num)
                 if len(set(nombres)) != len(nombres):
-                    raise _bad(f"«{clave}»: nombres repetidos", num)
+                    raise _bad(_m("dd.fmt.pla.nombres_repetidos", palabra=_v(clave)), num)
                 if clave == ".ilb":
                     ilb = nombres
                 else:
                     ob = nombres
             elif clave == ".type":
                 if hay_cubos:
-                    raise _bad(".type va antes de los cubos", num)
+                    raise _bad(_m("dd.fmt.pla.type_va_antes_cubos"), num)
                 if len(pal) != 2 or pal[1] not in TIPOS:
-                    raise _bad(f".type: uno de {', '.join(TIPOS)}", num)
+                    raise _bad(_m("dd.fmt.pla.type_uno", v=_v(', '.join(TIPOS))), num)
                 tipo = pal[1]
             elif clave == ".phase":
                 if no is None or len(pal) != 2 or len(pal[1]) != no or set(pal[1]) - {"0", "1"}:
-                    raise _bad(".phase lleva una cadena de 0 y 1, una por salida", num)
+                    raise _bad(_m("dd.fmt.pla.phase_lleva_cadena_0"), num)
                 fase = pal[1]
             elif clave == ".p":
                 if len(pal) != 2 or not pal[1].isdigit():
-                    raise _bad(".p lleva un número", num)
+                    raise _bad(_m("dd.fmt.pla.p_lleva_numero"), num)
             else:
-                raise _bad(f"palabra clave desconocida «{clave}»", num)
+                raise _bad(_m("dd.fmt.pla.palabra_clave_desconocida", palabra=_v(clave)), num)
             continue
         if ni is None or no is None:
-            raise _bad("faltan .i y .o antes de los cubos", num)
+            raise _bad(_m("dd.fmt.pla.faltan_i_antes_cubos"), num)
         s = re.sub(r"[\s|]+", "", linea)
         if len(s) != ni + no:
-            raise _bad(f"el cubo tiene que tener {ni} + {no} símbolos", num)
+            raise _bad(_m("dd.fmt.pla.cubo_tiene_tener_simbolos", ni=_v(ni), no=_v(no)), num)
         ent, sal = s[:ni], s[ni:]
         if any(c not in _ENT for c in ent):
-            raise _bad(f"símbolo no válido en el plano de entrada: {ent!r}", num)
+            raise _bad(_m("dd.fmt.pla.simbolo_no_valido_plano", ent=repr(ent)), num)
         if any(c not in _SAL for c in sal):
-            raise _bad(f"símbolo no válido en el plano de salida: {sal!r}", num)
+            raise _bad(_m("dd.fmt.pla.simbolo_no_valido_plano_2", sal=repr(sal)), num)
         cubos.append(("".join(_ENT[c] for c in ent), "".join(_SAL[c] for c in sal), num))
         hay_cubos = True
         if len(cubos) > MAX_CUBOS:
-            raise _bad(f"más de {MAX_CUBOS} cubos")
+            raise _bad(_m("dd.fmt.pla.mas_cubos", max_cubos=_v(MAX_CUBOS)))
     if ni is None or no is None:
-        raise _bad("faltan .i y .o")
+        raise _bad(_m("dd.fmt.pla.faltan_i"))
     entradas, avisos = _nombres_validos(ilb or [f"x{k + 1}" for k in range(ni)], "x")
     salidas = tuple(ob or [f"f{k + 1}" for k in range(no)])
     full = (1 << (1 << ni)) - 1
@@ -207,12 +244,10 @@ def leer_pla(texto: str) -> PLA:
     for j in range(no):
         if tipo in ("fr", "fdr") and on[j] & off[j]:
             fila = (on[j] & off[j]).bit_length() - 1
-            raise _bad(f"la salida {salidas[j]} tiene la fila {fila} en el ON-set y en el "
-                       "OFF-set a la vez")
+            raise _bad(_m("dd.fmt.pla.salida_tiene_fila_on", v=_v(salidas[j]), fila=_v(fila)))
         if tipo in ("dr", "fdr") and dc[j] & off[j]:
             fila = (dc[j] & off[j]).bit_length() - 1
-            raise _bad(f"la salida {salidas[j]} tiene la fila {fila} en el DC-set y en el "
-                       "OFF-set a la vez")
+            raise _bad(_m("dd.fmt.pla.salida_tiene_fila_dc", v=_v(salidas[j]), fila=_v(fila)))
         if tipo == "f":
             o, d = on[j], 0
         elif tipo == "fd":
@@ -225,8 +260,7 @@ def leer_pla(texto: str) -> PLA:
             o = on[j] & ~d
             sin = full & ~(o | d | off[j])
             if sin:
-                raise _bad(f"con .type fdr la salida {salidas[j]} deja la fila "
-                           f"{sin.bit_length() - 1} sin especificar")
+                raise _bad(_m("dd.fmt.pla.type_fdr_salida_deja", v=_v(salidas[j]), v2=_v(sin.bit_length() - 1)))
         elif tipo == "r":
             o, d = full & ~off[j], 0
         else:                                   # dr
@@ -250,10 +284,10 @@ def escribir_pla(tabla: TruthTable, *, tipo: str = "fd", minimizar: bool = False
     de :func:`espresso` (con las indiferentes solo en ``fd``); si no, en mintérminos. La
     tabla que se vuelve a leer es la misma."""
     if tipo not in ("fd", "fr"):
-        raise _bad("se escribe con .type fd o fr")
+        raise _bad(_m("dd.fmt.pla.escribe_type_fd_fr"))
     n, m = tabla.n, len(tabla.outputs)
     if n > MAX_ENTRADAS:
-        raise _bad(f"más de {MAX_ENTRADAS} entradas")
+        raise _bad(_m("dd.fmt.pla.mas_entradas", max_entradas=_v(MAX_ENTRADAS)))
     lineas = []
     if comentario:
         lineas += [f"# {x}" for x in str(comentario).splitlines()]

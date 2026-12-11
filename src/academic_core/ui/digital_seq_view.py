@@ -53,10 +53,7 @@ RADIO = 26
 def _msg(exc: AcademicCoreError) -> str:
     """El mensaje del error sin su código; si el dominio lo dio con plantilla (``detalle``),
     en el idioma en uso y con los números de la región (DL-13)."""
-    detalle = getattr(exc, "detalle", None)
-    if detalle is not None:
-        return TX.mensaje(detalle)
-    return exc.message.split(": ", 1)[-1]
+    return TX.error(exc)
 
 
 def _mono(w: QWidget) -> QWidget:

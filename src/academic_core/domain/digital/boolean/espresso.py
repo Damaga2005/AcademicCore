@@ -26,14 +26,37 @@ from dataclasses import dataclass
 from academic_core.domain.digital.boolean.expr import BoolExpr, Const, or_, to_text
 from academic_core.domain.digital.boolean.qm import CosteQM, Implicante, coste_de
 from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, column_mask
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.espresso.verificada_tabla_reducida_no": "✔ Verificada (tabla {v}/{v2}) · ⚠ Reducida, no certificada como mínima (heurística tipo Espresso)",
+    "dd.bool.espresso.espresso_admite_1_variables": "Espresso admite de 1 a {max_variables} variables (el tope de la tabla)",
+    "dd.bool.espresso.hace_falta_nombre_variable": "hace falta un nombre por variable",
+    "dd.bool.espresso.indice_fila_fuera_rango": "índice de fila fuera de rango",
+    "dd.bool.espresso.indice_no_puede_ser": "un índice no puede ser a la vez 1 e indiferente",
+    "dd.bool.espresso.mas_unos_demasiado_grande": "más de {max_unos_iniciales} unos: demasiado grande para empezar por minitérminos",
+    "dd.bool.espresso.vuelta_sin_mejora_fin": "Vuelta {v}: sin mejora; fin",
+    "dd.bool.espresso.espresso_cubrio_cero": "Espresso cubrió un cero",
+    "dd.bool.espresso.espresso_dejo_unos_sin": "Espresso dejó unos sin cubrir",
+    "dd.bool.espresso.verificado_contra_tabla_cubre": "Verificado contra la tabla: cubre todos los unos y ningún cero.",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.bool.espresso.a.partida_miniterminos": "Partida: {n} minitérminos",
+    "dd.bool.espresso.a.vuelta_1_expand_irredundant": "Vuelta 1: EXPAND + IRREDUNDANT → {n} cubos, {v} literales",
+    "dd.bool.espresso.a.vuelta_reduce_expand_irredundant": "Vuelta {v}: REDUCE + EXPAND + IRREDUNDANT → {n} cubos, {v2} literales",
+}
+registrar(TEXTOS)
 
 MAX_VUELTAS = 12
 MAX_UNOS_INICIALES = 1 << 16   # cubos de partida (un minitérmino cada uno)
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_FUNCTION: {msg}")
+    return con_detalle(ValidationError(f"INVALID_FUNCTION: {msg}"), msg)
 
 
 class _Mascaras:
@@ -82,8 +105,7 @@ class ResultadoEspresso:
 
     @property
     def sello(self) -> str:
-        return (f"✔ Verificada (tabla {1 << self.n}/{1 << self.n}) · ⚠ Reducida, no "
-                "certificada como mínima (heurística tipo Espresso)")
+        return (_m("dd.bool.espresso.verificada_tabla_reducida_no", v=_v(1 << self.n), v2=_v(1 << self.n)))
 
     def texto(self) -> str:
         return to_text(self.expr)
@@ -93,24 +115,23 @@ def espresso(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (), *,
              nombres: Sequence[str] | None = None) -> ResultadoEspresso:
     """SOP reducida (no certificada) de la función, verificada contra su tabla."""
     if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= MAX_VARIABLES:
-        raise _bad(f"Espresso admite de 1 a {MAX_VARIABLES} variables (el tope de la tabla)")
+        raise _bad(_m("dd.bool.espresso.espresso_admite_1_variables", max_variables=_v(MAX_VARIABLES)))
     nombres = tuple(nombres) if nombres is not None else tuple(
         "ABCDEFGHIJKLMNOPQRST"[:n])
     if len(nombres) != n:
-        raise _bad("hace falta un nombre por variable")
+        raise _bad(_m("dd.bool.espresso.hace_falta_nombre_variable"))
     u, d = set(unos), set(indiferentes)
     if any(not isinstance(x, int) or not 0 <= x < 1 << n for x in u | d):
-        raise _bad("índice de fila fuera de rango")
+        raise _bad(_m("dd.bool.espresso.indice_fila_fuera_rango"))
     if u & d:
-        raise _bad("un índice no puede ser a la vez 1 e indiferente")
+        raise _bad(_m("dd.bool.espresso.indice_no_puede_ser"))
     if len(u) > MAX_UNOS_INICIALES:
-        raise _bad(f"más de {MAX_UNOS_INICIALES} unos: demasiado grande para empezar por "
-                   "minitérminos")
+        raise _bad(_m("dd.bool.espresso.mas_unos_demasiado_grande", max_unos_iniciales=_v(MAX_UNOS_INICIALES)))
     M = _Mascaras(n)
     on = sum(1 << i for i in u)
     dc = sum(1 << i for i in d)
     off = M.full & ~(on | dc)
-    registro: list[str] = [f"Partida: {len(u)} minitérminos"]
+    registro: list[str] = [_m("dd.bool.espresso.a.partida_miniterminos", n=_v(len(u)))]
     cover = [Implicante(n, i, 0) for i in sorted(u)]
     if not cover:
         return _resultado(n, nombres, [], 0, registro, M, on, off)
@@ -187,18 +208,16 @@ def espresso(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (), *,
     inicial = cover
     rot = min(n, 4) if len(u) <= 1024 else 1   # con muchos unos, una sola rotación
     best = min((irredundant(expand(inicial, r)) for r in range(rot)), key=coste)
-    registro.append(f"Vuelta 1: EXPAND + IRREDUNDANT → {len(best)} cubos, "
-                    f"{coste(best)[0]} literales")
+    registro.append(_m("dd.bool.espresso.a.vuelta_1_expand_irredundant", n=_v(len(best)), v=_v(coste(best)[0])))
     vueltas = 1
     for v in range(1, MAX_VUELTAS):
         cand = irredundant(expand(reduce(best), v))
         vueltas += 1
         if coste(cand) < coste(best):
             best = cand
-            registro.append(f"Vuelta {v + 1}: REDUCE + EXPAND + IRREDUNDANT → {len(best)} cubos, "
-                            f"{coste(best)[0]} literales")
+            registro.append(_m("dd.bool.espresso.a.vuelta_reduce_expand_irredundant", v=_v(v + 1), n=_v(len(best)), v2=_v(coste(best)[0])))
         else:
-            registro.append(f"Vuelta {v + 1}: sin mejora; fin")
+            registro.append(_m("dd.bool.espresso.vuelta_sin_mejora_fin", v=_v(v + 1)))
             break
     return _resultado(n, nombres, best, vueltas, registro, M, on, off)
 
@@ -209,15 +228,15 @@ def _resultado(n, nombres, cover, vueltas, registro, M, on, off) -> ResultadoEsp
     for c in cover:
         cm = M.cubo(c)
         if cm & off:
-            raise StepVerificationError("INTERNAL: Espresso cubrió un cero")
+            raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.espresso.espresso_cubrio_cero"))
         total |= cm
     if on & ~total:
-        raise StepVerificationError("INTERNAL: Espresso dejó unos sin cubrir")
+        raise _err(StepVerificationError, "INTERNAL", _m("dd.bool.espresso.espresso_dejo_unos_sin"))
     cover = sorted(cover, key=lambda p: (p.valor, p.guiones))
     e = or_(*(c.expr(nombres) for c in cover)) if cover else Const(0)
     if any(c.literales == 0 for c in cover):
         e = Const(1)
-    registro.append("Verificado contra la tabla: cubre todos los unos y ningún cero.")
+    registro.append(_m("dd.bool.espresso.verificado_contra_tabla_cubre"))
     return ResultadoEspresso(n, tuple(nombres), tuple(cover), e, coste_de(cover), vueltas,
                              tuple(registro))
 

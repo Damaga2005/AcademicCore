@@ -50,7 +50,7 @@ LETRAS = "abcdefghijklmnopqrstuvwxyz"
 
 
 def _msg(exc: AcademicCoreError) -> str:
-    return exc.message.split(": ", 1)[-1]
+    return TX.error(exc)
 
 
 #: rol de datos con el número de minitérmino de una celda del mapa
@@ -263,7 +263,7 @@ class DigitalKarnaughView(QWidget):
             return
         self.vista = v
         self.sello.setText(v.sello)
-        self.estado.setText(" ".join(v.avisos))
+        self.estado.setText(" ".join(TX.mensaje(a) for a in v.avisos))
         self.solucion.blockSignals(True)
         self.solucion.clear()
         for i, s in enumerate(v.soluciones, 1):
@@ -277,6 +277,7 @@ class DigitalKarnaughView(QWidget):
             partes = [digital_lab.por_que(q, self.entrada.text(), self.forma.currentData(),
                                           criterio=self.criterio.currentData()).texto
                       for q in ("karnaugh", "qm")]
+            partes = [TX.mensaje(p) for p in partes]
             texto = TX.t("karnaugh.mapa_karnaugh_2") + partes[0] + TX.t("karnaugh.quine_mccluskey") + partes[1]
         except AcademicCoreError as exc:
             texto = "✘ " + _msg(exc)
@@ -289,7 +290,8 @@ class DigitalKarnaughView(QWidget):
             return
         imps = v.resultado.soluciones[idx].implicantes
         self._pintar(v.mapa, imps)
-        self.detalle.setPlainText("\n".join(v.grupos[idx]) + "\n\n" + v.explicacion)
+        self.detalle.setPlainText("\n".join(TX.mensaje(g) for g in v.grupos[idx]) + "\n\n"
+                                 + TX.mensaje(v.explicacion))
 
     def _pintar(self, m, imps) -> None:
         t = self.tabla
@@ -329,9 +331,9 @@ class DigitalKarnaughView(QWidget):
         lineas = []
         for d in r.grupos:
             estado = "✔" if d.valido and not d.mensajes else ("⚠" if d.valido else "✘")
-            detalle = "; ".join(d.mensajes) or "correcto"
+            detalle = "; ".join(TX.mensaje(x) for x in d.mensajes) or "correcto"
             lineas.append(TX.t("karnaugh.grupo", estado=estado, numero=d.numero, v=', '.join(map(str, d.celdas)), detalle=detalle))
-        lineas += list(r.mensajes)
+        lineas += [TX.mensaje(x) for x in r.mensajes]
         self.veredicto.setText("\n".join(lineas))
 
     # -- cálculos en un hilo (DL-13): síntesis, multisalida y otras realizaciones ------
@@ -421,8 +423,9 @@ class DigitalKarnaughView(QWidget):
             self.sint_txt.setPlainText(error or "")
             return
         self.sint = s
-        self.sint_txt.setPlainText(s.explicacion + ("\n" + "\n".join(s.avisos) if s.avisos and
-                                                     s.avisos[-1] not in s.explicacion else ""))
+        self.sint_txt.setPlainText(TX.mensaje(s.explicacion) + (
+            "\n" + "\n".join(TX.mensaje(a) for a in s.avisos)
+            if s.avisos and s.avisos[-1] not in s.explicacion else ""))
         self.btn_editor.setEnabled(s.diseno is not None)
 
     def _al_editor(self) -> None:
@@ -432,7 +435,7 @@ class DigitalKarnaughView(QWidget):
     def minimizar_juntas(self) -> None:
         self._lanzar(digital_lab.multisalida, (self.multi_in.toPlainText(),), self.multi_out,
                      self.btn_multi_cancelar,
-                     lambda r, error: self.multi_out.setPlainText(r if r is not None else error))
+                     lambda r, error: self.multi_out.setPlainText(TX.mensaje(r) if r is not None else error))
 
     def celdas_seleccionadas(self) -> list[int]:
         out = []
@@ -456,5 +459,5 @@ class DigitalKarnaughView(QWidget):
         self._lanzar(digital_lab.realizacion, (self.entrada.text(), self.real_tipo.currentData(),
                                                self.real_sel.text()),
                      self.real_txt, self.btn_real_cancelar,
-                     lambda r, error: self.real_txt.setPlainText(r if r is not None else error))
+                     lambda r, error: self.real_txt.setPlainText(TX.mensaje(r) if r is not None else error))
 

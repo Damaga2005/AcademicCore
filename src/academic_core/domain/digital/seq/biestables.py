@@ -54,6 +54,8 @@ TEXTOS = {
     "bie.e.inestable": "el biestable de puertas no se estabiliza",
     "bie.que.q_inicial": "Q inicial",
     "bie.que.clk_anterior": "CLK anterior",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "bie.a.flanco_prohibido": "flanco prohibido",
 }
 registrar(TEXTOS)
 
@@ -195,7 +197,7 @@ def paso_asincrono(tipo: str, q: int, clk_antes: int, clk: int, entradas: Mappin
         return q, 1 - q, "conserva"
     qn = caracteristica(t, q, entradas)
     if qn is None:
-        return q, 1 - q, "flanco prohibido"
+        return q, 1 - q, _m("bie.a.flanco_prohibido")
     return qn, 1 - qn, "flanco"
 
 

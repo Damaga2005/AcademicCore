@@ -37,19 +37,134 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.msi.tiene_ser_entero_entre": "{nombre} tiene que ser un entero entre {lo} y {hi}",
+    "dd.msi.componente_no_tiene_pin": "el componente no tiene el pin {pin}",
+    "dd.msi.puerta_sin_entradas": "puerta sin entradas",
+    "dd.msi.habilitacion_si_no": "habilitación: sí o no",
+    "dd.msi.codificador_entrada_one_hot": "codificador {v}→{k} (entrada one-hot)",
+    "dd.msi.codificador_prioridad": "codificador de prioridad {n}→{k}",
+    "dd.msi.signo_si_no": "signo: sí o no",
+    "dd.msi.signo_hacen_falta_menos": "con signo hacen falta al menos 2 bits",
+    "dd.msi.comparador_bits_signo": "comparador de {n} bits {v} signo",
+    "dd.msi.tipo_paridad_par_impar": "tipo de paridad: par o impar",
+    "dd.msi.generador_paridad_bits": "generador de paridad {tipo} de {n} bits",
+    "dd.msi.tipo_paridad_par_impar_2": "tipo de paridad: par o impar",
+    "dd.msi.detector_paridad_bits": "detector de paridad {tipo} de {n} bits",
+    "dd.msi.modo_rotar_logico_aritmetico": "modo: rotar, logico o aritmetico",
+    "dd.msi.sentido_izquierda_derecha": "sentido: izquierda o derecha",
+    "dd.msi.desplazamiento_aritmetico_derecha_izquierda": "el desplazamiento aritmético es a la derecha (a la izquierda es el lógico)",
+    "dd.msi.desplazador_barril_bits": "desplazador de barril de {n} bits ({modo}, {sentido})",
+    "dd.msi.sumador_rizado_bits": "sumador de rizado de {n} bits",
+    "dd.msi.sumador_anticipacion_acarreo_bits": "sumador con anticipación de acarreo de {n} bits (bloques de {bloque}, {niveles} nivel(es))",
+    "dd.msi.sumador_seleccion_acarreo_bits": "sumador de selección de acarreo de {n} bits (bloques de {bloque})",
+    "dd.msi.sumador_restador_bits": "sumador/restador de {n} bits",
+    "dd.msi.multiplicador_matriz_bits": "multiplicador en matriz de {n}×{n2} bits",
+    "dd.msi.slt_signo_bit_signo": "slt: con_signo o bit_signo",
+    "dd.msi.estilo_sklansky_kogge_stone": "estilo: sklansky o kogge-stone",
+    "dd.msi.sumador_prefijos_bits": "sumador de prefijos ({estilo}) de {n} bits",
+    "dd.msi.multiplicador_booth_base_2": "multiplicador de Booth (base 2, con signo) de {n}×{n2} bits",
+    "dd.msi.divisor_restaurador_bits": "divisor restaurador de {n} bits",
+    "dd.msi.binario_bits_bcd_cifras": "binario de {n} bits → BCD ({cifras} cifras)",
+    "dd.msi.bcd_cifra_s_binario": "BCD de {cifras} cifra(s) → binario de {w} bits",
+    "dd.msi.hace_falta_menos_funcion": "hace falta al menos una función",
+    "dd.msi.nombre_salida_no_valido": "nombre de salida no válido {nombre}",
+    "dd.msi.mintermino_fuera_rango": "mintérmino fuera de rango en {nombre}: {m}",
+    "dd.msi.mintermino_no_puede_ser": "{nombre}: un mintérmino no puede ser 1 e indiferente a la vez",
+    "dd.msi.nombres_salida_repetidos_iguales": "nombres de salida repetidos o iguales a la entrada X",
+    "dd.msi.autocomprobacion_da_deberia_dar": "autocomprobación: {tipo} da {v} en {nombre} con {pin} = {i} y debería dar {e}; no se construye",
+    "dd.msi.productos_salida": "los productos por salida",
+    "dd.msi.necesita_productos_pal_solo": "{nombre} necesita {n} productos y la PAL solo tiene {terminos} por salida",
+    "dd.msi.pal_entradas_productos_salida": "PAL de {n} entradas, {terminos} productos por salida",
+    "dd.msi.bits_direccion": "los bits de dirección",
+    "dd.msi.contenido_tiene_tener_palabras": "el contenido tiene que tener {v} palabras",
+    "dd.msi.palabra_fuera_rango_0": "palabra fuera de rango: {v} (de 0 a {v2})",
+    "dd.msi.autocomprobacion_rom_da_direccion": "autocomprobación: la ROM da {v} en la dirección {v2} y debería dar {v3}; no se construye",
+    "dd.msi.entradas_lista_nombres_distintos": "entradas: una lista de nombres distintos",
+    "dd.msi.hace_falta_menos_funcion_2": "hace falta al menos una función",
+    "dd.msi.variables_no_son_entradas": "{nombre}: variables que no son entradas: {v}",
+    "dd.msi.no_puede_evaluar": "no se puede evaluar: {err}",
+    "dd.msi.componente_biestables_no_tabla": "un componente con biestables no es una tabla de verdad",
+    "dd.msi.tabla_lut4_son_16": "la tabla de la LUT4 son 16 bits (0 o 1)",
+    "dd.msi.registrada_si_no": "registrada: sí o no",
+    "dd.msi.autocomprobacion_celda_no_da": "autocomprobación: la celda no da su tabla; no se construye",
+    "dd.msi.bits_direccion_2": "los bits de dirección",
+    "dd.msi.bits_direccion_3": "los bits de dirección",
+    "dd.msi.cero_si_no": "cero: sí o no",
+    "dd.msi.banco_registros_bits": "banco de {v} registros de {w} bits",
+    "dd.msi.modo_bcd_hex": "modo: bcd o hex",
+    "dd.msi.activo_alto_bajo": "activo: alto o bajo",
+    "dd.msi.red_tiene_bucle": "la red tiene un bucle",
+    "dd.msi.falta_entrada": "falta la entrada {nombre}",
+    "dd.msi.tiene_ser_entero_0": "{nombre} tiene que ser un entero de 0 a {v}",
+    "dd.msi.componente_tiene_biestables_simulalo": "el componente tiene biestables: simúlalo por ciclos (simular_ciclos)",
+    "dd.msi.estado_no_valido": "estado no válido para {q}",
+    "dd.msi.faltan_entradas": "faltan entradas: {v}",
+    "dd.msi.bits_entrada": "los bits de entrada",
+    "dd.msi.bits_salida": "los bits de salida",
+    "dd.msi.salida_tiene_ser_mas": "la salida tiene que ser más ancha que la entrada",
+    "dd.msi.signo_si_no_2": "signo: sí o no",
+    "dd.msi.registro_exploracion_bits": "registro de exploración de {n} bits",
+    "dd.msi.contador_ascendente_descendente_bits": "contador ascendente/descendente de {n} bits",
+    "dd.msi.contador_bits_paso_carga": "contador de {n} bits con paso {paso} y carga",
+    "dd.msi.binario_punto_opcional_p": "{que}: binario con punto opcional, p. ej. 101.01",
+    "dd.msi.division_cero": "división por cero",
+    "dd.msi.hasta_9_bits_operando": "hasta 9 bits por operando",
+    "dd.msi.componente_desconocido": "componente desconocido {tipo}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.msi.a.numero_bits_seleccion": "el número de bits de selección",
+    "dd.msi.a.numero_bits": "el número de bits",
+    "dd.msi.a.numero_bits_salida": "el número de bits de salida",
+    "dd.msi.a.binario_gray_bits": "binario → Gray, {n} bits",
+    "dd.msi.a.gray_binario_bits": "Gray → binario, {n} bits",
+    "dd.msi.a.numero_bits_desplazamiento": "el número de bits de desplazamiento",
+    "dd.msi.a.numero_cifras": "el número de cifras",
+    "dd.msi.a.bcd_exceso_3_cifra": "BCD → exceso 3, {cifras} cifra(s)",
+    "dd.msi.a.sumador_completo": "sumador completo",
+    "dd.msi.a.tamano_bloque": "el tamaño de bloque",
+    "dd.msi.a.numero_niveles": "el número de niveles",
+    "dd.msi.a.slt_b_sin_uso": "SLT de A + B (sin uso)",
+    "dd.msi.a.alu_bits": "ALU de {n} bits",
+    "dd.msi.a.numero_entradas": "el número de entradas",
+    "dd.msi.a.pla_entradas_productos_salidas": "PLA de {n} entradas, {n2} productos, {n3} salidas",
+    "dd.msi.a.anchura_palabra": "la anchura de palabra",
+    "dd.msi.a.lut_entradas": "LUT de {k} entradas",
+    "dd.msi.a.celda_logica_lut4": "celda lógica LUT4",
+    "dd.msi.a.anchura": "la anchura",
+    "dd.msi.a.decodificador_7_segmentos_activo": "decodificador a 7 segmentos ({modo}, activo a nivel {activo})",
+    "dd.msi.a.extension_bits": "extensión {v} de {n} a {m} bits",
+    "dd.msi.a.paso": "el paso",
+    "dd.msi.a.dividendo": "el dividendo",
+    "dd.msi.a.divisor": "el divisor",
+    "dd.msi.a.parametros_ejemplo_entradas_salidas": "{tipo} — {doc}\nParámetros: {v}\nEjemplo {v2}: entradas {v3}; salidas {v4}; {num_puertas} puertas, {n} biestables.",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.msi.a.signo": "con signo",
+    "dd.msi.a.ceros": "con ceros",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.msi.b.multiplexor_1": "multiplexor {v}:1",
+    "dd.msi.b.demultiplexor_1": "demultiplexor 1:{v}",
+    "dd.msi.b.decodificador": "decodificador {k}→{v}",
+}
+registrar(TEXTOS)
 
 MAX_ARIDAD = 8
 GATES = ("AND", "OR", "XOR", "NAND", "NOR", "XNOR", "NOT")
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_MSI: {msg}")
+    return con_detalle(ValidationError(f"INVALID_MSI: {msg}"), msg)
 
 
 def _entero(v, nombre: str, lo: int, hi: int) -> int:
     if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
-        raise _bad(f"{nombre} tiene que ser un entero entre {lo} y {hi}")
+        raise _bad(_m("dd.msi.tiene_ser_entero_entre", nombre=_v(nombre), lo=_v(lo), hi=_v(hi)))
     return v
 
 
@@ -77,7 +192,7 @@ class Componente:
         for p in (*self.entradas, *self.salidas):
             if p.nombre == pin:
                 return [p.nombre] if p.anchura == 1 else [f"{p.nombre}{k}" for k in range(p.anchura)]
-        raise _bad(f"el componente no tiene el pin {pin!r}")
+        raise _bad(_m("dd.msi.componente_no_tiene_pin", pin=repr(pin)))
 
     @property
     def num_puertas(self) -> int:
@@ -141,7 +256,7 @@ class _Red:
         """Puerta de cualquier número de entradas, con las constantes ya propagadas
         (X·1 = X, X·0 = 0, X+0 = X, X+1 = 1, X⊕1 = X'), y en árbol si pasa de 8."""
         if not ins:
-            raise _bad("puerta sin entradas")
+            raise _bad(_m("dd.msi.puerta_sin_entradas"))
         base = {"NAND": "AND", "NOR": "OR", "XNOR": "XOR"}.get(tipo, tipo)
         inv = tipo != base
         resto = [x for x in ins if self._valor(x) is None]
@@ -209,33 +324,33 @@ def _minterm(red: _Red, sel: Sequence[str], negs: Sequence[str], i: int) -> list
 
 def multiplexor(k: int) -> Componente:
     """2^k : 1. Entradas D (2^k bits; D_i es la entrada i), S (k bits); salida Y = D_S."""
-    k = _entero(k, "el número de bits de selección", 1, 5)
+    k = _entero(k, _m("dd.msi.a.numero_bits_seleccion"), 1, 5)
     r = _Red()
     d = r.entrada("D", 1 << k)
     s = r.entrada("S", k)
     ns = [r.no(x) for x in s]
     r.salida("Y", [r.o(*[r.y(d[i], *_minterm(r, s, ns, i)) for i in range(1 << k)])])
     return r.componente("MUX", {"k": k}, [("D", 1 << k), ("S", k)], [("Y", 1)],
-                        f"multiplexor {1 << k}:1")
+                        _m("dd.msi.b.multiplexor_1", v=_v(1 << k)))
 
 
 def demultiplexor(k: int) -> Componente:
     """1 : 2^k. Entradas D, S (k bits); Y_i = D si S = i, si no 0."""
-    k = _entero(k, "el número de bits de selección", 1, 5)
+    k = _entero(k, _m("dd.msi.a.numero_bits_seleccion"), 1, 5)
     r = _Red()
     d = r.entrada("D", 1)[0]
     s = r.entrada("S", k)
     ns = [r.no(x) for x in s]
     r.salida("Y", [r.y(d, *_minterm(r, s, ns, i)) for i in range(1 << k)])
     return r.componente("DEMUX", {"k": k}, [("D", 1), ("S", k)], [("Y", 1 << k)],
-                        f"demultiplexor 1:{1 << k}")
+                        _m("dd.msi.b.demultiplexor_1", v=_v(1 << k)))
 
 
 def decodificador(k: int, habilitacion: bool = True) -> Componente:
     """k → 2^k, salidas activas a 1: Y_i = E·(A = i) (sin habilitación, E = 1)."""
-    k = _entero(k, "el número de bits", 1, 5)
+    k = _entero(k, _m("dd.msi.a.numero_bits"), 1, 5)
     if not isinstance(habilitacion, bool):
-        raise _bad("habilitación: sí o no")
+        raise _bad(_m("dd.msi.habilitacion_si_no"))
     r = _Red()
     a = r.entrada("A", k)
     e = r.entrada("E", 1)[0] if habilitacion else None
@@ -243,13 +358,13 @@ def decodificador(k: int, habilitacion: bool = True) -> Componente:
     r.salida("Y", [r.y(*([e] if e else []), *_minterm(r, a, na, i)) for i in range(1 << k)])
     ent = [("A", k)] + ([("E", 1)] if habilitacion else [])
     return r.componente("DEC", {"k": k, "habilitacion": habilitacion}, ent, [("Y", 1 << k)],
-                        f"decodificador {k}→{1 << k}")
+                        _m("dd.msi.b.decodificador", k=_v(k), v=_v(1 << k)))
 
 
 def codificador(k: int) -> Componente:
     """2^k → k para entradas con **un solo** 1 (one-hot): Y = índice de ese 1. Fuera de ese
     dominio (varios 1) la salida es el O de los índices: úsese el de prioridad."""
-    k = _entero(k, "el número de bits de salida", 1, 5)
+    k = _entero(k, _m("dd.msi.a.numero_bits_salida"), 1, 5)
     r = _Red()
     d = r.entrada("D", 1 << k)
     outs = []
@@ -258,12 +373,12 @@ def codificador(k: int) -> Componente:
         outs.append(r.o(*unos))
     r.salida("Y", outs)
     return r.componente("ENC", {"k": k}, [("D", 1 << k)], [("Y", k)],
-                        f"codificador {1 << k}→{k} (entrada one-hot)")
+                        _m("dd.msi.codificador_entrada_one_hot", v=_v(1 << k), k=_v(k)))
 
 
 def prioridad(k: int) -> Componente:
     """2^k → k: Y = índice del 1 de **mayor** índice; V = 1 si hay algún 1 (si no, Y = 0)."""
-    k = _entero(k, "el número de bits de salida", 1, 5)
+    k = _entero(k, _m("dd.msi.a.numero_bits_salida"), 1, 5)
     r = _Red()
     d = r.entrada("D", 1 << k)
     n = 1 << k
@@ -275,17 +390,17 @@ def prioridad(k: int) -> Componente:
     r.salida("Y", outs)
     r.salida("V", [r.o(*d)])
     return r.componente("PRIO", {"k": k}, [("D", n)], [("Y", k), ("V", 1)],
-                        f"codificador de prioridad {n}→{k}")
+                        _m("dd.msi.codificador_prioridad", n=_v(n), k=_v(k)))
 
 
 def comparador(n: int, signo: bool = False) -> Componente:
     """Magnitud de n bits: MAY = A > B, IG = A = B, MEN = A < B. Sin signo, o con signo en
     complemento a 2 (``signo``): basta invertir el bit de signo de los dos operandos."""
-    n = _entero(n, "el número de bits", 1, 16)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 16)
     if not isinstance(signo, bool):
-        raise _bad("signo: sí o no")
+        raise _bad(_m("dd.msi.signo_si_no"))
     if signo and n < 2:
-        raise _bad("con signo hacen falta al menos 2 bits")
+        raise _bad(_m("dd.msi.signo_hacen_falta_menos"))
     r = _Red()
     a = r.entrada("A", n)
     b = r.entrada("B", n)
@@ -303,46 +418,46 @@ def comparador(n: int, signo: bool = False) -> Componente:
     r.salida("MEN", [men])
     return r.componente("CMP", {"n": n, "signo": signo}, [("A", n), ("B", n)],
                         [("MAY", 1), ("IG", 1), ("MEN", 1)],
-                        f"comparador de {n} bits {'con' if signo else 'sin'} signo")
+                        _m("dd.msi.comparador_bits_signo", n=_v(n), v=_v('con' if signo else 'sin')))
 
 
 def generador_paridad(n: int, tipo: str = "par") -> Componente:
     """P tal que D con P tiene un número par (``par``) o impar (``impar``) de unos."""
-    n = _entero(n, "el número de bits", 2, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 2, 32)
     if tipo not in ("par", "impar"):
-        raise _bad("tipo de paridad: par o impar")
+        raise _bad(_m("dd.msi.tipo_paridad_par_impar"))
     r = _Red()
     d = r.entrada("D", n)
     r.salida("P", [r.ox(*d) if tipo == "par" else r.puerta("XNOR", *d)])
     return r.componente("PARGEN", {"n": n, "tipo": tipo}, [("D", n)], [("P", 1)],
-                        f"generador de paridad {tipo} de {n} bits")
+                        _m("dd.msi.generador_paridad_bits", tipo=_v(tipo), n=_v(n)))
 
 
 def detector_paridad(n: int, tipo: str = "par") -> Componente:
     """ERR = 1 si D con P **no** tiene la paridad ``tipo``."""
-    n = _entero(n, "el número de bits", 2, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 2, 32)
     if tipo not in ("par", "impar"):
-        raise _bad("tipo de paridad: par o impar")
+        raise _bad(_m("dd.msi.tipo_paridad_par_impar_2"))
     r = _Red()
     d = r.entrada("D", n)
     p = r.entrada("P", 1)[0]
     r.salida("ERR", [r.ox(*d, p) if tipo == "par" else r.puerta("XNOR", *d, p)])
     return r.componente("PARCHK", {"n": n, "tipo": tipo}, [("D", n), ("P", 1)], [("ERR", 1)],
-                        f"detector de paridad {tipo} de {n} bits")
+                        _m("dd.msi.detector_paridad_bits", tipo=_v(tipo), n=_v(n)))
 
 
 def binario_a_gray(n: int) -> Componente:
     """G_{n-1} = B_{n-1}; G_i = B_{i+1} ⊕ B_i."""
-    n = _entero(n, "el número de bits", 2, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 2, 32)
     r = _Red()
     b = r.entrada("B", n)
     r.salida("G", [r.ox(b[i + 1], b[i]) for i in range(n - 1)] + [r.y(b[n - 1])])
-    return r.componente("BIN2GRAY", {"n": n}, [("B", n)], [("G", n)], f"binario → Gray, {n} bits")
+    return r.componente("BIN2GRAY", {"n": n}, [("B", n)], [("G", n)], _m("dd.msi.a.binario_gray_bits", n=_v(n)))
 
 
 def gray_a_binario(n: int) -> Componente:
     """B_{n-1} = G_{n-1}; B_i = G_i ⊕ B_{i+1} (cadena de XOR)."""
-    n = _entero(n, "el número de bits", 2, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 2, 32)
     r = _Red()
     g = r.entrada("G", n)
     out = [None] * n
@@ -350,20 +465,20 @@ def gray_a_binario(n: int) -> Componente:
     for i in range(n - 2, -1, -1):
         out[i] = r.ox(g[i], out[i + 1])
     r.salida("B", out)
-    return r.componente("GRAY2BIN", {"n": n}, [("G", n)], [("B", n)], f"Gray → binario, {n} bits")
+    return r.componente("GRAY2BIN", {"n": n}, [("G", n)], [("B", n)], _m("dd.msi.a.gray_binario_bits", n=_v(n)))
 
 
 def desplazador(k: int, modo: str = "rotar", sentido: str = "izquierda") -> Componente:
     """Desplazador de barril de 2^k bits en k etapas de multiplexores 2:1: Y = D desplazado
     S posiciones. ``rotar``: lo que sale entra por el otro lado; ``logico``: entran ceros;
     ``aritmetico`` (solo a la derecha): entra copia del bit de signo."""
-    k = _entero(k, "el número de bits de desplazamiento", 1, 5)
+    k = _entero(k, _m("dd.msi.a.numero_bits_desplazamiento"), 1, 5)
     if modo not in ("rotar", "logico", "aritmetico"):
-        raise _bad("modo: rotar, logico o aritmetico")
+        raise _bad(_m("dd.msi.modo_rotar_logico_aritmetico"))
     if sentido not in ("izquierda", "derecha"):
-        raise _bad("sentido: izquierda o derecha")
+        raise _bad(_m("dd.msi.sentido_izquierda_derecha"))
     if modo == "aritmetico" and sentido != "derecha":
-        raise _bad("el desplazamiento aritmético es a la derecha (a la izquierda es el lógico)")
+        raise _bad(_m("dd.msi.desplazamiento_aritmetico_derecha_izquierda"))
     n = 1 << k
     r = _Red()
     v = r.entrada("D", n)
@@ -385,13 +500,13 @@ def desplazador(k: int, modo: str = "rotar", sentido: str = "izquierda") -> Comp
     r.salida("Y", v)
     return r.componente("SHIFT", {"k": k, "modo": modo, "sentido": sentido},
                         [("D", n), ("S", k)], [("Y", n)],
-                        f"desplazador de barril de {n} bits ({modo}, {sentido})")
+                        _m("dd.msi.desplazador_barril_bits", n=_v(n), modo=_v(modo), sentido=_v(sentido)))
 
 
 def bcd_a_exceso3(cifras: int = 1) -> Componente:
     """Cada cifra BCD (4 bits) más 3, con un sumador de 4 bits por cifra (constante 0011).
     Fuera de 0–9 por cifra el código BCD no está definido; la salida es la suma módulo 16."""
-    cifras = _entero(cifras, "el número de cifras", 1, 4)
+    cifras = _entero(cifras, _m("dd.msi.a.numero_cifras"), 1, 4)
     r = _Red()
     d = r.entrada("D", 4 * cifras)
     tres = [r.const(1), r.const(1), r.const(0), r.const(0)]
@@ -401,7 +516,7 @@ def bcd_a_exceso3(cifras: int = 1) -> Componente:
         out += s
     r.salida("X", out)
     return r.componente("BCD2XS3", {"cifras": cifras}, [("D", 4 * cifras)], [("X", 4 * cifras)],
-                        f"BCD → exceso 3, {cifras} cifra(s)")
+                        _m("dd.msi.a.bcd_exceso_3_cifra", cifras=_v(cifras)))
 
 
 # --- aritméticos (§9.3) -------------------------------------------------------------------
@@ -440,7 +555,7 @@ def sumador_completo() -> Componente:
     r.salida("S", [s])
     r.salida("Cout", [co])
     return r.componente("FA", {}, [("A", 1), ("B", 1), ("Cin", 1)], [("S", 1), ("Cout", 1)],
-                        "sumador completo")
+                        _m("dd.msi.a.sumador_completo"))
 
 
 def _sumador(tipo: str, n: int, construir, desc: str, **par) -> Componente:
@@ -457,12 +572,12 @@ def _sumador(tipo: str, n: int, construir, desc: str, **par) -> Componente:
 
 def sumador_rizado(n: int) -> Componente:
     """n sumadores completos en cadena (ripple-carry)."""
-    n = _entero(n, "el número de bits", 1, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 32)
 
     def f(r, a, b, cin):
         s, cs = _ripple(r, a, b, cin)
         return s, cs[-1]
-    return _sumador("RCA", n, f, f"sumador de rizado de {n} bits")
+    return _sumador("RCA", n, f, _m("dd.msi.sumador_rizado_bits", n=_v(n)))
 
 
 def _lookahead(r: _Red, g, p, cin) -> list[str]:
@@ -483,9 +598,9 @@ def sumador_cla(n: int, bloque: int = 4, niveles: int = 1) -> Componente:
     el acarreo de entrada del bloque (dos niveles de puertas). Entre bloques: con
     ``niveles`` = 1, en cadena; con ``niveles`` = 2, cada bloque da G y P de bloque y los
     acarreos de los bloques salen de otra anticipación (CLA jerárquico)."""
-    n = _entero(n, "el número de bits", 1, 32)
-    bloque = _entero(bloque, "el tamaño de bloque", 1, 7)
-    niveles = _entero(niveles, "el número de niveles", 1, 2)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 32)
+    bloque = _entero(bloque, _m("dd.msi.a.tamano_bloque"), 1, 7)
+    niveles = _entero(niveles, _m("dd.msi.a.numero_niveles"), 1, 2)
 
     def f(r, a, b, cin):
         g = [r.y(a[i], b[i]) for i in range(n)]
@@ -503,16 +618,15 @@ def sumador_cla(n: int, bloque: int = 4, niveles: int = 1) -> Componente:
             s += [r.ox(p[i + q], entra[q]) for q in range(j - i)]
             c = cs[-1]
         return s, (cb[-1] if niveles == 2 else c)
-    return _sumador("CLA", n, f, f"sumador con anticipación de acarreo de {n} bits "
-                    f"(bloques de {bloque}, {niveles} nivel(es))", bloque=bloque,
+    return _sumador("CLA", n, f, _m("dd.msi.sumador_anticipacion_acarreo_bits", n=_v(n), bloque=_v(bloque), niveles=_v(niveles)), bloque=bloque,
                     niveles=niveles)
 
 
 def sumador_seleccion(n: int, bloque: int = 4) -> Componente:
     """Selección de acarreo: el primer bloque es de rizado; cada uno de los demás calcula la
     suma con acarreo 0 y con acarreo 1 y un multiplexor elige con el acarreo que llega."""
-    n = _entero(n, "el número de bits", 1, 32)
-    bloque = _entero(bloque, "el tamaño de bloque", 1, 16)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 32)
+    bloque = _entero(bloque, _m("dd.msi.a.tamano_bloque"), 1, 16)
 
     def f(r, a, b, cin):
         s, c = [], cin
@@ -529,15 +643,14 @@ def sumador_seleccion(n: int, bloque: int = 4) -> Componente:
             s += [r.o(r.y(nc, x0), r.y(c, x1)) for x0, x1 in zip(s0, s1, strict=True)]
             c = r.o(r.y(nc, c0[-1]), r.y(c, c1[-1]))
         return s, c
-    return _sumador("CSEL", n, f, f"sumador de selección de acarreo de {n} bits "
-                    f"(bloques de {bloque})", bloque=bloque)
+    return _sumador("CSEL", n, f, _m("dd.msi.sumador_seleccion_acarreo_bits", n=_v(n), bloque=_v(bloque)), bloque=bloque)
 
 
 def sumador_restador(n: int) -> Componente:
     """M = 0: S = A + B; M = 1: S = A − B = A + B' + 1 (complemento a 2). C es el acarreo de
     salida (en la resta, C = 1 si A ≥ B sin signo); V = c_n ⊕ c_{n-1} (desbordamiento con
     signo)."""
-    n = _entero(n, "el número de bits", 2, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 2, 32)
     r = _Red()
     a = r.entrada("A", n)
     b = r.entrada("B", n)
@@ -548,13 +661,13 @@ def sumador_restador(n: int) -> Componente:
     r.salida("C", [cs[-1]])
     r.salida("V", [r.ox(cs[-1], cs[-2])])
     return r.componente("ADDSUB", {"n": n}, [("A", n), ("B", n), ("M", 1)],
-                        [("S", n), ("C", 1), ("V", 1)], f"sumador/restador de {n} bits")
+                        [("S", n), ("C", 1), ("V", 1)], _m("dd.msi.sumador_restador_bits", n=_v(n)))
 
 
 def multiplicador(n: int) -> Componente:
     """Matriz sin signo n × n: productos parciales a_i·b_j sumados fila a fila con sumadores
     de rizado; P tiene 2n bits."""
-    n = _entero(n, "el número de bits", 1, 8)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 8)
     r = _Red()
     a = r.entrada("A", n)
     b = r.entrada("B", n)
@@ -569,10 +682,10 @@ def multiplicador(n: int) -> Componente:
     p += acc[1:n + 1] if n > 1 else [cero]
     r.salida("P", p[:2 * n])
     return r.componente("MUL", {"n": n}, [("A", n), ("B", n)], [("P", 2 * n)],
-                        f"multiplicador en matriz de {n}×{n} bits")
+                        _m("dd.msi.multiplicador_matriz_bits", n=_v(n), n2=_v(n)))
 
 
-ALU_OPERACIONES = {0: "A·B", 1: "A+B (O)", 2: "A + B", 3: "SLT de A + B (sin uso)",
+ALU_OPERACIONES = {0: "A·B", 1: "A+B (O)", 2: "A + B", 3: _m("dd.msi.a.slt_b_sin_uso"),
                    4: "A·B'", 5: "A+B' (O)", 6: "A − B", 7: "SLT (A < B con signo)"}
 ALU_SLT = ("con_signo", "bit_signo")
 
@@ -589,9 +702,9 @@ def alu(n: int, slt: str = "con_signo") -> Componente:
     Banderas: Z = resultado 0; N = bit de más peso del resultado; C = acarreo del sumador y
     V = desbordamiento con signo del sumador (c_n ⊕ c_{n-1}) cuando F1 = 1 (suma, resta y
     SLT, que resta), si no 0."""
-    n = _entero(n, "el número de bits", 2, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 2, 32)
     if slt not in ALU_SLT:
-        raise _bad("slt: con_signo o bit_signo")
+        raise _bad(_m("dd.msi.slt_signo_bit_signo"))
     r = _Red()
     a = r.entrada("A", n)
     b = r.entrada("B", n)
@@ -613,16 +726,16 @@ def alu(n: int, slt: str = "con_signo") -> Componente:
     r.salida("C", [r.y(f[1], cs[-1])])
     r.salida("V", [r.y(f[1], v_suma)])
     return r.componente("ALU", {"n": n, "slt": slt}, [("A", n), ("B", n), ("F", 3)],
-                        [("Y", n), ("Z", 1), ("N", 1), ("C", 1), ("V", 1)], f"ALU de {n} bits")
+                        [("Y", n), ("Z", 1), ("N", 1), ("C", 1), ("V", 1)], _m("dd.msi.a.alu_bits", n=_v(n)))
 
 
 def sumador_prefijo(n: int, estilo: str = "sklansky") -> Componente:
     """Sumador de prefijos: G_{i:-1} (el acarreo que llega al bit i+1) con celdas
     (G, P)∘(G', P') = (G + P·G', P·P') en log2(n+1) niveles; G_{-1} = Cin. ``sklansky``
     (el de Harris & Harris, fig. 5.7) o ``kogge-stone``."""
-    n = _entero(n, "el número de bits", 1, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 32)
     if estilo not in ("sklansky", "kogge-stone"):
-        raise _bad("estilo: sklansky o kogge-stone")
+        raise _bad(_m("dd.msi.estilo_sklansky_kogge_stone"))
 
     def f(r, a, b, cin):
         g = [cin] + [r.y(a[i], b[i]) for i in range(n)]      # índice 0 = posición −1
@@ -643,7 +756,7 @@ def sumador_prefijo(n: int, estilo: str = "sklansky") -> Componente:
             G, P = NG, NP
             nivel += 1
         return [r.ox(p[i + 1], G[i]) for i in range(n)], G[n]
-    return _sumador("PREFIX", n, f, f"sumador de prefijos ({estilo}) de {n} bits",
+    return _sumador("PREFIX", n, f, _m("dd.msi.sumador_prefijos_bits", estilo=_v(estilo), n=_v(n)),
                     estilo=estilo)
 
 
@@ -661,7 +774,7 @@ def multiplicador_booth(n: int) -> Componente:
     """Producto con signo (complemento a 2) n × n → 2n bits por el algoritmo de Booth de
     base 2, en matriz: la fila j mira (b_j, b_{j-1}) con b_{-1} = 0; 01 suma A·2^j, 10 la
     resta (A negado con extensión de signo y +1 como acarreo de entrada), 00 y 11 nada."""
-    n = _entero(n, "el número de bits", 2, 8)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 2, 8)
     r = _Red()
     a = r.entrada("A", n)
     b = r.entrada("B", n)
@@ -679,7 +792,7 @@ def multiplicador_booth(n: int) -> Componente:
         acc = _suma(r, acc, fila, menos)[:w]
     r.salida("P", acc)
     return r.componente("BOOTH", {"n": n}, [("A", n), ("B", n)], [("P", w)],
-                        f"multiplicador de Booth (base 2, con signo) de {n}×{n} bits")
+                        _m("dd.msi.multiplicador_booth_base_2", n=_v(n), n2=_v(n)))
 
 
 def divisor(n: int) -> Componente:
@@ -687,7 +800,7 @@ def divisor(n: int) -> Componente:
     R ← 2R + a_i, se resta B (n+1 bits); si no hay préstamo, q_i = 1 y R toma la resta, si
     no se restaura. Con B = 0 da Q = 2^n − 1 y R = A (convenio declarado; el hardware no
     lo detecta)."""
-    n = _entero(n, "el número de bits", 1, 9)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 9)
     r = _Red()
     a = r.entrada("A", n)
     b = r.entrada("B", n)
@@ -706,13 +819,13 @@ def divisor(n: int) -> Componente:
     r.salida("Q", q)
     r.salida("R", rr)
     return r.componente("DIV", {"n": n}, [("A", n), ("B", n)], [("Q", n), ("R", n)],
-                        f"divisor restaurador de {n} bits")
+                        _m("dd.msi.divisor_restaurador_bits", n=_v(n)))
 
 
 def binario_a_bcd(n: int) -> Componente:
     """Binario de n bits → BCD (una cifra de 4 bits por potencia de 10) por «doble
     rizo» (double dabble): antes de cada desplazamiento, cada cifra ≥ 5 suma 3."""
-    n = _entero(n, "el número de bits", 1, 16)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 16)
     cifras = len(str((1 << n) - 1))
     r = _Red()
     x = r.entrada("B", n)
@@ -728,14 +841,14 @@ def binario_a_bcd(n: int) -> Componente:
         bcd = [x[i]] + nuevo[:-1]
     r.salida("D", bcd)
     return r.componente("BIN2BCD", {"n": n}, [("B", n)], [("D", 4 * cifras)],
-                        f"binario de {n} bits → BCD ({cifras} cifras)")
+                        _m("dd.msi.binario_bits_bcd_cifras", n=_v(n), cifras=_v(cifras)))
 
 
 def bcd_a_binario(cifras: int) -> Componente:
     """BCD (cifras de 4 bits, la de menos peso abajo) → binario por Horner:
     acc ← 10·acc + d = 8·acc + 2·acc + d. Para cifras de 0 a 9; con otras, la salida es
     Σ d_i·10^i truncada a la anchura de salida."""
-    cifras = _entero(cifras, "el número de cifras", 1, 4)
+    cifras = _entero(cifras, _m("dd.msi.a.numero_cifras"), 1, 4)
     w = (10 ** cifras - 1).bit_length()
     r = _Red()
     d = r.entrada("D", 4 * cifras)
@@ -748,7 +861,7 @@ def bcd_a_binario(cifras: int) -> Componente:
     acc = (acc + [cero] * w)[:w]
     r.salida("B", acc)
     return r.componente("BCD2BIN", {"cifras": cifras}, [("D", 4 * cifras)], [("B", w)],
-                        f"BCD de {cifras} cifra(s) → binario de {w} bits")
+                        _m("dd.msi.bcd_cifra_s_binario", cifras=_v(cifras), w=_v(w)))
 
 
 # --- programables (§9.4) ------------------------------------------------------------------
@@ -756,7 +869,7 @@ def bcd_a_binario(cifras: int) -> Componente:
 def _funciones(n: int, funciones) -> list[tuple[str, list[int], list[int]]]:
     out = []
     if not funciones:
-        raise _bad("hace falta al menos una función")
+        raise _bad(_m("dd.msi.hace_falta_menos_funcion"))
     for f in funciones:
         if len(f) == 2:
             nombre, unos = f
@@ -764,16 +877,16 @@ def _funciones(n: int, funciones) -> list[tuple[str, list[int], list[int]]]:
         else:
             nombre, unos, indif = f
         if not isinstance(nombre, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,15}", nombre):
-            raise _bad(f"nombre de salida no válido {nombre!r}")
+            raise _bad(_m("dd.msi.nombre_salida_no_valido", nombre=repr(nombre)))
         unos, indif = list(unos), list(indif)
         for m in (*unos, *indif):
             if isinstance(m, bool) or not isinstance(m, int) or not 0 <= m < 1 << n:
-                raise _bad(f"mintérmino fuera de rango en {nombre}: {m!r}")
+                raise _bad(_m("dd.msi.mintermino_fuera_rango", nombre=_v(nombre), m=repr(m)))
         if set(unos) & set(indif):
-            raise _bad(f"{nombre}: un mintérmino no puede ser 1 e indiferente a la vez")
+            raise _bad(_m("dd.msi.mintermino_no_puede_ser", nombre=_v(nombre)))
         out.append((nombre, sorted(set(unos)), sorted(set(indif))))
     if len({f[0] for f in out}) != len(out) or "X" in {f[0] for f in out}:
-        raise _bad("nombres de salida repetidos o iguales a la entrada X")
+        raise _bad(_m("dd.msi.nombres_salida_repetidos_iguales"))
     return out
 
 
@@ -800,8 +913,7 @@ def _validar_tabla(c: Componente, pin: str, esperado: dict[str, list[int | None]
     for nombre, tabla in esperado.items():
         for i, (o, e) in enumerate(zip(obt, tabla, strict=True)):
             if e is not None and o[nombre] != e:
-                raise _bad(f"autocomprobación: {c.tipo} da {o[nombre]} en {nombre} con "
-                           f"{pin} = {i} y debería dar {e}; no se construye")
+                raise _bad(_m("dd.msi.autocomprobacion_da_deberia_dar", tipo=_v(c.tipo), v=_v(o[nombre]), nombre=_v(nombre), pin=_v(pin), i=_v(i), e=_v(e)))
     return c
 
 
@@ -817,7 +929,7 @@ def pla(n: int, funciones) -> Componente:
     multisalida (términos compartidos). ``programa`` guarda los dos planos."""
     from academic_core.domain.digital.boolean.qm import qm_multisalida
 
-    n = _entero(n, "el número de entradas", 1, 6)
+    n = _entero(n, _m("dd.msi.a.numero_entradas"), 1, 6)
     fs = _funciones(n, funciones)
     nombres = tuple(f"X{k}" for k in range(n - 1, -1, -1))
     res = qm_multisalida(n, fs, nombres=nombres)
@@ -841,7 +953,7 @@ def pla(n: int, funciones) -> Componente:
                 "or": plano_or}
     c = r.componente("PLA", {"n": n, "funciones": [list(map(_lista, f)) for f in fs]},
                      [("X", n)], [(f[0], 1) for f in fs],
-                     f"PLA de {n} entradas, {len(productos)} productos, {len(fs)} salidas",
+                     _m("dd.msi.a.pla_entradas_productos_salidas", n=_v(n), n2=_v(len(productos)), n3=_v(len(fs))),
                      programa)
     return _validar_tabla(c, "X", {f[0]: _tabla_funcion(n, f[1], f[2]) for f in fs})
 
@@ -856,8 +968,8 @@ def pal(n: int, funciones, terminos: int = 4) -> Componente:
     productos de los que tiene, no cabe (error)."""
     from academic_core.domain.digital.boolean.qm import quine_mccluskey
 
-    n = _entero(n, "el número de entradas", 1, 8)
-    terminos = _entero(terminos, "los productos por salida", 1, 16)
+    n = _entero(n, _m("dd.msi.a.numero_entradas"), 1, 8)
+    terminos = _entero(terminos, _m("dd.msi.productos_salida"), 1, 16)
     fs = _funciones(n, funciones)
     nombres = tuple(f"X{k}" for k in range(n - 1, -1, -1))
     r = _Red()
@@ -867,15 +979,14 @@ def pal(n: int, funciones, terminos: int = 4) -> Componente:
     for nombre, unos, indif in fs:
         imps = list(quine_mccluskey(n, unos, indif, nombres=nombres).minima.implicantes) if unos else []
         if len(imps) > terminos:
-            raise _bad(f"{nombre} necesita {len(imps)} productos y la PAL solo tiene {terminos} "
-                       "por salida")
+            raise _bad(_m("dd.msi.necesita_productos_pal_solo", nombre=_v(nombre), n=_v(len(imps)), terminos=_v(terminos)))
         plano[nombre] = [t.patron for t in imps]
         prods = [_producto(r, x, nx, t, n) for t in imps]
         r.salida(nombre, [r.o(*prods) if prods else r.const(0)])
     c = r.componente("PAL", {"n": n, "terminos": terminos,
                              "funciones": [list(map(_lista, f)) for f in fs]},
                      [("X", n)], [(f[0], 1) for f in fs],
-                     f"PAL de {n} entradas, {terminos} productos por salida",
+                     _m("dd.msi.pal_entradas_productos_salida", n=_v(n), terminos=_v(terminos)),
                      {"entradas": list(nombres), "productos": plano})
     return _validar_tabla(c, "X", {f[0]: _tabla_funcion(n, f[1], f[2]) for f in fs})
 
@@ -883,14 +994,14 @@ def pal(n: int, funciones, terminos: int = 4) -> Componente:
 def rom(a: int, w: int, contenido) -> Componente:
     """ROM (o LUT) de 2^a palabras de w bits, combinacional: decodificador de la dirección
     A y, por cada bit de salida, una O de las líneas de las palabras que lo tienen a 1."""
-    a = _entero(a, "los bits de dirección", 1, 8)
-    w = _entero(w, "la anchura de palabra", 1, 16)
+    a = _entero(a, _m("dd.msi.bits_direccion"), 1, 8)
+    w = _entero(w, _m("dd.msi.a.anchura_palabra"), 1, 16)
     contenido = list(contenido)
     if len(contenido) != 1 << a:
-        raise _bad(f"el contenido tiene que tener {1 << a} palabras")
+        raise _bad(_m("dd.msi.contenido_tiene_tener_palabras", v=_v(1 << a)))
     for v in contenido:
         if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v < 1 << w:
-            raise _bad(f"palabra fuera de rango: {v!r} (de 0 a {(1 << w) - 1})")
+            raise _bad(_m("dd.msi.palabra_fuera_rango_0", v=repr(v), v2=_v((1 << w) - 1)))
     r = _Red()
     ad = r.entrada("A", a)
     na = [r.no(x) for x in ad]
@@ -911,8 +1022,7 @@ def rom(a: int, w: int, contenido) -> Componente:
     obt = evaluar_lote(c, [{"A": i} for i in range(1 << a)])
     malos = [i for i in range(1 << a) if obt[i]["D"] != contenido[i]]
     if malos:
-        raise _bad(f"autocomprobación: la ROM da {obt[malos[0]]['D']} en la dirección "
-                   f"{malos[0]} y debería dar {contenido[malos[0]]}; no se construye")
+        raise _bad(_m("dd.msi.autocomprobacion_rom_da_direccion", v=_v(obt[malos[0]]['D']), v2=_v(malos[0]), v3=_v(contenido[malos[0]])))
     return c
 
 
@@ -926,9 +1036,9 @@ def rom_de_funciones(funciones: Mapping[str, str], entradas: Sequence[str]) -> C
     from academic_core.domain.digital.boolean.parse import parse_expr
     entradas = list(entradas)
     if not entradas or len(set(entradas)) != len(entradas):
-        raise _bad("entradas: una lista de nombres distintos")
+        raise _bad(_m("dd.msi.entradas_lista_nombres_distintos"))
     if not funciones:
-        raise _bad("hace falta al menos una función")
+        raise _bad(_m("dd.msi.hace_falta_menos_funcion_2"))
     exprs = []
     for nombre, texto in funciones.items():
         try:
@@ -937,7 +1047,7 @@ def rom_de_funciones(funciones: Mapping[str, str], entradas: Sequence[str]) -> C
             raise _bad(f"{nombre}: {err}") from err
         sobran = sorted({v.name for v in walk(e) if isinstance(v, Var)} - set(entradas))
         if sobran:
-            raise _bad(f"{nombre}: variables que no son entradas: {', '.join(sobran)}")
+            raise _bad(_m("dd.msi.variables_no_son_entradas", nombre=_v(nombre), v=_v(', '.join(sobran))))
         exprs.append(e)
     a = len(entradas)
     contenido = []
@@ -946,7 +1056,7 @@ def rom_de_funciones(funciones: Mapping[str, str], entradas: Sequence[str]) -> C
         try:
             contenido.append(sum(evaluate(e, env) << j for j, e in enumerate(exprs)))
         except Exception as err:
-            raise _bad(f"no se puede evaluar: {err}") from err
+            raise _bad(_m("dd.msi.no_puede_evaluar", err=_v(err))) from err
     return rom(a, len(exprs), contenido)
 
 
@@ -954,7 +1064,7 @@ def tamano_rom(c: Componente) -> tuple[int, int]:
     """Tamaño de la ROM que implementaría el componente combinacional ``c`` guardando su tabla
     de verdad entera (H&H 5.53): (2^bits de entrada palabras, bits de salida)."""
     if c.biestables:
-        raise _bad("un componente con biestables no es una tabla de verdad")
+        raise _bad(_m("dd.msi.componente_biestables_no_tabla"))
     return 1 << sum(p.anchura for p in c.entradas), sum(p.anchura for p in c.salidas)
 
 
@@ -963,7 +1073,7 @@ def lut(k: int, tabla) -> Componente:
     c = rom(k, 1, tabla)
     c.tipo = "LUT"
     c.parametros = {"k": k, "tabla": list(tabla)}
-    c.descripcion = f"LUT de {k} entradas"
+    c.descripcion = _m("dd.msi.a.lut_entradas", k=_v(k))
     return c
 
 
@@ -974,9 +1084,9 @@ def celda_logica(tabla, registrada: bool = True) -> Componente:
     salida (Y es la salida del biestable; si no, la de la LUT)."""
     tabla = list(tabla)
     if len(tabla) != 16 or any(v not in (0, 1) or isinstance(v, bool) for v in tabla):
-        raise _bad("la tabla de la LUT4 son 16 bits (0 o 1)")
+        raise _bad(_m("dd.msi.tabla_lut4_son_16"))
     if not isinstance(registrada, bool):
-        raise _bad("registrada: sí o no")
+        raise _bad(_m("dd.msi.registrada_si_no"))
     r = _Red()
     i = r.entrada("I", 4)
     ni = [r.no(x) for x in i]
@@ -991,7 +1101,7 @@ def celda_logica(tabla, registrada: bool = True) -> Componente:
         ent.append(("CLK", 1))
     r.salida("Y", [f])
     c = r.componente("CELL", {"tabla": tabla, "registrada": registrada}, ent, [("Y", 1)],
-                     "celda lógica LUT4" + (" + biestable" if registrada else ""),
+                     _junto(_m("dd.msi.a.celda_logica_lut4"), " + biestable" if registrada else ""),
                      {"contenido": tabla})
     # autocomprobación (falla cerrado): con biestable, la salida tras el flanco del paso k
     # es tabla[I del paso k]; sin él, tabla[I] al momento
@@ -1001,7 +1111,7 @@ def celda_logica(tabla, registrada: bool = True) -> Componente:
     else:
         obt = [o["Y"] for o in evaluar_lote(c, pasos)]
     if obt != tabla:
-        raise _bad("autocomprobación: la celda no da su tabla; no se construye")
+        raise _bad(_m("dd.msi.autocomprobacion_celda_no_da"))
     return c
 
 
@@ -1025,8 +1135,8 @@ def _lee(r: _Red, mem, sel: list[str], nsel: list[str], w: int) -> list[str]:
 def ram(a: int, w: int) -> Componente:
     """RAM síncrona de 2^a × w: en el flanco de subida de CLK, si WE = 1, la palabra A toma
     DIN. Lectura asíncrona: DOUT = palabra A. Todas empiezan a 0."""
-    a = _entero(a, "los bits de dirección", 1, 4)
-    w = _entero(w, "la anchura de palabra", 1, 8)
+    a = _entero(a, _m("dd.msi.bits_direccion_2"), 1, 4)
+    w = _entero(w, _m("dd.msi.a.anchura_palabra"), 1, 8)
     r = _Red()
     ad = r.entrada("A", a)
     din = r.entrada("DIN", w)
@@ -1044,10 +1154,10 @@ def banco_registros(a: int, w: int, cero: bool = False) -> Componente:
     """Banco de 2^a registros de w bits con dos puertos de lectura (RA1 → RD1, RA2 → RD2,
     asíncronos) y uno de escritura (WA, WD, WE, en el flanco de subida de CLK). Con
     ``cero``, el registro 0 vale siempre 0 (como en MIPS y RISC-V)."""
-    a = _entero(a, "los bits de dirección", 1, 4)
-    w = _entero(w, "la anchura", 1, 8)
+    a = _entero(a, _m("dd.msi.bits_direccion_3"), 1, 4)
+    w = _entero(w, _m("dd.msi.a.anchura"), 1, 8)
     if not isinstance(cero, bool):
-        raise _bad("cero: sí o no")
+        raise _bad(_m("dd.msi.cero_si_no"))
     r = _Red()
     ra1, ra2, wa = r.entrada("RA1", a), r.entrada("RA2", a), r.entrada("WA", a)
     wd = r.entrada("WD", w)
@@ -1063,7 +1173,7 @@ def banco_registros(a: int, w: int, cero: bool = False) -> Componente:
     return r.componente("REGFILE", {"a": a, "w": w, "cero": cero},
                         [("RA1", a), ("RA2", a), ("WA", a), ("WD", w), ("WE", 1), ("CLK", 1)],
                         [("RD1", w), ("RD2", w)],
-                        f"banco de {1 << a} registros de {w} bits",
+                        _m("dd.msi.banco_registros_bits", v=_v(1 << a), w=_v(w)),
                         {"memoria": [None if cero and i == 0 else fila for i, fila in enumerate(mem)]})
 
 
@@ -1084,9 +1194,9 @@ def siete_segmentos(modo: str = "bcd", activo: str = "alto") -> Componente:
     from academic_core.domain.digital.boolean.qm import quine_mccluskey
 
     if modo not in ("bcd", "hex"):
-        raise _bad("modo: bcd o hex")
+        raise _bad(_m("dd.msi.modo_bcd_hex"))
     if activo not in ("alto", "bajo"):
-        raise _bad("activo: alto o bajo")
+        raise _bad(_m("dd.msi.activo_alto_bajo"))
     r = _Red()
     d = r.entrada("D", 4)
     nd = [r.no(x) for x in d]
@@ -1118,7 +1228,7 @@ def siete_segmentos(modo: str = "bcd", activo: str = "alto") -> Componente:
         r.salida(seg, [o])
     return r.componente("SEG7", {"modo": modo, "activo": activo}, [("D", 4)],
                         [(s, 1) for s in "abcdefg"],
-                        f"decodificador a 7 segmentos ({modo}, activo a nivel {activo})")
+                        _m("dd.msi.a.decodificador_7_segmentos_activo", modo=_v(modo), activo=_v(activo)))
 
 
 # --- simulación ------------------------------------------------------------------------------
@@ -1142,7 +1252,7 @@ def _orden(c: Componente) -> list[tuple[str, str, list[str]]]:
                 del pendientes[eid]
                 avance = True
         if not avance:
-            raise _bad("la red tiene un bucle")
+            raise _bad(_m("dd.msi.red_tiene_bucle"))
     c._orden = orden
     return orden
 
@@ -1156,10 +1266,10 @@ def _cargar(c: Componente, vectores: Sequence[Mapping[str, int]], omitir=()) -> 
         masks = [0] * len(ids)
         for j, v in enumerate(vectores):
             if pin.nombre not in v:
-                raise _bad(f"falta la entrada {pin.nombre}")
+                raise _bad(_m("dd.msi.falta_entrada", nombre=_v(pin.nombre)))
             x = v[pin.nombre]
             if isinstance(x, bool) or not isinstance(x, int) or not 0 <= x < 1 << pin.anchura:
-                raise _bad(f"{pin.nombre} tiene que ser un entero de 0 a {(1 << pin.anchura) - 1}")
+                raise _bad(_m("dd.msi.tiene_ser_entero_0", nombre=_v(pin.nombre), v=_v((1 << pin.anchura) - 1)))
             for k in range(len(ids)):
                 if (x >> k) & 1:
                     masks[k] |= 1 << j
@@ -1209,7 +1319,7 @@ def evaluar_lote(c: Componente, vectores: Sequence[Mapping[str, int]]) -> list[d
     vector de entradas (pin → entero). Simula las puertas, nada más. Solo combinacionales
     (con biestables, :func:`simular_ciclos`)."""
     if c.biestables:
-        raise _bad("el componente tiene biestables: simúlalo por ciclos (simular_ciclos)")
+        raise _bad(_m("dd.msi.componente_tiene_biestables_simulalo"))
     m = len(vectores)
     val = _cargar(c, vectores)
     _propagar(c, val, (1 << m) - 1)
@@ -1228,7 +1338,7 @@ def simular_ciclos(c: Componente, pasos: Sequence[Mapping[str, int]],
     if estado is not None:
         for q, v in estado.items():
             if q not in est or v not in (0, 1):
-                raise _bad(f"estado no válido para {q!r}")
+                raise _bad(_m("dd.msi.estado_no_valido", q=repr(q)))
             est[q] = v
     src = {(d, p): s for s, d, p in c.wires}
     out = []
@@ -1246,31 +1356,31 @@ def simular_ciclos(c: Componente, pasos: Sequence[Mapping[str, int]],
 def evaluar(c: Componente, **entradas: int) -> dict[str, int]:
     faltan = {p.nombre for p in c.entradas} - set(entradas)
     if faltan:
-        raise _bad(f"faltan entradas: {', '.join(sorted(faltan))}")
+        raise _bad(_m("dd.msi.faltan_entradas", v=_v(', '.join(sorted(faltan)))))
     return evaluar_lote(c, [entradas])[0]
 
 
 def extension(n: int, m: int, signo: bool = True) -> Componente:
     """Extensión de n a m bits (m > n): ``signo`` copia el bit de más peso de A en los bits
     altos (C2); si no, ceros. Solo cables y, sin signo, la constante 0."""
-    n = _entero(n, "los bits de entrada", 1, 31)
-    m = _entero(m, "los bits de salida", 2, 32)
+    n = _entero(n, _m("dd.msi.bits_entrada"), 1, 31)
+    m = _entero(m, _m("dd.msi.bits_salida"), 2, 32)
     if m <= n:
-        raise _bad("la salida tiene que ser más ancha que la entrada")
+        raise _bad(_m("dd.msi.salida_tiene_ser_mas"))
     if not isinstance(signo, bool):
-        raise _bad("signo: sí o no")
+        raise _bad(_m("dd.msi.signo_si_no_2"))
     r = _Red()
     a = r.entrada("A", n)
     alto = a[-1] if signo else r.const(0)
     r.salida("Y", a + [alto] * (m - n))
     return r.componente("SEXT", {"n": n, "m": m, "signo": signo}, [("A", n)], [("Y", m)],
-                        f"extensión {'con signo' if signo else 'con ceros'} de {n} a {m} bits")
+                        _m("dd.msi.a.extension_bits", v=_v(_m("dd.msi.a.signo") if signo else _m("dd.msi.a.ceros")), n=_v(n), m=_v(m)))
 
 
 def registro_scan(n: int) -> Componente:
     """Registro de exploración (scan) de n bits: en el flanco de subida de CLK, con TEST = 1
     carga D; con TEST = 0 desplaza hacia arriba (Q0 ← SIN, Qk ← Qk−1). SOUT = Q_{n−1}."""
-    n = _entero(n, "el número de bits", 1, 16)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 16)
     r = _Red()
     d = r.entrada("D", n)
     test = r.entrada("TEST", 1)[0]
@@ -1284,14 +1394,14 @@ def registro_scan(n: int) -> Componente:
     r.salida("Q", q)
     r.salida("SOUT", [q[-1]])
     return r.componente("SCAN", {"n": n}, [("D", n), ("TEST", 1), ("SIN", 1), ("CLK", 1)],
-                        [("Q", n), ("SOUT", 1)], f"registro de exploración de {n} bits")
+                        [("Q", n), ("SOUT", 1)], _m("dd.msi.registro_exploracion_bits", n=_v(n)))
 
 
 def contador(n: int) -> Componente:
     """Contador ascendente/descendente de n bits: en el flanco de subida de CLK, con
     RESET = 1 pasa a 0 (síncrono); si no, Q ← Q + 1 con UP = 1 y Q ← Q − 1 con UP = 0
     (módulo 2^n). Hecho con un sumador de rizado que suma 0…01 o 1…11."""
-    n = _entero(n, "el número de bits", 1, 32)
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 32)
     r = _Red()
     up = r.entrada("UP", 1)[0]
     reset = r.entrada("RESET", 1)[0]
@@ -1305,15 +1415,15 @@ def contador(n: int) -> Componente:
         r.d(q[k], r.y(nres, s[k]))
     r.salida("Q", q)
     return r.componente("COUNT", {"n": n}, [("UP", 1), ("RESET", 1), ("CLK", 1)], [("Q", n)],
-                        f"contador ascendente/descendente de {n} bits")
+                        _m("dd.msi.contador_ascendente_descendente_bits", n=_v(n)))
 
 
 def contador_carga(n: int, paso: int = 1) -> Componente:
     """Contador de n bits con paso y carga (como un contador de programa): en el flanco de
     subida de CLK, RESET = 1 lo pone a 0 (síncrono); si no, con CARGA = 1 toma D y con
     CARGA = 0 suma ``paso`` (módulo 2^n; 1 ≤ paso ≤ min(15, 2^n − 1))."""
-    n = _entero(n, "el número de bits", 1, 32)
-    paso = _entero(paso, "el paso", 1, min(15, (1 << n) - 1))
+    n = _entero(n, _m("dd.msi.a.numero_bits"), 1, 32)
+    paso = _entero(paso, _m("dd.msi.a.paso"), 1, min(15, (1 << n) - 1))
     r = _Red()
     d = r.entrada("D", n)
     carga = r.entrada("CARGA", 1)[0]
@@ -1327,7 +1437,7 @@ def contador_carga(n: int, paso: int = 1) -> Componente:
     r.salida("Q", q)
     return r.componente("COUNTLD", {"n": n, "paso": paso},
                         [("D", n), ("CARGA", 1), ("RESET", 1), ("CLK", 1)], [("Q", n)],
-                        f"contador de {n} bits con paso {paso} y carga")
+                        _m("dd.msi.contador_bits_paso_carga", n=_v(n), paso=_v(paso)))
 
 
 CATALOGO = {
@@ -1373,19 +1483,19 @@ def dividir_fijo(dividendo: str, divisor_: str) -> tuple[str, str]:
     cifras fraccionarias del dividendo. Hasta 9 bits por operando."""
     def leer(x: str, que: str) -> tuple[int, int, int]:
         if not isinstance(x, str) or not re.fullmatch(r"[01]+(\.[01]*)?", x.strip()):
-            raise _bad(f"{que}: binario con punto opcional, p. ej. 101.01")
+            raise _bad(_m("dd.msi.binario_punto_opcional_p", que=_v(que)))
         ent, _, fr = x.strip().partition(".")
         cifras = ent + fr
         return int(cifras, 2), len(cifras), len(fr)
-    d, nd, fd = leer(dividendo, "el dividendo")
-    v, nv, fv = leer(divisor_, "el divisor")
+    d, nd, fd = leer(dividendo, _m("dd.msi.a.dividendo"))
+    v, nv, fv = leer(divisor_, _m("dd.msi.a.divisor"))
     if fd < fv:
         d, nd, fd = d << (fv - fd), nd + fv - fd, fv
     if v == 0:
-        raise _bad("división por cero")
+        raise _bad(_m("dd.msi.division_cero"))
     n = max(nd, nv)
     if n > 9:
-        raise _bad("hasta 9 bits por operando")
+        raise _bad(_m("dd.msi.hasta_9_bits_operando"))
     o = evaluar(divisor(n), A=d, B=v)
     fq = fd - fv
 
@@ -1399,13 +1509,10 @@ def ayuda(tipo: str) -> str:
     """Ayuda de un tipo del catálogo para el editor: qué hace (la documentación del
     constructor), sus parámetros con los de ejemplo y los pines del ejemplo."""
     if tipo not in CATALOGO:
-        raise _bad(f"componente desconocido {tipo!r}")
+        raise _bad(_m("dd.msi.componente_desconocido", tipo=repr(tipo)))
     import inspect
     f = CATALOGO[tipo]
     doc = " ".join((f.__doc__ or "").split())
     c = f(**PLANTILLAS[tipo])
     pines = lambda ps: ", ".join(f"{p.nombre}[{p.anchura}]" for p in ps)
-    return (f"{tipo} — {doc}\nParámetros: {inspect.signature(f)}\n"
-            f"Ejemplo {PLANTILLAS[tipo]}: entradas {pines(c.entradas)}; "
-            f"salidas {pines(c.salidas)}; {c.num_puertas} puertas, "
-            f"{len(c.biestables)} biestables.")
+    return (_m("dd.msi.a.parametros_ejemplo_entradas_salidas", tipo=_v(tipo), doc=_v(doc), v=_v(inspect.signature(f)), v2=_v(PLANTILLAS[tipo]), v3=_v(pines(c.entradas)), v4=_v(pines(c.salidas)), num_puertas=_v(c.num_puertas), n=_v(len(c.biestables))))

@@ -161,7 +161,7 @@ def pin_pos(el: dict, pin: int) -> QPointF:
 def _drc_fallido(exc) -> tuple:
     """Si el DRC no puede terminar, un hallazgo de error que lo dice (no una lista vacía)."""
     from academic_core.domain.digital.drc import Hallazgo
-    msg = getattr(exc, "message", str(exc)).split(": ", 1)[-1]
+    msg = TX.error(exc, getattr(exc, "message", str(exc)).split(": ", 1)[-1])
     return (Hallazgo("error", "DRC-00", "*", TX.t("editor.no_pudo_comprobar_diseno", msg=msg),
                      TX.t("editor.revisa_circuito_mientras_tanto")),)
 
@@ -317,7 +317,7 @@ class DigitalEditorView(QWidget):
             self._findings = self.design.drc(aplanado=plano)
         except ValidationError as exc:
             self._findings = _drc_fallido(exc)          # falla cerrado: nunca «sin hallazgos»
-            self.hint.emit(str(exc))
+            self.hint.emit(TX.error(exc, str(exc)))
         self._update_live()
         self.drc_actualizado.emit()
         self.update()
@@ -346,7 +346,7 @@ class DigitalEditorView(QWidget):
             else:
                 self._live_values = self.design.evaluar(self.live_inputs)
         except ValidationError as exc:
-            self.hint.emit(TX.t("editor.modo_vivo_pausa") + str(exc).removeprefix("INVALID_DESIGN: "))
+            self.hint.emit(TX.t("editor.modo_vivo_pausa") + TX.error(exc, str(exc).removeprefix("INVALID_DESIGN: ")))
         self.vivo_actualizado.emit()
 
     @property
@@ -366,7 +366,7 @@ class DigitalEditorView(QWidget):
             result = fn(*args, **kw)
         except ValidationError as exc:
             self.design.restore(self.history.state)
-            self.hint.emit(str(exc).removeprefix("INVALID_DESIGN: "))
+            self.hint.emit(TX.error(exc, str(exc).removeprefix("INVALID_DESIGN: ")))
             self._refresh()
             return None
         self.history.push(label, self.design.snapshot())
@@ -1943,7 +1943,7 @@ class DigitalEditorPage(QWidget):
         hallazgos = self.canvas.ultimos_hallazgos
         for f in hallazgos[:500]:
             item = QListWidgetItem(f"{ {'error': '✘', 'aviso': '!', 'info': '·'}[f.gravedad]} "
-                                   f"{f.regla} {f.elemento}: {f.mensaje} — {f.arreglo}")
+                                   f"{f.regla} {f.elemento}: {TX.mensaje(f.mensaje)} — {TX.mensaje(f.arreglo)}")
             item.setData(Qt.ItemDataRole.UserRole, f)
             self.drc_list.addItem(item)
         if len(hallazgos) > 500:
@@ -2001,7 +2001,7 @@ class DigitalEditorPage(QWidget):
         try:
             key = self.service.register_design(self.canvas.design)
         except ValidationError as exc:
-            self.hint.setText(str(exc).removeprefix("INVALID_DESIGN: "))
+            self.hint.setText(TX.error(exc, str(exc).removeprefix("INVALID_DESIGN: ")))
             return None
         self.hint.setText(TX.t("editor.circuito_listo_eligelo_circuito"))
         self.applied.emit(key)
@@ -2026,7 +2026,7 @@ class DigitalEditorPage(QWidget):
             with open(path, "rb") as fh:
                 d = DigitalDesign.from_json(fh.read(4_000_000))
         except (ValidationError, OSError) as exc:
-            self.hint.setText(str(exc).removeprefix("INVALID_DESIGN: "))
+            self.hint.setText(TX.error(exc, str(exc).removeprefix("INVALID_DESIGN: ")))
             return None
         gx, gy = self.canvas._cursor
         return self.canvas.place_sub(d, d.name or "sub", int(gx), int(gy))
@@ -2050,7 +2050,7 @@ class DigitalEditorPage(QWidget):
         try:
             d = self.canvas.design.abrir(eid)
         except ValidationError as exc:
-            self.hint.setText(str(exc).removeprefix("INVALID_DESIGN: "))
+            self.hint.setText(TX.error(exc, str(exc).removeprefix("INVALID_DESIGN: ")))
             return None
         v = VentanaBloque(self.canvas, eid, d, self)
         self.ventanas = [x for x in self.ventanas if x.isVisible()] + [v]
@@ -2072,4 +2072,4 @@ class DigitalEditorPage(QWidget):
                 with open(path, "rb") as fh:
                     self.canvas.set_design(DigitalDesign.from_json(fh.read(4_000_000)))
             except (ValidationError, OSError) as exc:
-                self.hint.setText(str(exc).removeprefix("INVALID_DESIGN: "))
+                self.hint.setText(TX.error(exc, str(exc).removeprefix("INVALID_DESIGN: ")))

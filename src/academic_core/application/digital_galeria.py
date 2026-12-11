@@ -19,7 +19,23 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from academic_core.application.digital_design import DigitalDesign, default_stim
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.galeria.suma_tres_bits_acarreo": "Suma de tres bits con acarreo",
+    "app.galeria.seleccion_como_bus_2": "Selección como bus de 2 bits y etiquetas de red",
+    "app.galeria.acarreo_cascada_buses_3": "Acarreo en cascada con buses A[3:0], B[3:0], S[3:0]",
+    "app.galeria.no_hay_ningun_ejemplo": "no hay ningún ejemplo «{eid}»",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.galeria.a.habilitacion_e_bit_mas": "Con habilitación E; A es el bit de más peso",
+    "app.galeria.a.constante_1": "Con una constante 1",
+}
+registrar(TEXTOS)
 
 
 @dataclass(frozen=True)
@@ -220,27 +236,27 @@ def paridad() -> DigitalDesign:
 EJEMPLOS: tuple[Ejemplo, ...] = (
     Ejemplo("semisumador", "Semisumador", "S = A ⊕ B, Co = A·B", semisumador,
             lambda v: {"S": (v["A"] + v["B"]) & 1, "Co": (v["A"] + v["B"]) >> 1}),
-    Ejemplo("sumador_completo", "Sumador completo", "Suma de tres bits con acarreo",
+    Ejemplo("sumador_completo", "Sumador completo", _m("app.galeria.suma_tres_bits_acarreo"),
             sumador_completo,
             lambda v: {"S": (v["A"] + v["B"] + v["C"]) & 1, "Co": (v["A"] + v["B"] + v["C"]) >> 1}),
     Ejemplo("mux2", "Multiplexor 2 a 1", "Y = D_S", mux2,
             lambda v: {"Y": v["D1"] if v["S"] else v["D0"]}),
-    Ejemplo("mux4", "Multiplexor 4 a 1", "Selección como bus de 2 bits y etiquetas de red",
+    Ejemplo("mux4", "Multiplexor 4 a 1", _m("app.galeria.seleccion_como_bus_2"),
             mux4, lambda v: {"Y": v[f"D{_num(v, 'S', 2)}"]}),
-    Ejemplo("decodificador", "Decodificador 2 a 4", "Con habilitación E; A es el bit de más peso",
+    Ejemplo("decodificador", "Decodificador 2 a 4", _m("app.galeria.a.habilitacion_e_bit_mas"),
             decodificador,
             lambda v: {f"Y{k}": int(v["E"] == 1 and 2 * v["A"] + v["B"] == k) for k in range(4)}),
     Ejemplo("comparador", "Comparador de 2 bits", "A > B, A = B y A < B con buses", comparador,
             lambda v: {"GT": int(_num(v, "A", 2) > _num(v, "B", 2)),
                        "EQ": int(_num(v, "A", 2) == _num(v, "B", 2)),
                        "LT": int(_num(v, "A", 2) < _num(v, "B", 2))}),
-    Ejemplo("sumador4", "Sumador de 4 bits", "Acarreo en cascada con buses A[3:0], B[3:0], S[3:0]",
+    Ejemplo("sumador4", "Sumador de 4 bits", _m("app.galeria.acarreo_cascada_buses_3"),
             sumador4,
             lambda v: {**_bits("S", (_num(v, "A", 4) + _num(v, "B", 4) + v["C"]) & 15, 4),
                        "Co": (_num(v, "A", 4) + _num(v, "B", 4) + v["C"]) >> 4}),
     Ejemplo("gray4", "Binario a Gray (4 bits)", "G = B ⊕ (B >> 1)", gray4,
             lambda v: _bits("G", _num(v, "B", 4) ^ (_num(v, "B", 4) >> 1), 4)),
-    Ejemplo("paridad", "Paridad impar (4 bits)", "Con una constante 1", paridad,
+    Ejemplo("paridad", "Paridad impar (4 bits)", _m("app.galeria.a.constante_1"), paridad,
             lambda v: {"P": 1 - (v["A"] + v["B"] + v["C"] + v["D"]) % 2}),
 )
 
@@ -249,7 +265,7 @@ def ejemplo(eid: str) -> DigitalDesign:
     for e in EJEMPLOS:
         if e.id == eid:
             return e.construir()
-    raise ValidationError(f"INVALID_DESIGN: no hay ningún ejemplo «{eid}»")
+    raise _err(ValidationError, "INVALID_DESIGN", _m("app.galeria.no_hay_ningun_ejemplo", eid=_v(eid)))
 
 
 __all__ = ["EJEMPLOS", "Ejemplo", "ejemplo"]

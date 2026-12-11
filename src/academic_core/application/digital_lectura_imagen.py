@@ -33,10 +33,37 @@ from academic_core.domain.digital.boolean import (
 )
 from academic_core.domain.digital.boolean.equiv import Equivalencia, equivalencia
 from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import InfrastructureError
 from academic_core.infrastructure import vision as V
 
-ESTADO = "Reconocido automáticamente — revisa"
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.lectura_imagen.no_ve_rejilla_mapa": "no se ve la rejilla del mapa (las celdas tienen que estar recuadradas)",
+    "app.lectura_imagen.tabla_tiene_varias_salidas": "la tabla tiene varias salidas: di cuál se compara",
+    "app.lectura_imagen.dos_tablas_tienen_variables": "las dos tablas tienen variables distintas",
+    "app.lectura_imagen.expresion_usa_no_estan": "la expresión usa {v}, que no están en la tabla",
+    "app.lectura_imagen.no_hay_imagen": "no hay imagen",
+    "app.lectura_imagen.hacen_falta_cuatro_esquinas": "hacen falta cuatro esquinas",
+    "app.lectura_imagen.no_hay_imagen_2": "no hay imagen",
+    "app.lectura_imagen.imagen_pasa_50_mib": "la imagen pasa de 50 MiB",
+    "app.lectura_imagen.tipo_desconocido": "tipo desconocido: {tipo}",
+    "app.lectura_imagen.escribe_expresion": "escribe una expresión",
+    "app.lectura_imagen.hay_sin_nada_lado": "hay un «=» sin nada a un lado",
+    "app.lectura_imagen.tramo_no_misma_funcion": "el tramo {k} no es la misma función que el 1: corrige la lectura",
+    "app.lectura_imagen.mapa_no_ha_leido": "el mapa no se ha leído",
+    "app.lectura_imagen.mapa_esta_vacio": "el mapa está vacío",
+    "app.lectura_imagen.tabla_no_tiene_salida": "la tabla no tiene la salida {s}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.lectura_imagen.a.reconocido_automaticamente_revisa": "Reconocido automáticamente — revisa",
+    "app.lectura_imagen.a.tabla_no_puede_leer": "la tabla no se puede leer",
+    "app.lectura_imagen.a.mapa_no_puede_leer": "el mapa no se puede leer",
+}
+registrar(TEXTOS)
+
+ESTADO = _m("app.lectura_imagen.a.reconocido_automaticamente_revisa")
 _CUERPO = "01Xx-|"
 # una línea; si no se puede interpretar, «línea en bruto» como respaldo (lo que lea
 # el respaldo sale siempre con aviso: con él solo hubo lecturas basura sin marcar)
@@ -161,8 +188,7 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     if cancelacion is not None:
         cancelacion.comprobar()
     if len(rejilla) < 2 or len(rejilla[0]) < 2 or any(c is None for f in rejilla for c in f):
-        lec = L.LecturaKarnaugh(None, (), (), (), (), "no se ve la rejilla del mapa (las "
-                                "celdas tienen que estar recuadradas)", (), (), 0)
+        lec = L.LecturaKarnaugh(None, (), (), (), (), _m("app.lectura_imagen.no_ve_rejilla_mapa"), (), (), 0)
         return BorradorKarnaugh(lec, (), (), _sha(datos))
     _tramo(cancelacion, 10, 35)
     textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
@@ -234,9 +260,9 @@ def comparar(leido: BoolExpr | TruthTable, enunciado: str | BoolExpr | TruthTabl
             return x
         s = salida or (x.outputs[0] if len(x.outputs) == 1 else None)
         if s is None or s not in x.outputs:
-            raise ValueError("la tabla tiene varias salidas: di cuál se compara")
+            raise ValueError(_m("app.lectura_imagen.tabla_tiene_varias_salidas"))
         if nombres is not None and nombres != x.variables:
-            raise ValueError("las dos tablas tienen variables distintas")
+            raise ValueError(_m("app.lectura_imagen.dos_tablas_tienen_variables"))
         nombres = x.variables
         indif.update(x.dont_cares(s))
         return sop_canonica(x, s)
@@ -245,8 +271,7 @@ def comparar(leido: BoolExpr | TruthTable, enunciado: str | BoolExpr | TruthTabl
     if nombres is not None:
         faltan = (set(variables(a)) | set(variables(b))) - set(nombres)
         if faltan:
-            raise ValueError(f"la expresión usa {', '.join(sorted(faltan))}, que no "
-                             "están en la tabla")
+            raise ValueError(_m("app.lectura_imagen.expresion_usa_no_estan", v=_v(', '.join(sorted(faltan)))))
     return equivalencia(a, b, nombres=nombres, indiferentes=sorted(indif))
 
 
@@ -274,7 +299,7 @@ def falta() -> list[str]:
 def _gris(datos: bytes):
     V.exigir()
     if not isinstance(datos, (bytes, bytearray)) or not datos:
-        raise ValueError("no hay imagen")
+        raise ValueError(_m("app.lectura_imagen.no_hay_imagen"))
     return V.cargar(bytes(datos))
 
 
@@ -295,7 +320,7 @@ def corregir_perspectiva(datos: bytes, esquinas) -> bytes:
     """El cuadrilátero de las cuatro ``esquinas`` ``(x, y)`` pasa a ser un rectángulo."""
     pts = [(int(x), int(y)) for x, y in esquinas]
     if len(pts) != 4:
-        raise ValueError("hacen falta cuatro esquinas")
+        raise ValueError(_m("app.lectura_imagen.hacen_falta_cuatro_esquinas"))
     return V.a_png(_infra(V.enderezar, _gris(datos), pts))
 
 
@@ -321,12 +346,12 @@ def leer_imagen(datos: bytes, tipo: str, *, cancelacion: V.Cancelacion | None = 
     Devuelve un ``DisenoIncrustado``, un ``BorradorExpresion`` o un ``BorradorTabla``."""
     from academic_core.application import digital_marca_imagen as M
     if not isinstance(datos, (bytes, bytearray)) or not datos:
-        raise ValueError("no hay imagen")
+        raise ValueError(_m("app.lectura_imagen.no_hay_imagen_2"))
     if len(datos) > MAX_IMAGEN:
-        raise ValueError("la imagen pasa de 50 MiB")
+        raise ValueError(_m("app.lectura_imagen.imagen_pasa_50_mib"))
     lectores = {"expresion": leer_expresion, "tabla": leer_tabla, "karnaugh": leer_karnaugh}
     if tipo not in lectores:
-        raise ValueError(f"tipo desconocido: {tipo!r}")
+        raise ValueError(_m("app.lectura_imagen.tipo_desconocido", tipo=repr(tipo)))
     _tramo(cancelacion, 0, 10)
     r = M.leer(bytes(datos))
     if r is None:
@@ -349,17 +374,17 @@ def confirmar_expresion(texto: str) -> ExpresionConfirmada:
     import re
     partes = [t.strip() for t in re.split(r"(?<![<>=])=(?![>=])", texto or "")]
     if not partes or not partes[-1]:
-        raise ValueError("escribe una expresión")
+        raise ValueError(_m("app.lectura_imagen.escribe_expresion"))
     nombre = None
     if len(partes) >= 2 and L._NOMBRE.fullmatch(partes[0]):
         nombre, partes = partes[0], partes[1:]
     if any(not t for t in partes):
-        raise ValueError("hay un «=» sin nada a un lado")
+        raise ValueError(_m("app.lectura_imagen.hay_sin_nada_lado"))
     exprs = [parse_expr(t) for t in partes]
     for k, e in enumerate(exprs[1:], start=2):
         r = equivalencia(exprs[0], e)
         if r.equivalentes is not True:
-            raise ValueError(f"el tramo {k} no es la misma función que el 1: corrige la lectura")
+            raise ValueError(_m("app.lectura_imagen.tramo_no_misma_funcion", k=_v(k)))
     return ExpresionConfirmada(nombre, exprs[0], to_text(exprs[0]))
 
 
@@ -368,7 +393,7 @@ def confirmar_tabla(celdas) -> TruthTable:
     las mismas reglas, ya sin confianzas (la persona la ha revisado)."""
     lec = L.leer_tabla([[L.Celda(str(t)) for t in fila] for fila in celdas])
     if lec.tabla is None:
-        raise ValueError(lec.error or "la tabla no se puede leer")
+        raise ValueError(lec.error or _m("app.lectura_imagen.a.tabla_no_puede_leer"))
     return lec.tabla
 
 
@@ -377,7 +402,7 @@ def rejilla_karnaugh(lec: L.LecturaKarnaugh) -> list[list[str]]:
     primera fila y primera columna con los códigos, y las celdas."""
     t = lec.tabla
     if t is None:
-        raise ValueError("el mapa no se ha leído")
+        raise ValueError(_m("app.lectura_imagen.mapa_no_ha_leido"))
     orden = t.variables
     s = t.outputs[0]
     filas = [[f"{''.join(lec.columnas)} {''.join(lec.filas)}", *lec.codigos_columnas]]
@@ -396,12 +421,12 @@ def confirmar_karnaugh(celdas) -> TruthTable:
     códigos de las columnas y la columna de códigos de las filas."""
     filas = [[str(t) for t in f] for f in celdas]
     if not filas or not filas[0]:
-        raise ValueError("el mapa está vacío")
+        raise ValueError(_m("app.lectura_imagen.mapa_esta_vacio"))
     lec = L.leer_karnaugh([[L.Celda(t) for t in f] for f in filas],
                           [(2 * k, 2 * k + 1) for k in range(len(filas[0]))],
                           [(2 * r, 2 * r + 1) for r in range(len(filas))])
     if lec.tabla is None:
-        raise ValueError(lec.error or "el mapa no se puede leer")
+        raise ValueError(lec.error or _m("app.lectura_imagen.a.mapa_no_puede_leer"))
     return lec.tabla
 
 
@@ -409,7 +434,7 @@ def texto_karnaugh(t: TruthTable, salida: str | None = None) -> str:
     """``F(A,B,C) = Σm(…) + d(…)``: lo que entiende la pestaña «Karnaugh y síntesis»."""
     s = salida or t.outputs[0]
     if s not in t.outputs:
-        raise ValueError(f"la tabla no tiene la salida {s!r}")
+        raise ValueError(_m("app.lectura_imagen.tabla_no_tiene_salida", s=repr(s)))
     return f"{s}({','.join(t.variables)}) = {sigma_texto(t.minterms(s), t.dont_cares(s))}"
 
 

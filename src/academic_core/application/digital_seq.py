@@ -38,7 +38,9 @@ from academic_core.domain.digital.mensajes import (
     lista,
     registrar,
 )
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.digital.seq import asincrono as A
 from academic_core.domain.digital.seq import biestables as B
 from academic_core.domain.digital.seq import fsm as F
@@ -390,6 +392,9 @@ TEXTOS = {
                             "CLK = 1 queda capturado en el maestro aunque desaparezca antes de "
                             "bajar el reloj.",
     "app.seq.b.me.igual": "Con estas entradas el de puertas y el de flanco de bajada coinciden.",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "app.seq.a.traza_e0_verificacion_reproduccion": "Traza E0 {operation} · {v}… · verificación {value} · reproducción {rep}",
+    # añadidas con el convertidor (DL-13 corte 21)
 }
 registrar(TEXTOS)
 
@@ -596,8 +601,8 @@ def minimizacion(texto: str) -> tuple[str, str]:
     mi = F.minimizar(m)
     ti = F.tabla_implicacion(m)
     lin = [_m("app.seq.f.min.particiones")] + [junto("  ", p) for p in mi.pasos]
-    lin += ["", _m("app.seq.f.min.implicacion")] + [junto("  ", p) for p in ti.pasos]
-    lin += ["", _m("app.seq.f.min.pares")]
+    lin += ['', _m("app.seq.f.min.implicacion")] + [junto('  ', p) for p in ti.pasos]
+    lin += ['', _m("app.seq.f.min.pares")]
     est = list(m.estados)
     if len(est) <= 16:
         for i in range(1, len(est)):
@@ -611,8 +616,7 @@ def minimizacion(texto: str) -> tuple[str, str]:
         lin.append(_m("app.seq.f.min.grande"))
     clases_t = sorted(tuple(c) for c in F.clases_desde_pares(m.estados, ti.equivalentes))
     coinciden = clases_t == sorted(tuple(c) for c in mi.clases)
-    lin += ["", _m("app.seq.f.min.clases", marca="✔" if coinciden else "✘",
-                   c=" ".join("{" + ", ".join(c) + "}" for c in mi.clases))]
+    lin += ['', _m("app.seq.f.min.clases", marca='✔' if coinciden else '✘', c=' '.join('{' + ', '.join(c) + '}' for c in mi.clases))]
     cx = F.distinguir(m, mi.reducida)
     lin.append(_m("app.seq.f.min.reducida_ok") if cx is None
                else _m("app.seq.f.min.reducida_no", cx=str(cx)))
@@ -654,13 +658,10 @@ def sintesis(texto: str, codificacion: str = "binario", biestable: str = "D",
         celdas.append((fila.codigo, m.texto_comb(fila.comb), "→", fila.siguiente,
                        fila.salida or "—", "|", exc))
     lin.append(Tabla(cab, celdas, ">>><><<", "\n".join(viejo), sep=" ", sangria="  "))
-    lin += ["", _m("app.seq.f.sin.ecuaciones")]
+    lin += ['', _m("app.seq.f.sin.ecuaciones")]
     ecs = {f: S.ecuacion_texto(e) for f, e in s.ecuaciones.items()}
     lin += [f"  {f} = {t}" for f, t in ecs.items()]
-    lin += ["", (_m("app.seq.f.sin.verif_ok") if v.ok
-                 else _m("app.seq.f.sin.verif_no", d=str(v.discrepancias[:3]))),
-            (_m("app.seq.f.sin.equiv_ok") if v.equivalente
-             else _m("app.seq.f.sin.equiv_no", cx=str(v.contraejemplo)))]
+    lin += ['', _m("app.seq.f.sin.verif_ok") if v.ok else _m("app.seq.f.sin.verif_no", d=str(v.discrepancias[:3])), _m("app.seq.f.sin.equiv_ok") if v.equivalente else _m("app.seq.f.sin.equiv_no", cx=str(v.contraejemplo))]
     rec = S.recuperacion(s)
     if rec:
         lin.append("")
@@ -767,8 +768,7 @@ def por_que(texto: str, codificacion: str = "binario", biestable: str = "D",
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
         lin.append(f"{marca} {e.check.what}" + (f" ({e.check.detail})" if e.check.detail else ""))
-    lin.append(f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · verificación "
-               f"{tr.verification.status.value} · reproducción {rep}")
+    lin.append(_m("app.seq.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
     return PorQueVista(tr, "\n".join(lin), rep)
 
 
@@ -930,9 +930,9 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
             h0[reloj] = reposo
             v0 = d2.evaluar_secuencial([h0])
             v1 = d2.evaluar_secuencial([h0, {**h0, reloj: pulso}])
-            nuevo = "".join(leer(v1[f], _m("app.seq.c.que.desde", f=f, b=bits)) for f in ffs)
+            nuevo = _Compuesto((leer(v1[f], _m("app.seq.c.que.desde", f=f, b=bits)) for f in ffs), "")
             sig[(bits, comb)] = nuevo
-            sal[(bits, comb)] = "".join(leer(v0[o], _m("app.seq.c.que.en", o=o, b=bits)) for o in salidas)
+            sal[(bits, comb)] = _Compuesto((leer(v0[o], _m("app.seq.c.que.en", o=o, b=bits)) for o in salidas), "")
             if nuevo not in vistos:
                 vistos.add(nuevo)
                 pendientes.append(nuevo)
@@ -1771,11 +1771,9 @@ def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
         lin.append(_m("app.seq.t.r.min_no_hay", msg=inf.motivo))
     if inf.setup:
         lin.append(_m("app.seq.t.r.setup_cab"))
-        lin += [_m("app.seq.t.r.setup", o=r.origen, d=r.destino, v=c(r.valor), det=r.detalle)
-                for r in inf.setup]
+        lin += [_m("app.seq.t.r.setup", o=r.origen, d=r.destino, v=c(r.valor), det=r.detalle) for r in inf.setup]
         lin.append(_m("app.seq.t.r.hold_cab"))
-        lin += [_m("app.seq.t.holgura_ok" if r.valor >= 0 else "app.seq.t.holgura_mal",
-                   o=r.origen, d=r.destino, h=c(r.valor)) for r in inf.hold]
+        lin += [_m("app.seq.t.holgura_ok" if r.valor >= 0 else "app.seq.t.holgura_mal", o=r.origen, d=r.destino, h=c(r.valor)) for r in inf.hold]
     if per is not None and inf.setup:
         peor = max(r.valor for r in inf.setup)
         lin.append(_m("app.seq.t.r.con_t_ok" if per >= peor else "app.seq.t.r.con_t_mal",
@@ -1818,7 +1816,7 @@ def tablas_biestable(tipo: str) -> str:
     lin = [_m("app.seq.b.bie.titulo", t=t), _m("app.seq.b.bie.caracteristica"),
            Tabla(list(pines) + ["Q", "Q⁺"], filas, "<" * (len(pines) + 2), "\n".join(viejo),
                  sep=" ", sangria="  ")]
-    lin += [_m("app.seq.b.bie.excitacion"), "  Q  Q⁺  " + " ".join(pines)]
+    lin += [_m("app.seq.b.bie.excitacion"), '  Q  Q⁺  ' + ' '.join(pines)]
     for q, qs, exc in B.tabla_excitacion(t):
         lin.append(f"  {q}  {qs}   " + " ".join("X" if exc[p] is None else str(exc[p]) for p in pines))
     return lineas(lin)

@@ -1333,37 +1333,94 @@ ES.update({f"diagnostico_fsm.{k}": v for k, v in _diagnostico().items()})
 
 #: mensajes del dominio con sus datos aparte (DL-13 corte 18, ``domain/digital/mensajes.py``):
 #: los módulos que registran plantillas se importan aquí para que el catálogo las tenga todas
-from academic_core.application import digital_calc as _app_calc  # noqa: F401
-from academic_core.application import digital_seq as _app_seq  # noqa: F401
+import importlib
+
 from academic_core.domain.digital import mensajes as _MSG
-from academic_core.domain.digital.calc import bases as _bases  # noqa: F401
-from academic_core.domain.digital.calc import codigos as _codigos  # noqa: F401
-from academic_core.domain.digital.calc import comun as _comun  # noqa: F401
-from academic_core.domain.digital.calc import enteros as _enteros  # noqa: F401
-from academic_core.domain.digital.calc import ieee754 as _ieee754  # noqa: F401
-from academic_core.domain.digital.calc import lineas as _lineas  # noqa: F401
-from academic_core.domain.digital.calc import (
-    multiplicacion as _multiplicacion,  # noqa: F401
+
+#: todo módulo con ``registrar(TEXTOS)`` (lo comprueba ``tests/test_dl13_mensajes.py``)
+MODULOS_CON_PLANTILLAS = (
+    "academic_core.application.digital_calc",
+    "academic_core.application.digital_design",
+    "academic_core.application.digital_ejercicios",
+    "academic_core.application.digital_ejercicios_seq",
+    "academic_core.application.digital_externos",
+    "academic_core.application.digital_galeria",
+    "academic_core.application.digital_informe",
+    "academic_core.application.digital_intercambio",
+    "academic_core.application.digital_lab",
+    "academic_core.application.digital_lectura_imagen",
+    "academic_core.application.digital_marca_imagen",
+    "academic_core.application.digital_proyectos",
+    "academic_core.application.digital_seq",
+    "academic_core.application.digital_service",
+    "academic_core.domain.digital.adaptativo",
+    "academic_core.domain.digital.boolean.bdd",
+    "academic_core.domain.digital.boolean.canonical",
+    "academic_core.domain.digital.boolean.equiv",
+    "academic_core.domain.digital.boolean.espresso",
+    "academic_core.domain.digital.boolean.expr",
+    "academic_core.domain.digital.boolean.hazards",
+    "academic_core.domain.digital.boolean.kmap",
+    "academic_core.domain.digital.boolean.laws",
+    "academic_core.domain.digital.boolean.multinivel",
+    "academic_core.domain.digital.boolean.parse",
+    "academic_core.domain.digital.boolean.qm",
+    "academic_core.domain.digital.boolean.rewrite",
+    "academic_core.domain.digital.boolean.sat",
+    "academic_core.domain.digital.boolean.simplify",
+    "academic_core.domain.digital.boolean.synth",
+    "academic_core.domain.digital.boolean.techmap",
+    "academic_core.domain.digital.boolean.truth",
+    "academic_core.domain.digital.calc.bases",
+    "academic_core.domain.digital.calc.codigos",
+    "academic_core.domain.digital.calc.comun",
+    "academic_core.domain.digital.calc.enteros",
+    "academic_core.domain.digital.calc.ieee754",
+    "academic_core.domain.digital.calc.lineas",
+    "academic_core.domain.digital.calc.multiplicacion",
+    "academic_core.domain.digital.calc.varias",
+    "academic_core.domain.digital.circuit_expr",
+    "academic_core.domain.digital.conceptos",
+    "academic_core.domain.digital.control",
+    "academic_core.domain.digital.digital2.analisis",
+    "academic_core.domain.digital.digital2.carreras",
+    "academic_core.domain.digital.digital2.motor",
+    "academic_core.domain.digital.digital2.pasos",
+    "academic_core.domain.digital.digital2.puente",
+    "academic_core.domain.digital.digital2.valores",
+    "academic_core.domain.digital.digital2.vcd",
+    "academic_core.domain.digital.drc",
+    "academic_core.domain.digital.ejercicios",
+    "academic_core.domain.digital.ejercicios_seq",
+    "academic_core.domain.digital.esquema",
+    "academic_core.domain.digital.formatos.blif",
+    "academic_core.domain.digital.formatos.pla",
+    "academic_core.domain.digital.formatos.tabla_csv",
+    "academic_core.domain.digital.generador",
+    "academic_core.domain.digital.json_seguro",
+    "academic_core.domain.digital.lectura",
+    "academic_core.domain.digital.msi",
+    "academic_core.domain.digital.msi_retardos",
+    "academic_core.domain.digital.seq.asincrono",
+    "academic_core.domain.digital.seq.biestables",
+    "academic_core.domain.digital.seq.bloques",
+    "academic_core.domain.digital.seq.circuito",
+    "academic_core.domain.digital.seq.fsm",
+    "academic_core.domain.digital.seq.maestro_esclavo",
+    "academic_core.domain.digital.seq.memorias",
+    "academic_core.domain.digital.seq.metaestabilidad",
+    "academic_core.domain.digital.seq.plantillas",
+    "academic_core.domain.digital.seq.registros",
+    "academic_core.domain.digital.seq.sintesis",
+    "academic_core.domain.digital.seq.sta",
+    "academic_core.domain.digital.seq.temporizacion",
+    "academic_core.domain.digital.seq.texto",
+    "academic_core.domain.digital.testability",
+    "academic_core.domain.digital.testbench",
+    "academic_core.domain.digital.visores",
 )
-from academic_core.domain.digital.calc import varias as _varias  # noqa: F401
-from academic_core.domain.digital.seq import asincrono as _asincrono  # noqa: F401
-from academic_core.domain.digital.seq import biestables as _biestables  # noqa: F401
-from academic_core.domain.digital.seq import bloques as _bloques  # noqa: F401
-from academic_core.domain.digital.seq import circuito as _circuito  # noqa: F401
-from academic_core.domain.digital.seq import fsm as _fsm  # noqa: F401
-from academic_core.domain.digital.seq import (
-    maestro_esclavo as _maestro_esclavo,  # noqa: F401
-)
-from academic_core.domain.digital.seq import memorias as _memorias  # noqa: F401
-from academic_core.domain.digital.seq import metaestabilidad as _meta  # noqa: F401
-from academic_core.domain.digital.seq import plantillas as _plantillas  # noqa: F401
-from academic_core.domain.digital.seq import registros as _registros  # noqa: F401
-from academic_core.domain.digital.seq import sintesis as _sintesis  # noqa: F401
-from academic_core.domain.digital.seq import sta as _sta  # noqa: F401
-from academic_core.domain.digital.seq import (
-    temporizacion as _temporizacion,  # noqa: F401
-)
-from academic_core.domain.digital.seq import texto as _texto  # noqa: F401
+for _mod in MODULOS_CON_PLANTILLAS:
+    importlib.import_module(_mod)
 
 ES.update({f"mensaje.{k}": v for k, v in _MSG.PLANTILLAS.items()})
 
@@ -1448,6 +1505,17 @@ def mensaje(x) -> str:
     return t(f"mensaje.{x.clave}", **campos) if campos else t(f"mensaje.{x.clave}")
 
 
+def error(exc: BaseException, defecto: str | None = None) -> str:
+    """El mensaje de un error del dominio para mostrarlo: si lo dio con plantilla
+    (``detalle``, ver ``mensajes.con_detalle``), en el idioma en uso y con los números de la
+    región; si no, ``defecto`` o el mensaje sin su código (``INVALID_EXPR: …`` → ``…``)."""
+    detalle = getattr(exc, "detalle", None)
+    if detalle is not None:
+        return mensaje(detalle)
+    if defecto is not None:
+        return defecto
+    return (getattr(exc, "message", None) or str(exc)).split(": ", 1)[-1]
+
 def usar(idioma: str) -> None:
     """Elige el idioma; tiene que tener todas las claves del español."""
     if idioma not in TEXTOS:
@@ -1467,4 +1535,4 @@ def faltan(idioma: str) -> set[str]:
     return set(ES) - set(TEXTOS.get(idioma, {}))
 
 
-__all__ = ["ES", "TEXTOS", "faltan", "idioma", "mensaje", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar"]
+__all__ = ["ES", "TEXTOS", "error", "faltan", "idioma", "mensaje", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar"]

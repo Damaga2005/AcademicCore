@@ -62,6 +62,85 @@ from fractions import Fraction
 from academic_core.domain.digital.boolean import BoolExpr, parse_expr, variables
 from academic_core.domain.digital.boolean.equiv import equivalencia
 from academic_core.domain.digital.boolean.truth import TruthTable
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.lectura.imagen_no_tiene_tinta": "la imagen no tiene tinta (lo que lea el OCR sería inventado)",
+    "dd.lectura.no_ha_reconocido_ningun": "no se ha reconocido ningún carácter",
+    "dd.lectura.ocr_devolvio_como_solo": "el OCR devolvió «{t}» como un solo carácter",
+    "dd.lectura.caracter_no_reconocido_como": "carácter no reconocido como notación booleana: «{t}»",
+    "dd.lectura.hay_barras_negacion_no": "hay barras de negación y no se puede situar cada una: el OCR leyó {n} caracteres y la imagen tiene {n2} símbolos",
+    "dd.lectura.ocr_leyo_caracteres_imagen": "el OCR leyó {n} caracteres y la imagen tiene {n2} símbolos: puede sobrar o faltar alguno",
+    "dd.lectura.hay_trazos_mucho_mas": "hay trazos mucho más grandes que el texto (¿el borde de la hoja, un marco?): recorta la imagen o marca sus esquinas",
+    "dd.lectura.leida_como_su_tamano": "«{t}» leída como «*» (por su tamaño)",
+    "dd.lectura.demasiado_pequena_ser_mayuscula": "«{t}» demasiado pequeña para ser una mayúscula o una cifra",
+    "dd.lectura.no_esta_sobre_linea": "«{t}» no está sobre la línea del texto",
+    "dd.lectura.tiene_alto_mayuscula": "«{t}» tiene el alto de una mayúscula",
+    "dd.lectura.barra_tapa_solo_parte": "una barra tapa solo una parte de «{v}»",
+    "dd.lectura.barra_cubre_caracteres_no": "una barra cubre caracteres que no están seguidos",
+    "dd.lectura.dos_barras_cruzan_sin": "dos barras se cruzan sin anidarse",
+    "dd.lectura.dos_barras_iguales_mismo": "dos barras iguales en el mismo sitio",
+    "dd.lectura.no_ha_podido_comprobar": "no se ha podido comprobar que el tramo {v} sea igual al 1",
+    "dd.lectura.tramo_no_igual_1": "el tramo {v} no es igual al 1 (difieren con {v2}): revisa la lectura",
+    "dd.lectura.usa_no_estan": "usa {v}, que no están en {nombre}",
+    "dd.lectura.no_hay_lecturas_cotejar": "no hay lecturas que cotejar",
+    "dd.lectura.dos_lecturas_ocr_no": "dos lecturas del OCR no coinciden: «{mejor}» y «{otras}»",
+    "dd.lectura.solo_lecturas_ocr_pudo": "solo una de las lecturas del OCR se pudo interpretar ({error})",
+    "dd.lectura.hacen_falta_cabecera_menos": "hacen falta la cabecera y al menos dos filas",
+    "dd.lectura.cabecera_tiene_nombrar_menos": "la cabecera tiene que nombrar al menos dos columnas",
+    "dd.lectura.linea_no_cae_bajo": "línea {n}: «{texto}» no cae bajo ninguna columna",
+    "dd.lectura.linea_dos_cosas_bajo": "línea {n}: dos cosas bajo la columna «{texto}»",
+    "dd.lectura.hacen_falta_cabecera_menos_2": "hacen falta la cabecera y al menos dos filas",
+    "dd.lectura.filas_no_tienen_todas": "las filas no tienen todas el mismo número de columnas",
+    "dd.lectura.cabecera_no_nombre_senal": "la cabecera «{nombre}» no es un nombre de señal",
+    "dd.lectura.cabecera_repite_nombre": "la cabecera repite un nombre",
+    "dd.lectura.fila_columna_hay_algo": "fila {r}, columna {v}: hay algo escrito que no se ha podido leer",
+    "dd.lectura.fila_ocr_lee_forma": "fila {r}, {v}: el OCR lee {v2} y la forma no es la de un {v3} ({v4} huecos)",
+    "dd.lectura.filas_tabla_completa_k": "{n} filas: una tabla completa de k entradas tiene 2^k filas y al menos una columna de salida",
+    "dd.lectura.fila_columnas_entrada_tienen": "fila {r}: las {k} columnas de entrada tienen que ser 0 o 1",
+    "dd.lectura.hay_combinaciones_entrada_repetidas": "hay combinaciones de entrada repetidas",
+    "dd.lectura.fila_columna_celda_vacia": "fila {r}, columna {v}: celda vacía",
+    "dd.lectura.hacen_falta_letras_junto": "hacen falta {k} letras junto a las {que} y hay {n}",
+    "dd.lectura.dos_letras_iguales_mismo": "dos letras iguales en el mismo lado",
+    "dd.lectura.rejilla_mapa_no_rectangular": "la rejilla del mapa no es rectangular",
+    "dd.lectura.faltan_posiciones_filas_columnas": "faltan las posiciones de filas o columnas",
+    "dd.lectura.rotulo_leido_como": "rótulo «{t}» leído como «{limpio}»",
+    "dd.lectura.esquina_mapa_no_dice": "la esquina del mapa no dice las variables de filas y columnas («AB» y «C»)",
+    "dd.lectura.dos_codigos_sobre_columna": "dos códigos sobre la columna {v}",
+    "dd.lectura.dos_codigos_junto_fila": "dos códigos junto a la fila {v}",
+    "dd.lectura.no_ve_variables_van": "no se ve qué variables van en las filas y en las columnas (un rótulo como «AB» junto a cada lado)",
+    "dd.lectura.no_ven_rotulos_mapa": "no se ven los rótulos del mapa: ",
+    "dd.lectura.variables_deducidas_donde_estan": "variables deducidas de dónde están las letras (corchetes): compruébalo",
+    "dd.lectura.variable_esta_vez_filas": "una variable está a la vez en filas y columnas o repetida",
+    "dd.lectura.codigos_no_son_codigo": "los códigos de las {eje} ({v}) no son un código Gray de {n} variables",
+    "dd.lectura.mapa_no_tiene_tantas": "el mapa no tiene tantas filas y columnas como códigos",
+    "dd.lectura.solo_mapas_2_4": "solo mapas de 2 a 4 variables",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.lectura.a.pequena_alta": "«{t}» pequeña y alta → «*»",
+    "dd.lectura.a.media_altura": "«'» a media altura → «*»",
+    "dd.lectura.a.no_esta_arriba": "«'» no está arriba: ",
+    "dd.lectura.a.no_negacion": "no es una negación",
+    "dd.lectura.a.hay_sin_nada_lado": "hay un «=» sin nada a un lado",
+    "dd.lectura.a.fila_columna_no_0": "fila {r}, columna {v}: «{v2}» no es 0, 1 ni X",
+    "dd.lectura.a.hay_codigos_00_01": "hay códigos (00, 01…) solo en parte de las filas o columnas",
+    "dd.lectura.a.celda_vacia": "celda vacía",
+    "dd.lectura.a.fila_columna": "fila {v}, columna {v2}: {motivo}",
+    "dd.lectura.a.fila_columna_2": "fila {v}, columna {v2}: {cambio}",
+    "dd.lectura.a.fila_columna_3": "fila {v}, columna {v2}: «{v3}» ({confianza} %)",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.lectura.b.tramo": "tramo {k}: ",
+    "dd.lectura.b.cabecera": "cabecera «{texto}» ({confianza} %)",
+    "dd.lectura.b.fila": "fila {r}, {v}: {cambio}",
+    "dd.lectura.b.fila_2": "fila {r}, {v}: «{v2}» ({confianza} %)",
+    "dd.lectura.b.rotulo": "rótulo «{texto}» ({confianza} %)",
+    "dd.lectura.b.rotulo_2": "rótulo «{t}» → «{limpio}»",
+    "dd.lectura.b.esquina": "esquina «{texto}» ({confianza} %)",
+}
+registrar(TEXTOS)
 
 UMBRAL_CONFIANZA = 80        # % entero; por debajo, el elemento se marca como dudoso (ámbar)
 
@@ -262,10 +341,10 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     textos: list[str] = []
     tramos: list[tuple[int, int, Componente]] = []
     if componentes is not None and not componentes:
-        return falla("la imagen no tiene tinta (lo que lea el OCR sería inventado)")
+        return falla(_m("dd.lectura.imagen_no_tiene_tinta"))
     componentes = componentes or ()
     if not gs:
-        return falla("no se ha reconocido ningún carácter")
+        return falla(_m("dd.lectura.no_ha_reconocido_ningun"))
     conf = min(g.confianza for g in gs)
     dudosos = [f"«{g.texto}» ({g.confianza:.0f} %)" for g in gs if g.confianza < umbral]
     # normalizar grafías
@@ -273,13 +352,13 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     for i, g in enumerate(gs):
         t = g.texto.strip()
         if len(t) != 1:
-            return falla(f"el OCR devolvió «{t}» como un solo carácter", conf=conf,
+            return falla(_m("dd.lectura.ocr_devolvio_como_solo", t=_v(t)), conf=conf,
                          dudosos=dudosos, donde=(i,))
         if t in _SIGNOS:
             cambios.append(f"«{t}» → «{_SIGNOS[t]}»")
             t = _SIGNOS[t]
         if not (t.isalnum() and t.isascii()) and t not in _PERMITIDOS:
-            return falla(f"carácter no reconocido como notación booleana: «{t}»",
+            return falla(_m("dd.lectura.caracter_no_reconocido_como", t=_v(t)),
                          conf=conf, dudosos=dudosos, cambios=cambios, donde=(i,))
         textos.append(t)
     # barras y posición de cada glifo
@@ -290,20 +369,16 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
         if barras:
             # sin el emparejamiento no se sabe qué tapa cada barra: las cajas por carácter
             # del OCR no sirven para eso (medido: una «B» de 160 px bajo una barra)
-            return falla(f"hay barras de negación y no se puede situar cada una: el OCR "
-                         f"leyó {len(gs)} caracteres y la imagen tiene {len(columnas)} "
-                         f"símbolos", nbar=len(barras), conf=conf, dudosos=dudosos,
+            return falla(_m("dd.lectura.hay_barras_negacion_no", n=_v(len(gs)), n2=_v(len(columnas))), nbar=len(barras), conf=conf, dudosos=dudosos,
                          cambios=cambios)
-        avisos.append(f"el OCR leyó {len(gs)} caracteres y la imagen tiene "
-                      f"{len(columnas)} símbolos: puede sobrar o faltar alguno")
+        avisos.append(_m("dd.lectura.ocr_leyo_caracteres_imagen", n=_v(len(gs)), n2=_v(len(columnas))))
     elif componentes:
         # un símbolo de la imagen mucho más alto que cualquier carácter del OCR no es
         # texto: el canto de la hoja, un marco… (medido en fotos sin recortar: tapa una
         # barra de negación y la lectura sale sin ella)
         alto_ocr = max(g.y1 - g.y0 for g in gs)
         if any(y1 - y0 > 2 * alto_ocr for _x0, y0, _x1, y1 in columnas):
-            avisos.append("hay trazos mucho más grandes que el texto (¿el borde de la "
-                          "hoja, un marco?): recorta la imagen o marca sus esquinas")
+            avisos.append(_m("dd.lectura.hay_trazos_mucho_mas"))
         gs = [Glifo(g.texto, x0, y0, x1, y1, g.confianza, g.palabra)
               for g, (x0, y0, x1, y1) in zip(gs, columnas)]
         mayus = [g.y1 - g.y0 for g, t in zip(gs, textos) if t.isupper()]
@@ -317,12 +392,11 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
                 # una «mayúscula» o una cifra de menos del 75 % de alto de las mayúsculas
                 # no lo es (medido: un «*» de 64 % leído «7»)
                 if Fraction(g.y0 + g.y1, 2) < medio and t in _COMO_ASTERISCO:
-                    cambios.append(f"«{t}» pequeña y alta → «*»")
-                    dudosos.append(f"«{t}» leída como «*» (por su tamaño)")
+                    cambios.append(_m("dd.lectura.a.pequena_alta", t=_v(t)))
+                    dudosos.append(_m("dd.lectura.leida_como_su_tamano", t=_v(t)))
                     textos[i] = "*"
                 else:
-                    dudosos.append(f"«{t}» demasiado pequeña para ser una mayúscula o "
-                                   "una cifra")
+                    dudosos.append(_m("dd.lectura.demasiado_pequena_ser_mayuscula", t=_v(t)))
                 marcados.add(i)
             # lo que no es signo tiene que apoyarse en la línea base (la de las mayúsculas)
             # y una minúscula sin trazo hacia arriba no mide lo que una mayúscula (medido
@@ -336,26 +410,26 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
                     # girado y enderezado leído «A'B̄» con 88 %, sin otra señal)
                     medio_ = 3 * (g.y0 + g.y1 - 2 * techo) < 4 * alto
                     if medio_:
-                        cambios.append("«'» a media altura → «*»")
+                        cambios.append(_m("dd.lectura.a.media_altura"))
                         textos[i] = "*"
-                    dudosos.append("«'» no está arriba: " + ("¿un «·»?" if medio_ else
-                                                            "no es una negación"))
+                    dudosos.append(_junto(_m("dd.lectura.a.no_esta_arriba"), "¿un «·»?" if medio_ else
+                                                            _m("dd.lectura.a.no_negacion")))
                     marcados.add(i)
                     continue
                 if i in marcados or not t.isalnum():
                     continue
                 if 4 * (base - g.y1) > alto:
-                    dudosos.append(f"«{t}» no está sobre la línea del texto")
+                    dudosos.append(_m("dd.lectura.no_esta_sobre_linea", t=_v(t)))
                     marcados.add(i)
                 elif t in _MINUSCULA_BAJA and 20 * (g.y1 - g.y0) >= 17 * alto:
-                    dudosos.append(f"«{t}» tiene el alto de una mayúscula")
+                    dudosos.append(_m("dd.lectura.tiene_alto_mayuscula", t=_v(t)))
                     marcados.add(i)
     for b in barras:
         cubiertos = []
         for i, g in enumerate(gs):
             f = _cubre(b, g)
             if _CUARTO < f < _TRES_CUARTOS:
-                return falla(f"una barra tapa solo una parte de «{textos[i]}»",
+                return falla(_m("dd.lectura.barra_tapa_solo_parte", v=_v(textos[i])),
                              nbar=len(barras), conf=conf, dudosos=dudosos, cambios=cambios,
                              donde=(i,))
             if f >= _TRES_CUARTOS:
@@ -363,7 +437,7 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
         if not cubiertos:
             continue                    # una raya suelta que no cubre nada: no es barra
         if cubiertos != list(range(cubiertos[0], cubiertos[-1] + 1)):   # defensa (ver pruebas)
-            return falla("una barra cubre caracteres que no están seguidos",
+            return falla(_m("dd.lectura.barra_cubre_caracteres_no"),
                          nbar=len(barras), conf=conf, dudosos=dudosos, cambios=cambios)
         tramos.append((cubiertos[0], cubiertos[-1], b))
     for a in tramos:
@@ -374,10 +448,10 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
             separados = i1 < j0 or j1 < i0
             anidados = (i0 <= j0 and j1 <= i1) or (j0 <= i0 and i1 <= j1)
             if not (separados or anidados):
-                return falla("dos barras se cruzan sin anidarse", nbar=len(tramos),
+                return falla(_m("dd.lectura.dos_barras_cruzan_sin"), nbar=len(tramos),
                              conf=conf, dudosos=dudosos, cambios=cambios)
             if (i0, i1) == (j0, j1) and a[2].y0 == b[2].y0:
-                return falla("dos barras iguales en el mismo sitio", nbar=len(tramos),
+                return falla(_m("dd.lectura.dos_barras_iguales_mismo"), nbar=len(tramos),
                              conf=conf, dudosos=dudosos, cambios=cambios)
     # escribir: cada barra abre «(» antes de su primer glifo y cierra «)'» tras el último;
     # el orden da igual (todas las aperturas son «(» y todos los cierres, «)'»)
@@ -397,28 +471,27 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     if len(trozos) >= 2 and _NOMBRE.fullmatch(trozos[0]):
         nombre, trozos = trozos[0], trozos[1:]
     if any(not t for t in trozos):
-        return falla("hay un «=» sin nada a un lado", texto, len(tramos), cambios, dudosos,
+        return falla(_m("dd.lectura.a.hay_sin_nada_lado"), texto, len(tramos), cambios, dudosos,
                      conf)
     exprs = []
     for k, t in enumerate(trozos, start=1):
         try:
             exprs.append(parse_expr(t))
         except ValueError as ex:        # BoolParseError es ValidationError → ValueError
-            donde = f"tramo {k}: " if len(trozos) > 1 else ""
+            donde = _m("dd.lectura.b.tramo", k=_v(k)) if len(trozos) > 1 else ""
             return falla(donde + str(ex).split(": ", 1)[-1], texto, len(tramos), cambios,
                          dudosos, conf)
     for k in range(1, len(exprs)):
         r = equivalencia(exprs[0], exprs[k])
         if r.equivalentes is None:
-            avisos.append(f"no se ha podido comprobar que el tramo {k + 1} sea igual al 1")
+            avisos.append(_m("dd.lectura.no_ha_podido_comprobar", v=_v(k + 1)))
         elif not r.equivalentes:
-            avisos.append(f"el tramo {k + 1} no es igual al 1 "
-                          f"(difieren con {_asignacion(r.contraejemplo)}): revisa la lectura")
+            avisos.append(_m("dd.lectura.tramo_no_igual_1", v=_v(k + 1), v2=_v(_asignacion(r.contraejemplo))))
     if nombre and "(" in nombre:
         declaradas = {v.strip() for v in nombre[nombre.index("(") + 1:-1].split(",")}
         sobran = sorted(set().union(*(variables(e) for e in exprs)) - declaradas)
         if sobran:
-            avisos.append(f"usa {', '.join(sobran)}, que no están en {nombre}")
+            avisos.append(_m("dd.lectura.usa_no_estan", v=_v(', '.join(sobran)), nombre=_v(nombre)))
     return LecturaExpresion(texto, nombre, exprs[0], None, len(tramos), tuple(cambios),
                             tuple(dudosos), conf, tuple(exprs), tuple(avisos),
                             elementos(gs, textos, [b for *_i, b in tramos]))
@@ -431,7 +504,7 @@ def elegir_lectura(lecturas: Sequence[LecturaExpresion]) -> LecturaExpresion:
     y dudas; a igualdad, la primera). Si difieren, o alguna no se pudo interpretar, se
     devuelve la mejor como propuesta con un aviso: nunca se da por buena sin revisar."""
     if not lecturas:
-        raise ValueError("no hay lecturas que cotejar")
+        raise ValueError(_m("dd.lectura.no_hay_lecturas_cotejar"))
 
     def coste(i: int):
         lec = lecturas[i]
@@ -446,11 +519,10 @@ def elegir_lectura(lecturas: Sequence[LecturaExpresion]) -> LecturaExpresion:
     if mejor.expr is None:
         return mejor
     if otras:
-        aviso = ("dos lecturas del OCR no coinciden: «" + mejor.texto + "» y «"
-                 + "», «".join(o.texto for o in otras) + "»")
+        aviso = _m("dd.lectura.dos_lecturas_ocr_no", mejor=mejor.texto, otras="», «".join(o.texto for o in otras))
     elif fallidas:
         # un modo leyó algo y otro no: lo leído se propone, pero no se da por bueno
-        aviso = f"solo una de las lecturas del OCR se pudo interpretar ({fallidas[0].error})"
+        aviso = _m("dd.lectura.solo_lecturas_ocr_pudo", error=_v(fallidas[0].error))
     else:
         return mejor
     return replace(mejor, avisos=(*mejor.avisos, aviso))
@@ -503,12 +575,12 @@ def leer_tabla_texto(filas: Sequence[Sequence[Ficha]], *,
     # cada ficha con su posición (fila, ficha) en la entrada, para marcar lo dudoso
     fs = [[(f, (i, j)) for j, f in enumerate(fila)] for i, fila in enumerate(filas) if fila]
     if len(fs) < 3:
-        return falla("hacen falta la cabecera y al menos dos filas")
+        return falla(_m("dd.lectura.hacen_falta_cabecera_menos"))
     cab = fs[0]
     seps = [f for f, _p in cab if f.texto.strip() == "|"]
     cols = [(f, p) for f, p in cab if f.texto.strip() != "|"]
     if len(cols) < 2:
-        return falla("la cabecera tiene que nombrar al menos dos columnas")
+        return falla(_m("dd.lectura.cabecera_tiene_nombrar_menos"))
     ancho = _mediana([f.x1 - f.x0 for f, _p in cols])
     centros = [Fraction(f.x0 + f.x1, 2) for f, _p in cols]
     hueco = min((b - a for a, b in itertools.pairwise(centros)), default=ancho)
@@ -529,9 +601,9 @@ def leer_tabla_texto(filas: Sequence[Sequence[Ficha]], *,
             cx = Fraction(f.x0 + f.x1, 2)
             k = min(range(len(cols)), key=lambda i: abs(centros[i] - cx))
             if abs(centros[k] - cx) > hueco / 2:
-                return falla(f"línea {n}: «{f.texto}» no cae bajo ninguna columna", (p,))
+                return falla(_m("dd.lectura.linea_no_cae_bajo", n=_v(n), texto=_v(f.texto)), (p,))
             if celdas[k] is not None:
-                return falla(f"línea {n}: dos cosas bajo la columna «{cols[k][0].texto}»",
+                return falla(_m("dd.lectura.linea_dos_cosas_bajo", n=_v(n), texto=_v(cols[k][0].texto)),
                              (de[k], p))
             celdas[k], de[k] = Celda(f.texto, f.confianza, f.agujeros), p
         rejilla.append([c if c is not None else Celda("") for c in celdas])
@@ -555,22 +627,22 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
 
     filas = [list(f) for f in celdas]
     if len(filas) < 3:
-        return falla("hacen falta la cabecera y al menos dos filas")
+        return falla(_m("dd.lectura.hacen_falta_cabecera_menos_2"))
     ncol = len(filas[0])
     if ncol < 2 or any(len(f) != ncol for f in filas):
-        return falla("las filas no tienen todas el mismo número de columnas")
+        return falla(_m("dd.lectura.filas_no_tienen_todas"))
     todas = [c for f in filas for c in f if c.texto.strip()]
     conf = min((c.confianza for c in todas), default=0)
     cab = [c.texto.strip() for c in filas[0]]
-    dudosos = [f"cabecera «{c.texto}» ({c.confianza:.0f} %)" for c in filas[0]
+    dudosos = [_m("dd.lectura.b.cabecera", texto=_v(c.texto), confianza=format(c.confianza, '.0f')) for c in filas[0]
                if c.confianza < umbral]
     marcadas += [(0, k) for k, c in enumerate(filas[0]) if c.confianza < umbral]
     for k, nombre in enumerate(cab):
         if not nombre or not (nombre[0].isalpha() and nombre.replace("_", "").isalnum()):
-            return falla(f"la cabecera «{nombre}» no es un nombre de señal", dudosos=dudosos,
+            return falla(_m("dd.lectura.cabecera_no_nombre_senal", nombre=_v(nombre)), dudosos=dudosos,
                          conf=conf, donde=(0, k))
     if len(set(cab)) != len(cab):
-        return falla("la cabecera repite un nombre", dudosos=dudosos, conf=conf)
+        return falla(_m("dd.lectura.cabecera_repite_nombre"), dudosos=dudosos, conf=conf)
     cuerpo = filas[1:]
     valores: list[list[str | None]] = []
     cambios: list[str] = []
@@ -579,41 +651,38 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
         for k, c in enumerate(fila):
             v, cambio = _valor(c.texto)
             if v is None and not c.texto.strip() and c.confianza == 0:
-                return falla(f"fila {r}, columna {cab[k]}: hay algo escrito que no se ha "
-                             f"podido leer", cambios=cambios, dudosos=dudosos, conf=conf,
+                return falla(_m("dd.lectura.fila_columna_hay_algo", r=_v(r), v=_v(cab[k])), cambios=cambios, dudosos=dudosos, conf=conf,
                              donde=(r, k))
             forma = _FORMA.get(v) if v is not None else None
             if forma is not None and c.agujeros is not None and c.agujeros != forma:
-                dudosos.append(f"fila {r}, {cab[k]}: el OCR lee {v} y la forma no es la "
-                               f"de un {v} ({c.agujeros[0] if c.agujeros else 0} huecos)")
+                dudosos.append(_m("dd.lectura.fila_ocr_lee_forma", r=_v(r), v=_v(cab[k]), v2=_v(v), v3=_v(v), v4=_v(c.agujeros[0] if c.agujeros else 0)))
                 marcadas.append((r, k))
             if cambio:
-                cambios.append(f"fila {r}, {cab[k]}: {cambio}")
-                dudosos.append(f"fila {r}, {cab[k]}: {cambio}")
+                cambios.append(_m("dd.lectura.b.fila", r=_v(r), v=_v(cab[k]), cambio=_v(cambio)))
+                dudosos.append(_m("dd.lectura.b.fila", r=_v(r), v=_v(cab[k]), cambio=_v(cambio)))
                 marcadas.append((r, k))
             elif c.texto.strip() and c.confianza < umbral:
-                dudosos.append(f"fila {r}, {cab[k]}: «{c.texto.strip()}» ({c.confianza:.0f} %)")
+                dudosos.append(_m("dd.lectura.b.fila_2", r=_v(r), v=_v(cab[k]), v2=_v(c.texto.strip()), confianza=format(c.confianza, '.0f')))
                 marcadas.append((r, k))
             if v is None and c.texto.strip():
-                return falla(f"fila {r}, columna {cab[k]}: «{c.texto.strip()}» no es 0, 1 ni X",
+                return falla(_m("dd.lectura.a.fila_columna_no_0", r=_v(r), v=_v(cab[k]), v2=_v(c.texto.strip())),
                              cambios=cambios, dudosos=dudosos, conf=conf, donde=(r, k))
             vf.append(v)
         valores.append(vf)
     n = len(valores)
     k = n.bit_length() - 1
     if n != 1 << k or not 1 <= k < ncol:
-        return falla(f"{n} filas: una tabla completa de k entradas tiene 2^k filas "
-                     f"y al menos una columna de salida", cambios=cambios, dudosos=dudosos,
+        return falla(_m("dd.lectura.filas_tabla_completa_k", n=_v(n)), cambios=cambios, dudosos=dudosos,
                      conf=conf)
     indices = []
     for r, vf in enumerate(valores, start=1):
         bits = vf[:k]
         if any(b not in ("0", "1") for b in bits):
-            return falla(f"fila {r}: las {k} columnas de entrada tienen que ser 0 o 1",
+            return falla(_m("dd.lectura.fila_columnas_entrada_tienen", r=_v(r), k=_v(k)),
                          cab[:k], cab[k:], cambios, dudosos, conf)
         indices.append(int("".join(bits), 2))
     if len(set(indices)) != n:
-        return falla("hay combinaciones de entrada repetidas", cab[:k], cab[k:], cambios,
+        return falla(_m("dd.lectura.hay_combinaciones_entrada_repetidas"), cab[:k], cab[k:], cambios,
                      dudosos, conf)
     unos, indif = [], []
     for j in range(k, ncol):
@@ -621,7 +690,7 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
         for r, (i, vf) in enumerate(zip(indices, valores), start=1):
             v = vf[j]
             if v is None:
-                return falla(f"fila {r}, columna {cab[j]}: celda vacía", cab[:k], cab[k:],
+                return falla(_m("dd.lectura.fila_columna_celda_vacia", r=_v(r), v=_v(cab[j])), cab[:k], cab[k:],
                              cambios, dudosos, conf, donde=(r, j))
             if v == "1":
                 o |= 1 << i
@@ -697,7 +766,7 @@ def _por_corchetes(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, in
     k = n.bit_length() - 1
     if len(etiquetas) != k:
         que = "columnas" if eje == "x" else "filas"
-        return f"hacen falta {k} letras junto a las {que} y hay {len(etiquetas)}"
+        return _m("dd.lectura.hacen_falta_letras_junto", k=_v(k), que=_v(que), n=_v(len(etiquetas)))
     centros = [Fraction(a + b, 2) for a, b in tramos]
     cubre: dict[str, set[int]] = {}
     for e in etiquetas:
@@ -710,7 +779,7 @@ def _por_corchetes(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, in
             cubre[e.texto] = {b - 1, b}
     nombres = tuple(sorted(cubre))
     if len(nombres) != k:
-        return "dos letras iguales en el mismo lado"
+        return _m("dd.lectura.dos_letras_iguales_mismo")
     codigos = tuple("".join("1" if i in cubre[v] else "0" for v in nombres) for i in range(n))
     return nombres, codigos
 
@@ -746,13 +815,13 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
 
     rej = [list(f) for f in celdas]
     if not rej or any(len(f) != len(rej[0]) for f in rej):
-        return falla("la rejilla del mapa no es rectangular")
+        return falla(_m("dd.lectura.rejilla_mapa_no_rectangular"))
     if len(columnas) != len(rej[0]) or len(filas) != len(rej):
-        return falla("faltan las posiciones de filas o columnas")
+        return falla(_m("dd.lectura.faltan_posiciones_filas_columnas"))
     etqs = [replace(e, texto=e.texto.strip()) for e in etiquetas if e.texto.strip()]
     for e in etqs:
         if e.confianza < umbral:
-            dudosos.append(f"rótulo «{e.texto}» ({e.confianza} %)")
+            dudosos.append(_m("dd.lectura.b.rotulo", texto=_v(e.texto), confianza=_v(e.confianza)))
 
     def codigo(t: str) -> str | None:
         t = t.strip()
@@ -761,8 +830,8 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
         limpio = re.sub(r"[^0-9A-Za-z]", "", t)
         if limpio != t and _CODIGO.fullmatch(limpio):
             # signos pegados a un código («(01»): se quitan, y el rótulo queda dudoso
-            cambios.append(f"rótulo «{t}» → «{limpio}»")
-            dudosos.append(f"rótulo «{t}» leído como «{limpio}»")
+            cambios.append(_m("dd.lectura.b.rotulo_2", t=_v(t), limpio=_v(limpio)))
+            dudosos.append(_m("dd.lectura.rotulo_leido_como", t=_v(t), limpio=_v(limpio)))
             return limpio
         return None
 
@@ -780,11 +849,10 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
         cc, cf = tuple(arriba), tuple(izq)      # type: ignore[arg-type]
         trozos = re.findall(r"[A-Za-z]+", rej[0][0].texto)
         if len(trozos) != 2:
-            return falla("la esquina del mapa no dice las variables de filas y columnas "
-                         "(«AB» y «C»)", (0, 0))
+            return falla(_m("dd.lectura.esquina_mapa_no_dice"), (0, 0))
         cols, fils = tuple(trozos[0].upper()), tuple(trozos[1].upper())
         if rej[0][0].confianza < umbral:
-            dudosos.append(f"esquina «{rej[0][0].texto}» ({rej[0][0].confianza} %)")
+            dudosos.append(_m("dd.lectura.b.esquina", texto=_v(rej[0][0].texto), confianza=_v(rej[0][0].confianza)))
             marcadas.append((0, 0))
     else:
         top, fondo = filas[0][0], filas[-1][1]
@@ -810,19 +878,19 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
                 k = [j for j, (a, b) in enumerate(columnas) if a <= cx[i] <= b]
                 if k:
                     if k[0] in cod_c:
-                        return falla(f"dos códigos sobre la columna {k[0] + 1}")
+                        return falla(_m("dd.lectura.dos_codigos_sobre_columna", v=_v(k[0] + 1)))
                     cod_c[k[0]] = t
             else:
                 k = [j for j, (a, b) in enumerate(filas) if a <= cy[i] <= b]
                 if k:
                     if k[0] in cod_f:
-                        return falla(f"dos códigos junto a la fila {k[0] + 1}")
+                        return falla(_m("dd.lectura.dos_codigos_junto_fila", v=_v(k[0] + 1)))
                     cod_f[k[0]] = t
         letras = [i for i, e in enumerate(etqs)
                   if _LETRAS.fullmatch(e.texto) and lados[i] is not None]
         if cod_c or cod_f:
             if len(cod_c) != len(columnas) or len(cod_f) != len(filas):
-                return falla("hay códigos (00, 01…) solo en parte de las filas o columnas")
+                return falla(_m("dd.lectura.a.hay_codigos_00_01"))
             cc = tuple(cod_c[j] for j in range(len(columnas)))
             cf = tuple(cod_f[j] for j in range(len(filas)))
             # nombres: el rótulo de letras de ese lado con tantas letras como bits
@@ -832,8 +900,7 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
                 return tuple(etqs[cand[0]].texto.upper()) if len(cand) == 1 else None
             ncols, nfils = nombres(True, len(cc[0])), nombres(False, len(cf[0]))
             if ncols is None or nfils is None:
-                return falla("no se ve qué variables van en las filas y en las columnas "
-                             "(un rótulo como «AB» junto a cada lado)", cc=cc, cf=cf)
+                return falla(_m("dd.lectura.no_ve_variables_van"), cc=cc, cf=cf)
             cols, fils = ncols, nfils
         else:
             # corchetes: letras sueltas a los lados
@@ -844,25 +911,22 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
             rc = _por_corchetes([replace(e, texto=e.texto.upper()) for e in lc], columnas, "x")
             rf = _por_corchetes([replace(e, texto=e.texto.upper()) for e in lf], filas, "y")
             if isinstance(rc, str) or isinstance(rf, str):
-                return falla("no se ven los rótulos del mapa: "
-                             + (rc if isinstance(rc, str) else rf))
+                return falla(_junto(_m("dd.lectura.no_ven_rotulos_mapa"), rc if isinstance(rc, str) else rf))
             (cols, cc), (fils, cf) = rc, rf
-            dudosos.append("variables deducidas de dónde están las letras (corchetes): "
-                           "compruébalo")
+            dudosos.append(_m("dd.lectura.variables_deducidas_donde_estan"))
     nombres_ = (*cols, *fils)
     if len(set(nombres_)) != len(nombres_):
-        return falla("una variable está a la vez en filas y columnas o repetida",
+        return falla(_m("dd.lectura.variable_esta_vez_filas"),
                      cols=cols, fils=fils, cc=cc, cf=cf)
     for eje, cods, vs in (("columnas", cc, cols), ("filas", cf, fils)):
         if not _es_gray(cods) or len(cods[0]) != len(vs):
-            return falla(f"los códigos de las {eje} ({' '.join(cods)}) no son un código Gray "
-                         f"de {len(vs)} variables", cols=cols, fils=fils, cc=cc, cf=cf)
+            return falla(_m("dd.lectura.codigos_no_son_codigo", eje=_v(eje), v=_v(' '.join(cods)), n=_v(len(vs))), cols=cols, fils=fils, cc=cc, cf=cf)
     cuerpo = [f[c0:] for f in rej[f0:]]
     if len(cuerpo) != len(cf) or len(cuerpo[0]) != len(cc):
-        return falla("el mapa no tiene tantas filas y columnas como códigos",
+        return falla(_m("dd.lectura.mapa_no_tiene_tantas"),
                      cols=cols, fils=fils, cc=cc, cf=cf)
     if not 2 <= len(nombres_) <= 4:
-        return falla("solo mapas de 2 a 4 variables", cols=cols, fils=fils, cc=cc, cf=cf)
+        return falla(_m("dd.lectura.solo_mapas_2_4"), cols=cols, fils=fils, cc=cc, cf=cf)
     conf = min([c.confianza for f in cuerpo for c in f] + [e.confianza for e in etqs] or [0])
     orden = tuple(sorted(nombres_))
     unos, indif = [], []
@@ -871,17 +935,16 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
             donde = (r + f0, k + c0)
             v, cambio = _valor(c.texto)
             if v is None:
-                motivo = ("celda vacía" if not c.texto.strip()
+                motivo = (_m("dd.lectura.a.celda_vacia") if not c.texto.strip()
                           else f"«{c.texto.strip()}» no es 0, 1 ni X")
-                return falla(f"fila {r + 1}, columna {k + 1}: {motivo}", donde, cols, fils,
+                return falla(_m("dd.lectura.a.fila_columna", v=_v(r + 1), v2=_v(k + 1), motivo=_v(motivo)), donde, cols, fils,
                              cc, cf, conf)
             if cambio:
-                cambios.append(f"fila {r + 1}, columna {k + 1}: {cambio}")
-                dudosos.append(f"fila {r + 1}, columna {k + 1}: {cambio}")
+                cambios.append(_m("dd.lectura.a.fila_columna_2", v=_v(r + 1), v2=_v(k + 1), cambio=_v(cambio)))
+                dudosos.append(_m("dd.lectura.a.fila_columna_2", v=_v(r + 1), v2=_v(k + 1), cambio=_v(cambio)))
                 marcadas.append(donde)
             elif c.confianza < umbral:
-                dudosos.append(f"fila {r + 1}, columna {k + 1}: «{c.texto.strip()}» "
-                               f"({c.confianza} %)")
+                dudosos.append(_m("dd.lectura.a.fila_columna_3", v=_v(r + 1), v2=_v(k + 1), v3=_v(c.texto.strip()), confianza=_v(c.confianza)))
                 marcadas.append(donde)
             bits = dict(zip(cols, cc[k])) | dict(zip(fils, cf[r]))
             i = int("".join(bits[x] for x in orden), 2)

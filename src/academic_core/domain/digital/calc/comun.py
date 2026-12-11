@@ -18,7 +18,9 @@ from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 
 from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
 
 DIGITOS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -41,6 +43,8 @@ TEXTOS = {
     "calc.e.ancho": "{que}: hacen falta {ancho} bits, hay {n}",
     "calc.que.numero": "el número",
     "calc.que.bits": "los bits",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "calc.b.aviso": "Aviso: {a}",
 }
 registrar(TEXTOS)
 
@@ -70,11 +74,11 @@ class Resultado:
     def texto(self) -> str:
         partes = [f"{self.titulo}: {self.valor}", self.sello]
         if self.avisos:
-            partes += [f"Aviso: {a}" for a in self.avisos]
+            partes += [_m("calc.b.aviso", a=_v(a)) for a in self.avisos]
         if self.pasos:
             partes.append("Pasos:")
             partes += [f"  {p}" for p in self.pasos]
-        return "\n".join(partes)
+        return _lineas(partes)
 
 
 def verificar(res: Resultado, ok: bool, metodo: str) -> Resultado:

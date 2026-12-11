@@ -33,7 +33,102 @@ from academic_core.domain.circuits.digital.trace import MAX_PROBES
 from academic_core.domain.digital import esquema as E
 from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital import visores as V
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "app.design.no_es_fuente": "{src} no es una fuente",
+    "app.design.no_numero": "{what}: '{text}' no es un número",
+    "app.design.debe_ser_numero_0": "{what}: debe ser un número ≥ 0",
+    "app.design.maximo_elementos": "máximo {max_elements} elementos",
+    "app.design.constante_vale_0_1": "una constante vale 0 o 1",
+    "app.design.nombre_red_usa_letras": "el nombre de red usa letras, dígitos o _ y no empieza por dígito",
+    "app.design.bus_tiene_2_bits": "un bus tiene de 2 a {max_bus} bits",
+    "app.design.no_componente_biblioteca": "{eid} no es un componente de la biblioteca",
+    "app.design.no_subcircuito": "{eid} no es un subcircuito",
+    "app.design.no_componente_ni_subcircuito": "{eid} no es un componente ni un subcircuito",
+    "app.design.solo_puertas_logicas_pueden": "solo las puertas lógicas pueden ser de drenador abierto",
+    "app.design.drenador_abierto_si_no": "drenador abierto: sí o no",
+    "app.design.solo_entradas_salidas_separadores": "solo las entradas, salidas, separadores y uniones tienen anchura",
+    "app.design.anchura_va_bits": "la anchura va de {lo} a {max_bus} bits",
+    "app.design.solo_salidas_tienen_vista": "solo las salidas tienen vista",
+    "app.design.solo_etiquetas_tienen_nombre": "solo las etiquetas tienen nombre de red",
+    "app.design.nombre_red_usa_letras_2": "el nombre de red usa letras, dígitos o _ y no empieza por dígito",
+    "app.design.solo_notas_tienen_texto": "solo las notas tienen texto",
+    "app.design.nota_tiene_como_mucho": "una nota tiene como mucho {max_nota} caracteres",
+    "app.design.no_puede_mover_fuera": "no se puede mover fuera del lienzo",
+    "app.design.selecciona_menos_dos_elementos": "selecciona al menos dos elementos para alinear",
+    "app.design.alineacion_desconocida": "alineación desconocida: {how}",
+    "app.design.selecciona_menos_tres_elementos": "selecciona al menos tres elementos para distribuir",
+    "app.design.eje_desconocido": "eje desconocido: {axis}",
+    "app.design.portapapeles_no_contiene_fragmento": "el portapapeles no contiene un fragmento de circuito",
+    "app.design.portapapeles_no_contiene_fragmento_2": "el portapapeles no contiene un fragmento de circuito",
+    "app.design.maximo_elementos_2": "máximo {max_elements} elementos",
+    "app.design.fragmento_elemento_desconocido": "fragmento con un elemento desconocido",
+    "app.design.puerta_desconocida": "puerta desconocida: {kind}",
+    "app.design.solo_puertas_biestables_tienen": "solo las puertas y los biestables tienen retardo",
+    "app.design.debe_ser_0": "{que} debe ser ≥ 0",
+    "app.design.solo_biestables_tienen_flanco": "solo los biestables tienen flanco, valor inicial y asíncronas",
+    "app.design.flanco_asc_desc": "flanco: asc o desc",
+    "app.design.valor_inicial_0_1": "valor inicial: 0, 1 o «X» (desconocido, como al encender sin reset)",
+    "app.design.asincronas_si_no": "asíncronas: sí o no",
+    "app.design.nombre_usa_letras_digitos": "el nombre usa letras, dígitos o _ (máx. 32) y no empieza por dígito",
+    "app.design.ya_existe": "ya existe '{new}'",
+    "app.design.salida_no_alimenta_nada": "una salida no alimenta nada",
+    "app.design.nota_no_senal": "una nota no es una señal",
+    "app.design.elige_bit_separador_split": "elige un bit del separador (split.k)",
+    "app.design.elige_pin_salida_componente": "elige un pin de salida del componente (id.k)",
+    "app.design.elige_pin_salida_subcircuito": "elige un pin de salida del subcircuito (id.k)",
+    "app.design.entrada_no_tiene_pines": "una entrada no tiene pines de entrada",
+    "app.design.no_tiene_pines_entrada": "{dst} no tiene pines de entrada",
+    "app.design.no_tiene_pin": "{dst} no tiene el pin {pin}",
+    "app.design.puerta_no_puede_alimentarse": "una puerta no puede alimentarse a sí misma",
+    "app.design.entrada_no_tiene_numero": "una entrada no tiene número de pines",
+    "app.design.pines_biestable_fija_su": "los pines de un biestable los fija su tipo (y las asíncronas)",
+    "app.design.buffer_tres_estados_tiene": "un buffer de tres estados tiene dos pines (dato y habilitación)",
+    "app.design.admite_entradas": "{v} admite de {lo} a {v2} entradas",
+    "app.design.solo_entradas_tienen_estimulo": "solo las entradas tienen estímulo",
+    "app.design.modo_desconocido": "modo desconocido: {v}",
+    "app.design.debe_ser_0_2": "{key} debe ser > 0",
+    "app.design.count_debe_estar_entre": "count debe estar entre 1 y 1000",
+    "app.design.patron_usa_h_l": "el patrón usa H/L (o 1/0), de 1 a 64 símbolos",
+    "app.design.no_existe_elemento": "no existe el elemento '{eid}'",
+    "app.design.posicion_no_valida": "posición no válida en {eid}",
+    "app.design.drenador_abierto_no_valido": "drenador abierto no válido en {eid}",
+    "app.design.retardo_no_valido": "retardo no válido en {eid}",
+    "app.design.campos_desconocidos": "campos desconocidos en {eid}: {v}",
+    "app.design.asincronas_no_validas": "asíncronas no válidas en {eid}",
+    "app.design.retardo_no_valido_2": "retardo no válido en {eid}",
+    "app.design.campos_desconocidos_2": "campos desconocidos en {eid}: {v}",
+    "app.design.tipo_desconocido": "tipo desconocido en {eid}",
+    "app.design.giro_volteo_no_valido": "giro o volteo no válido en {eid}",
+    "app.design.tiene_biestables_motor_certificado": "tiene biestables: el motor certificado no los admite; simúlalo en «Temporización» o en el modo en vivo (motor ampliado)",
+    "app.design.tiene_tres_estados_drenador": "tiene tres estados, drenador abierto o pull-up: el motor certificado no los admite; simúlalo en «Temporización» (motor ampliado)",
+    "app.design.anade_menos_puerta": "añade al menos una puerta",
+    "app.design.pin_sin_conectar": "{gid}: pin {pin} sin conectar",
+    "app.design.salida_sin_conectar": "{v}: salida sin conectar",
+    "app.design.circuito_aplanado_tiene_redes": "el circuito aplanado tiene {n} redes y el motor certificado admite {max_nets}",
+    "app.design.historia_modo_vivo_admite": "la historia del modo en vivo admite {max_historia} pasos; reinicia",
+    "app.design.no_tiene_arreglo_automatico": "{regla} en {elemento} no tiene arreglo automático",
+    "app.design.borrado_no_alimentaba_nada": "Borrado {eid}, que no alimentaba nada.",
+    "app.design.entradas_repetidas_quitadas_xx": "{eid}: entradas repetidas quitadas (x·x = x, x + x = x).",
+    "app.design.no_constante_tabla_verdad": "{eid} no es constante en la tabla de verdad",
+    "app.design.sustituida_constante": "{eid} sustituida por la constante {valor}.",
+    "app.design.analizador_muestra_como_mucho": "el analizador muestra como mucho {max_probes} señales y el circuito tiene {n} entradas y salidas",
+    "app.design.formato_desconocido_esperaba_digital": "formato desconocido (se esperaba digital-design/1 o /2)",
+    "app.design.demasiados_elementos": "demasiados elementos",
+    "app.design.id_no_valido": "id no válido: {eid}",
+    "app.design.elemento_no_valido": "elemento no válido: {eid}",
+    "app.design.tipo_desconocido_2": "tipo desconocido en {eid}",
+    "app.design.archivo_no_diseno_digital": "el archivo no es un diseño digital válido",
+    "app.design.dos_cables_llegan_pin": "dos cables llegan al pin {p} de {t}",
+    "app.design.subcircuito_necesita_diseno_elements": "un subcircuito necesita un diseño (elements y wires)",
+}
+registrar(TEXTOS)
 
 SCHEMA = "digital-design/1"
 SCHEMA_V2 = "digital-design/2"
@@ -61,16 +156,16 @@ _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,31}\Z")
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_DESIGN: {msg}")
+    return con_detalle(ValidationError(f"INVALID_DESIGN: {msg}"), msg)
 
 
 def _dec(text, what: str) -> Decimal:
     try:
         v = Decimal(str(text).strip())
     except InvalidOperation:
-        raise _bad(f"{what}: '{text}' no es un número") from None
+        raise _bad(_m("app.design.no_numero", what=_v(what), text=_v(text))) from None
     if not v.is_finite() or v < 0:
-        raise _bad(f"{what}: debe ser un número ≥ 0")
+        raise _bad(_m("app.design.debe_ser_numero_0", what=_v(what)))
     return v
 
 
@@ -90,7 +185,7 @@ class DigitalDesign:
     # -- editing ---------------------------------------------------------------
     def _new_id(self, prefix: str) -> str:
         if len(self.elements) >= MAX_ELEMENTS:
-            raise _bad(f"máximo {MAX_ELEMENTS} elementos")
+            raise _bad(_m("app.design.maximo_elementos", max_elements=_v(MAX_ELEMENTS)))
         k = 1
         while f"{prefix}{k}" in self.elements:
             k += 1
@@ -113,14 +208,14 @@ class DigitalDesign:
 
     def add_const(self, value: int, x: int = 0, y: int = 0) -> str:
         if value not in (0, 1) or isinstance(value, bool):
-            raise _bad("una constante vale 0 o 1")
+            raise _bad(_m("app.design.constante_vale_0_1"))
         eid = self._new_id(f"k{value}_")
         self.elements[eid] = {"type": CONST1 if value else CONST0, "x": x, "y": y}
         return eid
 
     def add_label(self, net: str, x: int = 0, y: int = 0) -> str:
         if not _ID.fullmatch(net or ""):
-            raise _bad("el nombre de red usa letras, dígitos o _ y no empieza por dígito")
+            raise _bad(_m("app.design.nombre_red_usa_letras"))
         eid = self._new_id("lbl")
         self.elements[eid] = {"type": LABEL, "x": x, "y": y, "net": net}
         return eid
@@ -139,7 +234,7 @@ class DigitalDesign:
 
     def _add_bus(self, kind, prefix, width, x, y) -> str:
         if not isinstance(width, int) or not 2 <= width <= E.MAX_BUS:
-            raise _bad(f"un bus tiene de 2 a {E.MAX_BUS} bits")
+            raise _bad(_m("app.design.bus_tiene_2_bits", max_bus=_v(E.MAX_BUS)))
         eid = self._new_id(prefix)
         self.elements[eid] = {"type": kind, "x": x, "y": y, "width": width}
         return eid
@@ -189,7 +284,7 @@ class DigitalDesign:
         existen."""
         e = self._el(eid)
         if e["type"] != E.MSI:
-            raise _bad(f"{eid} no es un componente de la biblioteca")
+            raise _bad(_m("app.design.no_componente_biblioteca", eid=_v(eid)))
         nuevo = {**e, "params": dict(params)}
         inn = E.interior(nuevo)
         if isinstance(inn, str):
@@ -214,7 +309,7 @@ class DigitalDesign:
         """Sustituye el interior de un subcircuito (al editarlo al abrirlo)."""
         e = self._el(eid)
         if e["type"] != E.SUB:
-            raise _bad(f"{eid} no es un subcircuito")
+            raise _bad(_m("app.design.no_subcircuito", eid=_v(eid)))
         nuevo = {**e, "diseno": _diseno_de(diseno)}
         inn = E.interior(nuevo)
         if isinstance(inn, str):
@@ -232,7 +327,7 @@ class DigitalDesign:
         """Lo que hay dentro de un componente o subcircuito (``esquema.Interior``)."""
         e = self._el(eid)
         if e["type"] not in E.BLOQUES:
-            raise _bad(f"{eid} no es un componente ni un subcircuito")
+            raise _bad(_m("app.design.no_componente_ni_subcircuito", eid=_v(eid)))
         inn = E.interior(e)
         if isinstance(inn, str):
             raise _bad(inn)
@@ -261,9 +356,9 @@ class DigitalDesign:
         flotando. Varias puertas así pueden compartir red (AND cableado con un pull-up)."""
         g = self._el(gid)
         if g["type"] not in GATES:
-            raise _bad("solo las puertas lógicas pueden ser de drenador abierto")
+            raise _bad(_m("app.design.solo_puertas_logicas_pueden"))
         if not isinstance(on, bool):
-            raise _bad("drenador abierto: sí o no")
+            raise _bad(_m("app.design.drenador_abierto_si_no"))
         if on:
             g["od"] = True
         else:
@@ -272,10 +367,10 @@ class DigitalDesign:
     def set_width(self, eid: str, width: int) -> None:
         e = self._el(eid)
         if e["type"] not in (INPUT, OUTPUT, SPLIT, JOIN):
-            raise _bad("solo las entradas, salidas, separadores y uniones tienen anchura")
+            raise _bad(_m("app.design.solo_entradas_salidas_separadores"))
         lo = 2 if e["type"] in (SPLIT, JOIN) else 1
         if isinstance(width, bool) or not isinstance(width, int) or not lo <= width <= E.MAX_BUS:
-            raise _bad(f"la anchura va de {lo} a {E.MAX_BUS} bits")
+            raise _bad(_m("app.design.anchura_va_bits", lo=_v(lo), max_bus=_v(E.MAX_BUS)))
         if width == 1:
             e.pop("width", None)
         else:
@@ -295,7 +390,7 @@ class DigitalDesign:
         hexadecimal o matriz de LED (``visores``). Solo dibujo: el circuito no cambia."""
         e = self._el(eid)
         if e["type"] != OUTPUT:
-            raise _bad("solo las salidas tienen vista")
+            raise _bad(_m("app.design.solo_salidas_tienen_vista"))
         m = V.comprobar(vista, V.anchura(e), filas, base)
         if m:
             raise _bad(m)
@@ -311,17 +406,17 @@ class DigitalDesign:
     def set_net(self, eid: str, net: str) -> None:
         e = self._el(eid)
         if e["type"] != LABEL:
-            raise _bad("solo las etiquetas tienen nombre de red")
+            raise _bad(_m("app.design.solo_etiquetas_tienen_nombre"))
         if not _ID.fullmatch(net or ""):
-            raise _bad("el nombre de red usa letras, dígitos o _ y no empieza por dígito")
+            raise _bad(_m("app.design.nombre_red_usa_letras_2"))
         e["net"] = net
 
     def set_text(self, eid: str, text: str) -> None:
         e = self._el(eid)
         if e["type"] != NOTE:
-            raise _bad("solo las notas tienen texto")
+            raise _bad(_m("app.design.solo_notas_tienen_texto"))
         if len(str(text)) > E.MAX_NOTA:
-            raise _bad(f"una nota tiene como mucho {E.MAX_NOTA} caracteres")
+            raise _bad(_m("app.design.nota_tiene_como_mucho", max_nota=_v(E.MAX_NOTA)))
         e["text"] = str(text)
 
     def rotate(self, eid: str, steps: int = 1) -> None:
@@ -345,7 +440,7 @@ class DigitalDesign:
             return
         if min(self.elements[i]["x"] for i in ids) + dx < 0 or \
                 min(self.elements[i]["y"] for i in ids) + dy < 0:
-            raise _bad("no se puede mover fuera del lienzo")
+            raise _bad(_m("app.design.no_puede_mover_fuera"))
         for i in ids:
             self.elements[i]["x"] += dx
             self.elements[i]["y"] += dy
@@ -354,14 +449,14 @@ class DigitalDesign:
         """Alinea por la izquierda, derecha, arriba, abajo o el centro (en la rejilla)."""
         ids = [i for i in ids if i in self.elements]
         if len(ids) < 2:
-            raise _bad("selecciona al menos dos elementos para alinear")
+            raise _bad(_m("app.design.selecciona_menos_dos_elementos"))
         xs = [self.elements[i]["x"] for i in ids]
         ys = [self.elements[i]["y"] for i in ids]
         target = {"left": ("x", min(xs)), "right": ("x", max(xs)), "top": ("y", min(ys)),
                   "bottom": ("y", max(ys)), "hcenter": ("x", round(sum(xs) / len(xs))),
                   "vcenter": ("y", round(sum(ys) / len(ys)))}.get(how)
         if target is None:
-            raise _bad(f"alineación desconocida: {how}")
+            raise _bad(_m("app.design.alineacion_desconocida", how=_v(how)))
         for i in ids:
             self.elements[i][target[0]] = target[1]
 
@@ -369,9 +464,9 @@ class DigitalDesign:
         """Reparte a igual distancia entre el primero y el último (eje ``x`` o ``y``)."""
         ids = [i for i in ids if i in self.elements]
         if len(ids) < 3:
-            raise _bad("selecciona al menos tres elementos para distribuir")
+            raise _bad(_m("app.design.selecciona_menos_tres_elementos"))
         if axis not in ("x", "y"):
-            raise _bad(f"eje desconocido: {axis}")
+            raise _bad(_m("app.design.eje_desconocido", axis=_v(axis)))
         ids.sort(key=lambda i: (self.elements[i][axis], i))
         a, b = self.elements[ids[0]][axis], self.elements[ids[-1]][axis]
         for k, i in enumerate(ids):
@@ -390,19 +485,19 @@ class DigitalDesign:
         """Pega un fragmento desplazado, con ids nuevos. Devuelve los ids creados."""
         try:
             if fragment.get("schema") != "digital-fragment/1":
-                raise _bad("el portapapeles no contiene un fragmento de circuito")
+                raise _bad(_m("app.design.portapapeles_no_contiene_fragmento"))
             els = dict(fragment["elements"])
             wires = [(str(s), str(d), int(p)) for s, d, p in fragment["wires"]]
         except (AttributeError, KeyError, TypeError, ValueError):
-            raise _bad("el portapapeles no contiene un fragmento de circuito") from None
+            raise _bad(_m("app.design.portapapeles_no_contiene_fragmento_2")) from None
         if len(self.elements) + len(els) > MAX_ELEMENTS:
-            raise _bad(f"máximo {MAX_ELEMENTS} elementos")
+            raise _bad(_m("app.design.maximo_elementos_2", max_elements=_v(MAX_ELEMENTS)))
         before = (copy.deepcopy(self.elements), list(self.wires))
         try:
             nuevo: dict[str, str] = {}
             for old, e in els.items():
                 if not isinstance(e, dict) or e.get("type") not in E.TIPOS:
-                    raise _bad("fragmento con un elemento desconocido")
+                    raise _bad(_m("app.design.fragmento_elemento_desconocido"))
                 prefix = re.sub(r"[0-9]+$", "", old) or "e"
                 nid = self._new_id(prefix if _ID.fullmatch(prefix) else "e")
                 ne = copy.deepcopy(e)
@@ -438,7 +533,7 @@ class DigitalDesign:
             self.elements[eid] = {"type": kind, "x": x, "y": y, "n": 2}
             return eid
         if kind not in GATES:
-            raise _bad(f"puerta desconocida: {kind}")
+            raise _bad(_m("app.design.puerta_desconocida", kind=_v(kind)))
         eid = self._new_id(kind.lower())
         self.elements[eid] = {"type": kind, "x": x, "y": y, "n": ARITY_RANGE[GateKind(kind)][0]}
         return eid
@@ -448,14 +543,14 @@ class DigitalDesign:
         exactos ≥ 0 (``tphl`` = ``tplh`` si no se da). Sin argumentos lo quita."""
         g = self._el(gid)
         if g["type"] not in GATES and g["type"] not in TRISTATE and g["type"] not in FLIPFLOPS:
-            raise _bad("solo las puertas y los biestables tienen retardo")
+            raise _bad(_m("app.design.solo_puertas_biestables_tienen"))
         if tplh is None and tphl is None:
             g.pop("retardo", None)
             return
         par = [str(tplh).strip(), str(tplh if tphl is None else tphl).strip()]
         for v, que in zip(par, ("tplh", "tphl")):
             if isinstance(v, float) or _dec(v, que) < 0:
-                raise _bad(f"{que} debe ser ≥ 0")
+                raise _bad(_m("app.design.debe_ser_0", que=_v(que)))
         g["retardo"] = par
 
     def set_flipflop(self, eid: str, flanco: str | None = None, inicial: int | None = None,
@@ -464,18 +559,18 @@ class DigitalDesign:
         PRE'/CLR'. Quitar las asíncronas borra los cables de esos pines."""
         e = self._el(eid)
         if e["type"] not in FLIPFLOPS:
-            raise _bad("solo los biestables tienen flanco, valor inicial y asíncronas")
+            raise _bad(_m("app.design.solo_biestables_tienen_flanco"))
         if flanco is not None:
             if flanco not in ("asc", "desc"):
-                raise _bad("flanco: asc o desc")
+                raise _bad(_m("app.design.flanco_asc_desc"))
             e["flanco"] = flanco
         if inicial is not None:
             if inicial not in (0, 1, "X") or isinstance(inicial, bool):
-                raise _bad("valor inicial: 0, 1 o «X» (desconocido, como al encender sin reset)")
+                raise _bad(_m("app.design.valor_inicial_0_1"))
             e["inicial"] = inicial
         if asincronas is not None:
             if not isinstance(asincronas, bool):
-                raise _bad("asíncronas: sí o no")
+                raise _bad(_m("app.design.asincronas_si_no"))
             if asincronas:
                 e["asincronas"] = True
             else:
@@ -489,11 +584,11 @@ class DigitalDesign:
     def rename(self, eid: str, new: str) -> None:
         self._el(eid)
         if not _ID.fullmatch(new or ""):
-            raise _bad("el nombre usa letras, dígitos o _ (máx. 32) y no empieza por dígito")
+            raise _bad(_m("app.design.nombre_usa_letras_digitos"))
         if new == eid:
             return
         if new in self.elements:
-            raise _bad(f"ya existe '{new}'")
+            raise _bad(_m("app.design.ya_existe", new=_v(new)))
         self.elements = {(new if k == eid else k): v for k, v in self.elements.items()}
         self.wires = [(_renombrar_ref(s, {eid: new}), new if d == eid else d, p)
                       for s, d, p in self.wires]
@@ -518,18 +613,18 @@ class DigitalDesign:
         gate = self._el(dst)
         if not E.es_fuente(self.elements, src):
             t = self.elements[_base(src)]["type"]
-            raise _bad({OUTPUT: "una salida no alimenta nada", NOTE: "una nota no es una señal",
-                        SPLIT: "elige un bit del separador (split.k)",
-                        E.MSI: "elige un pin de salida del componente (id.k)",
-                        E.SUB: "elige un pin de salida del subcircuito (id.k)",
-                        }.get(t, f"{src} no es una fuente"))
+            raise _bad({OUTPUT: _m("app.design.salida_no_alimenta_nada"), NOTE: _m("app.design.nota_no_senal"),
+                        SPLIT: _m("app.design.elige_bit_separador_split"),
+                        E.MSI: _m("app.design.elige_pin_salida_componente"),
+                        E.SUB: _m("app.design.elige_pin_salida_subcircuito"),
+                        }.get(t) or _m("app.design.no_es_fuente", src=_v(src)))
         if E.num_pines(gate) == 0:
-            raise _bad("una entrada no tiene pines de entrada" if gate["type"] == INPUT
-                       else f"{dst} no tiene pines de entrada")
+            raise _bad(_m("app.design.entrada_no_tiene_pines") if gate["type"] == INPUT
+                       else _m("app.design.no_tiene_pines_entrada", dst=_v(dst)))
         if not 0 <= pin < E.num_pines(gate):
-            raise _bad(f"{dst} no tiene el pin {pin}")
+            raise _bad(_m("app.design.no_tiene_pin", dst=_v(dst), pin=_v(pin)))
         if _base(src) == dst:
-            raise _bad("una puerta no puede alimentarse a sí misma")
+            raise _bad(_m("app.design.puerta_no_puede_alimentarse"))
 
     def disconnect(self, dst: str, pin: int) -> None:
         self.wires = [w for w in self.wires if (w[1], w[2]) != (dst, pin)]
@@ -537,39 +632,39 @@ class DigitalDesign:
     def set_arity(self, gid: str, n: int) -> None:
         g = self._el(gid)
         if g["type"] == INPUT:
-            raise _bad("una entrada no tiene número de pines")
+            raise _bad(_m("app.design.entrada_no_tiene_numero"))
         if g["type"] in FLIPFLOPS:
-            raise _bad("los pines de un biestable los fija su tipo (y las asíncronas)")
+            raise _bad(_m("app.design.pines_biestable_fija_su"))
         if g["type"] in TRISTATE:
             if n != 2:
-                raise _bad("un buffer de tres estados tiene dos pines (dato y habilitación)")
+                raise _bad(_m("app.design.buffer_tres_estados_tiene"))
             g["n"] = 2
             return
         lo, hi = ARITY_RANGE[GateKind(g["type"])]
         if not lo <= n <= min(hi, MAX_ARITY):
-            raise _bad(f"{g['type']} admite de {lo} a {min(hi, MAX_ARITY)} entradas")
+            raise _bad(_m("app.design.admite_entradas", v=_v(g['type']), lo=_v(lo), v2=_v(min(hi, MAX_ARITY))))
         g["n"] = n
         self.wires = [w for w in self.wires if w[1] != gid or w[2] < n]
 
     def set_stimulus(self, eid: str, **fields) -> None:
         e = self._el(eid)
         if e["type"] != INPUT:
-            raise _bad("solo las entradas tienen estímulo")
+            raise _bad(_m("app.design.solo_entradas_tienen_estimulo"))
         new = {**e, **fields}
         if new["mode"] not in MODES:
-            raise _bad(f"modo desconocido: {new['mode']}")
+            raise _bad(_m("app.design.modo_desconocido", v=_v(new['mode'])))
         for key in ("start", "period", "step"):
             if _dec(new[key], key) <= 0 and key != "start":
-                raise _bad(f"{key} debe ser > 0")
+                raise _bad(_m("app.design.debe_ser_0_2", key=_v(key)))
         if new["mode"] == "toggle" and not 1 <= int(new["count"]) <= 1000:
-            raise _bad("count debe estar entre 1 y 1000")
+            raise _bad(_m("app.design.count_debe_estar_entre"))
         if new["mode"] == "pattern" and not re.fullmatch(r"[HLhl01]{1,64}", str(new["states"])):
-            raise _bad("el patrón usa H/L (o 1/0), de 1 a 64 símbolos")
+            raise _bad(_m("app.design.patron_usa_h_l"))
         e.update(new)
 
     def _el(self, eid: str) -> dict:
         if eid not in self.elements:
-            raise _bad(f"no existe el elemento '{eid}'")
+            raise _bad(_m("app.design.no_existe_elemento", eid=_v(eid)))
         return self.elements[eid]
 
     def _revalidar_por_elemento(self, ids) -> None:
@@ -601,7 +696,7 @@ class DigitalDesign:
             e = self.elements[eid]
             t = e.get("type")
             if not isinstance(e.get("x", 0), int) or not isinstance(e.get("y", 0), int):
-                raise _bad(f"posición no válida en {eid}")
+                raise _bad(_m("app.design.posicion_no_valida", eid=_v(eid)))
             if t == INPUT:
                 self.set_stimulus(eid)
                 if "width" in e:
@@ -609,24 +704,24 @@ class DigitalDesign:
             elif t in GATES or t in TRISTATE:
                 self.set_arity(eid, int(e["n"]))
                 if "od" in e and (e["od"] is not True or t in TRISTATE):
-                    raise _bad(f"drenador abierto no válido en {eid}")
+                    raise _bad(_m("app.design.drenador_abierto_no_valido", eid=_v(eid)))
                 if "retardo" in e:
                     r = e["retardo"]
                     if not (isinstance(r, list) and len(r) == 2 and all(isinstance(x, str) for x in r)):
-                        raise _bad(f"retardo no válido en {eid}")
+                        raise _bad(_m("app.design.retardo_no_valido", eid=_v(eid)))
                     self.set_delay(eid, *r)
             elif t in FLIPFLOPS:
                 extra = set(e) - {"type", "x", "y", "flanco", "inicial", "asincronas", "retardo",
                                   "rot", "flip"}
                 if extra:
-                    raise _bad(f"campos desconocidos en {eid}: {', '.join(sorted(extra))}")
+                    raise _bad(_m("app.design.campos_desconocidos", eid=_v(eid), v=_v(', '.join(sorted(extra)))))
                 if e.get("asincronas", True) is not True:
-                    raise _bad(f"asíncronas no válidas en {eid}")
+                    raise _bad(_m("app.design.asincronas_no_validas", eid=_v(eid)))
                 self.set_flipflop(eid, e.get("flanco", "asc"), e.get("inicial", 0))
                 if "retardo" in e:
                     r = e["retardo"]
                     if not (isinstance(r, list) and len(r) == 2 and all(isinstance(x, str) for x in r)):
-                        raise _bad(f"retardo no válido en {eid}")
+                        raise _bad(_m("app.design.retardo_no_valido_2", eid=_v(eid)))
                     self.set_delay(eid, *r)
             elif t in (OUTPUT, SPLIT, JOIN):
                 if "width" in e or t != OUTPUT:
@@ -645,14 +740,14 @@ class DigitalDesign:
                 extra = set(e) - {"type", "x", "y", "rot", "flip", "componente", "params",
                                   "nombre", "diseno"}
                 if extra:
-                    raise _bad(f"campos desconocidos en {eid}: {', '.join(sorted(extra))}")
+                    raise _bad(_m("app.design.campos_desconocidos_2", eid=_v(eid), v=_v(', '.join(sorted(extra)))))
                 inn = E.interior(e)
                 if isinstance(inn, str):
                     raise _bad(f"{eid}: {inn}")
             elif t not in (CONST0, CONST1, PULLUP):
-                raise _bad(f"tipo desconocido en {eid}")
+                raise _bad(_m("app.design.tipo_desconocido", eid=_v(eid)))
             if e.get("rot", 0) not in E.ROTS or not isinstance(e.get("flip", False), bool):
-                raise _bad(f"giro o volteo no válido en {eid}")
+                raise _bad(_m("app.design.giro_volteo_no_valido", eid=_v(eid)))
 
     # -- translation to the certified engine -----------------------------------
     def source_of(self, gid: str, pin: int) -> str | None:
@@ -667,7 +762,7 @@ class DigitalDesign:
         esquema tiene errores propios (anchuras, etiquetas, referencias)."""
         a = self.plano()
         if a.errores:
-            raise _bad("; ".join(f"{h.elemento}: {h.mensaje}" for h in a.errores[:4]))
+            raise _bad(_Compuesto((f"{h.elemento}: {h.mensaje}" for h in a.errores[:4]), "; "))
         return a.elements, a.wires
 
     def tiene_tres_estados(self) -> bool:
@@ -685,24 +780,21 @@ class DigitalDesign:
         out = [f"{h.elemento}: {h.mensaje}" for h in a.errores]
         els = a.elements
         if self.es_secuencial():
-            out.append("tiene biestables: el motor certificado no los admite; simúlalo en "
-                       "«Temporización» o en el modo en vivo (motor ampliado)")
+            out.append(_m("app.design.tiene_biestables_motor_certificado"))
         if self.tiene_tres_estados():
-            out.append("tiene tres estados, drenador abierto o pull-up: el motor certificado no "
-                       "los admite; simúlalo en «Temporización» (motor ampliado)")
+            out.append(_m("app.design.tiene_tres_estados_drenador"))
         if not any(e["type"] in GATES or e["type"] == OUTPUT for e in els.values()):
-            out.append("añade al menos una puerta")
+            out.append(_m("app.design.anade_menos_puerta"))
         src = {(d, p) for _s, d, p in a.wires}
         for gid, g in els.items():
             if g["type"] in GATES:
                 for pin in range(g["n"]):
                     if (gid, pin) not in src:
-                        out.append(f"{gid}: pin {pin} sin conectar")
+                        out.append(_m("app.design.pin_sin_conectar", gid=_v(gid), pin=_v(pin)))
             elif g["type"] == OUTPUT and (gid, 0) not in src:
-                out.append(f"{a.origen.get(gid, gid)}: salida sin conectar")
+                out.append(_m("app.design.salida_sin_conectar", v=_v(a.origen.get(gid, gid))))
         if len(els) > MAX_NETS:
-            out.append(f"el circuito aplanado tiene {len(els)} redes y el motor certificado "
-                       f"admite {MAX_NETS}")
+            out.append(_m("app.design.circuito_aplanado_tiene_redes", n=_v(len(els)), max_nets=_v(MAX_NETS)))
         return out
 
     def evaluar5(self, valores: dict[str, int]) -> dict[str, str]:
@@ -747,7 +839,7 @@ class DigitalDesign:
         from academic_core.domain.digital.digital2.puente import desde_plano
         historia = [dict(h) for h in historia] or [{}]
         if len(historia) > MAX_HISTORIA:
-            raise _bad(f"la historia del modo en vivo admite {MAX_HISTORIA} pasos; reinicia")
+            raise _bad(_m("app.design.historia_modo_vivo_admite", max_historia=_v(MAX_HISTORIA)))
         els, wires = self.datos_planos()
         origenes = self.plano().origen
         entradas = [eid for eid, e in els.items() if e["type"] == INPUT]
@@ -822,11 +914,11 @@ class DigitalDesign:
         NOR (idempotencia; en XOR cancelarían y no se tocan) y cambiar por su constante una
         puerta que vale siempre lo mismo (comprobado por la tabla de esa puerta)."""
         if not self.arreglable(h):
-            raise _bad(f"{h.regla} en {h.elemento} no tiene arreglo automático")
+            raise _bad(_m("app.design.no_tiene_arreglo_automatico", regla=_v(h.regla), elemento=_v(h.elemento)))
         eid = h.elemento
         if h.regla == "DRC-02b":
             self.delete(eid)
-            return f"Borrado {eid}, que no alimentaba nada."
+            return _m("app.design.borrado_no_alimentaba_nada", eid=_v(eid))
         if h.regla == "DRC-09":
             e = self.elements[eid]
             unicos = list(dict.fromkeys(self.source_of(eid, p) for p in range(e["n"])))
@@ -834,17 +926,17 @@ class DigitalDesign:
             e["n"] = len(unicos)
             for p, s in enumerate(unicos):
                 self.connect(s, eid, p)
-            return f"{eid}: entradas repetidas quitadas (x·x = x, x + x = x)."
+            return _m("app.design.entradas_repetidas_quitadas_xx", eid=_v(eid))
         valor = self._valor_constante(eid)
         if valor is None:
-            raise _bad(f"{eid} no es constante en la tabla de verdad")
+            raise _bad(_m("app.design.no_constante_tabla_verdad", eid=_v(eid)))
         e = self.elements[eid]
         salientes = [(d, p) for s, d, p in self.wires if s == eid]
         self.elements[eid] = {"type": CONST1 if valor else CONST0, "x": e["x"], "y": e["y"]}
         self.wires = [w for w in self.wires if w[1] != eid]
         for d, p in salientes:
             self.connect(eid, d, p)
-        return f"{eid} sustituida por la constante {valor}."
+        return _m("app.design.sustituida_constante", eid=_v(eid), valor=_v(valor))
 
     def _valor_constante(self, eid: str) -> int | None:
         from academic_core.domain.digital.boolean.truth import truth_table
@@ -877,7 +969,7 @@ class DigitalDesign:
     def build(self) -> DigitalCircuit:
         problems = self.problems()
         if problems:
-            raise _bad("; ".join(problems[:4]))
+            raise _bad(_Compuesto(problems[:4], "; "))
         els, wires = self.datos_planos()
         src = {(d, p): s for s, d, p in wires}
         c = DigitalCircuit()
@@ -917,8 +1009,7 @@ class DigitalDesign:
         fijas = [e for e in orden if els[e]["type"] in (INPUT, OUTPUT)
                  or (not explicitas and e not in usados)]
         if len(fijas) > MAX_PROBES:
-            raise _bad(f"el analizador muestra como mucho {MAX_PROBES} señales y el circuito "
-                       f"tiene {len(fijas)} entradas y salidas")
+            raise _bad(_m("app.design.analizador_muestra_como_mucho", max_probes=_v(MAX_PROBES), n=_v(len(fijas))))
         resto = [e for e in orden if e not in fijas][:MAX_PROBES - len(fijas)]
         return [e for e in orden if e in fijas or e in resto]
 
@@ -933,29 +1024,29 @@ class DigitalDesign:
         try:
             doc = json_seguro.cargar(text)
             if doc["schema"] not in (SCHEMA, SCHEMA_V2):
-                raise _bad("formato desconocido (se esperaba digital-design/1 o /2)")
+                raise _bad(_m("app.design.formato_desconocido_esperaba_digital"))
             d = cls(str(doc["name"])[:64])
             if len(doc["elements"]) > MAX_ELEMENTS:
-                raise _bad("demasiados elementos")
+                raise _bad(_m("app.design.demasiados_elementos"))
             for eid, e in doc["elements"].items():
                 if not _ID.fullmatch(eid):
-                    raise _bad(f"id no válido: {eid!r}")
+                    raise _bad(_m("app.design.id_no_valido", eid=repr(eid)))
                 if not isinstance(e, dict):
-                    raise _bad(f"elemento no válido: {eid!r}")
+                    raise _bad(_m("app.design.elemento_no_valido", eid=repr(eid)))
                 if doc["schema"] == SCHEMA and e.get("type") not in E.TIPOS_V1:
-                    raise _bad(f"tipo desconocido en {eid}")
+                    raise _bad(_m("app.design.tipo_desconocido_2", eid=_v(eid)))
                 d.elements[eid] = dict(e)
             d.wires = [(str(s), str(t), int(p)) for s, t, p in doc["wires"]]
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             if isinstance(exc, ValidationError):
                 raise
-            raise _bad("el archivo no es un diseño digital válido") from None
+            raise _bad(_m("app.design.archivo_no_diseno_digital")) from None
         d._revalidar_por_elemento(list(d.elements))
         todos, d.wires = d.wires, []
         vistos: set[tuple[str, int]] = set()
         for s, t, p in todos:  # re-validate through the same rules as the editor
             if (t, p) in vistos:
-                raise _bad(f"dos cables llegan al pin {p} de {t}")
+                raise _bad(_m("app.design.dos_cables_llegan_pin", p=_v(p), t=_v(t)))
             vistos.add((t, p))
             d._validar_cable(s, t, p)
             d.wires.append((s, t, p))   # = connect: (t, p) aún no tenía cable
@@ -968,7 +1059,7 @@ def _diseno_de(diseno) -> dict:
                 "wires": [list(w) for w in diseno.wires]}
     if not isinstance(diseno, dict) or not isinstance(diseno.get("elements"), dict) \
             or not isinstance(diseno.get("wires"), list):
-        raise _bad("un subcircuito necesita un diseño (elements y wires)")
+        raise _bad(_m("app.design.subcircuito_necesita_diseno_elements"))
     return {"elements": copy.deepcopy(diseno["elements"]),
             "wires": [list(w) for w in diseno["wires"]]}
 

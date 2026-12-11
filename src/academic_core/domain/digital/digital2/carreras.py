@@ -42,8 +42,44 @@ from itertools import combinations
 
 from academic_core.domain.digital.digital2 import valores as V
 from academic_core.domain.digital.digital2.motor import Circuito
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.d2.carreras.analisis_transiciones_no_admite": "{id}: el análisis de transiciones no admite {tipo} (tres estados)",
+    "dd.d2.carreras.red_tiene_varios_conductores": "la red {salida} tiene varios conductores",
+    "dd.d2.carreras.no_entrada_circuito": "{que}: «{k}» no es una entrada del circuito ({v})",
+    "dd.d2.carreras.tiene_valer_0_1": "{que}: {k} tiene que valer 0 o 1",
+    "dd.d2.carreras.falta_valor": "{que}: falta el valor de {v}",
+    "dd.d2.carreras.realimentacion_hace_falta_estado": "con realimentación hace falta un estado inicial 0/1 de {salida}",
+    "dd.d2.carreras.estado_inicial_no_estable": "el estado inicial no es estable: {id} está excitada",
+    "dd.d2.carreras.circuito_no_tiene_puertas": "el circuito no tiene puertas",
+    "dd.d2.carreras.transicion_no_cambia_ninguna": "la transición no cambia ninguna entrada",
+    "dd.d2.carreras.como_mucho_entradas_cambiando": "como mucho {max_cambian} entradas cambiando a la vez",
+    "dd.d2.carreras.simulacion_ternaria_no_converge": "la simulación ternaria A no converge",
+    "dd.d2.carreras.simulacion_ternaria_b_no": "la simulación ternaria B no converge",
+    "dd.d2.carreras.riesgo_funcion_solo_calcula": "el riesgo de función solo se calcula sin realimentación",
+    "dd.d2.carreras.red_no_existe": "la red {red_salida} no existe",
+    "dd.d2.carreras.sin_riesgo_cambio_como": "{red}: sin riesgo ({inicial} → {fin}, {max_cambios} cambio{v} como mucho)",
+    "dd.d2.carreras.puede_oscilar_cambios_no": "{red}: puede oscilar (cambios no acotados), finales posibles {v}",
+    "dd.d2.carreras.carrera_critica_puede_acabar": "{red}: carrera crítica, puede acabar en {fin}",
+    "dd.d2.carreras.riesgo_hasta_cambios_ejemplo": "{red}: riesgo {tipo} ({origen}) {inicial} → {fin}, hasta {max_cambios} cambios; por ejemplo, si cambian en este orden: {pasos}",
+    "dd.d2.carreras.transicion_modelo_estados_explorados": "Transición {v} — modelo «{modelo}», {estados} estados explorados",
+    "dd.d2.carreras.modelo": "modelo «{modelo}» ({v})",
+    "dd.d2.carreras.red_no_existe_2": "la red {r} no existe",
+    "dd.d2.carreras.elementos_excitados_vez_tope": "{n} elementos excitados a la vez (tope {max_excitados})",
+    "dd.d2.carreras.mas_estados": "más de {max_estados} estados",
+    "dd.d2.carreras.modelo_2": "modelo «{modelo}» ({v})",
+    "dd.d2.carreras.cota_transporte_solo_calcula": "la cota de transporte solo se calcula sin realimentación",
+    "dd.d2.carreras.mas_estados_cota_transporte": "más de {max_estados} estados en la cota de transporte",
+}
+registrar(TEXTOS)
 
 MODELOS_CARRERA = ("puertas", "puertas_y_cables")
 MAX_ESTADOS = 200_000
@@ -74,9 +110,9 @@ def _red(c: Circuito) -> _Red:
     por_salida: dict[str, object] = {}
     for p in c.puertas.values():
         if p.tipo not in V.PUERTAS:
-            raise _bad(f"{p.id}: el análisis de transiciones no admite {p.tipo} (tres estados)")
+            raise _bad(_m("dd.d2.carreras.analisis_transiciones_no_admite", id=_v(p.id), tipo=_v(p.tipo)))
         if p.salida in por_salida:
-            raise _bad(f"la red {p.salida} tiene varios conductores")
+            raise _bad(_m("dd.d2.carreras.red_tiene_varios_conductores", salida=_v(p.salida)))
         por_salida[p.salida] = p
     entradas = tuple(sorted(r for r in c.redes if r not in por_salida))
     # Orden topológico (Kahn); si quedan puertas, hay realimentación.
@@ -101,12 +137,12 @@ def _binario(m: Mapping[str, str], entradas: Sequence[str], que: str) -> dict[st
     m = {k: V.valor(v) for k, v in dict(m).items()}
     for k, v in m.items():
         if k not in entradas:
-            raise _bad(f"{que}: «{k}» no es una entrada del circuito ({', '.join(entradas)})")
+            raise _bad(_m("dd.d2.carreras.no_entrada_circuito", que=_v(que), k=_v(k), v=_v(', '.join(entradas))))
         if v not in "01":
-            raise _bad(f"{que}: {k} tiene que valer 0 o 1")
+            raise _bad(_m("dd.d2.carreras.tiene_valer_0_1", que=_v(que), k=_v(k)))
     falta = [e for e in entradas if e not in m]
     if falta:
-        raise _bad(f"{que}: falta el valor de {', '.join(falta)}")
+        raise _bad(_m("dd.d2.carreras.falta_valor", que=_v(que), v=_v(', '.join(falta))))
     return m
 
 
@@ -124,25 +160,25 @@ def _estado_inicial(c: Circuito, red: _Red, desde: Mapping[str, str]) -> dict[st
     for p in red.puertas:
         x = c.redes[p.salida]
         if x not in "01":
-            raise _bad(f"con realimentación hace falta un estado inicial 0/1 de {p.salida}")
+            raise _bad(_m("dd.d2.carreras.realimentacion_hace_falta_estado", salida=_v(p.salida)))
         v[p.salida] = x
     for p in red.puertas:
         if V.puerta(p.tipo, [v[e] for e in p.entradas]) != v[p.salida]:
-            raise _bad(f"el estado inicial no es estable: {p.id} está excitada")
+            raise _bad(_m("dd.d2.carreras.estado_inicial_no_estable", id=_v(p.id)))
     return v
 
 
 def _preparar(c: Circuito, desde, hasta):
     red = _red(c)
     if not red.puertas:
-        raise _bad("el circuito no tiene puertas")
+        raise _bad(_m("dd.d2.carreras.circuito_no_tiene_puertas"))
     a = _binario(desde, red.entradas, "desde")
     b = _binario(hasta, red.entradas, "hasta")
     cambian = tuple(e for e in red.entradas if a[e] != b[e])
     if not cambian:
-        raise _bad("la transición no cambia ninguna entrada")
+        raise _bad(_m("dd.d2.carreras.transicion_no_cambia_ninguna"))
     if len(cambian) > MAX_CAMBIAN:
-        raise _bad(f"como mucho {MAX_CAMBIAN} entradas cambiando a la vez")
+        raise _bad(_m("dd.d2.carreras.como_mucho_entradas_cambiando", max_cambian=_v(MAX_CAMBIAN)))
     return red, a, b, cambian
 
 
@@ -168,7 +204,7 @@ def ternario(c: Circuito, desde, hasta) -> tuple[dict[str, str], dict[str, str]]
         if not cambio:
             break
     else:
-        raise DomainError("NO_CONVERGE: la simulación ternaria A no converge", code="AC-DOM-001")
+        raise _err(DomainError, "NO_CONVERGE", _m("dd.d2.carreras.simulacion_ternaria_no_converge"), code='AC-DOM-001')
     ra = dict(s)
     for e in cambian:
         s[e] = b[e]
@@ -178,7 +214,7 @@ def ternario(c: Circuito, desde, hasta) -> tuple[dict[str, str], dict[str, str]]
             break
         s.update(n)
     else:
-        raise DomainError("NO_CONVERGE: la simulación ternaria B no converge", code="AC-DOM-001")
+        raise _err(DomainError, "NO_CONVERGE", _m("dd.d2.carreras.simulacion_ternaria_b_no"), code='AC-DOM-001')
     return ra, dict(s)
 
 
@@ -189,9 +225,9 @@ def cambios_de_funcion(c: Circuito, red_salida: str, desde, hasta) -> int:
     hacen de una en una, en cualquier orden (solo circuitos sin realimentación)."""
     red, a, b, cambian = _preparar(c, desde, hasta)
     if not red.aciclico:
-        raise _bad("el riesgo de función solo se calcula sin realimentación")
+        raise _bad(_m("dd.d2.carreras.riesgo_funcion_solo_calcula"))
     if red_salida not in c.redes:
-        raise _bad(f"la red {red_salida} no existe")
+        raise _bad(_m("dd.d2.carreras.red_no_existe", red_salida=_v(red_salida)))
     k = len(cambian)
 
     def f(mask: int) -> str:
@@ -224,15 +260,13 @@ class Veredicto:
     def texto(self) -> str:
         fin = "/".join(self.finales)
         if self.tipo == "ninguno":
-            return (f"{self.red}: sin riesgo ({self.inicial} → {fin}, "
-                    f"{self.max_cambios} cambio{'s' if self.max_cambios != 1 else ''} como mucho)")
+            return (_m("dd.d2.carreras.sin_riesgo_cambio_como", red=_v(self.red), inicial=_v(self.inicial), fin=_v(fin), max_cambios=_v(self.max_cambios), v=_v('s' if self.max_cambios != 1 else '')))
         if self.tipo == "oscilación":
-            return f"{self.red}: puede oscilar (cambios no acotados), finales posibles {fin or '—'}"
+            return _m("dd.d2.carreras.puede_oscilar_cambios_no", red=_v(self.red), v=_v(fin or '—'))
         if self.tipo == "carrera":
-            return f"{self.red}: carrera crítica, puede acabar en {fin}"
+            return _m("dd.d2.carreras.carrera_critica_puede_acabar", red=_v(self.red), fin=_v(fin))
         pasos = " → ".join("{" + ", ".join(s) + "}" for s in self.testigo)
-        return (f"{self.red}: riesgo {self.tipo} ({self.origen}) {self.inicial} → {fin}, hasta "
-                f"{self.max_cambios} cambios; por ejemplo, si cambian en este orden: {pasos}")
+        return (_m("dd.d2.carreras.riesgo_hasta_cambios_ejemplo", red=_v(self.red), tipo=_v(self.tipo), origen=_v(self.origen), inicial=_v(self.inicial), fin=_v(fin), max_cambios=_v(self.max_cambios), pasos=_v(pasos)))
 
 
 @dataclass(frozen=True)
@@ -245,9 +279,8 @@ class InformeTransicion:
     veredictos: dict[str, Veredicto]
 
     def texto(self) -> str:
-        cab = (f"Transición {', '.join(f'{e}: {self.desde[e]}→{self.hasta[e]}' for e in self.cambian)}"
-               f" — modelo «{self.modelo}», {self.estados} estados explorados")
-        return "\n".join([cab, *(v.texto() for v in self.veredictos.values())])
+        cab = (_m("dd.d2.carreras.transicion_modelo_estados_explorados", v=_v(', '.join(f'{e}: {self.desde[e]}→{self.hasta[e]}' for e in self.cambian)), modelo=_v(self.modelo), estados=_v(self.estados)))
+        return _lineas([cab, *(v.texto() for v in self.veredictos.values())])
 
 
 def _elementos(red: _Red, modelo: str):
@@ -313,12 +346,12 @@ def _sccs(n: int, succ: list[list[int]]) -> list[int]:
 def carreras(c: Circuito, desde, hasta, modelo: str = "puertas",
              redes: Sequence[str] | None = None) -> InformeTransicion:
     if modelo not in MODELOS_CARRERA:
-        raise _bad(f"modelo «{modelo}» ({', '.join(MODELOS_CARRERA)})")
+        raise _bad(_m("dd.d2.carreras.modelo", modelo=_v(modelo), v=_v(', '.join(MODELOS_CARRERA))))
     red, a, b, cambian = _preparar(c, desde, hasta)
     redes = tuple(redes) if redes is not None else tuple(p.salida for p in red.puertas)
     for r in redes:
         if r not in c.redes:
-            raise _bad(f"la red {r} no existe")
+            raise _bad(_m("dd.d2.carreras.red_no_existe_2", r=_v(r)))
     elems, idx = _elementos(red, modelo)
     v0 = _estado_inicial(c, red, a)
     inicial = [v0[e.nombre] if e.clase == "entrada" else None for e in elems]
@@ -348,8 +381,7 @@ def carreras(c: Circuito, desde, hasta, modelo: str = "puertas",
         s = estados[k]
         exc = [i for i in range(len(elems)) if objetivo(s, i) != s[i]]
         if len(exc) > MAX_EXCITADOS:
-            raise DomainError(f"STATE_LIMIT: {len(exc)} elementos excitados a la vez (tope "
-                              f"{MAX_EXCITADOS})", code="AC-DOM-001")
+            raise _err(DomainError, "STATE_LIMIT", _m("dd.d2.carreras.elementos_excitados_vez_tope", n=_v(len(exc)), max_excitados=_v(MAX_EXCITADOS)), code='AC-DOM-001')
         out, ps = [], []
         for r in range(1, len(exc) + 1):
             for gan in combinations(exc, r):
@@ -359,8 +391,7 @@ def carreras(c: Circuito, desde, hasta, modelo: str = "puertas",
                 t = tuple(t)
                 if t not in ids:
                     if len(estados) >= MAX_ESTADOS:
-                        raise DomainError(f"STATE_LIMIT: más de {MAX_ESTADOS} estados",
-                                          code="AC-DOM-001")
+                        raise _err(DomainError, "STATE_LIMIT", _m("dd.d2.carreras.mas_estados", max_estados=_v(MAX_ESTADOS)), code='AC-DOM-001')
                     ids[t] = len(estados)
                     estados.append(t)
                 out.append(ids[t])
@@ -433,10 +464,10 @@ def cambios_transporte(c: Circuito, desde, hasta, modelo: str = "puertas") -> di
     en las pruebas); que se alcance no está garantizado, porque los retardos de una red fijan
     la separación de sus cambios para todas las puertas que la leen."""
     if modelo not in MODELOS_CARRERA:
-        raise _bad(f"modelo «{modelo}» ({', '.join(MODELOS_CARRERA)})")
+        raise _bad(_m("dd.d2.carreras.modelo_2", modelo=_v(modelo), v=_v(', '.join(MODELOS_CARRERA))))
     red, a, b, _cambian = _preparar(c, desde, hasta)
     if not red.aciclico:
-        raise _bad("la cota de transporte solo se calcula sin realimentación")
+        raise _bad(_m("dd.d2.carreras.cota_transporte_solo_calcula"))
     v0 = _evaluar(red, a)
     n = {e: int(a[e] != b[e]) for e in red.entradas}
     estados = 0
@@ -459,8 +490,7 @@ def cambios_transporte(c: Circuito, desde, hasta, modelo: str = "puertas") -> di
             total *= x + 1
         estados += total
         if estados > MAX_ESTADOS:
-            raise DomainError(f"STATE_LIMIT: más de {MAX_ESTADOS} estados en la cota de "
-                              "transporte", code="AC-DOM-001")
+            raise _err(DomainError, "STATE_LIMIT", _m("dd.d2.carreras.mas_estados_cota_transporte", max_estados=_v(MAX_ESTADOS)), code='AC-DOM-001')
         mejor: dict[tuple, int] = {}
         orden = sorted(_productos(lim), key=sum)
         for pos in orden:

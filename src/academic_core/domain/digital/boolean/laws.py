@@ -52,7 +52,26 @@ from academic_core.domain.digital.boolean.expr import (
 from academic_core.domain.digital.boolean.parse import parse_expr
 from academic_core.domain.digital.boolean.truth import truth_table
 from academic_core.domain.digital.control import comprobar
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import AcademicCoreError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.laws.usa_sintetizar_solo_nand": "se usa al sintetizar solo con NAND (DL-2)",
+    "dd.bool.laws.usa_sintetizar_solo_nor": "se usa al sintetizar solo con NOR (DL-2)",
+    "dd.bool.laws.dual_no_esta_definido": "el dual de {name} no está definido aquí",
+    "dd.bool.laws.ley_n_aria_sin": "ley n-aria sin instancia: {i}",
+    "dd.bool.laws.id_ley_repetido": "id de ley repetido",
+    "dd.bool.laws.reemplazo_introduce_metavariables": "{id}: el reemplazo introduce metavariables",
+    "dd.bool.laws.ley_no_valida": "la ley {id} no es válida: {v} ≢ {v2}",
+    "dd.bool.laws.dual_desconocido": "{id}: dual desconocido {dual}",
+    "dd.bool.laws.no_dual": "{dual} no es el dual de {id}",
+    "dd.bool.laws.dualidad_no_reciproca": "dualidad no recíproca {id}/{dual}",
+}
+registrar(TEXTOS)
 
 #: Operandos máximos de un nodo n-ario para explorar asignaciones (k^n).
 MAX_ARGS_MATCH = 9
@@ -152,9 +171,9 @@ LEYES: tuple[Ley, ...] = (
     Ley("nand_def", "Definición de NAND", "nand_nor", "NAND(A, B)", "(A·B)'", NEUTRA, nario=True),
     Ley("nor_def", "Definición de NOR", "nand_nor", "NOR(A, B)", "(A + B)'", NEUTRA, nario=True),
     Ley("nand_not", "NOT con NAND (universal)", "nand_nor", "A'", "NAND(A, A)", EXPANDE,
-        nota="se usa al sintetizar solo con NAND (DL-2)"),
+        nota=_m("dd.bool.laws.usa_sintetizar_solo_nand")),
     Ley("nor_not", "NOT con NOR (universal)", "nand_nor", "A'", "NOR(A, A)", EXPANDE,
-        nota="se usa al sintetizar solo con NOR (DL-2)"),
+        nota=_m("dd.bool.laws.usa_sintetizar_solo_nor")),
 )
 
 POR_ID: Mapping[str, Ley] = {ley.id: ley for ley in LEYES}
@@ -175,7 +194,7 @@ def dual_de(e: BoolExpr) -> BoolExpr:
         return Or(*(dual_de(a) for a in e.args))
     if t is Or:
         return And(*(dual_de(a) for a in e.args))
-    raise LawCatalogError(f"INTERNAL: el dual de {t.__name__} no está definido aquí")
+    raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.dual_no_esta_definido", name=_v(t.__name__)))
 
 
 # -- validación del catálogo --------------------------------------------------------------
@@ -206,7 +225,7 @@ def _instanciar_nario(ley: Ley, xs: list[BoolExpr]) -> tuple[BoolExpr, BoolExpr]
         return Nor(*xs), Not(Or(*xs))
     if i == "xnor_def":
         return Xnor(*xs), Not(Xor(*xs))
-    raise LawCatalogError(f"INTERNAL: ley n-aria sin instancia: {i}")
+    raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.ley_n_aria_sin", i=_v(i)))
 
 
 def _validar_catalogo(leyes: tuple[Ley, ...] = LEYES) -> dict[str, tuple[BoolExpr, BoolExpr]]:
@@ -214,28 +233,27 @@ def _validar_catalogo(leyes: tuple[Ley, ...] = LEYES) -> dict[str, tuple[BoolExp
     por_id = {ley.id: ley for ley in leyes}
     ids = [ley.id for ley in leyes]
     if len(set(ids)) != len(ids):
-        raise LawCatalogError("INTERNAL: id de ley repetido")
+        raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.id_ley_repetido"))
     for ley in leyes:
         pat, rep = parse_expr(ley.patron_txt), parse_expr(ley.reemplazo_txt)
         if not set(variables(rep)) <= set(variables(pat)):
-            raise LawCatalogError(f"INTERNAL: {ley.id}: el reemplazo introduce metavariables")
+            raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.reemplazo_introduce_metavariables", id=_v(ley.id)))
         parsed[ley.id] = (pat, rep)
         casos = _nario_instances(ley) if ley.nario else [(pat, rep)]
         for a, b in casos:
             if not _equivalentes(a, b):
-                raise LawCatalogError(f"INTERNAL: la ley {ley.id} no es válida: "
-                                      f"{to_text(a)} ≢ {to_text(b)}")
+                raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.ley_no_valida", id=_v(ley.id), v=_v(to_text(a)), v2=_v(to_text(b))))
     for ley in leyes:
         if ley.dual is None:
             continue
         if ley.dual not in parsed:
-            raise LawCatalogError(f"INTERNAL: {ley.id}: dual desconocido {ley.dual}")
+            raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.dual_desconocido", id=_v(ley.id), dual=_v(ley.dual)))
         pat, rep = parsed[ley.id]
         dpat, drep = parsed[ley.dual]
         if not (_equivalentes(dual_de(pat), dpat) and _equivalentes(dual_de(rep), drep)):
-            raise LawCatalogError(f"INTERNAL: {ley.dual} no es el dual de {ley.id}")
+            raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.no_dual", dual=_v(ley.dual), id=_v(ley.id)))
         if por_id[ley.dual].dual != ley.id:
-            raise LawCatalogError(f"INTERNAL: dualidad no recíproca {ley.id}/{ley.dual}")
+            raise _err(LawCatalogError, "INTERNAL", _m("dd.bool.laws.dualidad_no_reciproca", id=_v(ley.id), dual=_v(ley.dual)))
     return parsed
 
 

@@ -30,7 +30,24 @@ from __future__ import annotations
 
 from functools import reduce
 
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.d2.valores.valor_logico_no_valido": "valor lógico «{v}» no válido (usa {v2})",
+    "dd.d2.valores.mux2_lleva_exactamente_tres": "MUX2 lleva exactamente tres entradas (d0, d1, s)",
+    "dd.d2.valores.lleva_exactamente_entrada": "{tipo} lleva exactamente una entrada",
+    "dd.d2.valores.puerta_desconocida": "puerta «{tipo}» desconocida ({v})",
+    "dd.d2.valores.lleva_menos_dos_entradas": "{tipo} lleva al menos dos entradas",
+    "dd.d2.valores.buffer_desconocido": "buffer «{tipo}» desconocido ({v})",
+    "dd.d2.valores.biestable_desconocido": "biestable «{tipo}» desconocido",
+    "dd.d2.valores.flanco_asc_desc": "flanco «{flanco}»: asc o desc",
+    "dd.d2.valores.lleva_datos": "{tipo} lleva {n} datos",
+}
+registrar(TEXTOS)
 
 VALORES = ("U", "X", "0", "1", "Z")
 PUERTAS = ("NOT", "BUF", "AND", "OR", "XOR", "NAND", "NOR", "XNOR", "MUX2")
@@ -43,7 +60,7 @@ def valor(v) -> str:
         return str(int(v))
     s = str(v).strip().upper()
     if s not in VALORES:
-        raise ValidationError(f"valor lógico «{v}» no válido (usa {', '.join(VALORES)})")
+        raise ValidationError(_m("dd.d2.valores.valor_logico_no_valido", v=_v(v), v2=_v(', '.join(VALORES))))
     return s
 
 
@@ -87,7 +104,7 @@ def puerta(tipo: str, entradas) -> str:
     ins = [valor(v) for v in entradas]
     if tipo == "MUX2":
         if len(ins) != 3:
-            raise ValidationError("MUX2 lleva exactamente tres entradas (d0, d1, s)")
+            raise ValidationError(_m("dd.d2.valores.mux2_lleva_exactamente_tres"))
         d0, d1, s = buf(ins[0]), buf(ins[1]), ins[2]
         if s in "01":
             return d0 if s == "0" else d1
@@ -96,13 +113,13 @@ def puerta(tipo: str, entradas) -> str:
         return "U" if "U" in (d0, d1, s) else "X"
     if tipo in ("NOT", "BUF"):
         if len(ins) != 1:
-            raise ValidationError(f"{tipo} lleva exactamente una entrada")
+            raise ValidationError(_m("dd.d2.valores.lleva_exactamente_entrada", tipo=_v(tipo)))
         return no(ins[0]) if tipo == "NOT" else buf(ins[0])
     base = tipo[1:] if tipo in ("NAND", "NOR") else ("XOR" if tipo == "XNOR" else tipo)
     if base not in _PLIEGUE:
-        raise ValidationError(f"puerta «{tipo}» desconocida ({', '.join(PUERTAS)})")
+        raise ValidationError(_m("dd.d2.valores.puerta_desconocida", tipo=_v(tipo), v=_v(', '.join(PUERTAS))))
     if len(ins) < 2:
-        raise ValidationError(f"{tipo} lleva al menos dos entradas")
+        raise ValidationError(_m("dd.d2.valores.lleva_menos_dos_entradas", tipo=_v(tipo)))
     r = reduce(_PLIEGUE[base], ins)
     return no(r) if tipo in ("NAND", "NOR", "XNOR") else r
 
@@ -119,7 +136,7 @@ def triestado(tipo: str, d, en) -> str:
     if tipo == "BUFIF0":
         en = no(en) if en != "Z" else "X"
     elif tipo != "BUFIF1":
-        raise ValidationError(f"buffer «{tipo}» desconocido ({', '.join(TRIESTADO)})")
+        raise ValidationError(_m("dd.d2.valores.buffer_desconocido", tipo=_v(tipo), v=_v(', '.join(TRIESTADO))))
     if en == "1":
         return buf(d)
     if en == "0":
@@ -179,12 +196,12 @@ def biestable(tipo: str, q: str, datos, clk_antes: str, clk: str, pre_n: str = "
     activo (1 con ``asc``, 0 con ``desc``) Q⁺ = D; si no, Q se queda. Desconocido: las dos
     posibilidades."""
     if tipo not in BIESTABLES:
-        raise ValidationError(f"biestable «{tipo}» desconocido")
+        raise ValidationError(_m("dd.d2.valores.biestable_desconocido", tipo=_v(tipo)))
     if flanco not in FLANCOS:
-        raise ValidationError(f"flanco «{flanco}»: asc o desc")
+        raise ValidationError(_m("dd.d2.valores.flanco_asc_desc", flanco=_v(flanco)))
     datos = tuple(valor(d) for d in datos)
     if len(datos) != len(BIESTABLES[tipo]):
-        raise ValidationError(f"{tipo} lleva {len(BIESTABLES[tipo])} datos")
+        raise ValidationError(_m("dd.d2.valores.lleva_datos", tipo=_v(tipo), n=_v(len(BIESTABLES[tipo]))))
     todos = (q, clk_antes, clk, pre_n, clr_n, *datos)
     hay_u = "U" in todos
 

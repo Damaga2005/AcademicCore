@@ -1,9 +1,11 @@
 # Changelog
 
-## 2026-12-11 - Diseño Digital, DL-13 corte 21 (en curso): tablas alineadas en otro idioma
+## 2026-12-11 - Diseño Digital, DL-13 corte 21: tablas alineadas en otro idioma y el resto de textos del dominio con plantilla
 
 - Las tablas de los informes secuenciales (simulación, equivalencia, síntesis, FIFO, biestables, maestro-esclavo) guardan cabecera y celdas: en otro idioma las columnas siguen alineadas con sus cabeceras traducidas. En español el texto no cambia.
-- El comentario del ejemplo de dos fases y los errores de `seq/bloques.py` y `seq/registros.py`, con plantilla. Quedan 1 237 textos sin plantilla. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.21.
+- El comentario del ejemplo de dos fases y los errores de `seq/bloques.py` y `seq/registros.py`, con plantilla.
+- El resto de los textos del dominio y de la aplicación digitales (álgebra, Karnaugh y Quine-McCluskey, síntesis, equivalencia, editor y comprobación del esquema, MSI, lectura de imágenes, ejercicios, simulación con retardos, banco de pruebas, BLIF/PLA/CSV), con plantilla: 2 417 plantillas. Las vistas muestran sus resultados y errores desde el catálogo (nuevo `TX.error`). En español el texto no cambia (comparado con la versión anterior en 883 casos: idénticos).
+- Quedan 13 textos sin plantilla por el recuento de siempre y 27 por un recuento nuevo más amplio que también ve los textos cortos; todos a propósito (errores de programación, ficheros, órdenes de herramientas externas). Siguen en español las explicaciones de «Muéstrame por qué» y los ficheros que se guardan. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.21.
 
 ## 2026-12-09 - Diseño Digital, DL-13 corte 20: informes de temporización, máquinas de estados y bloques con plantilla
 

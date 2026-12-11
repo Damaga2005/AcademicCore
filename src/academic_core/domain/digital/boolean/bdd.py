@@ -33,7 +33,19 @@ from academic_core.domain.digital.boolean.expr import (
     Xor,
     variables,
 )
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.bool.bdd.variable_repetida_orden_bdd": "variable repetida en el orden del BDD",
+    "dd.bool.bdd.variable_no_esta_orden": "la variable {name} no está en el orden del BDD",
+    "dd.bool.bdd.operador_sin_bdd": "operador sin BDD: {name}",
+}
+registrar(TEXTOS)
 
 MAX_NODOS = 500_000
 CERO, UNO = 0, 1
@@ -52,7 +64,7 @@ class BDD:
     def __init__(self, orden: Sequence[str], max_nodos: int = MAX_NODOS):
         self.orden = tuple(orden)
         if len(set(self.orden)) != len(self.orden):
-            raise ValidationError("INVALID_EXPR: variable repetida en el orden del BDD")
+            raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.bdd.variable_repetida_orden_bdd"))
         self.nivel = {v: i for i, v in enumerate(self.orden)}
         self.max_nodos = max_nodos
         # nodo k: (nivel, bajo, alto); los terminales tienen nivel = len(orden)
@@ -145,8 +157,7 @@ class BDD:
                 continue
             if isinstance(x, Var):
                 if x.name not in self.nivel:
-                    raise ValidationError(f"INVALID_EXPR: la variable {x.name} no está en el "
-                                          "orden del BDD")
+                    raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.bdd.variable_no_esta_orden", name=_v(x.name)))
                 memo[x] = self.var(x.name)
                 continue
             hijos = x.children
@@ -183,7 +194,7 @@ class BDD:
             return self.o(self.no(vs[0]), vs[1])
         if t is Iff:
             return self.no(self.xor(vs[0], vs[1]))
-        raise ValidationError(f"INVALID_EXPR: operador sin BDD: {t.__name__}")  # pragma: no cover
+        raise _err(ValidationError, "INVALID_EXPR", _m("dd.bool.bdd.operador_sin_bdd", name=_v(t.__name__)))  # pragma: no cover
 
     # -- consultas -----------------------------------------------------------------------
     def tamano(self, f: int) -> int:

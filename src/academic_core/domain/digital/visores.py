@@ -25,7 +25,25 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.visores.vista_desconocida": "vista desconocida {vista} (una de {v})",
+    "dd.visores.anchura_no_valida": "anchura no válida {ancho}",
+    "dd.visores.base_solo_sonda": "la base solo es de la sonda",
+    "dd.visores.filas_solo_son_matriz": "las filas solo son de la matriz",
+    "dd.visores.base": "base: una de {v}",
+    "dd.visores.visor_hexadecimal_lleva_4": "el visor hexadecimal lleva 4 bits",
+    "dd.visores.filas_divisor_anchura": "filas: un divisor de la anchura ({ancho})",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.visores.a.led_1_bit": "un LED es de 1 bit",
+    "dd.visores.a.visor_7_segmentos_lleva": "el visor de 7 segmentos lleva 7 bits (a … g) u 8 (con el punto)",
+}
+registrar(TEXTOS)
 
 VISTAS = ("sonda", "led", "barra", "7seg", "hex", "matriz")
 BASES = ("hex", "dec", "bin", "sdec")
@@ -42,7 +60,7 @@ HEX = {
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_VISTA: {msg}")
+    return con_detalle(ValidationError(f"INVALID_VISTA: {msg}"), msg)
 
 
 def _entero(x) -> bool:
@@ -52,23 +70,23 @@ def _entero(x) -> bool:
 def comprobar(vista: str, ancho: int, filas=None, base=None) -> str | None:
     """Motivo por el que la vista no vale para esa salida, o ``None`` si vale."""
     if vista not in VISTAS:
-        return f"vista desconocida {vista!r} (una de {', '.join(VISTAS)})"
+        return _m("dd.visores.vista_desconocida", vista=repr(vista), v=_v(', '.join(VISTAS)))
     if not _entero(ancho) or not 1 <= ancho <= MAX_ANCHO:
-        return f"anchura no válida {ancho!r}"
+        return _m("dd.visores.anchura_no_valida", ancho=repr(ancho))
     if vista != "sonda" and base is not None:
-        return "la base solo es de la sonda"
+        return _m("dd.visores.base_solo_sonda")
     if vista != "matriz" and filas is not None:
-        return "las filas solo son de la matriz"
+        return _m("dd.visores.filas_solo_son_matriz")
     if vista == "sonda" and base is not None and base not in BASES:
-        return f"base: una de {', '.join(BASES)}"
+        return _m("dd.visores.base", v=_v(', '.join(BASES)))
     if vista == "led" and ancho != 1:
-        return "un LED es de 1 bit"
+        return _m("dd.visores.a.led_1_bit")
     if vista == "7seg" and ancho not in (7, 8):
-        return "el visor de 7 segmentos lleva 7 bits (a … g) u 8 (con el punto)"
+        return _m("dd.visores.a.visor_7_segmentos_lleva")
     if vista == "hex" and ancho != 4:
-        return "el visor hexadecimal lleva 4 bits"
+        return _m("dd.visores.visor_hexadecimal_lleva_4")
     if vista == "matriz" and (not _entero(filas) or filas < 1 or ancho % filas):
-        return f"filas: un divisor de la anchura ({ancho})"
+        return _m("dd.visores.filas_divisor_anchura", ancho=_v(ancho))
     return None
 
 

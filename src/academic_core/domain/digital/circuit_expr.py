@@ -41,7 +41,23 @@ from academic_core.domain.digital.boolean.expr import (
     Xor,
     _natural,
 )
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.circuit_expr.demasiadas_entradas_nombrarlas_letra": "demasiadas entradas para nombrarlas con una letra",
+    "dd.circuit_expr.diseno_tiene_bucle_combinacional": "el diseño tiene un bucle combinacional",
+    "dd.circuit_expr.circuito_tiene_biestables_tiene": "el circuito tiene biestables: tiene estado y no define una función de las entradas; simúlalo en «Temporización» o en el modo en vivo, o analízalo en «Secuencial»",
+    "dd.circuit_expr.circuito_tiene_tres_estados": "el circuito tiene tres estados, drenador abierto o pull-up: sus redes pueden valer Z o X, así que no define una función 0/1 por sí solo; simúlalo en «Temporización» o en el modo en vivo",
+    "dd.circuit_expr.circuito_tiene_errores_diseno": "el circuito tiene errores de diseño y no define una función: ",
+    "dd.circuit_expr.anade_menos_puerta": "añade al menos una puerta",
+    "dd.circuit_expr.diseno_tiene_bucle_combinacional_2": "el diseño tiene un bucle combinacional",
+}
+registrar(TEXTOS)
 
 INPUT = "INPUT"
 OUTPUT = "OUTPUT"
@@ -51,7 +67,7 @@ _LETTERS = string.ascii_uppercase + string.ascii_lowercase
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_DESIGN: {msg}")
+    return con_detalle(ValidationError(f"INVALID_DESIGN: {msg}"), msg)
 
 
 @dataclass(frozen=True)
@@ -83,7 +99,7 @@ def nombres_de_variables(input_ids: Iterable[str]) -> tuple[tuple[str, str], ...
             try:
                 out.append((i, next(free)))
             except StopIteration:
-                raise _bad("demasiadas entradas para nombrarlas con una letra") from None
+                raise _bad(_m("dd.circuit_expr.demasiadas_entradas_nombrarlas_letra")) from None
     return tuple(out)
 
 
@@ -130,7 +146,7 @@ def exprs_sin_comprobar(elements: Mapping[str, Mapping], wires: Iterable) -> Fun
             if not pending[u]:
                 ready.append(u)
     if len(exprs) != len(gates):
-        raise _bad("el diseño tiene un bucle combinacional")
+        raise _bad(_m("dd.circuit_expr.diseno_tiene_bucle_combinacional"))
     explicitas = [g for g, e in gates.items() if e.get("type") == OUTPUT]
     outs = tuple(sorted(explicitas or (g for g in gates if fanout.get(g, 0) == 0),
                         key=lambda s: (_natural(s), s)))
@@ -145,21 +161,16 @@ def _comprobar(elements: Mapping[str, Mapping], wires: list, *, semantica: bool 
     )
 
     if secuenciales(elements):
-        raise _bad("el circuito tiene biestables: tiene estado y no define una función de las "
-                   "entradas; simúlalo en «Temporización» o en el modo en vivo, o analízalo en "
-                   "«Secuencial»")
+        raise _bad(_m("dd.circuit_expr.circuito_tiene_biestables_tiene"))
     if cinco_valores(elements):
-        raise _bad("el circuito tiene tres estados, drenador abierto o pull-up: sus redes "
-                   "pueden valer Z o X, así que no define una función 0/1 por sí solo; "
-                   "simúlalo en «Temporización» o en el modo en vivo")
+        raise _bad(_m("dd.circuit_expr.circuito_tiene_tres_estados"))
     errores = [h for h in check_design(elements, wires, semantica=semantica)
                if h.gravedad == "error"]
     if errores:
-        raise _bad("el circuito tiene errores de diseño y no define una función: "
-                   + "; ".join(f"{h.elemento}: {h.mensaje}" for h in errores[:4]))
+        raise _bad(_junto(_m("dd.circuit_expr.circuito_tiene_errores_diseno"), _Compuesto((f"{h.elemento}: {h.mensaje}" for h in errores[:4]), "; ")))
     if not any(e.get("type") in _GATE or e.get("type") == "NOT" or e.get("type") == OUTPUT
                for e in elements.values()):
-        raise _bad("añade al menos una puerta")
+        raise _bad(_m("dd.circuit_expr.anade_menos_puerta"))
 
 
 def design_to_exprs(elements: Mapping[str, Mapping], wires: Iterable, *,
@@ -230,5 +241,5 @@ def evaluar_plano(elements: Mapping[str, Mapping], wires: Iterable,
             if faltan[u] == 0:
                 listos.append(u)
     if len(val) != len(elements):
-        raise _bad("el diseño tiene un bucle combinacional")
+        raise _bad(_m("dd.circuit_expr.diseno_tiene_bucle_combinacional_2"))
     return val

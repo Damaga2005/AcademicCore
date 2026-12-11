@@ -24,14 +24,45 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from academic_core.domain.digital.boolean.expr import BoolExpr, Not, and_, evaluate
+from academic_core.domain.digital.mensajes import Compuesto as _Compuesto
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import lineas as _lineas
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.testbench.vectores_correctos": "✔ {n}/{n2} vectores correctos ({motor})",
+    "dd.testbench.vectores_fallan_primero_vale": "✘ {fallan} de {n} vectores fallan; el primero es el {indice} ({ent}): {s} vale {v} y se esperaba {v2}",
+    "dd.testbench.estimulo_exhaustivo_admite_1": "el estímulo exhaustivo admite de 1 a {max_exhaustivo} entradas",
+    "dd.testbench.1_vectores": "de 1 a {max_vectores} vectores",
+    "dd.testbench.csv_necesita_cabecera_menos": "el CSV necesita una cabecera y al menos un vector",
+    "dd.testbench.falta_columna_cabecera": "falta la columna {v} en la cabecera",
+    "dd.testbench.mas_vectores": "más de {max_vectores} vectores",
+    "dd.testbench.linea_tiene_columnas_cabecera": "la línea {n} tiene {n2} columnas y la cabecera {n3}",
+    "dd.testbench.linea": "línea {n}: {exc}",
+    "dd.testbench.valor_no_valido_0": "valor «{s}» no válido (0, 1{v})",
+    "dd.testbench.circuito_no_tiene_salida": "el circuito no tiene la salida {v}",
+    "dd.testbench.circuito_tiene_errores_diseno": "el circuito tiene errores de diseño: ",
+    "dd.testbench.vector_no_da_valor": "el vector no da valor a la entrada {v}",
+    "dd.testbench.siempre": "«siempre que {v}, {v2}»",
+    "dd.testbench.cumple_siempre": "✔ Se cumple siempre: {txt} ({detalle})",
+    "dd.testbench.no_cumple_da_pero": "✘ No se cumple: con {asig} se da {v} pero no {v2}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.testbench.a.no_concluyente": "⚠ No concluyente: {txt} ({detalle})",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "dd.testbench.b.esperado": "{v} {indice}  {ent}  →  {ob}   (esperado {es})",
+}
+registrar(TEXTOS)
 
 MAX_EXHAUSTIVO = 16
 MAX_VECTORES = 65536
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_TESTBENCH: {msg}")
+    return con_detalle(ValidationError(f"INVALID_TESTBENCH: {msg}"), msg)
 
 
 @dataclass(frozen=True)
@@ -75,12 +106,11 @@ class InformeBanco:
         n = len(self.resultados)
         f = self.primer_fallo
         if f is None:
-            return f"✔ {n}/{n} vectores correctos ({self.motor})"
+            return _m("dd.testbench.vectores_correctos", n=_v(n), n2=_v(n), motor=_v(self.motor))
         ent = ", ".join(f"{k}={v}" for k, v in f.vector.entradas)
         ob, es = dict(f.obtenidas), dict(f.vector.esperadas)
         s = f.fallos[0]
-        return (f"✘ {self.fallan} de {n} vectores fallan; el primero es el {f.indice} ({ent}): "
-                f"{s} vale {ob[s]} y se esperaba {es[s]}")
+        return (_m("dd.testbench.vectores_fallan_primero_vale", fallan=_v(self.fallan), n=_v(n), indice=_v(f.indice), ent=_v(ent), s=_v(s), v=_v(ob[s]), v2=_v(es[s])))
 
     def tabla(self) -> str:
         out = []
@@ -88,8 +118,8 @@ class InformeBanco:
             ent = " ".join(f"{k}={v}" for k, v in r.vector.entradas)
             ob = " ".join(f"{k}={v}" for k, v in r.obtenidas)
             es = " ".join(f"{k}={'X' if v is None else v}" for k, v in r.vector.esperadas)
-            out.append(f"{'✔' if r.ok else '✘'} {r.indice:>4}  {ent}  →  {ob}   (esperado {es})")
-        return "\n".join(out)
+            out.append(_m("dd.testbench.b.esperado", v=_v('✔' if r.ok else '✘'), indice=format(r.indice, '>4'), ent=_v(ent), ob=_v(ob), es=_v(es)))
+        return _lineas(out)
 
 
 # -- generadores ---------------------------------------------------------------------------
@@ -98,7 +128,7 @@ def exhaustivo(nombres: Sequence[str]) -> list[Vector]:
     """Todas las combinaciones en orden binario (contador), hasta 16 entradas."""
     n = len(nombres)
     if not 1 <= n <= MAX_EXHAUSTIVO:
-        raise _bad(f"el estímulo exhaustivo admite de 1 a {MAX_EXHAUSTIVO} entradas")
+        raise _bad(_m("dd.testbench.estimulo_exhaustivo_admite_1", max_exhaustivo=_v(MAX_EXHAUSTIVO)))
     return [Vector(tuple((v, (r >> (n - 1 - k)) & 1) for k, v in enumerate(nombres)))
             for r in range(1 << n)]
 
@@ -106,7 +136,7 @@ def exhaustivo(nombres: Sequence[str]) -> list[Vector]:
 def aleatorio(nombres: Sequence[str], cantidad: int, semilla: int) -> list[Vector]:
     """Vectores aleatorios reproducibles: la misma semilla da los mismos vectores."""
     if not 1 <= cantidad <= MAX_VECTORES:
-        raise _bad(f"de 1 a {MAX_VECTORES} vectores")
+        raise _bad(_m("dd.testbench.1_vectores", max_vectores=_v(MAX_VECTORES)))
     rng = random.Random(semilla)
     return [Vector(tuple((v, rng.randint(0, 1)) for v in nombres)) for _ in range(cantidad)]
 
@@ -117,23 +147,23 @@ def leer_csv(texto: str, entradas: Sequence[str], salidas: Sequence[str]) -> lis
     se ignoran."""
     filas = list(csv.reader(io.StringIO(texto.strip())))
     if len(filas) < 2:
-        raise _bad("el CSV necesita una cabecera y al menos un vector")
+        raise _bad(_m("dd.testbench.csv_necesita_cabecera_menos"))
     cab = [c.strip() for c in filas[0]]
     falta = [x for x in (*entradas, *salidas) if x not in cab]
     if falta:
-        raise _bad(f"falta la columna {falta[0]} en la cabecera")
+        raise _bad(_m("dd.testbench.falta_columna_cabecera", v=_v(falta[0])))
     if len(filas) - 1 > MAX_VECTORES:
-        raise _bad(f"más de {MAX_VECTORES} vectores")
+        raise _bad(_m("dd.testbench.mas_vectores", max_vectores=_v(MAX_VECTORES)))
     out = []
     for n, fila in enumerate(filas[1:], 2):
         if len(fila) != len(cab):
-            raise _bad(f"la línea {n} tiene {len(fila)} columnas y la cabecera {len(cab)}")
+            raise _bad(_m("dd.testbench.linea_tiene_columnas_cabecera", n=_v(n), n2=_v(len(fila)), n3=_v(len(cab))))
         val = dict(zip(cab, (c.strip() for c in fila)))
         try:
             ent = tuple((x, _bit(val[x], False)) for x in entradas)
             esp = tuple((x, _bit(val[x], True)) for x in salidas)
         except ValueError as exc:
-            raise _bad(f"línea {n}: {exc}") from None
+            raise _bad(_m("dd.testbench.linea", n=_v(n), exc=_v(exc))) from None
         out.append(Vector(ent, esp))
     return out
 
@@ -143,7 +173,7 @@ def _bit(s: str, admite_x: bool) -> int | None:
         return int(s)
     if admite_x and s.upper() in ("X", "-"):
         return None
-    raise ValueError(f"valor «{s}» no válido (0, 1{' o X' if admite_x else ''})")
+    raise ValueError(_m("dd.testbench.valor_no_valido_0", s=_v(s), v=_v(' o X' if admite_x else '')))
 
 
 def con_referencia(vectores: Iterable[Vector], referencia: Mapping[str, BoolExpr]) -> list[Vector]:
@@ -161,7 +191,7 @@ def _juzgar(vectores: Sequence[Vector], obtener, motor: str) -> InformeBanco:
         fallos = tuple(s for s, e in v.esperadas if e is not None and ob.get(s) != e)
         faltan = [s for s, _ in v.esperadas if s not in ob]
         if faltan:
-            raise _bad(f"el circuito no tiene la salida {faltan[0]}")
+            raise _bad(_m("dd.testbench.circuito_no_tiene_salida", v=_v(faltan[0])))
         res.append(ResultadoVector(i, v, tuple((s, ob[s]) for s, _ in v.esperadas), not fallos,
                                    fallos))
     return InformeBanco(tuple(res), motor)
@@ -189,8 +219,7 @@ def ejecutar_diseno(elements: Mapping[str, Mapping], wires: Iterable,
     wires = list(wires)
     errores = [h for h in check_design(elements, wires) if h.gravedad == "error"]
     if errores:
-        raise _bad("el circuito tiene errores de diseño: "
-                   + "; ".join(f"{h.elemento}: {h.mensaje}" for h in errores[:3]))
+        raise _bad(_junto(_m("dd.testbench.circuito_tiene_errores_diseno"), _Compuesto((f"{h.elemento}: {h.mensaje}" for h in errores[:3]), "; ")))
     src = {(d, p): s for s, d, p in wires}
     ins = [e for e, d in elements.items() if d["type"] == "INPUT"]
 
@@ -198,7 +227,7 @@ def ejecutar_diseno(elements: Mapping[str, Mapping], wires: Iterable,
         env = v.env
         falta = [i for i in ins if i not in env]
         if falta:
-            raise _bad(f"el vector no da valor a la entrada {falta[0]}")
+            raise _bad(_m("dd.testbench.vector_no_da_valor", v=_v(falta[0])))
         c = DigitalCircuit()
         for i in ins:
             c.add_net(i, LogicState.HIGH if env[i] else LogicState.LOW)
@@ -239,14 +268,13 @@ class Asercion:
     def sello(self) -> str:
         from academic_core.domain.digital.boolean.expr import to_text
         r = self.resultado
-        txt = f"«siempre que {to_text(self.antecedente)}, {to_text(self.consecuente)}»"
+        txt = _m("dd.testbench.siempre", v=_v(to_text(self.antecedente)), v2=_v(to_text(self.consecuente)))
         if r.equivalentes is None:
-            return f"⚠ No concluyente: {txt} ({r.detalle})"
+            return _m("dd.testbench.a.no_concluyente", txt=_v(txt), detalle=_v(r.detalle))
         if r.equivalentes:
-            return f"✔ Se cumple siempre: {txt} ({r.detalle})"
+            return _m("dd.testbench.cumple_siempre", txt=_v(txt), detalle=_v(r.detalle))
         asig = ", ".join(f"{v}={r.contraejemplo[v]}" for v in r.variables)
-        return f"✘ No se cumple: con {asig} se da {to_text(self.antecedente)} pero no " \
-               f"{to_text(self.consecuente)}"
+        return _m("dd.testbench.no_cumple_da_pero", asig=_v(asig), v=_v(to_text(self.antecedente)), v2=_v(to_text(self.consecuente)))
 
 
 def comprobar_asercion(antecedente: BoolExpr, consecuente: BoolExpr, metodo: str = "auto",

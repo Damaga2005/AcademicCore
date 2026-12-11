@@ -33,11 +33,42 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.msi_retardos.retardo_depende_valores_varias": "el retardo depende de los valores (varias fórmulas no comparables): {v}",
+    "dd.msi_retardos.tiene_ser_numero": "{k} tiene que ser un número",
+    "dd.msi_retardos.no_puede_ser_negativo": "{k} no puede ser negativo",
+    "dd.msi_retardos.falta_valor": "falta el valor de {k}",
+    "dd.msi_retardos.nodo_repetido": "nodo repetido {id}",
+    "dd.msi_retardos.tipo_bloque_desconocido": "tipo de bloque desconocido {tipo}",
+    "dd.msi_retardos.bloque_sin_entradas": "{id}: bloque sin entradas",
+    "dd.msi_retardos.entrada_no_esta_antes": "{id}: la entrada {i} no está antes en la red",
+    "dd.msi_retardos.salida_desconocida": "salida desconocida {s}",
+    "dd.msi_retardos.k_tiene_dividir_n": "k tiene que dividir a n",
+    "dd.msi_retardos.n_tiene_ser_potencia": "n tiene que ser potencia de 2",
+    "dd.msi_retardos.tipo_bloque_desconocido_2": "tipo de bloque desconocido {tipo}",
+    "dd.msi_retardos.sin_etapa_entero_0": "{id}: sin etapa (un entero ≥ 0)",
+    "dd.msi_retardos.entrada_no_esta_antes_2": "{id}: la entrada {i} no está antes en la red",
+    "dd.msi_retardos.etapa_lee_etapa": "{id} (etapa {k}) lee {i}, de la etapa {v}",
+    "dd.msi_retardos.salida_desconocida_2": "salida desconocida {x}",
+    "dd.msi_retardos.tiempo_secuencia_no_puede": "el tiempo de secuencia no puede ser negativo",
+    "dd.msi_retardos.periodo_nulo": "periodo nulo",
+    "dd.msi_retardos.numero_etapas_tiene_ser": "el número de etapas tiene que ser un entero ≥ 1",
+    "dd.msi_retardos.n_tiene_ser_entero": "n tiene que ser un entero de 1 a 128",
+    "dd.msi_retardos.k_tiene_dividir_n_2": "k tiene que dividir a n",
+    "dd.msi_retardos.n_tiene_ser_potencia_2": "n tiene que ser potencia de 2",
+    "dd.msi_retardos.retardo_no_valido": "retardo de {t} no válido",
+}
+registrar(TEXTOS)
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_RETARDO: {msg}")
+    return con_detalle(ValidationError(f"INVALID_RETARDO: {msg}"), msg)
 
 
 # --- combinaciones lineales y su máximo ------------------------------------------------------
@@ -86,24 +117,23 @@ class Retardo:
     @property
     def coeficientes(self) -> dict[str, Fraction]:
         if not self.cerrado:
-            raise _bad("el retardo depende de los valores (varias fórmulas no comparables): "
-                       f"{self.texto()}")
+            raise _bad(_m("dd.msi_retardos.retardo_depende_valores_varias", v=_v(self.texto())))
         return dict(next(iter(self.terminos)))
 
     def valor(self, **t) -> Fraction:
         for k, v in t.items():
             if isinstance(v, bool) or not isinstance(v, (int, Fraction)) and not hasattr(v, "as_integer_ratio"):
-                raise _bad(f"{k} tiene que ser un número")
+                raise _bad(_m("dd.msi_retardos.tiene_ser_numero", k=_v(k)))
         vals = {k: Fraction(v) for k, v in t.items()}
         for k, v in vals.items():
             if v < 0:
-                raise _bad(f"{k} no puede ser negativo")
+                raise _bad(_m("dd.msi_retardos.no_puede_ser_negativo", k=_v(k)))
         mejor = None
         for term in self.terminos:
             tot = Fraction(0)
             for k, c in term:
                 if k not in vals:
-                    raise _bad(f"falta el valor de {k}")
+                    raise _bad(_m("dd.msi_retardos.falta_valor", k=_v(k)))
                 tot += c * vals[k]
             mejor = tot if mejor is None or tot > mejor else mejor
         return mejor
@@ -140,24 +170,24 @@ def sta(nodos: Sequence[Nodo], salidas: Sequence[str]) -> tuple[Retardo, dict[st
     llega: dict[str, Retardo] = {}
     for nd in nodos:
         if nd.id in llega:
-            raise _bad(f"nodo repetido {nd.id}")
+            raise _bad(_m("dd.msi_retardos.nodo_repetido", id=_v(nd.id)))
         if nd.tipo == "entrada":
             llega[nd.id] = Retardo.cero()
             continue
         if nd.tipo not in TIPOS:
-            raise _bad(f"tipo de bloque desconocido {nd.tipo!r}")
+            raise _bad(_m("dd.msi_retardos.tipo_bloque_desconocido", tipo=repr(nd.tipo)))
         if not nd.entradas:
-            raise _bad(f"{nd.id}: bloque sin entradas")
+            raise _bad(_m("dd.msi_retardos.bloque_sin_entradas", id=_v(nd.id)))
         t = None
         for i in nd.entradas:
             if i not in llega:
-                raise _bad(f"{nd.id}: la entrada {i} no está antes en la red")
+                raise _bad(_m("dd.msi_retardos.entrada_no_esta_antes", id=_v(nd.id), i=_v(i)))
             t = llega[i] if t is None else t.max(llega[i])
         llega[nd.id] = t.mas(Retardo.de(**{TIPOS[nd.tipo]: 1}))
     tot = None
     for s in salidas:
         if s not in llega:
-            raise _bad(f"salida desconocida {s}")
+            raise _bad(_m("dd.msi_retardos.salida_desconocida", s=_v(s)))
         tot = llega[s] if tot is None else tot.max(llega[s])
     return tot, llega
 
@@ -184,7 +214,7 @@ def red_cla_bloques(n: int, k: int) -> tuple[list[Nodo], list[str]]:
     completos en rizado desde C_in. n tiene que ser múltiplo de k."""
     _n(n)
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= n or n % k:
-        raise _bad("k tiene que dividir a n")
+        raise _bad(_m("dd.msi_retardos.k_tiene_dividir_n"))
     nodos = _entradas("a", n) + _entradas("b", n) + [Nodo("C0", "entrada", ())]
     salidas = []
     cin = "C0"
@@ -232,7 +262,7 @@ def red_prefijo(n: int) -> tuple[list[Nodo], list[str]]:
     s_i = p_i ⊕ G_{i-1:-1} con una puerta."""
     _n(n)
     if n & (n - 1):
-        raise _bad("n tiene que ser potencia de 2")
+        raise _bad(_m("dd.msi_retardos.n_tiene_ser_potencia"))
     nodos = _entradas("a", n) + _entradas("b", n) + [Nodo("G_-1", "entrada", ())]
     G = {-1: "G_-1"}
     P = {-1: None}
@@ -278,22 +308,22 @@ def etapas(nodos: Sequence[Nodo], salidas: Sequence[str],
             llega[nd.id], et[nd.id] = Retardo.cero(), -1
             continue
         if nd.tipo not in TIPOS:
-            raise _bad(f"tipo de bloque desconocido {nd.tipo!r}")
+            raise _bad(_m("dd.msi_retardos.tipo_bloque_desconocido_2", tipo=repr(nd.tipo)))
         k = etapa.get(nd.id)
         if not isinstance(k, int) or isinstance(k, bool) or k < 0:
-            raise _bad(f"{nd.id}: sin etapa (un entero ≥ 0)")
+            raise _bad(_m("dd.msi_retardos.sin_etapa_entero_0", id=_v(nd.id)))
         t = Retardo.cero()
         for i in nd.entradas:
             if i not in llega:
-                raise _bad(f"{nd.id}: la entrada {i} no está antes en la red")
+                raise _bad(_m("dd.msi_retardos.entrada_no_esta_antes_2", id=_v(nd.id), i=_v(i)))
             if et[i] > k:
-                raise _bad(f"{nd.id} (etapa {k}) lee {i}, de la etapa {et[i]}")
+                raise _bad(_m("dd.msi_retardos.etapa_lee_etapa", id=_v(nd.id), k=_v(k), i=_v(i), v=_v(et[i])))
             if et[i] == k:
                 t = t.max(llega[i])
         llega[nd.id], et[nd.id] = t.mas(Retardo.de(**{TIPOS[nd.tipo]: 1})), k
     for x in salidas:
         if x not in llega:
-            raise _bad(f"salida desconocida {x}")
+            raise _bad(_m("dd.msi_retardos.salida_desconocida_2", x=_v(x)))
     n = max(et.values()) + 1
     out = [Retardo.cero() for _ in range(n)]
     for i, k in et.items():
@@ -309,11 +339,11 @@ def ciclo_segmentado(nodos: Sequence[Nodo], salidas: Sequence[str], etapa: Mappi
     frecuencia sale en GHz (1000/Tc)."""
     t_secuencia = Fraction(t_secuencia)
     if t_secuencia < 0:
-        raise _bad("el tiempo de secuencia no puede ser negativo")
+        raise _bad(_m("dd.msi_retardos.tiempo_secuencia_no_puede"))
     lenta = max(e.valor(**t) for e in etapas(nodos, salidas, etapa))
     tc = lenta + t_secuencia
     if tc <= 0:
-        raise _bad("periodo nulo")
+        raise _bad(_m("dd.msi_retardos.periodo_nulo"))
     return tc, Fraction(1000) / tc
 
 
@@ -388,7 +418,7 @@ def por_etapas(nodos: Sequence[Nodo], salidas: Sequence[str], etapas: int) -> Re
     camino exacto (no aprovecha las entradas que llegan antes) y es como razona el libro
     fila a fila en el divisor en matriz."""
     if isinstance(etapas, bool) or not isinstance(etapas, int) or etapas < 1:
-        raise _bad("el número de etapas tiene que ser un entero ≥ 1")
+        raise _bad(_m("dd.msi_retardos.numero_etapas_tiene_ser"))
     t, _ = sta(nodos, salidas)
     tot = Retardo.cero()
     for _ in range(etapas):
@@ -415,7 +445,7 @@ def red_fila_divisor(n: int) -> tuple[list[Nodo], list[str]]:
 
 def _n(n) -> None:
     if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 128:
-        raise _bad("n tiene que ser un entero de 1 a 128")
+        raise _bad(_m("dd.msi_retardos.n_tiene_ser_entero"))
 
 
 # --- fórmulas del libro (Harris & Harris, DDCA, §5.2.1) --------------------------------------
@@ -430,7 +460,7 @@ def formula_cla(n: int, k: int) -> Retardo:
     """Ec. 5.6: t_CLA = t_pg + t_pg_block + (N/k − 1)·t_AND_OR + k·t_FA."""
     _n(n)
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= n or n % k:
-        raise _bad("k tiene que dividir a n")
+        raise _bad(_m("dd.msi_retardos.k_tiene_dividir_n_2"))
     return Retardo.de(t_pg=1, t_pg_block=1, t_AND_OR=Fraction(n, k) - 1, t_FA=k)
 
 
@@ -438,7 +468,7 @@ def formula_prefijo(n: int) -> Retardo:
     """Ec. 5.11: t_PA = t_pg + log2(N)·t_pg_prefix + t_XOR."""
     _n(n)
     if n & (n - 1):
-        raise _bad("n tiene que ser potencia de 2")
+        raise _bad(_m("dd.msi_retardos.n_tiene_ser_potencia_2"))
     return Retardo.de(t_pg=1, t_pg_prefix=n.bit_length() - 1, t_XOR=1)
 
 
@@ -472,7 +502,7 @@ def camino_critico(c, retardos: Mapping[str, object] | None = None, comun: objec
     def r_de(t):
         v = (retardos or {}).get(t, comun)
         if isinstance(v, bool) or Fraction(v) < 0:
-            raise _bad(f"retardo de {t} no válido")
+            raise _bad(_m("dd.msi_retardos.retardo_no_valido", t=_v(t)))
         return Fraction(v)
     llega: dict[str, Fraction] = {}
     previo: dict[str, str | None] = {}

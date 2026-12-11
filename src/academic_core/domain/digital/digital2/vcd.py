@@ -21,7 +21,20 @@ import re
 from decimal import Decimal
 
 from academic_core.domain.digital.digital2.motor import Traza
+from academic_core.domain.digital.mensajes import error as _err
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "dd.d2.vcd.unidad": "unidad «{unidad}» ({v})",
+    "dd.d2.vcd.hay_instantes_mas_decimales": "hay instantes con más decimales de los que admite la escala (hasta 1 fs)",
+    "dd.d2.vcd.no_hay_senales_exportar": "no hay señales que exportar",
+    "dd.d2.vcd.red_no_esta_traza": "la red {red} no está en la traza",
+}
+registrar(TEXTOS)
 
 _VCD = {"0": "0", "1": "1", "Z": "z", "X": "x", "U": "x"}
 _UNIDADES = ("s", "ms", "us", "ns", "ps", "fs")
@@ -40,15 +53,14 @@ def _codigo(k: int) -> str:
 def _escala(instantes, unidad: str) -> tuple[str, int]:
     """(texto de ``$timescale``, factor entero por el que se multiplican los instantes)."""
     if unidad not in _UNIDADES:
-        raise ValidationError(f"INVALID_VCD: unidad «{unidad}» ({', '.join(_UNIDADES)})")
+        raise _err(ValidationError, "INVALID_VCD", _m("dd.d2.vcd.unidad", unidad=_v(unidad), v=_v(', '.join(_UNIDADES))))
     for k in range(3 * (len(_UNIDADES) - _UNIDADES.index(unidad) - 1) + 1):
         f = Decimal(10) ** k
         if all((t * f) == (t * f).to_integral_value() for t in instantes):
             u = _UNIDADES.index(unidad) + (k + 2) // 3
             mult = 10 ** ((3 - k % 3) % 3)
             return f"{mult} {_UNIDADES[u]}", 10 ** k
-    raise ValidationError("INVALID_VCD: hay instantes con más decimales de los que admite "
-                          "la escala (hasta 1 fs)")
+    raise _err(ValidationError, "INVALID_VCD", _m("dd.d2.vcd.hay_instantes_mas_decimales"))
 
 
 def a_vcd(traza: Traza, redes, unidad: str = "ns", fecha: str | None = None,
@@ -56,11 +68,11 @@ def a_vcd(traza: Traza, redes, unidad: str = "ns", fecha: str | None = None,
     """``redes``: lista de ``(nombre visible, red de la traza)``."""
     redes = list(redes)
     if not redes:
-        raise ValidationError("INVALID_VCD: no hay señales que exportar")
+        raise _err(ValidationError, "INVALID_VCD", _m("dd.d2.vcd.no_hay_senales_exportar"))
     nombres, usados = [], set()
     for nombre, red in redes:
         if red not in traza.iniciales:
-            raise ValidationError(f"INVALID_VCD: la red {red} no está en la traza")
+            raise _err(ValidationError, "INVALID_VCD", _m("dd.d2.vcd.red_no_esta_traza", red=_v(red)))
         n = re.sub(r"[^A-Za-z0-9_]", "_", str(nombre)) or "s"
         base, j = n, 2
         while n in usados:

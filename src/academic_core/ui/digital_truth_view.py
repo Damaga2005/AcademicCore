@@ -121,7 +121,7 @@ class DigitalTruthTableView(QWidget):
             self.vista = None
             self.tabla.setRowCount(0)
             self.formas.setText("")
-            self.estado.setText(exc.message.split(": ", 1)[-1])
+            self.estado.setText(TX.error(exc))
             return
         self.vista = v
         self.estado.setText("")
@@ -135,7 +135,7 @@ class DigitalTruthTableView(QWidget):
         try:
             f = self._diseno().funcion()
         except AcademicCoreError as exc:
-            self.estado.setText(exc.message.split(": ", 1)[-1])
+            self.estado.setText(TX.error(exc))
             return
         if len(f.salidas) != 1:
             self.estado.setText(TX.t("truth.circuito_tiene_salidas_tabla", v=len(f.salidas), v2=f.salidas[0]))
@@ -193,9 +193,9 @@ class DigitalTruthTableView(QWidget):
         if que == "tabla" and 0 <= r < len(self.vista.filas) and self.tabla.selectedItems():
             fila = self.vista.filas[r][0]
         try:
-            texto = digital_lab.por_que(que, self.entrada.text(), fila=fila).texto
+            texto = TX.mensaje(digital_lab.por_que(que, self.entrada.text(), fila=fila).texto)
         except AcademicCoreError as exc:
-            texto = "✘ " + exc.message.split(": ", 1)[-1]
+            texto = "✘ " + TX.error(exc)
         self.por_que_txt.setPlainText(texto)
         self.por_que_txt.setVisible(True)
         return texto

@@ -34,7 +34,7 @@ filas en cada nodo y una cota incremental: la función de 10 variables de la pru
 (§3.17). El corte 18 crea los mensajes del dominio con los números aparte y migra a ellos
 las calculadoras con decimales: con la región española, sus resultados y pasos salen con
 coma (§3.18). El corte 19 termina las calculadoras: todos sus textos y errores tienen plantilla
-y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo), a la metaestabilidad y los sincronizadores y a sus errores; y después a las máquinas de estados, el contador, las memorias, la FIFO y el maestro-esclavo; arregla un prefijo «externas:» repetido y códigos de error que se colaban (§3.20). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
+y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo), a la metaestabilidad y los sincronizadores y a sus errores; y después a las máquinas de estados, el contador, las memorias, la FIFO y el maestro-esclavo; arregla un prefijo «externas:» repetido y códigos de error que se colaban (§3.20). El corte 21 alinea las tablas en otro idioma y da plantilla al resto del dominio y de la aplicación digitales (editor, comprobación del esquema, MSI, lectura de imágenes, ejercicios): quedan 13 textos sin plantilla por el recuento de siempre y 27 por uno nuevo más amplio, todos a propósito; las explicaciones de «Muéstrame por qué» siguen fuera (§3.21). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -64,7 +64,7 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
-| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 292 claves** (corte 16), con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 16): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **2** enumerados con su motivo (106 en el corte 11, 4 en el 13): «Estado» y «Más acciones», de componentes comunes de la app. La descripción textual del circuito y las cabeceras del diagnóstico de un diagrama salen del catálogo (1 292 claves). Corte 18: mensajes del dominio con plantilla y números aparte (`domain/digital/mensajes.py`); 121 plantillas de las calculadoras (1 413 claves). Corte 19: todas las calculadoras y sus errores, 498 plantillas (1 794 claves); **1 698** textos del dominio y de la aplicación digitales siguen sin plantilla (trinquete en `test_dl13_mensajes.py`); sin inglés |
+| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 292 claves** (corte 16), con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 16): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **2** enumerados con su motivo (106 en el corte 11, 4 en el 13): «Estado» y «Más acciones», de componentes comunes de la app. La descripción textual del circuito y las cabeceras del diagnóstico de un diagrama salen del catálogo (1 292 claves). Corte 18: mensajes del dominio con plantilla y números aparte (`domain/digital/mensajes.py`); 121 plantillas de las calculadoras (1 413 claves). Corte 19: todas las calculadoras y sus errores, 498 plantillas (1 794 claves); **1 698** textos del dominio y de la aplicación digitales siguen sin plantilla (trinquete en `test_dl13_mensajes.py`). Corte 21: 2 417 plantillas; quedan **13** (recuento de siempre) y **27** (recuento amplio), todos a propósito (§3.21); «Muéstrame por qué» y los ficheros, fuera; sin inglés |
 | Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; desde el corte 13, retardo, tcd y «hasta» de «Comprobar» y «Paso a paso», retardo e incertidumbre del lienzo de «Secuencial» y un campo más de las calculadoras; listas de pares `NOMBRE=valor` (`regional.entrada_pares`: retardos por puerta y por tipo, fases, límites, metaestabilidad) y listas de números **separadas con «;»** (`regional.entrada_lista`: cambios del sincronizador). Corte 18: resultados y pasos de IEEE 754, bases (resultado en base 10), tamaños, memoria, dimensionado, reloj, frecuencia máxima y ancho de banda, con los separadores de la región (§3.18); corte 19: el resto de las calculadoras y sus mensajes de error (§3.19). Sigue fuera: los números de los demás textos del dominio, que se muestran con punto (§3.13) |
 
 ### 1.3 Rendimiento (§16.3)
@@ -962,8 +962,6 @@ idioma): **851 passed**.
 
 ### 3.21 Corte 21: tablas que se alinean en otro idioma y el resto de textos del dominio
 
-En curso; esta sección se amplía con cada tanda.
-
 **Tablas.** Nuevo `mensajes.Tabla` (y `maquetar`): cabecera y celdas aparte, alineación por
 columna y anchos mínimos. El texto español es el que escribía el código (anchos fijos), así
 que no cambia; la interfaz traduce cabeceras y celdas, escribe los números con la región y
@@ -987,6 +985,97 @@ formato y `!r` como texto ya formateado). Un `Cls("CODIGO: …")` pasa a
 `mensajes.error(Cls, "CODIGO", _m(…))`, que guarda el `detalle`. Deja fuera los textos de
 comparaciones, claves de diccionario, argumentos de `split`/`replace`/`re…`, `assert` y
 errores internos (`TypeError`, `KeyError`…).
+
+**El resto del dominio y de la aplicación digitales.** El convertidor pasa a `Mensaje` los
+textos de `boolean/*` (expresiones, álgebra, Karnaugh, Quine-McCluskey, síntesis,
+equivalencia, riesgos…), `msi`, `msi_retardos`, `drc`, `esquema`, `lectura`, `ejercicios`,
+`ejercicios_seq`, `generador`, `testbench`, `testability`, `circuit_expr`, `visores`,
+`conceptos`, `adaptativo`, `control`, `json_seguro`, `digital2/*`, `formatos/blif|pla|tabla_csv`
+y `application/digital_*`. Tres pasadas: (1) f-strings con dos palabras y literales con tres
+(el recuento de siempre); (2) amplia: textos cortos («usa sí o no», «la red») y f-strings cuyas
+palabras separan los campos («Grupo {n}: celdas {c}», «{tipo} con {n} entradas»), salvo
+literales idénticos a un texto del catálogo (etiquetas que ya traduce `TX.tr`), claves, nombres
+sin espacios y líneas de formatos de fichero; (3) etiquetas de una palabra con campos
+(«Método: {m} — {d}», «Columna {k}:»). Después, `a + _m(…)` → `junto(…)`, `"\n".join(…)` →
+`lineas(…)` y `sep.join(<mensajes>)` → `Compuesto(…, sep)`. A mano: el número de operandos de
+`And`/`Or` (dos mensajes en un `if`), la entrada prohibida S = R = 1 de `seq/circuito.py`, «no
+es una fuente» del editor, «Hace lo que se pide, pero incumple», «tras k flancos» y «Prueba la
+secuencia» de los ejercicios secuenciales, el título, «Red:» e «Informe:» de la síntesis y los
+nombres de sus objetivos, el aviso de las dos lecturas del OCR. `BoolParseError` guarda el
+`detalle`. Plantillas: 1 019 → 2 417.
+
+**El catálogo** importa cada módulo con `registrar(TEXTOS)` desde la lista
+`TX.MODULOS_CON_PLANTILLAS` (79 módulos), sin depender de importaciones indirectas; lo comprueba
+`test_el_catalogo_importa_todo_modulo_que_registra_plantillas`.
+
+**Vistas.** Nuevo `TX.error(exc)`: el `detalle` del error en el idioma en uso, o el mensaje sin
+el código. Lo usan los errores de Álgebra, Karnaugh, tabla de verdad, comprobación, paso a
+paso, ejercicios, intercambio, desde imagen, calculadoras, secuencial y las pistas del editor.
+Pasan por `TX.mensaje` los resultados que muestran Álgebra (avisos, pasos, corrección),
+Karnaugh (grupos, explicación, revisión de tus grupos, síntesis, multisalida, realizaciones),
+comprobación (equivalencia, banco, aserciones, riesgos, transición, testabilidad), paso a paso,
+tabla de verdad («Muéstrame por qué»), ejercicios (motivo, incumplimientos, resultado,
+comparación de versiones), desde imagen (notas) y la lista de comprobación del editor.
+
+**Comparado con la versión anterior** (`a74a2b36`) en 883 casos del dominio (errores de 21
+expresiones mal escritas, Karnaugh/QM/síntesis con 6 objetivos/simplificación/revisión de
+grupos en 40 funciones al azar de 2 a 5 variables, equivalencia y riesgos, todos los bloques
+MSI con 7 juegos de parámetros, generador, banco de pruebas, comprobación del esquema y del
+diseño en 9 diseños mal formados, lectura de 7 textos): **idénticos** (345 de ellos por el
+camino de error). El texto español no cambia por construcción (`valor`, `format`, `repr`), y la
+batería de §5 lo confirma.
+
+**Defectos de este corte, encontrados por las pruebas y arreglados antes de publicar:** un campo
+llamado `clave` chocaba con el parámetro de `m()` (BLIF/PLA: `TypeError` en 8 pruebas); la
+composición convertía `lista += [...]` en un texto (11 sitios, `AttributeError`); una segunda
+ejecución del convertidor sobre ficheros ya convertidos tradujo líneas que había que dejar
+(órdenes de Yosys/ABC, netlists de ejemplo, registros de captura): deshecho a mano y comprobado
+contra `a74a2b36`.
+
+**Recuento.** El de siempre (`TOPE_TEXTOS_SIN_PLANTILLA`): 1 237 → **13**, todos a propósito
+(errores de programación de `mensajes.py` y `seq/_distinguir_extraido.py`, VCD, salidas de
+herramientas externas, metadato XML, el `TEXTOS` anotado de `descripcion.py`). Ese recuento no
+veía los textos cortos ni los f-strings con las palabras entre campos: se añade un segundo
+recuento amplio (`TOPE_TEXTOS_CORTOS_SIN_PLANTILLA`) que queda en **27**, todos a propósito
+(2 errores de programación, 1 excepción interna del BDD, 6 líneas de cabecera del VCD, 7
+líneas de informes Markdown/LaTeX que se guardan, 2 órdenes de herramientas externas, 2 netlists
+de ejemplo, 3 descripciones del formato de proyecto, 4 registros de captura en inglés). Los
+dos solo pueden bajar. Ninguno de los dos ve las etiquetas de una sola palabra sin campos ni
+los textos que se arman con `%` o `.format`; no se ha medido cuántos hay.
+
+Pruebas nuevas: `test_resto_del_dominio_con_plantilla`, `test_vistas_muestran_el_resto_con_plantilla`,
+`test_inventario_amplio_de_textos_del_dominio` y la del catálogo.
+
+**Lo que no cubre.**
+- Las explicaciones de «Muéstrame por qué» se construyen en `domain/execution/digital*.py`
+  (trazas E0), fuera de este corte: siguen en español aunque la vista ya las pasa por
+  `TX.mensaje`.
+- Los ficheros que se guardan (informes, VCD, BLIF/PLA, proyectos) siguen en español.
+- Donde el código opera con el texto (`.rstrip()`, `+ "\n"`, `.format`, `in`), el resultado
+  es un `str` sin plantilla: se ve en español. No se ha medido cuántos de estos hay.
+- No todas las salidas de las vistas pasan por `TX.mensaje`: las del analizador lógico, la
+  pestaña de intercambio (salvo los errores) y las pistas sueltas del editor no se han
+  revisado una a una.
+- Los números que el código convierte a texto antes de la plantilla (`repr`, especificador de
+  formato) no llevan la coma de la región; los que van como campo sí.
+- Las líneas generadas son largas (hasta ~250 columnas).
+
+**Órdenes y resultados** (contenedor de desarrollo, 2026-12-11):
+
+```
+QT_QPA_PLATFORM=offscreen OMP_THREAD_LIMIT=1 python -m pytest -n 4 -o addopts="" \
+    -p no:cacheprovider -q -rf tests/test_dl*.py tests/test_digital_editor.py \
+    tests/test_e01_explainable_expansion.py tests/test_e01r_hardening.py \
+    tests/test_e01r_limitations.py tests/test_e0_execution_trace.py \
+    tests/test_f8q6_f15_logic_analyzer.py tests/test_f8q7_certification.py
+```
+
+**5 295 passed, 39 skipped, 10 xfailed**, salida 0, 31 min (después de arreglar los dos defectos
+de arriba; la tanda anterior, sin la pasada amplia: 4 970 passed y 8 failed por el campo
+`clave`). `tests/test_dl13_mensajes.py` solo: 71 passed. Diferencial: 883/883 idénticos.
+`ruff` sin avisos nuevos en los ficheros cambiados (quedan los que ya había: RUF046 ×2 en
+`digital_seq.py`, RUF007 en `seq/asincrono.py`, RUF100 en `seq/registros.py`). **No
+ejecutados:** la batería completa del proyecto y la CI de GitHub.
 
 ### 3.20 Corte 20: los informes de temporización
 

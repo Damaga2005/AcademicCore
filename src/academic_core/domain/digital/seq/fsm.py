@@ -36,6 +36,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from academic_core.domain.digital.mensajes import Compuesto, con_detalle, registrar
+from academic_core.domain.digital.mensajes import error as _err
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
 
@@ -92,6 +93,9 @@ TEXTOS = {
                          "la segunda",
     "fsm.e.demasiados": "demasiados estados en la composición",
     "fsm.e.chocan": "los nombres compuestos chocan (acórtalos)",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "fsm.a.respuesta_distinguir_no_confirma": "la respuesta de distinguir no se confirma (error interno)",
+    "fsm.a.busqueda_distinguir_no_termino": "la búsqueda de distinguir no terminó (error interno)",
 }
 registrar(TEXTOS)
 
@@ -503,8 +507,7 @@ def distinguir(a: FSM, b: FSM, ea: str | None = None, eb: str | None = None) -> 
     ea = a.inicial if ea is None else ea
     eb = b.inicial if eb is None else eb
     if not verificar_distincion(a, b, ea, eb, cx, pares):
-        raise ValidationError("INTERNAL_FSM: la respuesta de distinguir no se confirma "
-                              "(error interno)")
+        raise _err(ValidationError, "INTERNAL_FSM", _m("fsm.a.respuesta_distinguir_no_confirma"))
     return cx
 
 
@@ -528,7 +531,7 @@ def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
         return None, frozenset((a.estados[_de_nat(e[1][1])], b.estados[_de_nat(e[1][2])])
                                for e in _de_lista(r[1]))
     # imposible (bfs_termina); si pasara, falla cerrado
-    raise ValidationError("INTERNAL_FSM: la búsqueda de distinguir no terminó (error interno)")
+    raise _err(ValidationError, "INTERNAL_FSM", _m("fsm.a.busqueda_distinguir_no_termino"))
 
 
 # --- puente con el código extraído de Coq --------------------------------------------

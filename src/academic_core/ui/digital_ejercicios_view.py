@@ -60,8 +60,7 @@ _VEREDICTO = {"correcto": "✔ Correcto", "incorrecto": "✘ Incorrecto",
 
 
 def _msg(exc: Exception) -> str:
-    texto = getattr(exc, "message", None) or str(exc)
-    return texto.split(": ", 1)[-1]
+    return TX.error(exc)
 
 
 class DigitalEjerciciosView(QWidget):
@@ -347,7 +346,7 @@ class DigitalEjerciciosView(QWidget):
         if i >= 0:
             self.plantilla.setCurrentIndex(i)
         self.nivel.setValue(r["nivel"])
-        self.enunciado.setText(f"({r['motivo']}) " + self.enunciado.text())
+        self.enunciado.setText(f"({TX.mensaje(r['motivo'])}) " + self.enunciado.text())
         return r
 
     def abrir_ejercicio(self, texto: str) -> dict | None:
@@ -399,7 +398,7 @@ class DigitalEjerciciosView(QWidget):
         elif cx:
             ent = ", ".join(f"{k}={v}" for k, v in cx["entradas"].items())
             lin.append(TX.t("ejercicios.contraejemplo_da_deberia_dar", ent=ent, v=cx['salida'], v2=cx['dado'], v3=cx['esperado']))
-        lin += [f"• {i}" for i in r["incumplimientos"]]
+        lin += [f"• {TX.mensaje(i)}" for i in r["incumplimientos"]]
         m = r["medidas"]
         if "biestables" in m:
             lin.append(TX.t("ejercicios.biestables_puertas", v=m['biestables'], v2=m['puertas']))
@@ -407,7 +406,7 @@ class DigitalEjerciciosView(QWidget):
             lin.append(TX.t("ejercicios.puertas_fan_in_max", v=m['puertas'], v2=m['fan_in_max'], v3=m['niveles']))
         else:
             lin.append(TX.t("ejercicios.literales_terminos", v=m['literales'], v2=m['terminos']))
-        self.resultado.setPlainText("\n".join(x for x in lin if x))
+        self.resultado.setPlainText("\n".join(TX.mensaje(x) for x in lin if x))
         self._registrar(entrega)
         return r
 
@@ -611,7 +610,7 @@ class DigitalEjerciciosView(QWidget):
             lin.append(TX.t("ejercicios.funcion_distintas", ent=ent) +
                        "; ".join(f"{s} {a}→{b}" for s, a, b in dif))
         else:
-            lin.append(TX.t("ejercicios.funcion_sin_verificar", motivo=c.motivo))
+            lin.append(TX.t("ejercicios.funcion_sin_verificar", motivo=TX.mensaje(c.motivo)))
         self.comparacion.setPlainText("\n".join(lin))
         return c
 
@@ -745,7 +744,7 @@ class DigitalEjerciciosView(QWidget):
         except AcademicCoreError as e:
             self._fallo(e)
             return None
-        self.comparacion.setPlainText(f"{r.titulo}\n= {r.valor}\n\n" + "\n".join(r.pasos))
+        self.comparacion.setPlainText(f"{TX.mensaje(r.titulo)}\n= {TX.mensaje(r.valor)}\n\n" + "\n".join(TX.mensaje(p) for p in r.pasos))
         self._hecho(f"{r.titulo} = {r.valor}")
         return r
 
