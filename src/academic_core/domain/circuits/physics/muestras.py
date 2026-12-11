@@ -1455,6 +1455,12 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "aberracion_cromatica_lente": {"indice_azul": 1.52, "indice_rojo": 1.51, "radio_curvatura_m": 0.1, "altura_rayo_m": 0.02},
     "espectro_ruido_acustico": {"niveles_banda_dB": [[70.0], [72.0], [68.0]], "frecuencias_Hz": [[125.0], [250.0], [500.0]]},
 
+    # Oleada 4: experimentacion y simulacion
+    "regresion_experimental": {"x_datos": [0.0, 1.0, 2.0, 3.0, 4.0], "y_datos": [1.0, 2.9, 5.1, 6.9, 9.2], "x_evaluacion": 5.0},
+    "calibracion_instrumento": {"referencias": [10.0, 20.0, 30.0], "lecturas": [10.2, 19.8, 30.3], "tolerancia_maxima": 0.5},
+    "integrador_edo_convergencia": {"modo": "oscilador_armonico", "metodo": "rk4", "omega0_rad_s": 6.283185307179586, "x0": 1.0, "v0": 0.0, "t_final_s": 1.0, "n_pasos": 100},
+    "simulacion_calor_1d_explicita": {"difusividad_m2_s": 0.01, "longitud_m": 1.0, "n_puntos": 21, "T_inicial_K": 300.0, "T_izquierda_K": 350.0, "T_derecha_K": 250.0, "t_final_s": 100.0},
+
 }
 
 

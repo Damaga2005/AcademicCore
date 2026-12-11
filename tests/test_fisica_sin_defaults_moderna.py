@@ -100,7 +100,7 @@ def test_moderna_no_tiene_get_con_valor_por_defecto():
 
 def test_toda_operacion_tiene_muestra_y_las_variantes_calculan():
     ops = _ops()
-    assert len(ops) == 8
+    assert len(ops) == 10  # +regresion_experimental y calibracion_instrumento (oleada 4)
     for op in ops:
         _calc(op, M.MUESTRAS[op])
     for op, lista in VARIANTES.items():

@@ -50,6 +50,7 @@ from academic_core.domain.circuits.physics import (
     oscilaciones,
     relativitat_nuclear_particules,
     sistema_particulas,
+    simulacion,
     solido_rigido,
     termodinamica,
     transferencia_calor,
@@ -111,6 +112,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     # 6. Metrología y Errores Experimentales
     "propagacion_errores": errores.propagacion_errores,
     "estadistica_experimental": errores.estadistica_experimental,
+    "regresion_experimental": errores.regresion_experimental,
+    "calibracion_instrumento": errores.calibracion_instrumento,
+    "integrador_edo_convergencia": simulacion.integrador_edo_convergencia,
+    "simulacion_calor_1d_explicita": simulacion.simulacion_calor_1d_explicita,
 
     # 7. Sistemas de Partículas y Centro de Masas (UPC Tema B.1)
     "centro_de_masas_discreto": sistema_particulas.centro_de_masas_discreto,

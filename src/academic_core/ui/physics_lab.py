@@ -187,6 +187,8 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("21 · Metrología Experimental y Errores", (
         "propagacion_errores", "estadistica_experimental",
+        "regresion_experimental", "calibracion_instrumento",
+        "integrador_edo_convergencia", "simulacion_calor_1d_explicita",
     )),
 )
 def paso_html(paso) -> str:
