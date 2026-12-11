@@ -2002,6 +2002,18 @@ La UI general de PhysicsLab agrupa teoría de física, Maxwell, óptica y una en
 
 ---
 
+
+
+## 9.38.5 Discrepancia cuantitativa de catálogo y UI
+
+El recuento estático de la rama auditada encontró:
+- `physics/calculadoras.py`: **198 entradas** explícitas en el registro `CALCULADORAS`.
+- `ui/physics_lab.py`: **20 grupos** de navegación y **53 nombres de operación** enumerados explícitamente en `BLOQUES_FISICA`.
+- El docstring de esa UI afirma «189 operaciones físicas certificadas».
+
+Estas tres cifras no son equivalentes y no deben presentarse como una única métrica. La diferencia 198 frente a 189 requiere explicar si hay alias, operaciones internas, retiradas o un recuento histórico. Las 53 entradas de UI tampoco prueban que las otras 145 estén ausentes: pueden existir rutas separadas o llamadas genéricas, pero no están enumeradas en esos grupos. Se requiere una reconciliación automática registry→UI→test→oráculo→PHY-ID y eliminar la palabra «certificadas» del docstring salvo que cada entrada tenga evidencia de certificación individual. Hasta entonces, el estado global de PhysicsLab permanece PARCIAL.
+
+
 # 9.39 Contraste con planes de universidades de referencia
 
 El contraste se ha hecho con catálogos y descripciones oficiales de asignaturas, no con rankings. Se toman MIT, Stanford, UC Berkeley, Cornell y TU Delft como muestras complementarias. Sus planes no son idénticos ni todos los contenidos pertenecen a una única asignatura; el patrón importante es la progresión entre materiales, física de dispositivos, procesos, fotónica, integración y fiabilidad.
