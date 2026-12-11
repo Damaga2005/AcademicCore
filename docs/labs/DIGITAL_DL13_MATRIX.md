@@ -34,7 +34,7 @@ filas en cada nodo y una cota incremental: la función de 10 variables de la pru
 (§3.17). El corte 18 crea los mensajes del dominio con los números aparte y migra a ellos
 las calculadoras con decimales: con la región española, sus resultados y pasos salen con
 coma (§3.18). El corte 19 termina las calculadoras: todos sus textos y errores tienen plantilla
-y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo), a la metaestabilidad y los sincronizadores y a sus errores; y después a las máquinas de estados, el contador, las memorias, la FIFO y el maestro-esclavo; arregla un prefijo «externas:» repetido y códigos de error que se colaban (§3.20). El corte 21 alinea las tablas en otro idioma y da plantilla al resto del dominio y de la aplicación digitales (editor, comprobación del esquema, MSI, lectura de imágenes, ejercicios): quedan 13 textos sin plantilla por el recuento de siempre y 27 por uno nuevo más amplio, todos a propósito; también las explicaciones de «Muéstrame por qué», salvo la del analizador (§3.21). El corte 22 da plantilla a la explicación de la captura del analizador, a los ficheros que se guardan (informes, exportación de pasos, descripciones del proyecto), al nombre de la ley en minúsculas y a las notas del álgebra, a las palabras sueltas que iban como campo y a los números que se escribían antes de la plantilla; arregla los sitios donde una operación con el texto perdía la plantilla y añade una auditoría dinámica y un tercer recuento (etiquetas de una palabra): 19, 24 y 0 (§3.22). El corte 23 añade el inglés (4 126 claves, `ACORE_IDIOMA_DIGITAL=en`), comprobado con un detector de español sobre el catálogo, las salidas y la página entera, y cierra lo que el corte 22 dejó sin demostrar: recorte de trazas, clases de estímulo, ayuda MSI del diálogo y palabras sueltas del motor con plantilla (§3.23). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
+y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo), a la metaestabilidad y los sincronizadores y a sus errores; y después a las máquinas de estados, el contador, las memorias, la FIFO y el maestro-esclavo; arregla un prefijo «externas:» repetido y códigos de error que se colaban (§3.20). El corte 21 alinea las tablas en otro idioma y da plantilla al resto del dominio y de la aplicación digitales (editor, comprobación del esquema, MSI, lectura de imágenes, ejercicios): quedan 13 textos sin plantilla por el recuento de siempre y 27 por uno nuevo más amplio, todos a propósito; también las explicaciones de «Muéstrame por qué», salvo la del analizador (§3.21). El corte 22 da plantilla a la explicación de la captura del analizador, a los ficheros que se guardan (informes, exportación de pasos, descripciones del proyecto), al nombre de la ley en minúsculas y a las notas del álgebra, a las palabras sueltas que iban como campo y a los números que se escribían antes de la plantilla; arregla los sitios donde una operación con el texto perdía la plantilla y añade una auditoría dinámica y un tercer recuento (etiquetas de una palabra): 19, 24 y 0 (§3.22). El corte 23 añade el inglés (4 126 claves, `ACORE_IDIOMA_DIGITAL=en`), comprobado con un detector de español sobre el catálogo, las salidas y la página entera, y cierra lo que el corte 22 dejó sin demostrar: recorte de trazas, clases de estímulo, ayuda MSI del diálogo y palabras sueltas del motor con plantilla (§3.23). El corte 24 repasa lo que el corte 23 dejó sin demostrar. Añade un glosario de 52 términos y un vocabulario español sacado de un oráculo independiente (frecuencias de `wordfreq`), comprobados sobre todo el catálogo. Renderiza las 2 795 plantillas en los dos idiomas, lo que encontró y arregló 12 plantillas que mostraban `{{ }}`. El idioma se elige en Ajustes generales. «Estado», «Más acciones» y el nombre de la página en la barra pasan al catálogo. Los errores E0 y los valores entre comillas tienen prueba de que no cambian, a propósito (§3.24). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -64,7 +64,7 @@ Leyenda: **hecho** (con la prueba que lo comprueba) · **parcial** · **medido, 
 |---|---|---|---|
 | Ningún texto visible en inglés en la página digital | corregidos: flechas de las pestañas («Scroll Left/Right» de Qt → «Pestañas anteriores/siguientes»), «digests» → «huellas», nombre del editor de asignación | `test_dl13_accesibilidad_idioma.py::test_ningun_texto_visible_en_ingles` (930 textos medidos: texto, tooltip, marcador, nombre y descripción accesibles, pestañas, elementos de listas, cabeceras) | **hecho** con la lista de palabras de la prueba; excepciones documentadas en la prueba (`pull-up`, `pull-down`, identificadores de formato, `push`/`pop`, `pre`/`post`, códigos en MAYÚSCULAS del motor certificado) |
 | Mensajes de dominio sin inglés | DL-0/DL-1 | `test_dl0_boolean.py::test_mensajes_sin_ingles`, `test_dl1_ui_algebra.py::test_nombres_accesibles_y_textos_en_espanol` | existía |
-| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 292 claves** (corte 16), con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 16): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **2** enumerados con su motivo (106 en el corte 11, 4 en el 13): «Estado» y «Más acciones», de componentes comunes de la app. La descripción textual del circuito y las cabeceras del diagnóstico de un diagrama salen del catálogo (1 292 claves). Corte 18: mensajes del dominio con plantilla y números aparte (`domain/digital/mensajes.py`); 121 plantillas de las calculadoras (1 413 claves). Corte 19: todas las calculadoras y sus errores, 498 plantillas (1 794 claves); **1 698** textos del dominio y de la aplicación digitales siguen sin plantilla (trinquete en `test_dl13_mensajes.py`). Corte 21: 2 590 plantillas (3 886 claves), también «Muéstrame por qué»; quedan **13** (recuento de siempre) y **27** (recuento amplio), todos a propósito (§3.21). Corte 22: 2 758 plantillas (4 054 claves), también la captura del analizador y los ficheros que se guardan; recuentos **19** (el alcance crece con 6 errores E0 en inglés), **24** y **0** (etiquetas sueltas); auditoría dinámica sin textos perdidos en las llamadas que ejecuta (§3.22). Corte 23: **inglés** (`textos_digital_en.py`, 4 126 claves = las del español; 2 795 plantillas), elegido con `ACORE_IDIOMA_DIGITAL`; `test_dl13_idioma_en.py`: catálogo sin palabras españolas, más de 25 000 líneas de salidas en inglés sin español, página entera en inglés con 2 textos comunes en español; traducción sin revisión nativa (§3.23) |
+| Cadenas centralizadas en un único sitio; preparado para añadir inglés | `ui/textos_digital.py`: catálogo por clave e idiomas intercambiables (`t`, `tr`, `usar`, `faltan`); **1 292 claves** (corte 16), con los textos de las 18 vistas de la página (cortes 7, 9 y 11) y, desde el corte 13, los 268 nombres de los registros del dominio y de la aplicación que las vistas muestran (bloque `_DOMINIO`, traducidos con `TX.tr` al mostrarse) | `test_dl13_textos_regional.py`: claves usadas = claves del catálogo; ningún literal de texto en las llamadas de interfaz; la página entera construida con otro idioma; trinquete de frases; todo nombre de los registros está en el catálogo | **parcial** (corte 16): de 854 textos visibles al abrir la página, los que no cambian con otro idioma son símbolos, notación, datos o **2** enumerados con su motivo (106 en el corte 11, 4 en el 13): «Estado» y «Más acciones», de componentes comunes de la app. La descripción textual del circuito y las cabeceras del diagnóstico de un diagrama salen del catálogo (1 292 claves). Corte 18: mensajes del dominio con plantilla y números aparte (`domain/digital/mensajes.py`); 121 plantillas de las calculadoras (1 413 claves). Corte 19: todas las calculadoras y sus errores, 498 plantillas (1 794 claves); **1 698** textos del dominio y de la aplicación digitales siguen sin plantilla (trinquete en `test_dl13_mensajes.py`). Corte 21: 2 590 plantillas (3 886 claves), también «Muéstrame por qué»; quedan **13** (recuento de siempre) y **27** (recuento amplio), todos a propósito (§3.21). Corte 22: 2 758 plantillas (4 054 claves), también la captura del analizador y los ficheros que se guardan; recuentos **19** (el alcance crece con 6 errores E0 en inglés), **24** y **0** (etiquetas sueltas); auditoría dinámica sin textos perdidos en las llamadas que ejecuta (§3.22). Corte 23: **inglés** (`textos_digital_en.py`, 4 126 claves = las del español; 2 795 plantillas), elegido con `ACORE_IDIOMA_DIGITAL`; `test_dl13_idioma_en.py`: catálogo sin palabras españolas, más de 25 000 líneas de salidas en inglés sin español, página entera en inglés con 2 textos comunes en español; traducción sin revisión nativa (§3.23). Corte 24: 4 129 claves (+3 de textos comunes: «Estado», «Más acciones», nombre de la página), idioma elegido en Ajustes generales, página entera en inglés **sin** textos en español, las 2 795 plantillas renderizadas en los dos idiomas, glosario de 52 términos y vocabulario `wordfreq` sobre todo el catálogo; sigue sin revisión nativa (§3.24) |
 | Números con la configuración regional en la presentación | `ui/regional.numero` (exacto, sin `float`): ejes de tiempo del analizador y de la onda de 5 valores, columna de tiempo de la tabla de transiciones, resumen accesible de la onda | `test_dl13_textos_regional.py` (16 casos de `numero`, ejes con y sin región, resumen) | **parcial** (corte 9): los campos de **un** número aceptan la coma de la región (`regional.entrada`: analizador, temporización y bloques de «Secuencial», estímulos y retardos del editor); y, desde el corte 10, 19 campos de un número de las calculadoras; desde el corte 13, retardo, tcd y «hasta» de «Comprobar» y «Paso a paso», retardo e incertidumbre del lienzo de «Secuencial» y un campo más de las calculadoras; listas de pares `NOMBRE=valor` (`regional.entrada_pares`: retardos por puerta y por tipo, fases, límites, metaestabilidad) y listas de números **separadas con «;»** (`regional.entrada_lista`: cambios del sincronizador). Corte 18: resultados y pasos de IEEE 754, bases (resultado en base 10), tamaños, memoria, dimensionado, reloj, frecuencia máxima y ancho de banda, con los separadores de la región (§3.18); corte 19: el resto de las calculadoras y sus mensajes de error (§3.19). Sigue fuera: los números de los demás textos del dominio, que se muestran con punto (§3.13) |
 
 ### 1.3 Rendimiento (§16.3)
@@ -960,6 +960,103 @@ En la coma fija los valores se escriben como fracciones («3/8»), que no depend
 Las baterías afectadas (DL-6, DL-7, DL-10 informes, DL-12, textos y región, criterios, flujo e
 idioma): **851 passed**.
 
+### 3.24 Corte 24: lo que el corte 23 dejó sin demostrar del inglés
+
+Repaso, punto por punto, de la lista «Lo que no cubre» de §3.23.
+
+**1. Calidad del inglés.** Sigue sin revisión de un hablante nativo ni de un profesor (no se
+puede hacer aquí). Lo que se añade son comprobaciones mecánicas sobre **todo** el catálogo, no
+una muestra (`test_dl13_glosario_en.py`, 5 pruebas):
+- *Glosario:* 52 términos técnicos (biestable, minitérmino, acarreo, indiferente, flanco,
+  tabla de verdad, complemento a 2, coma fija…) con su traducción fijada. Toda entrada
+  española que use uno, fuera de citas, código y campos, debe llevar la traducción en
+  inglés. Hay 8 excepciones, listadas una a una con su motivo. Son «acarreo de salida/entrada»
+  → carry out/in, las palabras clave `entradas:`/`salidas:` del formato de red, «Coma fija y
+  flotante» y «captura de unos» → ones catching. La prueba falla si aparece una nueva o si
+  sobra una. Tiene control (cada término se usa en el catálogo) y una mutación (una
+  traducción que pierde «flanco» se detecta). Al revisarlo se mejoró una entrada:
+  «Truth-table checks limited» → «Limited truth-table checks».
+- *Forma:* mismo número de citas «…» y de llaves en las dos lenguas, salvo
+  `mensaje.fpl.e.tipo`. Ahí el inglés cita «tipo» porque es sintaxis española dentro de una
+  frase inglesa.
+- Revisadas a mano, sin dejarlas como prueba, dos cosas:
+  - las 24 entradas que citan el nombre de un mando: coinciden con la traducción de ese
+    mando;
+  - las entradas con la mayor y la menor razón de longitud inglés/español: todas correctas.
+
+**2. El detector era una lista finita.** Ahora hay además un **oráculo independiente**: las
+frecuencias de uso de `wordfreq` 3.1.1 en español y en inglés.
+- `tools/dl13_vocabulario_es.py` clasifica cada palabra del catálogo español: 1 679 españolas
+  y 613 neutras (siglas, inglés técnico, notación). Lo guarda en
+  `tests/fixtures/dl13_vocabulario_es.json`; las pruebas leen el JSON y no necesitan
+  `wordfreq`.
+- Regla: es española si su zipf en español es ≥ 1,5, su zipf en inglés < 2,5 y el español
+  supera al inglés en más de 1; o si lleva tilde o ñ con zipf en inglés < 2,5. Se excluyen la
+  sintaxis de §3.23 y 6 palabras de inglés técnico (Booth, Gray, Mealy, Moore, subnormal, tcq).
+- `test_dl13_vocabulario_es.py` (4 pruebas):
+  - toda palabra del catálogo está clasificada (si se añade una, hay que regenerar);
+  - el tokenizador separa código y palabras;
+  - ninguna entrada inglesa tiene una palabra del vocabulario español;
+  - control: el mismo detector marca más del 80 % de las entradas españolas.
+- `restos()` de `test_dl13_idioma_en.py` usa ahora la lista de siempre más este vocabulario.
+  Con él pasan el catálogo, más de 25 000 líneas de salidas y la página entera.
+- Para que la auditoría de salidas pasara con el detector nuevo se añadieron dos cosas:
+  - los campos internos que no se muestran (`gravedad`, `criterio`, `id`, `familia`; se
+    comprobó que la vista muestra símbolo, etiqueta del combo o nada);
+  - una lista de código que no se traduce: firmas de parámetros MSI, nombres de plantilla del
+    generador, nombres de circuitos con guiones y la propiedad `flanco` en un aviso.
+
+**3. Las 580 plantillas que la batería no instancia.** `test_dl13_todas_las_plantillas.py` (5
+pruebas) renderiza las **2 795** plantillas en español y en inglés, con campos sintéticos (un
+número `Decimal("1234.5")` y un texto). Cada salida debe:
+- ser igual a la plantilla formateada con `numero()`;
+- no dejar llaves sueltas;
+- en inglés, no tener español.
+
+Se comprueba también que el número sale con la región.
+
+**Defecto encontrado y arreglado:** las 12 plantillas sin campos y con llaves dobladas salían
+con `{{ }}` en pantalla, porque `TX.mensaje` no formateaba si no había campos. Desde los cortes
+22 y 23 estaban así 7 ayudas MSI (BIN2GRAY, GRAY2BIN, ADDSUB, ALU, PREFIX, BOOTH, SCAN) y 5
+descripciones de proyectos (banco de pruebas, calculadora, informe…). Ahora siempre se
+formatea; hay prueba de regresión.
+
+**4. El idioma solo con una variable de entorno.** Ahora se elige en **Ajustes generales**:
+combo «Idioma de «Lógica digital»» (Español/English).
+- Se guarda en `ui-state.ini` (`digital/idioma`, `TX.guardar_idioma`/`idioma_guardado`).
+- Se aplica al volver a abrir la aplicación: los textos se leen al construir la página.
+- `ACORE_IDIOMA_DIGITAL`, si está puesta, manda sobre el ajuste.
+- Un idioma que no existe o al que le faltan claves no se guarda; si el valor guardado está
+  roto, se ignora.
+- Pruebas: `test_dl13_idioma_ajustes.py`, 8, con la ventana real.
+- Sigue sin haber más idiomas que español e inglés.
+
+**5. «Estado», «Más acciones» y el nombre en la barra.** Arreglado de la forma mínima que pidió
+el usuario: solo esos 3 textos.
+- Claves `comun.estado`, `comun.mas_acciones` y `comun.pagina`.
+- El panel digital pone el título del estado y el nombre y la ayuda del botón de acciones.
+- La ventana pone el nombre de la página en la barra (`nombre_de_la_pagina()`).
+- En español no cambia nada; «Circuitos» y el resto de Labs, igual (comprobado en la prueba de
+  la ventana).
+- Con eso, la página entera en inglés no deja ningún texto común en español
+  (`COMUNES` vacío en `test_dl13_idioma_en.py`; `FIJOS_RESTANTES = 0` en
+  `test_dl13_textos_regional.py`).
+- La tarjeta y la lista de módulos de la página de inicio (`ui/dashboard.py`, `modules.py`)
+  siguen diciendo «Lógica digital»: no son de la página digital.
+
+**6 y 7. Errores E0 y valores entre comillas: decisión de diseño, ahora con prueba.**
+- `test_dl13_errores_e0_y_citas.py` provoca los 6 errores `ex.dig.e.*` por las entradas
+  públicas de `execution/digital.py`.
+- `str(exc)` sigue en inglés y no cambia con el idioma: es el contrato E0, con el texto que
+  leen otros consumidores y las pruebas E0.
+- `TX.error(exc)` da el texto en español o en inglés.
+- La vista del analizador usa `TX.error` y no `str(exc)`.
+- Un valor escrito por la persona entre comillas («a=0.5») no se toca. El número que pone el
+  motor sí sale con la coma de la región («0,5»).
+- Documentado en la guía (§7).
+
+**Órdenes y resultados** (contenedor de desarrollo, 2026-12-11): ver §5, «Corte 24».
+
 ### 3.23 Corte 23: inglés de verdad y lo que el corte 22 dejó sin demostrar
 
 **Inglés.** Nuevo `ui/textos_digital_en.py`: el catálogo entero en inglés (**4 126 claves**, las
@@ -1664,6 +1761,20 @@ dominancia).
   soluciones ni los otros criterios. Las cifras de tiempo son de funciones al azar con 40 % de
   unos; las funciones de clase (pocas variables, estructuradas) no se han medido aparte.
 
+- Inglés (corte 24, §3.24):
+  - sin revisión de un hablante nativo ni de un profesor; el glosario y la forma son
+    comprobaciones de coherencia, no de calidad ni de naturalidad;
+  - el vocabulario depende de las frecuencias de `wordfreq`: una palabra española que también
+    es frecuente en inglés (o al revés) cuenta como neutra y no se detecta;
+  - las 2 795 plantillas se renderizan con campos sintéticos, no con los valores que pone cada
+    motor: que el motor las llame con los campos correctos solo está comprobado para las 2 215
+    que instancia la batería;
+  - el cambio de idioma en Ajustes se aplica al volver a abrir la aplicación; solo hay español
+    e inglés;
+  - la tarjeta y la lista de módulos de la página de inicio siguen diciendo «Lógica digital»;
+  - `str(exc)` de los 6 errores E0 sigue en inglés y los valores entre comillas no se adaptan
+    a la región, por diseño.
+
 ## 5. Órdenes y resultados
 
 ```
@@ -1973,8 +2084,9 @@ que declaran las pruebas y no se han revisado uno a uno.
      mecanismo y las calculadoras con decimales, hechos en el corte 18 (§3.18); el resto de
      las calculadoras y sus errores, en el corte 19 (§3.19); quedan 1 698 textos (trinquete),
      los más visibles en el análisis temporal, la secuencial y QM/Karnaugh;
-   - ~~los textos en inglés~~: hechos en el corte 23 (§3.23); falta revisión de un hablante
-     nativo y elegir el idioma desde la aplicación.
+   - ~~los textos en inglés~~: hechos en el corte 23 (§3.23); el idioma se elige desde
+     Ajustes generales desde el corte 24 (§3.24). Falta revisión de un hablante nativo, cambiar
+     de idioma sin reabrir la aplicación y más idiomas.
 5. ~~Documentación de usuario~~: hecho en el corte 8 (§3.8), `DIGITAL_GUIA_USUARIO.md`.
 6. ~~Auditoría de §18.2~~: hecha en el corte 10 (§3.10); el criterio 12 (suite completa), en local tras los cortes 11 y 12.
    Certificación final: tras DL-11 esquemas y la decisión sobre Ollama.

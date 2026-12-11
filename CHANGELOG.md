@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-13 corte 24: idioma en Ajustes y comprobaciones del inglés
+
+- El idioma de la página digital se elige en Ajustes generales («Idioma de «Lógica digital»», Español/English). Se aplica al volver a abrir la aplicación. La variable `ACORE_IDIOMA_DIGITAL`, si está puesta, manda sobre el ajuste.
+- «Estado», «Más acciones» y el nombre de la página en la barra lateral salen del catálogo. En inglés, la página entera ya no deja textos en español. En español no cambia nada, y el resto de Labs tampoco.
+- Arreglado: 12 plantillas sin campos (7 ayudas MSI y 5 descripciones de proyecto) mostraban llaves dobladas `{{ }}`.
+- Pruebas nuevas:
+  - las 2 795 plantillas renderizadas en español y en inglés;
+  - un vocabulario español sacado de las frecuencias de `wordfreq` (herramienta `tools/dl13_vocabulario_es.py`);
+  - un glosario de 52 términos técnicos y la misma forma (citas y campos) en las dos lenguas, sobre todo el catálogo;
+  - el idioma en Ajustes;
+  - los 6 errores E0, que siguen en inglés en `str(exc)` a propósito y se muestran traducidos;
+  - los valores entre comillas, que no se tocan.
+- Sigue sin revisión nativa del inglés. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.24.
+
 ## 2026-12-11 - Diseño Digital, DL-13 corte 23: la página digital en inglés
 
 - Catálogo entero en inglés (`ui/textos_digital_en.py`, 4 126 claves, mismas claves y campos que el español). Con `ACORE_IDIOMA_DIGITAL=en` al abrir la aplicación, la página digital sale en inglés; sin la variable, en español. La sintaxis que se escribe (`sí`/`no`, `asc`/`desc`, `subida`/`bajada`…) sigue en español en los dos idiomas. Traducción manual revisada por bloques y por muestreo, sin revisión de un hablante nativo.

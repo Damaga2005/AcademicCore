@@ -114,6 +114,11 @@ _VISTAS: dict[str, str] = {
     "calc.traza_e_calculo_pasos": "Traza E0 del cálculo: pasos, verificación y reproducción",
     "calc.verificacion_resultado": "Verificación del resultado",
     # -- captura
+    # textos de componentes comunes (cabecera de la página, barra de navegación) que la página
+    # digital pone en su idioma (DL-13 corte 24; en español, el mismo texto)
+    "comun.estado": "Estado",
+    "comun.mas_acciones": "Más acciones",
+    "comun.pagina": "Lógica digital",
     "captura.abre_archivo_digital_trace": "Abre un archivo digital-trace/1 (no se ejecuta ningún circuito)",
     "captura.cada_transicion_tiempo_exacto": "Cada transición con su tiempo exacto; las simultáneas se listan una a una en el orden del motor",
     "captura.cambio_transicion_seleccionada_traza": "Por qué cambió la transición seleccionada (de la traza de ejecución real)",
@@ -1569,7 +1574,9 @@ def mensaje(x) -> str:
             campos[k] = numero(_MSG.decimal_de(v))
         else:
             campos[k] = str(v)
-    return t(f"mensaje.{x.clave}", **campos) if campos else t(f"mensaje.{x.clave}")
+    # siempre con ``format``, también sin campos: como ``str(x)``, las llaves dobladas de la
+    # plantilla ({{ }}) salen sencillas (DL-13 corte 24: sin campos, se mostraban dobladas)
+    return TEXTOS[_actual][f"mensaje.{x.clave}"].format(**campos)
 
 
 def error(exc: BaseException, defecto: str | None = None) -> str:
@@ -1607,14 +1614,37 @@ def faltan(idioma: str) -> set[str]:
 VARIABLE_IDIOMA = "ACORE_IDIOMA_DIGITAL"
 
 
+#: nombre de cada idioma en ese idioma (para elegirlo en Ajustes)
+NOMBRES_IDIOMA = {"es": "Español", "en": "English"}
+#: clave de la elección guardada en los ajustes de la interfaz (``ui-state.ini``/registro)
+CLAVE_AJUSTE = "digital/idioma"
+
+
+def idioma_guardado() -> str:
+    """El idioma elegido en Ajustes (``""`` si nunca se eligió)."""
+    from academic_core.ui.state_store import shell_settings
+    return str(shell_settings().value(CLAVE_AJUSTE, "") or "").strip().lower()
+
+
+def guardar_idioma(idioma: str) -> None:
+    """Guarda el idioma de la página digital elegido en Ajustes (se aplica al abrirla)."""
+    if idioma not in TEXTOS or faltan(idioma):
+        raise KeyError(idioma)
+    from academic_core.ui.state_store import shell_settings
+    st = shell_settings()
+    st.setValue(CLAVE_AJUSTE, idioma)
+    st.sync()
+
+
 def usar_el_del_entorno() -> str:
-    """Elige el idioma que dice ``ACORE_IDIOMA_DIGITAL`` (``es``, ``en``…); sin ella, o con
-    un idioma que no existe o al que le faltan claves, se queda el español. Devuelve el
-    idioma en uso."""
-    pedido = os.environ.get(VARIABLE_IDIOMA, "").strip().lower()
-    if pedido and pedido in TEXTOS and not faltan(pedido):
-        usar(pedido)
+    """Elige el idioma de la página: el que dice ``ACORE_IDIOMA_DIGITAL`` (``es``, ``en``…) y,
+    sin ella, el elegido en Ajustes (:func:`idioma_guardado`). Un idioma que no existe o al que
+    le faltan claves se ignora: se queda el español. Devuelve el idioma en uso."""
+    for pedido in (os.environ.get(VARIABLE_IDIOMA, "").strip().lower(), idioma_guardado()):
+        if pedido and pedido in TEXTOS and not faltan(pedido):
+            usar(pedido)
+            break
     return _actual
 
 
-__all__ = ["ES", "TEXTOS", "VARIABLE_IDIOMA", "error", "faltan", "idioma", "mensaje", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar", "usar_el_del_entorno"]
+__all__ = ["CLAVE_AJUSTE", "ES", "NOMBRES_IDIOMA", "TEXTOS", "VARIABLE_IDIOMA", "error", "faltan", "guardar_idioma", "idioma", "idioma_guardado", "mensaje", "t", "textos_descripcion", "textos_diagnostico_fsm", "tr", "usar", "usar_el_del_entorno"]

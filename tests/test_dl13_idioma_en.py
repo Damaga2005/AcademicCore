@@ -42,8 +42,26 @@ ACENTO = re.compile(r"[áéíóúñ¿¡ÁÉÍÓÚÑ]")
 QUITAR = re.compile(r"De Morgan|«[^»]*»|``[^`]*``|`[^`]*`|\{[^{}]*\}")
 
 
+def _vocabulario_es() -> set[str]:
+    from test_dl13_vocabulario_es import _vocabulario
+    return set(_vocabulario()["espanol"])
+
+
+#: todas las palabras españolas del catálogo (oráculo ``wordfreq``, corte 24)
+VOC_ES = _vocabulario_es()
+
+
 def restos(texto: str) -> list[str]:
-    """Palabras españolas que quedan en ``texto``."""
+    """Palabras españolas que quedan en ``texto``: las de la lista fija, las que llevan tilde
+    y, desde el corte 24, cualquiera del vocabulario español del catálogo."""
+    from test_dl13_vocabulario_es import palabras
+    fijas = _restos_fijos(texto)
+    return fijas + [p for p in palabras(texto) if p.lower() in VOC_ES and not p.isupper()
+                    and p not in SINTAXIS and p not in fijas]
+
+
+def _restos_fijos(texto: str) -> list[str]:
+    """Palabras españolas de la lista fija (o con tilde) que quedan en ``texto``."""
     # palabras enteras: un trozo pegado a cifras («0de6» en un resumen hexadecimal) no es
     # una palabra
     pal = [p for p in re.findall(r"[\wáéíóúñÁÉÍÓÚÑ¿¡]+", QUITAR.sub(" ", texto))
@@ -75,7 +93,8 @@ def test_mismas_claves_y_mismos_campos():
 
 def test_el_detector_ve_el_espanol():
     """Independiente del catálogo: frases españolas sí se detectan; inglesas no."""
-    assert restos("la tabla de verdad") == ["la", "de"]
+    assert _restos_fijos("la tabla de verdad") == ["la", "de"]
+    assert restos("la tabla de verdad") == ["la", "de", "verdad"]   # «tabla»: sintaxis
     assert restos("Función mínima") == ["Función", "mínima"]
     assert restos("the truth table of «circuito»") == []
     assert restos("asynchronous: sí or no") == []
@@ -139,7 +158,8 @@ def _textos(x, d=0):
             yield TX.error(x)
     elif dataclasses.is_dataclass(x) and not isinstance(x, type):
         for f in dataclasses.fields(x):
-            yield from _textos(getattr(x, f.name), d + 1)
+            if f.name not in CAMPOS_INTERNOS:
+                yield from _textos(getattr(x, f.name), d + 1)
     elif isinstance(x, dict):
         for v in x.values():
             yield from _textos(v, d + 1)
@@ -177,17 +197,42 @@ def salidas_en():
         TX.usar("es")
 
 
+#: campos de los resultados que son identificadores y la interfaz no muestra como texto: la
+#: gravedad de un hallazgo se ve como símbolo (✘ ! ·), el criterio de coste por la etiqueta
+#: del desplegable, la ley por su nombre (``ley.nombre``, con plantilla; su ``id`` y su
+#: ``familia`` no se muestran en la página digital)
+CAMPOS_INTERNOS = {"gravedad", "criterio", "id", "familia"}
+
+#: líneas que son código o datos y no se traducen, con su motivo
+CODIGO = (
+    # la firma Python del constructor MSI (parámetros = claves del JSON que se escriben)
+    (re.compile(r"^msi\.ayuda\."), re.compile(r"^Parameters: \(")),
+    # lista de identificadores de tipo de ejercicio que se escriben tal cual
+    (re.compile(r"^gen\["), re.compile(r"^template '\w+': [\w, ]+$")),
+    # nombre de un ejemplo de la galería (identificador del circuito)
+    (re.compile(r"^fich\.informe\."), re.compile(r"^\s*[\w]+(-[\w]+)+\s*$")),
+    # nombre del parámetro del JSON del elemento (``flanco``)
+    (re.compile(r"^(drc|esq)\["), re.compile(r"^DFF with invalid flanco$")),
+)
+
+
+def _es_codigo(nombre: str, linea: str) -> bool:
+    return any(n.search(nombre) and t.search(linea) for n, t in CODIGO)
+
+
 def test_las_salidas_en_ingles_no_dejan_espanol(salidas_en):
     print(f"\n{len(salidas_en)} líneas visibles en inglés")
     assert len(salidas_en) > 25_000
-    malos = [(n, sorted(set(restos(t))), t[:120]) for n, t in salidas_en if restos(t)]
+    malos = [(n, sorted(set(restos(t))), t[:120]) for n, t in salidas_en
+             if restos(t) and not _es_codigo(n, t)]
     assert not malos, malos[:25]
 
 
 # -- la página entera en inglés ---------------------------------------------------------------
 
-#: textos de componentes comunes de la aplicación (``ui/workspace.py``), fuera de DL-13
-COMUNES = {"Estado", "Más acciones"}
+#: textos de componentes comunes de la aplicación (``ui/workspace.py``) que siguen en español
+#: en la página en inglés: desde el corte 24, ninguno (la página los pone en su idioma)
+COMUNES: set[str] = set()
 
 
 def test_la_pagina_entera_en_ingles(qapp, tmp_path, monkeypatch):

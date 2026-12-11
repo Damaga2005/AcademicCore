@@ -332,8 +332,9 @@ def test_el_inventario_detecta_un_literal():
 SIMBOLO = re.compile(r"[^a-záéíóúñ]*|[a-z0-9_./+-]+|Ctrl\+.*|LaTeX|one-hot|Markdown")
 #: textos de componentes compartidos con otras páginas (fuera del alcance de DL-13) que
 #: coinciden con alguna constante de las vistas digitales
-COMPARTIDOS = {"Estado": "título de la barra de estado común (`ui/workspace.py`)",
-               "Más acciones": "botón de desbordamiento común (`ui/workspace.py`)"}
+#: hasta el corte 23, «Estado» y «Más acciones» (`ui/workspace.py`); desde el corte 24 la página
+#: los pone en su idioma: ninguno
+COMPARTIDOS: dict[str, str] = {}
 #: mensajes que el dominio o la aplicación componen al vuelo y la vista muestra tal cual
 #: (DL-13 corte 13): siguen fijos; traducirlos pide catalogar los mensajes del dominio
 MENSAJES: dict[str, str] = {}
@@ -347,8 +348,9 @@ DATOS = {"inv=3 g1=2", "push 1, push 2, pop push 3, pop, pop"}
 #: textos visibles que no cambian con el idioma y no son símbolos. Eran 106 en el corte 10
 #: (nombres de los registros del dominio y de la aplicación); desde el corte 13 son solo
 #: los de ``COMPARTIDOS`` y ``MENSAJES``; desde el corte 16, la descripción textual sale del
-#: catálogo y también las cabeceras del diagnóstico de un diagrama. Solo puede bajar.
-FIJOS_RESTANTES = 2
+#: catálogo y también las cabeceras del diagnóstico de un diagrama; desde el corte 24, también
+#: «Estado» y «Más acciones» de la cabecera común (la página los pone en su idioma): 0.
+FIJOS_RESTANTES = 0
 
 
 @pytest.fixture

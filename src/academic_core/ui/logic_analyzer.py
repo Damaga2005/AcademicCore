@@ -95,6 +95,11 @@ STATUS_TEXT = {
 }
 
 
+def nombre_de_la_pagina() -> str:
+    """El nombre de la página en la barra de navegación, en el idioma de la página."""
+    return TX.t("comun.pagina")
+
+
 class LogicAnalyzerPanel(QWidget):
     def __init__(self, app, parent=None):
         super().__init__(parent)
@@ -140,6 +145,10 @@ class LogicAnalyzerPanel(QWidget):
         for b in (self.btn_save, self.btn_load):
             hdr.add_overflow_button(b)
         hdr.set_status(self.status)
+        # textos de la cabecera común, en el idioma de la página (en español, los mismos)
+        hdr.status_caption.setText(TX.t("comun.estado"))
+        hdr.overflow_button.setAccessibleName(TX.t("comun.mas_acciones"))
+        hdr.overflow_button.setToolTip(TX.t("comun.mas_acciones"))
         hdr.layout().setContentsMargins(12, 12, 12, 0)  # the page's 12 spacing is the gap to the first panel
         layout.addWidget(hdr)
 

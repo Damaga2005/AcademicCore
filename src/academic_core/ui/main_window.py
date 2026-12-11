@@ -290,6 +290,31 @@ class AcademicMainWindow(QMainWindow):
         look_hint = QLabel("«Seguir el sistema» usa el ajuste claro u oscuro de Windows.")
         look_hint.setObjectName("CardStatus")
         look_panel.add(look_hint)
+        # DL-13: idioma de la página «Lógica digital» (la única con catálogo de idiomas)
+        from academic_core.ui import textos_digital as _TXD
+        self.idioma_digital_box = QComboBox()
+        self.idioma_digital_box.setAccessibleName("Idioma de la página Lógica digital")
+        self.idioma_digital_box.setToolTip("Idioma de la página Lógica digital; se aplica al volver "
+                                           "a abrir la aplicación")
+        for cod, nombre in _TXD.NOMBRES_IDIOMA.items():
+            if cod in _TXD.TEXTOS and not _TXD.faltan(cod):
+                self.idioma_digital_box.addItem(nombre, cod)
+        i = self.idioma_digital_box.findData(_TXD.idioma_guardado() or "es")
+        self.idioma_digital_box.setCurrentIndex(max(i, 0))
+        self.idioma_digital_box.currentIndexChanged.connect(
+            lambda _i: _TXD.guardar_idioma(self.idioma_digital_box.currentData()))
+        idioma_row = QHBoxLayout()
+        idioma_label = QLabel("Idioma de «Lógica digital»")
+        idioma_label.setBuddy(self.idioma_digital_box)
+        idioma_row.addWidget(idioma_label)
+        idioma_row.addWidget(self.idioma_digital_box)
+        idioma_row.addStretch(1)
+        look_panel.body.addLayout(idioma_row)
+        idioma_hint = QLabel("Se aplica al volver a abrir la aplicación. La variable de entorno "
+                             "ACORE_IDIOMA_DIGITAL, si está puesta, manda sobre este ajuste.")
+        idioma_hint.setObjectName("CardStatus")
+        idioma_hint.setWordWrap(True)
+        look_panel.add(idioma_hint)
         self.data_label = QLabel()
         self.data_label.setWordWrap(True)
         self.data_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -371,6 +396,12 @@ class AcademicMainWindow(QMainWindow):
         self.context_panel = left_w
 
         self.rail = NavTree(shell_settings())
+        # DL-13: el nombre de la página digital en el idioma de esa página (en español, el mismo)
+        from academic_core.ui.logic_analyzer import nombre_de_la_pagina
+        _dig = self.rail.items.get("engineering/digital-logic")
+        if _dig is not None:
+            for _f in (_dig.setText, _dig.setAccessibleName, _dig.setToolTip):
+                _f(nombre_de_la_pagina())
         self.topbar = TopBar()
         self.page_header = PageHeader()  # crumbs + title of the current route (spec §6.4)
         body = QHBoxLayout()
