@@ -23,7 +23,9 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QTabWidget,
     QTextEdit,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -149,7 +151,7 @@ _SOLVERS = (
         _p("bandwidth_hz", "Ancho de banda", "1000000", "Hz"),
         _p("snr_linear", "SNR lineal", "63"))),
     _Solver("shannon_req_cn", "C/N requerida por eficiencia espectral", LP, "shannon_required_cn_db", (
-        _p("spectral_efficiency", "Eficiencia espectral η", "2", "bit/s/Hz"))),
+        _p("spectral_efficiency", "Eficiencia espectral η", "2", "bit/s/Hz"),)),
     _Solver("decoder_fail", "Fallo de decodificador por bloques", LP,
             "block_decoder_failure_probability", (
         _p("block_length", "Longitud n", "7", "", "int"),
@@ -527,61 +529,74 @@ _PRESETS = {
 }
 
 
-class AeroAdvancedPanel(Panel):
-    """Formularios declarativos sobre los solvers de las capas 11–29."""
+_TAB_LABELS = {
+    "moc_planar": "MoC planar",
+    "moc_axi": "MoC axi.",
+    "moc_conserved": "MoC conservado",
+    "moc_axi_diag": "MoC diag.",
+    "ber_ebno": "BER",
+    "req_ebno": "Eb/N0 req.",
+    "repetition_ber": "Repetición",
+    "shannon_dbm": "Shannon dBm",
+    "shannon_max": "Shannon máx",
+    "shannon_req_cn": "Shannon inv.",
+    "decoder_fail": "Decod. fallo",
+    "decoder_ok": "Decod. ok",
+    "dmin": "dmin",
+    "linear_codeword": "Cód. lineal",
+    "rice_ber": "BER Rice",
+    "loo_ber": "BER Loo",
+    "efield": "Campo E",
+    "sun_temp": "Tª Sol",
+    "solar_flux": "Flujo RJ",
+    "f107_flux": "F10.7",
+    "sun_temp_f107": "Tª Sol F10.7",
+    "paris": "Paris",
+    "paris_variable": "Paris Y(a)",
+    "walker": "Walker",
+    "critical_crack": "Grieta crít.",
+    "y_center": "Y centrada",
+    "shell_buckling": "Pandeo cil.",
+    "weld_torsion": "Sold. torsor",
+    "weld_bending": "Sold. flexión",
+    "bolt_tension": "Atorn. tracción",
+    "bolt_shear": "Atorn. cortante",
+    "bolt_prying": "Palanca",
+    "preloaded_joint": "Pretensada",
+    "bolt_preload": "Precarga",
+    "roc_cstar": "c*",
+    "ramjet_isp": "Ramjet",
+    "propellant_burned": "Propelente",
+    "mass_flow": "Gasto",
+    "delta_v_burnout": "Δv quemado",
+    "injector": "Inyectores",
+    "conical_cf": "Cf cónica",
+    "frame3d": "Pórtico 3D",
+    "truss3d": "Cercha 3D",
+    "tet4": "Tet4",
+    "tet10": "Tet10",
+    "hex20": "Hex20",
+    "axisym": "Axisimétrico",
+    "buckling": "Pandeo viga",
+}
 
-    def __init__(self, parent=None):
-        super().__init__("Aeroespacial avanzado — capas 11–29", parent)
+
+class _SolverPage(QWidget):
+    """Formulario + cálculo + resultado de un solver (una mini-pestaña)."""
+
+    def __init__(self, spec, parent=None):
+        super().__init__(parent)
+        self.spec = spec
         self.last_result = None
-        self._fields: dict = {}
-        self.combo = QComboBox()
-        self.combo.setAccessibleName("Solver aeroespacial avanzado")
-        for spec in _SOLVERS:
-            self.combo.addItem(spec.title, spec.sid)
-        self.combo.currentIndexChanged.connect(lambda _i: self._rebuild())
-        self.add(self.combo)
-        self._form_host = QWidget()
-        self._form = QFormLayout(self._form_host)
-        self._form.setContentsMargins(0, 0, 0, 0)
-        self.add(self._form_host)
-        self.btn_calc = QPushButton("Calcular")
-        self.btn_calc.setProperty("class", "subtle")
-        self.btn_calc.setAccessibleName("Calcular solver avanzado")
-        self.btn_calc.clicked.connect(self.calculate)
-        self.add(self.btn_calc)
-        self.status = QLabel("EN ESPERA")
-        self.status.setAccessibleName("Estado del cálculo avanzado")
-        apply_status_style(self.status, UiState.IDLE)
-        self.add(self.status)
-        self.result_text = QTextEdit()
-        self.result_text.setReadOnly(True)
-        self.result_text.setMinimumHeight(110)
-        self.result_text.setAccessibleName("Resultado del solver avanzado")
-        self.result_text.setPlaceholderText("El resultado del motor aparecerá aquí.")
-        self.add(self.result_text)
-        self._rebuild()
-
-    def _current_spec(self):
-        sid = self.combo.currentData()
-        return next(s for s in _SOLVERS if s.sid == sid)
-
-    def select_solver(self, sid: str) -> None:
-        idx = self.combo.findData(sid)
-        if idx >= 0 and idx != self.combo.currentIndex():
-            self.combo.setCurrentIndex(idx)
-        elif idx >= 0:
-            self._rebuild()
-
-    def _rebuild(self) -> None:
-        while self._form.count():
-            item = self._form.takeAt(0)
-            widget = item.widget() if item is not None else None
-            if widget is not None:
-                widget.deleteLater()
         self._fields = {}
-        spec = self._current_spec()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        form = QFormLayout()
+        form.setContentsMargins(0, 0, 0, 0)
         preset = _PRESETS.get(spec.sid, lambda: {})()
-        for param in spec.params:
+        params = spec.params if isinstance(spec.params, tuple) else (spec.params,)
+        for param in params:
             label = QLabel(param.label + (f" ({param.unit})" if param.unit else ""))
             label.setProperty("role", "key")
             default = preset.get(param.name, param.default)
@@ -594,10 +609,24 @@ class AeroAdvancedPanel(Panel):
                 edit.setAccessibleName(param.label)
                 edit.returnPressed.connect(self.calculate)
             label.setBuddy(edit)
-            self._form.addRow(label, edit)
+            form.addRow(label, edit)
             self._fields[param.name] = edit
-        self.last_result = None
-        self.result_text.setText("")
+        layout.addLayout(form)
+        self.btn_calc = QPushButton("Calcular")
+        self.btn_calc.setProperty("class", "subtle")
+        self.btn_calc.setAccessibleName(f"Calcular {spec.title}")
+        self.btn_calc.clicked.connect(self.calculate)
+        layout.addWidget(self.btn_calc)
+        self.status = QLabel("EN ESPERA")
+        self.status.setAccessibleName("Estado del cálculo avanzado")
+        apply_status_style(self.status, UiState.IDLE)
+        layout.addWidget(self.status)
+        self.result_text = QTextEdit()
+        self.result_text.setReadOnly(True)
+        self.result_text.setMinimumHeight(110)
+        self.result_text.setAccessibleName(f"Resultado de {spec.title}")
+        self.result_text.setPlaceholderText("El resultado del motor aparecerá aquí.")
+        layout.addWidget(self.result_text)
 
     def _field_text(self, name: str) -> str:
         edit = self._fields[name]
@@ -606,7 +635,7 @@ class AeroAdvancedPanel(Panel):
         return edit.text()
 
     @staticmethod
-    def _convert(param: _Param, text: str):
+    def _convert(param, text: str):
         text = text.strip()
         if param.optional and text == "":
             return () if param.kind == "mesh" else None
@@ -642,16 +671,15 @@ class AeroAdvancedPanel(Panel):
                 msg, code = line.split(":", 1)
                 pairs.append((msg.strip(), code.strip()))
             return tuple(pairs)
-        # mesh
         return _to_decimal_tree(ast.literal_eval(text))
 
     def calculate(self) -> None:
-        spec = self._current_spec()
         try:
-            kwargs = {p.name: self._convert(p, self._field_text(p.name)) for p in spec.params}
-            func = getattr(importlib.import_module(spec.module), spec.attr)
+            kwargs = {p.name: self._convert(p, self._field_text(p.name))
+                      for p in self.spec.params}
+            func = getattr(importlib.import_module(self.spec.module), self.spec.attr)
             result = func(**kwargs)
-        except Exception as exc:  # mensaje del motor, tal cual
+        except Exception as exc:
             self.last_result = None
             self.result_text.setText(f"error: {exc}")
             apply_status_style(self.status, UiState.ERROR)
@@ -661,3 +689,46 @@ class AeroAdvancedPanel(Panel):
         self.result_text.setText(_render(result))
         apply_status_style(self.status, UiState.SUCCESS)
         self.status.setText("ÉXITO")
+
+
+class AeroAdvancedPanel(Panel):
+    """Una mini-pestaña por tipo de solver (sin selector único agrupado)."""
+
+    def __init__(self, parent=None):
+        super().__init__("Aeroespacial avanzado", parent)
+        self.tabs = QTabWidget()
+        self.tabs.setAccessibleName("Solvers aeroespaciales avanzados")
+        self._pages = {}
+        for spec in _SOLVERS:
+            page = _SolverPage(spec)
+            self._pages[spec.sid] = page
+            self.tabs.addTab(page, _TAB_LABELS.get(spec.sid, spec.title))
+        self.add(self.tabs)
+
+    @property
+    def _current_page(self):
+        return self.tabs.currentWidget()
+
+    @property
+    def _fields(self):
+        return self._current_page._fields
+
+    @property
+    def last_result(self):
+        return self._current_page.last_result
+
+    @last_result.setter
+    def last_result(self, value):
+        self._current_page.last_result = value
+
+    @property
+    def result_text(self):
+        return self._current_page.result_text
+
+    def select_solver(self, sid: str) -> None:
+        page = self._pages.get(sid)
+        if page is not None:
+            self.tabs.setCurrentWidget(page)
+
+    def calculate(self) -> None:
+        self._current_page.calculate()

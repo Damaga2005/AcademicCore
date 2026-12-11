@@ -392,6 +392,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Tests offscreen: MoC conservado (h/req), preset de pórtico (vy analítico), error visible, e integración en OrbitPanel con la cercha preset.
 - Todo ORACULO como el motor que expone; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 31 (2026-12-11): una mini-pestaña por tipo de solver en la UI
+
+- El panel «Aeroespacial avanzado» deja el selector único agrupado: ahora es un QTabWidget con una mini-pestaña por solver (48 registrados; se corrige el «42» de la capa 30), cada una con su formulario, botón y resultado independientes (sin pisarse entre tipos). La API de tests se conserva por delegación a la página actual (`select_solver`/`calculate`/`last_result`/`_fields`).
+- Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

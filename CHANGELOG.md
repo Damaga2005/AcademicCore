@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: mini-pestaña por tipo de solver en la UI (31ª capa)
+
+- El panel avanzado pasa de selector único a QTabWidget con una mini-pestaña por solver (48; se corrige el 42 de la capa 30), cada una con formulario/resultado independientes.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: panel Aeroespacial avanzado en la UI (30ª capa)
 
 - Nuevo ui/aero_advanced.py en OrbitPanel: 42 solvers de las capas 11–29 con formularios declarativos, presets de malla editables y errores del motor visibles tal cual. Sin fórmulas en la vista (solo conversión de texto y formateo del resultado).
