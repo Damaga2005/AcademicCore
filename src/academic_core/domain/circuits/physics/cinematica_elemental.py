@@ -33,7 +33,8 @@ from academic_core.domain.circuits.physics.contrato import (
     req,
 )
 
-G_STANDARD = 9.80665  # m/s^2
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+G_STANDARD = _cte("g_std")  # m/s^2
 
 
 def _latex_vertical(y0, v0, g, t, y_t, v_t, t_subida, y_max) -> str:

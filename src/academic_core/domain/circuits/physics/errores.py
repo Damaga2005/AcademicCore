@@ -112,6 +112,7 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
                 **({"error_relativo_porcentaje": dc / abs(c) * 100.0} if c != 0 else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
+            "incertidumbre": {"resultado": dc},
             "unidades": {},
             "sello": sello,
             "hipotesis": (
@@ -164,6 +165,7 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
                 **({"error_relativo_porcentaje": err_rel_c * 100.0} if err_rel_c is not None else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
+            "incertidumbre": {"resultado": dc},
             "unidades": {},
             "sello": sello,
             "hipotesis": (
@@ -201,6 +203,7 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
                 **({"error_relativo_porcentaje": err_rel_c * 100.0} if err_rel_c is not None else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
+            "incertidumbre": {"resultado": dc},
             "unidades": {},
             "sello": sello,
             "hipotesis": (("diferenciable", "cumplida"),),
@@ -255,6 +258,8 @@ def estadistica_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str,
             "valor_acotado_dispersion": formatear_cifra_error(media, desviacion_std),
             "valor_acotado_media": formatear_cifra_error(media, error_media),
         },
+        "incertidumbre": {"media_muestral": error_media},
+        "tipo_solucion": "experimental",
         "unidades": {},
         "sello": sello,
         "hipotesis": (

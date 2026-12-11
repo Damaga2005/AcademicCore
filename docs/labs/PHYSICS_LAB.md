@@ -2406,3 +2406,25 @@ Cada requisito nuevo debe enlazarse a:
 PhysicsLab no se considerará de nivel universitario-industrial por enumerar temas. Para cada familia P0/P1 debe existir una cadena comprobable de teoría→modelo→resultado→visualización→test/oráculo→límite declarado. La litografía debe poder calcular resolución, DOF, exposición y sensibilidad; los procesos deben representar secuencias y perfiles; los dispositivos deben distinguir física, modelo compacto y circuito; los materiales deben llevar fuente y rango de validez; y la integración debe conectar die, interposer, paquete y sistema.
 
 **Conclusión:** el alcance correcto de PhysicsLab es la física y ciencia de materiales que permite entender desde la estructura atómica y los portadores hasta la fabricación, integración y fiabilidad de sistemas electrónicos y fotónicos modernos. CircuitsLab resuelve los circuitos y modelos terminales; PhysicsLab aporta la teoría y los modelos físicos compartidos. Las prácticas físicas no son requisito.
+
+# 9.46 Oleada 1 implementada — núcleo común (rama `física`, 2026-12-11)
+
+La oleada 1 de §9.24 queda implementada sobre el registro existente (198 operaciones, sin operaciones nuevas):
+
+| Requisito | Entrega | Evidencia |
+|---|---|---|
+| PHY-CORE-001 | `ModeloFisico` versionado (sistema, geometría, dimensionalidad, condiciones, hipótesis, convenciones, versión de constantes) en `physics/contrato.py`; fusión de hipótesis en `calcular` | `tests/test_fisica_nucleo_comun.py` |
+| PHY-CORE-002 | `physics/constantes.py`: catálogo único (19 constantes con unidad, incertidumbre cuando CODATA la da y procedencia); los ~24 módulos que duplicaban constantes importan de él | ídem + regresión part1–5/clásica/cuántica |
+| PHY-CORE-003 | `ResultadoFisica.incertidumbre` poblado en propagación de errores y estadística experimental; `±` en `como_texto` | ídem |
+| PHY-CORE-004 | `physics/corrector.py`: diagnóstico dimensional/signo/álgebra/magnitud/procedimiento con conversión de unidades acotada | ídem |
+| PHY-INT-002 (+ §9.37 paso 2) | `physics/materiales.py`: Si/Ge/GaAs versionados (composición, fase, Eg Varshni, Nc/Nv/ni, εr, fuente Sze); `MATERIALES` de Circuits derivado sin cambiar valores ni API | ídem + `test_circuits_calc_dispositivos_fisica.py` |
+| §9.37 paso 1 / §9.45.2 P0.1 | `physics/inventario.py` (`MAPA_PHY`) + inventario legible en `docs/labs/PHYSICS_INVENTARIO_PHY.md`, con puerta registro↔inventario | ídem |
+
+Límites declarados de esta oleada: el corrector no evalúa texto libre ni procedimientos escritos (solo valores/unidades y si se aportó desarrollo); su parser dimensional cubre las unidades escolares habituales listadas en el módulo; el catálogo de materiales no incluye GaN (sin parámetros completos con procedencia en el repo, §9.38.3) ni aleaciones por composición; `EXISTENTE-CÓDIGO` en el inventario no es validación oficial (regla 11). Oleadas 2–6 de §9.24 quedan como especificación pendiente.
+
+**Cierre de la oleada 1 (integración posterior, mismo día).** Sobre la entrega anterior:
+
+- **Motor común de unidades integrado en el contrato (PHY-CORE-002):** nuevo adaptador `physics/unidades.py` sobre `domain/circuits/units.py` (tokens simples del motor; compuestas y tokens escolares —eV, rpm, °C→K, hora— del adaptador). `num()` acepta cantidades explícitas y `calcular` normaliza toda la entrada una vez (`normalizar_entradas`), así que también las operaciones que leen con `.get` reciben números en la unidad de la clave o en SI. `ResultadoFisica.dimensiones()` y `valores_si()` exponen dimensiones/conversiones del motor común, y el corrector delega en este adaptador (sin parser propio).
+- **Tipo de solución tipado (§9.3.4):** campo `tipo_solucion` (`exacta`/`analitica`/`numerica_convergida`/`estimacion`/`experimental`/`no_soportada`) derivado del sello por defecto, sobrescribible por operación (`experimental` en estadística experimental) y validado en el builder; visible en `como_texto`. El procedimiento sigue siendo la traza paso a paso existente (`Trace` con `why`).
+- **Inventario al nivel de §9.37 paso 1:** `SIMBOLOS_PHY` (62 símbolos públicos no-operación de los módulos de física, con puerta AST que falla si aparece uno sin enlazar), `UI_PHY` (paneles de física y optoelectrónica) y `GATES_PHY` (F8-H/I/J/K con su alcance) en `physics/inventario.py`, reflejados en las secciones B–D de `PHYSICS_INVENTARIO_PHY.md`.
+- **GaN:** sigue pendiente como fila del catálogo canónico: en el repo solo hay valores de Eg sueltos en tests (p. ej. el barrido de `test_circuits_ci9_optoelectronica.py`), sin conjunto completo Nc/Nv/ni/Varshni con fuente trazable; no se inventa la fila. Asimismo, el inventario se extendió a los símbolos de Circuits de semiconductores/optoelectrónica (51 entradas con doble enlace PHY + CI-DEV y tests desde `CIRCUITS_MATRIX.md`; sección F del inventario), con dos huecos explícitos: `calc_cristal` sin fila CI-DEV propia y `ui/optoelectronica.HeterounionPanel` sin test directo. Suite de física: 39 ficheros, 718 tests recogidos; `audita_laboratorio_fisica()` 198/198.

@@ -31,8 +31,9 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas universales
-G_GRAVITACIONAL = 6.67430e-11   # m^3 / (kg * s^2)
-G_ACCEL_TIERRA = 9.80665        # m / s^2
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+G_GRAVITACIONAL = _cte("G")   # m^3 / (kg * s^2)
+G_ACCEL_TIERRA = _cte("g_std")        # m / s^2
 M_TIERRA = 5.9722e24            # kg
 R_TIERRA = 6.371e6              # m
 P_ATM_ESTANDAR = 101325.0       # Pa (1 atm)

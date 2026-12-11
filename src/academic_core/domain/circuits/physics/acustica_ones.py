@@ -29,7 +29,8 @@ from academic_core.domain.circuits.physics.contrato import (
     req,
 )
 
-R_GAS = 8.314462618        # J / (mol K)
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+R_GAS = _cte("R")        # J / (mol K)
 I_0_ACOUSTIC = 1.0e-12     # W / m^2 (umbral de audición humana a 1 kHz)
 P_0_ACOUSTIC = 20.0e-6     # Pa (20 microPa, umbral de presión acústica)
 SISTEMAS_AMBOS_IGUALES = ("corda_fixa_fixa", "tub_obert_obert", "abierto_abierto")

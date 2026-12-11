@@ -29,10 +29,11 @@ from academic_core.domain.circuits.physics.contrato import (
     req,
 )
 
-E_CHARGE = 1.602176634e-19       # C
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+E_CHARGE = _cte("e")       # C
 M_ELECTRON = 9.1093837015e-31    # kg
 M_PROTON = 1.67262192369e-27     # kg
-R_VON_KLITZING_90 = 25812.8076   # Ohm (patrón convencional exacto de resistencia)
+R_VON_KLITZING_90 = _cte("r_k90")   # Ohm (patrón convencional exacto de resistencia)
 
 
 def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:

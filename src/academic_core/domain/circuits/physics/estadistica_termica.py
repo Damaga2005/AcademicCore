@@ -28,13 +28,14 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 #: Constante universal de los gases ideales (J / (mol K))
-R_GAS = 8.31446261815324
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+R_GAS = _cte("R")
 #: Constante de Boltzmann (J / K)
 K_B = 1.380649e-23
 #: Número de Avogadro (1 / mol)
 N_A = 6.02214076e23
 #: Carga elemental (C) o factor eV a J
-EV_A_JOULE = 1.602176634e-19
+EV_A_JOULE = _cte("e")
 
 
 def _hay(entrada: dict[str, Any], *claves: str) -> bool:

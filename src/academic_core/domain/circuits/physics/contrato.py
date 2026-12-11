@@ -11,7 +11,8 @@ Unified contract for Physics calculations following AcademicCore standards:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+import re
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.contract import Graph
@@ -27,8 +28,26 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.domain.circuits.physics.constantes import VERSION as CONSTANTES_VERSION
+from academic_core.domain.circuits.physics.unidades import (
+    a_si as _a_si,
+    convertir as _convertir_unidad,
+    parse_unidad as _parse_unidad,
+    unidad_base_de_dimension,
+    unidad_esperada_de_clave,
+)
 
 CONTRACT_VERSION = "1.0"
+
+# Tipos de solucion del spec §9.3.4 (el sello de verificacion es ortogonal).
+TIPOS_SOLUCION: tuple[str, ...] = (
+    "exacta",
+    "analitica",
+    "numerica_convergida",
+    "estimacion",
+    "experimental",
+    "no_soportada",
+)
 
 
 def error(reason: str, message: str) -> ValidationError:
@@ -56,16 +75,103 @@ def req(entrada: Any, *claves: str) -> Any:
     raise error("MISSING_INPUT", f"falta el dato «{claves[0]}»{alias}")
 
 
-def num(entrada: Any, *claves: str) -> float:
-    """Dato numérico obligatorio (``req``) convertido a ``float`` finito."""
-    v = req(entrada, *claves)
+def _cantidad_a_numero(valor_raw: Any, unidad: str | None, clave: str) -> float:
+    """Convierte una cantidad explicita a la unidad que espera la clave (o SI si no lleva sufijo)."""
     try:
-        x = float(v)
+        valor = float(str(valor_raw).replace(",", ".")) if isinstance(valor_raw, str) else float(valor_raw)
     except (TypeError, ValueError):
+        raise error("BAD_INPUT", f"«{clave}» debe ser un número, llegó {valor_raw!r}") from None
+    if not math.isfinite(valor):
+        raise error("BAD_INPUT", f"«{clave}» debe ser finito, llegó {valor_raw!r}")
+    if not unidad:
+        return valor
+    destino = unidad_esperada_de_clave(clave)
+    if destino is not None:
+        convertido = _convertir_unidad(valor, unidad, destino)
+        if convertido is None:
+            raise error(
+                "BAD_INPUT",
+                f"dimensión incompatible para «{clave}»: «{unidad}» no es «{destino}»",
+            )
+        return convertido
+    en_si = _a_si(valor, unidad)
+    if en_si is None:
+        raise error("BAD_INPUT", f"unidad no reconocida para «{clave}»: {unidad!r}")
+    return en_si
+
+
+def num(entrada: Any, *claves: str) -> float:
+    """Dato numérico obligatorio (``req``) convertido a ``float`` finito.
+
+    Acepta ademas cantidades explicitas —dict ``{valor, unidad}`` o cadena
+    ``"36 km/h"``— convirtiendolas a la unidad que el sufijo de la clave
+    declara (`_nm`, `_kg`, `_m_s`...) o al SI base si la clave no lleva sufijo.
+    """
+    v = req(entrada, *claves)
+    clave_usada = claves[0]
+    if isinstance(entrada, dict):
+        for c in claves:
+            if entrada.get(c) is not None:
+                clave_usada = c
+                break
+    if isinstance(v, dict) and "valor" in v:
+        unidad = v["unidad"] if "unidad" in v else None
+        return _cantidad_a_numero(v["valor"], unidad, clave_usada)
+    try:
+        x = float(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        if isinstance(v, str) and v.strip():
+            m = re.match(r"^\s*([-+]?[\d.,]+(?:[eE][-+]?\d+)?)\s*(.*?)\s*$", v)
+            if m and m.group(2):
+                return _cantidad_a_numero(m.group(1), m.group(2), clave_usada)
         raise error("BAD_INPUT", f"«{claves[0]}» debe ser un número, llegó {v!r}") from None
     if not math.isfinite(x):
         raise error("BAD_INPUT", f"«{claves[0]}» debe ser finito, llegó {v!r}")
     return x
+
+
+@dataclass(frozen=True)
+class ModeloFisico:
+    """Modelo versionado del problema (CORE-001, spec §9.3.1).
+
+    Geometria, condiciones, hipotesis (nombre, regimen declarado),
+    convenciones de unidades/signos y version del catalogo de constantes.
+    Las hipotesis se validan con `validar`: cumplida, incumplida (con
+    aviso de degradacion) o asumida por el usuario si no hay comprobacion.
+    """
+
+    version: str = "1.0"
+    sistema: str = ""
+    geometria: dict[str, Any] = field(default_factory=dict)
+    dimensionalidad: str | None = None
+    condiciones: dict[str, Any] = field(default_factory=dict)
+    hipotesis: tuple[tuple[str, str], ...] = ()
+    convenciones: dict[str, str] = field(default_factory=dict)
+    constantes_version: str = CONSTANTES_VERSION
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def validar(
+        self, comprobaciones: dict[str, bool | None]
+    ) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]]:
+        nombres = [n for n, _regimen in self.hipotesis]
+        orden = nombres + [k for k in comprobaciones if k not in nombres]
+        evaluadas: dict[str, str] = {}
+        avisos: list[str] = []
+        for nombre in orden:
+            valor = comprobaciones[nombre] if nombre in comprobaciones else None
+            if valor is True:
+                evaluadas[nombre] = "cumplida"
+            elif valor is False:
+                evaluadas[nombre] = "incumplida"
+                avisos.append(
+                    f"Hipótesis incumplida: {nombre} (resultado degradado, no exacto)"
+                )
+            else:
+                evaluadas[nombre] = "asumida"
+                avisos.append(f"Hipótesis asumida por el usuario (sin verificar): {nombre}")
+        return tuple(evaluadas.items()), tuple(avisos)
 
 
 @dataclass(frozen=True)
@@ -76,6 +182,7 @@ class PeticionFisica:
     entrada: dict[str, Any]
     convenciones: dict[str, str] = field(default_factory=dict)
     nivel_detalle: str = PASO
+    modelo: ModeloFisico | None = None
 
 
 @dataclass(frozen=True)
@@ -91,10 +198,41 @@ class ResultadoFisica:
     grafica: Graph | None = None
     avisos: tuple[str, ...] = ()
     version: str = CONTRACT_VERSION
+    incertidumbre: dict[str, float] = field(default_factory=dict)
+    modelo: ModeloFisico | None = None
+    tipo_solucion: str = "analitica"
 
     @property
     def ok(self) -> bool:
         return self.sello.verdict != DISCREPANT
+
+    def dimensiones(self) -> dict[str, tuple[int, ...]]:
+        """Dimension SI de cada magnitud con unidad reconocible (motor comun)."""
+        salida: dict[str, tuple[int, ...]] = {}
+        for k, u in self.unidades.items():
+            info = _parse_unidad(u)
+            if info is not None:
+                salida[k] = info[0]
+        return salida
+
+    def valores_si(self) -> dict[str, tuple[float, str]]:
+        """Valores numericos convertidos a unidades base SI: clave -> (valor, unidad_base)."""
+        salida_si: dict[str, tuple[float, str]] = {}
+        for k, v in self.valores.items():
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                continue
+            u = self.unidades[k] if k in self.unidades else ""
+            if not u:
+                salida_si[k] = (float(v), "")
+                continue
+            info = _parse_unidad(u)
+            if info is None:
+                continue
+            base = unidad_base_de_dimension(info[0])
+            convertido = _convertir_unidad(float(v), u, base)
+            if convertido is not None:
+                salida_si[k] = (convertido, base)
+        return salida_si
 
     def como_texto(self) -> str:
         """Formatted plain-text report of the physical result."""
@@ -102,12 +240,14 @@ class ResultadoFisica:
             f"operación física: {self.operacion}",
             f"versión de contrato: {self.version}",
             f"sello: {self.sello.as_text()}",
+            f"tipo de solución: {self.tipo_solucion}",
         ]
         if self.valores:
             lines.append("resultados:")
             for k, v in self.valores.items():
                 u = f" [{self.unidades[k]}]" if k in self.unidades else ""
-                lines.append(f"  • {k}: {v}{u}")
+                inc = f" ± {self.incertidumbre[k]}" if k in self.incertidumbre else ""
+                lines.append(f"  • {k}: {v}{inc}{u}")
         if self.hipotesis:
             lines.append("hipótesis físicas comprobadas:")
             for hip, estado in self.hipotesis:
@@ -123,6 +263,35 @@ class ResultadoFisica:
             lines.append("desarrollo analítico paso a paso:")
             lines.append(rendered)
         return "\n".join(lines)
+
+
+def normalizar_entradas(entrada: dict[str, Any]) -> dict[str, Any]:
+    """Normaliza cantidades explicitas de la entrada a numeros (CORE-002).
+
+    Dicts ``{valor, unidad}`` y cadenas con unidad (``"36 km/h"``) se
+    convierten a la unidad que declara el sufijo de la clave o al SI base;
+    el resto de valores pasa intacto. Se aplica una vez en `calcular`,
+    asi toda operacion recibe numeros aunque lea con `.get` directo.
+    """
+    salida: dict[str, Any] = {}
+    for clave, v in entrada.items():
+        if isinstance(v, dict) and "valor" in v:
+            unidad = v["unidad"] if "unidad" in v else None
+            salida[clave] = _cantidad_a_numero(v["valor"], unidad, clave)
+        elif isinstance(v, str) and v.strip():
+            try:
+                float(v)
+            except ValueError:
+                m = re.match(r"^\s*([-+]?[\d.,]+(?:[eE][-+]?\d+)?)\s*(.*?)\s*$", v)
+                if m and m.group(2):
+                    salida[clave] = _cantidad_a_numero(m.group(1), m.group(2), clave)
+                else:
+                    salida[clave] = v
+            else:
+                salida[clave] = v
+        else:
+            salida[clave] = v
+    return salida
 
 
 def vector(entrada: Any, *claves: str, dim: int = 3) -> list[float]:

@@ -30,7 +30,8 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
-EPSILON_0 = 8.8541878128e-12         # F / m
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")         # F / m
 C_LIGHT = 2.99792458e8               # m / s
 ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 

@@ -53,7 +53,9 @@ from academic_core.domain.circuits.physics import (
 from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
     ResultadoFisica,
+    TIPOS_SOLUCION,
     error,
+    normalizar_entradas,
 )
 
 OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
@@ -340,7 +342,8 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
         entrada = peticion.get("entrada", {})
         convenciones = peticion.get("convenciones", {})
         nivel = peticion.get("nivel_detalle", "paso")
-        peticion_obj = PeticionFisica(operacion=op, entrada=entrada, convenciones=convenciones, nivel_detalle=nivel)
+        modelo = peticion["modelo"] if "modelo" in peticion else None
+        peticion_obj = PeticionFisica(operacion=op, entrada=entrada, convenciones=convenciones, nivel_detalle=nivel, modelo=modelo)
     else:
         peticion_obj = peticion
 
@@ -351,15 +354,39 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     fn = OPERACIONES[op]
     traza = Trace(level=peticion_obj.nivel_detalle)
 
-    res = fn(peticion_obj.entrada, traza)
+    res = fn(normalizar_entradas(peticion_obj.entrada), traza)
 
+    hipotesis = tuple(res.get("hipotesis", ()))
+    avisos = tuple(res.get("avisos", ()))
+    if peticion_obj.modelo is not None:
+        comprobaciones = {n: e == "cumplida" for n, e in hipotesis}
+        validadas, avisos_modelo = peticion_obj.modelo.validar(comprobaciones)
+        presentes = {n for n, _e in hipotesis}
+        hipotesis = hipotesis + tuple((n, e) for n, e in validadas if n not in presentes)
+        avisos = avisos + avisos_modelo
+    incertidumbre = res["incertidumbre"] if "incertidumbre" in res else {}
+    if "tipo_solucion" in res:
+        tipo_solucion = res["tipo_solucion"]
+        if tipo_solucion not in TIPOS_SOLUCION:
+            raise error(
+                "BAD_INPUT",
+                f"tipo_solucion no válido: {tipo_solucion!r} "
+                f"(válidos: {', '.join(TIPOS_SOLUCION)})",
+            )
+    else:
+        sello_res = res.get("sello")
+        verdict = str(sello_res.verdict).lower() if sello_res is not None else ""
+        tipo_solucion = "numerica_convergida" if "num" in verdict else "analitica"
     return ResultadoFisica(
         operacion=op,
         valores=res.get("valores", {}),
         unidades=res.get("unidades", {}),
         traza=traza,
         sello=res.get("sello"),
-        hipotesis=tuple(res.get("hipotesis", ())),
+        hipotesis=hipotesis,
         grafica=res.get("grafica"),
-        avisos=tuple(res.get("avisos", ())),
+        avisos=avisos,
+        incertidumbre=incertidumbre,
+        modelo=peticion_obj.modelo,
+        tipo_solucion=tipo_solucion,
     )

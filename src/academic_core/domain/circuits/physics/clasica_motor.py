@@ -39,8 +39,9 @@ from academic_core.domain.circuits.physics.contrato import (
     req,
 )
 
-G_STANDARD = 9.80665  # m / s^2
-R_GAS = 8.314462618   # J / (mol K)
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+G_STANDARD = _cte("g_std")  # m / s^2
+R_GAS = _cte("R")   # J / (mol K)
 
 
 # ===========================================================================

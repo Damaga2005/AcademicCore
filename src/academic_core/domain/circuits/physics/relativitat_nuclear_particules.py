@@ -40,18 +40,19 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas universales (CODATA / SI)
-C_LIGHT = 299792458.0           # m / s
-H_PLANCK = 6.62607015e-34       # J * s
-H_BAR = 1.054571817e-34         # J * s
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+C_LIGHT = _cte("c")           # m / s
+H_PLANCK = _cte("h")       # J * s
+H_BAR = _cte("hbar")         # J * s
 Q_E = 1.602176634e-19           # C (1 eV en Joules)
 U_MASS_KG = 1.66053906660e-27   # kg (1 uma)
-U_MASS_MEV = 931.49410242       # MeV / c^2
+U_MASS_MEV = _cte("u_mev")       # MeV / c^2
 M_ELECTRON_KG = 9.1093837015e-31 # kg
 M_PROTON_KG = 1.67262192369e-27  # kg (~1.007276 u)
 M_NEUTRON_KG = 1.67492749804e-27 # kg (~1.008665 u)
 M_PROTON_U = 1.007276466621     # u
 M_NEUTRON_U = 1.00866491595     # u
-RYDBERG_CONST = 10973731.568160 # m^-1
+RYDBERG_CONST = _cte("rydberg") # m^-1
 BOHR_RADIUS_A0 = 5.29177210903e-11 # m
 
 

@@ -28,7 +28,8 @@ from academic_core.domain.circuits.physics.contrato import (
     req,
 )
 
-E_CHARGE = 1.602176634e-19  # C (valor exacto SI 2019)
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+E_CHARGE = _cte("e")  # C (valor exacto SI 2019)
 
 
 def _v(**valores):

@@ -30,7 +30,8 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas CODATA
-EPSILON_0 = 8.8541878128e-12  # F/m (C^2 / (N m^2))
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")  # F/m (C^2 / (N m^2))
 K_COULOMB = 1.0 / (4.0 * math.pi * EPSILON_0)  # ~8.98755e9 N m^2 / C^2
 
 

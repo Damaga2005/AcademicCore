@@ -21,7 +21,8 @@ from academic_core.domain.circuits.mathlab.verify import (
 from academic_core.domain.circuits.physics.contrato import error, num, req, unsupported
 
 #: Constante universal de los gases en el SI (J / (mol K))
-R_GAS = 8.31446261815324
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+R_GAS = _cte("R")
 #: Constante de Boltzmann en el SI (J / K)
 K_B = 1.380649e-23
 #: Número de Avogadro (1 / mol)

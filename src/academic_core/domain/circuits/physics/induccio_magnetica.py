@@ -29,9 +29,10 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
-EPSILON_0 = 8.8541878128e-12         # F / m
-PLANCK_H = 6.62607015e-34            # J * s
-E_CHARGE = 1.602176634e-19           # C
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")         # F / m
+PLANCK_H = _cte("h")            # J * s
+E_CHARGE = _cte("e")           # C
 FLUXON_0 = PLANCK_H / (2.0 * E_CHARGE)  # ~2.067833848e-15 Wb
 
 

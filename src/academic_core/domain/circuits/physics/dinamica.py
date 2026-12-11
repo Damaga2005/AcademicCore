@@ -29,9 +29,10 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas fundamentales (CODATA / UPC)
-G_GRAV = 6.67430e-11       # N m^2 / kg^2
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+G_GRAV = _cte("G")       # N m^2 / kg^2
 K_ELECTRICA = 8.98755e9    # N m^2 / C^2
-G_TIERRA = 9.80665         # m / s^2 (estándar; UPC usa 9.81 m/s^2 configurable)
+G_TIERRA = _cte("g_std")         # m / s^2 (estándar; UPC usa 9.81 m/s^2 configurable)
 RADIO_TIERRA = 6.371e6     # m
 MASA_TIERRA = 5.9722e24    # kg
 

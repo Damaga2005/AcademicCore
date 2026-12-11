@@ -30,15 +30,16 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas universales (CODATA / SI)
-H_PLANCK = 6.62607015e-34       # J * s
-H_BAR = 1.054571817e-34         # J * s
-C_LIGHT = 299792458.0           # m / s
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+H_PLANCK = _cte("h")       # J * s
+H_BAR = _cte("hbar")         # J * s
+C_LIGHT = _cte("c")           # m / s
 Q_E = 1.602176634e-19           # C (carga elemental)
 K_BOLTZMANN = 1.380649e-23      # J / K
 M_ELECTRON = 9.1093837015e-31   # kg
 SIGMA_SB = 5.670374419e-8       # W / (m^2 * K^4)
 WIEN_B = 2.897771955e-3         # m * K
-LAMBDA_COMPTON = 2.42631023867e-12  # m (h / (m_e * c))
+LAMBDA_COMPTON = _cte("lambda_c_e")  # m (h / (m_e * c))
 
 
 def _hay(entrada: dict[str, Any], *claves: str) -> bool:
