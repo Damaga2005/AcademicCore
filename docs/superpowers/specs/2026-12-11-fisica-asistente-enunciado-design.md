@@ -47,3 +47,56 @@ Tests con casos nombrados (cruce de rio, pendulo de Huygens, ciclo Otto,
 efecto fotoelectrico, RC, Schrodinger con datos completos) mas bordes:
 texto vacio, texto sin coincidencias, datos insuficientes (no inventa)
 y navegacion real del panel con qtbot.
+
+## v2 (2026-12-11): mejora del parser
+
+Medida antes/decidir con una bateria de enunciados dificiles (catala,
+ingles, numeros en palabras, grados/litros, fracciones, siglas,
+multiparte). Cambios:
+
+- Recomendacion: ponderacion IDF por token sobre el indice completo
+  (docstring entero), stemming ligero ES/CA aplicado igual a indice y
+  consulta, sinonimos ES/CA/EN canonizados (massa/mass -> masa,
+  velocitat/speed -> velocidad, ressort/spring/molla -> muelle,
+  pendol -> pendulo...), alias de siglas en mayusculas (MAS, MCU,
+  MCUA, MRU, MRUA) y reranking de la sugerencia final por cobertura de
+  la extraccion entre las 5 candidatas.
+- Apartados: `recomendar_por_apartados` segmenta por (a)/(b)/apartado
+  y el borrador y la pill de la UI resumen la sugerencia por apartado.
+- Extraccion: numeros en palabras (ES/CA/EN, sin contar articulos),
+  fracciones a/b, guarda anti-digito-embebido (omega0/v0 ya no generan
+  un 0 espurio), ventana de contexto corta para valores sin unidad,
+  subíndices alfa-numericos (v0/vmax/omega0) y grupos de unidades
+  completos con compuestos (m/s, rad/s, m/s2, kg/m3), volumen
+  (litros), presion, fuerza, potencia y temperatura con conversion
+  grados centigrados -> K; las claves de simbolo simple (V, T, p, t)
+  solo se asignan por grupo implicito o por contexto.
+- Casos que la bateria dejo corregidos: reparto de la extraccion de Schrödinger
+  entre claves e_/v0_, "periodo 2 s" ya no va a omega0_rad_s, y la
+  clave g (gravedad) ya no se confunde con gramos.
+
+## v3 (2026-12-11): simbolos, notacion y selectores
+
+Segunda bateria deliberadamente danina (griegas, ×10^n, miles,
+dos masas con subindices, selector modo en palabras, apartados
+numericos, enunciado conceptual sin datos). Cambios:
+
+- `_normalizar` traduce simbolos griegos a nombre (omega, theta,
+  pi, lambda, delta, alfa...), super/subindices y la notacion
+  ×10^n / ×10^-n a exponente `e`; la extraccion trabaja sobre el
+  texto normalizado y sin marcadores de apartado.
+- Numeros: miles con punto (1.500), fracciones y paso `pi`/`pi/n`
+  con filtro de solape (el 3 de pi/3 ya no compite como numero suelto).
+- Selectores de texto (modo/tipo): se asignan desde el enunciado por
+  tokens del valor o por sinonimos («uniformemente acelerado» ->
+  mcua); bonus por subindice numerico de la clave en el contexto
+  (m1/m2); los valores sin unidad ni contexto ya no ensucian
+  `sin_asignar`.
+- Apartados numericos `1)`/`2)` ademas de a/b, y
+  `proponer_borrador_apartados`: un borrador completo por apartado.
+- Alias conceptuales nuevos (radio de giro/variable -> rotacion con
+  radio variable) y `sin` como stopword (deja de puntuar coseno a
+  los ids con-sin-rozamiento).
+- Casos que la bateria dejo corregidos: 2x10^3 kg ya no se parte en
+  2/3 sueltos, 1.500 kg ya no es 1.5, theta = pi/3 ya no da 171.9
+  grados ni queda sin asignar, y el periodo no va a omega0.

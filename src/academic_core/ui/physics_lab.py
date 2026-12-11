@@ -447,6 +447,11 @@ class PhysicsLabPanel(QWidget):
             detalle = "faltan: " + ", ".join(borrador.faltantes)
         else:
             detalle = "datos completos en el borrador"
+        if borrador.apartados:
+            resumen = "; ".join(
+                f"{lab}->{sug.operacion}" for lab, sug in borrador.apartados if sug
+            )
+            detalle += f" · apartados: {resumen}"
         self.lbl_sello.setText(f"Sugerida: {op} · {detalle}")
         theme.apply_status_style(self.lbl_sello, "IDLE")
 

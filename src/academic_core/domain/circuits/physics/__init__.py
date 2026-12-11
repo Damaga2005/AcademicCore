@@ -15,6 +15,7 @@ from academic_core.domain.circuits.physics.contrato import (
 from academic_core.domain.circuits.physics.enunciado import (
     BorradorEnunciado,
     proponer_borrador,
+    proponer_borrador_apartados,
     recomendar_operaciones,
 )
 from academic_core.domain.circuits.physics.muestras import audita_laboratorio_fisica
@@ -28,5 +29,6 @@ __all__ = [
     "audita_laboratorio_fisica",
     "BorradorEnunciado",
     "proponer_borrador",
+    "proponer_borrador_apartados",
     "recomendar_operaciones",
 ]
