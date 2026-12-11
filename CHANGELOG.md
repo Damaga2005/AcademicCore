@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2023 (21ª capa, ronda 11)
+
+- AE Q63 (altitud circular desde periodo) corrido por el motor con SHA256 y descartes motivados en AEROSPACE_VALIDACION_OFICIAL_GATE2023.md; EC 2023 sin casos aprovechables.
+- Entrada nueva altitud_orbita_circular_desde_periodo (mu=G*M dentro del motor). Sin cambios de inventario (64 ítems, 14 pendientes).
+
 ## 2026-12-11 — AerospaceLab: validación oficial GATE 2024 (20ª capa, ronda 10)
 
 - Papers/claves finales EC-AE 2024 oficiales (IISc, vía API de medios WP) con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2024.md; 2 casos por el motor (AE Q57 gasto, AE Q60 velocidades en ápsides); Q26 descartado con motivo.

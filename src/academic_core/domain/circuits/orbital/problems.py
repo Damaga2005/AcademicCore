@@ -911,6 +911,26 @@ def orbita_desde_dos_radios(*, mu: str | None = None, body_radius: str | None = 
     require_verified(res.checks, "órbita desde dos radios")
     return res
 
+
+def altitud_orbita_circular_desde_periodo(*, periodo_s: str, masa_kg: str,
+                                          constante_gravitacional: str,
+                                          radio_m: str) -> Decimal:
+    """Altitud de una órbita circular desde su periodo, con μ = G·M en el motor.
+
+    Números llanos en SI (s, kg, N·m²/kg², m), como los imprime el enunciado;
+    devuelve la altitud sobre la superficie del cuerpo."""
+    periodo = _number(periodo_s, "periodo")
+    masa = _number(masa_kg, "masa del planeta")
+    grav = _number(constante_gravitacional, "constante gravitacional")
+    radio = _number(radio_m, "radio del planeta")
+    if periodo <= 0 or masa <= 0 or grav <= 0 or radio <= 0:
+        raise ControlError(ControlStatus.INVALID,
+                           "periodo, masa, constante y radio deben ser > 0")
+    ctx = make_context()
+    mu_v = ctx.multiply(grav, masa)
+    orbit = circular_orbit_from_period(periodo, mu_v)
+    return ctx.subtract(orbit.r_m, radio)
+
 def razon_velocidades_apsides(*, body_radius: str | None = None,
                               r_perigee: str | None = None,
                               altitude_perigee: str | None = None,

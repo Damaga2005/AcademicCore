@@ -331,6 +331,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Entradas nuevas: `mass_flow_from_thrust_and_specific_impulse` (rocket) y `razon_velocidades_apsides` (problems), para producir lo preguntado sin derivar μ ni ṁ en el test. AE Q26 descartado con motivo (definicional salvo la opción falsa cuantitativa).
 - Sin cambios de inventario ni de conteos (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
 
+### Ampliación 21 (2026-12-11): validación oficial GATE 2023 (ronda 11)
+
+- Papers y claves EC/AE 2023 oficiales (archivo en el portal GATE 2026 de IITG) con SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2023.md`; barrido completo: EC sin casos aprovechables; AE con un caso incorporado (Q63, altitud circular desde periodo) y tres descartados con motivo (Q35 ramjet sin ítem/motor, Q38 exigiría derivar en el test, Q65 estequiometría sin familia).
+- Entrada nueva `altitud_orbita_circular_desde_periodo` (problems): μ = G·M dentro del motor, para no derivar la constante en el test.
+- Sin cambios de inventario ni de conteos (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

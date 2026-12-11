@@ -173,6 +173,20 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
 - EC 2024 (S7): sin enunciados aprovechables para los pendientes (único
   acierto: control de actitud). Sin promociones: los ítems afectados ya eran
   OFICIAL y la evidencia del inventario es un único fichero por ítem.
+## Undécima ronda: GATE 2023 oficial (archivo en el portal 2026 de IITG)
+
+- El subdominio adivinado gate2023.iitg.ac.in no resuelve DNS; DuckDuckGo
+  lite localizó el archivo oficial dentro del portal GATE 2026 de IIT
+  Guwahati (`doc/download/2023/` y `doc/download/Answer_keys2023/`), de donde
+  se descargaron EC/AE 2023 y claves con SHA256 (ver
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2023.md`).
+- EC 2023: 0 aciertos de barrido (sin enlace/BER/Shannon). AE 2023: 5
+  aciertos; incorporado Q63 (altitud circular desde periodo, con μ = G·M
+  dentro del motor); descartados Q35 (ramjet sin ítem ni motor), Q38
+  (exigiría derivar la masa final en el test) y Q65 (estequiometría sin
+  familia de motor) con motivo.
+- Sin promociones: el único caso incorporado cae en un ítem ya OFICIAL
+  (AM-02) y la evidencia del inventario es de fichero único.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
