@@ -334,7 +334,8 @@ def test_diodo_importado_ya_se_puede_resolver():
     c, inf = SP.parse_spice("t\nV1 1 0 DC 5\nR1 1 2 1k\nD1 2 0 DM\n"
                             ".model DM D(IS=1e-14 N=1)\n.end\n")
     d1 = next(x for x in c.components if x.ref == "D1")
-    assert set(d1.parameters) == {"Is", "n", "Vt"}
+    # RevTail = 1: la región inversa de ngspice (cola cúbica bajo −3·N·Vt), 2026-12-11
+    assert set(d1.parameters) == {"Is", "n", "Vt", "RevTail"}
     assert d1.metadata["spice_model"] == {"IS": "1e-14", "N": "1"}
     assert solve_nonlinear_dc(c).status.name == "CONVERGED"
 

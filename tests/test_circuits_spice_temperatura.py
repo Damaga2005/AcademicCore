@@ -143,7 +143,12 @@ def test_mos_con_uniones_de_sustrato_por_defecto_difiere_lo_documentado():
 def test_fallos_cerrados():
     jfet = ("j\nVDD vdd 0 DC 15\nRD vdd d 2k\nJ1 d 0 0 JN\n.model JN NJF(BETA=1m VTO=-2 VTOTC=-2m)\n"
             ".temp 85\n.end\n")
+    # desde 2026-12-11 VTOTC con .temp ya se importa: VTO(85 °C) = −2 − 2e-3·(358,15 − 300,15)
     c, inf = SP.parse_spice(jfet)
+    pj = next(x for x in c.components if x.type == "J").parameters
+    assert abs(float(pj["Vp"].to_base()) - 2.116) < 1e-12
+    vtopos = jfet.replace("VTOTC=-2m", "VTOTC=50m")             # VTO(85 °C) > 0: sigue fallando cerrado
+    c, inf = SP.parse_spice(vtopos)
     assert next(x for x in c.components if x.type == "J").parameters == {}
     jfet0 = jfet.replace(" VTOTC=-2m", "")
     c, inf = SP.parse_spice(jfet0)
