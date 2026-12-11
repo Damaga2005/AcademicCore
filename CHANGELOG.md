@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: cercha espacial, palanca y pandeo de cilindro (23ª capa)
+
+- 'fem_truss3d_analysis' (barras 3D, validada por estática+compatibilidad), 'bolted_joint_prying' (placa rígida declarada, equilibrio de semibrida) y 'axial_shell_buckling_stress_pa' (Donnell con knockdown como dato).
+- Ronda 14 de busqueda negativa (GATE 2021/2019 escaneados sin OCR; 2018 sin patron): registro en BUSQUEDA.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — Docs aeroespaciales: ronda 13 de búsqueda GATE 2021/2020 (sin casos nuevos)
 
 - 2021 escaneado sin OCR disponible en el entorno; 2020 con texto extraíble y 0 aciertos en el barrido amplio. Registro con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2120.md. Sin cambios de inventario (64 ítems, 14 pendientes).

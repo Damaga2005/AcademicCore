@@ -3838,6 +3838,157 @@ def fem_tet10_3d(*, nodes: tuple, elements: tuple,
         tuple(_D(str(disp[3 * i + k])) for k in range(3)) for i in range(n_nodes))
     return FemTet10Result(disp_triples, tuple(stresses), reactions)
 
+# --- Cercha espacial 3D, palanca en unión atornillada y pandeo de cilindro -----------------------
+
+@dataclass(frozen=True)
+class FemTruss3dResult:
+    displacements_m: tuple
+    element_axial_forces_n: tuple  # tracción positiva
+    reactions: tuple  # plano, 3 por nodo
+
+
+def fem_truss3d_analysis(*, nodes: tuple, elements: tuple, nodal_forces_n: tuple,
+                         supports: tuple) -> FemTruss3dResult:
+    """Cercha espacial de barras de dos fuerzas (rigidez axial EA/L rotada).
+
+    Elementos (ni, nj, E, A); cargas (Fx, Fy, Fz) y apoyos de 3 booleanos por
+    nodo; solo traslaciones (sin momentos en los nudos, declarado)."""
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    ctx = make_context()
+    pts = [_vec3(p, "coordenadas de nodo") for p in nodes]
+    n_nodes = len(pts)
+    if len(nodal_forces_n) != n_nodes or len(supports) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una carga y un apoyo por nodo")
+    ndof = 3 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+    for elem in elements:
+        if len(elem) != 4:
+            raise _fail(ControlStatus.INVALID, "elemento de cercha: (ni, nj, E, A)")
+        ni, nj, e_raw, a_raw = elem
+        for nd in (ni, nj):
+            if isinstance(nd, bool) or not isinstance(nd, int) or not (0 <= nd < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {nd}")
+        e_mod = _pos(e_raw, "E")
+        area = _pos(a_raw, "A")
+        dvec = tuple(ctx.subtract(pts[nj][k], pts[ni][k]) for k in range(3))
+        length = _norm(ctx, dvec)
+        if length == 0:
+            raise _fail(ControlStatus.INVALID, "elemento de longitud nula")
+        direction = tuple(ctx.divide(dvec[k], length) for k in range(3))
+        k_axial = ctx.divide(ctx.multiply(e_mod, area), length)
+        dofs = [3 * ni, 3 * ni + 1, 3 * ni + 2, 3 * nj, 3 * nj + 1, 3 * nj + 2]
+        for a in range(3):
+            for b in range(3):
+                val = ctx.multiply(k_axial, ctx.multiply(direction[a], direction[b]))
+                stiff[dofs[a]][dofs[b]] = ctx.add(stiff[dofs[a]][dofs[b]], val)
+                stiff[dofs[a]][dofs[b + 3]] = ctx.subtract(stiff[dofs[a]][dofs[b + 3]], val)
+                stiff[dofs[a + 3]][dofs[b]] = ctx.subtract(stiff[dofs[a + 3]][dofs[b]], val)
+                stiff[dofs[a + 3]][dofs[b + 3]] = ctx.add(stiff[dofs[a + 3]][dofs[b + 3]], val)
+        elem_data.append((ni, nj, k_axial, direction))
+    rhs_all = []
+    for load in nodal_forces_n:
+        if len(load) != 3:
+            raise _fail(ControlStatus.INVALID, "carga nodal: 3 componentes")
+        rhs_all.extend(_dec(v, "carga nodal") for v in load)
+    fixed = set()
+    for node, sup in enumerate(supports):
+        if len(sup) != 3 or any(not isinstance(s, bool) for s in sup):
+            raise _fail(ControlStatus.INVALID, "apoyo: 3 booleanos por nodo")
+        for d, is_fixed in enumerate(sup):
+            if is_fixed:
+                fixed.add(3 * node + d)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    axial_forces = []
+    for ni, nj, k_axial, direction in elem_data:
+        elong = sum((ctx.multiply(ctx.subtract(disp[3 * nj + a], disp[3 * ni + a]),
+                                   direction[a]) for a in range(3)), _D(0))
+        axial_forces.append(ctx.multiply(k_axial, elong))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_triples = tuple(tuple(disp[3 * i + k] for k in range(3)) for i in range(n_nodes))
+    return FemTruss3dResult(disp_triples, tuple(axial_forces), reactions)
+
+
+@dataclass(frozen=True)
+class BoltPryingResult:
+    external_forces_n: tuple
+    bolt_forces_n: tuple
+    prying_forces_n: tuple
+    max_bolt_force_n: Decimal
+
+
+def bolted_joint_prying(*, bolt_offsets_m: tuple, axial_force_n: object,
+                        overturning_moment_n_m: object, prying_arm_a_m: object,
+                        load_arm_b_m: object) -> BoltPryingResult:
+    """Fuerza en tornillos con efecto palanca (prying) simplificado de placa rígida.
+
+    Reparto rígido F_ext,i = F/n + M·y_i/Σy² (como ``bolted_joint_tension_group``);
+    en el lado traccionado, el equilibrio de la placa hasta el contacto en el
+    borde (a = distancia tornillo→borde, b = tornillo→línea de carga) amplifica
+    el tornillo por (a+b)/a y la diferencia es la fuerza de palanca; en
+    compresión no hay palanca. Declarado: placa rígida y contacto en el borde
+    (sin flexibilidad de brida tipo Shigley ni precarga)."""
+    if not bolt_offsets_m:
+        raise _fail(ControlStatus.INVALID, "sin tornillos")
+    ctx = make_context()
+    arm_a = _pos(prying_arm_a_m, "brazo a (tornillo-borde)")
+    arm_b = _nonneg(load_arm_b_m, "brazo b (tornillo-carga)")
+    offs = [_dec(y, "offset del tornillo") for y in bolt_offsets_m]
+    axial = _dec(axial_force_n, "carga axial")
+    moment = _dec(overturning_moment_n_m, "momento de vuelco")
+    sum_y2 = sum((ctx.multiply(y, y) for y in offs), _D(0))
+    if moment != 0 and sum_y2 == 0:
+        raise _fail(ControlStatus.INVALID, "momento con Σy² = 0")
+    factor = ctx.divide(ctx.add(arm_a, arm_b), arm_a)
+    externals = []
+    bolt_forces = []
+    prying = []
+    for y in offs:
+        f_ext = ctx.add(ctx.divide(axial, len(offs)),
+                        ctx.divide(ctx.multiply(moment, y), sum_y2) if sum_y2 else _D(0))
+        if f_ext > 0:
+            f_bolt = ctx.multiply(f_ext, factor)
+        else:
+            f_bolt = f_ext
+        externals.append(f_ext)
+        bolt_forces.append(f_bolt)
+        prying.append(ctx.subtract(f_bolt, f_ext))
+    return BoltPryingResult(tuple(externals), tuple(bolt_forces),
+                            tuple(prying), max(bolt_forces))
+
+
+def axial_shell_buckling_stress_pa(*, youngs_modulus_pa: object, poisson_ratio: object,
+                                   thickness_m: object, radius_m: object,
+                                   knockdown_factor: object = _D(1)) -> Decimal:
+    """Tensión crítica clásica de pandeo elástico de un cilindro bajo compresión axial.
+
+    σ_cr = k·E·t / (R·√(3(1−ν²))) (fórmula clásica lineal de Donnell; para
+    ν=0,3 vale ≈0,605·k·E·t/R). ``knockdown_factor`` en (0,1] como dato
+    (imperfección real; 1 = clásico sin reducir). Sin presión ni cargas
+    combinadas (declarado)."""
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    nu = _dec(poisson_ratio, "coeficiente de Poisson")
+    if not (-1 < nu < _D("0.5")):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    thick = _pos(thickness_m, "espesor")
+    radius = _pos(radius_m, "radio")
+    knock = _dec(knockdown_factor, "factor de reducción")
+    if not (0 < knock <= 1):
+        raise _fail(ControlStatus.INVALID, "el factor de reducción debe estar en (0, 1]")
+    ctx = make_context()
+    denom = ctx.multiply(radius, decimal_sqrt(
+        ctx.multiply(3, ctx.subtract(1, ctx.multiply(nu, nu)))))
+    return ctx.divide(ctx.multiply(ctx.multiply(knock, e_mod), thick), denom)
+
 # --- Unión atornillada pretensada (precarga + flexión fuera del plano) ---------------------------
 
 @dataclass(frozen=True)

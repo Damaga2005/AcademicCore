@@ -342,6 +342,14 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Archivo oficial 2022 en el portal GATE 2026 (papers `doc/download/2022/`, claves `doc/download/Answer_keys2022/`), SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2022.md`. Caso incorporado: EC Q62 (P(decodificación correcta) Hamming = 0,8503, clave 0,84–0,86) con la entrada nueva `block_decoder_success_probability`.
 - Descartados con motivo: EC Q29/Q61/Q63 y AE Q46/Q60 (conceptuales, argmax en el test, detector ML ausente o inversa sin entrada). Sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
 
+### Ampliación 23 (2026-12-11): cercha espacial, palanca y pandeo de cilindro
+
+- 'fem_truss3d_analysis': barras de dos fuerzas en 3D (EA/L rotada, solo traslaciones), validada contra PL/EA guiada y dos barras simétricas (estática + compatibilidad, N = −P/√2); mecanismo singular → ControlError por matriz singular, fijado en tests.
+- 'bolted_joint_prying': efecto palanca simplificado de placa rígida (factor (a+b)/a en tracción desde el equilibrio ΣF/ΣM de la semibrida, contacto en el borde); sin flexibilidad de brida ni precarga (declarado). Validado contra la estática cerrada y los límites b=0 / a→∞.
+- 'axial_shell_buckling_stress_pa': σ_cr clásico de Donnell con ν y knockdown como datos; validado contra la fórmula exacta y la aproximación 0,605·E·t/R.
+- Ronda 14 de búsqueda (negativa): GATE 2021/2019 escaneados sin OCR disponible; 2018 sin patrón resoluble. Detalle en el registro de búsqueda.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
