@@ -2087,7 +2087,24 @@ TU Delft confirma que la formación de ingeniería electrónica debe conectar:
 Fuente oficial:
 - [TU Delft Electronic Components, Technology and Materials — courses](https://ectm.et.tudelft.nl/Education/courses.php)
 
-## 9.39.6 Conclusión del contraste académico
+## 9.39.6 Asia: Tsinghua, KAIST, NTU y Asia University
+
+La muestra asiática confirma que la formación de semiconductores se organiza como una secuencia interdisciplinar y no como una extensión pequeña de electrónica básica:
+
+- **Tsinghua University — Electronic Engineering:** su catálogo incluye Semiconductor Physics and Devices I/II, Microelectronic Fabrication Technologies, Fundamentals of Integrated Circuits, Introduction to Nanoelectronics, caracterización de materiales/dispositivos micro y nanoelectrónicos, Graphene and Two-Dimensional Nanoelectronic Technologies, Integrated Circuit Packaging Technologies y principios de nanofabricación para dispositivos electrónicos y fotónicos. La School of Materials Science añade procesamiento/caracterización de cerámicas, tecnologías avanzadas de procesado, modelado multiescala y fabricación avanzada de chips.
+- **KAIST — Electrical Engineering:** la asignatura Introduction to Integrated Photonics cubre guías, acopladores, gratings, resonadores, moduladores y fotodetectores, y conecta fundamentos de fotónica con modelado/simulación de dispositivos. Understanding of Optoelectronic Devices enlaza física de semiconductores, emisores y fotodetectores.
+- **Nanyang Technological University (NTU Singapore) — EEE:** el currículo incluye Semiconductor Fundamentals, Engineering Electromagnetics, Semiconductor Devices & Processing, Introduction to Photonics e Integrated Electronics. Es una evidencia de que dispositivos, procesos, fotónica, campos y circuitos deben poder navegarse como áreas relacionadas.
+- **Asia University (Taiwán) — Bachelor Program of Semiconductor, cohorte 2026:** el programa integra electrónica, informática, ciencia de materiales y gestión; el plan publicado incluye Materials Science, Electronic Materials, Semiconductor Device Physics, Semiconductor Fabrication Technology y Semiconductor Packaging and Testing Technology. Es especialmente útil como referencia de itinerario vertical desde materiales hasta encapsulado.
+
+Fuentes oficiales:
+- Tsinghua — [Department of Electronic Engineering curriculum](https://www.ee.tsinghua.edu.cn/en/Academics/Curriculum.htm)
+- KAIST — [Introduction to Integrated Photonics](https://ee.kaist.ac.kr/en/node/introduction-to-integrated-photonics/)
+- NTU — [EEE undergraduate curriculum](https://www.ntu.edu.sg/eee/admissions/programmes/undergraduate-programmes/curriculum-%28eee%29-direct-entry)
+- Asia University — [Semiconductor programme overview](https://semi.asia.edu.tw/en/Program_overview/overview) y [curriculum](https://semi.asia.edu.tw/en/Curriculum/curriculum)
+
+**Lectura para AcademicCore:** esta comparación obliga a que PHY-MAT, PHY-SEM, PHY-DEV, PHY-FAB, PHY-PHO y PHY-PKG formen una ruta integrada, con dependencias explícitas. No basta con que cada una aparezca como un capítulo independiente.
+
+## 9.39.7 Conclusión del contraste académico
 
 La especificación anterior cubría bien la física general, Maxwell, óptica y parte de semiconductores, pero no alcanzaba el nivel de un itinerario universitario completo de materiales/dispositivos/procesos. Faltaban, como familias de primera clase:
 1. Ciencia de materiales y relación proceso-estructura-propiedad.
