@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 60 (2026-12-11): Oleada 4 — ascenso con arrastre, Max-Q y cargas
+
+- 'launch_ascent_maxq' (AE-LCH-002 básico): ascenso vertical 1-GDL con empuje/gasto constantes hasta consumir el propelente, arrastre con atmósfera exponencial como datos, gravedad μ/(R+h)² y costa al apogeo; reporta burnout, apogeo, Max-Q con refinado parabólico, Mach máximo y carga axial máxima del quemado. Validado contra integración DOP853 independiente (burnout/apogeo/Max-Q a <2 %) y contra el déficit gravitatorio sin arrastre (Tsiolkovsky menos ∫g dt).
+- Solver 'launch_ascent' en «Propulsión». AE-LCH-002 pasa a IMPLEMENTADO (básico); la dispersión Monte Carlo del ascenso queda fuera. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 59 (2026-12-11): Oleada 4 (arranque) — optimización de evitación de colisión
 
 - 'collision_avoidance_maneuver' (AE-ORB-005 básico): desplazamiento mínimo en el plano de encuentro a lo largo del autovector mayor de la covarianza proyectada (bisección sobre la Pc linealizada hasta el objetivo), Δv de norma mínima en el quemado vía Φ_rv del STM, y verificación no lineal propagando el quemado. Escenario de test (encuentro a 600 s, miss 150 m): Δv = 0,69 m/s en t=0 y 1,51 m/s quemando en t=300 s, Pc verificada por debajo del objetivo (1,30e-5 frente a 1,67e-5) y en acuerdo de factor <2 con la integral float scipy independiente; medio Δv empeora la Pc ×25 (oráculo del camino existente).

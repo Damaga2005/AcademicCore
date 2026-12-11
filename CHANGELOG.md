@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 4 ascenso Max-Q/cargas (60ª capa)
+
+- `launch_ascent_maxq`: ascenso vertical con arrastre (atmósfera exponencial como datos), burnout/apogeo/Max-Q/Mach/carga axial, validado contra DOP853 independiente y contra el déficit gravitatorio sin arrastre.
+- Solver launch_ascent en Propulsión. AE-LCH-002 a básico; puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 4, optimización de evitación de colisión (59ª capa)
 
 - `collision_avoidance_maneuver`: búsqueda del desplazamiento B-plane mínimo sobre la Pc objetivo, Δv de norma mínima vía STM y verificación no lineal (0,69 m/s para Pc 1,67e-3→1,3e-5 en el escenario de test; quemado tardío más caro).

@@ -1579,3 +1579,135 @@ def gnss_ins_fusion(*, x0_m: object, v0_m_s: object, true_accel_m_s2: object,
                          abs(xp - x_true_end),
                          abs(state[2] - bias_true),
                          state[0], state[2], updates)
+
+# --- Ascenso vertical con arrastre: Max-Q y cargas (float declarado) ------------
+
+@dataclass(frozen=True)
+class LaunchAscentResult:
+    liftoff: bool
+    burn_time_s: float
+    burnout_speed_m_s: float
+    burnout_altitude_m: float
+    apogee_m: float
+    time_to_apogee_s: float
+    max_q_pa: float
+    max_q_time_s: float
+    max_q_altitude_m: float
+    max_mach: float
+    max_axial_load_g: float
+    steps: int
+
+
+def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
+                       thrust_n: object, mass_flow_kg_s: object,
+                       cd_area_m2: object, step_s: object = 1.0,
+                       initial_altitude_m: object = 0,
+                       rho0_kg_m3: object = 1.225,
+                       scale_height_m: object = 8500,
+                       earth_radius_m: object = 6371000,
+                       mu_m3_s2: object = 398600441800000,
+                       temperature_k: object = 288.15,
+                       gamma_atm: object = 1.4,
+                       r_gas_j_kg_k: object = 287.05,
+                       max_duration_s: object = 3600) -> LaunchAscentResult:
+    """Ascenso vertical 1-GDL con empuje constante hasta consumir el
+    propelente (ṁ constante), arrastre D = ½ρ(h)v|v|·CdA con atmósfera
+    exponencial ρ = ρ₀·exp(−h/H) como datos, gravedad μ/(R+h)² y costa
+    tras el burnout hasta el apogeo. Reporta velocidad/altitud al burnout,
+    apogeo, Max-Q (con refinado parabólico del muestreo), Mach máximo
+    (atmósfera isoterma como dato) y carga axial máxima en el quemado.
+    RK4 de paso fijo en float; sin viento ni giro (eso es AS-25/gravity-turn,
+    modelo aparte)."""
+    m0 = _f(initial_mass_kg, "masa inicial")
+    prop = _f(propellant_mass_kg, "masa de propelente")
+    thrust = _f(thrust_n, "empuje")
+    mdot = _f(mass_flow_kg_s, "gasto másico")
+    cd_a = _f(cd_area_m2, "Cd·A")
+    step = _f(step_s, "paso")
+    h0 = _f(initial_altitude_m, "altitud inicial")
+    rho0 = _f(rho0_kg_m3, "ρ0")
+    scale_h = _f(scale_height_m, "altura de escala")
+    r_earth = _f(earth_radius_m, "radio del cuerpo")
+    mu = _f(mu_m3_s2, "μ")
+    temp = _f(temperature_k, "temperatura")
+    gamma = _f(gamma_atm, "γ atmosférico")
+    r_gas = _f(r_gas_j_kg_k, "R gas")
+    max_dur = _f(max_duration_s, "duración máxima")
+    if min(m0, thrust, mdot, step, rho0, scale_h, r_earth, mu, temp,
+           gamma, r_gas, max_dur) <= 0 or prop < 0 or h0 < 0 or cd_a < 0:
+        raise _fail(ControlStatus.INVALID, "parámetros de ascenso no válidos")
+    if prop > m0:
+        raise _fail(ControlStatus.INVALID, "propelente mayor que la masa inicial")
+    burn_time = prop / mdot if prop > 0 else 0.0
+    g0_surface = mu / (r_earth + h0) ** 2
+    if thrust <= m0 * g0_surface:
+        return LaunchAscentResult(False, burn_time, 0.0, h0, h0, 0.0, 0.0, 0.0,
+                                  h0, 0.0, thrust / (m0 * 9.80665), 0)
+    sound = math.sqrt(gamma * r_gas * temp)
+
+    def deriv(state, t):
+        h, v, m = state
+        rho = rho0 * math.exp(-h / scale_h)
+        drag = 0.5 * rho * v * abs(v) * cd_a
+        burning = t < burn_time
+        thrust_now = thrust if burning else 0.0
+        mdot_now = mdot if burning else 0.0
+        g = mu / (r_earth + h) ** 2
+        return (v, (thrust_now - drag) / m - g, -mdot_now), drag, rho
+
+    state = [h0, 0.0, m0]
+    t = 0.0
+    samples = [(0.0, h0, 0.0, 0.0, 0.0, thrust / (m0 * 9.80665))]
+    burnout = None
+    apogee = None
+    steps = 0
+    while t < max_dur and steps < 2_000_000:
+        h_step = min(step, max_dur - t)
+        k1, drag1, rho1 = deriv(state, t)
+        s2 = [state[i] + 0.5 * h_step * k1[i] for i in range(3)]
+        k2, _d2, _r2 = deriv(s2, t + 0.5 * h_step)
+        s3 = [state[i] + 0.5 * h_step * k2[i] for i in range(3)]
+        k3, _d3, _r3 = deriv(s3, t + 0.5 * h_step)
+        s4 = [state[i] + h_step * k3[i] for i in range(3)]
+        k4, _d4, _r4 = deriv(s4, t + h_step)
+        prev_h, prev_v = state[0], state[1]
+        state = [state[i] + h_step * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0
+                 for i in range(3)]
+        t += h_step
+        steps += 1
+        h_now, v_now, m_now = state
+        rho_now = rho0 * math.exp(-h_now / scale_h)
+        q_now = 0.5 * rho_now * v_now * v_now
+        drag_now = 0.5 * rho_now * v_now * abs(v_now) * cd_a
+        thrust_now = thrust if t <= burn_time else 0.0
+        load_now = (thrust_now - drag_now) / (m_now * 9.80665)
+        samples.append((t, h_now, v_now, q_now, abs(v_now) / sound, load_now))
+        if burnout is None and t >= burn_time:
+            burnout = (t, h_now, v_now)
+        if burnout is not None and prev_v > 0 >= v_now and apogee is None:
+            frac = prev_v / (prev_v - v_now)
+            apogee = (samples[-2][0] + frac * h_step,
+                      prev_h + frac * (h_now - prev_h))
+            break
+    if burnout is None:
+        burnout = (samples[-1][0], samples[-1][1], samples[-1][2])
+    if apogee is None:
+        apogee = (samples[-1][0], samples[-1][1])
+    # Max-Q con refinado parabólico sobre la muestra máxima.
+    idx = max(range(len(samples)), key=lambda i: samples[i][3])
+    t_q, h_q, q_max = samples[idx][0], samples[idx][1], samples[idx][3]
+    if 0 < idx < len(samples) - 1:
+        t0_, t1_, t2_ = samples[idx - 1][0], samples[idx][0], samples[idx + 1][0]
+        q0_, q1_, q2_ = samples[idx - 1][3], samples[idx][3], samples[idx + 1][3]
+        denom = (q0_ - 2 * q1_ + q2_)
+        if denom != 0.0:
+            delta = 0.5 * (q0_ - q2_) / denom * (t1_ - t0_)
+            if t0_ <= t1_ + delta <= t2_:
+                t_q = t1_ + delta
+                q_max = q1_ - 0.25 * (q0_ - q2_) * delta / (t1_ - t0_)
+    burn_samples = [s for s in samples if s[0] <= burn_time + step]
+    max_load = max((s[5] for s in burn_samples), default=0.0)
+    max_mach = max(s[4] for s in samples)
+    return LaunchAscentResult(True, burn_time, burnout[2], burnout[1],
+                              apogee[1], apogee[0], q_max, t_q, h_q,
+                              max_mach, max_load, steps)

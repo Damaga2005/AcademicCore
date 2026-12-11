@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 12021,
+      "bytes": 12131,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "4809f5cfe14c954a4e3a50d958a15ac3a86dc533a8e5387b6b9c85bbc591de2b",
+      "sha256": "38e08dc220447f68c2dc33662e91de68b6893a04dfe6d9b1ec827bb4ecc53d4a",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 62776,
+      "bytes": 63521,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "35b76c5dbd468962dca277d48b1c8eb7e2024d9e8e0ebf36a247f61d430b03ab",
+      "sha256": "1208596a62b38608334c6b40222c9bc9a9fe546e298364aa8d5ce53f218c43e0",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114765,
+      "bytes": 114755,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "7d0b3da98e918cdc208ff1372619b27a696b03e95d71593db655bb3394372e60",
+      "sha256": "30f2f7090a915b03e47140fc313b1f8cb16ac59bd5fc10a36a00935e6b69d177",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -36,10 +36,10 @@
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 247369,
+      "bytes": 247406,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "f516d86a824c365ffb678d8f27ff85a7cbdbb9345776a3e6ec6b7021fde31382",
+      "sha256": "de0db2c0e2625deb36ebd825e087a138628348ceaf061a43c6bf2f8496e27623",
       "source_id": "motor-orbital-avanzado"
     },
     {
@@ -228,15 +228,16 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`); Max-Q y cargas: no",
+      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60); dispersión Monte Carlo: no",
       "evidence_paths": [],
       "evidence_refs": [
         "problems.ascent",
-        "ascenso_giro_gravitatorio"
+        "ascenso_giro_gravitatorio",
+        "launch_ascent_maxq"
       ],
       "req_id": "AE-LCH-002",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01)",
@@ -481,10 +482,10 @@
   "summary": {
     "by_status_code": {
       "absent": 1,
-      "basic": 21,
+      "basic": 22,
       "implemented": 5,
       "oracle": 3,
-      "partial": 5
+      "partial": 4
     },
     "total": 35
   }
