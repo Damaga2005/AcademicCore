@@ -411,6 +411,8 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     fem_tetrahedra_3d,
     FemHex20Result,
     fem_hex20_3d,
+    PreloadedJointResult,
+    preloaded_bolted_joint,
 )
 from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     MOC_NOZZLE_VERSION,
@@ -529,6 +531,7 @@ __all__ = [
     "fem_plate_mindlin", "FemFrame3dResult", "fem_frame3d_analysis",
     "WeldGroupResult", "weld_rectangular_group", "FemTetResult",
     "fem_tetrahedra_3d", "ParisLifeResult", "fatigue_paris_life",
+    "PreloadedJointResult", "preloaded_bolted_joint",
     "critical_crack_length_m", "FemHex20Result", "fem_hex20_3d",
     "MOC_NOZZLE_VERSION", "MocPoint", "MocContourResult",
     "moc_minimum_length_nozzle", "moc_axisymmetric_nozzle", "MocStreamlineTube",

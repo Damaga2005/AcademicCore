@@ -3577,3 +3577,77 @@ def fem_hex20_3d(*, nodes: tuple, elements: tuple,
     disp_triples = tuple(
         tuple(_D(str(disp[3 * i + k])) for k in range(3)) for i in range(n_nodes))
     return FemHex20Result(disp_triples, tuple(stresses), reactions)
+
+# --- Unión atornillada pretensada (precarga + flexión fuera del plano) ---------------------------
+
+@dataclass(frozen=True)
+class PreloadedJointResult:
+    external_forces_n: tuple
+    bolt_forces_total_n: tuple
+    clamp_forces_n: tuple
+    max_bolt_force_n: Decimal
+    min_clamp_force_n: Decimal
+    separated: bool
+    proof_utilization: object  # Decimal si se da proof_force_n; None en caso contrario
+
+
+def preloaded_bolted_joint(*, bolt_offsets_m: tuple, axial_force_n: object,
+                           overturning_moment_n_m: object, stiffness_ratio: object,
+                           preload_force_n: object = None,
+                           tightening_torque_n_m: object = None,
+                           nominal_diameter_m: object = None,
+                           nut_factor_k: object = _D("0.2"),
+                           proof_force_n: object = None) -> PreloadedJointResult:
+    """Junta atornillada pretensada con tracción axial y momento de vuelco.
+
+    Reparación rígida de placa (como ``bolted_joint_tension_group``) combinada
+    con el reparto de rigideces de Shigley: con Φ = kb/(kb+km) como dato
+    (0<Φ<1), la carga exterior por tornillo F_ext_i = F/n + M·y_i/Σy² eleva la
+    fuerza en el tornillo a Fpre + Φ·F_ext_i y reduce el apriete a
+    Fpre − (1−Φ)·F_ext_i; hay separación local si el apriete se anula.
+    La precarga se da directa o vía par con ``bolt_preload`` (exactamente una
+    ruta). Sin efecto palanca (prying) — declarado: Φ constante y placa rígida.
+    """
+    if not bolt_offsets_m:
+        raise _fail(ControlStatus.INVALID, "sin tornillos")
+    if (preload_force_n is None) == (tightening_torque_n_m is None):
+        raise _fail(ControlStatus.INVALID, "dé exactamente uno: precarga o par de apriete")
+    ctx = make_context()
+    phi = _dec(stiffness_ratio, "factor Φ")
+    if not (0 < phi < 1):
+        raise _fail(ControlStatus.INVALID, "Φ debe estar en (0, 1)")
+    if preload_force_n is not None:
+        preload = _nonneg(preload_force_n, "precarga por tornillo")
+    else:
+        if nominal_diameter_m is None:
+            raise _fail(ControlStatus.INVALID,
+                        "diámetro nominal requerido para precarga por par")
+        bp = bolt_preload(tightening_torque_n_m=tightening_torque_n_m,
+                          nominal_diameter_m=nominal_diameter_m,
+                          nut_factor_k=nut_factor_k)
+        preload = bp.preload_n
+    proof = _pos(proof_force_n, "carga de prueba del tornillo") \
+        if proof_force_n is not None else None
+    offs = [_dec(y, "offset del tornillo") for y in bolt_offsets_m]
+    axial = _dec(axial_force_n, "carga axial")
+    moment = _dec(overturning_moment_n_m, "momento de vuelco")
+    sum_y2 = sum((ctx.multiply(y, y) for y in offs), _D(0))
+    if moment != 0 and sum_y2 == 0:
+        raise _fail(ControlStatus.INVALID, "momento con Σy² = 0")
+    n_bolts = len(offs)
+    one_minus_phi = ctx.subtract(1, phi)
+    externals = []
+    bolt_forces = []
+    clamp_forces = []
+    for y in offs:
+        f_ext = ctx.add(ctx.divide(axial, n_bolts),
+                        ctx.divide(ctx.multiply(moment, y), sum_y2) if sum_y2 else _D(0))
+        externals.append(f_ext)
+        bolt_forces.append(ctx.add(preload, ctx.multiply(phi, f_ext)))
+        clamp_forces.append(ctx.subtract(preload, ctx.multiply(one_minus_phi, f_ext)))
+    max_bolt = max(bolt_forces)
+    min_clamp = min(clamp_forces)
+    util = ctx.divide(max_bolt, proof) if proof is not None else None
+    return PreloadedJointResult(tuple(externals), tuple(bolt_forces),
+                                tuple(clamp_forces), max_bolt, min_clamp,
+                                min_clamp <= 0, util)

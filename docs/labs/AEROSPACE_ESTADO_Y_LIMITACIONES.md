@@ -296,6 +296,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Patch test de tracción uniforme en un elemento exacto (cargas consistentes por integración Gauss de cara reimplementada en el test). Voladizo de 4 elementos: punta al 96,5 % de la solución de viga (frente al 36 % del tet4: sin locking apreciable en flexión), fijado como cota 0,9–1,05 en tests.
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 15 (2026-12-11): unión atornillada pretensada
+
+- 'preloaded_bolted_joint': precarga (directa o por par vía 'bolt_preload') + reparto rígido por axil/momento de vuelco + reparto de rigideces Φ (tornillo +Φ·F_ext, apriete −(1−Φ)·F_ext), separación cuando el apriete se anula y utilización frente a carga de prueba. Validado contra aritmética cerrada (Φ=0,25: axil, flexión ±2000 N, separación a M=4000 N·m, ruta par→precarga 200 N·m→50 kN). Sin efecto palanca (prying) — declarado.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
