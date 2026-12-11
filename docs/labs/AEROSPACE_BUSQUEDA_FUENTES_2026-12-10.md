@@ -428,6 +428,19 @@ y GATE 2024 AE Q26 (geostacionaria conceptual, sin cálculo). Sin hits para
 AM-16, EN-05/EN-10, PH-01/PH-02c en ninguna de las dos pasadas de palabras
 clave. **0 promociones**; el minado de los archivos oficiales vivos queda
 agotado también por sinónimos.
+## Vigesimoquinta ronda (2026-12-11): sets GATE 2024 en el portal vivo (solo los ya minados) y resto de portales muertos
+
+- GATE 2024 (`gate2024.iisc.ac.in`, vivo): su página maestra no enlaza los
+  papers directamente, pero la API pública de WordPress del propio portal
+  (`wp-json/wp/v2/media`) confirma que los únicos ficheros AE/EC subidos
+  son `AE24S5.pdf` y `EC24S7.pdf` —exactamente los ya minados en rondas
+  previas—. Los demás códigos de set (S1–S4, S6, S8) son barajados de las
+  mismas preguntas, no papers nuevos.
+- GATE 2023 y GATE 2022: portales con DNS muerto (comprobado de nuevo) y
+  sin capturas en Wayback (ronda 21), así que ni siquiera el segundo
+  turno EC de esos años es recuperable desde fuente primaria.
+- **0 promociones.** Con esto queda agotado también el archivo vivo de
+  sets GATE: no hay ningún paper oficial con clave no minado accesible.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

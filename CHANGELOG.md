@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ronda 25, sets GATE 2024 ya minados (53ª capa)
+
+- Verificación vía API del portal GATE 2024 vivo: solo existen AE24S5/EC24S7 (ya minados); resto de sets = barajado del mismo paper. GATE 2023/2022 sin DNS ni Wayback.
+- 0 promociones; NO CERTIFICADO (14 + 51). Sin cambios de motor en esta capa.
+
 ## 2026-12-11 — AerospaceLab: globo con sombreado día/noche y ronda 24 sin coincidencias (52ª capa)
 
 - Globo: sombreado nocturno por muestreo contra el Sol real y flecha solar en el wireframe ortográfico interactivo.

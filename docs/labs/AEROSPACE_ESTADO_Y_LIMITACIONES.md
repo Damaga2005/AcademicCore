@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 53 (2026-12-11): ronda 25, sets del portal GATE 2024 ya minados y resto sin espejo
+
+- La API de medios del portal vivo GATE 2024 (`wp-json`) confirma que solo existen AE24S5/EC24S7 ya minados; los otros códigos de set son barajados del mismo paper. GATE 2023/2022 siguen sin DNS y sin capturas Wayback.
+- Detalle en la ronda 25 de BUSQUEDA. 0 promociones; puertas NO CERTIFICADO (14 + 51). El globo interactivo con huella/terminador/sombra (capas 48–52) y la interfaz AP8/AE8 por tablas externas (capa 48) quedan como el alcance entregado de AE-UI-001/AE-ENV-001, con sus límites declarados.
+
 ### Ampliación 52 (2026-12-11): globo con sombreado día/noche y ronda 24 sin coincidencias
 
 - Globo 3D: sombreado del lado nocturno por muestreo de la rejilla lat/lon contra la dirección solar real (puntos dentro del disco, verificados en test) y flecha «Sol» hacia el Sol proyectado cuando está en el hemisferio visible. El workbench sigue siendo wireframe ortográfico declarado (AE-UI-001 PARCIAL, sin texturas).
