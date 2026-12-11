@@ -29,7 +29,8 @@ de **ngspice**, que es el oráculo del laboratorio):
   2026-12-10 `LD` da `L − 2·LD` en `Kp`, y `RD`/`RS` (o `RSH·NRD`/`RSH·NRS`)
   entran en serie; `WD` no cambia la continua del nivel 1 (medido con ngspice).
 * **J** (`NJF`/`PJF`) — `Idss = BETA·VTO²·AREA`, `Vp = |VTO|`, `Lambda`;
-  `RD`, `RS` en serie.
+  `RD`, `RS` en serie. Desde 2026-12-10, `B ≠ 1` (con `PB`) da el JFET de
+  Sydney de ngspice (`B`, `Pb` del motor).
 
 Todo parámetro que no se usa queda nombrado en un aviso; los que cambian el
 punto de trabajo DC se distinguen de los que solo afectan a la dinámica o
@@ -46,14 +47,22 @@ from academic_core.domain.circuits.circuits.spice_expr import evalua
 from academic_core.domain.circuits.mna.analysis import KP_DIM, LAMBDA_DIM, _unit1
 from academic_core.domain.circuits.units import Quantity, parse_unit
 
-#: constantes exactas del SI (2019) y temperatura nominal de SPICE
-K_BOLTZMANN = Decimal("1.380649e-23")
-Q_ELECTRON = Decimal("1.602176634e-19")
+#: constantes de ngspice 42 (CODATA 2014) y temperatura nominal de SPICE.
+#: 2026-12-10: antes eran las exactas del SI 2019. Pero ngspice usa las de 2014: invirtiendo
+#: I = IS·(e^{V/Vt} − 1) con V e I impresos con 15 cifras, sale Vt = 0,02586491700 V en el
+#: diodo y en las uniones del JFET (tests/test_circuits_spice_jfet_puerta.py,
+#: tests/test_circuits_spice_diodo_ikf.py). La diferencia relativa (3,4e-7) daba el residuo de
+#: ~3e-7 V que antes se atribuía a GMIN. Esto solo afecta a la importación que imita a ngspice;
+#: la física del laboratorio sigue con el SI 2019.
+K_BOLTZMANN = Decimal("1.38064852e-23")
+Q_ELECTRON = Decimal("1.6021766208e-19")
 TNOM_K = Decimal("300.15")
 
 with localcontext() as _ctx:
     _ctx.prec = 50
     VT_TNOM = K_BOLTZMANN * TNOM_K / Q_ELECTRON
+    #: Vt de las uniones de puerta del JFET en ngspice 42: el mismo que VT_TNOM (medido)
+    VT_JFET_TNOM = VT_TNOM
 
 #: tipo de `.MODEL` → (letra del elemento, polaridad del motor)
 TIPOS = {"D": ("D", None), "NPN": ("Q", "NPN"), "PNP": ("Q", "PNP"),
@@ -67,16 +76,17 @@ DEFECTOS = {
           "RB": "0", "RC": "0", "RE": "0"},
     "M": {"KP": "2e-5", "VTO": "0", "LAMBDA": "0", "PHI": "0.6", "GAMMA": "0",
           "LEVEL": "1", "LD": "0", "RD": "0", "RS": "0", "RSH": "0"},
-    "J": {"BETA": "1e-4", "VTO": "-2", "LAMBDA": "0", "RD": "0", "RS": "0"},
+    "J": {"BETA": "1e-4", "VTO": "-2", "LAMBDA": "0", "RD": "0", "RS": "0",
+          "IS": "1e-14"},
 }
 
 #: parámetros que, fuera de su valor por defecto, cambian el punto DC de ngspice
 #: y el motor no modela (se avisa de que el DC diferirá)
 CAMBIAN_DC = {
-    "D": {"ISR": "0", "IKF": None},
+    "D": {},
     "Q": {"IRB": None, "RBM": None},
     "M": {},
-    "J": {"B": "1", "IS": None},
+    "J": {},
 }
 
 #: tensión de Early directa de ngspice (alias): 0 o ausente = infinito (sin Early)
@@ -117,7 +127,8 @@ SIN_EFECTO_DC = {
           "KF", "AF", "TNOM", "IS", "JS", "MFG", "TYPE",
           # WD: el nivel 1 de ngspice no lo usa en continua (medido con ngspice 42, 2026-12-10)
           "WD"),
-    "J": ("CGS", "CGD", "PB", "FC", "M", "KF", "AF", "TNOM", "VTOTC", "BETATCE", "XTI",
+    "J": ("CGS", "CGD", "PB", "FC", "M", "KF", "AF", "TNOM", "VTOTC", "BETATCE", "XTI", "EG",
+          "TCV", "BEX",
           "MFG", "TYPE"),
 }
 
@@ -185,7 +196,16 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     if letra == "Q":
         usados |= GP_CLAVES
     if letra == "D":
-        usados |= set(RUPTURA)
+        usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR"}
+        if "ISR" in crudos and _num(crudos["ISR"], entorno, f"{ref}.ISR") != 0:
+            usados |= {"VJ", "PB", "M", "MJ"}  # entran en el factor de tensión de ISR
+    if letra == "J":  # B (y PB si B ≠ 1): JFET de Sydney, 2026-12-10
+        usados |= {"B", "N"}
+        if "N" in crudos:
+            avisos.append(f"{ref}: N: ngspice 42 no tiene N en el JFET (lo ignora); el motor usa "
+                          "emisión 1 en las uniones de puerta, como ngspice")
+        if "B" in crudos and _num(crudos["B"], entorno, f"{ref}.B") != 1:
+            usados |= {"PB"}
     resto = sorted(k for k in crudos if k not in usados)
     desconocidos = [k for k in resto if k not in SIN_EFECTO_DC.get(letra, ())]
     resto = [k for k in resto if k not in desconocidos]
@@ -203,6 +223,32 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                       "Vt": _q(VT_TNOM, "V")}
             if val["RS"]:
                 series["A"] = val["RS"] / area
+            # 2026-12-10: rodilla de alta inyección (IKF, alias IK; por AREA; 0 = sin rodilla)
+            ikfs = [_num(crudos[k], entorno, f"{ref}.{k}") for k in ("IKF", "IK") if k in crudos]
+            if len(ikfs) == 2 and ikfs[0] != ikfs[1]:
+                raise EntradaInvalida(f"{ref}: IKF/IK (alias) con valores distintos")
+            if ikfs and ikfs[0] < 0:
+                raise EntradaInvalida(f"{ref}: IKF = {ikfs[0]} < 0")
+            if ikfs and ikfs[0] > 0:
+                params["Ikf"] = _q(ikfs[0] * area, "A")
+            # 2026-12-10: recombinación (ISR por AREA, NR; con VJ/PB y M/MJ de su factor de
+            # tensión). 0 = sin término, como ngspice
+            isr = _num(crudos.get("ISR", "0"), entorno, f"{ref}.ISR")
+            if isr < 0:
+                raise EntradaInvalida(f"{ref}: ISR = {isr} < 0")
+            if isr > 0:
+                rec = {}
+                for motor, claves, dflt in (("Nr", ("NR",), "2"), ("Vj", ("VJ", "PB"), "1"),
+                                            ("M", ("M", "MJ"), "0.5")):
+                    vals = [_num(crudos[k], entorno, f"{ref}.{k}") for k in claves if k in crudos]
+                    if len(vals) == 2 and vals[0] != vals[1]:
+                        raise EntradaInvalida(f"{ref}: {'/'.join(claves)} (alias) con valores distintos")
+                    v = vals[0] if vals else Decimal(dflt)
+                    if v <= 0:
+                        raise EntradaInvalida(f"{ref}: {claves[0]} = {v} ≤ 0 con ISR")
+                    rec[motor] = v
+                params.update({"Isr": _q(isr * area, "A"), "Nr": _q(rec["Nr"], "1"),
+                               "Vj": _q(rec["Vj"], "V"), "M": _q(rec["M"], "1")})
         elif letra == "Q":
             params = {"polarity": polaridad, "Is": _q(val["IS"] * area, "A"),
                       "Bf": _q(val["BF"], "1"), "Br": _q(val["BR"], "1"),
@@ -264,6 +310,21 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             params = {"polarity": polaridad,
                       "Idss": _q(val["BETA"] * vto * vto * area, "A"),
                       "Vp": _q(-vto, "V"), "Lambda": _q(val["LAMBDA"], "1/V")}
+            # 2026-12-10: B de la cola de dopado (modelo de Sydney de ngspice), con PB
+            b_ = _num(crudos.get("B", "1"), entorno, f"{ref}.B")
+            if b_ <= 0:
+                raise EntradaInvalida(f"{ref}: B = {b_} ≤ 0")
+            if b_ != 1:
+                pb = _num(crudos.get("PB", "1"), entorno, f"{ref}.PB")
+                if pb <= 0:
+                    raise EntradaInvalida(f"{ref}: PB = {pb} ≤ 0")
+                params.update({"B": _q(b_, "1"), "Pb": _q(pb, "V")})
+            # 2026-12-10: uniones de puerta (IS·AREA; antes solo se avisaba de IS). ngspice 42
+            # no tiene N en el JFET («unrecognized parameter (n) - ignored»): emisión 1
+            if val["IS"] <= 0:
+                raise EntradaInvalida(f"{ref}: IS del JFET tiene que ser > 0")
+            params.update({"Is": _q(val["IS"] * area, "A"), "N": _q(Decimal(1), "1"),
+                           "Vt": _q(VT_JFET_TNOM, "V")})
             for pin, k in (("D", "RD"), ("S", "RS")):
                 if val[k]:
                     series[pin] = val[k] / area
@@ -340,8 +401,9 @@ def _a_temperatura(letra, ref, params, crudos, entorno, temp_c, avisos):
       ``Is·e^f``, ``Bf·b``, ``Br·b``, ``Ise·e^(f/NE)/b``, ``Isc·e^(f/NC)/b``.
 
     Lo demás (VAF, IKF, RS…) no cambia, como en ngspice con sus coeficientes
-    térmicos por defecto. M (nivel 1): `_mos_a_temperatura`. J: sin cambio en continua si VTOTC y BETATCE son 0 (defecto de
-    ngspice; el motor no tiene diodo de puerta); con ellos, rechazado.
+    térmicos por defecto. M (nivel 1): `_mos_a_temperatura`. J: canal sin cambio si VTOTC, BETATCE, TCV y BEX son 0 (defecto de
+    ngspice; con ellos, rechazado); uniones de puerta como el diodo con N = 1 y
+    `VT_JFET_TNOM·T/Tn` (contrastado con ngspice, 2026-12-10).
     """
     with localcontext() as ctx:
         ctx.prec = 50
@@ -355,11 +417,25 @@ def _a_temperatura(letra, ref, params, crudos, entorno, temp_c, avisos):
         if letra == "M":
             return _mos_a_temperatura(ref, params, tk, tn, temp_c, tnom_c, avisos)
         if letra == "J":
-            for k in ("VTOTC", "BETATCE"):
+            if "B" in params:
+                raise EntradaInvalida(f"{ref}: .temp con B ≠ 1: PB(T) no se escala")
+            for k in ("VTOTC", "BETATCE", "TCV", "BEX"):
                 if k in crudos and _num(crudos[k], entorno, f"{ref}.{k}") != 0:
                     raise EntradaInvalida(f"{ref}: .temp con {k} ≠ 0: escalado del JFET no implementado")
-            avisos.append(f"{ref}: a {temp_c} °C el JFET de continua no cambia (VTOTC = BETATCE = 0)")
-            return params
+            # canal sin cambio; uniones de puerta como el diodo con N = 1 y el Vt del JFET
+            eg = _num(crudos.get("EG", "1.11"), entorno, f"{ref}.EG")
+            # XTI sin dar no aplica el término (equivale a 0), aunque `showmod` muestre 3:
+            # medido con ngspice 42 a −40, 85 y 150 °C (tests/test_circuits_spice_jfet_puerta.py)
+            xti = _num(crudos.get("XTI", "0"), entorno, f"{ref}.XTI")
+            vt_j = VT_JFET_TNOM * tk / TNOM_K
+            ratio = tk / tn
+            nuevo = dict(params)
+            nuevo["Is"] = _q(params["Is"].to_base()
+                             * ((ratio - 1) * eg / vt_j + xti * ratio.ln()).exp(), "A")
+            nuevo["Vt"] = _q(vt_j, "V")
+            avisos.append(f"{ref}: a {temp_c} °C el canal del JFET no cambia (VTOTC = BETATCE = 0); "
+                          "IS y Vt de las uniones de puerta sí")
+            return nuevo
         d = DEFECTOS_T[letra]
         v = {k: _num(crudos.get(k, dflt), entorno, f"{ref}.{k}") for k, dflt in d.items()}
         vt = K_BOLTZMANN * tk / Q_ELECTRON
@@ -371,6 +447,16 @@ def _a_temperatura(letra, ref, params, crudos, entorno, temp_c, avisos):
             n = params["n"].to_base()
             out["Is"] = _q(params["Is"].to_base() * ((ratio - 1) * v["EG"] / (n * vt)
                                                     + v["XTI"] / n * lnr).exp(), "A")
+            if "Isr" in params:  # 2026-12-10: como Is con NR; VJ(T) como PHI(T) del MOS
+                nr = params["Nr"].to_base()
+                out["Isr"] = _q(params["Isr"].to_base() * ((ratio - 1) * v["EG"] / (nr * vt)
+                                                          + v["XTI"] / nr * lnr).exp(), "A")
+                ref_t = Decimal("300.15")
+                vjo = (params["Vj"].to_base() - _pbfact(tn)) / (tn / ref_t)
+                tvj = (tk / ref_t) * vjo + _pbfact(tk)
+                if tvj <= 0:
+                    raise EntradaInvalida(f"{ref}: VJ({temp_c} °C) = {tvj} ≤ 0")
+                out["Vj"] = _q(tvj, "V")
         else:
             f = (ratio - 1) * v["EG"] / vt + v["XTI"] * lnr
             b = (v["XTB"] * lnr).exp()
@@ -390,15 +476,19 @@ def _eg_si(t):
     return Decimal("1.16") - Decimal("7.02e-4") * t * t / (t + 1108)
 
 
+def _pbfact(t):
+    """El término `pbfact` de ngspice (potenciales de contacto con Eg(T)) a t kelvin."""
+    ref_t = Decimal("300.15")
+    kb, q = K_BOLTZMANN, Q_ELECTRON
+    arg = -_eg_si(t) / (2 * kb * t) + Decimal("1.1150877") / (kb * 2 * ref_t)
+    return -2 * (kb * t / q) * (Decimal("1.5") * (t / ref_t).ln() + q * arg)
+
+
 def _mos_a_temperatura(ref, params, tk, tn, temp_c, tnom_c, avisos):
     """MOS de nivel 1 a otra temperatura (`mos1temp.c` de ngspice): KP·(T/Tn)^−1,5,
     PHI(T) y VTO(T) con la banda prohibida Eg(T) y el potencial de contacto."""
     ref_t = Decimal("300.15")
-    kb, q = K_BOLTZMANN, Q_ELECTRON
-
-    def pbfact(t):
-        arg = -_eg_si(t) / (2 * kb * t) + Decimal("1.1150877") / (kb * 2 * ref_t)
-        return -2 * (kb * t / q) * (Decimal("1.5") * (t / ref_t).ln() + q * arg)
+    pbfact = _pbfact
     pol = params["polarity"]
     tipo = 1 if pol == "NMOS" else -1
     kp, vto_m = params["Kp"].to_base(), params["Vto"].to_base()
@@ -517,4 +607,5 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
 
 
 __all__ = ["ALIAS_DINAMICA", "CAMBIAN_DC", "DEFECTOS", "DINAMICA", "DINAMICA_NO",
-           "SIN_EFECTO_DC", "SOLO_LTSPICE", "TIPOS", "VT_TNOM", "aplica", "dinamica"]
+           "SIN_EFECTO_DC", "SOLO_LTSPICE", "TIPOS", "VT_JFET_TNOM", "VT_TNOM", "aplica",
+           "dinamica"]

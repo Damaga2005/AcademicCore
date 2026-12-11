@@ -346,7 +346,7 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
     óhmica ⇔ Vds < Vov, saturación ⇔ Vds ≥ Vov, y con Vds < 0 (nivel 1)
     las mismas desigualdades con D y S intercambiados (dispositivo simétrico); JFET corte ⇔ Vgs ≤ −Vp,
     óhmica ⇔ Vds < Vgs + Vp, saturación en otro caso (tensiones con el signo
-    de la polaridad)."""
+    de la polaridad; con Vds < 0, D y S intercambiados, como el motor)."""
     from decimal import localcontext
 
     def V(n):
@@ -416,10 +416,15 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
                 s = 1 if p.polarity.upper().startswith("N") else -1
                 vgs = s * (V(c.pins["G"]) - V(c.pins["S"]))
                 vds = s * (V(c.pins["D"]) - V(c.pins["S"]))
+                inv = vds < 0  # 2026-12-10: modo inverso, D y S intercambiados (mna/jfet.py)
+                if inv:
+                    vgs = s * (V(c.pins["G"]) - V(c.pins["D"]))
+                    vds = -vds
                 borde = vgs + p.Vp
                 region = ("corte" if vgs <= -p.Vp else
                           "óhmica (triodo)" if vds < borde else "saturación")
-                texto = (f"Vgs = {vgs:.6g} V {'≤' if vgs <= -p.Vp else '>'} −Vp = {-p.Vp:.6g} V"
+                texto = (("Vds < 0: D y S intercambiados; " if inv else "")
+                         + f"Vgs = {vgs:.6g} V {'≤' if vgs <= -p.Vp else '>'} −Vp = {-p.Vp:.6g} V"
                          + ("" if vgs <= -p.Vp else
                             f", Vds = {vds:.6g} V {'<' if vds < borde else '≥'} "
                             f"Vgs + Vp = {borde:.6g} V"))

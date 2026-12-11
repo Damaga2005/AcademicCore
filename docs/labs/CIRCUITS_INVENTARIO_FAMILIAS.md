@@ -66,7 +66,7 @@
 | transformación de fuentes | `CI-CCE-04` | ENLAZADO_CON_LIMITE | CI-CCE-04: fuentes ideales; superfluos solo los dos casos clásicos (R en serie con I, R en paralelo con V) | `test_circuits_ci1.py`<br>`test_circuits_ci36_circuitos_basicos.py` | — |
 | Millman | `c.metodo_millman:ejecuta`<br>`c.calc_dc:calc_millman` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci8.py` | — |
 | reciprocidad | `rf.networks:reciprocal` | PARCIAL | solo como propiedad de un dos puertas (z/y/ABCD); no hay teorema de reciprocidad sobre un circuito con pasos | `test_f8p3_rf.py` | — |
-| Tellegen | `CI-CCE-31` | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci15_asc_falstad_nodal.py`<br>`test_circuits_ci15_circuitjs_ejecutado.py`<br>(+60) | — |
+| Tellegen | `CI-CCE-31` | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci15_asc_falstad_nodal.py`<br>`test_circuits_ci15_circuitjs_ejecutado.py`<br>(+64) | — |
 | selección y justificación de método | `CI-CCE-07` | ENLAZADO | — | `test_circuits_ci1.py` | — |
 
 ## C-02 Equivalentes
@@ -89,7 +89,7 @@
 | divisores | `CI-CCE-03` | ENLAZADO | — | `test_circuits_ci8.py` | — |
 | potencia | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+38) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | energía | `c.transitorio_metricas:balance_energia` | ENLAZADO | `transitorio_metricas.energia_almacenada` existe pero ninguna prueba la nombra | `test_circuits_capacidades_2026_11_30.py`<br>`test_circuits_mit_ocw_6013_6622_motor2.py` | `test_circuits_mit_ocw_6013_6622_motor2.py` |
-| conservación | `CI-CCE-01`<br>`CI-CCE-31` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+96) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
+| conservación | `CI-CCE-01`<br>`CI-CCE-31` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+100) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | superposición | `CI-CCE-08` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci14_trazas_contenidos.py` | — |
 | tolerancias | `CI-CCE-34`<br>`CI-PW-26` | ENLAZADO_CON_LIMITE | CI-PW-26: Monte Carlo del circuito: ver mna.analysis y metrology.o7 | `test_circuits_ci12_3_metrologia.py`<br>`test_circuits_ci16_colores_valor.py`<br>`test_circuits_ci8.py`<br>(+4) | — |
 
@@ -142,7 +142,7 @@
 | z/y/h/g/ABCD | `CI-AC-44` | ENLAZADO | — | `test_f8g_twoport_transformer.py` | — |
 | conversiones | `CI-AC-44` | ENLAZADO | — | `test_f8g_twoport_transformer.py` | — |
 | cascada | `CI-RF-15` | ENLAZADO | — | `test_f8p3_rf.py` | — |
-| terminación | `CI-AC-12`<br>`CI-AC-07` | ENLAZADO_CON_LIMITE | CI-AC-12: híbrido-π sin r_o ni capacidades | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_circuits_ci43_sistemas_an.py`<br>`test_circuits_ci4_dinamica.py`<br>(+16) | — |
+| terminación | `CI-AC-12`<br>`CI-AC-07` | ENLAZADO_CON_LIMITE | CI-AC-12: híbrido-π sin r_o ni capacidades | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_circuits_ci43_sistemas_an.py`<br>`test_circuits_ci4_dinamica.py`<br>(+17) | — |
 | ganancia | `CI-AC-07` | ENLAZADO | — | `test_circuits_simbolico_incremental.py`<br>`test_f8d5_impedance.py`<br>`test_f8d8_ac_resonance.py`<br>(+3) | — |
 | impedancias de entrada/salida | `CI-AC-07` | ENLAZADO | — | `test_circuits_simbolico_incremental.py`<br>`test_f8d5_impedance.py`<br>`test_f8d8_ac_resonance.py`<br>(+3) | — |
 | reciprocidad/simetría | `rf.networks:reciprocal`<br>`rf.networks:symmetric`<br>`CI-RF-16` | ENLAZADO_CON_LIMITE | CI-RF-16: N ≤ 8 puertos; recíproca/sin pérdidas/pasiva/adaptada por residuo con tolerancia explícita (pasividad por todos los menores principales); contrastado con numpy en redes desde Z sembradas y en Wilkinson, branch-line, rat-race y circulador; directividad con el signo de Pozar (el spec la escribe invertida) | `test_circuits_ci15_archivos.py`<br>`test_circuits_ci15_touchstone.py`<br>`test_circuits_ci16_plazo_circuitos.py`<br>(+3) | — |
@@ -166,7 +166,7 @@
 | Viñeta | Referencias | Estado | Nota / límite | Pruebas (ficheros) | Indicio regla 11 |
 |---|---|---|---|---|---|
 | unión PN | `CI-DEV-07`<br>`CI-DEV-08` | ENLAZADO_CON_LIMITE | CI-DEV-07: aproximación de vaciamiento; unión abrupta o gradual lineal<br>CI-DEV-08: por encima de FC·V_bi, la recta de SPICE (no física) | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py`<br>`test_circuits_ci9_1_ngspice.py`<br>(+4) | `test_circuits_ehu_de_oficial.py`<br>`test_circuits_motor_vs_ocw_6012.py` |
-| diodo | `CI-DEV-10`<br>`CI-CCE-18` | ENLAZADO | — | `test_circuits_ci0_cierre.py`<br>`test_circuits_ci13_nolineal_esquema.py`<br>`test_circuits_ci15_kicad_jerarquico.py`<br>(+52) | `test_circuits_ehu_de_oficial.py`<br>`test_circuits_ejercicios_cce_resueltos.py`<br>(+7) |
+| diodo | `CI-DEV-10`<br>`CI-CCE-18` | ENLAZADO | — | `test_circuits_ci0_cierre.py`<br>`test_circuits_ci13_nolineal_esquema.py`<br>`test_circuits_ci15_kicad_jerarquico.py`<br>(+55) | `test_circuits_ehu_de_oficial.py`<br>`test_circuits_ejercicios_cce_resueltos.py`<br>(+7) |
 | Zener | `CI-CCE-17`<br>`CI-DEV-19` | ENLAZADO_CON_LIMITE | CI-CCE-17: zener ideal V_z/V_f; carga resistiva | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci36_circuitos_basicos.py`<br>`test_circuits_ci8_ola3.py`<br>(+1) | `test_circuits_mit_ocw_6101.py` |
 | rectificación | `CI-DEV-17`<br>`CI-AC-21` | ENLAZADO_CON_LIMITE | CI-AC-21: rizado y conducción: sin simulación temporal propia | `test_circuits_ci8_ola3.py` | — |
 | BJT | `CI-DEV-22`<br>`CI-CCE-20` | ENLAZADO | — | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci27_teoremas.py`<br>(+9) | `test_circuits_mit_ocw_6101.py`<br>`test_circuits_parciales_ac_resueltos.py` |

@@ -17,11 +17,29 @@ Physics (per DESIGN §6.2). With s = +1 (NCHAN) / -1 (PCHAN):
     triode:     VGS > -Vp, VDS < VGS+Vp -> ID = Idss*(2*(1+VGS/Vp)*(VDS/Vp) - (VDS/Vp)^2)*(1 + Lambda*VDS)
     saturation: VGS > -Vp, VDS >= VGS+Vp-> ID = Idss*(1 + VGS/Vp)^2*(1 + Lambda*VDS)
 
-``ID`` is the signed channel current (entering the drain); the gate draws
-no DC current. The region predicate keeps the model C0-continuous at the
+OPTIONAL (2026-12-10), together: ``B`` (doping-tail parameter, dimensionless,
+> 0) and ``Pb`` (gate junction potential, V, > 0): the SPICE/ngspice "Sydney"
+JFET. With beta = Idss/Vp^2, vgst = VGS + Vp, F = (1 - B)/(Pb + Vp):
+
+    saturation: ID = beta*vgst^2*(B + F*vgst)*(1 + Lambda*VDS)
+    triode:     ID = beta*VDS*(VDS*(F*VDS - B) + vgst*(2B + 3F*(vgst - VDS)))*(1 + Lambda*VDS)
+
+B = 1 is the square law above.
+
+Inverse mode (VDS < 0), for both laws, as ngspice: drain and source swap
+roles, ID = -f(VGD, -VDS) with VGD = VGS - VDS. 2026-12-10: before, the square
+law was evaluated with VDS < 0 directly, which disagreed with ngspice when
+Lambda != 0 and in inverse saturation (regression:
+tests/test_circuits_spice_jfet_sydney.py, INVERSOS).
+
+OPTIONAL (2026-12-10), together: ``Is`` (A, > 0), ``N`` (> 0), ``Vt`` (V, > 0):
+the gate-source and gate-drain junctions, ``Is*(exp(V/(N*Vt)) - 1)`` each
+(``_gate_diodes``), as in ngspice without its GMIN and its cubic reverse tail.
+
+``ID`` is the signed terminal current entering the drain. Without ``Is`` the
+gate draws no DC current. The region predicate keeps the model C0-continuous at the
 cutoff boundary (near ``VGS = -Vp`` any macroscopic ``VDS > 0`` falls in
-saturation, where ``ID -> 0``). ``VDS <= 0`` with ``VGS > -Vp`` is routed to
-the triode branch (reverse conduction, symmetric evaluation).
+saturation, where ``ID -> 0``). ``VDS < 0``: inverse mode above.
 
 No ``exp`` is used: the only non-finite hazards are Decimal overflow on
 extreme products (standard ``Infinity`` / ``None`` contract, never clipped).
@@ -46,6 +64,13 @@ PARAM_POLARITY = "polarity"
 PARAM_IDSS = "Idss"
 PARAM_VP = "Vp"
 PARAM_LAMBDA = "Lambda"
+PARAM_B = "B"
+PARAM_PB = "Pb"
+PARAM_IS = "Is"
+PARAM_N = "N"
+PARAM_VT = "Vt"
+SYDNEY_PARAMS = frozenset({PARAM_B, PARAM_PB})
+GATE_PARAMS = frozenset({PARAM_IS, PARAM_N, PARAM_VT})
 
 REQUIRED_PARAMS = frozenset({
     PARAM_POLARITY,
@@ -70,6 +95,11 @@ class JFETParams:
     Idss: Decimal  # A, > 0
     Vp: Decimal    # V, > 0 (magnitude)
     Lambda: Decimal  # 1/V, >= 0
+    B: Decimal | None = None   # Sydney doping-tail parameter (> 0), with Pb
+    Pb: Decimal | None = None  # gate junction potential (V, > 0), with B
+    Is: Decimal | None = None  # gate junction saturation current (A, > 0), with N, Vt
+    N: Decimal | None = None   # gate junction emission coefficient (> 0)
+    Vt: Decimal | None = None  # thermal voltage of the gate junctions (V, > 0)
 
 
 def _sign(polarity: str) -> Decimal:
@@ -94,10 +124,14 @@ def extract_jfet_params(comp: Component) -> JFETParams:
             f"got {comp.value.format()}")
 
     params = dict(comp.parameters or {})
-    if set(params) != REQUIRED_PARAMS:
+    opcionales = set(params) - REQUIRED_PARAMS
+    grupos_ok = all(opcionales & g in (set(), set(g)) for g in (SYDNEY_PARAMS, GATE_PARAMS))
+    if (not REQUIRED_PARAMS <= set(params) or not grupos_ok
+            or not opcionales <= SYDNEY_PARAMS | GATE_PARAMS):
         raise InvalidCircuitError(
             f"{comp.ref}: JFET needs exactly parameters "
-            f"{sorted(REQUIRED_PARAMS)}, got {sorted(params)}")
+            f"{sorted(REQUIRED_PARAMS)} (plus optional B and Pb together, and Is, N, Vt "
+            f"together), got {sorted(params)}")
 
     raw_pol = params[PARAM_POLARITY]
     if not isinstance(raw_pol, str) or raw_pol.upper() not in ("NCHAN", "PCHAN"):
@@ -112,6 +146,13 @@ def extract_jfet_params(comp: Component) -> JFETParams:
         PARAM_LAMBDA: LAMBDA_DIM,
     }
     strict = {PARAM_IDSS: True, PARAM_VP: True, PARAM_LAMBDA: False}
+    from academic_core.domain.circuits.units import DIMENSIONLESS
+    if PARAM_B in opcionales:
+        expected_dims.update({PARAM_B: DIMENSIONLESS, PARAM_PB: VOLTAGE})
+        strict.update({PARAM_B: True, PARAM_PB: True})
+    if PARAM_IS in opcionales:
+        expected_dims.update({PARAM_IS: CURRENT, PARAM_N: DIMENSIONLESS, PARAM_VT: VOLTAGE})
+        strict.update({PARAM_IS: True, PARAM_N: True, PARAM_VT: True})
     base: dict[str, Decimal] = {}
     for key, dim in expected_dims.items():
         raw = params[key]
@@ -143,7 +184,34 @@ def extract_jfet_params(comp: Component) -> JFETParams:
         Idss=base[PARAM_IDSS],
         Vp=base[PARAM_VP],
         Lambda=base[PARAM_LAMBDA],
+        B=base.get(PARAM_B),
+        Pb=base.get(PARAM_PB),
+        Is=base.get(PARAM_IS),
+        N=base.get(PARAM_N),
+        Vt=base.get(PARAM_VT),
     )
+
+
+def _gate_diodes(vd, vg, vs, p: JFETParams, ctx):
+    """(igs, igd, ggs, ggd) of the gate junctions, polarity-signed (2026-12-10).
+
+    igs = Is*(exp(VGS/(N*Vt)) - 1) with VGS = s*(VG - VS), likewise igd with
+    VGD; ggs, ggd are their derivatives. Zero when Is is absent. ngspice adds
+    GMIN across each junction and a cubic reverse tail below -3*N*Vt (bounded
+    by Is); neither is modelled here.
+    """
+    z = Decimal(0)
+    if p.Is is None:
+        return z, z, z, z
+    s = _sign(p.polarity)
+    nvt = ctx.multiply(p.N, p.Vt)
+    out = []
+    for v in (ctx.multiply(s, ctx.subtract(vg, vs)), ctx.multiply(s, ctx.subtract(vg, vd))):
+        e = ctx.exp(ctx.divide(v, nvt))
+        out.append((ctx.multiply(p.Is, ctx.subtract(e, Decimal(1))),
+                    ctx.divide(ctx.multiply(p.Is, e), nvt)))
+    (igs, ggs), (igd, ggd) = out
+    return igs, igd, ggs, ggd
 
 
 def jfet_operating_point(
@@ -164,44 +232,83 @@ def jfet_operating_point(
     return None if op is None else op[2]
 
 
+def _sydney(vgs, vds, p: JFETParams, ctx):
+    """(region, id, dID/dVGS, dID/dVDS) of the Sydney JFET for VDS >= 0 (magnitudes)."""
+    vgst = ctx.add(vgs, p.Vp)
+    if vgst <= 0:
+        z = Decimal(0)
+        return REGION_CUTOFF, z, z, z
+    beta = ctx.divide(p.Idss, ctx.multiply(p.Vp, p.Vp))
+    f = ctx.divide(ctx.subtract(Decimal(1), p.B), ctx.add(p.Pb, p.Vp))
+    grow = ctx.add(Decimal(1), ctx.multiply(p.Lambda, vds))
+    two, three = Decimal(2), Decimal(3)
+    if vds < vgst:
+        apart = ctx.add(ctx.multiply(two, p.B), ctx.multiply(ctx.multiply(three, f), ctx.subtract(vgst, vds)))
+        core = ctx.multiply(vds, ctx.add(ctx.multiply(vds, ctx.subtract(ctx.multiply(f, vds), p.B)),
+                                         ctx.multiply(vgst, apart)))
+        dg = ctx.multiply(vds, ctx.add(apart, ctx.multiply(ctx.multiply(three, f), vgst)))
+        dd = ctx.multiply(ctx.subtract(vgst, vds), apart)
+        region = REGION_TRIODE
+    else:
+        core = ctx.multiply(ctx.multiply(vgst, vgst), ctx.add(p.B, ctx.multiply(f, vgst)))
+        dg = ctx.multiply(vgst, ctx.add(ctx.multiply(two, p.B), ctx.multiply(ctx.multiply(three, f), vgst)))
+        dd = Decimal(0)
+        region = REGION_SATURATION
+    idm = ctx.multiply(ctx.multiply(beta, core), grow)
+    gm = ctx.multiply(ctx.multiply(beta, dg), grow)
+    gds = ctx.add(ctx.multiply(ctx.multiply(beta, dd), grow), ctx.multiply(ctx.multiply(beta, core), p.Lambda))
+    return region, idm, gm, gds
+
+
+def _square_law(vgs, vds, p: JFETParams, ctx):
+    """(region, id, dID/dVGS, dID/dVDS) of the square law for VDS >= 0 (magnitudes)."""
+    neg_vp = ctx.minus(p.Vp)
+    if vgs <= neg_vp:
+        zero = Decimal(0)
+        return (REGION_CUTOFF, zero, zero, zero)
+    a = ctx.add(Decimal(1), ctx.divide(vgs, p.Vp))
+    grow = ctx.add(Decimal(1), ctx.multiply(p.Lambda, vds))
+    edge = ctx.add(vgs, p.Vp)
+    if vds < edge:
+        b = ctx.divide(vds, p.Vp)
+        core = ctx.subtract(
+            ctx.multiply(ctx.multiply(Decimal(2), a), b),
+            ctx.multiply(b, b))
+        idm = ctx.multiply(ctx.multiply(p.Idss, core), grow)
+        gm_m = ctx.multiply(
+            ctx.multiply(p.Idss, ctx.divide(
+                ctx.multiply(Decimal(2), b), p.Vp)), grow)
+        # d/dVDS of Idss*(2*a*b - b^2)*grow with a VDS-independent:
+        # Idss*(2*(a-b)/Vp)*grow + Idss*core*Lambda.
+        two_a_minus_b = ctx.multiply(Decimal(2), ctx.subtract(a, b))
+        gds_m = ctx.add(
+            ctx.multiply(ctx.multiply(p.Idss, ctx.divide(two_a_minus_b, p.Vp)), grow),
+            ctx.multiply(ctx.multiply(p.Idss, core), p.Lambda))
+        return (REGION_TRIODE, idm, gm_m, gds_m)
+    a2 = ctx.multiply(a, a)
+    idm = ctx.multiply(ctx.multiply(p.Idss, a2), grow)
+    gm_m = ctx.multiply(
+        ctx.multiply(p.Idss, ctx.divide(
+            ctx.multiply(Decimal(2), a), p.Vp)), grow)
+    gds_m = ctx.multiply(ctx.multiply(p.Idss, a2), p.Lambda)
+    return (REGION_SATURATION, idm, gm_m, gds_m)
+
+
 def _jfet_operating_point(vd, vg, vs, p: JFETParams, ctx):
+    f = _square_law if p.B is None else _sydney
     try:
         s = _sign(p.polarity)
         vgs = ctx.multiply(s, ctx.subtract(vg, vs))
         vds = ctx.multiply(s, ctx.subtract(vd, vs))
-        neg_vp = ctx.minus(p.Vp)
-        if vgs <= neg_vp:
-            zero = Decimal(0)
-            return (vgs, vds, (REGION_CUTOFF, zero, zero, zero))
-        a = ctx.add(Decimal(1), ctx.divide(vgs, p.Vp))
-        grow = ctx.add(Decimal(1), ctx.multiply(p.Lambda, vds))
-        edge = ctx.add(vgs, p.Vp)
-        if vds < edge:
-            region = REGION_TRIODE
-            b = ctx.divide(vds, p.Vp)
-            core = ctx.subtract(
-                ctx.multiply(ctx.multiply(Decimal(2), a), b),
-                ctx.multiply(b, b))
-            idm = ctx.multiply(ctx.multiply(p.Idss, core), grow)
-            gm_m = ctx.multiply(
-                ctx.multiply(p.Idss, ctx.divide(
-                    ctx.multiply(Decimal(2), b), p.Vp)), grow)
-            # d/dVDS of Idss*(2*a*b - b^2)*grow with a VDS-independent:
-            # Idss*(2*(a-b)/Vp)*grow + Idss*core*Lambda.
-            two_a_minus_b = ctx.multiply(Decimal(2), ctx.subtract(a, b))
-            gds_m = ctx.add(
-                ctx.multiply(ctx.multiply(p.Idss, ctx.divide(two_a_minus_b,
-                                                             p.Vp)),
-                             grow),
-                ctx.multiply(ctx.multiply(p.Idss, core), p.Lambda))
+        if vds >= 0:
+            region, idm, gm_m, gds_m = f(vgs, vds, p, ctx)
         else:
-            region = REGION_SATURATION
-            a2 = ctx.multiply(a, a)
-            idm = ctx.multiply(ctx.multiply(p.Idss, a2), grow)
-            gm_m = ctx.multiply(
-                ctx.multiply(p.Idss, ctx.divide(
-                    ctx.multiply(Decimal(2), a), p.Vp)), grow)
-            gds_m = ctx.multiply(ctx.multiply(p.Idss, a2), p.Lambda)
+            # inverse mode (2026-12-10, as ngspice): the drain acts as source;
+            # id = −f(VGD, −VDS), so dID/dVGS = −f_g and dID/dVDS = f_g + f_d
+            # (VGD = VGS − VDS). Before, the square law was evaluated with VDS < 0
+            # directly: wrong with Lambda ≠ 0 and in inverse saturation.
+            region, fi, fg, fd = f(ctx.subtract(vgs, vds), ctx.minus(vds), p, ctx)
+            idm, gm_m, gds_m = ctx.minus(fi), ctx.minus(fg), ctx.add(fg, fd)
         if not all(v.is_finite() for v in (idm, gm_m, gds_m)):
             return None
         return (vgs, vds, (region, idm, gm_m, gds_m))
@@ -215,7 +322,7 @@ def jfet_terminal_currents(
 ) -> tuple[Decimal, Decimal, Decimal]:
     """Terminal currents entering the device ``(ID, IG, IS)``.
 
-    The gate draws no DC current. Non-finite evaluation yields
+    The gate draws no DC current unless ``Is`` is given. Non-finite evaluation yields
     ``Decimal('Infinity')`` entries (caller MUST check finiteness).
     """
     op = jfet_operating_point(vd, vg, vs, p, ctx, trace)
@@ -225,8 +332,13 @@ def jfet_terminal_currents(
     _, idm, _, _ = op
     s = _sign(p.polarity)
     try:
-        idc = ctx.multiply(s, idm)
-        return idc, Decimal(0), ctx.minus(idc)
+        igs, igd, _, _ = _gate_diodes(vd, vg, vs, p, ctx)
+        idc = ctx.multiply(s, ctx.subtract(idm, igd))
+        ig = ctx.multiply(s, ctx.add(igs, igd))
+        isc = ctx.minus(ctx.multiply(s, ctx.add(idm, igs)))
+        if not all(v.is_finite() for v in (idc, ig, isc)):
+            raise Overflow
+        return idc, ig, isc
     except (Overflow, InvalidOperation):
         inf = Decimal("Infinity")
         return inf, inf, inf
@@ -257,22 +369,28 @@ def jfet_jacobian(
 ) -> tuple[tuple[Decimal, Decimal, Decimal], ...] | None:
     """Analytic 3x3 Jacobian for ``(ID, IG, IS)`` w.r.t. ``(VD, VG, VS)``.
 
-    Row order (D, G, S); the gate row is identically zero; the source row
-    is -(drain row) by KCL. ``None`` when non-finite.
+    Row order (D, G, S). Without ``Is`` the gate row is identically zero
+    and the source row is -(drain row); with ``Is`` the gate junction
+    conductances ggs, ggd enter (columns of every row sum to zero).
+    ``None`` when non-finite.
     """
     op = jfet_operating_point(vd, vg, vs, p, ctx, trace)
     if op is None:
         return None
     try:
         _, _, gm_m, gds_m = op
-        j_d = (gds_m, gm_m, ctx.minus(ctx.add(gm_m, gds_m)))
-        j_s = tuple(ctx.minus(v) for v in j_d)
-        zero3 = (Decimal(0), Decimal(0), Decimal(0))
-        for row in (j_d, j_s):
+        _, _, ggs, ggd = _gate_diodes(vd, vg, vs, p, ctx)
+        z = Decimal(0)
+        j_d = (ctx.add(gds_m, ggd), ctx.subtract(gm_m, ggd), ctx.minus(ctx.add(gm_m, gds_m)))
+        j_g = (ctx.minus(ggd), ctx.add(ggs, ggd), ctx.minus(ggs))
+        j_s = (ctx.minus(gds_m), ctx.minus(ctx.add(gm_m, ggs)), ctx.add(ctx.add(gm_m, gds_m), ggs))
+        if p.Is is None:
+            j_g = (z, z, z)
+        for row in (j_d, j_g, j_s):
             for val in row:
                 if not val.is_finite():
                     return None
-        return (j_d, zero3, j_s)
+        return (j_d, j_g, j_s)
     except (Overflow, InvalidOperation):
         return None
 

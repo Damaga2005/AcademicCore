@@ -341,8 +341,9 @@ def test_diodo_importado_ya_se_puede_resolver():
 
 def test_vt_es_kt_sobre_q_a_27_grados():
     from academic_core.domain.circuits.circuits.spice_modelos import VT_TNOM
-    # a mano con las constantes exactas del SI: 1,380649e-23 · 300,15 / 1,602176634e-19
-    esperado = Fraction("1.380649e-23") * Fraction("300.15") / Fraction("1.602176634e-19")
+    # a mano con las constantes de ngspice 42 (CODATA 2014), medidas el 2026-12-10 invirtiendo
+    # I = IS·(e^{V/Vt} − 1) en su salida: 1,38064852e-23 · 300,15 / 1,6021766208e-19
+    esperado = Fraction("1.38064852e-23") * Fraction("300.15") / Fraction("1.6021766208e-19")
     assert abs(Fraction(VT_TNOM) - esperado) < Fraction(1, 10**45)
 
 

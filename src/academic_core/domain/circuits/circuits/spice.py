@@ -1449,6 +1449,10 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
         if t == "D" and None not in (b("Is"), b("n"), b("Vt")):
             vt = b("Vt")
             texto = f"IS={b('Is')} N={b('n')}"
+            if b("Ikf") is not None:  # rodilla de alta inyección (mna/diode.py)
+                texto += f" IKF={b('Ikf')}"
+            if b("Isr") is not None:  # recombinación (mna/diode.py)
+                texto += f" ISR={b('Isr')} NR={b('Nr')} VJ={b('Vj')} M={b('M')}"
             tipo = "D"
             kind = str(pr.get("kind", "")).upper()
             if kind == "ZENER" and None not in (b("Vz"), b("nz"), b("Iz")):
@@ -1490,6 +1494,17 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             texto = f"BETA={b('Idss') / (vp * vp)} VTO=-{vp}"
             if b("Lambda") or not omite_nulos:
                 texto += f" LAMBDA={b('Lambda') or 0}"
+            if b("B") is not None and b("Pb") is not None:  # Sydney (mna/jfet.py)
+                texto += f" B={b('B')} PB={b('Pb')}"
+            if None not in (b("Is"), b("N"), b("Vt")):  # uniones de puerta (mna/jfet.py)
+                from academic_core.domain.circuits.circuits.spice_modelos import VT_JFET_TNOM
+                texto += f" IS={b('Is')}"
+                if b("N") != 1:
+                    aviso = (f"{comp.ref}: N = {b('N')} en las uniones de puerta: ngspice no tiene "
+                             "N en el JFET (usa 1) y el punto de trabajo diferirá")
+                elif abs(b("Vt") - VT_JFET_TNOM) > VT_JFET_TNOM * Decimal("1e-9"):
+                    aviso = (f"{comp.ref}: Vt = {b('Vt')} V en las uniones de puerta no es el de "
+                             f"ngspice a 27 °C ({VT_JFET_TNOM:.10g} V); el punto de trabajo diferirá")
             tipo = "NJF" if str(pr.get("polarity", "NCHAN")).upper() == "NCHAN" else "PJF"
         else:
             return None
@@ -1506,7 +1521,8 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
 
 
 #: parámetro del motor → clave de la tarjeta `.MODEL` cuando es directa (W = L)
-_CLAVE_SPICE = {"D": {"Is": "IS", "n": "N"},
+_CLAVE_SPICE = {"D": {"Is": "IS", "n": "N", "Ikf": "IKF", "Isr": "ISR", "Nr": "NR",
+                      "Vj": "VJ", "M": "M"},
                 "Q": {"Is": "IS", "Bf": "BF", "Br": "BR", "Nf": "NF", "Nr": "NR",
                       "Vaf": "VAF", "Var": "VAR", "Ikf": "IKF", "Ikr": "IKR", "Ise": "ISE",
                       "Ne": "NE", "Isc": "ISC", "Nc": "NC"},

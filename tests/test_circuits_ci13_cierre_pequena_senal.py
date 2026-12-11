@@ -12,7 +12,9 @@ import pytest
 
 from academic_core.domain.circuits.exercises import EjercicioInvalido, carga, corrige
 
-VT, IS = 0.025864925786328750, 1e-14
+# Vt de la importación SPICE = kT/q a 27 °C con las constantes de ngspice 42 (CODATA 2014:
+# 1,38064852e-23 · 300,15 / 1,6021766208e-19), medidas el 2026-12-10; antes, SI 2019
+VT, IS = 0.025864917007157467, 1e-14
 CLIP = "R1 IN OUT 1k\nD1 OUT 0 DM\n.MODEL DM D"
 CLIP_C = "R1 IN OUT 1k\nD1 OUT 0 DM\nC1 OUT 0 100n\n.MODEL DM D"
 

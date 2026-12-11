@@ -218,8 +218,10 @@ def test_punto_de_trabajo_con_vaf_coincide_con_ngspice(caso):
     assert r.status.name == "CONVERGED", r.status
     v = {nv.node: float(nv.voltage.to_base()) for nv in r.node_voltages}
     ng = _ngspice(net, nudos)
-    # < 1e-5 V: lo que queda es GMIN = 1e-12 S por unión en ngspice (como en
-    # test_circuits_ci5_cierre_ngspice)
+    # < 1e-5 V. Residuo medido (2026-12-10) ≤ 1,4e-6 V, en el colector: el GMIN = 1e-12 S de
+    # ngspice en la unión BC (en inversa ~5 V) cambia IB en ~4,5e-12 A y β lo amplifica
+    # (comprobado: con las tensiones de ngspice, IB solo cuadra sumando GMIN·VBE + GMIN·VBC).
+    # Otros ~2e-7 V venían del Vt; desde el cambio a las constantes de ngspice ya no
     for n in nudos:
         assert abs(v[n] - ng[n]) < 1e-5, (n, v[n], ng)
     # y el Early se nota: sin VAF el colector cambia más que la tolerancia

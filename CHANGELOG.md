@@ -2,6 +2,56 @@
 
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
+- Arreglos que destapó la regresión de este bloque:
+  - `sim_op.hipotesis_region` intercambia D y S en el JFET con Vds < 0, como el motor (y como ya hacía con el MOS).
+  - `mna.analysis.PARAM_REGISTRY` conoce los parámetros opcionales nuevos: Gummel-Poon del BJT, Ikf e Isr/Nr/Vj/M del diodo, y B/Pb e Is/N/Vt del JFET. La biblioteca de componentes acepta `kind` en el diodo. Sin esto, el asistente de `.lib` rechazaba los diodos con BV, los BJT con VAF y todos los JFET.
+  - Las pruebas `ci13` (oráculo de Shockley) y `ci5` (Vt = kT/q) pasan a usar las constantes de ngspice de la importación.
+  - Se quitó un `getattr` en `sensitivity.py`, prohibido por el escaneo de seguridad m045.
+- **Constantes de la importación SPICE corregidas:** `spice_modelos.K_BOLTZMANN` y `Q_ELECTRON` pasan del SI 2019 a las de ngspice 42 (CODATA 2014: 1,38064852e-23 J/K y 1,6021766208e-19 C).
+  - Medido: invirtiendo I = IS·(e^{V/Vt} − 1) con V e I impresos con 15 cifras, ngspice da Vt = 0,02586491700 V en el diodo y en el JFET.
+  - La diferencia relativa (3,4e-7) causaba el residuo de ~3e-7 V de las comparaciones anteriores con ngspice. **Antes lo atribuí a GMIN, y era incorrecto.** Con la corrección, el residuo del diodo baja a ~1e-12 V.
+  - Solo afecta a la importación que imita a ngspice; la física del laboratorio sigue con el SI 2019.
+- Rodilla de alta inyección del diodo: `Ikf` opcional en `mna/diode.py` (diodo simple y variantes; en la ZENER solo la parte directa). I = Ib/(1 + √(Ib/Ikf)) para Ib > 0; la inversa no cambia.
+  - Importación: `IKF` (alias `IK`) por AREA; 0 significa sin rodilla. Antes solo se avisaba. Se rechazan valores negativos y alias en conflicto.
+  - Exportación: escribe `IKF`. DRC y serialización lo admiten; la sensibilidad falla cerrado.
+  - Validación (`tests/test_circuits_spice_diodo_ikf.py`, 30 pruebas):
+    - 8 circuitos contra ngspice, con N ≠ 1, AREA, RS, ruptura y `.temp` (IKF no se escala, igual que en ngspice). Residuo ≤ 3e-11 V; tolerancia 1e-8 V.
+    - Conductancia frente a diferencias finitas, límites de baja y alta inyección, y rechazos.
+    - Cinco mutaciones fallan de 2 a 19 pruebas.
+- Corriente de recombinación del diodo: `Isr`, `Nr`, `Vj` y `M` opcionales (los cuatro juntos) en `mna/diode.py`. Antes la importación solo avisaba de `ISR`.
+  - **Fórmula identificada en barridos de ngspice 42** (error relativo ~1e-13): I = K·(Is(e^{V/(N·Vt)}−1) + ISR(e^{V/(NR·Vt)}−1)·((1−V/VJ)²+0,005)^{M/2}), donde K, la rodilla IKF, actúa sobre la suma.
+  - El término ISR solo se aplica para V ≥ −3·N·Vt. Por debajo, ngspice usa su cola inversa sin él, con un salto de ~ISR en el umbral; se reproduce a propósito.
+  - Importación: ISR por AREA, NR por defecto 2, VJ (alias PB) por defecto 1 y M (alias MJ) por defecto 0,5. ISR = 0 significa sin término. Se rechazan alias en conflicto y valores ≤ 0. Con `.temp`: ISR(T) como Is(T) con NR en vez de N, y VJ(T) con Eg(T) y pbfact, como PHI(T) en el MOS. Contrastado con ngspice en 12 casos (−40, 85 y 150 °C; EG/XTI, NR/VJ/M y TNOM): residuo ≤ 5e-8 V.
+  - Exportación: escribe los cuatro. DRC, serialización y procedencia los incluyen; la sensibilidad falla cerrado.
+  - Validación (`tests/test_circuits_spice_diodo_isr.py`, 30 pruebas):
+    - 5 barridos I(V) de ngspice comparados punto a punto: ≤ 1e-9 relativo por encima del umbral; por debajo, |ΔI| ≤ Is, porque la cola cúbica no se modela.
+    - 8 circuitos: residuo ≤ 5e-8 V, que es GMIN·V·R con R hasta 1 MΩ.
+    - Conductancia frente a diferencias finitas, umbral y rechazos.
+    - Seis mutaciones fallan de 2 a 25 pruebas.
+- Uniones de puerta del JFET: `Is`, `N` y `Vt` opcionales (los tres juntos) en `mna/jfet.py`, con los diodos puerta-fuente y puerta-drenador Is·(e^{V/(N·Vt)} − 1). La fila de puerta del jacobiano deja de ser nula. Antes el motor no tenía corriente de puerta y la importación solo avisaba de `IS`.
+  - Importación SPICE: `Is = IS·AREA` (IS por defecto 1e-14, como ngspice), así que todo JFET importado lleva ya sus uniones. `N = 1`, porque ngspice 42 no tiene `N` en el JFET (avisa «unrecognized parameter (n) - ignored»); si la tarjeta lo trae, se avisa.
+  - **Medido en ngspice 42:**
+    - el Vt de las uniones del JFET es kT/q con las constantes CODATA 2014 (0,02586491700 V; `VT_JFET_TNOM`), el mismo que en el diodo (ver «Constantes de la importación SPICE corregidas»);
+    - con `.temp`, Is(T) = Is·exp((T/Tn−1)·EG/Vt + XTI·ln(T/Tn)), pero sin `XTI` el término no se aplica (equivale a 0), aunque `showmod` muestre 3.
+  - Con `.temp`, el canal sigue sin cambio. Se rechazan además TCV y BEX ≠ 0.
+  - Exportación: escribe `IS`. Avisa si N ≠ 1 o si Vt no es el de ngspice.
+  - DRC y serialización admiten el trío. La sensibilidad falla cerrado con él.
+  - Validación (`tests/test_circuits_spice_jfet_puerta.py`, 48 pruebas):
+    - 18 circuitos contra ngspice: puerta en directa (también en modo inverso, los dos casos que antes diferían en voltios), AREA, canal P con Sydney, y `.temp` a −40, 85 y 150 °C con EG/XTI por defecto, explícitos y con TNOM. Residuo ≤ 1e-8 V; tolerancia 1e-6 V.
+    - Jacobiano 3×3 completo frente a diferencias finitas y KCL.
+    - Seis mutaciones fallan de 2 a 38 pruebas.
+  - Sin modelar: el GMIN de ngspice en cada unión y su cola inversa cúbica bajo −3·Vt, que está acotada por Is.
+- JFET de Sydney: `B` y `Pb` opcionales (juntos) en `mna/jfet.py`. Es el modelo `jfet` de ngspice con `B ≠ 1`: β = Idss/Vp², F = (1−B)/(Pb+Vp); en saturación ID = β·vgst²(B + F·vgst)(1+λVDS). Con `B = 1` da la ley cuadrática. Sin `B` se usa la ley cuadrática de antes.
+  - Importación SPICE: `B ≠ 1` lleva a `B` y `Pb` (PB por defecto 1). Con `B = 1`, PB solo entra en la dinámica. Se rechazan B ≤ 0 y PB ≤ 0. Con `.temp` y `B ≠ 1` se falla cerrado, porque PB(T) no se escala.
+  - Exportación: escribe `B` y `PB`.
+  - DRC y serialización admiten la pareja. La sensibilidad falla cerrado con `B` (las parciales son las de la ley cuadrática).
+- **Defecto corregido en el modo inverso del JFET (VDS < 0), con o sin `B`:** ahora se intercambian drenador y fuente, como hace ngspice. Antes la ley cuadrática se evaluaba con VDS < 0 tal cual: daba lo mismo con λ = 0 en óhmica, pero no coincidía con λ ≠ 0 ni en saturación inversa. Medido: −1,0304 V frente a −0,9730 V de ngspice.
+- Validación: `tests/test_circuits_spice_jfet_sydney.py`, 46 pruebas.
+  - Contra ngspice: 17 circuitos en saturación, óhmica, modo inverso (también en saturación inversa y con λ), canal P y autopolarización. Residuo ≤ 3e-8 V; la tolerancia es 1e-6 V.
+  - Jacobiano frente a diferencias finitas, continuidad en el borde de saturación, simetría N/P, rechazos y exportación de ida y vuelta.
+  - Cuatro mutaciones fallan de 8 a 30 pruebas.
+  - Fuera del modelo: la corriente de la unión de puerta. Los casos inversos tienen VGD < 0. Con la unión en directa, ngspice y el motor difieren, y eso no se oculta.
+
 - Nueva `calc_dispositivos_fisica.calc_jfet_fuente_corriente(idss, vp, r, rs, vgamma, rf, vds_max, p_max, p_r_max, p_d_max)` (`CI-CALC-jfet-fuente-corriente`): carga de corriente constante con JFET autopolarizado en serie con R y un diodo por tramos.
   - Salidas: I, U_E,min (borde de saturación), U_E,max (V_DS,max o P_J,max/I, la menor) y las potencias. Si R o el diodo pasan de su potencia, o si el JFET no llega a saturar dentro de sus límites, se rechaza.
   - Segundo camino: bisección de la malla serie con el JFET completo, óhmica incluida.

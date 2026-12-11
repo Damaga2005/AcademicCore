@@ -310,6 +310,9 @@ def _exp(ctx, v: Decimal) -> Decimal:
 
 def _diode_partial(field_: str, vd: Decimal, p, ctx) -> Decimal:
     """``dI/dp`` (partial, ``vd`` fixed) of a diode-kind current."""
+    if p.Ikf is not None or p.Isr is not None:  # both diode param classes carry them
+        # the partials below are the plain exponential's; the knee would change them
+        raise _Undefined("diode with Ikf or Isr: sensitivity partials not derived")
     Is, n, Vt = p.Is, p.n, p.Vt
     a = ctx.divide(vd, ctx.multiply(n, Vt))
     ea = _exp(ctx, a)
@@ -454,6 +457,10 @@ def _mos_partial(field_: str, vd, vg, vs, vb, p, ctx) -> tuple:
 
 
 def _jfet_partial(field_: str, vd, vg, vs, p, ctx) -> tuple:
+    if p.B is not None or p.Is is not None:
+        # partials below are the square law's channel only; with the Sydney B/Pb or
+        # the gate junctions (Is, N, Vt) they would be wrong or incomplete
+        raise _Undefined("JFET with B/Pb or gate junctions: sensitivity partials not derived")
     s = Decimal(1) if p.polarity == "NCHAN" else Decimal(-1)
     vgs = ctx.multiply(s, ctx.subtract(vg, vs))
     vds = ctx.multiply(s, ctx.subtract(vd, vs))

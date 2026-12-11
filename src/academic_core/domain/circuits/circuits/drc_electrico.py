@@ -331,6 +331,13 @@ def modelos(circuito: Circuit) -> list:
         if t == "Q":  # Gummel-Poon opcional (mna/bjt.py): Vaf, Var, Ikf, Ikr, Ise/Ne, Isc/Nc
             from academic_core.domain.circuits.mna.bjt import OPTIONAL_PARAMS
             pide = pide | (tiene & OPTIONAL_PARAMS)
+        if t == "J" and {"B", "Pb"} <= tiene:  # Sydney opcional (mna/jfet.py)
+            pide = pide | {"B", "Pb"}
+        if t == "J" and {"Is", "N", "Vt"} <= tiene:  # uniones de puerta (mna/jfet.py)
+            pide = pide | {"Is", "N", "Vt"}
+        if t == "D":  # rodilla y recombinación opcionales (mna/diode.py)
+            from academic_core.domain.circuits.mna.diode import OPTIONAL_PARAMS as _DOPC
+            pide = pide | (tiene & _DOPC)
         if t == "D" and "kind" in tiene:
             kind = str(c.parameters["kind"]).upper()
             pide = pide | {"kind"} | _DIODO_VARIANTE.get(kind, set())
