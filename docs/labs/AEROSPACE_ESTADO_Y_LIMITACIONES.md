@@ -385,6 +385,57 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'delta_v_from_burnout_mass' (rocket) y 'linear_codeword_from_examples' (satcom, álgebra GF(2) con base de ejemplos): consistencia interna verificada (Δv = Ve·ln(1,72); palabra 0010 → 1100001 por linealidad). **No son validación oficial**: las claves GATE 2019 no fueron accesibles desde el portal del organizador (DNS caído; archivo 2026 sin claves 2019).
 - Ronda 16 de búsqueda negativa para certificación (detalle en el registro); sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
 
+### Ampliación 30 (2026-12-11): panel «Aeroespacial avanzado» en la UI
+
+- Nuevo 'ui/aero_advanced.py' integrado en OrbitPanel tras el balance de enlace: selector de 42 solvers (MoC planar/axisimétrico/conservado/diagnóstico, enlace y capa física, fatiga/estructuras/uniones, propulsión y FEM de malla frame/cercha/tet4/tet10/hex20/axisimétrico/pandeo) con formularios declarativos por firma; conversión texto→Decimal/int/tuplas en la UI y cálculo siempre en el motor (sin fórmulas en la vista salvo presets de malla editables generados desde los ejemplos de regresión).
+- Errores del motor visibles tal cual ('error: …', estado ERROR); resultado formateado desde el dataclass devuelto (campos con nombre, sin decimales inventados).
+- Tests offscreen: MoC conservado (h/req), preset de pórtico (vy analítico), error visible, e integración en OrbitPanel con la cercha preset.
+- Todo ORACULO como el motor que expone; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 31 (2026-12-11): una mini-pestaña por tipo de solver en la UI
+
+- El panel «Aeroespacial avanzado» deja el selector único agrupado: ahora es un QTabWidget con una mini-pestaña por solver (48 registrados; se corrige el «42» de la capa 30), cada una con su formulario, botón y resultado independientes (sin pisarse entre tipos). La API de tests se conserva por delegación a la página actual (`select_solver`/`calculate`/`last_result`/`_fields`).
+- Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 32 (2026-12-11): mini-pestañas por familia en el panel avanzado
+
+- El QTabWidget pasa de una pestaña por solver (48) a **ocho mini-pestañas por familia** —MoC, Enlace y BER, Shannon, Antena y Sol, Fatiga, Estructuras y uniones, Propulsión, FEM (mallas)— con selector de solver dentro de cada grupo y páginas conservadas por solver (los resultados no se pisan entre tipos).
+- Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 33 (2026-12-11): constantes de todos los planetas (registro en bodies)
+
+- Registro `PLANETS`/`ALL_BODIES` en `orbital/bodies.py`: Sol, los 8 planetas y la Luna con masa, radio medio y ecuatorial, μ pinneado convencional y procedencia por cuerpo (valores nominales NASA/JPL e IAU redondeados como se guardan; la Tierra reutiliza las constantes del repo —mu/masa/radio medio idénticos a `EARTH`— más el radio ecuatorial WGS84). Lookup insensible a mayúsculas con alias sol/luna/tierra; Plutón excluido deliberadamente (planeta enano desde 2006).
+- Validación: escapes superficiales ecuatoriales recomputados desde μ/R almacenados contra los valores conocidos de referencia (11,19 Earth, 59,5 Jupiter, 617,7 Sun… a <0,5 %) y velocidad circular terrestre 7,906 km/s. Son constantes de referencia para diseño/educación, no efemérides (las posiciones siguen viniendo de elementos como dato).
+- Todo ORACULO como datos de referencia; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 34 (2026-12-11): ala finita y turbomaquinaria media
+
+- 'finite_wing_lift_slope_per_rad' + 'finite_wing_lift_coefficient' (línea sustentadora simple, datos en grados convertidos dentro del motor): valida GATE 2025 AE Q56 (CL=0,4405, clave 0,43–0,45) — caso antes descartado por falta de entrada, ahora incorporado como evidencia adicional de AM-13/AS-01 familia aero (sin ítem nuevo).
+- 'turbomachinery_euler_specific_work_j_kg' (w = U2Vθ2 − U1Vθ1, signo declarado) y 'turbomachinery_temperature_rise_k' (ΔT0 = w/cp): media-line Euler sin pérdidas ni mapas (declarado).
+- Todo ORACULO salvo el caso GATE citado; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 35 (2026-12-11): plasticidad uniaxial de barra
+
+- 'elastoplastic_bar_stress_history': return-mapping radial 1D con endurecimiento isótropo lineal (σy(κ)=σy0+H·κ) e historia de deformación total impuesta; oráculos analíticos en tests (perfectamente plástico con fluencia inversa en el ciclo, endurecimiento resuelto por compatibilidad). Sin endurecimiento cinemático ni ablandamiento (declarado). Spec en el grupo Estructuras de la UI.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 36 (2026-12-11): palanca con brida flexible (modelo de viga declarado)
+
+- 'bolted_joint_prying_flexible': semibrida como viga de dos tramos (raíz→tornillo→borde) con muelle del tornillo k_b y rigidez rotacional de raíz k_θ como datos, contacto unilateral en el borde por conjunto activo. Límites verificados: raíz blanda + brida gruesa → factor rígido (a+b)/a y contacto activo (T = P + Q); raíz guiada → sin contacto y T = P. El spike previo en float mostró que sin rigidez rotacional en raíz no hay contacto (T = P): la rigidez de raíz es un dato del modelo, declarado en la firma. Sin precarga en este modelo (la pretensada de la capa 15 no incluye palanca) — declarado.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 37 (2026-12-11): pestaña Órbita avanzada en la UI (SGP4 + propagadores)
+
+- Nuevo grupo «Órbita avanzada» en el panel: SGP4 desde las dos líneas TLE (preset con el ejemplo ISS del propio repo, Δt = 3600 s por defecto), Edelbaum, espiral de bajo empuje, Clohessy-Wiltshire y rendezvous CW, constelación Walker y LVDT (Tschauner-Hempel numérico), todos con presets editables de los ejemplos de regresión del motor.
+- Entrada nueva `sgp4_propagate_tle_lines` (advanced_orbit): parseo TLE + propagación SGP4 en una sola llamada de enunciado.
+- OD por lotes queda fuera del panel (entradas matriciales de estaciones/medidas; el motor sigue accesible por API) — declarado.
+- Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 38 (2026-12-11): plots en el panel avanzado (MoC, deformadas, SGP4)
+
+- Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
+- Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

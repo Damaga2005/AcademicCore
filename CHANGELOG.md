@@ -1,5 +1,51 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: plots en el panel avanzado (38ª capa)
+
+- Dibujo en las páginas con plotter: contorno MoC (pared+eje), deformadas de pórtico/cercha y axisimétrico (amplificadas al 25 % del span) y trayectoria inercial SGP4 (19 puntos/90 min desde las líneas TLE).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: pestaña Órbita avanzada en la UI (37ª capa)
+
+- Grupo «Órbita avanzada» en el panel: SGP4 desde TLE (entrada nueva sgp4_propagate_tle_lines), Edelbaum, espiral de bajo empuje, CW y rendezvous, Walker y LVDT con presets de regresión. OD por lotes fuera del panel (declarado).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: palanca con brida flexible (36ª capa)
+
+- 'bolted_joint_prying_flexible': viga de brida en dos tramos con muelle de tornillo y rigidez rotacional de raíz como datos, contacto unilateral por conjunto activo; límites rígido (a+b)/a y guiado sin contacto verificados. Sin precarga en este modelo (declarado).
+- Spec en Estructuras de la UI. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: plasticidad 1D de barra (35ª capa)
+
+- 'elastoplastic_bar_stress_history': return-mapping radial con endurecimiento isótropo; validado contra ciclos analíticos (fluencia inversa incluida). Spec en Estructuras de la UI.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: ala finita y turbomaquinaria media (34ª capa)
+
+- 'finite_wing_lift_slope_per_rad'/'finite_wing_lift_coefficient' (valida GATE 2025 AE Q56: CL=0,4405 en clave 0,43-0,45) y Euler de turbomaquinaria con ΔT0=w/cp.
+- Todo ORACULO salvo el caso GATE citado: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: constantes de todos los planetas (33ª capa)
+
+- Registro en orbital/bodies.py: Sol, 8 planetas y Luna (masa, radios medio/ecuatorial, mu pinneado, procedencia); Tierra reutiliza las constantes del repo. Lookup insensible con alias sol/luna/tierra; Plutón excluido (enano).
+- Validado por escapes superficiales conocidos (<0,5 %) y consistencia exacta con EARTH. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: mini-pestañas por familia en la UI (32ª capa)
+
+- El panel avanzado agrupa los 48 solvers en 8 mini-pestañas por familia (MoC, Enlace y BER, Shannon, Antena y Sol, Fatiga, Estructuras y uniones, Propulsión, FEM) con selector dentro de cada grupo; resultados independientes por solver.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: mini-pestaña por tipo de solver en la UI (31ª capa)
+
+- El panel avanzado pasa de selector único a QTabWidget con una mini-pestaña por solver (48; se corrige el 42 de la capa 30), cada una con formulario/resultado independientes.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: panel Aeroespacial avanzado en la UI (30ª capa)
+
+- Nuevo ui/aero_advanced.py en OrbitPanel: 42 solvers de las capas 11–29 con formularios declarativos, presets de malla editables y errores del motor visibles tal cual. Sin fórmulas en la vista (solo conversión de texto y formateo del resultado).
+- Tests offscreen del panel (MoC conservado, preset de pórtico, error visible, integración en OrbitPanel).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: utilidades de enunciados GATE 2019 (29ª capa, ronda 16)
 
 - Papers EC/AE 2019 escaneados leídos por OCR; sin clave oficial accesible (portal 2019 caído, archivo sin claves 2019): ninguna validación incorporada.
