@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# datos: local-only (§19.1, D17): cifras transcritas de soluciones de examen; no se distribuye
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Auditoría de los ejercicios oficiales en los que el motor discrepa de la cifra impresa (2026-12-11).
 
 Las discrepancias siguen siendo `xfail` estrictos en sus ficheros de regla 11. No se ajusta
