@@ -1484,6 +1484,9 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 | Fibra y fotónica integrada | Guía tipo slab y bases de óptica/EM; no se identificó solver integral de fibra | Parcial / pendiente |
 | Packaging avanzado | No se identificó un dominio completo de chiplets, 2.5D/3D, HBM, TSV e integración | Pendiente |
 
+
+**Discrepancia de inventario UI/registro (revisión estática 2026-12-11):** `physics/calculadoras.py` contiene 198 entradas explícitas; `ui/physics_lab.py` enumera 53 nombres en 20 grupos; su docstring declara 189 operaciones «certificadas». No se deben tratar como métricas equivalentes. Falta reconciliar alias, rutas adicionales, tests y certificación requisito a requisito. La UI visible no enumera por sí sola el registro completo.
+
 ## 11.2 Reconciliación obligatoria con CircuitsLab C-09
 
 La matriz `CIRCUITS_MATRIX.md` contiene CI-DEV-01 a CI-DEV-41 y el catálogo C-09 continúa en PARCIAL. Sus enlaces a símbolos y pruebas no significan que todas las familias tengan oráculo independiente evaluado. Se debe conservar la propiedad del código:
