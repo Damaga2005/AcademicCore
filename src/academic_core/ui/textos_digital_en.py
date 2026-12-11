@@ -4135,6 +4135,7 @@ EN: dict[str, str] = {
     "step.valor": "Value",
     "step.valores_respuesta": "0, 1, X, Z or U",
     "step.velocidad_reproduccion": "Playback speed",
+    "svg.estilo_desconocido": "unknown symbol style: {v} (iec or ansi)",
     "svg.mas_elementos": "more than {MAX_ELEMENTOS} elements",
     "truth.circuito_tiene_salidas_tabla": "The circuit has {v} outputs; the table shows the first ({v2}).",
     "truth.columnas_intermedias": "Intermediate columns",

@@ -14,6 +14,13 @@ y verticales, puntos de unión y anillos (burbujas). Aquí se **interpreta**:
    dos (una «T» o un codo) o donde hay un punto de unión; dos cables que se cruzan sin punto
    **no** se unen. Un extremo junto al lado izquierdo de un marco es una entrada; junto al
    derecho (o a su burbuja), la salida.
+   **Puertas de forma distintiva (ANSI/IEEE 91, corte 6).** La visión da la forma de cada
+   región cerrada en enteros (perfil de alturas por columnas, fondo cóncavo, arco detrás);
+   :func:`simbolo_por_perfil` la clasifica: AND (fondo recto, techo plano y frente curvo),
+   OR (fondo cóncavo y punta), XOR (la OR con el arco detrás), NOT/buffer (triángulo). Solo
+   dibujadas de izquierda a derecha. **Rótulos**: un nombre suelto (sin recuadro) al lado del
+   extremo libre de un cable es un terminal; con una raya encima (``Ā``) la entrada llega
+   negada y se lee como ``NOT(A)``; un mismo nombre de entrada puede repetirse.
 3. **Comprobaciones** (falla cerrado: sin expresión y con el motivo): cada red con un solo
    origen, cada puerta con el número de entradas que admite, sin realimentación (solo
    combinacional), y ningún marco sin entender.
@@ -43,7 +50,14 @@ from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 
 TEXTOS = {
-    "dd.esquema.sin_marcos": "no se ha encontrado ninguna puerta ni terminal dibujado en un rectángulo",
+    "dd.esquema.sin_marcos": "no se ha encontrado ninguna puerta (ni en rectángulo ni de forma distintiva) ni terminal",
+    "dd.esquema.cuerpo_sin_entender": "no se entiende la forma de ({x}, {y}): no es una puerta AND, OR, XOR ni NOT",
+    "dd.esquema.rotulo_sin_entender": "no se entiende el nombre «{t}» de ({x}, {y})",
+    "dd.esquema.entrada_negada": "la entrada «{t}» lleva una raya encima: se lee como NOT({t})",
+    "dd.esquema.salida_negada": "la salida «{t}» lleva una raya encima: no se admite",
+    "dd.esquema.dos_nombres_red": "una red tiene dos nombres de entrada distintos: {v}",
+"dd.esquema.salida_dudosa": "a la salida de la puerta de ({x}, {y}) hay algo que no es un cable ni una burbuja clara: no se sabe si está negada",
+    "dd.esquema.terminal_varios_cables": "al terminal «{t}» llegan {n} cables distintos",
     "dd.esquema.marco_sin_entender": "no se entiende el rectángulo de ({x}, {y}): ni símbolo de puerta ni nombre",
     "dd.esquema.simbolo_dudoso": "el símbolo de ({x}, {y}) parece «{forma}» por su forma y el OCR leyó «{ocr}»",
     "dd.esquema.dos_origenes": "una red tiene {n} salidas que la mueven: {v}",
@@ -73,6 +87,10 @@ UNA_ENTRADA = ("BUF", "NOT")
 GROSOR_MINIMO = 2
 
 _NOMBRE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+#: un rótulo: el nombre y, si acaso, sus argumentos («F(A,B,C,D)», «H(A,B)»)
+_ROTULO = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)(\([A-Za-z0-9_,]*\))?$")
+#: columnas del perfil, en milésimas del ancho (las mismas que mide la visión)
+FRACCIONES = (30, 100, 200, 300, 400, 500, 600, 700, 800, 900, 970)
 
 
 @dataclass(frozen=True)
@@ -92,6 +110,39 @@ class MarcoE:
     texto: str
     confianza: int               # % entero
     simbolos: tuple[SimboloE, ...]
+
+
+@dataclass(frozen=True)
+class FormaE:
+    """Forma de una región cerrada, en milésimas (ver ``vision_esquema.Forma``)."""
+    ancho: int
+    alto: int
+    perfil: tuple[int, ...]
+    centros: tuple[int, ...]
+    tramos: int
+    fondo: int
+
+
+@dataclass(frozen=True)
+class CuerpoE:
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+    forma: FormaE
+    arco: bool
+    salida_alta: int = 0         # px de tinta junto a la punta sin burbuja reconocida
+
+
+@dataclass(frozen=True)
+class RotuloE:
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+    texto: str
+    confianza: int               # % entero
+    raya: bool
 
 
 @dataclass(frozen=True)
@@ -160,6 +211,33 @@ def simbolo_por_forma(simbolos: Sequence[SimboloE]) -> str | None:
     return None
 
 
+def _decrece(p: Sequence[int], desde: int, tol: int = 30) -> bool:
+    return all(p[i + 1] <= p[i] + tol for i in range(desde, len(p) - 1))
+
+
+def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
+    """«&», «≥1», «=1», «1» o ``None`` por la forma de una región cerrada de una puerta
+    ANSI dibujada de izquierda a derecha (umbrales medidos en los dibujos de la app, en MIT
+    6.004 y en una tabla de símbolos; documentados en la matriz DL-11 §1.6)."""
+    p, c = f.perfil, f.centros
+    if len(p) != len(FRACCIONES) or len(c) != len(FRACCIONES) or f.alto <= 0:
+        return None
+    if abs(c[-1] - 500) > 120 or abs(c[len(c) // 2] - 500) > 120:
+        return None                       # la punta y el centro, a media altura
+    if f.fondo <= 40:
+        if p[0] >= 850 and min(p[1:5]) >= 850 and p[-1] <= 560 and _decrece(p, 4) \
+                and p[-2] < p[-3] - 50 and p[-1] < p[-2] - 50:
+            return "&"                    # techo plano y frente curvo
+        if p[0] >= 700 and all(abs(p[i] - p[0] * (1000 - FRACCIONES[i]) // (1000 - FRACCIONES[0])) <= 120
+                               for i in range(1, len(p))):
+            return "1"                    # triángulo
+        return None
+    if 50 <= f.fondo <= 400 and min(p[2:6]) >= 750 and p[-1] <= 450 and _decrece(p, 3) \
+            and p[-2] <= p[-4] - 100:
+        return "=1" if arco else "≥1"     # fondo cóncavo y punta
+    return None
+
+
 def _simbolo_ocr(texto: str) -> str | None:
     t = texto.replace(" ", "")
     if t in ("&", "&1"):
@@ -201,28 +279,57 @@ def _hay_punto(puntos, x: int, y: int) -> bool:
     return any(abs(px - x) <= r and abs(py - y) <= r for px, py, r in puntos)
 
 
-def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int) -> bool:
+def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, int, int] = (0, 0, 0, 0)) -> bool:
+    """Una «T» o un codo: el extremo de uno toca al otro. ``rebasa``: cuánto puede pasarse
+    cada extremo (izquierdo y derecho de ``h``, de arriba y de abajo de ``v``): un punto de
+    unión que la visión no reconoció alarga el tramo (medido en MIT 6.004 con un punto
+    pequeño); solo se da a un extremo **libre**, que no acaba en otro cable."""
     x, y = v.x0, h.y0
     if not (h.x0 - t <= x <= h.x1 + t and v.y0 - t <= y <= v.y1 + t):
         return False
-    en_extremo = (_cerca(x, h.x0, t) or _cerca(x, h.x1, t) or _cerca(y, v.y0, t) or _cerca(y, v.y1, t))
+    r0, r1, r2, r3 = (max(t, r) for r in rebasa)
+    en_extremo = (h.x0 - t <= x <= h.x0 + r0 or h.x1 - r1 <= x <= h.x1 + t
+                  or v.y0 - t <= y <= v.y0 + r2 or v.y1 - r3 <= y <= v.y1 + t)
     return en_extremo or _hay_punto(puntos, x, y)
 
 
-def _redes(segmentos: Sequence[SegmentoE], puntos, t: int) -> _Union:
+def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = None,
+           rebasa: int = 0, cajas: Sequence[tuple[int, int, int, int]] = ()) -> _Union:
+    """Redes por unión de tramos. Dos tramos en la misma línea se unen si entre ellos queda
+    como mucho ``hueco`` (un trazo roto de un dibujo de baja resolución: medido en MIT 6.004,
+    «A -—», 6 px con trazo de 3), si los dos extremos que se miran son libres. Un extremo junto a una caja (``cajas``: puertas,
+    terminales) acaba en un pin: no es libre y no puede rebasar."""
+    hueco = t if hueco is None else hueco
     u = _Union(len(segmentos))
+    libre: list[tuple[bool, bool]] = []
+    for i, a in enumerate(segmentos):
+        libre.append(tuple(not any(
+            j != i and o.x0 - t <= x <= o.x1 + t and o.y0 - t <= y <= o.y1 + t
+            for j, o in enumerate(segmentos)) and not any(
+            x0 - 2 * t <= x <= x1 + 2 * t and y0 - t <= y <= y1 + t for x0, y0, x1, y1 in cajas)
+            for x, y in _extremos(a)))
+    reb = [tuple(rebasa if li else 0 for li in lib) for lib in libre]
+
+    def en_linea(a0: int, a1: int, b0: int, b1: int, i: int, j: int) -> bool:
+        # se tocan, o los dos extremos que se miran son libres y el hueco es pequeño
+        if a0 <= b1 + t and b0 <= a1 + t:
+            return True
+        if a1 < b0:
+            return libre[i][1] and libre[j][0] and b0 - a1 <= hueco
+        return libre[j][1] and libre[i][0] and a0 - b1 <= hueco
+
     for i, a in enumerate(segmentos):
         for j in range(i + 1, len(segmentos)):
             b = segmentos[j]
             ha, hb = _horizontal(a), _horizontal(b)
             if ha and not hb:
-                ok = _unidos(a, b, puntos, t)
+                ok = _unidos(a, b, puntos, t, (*reb[i], *reb[j]))
             elif hb and not ha:
-                ok = _unidos(b, a, puntos, t)
-            elif ha:     # dos horizontales en la misma línea que se tocan
-                ok = _cerca(a.y0, b.y0, t // 2) and a.x0 <= b.x1 + t and b.x0 <= a.x1 + t
+                ok = _unidos(b, a, puntos, t, (*reb[j], *reb[i]))
+            elif ha:     # dos horizontales en la misma línea
+                ok = _cerca(a.y0, b.y0, t // 2) and en_linea(a.x0, a.x1, b.x0, b.x1, i, j)
             else:
-                ok = _cerca(a.x0, b.x0, t // 2) and a.y0 <= b.y1 + t and b.y0 <= a.y1 + t
+                ok = _cerca(a.x0, b.x0, t // 2) and en_linea(a.y0, a.y1, b.y0, b.y1, i, j)
             if ok:
                 u.une(i, j)
     return u
@@ -232,25 +339,52 @@ def _extremos(s: SegmentoE) -> tuple[tuple[int, int], tuple[int, int]]:
     return (s.x0, s.y0), (s.x1, s.y1)
 
 
+def _extremos_libres(segmentos: Sequence[SegmentoE], t: int) -> dict[tuple[int, int], tuple[int, int]]:
+    """``(segmento, lado) → punto`` de los extremos de cables horizontales que no tocan
+    ningún otro segmento."""
+    out = {}
+    for i, s in enumerate(segmentos):
+        if s.y0 != s.y1:
+            continue
+        for lado, (x, y) in enumerate(_extremos(s)):
+            toca = any(j != i and o.x0 - t <= x <= o.x1 + t and o.y0 - t <= y <= o.y1 + t
+                       for j, o in enumerate(segmentos))
+            if not toca:
+                out[(i, lado)] = (x, y)
+    return out
+
+
 # -- 3. lectura -------------------------------------------------------------------------------
+
+@dataclass
+class _Elem:
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+    clase: str                   # "puerta" o "terminal"
+    valor: str                   # símbolo o nombre
+    tipo: str                    # "marco", "cuerpo" o "rotulo"
+    negado: bool = False         # rótulo con raya encima
+    dudoso: bool = False
+
 
 def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                  puntos: Sequence[tuple[int, int, int]], anillos: Sequence[tuple[int, int, int]],
-                 grosor: int, *, umbral: int = 0) -> LecturaEsquema:
+                 grosor: int, *, umbral: int = 0, cuerpos: Sequence[CuerpoE] = (),
+                 rotulos: Sequence[RotuloE] = ()) -> LecturaEsquema:
     """Interpreta la geometría. Un terminal cuyo nombre leyó el OCR con menos de ``umbral``
     % de confianza queda dudoso (el símbolo de una puerta lo decide la forma)."""
     g = max(1, grosor)
     t = 3 * g
-    if not marcos:
+    if not marcos and not cuerpos:
         return LecturaEsquema(error=_m("dd.esquema.sin_marcos"))
     if g < GROSOR_MINIMO:
         # por debajo no se ha medido: la burbuja se cierra en un punto y no se distingue
         return LecturaEsquema(error=_m("dd.esquema.trazo_fino", g=g))
-    marcos = sorted(marcos, key=lambda mc: (mc.x0, mc.y0))
     dudosas: list[str] = []
-    dudosos: set[int] = set()                 # índices de marco con forma y OCR distintos
-    clases: list[tuple[str, str]] = []        # ("puerta", símbolo) o ("terminal", nombre)
-    for k, mc in enumerate(marcos):
+    elems: list[_Elem] = []
+    for mc in marcos:
         forma = simbolo_por_forma(mc.simbolos)
         ocr = _simbolo_ocr(mc.texto)
         # una letra con agujeros (A, B, D…) tiene la forma de «&»: si el OCR lee un nombre,
@@ -259,83 +393,151 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         if forma == "&" and ocr is None and _NOMBRE.match(mc.texto):
             forma = None
         if forma is not None:
+            dudoso = False
             # Tesseract no conoce «≥»: lee «=1» en un «≥1»; esa pareja la decide la forma
             if ocr is not None and ocr != forma and {ocr, forma} != {"=1", "≥1"}:
                 dudosas.append(_m("dd.esquema.simbolo_dudoso", x=mc.x0, y=mc.y0, forma=forma, ocr=mc.texto))
-                dudosos.add(k)
-            clases.append(("puerta", forma))
+                dudoso = True
+            elems.append(_Elem(mc.x0, mc.y0, mc.x1, mc.y1, "puerta", forma, "marco", dudoso=dudoso))
         elif _NOMBRE.match(mc.texto) and ocr is None:
-            clases.append(("terminal", mc.texto))
+            elems.append(_Elem(mc.x0, mc.y0, mc.x1, mc.y1, "terminal", mc.texto, "marco"))
             if mc.confianza < umbral:
                 dudosas.append(_m("dd.esquema.nombre_dudoso", t=mc.texto, p=mc.confianza))
         else:
             return LecturaEsquema(error=_m("dd.esquema.marco_sin_entender", x=mc.x0, y=mc.y0),
                                   dudosas=tuple(dudosas))
+    for cu in cuerpos:
+        sim = simbolo_por_perfil(cu.forma, cu.arco)
+        if sim is None:
+            return LecturaEsquema(error=_m("dd.esquema.cuerpo_sin_entender", x=cu.x0, y=cu.y0),
+                                  dudosas=tuple(dudosas))
+        if cu.salida_alta > 2 * g + 2:
+            # una burbuja que no se ha reconocido haría leer NAND como AND sin aviso
+            return LecturaEsquema(error=_m("dd.esquema.salida_dudosa", x=cu.x0, y=cu.y0),
+                                  dudosas=tuple(dudosas))
+        elems.append(_Elem(cu.x0, cu.y0, cu.x1, cu.y1, "puerta", sim, "cuerpo"))
+    elems.sort(key=lambda e: (e.x0, e.y0))
+    # rótulos: solo los que están junto al extremo **libre** (que no toca otro cable) de un
+    # cable horizontal; un codo o una «T» cerca de un nombre no es su cable (medido: la
+    # salida de una puerta que doblaba junto a «Y» se tomaba por el cable de «Y»)
+    libres = _extremos_libres(segmentos, 2 * g + 1)
+    for ro in rotulos:
+        alto = max(1, ro.y1 - ro.y0)
+        hueco = max(t, 2 * alto)
+        junto = any(ro.y0 - g <= y <= ro.y1 + g
+                    and ((lado == 0 and ro.x1 - g <= x <= ro.x1 + hueco)
+                         or (lado == 1 and ro.x0 - hueco <= x <= ro.x0 + g))
+                    for (i, lado), (x, y) in libres.items())
+        if not junto or not ro.texto:
+            continue                      # (un trozo de trazo sin letras no es un nombre)
+        mr = _ROTULO.match(ro.texto)
+        if mr is None:
+            return LecturaEsquema(error=_m("dd.esquema.rotulo_sin_entender", t=ro.texto, x=ro.x0, y=ro.y0),
+                                  dudosas=tuple(dudosas))
+        elems.append(_Elem(ro.x0, ro.y0, ro.x1, ro.y1, "terminal", mr.group(1), "rotulo", ro.raya))
+        if ro.confianza < umbral:
+            dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
     # burbujas: a la derecha de una puerta (salida negada) o a la izquierda (no se admite)
-    negada = [False] * len(marcos)
+    negada = [False] * len(elems)
     for ax, ay, r in anillos:
-        for k, mc in enumerate(marcos):
-            if not mc.y0 <= ay <= mc.y1:
+        for k, el in enumerate(elems):
+            if el.tipo == "rotulo" or not el.y0 <= ay <= el.y1:
                 continue
-            if _cerca(ax, mc.x1, r + t):
+            if _cerca(ax, el.x1, r + t):
                 negada[k] = True
-            elif _cerca(ax, mc.x0, r + t) and clases[k][0] == "puerta":
-                return LecturaEsquema(error=_m("dd.esquema.burbuja_entrada", x=mc.x0, y=mc.y0))
-    u = _redes(segmentos, puntos, g // 2 + 2)
-    # pines: extremo de un segmento junto a un lado del marco
-    entradas_de: dict[int, list[tuple[int, int]]] = {}      # marco → [(y, red)]
+            elif _cerca(ax, el.x0, r + t) and el.clase == "puerta":
+                return LecturaEsquema(error=_m("dd.esquema.burbuja_entrada", x=el.x0, y=el.y0))
+    u = _redes(segmentos, puntos, g // 2 + 2, 2 * g + 1, 3 * g,
+               [(el.x0, el.y0, el.x1, el.y1) for el in elems if el.tipo != "rotulo"])
+    # pines: extremo de un segmento junto a un lado del elemento
+    entradas_de: dict[int, list[tuple[int, int]]] = {}      # elemento → [(y, red)]
     salida_de: dict[int, set[int]] = {}
     for i, s in enumerate(segmentos):
-        for x, y in _extremos(s):
-            for k, mc in enumerate(marcos):
-                if not mc.y0 - g <= y <= mc.y1 + g:
+        horizontal = s.y0 == s.y1
+        for lado, (x, y) in enumerate(_extremos(s)):
+            for k, el in enumerate(elems):
+                if not el.y0 - g <= y <= el.y1 + g:
                     continue
-                derecha = mc.x1 + (2 * max((r for ax, ay, r in anillos
-                                             if _cerca(ax, mc.x1, r + t) and mc.y0 <= ay <= mc.y1),
+                if el.tipo == "rotulo":
+                    hueco = max(t, 2 * max(1, el.y1 - el.y0))
+                    if (i, lado) not in libres:
+                        continue
+                    if horizontal and lado == 0 and el.x1 - g <= x <= el.x1 + hueco:
+                        salida_de.setdefault(k, set()).add(u.raiz(i))
+                    elif horizontal and lado == 1 and el.x0 - hueco <= x <= el.x0 + g:
+                        entradas_de.setdefault(k, []).append((y, u.raiz(i)))
+                    continue
+                derecha = el.x1 + (2 * max((r for ax, ay, r in anillos
+                                             if _cerca(ax, el.x1, r + t) and el.y0 <= ay <= el.y1),
                                             default=0))
-                if mc.x0 - t <= x <= mc.x0 + g:
+                if el.x0 - t <= x <= el.x0 + g:
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
-                elif mc.x1 - g <= x <= derecha + t:
+                elif el.x1 - g <= x <= derecha + t:
                     salida_de.setdefault(k, set()).add(u.raiz(i))
     # nombres
     nombres: list[str] = []
     n_puerta = 0
     vistos: set[str] = set()
-    for k, (clase, valor) in enumerate(clases):
-        if clase == "puerta":
+    for el in elems:
+        if el.clase == "puerta":
             n_puerta += 1
             nombres.append(f"G{n_puerta}")
         else:
-            if valor in vistos:
-                return LecturaEsquema(error=_m("dd.esquema.nombre_repetido", t=valor))
-            vistos.add(valor)
-            nombres.append(valor)
+            if el.tipo == "marco" and el.valor in vistos:
+                return LecturaEsquema(error=_m("dd.esquema.nombre_repetido", t=el.valor))
+            vistos.add(el.valor)
+            nombres.append(el.valor)
     # un terminal llamado como una puerta (G1…) haría ambigua la lista
-    for clase, valor in clases:
-        if clase == "terminal" and nombres.count(valor) > 1:
-            return LecturaEsquema(error=_m("dd.esquema.nombre_repetido", t=valor))
+    puertas_n = {nombres[k] for k, el in enumerate(elems) if el.clase == "puerta"}
+    for el in elems:
+        if el.clase == "terminal" and el.valor in puertas_n:
+            return LecturaEsquema(error=_m("dd.esquema.nombre_repetido", t=el.valor))
+    entradas_term: list[str] = []
+    salidas_term: list[tuple[str, int]] = []
+    avisos: list[str] = []
+    negadas: dict[str, str] = {}             # entrada con raya → puerta NOT implícita
+    for k, el in enumerate(elems):
+        if el.clase != "terminal":
+            continue
+        izq, der = entradas_de.get(k, []), salida_de.get(k, set())
+        if izq and der:
+            return LecturaEsquema(error=_m("dd.esquema.terminal_dos_lados", t=el.valor))
+        if len(der) > 1 or len({red for _y, red in izq}) > 1:
+            return LecturaEsquema(error=_m("dd.esquema.terminal_varios_cables", t=el.valor,
+                                           n=max(len(der), len({red for _y, red in izq}))))
+        if der:
+            if el.valor not in entradas_term:
+                entradas_term.append(el.valor)
+            if el.negado:
+                if el.valor not in negadas:
+                    n_puerta += 1
+                    negadas[el.valor] = f"G{n_puerta}"
+                    avisos.append(_m("dd.esquema.entrada_negada", t=el.valor))
+                nombres[k] = negadas[el.valor]
+        elif izq:
+            if el.negado:
+                return LecturaEsquema(error=_m("dd.esquema.salida_negada", t=el.valor))
+            if any(n == el.valor for n, _k in salidas_term):
+                return LecturaEsquema(error=_m("dd.esquema.nombre_repetido", t=el.valor))
+            salidas_term.append((el.valor, k))
+        elif el.tipo == "marco":
+            avisos.append(_m("dd.esquema.entrada_sin_usar", t=el.valor))
+    for nombre, _k in salidas_term:
+        if nombre in entradas_term:
+            return LecturaEsquema(error=_m("dd.esquema.nombre_repetido", t=nombre))
     # quién mueve cada red
     origen: dict[int, list[int]] = {}
     for k, redes in salida_de.items():
         for red in redes:
             origen.setdefault(red, []).append(k)
-    entradas_term: list[str] = []
-    salidas_term: list[tuple[str, int]] = []
-    avisos: list[str] = []
-    for k, (clase, valor) in enumerate(clases):
-        if clase != "terminal":
-            continue
-        izq, der = entradas_de.get(k, []), salida_de.get(k, set())
-        if izq and der:
-            return LecturaEsquema(error=_m("dd.esquema.terminal_dos_lados", t=valor))
-        if der:
-            entradas_term.append(valor)
-        elif izq:
-            salidas_term.append((valor, k))
-        else:
-            avisos.append(_m("dd.esquema.entrada_sin_usar", t=valor))
     for red, ks in origen.items():
         if len(ks) > 1:
+            if all(elems[k].tipo == "rotulo" for k in ks):
+                distintos = sorted({nombres[k] for k in ks})
+                if len(distintos) == 1:
+                    origen[red] = ks[:1]          # el mismo rótulo de entrada, repetido
+                    continue
+                return LecturaEsquema(error=_m("dd.esquema.dos_nombres_red", v=", ".join(distintos)))
             return LecturaEsquema(error=_m("dd.esquema.dos_origenes", n=len(ks),
                                            v=", ".join(nombres[k] for k in ks)))
 
@@ -343,11 +545,11 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         ks = origen.get(red)
         return nombres[ks[0]] if ks else None
 
-    puertas: list[PuertaLeida] = []
-    for k, (clase, valor) in enumerate(clases):
-        if clase != "puerta":
+    puertas: list[PuertaLeida] = [PuertaLeida(gn, "NOT", (v,)) for v, gn in negadas.items()]
+    for k, el in enumerate(elems):
+        if el.clase != "puerta":
             continue
-        tipo = TIPOS[(valor, negada[k])]
+        tipo = TIPOS[(el.valor, negada[k])]
         pines = sorted(entradas_de.get(k, []))
         redes_vistas: list[int] = []
         for _y, red in pines:
@@ -362,9 +564,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         n = len(fuentes)
         if (tipo in UNA_ENTRADA and n != 1) or (tipo not in UNA_ENTRADA and n < 2):
             return LecturaEsquema(error=_m("dd.esquema.entradas_puerta", g=nombres[k], tipo=tipo, n=n))
-        mc = marcos[k]
-        puertas.append(PuertaLeida(nombres[k], tipo, tuple(fuentes), (mc.x0, mc.y0, mc.x1, mc.y1),
-                                   dudosa=k in dudosos))
+        puertas.append(PuertaLeida(nombres[k], tipo, tuple(fuentes), (el.x0, el.y0, el.x1, el.y1),
+                                   dudosa=el.dudoso))
     salidas = []
     for nombre, k in salidas_term:
         red = entradas_de[k][0][1]

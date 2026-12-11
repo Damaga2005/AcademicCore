@@ -298,7 +298,8 @@ class LogicAnalyzerPanel(QWidget):
         self.secuencial.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.secuencial, TX.t("pestana.secuencial"))
         from academic_core.ui.digital_intercambio_view import DigitalIntercambioView
-        self.intercambio = DigitalIntercambioView(diseno=lambda: self.editor.canvas.design)
+        self.intercambio = DigitalIntercambioView(diseno=lambda: self.editor.canvas.design,
+                                                  estilo=lambda: self.editor.style.currentData())
         self.intercambio.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.intercambio, TX.t("pestana.intercambio"))
         from academic_core.ui.digital_desde_imagen_view import DigitalDesdeImagenView

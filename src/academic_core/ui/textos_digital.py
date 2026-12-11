@@ -1088,6 +1088,7 @@ _FRASES: dict[str, str] = {
     "seq.salida": "Salida {v}",
     "seq.salida_2": "Salida ({v})",
     "step.no_son_redes_circuito": "✘ no son redes del circuito: ",
+    "svg.estilo_desconocido": "estilo de símbolos desconocido: {v} (se admite iec o ansi)",
     "svg.mas_elementos": "más de {MAX_ELEMENTOS} elementos",
 }
 ES.update(_FRASES)

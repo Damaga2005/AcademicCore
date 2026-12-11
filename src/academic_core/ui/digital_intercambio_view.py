@@ -58,9 +58,10 @@ class DigitalIntercambioView(QWidget):
     #: un circuito importado que pasa al editor
     abrir_en_editor = Signal(object)
 
-    def __init__(self, parent=None, diseno=None):
+    def __init__(self, parent=None, diseno=None, estilo=None):
         super().__init__(parent)
         self._diseno = diseno            # callable → DigitalDesign del editor
+        self._estilo = estilo or (lambda: "iec")   # callable → estilo de símbolos del editor
         self._tabla = None
         mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
         lay = QVBoxLayout(self)
@@ -204,6 +205,7 @@ class DigitalIntercambioView(QWidget):
         """El circuito del editor en ``formato``; lanza el error si no se puede."""
         formato = formato or self.fmt_out.currentData()
         d = self._diseno()
+        estilo = self._estilo()          # la imagen con los símbolos que se ven en el editor
         if formato == "blif":
             return I.diseno_a_blif(d)
         if formato in ("pla", "csv"):
@@ -212,19 +214,19 @@ class DigitalIntercambioView(QWidget):
         if formato == "svg":       # con el diseño incrustado (DL-11, opción E)
             from academic_core.application.digital_marca_imagen import incrustar_svg
             from academic_core.ui.digital_svg import esquema_svg
-            return incrustar_svg(esquema_svg(d), d)
+            return incrustar_svg(esquema_svg(d, estilo=estilo), d)
         if formato == "png":
             from academic_core.application.digital_marca_imagen import incrustar_png
             from academic_core.ui.digital_imagen import esquema_png
-            return incrustar_png(esquema_png(d), d)
+            return incrustar_png(esquema_png(d, estilo=estilo), d)
         if formato == "pdf":
             from academic_core.ui.digital_imagen import esquema_pdf
-            return esquema_pdf(d)
+            return esquema_pdf(d, estilo=estilo)
         if formato in ("md", "tex"):
             return informe(d, formato, "esquema.svg" if formato == "md" else "esquema.pdf", TX.mensaje)
         if formato == "html":
             from academic_core.ui.digital_svg import esquema_svg
-            return informe(d, "html", esquema_svg(d), TX.mensaje)
+            return informe(d, "html", esquema_svg(d, estilo=estilo), TX.mensaje)
         if formato == "informe_pdf":
             from academic_core.ui.digital_informe_pdf import informe_pdf
             return informe_pdf(d)

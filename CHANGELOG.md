@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-11 corte 6: puertas ANSI desde imagen y exportación ANSI
+
+- «Desde imagen» lee también esquemas con puertas **ANSI de forma distintiva** (AND, OR, XOR, NOT y sus negadas con burbuja) y nombres sueltos junto al extremo libre de un cable; un nombre con raya encima (`Ā`) se lee como `NOT(A)` con aviso. La visión mide la forma de cada hueco cerrado (perfil de altura y fondo, en enteros) y el dominio decide (`simbolo_por_perfil`); lo que no encaja falla cerrado, igual que una salida con algo que podría ser una burbuja sin reconocer. A petición del usuario, con su tabla de símbolos (medida en local, no subida).
+- Exportación SVG/PNG/PDF/HTML con símbolos ANSI (`estilo="ansi"`); «Importar / Exportar» usa el estilo elegido en el editor.
+- Medido en 30 esquemas sintéticos ANSI a 5 escalas: de 9 a 29 exactos, 0 silenciosos y 0 marcados mal; IEC igual o mejor que en el corte 5 (1,75: 0 marcados mal; 3: 22 exactos). Validación oficial MIT 6.004: **2 esquemas, 1 coincide y 1 discrepa** (misma tabla, nombre «A» leído «fa», marcado); las reglas se ajustaron midiendo sobre esos dos recortes. Pruebas: `test_dl11_esquema_ansi.py` (nuevo, 39), `test_dl11_esquema_imagen.py` (los dos estilos). Matriz: `docs/labs/DIGITAL_DL11_MATRIX.md` §1.6, §3.3.
+- Arreglado durante la medida (con su prueba): un cable detrás de una NOR leído como arco de XNOR, una NAND con trazo fino leída AND, un nombre de salida pegado a un codo, todos sin aviso; dos redes de un canal estrecho unidas al saltar huecos en línea.
+
 ## 2026-12-11 - Diseño Digital, DL-11 corte 5 y DL-13 corte 25 (cont.): esquemas de puertas desde imagen y Karnaugh en un hilo
 
 - «Desde imagen» lee esquemas de puertas con símbolos IEC en rectángulos (`&`, `≥1`, `=1`, `1`, burbuja de negación) y terminales recuadrados, como los que exporta la app. Geometría genérica en `infrastructure/vision_esquema.py` (marcos, tramos, puntos de unión, burbujas, OCR del rótulo); interpretación en `domain/digital/lectura_esquema.py` (redes por unión de tramos, un cruce sin punto no conecta). El borrador es una lista editable (`G1 = NAND(A, B)`, `Y = G1`); va al Álgebra, a Karnaugh o al editor con las mismas puertas. Falla cerrado: símbolo desconocido, red con dos orígenes, aridad imposible, trazo de menos de 2 px, nombre repetido.

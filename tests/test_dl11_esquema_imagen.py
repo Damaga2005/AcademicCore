@@ -10,8 +10,11 @@ Se cuentan: exactos sin marca, marcados para revisar, fallos cerrados (sin expre
 motivo) y **errores silenciosos** (expresión distinta, o nombres distintos, sin marca). Lo
 único que se exige es **cero silenciosos**; no hay umbral de acierto (§13).
 
-Alcance de lo medido: solo el estilo de esta app (símbolos IEC en rectángulos, terminales
-recuadrados), en imagen limpia; no fotos, no manuscrito, no símbolos ANSI (curvos).
+Alcance de lo medido: los dos estilos de exportación de esta app, IEC (símbolos en
+rectángulos, terminales recuadrados) y, desde el corte 6, ANSI (formas distintivas,
+nombres sueltos), en imagen limpia; no fotos, no manuscrito, no otros dibujantes. El lector
+ANSI y el exportador ANSI son de la misma app: que se entiendan no prueba que se lean los
+dibujos de otros (eso lo miden los recortes oficiales y la tabla de símbolos, §1.6).
 """
 from __future__ import annotations
 
@@ -82,8 +85,9 @@ def _clase(r, d, ins) -> str:
     return "marcado_mal" if lec.dudosas else "silencioso"
 
 
+@pytest.mark.parametrize("estilo", ["iec", "ansi"])
 @pytest.mark.parametrize("escala", [1.5, 1.75, 2.0, 2.5, 3.0])
-def test_esquemas_exportados_sin_errores_silenciosos(qapp, escala):
+def test_esquemas_exportados_sin_errores_silenciosos(qapp, escala, estilo):
     _hace_falta()
     from academic_core.application import digital_lectura_imagen as LI
     from academic_core.ui.digital_imagen import esquema_png
@@ -91,26 +95,27 @@ def test_esquemas_exportados_sin_errores_silenciosos(qapp, escala):
     malos = []
     for s in range(N):
         d, ins = _circuito(s)
-        r = LI.leer_imagen(_sin_marca(esquema_png(d, escala)), "esquema")
+        r = LI.leer_imagen(_sin_marca(esquema_png(d, escala, estilo)), "esquema")
         assert isinstance(r, LI.BorradorEsquema)
         c = _clase(r, d, ins)
         cuenta[c] += 1
         if c in ("silencioso", "marcado_mal", "cerrado"):
             malos.append((s, c, r.lectura.error or r.texto))
-    print(f"\nescala {escala}: {cuenta}")
+    print(f"\n{estilo} escala {escala}: {cuenta}")
     for m in malos:
         print("  ", m)
     assert cuenta["silencioso"] == 0, malos
 
 
-def test_lo_leido_abre_en_el_editor_con_la_misma_funcion(qapp):
+@pytest.mark.parametrize("estilo", ["iec", "ansi"])
+def test_lo_leido_abre_en_el_editor_con_la_misma_funcion(qapp, estilo):
     _hace_falta()
     from academic_core.application import digital_lectura_imagen as LI
     from academic_core.ui.digital_imagen import esquema_png
     hechos = 0
     for s in range(N):
         d, ins = _circuito(s)
-        r = LI.leer_imagen(_sin_marca(esquema_png(d, 2.0)), "esquema")
+        r = LI.leer_imagen(_sin_marca(esquema_png(d, 2.0, estilo)), "esquema")
         if r.lectura.error is not None or _clase(r, d, ins) != "exacto":
             continue
         d2 = LI.esquema_a_diseno(LI.confirmar_esquema(r.texto))

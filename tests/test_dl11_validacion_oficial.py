@@ -363,27 +363,57 @@ def test_recuento_mapas():
             f"soporte {len(MAPAS_SIN_SOPORTE)}; fuera del alcance {len(MAPAS_FUERA)}") in sec
 
 
-# -- esquemas de puertas (DL-11 corte 5) ------------------------------------------------------
+# -- esquemas de puertas (DL-11 cortes 5 y 6) -------------------------------------------------
 #
 # Los únicos esquemas con solución oficial que hay en estos PDF (tutorial 4, problemas 1 y
-# 2.A) están dibujados con símbolos **ANSI** (formas curvas, sombreadas); el motor lee solo
-# los IEC en rectángulos. Están en el alcance de «esquema desde imagen», así que cuentan
-# como **sin soporte** (no resueltos por el motor) y se exige que fallen cerrados.
-# (id, pdf, página, zona, respuesta oficial, por qué no)
-ESQUEMAS_SIN_SOPORTE = [
-    ("t04-p2-p1", "t04", 2, (380, 370, 1320, 770),
-     "H: 00→1, 01→1, 10→0, 11→1 (y H = A'B' + A'B + AB)", "símbolos ANSI"),
-    ("t04-p3-p2a", "t04", 3, (50, 1430, 610, 1910),
-     "F(A,B,C,D) = A'B + AC'D + AB'C", "símbolos ANSI sombreados"),
+# 2.A) están dibujados con símbolos **ANSI** (formas curvas; el segundo, sombreado y con
+# nombres con raya encima). Desde el corte 6 el motor lee ANSI: la prueba solo transcribe la
+# respuesta oficial (tabla o expresión) y compara la función de la salida que da el motor,
+# con los **nombres** oficiales de las entradas, sobre todas las combinaciones.
+# (id, pdf, página, zona, salida, entradas oficiales, respuesta oficial)
+ESQUEMAS = [
+    ("t04-p2-p1", "t04", 2, (380, 370, 1320, 770), "H", ("A", "B"),
+     {(0, 0): 1, (0, 1): 1, (1, 0): 0, (1, 1): 1}),
+    ("t04-p3-p2a", "t04", 3, (50, 1430, 610, 1910), "F", ("A", "B", "C", "D"),
+     "A'B + AC'D + AB'C"),
 ]
+#: discrepancias conocidas (se cuentan aparte; ``xfail`` estricto: si se arreglan, la prueba
+#: lo dice)
+ESQUEMAS_DISCREPAN = {
+    "t04-p2-p1": "la función coincide, pero la entrada «A» (impresa borrosa, pegada a su "
+                 "cable) se lee «fa»: el nombre sale dudoso y no es el oficial",
+}
+ESQUEMAS_SIN_SOPORTE: list = []
 
 
-@pytest.mark.parametrize("caso", ESQUEMAS_SIN_SOPORTE, ids=[c[0] for c in ESQUEMAS_SIN_SOPORTE])
-def test_esquema_sin_soporte_no_da_lectura(caso, paginas):
+def _tabla_oficial(oficial, entradas):
+    import itertools
+    if isinstance(oficial, dict):
+        return dict(oficial)
+    from academic_core.domain.digital.boolean.expr import evaluate
+    e = parse_expr(oficial)
+    return {bits: int(evaluate(e, dict(zip(entradas, bits))))
+            for bits in itertools.product((0, 1), repeat=len(entradas))}
+
+
+@pytest.mark.parametrize("caso", [
+    pytest.param(c, id=c[0], marks=(
+        [pytest.mark.xfail(strict=True, reason=ESQUEMAS_DISCREPAN[c[0]])]
+        if c[0] in ESQUEMAS_DISCREPAN else [])) for c in ESQUEMAS])
+def test_esquema_oficial(caso, paginas):
+    import itertools
+
     from academic_core.application.digital_lectura_imagen import leer_esquema
-    _id, pdf, pag, zona, *_resto = caso
+    from academic_core.domain.digital.boolean.expr import evaluate
+    _id, pdf, pag, zona, salida, entradas, oficial = caso
     lec = leer_esquema(_recorte(paginas(pdf, pag), zona)).lectura
-    assert lec.error is not None and not lec.expresiones and lec.revisar
+    assert lec.error is None, lec.error
+    assert set(lec.entradas) == set(entradas), lec.entradas
+    exprs = dict(lec.expresiones)
+    assert salida in exprs, lec.texto()
+    esperada = _tabla_oficial(oficial, entradas)
+    for bits in itertools.product((0, 1), repeat=len(entradas)):
+        assert int(evaluate(exprs[salida], dict(zip(entradas, bits)))) == esperada[bits], bits
 
 
 def test_recuento_esquemas():
@@ -394,5 +424,9 @@ def test_recuento_esquemas():
     sec = doc.split("\n## 3.3 ", 1)[1].split("\n## ", 1)[0]
     filas = dict(re.findall(r"^\| ([a-z0-9-]+) \|.*\| \**(coincide|discrepa|sin soporte|fuera)"
                             r"\**[^|]*\|$", sec, re.MULTILINE))
-    assert {k for k, v in filas.items() if v == "sin soporte"} == {c[0] for c in ESQUEMAS_SIN_SOPORTE}
-    assert not {k for k, v in filas.items() if v in ("coincide", "discrepa")}
+    ids = {c[0] for c in ESQUEMAS}
+    assert {k for k, v in filas.items() if v == "discrepa"} == set(ESQUEMAS_DISCREPAN)
+    assert {k for k, v in filas.items() if v == "coincide"} == ids - set(ESQUEMAS_DISCREPAN)
+    assert not {k for k, v in filas.items() if v == "sin soporte"}
+    assert (f"esquemas en el alcance {len(ids)}; coinciden {len(ids) - len(ESQUEMAS_DISCREPAN)}; "
+            f"discrepan {len(ESQUEMAS_DISCREPAN)}; sin soporte 0") in sec

@@ -303,19 +303,24 @@ class BorradorEsquema:
 
 def leer_esquema(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                  umbral: int = L.UMBRAL_CONFIANZA) -> BorradorEsquema:
-    """Imagen de un **esquema de puertas** con símbolos IEC en rectángulos y terminales
-    con su nombre recuadrado (``lectura_esquema.leer_esquema``). Solo combinacional."""
+    """Imagen de un **esquema de puertas**: símbolos IEC en rectángulos o de forma
+    distintiva ANSI, y terminales con su nombre recuadrado o suelto junto al cable
+    (``lectura_esquema.leer_esquema``). Solo combinacional."""
     from academic_core.infrastructure import vision_esquema as VE
     V.exigir()
     gris = V.cargar(datos)
     _tramo(cancelacion, 10, 95)
-    d = VE.dibujo(gris, cancelacion=cancelacion)
+    d = VE.dibujo(gris, cancelacion=cancelacion, es_cuerpo=lambda f: LE.simbolo_por_perfil(_forma(f)) is not None)
     _tramo(cancelacion, 95, 100)
     marcos = [LE.MarcoE(m.caja.x0, m.caja.y0, m.caja.x1, m.caja.y1, m.texto, _pct(m.confianza),
                         tuple(LE.SimboloE(s.caja.x0, s.caja.ancho, s.caja.alto, s.agujeros)
                               for s in m.simbolos)) for m in d.marcos]
+    cuerpos = [LE.CuerpoE(c.caja.x0, c.caja.y0, c.caja.x1, c.caja.y1, _forma(c.forma), c.arco, c.salida_alta)
+               for c in d.cuerpos]
+    rotulos = [LE.RotuloE(r.caja.x0, r.caja.y0, r.caja.x1, r.caja.y1, r.texto, _pct(r.confianza), r.raya)
+               for r in d.rotulos]
     lec = LE.leer_esquema(marcos, [LE.SegmentoE(s.x0, s.y0, s.x1, s.y1) for s in d.segmentos],
-                          d.puntos, d.anillos, d.grosor, umbral=umbral)
+                          d.puntos, d.anillos, d.grosor, umbral=umbral, cuerpos=cuerpos, rotulos=rotulos)
     cajas = {p.caja: p for p in lec.puertas if p.caja is not None}
     elems = []
     for mc in marcos:
@@ -326,7 +331,19 @@ def leer_esquema(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         else:
             elems.append(L.Elemento(mc.texto, mc.x0, mc.y0, mc.x1, mc.y1, mc.confianza,
                                     mc.confianza < umbral or lec.error is not None))
+    for cu in cuerpos:
+        p = cajas.get((cu.x0, cu.y0, cu.x1, cu.y1))
+        texto = f"{p.nombre} {p.tipo}" if p is not None else "?"
+        elems.append(L.Elemento(texto, cu.x0, cu.y0, cu.x1, cu.y1, 100,
+                                p is None or p.dudosa or lec.error is not None))
+    for ro in rotulos:
+        elems.append(L.Elemento(("¬" if ro.raya else "") + ro.texto, ro.x0, ro.y0, ro.x1, ro.y1,
+                                ro.confianza, ro.confianza < umbral or ro.raya or lec.error is not None))
     return BorradorEsquema(lec, lec.texto(), _sha(datos), elementos=tuple(elems))
+
+
+def _forma(f) -> LE.FormaE:
+    return LE.FormaE(f.ancho, f.alto, f.perfil, f.centros, f.tramos, f.fondo)
 
 
 def confirmar_esquema(texto: str) -> LE.LecturaEsquema:

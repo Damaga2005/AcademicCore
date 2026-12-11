@@ -73,12 +73,12 @@ def svg_a_pdf(svg: str, titulo: str | None = None) -> bytes:
     return bytes(buf.data())
 
 
-def esquema_png(design, escala: float = 2.0) -> bytes:
-    return svg_a_png(esquema_svg(design), escala)
+def esquema_png(design, escala: float = 2.0, estilo: str = "iec") -> bytes:
+    return svg_a_png(esquema_svg(design, estilo=estilo), escala)
 
 
-def esquema_pdf(design) -> bytes:
-    return svg_a_pdf(esquema_svg(design), design.name)
+def esquema_pdf(design, estilo: str = "iec") -> bytes:
+    return svg_a_pdf(esquema_svg(design, estilo=estilo), design.name)
 
 
 __all__ = ["esquema_pdf", "esquema_png", "svg_a_pdf", "svg_a_png"]

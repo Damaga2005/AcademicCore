@@ -11,8 +11,12 @@ prueba, sin mirar los cables del diseño).
 
 PNG y PDF: :mod:`academic_core.ui.digital_imagen` (con Qt) rasteriza este SVG.
 
-Límites: el texto no se gira con el elemento; las notas se dibujan como texto suelto; no hay
-estilo ANSI (solo IEC) en la exportación.
+Estilo ``"ansi"`` (DL-11 corte 6): puertas con la forma distintiva ANSI/IEEE 91 (AND en «D»,
+OR con el fondo cóncavo, XOR con el arco de detrás, NOT en triángulo, burbuja en la punta),
+los cables de entrada prolongados hasta el fondo curvo y las entradas y salidas como **texto
+sin recuadro**, como en los libros. El resto de elementos se dibuja igual que en IEC.
+
+Límites: el texto no se gira con el elemento; las notas se dibujan como texto suelto.
 """
 
 from __future__ import annotations
@@ -30,6 +34,8 @@ MAX_ELEMENTOS = 5000
 SIMBOLO = {"AND": "&", "NAND": "&", "OR": "≥1", "NOR": "≥1", "XOR": "=1", "XNOR": "=1",
            "NOT": "1"}
 NEGADAS = ("NAND", "NOR", "XNOR", "NOT")
+ESTILOS = ("iec", "ansi")
+_K = 0.5523                     # cúbica que aproxima un cuarto de elipse
 
 
 def _f(v: float) -> str:
@@ -53,8 +59,42 @@ def _texto_de(eid: str, e: dict) -> str:
     return t
 
 
-def esquema_svg(design, titulo: str | None = None) -> str:
-    """SVG del esquema (texto UTF-8). Falla si la geometría del diseño no es válida."""
+def _cuerpo_ansi(t: str, n: int) -> tuple[list[str], float]:
+    """Trazos de la puerta en coordenadas locales (celdas) como lista de órdenes SVG con
+    puntos ``(x, y)`` sin transformar, y el fondo del cuerpo (``x1``). Misma forma que el
+    lienzo en ANSI (``DigitalEditorView._paint_gate``)."""
+    h = float(n + 1)
+    x1 = 4.0 - (0.6 if t in NEGADAS else 0.0)
+    if t in ("AND", "NAND"):
+        mx = 0.45 * x1
+        rx, ry = x1 - mx, h / 2
+        return [[("M", (0, 0)), ("L", (mx, 0)),
+                 ("C", (mx + _K * rx, 0), (x1, ry - _K * ry), (x1, ry)),
+                 ("C", (x1, ry + _K * ry), (mx + _K * rx, h), (mx, h)),
+                 ("L", (0, h)), ("Z",)]], x1
+    if t == "NOT":
+        return [[("M", (0, 0.2)), ("L", (x1, h / 2)), ("L", (0, h - 0.2)), ("Z",)]], x1
+    trazos = [[("M", (0, 0)), ("Q", (0.6 * x1, 0), (x1, h / 2)), ("Q", (0.6 * x1, h), (0, h)),
+               ("Q", (0.3 * x1, h / 2), (0, 0)), ("Z",)]]
+    if t in ("XOR", "XNOR"):
+        trazos.append([("M", (-0.25, 0)), ("Q", (0.3 * x1 - 0.25, h / 2), (-0.25, h))])
+    return trazos, x1
+
+
+def _entrante(t: str, ly: float, n: int) -> float:
+    """Cuánto se mete el fondo cóncavo de OR/NOR/XOR/XNOR a la altura ``ly``."""
+    if t not in ("OR", "NOR", "XOR", "XNOR"):
+        return 0.0
+    x1 = 4.0 - (0.6 if t in NEGADAS else 0.0)
+    f = ly / (n + 1)
+    return 0.6 * x1 * f * (1 - f)
+
+
+def esquema_svg(design, titulo: str | None = None, estilo: str = "iec") -> str:
+    """SVG del esquema (texto UTF-8) con símbolos ``estilo`` (``"iec"`` o ``"ansi"``).
+    Falla si la geometría del diseño no es válida."""
+    if estilo not in ESTILOS:
+        raise ValueError(TX.t("svg.estilo_desconocido", v=estilo))
     doc = G.DocumentoDigital(design)
     errores = doc.validate()
     if errores:
@@ -101,10 +141,46 @@ def esquema_svg(design, titulo: str | None = None) -> str:
                    f'r="{_f(ESCALA * 0.25)}"/>')
     out.append("</g>")
     out.append('<g class="elementos" stroke="black" stroke-width="1.5">')
+    def P(e, lx, ly):
+        gx, gy = G._transformar(e, lx, ly)
+        return f"{X(gx)},{Y(gy)}"
+
     for eid, e in els.items():
         b = cajas[eid]
         t = e["type"]
         out.append(f'<g class="elemento" data-id={quoteattr(eid)} data-tipo={quoteattr(t)}>')
+        if estilo == "ansi" and t in SIMBOLO:
+            trazos, xb = _cuerpo_ansi(t, e["n"])
+            for k, tr in enumerate(trazos):
+                d = " ".join(o[0] + " ".join(P(e, *q) for q in o[1:]) for o in tr)
+                relleno = "white" if k == 0 else "none"
+                out.append(f'<path class="cuerpo" d="{d}" fill="{relleno}"/>')
+            for k, (lx, ly) in enumerate(G.pines_locales(e)):
+                x_in = _entrante(t, ly, e["n"])
+                if x_in > 0:
+                    out.append(f'<polyline class="pin-ansi" fill="none" '
+                               f'points="{P(e, lx, ly)} {P(e, x_in, ly)}"/>')
+            if t in NEGADAS:
+                h = e["n"] + 1.0
+                gx, gy = G._transformar(e, xb + 0.3, h / 2)
+                out.append(f'<circle class="negacion" cx="{X(gx)}" cy="{Y(gy)}" '
+                           f'r="{_f(ESCALA * 0.3)}" fill="white"/>')
+        elif estilo == "ansi" and t in ("INPUT", "OUTPUT") and "vista" not in e:
+            w, h = G.tamano_local(e)
+            lx, ancla = (w - 0.3, "end") if t == "INPUT" else (0.3, "start")
+            gx, gy = G._transformar(e, lx, h / 2)
+            out.append(f'<text x="{X(gx)}" y="{Y(gy)}" text-anchor="{ancla}" '
+                       f'dominant-baseline="central" stroke="none" fill="black">{escape(eid)}</text>')
+        if estilo == "ansi" and (t in SIMBOLO or (t in ("INPUT", "OUTPUT") and "vista" not in e)):
+            for k in range(len(G.pines_locales(e))):
+                px, py = G.pin(e, k)
+                out.append(f'<circle class="pin" data-el={quoteattr(eid)} data-pin="{k}" '
+                           f'cx="{X(px)}" cy="{Y(py)}" r="0" fill="none"/>')
+            for suf, (px, py) in G.salidas(e):
+                out.append(f'<circle class="salida" data-ref={quoteattr(eid + (suf or ""))} '
+                           f'cx="{X(px)}" cy="{Y(py)}" r="0" fill="none"/>')
+            out.append("</g>")
+            continue
         if t != E.NOTE:
             out.append(f'<rect x="{X(b.x0)}" y="{Y(b.y0)}" width="{_f((b.x1 - b.x0) * ESCALA)}" '
                        f'height="{_f((b.y1 - b.y0) * ESCALA)}" fill="white"/>')
@@ -128,4 +204,4 @@ def esquema_svg(design, titulo: str | None = None) -> str:
     return "\n".join(out) + "\n"
 
 
-__all__ = ["ESCALA", "esquema_svg"]
+__all__ = ["ESCALA", "ESTILOS", "esquema_svg"]

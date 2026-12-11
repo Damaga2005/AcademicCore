@@ -29,7 +29,7 @@ En la barra lateral, «Lógica digital» abre la página del laboratorio. Tiene 
 | «Paso a paso» | «Simular paso a paso» el circuito del editor y recorrer los eventos hacia delante y hacia atrás, con la causa de cada cambio. |
 | «Calculadoras» | Bases, códigos, aritmética de enteros… con los pasos («Muéstrame por qué»); el resultado se puede «Enviar al circuito» o «Enviar al álgebra». |
 | «Secuencial» | Diagramas de estados y subpestañas «Tabla», «Minimización», «Síntesis», «Simulación», «Equivalencia» y «Bloques». |
-| «Importar / Exportar» | Leer BLIF, PLA o CSV («Vista previa», «Importar», «Al editor») y exportar el esquema y los informes. |
+| «Importar / Exportar» | Leer BLIF, PLA o CSV («Vista previa», «Importar», «Al editor») y exportar el esquema (con el estilo de símbolos elegido en el editor, IEC o ANSI) y los informes. |
 | «Desde imagen» | Leer una expresión, una tabla, un mapa de Karnaugh o un esquema de puertas de una imagen (§6). |
 | «Ejercicios y proyectos» | Ejercicios generados o del banco, corrección con contraejemplo, y proyectos con versiones. |
 
@@ -176,11 +176,18 @@ equivocarse**: revisa siempre el borrador.
 Nada se simula ni se calcula con lo leído hasta que pulsas uno de esos tres botones: lo que se
 envía es lo que hay en el borrador, con tus correcciones.
 
-**Esquema de puertas.** Solo se leen esquemas con los símbolos en **rectángulos** (norma IEC:
-`&`, `≥1`, `=1`, `1`, con la burbuja de negación a la salida) y las entradas y salidas con su
-nombre recuadrado, como los que exporta esta aplicación. Los símbolos de formas curvas (norma
-ANSI, los de muchos libros) **no** se leen: la lectura falla y lo dice. El borrador es una
-lista, una puerta por línea y después cada salida:
+**Esquema de puertas.** Se leen dos estilos de símbolos:
+- en **rectángulos** (norma IEC: `&`, `≥1`, `=1`, `1`, con la burbuja de negación a la
+  salida) con las entradas y salidas con su nombre recuadrado, como los que exporta esta
+  aplicación;
+- de **forma distintiva** (norma ANSI, la de muchos libros: AND en «D», OR en escudo, XOR con
+  el arco detrás, NOT en triángulo, burbuja a la salida), con los nombres sueltos al lado del
+  extremo del cable. Un nombre con una raya encima (`Ā`) se lee como `NOT(A)` y se avisa.
+
+Las puertas tienen que estar dibujadas de izquierda a derecha (entradas a la izquierda). Una
+forma que no se entiende, o algo a la salida que podría ser una burbuja, hace fallar la
+lectura con el motivo, en lugar de adivinar. El borrador es una lista, una puerta por línea y
+después cada salida:
 
 ```
 G1 = NAND(A, B)
@@ -201,8 +208,10 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   6 no se leen;
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
-  demás fallan o salen marcados. Ninguno salió equivocado sin marca. Los dos esquemas
-  resueltos de MIT 6.004 usan símbolos ANSI y no se leen (`DIGITAL_DL11_MATRIX.md` §1.4, §3.3).
+  demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien
+  entre 9 y 29 de 30. Ninguno salió equivocado sin marca. De los dos esquemas resueltos de
+  MIT 6.004 (ANSI), uno coincide con la solución y el otro da la función buena pero lee mal el
+  nombre de una entrada (sale marcado) (`DIGITAL_DL11_MATRIX.md` §1.4, §1.6, §3.3).
 
 ## 7. Números y región
 
@@ -305,7 +314,7 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
   idioma se aplica al volver a abrir la aplicación. No hay más idiomas. La página de inicio
   sigue diciendo «Lógica digital».
 - La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
-- La lectura desde imagen es un borrador: no está certificada. Los esquemas solo con símbolos
-  en rectángulos (IEC); ni ANSI, ni a mano, ni fotos.
+- La lectura desde imagen es un borrador: no está certificada. Los esquemas, con símbolos IEC
+  o ANSI dibujados de izquierda a derecha; ni a mano, ni fotos, ni girados.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede
   quedarse sin certificado si no tienes `scipy` (§5).

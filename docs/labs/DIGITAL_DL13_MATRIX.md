@@ -123,7 +123,7 @@ estado vale para los casos nombrados, no para «cualquier» entrada.
 | Punto | Estado |
 |---|---|
 | Documentación de usuario del laboratorio digital | **hecho** (corte 8): `docs/labs/DIGITAL_GUIA_USUARIO.md` (pestañas, funciones, editor y teclado, en vivo, descripción textual, álgebra, Karnaugh, desde imagen, región, límites, lo que falta). `tests/test_dl13_guia_usuario.py`: cada control citado existe, cada límite es la constante del código y las teclas son las del editor. No prueba que la guía sea clara ni completa |
-| Certificación final | **pendiente**: requiere cerrar lo anterior, DL-11 esquemas (corte 5: solo IEC sintéticos; 0 de 2 oficiales ANSI) y que el usuario decida sobre el «umbral acordado» de §13.5 |
+| Certificación final | **pendiente**: requiere cerrar lo anterior, DL-11 esquemas (cortes 5 y 6: IEC y ANSI medidos con PNG sintéticos de la app; oficiales ANSI: 1 de 2 coincide, 1 discrepa en un nombre; sin fotos ni manuscritos) y que el usuario decida sobre el «umbral acordado» de §13.5 |
 
 ## 2. Recuento
 
