@@ -350,6 +350,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Ronda 14 de búsqueda (negativa): GATE 2021/2019 escaneados sin OCR disponible; 2018 sin patrón resoluble. Detalle en el registro de búsqueda.
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 24 (2026-12-11): Paris con factor geométrico Y(a) variable
+
+- 'fatigue_paris_life_variable_y': Y(a) polinómico como datos (coeficientes ascendentes), integración Simpson Decimal en ln a (400 paneles por defecto); el umbral ΔKth se evalúa solo en ai (declarado). Validado contra Simpson float independiente en el test (<1e-5) y contra la forma analítica de Y constante (recupera 'fatigue_paris_life' salvo error de cuadratura).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

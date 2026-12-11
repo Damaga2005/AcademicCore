@@ -3339,6 +3339,71 @@ def critical_crack_length_m(*, fracture_toughness_mpa_sqrt_m: object,
     ratio = ctx.divide(k_c, ctx.multiply(y_fac, s_max))
     return ctx.divide(ctx.multiply(ratio, ratio), decimal_pi())
 
+def fatigue_paris_life_variable_y(*, initial_crack_m: object, critical_crack_m: object,
+                                  stress_range_mpa: object, paris_coefficient: object,
+                                  paris_exponent: object, y_coefficients: tuple,
+                                  threshold_delta_k_mpa_sqrt_m: object = None,
+                                  panels: int = 400) -> ParisLifeResult:
+    """Vida de Paris con factor geométrico Y(a) polinómico dado como coeficientes.
+
+    Y(a) = Σ_k c_k·a^k (a en metros, coeficientes ascendentes como datos);
+    da/dN = C·(Y(a)·Δσ·√(πa))^m integrada numéricamente (Simpson Decimal en
+    u = ln a, ``panels`` subintervalos pares). El umbral ΔKth se evalúa solo
+    en a_i (declarado: Y(a) no se garantiza monótona). Con Y constante
+    (un solo coeficiente) reproduce ``fatigue_paris_life`` salvo el error de
+    cuadratura."""
+    a_i = _pos(initial_crack_m, "grieta inicial")
+    a_c = _pos(critical_crack_m, "grieta crítica")
+    if a_c <= a_i:
+        raise _fail(ControlStatus.INVALID, "la grieta crítica debe ser mayor que la inicial")
+    d_sigma = _pos(stress_range_mpa, "rango de tensión Δσ")
+    coef_c = _pos(paris_coefficient, "coeficiente de Paris C")
+    exponent_m = _pos(paris_exponent, "exponente de Paris m")
+    if not y_coefficients:
+        raise _fail(ControlStatus.INVALID, "sin coeficientes de Y(a)")
+    coeffs = [_dec(c, "coeficiente de Y(a)") for c in y_coefficients]
+    if isinstance(panels, bool) or not isinstance(panels, int) or panels < 2 or panels % 2:
+        raise _fail(ControlStatus.INVALID, "panels: entero par >= 2")
+    thr = (_nonneg(threshold_delta_k_mpa_sqrt_m, "umbral ΔKth")
+           if threshold_delta_k_mpa_sqrt_m is not None else None)
+    ctx = make_context()
+    pi_v = decimal_pi()
+
+    def y_at(a):
+        total = _D(0)
+        power_a = _D(1)
+        for c in coeffs:
+            total = ctx.add(total, ctx.multiply(c, power_a))
+            power_a = ctx.multiply(power_a, a)
+        return total
+
+    def delta_k_at(a):
+        y_v = y_at(a)
+        if y_v <= 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "Y(a) no positiva en el intervalo")
+        return ctx.multiply(ctx.multiply(y_v, d_sigma),
+                            decimal_sqrt(ctx.multiply(pi_v, a)))
+
+    dk_i = delta_k_at(a_i)
+    dk_f = delta_k_at(a_c)
+    if thr is not None and dk_i < thr:
+        return ParisLifeResult(_D(0), dk_i, dk_i, a_i, True)
+    u_lo = ctx.ln(a_i)
+    u_hi = ctx.ln(a_c)
+    h = ctx.divide(ctx.subtract(u_hi, u_lo), panels)
+    total = _D(0)
+    for i in range(panels + 1):
+        u_i = ctx.add(u_lo, ctx.multiply(h, i))
+        a_i_pt = ctx.exp(u_i)
+        dk = delta_k_at(a_i_pt)
+        integrand = ctx.divide(a_i_pt, ctx.multiply(coef_c, ctx.power(dk, exponent_m)))
+        weight = _D(1) if i in (0, panels) else (_D(4) if i % 2 else _D(2))
+        total = ctx.add(total, ctx.multiply(weight, integrand))
+    cycles = ctx.divide(ctx.multiply(total, h), 3)
+    if cycles <= 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "vida de Paris no positiva")
+    return ParisLifeResult(cycles, dk_i, dk_f, a_c, False)
+
 # --- FEM 3D hexaédrico cuadrático (hex20 serendípity, float) -------------------------------------
 # Hex8 trilineal ya existe en Decimal; el hex20 en Decimal sería prohibitivo
 # (60 GDL × 27 Gauss), así que este solver trabaja en float a la entrada/salida

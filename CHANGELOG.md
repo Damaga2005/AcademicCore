@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Paris con Y(a) variable (24ª capa)
+
+- 'fatigue_paris_life_variable_y': Y(a) polinómico como datos, Simpson Decimal en ln a; validado contra Simpson float independiente y contra la forma analítica de Y constante.
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: cercha espacial, palanca y pandeo de cilindro (23ª capa)
 
 - 'fem_truss3d_analysis' (barras 3D, validada por estática+compatibilidad), 'bolted_joint_prying' (placa rígida declarada, equilibrio de semibrida) y 'axial_shell_buckling_stress_pa' (Donnell con knockdown como dato).
