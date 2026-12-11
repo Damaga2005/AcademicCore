@@ -2442,7 +2442,7 @@ La oleada 2 de §9.24 (cerrar lagunas de cobertura fundamental reutilizando el n
 | `semiconductor_canonico` | PHY-MAT-001 | Eg Varshni, Nc/Nv/ni y portadores desde el catálogo canónico de materiales | Ley de acción de masas n·p = ni² (+ contraste con ni de libro) |
 | `banda_parabolica_dos` | PHY-SEM-001 | E(k), velocidad de grupo y DOS de banda parabólica isótropa | v_g por derivada centrada de E(k) |
 
-Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 47 ficheros, 818 tests recogidos; `audita_laboratorio_fisica()` 261/261.
+Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 48 ficheros, 824 tests recogidos; `audita_laboratorio_fisica()` 261/261.
 
 **Ampliación misma oleada (estado sólido y fotónica EAFO):** 7 operaciones más en `physics/estado_solido.py` y `physics/fotonica.py` (registro: 211) — `transporte_semiconductor_canonico` (PHY-SEM-004), `union_pn_canonica` (PHY-DEV-001), `heterounion_bandas` (PHY-SEM-005), `recombinacion_srh` (PHY-SEM-004), `contacto_metal_semiconductor` (PHY-SEM-005), `fibra_dispersion_modal` (PHY-PHO-002) y `enlace_optico_modulado` (PHY-PHO-001) — reutilizando portadores canónicos y el catálogo de materiales. La matriz de huecos §9.4–§9.12 contra `MAPA_PHY` vive en `docs/labs/PHYSICS_GAP_MATRIX.md`: las filas de mecánica/EM/ondas/óptica que siguen Parcial/Hueco (equilibrio general, tensor/precesión, hidrostática de superficies, Darcy, Poisson, destrucción de exergía, ciclos Diesel/Brayton, NTU, dispersión en viga, potencia acústica, instrumentos ópticos, superconductor) quedan planificadas con nombre de operación y se cierran en la siguiente tanda; no se dan por cerradas en esta oleada.
 
@@ -2492,4 +2492,18 @@ La oleada 5 de §9.24 (física moderna y materiales) queda implementada sobre el
 | `colision_relativista_conservacion` | PHY-PAR-001 | Colisión elástica 1D vía marco centro de masas, con conservación E/p verificada |
 
 Límites declarados: GaN sigue sin fila en el catálogo canónico (sin conjunto completo Nc/Nv/ni/Varshni con fuente en el repo: solo Eg sueltos en tests); la cristalografía es cúbica ideal; la litografía es el modelo de Rayleigh con k1/dosis/umbral suministrados (sin flujo de fabricación completo FAB-001/004/005); la guía canal usa el método del índice efectivo sobre el slab equivalente (no un solver 2D); la colisión relativista es elástica 1D sin creación de partículas. Las filas §9.10.2 y §9.12.x de la matriz quedan actualizadas en consecuencia.
+
+# 9.51 Oleada 6 implementada — validación externa (rama `física`, 2026-12-11)
+
+La oleada 6 de §9.24 (validación externa: casos publicados, oráculos independientes, referencias experimentales) queda implementada como catálogo ejecutable `physics/validacion_externa.py` (PHY-VAL-001), que cumple la regla 11 de `AGENTS.md`: cada caso transcribe el enunciado en las claves de entrada del motor y la respuesta oficial publicada; el motor produce el valor comparado y el informe registra fuente, cantidad, esperado, valor del motor, diferencia relativa y tolerancia declarada por caso.
+
+| Grupo | Casos | Resultado |
+|---|---|---|
+| Oficiales UPC (Final 2023 P2/P4, Final 2024 P1/P3/P4, Parcial 2022 P3, ETSETB P1.1.1/P1.1.7/P2.11) | 8 | 8 coinciden dentro de la tolerancia de redondeo oficial |
+| Oráculo analítico independiente (identidad de Poynting = I²R) | 1 | Coincide (rel < 1e-9) |
+| Referencias experimentales (año juliano/órbita terrestre, pico solar ~500 nm) | 2 | Coinciden dentro del 1 % declarado |
+| **En alcance** | **11** | **11 coinciden, 0 difieren, 0 sin valor** |
+| No soportados declarados (contados aparte, nunca como resueltos) | 4 | NO01 Parcial 2019 P2 (parcial: reparametrización rho_0 fuera del motor), NO02 Rankine con vapor real (sin tablas con fuente), NO03 GaN canónico (sin conjunto completo con fuente), NO04 Navier-Stokes numérico (fuera de alcance) |
+
+Además, dos oráculos metamórficos independientes (linealidad electrostática al duplicar cargas y tercera ley de Kepler T ∝ a^3/2) y una puerta que falla cerrada: si un caso difiere, el informe lo marca `difiere` y el test exige 0 en esa categoría. Límites declarados: la matriz es una muestra finita (11 casos, predominio de electromagnetismo UPC) y valida solo esos ejercicios concretos; no prueba corrección general ni sustituye a los tests de exámenes EAFO/PAU ya existentes, que siguen siendo evidencia adicional fuera de esta matriz.
 

@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: MIT
+"""PHYSICS_LAB: validación externa del motor (oleada 6, regla 11 de AGENTS.md).
+
+Catálogo trazable de casos con respuesta oficial o referencia externa:
+cada caso transcribe el enunciado (datos en las unidades de la clave de
+entrada del motor) y la respuesta oficial publicada; el motor —no el
+test— produce el valor comparado. Los casos cuya entrada exigiría
+reparametrizar el enunciado fuera del motor se listan como parciales/no
+soportados y nunca cuentan como resueltos. Las tolerancias se fijan por
+el redondeo de la respuesta oficial (p. ej. 3 cifras -> rel 1e-2) y se
+declaran por caso.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any
+
+from academic_core.domain.circuits.physics.calculadoras import calcular
+
+
+@dataclass(frozen=True)
+class CasoValidacion:
+    """Un caso externo: fuente, transcripción del enunciado y respuesta esperada."""
+
+    id: str
+    fuente: str
+    tipo: str  # oficial | analitico | experimental
+    operacion: str
+    entrada: dict[str, Any]
+    cantidad: str
+    esperado: float
+    unidad: str
+    tol_rel: float
+    tol_abs: float
+    nota_tolerancia: str
+
+
+CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
+    CasoValidacion(
+        id="V01", fuente="UPC Final 29/05/2024 P1 (esferas concéntricas, tierra interior)",
+        tipo="oficial", operacion="calculadora_conductors_i_capacitat_general",
+        entrada={"radios_m": [0.02, 0.05, 0.06], "carga_Q1_C": 10.0e-9,
+                 "carga_Q2_C": 30.0e-9, "accion_tierra": "tierra_interior"},
+        cantidad="Q1_final_C", esperado=-10.714e-9, unidad="C",
+        tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial a 4 cifras (nC)"),
+    CasoValidacion(
+        id="V02", fuente="UPC Final 13/06/2023 P2 (espira hexagonal regular, Biot-Savart)",
+        tipo="oficial", operacion="calculadora_magnetostatica_corrents_general",
+        entrada={"tipo": "espira_poligonal_regular", "n_lados": 6,
+                 "radio_circunscrito_m": 0.10, "corriente_I_A": 10.0,
+                 "distancia_eje_z_m": 0.0},
+        cantidad="campo_B_centro_T", esperado=6.928e-5, unidad="T",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial a 4 cifras"),
+    CasoValidacion(
+        id="V03", fuente="UPC Final 13/06/2023 P4 (hilo indefinido y espira rectangular)",
+        tipo="oficial", operacion="calculadora_magnetostatica_corrents_general",
+        entrada={"tipo": "fil_indefinit_espira_rectangular", "I_hilo_A": 10.0,
+                 "distancia_d_m": 0.02, "ancho_w_m": 0.04, "longitud_h_m": 0.03,
+                 "I_espira_A": 1.0, "dI_dt_A_s": 0.0},
+        cantidad="inductancia_mutua_H", esperado=6.6e-9, unidad="H",
+        tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial a 2 cifras (6.6 nH)"),
+    CasoValidacion(
+        id="V04", fuente="UPC Final 29/05/2024 P4 (solenoide con espira interior giratoria)",
+        tipo="oficial", operacion="calculadora_induccio_i_acoblament_general",
+        entrada={"tipo": "espira_giratoria_solenoide", "n_espiras_por_metro": 1000.0,
+                 "I_solenoide_A": 2.0, "dI_dt_A_s": 0.0, "area_espira_m2": 0.01,
+                 "N_vueltas_espira": 1, "velocidad_angular_rad_s": 314.1592653589793,
+                 "resistencia_espira_Ohm": 5.0, "tiempo_s": 0.005, "L": 1.0},
+        cantidad="inductancia_mutua_maxima_H", esperado=1.257e-5, unidad="H",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial a 4 cifras"),
+    CasoValidacion(
+        id="V05", fuente="UPC Parcial 04/04/2022 P3 (potencial 3D V=x^2+y^2, caja de Gauss)",
+        tipo="oficial", operacion="calculadora_potencial_camp_3d_poisson",
+        entrada={"coeficientes": {"x3": 0.0, "y3": 0.0, "z3": 0.0, "x2": 1.0, "y2": 1.0,
+                                  "z2": 0.0, "xy": 0.0, "yz": 0.0, "xz": 0.0, "x": 0.0,
+                                  "y": 0.0, "z": 0.0, "c": 0.0},
+                 "punto_evaluacion": [0.0, 0.0, 0.0],
+                 "caja_gaussiana": {"x": [0.0, 0.10], "y": [0.0, 0.10], "z": [0.0, 0.10]}},
+        cantidad="flujo_electrico_total_V_m", esperado=-4.0e-3, unidad="V m",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="valor exacto del enunciado (-4*a^3)"),
+    CasoValidacion(
+        id="V06", fuente="UPC ETSETB P1.1.1 (lámina de corriente superficial de Hertz)",
+        tipo="oficial", operacion="calculadora_emissio_superficial_corrent",
+        entrada={"V_generador_V": 20.0, "resistencia_generador_Ohm": 50.0,
+                 "ancho_lamina_m": 0.10, "n": 1.0, "posiciones_sensores_z_m": [1.5],
+                 "c": 300000000.0, "direccion_corriente": [0.0, 1.0, 0.0]},
+        cantidad="E_pico_V_m", esperado=753.98, unidad="V/m",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial a 5 cifras"),
+    CasoValidacion(
+        id="V07", fuente="UPC ETSETB P1.1.7 (reflexiones múltiples en slab dieléctrico)",
+        tipo="oficial", operacion="calculadora_medis_estratificats_slabs",
+        entrada={"n0": 1.0, "n1": 1.5, "n2": 1.0, "grosor_d_m": 0.02,
+                 "E_incidente_V": 10.0, "c": 300000000.0},
+        cantidad="amplitud_transmision_t1_V", esperado=9.6, unidad="V",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="valor exacto del enunciado"),
+    CasoValidacion(
+        id="V08", fuente="UPC ETSETB P2.11 (onda plana 3D, flujo por apertura finita)",
+        tipo="oficial", operacion="calculadora_ona_plana_general",
+        entrada={"c": 3.0e8, "frecuencia": 1.0e8, "epsilon_r": 1.0, "mu_r": 1.0,
+                 "k_vec": [-8.885765876316732, 8.885765876316732, 0.0],
+                 "potencia_media_W_m2": 23.4e-3,
+                 "campo_E": {"Ex": 0.0, "Ey": 0.0, "Ez": 1.0},
+                 "escalar_por_potencia": True,
+                 "superficie_flujo": {"area_m2": 0.5, "normal": [-1.0, 0.0, 0.0]}},
+        cantidad="flujo_potencia_W", esperado=8.27e-3, unidad="W",
+        tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial a 3 cifras (8.27 mW)"),
+    CasoValidacion(
+        id="V09", fuente="UPC Final 29/05/2024 P3 (identidad de Poynting en conductor: flujo entrante = I^2*R)",
+        tipo="analitico", operacion="calculadora_poynting_i_medis_general",
+        entrada={"tipo": "conductor_cilindrico_poynting", "radio_m": 0.0015,
+                 "longitud_m": 2.0, "conductividad_S_m": 4.0e6, "corriente_A": 40.0},
+        cantidad="potencia_poynting_entrante_W", esperado=113.17684842090337, unidad="W",
+        tol_rel=1e-9, tol_abs=0.0,
+        nota_tolerancia="oráculo analítico independiente: I^2*L/(sigma*pi*R^2)"),
+    CasoValidacion(
+        id="V10", fuente="Referencia experimental: año juliano y órbita terrestre (1 UA, masa solar)",
+        tipo="experimental", operacion="calculadora_gravitacio_kepler_orbites",
+        entrada={"masa_central_kg": 1.989e30, "masa_satelite_kg": 5.972e24,
+                 "r_eval_m": 1.496e11, "r_periapsis_m": 1.496e11, "r_apoapsis_m": 1.496e11},
+        cantidad="periodo_orbital_s", esperado=31557600.0, unidad="s",
+        tol_rel=1e-2, tol_abs=0.0,
+        nota_tolerancia="año juliano 365.25 d; el motor usa G, M y a publicados"),
+    CasoValidacion(
+        id="V11", fuente="Referencia experimental: pico del espectro solar (~500 nm a 5800 K)",
+        tipo="experimental", operacion="ley_desplazamiento_wien",
+        entrada={"T": 5800.0},
+        cantidad="lambda_max_metros", esperado=5.0e-7, unidad="m",
+        tol_rel=1e-2, tol_abs=0.0,
+        nota_tolerancia="referencia publicada redonda (~500 nm); T efectiva solar de entrada"),
+)
+
+# Casos conocidos que el motor NO resuelve directamente desde el enunciado.
+# Se cuentan aparte y nunca como resueltos (regla 11).
+CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = (
+    {"id": "NO01", "fuente": "UPC Parcial 03/04/2019 P2 (esfera rho(r)=a*r^2)",
+     "motivo": "PARCIAL: el motor exige el perfil normalizado (rho_0); la reparametrización rho_0=a*R^2 la hace hoy el test, no el motor"},
+    {"id": "NO02", "fuente": "Ciclo Rankine con vapor real (tablas de vapor)",
+     "motivo": "SIN SOPORTE DECLARADO: no hay tablas de propiedades con fuente en el repo; el motor solo acepta entalpías suministradas"},
+    {"id": "NO03", "fuente": "Semiconductor GaN canónico (PHY-MAT-001)",
+     "motivo": "SIN DATOS CON FUENTE: no existe conjunto completo Nc/Nv/ni/Varshni con procedencia en el repo (solo Eg sueltos en tests)"},
+    {"id": "NO04", "fuente": "Navier-Stokes numérico / CFD",
+     "motivo": "FUERA DE ALCANCE: la simulación declarada cubre EDO clásicas y calor 1D; no hay solver de Navier-Stokes"},
+)
+
+
+def ejecutar_validacion_externa() -> dict[str, Any]:
+    """Ejecuta el catálogo a través del motor y devuelve el informe trazable.
+
+    Devuelve conteos separados (en alcance, resueltos/coinciden, difieren,
+    sin valor) más el detalle por caso y los no soportados declarados.
+    """
+    detalle: list[dict[str, Any]] = []
+    coinciden = 0
+    for caso in CASOS_VALIDACION:
+        fila: dict[str, Any] = {
+            "id": caso.id, "fuente": caso.fuente, "tipo": caso.tipo,
+            "operacion": caso.operacion, "cantidad": caso.cantidad,
+            "unidad": caso.unidad, "esperado": caso.esperado,
+            "tol_rel": caso.tol_rel, "nota_tolerancia": caso.nota_tolerancia,
+            "motor": None, "dif_rel": None, "estado": "sin_valor",
+        }
+        try:
+            res = calcular({"operacion": caso.operacion,
+                            "entrada": dict(caso.entrada)})
+        except Exception as exc:  # el informe registra el fallo, no lo oculta
+            fila["estado"] = "error_motor"
+            fila["detalle_error"] = f"{type(exc).__name__}: {exc}"
+            detalle.append(fila)
+            continue
+        if not res.ok:
+            fila["estado"] = "sin_valor"
+            fila["detalle_error"] = "resultado no ok del motor"
+            detalle.append(fila)
+            continue
+        motor = res.valores.get(caso.cantidad)
+        if not isinstance(motor, (int, float)) or isinstance(motor, bool):
+            fila["estado"] = "sin_valor"
+            detalle.append(fila)
+            continue
+        fila["motor"] = float(motor)
+        escala = max(abs(caso.esperado), caso.tol_abs, 1e-300)
+        fila["dif_rel"] = abs(float(motor) - caso.esperado) / escala
+        if math.isclose(float(motor), caso.esperado,
+                        rel_tol=caso.tol_rel, abs_tol=caso.tol_abs):
+            fila["estado"] = "coincide"
+            coinciden += 1
+        else:
+            fila["estado"] = "difiere"
+        detalle.append(fila)
+    return {
+        "en_alcance": len(CASOS_VALIDACION),
+        "coinciden": coinciden,
+        "difieren": sum(1 for f in detalle if f["estado"] == "difiere"),
+        "sin_valor_o_error": sum(
+            1 for f in detalle if f["estado"] in ("sin_valor", "error_motor")),
+        "no_soportados": len(CASOS_NO_SOPORTADOS),
+        "detalle": detalle,
+        "casos_no_soportados": list(CASOS_NO_SOPORTADOS),
+    }
