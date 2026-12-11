@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-13 corte 21 (en curso): tablas alineadas en otro idioma
+
+- Las tablas de los informes secuenciales (simulación, equivalencia, síntesis, FIFO, biestables, maestro-esclavo) guardan cabecera y celdas: en otro idioma las columnas siguen alineadas con sus cabeceras traducidas. En español el texto no cambia.
+- El comentario del ejemplo de dos fases y los errores de `seq/bloques.py` y `seq/registros.py`, con plantilla. Quedan 1 237 textos sin plantilla. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.21.
+
 ## 2026-12-09 - Diseño Digital, DL-13 corte 20: informes de temporización, máquinas de estados y bloques con plantilla
 
 - Los informes de temporización (red de un reloj, análisis con fases y latches, red del lienzo, sincronizador y MTBF) y sus mensajes de error pasan a `Mensaje`: con otro idioma y con la región española se muestran desde el catálogo y con coma. El texto en español no cambia (comparado con la versión anterior en 563 casos; 560 idénticos y 3 del fallo siguiente).

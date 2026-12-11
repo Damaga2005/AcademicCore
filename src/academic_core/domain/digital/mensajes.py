@@ -14,6 +14,8 @@ Campos:
 - otro :class:`Mensaje`: se muestra a su vez en el idioma en uso.
 - :class:`Lista` (``lista(xs)``): números separados; la interfaz los escribe con la región y,
   con coma decimal, separados con «; »;
+- :class:`Tabla`: cabecera y celdas aparte; la interfaz traduce y vuelve a medir las
+  columnas;
 - :class:`Cientifico` (``cientifico(v)``): notación científica; la interfaz escribe la mantisa
   con la región y deja el exponente.
 
@@ -140,6 +142,62 @@ def lista(elementos, sep: str = ", ", como=str) -> Lista:
     return Lista(elementos, sep, como)
 
 
+def maquetar(cabecera, filas, alinear: str, texto_de=str, sep: str = "  ", sangria: str = "",
+             anchos=(), nota=None) -> list[str]:
+    """Las líneas de una tabla de texto: cada columna tan ancha como su celda más larga (y como
+    ``anchos[i]``), alineada con ``alinear[i]`` (``<`` o ``>``); ``texto_de`` escribe cada celda
+    (el texto español o el de la interfaz). ``nota`` va tras la cabecera."""
+    filas = [[texto_de(c) for c in f] for f in filas]
+    cab = None if cabecera is None else [texto_de(c) for c in cabecera]
+    n = len(alinear)
+    ancho = [max([anchos[i] if i < len(anchos) else 0]
+                 + ([len(cab[i])] if cab else []) + [len(f[i]) for f in filas]) for i in range(n)]
+
+    def linea(celdas):
+        partes = [c.rjust(ancho[i]) if alinear[i] == ">" else c.ljust(ancho[i])
+                  for i, c in enumerate(celdas)]
+        return (sangria + sep.join(partes)).rstrip()
+
+    out = [] if cab is None else [linea(cab) + ("" if nota is None else sep + texto_de(nota))]
+    return out + [linea(f) for f in filas]
+
+
+class Tabla(str):
+    """Una tabla de texto: cabecera (celdas, que pueden ser ``Mensaje``), filas y alineación de
+    cada columna. El texto español es ``texto`` (el que escribía el código, columna a columna
+    con sus anchos fijos) o, si no se da, :func:`maquetar` en español. La interfaz traduce
+    cabecera y celdas y vuelve a medir las columnas, así que siguen alineadas en otro idioma
+    (DL-13 corte 21)."""
+
+    cabecera: tuple | None
+    filas: tuple
+    alinear: str
+    sep: str
+    sangria: str
+    anchos: tuple
+    nota: object
+
+    def __new__(cls, cabecera, filas, alinear: str, texto: str | None = None, sep: str = "  ",
+                sangria: str = "", anchos=(), nota=None) -> Self:
+        filas = tuple(tuple(f) for f in filas)
+        cab = None if cabecera is None else tuple(cabecera)
+        if any(len(f) != len(alinear) for f in filas + ((cab,) if cab else ())):
+            raise ValueError("cada fila de la tabla tiene una celda por columna")
+        if texto is None:
+            texto = "\n".join(maquetar(cab, filas, alinear, texto_es, sep, sangria, anchos, nota))
+        obj = super().__new__(cls, texto)
+        obj.cabecera, obj.filas, obj.alinear = cab, filas, alinear
+        obj.sep, obj.sangria, obj.anchos, obj.nota = sep, sangria, tuple(anchos), nota
+        return obj
+
+    def __getnewargs__(self):
+        return (self.cabecera, self.filas, self.alinear, str(self), self.sep, self.sangria,
+                self.anchos, self.nota)
+
+    def __repr__(self) -> str:
+        return f"Tabla({self.cabecera!r}, {self.filas!r}, {self.alinear!r})"
+
+
 def cientifico(v: Decimal | int, cifras: int = 4) -> Cientifico:
     """``v`` en notación científica con ``cifras`` decimales en la mantisa, como campo."""
     return Cientifico(format(Decimal(v), f".{cifras}E"))
@@ -191,6 +249,21 @@ def detalle(exc) -> str:
     return resto if sep and cod.replace("_", "").isalnum() and cod.isupper() else texto
 
 
+def valor(v):
+    """Un valor de un f-string como campo, con el texto exacto que daba ``f"{v}"``: un ``str``
+    (también un ``Mensaje``, que así se traduce) tal cual; un número como :func:`campo` si su
+    texto es ese; lo demás, ``format(v, "")``."""
+    if isinstance(v, str):
+        return v
+    return campo(v, lambda x: format(x, ""))
+
+
+def error(cls, codigo: str, msg, **kw):
+    """``cls(f"{codigo}: {msg}", **kw)`` con ``msg`` como ``detalle`` (un error con código y
+    mensaje con plantilla, sin función ``_bad`` propia)."""
+    return con_detalle(cls(f"{codigo}: {msg}", **kw), msg)
+
+
 def con_detalle(exc, msg):
     """Pone ``msg`` como ``detalle`` de ``exc`` y lo devuelve (para los ``_bad`` de cada
     módulo)."""
@@ -239,16 +312,20 @@ __all__ = [
     "Compuesto",
     "Lista",
     "Mensaje",
+    "Tabla",
     "campo",
     "cientifico",
     "con_detalle",
     "decimal_de",
     "detalle",
+    "error",
     "es_numero",
     "junto",
     "lineas",
     "lista",
     "m",
+    "maquetar",
     "registrar",
     "texto_es",
+    "valor",
 ]

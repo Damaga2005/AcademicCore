@@ -685,7 +685,7 @@ class DigitalSeqView(QWidget):
         b_temp.clicked.connect(lambda: self._salida_bloque(lambda: Q.temporizacion(
             self.temp_red.toPlainText(), entrada(self.temp_periodo.text()), entrada(self.temp_tcd.text()))))
         b_fases = QPushButton(TX.t("seq.cargar_ejemplo_dos_fases"))
-        b_fases.clicked.connect(lambda: self.temp_red.setPlainText(Q._EJEMPLO_DOS_FASES))
+        b_fases.clicked.connect(lambda: self.temp_red.setPlainText(TX.mensaje(Q._EJEMPLO_DOS_FASES)))
         f.addRow(TX.t("seq.temporizacion_red"), self.temp_red)
         f.addRow(TX.t("seq.periodo"), self.temp_periodo)
         f.addRow(TX.t("seq.tcd_minimo"), self.temp_tcd)

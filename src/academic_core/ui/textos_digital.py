@@ -1348,6 +1348,7 @@ from academic_core.domain.digital.calc import (
 from academic_core.domain.digital.calc import varias as _varias  # noqa: F401
 from academic_core.domain.digital.seq import asincrono as _asincrono  # noqa: F401
 from academic_core.domain.digital.seq import biestables as _biestables  # noqa: F401
+from academic_core.domain.digital.seq import bloques as _bloques  # noqa: F401
 from academic_core.domain.digital.seq import circuito as _circuito  # noqa: F401
 from academic_core.domain.digital.seq import fsm as _fsm  # noqa: F401
 from academic_core.domain.digital.seq import (
@@ -1356,6 +1357,7 @@ from academic_core.domain.digital.seq import (
 from academic_core.domain.digital.seq import memorias as _memorias  # noqa: F401
 from academic_core.domain.digital.seq import metaestabilidad as _meta  # noqa: F401
 from academic_core.domain.digital.seq import plantillas as _plantillas  # noqa: F401
+from academic_core.domain.digital.seq import registros as _registros  # noqa: F401
 from academic_core.domain.digital.seq import sintesis as _sintesis  # noqa: F401
 from academic_core.domain.digital.seq import sta as _sta  # noqa: F401
 from academic_core.domain.digital.seq import (
@@ -1412,6 +1414,13 @@ def mensaje(x) -> str:
     devuelve igual (los textos del dominio aún sin plantilla siguen en español)."""
     if isinstance(x, _MSG.Compuesto):
         return x.sep.join(mensaje(p) for p in x.partes)
+    if isinstance(x, _MSG.Tabla):
+        from academic_core.ui.regional import numero
+
+        def celda(c):
+            return numero(_MSG.decimal_de(c)) if _MSG.es_numero(c) else mensaje(c)
+        return "\n".join(_MSG.maquetar(x.cabecera, x.filas, x.alinear, celda, x.sep,
+                                       x.sangria, x.anchos, x.nota))
     if isinstance(x, _MSG.Lista):
         from academic_core.ui.regional import numero, separador_lista
         sep = separador_lista() if x.sep == ", " else x.sep

@@ -960,6 +960,34 @@ En la coma fija los valores se escriben como fracciones («3/8»), que no depend
 Las baterías afectadas (DL-6, DL-7, DL-10 informes, DL-12, textos y región, criterios, flujo e
 idioma): **851 passed**.
 
+### 3.21 Corte 21: tablas que se alinean en otro idioma y el resto de textos del dominio
+
+En curso; esta sección se amplía con cada tanda.
+
+**Tablas.** Nuevo `mensajes.Tabla` (y `maquetar`): cabecera y celdas aparte, alineación por
+columna y anchos mínimos. El texto español es el que escribía el código (anchos fijos), así
+que no cambia; la interfaz traduce cabeceras y celdas, escribe los números con la región y
+vuelve a medir cada columna. Pasan a `Tabla`: simulación, equivalencia, tabla de transición
+codificada de la síntesis, FIFO, tabla característica de los biestables («prohibido») y las dos
+simulaciones maestro-esclavo. Las cabeceras de las columnas son plantillas sueltas
+(`app.seq.col.*`). Comparado con la versión anterior en los 226 casos de §3.20: idénticos.
+Prueba: `test_tablas_alineadas_en_otro_idioma` (con el idioma de prueba, cada celda acaba donde
+acaba su cabecera).
+
+**Ejemplo de dos fases.** La línea de comentario es una plantilla; el resto es el lenguaje de la
+red (palabras clave «reloj», «latch», «nivel=alto»), que no se traduce.
+
+**`seq/bloques.py` y `seq/registros.py`** (los usan los ejercicios), con el convertidor de abajo:
+9 textos, todos errores.
+
+**Convertidor** (herramienta de trabajo, no del repositorio): recorre el AST de un módulo y
+pasa cada f-string con palabras a `_m(clave, campos)`; cada campo con `mensajes.valor`, que da
+exactamente el texto de `f"{v}"` (número como campo solo si su texto es ese; especificador de
+formato y `!r` como texto ya formateado). Un `Cls("CODIGO: …")` pasa a
+`mensajes.error(Cls, "CODIGO", _m(…))`, que guarda el `detalle`. Deja fuera los textos de
+comparaciones, claves de diccionario, argumentos de `split`/`replace`/`re…`, `assert` y
+errores internos (`TypeError`, `KeyError`…).
+
 ### 3.20 Corte 20: los informes de temporización
 
 **Migrado:** `seq/sta.py` (análisis con fases: errores, «qué dato» y motivos) y

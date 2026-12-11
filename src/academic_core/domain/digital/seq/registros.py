@@ -20,19 +20,29 @@ La referencia de las pruebas es una lista de Python desplazada a mano (no estas 
 from __future__ import annotations
 
 from academic_core.domain.digital.boolean.expr import And, BoolExpr, Not, Or, Var
+from academic_core.domain.digital.mensajes import con_detalle, registrar, valor
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import circuito as C
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "sreg.numero_bits_tiene_ser": "el número de bits tiene que ser un entero entre 1 y {maximo}",
+    "sreg.modo": "modo «{modo}»: {v}",
+    "sreg.registro_desplazamiento_necesita_menos": "un registro de desplazamiento necesita al menos 2 bits",
+}
+registrar(TEXTOS)
 
 MODOS = ("SISO", "SIPO", "PISO", "PIPO")
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_REGISTER: {msg}")
+    return con_detalle(ValidationError(f"INVALID_REGISTER: {msg}"), msg)
 
 
 def _n(n, maximo: int) -> int:
     if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= maximo:
-        raise _bad(f"el número de bits tiene que ser un entero entre 1 y {maximo}")
+        raise _bad(_m("sreg.numero_bits_tiene_ser", maximo=valor(maximo)))
     return n
 
 
@@ -63,11 +73,11 @@ def paralelo(n: int, carga: bool = True) -> C.CircuitoSecuencial:
 
 def desplazamiento(n: int, modo: str = "SISO") -> C.CircuitoSecuencial:
     if modo not in MODOS:
-        raise _bad(f"modo «{modo}»: {', '.join(MODOS)}")
+        raise _bad(_m("sreg.modo", modo=valor(modo), v=valor(', '.join(MODOS))))
     paral = modo in ("PISO", "PIPO")
     n = _n(n, 6 if paral else 12)
     if n < 2 and modo != "PIPO":
-        raise _bad("un registro de desplazamiento necesita al menos 2 bits")
+        raise _bad(_m("sreg.registro_desplazamiento_necesita_menos"))
 
     def serie(k: int) -> BoolExpr:
         return Var("E") if k == n - 1 else _q(k + 1)

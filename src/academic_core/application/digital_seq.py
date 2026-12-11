@@ -28,6 +28,7 @@ from fractions import Fraction
 from academic_core.domain.digital import json_seguro
 from academic_core.domain.digital.mensajes import (
     Compuesto,
+    Tabla,
     campo,
     cientifico,
     con_detalle,
@@ -262,7 +263,6 @@ TEXTOS = {
     "app.seq.f.min.reducida_ok": "✔ La reducida es equivalente a la original (búsqueda en anchura)",
     "app.seq.f.min.reducida_no": "✘ La reducida difiere con la secuencia {cx}",
     "app.seq.f.sin.tabla": "Tabla de transición codificada:",
-    "app.seq.f.sin.cabecera": "  código entrada → siguiente salida | {f}",
     "app.seq.f.sin.ecuaciones": "Ecuaciones (mínimo de Quine-McCluskey):",
     "app.seq.f.sin.verif_ok": "✔ Ecuaciones evaluadas con la característica de cada biestable = "
                               "tabla de la FSM",
@@ -279,14 +279,30 @@ TEXTOS = {
     "app.seq.f.sin.dibujo_nada": "· Circuito dibujado no generado: {msg}",
     "app.seq.f.e.ciclos_rango": "entre 0 y {n} ciclos",
     "app.seq.f.e.ciclos_max": "como mucho {n} ciclos",
-    "app.seq.f.sim.cabecera": "ciclo  estado  entrada  salida  siguiente",
+    # columnas de las tablas: cada cabecera aparte, para medir las columnas en otro idioma
+    "app.seq.col.ciclo": "ciclo",
+    "app.seq.col.estado": "estado",
+    "app.seq.col.entrada": "entrada",
+    "app.seq.col.salida": "salida",
+    "app.seq.col.siguiente": "siguiente",
+    "app.seq.col.codigo": "código",
+    "app.seq.col.a": "A: estado/salida",
+    "app.seq.col.b": "B: estado/salida",
+    "app.seq.col.flanco": "flanco",
+    "app.seq.col.operacion": "operación",
+    "app.seq.col.sale": "sale",
+    "app.seq.col.cuenta": "cuenta",
+    "app.seq.col.llena": "llena",
+    "app.seq.col.vacia": "vacía",
+    "app.seq.col.contenido": "contenido",
+    "app.seq.col.inst": "inst",
+    "app.seq.col.flanco_bajada": "flanco↓",
     "app.seq.f.sim.final": "Estado final: {e}",
     "app.seq.f.sim.final_moore": "Estado final: {e} (salida {s})",
     "app.seq.f.eq.error": "✘ {msg}",
     "app.seq.f.eq.si": "✔ Equivalentes: ninguna secuencia de entradas da salidas distintas desde "
                        "los iniciales (búsqueda en anchura de la máquina producto).",
     "app.seq.f.eq.no": "✘ Distintas. Secuencia más corta que las distingue: {s}",
-    "app.seq.f.eq.cabecera": "ciclo  A: estado/salida   B: estado/salida",
     "app.seq.f.eq.moore": "(en Moore la diferencia está en la salida del estado al que se llega)",
     # -- circuito dibujado ⇄ FSM --
     "app.seq.c.e.nombres": "los nombres de entradas, bits y CLK tienen que ser distintos",
@@ -308,6 +324,8 @@ TEXTOS = {
     "app.seq.c.e.entradas": "entradas distintas: esquema {c}, FSM {m}",
     "app.seq.c.e.salidas": "salidas distintas: esquema {c}, FSM {m}",
     # -- bloques: contador asíncrono, memorias, FIFO, biestables, maestro-esclavo --
+    "app.seq.t.ejemplo_dos_fases": "# dos fases sin solapamiento y dos latches (préstamo de "
+                                   "tiempo)",
     "app.seq.b.c.asc": "ascendente",
     "app.seq.b.c.desc": "descendente",
     "app.seq.b.c.titulo": "Contador asíncrono de {n} bits ({sentido}), tpd = {tpd}",
@@ -342,7 +360,6 @@ TEXTOS = {
     "app.seq.b.mem.multiplexado": "Con {n} patillas de dirección: {b} bits en {v} veces ({l})",
     "app.seq.b.fifo.sin_dato": "«{t}»: push necesita un dato",
     "app.seq.b.fifo.op": "«{t}»: usa push N o pop",
-    "app.seq.b.fifo.cabecera": "flanco  operación        sale  cuenta  llena  vacía  contenido",
     "app.seq.b.fifo.error": "{k}  ✘ {msg}",
     "app.seq.b.si": "sí",
     "app.seq.b.no": "no",
@@ -363,13 +380,11 @@ TEXTOS = {
                            "orden de sucesos simultáneos. Sin metaestabilidad ni anchura mínima de "
                            "pulso aparte del retardo inercial.",
     "app.seq.b.me.e.d": "D y CLK son cadenas de bits de la misma longitud",
-    "app.seq.b.me.cab_d": "inst  D  CLK  Qm  Q   (maestro transparente con CLK = 0, esclavo con "
-                          "CLK = 1)",
+    "app.seq.b.me.nota_d": "(maestro transparente con CLK = 0, esclavo con CLK = 1)",
     "app.seq.b.me.coincide": "{marca} Coincide con el biestable D de flanco ascendente (modelo de "
                              "comportamiento)",
     "app.seq.b.me.e.jk": "J, K y CLK son cadenas de bits de la misma longitud",
-    "app.seq.b.me.cab_jk": "inst  J  K  CLK  Qm  Q   flanco↓   (maestro con CLK = 1, esclavo "
-                           "con CLK = 0)",
+    "app.seq.b.me.nota_jk": "(maestro con CLK = 1, esclavo con CLK = 0)",
     "app.seq.b.me.captura": "  ← captura de unos",
     "app.seq.b.me.difiere": "El de puertas difiere del de flanco: un pulso de J (o K) durante "
                             "CLK = 1 queda capturado en el maestro aunque desaparezca antes de "
@@ -629,11 +644,16 @@ def sintesis(texto: str, codificacion: str = "binario", biestable: str = "D",
     lin = list(s.pasos) + [""]
     lin.append(_m("app.seq.f.sin.tabla"))
     funcs = [f for f in s.ecuaciones if f not in m.salidas]
-    lin.append(_m("app.seq.f.sin.cabecera", f=" ".join(funcs)))
+    cab = [_col("codigo"), _col("entrada"), "→", _col("siguiente"), _col("salida"), "|",
+           " ".join(funcs)]
+    viejo, celdas = ["  " + " ".join(cab)], []
     for fila in s.filas[:256]:
         exc = " ".join("X" if fila.excitacion[f] is None else str(fila.excitacion[f]) for f in funcs)
-        lin.append(f"  {fila.codigo:>6} {m.texto_comb(fila.comb):>7} → {fila.siguiente:>8} "
-                   f"{fila.salida or '—':>6} | {exc}")
+        viejo.append(f"  {fila.codigo:>6} {m.texto_comb(fila.comb):>7} → {fila.siguiente:>8} "
+                     f"{fila.salida or '—':>6} | {exc}")
+        celdas.append((fila.codigo, m.texto_comb(fila.comb), "→", fila.siguiente,
+                       fila.salida or "—", "|", exc))
+    lin.append(Tabla(cab, celdas, ">>><><<", "\n".join(viejo), sep=" ", sangria="  "))
     lin += ["", _m("app.seq.f.sin.ecuaciones")]
     ecs = {f: S.ecuacion_texto(e) for f, e in s.ecuaciones.items()}
     lin += [f"  {f} = {t}" for f, t in ecs.items()]
@@ -686,10 +706,13 @@ def simulacion(texto: str, secuencia: str) -> SimulacionVista:
     m = desde_texto(texto)
     seq = _secuencia(m, secuencia)
     pasos, fin = F.simular(m, seq)
-    lin = [_m("app.seq.f.sim.cabecera")]
+    cab = [_col(c) for c in ("ciclo", "estado", "entrada", "salida", "siguiente")]
+    viejo, celdas = ["  ".join(cab)], []
     for p in pasos:
-        lin.append(f"{p.ciclo:>5}  {p.estado:>6}  {m.texto_comb(p.entrada):>7}  "
-                   f"{p.salida or '—':>6}  {p.siguiente}")
+        viejo.append(f"{p.ciclo:>5}  {p.estado:>6}  {m.texto_comb(p.entrada):>7}  "
+                     f"{p.salida or '—':>6}  {p.siguiente}")
+        celdas.append((p.ciclo, p.estado, m.texto_comb(p.entrada), p.salida or "—", p.siguiente))
+    lin = [Tabla(cab, celdas, ">>>><", "\n".join(viejo))]
     lin.append(_m("app.seq.f.sim.final_moore", e=fin, s=m.salida[fin]) if m.tipo == "moore"
                else _m("app.seq.f.sim.final", e=fin))
     senales = [("estado", [p.estado for p in pasos])]
@@ -710,10 +733,13 @@ def equivalencia(texto_a: str, texto_b: str) -> str:
         return _m("app.seq.f.eq.si")
     pa, _ = F.simular(a, cx)
     pb, _ = F.simular(b, cx)
-    lin = [_m("app.seq.f.eq.no", s=" ".join(a.texto_comb(c) for c in cx)),
-           _m("app.seq.f.eq.cabecera")]
+    cab = [_col("ciclo"), _col("a"), _col("b")]
+    viejo, celdas = [f"{cab[0]}  {cab[1]}   {cab[2]}"], []
     for k, (x, y) in enumerate(zip(pa, pb)):
-        lin.append(f"{k:>5}  {x.estado:>8}/{x.salida or '—':<6}  {y.estado:>8}/{y.salida or '—'}")
+        viejo.append(f"{k:>5}  {x.estado:>8}/{x.salida or '—':<6}  {y.estado:>8}/{y.salida or '—'}")
+        celdas.append((k, f"{x.estado:>8}/{x.salida or '—':<6}", f"{y.estado:>8}/{y.salida or '—'}"))
+    lin = [_m("app.seq.f.eq.no", s=" ".join(a.texto_comb(c) for c in cx)),
+           Tabla(cab, celdas, "><<", "\n".join(viejo))]
     if a.tipo == "moore" and b.tipo == "moore" and pa and pb and pa[-1].salida == pb[-1].salida:
         lin.append(_m("app.seq.f.eq.moore"))
     return lineas(lin)
@@ -1063,23 +1089,34 @@ def fifo(profundidad: int, ancho: int, operaciones: str) -> str:
                 raise _bad(_m("app.seq.b.fifo.op", t=pal[i]))
         ops.append((push, pop, dato))
     f = MEM.FIFO(profundidad, ancho)
-    lin = [_m("app.seq.b.fifo.cabecera")]
+    cab = [_col(c) for c in ("flanco", "operacion", "sale", "cuenta", "llena", "vacia",
+                             "contenido")]
+    anchos = (6, 15, 4, 6, 5, 5, 0)
+    celdas, fin = [], []
 
-    def si_no(v: bool):                     # «sí»/«no» alineado a la derecha en 5 columnas
-        t = _m("app.seq.b.si" if v else "app.seq.b.no")
-        return junto(" " * max(0, 5 - len(t)), t)
+    def si_no(v: bool):
+        return _m("app.seq.b.si" if v else "app.seq.b.no")
 
     for k, (push, pop, dato) in enumerate(ops):
         try:
             s = f.flanco(push, pop, dato)
         except Exception as exc:  # noqa: BLE001 - desbordamiento: se dice y se para
             # sin el código del error («FIFO_OVERFLOW: …»), como los demás informes
-            lin.append(_m("app.seq.b.fifo.error", k=f"{k:>6}", msg=detalle(exc)))
+            fin.append(_m("app.seq.b.fifo.error", k=f"{k:>6}", msg=detalle(exc)))
             break
         op = " + ".join(x for x in (f"push {dato}" if push else "", "pop" if pop else "") if x) or "—"
-        lin.append(junto(f"{k:>6}  {op:<15}  {'' if s is None else s:>4}  {f.cuenta:>6}  ",
-                         si_no(f.llena), "  ", si_no(f.vacia), f"  {list(f.contenido())}"))
+        celdas.append((k, op, "" if s is None else s, f.cuenta, si_no(f.llena), si_no(f.vacia),
+                       str(list(f.contenido()))))
+    viejo = [f"{cab[0]}  {cab[1]:<15}  {cab[2]}  {cab[3]}  {cab[4]}  {cab[5]}  {cab[6]}"]
+    viejo += [f"{k:>6}  {op:<15}  {sa:>4}  {cu:>6}  {ll:>5}  {va:>5}  {co}"
+              for k, op, sa, cu, ll, va, co in celdas]
+    lin = [Tabla(cab, celdas, "><>>>><", "\n".join(viejo), anchos=anchos)] + fin
     return lineas(lin)
+
+
+def _col(clave: str):
+    """La cabecera de una columna de tabla (``app.seq.col.*``)."""
+    return _m(f"app.seq.col.{clave}")
 
 
 def _escrito(x: str):
@@ -1250,7 +1287,9 @@ def red_de_texto(texto: str) -> T.Red:
     return T.crear_red(comps, entradas, salidas, cons)
 
 
-_EJEMPLO_DOS_FASES = """# dos fases sin solapamiento y dos latches (préstamo de tiempo)
+#: la primera línea es un comentario (traducible); el resto es el lenguaje de la red: sus
+#: palabras clave («reloj», «latch», «nivel=alto»…) no se traducen
+_EJEMPLO_DOS_FASES = junto(_m("app.seq.t.ejemplo_dos_fases"), """
 reloj P1 periodo=20 subida=0 bajada=9
 reloj P2 periodo=20 subida=10 bajada=19
 latch L1 tcd=0 tpd=1 tcdq=0 tpdq=1 ts=1 th=0 reloj=P1 nivel=alto
@@ -1260,7 +1299,7 @@ comb C2 tcd=0 tpd=2
 L1 -> C1
 C1 -> L2
 L2 -> C2
-C2 -> L1"""
+C2 -> L1""")
 
 _CLAVES_STA = {"reloj": ("periodo", "subida", "bajada"),
                "ff": ("tcd", "tpd", "ts", "th", "reloj"),
@@ -1771,11 +1810,14 @@ def temporizacion(texto: str, periodo: str = "", tcd_de: str = "") -> str:
 def tablas_biestable(tipo: str) -> str:
     t = B.tipo_valido(tipo)
     pines = B.PINES[t]
+    filas = [tuple(ent[p] for p in pines) + (q, _m("app.seq.b.bie.prohibido") if qs is None
+                                              else qs)
+             for ent, q, qs in B.tabla_caracteristica(t)]
+    viejo = ["  " + " ".join(pines) + "  Q  Q⁺"]
+    viejo += ["  " + " ".join(str(x) for x in f[:-2]) + f"  {f[-2]}  {f[-1]}" for f in filas]
     lin = [_m("app.seq.b.bie.titulo", t=t), _m("app.seq.b.bie.caracteristica"),
-           "  " + " ".join(pines) + "  Q  Q⁺"]
-    for ent, q, qs in B.tabla_caracteristica(t):
-        lin.append(junto("  " + " ".join(str(ent[p]) for p in pines) + f"  {q}  ",
-                         _m("app.seq.b.bie.prohibido") if qs is None else str(qs)))
+           Tabla(list(pines) + ["Q", "Q⁺"], filas, "<" * (len(pines) + 2), "\n".join(viejo),
+                 sep=" ", sangria="  ")]
     lin += [_m("app.seq.b.bie.excitacion"), "  Q  Q⁺  " + " ".join(pines)]
     for q, qs, exc in B.tabla_excitacion(t):
         lin.append(f"  {q}  {qs}   " + " ".join("X" if exc[p] is None else str(exc[p]) for p in pines))
@@ -1812,9 +1854,11 @@ def maestro_esclavo(d: str, clk: str) -> str:
         raise _bad(_m("app.seq.b.me.e.d"))
     out = B.maestro_esclavo_d(list(zip(map(int, d), map(int, clk))))
     ref = B.simular_biestable("D", [{"CLK": int(c), "D": int(x)} for x, c in zip(d, clk)])
-    lin = [_m("app.seq.b.me.cab_d")]
-    for k, (x, c, o) in enumerate(zip(d, clk, out)):
-        lin.append(f"{k:>4}  {x}  {c:>3}  {o['Qm']:>2}  {o['Q']}")
+    cab, nota = [_col("inst"), "D", "CLK", "Qm", "Q"], _m("app.seq.b.me.nota_d")
+    celdas = [(k, x, c, o["Qm"], o["Q"]) for k, (x, c, o) in enumerate(zip(d, clk, out))]
+    viejo = [f"{cab[0]}  D  CLK  Qm  Q   {nota}"]
+    viejo += [f"{k:>4}  {x}  {c:>3}  {qm:>2}  {q}" for k, x, c, qm, q in celdas]
+    lin = [Tabla(cab, celdas, ">>>><", "\n".join(viejo), nota=nota)]
     igual = [o["Q"] for o in out] == [q for q, _ in ref]
     lin.append(_m("app.seq.b.me.coincide", marca="✔" if igual else "✘"))
     return lineas(lin)
@@ -1829,10 +1873,14 @@ def maestro_esclavo_jk(j: str, k: str, clk: str) -> str:
     out = B.maestro_esclavo_jk(list(zip(map(int, j), map(int, k), map(int, clk))))
     ref = B.simular_biestable("JK", [{"CLK": int(c), "J": int(a), "K": int(b)}
                                      for a, b, c in zip(j, k, clk)], 0, "desc")
-    lin = [_m("app.seq.b.me.cab_jk")]
+    cab = [_col("inst"), "J", "K", "CLK", "Qm", "Q", _col("flanco_bajada"), ""]
+    nota = _m("app.seq.b.me.nota_jk")
+    viejo, celdas = [f"{cab[0]}  J  K  CLK  Qm  Q   {cab[6]}   {nota}"], []
     for n, (a, b, c, o, (qr, _)) in enumerate(zip(j, k, clk, out, ref)):
-        fila = f"{n:>4}  {a}  {b}  {c:>3}  {o['Qm']:>2}  {o['Q']}   {qr:>7}"
-        lin.append(junto(fila, _m("app.seq.b.me.captura")) if o["Q"] != qr else fila)
+        marca = _m("app.seq.b.me.captura") if o["Q"] != qr else ""
+        viejo.append(f"{n:>4}  {a}  {b}  {c:>3}  {o['Qm']:>2}  {o['Q']}   {qr:>7}{marca}")
+        celdas.append((n, a, b, c, o["Qm"], o["Q"], qr, marca))
+    lin = [Tabla(cab, celdas, ">>>>>>><", "\n".join(viejo), nota=nota)]
     if any(o["Q"] != qr for o, (qr, _) in zip(out, ref)):
         lin.append(_m("app.seq.b.me.difiere"))
     else:

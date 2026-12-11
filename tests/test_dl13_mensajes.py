@@ -113,7 +113,8 @@ def test_toda_plantilla_se_usa_en_el_codigo():
     dinamicas = ("ieee.clase.", "ieee.valor.",   # m(f"ieee.clase.{c}"), m(f"ieee.valor.{c}")
                  "sta.que.", "tmp.que.",          # _q(que, nombre): m(f"sta.que.{que}", ...)
                  "app.seq.t.ent_", "app.seq.t.sal_",   # m(f"app.seq.t.ent_{fl}", ...)
-                 "fsm.e.repetidas_")                  # m(f"fsm.e.repetidas_{que}")
+                 "fsm.e.repetidas_",                  # m(f"fsm.e.repetidas_{que}")
+                 "app.seq.col.")                      # _col(c): m(f"app.seq.col.{c}")
     sin_uso = [k for k in M.PLANTILLAS
                if f'"{k}"' not in fuente.replace(f'"{k}": ', "")
                and not k.startswith(dinamicas)]
@@ -690,11 +691,11 @@ def test_informes_de_fsm_con_plantilla(idioma_prueba):
                   "[✔ Circuito de las ecuaciones equivalente a la FSM]"):
         assert frase in si
     sim = TX.mensaje(Q.simulacion(_FSM_TXT, "0 1 1 0").texto)
-    assert sim.startswith("[ciclo  estado  entrada  salida  siguiente]\n")
+    assert sim.startswith("[ciclo]  [estado]  [entrada]  [salida]  [siguiente]\n")
     assert sim.endswith("[Estado final: S0 (salida 0)]")
     otra = a_texto(Q.plantilla(Q.plantillas()[0]))
     eq = TX.mensaje(Q.equivalencia(_FSM_TXT, otra))
-    assert eq.startswith("[") and "\n[ciclo  A: estado/salida   B: estado/salida]" in eq
+    assert eq.startswith("[") and "\n[ciclo]  [A: estado/salida]  [B: estado/salida]" in eq
     assert TX.mensaje(Q.equivalencia(_FSM_TXT, _FSM_TXT)).startswith("[✔ Equivalentes")
     d = Q.Diagrama("moore", ["x"], ["y"], "", {}, [])
     a, b = d.nuevo_estado(0, 0), d.nuevo_estado(1, 1)
@@ -715,7 +716,7 @@ def test_bloques_con_plantilla(idioma_prueba):
     mem = TX.mensaje(Q.memoria("4k × 8", "1k × 4", "6"))
     assert mem.startswith("[Memoria 4k × 8: 4096 palabras") and "\n[Con chips 1k × 4:" in mem
     fi = TX.mensaje(Q.fifo(2, 4, "push 5, push 6, push 7"))
-    assert fi.startswith("[flanco  operación") and "[sí]" in fi and "[no]" in fi
+    assert fi.startswith("[flanco]  [operación]") and "[sí]" in fi and "[no]" in fi
     assert "✘ [push con la FIFO llena]" in fi
     assert "[prohibido]" in TX.mensaje(Q.tablas_biestable("SR"))
     assert TX.mensaje(Q.ventana_maestro_esclavo("")).startswith("[D maestro-esclavo de puertas")
@@ -759,6 +760,31 @@ def test_errores_de_fsm_y_bloques_con_plantilla(idioma_prueba):
         assert TX.mensaje(M.detalle(e.value)).startswith(esperado), (esperado, e.value)
 
 
+def test_tablas_alineadas_en_otro_idioma(idioma_prueba):
+    """Las cabeceras traducidas son más largas (el idioma de prueba añade corchetes): la vista
+    vuelve a medir las columnas y cada celda acaba donde acaba su cabecera."""
+    from academic_core.application import digital_seq as Q
+
+    def fin(linea, trozo):
+        return linea.index(trozo) + len(trozo)
+
+    sim = TX.mensaje(Q.simulacion(_FSM_TXT, "0 1 1 0").texto).split("\n")
+    cab, filas = sim[0], sim[1:5]
+    assert cab.startswith("[ciclo]  [estado]  [entrada]")
+    for f in filas:                      # «estado» alineada a la derecha, como sus celdas
+        assert f[:fin(cab, "[estado]")].endswith(("S0", "S1", "S2")), (cab, f)
+    fi = TX.mensaje(Q.fifo(2, 4, "push 5, push 6, pop")).split("\n")
+    for f in fi[1:]:
+        assert f[:fin(fi[0], "[llena]")].endswith(("[sí]", "[no]")), (fi[0], f)
+    me = TX.mensaje(Q.maestro_esclavo_jk("0100", "0000", "0110")).split("\n")
+    assert me[0].startswith("[inst]  J  K  CLK  Qm  Q  [flanco↓]  [(maestro con")
+    assert all(len(f) >= fin(me[0], "[flanco↓]") for f in me[1:5])
+    assert TX.mensaje(Q.tablas_biestable("SR")).count("[prohibido]") == 2   # S = R = 1
+    # en español el texto es el de siempre (anchos fijos del código)
+    assert str(Q.simulacion(_FSM_TXT, "0").texto).startswith(
+        "ciclo  estado  entrada  salida  siguiente\n    0      S0        0       0  S0")
+
+
 def test_regresion_codigos_internos_y_errata():
     """Arreglos del corte 20: el código del error interior ya no se cuela en el mensaje
     (texto de la FSM, expresiones de circuitos y biestables asíncronos, FIFO) y «estados
@@ -795,7 +821,7 @@ def test_vista_de_fsm_muestra_las_plantillas(qapp, idioma_prueba):
     assert v.min_txt.toPlainText().startswith("[Particiones (Moore 1956):]")
     v.secuencia.setText("0 1 1")
     v.simular()
-    assert v.sim_txt.toPlainText().startswith("[ciclo  estado")
+    assert v.sim_txt.toPlainText().startswith("[ciclo]  [estado]")
     v.sintetizar()
     assert "[Tabla de transición codificada:]" in v.sint_txt.toPlainText()
 
@@ -804,7 +830,7 @@ def test_vista_de_fsm_muestra_las_plantillas(qapp, idioma_prueba):
 
 #: textos armados del dominio y de la aplicación digitales fuera de ``Mensaje``: f-strings y
 #: literales con palabras (no docstrings). Solo puede bajar (trinquete); lo que falta migrar.
-TOPE_TEXTOS_SIN_PLANTILLA = 1246
+TOPE_TEXTOS_SIN_PLANTILLA = 1237
 
 
 def _textos_sin_plantilla(detalle: dict | None = None) -> int:

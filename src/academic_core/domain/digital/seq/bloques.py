@@ -19,20 +19,33 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from academic_core.domain.digital.boolean.expr import And, Const, Not, Var, Xor
+from academic_core.domain.digital.mensajes import con_detalle, registrar, valor
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.seq import circuito as C
 from academic_core.domain.digital.seq.fsm import FSM, desde_tabla
 from academic_core.errors import ValidationError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "sbl.numero_bits_tiene_ser": "el número de bits tiene que ser un entero entre {minimo} y {max_bits}",
+    "sbl.modulo_tiene_ser_entero": "el módulo tiene que ser un entero entre 2 y 4096",
+    "sbl.sentido_asc_desc": "sentido: asc o desc",
+    "sbl.coeficientes_0_1_c0": "coeficientes 0/1 con c0 = 1 (si no, p(x) es divisible por x)",
+    "sbl.semilla_tiene_tener_bits": "la semilla tiene que tener {n} bits",
+    "sbl.semilla_no_puede_ser": "la semilla no puede ser todo ceros (el LFSR se queda en 0)",
+}
+registrar(TEXTOS)
 
 MAX_BITS = 12
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_SEQ_BLOCK: {msg}")
+    return con_detalle(ValidationError(f"INVALID_SEQ_BLOCK: {msg}"), msg)
 
 
 def _n(n, minimo=1) -> int:
     if isinstance(n, bool) or not isinstance(n, int) or not minimo <= n <= MAX_BITS:
-        raise _bad(f"el número de bits tiene que ser un entero entre {minimo} y {MAX_BITS}")
+        raise _bad(_m("sbl.numero_bits_tiene_ser", minimo=valor(minimo), max_bits=valor(MAX_BITS)))
     return n
 
 
@@ -53,9 +66,9 @@ def contador_t(n: int) -> C.CircuitoSecuencial:
 
 def fsm_contador(modulo: int, sentido: str = "asc", habilitacion: bool = False) -> FSM:
     if isinstance(modulo, bool) or not isinstance(modulo, int) or not 2 <= modulo <= 1 << MAX_BITS:
-        raise _bad("el módulo tiene que ser un entero entre 2 y 4096")
+        raise _bad(_m("sbl.modulo_tiene_ser_entero"))
     if sentido not in ("asc", "desc"):
-        raise _bad("sentido: asc o desc")
+        raise _bad(_m("sbl.sentido_asc_desc"))
     w = (modulo - 1).bit_length()
     est = [f"C{i}" for i in range(modulo)]
     paso = 1 if sentido == "asc" else -1
@@ -87,12 +100,12 @@ def lfsr(coeficientes: Iterable[int], semilla: str) -> C.CircuitoSecuencial:
     cs = list(coeficientes)
     n = _n(len(cs), 2)
     if any(c not in (0, 1) or isinstance(c, bool) for c in cs) or cs[0] != 1:
-        raise _bad("coeficientes 0/1 con c0 = 1 (si no, p(x) es divisible por x)")
+        raise _bad(_m("sbl.coeficientes_0_1_c0"))
     semilla = str(semilla).replace(" ", "")
     if len(semilla) != n or set(semilla) - {"0", "1"}:
-        raise _bad(f"la semilla tiene que tener {n} bits")
+        raise _bad(_m("sbl.semilla_tiene_tener_bits", n=valor(n)))
     if "1" not in semilla:
-        raise _bad("la semilla no puede ser todo ceros (el LFSR se queda en 0)")
+        raise _bad(_m("sbl.semilla_no_puede_ser"))
     taps = [Var(f"S{i}") for i, c in enumerate(cs) if c]
     fb = taps[0] if len(taps) == 1 else Xor(*taps)
     regs = [(f"S{i}", "D", {"D": fb if i == n - 1 else Var(f"S{i + 1}")}, int(semilla[i]))
