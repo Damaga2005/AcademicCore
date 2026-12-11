@@ -179,6 +179,14 @@ def test_globo_huella_y_terminador(panel):
     assert abs(dots[0] - 6371000.0 / w._track_radii[0]) < 1e-9
     assert w.grab() is not None
 
+def test_globo_sombra_nocturna(panel):
+    w = panel.globe_widget
+    pts = w._night_sample_points(100.0, 100.0, 80.0)
+    assert len(pts) > 100
+    assert all((x - 100.0) ** 2 + (y - 100.0) ** 2 <= 80.0 ** 2 + 1e-6
+               for x, y in pts)
+    assert w.grab() is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

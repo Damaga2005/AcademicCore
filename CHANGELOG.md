@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: globo con sombreado día/noche y ronda 24 sin coincidencias (52ª capa)
+
+- Globo: sombreado nocturno por muestreo contra el Sol real y flecha solar en el wireframe ortográfico interactivo.
+- Barrido por sinónimos sobre extractos oficiales GATE: sin coincidencias nuevas para los pendientes (solo casos 2023 ya incorporados). 0 promociones; NO CERTIFICADO (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: ronda 23, papers ICRB 2023 sin clave ni alcance (51ª capa)
 
 - Minados los QP ICRB 2023 (Electronics/Mechanical) enlazados en 2026: sin clave incorporada, sin preguntas de enlace/BER/orbita en Electronics y solo Q64 de separación por muelles en Mechanical (fuera de alcance).

@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 52 (2026-12-11): globo con sombreado día/noche y ronda 24 sin coincidencias
+
+- Globo 3D: sombreado del lado nocturno por muestreo de la rejilla lat/lon contra la dirección solar real (puntos dentro del disco, verificados en test) y flecha «Sol» hacia el Sol proyectado cuando está en el hemisferio visible. El workbench sigue siendo wireframe ortográfico declarado (AE-UI-001 PARCIAL, sin texturas).
+- Ronda 24: segundo barrido por sinónimos (inclinación, rendezvous, G/T, figura de mérito, delta-v…) sobre los 32 extractos oficiales GATE 2019/2021–2026: solo hits ya incorporados (2023 Q62/Q63) o conceptuales (2024 AE Q26). 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
 ### Ampliación 51 (2026-12-11): ronda 23, papers ICRB 2023 sin clave enlazada ni preguntas de alcance
 
 - Descargados y barridos los QP ICRB 2023 de Electronics (37 pp.) y Mechanical (53 pp.) enlazados en la página del anuncio 2026: sin clave incorporada (0 menciones) y sin preguntas de los alcances pendientes (único hit aeroespacial: Q64 de separación por muelles, fuera de AM-17/AS-25).

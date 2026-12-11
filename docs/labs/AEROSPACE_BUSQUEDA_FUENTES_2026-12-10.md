@@ -413,6 +413,21 @@ en hojas de borrador), y la página del anuncio ICRB 2023 ya no está
 enlazada desde Careers de ISRO (solo constan las de 2025/2026: Recruitment9
 y 11–13), así que su clave no es localizable en fuente primaria viva.
 Sin par enunciado+clave no hay caso regla 11: **0 promociones**.
+## Vigesimocuarta ronda (2026-12-11): segundo barrido con sinónimos sobre los extractos oficiales, sin coincidencias nuevas
+
+Barrido de los 32 extractos de texto oficiales ya descargados (GATE
+2019/2021/2022/2023/2024/2025/2026, papers y claves) con sinónimos
+ampliados: inclination change, orbital maneuver, rendezvous, circular/
+escape velocity, orbital period, geostationary, molniya, sun-synchronous,
+polar/parking orbit, free space path loss, noise figure, figure of merit,
+carrier-to-noise, link margin, minimum delta, optimal split, delta-v.
+
+Únicos aciertos: GATE 2023 AE Q62 (velocidad de escape) y Q63 (altitud de
+órbita circular de 90 min), ya incorporados como casos OFICIAL en su ronda,
+y GATE 2024 AE Q26 (geostacionaria conceptual, sin cálculo). Sin hits para
+AM-16, EN-05/EN-10, PH-01/PH-02c en ninguna de las dos pasadas de palabras
+clave. **0 promociones**; el minado de los archivos oficiales vivos queda
+agotado también por sinónimos.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

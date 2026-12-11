@@ -964,6 +964,39 @@ class _GlobeWidget(QWidget):
                       + math.sin(math.radians(10 * k)) * b[i] for i in range(3))
                 for k in range(37)]
 
+    def _night_sample_points(self, cx, cy, radius):
+        pts = []
+        for lat_deg in range(-87, 88, 6):
+            lat = math.radians(lat_deg)
+            for lon_deg in range(0, 360, 8):
+                lon = math.radians(lon_deg)
+                direction = (math.cos(lat) * math.cos(lon),
+                             math.cos(lat) * math.sin(lon), math.sin(lat))
+                if sum(direction[i] * self._sun_dir[i] for i in range(3)) >= -0.02:
+                    continue
+                r = self._rotate(direction)
+                if r[2] > 0:
+                    pts.append((cx + radius * r[0], cy - radius * r[1]))
+        return pts
+
+    def _draw_night_shading(self, painter, cx, cy, radius):
+        painter.setPen(QPen(QColor(18, 22, 38, 120)))
+        painter.setBrush(QColor(18, 22, 38, 120))
+        dot = max(1.6, radius * 0.052)
+        for x, y in self._night_sample_points(cx, cy, radius):
+            painter.drawEllipse(QPointF(x, y), dot, dot)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def _draw_sun_arrow(self, painter, cx, cy, radius, tokens):
+        s = self._rotate(self._sun_dir)
+        if s[2] <= 0:
+            return
+        from academic_core.ui.theme import current_tokens  # noqa: F401 (tokens llega por parámetro)
+        color = getattr(tokens, "accent", None) or QColor(220, 160, 40)
+        painter.setPen(QPen(QColor(color), 2))
+        ex, ey = cx + 0.82 * radius * s[0], cy - 0.82 * radius * s[1]
+        painter.drawLine(QPointF(cx, cy), QPointF(ex, ey))
+        painter.drawText(int(ex) + 4, int(ey), "Sol")
     def _advance(self):
         self._view += 0.01
         self.update()
@@ -1031,6 +1064,8 @@ class _GlobeWidget(QWidget):
         _term_pen.setStyle(Qt.PenStyle.DashLine)
         p.setPen(_term_pen)
         self._draw_front(p, self._terminator_points(), cx, cy, radius)
+        self._draw_night_shading(p, cx, cy, radius)
+        self._draw_sun_arrow(p, cx, cy, radius, tokens)
         if self.track_points:
             self._draw_front(p, self.track_points, cx, cy, radius)
             head = self._rotate(self.track_points[0])

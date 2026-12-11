@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 11369,
+      "bytes": 11432,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "03bd460fbf56287ee798078a79d9b22608c3e098718172aba72a76e6ccaea18c",
+      "sha256": "2297e593f178ea4edbccf3417e16dba306460156b5e92a3da6d06fc08588c03c",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 55825,
+      "bytes": 56530,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "ba10723740cc4aefa7553a83029f2b2d05890ba804ee6341b2cb21df0434a573",
+      "sha256": "e9d9e6002f1dbb1e60d7bbe68cf90a9da1c6ab53ca2ed8fcf64301264f9955e9",
       "source_id": "estado-limitaciones"
     },
     {
       "bytes": 114763,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "082265a8a6b0f02207eea1346e3e3ac2df0290bfeeff29cec064bdff9d3a4690",
+      "sha256": "ee26c8566af39b42bb0f1f5af135bd6f31b2978b822c81e5cb6fcb74b574b4d8",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -444,7 +444,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49); workbench 3D completo: no",
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52); workbench 3D completo: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-UI-001",
