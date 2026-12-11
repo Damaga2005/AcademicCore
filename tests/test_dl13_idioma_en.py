@@ -193,7 +193,8 @@ COMUNES = {"Estado", "Más acciones"}
 def test_la_pagina_entera_en_ingles(qapp, tmp_path, monkeypatch):
     monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path))
     monkeypatch.setenv(TX.VARIABLE_IDIOMA, "en")
-    from test_circuits_ci16_literales import textos_de
+    from PySide6.QtWidgets import QAbstractButton
+    from test_dl13_accesibilidad_idioma import textos_visibles
 
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
@@ -203,7 +204,12 @@ def test_la_pagina_entera_en_ingles(qapp, tmp_path, monkeypatch):
         core.settings.ensure_dirs()
         p = LogicAnalyzerPanel(core)
         assert TX.idioma() == "en"
-        vistos = set(textos_de(p))
+        vistos = {t for _, t in textos_visibles(p)}
+        for b in p.findChildren(QAbstractButton):      # y los menús de los botones
+            for a in (b.menu().actions() if callable(getattr(b, "menu", None)) and b.menu() else ()):
+                vistos.add(a.text())
+                vistos |= {x.text() for x in (a.menu().actions() if a.menu() else ())}
+        vistos.discard("")
         p.close()
     finally:
         TX.usar("es")

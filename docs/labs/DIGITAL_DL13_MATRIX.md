@@ -1051,9 +1051,17 @@ en inglés). Las dos, en `.github/workflows/digital.yml`.
   **5 348 passed, 39 skipped, 10 xfailed**, salida 0, 36 min.
 - `ruff` sin avisos nuevos en los ficheros cambiados (los 5 `BLE001` de `logic_analyzer.py` y el
   `FURB167` de `test_dl13_mensajes.py` ya estaban).
-- **No ejecutados con éxito:** la batería completa del proyecto (la de `a7935da3` se cortó al
-  99 % al reiniciarse el contenedor, con un trabajador caído por falta de memoria al 57 %) y la
-  CI de GitHub (cancelada por la facturación de la cuenta).
+- Batería del proyecto sobre `a7096edb` (`pytest -n 3 -m "not external and not slow"`, la
+  misma máquina): salida 1, sin la línea final de recuento (la de `a7935da3` se había cortado al
+  99 % al reiniciarse el contenedor). 8 fallos listados, todos del Lab de circuitos: 7 de plazo y
+  rendimiento (cancelar un análisis, Smith de 10 000 puntos, lienzo de 5 000, fps) **pasan
+  ejecutados solos** (carga de la máquina); y `test_circuits_matriz_trazable.py::
+  test_el_documento_generado_esta_al_dia`, que **ya fallaba en `a7935da3`** con la misma
+  diferencia (un recuento «+59» frente a «+58» del documento generado de circuitos): no se toca
+  aquí por ser de otro Lab. La prueba de la página en inglés usa el ayudante de DL-13
+  (`test_dl13_accesibilidad_idioma.textos_visibles`), no el de circuitos.
+- **No ejecutada:** la CI de GitHub (cancelada por la facturación de la cuenta; un trabajo, por
+  una máquina macOS no admitida).
 
 ### 3.22 Corte 22: la captura del analizador, los ficheros, el porqué del álgebra y lo que se perdía al operar con el texto
 
