@@ -172,6 +172,9 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "transporte_semiconductor_canonico", "union_pn_canonica", "heterounion_bandas",
         "recombinacion_srh", "contacto_metal_semiconductor",
         "superconductor_criticos",
+        "cristalografia_reticular", "difusion_arrhenius", "vacantes_concentracion",
+        "fracciones_fase_palanca", "masas_efectivas_dos", "cuasi_fermi_no_equilibrio",
+        "niveles_atomicos_hidrogenoides", "colision_relativista_conservacion",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (
         "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",
@@ -183,6 +186,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "incidencia_normal_dielectric_reflexio_transmissio", "multiples_reflexions_slab_dielectric", "radar_pulsat_abast_atenuacio_i_ambiguitat",
         "triangulacio_radar_directe_i_reflexio_terra", "escalfament_termic_pols_electromagnetic",
         "fibra_optica_parametros",
+        "litografia_resolucion_dosis", "guia_canal_efectivo",
         "fibra_dispersion_modal",
     )),
     ("21 · Metrología Experimental y Errores", (

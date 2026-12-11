@@ -18,6 +18,8 @@ from academic_core.domain.circuits.physics import (
     cinematica,
     cinematica_elemental,
     cobertura_clasica,
+    fab_fotonica_moderna,
+    materiales_avanzados,
     oleada2_cierre,
     cobertura_fundamental,
     clasica_motor,
@@ -349,6 +351,12 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_schrodinger_pou_i_tunel": cuantica_estat_solid.calculadora_schrodinger_pou_i_tunel,
     "calculadora_semiconductors_fermi_i_dopatge": cuantica_estat_solid.calculadora_semiconductors_fermi_i_dopatge,
     "semiconductor_canonico": cobertura_fundamental.semiconductor_canonico,
+    "cristalografia_reticular": materiales_avanzados.cristalografia_reticular,
+    "difusion_arrhenius": materiales_avanzados.difusion_arrhenius,
+    "vacantes_concentracion": materiales_avanzados.vacantes_concentracion,
+    "fracciones_fase_palanca": materiales_avanzados.fracciones_fase_palanca,
+    "masas_efectivas_dos": materiales_avanzados.masas_efectivas_dos,
+    "cuasi_fermi_no_equilibrio": materiales_avanzados.cuasi_fermi_no_equilibrio,
     "banda_parabolica_dos": cobertura_fundamental.banda_parabolica_dos,
     "transporte_semiconductor_canonico": estado_solido.transporte_semiconductor_canonico,
     "union_pn_canonica": estado_solido.union_pn_canonica,
@@ -382,6 +390,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,
     "calculadora_guia_ones_rectangular_i_slab": guies_dones_i_incidencia.calculadora_guia_ones_rectangular_i_slab,
     "fibra_optica_parametros": cobertura_fundamental.fibra_optica_parametros,
+    "litografia_resolucion_dosis": fab_fotonica_moderna.litografia_resolucion_dosis,
+    "guia_canal_efectivo": fab_fotonica_moderna.guia_canal_efectivo,
     "fibra_dispersion_modal": fotonica.fibra_dispersion_modal,
     "enlace_optico_modulado": fotonica.enlace_optico_modulado,
 
@@ -404,6 +414,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     # 38. Física Relativista Especial y Física Moderna / Nuclear / Partículas
     "calculadora_fisica_relativista_especial": relativitat_nuclear_particules.calculadora_fisica_relativista_especial,
     "calculadora_fisica_nuclear_i_particules": relativitat_nuclear_particules.calculadora_fisica_nuclear_i_particules,
+    "niveles_atomicos_hidrogenoides": fab_fotonica_moderna.niveles_atomicos_hidrogenoides,
+    "colision_relativista_conservacion": fab_fotonica_moderna.colision_relativista_conservacion,
 }
 
 

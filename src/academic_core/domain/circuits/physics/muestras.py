@@ -1461,6 +1461,18 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "integrador_edo_convergencia": {"modo": "oscilador_armonico", "metodo": "rk4", "omega0_rad_s": 6.283185307179586, "x0": 1.0, "v0": 0.0, "t_final_s": 1.0, "n_pasos": 100},
     "simulacion_calor_1d_explicita": {"difusividad_m2_s": 0.01, "longitud_m": 1.0, "n_puntos": 21, "T_inicial_K": 300.0, "T_izquierda_K": 350.0, "T_derecha_K": 250.0, "t_final_s": 100.0},
 
+    # Oleada 5: materiales avanzados, litografia, guia canal, atomicos y colision relativista
+    "cristalografia_reticular": {"estructura": "fcc", "constante_red_m": 3.61e-10, "h": 1, "k": 1, "l": 1},
+    "difusion_arrhenius": {"D0_m2_s": 0.0001, "Q_J_mol": 80000.0, "T_K": 600.0, "t_s": 3600.0, "x_evaluacion_m": 0.0001},
+    "vacantes_concentracion": {"H_formacion_eV": 1.0, "entropia_formacion_eV_K": 0.0001, "T_K": 1000.0, "densidad_atomica_m3": 6e28},
+    "fracciones_fase_palanca": {"composicion_global": 0.3, "composicion_fase_alfa": 0.1, "composicion_fase_beta": 0.8},
+    "masas_efectivas_dos": {"Nc_m3": 2.8e25, "T_K": 300.0},
+    "cuasi_fermi_no_equilibrio": {"ni_m3": 1e16, "n_m3": 1e20, "p_m3": 1e14, "T_K": 300.0},
+    "litografia_resolucion_dosis": {"lambda_nm": 193.0, "NA": 0.85, "factor_k1": 0.35, "dosis_mJ_cm2": 30.0, "umbral_resist_mJ_cm2": 25.0},
+    "guia_canal_efectivo": {"n_nucleo": 1.5, "n_revestimiento": 1.44, "espesor_m": 4e-06, "lambda_vacio_m": 1.55e-06},
+    "niveles_atomicos_hidrogenoides": {"Z": 1, "n1": 1, "n2": 2},
+    "colision_relativista_conservacion": {"m1_kg": 1.67e-27, "m2_kg": 1.67e-27, "v1_m_s": 150000000.0, "v2_m_s": 0.0},
+
 }
 
 

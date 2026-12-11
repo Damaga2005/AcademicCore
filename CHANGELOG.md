@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 5 (física moderna y materiales): 10 operaciones nuevas — cristalografía reticular, difusión Arrhenius con perfil erfc, vacantes en equilibrio, fracciones de fase por palanca sobre composiciones suministradas, masa efectiva DOS desde Nc, cuasi-Fermi en no equilibrio (`physics/materiales_avanzados.py`), litografía Rayleigh DUV/EUV con DOF y margen de dosis, guía canal por índice efectivo TE0 resuelto por bisección, niveles hidrogenoides con la constante de Rydberg catalogada y colisión relativista elástica vía marco centro de masas (`physics/fab_fotonica_moderna.py`). Registro: 261 operaciones. GaN sigue sin fila canónica por falta de parámetros completos con fuente en el repo (solo Eg sueltos en tests).
+- Verificación: `test_fisica_oleada5.py` (13 tests) + núcleo/enunciado/visor en verde; `audita_laboratorio_fisica()` 261/261; suite de física completa sobre el árbol final: 47 ficheros, 818 tests, exit 0. Sección A del inventario legible regenerada desde el registro (261 filas).
+
 - Oleada 4 (experimentación y simulación): `regresion_experimental` (PHY-EXP-002) con residuos, R², errores estándar, predicción y gráfica datos+ajuste; `calibracion_instrumento` (PHY-EXP-001) con sesgo, corrección e incertidumbre tipo A; `integrador_edo_convergencia` (PHY-CMP-001) oscilador/decaimiento con Euler o RK4 contra la solución analítica exacta y orden observado; y `simulacion_calor_1d_explicita` (PHY-CMP-002) FTCS con r=0.4 declarado y contraste por doble resolución. Registro: 251 operaciones.
 
 ## 2026-12-11 — Física oleada 3: visualización científica (helpers de gráficas, 11 operaciones con gráfica y pestaña en UI)

@@ -2442,7 +2442,7 @@ La oleada 2 de §9.24 (cerrar lagunas de cobertura fundamental reutilizando el n
 | `semiconductor_canonico` | PHY-MAT-001 | Eg Varshni, Nc/Nv/ni y portadores desde el catálogo canónico de materiales | Ley de acción de masas n·p = ni² (+ contraste con ni de libro) |
 | `banda_parabolica_dos` | PHY-SEM-001 | E(k), velocidad de grupo y DOS de banda parabólica isótropa | v_g por derivada centrada de E(k) |
 
-Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 46 ficheros, 805 tests recogidos; `audita_laboratorio_fisica()` 251/251.
+Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 47 ficheros, 818 tests recogidos; `audita_laboratorio_fisica()` 261/261.
 
 **Ampliación misma oleada (estado sólido y fotónica EAFO):** 7 operaciones más en `physics/estado_solido.py` y `physics/fotonica.py` (registro: 211) — `transporte_semiconductor_canonico` (PHY-SEM-004), `union_pn_canonica` (PHY-DEV-001), `heterounion_bandas` (PHY-SEM-005), `recombinacion_srh` (PHY-SEM-004), `contacto_metal_semiconductor` (PHY-SEM-005), `fibra_dispersion_modal` (PHY-PHO-002) y `enlace_optico_modulado` (PHY-PHO-001) — reutilizando portadores canónicos y el catálogo de materiales. La matriz de huecos §9.4–§9.12 contra `MAPA_PHY` vive en `docs/labs/PHYSICS_GAP_MATRIX.md`: las filas de mecánica/EM/ondas/óptica que siguen Parcial/Hueco (equilibrio general, tensor/precesión, hidrostática de superficies, Darcy, Poisson, destrucción de exergía, ciclos Diesel/Brayton, NTU, dispersión en viga, potencia acústica, instrumentos ópticos, superconductor) quedan planificadas con nombre de operación y se cierran en la siguiente tanda; no se dan por cerradas en esta oleada.
 
@@ -2473,4 +2473,23 @@ La oleada 4 de §9.24 (experimentación y simulación: datos experimentales, inc
 | PHY-CMP-002 EDP declarada | `simulacion_calor_1d_explicita`: FTCS con r=0.4 declarado y subpasos automáticos hasta t_final, contraste con doble resolución espacial y con el perfil lineal estacionario |
 
 Límites declarados: la regresión asume linealidad y residuos homocedásticos (sin ajuste ponderado ni diagnósticos avanzados); el integrador cubre dos casos clásicos con referencia analítica (no es un solver EDO general); la simulación de calor es 1D con extremos Dirichlet constantes y propiedades constantes; el segundo camino de convergencia es el mismo esquema con doble resolución, no un método independiente. La normalización central de entradas (oleada 1) cubre las cantidades con unidad en estas operaciones vía `num()`/`calcular`.
+
+# 9.50 Oleada 5 implementada — física moderna y materiales (rama `física`, 2026-12-11)
+
+La oleada 5 de §9.24 (física moderna y materiales) queda implementada sobre el catálogo de materiales y los motores existentes (10 operaciones nuevas, registro en 261):
+
+| Operación | PHY-ID | Contenido |
+|---|---|---|
+| `cristalografia_reticular` | PHY-MAT-002 | Espaciado de Miller, densidad atómica y empaquetamiento SC/BCC/FCC/diamante |
+| `difusion_arrhenius` | PHY-MAT-003 | D(T) de Arrhenius, longitud de difusión y perfil erfc con datos suministrados |
+| `vacantes_concentracion` | PHY-MAT-003 | Fracción y número de vacantes en equilibrio (H_f, S_f de entrada) |
+| `fracciones_fase_palanca` | PHY-MAT-003 | Regla de la palanca sobre composiciones de fase suministradas |
+| `masas_efectivas_dos` | PHY-SEM-001 | Masa efectiva DOS desde Nc(T) |
+| `cuasi_fermi_no_equilibrio` | PHY-SEM-004 | Separación cuasi-Fermi bajo inyección |
+| `litografia_resolucion_dosis` | PHY-FAB-002 | Rayleigh k1·λ/NA, DOF λ/NA² y margen de dosis (DUV/EUV por régimen de λ) |
+| `guia_canal_efectivo` | PHY-PHO-003 | Índice efectivo TE0 de guía slab simétrica por bisección de la característica |
+| `niveles_atomicos_hidrogenoides` | PHY-ATM-001 | Niveles Z², Rydberg catalogado y λ de transición |
+| `colision_relativista_conservacion` | PHY-PAR-001 | Colisión elástica 1D vía marco centro de masas, con conservación E/p verificada |
+
+Límites declarados: GaN sigue sin fila en el catálogo canónico (sin conjunto completo Nc/Nv/ni/Varshni con fuente en el repo: solo Eg sueltos en tests); la cristalografía es cúbica ideal; la litografía es el modelo de Rayleigh con k1/dosis/umbral suministrados (sin flujo de fabricación completo FAB-001/004/005); la guía canal usa el método del índice efectivo sobre el slab equivalente (no un solver 2D); la colisión relativista es elástica 1D sin creación de partículas. Las filas §9.10.2 y §9.12.x de la matriz quedan actualizadas en consecuencia.
 
