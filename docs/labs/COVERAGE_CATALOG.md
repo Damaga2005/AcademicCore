@@ -888,6 +888,8 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 
 # 5. SIGNALS_LAB
 
+> **Reconciliación pendiente (auditoría 2026-12-11):** los estados S-01…S-12 son una fotografía documental de 2026-10-25 y contradicen la presencia actual de motores para muestreo, modulación, filtros, STFT y multirate. No se deben interpretar como ausencia de código ni actualizar a IMPLEMENTADO solo por la presencia de módulos. Reconciliar motor, servicio, UI, pruebas, oráculo independiente y CI familia por familia. Véase [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md).
+
 ## S-01 Biblioteca de señales
 **Estado: ESPECIFICADO/PARCIAL.**
 
