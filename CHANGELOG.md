@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: plots en el panel avanzado (38ª capa)
+
+- Dibujo en las páginas con plotter: contorno MoC (pared+eje), deformadas de pórtico/cercha y axisimétrico (amplificadas al 25 % del span) y trayectoria inercial SGP4 (19 puntos/90 min desde las líneas TLE).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: pestaña Órbita avanzada en la UI (37ª capa)
 
 - Grupo «Órbita avanzada» en el panel: SGP4 desde TLE (entrada nueva sgp4_propagate_tle_lines), Edelbaum, espiral de bajo empuje, CW y rendezvous, Walker y LVDT con presets de regresión. OD por lotes fuera del panel (declarado).

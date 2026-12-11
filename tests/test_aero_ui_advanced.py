@@ -86,6 +86,26 @@ def test_panel_agrupa_por_familias(panel):
     assert panel.last_result is None
 
 
+def test_panel_plots_moc_frame_sgp4(panel):
+    panel.select_solver("moc_conserved")
+    panel.calculate()
+    page = panel._current_page
+    assert page.plot_data is not None
+    assert len(page.plot_data[0]) >= 2  # pared + eje
+    panel.select_solver("frame3d")
+    panel.calculate()
+    page = panel._current_page
+    assert page.plot_data is not None
+    styles = {s for _pts, s in page.plot_data[0]}
+    assert styles == {"primary", "secondary"}
+    panel.select_solver("sgp4_tle")
+    panel.calculate()
+    page = panel._current_page
+    assert page.plot_data is not None
+    # 0..5400 s cada 300 s = 19 puntos de la trayectoria inercial.
+    assert len(page.plot_data[0][0][0]) == 19
+
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

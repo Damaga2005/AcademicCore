@@ -16,6 +16,8 @@ import importlib
 import math
 from decimal import Decimal, InvalidOperation
 
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -640,6 +642,174 @@ _TAB_LABELS = {
 }
 
 
+
+
+class _PlotWidget(QWidget):
+    """Dibujo simple de polilíneas (x,y) con caja de ejes y etiquetas min/max."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(160)
+        self.setAccessibleName("Gráfico del resultado")
+        self.data = None  # (polilíneas, xlabel, ylabel); polilínea = (puntos, estilo)
+
+    def set_data(self, data) -> None:
+        self.data = data
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 (qt)
+        from academic_core.ui.theme import current_tokens
+
+        p = QPainter(self)
+        tokens = current_tokens()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not self.data or not any(pts for pts, _s in self.data[0]):
+            p.setPen(QColor(tokens.secondary))
+            p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter),
+                       "Sin datos para dibujar.")
+            p.end()
+            return
+        polylines, xlabel, ylabel = self.data
+        all_pts = [pt for pts, _s in polylines for pt in pts]
+        xmin = min(x for x, _y in all_pts)
+        xmax = max(x for x, _y in all_pts)
+        ymin = min(y for _x, y in all_pts)
+        ymax = max(y for _x, y in all_pts)
+        if xmax == xmin:
+            xmax = xmin + 1.0
+        if ymax == ymin:
+            ymax = ymin + 1.0
+        pad_x = 0.05 * (xmax - xmin)
+        pad_y = 0.05 * (ymax - ymin)
+        xmin -= pad_x
+        xmax += pad_x
+        ymin -= pad_y
+        ymax += pad_y
+        left, right, top, bottom = 52, self.width() - 10, 10, self.height() - 24
+        if right <= left or bottom <= top:
+            p.end()
+            return
+
+        def to_px(x, y):
+            return QPointF(left + (x - xmin) / (xmax - xmin) * (right - left),
+                           bottom - (y - ymin) / (ymax - ymin) * (bottom - top))
+
+        p.setPen(QColor(tokens.secondary))
+        p.drawRect(int(left), int(top), int(right - left), int(bottom - top))
+        p.drawText(int(left), int(bottom + 16), f"{xmin:.4g}")
+        p.drawText(int(right - 52), int(bottom + 16), f"{xmax:.4g}")
+        p.drawText(int(left - 48), int(bottom - 4), f"{ymin:.4g}")
+        p.drawText(int(left - 48), int(top + 10), f"{ymax:.4g}")
+        p.drawText(int((left + right) / 2 - 30), int(bottom + 16), xlabel)
+        for pts, style in polylines:
+            if len(pts) < 2:
+                continue
+            if style == "primary":
+                color = getattr(tokens, "accent", None) or QColor(40, 90, 200)
+                pen = QPen(QColor(color), 2)
+            else:
+                pen = QPen(QColor(tokens.secondary), 1)
+            p.setPen(pen)
+            px_pts = [to_px(x, y) for x, y in pts]
+            path = QPainterPath()
+            path.moveTo(px_pts[0])
+            for pt in px_pts[1:]:
+                path.lineTo(pt)
+            p.drawPath(path)
+        p.end()
+
+
+def _plot_moc(_page, result, _kwargs):
+    pts = [(float(p.x_m), float(p.y_m)) for p in result.wall_points]
+    axis = [(pts[0][0], 0.0), (pts[-1][0], 0.0)] if pts else []
+    lines = [(pts, "primary")]
+    if axis:
+        lines.append((axis, "secondary"))
+    return lines, "x (m)", "y = radio/altura (m)"
+
+
+def _plot_deformed(_page, result, kwargs):
+    nodes = [(float(p[0]), float(p[1]), float(p[2])) for p in kwargs["nodes"]]
+    elements = kwargs["elements"]
+    disps = result.displacements
+    if len(disps[0]) >= 6:
+        disp = [(float(d[0]), float(d[1]), float(d[2])) for d in disps]
+    else:
+        disp = [(float(d[0]), float(d[1]), float(d[2])) for d in disps]
+    # Ejes 2D: los dos de mayor rango entre nodos+desplazamientos.
+    combined = [tuple(nodes[i][a] + disp[i][a] for a in range(3)) for i in range(len(nodes))]
+    ranges = []
+    for a in range(3):
+        vals = [p[a] for p in nodes] + [p[a] for p in combined]
+        ranges.append(max(vals) - min(vals))
+    axes = sorted(range(3), key=lambda a: -ranges[a])[:2]
+    span = max(ranges[a] for a in axes) or 1.0
+    max_disp = max((math.sqrt(sum(v * v for v in d)) for d in disp), default=0.0)
+    scale = (0.25 * span / max_disp) if max_disp > 0 else 1.0
+    undeformed = []
+    deformed = []
+    for el in elements:
+        ni, nj = int(el[0]), int(el[1])
+        undeformed.append([(nodes[ni][axes[0]], nodes[ni][axes[1]]),
+                           (nodes[nj][axes[0]], nodes[nj][axes[1]])])
+        deformed.append([(nodes[ni][axes[0]] + scale * disp[ni][axes[0]],
+                          nodes[ni][axes[1]] + scale * disp[ni][axes[1]]),
+                         (nodes[nj][axes[0]] + scale * disp[nj][axes[0]],
+                          nodes[nj][axes[1]] + scale * disp[nj][axes[1]])])
+    lines = [(pts, "secondary") for pts in undeformed]
+    lines += [(pts, "primary") for pts in deformed]
+    names = ("x", "y", "z")
+    return lines, names[axes[0]], names[axes[1]]
+
+
+def _plot_axisym(_page, result, kwargs):
+    nodes = [(float(p[0]), float(p[1])) for p in kwargs["nodes"]]
+    elements = kwargs["elements"]
+    disps = [(float(d[0]), float(d[1])) for d in result.displacements]
+    max_disp = max((math.hypot(*d) for d in disps), default=0.0)
+    span = max(max(p[0] for p in nodes) - min(p[0] for p in nodes),
+               max(p[1] for p in nodes) - min(p[1] for p in nodes)) or 1.0
+    scale = (0.25 * span / max_disp) if max_disp > 0 else 1.0
+    lines = []
+    for style, factor in (("secondary", 0.0), ("primary", scale)):
+        for el in elements:
+            idx = [int(el[0]), int(el[1]), int(el[2]), int(el[3]), int(el[0])]
+            pts = [(nodes[i][0] + factor * disps[i][0],
+                    nodes[i][1] + factor * disps[i][1]) for i in idx]
+            lines.append((pts, style))
+    return lines, "r (m)", "z (m)"
+
+
+def _plot_sgp4(page, _result, _kwargs):
+    from academic_core.domain.circuits.orbital.advanced_orbit import (
+        sgp4_propagate_tle_lines,
+    )
+
+    line1 = page._field_text("line1")
+    line2 = page._field_text("line2")
+    whichconst = page._field_text("whichconst") or "wgs72"
+    pts = []
+    for t_min in range(0, 5401, 300):
+        res = sgp4_propagate_tle_lines(line1=line1, line2=line2,
+                                       dt_s=Decimal(t_min * 60), whichconst=whichconst)
+        if res.decayed:
+            break
+        pts.append((float(res.position_m[0]) / 1000.0,
+                    float(res.position_m[1]) / 1000.0))
+    return [(pts, "primary")], "x inercial (km)", "y inercial (km)"
+
+
+_PLOTTERS = {
+    "moc_planar": _plot_moc,
+    "moc_axi": _plot_moc,
+    "moc_conserved": _plot_moc,
+    "moc_axi_diag": _plot_moc,
+    "frame3d": _plot_deformed,
+    "truss3d": _plot_deformed,
+    "axisym": _plot_axisym,
+    "sgp4_tle": _plot_sgp4,
+}
+
 class _SolverPage(QWidget):
     """Formulario + cálculo + resultado de un solver (una mini-pestaña)."""
 
@@ -686,6 +856,10 @@ class _SolverPage(QWidget):
         self.result_text.setAccessibleName(f"Resultado de {spec.title}")
         self.result_text.setPlaceholderText("El resultado del motor aparecerá aquí.")
         layout.addWidget(self.result_text)
+        self.plot_widget = _PlotWidget()
+        self.plot_widget.setVisible(spec.sid in _PLOTTERS)
+        layout.addWidget(self.plot_widget)
+        self.plot_data = None
 
     def _field_text(self, name: str) -> str:
         edit = self._fields[name]
@@ -746,6 +920,13 @@ class _SolverPage(QWidget):
             return
         self.last_result = result
         self.result_text.setText(_render(result))
+        plotter = _PLOTTERS.get(self.spec.sid)
+        if plotter is not None:
+            try:
+                self.plot_data = plotter(self, result, kwargs)
+            except Exception:
+                self.plot_data = None
+            self.plot_widget.set_data(self.plot_data)
         apply_status_style(self.status, UiState.SUCCESS)
         self.status.setText("ÉXITO")
 
