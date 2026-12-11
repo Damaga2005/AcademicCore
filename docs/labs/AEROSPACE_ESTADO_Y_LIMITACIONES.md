@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 55 (2026-12-11): cierre total de lo empezado en esta rama
+
+- Esta rama (`aero/cert-a04-a07`, capas 39–55) se integra en `main` vía PR y merge, como las integraciones anteriores de AerospaceLab. Es el último commit de la rama; el historial de `main` registra el merge.
+- Auditoría de cierre de lo empezado en la sesión: Oleada 0 cerrada (capas 39–41, con la CI remota declarada no disponible por billing), Oleadas 1–2 cerradas a nivel de diseño preliminar (capas 42–52) con los límites escritos en cada requisito.
+- Lo que permanece abierto y por qué, sin maquillar: (1) la certificación de 65 ítems (NO CERTIFICADO, 14 + 51) exige pares enunciado+clave oficiales que ningún archivo vivo publica para esos alcances (26 rondas documentadas; próxima fuente fechada: GATE 2027 tras febrero de 2027, o una fuente aportada); (2) los coeficientes AP8/AE8 quedan externos (interfaz por tablas de la capa 48 lista; SPENVIS/OMNI/CCMC sin fichero enlazado); (3) el workbench 3D completo con texturas no está construido (wireframe ortográfico interactivo con huella/terminador/sombra en su lugar); (4) la CI de GitHub no ejecuta jobs por billing/spending limit de la cuenta (acción manual del titular, runs de 2–4 s sin arrancar).
+
 ### Ampliación 54 (2026-12-11): ronda 26, GATE 2027 futuro y pre-2021 sin resucitar
 
 - `gate2027.iitm.ac.in` vivo pero solo con convocatoria/temario (examen en febrero de 2027): sin QP/AK publicables hoy; queda como fuente fechada a re-minar tras su publicación.

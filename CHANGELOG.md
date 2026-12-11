@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: cierre total de la rama aero/cert-a04-a07 (55ª capa)
+
+- Último commit de la rama antes de su integración en `main` vía PR/merge: auditoría de cierre de lo empezado (oleadas 0–2 y sus límites escritos por requisito).
+- Abierto y documentado, sin cambios: certificación de 65 ítems (sin fuente oficial con par completo en 26 rondas), coeficientes AP8/AE8 externos (interfaz lista), workbench 3D completo con texturas (wireframe entregado) y CI de GitHub bloqueada por billing de la cuenta.
+
 ## 2026-12-11 — AerospaceLab: ronda 26, GATE 2027 aún futuro (54ª capa)
 
 - GATE 2027 vivo solo con convocatoria/temario (examen feb-2027); pre-2021 recomprobado sin DNS; ICRB 2026 sin QP/AK nuevos. Detalle en BUSQUEDA.
