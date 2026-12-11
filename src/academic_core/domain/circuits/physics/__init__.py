@@ -12,6 +12,11 @@ from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
     ResultadoFisica,
 )
+from academic_core.domain.circuits.physics.enunciado import (
+    BorradorEnunciado,
+    proponer_borrador,
+    recomendar_operaciones,
+)
 from academic_core.domain.circuits.physics.muestras import audita_laboratorio_fisica
 
 __all__ = [
@@ -21,4 +26,7 @@ __all__ = [
     "OPERACIONES",
     "CONTRACT_VERSION",
     "audita_laboratorio_fisica",
+    "BorradorEnunciado",
+    "proponer_borrador",
+    "recomendar_operaciones",
 ]

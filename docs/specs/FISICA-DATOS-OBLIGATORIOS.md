@@ -1,6 +1,6 @@
 # Física: datos obligatorios, sin valores por defecto
 
-Fecha de creación: 2026-11-18 (tanda D1). Última actualización: 2026-11-18 (tanda D3, ondas electromagnéticas).
+Fecha de creación: 2026-11-18 (tanda D1). Última actualización: 2026-11-18 (tanda D7, física moderna y errores; la matriz de §2 cubre D1 a D7).
 
 ## 1. Política
 
@@ -36,7 +36,7 @@ Conteo con AST de las llamadas `.get(clave, valor)` en cada fichero de `physics/
 
 | Ámbito | Ficheros | Estado | Evidencia |
 |:---|:---|:---|:---|
-| Mecánica (31 operaciones de Física-A + 3 más de `clasica_motor.py`) | `cinematica`, `dinamica`, `momento_cinetico`, `energia`, `oscilaciones`, `cinematica_elemental`, `clasica_motor` | **Sin defaults** (D1): 0 `.get` con valor; 0 caídas a modo por defecto; ramas `else` con valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults.py`: puerta AST, ablación y modos desconocidos |
+| Mecánica (28 operaciones en los seis módulos base + 6 de `clasica_motor.py` = 34) | `cinematica`, `dinamica`, `momento_cinetico`, `energia`, `oscilaciones`, `cinematica_elemental`, `clasica_motor` | **Sin defaults** (D1): 0 `.get` con valor; 0 caídas a modo por defecto; ramas `else` con valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults.py`: puerta AST, ablación y modos desconocidos |
 | Funciones sueltas tocadas por los defectos | `induccio_magnetica.generador_corrent_altern_i_bobina_giratoria`; `electromagnetisme_motor`: modos RL y bimetálico | **Sin defaults** (D1) | ídem (tests de regresión) |
 | Electromagnetismo (72 operaciones: 64 propias + 8 de `examens_upc_electromagnetisme` que solo delegan) | `electrostatica`, `capacitat`, `corrent_continu`, `camp_magnetic`, `fonts_camp_magnetic`, `induccio_magnetica`, `electromagnetisme_canonico`, `electromagnetisme_motor`, `medis_dielectrics_magnetics`, `maxwell_ones` | **Sin defaults** (D2): 0 `.get` con valor; 11 selectores cerrados; 11 ramas `else` (y un `.get(k)` + `else`) que fijaban un valor, sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_em.py`: puertas AST, ablación, modos desconocidos, ramas sin dato y regresiones |
 | Ondas electromagnéticas (31 operaciones) | `ones_electromagnetiques_motor`, `ones_electromagnetiques_pulsades`, `ones_electromagnetiques_cw`, `guies_dones_i_incidencia`, `medis_amb_perdues` | **Sin defaults** (D3): 0 `.get` con valor (eran 351); 16 selectores cerrados; ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas.py`: puerta AST, ablación (también de las claves de los sub-dicts), modos desconocidos, ramas sin dato y regresiones |

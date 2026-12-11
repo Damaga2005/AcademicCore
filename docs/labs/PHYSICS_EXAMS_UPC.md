@@ -1,12 +1,12 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **Auditado y Verificado contra 149 Calculadoras de AcademicCore** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
+Estado: **Auditado contra las 198 operaciones registradas en AcademicCore (verificado el 2026-12-11; véase §5)** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---
 
 ## 0. Propósito y Alcance del Archivo Oficial de Exámenes
 
-Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](file:///C:/Users/dmart/Documents/AcademicCore-mathlab/docs/labs/PHYSICS_LAB.md). Sistematiza la totalidad del archivo oficial de exámenes del **Departament de Física de la Universitat Politècnica de Catalunya (ETSETB, grados GREELEC / TIC)**:
+Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](PHYSICS_LAB.md). Sistematiza la totalidad del archivo oficial de exámenes del **Departament de Física de la Universitat Politècnica de Catalunya (ETSETB, grados GREELEC / TIC)**:
 * **Archivo de Exámenes Finales:** 15 convocatorias de Mecánica y Termodinámica (168 páginas) + **4 convocatorias de Finales de Electromagnetismo** (2021 a 2024).
 * **Archivo de Exámenes Parciales:** 11 exámenes parciales de Mecánica y Termodinámica (87 páginas) + **6 exámenes parciales de Electromagnetismo** (2019 a 2025).
 * **Colección Oficial de Problemas de Aula:** *Problemes d'Electromagnetisme* (M. Net, Departament de Física UPC), con **141 problemas resueltos paso a paso** a lo largo de 6 capítulos fundamentales y respuestas oficiales detalladas.
@@ -14,7 +14,7 @@ Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](file:
 * **Total Global:** **36 convocatorias universitarias oficiales completas, 141 problemas de referencia de M. Net y 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
 
 Su propósito es:
-1. **Verificación experimental y analítica:** Demostrar que las 149 calculadoras del laboratorio resuelven con exactitud numérica y analítica cualquier ejercicio propuesto en la carrera.
+1. **Verificación experimental y analítica:** Contrastar las 198 operaciones del laboratorio con los ejercicios catalogados en este documento, sin que ello pruebe la corrección general fuera de estos casos.
 2. **Complemento de teoría docente:** Explicitar los teoremas, convenios de signos, aproximaciones y justificaciones físicas requeridas por el tribunal docente.
 3. **Catálogo de trampas, casos límite y excepciones:** Codificar las singularidades físicas recurrentes (conexiones a tierra y redistribución de cargas, dieléctricos multicapa, transición en vacío vs dieléctrico, conductores intermedios en condensadores, cilindros coaxiales y balances de Poynting, polígonos regulares, régimes pulsados y análisis espectral CW).
 4. **Especificaciones para generación de gráficas correctas:** Definir los requisitos formales de visualización para perfiles de campo $E(r)$, potencial $V(r)$, potencial por tramos en conductores $V(x)$, convergencia poligonal $B_n(n)$, diagramas termodinámicos $p-V$, trazas multicanal de osciloscopio con trigger, diagramas $(z, t)$ y elipses de polarización.
@@ -576,21 +576,21 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ---
 
-## 5. Auditoría y Certificación de las 149 Calculadoras
+## 5. Auditoría de las 198 operaciones
 
-La ejecución de la auditoría formal en `academic_core.domain.circuits.physics.muestras` certifica las 149 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
+La ejecución de la auditoría formal en `academic_core.domain.circuits.physics.muestras` comprueba las 198 operaciones registradas con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
 ```python
 >>> from academic_core.domain.circuits.physics.muestras import audita_laboratorio_fisica
 >>> audita_laboratorio_fisica()
 {
-    'total_operaciones': 149,
-    'comprobadas': 149,
+    'total_operaciones': 198,
+    'comprobadas': 198,
     'sin_muestra': [],
     'fallos': [],
     'certifica': True
 }
 ```
-Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_problemes_electromagnetisme_net.py`, `test_physics_electromagnetisme_stress_audit.py`, `test_physics_ones_pulsades.py`, `test_physics_ones_cw.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (204 tests de física + 14 tests arquitecturales = 218 tests en total), garantizando fidelidad matemática y física absoluta con los criterios de corrección oficiales de la universidad.
+La suite de física actual —`tests/test_physics_*.py` y `tests/test_fisica_*.py` (38 ficheros, 684 tests recogidos)— se ejecutó el 2026-12-11 en local con resultado verde (código de salida 0, con 4 tests omitidos). Esta auditoría documental no ejecutó la suite completa del repositorio ni la CI; los tests contrastan los casos catalogados y no prueban la corrección general del motor.
 
 ---
 

@@ -2,7 +2,7 @@
 """Laboratorio de Física (PHYSICS_LAB): Interfaz gráfica y panel interactivo.
 
 Proporciona un entorno visual interactivo para explorar, parametrizar y calcular
-las 189 operaciones físicas certificadas del catálogo de AcademicCore:
+las 198 operaciones físicas registradas del catálogo de AcademicCore:
 - Selector por dominios físicos (Mecánica, Ondas, Termodinámica, Electromagnetismo,
   Óptica, Cuántica, Semiconductores, Fluidos y Exámenes UPC).
 - Editor de parámetros estructurados JSON con carga automática de muestras canónicas.
@@ -37,102 +37,124 @@ from PySide6.QtWidgets import (
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
-from academic_core.domain.circuits.physics import calculadoras, muestras
+from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("01 · Cinemática 1D/3D y Relativa", (
         "analisis_datos_discretos_1d", "integrar_aceleracion_1d", "componentes_intrinsecas",
         "movimiento_relativo_rotatorio", "cinematica_polar", "cruce_rio_relativo",
-        "calculadora_cinematica_general_3d",
+        "calculadora_cinematica_general_3d", "calculadora_cinematica_mru_mrua_parabolico", "calculadora_moviment_circular_mcu_mcua",
+        "calculadora_fisica_relativista_especial",
     )),
     ("02 · Dinámica de Newton y Rozamiento", (
         "leyes_newton", "gravedad_efectiva", "cuna_sin_rozamiento",
         "friccion_viscosa_1d", "impulso_y_momento_lineal", "calculadora_dinamica_newton_general",
+        "curva_peraltada_rozamiento", "escalera_apoyada_estatica",
     )),
     ("03 · Trabajo, Energía y Conservación", (
-        "trabajo_fuerza_variable_1d", "potencial_1d_y_equilibrio",
-        "conservacion_energia_mecanica", "calculadora_energia_pozo_potencial_general",
+        "calculadora_energia_pozo_potencial_general", "trabajo_y_potencia", "trabajo_circulacion_poligonal",
+        "analisis_pozo_potencial_1d", "pendulo_vertical_huygens", "despegue_cupula_esferica",
+        "potencial_lennard_jones", "talud_cilindrico_despegue",
     )),
     ("04 · Sistemas de Partículas y Colisiones", (
-        "centro_de_masas_discreto", "colision_1d", "colision_2d",
-        "calculadora_sistemes_particules_colisions_general",
+        "centro_de_masas_discreto", "calculadora_sistemes_particules_colisions_general", "centro_de_masas_continuo",
+        "momento_cinetico_sistema", "masa_reducida_y_dos_cuerpos", "centro_masas_barra_no_uniforme",
+        "teorema_konig_energia", "energia_solido_rodante", "colision_dos_cuerpos_1d",
+        "colision_masa_pesada", "choque_con_muelle_1d",
     )),
     ("05 · Rotación y Sólido Rígido", (
-        "momento_inercia_steiner", "dinamica_rotacion_eje_fijo",
-        "conservacion_momento_angular", "rodadura_sin_deslizamiento",
-        "calculadora_solido_rigido_rodadura_general",
+        "calculadora_solido_rigido_rodadura_general", "momento_cinetico_particula", "momento_fuerza_y_fuerzas_centrales",
+        "rotacion_radio_variable", "momento_inercia_geometrias", "teorema_steiner",
+        "momento_inercia_compuesto", "rodadura_rueda", "rodadura_billar",
+        "rodadura_plano_inclinado", "frenado_zapata_cilindro", "atwood_con_inercia_polea",
+        "cilindro_deslizamiento_a_rodadura",
     )),
     ("06 · Oscilaciones y Ondas Mecánicas", (
-        "oscilador_armonico_simple", "oscilador_amortiguado", "oscilador_forzado_resonancia",
-        "ondas_cuerda_potencia", "calculadora_ona_mecanica_corda", "calculadora_ones_estacionaries_tubs",
+        "oscilador_armonico_simple", "oscilador_amortiguado", "calculadora_ona_mecanica_corda",
+        "calculadora_ones_estacionaries_tubs", "oscilador_forzado_estacionario", "calculadora_vibracions_ones_harmonica_optica",
     )),
     ("07 · Acústica y Efecto Doppler", (
         "calculadora_acustica_i_decibels", "calculadora_doppler_acustic",
     )),
     ("08 · Termodinámica y Transferencia de Calor", (
-        "gas_ideal_procesos", "primer_principio_ciclos", "ciclo_carnot_entropia",
-        "conduccion_placa_cilindro", "radiacion_stefan_boltzmann",
-        "calculadora_termodinamica_processos_cicles_general",
+        "radiacion_stefan_boltzmann", "calculadora_termodinamica_processos_cicles_general", "equilibrio_termico_contacto",
+        "conduccion_termica_fourier", "conduccion_cilindrica_transitorio", "ley_desplazamiento_wien",
+        "conveccion_termica", "gas_ideal_estado", "equiparticion_energia_gas",
+        "proceso_termodinamico", "ciclo_carnot", "ciclo_otto",
+        "oscilaciones_piston_gas", "variacion_entropia_gas_ideal", "entropia_boltzmann",
+        "distribucion_maxwell_boltzmann_velocidades", "distribucion_maxwell_boltzmann_energias", "atmosfera_barometrica_distribucion",
+        "niveles_poblacion_boltzmann",
     )),
     ("09 · Gravitación, Órbitas y Mecánica de Fluidos", (
-        "calculadora_gravitacio_kepler_orbites", "calculadora_maniobres_hohmann",
-        "calculadora_hidrostatica_arquimedes", "calculadora_hidrodinamica_bernoulli_poiseuille",
+        "calculadora_gravitacio_kepler_orbites", "calculadora_maniobres_hohmann", "calculadora_hidrostatica_arquimedes",
+        "calculadora_hidrodinamica_bernoulli_poiseuille", "calculadora_camp_gravitatori_newtonia",
     )),
     ("10 · Electrostática y Potencial", (
-        "fuerza_coulomb_discreta", "campo_anillo_cargado", "gauss_esfera_uniforme",
-        "potencial_distribucion_discreta", "energia_electrostatica_sistema",
-        "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson",
+        "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson", "canvi_base_cilindriques_esferiques",
+        "dipol_electric_eixos", "potencial_sistema_carregues_puntuals", "energia_electrostica_sistema_puntual",
+        "potencial_distribucions_continues_canoniques", "calculadora_distribucio_lineal_general", "calculadora_electromagnetisme_canonico_pau",
     )),
     ("11 · Conductores, Capacidad y Dieléctricos", (
-        "capacidad_placas_planas", "asociacion_condensadores", "energia_condensador",
-        "condensador_con_dielectrico", "calculadora_conductors_i_capacitat_general",
-        "condensador_multicapa_dielectrics", "escorca_dielectrica_carrega_puntual",
-        "condensador_amb_placa_conductora_intermitja",
+        "calculadora_conductors_i_capacitat_general", "condensador_multicapa_dielectrics", "escorca_dielectrica_carrega_puntual",
+        "condensador_amb_placa_conductora_intermitja", "equilibri_conductors_esferics_connectats", "ruptura_dielectrica_van_der_graaff",
+        "capacitat_geometries_fonamentals", "energia_densitat_i_forca_condensador", "associacio_condensadors_circuits",
+        "reconnexio_condensadors_dissipacio", "condensador_amb_dielectric_polaritzacio", "indicador_capacitiu_combustible",
     )),
     ("12 · Corriente Continua y Conducción", (
-        "resistencia_hilo_ohm", "asociacion_resistencias", "mallas_kirchhoff",
-        "carga_descarga_rc", "conductor_bimetal_lic_coaxial_paral_lel",
+        "conductor_bimetal_lic_coaxial_paral_lel", "velocitat_deriva_densitat_corrent", "resistencia_geometria_temperatura",
+        "balanc_potencia_fem_bateria", "maxima_transferencia_potencia", "associacio_resistencies_xarxes",
+        "lleis_kirchhoff_malles_nusos", "transitori_circuit_rc_carrega_descarrega", "adaptacio_galvanometre_amperimetre_voltimetre",
     )),
     ("13 · Magnetostática y Fuentes de Campo", (
-        "fuerza_lorentz_particula", "fuerza_laplace_conductor", "biot_savart_espira_circular",
-        "ampere_hilo_infinito", "ampere_solenoide_ideal", "dipolo_magnetico_espira",
-        "espira_poligonal_regular_biot_savart", "calculadora_magnetostatica_corrents_general",
+        "espira_poligonal_regular_biot_savart", "calculadora_magnetostatica_corrents_general", "forca_lorentz_particula_i_fil",
+        "moviment_carrega_camp_magnetic", "selector_velocitats_wien", "experiment_thomson_relacio_qm",
+        "espectrometre_masses_separacio_isotops", "ciclotro_energia_i_frequencia", "moment_dipolar_magnetic_i_efecte_hall",
+        "biot_savart_carrega_i_element_corrent", "espira_circular_i_bobina_helmholtz", "camp_fil_rectilini_i_espira_poligonal",
+        "forca_entre_fils_paral_lels_i_balanca_corrent", "llei_ampere_geometries_simetriques", "solenoide_camp_interior_i_extrems",
+        "magnetisme_materia_susceptibilitat_curie",
     )),
     ("14 · Inducción Electromagnética y Energía", (
-        "faraday_fem_flujo_variable", "fem_movimiento_barra", "autoinductancia_solenoide",
-        "energia_campo_magnetico", "circuito_rl_transitorio",
-        "cable_coaxial_energia_magnetica_densitat", "cable_coaxial_poynting_dissipacio",
-        "cilindre_corrent_azimutal_faraday_poynting", "calculadora_induccio_i_acoblament_general",
+        "cable_coaxial_energia_magnetica_densitat", "cable_coaxial_poynting_dissipacio", "cilindre_corrent_azimutal_faraday_poynting",
+        "calculadora_induccio_i_acoblament_general", "llei_faraday_camp_induit_no_conservatiu", "fem_moviment_vareta_rails_frenat",
+        "generador_corrent_altern_i_bobina_giratoria", "autoinduccio_geometries_canoniques", "inductancia_mutua_solenoides",
+        "energia_densitat_magnetica_inductor", "transitori_circuit_rl_i_superconductivitat",
     )),
     ("15 · Maxwell, Ondas EM y Fotónica", (
-        "maxwell_corriente_desplazamiento", "vector_poynting_intensidad",
-        "onda_em_vacio_relaciones", "presion_radiacion", "calculadora_ona_plana_general",
-        "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
-        "calculadora_poynting_i_medis_general", "calculadora_sensors_triangulacio_multicami",
-        "calculadora_camps_curvilinis_i_vectors", "calculadora_polaritzacio_i_cascada_retardadors",
+        "calculadora_ona_plana_general", "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
+        "calculadora_poynting_i_medis_general", "calculadora_sensors_triangulacio_multicami", "calculadora_camps_curvilinis_i_vectors",
+        "calculadora_polaritzacio_i_cascada_retardadors", "corrent_desplacament_camp_induit_condensador", "equacions_maxwell_sistema_integral",
+        "ona_electromagnetica_plana_relacions", "vector_poynting_i_intensitat", "pressio_radiacio_i_propulsio_fotonica",
+        "antena_dipol_radiacio_i_espectre", "operadors_diferencials_maxwell", "ona_pulsada_parametres_i_fwhm",
+        "ona_plana_direccio_arbitraria_i_retards", "lamina_corrent_emissio_ones_hertz", "transformacio_camps_coordenades_curvilinies",
+        "descomposicio_vectorial_i_projeccio", "conversio_temporal_fasorial_i_poynting", "espectre_freq_i_propagacio_medi",
+        "ona_plana_1d_harmonico_medi", "ona_plana_3d_complexa_transversalitat", "inversio_parametres_ona_plana_i_potencia",
+        "ona_plana_medi_permetivitat_i_potencia_ajustada", "ona_plana_triada_ortogonal_camp_i_propagacio", "flux_potencia_superficie_finita_apertura",
+        "reconstruccio_ona_restriccions_geometriches", "ona_plana_condicions_contorn_fase_i_polaritzacio", "calculadora_emissio_superficial_corrent",
     )),
     ("16 · Óptica Geométrica y Matricial ABCD", (
-        "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres",
-        "calculadora_optica_matricial_abcd",
+        "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres", "calculadora_optica_matricial_abcd",
     )),
     ("17 · Óptica Ondulatoria y Polarización", (
-        "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes",
-        "calculadora_polaritzacio_malus_brewster",
+        "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster",
+        "difraccio_obertura_i_criteri_ona_plana",
     )),
     ("18 · Física Cuántica y Semiconductores", (
-        "calculadora_radiacio_cos_negre_planck", "calculadora_efecte_fotoelectric_compton",
-        "calculadora_schrodinger_pou_i_tunel", "calculadora_semiconductors_fermi_i_dopatge",
+        "calculadora_radiacio_cos_negre_planck", "calculadora_efecte_fotoelectric_compton", "calculadora_schrodinger_pou_i_tunel",
+        "calculadora_semiconductors_fermi_i_dopatge", "calculadora_fisica_nuclear_i_particules",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (
-        "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre",
-        "distribucio_lineal_no_uniforme_arc_varetes", "potencial_polinomic_i_flux_cub",
-        "fil_indefinit_espira_rectangular_forca_i_fem", "solenoide_amb_espira_giratoria_acoblament",
+        "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",
+        "potencial_polinomic_i_flux_cub", "fil_indefinit_espira_rectangular_forca_i_fem", "solenoide_amb_espira_giratoria_acoblament",
         "ona_electromagnetica_propagacio_arbitraria",
     )),
     ("20 · Incidencia, Contornos, Guías y Medios con Pérdidas", (
-        "calculadora_incidencia_oblicua_i_conductors", "calculadora_guia_ones_rectangular_i_slab",
-        "calculadora_medis_amb_perdues_general",
+        "calculadora_incidencia_oblicua_i_conductors", "calculadora_guia_ones_rectangular_i_slab", "calculadora_medis_amb_perdues_general",
+        "incidencia_normal_dielectric_reflexio_transmissio", "multiples_reflexions_slab_dielectric", "radar_pulsat_abast_atenuacio_i_ambiguitat",
+        "triangulacio_radar_directe_i_reflexio_terra", "escalfament_termic_pols_electromagnetic",
+    )),
+    ("21 · Metrología Experimental y Errores", (
+        "propagacion_errores", "estadistica_experimental",
     )),
 )
 
@@ -315,6 +337,18 @@ class PhysicsLabPanel(QWidget):
         self.editor_entrada.setAccessibleName("Parámetros de entrada de la operación física en formato JSON")
         self.editor_entrada.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
 
+        # -- Asistente de enunciado: sugiere operación y pre-rellena datos --
+        self.editor_enunciado = QPlainTextEdit()
+        self.editor_enunciado.setAccessibleName("Enunciado del ejercicio en texto")
+        self.editor_enunciado.setMaximumHeight(96)
+        self.btn_sugerir_enunciado = QPushButton("Sugerir operación y datos")
+        self.btn_sugerir_enunciado.setToolTip(
+            "Propone la operación y pre-rellena el JSON desde el texto del enunciado"
+        )
+        panel_enunciado = Panel("Enunciado (texto)")
+        panel_enunciado.add(self.editor_enunciado)
+        panel_enunciado.add(self.btn_sugerir_enunciado)
+
         grupo_entrada = Panel("Parámetros de entrada (JSON)")
         grupo_entrada.add(self.editor_entrada, 1)
 
@@ -350,6 +384,7 @@ class PhysicsLabPanel(QWidget):
         lay_izq.setContentsMargins(0, 0, 0, 0)
         lay_izq.setSpacing(8)
         lay_izq.addWidget(configuracion)
+        lay_izq.addWidget(panel_enunciado)
         lay_izq.addWidget(grupo_entrada, 1)
 
         # Splitter principal
@@ -374,6 +409,7 @@ class PhysicsLabPanel(QWidget):
         self.bloque_combo.currentIndexChanged.connect(self._al_cambiar_bloque)
         self.op_combo.currentIndexChanged.connect(self._al_cambiar_op)
         self.btn_cargar_muestra.clicked.connect(self.cargar_muestra_actual)
+        self.btn_sugerir_enunciado.clicked.connect(self._sugerir_desde_enunciado)
         self.btn_calcular.clicked.connect(self.ejecutar_calculo)
 
         self._al_cambiar_bloque(0)
@@ -389,6 +425,30 @@ class PhysicsLabPanel(QWidget):
 
     def _al_cambiar_op(self) -> None:
         self.cargar_muestra_actual()
+
+    def _sugerir_desde_enunciado(self) -> None:
+        borrador = enunciado.proponer_borrador(self.editor_enunciado.toPlainText())
+        if borrador.operacion is None:
+            self.lbl_sello.setText("Sin sugerencia: describe el fenómeno del ejercicio")
+            theme.apply_status_style(self.lbl_sello, "IDLE")
+            return
+        op = borrador.operacion
+        for i, (_, ops) in enumerate(BLOQUES_FISICA):
+            if op in ops:
+                self.bloque_combo.setCurrentIndex(i)
+                break
+        idx = self.op_combo.findText(op)
+        if idx >= 0:
+            self.op_combo.setCurrentIndex(idx)
+        entrada = dict(muestras.MUESTRAS[op]) if op in muestras.MUESTRAS else {}
+        entrada.update(borrador.entrada_extraida)
+        self.editor_entrada.setPlainText(json.dumps(entrada, indent=2, ensure_ascii=False))
+        if borrador.faltantes:
+            detalle = "faltan: " + ", ".join(borrador.faltantes)
+        else:
+            detalle = "datos completos en el borrador"
+        self.lbl_sello.setText(f"Sugerida: {op} · {detalle}")
+        theme.apply_status_style(self.lbl_sello, "IDLE")
 
     def cargar_muestra_actual(self) -> None:
         op = self.op_combo.currentText().strip()

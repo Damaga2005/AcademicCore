@@ -97,3 +97,24 @@ def test_con_chromium_tipografia_y_casilla_formulas(qtbot, monkeypatch):
     v.deleteLater()
     from PySide6.QtCore import QCoreApplication, QEvent
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_bloques_fisica_cubren_exactamente_el_registro():
+    # Puerta: BLOQUES_FISICA es una partición de OPERACIONES (sin nombres
+    # inventados, sin duplicados y sin operaciones fuera de los bloques).
+    vistas = [op for _, ops in PL.BLOQUES_FISICA for op in ops]
+    assert len(vistas) == len(set(vistas)), "operación repetida entre bloques"
+    assert set(vistas) == set(calculadoras.OPERACIONES)
+    assert all(ops for _, ops in PL.BLOQUES_FISICA), "bloque vacío"
+
+
+def test_panel_bloques_solo_ofrecen_operaciones_registradas(qtbot):
+    panel = PL.PhysicsLabPanel()
+    qtbot.addWidget(panel)
+    for i, (_, ops) in enumerate(PL.BLOQUES_FISICA):
+        panel.bloque_combo.setCurrentIndex(i)
+        ofrecidas = [panel.op_combo.itemText(j) for j in range(panel.op_combo.count())]
+        assert ofrecidas == list(ops)
+        assert all(op in calculadoras.OPERACIONES for op in ofrecidas)
+        assert all(op in muestras.MUESTRAS for op in ofrecidas)
+    panel.deleteLater()

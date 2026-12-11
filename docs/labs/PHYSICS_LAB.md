@@ -1,6 +1,6 @@
 # Laboratorio de Física para la Ingeniería — Especificación de diseño (PHYSICS_LAB)
 
-Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D10)** · Fecha: **2026-10-14** · Ámbito: **Mecánica Clásica, Termodinámica, Electromagnetismo, Ondas, Óptica y Física Cuántica / Estado Sólido** · Dependencia: `physics -> mathlab` (sin dependencias inversas).
+Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)** · Fecha: **2026-10-14** · Ámbito: **Mecánica Clásica, Termodinámica, Electromagnetismo, Ondas, Óptica y Física Cuántica / Estado Sólido** · Dependencia: `physics -> mathlab` (sin dependencias inversas).
 
 ---
 
@@ -39,23 +39,23 @@ La arquitectura respeta estrictamente la regla de dependencia unilateral de Acad
 ```
 ┌────────────────────────────────────────────────────────┐
 │                      UI / FRONTEND                     │
-│               src/academic_core/ui/physics.py          │
-│               Ruta: engineering/physics                │
+│               src/academic_core/ui/physics_lab.py          │
+│               Ruta: learn/physics                │
 └───────────────────────────┬────────────────────────────┘
                             │
 ┌───────────────────────────▼────────────────────────────┐
 │                  APLICACIÓN & CONTRATO                 │
 │         academic_core.domain.circuits.physics       │
-│         Contrato unificado Peticion -> Resultado       │
+│         Contrato unificado PeticionFisica -> ResultadoFisica       │
 └──────────────┬──────────────────────────┬──────────────┘
                │                          │
 ┌──────────────▼───────────┐  ┌───────────▼──────────────┐
 │     DOMINIO FÍSICO       │  │  METROLOGÍA & UNIDADES   │
-│ • mecanica.py            │  │ • units.py (SI coherente)│
-│ • termodinamica.py       │  │ • gum.py (incertidumbres)│
-│ • electromagnetismo.py   │  └──────────────────────────┘
-│ • ondas_optica.py        │
-│ • cuantica_solido.py     │
+│ • cinematica.py / dinamica.py            │  │ • circuits/units.py (SI coherente)│
+│ • termodinamica.py       │  │ • circuits/gum.py (incertidumbres)│
+│ • electrostatica.py / camp_magnetic.py   │  └──────────────────────────┘
+│ • vibracions_ones_optica.py / optica_ondulatoria.py        │
+│ • cuantica_estat_solid.py     │
 └──────────────┬───────────┘
                │
 ┌──────────────▼─────────────────────────────────────────┐
@@ -165,27 +165,28 @@ La arquitectura respeta estrictamente la regla de dependencia unilateral de Acad
 
 Las calculadoras de física responderán bajo el estándar unificado de AcademicCore:
 ```python
-peticion = Peticion(
-    operacion="pozo_potencial",
-    entrada={
-        "m": "m_electron",     # masa constante física reconocida
-        "L": "1e-9",            # longitud del pozo en metros
-        "E": 2.5,               # energía incidente en eV
-        "V0": 5.0,              # altura de la barrera en eV
-        "calculo": "tunel"      # cálculo específico
-    }
+peticion = PeticionFisica(
+    operacion="calculadora_schrodinger_pou_i_tunel",
+    entrada={  # muestra canónica de muestras.py
+        "masa_particula_kg": 9.1093837015e-31,
+        "ancho_pozo_nm": 1.0,
+        "nivel_n": 2,
+        "v0_barrera_ev": 4.0,
+        "e_particula_ev": 1.5,
+        "ancho_barrera_nm": 0.3,
+    },
 )
 resultado = calcular(peticion)
 ```
 
-El objeto devuelto (`Resultado`) contiene:
+El objeto devuelto (`ResultadoFisica`, en `contrato.py`) contiene:
 * `operacion`: identificador único de la calculadora.
-* `exacto`: expresión simbólica analítica simplificada con unidades físicas.
-* `aproximado`: valor numérico en el SI o unidades de aula (eV, Å, cal, km/h, etc.).
+* `valores` y `unidades`: magnitudes calculadas y sus unidades, por clave.
 * `sello`: veredicto de validación cruzada (`VERIFIED`, `NUMERIC_ONLY`, `DISCREPANT`).
 * `hipotesis`: lista de tuplas con las condiciones físicas evaluadas (`("regimen_no_relativista", "aplica")`).
-* `convenciones`: sistema de unidades, constantes declaradas y sentidos de referencia.
 * `traza`: desglose paso a paso indicando la ley física y la justificación.
+* `grafica`, `avisos` y `version`: gráfica asociada si la hay, avisos y versión del contrato (`CONTRACT_VERSION`).
+La petición (`PeticionFisica`) admite además `convenciones` y `nivel_detalle`.
 
 ---
 
@@ -197,7 +198,7 @@ El objeto devuelto (`Resultado`) contiene:
   * Leyes de conservación de magnitudes conjugadas ($E, \vec{p}, \vec{L}$).
   * Relaciones de reciprocidad y teoremas de simetría.
   * Integración numérica independiente frente a soluciones cerradas.
-* **D4 (Acceso por interfaz y consola):** El laboratorio expondrá su catálogo en la UI en la ruta `engineering/physics` y todas sus operaciones se registrarán en el despachador de contratos central para invocación por programa o tests.
+* **D4 (Acceso por interfaz y consola):** El laboratorio expondrá su catálogo en la UI en la ruta `learn/physics` (`Route("learn/physics", "learn", "Física", "physics")` en `ui/routes.py`) y todas sus operaciones se registrarán en el despachador de contratos central para invocación por programa o tests.
 * **D5 (Extensibilidad por material del usuario):** La arquitectura queda preparada para incorporar los apuntes, exámenes y guías docentes específicos que proporcione el usuario, garantizando trazabilidad y tests dorados página a página.
 
 ---
@@ -213,19 +214,19 @@ El objeto devuelto (`Resultado`) contiene:
 | **PH-3.C** | Campo Magnético y Fuerza de Lorentz (Tipler Cap. 26) | 7 calculadoras operativas: fuerza de Lorentz sobre partícula y conductor con ortogonalidad estricta $\vec{F}\cdot\vec{v}\equiv 0$, movimiento helicoidal y ciclotrón, selector de velocidades de Wien, experimento de Thomson de relación $q/m$ del electrón, espectrómetro de masas y separación de isótopos, acelerador ciclotrón (resonancia y $K_{\max}$), y momento dipolar magnético con efecto Hall y cuanto de Hall $R_{K-90}$. (**Implementada y Certificada al 100%**) |
 | **PH-3.D** | Fuentes del Campo Magnético y Ley de Ampère (Tipler Cap. 27) | 7 calculadoras operativas: ley de Biot-Savart para cargas y elementos de corriente, espira circular en eje y bobina de Helmholtz ($d^2B/dz^2=0$), segmento finito, hilo infinito, espira cuadrada y polígono regular de $N$ lados, fuerza entre conductores paralelos y balanza de corriente, ley de Ampère en geometrías simétricas (cilindro interior/exterior, toroide, lámina), solenoide axial finito/infinito con factor 1/2 en extremos, y magnetismo en la materia (Curie y Meissner superconductor). (**Implementada y Certificada al 100%**) |
 | **PH-3.E** | Inducción Magnética y Circuitos RL (Tipler Cap. 28) | 7 calculadoras operativas: ley de Faraday-Lenz y campo eléctrico inducido no conservativo, varilla móvil en raíles con frenado exponencial y disipación Joule $\frac{1}{2}mv_0^2$, alternador de espira giratoria e impulso de flujo $\Delta\Phi/R$, autoinducción canónica (solenoide, toroide rectangular, coaxial), inductancia mutua y acoplamiento $k=r_1/r_2$, densidad de energía electromagnética integrada, y transitorio RL con conservación disipativa $\frac{1}{2}LI_0^2$ y fluxón $\Phi_0 = h/(2e)$. (**Implementada y Certificada al 100%**) |
-| **PH-3.F** | Ecuaciones de Maxwell y Ondas Electromagnéticas (Tipler Cap. 30) | 6 calculadoras operativas: corriente de desplazamiento de Maxwell e inducción $B(r)$ en condensador, sistema integral de las 4 ecuaciones y deducción de $c = 1/\sqrt{\mu_0\varepsilon_0}$, relaciones de onda plana EM ($E=cB$, dispersión y polarización), vector de Poynting con equipartición $u_e == u_m$, presión de radiación y propulsión fotónica/solar, y antena dipolar oscilante (patrón $\sin^2\theta/r^2$ y potencia de Larmor). (**Implementada y Certificada al 100%**) |
+| **PH-3.F** | Ecuaciones de Maxwell y Ondas Electromagnéticas (Tipler Cap. 30) | 7 calculadoras operativas: corriente de desplazamiento de Maxwell e inducción $B(r)$ en condensador, sistema integral de las 4 ecuaciones y deducción de $c = 1/\sqrt{\mu_0\varepsilon_0}$, relaciones de onda plana EM ($E=cB$, dispersión y polarización), vector de Poynting con equipartición $u_e == u_m$, presión de radiación y propulsión fotónica/solar, y antena dipolar oscilante (patrón $\sin^2\theta/r^2$ y potencia de Larmor), y operadores diferenciales de Maxwell (divergencia, rotacional, clasificación solenoidal/conservativa y densidad asociada $\rho=\varepsilon_0\vec{\nabla}\cdot\vec{E}$). (**Implementada y Certificada al 100%**) |
 | **PH-3.G** | Medis Dielèctrics i Magnètics en la Matèria (M. Net & Exàmens UPC) | 7 calculadoras operativas: condensador multicapa con $D=\sigma_f$ y $\sigma_b$, corteza dieléctrica esférica con carga puntual central y cargas de polarización, condensador con placa metálica intermedia $t=d/2$ (régimen $Q=\text{cte}$ vs $V=\text{cte}$ y fuerza de succión $F_x$), conductores bimetálicos en paralelo (coaxial Ni/Cu) y serie, cable coaxial con energía magnética interna/gap e inductancia, cable coaxial con vector de Poynting entrante radial balanceando Joule $I^2 R$, y cilindro con corriente azimutal variable $j_s(t)=at$ con Poynting entrante balanceando $dU_m/dt$. (**Implementada y Certificada al 100%**) |
 | **PH-3.H** | Problemes Canònics d'Exàmens Oficials UPC (Parcials i Finals 2019–2025) | 8 calculadoras operativas: esferas conductoras concéntricas con puesta a tierra ($V_1=0 \implies Q_1'$) y energía disipada, densidades de volumen radiales no uniformes $\rho(r)=ar^n$ ($n=1,2$) con energía de formación $U$, densidades lineales no uniformes en arcos $\lambda=a\sin(\theta/2), a\sin(\theta/4)$ y varillas en U, potencial polinómico 3D con campo $\vec{E}$, laplaciano de Poisson y flujo de Gauss en cubo, hilo indefinido y espira rectangular coplanaria con fuerza e inductancia mutua, solenoide con espira interior acoplada fija o giratoria, espira poligonal regular de $n$ lados bajo Biot-Savart con límite circular de L'Hôpital $n\to\infty$, y onda electromagnética plana funcional arbitraria $f(\alpha x - \beta t)$ bajo Maxwell. (**Implementada y Certificada al 100%**) |
 | **PH-3.I** | Electromagnetismo Aplicado, Régimen Pulsado y Fotónica (ETSETB - UPC) | 10 calculadoras operativas: transformación de campos en bases curvilíneas (CAR/CYL/SPH), descomposición ortogonal, parámetros de pulso y FWHM (Gauss, Sech, Sech^2) con potencias y fluencias, onda plana en dirección 3D arbitraria y retardos en matrices de sensores, lámina de corriente de Hertz y osciloscopio multicanal, incidencia normal en interfaz dieléctrica y coeficientes de Fresnel, múltiples reflexiones en slab dieléctrico (Fabry-Pérot pulsado), radar/sonar pulsado con atenuación y alcance no ambiguo, calentamiento térmico por pulso electromagnético, y triangulación geométrica de radar por rayo directo y reflejado en el suelo. (**Implementada y Certificada al 100%**) |
-| **PH-3.J** | Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC) | 11 calculadoras operativas: transformaciones fasor <-> temporal y Poynting medio, longitud/número de onda en bandas espectrales y efecto dieléctrico, onda plana 1D armónica en aire/dieléctrico (P2.3, P2.4), onda plana 3D compleja con transversales $D=-j\sqrt{2}$ (P2.5), inversión paramétrica de $a, b, c$ y potencia $E_0=336.3\text{ mV/m}$ (P2.6), ondas en dieléctrico $n=2$ a 300/150 MHz (P2.7, P2.8), ajuste de potencia a impedancia intrínseca (P2.9), orientación por tríada ortogonal $\hat{k}=\hat{e}\times\hat{h}$ con $H_0=0.13\text{ A/m}$ (P2.10), flujo de potencia en aperturas finitas y extracción de campo $E_0=5\text{ V/m}$ (P2.11), reconstrucción geométrica bajo ligaduras de ángulo $\pi/3$ y polarización (P2.12), fijación de polarización compleja $A=j 2/\sqrt{3}$ por contorno temporal instantáneo (P2.13), y criterio de onda plana vs difracción de Huygens-Rayleigh (Sec. 2.3). (**Implementada y Certificada al 100%**) |
-| **PH-4** | Ondas Mecánicas y Óptica | Ondas en cuerdas y acústica, matrices paraxiales ABCD, interferencia de Young, difracción y polarización. |
-| **PH-5** | Cuántica y Estado Sólido | Radiación de cuerpo negro (Planck), efecto fotoeléctrico, Schrödinger 1D (pozo y efecto túnel) y bandas/Fermi en semiconductores. |
+| **PH-3.J** | Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC) | 12 calculadoras operativas: transformaciones fasor <-> temporal y Poynting medio, longitud/número de onda en bandas espectrales y efecto dieléctrico, onda plana 1D armónica en aire/dieléctrico (P2.3, P2.4), onda plana 3D compleja con transversales $D=-j\sqrt{2}$ (P2.5), inversión paramétrica de $a, b, c$ y potencia $E_0=336.3\text{ mV/m}$ (P2.6), ondas en dieléctrico $n=2$ a 300/150 MHz (P2.7, P2.8), ajuste de potencia a impedancia intrínseca (P2.9), orientación por tríada ortogonal $\hat{k}=\hat{e}\times\hat{h}$ con $H_0=0.13\text{ A/m}$ (P2.10), flujo de potencia en aperturas finitas y extracción de campo $E_0=5\text{ V/m}$ (P2.11), reconstrucción geométrica bajo ligaduras de ángulo $\pi/3$ y polarización (P2.12), fijación de polarización compleja $A=j 2/\sqrt{3}$ por contorno temporal instantáneo (P2.13), y criterio de onda plana vs difracción de Huygens-Rayleigh (Sec. 2.3). (**Implementada y Certificada al 100%**) |
+| **PH-4** | Ondas Mecánicas y Óptica | Ondas en cuerdas y acústica, matrices paraxiales ABCD, interferencia de Young, difracción y polarización. (**Implementada y auditada en §7**; véanse §7.18, §7.19, §7.20 y §7.29.) |
+| **PH-5** | Cuántica y Estado Sólido | Radiación de cuerpo negro (Planck), efecto fotoeléctrico, Schrödinger 1D (pozo y efecto túnel) y bandas/Fermi en semiconductores. (**Implementada y auditada en §7**; véanse §7.21 y §7.30.) |
 
 ---
 
-## 7. Estado de Implementación — Física General y Aplicada (Fases PH-1.A, PH-1.B, PH-2 y PH-3 Completo)
+## 7. Estado de Implementación — Física General y Aplicada (fases PH-1 a PH-5 y motores generales de §7.15 a §7.30)
 
-Auditado mediante `academic_core.domain.circuits.physics.audita_laboratorio_fisica()`: **138 operaciones comprobadas, 0 fallos, certificación 100%**.
+Auditado mediante `academic_core.domain.circuits.physics.audita_laboratorio_fisica()`: **198 operaciones comprobadas, 0 fallos (`certifica: True`)**, verificado el 2026-12-11 ejecutando la auditoría. Son las operaciones registradas en `OPERACIONES` contrastadas con su muestra canónica; no constituye una prueba de corrección general..
 
 ### 7.1 Catálogo de Operaciones — Parte 1: A. Física de una Partícula (21 calculadoras)
 
@@ -292,7 +293,7 @@ Auditado mediante `academic_core.domain.circuits.physics.audita_laboratorio_fisi
 | `distribucion_maxwell_boltzmann_energias` | `estadistica_termica.py` | Distribución de energías moleculares y paso sobre barrera $U_0$: $P(\epsilon > U_0)$ | Solución analítica $\text{erfc}(\sqrt{x}) + \frac{2}{\sqrt{\pi}}\sqrt{x}e^{-x}$ vs cuadratura de Simpson | Ecs. C.6.22 - C.6.27, Ejemplo 6.e1 |
 
 ### 7.4 Resolutores de Problemas de Colección y Exámenes Oficiales UPC (16 calculadoras)
-Consulte el catálogo formal detallado de convocatorias, teoremas de examen y especificación de gráficas en [`PHYSICS_EXAMS_UPC.md`](file:///C:/Users/dmart/Documents/AcademicCore-mathlab/docs/labs/PHYSICS_EXAMS_UPC.md).
+Consulte el catálogo formal detallado de convocatorias, teoremas de examen y especificación de gráficas en [`PHYSICS_EXAMS_UPC.md`](PHYSICS_EXAMS_UPC.md).
 
 | Operación | Módulo | Problema resuelto y modelo físico | Segundo camino de verificación | Ref. Colección / Examen UPC |
 |---|---|---|---|---|
@@ -310,7 +311,7 @@ Consulte el catálogo formal detallado de convocatorias, teoremas de examen y es
 | `escalera_apoyada_estatica` | `dinamica.py` | Escalera en pared lisa y suelo con fricción $\mu$: distribución de normales, límite de deslizamiento y posición máxima $L_{p,\max}$ | Equilibrio de momentos baricéntrico vs momentos en base $O$ | Examen 15/01/2021 |
 | `potencial_lennard_jones` | `energia.py` | Potencial molecular $U(x) = U_0 [(x_0/x)^{12} - 2(x_0/x)^6]$: fuerza $F(x)$, pozo $U_{\min}$, oscilador armónico local $\omega_0 = \frac{6}{x_0}\sqrt{2U_0/m}$ y escape | Derivada analítica vs diferencias finitas de segundo orden | Examen 17/01/2022 |
 | `talud_cilindrico_despegue` | `energia.py` | Talud cilíndrico de radio $r$: condición de despegue $N=0 \implies \sin\phi_C = 2/3 + v_0^2/(3gr)$, velocidad e impacto parabólico en el suelo $\vec{v}_D$ | Conservación de energía mecánica $E_{m,C} + W_g \equiv E_{m,D}$ | Examen 14/01/2024 |
-| `atwood_con_inercia_polea` | `dinamica.py` | Máquina de Atwood con polea masiva $M_p$ y radio $R$: $a = \frac{m_2 - m_1}{m_1 + m_2 + M_p/2}g$, tensiones asimétricas $T_1 \ne T_2$ y $\omega(h)$ | Método newtoniano acoplado $\tau = I\alpha$ vs balance de energía $\Delta E_k = W_{\text{peso}}$ | Examen 01/07/2019 |
+| `atwood_con_inercia_polea` | `solido_rigido.py` | Máquina de Atwood con polea masiva $M_p$ y radio $R$: $a = \frac{m_2 - m_1}{m_1 + m_2 + M_p/2}g$, tensiones asimétricas $T_1 \ne T_2$ y $\omega(h)$ | Método newtoniano acoplado $\tau = I\alpha$ vs balance de energía $\Delta E_k = W_{\text{peso}}$ | Examen 01/07/2019 |
 | `cilindro_deslizamiento_a_rodadura` | `solido_rigido.py` | Transición de resbalamiento inicial a rodadura pura por fricción: $t_{\text{rod}} = \frac{c}{1+c}\frac{v_0}{\mu g}$, $v_{\text{rod}} = \frac{v_0}{1+c}$, anulación de $F_r$ | Cinemática lineal/angular acoplada vs conservación de $L$ respecto al suelo | Examen 14/01/2025 |
 
 ### 7.5 Catálogo de Operaciones — Parte 4: D. Electrostática y Capacidad (Fase PH-3, 13 calculadoras)
@@ -382,7 +383,7 @@ Basado en los materiales docentes de la UPC (Oriol Batiste *Electromagnetisme*, 
 | `energia_densitat_magnetica_inductor` | `induccio_magnetica.py` | Energia emmagatzemada en inductor $U_m = \frac{1}{2}L I^2$, densitat d'energia volumètrica $u_m = \frac{B^2}{2\mu_0}$, densitat electromagnètica combinada $u = \frac{1}{2}\varepsilon_0 E^2 + \frac{B^2}{2\mu_0}$ | Integració temporal de potència elèctrica aportada per la font $\int_0^I L i di \equiv \frac{1}{2}L I^2$ | Exemple 28.11 |
 | `transitori_circuit_rl_i_superconductivitat` | `induccio_magnetica.py` | Transitori RL: establiment de corrent $I(t) = \frac{\mathcal{E}}{R}(1 - e^{-t/\tau})$, tall/descàrrega $I(t) = I_0 e^{-t/\tau}$ amb constant de temps $\tau = L/R$, dissipació Joule total, i quàntic de flux magnètic en superconductivitat (fluxó $\Phi_0 = h/(2e)$) | Dissipació integral a la resistència $\int_0^\infty I(t)^2 R dt \equiv \frac{1}{2} L I_0^2$ | Exemples 28.12, 28.14 |
 
-### 7.10 Catálogo de Operaciones — Parte 9: Equacions de Maxwell i Ones Electromagnètiques (Tipler Cap. 30, 6 calculadoras)
+### 7.10 Catálogo de Operaciones — Parte 9: Equacions de Maxwell i Ones Electromagnètiques (Tipler Cap. 30, 7 calculadoras)
 
 | Operación | Módulo | Modelo físico | Segundo camino de verificación | Ref. Tipler Vol. 2 |
 |---|---|---|---|---|
@@ -392,6 +393,7 @@ Basado en los materiales docentes de la UPC (Oriol Batiste *Electromagnetisme*, 
 | `vector_poynting_i_intensitat` | `maxwell_ones.py` | Flux d'energia electromagnètica pel vector de Poynting $\vec{S} = \frac{1}{\mu_0}(\vec{E}\times\vec{B})$, intensitat mitjana $I = \langle S \rangle = \frac{E_{\max}^2}{2\mu_0 c} = u_{av} c$, densitat d'energia mitjana $u_{av}$ | Teorema d'equipartició energètica estricta de l'ona $u_e \equiv u_m = \frac{1}{2}\varepsilon_0 E_{\text{rms}}^2 = \frac{B_{\text{rms}}^2}{2\mu_0}$ | Exemples 30.5, 30.6 |
 | `pressio_radiacio_i_propulsio_fotonica` | `maxwell_ones.py` | Pressió de radiació de Maxwell $P_r = \langle S \rangle / c$ (absorció completa) i $P_r = 2\langle S \rangle / c$ (reflexió perfecta), força sobre panell espacial $F = P_r A$, acceleració d'una vela solar fotònica | Teorema de conservació de l'impuls del fotó $p = E/c \implies \Delta p / \Delta t = F$ | Exemples 30.7, 30.8 |
 | `antena_dipol_radiacio_i_espectre` | `maxwell_ones.py` | Radiació d'antena dipol oscil·lant: patró angular d'emissió $I(\theta, r) \propto \frac{\sin^2\theta}{r^2}$, potència total radiada de Larmor $P = \frac{\mu_0 p_0^2 \omega^4}{12\pi c}$, classificació de l'espectre electromagnètic, detecció per antena de quadre | Integració angular sobre l'esfera completa $\int_0^{2\pi}\int_0^\pi I(\theta) r^2 \sin\theta d\theta d\phi \equiv P_{\text{Larmor}}$ | Exemple 30.9, Problema 45 |
+| `operadors_diferencials_maxwell` | `maxwell_ones.py` | Operadors diferencials de Maxwell sobre un camp vectorial $\vec{A}$: divergència $\vec{\nabla}\cdot\vec{A}$, rotacional $\vec{\nabla}\times\vec{A}$, classificació solenoidal ($\vec{\nabla}\cdot\vec{A}=0$) i conservativa ($\vec{\nabla}\times\vec{A}=\vec{0}$), densitat de càrrega associada $\rho=\varepsilon_0\vec{\nabla}\cdot\vec{E}$ i flux sobre un cub | Teorema de la divergència: $\iiint \vec{\nabla}\cdot\vec{A}\,dV = \oiint \vec{A}\cdot d\vec{S}$ | M. Net Cap. 5, P1, P3, P6 |
 
 ### 7.11 Catálogo de Operaciones — Parte 10: Medis Dielèctrics i Magnètics en la Matèria (M. Net & Exàmens UPC, 7 calculadoras)
 
@@ -433,7 +435,7 @@ Basado en los materiales docentes de la UPC (Oriol Batiste *Electromagnetisme*, 
 | `escalfament_termic_pols_electromagnetic` | `ones_electromagnetiques_pulsades.py` | Calentamiento de un volumen cilíndrico de líquido por absorción de energía de pulso electromagnético ($\Delta T = 1^\circ\text{C}$): balance calorimétrico $Q = m c_e \Delta T$ y amplitud de campo requerida | Integración temporal del flujo de Poynting frente a la energía térmica absorbida por calorimetría | Topic 1, Ejemplo 1, P1.1.4 |
 | `triangulacio_radar_directe_i_reflexio_terra` | `ones_electromagnetiques_pulsades.py` | Triangulación y localización geométrica de aeronave $(H_A, L_A)$ a partir del retardo temporal $\Delta T$ entre el rayo directo y el rayo reflejado en el plano del suelo | Reconstrucción analítica de la diferencia de caminos $c \Delta T \equiv (L_{TS} + L_{SA}) - L_{TA}$ | Topic 1, P1.1.12 (Examen Final 2026) |
 
-### 7.14 Catálogo de Operaciones — Parte 13: Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC, 11 calculadoras)
+### 7.14 Catálogo de Operaciones — Parte 13: Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC, 12 calculadoras)
 
 | Operación | Módulo | Modelo físico | Segundo camino de verificación | Ref. Material ETSETB - UPC |
 |---|---|---|---|---|
@@ -447,22 +449,25 @@ Basado en los materiales docentes de la UPC (Oriol Batiste *Electromagnetisme*, 
 | `flux_potencia_superficie_finita_apertura` | `ones_electromagnetiques_cw.py` | Integración del flujo de Poynting $\Phi = \iint \vec{\mathcal{P}}_m \cdot d\vec{A}$ sobre aperturas planas orientadas y extracción del campo $E_0$ | Proyección geométrica oblicua $(\hat{k}\cdot\hat{n}) A$ vs potencia electromagnética captada | Tema 2, P2.11 |
 | `reconstruccio_ona_restriccions_geometriches` | `ones_electromagnetiques_cw.py` | Determinación de campos y vector $\vec{k}$ bajo ligaduras angulares (ángulo $\pi/3$ con eje $Y$) y polarizaciones nulas ($E_z=0, H_y=0$) | Anulación física de $k_z=0$ por desacoplamiento de Faraday en el plano $XY$ | Tema 2, P2.12 |
 | `ona_plana_condicions_contorn_fase_i_polaritzacio` | `ones_electromagnetiques_cw.py` | Extracción del parámetro complejo de polarización $A$ a partir de la densidad de potencia y anulación instantánea $\vec{\mathcal{E}}(\vec{r}_0, t_0) = \vec{0}$ | Separación analítica de fase temporal $\omega t_0$ vs módulo de potencia $|A| = 2/\sqrt{3}$ | Tema 2, P2.13 |
-### 7.15 Catálogo de Motores Universales — Parte 14: Ondas Electromagnéticas y Fotónica (6 motores generales)
+| `difraccio_obertura_i_criteri_ona_plana` | `ones_electromagnetiques_cw.py` | Validez de la aproximación de onda plana frente a la difracción por apertura (criterio de Huygens-Rayleigh) | Contraste del criterio de onda plana frente a difracción de apertura | Tema 2, Sec. 2.3 |
+### 7.15 Catálogo de Motores Universales — Parte 14: Ondas Electromagnéticas y Fotónica (7 motores generales)
 
 | Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
 |---|---|---|---|---|
 | `calculadora_ona_plana_general` | `ones_electromagnetiques_motor.py` | Onda plana armónica 3D en medio arbitrario, componentes complejas, transversales de Maxwell, polarización completa (Stokes), Poynting y flujo en aperturas | Doble vía analítica $\frac{1}{2}\text{Re}[\vec{E}\times\vec{H}^*] \equiv \frac{\|\vec{E}\|^2}{2\eta}\hat{u}_k$ y transversales $\vec{k}\cdot\vec{E}\equiv 0$ | Motor Universal 3D CW |
 | `calculadora_polsos_electromagnetics` | `ones_electromagnetiques_motor.py` | Envolventes analíticas de pulsos (Gaussiana, Sech, Sech^2, Rectangular), FWHM a $T_0$, potencia pico/media, energía, fluencia, radar con atenuación y balances calorimétricos | Integral analítica de envolvente temporal vs balance de fluencia $F \equiv U_p / A$ | Metrología Temporal y Radar |
+| `calculadora_polaritzacio_i_cascada_retardadors` | `ones_electromagnetiques_motor.py` | Estado de polarización general (elipse de polarización, parámetros de Stokes, polarización circular) y cascadas de polarizadores y retardadores ($\lambda/2$, $\lambda/4$) | Reconstrucción del estado a la salida de la cascada de Jones/Stokes frente a la entrada | Polarización y retardadores |
 | `calculadora_medis_estratificats_slabs` | `ones_electromagnetiques_motor.py` | Incidencia normal en frontera y láminas dieléctricas estratificadas (slabs), coeficientes de Fresnel ($\rho, \tau$), ecos múltiples y tiempos de tránsito | Conservación estricta de energía $R + T \equiv 1$ e identidad de Stokes $1 - \rho_{01}^2 \equiv \tau_{01}\tau_{10}$ | Interfaces y Dieléctricos |
 | `calculadora_emissio_superficial_corrent` | `ones_electromagnetiques_motor.py` | Radiación bilateral de ondas planas por lámina superficial de corriente $\vec{K}_f(t)$, condición de salto de Ampère y retardos en sondas espaciales | Balance de potencia radiada a ambos semiespacios $S_{\text{tot}} = 2 S^+ \equiv \frac{1}{2}\eta K_0^2$ | Radiación Hertziana |
 | `calculadora_sensors_triangulacio_multicami` | `ones_electromagnetiques_motor.py` | Cinemática de frentes de onda en matrices de sensores espaciales y triangulación multicamino por principio de Fermat (camino directo + reflejado) | Reconstrucción geométrica por imágenes especulares y leyes de Fermat | TDoA y Fermat |
 | `calculadora_camps_curvilinis_i_vectors` | `ones_electromagnetiques_motor.py` | Álgebra vectorial euclídea, transformaciones entre bases cartesianas, cilíndricas y esféricas, y descomposición ortogonal de Gram-Schmidt $\vec{v} = \vec{p} + \vec{q}$ | Invariancia de la norma euclídea $\|\vec{A}\|_{\text{orig}} \equiv \|\vec{A}\|_{\text{dest}}$ y ortogonalidad $\vec{p}\cdot\vec{q} \equiv 0$ | Geometría y Vectores |
 
-### 7.16 Catálogo de Motores Universales — Parte 15: Electromagnetismo Básico e Intermedio (6 motores generales)
+### 7.16 Catálogo de Motores Universales — Parte 15: Electromagnetismo Básico e Intermedio (7 motores generales)
 
 | Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
 |---|---|---|---|---|
 | `calculadora_electrostatica_continua_simetries` | `electromagnetisme_motor.py` | Ley de Gauss para distribuciones esféricas, cilíndricas y planas con densidades radiales arbitrarias $\rho(r) = \rho_0 (r/R)^n$, campos $E(r)$, potencial $V(r)$ y energía | Integración de densidad $u_e = \frac{1}{2}\varepsilon_0 E^2$ vs trabajo electrostático total $U = \frac{1}{2}\int \rho V dV$ | Gauss y Potencial |
+| `calculadora_distribucio_lineal_general` | `electromagnetisme_motor.py` | Distribuciones lineales 1D generales: arcos de circunferencia con $\lambda(\theta)=a\sin(\omega\theta+\phi_0)$ y conjuntos de varillas/segmentos en 2D/3D; campo $\vec{E}$ y potencial $V$, con $V(O)=kQ/R$ en el centro de curvatura | Cuadratura de Simpson (1000 pasos) de las integrales trigonométricas frente a las antiderivadas analíticas exactas | Arcos y varillas |
 | `calculadora_potencial_camp_3d_poisson` | `electromagnetisme_motor.py` | Campos de potencial escalar 3D polinómicos $V(x,y,z)$, campo $\vec{E} = -\vec{\nabla}V$, laplaciano $\nabla^2 V$, densidad por Poisson $\rho = -\varepsilon_0 \nabla^2 V$ y flujo en prismas | Teorema de la divergencia de Gauss $\iint \vec{E}\cdot d\vec{S} \equiv \iiint (\vec{\nabla}\cdot\vec{E}) dV$ | Poisson y Divergencia |
 | `calculadora_conductors_i_capacitat_general` | `electromagnetisme_motor.py` | Sistema multicapa de $N$ conductores esféricos/cilíndricos concéntricos con conexiones a tierra arbitrarias (interior, intermedia, exterior) y redistribución de cargas | Balance de energía por potenciales $U = \frac{1}{2}\sum Q_i V_i$ vs integral de campo de Gauss en cada estrato | Conductores y Tierra |
 | `calculadora_magnetostatica_corrents_general` | `electromagnetisme_motor.py` | Ley de Biot-Savart para espiras poligonales regulares de $N$ lados (con paso al límite circular $N\to\infty$), acoplamiento hilo-espira rectangular y fuerzas de Lorentz | Biot-Savart segmento a segmento vs límite circular exacto de Taylor; fuerza por Lorentz vs derivada de flujo | Biot-Savart y Lorentz |
@@ -590,11 +595,12 @@ El laboratorio incluye baterías exhaustivas de pruebas de integración directa 
 ## 8. Interfaz de Usuario e Integración en AcademicCore
 
 El Laboratorio de Física cuenta con una interfaz gráfica interactiva nativa basada en PySide6 (`PhysicsLabPanel` en `src/academic_core/ui/physics_lab.py`), conectada a la arquitectura general de navegación de la aplicación (`Route("learn/physics")` en `routes.py` y `main_window.py`):
-1. **Selector de Dominios:** Clasificación en 28 bloques temáticos que abarcan las 196 operaciones físicas auditadas.
+1. **Selector de Dominios:** Clasificación en 21 bloques temáticos (`BLOQUES_FISICA` en `physics_lab.py`), sincronizados con el registro: sus 198 entradas son exactamente las operaciones de `OPERACIONES`, sin duplicados ni nombres ajenos al registro (incluye el bloque 21, «Metrología Experimental y Errores»). Lo garantiza la puerta `test_bloques_fisica_cubren_exactamente_el_registro`; el autocompletado del selector de operación también cubre las 198 registradas.
 2. **Editor de Parámetros JSON con Muestras:** Editor integrado con autocompletado y botón "Cargar muestra" que importa instantáneamente casos canónicos y ejercicios de examen.
 3. **Ejecución y Verificación Honesta:** Insignia visual destacada del Sello de Verificación (`VERIFIED` / `DISCREPANT`).
 4. **Visor Secuencial de Traza:** Navegación interactiva paso a paso con controles de avance, retroceso y reproducción automática, mostrando la regla empleada, el estado antes/después y la justificación física (`why`).
 5. **Informe y Magnitudes:** Tabla completa de magnitudes con unidades del Sistema Internacional e hipótesis físicas contrastadas.
+6. **Asistente de enunciado:** Panel «Enunciado (texto)» que, desde el texto del ejercicio, sugiere la operación (índice determinista sobre identificador, módulo, docstring y claves de la muestra, más alias curados ES/CA; sin coincidencias no sugiere nada) y pre-rellena el editor JSON extrayendo los números con unidad/contexto que identifican una clave de la muestra sin ambigüedad (con conversiones cortas de unidades); el resto se anuncia como «faltan: …» en la pill de estado. No interpreta figuras ni PDF: el usuario confirma antes de calcular. Diseño: [`2026-12-11-fisica-asistente-enunciado-design.md`](../superpowers/specs/2026-12-11-fisica-asistente-enunciado-design.md).
 
 
 
