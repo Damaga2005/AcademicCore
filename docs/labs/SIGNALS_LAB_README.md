@@ -1,9 +1,9 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
- > **Estado**: núcleo de señales implementado; cobertura global parcial y sin certificación de familia (véase `SIGNALS_LAB.md` §§34–41).  
+> **Estado**: núcleo de señales implementado; cobertura global parcial y sin certificación de familia (véase `SIGNALS_LAB.md` §§34–41).  
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
 > **Suite de pruebas**: 186 pruebas en `tests/test_signals*.py` (14 ficheros) pasaron en local en 2026-10-23; sin CI remoto. No se publica un total vigente.  
-> **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918) y *Tractament del Senyal (TRS)* (230918), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
+> **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
 
 ---
