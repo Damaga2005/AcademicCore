@@ -360,6 +360,31 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'fem_axisymmetric_rz': Q4 en el semiplano (r,z) con εθ = u_r/r y peso 2π·r (Gauss 2×2), Decimal como el resto del FEM; radios > 0 exigidos (sin nodos en el eje, declarado). Validado contra la solución exacta de Lamé de cilindro grueso a presión interior (σr/σθ en todo el espesor a <0,2 %, σz≈0): un primer humo con u_r fijado en un nodo destruía el campo —en axisimétrico el único modo rígido es u_z— y quedó fijado como lección en el test.
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 26 (2026-12-11): pandeo FEM, Walker, Y de grieta centrada y ramjet
+
+- 'fem_beam_buckling_load_n': autovalor mínimo K·φ = λ·Kg·φ por iteración inversa en float (dos arranques: uno simétrico queda ortogonal al fundamental con 1 elemento —12EI/L² exacto tras la corrección— y 8 elementos dejan el cociente sobre Euler en 1,00003; voladizo a 2×10⁻⁶ de π²EI/(4L²)).
+- 'fatigue_walker_life': Walker con R y γ como datos (γ=1 → Paris, γ=0 → ΔK/(1−R) verificados por identidad), validado contra Simpson independiente (~1e-15). 'geometry_factor_center_crack_finite_width': Y = √(sec(πa/W)) clásica declarada.
+- 'ramjet_specific_impulse_from_efficiency': incorpora el caso descartado GATE 2023 Q35 (4800 s, clave 4800–4900) ahora con entrada de motor; sin ítem nuevo.
+- Evaluado y **no** construido, con motivo: conservación local del MoC (el intento de pared impuesta de la capa 11 ya probó el punto fijo falso; el acoplamiento completo queda como hueco de investigación), efemérides embebidas e IAU 2000A/2006 (sin coeficientes fiables en el entorno: las posiciones ya son computables desde elementos como dato), palanca con brida flexible (solo placa rígida, capa 23) y cierre de grieta de Elber (funciones empíricas no reproducibles de memoria con garantía).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 27 (2026-12-11): caza de fallos — regresión permanente sin hallazgos de motor
+
+- Checks independientes ejecutados sobre los motores: pórtico 3D en dirección arbitraria (1,2,2) contra la solución descompuesta en ejes locales (exacta), cercha aleatoria indeterminada contra ensamblaje float independiente en el test (diferencias ~1e-20 m), round-trip estado→elementos orbitales (a y e recuperados a 1e-9), inversa BER QPSK (8,4 dB recuperados), y déficit del MoC planar a Me=3 medido en −2,1 % en altura (0,979·A/A*; la tesis UPC reporta 0,837 con su discretización: este solver planar queda acotado >0,96 en tests).
+- Los dos «fallos» iniciales de la caza eran del propio script (campo inexistente y métrica relativa sobre un GDL casi nulo, y una cercha mecanismo mal planteada que el motor rechaza correctamente como singular): quedan como tests de regresión en 'test_aero_hunt_regression.py', no como cambios de motor. Se añaden además patch tests exactos de Q4/CST y voladizo de Mindlin al 99,2 % de la teoría de viga+cortante.
+- Sin cambios de motor ni de inventario (64 ítems, 14 pendientes; NO CERTIFICADO).
+
+### Ampliación 28 (2026-12-11): validación oficial GATE 2021 con OCR (ronda 15)
+
+- Instalado RapidOCR y barridos los papers escaneados EC/AE 2021 completos (74 páginas): 4 casos incorporados con el motor (campo de antena pico EC Q55, propelente quemado AE Q8, velocidad circular AE Q25 e Isp de tobera AE Q44), con claves cruzadas (EC por OCR de su clave escaneada con contraste pico/eficaz; AE por texto).
+- Entradas nuevas: `electric_field_amplitude_from_directive_gain` (antennas) y `propellant_mass_burned` (rocket). Sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+- Lo evaluado sinenconstruir de la capa 26 sigue igual: MoC local, efemérides embebidas/IAU2000, palanca flexible y cierre de grieta (motivos allí).
+
+### Ampliación 29 (2026-12-11): utilidades de enunciados GATE 2019 localizados (ronda 16)
+
+- 'delta_v_from_burnout_mass' (rocket) y 'linear_codeword_from_examples' (satcom, álgebra GF(2) con base de ejemplos): consistencia interna verificada (Δv = Ve·ln(1,72); palabra 0010 → 1100001 por linealidad). **No son validación oficial**: las claves GATE 2019 no fueron accesibles desde el portal del organizador (DNS caído; archivo 2026 sin claves 2019).
+- Ronda 16 de búsqueda negativa para certificación (detalle en el registro); sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

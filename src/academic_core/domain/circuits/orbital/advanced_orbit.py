@@ -4055,6 +4055,145 @@ def fem_axisymmetric_rz(*, nodes: tuple, elements: tuple,
     disp_pairs = tuple((disp[2 * i], disp[2 * i + 1]) for i in range(n_nodes))
     return FemAxisymResult(disp_pairs, tuple(stresses), reactions)
 
+# --- Pandeo FEM de viga, Walker y factor geométrico de grieta centrada ---------------------------
+
+def fem_beam_buckling_load_n(*, elements: tuple, supports: tuple) -> Decimal:
+    """Carga crítica de pandeo elástico de una viga por elementos finitos.
+
+    Autovalor mínimo de K·φ = λ·Kg·φ (λ = carga axial de compresión crítica)
+    por iteración inversa en float, con la rigidez geométrica estándar de
+    Euler-Bernoulli (Kg con compresión positiva). Elementos (E, I, L) y
+    apoyos (fix_v, fix_θ) como en ``fem_beam_analysis``. Sin cortante ni
+    imperfecciones (lineal; declarado)."""
+    if not elements:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un elemento")
+    n_nodes = len(elements) + 1
+    if len(supports) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "un apoyo por nodo")
+    elems = [(float(_pos(e, "E")), float(_pos(i_m4, "I")), float(_pos(l, "L")))
+             for e, i_m4, l in elements]
+    for fix_v, fix_t in supports:
+        if not isinstance(fix_v, bool) or not isinstance(fix_t, bool):
+            raise _fail(ControlStatus.INVALID, "apoyos: pares de booleanos (fix_v, fix_theta)")
+    ndof = 2 * n_nodes
+    stiff = [[0.0] * ndof for _ in range(ndof)]
+    geom = [[0.0] * ndof for _ in range(ndof)]
+    for idx, (e_mod, inertia, length) in enumerate(elems):
+        ei = e_mod * inertia
+        l2 = length * length
+        l3 = l2 * length
+        ke = [[12 * ei / l3, 6 * ei / l2, -12 * ei / l3, 6 * ei / l2],
+              [6 * ei / l2, 4 * ei / length, -6 * ei / l2, 2 * ei / length],
+              [-12 * ei / l3, -6 * ei / l2, 12 * ei / l3, -6 * ei / l2],
+              [6 * ei / l2, 2 * ei / length, -6 * ei / l2, 4 * ei / length]]
+        # Kg con P=1 (compresión positiva): (1/(30L))·[[36,3L,-36,3L],...]
+        kg = [[36.0, 3 * length, -36.0, 3 * length],
+              [3 * length, 4 * l2, -3 * length, -l2],
+              [-36.0, -3 * length, 36.0, -3 * length],
+              [3 * length, -l2, -3 * length, 4 * l2]]
+        dofs = (2 * idx, 2 * idx + 1, 2 * idx + 2, 2 * idx + 3)
+        for a in range(4):
+            for b in range(4):
+                stiff[dofs[a]][dofs[b]] += ke[a][b]
+                geom[dofs[a]][dofs[b]] += kg[a][b] / (30.0 * length)
+    fixed = set()
+    for node, (fix_v, fix_t) in enumerate(supports):
+        if fix_v:
+            fixed.add(2 * node)
+        if fix_t:
+            fixed.add(2 * node + 1)
+    free = [d for d in range(ndof) if d not in fixed]
+    if not free:
+        raise _fail(ControlStatus.INVALID, "sin grados de libertad libres")
+    kff = [[stiff[i][j] for j in free] for i in free]
+    gff = [[geom[i][j] for j in free] for i in free]
+    n_free = len(free)
+    def _inverse_iteration(start):
+        vec = list(start)
+        lam_prev = None
+        lam_local = None
+        for _ in range(300):
+            rhs = [sum(gff[i][j] * vec[j] for j in range(n_free)) for i in range(n_free)]
+            if all(v == 0.0 for v in rhs):
+                raise _fail(ControlStatus.UNSUPPORTED,
+                            "rigidez geométrica nula en los grados libres")
+            sol = _solve_linear_float([row[:] for row in kff], rhs)
+            scale = max(abs(v) for v in sol)
+            if scale == 0.0:
+                raise _fail(ControlStatus.UNSUPPORTED, "iteración de pandeo degenerada")
+            vec = [v / scale for v in sol]
+            kv = sum(vec[i] * sum(kff[i][j] * vec[j] for j in range(n_free))
+                     for i in range(n_free))
+            gv = sum(vec[i] * sum(gff[i][j] * vec[j] for j in range(n_free))
+                     for i in range(n_free))
+            if gv == 0.0:
+                raise _fail(ControlStatus.UNSUPPORTED,
+                            "rigidez geométrica nula en los grados libres")
+            lam_local = kv / gv
+            if lam_prev is not None and abs(lam_local - lam_prev) <= \
+                    1e-12 * max(1.0, abs(lam_local)):
+                break
+            lam_prev = lam_local
+        return lam_local
+
+    # Dos arranques (rampa y alternante): un arranque simétrico puede ser
+    # ortogonal al modo fundamental (p. ej. SS con 1 elemento: 60EI/L² en vez
+    # de 12EI/L²); se toma el menor autovalor positivo de ambos.
+    candidates = []
+    for start in ([float(i + 1) for i in range(n_free)],
+                  [1.0 if i % 2 == 0 else -1.0 for i in range(n_free)]):
+        cand = _inverse_iteration(start)
+        if cand is not None and cand > 0:
+            candidates.append(cand)
+    if not candidates:
+        raise _fail(ControlStatus.UNSUPPORTED, "sin modo de pandeo positivo")
+    return _D(str(min(candidates)))
+
+
+def fatigue_walker_life(*, initial_crack_m: object, critical_crack_m: object,
+                        stress_range_mpa: object, paris_coefficient: object,
+                        paris_exponent: object, mean_stress_ratio: object,
+                        walker_exponent: object, geometry_factor: object = _D(1),
+                        threshold_delta_k_mpa_sqrt_m: object = None) -> ParisLifeResult:
+    """Vida de Paris-Walker: da/dN = C·[ΔK·(1−R)^(γ−1)]^m, con Y constante.
+
+    γ=1 recupera Paris plano; γ=0 usa ΔKmax (ΔK/(1−R)). Dominio declarado
+    0 ≤ R < 1 y 0 ≤ γ ≤ 1 (sin cierre de grieta; el umbral, si se da, se
+    aplica sobre el ΔK efectivo de Walker en a_i vía ``fatigue_paris_life``)."""
+    ctx = make_context()
+    ratio_r = _dec(mean_stress_ratio, "cociente R")
+    if not (0 <= ratio_r < 1):
+        raise _fail(ControlStatus.INVALID, "R debe estar en [0, 1) en este modelo")
+    gamma_w = _dec(walker_exponent, "exponente de Walker γ")
+    if not (0 <= gamma_w <= 1):
+        raise _fail(ControlStatus.INVALID, "γ debe estar en [0, 1] en este modelo")
+    d_sigma = _pos(stress_range_mpa, "rango de tensión Δσ")
+    eff_sigma = ctx.multiply(
+        d_sigma, ctx.power(ctx.subtract(1, ratio_r), ctx.subtract(gamma_w, 1)))
+    return fatigue_paris_life(
+        initial_crack_m=initial_crack_m, critical_crack_m=critical_crack_m,
+        stress_range_mpa=eff_sigma, paris_coefficient=paris_coefficient,
+        paris_exponent=paris_exponent, geometry_factor=geometry_factor,
+        threshold_delta_k_mpa_sqrt_m=threshold_delta_k_mpa_sqrt_m)
+
+
+def geometry_factor_center_crack_finite_width(*, crack_half_length_m: object,
+                                              plate_width_m: object) -> Decimal:
+    """Factor geométrico Y de grieta centrada en placa finita: Y = √(sec(π·a/W)).
+
+    a = semilongitud de grieta, W = ancho de placa; válido para a/W < 0,5
+    (aproximación clásica de Isida; declarada)."""
+    a_crack = _pos(crack_half_length_m, "semilongitud de grieta")
+    width = _pos(plate_width_m, "ancho de placa")
+    ctx = make_context()
+    ratio = ctx.divide(a_crack, width)
+    if ratio >= _D("0.5"):
+        raise _fail(ControlStatus.INVALID, "se exige a/W < 0.5")
+    cos_v = decimal_cos(ctx.multiply(decimal_pi(), ratio))
+    if cos_v <= 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "secante no positiva en el rango dado")
+    return decimal_sqrt(ctx.divide(1, cos_v))
+
 # --- Cercha espacial 3D, palanca en unión atornillada y pandeo de cilindro -----------------------
 
 @dataclass(frozen=True)

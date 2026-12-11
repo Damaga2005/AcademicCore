@@ -1596,3 +1596,44 @@ def mass_flow_from_thrust_and_specific_impulse(
     g0 = _pos(gravity_m_s2, "gravedad g0")
     ctx = make_context()
     return ctx.divide(thrust_v, ctx.multiply(isp, g0))
+
+def ramjet_specific_impulse_from_efficiency(
+        *, overall_efficiency: object, heat_of_combustion_j_kg: object,
+        flight_speed_m_s: object, gravity_m_s2: object = G0_STANDARD) -> Decimal:
+    """Isp (base combustible) de un ramjet desde su eficiencia global.
+
+    η = F·V/(ṁf·h) ⇒ Isp = F/(ṁf·g0) = η·h/(V·g0). Datos directos de
+    enunciado; sin pérdidas de admisión/tobera separadas (van en η)."""
+    eta = _dec(overall_efficiency, "eficiencia global η")
+    if not (0 < eta <= 1):
+        raise _fail(ControlStatus.INVALID, "η debe estar en (0, 1]")
+    heat = _pos(heat_of_combustion_j_kg, "calor de combustión")
+    speed = _pos(flight_speed_m_s, "velocidad de vuelo")
+    g0 = _pos(gravity_m_s2, "gravedad g0")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(eta, heat), ctx.multiply(speed, g0))
+
+
+def propellant_mass_burned(*, thrust_n: object, exhaust_velocity_m_s: object,
+                           burn_time_s: object) -> Decimal:
+    """Propelente quemado en un encendido de empuje y velocidad de escape constantes.
+
+    m_p = F·t/Ve (gasto ṁ = F/Ve constante); sin gravedad ni arrastre."""
+    thrust_v = _pos(thrust_n, "empuje")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    burn = _pos(burn_time_s, "duración del encendido")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(thrust_v, burn), ve)
+
+def delta_v_from_burnout_mass(*, burnout_mass_kg: object,
+                              propellant_consumed_kg: object,
+                              exhaust_velocity_m_s: object) -> Decimal:
+    """Δv de Tsiolkovsky desde la masa al quemado y el propelente consumido.
+
+    Δv = Ve·ln((m_f + m_p)/m_f); inversa directa de ``ideal_rocket`` con los
+    datos tal como los da un enunciado (masa final y propelente quemado)."""
+    m_final = _pos(burnout_mass_kg, "masa al quemado")
+    m_prop = _pos(propellant_consumed_kg, "propelente consumido")
+    ve = _pos(exhaust_velocity_m_s, "velocidad de escape")
+    ctx = make_context()
+    return ctx.multiply(ve, ctx.ln(ctx.divide(ctx.add(m_final, m_prop), m_final)))

@@ -20,3 +20,8 @@ ad-hoc para un solo NAT), AE Q38 (comparación de velocidades finales con
 masa final derivada de gasto×tiempo en el caller) y AE Q65 (estequiometría
 H2/O2: sin familia de motor ni ítem). EC 2023: barrido sin aciertos de
 enlace/BER/Shannon. Sin cambios de inventario (evidencia de fichero único).
+
+> **Actualización (capa 26):** AE Q35 queda incorporado vía
+> `ramjet_specific_impulse_from_efficiency` (Isp = 4800 s, clave 4800–4900);
+> el caso se corre en `tests/test_aero_layer26.py`. Sigue sin ítem de
+> inventario propio (evidencia adicional documentada).
