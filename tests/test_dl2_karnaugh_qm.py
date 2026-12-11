@@ -218,6 +218,8 @@ def test_petrick_con_tope_falla_cerrado(monkeypatch):
     # también supera el suyo el resultado queda sin certificar
     monkeypatch.setattr(qm_mod, "MAX_PETRICK_ESCRITO", 1)
     monkeypatch.setattr(qm_mod, "MAX_NODOS", 1)
+    # sin el solver entero opcional (DL-13 corte 25), que certificaría con HiGHS
+    monkeypatch.setattr(qm_mod, "_cobertura_highs", lambda *a: None)
     res = quine_mccluskey(3, [0, 1, 2, 5, 6, 7])
     assert not res.certificado and "no certificada" in res.sello
     s = res.minima

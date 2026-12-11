@@ -78,7 +78,7 @@ actualizar la matriz).
 |---|---|---|---|
 | Tabla de verdad de 16 variables | < 1 s | 2,2 ms | **hecho** (`test_r1_*`) |
 | Quine-McCluskey de 8 variables | < 1 s | corte 1: 125 s y sin certificar. **Corte 2** (ramificación y poda): 30 funciones al azar, **todas certificadas**; mediana ≈ 0,2 s, 27/30 < 1 s, máximo 9–11 s. **Corte 3** (fijación por coste reducido): mediana 0,15 s, **28/30 < 1 s**, máximo 2,5 s. **Corte 12** (cota lagrangiana): mediana 0,16 s, **30/30 < 1 s**, máximo 0,39 s, todas certificadas | **hecho** en esas 30 funciones (`test_r2_quine_mccluskey_de_8_variables`, ya sin xfail) |
-| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada). **Corte 12**: la función de la prueba (semilla 10) **certificada** en 19,5 s (≈21 600 nodos; medido con la suite completa corriendo a la vez); de 8 funciones al azar, 6 certificadas (1,6–19,9 s) y 2 sin certificar a los ~31 s. **Corte 17**: dominancia de filas en cada nodo y cota incremental, §3.17 | Tiempo: **parcial** (corte 17): la función de la prueba, certificada en ~2 s (`test_r2_quine_mccluskey_de_10_variables`, ya sin xfail); de las 8 funciones medidas, 6 certificadas en 1,1–2,1 s, la 16 certificada en 17,4 s y la 14 sin certificar (tope de nodos a los 6,6 s). Progreso y cancelación: **hecho** en la pestaña Álgebra y, desde el corte 4, en «Síntesis», «Multisalida» y «Otras realizaciones» de la pestaña Karnaugh (`test_dl13_cancelar.py`). «Resolver» y «Tus grupos» siguen sin hilo (el mapa llega a 6 variables). Corte 4: cota lagrangiana probada y retirada (más lenta, §3.4) |
+| QM de 10 variables con progreso y cancelación | < 10 s | corte 2: ~20 s; corte 3: ~15 s; **sin certificar** (supera `MAX_NODOS`; cobertura voraz verificada). **Corte 12**: la función de la prueba (semilla 10) **certificada** en 19,5 s (≈21 600 nodos; medido con la suite completa corriendo a la vez); de 8 funciones al azar, 6 certificadas (1,6–19,9 s) y 2 sin certificar a los ~31 s. **Corte 17**: dominancia de filas en cada nodo y cota incremental, §3.17 | Tiempo: **hecho en esas 8 funciones con `scipy` instalado** (corte 25, §3.25): las 8 certificadas en menos de 5 s, la 14 y la 16 por HiGHS; sin `scipy`, como en el corte 17. Antes, **parcial** (corte 17): la función de la prueba, certificada en ~2 s (`test_r2_quine_mccluskey_de_10_variables`, ya sin xfail); de las 8 funciones medidas, 6 certificadas en 1,1–2,1 s, la 16 certificada en 17,4 s y la 14 sin certificar (tope de nodos a los 6,6 s). Progreso y cancelación: **hecho** en la pestaña Álgebra y, desde el corte 4, en «Síntesis», «Multisalida» y «Otras realizaciones» de la pestaña Karnaugh (`test_dl13_cancelar.py`). «Resolver» y «Tus grupos» siguen sin hilo (el mapa llega a 6 variables). Corte 4: cota lagrangiana probada y retirada (más lenta, §3.4) |
 | Simulación de 100 000 eventos | < 2 s | 101 100 eventos en 0,53 s | **hecho** (`test_r3_*`) |
 | Lienzo de 5 000 elementos, desplazar a zoom 1 | ≥ 30 fps | 39–41 fps | **hecho** (`test_r4_desplazar_a_zoom_1`) |
 | Lienzo de 5 000 elementos con todo a la vista | ≥ 30 fps | corte 1: 17,5 fps; **corte 3: 50 fps** al desplazar (28–32 fps si la caché se rehace en cada imagen, medido aparte) | **hecho** (`test_r4_desplazar_con_todo_a_la_vista`; caché comprobada en `test_dl13_lienzo_lod.py`) |
@@ -959,6 +959,89 @@ En la coma fija los valores se escriben como fracciones («3/8»), que no depend
 
 Las baterías afectadas (DL-6, DL-7, DL-10 informes, DL-12, textos y región, criterios, flujo e
 idioma): **851 passed**.
+
+### 3.25 Corte 25: QM de 10 variables con un solver entero opcional
+
+**Decisión del usuario (2026-12-11):** usar `scipy` como opcional para certificar QM.
+- No se declara como extra en `pyproject.toml`: la regla D10 del proyecto
+  (`test_circuits_ci16_dependencias.py`, del Lab de circuitos) prohíbe `numpy`/`scipy` entre las
+  dependencias de la aplicación, también las opcionales. No se ha cambiado.
+- La aplicación usa `scipy` **si está instalado** (`pip install scipy`), con importación
+  perezosa dentro de la función; todo `src` sigue importándose sin él (lo comprueba la misma
+  prueba D10).
+
+**Por qué hacía falta.** Medido con HiGHS (`scratchpad/lp14.py`, fuera del repositorio): la relajación
+lineal de la función 14 vale 1192,5 literales y su mínimo entero, 1199. Ninguna cota
+lagrangiana (que como mucho llega a la relajación lineal) cierra ese hueco de 6,5 literales,
+así que la ramificación y poda propia no la certificaba ni con 400 000 nodos (§3.17).
+
+**Cambio en `domain/digital/boolean/qm.py`.** Solo con los criterios de literales y de
+términos, y solo cuando Petrick no basta:
+1. `_cobertura_highs` resuelve el núcleo cíclico por programación lineal entera (HiGHS,
+   `scipy.optimize.milp`). Usa los mismos pesos enteros que la cota lagrangiana, con
+   `mip_rel_gap = 0` y 10 s como máximo.
+2. Falla cerrado: devuelve `None` si no hay `scipy`, si el estado no es «óptimo», si el hueco
+   no es 0, si la cota dual no demuestra el valor entero (pesos enteros: hace falta cota dual
+   > valor − 1), o si la solución no cubre todas las columnas. Además el motor verifica la
+   cobertura (`_verificar`).
+3. Esa cobertura es la cota de partida de la ramificación y poda propia, con un tope de
+   `MAX_NODOS_CON_HIGHS` = 3 000 nodos (nunca más que el tope normal). Si la poda termina,
+   el certificado es **propio** y se listan los empates, como siempre.
+4. Si no termina, el mínimo queda certificado por HiGHS: `certificado_por = "highs"`, una
+   solución y `todas_las_soluciones` falso. El sello lo dice: «demostrada con programación
+   lineal entera, HiGHS; se lista una solución y puede haber más».
+5. Sin `scipy`, o si HiGHS no demuestra el óptimo, todo es como en el corte 17.
+
+**Resultados** (8 funciones de 10 variables de §3.17, una medida, contenedor de desarrollo):
+
+| Semilla | Corte 17 | Corte 25 con `scipy` | Certifica |
+|---|---|---|---|
+| 10 | 2,1 s | 1,6 s | propio (64 soluciones) |
+| 11 | 1,1 s | 1,2 s | propio |
+| 12 | 1,3 s | 1,2 s | propio |
+| 13 | 1,4 s | 1,3 s | propio |
+| 14 | 6,6 s, **sin certificar** | **1,2 s** | HiGHS (1199, 148) |
+| 15 | 1,1 s | 1,1 s | propio |
+| 16 | 17,4 s | **4,1 s** | HiGHS (1163, 144) |
+| 17 | 2,1 s | 1,2 s | propio |
+
+**Evidencia** (`tests/test_dl13_qm_highs.py`, 20 pruebas):
+- las 8 funciones, certificadas y con el mínimo de la tabla de §3.17; la 14 y la 16 por HiGHS,
+  las demás por el motor, con 64 soluciones;
+- `test_r2_diez_variables_menos_de_10_s`: las 8 en menos de 10 s (en un proceso aparte);
+- **independiente de HiGHS para la 14**: la ramificación y poda del motor, con la cobertura de
+  HiGHS como cota y su tope normal de 40 000 nodos, termina la búsqueda (unos 4 s). Es decir,
+  el motor demuestra por sí mismo que no hay cobertura más barata. Para la 16 no hay prueba
+  independiente en la batería: la poda propia la certificaba en el corte 17 (17,4 s) con el
+  mismo mínimo, y el oráculo de `test_dl13_qm_poda` también es HiGHS;
+- con y sin HiGHS, mismas soluciones donde la poda propia ya certificaba (semillas 10 y 12);
+- sin `scipy` (bloqueado en `sys.modules`), la 14 vuelve a quedar sin certificar;
+- falla cerrado con un `milp` falso: estado no óptimo, hueco, cota dual baja, cobertura vacía o
+  sin solución. En cada caso, sin certificado. Mutaciones a mano: sin la comprobación de la
+  cota dual, o sin la de cobertura, falla su caso;
+- con un tope propio de 1 nodo, certifica HiGHS sin que la poda pase de ese tope;
+- solo con criterios aditivos (con «puertas» no se llama).
+
+Diferencial fuera del repositorio (`scratchpad/dif_highs.py`): 300 funciones de 5 a 8 variables,
+literales y términos, SOP y POS, con Petrick forzado a la poda. Con HiGHS nunca se pierde un
+certificado y el mínimo es el mismo; en las 211 en que las dos versiones dan todas las
+soluciones, son las mismas.
+
+Dos pruebas que comprobaban que superar el tope deja sin certificado
+(`test_dl2_karnaugh_qm.py::test_petrick_con_tope_falla_cerrado` y
+`test_dl13_qm_poda.py::test_tope_de_nodos_falla_cerrado`) quitan ahora el solver opcional: con
+él, HiGHS certifica, que es el comportamiento nuevo.
+
+**Lo que no cubre.**
+- Cuando certifica HiGHS, el mínimo depende de que HiGHS sea correcto (coma flotante con
+  tolerancias). Se comprueba la cobertura y la coherencia de su cota dual, pero no se
+  re-demuestra el óptimo, salvo en la función 14.
+- Sin `scipy` no cambia nada: la 14 sigue sin certificar y la 16 tarda 17 s.
+- Los criterios de puertas, entradas y ponderado no usan HiGHS.
+- No hay garantía de tiempo para cualquier función de 10 o más variables; HiGHS tiene un
+  máximo de 10 s.
+- La CI digital instala `scipy` (oráculos de pruebas), así que allí se ejercita el camino con
+  HiGHS. El camino sin `scipy` se prueba bloqueando el módulo.
 
 ### 3.24 Corte 24: lo que el corte 23 dejó sin demostrar del inglés
 
@@ -2078,7 +2161,9 @@ que declaran las pruebas y no se han revisado uno a uno.
 
 ## 6. Siguientes cortes propuestos
 
-1. QM de 10 variables: **parcial** desde el corte 17 (§3.17): la de la prueba en ~2 s y 6 de
+1. QM de 10 variables: con `scipy` instalado, las 8 funciones medidas, certificadas en menos de
+   5 s (corte 25, §3.25; la 14 y la 16, por HiGHS). Sin `scipy`, sigue **parcial**, como en el
+   corte 17 (§3.17): la de la prueba en ~2 s y 6 de
    8 funciones medidas en < 10 s; la 16 tarda 17,4 s y la 14 no se certifica. Antes (corte
    12): la de la prueba tardaba ~20 s (objetivo < 10 s). Medido: con la poda «≥» (solo demostrar el
    mínimo, sin buscar empates) los nodos no bajan, así que separar en dos fases no ayuda; el

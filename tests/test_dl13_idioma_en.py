@@ -201,7 +201,7 @@ def salidas_en():
 #: gravedad de un hallazgo se ve como símbolo (✘ ! ·), el criterio de coste por la etiqueta
 #: del desplegable, la ley por su nombre (``ley.nombre``, con plantilla; su ``id`` y su
 #: ``familia`` no se muestran en la página digital)
-CAMPOS_INTERNOS = {"gravedad", "criterio", "id", "familia"}
+CAMPOS_INTERNOS = {"gravedad", "criterio", "id", "familia", "certificado_por"}
 
 #: líneas que son código o datos y no se traducen, con su motivo
 CODIGO = (

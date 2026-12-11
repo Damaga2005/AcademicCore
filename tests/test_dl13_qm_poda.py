@@ -177,6 +177,8 @@ def test_criterio_terminos_frente_a_programacion_lineal_entera(semilla, forma):
 
 def test_tope_de_nodos_falla_cerrado(solo_poda, monkeypatch):
     monkeypatch.setattr(Q, "MAX_NODOS", 1)
+    # sin el solver entero opcional (DL-13 corte 25), que certificaría con HiGHS
+    monkeypatch.setattr(Q, "_cobertura_highs", lambda *a: None)
     res = quine_mccluskey(3, [0, 1, 2, 5, 6, 7])
     assert not res.certificado and "no certificada" in res.sello
     assert any("sin certificado" in t for t in res.petrick)

@@ -38,6 +38,16 @@ cobertura respeta, y solo poda con desigualdad estricta). Si se supera el tope d
 poda (``tope_nodos``), el resultado se marca **no certificado** (falla cerrado) y
 se da una cobertura voraz verificada.
 
+Solver entero opcional (DL-13 corte 25): con los criterios de literales y de términos,
+si ``scipy`` está instalado (``pip install scipy``; no se declara como extra porque
+la regla D10 del proyecto, `test_circuits_ci16_dependencias.py`, no admite ``scipy`` entre las
+dependencias de la aplicación), el núcleo cíclico se resuelve antes con
+programación lineal entera (HiGHS, :func:`_cobertura_highs`). Su solución se verifica con
+el motor y se usa como cota de la ramificación y poda, que así suele demostrar el mínimo
+por sí misma y lista los empates. Si la poda supera su tope, el mínimo queda certificado
+solo por HiGHS (``certificado_por == "highs"``, con una solución y ``todas_las_soluciones``
+falso), y solo si HiGHS informa de óptimo con hueco cero. Sin ``scipy`` todo es como antes.
+
 Producto de sumas (``forma="pos"``): se minimizan los **ceros** (la función
 complementada) y cada implicante se lee como suma con las variables negadas
 donde el bit vale 1, igual que un maxitérmino.
@@ -79,6 +89,12 @@ TEXTOS = {
     "dd.bool.qm.soluciones_minimas": "; {k} soluciones mínimas",
     "dd.bool.qm.listan_soluciones_minimas_puede": "; se listan {k} soluciones mínimas y puede haber más",
     "dd.bool.qm.minima_certificada_quine_mccluskey": "✔ Mínima certificada (Quine-McCluskey + Petrick, {v}{extra})",
+    "dd.bool.qm.minima_certificada_highs": "✔ Mínima certificada ({v}; demostrada con programación lineal entera, "
+                                           "HiGHS; se lista una solución y puede haber más)",
+    "dd.bool.qm.poda_supera_tope_highs": "La ramificación y poda supera el tope de {v} nodos; el mínimo lo demuestra la "
+                                         "programación lineal entera (HiGHS) y el motor verifica la cobertura.",
+    "dd.bool.qm.highs_demuestra_poda_confirma": "La programación lineal entera (HiGHS) da una cobertura de partida; la "
+                                                "ramificación y poda demuestra que es mínima y busca los empates.",
     "dd.bool.qm.verificada_no_certificada_como": "✔ Verificada · ⚠ no certificada como mínima (se superó el tope de "
                                                  "Petrick)",
     "dd.bool.qm.no_hay_unos_cubrir": "(no hay unos que cubrir)",
@@ -149,6 +165,8 @@ LAG_NODO = 60                # … y en cada nodo, desde los multiplicadores del
 LAG_PASO = 2                 # paso inicial del subgradiente (se reduce a la mitad al estancarse)
 LAG_ESCALA = 1 << 16         # multiplicadores en enteros de 1/65 536 (el paquete no usa float)
 DOMINANCIA_EN_NODOS = True   # DL-13 corte 17: dominancia de filas en cada nodo (literales, términos)
+MAX_NODOS_CON_HIGHS = 3_000    # tope de la poda cuando HiGHS ya ha demostrado el mínimo (solo empates)
+HIGHS_SEGUNDOS = 10            # tiempo máximo del solver entero opcional
 MAX_SOLUCIONES = 64          # soluciones mínimas que se listan en la ramificación y poda
 MAX_COMBINACIONES = 200000   # multisalida: combinaciones de coberturas por salida
 MAX_SALIDAS = 4
@@ -392,6 +410,9 @@ class ResultadoQM:
     #: falso si puede haber más soluciones mínimas que las listadas (el mínimo sigue
     #: certificado: solo se dejó de enumerar empates)
     todas_las_soluciones: bool = True
+    #: quién demuestra el mínimo: «propio» (Petrick o ramificación y poda) o «highs»
+    #: (programación lineal entera externa, DL-13 corte 25)
+    certificado_por: str = "propio"
 
     @property
     def minima(self) -> Solucion:
@@ -399,6 +420,8 @@ class ResultadoQM:
 
     @property
     def sello(self) -> str:
+        if self.certificado and self.certificado_por == "highs":
+            return _m("dd.bool.qm.minima_certificada_highs", v=_v(CRITERIOS[self.criterio]))
         if self.certificado:
             k = len(self.soluciones)
             extra = _m("dd.bool.qm.soluciones_minimas", k=_v(k)) if k > 1 else ""
@@ -613,6 +636,7 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
     petrick_txt: list[str] = []
     certificado = True
     todas = True
+    por = "propio"
     if cols:
         prods, petrick_txt, completo = _petrick({m: frozenset(rs) for m, rs in cols.items()}, et,
                                                 MAX_PETRICK_ESCRITO)
@@ -620,13 +644,30 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
             candidatos = [tuple(base) + tuple(sorted(p, key=et)) for p in prods]
         else:
             voraz = tuple(base) + tuple(_voraz(cols, filas, fila_coste))
+            nucleo = {m: frozenset(rs) for m, rs in cols.items()}
+            externa = _cobertura_highs(nucleo, criterio, et) if criterio in _ADITIVOS else None
+            cota = voraz
+            if externa is not None:
+                externa = tuple(base) + externa
+                _verificar(n, u, d, externa)       # el motor comprueba la cobertura de HiGHS
+                if coste_de(externa, forma, not_gratis).clave(criterio) <= \
+                        coste_de(voraz, forma, not_gratis).clave(criterio):
+                    cota = externa
+                else:                              # no puede ser óptima: no se usa
+                    externa = None
             hallados, certificado, todas = _cobertura_minima(
-                {m: frozenset(rs) for m, rs in cols.items()}, tuple(base), voraz, forma,
-                criterio, not_gratis, et, cancelar, progreso)
-            petrick_txt.append(
-                _m("dd.bool.qm.demasiados_productos_escribirlos_buscan")
-                if certificado else
-                _m("dd.bool.qm.ramificacion_poda_supera_tope", v=_v(tope_nodos(criterio))))
+                nucleo, tuple(base), cota, forma, criterio, not_gratis, et, cancelar, progreso,
+                max_nodos=min(MAX_NODOS_CON_HIGHS, tope_nodos(criterio)) if externa is not None else None)
+            petrick_txt.append(_m("dd.bool.qm.demasiados_productos_escribirlos_buscan"))
+            if externa is not None and certificado:
+                petrick_txt.append(_m("dd.bool.qm.highs_demuestra_poda_confirma"))
+            elif externa is not None:
+                certificado, todas, por = True, False, "highs"
+                hallados = [externa]
+                petrick_txt[-1] = _m("dd.bool.qm.poda_supera_tope_highs",
+                                     v=_v(min(MAX_NODOS_CON_HIGHS, tope_nodos(criterio))))
+            elif not certificado:
+                petrick_txt[-1] = _m("dd.bool.qm.ramificacion_poda_supera_tope", v=_v(tope_nodos(criterio)))
             candidatos = hallados if certificado else [voraz]
     else:
         candidatos = [tuple(base)]
@@ -650,12 +691,62 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
         _verificar(n, u, d, s.implicantes)
     return ResultadoQM(n, nombres, forma, u, d, criterio, not_gratis, tuple(columnas),
                        tuple(primos), etiquetas, tuple(esenciales), tuple(pasos),
-                       tuple(petrick_txt), tuple(finales), certificado, todas)
+                       tuple(petrick_txt), tuple(finales), certificado, todas, por)
+
+
+def _cobertura_highs(cols: dict[int, frozenset], criterio: str, etiqueta
+                     ) -> tuple[Implicante, ...] | None:
+    """Cobertura mínima del núcleo cíclico por programación lineal entera (HiGHS, de
+    ``scipy``), solo si ``scipy`` está instalado. Mismo peso que la cota lagrangiana de
+    :func:`_cobertura_minima` (W·primera + segunda componente de la clave, entero).
+
+    Falla cerrado: devuelve ``None`` sin ``scipy``, si HiGHS no termina con óptimo, si el
+    hueco no es cero o si su cota dual no demuestra el valor entero hallado. Quien llama
+    verifica además la cobertura con el motor (:func:`_verificar`).
+    """
+    try:
+        import numpy as np
+        from scipy.optimize import Bounds, LinearConstraint, milp
+        from scipy.sparse import csr_matrix
+    except ImportError:
+        return None
+    filas = sorted({p for rs in cols.values() for p in rs}, key=etiqueta)
+    if not filas:
+        return None
+    fid = {p: k for k, p in enumerate(filas)}
+    ms = sorted(cols)
+    lag_t = criterio == "terminos"
+    W = 1 + (sum(p.literales for p in filas) if lag_t else len(filas))
+    peso = [W + p.literales if lag_t else W * p.literales + 1 for p in filas]
+    fi, co = [], []
+    for j, m in enumerate(ms):
+        for p in cols[m]:
+            fi.append(j)
+            co.append(fid[p])
+    a = csr_matrix((np.ones(len(fi)), (fi, co)), shape=(len(ms), len(filas)))
+    try:
+        r = milp(np.array(peso, dtype=float), integrality=np.ones(len(filas)),
+                 constraints=LinearConstraint(a, lb=1, ub=np.inf), bounds=Bounds(0, 1),
+                 options={"mip_rel_gap": 0, "time_limit": HIGHS_SEGUNDOS})
+    except Exception:  # noqa: BLE001 — un fallo del solver externo no debe tumbar QM
+        return None
+    if r.status != 0 or r.x is None or getattr(r, "mip_gap", None) not in (0, 0.0):
+        return None
+    elegidas = tuple(p for p, x in zip(filas, r.x) if x > 0.5)
+    valor = sum(peso[fid[p]] for p in elegidas)
+    dual = getattr(r, "mip_dual_bound", None)
+    # pesos enteros: el óptimo es entero, y una cota dual > valor − 1 lo demuestra
+    if dual is None or not dual > valor - 1 + 1e-6 or abs(r.fun - valor) > 1e-6:
+        return None
+    if any(not cols[m] & set(elegidas) for m in ms):
+        return None
+    return elegidas
 
 
 def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                       cota: tuple[Implicante, ...], forma: str, criterio: str,
-                      not_gratis: bool, etiqueta, cancelar=None, progreso=None
+                      not_gratis: bool, etiqueta, cancelar=None, progreso=None,
+                      max_nodos: int | None = None
                       ) -> tuple[list[tuple[Implicante, ...]], bool, bool]:
     """Todas las coberturas de coste mínimo del núcleo cíclico, por ramificación y poda.
 
@@ -891,7 +982,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
     mejor = [coste_de(cota, forma, not_gratis).clave(criterio)]
     hallados: dict[int, tuple[int, ...]] = {}
     nodos = [0]
-    max_nodos = tope_nodos(criterio)
+    max_nodos = tope_nodos(criterio) if max_nodos is None else max_nodos
     sobran = [False]
     perdidos = [False]               # filas quitadas con «≤» (dominancia con empate)
 
@@ -1092,7 +1183,7 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
         # empates de esa clave. Se busca otra vez desde ella (ya demostrada mínima): así la
         # dominancia con «≤» solo actúa cuando ya hay MAX_SOLUCIONES empates del mínimo
         return _cobertura_minima(cols, base, out[0], forma, criterio, not_gratis, etiqueta,
-                                 cancelar, progreso)
+                                 cancelar, progreso, max_nodos)
     return out, True, not sobran[0] and not perdidos[0]
 
 

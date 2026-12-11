@@ -152,6 +152,12 @@ funciones de 10 variables al azar que se midieron, 7 se certificaron (6 en 1-2 s
 unos 17 s) y 1 no (a los 7 s). Sin certificado, el resultado se da con este sello:
 «Verificada · ⚠ no certificada como mínima».
 
+Si tienes `scipy` instalado (`pip install scipy`), la aplicación usa además su solver de
+programación lineal entera (HiGHS) para estos casos difíciles: en esas 8 funciones, todas
+quedan certificadas en menos de 5 s. Cuando el mínimo lo demuestra HiGHS y no la búsqueda
+propia, el sello lo dice y se lista una sola solución (puede haber más con el mismo coste).
+Sin `scipy`, todo funciona como arriba.
+
 ## 6. Desde imagen
 
 1. Abre, pega o arrastra una imagen y elige qué contiene: expresión, tabla de verdad o mapa de
@@ -281,4 +287,4 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
 - La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
 - La lectura desde imagen es un borrador: no está certificada.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede
-  quedarse sin certificado (§5).
+  quedarse sin certificado si no tienes `scipy` (§5).

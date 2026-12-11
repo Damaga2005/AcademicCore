@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 - Diseño Digital, DL-13 corte 25: QM de 10 variables con un solver entero opcional
+
+- Si `scipy` está instalado, Quine-McCluskey resuelve los núcleos cíclicos grandes con programación lineal entera (HiGHS). Solo con los criterios de literales y de términos. El motor verifica la cobertura y la usa como cota de su propia búsqueda: si esta termina, el certificado es propio y lista los empates; si no, lo da HiGHS y el sello lo dice. Falla cerrado si HiGHS no demuestra el óptimo.
+- Las 8 funciones de 10 variables medidas quedan certificadas en menos de 5 s. Antes, la 14 quedaba sin certificar y la 16 tardaba 17 s. Para la 14, la búsqueda propia confirma el mínimo de HiGHS. Sin `scipy`, todo sigue igual.
+- `scipy` no se declara como dependencia: la regla D10 del proyecto no lo admite. Pruebas en `tests/test_dl13_qm_highs.py`. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.25.
+
 ## 2026-12-11 - Diseño Digital, DL-13 corte 24: idioma en Ajustes y comprobaciones del inglés
 
 - El idioma de la página digital se elige en Ajustes generales («Idioma de «Lógica digital»», Español/English). Se aplica al volver a abrir la aplicación. La variable `ACORE_IDIOMA_DIGITAL`, si está puesta, manda sobre el ajuste.
