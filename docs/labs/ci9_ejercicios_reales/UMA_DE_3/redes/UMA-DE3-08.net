@@ -1,0 +1,15 @@
+* UMA-DE3-08 - Examen ITIS 08/09 junio (Malaga 10-6-2009), problema 1 (PDF p. 117; solucion p. 119)
+* Figura 1 transcrita. Nodos: D (borne + de V1), A, B, E (borne + de V2), C (abajo, referencia 0).
+* Diodo D1 con anodo en A y catodo en B (ID de A a B); modelo Vgamma = 0.7 V aparte (ModeloDiodo).
+* Cada R con su corriente del pin 1 al 2 en el sentido de la flecha de la figura:
+*   I1 (R1) de D a A; I3 (R3, rama superior) de D a E (la solucion escribe I3 = (V1 - V2)/R3);
+*   I5 (R5) de E a B; I2 (R2) de A a C; I4 (R4) de B a C.
+* V1 y V2 son las INCOGNITAS: el valor 0 es solo un marcador.
+V1 d 0 0
+V2 e 0 0
+R1 d a 1k
+R2 a 0 1k
+R3 d e 2k
+R4 b 0 1k
+R5 e b 1k
+D1 a b DG

@@ -11,16 +11,36 @@ Fecha: 2026-12-07.
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **10** |
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
-| **coincide** | **3** (UMA-06, UMA-07, UMA-10) |
+| **coincide** | **10** (UMA-06, UMA-07, UMA-10; UMA-01, UMA-04, UMA-02 y UMA-08 desde el 2026-12-08; UMA-09, UMA-03 y UMA-05 desde el 2026-12-09) |
 | **discrepa** | **0** |
-| **parcial** | **3** (UMA-03, UMA-05, UMA-09) |
-| **no soportado** | **4** (UMA-01, UMA-02, UMA-04, UMA-08) |
+| **parcial** | **0** (UMA-03 y UMA-05 lo fueron hasta el 2026-12-09) |
+| **no soportado** | **0** |
 | **excluido** | 0 |
 
 Los problemas de teoría (bandas de energía, unión PN cualitativa, familias lógicas, memorias RAM,
 estructura MOS, etc.) no son magnitudes calculables y no se cuentan como casos: se citan en el
 índice. Un conjunto que coincide valida solo esos ejercicios, con los modelos transcritos: no
 prueba la corrección general del motor.
+
+**Revisión 2026-12-08:** UMA-01 y UMA-04 pasan de «no soportado» a **coincide** con el nuevo
+`tramos_bjt` (BJT a tramos con `VBEon`, `β`, `VCEsat`, junto con diodos `Vγ`); prueba en
+`tests/test_circuits_tramos_bjt_oficial.py`. UMA-02 y UMA-08 (carga NMOS de vaciamiento) pasan a
+**coincide** el mismo día al admitir el nivel 1 `Vto ≤ 0`; prueba en
+`tests/test_circuits_mos_tramos_oficial.py`. La revisión de UMA-05 a «coincide» está en
+`../UMA_DE_2/CATALOGO.md` (UMA-21) y no se reflejaba en esta tabla.
+
+**Revisión 2026-12-09 (UMA-03 y UMA-05):** ninguno de los dos tenía prueba de regla 11; sus
+estados se apoyaban en ejecuciones anotadas. Ahora están en `tests/test_circuits_mos_tramos_oficial.py`:
+
+- UMA-05 coincide en los dos puntos del enunciado (`solve_piecewise_bjt`).
+- UMA-03 (a), el intervalo `2.5 V ≤ Vi ≤ 4 V`, lo da `tramos_bjt.intervalos_regiones`: muestreo
+  y bisección de cada frontera, no exacto. La frontera superior se afina a 1e-9. La inferior es
+  el punto de pendiente infinita del CMOS simétrico con λ = 0: justo por debajo el OP no
+  converge, y su corchete se queda en ~5e-8, declarado, con 2.5 dentro.
+- UMA-03 (b) se resuelve en los puntos interiores que da el propio motor, no en las cifras
+  oficiales de (a).
+
+Los dos pasan a **coincide**.
 
 ## Lo que el motor resolvió
 
@@ -30,12 +50,14 @@ prueba la corrección general del motor.
   `Vo = 1.165 V`, `IDB = 9.3 mA`, `Io = -9.3 mA`.
 - **UMA-10** (Examen 10, P1): red lineal con ICC: `vo = 1 V`, `P(ICC) = -20 µW`.
 
-Y parcialmente:
+Y parcialmente (estado de la pasada del 2026-12-07; ver la revisión del 2026-12-09, en la que
+los dos pasan a coincidir):
 
 - **UMA-03** (Examen 2, P5b): `Vi = 2.5 V → vo = 1.5 V, P = 140.625 µW`;
-  `Vi = 4 V → vo = 0 V, P = 0`. El intervalo del apartado (a) no lo produce el motor.
+  `Vi = 4 V → vo = 0 V, P = 0`. El intervalo del apartado (a) no lo producía el motor.
 - **UMA-05** (Examen 3, P2): `VI = 5 V → vo = 0.5 V, P = 600 µW` coincide;
-  `VI = 0 V` (esperado 5 V, 0 W) no se sella por un defecto del balance de potencias.
+  `VI = 0 V` (esperado 5 V, 0 W) no se sellaba por un defecto del balance de potencias,
+  corregido el mismo 2026-12-07 (UMA-21).
 - **UMA-09** (Examen 8, P2): `vo = 3 V` y estados de los diodos coinciden; la potencia
   (7.5 mW) no la devuelve la API de tramos y el test la compone de V e I.
 

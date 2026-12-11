@@ -725,13 +725,39 @@ def _caida_poisson(rho, x_ini: Decimal, x_fin: Decimal, eps: Decimal) -> Decimal
     return _gauss5(campo, x_ini, x_fin, 16)
 
 
+def _ni_desde_cuadrado(txt: str) -> str:
+    """«6e26 cm-6» → n_i en m⁻³ como texto con unidad (raíz exacta en Decimal)."""
+    import re
+    m_ = re.fullmatch(r"\s*([-+0-9.eE]+)\s*(cm\^?-6|m\^?-6)\s*", str(txt))
+    if not m_:
+        raise EntradaInvalida("n_i²: número con unidad cm-6 (o cm^-6, m-6)")
+    try:
+        x = Decimal(m_.group(1))
+    except Exception as e:  # noqa: BLE001
+        raise EntradaInvalida(f"n_i²: número no válido ({e})") from e
+    if x <= 0:
+        raise EntradaInvalida("n_i² > 0")
+    if m_.group(2).startswith("cm"):
+        x = x * Decimal("1e12")             # cm⁻⁶ → m⁻⁶
+    with con_precision():
+        return f"{x.sqrt()} m-3"
+
+
 def calc_union_perfil(perfil: str = "abrupta", na: str | None = "1e17 cm-3",
                       nd: str | None = "1e16 cm-3", a: str | None = None,
                       v: str = "0 V", area: str = "1e-4 cm2", ni: str = "1e10 cm-3",
                       eps_r: str = "11.7", t: str = "300 K", fc: str = "0.5",
-                      m: str | None = None):
-    """La unión en un punto: anchura, unilateral, campo y ``C_j`` con su ``m``."""
+                      m: str | None = None, *, ni2: str | None = None):
+    """La unión en un punto: anchura, unilateral, campo y ``C_j`` con su ``m``.
+
+    ``ni2`` (2026-12-10): el dato como lo dan algunos enunciados, ``n_i²`` («6e26 cm-6»,
+    también ``cm^-6`` o ``m-6``); sustituye a ``ni``, que entonces no se puede dar distinto
+    del valor por defecto."""
     calc = CALC["CI-CALC-union-perfil"]
+    if ni2 is not None:
+        if ni != "1e10 cm-3":
+            raise EntradaInvalida("da n_i o n_i², no los dos")
+        ni = _ni_desde_cuadrado(ni2)
     perfil = perfil.strip().lower()
     if perfil not in ("abrupta", "gradual"):
         raise EntradaInvalida("perfil: «abrupta» o «gradual»")

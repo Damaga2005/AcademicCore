@@ -7,13 +7,15 @@ Fecha: 2026-12-08 · Colección: MIT_612 · 15 casos intentados (máximo permiti
 | Estado | Nº | Casos |
 |---|---|---|
 | En alcance (intentados) | 15 | MIT-612-01 … MIT-612-15 |
-| Coincide | 8 | 01, 02, 03, 05, 08, 09, 10, 11 |
+| Coincide | 11 | 01, 02, 03, 04, 05, 07, 08, 09, 10, 11, 14 |
 | Discrepa | 1 | 15 |
 | Parcial | 3 | 06, 12, 13 |
-| No soportado | 3 | 04, 07, 14 |
+| No soportado | 0 | — |
 | Excluido | 0 | — |
 
-Solo los 8 «coincide» cuentan como resueltos por el motor. Este conjunto valida únicamente
+Revisión del 2026-12-10: MIT-612-04 (`calc_dopado_desde_resistividad`) y MIT-612-14 (`calc_mos_canal` sin µ) pasan de no soportado a coincide. Más tarde, MIT-612-07 (`calc_bjt_gummel`) también.
+
+Solo los 11 «coincide» cuentan como resueltos por el motor. Este conjunto valida únicamente
 esos ejercicios, no el motor en general.
 
 ## Fuentes usadas
@@ -27,10 +29,8 @@ en la carpeta (solo enunciados y hojas de fórmulas); si se hubieran catalogado 
 
 - **Finales** (`MIT6_012F09_final*.pdf`): sin solución oficial en la carpeta; no trabajados.
 - **Apartados no cubiertos dentro de exámenes usados** (no suman al recuento):
-  - S06 e1 P1a-vi (φp = −0,36 V): sin calculadora de potencial a partir de p₀; `calc_pn_potenciales`
-    parte de dopados brutos y con NA = 2×10¹⁶ daría −0,378 V.
-  - S08 e1 P1b-ii (VFB con Qox = −0,83 V): `calc_mos_estructura` no acepta carga de óxido;
-    `calc_vfb` la acepta pero exige dopado de puerta en vez de φm.
+  - ~~S06 e1 P1a-vi (φp = −0,36 V)~~: coincide desde el 2026-12-10 (`calc_potencial_equilibrio`, dopado neto).
+  - ~~S08 e1 P1b-ii (VFB con Qox = −0,83 V)~~: coincide desde el 2026-12-10 (`calc_mos_estructura` con `phi_p` y `qox`).
   - S08 e1 P2a-iii (I₃ = 0,93 mA): la suma de corrientes y el área los hace el test.
   - S08 e2 P2a/b/d/e/f: invertir la curva ID-VDS para K y VGS, y las velocidades con μ que
     el enunciado no da.
@@ -41,15 +41,15 @@ en la carpeta (solo enunciados y hojas de fórmulas); si se hubieran catalogado 
 
 ## Carencias del motor detectadas (no se implementan aquí)
 
-1. No hay calculadora inversa de resistividad/conductividad a dopado (`calc_semiconductor` va
-   en el otro sentido) → MIT-612-04 no soportado.
-2. No hay inversión de datos de Gummel (iC, iB a vBE) a dopados del BJT; `calc_bjt_base_corta`
-   solo calcula hacia adelante y δB no está en su salida → MIT-612-07 no soportado.
-3. `calc_mos_canal` exige µ aunque qN* no depende de µ; el enunciado de MIT-612-14 no da µ
+1. ~~No hay calculadora inversa de resistividad/conductividad a dopado~~: resuelto el 2026-12-10
+   con `calc_dopado_desde_resistividad`; MIT-612-04 coincide.
+2. ~~No hay inversión de datos de Gummel (iC, iB a vBE) a dopados del BJT~~: resuelto el
+   2026-12-10 con `calc_bjt_gummel` (con δB); MIT-612-07 coincide.
+3. ~~`calc_mos_canal` exige µ~~ (resuelto el 2026-12-10) aunque qN* no depende de µ; el enunciado de MIT-612-14 no da µ
    → MIT-612-14 no soportado.
-4. `calc_mos_estructura` no acepta carga fija en el óxido junto con φm (solo `calc_vfb`, con
+4. ~~`calc_mos_estructura` no acepta carga fija~~ (resuelto el 2026-12-10) en el óxido junto con φm (solo `calc_vfb`, con
    dopado de puerta) → apartado ii de MIT-612-05.
-5. `calc_pn_potenciales` usa la concentración bruta del lado p (2×10¹⁶) en vez del dopado neto
+5. ~~`calc_pn_potenciales` usa la concentración bruta~~ (resuelto el 2026-12-10 con `calc_potencial_equilibrio`, que usa el dopado neto) del lado p (2×10¹⁶) en vez del dopado neto
    (10¹⁶) para φ_p en una región compensada → apartado vi de MIT-612-01.
 6. La calculadora de inversor CMOS ata las dos puertas a la entrada; no modela el inversor
    con puerta p fija en VGG del examen S08 e2 P3. Además el punto de trabajo de una salida

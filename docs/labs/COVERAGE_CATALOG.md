@@ -1,8 +1,8 @@
 # Catálogo maestro de cobertura de Laboratorios
 
-Fecha de revisión documental: 2026-10-25 (versión base: 2026-10-01)
+Fecha de revisión documental: 2026-12-11 (base histórica: 2026-10-01); familias de Circuitos reconciliadas parcialmente hasta 2026-12-11 (§4); PhysicsLab incorporado en §11
 
-Este documento establece el nivel de exhaustividad obligatorio para los cinco laboratorios de AcademicCore. Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
+Este documento establece el nivel de exhaustividad obligatorio para los seis laboratorios de AcademicCore (MathLab, CircuitsLab, SignalsLab, Digital Design Lab, AerospaceLab y PhysicsLab). Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
 
 ## 1. Estados
 
@@ -691,8 +691,17 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 
 # 4. CIRCUITS_LAB
 
+> **Reconciliación del 2026-12-08.** Hasta esta fecha las familias C-01 a C-13 seguían como ESPECIFICADO/PARCIAL/PENDIENTE de la versión base (2026-10-01), aunque `CIRCUITS_LAB.md` §21.2.2 registra fases cerradas desde entonces. Este bloque solo traslada aquí lo que ya consta en §21.2.2 y en los gates; **no se ha ejecutado ninguna suite nueva para esta reconciliación**. Inventario ítem a ítem (2026-12-08): `CIRCUITS_INVENTARIO_FAMILIAS.md`, generado y con puerta (`tests/test_circuits_inventario_familias.py`): de las 128 viñetas, 68 `ENLAZADO`, 49 `ENLAZADO_CON_LIMITE`, 9 `PARCIAL`, 0 `SIN_PRUEBA` y 2 `SIN_ENLACE` (C-09 «límites» y C-13 «trazabilidad metrológica»). Enlazar no es demostrar que el ítem esté completo ni que sus pruebas pasen: el inventario no ejecuta ninguna. Puntos 4 a 24 del contrato del §2: pasada automática por indicios sintácticos en `CIRCUITS_INVENTARIO_CONTRATO.md` (puntos 11-14, 16 y 19-24, con puerta `tests/test_circuits_inventario_contrato.py`); los puntos 4-10, 15, 17 y 18 (casos normales y límite, dominio, hipótesis, métodos, selección, transformaciones, gráfica, tipos de ejercicio y errores típicos) siguen **NO_REVISADO** en todas las viñetas.
+>
+> Reglas aplicadas:
+> - **IMPLEMENTADO_SIN_CERTIFICAR**: la familia cae sobre fases cerradas (CI-1, CI-2, CI-3, CI-5; CI-4 y CI-7 con desviaciones) con código y pruebas locales. No es CERTIFICADO: ninguna fase tiene la CI de GitHub ejecutada y falta el inventario ítem a ítem.
+> - **PARCIAL**: la familia depende sobre todo de fases no cerradas (CI-6, CI-8, CI-9 sin cierre formal, CI-10 y CI-11 sin gate propio, CI-12 parcial).
+> - Ninguna familia de Circuitos está CERTIFICADA.
+> - Validación con soluciones oficiales (regla 11): `CIRCUITS_VALIDACION_OFICIAL.md` (UPC: 51 coinciden, 30 discrepan, 20 parciales; MIT/TU Delft: 92 coinciden, 168 parciales, 11 discrepan, 102 no soportados, recuento del 2026-11-29) y `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (CI-9: 1.ª tanda del 2026-12-07, 12 de 44 coinciden; 2.ª tanda del 2026-12-08, 11 coinciden más 1 revisión de 67 ejecuciones, de las que 11 son revisiones de la 1.ª, y 1 discrepa; el informe no da un total de casos únicos; esos casos están en catálogos markdown, **no** en pruebas de pytest reejecutables).
+> - Suite completa de Circuitos: la última ejecución completa se detuvo al 37 % el 2026-12-07 (`_cierre_2026-12-07/README.md`); no hay recuento completo vigente.
+
 ## C-01 Fundamentos y análisis sistemático
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** CI-1 hecha (2026-10-14): `resolver_dc` con serie/paralelo, Millman, nodal con supernudo, mallas, MNA, superposición y Thévenin/Norton, selector por coste con justificación y segundo camino NODAL↔MNA; CI-0 (contrato, invariantes, banco canónico) completa. Sin comprobar ítem a ítem: supermallas, reciprocidad, Tellegen y transformación de fuentes como operaciones con pasos.
 
 - clasificación del circuito;
 - KCL/KVL;
@@ -709,7 +718,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - selección y justificación de método.
 
 ## C-02 Equivalentes
-**Estado: ESPECIFICADO.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO).** Thévenin/Norton en CI-1; equivalente simbólico serie/paralelo y MNA simbólico con dependientes en CI-2 (olas 8–15, cerrada 2026-10-20). Sin inventario ítem a ítem.
 
 - Thévenin;
 - Norton;
@@ -720,7 +729,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - verificación independiente.
 
 ## C-03 DC y potencia
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Resistivo, divisores, potencia y superposición en CI-1/CI-2 (cerradas); tolerancias (peor caso, RSS, Monte Carlo) en CI-12.3, fase no cerrada.
 
 - resistivo;
 - divisores;
@@ -731,7 +740,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - tolerancias.
 
 ## C-04 AC y fasores
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** RPS con pasos (`fasores.py`) en CI-2, cerrada; diagrama fasorial y corrección del factor de potencia en CI-7 (cerrada con desviaciones el 2026-12-07).
 
 - impedancias;
 - admitancias;
@@ -743,7 +752,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - convenciones RMS/pico.
 
 ## C-05 Transitorios
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** `transitorio.py` y diodos a tramos en CI-2, cerrada; transitorio por trozos de la simulación en CI-6, no cerrada.
 
 - RC;
 - RL;
@@ -757,7 +766,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - energía.
 
 ## C-06 Laplace y funciones de transferencia
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** `laplace.py` y `laplace_circuito.py` (circuito transformado con condiciones iniciales, fracciones parciales, teoremas de valor inicial/final) en CI-2, cerrada. La etiqueta PENDIENTE anterior estaba desfasada.
 
 - H(s);
 - polos/ceros;
@@ -770,7 +779,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - condiciones iniciales.
 
 ## C-07 Dos puertos
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Dos puertos reutilizados en CI-2 (162 pruebas reutilizadas de dos puertos y potencia según su cierre); parámetros S en CI-7. Sin inventario ítem a ítem de conversiones y terminaciones.
 
 - z/y/h/g/ABCD;
 - conversiones;
@@ -781,7 +790,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - reciprocidad/simetría.
 
 ## C-08 Bode, filtros y resonancia
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Bode y síntesis (`bode.py`) en CI-2, cerrada; filtros activos en CI-9 (olas 13–31), sin cierre formal de fase. Se mantiene PARCIAL por lo que declara el texto de abajo.
 
 - forma factorizada;
 - magnitud;
@@ -798,7 +807,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 
 **Ola 31, estado PARCIAL** (`GATE-CIRCUITS-LAB-CI9-31.md`, 2026-10-25): extensión de la lectura exacta al macromodelo `OpAmpReal` (`gbw`/`ro`/`cmrr`), segundo netlist para excursión/slew y muestreo, activado junto a opciones de análisis (`sr`/`vsat`/offset/ruido). Caso manual Sallen-Key n=2: excursión exacta real 1,0101365993 V frente a 0,9999979542 V de diseño; muestra 1,0101088669 V; `sr_real=61555,6152 V/s` frente a `sr_exacto=4398,2297 V/s`. Tres pruebas dirigidas pasan, y dos mutaciones puntuales fueron detectadas. El test del fichero op-amp dio 19 passed antes de los retoques finales de documentación; el conjunto amplio final y CI no se ejecutaron. Esto no certifica el algoritmo ni su cobertura para todas las topologías; C-08 sigue PARCIAL.
 ## C-09 Semiconductores
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Diodos a tramos en CI-2; dispositivos, regiones y punto Q en CI-6/CI-8/CI-9, no cerradas. Carencias medidas con ejercicios reales en `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (diodo con Vγ, BJT a tramos, MOS de vaciamiento, JFET, generación-recombinación, entre otras). La etiqueta PENDIENTE anterior estaba desfasada. Desde 2026-12-08 el BJT a tramos con diodos Vγ tiene motor (`tramos_bjt`) y pasan a coincidir con la solución oficial UMA-01, 04, 15, 17 y 20 (UMA-11 parcial); sigue abierto el efecto Early; la activa inversa se modela desde 2026-12-10 si se da `beta_r` (sin ejercicio oficial que la valide). El mismo día el nivel 1 admite MOS de vaciamiento (Vto ≤ 0) y `tramos_bjt` resuelve MOS junto a diodos y BJT a tramos por el OP no lineal (no exacto): coinciden UMA-02, 08, 14, 19, DE3-04 y DE3-12; UMA-16, 18 y DE3-06 quedan parciales y DE3-10 discrepa en dos cifras. Con MOS no hay característica por tramos, salvo (desde 2026-12-09) cuando los MOS se pueden apartar sin cambiar el resto (puerta sin corriente): así DE3-06 (b) pasa a coincidir. `tabla_verdad` nombra la función lógica de una puerta: UMA-16 y 18 (NOR) pasan a coincidir. `intervalos_regiones` da intervalos de regiones de MOS por muestreo y bisección (numérico, no exhaustivo): UMA-03 y UMA-05, que no tenían prueba de regla 11, la tienen y coinciden. Desde 2026-12-09 hay problemas inversos (`inverso_tramos`): `despeja_fuentes` (exacto) e `identifica_parametros` (Newton, sin prueba de unicidad). UMA-DE3-01, 05, 07, 08 y 09, UMA-09, 11 y 12 coinciden (`despeja` también despeja R) (con `balance_potencias`, `consumo_estatico` y `fan_out`; este último enumera las cargas en el mismo estado); UMA-DE3-02 y 11 discrepan en una cifra impresa cada uno. Desde 2026-12-10 un lazo de fuentes compatible (p. ej. dos BJT saturados en paralelo) se resuelve con el reparto de corriente como intervalo exacto (hasta 4 lazos, por Fourier–Motzkin); con más, el estado queda sin resolver. El mismo día: `calc_exceso_portadores` (EHU-SEM-03 coincide), `calc_diodo_ajuste` y `calc_jfet_diseno` (EHU-DIO-13 y EHU-FET-01 discrepan en una cifra cada uno) y `calc_mos_canal` sin μ (MIT-612-14 coincide). Desde 2026-12-10 hay calculadora inversa resistividad → dopado (`calc_dopado_desde_resistividad`): MIT-612-04 coincide y EHU-SEM-04 pasa a parcial (μp de gráficas sin soporte). También desde 2026-12-10 `calc_bjt_componentes` da la cadena γ, α_T, α, β, I_C0 con anchuras finitas: EHU-BJT-06 pasa a discrepar solo en β. Los casos EHU_DE dados por coincidentes ya tienen prueba de regla 11 (`tests/test_circuits_ehu_de_oficial.py`); EHU-DIO-02b y EHU-DIO-05 pasan a coincidir. `calc_bjt_gummel` invierte el diagrama de Gummel a dopados: MIT-612-07 coincide. `calc_fotorresistencia`: EHU-SEM-06 coincide. `calc_portadores_ionizacion` (ionización parcial y `ni` dadas): EHU-SEM-02 discrepa en una celda de 20. `calc_zener_diseno` y `calc_barra_iluminada_contactos`: EHU-DIO-10 y EHU-SEM-09 coinciden. `calc_bjt_gummel` admite anchuras metalúrgicas (resta el vaciamiento por punto fijo; unicidad no demostrada) y `calc_barra_iluminada_contactos` admite S finita en cada contacto; ningún ejercicio oficial valida todavía esos dos modos. El sello de `calc_pn_potenciales` con inversa estaba mal (salía «difiere» con valores correctos) y se ha corregido. También: `calc_mos_estructura` con φp dado y `Q_ox` (MIT-612-05 ii coincide), `calc_potencial_equilibrio` con dopado neto (MIT-612-01 vi coincide), `calc_bjt_desde_gm` (BERKELEY-105-09 coincide) y Early en la corriente de `calc_espejo` (sin ejercicio oficial que lo valide). El BJT del OP no lineal admite la parte de continua de Gummel-Poon (`Vaf`, `Var`, `Ikf`, `Ikr`, `Ise`/`Ne`, `Isc`/`Nc`, traducidos de las tarjetas `.MODEL`; `IRB`/`RBM` desde 2026-12-11, ver abajo): coincide con ngspice en 8 circuitos (`tests/test_circuits_mna_bjt_early.py`), sin ejercicio oficial que lo valide; las sensibilidades con esos parámetros se rechazan. La importación SPICE aplica `.temp` a D, Q y MOS de nivel 1 con el escalado de ngspice (Vt, Is con EG/XTI, β con XTB, fugas; KP, PHI y VTO con Eg(T)): coincide con ngspice en 8 circuitos a 3-4 temperaturas (`tests/test_circuits_spice_temperatura.py`; en el MOS, sin la fuga de las uniones de sustrato, que el motor no modela); con JFET con coeficientes térmicos falla cerrado. `calc_jfet_fuente_corriente` da el rango de U_E de una carga de corriente con JFET (saturación, V_DS,max, potencias): UVIGO-DE-02 pasa de no soportado a coincide, y UVIGO-DE-01, 03 y 04 tienen ya prueba de regla 11 (`tests/test_circuits_uvigo_de_oficial.py`). El JFET admite el modelo de Sydney (`B`, `Pb`, de ngspice) y el modo inverso intercambia drenador y fuente; antes la ley cuadrática con VDS < 0 no coincidía con ngspice con λ ≠ 0 ni en saturación inversa. Coincide con ngspice en 17 circuitos (`tests/test_circuits_spice_jfet_sydney.py`), sin ejercicio oficial que lo valide. Desde el mismo día el JFET tiene uniones de puerta (`Is`, `N`, `Vt`; en la importación, IS de ngspice con su Vt medido y su escalado con `.temp`), que coinciden con ngspice en 18 circuitos (`tests/test_circuits_spice_jfet_puerta.py`). El diodo admite `Ikf` (rodilla de alta inyección; IKF/IK de ngspice): coincide con ngspice en 8 circuitos (`tests/test_circuits_spice_diodo_ikf.py`), y `Isr`/`Nr`/`Vj`/`M` (recombinación de ngspice, fórmula identificada en sus barridos): coincide en 8 circuitos y 5 barridos I(V) (`tests/test_circuits_spice_diodo_isr.py`), también con `.temp` (12 casos). Desde 2026-12-11, el canal del JFET con VTOTC/TCV/BETATCE/BEX a otra temperatura (reglas medidas en ngspice; 33 circuitos, `tests/test_circuits_spice_jfet_temperatura.py`) y la región inversa de ngspice en los diodos importados (`RevTail`; `tests/test_circuits_spice_diodo_cola_inversa.py`). También desde 2026-12-11, la resistencia de base modulada del BJT (`Rbm`, `Irb`; RBM/IRB de ngspice) en el punto de trabajo de continua: coincide con ngspice en 11 circuitos (`tests/test_circuits_spice_bjt_rbb.py`), sin ejercicio oficial; el resto de análisis la rechaza (fallo cerrado). Con `.temp`, los coeficientes térmicos de las resistencias en serie (TRS del diodo; TRB, TRC, TRE y TRM del BJT) se aplican desde 2026-12-11 y coinciden con ngspice en 21 casos (`tests/test_circuits_spice_resistencias_temperatura.py`). Las discrepancias con soluciones oficiales tienen auditoría independiente (`tests/test_circuits_discrepancias_oficiales_auditoria.py`): seis cifras oficiales se reproducen con un desliz concreto y EHU-DIO-13 sigue sin explicación. La importación SPICE usa desde 2026-12-10 las constantes de ngspice (CODATA 2014, medidas), que explican el residuo de ~3e-7 V antes atribuido a GMIN. Desde 2026-12-11 la sensibilidad de continua acepta diodos con `Ikf`, `Isr`/`Nr`/`Vj`/`M` y puntos en la cola inversa (`RevTail`), con derivadas analíticas. Coincide con diferencias finitas del motor (8 circuitos, 1e-6 relativa) y de ngspice (6 circuitos, 2e-4 relativa) (`tests/test_circuits_sensibilidad_diodo_ngspice.py`); `RevTail` en sí no tiene derivada (modo) y se rechaza. RD/RS del MOS de nivel 1 y del JFET no tienen coeficientes térmicos en ngspice 42 (medido: «unrecognized parameter… ignored»), así que no hay nada que aplicar. C-09 sigue PARCIAL.
 
 - unión PN;
 - diodo;
@@ -816,7 +825,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - térmica.
 
 ## C-10 Analógico
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Calculadoras analógicas en CI-8 (en curso) y op-amp real, realimentación, osciladores y ruido en CI-9 (sin cierre formal). PLL y diseño inverso de convertidores constan como no soportados en el informe de CI-9.
 
 - amplificadores;
 - etapas;
@@ -832,7 +841,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - ADC/DAC.
 
 ## C-11 RF
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Motor `domain/circuits/rf/` (líneas, Smith, adaptación) bajo CI-10, sin gate propio ni cierre (24 ítems `CI-RF-n` en `CIRCUITS_MATRIX.md`, 16 con límite declarado).
 
 - líneas;
 - impedancia característica;
@@ -849,7 +858,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - potencia.
 
 ## C-12 Energía y tecnología
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** `convertidores.py`, `magneticos.py`, `tecnologia.py` bajo CI-11, sin gate propio ni cierre (26 ítems `CI-PW-n`, 25 con límite declarado).
 
 - fuentes;
 - convertidores;
@@ -863,7 +872,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - magnetismo.
 
 ## C-13 Control y medida
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** GUM con pasos, tipos B, tolerancias y Monte Carlo GUM-S1 en CI-12.3; control en CI-12.1/12.2. CI-12 parcial, sin cierre de fase. Calibración, valores aberrantes y trazabilidad metrológica sin comprobar ítem a ítem.
 
 - GUM;
 - incertidumbre;
@@ -879,161 +888,104 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 
 # 5. SIGNALS_LAB
 
-## S-01 Biblioteca de señales
-**Estado: ESPECIFICADO/PARCIAL.**
+> **Reconciliación documental 2026-12-11.** El catálogo anterior marcaba como pendientes familias cuyo código ya existe. Los estados siguientes indican presencia de implementación, no certificación: no se ha ejecutado la suite en esta actualización y no hay un gate global de SignalsLab vigente.
 
-- seno/coseno;
-- escalón/impulso;
-- exponenciales;
-- periódicas;
-- pulsos;
-- chirp;
-- ruido;
-- audio/WAV;
-- señales paramétricas;
-- semilla reproducible.
+## S-01 Biblioteca de señales
+**Estado: IMPLEMENTADO (sin certificación de familia).**
+- seno/coseno, escalón/impulso y exponenciales;
+- pulsos, periódicas, chirp y señales multitone;
+- ruido blanco/rosa y señales sembradas;
+- WAV, generación y reproducción de audio;
+- señales paramétricas y orígenes arbitrarios.
+Evidencia: model.py, library.py, audio_lab.py, fourier_synth.py.
 
 ## S-02 Sistemas LTI
-**Estado: ESPECIFICADO/PARCIAL.**
-
-- linealidad;
-- invariancia;
-- causalidad;
-- estabilidad;
-- memoria;
-- convolución;
-- respuesta impulsional;
-- respuesta a sinusoide;
-- polos/ceros;
-- eco.
+**Estado: IMPLEMENTADO (sin certificación de familia).**
+- propiedades de sistemas, causalidad y estabilidad;
+- respuesta impulsional, convolución y regímenes;
+- funciones de transferencia Z/S, polos, ceros y respuesta;
+- eco, reverberación, cascadas y biquads SOS.
+Evidencia: lti.py, conv_view.py, transfer_function.py, biquad_sos.py.
 
 ## S-03 Espectro
-**Estado: ESPECIFICADO/PARCIAL.**
-
-- Fourier;
-- espectros;
-- amplitud/fase;
-- DFT;
-- DTFT;
-- FFT;
-- hermiticidad;
-- lectura directa e inversa;
-- incertidumbre de identificación.
+**Estado: IMPLEMENTADO (sin certificación de familia).**
+- DFT/FFT, DTFT y espectro de magnitud/fase;
+- lectura directa e inversa, detección de picos;
+- relleno de ceros, hermiticidad y fuga espectral;
+- espectro de ventanas y modelo de Dirichlet.
+Evidencia: spectrum.py, spectral_read.py, spectral_model.py.
 
 ## S-04 Ventanas
-**Estado: ESPECIFICADO.**
-
-- rectangular;
-- Hann;
-- Hamming;
-- Blackman;
-- Kaiser;
-- triangular;
-- sidelobes;
-- ENBW;
-- ancho de lóbulo;
-- resolución;
-- medidas doradas.
+**Estado: IMPLEMENTADO (sin certificación de familia).**
+- rectangular, triangular, Hann, Hamming, Blackman y Kaiser;
+- ganancia coherente, lóbulos, resolución y ENBW;
+- ventanas simétricas/periódicas según contrato.
+Evidencia: windows.py, calculators.py, spectrum.py.
 
 ## S-05 Muestreo y reconstrucción
-**Estado: ESPECIFICADO/PENDIENTE.**
-
-- Nyquist;
-- aliasing;
-- réplicas;
-- plegado;
-- muestreo ideal/real;
-- reconstrucción;
-- DAC/ADC;
-- cuantización;
-- SQNR.
+**Estado: IMPLEMENTADO_PARCIAL.**
+- Nyquist, aliasing, plegado y reconstrucción;
+- ZOH/triangular y compensación de apertura en el alcance disponible;
+- cuantización, SQNR/ENOB y clipping;
+- falta completar la cadena ADC/DAC no ideal y su presupuesto de error.
+Evidencia: sampling.py, quantize.py, audio_lab.py.
 
 ## S-06 Modulación y multiplexación
-**Estado: ESPECIFICADO/PENDIENTE.**
-
-- AM;
-- DSB;
-- SSB;
-- FM;
-- modulación digital;
-- demodulación;
-- FDM;
-- TDM;
-- solapes;
-- Hilbert;
-- filtros asociados.
+**Estado: IMPLEMENTADO_PARCIAL.**
+- AM/DSB/SSB/VSB, FM/PM y análisis de banda/potencia;
+- modulación digital, constelaciones, AWGN y BER;
+- FDM, códigos de línea y pulsos Nyquist;
+- falta cerrar TDM, receptores completos, sincronización, FEC y protocolos/capas de enlace.
+Evidencia: modulation.py, trs_analog.py, trs_digital.py, comms/.
 
 ## S-07 FIR
-**Estado: ESPECIFICADO/PARCIAL.**
-
-- especificación;
-- ventanas;
-- muestreo en frecuencia;
-- sinc truncada;
-- Kaiser;
-- orden;
-- ceros;
-- respuesta;
-- filtrado.
+**Estado: IMPLEMENTADO_PARCIAL.**
+- diseño por ventanas y muestreo en frecuencia;
+- clasificación estructural de fase lineal y evaluación de respuesta;
+- falta Remez/Parks–McClellan minimax real: estimar el orden no equivale a diseñar con Remez.
+Evidencia: fir_design.py.
 
 ## S-08 IIR
-**Estado: ESPECIFICADO/PARCIAL.**
-
-- Butterworth;
-- Chebyshev I/II;
-- elíptico;
-- prototipos;
-- transformación bilineal;
-- prewarping;
-- SOS;
-- estabilidad;
-- cuantización.
+**Estado: IMPLEMENTADO_PARCIAL.**
+- Butterworth y transformada bilineal en el alcance implementado;
+- análisis de estabilidad, SOS y biquads;
+- no se acredita cobertura completa de Chebyshev I/II y elípticos con diseño, orden mínimo y verificación.
+Evidencia: iir_design.py, biquad_sos.py, filters.py.
 
 ## S-09 Parks-McClellan
-**Estado: ESPECIFICADO/PENDIENTE.**
-
-- Remez;
-- alternancia;
-- error ponderado;
-- orden mínimo;
-- tipos de filtro;
-- convergencia;
-- verificación independiente.
+**Estado: PENDIENTE (solver minimax).**
+- existe estimación de orden;
+- falta Remez, alternancia, error ponderado, convergencia, tipos I–IV, casos degenerados y segundo camino independiente.
 
 ## S-10 STFT y espectrograma
-**Estado: ESPECIFICADO/PENDIENTE.**
-
-- ventanas;
-- hop;
-- resolución tiempo/frecuencia;
-- magnitud/fase;
-- escalas;
-- coste;
-- visualización.
+**Estado: IMPLEMENTADO (sin certificación de familia).**
+- STFT por ventanas y salto;
+- espectrograma tiempo-frecuencia;
+- estimación PSD de Welch en el alcance implementado;
+- falta certificar calibración, reconstrucción y límites de rendimiento.
+Evidencia: stft.py, welch.py, signals_plots.py.
 
 ## S-11 Multirate
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_PARCIAL.**
+- decimación, interpolación y remuestreo racional;
+- filtro anti-aliasing en las rutas implementadas;
+- falta polifase general y análisis completo de imágenes/aliasing y retardo/respuesta.
+Evidencia: multirate.py.
 
-- decimación;
-- interpolación;
-- resampling;
-- filtros anti-alias;
-- polifase;
-- conversión racional.
+## S-12 Procesos y detección (TRS 230918)
+**Estado: IMPLEMENTADO_PARCIAL; integración visual pendiente.**
+- PSD/Welch y operaciones de procesos discretos disponibles en el ecosistema;
+- MATH mantiene el cálculo de detección, estimación, Wiener y LMS/NLMS según la frontera decidida;
+- falta conectar las ocho escenas TRS-1…TRS-8, simulaciones sembradas, intervalos de confianza y visualizaciones al SignalsLab;
+- no confundir este bloque con las pestañas de comunicaciones llamadas históricamente «TRS».
 
-## S-12 Procesos y detección
-**Estado: ESPECIFICADO/PENDIENTE.**
+## Reconciliación transversal de SignalsLab
 
-- autocorrelación;
-- PSD;
-- detección;
-- estimación;
-- ROC;
-- Monte Carlo;
-- intervalos de confianza;
-- comparación teoría/experimento.
-
----
+1. Los módulos trs_analog.py, trs_digital.py, trs_advanced.py y trs_noise_link.py describen comunicaciones y transmisión; no representan el temario de TRS 230918.
+2. rf_lines.py se solapa con RF de CircuitsLab y debe delegar en una API canónica de líneas, Smith, adaptación, S-parámetros y Touchstone.
+3. trs_noise_link.py duplica cálculos de Friis y enlace con circuits/rf_sistemas.py y satcom; pendiente unificar, según AE-12 de PENDIENTES_MOTOR_REDISENO_UI.md.
+4. domain/circuits/comms/ y signals/trs_digital.py se solapan en modulación, detección, canal y BER; pendiente consolidar.
+5. Implementado no implica suite actual superada, segundo camino, cobertura de bordes ni CI. Mantener el estado por separado.
 
 # 6. DIGITAL_DESIGN_LAB
 
@@ -1309,7 +1261,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - cadena de cálculo;
 - correspondencia diagrama↔modelo.
 
-**Síntesis 2026-12-10 (A-01…A-07):** puertas en NO CERTIFICADO — A-01/A-02/A-03: 51 pendientes de 151 ítems (87 OFICIAL); A-04…A-07: 14 pendientes de 64 (44 OFICIAL). Sobre el inventario se construyeron veintinueve capas de motor **sin certificar (ORACULO)**, fuera de los ítems de las puertas: enlace avanzado (Marcum-Q/outage Rice, DOP GNSS, ACM DVB-S2X con tabla ETSI embebida, TWTA con memoria, FSOC, OFDM), órbita avanzada (fuerzas+RK4, Edelbaum/espiral, Clohessy-Wiltshire, Pc con STM, OD por rangos y multimedida, Walker, LVDT, actitud, EPS/térmica), SGP4 near-Earth y deep-space validados contra la implementación de referencia python-sgp4, equilibrio químico tipo CEA con datos NASA-7 como entrada, estructuras y FEM (barra, viga, CST, Q4, hexaedros, Mindlin, térmica estacionaria y transitoria), fatiga espectral (rainflow/Miner), contorno bell y MoC planar+axisimétrico con diagnóstico de masa por streamlines (fuentes: tesis UPC de MoC y datos NOAA SWPC), y efeméride solar desde el producto diario oficial DSD de NOAA. Detalle y límites: `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10 (ampliaciones 1–10).
+**Síntesis 2026-12-10 (A-01…A-07):** puertas en NO CERTIFICADO — A-01/A-02/A-03: 51 pendientes de 151 ítems (87 OFICIAL); A-04…A-07: 14 pendientes de 64 (44 OFICIAL). Sobre el inventario se construyeron treinta y ocho capas de motor **sin certificar (ORACULO)**, fuera de los ítems de las puertas: enlace avanzado (Marcum-Q/outage Rice, DOP GNSS, ACM DVB-S2X con tabla ETSI embebida, TWTA con memoria, FSOC, OFDM), órbita avanzada (fuerzas+RK4, Edelbaum/espiral, Clohessy-Wiltshire, Pc con STM, OD por rangos y multimedida, Walker, LVDT, actitud, EPS/térmica), SGP4 near-Earth y deep-space validados contra la implementación de referencia python-sgp4, equilibrio químico tipo CEA con datos NASA-7 como entrada, estructuras y FEM (barra, viga, CST, Q4, hexaedros, Mindlin, térmica estacionaria y transitoria), fatiga espectral (rainflow/Miner), contorno bell y MoC planar+axisimétrico con diagnóstico de masa por streamlines (fuentes: tesis UPC de MoC y datos NOAA SWPC), y efeméride solar desde el producto diario oficial DSD de NOAA. Detalle y límites: `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10 (ampliaciones 1–10).
 
 ---
 
@@ -1449,3 +1401,81 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 | Cap. 6: Medis materials | Condensador plano con dieléctricos múltiples | Continuidad de desplazamiento $D = \sigma_f$ en interfases | Neutralidad de carga ligada $\sum \sigma_b = 0$ y energía dual (`VERIFIED`) |
 | Cap. 6: Medis materials | Corteza dieléctrica esférica | Cargas de polarización $\sigma_b = \vec{P}\cdot\hat{n}$ | Salto de potencial $\Delta V$ a través de la corteza dieléctrica |
 | Cap. 6: Medis materials | Medios magnéticos y ley de Curie | Magnetización $\vec{M}$ y alineamiento térmico | Relación constitutiva $\vec{B} = \mu_0 (\vec{H} + \vec{M})$ y $K_m = 1 + \chi_m$ (`VERIFIED`) |
+
+
+---
+
+# 11. PHYSICS_LAB — cobertura específica (incorporado 2026-12-11)
+
+**Estado global: PARCIAL.** PhysicsLab tiene código de física general y electromagnetismo en `src/academic_core/domain/circuits/physics/`, UI en `src/academic_core/ui/physics_lab.py`, y una base importante de semiconductores/optoelectrónica dentro de CircuitsLab. La especificación normativa está en `PHYSICS_LAB.md`. Hasta esta incorporación, PhysicsLab no tenía sección propia en este catálogo maestro: eso era una laguna de gobierno de cobertura, no prueba de ausencia de código.
+
+## 11.1 Inventario actual observado
+
+| Familia | Evidencia en repositorio | Estado honesto |
+|---|---|---|
+| Mecánica clásica | Cinemática, dinámica, energía, sistemas de partículas, colisiones y sólido rígido | Base implementada; cobertura por subfamilia por reconciliar |
+| Termodinámica y calor | Procesos, ciclos, entropía, conducción, convección y radiación | Base implementada; cobertura por régimen por reconciliar |
+| Gravitación y fluidos | Órbitas, Hohmann, hidrostática y modelos Bernoulli/Poiseuille | Parcial |
+| Electrostática y magnetismo | Coulomb, Gauss, conductores, dieléctricos, Biot-Savart, Ampère, Lorentz e inducción | Base amplia |
+| Maxwell y ondas EM | Maxwell integral, corriente de desplazamiento, ondas CW/pulsadas, Poynting, incidencia, medios con pérdidas | Base amplia; no equivale a todos los problemas de propagación |
+| Óptica | ABCD, Snell, interferencia, difracción, polarización | Base implementada; fotónica integrada pendiente |
+| Física cuántica | Planck, fotoeléctrico/Compton, Schrödinger 1D y túnel | Parcial |
+| Estado sólido/semiconductores | `fisica_semiconductores.py`, `semiconductores.py`, `dispositivos_ext.py`, `calc_dispositivos*.py` | Base importante, pero distribuida entre PhysicsLab y CircuitsLab |
+| Optoelectrónica | `optoelectronica.py`: heterounión, LED, láser, PIN/APD, ruido, NEP, célula solar y FV | Motores y paneles existentes en Engineering/Circuits UI; integración con PhysicsLab pendiente |
+| Ciencia general de materiales | No se identificó un catálogo completo de materiales/procesos/propiedades | Pendiente |
+| Litografía y microfabricación | No se identificó motor de litografía, resist, OPC, overlay o secuencia FEOL/MOL/BEOL | Pendiente |
+| Fibra y fotónica integrada | Guía tipo slab y bases de óptica/EM; no se identificó solver integral de fibra | Parcial / pendiente |
+| Packaging avanzado | No se identificó un dominio completo de chiplets, 2.5D/3D, HBM, TSV e integración | Pendiente |
+
+
+**Discrepancia de inventario UI/registro (revisión estática 2026-12-11):** `physics/calculadoras.py` contiene 198 entradas explícitas; `ui/physics_lab.py` enumera 53 nombres en 20 grupos; su docstring declara 189 operaciones «certificadas». No se deben tratar como métricas equivalentes. Falta reconciliar alias, rutas adicionales, tests y certificación requisito a requisito. La UI visible no enumera por sí sola el registro completo.
+
+> **Actualización (rama `física`, 2026-12-11):** corregido — el docstring ya no dice «certificadas» (198 operaciones registradas), `BLOQUES_FISICA` es una partición exacta de las 198 operaciones en 21 grupos y la reconciliación automática registro↔UI quedó fijada por `test_bloques_fisica_cubren_exactamente_el_registro` en `tests/test_fisica_latex_visor.py`.
+
+## 11.2 Reconciliación obligatoria con CircuitsLab C-09
+
+La matriz `CIRCUITS_MATRIX.md` contiene CI-DEV-01 a CI-DEV-41 y el catálogo C-09 continúa en PARCIAL. Sus enlaces a símbolos y pruebas no significan que todas las familias tengan oráculo independiente evaluado. Se debe conservar la propiedad del código:
+- PhysicsLab: física microscópica, materiales, bandas, transporte, procesos y fotónica física.
+- CircuitsLab: modelos terminales, punto de operación, análisis de circuito, SPICE, pequeña señal y redes.
+- Compartidos: parámetros de materiales, constantes y ecuaciones constitutivas; una única fuente de verdad.
+
+F8-H/I/J/K certifican los alcances explícitos de sus gates. No certifican por herencia extensiones posteriores, modelos compactos no incluidos, toda la matriz CI-DEV ni todos los regímenes de temperatura/frecuencia.
+
+## 11.3 Mapa de requisitos de PhysicsLab
+
+| ID / familia | Qué debe cubrir | Estado inicial |
+|---|---|---|
+| PHY-MEC | Cinemática, estática, dinámica, energía, rotación, colisiones y gravitación | PARCIAL-CÓDIGO |
+| PHY-EM | Electrostática, magnetismo, inducción, Maxwell, medios y ondas | PARCIAL-CÓDIGO |
+| PHY-TER | Termodinámica, ciclos y transferencia de calor | PARCIAL-CÓDIGO |
+| PHY-WAV | Oscilaciones, ondas mecánicas y acústica | PARCIAL-CÓDIGO |
+| PHY-OPT | Óptica geométrica, ondulatoria, polarización y guías | PARCIAL-CÓDIGO |
+| PHY-QNT | Cuántica, atómica, nuclear, partículas y relatividad | PARCIAL-CÓDIGO |
+| PHY-MAT | Materiales, estructura, defectos, fases, propiedades y caracterización | PARCIAL-CÓDIGO / PENDIENTE por subfamilia |
+| PHY-SEM | Bandas, Eg, portadores, transporte, heteroestructuras y no equilibrio | PARCIAL-CÓDIGO |
+| PHY-DEV | Física de dispositivos semiconductores | PARCIAL-CÓDIGO; propiedad circuital en C-09 |
+| PHY-FAB | Fabricación de obleas, litografía DUV/EUV, deposición, grabado, implantación y CMP | PENDIENTE |
+| PHY-PHO | Fotónica, fibra, guías, moduladores y fotónica integrada | PARCIAL-CÓDIGO / PENDIENTE por subfamilia |
+| PHY-PKG | Packaging 2.5D/3D, chiplets, HBM, TSV, RDL, hybrid bonding, SI/PI y térmica | PENDIENTE |
+| PHY-MET | Metrología de proceso, CD/overlay, inspección, SPC y yield | PENDIENTE |
+| PHY-VIS | Visualización científica ligada a resultados y parámetros | PARCIAL-CÓDIGO |
+| PHY-INT | Navegación UI, materiales compartidos y contratos con otros laboratorios | PENDIENTE |
+
+## 11.4 Reglas de certificación
+
+- Una calculadora aislada no certifica una disciplina.
+- El estado ENLAZADO de `CIRCUITS_MATRIX.md` no sustituye evaluación de oráculo, cobertura de casos límite ni revisión del régimen físico.
+- Los gates F8-H/I/J/K conservan su alcance original; las extensiones posteriores requieren evidencias y gates propios.
+- La presencia de un modelo en CircuitsLab no prueba que sea accesible desde PhysicsLab.
+- La existencia de una visualización SVG no certifica una escena científica interactiva ni su validez física.
+- No se exige práctica presencial, fabricación real, instrumentación ni sala limpia. Se exige teoría, cálculo, simulación y visualización reproducible.
+- El catálogo de materiales debe tener procedencia, versión, composición, fase, temperatura, incertidumbre y dominio de validez.
+
+## 11.5 Próximas acciones
+
+1. Reconciliar cada operación de `physics/calculadoras.py` con un PHY-* y con su test/oráculo.
+2. Enlazar CI-DEV-01..41 con PHY-SEM/PHY-DEV y conservar los límites de CircuitsLab.
+3. Separar visualmente teoría física de análisis circuital sin duplicar motores.
+4. Crear el catálogo compartido de materiales y parámetros.
+5. Añadir cobertura teórica de ciencia de materiales, fabricación/litografía, fotónica integrada y packaging avanzado.
+6. Añadir modelos teóricos y visualizaciones, con fidelidad y limitaciones declaradas.

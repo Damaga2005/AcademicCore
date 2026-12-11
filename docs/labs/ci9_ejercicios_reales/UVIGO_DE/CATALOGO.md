@@ -39,7 +39,7 @@ Convenciones de la colección:
 - Llamada al motor: `from academic_core.domain.circuits.mna import solve_nonlinear_dc` → `solve_nonlinear_dc(c)`.
 - Respuesta del motor: `status = CONVERGED`; `I(M1:D) = 57,295269057664 mA`; `V(d) = V(g) = 13,686851570 V`; `V(s) = 8,594290359 V` ⇒ `VGS = VDS = 5,092561211 V`.
 - Tolerancia: 1·10⁻⁴ relativa. La respuesta oficial está redondeada a 6 cifras (`VGS = 5,09256 V` y luego el cuadrado); la desviación observada es 1,4·10⁻⁶.
-- Estado: **coincide**.
+- Estado: **coincide**. Prueba (2026-12-10): `tests/test_circuits_uvigo_de_oficial.py`.
 - Motivo/nota: la solución oficial comprueba saturación con `VDS = VGS > VTH`; el motor converge al mismo punto (región de saturación, `IG = 0`).
 
 ---
@@ -58,11 +58,13 @@ Convenciones de la colección:
   D1 a b D      ; por tramos: Vγ=0,7 V, Rf=220 mΩ
   J1 b 0 0 J    ; N-JFET: Idss=16 mA, Vp=3,7 V
   ```
-- Llamada al motor: `from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise` → `solve_piecewise(c, {'D1': ModeloDiodo('D1','VGAMMA_RS', Fraction(7,10), Fraction(22,100))})`.
-- Respuesta del motor: `ModeloInconsistente: ningún estado a tramos cuadra`. `solve_nonlinear_dc` no admite el diodo por tramos (solo Shockley) y el solver por tramos no admite el JFET; no hay función que produzca el rango de UE (límite de saturación del JFET ni límites de potencia).
-- Tolerancia: no aplicable.
-- Estado: **no soportado**.
-- Motivo/nota: carencia del motor: falta un solver no lineal que combine JFET y diodo por tramos, y una calculadora de fuente de corriente con JFET que dé el rango de cumplimiento y los límites de potencia. El valor 16 mA es además `IDss` con `VGS = 0`, no una incógnita del circuito.
+- Llamada al motor (desde 2026-12-10): `calc_jfet_fuente_corriente("16 mA", "3.7 V", "1.2 kohm", vgamma="0.7 V", rf="220 mohm", vds_max="23 V", p_max="320 mW", p_r_max="500 mW", p_d_max="145 mW")`.
+- Respuesta del motor: `I = 0,016 A`; `UE_min = 23,60352 V`; `UE_max = 39,90352 V`; `limita = P_J,max`. Sin `p_max`, `UE_max = 42,90352 V`, el valor que la solución descarta. El sello sale `verificado`.
+- Tolerancia: 1·10⁻⁵ relativa (6 cifras oficiales).
+- Estado: **coincide**. Prueba: `tests/test_circuits_uvigo_de_oficial.py`.
+- Motivo/nota: antes del 2026-12-10 el caso era **no soportado**: `solve_piecewise` respondía `ModeloInconsistente`, porque no admite el JFET.
+  - Sigue sin haber un solver general JFET + diodo por tramos; la calculadora cubre la topología serie del enunciado.
+  - El valor 16 mA es `IDss` con `VGS = 0`.
 
 ---
 
@@ -84,7 +86,7 @@ Convenciones de la colección:
 - Llamada al motor: `from academic_core.domain.circuits.mna import solve_nonlinear_dc` → `solve_nonlinear_dc(c)`.
 - Respuesta del motor: `status = CONVERGED`; `V(g) = −5,294117647 V`; `V(s) = −10,496525604 V`; `V(vdd) = −15 V` ⇒ `VDS = −4,503474396 V`; `I(J1:D) = −477,114800 µA`; `VGS = 5,202407957 V`.
 - Tolerancia: 1·10⁻⁴ relativa. La respuesta oficial redondea `VGS` a 5,20241 V y `ID` a 477,11236 µA; la desviación observada en VDS es 1,2·10⁻⁵.
-- Estado: **coincide**.
+- Estado: **coincide**. Prueba (2026-12-10): `tests/test_circuits_uvigo_de_oficial.py` (VDS desde `sim_op.dispositivos`).
 - Motivo/nota: el enunciado da `VDC = 15 V`; la solución oficial escribe `VDC = −15` en todas sus ecuaciones y obtiene tensiones y corrientes negativas salvo VGS, que declara positiva. La red se transcribe con el terminal positivo de la fuente en masa para que `V(vdd) = −15 V`, tal como la resuelve la fuente (no se ha derivado ningún valor de la respuesta).
 
 ---
@@ -107,7 +109,7 @@ Convenciones de la colección:
 - Llamada al motor: `from academic_core.domain.circuits.mna import solve_nonlinear_dc` → `solve_nonlinear_dc(c)`.
 - Respuesta del motor: `status = CONVERGED`; `V(a) = −2,35 V`; `I(R1) = −5 mA` (convención `pin1 = a → pin2 = 0`); `I(J1:D) = 3 mA`; `I(J2:D) = −8 mA`; `VDS1 = 12,35 V`; `VDS2 = −7,65 V`.
 - Tolerancia: 1·10⁻⁹ relativa (todos los datos son decimales exactos y la solución es exacta: 5 mA · 470 Ω = 2,35 V).
-- Estado: **coincide**.
+- Estado: **coincide**. Prueba (2026-12-10): `tests/test_circuits_uvigo_de_oficial.py`.
 - Motivo/nota: el signo negativo de `I(R1)` con la convención A→masa es el sentido contrario indicado por la solución oficial (la corriente real va de masa a A).
 
 ---

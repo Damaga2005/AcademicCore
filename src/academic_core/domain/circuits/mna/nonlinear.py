@@ -75,7 +75,9 @@ from academic_core.domain.circuits.mna.jfet import (
 )
 from academic_core.domain.circuits.mna.bjt import (
     BJTParams,
+    base_resistor,
     bjt_jacobian,
+    bjt_rbb,
     bjt_terminal_currents,
     extract_bjt_params,
 )
@@ -232,6 +234,7 @@ def _canonical_structure(circuit: Circuit,
                     "nz": str(vp.nz) if vp.nz is not None else None,
                     "Iz_A": str(vp.Iz) if vp.Iz is not None else None,
                     "Iph_A": str(vp.Iph) if vp.Iph is not None else None,
+                    **{k: str(x) for k, x in (("Ikf_A", vp.Ikf), ("Isr_A", vp.Isr), ("Nr", vp.Nr), ("Vj_V", vp.Vj), ("M", vp.M), ("RevTail", vp.RevTail)) if x is not None},
                 }
             else:
                 p = diodes[c.ref.upper()]
@@ -240,6 +243,7 @@ def _canonical_structure(circuit: Circuit,
                     "Is_A": str(p.Is),
                     "n": str(p.n),
                     "Vt_V": str(p.Vt),
+                    **{k: str(x) for k, x in (("Ikf_A", p.Ikf), ("Isr_A", p.Isr), ("Nr", p.Nr), ("Vj_V", p.Vj), ("M", p.M), ("RevTail", p.RevTail)) if x is not None},
                 }
         if c.type.upper() == "Q" and bjts and c.ref.upper() in bjts:
             bp = bjts[c.ref.upper()]
@@ -252,6 +256,7 @@ def _canonical_structure(circuit: Circuit,
                 "Nf": str(bp.Nf),
                 "Nr": str(bp.Nr),
                 "Vt_V": str(bp.Vt),
+                **{k: str(x) for k, x in (("Vaf_V", bp.Vaf), ("Var_V", bp.Var), ("Ikf_A", bp.Ikf), ("Ikr_A", bp.Ikr), ("Ise_A", bp.Ise), ("Ne", bp.Ne), ("Isc_A", bp.Isc), ("Nc", bp.Nc), ("Rbm_ohm", bp.Rbm), ("Irb_A", bp.Irb)) if x is not None},
             }
         if c.type.upper() == "M" and mosfets and c.ref.upper() in mosfets:
             mp = mosfets[c.ref.upper()]
@@ -371,6 +376,24 @@ class _NewtonSystem:
                         for c in self.bjt_list}
         self.e_index = {c.ref.upper(): problem.node_index.get(c.pins["E"])
                         for c in self.bjt_list}
+        # 2026-12-11: modulated base resistance (Rbm, Irb; mna/bjt.py). The series resistor
+        # R (value Rb) between the external base X and the internal base B' stays in A0;
+        # each such BJT adds the correction (V_X − V_B')·(1/rbb − 1/Rb) from X to B', so
+        # the total is (V_X − V_B')/rbb. ref → (R ref, X index, Rb in ohm)
+        self.rbb_links = {}
+        for c in self.bjt_list:
+            u = c.ref.upper()
+            if u in self.bjt_models and self.bjt_models[u].rb_modulated:
+                r, ext, rb = base_resistor(problem.circuit, c)
+                self.rbb_links[u] = (r.ref, problem.node_index.get(ext), rb)
+        modulated = {r_ref.upper() for r_ref, _x, _rb in self.rbb_links.values()}
+        for c in problem.circuit.components:
+            if c.type.upper() in ("F", "H") and \
+                    str((c.parameters or {}).get("control_ref", "")).upper() in modulated:
+                # the linear stamp of F/H reads the control current as V/Rb (fail closed)
+                raise InvalidCircuitError(
+                    f"{c.ref}: controlled by a modulated base resistor "
+                    f"({c.parameters['control_ref']}); not supported")
 
         self.mos_list = sorted(
             (c for c in problem.circuit.components
@@ -476,6 +499,16 @@ class _NewtonSystem:
                     acc[ib_idx] = ctx.add(acc[ib_idx], ib)
                 if ie_idx is not None:
                     acc[ie_idx] = ctx.add(acc[ie_idx], ie)
+                if ref in self.rbb_links:
+                    _r, x_idx, rb = self.rbb_links[ref]
+                    rbb, _g = bjt_rbb(vc, vb, ve, bp, rb, ctx)
+                    corr = ctx.multiply(ctx.subtract(self._x_of(x, x_idx), vb),
+                                        ctx.subtract(ctx.divide(Decimal(1), rbb),
+                                                     ctx.divide(Decimal(1), rb)))
+                    if x_idx is not None:
+                        acc[x_idx] = ctx.add(acc[x_idx], corr)
+                    if ib_idx is not None:
+                        acc[ib_idx] = ctx.subtract(acc[ib_idx], corr)
             for ref in self.mos_models:
                 mp = self.mos_models[ref]
                 vd = self._x_of(x, self.md_index[ref])
@@ -591,6 +624,28 @@ class _NewtonSystem:
                         if n_c is None:
                             continue
                         rows[n_r][n_c] = ctx.add(rows[n_r][n_c], bjt_j[r_i][c_j])
+                if ref in self.rbb_links:
+                    _r, x_idx, rb = self.rbb_links[ref]
+                    rbb, grad = bjt_rbb(vc, vb, ve, bp, rb, ctx)
+                    one = Decimal(1)
+                    g = ctx.subtract(ctx.divide(one, rbb), ctx.divide(one, rb))
+                    dv = ctx.subtract(self._x_of(x, x_idx), vb)
+                    # ∂(1/rbb)/∂V_k = −(1/rbb²)·∂rbb/∂V_k over the BJT's (C, B', E)
+                    k = ctx.minus(ctx.divide(dv, ctx.multiply(rbb, rbb)))
+                    d = {}
+                    for node, gk in zip(nodes, grad):
+                        if node is not None:
+                            d[node] = ctx.add(d.get(node, Decimal(0)), ctx.multiply(k, gk))
+                    if x_idx is not None:
+                        d[x_idx] = ctx.add(d.get(x_idx, Decimal(0)), g)
+                    if b_idx is not None:
+                        d[b_idx] = ctx.subtract(d.get(b_idx, Decimal(0)), g)
+                    for row, sign in ((x_idx, 1), (b_idx, -1)):
+                        if row is None:
+                            continue
+                        for col, val in d.items():
+                            rows[row][col] = (ctx.add if sign > 0 else ctx.subtract)(
+                                rows[row][col], val)
             for ref in self.mos_models:
                 mp = self.mos_models[ref]
                 vd = self._x_of(x, self.md_index[ref])
@@ -791,17 +846,23 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                     for c in circuit.components
                     if c.type.upper() == "D" and
                     PARAM_KIND in (c.parameters or {})}
-        bjts = {c.ref.upper(): extract_bjt_params(c)
+        bjts = {c.ref.upper(): extract_bjt_params(c, allow_rbb=True)
                 for c in circuit.components if c.type.upper() == "Q"}
         mosfets = {c.ref.upper(): extract_mosfet_params(c)
                    for c in circuit.components if c.type.upper() == "M"}
         jfets = {c.ref.upper(): extract_jfet_params(c)
                  for c in circuit.components if c.type.upper() == "J"}
+        system = _NewtonSystem(problem, diodes, bjts, mosfets, jfets, variants)
     except InvalidCircuitError as exc:
         return NonlinearResult(status=NonlinearStatus.INVALID,
                                 diagnostics=(str(exc),))
-
-    system = _NewtonSystem(problem, diodes, bjts, mosfets, jfets, variants)
+    if observer is not None and system.rbb_links:
+        # the E0 trace shows the Ebers-Moll / Gummel-Poon evaluations only: without the
+        # base-resistance correction it would not be the Newton the solver ran (fail closed)
+        return NonlinearResult(
+            status=NonlinearStatus.UNSUPPORTED,
+            diagnostics=(f"{', '.join(sorted(system.rbb_links))}: modulated base resistance "
+                         "(Rbm, Irb) is not shown by the Newton trace",))
     ctx = system.ctx
     n = system.n
     x: tuple[Decimal, ...] = tuple(Decimal(0) for _ in range(n))
@@ -1239,7 +1300,8 @@ def _provenance(problem: MNAProblem, diodes: dict[str, DiodeParams],
         "engine": ENGINE_VERSION,
         "model": model_name,
         "diode_parameters": {
-            ref: {"Is_A": str(p.Is), "n": str(p.n), "Vt_V": str(p.Vt)}
+            ref: {"Is_A": str(p.Is), "n": str(p.n), "Vt_V": str(p.Vt),
+                  **{k: str(x) for k, x in (("Ikf_A", p.Ikf), ("Isr_A", p.Isr), ("Nr", p.Nr), ("Vj_V", p.Vj), ("M", p.M), ("RevTail", p.RevTail)) if x is not None},}
             for ref, p in sorted(diodes.items())
         },
         "initial_guess": {"strategy": "zero-vector",
@@ -1276,6 +1338,7 @@ def _provenance(problem: MNAProblem, diodes: dict[str, DiodeParams],
                 "Nf": str(bp.Nf),
                 "Nr": str(bp.Nr),
                 "Vt_V": str(bp.Vt),
+                **{k: str(x) for k, x in (("Vaf_V", bp.Vaf), ("Var_V", bp.Var), ("Ikf_A", bp.Ikf), ("Ikr_A", bp.Ikr), ("Ise_A", bp.Ise), ("Ne", bp.Ne), ("Isc_A", bp.Isc), ("Nc", bp.Nc), ("Rbm_ohm", bp.Rbm), ("Irb_A", bp.Irb)) if x is not None},
             }
             for ref, bp in sorted(bjts.items())
         }
@@ -1290,6 +1353,7 @@ def _provenance(problem: MNAProblem, diodes: dict[str, DiodeParams],
                 "nz": str(vp.nz) if vp.nz is not None else None,
                 "Iz_A": str(vp.Iz) if vp.Iz is not None else None,
                 "Iph_A": str(vp.Iph) if vp.Iph is not None else None,
+                **{k: str(x) for k, x in (("Ikf_A", vp.Ikf), ("Isr_A", vp.Isr), ("Nr", vp.Nr), ("Vj_V", vp.Vj), ("M", vp.M), ("RevTail", vp.RevTail)) if x is not None},
             }
             for ref, vp in sorted(variants.items())
         }

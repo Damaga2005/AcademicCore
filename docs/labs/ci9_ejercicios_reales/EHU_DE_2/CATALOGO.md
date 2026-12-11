@@ -31,7 +31,8 @@ la revisión de los 10 de la primera está en `REVISION.md` y el recuento de los
 - **Llamada al motor**: ninguna.
 - **Respuesta del motor**: n/a.
 - **Tolerancia**: n/a.
-- **Estado**: **no soportado**.
+- **Revisión 2026-12-10**: `P.calc_barra_iluminada_contactos("1e18 cm^-3s^-1", "100 um", "1e-5 s", mu="400 cm^2/(V*s)", vt="25 mV", area="1e-4 cm2")` (`P = calc_dispositivos_fisica`; `a` es la mitad de `2a`) → `L = 100 µm`, `R_vol = 4,7681·10¹¹`, `R_sup = 1,5232·10¹²` pares/s; sello verificado (diferencias finitas; `R_vol + R_sup = G·2a·A`). **Coincide** al 0,5 %. La solución rotula «pares/cm²·s», pero sus cifras son totales con `A`, en pares/s. El perfil y el apartado e son simbólicos: excluidos. Prueba: `tests/test_circuits_ehu_de_oficial.py`.
+- **Estado**: **no soportado** (hasta el 2026-12-10).
 - **Motivo/nota**: el motor resuelve la difusión de minoritarios con un exceso impuesto en el borde (`calc_difusion_minoritarios`), no el régimen estacionario con generación uniforme en volumen y recombinación superficial en los contactos; no hay calculadora de la ecuación de continuidad con término de generación. Es la misma carencia que EHU-SEM-03 y EHU-SEM-12.
 
 ## EHU-SEM-13
@@ -61,7 +62,8 @@ la revisión de los 10 de la primera está en `REVISION.md` y el recuento de los
 - **Llamada al motor**: ninguna.
 - **Respuesta del motor**: n/a.
 - **Tolerancia**: n/a.
-- **Estado**: **no soportado**.
+- **Revisión 2026-12-10**: `P.calc_zener_diseno("50 V", "5 mA", "40 mA", "200 V")` y con `il="25 mA"` → `R = 3750 Ω`, `I_L,max = 35 mA`, `V_min = 162,5 V`, `V_max = 293,75 V`; sello verificado (`calc_zener_tres_estados` a tramos en las cotas). **Coincide** (zéner ideal, como la solución). Prueba: `tests/test_circuits_ehu_de_oficial.py`.
+- **Estado**: **no soportado** (hasta el 2026-12-10).
 - **Motivo/nota**: `calc_zener` es directo: exige `Rs` y `RL`, que son justamente lo que hay que calcular (con `RL` correspondiente a `I_max`, respuesta del apartado a). `calc_zener_peor_caso` calcula `Rs` a partir del rango de `Vin` y de `RL`, pero no acepta `RL = ∞` (la condición `I_L = 0`) ni el rango de `RL` (que sale de `I_max`), y no invierte `V(I_Z)`. No hay diseño inverso del regulador ni inversión de sus cotas.
 
 ## EHU-DIO-16

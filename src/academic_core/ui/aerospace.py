@@ -416,6 +416,10 @@ class OrbitPanel(QWidget):
 
         self.link_diagram_panel = LinkDiagramPanel(_core, show_header=False)
         left.addWidget(self.link_diagram_panel)
+        from academic_core.ui.aero_advanced import AeroAdvancedPanel
+
+        self.aero_advanced_panel = AeroAdvancedPanel()
+        left.addWidget(self.aero_advanced_panel)
         # -- ejercicios: el servicio corrige con el motor; aquí no se calcula nada -----------
         from academic_core.application.aero_exercises import AeroExerciseService
         self.exercises = getattr(_core, "aero_exercises", None) or AeroExerciseService()

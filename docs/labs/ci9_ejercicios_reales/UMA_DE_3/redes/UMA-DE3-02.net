@@ -1,0 +1,10 @@
+* UMA-DE3-02 - Examen ITIS 06/07 septiembre (Malaga 5-9-2007), problema 2 (PDF p. 99; solucion p. 102)
+* Figura 2(a): inversor RTL. VCC = 3 V (V1); entrada va (V2, se barre); RC = R1 (vcc-c); RBB = R2 (va-b);
+* Q1 con emisor a masa; vo = V(c).
+* El enunciado solo da el cociente RBB/RC = 5: el netlist elige RC = 1k y RBB = 5k (los parametros
+* pedidos no dependen de la escala; se prueba aparte). Modelo del BJT a tramos sin declarar (es la incognita).
+V1 vcc 0 3
+V2 va 0 0
+R1 vcc c 1k
+R2 va b 5k
+Q1 c b 0 QP

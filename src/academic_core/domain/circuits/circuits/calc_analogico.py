@@ -528,16 +528,22 @@ def calc_schmitt(r1: str, r2: str, vsat: str, vref: str = "0 V", tipo: str = "in
 
 registra(Calculadora(
     "CI-CALC-espejo", "analogico", "Espejo simple NPN",
-    (("Iref", "A"), ("beta", "1"), ("VA", "V"), ("VCE", "V")),
-    ("Iout", "error", "Rout"),
-    "transistores iguales, sin degeneración",
+    (("Iref", "A"), ("beta", "1"), ("VA", "V"), ("VCE", "V"), ("VBE", "V")),
+    ("Iout", "error", "cambio_relativo", "Rout"),
+    "transistores iguales, sin degeneración; con VBE (2026-12-10) el Early entra en la corriente: "
+    "I_C ∝ (1 + V_CE/V_A), referencia en diodo con V_CE1 = V_BE",
     "activa en los dos (VCE > 0.2)", "Iout/Iref recompuesto",
     "CA"))
 
 
 def calc_espejo(iref: str, beta: str = "100", va: str = "100 V",
-                vce: str = "5 V"):
-    """Iout, error por base finita y Rout por Early."""
+                vce: str = "5 V", vbe: str | None = None):
+    """Iout, error por base finita y Rout por Early.
+
+    Sin ``vbe`` (comportamiento anterior) V_A solo da R_out. Con ``vbe`` (la V_CE del transistor de
+    referencia, conectado en diodo) el efecto Early desplaza también la corriente:
+    I_C2/I_C1 = ρ = (1 + V_CE/V_A)/(1 + V_BE/V_A) e I_ref = I_C1·(1 + (1 + ρ)/β), exacto con esas
+    hipótesis. ``cambio_relativo`` = I_out/I_ref − 1, con signo."""
     calc = CALC["CI-CALC-espejo"]
     Iref = _q(iref, "A", "Iref")
     B = _num(beta, "beta")
@@ -546,17 +552,28 @@ def calc_espejo(iref: str, beta: str = "100", va: str = "100 V",
     if min(Iref, B, VA) <= 0 or VCE <= Decimal("0.2"):
         raise EntradaInvalida("Iref/beta/VA positivos, VCE > 0.2 (activa)")
     tr = Traza()
+    VBE = _q(vbe, "V", "VBE") if vbe is not None else None
+    if VBE is not None and VBE <= 0:
+        raise EntradaInvalida("VBE > 0")
     with con_precision():
-        iout = Iref / (1 + 2 / B)
+        rho = (1 + VCE / VA) / (1 + VBE / VA) if VBE is not None else Decimal(1)
+        ic1 = Iref / (1 + (1 + rho) / B)
+        iout = rho * ic1
         err = 1 - iout / Iref
         rout = VA / iout
     tr.anade("espejo", "las bases roban 2·IB a la referencia",
              despues=f"Iout = {iout} A (error {err}), Rout = {rout} Ω",
              motivo="sin degeneración el error es 2/β")
+    if VBE is not None:
+        tr.anade("early", "ρ = (1 + V_CE/V_A)/(1 + V_BE/V_A)", despues=f"ρ = {rho}",
+                 motivo="la salida tiene más V_CE que la referencia en diodo: su corriente sube")
     with con_precision():
-        ok = abs(iout * (1 + 2 / B) - Iref) <= Iref * Decimal("1e-24")
-    return _res(calc, "Iout = Iref/(1+2/β)",
-                {"Iout": iout, "error": err, "Rout": rout},
+        # segundo camino: KCL en el nodo de referencia con las dos corrientes de base
+        ok = abs(ic1 + ic1 / B + iout / B - Iref) <= Iref * Decimal("1e-24")
+        if VBE is not None:
+            ok = ok and abs(iout * (1 + VBE / VA) - ic1 * (1 + VCE / VA)) <= Iref * Decimal("1e-24")
+    return _res(calc, "Iout = Iref/(1+2/β)" if VBE is None else "Iout = ρ·Iref/(1 + (1+ρ)/β)",
+                {"Iout": iout, "error": err, "cambio_relativo": iout / Iref - 1, "Rout": rout},
                 f"Iref={iref}, beta={beta}", tr, ok,
                 "Iref recompuesta cuadra" if ok else "DIFIERE", "A/ohm")
 

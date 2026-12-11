@@ -61,6 +61,8 @@ class InformeSpice:
     #: (2026-11-08) las K de dentro de los subcircuitos, ya con las bobinas
     #: renombradas: se acoplan con las del nivel superior al final
     k_internas: list = field(default_factory=list)
+    #: (2026-12-10) temperatura de simulación de `.temp` (°C); None = TNOM
+    temperatura: object = None
 
     def linea(self) -> str:
         partes = [f"{len(self.ignoradas)} líneas ignoradas",
@@ -285,6 +287,18 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
         else:
             inf.ignoradas.append((f".param {nombre_p}", motivo))
     inf.parametros = dict(entorno)
+    # ---- `.temp` antes que los elementos (puede ir después de ellos) -------
+    temps = [s for s in principal if s.upper().split()[0] == ".TEMP"]
+    if len(temps) == 1 and len(temps[0].split()) == 2:
+        try:
+            from academic_core.domain.circuits.circuits.spice_expr import evalua
+            inf.temperatura = evalua(temps[0].split()[1], entorno)
+        except EntradaInvalida as exc:
+            inf.ignoradas.append((temps[0], f".temp ilegible: {exc}"))
+    elif temps:
+        for t_ in temps:
+            inf.ignoradas.append((t_, "varias temperaturas (barrido) o .temp con varios valores: "
+                                      "fuera de B.6"))
     # ---- segunda pasada: el circuito ---------------------------------------
     c = Circuit(nombre if not titulo else titulo)
     acoples: list[str] = []
@@ -298,6 +312,9 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             if palabra in ANALISIS or palabra.startswith((".AC", ".DC", ".TRAN")):
                 inf.analisis.append(s)
                 _avisa_trampas(s, inf)
+            elif palabra == ".TEMP":
+                if inf.temperatura is not None:
+                    inf.analisis.append(s)  # aplicada a los modelos D y Q (spice_modelos)
             elif palabra in (".IC", ".NODESET"):
                 inf.ignoradas.append((s, ("fuera de B.6: .ic fuerza las tensiones iniciales y "
                                           ".nodeset solo sugiere el arranque de Newton; el "
@@ -1012,7 +1029,8 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     # la instancia se reexporta con sus llaves: si se sustituyeran, el netlist
     # dejaría de seguir al `.param` (el AREA={ar} saldría como el número de entonces)
     md: dict = {"spice_instancia": " ".join(resto_crudo[1:])} if resto[1:] else {}
-    otros = sorted(k for k in instancia if k not in ("AREA", "W", "L"))
+    otros = sorted(k for k in instancia
+                   if k not in ("AREA", "W", "L") + (("NRD", "NRS") if letra == "M" else ()))
     if otros or sueltos:
         inf.avisos.append(f"{ref}: {', '.join(otros + sueltos)} de la instancia guardados, "
                           "no simulados")
@@ -1031,7 +1049,8 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     md.update({"spice_model": dict(modelo["params"]), "spice_model_name": nombre,
                "spice_model_type": modelo["tipo"]})
     try:
-        params, series, avisos = SM.aplica(letra, ref, modelo, instancia, inf.parametros)
+        params, series, avisos = SM.aplica(letra, ref, modelo, instancia, inf.parametros,
+                                           inf.temperatura, modula_base=True)
     except EntradaInvalida as exc:
         inf.avisos.append(f"{exc}: el elemento entra sin parámetros del motor")
         c.add(Component(ref, letra, None, nodos, {}, md))
@@ -1075,7 +1094,7 @@ def _expresiones_de_modelo(letra: str, ref: str, modelo: dict, instancia: dict,
                            params: dict, inf: InformeSpice) -> dict:
     """§7.2: los parámetros del motor que salen de un `{expr}` de la tarjeta `.MODEL`.
 
-    Misma correspondencia que `spice_modelos.aplica` (AREA, W/L, |VTO|,
+    Misma correspondencia que `spice_modelos.aplica` (AREA, W/L, VTO normalizado a la polaridad,
     BETA·VTO² del JFET), escrita como expresión para que el editor la
     recalcule al cambiar un `.param`. Lo que no se sigue (RS, RB… por
     expresión) se avisa: queda con el valor del momento de importar.
@@ -1113,7 +1132,9 @@ def _expresiones_de_modelo(letra: str, ref: str, modelo: dict, instancia: dict,
         if hay("KP") or _es_expr(instancia.get("W")) or _es_expr(instancia.get("L")):
             out["Kp"] = f"{raw('KP')}*{inst('W', '100u')}/{inst('L', '100u')}"
         if hay("VTO"):
-            out["Vto"] = f"abs{raw('VTO')}"
+            # umbral normalizado a la polaridad (|VTO| en acumulación; ≤ 0 en vaciamiento)
+            pmos = str(params.get("polarity", "NMOS")).upper() == "PMOS"
+            out["Vto"] = f"-{raw('VTO')}" if pmos else raw("VTO")
         for sp, motor in (("LAMBDA", "Lambda"), ("PHI", "Phi"), ("GAMMA", "Gamma")):
             if hay(sp):
                 out[motor] = limpia(crudos[sp])
@@ -1391,6 +1412,22 @@ def _avisos_de_destino(circuito: Circuit, variante: str) -> list[str]:
     return avisos
 
 
+def _ruptura_spice(is_, n, vt, vz, nz, iz) -> str:
+    """` BV=… IBV=… NBV=…` de ngspice equivalentes al zéner del motor (ver `_modelo_desde_motor`)."""
+    from decimal import localcontext
+    with localcontext() as ctx:
+        ctx.prec = 50
+        xbv = vz - nz * vt * (iz / is_).ln()
+        ibv = Decimal("1e-3")
+        arg = ibv / is_ + 1 - xbv / vt
+        if xbv <= 0 or arg <= 0:
+            raise EntradaInvalida("zéner sin BV equivalente en SPICE (xbv ≤ 0)")
+        bv = xbv + nz * vt * arg.ln()
+        if ibv < is_ * bv / vt:
+            raise EntradaInvalida("zéner sin BV equivalente en SPICE (IBV < IS·BV/Vt)")
+        return f" BV={_num(bv)} IBV={_num(ibv)} NBV={_num(nz)}"
+
+
 def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str = ""):
     """Tarjeta `.MODEL` equivalente a los parámetros del motor (o `None`).
 
@@ -1412,20 +1449,45 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
         if t == "D" and None not in (b("Is"), b("n"), b("Vt")):
             vt = b("Vt")
             texto = f"IS={b('Is')} N={b('n')}"
+            if b("Ikf") is not None:  # rodilla de alta inyección (mna/diode.py)
+                texto += f" IKF={b('Ikf')}"
+            if b("Isr") is not None:  # recombinación (mna/diode.py)
+                texto += f" ISR={b('Isr')} NR={b('Nr')} VJ={b('Vj')} M={b('M')}"
             tipo = "D"
+            kind = str(pr.get("kind", "")).upper()
+            if kind == "ZENER" and None not in (b("Vz"), b("nz"), b("Iz")):
+                # 2026-12-10: antes la ruptura se perdía en silencio. El término del motor
+                # −Iz·e^{−(V+Vz)/(nz·Vt)} es el de ngspice −IS·e^{−(V+xbv)/(NBV·Vt)} con
+                # xbv = Vz − nz·Vt·ln(Iz/IS) y NBV = nz; se escribe el BV que, con IBV = 1 mA,
+                # hace que ngspice ajuste justo ese xbv (spice_modelos._ruptura, a la inversa)
+                try:
+                    texto += _ruptura_spice(b("Is"), b("n"), vt, b("Vz"), b("nz"), b("Iz"))
+                except EntradaInvalida as exc:
+                    aviso = f"{comp.ref}: {exc}: el diodo exportado no rompe"
+            elif kind == "PHOTO":
+                aviso = (f"{comp.ref}: fotodiodo: la fotocorriente Iph no va en la tarjeta .MODEL "
+                         "(ngspice no la tiene); el diodo exportado es el de oscuridad")
         elif t == "Q" and None not in (b("Is"), b("Bf"), b("Br"), b("Nf"), b("Nr"), b("Vt")):
             vt = b("Vt")
             texto = (f"IS={b('Is')} BF={b('Bf')} BR={b('Br')} NF={b('Nf')} "
                      f"NR={b('Nr')}")
+            for motor, clave in (("Vaf", "VAF"), ("Var", "VAR"), ("Ikf", "IKF"), ("Ikr", "IKR"),
+                                 ("Ise", "ISE"), ("Ne", "NE"), ("Isc", "ISC"), ("Nc", "NC")):
+                if b(motor) is not None:  # parte de continua de Gummel-Poon (mna/bjt.py)
+                    texto += f" {clave}={b(motor)}"
             tipo = str(pr.get("polarity", "NPN")).upper()
+            if b("Rbm") is not None:  # 2026-12-11: resistencia de base modulada (mna/bjt.py)
+                aviso = (f"{comp.ref}: Rbm/Irb: la R de base en serie sale como resistencia aparte "
+                         "y la tarjeta no lleva RB/RBM/IRB; ngspice no la modulará y el punto "
+                         "de trabajo diferirá")
         elif t == "M" and str(pr.get("Model", "")).upper() == "EKV":
             # CI-7 ola 44: el EKV del motor no tiene tarjeta equivalente (el EKV de
             # ngspice es otro modelo con otros parámetros): no se inventa un LEVEL=1
             return None
         elif t == "M" and None not in (b("Kp"), b("Vto")):
             vt = None
-            signo = "" if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else "-"
-            texto = f"LEVEL=1 KP={b('Kp')} VTO={signo}{b('Vto')}"
+            signo = 1 if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else -1
+            texto = f"LEVEL=1 KP={b('Kp')} VTO={signo * b('Vto')}"
             for clave, nombre_sp in (("Lambda", "LAMBDA"), ("Phi", "PHI"), ("Gamma", "GAMMA")):
                 if b(clave) or not omite_nulos:
                     texto += f" {nombre_sp}={b(clave) or 0}"
@@ -1436,6 +1498,17 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             texto = f"BETA={b('Idss') / (vp * vp)} VTO=-{vp}"
             if b("Lambda") or not omite_nulos:
                 texto += f" LAMBDA={b('Lambda') or 0}"
+            if b("B") is not None and b("Pb") is not None:  # Sydney (mna/jfet.py)
+                texto += f" B={b('B')} PB={b('Pb')}"
+            if None not in (b("Is"), b("N"), b("Vt")):  # uniones de puerta (mna/jfet.py)
+                from academic_core.domain.circuits.circuits.spice_modelos import VT_JFET_TNOM
+                texto += f" IS={b('Is')}"
+                if b("N") != 1:
+                    aviso = (f"{comp.ref}: N = {b('N')} en las uniones de puerta: ngspice no tiene "
+                             "N en el JFET (usa 1) y el punto de trabajo diferirá")
+                elif abs(b("Vt") - VT_JFET_TNOM) > VT_JFET_TNOM * Decimal("1e-9"):
+                    aviso = (f"{comp.ref}: Vt = {b('Vt')} V en las uniones de puerta no es el de "
+                             f"ngspice a 27 °C ({VT_JFET_TNOM:.10g} V); el punto de trabajo diferirá")
             tipo = "NJF" if str(pr.get("polarity", "NCHAN")).upper() == "NCHAN" else "PJF"
         else:
             return None
@@ -1452,8 +1525,11 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
 
 
 #: parámetro del motor → clave de la tarjeta `.MODEL` cuando es directa (W = L)
-_CLAVE_SPICE = {"D": {"Is": "IS", "n": "N"},
-                "Q": {"Is": "IS", "Bf": "BF", "Br": "BR", "Nf": "NF", "Nr": "NR"},
+_CLAVE_SPICE = {"D": {"Is": "IS", "n": "N", "Ikf": "IKF", "Isr": "ISR", "Nr": "NR",
+                      "Vj": "VJ", "M": "M"},
+                "Q": {"Is": "IS", "Bf": "BF", "Br": "BR", "Nf": "NF", "Nr": "NR",
+                      "Vaf": "VAF", "Var": "VAR", "Ikf": "IKF", "Ikr": "IKR", "Ise": "ISE",
+                      "Ne": "NE", "Isc": "ISC", "Nc": "NC"},
                 "M": {"Kp": "KP", "Vto": "VTO", "Lambda": "LAMBDA", "Phi": "PHI",
                       "Gamma": "GAMMA"}}
 

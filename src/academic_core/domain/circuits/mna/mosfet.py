@@ -7,7 +7,12 @@ netlist. There is no implicit bulk.
 Model parameters (via ``Component.parameters``, all required, no defaults):
     - polarity: "NMOS" | "PMOS" (string)
     - Kp: transconductance parameter (Quantity in A/V^2, > 0)
-    - Vto: zero-bias threshold voltage magnitude (Quantity in volts, > 0)
+    - Vto: zero-bias threshold voltage in polarity-normalised coordinates
+      (Quantity in volts, finite): ``VGS`` of an NMOS, ``VSG`` of a PMOS.
+      ``Vto > 0`` is an enhancement device; ``Vto <= 0`` a depletion one
+      (2026-12-08: before, Level 1 required ``Vto > 0``). The SPICE ``VTO``
+      maps as ``Vto = VTO`` (NMOS) and ``Vto = -VTO`` (PMOS); for every
+      enhancement device that is ``|VTO|``, as before. EKV still needs > 0.
     - Lambda: channel-length modulation (Quantity in 1/V, >= 0;
       ``Lambda = 0`` honestly disables it, giving infinite output resistance)
     - Phi: surface potential (Quantity in volts, >= 0)
@@ -112,7 +117,7 @@ class MOSParams:
 
     polarity: str  # "NMOS" | "PMOS"
     Kp: Decimal    # A/V^2, > 0
-    Vto: Decimal   # V, > 0 (magnitude)
+    Vto: Decimal   # V, polarity-normalised; > 0 enhancement, <= 0 depletion
     Lambda: Decimal  # 1/V, >= 0
     Phi: Decimal   # V, >= 0
     Gamma: Decimal  # sqrt(V) magnitude, dimensionless, >= 0
@@ -164,7 +169,9 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         PARAM_GAMMA: DIMENSIONLESS,
     }
     # (param, strictly-positive?): Lambda/Phi/Gamma admit exact zero.
-    strict = {PARAM_KP: True, PARAM_VTO: True, PARAM_LAMBDA: False,
+    # Vto (polarity-normalised threshold) admits any finite sign: depletion
+    # devices have Vto <= 0 (2026-12-08). ``None`` = no sign restriction.
+    strict = {PARAM_KP: True, PARAM_VTO: None, PARAM_LAMBDA: False,
               PARAM_PHI: False, PARAM_GAMMA: False}
     base: dict[str, Decimal] = {}
     for key, dim in expected_dims.items():
@@ -182,11 +189,13 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
             raise InvalidCircuitError(
                 f"{comp.ref}: MOSFET parameter {key!r} is non-finite "
                 f"({raw.format()})")
-        if strict[key] and val <= 0:
+        if strict[key] is None:
+            pass
+        elif strict[key] and val <= 0:
             raise InvalidCircuitError(
                 f"{comp.ref}: MOSFET parameter {key!r} must be > 0, "
                 f"got {raw.format()}")
-        if not strict[key] and val < 0:
+        elif not strict[key] and val < 0:
             raise InvalidCircuitError(
                 f"{comp.ref}: MOSFET parameter {key!r} must be >= 0, "
                 f"got {raw.format()}")

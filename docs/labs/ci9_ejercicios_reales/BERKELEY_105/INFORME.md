@@ -7,14 +7,15 @@ Fecha: 2026-12-08 · Colección: BERKELEY_105 · 10 casos intentados (máximo pe
 | Estado | Nº | Casos |
 |---|---|---|
 | En alcance (intentados) | 10 | BERKELEY-105-01 … BERKELEY-105-10 |
-| Coincide | 1 | 06 |
+| Coincide | 2 | 06, 09 |
 | Discrepa | 0 | — |
-| Parcial | 6 | 01, 02, 05, 08, 09, 10 |
+| Parcial | 5 | 01, 02, 05, 08, 10 |
 | No soportado | 3 | 03, 04, 07 |
 | Excluido (fuera de los 10) | — | ver abajo |
 
-Solo el caso 06 cuenta como resuelto por el motor. Este conjunto valida únicamente ese
-ejercicio, no el motor en general.
+Revisión del 2026-12-10: 09 pasa a coincide (`calc_bjt_desde_gm`) y 06 tiene por fin prueba con su id
+(`tests/test_circuits_berkeley_105_oficial.py`). Solo 06 y 09 cuentan como resueltos por el motor. Este
+conjunto valida únicamente esos ejercicios, no el motor en general.
 
 ## Fuentes usadas
 

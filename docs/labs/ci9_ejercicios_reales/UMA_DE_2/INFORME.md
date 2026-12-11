@@ -11,10 +11,10 @@ Rango de esta pasada: exámenes 7 a 11 (págs. 61-98). Fecha: 2026-12-07, reejec
 |---|---|
 | Casos intentados en esta pasada (máx. 15) | **11** (10 ejercicios del rango + 1 revisión) |
 | En alcance (con enunciado, datos y respuesta oficial transcritos) | 10 |
-| **coincide** | **1** en alcance (UMA-13) + **1** revisión (UMA-21) |
+| **coincide** | **10** en alcance (UMA-13; UMA-14, 15, 17, 19, 20 desde el 2026-12-08; UMA-11, 12, 16 y 18 desde el 2026-12-09) + **1** revisión (UMA-21) |
 | **discrepa** | **0** |
-| **parcial** | **0** |
-| **no soportado** | **9** (UMA-11, 12, 14, 15, 16, 17, 18, 19, 20) |
+| **parcial** | **0** (UMA-16 y 18 lo fueron hasta el 2026-12-09: faltaba la función lógica) |
+| **no soportado** | **0** |
 | **excluido** | 0 |
 
 Los problemas de teoría (semiconductor intrínseco/extrínseco, familias lógicas, MOS de
@@ -22,6 +22,23 @@ puerta flotante, RAM, memorias, curvas del BJT, bandas de energía...) no son ma
 calculables y no se cuentan como casos: se citan en el índice. Un conjunto que coincide
 valida solo esos ejercicios, con los modelos transcritos: no prueba la corrección general
 del motor.
+
+**Revisión 2026-12-08:** con `tramos_bjt` (BJT a tramos + diodos `Vγ`, característica de
+transferencia exacta y `niveles_logicos`), UMA-15, UMA-17 y UMA-20 pasan a **coincide** y
+UMA-11 a **parcial** (`PCC = 12 mW` sigue sin soporte). Prueba en
+`tests/test_circuits_tramos_bjt_oficial.py`. El mismo día, con MOS de nivel 1 resueltos junto a
+diodos `Vγ`, UMA-14 (carga de vaciamiento) y UMA-19 pasan a **coincide** y UMA-16 y 18 a **parcial**; prueba en
+`tests/test_circuits_mos_tramos_oficial.py`.
+
+**Revisión 2026-12-09:** con `inverso_tramos.identifica_parametros` (Newton sobre la
+característica exacta, con búsqueda de la fracción que anula los residuos), UMA-12 pasa a
+**parcial**: `VBEon`, `VCEsat`, `β`, los niveles y `NM` coinciden exactos; `RC` para
+`PCC = 3 mW` sigue sin soporte. Prueba en `tests/test_circuits_inverso_oficial.py`. El mismo día,
+con la definición de consumo estático de la solución (potencia de `VCC` con la salida a 0 lógico) en
+`consumo_estatico`, UMA-11 (`PCC = 12 mW`) y UMA-12 (c) (`RC = 2.9 kΩ`) pasan a **coincide**.
+Después, con `tramos_bjt.tabla_verdad` (resuelve cada combinación de entradas y nombra la función
+si es una de las estándar; lógica positiva con los dos niveles de salida, el criterio de la
+solución), UMA-16 y 18 (función **NOR**) pasan a **coincide**.
 
 ## Lo que el motor resolvió
 
@@ -50,7 +67,8 @@ anterior).
 5. **Análisis simbólico por regiones:** no hay API que devuelva la expresión `vo(vi)` ni el
    intervalo de validez por regiones (UMA-15, 17, 20a).
 6. **Resolución inversa:** no hay API que, dados niveles lógicos, márgenes, `TW` y `LS`,
-   deduzca `VBEon`, `VCEsat`, `β` o `RC` (UMA-12).
+   deduzca `VBEon`, `VCEsat`, `β` o `RC` (UMA-12). **Resuelto en parte el 2026-12-09**
+   (`identifica_parametros`: `VBEon`, `VCEsat` y `β`; `RC` por `PCC` no).
 7. **Familias lógicas:** no hay calculadora de niveles lógicos, márgenes de ruido, ancho de
    transición, excursión ni consumo estático (UMA-11, 12).
 

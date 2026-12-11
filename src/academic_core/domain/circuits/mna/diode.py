@@ -41,6 +41,13 @@ from academic_core.domain.circuits.units import (
 PARAM_IS = "Is"
 PARAM_N = "n"
 PARAM_VT = "Vt"
+PARAM_IKF = "Ikf"  # optional (2026-12-10): forward knee current, high injection
+# optional together (2026-12-10): recombination current of ngspice (ISR, NR, VJ, M)
+PARAM_ISR, PARAM_NR, PARAM_VJ, PARAM_M = "Isr", "Nr", "Vj", "M"
+REC_PARAMS = frozenset({PARAM_ISR, PARAM_NR, PARAM_VJ, PARAM_M})
+# optional flag (2026-12-11): ngspice's reverse region, value exactly 1 (on)
+PARAM_REVTAIL = "RevTail"
+OPTIONAL_PARAMS = REC_PARAMS | {PARAM_IKF, PARAM_REVTAIL}
 
 
 @dataclass(frozen=True)
@@ -50,6 +57,101 @@ class DiodeParams:
     Is: Decimal  # ampere, > 0
     n: Decimal  # dimensionless, > 0
     Vt: Decimal  # volt, > 0
+    Ikf: Decimal | None = None  # ampere, > 0; None = no high-injection roll-off
+    Isr: Decimal | None = None  # ampere, > 0; recombination saturation current
+    Nr: Decimal | None = None   # > 0; its emission coefficient
+    Vj: Decimal | None = None   # volt, > 0; junction potential of its voltage factor
+    M: Decimal | None = None    # > 0; grading exponent of its voltage factor
+    RevTail: Decimal | None = None  # 1 = ngspice reverse tail below -3*n*Vt; None = pure exp
+
+
+def _reverse_tail(vd: Decimal, p, ctx) -> tuple[Decimal, Decimal] | None:
+    """(I, dI/dV) of ngspice's reverse region, or None when it does not apply (2026-12-11).
+
+    For V < -3*n*Vt with RevTail: I = -Is*(1 + a^3), a = 3*n*Vt/(e*V), dI/dV = 3*Is*a^3/V.
+    It meets the exponential at -3*n*Vt (both -Is*(1 - e^-3)). Measured on an ngspice 42
+    sweep to 1e-14 relative (tests/test_circuits_spice_diodo_cola_inversa.py).
+    """
+    if p.RevTail is None:
+        return None
+    nvt3 = ctx.multiply(Decimal(3), ctx.multiply(p.n, p.Vt))
+    if vd >= ctx.minus(nvt3):
+        return None
+    a = ctx.divide(nvt3, ctx.multiply(vd, ctx.exp(Decimal(1))))
+    a3 = ctx.multiply(ctx.multiply(a, a), a)
+    return (ctx.minus(ctx.multiply(p.Is, ctx.add(Decimal(1), a3))),
+            ctx.divide(ctx.multiply(ctx.multiply(Decimal(3), p.Is), a3), vd))
+
+
+def _recombination(vd: Decimal, p, ctx) -> tuple[Decimal, Decimal]:
+    """(Irec, dIrec/dV) of ngspice's ISR term, or zeros (2026-12-10).
+
+    Irec = Isr*(exp(V/(Nr*Vt)) - 1) * ((1 - V/Vj)^2 + 0.005)^(M/2), only for
+    V >= -3*n*Vt: below, ngspice switches to its reverse tail without it (a
+    jump of ~Isr there, reproduced on purpose). Identified on ngspice 42 sweeps
+    to 1e-13 relative (tests/test_circuits_spice_diodo_isr.py).
+    """
+    z = Decimal(0)
+    if p.Isr is None or vd < ctx.multiply(Decimal(-3), ctx.multiply(p.n, p.Vt)):
+        return z, z
+    nrvt = ctx.multiply(p.Nr, p.Vt)
+    e = ctx.exp(ctx.divide(vd, nrvt))
+    u = ctx.subtract(Decimal(1), ctx.divide(vd, p.Vj))
+    w = ctx.add(ctx.multiply(u, u), Decimal("0.005"))
+    fac = ctx.power(w, ctx.divide(p.M, Decimal(2)))
+    base = ctx.multiply(p.Isr, ctx.subtract(e, Decimal(1)))
+    dfac = ctx.divide(ctx.minus(ctx.multiply(ctx.multiply(p.M, u), fac)), ctx.multiply(p.Vj, w))
+    i = ctx.multiply(base, fac)
+    g = ctx.add(ctx.multiply(ctx.divide(ctx.multiply(p.Isr, e), nrvt), fac),
+                ctx.multiply(base, dfac))
+    return i, g
+
+
+def _high_injection(ib: Decimal, gb: Decimal, ikf, ctx) -> tuple[Decimal, Decimal]:
+    """(I, dI/dV) with the forward knee: I = Ib/(1 + sqrt(Ib/Ikf)) for Ib > 0.
+
+    dI/dV = gb*(1 + s/2)/(1 + s)^2 with s = sqrt(Ib/Ikf). Ib <= 0 (reverse) is
+    left unchanged, as ngspice applies the knee only to forward current.
+    """
+    if ikf is None or ib <= 0:
+        return ib, gb
+    sq = ctx.sqrt(ctx.divide(ib, ikf))
+    one_s = ctx.add(Decimal(1), sq)
+    i = ctx.divide(ib, one_s)
+    g = ctx.divide(ctx.multiply(gb, ctx.add(Decimal(1), ctx.divide(sq, Decimal(2)))),
+                   ctx.multiply(one_s, one_s))
+    return i, g
+
+
+def _optional_ikf(comp: Component, params: dict) -> Decimal | None:
+    return _optional_positive(comp, params, PARAM_IKF, CURRENT)
+
+
+def _optional_positive(comp: Component, params: dict, key: str, dim) -> Decimal | None:
+    if key not in params:
+        return None
+    raw = params[key]
+    if not isinstance(raw, Quantity) or raw.dimension != dim:
+        raise InvalidCircuitError(f"{comp.ref}: diode parameter {key!r} must be a Quantity "
+                                  f"of dimension {dim}")
+    val = raw.to_base()
+    if not val.is_finite() or val <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: diode parameter {key!r} must be finite and > 0")
+    return val
+
+
+def _optional_fields(comp: Component, params: dict) -> dict:
+    """Validated optional fields (Ikf; Isr, Nr, Vj, M all or none)."""
+    rec = set(params) & REC_PARAMS
+    if rec and rec != REC_PARAMS:
+        raise InvalidCircuitError(f"{comp.ref}: diode parameters Isr, Nr, Vj, M go together, "
+                                  f"got {sorted(rec)}")
+    dims = {PARAM_IKF: CURRENT, PARAM_ISR: CURRENT, PARAM_NR: DIMENSIONLESS,
+            PARAM_VJ: VOLTAGE, PARAM_M: DIMENSIONLESS, PARAM_REVTAIL: DIMENSIONLESS}
+    out = {k: _optional_positive(comp, params, k, d) for k, d in dims.items()}
+    if out[PARAM_REVTAIL] is not None and out[PARAM_REVTAIL] != 1:
+        raise InvalidCircuitError(f"{comp.ref}: diode parameter 'RevTail' must be exactly 1")
+    return out
 
 
 def extract_diode_params(comp: Component) -> DiodeParams:
@@ -64,10 +166,11 @@ def extract_diode_params(comp: Component) -> DiodeParams:
             f"{comp.ref}: extract_diode_params needs a D component, "
             f"got {comp.type!r}")
     params = dict(comp.parameters or {})
-    if set(params) != {PARAM_IS, PARAM_N, PARAM_VT}:
+    if set(params) - OPTIONAL_PARAMS != {PARAM_IS, PARAM_N, PARAM_VT}:
         raise InvalidCircuitError(
             f"{comp.ref}: diode needs exactly parameters "
-            f"{sorted([PARAM_IS, PARAM_N, PARAM_VT])}, got {sorted(params)}")
+            f"{sorted([PARAM_IS, PARAM_N, PARAM_VT])} (plus optional Ikf and Isr/Nr/Vj/M), "
+            f"got {sorted(params)}")
     expected = {PARAM_IS: CURRENT, PARAM_N: DIMENSIONLESS, PARAM_VT: VOLTAGE}
     base: dict[str, Decimal] = {}
     for key in (PARAM_IS, PARAM_N, PARAM_VT):
@@ -90,7 +193,8 @@ def extract_diode_params(comp: Component) -> DiodeParams:
                 f"{comp.ref}: diode parameter {key!r} must be > 0, "
                 f"got {raw.format()}")
         base[key] = val
-    return DiodeParams(Is=base[PARAM_IS], n=base[PARAM_N], Vt=base[PARAM_VT])
+    return DiodeParams(Is=base[PARAM_IS], n=base[PARAM_N], Vt=base[PARAM_VT],
+                       **_optional_fields(comp, params))
 
 
 def shockley_current(vd: Decimal, p: DiodeParams, ctx) -> Decimal:
@@ -100,8 +204,16 @@ def shockley_current(vd: Decimal, p: DiodeParams, ctx) -> Decimal:
     the caller MUST check ``is_finite()``. No clipping is applied.
     """
     try:
+        tail = _reverse_tail(vd, p, ctx)
+        if tail is not None:
+            return tail[0]  # below -3*n*Vt: no recombination term, no knee (ngspice)
         arg = ctx.divide(vd, ctx.multiply(p.n, p.Vt))
-        return ctx.multiply(p.Is, ctx.subtract(ctx.exp(arg), Decimal(1)))
+        ib = ctx.multiply(p.Is, ctx.subtract(ctx.exp(arg), Decimal(1)))
+        if p.Ikf is None and p.Isr is None:
+            return ib
+        # ngspice: the knee acts on diffusion + recombination (fitted, 2026-12-10)
+        ib = ctx.add(ib, _recombination(vd, p, ctx)[0])
+        return _high_injection(ib, Decimal(0), p.Ikf, ctx)[0]
     except (Overflow, InvalidOperation):
         return Decimal("Infinity")
 
@@ -112,9 +224,17 @@ def shockley_conductance(vd: Decimal, p: DiodeParams, ctx) -> Decimal:
     Same overflow contract as :func:`shockley_current`.
     """
     try:
+        tail = _reverse_tail(vd, p, ctx)
+        if tail is not None:
+            return tail[1]
         arg = ctx.divide(vd, ctx.multiply(p.n, p.Vt))
-        return ctx.multiply(
-            ctx.divide(p.Is, ctx.multiply(p.n, p.Vt)), ctx.exp(arg))
+        e = ctx.exp(arg)
+        gb = ctx.multiply(ctx.divide(p.Is, ctx.multiply(p.n, p.Vt)), e)
+        if p.Ikf is None and p.Isr is None:
+            return gb
+        ib = ctx.multiply(p.Is, ctx.subtract(e, Decimal(1)))
+        irec, grec = _recombination(vd, p, ctx)
+        return _high_injection(ctx.add(ib, irec), ctx.add(gb, grec), p.Ikf, ctx)[1]
     except (Overflow, InvalidOperation):
         return Decimal("Infinity")
 
@@ -190,10 +310,18 @@ class DiodeVariantParams:
     nz: Decimal | None = None  # dimensionless, > 0 (ZENER only)
     Iz: Decimal | None = None  # ampere, > 0 (ZENER only)
     Iph: Decimal | None = None  # ampere, >= 0 (PHOTO only)
+    Ikf: Decimal | None = None  # ampere, > 0 (optional, any kind; forward part only)
+    Isr: Decimal | None = None  # optional recombination term (with Nr, Vj, M)
+    Nr: Decimal | None = None
+    Vj: Decimal | None = None
+    M: Decimal | None = None
+    RevTail: Decimal | None = None  # optional ngspice reverse region (1 = on)
 
     def as_shockley(self) -> DiodeParams:
-        """Shared Shockley triple (every kind carries it)."""
-        return DiodeParams(Is=self.Is, n=self.n, Vt=self.Vt)
+        """Shared Shockley triple (every kind carries it), with the optional fields."""
+        return DiodeParams(Is=self.Is, n=self.n, Vt=self.Vt, Ikf=self.Ikf,
+                           Isr=self.Isr, Nr=self.Nr, Vj=self.Vj, M=self.M,
+                           RevTail=self.RevTail)
 
 
 def _validate_base_quantity(comp: Component, key: str, dim) -> Decimal:
@@ -245,10 +373,10 @@ def extract_diode_variant_params(comp: Component) -> DiodeVariantParams:
         want |= {PARAM_VZ, PARAM_NZ, PARAM_IZ}
     elif kind == KIND_PHOTO:
         want |= {PARAM_IPH}
-    if set(params) != want:
+    if set(params) - OPTIONAL_PARAMS != want:
         raise InvalidCircuitError(
             f"{comp.ref}: diode kind {kind} needs exactly parameters "
-            f"{sorted(want)}, got {sorted(params)}")
+            f"{sorted(want)} (plus optional Ikf and Isr/Nr/Vj/M), got {sorted(params)}")
 
     is_v = _validate_base_quantity(comp, PARAM_IS, CURRENT)
     n_v = _validate_base_quantity(comp, PARAM_N, DIMENSIONLESS)
@@ -275,7 +403,8 @@ def extract_diode_variant_params(comp: Component) -> DiodeVariantParams:
                 f"{comp.ref}: photodiode parameter Iph must be >= 0")
 
     return DiodeVariantParams(kind=kind, Is=is_v, n=n_v, Vt=vt_v,
-                              Vz=vz_v, nz=nz_v, Iz=iz_v, Iph=iph_v)
+                              Vz=vz_v, nz=nz_v, Iz=iz_v, Iph=iph_v,
+                              **_optional_fields(comp, params))
 
 
 def variant_current(vd: Decimal, p: DiodeVariantParams, ctx,
@@ -317,6 +446,11 @@ def variant_current(vd: Decimal, p: DiodeVariantParams, ctx,
                 trace.append("zener-breakdown")
             nzv = ctx.multiply(p.nz, p.Vt)
             arg_now = ctx.divide(ctx.minus(ctx.add(vd, p.Vz)), nzv)
+            if p.RevTail is not None:
+                # ngspice (2026-12-11): reverse tail down to -Vz, then only -Iz*e^{-(V+Vz)/(nz*Vt)}
+                if vd >= ctx.minus(p.Vz):
+                    return fwd
+                return ctx.minus(ctx.multiply(p.Iz, ctx.exp(arg_now)))
             arg_ref = ctx.divide(ctx.minus(p.Vz), nzv)
             brk = ctx.multiply(p.Iz, ctx.subtract(ctx.exp(arg_now),
                                                   ctx.exp(arg_ref)))
@@ -345,6 +479,8 @@ def variant_conductance(vd: Decimal, p: DiodeVariantParams, ctx) -> Decimal:
             nzv = ctx.multiply(p.nz, p.Vt)
             arg_now = ctx.divide(ctx.minus(ctx.add(vd, p.Vz)), nzv)
             g_brk = ctx.multiply(ctx.divide(p.Iz, nzv), ctx.exp(arg_now))
+            if p.RevTail is not None:
+                return g_fwd if vd >= ctx.minus(p.Vz) else g_brk
             return ctx.add(g_fwd, g_brk)
         except (Overflow, InvalidOperation):
             return Decimal("Infinity")

@@ -273,7 +273,7 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
                           "rd": 1 / g if g else None, "P": vd * i,
                           "region": "directa" if vd > 0 else "inversa"}
         elif t == "Q":
-            p = extract_bjt_params(c)
+            p = extract_bjt_params(c, allow_rbb=True)  # B = base interna si hay Rbm/Irb
             vc, vb, ve = V(c.pins["C"]), V(c.pins["B"]), V(c.pins["E"])
             ic, ib, ie = bjt_terminal_currents(vc, vb, ve, p, ctx)
             gf, gr = bjt_conductances(vc, vb, ve, p, ctx)
@@ -282,10 +282,25 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
             on_e, on_c = vbe >= UMBRAL_UNION_BJT, vbc >= UMBRAL_UNION_BJT
             region = {(True, False): "activa", (True, True): "saturación",
                       (False, False): "corte", (False, True): "activa inversa"}[(on_e, on_c)]
-            # Ebers-Moll sin Early: gm = dIc/dVbe = gF; rπ = dVbe/dIb = Bf/gF
+            if not p.gummel_poon:
+                # Ebers-Moll sin Early: gm = dIc/dVbe = gF; rπ = dVbe/dIb = Bf/gF
+                gm, rpi, ro = gf, (p.Bf / gf if gf else None), None
+                ro_nota = "Ebers-Moll sin efecto Early: ro infinita"
+            else:
+                # con Gummel-Poon (Vaf, Ikf, Ise…), del jacobiano en el punto: gm = ∂IC/∂VB y 1/rπ = ∂IB/∂VB (VC, VE
+                # fijos ⇒ VCE fija), 1/ro = ∂IC/∂VC (VB, VE fijos ⇒ VBE fija)
+                from academic_core.domain.circuits.mna.bjt import bjt_jacobian
+                jac = bjt_jacobian(vc, vb, ve, p, ctx)
+                if jac is None:
+                    raise InvarianteRota(f"{c.ref}: jacobiano del BJT no finito")
+                gm = jac[0][1]
+                rpi = 1 / jac[1][1] if jac[1][1] else None
+                ro = 1 / jac[0][0] if jac[0][0] else None
+                ro_nota = (f"efecto Early con Vaf = {p.Vaf} V" if p.Vaf is not None
+                           else "Gummel-Poon sin Vaf: ro del jacobiano (sin Early directo)")
             out[c.ref] = {"tipo": "Q", "Ic": ic, "Ib": ib, "Ie": ie, "Vbe": vb - ve,
-                          "Vce": vc - ve, "gm": gf, "rpi": p.Bf / gf if gf else None,
-                          "ro": None, "ro_nota": "Ebers-Moll sin efecto Early: ro infinita",
+                          "Vce": vc - ve, "gm": gm, "rpi": rpi,
+                          "ro": ro, "ro_nota": ro_nota,
                           "P": vc * ic + vb * ib + ve * ie, "region": region,
                           "umbral_region": f"unión conduce si V ≥ {UMBRAL_UNION_BJT} V"}
         elif t == "M":
@@ -331,7 +346,7 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
     óhmica ⇔ Vds < Vov, saturación ⇔ Vds ≥ Vov, y con Vds < 0 (nivel 1)
     las mismas desigualdades con D y S intercambiados (dispositivo simétrico); JFET corte ⇔ Vgs ≤ −Vp,
     óhmica ⇔ Vds < Vgs + Vp, saturación en otro caso (tensiones con el signo
-    de la polaridad)."""
+    de la polaridad; con Vds < 0, D y S intercambiados, como el motor)."""
     from decimal import localcontext
 
     def V(n):
@@ -401,10 +416,15 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
                 s = 1 if p.polarity.upper().startswith("N") else -1
                 vgs = s * (V(c.pins["G"]) - V(c.pins["S"]))
                 vds = s * (V(c.pins["D"]) - V(c.pins["S"]))
+                inv = vds < 0  # 2026-12-10: modo inverso, D y S intercambiados (mna/jfet.py)
+                if inv:
+                    vgs = s * (V(c.pins["G"]) - V(c.pins["D"]))
+                    vds = -vds
                 borde = vgs + p.Vp
                 region = ("corte" if vgs <= -p.Vp else
                           "óhmica (triodo)" if vds < borde else "saturación")
-                texto = (f"Vgs = {vgs:.6g} V {'≤' if vgs <= -p.Vp else '>'} −Vp = {-p.Vp:.6g} V"
+                texto = (("Vds < 0: D y S intercambiados; " if inv else "")
+                         + f"Vgs = {vgs:.6g} V {'≤' if vgs <= -p.Vp else '>'} −Vp = {-p.Vp:.6g} V"
                          + ("" if vgs <= -p.Vp else
                             f", Vds = {vds:.6g} V {'<' if vds < borde else '≥'} "
                             f"Vgs + Vp = {borde:.6g} V"))
@@ -419,10 +439,29 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
     return out
 
 
+def _resistencias_de_base(circuito: Circuit, v: dict) -> dict:
+    """2026-12-11: ref de la R de base en serie de un BJT con Rbm/Irb → rbb en el punto.
+
+    Esa R lleva (V_X − V_B')/rbb, no V/Rb (mna/bjt.py); el resto de resistencias, su valor.
+    """
+    from academic_core.domain.circuits.mna.bjt import base_resistor, bjt_rbb, extract_bjt_params
+    out = {}
+    ctx = Context(prec=50)
+    for c in circuito.components:
+        if c.type.upper() != "Q" or not ({"Rbm", "Irb"} & set(c.parameters or {})):
+            continue
+        p = extract_bjt_params(c, allow_rbb=True)
+        r, _ext, rb = base_resistor(circuito, c)
+        out[r.ref] = bjt_rbb(v.get(c.pins["C"], Decimal(0)), v.get(c.pins["B"], Decimal(0)),
+                             v.get(c.pins["E"], Decimal(0)), p, rb, ctx)[0]
+    return out
+
+
 def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> dict:
     """Ensamblado propio: corriente que **sale** de cada nodo por cada
     elemento (KCL: la suma por nodo debe ser 0)."""
     sale: dict = {}
+    rbb = _resistencias_de_base(circuito, v)
 
     def add(n, i):
         sale[n] = sale.get(n, Decimal(0)) + i
@@ -432,7 +471,7 @@ def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> 
     for c in circuito.components:
         t = c.type.upper()
         if t == "R":
-            i = (V(c.pins["1"]) - V(c.pins["2"])) / c.value.to_base()
+            i = (V(c.pins["1"]) - V(c.pins["2"])) / rbb.get(c.ref, c.value.to_base())
             add(c.pins["1"], i)
             add(c.pins["2"], -i)
         elif t == "I":
@@ -462,10 +501,25 @@ def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> 
             add(c.pins["2"], -i)
         elif t == "C":
             continue      # en continua: C abierto (0 A)
+        elif t == "F":
+            # 2026-12-08: CCCS como la I, con valor ganancia·i(control) (la corriente +→−
+            # por dentro de la V de control); entrega en «+». La usa el BJT a tramos en
+            # activa (tramos_bjt) cuando el circuito tiene además MOS.
+            i = _valor_f(c, ibr)
+            add(c.pins["+"], -i)
+            add(c.pins["-"], i)
         else:
             raise EntradaInvalida(f"{c.ref}: tipo {t!r} no admitido en el OP no lineal "
-                                  f"de CI-6 (R, V, I, C, L, D, Q, M, J)")
+                                  f"de CI-6 (R, V, I, C, L, D, Q, M, J, F)")
     return sale
+
+
+def _valor_f(c, ibr: dict) -> Decimal:
+    """Corriente que entrega una F: ganancia · corriente +→− de su fuente de control."""
+    ctrl = str((c.parameters or {}).get("control_ref", "")).upper()
+    if ctrl not in ibr:
+        raise EntradaInvalida(f"{c.ref}: la fuente de control {ctrl or '?'} no tiene corriente de rama")
+    return c.value.to_base() * ibr[ctrl]
 
 
 def verifica_no_lineal(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> tuple:
@@ -473,14 +527,18 @@ def verifica_no_lineal(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> tup
     gnd = _problema(circuito).ground
     kcl = max((abs(i) for n, i in sale.items() if n != gnd), default=Decimal(0))
     pot = {}
+    rbb = _resistencias_de_base(circuito, v)
     for c in circuito.components:
         t = c.type.upper()
         if t == "R":
-            pot[c.ref] = (v.get(c.pins["1"], 0) - v.get(c.pins["2"], 0)) ** 2 / c.value.to_base()
+            pot[c.ref] = (v.get(c.pins["1"], 0) - v.get(c.pins["2"], 0)) ** 2 \
+                / rbb.get(c.ref, c.value.to_base())
         elif t == "V":
             pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * ibr[c.ref.upper()]
         elif t == "I":
             pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * -c.value.to_base()
+        elif t == "F":
+            pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * -_valor_f(c, ibr)
         elif c.ref in disp:
             pot[c.ref] = disp[c.ref]["P"]
     bruto = sum(abs(p) for p in pot.values()) or Decimal(1)

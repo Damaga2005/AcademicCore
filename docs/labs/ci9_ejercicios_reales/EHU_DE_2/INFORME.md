@@ -36,6 +36,17 @@ revisión de 10 casos (`REVISION.md`) + 5 nuevos (`CATALOGO.md`), 15 casos.
 
 Un conjunto que coincide valida solo esos ejercicios, no el motor en general.
 
+### Acumulado tras la revisión del 2026-12-10 (19 casos únicos)
+
+| Estado | Casos | Ids |
+|---|---|---|
+| coincide | 10 | EHU-SEM-01, EHU-SEM-03, EHU-SEM-06, EHU-SEM-09, EHU-DIO-01, EHU-DIO-02, EHU-DIO-02b, EHU-DIO-05, EHU-DIO-10, EHU-DIO-12 |
+| discrepa | 4 | EHU-SEM-02, EHU-DIO-13, EHU-FET-01, EHU-BJT-06 (una cifra cada uno) |
+| parcial | 4 | EHU-SEM-04, EHU-FET-05, EHU-SEM-13, EHU-BJT-12 |
+| no soportado | 1 | EHU-DIO-16 |
+
+Pruebas: `tests/test_circuits_ehu_de_oficial.py`, `tests/test_circuits_dispositivos_inversos_oficial.py` y `tests/test_circuits_dopado_inverso_oficial.py`. Detalle de los 14 primeros en `EHU_DE/CATALOGO.md`. Las carencias 1 y 3-6 de la lista siguiente están cubiertas desde el 2026-12-10 (la 2 solo en parte: `ρ → N` sí; `µp` de gráficas, no).
+
 ## Carencias que dejan casos sin resolver (documentadas, no implementadas aquí)
 
 1. **Generación-recombinación en volumen y en superficie**: no hay calculadora del

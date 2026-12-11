@@ -84,6 +84,8 @@ Reglas para usar esta sección:
 
 ### Señales y sistemas
 
+> **Auditoría 2026-12-11:** código, cobertura, fachada, UI y continuidad UPC documentados en [`docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md`](../labs/SIGNALS_LAB_AUDIT_2026-12-11.md). TRS es *Tractament del Senyal* (230918); 230914 es *Probabilitat i Processos Estocàstics*. Los estados no se consideran certificados sin ejecución y evidencia.
+
 | Qué | Dónde | Estado según el documento |
 |---|---|---|
 | Especificación | `docs/labs/SIGNALS_LAB.md` (fases SG-0 a SG-17 en §30, riesgos §31, propuestas §33, casos de examen §22) | «Implementado; recuento y certificación pendientes de reconciliar» (91/91 histórico de 2026-10-16) |

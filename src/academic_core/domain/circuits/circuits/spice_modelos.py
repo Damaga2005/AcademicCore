@@ -10,18 +10,29 @@ Qué se hace, dispositivo por dispositivo (convención y valores por defecto
 de **ngspice**, que es el oráculo del laboratorio):
 
 * **D** — `Is = IS·AREA`, `n = N`, `Vt = k·TNOM/q` con `TNOM = 27 °C`.
-  `RS` entra como resistencia en serie (`RS/AREA`) con un nodo interno.
+  `RS` entra como resistencia en serie (`RS/AREA`) con un nodo interno. Desde
+  2026-12-10 la ruptura (`BV`, `IBV`, `NBV`) pasa a la variante ZENER del motor
+  con el `xbv` de ngspice (ver `_ruptura`).
 * **Q** (`NPN`/`PNP`) — Ebers-Moll del motor: `Is = IS·AREA`, `Bf = BF`,
   `Br = BR`, `Nf = NF`, `Nr = NR`, `Vt` como arriba. `RB`, `RC`, `RE` en
-  serie (divididas por `AREA`). Con `VAF`, `IKF`, `ISE`… fuera de sus
-  valores por defecto el punto de trabajo de ngspice (Gummel-Poon) **no es**
-  el del motor: se avisa.
+  serie (divididas por `AREA`). Desde 2026-12-10 entra también la parte de
+  continua de Gummel-Poon: `VAF` (`VA`), `VAR` (`VB`), `IKF` (`IK`), `IKR`
+  (`0` = infinito, como en ngspice), `ISE`/`NE` e `ISC`/`NC` (con los defectos
+  de ngspice `NE = 1,5`, `NC = 2`; `ISE`, `ISC`, `IKF`, `IKR` escalan con
+  `AREA`). Desde 2026-12-11, en la importación de netlists, `RBM` (y `IRB`) con
+  `RB > 0` entran como `Rbm = RBM/AREA` e `Irb = IRB·AREA`: el motor de continua
+  modula la `R` de base en serie como ngspice (`mna/bjt.py`). En la de `.lib`
+  (sin resistencias en serie) se sigue avisando.
 * **M** (`NMOS`/`PMOS`, `LEVEL=1`) — `Kp = KP·W/L` (Shichman-Hodges, con
-  `W`/`L` de la instancia; ngspice usa `W = L = 100 µm` si faltan), `Vto =
-  |VTO|`, `Lambda`, `Phi`, `Gamma` directos. Un MOS de vaciamiento (`VTO`
-  con el signo contrario) se rechaza: el motor exige `Vto > 0`.
+  `W`/`L` de la instancia; ngspice usa `W = L = 100 µm` si faltan), `Vto`
+  normalizado a la polaridad (`VTO` del NMOS, `−VTO` del PMOS: `|VTO|` en los
+  de acumulación), `Lambda`, `Phi`, `Gamma` directos. Desde 2026-12-08 un MOS
+  de vaciamiento (`VTO` con el signo contrario) entra con `Vto ≤ 0`. Desde
+  2026-12-10 `LD` da `L − 2·LD` en `Kp`, y `RD`/`RS` (o `RSH·NRD`/`RSH·NRS`)
+  entran en serie; `WD` no cambia la continua del nivel 1 (medido con ngspice).
 * **J** (`NJF`/`PJF`) — `Idss = BETA·VTO²·AREA`, `Vp = |VTO|`, `Lambda`;
-  `RD`, `RS` en serie.
+  `RD`, `RS` en serie. Desde 2026-12-10, `B ≠ 1` (con `PB`) da el JFET de
+  Sydney de ngspice (`B`, `Pb` del motor).
 
 Todo parámetro que no se usa queda nombrado en un aviso; los que cambian el
 punto de trabajo DC se distinguen de los que solo afectan a la dinámica o
@@ -38,14 +49,22 @@ from academic_core.domain.circuits.circuits.spice_expr import evalua
 from academic_core.domain.circuits.mna.analysis import KP_DIM, LAMBDA_DIM, _unit1
 from academic_core.domain.circuits.units import Quantity, parse_unit
 
-#: constantes exactas del SI (2019) y temperatura nominal de SPICE
-K_BOLTZMANN = Decimal("1.380649e-23")
-Q_ELECTRON = Decimal("1.602176634e-19")
+#: constantes de ngspice 42 (CODATA 2014) y temperatura nominal de SPICE.
+#: 2026-12-10: antes eran las exactas del SI 2019. Pero ngspice usa las de 2014: invirtiendo
+#: I = IS·(e^{V/Vt} − 1) con V e I impresos con 15 cifras, sale Vt = 0,02586491700 V en el
+#: diodo y en las uniones del JFET (tests/test_circuits_spice_jfet_puerta.py,
+#: tests/test_circuits_spice_diodo_ikf.py). La diferencia relativa (3,4e-7) daba el residuo de
+#: ~3e-7 V que antes se atribuía a GMIN. Esto solo afecta a la importación que imita a ngspice;
+#: la física del laboratorio sigue con el SI 2019.
+K_BOLTZMANN = Decimal("1.38064852e-23")
+Q_ELECTRON = Decimal("1.6021766208e-19")
 TNOM_K = Decimal("300.15")
 
 with localcontext() as _ctx:
     _ctx.prec = 50
     VT_TNOM = K_BOLTZMANN * TNOM_K / Q_ELECTRON
+    #: Vt de las uniones de puerta del JFET en ngspice 42: el mismo que VT_TNOM (medido)
+    VT_JFET_TNOM = VT_TNOM
 
 #: tipo de `.MODEL` → (letra del elemento, polaridad del motor)
 TIPOS = {"D": ("D", None), "NPN": ("Q", "NPN"), "PNP": ("Q", "PNP"),
@@ -58,20 +77,30 @@ DEFECTOS = {
     "Q": {"IS": "1e-16", "BF": "100", "BR": "1", "NF": "1", "NR": "1",
           "RB": "0", "RC": "0", "RE": "0"},
     "M": {"KP": "2e-5", "VTO": "0", "LAMBDA": "0", "PHI": "0.6", "GAMMA": "0",
-          "LEVEL": "1"},
-    "J": {"BETA": "1e-4", "VTO": "-2", "LAMBDA": "0", "RD": "0", "RS": "0"},
+          "LEVEL": "1", "LD": "0", "RD": "0", "RS": "0", "RSH": "0"},
+    "J": {"BETA": "1e-4", "VTO": "-2", "LAMBDA": "0", "RD": "0", "RS": "0",
+          "IS": "1e-14"},
 }
 
 #: parámetros que, fuera de su valor por defecto, cambian el punto DC de ngspice
 #: y el motor no modela (se avisa de que el DC diferirá)
 CAMBIAN_DC = {
-    "D": {"BV": None, "IBV": None, "ISR": "0", "IKF": None, "NBV": None},
-    "Q": {"VAF": None, "VA": None, "VAR": None, "VB": None, "IKF": None,
-          "IK": None, "IKR": None, "ISE": "0", "ISC": "0", "NE": None,
-          "NC": None, "IRB": None, "RBM": None},
-    "M": {"LD": "0", "WD": "0", "RD": "0", "RS": "0", "RSH": "0"},
-    "J": {"B": "1", "IS": None},
+    "D": {},
+    "Q": {"IRB": None, "RBM": None},
+    "M": {},
+    "J": {},
 }
+
+#: tensión de Early directa de ngspice (alias): 0 o ausente = infinito (sin Early)
+EARLY = ("VAF", "VA")
+
+#: parte de continua de Gummel-Poon que el motor modela (2026-12-10): parámetro del
+#: motor → (claves de ngspice, alias incluidos; ¿escala con AREA?; unidad). Para
+#: VAF/VAR/IKF/IKR, 0 o ausente = infinito (no se pasa al motor)
+GUMMEL_POON = {"Vaf": (("VAF", "VA"), False, "V"), "Var": (("VAR", "VB"), False, "V"),
+               "Ikf": (("IKF", "IK"), True, "A"), "Ikr": (("IKR",), True, "A"),
+               "Ise": (("ISE",), True, "A"), "Isc": (("ISC",), True, "A")}
+GP_CLAVES = frozenset(k for claves, _a, _u in GUMMEL_POON.values() for k in claves) | {"NE", "NC"}
 
 #: parámetros que piden lo que el motor no sabe derivar: se rechaza el modelo
 RECHAZA = {"M": ("U0", "UO", "TOX", "NSUB", "NSS", "TPG")}
@@ -95,10 +124,15 @@ SIN_EFECTO_DC = {
           "CJSW", "MJSW", "VPK", "IAVE", "IPK", "MFG", "TYPE", "DIOLEV"),
     "Q": ("CJE", "VJE", "PE", "MJE", "ME", "CJC", "VJC", "PC", "MJC", "MC", "XCJC", "CJS",
           "CCS", "VJS", "PS", "MJS", "MS", "TF", "XTF", "VTF", "ITF", "PTF", "TR", "EG",
-          "XTB", "XTI", "KF", "AF", "FC", "TNOM", "VCEO", "ICRATING", "MFG", "TYPE", "SUBS"),
+          "XTB", "XTI", "KF", "AF", "FC", "TNOM", "VCEO", "ICRATING", "MFG", "TYPE", "SUBS",
+          # 2026-12-11: térmicos de RB/RC/RE/RBM; a TNOM no cambian nada (con .temp, sí entran)
+          "TRB1", "TRB", "TRB2", "TRC1", "TRC", "TRC2", "TRE1", "TRE", "TRE2", "TRM1", "TRM2"),
     "M": ("CGSO", "CGDO", "CGBO", "CBD", "CBS", "CJ", "MJ", "CJSW", "MJSW", "PB", "FC",
-          "KF", "AF", "TNOM", "IS", "JS", "MFG", "TYPE"),
-    "J": ("CGS", "CGD", "PB", "FC", "M", "KF", "AF", "TNOM", "VTOTC", "BETATCE", "XTI",
+          "KF", "AF", "TNOM", "IS", "JS", "MFG", "TYPE",
+          # WD: el nivel 1 de ngspice no lo usa en continua (medido con ngspice 42, 2026-12-10)
+          "WD"),
+    "J": ("CGS", "CGD", "PB", "FC", "M", "KF", "AF", "TNOM", "VTOTC", "BETATCE", "XTI", "EG",
+          "TCV", "BEX",
           "MFG", "TYPE"),
 }
 
@@ -119,7 +153,8 @@ def _q(v: Decimal, unidad: str) -> Quantity:
 
 
 def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
-           entorno: dict | None = None) -> tuple[dict, dict, list]:
+           entorno: dict | None = None, temp_c: Decimal | None = None,
+           modula_base: bool = False) -> tuple[dict, dict, list]:
     """Parámetros del motor para un elemento con su `.MODEL`.
 
     `modelo` es `{"tipo": "NPN", "params": {"BF": "200", …}}`; `instancia`,
@@ -127,6 +162,16 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     "W": "10u", "L": "1u"}`). Devuelve `(parametros, series, avisos)`:
     `series` es `{pin: resistencia en Ω}` para las resistencias parásitas
     que hay que poner entre el pin y el dispositivo.
+
+    `temp_c` (°C, de `.temp`; 2026-12-10): la temperatura de simulación. Si
+    difiere de `TNOM`, ver `_a_temperatura` (D, Q, M de nivel 1, J sin coeficientes).
+
+    `modula_base` (2026-12-11; lo pasa la importación de netlists, que crea la R de base en
+    serie): con `RB > 0` y `RBM` dado, el BJT recibe `Rbm = RBM/AREA` e `Irb = IRB·AREA`
+    (si `IRB > 0`) y el motor de continua modula esa R (`mna/bjt.py`). Sin `RBM`, `IRB` no
+    cambia nada en ngspice (rbb = RB) y con `RB = 0` tampoco (medido con ngspice 42). Sin
+    `modula_base` (la importación de `.lib`, que no crea resistencias en serie) se avisa como
+    antes.
     """
     entorno = entorno or {}
     tipo = modelo["tipo"].upper()
@@ -149,16 +194,34 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     p = dict(DEFECTOS[letra])
     p.update(crudos)
     val = {k: _num(v, entorno, f"{ref}.{k}") for k, v in p.items()
-           if k in DEFECTOS[letra] or k in CAMBIAN_DC[letra]}
+           if k in DEFECTOS[letra] or k in CAMBIAN_DC[letra]
+           or (letra == "Q" and k in GP_CLAVES)}
     area = _num(instancia.get("AREA", "1"), entorno, f"{ref}.AREA")
     if area <= 0:
         raise EntradaInvalida(f"{ref}: AREA tiene que ser > 0")
     avisos: list[str] = []
     for k, defecto in CAMBIAN_DC[letra].items():
+        if modula_base and letra == "Q" and k in ("IRB", "RBM"):
+            continue                      # entran en el motor (abajo)
         if k in crudos and (defecto is None or val[k] != Decimal(defecto)):
             avisos.append(f"{ref}: {k} = {crudos[k]} cambia el punto de trabajo de "
                           "ngspice y el motor del laboratorio no lo modela")
     usados = set(DEFECTOS[letra]) | set(CAMBIAN_DC[letra])
+    if temp_c is not None:   # coeficientes de las resistencias en serie (2026-12-11)
+        usados |= {k for ks in TR_SERIE.get(letra, {}).values() for grupo in ks for k in grupo}
+    if letra == "Q":
+        usados |= GP_CLAVES
+    if letra == "D":
+        usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR"}
+        if "ISR" in crudos and _num(crudos["ISR"], entorno, f"{ref}.ISR") != 0:
+            usados |= {"VJ", "PB", "M", "MJ"}  # entran en el factor de tensión de ISR
+    if letra == "J":  # B (y PB si B ≠ 1): JFET de Sydney, 2026-12-10
+        usados |= {"B", "N"}
+        if "N" in crudos:
+            avisos.append(f"{ref}: N: ngspice 42 no tiene N en el JFET (lo ignora); el motor usa "
+                          "emisión 1 en las uniones de puerta, como ngspice")
+        if "B" in crudos and _num(crudos["B"], entorno, f"{ref}.B") != 1:
+            usados |= {"PB"}
     resto = sorted(k for k in crudos if k not in usados)
     desconocidos = [k for k in resto if k not in SIN_EFECTO_DC.get(letra, ())]
     resto = [k for k in resto if k not in desconocidos]
@@ -173,17 +236,76 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
         ctx.prec = 50
         if letra == "D":
             params = {"Is": _q(val["IS"] * area, "A"), "n": _q(val["N"], "1"),
-                      "Vt": _q(VT_TNOM, "V")}
+                      "Vt": _q(VT_TNOM, "V"),
+                      # 2026-12-11: región inversa de ngspice (cola cúbica bajo −3·N·Vt)
+                      "RevTail": _q(Decimal(1), "1")}
             if val["RS"]:
                 series["A"] = val["RS"] / area
+            # 2026-12-10: rodilla de alta inyección (IKF, alias IK; por AREA; 0 = sin rodilla)
+            ikfs = [_num(crudos[k], entorno, f"{ref}.{k}") for k in ("IKF", "IK") if k in crudos]
+            if len(ikfs) == 2 and ikfs[0] != ikfs[1]:
+                raise EntradaInvalida(f"{ref}: IKF/IK (alias) con valores distintos")
+            if ikfs and ikfs[0] < 0:
+                raise EntradaInvalida(f"{ref}: IKF = {ikfs[0]} < 0")
+            if ikfs and ikfs[0] > 0:
+                params["Ikf"] = _q(ikfs[0] * area, "A")
+            # 2026-12-10: recombinación (ISR por AREA, NR; con VJ/PB y M/MJ de su factor de
+            # tensión). 0 = sin término, como ngspice
+            isr = _num(crudos.get("ISR", "0"), entorno, f"{ref}.ISR")
+            if isr < 0:
+                raise EntradaInvalida(f"{ref}: ISR = {isr} < 0")
+            if isr > 0:
+                rec = {}
+                for motor, claves, dflt in (("Nr", ("NR",), "2"), ("Vj", ("VJ", "PB"), "1"),
+                                            ("M", ("M", "MJ"), "0.5")):
+                    vals = [_num(crudos[k], entorno, f"{ref}.{k}") for k in claves if k in crudos]
+                    if len(vals) == 2 and vals[0] != vals[1]:
+                        raise EntradaInvalida(f"{ref}: {'/'.join(claves)} (alias) con valores distintos")
+                    v = vals[0] if vals else Decimal(dflt)
+                    if v <= 0:
+                        raise EntradaInvalida(f"{ref}: {claves[0]} = {v} ≤ 0 con ISR")
+                    rec[motor] = v
+                params.update({"Isr": _q(isr * area, "A"), "Nr": _q(rec["Nr"], "1"),
+                               "Vj": _q(rec["Vj"], "V"), "M": _q(rec["M"], "1")})
         elif letra == "Q":
             params = {"polarity": polaridad, "Is": _q(val["IS"] * area, "A"),
                       "Bf": _q(val["BF"], "1"), "Br": _q(val["BR"], "1"),
                       "Nf": _q(val["NF"], "1"), "Nr": _q(val["NR"], "1"),
                       "Vt": _q(VT_TNOM, "V")}
+            for motor, (claves, escala, unidad) in GUMMEL_POON.items():
+                vals = [val[k] for k in claves if k in val]
+                if len(vals) > 1 and vals[0] != vals[1]:
+                    raise EntradaInvalida(f"{ref}: {'/'.join(claves)} (alias) con valores distintos")
+                if vals and vals[0] < 0:
+                    raise EntradaInvalida(f"{ref}: {claves[0]} = {vals[0]} < 0")
+                if vals and vals[0] > 0:
+                    params[motor] = _q(vals[0] * area if escala else vals[0], unidad)
+            for sat, motor_n, ideal, defecto in (("Ise", "Ne", "NE", "1.5"), ("Isc", "Nc", "NC", "2")):
+                n = val.get(ideal, Decimal(defecto))
+                if n <= 0:
+                    raise EntradaInvalida(f"{ref}: {ideal} = {n} ≤ 0")
+                if sat in params:
+                    params[motor_n] = _q(n, "1")
             for pin, k in (("B", "RB"), ("C", "RC"), ("E", "RE")):
                 if val[k]:
                     series[pin] = val[k] / area
+            if modula_base and ({"RBM", "IRB"} & set(crudos)) and not val["RB"]:
+                avisos.append(f"{ref}: RBM/IRB sin RB: sin base interna, ngspice no los usa "
+                              "(no cambian el punto de trabajo)")
+            elif modula_base and "IRB" in crudos and "RBM" not in crudos:
+                avisos.append(f"{ref}: IRB sin RBM: ngspice toma RBM = RB y la resistencia de "
+                              "base queda constante (no cambia el punto de trabajo)")
+            if modula_base and "RBM" in crudos and val["RB"]:
+                # 2026-12-11: resistencia de base modulada (ngspice: rbpr = RBM/AREA,
+                # xjrb = IRB·AREA; IRB = 0 es «sin IRB»)
+                if val["RBM"] < 0:
+                    raise EntradaInvalida(f"{ref}: RBM = {val['RBM']} < 0")
+                params["Rbm"] = _q(val["RBM"] / area, "ohm")
+                irb = val.get("IRB", Decimal(0)) if "IRB" in crudos else Decimal(0)
+                if irb < 0:
+                    raise EntradaInvalida(f"{ref}: IRB = {irb} < 0")
+                if irb > 0:
+                    params["Irb"] = _q(irb * area, "A")
         elif letra == "M":
             if val["LEVEL"] != 1:
                 raise EntradaInvalida(f"{ref}: LEVEL={crudos.get('LEVEL')} fuera de B.6 "
@@ -192,14 +314,28 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             l_ = _num(instancia.get("L", "100u"), entorno, f"{ref}.L")
             if w <= 0 or l_ <= 0:
                 raise EntradaInvalida(f"{ref}: W y L tienen que ser > 0")
-            vto = val["VTO"]
+            # umbral normalizado a la polaridad: VTO del NMOS, −VTO del PMOS; > 0 es de
+            # acumulación (|VTO|, como antes) y ≤ 0 de vaciamiento (admitido desde 2026-12-08)
             signo = 1 if polaridad == "NMOS" else -1
-            if vto * signo <= 0:
-                raise EntradaInvalida(
-                    f"{ref}: VTO = {crudos.get('VTO', DEFECTOS['M']['VTO'])} es de un MOS "
-                    "de vaciamiento (o nulo): el motor exige umbral de acumulación > 0")
-            params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / l_, "A/V^2"),
-                      "Vto": _q(abs(vto), "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
+            # 2026-12-10: L efectiva L − 2·LD (difusión lateral), como el nivel 1 de ngspice
+            leff = l_ - 2 * val["LD"]
+            if leff <= 0:
+                raise EntradaInvalida(f"{ref}: L − 2·LD = {leff} ≤ 0")
+            # RD/RS de la tarjeta; si no se dan, RSH·NRD y RSH·NRS (cuadrados de la instancia,
+            # 1 por defecto), como ngspice
+            for pin, k, nsq in (("D", "RD", "NRD"), ("S", "RS", "NRS")):
+                if k in crudos:
+                    rr = val[k]
+                elif val["RSH"]:
+                    rr = val["RSH"] * _num(instancia.get(nsq, "1"), entorno, f"{ref}.{nsq}")
+                else:
+                    rr = Decimal(0)
+                if rr < 0:
+                    raise EntradaInvalida(f"{ref}: resistencia serie {k} = {rr} < 0")
+                if rr:
+                    series[pin] = rr
+            params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / leff, "A/V^2"),
+                      "Vto": _q(signo * val["VTO"], "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
                       "Phi": _q(val["PHI"], "V"), "Gamma": _q(val["GAMMA"], "1")}
         else:  # J
             vto = val["VTO"]
@@ -209,10 +345,276 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             params = {"polarity": polaridad,
                       "Idss": _q(val["BETA"] * vto * vto * area, "A"),
                       "Vp": _q(-vto, "V"), "Lambda": _q(val["LAMBDA"], "1/V")}
+            # 2026-12-10: B de la cola de dopado (modelo de Sydney de ngspice), con PB
+            b_ = _num(crudos.get("B", "1"), entorno, f"{ref}.B")
+            if b_ <= 0:
+                raise EntradaInvalida(f"{ref}: B = {b_} ≤ 0")
+            if b_ != 1:
+                pb = _num(crudos.get("PB", "1"), entorno, f"{ref}.PB")
+                if pb <= 0:
+                    raise EntradaInvalida(f"{ref}: PB = {pb} ≤ 0")
+                params.update({"B": _q(b_, "1"), "Pb": _q(pb, "V")})
+            # 2026-12-10: uniones de puerta (IS·AREA; antes solo se avisaba de IS). ngspice 42
+            # no tiene N en el JFET («unrecognized parameter (n) - ignored»): emisión 1
+            if val["IS"] <= 0:
+                raise EntradaInvalida(f"{ref}: IS del JFET tiene que ser > 0")
+            params.update({"Is": _q(val["IS"] * area, "A"), "N": _q(Decimal(1), "1"),
+                           "Vt": _q(VT_JFET_TNOM, "V")})
             for pin, k in (("D", "RD"), ("S", "RS")):
                 if val[k]:
                     series[pin] = val[k] / area
+    if temp_c is not None:
+        params = _a_temperatura(letra, ref, params, crudos, entorno, Decimal(temp_c), avisos)
+        params, series = _resistencias_a_temperatura(letra, ref, params, series, crudos, entorno,
+                                                     Decimal(temp_c))
+    if letra == "D" and "BV" in crudos:
+        params = _ruptura(ref, params, crudos, entorno, area, avisos)
     return params, series, avisos
+
+
+#: coeficientes térmicos de las resistencias parásitas (2026-12-11): pin (o parámetro del
+#: motor) → (lineal, cuadrático), con sus alias de ngspice
+TR_SERIE = {"D": {"A": (("TRS1", "TRS"), ("TRS2",))},
+            "Q": {"B": (("TRB1", "TRB"), ("TRB2",)), "C": (("TRC1", "TRC"), ("TRC2",)),
+                  "E": (("TRE1", "TRE"), ("TRE2",)), "Rbm": (("TRM1",), ("TRM2",))}}
+
+
+def _resistencias_a_temperatura(letra, ref, params, series, crudos, entorno, temp_c):
+    """R(T) = R·(1 + TR1·ΔT + TR2·ΔT²), ΔT = T − TNOM, en las resistencias en serie (y `Rbm`).
+
+    Medido con ngspice 42 (2026-12-11, `tests/test_circuits_spice_resistencias_temperatura.py`):
+    RS del diodo con TRS1/TRS2; RB, RC, RE y RBM del BJT con TRB, TRC, TRE y TRM. Sin
+    coeficientes (o a TNOM) no cambia nada. Un factor ≤ 0 falla cerrado.
+    """
+    tabla = TR_SERIE.get(letra)
+    if not tabla:
+        return params, series
+    with localcontext() as ctx:
+        ctx.prec = 50
+        dt = temp_c - _num(crudos.get("TNOM", "27"), entorno, f"{ref}.TNOM")
+        if dt == 0:
+            return params, series
+        series, params = dict(series), dict(params)
+        for destino, (lineales, cuadraticos) in tabla.items():
+            coef = []
+            for claves in (lineales, cuadraticos):
+                vals = [_num(crudos[k], entorno, f"{ref}.{k}") for k in claves if k in crudos]
+                if len(vals) == 2 and vals[0] != vals[1]:
+                    raise EntradaInvalida(f"{ref}: {'/'.join(claves)} (alias) con valores distintos")
+                coef.append(vals[0] if vals else Decimal(0))
+            if not any(coef):
+                continue
+            factor = 1 + coef[0] * dt + coef[1] * dt * dt
+            if destino in series:
+                r = series[destino] * factor
+            elif destino in params:
+                r = params[destino].to_base() * factor
+            else:
+                continue
+            if r < 0 or (r == 0 and destino != "Rbm"):
+                raise EntradaInvalida(f"{ref}: resistencia en serie de {destino} ≤ 0 a "
+                                      f"{temp_c} °C (factor térmico {factor})")
+            if destino in series:
+                series[destino] = r
+            else:
+                params[destino] = _q(r, "ohm")
+        return params, series
+
+
+#: claves de la ruptura del diodo que se modelan (2026-12-10)
+RUPTURA = ("BV", "IBV", "NBV")
+
+
+def _ruptura(ref, params, crudos, entorno, area, avisos):
+    """`BV`, `IBV`, `NBV` del diodo → variante ZENER del motor (2026-12-10).
+
+    ngspice (`diotemp.c`) no rompe en `BV`: ajusta `xbv` para que por la ruptura pasen
+    `IBV` (sin `AREA`, medido) en `−BV`, resolviendo ``csat·(exp((BV − xbv)/(NBV·Vt)) − 1 + xbv/Vt) = IBV``
+    por punto fijo, y en `diode load` usa ``−csat·exp(−(xbv + V)/(NBV·Vt))`` por debajo de
+    `−xbv`. La variante ZENER del motor tiene esa forma con ``Vz = xbv``, ``Iz = csat`` y
+    ``nz = NBV``; difiere en del orden de `csat` (fA) cerca de la ruptura. Aquí el punto fijo
+    se lleva a convergencia; ngspice para con `RELTOL·IBV` (con `RELTOL = 1e-3`, `xbv` puede
+    diferir unos µV). Si `IBV < csat·BV/Vt`, ngspice sube `IBV` a ese valor y `xbv = BV`.
+    """
+    with localcontext() as ctx:
+        ctx.prec = 50
+        bv = _num(crudos["BV"], entorno, f"{ref}.BV")
+        if bv <= 0:
+            raise EntradaInvalida(f"{ref}: BV = {bv} ≤ 0")
+        ibv = _num(crudos.get("IBV", "1e-3"), entorno, f"{ref}.IBV")
+        if ibv <= 0:
+            raise EntradaInvalida(f"{ref}: IBV = {ibv} ≤ 0")
+        csat, vt = params["Is"].to_base(), params["Vt"].to_base()
+        nbv = (_num(crudos["NBV"], entorno, f"{ref}.NBV") if "NBV" in crudos
+               else params["n"].to_base())
+        if nbv <= 0:
+            raise EntradaInvalida(f"{ref}: NBV = {nbv} ≤ 0")
+        # IBV NO escala con AREA en ngspice 42 (medido: con IBV·AREA la tensión de ruptura
+        # difería 28 mV con AREA = 3; sin escalar coincide a 1e-8 V)
+        cbv = ibv
+        if cbv < csat * bv / vt:
+            xbv = bv
+            avisos.append(f"{ref}: IBV < IS·BV/Vt: como ngspice, la ruptura empieza en BV")
+        else:
+            xbv = bv - nbv * vt * (1 + cbv / csat).ln()
+            for _ in range(500):
+                nuevo = bv - nbv * vt * (cbv / csat + 1 - xbv / vt).ln()
+                if abs(nuevo - xbv) <= abs(xbv) * Decimal("1e-40"):
+                    xbv = nuevo
+                    break
+                xbv = nuevo
+            else:
+                raise EntradaInvalida(f"{ref}: el ajuste de la ruptura (xbv) no converge")
+        out = dict(params)
+        out.update({"kind": "ZENER", "Vz": _q(xbv, "V"), "nz": _q(nbv, "1"), "Iz": _q(csat, "A")})
+        avisos.append(f"{ref}: ruptura BV = {bv} V con IBV = {cbv} A → zéner del motor con "
+                      f"Vz = {xbv:.9g} V (el xbv de ngspice)")
+        return out
+
+
+#: valores por defecto de ngspice para el escalado con la temperatura
+DEFECTOS_T = {"D": {"EG": "1.11", "XTI": "3", "TNOM": "27"},
+              "Q": {"EG": "1.11", "XTI": "3", "XTB": "0", "TNOM": "27"}}
+
+
+def _a_temperatura(letra, ref, params, crudos, entorno, temp_c, avisos):
+    """Escalado con la temperatura de ngspice (`TLEV = 0`) para D y Q (2026-12-10).
+
+    Con T = temp_c + 273,15 K y Tn = TNOM + 273,15 K, Vt = k·T/q y:
+
+    * D: ``Is(T) = Is·exp((T/Tn − 1)·EG/(N·Vt) + (XTI/N)·ln(T/Tn))``; ISR igual con NR;
+    * Q: ``f = (T/Tn − 1)·EG/Vt + XTI·ln(T/Tn)``, ``b = (T/Tn)^XTB``:
+      ``Is·e^f``, ``Bf·b``, ``Br·b``, ``Ise·e^(f/NE)/b``, ``Isc·e^(f/NC)/b``.
+
+    Lo demás (VAF, IKF, RS…) no cambia, como en ngspice con sus coeficientes
+    térmicos por defecto. M (nivel 1): `_mos_a_temperatura`. J (medido con ngspice 42): VTO + VTOTC·ΔT (o VTO − TCV·ΔT), β·1,01^(BETATCE·ΔT)
+    (o β·(T/Tn)^BEX); en Sydney, F con PB y VTO sin escalar; uniones de puerta como
+    el diodo con N = 1 y `VT_JFET_TNOM·T/Tn`.
+    """
+    with localcontext() as ctx:
+        ctx.prec = 50
+        tk = temp_c + Decimal("273.15")
+        tnom_c = _num(crudos.get("TNOM", "27"), entorno, f"{ref}.TNOM")
+        tn = tnom_c + Decimal("273.15")
+        if tk <= 0:
+            raise EntradaInvalida(f"{ref}: temperatura {temp_c} °C por debajo del cero absoluto")
+        if tk == tn:
+            return params
+        if letra == "M":
+            return _mos_a_temperatura(ref, params, tk, tn, temp_c, tnom_c, avisos)
+        if letra == "J":
+            # canal (2026-12-11, medido con ngspice 42): VTO(T) = VTO + VTOTC·ΔT si se da VTOTC,
+            # si no VTO − TCV·ΔT; β(T) = β·1,01^(BETATCE·ΔT) si se da BETATCE, si no β·(T/Tn)^BEX
+            dt = tk - tn
+            coef = {k: _num(crudos[k], entorno, f"{ref}.{k}")
+                    for k in ("VTOTC", "TCV", "BETATCE", "BEX") if k in crudos}
+            vp0 = params["Vp"].to_base()
+            beta_area = params["Idss"].to_base() / (vp0 * vp0)
+            vto = -vp0 + (coef["VTOTC"] * dt if "VTOTC" in coef else -coef.get("TCV", 0) * dt)
+            if "BETATCE" in coef:
+                beta_area *= Decimal("1.01") ** (coef["BETATCE"] * dt)
+            else:
+                beta_area *= (tk / tn) ** coef.get("BEX", Decimal(0))
+            if vto >= 0:
+                raise EntradaInvalida(f"{ref}: VTO({temp_c} °C) = {vto} ≥ 0: fuera del JFET de B.6")
+            # uniones de puerta como el diodo con N = 1 y el Vt del JFET
+            eg = _num(crudos.get("EG", "1.11"), entorno, f"{ref}.EG")
+            # XTI sin dar no aplica el término (equivale a 0), aunque `showmod` muestre 3:
+            # medido con ngspice 42 a −40, 85 y 150 °C (tests/test_circuits_spice_jfet_puerta.py)
+            xti = _num(crudos.get("XTI", "0"), entorno, f"{ref}.XTI")
+            vt_j = VT_JFET_TNOM * tk / TNOM_K
+            ratio = tk / tn
+            nuevo = dict(params)
+            nuevo["Is"] = _q(params["Is"].to_base()
+                             * ((ratio - 1) * eg / vt_j + xti * ratio.ln()).exp(), "A")
+            nuevo["Vt"] = _q(vt_j, "V")
+            nuevo["Vp"] = _q(-vto, "V")
+            nuevo["Idss"] = _q(beta_area * vto * vto, "A")
+            if "B" in params:
+                # Sydney: ngspice usa en F = (1 − B)/(PB − VTO) el PB y el VTO sin escalar (medido
+                # 2026-12-11: escalar PB como VJ difiere ~1e-2 V; esto coincide ≤ 2e-8 V). El
+                # motor calcula F con Pb + Vp(T), así que se le da Pb' = PB + Vp(TNOM) − Vp(T)
+                pb_eq = params["Pb"].to_base() + vp0 + vto
+                if pb_eq <= 0:
+                    raise EntradaInvalida(f"{ref}: PB + Vp(TNOM) − Vp({temp_c} °C) = {pb_eq} ≤ 0: "
+                                          "el motor no puede representar ese F de Sydney")
+                nuevo["Pb"] = _q(pb_eq, "V")
+            avisos.append(f"{ref}: escalado a {temp_c} °C: Vp = {-vto:.6g} V, "
+                          f"Idss = {beta_area * vto * vto:.6g} A; IS y Vt de las uniones de puerta")
+            return nuevo
+        d = DEFECTOS_T[letra]
+        v = {k: _num(crudos.get(k, dflt), entorno, f"{ref}.{k}") for k, dflt in d.items()}
+        vt = K_BOLTZMANN * tk / Q_ELECTRON
+        ratio = tk / tn
+        lnr = ratio.ln()
+        out = dict(params)
+        out["Vt"] = _q(vt, "V")
+        if letra == "D":
+            n = params["n"].to_base()
+            out["Is"] = _q(params["Is"].to_base() * ((ratio - 1) * v["EG"] / (n * vt)
+                                                    + v["XTI"] / n * lnr).exp(), "A")
+            if "Isr" in params:  # 2026-12-10: como Is con NR; VJ(T) como PHI(T) del MOS
+                nr = params["Nr"].to_base()
+                out["Isr"] = _q(params["Isr"].to_base() * ((ratio - 1) * v["EG"] / (nr * vt)
+                                                          + v["XTI"] / nr * lnr).exp(), "A")
+                ref_t = Decimal("300.15")
+                vjo = (params["Vj"].to_base() - _pbfact(tn)) / (tn / ref_t)
+                tvj = (tk / ref_t) * vjo + _pbfact(tk)
+                if tvj <= 0:
+                    raise EntradaInvalida(f"{ref}: VJ({temp_c} °C) = {tvj} ≤ 0")
+                out["Vj"] = _q(tvj, "V")
+        else:
+            f = (ratio - 1) * v["EG"] / vt + v["XTI"] * lnr
+            b = (v["XTB"] * lnr).exp()
+            out["Is"] = _q(params["Is"].to_base() * f.exp(), "A")
+            out["Bf"] = _q(params["Bf"].to_base() * b, "1")
+            out["Br"] = _q(params["Br"].to_base() * b, "1")
+            for sat, ideal in (("Ise", "Ne"), ("Isc", "Nc")):
+                if sat in params:
+                    out[sat] = _q(params[sat].to_base() * (f / params[ideal].to_base()).exp() / b, "A")
+        avisos.append(f"{ref}: escalado a {temp_c} °C (TNOM = {tnom_c} °C): Vt = {vt:.6g} V, "
+                      f"Is = {out['Is'].to_base():.6g} A")
+        return out
+
+
+def _eg_si(t):
+    """Anchura de la banda prohibida del silicio (eV) a T (K), la de ngspice."""
+    return Decimal("1.16") - Decimal("7.02e-4") * t * t / (t + 1108)
+
+
+def _pbfact(t):
+    """El término `pbfact` de ngspice (potenciales de contacto con Eg(T)) a t kelvin."""
+    ref_t = Decimal("300.15")
+    kb, q = K_BOLTZMANN, Q_ELECTRON
+    arg = -_eg_si(t) / (2 * kb * t) + Decimal("1.1150877") / (kb * 2 * ref_t)
+    return -2 * (kb * t / q) * (Decimal("1.5") * (t / ref_t).ln() + q * arg)
+
+
+def _mos_a_temperatura(ref, params, tk, tn, temp_c, tnom_c, avisos):
+    """MOS de nivel 1 a otra temperatura (`mos1temp.c` de ngspice): KP·(T/Tn)^−1,5,
+    PHI(T) y VTO(T) con la banda prohibida Eg(T) y el potencial de contacto."""
+    ref_t = Decimal("300.15")
+    pbfact = _pbfact
+    pol = params["polarity"]
+    tipo = 1 if pol == "NMOS" else -1
+    kp, vto_m = params["Kp"].to_base(), params["Vto"].to_base()
+    phi, gamma = params["Phi"].to_base(), params["Gamma"].to_base()
+    vto = tipo * vto_m  # VTO con el signo de la tarjeta
+    ratio = tk / tn
+    out = dict(params)
+    out["Kp"] = _q(kp / (ratio * ratio.sqrt()), "A/V^2")
+    phio = (phi - pbfact(tn)) / (tn / ref_t)
+    tphi = (tk / ref_t) * phio + pbfact(tk)
+    if tphi <= 0:
+        raise EntradaInvalida(f"{ref}: PHI({temp_c} °C) = {tphi} ≤ 0")
+    tvbi = vto - tipo * gamma * phi.sqrt() + (_eg_si(tn) - _eg_si(tk)) / 2 + tipo * (tphi - phi) / 2
+    tvto = tvbi + tipo * gamma * tphi.sqrt()
+    out["Vto"] = _q(tipo * tvto, "V")
+    out["Phi"] = _q(tphi, "V")
+    avisos.append(f"{ref}: escalado a {temp_c} °C (TNOM = {tnom_c} °C): Kp, Vto = {tipo * tvto:.6g} V, "
+                  f"Phi = {tphi:.6g} V; sin las uniones de sustrato (IS/JS): por encima de TNOM su "
+                  "fuga crece y ngspice la cuenta (a 150 °C, nA con IS = 1e-14)")
+    return out
 
 
 #: la parte dinámica que el AC de pequeña señal sí simula (`ac/capacidades.py`),
@@ -311,4 +713,5 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
 
 
 __all__ = ["ALIAS_DINAMICA", "CAMBIAN_DC", "DEFECTOS", "DINAMICA", "DINAMICA_NO",
-           "SIN_EFECTO_DC", "SOLO_LTSPICE", "TIPOS", "VT_TNOM", "aplica", "dinamica"]
+           "SIN_EFECTO_DC", "SOLO_LTSPICE", "TIPOS", "VT_JFET_TNOM", "VT_TNOM", "aplica",
+           "dinamica"]

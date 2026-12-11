@@ -1,9 +1,10 @@
-* UMA-DE3-07: UMA DE, Examen 14 (ITIS 07/08 septiembre, 3-9-2008), P2
-* Red transcrita de la Figura 2 y de las ecuaciones de nudos/mallas de la solucion.
-* Rx = 1 kOhm es la respuesta oficial del apartado (a); ese apartado es inverso y el
-* motor no lo resuelve. El apartado (b) se resuelve con este valor.
+* UMA-DE3-07: UMA DE, Examen 14 (ITIS 07/08 septiembre, 3-9-2008), P2 (PDF p. 111; solucion p. 116)
+* Red transcrita de la Figura 2 (revisada con el PDF el 2026-12-09): la rama izquierda es un hilo
+* (la corriente I baja por el), asi que R1 va de C a masa; I = corriente de R1 de C a 0.
+* Rx = R4 (parse_spice renombra "Rx"), de C a M; V2 con + en M y - en B; R3 de B a A (A = masa = 0).
+* Rx es la INCOGNITA del apartado (a): el valor 1 (ohmio) es solo un marcador (despeja lo sustituye).
 V2 M B 7
 R1 C 0 1k
 R2 C 0 2k
-Rx C M 1k
+R4 C M 1
 R3 B 0 3k

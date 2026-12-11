@@ -7,7 +7,8 @@ punto DC, igual que hace el simulador SPICE de referencia en `.ac`:
 * unión: ``C = C0·(1 − V/VJ)^−M`` si ``V < FC·VJ``; por encima, la recta
   tangente de SPICE ``C0/(1 − FC)^(1+M)·(1 − FC·(1 + M) + M·V/VJ)``;
 * difusión: ``TT·gd`` (diodo), ``TF·gF`` y ``TR·gR`` (BJT, con ``qb = 1``:
-  el motor no tiene VAF ni IKF);
+  con los parámetros de Gummel-Poon (``Vaf``, ``Ikf``…) el jacobiano lleva
+  ``qb``, pero estas capacidades no se dividen por ``qb``: aproximación);
 * solapes del MOS (``CGSO·W``…), constantes.
 
 Devuelve las capacidades como pares de pines del dispositivo; ``None`` como

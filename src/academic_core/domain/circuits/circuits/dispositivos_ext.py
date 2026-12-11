@@ -507,8 +507,8 @@ registra(Calculadora(
     "CI-CALC-is-diodo", "dispositivos", "I_S de un diodo de unión desde su física",
     (("Dn", "cm2/s"), ("Dp", "cm2/s"), ("Ln", "um"), ("Lp", "um"), ("Na", "cm-3"),
      ("Nd", "cm-3"), ("A", "cm2"), ("ni", "cm-3"), ("Wp", "um"), ("Wn", "um")),
-    ("IS", "regimen", "I(V)", "rd"),
-    "largo: I_S = qA·n_i²(D_n/(L_nNa) + D_p/(L_pNd)); corto: L → ancho neutro W",
+    ("IS", "regimen", "I(V)", "rd", "fraccion_electrones", "Ln", "Lp"),
+    "L = √(Dτ) si se dan τ_n, τ_p; largo: I_S = qA·n_i²(D_n/(L_nNa) + D_p/(L_pNd)); corto: L → ancho neutro W",
     "diodo de unión abrupta, inyección baja",
     "dI/dV = I/(nV_T) ⇒ r_d por derivada numérica y reconstrucción de I_S desde I(V)", "DE"))
 
@@ -526,15 +526,30 @@ def _area(txt: str) -> Decimal:
         return _leer(trozos[0], "longitud", "A (cota 1)") * _leer(trozos[1], "longitud", "A (cota 2)")
 
 
-def calc_is_diodo(dn: str, dp: str, ln: str, lp: str, na: str, nd: str, area: str,
+def calc_is_diodo(dn: str, dp: str, ln: str | None, lp: str | None, na: str, nd: str, area: str,
                   ni: str | None = None, wp: str | None = None, wn: str | None = None,
-                  v: str = "0.6 V", t: str = "300 K", *, vt: str | None = None):
+                  v: str = "0.6 V", t: str = "300 K", *, vt: str | None = None,
+                  tau_n: str | None = None, tau_p: str | None = None):
     """``I_S`` con la decisión largo/corto justificada, ``I(V)`` y ``r_d``.
 
-    ``vt``: kT/q como **dato** del enunciado («25 mV»); si se da, manda sobre ``t``."""
+    ``vt``: kT/q como **dato** del enunciado («25 mV»); si se da, manda sobre ``t``.
+    ``tau_n``/``tau_p`` (2026-12-10): vidas medias de los minoritarios en lugar de ``ln``/``lp``
+    (que se pasan entonces como ``None``): ``L = √(D·τ)``. ``fraccion_electrones`` es la parte de
+    la corriente que llevan los electrones inyectados en la zona p (igual a cualquier tensión)."""
     calc = CALC["CI-CALC-is-diodo"]
     Dn_, Dp_ = _leer(dn, "difusividad", "Dn"), _leer(dp, "difusividad", "Dp")
-    Ln_, Lp_ = _leer(ln, "longitud", "Ln"), _leer(lp, "longitud", "Lp")
+
+    def _l(l_txt, tau_txt, D, nombre):
+        if (l_txt is None) == (tau_txt is None):
+            raise EntradaInvalida(f"{nombre}: da la longitud de difusión o la vida media, una de las dos")
+        if l_txt is not None:
+            return _leer(l_txt, "longitud", nombre)
+        tau = _q(tau_txt, "s", "τ")
+        if tau <= 0 or D <= 0:
+            raise EntradaInvalida("τ y D deben ser > 0")
+        with con_precision():
+            return (D * tau).sqrt()
+    Ln_, Lp_ = _l(ln, tau_n, Dn_, "Ln"), _l(lp, tau_p, Dp_, "Lp")
     NA, ND = _leer(na, "concentracion", "Na"), _leer(nd, "concentracion", "Nd")
     A = _area(area)
     VT_dato = _q(vt, "V", "kT/q") if vt is not None else None
@@ -556,6 +571,10 @@ def calc_is_diodo(dn: str, dp: str, ln: str, lp: str, na: str, nd: str, area: st
         l_n, reg_n = lado(Ln_, Wp)          # electrones inyectados en la zona p
         l_p, reg_p = lado(Lp_, Wn)          # huecos inyectados en la zona n
         i_s = Q_C * A * NI * NI * (Dn_ / (l_n * NA) + Dp_ / (l_p * ND))
+        f_e = (Dn_ / (l_n * NA)) / (Dn_ / (l_n * NA) + Dp_ / (l_p * ND))
+        if tau_n is not None or tau_p is not None:
+            tr.anade("L", "L = √(D·τ)", despues=f"L_n = {Ln_} m, L_p = {Lp_} m",
+                     motivo="distancia media que difunde un minoritario antes de recombinarse")
         vt = VT_dato if VT_dato is not None else K_B * T / Q_C
         if VT_dato is not None:
             tr.anade("vt", "kT/q dado por el enunciado", despues=f"V_T = {vt} V",
@@ -577,11 +596,14 @@ def calc_is_diodo(dn: str, dp: str, ln: str, lp: str, na: str, nd: str, area: st
     with con_precision():
         h = Decimal("1e-9")
         didv = (i_s * ((V + h) / vt).exp() - i_s * ((V - h) / vt).exp()) / (2 * h)
+        i_n = Q_C * A * NI * NI * Dn_ / (l_n * NA)
         ok = (_cerca(1 / didv, rd, Decimal("1e-12"))
-              and _cerca(i_v / ((V / vt).exp() - 1), i_s, Decimal("1e-20")))
+              and (V == 0 or _cerca(i_v / ((V / vt).exp() - 1), i_s, Decimal("1e-20")))
+              and _cerca(i_n / i_s, f_e, Decimal("1e-20")))
     det = "r_d = 1/(dI/dV) numérica y I_S reconstruida desde I(V) cuadran" if ok else "DIFIERE"
     return _res(calc, "I_S = qAn_i²(D_n/(L_nN_a) + D_p/(L_pN_d))",
-                {"IS": i_s, "regimen_p": reg_n, "regimen_n": reg_p, "I": i_v, "rd": rd, "VT": vt},
+                {"IS": i_s, "regimen_p": reg_n, "regimen_n": reg_p, "I": i_v, "rd": rd, "VT": vt,
+                 "fraccion_electrones": f_e, "Ln": Ln_, "Lp": Lp_},
                 f"Dn={dn}, Dp={dp}, Na={na}, Nd={nd}, A={area}", tr, ok, det, "A",
                 hipotesis=("inyección baja", "diodo de unión abrupta"))
 

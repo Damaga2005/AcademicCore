@@ -1,6 +1,6 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **Auditado contra las 198 operaciones registradas en AcademicCore (verificado el 2026-12-11; véase §5)** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
+Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 198/198 operaciones con sus muestras canónicas, sin comparar respuestas oficiales; véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---
 
@@ -14,7 +14,7 @@ Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](PHYSI
 * **Total Global:** **36 convocatorias universitarias oficiales completas, 141 problemas de referencia de M. Net y 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
 
 Su propósito es:
-1. **Verificación experimental y analítica:** Contrastar las 198 operaciones del laboratorio con los ejercicios catalogados en este documento, sin que ello pruebe la corrección general fuera de estos casos.
+1. **Fuente de casos de validación:** Servir de catálogo de ejercicios con solución oficial contra los que contrastar las calculadoras del laboratorio. *(Revisado el 2026-12-08: la redacción original prometía «demostrar que las calculadoras resuelven cualquier ejercicio de la carrera»; un conjunto finito de casos solo valida esos casos — AGENTS.md, reglas 1 y 2.)*
 2. **Complemento de teoría docente:** Explicitar los teoremas, convenios de signos, aproximaciones y justificaciones físicas requeridas por el tribunal docente.
 3. **Catálogo de trampas, casos límite y excepciones:** Codificar las singularidades físicas recurrentes (conexiones a tierra y redistribución de cargas, dieléctricos multicapa, transición en vacío vs dieléctrico, conductores intermedios en condensadores, cilindros coaxiales y balances de Poynting, polígonos regulares, régimes pulsados y análisis espectral CW).
 4. **Especificaciones para generación de gráficas correctas:** Definir los requisitos formales de visualización para perfiles de campo $E(r)$, potencial $V(r)$, potencial por tramos en conductores $V(x)$, convergencia poligonal $B_n(n)$, diagramas termodinámicos $p-V$, trazas multicanal de osciloscopio con trigger, diagramas $(z, t)$ y elipses de polarización.
@@ -576,9 +576,19 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ---
 
-## 5. Auditoría de las 198 operaciones
+## 5. Auditoría de muestras de las calculadoras (no es certificación)
 
-La ejecución de la auditoría formal en `academic_core.domain.circuits.physics.muestras` comprueba las 198 operaciones registradas con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
+> **Revisión del 2026-12-08.** Este apartado se titulaba «Auditoría y Certificación de las 149 Calculadoras». Comprobado en el código y ejecutado hoy en local:
+>
+> - `audita_laboratorio_fisica()` devuelve ahora `total_operaciones: 198`, `comprobadas: 198`, sin fallos y sin operaciones sin muestra (la cifra de 149 es histórica).
+> - Lo que comprueba (`physics/muestras.py`): ejecuta **una muestra por operación** y exige que el sello interno de la propia calculadora salga verificado. **No compara con ninguna respuesta oficial** ni comprueba que las muestras procedan de los exámenes. Es una prueba de humo con oráculo interno, no una validación de regla 11.
+> - `python -m pytest tests/test_physics*.py`: **420 passed** (24 ficheros, 2026-12-08, local; CI de GitHub no ejecutada). La cifra de 204 + 14 tests de abajo es histórica.
+> - Los casos con respuesta oficial que sí existen (libro de M. Net, auditoría de estrés de Electromagnetismo) llaman a funciones de dominio y se cuentan en `MATHLAB_VALIDACION_OFICIAL.md`; no hay un catálogo por apartado con fuente, respuesta oficial, respuesta del motor y estado para este laboratorio.
+>
+> El texto original se conserva debajo como registro histórico. Sus expresiones «certifica las 149 calculadoras» y «fidelidad matemática y física absoluta» no deben leerse como evidencia vigente.
+
+
+(Texto histórico:) la ejecución de la auditoría formal en `academic_core.domain.circuits.physics.muestras` comprueba las 198 operaciones registradas con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
 ```python
 >>> from academic_core.domain.circuits.physics.muestras import audita_laboratorio_fisica
 >>> audita_laboratorio_fisica()

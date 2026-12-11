@@ -32,7 +32,9 @@ FAMILIAS = OrderedDict([
     ("PW", "Energía y tecnología"), ("ME", "Medida e incertidumbre"), ("CT", "Control"),
 ])
 INDICIOS_ORACULO = ("oraculo", "ngspice", "verific", "auditoria", "canonic")
-PROPIOS = {"test_circuits_matriz_trazable.py"}
+# Puertas que citan símbolos para comprobarlos: no son evidencia de que se prueben.
+PROPIOS = {"test_circuits_matriz_trazable.py", "test_circuits_inventario_familias.py",
+           "test_circuits_inventario_contrato.py"}
 
 
 def _clave(i: str):

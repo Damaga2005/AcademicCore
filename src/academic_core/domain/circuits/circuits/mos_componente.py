@@ -6,7 +6,10 @@ Los enunciados dan el transistor como ``μ·C_ox`` y ``W/L``, o como ``μ``, ``t
 esa cuenta en el motor (``Kp = μ·C_ox·W/L``, ``C_ox = ε_ox/t_ox``) y devuelve el ``Component`` listo
 para ``Circuit.add``, de modo que la prueba solo transcribe datos.
 
-``vt`` admite el signo del enunciado (``-1 V`` para un PMOS): el modelo guarda su módulo.
+``vt`` admite el signo del enunciado (``-1 V`` para un PMOS de acumulación): el modelo guarda el
+umbral normalizado a la polaridad. Un transistor de vaciamiento (2026-12-08) se pide con
+``vaciamiento=True`` y queda con umbral ``−|vt|``. Un NMOS con ``vt`` negativo sin
+``vaciamiento=True`` se rechaza: antes se tomaba el módulo y daba en silencio uno de acumulación.
 """
 
 from __future__ import annotations
@@ -62,7 +65,7 @@ def kp_de_datos(*, kp: str | None = None, mu_cox: str | None = None, w_l: str | 
 
 def componente_mos(ref: str, drenador: str, puerta: str, fuente: str, cuerpo: str | None = None, *,
                    polaridad: str = "NMOS", vt: str, lam: str = "0", gamma: str = "0",
-                   phi: str = "0.6 V", **datos) -> Component:
+                   phi: str = "0.6 V", vaciamiento: bool = False, **datos) -> Component:
     """``Component`` ``M`` de nivel 1; ``datos`` son los de :func:`kp_de_datos`.
 
     ``cuerpo`` por defecto es la fuente (sin efecto cuerpo, lo usual en los enunciados).
@@ -71,11 +74,16 @@ def componente_mos(ref: str, drenador: str, puerta: str, fuente: str, cuerpo: st
     if pol not in ("NMOS", "PMOS"):
         raise EntradaInvalida("polaridad: NMOS o PMOS")
     kp = kp_de_datos(**datos)
-    vto = abs(_q(vt, "V", "Vt"))
+    vt_dado = _q(vt, "V", "Vt")
+    if pol == "NMOS" and vt_dado < 0 and not vaciamiento:
+        raise EntradaInvalida("un NMOS con Vt < 0 es de vaciamiento: pásalo con vaciamiento=True")
+    vto = abs(vt_dado)
     lam_v = _num(lam, "λ")
     gam = _num(gamma, "γ")
     if vto <= 0 or lam_v < 0 or gam < 0:
         raise EntradaInvalida("|Vt| > 0, λ ≥ 0 y γ ≥ 0")
+    if vaciamiento:
+        vto = -vto
     return Component(ref, "M", None,
                      {"D": drenador, "G": puerta, "S": fuente, "B": cuerpo or fuente},
                      parameters={

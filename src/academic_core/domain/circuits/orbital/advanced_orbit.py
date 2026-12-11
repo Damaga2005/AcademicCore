@@ -4194,6 +4194,206 @@ def geometry_factor_center_crack_finite_width(*, crack_half_length_m: object,
         raise _fail(ControlStatus.UNSUPPORTED, "secante no positiva en el rango dado")
     return decimal_sqrt(ctx.divide(1, cos_v))
 
+# --- Plasticidad uniaxial (barra elastoplástica con endurecimiento isótropo) ---------------------
+
+@dataclass(frozen=True)
+class ElastoplasticBarResult:
+    stresses_pa: tuple
+    plastic_strains: tuple
+    cumulative_plastic_strain: Decimal
+    final_stress_pa: Decimal
+
+
+def elastoplastic_bar_stress_history(*, youngs_modulus_pa: object,
+                                     yield_stress_pa: object,
+                                     hardening_modulus_pa: object,
+                                     total_strains: tuple) -> ElastoplasticBarResult:
+    """Historia tensión-deformación de una barra 1D elastoplástica (return radial).
+
+    Deformación total impuesta por pasos; tensión de fluencia isótropa
+    σ_y(κ) = σ_y0 + H·κ con κ la deformación plástica acumulada. Corrección
+    plástica Δγ = (|σ_trial| − σ_y(κ_prev))/(E+H) cuando hay fluencia.
+    Sin endurecimiento cinemático (el límite elástico inverso crece con κ)."""
+    if not total_strains:
+        raise _fail(ControlStatus.INVALID, "sin historia de deformación")
+    e_mod = _pos(youngs_modulus_pa, "módulo de Young")
+    sig_y0 = _pos(yield_stress_pa, "tensión de fluencia")
+    hardening = _nonneg(hardening_modulus_pa, "módulo de endurecimiento")
+    ctx = make_context()
+    ep = _D(0)
+    kappa = _D(0)
+    stresses = []
+    plastic = []
+    for raw in total_strains:
+        eps = _dec(raw, "deformación total")
+        trial = ctx.multiply(e_mod, ctx.subtract(eps, ep))
+        sig_y = ctx.add(sig_y0, ctx.multiply(hardening, kappa))
+        if ctx.abs(trial) <= sig_y:
+            sigma = trial
+        else:
+            sign = _D(1) if trial > 0 else _D(-1)
+            d_gamma = ctx.divide(ctx.subtract(ctx.abs(trial), sig_y),
+                                 ctx.add(e_mod, hardening))
+            sigma = ctx.subtract(trial, ctx.multiply(sign, ctx.multiply(e_mod, d_gamma)))
+            ep = ctx.add(ep, ctx.multiply(sign, d_gamma))
+            kappa = ctx.add(kappa, d_gamma)
+        stresses.append(sigma)
+        plastic.append(ep)
+    return ElastoplasticBarResult(tuple(stresses), tuple(plastic), kappa, stresses[-1])
+
+# --- Palanca con brida flexible (viga de brida + muelle de tornillo + contacto) ------------------
+
+@dataclass(frozen=True)
+class BoltPryingFlexibleResult:
+    bolt_force_n: Decimal
+    prying_force_n: Decimal
+    contact_active: bool
+    bolt_elongation_m: Decimal
+    edge_deflection_m: Decimal
+
+
+def bolted_joint_prying_flexible(*, external_load_per_bolt_n: object,
+                                 bolt_stiffness_n_m: object,
+                                 flange_youngs_modulus_pa: object,
+                                 flange_width_m: object, flange_thickness_m: object,
+                                 load_arm_b_m: object, prying_arm_a_m: object,
+                                 stem_rotational_stiffness_n_m_rad: object
+                                 ) -> BoltPryingFlexibleResult:
+    """Fuerza de tornillo con palanca y brida flexible (modelo de viga declarado).
+
+    Semibrida como viga Euler-Bernoulli de dos tramos (raíz en el vástago →
+    tornillo a distancia b → borde a distancia a más): muelle del tornillo
+    k_b en el nudo 1, rigidez rotacional de la raíz k_θ en el nudo 0 (ambas
+    como datos) y contacto unilateral en el borde (v ≥ 0, conjunto activo).
+    Sin contacto el tornillo carga P; con contacto tiende al factor rígido
+    (a+b)/a según rigideces. Declarado: sin precarga en este modelo (úsese
+    ``preloaded_bolted_joint`` para el reparto Φ sin palanca)."""
+    load_p = _nonneg(external_load_per_bolt_n, "carga exterior por tornillo")
+    k_bolt = _pos(bolt_stiffness_n_m, "rigidez del tornillo")
+    e_mod = _pos(flange_youngs_modulus_pa, "módulo de la brida")
+    width = _pos(flange_width_m, "ancho de brida tributario")
+    thick = _pos(flange_thickness_m, "espesor de brida")
+    arm_b = _pos(load_arm_b_m, "brazo b (tornillo-carga)")
+    arm_a = _pos(prying_arm_a_m, "brazo a (tornillo-borde)")
+    k_root = _pos(stem_rotational_stiffness_n_m_rad, "rigidez rotacional de raíz")
+    ctx = make_context()
+    inertia = ctx.divide(ctx.multiply(width, ctx.multiply(ctx.multiply(thick, thick), thick)), 12)
+    ei = ctx.multiply(e_mod, inertia)
+    stiff = [[_D(0)] * 6 for _ in range(6)]
+
+    def add_beam(n1, n2, length):
+        l2 = ctx.multiply(length, length)
+        l3 = ctx.multiply(l2, length)
+        ke = [[ctx.divide(ctx.multiply(12, ei), l3), ctx.divide(ctx.multiply(6, ei), l2),
+               ctx.divide(ctx.multiply(-12, ei), l3), ctx.divide(ctx.multiply(6, ei), l2)],
+              [ctx.divide(ctx.multiply(6, ei), l2), ctx.divide(ctx.multiply(4, ei), length),
+               ctx.divide(ctx.multiply(-6, ei), l2), ctx.divide(ctx.multiply(2, ei), length)],
+              [ctx.divide(ctx.multiply(-12, ei), l3), ctx.divide(ctx.multiply(-6, ei), l2),
+               ctx.divide(ctx.multiply(12, ei), l3), ctx.divide(ctx.multiply(-6, ei), l2)],
+              [ctx.divide(ctx.multiply(6, ei), l2), ctx.divide(ctx.multiply(2, ei), length),
+               ctx.divide(ctx.multiply(-6, ei), l2), ctx.divide(ctx.multiply(4, ei), length)]]
+        dofs = [2 * n1, 2 * n1 + 1, 2 * n2, 2 * n2 + 1]
+        for a in range(4):
+            for b in range(4):
+                stiff[dofs[a]][dofs[b]] = ctx.add(stiff[dofs[a]][dofs[b]], ke[a][b])
+
+    add_beam(0, 1, arm_b)
+    add_beam(1, 2, arm_a)
+    stiff[2][2] = ctx.add(stiff[2][2], k_bolt)
+    stiff[1][1] = ctx.add(stiff[1][1], k_root)
+    rhs = [load_p, _D(0), _D(0), _D(0), _D(0), _D(0)]
+
+    def solve_with(fixed):
+        free = [d for d in range(6) if d not in fixed]
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs[i] for i in free], ctx)
+        u = [_D(0)] * 6
+        for dof, val in zip(free, sol):
+            u[dof] = val
+        return u
+
+    u_free = solve_with(set())
+    if u_free[4] >= 0:
+        bolt_force = ctx.multiply(k_bolt, u_free[2])
+        return BoltPryingFlexibleResult(bolt_force, _D(0), False,
+                                        u_free[2], u_free[4])
+    u = solve_with({4})
+    bolt_force = ctx.multiply(k_bolt, u[2])
+    prying = ctx.subtract(bolt_force, load_p)
+    return BoltPryingFlexibleResult(bolt_force, prying, True, u[2], _D(0))
+
+
+def sgp4_propagate_tle_lines(*, line1: str, line2: str, dt_s: object,
+                             whichconst: str = "wgs72"):
+    """SGP4 desde las dos líneas TLE en texto (parseo + propagación del motor)."""
+    from academic_core.domain.circuits.orbital.sgp4 import sgp4_propagate_tle
+
+    return sgp4_propagate_tle(parse_tle(line1, line2), dt_s=dt_s,
+                              whichconst=whichconst)
+
+# --- Ala finita y turbomaquinaria media (Euler) --------------------------------------------------
+
+def finite_wing_lift_slope_per_rad(*, section_lift_slope_per_rad: object,
+                                   aspect_ratio: object,
+                                   oswald_efficiency: object) -> Decimal:
+    """Pendiente de sustentación de ala finita (línea sustentadora simple).
+
+    a = a0 / (1 + a0/(π·AR·e)), con a0 la pendiente del perfil por radián,
+    AR la relación de aspecto y e el factor de Oswald (datos)."""
+    a0 = _pos(section_lift_slope_per_rad, "pendiente del perfil a0")
+    ar = _pos(aspect_ratio, "relación de aspecto")
+    eff = _pos(oswald_efficiency, "factor de Oswald e")
+    ctx = make_context()
+    denom = ctx.add(1, ctx.divide(a0, ctx.multiply(ctx.multiply(decimal_pi(), ar), eff)))
+    return ctx.divide(a0, denom)
+
+
+def finite_wing_lift_coefficient(*, section_lift_slope_per_deg: object,
+                                 aspect_ratio: object, oswald_efficiency: object,
+                                 angle_of_attack_deg: object,
+                                 zero_lift_angle_deg: object) -> Decimal:
+    """C_L de ala finita desde datos de enunciado en grados.
+
+    Convierte a0 de por grado a por radián dentro del motor y aplica
+    C_L = a·(α − α0) con la pendiente de ala finita
+    (:func:`finite_wing_lift_slope_per_rad`)."""
+    a0_deg = _pos(section_lift_slope_per_deg, "pendiente del perfil a0")
+    alpha = _dec(angle_of_attack_deg, "ángulo de ataque")
+    alpha0 = _dec(zero_lift_angle_deg, "ángulo de sustentación nula")
+    ctx = make_context()
+    a0_rad = ctx.multiply(a0_deg, ctx.divide(180, decimal_pi()))
+    slope = finite_wing_lift_slope_per_rad(
+        section_lift_slope_per_rad=a0_rad, aspect_ratio=aspect_ratio,
+        oswald_efficiency=oswald_efficiency)
+    delta_rad = ctx.multiply(ctx.subtract(alpha, alpha0),
+                             ctx.divide(decimal_pi(), 180))
+    return ctx.multiply(slope, delta_rad)
+
+
+def turbomachinery_euler_specific_work_j_kg(
+        *, inlet_blade_speed_m_s: object, inlet_tangential_velocity_m_s: object,
+        outlet_blade_speed_m_s: object, outlet_tangential_velocity_m_s: object) -> Decimal:
+    """Trabajo específico de Euler w = U2·Vθ2 − U1·Vθ1 (J/kg).
+
+    Positivo = trabajo entregado al fluido (compresor); en turbina con
+    triángulos típicos resulta negativo (trabajo extraído). Componentes
+    tangenciales Vθ como datos (signo según el sentido de rotación dado)."""
+    u1 = _dec(inlet_blade_speed_m_s, "velocidad de pala entrada U1")
+    v1 = _dec(inlet_tangential_velocity_m_s, "velocidad tangencial entrada Vθ1")
+    u2 = _dec(outlet_blade_speed_m_s, "velocidad de pala salida U2")
+    v2 = _dec(outlet_tangential_velocity_m_s, "velocidad tangencial salida Vθ2")
+    ctx = make_context()
+    return ctx.subtract(ctx.multiply(u2, v2), ctx.multiply(u1, v1))
+
+
+def turbomachinery_temperature_rise_k(*, specific_work_j_kg: object,
+                                      specific_heat_capacity_j_kg_k: object) -> Decimal:
+    """Salto de temperatura de estancamiento: ΔT0 = w/cp (trabajo de Euler)."""
+    work = _dec(specific_work_j_kg, "trabajo específico")
+    cp = _pos(specific_heat_capacity_j_kg_k, "calor específico cp")
+    ctx = make_context()
+    return ctx.divide(work, cp)
+
 # --- Cercha espacial 3D, palanca en unión atornillada y pandeo de cilindro -----------------------
 
 @dataclass(frozen=True)
