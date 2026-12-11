@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 11926,
+      "bytes": 12021,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "f748cf992ba7e6b4a4954d54b4a723ee6e13b55e43212a002da228808895340f",
+      "sha256": "4809f5cfe14c954a4e3a50d958a15ac3a86dc533a8e5387b6b9c85bbc591de2b",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 61761,
+      "bytes": 62776,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "4591546faab842d88f014ba49b3eac16afa07989e1b3960b408eb082743b4edb",
+      "sha256": "35b76c5dbd468962dca277d48b1c8eb7e2024d9e8e0ebf36a247f61d430b03ab",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114764,
+      "bytes": 114765,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "812a45f41ad76cf777ba23a012226c0b25efffbcb1194a44dce1a21f28736032",
+      "sha256": "7d0b3da98e918cdc208ff1372619b27a696b03e95d71593db655bb3394372e60",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -36,10 +36,10 @@
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 238317,
+      "bytes": 247369,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "c976027cb8ae0f044b425da199f29af4d99ae28b2ffc7a4c4e5f0c3101e583bd",
+      "sha256": "f516d86a824c365ffb678d8f27ff85a7cbdbb9345776a3e6ec6b7021fde31382",
       "source_id": "motor-orbital-avanzado"
     },
     {
@@ -208,12 +208,14 @@
       "status_code": "oracle"
     },
     {
-      "evidence": "Pc 2D + encuentro con STM (capa 2); optimización de evitación: no",
+      "evidence": "Pc 2D + encuentro con STM (capa 2); `collision_avoidance_maneuver` desplazamiento B-plane + Δv norma mínima con verificación no lineal (capa 59)",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "collision_avoidance_maneuver"
+      ],
       "req_id": "AE-ORB-005",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Etapas Tsiolkovsky secuenciales (`rocket.py`); eventos de staging/guiado: no",
@@ -479,10 +481,10 @@
   "summary": {
     "by_status_code": {
       "absent": 1,
-      "basic": 20,
+      "basic": 21,
       "implemented": 5,
       "oracle": 3,
-      "partial": 6
+      "partial": 5
     },
     "total": 35
   }

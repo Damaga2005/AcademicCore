@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 4, optimización de evitación de colisión (59ª capa)
+
+- `collision_avoidance_maneuver`: búsqueda del desplazamiento B-plane mínimo sobre la Pc objetivo, Δv de norma mínima vía STM y verificación no lineal (0,69 m/s para Pc 1,67e-3→1,3e-5 en el escenario de test; quemado tardío más caro).
+- Oráculo independiente float/scipy de la Pc verificada y monotonía con medio Δv. Solver avoidance en la UI. AE-ORB-005 a básico; puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 3 (2ª parte) PAT/GNSS-INS/perfiles ACM (58ª capa)
 
 - PAT óptico básico (pérdida + adquisición por barrido), fusión GNSS/INS Kalman 1D contra INS sola (0,27 m RMS vs 90,9 m) y perfil ACM versionado DVB-S2X con histéresis (AE-OPT-001/GNSS-001/TEL-003 a básico con límites).
