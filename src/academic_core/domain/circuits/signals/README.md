@@ -9,7 +9,7 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 ## 1. Principios de Diseño
 - **Matemáticas puras y deterministas**: Algoritmos numéricos y simbólicos generales sin librerías externas obligatorias (Pure Python con `BackendAdapter` desacoplado de NumPy).
 - **Cero memorización**: Los exámenes oficiales constituyen un banco de pruebas de aceptación (casos `ES-01` a `ES-40`), nunca soluciones *hardcodeadas*.
-- **91 pruebas unitarias, de generalización y de aceptación** pasando al 100% en `tests/test_signals_*.py`.
+- **Recuentos históricos, no certificación vigente**: 91 pruebas en el snapshot 2026-10-16; 186 pruebas en 14 ficheros ejecutadas localmente el 2026-10-23. Repetir la suite sobre el commit que se quiera certificar. Auditoría: [`docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md`](../../../../../docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md).
 
 ---
 
@@ -87,4 +87,4 @@ print(f"Ventana identificada: {inv.window_kind.value}, L estimado: {inv.estimate
 ```powershell
 python -m pytest tests/test_signals_*.py -v
 ```
-Verifica las 91 pruebas automatizadas del motor.
+El recuento 91 es histórico (2026-10-16); consultar la auditoría y ejecutar la suite para conocer el estado del commit actual.
