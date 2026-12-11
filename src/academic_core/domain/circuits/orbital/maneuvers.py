@@ -33,6 +33,7 @@ resultado si alguna no cuadra.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -1102,3 +1103,60 @@ def launch_budget(r_orbit_m: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,
     )
     return LaunchBudget(v_orb, v_site, az, lat, inc, dv, losses[0], losses[1], losses[2], total,
                         checks)
+
+@dataclass(frozen=True)
+class BiellipticOptimizationResult:
+    rb_optimal_m: Decimal
+    dv_total_m_s: Decimal
+    dv_hohmann_m_s: Decimal
+    saving_fraction: Decimal
+    iterations: int
+    hypotheses: tuple = ("coplanario, impulsivo, dos cuerpos", "rb ≥ max(r1, r2)",
+                         "búsqueda áurea en log₁₀(rb) sobre bielliptic_transfer")
+
+
+def bielliptic_optimize_apogee(*, r1_m: Decimal, r2_m: Decimal,
+                               mu_m3_s2: Decimal) -> BiellipticOptimizationResult:
+    """Radio intermedio óptimo de la transferencia bielíptica (Oleada 4):
+    minimiza el Δv total del motor `bielliptic_transfer` sobre rb ≥
+    max(r1, r2) por búsqueda áurea en log₁₀(rb) (float para el control de
+    búsqueda; el resultado se recalcula en Decimal con el motor). Devuelve
+    también el Δv de Hohmann y el ahorro fraccionario. Para ratios grandes
+    el óptimo tiende a ∞ y el Δv al límite (√2−1)(vc1+vc2) (verificado en
+    tests): en ese caso rb_optimal es la cota superior de búsqueda."""
+    r1 = _pos(r1_m, "r1")
+    r2 = _pos(r2_m, "r2")
+    mu = _pos(mu_m3_s2, "mu")
+    if r1 == r2:
+        return BiellipticOptimizationResult(r1, Decimal(0), Decimal(0),
+                                            Decimal(0), 0)
+    hohmann = hohmann_transfer(r1, r2, mu)
+    lo_rb = float(max(r1, r2))
+    hi_rb = lo_rb * 1.0e4
+
+    def total_at(rb_f):
+        return float(bielliptic_transfer(r1, r2, Decimal(str(rb_f)), mu).dv_total_m_s)
+
+    gr = (math.sqrt(5.0) - 1.0) / 2.0
+    a, b = math.log10(lo_rb), math.log10(hi_rb)
+    c = b - gr * (b - a)
+    d = a + gr * (b - a)
+    fc, fd = total_at(10 ** c), total_at(10 ** d)
+    iterations = 0
+    for iterations in range(1, 201):
+        if b - a < 1e-12:
+            break
+        if fc < fd:
+            b, d, fd = d, c, fc
+            c = b - gr * (b - a)
+            fc = total_at(10 ** c)
+        else:
+            a, c, fc = c, d, fd
+            d = a + gr * (b - a)
+            fd = total_at(10 ** d)
+    rb_opt = Decimal(str(10 ** ((a + b) / 2.0)))
+    best = bielliptic_transfer(r1, r2, rb_opt, mu)
+    saving = (Decimal(0) if hohmann.dv_total_m_s == 0 else
+              (hohmann.dv_total_m_s - best.dv_total_m_s) / hohmann.dv_total_m_s)
+    return BiellipticOptimizationResult(rb_opt, best.dv_total_m_s,
+                                        hohmann.dv_total_m_s, saving, iterations)

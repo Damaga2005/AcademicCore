@@ -478,6 +478,22 @@ desde este entorno) sobre problemas con solución impresa en cursos:
 **0 promociones.** Las fuentes de curso con solución para estos alcances
 ya estaban incorporadas (ASU) o no cierran contra el motor (Princeton
 simbólico, EURASIP sin coeficientes de Saleh impresos).
+## Vigesimoctava ronda (2026-12-11): intento halo CR3BP retirado; optimizador bielíptico entregado en su lugar
+
+- Intento de corrección diferencial halo (Newton/LM/continuación desde
+  guess lineal): el sistema de tiro simple admite una rama trivial casi
+  vertical en L1 que satisface las condiciones de medio periodo (con
+  z(T) antiperiódica) y las búsquedas de guess (barrido de ratios) no
+  entran en la cuenca de la rama halo sin un guess Richardson de tercer
+  orden verificado. El kernel se retiró del motor en vez de entregar una
+  órbita incorrecta; queda documentado para un reintento con guess
+  Richardson derivado y verificado.
+- En su lugar, kernel verificable de la Oleada 4: optimizador del radio
+  intermedio bielíptico (`bielliptic_optimize_apogee`, búsqueda áurea en
+  log rb sobre el motor existente), validado contra rejilla densa
+  independiente y contra el límite asintótico analítico
+  (√2−1)(vc1+vc2) (error 0,0001 % en rb=1e5·r2). Sin cambios de
+  inventario (ningún ítem pendiente nuevo se promociona con esto).
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

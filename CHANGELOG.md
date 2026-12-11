@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 4 optimizador bielíptico; halo retirado tras intento (61ª capa)
+
+- `bielliptic_optimize_apogee`: mínimo del Δv bielíptico por búsqueda áurea en log(rb), validado contra rejilla densa independiente y la asíntota (√2−1)(vc1+vc2) (error 0,0001 %); ratio 20 ahorra 5,2 % vs Hohmann.
+- El intento halo por tiro simple converge a la rama trivial o no converge sin guess Richardson verificado: kernel retirado y documentado (ronda 28), sin entregar órbitas incorrectas. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 4 ascenso Max-Q/cargas (60ª capa)
 
 - `launch_ascent_maxq`: ascenso vertical con arrastre (atmósfera exponencial como datos), burnout/apogeo/Max-Q/Mach/carga axial, validado contra DOP853 independiente y contra el déficit gravitatorio sin arrastre.
