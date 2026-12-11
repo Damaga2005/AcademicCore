@@ -10,10 +10,10 @@
 
 | ID | Estado | Evidencia |
 |---|---|---|
-| AE-SYS-001 | PARCIAL | Estrategias en `mission.py` y entradas de enunciado; modelo único de misión como dataclass común: no existe |
-| AE-SYS-002 | PARCIAL | Inventarios A-01…A-07 + este anexo; matriz requisito-evidencia machine-readable: no |
-| AE-SYS-003 | PARCIAL | Presupuestos por subsistema (masas por etapas, EPS básico, Δv, enlace EN-05); rollup integrado único: no |
-| AE-SYS-004 | PARCIAL | Procedencia en constantes/bodies y SHA256 en docs de validación; registro único versionado: no |
+| AE-SYS-001 | IMPLEMENTADO (básico) | `src/academic_core/domain/circuits/orbital/system_model.py` (`MissionModel` versionado, capa 41) y `mission.py`; el Workbench de UI es AE-UI-001 |
+| AE-SYS-002 | IMPLEMENTADO | `docs/labs/AEROSPACE_SPEC_MATRIX.json` generada por `tools/aero_spec_matrix.py` desde este anexo, con test de reproducibilidad en `tests/test_aero_system_model.py` (capa 41) |
+| AE-SYS-003 | IMPLEMENTADO (básico) | `mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos por subsistema en sus módulos |
+| AE-SYS-004 | IMPLEMENTADO (básico) | `ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41); SHA de papers GATE en sus docs de validación |
 | AE-ORB-001 | IMPLEMENTADO | `earth_attitude` (IAU 1980), `calendar_dates`, astrometría A-02; IAU 2000A/2006 ausentes (sin coeficientes en el entorno) |
 | AE-ORB-002 | IMPLEMENTADO (ORACULO) | Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia (fuera de inventario certificado) |
 | AE-ORB-003 | IMPLEMENTADO (ORACULO) | `cr3bp_collinear_points`/`cr3bp_propagate` (capa 39) con invariante de Jacobi |
@@ -56,3 +56,41 @@ aún concentra algo de lógica de presentación), **L29** (diagramas de bloques:
 `LinkDiagramPanel` + plots de la capa 38), **L30** (catálogo de ejercicios:
 `aero_exercises`, banco E0). Resto de L1–L26: cerradas en el motor (varias
 como ORACULO fuera de inventario, p. ej. SGP4 y perturbaciones completas).
+## Cierre de la Oleada 0 (2026-12-11, capa 41)
+
+Salida exigida por §9.28: mapa verificable de requisitos y capacidades, sin
+declarar funcionalidades completas por documentación. Estado por pieza:
+
+- **Spec consolidada como fuente maestra:** `docs/labs/AEROSPACE_LAB.md`
+  (PR #78, merge `19f886b4`, en `origin/main` `09c30a48`).
+- **Reconciliación:** este anexo + catálogo de cobertura, ESTADO y matrices
+  A-01…A-07 alineados en las capas 39–41; recuentos verificados por las
+  puertas (64 ítems A-04…A-07 con 14 pendientes; 151 ítems A-01…A-03 con 51).
+- **Arquitectura/modelo/contratos:** `orbital/system_model.py` —
+  `MissionModel` versionado (schema `ae-system-model/1`), cuerpo central del
+  registro canónico `bodies.ALL_BODIES`, marco del conjunto cerrado
+  `elements.FRAMES` (ECI/ORBITAL), epoch en fecha juliana gregoriana
+  (JD >= 2299160.5, dominio de `calendar_dates`), unidades SI en Decimal,
+  `Requirement` fail-closed (§9.31) y `ProvenanceEntry` con SHA256 hex.
+- **Presupuestos integrados:** `mission_rollup` suma masa, potencia, datos,
+  térmico y Δv por subsistema; el margen de enlace entra como dato del
+  presupuesto de enlace; `ready` es falso si hay exceso o requisito sin
+  implementar.
+- **Trazabilidad machine-readable:** `tools/aero_spec_matrix.py` genera
+  `docs/labs/AEROSPACE_SPEC_MATRIX.json` (35 requisitos AE-* con estado
+  normalizado, evidencia y rutas) más registro de procedencia con SHA256 de
+  los artefactos listados; el test regenera la matriz y rehashea los ficheros.
+- **Validación y gates por dominio:** comandos exactos en el ESTADO
+  (pytest dirigido de la capa + `tools/aero_cert_gate.py` y
+  `tools/aero_cert_gate_a04_a07.py` con `PYTHONPATH=src`); resultado honesto:
+  NO CERTIFICADO en ambas (14 y 51 pendientes), sin cambios por esta capa.
+- **Deuda de CI — bloqueada fuera del repo:** en `main` (`09c30a48`), el run
+  48876883247 terminó en `failure` con los jobs sin arrancar (2–4 s):
+  «The job was not started because recent account payments have failed or
+  your spending limit needs to be increased» (billing/spending limit de la
+  cuenta de GitHub). No es un fallo de código: ningún job llegó a ejecutar.
+  Queda como acción manual del titular (regularizar billing); la verificación
+  local equivalente es la del ESTADO de cada capa.
+- **Estado por commit:** `09c30a48` (base `origin/main` tras PR #78/#79/#80/#81)
+  → `ae2b53ce` (capa 39) → `95f9d248` (capa 40) → capa 41 (este cierre).
+  La rama `aero/cert-a04-a07` no se pushea sin autorización expresa.

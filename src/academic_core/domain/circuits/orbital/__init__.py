@@ -463,6 +463,16 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     PreloadedJointResult,
     preloaded_bolted_joint,
 )
+from academic_core.domain.circuits.orbital.system_model import (  # noqa: E402
+    SYSTEM_MODEL_VERSION,
+    Requirement,
+    ProvenanceEntry,
+    SubsystemBudget,
+    MissionModel,
+    MissionRollup,
+    mission_rollup,
+    mission_model_to_dict,
+)
 from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     MOC_NOZZLE_VERSION,
     MocContourResult,
@@ -592,7 +602,9 @@ __all__ = [
     "fem_tetrahedra_3d", "ParisLifeResult", "fatigue_paris_life", "fatigue_paris_life_variable_y", "ElastoplasticBarResult",
     "elastoplastic_bar_stress_history", "fem_beam_buckling_load_n", "MonteCarloResult",
     "monte_carlo_orbital_propagation", "SequentialOdResult",
-    "sequential_range_orbit_determination", "Cr3bpResult",
+    "sequential_range_orbit_determination", "SYSTEM_MODEL_VERSION", "Requirement",
+    "ProvenanceEntry", "SubsystemBudget", "MissionModel", "MissionRollup",
+    "mission_rollup", "mission_model_to_dict", "Cr3bpResult",
     "cr3bp_collinear_points", "cr3bp_propagate",
     "fatigue_walker_life", "geometry_factor_center_crack_finite_width", "finite_wing_lift_slope_per_rad",
     "finite_wing_lift_coefficient", "turbomachinery_euler_specific_work_j_kg",

@@ -1,0 +1,448 @@
+{
+  "provenance": [
+    {
+      "bytes": 147713,
+      "kind": "spec",
+      "path": "docs/labs/AEROSPACE_LAB.md",
+      "sha256": "eafcfb6f9061cdaae98650d6506101f305eaf07d83df669bbd5a983d212e15d9",
+      "source_id": "spec-maestra"
+    },
+    {
+      "bytes": 8082,
+      "kind": "spec",
+      "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
+      "sha256": "c396fbee4aebf23104a8ca4c61f2894691e536775e764687710eccaa8da7a70c",
+      "source_id": "reconciliacion"
+    },
+    {
+      "bytes": 47250,
+      "kind": "spec",
+      "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
+      "sha256": "b00fca87b5f3a7a1cc70c4e33a7ac71e23482d64d59ccbb09251604c83d0d157",
+      "source_id": "estado-limitaciones"
+    },
+    {
+      "bytes": 114762,
+      "kind": "spec",
+      "path": "docs/labs/COVERAGE_CATALOG.md",
+      "sha256": "e89f05d4eee6823e309839b4ef512a6f7a1723f0d7d08049eb419761840000ef",
+      "source_id": "catalogo-cobertura"
+    },
+    {
+      "bytes": 12259,
+      "kind": "code",
+      "path": "src/academic_core/domain/circuits/orbital/system_model.py",
+      "sha256": "2735f6b57015ea040557610a4d11a65cd272754d92ab045104883d6d35816553",
+      "source_id": "modelo-sistema"
+    },
+    {
+      "bytes": 238317,
+      "kind": "code",
+      "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
+      "sha256": "c976027cb8ae0f044b425da199f29af4d99ae28b2ffc7a4c4e5f0c3101e583bd",
+      "source_id": "motor-orbital-avanzado"
+    },
+    {
+      "bytes": 13906,
+      "kind": "code",
+      "path": "src/academic_core/domain/circuits/orbital/mission.py",
+      "sha256": "a2ee249fbe1d60f1cd7cd655dd73614842f0796b8e64206c8301d2d9496c1bf0",
+      "source_id": "motor-mision"
+    },
+    {
+      "bytes": 5965,
+      "kind": "code",
+      "path": "src/academic_core/domain/circuits/orbital/bodies.py",
+      "sha256": "ce91433f1b4416d45a5ed03d784a73f5791c418818c768ca98b1fc25ce398373",
+      "source_id": "registro-cuerpos"
+    },
+    {
+      "bytes": 2071,
+      "kind": "code",
+      "path": "src/academic_core/domain/circuits/orbital/constants.py",
+      "sha256": "9f65b51d9b5efe36a8d3cfd1e8d57c4c612a13d412e082d3f1d2c46972066906",
+      "source_id": "constantes-procedencia"
+    },
+    {
+      "bytes": 3377,
+      "kind": "code",
+      "path": "src/academic_core/domain/circuits/orbital/elements.py",
+      "sha256": "b399b61fa05064cad07117e16ab2e8bc353738e97998d010d2a6ca1cbb5a2525",
+      "source_id": "marcos-elementos"
+    },
+    {
+      "bytes": 5355,
+      "kind": "code",
+      "path": "src/academic_core/domain/circuits/orbital/calendar_dates.py",
+      "sha256": "20a86923912d66c33cab1aad69b1a3294e37e6a12b7cc0c104e37538f959a44c",
+      "source_id": "tiempo-calendario"
+    },
+    {
+      "bytes": 20322,
+      "kind": "code",
+      "path": "tools/aero_cert_inventario.py",
+      "sha256": "b41ea96fc8a23ddbab4e941cabff328b3d2a7d3a0a8d9b06d9c29d3e12abf45f",
+      "source_id": "inventario-a01-a03"
+    },
+    {
+      "bytes": 16010,
+      "kind": "code",
+      "path": "tools/aero_cert_inventario_a04_a07.py",
+      "sha256": "3a5d7e278db974a208691207ba62ded67efd567dad7dc3a8ea292c86701e5c6e",
+      "source_id": "inventario-a04-a07"
+    },
+    {
+      "bytes": 2177,
+      "kind": "code",
+      "path": "tools/aero_cert_gate.py",
+      "sha256": "64b7daf0da6b3f28f0ffb911fce343d89c696a6862e440d12a78276a6e398723",
+      "source_id": "puerta-a01-a03"
+    },
+    {
+      "bytes": 2312,
+      "kind": "code",
+      "path": "tools/aero_cert_gate_a04_a07.py",
+      "sha256": "4aa1374f4c4c7e048f774ddacac82db00182c5bc21106a59b23d2a18263626bc",
+      "source_id": "puerta-a04-a07"
+    },
+    {
+      "bytes": 4623,
+      "kind": "code",
+      "path": "tools/aero_spec_matrix.py",
+      "sha256": "d7f064cf9248e196851c37949c04e6f510d50980dd9eb2177b09576a857be401",
+      "source_id": "generador-matriz"
+    }
+  ],
+  "requirements": [
+    {
+      "evidence": "`src/academic_core/domain/circuits/orbital/system_model.py` (`MissionModel` versionado, capa 41) y `mission.py`; el Workbench de UI es AE-UI-001",
+      "evidence_paths": [
+        "src/academic_core/domain/circuits/orbital/system_model.py"
+      ],
+      "evidence_refs": [
+        "src/academic_core/domain/circuits/orbital/system_model.py",
+        "MissionModel",
+        "mission.py"
+      ],
+      "req_id": "AE-SYS-001",
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
+    },
+    {
+      "evidence": "`docs/labs/AEROSPACE_SPEC_MATRIX.json` generada por `tools/aero_spec_matrix.py` desde este anexo, con test de reproducibilidad en `tests/test_aero_system_model.py` (capa 41)",
+      "evidence_paths": [
+        "docs/labs/AEROSPACE_SPEC_MATRIX.json",
+        "tools/aero_spec_matrix.py",
+        "tests/test_aero_system_model.py"
+      ],
+      "evidence_refs": [
+        "docs/labs/AEROSPACE_SPEC_MATRIX.json",
+        "tools/aero_spec_matrix.py",
+        "tests/test_aero_system_model.py"
+      ],
+      "req_id": "AE-SYS-002",
+      "status": "IMPLEMENTADO",
+      "status_code": "implemented"
+    },
+    {
+      "evidence": "`mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos por subsistema en sus módulos",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "mission_rollup",
+        "system_model.py"
+      ],
+      "req_id": "AE-SYS-003",
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
+    },
+    {
+      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41); SHA de papers GATE en sus docs de validación",
+      "evidence_paths": [
+        "docs/labs/AEROSPACE_SPEC_MATRIX.json"
+      ],
+      "evidence_refs": [
+        "ProvenanceEntry",
+        "system_model.py",
+        "docs/labs/AEROSPACE_SPEC_MATRIX.json"
+      ],
+      "req_id": "AE-SYS-004",
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
+    },
+    {
+      "evidence": "`earth_attitude` (IAU 1980), `calendar_dates`, astrometría A-02; IAU 2000A/2006 ausentes (sin coeficientes en el entorno)",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "earth_attitude",
+        "calendar_dates"
+      ],
+      "req_id": "AE-ORB-001",
+      "status": "IMPLEMENTADO",
+      "status_code": "implemented"
+    },
+    {
+      "evidence": "Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia (fuera de inventario certificado)",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-ORB-002",
+      "status": "IMPLEMENTADO (ORACULO)",
+      "status_code": "oracle"
+    },
+    {
+      "evidence": "`cr3bp_collinear_points`/`cr3bp_propagate` (capa 39) con invariante de Jacobi",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "cr3bp_collinear_points",
+        "cr3bp_propagate"
+      ],
+      "req_id": "AE-ORB-003",
+      "status": "IMPLEMENTADO (ORACULO)",
+      "status_code": "oracle"
+    },
+    {
+      "evidence": "EKF secuencial escalar de rangos (capa 40) + OD batch por rangos/multimedida (capas 2–3); filtro secuencial multimedida: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-ORB-004",
+      "status": "IMPLEMENTADO (ORACULO)",
+      "status_code": "oracle"
+    },
+    {
+      "evidence": "Pc 2D + encuentro con STM (capa 2); optimización de evitación: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-ORB-005",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Etapas Tsiolkovsky secuenciales (`rocket.py`); eventos de staging/guiado: no",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "rocket.py"
+      ],
+      "req_id": "AE-LCH-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`); Max-Q y cargas: no",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "problems.ascent",
+        "ascenso_giro_gravitatorio"
+      ],
+      "req_id": "AE-LCH-002",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Equilibrio con NASA-7 como dato, toberas, inyectores; tablas oficiales embebidas: no (AS-14b/AS-15)",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-PRO-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2); optimización de trayectorias: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-PRO-002",
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
+    },
+    {
+      "evidence": "Cuaterniones/atitud básica y sizing de rueda (capa 3); dinámica completa: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-GNC-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Sin subsistema de sensores/actuadores/estimación en bucle cerrado",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-GNC-002",
+      "status": "AUSENTE",
+      "status_code": "absent"
+    },
+    {
+      "evidence": "Frecuencia de voladizo, pandeo FEM por autovalores (capa 26), cargas FEM; modos propios FEM: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-STR-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Uniones (capas 12/15/18/23/36) y materiales como datos E/ν; mecanismos: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-STR-002",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Dimensionado básico de panel/batería (capa 3); red de distribución/perfiles: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-EPS-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "FEM térmica 1D estacionaria/transitoria (capa 8); red térmica orbital: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-THM-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Sin entorno de radiación/plasma/charging (los mapas UIT de A-03 son propagación RF, no entorno de partículas)",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-ENV-001",
+      "status": "AUSENTE",
+      "status_code": "absent"
+    },
+    {
+      "evidence": "`forward_budget` + ACM + FSOC; cadena fuente→red y regenerativo: no",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "forward_budget"
+      ],
+      "req_id": "AE-TEL-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-TEL-002",
+      "status": "IMPLEMENTADO",
+      "status_code": "implemented"
+    },
+    {
+      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfiles versionados completos: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-TEL-003",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "C/I adyacente (EN-20), disponibilidad por lluvia UIT (A-03, ORACULO)",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-TEL-004",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Presupuesto FSOC (capa 3); PAT/apuntado fino: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-OPT-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Solver de pseudodistancias y DOP (satcom); fusión GNSS/INS: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-GNSS-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Sin routing/DTN/QoS (solo latencias y acceso múltiple de capa física)",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-NET-001",
+      "status": "AUSENTE",
+      "status_code": "absent"
+    },
+    {
+      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); scheduling: no",
+      "evidence_paths": [],
+      "evidence_refs": [
+        "ground.py"
+      ],
+      "req_id": "AE-GND-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Sin timeline de operaciones ni telemetría/telecomando simulado",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-OPS-001",
+      "status": "AUSENTE",
+      "status_code": "absent"
+    },
+    {
+      "evidence": "Sin FMEA/FTA (solo margen de seguridad puntual)",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-REL-001",
+      "status": "AUSENTE",
+      "status_code": "absent"
+    },
+    {
+      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch); co-simulación general: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-SIM-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-SIM-002",
+      "status": "IMPLEMENTADO",
+      "status_code": "implemented"
+    },
+    {
+      "evidence": "Puertas A-01…A-07 conNow counts honestos + validación por capas; CI tras merges sin CI: no verificada",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-VV-001",
+      "status": "IMPLEMENTADO",
+      "status_code": "implemented"
+    },
+    {
+      "evidence": "Panel Aeroespacial por familias con plots (capas 30–38); workbench 3D/globo: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-UI-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    },
+    {
+      "evidence": "Docs de validación con SHA256 y ESTADO/CHANGELOG; informe exportable único de misión: no",
+      "evidence_paths": [],
+      "evidence_refs": [],
+      "req_id": "AE-REP-001",
+      "status": "PARCIAL",
+      "status_code": "partial"
+    }
+  ],
+  "schema": "aero-spec-matrix/1",
+  "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
+  "summary": {
+    "by_status_code": {
+      "absent": 5,
+      "basic": 4,
+      "implemented": 5,
+      "oracle": 3,
+      "partial": 18
+    },
+    "total": 35
+  }
+}
