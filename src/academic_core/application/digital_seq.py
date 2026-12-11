@@ -49,8 +49,9 @@ from academic_core.domain.digital.seq import temporizacion as T
 from academic_core.domain.digital.seq.texto import a_texto, desde_texto
 from academic_core.errors import ValidationError
 
-#: textos de los informes de temporización (DL-13 corte 20); el resto de este módulo
-#: (máquinas de estados, contador, memorias...) sigue sin plantilla
+#: textos de los informes de temporización, la metaestabilidad y los sincronizadores
+#: (DL-13 corte 20); el resto de este módulo (máquinas de estados, contador, memorias...)
+#: sigue sin plantilla
 TEXTOS = {
     "app.seq.t.linea": "línea {n}: {msg}",
     "app.seq.t.e.conexion": "la conexión es «ORIGEN -> DESTINO»",
@@ -188,6 +189,54 @@ TEXTOS = {
     "app.seq.t.r.tcd": "tcd mínimo de {n} para cumplir todos los hold: {t}",
     "app.seq.t.r.tcd_ninguno": "tcd mínimo de {n} para cumplir todos los hold: ninguno basta "
                                "(falla un hold que no pasa por él)",
+    # metaestabilidad y sincronizadores (pestaña «Bloques»)
+    "app.seq.m.tr": "Tiempo de resolución: t_r = (N − 1)·(T_clk − tpd − t_setup) = {t} s",
+    "app.seq.m.exponente": "t_r/τ = {e}; tasa de capturas T_w·f_clk·f_dato = {c} /s",
+    "app.seq.m.mtbf": "MTBF = e^(t_r/τ)/(T_w·f_clk·f_dato) = {s} s ≈ {a} años",
+    "app.seq.m.modelo": "Modelo estadístico de un orden de magnitud: depende de τ y T_w de la "
+                        "hoja de datos.",
+    "app.seq.m.e.objetivo": "objetivo en años: «{x}» no es un número",
+    "app.seq.m.etapas": "Etapas para un MTBF ≥ {o} años: {n}",
+    "app.seq.m.etapas_mas": "Etapas para un MTBF ≥ {o} años: más de 8 (o el periodo no deja "
+                            "tiempo de resolución)",
+    "app.seq.m.tr_necesario": "Tiempo de resolución necesario para ese MTBF: t_r = "
+                              "τ·ln(MTBF·T_w·f_clk·f_dato) = {t} s",
+    "app.seq.m.e.enteros": "valor inicial y flancos: números enteros",
+    "app.seq.m.c.flancos": "Flancos en {lista}; la 2.ª etapa necesita la 1.ª resuelta en "
+                           "T − tcq − ts = {d}",
+    "app.seq.m.c.modelo": "Modelo propio, sin caso oficial: t_res = τ·ln(T0/(2|Δ|)) si "
+                          "|Δ| < T0/2 (Δ = cambio − flanco); resuelve al valor nuevo si Δ < 0 "
+                          "y al viejo si Δ > 0.",
+    "app.seq.m.c.fuera": "  Flanco {k}: Δ = {d}, fuera de la ventana",
+    "app.seq.m.c.nunca": "nunca (Δ = 0)",
+    "app.seq.m.c.a_tiempo": "  Flanco {k}: Δ = {d}, metaestable, t_res = {t}, resuelve a {v} "
+                            "✔ a tiempo",
+    "app.seq.m.c.tarde": "  Flanco {k}: Δ = {d}, metaestable, t_res = {t}, resuelve a {v} "
+                         "✘ no llega a tiempo",
+    "app.seq.m.c.ruido": "    con ruido σ = {s}: P(resuelve al nuevo) = {p}, P(sin resolver a "
+                         "tiempo) = {q}",
+    "app.seq.m.c.primera": "1.ª etapa tras cada flanco: {b}",
+    "app.seq.m.c.salida": "2.ª etapa (salida) tras cada flanco: {b}",
+    "app.seq.m.c.salida_x": "2.ª etapa (salida) tras cada flanco: {b}  (X: muestreó la 1.ª sin "
+                            "resolver)",
+    "app.seq.m.c.probabilidad": "Probabilidad por cambio uniforme en el periodo de no "
+                                "resolverse a tiempo: (T0/T)·e^(−(T − tcq − ts)/τ) = {p}",
+    "app.seq.m.e.entero": "{que}: un número entero",
+    "app.seq.m.que.inicial": "valor inicial del dato",
+    "app.seq.m.que.flancos": "flancos",
+    "app.seq.m.que.etapas": "etapas",
+    "app.seq.m.s.flancos": "Flancos en {lista}",
+    "app.seq.m.s.ideal": "Dato justo antes de cada flanco (biestable ideal): {b}",
+    "app.seq.m.s.violaciones": "Cambios dentro de la ventana de setup/hold en los flancos: "
+                               "{lista}",
+    "app.seq.m.s.sin_violaciones": "Ningún cambio cae en la ventana de setup/hold.",
+    "app.seq.m.s.salidas": "Salidas posibles de la última etapa ({n}):",
+    "app.seq.m.s.trayectoria": "  {b}",
+    "app.seq.m.s.metaestable": "Con una sola etapa la salida puede leerse metaestable en los "
+                               "flancos {lista}",
+    "app.seq.m.s.supuesto": "Supuesto: la 1.ª etapa se resuelve (al valor viejo o al nuevo) "
+                            "antes de que la siguiente la muestree; la probabilidad de que no "
+                            "ocurra la da el MTBF. Todas las etapas empiezan a 0.",
 }
 registrar(TEXTOS)
 
@@ -894,22 +943,35 @@ def fifo(profundidad: int, ancho: int, operaciones: str) -> str:
     return "\n".join(lin)
 
 
+def _fijo(v: Decimal, cifras: int):
+    """``f"{v:.{cifras}f}"`` como campo (el número redondeado, que da el mismo texto)."""
+    return campo(Decimal(format(v, f".{cifras}f")))
+
+
+def _g6(v: Decimal):
+    """``f"{v:.6g}"`` como campo: número si es decimal sin exponente; si no, ese texto."""
+    t = format(v, ".6g")
+    return campo(Decimal(t), lambda _: t)
+
+
 def metaestabilidad(etapas: int, f_clk: str, f_dato: str, tpd: str, t_setup: str, tau: str,
                     t_w: str, objetivo_anios: str = "") -> str:
     r = META.mtbf_sincronizador(etapas, f_clk, f_dato, tpd, t_setup, tau, t_w)
-    lin = [f"Tiempo de resolución: t_r = (N − 1)·(T_clk − tpd − t_setup) = {r.t_resolucion:.6E} s",
-           f"t_r/τ = {r.exponente:.4f}; tasa de capturas T_w·f_clk·f_dato = {r.tasa_capturas:.4E} /s",
-           f"MTBF = e^(t_r/τ)/(T_w·f_clk·f_dato) = {r.mtbf_s:.4E} s ≈ {r.mtbf_anios:.4E} años",
-           "Modelo estadístico de un orden de magnitud: depende de τ y T_w de la hoja de datos."]
+    lin = [_m("app.seq.m.tr", t=cientifico(r.t_resolucion, 6)),
+           _m("app.seq.m.exponente", e=_fijo(r.exponente, 4), c=cientifico(r.tasa_capturas)),
+           _m("app.seq.m.mtbf", s=cientifico(r.mtbf_s), a=cientifico(r.mtbf_anios)),
+           _m("app.seq.m.modelo")]
     if objetivo_anios.strip():
-        obj = Decimal(objetivo_anios) * Decimal(365 * 24 * 3600)
+        try:
+            obj = Decimal(objetivo_anios) * Decimal(365 * 24 * 3600)
+        except ArithmeticError:
+            raise _bad(_m("app.seq.m.e.objetivo", x=objetivo_anios.strip())) from None
         n = META.etapas_necesarias(obj, f_clk, f_dato, tpd, t_setup, tau, t_w)
-        lin.append(f"Etapas para un MTBF ≥ {objetivo_anios} años: "
-                   + (str(n) if n else "más de 8 (o el periodo no deja tiempo de resolución)"))
+        lin.append(_m("app.seq.m.etapas", o=objetivo_anios, n=n) if n
+                   else _m("app.seq.m.etapas_mas", o=objetivo_anios))
         tr = META.resolucion_para_mtbf(obj, tau, t_w, f_clk, f_dato)
-        lin.append(f"Tiempo de resolución necesario para ese MTBF: t_r = τ·ln(MTBF·T_w·f_clk·f_dato)"
-                   f" = {tr:.6E} s")
-    return "\n".join(lin)
+        lin.append(_m("app.seq.m.tr_necesario", t=cientifico(tr, 6)))
+    return lineas(lin)
 
 
 def sincronizador_continuo(inicial: str, cambios: str, periodo: str, flancos: str, tcq: str,
@@ -919,34 +981,32 @@ def sincronizador_continuo(inicial: str, cambios: str, periodo: str, flancos: st
     try:
         ini, nf = int(inicial.strip()), int(flancos.strip())
     except ValueError:
-        raise _bad("valor inicial y flancos: números enteros") from None
+        raise _bad(_m("app.seq.m.e.enteros")) from None
     cs = [c for c in cambios.replace(",", " ").split() if c]
     r = META.sincronizador_continuo(ini, cs, periodo, nf, tcq, t_setup, tau, t0)
     disp = Decimal(periodo) - Decimal(tcq) - Decimal(t_setup)
-    lin = [(f"Flancos en {', '.join(str(x) for x in r.tiempos)}; la 2.ª etapa necesita la 1.ª "
-            f"resuelta en T − tcq − ts = {disp}"),
-           ("Modelo propio, sin caso oficial: t_res = τ·ln(T0/(2|Δ|)) si |Δ| < T0/2 (Δ = cambio − "
-            "flanco); resuelve al valor nuevo si Δ < 0 y al viejo si Δ > 0.")]
+    lin = [_m("app.seq.m.c.flancos", lista=", ".join(str(x) for x in r.tiempos), d=campo(disp)),
+           _m("app.seq.m.c.modelo")]
     for k, res in enumerate(r.resoluciones):
         if res is None:
             continue
-        tr = "nunca (Δ = 0)" if res.t_resolucion is None else f"{res.t_resolucion:.6g}"
-        lin.append(f"  Flanco {k + 1}: Δ = {res.delta}, "
-                   + (f"metaestable, t_res = {tr}, resuelve a "
-                      f"{'—' if res.valor is None else res.valor}"
-                      + (" ✘ no llega a tiempo" if k in r.fallos else " ✔ a tiempo")
-                      if res.metaestable else "fuera de la ventana"))
+        cab = {"k": k + 1, "d": campo(res.delta)}
+        if not res.metaestable:
+            lin.append(_m("app.seq.m.c.fuera", **cab))
+        else:
+            tr = _m("app.seq.m.c.nunca") if res.t_resolucion is None else _g6(res.t_resolucion)
+            v = "—" if res.valor is None else str(res.valor)
+            lin.append(_m("app.seq.m.c.tarde" if k in r.fallos else "app.seq.m.c.a_tiempo",
+                          **cab, t=tr, v=v))
         if ruido.strip():
             rr = META.resolucion_con_ruido(res.delta, tau, t0, ruido, disp)
-            lin.append(f"    con ruido σ = {ruido}: P(resuelve al nuevo) = {rr.p_nuevo:.4f}, "
-                       f"P(sin resolver a tiempo) = {rr.p_sin_resolver:.4E}")
-    lin.append(f"1.ª etapa tras cada flanco: {r.primera}")
-    lin.append(f"2.ª etapa (salida) tras cada flanco: {r.salida}"
-               + ("  (X: muestreó la 1.ª sin resolver)" if r.fallos else ""))
-    lin.append(f"Probabilidad por cambio uniforme en el periodo de no resolverse a tiempo: "
-               f"(T0/T)·e^(−(T − tcq − ts)/τ) = "
-               f"{META.probabilidad_sin_resolver(disp, tau, t0, periodo):.4E}")
-    return "\n".join(lin)
+            lin.append(_m("app.seq.m.c.ruido", s=ruido, p=_fijo(rr.p_nuevo, 4),
+                          q=cientifico(rr.p_sin_resolver)))
+    lin.append(_m("app.seq.m.c.primera", b=r.primera))
+    lin.append(_m("app.seq.m.c.salida_x" if r.fallos else "app.seq.m.c.salida", b=r.salida))
+    lin.append(_m("app.seq.m.c.probabilidad",
+                  p=cientifico(META.probabilidad_sin_resolver(disp, tau, t0, periodo))))
+    return lineas(lin)
 
 
 def sincronizador(inicial: str, cambios: str, periodo: str, flancos: str, etapas: str,
@@ -957,27 +1017,26 @@ def sincronizador(inicial: str, cambios: str, periodo: str, flancos: str, etapas
         try:
             return int(str(v).strip())
         except ValueError:
-            raise _bad(f"{que}: un número entero") from None
+            raise _bad(_m("app.seq.m.e.entero", que=que)) from None
     cs = [c for c in cambios.replace(",", " ").split() if c]
-    r = META.sincronizador_posibles(entero(inicial, "valor inicial del dato"), cs, periodo,
-                                    entero(flancos, "flancos"), entero(etapas, "etapas"),
+    r = META.sincronizador_posibles(entero(inicial, _m("app.seq.m.que.inicial")), cs, periodo,
+                                    entero(flancos, _m("app.seq.m.que.flancos")),
+                                    entero(etapas, _m("app.seq.m.que.etapas")),
                                     t_setup, t_hold)
-    lin = [f"Flancos en {', '.join(str(t) for t in r.flancos)}",
-           f"Dato justo antes de cada flanco (biestable ideal): {r.ideal}"]
+    lin = [_m("app.seq.m.s.flancos", lista=", ".join(str(t) for t in r.flancos)),
+           _m("app.seq.m.s.ideal", b=r.ideal)]
     if r.violaciones:
-        lin.append("Cambios dentro de la ventana de setup/hold en los flancos: "
-                   + ", ".join(str(k + 1) for k in r.violaciones))
+        lin.append(_m("app.seq.m.s.violaciones",
+                      lista=", ".join(str(k + 1) for k in r.violaciones)))
     else:
-        lin.append("Ningún cambio cae en la ventana de setup/hold.")
-    lin.append(f"Salidas posibles de la última etapa ({len(r.trayectorias)}):")
-    lin += [f"  {t}" for t in r.trayectorias]
+        lin.append(_m("app.seq.m.s.sin_violaciones"))
+    lin.append(_m("app.seq.m.s.salidas", n=len(r.trayectorias)))
+    lin += [_m("app.seq.m.s.trayectoria", b=t) for t in r.trayectorias]
     if r.metaestable:
-        lin.append("Con una sola etapa la salida puede leerse metaestable en los flancos "
-                   + ", ".join(str(k + 1) for k in r.metaestable))
-    lin.append("Supuesto: la 1.ª etapa se resuelve (al valor viejo o al nuevo) antes de que la "
-               "siguiente la muestree; la probabilidad de que no ocurra la da el MTBF. "
-               "Todas las etapas empiezan a 0.")
-    return "\n".join(lin)
+        lin.append(_m("app.seq.m.s.metaestable",
+                      lista=", ".join(str(k + 1) for k in r.metaestable)))
+    lin.append(_m("app.seq.m.s.supuesto"))
+    return lineas(lin)
 
 
 _EJEMPLO_TEMPORIZACION = """entradas: E

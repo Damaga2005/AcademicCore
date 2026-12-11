@@ -1346,6 +1346,7 @@ from academic_core.domain.digital.calc import (
     multiplicacion as _multiplicacion,  # noqa: F401
 )
 from academic_core.domain.digital.calc import varias as _varias  # noqa: F401
+from academic_core.domain.digital.seq import metaestabilidad as _meta  # noqa: F401
 from academic_core.domain.digital.seq import sta as _sta  # noqa: F401
 from academic_core.domain.digital.seq import (
     temporizacion as _temporizacion,  # noqa: F401

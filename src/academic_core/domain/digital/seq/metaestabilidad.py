@@ -27,22 +27,64 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from itertools import pairwise
 
+from academic_core.domain.digital.mensajes import con_detalle, registrar
+from academic_core.domain.digital.mensajes import m as _m
 from academic_core.errors import ValidationError
+
+#: textos de la metaestabilidad y los sincronizadores (DL-13 corte 20)
+TEXTOS = {
+    "meta.e.tau_y_pendiente": "da τ o la pendiente 1/τ, no los dos",
+    "meta.e.falta_tau": "falta τ (o la pendiente 1/τ)",
+    "meta.e.no_cabe": "t_r/τ > 10 000: el MTBF no cabe en ningún número útil",
+    "meta.e.unidad": "unidad del objetivo: «s» o «años»",
+    "meta.e.etapas": "etapas entre 1 y 8",
+    "meta.e.sin_resolucion": "el periodo no llega ni para tpd + setup: no hay tiempo de resolución",
+    "meta.e.medidas": "las dos medidas tienen que ser a tiempos distintos",
+    "meta.e.crecer": "el MTBF tiene que crecer con el tiempo de espera",
+    "meta.e.fuera_rango": "t₂/τ > 10 000: fuera de rango",
+    "meta.e.inicial": "valor inicial del dato: 0 o 1",
+    "meta.e.ventana_periodo": "t_setup + t_hold tiene que ser menor que el periodo",
+    "meta.e.crecientes": "los instantes de cambio tienen que ser estrictamente crecientes",
+    "meta.e.viejo_nuevo": "valores viejo y nuevo: 0 o 1",
+    "meta.e.t0_mayor": "la ventana T0 no puede ser mayor que el periodo",
+    "meta.e.t0_menor": "la ventana T0 tiene que ser menor que el periodo",
+    "meta.e.tcq_periodo": "tcq + t_setup tiene que ser menor que el periodo",
+    "meta.e.exacto": "{que} tiene que ser exacto (entero, Decimal o texto), no {x}",
+    "meta.e.no_numero": "{que} «{x}» no es un número",
+    "meta.e.positivo": "{que} tiene que ser finito y > 0",
+    "meta.e.no_negativo": "{que} tiene que ser finito y ≥ 0",
+    "meta.e.finito": "{que} tiene que ser finito",
+    "meta.e.sin_reloj": "registro «{r}» sin reloj",
+    "meta.e.flancos": "entre 1 y {n} flancos",
+    "meta.e.trayectorias": "más de {n} salidas posibles: acorta la simulación",
+    "meta.e.dos_cambios": "más de un cambio del dato en la ventana del flanco {k}",
+    "meta.dominios": "{n} dominios de reloj ({lista}): los datos que pasan de uno a otro "
+                     "necesitan sincronización",
+    "meta.cruce": "{o} ({de}) → {d} ({a}) cruza de dominio sin sincronizador de dos etapas",
+    "meta.que.periodo_reloj": "periodo del reloj",
+    "meta.que.intervalo": "intervalo entre cambios del dato",
+    "meta.que.objetivo": "objetivo",
+    "meta.que.paso": "paso",
+    "meta.que.periodo": "periodo",
+    "meta.que.instante": "instante de cambio",
+    "meta.que.pendiente": "pendiente 1/τ",
+}
+registrar(TEXTOS)
 
 
 def _bad(msg: str) -> ValidationError:
-    return ValidationError(f"INVALID_METASTABILITY: {msg}")
+    return con_detalle(ValidationError(f"INVALID_METASTABILITY: {msg}"), msg)
 
 
 def _d(x, que: str, positivo: bool = True) -> Decimal:
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
-        raise _bad(f"{que} tiene que ser exacto (entero, Decimal o texto), no {x!r}")
+        raise _bad(_m("meta.e.exacto", que=que, x=repr(x)))
     try:
         d = Decimal(str(x).strip())
     except ArithmeticError:
-        raise _bad(f"{que} «{x}» no es un número") from None
+        raise _bad(_m("meta.e.no_numero", que=que, x=str(x))) from None
     if not d.is_finite() or d < 0 or (positivo and d == 0):
-        raise _bad(f"{que} tiene que ser finito y {'> 0' if positivo else '≥ 0'}")
+        raise _bad(_m("meta.e.positivo" if positivo else "meta.e.no_negativo", que=que))
     return d
 
 
@@ -63,16 +105,16 @@ def _tau(tau, pendiente, tr: Decimal) -> Decimal | None:
     de ln MTBF frente al tiempo de espera). Exactamente uno de los dos, salvo con t_r = 0, en
     que τ no interviene y puede faltar."""
     if tau is not None and pendiente is not None:
-        raise _bad("da τ o la pendiente 1/τ, no los dos")
+        raise _bad(_m("meta.e.tau_y_pendiente"))
     if tau is None and pendiente is None:
         if tr == 0:
             return None
-        raise _bad("falta τ (o la pendiente 1/τ)")
+        raise _bad(_m("meta.e.falta_tau"))
     if tau is not None:
         return _d(tau, "τ")
     with localcontext() as ctx:
         ctx.prec = 28
-        return 1 / _d(pendiente, "pendiente 1/τ")
+        return 1 / _d(pendiente, _m("meta.que.pendiente"))
 
 
 def mtbf(t_resolucion, tau, t_w, f_clk, f_dato, *, pendiente=None) -> MTBF:
@@ -84,7 +126,7 @@ def mtbf(t_resolucion, tau, t_w, f_clk, f_dato, *, pendiente=None) -> MTBF:
         ctx.prec = 28
         x = Decimal(0) if tau is None else tr / tau
         if x > 10_000:
-            raise _bad("t_r/τ > 10 000: el MTBF no cabe en ningún número útil")
+            raise _bad(_m("meta.e.no_cabe"))
         tasa = t_w * f_clk * f_dato
         return MTBF(tr, x.exp() / tasa, x, tasa)
 
@@ -93,7 +135,7 @@ def resolucion_para_mtbf(objetivo_s, tau, t_w, f_clk, f_dato) -> Decimal:
     """Inversa de :func:`mtbf`: el tiempo de resolución t_r con el que el MTBF vale
     ``objetivo_s``: t_r = τ·ln(MTBF·T_w·f_clk·f_dato). Si el objetivo se cumple sin tiempo de
     resolución, 0."""
-    obj, tau, t_w = _d(objetivo_s, "objetivo"), _d(tau, "τ"), _d(t_w, "T_w")
+    obj, tau, t_w = _d(objetivo_s, _m("meta.que.objetivo")), _d(tau, "τ"), _d(t_w, "T_w")
     f_clk, f_dato = _d(f_clk, "f_clk"), _d(f_dato, "f_dato")
     with localcontext() as ctx:
         ctx.prec = 28
@@ -108,8 +150,8 @@ def mtbf_periodos(periodo_reloj, tau, t_w, intervalo_dato, t_resolucion=None) ->
     Sin ``t_resolucion`` se toma el periodo entero (modelo de un sincronizador de dos
     biestables sin lógica entre ellos en el que se desprecian tpd y setup, el de muchas
     transparencias: MTBF = (α·T/T0)·e^(T/τ) con α el intervalo y T0 la ventana)."""
-    T = _d(periodo_reloj, "periodo del reloj")
-    alfa = _d(intervalo_dato, "intervalo entre cambios del dato")
+    T = _d(periodo_reloj, _m("meta.que.periodo_reloj"))
+    alfa = _d(intervalo_dato, _m("meta.que.intervalo"))
     tr = T if t_resolucion is None else t_resolucion
     with localcontext() as ctx:
         ctx.prec = 28
@@ -129,9 +171,9 @@ def periodo_para_mtbf(objetivo, tau, t_w, intervalo_dato, paso, unidad: str = "s
     MTBF(T) = (α·T/T0)·e^(T/τ) es estrictamente creciente en T > 0, así que basta una
     búsqueda binaria sobre el número de pasos (exacta en ``Decimal`` de 28 cifras)."""
     if unidad not in _SEGUNDOS:
-        raise _bad("unidad del objetivo: «s» o «años»")
-    obj = _d(objetivo, "objetivo") * _SEGUNDOS[unidad]
-    h, t = _d(paso, "paso"), _d(tau, "τ")
+        raise _bad(_m("meta.e.unidad"))
+    obj = _d(objetivo, _m("meta.que.objetivo")) * _SEGUNDOS[unidad]
+    h, t = _d(paso, _m("meta.que.paso")), _d(tau, "τ")
 
     def cumple(n: int) -> bool:
         if n * h / t > 10_000:            # e^(10 000) supera cualquier objetivo útil
@@ -152,11 +194,11 @@ def periodo_para_mtbf(objetivo, tau, t_w, intervalo_dato, paso, unidad: str = "s
 
 def resolucion_sincronizador(etapas: int, f_clk, tpd, t_setup) -> Decimal:
     if isinstance(etapas, bool) or not isinstance(etapas, int) or not 1 <= etapas <= 8:
-        raise _bad("etapas entre 1 y 8")
+        raise _bad(_m("meta.e.etapas"))
     periodo = 1 / _d(f_clk, "f_clk")
     holgura = periodo - _d(tpd, "tpd", False) - _d(t_setup, "t_setup", False)
     if holgura < 0:
-        raise _bad("el periodo no llega ni para tpd + setup: no hay tiempo de resolución")
+        raise _bad(_m("meta.e.sin_resolucion"))
     return (etapas - 1) * holgura
 
 
@@ -181,21 +223,21 @@ def ajustar_mtbf(t1, mtbf1, t2, mtbf2, f_clk, f_dato) -> Ajuste:
     m1, m2 = _d(mtbf1, "MTBF₁"), _d(mtbf2, "MTBF₂")
     f_clk, f_dato = _d(f_clk, "f_clk"), _d(f_dato, "f_dato")
     if a == b:
-        raise _bad("las dos medidas tienen que ser a tiempos distintos")
+        raise _bad(_m("meta.e.medidas"))
     with localcontext() as ctx:
         ctx.prec = 28
         k = (m2.ln() - m1.ln()) / (b - a)
         if k <= 0:
-            raise _bad("el MTBF tiene que crecer con el tiempo de espera")
+            raise _bad(_m("meta.e.crecer"))
         if k * b > 10_000:
-            raise _bad("t₂/τ > 10 000: fuera de rango")
+            raise _bad(_m("meta.e.fuera_rango"))
         return Ajuste(k, 1 / k, (k * b).exp() / (m2 * f_clk * f_dato))
 
 
 def etapas_necesarias(objetivo_s, f_clk, f_dato, tpd, t_setup, tau, t_w, maximo: int = 8
                       ) -> int | None:
     """Menor número de etapas con MTBF ≥ ``objetivo_s``; ``None`` si ni con ``maximo``."""
-    obj = _d(objetivo_s, "objetivo")
+    obj = _d(objetivo_s, _m("meta.que.objetivo"))
     for n in range(2, maximo + 1):
         if mtbf_sincronizador(n, f_clk, f_dato, tpd, t_setup, tau, t_w).mtbf_s >= obj:
             return n
@@ -220,15 +262,14 @@ def cruces(reloj_de: Mapping[str, str], conexiones: Iterable[tuple[str, str, boo
     for o, d, _ in con:
         for r in (o, d):
             if r not in reloj_de:
-                raise _bad(f"registro «{r}» sin reloj")
+                raise _bad(_m("meta.e.sin_reloj", r=r))
     sale: dict = {}
     for o, d, x in con:
         sale.setdefault(o, []).append((d, x))
     out, avisos = [], []
     dominios = sorted(set(reloj_de.values()))
     if len(dominios) > 1:
-        avisos.append(f"{len(dominios)} dominios de reloj ({', '.join(dominios)}): los datos "
-                      "que pasan de uno a otro necesitan sincronización")
+        avisos.append(_m("meta.dominios", n=len(dominios), lista=", ".join(dominios)))
     for o, d, x in con:
         if reloj_de[o] == reloj_de[d]:
             continue
@@ -238,8 +279,7 @@ def cruces(reloj_de: Mapping[str, str], conexiones: Iterable[tuple[str, str, boo
         c = Cruce(o, d, reloj_de[o], reloj_de[d], x and seg)
         out.append(c)
         if not c.sincronizado:
-            avisos.append(f"{o} ({c.de}) → {d} ({c.a}) cruza de dominio sin sincronizador de "
-                          "dos etapas")
+            avisos.append(_m("meta.cruce", o=o, de=c.de, d=d, a=c.a))
     return out, avisos
 
 
@@ -278,18 +318,18 @@ def sincronizador_posibles(inicial: int, cambios, periodo, flancos: int, etapas:
     ``trayectorias`` dan la salida de la última etapa justo después de cada flanco.
     """
     if inicial not in (0, 1) or isinstance(inicial, bool):
-        raise _bad("valor inicial del dato: 0 o 1")
-    T = _d(periodo, "periodo")
+        raise _bad(_m("meta.e.inicial"))
+    T = _d(periodo, _m("meta.que.periodo"))
     ts, th = _d(t_setup, "t_setup", False), _d(t_hold, "t_hold", False)
     if isinstance(flancos, bool) or not isinstance(flancos, int) or not 1 <= flancos <= MAX_FLANCOS:
-        raise _bad(f"entre 1 y {MAX_FLANCOS} flancos")
+        raise _bad(_m("meta.e.flancos", n=MAX_FLANCOS))
     if isinstance(etapas, bool) or not isinstance(etapas, int) or not 1 <= etapas <= 8:
-        raise _bad("etapas entre 1 y 8")
+        raise _bad(_m("meta.e.etapas"))
     if ts + th >= T:
-        raise _bad("t_setup + t_hold tiene que ser menor que el periodo")
-    cs = [_d(c, "instante de cambio", False) for c in cambios]
+        raise _bad(_m("meta.e.ventana_periodo"))
+    cs = [_d(c, _m("meta.que.instante"), False) for c in cambios]
     if any(b <= a for a, b in pairwise(cs)):
-        raise _bad("los instantes de cambio tienen que ser estrictamente crecientes")
+        raise _bad(_m("meta.e.crecientes"))
 
     def valor(t: Decimal, incluido: bool) -> int:
         n = sum(1 for c in cs if c < t or (incluido and c == t))
@@ -310,7 +350,7 @@ def sincronizador_posibles(inicial: int, cambios, periodo, flancos: int, etapas:
     for o in opciones:
         n_tray *= len(o)
         if n_tray > MAX_TRAYECTORIAS:
-            raise _bad(f"más de {MAX_TRAYECTORIAS} salidas posibles: acorta la simulación")
+            raise _bad(_m("meta.e.trayectorias", n=MAX_TRAYECTORIAS))
     trays = set()
 
     def recorrer(k: int, elegidos: list) -> None:
@@ -355,13 +395,13 @@ def sincronizador_posibles(inicial: int, cambios, periodo, flancos: int, etapas:
 def _ds(x, que: str) -> Decimal:
     """Como :func:`_d` pero admite negativos (distancias con signo)."""
     if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
-        raise _bad(f"{que} tiene que ser exacto (entero, Decimal o texto), no {x!r}")
+        raise _bad(_m("meta.e.exacto", que=que, x=repr(x)))
     try:
         d = Decimal(str(x).strip())
     except ArithmeticError:
-        raise _bad(f"{que} «{x}» no es un número") from None
+        raise _bad(_m("meta.e.no_numero", que=que, x=str(x))) from None
     if not d.is_finite():
-        raise _bad(f"{que} tiene que ser finito")
+        raise _bad(_m("meta.e.finito", que=que))
     return d
 
 
@@ -378,7 +418,7 @@ def resolucion(delta, tau, t0, viejo: int, nuevo: int) -> Resolucion:
     ``nuevo`` a una distancia ``delta`` del flanco (negativa: antes del flanco)."""
     if viejo not in (0, 1) or nuevo not in (0, 1) or isinstance(viejo, bool) \
             or isinstance(nuevo, bool):
-        raise _bad("valores viejo y nuevo: 0 o 1")
+        raise _bad(_m("meta.e.viejo_nuevo"))
     d, tau, t0 = _ds(delta, "Δ"), _d(tau, "τ"), _d(t0, "T0")
     with localcontext() as ctx:
         ctx.prec = 28
@@ -393,9 +433,9 @@ def resolucion(delta, tau, t0, viejo: int, nuevo: int) -> Resolucion:
 def probabilidad_sin_resolver(t, tau, t0, periodo) -> Decimal:
     """P(un flanco sigue sin resolver t después) con el cambio del dato uniforme en un
     periodo: (T0/Tc)·e^(−t/τ). Requiere T0 ≤ Tc."""
-    t, tau, t0, tc = _d(t, "t", False), _d(tau, "τ"), _d(t0, "T0"), _d(periodo, "periodo")
+    t, tau, t0, tc = _d(t, "t", False), _d(tau, "τ"), _d(t0, "T0"), _d(periodo, _m("meta.que.periodo"))
     if t0 > tc:
-        raise _bad("la ventana T0 no puede ser mayor que el periodo")
+        raise _bad(_m("meta.e.t0_mayor"))
     with localcontext() as ctx:
         ctx.prec = 28
         x = t / tau
@@ -488,25 +528,25 @@ def sincronizador_continuo(inicial: int, cambios, periodo, flancos: int, tcq, t_
     dos etapas empiezan a 0 (convenio de :func:`sincronizador_posibles`). Como mucho un
     cambio en cada ventana (|Δ| < T0/2) y T0 < T."""
     if inicial not in (0, 1) or isinstance(inicial, bool):
-        raise _bad("valor inicial del dato: 0 o 1")
-    T, tcq, ts = _d(periodo, "periodo"), _d(tcq, "tcq", False), _d(t_setup, "t_setup", False)
+        raise _bad(_m("meta.e.inicial"))
+    T, tcq, ts = _d(periodo, _m("meta.que.periodo")), _d(tcq, "tcq", False), _d(t_setup, "t_setup", False)
     tau, t0 = _d(tau, "τ"), _d(t0, "T0")
     if isinstance(flancos, bool) or not isinstance(flancos, int) or not 1 <= flancos <= MAX_FLANCOS:
-        raise _bad(f"entre 1 y {MAX_FLANCOS} flancos")
+        raise _bad(_m("meta.e.flancos", n=MAX_FLANCOS))
     if t0 >= T:
-        raise _bad("la ventana T0 tiene que ser menor que el periodo")
+        raise _bad(_m("meta.e.t0_menor"))
     if tcq + ts >= T:
-        raise _bad("tcq + t_setup tiene que ser menor que el periodo")
-    cs = [_d(c, "instante de cambio", False) for c in cambios]
+        raise _bad(_m("meta.e.tcq_periodo"))
+    cs = [_d(c, _m("meta.que.instante"), False) for c in cambios]
     if any(b <= a for a, b in pairwise(cs)):
-        raise _bad("los instantes de cambio tienen que ser estrictamente crecientes")
+        raise _bad(_m("meta.e.crecientes"))
     disponible = T - tcq - ts
     tiempos = tuple(T * k for k in range(1, flancos + 1))
     res, primera, fallos = [], [], []
     for k, t in enumerate(tiempos):
         dentro = [i for i, c in enumerate(cs) if abs(c - t) < t0 / 2]
         if len(dentro) > 1:
-            raise _bad(f"más de un cambio del dato en la ventana del flanco {k + 1}")
+            raise _bad(_m("meta.e.dos_cambios", k=k + 1))
         if dentro:
             i = dentro[0]
             viejo = inicial ^ (i & 1)

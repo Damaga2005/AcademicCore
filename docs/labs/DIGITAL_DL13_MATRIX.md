@@ -34,7 +34,7 @@ filas en cada nodo y una cota incremental: la función de 10 variables de la pru
 (§3.17). El corte 18 crea los mensajes del dominio con los números aparte y migra a ellos
 las calculadoras con decimales: con la región española, sus resultados y pasos salen con
 coma (§3.18). El corte 19 termina las calculadoras: todos sus textos y errores tienen plantilla
-y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo) y a sus errores; arregla un prefijo «externas:» repetido (§3.20). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
+y por el camino arregla tres fallos que ya existían (§3.19). El corte 20 da plantilla a los informes de temporización (un reloj, con fases y del lienzo), a la metaestabilidad y los sincronizadores y a sus errores; arregla un prefijo «externas:» repetido (§3.20). Queda el objetivo de QM de 10 variables a medias (no en toda función), varias partes de
 §16 sin hacer y la certificación final, que además depende de lo que falta de DL-11 (esquemas desde imagen) y de
 una decisión del usuario sobre Ollama.
 
@@ -1016,9 +1016,32 @@ exponente; `Infinity`/`NaN` quedan como texto. Pruebas: `test_notacion_cientific
 `test_mtbf_del_sincronizador_con_la_region` (P y MTBF del informe calculados aparte con
 `seq.metaestabilidad`: en español iguales que antes y en la vista con coma).
 
-**Lo que no cubre:** la notación científica de las otras pestañas de metaestabilidad y
-sincronizador (`metaestabilidad`, `sincronizador_continuo` de `digital_seq.py`) sigue con punto:
-no son parte de este corte. Los nombres de los componentes y los tipos del lienzo («reg», «ff», «ent»)
+**Metaestabilidad y sincronizadores (pestaña «Bloques»)**, añadido después al corte:
+- `seq/metaestabilidad.py`: todos sus errores (31) y los avisos de cruces de dominio son
+  `Mensaje`; los nombres de datos con palabras («periodo del reloj», «objetivo»…) van como
+  `Mensaje` anidado y los símbolos (τ, T0, f_clk) tal cual;
+- `digital_seq.py`: las calculadoras «MTBF del sincronizador», «Sincronizador: salidas
+  posibles» y «Resolución en tiempo continuo». Las cifras científicas con `cientifico` (6 o 4
+  decimales, como antes), `t_r/τ` y las probabilidades con 4 decimales como número y `t_res`
+  (`.6g`) como número solo si no lleva exponente (si no, el texto de siempre). Las listas de
+  instantes y de flancos y los patrones de bits van como texto;
+- **fallo que ya existía:** un objetivo en años que no es un número («x») dejaba escapar
+  `decimal.InvalidOperation`; ahora es un error de la app (`test_objetivo_que_no_es_un_numero`);
+- comparación con la versión anterior: 2 039 casos (1 178 informes y 861 errores; también
+  funciones del dominio, `cruces` y el informe con fases con metaestabilidad). Idénticos 2 038;
+  el otro es el fallo de arriba. Todas las clases de línea salen en algún caso salvo «fuera de
+  la ventana» de la resolución continua, que no se alcanza (el motor solo resuelve cambios
+  con |Δ| < T0/2, que son metaestables; igual en las dos versiones);
+- pruebas: `test_los_informes_de_sincronizadores_son_plantillas` (8 informes),
+  `test_sincronizadores_con_otro_idioma`, `test_sincronizadores_con_la_coma_de_la_region`
+  (cifras comprobadas frente a `seq.metaestabilidad`), `test_errores_de_metaestabilidad_con_plantilla`
+  (5 errores, también traducidos) y `test_la_vista_muestra_el_mtbf_en_el_idioma` (el botón de
+  la pestaña);
+- 740 plantillas y 2 036 claves en el catálogo; el inventario baja de 1 511 a **1 451**.
+
+**Lo que no cubre:** los números dentro de las listas de instantes y flancos y los valores que
+escribe el usuario y se repiten tal cual (objetivo en años, σ) van con su escritura de siempre.
+Los nombres de los componentes y los tipos del lienzo («reg», «ff», «ent»)
 van tal cual. Lo no migrado de `digital_seq.py` (arriba). La suite completa y la CI no se han
 vuelto a pasar tras los cortes 17 a 20.
 

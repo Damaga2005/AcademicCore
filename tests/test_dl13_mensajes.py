@@ -530,11 +530,111 @@ def test_la_vista_secuencial_muestra_la_temporizacion_en_el_idioma(qapp, en_espa
     assert v.bloq_txt.toPlainText() == "✘ [línea 1: [R: tcd > tpd]]"
 
 
+# -- metaestabilidad y sincronizadores de la pestaña «Bloques» ------------------------------
+
+def _informes_de_sincronizadores():
+    from academic_core.application import digital_seq as Q
+    return [Q.metaestabilidad(2, "100e6", "1e6", "1e-9", "0.5e-9", "0.2e-9", "0.1e-9"),
+            Q.metaestabilidad(2, "100e6", "1e6", "1e-9", "0.5e-9", "0.2e-9", "0.1e-9", "10"),
+            Q.metaestabilidad(1, "2e9", "1e7", "3e-10", "1e-10", "1e-10", "1e-10", "1e30"),
+            Q.sincronizador_continuo("0", "9.9, 20, 30.3, 40.001", "10", "5", "1", "0.5", "0.5",
+                                     "1", "0.1"),
+            Q.sincronizador_continuo("1", "12.5", "10", "3", "1", "0.5", "0.5", "1"),
+            Q.sincronizador("0", "9.9, 30.5", "10", "5", "2", "0.5", "0.2"),
+            Q.sincronizador("0", "9.9, 30.5", "10", "5", "1", "0.5", "0.2"),
+            Q.sincronizador("1", "3, 15", "10", "4", "2", "0.5", "0.2")]
+
+
+def test_los_informes_de_sincronizadores_son_plantillas():
+    vistos = 0
+    for inf in _informes_de_sincronizadores():
+        assert isinstance(inf, M.Compuesto)
+        for h in _hojas(inf):
+            assert isinstance(h, M.Mensaje), h
+            vistos += 1
+        assert TX.mensaje(inf) == inf
+        assert pickle.loads(pickle.dumps(inf)).partes == inf.partes
+    assert vistos > 50
+
+
+def test_sincronizadores_con_otro_idioma(idioma_prueba):
+    for inf in _informes_de_sincronizadores():
+        lineas = TX.mensaje(inf).split("\n")
+        assert len(lineas) == len(inf.split("\n"))
+        assert all(x.startswith("[") and x.endswith("]") for x in lineas), lineas
+
+
+def test_sincronizadores_con_la_coma_de_la_region(en_espanol):
+    from academic_core.application import digital_seq as Q
+    from academic_core.domain.digital.seq import metaestabilidad as META
+    inf = Q.metaestabilidad(2, "100e6", "1e6", "1e-9", "0.5e-9", "0.2e-9", "0.1e-9", "10")
+    r = META.mtbf_sincronizador(2, "100e6", "1e6", "1e-9", "0.5e-9", "0.2e-9", "0.1e-9")
+    vista = TX.mensaje(inf)
+    for v, cifras in ((r.t_resolucion, 6), (r.tasa_capturas, 4), (r.mtbf_s, 4), (r.mtbf_anios, 4)):
+        es = format(v, f".{cifras}E")
+        assert es in inf and es.replace(".", ",") in vista, es
+    assert f"t_r/τ = {r.exponente:.4f}".replace(".", ",") in vista      # 42,5000
+    cont = TX.mensaje(Q.sincronizador_continuo("0", "9.9, 20, 30.3", "10", "4", "1", "0.5",
+                                               "0.5", "1", "0.1"))
+    assert "T − tcq − ts = 8,5" in cont and "Δ = -0,1" in cont
+    assert "P(resuelve al nuevo) = 0," in cont
+    assert "9.9" not in cont.split("\n", 1)[1]          # lo de después de la lista de flancos
+
+
+def test_errores_de_metaestabilidad_con_plantilla(idioma_prueba):
+    from academic_core.application import digital_seq as Q
+    from academic_core.domain.digital.seq import metaestabilidad as META
+    from academic_core.errors import ValidationError
+    casos = [
+        (lambda: META.mtbf_periodos("1", "1", "1", "x"),
+         "intervalo entre cambios del dato «x» no es un número",
+         "[[intervalo entre cambios del dato] «x» no es un número]"),
+        (lambda: META.periodo_para_mtbf("1", "1", "1", "1", "1", "h"),
+         "unidad del objetivo: «s» o «años»", "[unidad del objetivo: «s» o «años»]"),
+        (lambda: Q.sincronizador("0", "5, 3", "10", "4", "2", "0.5", "0.2"),
+         "los instantes de cambio tienen que ser estrictamente crecientes", None),
+        (lambda: Q.sincronizador("x", "5", "10", "4", "2", "0.5", "0.2"),
+         "valor inicial del dato: un número entero",
+         "[[valor inicial del dato]: un número entero]"),
+        (lambda: Q.sincronizador_continuo("0", "10", "10", "200", "1", "0.5", "0.5", "1"),
+         "entre 1 y 64 flancos", "[entre 1 y 64 flancos]"),
+    ]
+    for llamada, texto, traducido in casos:
+        with pytest.raises(ValidationError) as e:
+            llamada()
+        assert e.value.message.split(": ", 1)[1] == texto
+        assert isinstance(e.value.detalle, M.Mensaje) and e.value.detalle == texto
+        if traducido is not None:
+            assert TX.mensaje(e.value.detalle) == traducido
+
+
+def test_objetivo_que_no_es_un_numero():
+    """Defecto anterior: un objetivo en años como «x» dejaba escapar
+    ``decimal.InvalidOperation`` (no un error de la app)."""
+    from academic_core.application import digital_seq as Q
+    from academic_core.errors import ValidationError
+    with pytest.raises(ValidationError, match="objetivo en años: «x» no es un número"):
+        Q.metaestabilidad(2, "100e6", "1e6", "1e-9", "0.5e-9", "0.2e-9", "0.1e-9", "x")
+
+
+def test_la_vista_muestra_el_mtbf_en_el_idioma(qapp, en_espanol, idioma_prueba):
+    from PySide6.QtWidgets import QPushButton
+
+    from academic_core.ui.digital_seq_view import DigitalSeqView
+    v = DigitalSeqView()
+    boton = next(b for b in v.findChildren(QPushButton)
+                 if b.text() == TX.t("seq.metaestabilidad_mtbf"))
+    boton.click()
+    lineas = v.bloq_txt.toPlainText().splitlines()
+    assert lineas and all(x.startswith("[") and x.endswith("]") for x in lineas), lineas
+    assert re.search(r"= \d,\d{6}E-\d+ s\]", lineas[0]), lineas[0]
+
+
 # -- inventario de lo que falta -------------------------------------------------------------
 
 #: textos armados del dominio y de la aplicación digitales fuera de ``Mensaje``: f-strings y
 #: literales con palabras (no docstrings). Solo puede bajar (trinquete); lo que falta migrar.
-TOPE_TEXTOS_SIN_PLANTILLA = 1511
+TOPE_TEXTOS_SIN_PLANTILLA = 1451
 
 
 def _textos_sin_plantilla(detalle: dict | None = None) -> int:

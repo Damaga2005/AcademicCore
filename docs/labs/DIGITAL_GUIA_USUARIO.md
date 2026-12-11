@@ -192,11 +192,12 @@ fracciones (`9/25`). Los pasos de la síntesis NAND/NOR del convertidor siguen e
 Lo mismo en los informes de temporización de la pestaña «Bloques» (red de un reloj, con fases
 y la del lienzo) y en sus errores: `Periodo mínimo: 7,75`. La probabilidad y el MTBF del
 sincronizador de ese informe van en notación científica con la coma en la mantisa
-(`6,1705E-6`); en las calculadoras de metaestabilidad y de sincronizador, aún con punto.
+(`6,1705E-6`), igual que en las calculadoras de MTBF, salidas posibles del sincronizador y
+resolución en tiempo continuo. Las listas de instantes y de flancos se escriben como antes.
 
 Lo que sigue con punto decimal:
-- los demás textos que generan los motores: máquinas de estados, contador, memorias,
-  explicaciones;
+- los demás textos que generan los motores: máquinas de estados, contador, memorias, FIFO,
+  maestro-esclavo, explicaciones;
 - los ficheros que se guardan.
 
 «Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la
