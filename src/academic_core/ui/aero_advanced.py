@@ -377,7 +377,24 @@ _SOLVERS = (
         _p("dt_s", "Δt", "600", "s"),
         _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
         _p("step_s", "Paso RK4", "60", "s"),
-        _p("linearized", "Modo lineal", "true", "", "bool"))),    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
+        _p("linearized", "Modo lineal", "true", "", "bool"))),    _Solver("mc_orbit", "Monte Carlo orbital (dispersiones)", ADV,
+            "monte_carlo_orbital_propagation", (
+        _p("nominal_r_m", "r nominal", "(7000000,0,0)", "", "mesh"),
+        _p("nominal_v_m_s", "v nominal", "(0,7546,0)", "", "mesh"),
+        _p("covariance_6x6", "Covarianza 6x6", "((10000,0,0,0,0,0),(0,10000,0,0,0,0),(0,0,10000,0,0,0),(0,0,0,0.0001,0,0),(0,0,0,0,0.0001,0),(0,0,0,0,0,0.0001))", "", "mesh"),
+        _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
+        _p("dt_s", "Δt", "3600", "s"),
+        _p("num_samples", "Muestras", "200", "", "int"),
+        _p("seed", "Semilla", "7", "", "int"))),
+    _Solver("cr3bp_points", "Puntos de Lagrange colineales (CR3BP)", ADV,
+            "cr3bp_collinear_points", (
+        _p("mu", "μ canónico (0–0,5)", "0.01215"),)),
+    _Solver("cr3bp_prop", "Propagación CR3BP plana", ADV, "cr3bp_propagate", (
+        _p("state0", "Estado (x,y,vx,vy)", "(0.5,0.5,0,0.3)", "", "mesh"),
+        _p("mu", "μ canónico", "0.01215"),
+        _p("duration_tu", "Duración (TU)", "2", "TU"),
+        _p("step_tu", "Paso (TU)", "0.005", "TU"))),
+    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
         _p("nodal_loads_n_m", "Cargas (Fx,Fy,Fz,Mx,My,Mz)", "", "", "mesh"),
@@ -943,7 +960,8 @@ _GROUPS = (
                                "preloaded_joint", "bolt_preload")),
     ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",
                     "delta_v_burnout", "injector", "conical_cf")),
-    ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state",
+    ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
+                     "cr3bp_points", "cr3bp_prop",
                      "cw_rendezvous", "walker_const", "lvdt")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )

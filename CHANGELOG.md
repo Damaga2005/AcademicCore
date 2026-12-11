@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Monte Carlo orbital, CR3BP y reconciliación Oleada 0 (39ª capa)
+
+- 'monte_carlo_orbital_propagation' (float, semilla determinista, Cholesky de covarianza) contra propagación Kepler Decimal con covarianza cero; 'cr3bp_collinear_points'/'cr3bp_propagate' con Jacobi como invariante (Tierra-Luna L1/L2/L3 a 1e-4).
+- Anexo AEROSPACE_SPEC_RECONCILIACION (Oleada 0): mapa AE-* de §9.30 y cierre real de L1-L30 tras las capas 1-38.
+- Specs en Órbita avanzada de la UI. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — Circuitos: sensibilidad del diodo con `Ikf`, `Isr` y la cola inversa
 
 - Qué cambia: `solve_dc_sensitivity` rechazaba (fallo cerrado) los diodos con `Ikf` o `Isr`, y los puntos en la cola inversa de ngspice (`RevTail`). Como todo diodo importado lleva `RevTail`, la sensibilidad de un diodo importado en inversa fallaba siempre. Ahora las derivadas parciales `dI/dp` de esas ramas son analíticas (`sensitivity._shockley_partial`).

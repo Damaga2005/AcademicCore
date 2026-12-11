@@ -436,6 +436,13 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 39 (2026-12-11): Monte Carlo orbital, CR3BP y reconciliación Oleada 0
+
+- 'monte_carlo_orbital_propagation' (float declarado, semilla determinista): muestreo gaussiano del estado inicial (Cholesky propio, no-PSD → UNSUPPORTED) + RK4 dos-cuerpos; validado contra la propagación Kepler Decimal del motor con covarianza cero, reproducibilidad por semilla y escala de dispersión ×2.
+- 'cr3bp_collinear_points' + 'cr3bp_propagate': Lagrange colineales por bisección con exclusión de singularidades (Tierra-Luna: −1,00506 / 0,83692 / 1,15568) y RK4 plano con constante de Jacobi como invariante verificado (equilibrio en L1 exacto).
+- Oleada 0 (§9.28): anexo `AEROSPACE_SPEC_RECONCILIACION.md` con el mapa requisito→estado→evidencia de §9.30 y el cierre real de L1–L30 tras las capas 1–38 (el snapshot §2 del spec quedó obsoleto al mergearse).
+- Specs de UI en Órbita avanzada (Monte Carlo, puntos de Lagrange, propagación CR3BP). Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
