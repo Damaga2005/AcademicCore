@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ronda 17 de fuentes oficiales, sin promociones (44ª capa)
+
+- Búsqueda sobre los 36 SIN_CASO_OFICIAL: GATE 2020/2018 (DNS muerto), ISRO centros (papers sin claves), UPSC-ESE (papers escaneados sin clave oficial ESE) y JPL DESCANSO (tablas no transcribibles sin derivar entradas). Detalle con SHA256 en la ronda 17 del registro de búsqueda.
+- 0 incorporaciones regla 11 y 0 promociones: inventarios intactos (puertas NO CERTIFICADO, 14 + 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: EKF de actitud, historial persistente y reclasificación de pendientes (43ª capa)
 
 - MEKF de cuaternión+sesgo en el bucle GNC (`attitude_ekf_closed_loop_simulation`): controla sobre la estimación, no sobre el estado verdadero; tests con/sin medidas de actitud.

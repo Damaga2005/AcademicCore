@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 44 (2026-12-11): ronda 17 de búsqueda de fuentes oficiales (sin promociones)
+
+- Caza sobre los 36 SIN_CASO_OFICIAL: GATE 2020/2018 con DNS muerto; ISRO VSSC/SHAR con cuestionarios sin claves (0 Answer/Key) y SAC en 500; UPSC-ESE con papers EC escaneados y OCR (Q141 Friis sin ítem propio) pero sin clave oficial ESE entre sus 836 PDFs; JPL DESCANSO (`DSTSE.pdf`, 623 pp., SHA256 en BUSQUEDA) con tablas no transcribibles sin derivar entradas (Galileo ST/N0 codificado; TDRS con pérdida espacial y G/T simbólicos).
+- Detalle y veredictos en `AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md` (ronda 17). Sin cambios de inventario: puertas NO CERTIFICADO (14 + 51), reclasificación de la capa 43 vigente.
+
 ### Ampliación 43 (2026-12-11): EKF de actitud, historial persistente y reclasificación de pendientes
 
 - 'attitude_ekf_closed_loop_simulation' (MEKF error-state [δθ, δb] en 'spacecraft_systems.py'): el PD controla sobre la estimación (gyro con sesgo/ruido + medidas de actitud periódicas ruidosas) en vez del conocimiento ideal de la capa 42. Con medidas cada 1 s: error de estimación final 0,037°, sesgo estimado a 1,5e-5 rad/s y apuntado verdadero 0,025°; sin medidas la estimación deriva 49° en 60 s (caso de comparación en tests). Solver 'gnc_ekf' en «Misión y sistemas».

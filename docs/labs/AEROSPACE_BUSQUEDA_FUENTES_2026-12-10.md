@@ -256,6 +256,38 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
   motivadas por los enunciados (Δv desde masa al quemado y palabra lineal
   desde ejemplos GF(2)) quedaron con tests de consistencia etiquetados
   como no oficiales. Detalle en `AEROSPACE_VALIDACION_OFICIAL_GATE2019.md`.
+## Decimoséptima ronda (2026-12-11): portales caídos, ISRO sin claves, UPSC-ESE sin clave y JPL DESCANSO no transcribible
+
+Objetivo: atacar los 36 ítems SIN_CASO_OFICIAL de la reclasificación de la
+capa 43 buscando fuentes oficiales nuevas. Resultado: sin incorporaciones.
+
+- **GATE 2020/2018:** los portales del organizador (`gate2020.iitd.ac.in`,
+  `gate2018.iitg.ac.in`) no resuelven DNS (fallo `getaddrinfo` el 2026-12-11).
+  Sin portal no hay fuente primaria; los únicos resultados en buscadores son
+  secundarios (AglaSem/Prepp/Scribd), que no promocionan.
+- **ISRO (centros):** la página oficial `OldQuestionPapers.html` deriva a
+  SAC/VSSC/SHAR/PRL. VSSC (189 PDFs) y SHAR (108 PDFs) publican cuestionarios
+  de oficios/técnicos y Scientist/Technical Assistant sin claves (0
+  ocurrencias de Answer/Key en ambas páginas); SAC `Vyom/questionPapers`
+  devuelve HTTP 500. Ejemplo revisado: `AerospaceEngineering2024.pdf` de VSSC
+  (81 pp. escaneadas, sin capa de texto útil). Sin clave oficial no hay caso.
+- **UPSC-ESE:** `previous-exam-details` publica los Paper-II EC de Prelim
+  2024/2025/2026 en `upsc.gov.in/uploads/...` (escaneados; OCR RapidOCR del
+  EC 2025, 32 pp., SHA256
+  `e4df9613d4fa9e8843f5cf16b661f0e5505478ac6c5ad2cf9acc5b613df91f0a`).
+  Único numérico de enlace: Q141 (Friis, área efectiva ≈1,1 m²), sin ítem
+  pendiente de ese alcance exacto. Y no hay clave oficial ESE en la página:
+  de 836 PDFs solo 8 son claves (CGSP/ISS/NDA 2026), ninguna de ESE.
+- **JPL DESCANSO:** `DSTSE.pdf` oficial (623 pp., SHA256
+  `c7d54dca3158bed1fafbef67c5a6d37e09e454686f90c5c47d179c58dc9a650f`,
+  https://descanso.jpl.nasa.gov/dstse/DSTSE.pdf). La Tabla 1-1 (Galileo) es
+  una tabla de control estadística con umbral ST/N0 codificado, no una curva
+  BER; la Tabla 12-11 (TDRS) imprime la pérdida espacial (−191,6 dB) y el
+  G/T simbólico, sin distancia/frecuencia/G-T como datos: reconstruirlos
+  desde los intermedios impresos violaría la regla 11 (entradas derivadas).
+  Descartadas para EN-05/EN-18b sin tocar el motor.
+- **Conclusión:** 0 promociones. Los 36 SIN_CASO_OFICIAL permanecen; la
+  reclasificación de la capa 43 sigue vigente tal cual.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
