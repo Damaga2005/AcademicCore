@@ -84,6 +84,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "equilibrio_general_2d": cobertura_clasica.equilibrio_general_2d,
     "equilibrio_general_3d": oleada2_cierre.equilibrio_general_3d,
     "equilibrio_general_3d": oleada2_cierre.equilibrio_general_3d,
+    "equilibrio_general_3d": oleada2_cierre.equilibrio_general_3d,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -229,6 +230,12 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "potenciales_gauge": oleada2_cierre.potenciales_gauge,
     "verificacion_contorno_interfaz": oleada2_cierre.verificacion_contorno_interfaz,
     "campo_cercano_lejano_dipolo": oleada2_cierre.campo_cercano_lejano_dipolo,
+    "transmisibilidad_vibracion": oleada2_cierre.transmisibilidad_vibracion,
+    "membrana_circular_modos": oleada2_cierre.membrana_circular_modos,
+    "balance_volumen_control": oleada2_cierre.balance_volumen_control,
+    "numeros_adimensionales": oleada2_cierre.numeros_adimensionales,
+    "verificacion_contorno_interfaz": oleada2_cierre.verificacion_contorno_interfaz,
+    "campo_cercano_lejano_dipolo": oleada2_cierre.campo_cercano_lejano_dipolo,
     "ona_electromagnetica_plana_relacions": maxwell_ones.ona_electromagnetica_plana_relacions,
     "vector_poynting_i_intensitat": maxwell_ones.vector_poynting_i_intensitat,
     "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
@@ -316,12 +323,14 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_doppler_acustic": acustica_ones.calculadora_doppler_acustic,
     "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
     "batidos_ondas": oleada2_cierre.batidos_ondas,
+    "espectro_ruido_acustico": oleada2_cierre.espectro_ruido_acustico,
 
     # 28. Óptica Geométrica y Trazado Matricial ABCD
     "calculadora_snell_reflexio_total": optica_geometrica_abcd.calculadora_snell_reflexio_total,
     "calculadora_lents_primes_i_dioptres": optica_geometrica_abcd.calculadora_lents_primes_i_dioptres,
     "calculadora_optica_matricial_abcd": optica_geometrica_abcd.calculadora_optica_matricial_abcd,
     "instrumentos_opticos_aumentos": cobertura_clasica.instrumentos_opticos_aumentos,
+    "aberracion_cromatica_lente": oleada2_cierre.aberracion_cromatica_lente,
     "aberracion_esferica_lente": oleada2_cierre.aberracion_esferica_lente,
 
     # 29. Óptica Ondulatoria, Interferencia, Difracción y Polarización
@@ -348,6 +357,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
     "mareas_potencial_efectivo": cobertura_clasica.mareas_potencial_efectivo,
     "potencial_efectivo_orbita": oleada2_cierre.potencial_efectivo_orbita,
+    "potencial_efectivo_orbita": oleada2_cierre.potencial_efectivo_orbita,
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
     "calculadora_hidrodinamica_bernoulli_poiseuille": gravitacio_i_fluids.calculadora_hidrodinamica_bernoulli_poiseuille,
@@ -356,6 +366,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "tension_superficial_presion": oleada2_cierre.tension_superficial_presion,
     "perdida_carga_darcy": cobertura_clasica.perdida_carga_darcy,
     "elasticidad_poisson_corte": cobertura_clasica.elasticidad_poisson_corte,
+    "tensor_tensiones_2d": oleada2_cierre.tensor_tensiones_2d,
+    "histeresis_magnetica_puntos": oleada2_cierre.histeresis_magnetica_puntos,
+    "membrana_rectangular_modos": oleada2_cierre.membrana_rectangular_modos,
+    "plasticidad_endurecimiento_puntos": oleada2_cierre.plasticidad_endurecimiento_puntos,
     "tensor_tensiones_2d": oleada2_cierre.tensor_tensiones_2d,
     "histeresis_magnetica_puntos": oleada2_cierre.histeresis_magnetica_puntos,
 

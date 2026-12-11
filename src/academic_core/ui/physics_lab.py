@@ -76,11 +76,13 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "ondas_dispersion_viga",
         "oscilador_forzado_estacionario",
         "osciladores_acoplados_modos_normales",
-        "transmisibilidad_vibracion", "membrana_circular_modos", "calculadora_vibracions_ones_harmonica_optica",
+        "transmisibilidad_vibracion", "membrana_circular_modos", "membrana_rectangular_modos",
+        "calculadora_vibracions_ones_harmonica_optica",
     )),
     ("07 · Acústica y Efecto Doppler", (
         "calculadora_acustica_i_decibels", "calculadora_doppler_acustic",
         "acustica_potencia_directividad", "batidos_ondas",
+        "espectro_ruido_acustico",
     )),
     ("08 · Termodinámica y Transferencia de Calor", (
         "radiacion_stefan_boltzmann", "calculadora_termodinamica_processos_cicles_general", "equilibrio_termico_contacto",
@@ -101,9 +103,10 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_hidrodinamica_bernoulli_poiseuille", "calculadora_camp_gravitatori_newtonia",
         "elasticidad_deformacion",
         "elasticidad_poisson_corte",
-        "tensor_tensiones_2d", "histeresis_magnetica_puntos",
+        "tensor_tensiones_2d", "histeresis_magnetica_puntos", "plasticidad_endurecimiento_puntos",
         "fuerza_hidrostatica_plana",
-        "tension_superficial_presion", "perdida_carga_darcy", "mareas_potencial_efectivo",
+        "tension_superficial_presion",
+        "perdida_carga_darcy", "mareas_potencial_efectivo",
         "potencial_efectivo_orbita",
     )),
     ("10 · Electrostática y Potencial", (
@@ -139,7 +142,8 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("15 · Maxwell, Ondas EM y Fotónica", (
         "calculadora_ona_plana_general",
         "potenciales_gauge",
-        "verificacion_contorno_interfaz", "campo_cercano_lejano_dipolo", "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
+        "verificacion_contorno_interfaz", "campo_cercano_lejano_dipolo",
+        "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
         "calculadora_poynting_i_medis_general", "calculadora_sensors_triangulacio_multicami", "calculadora_camps_curvilinis_i_vectors",
         "enlace_optico_modulado",
         "calculadora_polaritzacio_i_cascada_retardadors", "corrent_desplacament_camp_induit_condensador", "equacions_maxwell_sistema_integral",
@@ -154,6 +158,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("16 · Óptica Geométrica y Matricial ABCD", (
         "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres", "calculadora_optica_matricial_abcd",
         "instrumentos_opticos_aumentos", "aberracion_esferica_lente",
+        "aberracion_cromatica_lente",
     )),
     ("17 · Óptica Ondulatoria y Polarización", (
         "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster",

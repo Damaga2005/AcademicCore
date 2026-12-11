@@ -1449,6 +1449,12 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "potencial_efectivo_orbita": {"mu_m3_s2": 398600000000000.0, "h_especifico_m2_s": 52000000000.0, "eps_energia_J_kg": -29000000.0, "r_m": 6780000.0},
     "tension_superficial_presion": {"modo": "gota", "gamma_N_m": 0.072, "radio_m": 0.001},
 
+    # Cierre oleada 2 (tanda final): membrana rectangular, plasticidad, cromatica, espectro
+    "membrana_rectangular_modos": {"tension_superficial_N_m": 100.0, "densidad_superficial_kg_m2": 0.1, "ancho_m": 0.4, "alto_m": 0.3, "modo_m": 1, "modo_n": 1},
+    "plasticidad_endurecimiento_puntos": {"E_Pa": 200000000000.0, "limite_elastico_Pa": 250000000.0, "puntos_tension_deformacion": [[0.0, 0.0], [0.00125, 250000000.0], [0.002, 300000000.0], [0.01, 400000000.0]]},
+    "aberracion_cromatica_lente": {"indice_azul": 1.52, "indice_rojo": 1.51, "radio_curvatura_m": 0.1, "altura_rayo_m": 0.02},
+    "espectro_ruido_acustico": {"niveles_banda_dB": [[70.0], [72.0], [68.0]], "frecuencias_Hz": [[125.0], [250.0], [500.0]]},
+
 }
 
 

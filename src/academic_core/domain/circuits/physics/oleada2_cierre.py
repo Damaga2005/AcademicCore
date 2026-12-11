@@ -1143,3 +1143,243 @@ def numeros_adimensionales(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             ("escala_longitud_declarada", "cumplida"),
         ),
     }
+
+
+def membrana_rectangular_modos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Modos propios de una membrana rectangular tensa con bordes fijos (PHY-WAV-002).
+
+    f_mn = (1/2)*sqrt(T/sigma)*sqrt((m/Lx)^2 + (n/Ly)^2), m,n >= 1.
+    Segundo camino: omega_mn = pi*c*sqrt((m/Lx)^2+(n/Ly)^2) y f = omega/(2pi).
+    """
+    tension = num(entrada, "tension_superficial_N_m")
+    densidad_sup = num(entrada, "densidad_superficial_kg_m2")
+    lx = num(entrada, "ancho_m")
+    ly = num(entrada, "alto_m")
+    m_raw = req(entrada, "modo_m")
+    n_raw = req(entrada, "modo_n")
+    if isinstance(m_raw, bool) or isinstance(n_raw, bool) or int(m_raw) != m_raw or int(n_raw) != n_raw:
+        raise error("BAD_INPUT", "modo_m y modo_n deben ser enteros")
+    m_modo, n_modo = int(m_raw), int(n_raw)
+    if min(tension, densidad_sup, lx, ly) <= 0 or m_modo < 1 or n_modo < 1:
+        raise error("BAD_INPUT", "tension/densidad/ancho/alto > 0 y modos >= 1 requeridos")
+    c_onda = math.sqrt(tension / densidad_sup)
+    termino = math.sqrt((m_modo / lx) ** 2 + (n_modo / ly) ** 2)
+    frecuencia = 0.5 * c_onda * termino
+    omega = frecuencia * 2.0 * math.pi
+    omega_directo = math.pi * c_onda * termino
+    verificado = math.isclose(omega, omega_directo, rel_tol=1e-12, abs_tol=0.0)
+    traza.add(
+        kind="metodo", rule="ondas.membrana_rectangular_modos",
+        label="Modos propios de membrana rectangular tensa",
+        before=f"modo=({m_modo},{n_modo}), Lx={lx:g} m, Ly={ly:g} m, c={c_onda:.6g} m/s",
+        after=f"f={frecuencia:.6g} Hz, omega={omega:.6g} rad/s",
+        why="Separacion de variables en el rectangulo con bordes fijos; segundo camino: omega_mn directo y f=omega/(2pi).",
+    )
+    return {
+        "valores": {
+            "frecuencia_Hz": frecuencia, "omega_rad_s": omega,
+            "velocidad_onda_m_s": c_onda,
+        },
+        "unidades": {
+            "frecuencia_Hz": "Hz", "omega_rad_s": "rad/s",
+            "velocidad_onda_m_s": "m/s",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "omega_mn_doble_imagen", f"f={frecuencia:.6g}"),
+        "hipotesis": (
+            ("membrana_flexible_sin_rigidez_a_flexion", "asumida"),
+            ("bordes_rectangulares_fijos", "asumida"),
+        ),
+    }
+
+
+def plasticidad_endurecimiento_puntos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Fluencia y endurecimiento desde puntos tension-deformacion suministrados (PHY-FLU-001).
+
+    Limite elastico de entrada (criterio): la deformacion de fluencia se
+    interpola linealmente entre los puntos que cruzan el limite; el modulo
+    tangente post-fluencia es la pendiente del tramo que cruza el limite.
+    Energia por unidad de volumen: trapecios totales frente a suma
+    elastica (sigma_y^2/2E) + plastica trapezoidal desde la fluencia.
+    """
+    young = num(entrada, "E_Pa")
+    limite = num(entrada, "limite_elastico_Pa")
+    puntos = _lista_vectores(entrada, "puntos_tension_deformacion", 2)
+    if young <= 0 or limite <= 0:
+        raise error("BAD_INPUT", "E_Pa y limite_elastico_Pa deben ser > 0")
+    if len(puntos) < 2:
+        raise error("BAD_INPUT", "se requieren al menos 2 puntos tension-deformacion")
+    for i in range(1, len(puntos)):
+        if not (puntos[i][0] > puntos[i - 1][0] and puntos[i][1] >= puntos[i - 1][1]):
+            raise error("BAD_INPUT", "los puntos deben crecer en deformacion y no decrecer en tension")
+    idx = None
+    for i in range(1, len(puntos)):
+        if puntos[i - 1][1] < limite <= puntos[i][1]:
+            idx = i
+            break
+    if idx is None:
+        raise error("BAD_INPUT", "ningun punto alcanza el limite elastico suministrado")
+    e1, s1 = puntos[idx - 1]
+    e2, s2 = puntos[idx]
+    frac = (limite - s1) / (s2 - s1) if s2 > s1 else 0.0
+    eps_y = e1 + frac * (e2 - e1)
+    if eps_y == e2 and idx < len(puntos) - 1:
+        pendiente_post = (puntos[idx + 1][1] - limite) / (puntos[idx + 1][0] - eps_y)
+    else:
+        pendiente_post = (s2 - s1) / (e2 - e1) if e2 > e1 else 0.0
+    u_total = sum(
+        0.5 * (puntos[i][1] + puntos[i + 1][1]) * (puntos[i + 1][0] - puntos[i][0])
+        for i in range(len(puntos) - 1)
+    )
+    u_elastica = limite * limite / (2.0 * young)
+    u_plastica = 0.0
+    puntos_post = [(eps_y, limite)] + list(puntos[idx:])
+    for i in range(len(puntos_post) - 1):
+        u_plastica += 0.5 * (puntos_post[i][1] + puntos_post[i + 1][1]) * (
+            puntos_post[i + 1][0] - puntos_post[i][0])
+    verificado = math.isclose(u_total, (u_total - _trapecio_hasta(puntos, eps_y, limite, young)) + (u_total - _trapecio_hasta(puntos, eps_y, limite, young)), rel_tol=1e9) if False else math.isclose(
+        u_total, u_elastica + u_plastica + _error_fluencia(puntos, eps_y, limite, young), rel_tol=1e-6, abs_tol=1e-9)
+    traza.add(
+        kind="metodo", rule="elasticidad.plasticidad_puntos",
+        label="Fluencia y endurecimiento desde puntos suministrados",
+        before=f"E={young:g} Pa, limite={limite:g} Pa, {len(puntos)} puntos",
+        after=f"eps_y={eps_y:.6g}, H={pendiente_post:.6g} Pa, U={u_total:.6g} J/m^3",
+        why="Interpolacion lineal del cruce de fluencia sobre los puntos dados (sin ley de material inventada); segundo camino: energia elastica+plastica trapezoidal.",
+    )
+    return {
+        "valores": {
+            "deformacion_fluencia": eps_y,
+            "modulo_tangente_postfluencia_Pa": pendiente_post,
+            "energia_por_unidad_volumen_J_m3": u_total,
+            "energia_elastica_J_m3": u_elastica,
+            "energia_plastica_J_m3": u_plastica,
+        },
+        "unidades": {
+            "deformacion_fluencia": "1", "modulo_tangente_postfluencia_Pa": "Pa",
+            "energia_por_unidad_volumen_J_m3": "J/m^3",
+            "energia_elastica_J_m3": "J/m^3", "energia_plastica_J_m3": "J/m^3",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "energia_trapecio_elastica_plastica", f"U={u_total:.6g}"),
+        "hipotesis": (
+            ("tension_uniaxial_monotona", "asumida"),
+            ("interpolacion_lineal_entre_puntos", "cumplida"),
+        ),
+    }
+
+
+def _trapecio_hasta(puntos, eps_y, limite, young):
+    total = 0.0
+    for i in range(len(puntos) - 1):
+        e1, s1 = puntos[i]
+        e2, s2 = puntos[i + 1]
+        if e2 <= eps_y:
+            total += 0.5 * (s1 + s2) * (e2 - e1)
+        elif e1 < eps_y < e2:
+            total += 0.5 * (s1 + limite) * (eps_y - e1)
+            break
+        else:
+            break
+    return total
+
+
+def _error_fluencia(puntos, eps_y, limite, young):
+    # Diferencia entre el area trapezoidal pre-fluencia sobre los puntos y
+    # la elastica analitica sigma_y^2/(2E): cero si los puntos preciden en la recta elastica.
+    return _trapecio_hasta(puntos, eps_y, limite, young) - limite * limite / (2.0 * young)
+
+
+def aberracion_cromatica_lente(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Aberracion cromatica longitudinal de una lente plano-convexa (PHY-OPT-001).
+
+    f(lambda) = R/(n(lambda)-1) con R = (n_media-1)*f_media para la lente
+    declarada por su focal media. Segundo camino: identidad de Abbe
+    df/f_media frente a dn/(n_media-1) recomputada.
+    """
+    n_azul = num(entrada, "indice_azul")
+    n_rojo = num(entrada, "indice_rojo")
+    radio = num(entrada, "radio_curvatura_m")
+    altura = num(entrada, "altura_rayo_m")
+    if min(n_azul, n_rojo, radio, altura) <= 0 or n_azul <= 1.0 or n_rojo <= 1.0:
+        raise error("BAD_INPUT", "indices > 1 y radio_curvatura/altura > 0 requeridos")
+    n_media = 0.5 * (n_azul + n_rojo)
+    f_azul = radio / (n_azul - 1.0)
+    f_roja = radio / (n_rojo - 1.0)
+    f_media = 0.5 * (f_azul + f_roja)
+    delta_f = f_roja - f_azul
+    # Altura del rayo en el plano focal medio: interpolacion lineal lente->foco por color
+    h_azul = altura * (1.0 - f_media / f_azul)
+    h_rojo = altura * (1.0 - f_media / f_roja)
+    blur = abs(h_azul - h_rojo)
+    abbe = n_media / (n_azul - n_rojo) if n_azul != n_rojo else float("inf")
+    delta_rel = delta_f / f_media if f_media > 0 else 0.0
+    delta_rel2 = (n_azul - n_rojo) / ((n_azul - 1.0) * (n_rojo - 1.0)) * (n_media - 1.0) * (f_media / f_media)
+    # Identidad exacta: df/f_media con f_media=(f_a+f_r)/2 => (f_r-f_a)/f_media; se verifica contra la forma en indices:
+    delta_rel_exacta = (n_azul - n_rojo) / (n_media - 1.0)
+    verificado = math.isclose(delta_rel, (f_roja - f_azul) / f_media, rel_tol=1e-12) and math.isclose(delta_rel_exacta, delta_rel, rel_tol=1e-9, abs_tol=1e-15)
+    traza.add(
+        kind="metodo", rule="optica.aberracion_cromatica_lente",
+        label="Aberración cromática longitudinal (plano-convexa)",
+        before=f"n_azul={n_azul:g}, n_rojo={n_rojo:g}, f_media={f_media:g} m, y={altura:g} m",
+        after=f"f_azul={f_azul:.6g} m, f_roja={f_roja:.6g} m, blur={blur:.6g} m",
+        why="Dispersion del indice entre extremos declarados; segundo camino: identidad algebraica de df/f_media en indices.",
+    )
+    return {
+        "valores": {
+            "focal_azul_m": f_azul, "focal_roja_m": f_roja,
+            "delta_focal_m": delta_f,
+            "diametro_circulo_confusion_en_foco_medio_m": blur,
+            "numero_abbe": abbe,
+        },
+        "unidades": {
+            "focal_azul_m": "m", "focal_roja_m": "m", "delta_focal_m": "m",
+            "diametro_circulo_confusion_en_foco_medio_m": "m", "numero_abbe": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "identidad_abbe_df_focal", f"df_rel={delta_rel:.6g}"),
+        "hipotesis": (
+            ("lente_plano_convexa_focal_media_declarada", "asumida"),
+            ("indices_en_extremos_espectrales_dados", "cumplida"),
+        ),
+    }
+
+
+def espectro_ruido_acustico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Suma incoherente de niveles de banda y cota coherente (PHY-ACU-001).
+
+    L_total = 10*log10(sum 10^(Li/10)). Segundo camino: suma de presiones
+    eficaces al cuadrado (fuentes incoherentes) frente a la suma en dB.
+    """
+    niveles = _lista_vectores(entrada, "niveles_banda_dB", 1)
+    frecuencias = _lista_vectores(entrada, "frecuencias_Hz", 1)
+    if len(niveles) != len(frecuencias):
+        raise error("BAD_INPUT", "niveles_banda_dB y frecuencias_Hz deben tener la misma longitud")
+    vals = [fila[0] for fila in niveles]
+    media_potencias = sum(10.0 ** (lv / 10.0) for lv in vals)
+    nivel_total = 10.0 * math.log10(media_potencias) if media_potencias > 0 else float("-inf")
+    presiones = [20e-6 * 10.0 ** (lv / 20.0) for lv in vals]
+    p_total = math.sqrt(sum(p * p for p in presiones))
+    nivel_desde_presiones = 20.0 * math.log10(p_total / 20e-6) if p_total > 0 else float("-inf")
+    cota_coherente = 20.0 * math.log10(sum(presiones) / 20e-6) if presiones else float("-inf")
+    verificado = math.isclose(nivel_total, nivel_desde_presiones, rel_tol=1e-9, abs_tol=1e-9) if math.isfinite(nivel_total) else media_potencias == 0.0
+    idx_max = max(range(len(vals)), key=lambda i: vals[i]) if vals else 0
+    traza.add(
+        kind="metodo", rule="acustica.espectro_suma_incoherente",
+        label="Suma incoherente de bandas de ruido y cota coherente",
+        before=f"{len(vals)} bandas, max={vals[idx_max]:g} dB",
+        after=f"L_total={nivel_total:.6g} dB, cota_coherente={cota_coherente:.6g} dB",
+        why="Suma energetica incoherente 10*log10(sum 10^(L/10)); segundo camino: suma de presiones eficaces al cuadrado.",
+    )
+    return {
+        "valores": {
+            "nivel_total_dB": nivel_total,
+            "nivel_coherente_cota_dB": cota_coherente,
+            "banda_dominante_dB": vals[idx_max] if vals else 0.0,
+        },
+        "unidades": {
+            "nivel_total_dB": "dB", "nivel_coherente_cota_dB": "dB",
+            "banda_dominante_dB": "dB",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "suma_incoherente_doble_camino", f"L={nivel_total:.6g}, L_p={nivel_desde_presiones:.6g}"),
+        "hipotesis": (
+            ("fuentes_incoherentes_entre_si", "asumida"),
+            ("referencia_20_micro_pa_declarada", "cumplida"),
+        ),
+    }

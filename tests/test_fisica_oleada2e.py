@@ -115,6 +115,38 @@ def test_enunciado_recomienda_cierre_final(texto, esperado):
     assert proponer_borrador(texto).operacion == esperado
 
 
+def test_membrana_rectangular_modos():
+    r = _calc("membrana_rectangular_modos")
+    assert r.ok
+    c = math.sqrt(100.0 / 0.1)
+    assert r.valores["frecuencia_Hz"] == pytest.approx(
+        0.5 * c * math.sqrt((1 / 0.4) ** 2 + (1 / 0.3) ** 2))
+
+
+def test_plasticidad_endurecimiento_puntos():
+    r = _calc("plasticidad_endurecimiento_puntos")
+    assert r.ok
+    assert r.valores["deformacion_fluencia"] == pytest.approx(0.00125)
+    assert r.valores["modulo_tangente_postfluencia_Pa"] == pytest.approx(50e6 / 0.00075)
+    assert r.valores["energia_por_unidad_volumen_J_m3"] == pytest.approx(3162500.0)
+
+
+def test_aberracion_cromatica_lente():
+    r = _calc("aberracion_cromatica_lente")
+    assert r.ok
+    assert r.valores["focal_azul_m"] == pytest.approx(0.1 / 0.52)
+    assert r.valores["focal_roja_m"] == pytest.approx(0.1 / 0.51)
+    assert r.valores["delta_focal_m"] > 0
+
+
+def test_espectro_ruido_acustico_suma_incoherente():
+    r = _calc("espectro_ruido_acustico")
+    assert r.ok
+    esperado = 10.0 * math.log10(10 ** 7.0 + 10 ** 7.2 + 10 ** 6.8)
+    assert r.valores["nivel_total_dB"] == pytest.approx(esperado)
+    assert r.valores["nivel_coherente_cota_dB"] > r.valores["nivel_total_dB"]
+
+
 def test_rotacion_libre_euler_general_conserva():
     r = _calc("rotacion_libre_euler_general")
     assert r.ok
