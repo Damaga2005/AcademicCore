@@ -436,7 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
-### Ampliación 58 (2026-12-11): Oleada 3 (2ª parte) — PAT, fusión GNSS/INS y perfiles ACM
+### Ampliación 59 (2026-12-11): Oleada 4 (arranque) — optimización de evitación de colisión
+
+- 'collision_avoidance_maneuver' (AE-ORB-005 básico): desplazamiento mínimo en el plano de encuentro a lo largo del autovector mayor de la covarianza proyectada (bisección sobre la Pc linealizada hasta el objetivo), Δv de norma mínima en el quemado vía Φ_rv del STM, y verificación no lineal propagando el quemado. Escenario de test (encuentro a 600 s, miss 150 m): Δv = 0,69 m/s en t=0 y 1,51 m/s quemando en t=300 s, Pc verificada por debajo del objetivo (1,30e-5 frente a 1,67e-5) y en acuerdo de factor <2 con la integral float scipy independiente; medio Δv empeora la Pc ×25 (oráculo del camino existente).
+- Solver 'avoidance' en «Órbita avanzada». AE-ORB-005 pasa a IMPLEMENTADO (básico) con la linealización declarada. Resto de la Oleada 4 (lanzamiento de mayor fidelidad, exploración/CR3BP halo, transferencias optimizadas): capas siguientes. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
+### Ampliación 58 (2026-12-11): Oleada 3 (2ª parte) - PAT, fusión GNSS/INS y perfiles ACM
 
 - 'optical_pat_budget' (AE-OPT-001 básico): pérdida de apuntamiento parabólica 12·(θ/θ3dB)² con sesgo+jitter RSS y tiempo de adquisición por barrido del cono de incertidumbre; validado a mano (1,5 dB, 100 posiciones, 10 s). El lazo PAT fino/turbulencia queda fuera, declarado.
 - 'gnss_ins_fusion' (AE-GNSS-001 básico): Kalman 1D [posición, velocidad, sesgo] con predicción INS y fixes GNSS periódicos; error RMS 0,27 m frente a 90,9 m de la INS sola en el escenario de test y sesgo estimado a 7,5e-4 m/s². INS 3D completo: no.

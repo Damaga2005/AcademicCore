@@ -209,6 +209,13 @@ def test_panel_oleada3_pat_gnss_perfil(panel):
     panel.calculate()
     assert panel.last_result.modcod is not None
 
+def test_panel_avoidance(panel):
+    panel.select_solver("avoidance")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and float(r.dv_magnitude_m_s) > 0
+    assert float(r.verified_probability) <= float(r.target_probability) * 2
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
