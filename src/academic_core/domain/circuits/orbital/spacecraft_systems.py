@@ -1930,6 +1930,112 @@ def mission_replay_from_evidence(evidence: dict) -> MissionOpsResult:
                     "el replay no reproduce la telemetría exportada (digest distinto)")
     return result
 
+def _pearson(xs, ys):
+    n = len(xs)
+    if n < 2:
+        return 0.0
+    mx = sum(xs) / n
+    my = sum(ys) / n
+    cov = sum((xs[i] - mx) * (ys[i] - my) for i in range(n))
+    vx = sum((x - mx) ** 2 for x in xs)
+    vy = sum((y - my) ** 2 for y in ys)
+    if vx <= 0.0 or vy <= 0.0:
+        return 0.0
+    return cov / math.sqrt(vx * vy)
+
+
+def _ranks(vals):
+    order = sorted(range(len(vals)), key=lambda i: vals[i])
+    ranks = [0.0] * len(vals)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and vals[order[j + 1]] == vals[order[i]]:
+            j += 1
+        avg = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[order[k]] = avg
+        i = j + 1
+    return ranks
+
+
+def _spearman(xs, ys):
+    return _pearson(_ranks(xs), _ranks(ys))
+
+
+@dataclass(frozen=True)
+class SensitivityResult:
+    num_samples: int
+    input_names: tuple
+    pearson_min_soc: tuple
+    spearman_min_soc: tuple
+    pearson_downlinked: tuple
+    regression_coeffs_min_soc: tuple
+    sample_inputs: tuple
+
+
+def monte_carlo_sensitivity(*, num_samples: int, seed: int, ops_params: dict,
+                            array_factor_range: tuple = (0.85, 1.0),
+                            load_scale_range: tuple = (0.9, 1.15),
+                            soc_jitter_std: float = 0.03) -> SensitivityResult:
+    """Sensibilidad Monte Carlo sobre la ops-sim (Oleada 6): muestrea factor
+    de array, escala de carga y jitter de SOC inicial (sin inyección de
+    fallos: sensibilidad paramétrica limpia, declarado), ejecuta el
+    simulador y resume correlaciones de Pearson/Spearman de cada entrada
+    contra SOC mínimo y bits descargados, más coeficientes de regresión
+    lineal centrada sobre el SOC mínimo (3 entradas -> sistema 3x3)."""
+    import random as _random
+
+    if isinstance(num_samples, bool) or not isinstance(num_samples, int) \
+            or num_samples < 4:
+        raise _fail(ControlStatus.INVALID, "num_samples: entero >= 4")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    lo_a, hi_a = (float(array_factor_range[0]), float(array_factor_range[1]))
+    lo_l, hi_l = (float(load_scale_range[0]), float(load_scale_range[1]))
+    if not (0.0 < lo_a <= hi_a) or not (0.0 < lo_l <= hi_l) or soc_jitter_std < 0:
+        raise _fail(ControlStatus.INVALID, "rangos de muestreo no válidos")
+    soc_jitter_std = float(soc_jitter_std)
+    rng = _random.Random(seed)
+    inputs = []
+    min_socs = []
+    downlinked = []
+    base_soc0 = float(ops_params.get("initial_soc", 0.8))
+    for _idx in range(num_samples):
+        factor_a = rng.uniform(lo_a, hi_a)
+        scale_l = rng.uniform(lo_l, hi_l)
+        soc0 = base_soc0 + (rng.gauss(0.0, soc_jitter_std)
+                            if soc_jitter_std > 0 else 0.0)
+        soc0 = min(1.0, max(0.0, soc0))
+        params = dict(ops_params)
+        params["array_power_w"] = float(params["array_power_w"]) * factor_a
+        params["load_nominal_w"] = float(params["load_nominal_w"]) * scale_l
+        params["load_safe_w"] = float(params["load_safe_w"]) * scale_l
+        params["initial_soc"] = soc0
+        res = mission_operations_simulation(**params)
+        inputs.append((factor_a, scale_l, soc0))
+        min_socs.append(res.min_soc)
+        downlinked.append(float(res.total_downlinked_bits))
+    cols = [[row[k] for row in inputs] for k in range(3)]
+    names = ("array_factor", "load_scale", "initial_soc")
+    pearson_soc = tuple(_pearson(cols[k], min_socs) for k in range(3))
+    spearman_soc = tuple(_spearman(cols[k], min_socs) for k in range(3))
+    pearson_dl = tuple(_pearson(cols[k], downlinked) for k in range(3))
+    n = num_samples
+    means = [sum(c) / n for c in cols]
+    mean_y = sum(min_socs) / n
+    xtx = [[sum((cols[i][r] - means[i]) * (cols[j][r] - means[j])
+                for r in range(n)) for j in range(3)] for i in range(3)]
+    xty = [sum((cols[i][r] - means[i]) * (min_socs[r] - mean_y)
+               for r in range(n)) for i in range(3)]
+    try:
+        coeffs = _mv(_inv3(xtx), xty)
+    except Exception:
+        coeffs = [0.0, 0.0, 0.0]
+    return SensitivityResult(
+        n, names, pearson_soc, spearman_soc, pearson_dl,
+        tuple(coeffs), tuple(inputs))
+
 # --- Ascenso vertical con arrastre: Max-Q y cargas (float declarado) ------------
 
 @dataclass(frozen=True)

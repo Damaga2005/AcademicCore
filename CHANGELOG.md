@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 6 sensibilidad Monte Carlo (66ª capa)
+
+- `monte_carlo_sensitivity`: correlaciones Pearson/Spearman y regresión centrada de array/carga/SOC₀ contra SOC mínimo y descarga sobre la ops-sim; el array domina (Spearman 0,917) como predice el modelo lineal derivado a mano.
+- Halo: la continuación desde la bifurcación planar (fase vertical 2π en Ax≈0,0133) también colapsa a la rama trivial; documentado y retirado (ronda 29). Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 6 benchmark de fidelidad (65ª capa)
 
 - `propagation_fidelity_benchmark`: Kepler analítico vs RK4 dos-cuerpos vs RK4 con pila de fuerzas (J2/arrastre como datos) con divergencias final/máxima/RMS; RK4 a 0,9 mm del Kepler en 5000 s y efecto J2 de 116 km separados.

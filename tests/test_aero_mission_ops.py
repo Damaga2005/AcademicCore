@@ -9,6 +9,8 @@ con histérea tras bajar la carga a safe.
 
 from __future__ import annotations
 
+import math
+
 from decimal import Decimal as D
 
 import pytest
@@ -112,3 +114,46 @@ def test_expediente_replay_e_integridad():
     tampered["telemetry"][1][1] = 0.999
     with pytest.raises(ControlError):
         replay(tampered)
+
+def test_sensibilidad_helpers_exactos():
+    from academic_core.domain.circuits.orbital.spacecraft_systems import (
+        _pearson,
+        _spearman,
+    )
+    assert abs(_pearson([1, 2, 3, 4], [2, 4, 6, 8]) - 1.0) < 1e-12
+    assert abs(_pearson([1, 2, 3, 4], [8, 6, 4, 2]) + 1.0) < 1e-12
+    # Rangos con empates: ranks x [1,2.5,2.5,4], y [1,2,3,4] -> sqrt(0.9).
+    assert abs(_spearman([1, 2, 2, 4], [1, 2, 3, 4]) - math.sqrt(0.9)) < 1e-12
+
+
+def test_sensibilidad_montecarlo_domina_array():
+    from academic_core.domain.circuits.orbital.spacecraft_systems import (
+        monte_carlo_sensitivity,
+    )
+    params = dict(duration_s=D(7200), step_s=D(10), orbital_period_s=D(3600),
+                  eclipse_duration_s=D(1200), array_power_w=D(1000),
+                  load_nominal_w=D(1000), load_safe_w=D(400),
+                  battery_capacity_wh=D(1000), initial_soc=D("0.8"),
+                  thermal_capacity_j_k=D(200000), thermal_sink_k=D(263),
+                  thermal_k_w_k=D(20), heater_safe_w=D(200),
+                  heat_fraction=D("0.8"), tau_pointing_s=D(60),
+                  drift_rate_safe_rad_s=D(0),
+                  drift_rate_fault_rad_s=D("0.001"),
+                  initial_pointing_error_rad=D("0.01"),
+                  telemetry_interval_s=D(600),
+                  soc_safe_threshold=D("0.05"),
+                  soc_recover_threshold=D("0.1"),
+                  contacts=(("C1", "STA", "SAT1", D(0), D(3600), D(1000)),),
+                  faults=(), telecommands=())
+    r = monte_carlo_sensitivity(num_samples=24, seed=7, ops_params=params,
+                                array_factor_range=(0.85, 1.0),
+                                load_scale_range=(0.99, 1.01),
+                                soc_jitter_std=0.02)
+    assert r.num_samples == 24
+    assert r.spearman_min_soc[0] > 0.8
+    assert r.spearman_min_soc[0] > abs(r.spearman_min_soc[1])
+    assert r.pearson_min_soc[0] > 0.6
+    c = r.regression_coeffs_min_soc
+    assert c[0] > 0.2 and c[1] < -0.8 and c[2] > 0.1
+    with pytest.raises(ControlError):
+        monte_carlo_sensitivity(num_samples=2, seed=1, ops_params=params)
