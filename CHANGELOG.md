@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 — Docs aeroespaciales: ronda 13 de búsqueda GATE 2021/2020 (sin casos nuevos)
+
+- 2021 escaneado sin OCR disponible en el entorno; 2020 con texto extraíble y 0 aciertos en el barrido amplio. Registro con SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2120.md. Sin cambios de inventario (64 ítems, 14 pendientes).
+
 ## 2026-12-11 — AerospaceLab: validación oficial GATE 2022 (22ª capa, ronda 12)
 
 - Archivo oficial 2022 en el portal GATE 2026 (SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2022.md); EC Q62 Hamming P(correcta)=0,8503 por el motor (clave 0,84-0,86) con block_decoder_success_probability nueva.

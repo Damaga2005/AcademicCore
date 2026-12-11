@@ -201,6 +201,18 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
 - Sin promociones: PH-03b ya era OFICIAL con la evidencia de GATE 2026
   (fichero único por ítem); el caso 2022 queda como regresión adicional
   documentada.
+## Decimotercera ronda: GATE 2021/2020 en el archivo oficial (sin casos nuevos)
+
+- Mismo archivo del portal GATE 2026: los papers 2021 (EC/AE) existen y se
+  descargaron, pero son PDF escaneados sin capa de texto (39/35 líneas
+  extraídas en 39/35 páginas); sin OCR disponible no son barridos ni
+  transcribibles con garantía. Las claves 2021 sí se descargaron.
+- Los papers 2020 (EC/AE) sí tienen texto extraíble y el barrido amplio
+  (capacity/entropy/SNR/noise/BER/satellite/orbit/propellant/…) dio 0
+  aciertos en ambos; sus claves por el patrón del portal devuelven 404.
+- Sin incorporaciones ni cambios de inventario. Detalle y hashes en
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2120.md`.
+
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
