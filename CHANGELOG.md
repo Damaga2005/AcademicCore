@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: caza de fallos y regresión (27ª capa)
+
+- Checks independientes (pórtico inclinado, cercha aleatoria vs oráculo float, round-trip orbital, inversa BER, MoC planar Me=3 al 97,9 % de A/A*) convertidos en regresión permanente; sin fallos de motor (los dos avisos iniciales eran del script de caza). Parches Q4/CST exactos y Mindlin al 99,2 % de viga+cortante también fijados en tests.
+- Sin cambios de motor ni de inventario; puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: pandeo FEM, Walker, Y centrada y ramjet (26ª capa)
 
 - 'fem_beam_buckling_load_n' (autovalor K/Kg, Euler exacto), 'fatigue_walker_life', 'geometry_factor_center_crack_finite_width' y 'ramjet_specific_impulse_from_efficiency' (incorpora GATE 2023 Q35).

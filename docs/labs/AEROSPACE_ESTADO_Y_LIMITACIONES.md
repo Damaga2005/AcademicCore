@@ -368,6 +368,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Evaluado y **no** construido, con motivo: conservación local del MoC (el intento de pared impuesta de la capa 11 ya probó el punto fijo falso; el acoplamiento completo queda como hueco de investigación), efemérides embebidas e IAU 2000A/2006 (sin coeficientes fiables en el entorno: las posiciones ya son computables desde elementos como dato), palanca con brida flexible (solo placa rígida, capa 23) y cierre de grieta de Elber (funciones empíricas no reproducibles de memoria con garantía).
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 27 (2026-12-11): caza de fallos — regresión permanente sin hallazgos de motor
+
+- Checks independientes ejecutados sobre los motores: pórtico 3D en dirección arbitraria (1,2,2) contra la solución descompuesta en ejes locales (exacta), cercha aleatoria indeterminada contra ensamblaje float independiente en el test (diferencias ~1e-20 m), round-trip estado→elementos orbitales (a y e recuperados a 1e-9), inversa BER QPSK (8,4 dB recuperados), y déficit del MoC planar a Me=3 medido en −2,1 % en altura (0,979·A/A*; la tesis UPC reporta 0,837 con su discretización: este solver planar queda acotado >0,96 en tests).
+- Los dos «fallos» iniciales de la caza eran del propio script (campo inexistente y métrica relativa sobre un GDL casi nulo, y una cercha mecanismo mal planteada que el motor rechaza correctamente como singular): quedan como tests de regresión en 'test_aero_hunt_regression.py', no como cambios de motor. Se añaden además patch tests exactos de Q4/CST y voladizo de Mindlin al 99,2 % de la teoría de viga+cortante.
+- Sin cambios de motor ni de inventario (64 ítems, 14 pendientes; NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
