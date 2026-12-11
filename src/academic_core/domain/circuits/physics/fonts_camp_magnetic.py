@@ -35,6 +35,7 @@ K_BOLTZMANN = 1.380649e-23           # J / K
 _MU = (r"\mu_{0}", MU_0)
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _latex_biot_savart(fuente, simbolo, vec, r_pos, r_mod, B) -> str:
     """dB = (mu0/4pi) fuente (vec x r_hat) / r^2, componente a componente."""
     rh = [c / r_mod for c in r_pos]
@@ -631,7 +632,11 @@ def solenoide_camp_interior_i_extrems(entrada: dict[str, Any], traza: Trace) -> 
         why="Integración analítica de Biot-Savart para bobina helicoidal Tipler Ec. 27.9.",
     )
 
+    _xs_g, _ys_g = _muestrear(lambda zz: 0.5 * MU_0 * n * I * ((zz + L / 2.0) / math.sqrt((zz + L / 2.0) ** 2 + R ** 2) - (zz - L / 2.0) / math.sqrt((zz - L / 2.0) ** 2 + R ** 2)), -L, L)
+    grafica_sol = _grafica_xy([_serie_xy("B(z)", _xs_g, _ys_g)], "z (m)", "B (T)", "Perfil axial de campo de un solenoide finito")
+
     return {
+        "grafica": grafica_sol,
         "valores": {
             "B_z_T": b_z,
             "B_centro_T": b_centro_analitico,

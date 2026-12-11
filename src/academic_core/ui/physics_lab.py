@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
+from academic_core.ui.lab_view import PlotView
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -362,7 +363,14 @@ class PhysicsLabPanel(QWidget):
         self.texto_informe.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.pestañas_resultados.addTab(self.texto_resumen, "Magnitudes y Resultados")
         self.pestañas_resultados.addTab(self.visor_traza, "Desarrollo Paso a Paso")
+        self.grafica = PlotView("Gráfica")
+        self.lbl_grafica_desc = QLabel("este resultado no tiene gráfica")
+        widget_grafica = QWidget()
+        lay_grafica = QVBoxLayout(widget_grafica)
+        lay_grafica.addWidget(self.grafica, 1)
+        lay_grafica.addWidget(self.lbl_grafica_desc)
         self.pestañas_resultados.addTab(self.texto_informe, "Informe Textual")
+        self.pestañas_resultados.addTab(widget_grafica, "Gráfica")
         # Sello de verificación visual: la pill del PageHeader, sin el prefijo «Estado:»,
         # que pasa a la etiqueta de la cabecera (spec §8.1).
         self.lbl_sello = QLabel("Listo para calcular")
@@ -460,6 +468,8 @@ class PhysicsLabPanel(QWidget):
             self.lbl_sello.setText(f"Error de cálculo: {exc}")
             theme.apply_status_style(self.lbl_sello, "ERROR")
             self.texto_resumen.setPlainText(f"Excepción ocurrida durante el cálculo:\n{exc}")
+            self.grafica.set_series([])
+            self.lbl_grafica_desc.setText("este resultado no tiene gráfica")
     def _mostrar_resultado(self, res: ResultadoFisica) -> None:
         # 1. Actualizar sello de verificación
         if res.sello.verdict == VERIFIED:
@@ -498,3 +508,6 @@ class PhysicsLabPanel(QWidget):
         self.visor_traza.actualizar_traza(res.traza)
         # 4. Actualizar informe textual plano
         self.texto_informe.setPlainText(res.como_texto())
+        series_graf = [(s.name, list(s.xs), list(s.ys)) for s in (res.grafica.series if res.grafica else ())]
+        self.grafica.set_series(series_graf)
+        self.lbl_grafica_desc.setText(res.grafica.describe() if res.grafica else "este resultado no tiene gráfica")

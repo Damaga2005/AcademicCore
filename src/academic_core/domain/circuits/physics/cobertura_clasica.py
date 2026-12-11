@@ -18,6 +18,7 @@ from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _lista_vectores(entrada: dict[str, Any], clave: str, dim: int) -> list[list[float]]:
     crudo = req(entrada, clave)
     if not isinstance(crudo, (list, tuple)) or not crudo:
@@ -177,7 +178,11 @@ def fuerza_hidrostatica_plana(entrada: dict[str, Any], traza: Trace) -> dict[str
         after=f"F={fuerza:.6g} N, y_p={y_presion:.6g} m",
         why="Fuerza = presion en el centroide por area; segundo camino: integral de Simpson de p(y) sobre la placa.",
     )
+    _xs_g, _ys_g = _muestrear(lambda y: rho * g * y * math.sin(theta), max(0.0, y_centroide - longitud / 2.0), y_centroide + longitud / 2.0)
+    grafica_hidro = _grafica_xy([_serie_xy("p(y)", _xs_g, _ys_g)], "y (m)", "p (Pa)", "Distribución de presión hidrostática sobre la placa")
+
     return {
+        "grafica": grafica_hidro,
         "valores": {
             "fuerza_N": fuerza,
             "centro_presion_desde_superficie_m": y_presion,

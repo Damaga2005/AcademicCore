@@ -37,6 +37,7 @@ SISTEMAS_AMBOS_IGUALES = ("corda_fixa_fixa", "tub_obert_obert", "abierto_abierto
 SISTEMAS_ABIERTO_CERRADO = ("tub_obert_tancat", "abierto_cerrado", "semiabierto")
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _hay(entrada: dict[str, Any], *claves: str) -> bool:
     return any(entrada.get(c) is not None for c in claves)
 
@@ -90,7 +91,11 @@ def calculadora_ona_mecanica_corda(entrada: dict[str, Any], traza: Trace) -> dic
         why="Ecuación de onda de d'Alembert unidimensional con velocidad de d'Alembert y transporte de energía.",
     )
 
+    _xs_g, _ys_g = _muestrear(lambda x: amplitud * math.sin(k_onda * x), 0.0, 3.0 * longitud_onda)
+    grafica_ona = _grafica_xy([_serie_xy("y(x)", _xs_g, _ys_g)], "x (m)", "y (m)", "Onda en la cuerda en t=0 (tres longitudes de onda)")
+
     return {
+        "grafica": grafica_ona,
         "valores": {
             "velocidad_fase_m_s": v_fase,
             "longitud_onda_m": longitud_onda,

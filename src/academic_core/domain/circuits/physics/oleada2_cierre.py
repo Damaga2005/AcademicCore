@@ -19,6 +19,7 @@ from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _vec3(entrada: dict[str, Any], clave: str) -> list[float]:
     crudo = req(entrada, clave)
     if not isinstance(crudo, (list, tuple)) or len(crudo) != 3:

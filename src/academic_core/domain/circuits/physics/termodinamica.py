@@ -33,6 +33,7 @@ GASES_F = {"monoatómico": 3, "monoatomico": 3, "mono": 3, "diatómico": 5, "dia
 TIPOS_F_LIBRE = ("general", "grados_libertad")
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _grados_libertad(entrada: dict[str, Any]) -> int:
     f = num(entrada, "grados_libertad")
     if f < 1 or f != int(f):
@@ -305,7 +306,24 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     disc = abs(balance_primero)
     sello = Seal(VERIFIED if disc < 1e-6 else DISCREPANT, "primer_principio_iupac_balance", f"|(Q+W) - Delta(U)|={disc:.2e}")
 
+    if proceso == "isocoro":
+        grafica_proc = _grafica_xy([_serie_xy("proceso", (V1, V1), (p1, p2))], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso isocoro")
+    elif proceso == "isobaro":
+        _xs_g, _ys_g = _muestrear(lambda v: p1, min(V1, V2), max(V1, V2))
+        grafica_proc = _grafica_xy([_serie_xy("proceso", _xs_g, _ys_g)], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso isobaro")
+    elif proceso in ("adiabatico", "isoentropico"):
+        _xs_g, _ys_g = _muestrear(lambda v: p1 * (V1 / v) ** gamma, min(V1, V2), max(V1, V2))
+        grafica_proc = _grafica_xy([_serie_xy("proceso", _xs_g, _ys_g)], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso adiabatico")
+    elif proceso == "politropico":
+        _exp_g = math.log(p1 / p2) / math.log(V2 / V1) if V2 != V1 and p2 > 0 and V2 > 0 else 1.0
+        _xs_g, _ys_g = _muestrear(lambda v: p1 * (V1 / v) ** _exp_g, min(V1, V2), max(V1, V2))
+        grafica_proc = _grafica_xy([_serie_xy("proceso", _xs_g, _ys_g)], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso politropico")
+    else:
+        _xs_g, _ys_g = _muestrear(lambda v: p1 * V1 / v, min(V1, V2), max(V1, V2))
+        grafica_proc = _grafica_xy([_serie_xy("proceso", _xs_g, _ys_g)], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso isotermo")
+
     return {
+        "grafica": grafica_proc,
         "valores": {
             "proceso": proceso,
             "p1_Pa": p1, "V1_m3": V1, "T1_K": T1,

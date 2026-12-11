@@ -28,6 +28,7 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Movimiento Armónico Simple (MAS) (UPC Tema 3.4 y Ejemplo 3.e7).
 
@@ -118,7 +119,11 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
     disc = abs(E_total - E_camino2)
     sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equivalencia_energia_potencial_cinetica_maxima", f"error={disc:.2e}")
 
+    _xs_g, _ys_g = _muestrear(lambda t: A * math.cos(omega0 * t), 0.0, T0)
+    grafica_osc = _grafica_xy([_serie_xy("x(t)", _xs_g, _ys_g)], "t (s)", "x (m)", "Posición del MAS en un periodo")
+
     return {
+        "grafica": grafica_osc,
         "valores": {
             "m": m,
             "k": k_val,

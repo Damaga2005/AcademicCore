@@ -40,6 +40,7 @@ P_ATM_ESTANDAR = 101325.0       # Pa (1 atm)
 RHO_AGUA_PURA = 1000.0          # kg / m^3
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para gravitación newtoniana, órbitas keplerianas y vis-viva."""
     m_central_kg = num(entrada, "masa_central_kg")
@@ -93,7 +94,13 @@ def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace)
         why="Conservación de momento angular, energía mecánica en campos centrales newtonianos y 3ª ley de Kepler.",
     )
 
+    _angulos_g = [2.0 * math.pi * i / 100 for i in range(101)]
+    _xs_g = tuple(semieje_mayor_a * (math.cos(_th) - excentricidad_e) / 1e3 for _th in _angulos_g)
+    _ys_g = tuple(semieje_mayor_a * math.sqrt(max(0.0, 1.0 - excentricidad_e ** 2)) * math.sin(_th) / 1e3 for _th in _angulos_g)
+    grafica_kep = _grafica_xy([_serie_xy("orbita", _xs_g, _ys_g)], "x (km)", "y (km)", "Órbita kepleriana (foco en el origen)")
+
     return {
+        "grafica": grafica_kep,
         "valores": {
             "semieje_mayor_km": semieje_mayor_a / 1e3,
             "excentricidad": excentricidad_e,

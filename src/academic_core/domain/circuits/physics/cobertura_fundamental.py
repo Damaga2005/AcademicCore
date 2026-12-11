@@ -364,6 +364,9 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     }
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
+
+
 def banda_parabolica_dos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Banda parabolica isotropa: E(k), velocidad de grupo y densidad de estados (PHY-SEM-001).
 
@@ -395,7 +398,12 @@ def banda_parabolica_dos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
         after=f"E(k)={e_en_k_j / _cte('e'):.6g} eV, v_g={v_grupo:.6g} m/s",
         why="Dispersion parabolica de banda unica; segundo camino: velocidad de grupo por derivada centrada de E(k).",
     )
+    _e_max = max(e_eval_ev, e_en_k_j / _cte("e"))
+    _xs_g, _ys_g = _muestrear(lambda ev: (1.0 / (2.0 * math.pi ** 2)) * (2.0 * m_star / (hbar * hbar)) ** 1.5 * math.sqrt(ev * _cte("e")) * _cte("e") / 1e6, 0.0, 2.0 * _e_max if _e_max > 0 else 1.0)
+    grafica_dos = _grafica_xy([_serie_xy("g(E)", _xs_g, _ys_g)], "E (eV)", "g(E) (1/(eV cm^3))", "Densidad de estados de banda parabólica")
+
     return {
+        "grafica": grafica_dos,
         "valores": {
             "energia_en_k_eV": e_en_k_j / _cte("e"),
             "velocidad_grupo_m_s": v_grupo,

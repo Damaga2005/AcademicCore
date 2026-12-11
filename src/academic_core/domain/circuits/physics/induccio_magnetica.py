@@ -39,6 +39,7 @@ FLUXON_0 = PLANCK_H / (2.0 * E_CHARGE)  # ~2.067833848e-15 Wb
 _MU = (r"\mu_{0}", MU_0)
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Ley de Faraday-Lenz y campo eléctrico inducido no conservativo (Tipler §§28.2, 28.3)."""
     R_regio = num(entrada, "R_regio")
@@ -154,7 +155,12 @@ def fem_moviment_vareta_rails_frenat(entrada: dict[str, Any], traza: Trace) -> d
         unidades["distancia_parada_total_m"] = "m"
         unidades["energia_cinetica_inicial_J"] = "J"
 
+    _tau_f = valores["tau_frenat_s"]
+    _xs_g, _ys_g = _muestrear(lambda t: v * math.exp(-t / _tau_f), 0.0, 5.0 * _tau_f)
+    grafica_fem = _grafica_xy([_serie_xy("v(t)", _xs_g, _ys_g)], "t (s)", "v (m/s)", "Frenado exponencial de la varilla en raíles")
+
     return {
+        "grafica": grafica_fem,
         "valores": valores,
         "unidades": unidades,
         "sello": sello,

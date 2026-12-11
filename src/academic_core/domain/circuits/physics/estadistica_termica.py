@@ -38,6 +38,7 @@ N_A = 6.02214076e23
 EV_A_JOULE = _cte("e")
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _hay(entrada: dict[str, Any], *claves: str) -> bool:
     return any(entrada.get(c) is not None for c in claves)
 
@@ -439,7 +440,12 @@ def distribucion_maxwell_boltzmann_velocidades(entrada: dict[str, Any], traza: T
     if fraccion_intervalo is not None:
         res_valores["fraccion_moleculas_intervalo"] = fraccion_intervalo
 
+    _coef_mb = 4.0 * math.pi * (M_mol / (2.0 * math.pi * R_GAS * T)) ** 1.5
+    _xs_g, _ys_g = _muestrear(lambda v: _coef_mb * v * v * math.exp(-M_mol * v * v / (2.0 * R_GAS * T)), 0.0, 3.0 * v_rms)
+    grafica_mb = _grafica_xy([_serie_xy("f(v)", _xs_g, _ys_g)], "v (m/s)", "f(v) (s/m)", "Densidad de rapideces de Maxwell-Boltzmann")
+
     return {
+        "grafica": grafica_mb,
         "valores": res_valores,
         "unidades": {
             "temperatura_K": "K",

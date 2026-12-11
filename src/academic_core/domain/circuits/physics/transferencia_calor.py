@@ -26,6 +26,7 @@ SIGMA_STEFAN = 5.670374419e-8
 CONSTANTE_WIEN = 2.897771955e-3
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _booleano(entrada: dict[str, Any], clave: str) -> bool:
     v = req(entrada, clave)
     if not isinstance(v, bool):
@@ -254,7 +255,11 @@ def conduccion_cilindrica_transitorio(entrada: dict[str, Any], traza: Trace) -> 
     disc = abs(tau - tau_camino2)
     sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "formula_analitica_simplificada", f"error={disc:.2e}")
 
+    _xs_g, _ys_g = _muestrear(lambda t: T_ext + (T_int - T_ext) * math.exp(-t / tau), 0.0, 4.0 * tau)
+    grafica_cond = _grafica_xy([_serie_xy("T(t)", _xs_g, _ys_g)], "t (s)", "T (K)", "Enfriamiento transitorio exponencial (cilindro)")
+
     return {
+        "grafica": grafica_cond,
         "valores": {
             "resistencia_termica": R_term,
             "capacidad_calorifica_fluido": C_fluido,
