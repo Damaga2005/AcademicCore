@@ -84,6 +84,8 @@ Reglas para usar esta sección:
 
 ### Señales y sistemas
 
+> **Revisión 2026-12-11:** auditoría estática de código, UI, fachada, cobertura y continuidad UPC en [`docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md`](../labs/SIGNALS_LAB_AUDIT_2026-12-11.md). Corrección académica: TRS es *Tractament del Senyal* (230918); 230914 es Probabilitat i Processos Estocàstics. Los estados S-01…S-12 siguen pendientes de reconciliación ejecutable; no se certifica aquí ninguna familia.
+
 | Qué | Dónde | Estado según el documento |
 |---|---|---|
 | Especificación | `docs/labs/SIGNALS_LAB.md` (fases SG-0 a SG-17 en §30, riesgos §31, propuestas §33, casos de examen §22) | «Implementado; recuento y certificación pendientes de reconciliar» (91/91 histórico de 2026-10-16) |
