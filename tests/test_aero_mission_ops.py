@@ -71,3 +71,44 @@ def test_fallo_bateria_degrada_soc():
         mission_operations_simulation(
             duration_s=D(3600), array_power_w=D(1200),
             faults=((D(0), "propulsion", D("0.5"), D(10)),), **BASE)
+
+def test_montecarlo_mision_determinista_y_metricas():
+    from academic_core.domain.circuits.orbital.spacecraft_systems import (
+        mission_monte_carlo_availability as mc,
+    )
+    base = dict(duration_s=D(10800), array_power_w=D(1000), **BASE)
+    r1 = mc(num_samples=12, seed=7, ops_params=base, fault_probability=0.5)
+    r2 = mc(num_samples=12, seed=7, ops_params=base, fault_probability=0.5)
+    assert r1 == r2
+    assert r1.num_samples == 12
+    assert 0.0 <= r1.success_fraction <= 1.0
+    assert r1.success_fraction + r1.recovered_fraction <= 1.0 + 1e-12
+    assert abs(r1.mean_downlinked_bits - 3590000.0) < 20000.0
+    assert r1.worst_min_soc <= r1.p5_min_soc <= r1.mean_min_soc
+    det = mc(num_samples=4, seed=1, ops_params=base,
+             array_factor_range=(1.0, 1.0), load_scale_range=(1.0, 1.0),
+             soc_jitter_std=0.0, fault_probability=0.0)
+    base_run = mission_operations_simulation(duration_s=D(10800),
+                                             array_power_w=D(1000), **BASE)
+    assert det.mean_downlinked_bits == float(base_run.total_downlinked_bits)
+    assert det.success_fraction == 0.0  # el caso base entra en safe (capa 63)
+    with pytest.raises(ControlError):
+        mc(num_samples=0, seed=1, ops_params=base)
+
+
+def test_expediente_replay_e_integridad():
+    from academic_core.domain.circuits.orbital.spacecraft_systems import (
+        mission_evidence_export as export,
+        mission_replay_from_evidence as replay,
+    )
+    import copy as _copy
+    params = dict(duration_s=D(3600), array_power_w=D(1200), **BASE)
+    one = mission_operations_simulation(**params)
+    ev = export(ops_params=params, result=one)
+    assert ev["schema"] == "aero-mission-evidence/1"
+    rep = replay(ev)
+    assert rep.telemetry == one.telemetry
+    tampered = _copy.deepcopy(ev)
+    tampered["telemetry"][1][1] = 0.999
+    with pytest.raises(ControlError):
+        replay(tampered)

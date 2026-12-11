@@ -40,7 +40,7 @@
 | AE-GND-001 | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) |
 | AE-OPS-001 | IMPLEMENTADO (básico) | `mission_operations_simulation` timeline con telemetría, telecomandos, fallos inyectados y safe-mode (capa 63, básico) |
 | AE-REL-001 | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45) |
-| AE-SIM-001 | PARCIAL | Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); co-simulación general de subsistemas: no |
+| AE-SIM-001 | PARCIAL | Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64); co-simulación general con solvers sectoriales externos: no |
 | AE-SIM-002 | IMPLEMENTADO | Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente |
 | AE-VV-001 | IMPLEMENTADO | Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); sin CI disponible en la cuenta |
 | AE-UI-001 | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52); workbench 3D completo: no |

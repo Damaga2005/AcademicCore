@@ -683,6 +683,12 @@ _SOLVERS = (
         _p("contacts", "Contactos (id,estación,sat,t0,t1,rate)", "(('C1','STA','SAT1',0,3600,1000),)", "", "mesh"),
         _p("faults", "Fallos (t,subsistema,sev,duración)", "()", "", "mesh"),
         _p("telecommands", "Telecomandos (t,acción)", "()", "", "mesh"))),
+    _Solver("mission_mc", "Monte Carlo de misión (disponibilidad)", SC,
+            "mission_monte_carlo_availability", (
+        _p("num_samples", "Muestras", "12", "", "int"),
+        _p("seed", "Semilla", "7", "", "int"),
+        _p("ops_params", "Parámetros ops-sim (dict)", "{'duration_s':10800,'step_s':10,'orbital_period_s':3600,'eclipse_duration_s':1200,'array_power_w':1000,'load_nominal_w':1000,'load_safe_w':400,'battery_capacity_wh':1000,'initial_soc':0.8,'thermal_capacity_j_k':200000,'thermal_sink_k':263,'thermal_k_w_k':20,'heater_safe_w':200,'heat_fraction':0.8,'tau_pointing_s':60,'drift_rate_safe_rad_s':0,'drift_rate_fault_rad_s':0.001,'initial_pointing_error_rad':0.01,'telemetry_interval_s':600,'contacts':(('C1','STA','SAT1',0,3600,1000),),'faults':(),'telecommands':()}", "", "mesh"),
+        _p("fault_probability", "P(fallo batería)", "0.5"))),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -1484,7 +1490,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "optical_pat", "gnss_ins", "acm_profile_select", "mission_ops")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "optical_pat", "gnss_ins", "acm_profile_select", "mission_ops", "mission_mc")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

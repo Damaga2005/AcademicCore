@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 12420,
+      "bytes": 12524,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "a174394a88d18cc1a3f19b6b2a64085744385c4c4b710bfaa615fa9d31a0049d",
+      "sha256": "a438ff62599c8f8d0cc9c74750917de494c7b5c05edaf507abbe8f12f6fec5fc",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 66381,
+      "bytes": 67291,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "74f9b7954bbcce50c8b0a348e6ad536f1a9cce8506bd39d15694c4d6e56c1f26",
+      "sha256": "ccb11fdb0b0c9a64621f6143b7766a73c16eaae536377127f27ce981660c5fbd",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114762,
+      "bytes": 114764,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "5a22e5c7f3f04f0b5f1d1cbc8bddba54241acf38b05858b41531e5dd4769a2b6",
+      "sha256": "716f9e8c80ab4341aef09aaf26346e69b98cecfe06504993bc7748e8d112f7b7",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -434,7 +434,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); co-simulación general de subsistemas: no",
+      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64); co-simulación general con solvers sectoriales externos: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-SIM-001",

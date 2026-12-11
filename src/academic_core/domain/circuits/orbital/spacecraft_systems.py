@@ -27,7 +27,9 @@ Todo ORACULO de diseño: no cambia las puertas de certificación A-01…A-07.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
+import json
 import math
 import random
 from dataclasses import dataclass
@@ -1785,6 +1787,148 @@ def mission_operations_simulation(*, duration_s: object, step_s: object,
                             tuple(fault_events), Decimal(str(downlinked)),
                             min_soc, temp_min_seen, temp_max_seen,
                             e_wh / cap_wh, mode)
+
+# --- Monte Carlo de misión sobre la ops-sim y expediente replayable (Oleada 5) ---
+
+@dataclass(frozen=True)
+class MissionMcResult:
+    num_samples: int
+    success_fraction: float
+    recovered_fraction: float
+    mean_downlinked_bits: float
+    mean_min_soc: float
+    p5_min_soc: float
+    worst_min_soc: float
+    sample_summaries: tuple
+
+
+def _decode_param(value):
+    if isinstance(value, dict) and set(value) == {"__dec__"}:
+        return Decimal(value["__dec__"])
+    if isinstance(value, list):
+        return tuple(_decode_param(v) for v in value)
+    if isinstance(value, dict):
+        return {k: _decode_param(v) for k, v in value.items()}
+    return value
+
+
+def _encode_param(value):
+    if isinstance(value, Decimal):
+        return {"__dec__": str(value)}
+    if isinstance(value, tuple):
+        return [_encode_param(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _encode_param(v) for k, v in value.items()}
+    if isinstance(value, (str, int, float)) or value is None:
+        return value
+    return str(value)
+
+
+def _telemetry_digest(telemetry):
+    rounded = [[round(float(v), 6) if isinstance(v, (int, float)) else v
+                for v in frame] for frame in telemetry]
+    raw = json.dumps(rounded, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def mission_monte_carlo_availability(*, num_samples: int, seed: int,
+                                     ops_params: dict,
+                                     array_factor_range: tuple = (0.85, 1.0),
+                                     load_scale_range: tuple = (0.9, 1.15),
+                                     soc_jitter_std: float = 0.03,
+                                     fault_probability: float = 0.0) -> MissionMcResult:
+    """Monte Carlo de misión sobre `mission_operations_simulation`: muestrea
+    factor de array, escala de carga, jitter de SOC inicial y (opcional)
+    inyección aleatoria de un fallo de batería, con semilla determinista.
+    Disponibilidad = fracción de runs sin entrada en safe-mode; recuperadas
+    = fracción con safe pero nominal al final. `ops_params` es el dict de
+    kwargs base de la ops-sim (sin faults de muestreo)."""
+    import random as _random
+
+    if isinstance(num_samples, bool) or not isinstance(num_samples, int) \
+            or num_samples < 1:
+        raise _fail(ControlStatus.INVALID, "num_samples: entero >= 1")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    lo_a, hi_a = (float(array_factor_range[0]), float(array_factor_range[1]))
+    lo_l, hi_l = (float(load_scale_range[0]), float(load_scale_range[1]))
+    if not (0.0 < lo_a <= hi_a) or not (0.0 < lo_l <= hi_l) \
+            or soc_jitter_std < 0 or not (0.0 <= fault_probability <= 1.0):
+        raise _fail(ControlStatus.INVALID, "rangos de muestreo no válidos")
+    rng = _random.Random(seed)
+    summaries = []
+    successes = 0
+    recovered = 0
+    downlinked_total = 0.0
+    min_socs = []
+    for idx in range(num_samples):
+        params = dict(ops_params)
+        params["array_power_w"] = float(params["array_power_w"]) * rng.uniform(lo_a, hi_a)
+        params["load_nominal_w"] = float(params["load_nominal_w"]) * rng.uniform(lo_l, hi_l)
+        params["load_safe_w"] = float(params["load_safe_w"]) * rng.uniform(lo_l, hi_l)
+        soc0 = float(params.get("initial_soc", 0.8)) \
+            + (rng.gauss(0.0, soc_jitter_std) if soc_jitter_std > 0 else 0.0)
+        params["initial_soc"] = min(1.0, max(0.0, soc0))
+        faults = list(params.get("faults", ()) or ())
+        if fault_probability > 0 and rng.random() < fault_probability:
+            dur = float(params.get("duration_s", 0))
+            t_inj = rng.uniform(0.0, 0.5 * dur) if dur > 0 else 0.0
+            faults.append((t_inj, "battery", rng.uniform(0.3, 0.7),
+                           rng.uniform(600.0, 1800.0)))
+        params["faults"] = tuple(faults)
+        res = mission_operations_simulation(**params)
+        entered_safe = any(m == "safe" for _t, m, _w in res.mode_transitions)
+        if not entered_safe:
+            successes += 1
+        elif res.final_mode == "nominal":
+            recovered += 1
+        downlinked_total += float(res.total_downlinked_bits)
+        min_socs.append(res.min_soc)
+        summaries.append((res.min_soc, float(res.total_downlinked_bits),
+                          res.final_mode, entered_safe))
+    ordered = sorted(min_socs)
+    p5 = ordered[int(0.05 * (len(ordered) - 1))]
+    return MissionMcResult(
+        num_samples, successes / num_samples, recovered / num_samples,
+        downlinked_total / num_samples,
+        sum(min_socs) / len(min_socs), p5, ordered[0], tuple(summaries))
+
+
+def mission_evidence_export(*, ops_params: dict,
+                            result: MissionOpsResult) -> dict:
+    """Expediente replayable de una ejecución de operaciones: parámetros
+    codificados, telemetría redondeada a 6 decimales y digest SHA256 de
+    referencia para verificar el replay (`mission_replay_from_evidence`)."""
+    telemetry = [[round(float(v), 6) if isinstance(v, (int, float)) else v
+                  for v in frame] for frame in result.telemetry]
+    return {
+        "schema": "aero-mission-evidence/1",
+        "params": _encode_param(dict(ops_params)),
+        "telemetry": telemetry,
+        "mode_transitions": [[round(float(t), 6), m, w]
+                              for t, m, w in result.mode_transitions],
+        "total_downlinked_bits": str(result.total_downlinked_bits),
+        "digest_sha256": _telemetry_digest(result.telemetry),
+    }
+
+
+def mission_replay_from_evidence(evidence: dict) -> MissionOpsResult:
+    """Re-ejecuta la ops-sim desde los parámetros del expediente y verifica
+    que la telemetría reproducida coincide (redondeo a 6 decimales) con la
+    exportada; si no, UNSUPPORTED (expediente manipulado o incompatible)."""
+    if not isinstance(evidence, dict) or evidence.get("schema") != "aero-mission-evidence/1":
+        raise _fail(ControlStatus.INVALID, "expediente de misión no válido")
+    params = _decode_param(evidence["params"])
+    result = mission_operations_simulation(**params)
+    recomputed = [[round(float(v), 6) if isinstance(v, (int, float)) else v
+                   for v in frame] for frame in result.telemetry]
+    if recomputed != evidence.get("telemetry"):
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "la telemetría exportada no coincide con el replay")
+    if _telemetry_digest(result.telemetry) != evidence.get("digest_sha256"):
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "el replay no reproduce la telemetría exportada (digest distinto)")
+    return result
 
 # --- Ascenso vertical con arrastre: Max-Q y cargas (float declarado) ------------
 
