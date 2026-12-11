@@ -1055,7 +1055,21 @@ el usuario: solo esos 3 textos.
   motor sí sale con la coma de la región («0,5»).
 - Documentado en la guía (§7).
 
-**Órdenes y resultados** (contenedor de desarrollo, 2026-12-11): ver §5, «Corte 24».
+**Órdenes y resultados** (contenedor de desarrollo, 2026-12-11):
+- `pytest tests/test_dl13_glosario_en.py`: 5 passed; `test_dl13_todas_las_plantillas.py`: 5
+  passed; `test_dl13_errores_e0_y_citas.py`: 4 passed; `test_dl13_guia_usuario.py`: 7 passed;
+  pruebas de idioma (`idioma_en`, `todas_las_plantillas`, `vocabulario_es`, `idioma_ajustes`,
+  `plantillas_corte23`, `mensajes`, `textos_regional`, `accesibilidad_idioma`,
+  `guia_usuario`): 200 passed.
+- `python tools/dl13_vocabulario_es.py` regenera el JSON idéntico (1 679 españolas, 613
+  neutras).
+- La orden de §3.21 con `tests/test_architecture.py`: **5 374 passed, 39 skipped, 10 xfailed**,
+  salida 0, 35 min 43 s.
+- `ruff`: sin avisos nuevos (los 30 de `main_window.py`, los 5 `BLE001` de `logic_analyzer.py` y
+  el `FURB167` de `test_dl13_mensajes.py` ya estaban).
+- No ejecutados: la CI de GitHub (bloqueada por facturación) y la batería del proyecto entero;
+  `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia` ya fallaba antes
+  (§3.23) y no se toca.
 
 ### 3.23 Corte 23: inglés de verdad y lo que el corte 22 dejó sin demostrar
 
