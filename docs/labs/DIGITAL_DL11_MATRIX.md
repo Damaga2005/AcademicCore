@@ -495,6 +495,28 @@ cerrado) y uno de ellos ya motivó reglas. Se compara la función de F y de las 
 rotuladas, no la estructura puerta a puerta completa. El recorte (zona) lo pone la prueba
 (sin el texto de la pregunta: con texto dentro del recorte el trazo estimado cambia).
 
+## 3.5 Circuitos dibujados a mano y fotografiados (Wellesley CS 240): medidos, sin soporte
+
+Buscado en internet para lo no demostrado (fotos y manuscrito). Fuente: Wellesley College,
+CS 240, otoño 2021, *Supplemental Practice – Gates* con soluciones
+(`https://cs.wellesley.edu/~cs240/f21/topics/supp/supp_practice_gates_soln.pdf`, SHA-256
+`466708bf3d0ac983ad09728bb60a18dd2e473bdcf6761b442db7db87c1b1bac4`; no se versiona). Tiene 4
+**fotos de circuitos dibujados a mano** a lápiz sobre papel, cada una con su tabla de verdad
+oficial. Medido en local una vez (imágenes extraídas con `pdfimages`, a su resolución
+original, 685–1 088 px de ancho), con `leer_imagen(…, "esquema")`, sin ajustar nada:
+
+| Foto | Respuesta oficial | Motor | Resultado |
+|---|---|---|---|
+| problema 1 | tabla de `(A + B)' + (A'B')C` | «no se ha encontrado ninguna puerta ni terminal» | **sin soporte** (falla cerrado) |
+| práctica extra 1 | tabla de `(AB)' + B'C` | «no se entiende el nombre «1»», con 3 nombres dudosos | **sin soporte** (falla cerrado) |
+| problema 2 | tabla de `(A'A + (BC')')' + B` | «hay un trazo que cruza un cable y no va a ninguna puerta» | **sin soporte** (falla cerrado) |
+| práctica extra 2 | tabla de `(A + ABC')B` | «no se ha encontrado ninguna puerta ni terminal» | **sin soporte** (falla cerrado) |
+
+Recuento: **en el alcance 4; coinciden 0; discrepan 0; sin soporte 4**. Ninguno da una
+función sin avisar (0 silenciosos en 4), pero el motor **no lee** circuitos dibujados a mano
+y fotografiados. No hay prueba automática: no se gana nada con fijar 4 fallos cerrados de un
+PDF que no se versiona; queda como medida registrada aquí.
+
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Esquemas** desde imagen (cortes 5 y 6): símbolos IEC 60617 en rectángulos con el texto
@@ -533,7 +555,7 @@ rotuladas, no la estructura puerta a puerta completa. El recorte (zona) lo pone 
   propio; una foto de verdad (sombras, curvatura de la hoja, enfoque, otras tintas) puede
   comportarse distinto. Las tablas fotografiadas casi nunca se leen bien. La propuesta de
   esquinas solo busca una hoja clara sobre un fondo más oscuro.
-- **Manuscrito**: no evaluado.
+- **Manuscrito**: 4 fotos de circuitos a mano (Wellesley CS 240, §3.5): las 4 fallan cerradas; no se leen.
 - Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: no fijado (lo acuerda la persona responsable). Las
