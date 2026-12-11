@@ -278,6 +278,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Solver nuevo 'moc_axisymmetric_nozzle_conserved' (float, ORACULO, en Decimal a la salida): bucle exterior por secante sobre λ, factor que escala el término fuente sinμ·sinθ/r, calibrado para imponer la altura isentrópica √(A/A*)·rt junto con el Mach de salida. λ observado: 0,85 (Me=1,8), 0,80 (Me=2,4), 0,67 (Me=3); longitudes siempre menores que la planar (5,37<7,82 a Me=2,4). La streamline del hombro trazada cierra al −3,7 % (Me=2,4) y la masa media por tubo es 0,94: cierre integral exacto, no local — limitación declarada en el resultado (λ y diagnóstico incluidos). A Me=3 la media por tubo medida es 0,66 (el trazador de campo cercano degrada a Me alto).
 - La red Decimal sin cerrar queda intacta como contraste (λ=1); las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 12 (2026-12-11): pórtico espacial 3D y grupo soldado
+
+- 'fem_frame3d_analysis': viga Euler-Bernoulli 3D (axil, torsión de Saint-Venant y flexión en dos planos) con transformación por ejes locales y dirección de referencia (fallback Y→Z documentado). Validación contra las soluciones analíticas de voladizo: PL³/3EI en ambos planos con Iy≠Iz (detecta intercambios de eje), PL²/2EI en giros con signo, TL/GJ, PL/EA, elemento inclinado en Y, dos elementos ensamblados y equilibrio de reacciones; todo a la precisión Decimal. Sin cargas distribuidas ni alabeo (declarado).
+- 'weld_rectangular_group': cordones en ángulo en rectángulo cerrado por el método del área de garganta (cortante directo + torsor en el plano; J por los 4 segmentos). Validado contra integración numérica independiente del perímetro (J a 3e-8 relativo, resultante en esquina coincidente). Sin flexión fuera del plano (declarado).
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO). La red sin cerrar y el resto de capas quedan intactos.
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

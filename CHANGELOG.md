@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: pórtico espacial 3D y grupo soldado (12ª capa)
+
+- 'fem_frame3d_analysis': Euler-Bernoulli 3D (axil+torsión+doble flexión) con transformación local; validado contra voladizo analítico en ambos planos (Iy≠Iz), torsión, axil, elemento inclinado y equilibrio.
+- 'weld_rectangular_group': grupo rectangular soldado por área de garganta (cortante directo+torsor); validado contra integración numérica del perímetro (J a 3e-8).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: cierre integral de masa en el MoC axisimétrico (11ª capa)
 
 - Nuevo 'moc_axisymmetric_nozzle_conserved' (float→Decimal): secante exterior sobre el factor λ del término fuente que impone la altura de salida isentrópica √(A/A*)·rt y el Mach de diseño (λ≈0,80 a Me=2,4; longitud 5,37 < planar 7,82; streamline del hombro al −3,7 %, masa media 0,94). Diagnóstico: el déficit sin cerrar crece al refinar (estructural, no de discretización) y la imposición de pared sola no cierra (campo interior independiente de la pared). λ≠1 declarado: cierre integral, no local.

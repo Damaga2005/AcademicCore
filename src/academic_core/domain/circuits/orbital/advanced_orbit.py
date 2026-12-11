@@ -2914,3 +2914,226 @@ def fem_plate_mindlin(*, nodes: tuple, elements: tuple, thickness_m: object,
                      rhs_all[d]) for d in range(ndof))
     disp_triples = tuple((disp[3 * i], disp[3 * i + 1], disp[3 * i + 2]) for i in range(n_nodes))
     return FemPlateResult(disp_triples, tuple(moments), reactions)
+
+# --- Pórtico espacial 3D (viga Euler-Bernoulli en 3D) -------------------------------------------
+
+@dataclass(frozen=True)
+class FemFrame3dResult:
+    displacements: tuple  # por nodo: (ux, uy, uz, θx, θy, θz) en SI
+    element_end_forces_local: tuple  # por elemento: 12 fuerzas locales (ni, nj)
+    reactions: tuple  # plano, 6 por nodo
+
+
+def fem_frame3d_analysis(*, nodes: tuple, elements: tuple, nodal_loads_n_m: tuple,
+                         supports: tuple, reference_directions: tuple = ()) -> FemFrame3dResult:
+    """FEM de pórtico espacial: vigas Euler-Bernoulli 3D con torsión.
+
+    Nodos (x, y, z) en metros. Elementos (ni, nj, E, G, A, Iy, Iz, J): eje local
+    x de ni a nj; ejes locales y, z por la dirección de referencia (por defecto
+    la global Y, o la Z si el eje es paralelo a Y; ``reference_directions`` puede
+    dar una por elemento o None). GDL por nodo (ux, uy, uz, θx, θy, θz) globales;
+    cargas (Fx, Fy, Fz, Mx, My, Mz) y apoyos de 6 booleanos por nodo. Sin cargas
+    distribuidas ni alabeo (declarado); J > 0 exigido (torsión de Saint-Venant).
+    """
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    ctx = make_context()
+    pts = [_vec3(p, "coordenadas de nodo") for p in nodes]
+    n_nodes = len(pts)
+    if len(nodal_loads_n_m) != n_nodes or len(supports) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una carga y un apoyo por nodo")
+    if reference_directions and len(reference_directions) != len(elements):
+        raise _fail(ControlStatus.INVALID, "una dirección de referencia por elemento")
+
+    def dot3(a, b):
+        return sum((ctx.multiply(a[k], b[k]) for k in range(3)), _D(0))
+
+    def cross3(a, b):
+        return (ctx.subtract(ctx.multiply(a[1], b[2]), ctx.multiply(a[2], b[1])),
+                ctx.subtract(ctx.multiply(a[2], b[0]), ctx.multiply(a[0], b[2])),
+                ctx.subtract(ctx.multiply(a[0], b[1]), ctx.multiply(a[1], b[0])))
+
+    def unit3(v):
+        nrm = decimal_sqrt(dot3(v, v))
+        return tuple(ctx.divide(v[k], nrm) for k in range(3))
+
+    ndof = 6 * n_nodes
+    stiff = [[_D(0)] * ndof for _ in range(ndof)]
+    elem_data = []
+    for ei, elem in enumerate(elements):
+        if len(elem) != 8:
+            raise _fail(ControlStatus.INVALID,
+                        "elemento de pórtico: (ni, nj, E, G, A, Iy, Iz, J)")
+        ni, nj, e_raw, g_raw, a_raw, iy_raw, iz_raw, j_raw = elem
+        for nd in (ni, nj):
+            if isinstance(nd, bool) or not isinstance(nd, int) or not (0 <= nd < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {nd}")
+        e_mod = _pos(e_raw, "E")
+        g_mod = _pos(g_raw, "G")
+        area = _pos(a_raw, "A")
+        iy = _pos(iy_raw, "Iy")
+        iz = _pos(iz_raw, "Iz")
+        jt = _pos(j_raw, "J")
+        axis = tuple(ctx.subtract(pts[nj][k], pts[ni][k]) for k in range(3))
+        length = _norm(ctx, axis)
+        if length == 0:
+            raise _fail(ControlStatus.INVALID, "elemento de longitud nula")
+        ex = tuple(ctx.divide(axis[k], length) for k in range(3))
+        ref_raw = reference_directions[ei] if reference_directions else None
+        if ref_raw is None:
+            ref_y = (_D(0), _D(1), _D(0))
+            ref = ref_y if ctx.abs(dot3(ex, ref_y)) < _D("0.9") else (_D(0), _D(0), _D(1))
+        else:
+            ref_vec = _vec3(ref_raw, "dirección de referencia")
+            if _norm(ctx, ref_vec) == 0:
+                raise _fail(ControlStatus.INVALID, "dirección de referencia nula")
+            ref = unit3(ref_vec)
+            if ctx.abs(dot3(ex, ref)) >= _D("0.999"):
+                raise _fail(ControlStatus.INVALID,
+                            "dirección de referencia paralela al eje del elemento")
+        ez = unit3(cross3(ex, ref))
+        ey = cross3(ez, ex)
+        rot = [ex, ey, ez]
+        # Rigidez local 12x12: axial, torsión y flexiones (Euler-Bernoulli).
+        kl = [[_D(0)] * 12 for _ in range(12)]
+
+        def add_block(idxs, mat):
+            for a in range(4):
+                for b in range(4):
+                    kl[idxs[a]][idxs[b]] = ctx.add(kl[idxs[a]][idxs[b]], mat[a][b])
+
+        def beam_block(ei_, sign):
+            l2 = ctx.multiply(length, length)
+            l3 = ctx.multiply(l2, length)
+            a12 = ctx.divide(ctx.multiply(12, ei_), l3)
+            a6 = ctx.divide(ctx.multiply(6, ei_), l2)
+            a4 = ctx.divide(ctx.multiply(4, ei_), length)
+            a2 = ctx.divide(ctx.multiply(2, ei_), length)
+            return [[a12, ctx.multiply(sign, a6), ctx.minus(a12), ctx.multiply(sign, a6)],
+                    [ctx.multiply(sign, a6), a4, ctx.minus(ctx.multiply(sign, a6)), a2],
+                    [ctx.minus(a12), ctx.minus(ctx.multiply(sign, a6)), a12,
+                     ctx.minus(ctx.multiply(sign, a6))],
+                    [ctx.multiply(sign, a6), a2, ctx.minus(ctx.multiply(sign, a6)), a4]]
+
+        add_block([1, 5, 7, 11], beam_block(ctx.multiply(e_mod, iz), _D(1)))
+        add_block([2, 4, 8, 10], beam_block(ctx.multiply(e_mod, iy), _D(-1)))
+        ea_l = ctx.divide(ctx.multiply(e_mod, area), length)
+        gj_l = ctx.divide(ctx.multiply(g_mod, jt), length)
+        for (ia, ib, val) in ((0, 0, ea_l), (0, 6, ctx.minus(ea_l)), (6, 0, ctx.minus(ea_l)),
+                              (6, 6, ea_l), (3, 3, gj_l), (3, 9, ctx.minus(gj_l)),
+                              (9, 3, ctx.minus(gj_l)), (9, 9, gj_l)):
+            kl[ia][ib] = ctx.add(kl[ia][ib], val)
+        # Transformación T = diag(R, R, R, R); kg = T^T · kl · T.
+        tmat = [[_D(0)] * 12 for _ in range(12)]
+        for blk in range(4):
+            for i in range(3):
+                for j in range(3):
+                    tmat[3 * blk + i][3 * blk + j] = rot[i][j]
+        tmp = [[sum((ctx.multiply(kl[i][k], tmat[k][j]) for k in range(12)), _D(0))
+                for j in range(12)] for i in range(12)]
+        kg = [[sum((ctx.multiply(tmat[k][i], tmp[k][j]) for k in range(12)), _D(0))
+               for j in range(12)] for i in range(12)]
+        dofs = list(range(6 * ni, 6 * ni + 6)) + list(range(6 * nj, 6 * nj + 6))
+        for a in range(12):
+            for b in range(12):
+                if kg[a][b] != 0:
+                    stiff[dofs[a]][dofs[b]] = ctx.add(stiff[dofs[a]][dofs[b]], kg[a][b])
+        elem_data.append((dofs, kl, tmat))
+    rhs_all = []
+    for load in nodal_loads_n_m:
+        if len(load) != 6:
+            raise _fail(ControlStatus.INVALID, "carga nodal: 6 componentes")
+        rhs_all.extend(_dec(v, "carga nodal") for v in load)
+    fixed = set()
+    for node, sup in enumerate(supports):
+        if len(sup) != 6 or any(not isinstance(s, bool) for s in sup):
+            raise _fail(ControlStatus.INVALID, "apoyo: 6 booleanos por nodo")
+        for d, is_fixed in enumerate(sup):
+            if is_fixed:
+                fixed.add(6 * node + d)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [_D(0)] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs_all[i] for i in free], ctx)
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    end_forces = []
+    for dofs, kl, tmat in elem_data:
+        u_glob = [disp[d] for d in dofs]
+        u_loc = [sum((ctx.multiply(tmat[i][k], u_glob[k]) for k in range(12)), _D(0))
+                 for i in range(12)]
+        end_forces.append(tuple(
+            sum((ctx.multiply(kl[i][k], u_loc[k]) for k in range(12)), _D(0))
+            for i in range(12)))
+    reactions = tuple(
+        ctx.subtract(sum((ctx.multiply(stiff[d][j], disp[j]) for j in range(ndof)), _D(0)),
+                     rhs_all[d]) for d in range(ndof))
+    disp_nodes = tuple(tuple(disp[6 * i + k] for k in range(6)) for i in range(n_nodes))
+    return FemFrame3dResult(disp_nodes, tuple(end_forces), reactions)
+
+
+# --- Grupo soldado rectangular (unión soldada) ---------------------------------------------------
+
+@dataclass(frozen=True)
+class WeldGroupResult:
+    perimeter_m: Decimal
+    polar_moment_m4: Decimal
+    direct_shear_pa: Decimal
+    torsional_shear_pa: Decimal
+    max_shear_pa: Decimal
+    critical_point_m: tuple
+    utilization: object  # Decimal si se da admisible; None en caso contrario
+
+
+def weld_rectangular_group(*, width_m: object, depth_m: object, throat_m: object,
+                           shear_force_n: object, in_plane_moment_n_m: object,
+                           allowable_shear_pa: object = None) -> WeldGroupResult:
+    """Grupo soldado rectangular cerrado (4 cordones) por el área de garganta.
+
+    Lados b (x) × d (y), garganta ``throat_m`` (para cordón de lados iguales,
+    g = 0,707·h; se da como dato). Cortante directo uniforme en el plano
+    (dirección y) más cortante torsor por momento en el plano (M_z), con el
+    momento polar de la garganta J = g·∫(x²+y²)ds sobre los 4 segmentos;
+    resultante máxima en las 4 esquinas. Sin flexión fuera del plano ni
+    reparto por rigidez (método simplificado declarado, tipo Shigley).
+    """
+    b = _pos(width_m, "ancho b")
+    d = _pos(depth_m, "profundidad d")
+    t = _pos(throat_m, "garganta g")
+    force_y = _dec(shear_force_n, "cortante Vy")
+    moment_z = _dec(in_plane_moment_n_m, "momento en el plano Mz")
+    allow = _pos(allowable_shear_pa, "admisible") if allowable_shear_pa is not None else None
+    ctx = make_context()
+    perimeter = ctx.multiply(2, ctx.add(b, d))
+    b2 = ctx.multiply(b, b)
+    d2 = ctx.multiply(d, d)
+    j_line = ctx.add(
+        ctx.add(ctx.divide(ctx.multiply(b2, b), 6), ctx.divide(ctx.multiply(d2, d), 6)),
+        ctx.add(ctx.divide(ctx.multiply(b, d2), 2),
+                ctx.divide(ctx.multiply(b2, d), 2)))
+    # ∫(x²+y²)ds por segmento: horizontales b³/6 + b·d²/2; verticales d³/6 + b²·d/2.
+    j_polar = ctx.multiply(t, j_line)
+    tau_direct = ctx.divide(force_y, ctx.multiply(t, perimeter))
+    hb = ctx.divide(b, 2)
+    hd = ctx.divide(d, 2)
+    best = None
+    for sx in (1, -1):
+        for sy in (1, -1):
+            x_c = ctx.multiply(hb, sx)
+            y_c = ctx.multiply(hd, sy)
+            tau_tx = ctx.divide(ctx.minus(ctx.multiply(moment_z, y_c)), j_polar)
+            tau_ty = ctx.add(ctx.divide(ctx.multiply(moment_z, x_c), j_polar), tau_direct)
+            res = decimal_sqrt(ctx.add(ctx.multiply(tau_tx, tau_tx),
+                                         ctx.multiply(tau_ty, tau_ty)))
+            if best is None or res > best[0]:
+                tau_tors = decimal_sqrt(ctx.add(
+                    ctx.multiply(ctx.divide(ctx.multiply(moment_z, x_c), j_polar),
+                                 ctx.divide(ctx.multiply(moment_z, x_c), j_polar)),
+                    ctx.multiply(ctx.divide(ctx.multiply(moment_z, y_c), j_polar),
+                                 ctx.divide(ctx.multiply(moment_z, y_c), j_polar))))
+                best = (res, tau_tors, (x_c, y_c))
+    max_shear, tau_tors_crit, crit = best
+    util = ctx.divide(max_shear, allow) if allow is not None else None
+    return WeldGroupResult(perimeter, j_polar, tau_direct, tau_tors_crit,
+                           max_shear, crit, util)

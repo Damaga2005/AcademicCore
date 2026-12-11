@@ -400,6 +400,10 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     fem_hex_plane,
     fem_plate_mindlin,
     fem_thermal_bar_transient,
+    FemFrame3dResult,
+    WeldGroupResult,
+    fem_frame3d_analysis,
+    weld_rectangular_group,
 )
 from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     MOC_NOZZLE_VERSION,
@@ -515,7 +519,8 @@ __all__ = [
     "FemHexResult", "fem_hex_plane", "FemThermalTransientResult",
     "fem_thermal_bar_transient", "BoltTensionGroupResult",
     "bolted_joint_tension_group", "bolt_bearing_stress_pa", "FemPlateResult",
-    "fem_plate_mindlin", "MOC_NOZZLE_VERSION", "MocPoint", "MocContourResult",
+    "fem_plate_mindlin", "FemFrame3dResult", "fem_frame3d_analysis",
+    "WeldGroupResult", "weld_rectangular_group", "MOC_NOZZLE_VERSION", "MocPoint", "MocContourResult",
     "moc_minimum_length_nozzle", "moc_axisymmetric_nozzle", "MocStreamlineTube",
     "MocConservedContourResult", "moc_axisymmetric_nozzle_conserved",
     "MocStreamlineDiagnostic", "moc_streamline_diagnostic",
