@@ -99,9 +99,16 @@ def entrada_lista(texto: str, loc: QLocale | None = None) -> str:
     return " ".join(entrada(x.strip(), loc) for x in texto.split(";") if x.strip())
 
 
+def separador_lista(loc: QLocale | None = None) -> str:
+    """El separador de una lista de números al **mostrarla**: «; » con coma decimal (la forma
+    que :func:`entrada_lista` acepta sin ambigüedad), «, » con punto decimal."""
+    return "; " if _locale(loc).decimalPoint() == "," else ", "
+
+
 def leyenda_separadores(loc: QLocale | None = None) -> str:
     """«coma decimal» o «punto decimal», para las ayudas."""
     return "coma decimal" if _locale(loc).decimalPoint() == "," else "punto decimal"
 
 
-__all__ = ["entrada", "entrada_lista", "entrada_pares", "leyenda_separadores", "numero"]
+__all__ = ["entrada", "entrada_lista", "entrada_pares", "leyenda_separadores", "numero",
+           "separador_lista"]

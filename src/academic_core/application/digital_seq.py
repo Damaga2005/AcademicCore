@@ -34,6 +34,7 @@ from academic_core.domain.digital.mensajes import (
     detalle,
     junto,
     lineas,
+    lista,
     registrar,
 )
 from academic_core.domain.digital.mensajes import m as _m
@@ -202,7 +203,8 @@ TEXTOS = {
     "app.seq.m.tr_necesario": "Tiempo de resolución necesario para ese MTBF: t_r = "
                               "τ·ln(MTBF·T_w·f_clk·f_dato) = {t} s",
     "app.seq.m.e.enteros": "valor inicial y flancos: números enteros",
-    "app.seq.m.c.flancos": "Flancos en {lista}; la 2.ª etapa necesita la 1.ª resuelta en "
+    # «. La» y no «; la»: con coma decimal la lista va separada con «; » (DL-13 corte 20)
+    "app.seq.m.c.flancos": "Flancos en {lista}. La 2.ª etapa necesita la 1.ª resuelta en "
                            "T − tcq − ts = {d}",
     "app.seq.m.c.modelo": "Modelo propio, sin caso oficial: t_res = τ·ln(T0/(2|Δ|)) si "
                           "|Δ| < T0/2 (Δ = cambio − flanco); resuelve al valor nuevo si Δ < 0 "
@@ -943,6 +945,15 @@ def fifo(profundidad: int, ancho: int, operaciones: str) -> str:
     return "\n".join(lin)
 
 
+def _escrito(x: str):
+    """Un valor que escribió el usuario y se repite tal cual: número (con la región en la
+    interfaz) si su texto es exactamente el escrito; si no (``1e6``, espacios), el texto."""
+    try:
+        return campo(Decimal(x), lambda _: x)
+    except ArithmeticError:
+        return x
+
+
 def _fijo(v: Decimal, cifras: int):
     """``f"{v:.{cifras}f}"`` como campo (el número redondeado, que da el mismo texto)."""
     return campo(Decimal(format(v, f".{cifras}f")))
@@ -967,8 +978,8 @@ def metaestabilidad(etapas: int, f_clk: str, f_dato: str, tpd: str, t_setup: str
         except ArithmeticError:
             raise _bad(_m("app.seq.m.e.objetivo", x=objetivo_anios.strip())) from None
         n = META.etapas_necesarias(obj, f_clk, f_dato, tpd, t_setup, tau, t_w)
-        lin.append(_m("app.seq.m.etapas", o=objetivo_anios, n=n) if n
-                   else _m("app.seq.m.etapas_mas", o=objetivo_anios))
+        lin.append(_m("app.seq.m.etapas", o=_escrito(objetivo_anios), n=n) if n
+                   else _m("app.seq.m.etapas_mas", o=_escrito(objetivo_anios)))
         tr = META.resolucion_para_mtbf(obj, tau, t_w, f_clk, f_dato)
         lin.append(_m("app.seq.m.tr_necesario", t=cientifico(tr, 6)))
     return lineas(lin)
@@ -985,7 +996,7 @@ def sincronizador_continuo(inicial: str, cambios: str, periodo: str, flancos: st
     cs = [c for c in cambios.replace(",", " ").split() if c]
     r = META.sincronizador_continuo(ini, cs, periodo, nf, tcq, t_setup, tau, t0)
     disp = Decimal(periodo) - Decimal(tcq) - Decimal(t_setup)
-    lin = [_m("app.seq.m.c.flancos", lista=", ".join(str(x) for x in r.tiempos), d=campo(disp)),
+    lin = [_m("app.seq.m.c.flancos", lista=lista(r.tiempos), d=campo(disp)),
            _m("app.seq.m.c.modelo")]
     for k, res in enumerate(r.resoluciones):
         if res is None:
@@ -1000,7 +1011,7 @@ def sincronizador_continuo(inicial: str, cambios: str, periodo: str, flancos: st
                           **cab, t=tr, v=v))
         if ruido.strip():
             rr = META.resolucion_con_ruido(res.delta, tau, t0, ruido, disp)
-            lin.append(_m("app.seq.m.c.ruido", s=ruido, p=_fijo(rr.p_nuevo, 4),
+            lin.append(_m("app.seq.m.c.ruido", s=_escrito(ruido), p=_fijo(rr.p_nuevo, 4),
                           q=cientifico(rr.p_sin_resolver)))
     lin.append(_m("app.seq.m.c.primera", b=r.primera))
     lin.append(_m("app.seq.m.c.salida_x" if r.fallos else "app.seq.m.c.salida", b=r.salida))
@@ -1023,18 +1034,18 @@ def sincronizador(inicial: str, cambios: str, periodo: str, flancos: str, etapas
                                     entero(flancos, _m("app.seq.m.que.flancos")),
                                     entero(etapas, _m("app.seq.m.que.etapas")),
                                     t_setup, t_hold)
-    lin = [_m("app.seq.m.s.flancos", lista=", ".join(str(t) for t in r.flancos)),
+    lin = [_m("app.seq.m.s.flancos", lista=lista(r.flancos)),
            _m("app.seq.m.s.ideal", b=r.ideal)]
     if r.violaciones:
         lin.append(_m("app.seq.m.s.violaciones",
-                      lista=", ".join(str(k + 1) for k in r.violaciones)))
+                      lista=lista(k + 1 for k in r.violaciones)))
     else:
         lin.append(_m("app.seq.m.s.sin_violaciones"))
     lin.append(_m("app.seq.m.s.salidas", n=len(r.trayectorias)))
     lin += [_m("app.seq.m.s.trayectoria", b=t) for t in r.trayectorias]
     if r.metaestable:
         lin.append(_m("app.seq.m.s.metaestable",
-                      lista=", ".join(str(k + 1) for k in r.metaestable)))
+                      lista=lista(k + 1 for k in r.metaestable)))
     lin.append(_m("app.seq.m.s.supuesto"))
     return lineas(lin)
 

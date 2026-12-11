@@ -630,6 +630,43 @@ def test_la_vista_muestra_el_mtbf_en_el_idioma(qapp, en_espanol, idioma_prueba):
     assert re.search(r"= \d,\d{6}E-\d+ s\]", lineas[0]), lineas[0]
 
 
+# -- listas de números y valores escritos por el usuario -------------------------------------
+
+def test_lista_de_numeros_con_la_region(en_espanol):
+    xs = [Decimal("12.5"), Decimal("25.0"), 3, Fraction(1, 4), Fraction(1, 3), "X"]
+    li = M.lista(xs)
+    assert li == ", ".join(str(x) for x in xs)          # español: el texto de siempre
+    assert TX.mensaje(li) == "12,5; 25,0; 3; 1/4; 1/3; X"   # «1/4»: su texto con str
+    assert pickle.loads(pickle.dumps(li)).elementos == li.elementos
+    assert copy.deepcopy(li) == li
+    from academic_core.ui.regional import entrada_lista
+    assert entrada_lista("12,5; 25,0; 3") == "12.5 25.0 3"   # lo que se ve se puede pegar
+
+
+def test_lista_con_punto_decimal():
+    antes = QLocale()
+    QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
+    try:
+        assert TX.mensaje(M.lista([Decimal("12.5"), 3])) == "12.5, 3"
+    finally:
+        QLocale.setDefault(antes)
+
+
+def test_sincronizadores_listas_y_valores_escritos(en_espanol):
+    from academic_core.application import digital_seq as Q
+    cont = TX.mensaje(Q.sincronizador_continuo("0", "12.4, 30", "12.5", "4", "1", "0.5",
+                                               "0.5", "1", "0.1"))
+    assert cont.startswith("Flancos en 12,5; 25,0; 37,5; 50,0. La 2.ª etapa necesita la 1.ª "
+                           "resuelta en T − tcq − ts = 11,0")
+    assert "con ruido σ = 0,1:" in cont
+    sinc = TX.mensaje(Q.sincronizador("0", "9.9, 30.5", "10", "5", "1", "0.5", "0.2"))
+    assert sinc.startswith("Flancos en 10; 20; 30; 40; 50\n")
+    meta = Q.metaestabilidad(2, "100e6", "1e6", "1e-9", "0.5e-9", "0.2e-9", "0.1e-9", "0.5")
+    assert "Etapas para un MTBF ≥ 0,5 años: 2" in TX.mensaje(meta)
+    otro = Q.metaestabilidad(2, "100e6", "1e6", "1e-9", "0.5e-9", "0.2e-9", "0.1e-9", "1e6")
+    assert "Etapas para un MTBF ≥ 1e6 años" in TX.mensaje(otro)   # no es un decimal simple
+
+
 # -- inventario de lo que falta -------------------------------------------------------------
 
 #: textos armados del dominio y de la aplicación digitales fuera de ``Mensaje``: f-strings y

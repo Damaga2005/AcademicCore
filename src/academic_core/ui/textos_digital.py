@@ -1401,6 +1401,11 @@ def mensaje(x) -> str:
     devuelve igual (los textos del dominio aún sin plantilla siguen en español)."""
     if isinstance(x, _MSG.Compuesto):
         return x.sep.join(mensaje(p) for p in x.partes)
+    if isinstance(x, _MSG.Lista):
+        from academic_core.ui.regional import numero, separador_lista
+        sep = separador_lista() if x.sep == ", " else x.sep
+        return sep.join(numero(_MSG.decimal_de(v)) if _MSG.es_numero(v) else str(v)
+                        for v in x.elementos)
     if isinstance(x, _MSG.Cientifico):
         if not x.mantisa:
             return str(x)

@@ -12,6 +12,8 @@ Campos:
   En el texto español van con punto decimal; en la interfaz, con el formato de la región;
 - **texto**: todo lo demás (bits, patrones, notación como «0.0(0011)», nombres). No se toca;
 - otro :class:`Mensaje`: se muestra a su vez en el idioma en uso.
+- :class:`Lista` (``lista(xs)``): números separados; la interfaz los escribe con la región y,
+  con coma decimal, separados con «; »;
 - :class:`Cientifico` (``cientifico(v)``): notación científica; la interfaz escribe la mantisa
   con la región y deja el exponente.
 
@@ -108,6 +110,34 @@ class Cientifico(str):
 
     def __repr__(self) -> str:
         return f"Cientifico({str.__repr__(self)})"
+
+
+class Lista(str):
+    """Una lista de números como campo: el texto español es el de siempre (los elementos con
+    ``como``, por defecto ``str``, unidos con ``sep``) y guarda los elementos (cada uno como
+    :func:`campo`). La interfaz escribe cada número con la región y, si la coma es decimal y
+    el separador es «, », separa con «; » para que no sea ambigua (la forma que acepta
+    ``regional.entrada_lista`` al escribir)."""
+
+    elementos: tuple
+    sep: str
+
+    def __new__(cls, elementos, sep: str = ", ", como=str) -> Self:
+        els = tuple(campo(x, como) for x in elementos)
+        obj = super().__new__(cls, sep.join(texto_es(x) for x in els))
+        obj.elementos, obj.sep = els, sep
+        return obj
+
+    def __getnewargs__(self):
+        return (self.elementos, self.sep)
+
+    def __repr__(self) -> str:
+        return f"Lista({self.elementos!r}, {self.sep!r})"
+
+
+def lista(elementos, sep: str = ", ", como=str) -> Lista:
+    """Atajo de :class:`Lista`."""
+    return Lista(elementos, sep, como)
 
 
 def cientifico(v: Decimal | int, cifras: int = 4) -> Cientifico:
@@ -207,6 +237,7 @@ __all__ = [
     "PLANTILLAS",
     "Cientifico",
     "Compuesto",
+    "Lista",
     "Mensaje",
     "campo",
     "cientifico",
@@ -216,6 +247,7 @@ __all__ = [
     "es_numero",
     "junto",
     "lineas",
+    "lista",
     "m",
     "registrar",
     "texto_es",
