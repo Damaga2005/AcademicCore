@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 3 (2ª parte) PAT/GNSS-INS/perfiles ACM (58ª capa)
+
+- PAT óptico básico (pérdida + adquisición por barrido), fusión GNSS/INS Kalman 1D contra INS sola (0,27 m RMS vs 90,9 m) y perfil ACM versionado DVB-S2X con histéresis (AE-OPT-001/GNSS-001/TEL-003 a básico con límites).
+- Solvers optical_pat/gnss_ins/acm_profile_select en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 3 (1ª parte) regenerativo/contactos/DTN (57ª capa)
 
 - Cadena regenerativa end-to-end con ACM en ambos enlaces y cuello de botella declarado; planificador de contactos greedy sin solapes; DTN store-and-forward con TTL (AE-TEL-001/GND-001/NET-001 a básico con límites).

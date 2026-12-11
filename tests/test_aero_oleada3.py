@@ -17,6 +17,8 @@ from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.domain.circuits.orbital.spacecraft_systems import (
     contact_schedule,
     dtn_route_bundles,
+    gnss_ins_fusion,
+    optical_pat_budget,
 )
 from academic_core.domain.circuits.satcom import link_problems as LP
 
@@ -91,3 +93,43 @@ def test_dtn_store_and_forward_y_ttl():
             contacts=(("c1", "A", "B", D(0), D(10), D(100)),
                       ("c1", "B", "C", D(0), D(10), D(100))),
             bundles=(("B", "A", "C", D(10), D(0), D(100)),))
+
+def test_pat_optico_a_mano():
+    r = optical_pat_budget(
+        beamwidth_3db_rad=D("0.002"), pointing_bias_rad=D("0.0005"),
+        pointing_jitter_rss_rad=D("0.0005"),
+        uncertainty_cone_radius_rad=D("0.01"), dwell_time_s=D("0.1"))
+    # total = sqrt(0.0005^2*2) = 0.0007071; loss = 12*(0.35355)^2 = 1.5 dB
+    assert abs(float(r.loss_db) - 1.5) < 1e-9
+    assert r.acquisition_positions == 100
+    assert float(r.acquisition_time_s) == 10.0
+    with pytest.raises(ControlError):
+        optical_pat_budget(
+            beamwidth_3db_rad=D(0), pointing_bias_rad=D(0),
+            pointing_jitter_rss_rad=D(0), uncertainty_cone_radius_rad=D(0),
+            dwell_time_s=D(1))
+
+
+def test_gnss_ins_fusion_contra_ins_sola():
+    g = gnss_ins_fusion(
+        x0_m=D(0), v0_m_s=D(0), true_accel_m_s2=D("0.5"),
+        bias_true_m_s2=D("0.05"), accel_noise_std_m_s2=D("0.02"),
+        gnss_std_m=D("0.5"), gnss_every_steps=10, steps=600, dt_s=D("0.1"),
+        seed=7)
+    assert g.updates == 60
+    assert g.final_position_error_m < 1.0
+    assert g.rms_position_error_m < 1.0
+    assert g.ins_only_final_error_m > 50.0
+    assert g.bias_estimate_error_m_s2 < 0.005
+
+
+def test_perfil_acm_versionado():
+    prof = LP.acm_profile("dvb-s2x-tr102376-2-v1.2.1")
+    assert "ETSI TR 102 376-2" in prof.provenance
+    sel = LP.acm_select_with_profile(
+        available_esno_db=D(10), profile_name=prof.name)
+    directo = LP.acm_select_modcod(available_esno_db=D(10), link_margin_db=D(1))
+    assert sel.modcod is not None and sel.modcod.name == directo.modcod.name
+    with pytest.raises(ControlError):
+        LP.acm_select_with_profile(available_esno_db=D(10),
+                                   profile_name="no-existe")

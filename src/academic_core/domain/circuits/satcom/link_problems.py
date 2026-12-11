@@ -632,6 +632,65 @@ def regenerative_transponder_budget(*, symbol_rate_msps: object, rolloff: object
                               up_sel.effective_margin_db,
                               down_sel.effective_margin_db, bottleneck)
 
+@dataclass(frozen=True)
+class AcmProfile:
+    """Perfil ACM versionado (AE-TEL-003 básico): pincha la tabla MODCOD
+    embebida con su procedencia normativa y la política de selección
+    (margen e histéresis declarados del perfil, no de la norma)."""
+
+    name: str
+    version: str
+    provenance: str
+    hysteresis_db: Decimal
+    link_margin_db: Decimal
+
+    def __post_init__(self):
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise _fail(ControlStatus.INVALID, "perfil ACM: nombre no vacío")
+        _text(self.version, "versión del perfil") if False else None
+        if not isinstance(self.version, str) or not self.version.strip():
+            raise _fail(ControlStatus.INVALID, "versión del perfil no vacía")
+        if not isinstance(self.provenance, str) or not self.provenance.strip():
+            raise _fail(ControlStatus.INVALID, "procedencia del perfil no vacía")
+        _nonneg(self.hysteresis_db, "histéresis del perfil")
+        _nonneg(self.link_margin_db, "margen del perfil")
+
+
+_ACM_PROFILES_CACHE = None
+
+
+def _acm_profiles():
+    global _ACM_PROFILES_CACHE
+    if _ACM_PROFILES_CACHE is None:
+        _ACM_PROFILES_CACHE = {
+            "dvb-s2x-tr102376-2-v1.2.1": AcmProfile(
+                "dvb-s2x-tr102376-2-v1.2.1", "ETSI TR 102 376-2 V1.2.1 Table 1",
+                DVBS2X_MODCOD_PROVENANCE, Decimal("0.5"), Decimal("1.0")),
+        }
+    return _ACM_PROFILES_CACHE
+
+
+def acm_profile(name: object) -> AcmProfile:
+    profiles = _acm_profiles()
+    if not isinstance(name, str) or name not in profiles:
+        raise _fail(ControlStatus.INVALID, f"perfil ACM desconocido: {name!r}")
+    return profiles[name]
+
+
+def acm_select_with_profile(*, available_esno_db: object, profile_name: object,
+                            previous_modcod_name: object = None) -> AcmSelection:
+    """Selección ACM bajo un perfil versionado: sin MODCOD previo, selección
+    directa con el margen del perfil; con previo, histéresis del perfil."""
+    prof = acm_profile(profile_name)
+    if previous_modcod_name is None:
+        return acm_select_modcod(available_esno_db=available_esno_db,
+                                 link_margin_db=prof.link_margin_db)
+    return acm_select_with_hysteresis(
+        available_esno_db=available_esno_db,
+        previous_modcod_name=previous_modcod_name,
+        link_margin_db=prof.link_margin_db,
+        hysteresis_db=prof.hysteresis_db)
+
 
 def required_eirp_for_cn0_dbhz(*, required_cn0_dbhz: object, rx_g_over_t_dbk: object,
                                distance_km: object, frequency_ghz: object,

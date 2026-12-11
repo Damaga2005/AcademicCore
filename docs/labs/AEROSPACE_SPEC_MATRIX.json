@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 11683,
+      "bytes": 11926,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "0456784eb164ed9f9bd86d6463be06eae9c2fa6c5741ec8a9bc48f991a04e2d3",
+      "sha256": "f748cf992ba7e6b4a4954d54b4a723ee6e13b55e43212a002da228808895340f",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 60709,
+      "bytes": 61761,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "98d14257f385c3ec8e35595da06a567f520f3ad240fc583ec110540ae5ed3f24",
+      "sha256": "4591546faab842d88f014ba49b3eac16afa07989e1b3960b408eb082743b4edb",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114765,
+      "bytes": 114764,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "0a92dffdf2f0bbfd0d82bc646e4080054d731a3aa8f421e07a8490819a7c741a",
+      "sha256": "812a45f41ad76cf777ba23a012226c0b25efffbcb1194a44dce1a21f28736032",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -348,12 +348,14 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfiles versionados completos: no",
+      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "acm_select_with_profile"
+      ],
       "req_id": "AE-TEL-003",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "C/I adyacente (EN-20), disponibilidad por lluvia UIT (A-03, ORACULO)",
@@ -364,20 +366,24 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Presupuesto FSOC (capa 3); PAT/apuntado fino: no",
+      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo PAT fino: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "optical_pat_budget"
+      ],
       "req_id": "AE-OPT-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "Solver de pseudodistancias y DOP (satcom); fusión GNSS/INS: no",
+      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D completo: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "gnss_ins_fusion"
+      ],
       "req_id": "AE-GNSS-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57); QoS/prioridades: no",
@@ -473,10 +479,10 @@
   "summary": {
     "by_status_code": {
       "absent": 1,
-      "basic": 17,
+      "basic": 20,
       "implemented": 5,
       "oracle": 3,
-      "partial": 9
+      "partial": 6
     },
     "total": 35
   }

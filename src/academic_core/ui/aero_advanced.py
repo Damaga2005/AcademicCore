@@ -607,6 +607,28 @@ _SOLVERS = (
         _p("contacts", "Contactos (id,A,B,t0,t1,rate)", "(('c1','A','B',0,100,1000),('c2','B','C',50,200,1000),('c3','A','C',0,10,1000))", "", "mesh"),
         _p("bundles", "Bundles (id,src,dst,bits,listo,ttl)", "(('B1','A','C',50000,0,1000),('B2','A','C',10000,0,1000))", "", "mesh"),
         _p("max_hops", "Saltos máximos", "8", "", "int"))),
+    _Solver("optical_pat", "PAT óptico (pérdida + adquisición)", SC,
+            "optical_pat_budget", (
+        _p("beamwidth_3db_rad", "Anchura 3dB del haz", "0.002", "rad"),
+        _p("pointing_bias_rad", "Sesgo de apuntamiento", "0.0005", "rad"),
+        _p("pointing_jitter_rss_rad", "Jitter RSS", "0.0005", "rad"),
+        _p("uncertainty_cone_radius_rad", "Radio cono incertidumbre", "0.01", "rad"),
+        _p("dwell_time_s", "Dwell por posición", "0.1", "s"),
+        _p("overlap_factor", "Factor de solape", "1"))),
+    _Solver("gnss_ins", "Fusión GNSS/INS 1D (Kalman)", SC, "gnss_ins_fusion", (
+        _p("x0_m", "Posición inicial", "0", "m"), _p("v0_m_s", "Velocidad inicial", "0", "m/s"),
+        _p("true_accel_m_s2", "Aceleración verdadera", "0.5", "m/s²"),
+        _p("bias_true_m_s2", "Sesgo verdadero", "0.05", "m/s²"),
+        _p("accel_noise_std_m_s2", "σ acelerómetro", "0.02", "m/s²"),
+        _p("gnss_std_m", "σ GNSS", "0.5", "m"),
+        _p("gnss_every_steps", "Fix cada N pasos", "10", "", "int"),
+        _p("steps", "Pasos totales", "600", "", "int"),
+        _p("dt_s", "Paso", "0.1", "s"), _p("seed", "Semilla", "7", "", "int"))),
+    _Solver("acm_profile_select", "ACM con perfil versionado", LP,
+            "acm_select_with_profile", (
+        _p("available_esno_db", "Es/N0 disponible", "10", "dB"),
+        _p("profile_name", "Perfil ACM", "dvb-s2x-tr102376-2-v1.2.1", "", "text"),
+        _p("previous_modcod_name", "MODCOD previo (vacío = ninguno)", "", "", "text", True))),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -1408,7 +1430,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "optical_pat", "gnss_ins", "acm_profile_select")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

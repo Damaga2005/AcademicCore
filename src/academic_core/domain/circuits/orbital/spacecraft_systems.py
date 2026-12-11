@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.math import decimal_sqrt, make_context
 
 SPACECRAFT_SYSTEMS_VERSION = "ae-spacecraft-systems/1"
 _MP_KG = Decimal("1.67262192369E-27")
@@ -1436,3 +1436,146 @@ def dtn_route_bundles(*, contacts: tuple, bundles: tuple,
     busy = tuple((cid, contact_free[cid]) for cid in sorted(contact_free)
                  if contact_free[cid] > 0)
     return DtnResult(tuple(deliveries), busy, tuple(undelivered))
+
+# --- PAT óptico y fusión GNSS/INS (Oleada 3, segunda parte) ----------------------
+
+@dataclass(frozen=True)
+class OpticalPatResult:
+    loss_db: Decimal
+    total_pointing_error_rad: Decimal
+    acquisition_positions: int
+    acquisition_time_s: Decimal
+
+
+def optical_pat_budget(*, beamwidth_3db_rad: object, pointing_bias_rad: object,
+                       pointing_jitter_rss_rad: object,
+                       uncertainty_cone_radius_rad: object, dwell_time_s: object,
+                       overlap_factor: object = 1) -> OpticalPatResult:
+    """Presupuesto PAT básico: pérdida de apuntamiento parabólica
+    L = 12·(θ_total/θ_3dB)² dB con θ_total² = sesgo² + jitter² (datos), y
+    tiempo de adquisición por barrido del cono de incertidumbre con dwell
+    por posición de haz (solape como dato). Sin modelo de turbulencia ni
+    lazo de seguimiento (eso queda fuera, declarado)."""
+    beam = _pos(beamwidth_3db_rad, "anchura 3dB del haz")
+    bias = _nonneg(pointing_bias_rad, "sesgo de apuntamiento")
+    jitter = _nonneg(pointing_jitter_rss_rad, "jitter RSS de apuntamiento")
+    cone = _nonneg(uncertainty_cone_radius_rad, "radio del cono de incertidumbre")
+    dwell = _pos(dwell_time_s, "tiempo por posición")
+    overlap = _pos(overlap_factor, "factor de solape")
+    ctx = make_context()
+    total = decimal_sqrt(ctx.add(ctx.multiply(bias, bias),
+                                 ctx.multiply(jitter, jitter)))
+    ratio = ctx.divide(total, beam)
+    loss = ctx.multiply(12, ctx.multiply(ratio, ratio))
+    positions_f = float(overlap) * (2.0 * float(cone) / float(beam)) ** 2
+    positions = max(1, math.ceil(positions_f)) if cone > 0 else 1
+    return OpticalPatResult(loss, total, positions,
+                            ctx.multiply(Decimal(positions), dwell))
+
+
+@dataclass(frozen=True)
+class GnssInsResult:
+    final_position_error_m: float
+    rms_position_error_m: float
+    ins_only_final_error_m: float
+    bias_estimate_error_m_s2: float
+    final_position_m: float
+    final_bias_m_s2: float
+    updates: int
+
+
+def gnss_ins_fusion(*, x0_m: object, v0_m_s: object, true_accel_m_s2: object,
+                    bias_true_m_s2: object, accel_noise_std_m_s2: object,
+                    gnss_std_m: object, gnss_every_steps: int, steps: int,
+                    dt_s: object, seed: int = 0,
+                    initial_cov_pos_m2: object = 1,
+                    initial_cov_vel_m2_s2: object = 0.01,
+                    initial_cov_bias_m2_s4: object = 0.01,
+                    bias_random_walk_std: object = 0) -> GnssInsResult:
+    """Fusión GNSS/INS 1D Kalman [posición, velocidad, sesgo de acelerómetro]:
+    la INS propaga con la aceleración medida (sesgo verdadero + ruido dados,
+    semilla determinista) y el GNSS corrige con fixes de posición periódicos
+    ruidosos. Se devuelve también el error de la INS sola (misma secuencia
+    de ruido) como oráculo de degradación sin fusión. Float declarado."""
+    import random as _random
+
+    x0 = _f(x0_m, "x0")
+    v0 = _f(v0_m_s, "v0")
+    a_true = _f(true_accel_m_s2, "aceleración verdadera")
+    bias_true = _f(bias_true_m_s2, "sesgo verdadero")
+    sa = _f(accel_noise_std_m_s2, "σ de acelerómetro")
+    sg = _f(gnss_std_m, "σ GNSS")
+    dt = _f(dt_s, "paso")
+    if dt <= 0 or sa < 0 or sg <= 0:
+        raise _fail(ControlStatus.INVALID, "paso > 0, σa >= 0, σGNSS > 0")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise _fail(ControlStatus.INVALID, "steps: entero >= 1")
+    if isinstance(gnss_every_steps, bool) or not isinstance(gnss_every_steps, int) \
+            or gnss_every_steps < 1:
+        raise _fail(ControlStatus.INVALID, "gnss_every_steps: entero >= 1")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    rw = _f(bias_random_walk_std, "σ random walk de sesgo")
+    if rw < 0:
+        raise _fail(ControlStatus.INVALID, "σ random walk >= 0")
+    p_cov = [_f(initial_cov_pos_m2, "P0 posición"),
+             _f(initial_cov_vel_m2_s2, "P0 velocidad"),
+             _f(initial_cov_bias_m2_s4, "P0 sesgo")]
+    if any(v < 0 for v in p_cov):
+        raise _fail(ControlStatus.INVALID, "covarianzas iniciales >= 0")
+    rng = _random.Random(seed)
+    accel_noise = [rng.gauss(0.0, sa) if sa > 0 else 0.0 for _ in range(steps)]
+    # INS sola con la misma secuencia de ruido.
+    xp, vp = x0, v0
+    for k in range(steps):
+        am = a_true + bias_true + accel_noise[k]
+        xp += vp * dt + 0.5 * am * dt * dt
+        vp += am * dt
+    # Kalman fusionado.
+    state = [x0, v0, 0.0]
+    cov = [[p_cov[0] if i == j == 0 else p_cov[1] if i == j == 1 else
+            p_cov[2] if i == j == 2 else 0.0 for j in range(3)] for i in range(3)]
+    f_mat = [[1.0, dt, -0.5 * dt * dt], [0.0, 1.0, -dt], [0.0, 0.0, 1.0]]
+    q_mat = [[0.0] * 3 for _ in range(3)]
+    if sa > 0:
+        q_mat[0][0] = sa * sa * dt ** 4 / 4.0
+        q_mat[0][1] = q_mat[1][0] = sa * sa * dt ** 3 / 2.0
+        q_mat[1][1] = sa * sa * dt * dt
+    q_mat[2][2] = rw * rw * dt
+    err_sq = 0.0
+    updates = 0
+    for k in range(1, steps + 1):
+        am = a_true + bias_true + accel_noise[k - 1]
+        a_corr = am - state[2]
+        state[0] += state[1] * dt + 0.5 * a_corr * dt * dt
+        state[1] += a_corr * dt
+        prop = _mm(f_mat, _mm(cov, _mt(f_mat)))
+        cov = [[prop[i][j] + q_mat[i][j] for j in range(3)] for i in range(3)]
+        if k % gnss_every_steps == 0:
+            t_now = k * dt
+            x_true = x0 + v0 * t_now + 0.5 * a_true * t_now * t_now
+            z = x_true + rng.gauss(0.0, sg)
+            s_var = cov[0][0] + sg * sg
+            if s_var <= 0:
+                raise _fail(ControlStatus.UNSUPPORTED, "varianza GNSS no positiva")
+            gain = [cov[i][0] / s_var for i in range(3)]
+            resid = z - state[0]
+            state = [state[i] + gain[i] * resid for i in range(3)]
+            a_mat = [[(1.0 if i == j else 0.0) - gain[i] * (1.0 if j == 0 else 0.0)
+                      for j in range(3)] for i in range(3)]
+            joseph = _mm(a_mat, _mm(cov, _mt(a_mat)))
+            kr = [[gain[i] * sg * sg] for i in range(3)]
+            krk = [[kr[i][0] * gain[j] for j in range(3)] for i in range(3)]
+            cov = [[0.5 * (joseph[i][j] + krk[i][j] + joseph[j][i] + krk[j][i])
+                    for j in range(3)] for i in range(3)]
+            updates += 1
+        t_now = k * dt
+        x_true = x0 + v0 * t_now + 0.5 * a_true * t_now * t_now
+        err_sq += (state[0] - x_true) ** 2
+    t_end = steps * dt
+    x_true_end = x0 + v0 * t_end + 0.5 * a_true * t_end * t_end
+    return GnssInsResult(abs(state[0] - x_true_end),
+                         math.sqrt(err_sq / steps),
+                         abs(xp - x_true_end),
+                         abs(state[2] - bias_true),
+                         state[0], state[2], updates)
