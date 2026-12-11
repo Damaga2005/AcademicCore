@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ronda 19 de espejos GATE e ISRO central, sin promociones (47ª capa)
+
+- Espejos pre-2021 y Wayback sin capturas; GATE 2016 con 403. SAC solo claves de puestos de idioma; VSSC-330 publica clave sin cuestionario enlazado; ICRB/EMC sin par QP+AK en VSSC.
+- 0 incorporaciones regla 11; inventarios intactos (NO CERTIFICADO, 14 + 51).
+
 ## 2026-12-11 — AerospaceLab: ronda 18 de caza oficial sin promociones (46ª capa)
 
 - Barrido sistemático de los papers/claves GATE oficiales 2019/2021–2026 descargados contra los alcances pendientes: sin coincidencias nuevas exactas; GATE 2017/2015/2013 confirman DNS muerto.

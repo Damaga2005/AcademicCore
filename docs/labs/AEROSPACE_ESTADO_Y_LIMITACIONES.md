@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 47 (2026-12-11): ronda 19, espejos y claves centrales sin pares utilizables
+
+- Pre-2021 GATE: gate2021/gate2014 sin DNS, gate2016 con 403 en ambos esquemas y Wayback sin capturas (available=None, CDX 0 PDFs) para 2017–2020.
+- SAC publica solo claves de puestos ARB/JTO; VSSC publica la clave Research Scientist Advt. 330 (SHA256 en BUSQUEDA) pero no enlaza su cuestionario en ningún sitio revisado — sin enunciados no hay caso. UPSC sigue sin clave ESE (ronda 17).
+- Detalle en la ronda 19 de `AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`. 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
 ### Ampliación 46 (2026-12-11): ronda 18, barrido de papers GATE oficiales sin coincidencias nuevas
 
 - Barrido por palabras clave de los 59 ficheros oficiales GATE 2019/2021–2026 del entorno contra el alcance exacto de los pendientes (AM-16, AM-17/AS-25, AT-10e, TV-03…TV-20, EN-05/10/18b, PH-01/02c/12b/14b, UP-23): sin hits nuevos; los únicos aciertos son los casos 2026 ya incorporados (Q44/Q55) o conceptuales/sin clave (2019 Q47).

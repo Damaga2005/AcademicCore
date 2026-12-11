@@ -319,6 +319,30 @@ también sin DNS (fallo `getaddrinfo` en los tres, 2026-12-11).
 - **0 promociones.** Los papers oficiales accesibles con clave (2021–2026)
   quedan minados para estos alcances; lo que falta exige o bien portales
   hoy muertos (2013–2020) o bien claves que UPSC/ISRO no publican.
+## Decimonovena ronda (2026-12-11): espejos pre-2021, Wayback, claves centrales ISRO y UPSC — sin pares enunciado+clave utilizables
+
+- **Espejos GATE pre-2021:** `gate2021.iitb.ac.in` y `gate2014.iitkgp.ac.in`
+  sin DNS; `gate2016.iisc.ac.in` resuelve pero devuelve 403 en http y en
+  https (certificado del host principal de IISc). Wayback Machine:
+  `available` sin captura para las home de gate2017/2018/2019/2020 y CDX
+  sin PDFs para gate2019/gate2020. No hay espejo oficial accesible.
+- **ISRO central (SAC/VSSC):** la página Careers de SAC publica solo 4
+  claves finales/provisionales de puestos de idioma (ARB/JTO, dic-2025),
+  ninguna de Scientist/Engineer. VSSC sí publicó la clave del Research
+  Scientist (Advt. 330, Pos. 01, 17-02-2025, 100 preguntas,
+  `ANSWER_KEY_RESEARCH_SCIENTIST.pdf`, SHA256
+  `b92d54f87c60567b09612b2caf0e39cbbc2ec8087fa2060c4d18bd2b86ca3efc`),
+  pero el cuestionario no está enlazado en ninguna página VSSC revisada
+  (ni en la del Advt. 330, que solo lista panel/marcas/claves, ni en
+  `previousQuestions.html`: 0 menciones a Research y 0 PDFs `/330/`).
+  Sin enunciados, la clave sola no es un caso regla 11. La página de
+  resultados de VSSC tampoco tiene claves ICRB/EMC.
+- **UPSC:** ya documentado en la ronda 17 (sin clave ESE en
+  previous-exam-details ni en la página del examen activo 2026).
+- **Conclusión:** 0 promociones. No queda archivo oficial con par
+  enunciado+respuesta accesible para los alcances pendientes en los
+  portales vivos; los únicos pares completos siguen siendo GATE 2021–2026,
+  ya minados en las rondas 15–18.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
