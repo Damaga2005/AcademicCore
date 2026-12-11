@@ -319,6 +319,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'weld_rectangular_group_bending': axil + Mx/My fuera del plano por primeros principios (σ lineal en la garganta desde ∫y²ds/∫x²ds de los 4 cordones), complementando al grupo cortante/torsor de la capa 12. Validado contra integración numérica independiente del perímetro (área, Ix, Iy y tensiones de esquina a <1e-6). Sin cortante en el plano combinado (declarado; se compone con la capa 12).
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 19 (2026-12-11): tetraedro cuadrático tet10
+
+- 'fem_tet10_3d': 10 nodos (4 vértices + 6 aristas, orden documentado), baricéntricas, Gauss de 4 puntos exacta grado 3, float con entrada/salida Decimal. Derivadas de forma validadas por diferencias finitas independientes en desarrollo.
+- Patch test de tracción uniforme en un elemento (cargas consistentes derivadas a mano desde ∇L del tetraedro unidad): σx exacto a 5e-8, resto ~0. Voladizo Kuhn 4×1×1 con puntos medios compartidos: punta al 95,6 % de la solución de viga (tet4 lineal: 36 %); fijado como cota 0,88–1,02 en tests.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

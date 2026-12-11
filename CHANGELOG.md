@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: tetraedro cuadrático tet10 (19ª capa)
+
+- 'fem_tet10_3d': baricéntrico, Gauss 4 puntos, float con interfaz Decimal; patch exacto y voladizo al 95,6 % de la viga (sin locking tet4).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: grupo soldado con flexión fuera del plano (18ª capa)
 
 - 'weld_rectangular_group_bending': axil+Mx/My por primeros principios sobre la línea de garganta; validado contra integración numérica del perímetro (<1e-6).

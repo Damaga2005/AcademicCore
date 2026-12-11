@@ -3648,6 +3648,196 @@ def weld_rectangular_group_bending(*, width_m: object, depth_m: object,
     return WeldBendingResult(throat_area, sec_x, sec_y, max_tension,
                              min_stress, crit, util)
 
+# --- FEM 3D tetraédrico cuadrático (tet10, float) ------------------------------------------------
+# Complemento del tet4 lineal: 4 vértices + 6 puntos medios de arista
+# (orden de aristas _TET10_EDGES), funciones N_i = L_i(2L_i−1) (vértices) y
+# N_ij = 4·L_i·L_j (aristas) en coordenadas baricéntricas L. Gauss de 4
+# puntos (exacta grado 3) sobre el elemento afín; cálculo en float con
+# entrada/salida Decimal, como el hex20. Tensiones en el centroide.
+
+@dataclass(frozen=True)
+class FemTet10Result:
+    displacements_m: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+_TET10_EDGES = [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)]
+
+
+def _tet10_shape(lam, grad_lam):
+    """(N, gradientes cartesianos) en un punto con baricéntricas ``lam``."""
+    shape = [0.0] * 10
+    grads = [[0.0, 0.0, 0.0] for _ in range(10)]
+    for i in range(4):
+        shape[i] = lam[i] * (2.0 * lam[i] - 1.0)
+        factor = 4.0 * lam[i] - 1.0
+        for b in range(3):
+            grads[i][b] = factor * grad_lam[i][b]
+    for e_idx, (i, j) in enumerate(_TET10_EDGES):
+        k = 4 + e_idx
+        shape[k] = 4.0 * lam[i] * lam[j]
+        for b in range(3):
+            grads[k][b] = 4.0 * (lam[j] * grad_lam[i][b] + lam[i] * grad_lam[j][b])
+    return shape, grads
+
+
+def fem_tet10_3d(*, nodes: tuple, elements: tuple,
+                 youngs_modulus_pa: object, poisson_ratio: object,
+                 nodal_forces_n: tuple,
+                 fixed_nodes: tuple = (),
+                 fixed_dofs: tuple = ()) -> FemTet10Result:
+    """FEM 3D con tetraedros cuadráticos de 10 nodos (Gauss 4 puntos).
+
+    Nodos del elemento: 4 vértices y 6 puntos medios de arista en el orden
+    de ``_TET10_EDGES``. Entrada Decimal validada, cálculo en float.
+    Tensiones (σx, σy, σz, τxy, τyz, τzx) en el centroide; sin fuerzas de
+    volumen (declarado). Voladizo con mallas razonables sin el locking
+    volumétrico del tet4 (validado en tests frente a la solución de viga).
+    """
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    e_mod = float(_pos(youngs_modulus_pa, "módulo de Young"))
+    nu = float(_dec(poisson_ratio, "coeficiente de Poisson"))
+    if not (-1.0 < nu < 0.5):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = []
+    for p in nodes:
+        v = tuple(float(_dec(x, "coordenada")) for x in p)
+        if len(v) != 3:
+            raise _fail(ControlStatus.INVALID, "nodo: 3 coordenadas")
+        pts.append(v)
+    lam_c = e_mod * nu / ((1.0 + nu) * (1.0 - 2.0 * nu))
+    mu_s = e_mod / (2.0 * (1.0 + nu))
+    diag_n = lam_c + 2.0 * mu_s
+    # Regla de 4 puntos (grado 3): permutaciones de (α, β, β, β), pesos 1/4.
+    alpha = 0.5854101956241379
+    beta = 0.1381965972936625
+    gauss_lam = [(alpha, beta, beta, beta), (beta, alpha, beta, beta),
+                 (beta, beta, alpha, beta), (beta, beta, beta, alpha)]
+    ndof = 3 * n_nodes
+    stiff = [[0.0] * ndof for _ in range(ndof)]
+    elem_data = []
+    for elem in elements:
+        if len(elem) != 10:
+            raise _fail(ControlStatus.INVALID, "elemento tetraédrico10 de 10 nodos")
+        idx = []
+        for node in elem:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        corners = coords[:4]
+        edges = [tuple(corners[k][axis] - corners[0][axis] for axis in range(3))
+                 for k in (1, 2, 3)]
+        det3 = (edges[0][0] * (edges[1][1] * edges[2][2] - edges[1][2] * edges[2][1])
+                - edges[0][1] * (edges[1][0] * edges[2][2] - edges[1][2] * edges[2][0])
+                + edges[0][2] * (edges[1][0] * edges[2][1] - edges[1][1] * edges[2][0]))
+        if det3 == 0.0:
+            raise _fail(ControlStatus.INVALID, "tetraedro degenerado (volumen 0)")
+        volume = abs(det3) / 6.0
+        tmat = [[1.0, corners[k][0], corners[k][1], corners[k][2]] for k in range(4)]
+        # Inversa 4x4 por eliminación (filas = nodos).
+        aug = [row[:] + [1.0 if i == j else 0.0 for j in range(4)] for i, row in enumerate(tmat)]
+        for col in range(4):
+            piv = max(range(col, 4), key=lambda r: abs(aug[r][col]))
+            if abs(aug[piv][col]) < 1e-300:
+                raise _fail(ControlStatus.INVALID, "tetraedro degenerado (volumen 0)")
+            aug[col], aug[piv] = aug[piv], aug[col]
+            piv_val = aug[col][col]
+            aug[col] = [v / piv_val for v in aug[col]]
+            for r in range(4):
+                if r != col and aug[r][col] != 0.0:
+                    factor = aug[r][col]
+                    aug[r] = [rv - factor * cv for rv, cv in zip(aug[r], aug[col])]
+        inv = [row[4:] for row in aug]
+        grad_lam = [(inv[1][k], inv[2][k], inv[3][k]) for k in range(4)]
+
+        def b_at(lam_vals):
+            _shape, grads = _tet10_shape(lam_vals, grad_lam)
+            bmat = [[0.0] * 30 for _ in range(6)]
+            for k in range(10):
+                gx, gy, gz = grads[k]
+                bmat[0][3 * k] = gx
+                bmat[1][3 * k + 1] = gy
+                bmat[2][3 * k + 2] = gz
+                bmat[3][3 * k] = gy
+                bmat[3][3 * k + 1] = gx
+                bmat[4][3 * k + 1] = gz
+                bmat[4][3 * k + 2] = gy
+                bmat[5][3 * k] = gz
+                bmat[5][3 * k + 2] = gx
+            return bmat
+
+        dofs = []
+        for node in idx:
+            dofs.extend([3 * node, 3 * node + 1, 3 * node + 2])
+        ke = [[0.0] * 30 for _ in range(30)]
+        weight_v = volume / 4.0
+        for lam_vals in gauss_lam:
+            bmat = b_at(lam_vals)
+            db = [[0.0] * 30 for _ in range(6)]
+            for b in range(30):
+                db[0][b] = diag_n * bmat[0][b] + lam_c * (bmat[1][b] + bmat[2][b])
+                db[1][b] = lam_c * bmat[0][b] + diag_n * bmat[1][b] + lam_c * bmat[2][b]
+                db[2][b] = lam_c * (bmat[0][b] + bmat[1][b]) + diag_n * bmat[2][b]
+                db[3][b] = mu_s * bmat[3][b]
+                db[4][b] = mu_s * bmat[4][b]
+                db[5][b] = mu_s * bmat[5][b]
+            for a in range(30):
+                ke_a = ke[a]
+                for bb in range(30):
+                    acc = 0.0
+                    for i in range(6):
+                        ba = bmat[i][a]
+                        if ba != 0.0:
+                            acc += ba * db[i][bb]
+                    ke_a[bb] += weight_v * acc
+        for a in range(30):
+            for bb in range(30):
+                if ke[a][bb] != 0.0:
+                    stiff[dofs[a]][dofs[bb]] += ke[a][bb]
+        elem_data.append((dofs, b_at((0.25, 0.25, 0.25, 0.25))))
+    rhs_all = []
+    for fx_raw, fy_raw, fz_raw in nodal_forces_n:
+        rhs_all.extend([float(_dec(fx_raw, "Fx")), float(_dec(fy_raw, "Fy")),
+                        float(_dec(fz_raw, "Fz"))])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([3 * node, 3 * node + 1, 3 * node + 2])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1, 2):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(3 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [0.0] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve_linear_float(sub, [rhs_all[i] for i in free])
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, bmat in elem_data:
+        local = [disp[d] for d in dofs]
+        strain = [sum(bmat[i][k] * local[k] for k in range(30)) for i in range(6)]
+        sig = [diag_n * strain[0] + lam_c * (strain[1] + strain[2]),
+               lam_c * strain[0] + diag_n * strain[1] + lam_c * strain[2],
+               lam_c * (strain[0] + strain[1]) + diag_n * strain[2],
+               mu_s * strain[3], mu_s * strain[4], mu_s * strain[5]]
+        stresses.append(tuple(_D(str(v)) for v in sig))
+    reactions = tuple(
+        _D(str(sum(stiff[d][j] * disp[j] for j in range(ndof)) - rhs_all[d]))
+        for d in range(ndof))
+    disp_triples = tuple(
+        tuple(_D(str(disp[3 * i + k])) for k in range(3)) for i in range(n_nodes))
+    return FemTet10Result(disp_triples, tuple(stresses), reactions)
+
 # --- Unión atornillada pretensada (precarga + flexión fuera del plano) ---------------------------
 
 @dataclass(frozen=True)
