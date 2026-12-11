@@ -186,7 +186,7 @@ def stable_result_payload(result):
 # ---------------------------------------------------------------------------
 
 _D_QUANTITY_FIELDS = {
-    "D": {"Is", "n", "Vt", "Vz", "nz", "Iz", "Iph"},
+    "D": {"Is", "n", "Vt", "Vz", "nz", "Iz", "Iph", "Ikf", "Isr", "Nr", "Vj", "M", "RevTail"},
     "Q": {"Is", "Bf", "Br", "Nf", "Nr", "Vt"},
     "M": {"Kp", "Vto", "Lambda", "Phi", "Gamma"},
     "J": {"Idss", "Vp", "Lambda"},
@@ -317,6 +317,8 @@ def canonical_parameters(comp):
         want = _DIODE_SETS[kind.upper() if isinstance(kind, str) else None]
         if kind is not None:
             want = want | {"kind"}
+        # optional high-injection knee and recombination term (mna/diode.py)
+        want = want | (set(params) & {"Ikf", "Isr", "Nr", "Vj", "M", "RevTail"})
         if set(params) != want:
             _fail(f"{ref}: diode needs exactly parameters {sorted(want)}, "
                   f"got {sorted(params)}")
@@ -331,6 +333,13 @@ def canonical_parameters(comp):
         return out
     if t in ("Q", "M", "J"):
         want = _D_QUANTITY_FIELDS[t] | {"polarity"}
+        if t == "J" and {"B", "Pb"} <= set(params):  # optional Sydney B/Pb (mna/jfet.py)
+            want = want | {"B", "Pb"}
+        if t == "J" and {"Is", "N", "Vt"} <= set(params):  # optional gate junctions
+            want = want | {"Is", "N", "Vt"}
+        if t == "Q":  # optional Gummel-Poon DC parameters (mna/bjt.py)
+            from academic_core.domain.circuits.mna.bjt import OPTIONAL_PARAMS
+            want = want | (set(params) & OPTIONAL_PARAMS)
         if set(params) != want:
             _fail(f"{ref}: type {t} needs exactly parameters {sorted(want)}, "
                   f"got {sorted(params)}")

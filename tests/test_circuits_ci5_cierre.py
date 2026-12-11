@@ -334,20 +334,21 @@ def test_diodo_importado_ya_se_puede_resolver():
     c, inf = SP.parse_spice("t\nV1 1 0 DC 5\nR1 1 2 1k\nD1 2 0 DM\n"
                             ".model DM D(IS=1e-14 N=1)\n.end\n")
     d1 = next(x for x in c.components if x.ref == "D1")
-    assert set(d1.parameters) == {"Is", "n", "Vt"}
+    # RevTail = 1: la región inversa de ngspice (cola cúbica bajo −3·N·Vt), 2026-12-11
+    assert set(d1.parameters) == {"Is", "n", "Vt", "RevTail"}
     assert d1.metadata["spice_model"] == {"IS": "1e-14", "N": "1"}
     assert solve_nonlinear_dc(c).status.name == "CONVERGED"
 
 
 def test_vt_es_kt_sobre_q_a_27_grados():
     from academic_core.domain.circuits.circuits.spice_modelos import VT_TNOM
-    # a mano con las constantes exactas del SI: 1,380649e-23 · 300,15 / 1,602176634e-19
-    esperado = Fraction("1.380649e-23") * Fraction("300.15") / Fraction("1.602176634e-19")
+    # a mano con las constantes de ngspice 42 (CODATA 2014), medidas el 2026-12-10 invirtiendo
+    # I = IS·(e^{V/Vt} − 1) en su salida: 1,38064852e-23 · 300,15 / 1,6021766208e-19
+    esperado = Fraction("1.38064852e-23") * Fraction("300.15") / Fraction("1.6021766208e-19")
     assert abs(Fraction(VT_TNOM) - esperado) < Fraction(1, 10**45)
 
 
 @pytest.mark.parametrize("modelo, linea, motivo", [
-    (".model M1M NMOS(VTO=-1 KP=1m)", "M1 d g 0 0 M1M", "vaciamiento"),
     (".model M1M NMOS(LEVEL=2 VTO=1 KP=1m)", "M1 d g 0 0 M1M", "LEVEL"),
     (".model M1M NMOS(VTO=1 U0=600 TOX=1e-7)", "M1 d g 0 0 M1M", "U0"),
     (".model J1M NJF(VTO=1)", "J1 d g 0 J1M", "VTO"),
@@ -361,11 +362,23 @@ def test_model_que_el_motor_no_admite_se_dice(modelo, linea, motivo):
     assert not dispositivo.parameters   # entra, pero sin parámetros inventados
 
 
+def test_mos_de_vaciamiento_entra_con_umbral_negativo():
+    # 2026-12-08: antes se rechazaba (el motor exigía Vto > 0); ahora entra con el umbral
+    # normalizado a la polaridad: Vto = VTO en el NMOS, −VTO en el PMOS
+    for modelo, vto in ((".model M1M NMOS(VTO=-1 KP=1m)", "-1"), (".model M1M PMOS(VTO=1 KP=1m)", "-1"),
+                        (".model M1M PMOS(VTO=-1 KP=1m)", "1"), (".model M1M NMOS(VTO=1 KP=1m)", "1")):
+        c, inf = SP.parse_spice(f"t\nV1 d 0 DC 1\nV2 g 0 DC 2\nM1 d g 0 0 M1M\n{modelo}\n.end\n")
+        m = next(x for x in c.components if x.ref == "M1")
+        assert m.parameters["Vto"].to_base() == Decimal(vto), (modelo, inf.avisos)
+
+
 def test_parametros_que_cambian_el_dc_se_avisan():
     _c, inf = SP.parse_spice("t\nV1 c 0 DC 5\nV2 b 0 DC 0.7\nQ1 c b 0 QN\n"
-                             ".model QN NPN(BF=100 VAF=50 CJE=1p TF=1n)\n.end\n")
+                             ".model QN NPN(BF=100 RBM=50 CJE=1p TF=1n)\n.end\n")
     texto = " ".join(inf.avisos)
-    assert "VAF = 50 cambia el punto de trabajo" in texto
+    # 2026-12-10: VAF ya se modela (Gummel-Poon de continua). 2026-12-11: RBM también (con
+    # RB > 0); aquí RB = 0 y ngspice no lo usa (medido): se dice, sin «cambia el punto de trabajo»
+    assert "RBM/IRB sin RB" in texto and "RBM = 50 cambia el punto de trabajo" not in texto
     assert "CJE, TF guardados" in texto
 
 

@@ -10,7 +10,7 @@ pasada: 15). La pasada se detiene aquí para dejar las redes y los resultados ve
 el resto de la colección queda indexado en `INFORME.md`.
 
 Convenio de signos: en SPICE la `M` del PMOS lleva `VTO` negativo (p. ej. `-1`) y el motor
-trabaja con la magnitud; el enunciado da `VTP = 1 V`. Los diodos a tramos no se escriben como
+trabaja con la magnitud (desde el 2026-12-08, con el umbral normalizado a la polaridad: `−VTO`, que es la magnitud en los de acumulación y ≤ 0 en los de vaciamiento); el enunciado da `VTP = 1 V`. Los diodos a tramos no se escriben como
 `.model` SPICE: el netlist transcribe el elemento `D` y el modelo (`Vγ`, `RD`, ideal) se pasa
 aparte como `ModeloDiodo`.
 
@@ -37,23 +37,24 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `IRB1 = 7.9 µA`; `VRB2 = 2.1 V`; `IRB2 = 2.1 µA`; `ICC = 587.9 µA`;
   `vo = 4.2 V`; `P(VCC) = 5.879 mW`.
 - **Netlist (transcrito):** `redes/UMA-01.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
-  c, inf = parse_spice(open("redes/UMA-01.net").read())
-  solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="VGAMMA"),
-                      "D2": ModeloDiodo("D2", kind="VGAMMA")})
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {"D1": ModeloDiodo("D1", kind="VGAMMA", vgamma=Fraction("0.7")),
+                              "D2": ModeloDiodo("D2", kind="VGAMMA", vgamma=Fraction("0.7")),
+                              "Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=Fraction("0.7"),
+                                                    vce_sat=Fraction("0.2"))})
   ```
-- **Respuesta del motor:** `ModeloInconsistente`: ningún estado de los diodos cuadra.
-  En los estados refutados: `D1 OFF ... unsupported (Q1: component type 'Q' is unsupported
-  in F8-C linear DC domain)` y `no resuelve: hay no lineales (Q1)`. `corre(c, Analisis("OP"))`
-  tampoco puede: `Q1: BJT needs exactly parameters ['Bf','Br','Is','Nf','Nr','Vt','polarity'], got []`.
-- **Tolerancia:** no aplica (no hay valor del motor).
-- **Estado:** **no soportado**
-- **Motivo/nota:** el enunciado da el modelo a tramos del BJT (VBEon, β, VCEsat), no los
-  parámetros de Ebers-Moll (`Is`, `Bf`, ...) que exige el motor no lineal, y el resolutor a
-  tramos solo admite diodos. No se inventan `Is` ni `Vt` para forzar el punto.
+- **Respuesta del motor:** estados `D1 ON, D2 ON, Q1 ACTIVA` (sin alternativas).
+  `IB = IDB = 5.8 µA`; `IDE = 585.8 µA`; `VBE = 0.7 V`; `IC = IRC = 580 µA`; `VRC = 5.8 V`;
+  `VCE = 3.5 V`; `VRB1 = 7.9 V`; `IRB1 = 7.9 µA`; `VRB2 = 2.1 V`; `IRB2 = 2.1 µA`;
+  `ICC = 587.9 µA`; `vo = 4.2 V`; `P(VCC) = 5.879 mW` (exactos).
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **coincide** (15 magnitudes y los estados; prueba: `tests/test_circuits_tramos_bjt_oficial.py`)
+- **Motivo/nota:** antes (2026-12-07) era «no soportado»: el resolutor a tramos solo admitía
+  diodos y el no lineal exige Ebers-Moll. El 2026-12-08 se añadió `tramos_bjt` (BJT a tramos
+  con `VBEon`, `β`, `VCEsat`, junto con diodos `Vγ`). No se inventa `Is`.
 
 ---
 
@@ -69,20 +70,20 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Se pide:** `vo` y potencia consumida.
 - **Respuesta oficial:** `vo = 2 V`; `P(VDD) = 270 µW`.
 - **Netlist (transcrito):** `redes/UMA-02.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-02.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {})   # solo MOS: el de vaciamiento entra con Vto = −3 V
   ```
-- **Respuesta del motor:** `parse_spice` avisa: «M2: VTO = -3 es de un MOS de vaciamiento
-  (o nulo): el motor exige umbral de acumulación > 0: el elemento entra sin parámetros del
-  motor». `corre` lanza `InvalidCircuitError: M2: MOSFET needs exactly parameters
-  ['Gamma','Kp','Lambda','Phi','Vto','polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el modelo MOS nivel 1 del motor exige `Vto > 0`; el transistor de carga
-  del inversor NMOS es de empobrecimiento (`VTt = -3 V`).
+- **Respuesta del motor:** `vo = 2 V`; `P(VDD) = s.potencia_entregada("V1") = 270 µW`.
+  ngspice 42 da lo mismo (`v(vo) = 2`, `i(v1) = −54 µA`).
+- **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_mos_tramos_oficial.py`)
+- **Motivo/nota:** desde el 2026-12-08 el nivel 1 admite umbral con signo (`Vto ≤ 0`, MOS de
+  vaciamiento) y el importador SPICE lo lleva como `VTO` (NMOS) o `−VTO` (PMOS). Antes se
+  rechazaba. `Mt` queda justo en la frontera triodo/saturación (`VDS = Vov = 3 V`); el motor la
+  etiqueta como triodo, pero `vo` y la potencia no dependen de ello.
 
 ---
 
@@ -112,11 +113,16 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `Vi = 4 V`: `vo = 0 V`; `P(V1) = 0 W`.
 - **Tolerancia:** 1·10⁻⁶ relativa: el punto de operación no lineal se obtiene por Newton con
   parada numérica (el valor exacto de `vo` en Vi = 2.5 V es 1.5 V).
-- **Estado:** **parcial**
-- **Motivo/nota:** los dos extremos del apartado (b) coinciden con la solución oficial. El
-  intervalo del apartado (a) es un análisis simbólico de regiones que el motor no produce:
-  se toma de la solución oficial para elegir los extremos, y el motor solo resuelve el punto
-  de operación en cada extremo.
+- **Estado:** **coincide** (desde el 2026-12-09; antes **parcial**)
+- **Motivo/nota:** los dos extremos del apartado (b) coinciden con la solución oficial. Hasta
+  el 2026-12-09 el intervalo (a) se tomaba de la solución oficial. Desde entonces:
+  `intervalos_regiones(c, {}, "V2", 0, 5, {"M1": "saturation", "M2": "triode"})` da un solo
+  intervalo, con corchetes `[2.49999995, 2.5]` y `[3.9999999997, 4.0000000004]`. La frontera
+  inferior no se afina más porque justo por debajo de 2.5 el OP no converge (pendiente
+  infinita con λ = 0), y se declara. (b) se resuelve con `soluciones_interiores()` en los
+  puntos del motor: `vo = 1.4999999974 V`, `P = 140.625 µW`; `vo ≈ 1.5e-20 V`, `P ≈ 5.6e-24 W`.
+  Método numérico (muestreo de 200 puntos y bisección), no exacto. Prueba:
+  `tests/test_circuits_mos_tramos_oficial.py`.
 
 ---
 
@@ -134,19 +140,21 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `NM = 0.32 V`. Para `vi = 1.5 V`: `vo = 4.875 V`; `P(VCC) = 62.5 µW`;
   `IB2 = 0.125 µA`. En `vi = 1.5 V` no es asignable ningún valor lógico.
 - **Netlist (transcrito):** `redes/UMA-04.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-04.net").read())
-  corre(c, Analisis("OP"))
+  m = {"Q1": ModeloBJTTramos("Q1", beta=100, vbe_on=Fraction("0.7"), vce_sat=Fraction("0.2")),
+       "Q2": ModeloBJTTramos("Q2", beta=100, vbe_on=Fraction("0.7"), vce_sat=Fraction("0.2"))}
+  n = niveles_logicos(caracteristica_bjt(c, m, "V2", "c1", 0, 5))   # (a)
+  s = solve_piecewise_bjt(c, m)                                     # (b), vi = 1.5 V
+  n.valor_logico(Fraction("1.5"))                                   # (c)
   ```
-- **Respuesta del motor:** `InvalidCircuitError: Q1: BJT needs exactly parameters
-  ['Bf','Br','Is','Nf','Nr','Vt','polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** el enunciado describe los BJT con el modelo a tramos (VBEon, β, VCEsat);
-  el motor exige Ebers-Moll con `Is` y no hay dato para fijarlo.
+- **Respuesta del motor:** `VOH = 5`; `VOL = 0.9`; `VIL = 1.4`; `VIH = 4.68`; `NM = 0.32` V.
+  `vo = 4.875 V`; `P(VCC) = 62.5 µW`; `IB2 = 0.125 µA`; `valor_logico(1.5) = None`.
+- **Tolerancia:** media unidad de la última cifra impresa (el motor da fracciones exactas).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_tramos_bjt_oficial.py`)
+- **Motivo/nota:** los niveles salen del criterio de rupturas de `niveles_logicos` (VIL y VIH
+  en los extremos de la transición, extremos planos exigidos); es el que usa la solución.
+  El barrido `[0, VCC]` lo elige la prueba (recorrido de una entrada lógica).
 
 ---
 
@@ -173,7 +181,9 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
   `VI = 0 V`: el motor aborta con `InvarianteRota: OP no lineal: KCL propia
   5.651403450671536932E-36 A o balance 5.323060160377025794844232109E-67 W fuera de 1E-9`.
 - **Tolerancia:** 1·10⁻⁶ relativa para `VI = 5 V` (Newton).
-- **Estado:** **parcial**
+- **Estado:** **coincide** (desde el 2026-12-09, con prueba de regla 11 en
+  `tests/test_circuits_mos_tramos_oficial.py`; antes **parcial**: ver la revisión UMA-21 de
+  `../UMA_DE_2/CATALOGO.md`)
 - **Motivo/nota:** con `VI = 5 V` coincide (0.5 V, 600 µW). Con `VI = 0 V` el punto de
   operación (corriente nula) no se sella: el balance de potencias relativo falla porque la
   potencia bruta del circuito es cero y el residuo, aunque ínfimo, no es exactamente cero.
@@ -246,20 +256,18 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Se pide:** `vo` y `P(VDD)`.
 - **Respuesta oficial:** `vo = 0.7 V`; `P(VDD) = 55.125 µW`.
 - **Netlist (transcrito):** `redes/UMA-08.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-08):**
   ```python
-  from academic_core.domain.circuits.circuits.spice import parse_spice
-  from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
-  c, inf = parse_spice(open("redes/UMA-08.net").read())
-  corre(c, Analisis("OP"))
+  from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+  from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos, solve_piecewise_bjt
+  s = solve_piecewise_bjt(c, {})
   ```
-- **Respuesta del motor:** `parse_spice` avisa de que `VTO = -1.05` es de un MOS de
-  vaciamiento y deja el elemento sin parámetros; `corre` lanza `InvalidCircuitError:
-  M1: MOSFET needs exactly parameters ['Gamma','Kp','Lambda','Phi','Vto','polarity'], got []`.
-- **Tolerancia:** no aplica.
-- **Estado:** **no soportado**
-- **Motivo/nota:** carga de empobrecimiento con `Vto < 0`, no representable en el modelo
-  nivel 1 del motor.
+- **Respuesta del motor:** `vo = 0.7 V`; `P(VDD) = 55.125 µW`. Newton desde cero tiene el
+  jacobiano singular; el OP lo rescata con GMIN stepping (consta en la traza). ngspice 42:
+  `v(vo) = 0.7000002`, `i(v1) = −11.025 µA`.
+- **Tolerancia:** media unidad de la última cifra impresa (camino con MOS: Newton en `Decimal` de 50 cifras, no exacto; su error es muy inferior).
+- **Estado:** **coincide** (prueba: `tests/test_circuits_mos_tramos_oficial.py`)
+- **Motivo/nota:** carga de vaciamiento (`VTMt = −1.05 V`), admitida desde el 2026-12-08.
 
 ---
 
@@ -276,19 +284,21 @@ En los fragmentos de código, `c` es el `Circuit` que devuelve
 - **Respuesta oficial:** D1 en corte y D2 conduciendo; `vo = 3 V`; `P = 7.5 mW`
   (`P(V) = 3 mW` y `P(I) = 4.5 mW` aportados).
 - **Netlist (transcrito):** `redes/UMA-09.net`.
-- **Llamada al motor:**
+- **Llamada al motor (2026-12-09):**
   ```python
-  s = solve_piecewise(c, {"D1": ModeloDiodo("D1", kind="IDEAL", vgamma=Fraction(0)),
-                          "D2": ModeloDiodo("D2", kind="IDEAL", vgamma=Fraction(0))})
-  s.estados; s.solucion.tensiones; s.solucion.corrientes
+  s = solve_piecewise_bjt(c, {"D1": ModeloDiodo("D1", kind="IDEAL", vgamma=Fraction(0)),
+                              "D2": ModeloDiodo("D2", kind="IDEAL", vgamma=Fraction(0))})
+  s.estados; s.v("y"); s.balance_potencias(); s.potencia_absorbida("V1"); s.potencia_absorbida("I1")
   ```
-- **Respuesta del motor:** `{'D1': 'OFF', 'D2': 'ON'}`; `V(vo) = 3 V`;
-  `I(D2) = 1.5 mA`; `I(R1) = 0.5 mA`; `I(I1) = 1 mA`; `V(n) = 4.5 V`.
-- **Tolerancia:** 1·10⁻¹² (aritmética exacta); potencia: no aplica.
-- **Estado:** **parcial**
-- **Motivo/nota:** `vo` y los estados coinciden. La API `tramos` no devuelve potencias:
-  el test las compone de las tensiones y corrientes del motor (`6 V·0.5 mA + 4.5 V·1 mA = 7.5 mW`),
-  de modo que la parte de potencia no la produce el motor.
+- **Respuesta del motor:** `{'D1': 'OFF', 'D2': 'ON'}`; `vo = V(y) = 3 V` (tensión en `R4`,
+  `vo = R4·ID2` en la solución); potencia consumida 7.5 mW; `P(V) = −3 mW` y `P(I) = −4.5 mW`
+  (aportadas); aportan `I1` y `V1`. Exacto.
+- **Tolerancia:** media unidad de la última cifra impresa.
+- **Estado:** **coincide** (vo, estados, potencia consumida y la de cada fuente)
+- **Motivo/nota:** hasta el 2026-12-08, parcial: la API `tramos` no devolvía potencias y la prueba
+  las habría tenido que componer. Desde el 2026-12-09, `balance_potencias` y `potencia_absorbida` de
+  `tramos_bjt` las dan. Prueba: `tests/test_circuits_tramos_potencias_oficial.py` (antes no había
+  prueba en el repositorio).
 
 ---
 

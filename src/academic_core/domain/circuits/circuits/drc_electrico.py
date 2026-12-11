@@ -328,6 +328,16 @@ def modelos(circuito: Circuit) -> list:
         pide = set(REQUERIDOS[t])
         extractor = {"D": extract_diode_params, "Q": extract_bjt_params,
                      "M": extract_mosfet_params, "J": extract_jfet_params}[t]
+        if t == "Q":  # Gummel-Poon opcional (mna/bjt.py): Vaf, Var, Ikf, Ikr, Ise/Ne, Isc/Nc
+            from academic_core.domain.circuits.mna.bjt import OPTIONAL_PARAMS
+            pide = pide | (tiene & OPTIONAL_PARAMS)
+        if t == "J" and {"B", "Pb"} <= tiene:  # Sydney opcional (mna/jfet.py)
+            pide = pide | {"B", "Pb"}
+        if t == "J" and {"Is", "N", "Vt"} <= tiene:  # uniones de puerta (mna/jfet.py)
+            pide = pide | {"Is", "N", "Vt"}
+        if t == "D":  # rodilla y recombinación opcionales (mna/diode.py)
+            from academic_core.domain.circuits.mna.diode import OPTIONAL_PARAMS as _DOPC
+            pide = pide | (tiene & _DOPC)
         if t == "D" and "kind" in tiene:
             kind = str(c.parameters["kind"]).upper()
             pide = pide | {"kind"} | _DIODO_VARIANTE.get(kind, set())
@@ -344,7 +354,13 @@ def modelos(circuito: Circuit) -> list:
                                  "(abre el editor de modelo)"))
             continue
         try:
-            extractor(c)
+            if t == "Q":   # Rbm/Irb (2026-12-11): su R de base en serie se comprueba también
+                from academic_core.domain.circuits.mna.bjt import RBB_PARAMS, base_resistor
+                extract_bjt_params(c, allow_rbb=True)
+                if tiene & RBB_PARAMS:
+                    base_resistor(circuito, c)
+            else:
+                extractor(c)
         except InvalidCircuitError as exc:
             out.append(_hallazgo("E-MODELO", "error", c.ref,
                                  f"parámetro del modelo fuera de su dominio ({exc})"))

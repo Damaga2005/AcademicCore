@@ -8,5 +8,5 @@ M1 vdd vo vo 0 NMOSD W=100u L=100u
 M2 vo va 0 0 NMOS W=100u L=100u
 M3 vo vb 0 0 NMOS W=100u L=100u
 .model NMOS NMOS (LEVEL=1 KP=0.05m VTO=2 LAMBDA=0 PHI=0 GAMMA=0)
-* VTMt = -2 V: MOS de vaciamiento; el motor exige Vto > 0 (no lo modela).
+* Carga de vaciamiento (VTO < 0): admitida por el motor desde 2026-12-08 (antes exigía Vto > 0).
 .model NMOSD NMOS (LEVEL=1 KP=0.05m VTO=-2 LAMBDA=0 PHI=0 GAMMA=0)

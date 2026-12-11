@@ -5,10 +5,15 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | Fichero | Revisado a mano (2026-11-29) | Pruebas con señales | Señales |
 |---|---|---|---|
 | `test_circuits_ac2_upc_garcia.py` | sí | 0 | 0 |
+| `test_circuits_berkeley_105_oficial.py` | no | 0 | 0 |
+| `test_circuits_dispositivos_inversos_oficial.py` | no | 0 | 0 |
+| `test_circuits_dopado_inverso_oficial.py` | no | 0 | 0 |
+| `test_circuits_ehu_de_oficial.py` | no | 0 | 0 |
 | `test_circuits_ejercicios_cce_resueltos.py` | sí | 0 | 0 |
 | `test_circuits_ejercicios_cce_transitorios.py` | sí | 0 | 0 |
 | `test_circuits_examen_cce_20240112.py` | sí | 0 | 0 |
 | `test_circuits_examenes_tc_resueltos.py` | sí | 0 | 0 |
+| `test_circuits_inverso_oficial.py` | no | 0 | 0 |
 | `test_circuits_mit_ocw_6003_6101_formulas_motor.py` | sí | 0 | 0 |
 | `test_circuits_mit_ocw_6003_ampliacion.py` | sí | 0 | 0 |
 | `test_circuits_mit_ocw_6003_examenes.py` | sí | 0 | 0 |
@@ -54,8 +59,11 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_mit_ocw_6622_ps02_motor.py` | sí | 0 | 0 |
 | `test_circuits_mit_ocw_6622_ps03_ps07_motor.py` | sí | 0 | 0 |
 | `test_circuits_mit_ocw_6622_ps04_motor.py` | sí | 0 | 0 |
+| `test_circuits_mos_tramos_oficial.py` | no | 0 | 0 |
 | `test_circuits_motor_vs_ocw_6012.py` | sí | 0 | 0 |
 | `test_circuits_parciales_ac_resueltos.py` | sí | 0 | 0 |
+| `test_circuits_tramos_bjt_oficial.py` | no | 0 | 0 |
+| `test_circuits_tramos_potencias_oficial.py` | no | 0 | 0 |
 | `test_circuits_tudelft_et4119.py` | sí | 0 | 0 |
 | `test_circuits_tudelft_et4252_motor.py` | sí | 0 | 0 |
 | `test_circuits_tudelft_formulas_motor.py` | sí | 0 | 0 |
@@ -64,5 +72,6 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_upc_discrepancias_oficial_cce_transitorios.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_parciales.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_tc.py` | sí | 0 | 0 |
+| `test_circuits_uvigo_de_oficial.py` | no | 0 | 0 |
 
-Ficheros: 60; con señales: 0; señales: 0; revisados a mano: 60.
+Ficheros: 69; con señales: 0; señales: 0; revisados a mano: 60.

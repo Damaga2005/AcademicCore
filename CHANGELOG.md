@@ -1,5 +1,383 @@
 # Changelog
 
+## 2026-12-11 — Circuitos: sensibilidad del diodo con `Ikf`, `Isr` y la cola inversa
+
+- Qué cambia: `solve_dc_sensitivity` rechazaba (fallo cerrado) los diodos con `Ikf` o `Isr`, y los puntos en la cola inversa de ngspice (`RevTail`). Como todo diodo importado lleva `RevTail`, la sensibilidad de un diodo importado en inversa fallaba siempre. Ahora las derivadas parciales `dI/dp` de esas ramas son analíticas (`sensitivity._shockley_partial`).
+  - Cubre `Is`, `n`, `Vt`, `Ikf`, `Isr`, `Nr`, `Vj` y `M`, y el zéner con `RevTail` por encima y por debajo de −Vz.
+  - `RevTail` es un modo, no un parámetro continuo: pedir su derivada falla cerrado (UNSUPPORTED). Pedir la de un parámetro que el diodo no tiene, también.
+- Validación: `tests/test_circuits_sensibilidad_diodo_ngspice.py`, 17 pruebas.
+  - Diferencias finitas centradas del propio motor en 8 circuitos que cubren directa con rodilla, recombinación en directa y en inversa leve, cola inversa (con y sin `Ikf`/`Isr`) y zéner en los dos tramos. Las regiones se miden en la prueba. Tolerancia: 1e-6 relativa.
+  - Diferencias finitas de ngspice 42 en 6 de esos circuitos (sin GMIN). Tolerancia: 2e-4 relativa. Con el GMIN por defecto, la pendiente en la cola salía un 0,1 % distinta (1e-12 S en paralelo con 1 GΩ, medido).
+  - Ocho mutaciones de las derivadas nuevas: cada una falla de 1 a 6 pruebas.
+  - Las tres pruebas que fijaban el rechazo anterior pasan a comprobar el comportamiento nuevo.
+- Sin probar: los puntos de cambio de rama (V = −3·n·Vt, V = −Vz, corriente nula con la rodilla), que no tienen derivada. Las sensibilidades de Gummel-Poon, del JFET de Sydney o con uniones de puerta, y de `Rbm`/`Irb` siguen rechazándose.
+- Documentación: en `docs/labs/ci9_ejercicios_reales/UMA_DE_2/CATALOGO.md`, la tabla resumen seguía con los estados de la primera pasada (UMA-11, 16 y 18 «parcial», UMA-12 «no soportado»). Se sincroniza con sus fichas, que ya decían «coincide» con prueba.
+
+## 2026-12-11 — Circuitos: auditoría de las discrepancias oficiales y coeficientes térmicos de las resistencias parásitas
+
+- Ejercicios oficiales en los que el motor discrepa: auditoría independiente en `tests/test_circuits_discrepancias_oficiales_auditoria.py` (7 pruebas, aritmética exacta y `mpmath`, sin usar el motor como oráculo).
+  - Siguen siendo `xfail` estrictos; no se cambia nada para que coincidan y no se cuentan como resueltos.
+  - En los 4 casos de calculadora (DIO-13, FET-01, BJT-06, SEM-02), el valor del motor es la cuenta correcta con los datos del enunciado.
+  - Cifra oficial explicada por un desliz que la reproduce (hipótesis apoyada por los números, no prueba de lo que hizo el autor):
+    - EHU-FET-01 `RS = 320 Ω`: √½ ≈ 0,7 da 8·0,3/7,5 mA = 320 Ω exactos. Es nuevo; antes se suponía una lectura de gráfica.
+    - EHU-BJT-06 `β = 180,94`: sale de γ y α_T ya redondeados. Ahora está comprobado en aritmética exacta.
+    - EHU-SEM-02 `n(251 K)`: repite la fila del 99 %.
+    - UMA-DE3-10: el producto escrito (0,88 V × 0,491 mA) da 0,432 mW, y 3,44 mW es la potencia de VDD; `IDD` está truncado.
+    - UMA-DE3-11: la resta escrita 0,041 − 0,029 da 0,012, no 0,011.
+  - Sin explicación: EHU-DIO-13 `I0 = 100 pA`. Con m exacta I0 no depende de VT, y ninguna m de 1,60 a 1,70 con VT de 25, 25,85 o 26 mV lo da.
+  - UMA-DE3-02 sigue con la nota anterior: la solución iguala VBEon a VIL y su tabla da 0,622 V. No se ha vuelto a verificar porque requiere el PDF.
+- Coeficientes térmicos de las resistencias en serie con `.temp`: R(T) = R·(1 + TR1·ΔT + TR2·ΔT²), ΔT = T − TNOM.
+  - Se aplican al RS del diodo (`TRS1`/`TRS`, `TRS2`) y a RB, RC, RE y `Rbm` del BJT (`TRB1`/`TRB`, `TRC1`/`TRC`, `TRE1`/`TRE` con sus `…2`, y `TRM1`/`TRM2`). Antes no entraban: los del diodo se guardaban como «sin efecto DC» y los del BJT como desconocidos.
+  - La regla es la que esperaba de SPICE, y se midió con ngspice 42: coincide en 7 modelos × 3 temperaturas, con un residuo ≤ 7e-12 V (tolerancia 1e-9 V). Control: sin coeficientes, ngspice da puntos que difieren > 1e-3 V.
+  - Un factor ≤ 0 o dos alias con valores distintos fallan cerrado.
+  - Validación: `tests/test_circuits_spice_resistencias_temperatura.py`, 28 pruebas. Seis mutaciones fallan de 3 a 13 pruebas.
+  - Queda fuera: RD/RS del MOS y del JFET. Comprobado después: ngspice 42 no les da coeficientes térmicos (avisa «unrecognized parameter… ignored» con TRD1, TRS1, TRD, TRS y TCD, y el punto no cambia), así que no hay nada que aplicar.
+
+## 2026-12-11 — Circuitos: resistencia de base modulada del BJT (`RBM`, `IRB`)
+
+- Qué cambia: antes, un `.MODEL` con `RBM`/`IRB` se importaba con la `R` de base constante (`RB`) y un aviso, y el punto de trabajo no era el de ngspice. Ahora el BJT admite `Rbm` (Ω, ≥ 0) e `Irb` (A, > 0; solo con `Rbm`), dos parámetros opcionales de `mna/bjt.py`.
+- Cómo se modela, sin cambiar los pines del BJT:
+  - El pin `B` es la base interna. La `R` de base en serie (la que ya creaba la importación) se queda en el circuito.
+  - El Newton de continua suma la corrección (V_X − V_B')·(1/rbb − 1/RB), de modo que esa `R` lleva (V_X − V_B')/rbb.
+  - El jacobiano es analítico; se comprueba con diferencias finitas.
+  - `base_resistor` exige exactamente una `R` y el BJT en la base interna. Si no, falla cerrado (INVALID).
+- Fórmulas: las de `bjtload.c` de ngspice tal como las recuerdo. No las he contrastado con el código fuente, pero las confirmé numéricamente con ngspice 42 antes de implementarlas (residuo ≤ 1e-12 V con un modelo propio en mpmath):
+  - sin `IRB`: rbb = RBM + (RB − RBM)/qb;
+  - con `IRB`: rbb = RBM + 3·(RB − RBM)·(tan z − z)/(z·tan²z), con z = (−1 + √(1 + 14,59025·x))/(2,4317·√x) y x = max(IB/IRB, 1e-9). IB es la corriente de base intrínseca.
+- Importación de netlists:
+  - `Rbm = RBM/AREA`, `Irb = IRB·AREA`.
+  - Con `RB = 0`, o con `IRB` sin `RBM`, ngspice no cambia nada (medido). Se dice en un aviso, en lugar del antiguo «cambia el punto de trabajo».
+  - La importación de `.lib`, que no crea resistencias en serie, sigue avisando como antes.
+- Solo el punto de trabajo de continua lo modela. El resto falla cerrado en vez de usar la `R` constante:
+  - `extract_bjt_params` rechaza `Rbm`/`Irb` salvo con `allow_rbb=True`;
+  - transitorio y pequeña señal: INVALID;
+  - sensibilidad de continua y traza de Newton (observer): UNSUPPORTED;
+  - una F/H controlada por esa `R`: INVALID.
+- Otras piezas actualizadas:
+  - Aceptan los parámetros y usan 1/rbb para la corriente y la potencia de esa `R`: `sim_op` (KCL propia y balance), el observable `resistor_current`, el DRC (`E-MODELO`, que también comprueba la estructura), la serialización y `PARAM_REGISTRY`.
+  - La exportación de un circuito importado conserva la tarjeta original. La de un BJT del editor con `Rbm` avisa de que ngspice no lo modulará.
+- Validación: `tests/test_circuits_spice_bjt_rbb.py`, 27 pruebas.
+  - 11 circuitos contra ngspice 42 con `gmin=1e-30`: NPN y PNP, forma `IRB` y forma qb con VAF/VAR/IKF/IKR/ISE, RBM = 0, saturación, AREA = 2, `.temp` 85 y −40. Residuo ≤ 2e-12 V; tolerancia 1e-9 V.
+  - Control de sensibilidad: con la `R` constante, tres de ellos difieren > 1e-3 V.
+  - También el gradiente de rbb y el jacobiano del sistema contra diferencias finitas, los fallos cerrados y el DRC, la serialización y la exportación.
+  - Diez mutaciones fallan de 1 a 14 pruebas.
+- Pruebas ajustadas a la nueva conducta, sin quitar comprobaciones:
+  - `test_circuits_ci4_biblioteca_componentes.py`: el parámetro «que no es del motor» pasa de `Rbm` a `Tf`;
+  - `test_circuits_ci5_cierre.py`: con `RB = 0`, `RBM` ya no «cambia el punto de trabajo».
+- Qué no cubre:
+  - Ningún análisis distinto del punto de trabajo DC: en AC, ngspice usa la gx del punto y aquí falla cerrado.
+  - `TRB1`/`TRB2`/`TRM1`/`TRM2` con `.temp`. Siguen como parámetros desconocidos con aviso; ngspice sí los aplica (medido a 85 °C). Resuelto después ese mismo día (entrada «coeficientes térmicos de las resistencias parásitas»).
+  - El rescate por gmin stepping de `sim_op` añade resistencias a la base interna, así que en estos circuitos ese rescate falla cerrado.
+  - No hay examen oficial con `RBM`/`IRB`: el oráculo es ngspice, y esto valida estos circuitos, no todo ngspice.
+
+## 2026-12-11 — Circuitos: `.temp` en el canal del JFET y región inversa de ngspice en el diodo
+
+- `.temp` en el canal del JFET importado de SPICE: antes, con VTOTC, TCV, BETATCE o BEX ≠ 0, la importación fallaba cerrado.
+  - **Reglas medidas en ngspice 42**, invirtiendo ID = β(VGS−VTO)² con dos VGS:
+    - VTO(T) = VTO + VTOTC·ΔT; si no se da VTOTC, VTO − TCV·ΔT.
+    - β(T) = β·1,01^(BETATCE·ΔT); si no se da BETATCE, β·(T/Tn)^BEX.
+    - Con `B ≠ 1` (Sydney), F usa PB y VTO **sin escalar**. Mi primera hipótesis, escalar PB como VJ, difería ~1e-2 V y se descartó.
+  - Validación: `tests/test_circuits_spice_jfet_temperatura.py`, 33 circuitos a −40, 85 y 150 °C. Residuo ≤ 2e-8 V; tolerancia 1e-6 V. Cinco mutaciones fallan de 3 a 9 pruebas.
+  - Se rechaza un VTO(T) ≥ 0, y en Sydney un PB efectivo ≤ 0.
+- Región inversa de ngspice en el diodo: `RevTail` opcional en `mna/diode.py`, que la importación SPICE activa.
+  - **Medido en un barrido de ngspice 42** (error relativo ~1e-14): bajo −3·N·Vt, I = −Is·(1 + (3·N·Vt/(e·V))³); en ruptura (V < −xbv), solo −Is·e^{−(xbv+V)/(NBV·Vt)}.
+  - Antes era la exponencial pura; la diferencia es ≤ Is. Los diodos del editor, sin `RevTail`, no cambian.
+  - La sensibilidad falla cerrado solo si el punto de trabajo está en la cola; en directa no cambia.
+  - Validación: `tests/test_circuits_spice_diodo_cola_inversa.py`, 15 pruebas.
+    - 3 barridos y 5 circuitos de alta impedancia, con `gmin=1e-30` en ngspice. El motor no tiene GMIN; con el de defecto, en 1 GΩ manda GMIN.
+    - Residuo ≤ 5e-12 V. Cinco mutaciones fallan de 2 a 9 pruebas.
+- Sin cambio y con motivo:
+  - `IRB`/`RBM` del BJT: requiere un nudo interno de base con resistencia no lineal, un cambio de arquitectura (resuelto después, sin cambiar los pines: ver la entrada «resistencia de base modulada» de este mismo día).
+  - EHU-FET-05, EHU-BJT-12, EHU-DIO-16 y BERKELEY-03, 04 y 07: bloqueados por la fuente (figura ausente, respuesta cualitativa o datos que no da el enunciado). Los PDF no están en el contenedor ni en Drive.
+
+## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
+
+- Arreglos que destapó la regresión de este bloque:
+  - `sim_op.hipotesis_region` intercambia D y S en el JFET con Vds < 0, como el motor (y como ya hacía con el MOS).
+  - `mna.analysis.PARAM_REGISTRY` conoce los parámetros opcionales nuevos: Gummel-Poon del BJT, Ikf e Isr/Nr/Vj/M del diodo, y B/Pb e Is/N/Vt del JFET. La biblioteca de componentes acepta `kind` en el diodo. Sin esto, el asistente de `.lib` rechazaba los diodos con BV, los BJT con VAF y todos los JFET.
+  - Las pruebas `ci13` (oráculo de Shockley) y `ci5` (Vt = kT/q) pasan a usar las constantes de ngspice de la importación.
+  - Se quitó un `getattr` en `sensitivity.py`, prohibido por el escaneo de seguridad m045.
+- **Constantes de la importación SPICE corregidas:** `spice_modelos.K_BOLTZMANN` y `Q_ELECTRON` pasan del SI 2019 a las de ngspice 42 (CODATA 2014: 1,38064852e-23 J/K y 1,6021766208e-19 C).
+  - Medido: invirtiendo I = IS·(e^{V/Vt} − 1) con V e I impresos con 15 cifras, ngspice da Vt = 0,02586491700 V en el diodo y en el JFET.
+  - La diferencia relativa (3,4e-7) causaba el residuo de ~3e-7 V de las comparaciones anteriores con ngspice. **Antes lo atribuí a GMIN, y era incorrecto.** Con la corrección, el residuo del diodo baja a ~1e-12 V.
+  - Solo afecta a la importación que imita a ngspice; la física del laboratorio sigue con el SI 2019.
+- Rodilla de alta inyección del diodo: `Ikf` opcional en `mna/diode.py` (diodo simple y variantes; en la ZENER solo la parte directa). I = Ib/(1 + √(Ib/Ikf)) para Ib > 0; la inversa no cambia.
+  - Importación: `IKF` (alias `IK`) por AREA; 0 significa sin rodilla. Antes solo se avisaba. Se rechazan valores negativos y alias en conflicto.
+  - Exportación: escribe `IKF`. DRC y serialización lo admiten; la sensibilidad falla cerrado.
+  - Validación (`tests/test_circuits_spice_diodo_ikf.py`, 30 pruebas):
+    - 8 circuitos contra ngspice, con N ≠ 1, AREA, RS, ruptura y `.temp` (IKF no se escala, igual que en ngspice). Residuo ≤ 3e-11 V; tolerancia 1e-8 V.
+    - Conductancia frente a diferencias finitas, límites de baja y alta inyección, y rechazos.
+    - Cinco mutaciones fallan de 2 a 19 pruebas.
+- Corriente de recombinación del diodo: `Isr`, `Nr`, `Vj` y `M` opcionales (los cuatro juntos) en `mna/diode.py`. Antes la importación solo avisaba de `ISR`.
+  - **Fórmula identificada en barridos de ngspice 42** (error relativo ~1e-13): I = K·(Is(e^{V/(N·Vt)}−1) + ISR(e^{V/(NR·Vt)}−1)·((1−V/VJ)²+0,005)^{M/2}), donde K, la rodilla IKF, actúa sobre la suma.
+  - El término ISR solo se aplica para V ≥ −3·N·Vt. Por debajo, ngspice usa su cola inversa sin él, con un salto de ~ISR en el umbral; se reproduce a propósito.
+  - Importación: ISR por AREA, NR por defecto 2, VJ (alias PB) por defecto 1 y M (alias MJ) por defecto 0,5. ISR = 0 significa sin término. Se rechazan alias en conflicto y valores ≤ 0. Con `.temp`: ISR(T) como Is(T) con NR en vez de N, y VJ(T) con Eg(T) y pbfact, como PHI(T) en el MOS. Contrastado con ngspice en 12 casos (−40, 85 y 150 °C; EG/XTI, NR/VJ/M y TNOM): residuo ≤ 5e-8 V.
+  - Exportación: escribe los cuatro. DRC, serialización y procedencia los incluyen; la sensibilidad falla cerrado.
+  - Validación (`tests/test_circuits_spice_diodo_isr.py`, 30 pruebas):
+    - 5 barridos I(V) de ngspice comparados punto a punto: ≤ 1e-9 relativo por encima del umbral; por debajo, |ΔI| ≤ Is, porque la cola cúbica no se modela.
+    - 8 circuitos: residuo ≤ 5e-8 V, que es GMIN·V·R con R hasta 1 MΩ.
+    - Conductancia frente a diferencias finitas, umbral y rechazos.
+    - Seis mutaciones fallan de 2 a 25 pruebas.
+- Uniones de puerta del JFET: `Is`, `N` y `Vt` opcionales (los tres juntos) en `mna/jfet.py`, con los diodos puerta-fuente y puerta-drenador Is·(e^{V/(N·Vt)} − 1). La fila de puerta del jacobiano deja de ser nula. Antes el motor no tenía corriente de puerta y la importación solo avisaba de `IS`.
+  - Importación SPICE: `Is = IS·AREA` (IS por defecto 1e-14, como ngspice), así que todo JFET importado lleva ya sus uniones. `N = 1`, porque ngspice 42 no tiene `N` en el JFET (avisa «unrecognized parameter (n) - ignored»); si la tarjeta lo trae, se avisa.
+  - **Medido en ngspice 42:**
+    - el Vt de las uniones del JFET es kT/q con las constantes CODATA 2014 (0,02586491700 V; `VT_JFET_TNOM`), el mismo que en el diodo (ver «Constantes de la importación SPICE corregidas»);
+    - con `.temp`, Is(T) = Is·exp((T/Tn−1)·EG/Vt + XTI·ln(T/Tn)), pero sin `XTI` el término no se aplica (equivale a 0), aunque `showmod` muestre 3.
+  - Con `.temp`, el canal sigue sin cambio. Se rechazan además TCV y BEX ≠ 0.
+  - Exportación: escribe `IS`. Avisa si N ≠ 1 o si Vt no es el de ngspice.
+  - DRC y serialización admiten el trío. La sensibilidad falla cerrado con él.
+  - Validación (`tests/test_circuits_spice_jfet_puerta.py`, 48 pruebas):
+    - 18 circuitos contra ngspice: puerta en directa (también en modo inverso, los dos casos que antes diferían en voltios), AREA, canal P con Sydney, y `.temp` a −40, 85 y 150 °C con EG/XTI por defecto, explícitos y con TNOM. Residuo ≤ 1e-8 V; tolerancia 1e-6 V.
+    - Jacobiano 3×3 completo frente a diferencias finitas y KCL.
+    - Seis mutaciones fallan de 2 a 38 pruebas.
+  - Sin modelar: el GMIN de ngspice en cada unión y su cola inversa cúbica bajo −3·Vt, que está acotada por Is.
+- JFET de Sydney: `B` y `Pb` opcionales (juntos) en `mna/jfet.py`. Es el modelo `jfet` de ngspice con `B ≠ 1`: β = Idss/Vp², F = (1−B)/(Pb+Vp); en saturación ID = β·vgst²(B + F·vgst)(1+λVDS). Con `B = 1` da la ley cuadrática. Sin `B` se usa la ley cuadrática de antes.
+  - Importación SPICE: `B ≠ 1` lleva a `B` y `Pb` (PB por defecto 1). Con `B = 1`, PB solo entra en la dinámica. Se rechazan B ≤ 0 y PB ≤ 0. Con `.temp` y `B ≠ 1` se falla cerrado, porque PB(T) no se escala.
+  - Exportación: escribe `B` y `PB`.
+  - DRC y serialización admiten la pareja. La sensibilidad falla cerrado con `B` (las parciales son las de la ley cuadrática).
+- **Defecto corregido en el modo inverso del JFET (VDS < 0), con o sin `B`:** ahora se intercambian drenador y fuente, como hace ngspice. Antes la ley cuadrática se evaluaba con VDS < 0 tal cual: daba lo mismo con λ = 0 en óhmica, pero no coincidía con λ ≠ 0 ni en saturación inversa. Medido: −1,0304 V frente a −0,9730 V de ngspice.
+- Validación: `tests/test_circuits_spice_jfet_sydney.py`, 46 pruebas.
+  - Contra ngspice: 17 circuitos en saturación, óhmica, modo inverso (también en saturación inversa y con λ), canal P y autopolarización. Residuo ≤ 3e-8 V; la tolerancia es 1e-6 V.
+  - Jacobiano frente a diferencias finitas, continuidad en el borde de saturación, simetría N/P, rechazos y exportación de ida y vuelta.
+  - Cuatro mutaciones fallan de 8 a 30 pruebas.
+  - Fuera del modelo: la corriente de la unión de puerta. Los casos inversos tienen VGD < 0. Con la unión en directa, ngspice y el motor difieren, y eso no se oculta.
+
+- Nueva `calc_dispositivos_fisica.calc_jfet_fuente_corriente(idss, vp, r, rs, vgamma, rf, vds_max, p_max, p_r_max, p_d_max)` (`CI-CALC-jfet-fuente-corriente`): carga de corriente constante con JFET autopolarizado en serie con R y un diodo por tramos.
+  - Salidas: I, U_E,min (borde de saturación), U_E,max (V_DS,max o P_J,max/I, la menor) y las potencias. Si R o el diodo pasan de su potencia, o si el JFET no llega a saturar dentro de sus límites, se rechaza.
+  - Segundo camino: bisección de la malla serie con el JFET completo, óhmica incluida.
+  - Validación:
+    - UVIGO-DE-02 pasa de «no soportado» a **coincide**: 16 mA, 23,6035 V y 39,9035 V.
+    - Prueba nueva `tests/test_circuits_uvigo_de_oficial.py`, que da también prueba con su id a UVIGO-DE-01, 03 y 04. Esos tres ya figuraban como «coincide», pero no tenían prueba. La VDS del 03 sale de `sim_op.dispositivos`.
+    - Unitarias contra el OP no lineal del laboratorio.
+    - Cuatro mutaciones fallan de 1 a 4 pruebas.
+- Ruptura del diodo importado de SPICE: `BV`, `IBV` y `NBV` pasan a la variante ZENER del motor. Antes solo se avisaba, y el diodo no rompía.
+  - Vz es el `xbv` que ajusta ngspice para que por la ruptura pasen IBV en −BV. Iz = IS y nz = NBV, que por defecto vale N.
+  - Va después del escalado con `.temp`.
+  - Hallazgo medido: ngspice 42 no escala IBV con `AREA`. Con IBV·AREA, la ruptura difería 28 mV con AREA = 3.
+  - Si IBV < IS·BV/Vt, la ruptura empieza en BV, como en ngspice.
+  - Se rechazan BV, IBV o NBV ≤ 0.
+  - El importador de LTspice sigue marcando BV como aproximado: su semántica no se ha contrastado con LTspice.
+  - Exportación del zéner hecho en el editor, sin tarjeta original. Antes perdía la ruptura en silencio (`IS N` y nada más).
+    - Ahora escribe BV, IBV = 1 mA y NBV equivalentes, con xbv = Vz − nz·Vt·ln(Iz/Is).
+    - 4 casos simulan en ngspice igual que en el motor (< 10⁻⁵ V).
+    - Si no hay equivalente, se avisa.
+  - El fotodiodo exportado avisa de que la tarjeta no lleva la fotocorriente Iph.
+  - Evidencia (`tests/test_circuits_spice_ruptura_diodo.py`):
+    - 9 circuitos coinciden con ngspice a < 10⁻⁵ V: en ruptura, en la rodilla, con NBV y N, con AREA, a 100 °C, con IBV mínima, con RS, en directa, y con IBV del orden de IS·BV/Vt.
+    - Las 3 mutaciones fallan de 1 a 7 pruebas. La del término −xbv/Vt solo se nota en el último caso.
+- MOS de nivel 1 importado de SPICE: `LD` (`L_ef = L − 2·LD` en `Kp`), `RD`/`RS` y, si faltan, `RSH·NRD`/`RSH·NRS` (con los cuadrados de la instancia, 1 por defecto). Las resistencias entran en serie con nodos internos.
+  - Antes, de todos ellos se avisaba de que cambiaban el punto de trabajo, y no se modelaban.
+  - `WD` pasa a «sin efecto en continua»: medido con ngspice 42, el nivel 1 no lo usa (V(d) idéntico).
+  - Se rechazan `L − 2·LD ≤ 0` y las resistencias negativas.
+  - Evidencia (`tests/test_circuits_spice_mos_parasitas.py`):
+    - 7 circuitos coinciden con ngspice a < 10⁻⁵ V. Cada parámetro mueve V(d) entre 57 y 295 mV en ngspice.
+    - 3 mutaciones fallan de 2 a 5 pruebas.
+  - `test_circuits_ci5_cierre.py`: el aviso de «cambia el punto de trabajo» se comprueba ahora con `RBM`, porque VAF ya se modela.
+- La importación SPICE aplica `.temp` a diodos, BJT y MOS de nivel 1. Antes iba a `ignoradas` y todo se simulaba a 27 °C.
+  - Con T ≠ TNOM, se escalan como ngspice (`TLEV = 0`):
+    - Vt = kT/q;
+    - en el diodo, Is·exp((T/Tn − 1)·EG/(N·Vt) + (XTI/N)·ln(T/Tn));
+    - en el BJT, Is·e^f, β·(T/Tn)^XTB y las fugas ISE·e^(f/NE)/b e ISC·e^(f/NC)/b;
+    - en el MOS, KP·(T/Tn)^−1,5, y PHI(T) y VTO(T) con Eg(T), como `mos1temp.c`. Las uniones de sustrato no se modelan, y se avisa.
+  - EG, XTI, XTB y TNOM salen de la tarjeta, con los defectos de ngspice.
+  - Fallos cerrados:
+    - un JFET con VTOTC o BETATCE ≠ 0 también entra sin parámetros; sin ellos no cambia, como en ngspice;
+    - varias temperaturas o un barrido van a `ignoradas`.
+  - Evidencia (`tests/test_circuits_spice_temperatura.py`):
+    - 5 circuitos (diodo, diodo con EG/XTI/TNOM/AREA, NPN, NPN con XTB/ISE/VAF/IKF y PNP) coinciden con ngspice 42 a −40, 0, 85 y 150 °C, a < 10⁻⁵ V.
+    - 3 MOS (NMOS, NMOS con cuerpo y TNOM = 30 °C, PMOS con cuerpo) coinciden con ngspice a −40, 85 y 150 °C cuando se anula la fuga de las uniones de sustrato (`IS=1e-30`).
+    - Con la IS por defecto, a 150 °C difiere ~2·10⁻⁵ V. Es la fuga de nA de la unión drenador-sustrato, que el motor no modela; quitándola, la diferencia baja a ~10⁻⁸ V.
+    - 7 mutaciones fallan de 4 a 10 pruebas.
+  - BERKELEY-105-03/04 siguen «no soportado», ahora por la respuesta cualitativa y la polarización reconstruida.
+- Gummel-Poon de continua opcional en el BJT del OP no lineal (`mna/bjt.py`). Antes solo había Ebers-Moll.
+  - Parámetros nuevos, todos opcionales: `Vaf`, `Var` (Early directo e inverso), `Ikf`, `Ikr` (alta inyección), `Ise`/`Ne` y `Isc`/`Nc` (fugas de base). Cada fuga va en pareja con su idealidad.
+  - Las ecuaciones son las de SPICE: q1 = 1/(1 − V_BC/Vaf − V_BE/Var), q2 = IF/Ikf + IR/Ikr, qb = q1(1 + √(1 + 4q2))/2, I_CT = (IF − IR)/qb, más las fugas en IB e IC.
+  - Sin ninguno de esos parámetros, el camino de código es el de siempre.
+  - Qué falta: la resistencia de base modulada (`IRB`, `RBM`), que sigue avisando.
+  - Las tarjetas `.MODEL` se traducen al motor:
+    - `VAF`/`VA`, `VAR`/`VB`, `IKF`/`IK`, `IKR`, `ISE`/`NE` e `ISC`/`NC`. Un `0` significa infinito o sin fuga, como en ngspice.
+    - Si falta la idealidad, toma los defectos de ngspice: NE = 1,5 y NC = 2.
+    - `IKF`, `IKR`, `ISE` e `ISC` escalan con `AREA`.
+    - Se rechazan los valores negativos y los alias con valores distintos.
+    - La exportación escribe todos estos parámetros.
+  - DRC y el esquema de serialización los admiten.
+  - Las sensibilidades con cualquiera de ellos se rechazan (fallo cerrado): sus derivadas son las de Ebers-Moll.
+  - `sim_op.dispositivos` saca `gm`, `rπ` y `ro` del jacobiano. Con V_CE fija, gm = I_C/V_t − I_C/(V_A + V_CB); sin `Vaf`, `ro` sigue siendo infinita.
+  - Evidencia (`tests/test_circuits_mna_bjt_early.py`):
+    - 8 circuitos coinciden con ngspice 42 a < 10⁻⁵ V: 4 solo con Early y 4 con Gummel-Poon completo (alta inyección con `AREA`, saturación con ISC, PNP con alias), en importación y en exportación.
+    - El jacobiano coincide con las diferencias finitas en activa, saturación y corte, también con todos los parámetros.
+    - Se cumplen KCL, el límite `Vaf → ∞`, la pendiente de alta inyección (2V_t por década) y la de la fuga (N_E·V_t por década).
+    - 8 mutaciones fallan de 3 a 11 pruebas.
+    - Pequeña señal: un emisor común con Gummel-Poon coincide con ngspice `.ac` a 100 Hz, 1 kHz y 100 kHz (< 10⁻⁵ relativo), y sin `VAF` la ganancia cambia más de un 1 %.
+      - Como en `sim_op`, `solve_small_signal_ac` toma ya `g_m` y `r_pi` del jacobiano cuando hay parámetros de Gummel-Poon; antes daba gF y Bf/gF.
+  - Sin ejercicio oficial que lo valide, y sin Early en el BJT a tramos.
+- Más piezas de dispositivos, todas con segundo camino en el sello:
+  - `calc_mos_estructura(…, phi_p, qox)`: φp dado por el enunciado y carga fija del óxido (`VFB − Q_ox/C_ox`). MIT-612-05 i y ii coinciden: −0,66 y −0,83 V; antes el ii quedaba fuera.
+  - Nueva `calc_potencial_equilibrio(nd, na, ni, vt | phi_decada)` (`CI-CALC-potencial-equilibrio`): φ con el dopado neto. MIT-612-01 vi coincide (−0,36 V).
+  - Nueva `etapas.calc_bjt_desde_gm(gm, vt, beta, va)` (`CI-CALC-bjt-desde-gm`): la inversa de `calc_bjt_modelos`. BERKELEY-105-09 pasa de parcial a **coincide**.
+  - `calc_espejo(…, vbe)`: el efecto Early entra en la corriente (ρ = (1 + V_CE/V_A)/(1 + V_BE/V_A)), y nueva salida `cambio_relativo` con signo.
+    - BERKELEY-105-06 tiene por fin prueba con su id.
+    - BERKELEY-105-07 sigue sin soporte: su 6,6 % desprecia el Early de la referencia y usa una V_CE de la solución.
+  - Nueva prueba de regla 11: `tests/test_circuits_berkeley_105_oficial.py`. Una mutación de cada pieza hace fallar de 1 a 3 pruebas.
+- `calc_bjt_gummel(…, anchuras="metalurgicas", ndc, vbc, eps_s)`: las anchuras pueden ser metalúrgicas.
+  - Resta las zonas de vaciamiento de las uniones BE (a `vbe`) y BC (a `vbc`, con `ndc`).
+  - Como esas zonas dependen de los dopados buscados, se resuelve por punto fijo. Es un error, nunca un número, si no converge, si la base queda perforada o si una unión sale del vaciamiento.
+  - Unicidad del punto fijo: no demostrada.
+  - Salidas nuevas: `wB_eff`, `wE_eff`, `xpB_BE`, `xnE_BE`, `xpB_BC` e `iteraciones`.
+  - Segundo camino, además del de antes: `calc_pn_potenciales` en la unión BC, y neutralidad y caída de Poisson en la BE.
+  - Por defecto sigue tratando las anchuras como efectivas (MIT-612-07 sin cambios).
+- `calc_barra_iluminada_contactos(…, s | s_izq, s_der)`: recombinación superficial S en cada extremo, sea 0, finita o «inf». Salidas nuevas: `R_sup_izq`, `R_sup_der` y el exceso en los bordes.
+  - Segundo camino: diferencias finitas con contornos de Robin por nodo fantasma.
+  - Por defecto, los dos contactos óhmicos (EHU-SEM-09 sin cambios).
+  - Unitarias: frente a la forma cerrada simétrica, límites S → 0 y S → ∞, monotonía, espejo asimétrico y balance.
+- Corregido el sello de `calc_pn_potenciales`. Comparaba φ(0) visto desde el lado p con φ(0) − V_inv, y salía «difiere» con cualquier inversa (V_inv > 0) aunque los valores eran correctos. Los valores no cambian. Regresión en `tests/test_circuits_dispositivos_inversos.py`.
+- Mutaciones de las tres cosas anteriores (vaciamiento BC en el lado equivocado, olvidar `x_p(BC)`, signo del contorno, flujo con el borde equivocado): fallan de 1 a 6 pruebas cada una.
+- Nuevas `calc_dispositivos_fisica.calc_zener_diseno(vz, iz_min, iz_max, v, il)` (`CI-CALC-zener-diseno`) y `calc_barra_iluminada_contactos(g, a, tau, d | mu+vt, area, x)` (`CI-CALC-barra-iluminada-contactos`).
+  - `calc_zener_diseno`: `R` para regular en vacío, `I_L,max` y los márgenes de la alimentación. Segundo camino: el zéner a tramos.
+  - `calc_barra_iluminada_contactos`: continuidad con generación uniforme y contactos óhmicos (`S = ∞`), con el perfil `Gτ[1 − cosh(x/L)/cosh(a/L)]`, `R_vol` y `R_sup`.
+    - Segundo camino: diferencias finitas con al menos 20 nodos por L.
+    - Si hicieran falta más de 400 000 nodos, el sello queda en «difiere» con el motivo: falla cerrado.
+  - EHU-SEM-09 y EHU-DIO-10 pasan de no soportado a **coincide**. La solución de SEM-09 rotula pares/cm²·s, pero sus cifras son totales en pares/s.
+- Nueva `calc_dispositivos.calc_portadores_ionizacion(nd, na, ni, ionizacion, ionizacion_a)` (`CI-CALC-portadores-ionizacion`): `n` y `p` con la fracción ionizada (`"99 %"` o `"0.99"`) y la `ni` de la temperatura como datos.
+  - Neutralidad exacta, con el minoritario sin cancelación; admite `ni = 0`.
+  - Segundo camino: bisección logarítmica.
+  - EHU-SEM-02 pasa de parcial a **discrepa** en una celda de 20: n a 251 K, 0,005444 frente a 0,0055; la solución parece repetir la fila del 99 %.
+- Nueva `calc_dispositivos_fisica.calc_fotorresistencia(L, A, ni, mu_n, mu_p, tau0, G, t | t_sobre_tau, q)` (`CI-CALC-fotorresistencia`): barra intrínseca con recombinación SRH de nivel centrado.
+  - `τ = 2τ0`, exacta a cualquier inyección en el intrínseco, más el exceso, `R` a oscuras, iluminada y tras apagar la luz.
+  - Segundo camino: RK4 con la U completa. Una mutación de `τ` hace fallar 7 pruebas.
+  - EHU-SEM-06 pasa de parcial a **coincide**; el apartado a, simbólico, se excluye.
+- Nueva `calc_dispositivos_fisica.calc_bjt_gummel(ic, ib, vbe, ae, we, wb, de, dh, tau_min, ni, vt, q)` (`CI-CALC-bjt-gummel`): problema inverso del npn de base corta.
+  - De `iC` e `iB` del diagrama de Gummel saca `βF`, `δB` (0 con τ = ∞), `δE`, `r = wE·NDE/(wB·NAB)`, `NAB` y `NDE`.
+  - Segundo camino: `calc_bjt_base_corta` hacia delante con esos dopados.
+  - Unitarias: ida y vuelta desde dopados conocidos, recombinación en base, rechazos. Una mutación de `NDE` hace fallar 7 pruebas.
+  - MIT-612-07 pasa de no soportado a **coincide**.
+- Regla 11 de EHU_DE (`tests/test_circuits_ehu_de_oficial.py`): EHU-SEM-01, EHU-DIO-01, EHU-DIO-02 y EHU-DIO-12 constaban como «coincide» sin ninguna prueba con su id. Ahora la tienen, y siguen coincidiendo.
+  - EHU-DIO-02b se resuelve a **coincide**: el catálogo decía «no soportado» y la revisión `EHU_DE_2`, «coincide».
+  - EHU-DIO-05 pasa de parcial a **coincide**.
+  - SEM-02 (fila de 300 K) y FET-05 (punto Q) tienen prueba de su parte coincidente y siguen parciales.
+  - Para que el test no derive entradas:
+    - `calc_is_diodo` admite `tau_n`/`tau_p` en lugar de `Ln`/`Lp` (`L = √(Dτ)`) y da `fraccion_electrones`; a `V = 0` ya no divide por cero en el sello.
+    - `calc_union_perfil` admite `ni2=` («6e26 cm-6»).
+  - La tolerancia de SEM-02 pasa de 0,1 % a 0,5 % (3 cifras impresas): con 0,1 %, `n` fallaba por poco (+0,10 %).
+- Nueva `calc_dispositivos_fisica.calc_bjt_componentes(tipo, NE, NB, NC, wE, wB, wC, DE, DB, DC, LE, LB, LC, ni, vt, v_eb)` (`CI-CALC-bjt-componentes`): BJT npn o pnp con regiones de anchura finita (coth, sinh y cosh exactos, sin elegir «corta» o «larga»).
+  - Da `γ`, `α_T`, `α`, `β`, `I_C0` (minoritarios del colector en inversa fuerte), `I_CBO` de Ebers–Moll y, con `v_eb`, las componentes y las corrientes de terminal por unidad de área (positivas entrando).
+  - Segundo camino: perfil de la base por diferencias finitas (4000 nodos). Unitarias: identidades, espejo npn/pnp, límite de regiones cortas frente a `calc_bjt_base_corta` (oráculo independiente), base larga y rechazos. Una mutación de `α_T` hace fallar 6 pruebas.
+  - Regla 11: EHU-BJT-06 pasa de no soportado a **discrepa** en `β` (179,75 frente a 180,94); `γ`, `α_T`, `α` e `I_C0` coinciden.
+- Más calculadoras de dispositivos, todas con segundo camino en el sello. Regla 11 en `tests/test_circuits_dispositivos_inversos_oficial.py`; unitarias en `tests/test_circuits_dispositivos_inversos.py` (datos sintéticos de parámetros conocidos, ida y vuelta con la calculadora directa, límites y rechazos).
+  - `calc_exceso_portadores(g, tau, t, nd, na, ni)`: exceso estacionario `G·τ` y su decaimiento `G·τ·e^(−t/τ)`, con aviso de alta inyección. EHU-SEM-03 pasa de no soportado a **coincide**.
+  - `calc_diodo_ajuste(i1, v1, i2, v2, vt)`: `m` e `I0` por dos puntos (con el «−1», por bisección) y la recta `Vγ`, `Rf`. EHU-DIO-13 pasa de no soportado a **discrepa** en `I0` (el motor da 142 pA y la solución, 100 pA); `m`, `Vγ` y `Rf` coinciden.
+  - `calc_jfet_diseno(idss, vp, vdd, vd, id_ | fraccion_idss)`: diseño de la autopolarización (`VGS`, `RS`, `RD`). EHU-FET-01 pasa de no soportado a **discrepa** en `RS` (312,4 frente a 320 Ω; la solución parece leer `VGS` de la gráfica). `RD` coincide y `RG` se excluye.
+  - `calc_mos_canal` admite `mu=None` (solo cargas, sin `ID`) y `vds_sat` en lugar de `vgs` (`VGS = Vt + VDS,sat`), y da las cargas con signo (`qN0`, `qNL`, también en C/cm²). MIT-612-14 pasa de no soportado a **coincide**.
+  - `calc_dispositivos._num` (lo usan todas las calculadoras de dispositivos) admite unidades compuestas de enunciado: `cm^-3`, `F/cm`, `cm^2/(V*s)`, `C/cm^2`, `cm^2/s`, `cm^-3s^-1`… Una unidad que no está en la tabla sigue siendo un error.
+- Nueva calculadora `calc_dispositivos.calc_dopado_desde_resistividad(rho | sigma, tipo, mu_n, mu_p, ni, t, q)` (`CI-CALC-dopado-inverso`): de la resistividad o la conductividad a `n`, `p` y el dopado neto.
+  - Exacta: cuadrática `σ = q(nμn + pμp)` con `np = ni²`, raíz mayoritaria.
+  - Acepta las unidades de los enunciados (`Ω·cm`, `cm^-3`, `cm^2/(V*s)`), con una tabla cerrada: una unidad desconocida se rechaza. Admite la `q` del enunciado. Da también los resultados en cm⁻³.
+  - Rechaza una σ por debajo de la del intrínseco. `cota_minoritarios` dice cuánto pesan los minoritarios.
+  - Segundo camino: σ directa desde las concentraciones y la acción de masas.
+  - Regla 11 (`tests/test_circuits_dopado_inverso_oficial.py`): MIT-612-04 pasa de no soportado a **coincide**. EHU-SEM-04 pasa de no soportado a **parcial**: `n0` y `p0` coinciden; `μp`, leída de gráficas, sigue sin soporte.
+  - Unitarias en `tests/test_circuits_dopado_inverso.py`: ida y vuelta con `calc_semiconductor`, tipo p, frontera del intrínseco, unidades y rechazos.
+- `solve_piecewise_bjt` resuelve el estado con lazos formados solo por fuentes de tensión con KVL compatible: dos BJT saturados en paralelo C-E, diodos iguales ON en paralelo, o un diodo en paralelo con una fuente del mismo valor.
+  - Las tensiones salen exactas del circuito sin la fuente que cierra el lazo. La corriente de esa fuente es libre: se comprueba con una fuente de 1 A que no mueve ninguna tensión, y cada condición del estado es afín en ella.
+  - El intervalo de repartos válidos es exacto: `SolucionTramosBJT.reparto_indeterminado`, más `otros_repartos` para los otros estados consistentes. Esas corrientes no se dan como número: `corriente()` y `potencia_absorbida()` lanzan `ModeloInconsistente`.
+  - Con KVL contradictoria, el estado se refuta.
+  - Se tratan hasta `TOPE_LAZOS = 4` lazos a la vez (tres diodos o tres BJT en paralelo). El rango exacto de cada corriente sale por eliminación de Fourier–Motzkin en `Fraction`.
+  - Con más lazos, o con fuentes controladas en el lazo, el estado va a `sin_resolver` y no se refuta.
+  - Contraste independiente: frente a `scipy.optimize.linprog` en 150 poliedros aleatorios (tolerancia 1e-7).
+- `SolucionTramosBJT.otros_estados` lista los otros estados consistentes. En paralelo, los extremos del reparto (un elemento en la frontera de otro estado) aparecen como alternativas.
+- Antes el estado se descartaba siempre (en un NOR RTL de dos BJT, `ModeloInconsistente`). Pruebas en `tests/test_circuits_tramos_bjt.py`, con valores deducidos a mano; ningún ejercicio oficial lo usa.
+- `tests/test_circuits_mos_vaciamiento.py` ya no fija la precisión `Decimal` global: dejaba `prec = 50` en el proceso.
+- Las cuatro transcripciones oficiales de tramos llevan la marca `local-only` de §19.1.
+- **Activa inversa** del BJT a tramos, solo si `ModeloBJTTramos(beta_r=…)`: cuarto estado `INVERSA` con `V_BC = V_BC,on` e `I_C = −(β_R + 1)·I_B`.
+  - Exige `I_B ≥ 0` y `V_BE ≤ V_BE,sat`. Para que las regiones encajen, con `beta_r` la saturación admite la saturación inversa: `I_C ≥ −(β_R + 1)·I_B`.
+  - Sin `beta_r` todo sigue igual (falla cerrado si hace falta la inversa).
+  - Lo usan `solve_piecewise_bjt`, `caracteristica_bjt`, `fan_out` y `despeja_fuentes` (`estados_bjt`).
+  - Pruebas a mano: NPN y PNP espejo, barrido de 81 puntos sin huecos ni solapes, característica con sus dos rupturas. **No hay ningún ejercicio oficial transcrito con activa inversa**: sin validación de regla 11.
+
+## 2026-12-09 — Circuitos: problemas inversos con elementos a tramos (`inverso_tramos`)
+
+- Nuevo `academic_core.domain.circuits.circuits.inverso_tramos`.
+- `despeja_fuentes(circuito, modelos, incognitas, medidas)`: fuentes V o I desconocidas a partir de `Medida.tension` y `Medida.corriente`.
+  - Exacto: enumera los estados de diodos y BJT a tramos, plantea el sistema afín de cada estado con `k + 1` resoluciones del MNA exacto y lo resuelve por eliminación gaussiana en `Fraction`.
+  - Un estado con rango insuficiente es **indeterminado**: se avisa y no se elige solución. Si las medidas sobrantes no cuadran, el estado queda refutado.
+  - Devuelve todas las soluciones consistentes. Segundo camino: nueva resolución con las fuentes despejadas.
+  - Un valor que no es decimal finito entra redondeado a 28 cifras y se comprueba con una tolerancia de 1e-20.
+- `identifica_parametros(circuito, modelos, fuente, salida, desde, hasta, incognitas, objetivos)`:
+  - Incógnitas: campos del modelo a tramos, o el valor de una R o fuente.
+  - Objetivos: niveles lógicos de la característica, o relaciones entre ellos.
+  - Método: Newton con jacobiano por diferencias sobre la característica exacta, y después la fracción sencilla que anula exactamente los residuos. Sin ella, se acepta un residuo ≤ 1e-9; con más, se rechaza.
+  - Da una solución, sin prueba de unicidad (`unicidad_probada = False`).
+- Defecto corregido en `tramos_bjt.niveles_logicos`: si la transición no empezaba en VOH o no acababa en VOL, escapaba un `StopIteration`. Ahora lanza `EntradaInvalida`.
+- Regla 11: `tests/test_circuits_inverso_oficial.py`. UMA-12 pasa de no soportado a **parcial**: coinciden exactas 8 magnitudes (niveles, NM, `VBEon = 0.622 V`, `VCEsat = 0.1 V`, `β = 50`); `RC` por `PCC = 3 mW` sigue no soportado.
+- `SolucionTramosBJT.balance_potencias()`: potencia absorbida por cada elemento, consumida y aportada en total, y qué elementos aportan o consumen.
+- Figuras de UMA-DE3-01, 02, 08, 09 y 11 transcritas del PDF aportado por el usuario (`redes/`).
+  - **Coinciden**: DE3-01, 08 y 09.
+  - **Discrepan** en una cifra impresa: DE3-02 (`VBEon` 0.662 frente a `VIL` = 0.622) y DE3-11 (`P(vi)` 9.9 µW por una resta mal hecha en la solución; el motor da 10.8 µW). Las dos van como `xfail` estricto.
+  - **No soportado**: el fan-out de DE3-02.
+- `tramos_bjt.consumo_estatico`: potencia de la alimentación con la entrada a VOL y a VOH (la definición de PCC de las soluciones de la UMA). UMA-11 `PCC = 12 mW` pasa a **coincide**.
+- `identifica_parametros`: objetivos `consumo_entrada_alta` y `consumo_entrada_baja` (con `alimentacion=`), e `Incognita(…, proporcionales=(…))`, para R que conservan su cociente. UMA-12 (c), `RC = 2.9 kΩ`, pasa a **coincide**, y UMA-12 entero coincide.
+- `tramos_bjt.fan_out`: máximo número de puertas idénticas en la salida, sin que la alta baje de VIH ni la baja suba de VIL.
+  - Exacto, con búsqueda doblando y por bisección. Las copias se enumeran todas en el mismo estado: es un límite declarado.
+  - El fan-out de UMA-DE3-02, `n = 36`, coincide.
+- Nueva prueba de regla 11, `tests/test_circuits_tramos_potencias_oficial.py`: UMA-09 (potencias con `balance_potencias`) y UMA-DE3-05 (corrientes de rama y potencias del BJT saturado). Las dos pasan de parcial a **coincide**. `RB2 = 2/3 kΩ` en `UMA-DE3-05.net` va ahora como `{2k/3}`.
+- `despeja_fuentes` (alias general `despeja`) despeja también resistencias. Cada R incógnita se sustituye por una fuente de corriente incógnita, de modo que el sistema sigue siendo lineal, y luego `R = V/I`. Con `I = 0` el estado es indeterminado; con `R ≤ 0`, refutado. `SolucionInversa.circuito` es el circuito con los valores despejados. UMA-DE3-07 pasa a **coincide** (`Rx = 1 kΩ`; Thévenin y Norton sobre esa `Rx`); su netlist lleva ahora un marcador de 1 Ω en lugar de la cifra oficial.
+- `tramos_bjt.caracteristica_bjt` admite MOS que se pueden apartar: sus D/S/B solo tocan masa, nodos fijados por una fuente ideal a masa o nodos propios de los MOS, y la salida no es uno de ellos. La puerta de nivel 1 no lleva corriente en DC, así que no cambian ninguna tensión del resto. La característica se calcula exacta sin ellos (`mos_apartados`), y cada tramo se contrasta en su punto medio con el circuito completo (OP no lineal, tolerancia 1e-15; `contraste_mos`). Un tramo que el OP no resuelve queda «sin contrastar» (`sin_contrastar_mos`); una discrepancia resuelta es un error. Si no se pueden apartar, se rechaza como antes. UMA-DE3-06 (b), `Vi < 0.8 V`, pasa de no soportado a **coincide**, y DE3-06 entero coincide (el tramo `[4/5, 5/6]` queda sin contrastar con los MOS). Unitarias en `tests/test_circuits_mos_vaciamiento.py`: misma característica con y sin dos inversores CMOS en cascada, y tres rechazos.
+- `tramos_bjt.tabla_verdad(circuito, modelos, entradas, salida, bajo, alto, umbral=None)`: tabla de verdad y nombre de la función lógica (BUFFER, NOT, AND, OR, NAND, NOR, XOR, XNOR).
+  - La salida se lee en lógica positiva. Sin umbral, debe tomar exactamente dos niveles (a menos de 1e-6 V dentro de cada uno) y el más alto es el 1: es el criterio de las soluciones de la UMA. Con `umbral`, 1 si `V ≥ umbral`.
+  - Una fila con otro estado consistente que da otro bit, o con soluciones del OP no lineal que no se pueden mirar, es ambigua, y entonces no se nombra la función. Para eso `SolucionTramosBJT.otras_tensiones` guarda las tensiones de los otros estados consistentes.
+  - UMA-16 y 18 (función **NOR**) pasan de parcial a **coincide** (`CATALOGO_FUNCION` en `tests/test_circuits_mos_tramos_oficial.py`).
+  - Unitarias en `tests/test_circuits_tramos_bjt.py`: NOT y NOR RTL contra la fórmula cerrada, AND de diodos con dos y tres entradas, un nivel, tres niveles, umbral dado, una función sin nombre y rechazos.
+  - Límite anotado con prueba: dos BJT saturados en paralelo (C-E) dejan el MNA singular y se falla cerrado (tratado el 2026-12-10, ver arriba).
+- `tramos_bjt.intervalos_regiones(circuito, modelos, fuente, desde, hasta, pedido)`: intervalos de la entrada en que unos MOS están en una región dada (o diodos y BJT en un estado).
+  - Método numérico: 200 muestras y bisección de cada frontera hasta 1e-9. Devuelve un corchete por frontera; `soluciones_interiores()` resuelve el circuito en los puntos interiores.
+  - No exhaustivo: un intervalo más estrecho que el paso puede perderse. Falla cerrado con estados sin resolver o alternativas en las muestras. En la bisección, un punto sin resolver no cuenta como sí ni como no, y el corchete se queda ancho y declarado (`fronteras_anchas`).
+  - UMA-03 y UMA-05 no tenían prueba de regla 11; ahora la tienen en `tests/test_circuits_mos_tramos_oficial.py` y pasan de parcial a **coincide**. En UMA-03 (a) la frontera inferior queda en un corchete de ~5e-8 que contiene 2.5. (b) se resuelve en los puntos del motor.
+  - Unitarias en `tests/test_circuits_mos_vaciamiento.py`: NMOS con carga frente a la frontera cerrada √11, diferencial frente a `caracteristica_bjt` y rechazos.
+- DE3-10: con el PDF se confirmó que `P(MN) = 3.44 mW` es un error aritmético de la solución (`0.88 V × 0.491 mA` = 0.432 mW).
+- Unitarias: `tests/test_circuits_inverso_tramos.py` (23; despeje de R con fórmula cerrada, R no positiva o indeterminada y R con diodo; además: consumo estático, R proporcional y fan-out 34 y 0 frente a sus fórmulas cerradas). Comprueban fórmulas cerradas (lineal, diodo y RTL), un diferencial contra `solve_piecewise_bjt`, la invariancia a la escala de RC/RBB, los casos indeterminado, incompatible y no exacto, los rechazos, la regresión de `niveles_logicos` y el balance de potencias.
+- No demuestra: unicidad de la identificación, ni el despeje con MOS o de parámetros que no sean fuentes (`despeja_fuentes` no los admite).
+
+## 2026-12-08 — Circuitos: MOS de vaciamiento y MOS junto a diodos/BJT a tramos
+
+- Nivel 1 (`mna.mosfet`): `Vto` es el umbral normalizado a la polaridad y admite cualquier signo; `Vto ≤ 0` es un MOS de vaciamiento. Antes se exigía `Vto > 0`. El EKV sigue exigiendo `Vto > 0`. El registro de parámetros de barrido (`analysis.py`) admite `Vto` finito.
+- SPICE: el importador lleva `Vto = VTO` (NMOS) o `−VTO` (PMOS), que es `|VTO|` en los de acumulación como antes, y ya no rechaza el vaciamiento; la exportación conserva el signo, incluida la ruta de expresiones.
+- `mos_componente.componente_mos`: `vaciamiento=True`. Un NMOS con `vt` negativo sin esa marca se rechaza. Antes se tomaba el módulo y daba, sin aviso, un MOS de acumulación.
+- `tramos_bjt.solve_piecewise_bjt` acepta MOS de nivel 1 en el circuito, también sin diodos ni BJT. Enumera diodos y BJT y resuelve cada estado con el OP no lineal de CI-6. Ese camino no es exacto: las holguras usan una tolerancia de 1e-15. Los estados que el OP no resuelve van a `sin_resolver`; no cuentan como refutados ni como confirmados. Un lazo de fuentes de tensión se refuta por estructura. Nuevas lecturas: `mos` y `no_lineal`. `caracteristica_bjt` rechaza circuitos con MOS.
+- Verificador del OP no lineal de CI-6 (`sim_op`): admite la fuente controlada F en el KCL y el balance de potencias. La usa el BJT en activa cuando el circuito tiene MOS.
+- Regla 11: `tests/test_circuits_mos_tramos_oficial.py`. Coinciden 40 magnitudes de UMA-02, 08, 14, 16, 18, 19 y DE3-04, 06, 10 y 12; UMA-14, además, frente a su forma cerrada `3 − √7`.
+  - 2 discrepancias en DE3-10 (a), como `xfail` estricto: `IDD` impreso truncado; `P(MN)` impreso igual a la potencia de VDD.
+  - 3 no soportadas: la función lógica en UMA-16 y 18, y el rango del LED en DE3-06 (b).
+  - 1 excluida con motivo.
+- Unitarias: `tests/test_circuits_mos_vaciamiento.py`, con fórmulas cerradas, un diferencial F frente al MNA exacto y ngspice 42 como oráculo (`external`, 4 circuitos, ≤ 1e-5 V). `test_circuits_ci5_cierre.py` y `test_f8k_additional_semiconductors.py` (`test_vto_not_positive` → `test_vto_zero_or_negative_is_depletion`) ya no esperan el rechazo del vaciamiento; comprueban el umbral con signo y que un valor no finito se sigue rechazando.
+- No demuestra: unicidad de las soluciones con MOS, porque las regiones del MOS no se enumeran y Newton da una; tampoco la característica con MOS ni el efecto cuerpo con vaciamiento (no probado).
+
+## 2026-12-08 — Circuitos: BJT a tramos con diodos Vγ (`tramos_bjt`)
+
+- Nuevo `academic_core.domain.circuits.circuits.tramos_bjt`: BJT con el modelo a tramos de los enunciados (`VBEon`, `β`, `VCEsat`, opcionales `VBEsat` y `VBCon`; NPN y PNP), en el mismo circuito que diodos `ModeloDiodo`. Enumera todas las combinaciones de estados (CORTE/ACTIVA/SATURACION; tope de 6 561), resuelve cada una con el MNA exacto y comprueba sus condiciones. Si ninguna cuadra, por ejemplo con activa inversa, que no se modela, lanza `ModeloInconsistente`.
+- `caracteristica_bjt`: característica de transferencia exacta por tramos, contrastada por un segundo camino (nueva resolución en el punto medio de cada tramo); `intervalos_con`, `tramo_de`; `niveles_logicos` (VOH, VOL, VIL, VIH, NML, NMH, NM, TW, LS y `valor_logico`) con el criterio de rupturas, que exige extremos planos y rechaza lo que no es un inversor.
+- Lecturas por elemento: `corriente`, `tension_elemento`, `potencia_entregada`, `corriente_entregada`, `potencia_absorbida`.
+- Regla 11: `tests/test_circuits_tramos_bjt_oficial.py`, 45 magnitudes de UMA-01, 04, 11, 15, 17 y 20 frente a la cifra impresa, con tolerancia de media unidad de la última cifra. Coinciden las 45. `PCC` de UMA-11 queda no soportado, así que UMA-11 es **parcial**. UMA-01, 04, 15, 17 y 20 pasan de «no soportado» a **coincide**.
+- Unitarias: `tests/test_circuits_tramos_bjt.py` (26), contra fórmulas cerradas a mano, el espejo NPN↔PNP, la frontera exacta, la activa inversa (fallo cerrado), el tope y las entradas inválidas.
+- No demuestra: corrección general del modelo, efecto Early, activa inversa, MOS en el mismo circuito, ni la característica fuera del intervalo barrido.
+
+## 2026-12-08 — Circuitos: pasada automática del contrato §2 sobre las 128 viñetas
+
+- Nuevo `docs/labs/CIRCUITS_INVENTARIO_CONTRATO.md`, generado por `tests/circuits_inventario_contrato_logica.py`, con puerta `tests/test_circuits_inventario_contrato.py`.
+- Mide por indicios sintácticos los puntos 11-14, 16 y 19-24 del §2 de `COVERAGE_CATALOG.md` (exacto, fallo cerrado, pasos, segundo camino, calculadora, pruebas, pruebas generativas, integración, documentación, CI, estado).
+- De las 126 viñetas con símbolos: pasos sí 96 / módulo 9 / no 21; segundo camino sí 76 / módulo 15 / tubería de CI-1 6 / no 29; pruebas con semilla o producto 82; integración en UI o aplicación 67; CI 0.
+- Los puntos 4-10, 15, 17 y 18 quedan NO_REVISADO en todas las viñetas (1 280 casillas): exigen leer cada operación.
+- Un «sí» es una coincidencia de patrón, no una revisión; un «no» puede ser un falso negativo.
+
+## 2026-12-08 — Circuitos: inventario ítem a ítem de las familias C-01 a C-13
+
+- Nuevo `docs/labs/CIRCUITS_INVENTARIO_FAMILIAS.md`, generado por `tests/circuits_inventario_familias_logica.py` desde `tests/circuits_inventario_familias_datos.py`.
+  - Cada una de las 128 viñetas de `COVERAGE_CATALOG.md` §4 se enlaza a ítems `CI-*` de la matriz trazable o a símbolos comprobados por AST, con sus ficheros de prueba.
+  - Resultado: 68 `ENLAZADO`, 49 `ENLAZADO_CON_LIMITE`, 9 `PARCIAL`, 0 `SIN_PRUEBA`, 2 `SIN_ENLACE` (C-09 «límites», C-13 «trazabilidad metrológica»).
+- Puerta `tests/test_circuits_inventario_familias.py` (12 pruebas, con mutaciones: viñeta sin clasificar o inventada, id o símbolo inexistente, parcial sin motivo).
+- La matriz trazable excluye esa puerta de su búsqueda de pruebas (`PROPIOS`), como ya hacía con la suya; `CIRCUITS_MATRIX.md` no cambia.
+- Hallazgo: ninguna prueba nombra `transitorio_metricas.energia_almacenada` ni `rf.primitives.admittance_of`; el inventario usa `balance_energia` y `ac.impedance`.
+- Enlazar no demuestra que el ítem esté completo ni que sus pruebas pasen (el generador no ejecuta ninguna).
+- Local: `pytest tests/test_circuits_inventario_familias.py tests/test_circuits_matriz_trazable.py` → 22 passed. CI de GitHub no ejecutada.
+
 ## 2026-12-11 — AerospaceLab: plots en el panel avanzado (38ª capa)
 
 - Dibujo en las páginas con plotter: contorno MoC (pared+eje), deformadas de pórtico/cercha y axisimétrico (amplificadas al 25 % del span) y trayectoria inercial SGP4 (19 puntos/90 min desde las líneas TLE).

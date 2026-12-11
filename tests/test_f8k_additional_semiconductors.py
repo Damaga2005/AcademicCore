@@ -301,10 +301,17 @@ class TestMOSValidation:
         with pytest.raises(InvalidCircuitError):
             extract_mosfet_params(bad)
 
-    def test_vto_not_positive(self):
+    def test_vto_zero_or_negative_is_depletion(self):
+        # 2026-12-08: Level 1 Vto is the polarity-normalised threshold; <= 0 is a
+        # depletion device (before, Vto > 0 was required). Non-finite stays rejected.
         m = mosfet("M1", "d", "g", "s", "b")
+        for v in ("0 V", "-2 V"):
+            pars = dict(m.parameters)
+            pars["Vto"] = Q(v)
+            ok = Component("M1", "M", None, dict(m.pins), parameters=pars)
+            assert extract_mosfet_params(ok).Vto == Q(v).to_base()
         pars = dict(m.parameters)
-        pars["Vto"] = Q("0 V")
+        pars["Vto"] = Quantity(Decimal("Infinity"), Q("1 V").unit)
         bad = Component("M1", "M", None, dict(m.pins), parameters=pars)
         with pytest.raises(InvalidCircuitError):
             extract_mosfet_params(bad)

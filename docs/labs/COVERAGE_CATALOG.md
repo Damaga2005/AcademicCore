@@ -1,6 +1,6 @@
 # Catálogo maestro de cobertura de Laboratorios
 
-Fecha de revisión documental: 2026-10-25 (versión base: 2026-10-01)
+Fecha de revisión documental: 2026-10-25 (versión base: 2026-10-01); familias de Circuitos reconciliadas el 2026-12-08 (§4)
 
 Este documento establece el nivel de exhaustividad obligatorio para los cinco laboratorios de AcademicCore. Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
 
@@ -691,8 +691,17 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 
 # 4. CIRCUITS_LAB
 
+> **Reconciliación del 2026-12-08.** Hasta esta fecha las familias C-01 a C-13 seguían como ESPECIFICADO/PARCIAL/PENDIENTE de la versión base (2026-10-01), aunque `CIRCUITS_LAB.md` §21.2.2 registra fases cerradas desde entonces. Este bloque solo traslada aquí lo que ya consta en §21.2.2 y en los gates; **no se ha ejecutado ninguna suite nueva para esta reconciliación**. Inventario ítem a ítem (2026-12-08): `CIRCUITS_INVENTARIO_FAMILIAS.md`, generado y con puerta (`tests/test_circuits_inventario_familias.py`): de las 128 viñetas, 68 `ENLAZADO`, 49 `ENLAZADO_CON_LIMITE`, 9 `PARCIAL`, 0 `SIN_PRUEBA` y 2 `SIN_ENLACE` (C-09 «límites» y C-13 «trazabilidad metrológica»). Enlazar no es demostrar que el ítem esté completo ni que sus pruebas pasen: el inventario no ejecuta ninguna. Puntos 4 a 24 del contrato del §2: pasada automática por indicios sintácticos en `CIRCUITS_INVENTARIO_CONTRATO.md` (puntos 11-14, 16 y 19-24, con puerta `tests/test_circuits_inventario_contrato.py`); los puntos 4-10, 15, 17 y 18 (casos normales y límite, dominio, hipótesis, métodos, selección, transformaciones, gráfica, tipos de ejercicio y errores típicos) siguen **NO_REVISADO** en todas las viñetas.
+>
+> Reglas aplicadas:
+> - **IMPLEMENTADO_SIN_CERTIFICAR**: la familia cae sobre fases cerradas (CI-1, CI-2, CI-3, CI-5; CI-4 y CI-7 con desviaciones) con código y pruebas locales. No es CERTIFICADO: ninguna fase tiene la CI de GitHub ejecutada y falta el inventario ítem a ítem.
+> - **PARCIAL**: la familia depende sobre todo de fases no cerradas (CI-6, CI-8, CI-9 sin cierre formal, CI-10 y CI-11 sin gate propio, CI-12 parcial).
+> - Ninguna familia de Circuitos está CERTIFICADA.
+> - Validación con soluciones oficiales (regla 11): `CIRCUITS_VALIDACION_OFICIAL.md` (UPC: 51 coinciden, 30 discrepan, 20 parciales; MIT/TU Delft: 92 coinciden, 168 parciales, 11 discrepan, 102 no soportados, recuento del 2026-11-29) y `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (CI-9: 1.ª tanda del 2026-12-07, 12 de 44 coinciden; 2.ª tanda del 2026-12-08, 11 coinciden más 1 revisión de 67 ejecuciones, de las que 11 son revisiones de la 1.ª, y 1 discrepa; el informe no da un total de casos únicos; esos casos están en catálogos markdown, **no** en pruebas de pytest reejecutables).
+> - Suite completa de Circuitos: la última ejecución completa se detuvo al 37 % el 2026-12-07 (`_cierre_2026-12-07/README.md`); no hay recuento completo vigente.
+
 ## C-01 Fundamentos y análisis sistemático
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** CI-1 hecha (2026-10-14): `resolver_dc` con serie/paralelo, Millman, nodal con supernudo, mallas, MNA, superposición y Thévenin/Norton, selector por coste con justificación y segundo camino NODAL↔MNA; CI-0 (contrato, invariantes, banco canónico) completa. Sin comprobar ítem a ítem: supermallas, reciprocidad, Tellegen y transformación de fuentes como operaciones con pasos.
 
 - clasificación del circuito;
 - KCL/KVL;
@@ -709,7 +718,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - selección y justificación de método.
 
 ## C-02 Equivalentes
-**Estado: ESPECIFICADO.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO).** Thévenin/Norton en CI-1; equivalente simbólico serie/paralelo y MNA simbólico con dependientes en CI-2 (olas 8–15, cerrada 2026-10-20). Sin inventario ítem a ítem.
 
 - Thévenin;
 - Norton;
@@ -720,7 +729,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - verificación independiente.
 
 ## C-03 DC y potencia
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Resistivo, divisores, potencia y superposición en CI-1/CI-2 (cerradas); tolerancias (peor caso, RSS, Monte Carlo) en CI-12.3, fase no cerrada.
 
 - resistivo;
 - divisores;
@@ -731,7 +740,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - tolerancias.
 
 ## C-04 AC y fasores
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** RPS con pasos (`fasores.py`) en CI-2, cerrada; diagrama fasorial y corrección del factor de potencia en CI-7 (cerrada con desviaciones el 2026-12-07).
 
 - impedancias;
 - admitancias;
@@ -743,7 +752,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - convenciones RMS/pico.
 
 ## C-05 Transitorios
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** `transitorio.py` y diodos a tramos en CI-2, cerrada; transitorio por trozos de la simulación en CI-6, no cerrada.
 
 - RC;
 - RL;
@@ -757,7 +766,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - energía.
 
 ## C-06 Laplace y funciones de transferencia
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** `laplace.py` y `laplace_circuito.py` (circuito transformado con condiciones iniciales, fracciones parciales, teoremas de valor inicial/final) en CI-2, cerrada. La etiqueta PENDIENTE anterior estaba desfasada.
 
 - H(s);
 - polos/ceros;
@@ -770,7 +779,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - condiciones iniciales.
 
 ## C-07 Dos puertos
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Dos puertos reutilizados en CI-2 (162 pruebas reutilizadas de dos puertos y potencia según su cierre); parámetros S en CI-7. Sin inventario ítem a ítem de conversiones y terminaciones.
 
 - z/y/h/g/ABCD;
 - conversiones;
@@ -781,7 +790,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - reciprocidad/simetría.
 
 ## C-08 Bode, filtros y resonancia
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Bode y síntesis (`bode.py`) en CI-2, cerrada; filtros activos en CI-9 (olas 13–31), sin cierre formal de fase. Se mantiene PARCIAL por lo que declara el texto de abajo.
 
 - forma factorizada;
 - magnitud;
@@ -798,7 +807,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 
 **Ola 31, estado PARCIAL** (`GATE-CIRCUITS-LAB-CI9-31.md`, 2026-10-25): extensión de la lectura exacta al macromodelo `OpAmpReal` (`gbw`/`ro`/`cmrr`), segundo netlist para excursión/slew y muestreo, activado junto a opciones de análisis (`sr`/`vsat`/offset/ruido). Caso manual Sallen-Key n=2: excursión exacta real 1,0101365993 V frente a 0,9999979542 V de diseño; muestra 1,0101088669 V; `sr_real=61555,6152 V/s` frente a `sr_exacto=4398,2297 V/s`. Tres pruebas dirigidas pasan, y dos mutaciones puntuales fueron detectadas. El test del fichero op-amp dio 19 passed antes de los retoques finales de documentación; el conjunto amplio final y CI no se ejecutaron. Esto no certifica el algoritmo ni su cobertura para todas las topologías; C-08 sigue PARCIAL.
 ## C-09 Semiconductores
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Diodos a tramos en CI-2; dispositivos, regiones y punto Q en CI-6/CI-8/CI-9, no cerradas. Carencias medidas con ejercicios reales en `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (diodo con Vγ, BJT a tramos, MOS de vaciamiento, JFET, generación-recombinación, entre otras). La etiqueta PENDIENTE anterior estaba desfasada. Desde 2026-12-08 el BJT a tramos con diodos Vγ tiene motor (`tramos_bjt`) y pasan a coincidir con la solución oficial UMA-01, 04, 15, 17 y 20 (UMA-11 parcial); sigue abierto el efecto Early; la activa inversa se modela desde 2026-12-10 si se da `beta_r` (sin ejercicio oficial que la valide). El mismo día el nivel 1 admite MOS de vaciamiento (Vto ≤ 0) y `tramos_bjt` resuelve MOS junto a diodos y BJT a tramos por el OP no lineal (no exacto): coinciden UMA-02, 08, 14, 19, DE3-04 y DE3-12; UMA-16, 18 y DE3-06 quedan parciales y DE3-10 discrepa en dos cifras. Con MOS no hay característica por tramos, salvo (desde 2026-12-09) cuando los MOS se pueden apartar sin cambiar el resto (puerta sin corriente): así DE3-06 (b) pasa a coincidir. `tabla_verdad` nombra la función lógica de una puerta: UMA-16 y 18 (NOR) pasan a coincidir. `intervalos_regiones` da intervalos de regiones de MOS por muestreo y bisección (numérico, no exhaustivo): UMA-03 y UMA-05, que no tenían prueba de regla 11, la tienen y coinciden. Desde 2026-12-09 hay problemas inversos (`inverso_tramos`): `despeja_fuentes` (exacto) e `identifica_parametros` (Newton, sin prueba de unicidad). UMA-DE3-01, 05, 07, 08 y 09, UMA-09, 11 y 12 coinciden (`despeja` también despeja R) (con `balance_potencias`, `consumo_estatico` y `fan_out`; este último enumera las cargas en el mismo estado); UMA-DE3-02 y 11 discrepan en una cifra impresa cada uno. Desde 2026-12-10 un lazo de fuentes compatible (p. ej. dos BJT saturados en paralelo) se resuelve con el reparto de corriente como intervalo exacto (hasta 4 lazos, por Fourier–Motzkin); con más, el estado queda sin resolver. El mismo día: `calc_exceso_portadores` (EHU-SEM-03 coincide), `calc_diodo_ajuste` y `calc_jfet_diseno` (EHU-DIO-13 y EHU-FET-01 discrepan en una cifra cada uno) y `calc_mos_canal` sin μ (MIT-612-14 coincide). Desde 2026-12-10 hay calculadora inversa resistividad → dopado (`calc_dopado_desde_resistividad`): MIT-612-04 coincide y EHU-SEM-04 pasa a parcial (μp de gráficas sin soporte). También desde 2026-12-10 `calc_bjt_componentes` da la cadena γ, α_T, α, β, I_C0 con anchuras finitas: EHU-BJT-06 pasa a discrepar solo en β. Los casos EHU_DE dados por coincidentes ya tienen prueba de regla 11 (`tests/test_circuits_ehu_de_oficial.py`); EHU-DIO-02b y EHU-DIO-05 pasan a coincidir. `calc_bjt_gummel` invierte el diagrama de Gummel a dopados: MIT-612-07 coincide. `calc_fotorresistencia`: EHU-SEM-06 coincide. `calc_portadores_ionizacion` (ionización parcial y `ni` dadas): EHU-SEM-02 discrepa en una celda de 20. `calc_zener_diseno` y `calc_barra_iluminada_contactos`: EHU-DIO-10 y EHU-SEM-09 coinciden. `calc_bjt_gummel` admite anchuras metalúrgicas (resta el vaciamiento por punto fijo; unicidad no demostrada) y `calc_barra_iluminada_contactos` admite S finita en cada contacto; ningún ejercicio oficial valida todavía esos dos modos. El sello de `calc_pn_potenciales` con inversa estaba mal (salía «difiere» con valores correctos) y se ha corregido. También: `calc_mos_estructura` con φp dado y `Q_ox` (MIT-612-05 ii coincide), `calc_potencial_equilibrio` con dopado neto (MIT-612-01 vi coincide), `calc_bjt_desde_gm` (BERKELEY-105-09 coincide) y Early en la corriente de `calc_espejo` (sin ejercicio oficial que lo valide). El BJT del OP no lineal admite la parte de continua de Gummel-Poon (`Vaf`, `Var`, `Ikf`, `Ikr`, `Ise`/`Ne`, `Isc`/`Nc`, traducidos de las tarjetas `.MODEL`; `IRB`/`RBM` desde 2026-12-11, ver abajo): coincide con ngspice en 8 circuitos (`tests/test_circuits_mna_bjt_early.py`), sin ejercicio oficial que lo valide; las sensibilidades con esos parámetros se rechazan. La importación SPICE aplica `.temp` a D, Q y MOS de nivel 1 con el escalado de ngspice (Vt, Is con EG/XTI, β con XTB, fugas; KP, PHI y VTO con Eg(T)): coincide con ngspice en 8 circuitos a 3-4 temperaturas (`tests/test_circuits_spice_temperatura.py`; en el MOS, sin la fuga de las uniones de sustrato, que el motor no modela); con JFET con coeficientes térmicos falla cerrado. `calc_jfet_fuente_corriente` da el rango de U_E de una carga de corriente con JFET (saturación, V_DS,max, potencias): UVIGO-DE-02 pasa de no soportado a coincide, y UVIGO-DE-01, 03 y 04 tienen ya prueba de regla 11 (`tests/test_circuits_uvigo_de_oficial.py`). El JFET admite el modelo de Sydney (`B`, `Pb`, de ngspice) y el modo inverso intercambia drenador y fuente; antes la ley cuadrática con VDS < 0 no coincidía con ngspice con λ ≠ 0 ni en saturación inversa. Coincide con ngspice en 17 circuitos (`tests/test_circuits_spice_jfet_sydney.py`), sin ejercicio oficial que lo valide. Desde el mismo día el JFET tiene uniones de puerta (`Is`, `N`, `Vt`; en la importación, IS de ngspice con su Vt medido y su escalado con `.temp`), que coinciden con ngspice en 18 circuitos (`tests/test_circuits_spice_jfet_puerta.py`). El diodo admite `Ikf` (rodilla de alta inyección; IKF/IK de ngspice): coincide con ngspice en 8 circuitos (`tests/test_circuits_spice_diodo_ikf.py`), y `Isr`/`Nr`/`Vj`/`M` (recombinación de ngspice, fórmula identificada en sus barridos): coincide en 8 circuitos y 5 barridos I(V) (`tests/test_circuits_spice_diodo_isr.py`), también con `.temp` (12 casos). Desde 2026-12-11, el canal del JFET con VTOTC/TCV/BETATCE/BEX a otra temperatura (reglas medidas en ngspice; 33 circuitos, `tests/test_circuits_spice_jfet_temperatura.py`) y la región inversa de ngspice en los diodos importados (`RevTail`; `tests/test_circuits_spice_diodo_cola_inversa.py`). También desde 2026-12-11, la resistencia de base modulada del BJT (`Rbm`, `Irb`; RBM/IRB de ngspice) en el punto de trabajo de continua: coincide con ngspice en 11 circuitos (`tests/test_circuits_spice_bjt_rbb.py`), sin ejercicio oficial; el resto de análisis la rechaza (fallo cerrado). Con `.temp`, los coeficientes térmicos de las resistencias en serie (TRS del diodo; TRB, TRC, TRE y TRM del BJT) se aplican desde 2026-12-11 y coinciden con ngspice en 21 casos (`tests/test_circuits_spice_resistencias_temperatura.py`). Las discrepancias con soluciones oficiales tienen auditoría independiente (`tests/test_circuits_discrepancias_oficiales_auditoria.py`): seis cifras oficiales se reproducen con un desliz concreto y EHU-DIO-13 sigue sin explicación. La importación SPICE usa desde 2026-12-10 las constantes de ngspice (CODATA 2014, medidas), que explican el residuo de ~3e-7 V antes atribuido a GMIN. Desde 2026-12-11 la sensibilidad de continua acepta diodos con `Ikf`, `Isr`/`Nr`/`Vj`/`M` y puntos en la cola inversa (`RevTail`), con derivadas analíticas. Coincide con diferencias finitas del motor (8 circuitos, 1e-6 relativa) y de ngspice (6 circuitos, 2e-4 relativa) (`tests/test_circuits_sensibilidad_diodo_ngspice.py`); `RevTail` en sí no tiene derivada (modo) y se rechaza. RD/RS del MOS de nivel 1 y del JFET no tienen coeficientes térmicos en ngspice 42 (medido: «unrecognized parameter… ignored»), así que no hay nada que aplicar. C-09 sigue PARCIAL.
 
 - unión PN;
 - diodo;
@@ -816,7 +825,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - térmica.
 
 ## C-10 Analógico
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Calculadoras analógicas en CI-8 (en curso) y op-amp real, realimentación, osciladores y ruido en CI-9 (sin cierre formal). PLL y diseño inverso de convertidores constan como no soportados en el informe de CI-9.
 
 - amplificadores;
 - etapas;
@@ -832,7 +841,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - ADC/DAC.
 
 ## C-11 RF
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Motor `domain/circuits/rf/` (líneas, Smith, adaptación) bajo CI-10, sin gate propio ni cierre (24 ítems `CI-RF-n` en `CIRCUITS_MATRIX.md`, 16 con límite declarado).
 
 - líneas;
 - impedancia característica;
@@ -849,7 +858,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - potencia.
 
 ## C-12 Energía y tecnología
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** `convertidores.py`, `magneticos.py`, `tecnologia.py` bajo CI-11, sin gate propio ni cierre (26 ítems `CI-PW-n`, 25 con límite declarado).
 
 - fuentes;
 - convertidores;
@@ -863,7 +872,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - magnetismo.
 
 ## C-13 Control y medida
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** GUM con pasos, tipos B, tolerancias y Monte Carlo GUM-S1 en CI-12.3; control en CI-12.1/12.2. CI-12 parcial, sin cierre de fase. Calibración, valores aberrantes y trazabilidad metrológica sin comprobar ítem a ítem.
 
 - GUM;
 - incertidumbre;

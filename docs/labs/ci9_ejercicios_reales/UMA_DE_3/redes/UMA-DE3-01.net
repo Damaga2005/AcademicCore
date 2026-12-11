@@ -1,0 +1,16 @@
+* UMA-DE3-01 - Examen ITIS 06/07 septiembre (Malaga 5-9-2007), problema 1 (PDF p. 99; solucion p. 101)
+* Figura 1 transcrita. Nodos: D (borne + de V1, izquierda), A, B, E (borne + de V2, derecha),
+* C (abajo, comun a V1-, V2-, R2 y R4; se toma como referencia 0).
+* Cada R se escribe de forma que su corriente del pin 1 al 2 sea la flecha de la figura:
+*   I1 (R1) de D a A; I3 (R3) de B a A; I5 (R5) de B a E (la solucion escribe I5 = -I4 - I3);
+*   I6 (R6, rama superior) de E a D (I6 = (V2 - V1)/R6);
+*   I2 (R2) de A a C; I4 (R4) de B a C.
+* V1 y V2 son las INCOGNITAS del enunciado: el valor 0 es solo un marcador (despeja_fuentes lo sustituye).
+V1 d 0 0
+V2 e 0 0
+R1 d a 1k
+R2 a 0 2k
+R3 b a 1k
+R4 b 0 1k
+R5 b e 1k
+R6 e d 1k

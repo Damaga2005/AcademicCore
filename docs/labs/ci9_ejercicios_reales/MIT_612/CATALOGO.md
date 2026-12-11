@@ -55,7 +55,7 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 - Respuesta del motor: p = 1,0000×10¹⁶ cm⁻³; n = 1,0000×10⁴ cm⁻³; σ = 96,13 S/m = 0,9613 S/cm; veredicto «verificado».
 - Tolerancia: 1 % porque la solución oficial imprime 2 cifras significativas (0,96).
 - Estado: coincide
-- Motivo/nota: el apartado vi (φp = −0,36 V) no se cubre: no hay calculadora de potencial a partir de p₀ y `calc_pn_potenciales` parte de los dopados brutos (con NA = 2×10¹⁶ daría −0,378 V, no el −0,36 V del dopado neto).
+- Motivo/nota: desde el 2026-12-10 el apartado vi (φp = −0,36 V) **coincide** con `F.calc_potencial_equilibrio("1e16 cm^-3", "2e16 cm^-3", "1e10 cm^-3", phi_decada="0.06 V")` → −0,3600 V (dopado neto, regla de 60 mV de los enunciados); prueba en `tests/test_circuits_dispositivos_inversos_oficial.py`. Antes no se cubría: no hay calculadora de potencial a partir de p₀ y `calc_pn_potenciales` parte de los dopados brutos (con NA = 2×10¹⁶ daría −0,378 V, no el −0,36 V del dopado neto).
 
 ### MIT-612-02
 - Fuente: MIT6_012F09_exam1_s06.pdf, pág. 8, Problema 3(a) i–ii con NA1 = NA2 = 10¹⁵ cm⁻³ (solución: MIT6_012F09_exam1_s06_sol.pdf, pág. 2)
@@ -99,11 +99,11 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 - Se pide: n₀ y p₀.
 - Respuesta oficial: n₀ = 1/(ρqµe) = 3,9×10¹³ cm⁻³ ≈ 4×10¹³ cm⁻³; p₀ = ni²/n₀ = 2,56×10⁶ cm⁻³.
 - Netlist (transcrito): no aplica.
-- Llamada al motor: no se llama.
-- Respuesta del motor: no se ejecuta.
-- Tolerancia: no aplica.
-- Estado: no soportado
-- Motivo/nota: `calc_semiconductor` va de dopado a resistividad, no al revés; no hay calculadora inversa de ρ (o σ) a dopado. Resolverlo por bisección desde el test sería un caso parcial prohibido por la regla 11.
+- Llamada al motor: `D.calc_dopado_desde_resistividad(rho="100 Ω·cm", tipo="n", mu_n="1600 cm^2/(V*s)", ni="1e10 cm^-3")` (2026-12-10).
+- Respuesta del motor: n₀ = 3,9009·10¹³ cm⁻³; p₀ = 2,5635·10⁶ cm⁻³ (sello verificado).
+- Tolerancia: relativa 1,3 % para n₀ (2 cifras impresas) y 0,5 % para p₀.
+- Estado: coincide
+- Motivo/nota: hasta el 2026-12-10, no soportado (no había calculadora inversa ρ → dopado). `q` no la da el enunciado: se usa la del SI. Prueba: `tests/test_circuits_dopado_inverso_oficial.py`.
 
 ### MIT-612-05
 - Fuente: MIT6_012F09_exam1_s08.pdf, pág. 3, Problema 1(b) i (solución: MIT6_012F09_exam1_s08_sol.pdf, pág. 1)
@@ -119,7 +119,7 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 - Respuesta del motor: VFB = −0,645388 V; φ_F = 0,345388 V; veredicto «verificado».
 - Tolerancia: 3 % porque la solución usa la regla de 60 mV/década (φp = −0,36) y el motor usa kT/q = 0,025 V exacto (φF = 0,3454).
 - Estado: coincide
-- Motivo/nota: el apartado ii (carga de óxido) queda fuera: `calc_mos_estructura` no acepta carga en el óxido, y `calc_vfb` sí la acepta pero exige un dopado de puerta en vez del φm dado.
+- Motivo/nota: desde el 2026-12-10 `calc_mos_estructura` acepta el φp del enunciado (`phi_p="-0.36 V"`) y la carga de óxido (`qox="2e-8 C/cm^2"`): i da −0,66 V y ii −0,8314 V (oficial −0,83), los dos **coinciden** al 0,5 %; prueba en `tests/test_circuits_dispositivos_inversos_oficial.py`. Antes el apartado ii quedaba fuera: `calc_mos_estructura` no acepta carga en el óxido, y `calc_vfb` sí la acepta pero exige un dopado de puerta en vez del φm dado.
 
 ### MIT-612-06
 - Fuente: MIT6_012F09_exam1_s08.pdf, pág. 5, Problema 2(a) i–ii (solución: MIT6_012F09_exam1_s08_sol.pdf, pág. 2)
@@ -145,11 +145,11 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 - Se pide: βF, δB, r, NAB, NDE.
 - Respuesta oficial: βF = 100; δB = 0; r = 50; NAB = 1×10¹⁷ cm⁻³; NDE = 1×10¹⁹ cm⁻³.
 - Netlist (transcrito): no aplica (transistor BJT).
-- Llamada al motor: no se llama.
-- Respuesta del motor: no se ejecuta.
-- Tolerancia: no aplica.
-- Estado: no soportado
-- Motivo/nota: `calc_bjt_base_corta` calcula βF hacia adelante desde NDE/NAB y `beta_objetivo` solo reescala a partir de un dopado ya conocido; no invierte los datos del Gummel plot (iC, iB a vBE) a dopados, y δB no está en su salida. Pasar NAB = 10¹⁷ (la respuesta) como entrada sería el caso especial prohibido; tampoco se hace.
+- Llamada al motor (2026-12-10): `P.calc_bjt_gummel("9.25 mA", "92.5 uA", "0.7 V", "1e-4 cm2", "0.25 um", "0.5 um", "20 cm2/s", "10 cm2/s", tau_min=None, ni="1e10 cm-3", vt="0.025 V")` (`P = calc_dispositivos_fisica`).
+- Respuesta del motor: `βF = 100`, `δB = 0`, `δE = 0,01`, `r = 50`, `NAB = 1,0020·10¹⁷ cm⁻³`, `NDE = 1,0020·10¹⁹ cm⁻³`; sello verificado (`calc_bjt_base_corta` hacia delante con esos dopados da `βF` y la `iC` dada).
+- Tolerancia: relativa 0,5 %; `δB` absoluta 1e-12. La solución no da `q`: con la del SI `NAB`, `NDE` salen +0,20 %.
+- Estado: coincide
+- Motivo/nota: hasta el 2026-12-10, no soportado. Prueba: `tests/test_circuits_dispositivos_inversos_oficial.py`. `VA`, `NDC`, `WC` no intervienen en lo pedido. Nota previa: `calc_bjt_base_corta` calcula βF hacia adelante desde NDE/NAB y `beta_objetivo` solo reescala a partir de un dopado ya conocido; no invierte los datos del Gummel plot (iC, iB a vBE) a dopados, y δB no está en su salida. Pasar NAB = 10¹⁷ (la respuesta) como entrada sería el caso especial prohibido; tampoco se hace.
 
 ### MIT-612-08
 - Fuente: MIT6_012F09_exam2_s06.pdf, pág. 8, Problema 3(a) (solución: MIT6_012F09_exam2_s06_sol.pdf, pág. 2)
@@ -250,15 +250,15 @@ enunciados). Las concentraciones se pasan al motor en m⁻³ (×1e6 desde cm⁻�
 ### MIT-612-14
 - Fuente: MIT6_012F09_exam2_s08.pdf, pág. 6, Problema 2(c) (solución: MIT6_012F09_exam2_s08_sol.pdf, pág. 2)
 - Enunciado: MOSFET n de canal ideal con tox = 10 nm, εox = 3,5×10⁻¹³ F/cm, W = 50 µm, L = 10 µm, IDsat = 10 mA, VDS,sat = 5 V, VT = 1 V. Calcular la carga de inversión por unidad de área en el extremo de fuente y en el de drenador en el punto de polarización A (VDS = 2,5 V, VGS = 6 V).
-- Datos: tox, εox, W, L, IDsat, VDS,sat, VT; punto A con VDS = 2,5 V y VGS = 6 V (VGS es la respuesta del apartado a).
+- Datos: tox, εox, W, L, IDsat, VDS,sat, VT; punto A con VDS = 2,5 V sobre la curva cuyo codo es VDS,sat = 5 V (VGS = 6 V es la respuesta del apartado a: el motor la obtiene como VT + VDS,sat, no se le da).
 - Se pide: qN*(0) y qN*(L).
 - Respuesta oficial: qN*(0) = −1,75×10⁻⁶ C/cm²; qN*(L) = −8,75×10⁻⁷ C/cm².
 - Netlist (transcrito): no aplica.
-- Llamada al motor: no se llama.
-- Respuesta del motor: no se ejecuta.
-- Tolerancia: no aplica.
-- Estado: no soportado
-- Motivo/nota: `calc_mos_canal` (la calculadora de cargas del canal) exige la movilidad µ y el enunciado no la da; no hay calculadora que dé qN* a partir de Cox y VGS/VDS. Se descarta pasar µ de otro problema.
+- Llamada al motor: `P.calc_mos_canal(None, "50 um", "10 um", None, None, "2.5 V", vt="1 V", tox="10 nm", eps_ox="3.5e-13 F/cm", vds_sat="5 V")` (2026-12-10).
+- Respuesta del motor: qN*(0) = −1,75·10⁻⁶ C/cm²; qN*(L) = −8,75·10⁻⁷ C/cm² (sello verificado).
+- Tolerancia: relativa 0,5 %.
+- Estado: coincide
+- Motivo/nota: hasta el 2026-12-10, no soportado (`calc_mos_canal` exigía µ). Ahora admite `mu=None` (solo cargas) y `vds_sat`. Prueba: `tests/test_circuits_dispositivos_inversos_oficial.py`.
 
 ### MIT-612-15
 - Fuente: MIT6_012F09_exam2_s08.pdf, pág. 9, Problema 3(d) (solución: MIT6_012F09_exam2_s08_sol.pdf, pág. 3)

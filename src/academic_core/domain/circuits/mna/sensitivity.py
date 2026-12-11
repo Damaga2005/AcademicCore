@@ -308,39 +308,120 @@ def _exp(ctx, v: Decimal) -> Decimal:
     return r
 
 
-def _diode_partial(field_: str, vd: Decimal, p, ctx) -> Decimal:
-    """``dI/dp`` (partial, ``vd`` fixed) of a diode-kind current."""
-    Is, n, Vt = p.Is, p.n, p.Vt
+def _shockley_partial(field_: str, vd: Decimal, p, ctx) -> Decimal:
+    """``dI/dp`` (``vd`` fixed) of :func:`diode.shockley_current`, every branch it takes.
+
+    2026-12-11: covers the high-injection knee (``Ikf``), the recombination term
+    (``Isr``, ``Nr``, ``Vj``, ``M``) and ngspice's reverse tail (``RevTail``), which
+    were refused before. ``RevTail`` itself is a mode flag, not a continuous parameter.
+    Checked against finite differences of the engine and of ngspice
+    (tests/test_circuits_sensibilidad_diodo_ngspice.py).
+    """
+    if field_ == "RevTail":
+        raise _Undefined("RevTail is a mode flag: no derivative with respect to it")
+    if (field_ == "Ikf" and p.Ikf is None) or (field_ in ("Isr", "Nr", "Vj", "M")
+                                               and p.Isr is None):
+        raise _Undefined(f"no dI/d{field_} for a diode without that parameter")
+    n, Vt, Is = p.n, p.Vt, p.Is
+    z = Decimal(0)
+    nvt3 = ctx.multiply(Decimal(3), ctx.multiply(n, Vt))
+    if p.RevTail is not None and vd < ctx.minus(nvt3):
+        # I = -Is*(1 + a^3), a = 3*n*Vt/(e*V): no knee and no recombination here
+        a = ctx.divide(nvt3, ctx.multiply(vd, _exp(ctx, Decimal(1))))
+        a3 = ctx.multiply(ctx.multiply(a, a), a)
+        if field_ == "Is":
+            return ctx.minus(ctx.add(Decimal(1), a3))
+        if field_ in ("n", "Vt"):
+            return ctx.minus(ctx.divide(ctx.multiply(ctx.multiply(Decimal(3), Is), a3),
+                                        n if field_ == "n" else Vt))
+        return z
     a = ctx.divide(vd, ctx.multiply(n, Vt))
     ea = _exp(ctx, a)
-    kind = p.kind if isinstance(p, DiodeVariantParams) else None
-    zener_rev = kind == KIND_ZENER and vd < 0
+    dib = z
     if field_ == "Is":
-        return ctx.subtract(ea, Decimal(1))
-    if field_ in ("n", "Vt"):
-        denom = n if field_ == "n" else Vt
-        sh = ctx.minus(ctx.divide(ctx.multiply(ctx.multiply(Is, ea), a),
-                                  denom))
-        if field_ == "Vt" and zener_rev:
-            b, c, eb, ec = _zener_terms(vd, p, ctx)
-            extra = ctx.divide(ctx.multiply(p.Iz, ctx.subtract(
-                ctx.multiply(eb, b), ctx.multiply(ec, c))), Vt)
-            sh = ctx.add(sh, extra)
-        return sh
+        dib = ctx.subtract(ea, Decimal(1))
+    elif field_ in ("n", "Vt"):
+        dib = ctx.minus(ctx.divide(ctx.multiply(ctx.multiply(Is, ea), a),
+                                   n if field_ == "n" else Vt))
+    if p.Ikf is None and p.Isr is None:
+        return dib
+    irec = direc = z
+    if p.Isr is not None and vd >= ctx.minus(nvt3):
+        ar = ctx.divide(vd, ctx.multiply(p.Nr, Vt))
+        er = _exp(ctx, ar)
+        u = ctx.subtract(Decimal(1), ctx.divide(vd, p.Vj))
+        w = ctx.add(ctx.multiply(u, u), Decimal("0.005"))
+        fac = ctx.power(w, ctx.divide(p.M, Decimal(2)))
+        base = ctx.multiply(p.Isr, ctx.subtract(er, Decimal(1)))
+        irec = ctx.multiply(base, fac)
+        if field_ == "Isr":
+            direc = ctx.multiply(ctx.subtract(er, Decimal(1)), fac)
+        elif field_ in ("Nr", "Vt"):
+            direc = ctx.minus(ctx.divide(ctx.multiply(ctx.multiply(
+                ctx.multiply(p.Isr, er), ar), fac), p.Nr if field_ == "Nr" else Vt))
+        elif field_ == "Vj":
+            # d fac/dVj = M*u*V*fac/(Vj^2*w)
+            direc = ctx.divide(ctx.multiply(ctx.multiply(ctx.multiply(p.M, u), vd),
+                                            irec), ctx.multiply(ctx.multiply(p.Vj, p.Vj), w))
+        elif field_ == "M":
+            direc = ctx.divide(ctx.multiply(irec, ctx.ln(w)), Decimal(2))
+    ib = ctx.add(ctx.multiply(Is, ctx.subtract(ea, Decimal(1))), irec)
+    dx = ctx.add(dib, direc)
+    if p.Ikf is None or ib <= 0:
+        return dx  # the knee leaves reverse (and zero) current unchanged
+    sq = ctx.sqrt(ctx.divide(ib, p.Ikf))
+    one_s = ctx.add(Decimal(1), sq)
+    one_s2 = ctx.multiply(one_s, one_s)
+    d = ctx.divide(ctx.multiply(dx, ctx.add(Decimal(1), ctx.divide(sq, Decimal(2)))), one_s2)
+    if field_ == "Ikf":  # I = x/(1+s), s = sqrt(x/Ikf): dI/dIkf = x*s/(2*Ikf*(1+s)^2)
+        d = ctx.add(d, ctx.divide(ctx.multiply(ib, sq),
+                                  ctx.multiply(ctx.multiply(Decimal(2), p.Ikf), one_s2)))
+    return d
+
+
+def _diode_partial(field_: str, vd: Decimal, p, ctx) -> Decimal:
+    """``dI/dp`` (partial, ``vd`` fixed) of a diode-kind current."""
+    kind = p.kind if isinstance(p, DiodeVariantParams) else None
+    shockley_fields = ("Is", "n", "Vt", "Ikf", "Isr", "Nr", "Vj", "M", "RevTail")
     if kind == KIND_PHOTO and field_ == "Iph":
         return Decimal(-1)
-    if kind == KIND_ZENER and field_ in ("Vz", "nz", "Iz"):
-        if not zener_rev:
-            return Decimal(0)
-        b, c, eb, ec = _zener_terms(vd, p, ctx)
+    if kind != KIND_ZENER:
+        if field_ in shockley_fields:
+            return _shockley_partial(field_, vd, p, ctx)
+        raise _Undefined(f"no dI/d{field_} for diode")
+    if field_ not in shockley_fields and field_ not in ("Vz", "nz", "Iz"):
+        raise _Undefined(f"no dI/d{field_} for diode")
+    if vd >= 0:
+        return Decimal(0) if field_ in ("Vz", "nz", "Iz") else _shockley_partial(field_, vd, p, ctx)
+    b, c, eb, ec = _zener_terms(vd, p, ctx)
+    Vt = p.Vt
+    if p.RevTail is not None:
+        # ngspice (2026-12-11): forward/tail law down to -Vz, then only -Iz*e^b
+        if vd >= ctx.minus(p.Vz):
+            return (Decimal(0) if field_ in ("Vz", "nz", "Iz")
+                    else _shockley_partial(field_, vd, p, ctx))
+        if field_ == "RevTail":
+            raise _Undefined("RevTail is a mode flag: no derivative with respect to it")
         if field_ == "Iz":
-            return ctx.minus(ctx.subtract(eb, ec))
+            return ctx.minus(eb)
         if field_ == "Vz":
-            return ctx.divide(ctx.multiply(p.Iz, ctx.subtract(eb, ec)),
-                              ctx.multiply(p.nz, Vt))
-        return ctx.divide(ctx.multiply(p.Iz, ctx.subtract(
-            ctx.multiply(eb, b), ctx.multiply(ec, c))), p.nz)
-    raise _Undefined(f"no dI/d{field_} for diode")
+            return ctx.divide(ctx.multiply(p.Iz, eb), ctx.multiply(p.nz, Vt))
+        if field_ in ("nz", "Vt"):
+            return ctx.divide(ctx.multiply(ctx.multiply(p.Iz, eb), b),
+                              p.nz if field_ == "nz" else Vt)
+        return Decimal(0)
+    # I = fwd - Iz*(e^b - e^c)
+    if field_ == "Iz":
+        return ctx.minus(ctx.subtract(eb, ec))
+    if field_ == "Vz":
+        return ctx.divide(ctx.multiply(p.Iz, ctx.subtract(eb, ec)), ctx.multiply(p.nz, Vt))
+    brk = ctx.multiply(p.Iz, ctx.subtract(ctx.multiply(eb, b), ctx.multiply(ec, c)))
+    if field_ == "nz":
+        return ctx.divide(brk, p.nz)
+    sh = _shockley_partial(field_, vd, p, ctx)
+    if field_ == "Vt":
+        sh = ctx.add(sh, ctx.divide(brk, Vt))
+    return sh
 
 
 def _zener_terms(vd, p, ctx):
@@ -351,6 +432,10 @@ def _zener_terms(vd, p, ctx):
 
 
 def _bjt_partial(field_: str, vc, vb, ve, p, ctx) -> tuple:
+    if p.gummel_poon:
+        # the partials below are those of plain Ebers-Moll; with Gummel-Poon
+        # parameters (Vaf, Ikf, Ise…) they would be wrong: refused (fail closed)
+        raise _Undefined("BJT with Gummel-Poon parameters: sensitivity partials not derived")
     s = Decimal(1) if p.polarity == "NPN" else Decimal(-1)
     if_v, ir_v = bjt_injection_currents(vc, vb, ve, p, ctx)
     if not (if_v.is_finite() and ir_v.is_finite()):
@@ -450,6 +535,10 @@ def _mos_partial(field_: str, vd, vg, vs, vb, p, ctx) -> tuple:
 
 
 def _jfet_partial(field_: str, vd, vg, vs, p, ctx) -> tuple:
+    if p.B is not None or p.Is is not None:
+        # partials below are the square law's channel only; with the Sydney B/Pb or
+        # the gate junctions (Is, N, Vt) they would be wrong or incomplete
+        raise _Undefined("JFET with B/Pb or gate junctions: sensitivity partials not derived")
     s = Decimal(1) if p.polarity == "NCHAN" else Decimal(-1)
     vgs = ctx.multiply(s, ctx.subtract(vg, vs))
     vds = ctx.multiply(s, ctx.subtract(vd, vs))
@@ -734,6 +823,13 @@ def solve_dc_sensitivity(circuit: Circuit, config: SensitivityConfig,
             f"operating point not converged ({result.status.value}); "
             f"sensitivity is only defined at a converged point",
             result.status.value)
+    if state.system.rbb_links:
+        # 2026-12-11: the partials of the modulated base resistance (Rbm, Irb) and of its
+        # series resistor are not derived (fail closed)
+        return _sens_fail(SensitivityStatus.UNSUPPORTED,
+                          f"{', '.join(sorted(state.system.rbb_links))}: modulated base "
+                          "resistance (Rbm, Irb): sensitivity partials not derived",
+                          result.status.value)
     ctx = make_context()
     pb = state.problem
     n = pb.size

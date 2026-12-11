@@ -99,6 +99,11 @@ class LibItem:
         for clave, texto in (self.params_default or {}).items():
             if clave == "polarity":
                 continue
+            if clave == "kind" and k == "D":  # variante del diodo (texto), p. ej. ZENER
+                from academic_core.domain.circuits.mna.diode import DIODE_KINDS
+                if str(texto).upper() not in DIODE_KINDS:
+                    f.append(f"{self.id}: kind = {texto!r} no es {sorted(DIODE_KINDS)}")
+                continue
             if clave not in campos:
                 f.append(f"{self.id}: parámetro {clave!r} no es del motor para {k}")
                 continue

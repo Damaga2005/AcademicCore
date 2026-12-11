@@ -1,9 +1,9 @@
 * UMA-DE3-05: UMA DE, Examen 13 (ITIS 07/08 junio, 11-6-2008), P6
 * BJT en saturacion (modelo a tramos: VBEon=0.63 V, beta=100, VCEsat=0.2 V).
-* VCC=5 V, RC=9k, RE=1k, RB1=2k, RB2=2/3k (0.6667k). Vo es el emisor.
+* VCC=5 V, RC=9k, RE=1k, RB1=2k, RB2=2/3k (expresion {2k/3}: Decimal de 28 cifras). Vo es el emisor.
 V1 vcc 0 5
 R1 vcc c 9k
 R2 vcc b 2k
-R3 b 0 666.6666666666667
+R3 b 0 {2k/3}
 R4 e 0 1k
 Q1 c b e QMOD

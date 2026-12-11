@@ -1,0 +1,15 @@
+* UMA-DE3-11 - Examen ITIS 08/09 septiembre (Malaga 2-9-2009), problema 1 (PDF p. 123; solucion pp. 125-126)
+* Figura 1 transcrita. VCC (V1) alimenta el nodo c; vi (V2) entra por el nodo in.
+* Nombres del enunciado -> netlist (parse_spice renombra RB, RC...): RB1=R1 (c-in), RB2=R2 (in-0),
+* RB=R3 (in-base), RC=R4 (c-o), RL=R5 (o-anodo de D), D=D1 (catodo a masa), Q=Q1 (emisor a masa).
+* vo es la tension del nodo o (colector). vi es la INCOGNITA: el valor 0 es solo un marcador.
+* Modelos a tramos aparte: Vgamma = 0.7 V; VBEon = VBEsat = 0.7 V, VCEsat = 0.2 V, beta = 100.
+V1 c 0 5
+V2 in 0 0
+R1 c in 100k
+R2 in 0 100k
+R3 in b 10k
+R4 c o 1.1k
+R5 o k 1k
+D1 k 0 DG
+Q1 o b 0 QP
