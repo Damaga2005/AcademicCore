@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 6 benchmark de fidelidad (65ª capa)
+
+- `propagation_fidelity_benchmark`: Kepler analítico vs RK4 dos-cuerpos vs RK4 con pila de fuerzas (J2/arrastre como datos) con divergencias final/máxima/RMS; RK4 a 0,9 mm del Kepler en 5000 s y efecto J2 de 116 km separados.
+- Oráculo scipy DOP853 (dos-cuerpos y J2) a <0,05 km. Solver fidelity_benchmark en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 5 Monte Carlo de misión y expediente replayable (64ª capa)
 
 - Monte Carlo determinista sobre la simulación de operaciones (array/carga/SOC/fallo aleatorio por semilla) con métricas de disponibilidad y percentiles de SOC.

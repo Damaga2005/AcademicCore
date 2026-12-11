@@ -5156,3 +5156,100 @@ def preloaded_bolted_joint(*, bolt_offsets_m: tuple, axial_force_n: object,
                                 tuple(clamp_forces), max_bolt, min_clamp,
                                 min_clamp <= 0, util)
 
+@dataclass(frozen=True)
+class FidelityBenchmarkResult:
+    samples: int
+    duration_s: Decimal
+    step_s: Decimal
+    kepler_final_r_m: tuple
+    rk4_2body_final_r_m: tuple
+    rk4_full_final_r_m: tuple
+    div_kepler_rk42_final_km: Decimal
+    div_kepler_rk42_max_km: Decimal
+    div_kepler_rk42_rms_km: Decimal
+    div_kepler_full_final_km: Decimal
+    div_kepler_full_max_km: Decimal
+    div_kepler_full_rms_km: Decimal
+    div_full_vs_2body_final_km: Decimal
+
+
+def propagation_fidelity_benchmark(*, r0_m: tuple, v0_m_s: tuple,
+                                   mu_m3_s2: object, duration_s: object,
+                                   step_s: object, j2: object = None,
+                                   body_radius_m: object = None,
+                                   ballistic_coefficient_kg_m2: object = None,
+                                   density_reference_kg_m3: object = None,
+                                   density_reference_altitude_m: object = None,
+                                   density_scale_height_m: object = None,
+                                   sample_every_steps: int = 10) -> FidelityBenchmarkResult:
+    """Benchmark de fidelidad de propagación (Oleada 6): mismo estado inicial
+    propagado con (a) Kepler analítico dos-cuerpos del motor, (b) RK4 con
+    solo gravedad puntual y (c) RK4 con la pila de fuerzas completa
+    (`PerturbedAcceleration`: J2/arrastre según datos). Divergencias en km
+    (final/máxima/RMS sobre muestras) entre modelos: (a)-(b) aisla el error
+    del integrador RK4 al paso dado; (a)-(c) mide el efecto físico de las
+    perturbaciones. Determinista para paso/duración dados."""
+    r0 = _vec3(r0_m, "r0")
+    v0 = _vec3(v0_m_s, "v0")
+    mu = _pos(mu_m3_s2, "mu")
+    duration = _pos(duration_s, "duración")
+    step = _pos(step_s, "paso")
+    if isinstance(sample_every_steps, bool) or not isinstance(sample_every_steps, int) \
+            or sample_every_steps < 1:
+        raise _fail(ControlStatus.INVALID, "sample_every_steps: entero >= 1")
+    j2_v = None if j2 is None else _nonneg(j2, "J2")
+    radius_v = None if body_radius_m is None else _pos(body_radius_m, "radio del cuerpo")
+    ballistic_v = None if ballistic_coefficient_kg_m2 is None else _pos(
+        ballistic_coefficient_kg_m2, "coeficiente balístico")
+    dens_v = None if density_reference_kg_m3 is None else _nonneg(
+        density_reference_kg_m3, "densidad de referencia")
+    dens_alt_v = None if density_reference_altitude_m is None else _dec(
+        density_reference_altitude_m, "altitud de referencia")
+    dens_h_v = None if density_scale_height_m is None else _pos(
+        density_scale_height_m, "altura de escala")
+    ctx = make_context()
+    accel_2b = PerturbedAcceleration(mu_m3_s2=mu)
+    accel_full = PerturbedAcceleration(
+        mu_m3_s2=mu, j2=j2_v, body_radius_m=radius_v,
+        ballistic_coefficient_kg_m2=ballistic_v,
+        density_reference_kg_m3=dens_v,
+        density_reference_altitude_m=dens_alt_v,
+        density_scale_height_m=dens_h_v)
+    seg_len = ctx.multiply(step, Decimal(sample_every_steps))
+    n_seg = int(ctx.divide(duration, seg_len).to_integral_value(rounding="ROUND_CEILING"))
+    if n_seg < 1:
+        n_seg = 1
+    seg = ctx.divide(duration, Decimal(n_seg))
+    r_2b, v_2b = r0, v0
+    r_fu, v_fu = r0, v0
+    divs_2b = []
+    divs_fu = []
+    r_kep = r0
+    for i in range(1, n_seg + 1):
+        t_i = ctx.multiply(seg, Decimal(i))
+        kep = propagate_state(r0, v0, t_i, mu)
+        r_kep = _vec3(kep.r_vec, "r Kepler")
+        t_start = ctx.multiply(seg, Decimal(i - 1))
+        out_2b = rk4_propagate(accel_2b, r_2b, v_2b, seg, step, t_start)
+        r_2b, v_2b = _vec3(out_2b.r_vec_m, "r RK4 2b"), _vec3(out_2b.v_vec_m_s, "v RK4 2b")
+        out_fu = rk4_propagate(accel_full, r_fu, v_fu, seg, step, t_start)
+        r_fu, v_fu = _vec3(out_fu.r_vec_m, "r RK4 full"), _vec3(out_fu.v_vec_m_s, "v RK4 full")
+        divs_2b.append(_norm(ctx, _sub(ctx, r_2b, r_kep)))
+        divs_fu.append(_norm(ctx, _sub(ctx, r_fu, r_kep)))
+
+    def _metrics(divs):
+        final = divs[-1]
+        maxv = max(divs)
+        rms = decimal_sqrt(ctx.divide(
+            sum((ctx.multiply(d, d) for d in divs), _D(0)), Decimal(len(divs))))
+        return (final, maxv, rms)
+
+    f_2b, m_2b, r_2b_rms = _metrics(divs_2b)
+    f_fu, m_fu, r_fu_rms = _metrics(divs_fu)
+    km = Decimal(1000)
+    return FidelityBenchmarkResult(
+        n_seg, duration, step, r_kep, r_2b, r_fu,
+        ctx.divide(f_2b, km), ctx.divide(m_2b, km), ctx.divide(r_2b_rms, km),
+        ctx.divide(f_fu, km), ctx.divide(m_fu, km), ctx.divide(r_fu_rms, km),
+        ctx.divide(_norm(ctx, _sub(ctx, r_fu, r_2b)), km))
+

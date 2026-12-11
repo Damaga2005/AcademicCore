@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 65 (2026-12-11): Oleada 6 (arranque) — benchmark de fidelidad de propagación
+
+- 'propagation_fidelity_benchmark': mismo estado inicial propagado con Kepler analítico, RK4 dos-cuerpos y RK4 con pila de fuerzas completa (`PerturbedAcceleration` con J2/arrastre como datos), por segmentos con divergencias final/máxima/RMS en km. En LEO (5000 s, paso 5 s): RK4 dos-cuerpos a 0,9 mm del Kepler (error del integrador aislado) y efecto J2 de 116 km (física separada del error numérico); sin fuerzas, divergencia entre modelos RK4 exactamente cero.
+- Validación independiente: DOP853 scipy dos-cuerpos contra Kepler y con J2 (fórmula estándar escrita en el test) contra el RK4 completo, a <0,05 km. Solver 'fidelity_benchmark' en «Órbita avanzada». Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 64 (2026-12-11): Oleada 5 — Monte Carlo de misión y expediente replayable
 
 - 'mission_monte_carlo_availability': Monte Carlo determinista sobre la ops-sim (factor de array, escala de carga, jitter de SOC y fallo de batería aleatorio opcional, todo con semilla); métricas de disponibilidad (fracción sin safe, recuperadas, downlink medio, SOC mínimo medio/p5/peor). Determinista por semilla y sin incertidumbre reproduce el caso base.

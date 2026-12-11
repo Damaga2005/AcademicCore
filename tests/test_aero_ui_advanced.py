@@ -248,6 +248,12 @@ def test_panel_mission_mc(panel):
     assert r is not None and r.num_samples == 12
     assert 0.0 <= r.success_fraction <= 1.0
 
+def test_panel_fidelity(panel):
+    panel.select_solver("fidelity_benchmark")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and float(r.div_kepler_full_final_km) > 50.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
