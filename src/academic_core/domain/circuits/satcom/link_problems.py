@@ -1135,6 +1135,50 @@ def required_ebno_db_for_ber(*, scheme: object, target_ber: object) -> Decimal:
 
 
 
+
+def shannon_capacity_bps_from_dbm(*, signal_power_dbm: object,
+                                  noise_density_dbm_per_hz: object,
+                                  bandwidth_hz: object) -> Decimal:
+    """Capacidad de Shannon C = B·log2(1+SNR) con S y kT dados en dBm y dBm/Hz.
+
+    El motor resta los niveles y pasa SNR a lineal; entrada directa de
+    enunciado (sin derivaciones en el caller)."""
+    bw = _pos(bandwidth_hz, "ancho de banda")
+    s_db = _dec(signal_power_dbm, "potencia de señal")
+    n0_db = _dec(noise_density_dbm_per_hz, "densidad de ruido")
+    ctx = make_context()
+    noise_dbm = ctx.add(n0_db, to_db10(bw))
+    snr_lin = from_db10(ctx.subtract(s_db, noise_dbm))
+    return shannon_max_rate_bps(bandwidth_hz=bw, snr_linear=snr_lin)
+
+
+def block_decoder_failure_probability(*, block_length: int, correction_capability: int,
+                                      crossover_probability: object) -> Decimal:
+    """Probabilidad de fallo de palabra de un decodificador por distancia acotada.
+
+    Con capacidad de corrección t y probabilidad de cruce p por bit (canal
+    binario simétrico, errores independientes): P(fallo) = Σ_{i=t+1}^{n} C(n,i)
+    p^i (1−p)^(n−i). No es la BER de salida (eso exige contar bits tras
+    miscorrección); es la probabilidad de palabra no decodificable."""
+    if isinstance(block_length, bool) or not isinstance(block_length, int) or block_length < 1:
+        raise _fail(ControlStatus.INVALID, "block_length: entero >= 1")
+    if isinstance(correction_capability, bool) or not isinstance(correction_capability, int) \
+            or not (0 <= correction_capability < block_length):
+        raise _fail(ControlStatus.INVALID, "correction_capability: entero en [0, block_length)")
+    p = _dec(crossover_probability, "probabilidad de cruce")
+    if p < 0 or p > 1:
+        raise _fail(ControlStatus.INVALID, "la probabilidad de cruce debe estar en [0, 1]")
+    from math import comb as _comb
+
+    ctx = make_context()
+    q = ctx.subtract(1, p)
+    total = _D(0)
+    for i in range(correction_capability + 1, block_length + 1):
+        term = ctx.multiply(_D(_comb(block_length, i)),
+                            ctx.multiply(ctx.power(p, _D(i)), ctx.power(q, _D(block_length - i))))
+        total = ctx.add(total, term)
+    return total
+
 def _rice_ber_craig(gbar: Decimal, k_rice: Decimal, panels: int, ctx) -> Decimal:
     """Integral de Craig de la BER Rice media (Simpson Decimal con ``panels`` subintervalos)."""
     one_k = ctx.add(1, k_rice)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: validación oficial GATE 2026 (16ª capa, ronda 8)
+
+- Descargados del portal oficial gate2026.iitg.ac.in los papers EC/AE 2026 y claves (SHA256 en AEROSPACE_VALIDACION_OFICIAL_GATE2026.md); 7 casos corridos por el motor.
+- Promociones: PH-01b (QPSK BER, EC Q44) y PH-03b (fallo Hamming, EC Q63) OFICIAL; evidencia adicional en PH-02, AS-01, AS-11b, AM-12, AM-13c. A-04..A-07: 64 ítems, 44 OFICIAL, 14 pendientes (NO CERTIFICADO).
+- Entradas nuevas: block_decoder_failure_probability, shannon_capacity_bps_from_dbm, ideal_rocket_from_characteristic_velocity, aceleracion_neta_despegue_gasto_constante.
+
 ## 2026-12-11 — AerospaceLab: unión atornillada pretensada (15ª capa)
 
 - 'preloaded_bolted_joint': precarga (directa o por par) + Φ de rigideces + separación por flexión fuera del plano; validado contra aritmética cerrada.

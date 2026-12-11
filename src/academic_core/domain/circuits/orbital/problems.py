@@ -669,6 +669,42 @@ def cohete_ideal(*, dry_mass: str, isp: str, g0: str = "9.80665 m/s^2", propella
     require_verified(res.checks, "cohete ideal")
     return res
 
+def aceleracion_despegue_gasto_constante(*, total_mass: str, propellant_mass: str,
+                                         burn_time: str, isp: str,
+                                         g0: str = "9.80665 m/s^2"):
+    """Aceleración neta en el despegue de un cohete ideal de gasto constante.
+
+    Entrada literal de enunciado (masa total y propulsante dados); el motor
+    deriva masa en seco y gasto. Devuelve el resultado de ``ideal_rocket``."""
+    from academic_core.domain.circuits.orbital.rocket import ideal_rocket
+
+    total = S.parse_positive(total_mass, "mass", label="masa total")
+    prop = S.parse_positive(propellant_mass, "mass", label="masa de propulsante")
+    if prop >= total:
+        raise ControlError(ControlStatus.INVALID,
+                           "el propulsante debe ser menor que la masa total")
+    ctx = make_context()
+    res = ideal_rocket(ctx.subtract(total, prop),
+                       S.parse_positive(isp, "time", label="Isp"),
+                       S.parse_positive(g0, "acceleration", label="g0"),
+                       propellant_mass_kg=prop,
+                       burn_time_s=S.parse_positive(burn_time, "time", label="duración"))
+    require_verified(res.checks, "despegue gasto constante")
+    return res
+
+def aceleracion_neta_despegue_gasto_constante(*, total_mass: str, propellant_mass: str,
+                                              burn_time: str, isp: str,
+                                              g0: str = "9.80665 m/s^2") -> Decimal:
+    """Aceleración neta (empuje/masa − g0) en el despegue vertical, gasto constante.
+
+    Es la aceleración vivida por el vehículo al despegar (la de
+    ``ideal_rocket`` es empuje/masa, sin restar la gravedad)."""
+    res = aceleracion_despegue_gasto_constante(
+        total_mass=total_mass, propellant_mass=propellant_mass,
+        burn_time=burn_time, isp=isp, g0=g0)
+    ctx = make_context()
+    return ctx.subtract(res.acceleration_begin_m_s2,
+                        S.parse_positive(g0, "acceleration", label="g0"))
 
 def propulsante_suspension(*, mu: str, body_radius: str, height: str, dry_mass: str, isp: str,
                            time: str, g0: str = "9.80665 m/s^2"):

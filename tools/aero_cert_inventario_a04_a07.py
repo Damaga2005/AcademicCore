@@ -131,6 +131,9 @@ ITEMS = [
     ("PH-01c", "A-06", "BER BPSK con combining coherente de canales idénticos y código de "
      "repetición por mayoría (GATE EC 2014 Q51 y 2016 Q49, claves oficiales)", "OFICIAL",
      "tests/test_aero_validacion_oficial_gate_ber.py"),
+    ("PH-01b", "A-06", "BER QPSK con Eb/N0 en dB a la entrada del demodulador coherente "
+     "(GATE EC 2026 Q44, clave oficial B)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_gate2026.py"),
     ("PH-02", "A-06", "Tasa máxima teórica de Shannon C = B·log2(1+SNR) (York CSE3213 Ch.3: "
      "3000 Hz/3162 -> 34,860 bps y 1 MHz/63 -> 6 Mbps impresos)", "OFICIAL",
      "tests/test_aero_validacion_oficial_york_shannon.py"),
@@ -140,6 +143,9 @@ ITEMS = [
      "ORACULO", "tests de dominio (eta=1 -> 0 dB en tests/test_aero_capa_fisica_extendida.py); sin caso oficial"),
     ("PH-03", "A-06", "Ganancia de codificación con la curva del código como dato", "PUBLICADA",
      "tests/test_aero_ganancia_codificacion.py (tutorial Langton «Link Budgets», no examen ni norma)"),
+    ("PH-03b", "A-06", "Probabilidad de fallo de palabra de un decodificador por distancia "
+     "acotada dado el código (binomial; GATE EC 2026 Q63, clave oficial)", "OFICIAL",
+     "tests/test_aero_validacion_oficial_gate2026.py"),
     ("PH-04", "A-06", "Ganancia de procesado CDMA: requerida y DS-CDMA (NPTEL S6-P2, S6-P3)", "OFICIAL", ENL),
     ("PH-05", "A-06", "Portadoras FDMA soportadas por un transpondedor (presupuesto por portadora; "
      "NPTEL S6-P4 da la FSPL como dato)", "OFICIAL", ENL),

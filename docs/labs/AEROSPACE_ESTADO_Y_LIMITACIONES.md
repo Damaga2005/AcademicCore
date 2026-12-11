@@ -11,7 +11,7 @@
 | ¿Está certificado A-01/A-02/A-03? | **No.** `python tools/aero_cert_gate.py` sale con 1: 51 ítems pendientes de 151. |
 | ¿Está implementado todo el inventario de A-01/A-02/A-03? | Sí, en el sentido de que **no queda ningún HUECO**. Cada ítem tiene código y tests. 7 ítems siguen PARCIAL (§4). |
 | ¿Está validado todo con exámenes oficiales? | **No.** 87 ítems son OFICIAL. Los 51 restantes tienen solo fuente publicada no oficial, oráculos internos o una validación parcial. |
-| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (14 pendientes de 62). |
+| ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (14 pendientes de 64). |
 | ¿Pasa la suite? | La suite completa `-k "aero or orbital"` **no se ha re-ejecutado en la sesión 2026-12-10** (la corrida histórica de 2026-12-08 dio 4105 pasan / 158 xfail antes de los últimos commits de entonces). En esta sesión se ejecutaron las suites dirigidas de cada capa (ver §8): todas en verde. La CI de GitHub no se ha ejecutado (sin push autorizado). |
 
 ## 2. Cómo leer los estados
@@ -88,7 +88,7 @@ La lista ítem a ítem, con su evidencia, está en `AEROSPACE_CERTIFICACION_A01_
 
 - Que el motor sea correcto en general. Cada coincidencia valida solo ese ejercicio con esos datos (reglas 1-2).
 - Que el inventario de A-01/A-02/A-03 sea exhaustivo para un temario aeroespacial. Es el alcance que hemos definido.
-- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (62 ítems: 42 OFICIAL, 1 PUBLICADA, 6 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (14 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
+- A-04 a A-07: desde 2026-12-10 tienen inventario y puerta propios (64 ítems: 44 OFICIAL, 1 PUBLICADA, 6 ORACULO, 6 PARCIAL, 1 HUECO, 6 NA; validación oficial en 2026-12-10: York CSE3213 (ALOHA PH-12 y Shannon PH-02), Univ. Trento (Friis RU-04 y ruido de cascada RU-01b), Toronto/Sklar y UPM (presupuesto por G/T, EN-05b; ganancia por diámetro, EN-03; densidad de ruido, RU-01); DG-02/DG-05 NA de arquitectura como AT-08/TV-10 en A-01), pero la puerta sigue en NO CERTIFICADO (14 pendientes), así que tampoco se puede afirmar su cobertura. El criterio NPTEL (opción múltiple, ≤ 5 %) valida la opción, no los decimales.
 - Los ítems ORACULO: los oráculos son independientes de la implementación en lo posible, pero no sustituyen a una solución oficial.
 
 ## 7. Cómo reproducir
@@ -300,6 +300,13 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 
 - 'preloaded_bolted_joint': precarga (directa o por par vía 'bolt_preload') + reparto rígido por axil/momento de vuelco + reparto de rigideces Φ (tornillo +Φ·F_ext, apriete −(1−Φ)·F_ext), separación cuando el apriete se anula y utilización frente a carga de prueba. Validado contra aritmética cerrada (Φ=0,25: axil, flexión ±2000 N, separación a M=4000 N·m, ruta par→precarga 200 N·m→50 kN). Sin efecto palanca (prying) — declarado.
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 16 (2026-12-11): validación oficial GATE 2026 (ronda 8)
+
+- Descargados del portal oficial gate2026.iitg.ac.in los papers EC/AE 2026 y sus claves (SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2026.md`); 7 casos corridos por el motor en `tests/test_aero_validacion_oficial_gate2026.py`.
+- Promociones: PH-01b (BER QPSK con Eb/N0 en dB, EC Q44) y PH-03b (fallo de decodificador Hamming, EC Q63) como ítems OFICIAL nuevos; evidencia adicional en PH-02, AS-01, AS-11b, AM-12 y AM-13c. A-04…A-07: 64 ítems, 44 OFICIAL, 14 pendientes.
+- Entradas de motor nuevas para producir lo preguntado sin derivar en el test: `block_decoder_failure_probability` y `shannon_capacity_bps_from_dbm` (satcom), `ideal_rocket_from_characteristic_velocity` (rocket) y `aceleracion_neta_despegue_gasto_constante` (problems).
+- La inversa de Shannon (PH-02c) sigue sin caso oficial: Q55 valida la directa. Puertas: 14 y 51 pendientes, NO CERTIFICADO.
 
 ### Ampliación 5 (2026-12-10, también sin certificar)
 

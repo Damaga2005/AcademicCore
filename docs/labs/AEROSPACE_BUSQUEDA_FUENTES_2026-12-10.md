@@ -125,6 +125,23 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
 - **MoC de tobera**: localizada la tesis UPC de acceso abierto «Study of minimum length supersonic nozzle design using the Method of Characteristics» (§2.3.3 invariantes, §3.1.1–3.1.2 procedimiento), suficiente para implementar la red planar y la axisimétrica por procesos unitarios con los términos fuente de las ec. 2.20–2.21. Descartados con motivo: capítulo Springer de Rao (paywall: devuelve HTML, no el PDF) y el informe Cranfield ARC RM-3440 (redirección HTML sin bitstream). Un repo de GitHub de MoC servió solo como contraste de indexación (su documento teórico intercambia la pareja de invariantes; su código usa la correcta, coincidente con la tesis); no se copió código (sin licencia). Resultado: IMPLEMENTADO (ORACULO, validado contra A/A* y tendencias de la tesis).
 - **Efeméride solar**: fuente primaria oficial localizada y descargada en vivo: producto DSD diario del NOAA SWPC (services.swpc.noaa.gov/text/daily-solar-indices.txt), con formato documentado en su propia cabecera. Implementado parser + conversiones F10.7→flujo/Tb/ΔT. Sin series embebidas.
 
+## Octava ronda: GATE 2026 oficial (EC/AE) desde el portal del organizador
+
+- Herramientas fallidas esta sesión, con evidencia: el buscador integrado
+  devuelve HTTP 402/429; el navegador integrado no está disponible (revisión
+  de motor incompatible); DuckDuckGo HTML responde 202 (desafío); un
+  subdominio adivinado no resuelve DNS. Vía válida: fetch directo al portal
+  oficial `gate2026.iitg.ac.in` (página de papers y claves del organizador).
+- Descargados EC.pdf/EC_Keys.pdf/AE.pdf/AE_Keys.pdf (SHA256 y casos en
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2026.md`). Búsqueda por palabras clave en
+  el texto extraído de EC (2262 líneas) y AE (1257): 7 enunciados aprovechables
+  (EC Q44/Q55/Q63; AE Q36/Q39/Q41/Q55), todos corridos por el motor.
+- Promociones: PH-01b y PH-03b nuevos ítems OFICIAL (escisión honesta de
+  PH-01 y PH-03, que conservan su estado). Evidencia adicional GATE 2026 en
+  PH-02, AS-01, AS-11b, AM-12 y AM-13c (sin cambio de estado).
+- Sin cambio (sin enunciado en GATE 2026 para ellos): EN-05, EN-10, EN-13,
+  EN-15, EN-18b, EN-20, RU-07, PH-01 (resto), PH-02c, PH-12b, PH-13, PH-14b y
+  PH-15. En particular Q55 es la capacidad directa, no la inversa de PH-02c.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

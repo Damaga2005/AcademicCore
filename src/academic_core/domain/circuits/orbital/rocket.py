@@ -1531,3 +1531,29 @@ def barrowman(nose: str, l_nose: Decimal, d: Decimal, d_front: Decimal, d_rear: 
 def compare_abs_(name: str, value: Decimal, tol: Decimal) -> Check:
     ctx = make_context()
     return Check(name, ctx.abs(value) <= ctx.abs(tol), ctx.abs(value), ctx.abs(tol))
+
+@dataclass(frozen=True)
+class IdealRocketFromCharacteristicVelocity:
+    chamber_pressure_pa: Decimal
+    thrust_n: Decimal
+    specific_impulse_s: Decimal
+
+
+def ideal_rocket_from_characteristic_velocity(
+        *, characteristic_exhaust_velocity_m_s: object, mass_flow_kg_s: object,
+        thrust_coefficient: object, throat_area_m2: object,
+        gravity_m_s2: object = G0_STANDARD) -> IdealRocketFromCharacteristicVelocity:
+    """Cohete ideal desde la velocidad característica de escape c*.
+
+    pc = c*·ṁ/At; F = Cf·pc·At; Isp (con gravedad) = F/(ṁ·g0). Datos de
+    enunciado directos; sin término de presión separado (va en Cf)."""
+    c_star = _pos(characteristic_exhaust_velocity_m_s, "velocidad característica c*")
+    mdot = _pos(mass_flow_kg_s, "gasto másico")
+    cf = _pos(thrust_coefficient, "coeficiente de empuje Cf")
+    at = _pos(throat_area_m2, "área de garganta")
+    g0 = _pos(gravity_m_s2, "gravedad g0")
+    ctx = make_context()
+    pc = ctx.divide(ctx.multiply(c_star, mdot), at)
+    thrust_v = ctx.multiply(ctx.multiply(cf, pc), at)
+    isp = ctx.divide(thrust_v, ctx.multiply(mdot, g0))
+    return IdealRocketFromCharacteristicVelocity(pc, thrust_v, isp)
