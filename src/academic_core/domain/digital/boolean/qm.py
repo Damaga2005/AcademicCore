@@ -725,18 +725,21 @@ def _cobertura_highs(cols: dict[int, frozenset], criterio: str, etiqueta
             co.append(fid[p])
     a = csr_matrix((np.ones(len(fi)), (fi, co)), shape=(len(ms), len(filas)))
     try:
-        r = milp(np.array(peso, dtype=float), integrality=np.ones(len(filas)),
+        r = milp(np.array(peso, dtype="float64"), integrality=np.ones(len(filas)),
                  constraints=LinearConstraint(a, lb=1, ub=np.inf), bounds=Bounds(0, 1),
                  options={"mip_rel_gap": 0, "time_limit": HIGHS_SEGUNDOS})
     except Exception:  # noqa: BLE001 — un fallo del solver externo no debe tumbar QM
         return None
-    if r.status != 0 or r.x is None or getattr(r, "mip_gap", None) not in (0, 0.0):
+    # lo que devuelve el solver se pasa a fracciones exactas (el paquete no usa float)
+    gap = getattr(r, "mip_gap", None)
+    if r.status != 0 or r.x is None or gap is None or Fraction(gap) != 0:
         return None
-    elegidas = tuple(p for p, x in zip(filas, r.x) if x > 0.5)
+    elegidas = tuple(p for p, x in zip(filas, r.x) if 2 * Fraction(x) > 1)
     valor = sum(peso[fid[p]] for p in elegidas)
     dual = getattr(r, "mip_dual_bound", None)
+    tol = Fraction(1, 10 ** 6)
     # pesos enteros: el óptimo es entero, y una cota dual > valor − 1 lo demuestra
-    if dual is None or not dual > valor - 1 + 1e-6 or abs(r.fun - valor) > 1e-6:
+    if dual is None or not Fraction(dual) > valor - 1 + tol or abs(Fraction(r.fun) - valor) > tol:
         return None
     if any(not cols[m] & set(elegidas) for m in ms):
         return None
