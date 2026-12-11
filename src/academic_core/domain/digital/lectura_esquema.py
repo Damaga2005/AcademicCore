@@ -56,7 +56,7 @@ TEXTOS = {
     "dd.esquema.entrada_negada": "la entrada «{t}» lleva una raya encima: se lee como NOT({t})",
     "dd.esquema.salida_negada": "la salida «{t}» lleva una raya encima: no se admite",
     "dd.esquema.dos_nombres_red": "una red tiene dos nombres de entrada distintos: {v}",
-"dd.esquema.salida_dudosa": "a la salida de la puerta de ({x}, {y}) hay algo que no es un cable ni una burbuja clara: no se sabe si está negada",
+    "dd.esquema.salida_dudosa": "a la salida de la puerta de ({x}, {y}) hay algo que no es un cable ni una burbuja clara: no se sabe si está negada",
     "dd.esquema.terminal_varios_cables": "al terminal «{t}» llegan {n} cables distintos",
     "dd.esquema.marco_sin_entender": "no se entiende el rectángulo de ({x}, {y}): ni símbolo de puerta ni nombre",
     "dd.esquema.simbolo_dudoso": "el símbolo de ({x}, {y}) parece «{forma}» por su forma y el OCR leyó «{ocr}»",
