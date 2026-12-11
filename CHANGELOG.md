@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 5 Monte Carlo de misión y expediente replayable (64ª capa)
+
+- Monte Carlo determinista sobre la simulación de operaciones (array/carga/SOC/fallo aleatorio por semilla) con métricas de disponibilidad y percentiles de SOC.
+- Expediente de misión exportable y replayable con digest SHA256: el replay verifica telemetría y digest, y la manipulación se detecta.
+- Solver mission_mc en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 5 simulación de operaciones (63ª capa)
 
 - `mission_operations_simulation`: misión virtual determinista con telemetría, telecomandos, inyección de fallos por subsistema, detección por umbrales, safe-mode con histéresis y recuperación; validada con SOC/descarga analíticos por fase.

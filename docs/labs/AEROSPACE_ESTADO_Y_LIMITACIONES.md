@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 64 (2026-12-11): Oleada 5 — Monte Carlo de misión y expediente replayable
+
+- 'mission_monte_carlo_availability': Monte Carlo determinista sobre la ops-sim (factor de array, escala de carga, jitter de SOC y fallo de batería aleatorio opcional, todo con semilla); métricas de disponibilidad (fracción sin safe, recuperadas, downlink medio, SOC mínimo medio/p5/peor). Determinista por semilla y sin incertidumbre reproduce el caso base.
+- 'mission_evidence_export'/'mission_replay_from_evidence': expediente JSON con parámetros codificados (Decimal tipado), telemetría y digest SHA256; el replay re-ejecuta y verifica telemetría recomputada y digest — la manipulación de un frame se detecta (test).
+- Solver 'mission_mc' en «Misión y sistemas». AE-SIM-001 sigue PARCIAL (co-simulación general con solvers sectoriales externos, no). Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 63 (2026-12-11): Oleada 5 (arranque) — simulación integrada de operaciones
 
 - 'mission_operations_simulation' (AE-OPS-001 básico): bucle determinista que acopla batería (array/cargas por modo sol/eclipse), térmica de un nodo, error de apuntado (decaimiento nominal, deriva en safe/fallo) y enlace por contactos como datos; fallos inyectados por subsistema con severidad/duración, detección por umbrales con entrada en safe-mode e histéresis de recuperación, telecomandos programados (enter_safe/exit_safe/reset_pointing) y telemetría periódica con bits descargados.
