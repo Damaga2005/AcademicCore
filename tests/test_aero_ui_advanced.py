@@ -223,6 +223,12 @@ def test_panel_launch_ascent(panel):
     assert r is not None and r.liftoff
     assert float(r.max_q_pa) > 50000.0
 
+def test_panel_bielliptic_opt(panel):
+    panel.select_solver("bielliptic_opt")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and float(r.saving_fraction) > 0.04
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

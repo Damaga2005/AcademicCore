@@ -160,6 +160,7 @@ ROCKET = "academic_core.domain.circuits.orbital.rocket"
 ANT = "academic_core.domain.circuits.satcom.antennas"
 SC = "academic_core.domain.circuits.orbital.spacecraft_systems"
 SYS = "academic_core.domain.circuits.orbital.system_model"
+MAN = "academic_core.domain.circuits.orbital.maneuvers"
 
 _SOLVERS = (
     _Solver("moc_planar", "MoC planar (longitud mínima)", MOC, "moc_minimum_length_nozzle", (
@@ -648,6 +649,11 @@ _SOLVERS = (
         _p("mass_flow_kg_s", "Gasto másico", "160", "kg/s"),
         _p("cd_area_m2", "Cd·A", "1", "m²"),
         _p("step_s", "Paso RK4", "0.5", "s"))),
+    _Solver("bielliptic_opt", "Bielíptica: apogee óptimo", MAN,
+            "bielliptic_optimize_apogee", (
+        _p("r1_m", "Radio inicial", "7000000", "m"),
+        _p("r2_m", "Radio final", "140000000", "m"),
+        _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"))),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -1445,7 +1451,7 @@ _GROUPS = (
                     "delta_v_burnout", "injector", "conical_cf", "launch_ascent")),
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
                      "cr3bp_points", "cr3bp_prop", "seq_od",
-                     "cw_rendezvous", "walker_const", "lvdt", "avoidance")),
+                     "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt")),
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",

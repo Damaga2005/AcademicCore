@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 12131,
+      "bytes": 12196,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "38e08dc220447f68c2dc33662e91de68b6893a04dfe6d9b1ec827bb4ecc53d4a",
+      "sha256": "6e420664214e647e17736e54d9f797def61c9fd92a167b44b846fca1b263e5ac",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 63521,
+      "bytes": 64459,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "1208596a62b38608334c6b40222c9bc9a9fe546e298364aa8d5ce53f218c43e0",
+      "sha256": "9017078b37ae7ab08f9061196cdfcd387665f75f89d5f3f38f12ea811923e93f",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114755,
+      "bytes": 114761,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "30f2f7090a915b03e47140fc313b1f8cb16ac59bd5fc10a36a00935e6b69d177",
+      "sha256": "bc329dcb05e53971fe7816b4de3fcbcfc13081db262437ad9cfff090c4baf41d",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -36,10 +36,10 @@
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 247406,
+      "bytes": 247408,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "de0db2c0e2625deb36ebd825e087a138628348ceaf061a43c6bf2f8496e27623",
+      "sha256": "806fde265ed3ac42688a10d98ab5864b3084d7378b6da7c2761f01efd1497cc8",
       "source_id": "motor-orbital-avanzado"
     },
     {
@@ -181,9 +181,11 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia (fuera de inventario certificado)",
+      "evidence": "Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia y optimizador bielíptico `bielliptic_optimize_apogee` (capa 61) (fuera de inventario certificado)",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "bielliptic_optimize_apogee"
+      ],
       "req_id": "AE-ORB-002",
       "status": "IMPLEMENTADO (ORACULO)",
       "status_code": "oracle"

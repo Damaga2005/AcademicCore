@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 61 (2026-12-11): Oleada 4 — optimizador bielíptico (halo retirado tras el intento documentado)
+
+- 'bielliptic_optimize_apogee' (maneuvers): búsqueda áurea en log₁₀(rb) del Δv bielíptico mínimo con coste del motor recalculado en Decimal; devuelve rb óptimo, Δv óptimo, Δv de Hohmann y ahorro. Validación: rejilla densa independiente en float (Δv a <1,5 %) y asíntota analítica (√2−1)(vc1+vc2) con error 0,0001 % a rb=1e5·r2; ratio 20 ahorra 5,2 % y ratio 5 degenera a Hohmann en la frontera, como exige la teoría.
+- Intento halo CR3BP: Newton/LM/continuación convergen a una rama trivial casi vertical en L1 (z antiperiódica) o no convergen sin guess Richardson de tercer orden verificado; el kernel se ha retirado del motor en vez de entregar órbitas incorrectas (detalle en BUSQUEDA, ronda 28). Solver 'bielliptic_opt' en «Órbita avanzada». Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 60 (2026-12-11): Oleada 4 — ascenso con arrastre, Max-Q y cargas
 
 - 'launch_ascent_maxq' (AE-LCH-002 básico): ascenso vertical 1-GDL con empuje/gasto constantes hasta consumir el propelente, arrastre con atmósfera exponencial como datos, gravedad μ/(R+h)² y costa al apogeo; reporta burnout, apogeo, Max-Q con refinado parabólico, Mach máximo y carga axial máxima del quemado. Validado contra integración DOP853 independiente (burnout/apogeo/Max-Q a <2 %) y contra el déficit gravitatorio sin arrastre (Tsiolkovsky menos ∫g dt).
