@@ -1434,6 +1434,21 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "aberracion_esferica_lente": {"indice_n": 1.5, "focal_paraxial_m": 0.1, "radio_lente_m": 0.03, "altura_rayo_m": 0.02},
     "potenciales_gauge": {"E_dado_V_m": [-1.0, 0.0, 0.0], "B_dado_T": [0.0, 0.0, 2.0], "grad_phi_V_m": [1.0, 0.0, 0.0], "dAdt_constante": [0.0, 0.0, 0.0], "matriz_M_3x3": [[0.0, -2.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]], "A0": [0.0, 0.0, 0.0], "punto_r_m": [1.0, 1.0, 1.0], "gradiente_chi": [0.1, 0.0, 0.0], "phi_en_origen_V": 5.0},
 
+    # Cierre oleada 2 (tanda final): contorno, campo cercano, membrana, balance, numeros, tensor, histeresis
+    "verificacion_contorno_interfaz": {"E1_V_m": [1.0, 2.0, 0.0], "E2_V_m": [1.0, 2.0, 5.0], "B1_T": [0.0, 0.0, 0.5], "B2_T": [0.0, 0.0, 0.5], "normal": [0.0, 0.0, 1.0], "eps1_F_m": 8.8541878128e-12, "eps2_F_m": 1.77083756256e-11, "mu1_H_m": 1.25663706212e-06, "mu2_H_m": 1.25663706212e-06, "sigma_libre_C_m2": 8.8541878128e-11},
+    "campo_cercano_lejano_dipolo": {"lambda_m": 0.1, "distancia_m": 10.0, "tamano_apertura_m": 0.5},
+    "transmisibilidad_vibracion": {"f_natural_Hz": 10.0, "f_excitacion_Hz": 30.0, "zeta": 0.1},
+    "membrana_circular_modos": {"tension_superficial_N_m": 100.0, "densidad_superficial_kg_m2": 0.1, "radio_m": 0.2, "modo_angular": 1, "modo_radial": 1},
+    "balance_volumen_control": {"mdot_in_kg_s": 2.0, "mdot_out_kg_s": 2.0, "h_in_J_kg": 1000.0, "ke_in_J_kg": 0.0, "pe_in_J_kg": 0.0, "ke_out_J_kg": 50.0, "pe_out_J_kg": 0.0, "Q_dot_W": 20000.0, "W_dot_W": 10000.0},
+    "numeros_adimensionales": {"k_solido_W_mK": 200.0, "k_fluido_W_mK": 0.6, "L_m": 0.1, "h_W_m2K": 50.0, "densidad_kg_m3": 1000.0, "cp_J_kgK": 4180.0, "viscosidad_dinamica_pa_s": 0.001, "velocidad_m_s": 1.0, "tiempo_s": 100.0, "beta_K": 0.0002, "delta_T_K": 10.0, "g_m_s2": 9.81},
+    "tensor_tensiones_2d": {"sigma_xx_Pa": 100000000.0, "sigma_yy_Pa": 50000000.0, "tau_xy_Pa": 20000000.0, "sigma_zz_Pa": 0.0, "angulo_grados": 30.0, "limite_elastico_Pa": 250000000.0},
+    "histeresis_magnetica_puntos": {"puntos_H_B": [[-100.0, -1.0], [100.0, -1.0], [100.0, 1.0], [-100.0, 1.0]]},
+
+    # Cierre oleada 2 (tanda final): rotacion libre general, potencial efectivo, tension superficial
+    "rotacion_libre_euler_general": {"I1_kg_m2": 1.0, "I2_kg_m2": 2.0, "I3_kg_m2": 3.0, "omega_inicial_rad_s": [1.0, 0.5, 2.0], "t_evaluacion_s": 1.0, "n_pasos": 2000},
+    "potencial_efectivo_orbita": {"mu_m3_s2": 398600000000000.0, "h_especifico_m2_s": 52000000000.0, "eps_energia_J_kg": -29000000.0, "r_m": 6780000.0},
+    "tension_superficial_presion": {"modo": "gota", "gamma_N_m": 0.072, "radio_m": 0.001},
+
 }
 
 

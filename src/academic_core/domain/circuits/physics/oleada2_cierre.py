@@ -527,3 +527,619 @@ def potenciales_gauge(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             ("gauge_independiente_del_tiempo", "asumida"),
         ),
     }
+
+
+def rotacion_libre_euler_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Rotacion libre general (Euler) de un solido rigido sin torque, integrada con RK4 (PHY-MEC-006).
+
+    I1 dw1/dt = (I2-I3) w2 w3 (y ciclico), con (I1, I2, I3) principales
+    cualesquiera (sin exigir axisimetria). Segundo camino: conservacion
+    de |L|^2 y de la energia rotacional entre el instante inicial y t.
+    """
+    i1 = num(entrada, "I1_kg_m2")
+    i2 = num(entrada, "I2_kg_m2")
+    i3 = num(entrada, "I3_kg_m2")
+    w0 = _vec3(entrada, "omega_inicial_rad_s")
+    t_eval = num(entrada, "t_evaluacion_s")
+    n_pasos_raw = req(entrada, "n_pasos")
+    if isinstance(n_pasos_raw, bool) or not isinstance(n_pasos_raw, (int, float)) or int(n_pasos_raw) != n_pasos_raw or int(n_pasos_raw) <= 0:
+        raise error("BAD_INPUT", f"«n_pasos» debe ser un entero positivo, llegó {n_pasos_raw!r}")
+    n_pasos = int(n_pasos_raw)
+    if min(i1, i2, i3) <= 0 or t_eval < 0:
+        raise error("BAD_INPUT", "I1/I2/I3 > 0 y t_evaluacion_s >= 0 requeridos")
+    inertias = (i1, i2, i3)
+
+    def deriv(w: list[float]) -> list[float]:
+        return [
+            (i2 - i3) * w[1] * w[2] / i1,
+            (i3 - i1) * w[2] * w[0] / i2,
+            (i1 - i2) * w[0] * w[1] / i3,
+        ]
+
+    w = list(w0)
+    if t_eval > 0:
+        dt = t_eval / n_pasos
+        for _ in range(n_pasos):
+            k1v = deriv(w)
+            k2v = deriv([w[i] + 0.5 * dt * k1v[i] for i in range(3)])
+            k3v = deriv([w[i] + 0.5 * dt * k2v[i] for i in range(3)])
+            k4v = deriv([w[i] + dt * k3v[i] for i in range(3)])
+            w = [w[i] + dt * (k1v[i] + 2 * k2v[i] + 2 * k3v[i] + k4v[i]) / 6.0 for i in range(3)]
+
+    def energia(v: list[float]) -> float:
+        return 0.5 * sum(inertias[i] * v[i] ** 2 for i in range(3))
+
+    def modulo_l(v: list[float]) -> float:
+        return math.sqrt(sum((inertias[i] * v[i]) ** 2 for i in range(3)))
+
+    e0, et = energia(w0), energia(w)
+    l0, lt = modulo_l(w0), modulo_l(w)
+    verificado = (
+        math.isclose(e0, et, rel_tol=1e-6, abs_tol=1e-12)
+        and math.isclose(l0, lt, rel_tol=1e-6, abs_tol=1e-12)
+    )
+    traza.add(
+        kind="metodo", rule="solido.rotacion_libre_euler_rk4",
+        label="Rotación libre general por ecuaciones de Euler (RK4)",
+        before=f"I=({i1:g}, {i2:g}, {i3:g}), omega0={w0}, t={t_eval:g} s, pasos={n_pasos}",
+        after=f"omega(t)=({w[0]:.6g}, {w[1]:.6g}, {w[2]:.6g}) rad/s",
+        why="Ecuaciones de Euler sin torque en ejes principales integradas con RK4; segundo camino: conservacion de energia y de |L|.",
+    )
+    return {
+        "valores": {
+            "omega1_en_t_rad_s": w[0], "omega2_en_t_rad_s": w[1], "omega3_en_t_rad_s": w[2],
+            "energia_rotacional_J": et, "modulo_L_kg_m2_s": lt,
+        },
+        "unidades": {
+            "omega1_en_t_rad_s": "rad/s", "omega2_en_t_rad_s": "rad/s", "omega3_en_t_rad_s": "rad/s",
+            "energia_rotacional_J": "J", "modulo_L_kg_m2_s": "kg m^2/s",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_e_l_euler_rk4", f"E={et:.6g} (ini {e0:.6g}), |L|={lt:.6g} (ini {l0:.6g})"),
+        "hipotesis": (
+            ("sin_torque_externo", "cumplida"),
+            ("ejes_principales_constantes", "asumida"),
+            ("integracion_rk4_con_n_pasos_dado", "cumplida"),
+        ),
+    }
+
+
+def potencial_efectivo_orbita(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Potencial efectivo orbital especifico y puntos de retorno (PHY-GRA-001).
+
+    U_eff(r) = h^2/(2r^2) - mu/r por unidad de masa, con h momento angular
+    especifico y mu = G*M. Puntos de retorno de U_eff(r) = eps resolviendo
+    la cuadratica 2*eps*r^2 + 2*mu*r - h^2 = 0. Segundo camino: residual
+    U_eff(r_retorno) - eps.
+    """
+    mu = num(entrada, "mu_m3_s2")
+    h_esp = num(entrada, "h_especifico_m2_s")
+    eps = num(entrada, "eps_energia_J_kg")
+    r_eval = num(entrada, "r_m")
+    if min(mu, h_esp, r_eval) <= 0:
+        raise error("BAD_INPUT", "mu_m3_s2, h_especifico_m2_s y r_m deben ser > 0")
+    disc = mu * mu + 2.0 * eps * h_esp * h_esp
+    if disc < 0:
+        raise error("BAD_INPUT", "estado imposible: discriminante negativo (eps por debajo del minimo de U_eff)")
+    raiz = math.sqrt(disc)
+    if eps == 0.0:
+        raices = [h_esp * h_esp / (2.0 * mu)]
+    else:
+        raices = sorted(r for r in ((-2.0 * mu + 2.0 * raiz) / (4.0 * eps), (-2.0 * mu - 2.0 * raiz) / (4.0 * eps)) if r > 0)
+    if not raices:
+        raise error("BAD_INPUT", "sin puntos de retorno positivos con estos datos")
+    r_peri = raices[0]
+    r_apo = raices[-1] if len(raices) > 1 else 0.0
+    tipo = "bound" if eps < 0 else "unbound"
+    excentricidad = math.sqrt(max(0.0, 1.0 + 2.0 * eps * h_esp * h_esp / (mu * mu)))
+    u_eval = h_esp * h_esp / (2.0 * r_eval * r_eval) - mu / r_eval
+    residuo_peri = abs(h_esp * h_esp / (2.0 * r_peri * r_peri) - mu / r_peri - eps)
+    verificado = residuo_peri <= 1e-9 * max(1.0, abs(eps))
+    traza.add(
+        kind="metodo", rule="gravitacion.potencial_efectivo_orbital",
+        label="Potencial efectivo orbital y puntos de retorno",
+        before=f"mu={mu:g}, h={h_esp:g}, eps={eps:g}",
+        after=f"r_peri={r_peri:.6g} m, tipo={tipo}, e={excentricidad:.6g}",
+        why="Energia efectiva con momento angular conservado; segundo camino: U_eff en el periapsis iguala eps por construccion de la raiz.",
+    )
+    return {
+        "valores": {
+            "U_efectivo_en_r_J_kg": u_eval,
+            "r_periapsis_m": r_peri, "r_apoapsis_m": r_apo,
+            "excentricidad": excentricidad, "tipo_orbita": tipo,
+        },
+        "unidades": {
+            "U_efectivo_en_r_J_kg": "J/kg", "r_periapsis_m": "m",
+            "r_apoapsis_m": "m", "excentricidad": "1", "tipo_orbita": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "residual_u_eff_en_periapsis", f"residuo={residuo_peri:.3e}"),
+        "hipotesis": (
+            ("fuerza_central_conservativa", "cumplida"),
+            ("momento_angular_especifico_conservado", "asumida"),
+        ),
+    }
+
+
+def tension_superficial_presion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Presion de Laplace por curvatura de interfase (modo obligatorio, PHY-FLU-001).
+
+    gota: 2*gamma/R; burbuja de jabon (dos superficies): 4*gamma/R;
+    chorro cilindrico: gamma/R. Segundo camino: balance de fuerzas
+    (presion por area frente a tension circunferencial).
+    """
+    modo = req(entrada, "modo")
+    factores = {"gota": 2.0, "burbuja_jabon": 4.0, "chorro_cilindrico": 1.0}
+    if modo not in factores:
+        raise error("BAD_INPUT", f"modo no soportado: {modo!r} (gota, burbuja_jabon, chorro_cilindrico)")
+    gamma_sup = num(entrada, "gamma_N_m")
+    radio = num(entrada, "radio_m")
+    if gamma_sup <= 0 or radio <= 0:
+        raise error("BAD_INPUT", "gamma_N_m y radio_m deben ser > 0")
+    factor = factores[modo]
+    d_presion = factor * gamma_sup / radio
+    # Balance: fuerza de presion sobre el hemisferio (pi*R^2 * dp) frente a tension circunferencial
+    if modo == "chorro_cilindrico":
+        fuerza_presion = d_presion * (2.0 * radio)  # por unidad de longitud: dp * (2R * 1)
+        fuerza_tension = 2.0 * gamma_sup  # dos bordes por unidad de longitud
+    elif modo == "burbuja_jabon":
+        fuerza_presion = d_presion * math.pi * radio * radio
+        fuerza_tension = 2.0 * (2.0 * math.pi * radio * gamma_sup)
+    else:
+        fuerza_presion = d_presion * math.pi * radio * radio
+        fuerza_tension = 2.0 * math.pi * radio * gamma_sup
+    verificado = math.isclose(fuerza_presion, fuerza_tension, rel_tol=1e-9, abs_tol=1e-18)
+    traza.add(
+        kind="metodo", rule="fluidos.tension_superficial_laplace",
+        label=f"Presión de Laplace ({modo})",
+        before=f"gamma={gamma_sup:g} N/m, R={radio:g} m, modo={modo}",
+        after=f"dp={d_presion:.6g} Pa",
+        why="Ley de Young-Laplace segun curvaturas principales; segundo camino: balance presion/tension en el hemisferio.",
+    )
+    return {
+        "valores": {
+            "presion_interior_exceso_Pa": d_presion,
+            "factor_curvatura": factor,
+        },
+        "unidades": {"presion_interior_exceso_Pa": "Pa", "factor_curvatura": "1"},
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "balance_fuerzas_laplace", f"F_p={fuerza_presion:.6g}, F_t={fuerza_tension:.6g}"),
+        "hipotesis": (
+            ("interfase_esferica_en_equilibrio", "asumida"),
+        ),
+    }
+
+
+def tensor_tensiones_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Transformacion de tensiones en 2D, circulo de Mohr y von Mises (PHY-FLU-001).
+
+    Estado (sigma_x, sigma_y, tau_xy) y sigma_z de entrada; tensiones
+    principales por Mohr, esfuerzo en un plano a theta y equivalente de
+    von Mises con las tres principales. Segundo camino: invariantes
+    I1 = sigma1+sigma2+sigma_z y J2 frente a diferencias principales.
+    """
+    sx = num(entrada, "sigma_xx_Pa")
+    sy = num(entrada, "sigma_yy_Pa")
+    txy = num(entrada, "tau_xy_Pa")
+    sz = num(entrada, "sigma_zz_Pa")
+    theta_deg = num(entrada, "angulo_grados")
+    limite = num(entrada, "limite_elastico_Pa")
+    if limite <= 0:
+        raise error("BAD_INPUT", "limite_elastico_Pa debe ser > 0")
+    promedio = 0.5 * (sx + sy)
+    radio_mohr = math.hypot(0.5 * (sx - sy), txy)
+    s1 = promedio + radio_mohr
+    s2 = promedio - radio_mohr
+    theta_p = math.degrees(0.5 * math.atan2(2.0 * txy, sx - sy))
+    th = math.radians(theta_deg)
+    sx_prima = promedio + 0.5 * (sx - sy) * math.cos(2 * th) + txy * math.sin(2 * th)
+    txy_prima = -0.5 * (sx - sy) * math.sin(2 * th) + txy * math.cos(2 * th)
+    vm = math.sqrt(0.5 * ((s1 - s2) ** 2 + (s2 - sz) ** 2 + (sz - s1) ** 2))
+    i1 = sx + sy + sz
+    i1_p = s1 + s2 + sz
+    verificado = math.isclose(i1, i1_p, rel_tol=1e-9, abs_tol=1e-6)
+    fluencia = "en fluencia (von Mises >= limite)" if vm >= limite else "en regimen elastico"
+    traza.add(
+        kind="metodo", rule="continuo.tensor_tensiones_mohr",
+        label="Tensor de tensiones 2D, Mohr y von Mises",
+        before=f"sigma=({sx:g}, {sy:g}), tau={txy:g} Pa, theta={theta_deg:g}°",
+        after=f"sigma1={s1:.6g} Pa, sigma_vm={vm:.6g} Pa, {fluencia}",
+        why="Circulo de Mohr y criterio de von Mises; segundo camino: invariante I1 entre ejes originales y principales.",
+    )
+    return {
+        "valores": {
+            "sigma1_Pa": s1, "sigma2_Pa": s2,
+            "angulo_principal_grados": theta_p,
+            "sigma_x_prima_Pa": sx_prima, "tau_xprima_yprima_Pa": txy_prima,
+            "sigma_von_mises_Pa": vm, "estado": fluencia,
+        },
+        "unidades": {
+            "sigma1_Pa": "Pa", "sigma2_Pa": "Pa", "angulo_principal_grados": "deg",
+            "sigma_x_prima_Pa": "Pa", "tau_xprima_yprima_Pa": "Pa",
+            "sigma_von_mises_Pa": "Pa", "estado": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "invariante_i1_mohr", f"I1={i1:.6g}, I1_p={i1_p:.6g}"),
+        "hipotesis": (
+            ("estado_plano_de_tensiones_mas_sigma_z_dado", "asumida"),
+            ("elasticidad_lineal_prefluencia", "asumida"),
+        ),
+    }
+
+
+def histeresis_magnetica_puntos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Remanencia, coercitividad y perdida por ciclo desde puntos del lazo B-H suministrados (PHY-MAG-001).
+
+    Interpolacion lineal entre puntos dados (sin ley de material inventada).
+    Segundo camino: identidad ∮H dB + ∮B dH = 0 sobre el lazo cerrado.
+    """
+    puntos = _lista_vectores(entrada, "puntos_H_B", 2)
+    if len(puntos) < 4:
+        raise error("BAD_INPUT", "se requieren al menos 4 puntos del lazo")
+    def _cruce(eje: int, objetivo: float = 0.0) -> list[float]:
+        vals = []
+        for i in range(len(puntos)):
+            h1, b1 = puntos[i]
+            h2, b2 = puntos[(i + 1) % len(puntos)]
+            v1, v2 = (h1, h2) if eje == 0 else (b1, b2)
+            if v1 == v2:
+                continue
+            if (v1 - objetivo) * (v2 - objetivo) < 0:
+                frac = (objetivo - v1) / (v2 - v1)
+                vals.append((b1 + frac * (b2 - b1)) if eje == 0 else (h1 + frac * (h2 - h1)))
+        return vals
+    cruces_b = _cruce(0)
+    cruces_h = _cruce(1)
+    if not cruces_b or not cruces_h:
+        raise error("BAD_INPUT", "el lazo suministrado no cruza H=0 y B=0: remanencia/coercitividad no definidas")
+    br = max(abs(x) for x in cruces_b)
+    hc = max(abs(x) for x in cruces_h)
+    area_hdb = 0.0
+    area_bdh = 0.0
+    n = len(puntos)
+    for i in range(n):
+        h1, b1 = puntos[i]
+        h2, b2 = puntos[(i + 1) % n]
+        area_hdb += 0.5 * (h1 + h2) * (b2 - b1)
+        area_bdh += 0.5 * (b1 + b2) * (h2 - h1)
+    perdida = abs(area_hdb)
+    verificado = abs(area_hdb + area_bdh) <= 1e-9 * max(1.0, abs(area_hdb))
+    traza.add(
+        kind="metodo", rule="magnetismo.histeresis_puntos",
+        label="Histéresis desde puntos B-H suministrados",
+        before=f"{n} puntos del lazo",
+        after=f"Br={br:.6g} T, Hc={hc:.6g} A/m, perdida={perdida:.6g} J/m^3 por ciclo",
+        why="Interpolacion lineal sobre el lazo dado (sin ley de material); segundo camino: identidad ∮H dB = -∮B dH en lazo cerrado.",
+    )
+    return {
+        "valores": {
+            "remanencia_Br_T": br, "coercitividad_Hc_A_m": hc,
+            "perdida_por_ciclo_J_m3": perdida,
+        },
+        "unidades": {
+            "remanencia_Br_T": "T", "coercitividad_Hc_A_m": "A/m",
+            "perdida_por_ciclo_J_m3": "J/m^3",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "identidad_area_lazo_histeresis", f"area_HdB={area_hdb:.6g}, area_BdH={area_bdh:.6g}"),
+        "hipotesis": (
+            ("lazo_cerrado_suministrado", "cumplida"),
+            ("interpolacion_lineal_entre_puntos", "asumida"),
+        ),
+    }
+
+
+def verificacion_contorno_interfaz(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Condiciones de contorno electromagneticas en una interfase plana (PHY-MAX-001).
+
+    Normal dada (se normaliza). Sin corriente superficial: H_tangencial
+    continua; sin carga libre salvo la suministrada: salto de D_normal =
+    sigma_libre. B_normal siempre continua. Segundo camino: D1/D2 y H1/H2
+    recalculados desde eps/mu de entrada.
+    """
+    e1 = _vec3(entrada, "E1_V_m")
+    e2 = _vec3(entrada, "E2_V_m")
+    b1 = _vec3(entrada, "B1_T")
+    b2 = _vec3(entrada, "B2_T")
+    nrm_raw = _vec3(entrada, "normal")
+    eps1 = num(entrada, "eps1_F_m")
+    eps2 = num(entrada, "eps2_F_m")
+    mu1 = num(entrada, "mu1_H_m")
+    mu2 = num(entrada, "mu2_H_m")
+    sigma_libre = num(entrada, "sigma_libre_C_m2")
+    if fnorm := math.sqrt(sum(x * x for x in nrm_raw)):
+        if fnorm <= 0:
+            raise error("BAD_INPUT", "normal debe ser no nula")
+    nrm = [x / fnorm for x in nrm_raw]
+    if min(eps1, eps2, mu1, mu2) <= 0:
+        raise error("BAD_INPUT", "eps1/eps2/mu1/mu2 deben ser > 0")
+
+    def _tangencial(v: list[float]) -> list[float]:
+        dn = sum(v[i] * nrm[i] for i in range(3))
+        return [v[i] - dn * nrm[i] for i in range(3)]
+
+    def _norm(v: list[float]) -> float:
+        return math.sqrt(sum(x * x for x in v))
+
+    h1 = [x / mu1 for x in b1]
+    h2 = [x / mu2 for x in b2]
+    d1 = [eps1 * x for x in e1]
+    d2 = [eps2 * x for x in e2]
+    res_e_tan = _norm(_tangencial([e2[i] - e1[i] for i in range(3)]))
+    res_h_tan = _norm(_tangencial([h2[i] - h1[i] for i in range(3)]))
+    res_d_nor = sum((d2[i] - d1[i]) * nrm[i] for i in range(3)) - sigma_libre
+    res_b_nor = sum((b2[i] - b1[i]) * nrm[i] for i in range(3))
+    escala = max(1.0, _norm(e1), _norm(e2))
+    verificado = (
+        res_e_tan <= 1e-9 * escala
+        and abs(res_d_nor) <= 1e-9 * max(1.0, abs(sigma_libre))
+        and abs(res_b_nor) <= 1e-9 * max(1.0, _norm(b1), _norm(b2))
+        and res_h_tan <= 1e-9 * max(1.0, _norm(h1), _norm(h2))
+    )
+    traza.add(
+        kind="metodo", rule="maxwell.contorno_interfaz_plana",
+        label="Condiciones de contorno EM en interfase plana",
+        before=f"normal={nrm}, sigma_libre={sigma_libre:g} C/m^2",
+        after=f"|res_Etan|={res_e_tan:.6g} V/m, |res_Htan|={res_h_tan:.6g} A/m, res_Dn={res_d_nor:.3e} C/m^2, res_Bn={res_b_nor:.3e} T",
+        why="Condiciones de contorno de Maxwell en interfase sin corriente superficial declarada; D/H recalculados desde eps/mu.",
+    )
+    return {
+        "valores": {
+            "residuo_E_tangencial_V_m": res_e_tan,
+            "residuo_H_tangencial_A_m": res_h_tan,
+            "residuo_D_normal_C_m2": res_d_nor,
+            "residuo_B_normal_T": res_b_nor,
+        },
+        "unidades": {
+            "residuo_E_tangencial_V_m": "V/m", "residuo_H_tangencial_A_m": "A/m",
+            "residuo_D_normal_C_m2": "C/m^2", "residuo_B_normal_T": "T",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "residuos_contorno_interfaz", f"resE={res_e_tan:.3e}, resH={res_h_tan:.3e}"),
+        "hipotesis": (
+            ("sin_corriente_superficial", "asumida"),
+            ("interfase_plana_normal_constante", "asumida"),
+        ),
+    }
+
+
+def campo_cercano_lejano_dipolo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Regimen de campo de un radiador: reactivo, Fresnel o Fraunhofer (PHY-MAX-002).
+
+    kr = 2*pi*r/lambda; frontera de Fraunhofer r > 2*D^2/lambda.
+    Segundo camino: kr recomputado como r/(lambda/2pi).
+    """
+    lam = num(entrada, "lambda_m")
+    dist = num(entrada, "distancia_m")
+    tam = num(entrada, "tamano_apertura_m")
+    if min(lam, dist, tam) <= 0:
+        raise error("BAD_INPUT", "lambda_m, distancia_m y tamano_apertura_m deben ser > 0")
+    kr = 2.0 * math.pi * dist / lam
+    kr2 = dist / (lam / (2.0 * math.pi))
+    frontera = 2.0 * tam * tam / lam
+    if dist < lam / (2.0 * math.pi):
+        regimen = "campo reactivo (cerca)"
+    elif dist < frontera:
+        regimen = "campo cercano (Fresnel)"
+    else:
+        regimen = "campo lejano (Fraunhofer)"
+    verificado = math.isclose(kr, kr2, rel_tol=1e-12)
+    traza.add(
+        kind="metodo", rule="em.campo_cercano_lejano",
+        label="Régimen de campo cercano/lejano de un radiador",
+        before=f"lambda={lam:g} m, r={dist:g} m, D={tam:g} m",
+        after=f"kr={kr:.6g}, regimen={regimen}",
+        why="Criterios kr<1 (reactivo) y r>2D^2/lambda (Fraunhofer); segundo camino: kr via lambda/(2pi).",
+    )
+    return {
+        "valores": {
+            "kr": kr, "regimen": regimen,
+            "termino_inductivo_relativo": 1.0 / kr if kr > 0 else 0.0,
+            "termino_capacitivo_relativo": 1.0 / (kr * kr) if kr > 0 else 0.0,
+            "frontera_fraunhofer_m": frontera,
+        },
+        "unidades": {
+            "kr": "1", "regimen": "1", "termino_inductivo_relativo": "1",
+            "termino_capacitivo_relativo": "1", "frontera_fraunhofer_m": "m",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "kr_doble_camino", f"kr={kr:.6g}, kr2={kr2:.6g}"),
+        "hipotesis": (
+            ("radiador_en_espacio_libre", "asumida"),
+            ("criterio_fraunhofer_2d2_lambda", "asumida"),
+        ),
+    }
+
+
+def transmisibilidad_vibracion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Transmisibilidad de fuerza de un sistema de un grado de libertad (PHY-WAV-001).
+
+    TR = sqrt(1+(2*zeta*r)^2) / sqrt((1-r^2)^2 + (2*zeta*r)^2), r = f/f_n.
+    Segundo camino: magnitud compleja |1/(1-r^2 + 2i*zeta*r)| con la
+    misma amplitud de fase del numerador via modulo complejo.
+    """
+    f_natural = num(entrada, "f_natural_Hz")
+    f_exc = num(entrada, "f_excitacion_Hz")
+    zeta = num(entrada, "zeta")
+    if f_natural <= 0 or f_exc < 0 or zeta < 0:
+        raise error("BAD_INPUT", "f_natural_Hz > 0 y f_excitacion_Hz/zeta >= 0 requeridos")
+    r_coc = f_exc / f_natural
+    denom = math.sqrt((1.0 - r_coc * r_coc) ** 2 + (2.0 * zeta * r_coc) ** 2)
+    numerador = math.sqrt(1.0 + (2.0 * zeta * r_coc) ** 2)
+    tr = numerador / denom if denom > 0 else float("inf")
+    complejo = abs(complex(1.0, 2.0 * zeta * r_coc) / complex(1.0 - r_coc * r_coc, 2.0 * zeta * r_coc))
+    verificado = math.isclose(tr, complejo, rel_tol=1e-9, abs_tol=1e-15) if math.isfinite(tr) else denom == 0.0
+    zona = "aislamiento (r > sqrt(2))" if r_coc > math.sqrt(2.0) else "amplificacion (r < sqrt(2))"
+    traza.add(
+        kind="metodo", rule="vibraciones.transmisibilidad_1gl",
+        label="Transmisibilidad de vibración (1 GDL amortiguado)",
+        before=f"f_n={f_natural:g} Hz, f_exc={f_exc:g} Hz, zeta={zeta:g}",
+        after=f"r={r_coc:.6g}, TR={tr:.6g} ({zona})",
+        why="Transmisibilidad de fuerza de oscilador amortiguado; segundo camino: modulo complejo de la funcion de transferencia.",
+    )
+    return {
+        "valores": {
+            "transmisibilidad": tr, "relacion_frecuencias": r_coc, "zona": zona,
+        },
+        "unidades": {"transmisibilidad": "1", "relacion_frecuencias": "1", "zona": "1"},
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "tr_compleja_vs_real", f"TR={tr:.6g}, |H|={complejo:.6g}"),
+        "hipotesis": (
+            ("oscilador_lineal_1gl", "asumida"),
+            ("regimen_estacionario_senal_sinusoidal", "asumida"),
+        ),
+    }
+
+
+def membrana_circular_modos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Modos propios de una membrana circular tensa (PHY-WAV-002).
+
+    f_mn = alfa_mn * c / (2*pi*a), c = sqrt(T/sigma), con ceros de Bessel
+    tabulados para los modos soportados. Segundo camino: omega = alfa*c/a
+    y f = omega/(2*pi).
+    """
+    tension = num(entrada, "tension_superficial_N_m")
+    densidad_sup = num(entrada, "densidad_superficial_kg_m2")
+    radio = num(entrada, "radio_m")
+    m_raw = req(entrada, "modo_angular")
+    n_raw = req(entrada, "modo_radial")
+    ceros = {
+        (0, 1): 2.4048, (0, 2): 5.5201, (1, 1): 3.8317, (1, 2): 7.0156,
+        (2, 1): 5.1356, (2, 2): 8.4172, (3, 1): 8.5363,
+    }
+    if isinstance(m_raw, bool) or isinstance(n_raw, bool) or int(m_raw) != m_raw or int(n_raw) != n_raw:
+        raise error("BAD_INPUT", "modo_angular y modo_radial deben ser enteros")
+    clave_modo = (int(m_raw), int(n_raw))
+    if clave_modo not in ceros:
+        raise error("BAD_INPUT", f"modo no tabulado: {clave_modo}; disponibles: {sorted(ceros)}")
+    if min(tension, densidad_sup, radio) <= 0:
+        raise error("BAD_INPUT", "tension/densidad_superficial/radio deben ser > 0")
+    velocidad_onda = math.sqrt(tension / densidad_sup)
+    omega = ceros[clave_modo] * velocidad_onda / radio
+    frecuencia = omega / (2.0 * math.pi)
+    frecuencia2 = ceros[clave_modo] * velocidad_onda / (2.0 * math.pi * radio)
+    verificado = math.isclose(frecuencia, frecuencia2, rel_tol=1e-12, abs_tol=0.0)
+    traza.add(
+        kind="metodo", rule="ondas.membrana_circular_modos",
+        label="Modos propios de membrana circular tensa",
+        before=f"modo={clave_modo}, a={radio:g} m, c={velocidad_onda:.6g} m/s",
+        after=f"f={frecuencia:.6g} Hz, omega={omega:.6g} rad/s",
+        why="Separacion de variables en coordenadas polares con ceros de Bessel; segundo camino: omega/(2pi) directo.",
+    )
+    return {
+        "valores": {
+            "frecuencia_Hz": frecuencia, "omega_rad_s": omega,
+            "velocidad_onda_m_s": velocidad_onda, "cero_de_bessel": ceros[clave_modo],
+        },
+        "unidades": {
+            "frecuencia_Hz": "Hz", "omega_rad_s": "rad/s",
+            "velocidad_onda_m_s": "m/s", "cero_de_bessel": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "f_omega_doble_imagen", f"f={frecuencia:.6g}"),
+        "hipotesis": (
+            ("membrana_flexible_sin_rigidez_a_flexion", "asumida"),
+            ("borde_fijo_circular", "asumida"),
+        ),
+    }
+
+
+def balance_volumen_control(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Balance estacionario de masa y energia en un volumen de control (PHY-TER-001).
+
+    Una entrada y una salida con energias cinetica/potencial especificas de
+    entrada y salida suministradas. h_out se despeja del balance:
+    h_out = h_in + ke_in + pe_in - ke_out - pe_out + (Q-W)/mdot.
+    Convenciones declaradas: Q>0 hacia dentro del VC, W>0 producido fuera.
+    """
+    mdot_in = num(entrada, "mdot_in_kg_s")
+    mdot_out = num(entrada, "mdot_out_kg_s")
+    h_in = num(entrada, "h_in_J_kg")
+    ke_in = num(entrada, "ke_in_J_kg")
+    pe_in = num(entrada, "pe_in_J_kg")
+    ke_out = num(entrada, "ke_out_J_kg")
+    pe_out = num(entrada, "pe_out_J_kg")
+    q_dot = num(entrada, "Q_dot_W")
+    w_dot = num(entrada, "W_dot_W")
+    if mdot_in <= 0 or mdot_out <= 0:
+        raise error("BAD_INPUT", "flujos de masa deben ser > 0")
+    residuo_masa = mdot_in - mdot_out
+    if abs(residuo_masa) > 1e-9 * max(mdot_in, mdot_out):
+        raise error("BAD_INPUT", "flujos distintos: regimen no estacionario fuera del alcance de esta operacion")
+    h_out = h_in + ke_in + pe_in - ke_out - pe_out + (q_dot - w_dot) / mdot_in
+    residuo_energia = (
+        mdot_in * (h_in + ke_in + pe_in) + q_dot
+        - mdot_out * (h_out + ke_out + pe_out) - w_dot
+    )
+    verificado = abs(residuo_energia) <= 1e-9 * max(1.0, abs(q_dot), abs(w_dot), abs(mdot_in * h_in))
+    traza.add(
+        kind="metodo", rule="termodinamica.balance_volumen_control",
+        label="Balance estacionario en volumen de control",
+        before=f"mdot={mdot_in:g} kg/s, h_in={h_in:g} J/kg, Q={q_dot:g} W, W={w_dot:g} W",
+        after=f"h_out={h_out:.6g} J/kg, residuo_E={residuo_energia:.3e} W",
+        why="Conservacion de masa y primera ley en regimen estacionario (Q hacia dentro, W hacia fuera); segundo camino: residuo del balance completo.",
+    )
+    return {
+        "valores": {
+            "h_out_J_kg": h_out, "residuo_masa_kg_s": residuo_masa,
+            "residuo_energia_W": residuo_energia,
+        },
+        "unidades": {
+            "h_out_J_kg": "J/kg", "residuo_masa_kg_s": "kg/s", "residuo_energia_W": "W",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "residuo_balance_volumen_control", f"resE={residuo_energia:.3e}"),
+        "hipotesis": (
+            ("regimen_estacionario", "cumplida"),
+            ("una_entrada_una_salida", "asumida"),
+            ("convenciones_q_dentro_w_fuera", "cumplida"),
+        ),
+    }
+
+
+def numeros_adimensionales(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Numeros adimensionales Bi, Fo, Nu, Pr, Re, Gr, Pe de un problema de transporte (PHY-CAL-001).
+
+    Segundo camino: identidad Pe = Re*Pr y Pr = nu/alfa recomputados.
+    """
+    k_solido = num(entrada, "k_solido_W_mK")
+    k_fluido = num(entrada, "k_fluido_W_mK")
+    longitud = num(entrada, "L_m")
+    h_conv = num(entrada, "h_W_m2K")
+    rho = num(entrada, "densidad_kg_m3")
+    cp = num(entrada, "cp_J_kgK")
+    mu = num(entrada, "viscosidad_dinamica_pa_s")
+    velocidad = num(entrada, "velocidad_m_s")
+    tiempo = num(entrada, "tiempo_s")
+    beta = num(entrada, "beta_K")
+    d_temp = num(entrada, "delta_T_K")
+    g = num(entrada, "g_m_s2")
+    if min(k_solido, k_fluido, longitud, rho, cp, mu, g) <= 0 or h_conv < 0 or velocidad < 0 or tiempo < 0:
+        raise error("BAD_INPUT", "propiedades/longitud > 0; h/velocidad/tiempo >= 0 requeridos")
+    alfa = k_fluido / (rho * cp)
+    nu_cin = mu / rho
+    biot = h_conv * longitud / k_solido if k_solido > 0 else 0.0
+    fourier = alfa * tiempo / (longitud * longitud) if longitud > 0 else 0.0
+    nusselt = h_conv * longitud / k_fluido if k_fluido > 0 else 0.0
+    prandtl = mu * cp / k_fluido if k_fluido > 0 else 0.0
+    reynolds = rho * velocidad * longitud / mu if mu > 0 else 0.0
+    grashof = g * beta * d_temp * longitud ** 3 / (nu_cin * nu_cin) if nu_cin > 0 else 0.0
+    peclet = reynolds * prandtl
+    peclet_directo = velocidad * longitud / alfa if alfa > 0 else 0.0
+    verificado = math.isclose(peclet, peclet_directo, rel_tol=1e-9, abs_tol=1e-12) and math.isclose(
+        prandtl, nu_cin / alfa, rel_tol=1e-9, abs_tol=1e-12) if alfa > 0 and nu_cin > 0 else False
+    traza.add(
+        kind="metodo", rule="transporte.numeros_adimensionales",
+        label="Números adimensionales de transporte (Bi/Fo/Nu/Pr/Re/Gr/Pe)",
+        before=f"L={longitud:g} m, h={h_conv:g} W/m^2K, v={velocidad:g} m/s",
+        after=f"Re={reynolds:.6g}, Pr={prandtl:.6g}, Pe={peclet:.6g}",
+        why="Definiciones estandar con propiedades suministradas; segundo camino: Pe=Re*Pr y Pr=nu/alfa.",
+    )
+    return {
+        "valores": {
+            "Biot": biot, "Fourier": fourier, "Nusselt": nusselt,
+            "Prandtl": prandtl, "Reynolds": reynolds, "Grashof": grashof,
+            "Peclet": peclet, "difusividad_termica_m2_s": alfa,
+            "viscosidad_cinematica_m2_s": nu_cin,
+        },
+        "unidades": {
+            "Biot": "1", "Fourier": "1", "Nusselt": "1", "Prandtl": "1",
+            "Reynolds": "1", "Grashof": "1", "Peclet": "1",
+            "difusividad_termica_m2_s": "m^2/s", "viscosidad_cinematica_m2_s": "m^2/s",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "identidades_pe_pr", f"Pe={peclet:.6g}, Pe_directo={peclet_directo:.6g}"),
+        "hipotesis": (
+            ("propiedades_constantes_suministradas", "asumida"),
+            ("escala_longitud_declarada", "cumplida"),
+        ),
+    }

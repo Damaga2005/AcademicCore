@@ -62,8 +62,9 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("05 · Rotación y Sólido Rígido", (
         "calculadora_solido_rigido_rodadura_general",
-        "precesion_y_rotacion_libre",
-        "tensor_inercia_rotacion_3d", "momento_cinetico_particula", "momento_fuerza_y_fuerzas_centrales",
+        "tensor_inercia_rotacion_3d",
+        "rotacion_libre_euler_general",
+        "precesion_y_rotacion_libre", "momento_cinetico_particula", "momento_fuerza_y_fuerzas_centrales",
         "rotacion_radio_variable", "momento_inercia_geometrias", "teorema_steiner",
         "momento_inercia_compuesto", "rodadura_rueda", "rodadura_billar",
         "rodadura_plano_inclinado", "frenado_zapata_cilindro", "atwood_con_inercia_polea",
@@ -74,7 +75,8 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_ones_estacionaries_tubs",
         "ondas_dispersion_viga",
         "oscilador_forzado_estacionario",
-        "osciladores_acoplados_modos_normales", "calculadora_vibracions_ones_harmonica_optica",
+        "osciladores_acoplados_modos_normales",
+        "transmisibilidad_vibracion", "membrana_circular_modos", "calculadora_vibracions_ones_harmonica_optica",
     )),
     ("07 · Acústica y Efecto Doppler", (
         "calculadora_acustica_i_decibels", "calculadora_doppler_acustic",
@@ -91,6 +93,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "exergia_flujo_gas_ideal",
         "destruccion_exergia_proceso", "ciclos_termicos_avanzados",
         "intercambiador_calor_ntu",
+        "balance_volumen_control", "numeros_adimensionales",
         "aleta_e_intercambiador_cruzado", "cambio_fase_energia",
     )),
     ("09 · Gravitación, Órbitas y Mecánica de Fluidos", (
@@ -98,7 +101,10 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_hidrodinamica_bernoulli_poiseuille", "calculadora_camp_gravitatori_newtonia",
         "elasticidad_deformacion",
         "elasticidad_poisson_corte",
-        "fuerza_hidrostatica_plana", "perdida_carga_darcy", "mareas_potencial_efectivo",
+        "tensor_tensiones_2d", "histeresis_magnetica_puntos",
+        "fuerza_hidrostatica_plana",
+        "tension_superficial_presion", "perdida_carga_darcy", "mareas_potencial_efectivo",
+        "potencial_efectivo_orbita",
     )),
     ("10 · Electrostática y Potencial", (
         "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson", "canvi_base_cilindriques_esferiques",
@@ -132,7 +138,8 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("15 · Maxwell, Ondas EM y Fotónica", (
         "calculadora_ona_plana_general",
-        "potenciales_gauge", "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
+        "potenciales_gauge",
+        "verificacion_contorno_interfaz", "campo_cercano_lejano_dipolo", "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
         "calculadora_poynting_i_medis_general", "calculadora_sensors_triangulacio_multicami", "calculadora_camps_curvilinis_i_vectors",
         "enlace_optico_modulado",
         "calculadora_polaritzacio_i_cascada_retardadors", "corrent_desplacament_camp_induit_condensador", "equacions_maxwell_sistema_integral",

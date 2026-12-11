@@ -83,6 +83,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "viga_biapoyada_cargas": cobertura_fundamental.viga_biapoyada_cargas,
     "equilibrio_general_2d": cobertura_clasica.equilibrio_general_2d,
     "equilibrio_general_3d": oleada2_cierre.equilibrio_general_3d,
+    "equilibrio_general_3d": oleada2_cierre.equilibrio_general_3d,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -103,6 +104,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "oscilador_amortiguado": oscilaciones.oscilador_amortiguado,
     "oscilador_forzado_estacionario": oscilaciones.oscilador_forzado_estacionario,
     "osciladores_acoplados_modos_normales": oleada2_cierre.osciladores_acoplados_modos_normales,
+    "transmisibilidad_vibracion": oleada2_cierre.transmisibilidad_vibracion,
+    "membrana_circular_modos": oleada2_cierre.membrana_circular_modos,
 
     # 6. Metrología y Errores Experimentales
     "propagacion_errores": errores.propagacion_errores,
@@ -142,6 +145,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "ley_desplazamiento_wien": transferencia_calor.ley_desplazamiento_wien,
     "conveccion_termica": transferencia_calor.conveccion_termica,
     "intercambiador_calor_ntu": cobertura_clasica.intercambiador_calor_ntu,
+    "balance_volumen_control": oleada2_cierre.balance_volumen_control,
+    "numeros_adimensionales": oleada2_cierre.numeros_adimensionales,
     "aleta_e_intercambiador_cruzado": oleada2_cierre.aleta_e_intercambiador_cruzado,
 
     # 11. Termodinámica Clásica y Procesos de Gases Ideales (UPC Temas C.1, C.3, C.4, C.5)
@@ -222,6 +227,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "corrent_desplacament_camp_induit_condensador": maxwell_ones.corrent_desplacament_camp_induit_condensador,
     "equacions_maxwell_sistema_integral": maxwell_ones.equacions_maxwell_sistema_integral,
     "potenciales_gauge": oleada2_cierre.potenciales_gauge,
+    "verificacion_contorno_interfaz": oleada2_cierre.verificacion_contorno_interfaz,
+    "campo_cercano_lejano_dipolo": oleada2_cierre.campo_cercano_lejano_dipolo,
     "ona_electromagnetica_plana_relacions": maxwell_ones.ona_electromagnetica_plana_relacions,
     "vector_poynting_i_intensitat": maxwell_ones.vector_poynting_i_intensitat,
     "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
@@ -297,6 +304,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_sistemes_particules_colisions_general": clasica_motor.calculadora_sistemes_particules_colisions_general,
     "calculadora_solido_rigido_rodadura_general": clasica_motor.calculadora_solido_rigido_rodadura_general,
     "precesion_y_rotacion_libre": oleada2_cierre.precesion_y_rotacion_libre,
+    "rotacion_libre_euler_general": oleada2_cierre.rotacion_libre_euler_general,
     "calculadora_termodinamica_processos_cicles_general": clasica_motor.calculadora_termodinamica_processos_cicles_general,
 
     # 27. Ondas Mecánicas y Acústica
@@ -339,13 +347,17 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
     "mareas_potencial_efectivo": cobertura_clasica.mareas_potencial_efectivo,
+    "potencial_efectivo_orbita": oleada2_cierre.potencial_efectivo_orbita,
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
     "calculadora_hidrodinamica_bernoulli_poiseuille": gravitacio_i_fluids.calculadora_hidrodinamica_bernoulli_poiseuille,
     "elasticidad_deformacion": cobertura_fundamental.elasticidad_deformacion,
     "fuerza_hidrostatica_plana": cobertura_clasica.fuerza_hidrostatica_plana,
+    "tension_superficial_presion": oleada2_cierre.tension_superficial_presion,
     "perdida_carga_darcy": cobertura_clasica.perdida_carga_darcy,
     "elasticidad_poisson_corte": cobertura_clasica.elasticidad_poisson_corte,
+    "tensor_tensiones_2d": oleada2_cierre.tensor_tensiones_2d,
+    "histeresis_magnetica_puntos": oleada2_cierre.histeresis_magnetica_puntos,
 
     # 32. Incidencia de Ondas, Guías de Ondas Metálicas y Dieléctricas Planas (Slabs)
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,
