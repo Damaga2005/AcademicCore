@@ -290,6 +290,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'fatigue_paris_life' + 'critical_crack_length_m': ley de Paris con Y constante en unidades MPa/MPa√m (coherentes con Miner/Basquin), integración analítica validada contra Simpson numérico independiente (relativo <1e-6 en m=3,2 y en la rama logarítmica m=2), umbral ΔKth con parada en cycles=0, y ac desde Kc. Sin Y(a) ni retardación (declarado).
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 14 (2026-12-11): hexaedro cuadrático hex20
+
+- 'fem_hex20_3d': serendípity de 20 nodos con Gauss 3×3×3, en float con entrada/salida Decimal (el Decimal puro ×27 Gauss ×60 GDL sería prohibitivo en tests; precedente: el trazado del MoC conservado). Derivadas de forma validadas por diferencias finitas en desarrollo; detJ ≤ 0 se rechaza (elemento invertido).
+- Patch test de tracción uniforme en un elemento exacto (cargas consistentes por integración Gauss de cara reimplementada en el test). Voladizo de 4 elementos: punta al 96,5 % de la solución de viga (frente al 36 % del tet4: sin locking apreciable en flexión), fijado como cota 0,9–1,05 en tests.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

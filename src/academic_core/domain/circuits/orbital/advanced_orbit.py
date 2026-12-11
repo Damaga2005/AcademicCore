@@ -3338,3 +3338,242 @@ def critical_crack_length_m(*, fracture_toughness_mpa_sqrt_m: object,
     ctx = make_context()
     ratio = ctx.divide(k_c, ctx.multiply(y_fac, s_max))
     return ctx.divide(ctx.multiply(ratio, ratio), decimal_pi())
+
+# --- FEM 3D hexaédrico cuadrático (hex20 serendípity, float) -------------------------------------
+# Hex8 trilineal ya existe en Decimal; el hex20 en Decimal sería prohibitivo
+# (60 GDL × 27 Gauss), así que este solver trabaja en float a la entrada/salida
+# Decimal, como el trazado de streamlines del MoC. Orden de nodos del elemento:
+# 8 esquinas como _HEX_CORNERS y 12 puntos medios de arista en el orden de
+# _HEX20_EDGES. Gauss 3×3×3 completo; detJ ≤ 0 en un punto de Gauss es
+# elemento invertido/degenerado (INVALID). Tensiones en el centroide.
+
+import math as _math_f
+
+
+@dataclass(frozen=True)
+class FemHex20Result:
+    displacements_m: tuple
+    element_stresses_pa: tuple
+    reactions_n: tuple
+
+
+_HEX20_EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6),
+                (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
+
+
+def _hex20_shape(xi, eta, zeta):
+    """Funciones de forma serendípity de 20 nodos y derivadas locales."""
+    shape = [0.0] * 20
+    deriv = [[0.0, 0.0, 0.0] for _ in range(20)]
+    for k, (sx, sy, sz) in enumerate(_HEX_CORNERS):
+        s = xi * sx + eta * sy + zeta * sz
+        fx = 1.0 + xi * sx
+        fy = 1.0 + eta * sy
+        fz = 1.0 + zeta * sz
+        shape[k] = 0.125 * fx * fy * fz * (s - 2.0)
+        deriv[k][0] = 0.125 * sx * fy * fz * (s + xi * sx - 1.0)
+        deriv[k][1] = 0.125 * sy * fx * fz * (s + eta * sy - 1.0)
+        deriv[k][2] = 0.125 * sz * fx * fy * (s + zeta * sz - 1.0)
+    for e_idx, (n1, n2) in enumerate(_HEX20_EDGES):
+        k = 8 + e_idx
+        c1 = _HEX_CORNERS[n1]
+        c2 = _HEX_CORNERS[n2]
+        axis = next(a for a in range(3) if c1[a] != c2[a])
+        signs = [c1[0], c1[1], c1[2]]
+        if axis == 0:
+            sy, sz = signs[1], signs[2]
+            shape[k] = 0.25 * (1.0 - xi * xi) * (1.0 + eta * sy) * (1.0 + zeta * sz)
+            deriv[k][0] = -0.5 * xi * (1.0 + eta * sy) * (1.0 + zeta * sz)
+            deriv[k][1] = 0.25 * (1.0 - xi * xi) * sy * (1.0 + zeta * sz)
+            deriv[k][2] = 0.25 * (1.0 - xi * xi) * (1.0 + eta * sy) * sz
+        elif axis == 1:
+            sx, sz = signs[0], signs[2]
+            shape[k] = 0.25 * (1.0 + xi * sx) * (1.0 - eta * eta) * (1.0 + zeta * sz)
+            deriv[k][0] = 0.25 * sx * (1.0 - eta * eta) * (1.0 + zeta * sz)
+            deriv[k][1] = -0.5 * eta * (1.0 + xi * sx) * (1.0 + zeta * sz)
+            deriv[k][2] = 0.25 * (1.0 + xi * sx) * (1.0 - eta * eta) * sz
+        else:
+            sx, sy = signs[0], signs[1]
+            shape[k] = 0.25 * (1.0 + xi * sx) * (1.0 + eta * sy) * (1.0 - zeta * zeta)
+            deriv[k][0] = 0.25 * sx * (1.0 + eta * sy) * (1.0 - zeta * zeta)
+            deriv[k][1] = 0.25 * (1.0 + xi * sx) * sy * (1.0 - zeta * zeta)
+            deriv[k][2] = -0.5 * zeta * (1.0 + xi * sx) * (1.0 + eta * sy)
+    return shape, deriv
+
+
+def _solve_linear_float(matrix, rhs):
+    """Eliminación gaussiana con pivote parcial (float)."""
+    n = len(rhs)
+    aug = [list(matrix[i]) + [rhs[i]] for i in range(n)]
+    scale = max((abs(aug[i][i]) for i in range(n)), default=0.0)
+    if scale == 0.0:
+        raise _fail(ControlStatus.UNSUPPORTED, "matriz singular (FEM hex20)")
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(aug[r][col]))
+        if abs(aug[piv][col]) <= 1e-13 * scale:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "matriz singular o mecanismo (FEM hex20): revisa apoyos")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pivot_row = aug[col]
+        for r in range(col + 1, n):
+            factor = aug[r][col] / pivot_row[col]
+            if factor != 0.0:
+                row_r = aug[r]
+                for c in range(col, n + 1):
+                    row_r[c] -= factor * pivot_row[c]
+    sol = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        acc = aug[i][n] - sum(aug[i][j] * sol[j] for j in range(i + 1, n))
+        sol[i] = acc / aug[i][i]
+    return sol
+
+
+def fem_hex20_3d(*, nodes: tuple, elements: tuple,
+                 youngs_modulus_pa: object, poisson_ratio: object,
+                 nodal_forces_n: tuple,
+                 fixed_nodes: tuple = (),
+                 fixed_dofs: tuple = ()) -> FemHex20Result:
+    """FEM 3D con hexaedros cuadráticos serendípity de 20 nodos (Gauss 3×3×3).
+
+    Nodos y elementos en el orden documentado en la sección; entrada Decimal
+    validada y cálculo en float (salida en Decimal). Tensiones
+    (σx, σy, σz, τxy, τyz, τzx) en el centroide. Sin fuerzas de volumen
+    (declarado); detJ ≤ 0 en algún punto de Gauss se rechaza.
+    """
+    if not nodes or not elements:
+        raise _fail(ControlStatus.INVALID, "sin nodos o sin elementos")
+    e_mod = float(_pos(youngs_modulus_pa, "módulo de Young"))
+    nu = float(_dec(poisson_ratio, "coeficiente de Poisson"))
+    if not (-1.0 < nu < 0.5):
+        raise _fail(ControlStatus.INVALID, "ν debe estar en (−1, 0.5)")
+    n_nodes = len(nodes)
+    if len(nodal_forces_n) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "una fuerza por nodo")
+    pts = []
+    for p in nodes:
+        v = tuple(float(_dec(x, "coordenada")) for x in p)
+        if len(v) != 3:
+            raise _fail(ControlStatus.INVALID, "nodo: 3 coordenadas")
+        pts.append(v)
+    lam = e_mod * nu / ((1.0 + nu) * (1.0 - 2.0 * nu))
+    mu_s = e_mod / (2.0 * (1.0 + nu))
+    diag_n = lam + 2.0 * mu_s
+    gauss_1d = [(-_math_f.sqrt(0.6), 5.0 / 9.0), (0.0, 8.0 / 9.0),
+                (_math_f.sqrt(0.6), 5.0 / 9.0)]
+    ndof = 3 * n_nodes
+    stiff = [[0.0] * ndof for _ in range(ndof)]
+    elem_data = []
+
+    def b_at(xi, eta, zeta, coords):
+        _shape, dn_dloc = _hex20_shape(xi, eta, zeta)
+        jac = [[sum(dn_dloc[k][a] * coords[k][b] for k in range(20))
+                for b in range(3)] for a in range(3)]
+        det = (jac[0][0] * (jac[1][1] * jac[2][2] - jac[1][2] * jac[2][1])
+               - jac[0][1] * (jac[1][0] * jac[2][2] - jac[1][2] * jac[2][0])
+               + jac[0][2] * (jac[1][0] * jac[2][1] - jac[1][1] * jac[2][0]))
+        if det <= 0.0:
+            raise _fail(ControlStatus.INVALID,
+                        "elemento invertido o degenerado (detJ ≤ 0 en un punto de Gauss)")
+        inv = [[0.0] * 3 for _ in range(3)]
+        inv[0][0] = (jac[1][1] * jac[2][2] - jac[1][2] * jac[2][1]) / det
+        inv[0][1] = (jac[0][2] * jac[2][1] - jac[0][1] * jac[2][2]) / det
+        inv[0][2] = (jac[0][1] * jac[1][2] - jac[0][2] * jac[1][1]) / det
+        inv[1][0] = (jac[1][2] * jac[2][0] - jac[1][0] * jac[2][2]) / det
+        inv[1][1] = (jac[0][0] * jac[2][2] - jac[0][2] * jac[2][0]) / det
+        inv[1][2] = (jac[0][2] * jac[1][0] - jac[0][0] * jac[1][2]) / det
+        inv[2][0] = (jac[1][0] * jac[2][1] - jac[1][1] * jac[2][0]) / det
+        inv[2][1] = (jac[0][1] * jac[2][0] - jac[0][0] * jac[2][1]) / det
+        inv[2][2] = (jac[0][0] * jac[1][1] - jac[0][1] * jac[1][0]) / det
+        bmat = [[0.0] * 60 for _ in range(6)]
+        for k in range(20):
+            gx = inv[0][0] * dn_dloc[k][0] + inv[0][1] * dn_dloc[k][1] + inv[0][2] * dn_dloc[k][2]
+            gy = inv[1][0] * dn_dloc[k][0] + inv[1][1] * dn_dloc[k][1] + inv[1][2] * dn_dloc[k][2]
+            gz = inv[2][0] * dn_dloc[k][0] + inv[2][1] * dn_dloc[k][1] + inv[2][2] * dn_dloc[k][2]
+            bmat[0][3 * k] = gx
+            bmat[1][3 * k + 1] = gy
+            bmat[2][3 * k + 2] = gz
+            bmat[3][3 * k] = gy
+            bmat[3][3 * k + 1] = gx
+            bmat[4][3 * k + 1] = gz
+            bmat[4][3 * k + 2] = gy
+            bmat[5][3 * k] = gz
+            bmat[5][3 * k + 2] = gx
+        return bmat, det
+
+    for elem in elements:
+        if len(elem) != 20:
+            raise _fail(ControlStatus.INVALID, "elemento hexaédrico20 de 20 nodos")
+        idx = []
+        for node in elem:
+            if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+                raise _fail(ControlStatus.INVALID, f"nodo de elemento fuera de rango: {node}")
+            idx.append(node)
+        coords = [pts[i] for i in idx]
+        dofs = []
+        for node in idx:
+            dofs.extend([3 * node, 3 * node + 1, 3 * node + 2])
+        ke = [[0.0] * 60 for _ in range(60)]
+        for gx_, wx in gauss_1d:
+            for gy_, wy in gauss_1d:
+                for gz_, wz in gauss_1d:
+                    bmat, detj = b_at(gx_, gy_, gz_, coords)
+                    weight = wx * wy * wz * detj
+                    db = [[0.0] * 60 for _ in range(6)]
+                    for b in range(60):
+                        db[0][b] = diag_n * bmat[0][b] + lam * (bmat[1][b] + bmat[2][b])
+                        db[1][b] = lam * bmat[0][b] + diag_n * bmat[1][b] + lam * bmat[2][b]
+                        db[2][b] = lam * (bmat[0][b] + bmat[1][b]) + diag_n * bmat[2][b]
+                        db[3][b] = mu_s * bmat[3][b]
+                        db[4][b] = mu_s * bmat[4][b]
+                        db[5][b] = mu_s * bmat[5][b]
+                    for a in range(60):
+                        ke_a = ke[a]
+                        for bb in range(60):
+                            acc = 0.0
+                            for i in range(6):
+                                ba = bmat[i][a]
+                                if ba != 0.0:
+                                    acc += ba * db[i][bb]
+                            ke_a[bb] += weight * acc
+        for a in range(60):
+            for bb in range(60):
+                if ke[a][bb] != 0.0:
+                    stiff[dofs[a]][dofs[bb]] += ke[a][bb]
+        elem_data.append((dofs, coords))
+    rhs_all = []
+    for fx_raw, fy_raw, fz_raw in nodal_forces_n:
+        rhs_all.extend([float(_dec(fx_raw, "Fx")), float(_dec(fy_raw, "Fy")),
+                        float(_dec(fz_raw, "Fz"))])
+    fixed = set()
+    for node in fixed_nodes:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, f"nodo fijo fuera de rango: {node}")
+        fixed.update([3 * node, 3 * node + 1, 3 * node + 2])
+    for node, dof in fixed_dofs:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes) \
+                or dof not in (0, 1, 2):
+            raise _fail(ControlStatus.INVALID, f"grado fijo fuera de rango: {(node, dof)}")
+        fixed.add(3 * node + dof)
+    free = [d for d in range(ndof) if d not in fixed]
+    disp = [0.0] * ndof
+    if free:
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve_linear_float(sub, [rhs_all[i] for i in free])
+        for dof, val in zip(free, sol):
+            disp[dof] = val
+    stresses = []
+    for dofs, coords in elem_data:
+        bmat, _det = b_at(0.0, 0.0, 0.0, coords)
+        local = [disp[d] for d in dofs]
+        strain = [sum(bmat[i][k] * local[k] for k in range(60)) for i in range(6)]
+        sig = [diag_n * strain[0] + lam * (strain[1] + strain[2]),
+               lam * strain[0] + diag_n * strain[1] + lam * strain[2],
+               lam * (strain[0] + strain[1]) + diag_n * strain[2],
+               mu_s * strain[3], mu_s * strain[4], mu_s * strain[5]]
+        stresses.append(tuple(_D(str(v)) for v in sig))
+    reactions = tuple(
+        _D(str(sum(stiff[d][j] * disp[j] for j in range(ndof)) - rhs_all[d]))
+        for d in range(ndof))
+    disp_triples = tuple(
+        tuple(_D(str(disp[3 * i + k])) for k in range(3)) for i in range(n_nodes))
+    return FemHex20Result(disp_triples, tuple(stresses), reactions)

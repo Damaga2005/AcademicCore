@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: hexaedro cuadrático hex20 (14ª capa)
+
+- 'fem_hex20_3d': serendípity 20 nodos, Gauss 3×3×3, float interno con interfaz Decimal; patch test exacto y voladizo al 96,5 % de la viga (sin locking tet4).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: tetraedros 3D y propagación de grietas (13ª capa)
 
 - 'fem_tetrahedra_3d': tet4 de deformación constante validado con patch test de tracción uniforme (exacto) y voladizo mallado (locking al 36 % de la viga, declarado).
