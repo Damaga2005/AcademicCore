@@ -419,6 +419,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'elastoplastic_bar_stress_history': return-mapping radial 1D con endurecimiento isótropo lineal (σy(κ)=σy0+H·κ) e historia de deformación total impuesta; oráculos analíticos en tests (perfectamente plástico con fluencia inversa en el ciclo, endurecimiento resuelto por compatibilidad). Sin endurecimiento cinemático ni ablandamiento (declarado). Spec en el grupo Estructuras de la UI.
 - Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 36 (2026-12-11): palanca con brida flexible (modelo de viga declarado)
+
+- 'bolted_joint_prying_flexible': semibrida como viga de dos tramos (raíz→tornillo→borde) con muelle del tornillo k_b y rigidez rotacional de raíz k_θ como datos, contacto unilateral en el borde por conjunto activo. Límites verificados: raíz blanda + brida gruesa → factor rígido (a+b)/a y contacto activo (T = P + Q); raíz guiada → sin contacto y T = P. El spike previo en float mostró que sin rigidez rotacional en raíz no hay contacto (T = P): la rigidez de raíz es un dato del modelo, declarado en la firma. Sin precarga en este modelo (la pretensada de la capa 15 no incluye palanca) — declarado.
+- Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

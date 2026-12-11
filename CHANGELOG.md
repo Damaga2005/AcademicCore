@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: palanca con brida flexible (36ª capa)
+
+- 'bolted_joint_prying_flexible': viga de brida en dos tramos con muelle de tornillo y rigidez rotacional de raíz como datos, contacto unilateral por conjunto activo; límites rígido (a+b)/a y guiado sin contacto verificados. Sin precarga en este modelo (declarado).
+- Spec en Estructuras de la UI. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: plasticidad 1D de barra (35ª capa)
 
 - 'elastoplastic_bar_stress_history': return-mapping radial con endurecimiento isótropo; validado contra ciclos analíticos (fluencia inversa incluida). Spec en Estructuras de la UI.

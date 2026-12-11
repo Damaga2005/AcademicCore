@@ -4241,6 +4241,87 @@ def elastoplastic_bar_stress_history(*, youngs_modulus_pa: object,
         plastic.append(ep)
     return ElastoplasticBarResult(tuple(stresses), tuple(plastic), kappa, stresses[-1])
 
+# --- Palanca con brida flexible (viga de brida + muelle de tornillo + contacto) ------------------
+
+@dataclass(frozen=True)
+class BoltPryingFlexibleResult:
+    bolt_force_n: Decimal
+    prying_force_n: Decimal
+    contact_active: bool
+    bolt_elongation_m: Decimal
+    edge_deflection_m: Decimal
+
+
+def bolted_joint_prying_flexible(*, external_load_per_bolt_n: object,
+                                 bolt_stiffness_n_m: object,
+                                 flange_youngs_modulus_pa: object,
+                                 flange_width_m: object, flange_thickness_m: object,
+                                 load_arm_b_m: object, prying_arm_a_m: object,
+                                 stem_rotational_stiffness_n_m_rad: object
+                                 ) -> BoltPryingFlexibleResult:
+    """Fuerza de tornillo con palanca y brida flexible (modelo de viga declarado).
+
+    Semibrida como viga Euler-Bernoulli de dos tramos (raíz en el vástago →
+    tornillo a distancia b → borde a distancia a más): muelle del tornillo
+    k_b en el nudo 1, rigidez rotacional de la raíz k_θ en el nudo 0 (ambas
+    como datos) y contacto unilateral en el borde (v ≥ 0, conjunto activo).
+    Sin contacto el tornillo carga P; con contacto tiende al factor rígido
+    (a+b)/a según rigideces. Declarado: sin precarga en este modelo (úsese
+    ``preloaded_bolted_joint`` para el reparto Φ sin palanca)."""
+    load_p = _nonneg(external_load_per_bolt_n, "carga exterior por tornillo")
+    k_bolt = _pos(bolt_stiffness_n_m, "rigidez del tornillo")
+    e_mod = _pos(flange_youngs_modulus_pa, "módulo de la brida")
+    width = _pos(flange_width_m, "ancho de brida tributario")
+    thick = _pos(flange_thickness_m, "espesor de brida")
+    arm_b = _pos(load_arm_b_m, "brazo b (tornillo-carga)")
+    arm_a = _pos(prying_arm_a_m, "brazo a (tornillo-borde)")
+    k_root = _pos(stem_rotational_stiffness_n_m_rad, "rigidez rotacional de raíz")
+    ctx = make_context()
+    inertia = ctx.divide(ctx.multiply(width, ctx.multiply(ctx.multiply(thick, thick), thick)), 12)
+    ei = ctx.multiply(e_mod, inertia)
+    stiff = [[_D(0)] * 6 for _ in range(6)]
+
+    def add_beam(n1, n2, length):
+        l2 = ctx.multiply(length, length)
+        l3 = ctx.multiply(l2, length)
+        ke = [[ctx.divide(ctx.multiply(12, ei), l3), ctx.divide(ctx.multiply(6, ei), l2),
+               ctx.divide(ctx.multiply(-12, ei), l3), ctx.divide(ctx.multiply(6, ei), l2)],
+              [ctx.divide(ctx.multiply(6, ei), l2), ctx.divide(ctx.multiply(4, ei), length),
+               ctx.divide(ctx.multiply(-6, ei), l2), ctx.divide(ctx.multiply(2, ei), length)],
+              [ctx.divide(ctx.multiply(-12, ei), l3), ctx.divide(ctx.multiply(-6, ei), l2),
+               ctx.divide(ctx.multiply(12, ei), l3), ctx.divide(ctx.multiply(-6, ei), l2)],
+              [ctx.divide(ctx.multiply(6, ei), l2), ctx.divide(ctx.multiply(2, ei), length),
+               ctx.divide(ctx.multiply(-6, ei), l2), ctx.divide(ctx.multiply(4, ei), length)]]
+        dofs = [2 * n1, 2 * n1 + 1, 2 * n2, 2 * n2 + 1]
+        for a in range(4):
+            for b in range(4):
+                stiff[dofs[a]][dofs[b]] = ctx.add(stiff[dofs[a]][dofs[b]], ke[a][b])
+
+    add_beam(0, 1, arm_b)
+    add_beam(1, 2, arm_a)
+    stiff[2][2] = ctx.add(stiff[2][2], k_bolt)
+    stiff[1][1] = ctx.add(stiff[1][1], k_root)
+    rhs = [load_p, _D(0), _D(0), _D(0), _D(0), _D(0)]
+
+    def solve_with(fixed):
+        free = [d for d in range(6) if d not in fixed]
+        sub = [[stiff[i][j] for j in free] for i in free]
+        sol = _solve(sub, [rhs[i] for i in free], ctx)
+        u = [_D(0)] * 6
+        for dof, val in zip(free, sol):
+            u[dof] = val
+        return u
+
+    u_free = solve_with(set())
+    if u_free[4] >= 0:
+        bolt_force = ctx.multiply(k_bolt, u_free[2])
+        return BoltPryingFlexibleResult(bolt_force, _D(0), False,
+                                        u_free[2], u_free[4])
+    u = solve_with({4})
+    bolt_force = ctx.multiply(k_bolt, u[2])
+    prying = ctx.subtract(bolt_force, load_p)
+    return BoltPryingFlexibleResult(bolt_force, prying, True, u[2], _D(0))
+
 # --- Ala finita y turbomaquinaria media (Euler) --------------------------------------------------
 
 def finite_wing_lift_slope_per_rad(*, section_lift_slope_per_rad: object,
