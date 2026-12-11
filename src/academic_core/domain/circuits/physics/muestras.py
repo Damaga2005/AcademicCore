@@ -1400,6 +1400,15 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "semiconductor_canonico": {"material_id": "Si", "T_K": 300.0, "Nd_m3": 1e22, "Na_m3": 0.0},
     "banda_parabolica_dos": {"masa_efectiva_rel": 0.26, "k_m1": 1e9, "E_evaluacion_eV": 0.1},
 
+    # Oleada 2 ampliada: estado solido canonico y fotonica de enlace
+    "transporte_semiconductor_canonico": {"material_id": "Si", "T_K": 300.0, "Nd_m3": 1e22, "Na_m3": 0.0, "movilidad_e_cm2_Vs": 1350.0, "movilidad_h_cm2_Vs": 450.0, "campo_e_V_m": 1000.0, "corriente_A": 0.01, "B_T": 0.5, "espesor_m": 0.001},
+    "union_pn_canonica": {"material_id": "Si", "T_K": 300.0, "Nd_m3": 1e22, "Na_m3": 1e22, "V_aplicada_V": 2.0},
+    "heterounion_bandas": {"material1_id": "GaAs", "material2_id": "Si", "T_K": 300.0, "afinidad1_eV": 4.07, "afinidad2_eV": 4.05},
+    "recombinacion_srh": {"ni_m3": 1e16, "n_m3": 1e20, "p_m3": 1e14, "tau_n_s": 1e-06, "tau_p_s": 2e-06},
+    "contacto_metal_semiconductor": {"trabajo_metal_eV": 4.3, "afinidad_electronica_eV": 4.05, "Eg_eV": 1.12, "tipo": "n", "posicion_fermi_desde_banda_eV": 0.2},
+    "fibra_dispersion_modal": {"n1": 1.46, "n2": 1.45, "radio_nucleo_m": 4e-06, "lambda_vacio_m": 1.55e-06, "longitud_m": 10000.0, "delta_lambda_nm": 0.1, "D_cromatica_ps_nm_km": 17.0},
+    "enlace_optico_modulado": {"potencia_fuente_dBm": 0.0, "atenuacion_fibra_dB": 2.0, "perdida_insercion_dB": 1.5, "ganancia_dB": 0.0, "profundidad_modulacion": 0.5, "responsividad_A_W": 0.9},
+
 }
 
 

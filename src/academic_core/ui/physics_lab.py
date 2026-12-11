@@ -126,6 +126,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("15 · Maxwell, Ondas EM y Fotónica", (
         "calculadora_ona_plana_general", "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
         "calculadora_poynting_i_medis_general", "calculadora_sensors_triangulacio_multicami", "calculadora_camps_curvilinis_i_vectors",
+        "enlace_optico_modulado",
         "calculadora_polaritzacio_i_cascada_retardadors", "corrent_desplacament_camp_induit_condensador", "equacions_maxwell_sistema_integral",
         "ona_electromagnetica_plana_relacions", "vector_poynting_i_intensitat", "pressio_radiacio_i_propulsio_fotonica",
         "antena_dipol_radiacio_i_espectre", "operadors_diferencials_maxwell", "ona_pulsada_parametres_i_fwhm",
@@ -146,6 +147,8 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_radiacio_cos_negre_planck", "calculadora_efecte_fotoelectric_compton", "calculadora_schrodinger_pou_i_tunel",
         "calculadora_semiconductors_fermi_i_dopatge", "calculadora_fisica_nuclear_i_particules",
         "semiconductor_canonico", "banda_parabolica_dos",
+        "transporte_semiconductor_canonico", "union_pn_canonica", "heterounion_bandas",
+        "recombinacion_srh", "contacto_metal_semiconductor",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (
         "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",
@@ -157,6 +160,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "incidencia_normal_dielectric_reflexio_transmissio", "multiples_reflexions_slab_dielectric", "radar_pulsat_abast_atenuacio_i_ambiguitat",
         "triangulacio_radar_directe_i_reflexio_terra", "escalfament_termic_pols_electromagnetic",
         "fibra_optica_parametros",
+        "fibra_dispersion_modal",
     )),
     ("21 · Metrología Experimental y Errores", (
         "propagacion_errores", "estadistica_experimental",

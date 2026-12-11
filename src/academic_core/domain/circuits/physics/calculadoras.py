@@ -29,6 +29,8 @@ from academic_core.domain.circuits.physics import (
     energia,
     errores,
     estadistica_termica,
+    estado_solido,
+    fotonica,
     examens_upc_electromagnetisme,
     fonts_camp_magnetic,
     gravitacio_i_fluids,
@@ -307,6 +309,11 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_semiconductors_fermi_i_dopatge": cuantica_estat_solid.calculadora_semiconductors_fermi_i_dopatge,
     "semiconductor_canonico": cobertura_fundamental.semiconductor_canonico,
     "banda_parabolica_dos": cobertura_fundamental.banda_parabolica_dos,
+    "transporte_semiconductor_canonico": estado_solido.transporte_semiconductor_canonico,
+    "union_pn_canonica": estado_solido.union_pn_canonica,
+    "heterounion_bandas": estado_solido.heterounion_bandas,
+    "recombinacion_srh": estado_solido.recombinacion_srh,
+    "contacto_metal_semiconductor": estado_solido.contacto_metal_semiconductor,
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
@@ -319,6 +326,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,
     "calculadora_guia_ones_rectangular_i_slab": guies_dones_i_incidencia.calculadora_guia_ones_rectangular_i_slab,
     "fibra_optica_parametros": cobertura_fundamental.fibra_optica_parametros,
+    "fibra_dispersion_modal": fotonica.fibra_dispersion_modal,
+    "enlace_optico_modulado": fotonica.enlace_optico_modulado,
 
     # 33. Medios con Pérdidas, Conducción Óhmica y Dieléctricos con Disipación (Tema 5)
     "calculadora_medis_amb_perdues_general": medis_amb_perdues.calculadora_medis_amb_perdues_general,
