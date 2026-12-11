@@ -337,6 +337,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Entrada nueva `altitud_orbita_circular_desde_periodo` (problems): μ = G·M dentro del motor, para no derivar la constante en el test.
 - Sin cambios de inventario ni de conteos (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
 
+### Ampliación 22 (2026-12-11): validación oficial GATE 2022 (ronda 12)
+
+- Archivo oficial 2022 en el portal GATE 2026 (papers `doc/download/2022/`, claves `doc/download/Answer_keys2022/`), SHA256 en `AEROSPACE_VALIDACION_OFICIAL_GATE2022.md`. Caso incorporado: EC Q62 (P(decodificación correcta) Hamming = 0,8503, clave 0,84–0,86) con la entrada nueva `block_decoder_success_probability`.
+- Descartados con motivo: EC Q29/Q61/Q63 y AE Q46/Q60 (conceptuales, argmax en el test, detector ML ausente o inversa sin entrada). Sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo

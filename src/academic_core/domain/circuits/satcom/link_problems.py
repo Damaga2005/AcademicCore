@@ -1213,6 +1213,19 @@ def minimum_distance_from_generator_matrix(generator_rows: tuple) -> int:
         raise _fail(ControlStatus.INVALID, "matriz generadora nula: sin palabras no nulas")
     return best
 
+
+def block_decoder_success_probability(*, block_length: int, correction_capability: int,
+                                      crossover_probability: object) -> Decimal:
+    """Probabilidad de decodificación correcta: a lo sumo t errores en el bloque.
+
+    Complemento de :func:`block_decoder_failure_probability` (misma validación
+    de dominio); es la cantidad que preguntan los enunciados de tipo
+    «probabilidad de que la palabra se decodifique correctamente»."""
+    ctx = make_context()
+    return ctx.subtract(_D(1), block_decoder_failure_probability(
+        block_length=block_length, correction_capability=correction_capability,
+        crossover_probability=crossover_probability))
+
 def _rice_ber_craig(gbar: Decimal, k_rice: Decimal, panels: int, ctx) -> Decimal:
     """Integral de Craig de la BER Rice media (Simpson Decimal con ``panels`` subintervalos)."""
     one_k = ctx.add(1, k_rice)

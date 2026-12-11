@@ -187,6 +187,20 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
   familia de motor) con motivo.
 - Sin promociones: el único caso incorporado cae en un ítem ya OFICIAL
   (AM-02) y la evidencia del inventario es de fichero único.
+## Duodécima ronda: GATE 2022 oficial (archivo del portal 2026)
+
+- El portal GATE 2026 de IIT Guwahati archiva papers 2022 en
+  `doc/download/2022/` y claves en `doc/download/Answer_keys2022/` (la URL
+  adivinada `EC_ANS_GATE2022.pdf` daba 404; la real, localizada por DDG lite,
+  es `ec_2022.pdf`). Descargados EC/AE 2022 con SHA256 (ver
+  `AEROSPACE_VALIDACION_OFICIAL_GATE2022.md`).
+- EC 2022: incorporado Q62 (probabilidad de decodificación correcta Hamming;
+  complemento calculado dentro del motor). Descartados Q29/Q61/Q63 con
+  motivo. AE 2022: descartados Q46 (MSQ de fórmula) y Q60 (inversa sin
+  entrada directa) con motivo.
+- Sin promociones: PH-03b ya era OFICIAL con la evidencia de GATE 2026
+  (fichero único por ítem); el caso 2022 queda como regresión adicional
+  documentada.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
