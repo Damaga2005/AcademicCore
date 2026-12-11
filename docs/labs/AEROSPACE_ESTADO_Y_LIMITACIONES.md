@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 54 (2026-12-11): ronda 26, GATE 2027 futuro y pre-2021 sin resucitar
+
+- `gate2027.iitm.ac.in` vivo pero solo con convocatoria/temario (examen en febrero de 2027): sin QP/AK publicables hoy; queda como fuente fechada a re-minar tras su publicación.
+- DNS recomprobado hoy: gate2013–gate2020 siguen muertos. ICRB:03(EMC):2026 sin QP/AK nuevos enlazados.
+- Detalle en BUSQUEDA (ronda 26). 0 promociones; puertas NO CERTIFICADO (14 + 51). Bloqueo declarado: la certificación necesita una fuente oficial con par completo (futura o aportada), no más motor.
+
 ### Ampliación 53 (2026-12-11): ronda 25, sets del portal GATE 2024 ya minados y resto sin espejo
 
 - La API de medios del portal vivo GATE 2024 (`wp-json`) confirma que solo existen AE24S5/EC24S7 ya minados; los otros códigos de set son barajados del mismo paper. GATE 2023/2022 siguen sin DNS y sin capturas Wayback.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ronda 26, GATE 2027 aún futuro (54ª capa)
+
+- GATE 2027 vivo solo con convocatoria/temario (examen feb-2027); pre-2021 recomprobado sin DNS; ICRB 2026 sin QP/AK nuevos. Detalle en BUSQUEDA.
+- 0 promociones y bloqueo declarado: sin fuente oficial con par completo (futura o aportada por el titular) no hay promociones posibles. NO CERTIFICADO (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: ronda 25, sets GATE 2024 ya minados (53ª capa)
 
 - Verificación vía API del portal GATE 2024 vivo: solo existen AE24S5/EC24S7 (ya minados); resto de sets = barajado del mismo paper. GATE 2023/2022 sin DNS ni Wayback.

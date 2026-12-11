@@ -441,6 +441,20 @@ agotado también por sinónimos.
   turno EC de esos años es recuperable desde fuente primaria.
 - **0 promociones.** Con esto queda agotado también el archivo vivo de
   sets GATE: no hay ningún paper oficial con clave no minado accesible.
+## Vigesimosexta ronda (2026-12-11): GATE 2027 aún no celebrado y pre-2021 sin resucitar
+
+- `gate2027.iitm.ac.in` está vivo (IIT Madras), pero a fecha de sesión
+  (diciembre de 2026) solo publica convocatoria, temario y patrón: el
+  examen es en febrero de 2027 y no hay QP/AK que minar todavía. Queda
+  como fuente fechada: re-minar tras su publicación oficial.
+- Recomprobados hoy los DNS de `gate2020.iitd`, `gate2019.iitm`,
+  `gate2018.iitg`, `gate2017.iitr`, `gate2015.iitk`, `gate2014.iitkgp` y
+  `gate2013.iitb`: todos siguen sin resolver.
+- ICRB:03(EMC):2026 (página detalle 13) sigue sin enlazar QP ni AK de
+  2026 siete días después de las listas de diciembre ya revisadas.
+- **0 promociones.** Sin una fuente oficial nueva con par completo
+  (o una aportada por el titular), los 65 pendientes no pueden cambiar
+  de estado sin inventar evidencia.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
