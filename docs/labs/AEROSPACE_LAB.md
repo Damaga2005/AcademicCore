@@ -102,7 +102,7 @@ Fuentes: guía docente `guias_upc\cuatrimestre_7\telecomunicacion-espacial.pdf` 
 | 7 | §17–§19 | Interfaz detallada, accesibilidad, pruebas |
 | 8 | §20–§24 | Migración de UI y paquete (fase AE-R), fases, riesgos, decisiones D1..D18, aceptación |
 | Anexos | A–D | Valores de referencia verificados, fórmulas, glosario, trazabilidad |
-| 9 | §9.1–§9.31 | Especificación maestra ampliada: misión, lanzadores, vehículo, GNC, subsistemas, telecom RF/óptica, GNSS, redes, segmento terreno, operaciones, simulación y V&V |
+| 9 | §9.1–§9.36 | Especificación maestra ampliada: misión, exploración de todo el sistema solar, cuerpos menores, espacio profundo, subsistemas, telecomunicación, visualización científica integral, dibujo técnico, simulación y V&V |
 
 Atajos: bloques `BL-AE-*` en §4.2 · tipos de ejercicio `AE-*` en §13 · migración `AE-R` en §20 · fases `AE-0`…`AE-9` en §21 · **decisiones D1..D18 con recomendación en §23** · frontera con otros laboratorios en §3.3.
 
@@ -1467,3 +1467,311 @@ A partir de esta ampliación:
 - Los cambios de modelo físico, constantes, datasets o convenciones incrementan la versión de modelo y generan evidencia de regresión.
 
 **Resultado esperado:** AerospaceLab será un laboratorio integrado para aprender, diseñar, analizar y simular misiones aeroespaciales y sistemas de telecomunicación espacial de principio a fin. La ambición es amplia; la credibilidad se obtendrá requisito a requisito, con modelos explícitos, verificación independiente, datos trazables y límites declarados.
+
+
+## 9.32 Cobertura planetaria, multi-cuerpo y exploración del espacio
+
+Esta sección convierte la cobertura «más allá de la órbita terrestre» en un requisito explícito. **La Tierra no será el cuerpo central obligatorio ni el sistema de referencia predeterminado del laboratorio.** El usuario podrá definir el cuerpo central, el sistema de cuerpos, el origen, el marco, la época, las escalas de tiempo y el modelo gravitatorio de cada escenario.
+
+### 9.32.1 Catálogo de destinos y sistemas
+
+El catálogo de cuerpos debe ser extensible y distinguir datos medidos, estimados, derivados y supuestos. Como mínimo debe contemplar:
+
+- **Sol y entorno heliocéntrico:** órbitas heliocéntricas, dinámica solar, viento solar, radiación, heliosfera y misiones de observación solar.
+- **Planetas terrestres:** Mercurio, Venus, Tierra y Marte; sus lunas cuando proceda, atmósferas, superficies, campos gravitatorios y entornos locales.
+- **Gigantes gaseosos y helados:** Júpiter, Saturno, Urano y Neptuno; sistemas de anillos, magnetosferas y lunas.
+- **Planetas enanos y objetos transneptunianos:** Plutón, Ceres, Eris, Haumea, Makemake y otros objetos catalogados; órbitas heliocéntricas y encuentros.
+- **Lunas y sistemas naturales:** Luna, Fobos, Deimos, Ío, Europa, Ganímedes, Calisto, Titán, Encélado, Tritón y cualquier otro cuerpo con datos disponibles.
+- **Cuerpos menores:** asteroides, objetos cercanos a la Tierra, troyanos, cometas, objetos del cinturón de Kuiper y objetos interestelares.
+- **Sistemas complejos:** cuerpos binarios, dobles, irregulares, cuerpos con rotación no principal y sistemas con varios satélites.
+- **Entorno interplanetario e interestelar:** trayectorias heliocéntricas de escape, precursores interestelares y navegación fuera de la heliosfera. Los modelos deberán declarar dónde termina la validez de las aproximaciones del sistema solar.
+
+El catálogo no se limitará a una lista cerrada de nombres: permitirá importar, crear y versionar cuerpos y sistemas personalizados, incluidos cuerpos ficticios para ejercicios. Cada ficha incluirá, según disponibilidad, GM, masa, radio, forma, armónicos gravitatorios, orientación y rotación, efemérides, atmósfera, campo magnético, topografía, incertidumbre, fuente, época de validez y calidad del dato.
+
+### 9.32.2 Dinámica y marcos de referencia
+
+Se especifican capacidades para:
+
+- Marcos heliocéntricos, planetocéntricos, selenocéntricos, barycéntricos, topocéntricos, body-fixed e inerciales; transformaciones declaradas y trazables.
+- Propagación de dos cuerpos, cónicas parcheadas, N-body, problema restringido de tres cuerpos (CR3BP), formulaciones elípticas cuando proceda y modelos multi-cuerpo de mayor fidelidad.
+- Efemérides planetarias y lunares, kernels SPICE y sus metadatos; selección explícita de kernel, cobertura temporal, marco y versión.
+- Puntos de Lagrange, órbitas halo, Lissajous y Lyapunov, variedades invariantes, transferencias de baja energía y diseño de trayectorias multi-cuerpo.
+- Perturbaciones por armónicos, terceros cuerpos, presión de radiación solar, arrastre atmosférico, mareas cuando el modelo lo permita y fuerzas no gravitatorias.
+- Sistemas binarios y cuerpos irregulares, con modelos gravitatorios poliédricos o armónicos adecuados a la disponibilidad de datos.
+- Encuentros, flybys, asistencias gravitatorias, resonancias, capturas, escapes, inserciones, cambios de plano y transferencias entre regiones del sistema solar.
+- Propagación de covarianzas, incertidumbre de efemérides y dispersión de trayectorias; no se presentará una trayectoria nominal como predicción exacta.
+
+Cada cálculo declarará el modelo de fuerzas, integrador, tolerancias, paso, condiciones iniciales, época, marcos, constantes y procedencia de datos. Se permitirá comparar dos modelos sobre el mismo escenario.
+
+### 9.32.3 Atmósferas, entrada, descenso y aterrizaje
+
+Para los cuerpos que dispongan de datos adecuados, se especificarán modelos de atmósfera y perfiles verticales, composición, densidad, presión, temperatura, viento e incertidumbre. Se cubrirán:
+
+- Entrada atmosférica, aerocaptura y aerofrenado.
+- Calentamiento y cargas aerodinámicas mediante modelos con hipótesis y límites visibles.
+- Despliegue y dinámica de paracaídas cuando aplique.
+- Descenso propulsado, guiado terminal y selección de lugar de aterrizaje.
+- Escudos térmicos, aeroshell y geometría de vehículo a nivel de modelo de ingeniería.
+- Sensibilidad a dispersión de navegación, atmósfera, masa, aerodinámica y condiciones iniciales.
+
+No se extrapolarán modelos terrestres a otros planetas sin justificación. Cuando no exista un modelo validado para un cuerpo, el resultado se marcará como estimación, modelo de baja fidelidad o no soportado.
+
+### 9.32.4 Superficie, movilidad y retorno de muestras
+
+Se incluirá el ciclo de misión de superficie:
+
+- Descenso, aterrizaje, estabilización y despliegue.
+- Operación de landers, rovers, plataformas fijas, saltadores y vehículos de movilidad.
+- Terreno, pendientes, obstáculos, regolito, gravedad local, tracción y movilidad con fidelidad proporcional a los datos.
+- Iluminación, sombras, ciclos día/noche, eclipses, temperatura y ventanas de energía.
+- Comunicaciones desde superficie, horizonte local, ocultaciones, relieves y ventanas de contacto.
+- Selección de lugares, zonas seguras, restricciones de pendiente y mapas de riesgo.
+- Muestreo, almacenamiento, transferencia de muestras, ascenso desde superficie y retorno a órbita o a la Tierra.
+- Operaciones coordinadas entre orbitador, lander, rover y satélite relay.
+
+Los mapas de terreno y las mallas tendrán resolución y sistema de coordenadas declarados. La visualización no debe ocultar incertidumbre ni convertir un DEM de baja resolución en una falsa representación de precisión.
+
+### 9.32.5 Entorno espacial y heliogeofísica
+
+El laboratorio cubrirá, según disponibilidad de modelos y datos, radiación solar y cósmica, cinturones de radiación, partículas energéticas, viento solar, plasma, magnetosferas, ionosferas, polvo interplanetario, micrometeoritos, radiación UV, charging y erosión por oxígeno atómico. Se permitirá estudiar el entorno local de cada cuerpo y la evolución a lo largo de una trayectoria.
+
+### 9.32.6 Telecomunicaciones interplanetarias y espacio profundo
+
+Los enlaces no estarán limitados a satélite-Tierra. Se modelarán enlaces entre nave y Tierra, nave y orbitador, superficie y relay, nave y nave, ISL y redes distribuidas:
+
+- Retardo de propagación y tiempo de luz de ida y vuelta dependiente de la geometría y la época.
+- Doppler, range, range-rate y observables radiométricos de una o dos vías.
+- Ocultación por el Sol, planetas, lunas y relieve; conjunción solar y ventanas de visibilidad.
+- Pérdidas de espacio libre, apuntamiento, patrón de antena, polarización, ruido, potencia, codificación, tasa y disponibilidad.
+- Enlaces RF y ópticos, adquisición y seguimiento, PAT, turbulencia atmosférica en terminales terrestres ópticos y restricciones de apuntamiento.
+- Redes de estaciones, scheduling, handover, diversidad geográfica, relay orbital y store-and-forward.
+- Contactos discontinuos, interrupciones, DTN, latencia extrema, colas, prioridad, QoS y resiliencia.
+
+Los diagramas de enlace mostrarán explícitamente cada tramo, nodo, relay, sentido, frecuencia, potencia, tasa y presupuesto. El cálculo de retardo no podrá usar una distancia instantánea como si fuese constante durante todo el intercambio cuando el modelo seleccionado requiera tiempo de luz iterativo.
+
+### 9.32.7 Navegación autónoma y arquitecturas de misión
+
+Se incluirán navegación radiométrica, óptica, por landmarks, navegación relativa, navegación basada en imágenes, navegación relativa al terreno, estimación de posición en superficie y fusión de sensores. Las arquitecturas de referencia incluirán flyby, orbitador, lander, rover, impactador, relay, observatorio, formación, constelación, sample return y precursor interestelar.
+
+### 9.32.8 Protección planetaria y ciclo de vida
+
+La ingeniería de misión registrará requisitos y restricciones de protección planetaria, contaminación directa e inversa, disposición final, órbitas cementerio, impacto controlado cuando corresponda, pasivación y gestión de residuos. El laboratorio ayudará a documentar cumplimiento y evidencias; no emitirá una certificación normativa automática.
+
+### 9.32.9 Misiones de referencia adicionales
+
+Se añaden escenarios de validación y aprendizaje para: Mercurio, Venus, Marte, sistema joviano, sistema saturniano, Urano y Neptuno, Plutón y TNO, asteroide cercano, rendezvous con cometa, aterrizaje lunar, exploración de luna helada, retorno de muestras, observación solar y precursor interestelar. Cada misión tendrá geometría, datos, modelos, requisitos, métricas, visualizaciones y límites de fidelidad propios.
+
+### 9.32.10 Niveles de fidelidad y honestidad científica
+
+No se exige que todos los cuerpos tengan el mismo detalle desde la primera versión. Se definen niveles:
+
+- **F0 — conceptual:** geometría esquemática, datos hipotéticos y cálculos de orden de magnitud.
+- **F1 — analítico:** modelos cerrados y aproximaciones documentadas.
+- **F2 — numérico:** integración numérica, datos de entrada versionados y análisis de sensibilidad.
+- **F3 — efemérides/datos:** modelos conectados a efemérides, kernels, topografía o datasets externos trazables.
+- **F4 — validado:** comparación independiente contra referencias, soluciones publicadas o datos observacionales con tolerancias.
+- **F5 — alta fidelidad específica:** modelos especializados, incertidumbre cuantificada y revisión técnica del dominio.
+
+La interfaz mostrará el nivel alcanzado por cada resultado. Nunca se inferirá F4/F5 por el mero hecho de disponer de una gráfica 3D atractiva.
+
+## 9.33 Sistema visual y de visualización científica obligatorio
+
+**La visualización es una capacidad central de AerospaceLab y un requisito funcional de cada área**, no una capa decorativa que se pueda posponer indefinidamente. El laboratorio debe permitir comprender la geometría, evolución temporal, distribución espacial, comportamiento físico, incertidumbre y relación entre subsistemas sin obligar al usuario a interpretar estructuras de datos internas.
+
+### 9.33.1 Principios visuales generales
+
+- Toda magnitud relevante tendrá una representación adecuada: curva temporal, mapa, diagrama, vector, sección, superficie, animación o tabla, según el fenómeno.
+- Cada visualización indicará título, magnitud, unidades, ejes, marco de referencia, época, escala, leyenda, condiciones del escenario y procedencia de datos cuando aplique.
+- Los gráficos distinguirán datos medidos, resultados calculados, referencias, aproximaciones y bandas de incertidumbre.
+- No se usarán escalas, proyecciones, interpolaciones ni colores que induzcan a conclusiones incorrectas. Las escalas logarítmicas y normalizaciones se indicarán de forma explícita.
+- El usuario podrá inspeccionar valores exactos, coordenadas y metadatos; la gráfica nunca será la única forma de acceder a un resultado numérico.
+- Se mantendrá consistencia entre unidades, colores semánticos, símbolos, nombres de ejes y convenciones de cada dominio.
+- Las vistas 2D y 3D compartirán el mismo estado de simulación y configuración. Seleccionar un objeto en una vista resaltará su correspondencia en las demás.
+- Toda vista será reproducible a partir de la configuración y datos guardados; no dependerá de un estado visual efímero.
+- Se ofrecerán vistas ligeras para equipos modestos y modos de alta calidad cuando el hardware lo permita. El renderizado no alterará el resultado numérico.
+- Las figuras de informes tendrán calidad de publicación: tipografía legible, fórmulas, unidades, leyendas, resolución, pies y referencias.
+
+### 9.33.2 Gráficas científicas 2D
+
+El sistema debe ofrecer, como mínimo, curvas XY, series temporales, múltiples ejes cuando estén justificados, subplots sincronizados, histogramas, densidades, diagramas de dispersión, mapas de calor, contornos, perfiles, espectros, diagramas polares, diagramas de Smith cuando procedan por integración con RF, waterfall, Sankey, barras de presupuesto, cajas y bigotes, CDF/PDF, bandas de confianza y gráficos de sensibilidad.
+
+Funciones de interacción:
+
+- Zoom, pan, autoscale, selección de rango y cursores.
+- Lectura de coordenadas, inspección de puntos, anotaciones y marcadores de eventos.
+- Comparación de ejecuciones, referencias, límites y tolerancias.
+- Activar/desactivar series, cambiar escala lineal/logarítmica y elegir unidades de presentación.
+- Exportar datos subyacentes y figura con metadatos; copiar valores sin pérdida de precisión.
+- Sincronizar cursores temporales entre gráficas relacionadas.
+
+No se dibujará una curva suavizada si ello oculta discontinuidades, eventos o inestabilidades. La interpolación se identificará como tal.
+
+### 9.33.3 Gráficas por disciplina
+
+| Área | Visualizaciones exigidas |
+|---|---|
+| Misión y arquitectura | Árbol de misión, diagrama de contexto, arquitectura funcional, trade-space, matrices de decisión y cronograma/timeline |
+| Astrodinámica | Órbitas 2D/3D, ground track, trazas heliocéntricas y planetocéntricas, elementos orbitales vs. tiempo, energía, momento angular, Δv, perturbaciones, ventanas y geometría de encuentro |
+| Multi-cuerpo | Marcos rotatorios e inerciales, puntos Lagrange, regiones de Hill, superficies de velocidad cero, variedades/manifolds cuando se calculen, trayectorias de transferencia y mapas de estabilidad |
+| Lanzador y ascenso | Perfil altitud-tiempo, velocidad, Mach, presión dinámica/Max-Q, aceleración, cargas, pérdidas, masa y empuje por etapa, trayectoria sobre mapa y dispersión Monte Carlo |
+| Propulsión | Empuje, Isp, flujo másico, presión, temperatura, eficiencia, potencia, consumo, Δv y masa a lo largo del tiempo; esquemas del ciclo y de etapas |
+| GNC/ADCS | Actitud 3D, cuaterniones/ángulos, error de apuntamiento, rates, torques, estados estimados, covarianzas, residuos, innovación, señales de sensores/actuadores y respuesta del controlador |
+| Estructuras | Dibujos de geometría, mallas, condiciones de contorno, cargas, deformada amplificada con escala declarada, tensiones, deformaciones, modos propios y respuesta en frecuencia |
+| EPS | Diagrama unifilar, generación/consumo, SOC, tensión, corriente, potencia por bus, eclipses y presupuesto temporal |
+| Térmico | Modelo nodal, red de conductancias, temperaturas por nodo, flujos, mapa térmico, ciclos orbitales y márgenes |
+| Entorno espacial | Mapas de radiación, dosis, flujo de partículas, plasma, campo magnético, densidad y exposición acumulada a lo largo de la trayectoria |
+| Telecom RF | Diagrama de cadena extremo a extremo, patrón 2D/3D de antena, cobertura, huella, geometría, link budget desglosado, Eb/N0, C/N, BER/FER, espectro, constelaciones y disponibilidad |
+| Telecom óptica | Cono/campo de visión, geometría de apuntamiento, error angular, adquisición, tracking, presupuesto óptico, divergencia, spot y ventanas |
+| GNSS/PNT | Sky plot, geometría de satélites, DOP, pseudodistancias, residuos, posición/velocidad/error, convergencia y disponibilidad |
+| Redes y DTN | Topología por instante, contactos, rutas, capacidad, latencia, colas, pérdidas, throughput y evolución de la conectividad |
+| Segmento terreno | Mapa de estaciones, footprints, ventanas, timeline de contactos, conflictos de antena y carga de estación |
+| Operaciones | Timeline de eventos, telemetría, estados, alarmas, modos, comandos simulados, secuencias y replay |
+| Fiabilidad | Árboles FTA, bloques de fiabilidad, FMEA/FMECA, Pareto de fallos, disponibilidad y curvas de supervivencia |
+| Monte Carlo | Nubes de trayectorias, histogramas, CDF, bandas percentiles, correlaciones y sensibilidad |
+
+### 9.33.4 Globo, mapas y escenas 3D
+
+Se requiere una escena 3D científica interactiva con:
+
+- Tierra, Luna, Sol, planetas, lunas y cuerpos menores según el escenario; selección del cuerpo central y de los objetos visibles.
+- Órbitas, trayectorias, vectores de estado, ejes, planos orbitales, nodos, periapsis/apoapsis, puntos de encuentro y regiones de interés.
+- Marcos inerciales y body-fixed, rejillas de latitud/longitud, ecuador, meridiano de referencia, polos y orientación del cuerpo.
+- Ground tracks, footprints, cobertura, visibilidad, eclipses, terminador día/noche, sombras y zonas de iluminación.
+- Terreno, DEM, mallas, relieve, puntos de aterrizaje, waypoints, obstáculos y rutas de rover cuando existan datos.
+- Antenas, haces, conos de apuntamiento, enlaces RF/ópticos, estaciones, satélites relay, nodos y líneas de comunicación.
+- Vehículos y subsistemas representados con modelos esquemáticos claramente diferenciados de geometría CAD o modelos físicos reales.
+- Capas activables, filtros por objeto, etiquetas, leyendas, transparencias, clipping y control de exageración vertical.
+- Cámara orbital, seguimiento de objeto, vistas ortogonales, vista desde vehículo y vista desde superficie.
+- Escalas y distancias legibles; posibilidad de no respetar escala visual para cuerpos pequeños, con aviso explícito.
+
+Las dimensiones aparentes de planetas, órbitas y distancias suelen abarcar órdenes de magnitud incompatibles en una misma escena. La aplicación ofrecerá modos de escala real, escala comprimida y vista esquemática, identificando siempre el modo activo. No se representará una distancia comprimida como si fuese geométricamente real.
+
+### 9.33.5 Dibujos técnicos, esquemas y diagramas
+
+El laboratorio debe generar y permitir editar/inspeccionar dibujos técnicos vectoriales y diagramas, no limitarse a gráficas:
+
+- Diagramas de arquitectura de misión, contexto, bloques funcionales y conexiones.
+- Esquemas de vehículo, configuración de etapas, separación, despliegues y mecanismos.
+- Vistas ortogonales, cortes, secciones, cotas y anotaciones de geometría cuando exista modelo geométrico.
+- Diagramas de subsistemas: EPS, distribución eléctrica, térmico, datos, control, propulsión y sensores/actuadores.
+- Esquemas RF de transmisor, receptor, transpondedor, antenas, amplificadores, filtros, mezcladores y cadena de recepción/transmisión.
+- Diagramas de enlace con sentido de transmisión, frecuencias, ganancias, pérdidas, ruido, tasas y márgenes.
+- Diagramas de red, topología, ISL, estaciones, relays y rutas DTN.
+- Diagramas de secuencia, estados, modos operativos, timeline y flujos de eventos.
+- Esquemas de FMEA/FTA, árboles de fallos y bloques de fiabilidad.
+- Diagramas de co-simulación, intercambio de señales, dependencias y sincronización temporal.
+
+Los diagramas tendrán conectores anclados, distribución legible, agrupación, alineación, leyenda, símbolos normalizados cuando se adopten, referencias cruzadas y exportación vectorial. Los esquemas no se generarán como imágenes rasterizadas si el usuario necesita editar nodos, conexiones o parámetros.
+
+### 9.33.6 Animación y evolución temporal
+
+Se incluirán animaciones científicas para fenómenos en los que la dimensión temporal sea esencial:
+
+- Órbitas, transferencias, flybys, inserciones, eclipses y encuentros.
+- Ascenso, staging, separación, despliegue, rendezvous y docking simulado.
+- Actitud, maniobras, apuntamiento, estabilización y seguimiento.
+- Descenso, aterrizaje, movilidad en superficie y retorno de muestras.
+- Ventanas de comunicación, handovers, ocultaciones y evolución de redes.
+- Telemetría, modos, eventos, fallos inyectados y recuperación.
+
+Controles mínimos: play/pause, paso adelante/atrás, salto temporal, velocidad, scrubber, selección de época y repetición. La animación debe derivarse de los estados calculados, conservar el tiempo físico y permitir detenerse para inspeccionar valores. No se interpolarán estados de forma que parezcan resultados calculados si son solo interpolación visual.
+
+### 9.33.7 Paneles coordinados y exploración
+
+Un escenario podrá abrir varias vistas sincronizadas: escena 3D, gráficas temporales, tabla de resultados, diagrama de sistema y timeline. La selección de un vehículo, nodo, evento o instante se propagará entre paneles. El usuario podrá guardar layouts, pestañas, cámaras, capas y configuraciones de visualización por proyecto.
+
+Cada panel mostrará estados vacíos, errores de datos y limitaciones de forma explicativa. No se dejarán áreas vacías, objetos invisibles o controles sin acción como sustituto de funcionalidades pendientes.
+
+### 9.33.8 Figuras, informes y exportación
+
+Toda visualización relevante podrá exportarse en formatos adecuados:
+
+- Vectorial: SVG y PDF cuando la figura lo permita.
+- Raster: PNG con resolución configurable para informes y presentaciones.
+- Datos: CSV y formatos científicos aplicables, preservando unidades, nombres, precisión y metadatos.
+- Escenas y geometrías: formatos interoperables definidos por el módulo y documentados.
+- Diagramas: formato editable del proyecto y exportación vectorial.
+
+Las figuras insertadas en informes incluirán numeración, título, pie, unidades, fuente, parámetros del escenario, versión del motor y fecha/época de cálculo. Los informes permitirán reproducir la figura desde el proyecto. Se evitarán capturas de pantalla como único mecanismo de exportación científica.
+
+### 9.33.9 Accesibilidad y calidad visual
+
+- Paletas aptas para daltonismo y redundancia visual mediante símbolos, trazos y etiquetas, no solo color.
+- Contraste, tipografía, tamaños y leyendas legibles; navegación por teclado donde proceda.
+- Alternativa tabular o textual para información esencial de gráficas y diagramas.
+- Gestión correcta de valores NaN, infinitos, fuera de rango y datos ausentes.
+- Unidades y cifras significativas coherentes; notación científica configurable.
+- Diseño adaptable a distintas resoluciones sin ocultar información crítica.
+- Separación visual clara entre dato real, simulación, predicción, hipótesis e ilustración.
+
+### 9.33.10 Verificación de visualizaciones
+
+Las visualizaciones también se prueban. La batería incluirá:
+
+1. Pruebas de transformación de coordenadas y proyección con puntos de referencia conocidos.
+2. Pruebas de unidades, escalas, ejes, leyendas, etiquetas y rangos.
+3. Pruebas de sincronización temporal entre vistas y de selección cruzada.
+4. Pruebas de que el renderizador no modifica datos ni estados de simulación.
+5. Pruebas de geometría: órbitas, vectores, orientación, sombras, terminador y footprints contra oráculos.
+6. Pruebas de exportación y reapertura de SVG/PDF/PNG/CSV con metadatos.
+7. Pruebas de regresión visual con tolerancias y fixtures deterministas, evitando depender solo de comparación pixel a pixel.
+8. Pruebas de rendimiento con escenarios de distinta escala y número de objetos.
+9. Pruebas de accesibilidad y de presentación de incertidumbre.
+10. Pruebas de que las escenas esquemáticas y las escalas comprimidas están identificadas como tales.
+
+La existencia de un widget 3D o de una gráfica no satisface por sí sola el requisito: debe representar el dato correcto, con marco, unidades, escala, leyenda y trazabilidad.
+
+## 9.34 Requisitos iniciales de exploración y visualización
+
+Se amplía el registro de §9.30 con los siguientes IDs estables:
+
+| ID | Requisito | Prioridad |
+|---|---|---|
+| AE-ENV-002 | Catálogo extensible de cuerpos planetarios, lunas y cuerpos menores con procedencia | P0 |
+| AE-ORB-006 | Selección de cuerpo central, sistema barycéntrico y marcos body-fixed | P0 |
+| AE-ORB-007 | Efemérides multi-cuerpo y propagación N-body con fidelidad declarada | P1 |
+| AE-ORB-008 | CR3BP/ER3BP, puntos Lagrange, órbitas y transferencias multi-cuerpo | P1 |
+| AE-PLN-001 | Modelos de atmósfera, entrada, descenso, aerocaptura y aterrizaje por cuerpo | P1 |
+| AE-PLN-002 | Terreno, superficie, movilidad, iluminación y operaciones de rover/lander | P1 |
+| AE-PLN-003 | Arquitecturas flyby, orbitador, lander, rover, relay y retorno de muestras | P1 |
+| AE-DSC-001 | Enlaces interplanetarios con tiempo de luz, Doppler, ocultación y geometría variable | P0 |
+| AE-DSC-002 | Redes de espacio profundo, relay, contactos discontinuos y DTN | P1 |
+| AE-VIS-001 | Motor visual científico 2D/3D sincronizado y desacoplado del cálculo numérico | P0 |
+| AE-VIS-002 | Gráficas científicas interactivas con unidades, ejes, cursores y exportación de datos | P0 |
+| AE-VIS-003 | Globo/escena 3D con cuerpos, órbitas, marcos, capas, escalas y geometría | P1 |
+| AE-VIS-004 | Dibujos técnicos y diagramas editables de arquitectura, subsistemas y enlaces | P1 |
+| AE-VIS-005 | Animación temporal reproducible de trayectorias, eventos y operaciones | P1 |
+| AE-VIS-006 | Paneles coordinados, layouts guardables y selección cruzada | P1 |
+| AE-VIS-007 | Exportación vectorial y raster con metadatos y trazabilidad | P1 |
+| AE-VIS-008 | Pruebas científicas, visuales, de accesibilidad y rendimiento | P0 |
+| AE-VIS-009 | Vistas de incertidumbre, dispersión y sensibilidad en todos los dominios aplicables | P1 |
+| AE-VIS-010 | Símbolos, escalas, proyecciones y paletas consistentes y no engañosas | P0 |
+
+Estos requisitos se incorporarán al catálogo maestro y a las matrices por dominio. P0/P1 indica prioridad de especificación, no estado de implementación.
+
+## 9.35 Criterios de aceptación transversal para cobertura espacial y visual
+
+Una capacidad espacial se considerará especificada de forma suficiente solo si define: escenario, cuerpo/sistema, marco y época, datos y fuentes, modelo físico, entradas y salidas, unidades, límites, incertidumbre, pruebas independientes, visualización, exportación y criterios de aceptación.
+
+Una capacidad visual se considerará completa solo si:
+- Está conectada a datos reales del motor o a un dataset claramente identificado.
+- Explica qué se representa, en qué unidades, marco, escala y época.
+- Permite inspeccionar valores y comparar resultados.
+- Distingue hipótesis, aproximaciones, datos y resultados.
+- Tiene exportación reproducible y pruebas específicas.
+- No oculta limitaciones ni crea una impresión de fidelidad superior a la del modelo.
+
+Para cada familia de misión habrá al menos una vista general, una vista de detalle y una representación cuantitativa apropiada. La selección concreta dependerá del fenómeno; no se impondrá una gráfica irrelevante por cumplir una cuota.
+
+## 9.36 Regla de coherencia del índice y matrices
+
+La Parte 9 se mantiene como especificación normativa. Al incorporar estos requisitos:
+
+- Actualizar el índice, el catálogo maestro, las matrices por área y la trazabilidad requisito→modelo→UI→visualización→test→evidencia.
+- Mantener separados los estados de especificación, implementación, validación y certificación.
+- No declarar cobertura de «todo el espacio» por incluir nombres de planetas en un selector: cada destino debe indicar modelos, datos, límites y nivel de fidelidad realmente disponible.
+- No declarar una visualización implementada por disponer de una captura, mockup o componente sin datos conectados.
+- Las visualizaciones serán entregables de ingeniería versionados y verificables, igual que los motores numéricos.
+- Las nuevas capacidades se priorizarán por dependencias y valor científico, no por el atractivo de una demostración visual.
+
+**Resultado esperado ampliado:** AerospaceLab debe poder describir, diseñar, analizar, simular, visualizar y documentar misiones desde la órbita terrestre hasta cualquier región del sistema solar y trayectorias precursoras interestelares, con comunicaciones espaciales de extremo a extremo. Sus gráficas, mapas, escenas 3D, animaciones, esquemas y dibujos técnicos formarán parte del producto científico y académico, y estarán sujetos al mismo rigor, trazabilidad y verificación que los cálculos.
