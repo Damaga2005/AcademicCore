@@ -27,7 +27,7 @@
 | AE-GNC-002 | IMPLEMENTADO (básico) | `attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42) y MEKF de actitud+sesgo `attitude_ekf_closed_loop_simulation` (capa 43) |
 | AE-STR-001 | IMPLEMENTADO (básico) | `fem_beam_modal_frequencies` (modos propios FEM de viga, capa 42; <0,03 % vs analítico en tests), pandeo FEM por autovalores (capa 26) y cargas FEM |
 | AE-STR-002 | IMPLEMENTADO (básico) | Uniones (capas 12/15/18/23/36), materiales como datos E/ν y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42) |
-| AE-EPS-001 | IMPLEMENTADO (básico) | Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución detallada: no |
+| AE-EPS-001 | IMPLEMENTADO (básico) | Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución `eps_distribution_network` con arnés I²R (capa 45) |
 | AE-THM-001 | IMPLEMENTADO (básico) | Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) |
 | AE-ENV-001 | IMPLEMENTADO (básico) | `radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42); sin AP8/AE8 embebidos: entorno solo como datos |
 | AE-TEL-001 | PARCIAL | `forward_budget` + ACM + FSOC; cadena fuente→red y regenerativo: no |
@@ -39,11 +39,11 @@
 | AE-NET-001 | AUSENTE | Sin routing/DTN/QoS (solo latencias y acceso múltiple de capa física) |
 | AE-GND-001 | PARCIAL | Visibilidad/huella/contactos geométricos (`ground.py`); scheduling: no |
 | AE-OPS-001 | AUSENTE | Sin timeline de operaciones ni telemetría/telecomando simulado |
-| AE-REL-001 | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42); FMEA tabular: no |
+| AE-REL-001 | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45) |
 | AE-SIM-001 | PARCIAL | Acoplamientos puntuales (quemado acoplado, OD batch); co-simulación general: no |
 | AE-SIM-002 | IMPLEMENTADO | Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente |
 | AE-VV-001 | IMPLEMENTADO | Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); sin CI disponible en la cuenta |
-| AE-UI-001 | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43); workbench 3D/globo: no |
+| AE-UI-001 | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio (capa 45); workbench 3D completo: no |
 | AE-REP-001 | IMPLEMENTADO (básico) | `mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe reproducible por modelo, capa 42) + docs con SHA256 de la capa 41 |
 
 ## Lagunas L1–L30 del spec (snapshot §2.8)

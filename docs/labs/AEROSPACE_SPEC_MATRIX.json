@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 11023,
+      "bytes": 11140,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "93aee5b2550ab98d54f2189bf5716220f299ef18f6c49c5a226b797b2809dace",
+      "sha256": "0fe60f3250a5ebf67b0463f86cc6f55923101c29df245eb5e7889c6f13b09aa2",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 50466,
+      "bytes": 51414,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "dfd7cec6866f50d59ef2b63de93001d0bf634008485a836ebe20e168a29ec440",
+      "sha256": "251f665c435f4b3ed8f193a24f94c53238d496a9f1f38ef2b296c4c79bfe888c",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114765,
+      "bytes": 114764,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "f6a2e01ddba9f91991168627d600142af49475c0ec0b5edb1c69978c8315f4bf",
+      "sha256": "1def451c20de15c3ecb7f1078441fdac049843d0a7d18f21e1dd5069479c539b",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -296,10 +296,11 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución detallada: no",
+      "evidence": "Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución `eps_distribution_network` con arnés I²R (capa 45)",
       "evidence_paths": [],
       "evidence_refs": [
-        "eps_orbit_power_profile"
+        "eps_orbit_power_profile",
+        "eps_distribution_network"
       ],
       "req_id": "AE-EPS-001",
       "status": "IMPLEMENTADO (básico)",
@@ -403,10 +404,11 @@
       "status_code": "absent"
     },
     {
-      "evidence": "`mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42); FMEA tabular: no",
+      "evidence": "`mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45)",
       "evidence_paths": [],
       "evidence_refs": [
-        "mission_reliability"
+        "mission_reliability",
+        "fmea_table"
       ],
       "req_id": "AE-REL-001",
       "status": "IMPLEMENTADO (básico)",
@@ -441,7 +443,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43); workbench 3D/globo: no",
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio (capa 45); workbench 3D completo: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-UI-001",

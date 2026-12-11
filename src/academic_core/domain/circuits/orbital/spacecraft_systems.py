@@ -1055,3 +1055,143 @@ def attitude_ekf_closed_loop_simulation(*, initial_quaternion_wxyz: tuple,
         _pointing_error_rad(q_final_true, q_tgt),
         _angle_between(q_est, q_final_true), rms_est, bias_err,
         q_final_true, q_est, max_torque, saturated, n_steps)
+
+# --- Red de distribución EPS (Decimal, datos como entrada) ----------------------
+
+@dataclass(frozen=True)
+class EpsLoadRow:
+    name: str
+    output_voltage_v: Decimal
+    load_power_w: Decimal
+    converter_efficiency: Decimal
+    bus_input_power_w: Decimal
+    output_current_a: Decimal
+
+
+@dataclass(frozen=True)
+class EpsDistributionResult:
+    rows: tuple
+    total_load_power_w: Decimal
+    total_bus_input_power_w: Decimal
+    bus_current_a: Decimal
+    harness_resistance_ohm: Decimal
+    voltage_drop_v: Decimal
+    harness_loss_w: Decimal
+    source_power_w: Decimal
+    source_margin_w: Decimal | None
+
+
+def eps_distribution_network(*, bus_voltage_v: object, loads: tuple,
+                             harness_resistance_ohm: object = 0,
+                             source_capacity_w: object = None) -> EpsDistributionResult:
+    """Red de distribución de potencia: cargas en buses secundarios tras
+    convertidores DC/DC (eficiencias como datos). El bus principal entrega
+    Σ P_i/η_i; el arnés entre fuente y bus (resistencia como dato) disipa
+    I²R con I = Σ(P_i/η_i)/V_bus y la fuente lo repone (los convertidores se
+    suponen regulados: su potencia de entrada no cambia con la caída)."""
+    vbus = _pos(bus_voltage_v, "tensión del bus principal")
+    r_harness = _nonneg(harness_resistance_ohm, "resistencia del arnés")
+    capacity = None if source_capacity_w is None else _pos(
+        source_capacity_w, "capacidad de la fuente")
+    if not loads:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos una carga")
+    ctx = make_context()
+    rows = []
+    seen = set()
+    total_load = Decimal(0)
+    total_input = Decimal(0)
+    for name, v_out, p_load, eff in loads:
+        if not isinstance(name, str) or not name.strip():
+            raise _fail(ControlStatus.INVALID, "carga: nombre no vacío")
+        if name in seen:
+            raise _fail(ControlStatus.INVALID, f"carga duplicada: {name}")
+        seen.add(name)
+        v_o = _pos(v_out, "tensión de salida")
+        p_o = _nonneg(p_load, "potencia de carga")
+        eta = _dec(eff, "eficiencia del convertidor")
+        if not (0 < eta <= 1):
+            raise _fail(ControlStatus.INVALID, "eficiencia del convertidor en (0, 1]")
+        p_in = ctx.divide(p_o, eta)
+        rows.append(EpsLoadRow(name, v_o, p_o, eta, p_in, ctx.divide(p_o, v_o)))
+        total_load = ctx.add(total_load, p_o)
+        total_input = ctx.add(total_input, p_in)
+    i_bus = ctx.divide(total_input, vbus)
+    drop = ctx.multiply(i_bus, r_harness)
+    harness_loss = ctx.multiply(i_bus, drop)
+    source_power = ctx.add(total_input, harness_loss)
+    margin = ctx.subtract(capacity, source_power) if capacity is not None else None
+    return EpsDistributionResult(tuple(rows), total_load, total_input, i_bus,
+                                 r_harness, drop, harness_loss, source_power, margin)
+
+
+# --- FMEA tabular (SSOR clásicos 1–10, sin datos de campo inventados) ----------
+
+@dataclass(frozen=True)
+class FmeaRow:
+    item: str
+    function: str
+    failure_mode: str
+    effect: str
+    severity: int
+    occurrence: int
+    detection: int
+    rpn: int
+
+
+@dataclass(frozen=True)
+class FmeaResult:
+    rows: tuple
+    max_rpn: int
+
+
+def _fmea_rating(value: object, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        # La UI entrega ints desde literales; Decimal entero también se acepta.
+        if isinstance(value, Decimal) and value == value.to_integral_value():
+            value = int(value)
+        else:
+            raise _fail(ControlStatus.INVALID, f"{label}: entero 1..10")
+    if not (1 <= value <= 10):
+        raise _fail(ControlStatus.INVALID, f"{label}: entero 1..10")
+    return value
+
+
+def fmea_table(*, failure_modes: tuple) -> FmeaResult:
+    """FMEA tabular: cada fila (ítem, función, modo de fallo, efecto, S, O, D)
+    con escalas 1–10 como datos (juicio de ingeniería del usuario, no campo);
+    RPN = S·O·D y ordenación descendente por RPN (empates por ítem/modo)."""
+    if not failure_modes:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un modo de fallo")
+    rows = []
+    seen = set()
+    for item, function, mode, effect, sev, occ, det in failure_modes:
+        for label, txt in (("ítem", item), ("función", function),
+                           ("modo de fallo", mode), ("efecto", effect)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        key = (item, mode)
+        if key in seen:
+            raise _fail(ControlStatus.INVALID, f"fila FMEA duplicada: {item} / {mode}")
+        seen.add(key)
+        s = _fmea_rating(sev, "severidad")
+        o = _fmea_rating(occ, "ocurrencia")
+        d = _fmea_rating(det, "detección")
+        rows.append(FmeaRow(item, function, mode, effect, s, o, d, s * o * d))
+    rows.sort(key=lambda r: (-r.rpn, r.item, r.failure_mode))
+    return FmeaResult(tuple(rows), rows[0].rpn)
+
+
+def fmea_critical_items(*, failure_modes: tuple, rpn_threshold: int) -> tuple:
+    """Filas FMEA con RPN >= umbral (orden de la tabla: RPN descendente)."""
+    if isinstance(rpn_threshold, bool):
+        raise _fail(ControlStatus.INVALID, "umbral RPN: entero >= 1")
+    if isinstance(rpn_threshold, Decimal) and rpn_threshold == rpn_threshold.to_integral_value():
+        thr = int(rpn_threshold)
+    elif isinstance(rpn_threshold, int):
+        thr = rpn_threshold
+    else:
+        raise _fail(ControlStatus.INVALID, "umbral RPN: entero >= 1")
+    if thr < 1:
+        raise _fail(ControlStatus.INVALID, "umbral RPN: entero >= 1")
+    return tuple(r for r in fmea_table(failure_modes=failure_modes).rows
+                 if r.rpn >= thr)

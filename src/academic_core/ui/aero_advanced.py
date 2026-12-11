@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from decimal import Decimal, InvalidOperation
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QComboBox,
@@ -572,6 +572,17 @@ _SOLVERS = (
         _p("initial_cov_bias_rad2_s", "Pbias inicial", "0.000025", "(rad/s)²"),
         _p("external_torque_n_m", "Par exterior", "(0,0,0)", "", "mesh"),
         _p("seed", "Semilla", "7", "", "int"))),
+    _Solver("eps_dist", "EPS: red de distribución", SC,
+            "eps_distribution_network", (
+        _p("bus_voltage_v", "Bus principal", "28", "V"),
+        _p("loads", "Cargas (nombre,V,P,η)", "(('heater',24,240,0.9),('payload',12,120,0.85))", "", "mesh"),
+        _p("harness_resistance_ohm", "Resistencia del arnés", "0.1", "Ω"),
+        _p("source_capacity_w", "Capacidad de fuente (vacío = ninguna)", "500", "W", "decimal", True))),
+    _Solver("fmea", "FMEA tabular (RPN)", SC, "fmea_table", (
+        _p("failure_modes", "Modos (ítem,función,modo,efecto,S,O,D)", "(('reaction wheel','attitude control','bearing wear','loss of pointing',8,3,4),('battery','power storage','cell short','bus undervoltage',9,2,3),('downlink radio','telemetry','PA failure','loss of telemetry',7,4,5))", "", "mesh"),)),
+    _Solver("fmea_crit", "FMEA: críticos por umbral", SC, "fmea_critical_items", (
+        _p("failure_modes", "Modos (ítem,función,modo,efecto,S,O,D)", "(('reaction wheel','attitude control','bearing wear','loss of pointing',8,3,4),('battery','power storage','cell short','bus undervoltage',9,2,3),('downlink radio','telemetry','PA failure','loss of telemetry',7,4,5))", "", "mesh"),
+        _p("rpn_threshold", "Umbral RPN", "100", "", "int"))),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -838,6 +849,106 @@ _TAB_LABELS = {
 
 
 
+
+class _GlobeWidget(QWidget):
+    """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
+    trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
+    ortográfica con rotación lenta. Tierra esférica, sin rotación terrestre
+    ni texturas: es un instrumento de orientación, no un efemérides."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(360, 360)
+        self.setAccessibleName("Globo 3D mínimo (wireframe ortográfico)")
+        self._view = 0.0
+        self.track_points = []
+        try:
+            from academic_core.domain.circuits.orbital.advanced_orbit import (
+                sgp4_propagate_tle_lines,
+            )
+            line1 = "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9000"
+            line2 = "2 25544  51.6416 247.4627 0006703  69.9862  25.2906 15.49560530"
+            for k in range(19):
+                res = sgp4_propagate_tle_lines(
+                    line1=line1, line2=line2, dt_s=Decimal(300 * k),
+                    whichconst="wgs72")
+                pos = tuple(float(v) for v in res.position_m)
+                norm = math.sqrt(sum(v * v for v in pos))
+                self.track_points.append(tuple(v / norm for v in pos))
+        except Exception:
+            self.track_points = []
+        self._timer = QTimer(self)
+        self._timer.setInterval(50)
+        self._timer.timeout.connect(self._advance)
+        self._timer.start()
+
+    def _advance(self):
+        self._view += 0.01
+        self.update()
+
+    def _rotate(self, v):
+        cv, sv = math.cos(self._view), math.sin(self._view)
+        x = cv * v[0] - sv * v[1]
+        y = sv * v[0] + cv * v[1]
+        tilt = 0.41
+        ct, st = math.cos(tilt), math.sin(tilt)
+        return (x, ct * y - st * v[2], st * y + ct * v[2])
+
+    def _draw_front(self, painter, pts3d, cx, cy, radius):
+        run = []
+        for v in pts3d:
+            r = self._rotate(v)
+            if r[2] <= 0:
+                if len(run) >= 2:
+                    self._stroke(painter, run, cx, cy, radius)
+                run = []
+                continue
+            run.append((cx + radius * r[0], cy - radius * r[1]))
+        if len(run) >= 2:
+            self._stroke(painter, run, cx, cy, radius)
+
+    @staticmethod
+    def _stroke(painter, pts, _cx, _cy, _radius):
+        path = QPainterPath()
+        path.moveTo(QPointF(*pts[0]))
+        for pt in pts[1:]:
+            path.lineTo(QPointF(*pt))
+        painter.drawPath(path)
+
+    def paintEvent(self, event):  # noqa: N802 (qt)
+        from academic_core.ui.theme import current_tokens
+
+        p = QPainter(self)
+        tokens = current_tokens()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        cx, cy = self.width() / 2.0, self.height() / 2.0
+        radius = min(self.width(), self.height()) / 2.0 - 14
+        if radius <= 10:
+            p.end()
+            return
+        p.setPen(QColor(tokens.secondary))
+        p.drawEllipse(QPointF(cx, cy), radius, radius)
+        p.setPen(QPen(QColor(tokens.secondary), 1))
+        for lat_deg in (-60, -30, 0, 30, 60):
+            lat = math.radians(lat_deg)
+            circle = [(math.cos(lat) * math.cos(math.radians(lon)),
+                       math.cos(lat) * math.sin(math.radians(lon)),
+                       math.sin(lat)) for lon in range(0, 361, 10)]
+            self._draw_front(p, circle, cx, cy, radius)
+        for lon_deg in range(0, 180, 30):
+            lon = math.radians(lon_deg)
+            meridian = [(math.cos(math.radians(lat)) * math.cos(lon),
+                         math.cos(math.radians(lat)) * math.sin(lon),
+                         math.sin(math.radians(lat))) for lat in range(-90, 91, 10)]
+            self._draw_front(p, meridian, cx, cy, radius)
+        color = getattr(tokens, "accent", None) or QColor(220, 60, 60)
+        p.setPen(QPen(QColor(color), 2))
+        if self.track_points:
+            self._draw_front(p, self.track_points, cx, cy, radius)
+            head = self._rotate(self.track_points[0])
+            if head[2] > 0:
+                p.drawEllipse(QPointF(cx + radius * head[0], cy - radius * head[1]), 3, 3)
+        p.end()
 
 class _PlotWidget(QWidget):
     """Dibujo simple de polilíneas (x,y) con caja de ejes y etiquetas min/max."""
@@ -1151,7 +1262,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
@@ -1206,11 +1317,15 @@ class AeroAdvancedPanel(Panel):
             group_page = _GroupPage(specs, pages)
             self._groups[group_title] = group_page
             self.tabs.addTab(group_page, group_title)
+        self.globe_widget = _GlobeWidget()
+        self.tabs.addTab(self.globe_widget, "Globo 3D")
         self.add(self.tabs)
 
     @property
     def _current_page(self):
-        return self.tabs.currentWidget().current_page
+        widget = self.tabs.currentWidget()
+        page = getattr(widget, "current_page", None)
+        return page if page is not None else self._pages["sgp4_tle"]
 
     @property
     def _fields(self):

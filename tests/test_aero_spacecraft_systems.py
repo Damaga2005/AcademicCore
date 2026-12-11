@@ -198,3 +198,41 @@ def test_gnc_ekf_estima_y_controla():
     with pytest.raises(ControlError):
         SS.attitude_ekf_closed_loop_simulation(
             attitude_meas_interval_s=D(0), **base)
+def test_eps_distribucion_contra_fracciones():
+    r = SS.eps_distribution_network(
+        bus_voltage_v=D(28),
+        loads=(("heater", D(24), D(240), D("0.9")),
+               ("payload", D(12), D(120), D("0.85"))),
+        harness_resistance_ohm=D("0.1"), source_capacity_w=D(500))
+    pin = Fraction(240) / Fraction(9, 10) + Fraction(120) / Fraction(85, 100)
+    ibus = pin / 28
+    loss = ibus * ibus * Fraction(1, 10)
+    assert abs(float(r.total_bus_input_power_w) - float(pin)) < 1e-9
+    assert abs(float(r.bus_current_a) - float(ibus)) < 1e-12
+    assert abs(float(r.harness_loss_w) - float(loss)) < 1e-9
+    assert abs(float(r.source_power_w) - float(pin + loss)) < 1e-9
+    assert abs(float(r.source_margin_w) - float(500 - (pin + loss))) < 1e-9
+    assert r.rows[0].name == "heater"
+    with pytest.raises(ControlError):
+        SS.eps_distribution_network(
+            bus_voltage_v=D(28),
+            loads=(("x", D(12), D(10), D("1.1")),))
+
+
+def test_fmea_tabular_rpn_y_criticos():
+    fm = (("reaction wheel", "attitude control", "bearing wear",
+           "loss of pointing", 8, 3, 4),
+          ("battery", "power storage", "cell short", "bus undervoltage",
+           9, 2, 3),
+          ("downlink radio", "telemetry", "PA failure", "loss of telemetry",
+           7, 4, 5))
+    t = SS.fmea_table(failure_modes=fm)
+    assert [row.rpn for row in t.rows] == [140, 96, 54]
+    assert t.rows[0].item == "downlink radio" and t.max_rpn == 140
+    crit = SS.fmea_critical_items(failure_modes=fm, rpn_threshold=100)
+    assert [row.item for row in crit] == ["downlink radio"]
+    with pytest.raises(ControlError):
+        SS.fmea_table(failure_modes=(("x", "f", "m", "e", 11, 1, 1),))
+    with pytest.raises(ControlError):
+        SS.fmea_table(failure_modes=(("x", "f", "m", "e", 1, 1, 1),
+                                      ("x", "f", "m", "otro efecto", 2, 2, 2)))

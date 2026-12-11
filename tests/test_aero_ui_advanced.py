@@ -73,7 +73,7 @@ def test_orbit_panel_incluye_avanzado(qtbot, tmp_path):
 def test_panel_agrupa_por_familias(panel):
     from academic_core.ui.aero_advanced import _GROUPS, _SOLVERS
 
-    assert panel.tabs.count() == len(_GROUPS) == 10
+    assert panel.tabs.count() == len(_GROUPS) + 1  # +1 del Globo 3D
     assert sum(len(sids) for _t, sids in _GROUPS) == len(_SOLVERS)
     panel.select_solver("moc_conserved")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "MoC"
@@ -140,6 +140,17 @@ def test_panel_historial_persistente(panel, qtbot, tmp_path, monkeypatch):
     panel2 = AeroAdvancedPanel()
     qtbot.addWidget(panel2)
     assert panel2.history_records()[-1]["solver"] == "cw_state"
+
+def test_panel_globo_y_eps_fmea(panel):
+    assert panel.globe_widget.track_points and len(panel.globe_widget.track_points) == 19
+    assert panel.globe_widget.grab() is not None
+    panel.select_solver("eps_dist")
+    panel.calculate()
+    assert panel.last_result is not None
+    assert float(panel.last_result.source_margin_w) > 0
+    panel.select_solver("fmea")
+    panel.calculate()
+    assert panel.last_result.rows[0].rpn == 140
 
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")

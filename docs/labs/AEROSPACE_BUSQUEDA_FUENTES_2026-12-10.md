@@ -288,6 +288,14 @@ capa 43 buscando fuentes oficiales nuevas. Resultado: sin incorporaciones.
   Descartadas para EN-05/EN-18b sin tocar el motor.
 - **Conclusión:** 0 promociones. Los 36 SIN_CASO_OFICIAL permanecen; la
   reclasificación de la capa 43 sigue vigente tal cual.
+### Comprobación ESE 2026 (2026-12-11)
+
+En las páginas oficiales de UPSC de exámenes activos/previos tampoco hay
+clave ESE (los 37 PDFs con siglas ESE/ESPE/ESEM son listas, resultados,
+cortes y avisos) y el QP EC 2026 también está escaneado (40 pp., sin capa
+de texto), así que ni siquiera sirve para barrido sin OCR + clave. La
+ronda 17 se mantiene en 0 promociones.
+
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

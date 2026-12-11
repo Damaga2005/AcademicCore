@@ -499,6 +499,13 @@ from academic_core.domain.circuits.orbital.spacecraft_systems import (  # noqa: 
     hinge_deployment_simulation,
     AttitudeEkfResult,
     attitude_ekf_closed_loop_simulation,
+    EpsLoadRow,
+    EpsDistributionResult,
+    eps_distribution_network,
+    FmeaRow,
+    FmeaResult,
+    fmea_table,
+    fmea_critical_items,
 )
 from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     MOC_NOZZLE_VERSION,
@@ -640,7 +647,8 @@ __all__ = [
     "MissionReliabilityResult", "mission_reliability", "fault_tree_minimal_cut_sets",
     "fault_tree_top_probability", "RadiationDoseResult", "radiation_dose_gy",
     "solar_wind_pressure_pa", "HingeDeploymentResult", "hinge_deployment_simulation", "AttitudeEkfResult",
-    "attitude_ekf_closed_loop_simulation",
+    "attitude_ekf_closed_loop_simulation", "EpsLoadRow", "EpsDistributionResult",
+    "eps_distribution_network", "FmeaRow", "FmeaResult", "fmea_table", "fmea_critical_items",
     "Cr3bpResult",
     "cr3bp_collinear_points", "cr3bp_propagate",
     "fatigue_walker_life", "geometry_factor_center_crack_finite_width", "finite_wing_lift_slope_per_rad",

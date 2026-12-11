@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: red EPS detallada, FMEA tabular y globo mínimo (45ª capa)
+
+- Red de distribución EPS (`eps_distribution_network`): convertidores por carga, arnés I²R y margen de fuente, con oráculo de fracciones.
+- FMEA tabular con RPN y críticos por umbral (`fmea_table`, `fmea_critical_items`), escalas como datos del usuario.
+- Globo wireframe ortográfico giratorio con trayectoria SGP4 en el panel avanzado (pestaña «Globo 3D»), solvers EPS/FMEA cableados.
+- Sin promociones oficiales nuevas (ESE 2026 tampoco publica clave); puertas NO CERTIFICADO (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: ronda 17 de fuentes oficiales, sin promociones (44ª capa)
 
 - Búsqueda sobre los 36 SIN_CASO_OFICIAL: GATE 2020/2018 (DNS muerto), ISRO centros (papers sin claves), UPSC-ESE (papers escaneados sin clave oficial ESE) y JPL DESCANSO (tablas no transcribibles sin derivar entradas). Detalle con SHA256 en la ronda 17 del registro de búsqueda.

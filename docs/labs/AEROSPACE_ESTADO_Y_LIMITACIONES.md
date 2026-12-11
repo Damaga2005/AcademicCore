@@ -436,6 +436,13 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 45 (2026-12-11): red EPS detallada, FMEA tabular y globo mínimo
+
+- 'eps_distribution_network' (Decimal): cargas en buses secundarios tras convertidores (eficiencias como datos) sobre bus principal, con arnés I²R y margen de fuente; validado contra fracciones exactas en tests.
+- FMEA tabular: 'fmea_table'/'fmea_critical_items' con RPN=S·O·D (escalas 1–10 como juicio del usuario, sin datos de campo inventados) y ordenación por criticidad.
+- Globo 3D mínimo en el panel avanzado: esfera wireframe ortográfica giratoria (retícula lat/lon + trayectoria SGP4 ISS de ejemplo), Tierra esférica declarada y sin rotación terrestre; solvers 'eps_dist', 'fmea' y 'fmea_crit' cableados en «Misión y sistemas».
+- Comprobación ESE 2026 en UPSC: tampoco hay clave oficial ESE (37 PDFs ESE = listas/resultados) y el QP EC 2026 también es escaneado; la ronda 17 sigue en 0 promociones. Puertas sin cambios: 14 + 51 pendientes.
+
 ### Ampliación 44 (2026-12-11): ronda 17 de búsqueda de fuentes oficiales (sin promociones)
 
 - Caza sobre los 36 SIN_CASO_OFICIAL: GATE 2020/2018 con DNS muerto; ISRO VSSC/SHAR con cuestionarios sin claves (0 Answer/Key) y SAC en 500; UPSC-ESE con papers EC escaneados y OCR (Q141 Friis sin ítem propio) pero sin clave oficial ESE entre sus 836 PDFs; JPL DESCANSO (`DSTSE.pdf`, 623 pp., SHA256 en BUSQUEDA) con tablas no transcribibles sin derivar entradas (Galileo ST/N0 codificado; TDRS con pérdida espacial y G/T simbólicos).
