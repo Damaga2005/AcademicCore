@@ -13,7 +13,11 @@ from __future__ import annotations
 import ast
 import dataclasses
 import importlib
+import json
 import math
+import os
+from datetime import datetime, timezone
+from pathlib import Path
 from decimal import Decimal, InvalidOperation
 
 from PySide6.QtCore import QPointF, Qt
@@ -70,6 +74,43 @@ def _render(result) -> str:
                 lines.append(f"{f.name}: {_fmt(v)}")
         return "\n".join(lines)
     return _fmt(result)
+
+
+def _history_file():
+    env = os.environ.get("ACORE_DATA_DIR")
+    if env:
+        base = Path(env)
+        base.mkdir(parents=True, exist_ok=True)
+        return base / "aero_advanced_history.jsonl"
+    from academic_core.config.settings import Settings
+    base = Path(Settings.load().storage.location)
+    return base / "aero_advanced_history.jsonl" if base.is_dir() else None
+
+
+def _append_history(sid: str, text: str) -> None:
+    path = _history_file()
+    if path is None:
+        return
+    record = {"ts": datetime.now(timezone.utc).isoformat(), "solver": sid,
+              "result": text[:4000]}
+    try:
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def _read_history() -> list:
+    path = _history_file()
+    if path is None or not path.is_file():
+        return []
+    records = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            records.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return records
 
 
 def _to_decimal_tree(value):
@@ -510,7 +551,28 @@ _SOLVERS = (
         _p("delta_v_required_m_s", "Δv requerida", "(2500,0)", "", "mesh"),
         _p("mass_capacity_kg", "Capacidad de masa", "1000", "kg"),
         _p("power_capacity_w", "Capacidad de potencia", "2000", "W"),
-        _p("link_margin_db", "Margen de enlace", "3", "dB"))),    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
+        _p("link_margin_db", "Margen de enlace", "3", "dB"))),    _Solver("gnc_ekf", "ADCS con EKF de actitud (MEKF)", SC,
+            "attitude_ekf_closed_loop_simulation", (
+        _p("initial_quaternion_wxyz", "q inicial (w,x,y,z)", "(1,0,0,0)", "", "mesh"),
+        _p("initial_angular_velocity_rad_s", "ω inicial", "(0,0,0)", "", "mesh"),
+        _p("target_quaternion_wxyz", "q objetivo (w,x,y,z)", "(0.976296007,0.216439614,0,0)", "", "mesh"),
+        _p("principal_moments_kg_m2", "Momentos principales", "(10,12,14)", "", "mesh"),
+        _p("duration_s", "Duración", "60", "s"), _p("step_s", "Paso", "0.05", "s"),
+        _p("kp_n_m_rad", "kp", "0.5", "N·m/rad"), _p("kd_n_m_s_rad", "kd", "3", "N·m·s/rad"),
+        _p("wheel_torque_max_n_m", "Par máx. rueda", "0.2", "N·m"),
+        _p("wheel_momentum_capacity_nms", "Capacidad de momento", "50", "N·m·s"),
+        _p("gyro_bias_true_rad_s", "Sesgo verdadero de gyro", "(0.01,-0.005,0.008)", "", "mesh"),
+        _p("gyro_noise_std_rad_s", "σ de gyro", "0.001", "rad/s"),
+        _p("attitude_meas_std_rad", "σ de medida de actitud", "0.001", "rad"),
+        _p("attitude_meas_interval_s", "Intervalo de medida (vacío = sin medidas)", "1", "s", "decimal", True),
+        _p("bias_random_walk_std", "σ random walk de sesgo", "0"),
+        _p("initial_bias_est_rad_s", "Sesgo estimado inicial", "(0,0,0)", "", "mesh"),
+        _p("initial_estimation_error_rad", "Error inicial de estimación", "0.05", "rad"),
+        _p("initial_cov_theta_rad2", "Pθ inicial", "0.0025", "rad²"),
+        _p("initial_cov_bias_rad2_s", "Pbias inicial", "0.000025", "(rad/s)²"),
+        _p("external_torque_n_m", "Par exterior", "(0,0,0)", "", "mesh"),
+        _p("seed", "Semilla", "7", "", "int"))),
+    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
         _p("nodal_loads_n_m", "Cargas (Fx,Fy,Fz,Mx,My,Mz)", "", "", "mesh"),
@@ -949,6 +1011,7 @@ class _SolverPage(QWidget):
     def __init__(self, spec, parent=None):
         super().__init__(parent)
         self.spec = spec
+        self.history_callback = None
         self.last_result = None
         self._fields = {}
         layout = QVBoxLayout(self)
@@ -1052,7 +1115,13 @@ class _SolverPage(QWidget):
             self.status.setText("ERROR")
             return
         self.last_result = result
-        self.result_text.setText(_render(result))
+        rendered = _render(result)
+        self.result_text.setText(rendered)
+        if self.history_callback is not None:
+            try:
+                self.history_callback(self.spec.sid, rendered)
+            except Exception:
+                pass
         plotter = _PLOTTERS.get(self.spec.sid)
         if plotter is not None:
             try:
@@ -1082,7 +1151,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui")),
+                     "mission_report_ui", "gnc_ekf")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
@@ -1131,6 +1200,7 @@ class AeroAdvancedPanel(Panel):
             pages = {}
             for spec in specs:
                 page = _SolverPage(spec)
+                page.history_callback = _append_history
                 pages[spec.sid] = page
                 self._pages[spec.sid] = page
             group_page = _GroupPage(specs, pages)
@@ -1157,6 +1227,10 @@ class AeroAdvancedPanel(Panel):
     @property
     def result_text(self):
         return self._current_page.result_text
+
+    def history_records(self) -> list:
+        """Historial persistente de cálculos del panel avanzado (JSONL)."""
+        return _read_history()
 
     def select_solver(self, sid: str) -> None:
         for group_page in self._groups.values():

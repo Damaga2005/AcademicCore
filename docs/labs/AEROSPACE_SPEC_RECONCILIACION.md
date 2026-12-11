@@ -24,7 +24,7 @@
 | AE-PRO-001 | IMPLEMENTADO (básico) | Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01) |
 | AE-PRO-002 | IMPLEMENTADO (básico) | Edelbaum + espiral RK4 tangencial (capa 2); optimización de trayectorias: no |
 | AE-GNC-001 | IMPLEMENTADO (básico) | Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42) + sizing de rueda (capa 3) |
-| AE-GNC-002 | IMPLEMENTADO (básico) | `attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42); conocimiento de actitud ideal declarado, sin estimador todavía |
+| AE-GNC-002 | IMPLEMENTADO (básico) | `attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42) y MEKF de actitud+sesgo `attitude_ekf_closed_loop_simulation` (capa 43) |
 | AE-STR-001 | IMPLEMENTADO (básico) | `fem_beam_modal_frequencies` (modos propios FEM de viga, capa 42; <0,03 % vs analítico en tests), pandeo FEM por autovalores (capa 26) y cargas FEM |
 | AE-STR-002 | IMPLEMENTADO (básico) | Uniones (capas 12/15/18/23/36), materiales como datos E/ν y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42) |
 | AE-EPS-001 | IMPLEMENTADO (básico) | Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución detallada: no |
@@ -42,8 +42,8 @@
 | AE-REL-001 | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42); FMEA tabular: no |
 | AE-SIM-001 | PARCIAL | Acoplamientos puntuales (quemado acoplado, OD batch); co-simulación general: no |
 | AE-SIM-002 | IMPLEMENTADO | Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente |
-| AE-VV-001 | IMPLEMENTADO | Puertas A-01…A-07 conNow counts honestos + validación por capas; CI tras merges sin CI: no verificada |
-| AE-UI-001 | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42); workbench 3D/globo: no |
+| AE-VV-001 | IMPLEMENTADO | Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); sin CI disponible en la cuenta |
+| AE-UI-001 | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43); workbench 3D/globo: no |
 | AE-REP-001 | IMPLEMENTADO (básico) | `mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe reproducible por modelo, capa 42) + docs con SHA256 de la capa 41 |
 
 ## Lagunas L1–L30 del spec (snapshot §2.8)

@@ -129,6 +129,18 @@ def test_panel_mision_y_sistemas(panel):
     panel.calculate()
     assert panel.result_text.toPlainText().startswith("# Informe de misión")
 
+def test_panel_historial_persistente(panel, qtbot, tmp_path, monkeypatch):
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path))
+    panel.select_solver("cw_state")
+    panel.calculate()
+    assert panel.last_result is not None
+    recs = panel.history_records()
+    assert recs and recs[-1]["solver"] == "cw_state"
+    from academic_core.ui.aero_advanced import AeroAdvancedPanel
+    panel2 = AeroAdvancedPanel()
+    qtbot.addWidget(panel2)
+    assert panel2.history_records()[-1]["solver"] == "cw_state"
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

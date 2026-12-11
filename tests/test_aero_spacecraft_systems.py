@@ -175,3 +175,26 @@ def test_workbench_rollup_e_informe():
     informe = mission_report_from_budgets(**kw)
     assert informe.startswith("# Informe de misión")
     assert "Masa húmeda total: 230" in informe and "LISTO" in informe
+def test_gnc_ekf_estima_y_controla():
+    tgt = (math.cos(math.radians(12.5)), math.sin(math.radians(12.5)), 0.0, 0.0)
+    base = dict(initial_quaternion_wxyz=Q0, initial_angular_velocity_rad_s=(0, 0, 0),
+                target_quaternion_wxyz=tgt, principal_moments_kg_m2=INERTIA,
+                duration_s=60, step_s=0.05, kp_n_m_rad=D("0.5"), kd_n_m_s_rad=D(3),
+                wheel_torque_max_n_m=D("0.2"), wheel_momentum_capacity_nms=D(50),
+                gyro_bias_true_rad_s=(D("0.01"), D("-0.005"), D("0.008")),
+                gyro_noise_std_rad_s=D("0.001"), attitude_meas_std_rad=D("0.001"),
+                initial_estimation_error_rad=D("0.05"), seed=7)
+    con = SS.attitude_ekf_closed_loop_simulation(
+        attitude_meas_interval_s=D(1), **base)
+    assert con.final_estimation_error_rad < 0.01
+    assert con.rms_estimation_error_rad < 0.01
+    assert con.final_bias_error_rad_s < 0.001
+    assert con.final_true_pointing_error_rad < 0.01
+    sin = SS.attitude_ekf_closed_loop_simulation(
+        attitude_meas_interval_s=None, **base)
+    # Sin medidas el sesgo no estimado deriva la estimación (y el control la sigue).
+    assert sin.final_estimation_error_rad > 0.5
+    assert sin.rms_estimation_error_rad > 10 * con.rms_estimation_error_rad
+    with pytest.raises(ControlError):
+        SS.attitude_ekf_closed_loop_simulation(
+            attitude_meas_interval_s=D(0), **base)

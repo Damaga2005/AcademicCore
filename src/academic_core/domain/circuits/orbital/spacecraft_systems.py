@@ -810,3 +810,248 @@ def hinge_deployment_simulation(*, moment_of_inertia_kg_m2: object,
         elif angle <= 0.0:
             angle, rate = 0.0, max(rate, 0.0)
     return HingeDeploymentResult(angle, rate, latched, n_steps)
+
+# --- Estimación de actitud EKF (MEKF) en el bucle GNC (float declarado) ----------
+
+def _mm(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(len(b))) for j in range(len(b[0]))]
+            for i in range(len(a))]
+
+
+def _mt(a):
+    return [[a[j][i] for j in range(len(a))] for i in range(len(a[0]))]
+
+
+def _mv(a, v):
+    return [sum(a[i][k] * v[k] for k in range(len(v))) for i in range(len(a))]
+
+
+def _inv3(m):
+    aug = [list(m[i]) + [1.0 if i == j else 0.0 for j in range(3)] for i in range(3)]
+    for col in range(3):
+        piv = max(range(col, 3), key=lambda r: abs(aug[r][col]))
+        if abs(aug[piv][col]) < 1e-300:
+            raise _fail(ControlStatus.UNSUPPORTED, "matriz de medida singular en el EKF")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pv = aug[col][col]
+        aug[col] = [v / pv for v in aug[col]]
+        for row in range(3):
+            if row != col and aug[row][col] != 0.0:
+                factor = aug[row][col]
+                aug[row] = [aug[row][j] - factor * aug[col][j] for j in range(6)]
+    return [row[3:] for row in aug]
+
+
+def _quat_exp(vec):
+    angle = math.sqrt(sum(v * v for v in vec))
+    if angle < 1e-12:
+        return _q_norm((1.0, 0.5 * vec[0], 0.5 * vec[1], 0.5 * vec[2]))
+    half = 0.5 * angle
+    s = math.sin(half) / angle
+    return (math.cos(half), s * vec[0], s * vec[1], s * vec[2])
+
+
+def _skew(w):
+    return [[0.0, -w[2], w[1]], [w[2], 0.0, -w[0]], [-w[1], w[0], 0.0]]
+
+
+def _angle_between(qa, qb) -> float:
+    dot = abs(sum(qa[i] * qb[i] for i in range(4)))
+    return 2.0 * math.acos(min(1.0, dot))
+
+
+@dataclass(frozen=True)
+class AttitudeEkfResult:
+    final_true_pointing_error_rad: float
+    final_estimation_error_rad: float
+    rms_estimation_error_rad: float
+    final_bias_error_rad_s: float
+    final_quaternion_true_wxyz: tuple
+    final_quaternion_est_wxyz: tuple
+    max_applied_torque_n_m: float
+    saturated_steps: int
+    steps: int
+
+
+def attitude_ekf_closed_loop_simulation(*, initial_quaternion_wxyz: tuple,
+                                        initial_angular_velocity_rad_s: tuple,
+                                        target_quaternion_wxyz: tuple,
+                                        principal_moments_kg_m2: tuple,
+                                        duration_s: object, step_s: object,
+                                        kp_n_m_rad: object, kd_n_m_s_rad: object,
+                                        wheel_torque_max_n_m: object,
+                                        wheel_momentum_capacity_nms: object,
+                                        gyro_bias_true_rad_s: tuple = (0, 0, 0),
+                                        gyro_noise_std_rad_s: object = 0,
+                                        attitude_meas_std_rad: object = 0.001,
+                                        attitude_meas_interval_s: object = None,
+                                        bias_random_walk_std: object = 0,
+                                        initial_bias_est_rad_s: tuple = (0, 0, 0),
+                                        initial_estimation_error_rad: object = 0.05,
+                                        initial_cov_theta_rad2: object = 0.0025,
+                                        initial_cov_bias_rad2_s: object = 2.5e-5,
+                                        external_torque_n_m: tuple = (0, 0, 0),
+                                        seed: int = 0) -> AttitudeEkfResult:
+    """Bucle ADCS cerrado con estimación MEKF (error-state [δθ, δb] 6D):
+    el control PD usa el cuaternión ESTIMADO y el gyro corregido por el sesgo
+    estimado; el EKF se alimenta del gyro (sesgo verdadero + ruido dados) y
+    de medidas de actitud periódicas con ruido dado. Sin medidas
+    (intervalo None) la estimación deriva por el error de sesgo: es el caso
+    de comparación. Float declarado; semilla determinista."""
+    q_true = _q_norm(tuple(_f(v, "q") for v in initial_quaternion_wxyz))
+    if len(q_true) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión de 4 componentes")
+    q_tgt = _q_norm(tuple(_f(v, "q objetivo") for v in target_quaternion_wxyz))
+    if len(q_tgt) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión objetivo de 4 componentes")
+    omega = list(_vec3f(initial_angular_velocity_rad_s, "ω inicial"))
+    inertia = _vec3f(principal_moments_kg_m2, "momentos principales")
+    if any(v <= 0 for v in inertia):
+        raise _fail(ControlStatus.INVALID, "momentos principales > 0")
+    bias_true = _vec3f(gyro_bias_true_rad_s, "sesgo verdadero")
+    b_est = list(_vec3f(initial_bias_est_rad_s, "sesgo inicial estimado"))
+    tau_ext = _vec3f(external_torque_n_m, "par exterior")
+    duration = _f(duration_s, "duración")
+    step = _f(step_s, "paso")
+    kp, kd = _f(kp_n_m_rad, "kp"), _f(kd_n_m_s_rad, "kd")
+    if kp < 0 or kd < 0:
+        raise _fail(ControlStatus.INVALID, "ganancias PD >= 0")
+    tau_max = _f(wheel_torque_max_n_m, "par máximo de rueda")
+    mom_cap = _f(wheel_momentum_capacity_nms, "capacidad de momento")
+    gyro_std = _f(gyro_noise_std_rad_s, "σ de gyro")
+    att_std = _f(attitude_meas_std_rad, "σ de actitud")
+    bias_rw = _f(bias_random_walk_std, "σ random walk de sesgo")
+    init_err = _f(initial_estimation_error_rad, "error inicial de estimación")
+    cov_theta = _f(initial_cov_theta_rad2, "Pθ inicial")
+    cov_bias = _f(initial_cov_bias_rad2_s, "Pbias inicial")
+    if tau_max <= 0 or mom_cap <= 0 or gyro_std < 0 or att_std <= 0 or bias_rw < 0 \
+            or init_err < 0 or cov_theta <= 0 or cov_bias <= 0:
+        raise _fail(ControlStatus.INVALID, "límites/covarianzas no válidos")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    interval = None if attitude_meas_interval_s is None else _f(
+        attitude_meas_interval_s, "intervalo de medida")
+    if interval is not None and interval <= 0:
+        raise _fail(ControlStatus.INVALID, "intervalo de medida > 0")
+    n_steps, h = _steps(duration, step, "ADCS-EKF")
+    rng = random.Random(seed)
+    q_est = _q_norm(_q_mul(q_true, _quat_exp((init_err, 0.0, 0.0))))
+    cov = [[0.0] * 6 for _ in range(6)]
+    for i in range(3):
+        cov[i][i] = cov_theta
+        cov[3 + i][3 + i] = cov_bias
+    wheel_h = [0.0, 0.0, 0.0]
+    max_torque = 0.0
+    saturated = 0
+    err_sq = 0.0
+    err_count = 0
+    next_meas = 0.0
+
+    def estimator_update(q_meas):
+        nonlocal q_est, cov, b_est
+        err_q = _q_mul(_q_conj(q_est), q_meas)
+        if err_q[0] < 0:
+            err_q = tuple(-v for v in err_q)
+        resid = [2.0 * err_q[1], 2.0 * err_q[2], 2.0 * err_q[3]]
+        s_mat = [[cov[i][j] + (att_std ** 2 if i == j else 0.0) for j in range(3)]
+                 for i in range(3)]
+        s_inv = _inv3(s_mat)
+        gain = [[sum(cov[i][k] * s_inv[k][j] for k in range(3)) for j in range(3)]
+                for i in range(6)]
+        dx = _mv(gain, resid)
+        q_est = _q_norm(_q_mul(q_est, _quat_exp(tuple(dx[:3]))))
+        b_est = [b_est[i] + dx[3 + i] for i in range(3)]
+        a_mat = [[(1.0 if i == j else 0.0) - (gain[i][j] if j < 3 else 0.0)
+                  for j in range(6)] for i in range(6)]
+        kr = [[gain[i][j] * att_std ** 2 for j in range(3)] for i in range(6)]
+        joseph = _mm(a_mat, _mm(cov, _mt(a_mat)))
+        krk = _mm(kr, _mt(gain))
+        cov = [[0.5 * (joseph[i][j] + krk[i][j] + joseph[j][i] + krk[j][i])
+                for j in range(6)] for i in range(6)]
+
+    def plant_deriv(state, tau):
+        qs, ws = state[:4], state[4:7]
+        qd = tuple(0.5 * v for v in _q_mul(qs, (0.0, ws[0], ws[1], ws[2])))
+        iw = (inertia[0] * ws[0], inertia[1] * ws[1], inertia[2] * ws[2])
+        cross = (ws[1] * iw[2] - ws[2] * iw[1],
+                 ws[2] * iw[0] - ws[0] * iw[2],
+                 ws[0] * iw[1] - ws[1] * iw[0])
+        wd = tuple((tau[i] + tau_ext[i] - cross[i]) / inertia[i] for i in range(3))
+        return list(qd) + list(wd)
+
+    state = list(q_true) + omega
+    for k in range(n_steps):
+        t_now = k * h
+        gyro_meas = tuple(state[4 + i] + bias_true[i]
+                          + (rng.gauss(0.0, gyro_std) if gyro_std > 0 else 0.0)
+                          for i in range(3))
+        if interval is not None:
+            while t_now >= next_meas - 1e-12:
+                noise_vec = tuple(rng.gauss(0.0, att_std) for _ in range(3))
+                q_meas = _q_norm(_q_mul(tuple(state[:4]), _quat_exp(noise_vec)))
+                estimator_update(q_meas)
+                next_meas += interval
+        err_now = _angle_between(q_est, tuple(state[:4]))
+        err_sq += err_now ** 2
+        err_count += 1
+        qerr = _q_mul(_q_conj(q_tgt), q_est)
+        sign = 1.0 if qerr[0] >= 0 else -1.0
+        e_vec = tuple(2.0 * sign * qerr[i] for i in (1, 2, 3))
+        w_est = tuple(gyro_meas[i] - b_est[i] for i in range(3))
+        tau = []
+        sat_any = False
+        for i in range(3):
+            cmd = -kp * e_vec[i] - kd * w_est[i]
+            applied = max(-tau_max, min(tau_max, cmd))
+            if applied != cmd:
+                sat_any = True
+            if h > 0:
+                h_new = wheel_h[i] - applied * h
+                if h_new > mom_cap:
+                    applied = (wheel_h[i] - mom_cap) / h
+                    sat_any = True
+                elif h_new < -mom_cap:
+                    applied = (wheel_h[i] + mom_cap) / h
+                    sat_any = True
+            tau.append(applied)
+        tau = tuple(tau)
+        max_torque = max(max_torque, max(abs(v) for v in tau))
+        if sat_any:
+            saturated += 1
+        for i in range(3):
+            wheel_h[i] -= tau[i] * h
+        # Propagar estimador (nominal + covarianza) con el gyro del paso.
+        q_est = _q_norm(_q_mul(q_est, _quat_exp(tuple(w_est[i] * h for i in range(3)))))
+        sk = _skew(w_est)
+        f_mat = [[0.0] * 6 for _ in range(6)]
+        for i in range(3):
+            for j in range(3):
+                f_mat[i][j] = -sk[i][j]
+            f_mat[i][3 + i] = -1.0
+        f_dt = [[f_mat[i][j] * h for j in range(6)] for i in range(6)]
+        f2 = _mm(f_dt, f_dt)
+        phi = [[(1.0 if i == j else 0.0) + f_dt[i][j] + 0.5 * f2[i][j]
+                for j in range(6)] for i in range(6)]
+        cov = _mm(phi, _mm(cov, _mt(phi)))
+        for i in range(3):
+            cov[i][i] += gyro_std ** 2 * h * h
+            cov[3 + i][3 + i] += bias_rw ** 2 * h
+        cov = [[0.5 * (cov[i][j] + cov[j][i]) for j in range(6)] for i in range(6)]
+        # Planta verdadera (RK4, par constante en el paso).
+        k1 = plant_deriv(state, tau)
+        s2 = [state[i] + 0.5 * h * k1[i] for i in range(7)]
+        k2 = plant_deriv(s2, tau)
+        s3 = [state[i] + 0.5 * h * k2[i] for i in range(7)]
+        k3 = plant_deriv(s3, tau)
+        s4 = [state[i] + h * k3[i] for i in range(7)]
+        k4 = plant_deriv(s4, tau)
+        state = [state[i] + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0
+                 for i in range(7)]
+        state[:4] = list(_q_norm(tuple(state[:4])))
+    q_final_true = _q_norm(tuple(state[:4]))
+    rms_est = math.sqrt(err_sq / err_count) if err_count else 0.0
+    bias_err = math.sqrt(sum((b_est[i] - bias_true[i]) ** 2 for i in range(3)))
+    return AttitudeEkfResult(
+        _pointing_error_rad(q_final_true, q_tgt),
+        _angle_between(q_est, q_final_true), rms_est, bias_err,
+        q_final_true, q_est, max_torque, saturated, n_steps)

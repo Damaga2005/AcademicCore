@@ -497,6 +497,8 @@ from academic_core.domain.circuits.orbital.spacecraft_systems import (  # noqa: 
     solar_wind_pressure_pa,
     HingeDeploymentResult,
     hinge_deployment_simulation,
+    AttitudeEkfResult,
+    attitude_ekf_closed_loop_simulation,
 )
 from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     MOC_NOZZLE_VERSION,
@@ -637,7 +639,8 @@ __all__ = [
     "thermal_node_network_steady_state", "FemModalResult", "fem_beam_modal_frequencies",
     "MissionReliabilityResult", "mission_reliability", "fault_tree_minimal_cut_sets",
     "fault_tree_top_probability", "RadiationDoseResult", "radiation_dose_gy",
-    "solar_wind_pressure_pa", "HingeDeploymentResult", "hinge_deployment_simulation",
+    "solar_wind_pressure_pa", "HingeDeploymentResult", "hinge_deployment_simulation", "AttitudeEkfResult",
+    "attitude_ekf_closed_loop_simulation",
     "Cr3bpResult",
     "cr3bp_collinear_points", "cr3bp_propagate",
     "fatigue_walker_life", "geometry_factor_center_crack_finite_width", "finite_wing_lift_slope_per_rad",

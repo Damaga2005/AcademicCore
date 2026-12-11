@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 43 (2026-12-11): EKF de actitud, historial persistente y reclasificación de pendientes
+
+- 'attitude_ekf_closed_loop_simulation' (MEKF error-state [δθ, δb] en 'spacecraft_systems.py'): el PD controla sobre la estimación (gyro con sesgo/ruido + medidas de actitud periódicas ruidosas) en vez del conocimiento ideal de la capa 42. Con medidas cada 1 s: error de estimación final 0,037°, sesgo estimado a 1,5e-5 rad/s y apuntado verdadero 0,025°; sin medidas la estimación deriva 49° en 60 s (caso de comparación en tests). Solver 'gnc_ekf' en «Misión y sistemas».
+- Historial persistente del panel avanzado: cada cálculo correcto añade un registro JSONL (solver, texto, instante) en el directorio de datos (ACORE_DATA_DIR o storage de Settings); `AeroAdvancedPanel.history_records()` lo relee entre instancias.
+- Reclasificación formal de los 65 pendientes: 'tools/aero_pendientes_reclasificacion.py' genera 'AEROSPACE_PENDIENTES_RECLASIFICACION.md' con categoría de bloqueo y siguiente acción por ítem (sin cambiar estados: las puertas siguen NO CERTIFICADO, 14 + 51).
+
 ### Ampliación 42 (2026-12-11): cierre de las Oleadas 1 y 2
 
 - Oleada 2 (kernels de diseño preliminar en 'spacecraft_systems.py'): ADCS en bucle cerrado float (cuerpo rígido, PD con saturación de par/momento de rueda y gyro con sesgo/ruido; conservación de H/KE a 1e-15 en giro libre y convergencia PD en tests), perfil EPS por órbita con SOC (oráculo de fracciones), red térmica nodal transitoria/estacionaria (350/450 K a mano), modos FEM de viga (Cholesky+Jacobi propios; <0,03 % vs analítico y coincidencia con NumPy en el humo), fiabilidad serie/paralelo y árbol de fallos (cortes mínimos + probabilidad exacta), dosis por espectro dado y presión de viento solar como datos, y bisagra de despliegue con latch.

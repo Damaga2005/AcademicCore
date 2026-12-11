@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 10900,
+      "bytes": 11023,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "75134fd3987afa9bcdfc8a258f45c1688e039fb5ff47d3c3f34aa41676eb4a8f",
+      "sha256": "93aee5b2550ab98d54f2189bf5716220f299ef18f6c49c5a226b797b2809dace",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 48644,
+      "bytes": 49749,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "4d7799d71b81379ccb290bac9bb6743cccc5c641609921705d2d35af4e7d34c6",
+      "sha256": "a1f4014666d787769dcb54f00b6606f070bd17dd7a20990d649e8ebdffb87ddc",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114762,
+      "bytes": 114763,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "1f3ee4ea535c133f0994cab9a23c61c3b1149f00383b037fd2fd616911c87553",
+      "sha256": "0099bedaaa539105be9b51ef95004e37cd2876a42b08d65027797a94d816c6f1",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -265,10 +265,11 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42); conocimiento de actitud ideal declarado, sin estimador todavía",
+      "evidence": "`attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42) y MEKF de actitud+sesgo `attitude_ekf_closed_loop_simulation` (capa 43)",
       "evidence_paths": [],
       "evidence_refs": [
-        "attitude_closed_loop_simulation"
+        "attitude_closed_loop_simulation",
+        "attitude_ekf_closed_loop_simulation"
       ],
       "req_id": "AE-GNC-002",
       "status": "IMPLEMENTADO (básico)",
@@ -428,15 +429,19 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Puertas A-01…A-07 conNow counts honestos + validación por capas; CI tras merges sin CI: no verificada",
-      "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence": "Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); sin CI disponible en la cuenta",
+      "evidence_paths": [
+        "docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md"
+      ],
+      "evidence_refs": [
+        "docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md"
+      ],
       "req_id": "AE-VV-001",
       "status": "IMPLEMENTADO",
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42); workbench 3D/globo: no",
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43); workbench 3D/globo: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-UI-001",
