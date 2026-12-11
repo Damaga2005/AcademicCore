@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ronda 27, cursos con solución sin casos nuevos (56ª capa)
+
+- ASU MAE462 L8/L9 re-minadas: ejemplos ya incorporados como evidencia de AM-04b/AM-09; sin numérico de reparto óptimo para AM-16.
+- Princeton simbólico y EURASIP-Volterra sin coeficientes de Saleh impresos: sin cierre PH-14b. 0 promociones; NO CERTIFICADO (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: cierre total de la rama aero/cert-a04-a07 (55ª capa)
 
 - Último commit de la rama antes de su integración en `main` vía PR/merge: auditoría de cierre de lo empezado (oleadas 0–2 y sus límites escritos por requisito).
