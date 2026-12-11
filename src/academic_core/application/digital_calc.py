@@ -24,6 +24,7 @@ from academic_core.domain.digital.calc import (
 from academic_core.domain.digital.calc import multiplicacion as mult
 from academic_core.domain.digital.calc.comun import Resultado, error
 from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import lineas as _lineas
 from academic_core.domain.digital.mensajes import m as _m
 from academic_core.domain.digital.mensajes import registrar
 from academic_core.domain.digital.mensajes import valor as _vm
@@ -31,6 +32,7 @@ from academic_core.domain.digital.mensajes import valor as _vm
 #: errores de la fachada (DL-13 corte 19); las etiquetas de los formularios se traducen con
 #: ``TX.tr`` donde se muestran (están en el catálogo)
 TEXTOS = {
+    "app.calc.resultado_traza": "Resultado: {r}",
     "app.calc.e.retardo": "retardo «{par}»: escribe TIPO=valor",
     "app.calc.e.desconocida": "calculadora desconocida «{cid}»",
     "app.calc.e.circuito": "esta calculadora trabaja sobre el circuito del editor",
@@ -410,14 +412,14 @@ def por_que(cid: str, valores: dict, diseno=None) -> PorQueCalculo:
     tr = explicar_calculo(cid, texto, lambda: calcular(cid, valores, diseno), contexto)
     rep = replay(tr, lambda t: reproducir(t, diseno)).status
     eventos = [e for e in tr.events if e.kind.value in ("STEP", "WARNING")]
-    lineas = [("⚠ " if e.kind.value == "WARNING" else "") + e.title for e in eventos]
+    lineas = [_junto("⚠ " if e.kind.value == "WARNING" else "", e.title) for e in eventos]
     for e in tr.events:
         if e.kind.value == "RESULT":
-            lineas.append("Resultado: " + e.title)
+            lineas.append(_m("app.calc.resultado_traza", r=e.title))
         elif e.kind.value == "ERROR":
-            lineas.append(f"✘ {e.error.message}")
+            lineas.append(_junto("✘ ", e.error.message))
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
-        lineas.append(f"{marca} {e.check.what}")
+        lineas.append(_junto(marca, " ", e.check.what))
     lineas.append(_m("app.calc.a.traza_e0_verificacion_reproduccion", operation=_vm(tr.operation), v=_vm(tr.digest()[:16]), value=_vm(tr.verification.status.value), rep=_vm(rep)))
-    return PorQueCalculo(tr, "\n".join(lineas), rep)
+    return PorQueCalculo(tr, _lineas(lineas), rep)

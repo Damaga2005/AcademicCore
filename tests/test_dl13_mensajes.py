@@ -35,6 +35,10 @@ from academic_core.ui import textos_digital as TX
 
 ES = QLocale(QLocale.Language.Spanish, QLocale.Country.Spain)
 SRC = Path(DIG.__file__).parent
+#: las trazas E0 de «Muéstrame por qué» del laboratorio digital (corte 21); ``execution/digital.py``
+#: es la del motor F8-Q, compartida con el servicio de explicaciones: fuera
+TRAZAS = tuple(SRC.parent / "execution" / f"{m}.py"
+               for m in ("digital2", "digital_calc", "digital_fsm", "digital_logica", "digital_verif"))
 
 
 @pytest.fixture
@@ -111,14 +115,14 @@ def test_el_catalogo_importa_todo_modulo_que_registra_plantillas():
     """Sin depender de importaciones indirectas: cada fichero con ``registrar(TEXTOS)`` está
     en ``TX.MODULOS_CON_PLANTILLAS`` (y no sobra ninguno)."""
     raiz = SRC.parent.parent
-    ficheros = [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py")]
+    ficheros = [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py"), *TRAZAS]
     con = {".".join(("academic_core", *f.relative_to(raiz).with_suffix("").parts))
            for f in ficheros
            if re.search(r"^registrar\(TEXTOS\)", f.read_text(encoding="utf-8"), re.M)}
     assert con == set(TX.MODULOS_CON_PLANTILLAS)
 
 def test_toda_plantilla_se_usa_en_el_codigo():
-    ficheros = [*SRC.rglob("*.py"), *(SRC.parent.parent / "application").glob("digital*.py")]
+    ficheros = [*SRC.rglob("*.py"), *(SRC.parent.parent / "application").glob("digital*.py"), *TRAZAS]
     fuente = "\n".join(f.read_text(encoding="utf-8") for f in ficheros)
     dinamicas = ("ieee.clase.", "ieee.valor.",   # m(f"ieee.clase.{c}"), m(f"ieee.valor.{c}")
                  "sta.que.", "tmp.que.",          # _q(que, nombre): m(f"sta.que.{que}", ...)
@@ -855,7 +859,7 @@ def _textos_sin_plantilla(detalle: dict | None = None) -> int:
     import ast
     catalogo = set(TX.ES.values())
     raiz = SRC.parent.parent
-    ficheros = list(SRC.rglob("*.py")) + list((raiz / "application").glob("digital*.py"))
+    ficheros = list(SRC.rglob("*.py")) + list((raiz / "application").glob("digital*.py")) + list(TRAZAS)
     n = 0
     for f in ficheros:
         arbol = ast.parse(f.read_text(encoding="utf-8"))
@@ -909,7 +913,7 @@ def _textos_cortos_sin_plantilla(lista: list | None = None) -> int:
     catalogo = {v for k, v in TX.ES.items() if not k.startswith("mensaje.")}
     raiz = SRC.parent.parent
     n = 0
-    for f in [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py")]:
+    for f in [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py"), *TRAZAS]:
         arbol = ast.parse(f.read_text(encoding="utf-8"))
         padres = {id(h): x for x in ast.walk(arbol) for h in ast.iter_child_nodes(x)}
         fuera = {id(x.body[0].value) for x in ast.walk(arbol)
@@ -1019,3 +1023,35 @@ def test_vistas_muestran_el_resto_con_plantilla(qapp, idioma_prueba):
     v.entrada.setText("F(A,B,C) = Σm(1,3,5,7)")
     v.resolver()
     assert v.detalle.toPlainText().startswith("[Grupo 1: celdas 1, 3, 5, 7 → C")
+
+
+def test_muestrame_por_que_con_plantilla(idioma_prueba):
+    """Cada línea con palabras de «Muéstrame por qué» (tabla, canónica, Karnaugh, QM, álgebra,
+    comprobación y todas las calculadoras que no usan el circuito) sale del catálogo."""
+    from academic_core.application import digital_calc as C
+    from academic_core.application import digital_lab as L
+    casos = [lambda q=q, e=e: L.por_que(q, e)
+             for q in ("tabla", "canonica", "karnaugh", "qm", "algebra")
+             for e in ("F(A,B,C) = Σm(1,3,5,7)", "A'B + AB'", "F(A,B) = Σm(0,1,2,3)")]
+    casos += [lambda q=q: L.por_que_comprobacion(q, a="A+B", b="B+A", texto_asercion="A -> A+B")
+              for q in ("equivalencia", "asercion")]
+    casos += [lambda c=c: C.por_que(c.id, {k[0]: k[3] for k in c.campos})
+              for c in C.CALCULADORAS if not c.circuito]
+    sueltas = []
+    for f in casos:
+        for linea in TX.mensaje(f().texto).split("\n"):
+            s = re.sub(r"^[\s⚠✔✘·]*", "", linea)
+            if s and not s.startswith("[") and re.search(r"[a-záéíóúñ]{3,}", s):
+                sueltas.append(linea)
+    assert len(casos) == 53
+    assert not sueltas, sueltas[:5]
+
+
+def test_nombre_del_catalogo_como_campo(idioma_prueba):
+    from academic_core.application import digital_lab as L
+    texto = L.por_que("algebra", "F(A,B) = Σm(0,1,2,3)").texto
+    paso = texto.split("\n")[2]
+    assert paso == "1. Idempotencia: A'B' + A'B + AB' + AB → A'B' + A'B' + A'B + AB' + AB"
+    assert TX.mensaje(texto).split("\n")[2] == (
+        "[1. [Idempotencia]: A'B' + A'B + AB' + AB → A'B' + A'B' + A'B + AB' + AB]")
+    assert TX.mensaje(M.Nombre("no está en el catálogo")) == "no está en el catálogo"

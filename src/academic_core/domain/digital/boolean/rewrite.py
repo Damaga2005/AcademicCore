@@ -145,7 +145,7 @@ class PasoAlgebra:
         base = _m("dd.bool.rewrite.b.texto", v=_v(to_text(self.sub_antes)), v2=_v(to_text(self.sub_despues)), v3=_v(self.ley.nombre.lower()))
         if self.sustitucion:
             base = _junto(base, _m("dd.bool.rewrite.b.texto_2", sustitucion=_v(self.sustitucion)))
-        return base + (f" ({self.nota})" if self.nota else "")
+        return _junto(base, f" ({self.nota})") if self.nota else base
 
     @property
     def comprobacion(self) -> str:

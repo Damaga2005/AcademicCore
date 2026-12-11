@@ -90,6 +90,13 @@ def texto_es(v) -> str:
     return str(v)
 
 
+class Nombre(str):
+    """Un nombre del dominio que la interfaz ya traduce con su catálogo (``TX.tr``), como el de
+    una ley del álgebra, usado como campo de un ``Mensaje``. Igual al texto español."""
+
+    __slots__ = ()
+
+
 class Cientifico(str):
     """Un número en notación científica como campo: el texto español es el de siempre,
     ``format(v, ".{cifras}E")`` («6.1705E-6»), y guarda la mantisa y el exponente para que la
@@ -312,6 +319,7 @@ __all__ = [
     "Compuesto",
     "Lista",
     "Mensaje",
+    "Nombre",
     "Tabla",
     "campo",
     "cientifico",

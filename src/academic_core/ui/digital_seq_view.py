@@ -839,7 +839,7 @@ class DigitalSeqView(QWidget):
                 raise ValidationError("INVALID_INPUT: " + TX.t("seq.muestrame_codificaciones"))
             v = Q.por_que(t, cod, self.bies.currentText(), self.no_usados.currentData(),
                           self.min_antes.isChecked())
-            self.sint_txt.setPlainText(v.texto)
+            self.sint_txt.setPlainText(TX.mensaje(v.texto))
         except AcademicCoreError as exc:
             self.sint_txt.setPlainText("✘ " + _msg(exc))
 

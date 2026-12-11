@@ -35,6 +35,7 @@ from academic_core.errors import AcademicCoreError, ValidationError
 
 #: plantillas de los textos de este módulo (DL-13, `mensajes`)
 TEXTOS = {
+    "app.lab.resultado_traza": "Resultado: {r}",
     "app.lab.grupo_debe_ser_lista": "el grupo {k} debe ser una lista de números de celda separados por comas",
     "app.lab.escribe_menos_grupo_p": "escribe al menos un grupo, p. ej. 0,1,4,5; 3,7",
     "app.lab.escribe_funcion_linea": "escribe una función por línea",
@@ -944,19 +945,19 @@ def por_que(que: str, texto: str, forma: str = "sop", fila: int | None = None,
         if not pasos:
             raise _err(ValidationError, "INVALID_INPUT", _m("app.lab.no_hay_explicacion_fila", fila=_v(fila)))
     for e in pasos:
-        lineas.append(("⚠ " if e.kind.value == "WARNING" else "") + e.title)
+        lineas.append(_junto("⚠ " if e.kind.value == "WARNING" else "", e.title))
         if e.why:
-            lineas.append("    " + e.why)
+            lineas.append(_junto("    ", e.why))
     for e in tr.events:
         if e.kind.value == "RESULT":
-            lineas.append("Resultado: " + e.title)
+            lineas.append(_m("app.lab.resultado_traza", r=e.title))
         elif e.kind.value == "ERROR":
-            lineas.append(f"✘ {e.error.message}")
+            lineas.append(_junto("✘ ", e.error.message))
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
-        lineas.append(f"{marca} {e.check.what}" + (f" ({e.check.detail})" if e.check.detail else ""))
+        lineas.append(_junto(marca, " ", e.check.what, *((" (", e.check.detail, ")") if e.check.detail else ())))
     lineas.append(_m("app.lab.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
-    return PorQueVista(tr, "\n".join(lineas), rep)
+    return PorQueVista(tr, _lineas(lineas), rep)
 
 
 # -- DL-7: «Muéstrame por qué» en la comprobación de diseños (DL-4) ------------------------------
@@ -1064,16 +1065,16 @@ def _texto_por_que(tr, rep: str) -> str:
     lineas = []
     for e in tr.events:
         if e.kind.value in ("STEP", "WARNING"):
-            lineas.append(("⚠ " if e.kind.value == "WARNING" else "") + e.title)
+            lineas.append(_junto("⚠ " if e.kind.value == "WARNING" else "", e.title))
             if e.why:
-                lineas.append("    " + e.why)
+                lineas.append(_junto("    ", e.why))
         elif e.kind.value == "RESULT":
-            lineas.append("Resultado: " + e.title)
+            lineas.append(_m("app.lab.resultado_traza", r=e.title))
         elif e.kind.value == "ERROR":
-            lineas.append(f"✘ {e.error.message}")
+            lineas.append(_junto("✘ ", e.error.message))
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
-        lineas.append(f"{marca} {e.check.what}" + (f" ({e.check.detail})" if e.check.detail else ""))
+        lineas.append(_junto(marca, " ", e.check.what, *((" (", e.check.detail, ")") if e.check.detail else ())))
     lineas.append(_m("app.lab.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
     return _lineas(lineas)
 

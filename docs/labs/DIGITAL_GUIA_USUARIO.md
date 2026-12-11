@@ -208,8 +208,11 @@ diseño, MSI, lectura de imágenes, ejercicios) también salen del catálogo; su
 la región cuando el motor los da como número (no cuando son un valor que escribiste o un
 código).
 
+Las explicaciones de «Muéstrame por qué» también, con el nombre de la ley de cada paso del
+álgebra; las líneas que son notación (sumas en columna, Gray, BCD) no cambian.
+
 Lo que sigue con punto decimal y en español:
-- las explicaciones de «Muéstrame por qué»;
+- la explicación de la captura del analizador lógico;
 - los ficheros que se guardan (informes, VCD, BLIF, PLA, proyectos).
 
 «Copiar» y «Copiar historial» de las calculadoras copian lo que se ve, con la coma de la
@@ -259,7 +262,8 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
 
 - No hay textos en inglés. La página está preparada para otro idioma: sus textos y los
   nombres de leyes, plantillas, calculadoras y opciones salen de un catálogo, y también los
-  mensajes de los motores; las explicaciones de «Muéstrame por qué» aún no.
+  mensajes de los motores y «Muéstrame por qué» (salvo la explicación de la captura del
+  analizador).
 - La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
 - La lectura desde imagen es un borrador: no está certificada.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede

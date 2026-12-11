@@ -102,7 +102,7 @@ class Paso:
 
     @property
     def texto(self) -> str:
-        return self.descripcion if self.expr is None else f"{self.descripcion}: {to_text(self.expr)}"
+        return self.descripcion if self.expr is None else _junto(self.descripcion, ": ", to_text(self.expr))
 
 
 def _literal(name: str, bit: int, negate_on: int) -> BoolExpr:

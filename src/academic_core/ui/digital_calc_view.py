@@ -345,7 +345,7 @@ class DigitalCalcView(QWidget):
             return None
         try:
             dis = self._diseno() if (self._diseno and D.calculadora(self.cid).circuito) else None
-            texto = D.por_que(self.cid, self.valores(), dis).texto
+            texto = TX.mensaje(D.por_que(self.cid, self.valores(), dis).texto)
         except AcademicCoreError as exc:
             texto = "✘ " + _msg(exc)
         self.pasos.setPlainText(texto)

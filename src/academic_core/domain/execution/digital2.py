@@ -34,6 +34,10 @@ from academic_core.domain.digital.digital2.motor import (
     tiempo,
 )
 from academic_core.domain.digital.digital2.pasos import explicar, historia
+from academic_core.domain.digital.mensajes import junto as _junto
+from academic_core.domain.digital.mensajes import m as _m
+from academic_core.domain.digital.mensajes import registrar
+from academic_core.domain.digital.mensajes import valor as _v
 from academic_core.domain.execution.model import (
     EventKind,
     ExecutionTrace,
@@ -42,6 +46,33 @@ from academic_core.domain.execution.model import (
     _invalid,
 )
 from academic_core.errors import AcademicCoreError
+
+#: plantillas de los textos de este módulo (DL-13, `mensajes`)
+TEXTOS = {
+    "ex.d2.explicar_simulacion_necesita_circuito": "explicar_simulacion necesita un Circuito de DL-5",
+    "ex.d2.horizonte_vacio_hasta_agotar": "Horizonte (vacío: hasta agotar los eventos)",
+    "ex.d2.simulacion_dirigida_eventos_motor": "Simulación dirigida por eventos (motor DL-5)",
+    "ex.d2.orden_canonico_tiempo_secuencia": "Orden canónico (tiempo, secuencia); cada evento guarda el evento durante cuyo proceso se programó y las entradas con que se calculó.",
+    "ex.d2.detallan_cambios_traza_completa": "Se detallan {max_detalle} de {n} cambios; la traza completa está en digital-trace/2 (digest del resultado).",
+    "ex.d2.simulacion_cambios_red": "Simulación con {n} cambios de red",
+    "ex.d2.entradas_cada_evento_estado": "entradas de cada evento = estado tras su causa",
+    "ex.d2.simulacion_sin_registro_mismo": "simulación sin registro: mismo digest",
+    "ex.d2.circuito_tras_ida_vuelta": "circuito tras ida y vuelta JSON",
+    "ex.d2.no_traza": "no es una traza {operation}",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "ex.d2.a.circuito_digital_circuit_2": "Circuito digital-circuit/2",
+    "ex.d2.a.puerta_tplh_tphl": "Puerta {id}: {tipo}({v}) → {salida}, tplh {tplh}, tphl {tphl}, {modelo}",
+    "ex.d2.a.circuito_resumido": "Circuito resumido",
+    "ex.d2.a.describen_elementos": "Se describen {max_circuito} de {n} elementos.",
+    "ex.d2.a.simulacion_detuvo": "La simulación se detuvo",
+    "ex.d2.a.cambios_no_detallados": "Cambios no detallados",
+    "ex.d2.a.historia_repuesta_digital_trace": "historia repuesta = digital-trace/2 en cada instante",
+    "ex.d2.a.circuito_no_traza_digest": "el circuito no es el de la traza (digest distinto)",
+    # añadidas con el convertidor (DL-13 corte 21)
+    "ex.d2.b.estimulo": "Estímulo {id} → {red}: ",
+    "ex.d2.b.pasos": "pasos {v}",
+}
+registrar(TEXTOS)
 
 OPERATION = "digital.simulate"
 MAX_DETALLE = 512
@@ -62,33 +93,31 @@ def _corta(texto: str) -> str:
 
 def explicar_simulacion(circuito: Circuito, hasta=None, nombres: dict | None = None) -> ExecutionTrace:
     if not isinstance(circuito, Circuito):
-        raise _invalid("INVALID_INPUT", "explicar_simulacion necesita un Circuito de DL-5")
+        raise _invalid("INVALID_INPUT", _m("ex.d2.explicar_simulacion_necesita_circuito"))
     rec = TraceRecorder(OPERATION)
     dig = circuito_digest(circuito)
-    ins = [rec.input("circuit_digest", _txt(dig), "Circuito digital-circuit/2"),
+    ins = [rec.input("circuit_digest", _txt(dig), _m("ex.d2.a.circuito_digital_circuit_2")),
            rec.input("hasta", _txt("" if hasta is None else format(tiempo(hasta, "hasta").normalize(), "f")),
-                     "Horizonte (vacío: hasta agotar los eventos)")]
+                     _m("ex.d2.horizonte_vacio_hasta_agotar"))]
     conductor_ev: dict[str, str] = {}
     elementos = [*sorted(circuito.puertas.values(), key=lambda p: p.id),
                  *sorted(circuito.estimulos.values(), key=lambda e: e.id)]
     for el in elementos[:MAX_CIRCUITO]:
         if hasattr(el, "tipo"):
-            t = (f"Puerta {el.id}: {el.tipo}({', '.join(el.entradas)}) → {el.salida}, "
-                 f"tplh {el.tplh}, tphl {el.tphl}, {el.modelo}")
+            t = (_m("ex.d2.a.puerta_tplh_tphl", id=_v(el.id), tipo=_v(el.tipo), v=_v(', '.join(el.entradas)), salida=_v(el.salida), tplh=_v(el.tplh), tphl=_v(el.tphl), modelo=_v(el.modelo)))
         else:
-            t = f"Estímulo {el.id} → {el.red}: " + ", ".join(f"{v}@{x}" for x, v in el.cambios)
+            t = _junto(_m("ex.d2.b.estimulo", id=_v(el.id), red=_v(el.red)), ", ".join(f"{v}@{x}" for x, v in el.cambios))
         conductor_ev[el.id] = rec.event(EventKind.VALUE, _corta(t), refs=(ins[0],))
     if len(elementos) > MAX_CIRCUITO:
-        rec.event(EventKind.WARNING, "Circuito resumido", refs=(ins[0],),
-                  why=f"Se describen {MAX_CIRCUITO} de {len(elementos)} elementos.")
+        rec.event(EventKind.WARNING, _m("ex.d2.a.circuito_resumido"), refs=(ins[0],),
+                  why=_m("ex.d2.a.describen_elementos", max_circuito=_v(MAX_CIRCUITO), n=_v(len(elementos))))
     try:
         h = historia(circuito, hasta=hasta)
     except AcademicCoreError as exc:
-        rec.fail(exc, "La simulación se detuvo", refs=tuple(ins))
+        rec.fail(exc, _m("ex.d2.a.simulacion_detuvo"), refs=tuple(ins))
         return rec.finish()
-    sim_id = rec.event(EventKind.STEP, "Simulación dirigida por eventos (motor DL-5)", refs=tuple(ins),
-                       why="Orden canónico (tiempo, secuencia); cada evento guarda el evento durante "
-                           "cuyo proceso se programó y las entradas con que se calculó.",
+    sim_id = rec.event(EventKind.STEP, _m("ex.d2.simulacion_dirigida_eventos_motor"), refs=tuple(ins),
+                       why=_m("ex.d2.orden_canonico_tiempo_secuencia"),
                        values=(("eventos", TraceValue.of_number(len(h))),
                                ("fin", _t(h.traza.fin))))
     ev_de_paso: dict[int, str] = {}
@@ -103,16 +132,15 @@ def explicar_simulacion(circuito: Circuito, hasta=None, nombres: dict | None = N
                     ("despues", _txt(p.despues)), ("conductor", _txt(p.conductor))),
             result=_txt(p.despues))
     if len(cambios) > MAX_DETALLE:
-        rec.event(EventKind.WARNING, "Cambios no detallados", refs=(sim_id,),
-                  why=f"Se detallan {MAX_DETALLE} de {len(cambios)} cambios; la traza completa "
-                      "está en digital-trace/2 (digest del resultado).")
-    res = rec.event(EventKind.RESULT, f"Simulación con {len(cambios)} cambios de red", refs=(rec.last,),
+        rec.event(EventKind.WARNING, _m("ex.d2.a.cambios_no_detallados"), refs=(sim_id,),
+                  why=_m("ex.d2.detallan_cambios_traza_completa", max_detalle=_v(MAX_DETALLE), n=_v(len(cambios))))
+    res = rec.event(EventKind.RESULT, _m("ex.d2.simulacion_cambios_red", n=_v(len(cambios))), refs=(rec.last,),
                     values=(("trace_digest", _txt(h.traza.digest)),
                             ("eventos", TraceValue.of_number(len(h)))),
                     result=_txt(h.traza.digest))
     # 1) historia repuesta == traza al final de cada instante
     malos = [(t, r) for t, est in h.tabla() for r in circuito.redes if est[r] != h.traza.valor_en(r, t)]
-    rec.check("historia repuesta = digital-trace/2 en cada instante", _txt(len(malos)), _txt(0),
+    rec.check(_m("ex.d2.a.historia_repuesta_digital_trace"), _txt(len(malos)), _txt(0),
               not malos, refs=(res,), detail=_corta(str(malos[:3])) if malos else "")
     # 2) entradas registradas == estado tras el paso causa
     incoh = []
@@ -122,22 +150,22 @@ def explicar_simulacion(circuito: Circuito, hasta=None, nombres: dict | None = N
         est = h.inicio if p.causa is None else h.estado(p.causa + 1)
         if any(est[r] != v for r, v in p.entradas):
             incoh.append(p.i)
-    rec.check("entradas de cada evento = estado tras su causa", _txt(len(incoh)), _txt(0), not incoh,
-              refs=(res,), detail=f"pasos {incoh[:5]}" if incoh else "")
+    rec.check(_m("ex.d2.entradas_cada_evento_estado"), _txt(len(incoh)), _txt(0), not incoh,
+              refs=(res,), detail=_m("ex.d2.b.pasos", v=_v(incoh[:5])) if incoh else "")
     # 3) registrar no altera la simulación
     otra = Simulador(circuito).ejecutar(hasta=hasta).digest
-    rec.check("simulación sin registro: mismo digest", _txt(otra), _txt(h.traza.digest),
+    rec.check(_m("ex.d2.simulacion_sin_registro_mismo"), _txt(otra), _txt(h.traza.digest),
               otra == h.traza.digest, refs=(res,))
     # 4) ida y vuelta del circuito
     rt = circuito_digest(circuito_desde_json(circuito_a_json(circuito)))
-    rec.check("circuito tras ida y vuelta JSON", _txt(rt), _txt(dig), rt == dig, refs=(ins[0],))
+    rec.check(_m("ex.d2.circuito_tras_ida_vuelta"), _txt(rt), _txt(dig), rt == dig, refs=(ins[0],))
     return rec.finish()
 
 
 def reproducir(traza: ExecutionTrace, circuito: Circuito, nombres: dict | None = None) -> ExecutionTrace:
     if not isinstance(traza, ExecutionTrace) or traza.operation != OPERATION:
-        raise _invalid("INVALID_TRACE", f"no es una traza {OPERATION}")
+        raise _invalid("INVALID_TRACE", _m("ex.d2.no_traza", operation=_v(OPERATION)))
     rec = {n: v.text for n, v in traza.inputs}
     if rec.get("circuit_digest") != circuito_digest(circuito):
-        raise _invalid("INVALID_TRACE", "el circuito no es el de la traza (digest distinto)")
+        raise _invalid("INVALID_TRACE", _m("ex.d2.a.circuito_no_traza_digest"))
     return explicar_simulacion(circuito, rec.get("hasta") or None, nombres)

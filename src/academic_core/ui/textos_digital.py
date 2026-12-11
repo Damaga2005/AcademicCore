@@ -1418,6 +1418,11 @@ MODULOS_CON_PLANTILLAS = (
     "academic_core.domain.digital.testability",
     "academic_core.domain.digital.testbench",
     "academic_core.domain.digital.visores",
+    "academic_core.domain.execution.digital2",
+    "academic_core.domain.execution.digital_calc",
+    "academic_core.domain.execution.digital_fsm",
+    "academic_core.domain.execution.digital_logica",
+    "academic_core.domain.execution.digital_verif",
 )
 for _mod in MODULOS_CON_PLANTILLAS:
     importlib.import_module(_mod)
@@ -1483,6 +1488,11 @@ def mensaje(x) -> str:
         sep = separador_lista() if x.sep == ", " else x.sep
         return sep.join(numero(_MSG.decimal_de(v)) if _MSG.es_numero(v) else str(v)
                         for v in x.elementos)
+    if isinstance(x, _MSG.Nombre):
+        try:
+            return tr(x)
+        except KeyError:                  # un nombre que el catálogo no tiene: tal cual
+            return str(x)
     if isinstance(x, _MSG.Cientifico):
         if not x.mantisa:
             return str(x)

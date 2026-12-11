@@ -57,6 +57,7 @@ from academic_core.errors import ValidationError
 #: (DL-13 corte 20); el resto de este módulo (máquinas de estados, contador, memorias...)
 #: sigue sin plantilla
 TEXTOS = {
+    "app.seq.t.resultado_traza": "Resultado: {r}",
     "app.seq.t.linea": "línea {n}: {msg}",
     "app.seq.t.e.conexion": "la conexión es «ORIGEN -> DESTINO»",
     "app.seq.t.e.no_se_entiende_red": "no se entiende «{lin}» (usa entradas:, salidas:, reg, "
@@ -758,18 +759,18 @@ def por_que(texto: str, codificacion: str = "binario", biestable: str = "D",
     for e in tr.events:
         k = e.kind.value
         if k in ("STEP", "WARNING"):
-            lin.append(("⚠ " if k == "WARNING" else "") + e.title)
+            lin.append(junto("⚠ " if k == "WARNING" else "", e.title))
             if e.why:
-                lin.append("    " + e.why)
+                lin.append(junto("    ", e.why))
         elif k == "RESULT":
-            lin.append("Resultado: " + e.title)
+            lin.append(_m("app.seq.t.resultado_traza", r=e.title))
         elif k == "ERROR":
-            lin.append(f"✘ {e.error.message}")
+            lin.append(junto("✘ ", e.error.message))
     for e in tr.checks():
         marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
-        lin.append(f"{marca} {e.check.what}" + (f" ({e.check.detail})" if e.check.detail else ""))
+        lin.append(junto(marca, " ", e.check.what, *((" (", e.check.detail, ")") if e.check.detail else ())))
     lin.append(_m("app.seq.a.traza_e0_verificacion_reproduccion", operation=_v(tr.operation), v=_v(tr.digest()[:16]), value=_v(tr.verification.status.value), rep=_v(rep)))
-    return PorQueVista(tr, "\n".join(lin), rep)
+    return PorQueVista(tr, lineas(lin), rep)
 
 
 # -- circuito dibujado ⇄ FSM --------------------------------------------------------------
