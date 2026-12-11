@@ -4,7 +4,8 @@
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
 > **Suite de pruebas**: 186 pruebas en `tests/test_signals*.py` (14 ficheros) pasaron en local en 2026-10-23; sin CI remoto. No se publica un total vigente.  
 > **Referencia académica**: *Senyals i Sistemes* (SST, 230913) y *Tractament del Senyal* (TRS, 230918), Grado en Ingeniería Electrónica de Telecomunicación, UPC-ETSETB. **230914 corresponde a Probabilitat i Processos Estocàstics, no a TRS.**  
-> **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).\n> Auditoría de código, cobertura y continuidad UPC (2026-12-11): [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md). La UI actual crea 12 pestañas; el inventario de gráficos debe reconciliarse con las clases importadas. Las cifras de pruebas del encabezado son históricas.
+> **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
+> Auditoría de código, cobertura y continuidad UPC (2026-12-11): [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md). La UI actual crea 12 pestañas; el inventario de gráficos debe reconciliarse con las clases importadas. Las cifras de pruebas del encabezado son históricas.
 
 ---
 
