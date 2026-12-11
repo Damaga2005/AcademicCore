@@ -232,7 +232,7 @@ def _canonical_structure(circuit: Circuit,
                     "nz": str(vp.nz) if vp.nz is not None else None,
                     "Iz_A": str(vp.Iz) if vp.Iz is not None else None,
                     "Iph_A": str(vp.Iph) if vp.Iph is not None else None,
-                    **{k: str(x) for k, x in (("Ikf_A", vp.Ikf), ("Isr_A", vp.Isr), ("Nr", vp.Nr), ("Vj_V", vp.Vj), ("M", vp.M)) if x is not None},
+                    **{k: str(x) for k, x in (("Ikf_A", vp.Ikf), ("Isr_A", vp.Isr), ("Nr", vp.Nr), ("Vj_V", vp.Vj), ("M", vp.M), ("RevTail", vp.RevTail)) if x is not None},
                 }
             else:
                 p = diodes[c.ref.upper()]
@@ -241,7 +241,7 @@ def _canonical_structure(circuit: Circuit,
                     "Is_A": str(p.Is),
                     "n": str(p.n),
                     "Vt_V": str(p.Vt),
-                    **{k: str(x) for k, x in (("Ikf_A", p.Ikf), ("Isr_A", p.Isr), ("Nr", p.Nr), ("Vj_V", p.Vj), ("M", p.M)) if x is not None},
+                    **{k: str(x) for k, x in (("Ikf_A", p.Ikf), ("Isr_A", p.Isr), ("Nr", p.Nr), ("Vj_V", p.Vj), ("M", p.M), ("RevTail", p.RevTail)) if x is not None},
                 }
         if c.type.upper() == "Q" and bjts and c.ref.upper() in bjts:
             bp = bjts[c.ref.upper()]
@@ -1243,7 +1243,7 @@ def _provenance(problem: MNAProblem, diodes: dict[str, DiodeParams],
         "model": model_name,
         "diode_parameters": {
             ref: {"Is_A": str(p.Is), "n": str(p.n), "Vt_V": str(p.Vt),
-                  **{k: str(x) for k, x in (("Ikf_A", p.Ikf), ("Isr_A", p.Isr), ("Nr", p.Nr), ("Vj_V", p.Vj), ("M", p.M)) if x is not None},}
+                  **{k: str(x) for k, x in (("Ikf_A", p.Ikf), ("Isr_A", p.Isr), ("Nr", p.Nr), ("Vj_V", p.Vj), ("M", p.M), ("RevTail", p.RevTail)) if x is not None},}
             for ref, p in sorted(diodes.items())
         },
         "initial_guess": {"strategy": "zero-vector",
@@ -1295,7 +1295,7 @@ def _provenance(problem: MNAProblem, diodes: dict[str, DiodeParams],
                 "nz": str(vp.nz) if vp.nz is not None else None,
                 "Iz_A": str(vp.Iz) if vp.Iz is not None else None,
                 "Iph_A": str(vp.Iph) if vp.Iph is not None else None,
-                **{k: str(x) for k, x in (("Ikf_A", vp.Ikf), ("Isr_A", vp.Isr), ("Nr", vp.Nr), ("Vj_V", vp.Vj), ("M", vp.M)) if x is not None},
+                **{k: str(x) for k, x in (("Ikf_A", vp.Ikf), ("Isr_A", vp.Isr), ("Nr", vp.Nr), ("Vj_V", vp.Vj), ("M", vp.M), ("RevTail", vp.RevTail)) if x is not None},
             }
             for ref, vp in sorted(variants.items())
         }

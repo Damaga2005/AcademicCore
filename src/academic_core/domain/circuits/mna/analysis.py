@@ -143,7 +143,8 @@ PARAM_REGISTRY: dict[str, dict[str, tuple[tuple, str]]] = {
           "Iph": (CURRENT, _NONNEG),
           # optional (2026-12-10, mna/diode.py): knee and recombination term
           "Ikf": (CURRENT, _POS), "Isr": (CURRENT, _POS), "Nr": (DIMENSIONLESS, _POS),
-          "Vj": (VOLTAGE, _POS), "M": (DIMENSIONLESS, _POS)},
+          "Vj": (VOLTAGE, _POS), "M": (DIMENSIONLESS, _POS),
+          "RevTail": (DIMENSIONLESS, _POS)},
     "Q": {"Is": (CURRENT, _POS), "Bf": (DIMENSIONLESS, _POS),
           "Br": (DIMENSIONLESS, _POS), "Nf": (DIMENSIONLESS, _POS),
           "Nr": (DIMENSIONLESS, _POS), "Vt": (VOLTAGE, _POS),

@@ -310,6 +310,9 @@ def _exp(ctx, v: Decimal) -> Decimal:
 
 def _diode_partial(field_: str, vd: Decimal, p, ctx) -> Decimal:
     """``dI/dp`` (partial, ``vd`` fixed) of a diode-kind current."""
+    if p.RevTail is not None and vd < ctx.multiply(Decimal(-3), ctx.multiply(p.n, p.Vt)):
+        # ngspice reverse tail / tail-mode breakdown: the partials below are the exponential's
+        raise _Undefined("diode in the ngspice reverse region (RevTail): partials not derived")
     if p.Ikf is not None or p.Isr is not None:  # both diode param classes carry them
         # the partials below are the plain exponential's; the knee would change them
         raise _Undefined("diode with Ikf or Isr: sensitivity partials not derived")

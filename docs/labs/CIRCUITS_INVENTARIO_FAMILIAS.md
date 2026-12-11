@@ -166,7 +166,7 @@
 | Viñeta | Referencias | Estado | Nota / límite | Pruebas (ficheros) | Indicio regla 11 |
 |---|---|---|---|---|---|
 | unión PN | `CI-DEV-07`<br>`CI-DEV-08` | ENLAZADO_CON_LIMITE | CI-DEV-07: aproximación de vaciamiento; unión abrupta o gradual lineal<br>CI-DEV-08: por encima de FC·V_bi, la recta de SPICE (no física) | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py`<br>`test_circuits_ci9_1_ngspice.py`<br>(+4) | `test_circuits_ehu_de_oficial.py`<br>`test_circuits_motor_vs_ocw_6012.py` |
-| diodo | `CI-DEV-10`<br>`CI-CCE-18` | ENLAZADO | — | `test_circuits_ci0_cierre.py`<br>`test_circuits_ci13_nolineal_esquema.py`<br>`test_circuits_ci15_kicad_jerarquico.py`<br>(+55) | `test_circuits_ehu_de_oficial.py`<br>`test_circuits_ejercicios_cce_resueltos.py`<br>(+7) |
+| diodo | `CI-DEV-10`<br>`CI-CCE-18` | ENLAZADO | — | `test_circuits_ci0_cierre.py`<br>`test_circuits_ci13_nolineal_esquema.py`<br>`test_circuits_ci15_kicad_jerarquico.py`<br>(+56) | `test_circuits_ehu_de_oficial.py`<br>`test_circuits_ejercicios_cce_resueltos.py`<br>(+7) |
 | Zener | `CI-CCE-17`<br>`CI-DEV-19` | ENLAZADO_CON_LIMITE | CI-CCE-17: zener ideal V_z/V_f; carga resistiva | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci36_circuitos_basicos.py`<br>`test_circuits_ci8_ola3.py`<br>(+1) | `test_circuits_mit_ocw_6101.py` |
 | rectificación | `CI-DEV-17`<br>`CI-AC-21` | ENLAZADO_CON_LIMITE | CI-AC-21: rizado y conducción: sin simulación temporal propia | `test_circuits_ci8_ola3.py` | — |
 | BJT | `CI-DEV-22`<br>`CI-CCE-20` | ENLAZADO | — | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci27_teoremas.py`<br>(+9) | `test_circuits_mit_ocw_6101.py`<br>`test_circuits_parciales_ac_resueltos.py` |

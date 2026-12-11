@@ -156,9 +156,11 @@ def test_tarjeta_rechaza_b_y_pb_no_positivos(extra):
         aplica("J", "J1", {"tipo": "NJF", "params": {**BASE, **extra}}, {})
 
 
-def test_temperatura_con_b_falla_cerrado():
+def test_temperatura_con_b_que_el_motor_no_puede_representar_falla_cerrado():
+    # Pb' = PB + Vp(TNOM) − Vp(T) = 0,1 + 2 − 2,58 < 0 (VTOTC = −10 mV/K, 58 K)
     with pytest.raises(EntradaInvalida):
-        aplica("J", "J1", {"tipo": "NJF", "params": {**BASE, "B": "0.5"}}, {}, temp_c=85)
+        aplica("J", "J1", {"tipo": "NJF", "params": {**BASE, "B": "0.5", "PB": "0.1",
+                                                      "VTOTC": "-0.01"}}, {}, temp_c=85)
 
 
 def test_sensibilidad_con_b_falla_cerrado():

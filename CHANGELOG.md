@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-11 — Circuitos: `.temp` en el canal del JFET y región inversa de ngspice en el diodo
+
+- `.temp` en el canal del JFET importado de SPICE: antes, con VTOTC, TCV, BETATCE o BEX ≠ 0, la importación fallaba cerrado.
+  - **Reglas medidas en ngspice 42**, invirtiendo ID = β(VGS−VTO)² con dos VGS:
+    - VTO(T) = VTO + VTOTC·ΔT; si no se da VTOTC, VTO − TCV·ΔT.
+    - β(T) = β·1,01^(BETATCE·ΔT); si no se da BETATCE, β·(T/Tn)^BEX.
+    - Con `B ≠ 1` (Sydney), F usa PB y VTO **sin escalar**. Mi primera hipótesis, escalar PB como VJ, difería ~1e-2 V y se descartó.
+  - Validación: `tests/test_circuits_spice_jfet_temperatura.py`, 33 circuitos a −40, 85 y 150 °C. Residuo ≤ 2e-8 V; tolerancia 1e-6 V. Cinco mutaciones fallan de 3 a 9 pruebas.
+  - Se rechaza un VTO(T) ≥ 0, y en Sydney un PB efectivo ≤ 0.
+- Región inversa de ngspice en el diodo: `RevTail` opcional en `mna/diode.py`, que la importación SPICE activa.
+  - **Medido en un barrido de ngspice 42** (error relativo ~1e-14): bajo −3·N·Vt, I = −Is·(1 + (3·N·Vt/(e·V))³); en ruptura (V < −xbv), solo −Is·e^{−(xbv+V)/(NBV·Vt)}.
+  - Antes era la exponencial pura; la diferencia es ≤ Is. Los diodos del editor, sin `RevTail`, no cambian.
+  - La sensibilidad falla cerrado solo si el punto de trabajo está en la cola; en directa no cambia.
+  - Validación: `tests/test_circuits_spice_diodo_cola_inversa.py`, 15 pruebas.
+    - 3 barridos y 5 circuitos de alta impedancia, con `gmin=1e-30` en ngspice. El motor no tiene GMIN; con el de defecto, en 1 GΩ manda GMIN.
+    - Residuo ≤ 5e-12 V. Cinco mutaciones fallan de 2 a 9 pruebas.
+- Sin cambio y con motivo:
+  - `IRB`/`RBM` del BJT: requiere un nudo interno de base con resistencia no lineal, un cambio de arquitectura.
+  - EHU-FET-05, EHU-BJT-12, EHU-DIO-16 y BERKELEY-03, 04 y 07: bloqueados por la fuente (figura ausente, respuesta cualitativa o datos que no da el enunciado). Los PDF no están en el contenedor ni en Drive.
+
 ## 2026-12-10 — Circuitos: lazos de fuentes compatibles en `tramos_bjt`
 
 - Arreglos que destapó la regresión de este bloque:

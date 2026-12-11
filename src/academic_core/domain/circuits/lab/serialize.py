@@ -186,7 +186,7 @@ def stable_result_payload(result):
 # ---------------------------------------------------------------------------
 
 _D_QUANTITY_FIELDS = {
-    "D": {"Is", "n", "Vt", "Vz", "nz", "Iz", "Iph", "Ikf", "Isr", "Nr", "Vj", "M"},
+    "D": {"Is", "n", "Vt", "Vz", "nz", "Iz", "Iph", "Ikf", "Isr", "Nr", "Vj", "M", "RevTail"},
     "Q": {"Is", "Bf", "Br", "Nf", "Nr", "Vt"},
     "M": {"Kp", "Vto", "Lambda", "Phi", "Gamma"},
     "J": {"Idss", "Vp", "Lambda"},
@@ -318,7 +318,7 @@ def canonical_parameters(comp):
         if kind is not None:
             want = want | {"kind"}
         # optional high-injection knee and recombination term (mna/diode.py)
-        want = want | (set(params) & {"Ikf", "Isr", "Nr", "Vj", "M"})
+        want = want | (set(params) & {"Ikf", "Isr", "Nr", "Vj", "M", "RevTail"})
         if set(params) != want:
             _fail(f"{ref}: diode needs exactly parameters {sorted(want)}, "
                   f"got {sorted(params)}")

@@ -220,7 +220,9 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
         ctx.prec = 50
         if letra == "D":
             params = {"Is": _q(val["IS"] * area, "A"), "n": _q(val["N"], "1"),
-                      "Vt": _q(VT_TNOM, "V")}
+                      "Vt": _q(VT_TNOM, "V"),
+                      # 2026-12-11: región inversa de ngspice (cola cúbica bajo −3·N·Vt)
+                      "RevTail": _q(Decimal(1), "1")}
             if val["RS"]:
                 series["A"] = val["RS"] / area
             # 2026-12-10: rodilla de alta inyección (IKF, alias IK; por AREA; 0 = sin rodilla)
@@ -396,14 +398,14 @@ def _a_temperatura(letra, ref, params, crudos, entorno, temp_c, avisos):
 
     Con T = temp_c + 273,15 K y Tn = TNOM + 273,15 K, Vt = k·T/q y:
 
-    * D: ``Is(T) = Is·exp((T/Tn − 1)·EG/(N·Vt) + (XTI/N)·ln(T/Tn))``;
+    * D: ``Is(T) = Is·exp((T/Tn − 1)·EG/(N·Vt) + (XTI/N)·ln(T/Tn))``; ISR igual con NR;
     * Q: ``f = (T/Tn − 1)·EG/Vt + XTI·ln(T/Tn)``, ``b = (T/Tn)^XTB``:
       ``Is·e^f``, ``Bf·b``, ``Br·b``, ``Ise·e^(f/NE)/b``, ``Isc·e^(f/NC)/b``.
 
     Lo demás (VAF, IKF, RS…) no cambia, como en ngspice con sus coeficientes
-    térmicos por defecto. M (nivel 1): `_mos_a_temperatura`. J: canal sin cambio si VTOTC, BETATCE, TCV y BEX son 0 (defecto de
-    ngspice; con ellos, rechazado); uniones de puerta como el diodo con N = 1 y
-    `VT_JFET_TNOM·T/Tn` (contrastado con ngspice, 2026-12-10).
+    térmicos por defecto. M (nivel 1): `_mos_a_temperatura`. J (medido con ngspice 42): VTO + VTOTC·ΔT (o VTO − TCV·ΔT), β·1,01^(BETATCE·ΔT)
+    (o β·(T/Tn)^BEX); en Sydney, F con PB y VTO sin escalar; uniones de puerta como
+    el diodo con N = 1 y `VT_JFET_TNOM·T/Tn`.
     """
     with localcontext() as ctx:
         ctx.prec = 50
@@ -417,12 +419,21 @@ def _a_temperatura(letra, ref, params, crudos, entorno, temp_c, avisos):
         if letra == "M":
             return _mos_a_temperatura(ref, params, tk, tn, temp_c, tnom_c, avisos)
         if letra == "J":
-            if "B" in params:
-                raise EntradaInvalida(f"{ref}: .temp con B ≠ 1: PB(T) no se escala")
-            for k in ("VTOTC", "BETATCE", "TCV", "BEX"):
-                if k in crudos and _num(crudos[k], entorno, f"{ref}.{k}") != 0:
-                    raise EntradaInvalida(f"{ref}: .temp con {k} ≠ 0: escalado del JFET no implementado")
-            # canal sin cambio; uniones de puerta como el diodo con N = 1 y el Vt del JFET
+            # canal (2026-12-11, medido con ngspice 42): VTO(T) = VTO + VTOTC·ΔT si se da VTOTC,
+            # si no VTO − TCV·ΔT; β(T) = β·1,01^(BETATCE·ΔT) si se da BETATCE, si no β·(T/Tn)^BEX
+            dt = tk - tn
+            coef = {k: _num(crudos[k], entorno, f"{ref}.{k}")
+                    for k in ("VTOTC", "TCV", "BETATCE", "BEX") if k in crudos}
+            vp0 = params["Vp"].to_base()
+            beta_area = params["Idss"].to_base() / (vp0 * vp0)
+            vto = -vp0 + (coef["VTOTC"] * dt if "VTOTC" in coef else -coef.get("TCV", 0) * dt)
+            if "BETATCE" in coef:
+                beta_area *= Decimal("1.01") ** (coef["BETATCE"] * dt)
+            else:
+                beta_area *= (tk / tn) ** coef.get("BEX", Decimal(0))
+            if vto >= 0:
+                raise EntradaInvalida(f"{ref}: VTO({temp_c} °C) = {vto} ≥ 0: fuera del JFET de B.6")
+            # uniones de puerta como el diodo con N = 1 y el Vt del JFET
             eg = _num(crudos.get("EG", "1.11"), entorno, f"{ref}.EG")
             # XTI sin dar no aplica el término (equivale a 0), aunque `showmod` muestre 3:
             # medido con ngspice 42 a −40, 85 y 150 °C (tests/test_circuits_spice_jfet_puerta.py)
@@ -433,8 +444,19 @@ def _a_temperatura(letra, ref, params, crudos, entorno, temp_c, avisos):
             nuevo["Is"] = _q(params["Is"].to_base()
                              * ((ratio - 1) * eg / vt_j + xti * ratio.ln()).exp(), "A")
             nuevo["Vt"] = _q(vt_j, "V")
-            avisos.append(f"{ref}: a {temp_c} °C el canal del JFET no cambia (VTOTC = BETATCE = 0); "
-                          "IS y Vt de las uniones de puerta sí")
+            nuevo["Vp"] = _q(-vto, "V")
+            nuevo["Idss"] = _q(beta_area * vto * vto, "A")
+            if "B" in params:
+                # Sydney: ngspice usa en F = (1 − B)/(PB − VTO) el PB y el VTO sin escalar (medido
+                # 2026-12-11: escalar PB como VJ difiere ~1e-2 V; esto coincide ≤ 2e-8 V). El
+                # motor calcula F con Pb + Vp(T), así que se le da Pb' = PB + Vp(TNOM) − Vp(T)
+                pb_eq = params["Pb"].to_base() + vp0 + vto
+                if pb_eq <= 0:
+                    raise EntradaInvalida(f"{ref}: PB + Vp(TNOM) − Vp({temp_c} °C) = {pb_eq} ≤ 0: "
+                                          "el motor no puede representar ese F de Sydney")
+                nuevo["Pb"] = _q(pb_eq, "V")
+            avisos.append(f"{ref}: escalado a {temp_c} °C: Vp = {-vto:.6g} V, "
+                          f"Idss = {beta_area * vto * vto:.6g} A; IS y Vt de las uniones de puerta")
             return nuevo
         d = DEFECTOS_T[letra]
         v = {k: _num(crudos.get(k, dflt), entorno, f"{ref}.{k}") for k, dflt in d.items()}

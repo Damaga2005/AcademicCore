@@ -156,10 +156,11 @@ def test_tarjeta_da_is_por_area_y_vt_del_jfet():
         aplica("J", "J1", {"tipo": "NJF", "params": {**BASE, "IS": "0"}}, {})
 
 
-@pytest.mark.parametrize("k", ["VTOTC", "BETATCE", "TCV", "BEX"])
-def test_temperatura_con_coeficientes_del_canal_falla_cerrado(k):
+def test_temperatura_que_deja_vto_positivo_falla_cerrado():
+    # VTO(85 °C) = −2 + 0,05·58 > 0: ya no es un JFET de vaciamiento (los coeficientes
+    # del canal se escalan desde el 2026-12-11: tests/test_circuits_spice_jfet_temperatura.py)
     with pytest.raises(EntradaInvalida):
-        aplica("J", "J1", {"tipo": "NJF", "params": {**BASE, k: "0.01"}}, {}, temp_c=85)
+        aplica("J", "J1", {"tipo": "NJF", "params": {**BASE, "VTOTC": "0.05"}}, {}, temp_c=85)
 
 
 def test_sensibilidad_con_is_falla_cerrado():
