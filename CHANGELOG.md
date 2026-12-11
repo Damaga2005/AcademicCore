@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ronda 23, papers ICRB 2023 sin clave ni alcance (51ª capa)
+
+- Minados los QP ICRB 2023 (Electronics/Mechanical) enlazados en 2026: sin clave incorporada, sin preguntas de enlace/BER/orbita en Electronics y solo Q64 de separación por muelles en Mechanical (fuera de alcance).
+- La página del anuncio 2023 ya no está enlazada desde Careers: clave no localizable. 0 promociones; NO CERTIFICADO (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: ronda 22, par ISRO ICRB 2025 localizado sin promociones (50ª capa)
 
 - Primer par QP+AK oficial no-GATE localizado (ISRO Scientist/Engineer SC 2025, Electronics/Mechanical, con SHA256), minado contra EN-05/EN-10/PH-01/PH-02c/AM-16/AM-17: Q22/Q57/Q17/Q31 verificadas contra clave pero fuera del alcance pendiente exacto.

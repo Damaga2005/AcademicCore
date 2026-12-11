@@ -393,6 +393,26 @@ promociona un pendiente por alcance exacto:
 **0 promociones.** El par ISRO queda como fuente oficial localizada y
 minada para estos alcances; se reutilizará en rondas futuras si aparecen
 preguntas de presupuesto completo.
+## Vigesimotercera ronda (2026-12-11): papers ICRB 2023 enlazados en 2026, sin clave ni preguntas de alcance
+
+Descargados los QP 2023 enlazados como previos en la página ICRB 2026:
+
+- Electronics 2023 Set A (37 pp.): `Electronics_2023_merge_27082026.pdf`,
+  SHA256 `98d62aa3da6af260974102f8d4b5090fa451e35f0350210f77bac20e872c7d85`.
+  Barrido completo: sin preguntas de enlace/BER/Shannon/satélite; el único
+  hit es conceptual de guía de ondas (Q35).
+- Mechanical 2023 Set A (53 pp.): `Mechanical_2023_27082026.pdf`, SHA256
+  `2e96e910d901b8da4806c2808a0529eac22452b0cbf9cf43fc592b59f573d95d`.
+  Único hit aeroespacial: Q64, rigidez de muelles para separación de un
+  satélite de 100 kg desde una etapa de 900 kg (energía/momento de
+  separación), sin ítem pendiente de ese alcance (no es AM-17 ni AS-25) y
+  sin Δv de lanzamiento.
+
+Ninguno de los dos PDF incluye clave (0 menciones a «answer key»; terminan
+en hojas de borrador), y la página del anuncio ICRB 2023 ya no está
+enlazada desde Careers de ISRO (solo constan las de 2025/2026: Recruitment9
+y 11–13), así que su clave no es localizable en fuente primaria viva.
+Sin par enunciado+clave no hay caso regla 11: **0 promociones**.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

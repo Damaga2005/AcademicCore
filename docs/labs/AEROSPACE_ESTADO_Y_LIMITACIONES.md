@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 51 (2026-12-11): ronda 23, papers ICRB 2023 sin clave enlazada ni preguntas de alcance
+
+- Descargados y barridos los QP ICRB 2023 de Electronics (37 pp.) y Mechanical (53 pp.) enlazados en la página del anuncio 2026: sin clave incorporada (0 menciones) y sin preguntas de los alcances pendientes (único hit aeroespacial: Q64 de separación por muelles, fuera de AM-17/AS-25).
+- La página del anuncio 2023 ya no está enlazada desde Careers de ISRO, así que su clave no es localizable en fuente primaria. Detalle y SHA256 en BUSQUEDA (ronda 23). 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
 ### Ampliación 50 (2026-12-11): ronda 22, par ISRO ICRB 2025 localizado sin coincidencia de alcance
 
 - Localizado el primer par oficial completo fuera de GATE: QP Set A + clave final revisada del Scientist/Engineer SC 2025 (ISRO ICRB:02(EMC):2025, escrito 26-10-2025), con SHA256 de ambos PDF en BUSQUEDA (ronda 22).
