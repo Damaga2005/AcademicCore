@@ -106,6 +106,16 @@ def test_panel_plots_moc_frame_sgp4(panel):
     assert len(page.plot_data[0][0][0]) == 19
 
 
+def test_panel_od_secuencial(panel):
+    panel.select_solver("seq_od")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None
+    assert float(r.epoch_s) == 3600.0 and r.updates == 10
+    radius = math.sqrt(sum(float(x) ** 2 for x in r.r_vec_m))
+    assert 6.8e6 < radius < 6.95e6
+    assert "covariance_6x6" in panel.result_text.toPlainText()
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

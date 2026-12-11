@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: OD secuencial EKF de rangos (40ª capa)
+
+- 'sequential_range_orbit_determination': EKF escalar de rangos (Kepler+STM FD, Joseph, Q opcional) validado contra verdad analítica inclinada y contra el batch OD (0,073 m en epoch 0). AE-ORB-004 → IMPLEMENTADO (ORACULO) para rango secuencial.
+- Solver 'seq_od' en Órbita avanzada de la UI. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: Monte Carlo orbital, CR3BP y reconciliación Oleada 0 (39ª capa)
 
 - 'monte_carlo_orbital_propagation' (float, semilla determinista, Cholesky de covarianza) contra propagación Kepler Decimal con covarianza cero; 'cr3bp_collinear_points'/'cr3bp_propagate' con Jacobi como invariante (Tierra-Luna L1/L2/L3 a 1e-4).

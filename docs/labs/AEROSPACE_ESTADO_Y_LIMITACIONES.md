@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 40 (2026-12-11): OD secuencial EKF de rangos (AE-ORB-004)
+
+- 'sequential_range_orbit_determination' (Decimal): predicción Kepler con STM por diferencias finitas y actualización escalar de rango con covarianza de Joseph; Q discreta opcional por predicción, σ escalar o por medida, estado inicial en 'initial_time_s' y covarianza devuelta en el epoch de la última medida. Estaciones fijas inerciales; sin sesgo de reloj ni medidas no-rango.
+- Validación ORACULO: verdad analítica float de órbita circular inclinada (51,6°) con σ=5 m; error final 5,8 m y coincidencia con el OD batch retropropagado a 0,073 m en el epoch 0. Specs en Órbita avanzada de la UI.
+- AE-ORB-004 pasa a IMPLEMENTADO (ORACULO) en la reconciliación para rango secuencial; el filtro multimedida sigue sin construir. Puertas sin cambios: 64 ítems (44 OFICIAL, 14 pendientes) y 151 ítems (51 pendientes), NO CERTIFICADO.
+
 ### Ampliación 39 (2026-12-11): Monte Carlo orbital, CR3BP y reconciliación Oleada 0
 
 - 'monte_carlo_orbital_propagation' (float declarado, semilla determinista): muestreo gaussiano del estado inicial (Cholesky propio, no-PSD → UNSUPPORTED) + RK4 dos-cuerpos; validado contra la propagación Kepler Decimal del motor con covarianza cero, reproducibilidad por semilla y escala de dispersión ×2.

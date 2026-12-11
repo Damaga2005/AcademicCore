@@ -11,6 +11,8 @@ numéricos independientes en los tests y NO cambian ninguna puerta de certificac
 * movimiento relativo de Clohessy-Wiltshire y rendezvous impulsivo;
 * probabilidad de colisión 2D en el plano de encuentro;
 * determinación orbital batch por mínimos cuadrados desde rangos (dos cuerpos);
+* filtro secuencial EKF escalar de rangos (predicción Kepler + STM por diferencias
+  finitas y covarianza de Joseph), con estado inicial en ``initial_time_s``;
 * constelaciones de Walker (delta/estrella) y cobertura muestreada en el epoch;
 * TLE: parseo completo de columnas y propagación secular J2 (SGP4-lite declarado:
   SIN términos cortoperiódicos, SIN resonancia de período profundo y SIN arrastre
@@ -1403,6 +1405,139 @@ def batch_od_general(*, measurements: tuple, initial_r_m: tuple, initial_v_m_s: 
     return OrbitDetermination(tuple(state[:3]), tuple(state[3:]), cov, rms,
                               iterations, variance)
 
+
+
+
+def _cov6(value: object, label: str) -> tuple:
+    try:
+        rows = tuple(tuple(_dec(v, label) for v in row) for row in value)
+    except TypeError:
+        raise _fail(ControlStatus.INVALID, f"{label}: matriz 6x6")
+    if len(rows) != 6 or any(len(row) != 6 for row in rows):
+        raise _fail(ControlStatus.INVALID, f"{label}: matriz 6x6")
+    ctx = make_context()
+    for i in range(6):
+        if rows[i][i] < 0:
+            raise _fail(ControlStatus.INVALID, f"{label}: varianza diagonal negativa")
+        for j in range(i + 1, 6):
+            scale = ctx.add(ctx.add(_D(1), ctx.abs(rows[i][j])), ctx.abs(rows[j][i]))
+            if ctx.abs(ctx.subtract(rows[i][j], rows[j][i])) > ctx.multiply(_D("1E-12"), scale):
+                raise _fail(ControlStatus.INVALID, f"{label}: covarianza no simétrica")
+    return rows
+
+
+def _mat6_mul(ctx, a, b) -> list:
+    return [[sum((ctx.multiply(a[i][k], b[k][j]) for k in range(6)), _D(0))
+             for j in range(6)] for i in range(6)]
+
+
+def _mat6_transpose(a) -> list:
+    return [[a[j][i] for j in range(6)] for i in range(6)]
+
+
+def _sym6(ctx, a) -> list:
+    return [[ctx.divide(ctx.add(a[i][j], a[j][i]), 2) for j in range(6)]
+            for i in range(6)]
+
+
+@dataclass(frozen=True)
+class SequentialOdResult:
+    r_vec_m: tuple
+    v_vec_m_s: tuple
+    covariance_6x6: tuple
+    epoch_s: Decimal
+    innovations_m: tuple
+    predicted_ranges_m: tuple
+    rms_innovation_m: Decimal
+    updates: int
+
+
+def sequential_range_orbit_determination(*, station_positions_m: tuple,
+                                         measurement_times_s: tuple,
+                                         measured_ranges_m: tuple,
+                                         measurement_std_m: object,
+                                         initial_r_m: tuple, initial_v_m_s: tuple,
+                                         initial_covariance_6x6: tuple,
+                                         mu_m3_s2: object,
+                                         process_noise_covariance_6x6: tuple | None = None,
+                                         initial_time_s: object = 0) -> SequentialOdResult:
+    """Filtro secuencial EKF escalar de rangos a estaciones fijas inerciales.
+
+    El estado inicial vale en ``initial_time_s`` y todas las medidas deben ser
+    posteriores o simultáneas. Cada medida se procesa en orden cronológico:
+    predicción Kepler con STM por diferencias finitas (y Q discreta si se da,
+    solo cuando hay predicción) y actualización escalar de rango con forma de
+    Joseph. La covarianza devuelta está en el epoch de la última medida; no
+    modela sesgo de reloj, rotación de estaciones ni medidas no-rango.
+    """
+    mu = _pos(mu_m3_s2, "mu")
+    t0 = _dec(initial_time_s, "tiempo inicial")
+    stations = [_vec3(s, "estación") for s in station_positions_m]
+    times = [_dec(t, "tiempo de medida") for t in measurement_times_s]
+    ranges = [_pos(r, "rango medido") for r in measured_ranges_m]
+    if not (len(stations) == len(times) == len(ranges)) or not times:
+        raise _fail(ControlStatus.INVALID, "una estación y un rango por medida; al menos una medida")
+    if isinstance(measurement_std_m, (tuple, list)):
+        if len(measurement_std_m) != len(times):
+            raise _fail(ControlStatus.INVALID, "una desviación de medida por rango")
+        stds = [_pos(s, "desviación de medida") for s in measurement_std_m]
+    else:
+        stds = [_pos(measurement_std_m, "desviación de medida")] * len(times)
+    if any(t < t0 for t in times):
+        raise _fail(ControlStatus.INVALID, "las medidas no pueden preceder a initial_time_s")
+    items = sorted(zip(times, stations, ranges, stds), key=lambda item: item[0])
+    cov = [list(row) for row in _cov6(initial_covariance_6x6, "covarianza inicial")]
+    if process_noise_covariance_6x6 is None or (
+            isinstance(process_noise_covariance_6x6, (tuple, list))
+            and len(process_noise_covariance_6x6) == 0):
+        q_cov = [[_D(0)] * 6 for _ in range(6)]
+    else:
+        q_cov = [list(row) for row in _cov6(
+            process_noise_covariance_6x6, "covarianza de proceso")]
+    ctx = make_context()
+    state = list(_vec3(initial_r_m, "r inicial")) + list(_vec3(initial_v_m_s, "v inicial"))
+    current_t = t0
+    innovations = []
+    predicted_ranges = []
+    for t_meas, station, z_range, std in items:
+        dt = ctx.subtract(t_meas, current_t)
+        if dt != 0:
+            phi, prop = _stm_fd(tuple(state[:3]), tuple(state[3:]), dt, mu, ctx)
+            state = list(prop.r_vec) + list(prop.v_vec)
+            propagated = _mat6_mul(ctx, phi, _mat6_mul(ctx, cov, _mat6_transpose(phi)))
+            cov = _sym6(ctx, [[ctx.add(propagated[i][j], q_cov[i][j])
+                               for j in range(6)] for i in range(6)])
+            current_t = t_meas
+        rel = _sub(ctx, tuple(state[:3]), station)
+        pred = _norm(ctx, rel)
+        if pred == 0:
+            raise _fail(ControlStatus.INVALID, "rango predicho nulo (satélite sobre la estación)")
+        h_vec = [ctx.divide(rel[0], pred), ctx.divide(rel[1], pred),
+                 ctx.divide(rel[2], pred), _D(0), _D(0), _D(0)]
+        innov = ctx.subtract(z_range, pred)
+        ph = [sum((ctx.multiply(cov[i][k], h_vec[k]) for k in range(6)), _D(0))
+              for i in range(6)]
+        var_r = ctx.multiply(std, std)
+        s_var = ctx.add(sum((ctx.multiply(h_vec[i], ph[i]) for i in range(6)), _D(0)), var_r)
+        if s_var <= 0:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "varianza de innovación no positiva (covarianzas no definidas)")
+        gain = [ctx.divide(v, s_var) for v in ph]
+        state = [ctx.add(state[i], ctx.multiply(gain[i], innov)) for i in range(6)]
+        a_mat = [[ctx.subtract(_D(1) if i == j else _D(0),
+                                ctx.multiply(gain[i], h_vec[j]))
+                  for j in range(6)] for i in range(6)]
+        joseph = _mat6_mul(ctx, a_mat, _mat6_mul(ctx, cov, _mat6_transpose(a_mat)))
+        cov = _sym6(ctx, [[ctx.add(joseph[i][j], ctx.multiply(var_r, ctx.multiply(gain[i], gain[j])))
+                           for j in range(6)] for i in range(6)])
+        innovations.append(innov)
+        predicted_ranges.append(pred)
+    rss = sum((ctx.multiply(v, v) for v in innovations), _D(0))
+    rms = decimal_sqrt(ctx.divide(rss, len(innovations)))
+    return SequentialOdResult(
+        tuple(state[:3]), tuple(state[3:]),
+        tuple(tuple(row) for row in cov), current_t,
+        tuple(innovations), tuple(predicted_ranges), rms, len(items))
 
 def _asin_dec(ctx, x: Decimal) -> Decimal:
     from academic_core.domain.circuits.math.trig import decimal_asin
