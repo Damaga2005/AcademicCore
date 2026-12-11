@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: ala finita y turbomaquinaria media (34ª capa)
+
+- 'finite_wing_lift_slope_per_rad'/'finite_wing_lift_coefficient' (valida GATE 2025 AE Q56: CL=0,4405 en clave 0,43-0,45) y Euler de turbomaquinaria con ΔT0=w/cp.
+- Todo ORACULO salvo el caso GATE citado: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: constantes de todos los planetas (33ª capa)
 
 - Registro en orbital/bodies.py: Sol, 8 planetas y Luna (masa, radios medio/ecuatorial, mu pinneado, procedencia); Tierra reutiliza las constantes del repo. Lookup insensible con alias sol/luna/tierra; Plutón excluido (enano).

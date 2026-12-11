@@ -4194,6 +4194,69 @@ def geometry_factor_center_crack_finite_width(*, crack_half_length_m: object,
         raise _fail(ControlStatus.UNSUPPORTED, "secante no positiva en el rango dado")
     return decimal_sqrt(ctx.divide(1, cos_v))
 
+# --- Ala finita y turbomaquinaria media (Euler) --------------------------------------------------
+
+def finite_wing_lift_slope_per_rad(*, section_lift_slope_per_rad: object,
+                                   aspect_ratio: object,
+                                   oswald_efficiency: object) -> Decimal:
+    """Pendiente de sustentación de ala finita (línea sustentadora simple).
+
+    a = a0 / (1 + a0/(π·AR·e)), con a0 la pendiente del perfil por radián,
+    AR la relación de aspecto y e el factor de Oswald (datos)."""
+    a0 = _pos(section_lift_slope_per_rad, "pendiente del perfil a0")
+    ar = _pos(aspect_ratio, "relación de aspecto")
+    eff = _pos(oswald_efficiency, "factor de Oswald e")
+    ctx = make_context()
+    denom = ctx.add(1, ctx.divide(a0, ctx.multiply(ctx.multiply(decimal_pi(), ar), eff)))
+    return ctx.divide(a0, denom)
+
+
+def finite_wing_lift_coefficient(*, section_lift_slope_per_deg: object,
+                                 aspect_ratio: object, oswald_efficiency: object,
+                                 angle_of_attack_deg: object,
+                                 zero_lift_angle_deg: object) -> Decimal:
+    """C_L de ala finita desde datos de enunciado en grados.
+
+    Convierte a0 de por grado a por radián dentro del motor y aplica
+    C_L = a·(α − α0) con la pendiente de ala finita
+    (:func:`finite_wing_lift_slope_per_rad`)."""
+    a0_deg = _pos(section_lift_slope_per_deg, "pendiente del perfil a0")
+    alpha = _dec(angle_of_attack_deg, "ángulo de ataque")
+    alpha0 = _dec(zero_lift_angle_deg, "ángulo de sustentación nula")
+    ctx = make_context()
+    a0_rad = ctx.multiply(a0_deg, ctx.divide(180, decimal_pi()))
+    slope = finite_wing_lift_slope_per_rad(
+        section_lift_slope_per_rad=a0_rad, aspect_ratio=aspect_ratio,
+        oswald_efficiency=oswald_efficiency)
+    delta_rad = ctx.multiply(ctx.subtract(alpha, alpha0),
+                             ctx.divide(decimal_pi(), 180))
+    return ctx.multiply(slope, delta_rad)
+
+
+def turbomachinery_euler_specific_work_j_kg(
+        *, inlet_blade_speed_m_s: object, inlet_tangential_velocity_m_s: object,
+        outlet_blade_speed_m_s: object, outlet_tangential_velocity_m_s: object) -> Decimal:
+    """Trabajo específico de Euler w = U2·Vθ2 − U1·Vθ1 (J/kg).
+
+    Positivo = trabajo entregado al fluido (compresor); en turbina con
+    triángulos típicos resulta negativo (trabajo extraído). Componentes
+    tangenciales Vθ como datos (signo según el sentido de rotación dado)."""
+    u1 = _dec(inlet_blade_speed_m_s, "velocidad de pala entrada U1")
+    v1 = _dec(inlet_tangential_velocity_m_s, "velocidad tangencial entrada Vθ1")
+    u2 = _dec(outlet_blade_speed_m_s, "velocidad de pala salida U2")
+    v2 = _dec(outlet_tangential_velocity_m_s, "velocidad tangencial salida Vθ2")
+    ctx = make_context()
+    return ctx.subtract(ctx.multiply(u2, v2), ctx.multiply(u1, v1))
+
+
+def turbomachinery_temperature_rise_k(*, specific_work_j_kg: object,
+                                      specific_heat_capacity_j_kg_k: object) -> Decimal:
+    """Salto de temperatura de estancamiento: ΔT0 = w/cp (trabajo de Euler)."""
+    work = _dec(specific_work_j_kg, "trabajo específico")
+    cp = _pos(specific_heat_capacity_j_kg_k, "calor específico cp")
+    ctx = make_context()
+    return ctx.divide(work, cp)
+
 # --- Cercha espacial 3D, palanca en unión atornillada y pandeo de cilindro -----------------------
 
 @dataclass(frozen=True)

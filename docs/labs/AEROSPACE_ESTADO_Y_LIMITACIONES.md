@@ -408,6 +408,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Validación: escapes superficiales ecuatoriales recomputados desde μ/R almacenados contra los valores conocidos de referencia (11,19 Earth, 59,5 Jupiter, 617,7 Sun… a <0,5 %) y velocidad circular terrestre 7,906 km/s. Son constantes de referencia para diseño/educación, no efemérides (las posiciones siguen viniendo de elementos como dato).
 - Todo ORACULO como datos de referencia; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 34 (2026-12-11): ala finita y turbomaquinaria media
+
+- 'finite_wing_lift_slope_per_rad' + 'finite_wing_lift_coefficient' (línea sustentadora simple, datos en grados convertidos dentro del motor): valida GATE 2025 AE Q56 (CL=0,4405, clave 0,43–0,45) — caso antes descartado por falta de entrada, ahora incorporado como evidencia adicional de AM-13/AS-01 familia aero (sin ítem nuevo).
+- 'turbomachinery_euler_specific_work_j_kg' (w = U2Vθ2 − U1Vθ1, signo declarado) y 'turbomachinery_temperature_rise_k' (ΔT0 = w/cp): media-line Euler sin pérdidas ni mapas (declarado).
+- Todo ORACULO salvo el caso GATE citado; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
