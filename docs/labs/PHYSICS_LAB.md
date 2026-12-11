@@ -4,6 +4,26 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D10)
 
 ---
 
+> **Addendum normativo — 2026-12-11.** Las secciones históricas de este documento conservan el diseño, los inventarios y las decisiones de su fecha de redacción. La **PARTE 9** añade la especificación maestra multidisciplinar vigente de PhysicsLab: amplía el alcance por campos de la física, fija contratos transversales, visualización científica, simulación, experimentación, verificación y criterios de aceptación. No convierte automáticamente inventarios, calculadoras ni pruebas históricas en capacidades implementadas, validadas o certificadas. Las cifras de operaciones y bloques de la UI que aparecen en secciones anteriores son fotografías históricas y deberán reconciliarse con el catálogo maestro antes de usarse como métricas actuales.
+
+## Índice de la ampliación normativa
+
+| Sección | Contenido |
+|---|---|
+| 9.1–9.3 | Visión, alcance, taxonomía de campos y arquitectura científica |
+| 9.4–9.6 | Mecánica, dinámica, gravitación, fluidos y física de medios continuos |
+| 9.7–9.9 | Electromagnetismo, circuitos físicos, ondas y acústica |
+| 9.10–9.12 | Termodinámica, transferencia de calor, física estadística y materia |
+| 9.13–9.15 | Óptica, física cuántica, atómica, nuclear, partículas y relatividad |
+| 9.16–9.18 | Física experimental, métodos computacionales y visualización científica |
+| 9.19–9.21 | Experiencia académica, interoperabilidad, requisitos no funcionales |
+| 9.22–9.24 | Verificación, validación, cobertura y prioridades |
+| 9.25–9.27 | Misiones/problemas de referencia, criterios de aceptación y reglas documentales |
+
+---
+
+---
+
 ## 0. Cómo leer este documento
 
 Este documento es una **especificación formal de diseño e ingeniería**, alineada con el estándar de `MATH_LAB.md`, `CIRCUITS_LAB.md` y `SIGNALS_LAB.md`. Define qué problemas físicos resuelve el laboratorio, cómo se formulan matemáticamente, qué pasos de derivación y razonamiento físico se muestran al estudiante, y cómo se verifica cada resultado mediante dos caminos independientes.
@@ -600,3 +620,954 @@ El Laboratorio de Física cuenta con una interfaz gráfica interactiva nativa ba
 
 
 
+
+
+# PARTE 9 — Especificación maestra multidisciplinar de PhysicsLab
+
+## 9.1 Visión, misión y alcance del laboratorio
+
+PhysicsLab será un laboratorio científico y académico integrado para **formular, resolver, experimentar, simular, visualizar, verificar y explicar fenómenos físicos**, desde la física general universitaria hasta modelos avanzados de ingeniería cuando exista justificación, datos y capacidad de validación.
+
+No será una colección de calculadoras aisladas. El usuario podrá partir de un fenómeno o problema, identificar el sistema físico, declarar hipótesis, seleccionar leyes constitutivas, definir geometría y condiciones iniciales/frontera, resolverlo por métodos analíticos o numéricos, inspeccionar su evolución y contrastar el resultado con principios independientes o datos experimentales.
+
+El alcance se organiza por disciplinas y subdisciplinas, evitando que «Mecánica», «Electromagnetismo» o «Termodinámica» sean categorías demasiado amplias para describir la cobertura real. Cada campo tendrá:
+- Modelos físicos y ecuaciones aplicables, con dominio de validez.
+- Magnitudes, unidades, constantes, parámetros y convenciones.
+- Soluciones analíticas cuando existan y métodos numéricos cuando sean necesarios.
+- Procedimientos de resolución explicados y trazables.
+- Representaciones visuales específicas de la disciplina.
+- Problemas académicos, ejercicios guiados y escenarios abiertos.
+- Casos de referencia, pruebas de límites, oráculos independientes y evidencias.
+- Estado explícito: especificado, implementado, probado, validado o certificado, sin confundirlos.
+
+### 9.1.1 Objetivos de producto
+
+1. **Comprensión física:** explicar por qué se aplica una ley, qué hipótesis exige y qué significa el resultado.
+2. **Resolución rigurosa:** resolver problemas con datos explícitos, unidades coherentes y convenciones de signo declaradas.
+3. **Exploración visual:** mostrar geometrías, vectores, campos, trayectorias, diagramas, curvas, superficies y evolución temporal.
+4. **Experimentación:** permitir configurar experiencias, importar mediciones, ajustar modelos y cuantificar incertidumbre.
+5. **Simulación:** estudiar sistemas dinámicos y distribuidos mediante integradores y discretizaciones adecuados.
+6. **Verificación:** contrastar resultados por caminos realmente independientes, no por repetir la misma fórmula en otra función.
+7. **Aprendizaje:** guiar desde la interpretación del enunciado hasta la comprobación de plausibilidad y la comunicación del resultado.
+8. **Ingeniería:** conectar fenómenos físicos con sus aplicaciones en electrónica, telecomunicaciones, materiales, energía, mecánica y sistemas aeroespaciales, respetando las fronteras entre laboratorios.
+
+### 9.1.2 Alcance y límites
+
+PhysicsLab cubrirá física clásica, electromagnetismo, ondas, óptica, termodinámica, física estadística, física moderna, cuántica, atómica, nuclear, partículas y fundamentos de materia condensada/semiconductores. También incorporará métodos experimentales y computacionales transversales.
+
+No pretende sustituir herramientas profesionales especializadas de CFD, FEM, CAD, simulación cuántica de muchos cuerpos, diseño de circuitos o software de adquisición certificado. Cuando se ofrezca una aproximación reducida, se declarará su fidelidad, hipótesis, límites y propósito docente. Las capacidades especializadas podrán crecer por módulos sin presentar un modelo de aula como herramienta industrial validada.
+
+## 9.2 Taxonomía de campos y cobertura por disciplina
+
+La navegación y el catálogo deben separar, como mínimo, las siguientes áreas. La clasificación será jerárquica y extensible; una operación podrá pertenecer a varias áreas mediante etiquetas, pero tendrá un identificador canónico único.
+
+| Código | Campo | Subcampos principales |
+|---|---|---|
+| PHY-MEC | Mecánica clásica | Cinemática, estática, dinámica, trabajo y energía, sistemas de partículas, colisiones, rotación, sólido rígido, oscilaciones |
+| PHY-GRA | Gravitación | Campo y potencial, órbitas, mareas, sistemas de masas, potenciales centrales |
+| PHY-FLU | Fluidos | Hidrostática, hidrodinámica, viscosidad, flujo interno/externo, ondas en fluidos |
+| PHY-ELC | Electrostática | Cargas, campo, potencial, Gauss, conductores, dieléctricos, condensadores |
+| PHY-COR | Corriente y conducción | Corriente, resistividad, redes DC, potencia, conducción en materiales |
+| PHY-MAG | Magnetismo | Lorentz, Biot-Savart, Ampère, materia magnética, circuitos magnéticos |
+| PHY-IND | Inducción | Faraday-Lenz, inductancia, transitorios, energía y acoplamiento |
+| PHY-MAX | Maxwell y ondas EM | Ecuaciones de Maxwell, potenciales, ondas, radiación, Poynting, condiciones de contorno |
+| PHY-WAV | Ondas y vibraciones | MAS, amortiguamiento, forzamiento, resonancia, ondas mecánicas, interferencia |
+| PHY-ACU | Acústica | Presión sonora, intensidad, impedancia acústica, Doppler, resonadores |
+| PHY-TER | Termodinámica | Sistemas, estados, ecuaciones de estado, procesos, ciclos, leyes y entropía |
+| PHY-CAL | Transferencia de calor | Conducción, convección, radiación y problemas transitorios |
+| PHY-STA | Física estadística | Micro/macroestados, distribuciones, ensambles, fluctuaciones |
+| PHY-OPT | Óptica | Geométrica, matricial, interferencia, difracción, polarización y óptica física |
+| PHY-QNT | Física cuántica | Formalismo, estados, operadores, ecuación de Schrödinger y medición |
+| PHY-ATM | Física atómica y molecular | Espectros, niveles, transiciones, enlaces y estructura |
+| PHY-NUC | Física nuclear | Núcleo, desintegración, reacciones, energía de enlace y radiación |
+| PHY-PAR | Física de partículas | Cinemática relativista, partículas, interacciones y leyes de conservación |
+| PHY-REL | Relatividad | Especial, espacio-tiempo, cuadrivectores y fundamentos de relatividad general |
+| PHY-MAT | Materia condensada y materiales | Redes, bandas, portadores, dieléctricos, magnetismo, superconductividad |
+| PHY-EXP | Física experimental | Medición, calibración, incertidumbre, regresión, análisis de datos y laboratorio |
+| PHY-CMP | Física computacional | EDO/EDP, métodos numéricos, Monte Carlo, optimización y simulación |
+
+Los nombres son una taxonomía de producto, no una afirmación de que todas las subáreas ya estén implementadas. Los estados de cobertura se asignarán a cada requisito atómico.
+
+## 9.3 Modelo científico común
+
+### 9.3.1 Descripción de un problema físico
+
+Toda ejecución se representará mediante un modelo versionado con:
+- Sistema, subsistema, frontera y entorno.
+- Geometría, topología y dimensionalidad (0D, 1D, 2D o 3D).
+- Variables de estado, parámetros, magnitudes observables y unidades.
+- Condiciones iniciales, condiciones de contorno y excitaciones.
+- Leyes fundamentales y constitutivas seleccionadas.
+- Hipótesis, idealizaciones, aproximaciones y régimen de validez.
+- Constantes físicas, fuente y versión.
+- Método de solución, tolerancias, discretización e integrador.
+- Incertidumbre de entradas, parámetros y modelo.
+- Resultados, residuos, balances, trazas y visualizaciones.
+- Identificadores de las pruebas y referencias que respaldan el resultado.
+
+### 9.3.2 Hipótesis físicas y regímenes
+
+Las hipótesis no serán texto decorativo. Se validarán cuando sea posible: régimen estacionario/transitorio, lineal/no lineal, isotermo/adiabático, continuo/discreto, ideal/no ideal, campo débil/fuerte, aproximación paraxial, medio homogéneo/isótropo, régimen clásico/cuántico, no relativista/relativista, laminar/turbulento y equilibrio/no equilibrio.
+
+Cuando una condición no pueda verificarse numéricamente, el sistema la marcará como asumida por el usuario. Una hipótesis incumplida deberá generar advertencia, rechazo o degradación explícita del modelo, nunca una respuesta aparentemente exacta.
+
+### 9.3.3 Unidades, constantes y convenciones
+
+- Integración con el motor de unidades común de AcademicCore y análisis dimensional completo.
+- SI coherente como representación interna; unidades de aula y laboratorio en presentación.
+- Tratamiento explícito de ángulos, temperatura absoluta/diferencial, magnitudes logarítmicas y unidades electromagnéticas.
+- Catálogo de constantes con valor, incertidumbre, procedencia, versión y sistema de unidades.
+- Convenciones de signo y orientación visibles: trabajo, calor, corriente, potencial, flujo, normales, ejes, fase y polarización.
+- Prohibición de introducir valores por defecto silenciosos. Un dato requerido ausente debe producir error accionable; un valor derivado por una ley debe quedar identificado como tal.
+
+### 9.3.4 Soluciones y contratos
+
+Cada resultado contendrá, según proceda: formulación simbólica, solución analítica, aproximación numérica, unidades, hipótesis evaluadas, método, convergencia, incertidumbre, advertencias, residuos, balances, pasos explicados y referencias. Se distinguirán claramente:
+- Solución exacta o simbólica.
+- Solución analítica bajo hipótesis.
+- Solución numérica convergida.
+- Estimación de orden de magnitud.
+- Resultado experimental ajustado.
+- Resultado no soportado o fuera del dominio de validez.
+
+## 9.4 Mecánica clásica: cinemática, estática y dinámica
+
+### 9.4.1 Cinemática de partículas
+
+- Movimiento rectilíneo y curvilíneo 1D/2D/3D.
+- Posición, desplazamiento, velocidad y aceleración vectorial.
+- Movimiento con aceleración dependiente de tiempo, velocidad o posición.
+- Coordenadas cartesianas, polares, cilíndricas, esféricas y componentes intrínsecas.
+- Movimiento circular, angular, helicoidal y relativo.
+- Marcos móviles, rotatorios y acelerados; velocidades y aceleraciones relativas.
+- Trayectorias paramétricas, curvatura, radio de curvatura, triedro de Frenet y hodógrafas.
+- Movimiento con restricciones geométricas y vínculos cinemáticos.
+- Cinemática de mecanismos simples cuando el modelo sea explícito.
+
+**Visualizaciones:** trayectoria 2D/3D con vectores v y a; componentes tangencial/normal; gráficas x(t), v(t), a(t); diagramas paramétricos; hodógrafa; comparación entre marcos; animación de la partícula con cursor temporal y lectura de estado.
+
+### 9.4.2 Estática y equilibrio
+
+- Diagramas de cuerpo libre para partículas y cuerpos rígidos.
+- Equilibrio traslacional y rotacional.
+- Reacciones en apoyos, tensiones, poleas, cables, barras y estructuras isostáticas elementales.
+- Rozamiento estático y dinámico, conos de fricción y condiciones de deslizamiento.
+- Centro de gravedad, centroide y estabilidad.
+- Equilibrio de cuerpos apoyados, vuelco y pérdida de contacto.
+- Sistemas de fuerzas distribuidas y reducción a fuerza y momento resultantes.
+
+**Visualizaciones:** dibujo de cuerpo libre editable, vectores con escala, apoyos y reacciones, momentos alrededor de puntos, mapa de fuerzas, polígono de fuerzas y representación de regiones de equilibrio. Las fuerzas desconocidas y las supuestas deben distinguirse.
+
+### 9.4.3 Dinámica newtoniana
+
+- Leyes de Newton en marcos inerciales.
+- Sistemas con contacto, tensiones, muelles, rozamiento, arrastre lineal/cuadrático y fuerzas dependientes de posición.
+- Planos inclinados, poleas, cuñas, bloques acoplados y sistemas con restricciones.
+- Marcos no inerciales: fuerzas ficticias, centrífuga, Coriolis y Euler.
+- Dinámica en coordenadas polares y trayectoria curva.
+- Movimiento bajo fuerza variable y problemas inversos.
+- Resistencia de medios y velocidad terminal.
+- Dinámica de partículas cargadas cuando la fuerza electromagnética sea el modelo dominante, coordinada con PHY-ELC/MAG.
+
+**Visualizaciones:** DCL por cuerpo, diagramas de interacción, aceleraciones y restricciones, gráficas de fuerzas y respuesta temporal, animación de sistemas acoplados y comparación de modelos con/sin rozamiento.
+
+### 9.4.4 Trabajo, energía y potenciales
+
+- Trabajo de fuerza constante y variable; integrales de línea.
+- Energía cinética, potencial y mecánica.
+- Fuerzas conservativas/no conservativas y potenciales escalares.
+- Potenciales 1D/3D, puntos críticos, estabilidad, barreras y puntos de retorno.
+- Potencia instantánea y media.
+- Conservación y balances con disipación.
+- Oscilaciones en pozos no armónicos y cuadraturas cuando sean convergentes.
+
+**Visualizaciones:** U(x), F(x) = −dU/dx, niveles de energía, regiones permitidas/prohibidas, retratos de fase, curvas de energía cinética/potencial/total y mapas de potencial 2D/3D.
+
+### 9.4.5 Sistemas de partículas y colisiones
+
+- Centro de masas, marco del centro de masas y teorema de König.
+- Momento lineal y angular total.
+- Sistemas de masa variable en el alcance del modelo.
+- Colisiones elásticas, inelásticas y explosiones en 1D/2D/3D.
+- Coeficiente de restitución, impulso y fuerzas medias.
+- Sistemas de partículas con vínculos y fuerzas internas/externas.
+- Transferencia de momento y energía entre subsistemas.
+
+**Visualizaciones:** posiciones y trayectorias antes/después, centro de masas, vectores de momento, diagramas de impulso, balances de energía y animación de colisiones.
+
+### 9.4.6 Rotación y sólido rígido
+
+- Cinemática angular y dinámica alrededor de ejes fijos.
+- Tensor de inercia, ejes principales, Steiner y diagonalización.
+- Momento angular y torque en 3D.
+- Rodadura, deslizamiento y transición entre regímenes.
+- Giroscopios y precesión en modelos adecuados.
+- Rotación libre de cuerpos rígidos y ecuaciones de Euler.
+- Cuerpos compuestos, poleas, ruedas, discos, cilindros y sistemas acoplados.
+
+**Visualizaciones:** cuerpo 3D con ejes principales, tensor de inercia, vectores ω, L y τ, cono de precesión, energía rotacional, instantáneas de rodadura y curvas angulares.
+
+## 9.5 Gravitación y mecánica celeste
+
+- Ley de gravitación universal, campo, potencial y energía.
+- Distribuciones esféricas y no esféricas dentro de modelos especificados.
+- Órbitas keplerianas, energía orbital, momento angular, velocidad de escape y leyes de Kepler.
+- Problema de dos cuerpos, masa reducida y coordenadas relativas.
+- Potenciales centrales, órbitas y estabilidad.
+- Mareas, potencial efectivo y fuerzas diferenciales.
+- Problema de N cuerpos y simulación gravitatoria como capacidad avanzada.
+- Conexión con AerospaceLab: aquí se cubren fundamentos y problemas físicos generales; la ingeniería de misión, propagación operacional y telecomunicaciones espaciales pertenecen a AerospaceLab.
+
+**Visualizaciones:** líneas de campo y equipotenciales gravitatorias, superficies de potencial, órbitas, vectores de velocidad/fuerza, energía vs. tiempo, animaciones de sistemas de masas y mapas de estabilidad.
+
+## 9.6 Fluidos y física de medios continuos
+
+### 9.6.1 Hidrostática
+
+- Presión absoluta/manométrica, variación hidrostática y manometría.
+- Principios de Pascal y Arquímedes.
+- Fuerzas sobre superficies planas y curvas.
+- Centros de presión, flotación y estabilidad de cuerpos sumergidos.
+- Interfaces, vasos comunicantes y fluidos estratificados cuando proceda.
+
+### 9.6.2 Hidrodinámica
+
+- Ecuación de continuidad y conservación de masa.
+- Bernoulli con hipótesis, pérdidas y máquinas hidráulicas en modelos de alcance declarado.
+- Caudal volumétrico/másico, velocidad media y perfiles.
+- Viscosidad, ley de Newton de viscosidad y regímenes laminar/transicional/turbulento.
+- Reynolds, Poiseuille, Couette, Hagen-Poiseuille y pérdidas de carga.
+- Ecuaciones de Navier-Stokes como formulación y como objetivo de modelos numéricos avanzados.
+- Flujo compresible e incompresible; ecuaciones de estado y ondas de presión cuando proceda.
+- Tensión superficial, capilaridad y fenómenos interfaciales como extensión.
+
+### 9.6.3 Continuo, elasticidad y deformación
+
+- Esfuerzo y deformación, tensor de tensiones y deformaciones.
+- Ley de Hooke generalizada y elasticidad lineal isotrópica.
+- Módulos de Young, corte y compresibilidad; coeficiente de Poisson.
+- Dilatación térmica, flexión y torsión en modelos de resistencia de materiales.
+- Ondas elásticas y propagación en sólidos.
+- Límites de elasticidad, plasticidad y viscoelasticidad como módulos avanzados.
+
+**Visualizaciones:** líneas de corriente, trayectorias y líneas de emisión; perfiles de presión/velocidad; mapas de presión; vectores de velocidad; campos de tensión/deformación; secciones de flujo; diagramas de cuerpo libre de compuertas; curvas esfuerzo-deformación. Los campos CFD/FEM se etiquetarán como analíticos, reducidos o numéricos según corresponda.
+
+## 9.7 Electromagnetismo — cobertura integral por subcampo
+
+Electromagnetismo debe constituir un dominio principal con navegación propia y subcampos diferenciados. No se reducirá a una lista plana de fórmulas ni se confundirá el electromagnetismo físico con el diseño detallado de circuitos electrónicos, que mantiene frontera con CircuitsLab.
+
+### 9.7.1 Cargas, electrostática y ley de Coulomb
+
+- Cargas puntuales y distribuciones lineales, superficiales y volumétricas.
+- Superposición, fuerza eléctrica y sistemas de cargas.
+- Campo eléctrico vectorial y potencial escalar.
+- Dipolos, multipolos y aproximaciones lejanas.
+- Integración de campo y potencial en geometrías canónicas y arbitrarias cuando el método lo soporte.
+- Trabajo, energía potencial, energía de ensamblado y fuerzas derivadas de energía.
+- Movimiento de cargas en campos electrostáticos.
+
+**Visualizaciones:** vectores E, líneas de campo, mapas de potencial, superficies equipotenciales, densidad de carga, geometría de fuentes y trazado de trayectorias de partículas de prueba.
+
+### 9.7.2 Ley de Gauss y conductores
+
+- Flujo eléctrico y ley de Gauss integral/diferencial.
+- Simetrías esférica, cilíndrica y planar.
+- Conductores en equilibrio, cavidades, inducción y apantallamiento.
+- Cargas ligadas y libres, condiciones de contorno y puesta a tierra.
+- Sistemas multicapa y discontinuidades de campo.
+- Distribuciones no uniformes y soluciones por tramos.
+- Singularidades, regiones interiores/exteriores y límites geométricos.
+
+**Visualizaciones:** superficies gaussianas 3D, flujo por caras, mapas radiales, perfiles E(r) y V(r), potencial por tramos y comparación de condiciones de contorno.
+
+### 9.7.3 Capacidad y dieléctricos
+
+- Condensadores planos, cilíndricos, esféricos y geometrías especiales.
+- Asociaciones serie/paralelo y redes electrostáticas.
+- Dieléctricos lineales/no lineales, polarización y susceptibilidad.
+- Permisividad, desplazamiento eléctrico D y condiciones de contorno.
+- Dieléctricos multicapa, conductores intermedios y casos con Q o V constantes.
+- Energía y densidad de energía, presión electrostática y fuerzas.
+- Ruptura dieléctrica y límites de campo cuando existan datos.
+
+**Visualizaciones:** cortes de condensadores, distribución de E y D por capas, polarización, potencial, densidad de energía, fuerza vs. separación y comparación de configuraciones.
+
+### 9.7.4 Corriente eléctrica y conducción
+
+- Corriente, densidad de corriente y velocidad de deriva.
+- Conductividad, resistividad, dependencia térmica y geometría de conductores.
+- Ley de Ohm local y global.
+- Potencia y efecto Joule.
+- Continuidad de carga y ecuación de continuidad.
+- Conducción en materiales y medios con pérdidas.
+- Redes DC y leyes de Kirchhoff como física de redes; análisis electrónico avanzado y componentes pertenecen a CircuitsLab.
+
+**Visualizaciones:** mapas J y E, perfiles de potencial, densidad de potencia, flujo de corriente, pérdidas térmicas y diagramas de red cuando el problema sea de corriente continua.
+
+### 9.7.5 Magnetostática y fuentes de campo
+
+- Fuerza de Lorentz y movimiento de partículas cargadas.
+- Fuerza sobre conductores y espiras.
+- Biot-Savart y ley de Ampère.
+- Hilos, espiras, polígonos, solenoides, toroides y distribuciones continuas.
+- Momento dipolar, torque y energía magnética.
+- Materiales magnéticos, magnetización, H, B y M.
+- Diamagnetismo, paramagnetismo, ferromagnetismo y modelos de histéresis como extensión.
+- Efectos Hall y aplicaciones fundamentales.
+
+**Visualizaciones:** líneas de B, vectores, superficies y mapas de magnitud, cortes axiales, patrones de espiras/solenoides, fuerza entre conductores, trayectorias helicoidales y mapas de magnetización.
+
+### 9.7.6 Inducción electromagnética
+
+- Flujo magnético y ley de Faraday-Lenz.
+- FEM por movimiento y por variación temporal del campo.
+- Inductancia propia y mutua, acoplamiento y energía.
+- Circuitos RL y transitorios físicos, con frontera para el diseño electrónico.
+- Corrientes de Foucault y frenado electromagnético.
+- Generación electromagnética y espiras móviles.
+- Balance de energía mecánica, eléctrica, magnética y disipativa.
+
+**Visualizaciones:** flujo vs. tiempo, FEM inducida, corriente, campo y potencia; diagramas de espiras y movimiento; animación de inducción; mapa de corrientes inducidas y balance energético.
+
+### 9.7.7 Ecuaciones de Maxwell y potenciales
+
+- Las cuatro ecuaciones de Maxwell en forma integral y diferencial.
+- Forma macroscópica en medios materiales.
+- Corriente de desplazamiento y continuidad.
+- Potenciales escalar y vectorial.
+- Gauge y transformaciones de gauge a nivel adecuado.
+- Condiciones de contorno y problemas de interfaz.
+- Conservación de carga y energía electromagnética.
+- Teorema de Poynting y flujo de energía.
+
+**Visualizaciones:** campos E/H/B/D sincronizados, superficies de flujo, diagramas de contorno, evolución de campos, flujo de Poynting y comparación entre formulación integral y diferencial.
+
+### 9.7.8 Ondas electromagnéticas y propagación
+
+- Ecuación de onda y soluciones planas, esféricas y cilíndricas cuando proceda.
+- Polarización lineal, circular y elíptica.
+- Velocidad de fase/grupo, longitud de onda, frecuencia y número de onda.
+- Impedancia intrínseca, reflexión, transmisión y coeficientes de Fresnel.
+- Incidencia normal y oblicua, medios dieléctricos, conductores y medios con pérdidas.
+- Profundidad de penetración, atenuación, dispersión y absorción.
+- Ondas estacionarias, interferencia, pulsos, paquetes y dispersión.
+- Vector de Poynting instantáneo y promedio.
+- Guías de onda y modos como extensión coordinada con SignalsLab/CircuitsLab según el nivel.
+
+**Visualizaciones:** campos vectoriales E y H con fase, frentes de onda, polarización animada, elipses de polarización, diagramas espacio-tiempo (z,t), fasores, espectro, reflexión/transmisión, ondas estacionarias, perfiles de amplitud/fase y vector de Poynting.
+
+### 9.7.9 Radiación y campos variables
+
+- Dipolos eléctricos y magnéticos oscilantes en aproximaciones declaradas.
+- Radiación, potencia y patrón angular.
+- Campos cercanos/lejanos y condiciones de validez.
+- Conservación de energía y momento de radiación.
+- Radiación de cargas aceleradas como extensión avanzada, sin afirmar cobertura completa si solo se implementa una aproximación.
+
+**Visualizaciones:** patrón polar y 3D, distribución angular de potencia, campos cercano/lejano, polarización y flujo radiado.
+
+## 9.8 Ondas mecánicas, vibraciones y acústica
+
+### 9.8.1 Oscilaciones
+
+- MAS, osciladores amortiguados y forzados.
+- Regímenes subamortiguado, crítico y sobreamortiguado.
+- Resonancia, ancho de banda, fase y factor de calidad.
+- Osciladores acoplados y modos normales.
+- Péndulos físicos y simples, sistemas masa-muelle y torsionales.
+- Respuesta transitoria y estacionaria.
+- Vibración libre/forzada y aislamiento de vibraciones.
+
+### 9.8.2 Ondas mecánicas
+
+- Ecuación de onda, soluciones progresivas y estacionarias.
+- Cuerdas, barras, membranas, fluidos y medios elásticos.
+- Reflexión, transmisión, superposición, interferencia y batidos.
+- Dispersión, velocidad de fase y de grupo.
+- Energía, potencia, intensidad y transporte.
+- Condiciones de contorno y resonancias.
+- Pulsos, trenes de ondas y ondas no sinusoidales.
+
+### 9.8.3 Acústica
+
+- Presión sonora, intensidad, nivel de presión sonora y decibelios.
+- Impedancia acústica, reflexión y transmisión.
+- Fuentes, propagación, absorción y atenuación.
+- Doppler, batidos, resonadores, tubos y cavidades.
+- Modos acústicos y ondas estacionarias.
+- Potencia acústica y directividad en modelos básicos.
+- Ruido, espectro y análisis temporal.
+
+**Visualizaciones:** desplazamiento, velocidad y presión como campos; animación de ondas; nodos y vientres; modos normales; curvas de resonancia; espectrogramas, FFT, espectros, mapas de presión sonora y diagramas de fase. Las amplitudes de presión, intensidad y potencia no se confundirán en escalas logarítmicas.
+
+## 9.9 Termodinámica y transferencia de calor
+
+### 9.9.1 Fundamentos y sistemas
+
+- Sistema, entorno, frontera, propiedades intensivas/extensivas y estados.
+- Equilibrio térmico y principio cero.
+- Temperatura, escalas y termometría.
+- Presión, volumen, composición y ecuaciones de estado.
+- Sustancias puras, mezclas y cambios de fase cuando existan modelos/datos.
+- Tablas y diagramas de propiedades con fuente, versión e interpolación declaradas.
+
+### 9.9.2 Primer principio y procesos
+
+- Energía interna, calor, trabajo, entalpía y capacidades caloríficas.
+- Sistemas cerrados y volúmenes de control.
+- Procesos isotermos, isóbaros, isócoros, adiabáticos y politrópicos.
+- Gases ideales y modelos de gases reales con dominio de validez.
+- Trabajo de frontera, trabajo de eje y balances de energía.
+- Ciclos termodinámicos y máquinas térmicas.
+
+### 9.9.3 Segundo principio y exergía
+
+- Entropía, reversibilidad e irreversibilidad.
+- Desigualdad de Clausius y generación de entropía.
+- Ciclos de Carnot, motores, refrigeradores y bombas de calor.
+- Rendimiento y COP.
+- Exergía y destrucción de exergía como módulo avanzado.
+- Balances de entropía en sistemas cerrados y abiertos.
+
+### 9.9.4 Ciclos y sistemas térmicos
+
+- Carnot, Otto, Diesel, Brayton, Rankine y Stirling en el nivel que permitan sus modelos.
+- Compresión/expansión, turbinas, compresores, bombas, intercambiadores y cámaras.
+- Ciclos reales con eficiencias isentrópicas y pérdidas declaradas.
+- Refrigeración y bombas de calor.
+- Sistemas combinados y análisis paramétrico.
+
+### 9.9.5 Transferencia de calor
+
+- Conducción estacionaria y transitoria, ley de Fourier y resistencias térmicas.
+- Geometrías planas, cilíndricas y esféricas.
+- Convección natural/forzada con correlaciones y rangos de validez.
+- Radiación térmica, Stefan-Boltzmann, emisividad y factores de forma.
+- Aletas, aislamiento, contactos térmicos e intercambiadores.
+- Problemas 1D/2D/3D y redes térmicas reducidas.
+- Números adimensionales: Biot, Fourier, Nusselt, Prandtl, Reynolds y Grashof según el modelo.
+
+**Visualizaciones:** diagramas p-V, T-S, h-s y T-v; ciclos animados; tablas de estados; perfiles de temperatura; redes de resistencias; mapas térmicos; flujos de calor; curvas transitorias; balances energéticos y de entropía. Los diagramas termodinámicos deben indicar sentido del ciclo y convención de signos.
+
+## 9.10 Física estadística y materia
+
+### 9.10.1 Mecánica estadística
+
+- Microestados, macroestados, multiplicidad y entropía de Boltzmann.
+- Ensambles microcanónico, canónico y gran canónico en el alcance implementado.
+- Distribuciones de Maxwell-Boltzmann, Bose-Einstein y Fermi-Dirac.
+- Función de partición, energía media, fluctuaciones y capacidades caloríficas.
+- Estadística clásica/cuántica y criterios de transición.
+- Gases ideales clásicos y degenerados como modelos diferenciados.
+
+### 9.10.2 Materia condensada y sólidos
+
+- Redes cristalinas, celdas, planos, índices de Miller y difracción de rayos X a nivel básico.
+- Vibraciones de red, fonones y capacidad calorífica.
+- Bandas de energía, gap, densidad de estados y nivel de Fermi.
+- Metales, aislantes y semiconductores.
+- Portadores, dopaje, movilidad y conductividad.
+- Dieléctricos, polarización, susceptibilidad y pérdidas.
+- Magnetismo en sólidos, dominios e histéresis.
+- Superconductividad y efecto Meissner en modelos introductorios.
+- Propiedades mecánicas, térmicas y eléctricas de materiales con tablas trazables.
+
+**Visualizaciones:** red cristalina 3D, planos y direcciones, diagramas E-k, bandas y gap, densidad de estados, ocupación de Fermi-Dirac, distribución de portadores, curvas I-V conceptuales, histéresis B-H y propiedades frente a temperatura.
+
+## 9.11 Óptica geométrica y física
+
+### 9.11.1 Óptica geométrica
+
+- Reflexión y refracción, Snell, reflexión total interna y ángulo de Brewster.
+- Espejos planos y esféricos, lentes delgadas y sistemas de lentes.
+- Convenciones de signos, ecuación de Gauss y aumentos.
+- Sistemas centrados y matrices ABCD.
+- Dioptrios, interfaces y sistemas paraxiales.
+- Instrumentos ópticos básicos: lupa, microscopio y telescopio.
+- Aberraciones como extensión y con fidelidad declarada.
+
+### 9.11.2 Óptica ondulatoria
+
+- Interferencia de dos y múltiples fuentes.
+- Young, películas delgadas, interferómetros y coherencia.
+- Difracción de Fresnel/Fraunhofer, rendija, abertura circular y redes.
+- Polarización, ley de Malus, Jones y Stokes cuando proceda.
+- Birrefringencia, retardadores y actividad óptica.
+- Dispersión cromática, velocidad de grupo y pulsos ópticos.
+- Fibra óptica y guiado modal como extensión coordinada con SignalsLab.
+
+**Visualizaciones:** diagramas de rayos editables, construcción de imágenes, matrices ABCD, frentes de onda, patrones de interferencia/difracción, distribución de intensidad, espectro, elipses de polarización, esfera de Poincaré cuando se implemente y animaciones de propagación. Las figuras deben respetar fase, coherencia, escala y condiciones de observación.
+
+## 9.12 Física moderna, cuántica, atómica, nuclear y partículas
+
+### 9.12.1 Fundamentos cuánticos
+
+- Cuantización, fotones, cuerpo negro, fotoeléctrico y Compton.
+- De Broglie, dualidad onda-partícula y principio de incertidumbre.
+- Estados, funciones de onda, normalización, operadores y observables.
+- Ecuación de Schrödinger independiente y dependiente del tiempo en sistemas abordables.
+- Pozos, barreras, oscilador armónico, túnel y potenciales por tramos.
+- Valores propios, degeneración y condiciones de contorno.
+- Superposición, evolución temporal, medición y probabilidades.
+- Espín y sistemas de dos niveles como extensión avanzada.
+
+### 9.12.2 Física atómica y molecular
+
+- Modelo de Bohr como aproximación histórica y espectros de hidrógeno.
+- Niveles, transiciones, series espectrales y reglas de selección en el alcance.
+- Estructura electrónica y orbitales atómicos a nivel declarado.
+- Espectros moleculares rotacionales/vibracionales como extensión.
+- Interacción luz-materia y absorción/emisión.
+
+### 9.12.3 Física nuclear
+
+- Estructura nuclear, defecto de masa y energía de enlace.
+- Estabilidad, modelos nucleares introductorios y valle de estabilidad.
+- Desintegración alfa, beta y gamma, actividad y semivida.
+- Reacciones, fisión, fusión y valor Q.
+- Interacción y atenuación de radiación en materia en modelos declarados.
+- Dosimetría introductoria y protección radiológica solo con fuentes y límites adecuados.
+
+### 9.12.4 Física de partículas
+
+- Familias de partículas, leptones, quarks, hadrones y bosones.
+- Carga, número bariónico/leptónico, sabor y otras cantidades conservadas.
+- Cinemática relativista de colisiones y umbrales.
+- Diagramas de interacción a nivel conceptual, sin confundirlos con cálculo exacto de amplitudes.
+- Reacciones permitidas/prohibidas según leyes de conservación.
+- Vida media, canales de desintegración y secciones eficaces cuando haya datos.
+
+### 9.12.5 Relatividad
+
+- Relatividad especial, transformaciones de Lorentz y simultaneidad.
+- Tiempo propio, dilatación temporal, contracción y composición de velocidades.
+- Cuadrivectores, energía-momento e invariantes.
+- Colisiones y umbrales relativistas.
+- Equivalencia masa-energía y dinámica relativista.
+- Introducción a espacio-tiempo y relatividad general en nivel conceptual; soluciones exactas de Einstein no se asumirán cubiertas por el motor introductorio.
+
+**Visualizaciones:** ψ(x), densidad de probabilidad, nodos y estados; niveles y transiciones; túnel y barreras; bandas; espectros; diagramas de energía-momento; diagramas espacio-tiempo y conos de luz; curvas de desintegración y balances de reacciones. La representación de una función de onda compleja deberá separar módulo, fase y densidad de probabilidad.
+
+## 9.13 Física experimental, metrología y tratamiento de datos
+
+- Magnitudes medidas, resolución, rango, calibración, trazabilidad y certificados de instrumentos.
+- Errores sistemáticos, aleatorios, resolución, deriva y sesgo.
+- Incertidumbre tipo A/B, incertidumbre combinada y expandida, propagación lineal y Monte Carlo.
+- Cifras significativas y redondeo coherente con la incertidumbre.
+- Regresión lineal/no lineal, mínimos cuadrados, ponderación y análisis de residuos.
+- Ajuste de parámetros, intervalos de confianza, correlación y detección de outliers con criterios explícitos.
+- Comparación entre modelo y experimento, residuos normalizados y pruebas de bondad de ajuste.
+- Importación de CSV y formatos científicos, unidades por columna y metadatos de adquisición.
+- Repetición de medidas, propagación de incertidumbre y registro de condiciones ambientales.
+- Diseño de experimentos, variables controladas y análisis de sensibilidad.
+- Informes de laboratorio reproducibles con datos originales, procesado y conclusiones separadas.
+
+**Visualizaciones:** puntos experimentales con barras de error, curvas ajustadas, bandas de confianza/predicción, residuos, histogramas, distribución, correlaciones, calibraciones y comparación teoría-experimento. Nunca se dibujará una línea ideal ocultando la dispersión de los datos.
+
+## 9.14 Física computacional y métodos numéricos
+
+### 9.14.1 Métodos generales
+
+- Resolución simbólica y simplificación bajo hipótesis.
+- Raíces, optimización y sistemas algebraicos.
+- Integración numérica, cuadratura adaptativa y tratamiento de singularidades.
+- EDO: Euler, Runge-Kutta, métodos adaptativos, Verlet/symplectic cuando corresponda.
+- EDP: diferencias finitas, volúmenes finitos, elementos finitos y métodos espectrales como familias, con implementación y validación separadas.
+- Álgebra lineal, autovalores, autovectores y modos.
+- Monte Carlo, muestreo, propagación de incertidumbre y análisis de sensibilidad.
+- Ajuste de parámetros, problemas inversos y regularización.
+- Estabilidad, convergencia, consistencia y estimación de error numérico.
+
+### 9.14.2 Contrato de simulación
+
+Toda simulación declarará:
+- Variables de estado y ecuaciones.
+- Condiciones iniciales y de frontera.
+- Parámetros, unidades y escalas características.
+- Método, paso temporal/espacial, tolerancias y criterio de parada.
+- Conservación esperada y magnitudes monitorizadas.
+- Convergencia y refinamiento de malla/paso.
+- Error numérico, sensibilidad e incertidumbre.
+- Coste computacional y límites.
+- Datos y versión reproducible.
+
+El sistema distinguirá error físico del modelo, error de discretización, error de integración, error de redondeo y error de datos.
+
+## 9.15 Sistema de visualización científica obligatorio
+
+**Las gráficas, dibujos, diagramas y animaciones son una parte esencial de PhysicsLab.** Cada campo tendrá visualizaciones diseñadas para explicar su física, no solo gráficas genéricas. La interfaz permitirá pasar de la ecuación a la geometría, de la geometría a la evolución temporal y de esta a los valores cuantitativos.
+
+### 9.15.1 Reglas visuales transversales
+
+- Cada figura indicará título, variables, unidades, ejes, escala, marco de referencia, condiciones y leyenda.
+- Se distinguirán hipótesis, datos medidos, curvas ajustadas, resultados calculados, referencias y predicciones.
+- Los vectores tendrán dirección, sentido y escala; los campos tendrán leyenda de magnitud y unidades.
+- Los diagramas incluirán símbolos, conectores, nodos, referencias y convenciones de signo.
+- El usuario podrá inspeccionar valores exactos y coordenadas; no se dependerá solo de una imagen.
+- Se admitirán zoom, pan, selección, cursores, anotaciones, comparación y exportación.
+- Se indicarán las escalas logarítmicas, normalizaciones, proyecciones y exageraciones geométricas.
+- Los colores no serán el único canal informativo; se usarán trazos, símbolos, etiquetas y paletas accesibles.
+- Se sincronizarán gráficas relacionadas y el instante seleccionado con la animación.
+- Las figuras de informes tendrán calidad editorial y metadatos reproducibles.
+
+### 9.15.2 Catálogo visual mínimo por campo
+
+| Campo | Gráficas, dibujos y visualizaciones obligatorias |
+|---|---|
+| Cinemática | Trayectoria 2D/3D, x(t), v(t), a(t), hodógrafa, vectores, curvatura, comparación de marcos y animación |
+| Estática | DCL editable, fuerzas y momentos, apoyos, reacciones, polígono de fuerzas y regiones de equilibrio |
+| Dinámica | DCL por cuerpo, diagramas de interacción, fuerzas vs. tiempo, respuesta temporal, fase y animación de sistemas acoplados |
+| Energía | U(x), F(x), niveles de energía, regiones permitidas, retrato de fase y balance energético |
+| Partículas/colisiones | Centro de masas, vectores de momento, impulsos, trayectorias pre/post y balance de energía |
+| Sólido rígido | Modelo 3D, ejes principales, tensor de inercia, ω/L/τ, precesión y curvas angulares |
+| Gravitación | Líneas de campo, equipotenciales, superficies de potencial, órbitas, energía y animación de masas |
+| Fluidos | Líneas de corriente, trayectorias, perfiles, mapas de presión/velocidad, secciones y campos vectoriales |
+| Elasticidad | Geometría, cargas, apoyos, mallas, deformada, tensión, deformación y curva esfuerzo-deformación |
+| Electrostática | Distribución de carga, líneas E, mapas V, equipotenciales, superficies gaussianas y perfiles por tramos |
+| Capacidad/dieléctricos | Cortes técnicos, capas, E/D/P, potencial, energía, fuerzas y mapas de campo |
+| Corriente | Diagramas de red, sentido de corriente, J/E, potencial, potencia y densidad de Joule |
+| Magnetismo | Líneas B/H, vectores, cortes, trayectorias de Lorentz, espiras y mapas de magnetización |
+| Inducción | Flujo, FEM, corriente, fuerza, potencia, campos inducidos y animación temporal |
+| Maxwell | Campos E/B/H/D sincronizados, flujo, contornos, Poynting y propagación de campos |
+| Ondas EM | Frentes de onda, E/H con fase, fasores, polarización, (z,t), espectro, reflexión/transmisión y Poynting |
+| Oscilaciones | x/v/a, fase, retrato de fase, resonancia, amplitud/fase vs. frecuencia y modos normales |
+| Ondas mecánicas | Perfiles espaciales, mapas x-t, ondas estacionarias, nodos, interferencia y animación |
+| Acústica | Presión, intensidad, dB, espectro, espectrograma, resonancias, Doppler y mapas acústicos |
+| Termodinámica | p-V, T-S, h-s, T-v, ciclos, estados, tablas y balances |
+| Calor | Redes térmicas, perfiles, mapas de temperatura, flujos y respuesta transitoria |
+| Estadística | Distribuciones, histogramas, partición, ocupación, fluctuaciones y comparación de ensambles |
+| Óptica geométrica | Diagramas de rayos, lentes, espejos, imágenes, matrices ABCD y aberraciones |
+| Óptica ondulatoria | Frentes, interferencia, difracción, intensidad, polarización, Jones/Stokes y espectro |
+| Cuántica | Función de onda compleja, módulo, fase, probabilidad, nodos, niveles y animación de evolución |
+| Atómica/nuclear | Niveles, espectros, transiciones, curvas de desintegración, balances y diagramas de reacción |
+| Partículas/relatividad | Diagramas energía-momento, cuadrivectores, espacio-tiempo, conos de luz y colisiones |
+| Materiales | Redes 3D, bandas E-k, DOS, Fermi, curvas I-V, B-H, propiedades vs. temperatura |
+| Experimental | Puntos y barras de error, ajuste, residuos, calibración, histogramas y bandas de confianza |
+| Computacional | Malla, condiciones de contorno, convergencia, mapas de error, campos, animaciones y Monte Carlo |
+
+### 9.15.3 Dibujos técnicos y diagramas
+
+Se requiere un editor/visor vectorial para:
+- DCL, esquemas de fuerzas, restricciones, poleas, apoyos y geometría de sistemas.
+- Esquemas de condensadores, conductores, dieléctricos, espiras, bobinas y fuentes.
+- Diagramas de circuitos físicos sencillos, redes y convenciones de referencia, con enlace a CircuitsLab para electrónica detallada.
+- Secciones de medios, interfaces, capas y condiciones de contorno.
+- Diagramas de rayos, lentes, espejos, interferómetros y montajes ópticos.
+- Esquemas de experimentos, sensores, instrumentos y conexiones.
+- Redes cristalinas, celdas, planos y estructuras de materiales.
+- Diagramas de energía, niveles, transiciones y reacciones.
+- Diagramas de proceso, ciclos, volúmenes de control y balances.
+
+Los elementos deberán ser seleccionables, editables cuando proceda, dimensionables, etiquetables y exportables como SVG/PDF. Si se requiere editar nodos y conectores, no se aceptará una imagen raster como sustituto.
+
+### 9.15.4 Escenas 3D y campos
+
+- Visualización de geometrías y sistemas de referencia.
+- Vectores, campos, líneas de campo, superficies equipotenciales y mapas escalares.
+- Cortes, secciones, isosuperficies, streamlines y glyphs.
+- Mallas y condiciones de contorno para simulaciones.
+- Control de cámara, capas, transparencia, escala y clipping.
+- Selección de punto para consultar magnitudes y unidades.
+- Comparación de escenas y estados temporales.
+
+La densidad de líneas y la escala de vectores no se interpretarán como magnitudes físicas si son normalizaciones visuales; se declarará el criterio de dibujo.
+
+### 9.15.5 Animaciones y controles temporales
+
+Las animaciones representarán estados calculados, no transiciones arbitrarias. Incluirán reproducir/pausar, paso, velocidad, scrubber, tiempo físico, reinicio y consulta de magnitudes. Se contemplan movimiento, colisiones, oscilaciones, propagación de ondas, rotación, campos variables, inducción, transferencia de calor, procesos y ciclos, rayos, interferencia, evolución cuántica y simulaciones numéricas.
+
+La interpolación entre pasos será identificada; no se presentará como un estado numérico resuelto. Las escalas temporales y espaciales podrán comprimirse para visualización, con indicación explícita.
+
+### 9.15.6 Gráficas, informes y exportación
+
+- Exportación de figuras vectoriales SVG/PDF y raster PNG con resolución configurable.
+- Exportación de datos CSV y formatos científicos adecuados con unidades y metadatos.
+- Guardado de diagramas editables dentro del proyecto.
+- Inclusión de figura, pie, leyenda, método, unidades, hipótesis, fuente y versión en informes.
+- Reproducción de figuras a partir del escenario guardado.
+- No usar capturas de pantalla como único medio de exportación científica.
+
+### 9.15.7 Verificación visual
+
+- Comprobar ejes, unidades, escalas, transformaciones y convenciones.
+- Contrastar vectores/campos con casos analíticos y simetrías.
+- Comprobar integrales visualizadas frente a resultados numéricos.
+- Validar la geometría de rayos, DCL, superficies, cortes y mallas.
+- Probar sincronización entre animación, gráfica y tabla.
+- Comprobar que el renderizador no altera resultados.
+- Probar exportación, accesibilidad, rendimiento y regresión visual.
+- Verificar que incertidumbre, datos ausentes y estados no soportados se representan correctamente.
+
+## 9.16 Experiencia académica y flujo de resolución
+
+El flujo común será:
+
+1. Seleccionar disciplina y subcampo o describir el fenómeno.
+2. Elegir un ejercicio oficial, una muestra canónica, un problema guiado o un escenario propio.
+3. Interpretar el enunciado: incógnitas, datos, unidades, geometría y condiciones.
+4. Dibujar/inspeccionar el sistema físico y definir ejes, signos y referencias.
+5. Declarar hipótesis y seleccionar el modelo físico.
+6. Formular ecuaciones y comprobar dimensiones.
+7. Resolver analíticamente, numéricamente o mediante una combinación.
+8. Mostrar desarrollo paso a paso, con explicación física y algebraica.
+9. Verificar por un camino independiente y revisar balances.
+10. Interpretar el resultado, comprobar órdenes de magnitud y límites.
+11. Explorar gráficas, diagramas, escenas y parámetros.
+12. Guardar la sesión, resultados, datos, evidencias y un informe reproducible.
+
+### 9.16.1 Modos de aprendizaje
+
+- **Aprender:** teoría contextual, definiciones, derivaciones, ejemplos y visualización manipulable.
+- **Practicar:** ejercicios graduados, pistas, pasos y retroalimentación.
+- **Resolver:** problema completo con procedimiento y verificación.
+- **Experimentar:** configuración de montaje, adquisición/importación, ajuste e incertidumbre.
+- **Simular:** condiciones iniciales/frontera, parámetros, método y análisis temporal/espacial.
+- **Investigar:** escenario abierto, comparación de modelos, sensibilidad y exportación.
+- **Examinar:** condiciones y formato de pruebas oficiales, sin revelar soluciones cuando el modo lo prohíba.
+
+### 9.16.2 Corrector físico
+
+El corrector distinguirá:
+- Resultado numérico incorrecto.
+- Unidad o dimensión incorrecta.
+- Convención de signo o dirección equivocada.
+- Hipótesis física incompatible.
+- Ley física mal seleccionada.
+- Procedimiento incompleto o inválido.
+- Error algebraico o de cálculo.
+- Aproximación aplicada fuera de su dominio.
+- Redondeo prematuro o cifras significativas incorrectas.
+- Resultado correcto por camino no justificado.
+- Resultado no verificable por falta de datos.
+
+No marcará como correcto un resultado que coincida por casualidad si el razonamiento contradice el modelo. Admitirá expresiones equivalentes, cambios de unidades y métodos alternativos válidos.
+
+## 9.17 Fuentes académicas y trazabilidad de ejercicios
+
+- Cada ejercicio tendrá identificador, fuente, edición, página, convocatoria, apartado y estado de transcripción.
+- Se separarán ejercicios oficiales, ejercicios de libros, ejemplos docentes y ejercicios originales generados por reglas.
+- La solución oficial será un oráculo para el caso concreto, no prueba de universalidad.
+- Los enunciados, figuras y soluciones se conservarán con sus derechos y límites de uso.
+- Los problemas de M. Net, exámenes UPC y módulos de fotónica se vincularán a las áreas pertinentes sin duplicar la fuente.
+- La matriz ejercicio→operación→modelo→visualización→test→evidencia será consultable.
+- Un enunciado ambiguo se marcará y no se usará como caso dorado hasta resolver la ambigüedad.
+
+## 9.18 Interoperabilidad y formatos
+
+- CSV/TSV para medidas y series tabulares con esquema de unidades.
+- JSON versionado para peticiones, escenarios y resultados.
+- SVG/PDF/PNG para figuras y diagramas.
+- HDF5/NetCDF cuando el tamaño y estructura de datos científicos lo justifiquen.
+- VTK/VTU u otro formato de malla interoperable cuando se incorporen campos numéricos 2D/3D.
+- Formatos de datos experimentales y espectrales con metadatos y unidades.
+- Exportación de expresiones LaTeX y tablas de resultados.
+- Importación con validación de esquema, unidades, valores finitos y procedencia.
+
+La interoperabilidad no autoriza a interpretar automáticamente un archivo ambiguo. Se mostrará una vista previa del mapeo de columnas, magnitudes y unidades antes de procesar.
+
+## 9.19 Arquitectura de producto e interfaz
+
+- PhysicsLab estará integrado en AcademicCore y reutilizará Learn, Practice, documentos, unidades comunes, resultados, evaluación y persistencia.
+- La interfaz tendrá navegación por disciplina, subcampo, modelo, ejercicio y visualización.
+- La experiencia debe evolucionar hacia la arquitectura nativa de AcademicCore; la migración PySide6/Qt Quick-QML seguirá el roadmap general y no se confundirá con el motor físico.
+- Los motores serán independientes de la UI; las vistas consumirán resultados tipados y datos de visualización, no leerán internals de funciones.
+- Las gráficas y diagramas compartirán una capa de presentación científica reutilizable, con adaptadores específicos por disciplina.
+- Las operaciones largas mostrarán progreso, cancelación segura y estado.
+- Se conservarán configuraciones, ejecuciones, figuras y trazas en proyectos reproducibles.
+- No se exigirá conexión a servicios externos ni API keys para el núcleo determinista y científico.
+
+## 9.20 Requisitos no funcionales
+
+- Determinismo cuando el método y la semilla lo permitan.
+- Precisión y tolerancias documentadas por operación.
+- Rendimiento escalable y cancelación de simulaciones.
+- Separación entre cálculo, presentación y persistencia.
+- Seguridad al importar datos y procesar archivos.
+- Accesibilidad, internacionalización y claridad de unidades.
+- Compatibilidad Windows y empaquetado coherente con AcademicCore.
+- Logs científicos sin pérdida de información crítica.
+- Versionado de modelos, constantes, datos y formatos.
+- Reproducibilidad de resultados y figuras.
+- Manejo explícito de errores, singularidades, divergencias y datos fuera de dominio.
+
+## 9.21 Fronteras con otros laboratorios
+
+- **MathLab:** álgebra, cálculo, ecuaciones diferenciales, integración, matrices y análisis numérico genérico. PhysicsLab define el modelo físico y consume esas capacidades; MathLab no importa PhysicsLab.
+- **CircuitsLab:** diseño y análisis detallado de circuitos eléctricos/electrónicos, componentes, redes y dispositivos. PhysicsLab cubre las leyes físicas de carga, campo, conducción, magnetismo e inducción.
+- **SignalsLab:** tratamiento de señales, transformadas y sistemas de señal. PhysicsLab cubre la propagación física de ondas y su interacción con medios; el procesado de señales se delega.
+- **DigitalLab:** lógica y sistemas digitales; solo se conecta cuando una práctica física requiera instrumentación o adquisición digital.
+- **AerospaceLab:** dinámica orbital de misión, subsistemas y telecomunicaciones espaciales. PhysicsLab proporciona fundamentos físicos reutilizables; AerospaceLab es dueño del flujo de ingeniería aeroespacial.
+- Los contratos entre laboratorios serán explícitos, tipados y versionados. No se duplicará un motor bajo otro nombre.
+
+## 9.22 Verificación y validación por niveles
+
+Se aplicarán niveles diferenciados:
+- **V0 — contrato:** entradas, salidas, unidades, errores y datos requeridos.
+- **V1 — fórmula:** identidades, límites y casos analíticos.
+- **V2 — oráculo independiente:** segunda implementación o principio físico independiente.
+- **V3 — casos oficiales:** comparación con soluciones publicadas o exámenes originales.
+- **V4 — numérico:** convergencia, refinamiento de paso/malla y estabilidad.
+- **V5 — propiedades físicas:** conservación, simetrías, positividad, reciprocidad y balances.
+- **V6 — dominio:** barridos de parámetros, singularidades, casos límite y regímenes.
+- **V7 — mutación:** capacidad de detectar errores introducidos deliberadamente.
+- **V8 — visual:** representación, unidades, geometría, exportación y sincronización.
+- **V9 — experimental:** contraste con datos medidos y su incertidumbre cuando existan.
+
+Una operación no heredará el nivel de otra. Un test interno no es certificación; un caso oficial no valida todos los regímenes; una visualización correcta no prueba el cálculo subyacente.
+
+### 9.22.1 Verificadores por disciplina
+
+- Mecánica: energía/momento/momento angular, dinámica directa vs. integración y soluciones de referencia.
+- Fluidos: continuidad, balances, soluciones canónicas y convergencia de malla.
+- Electromagnetismo: Gauss, Ampère, Faraday, continuidad de carga, condiciones de contorno y Poynting.
+- Ondas: ecuación de onda, relaciones de dispersión, energía, condiciones de contorno y espectro.
+- Termodinámica: balances de masa/energía/entropía, ecuaciones de estado y límites reversibles.
+- Óptica: trazado de rayos vs. matrices, Fresnel, conservación de energía y patrones analíticos.
+- Cuántica: normalización, ortogonalidad, valores propios, probabilidades y límites clásicos.
+- Física estadística: normalización de distribuciones, límites termodinámicos y relaciones entre ensambles.
+- Experimental: residuos, incertidumbre, calibración y recuperación de parámetros sintéticos conocidos.
+
+## 9.23 Matriz maestra y control de cobertura
+
+Cada requisito atómico debe registrar:
+- ID estable.
+- Disciplina y subdisciplina.
+- Descripción y alcance exacto.
+- Modelo y ecuaciones.
+- Datos, constantes y procedencia.
+- Estado de implementación.
+- Nivel de verificación/validación.
+- Ruta de UI y flujo académico.
+- Gráficas, dibujos y visualizaciones asociadas.
+- Ejercicios y referencias.
+- Tests, oráculos, tolerancias y limitaciones.
+- Responsable de integración y dependencias.
+
+Las cifras históricas de 138, 149, 196 o 198 elementos mencionadas en documentos distintos no se combinarán como si midieran la misma unidad. Antes de declarar cobertura global se normalizarán operaciones, alias, motores universales, casos de examen y entradas de UI en un catálogo canónico.
+
+## 9.24 Priorización por oleadas
+
+1. **Oleada 0 — reconciliación:** catálogo canónico, estado real, dependencias, trazabilidad y corrección de documentación histórica.
+2. **Oleada 1 — núcleo común:** contratos, unidades, constantes, hipótesis, procedimientos, corrector y resultados tipados.
+3. **Oleada 2 — cobertura física fundamental:** cerrar lagunas en mecánica, electromagnetismo, termodinámica, ondas y óptica; reutilizar motores ya existentes.
+4. **Oleada 3 — visualización científica:** gráficas por disciplina, DCL, campos, rayos, ciclos, animaciones y paneles coordinados conectados a datos reales.
+5. **Oleada 4 — experimentación y simulación:** datos experimentales, incertidumbre, EDO/EDP, convergencia y modelos numéricos.
+6. **Oleada 5 — física moderna y materiales:** ampliar modelos cuánticos, estadísticos, nucleares, relativistas y de estado sólido con límites claros.
+7. **Oleada 6 — validación externa:** casos publicados, oráculos independientes, referencias experimentales y revisión técnica de modelos avanzados.
+
+No se añadirá un motor nuevo si una capacidad existente no está inventariada, expuesta, explicada y validada primero, salvo que sea una dependencia demostrada.
+
+## 9.25 Escenarios y problemas de referencia
+
+Se definen familias de escenarios integradores:
+- **P-01 Mecánica de sistema acoplado:** poleas, bloques, rozamiento, tensiones, energía y pérdida de contacto.
+- **P-02 Dinámica 2D/3D:** trayectoria, marcos, fuerza variable y comparación Newton-energía.
+- **P-03 Sólido rígido:** rodadura, inercia, torque, energía y precesión.
+- **P-04 Gravitación:** campo/potencial, órbita, energía y perturbación.
+- **P-05 Fluido:** hidrostática, continuidad, Bernoulli, viscosidad y pérdidas.
+- **P-06 Electrostática multicapa:** cargas, conductores, dieléctricos, Gauss, potencial y fuerza.
+- **P-07 Red de corriente continua:** Kirchhoff, potencia, resistividad y calentamiento.
+- **P-08 Magnetismo e inducción:** trayectoria de carga, flujo, FEM, corriente y balance energético.
+- **P-09 Maxwell y onda EM:** campos, polarización, interfaz, Poynting y propagación.
+- **P-10 Oscilador forzado:** transitorio, resonancia, fase, energía y factor Q.
+- **P-11 Acústica:** fuente móvil, Doppler, resonancia y espectro.
+- **P-12 Ciclo termodinámico:** estados, p-V, T-S, trabajo, calor y entropía.
+- **P-13 Transferencia de calor:** conducción/convección/radiación y respuesta transitoria.
+- **P-14 Óptica geométrica:** sistema de lentes, rayos, imagen y matrices ABCD.
+- **P-15 Interferencia/difracción:** coherencia, patrón espacial y distribución de intensidad.
+- **P-16 Cuántica 1D:** pozo, barrera, estados, normalización y túnel.
+- **P-17 Física atómica/nuclear:** niveles, espectro, desintegración y balance energético.
+- **P-18 Relatividad:** cuadrimomento, colisión y umbral.
+- **P-19 Material semiconductor:** bandas, Fermi, portadores y temperatura.
+- **P-20 Laboratorio experimental:** medidas, ajuste, incertidumbre y contraste con modelo.
+
+Cada escenario tendrá una formulación reproducible, datos, hipótesis, solución de referencia, tolerancias, pruebas y visualizaciones esperadas.
+
+## 9.26 Requisitos iniciales estables de PhysicsLab
+
+Los siguientes IDs amplían el registro y deben mantenerse estables. Son objetivos de especificación, no afirmaciones de implementación.
+
+| ID | Requisito | Prioridad |
+|---|---|---|
+| PHY-CORE-001 | Modelo físico versionado con geometría, condiciones, hipótesis y unidades | P0 |
+| PHY-CORE-002 | Catálogo de constantes y convenciones trazables | P0 |
+| PHY-CORE-003 | Contrato único de resultados, trazas, avisos e incertidumbre | P0 |
+| PHY-CORE-004 | Corrector que diagnostica error físico, dimensional, algebraico y de procedimiento | P0 |
+| PHY-MEC-001 | Cinemática vectorial y marcos de referencia | P0 |
+| PHY-MEC-002 | Estática y DCL editable | P0 |
+| PHY-MEC-003 | Dinámica newtoniana y sistemas acoplados | P0 |
+| PHY-MEC-004 | Trabajo, energía, potenciales y estabilidad | P0 |
+| PHY-MEC-005 | Sistemas de partículas, colisiones y momento | P1 |
+| PHY-MEC-006 | Sólido rígido, tensor de inercia y rotación 3D | P1 |
+| PHY-GRA-001 | Campo, potencial y dinámica gravitatoria | P1 |
+| PHY-FLU-001 | Hidrostática e hidrodinámica con hipótesis | P1 |
+| PHY-FLU-002 | Viscosidad, pérdidas y perfiles de flujo | P2 |
+| PHY-ELC-001 | Cargas, campo, potencial y Gauss | P0 |
+| PHY-ELC-002 | Conductores, dieléctricos y condiciones de contorno | P0 |
+| PHY-ELC-003 | Capacidad, energía y fuerzas | P0 |
+| PHY-COR-001 | Corriente, conducción y redes DC | P0 |
+| PHY-MAG-001 | Lorentz, Biot-Savart y Ampère | P0 |
+| PHY-IND-001 | Faraday-Lenz, inductancia y balances energéticos | P0 |
+| PHY-MAX-001 | Maxwell, potenciales y continuidad | P1 |
+| PHY-MAX-002 | Ondas EM, polarización, medios y Poynting | P1 |
+| PHY-WAV-001 | Osciladores, amortiguamiento y resonancia | P0 |
+| PHY-WAV-002 | Ondas mecánicas, estacionarias y dispersión | P1 |
+| PHY-ACU-001 | Acústica, Doppler, espectro y resonadores | P1 |
+| PHY-TER-001 | Estados, procesos y primer principio | P0 |
+| PHY-TER-002 | Segundo principio, entropía y ciclos | P0 |
+| PHY-CAL-001 | Conducción, convección y radiación térmica | P1 |
+| PHY-STA-001 | Distribuciones y fundamentos de mecánica estadística | P2 |
+| PHY-OPT-001 | Óptica geométrica y matrices ABCD | P0 |
+| PHY-OPT-002 | Interferencia, difracción y polarización | P1 |
+| PHY-QNT-001 | Estados, Schrödinger y problemas cuánticos 1D | P1 |
+| PHY-ATM-001 | Niveles y espectros atómicos/moleculares | P2 |
+| PHY-NUC-001 | Desintegración, reacciones y energía de enlace | P2 |
+| PHY-PAR-001 | Partículas y leyes de conservación | P2 |
+| PHY-REL-001 | Relatividad especial y cuadrivectores | P1 |
+| PHY-MAT-001 | Bandas, portadores y materiales semiconductores | P1 |
+| PHY-EXP-001 | Incertidumbre, calibración y propagación | P0 |
+| PHY-EXP-002 | Regresión, residuos y comparación teoría-experimento | P0 |
+| PHY-CMP-001 | Integradores y análisis de convergencia | P1 |
+| PHY-CMP-002 | Solución numérica de campos/EDP por métodos declarados | P2 |
+| PHY-VIS-001 | Motor de gráficas científicas con inspección y exportación | P0 |
+| PHY-VIS-002 | Editor/visor de dibujos técnicos y diagramas físicos | P0 |
+| PHY-VIS-003 | Visualización 2D/3D de campos, geometrías y mallas | P1 |
+| PHY-VIS-004 | Animación temporal sincronizada con datos calculados | P1 |
+| PHY-VIS-005 | Paneles coordinados y layouts reproducibles | P1 |
+| PHY-VIS-006 | Pruebas visuales, científicas, accesibles y de rendimiento | P0 |
+| PHY-VIS-007 | Visualización de incertidumbre, dispersión y residuos | P1 |
+| PHY-ACA-001 | Flujo de aprendizaje, práctica, resolución y laboratorio | P0 |
+| PHY-ACA-002 | Trazabilidad de ejercicios oficiales y fuentes | P0 |
+| PHY-INT-001 | Interoperabilidad de datos, figuras y escenarios | P1 |
+
+Prioridades: P0 = cimientos y requisitos sin los que el laboratorio no cumple su función; P1 = núcleo profesional/académico; P2 = capacidades avanzadas que requieren datos, modelos o infraestructura adicional.
+
+## 9.27 Criterios globales de aceptación y mantenimiento
+
+PhysicsLab no se considerará completo por acumular un número alto de calculadoras. Se exigirá:
+
+- Cobertura por disciplina y subdisciplina, con huecos explícitos.
+- Una sola definición canónica de cada operación y alias controlados.
+- Hipótesis, unidades, constantes y convenciones visibles y validadas.
+- Procedimientos físicos y matemáticos correctos, no solo resultado final.
+- Segundo camino de verificación verdaderamente independiente.
+- Casos oficiales y referencias con trazabilidad de fuente y alcance.
+- Pruebas de límites, singularidades, regímenes y datos inválidos.
+- Gráficas, dibujos y animaciones conectados a los datos del motor y verificados.
+- Incertidumbre y limitaciones comunicadas correctamente.
+- Integración en Learn/Practice/documentos y persistencia reproducible.
+- Documentación sincronizada con código, matrices, tests y UI.
+
+Toda implementación deberá actualizar simultáneamente:
+1. Especificación del campo.
+2. Catálogo canónico de operaciones y modelos.
+3. Matriz de cobertura y estado.
+4. Contratos y documentación de API.
+5. Tests y oráculos independientes.
+6. Muestras y ejercicios.
+7. Rutas UI y visualizaciones.
+8. Informes y changelog.
+
+Un requisito no pasará a IMPLEMENTADO por existir una función con nombre similar; no pasará a VALIDADO por tener solo tests internos; no pasará a CERTIFICADO por una muestra o un examen aislado. Los estados y las evidencias serán por requisito y por régimen físico.
+
+**Resultado esperado:** PhysicsLab será un laboratorio integrado y multidisciplinar de física, capaz de conectar teoría, procedimiento, cálculo, experimentación, simulación y visualización. Cada disciplina tendrá profundidad propia, instrumentos gráficos adecuados y rigor científico verificable, sin confundir amplitud de la especificación con madurez real de implementación.
