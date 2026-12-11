@@ -236,3 +236,23 @@ def test_fmea_tabular_rpn_y_criticos():
     with pytest.raises(ControlError):
         SS.fmea_table(failure_modes=(("x", "f", "m", "e", 1, 1, 1),
                                       ("x", "f", "m", "otro efecto", 2, 2, 2)))
+def test_trapped_spectrum_tabla_suministrada():
+    # Tabla en ley de potencias exacta Flu=1e10 * E^-2: la interpolación
+    # log-log debe reproducirla en los puntos medios (sqrt(10), sqrt(1000)).
+    r = SS.trapped_dose_from_spectrum_table(
+        table_energies_mev=(D(1), D(10), D(100)),
+        table_fluences_cm2=(D(10000000000), D(100000000), D(1000000)),
+        target_energies_mev=(D("3.1622776601683795"), D("31.622776601683793")),
+        dose_factors_gy_cm2=(D("1E-9"), D("2E-9")),
+        shielding_attenuation=D("0.5"))
+    assert abs(float(r.interpolated_fluences_cm2[0]) / 1e9 - 1) < 1e-9
+    assert abs(float(r.interpolated_fluences_cm2[1]) / 1e7 - 1) < 1e-9
+    assert abs(float(r.dose_gy) - 0.51) < 1e-9
+    with pytest.raises(ControlError):  # fuera de tabla: no extrapolar
+        SS.trapped_dose_from_spectrum_table(
+            table_energies_mev=(D(1), D(10)), table_fluences_cm2=(D(10), D(1)),
+            target_energies_mev=(D(20),), dose_factors_gy_cm2=(D(1),))
+    with pytest.raises(ControlError):  # energías no crecientes
+        SS.trapped_dose_from_spectrum_table(
+            table_energies_mev=(D(10), D(1)), table_fluences_cm2=(D(1), D(10)),
+            target_energies_mev=(D(5),), dose_factors_gy_cm2=(D(1),))

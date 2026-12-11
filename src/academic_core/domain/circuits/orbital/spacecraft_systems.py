@@ -1195,3 +1195,60 @@ def fmea_critical_items(*, failure_modes: tuple, rpn_threshold: int) -> tuple:
         raise _fail(ControlStatus.INVALID, "umbral RPN: entero >= 1")
     return tuple(r for r in fmea_table(failure_modes=failure_modes).rows
                  if r.rpn >= thr)
+
+@dataclass(frozen=True)
+class TrappedSpectrumResult:
+    dose_gy: Decimal
+    interpolated_fluences_cm2: tuple
+    target_energies_mev: tuple
+
+
+def trapped_dose_from_spectrum_table(*, table_energies_mev: tuple,
+                                     table_fluences_cm2: tuple,
+                                     target_energies_mev: tuple,
+                                     dose_factors_gy_cm2: tuple,
+                                     shielding_attenuation: object = 1) -> TrappedSpectrumResult:
+    """Dosis de radiación atrapada desde una tabla de espectro SUMINISTRADA
+    (formato AP8/AE8 o cualquier tabla del usuario: los coeficientes no se
+    embeben ni se inventan). Interpolación log-log entre nodos de la tabla
+    (extrapolación prohibida: fuera del rango -> UNSUPPORTED), suma
+    ΣΦ(E_i)·k_i con factores de dosis dados y atenuación de blindaje."""
+    energies = [_pos(e, "energía de tabla") for e in table_energies_mev]
+    fluences = [_pos(f, "fluencia de tabla") for f in table_fluences_cm2]
+    if len(energies) < 2 or len(energies) != len(fluences):
+        raise _fail(ControlStatus.INVALID, "tabla de espectro: >= 2 nodos coherentes")
+    if any(energies[i] >= energies[i + 1] for i in range(len(energies) - 1)):
+        raise _fail(ControlStatus.INVALID, "energías de tabla estrictamente crecientes")
+    targets = [_pos(t, "energía destino") for t in target_energies_mev]
+    factors = [_nonneg(k, "factor de dosis") for k in dose_factors_gy_cm2]
+    if not targets or len(targets) != len(factors):
+        raise _fail(ControlStatus.INVALID, "un factor de dosis por energía destino")
+    shield = _dec(shielding_attenuation, "atenuación de blindaje")
+    if not (0 < shield <= 1):
+        raise _fail(ControlStatus.INVALID, "atenuación de blindaje en (0, 1]")
+    ctx = make_context()
+    e_min, e_max = energies[0], energies[-1]
+    interp = []
+    for tgt in targets:
+        if tgt < e_min or tgt > e_max:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "energía destino fuera de la tabla (extrapolación prohibida)")
+        exact = next((fluences[i] for i, e in enumerate(energies) if e == tgt), None)
+        if exact is not None:
+            interp.append(exact)
+            continue
+        for i in range(len(energies) - 1):
+            if energies[i] < tgt < energies[i + 1]:
+                frac = ((math.log(float(tgt)) - math.log(float(energies[i])))
+                        / (math.log(float(energies[i + 1]))
+                           - math.log(float(energies[i]))))
+                ln_f = (math.log(float(fluences[i]))
+                        + frac * (math.log(float(fluences[i + 1]))
+                                  - math.log(float(fluences[i]))))
+                interp.append(Decimal(str(math.exp(ln_f))))
+                break
+    total = Decimal(0)
+    for flu, fac in zip(interp, factors):
+        total = ctx.add(total, ctx.multiply(flu, fac))
+    return TrappedSpectrumResult(ctx.multiply(total, shield), tuple(interp),
+                                 tuple(targets))

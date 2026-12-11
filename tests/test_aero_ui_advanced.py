@@ -152,6 +152,18 @@ def test_panel_globo_y_eps_fmea(panel):
     panel.calculate()
     assert panel.last_result.rows[0].rpn == 140
 
+def test_globo_arrastre_y_track_desde_resultado(panel):
+    w = panel.globe_widget
+    assert w.track_points and len(w.track_points) == 19
+    v0 = w._view
+    w._apply_drag(20, 5)
+    assert w._view != v0
+    import types
+    fake = types.SimpleNamespace(position_m=[(7000000.0, 0.0, 0.0)] * 3)
+    w.set_track_from_result(fake)
+    assert len(w.track_points) == 3
+    assert w.grab() is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -343,6 +343,11 @@ también sin DNS (fallo `getaddrinfo` en los tres, 2026-12-11).
   enunciado+respuesta accesible para los alcances pendientes en los
   portales vivos; los únicos pares completos siguen siendo GATE 2021–2026,
   ya minados en las rondas 15–18.
+## Vigésima ronda (2026-12-11): CSIR-NET y URSC publican claves sin cuestionarios
+
+- CSIR-NET June 2025: clave final oficial descargable (`FINAL_KEY_CSIR_JUNE_2025.pdf`, SHA256 `1c712514c25150ca5d505ab9f3b6fb679c9a1fb51d27fc09dc86a14da285b3b5`, 5 pp., todos los subjects por Question ID), pero la home no publica los cuestionarios: sin enunciados no hay caso regla 11.
+- URSC Advt. 01:2026: página oficial con clave final solo de Scientist/Engineer SC (Industrial Engineering) y sin cuestionario enlazado (CBT de ISRO: no se publican los papers).
+- 0 promociones. Las claves sin enunciado no validan ningún ítem.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

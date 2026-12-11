@@ -436,6 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 48 (2026-12-11): interfaz AP8/AE8 por tablas suministradas y globo 3D interactivo
+
+- 'trapped_dose_from_spectrum_table' en 'spacecraft_systems.py': dosis desde tablas de espectro suministradas por el usuario (formato AP8/AE8 o cualquier tabla) con interpolación log-log entre nodos y extrapolación prohibida; los coeficientes oficiales AP8/AE8 no se embeben ni se inventan (quedan como dato externo trazable). Solver 'trapped_dose' en la UI; test con ley de potencias exacta.
+- Globo 3D interactivo: arrastre para rotar/inclinar (con topes), trayectoria que se actualiza con el resultado SGP4 calculado en el panel y rotación automática en reposo. AE-UI-001 sigue PARCIAL (wireframe ortográfico declarado, sin texturas ni modelo 3D completo).
+- Ronda 20 (CSIR-NET/URSC): la clave final CSIR June-2025 es oficial pero los cuestionarios no se publican (solo IDs de pregunta); URSC 2026 publica clave solo de Industrial Engineering y sin QP. Sin pares utilizables: 0 promociones (detalle en BUSQUEDA ronda 20).
+
 ### Ampliación 47 (2026-12-11): ronda 19, espejos y claves centrales sin pares utilizables
 
 - Pre-2021 GATE: gate2021/gate2014 sin DNS, gate2016 con 403 en ambos esquemas y Wayback sin capturas (available=None, CDX 0 PDFs) para 2017–2020.

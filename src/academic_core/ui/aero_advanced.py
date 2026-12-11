@@ -583,6 +583,13 @@ _SOLVERS = (
     _Solver("fmea_crit", "FMEA: críticos por umbral", SC, "fmea_critical_items", (
         _p("failure_modes", "Modos (ítem,función,modo,efecto,S,O,D)", "(('reaction wheel','attitude control','bearing wear','loss of pointing',8,3,4),('battery','power storage','cell short','bus undervoltage',9,2,3),('downlink radio','telemetry','PA failure','loss of telemetry',7,4,5))", "", "mesh"),
         _p("rpn_threshold", "Umbral RPN", "100", "", "int"))),
+    _Solver("trapped_dose", "Dosis atrapada (tabla suministrada)", SC,
+            "trapped_dose_from_spectrum_table", (
+        _p("table_energies_mev", "Energías tabla (MeV)", "(1,10,100)", "", "mesh"),
+        _p("table_fluences_cm2", "Fluencias tabla (cm^-2)", "(10000000000,100000000,1000000)", "", "mesh"),
+        _p("target_energies_mev", "Energías destino (MeV)", "(3.1622776601683795,31.622776601683793)", "", "mesh"),
+        _p("dose_factors_gy_cm2", "Factores de dosis (Gy·cm2)", "(1E-9,2E-9)", "", "mesh"),
+        _p("shielding_attenuation", "Atenuación blindaje", "0.5"))),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -861,6 +868,8 @@ class _GlobeWidget(QWidget):
         self.setMinimumSize(360, 360)
         self.setAccessibleName("Globo 3D mínimo (wireframe ortográfico)")
         self._view = 0.0
+        self._tilt = 0.41
+        self._last_pos = None
         self.track_points = []
         try:
             from academic_core.domain.circuits.orbital.advanced_orbit import (
@@ -882,6 +891,34 @@ class _GlobeWidget(QWidget):
         self._timer.timeout.connect(self._advance)
         self._timer.start()
 
+    def _apply_drag(self, dx, dy):
+        self._view += dx * 0.01
+        self._tilt = max(-1.2, min(1.2, self._tilt + dy * 0.01))
+        self.update()
+
+    def mousePressEvent(self, event):  # noqa: N802 (qt)
+        self._last_pos = event.pos()
+
+    def mouseMoveEvent(self, event):  # noqa: N802 (qt)
+        if self._last_pos is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            pos = event.pos()
+            self._apply_drag(pos.x() - self._last_pos.x(), pos.y() - self._last_pos.y())
+            self._last_pos = pos
+
+    def set_track_from_result(self, result):
+        try:
+            positions = [tuple(float(v) for v in p) for p in result.position_m]
+        except Exception:
+            return
+        pts = []
+        for pos in positions:
+            norm = math.sqrt(sum(v * v for v in pos))
+            if norm > 0:
+                pts.append(tuple(v / norm for v in pos))
+        if pts:
+            self.track_points = pts
+            self.update()
+
     def _advance(self):
         self._view += 0.01
         self.update()
@@ -890,7 +927,7 @@ class _GlobeWidget(QWidget):
         cv, sv = math.cos(self._view), math.sin(self._view)
         x = cv * v[0] - sv * v[1]
         y = sv * v[0] + cv * v[1]
-        tilt = 0.41
+        tilt = self._tilt
         ct, st = math.cos(tilt), math.sin(tilt)
         return (x, ct * y - st * v[2], st * y + ct * v[2])
 
@@ -1123,6 +1160,7 @@ class _SolverPage(QWidget):
         super().__init__(parent)
         self.spec = spec
         self.history_callback = None
+        self.globe_callback = None
         self.last_result = None
         self._fields = {}
         layout = QVBoxLayout(self)
@@ -1233,6 +1271,11 @@ class _SolverPage(QWidget):
                 self.history_callback(self.spec.sid, rendered)
             except Exception:
                 pass
+        if self.spec.sid == "sgp4_tle" and self.globe_callback is not None:
+            try:
+                self.globe_callback(result)
+            except Exception:
+                pass
         plotter = _PLOTTERS.get(self.spec.sid)
         if plotter is not None:
             try:
@@ -1262,7 +1305,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
@@ -1319,6 +1362,8 @@ class AeroAdvancedPanel(Panel):
             self.tabs.addTab(group_page, group_title)
         self.globe_widget = _GlobeWidget()
         self.tabs.addTab(self.globe_widget, "Globo 3D")
+        for _page in self._pages.values():
+            _page.globe_callback = self.globe_widget.set_track_from_result
         self.add(self.tabs)
 
     @property

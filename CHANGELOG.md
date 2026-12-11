@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: interfaz AP8/AE8 por tablas y globo 3D interactivo (48ª capa)
+
+- `trapped_dose_from_spectrum_table`: dosis atrapada desde tablas suministradas (interpolación log-log, sin extrapolar ni inventar coeficientes AP8/AE8), con solver en UI y test de ley de potencias.
+- Globo 3D interactivo: arrastre con topes y trayectoria SGP4 tomada del resultado seleccionado en el panel.
+- Ronda 20 negativa: CSIR-NET publica clave sin cuestionarios; URSC solo clave Industrial sin QP. 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: ronda 19 de espejos GATE e ISRO central, sin promociones (47ª capa)
 
 - Espejos pre-2021 y Wayback sin capturas; GATE 2016 con 403. SAC solo claves de puestos de idioma; VSSC-330 publica clave sin cuestionario enlazado; ICRB/EMC sin par QP+AK en VSSC.
