@@ -256,6 +256,205 @@ restantes no tienen caso oficial localizado en ninguna de las seis rondas.
   motivadas por los enunciados (Δv desde masa al quemado y palabra lineal
   desde ejemplos GF(2)) quedaron con tests de consistencia etiquetados
   como no oficiales. Detalle en `AEROSPACE_VALIDACION_OFICIAL_GATE2019.md`.
+## Decimoséptima ronda (2026-12-11): portales caídos, ISRO sin claves, UPSC-ESE sin clave y JPL DESCANSO no transcribible
+
+Objetivo: atacar los 36 ítems SIN_CASO_OFICIAL de la reclasificación de la
+capa 43 buscando fuentes oficiales nuevas. Resultado: sin incorporaciones.
+
+- **GATE 2020/2018:** los portales del organizador (`gate2020.iitd.ac.in`,
+  `gate2018.iitg.ac.in`) no resuelven DNS (fallo `getaddrinfo` el 2026-12-11).
+  Sin portal no hay fuente primaria; los únicos resultados en buscadores son
+  secundarios (AglaSem/Prepp/Scribd), que no promocionan.
+- **ISRO (centros):** la página oficial `OldQuestionPapers.html` deriva a
+  SAC/VSSC/SHAR/PRL. VSSC (189 PDFs) y SHAR (108 PDFs) publican cuestionarios
+  de oficios/técnicos y Scientist/Technical Assistant sin claves (0
+  ocurrencias de Answer/Key en ambas páginas); SAC `Vyom/questionPapers`
+  devuelve HTTP 500. Ejemplo revisado: `AerospaceEngineering2024.pdf` de VSSC
+  (81 pp. escaneadas, sin capa de texto útil). Sin clave oficial no hay caso.
+- **UPSC-ESE:** `previous-exam-details` publica los Paper-II EC de Prelim
+  2024/2025/2026 en `upsc.gov.in/uploads/...` (escaneados; OCR RapidOCR del
+  EC 2025, 32 pp., SHA256
+  `e4df9613d4fa9e8843f5cf16b661f0e5505478ac6c5ad2cf9acc5b613df91f0a`).
+  Único numérico de enlace: Q141 (Friis, área efectiva ≈1,1 m²), sin ítem
+  pendiente de ese alcance exacto. Y no hay clave oficial ESE en la página:
+  de 836 PDFs solo 8 son claves (CGSP/ISS/NDA 2026), ninguna de ESE.
+- **JPL DESCANSO:** `DSTSE.pdf` oficial (623 pp., SHA256
+  `c7d54dca3158bed1fafbef67c5a6d37e09e454686f90c5c47d179c58dc9a650f`,
+  https://descanso.jpl.nasa.gov/dstse/DSTSE.pdf). La Tabla 1-1 (Galileo) es
+  una tabla de control estadística con umbral ST/N0 codificado, no una curva
+  BER; la Tabla 12-11 (TDRS) imprime la pérdida espacial (−191,6 dB) y el
+  G/T simbólico, sin distancia/frecuencia/G-T como datos: reconstruirlos
+  desde los intermedios impresos violaría la regla 11 (entradas derivadas).
+  Descartadas para EN-05/EN-18b sin tocar el motor.
+- **Conclusión:** 0 promociones. Los 36 SIN_CASO_OFICIAL permanecen; la
+  reclasificación de la capa 43 sigue vigente tal cual.
+### Comprobación ESE 2026 (2026-12-11)
+
+En las páginas oficiales de UPSC de exámenes activos/previos tampoco hay
+clave ESE (los 37 PDFs con siglas ESE/ESPE/ESEM son listas, resultados,
+cortes y avisos) y el QP EC 2026 también está escaneado (40 pp., sin capa
+de texto), así que ni siquiera sirve para barrido sin OCR + clave. La
+ronda 17 se mantiene en 0 promociones.
+
+## Decimoctava ronda (2026-12-11): barrido de los papers GATE oficiales 2021–2026 ya descargados, sin coincidencias nuevas
+
+Método: barrido por palabras clave (plane change, launch/gravity loss,
+Hohmann, huella/visibilidad, Doppler, refracción, link budget/EIRP/Eb-No,
+BER, Shannon, ALOHA, Saleh/TWTA, lluvia) sobre los 59 ficheros
+txt/PDF de los archivos oficiales GATE 2019/2021/2022/2023/2024/2025/2026
+presentes en el entorno, contrastado contra el alcance exacto de los 36
+SIN_CASO_OFICIAL y demás pendientes. Portales GATE 2017/2015/2013:
+también sin DNS (fallo `getaddrinfo` en los tres, 2026-12-11).
+
+- Sin hits para AM-16 (plane change), AT-10e (Hohmann tangente), TV-05
+  (Doppler), TV-14 (refracción), PH-12b (ALOHA), PH-14b (Saleh/TWTA) y
+  UP-23 (lluvia) en ningún paper oficial descargado.
+- Los hits restantes ya estaban incorporados o no son caso regla 11:
+  GATE 2026 EC Q44 (BER QPSK con aproximación erfc dada en el enunciado:
+  valida la opción más cercana, no la curva exacta de PH-01) y EC Q55
+  (capacidad de Shannon directa, no la inversa de PH-02c); GATE 2026 AE
+  Q41 (aceleración al despegue, no el presupuesto de Δv de AM-17);
+  GATE 2024 AE (geostacionaria: conceptual, sin cálculo); GATE 2019 EC
+  Q47 (umbral con ruido uniforme: sin clave oficial, ronda 16).
+- **0 promociones.** Los papers oficiales accesibles con clave (2021–2026)
+  quedan minados para estos alcances; lo que falta exige o bien portales
+  hoy muertos (2013–2020) o bien claves que UPSC/ISRO no publican.
+## Decimonovena ronda (2026-12-11): espejos pre-2021, Wayback, claves centrales ISRO y UPSC — sin pares enunciado+clave utilizables
+
+- **Espejos GATE pre-2021:** `gate2021.iitb.ac.in` y `gate2014.iitkgp.ac.in`
+  sin DNS; `gate2016.iisc.ac.in` resuelve pero devuelve 403 en http y en
+  https (certificado del host principal de IISc). Wayback Machine:
+  `available` sin captura para las home de gate2017/2018/2019/2020 y CDX
+  sin PDFs para gate2019/gate2020. No hay espejo oficial accesible.
+- **ISRO central (SAC/VSSC):** la página Careers de SAC publica solo 4
+  claves finales/provisionales de puestos de idioma (ARB/JTO, dic-2025),
+  ninguna de Scientist/Engineer. VSSC sí publicó la clave del Research
+  Scientist (Advt. 330, Pos. 01, 17-02-2025, 100 preguntas,
+  `ANSWER_KEY_RESEARCH_SCIENTIST.pdf`, SHA256
+  `b92d54f87c60567b09612b2caf0e39cbbc2ec8087fa2060c4d18bd2b86ca3efc`),
+  pero el cuestionario no está enlazado en ninguna página VSSC revisada
+  (ni en la del Advt. 330, que solo lista panel/marcas/claves, ni en
+  `previousQuestions.html`: 0 menciones a Research y 0 PDFs `/330/`).
+  Sin enunciados, la clave sola no es un caso regla 11. La página de
+  resultados de VSSC tampoco tiene claves ICRB/EMC.
+- **UPSC:** ya documentado en la ronda 17 (sin clave ESE en
+  previous-exam-details ni en la página del examen activo 2026).
+- **Conclusión:** 0 promociones. No queda archivo oficial con par
+  enunciado+respuesta accesible para los alcances pendientes en los
+  portales vivos; los únicos pares completos siguen siendo GATE 2021–2026,
+  ya minados en las rondas 15–18.
+## Vigésima ronda (2026-12-11): CSIR-NET y URSC publican claves sin cuestionarios
+
+- CSIR-NET June 2025: clave final oficial descargable (`FINAL_KEY_CSIR_JUNE_2025.pdf`, SHA256 `1c712514c25150ca5d505ab9f3b6fb679c9a1fb51d27fc09dc86a14da285b3b5`, 5 pp., todos los subjects por Question ID), pero la home no publica los cuestionarios: sin enunciados no hay caso regla 11.
+- URSC Advt. 01:2026: página oficial con clave final solo de Scientist/Engineer SC (Industrial Engineering) y sin cuestionario enlazado (CBT de ISRO: no se publican los papers).
+- 0 promociones. Las claves sin enunciado no validan ningún ítem.
+## Vigesimoprimera ronda (2026-12-11): descarga oficial AP8/AE8 intentada sin fichero enlazado
+
+- ESA SPENVIS: el portal clásico quedó tras su CGI (`htbin/spenvis.exe`) y el nuevo sistema (SPENVIS 5, contrato ESTEC) está en desarrollo; las rutas históricas de datos (`/spenvis/help/data/ap8/ap8min.dat` y variantes) devuelven 404 y `help.php`/`models.php` no enlazan los ficheros.
+- NASA OMNIWeb: sin enlaces directos a datos AP8/AE8 en la portada (solo ModelWeb/CCMC).
+- - NASA CCMC (ModelWeb): la página de modelos no enlaza ficheros de datos AP8/AE8 descargables (solo formularios de ejecución web).
+- Conclusión: los coeficientes AP8/AE8 permanecen EXTERNOS por diseño (interfaz de la capa 48 lista para consumir tablas suministradas con procedencia); no se embeben datos de terceros sin fuente oficial descargable ni se inventan coeficientes.
+## Vigesimosegunda ronda (2026-12-11): primer par QP+AK oficial ISRO localizado (ICRB 02(EMC):2025), sin coincidencias de alcance pendiente
+
+Las páginas detalle de ISRO Careers enlazan por fin el par completo del
+examen Scientist/Engineer SC 2025 (escrito 26-10-2025, post codes BE001/
+BE001A Electronics y BE002 Mechanical):
+
+- QP Set A Electronics (44 pp., bilingüe):
+  `.../2026/August/ELECTRONICS_2025_27082026.pdf`, SHA256
+  `bdde70d65b135cebfa48548d382387e385e83f828bc3823cf748a928f6fbb50e`.
+- Clave final revisada Electronics (tras objeciones, 15-05-2026), SHA256
+  `16871c420a5a30ee396dc0b06977128dc5dedb0b76664475f13161c2bc85841b`.
+- QP Mechanical 2025, SHA256
+  `107464091bc78802ec50e6c3cdfc3cdcaa9e6876b1d70c4a0042b32af80e9343`;
+  clave revisada, SHA256
+  `50ca07b06084cd455eab0286b56c0b534ab5deee6f9e08801f08d869c3a8c000`.
+
+Candidatas contrastadas (enunciado completo + clave cruzada), ninguna
+promociona un pendiente por alcance exacto:
+
+- **Electronics Q22** (Friis con área efectiva 10 m² a 40000 km, 2 W,
+  17 dBi): la clave revisada da (c) −133 dBW, que coincide con
+  P_r = P_t·G_t·A_e/(4πd²). Pero es un solo paso de potencia recibida, sin
+  BW/T/BER/tasa: no cubre el presupuesto completo de EN-05, y el motor no
+  tiene función directa P_r(EIRP, A_e, d) sin frecuencia (que el enunciado
+  no da). Se anota para EN-01 (ya OFICIAL), no promociona EN-05.
+- **Electronics Q57** (Shannon, 3 kHz, SNR 30 dB): clave (a) ~30 kbps,
+  coherente con 29,9 kbps del motor. Es capacidad directa —ya OFICIAL en
+  PH-02— y no la inversa por eficiencia de PH-02c.
+- **Mechanical Q17** (inversión de Tsiolkovsky: Δv=2 km/s en 50 s con
+  ṁ=100 kg/s desde 10000 kg): clave (a) 2886 m/s. AM-17 es
+  `launch_budget` (velocidad orbital ± rotación del sitio + pérdidas
+  dadas), que este enunciado ideal no ejercita.
+- **Mechanical Q31** (altura máxima y tiempo del booster separado):
+  clave (d) 3,125 km y 45 s. Cinemática de coast sin Δv ni pérdidas de
+  giro: no es AM-17 ni AS-25.
+
+**0 promociones.** El par ISRO queda como fuente oficial localizada y
+minada para estos alcances; se reutilizará en rondas futuras si aparecen
+preguntas de presupuesto completo.
+## Vigesimotercera ronda (2026-12-11): papers ICRB 2023 enlazados en 2026, sin clave ni preguntas de alcance
+
+Descargados los QP 2023 enlazados como previos en la página ICRB 2026:
+
+- Electronics 2023 Set A (37 pp.): `Electronics_2023_merge_27082026.pdf`,
+  SHA256 `98d62aa3da6af260974102f8d4b5090fa451e35f0350210f77bac20e872c7d85`.
+  Barrido completo: sin preguntas de enlace/BER/Shannon/satélite; el único
+  hit es conceptual de guía de ondas (Q35).
+- Mechanical 2023 Set A (53 pp.): `Mechanical_2023_27082026.pdf`, SHA256
+  `2e96e910d901b8da4806c2808a0529eac22452b0cbf9cf43fc592b59f573d95d`.
+  Único hit aeroespacial: Q64, rigidez de muelles para separación de un
+  satélite de 100 kg desde una etapa de 900 kg (energía/momento de
+  separación), sin ítem pendiente de ese alcance (no es AM-17 ni AS-25) y
+  sin Δv de lanzamiento.
+
+Ninguno de los dos PDF incluye clave (0 menciones a «answer key»; terminan
+en hojas de borrador), y la página del anuncio ICRB 2023 ya no está
+enlazada desde Careers de ISRO (solo constan las de 2025/2026: Recruitment9
+y 11–13), así que su clave no es localizable en fuente primaria viva.
+Sin par enunciado+clave no hay caso regla 11: **0 promociones**.
+## Vigesimocuarta ronda (2026-12-11): segundo barrido con sinónimos sobre los extractos oficiales, sin coincidencias nuevas
+
+Barrido de los 32 extractos de texto oficiales ya descargados (GATE
+2019/2021/2022/2023/2024/2025/2026, papers y claves) con sinónimos
+ampliados: inclination change, orbital maneuver, rendezvous, circular/
+escape velocity, orbital period, geostationary, molniya, sun-synchronous,
+polar/parking orbit, free space path loss, noise figure, figure of merit,
+carrier-to-noise, link margin, minimum delta, optimal split, delta-v.
+
+Únicos aciertos: GATE 2023 AE Q62 (velocidad de escape) y Q63 (altitud de
+órbita circular de 90 min), ya incorporados como casos OFICIAL en su ronda,
+y GATE 2024 AE Q26 (geostacionaria conceptual, sin cálculo). Sin hits para
+AM-16, EN-05/EN-10, PH-01/PH-02c en ninguna de las dos pasadas de palabras
+clave. **0 promociones**; el minado de los archivos oficiales vivos queda
+agotado también por sinónimos.
+## Vigesimoquinta ronda (2026-12-11): sets GATE 2024 en el portal vivo (solo los ya minados) y resto de portales muertos
+
+- GATE 2024 (`gate2024.iisc.ac.in`, vivo): su página maestra no enlaza los
+  papers directamente, pero la API pública de WordPress del propio portal
+  (`wp-json/wp/v2/media`) confirma que los únicos ficheros AE/EC subidos
+  son `AE24S5.pdf` y `EC24S7.pdf` —exactamente los ya minados en rondas
+  previas—. Los demás códigos de set (S1–S4, S6, S8) son barajados de las
+  mismas preguntas, no papers nuevos.
+- GATE 2023 y GATE 2022: portales con DNS muerto (comprobado de nuevo) y
+  sin capturas en Wayback (ronda 21), así que ni siquiera el segundo
+  turno EC de esos años es recuperable desde fuente primaria.
+- **0 promociones.** Con esto queda agotado también el archivo vivo de
+  sets GATE: no hay ningún paper oficial con clave no minado accesible.
+## Vigesimosexta ronda (2026-12-11): GATE 2027 aún no celebrado y pre-2021 sin resucitar
+
+- `gate2027.iitm.ac.in` está vivo (IIT Madras), pero a fecha de sesión
+  (diciembre de 2026) solo publica convocatoria, temario y patrón: el
+  examen es en febrero de 2027 y no hay QP/AK que minar todavía. Queda
+  como fuente fechada: re-minar tras su publicación oficial.
+- Recomprobados hoy los DNS de `gate2020.iitd`, `gate2019.iitm`,
+  `gate2018.iitg`, `gate2017.iitr`, `gate2015.iitk`, `gate2014.iitkgp` y
+  `gate2013.iitb`: todos siguen sin resolver.
+- ICRB:03(EMC):2026 (página detalle 13) sigue sin enlazar QP ni AK de
+  2026 siete días después de las listas de diciembre ya revisadas.
+- **0 promociones.** Sin una fuente oficial nueva con par completo
+  (o una aportada por el titular), los 65 pendientes no pueden cambiar
+  de estado sin inventar evidencia.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

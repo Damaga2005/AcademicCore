@@ -1,5 +1,98 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: cierre total de la rama aero/cert-a04-a07 (55ª capa)
+
+- Último commit de la rama antes de su integración en `main` vía PR/merge: auditoría de cierre de lo empezado (oleadas 0–2 y sus límites escritos por requisito).
+- Abierto y documentado, sin cambios: certificación de 65 ítems (sin fuente oficial con par completo en 26 rondas), coeficientes AP8/AE8 externos (interfaz lista), workbench 3D completo con texturas (wireframe entregado) y CI de GitHub bloqueada por billing de la cuenta.
+
+## 2026-12-11 — AerospaceLab: ronda 26, GATE 2027 aún futuro (54ª capa)
+
+- GATE 2027 vivo solo con convocatoria/temario (examen feb-2027); pre-2021 recomprobado sin DNS; ICRB 2026 sin QP/AK nuevos. Detalle en BUSQUEDA.
+- 0 promociones y bloqueo declarado: sin fuente oficial con par completo (futura o aportada por el titular) no hay promociones posibles. NO CERTIFICADO (14 + 51).
+
+## 2026-12-11 — AerospaceLab: ronda 25, sets GATE 2024 ya minados (53ª capa)
+
+- Verificación vía API del portal GATE 2024 vivo: solo existen AE24S5/EC24S7 (ya minados); resto de sets = barajado del mismo paper. GATE 2023/2022 sin DNS ni Wayback.
+- 0 promociones; NO CERTIFICADO (14 + 51). Sin cambios de motor en esta capa.
+
+## 2026-12-11 — AerospaceLab: globo con sombreado día/noche y ronda 24 sin coincidencias (52ª capa)
+
+- Globo: sombreado nocturno por muestreo contra el Sol real y flecha solar en el wireframe ortográfico interactivo.
+- Barrido por sinónimos sobre extractos oficiales GATE: sin coincidencias nuevas para los pendientes (solo casos 2023 ya incorporados). 0 promociones; NO CERTIFICADO (14 + 51).
+
+## 2026-12-11 — AerospaceLab: ronda 23, papers ICRB 2023 sin clave ni alcance (51ª capa)
+
+- Minados los QP ICRB 2023 (Electronics/Mechanical) enlazados en 2026: sin clave incorporada, sin preguntas de enlace/BER/orbita en Electronics y solo Q64 de separación por muelles en Mechanical (fuera de alcance).
+- La página del anuncio 2023 ya no está enlazada desde Careers: clave no localizable. 0 promociones; NO CERTIFICADO (14 + 51).
+
+## 2026-12-11 — AerospaceLab: ronda 22, par ISRO ICRB 2025 localizado sin promociones (50ª capa)
+
+- Primer par QP+AK oficial no-GATE localizado (ISRO Scientist/Engineer SC 2025, Electronics/Mechanical, con SHA256), minado contra EN-05/EN-10/PH-01/PH-02c/AM-16/AM-17: Q22/Q57/Q17/Q31 verificadas contra clave pero fuera del alcance pendiente exacto.
+- 0 promociones regla 11; inventarios intactos (NO CERTIFICADO, 14 + 51).
+
+## 2026-12-11 — AerospaceLab: globo con huella y terminador; AP8/AE8 externos documentados (49ª capa)
+
+- Globo: huella de cobertura y terminador solar (dirección real de `ground.sun_position`) sobre el wireframe ortográfico interactivo.
+- AP8/AE8: descarga oficial intentada en SPENVIS/OMNI/CCMC sin fichero enlazado; coeficientes externos declarados (interfaz por tablas de la capa 48 lista para consumirlos con procedencia).
+- 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
+## 2026-12-11 — AerospaceLab: interfaz AP8/AE8 por tablas y globo 3D interactivo (48ª capa)
+
+- `trapped_dose_from_spectrum_table`: dosis atrapada desde tablas suministradas (interpolación log-log, sin extrapolar ni inventar coeficientes AP8/AE8), con solver en UI y test de ley de potencias.
+- Globo 3D interactivo: arrastre con topes y trayectoria SGP4 tomada del resultado seleccionado en el panel.
+- Ronda 20 negativa: CSIR-NET publica clave sin cuestionarios; URSC solo clave Industrial sin QP. 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
+## 2026-12-11 — AerospaceLab: ronda 19 de espejos GATE e ISRO central, sin promociones (47ª capa)
+
+- Espejos pre-2021 y Wayback sin capturas; GATE 2016 con 403. SAC solo claves de puestos de idioma; VSSC-330 publica clave sin cuestionario enlazado; ICRB/EMC sin par QP+AK en VSSC.
+- 0 incorporaciones regla 11; inventarios intactos (NO CERTIFICADO, 14 + 51).
+
+## 2026-12-11 — AerospaceLab: ronda 18 de caza oficial sin promociones (46ª capa)
+
+- Barrido sistemático de los papers/claves GATE oficiales 2019/2021–2026 descargados contra los alcances pendientes: sin coincidencias nuevas exactas; GATE 2017/2015/2013 confirman DNS muerto.
+- 0 incorporaciones regla 11 y 0 promociones; inventarios intactos (NO CERTIFICADO, 14 + 51).
+
+## 2026-12-11 — AerospaceLab: red EPS detallada, FMEA tabular y globo mínimo (45ª capa)
+
+- Red de distribución EPS (`eps_distribution_network`): convertidores por carga, arnés I²R y margen de fuente, con oráculo de fracciones.
+- FMEA tabular con RPN y críticos por umbral (`fmea_table`, `fmea_critical_items`), escalas como datos del usuario.
+- Globo wireframe ortográfico giratorio con trayectoria SGP4 en el panel avanzado (pestaña «Globo 3D»), solvers EPS/FMEA cableados.
+- Sin promociones oficiales nuevas (ESE 2026 tampoco publica clave); puertas NO CERTIFICADO (14 + 51).
+
+## 2026-12-11 — AerospaceLab: ronda 17 de fuentes oficiales, sin promociones (44ª capa)
+
+- Búsqueda sobre los 36 SIN_CASO_OFICIAL: GATE 2020/2018 (DNS muerto), ISRO centros (papers sin claves), UPSC-ESE (papers escaneados sin clave oficial ESE) y JPL DESCANSO (tablas no transcribibles sin derivar entradas). Detalle con SHA256 en la ronda 17 del registro de búsqueda.
+- 0 incorporaciones regla 11 y 0 promociones: inventarios intactos (puertas NO CERTIFICADO, 14 + 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: EKF de actitud, historial persistente y reclasificación de pendientes (43ª capa)
+
+- MEKF de cuaternión+sesgo en el bucle GNC (`attitude_ekf_closed_loop_simulation`): controla sobre la estimación, no sobre el estado verdadero; tests con/sin medidas de actitud.
+- Historial persistente JSONL del panel aeroespacial avanzado (directorio de datos de la app), legible entre instancias.
+- Anexo formal de los 65 pendientes de certificación con categoría de bloqueo y siguiente acción (`AEROSPACE_PENDIENTES_RECLASIFICACION.md`, generado por herramienta con test). Sin cambios de estado: puertas NO CERTIFICADO (14 + 51).
+
+## 2026-12-11 — AerospaceLab: cierre de las Oleadas 1 y 2 (42ª capa)
+
+- Oleada 2: kernels `spacecraft_systems.py` — ADCS bucle cerrado, EPS por órbita, red térmica nodal, modos FEM de viga (error <0,03 % vs analítico), fiabilidad/FTA, entorno como datos y bisagra con latch; validados con oráculos independientes en tests.
+- Oleada 1: pestaña «Misión y sistemas» (13 solvers), Workbench inicial por filas de presupuesto e informe de misión reproducible exportable (`mission_report_from_budgets`).
+- Reconciliación: 10 requisitos AE pasan a IMPLEMENTADO (básico) con límites explícitos; AE-UI-001 sigue PARCIAL (sin 3D). Puertas sin cambios (14 y 51 pendientes); oleadas 3–6 abiertas.
+
+## 2026-12-11 — AerospaceLab: cierre de la Oleada 0 (41ª capa)
+
+- Modelo común de misión (`system_model.py`, AE-SYS-001…004): contratos fail-closed de marco/tiempo/unidades/procedencia y rollup integrado de presupuestos.
+- Matriz requisito–evidencia machine-readable (`AEROSPACE_SPEC_MATRIX.json` generada por `tools/aero_spec_matrix.py`, 35 requisitos con SHA256 de artefactos) y test de reproducibilidad.
+- Cierre de Oleada 0 documentado con estado por commit y sin CI remota disponible por billing de GitHub (run 48876883247, jobs no arrancados). Puertas sin cambios (14 y 51 pendientes); oleadas 1–6 abiertas.
+
+## 2026-12-11 — AerospaceLab: OD secuencial EKF de rangos (40ª capa)
+
+- 'sequential_range_orbit_determination': EKF escalar de rangos (Kepler+STM FD, Joseph, Q opcional) validado contra verdad analítica inclinada y contra el batch OD (0,073 m en epoch 0). AE-ORB-004 → IMPLEMENTADO (ORACULO) para rango secuencial.
+- Solver 'seq_od' en Órbita avanzada de la UI. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+## 2026-12-11 — AerospaceLab: Monte Carlo orbital, CR3BP y reconciliación Oleada 0 (39ª capa)
+
+- 'monte_carlo_orbital_propagation' (float, semilla determinista, Cholesky de covarianza) contra propagación Kepler Decimal con covarianza cero; 'cr3bp_collinear_points'/'cr3bp_propagate' con Jacobi como invariante (Tierra-Luna L1/L2/L3 a 1e-4).
+- Anexo AEROSPACE_SPEC_RECONCILIACION (Oleada 0): mapa AE-* de §9.30 y cierre real de L1-L30 tras las capas 1-38.
+- Specs en Órbita avanzada de la UI. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — Circuitos: sensibilidad del diodo con `Ikf`, `Isr` y la cola inversa
 
 - Qué cambia: `solve_dc_sensitivity` rechazaba (fallo cerrado) los diodos con `Ikf` o `Isr`, y los puntos en la cola inversa de ngspice (`RevTail`). Como todo diodo importado lleva `RevTail`, la sensibilidad de un diodo importado en inversa fallaba siempre. Ahora las derivadas parciales `dI/dp` de esas ramas son analíticas (`sensitivity._shockley_partial`).

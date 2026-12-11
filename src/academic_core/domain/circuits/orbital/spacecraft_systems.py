@@ -1,0 +1,1254 @@
+# SPDX-License-Identifier: MIT
+"""Sistemas de nave (Oleada 2): GNC bucle cerrado, EPS, térmico, modos, fiabilidad, entorno.
+
+Kernels de diseño preliminar con hipótesis declaradas en cada docstring:
+
+* GNC en float (declarado): cuerpo rígido con momentos principales, PD con
+  saturación de par/momento de rueda y gyro con sesgo/ruido; el conocimiento
+  de actitud para el control es ideal (la estimación completa es trabajo
+  futuro, no se declara aquí).
+* EPS en Decimal: balance de energía por órbita (sol/eclipse) con eficiencias
+  de carga/descarga y límites de capacidad/DoD como datos.
+* Térmico en Decimal: red nodal de capacidades concentradas con enlaces
+  conductores y fronteras a temperatura fija (datos); transitorio RK4 y
+  estacionario por sistema lineal.
+* Modos FEM de viga en float (declarado): matrices consistentes de
+  Euler-Bernoulli y problema generalizado de autovalores resuelto por
+  Cholesky + Jacobi propio (sin dependencias nuevas).
+* Fiabilidad: RBD serie/paralelo exponencial y árbol de fallos (conjuntos
+  de corte mínimos y probabilidad exacta por enumeración, eventos pequeños).
+* Entorno (AE-ENV-001, modelos como datos): dosis desde un espectro de
+  fluencia y factores de dosis dados; presión de viento solar. Sin tablas
+  AP8/AE8 embebidas: lo que no está como dato no se inventa.
+* Mecanismo: bisagra de despliegue 1-GDL con muelle/amortiguador y latch.
+
+Todo ORACULO de diseño: no cambia las puertas de certificación A-01…A-07.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+import random
+from dataclasses import dataclass
+from decimal import Decimal
+
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import make_context
+
+SPACECRAFT_SYSTEMS_VERSION = "ae-spacecraft-systems/1"
+_MP_KG = Decimal("1.67262192369E-27")
+
+
+def _fail(status: ControlStatus, message: str) -> ControlError:
+    return ControlError(status, message)
+
+
+def _dec(value: object, label: str) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
+        raise _fail(ControlStatus.INVALID, f"{label}: se espera Decimal o int")
+    v = Decimal(value)
+    if not v.is_finite():
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser finito")
+    return v
+
+
+def _pos(value: object, label: str) -> Decimal:
+    v = _dec(value, label)
+    if v <= 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser > 0")
+    return v
+
+
+def _nonneg(value: object, label: str) -> Decimal:
+    v = _dec(value, label)
+    if v < 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser >= 0")
+    return v
+
+
+def _f(value: object, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int, float)):
+        raise _fail(ControlStatus.INVALID, f"{label}: se espera número")
+    v = float(value)
+    if not math.isfinite(v):
+        raise _fail(ControlStatus.INVALID, f"{label}: debe ser finito")
+    return v
+
+
+def _vec3f(value: object, label: str) -> tuple:
+    try:
+        out = tuple(_f(v, label) for v in value)
+    except TypeError:
+        raise _fail(ControlStatus.INVALID, f"{label}: vector de 3 componentes")
+    if len(out) != 3:
+        raise _fail(ControlStatus.INVALID, f"{label}: vector de 3 componentes")
+    return out
+
+
+def _steps(duration: float, step: float, label: str) -> tuple:
+    if duration < 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: duración >= 0")
+    if step <= 0:
+        raise _fail(ControlStatus.INVALID, f"{label}: paso > 0")
+    n = int(math.ceil(duration / step)) if duration > 0 else 0
+    if n > 2_000_000:
+        raise _fail(ControlStatus.UNSUPPORTED, f"{label}: demasiados pasos")
+    return n, (duration / n if n else 0.0)
+
+
+# --- GNC en bucle cerrado (float declarado) -------------------------------------
+
+def _q_mul(a, b):
+    aw, ax, ay, az = a
+    bw, bx, by, bz = b
+    return (aw * bw - ax * bx - ay * by - az * bz,
+            aw * bx + ax * bw + ay * bz - az * by,
+            aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw)
+
+
+def _q_conj(q):
+    return (q[0], -q[1], -q[2], -q[3])
+
+
+def _q_norm(q):
+    n = math.sqrt(sum(v * v for v in q))
+    if n == 0:
+        raise _fail(ControlStatus.INVALID, "cuaternión nulo")
+    return tuple(v / n for v in q)
+
+
+def _pointing_error_rad(q, q_target) -> float:
+    err = _q_mul(_q_conj(q_target), q)
+    return 2.0 * math.acos(min(1.0, abs(err[0])))
+
+
+@dataclass(frozen=True)
+class AttitudeClosedLoopResult:
+    final_quaternion_wxyz: tuple
+    final_angular_velocity_rad_s: tuple
+    final_wheel_momentum_nms: tuple
+    initial_pointing_error_rad: float
+    final_pointing_error_rad: float
+    max_applied_torque_n_m: float
+    saturated_steps: int
+    steps: int
+
+
+def attitude_closed_loop_simulation(*, initial_quaternion_wxyz: tuple,
+                                    initial_angular_velocity_rad_s: tuple,
+                                    target_quaternion_wxyz: tuple,
+                                    principal_moments_kg_m2: tuple,
+                                    duration_s: object, step_s: object,
+                                    kp_n_m_rad: object, kd_n_m_s_rad: object,
+                                    wheel_torque_max_n_m: object,
+                                    wheel_momentum_capacity_nms: object,
+                                    gyro_bias_rad_s: tuple = (0, 0, 0),
+                                    gyro_noise_std_rad_s: object = 0,
+                                    external_torque_n_m: tuple = (0, 0, 0),
+                                    seed: int = 0) -> AttitudeClosedLoopResult:
+    """Simulación ADCS básica: cuerpo rígido (momentos principales), PD hacia el
+    cuaternión objetivo con par saturado por rueda y capacidad de momento, y
+    gyro con sesgo + ruido determinista (semilla) en el término derivativo.
+    El conocimiento de actitud es ideal (declarado). RK4 en float."""
+    q = _q_norm(tuple(_f(v, "q") for v in initial_quaternion_wxyz))
+    if len(q) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión de 4 componentes")
+    q_tgt = _q_norm(tuple(_f(v, "q objetivo") for v in target_quaternion_wxyz))
+    if len(q_tgt) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión objetivo de 4 componentes")
+    omega = list(_vec3f(initial_angular_velocity_rad_s, "ω inicial"))
+    inertia = _vec3f(principal_moments_kg_m2, "momentos principales")
+    if any(v <= 0 for v in inertia):
+        raise _fail(ControlStatus.INVALID, "momentos principales > 0")
+    bias = _vec3f(gyro_bias_rad_s, "sesgo de gyro")
+    tau_ext = _vec3f(external_torque_n_m, "par exterior")
+    duration = _f(duration_s, "duración")
+    step = _f(step_s, "paso")
+    kp, kd = _f(kp_n_m_rad, "kp"), _f(kd_n_m_s_rad, "kd")
+    if kp < 0 or kd < 0:
+        raise _fail(ControlStatus.INVALID, "ganancias PD >= 0")
+    tau_max = _f(wheel_torque_max_n_m, "par máximo de rueda")
+    mom_cap = _f(wheel_momentum_capacity_nms, "capacidad de momento")
+    noise_std = _f(gyro_noise_std_rad_s, "σ de gyro")
+    if tau_max <= 0 or mom_cap <= 0 or noise_std < 0:
+        raise _fail(ControlStatus.INVALID, "límites de rueda > 0 y σ >= 0")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    n_steps, h = _steps(duration, step, "ADCS")
+    rng = random.Random(seed)
+    wheel_h = [0.0, 0.0, 0.0]
+    err0 = _pointing_error_rad(q, q_tgt)
+    max_torque = 0.0
+    saturated = 0
+
+    def control_torque(qs, ws, meas_offset, hh):
+        qerr = _q_mul(_q_conj(q_tgt), qs)
+        sign = 1.0 if qerr[0] >= 0 else -1.0
+        e_vec = tuple(2.0 * sign * qerr[i] for i in (1, 2, 3))
+        w_meas = tuple(ws[i] + bias[i] + meas_offset[i] for i in range(3))
+        tau = []
+        sat = False
+        for i in range(3):
+            cmd = -kp * e_vec[i] - kd * w_meas[i]
+            applied = max(-tau_max, min(tau_max, cmd))
+            if applied != cmd:
+                sat = True
+            if hh > 0:
+                h_new = wheel_h[i] - applied * hh
+                if h_new > mom_cap:
+                    applied = (wheel_h[i] - mom_cap) / hh
+                    sat = True
+                elif h_new < -mom_cap:
+                    applied = (wheel_h[i] + mom_cap) / hh
+                    sat = True
+            tau.append(applied)
+        return tuple(tau), sat
+
+    def deriv(state, meas_offset, hh):
+        qs, ws = state[:4], state[4:7]
+        tau, _sat = control_torque(qs, ws, meas_offset, hh)
+        qd = tuple(0.5 * v for v in _q_mul(qs, (0.0, ws[0], ws[1], ws[2])))
+        iw = (inertia[0] * ws[0], inertia[1] * ws[1], inertia[2] * ws[2])
+        cross = (ws[1] * iw[2] - ws[2] * iw[1],
+                 ws[2] * iw[0] - ws[0] * iw[2],
+                 ws[0] * iw[1] - ws[1] * iw[0])
+        wd = tuple((tau[i] + tau_ext[i] - cross[i]) / inertia[i] for i in range(3))
+        return list(qd) + list(wd)
+
+    state = list(q) + omega
+    for _ in range(n_steps):
+        meas_offset = tuple(rng.gauss(0.0, noise_std) for _ in range(3)) if noise_std > 0 else (0.0, 0.0, 0.0)
+        _tau0, sat0 = control_torque(tuple(state[:4]), tuple(state[4:7]), meas_offset, h)
+        tau_first, _ = control_torque(tuple(state[:4]), tuple(state[4:7]), meas_offset, h)
+        max_torque = max(max_torque, max(abs(v) for v in tau_first))
+        if sat0:
+            saturated += 1
+        k1 = deriv(state, meas_offset, h)
+        s2 = [state[i] + 0.5 * h * k1[i] for i in range(7)]
+        k2 = deriv(s2, meas_offset, h)
+        s3 = [state[i] + 0.5 * h * k2[i] for i in range(7)]
+        k3 = deriv(s3, meas_offset, h)
+        s4 = [state[i] + h * k3[i] for i in range(7)]
+        k4 = deriv(s4, meas_offset, h)
+        state = [state[i] + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0 for i in range(7)]
+        state[:4] = list(_q_norm(tuple(state[:4])))
+        for i in range(3):
+            wheel_h[i] -= tau_first[i] * h
+    q_final = _q_norm(tuple(state[:4]))
+    return AttitudeClosedLoopResult(
+        q_final, tuple(state[4:7]), tuple(wheel_h), err0,
+        _pointing_error_rad(q_final, q_tgt), max_torque, saturated, n_steps)
+
+
+# --- EPS: perfil de potencia por órbita (Decimal) ------------------------------
+
+@dataclass(frozen=True)
+class EpsOrbitProfileResult:
+    initial_soc: Decimal
+    final_soc: Decimal
+    min_soc: Decimal
+    max_soc: Decimal
+    usable_capacity_wh: Decimal
+    total_charged_wh: Decimal
+    total_discharged_wh: Decimal
+    orbits: int
+    feasible: bool
+
+
+def eps_orbit_power_profile(*, orbital_period_s: object, eclipse_duration_s: object,
+                            solar_array_power_w: object, load_sun_w: object,
+                            load_eclipse_w: object, battery_capacity_ah: object,
+                            bus_voltage_v: object, depth_of_discharge_limit: object,
+                            charge_efficiency: object, discharge_efficiency: object,
+                            num_orbits: int, initial_soc: object) -> EpsOrbitProfileResult:
+    """Balance orbital EPS: el array sirve las cargas en sol con el excedente
+    cargando la batería (eficiencia de carga) y los déficits (sol o eclipse)
+    descargan con eficiencia de descarga. Energía no almacenada por falta de
+    capacidad se curta; el SOC nunca sale de [0, 1]. ``feasible`` exige
+    SOC_min >= 1 − DoD en todo el horizonte."""
+    period = _pos(orbital_period_s, "periodo orbital")
+    t_ecl = _nonneg(eclipse_duration_s, "duración de eclipse")
+    if t_ecl > period:
+        raise _fail(ControlStatus.INVALID, "el eclipse no puede superar el periodo")
+    p_array = _nonneg(solar_array_power_w, "potencia de array")
+    load_sun = _nonneg(load_sun_w, "carga en sol")
+    load_ecl = _nonneg(load_eclipse_w, "carga en eclipse")
+    cap_ah = _pos(battery_capacity_ah, "capacidad (Ah)")
+    volts = _pos(bus_voltage_v, "tensión de bus")
+    dod = _dec(depth_of_discharge_limit, "DoD límite")
+    eff_c = _dec(charge_efficiency, "eficiencia de carga")
+    eff_d = _dec(discharge_efficiency, "eficiencia de descarga")
+    if not (0 < dod <= 1) or not (0 < eff_c <= 1) or not (0 < eff_d <= 1):
+        raise _fail(ControlStatus.INVALID, "DoD y eficiencias en (0, 1]")
+    if isinstance(num_orbits, bool) or not isinstance(num_orbits, int) or num_orbits < 1:
+        raise _fail(ControlStatus.INVALID, "num_orbits: entero >= 1")
+    soc0 = _dec(initial_soc, "SOC inicial")
+    if not (0 <= soc0 <= 1):
+        raise _fail(ControlStatus.INVALID, "SOC inicial en [0, 1]")
+    ctx = make_context()
+    cap_wh = ctx.multiply(ctx.multiply(cap_ah, volts), 1)
+    energy = ctx.multiply(soc0, cap_wh)
+    t_sun_h = ctx.divide(ctx.subtract(period, t_ecl), 3600)
+    t_ecl_h = ctx.divide(t_ecl, 3600)
+    charged = Decimal(0)
+    discharged = Decimal(0)
+    min_soc, max_soc = soc0, soc0
+
+    def apply(energy_in, net_w, hours):
+        net_wh = ctx.multiply(net_w, hours)
+        if net_wh >= 0:
+            add = ctx.multiply(net_wh, eff_c)
+            new = min(cap_wh, ctx.add(energy_in, add))
+            return new, ctx.subtract(new, energy_in), Decimal(0)
+        take = ctx.divide(ctx.minus(net_wh), eff_d)
+        new = max(Decimal(0), ctx.subtract(energy_in, take))
+        return new, Decimal(0), ctx.subtract(energy_in, new)
+
+    for _ in range(num_orbits):
+        energy, ch, dis = apply(energy, ctx.subtract(p_array, load_sun), t_sun_h)
+        charged = ctx.add(charged, ch)
+        discharged = ctx.add(discharged, dis)
+        soc = ctx.divide(energy, cap_wh)
+        min_soc, max_soc = min(min_soc, soc), max(max_soc, soc)
+        energy, ch, dis = apply(energy, ctx.minus(load_ecl), t_ecl_h)
+        charged = ctx.add(charged, ch)
+        discharged = ctx.add(discharged, dis)
+        soc = ctx.divide(energy, cap_wh)
+        min_soc, max_soc = min(min_soc, soc), max(max_soc, soc)
+    final_soc = ctx.divide(energy, cap_wh)
+    feasible = min_soc >= ctx.subtract(1, dod)
+    return EpsOrbitProfileResult(soc0, final_soc, min_soc, max_soc, cap_wh,
+                                 charged, discharged, num_orbits, feasible)
+
+
+# --- Red térmica nodal (Decimal) -------------------------------------------------
+
+def _thermal_links(links, n_nodes):
+    out = []
+    for i, j, g in links:
+        if isinstance(i, bool) or isinstance(j, bool) \
+                or not isinstance(i, int) or not isinstance(j, int):
+            raise _fail(ControlStatus.INVALID, "enlaces: índices enteros de nodo")
+        if not (0 <= i < n_nodes and 0 <= j < n_nodes) or i == j:
+            raise _fail(ControlStatus.INVALID, "enlaces: nodo fuera de rango o autorreferencia")
+        out.append((i, j, _pos(g, "conductancia")))
+    return out
+
+
+def _thermal_boundaries(boundaries, n_nodes):
+    out = []
+    for node, g, t_fixed in boundaries:
+        if isinstance(node, bool) or not isinstance(node, int) or not (0 <= node < n_nodes):
+            raise _fail(ControlStatus.INVALID, "fronteras: nodo fuera de rango")
+        out.append((node, _pos(g, "conductancia de frontera"), _dec(t_fixed, "T frontera")))
+    return out
+
+
+@dataclass(frozen=True)
+class ThermalNetworkResult:
+    final_temperatures_k: tuple
+    steps: int
+
+
+def thermal_node_network_transient(*, node_heat_capacities_j_k: tuple, links: tuple,
+                                   boundaries: tuple, external_power_w: tuple,
+                                   temperatures0_k: tuple, duration_s: object,
+                                   step_s: object) -> ThermalNetworkResult:
+    """Transitorio de red térmica de nodos concentrados: cada nodo intercambia
+    por conducción con sus vecinos y con fronteras a T fija, más potencia
+    externa constante por nodo. RK4 Decimal con el paso dado (capacidad como
+    dato; la estabilidad exige paso acorde a C/g, no se adapta solo)."""
+    caps = [_pos(c, "capacidad térmica") for c in node_heat_capacities_j_k]
+    n = len(caps)
+    if n == 0:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un nodo")
+    ext = [_dec(p, "potencia externa") for p in external_power_w]
+    temps = [_dec(t, "temperatura inicial") for t in temperatures0_k]
+    if len(ext) != n or len(temps) != n:
+        raise _fail(ControlStatus.INVALID, "una potencia y una T0 por nodo")
+    lk = _thermal_links(links, n)
+    bd = _thermal_boundaries(boundaries, n)
+    duration = _dec(duration_s, "duración")
+    if duration < 0:
+        raise _fail(ControlStatus.INVALID, "duración >= 0")
+    step = _pos(step_s, "paso")
+    ctx = make_context()
+    n_steps = int(ctx.divide(duration, step).to_integral_value(rounding="ROUND_CEILING")) \
+        if duration > 0 else 0
+    if n_steps > 200_000:
+        raise _fail(ControlStatus.UNSUPPORTED, "demasiados pasos térmicos")
+    h = ctx.divide(duration, n_steps) if n_steps else Decimal(0)
+
+    def deriv(state):
+        out = []
+        for i in range(n):
+            q = ext[i]
+            for a, b, g in lk:
+                if a == i:
+                    q = ctx.add(q, ctx.multiply(g, ctx.subtract(state[b], state[a])))
+                elif b == i:
+                    q = ctx.add(q, ctx.multiply(g, ctx.subtract(state[a], state[b])))
+            for node, g, t_fixed in bd:
+                if node == i:
+                    q = ctx.add(q, ctx.multiply(g, ctx.subtract(t_fixed, state[i])))
+            out.append(ctx.divide(q, caps[i]))
+        return out
+
+    state = list(temps)
+    for _ in range(n_steps):
+        k1 = deriv(state)
+        s2 = [ctx.add(state[i], ctx.multiply(ctx.divide(h, 2), k1[i])) for i in range(n)]
+        k2 = deriv(s2)
+        s3 = [ctx.add(state[i], ctx.multiply(ctx.divide(h, 2), k2[i])) for i in range(n)]
+        k3 = deriv(s3)
+        s4 = [ctx.add(state[i], ctx.multiply(h, k3[i])) for i in range(n)]
+        k4 = deriv(s4)
+        state = [ctx.add(state[i], ctx.multiply(
+            ctx.divide(ctx.add(ctx.add(k1[i], ctx.multiply(2, k2[i])),
+                               ctx.add(ctx.multiply(2, k3[i]), k4[i])), 6), h))
+            for i in range(n)]
+    return ThermalNetworkResult(tuple(state), n_steps)
+
+
+@dataclass(frozen=True)
+class ThermalSteadyResult:
+    temperatures_k: tuple
+
+
+def _solve_decimal(matrix, rhs):
+    ctx = make_context()
+    n = len(rhs)
+    aug = [list(matrix[i]) + [rhs[i]] for i in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: ctx.abs(aug[r][col]))
+        if aug[piv][col] == 0:
+            raise _fail(ControlStatus.UNSUPPORTED, "sistema térmico singular (sin referencia a frontera)")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pv = aug[col][col]
+        aug[col] = [ctx.divide(v, pv) for v in aug[col]]
+        for row in range(n):
+            if row != col and aug[row][col] != 0:
+                factor = aug[row][col]
+                aug[row] = [ctx.subtract(aug[row][j], ctx.multiply(factor, aug[col][j]))
+                            for j in range(n + 1)]
+    return [aug[i][n] for i in range(n)]
+
+
+def thermal_node_network_steady_state(*, num_nodes: int, links: tuple, boundaries: tuple,
+                                      external_power_w: tuple) -> ThermalSteadyResult:
+    """Estacionario de la red térmica: A·T = P + Σ g·T_frontera. Singular sin
+    ninguna frontera (la red flota): UNSUPPORTED, no se inventa referencia."""
+    if isinstance(num_nodes, bool) or not isinstance(num_nodes, int) or num_nodes < 1:
+        raise _fail(ControlStatus.INVALID, "num_nodes: entero >= 1")
+    n = num_nodes
+    ext = [_dec(p, "potencia externa") for p in external_power_w]
+    if len(ext) != n:
+        raise _fail(ControlStatus.INVALID, "una potencia externa por nodo")
+    lk = _thermal_links(links, n)
+    bd = _thermal_boundaries(boundaries, n)
+    ctx = make_context()
+    a_mat = [[Decimal(0)] * n for _ in range(n)]
+    rhs = list(ext)
+    for i, j, g in lk:
+        a_mat[i][i] = ctx.add(a_mat[i][i], g)
+        a_mat[j][j] = ctx.add(a_mat[j][j], g)
+        a_mat[i][j] = ctx.subtract(a_mat[i][j], g)
+        a_mat[j][i] = ctx.subtract(a_mat[j][i], g)
+    for node, g, t_fixed in bd:
+        a_mat[node][node] = ctx.add(a_mat[node][node], g)
+        rhs[node] = ctx.add(rhs[node], ctx.multiply(g, t_fixed))
+    return ThermalSteadyResult(tuple(_solve_decimal(a_mat, rhs)))
+
+
+# --- Modos propios FEM de viga (float declarado) ---------------------------------
+
+@dataclass(frozen=True)
+class FemModalResult:
+    frequencies_hz: tuple
+    angular_frequencies_rad_s: tuple
+    free_dofs: int
+
+
+def _chol_lower(mat):
+    n = len(mat)
+    low = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1):
+            s = mat[i][j] - sum(low[i][k] * low[j][k] for k in range(j))
+            if i == j:
+                if s <= 0:
+                    raise _fail(ControlStatus.UNSUPPORTED, "matriz de masa no definida positiva")
+                low[i][j] = math.sqrt(s)
+            else:
+                low[i][j] = s / low[j][j]
+    return low
+
+
+def _solve_lower(low, rhs):
+    n = len(low)
+    y = [0.0] * n
+    for i in range(n):
+        y[i] = (rhs[i] - sum(low[i][k] * y[k] for k in range(i))) / low[i][i]
+    return y
+
+
+def _jacobi_eigenvalues(mat):
+    n = len(mat)
+    a = [row[:] for row in mat]
+    for _ in range(100):
+        off = math.sqrt(sum(a[i][j] ** 2 for i in range(n) for j in range(n) if i != j))
+        if off < 1e-12 * (1.0 + max(abs(a[i][i]) for i in range(n))):
+            break
+        for p in range(n - 1):
+            for q in range(p + 1, n):
+                if a[p][q] == 0.0:
+                    continue
+                tau = (a[q][q] - a[p][p]) / (2.0 * a[p][q])
+                t = (1.0 if tau >= 0 else -1.0) / (abs(tau) + math.sqrt(1.0 + tau * tau))
+                c = 1.0 / math.sqrt(1.0 + t * t)
+                s = t * c
+                for k in range(n):
+                    akp, akq = a[k][p], a[k][q]
+                    a[k][p] = c * akp - s * akq
+                    a[k][q] = s * akp + c * akq
+                for k in range(n):
+                    apk, aqk = a[p][k], a[q][k]
+                    a[p][k] = c * apk - s * aqk
+                    a[q][k] = s * apk + c * aqk
+    return sorted(a[i][i] for i in range(n))
+
+
+def fem_beam_modal_frequencies(*, elements: tuple, supports: tuple,
+                               num_modes: int | None = None) -> FemModalResult:
+    """Frecuencias propias de viga Euler-Bernoulli FEM (float declarado):
+    elementos (E, I, ρA, L), apoyos (fix_v, fix_θ) por nodo, matriz de masa
+    consistente y autovalores generalizados por Cholesky + Jacobi propios."""
+    if not elements:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un elemento")
+    elems = []
+    for e in elements:
+        vals = tuple(_f(v, "elemento modal") for v in e)
+        if len(vals) != 4 or any(v <= 0 for v in vals):
+            raise _fail(ControlStatus.INVALID, "elementos (E, I, ρA, L) positivos")
+        elems.append(vals)
+    n_nodes = len(elems) + 1
+    if len(supports) != n_nodes:
+        raise _fail(ControlStatus.INVALID, "un apoyo por nodo")
+    fixed = []
+    for node, (fix_v, fix_t) in enumerate(supports):
+        if not isinstance(fix_v, bool) or not isinstance(fix_t, bool):
+            raise _fail(ControlStatus.INVALID, "apoyos: pares de booleanos (fix_v, fix_θ)")
+        if fix_v:
+            fixed.append(2 * node)
+        if fix_t:
+            fixed.append(2 * node + 1)
+    ndof = 2 * n_nodes
+    stiff = [[0.0] * ndof for _ in range(ndof)]
+    mass = [[0.0] * ndof for _ in range(ndof)]
+    for idx, (e_mod, inertia, rho_a, length) in enumerate(elems):
+        b = 0.5 * length
+        ei = e_mod * inertia
+        ke = [[12 * ei / length ** 3, 6 * ei / length ** 2, -12 * ei / length ** 3, 6 * ei / length ** 2],
+              [6 * ei / length ** 2, 4 * ei / length, -6 * ei / length ** 2, 2 * ei / length],
+              [-12 * ei / length ** 3, -6 * ei / length ** 2, 12 * ei / length ** 3, -6 * ei / length ** 2],
+              [6 * ei / length ** 2, 2 * ei / length, -6 * ei / length ** 2, 4 * ei / length]]
+        c0 = rho_a * length / 420.0
+        me = [[156, 22 * length, 54, -13 * length],
+              [22 * length, 4 * length ** 2, 13 * length, -3 * length ** 2],
+              [54, 13 * length, 156, -22 * length],
+              [-13 * length, -3 * length ** 2, -22 * length, 4 * length ** 2]]
+        dofs = (2 * idx, 2 * idx + 1, 2 * idx + 2, 2 * idx + 3)
+        for a in range(4):
+            for bb in range(4):
+                stiff[dofs[a]][dofs[bb]] += ke[a][bb]
+                mass[dofs[a]][dofs[bb]] += c0 * me[a][bb]
+        _ = b
+    free = [i for i in range(ndof) if i not in set(fixed)]
+    if not free:
+        raise _fail(ControlStatus.INVALID, "sin grados de libertad libres")
+    nf = len(free)
+    k_red = [[stiff[i][j] for j in free] for i in free]
+    m_red = [[mass[i][j] for j in free] for i in free]
+    low = _chol_lower(m_red)
+    # A = L^{-1} K L^{-T}: columnas resolviendo L Y = K, filas con L^T.
+    y_cols = [_solve_lower(low, [k_red[r][c] for r in range(nf)]) for c in range(nf)]
+    y_mat = [[y_cols[c][r] for c in range(nf)] for r in range(nf)]
+    # A = Y·L^{-T}: cada fila se resuelve con L (A^T = L^{-1}·Y^T).
+    a_mat = [_solve_lower(low, y_mat[r]) for r in range(nf)]
+    for i in range(nf):
+        for j in range(i + 1, nf):
+            v = 0.5 * (a_mat[i][j] + a_mat[j][i])
+            a_mat[i][j] = a_mat[j][i] = v
+    lambdas = _jacobi_eigenvalues(a_mat)
+    omegas = tuple(math.sqrt(max(lam, 0.0)) for lam in lambdas)
+    freqs = tuple(w / (2.0 * math.pi) for w in omegas)
+    if num_modes is not None:
+        if isinstance(num_modes, bool) or not isinstance(num_modes, int) or num_modes < 1:
+            raise _fail(ControlStatus.INVALID, "num_modes: entero >= 1")
+        omegas, freqs = omegas[:num_modes], freqs[:num_modes]
+    return FemModalResult(freqs, omegas, nf)
+
+
+# --- Fiabilidad: RBD y árbol de fallos -------------------------------------------
+
+@dataclass(frozen=True)
+class MissionReliabilityResult:
+    reliability: Decimal
+    component_reliabilities: tuple
+    mode: str
+
+
+def mission_reliability(*, failure_rates_per_hour: tuple, duration_h: object,
+                        mode: str) -> MissionReliabilityResult:
+    """Fiabilidad exponencial: R_i = exp(−λ_i·t); serie = ΠR_i, paralelo =
+    1−Π(1−R_i) (redundancia activa perfecta, eventos independientes)."""
+    if mode not in ("series", "parallel"):
+        raise _fail(ControlStatus.INVALID, "mode: 'series' o 'parallel'")
+    rates = [_nonneg(r, "tasa de fallo") for r in failure_rates_per_hour]
+    if not rates:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un componente")
+    t = _nonneg(duration_h, "duración")
+    ctx = make_context()
+    comps = []
+    for lam in rates:
+        comps.append(ctx.exp(ctx.minus(ctx.multiply(lam, t))))
+    if mode == "series":
+        rel = Decimal(1)
+        for c in comps:
+            rel = ctx.multiply(rel, c)
+    else:
+        prod = Decimal(1)
+        for c in comps:
+            prod = ctx.multiply(prod, ctx.subtract(1, c))
+        rel = ctx.subtract(1, prod)
+    return MissionReliabilityResult(rel, tuple(comps), mode)
+
+
+def _tree_events(tree, depth=0):
+    if depth > 32:
+        raise _fail(ControlStatus.INVALID, "árbol de fallos demasiado profundo")
+    if isinstance(tree, str):
+        if not tree.strip():
+            raise _fail(ControlStatus.INVALID, "evento básico vacío")
+        return {tree}
+    if isinstance(tree, (tuple, list)) and len(tree) >= 2 and tree[0] in ("AND", "OR"):
+        events = set()
+        for child in tree[1:]:
+            events |= _tree_events(child, depth + 1)
+        return events
+    raise _fail(ControlStatus.INVALID, "nodo de árbol no válido (hoja o AND/OR)")
+
+
+def _prune_minimal(sets):
+    ordered = sorted(sets, key=lambda s: (len(s), sorted(s)))
+    kept = []
+    for s in ordered:
+        if not any(k <= s for k in kept):
+            kept.append(s)
+    return kept
+
+
+def fault_tree_minimal_cut_sets(*, tree: tuple, max_events: int = 20,
+                                max_sets: int = 10000) -> tuple:
+    """Conjuntos de corte mínimos del árbol de fallos dado como tuplas
+    anidadas ("AND"/"OR" + hojas con nombre de evento). Enumeración exacta
+    con poda de superconjuntos; topes de trabajo fail-closed."""
+    events = _tree_events(tree)
+    if len(events) > max_events:
+        raise _fail(ControlStatus.UNSUPPORTED, "demasiados eventos básicos para enumerar")
+    if isinstance(max_sets, bool) or not isinstance(max_sets, int) or max_sets < 1:
+        raise _fail(ControlStatus.INVALID, "max_sets: entero >= 1")
+
+    def cuts(node):
+        if isinstance(node, str):
+            return [frozenset((node,))]
+        child_sets = [cuts(c) for c in node[1:]]
+        if node[0] == "OR":
+            merged = [s for cs in child_sets for s in cs]
+        else:
+            merged = [frozenset((s1 | s2)) for s1 in child_sets[0] for s2 in child_sets[1]]
+            for cs in child_sets[2:]:
+                merged = [frozenset((s1 | s2)) for s1 in merged for s2 in cs]
+                if len(merged) > max_sets:
+                    raise _fail(ControlStatus.UNSUPPORTED, "explosión combinatoria en el árbol")
+        if len(merged) > max_sets:
+            raise _fail(ControlStatus.UNSUPPORTED, "explosión combinatoria en el árbol")
+        return _prune_minimal(merged)
+
+    result = _prune_minimal(cuts(tree))
+    return tuple(tuple(sorted(s)) for s in sorted(result, key=lambda s: (len(s), sorted(s))))
+
+
+def fault_tree_top_probability(*, tree: tuple, event_probabilities: tuple) -> Decimal:
+    """Probabilidad exacta del evento tope (eventos independientes) por
+    enumeración de los 2^n subconjuntos (n <= 16)."""
+    events = sorted(_tree_events(tree))
+    if len(events) > 16:
+        raise _fail(ControlStatus.UNSUPPORTED, "demasiados eventos para enumerar (máx. 16)")
+    probs = {}
+    for name, p in event_probabilities:
+        if not isinstance(name, str) or name in probs:
+            raise _fail(ControlStatus.INVALID, "probabilidades: nombres únicos")
+        pv = _dec(p, "probabilidad")
+        if not (0 <= pv <= 1):
+            raise _fail(ControlStatus.INVALID, "probabilidades en [0, 1]")
+        probs[name] = pv
+    if set(probs) != set(events):
+        raise _fail(ControlStatus.INVALID, "una probabilidad por evento básico del árbol")
+    ctx = make_context()
+
+    def evaluate(node, failed):
+        if isinstance(node, str):
+            return node in failed
+        if node[0] == "AND":
+            return all(evaluate(c, failed) for c in node[1:])
+        return any(evaluate(c, failed) for c in node[1:])
+
+    total = Decimal(0)
+    for mask in range(1 << len(events)):
+        failed = {events[i] for i in range(len(events)) if mask & (1 << i)}
+        if not evaluate(tree, failed):
+            continue
+        term = Decimal(1)
+        for ev in events:
+            term = ctx.multiply(term, probs[ev] if ev in failed else ctx.subtract(1, probs[ev]))
+        total = ctx.add(total, term)
+    return total
+
+
+# --- Entorno espacial como datos (AE-ENV-001 básico) ------------------------------
+
+@dataclass(frozen=True)
+class RadiationDoseResult:
+    dose_gy: Decimal
+    bins: int
+
+
+def radiation_dose_gy(*, bin_fluences_cm2: tuple, dose_factors_gy_cm2: tuple,
+                      shielding_attenuation: object = 1) -> RadiationDoseResult:
+    """Dosis absorbida desde un espectro dado como datos: D = f_blindaje·Σ Φ_i·k_i.
+    Sin modelo de entorno embebido: fluencias y factores entran como datos."""
+    fluences = [_nonneg(v, "fluencia por bin") for v in bin_fluences_cm2]
+    factors = [_nonneg(v, "factor de dosis por bin") for v in dose_factors_gy_cm2]
+    if not fluences or len(fluences) != len(factors):
+        raise _fail(ControlStatus.INVALID, "un factor de dosis por bin (no vacío)")
+    shield = _dec(shielding_attenuation, "atenuación de blindaje")
+    if not (0 < shield <= 1):
+        raise _fail(ControlStatus.INVALID, "atenuación de blindaje en (0, 1]")
+    ctx = make_context()
+    total = Decimal(0)
+    for flu, fac in zip(fluences, factors):
+        total = ctx.add(total, ctx.multiply(flu, fac))
+    return RadiationDoseResult(ctx.multiply(total, shield), len(fluences))
+
+
+def solar_wind_pressure_pa(*, density_cm3: object, speed_m_s: object) -> Decimal:
+    """Presión dinámica del viento solar: P = n·m_p·v² (n como dato)."""
+    n = _pos(density_cm3, "densidad (cm^-3)")
+    v = _pos(speed_m_s, "velocidad (m/s)")
+    ctx = make_context()
+    rho = ctx.multiply(ctx.multiply(n, Decimal(1000000)), _MP_KG)
+    return ctx.multiply(rho, ctx.multiply(v, v))
+
+
+# --- Mecanismo: bisagra de despliegue (float declarado) ---------------------------
+
+@dataclass(frozen=True)
+class HingeDeploymentResult:
+    final_angle_rad: float
+    final_rate_rad_s: float
+    latched: bool
+    steps: int
+
+
+def hinge_deployment_simulation(*, moment_of_inertia_kg_m2: object,
+                                spring_torque_n_m: object, damping_n_m_s_rad: object,
+                                target_angle_rad: object, duration_s: object,
+                                step_s: object, initial_angle_rad: object = 0,
+                                initial_rate_rad_s: object = 0) -> HingeDeploymentResult:
+    """Despliegue 1-GDL con muelle constante hacia el latch y amortiguador:
+    I·θ¨ = τ_muelle·sign(θ_destino−θ) − c·θ˙, con topes [0, θ_destino] y latch
+    al cruzar (sin rebote modelado: al latchear θ queda fijo)."""
+    inertia = _f(moment_of_inertia_kg_m2, "inercia")
+    if inertia <= 0:
+        raise _fail(ControlStatus.INVALID, "inercia > 0")
+    tau_s = _f(spring_torque_n_m, "par de muelle")
+    damp = _f(damping_n_m_s_rad, "amortiguamiento")
+    if tau_s < 0 or damp < 0:
+        raise _fail(ControlStatus.INVALID, "par de muelle y amortiguamiento >= 0")
+    target = _f(target_angle_rad, "ángulo destino")
+    if target <= 0:
+        raise _fail(ControlStatus.INVALID, "ángulo destino > 0")
+    angle = _f(initial_angle_rad, "ángulo inicial")
+    rate = _f(initial_rate_rad_s, "velocidad inicial")
+    if not (0 <= angle <= target):
+        raise _fail(ControlStatus.INVALID, "ángulo inicial fuera de [0, destino]")
+    duration = _f(duration_s, "duración")
+    step = _f(step_s, "paso")
+    n_steps, h = _steps(duration, step, "bisagra")
+    latched = angle >= target
+
+    def deriv(a, r):
+        if latched:
+            return r, 0.0
+        direction = 1.0 if target > a else (-1.0 if target < a else 0.0)
+        return r, (tau_s * direction - damp * r) / inertia
+
+    for _ in range(n_steps):
+        if latched:
+            break
+        k1a, k1r = deriv(angle, rate)
+        k2a, k2r = deriv(angle + 0.5 * h * k1a, rate + 0.5 * h * k1r)
+        k3a, k3r = deriv(angle + 0.5 * h * k2a, rate + 0.5 * h * k2r)
+        k4a, k4r = deriv(angle + h * k3a, rate + h * k3r)
+        angle = angle + h * (k1a + 2 * k2a + 2 * k3a + k4a) / 6.0
+        rate = rate + h * (k1r + 2 * k2r + 2 * k3r + k4r) / 6.0
+        if angle >= target:
+            angle, rate, latched = target, 0.0, True
+        elif angle <= 0.0:
+            angle, rate = 0.0, max(rate, 0.0)
+    return HingeDeploymentResult(angle, rate, latched, n_steps)
+
+# --- Estimación de actitud EKF (MEKF) en el bucle GNC (float declarado) ----------
+
+def _mm(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(len(b))) for j in range(len(b[0]))]
+            for i in range(len(a))]
+
+
+def _mt(a):
+    return [[a[j][i] for j in range(len(a))] for i in range(len(a[0]))]
+
+
+def _mv(a, v):
+    return [sum(a[i][k] * v[k] for k in range(len(v))) for i in range(len(a))]
+
+
+def _inv3(m):
+    aug = [list(m[i]) + [1.0 if i == j else 0.0 for j in range(3)] for i in range(3)]
+    for col in range(3):
+        piv = max(range(col, 3), key=lambda r: abs(aug[r][col]))
+        if abs(aug[piv][col]) < 1e-300:
+            raise _fail(ControlStatus.UNSUPPORTED, "matriz de medida singular en el EKF")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pv = aug[col][col]
+        aug[col] = [v / pv for v in aug[col]]
+        for row in range(3):
+            if row != col and aug[row][col] != 0.0:
+                factor = aug[row][col]
+                aug[row] = [aug[row][j] - factor * aug[col][j] for j in range(6)]
+    return [row[3:] for row in aug]
+
+
+def _quat_exp(vec):
+    angle = math.sqrt(sum(v * v for v in vec))
+    if angle < 1e-12:
+        return _q_norm((1.0, 0.5 * vec[0], 0.5 * vec[1], 0.5 * vec[2]))
+    half = 0.5 * angle
+    s = math.sin(half) / angle
+    return (math.cos(half), s * vec[0], s * vec[1], s * vec[2])
+
+
+def _skew(w):
+    return [[0.0, -w[2], w[1]], [w[2], 0.0, -w[0]], [-w[1], w[0], 0.0]]
+
+
+def _angle_between(qa, qb) -> float:
+    dot = abs(sum(qa[i] * qb[i] for i in range(4)))
+    return 2.0 * math.acos(min(1.0, dot))
+
+
+@dataclass(frozen=True)
+class AttitudeEkfResult:
+    final_true_pointing_error_rad: float
+    final_estimation_error_rad: float
+    rms_estimation_error_rad: float
+    final_bias_error_rad_s: float
+    final_quaternion_true_wxyz: tuple
+    final_quaternion_est_wxyz: tuple
+    max_applied_torque_n_m: float
+    saturated_steps: int
+    steps: int
+
+
+def attitude_ekf_closed_loop_simulation(*, initial_quaternion_wxyz: tuple,
+                                        initial_angular_velocity_rad_s: tuple,
+                                        target_quaternion_wxyz: tuple,
+                                        principal_moments_kg_m2: tuple,
+                                        duration_s: object, step_s: object,
+                                        kp_n_m_rad: object, kd_n_m_s_rad: object,
+                                        wheel_torque_max_n_m: object,
+                                        wheel_momentum_capacity_nms: object,
+                                        gyro_bias_true_rad_s: tuple = (0, 0, 0),
+                                        gyro_noise_std_rad_s: object = 0,
+                                        attitude_meas_std_rad: object = 0.001,
+                                        attitude_meas_interval_s: object = None,
+                                        bias_random_walk_std: object = 0,
+                                        initial_bias_est_rad_s: tuple = (0, 0, 0),
+                                        initial_estimation_error_rad: object = 0.05,
+                                        initial_cov_theta_rad2: object = 0.0025,
+                                        initial_cov_bias_rad2_s: object = 2.5e-5,
+                                        external_torque_n_m: tuple = (0, 0, 0),
+                                        seed: int = 0) -> AttitudeEkfResult:
+    """Bucle ADCS cerrado con estimación MEKF (error-state [δθ, δb] 6D):
+    el control PD usa el cuaternión ESTIMADO y el gyro corregido por el sesgo
+    estimado; el EKF se alimenta del gyro (sesgo verdadero + ruido dados) y
+    de medidas de actitud periódicas con ruido dado. Sin medidas
+    (intervalo None) la estimación deriva por el error de sesgo: es el caso
+    de comparación. Float declarado; semilla determinista."""
+    q_true = _q_norm(tuple(_f(v, "q") for v in initial_quaternion_wxyz))
+    if len(q_true) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión de 4 componentes")
+    q_tgt = _q_norm(tuple(_f(v, "q objetivo") for v in target_quaternion_wxyz))
+    if len(q_tgt) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión objetivo de 4 componentes")
+    omega = list(_vec3f(initial_angular_velocity_rad_s, "ω inicial"))
+    inertia = _vec3f(principal_moments_kg_m2, "momentos principales")
+    if any(v <= 0 for v in inertia):
+        raise _fail(ControlStatus.INVALID, "momentos principales > 0")
+    bias_true = _vec3f(gyro_bias_true_rad_s, "sesgo verdadero")
+    b_est = list(_vec3f(initial_bias_est_rad_s, "sesgo inicial estimado"))
+    tau_ext = _vec3f(external_torque_n_m, "par exterior")
+    duration = _f(duration_s, "duración")
+    step = _f(step_s, "paso")
+    kp, kd = _f(kp_n_m_rad, "kp"), _f(kd_n_m_s_rad, "kd")
+    if kp < 0 or kd < 0:
+        raise _fail(ControlStatus.INVALID, "ganancias PD >= 0")
+    tau_max = _f(wheel_torque_max_n_m, "par máximo de rueda")
+    mom_cap = _f(wheel_momentum_capacity_nms, "capacidad de momento")
+    gyro_std = _f(gyro_noise_std_rad_s, "σ de gyro")
+    att_std = _f(attitude_meas_std_rad, "σ de actitud")
+    bias_rw = _f(bias_random_walk_std, "σ random walk de sesgo")
+    init_err = _f(initial_estimation_error_rad, "error inicial de estimación")
+    cov_theta = _f(initial_cov_theta_rad2, "Pθ inicial")
+    cov_bias = _f(initial_cov_bias_rad2_s, "Pbias inicial")
+    if tau_max <= 0 or mom_cap <= 0 or gyro_std < 0 or att_std <= 0 or bias_rw < 0 \
+            or init_err < 0 or cov_theta <= 0 or cov_bias <= 0:
+        raise _fail(ControlStatus.INVALID, "límites/covarianzas no válidos")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    interval = None if attitude_meas_interval_s is None else _f(
+        attitude_meas_interval_s, "intervalo de medida")
+    if interval is not None and interval <= 0:
+        raise _fail(ControlStatus.INVALID, "intervalo de medida > 0")
+    n_steps, h = _steps(duration, step, "ADCS-EKF")
+    rng = random.Random(seed)
+    q_est = _q_norm(_q_mul(q_true, _quat_exp((init_err, 0.0, 0.0))))
+    cov = [[0.0] * 6 for _ in range(6)]
+    for i in range(3):
+        cov[i][i] = cov_theta
+        cov[3 + i][3 + i] = cov_bias
+    wheel_h = [0.0, 0.0, 0.0]
+    max_torque = 0.0
+    saturated = 0
+    err_sq = 0.0
+    err_count = 0
+    next_meas = 0.0
+
+    def estimator_update(q_meas):
+        nonlocal q_est, cov, b_est
+        err_q = _q_mul(_q_conj(q_est), q_meas)
+        if err_q[0] < 0:
+            err_q = tuple(-v for v in err_q)
+        resid = [2.0 * err_q[1], 2.0 * err_q[2], 2.0 * err_q[3]]
+        s_mat = [[cov[i][j] + (att_std ** 2 if i == j else 0.0) for j in range(3)]
+                 for i in range(3)]
+        s_inv = _inv3(s_mat)
+        gain = [[sum(cov[i][k] * s_inv[k][j] for k in range(3)) for j in range(3)]
+                for i in range(6)]
+        dx = _mv(gain, resid)
+        q_est = _q_norm(_q_mul(q_est, _quat_exp(tuple(dx[:3]))))
+        b_est = [b_est[i] + dx[3 + i] for i in range(3)]
+        a_mat = [[(1.0 if i == j else 0.0) - (gain[i][j] if j < 3 else 0.0)
+                  for j in range(6)] for i in range(6)]
+        kr = [[gain[i][j] * att_std ** 2 for j in range(3)] for i in range(6)]
+        joseph = _mm(a_mat, _mm(cov, _mt(a_mat)))
+        krk = _mm(kr, _mt(gain))
+        cov = [[0.5 * (joseph[i][j] + krk[i][j] + joseph[j][i] + krk[j][i])
+                for j in range(6)] for i in range(6)]
+
+    def plant_deriv(state, tau):
+        qs, ws = state[:4], state[4:7]
+        qd = tuple(0.5 * v for v in _q_mul(qs, (0.0, ws[0], ws[1], ws[2])))
+        iw = (inertia[0] * ws[0], inertia[1] * ws[1], inertia[2] * ws[2])
+        cross = (ws[1] * iw[2] - ws[2] * iw[1],
+                 ws[2] * iw[0] - ws[0] * iw[2],
+                 ws[0] * iw[1] - ws[1] * iw[0])
+        wd = tuple((tau[i] + tau_ext[i] - cross[i]) / inertia[i] for i in range(3))
+        return list(qd) + list(wd)
+
+    state = list(q_true) + omega
+    for k in range(n_steps):
+        t_now = k * h
+        gyro_meas = tuple(state[4 + i] + bias_true[i]
+                          + (rng.gauss(0.0, gyro_std) if gyro_std > 0 else 0.0)
+                          for i in range(3))
+        if interval is not None:
+            while t_now >= next_meas - 1e-12:
+                noise_vec = tuple(rng.gauss(0.0, att_std) for _ in range(3))
+                q_meas = _q_norm(_q_mul(tuple(state[:4]), _quat_exp(noise_vec)))
+                estimator_update(q_meas)
+                next_meas += interval
+        err_now = _angle_between(q_est, tuple(state[:4]))
+        err_sq += err_now ** 2
+        err_count += 1
+        qerr = _q_mul(_q_conj(q_tgt), q_est)
+        sign = 1.0 if qerr[0] >= 0 else -1.0
+        e_vec = tuple(2.0 * sign * qerr[i] for i in (1, 2, 3))
+        w_est = tuple(gyro_meas[i] - b_est[i] for i in range(3))
+        tau = []
+        sat_any = False
+        for i in range(3):
+            cmd = -kp * e_vec[i] - kd * w_est[i]
+            applied = max(-tau_max, min(tau_max, cmd))
+            if applied != cmd:
+                sat_any = True
+            if h > 0:
+                h_new = wheel_h[i] - applied * h
+                if h_new > mom_cap:
+                    applied = (wheel_h[i] - mom_cap) / h
+                    sat_any = True
+                elif h_new < -mom_cap:
+                    applied = (wheel_h[i] + mom_cap) / h
+                    sat_any = True
+            tau.append(applied)
+        tau = tuple(tau)
+        max_torque = max(max_torque, max(abs(v) for v in tau))
+        if sat_any:
+            saturated += 1
+        for i in range(3):
+            wheel_h[i] -= tau[i] * h
+        # Propagar estimador (nominal + covarianza) con el gyro del paso.
+        q_est = _q_norm(_q_mul(q_est, _quat_exp(tuple(w_est[i] * h for i in range(3)))))
+        sk = _skew(w_est)
+        f_mat = [[0.0] * 6 for _ in range(6)]
+        for i in range(3):
+            for j in range(3):
+                f_mat[i][j] = -sk[i][j]
+            f_mat[i][3 + i] = -1.0
+        f_dt = [[f_mat[i][j] * h for j in range(6)] for i in range(6)]
+        f2 = _mm(f_dt, f_dt)
+        phi = [[(1.0 if i == j else 0.0) + f_dt[i][j] + 0.5 * f2[i][j]
+                for j in range(6)] for i in range(6)]
+        cov = _mm(phi, _mm(cov, _mt(phi)))
+        for i in range(3):
+            cov[i][i] += gyro_std ** 2 * h * h
+            cov[3 + i][3 + i] += bias_rw ** 2 * h
+        cov = [[0.5 * (cov[i][j] + cov[j][i]) for j in range(6)] for i in range(6)]
+        # Planta verdadera (RK4, par constante en el paso).
+        k1 = plant_deriv(state, tau)
+        s2 = [state[i] + 0.5 * h * k1[i] for i in range(7)]
+        k2 = plant_deriv(s2, tau)
+        s3 = [state[i] + 0.5 * h * k2[i] for i in range(7)]
+        k3 = plant_deriv(s3, tau)
+        s4 = [state[i] + h * k3[i] for i in range(7)]
+        k4 = plant_deriv(s4, tau)
+        state = [state[i] + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0
+                 for i in range(7)]
+        state[:4] = list(_q_norm(tuple(state[:4])))
+    q_final_true = _q_norm(tuple(state[:4]))
+    rms_est = math.sqrt(err_sq / err_count) if err_count else 0.0
+    bias_err = math.sqrt(sum((b_est[i] - bias_true[i]) ** 2 for i in range(3)))
+    return AttitudeEkfResult(
+        _pointing_error_rad(q_final_true, q_tgt),
+        _angle_between(q_est, q_final_true), rms_est, bias_err,
+        q_final_true, q_est, max_torque, saturated, n_steps)
+
+# --- Red de distribución EPS (Decimal, datos como entrada) ----------------------
+
+@dataclass(frozen=True)
+class EpsLoadRow:
+    name: str
+    output_voltage_v: Decimal
+    load_power_w: Decimal
+    converter_efficiency: Decimal
+    bus_input_power_w: Decimal
+    output_current_a: Decimal
+
+
+@dataclass(frozen=True)
+class EpsDistributionResult:
+    rows: tuple
+    total_load_power_w: Decimal
+    total_bus_input_power_w: Decimal
+    bus_current_a: Decimal
+    harness_resistance_ohm: Decimal
+    voltage_drop_v: Decimal
+    harness_loss_w: Decimal
+    source_power_w: Decimal
+    source_margin_w: Decimal | None
+
+
+def eps_distribution_network(*, bus_voltage_v: object, loads: tuple,
+                             harness_resistance_ohm: object = 0,
+                             source_capacity_w: object = None) -> EpsDistributionResult:
+    """Red de distribución de potencia: cargas en buses secundarios tras
+    convertidores DC/DC (eficiencias como datos). El bus principal entrega
+    Σ P_i/η_i; el arnés entre fuente y bus (resistencia como dato) disipa
+    I²R con I = Σ(P_i/η_i)/V_bus y la fuente lo repone (los convertidores se
+    suponen regulados: su potencia de entrada no cambia con la caída)."""
+    vbus = _pos(bus_voltage_v, "tensión del bus principal")
+    r_harness = _nonneg(harness_resistance_ohm, "resistencia del arnés")
+    capacity = None if source_capacity_w is None else _pos(
+        source_capacity_w, "capacidad de la fuente")
+    if not loads:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos una carga")
+    ctx = make_context()
+    rows = []
+    seen = set()
+    total_load = Decimal(0)
+    total_input = Decimal(0)
+    for name, v_out, p_load, eff in loads:
+        if not isinstance(name, str) or not name.strip():
+            raise _fail(ControlStatus.INVALID, "carga: nombre no vacío")
+        if name in seen:
+            raise _fail(ControlStatus.INVALID, f"carga duplicada: {name}")
+        seen.add(name)
+        v_o = _pos(v_out, "tensión de salida")
+        p_o = _nonneg(p_load, "potencia de carga")
+        eta = _dec(eff, "eficiencia del convertidor")
+        if not (0 < eta <= 1):
+            raise _fail(ControlStatus.INVALID, "eficiencia del convertidor en (0, 1]")
+        p_in = ctx.divide(p_o, eta)
+        rows.append(EpsLoadRow(name, v_o, p_o, eta, p_in, ctx.divide(p_o, v_o)))
+        total_load = ctx.add(total_load, p_o)
+        total_input = ctx.add(total_input, p_in)
+    i_bus = ctx.divide(total_input, vbus)
+    drop = ctx.multiply(i_bus, r_harness)
+    harness_loss = ctx.multiply(i_bus, drop)
+    source_power = ctx.add(total_input, harness_loss)
+    margin = ctx.subtract(capacity, source_power) if capacity is not None else None
+    return EpsDistributionResult(tuple(rows), total_load, total_input, i_bus,
+                                 r_harness, drop, harness_loss, source_power, margin)
+
+
+# --- FMEA tabular (SSOR clásicos 1–10, sin datos de campo inventados) ----------
+
+@dataclass(frozen=True)
+class FmeaRow:
+    item: str
+    function: str
+    failure_mode: str
+    effect: str
+    severity: int
+    occurrence: int
+    detection: int
+    rpn: int
+
+
+@dataclass(frozen=True)
+class FmeaResult:
+    rows: tuple
+    max_rpn: int
+
+
+def _fmea_rating(value: object, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        # La UI entrega ints desde literales; Decimal entero también se acepta.
+        if isinstance(value, Decimal) and value == value.to_integral_value():
+            value = int(value)
+        else:
+            raise _fail(ControlStatus.INVALID, f"{label}: entero 1..10")
+    if not (1 <= value <= 10):
+        raise _fail(ControlStatus.INVALID, f"{label}: entero 1..10")
+    return value
+
+
+def fmea_table(*, failure_modes: tuple) -> FmeaResult:
+    """FMEA tabular: cada fila (ítem, función, modo de fallo, efecto, S, O, D)
+    con escalas 1–10 como datos (juicio de ingeniería del usuario, no campo);
+    RPN = S·O·D y ordenación descendente por RPN (empates por ítem/modo)."""
+    if not failure_modes:
+        raise _fail(ControlStatus.INVALID, "se necesita al menos un modo de fallo")
+    rows = []
+    seen = set()
+    for item, function, mode, effect, sev, occ, det in failure_modes:
+        for label, txt in (("ítem", item), ("función", function),
+                           ("modo de fallo", mode), ("efecto", effect)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        key = (item, mode)
+        if key in seen:
+            raise _fail(ControlStatus.INVALID, f"fila FMEA duplicada: {item} / {mode}")
+        seen.add(key)
+        s = _fmea_rating(sev, "severidad")
+        o = _fmea_rating(occ, "ocurrencia")
+        d = _fmea_rating(det, "detección")
+        rows.append(FmeaRow(item, function, mode, effect, s, o, d, s * o * d))
+    rows.sort(key=lambda r: (-r.rpn, r.item, r.failure_mode))
+    return FmeaResult(tuple(rows), rows[0].rpn)
+
+
+def fmea_critical_items(*, failure_modes: tuple, rpn_threshold: int) -> tuple:
+    """Filas FMEA con RPN >= umbral (orden de la tabla: RPN descendente)."""
+    if isinstance(rpn_threshold, bool):
+        raise _fail(ControlStatus.INVALID, "umbral RPN: entero >= 1")
+    if isinstance(rpn_threshold, Decimal) and rpn_threshold == rpn_threshold.to_integral_value():
+        thr = int(rpn_threshold)
+    elif isinstance(rpn_threshold, int):
+        thr = rpn_threshold
+    else:
+        raise _fail(ControlStatus.INVALID, "umbral RPN: entero >= 1")
+    if thr < 1:
+        raise _fail(ControlStatus.INVALID, "umbral RPN: entero >= 1")
+    return tuple(r for r in fmea_table(failure_modes=failure_modes).rows
+                 if r.rpn >= thr)
+
+@dataclass(frozen=True)
+class TrappedSpectrumResult:
+    dose_gy: Decimal
+    interpolated_fluences_cm2: tuple
+    target_energies_mev: tuple
+
+
+def trapped_dose_from_spectrum_table(*, table_energies_mev: tuple,
+                                     table_fluences_cm2: tuple,
+                                     target_energies_mev: tuple,
+                                     dose_factors_gy_cm2: tuple,
+                                     shielding_attenuation: object = 1) -> TrappedSpectrumResult:
+    """Dosis de radiación atrapada desde una tabla de espectro SUMINISTRADA
+    (formato AP8/AE8 o cualquier tabla del usuario: los coeficientes no se
+    embeben ni se inventan). Interpolación log-log entre nodos de la tabla
+    (extrapolación prohibida: fuera del rango -> UNSUPPORTED), suma
+    ΣΦ(E_i)·k_i con factores de dosis dados y atenuación de blindaje."""
+    energies = [_pos(e, "energía de tabla") for e in table_energies_mev]
+    fluences = [_pos(f, "fluencia de tabla") for f in table_fluences_cm2]
+    if len(energies) < 2 or len(energies) != len(fluences):
+        raise _fail(ControlStatus.INVALID, "tabla de espectro: >= 2 nodos coherentes")
+    if any(energies[i] >= energies[i + 1] for i in range(len(energies) - 1)):
+        raise _fail(ControlStatus.INVALID, "energías de tabla estrictamente crecientes")
+    targets = [_pos(t, "energía destino") for t in target_energies_mev]
+    factors = [_nonneg(k, "factor de dosis") for k in dose_factors_gy_cm2]
+    if not targets or len(targets) != len(factors):
+        raise _fail(ControlStatus.INVALID, "un factor de dosis por energía destino")
+    shield = _dec(shielding_attenuation, "atenuación de blindaje")
+    if not (0 < shield <= 1):
+        raise _fail(ControlStatus.INVALID, "atenuación de blindaje en (0, 1]")
+    ctx = make_context()
+    e_min, e_max = energies[0], energies[-1]
+    interp = []
+    for tgt in targets:
+        if tgt < e_min or tgt > e_max:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "energía destino fuera de la tabla (extrapolación prohibida)")
+        exact = next((fluences[i] for i, e in enumerate(energies) if e == tgt), None)
+        if exact is not None:
+            interp.append(exact)
+            continue
+        for i in range(len(energies) - 1):
+            if energies[i] < tgt < energies[i + 1]:
+                frac = ((math.log(float(tgt)) - math.log(float(energies[i])))
+                        / (math.log(float(energies[i + 1]))
+                           - math.log(float(energies[i]))))
+                ln_f = (math.log(float(fluences[i]))
+                        + frac * (math.log(float(fluences[i + 1]))
+                                  - math.log(float(fluences[i]))))
+                interp.append(Decimal(str(math.exp(ln_f))))
+                break
+    total = Decimal(0)
+    for flu, fac in zip(interp, factors):
+        total = ctx.add(total, ctx.multiply(flu, fac))
+    return TrappedSpectrumResult(ctx.multiply(total, shield), tuple(interp),
+                                 tuple(targets))

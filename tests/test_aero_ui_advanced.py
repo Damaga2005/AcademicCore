@@ -73,7 +73,7 @@ def test_orbit_panel_incluye_avanzado(qtbot, tmp_path):
 def test_panel_agrupa_por_familias(panel):
     from academic_core.ui.aero_advanced import _GROUPS, _SOLVERS
 
-    assert panel.tabs.count() == len(_GROUPS) == 9
+    assert panel.tabs.count() == len(_GROUPS) + 1  # +1 del Globo 3D
     assert sum(len(sids) for _t, sids in _GROUPS) == len(_SOLVERS)
     panel.select_solver("moc_conserved")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "MoC"
@@ -105,6 +105,87 @@ def test_panel_plots_moc_frame_sgp4(panel):
     # 0..5400 s cada 300 s = 19 puntos de la trayectoria inercial.
     assert len(page.plot_data[0][0][0]) == 19
 
+
+def test_panel_od_secuencial(panel):
+    panel.select_solver("seq_od")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None
+    assert float(r.epoch_s) == 3600.0 and r.updates == 10
+    radius = math.sqrt(sum(float(x) ** 2 for x in r.r_vec_m))
+    assert 6.8e6 < radius < 6.95e6
+    assert "covariance_6x6" in panel.result_text.toPlainText()
+
+def test_panel_mision_y_sistemas(panel):
+    panel.select_solver("gnc_loop")
+    assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Misión y sistemas"
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.final_pointing_error_rad < 0.02
+    panel.select_solver("fem_modal")
+    panel.calculate()
+    assert abs(panel.last_result.frequencies_hz[0] / 79.14 - 1) < 0.01
+    panel.select_solver("mission_report_ui")
+    panel.calculate()
+    assert panel.result_text.toPlainText().startswith("# Informe de misión")
+
+def test_panel_historial_persistente(panel, qtbot, tmp_path, monkeypatch):
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path))
+    panel.select_solver("cw_state")
+    panel.calculate()
+    assert panel.last_result is not None
+    recs = panel.history_records()
+    assert recs and recs[-1]["solver"] == "cw_state"
+    from academic_core.ui.aero_advanced import AeroAdvancedPanel
+    panel2 = AeroAdvancedPanel()
+    qtbot.addWidget(panel2)
+    assert panel2.history_records()[-1]["solver"] == "cw_state"
+
+def test_panel_globo_y_eps_fmea(panel):
+    assert panel.globe_widget.track_points and len(panel.globe_widget.track_points) == 19
+    assert panel.globe_widget.grab() is not None
+    panel.select_solver("eps_dist")
+    panel.calculate()
+    assert panel.last_result is not None
+    assert float(panel.last_result.source_margin_w) > 0
+    panel.select_solver("fmea")
+    panel.calculate()
+    assert panel.last_result.rows[0].rpn == 140
+
+def test_globo_arrastre_y_track_desde_resultado(panel):
+    w = panel.globe_widget
+    assert w.track_points and len(w.track_points) == 19
+    v0 = w._view
+    w._apply_drag(20, 5)
+    assert w._view != v0
+    import types
+    fake = types.SimpleNamespace(position_m=[(7000000.0, 0.0, 0.0)] * 3)
+    w.set_track_from_result(fake)
+    assert len(w.track_points) == 3
+    assert w.grab() is not None
+
+def test_globo_huella_y_terminador(panel):
+    w = panel.globe_widget
+    fp = w._footprint_points()
+    term = w._terminator_points()
+    assert len(fp) == 37 and len(term) == 37
+    norm_sun = sum(v * v for v in w._sun_dir)
+    assert abs(norm_sun - 1.0) < 0.01
+    # Huella: todos los puntos a ángulo central psi constante del subpunto.
+    import math as _m
+    u = w.track_points[0]
+    dots = [sum(a * b for a, b in zip(p, u)) for p in fp]
+    assert max(dots) - min(dots) < 1e-9
+    assert abs(dots[0] - 6371000.0 / w._track_radii[0]) < 1e-9
+    assert w.grab() is not None
+
+def test_globo_sombra_nocturna(panel):
+    w = panel.globe_widget
+    pts = w._night_sample_points(100.0, 100.0, 80.0)
+    assert len(pts) > 100
+    assert all((x - 100.0) ** 2 + (y - 100.0) ** 2 <= 80.0 ** 2 + 1e-6
+               for x, y in pts)
+    assert w.grab() is not None
 
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")

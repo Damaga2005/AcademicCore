@@ -13,10 +13,14 @@ from __future__ import annotations
 import ast
 import dataclasses
 import importlib
+import json
 import math
+import os
+from datetime import datetime, timezone
+from pathlib import Path
 from decimal import Decimal, InvalidOperation
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QComboBox,
@@ -72,6 +76,43 @@ def _render(result) -> str:
     return _fmt(result)
 
 
+def _history_file():
+    env = os.environ.get("ACORE_DATA_DIR")
+    if env:
+        base = Path(env)
+        base.mkdir(parents=True, exist_ok=True)
+        return base / "aero_advanced_history.jsonl"
+    from academic_core.config.settings import Settings
+    base = Path(Settings.load().storage.location)
+    return base / "aero_advanced_history.jsonl" if base.is_dir() else None
+
+
+def _append_history(sid: str, text: str) -> None:
+    path = _history_file()
+    if path is None:
+        return
+    record = {"ts": datetime.now(timezone.utc).isoformat(), "solver": sid,
+              "result": text[:4000]}
+    try:
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def _read_history() -> list:
+    path = _history_file()
+    if path is None or not path.is_file():
+        return []
+    records = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            records.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return records
+
+
 def _to_decimal_tree(value):
     if isinstance(value, bool):
         return value
@@ -117,6 +158,8 @@ LP = "academic_core.domain.circuits.satcom.link_problems"
 ADV = "academic_core.domain.circuits.orbital.advanced_orbit"
 ROCKET = "academic_core.domain.circuits.orbital.rocket"
 ANT = "academic_core.domain.circuits.satcom.antennas"
+SC = "academic_core.domain.circuits.orbital.spacecraft_systems"
+SYS = "academic_core.domain.circuits.orbital.system_model"
 
 _SOLVERS = (
     _Solver("moc_planar", "MoC planar (longitud mínima)", MOC, "moc_minimum_length_nozzle", (
@@ -377,7 +420,177 @@ _SOLVERS = (
         _p("dt_s", "Δt", "600", "s"),
         _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
         _p("step_s", "Paso RK4", "60", "s"),
-        _p("linearized", "Modo lineal", "true", "", "bool"))),    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
+        _p("linearized", "Modo lineal", "true", "", "bool"))),    _Solver("mc_orbit", "Monte Carlo orbital (dispersiones)", ADV,
+            "monte_carlo_orbital_propagation", (
+        _p("nominal_r_m", "r nominal", "(7000000,0,0)", "", "mesh"),
+        _p("nominal_v_m_s", "v nominal", "(0,7546,0)", "", "mesh"),
+        _p("covariance_6x6", "Covarianza 6x6", "((10000,0,0,0,0,0),(0,10000,0,0,0,0),(0,0,10000,0,0,0),(0,0,0,0.0001,0,0),(0,0,0,0,0.0001,0),(0,0,0,0,0,0.0001))", "", "mesh"),
+        _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
+        _p("dt_s", "Δt", "3600", "s"),
+        _p("num_samples", "Muestras", "200", "", "int"),
+        _p("seed", "Semilla", "7", "", "int"))),
+    _Solver("cr3bp_points", "Puntos de Lagrange colineales (CR3BP)", ADV,
+            "cr3bp_collinear_points", (
+        _p("mu", "μ canónico (0–0,5)", "0.01215"),)),
+    _Solver("cr3bp_prop", "Propagación CR3BP plana", ADV, "cr3bp_propagate", (
+        _p("state0", "Estado (x,y,vx,vy)", "(0.5,0.5,0,0.3)", "", "mesh"),
+        _p("mu", "μ canónico", "0.01215"),
+        _p("duration_tu", "Duración (TU)", "2", "TU"),
+        _p("step_tu", "Paso (TU)", "0.005", "TU"))),
+    _Solver("seq_od", "OD secuencial EKF de rangos", ADV,
+            "sequential_range_orbit_determination", (
+        _p("station_positions_m", "Estaciones ECI (m)", "((6371000,0,0),(0,6371000,0),(-6371000,0,0),(0,-6371000,0),(6371000,0,0),(0,6371000,0),(-6371000,0,0),(0,-6371000,0),(6371000,0,0),(0,6371000,0))", "", "mesh"),
+        _p("measurement_times_s", "Tiempos (s desde epoch)", "(0,400,800,1200,1600,2000,2400,2800,3200,3600)", "", "mesh"),
+        _p("measured_ranges_m", "Rangos medidos (m)", "(2039682.082,7141074.337,10981737.683,11919978.362,11401330.766,7483338.024,1297277.636,8585029.527,12427531.582,11722475.145)", "", "mesh"),
+        _p("measurement_std_m", "σ rango", "5", "m"),
+        _p("initial_r_m", "r inicial (epoch)", "(6564617.017,1260952.581,1591504.722)", "", "mesh"),
+        _p("initial_v_m_s", "v inicial (epoch)", "(-2250.647624,4519.606329,5702.500192)", "", "mesh"),
+        _p("initial_covariance_6x6", "P0 6x6", "((1000000,0,0,0,0,0),(0,1000000,0,0,0,0),(0,0,1000000,0,0,0),(0,0,0,0.25,0,0),(0,0,0,0,0.25,0),(0,0,0,0,0,0.25))", "", "mesh"),
+        _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
+        _p("process_noise_covariance_6x6", "Q por predicción (vacío = 0)", "", "", "mesh", True),
+        _p("initial_time_s", "Epoch inicial", "0", "s"))),    _Solver("gnc_loop", "ADCS bucle cerrado (PD + ruedas, float)", SC,
+            "attitude_closed_loop_simulation", (
+        _p("initial_quaternion_wxyz", "q inicial (w,x,y,z)", "(1,0,0,0)", "", "mesh"),
+        _p("initial_angular_velocity_rad_s", "ω inicial", "(0,0,0)", "", "mesh"),
+        _p("target_quaternion_wxyz", "q objetivo (w,x,y,z)", "(0.976296007,0.216439614,0,0)", "", "mesh"),
+        _p("principal_moments_kg_m2", "Momentos principales", "(10,12,14)", "", "mesh"),
+        _p("duration_s", "Duración", "30", "s"), _p("step_s", "Paso", "0.05", "s"),
+        _p("kp_n_m_rad", "kp", "0.5", "N·m/rad"), _p("kd_n_m_s_rad", "kd", "3", "N·m·s/rad"),
+        _p("wheel_torque_max_n_m", "Par máx. rueda", "0.2", "N·m"),
+        _p("wheel_momentum_capacity_nms", "Capacidad de momento", "50", "N·m·s"),
+        _p("gyro_bias_rad_s", "Sesgo de gyro", "(0.001,0,0)", "", "mesh"),
+        _p("gyro_noise_std_rad_s", "σ de gyro", "0.0005", "rad/s"),
+        _p("external_torque_n_m", "Par exterior", "(0,0,0)", "", "mesh"),
+        _p("seed", "Semilla de ruido", "7", "", "int"))),
+    _Solver("eps_profile", "EPS: perfil SOC por órbita", SC,
+            "eps_orbit_power_profile", (
+        _p("orbital_period_s", "Periodo", "5400", "s"),
+        _p("eclipse_duration_s", "Eclipse", "1800", "s"),
+        _p("solar_array_power_w", "Potencia de array", "1000", "W"),
+        _p("load_sun_w", "Carga en sol", "400", "W"),
+        _p("load_eclipse_w", "Carga en eclipse", "200", "W"),
+        _p("battery_capacity_ah", "Capacidad", "20", "Ah"),
+        _p("bus_voltage_v", "Tensión de bus", "28", "V"),
+        _p("depth_of_discharge_limit", "DoD límite", "0.3"),
+        _p("charge_efficiency", "η carga", "0.9"),
+        _p("discharge_efficiency", "η descarga", "1"),
+        _p("num_orbits", "Órbitas", "5", "", "int"),
+        _p("initial_soc", "SOC inicial", "0.8"))),
+    _Solver("thermal_transient", "Red térmica nodal (transitorio)", SC,
+            "thermal_node_network_transient", (
+        _p("node_heat_capacities_j_k", "Capacidades (J/K)", "(100,100)", "", "mesh"),
+        _p("links", "Enlaces (i,j,g)", "((0,1,1))", "", "mesh"),
+        _p("boundaries", "Fronteras (nodo,g,T)", "((0,2,300))", "", "mesh"),
+        _p("external_power_w", "Potencia externa (W)", "(0,100)", "", "mesh"),
+        _p("temperatures0_k", "T iniciales (K)", "(300,350)", "", "mesh"),
+        _p("duration_s", "Duración", "5000", "s"), _p("step_s", "Paso", "10", "s"))),
+    _Solver("thermal_steady", "Red térmica nodal (estacionario)", SC,
+            "thermal_node_network_steady_state", (
+        _p("num_nodes", "Nodos", "2", "", "int"),
+        _p("links", "Enlaces (i,j,g)", "((0,1,1))", "", "mesh"),
+        _p("boundaries", "Fronteras (nodo,g,T)", "((0,2,300))", "", "mesh"),
+        _p("external_power_w", "Potencia externa (W)", "(0,100)", "", "mesh"))),
+    _Solver("fem_modal", "Modos FEM de viga (frecuencias)", SC,
+            "fem_beam_modal_frequencies", (
+        _p("elements", "Elementos (E,I,ρA,L)", "((200000000000,0.000008,5,0.5),(200000000000,0.000008,5,0.5),(200000000000,0.000008,5,0.5),(200000000000,0.000008,5,0.5))", "", "mesh"),
+        _p("supports", "Apoyos (fix_v,fix_θ)", "((True,True),(False,False),(False,False),(False,False),(False,False))", "", "mesh"),
+        _p("num_modes", "Nº de modos (vacío = todos)", "", "", "int", True))),
+    _Solver("rel_series", "Fiabilidad serie/paralelo", SC, "mission_reliability", (
+        _p("failure_rates_per_hour", "Tasas λ (1/h)", "(0.001,0.002,0.0005)", "", "mesh"),
+        _p("duration_h", "Duración", "1000", "h"),
+        _p("mode", "Modo (series/parallel)", "series", "", "text"))),
+    _Solver("fault_cuts", "Árbol de fallos: cortes mínimos", SC,
+            "fault_tree_minimal_cut_sets", (
+        _p("tree", "Árbol (AND/OR + hojas)", "(('AND','A',('OR','B','C')))", "", "mesh"),)),
+    _Solver("fault_prob", "Árbol de fallos: P(tope)", SC,
+            "fault_tree_top_probability", (
+        _p("tree", "Árbol (AND/OR + hojas)", "(('AND','A',('OR','B','C')))", "", "mesh"),
+        _p("event_probabilities", "Probabilidades (evento,p)", "(('A',0.1),('B',0.2),('C',0.3))", "", "mesh"))),
+    _Solver("radiation_dose", "Dosis por espectro (datos)", SC, "radiation_dose_gy", (
+        _p("bin_fluences_cm2", "Fluencias (cm^-2)", "(1000000000,2000000000)", "", "mesh"),
+        _p("dose_factors_gy_cm2", "Factores (Gy·cm2)", "(1E-9,2E-9)", "", "mesh"),
+        _p("shielding_attenuation", "Atenuación blindaje", "0.5"))),
+    _Solver("solar_wind", "Presión de viento solar", SC, "solar_wind_pressure_pa", (
+        _p("density_cm3", "Densidad", "5", "cm^-3"),
+        _p("speed_m_s", "Velocidad", "400000", "m/s"))),
+    _Solver("hinge", "Bisagra de despliegue (latch)", SC,
+            "hinge_deployment_simulation", (
+        _p("moment_of_inertia_kg_m2", "Inercia", "2", "kg·m²"),
+        _p("spring_torque_n_m", "Par de muelle", "0.5", "N·m"),
+        _p("damping_n_m_s_rad", "Amortiguamiento", "0.8", "N·m·s/rad"),
+        _p("target_angle_rad", "Ángulo destino", "1.57", "rad"),
+        _p("duration_s", "Duración", "30", "s"), _p("step_s", "Paso", "0.02", "s"),
+        _p("initial_angle_rad", "Ángulo inicial", "0", "rad"),
+        _p("initial_rate_rad_s", "Velocidad inicial", "0", "rad/s"))),
+    _Solver("mission_rollup_ui", "Workbench: rollup de misión", SYS,
+            "mission_rollup_from_budgets", (
+        _p("mission_id", "ID de misión", "demo-leo", "", "text"),
+        _p("central_body", "Cuerpo central", "Earth", "", "text"),
+        _p("frame", "Marco", "ECI", "", "text"),
+        _p("epoch_jd", "Epoch JD", "2460000.5"),
+        _p("subsystem_names", "Subsistemas", "('bus','payload')", "", "mesh"),
+        _p("dry_mass_kg", "Masas secas", "(100,50)", "", "mesh"),
+        _p("wet_mass_kg", "Masas húmedas", "(150,80)", "", "mesh"),
+        _p("power_demand_w", "Potencias", "(800,200)", "", "mesh"),
+        _p("delta_v_capability_m_s", "Δv capacidad", "(3000,0)", "", "mesh"),
+        _p("delta_v_required_m_s", "Δv requerida", "(2500,0)", "", "mesh"),
+        _p("mass_capacity_kg", "Capacidad de masa", "1000", "kg"),
+        _p("power_capacity_w", "Capacidad de potencia", "2000", "W"),
+        _p("link_margin_db", "Margen de enlace", "3", "dB"))),
+    _Solver("mission_report_ui", "Workbench: informe de misión", SYS,
+            "mission_report_from_budgets", (
+        _p("mission_id", "ID de misión", "demo-leo", "", "text"),
+        _p("central_body", "Cuerpo central", "Earth", "", "text"),
+        _p("frame", "Marco", "ECI", "", "text"),
+        _p("epoch_jd", "Epoch JD", "2460000.5"),
+        _p("subsystem_names", "Subsistemas", "('bus','payload')", "", "mesh"),
+        _p("dry_mass_kg", "Masas secas", "(100,50)", "", "mesh"),
+        _p("wet_mass_kg", "Masas húmedas", "(150,80)", "", "mesh"),
+        _p("power_demand_w", "Potencias", "(800,200)", "", "mesh"),
+        _p("delta_v_capability_m_s", "Δv capacidad", "(3000,0)", "", "mesh"),
+        _p("delta_v_required_m_s", "Δv requerida", "(2500,0)", "", "mesh"),
+        _p("mass_capacity_kg", "Capacidad de masa", "1000", "kg"),
+        _p("power_capacity_w", "Capacidad de potencia", "2000", "W"),
+        _p("link_margin_db", "Margen de enlace", "3", "dB"))),    _Solver("gnc_ekf", "ADCS con EKF de actitud (MEKF)", SC,
+            "attitude_ekf_closed_loop_simulation", (
+        _p("initial_quaternion_wxyz", "q inicial (w,x,y,z)", "(1,0,0,0)", "", "mesh"),
+        _p("initial_angular_velocity_rad_s", "ω inicial", "(0,0,0)", "", "mesh"),
+        _p("target_quaternion_wxyz", "q objetivo (w,x,y,z)", "(0.976296007,0.216439614,0,0)", "", "mesh"),
+        _p("principal_moments_kg_m2", "Momentos principales", "(10,12,14)", "", "mesh"),
+        _p("duration_s", "Duración", "60", "s"), _p("step_s", "Paso", "0.05", "s"),
+        _p("kp_n_m_rad", "kp", "0.5", "N·m/rad"), _p("kd_n_m_s_rad", "kd", "3", "N·m·s/rad"),
+        _p("wheel_torque_max_n_m", "Par máx. rueda", "0.2", "N·m"),
+        _p("wheel_momentum_capacity_nms", "Capacidad de momento", "50", "N·m·s"),
+        _p("gyro_bias_true_rad_s", "Sesgo verdadero de gyro", "(0.01,-0.005,0.008)", "", "mesh"),
+        _p("gyro_noise_std_rad_s", "σ de gyro", "0.001", "rad/s"),
+        _p("attitude_meas_std_rad", "σ de medida de actitud", "0.001", "rad"),
+        _p("attitude_meas_interval_s", "Intervalo de medida (vacío = sin medidas)", "1", "s", "decimal", True),
+        _p("bias_random_walk_std", "σ random walk de sesgo", "0"),
+        _p("initial_bias_est_rad_s", "Sesgo estimado inicial", "(0,0,0)", "", "mesh"),
+        _p("initial_estimation_error_rad", "Error inicial de estimación", "0.05", "rad"),
+        _p("initial_cov_theta_rad2", "Pθ inicial", "0.0025", "rad²"),
+        _p("initial_cov_bias_rad2_s", "Pbias inicial", "0.000025", "(rad/s)²"),
+        _p("external_torque_n_m", "Par exterior", "(0,0,0)", "", "mesh"),
+        _p("seed", "Semilla", "7", "", "int"))),
+    _Solver("eps_dist", "EPS: red de distribución", SC,
+            "eps_distribution_network", (
+        _p("bus_voltage_v", "Bus principal", "28", "V"),
+        _p("loads", "Cargas (nombre,V,P,η)", "(('heater',24,240,0.9),('payload',12,120,0.85))", "", "mesh"),
+        _p("harness_resistance_ohm", "Resistencia del arnés", "0.1", "Ω"),
+        _p("source_capacity_w", "Capacidad de fuente (vacío = ninguna)", "500", "W", "decimal", True))),
+    _Solver("fmea", "FMEA tabular (RPN)", SC, "fmea_table", (
+        _p("failure_modes", "Modos (ítem,función,modo,efecto,S,O,D)", "(('reaction wheel','attitude control','bearing wear','loss of pointing',8,3,4),('battery','power storage','cell short','bus undervoltage',9,2,3),('downlink radio','telemetry','PA failure','loss of telemetry',7,4,5))", "", "mesh"),)),
+    _Solver("fmea_crit", "FMEA: críticos por umbral", SC, "fmea_critical_items", (
+        _p("failure_modes", "Modos (ítem,función,modo,efecto,S,O,D)", "(('reaction wheel','attitude control','bearing wear','loss of pointing',8,3,4),('battery','power storage','cell short','bus undervoltage',9,2,3),('downlink radio','telemetry','PA failure','loss of telemetry',7,4,5))", "", "mesh"),
+        _p("rpn_threshold", "Umbral RPN", "100", "", "int"))),
+    _Solver("trapped_dose", "Dosis atrapada (tabla suministrada)", SC,
+            "trapped_dose_from_spectrum_table", (
+        _p("table_energies_mev", "Energías tabla (MeV)", "(1,10,100)", "", "mesh"),
+        _p("table_fluences_cm2", "Fluencias tabla (cm^-2)", "(10000000000,100000000,1000000)", "", "mesh"),
+        _p("target_energies_mev", "Energías destino (MeV)", "(3.1622776601683795,31.622776601683793)", "", "mesh"),
+        _p("dose_factors_gy_cm2", "Factores de dosis (Gy·cm2)", "(1E-9,2E-9)", "", "mesh"),
+        _p("shielding_attenuation", "Atenuación blindaje", "0.5"))),
+    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
         _p("nodal_loads_n_m", "Cargas (Fx,Fy,Fz,Mx,My,Mz)", "", "", "mesh"),
@@ -644,6 +857,222 @@ _TAB_LABELS = {
 
 
 
+class _GlobeWidget(QWidget):
+    """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
+    trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
+    ortográfica con rotación lenta. Tierra esférica, sin rotación terrestre
+    ni texturas: es un instrumento de orientación, no un efemérides."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(360, 360)
+        self.setAccessibleName("Globo 3D mínimo (wireframe ortográfico)")
+        self._view = 0.0
+        self._tilt = 0.41
+        self._last_pos = None
+        self._track_radii = []
+        try:
+            from academic_core.domain.circuits.orbital.ground import sun_position
+            sun = sun_position(Decimal("2460300.5"))
+            self._sun_dir = tuple(float(v) for v in sun.unit_eci)
+        except Exception:
+            self._sun_dir = (1.0, 0.0, 0.0)
+        self.track_points = []
+        try:
+            from academic_core.domain.circuits.orbital.advanced_orbit import (
+                sgp4_propagate_tle_lines,
+            )
+            line1 = "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9000"
+            line2 = "2 25544  51.6416 247.4627 0006703  69.9862  25.2906 15.49560530"
+            for k in range(19):
+                res = sgp4_propagate_tle_lines(
+                    line1=line1, line2=line2, dt_s=Decimal(300 * k),
+                    whichconst="wgs72")
+                pos = tuple(float(v) for v in res.position_m)
+                norm = math.sqrt(sum(v * v for v in pos))
+                self._track_radii.append(norm)
+                self.track_points.append(tuple(v / norm for v in pos))
+        except Exception:
+            self.track_points = []
+        self._timer = QTimer(self)
+        self._timer.setInterval(50)
+        self._timer.timeout.connect(self._advance)
+        self._timer.start()
+
+    def _apply_drag(self, dx, dy):
+        self._view += dx * 0.01
+        self._tilt = max(-1.2, min(1.2, self._tilt + dy * 0.01))
+        self.update()
+
+    def mousePressEvent(self, event):  # noqa: N802 (qt)
+        self._last_pos = event.pos()
+
+    def mouseMoveEvent(self, event):  # noqa: N802 (qt)
+        if self._last_pos is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            pos = event.pos()
+            self._apply_drag(pos.x() - self._last_pos.x(), pos.y() - self._last_pos.y())
+            self._last_pos = pos
+
+    def set_track_from_result(self, result):
+        try:
+            positions = [tuple(float(v) for v in p) for p in result.position_m]
+        except Exception:
+            return
+        pts = []
+        radii = []
+        for pos in positions:
+            norm = math.sqrt(sum(v * v for v in pos))
+            if norm > 0:
+                pts.append(tuple(v / norm for v in pos))
+                radii.append(norm)
+        if pts:
+            self.track_points = pts
+            self._track_radii = radii
+            self.update()
+
+    def _footprint_points(self):
+        if not self.track_points:
+            return []
+        u = self.track_points[0]
+        r_head = self._track_radii[0] if self._track_radii else 7000000.0
+        cos_psi = min(1.0, 6371000.0 / r_head)
+        sin_psi = math.sqrt(max(0.0, 1.0 - cos_psi ** 2))
+        seed = (0.0, 0.0, 1.0) if abs(u[2]) < 0.9 else (1.0, 0.0, 0.0)
+        dot = sum(seed[i] * u[i] for i in range(3))
+        e1 = tuple(seed[i] - dot * u[i] for i in range(3))
+        n1 = math.sqrt(sum(v * v for v in e1)) or 1.0
+        e1 = tuple(v / n1 for v in e1)
+        e2 = (u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2],
+              u[0] * e1[1] - u[1] * e1[0])
+        pts = []
+        for k in range(37):
+            t = math.radians(10 * k)
+            pts.append(tuple(cos_psi * u[i] + sin_psi * (math.cos(t) * e1[i] + math.sin(t) * e2[i])
+                             for i in range(3)))
+        return pts
+
+    def _terminator_points(self):
+        s = self._sun_dir
+        seed = (0.0, 0.0, 1.0) if abs(s[2]) < 0.9 else (1.0, 0.0, 0.0)
+        dot = sum(seed[i] * s[i] for i in range(3))
+        a = tuple(seed[i] - dot * s[i] for i in range(3))
+        na = math.sqrt(sum(v * v for v in a)) or 1.0
+        a = tuple(v / na for v in a)
+        b = (s[1] * a[2] - s[2] * a[1], s[2] * a[0] - s[0] * a[2],
+             s[0] * a[1] - s[1] * a[0])
+        return [tuple(math.cos(math.radians(10 * k)) * a[i]
+                      + math.sin(math.radians(10 * k)) * b[i] for i in range(3))
+                for k in range(37)]
+
+    def _night_sample_points(self, cx, cy, radius):
+        pts = []
+        for lat_deg in range(-87, 88, 6):
+            lat = math.radians(lat_deg)
+            for lon_deg in range(0, 360, 8):
+                lon = math.radians(lon_deg)
+                direction = (math.cos(lat) * math.cos(lon),
+                             math.cos(lat) * math.sin(lon), math.sin(lat))
+                if sum(direction[i] * self._sun_dir[i] for i in range(3)) >= -0.02:
+                    continue
+                r = self._rotate(direction)
+                if r[2] > 0:
+                    pts.append((cx + radius * r[0], cy - radius * r[1]))
+        return pts
+
+    def _draw_night_shading(self, painter, cx, cy, radius):
+        painter.setPen(QPen(QColor(18, 22, 38, 120)))
+        painter.setBrush(QColor(18, 22, 38, 120))
+        dot = max(1.6, radius * 0.052)
+        for x, y in self._night_sample_points(cx, cy, radius):
+            painter.drawEllipse(QPointF(x, y), dot, dot)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def _draw_sun_arrow(self, painter, cx, cy, radius, tokens):
+        s = self._rotate(self._sun_dir)
+        if s[2] <= 0:
+            return
+        from academic_core.ui.theme import current_tokens  # noqa: F401 (tokens llega por parámetro)
+        color = getattr(tokens, "accent", None) or QColor(220, 160, 40)
+        painter.setPen(QPen(QColor(color), 2))
+        ex, ey = cx + 0.82 * radius * s[0], cy - 0.82 * radius * s[1]
+        painter.drawLine(QPointF(cx, cy), QPointF(ex, ey))
+        painter.drawText(int(ex) + 4, int(ey), "Sol")
+    def _advance(self):
+        self._view += 0.01
+        self.update()
+
+    def _rotate(self, v):
+        cv, sv = math.cos(self._view), math.sin(self._view)
+        x = cv * v[0] - sv * v[1]
+        y = sv * v[0] + cv * v[1]
+        tilt = self._tilt
+        ct, st = math.cos(tilt), math.sin(tilt)
+        return (x, ct * y - st * v[2], st * y + ct * v[2])
+
+    def _draw_front(self, painter, pts3d, cx, cy, radius):
+        run = []
+        for v in pts3d:
+            r = self._rotate(v)
+            if r[2] <= 0:
+                if len(run) >= 2:
+                    self._stroke(painter, run, cx, cy, radius)
+                run = []
+                continue
+            run.append((cx + radius * r[0], cy - radius * r[1]))
+        if len(run) >= 2:
+            self._stroke(painter, run, cx, cy, radius)
+
+    @staticmethod
+    def _stroke(painter, pts, _cx, _cy, _radius):
+        path = QPainterPath()
+        path.moveTo(QPointF(*pts[0]))
+        for pt in pts[1:]:
+            path.lineTo(QPointF(*pt))
+        painter.drawPath(path)
+
+    def paintEvent(self, event):  # noqa: N802 (qt)
+        from academic_core.ui.theme import current_tokens
+
+        p = QPainter(self)
+        tokens = current_tokens()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        cx, cy = self.width() / 2.0, self.height() / 2.0
+        radius = min(self.width(), self.height()) / 2.0 - 14
+        if radius <= 10:
+            p.end()
+            return
+        p.setPen(QColor(tokens.secondary))
+        p.drawEllipse(QPointF(cx, cy), radius, radius)
+        p.setPen(QPen(QColor(tokens.secondary), 1))
+        for lat_deg in (-60, -30, 0, 30, 60):
+            lat = math.radians(lat_deg)
+            circle = [(math.cos(lat) * math.cos(math.radians(lon)),
+                       math.cos(lat) * math.sin(math.radians(lon)),
+                       math.sin(lat)) for lon in range(0, 361, 10)]
+            self._draw_front(p, circle, cx, cy, radius)
+        for lon_deg in range(0, 180, 30):
+            lon = math.radians(lon_deg)
+            meridian = [(math.cos(math.radians(lat)) * math.cos(lon),
+                         math.cos(math.radians(lat)) * math.sin(lon),
+                         math.sin(math.radians(lat))) for lat in range(-90, 91, 10)]
+            self._draw_front(p, meridian, cx, cy, radius)
+        color = getattr(tokens, "accent", None) or QColor(220, 60, 60)
+        p.setPen(QPen(QColor(color), 2))
+        p.setPen(QPen(QColor(tokens.secondary), 1))
+        self._draw_front(p, self._footprint_points(), cx, cy, radius)
+        _term_pen = QPen(QColor(tokens.secondary), 1)
+        _term_pen.setStyle(Qt.PenStyle.DashLine)
+        p.setPen(_term_pen)
+        self._draw_front(p, self._terminator_points(), cx, cy, radius)
+        self._draw_night_shading(p, cx, cy, radius)
+        self._draw_sun_arrow(p, cx, cy, radius, tokens)
+        if self.track_points:
+            self._draw_front(p, self.track_points, cx, cy, radius)
+            head = self._rotate(self.track_points[0])
+            if head[2] > 0:
+                p.drawEllipse(QPointF(cx + radius * head[0], cy - radius * head[1]), 3, 3)
+        p.end()
+
 class _PlotWidget(QWidget):
     """Dibujo simple de polilíneas (x,y) con caja de ejes y etiquetas min/max."""
 
@@ -816,6 +1245,8 @@ class _SolverPage(QWidget):
     def __init__(self, spec, parent=None):
         super().__init__(parent)
         self.spec = spec
+        self.history_callback = None
+        self.globe_callback = None
         self.last_result = None
         self._fields = {}
         layout = QVBoxLayout(self)
@@ -919,7 +1350,18 @@ class _SolverPage(QWidget):
             self.status.setText("ERROR")
             return
         self.last_result = result
-        self.result_text.setText(_render(result))
+        rendered = _render(result)
+        self.result_text.setText(rendered)
+        if self.history_callback is not None:
+            try:
+                self.history_callback(self.spec.sid, rendered)
+            except Exception:
+                pass
+        if self.spec.sid == "sgp4_tle" and self.globe_callback is not None:
+            try:
+                self.globe_callback(result)
+            except Exception:
+                pass
         plotter = _PLOTTERS.get(self.spec.sid)
         if plotter is not None:
             try:
@@ -943,8 +1385,13 @@ _GROUPS = (
                                "preloaded_joint", "bolt_preload")),
     ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",
                     "delta_v_burnout", "injector", "conical_cf")),
-    ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state",
+    ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
+                     "cr3bp_points", "cr3bp_prop", "seq_od",
                      "cw_rendezvous", "walker_const", "lvdt")),
+    ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
+                     "fem_modal", "rel_series", "fault_cuts", "fault_prob",
+                     "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
@@ -993,16 +1440,23 @@ class AeroAdvancedPanel(Panel):
             pages = {}
             for spec in specs:
                 page = _SolverPage(spec)
+                page.history_callback = _append_history
                 pages[spec.sid] = page
                 self._pages[spec.sid] = page
             group_page = _GroupPage(specs, pages)
             self._groups[group_title] = group_page
             self.tabs.addTab(group_page, group_title)
+        self.globe_widget = _GlobeWidget()
+        self.tabs.addTab(self.globe_widget, "Globo 3D")
+        for _page in self._pages.values():
+            _page.globe_callback = self.globe_widget.set_track_from_result
         self.add(self.tabs)
 
     @property
     def _current_page(self):
-        return self.tabs.currentWidget().current_page
+        widget = self.tabs.currentWidget()
+        page = getattr(widget, "current_page", None)
+        return page if page is not None else self._pages["sgp4_tle"]
 
     @property
     def _fields(self):
@@ -1019,6 +1473,10 @@ class AeroAdvancedPanel(Panel):
     @property
     def result_text(self):
         return self._current_page.result_text
+
+    def history_records(self) -> list:
+        """Historial persistente de cálculos del panel avanzado (JSONL)."""
+        return _read_history()
 
     def select_solver(self, sid: str) -> None:
         for group_page in self._groups.values():

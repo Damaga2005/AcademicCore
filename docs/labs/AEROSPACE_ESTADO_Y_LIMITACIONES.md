@@ -436,6 +436,105 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 55 (2026-12-11): cierre total de lo empezado en esta rama
+
+- Esta rama (`aero/cert-a04-a07`, capas 39–55) se integra en `main` vía PR y merge, como las integraciones anteriores de AerospaceLab. Es el último commit de la rama; el historial de `main` registra el merge.
+- Auditoría de cierre de lo empezado en la sesión: Oleada 0 cerrada (capas 39–41, con la CI remota declarada no disponible por billing), Oleadas 1–2 cerradas a nivel de diseño preliminar (capas 42–52) con los límites escritos en cada requisito.
+- Lo que permanece abierto y por qué, sin maquillar: (1) la certificación de 65 ítems (NO CERTIFICADO, 14 + 51) exige pares enunciado+clave oficiales que ningún archivo vivo publica para esos alcances (26 rondas documentadas; próxima fuente fechada: GATE 2027 tras febrero de 2027, o una fuente aportada); (2) los coeficientes AP8/AE8 quedan externos (interfaz por tablas de la capa 48 lista; SPENVIS/OMNI/CCMC sin fichero enlazado); (3) el workbench 3D completo con texturas no está construido (wireframe ortográfico interactivo con huella/terminador/sombra en su lugar); (4) la CI de GitHub no ejecuta jobs por billing/spending limit de la cuenta (acción manual del titular, runs de 2–4 s sin arrancar).
+
+### Ampliación 54 (2026-12-11): ronda 26, GATE 2027 futuro y pre-2021 sin resucitar
+
+- `gate2027.iitm.ac.in` vivo pero solo con convocatoria/temario (examen en febrero de 2027): sin QP/AK publicables hoy; queda como fuente fechada a re-minar tras su publicación.
+- DNS recomprobado hoy: gate2013–gate2020 siguen muertos. ICRB:03(EMC):2026 sin QP/AK nuevos enlazados.
+- Detalle en BUSQUEDA (ronda 26). 0 promociones; puertas NO CERTIFICADO (14 + 51). Bloqueo declarado: la certificación necesita una fuente oficial con par completo (futura o aportada), no más motor.
+
+### Ampliación 53 (2026-12-11): ronda 25, sets del portal GATE 2024 ya minados y resto sin espejo
+
+- La API de medios del portal vivo GATE 2024 (`wp-json`) confirma que solo existen AE24S5/EC24S7 ya minados; los otros códigos de set son barajados del mismo paper. GATE 2023/2022 siguen sin DNS y sin capturas Wayback.
+- Detalle en la ronda 25 de BUSQUEDA. 0 promociones; puertas NO CERTIFICADO (14 + 51). El globo interactivo con huella/terminador/sombra (capas 48–52) y la interfaz AP8/AE8 por tablas externas (capa 48) quedan como el alcance entregado de AE-UI-001/AE-ENV-001, con sus límites declarados.
+
+### Ampliación 52 (2026-12-11): globo con sombreado día/noche y ronda 24 sin coincidencias
+
+- Globo 3D: sombreado del lado nocturno por muestreo de la rejilla lat/lon contra la dirección solar real (puntos dentro del disco, verificados en test) y flecha «Sol» hacia el Sol proyectado cuando está en el hemisferio visible. El workbench sigue siendo wireframe ortográfico declarado (AE-UI-001 PARCIAL, sin texturas).
+- Ronda 24: segundo barrido por sinónimos (inclinación, rendezvous, G/T, figura de mérito, delta-v…) sobre los 32 extractos oficiales GATE 2019/2021–2026: solo hits ya incorporados (2023 Q62/Q63) o conceptuales (2024 AE Q26). 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
+### Ampliación 51 (2026-12-11): ronda 23, papers ICRB 2023 sin clave enlazada ni preguntas de alcance
+
+- Descargados y barridos los QP ICRB 2023 de Electronics (37 pp.) y Mechanical (53 pp.) enlazados en la página del anuncio 2026: sin clave incorporada (0 menciones) y sin preguntas de los alcances pendientes (único hit aeroespacial: Q64 de separación por muelles, fuera de AM-17/AS-25).
+- La página del anuncio 2023 ya no está enlazada desde Careers de ISRO, así que su clave no es localizable en fuente primaria. Detalle y SHA256 en BUSQUEDA (ronda 23). 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
+### Ampliación 50 (2026-12-11): ronda 22, par ISRO ICRB 2025 localizado sin coincidencia de alcance
+
+- Localizado el primer par oficial completo fuera de GATE: QP Set A + clave final revisada del Scientist/Engineer SC 2025 (ISRO ICRB:02(EMC):2025, escrito 26-10-2025), con SHA256 de ambos PDF en BUSQUEDA (ronda 22).
+- Candidatas cruzadas con clave y descartadas por alcance exacto: Electronics Q22 (Friis paso único, no el presupuesto completo de EN-05 y sin función de motor desde A_e sin frecuencia), Q57 (Shannon directo, PH-02 ya OFICIAL, no la inversa PH-02c), Mechanical Q17 (Tsiolkovsky ideal, no el `launch_budget` de AM-17) y Q31 (coast del booster, ni AM-17 ni AS-25).
+- 0 promociones; puertas NO CERTIFICADO (14 + 51), sin cambios de inventario.
+
+### Ampliación 49 (2026-12-11): globo con huella/terminador y descarga AP8/AE8 intentada
+
+- Globo 3D: círculo de huella de cobertura desde la altitud del punto inicial de la trayectoria (Tierra esférica declarada) y terminador día/noche desde la dirección solar real (`ground.sun_position`, Meeus baja precisión) para el JD de ejemplo; arrastre y track del resultado se mantienen.
+- AP8/AE8: intento de descarga oficial (SPENVIS reestructurado tras CGI con rutas de datos en 404; OMNIWeb sin enlaces; CCMC según ronda 21 en BUSQUEDA). Los coeficientes quedan explícitamente EXTERNOS y trazables como datos de entrada de 'trapped_dose_from_spectrum_table' (capa 48); no se inventan.
+- Sin promociones oficiales nuevas; puertas NO CERTIFICADO (14 + 51).
+
+### Ampliación 48 (2026-12-11): interfaz AP8/AE8 por tablas suministradas y globo 3D interactivo
+
+- 'trapped_dose_from_spectrum_table' en 'spacecraft_systems.py': dosis desde tablas de espectro suministradas por el usuario (formato AP8/AE8 o cualquier tabla) con interpolación log-log entre nodos y extrapolación prohibida; los coeficientes oficiales AP8/AE8 no se embeben ni se inventan (quedan como dato externo trazable). Solver 'trapped_dose' en la UI; test con ley de potencias exacta.
+- Globo 3D interactivo: arrastre para rotar/inclinar (con topes), trayectoria que se actualiza con el resultado SGP4 calculado en el panel y rotación automática en reposo. AE-UI-001 sigue PARCIAL (wireframe ortográfico declarado, sin texturas ni modelo 3D completo).
+- Ronda 20 (CSIR-NET/URSC): la clave final CSIR June-2025 es oficial pero los cuestionarios no se publican (solo IDs de pregunta); URSC 2026 publica clave solo de Industrial Engineering y sin QP. Sin pares utilizables: 0 promociones (detalle en BUSQUEDA ronda 20).
+
+### Ampliación 47 (2026-12-11): ronda 19, espejos y claves centrales sin pares utilizables
+
+- Pre-2021 GATE: gate2021/gate2014 sin DNS, gate2016 con 403 en ambos esquemas y Wayback sin capturas (available=None, CDX 0 PDFs) para 2017–2020.
+- SAC publica solo claves de puestos ARB/JTO; VSSC publica la clave Research Scientist Advt. 330 (SHA256 en BUSQUEDA) pero no enlaza su cuestionario en ningún sitio revisado — sin enunciados no hay caso. UPSC sigue sin clave ESE (ronda 17).
+- Detalle en la ronda 19 de `AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`. 0 promociones; puertas NO CERTIFICADO (14 + 51).
+
+### Ampliación 46 (2026-12-11): ronda 18, barrido de papers GATE oficiales sin coincidencias nuevas
+
+- Barrido por palabras clave de los 59 ficheros oficiales GATE 2019/2021–2026 del entorno contra el alcance exacto de los pendientes (AM-16, AM-17/AS-25, AT-10e, TV-03…TV-20, EN-05/10/18b, PH-01/02c/12b/14b, UP-23): sin hits nuevos; los únicos aciertos son los casos 2026 ya incorporados (Q44/Q55) o conceptuales/sin clave (2019 Q47).
+- GATE 2017/2015/2013 también con DNS muerto. Detalle en la ronda 18 de `AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`. 0 promociones; puertas NO CERTIFICADO (14 + 51), reclasificación vigente.
+
+### Ampliación 45 (2026-12-11): red EPS detallada, FMEA tabular y globo mínimo
+
+- 'eps_distribution_network' (Decimal): cargas en buses secundarios tras convertidores (eficiencias como datos) sobre bus principal, con arnés I²R y margen de fuente; validado contra fracciones exactas en tests.
+- FMEA tabular: 'fmea_table'/'fmea_critical_items' con RPN=S·O·D (escalas 1–10 como juicio del usuario, sin datos de campo inventados) y ordenación por criticidad.
+- Globo 3D mínimo en el panel avanzado: esfera wireframe ortográfica giratoria (retícula lat/lon + trayectoria SGP4 ISS de ejemplo), Tierra esférica declarada y sin rotación terrestre; solvers 'eps_dist', 'fmea' y 'fmea_crit' cableados en «Misión y sistemas».
+- Comprobación ESE 2026 en UPSC: tampoco hay clave oficial ESE (37 PDFs ESE = listas/resultados) y el QP EC 2026 también es escaneado; la ronda 17 sigue en 0 promociones. Puertas sin cambios: 14 + 51 pendientes.
+
+### Ampliación 44 (2026-12-11): ronda 17 de búsqueda de fuentes oficiales (sin promociones)
+
+- Caza sobre los 36 SIN_CASO_OFICIAL: GATE 2020/2018 con DNS muerto; ISRO VSSC/SHAR con cuestionarios sin claves (0 Answer/Key) y SAC en 500; UPSC-ESE con papers EC escaneados y OCR (Q141 Friis sin ítem propio) pero sin clave oficial ESE entre sus 836 PDFs; JPL DESCANSO (`DSTSE.pdf`, 623 pp., SHA256 en BUSQUEDA) con tablas no transcribibles sin derivar entradas (Galileo ST/N0 codificado; TDRS con pérdida espacial y G/T simbólicos).
+- Detalle y veredictos en `AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md` (ronda 17). Sin cambios de inventario: puertas NO CERTIFICADO (14 + 51), reclasificación de la capa 43 vigente.
+
+### Ampliación 43 (2026-12-11): EKF de actitud, historial persistente y reclasificación de pendientes
+
+- 'attitude_ekf_closed_loop_simulation' (MEKF error-state [δθ, δb] en 'spacecraft_systems.py'): el PD controla sobre la estimación (gyro con sesgo/ruido + medidas de actitud periódicas ruidosas) en vez del conocimiento ideal de la capa 42. Con medidas cada 1 s: error de estimación final 0,037°, sesgo estimado a 1,5e-5 rad/s y apuntado verdadero 0,025°; sin medidas la estimación deriva 49° en 60 s (caso de comparación en tests). Solver 'gnc_ekf' en «Misión y sistemas».
+- Historial persistente del panel avanzado: cada cálculo correcto añade un registro JSONL (solver, texto, instante) en el directorio de datos (ACORE_DATA_DIR o storage de Settings); `AeroAdvancedPanel.history_records()` lo relee entre instancias.
+- Reclasificación formal de los 65 pendientes: 'tools/aero_pendientes_reclasificacion.py' genera 'AEROSPACE_PENDIENTES_RECLASIFICACION.md' con categoría de bloqueo y siguiente acción por ítem (sin cambiar estados: las puertas siguen NO CERTIFICADO, 14 + 51).
+
+### Ampliación 42 (2026-12-11): cierre de las Oleadas 1 y 2
+
+- Oleada 2 (kernels de diseño preliminar en 'spacecraft_systems.py'): ADCS en bucle cerrado float (cuerpo rígido, PD con saturación de par/momento de rueda y gyro con sesgo/ruido; conservación de H/KE a 1e-15 en giro libre y convergencia PD en tests), perfil EPS por órbita con SOC (oráculo de fracciones), red térmica nodal transitoria/estacionaria (350/450 K a mano), modos FEM de viga (Cholesky+Jacobi propios; <0,03 % vs analítico y coincidencia con NumPy en el humo), fiabilidad serie/paralelo y árbol de fallos (cortes mínimos + probabilidad exacta), dosis por espectro dado y presión de viento solar como datos, y bisagra de despliegue con latch.
+- Oleada 1 (producto): pestaña «Misión y sistemas» en el panel avanzado con los 13 solvers nuevos, Workbench inicial operable por filas de presupuesto ('mission_rollup_from_budgets') e informe de misión reproducible ('mission_report_from_budgets', AE-REP-001).
+- Reconciliación: AE-GNC-001/002, AE-EPS-001, AE-THM-001, AE-STR-001/002, AE-ENV-001, AE-REL-001 y AE-PRO-001 pasan a IMPLEMENTADO (básico) con límites declarados (estimación ideal en GNC, sin AP8/AE8, sin FMEA tabular, sin tablas oficiales de propulsión). AE-UI-001 sigue PARCIAL (sin 3D/globo). Puertas sin cambios: 14 y 51 pendientes, NO CERTIFICADO. Quedan abiertas las oleadas 3–6.
+
+### Ampliación 41 (2026-12-11): cierre de la Oleada 0 (AE-SYS-001…004)
+
+- 'system_model.py': modelo común de misión versionado (cuerpo canónico, marco del conjunto cerrado ECI/ORBITAL, epoch JD gregoriano, SI Decimal), requisitos AE-* fail-closed sin evidencia no hay IMPLEMENTADO (§9.31), procedencia con SHA256 y rollup integrado masa/potencia/datos/térmico/Δv/enlace con `ready` fail-closed.
+- 'tools/aero_spec_matrix.py' genera 'docs/labs/AEROSPACE_SPEC_MATRIX.json' desde la reconciliación (35 requisitos, estados normalizados, rutas de evidencia) con registro de procedencia SHA256 de artefactos del repo; test que regenera y compara, comprueba rutas y rehashes.
+- Cierre documentado en la reconciliación: contratos, estado por commit (09c30a48 base, 39, 40, 41) y sin CI disponible (run 48876883247 en main: jobs no arrancados por billing/spending limit de GitHub, no fallo de código). Puertas sin cambios: 14 y 51 pendientes, NO CERTIFICADO. Las oleadas 1–6 siguen abiertas.
+
+### Ampliación 40 (2026-12-11): OD secuencial EKF de rangos (AE-ORB-004)
+
+- 'sequential_range_orbit_determination' (Decimal): predicción Kepler con STM por diferencias finitas y actualización escalar de rango con covarianza de Joseph; Q discreta opcional por predicción, σ escalar o por medida, estado inicial en 'initial_time_s' y covarianza devuelta en el epoch de la última medida. Estaciones fijas inerciales; sin sesgo de reloj ni medidas no-rango.
+- Validación ORACULO: verdad analítica float de órbita circular inclinada (51,6°) con σ=5 m; error final 5,8 m y coincidencia con el OD batch retropropagado a 0,073 m en el epoch 0. Specs en Órbita avanzada de la UI.
+- AE-ORB-004 pasa a IMPLEMENTADO (ORACULO) en la reconciliación para rango secuencial; el filtro multimedida sigue sin construir. Puertas sin cambios: 64 ítems (44 OFICIAL, 14 pendientes) y 151 ítems (51 pendientes), NO CERTIFICADO.
+
+### Ampliación 39 (2026-12-11): Monte Carlo orbital, CR3BP y reconciliación Oleada 0
+
+- 'monte_carlo_orbital_propagation' (float declarado, semilla determinista): muestreo gaussiano del estado inicial (Cholesky propio, no-PSD → UNSUPPORTED) + RK4 dos-cuerpos; validado contra la propagación Kepler Decimal del motor con covarianza cero, reproducibilidad por semilla y escala de dispersión ×2.
+- 'cr3bp_collinear_points' + 'cr3bp_propagate': Lagrange colineales por bisección con exclusión de singularidades (Tierra-Luna: −1,00506 / 0,83692 / 1,15568) y RK4 plano con constante de Jacobi como invariante verificado (equilibrio en L1 exacto).
+- Oleada 0 (§9.28): anexo `AEROSPACE_SPEC_RECONCILIACION.md` con el mapa requisito→estado→evidencia de §9.30 y el cierre real de L1–L30 tras las capas 1–38 (el snapshot §2 del spec quedó obsoleto al mergearse).
+- Specs de UI en Órbita avanzada (Monte Carlo, puntos de Lagrange, propagación CR3BP). Todo ORACULO; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
