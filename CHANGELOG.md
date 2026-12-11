@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: panel Aeroespacial avanzado en la UI (30ª capa)
+
+- Nuevo ui/aero_advanced.py en OrbitPanel: 42 solvers de las capas 11–29 con formularios declarativos, presets de malla editables y errores del motor visibles tal cual. Sin fórmulas en la vista (solo conversión de texto y formateo del resultado).
+- Tests offscreen del panel (MoC conservado, preset de pórtico, error visible, integración en OrbitPanel).
+- Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
 ## 2026-12-11 — AerospaceLab: utilidades de enunciados GATE 2019 (29ª capa, ronda 16)
 
 - Papers EC/AE 2019 escaneados leídos por OCR; sin clave oficial accesible (portal 2019 caído, archivo sin claves 2019): ninguna validación incorporada.

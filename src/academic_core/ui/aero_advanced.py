@@ -1,0 +1,663 @@
+# SPDX-License-Identifier: MIT
+"""Panel «Aeroespacial avanzado»: formularios declarativos sobre los motores (capas 11–29).
+
+Selector de solver + campos según la firma de cada función del dominio;
+el cálculo es siempre el del motor (la UI solo convierte texto → Decimal/
+int/tuplas y formatea el resultado dataclass). Los solvers de malla llevan
+presets editables generados desde los ejemplos de regresión. Errores del
+motor se muestran tal cual, sin inventar valores.
+"""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import importlib
+import math
+from decimal import Decimal, InvalidOperation
+
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QTextEdit,
+    QWidget,
+)
+
+from academic_core.ui.state import UiState
+from academic_core.ui.theme import apply_status_style
+from academic_core.ui.workspace import Panel
+
+
+def _fmt(value) -> str:
+    if isinstance(value, bool):
+        return "sí" if value else "no"
+    if isinstance(value, Decimal):
+        return f"{value:.6E}"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return f"{value:.6E}"
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (tuple, list)):
+        if not value:
+            return "()"
+        if all(isinstance(v, (Decimal, int, float)) and not isinstance(v, bool) for v in value):
+            body = ", ".join(_fmt(v) for v in value[:6])
+            suffix = ", …" if len(value) > 6 else ""
+            return f"({body}{suffix})" if len(value) <= 6 else f"({body}{suffix}) ×{len(value)}"
+        return f"({len(value)} elementos)"
+    return str(value)
+
+
+def _render(result) -> str:
+    if dataclasses.is_dataclass(result) and not isinstance(result, type):
+        lines = []
+        for f in dataclasses.fields(result):
+            v = getattr(result, f.name)
+            if isinstance(v, tuple) and v and dataclasses.is_dataclass(v[0]):
+                lines.append(f"{f.name}: ({len(v)} elementos)")
+            else:
+                lines.append(f"{f.name}: {_fmt(v)}")
+        return "\n".join(lines)
+    return _fmt(result)
+
+
+def _to_decimal_tree(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, str):
+        try:
+            return Decimal(value)
+        except InvalidOperation:
+            return value
+    if isinstance(value, (list, tuple)):
+        return tuple(_to_decimal_tree(v) for v in value)
+    return value
+
+
+@dataclasses.dataclass(frozen=True)
+class _Param:
+    name: str
+    label: str
+    default: str = ""
+    unit: str = ""
+    kind: str = "decimal"  # decimal | int | text | bool | mesh | rows | pairs
+    optional: bool = False
+
+
+@dataclasses.dataclass(frozen=True)
+class _Solver:
+    sid: str
+    title: str
+    module: str
+    attr: str
+    params: tuple
+
+
+def _p(name, label, default="", unit="", kind="decimal", optional=False):
+    return _Param(name, label, default, unit, kind, optional)
+
+
+MOC = "academic_core.domain.circuits.orbital.moc_nozzle"
+LP = "academic_core.domain.circuits.satcom.link_problems"
+ADV = "academic_core.domain.circuits.orbital.advanced_orbit"
+ROCKET = "academic_core.domain.circuits.orbital.rocket"
+ANT = "academic_core.domain.circuits.satcom.antennas"
+
+_SOLVERS = (
+    _Solver("moc_planar", "MoC planar (longitud mínima)", MOC, "moc_minimum_length_nozzle", (
+        _p("exit_mach", "Mach de salida", "2.4"), _p("gamma", "γ", "1.4"),
+        _p("throat_half_height_m", "Semialtura garganta", "1", "m"),
+        _p("n_characteristics", "Características", "12", "", "int"))),
+    _Solver("moc_axi", "MoC axisimétrico (fuente λ=1)", MOC, "moc_axisymmetric_nozzle", (
+        _p("exit_mach", "Mach de salida", "2.4"), _p("gamma", "γ", "1.4"),
+        _p("throat_radius_m", "Radio garganta", "1", "m"),
+        _p("n_characteristics", "Características", "12", "", "int"),
+        _p("include_source_terms", "Término fuente", "true", "", "bool"))),
+    _Solver("moc_conserved", "MoC axisimétrico conservado (cierre integral λ)", MOC,
+            "moc_axisymmetric_nozzle_conserved", (
+        _p("exit_mach", "Mach de salida", "2.4"), _p("gamma", "γ", "1.4"),
+        _p("throat_radius_m", "Radio garganta", "1", "m"),
+        _p("n_characteristics", "Características", "12", "", "int"))),
+    _Solver("moc_axi_diag", "MoC axisimétrico: diagnóstico streamlines", MOC,
+            "moc_axisymmetric_streamline_diagnostic", (
+        _p("exit_mach", "Mach de salida", "2.4"), _p("gamma", "γ", "1.4"),
+        _p("throat_radius_m", "Radio garganta", "1", "m"),
+        _p("n_characteristics", "Características", "12", "", "int"),
+        _p("n_streamtubes", "Tubos de flujo", "12", "", "int"))),
+    _Solver("ber_ebno", "BER desde E_b/N_0 (dB)", LP, "ber_from_ebno_db", (
+        _p("scheme", "Esquema", "qpsk", "", "text"), _p("ebno_db", "E_b/N_0", "8.4", "dB"))),
+    _Solver("req_ebno", "E_b/N_0 requerida para una BER", LP, "required_ebno_db_for_ber", (
+        _p("scheme", "Esquema", "qpsk", "", "text"), _p("target_ber", "BER objetivo", "1E-4"))),
+    _Solver("repetition_ber", "BER código de repetición", LP, "repetition_code_ber", (
+        _p("crossover_probability", "Prob. cruce p", "0.1"),
+        _p("repetitions", "Repeticiones n (impar)", "3", "", "int"))),
+    _Solver("shannon_dbm", "Capacidad de Shannon desde dBm", LP, "shannon_capacity_bps_from_dbm", (
+        _p("signal_power_dbm", "Potencia señal", "-80", "dBm"),
+        _p("noise_density_dbm_per_hz", "Densidad de ruido kT", "-174", "dBm/Hz"),
+        _p("bandwidth_hz", "Ancho de banda", "1000000", "Hz"))),
+    _Solver("shannon_max", "Capacidad de Shannon (SNR lineal)", LP, "shannon_max_rate_bps", (
+        _p("bandwidth_hz", "Ancho de banda", "1000000", "Hz"),
+        _p("snr_linear", "SNR lineal", "63"))),
+    _Solver("shannon_req_cn", "C/N requerida por eficiencia espectral", LP, "shannon_required_cn_db", (
+        _p("spectral_efficiency", "Eficiencia espectral η", "2", "bit/s/Hz"))),
+    _Solver("decoder_fail", "Fallo de decodificador por bloques", LP,
+            "block_decoder_failure_probability", (
+        _p("block_length", "Longitud n", "7", "", "int"),
+        _p("correction_capability", "Corrección t", "1", "", "int"),
+        _p("crossover_probability", "Prob. cruce p", "0.1"))),
+    _Solver("decoder_ok", "Decodificación correcta (bloques)", LP,
+            "block_decoder_success_probability", (
+        _p("block_length", "Longitud n", "7", "", "int"),
+        _p("correction_capability", "Corrección t", "1", "", "int"),
+        _p("crossover_probability", "Prob. cruce p", "0.1"))),
+    _Solver("dmin", "Distancia mínima Hamming desde G", LP,
+            "minimum_distance_from_generator_matrix", (
+        _p("generator_rows", "Filas de G (una por línea)", "100101\n010011\n001110", "", "rows"),)),
+    _Solver("linear_codeword", "Palabra lineal desde ejemplos", LP,
+            "linear_codeword_from_examples", (
+        _p("message", "Mensaje", "0010", "", "text"),
+        _p("examples", "Ejemplos msg:cód (uno por línea)", "0001:0000111\n0011:1100110", "", "pairs"))),
+    _Solver("rice_ber", "BER media Rice (BPSK)", LP, "rice_average_ber_bpsk", (
+        _p("average_ebno_db", "E_b/N_0 media", "10", "dB"), _p("rice_k", "Factor K (lineal)", "10"))),
+    _Solver("loo_ber", "BER media Loo (modelo declarado)", LP, "loo_average_ber_bpsk", (
+        _p("average_ebno_db", "E_b/N_0 media", "10", "dB"),
+        _p("direct_mean_power_db", "Potencia directa media", "0", "dB"),
+        _p("shadowing_std_db", "Desv. sombreado", "6", "dB"))),
+    _Solver("efield", "Campo E pico desde ganancia directriz", ANT,
+            "electric_field_amplitude_from_directive_gain", (
+        _p("total_power_w", "Potencia total", "16000", "W"),
+        _p("directive_gain_db", "Ganancia directriz", "6", "dB"),
+        _p("distance_m", "Distancia", "8000", "m"))),
+    _Solver("sun_temp", "Tª antena por el Sol (S·A_e/2k)", LP, "sun_noise_temperature_k", (
+        _p("solar_flux_density_w_m2_hz", "Flujo solar S", "1E-21", "W/m²/Hz"),
+        _p("effective_area_m2", "Área efectiva", "50", "m²"))),
+    _Solver("solar_flux", "Flujo solar RJ desde T_b", LP, "solar_flux_density_w_m2_hz", (
+        _p("brightness_temperature_k", "T brillo disco", "10000", "K"),
+        _p("frequency_ghz", "Frecuencia", "10", "GHz"))),
+    _Solver("f107_flux", "Flujo desde índice F10.7", LP, "f107_flux_density_w_m2_hz", (
+        _p("f107_sfu", "F10.7", "150", "sfu"),)),
+    _Solver("sun_temp_f107", "Tª Sol desde F10.7", LP, "sun_noise_temperature_from_f107", (
+        _p("f107_sfu", "F10.7", "150", "sfu"),
+        _p("frequency_ghz", "Frecuencia", "2.8", "GHz"),
+        _p("effective_area_m2", "Área efectiva", "50", "m²"))),
+    _Solver("paris", "Vida de Paris (Y constante)", ADV, "fatigue_paris_life", (
+        _p("initial_crack_m", "Grieta inicial", "0.001", "m"),
+        _p("critical_crack_m", "Grieta crítica", "0.01", "m"),
+        _p("stress_range_mpa", "Δσ", "200", "MPa"),
+        _p("paris_coefficient", "Coef. C", "3E-11"),
+        _p("paris_exponent", "Exponente m", "3.2"),
+        _p("geometry_factor", "Factor Y", "1.12"),
+        _p("threshold_delta_k_mpa_sqrt_m", "Umbral ΔKth (vacío = ninguno)", "", "MPa√m", "decimal", True))),
+    _Solver("paris_variable", "Vida de Paris con Y(a)", ADV, "fatigue_paris_life_variable_y", (
+        _p("initial_crack_m", "Grieta inicial", "0.001", "m"),
+        _p("critical_crack_m", "Grieta crítica", "0.02", "m"),
+        _p("stress_range_mpa", "Δσ", "200", "MPa"),
+        _p("paris_coefficient", "Coef. C", "3E-11"),
+        _p("paris_exponent", "Exponente m", "3.2"),
+        _p("y_coefficients", "Y(a): coeficientes ascendentes", "(1.1, 3, 50)", "", "mesh"),
+        _p("threshold_delta_k_mpa_sqrt_m", "Umbral ΔKth (vacío = ninguno)", "", "MPa√m", "decimal", True))),
+    _Solver("walker", "Vida de Walker (R, γ)", ADV, "fatigue_walker_life", (
+        _p("initial_crack_m", "Grieta inicial", "0.001", "m"),
+        _p("critical_crack_m", "Grieta crítica", "0.02", "m"),
+        _p("stress_range_mpa", "Δσ", "200", "MPa"),
+        _p("paris_coefficient", "Coef. C", "3E-11"),
+        _p("paris_exponent", "Exponente m", "3.2"),
+        _p("mean_stress_ratio", "Cociente R", "0.3"),
+        _p("walker_exponent", "Exponente de Walker γ", "0.5"),
+        _p("geometry_factor", "Factor Y", "1.12"),
+        _p("threshold_delta_k_mpa_sqrt_m", "Umbral ΔKth (vacío = ninguno)", "", "MPa√m", "decimal", True))),
+    _Solver("critical_crack", "Grieta crítica desde K_c", ADV, "critical_crack_length_m", (
+        _p("fracture_toughness_mpa_sqrt_m", "K_c", "50", "MPa√m"),
+        _p("max_stress_mpa", "Tensión máxima", "400", "MPa"),
+        _p("geometry_factor", "Factor Y", "1.1"))),
+    _Solver("y_center", "Y grieta centrada en placa finita", ADV,
+            "geometry_factor_center_crack_finite_width", (
+        _p("crack_half_length_m", "Semilongitud a", "0.04", "m"),
+        _p("plate_width_m", "Ancho W", "0.1", "m"))),
+    _Solver("shell_buckling", "Pandeo clásico de cilindro (axial)", ADV,
+            "axial_shell_buckling_stress_pa", (
+        _p("youngs_modulus_pa", "Módulo E", "200000000000", "Pa"),
+        _p("poisson_ratio", "Poisson ν", "0.3"),
+        _p("thickness_m", "Espesor t", "0.002", "m"),
+        _p("radius_m", "Radio R", "1", "m"),
+        _p("knockdown_factor", "Knockdown (0–1]", "1"))),
+    _Solver("weld_torsion", "Grupo soldado: cortante + torsor", ADV, "weld_rectangular_group", (
+        _p("width_m", "Ancho b", "0.1", "m"), _p("depth_m", "Profundidad d", "0.08", "m"),
+        _p("throat_m", "Garganta g", "0.004", "m"),
+        _p("shear_force_n", "Cortante Vy", "10000", "N"),
+        _p("in_plane_moment_n_m", "Momento en el plano", "800", "N·m"),
+        _p("allowable_shear_pa", "Admisible (vacío = ninguno)", "", "Pa", "decimal", True))),
+    _Solver("weld_bending", "Grupo soldado: axil + flexión fuera del plano", ADV,
+            "weld_rectangular_group_bending", (
+        _p("width_m", "Ancho b", "0.12", "m"), _p("depth_m", "Profundidad d", "0.08", "m"),
+        _p("throat_m", "Garganta g", "0.005", "m"),
+        _p("axial_tension_n", "Tracción axial", "20000", "N"),
+        _p("bending_moment_x_n_m", "Momento Mx", "3000", "N·m"),
+        _p("bending_moment_y_n_m", "Momento My", "1500", "N·m"),
+        _p("allowable_tensile_pa", "Admisible (vacío = ninguno)", "", "Pa", "decimal", True))),
+    _Solver("bolt_tension", "Grupo atornillado a tracción excéntrica", ADV,
+            "bolted_joint_tension_group", (
+        _p("bolt_offsets_m", "Offsets y (m)", "(-0.05,-0.05,0.05,0.05)", "", "mesh"),
+        _p("axial_force_n", "Carga axial", "8000", "N"),
+        _p("overturning_moment_n_m", "Momento de vuelco", "400", "N·m"))),
+    _Solver("bolt_shear", "Grupo atornillado a cortante + torsor", ADV,
+            "bolted_joint_shear_group", (
+        _p("bolt_positions_m", "Posiciones (x,y)", "((0.05,0.05),(-0.05,0.05),(-0.05,-0.05),(0.05,-0.05))", "", "mesh"),
+        _p("shear_force_x_n", "Cortante Fx", "1000", "N"),
+        _p("shear_force_y_n", "Cortante Fy", "0", "N"),
+        _p("torque_n_m", "Torsor", "0", "N·m"))),
+    _Solver("bolt_prying", "Palanca (placa rígida declarada)", ADV, "bolted_joint_prying", (
+        _p("bolt_offsets_m", "Offsets y (m)", "(-0.05,-0.05,0.05,0.05)", "", "mesh"),
+        _p("axial_force_n", "Carga axial", "0", "N"),
+        _p("overturning_moment_n_m", "Momento de vuelco", "400", "N·m"),
+        _p("prying_arm_a_m", "Brazo a tornillo-borde", "0.02", "m"),
+        _p("load_arm_b_m", "Brazo b tornillo-carga", "0.05", "m"))),
+    _Solver("preloaded_joint", "Unión pretensada (Φ)", ADV, "preloaded_bolted_joint", (
+        _p("bolt_offsets_m", "Offsets y (m)", "(-0.05,-0.05,0.05,0.05)", "", "mesh"),
+        _p("axial_force_n", "Carga axial exterior", "8000", "N"),
+        _p("overturning_moment_n_m", "Momento de vuelco", "0", "N·m"),
+        _p("stiffness_ratio", "Φ = kb/(kb+km)", "0.25"),
+        _p("preload_force_n", "Precarga/tornillo (o par abajo)", "10000", "N", "decimal", True),
+        _p("tightening_torque_n_m", "Par de apriete (si no hay precarga)", "", "N·m", "decimal", True),
+        _p("nominal_diameter_m", "Diámetro nominal", "", "m", "decimal", True),
+        _p("nut_factor_k", "Factor de tuerca K", "0.2"),
+        _p("proof_force_n", "Carga de prueba (vacío = ninguna)", "", "N", "decimal", True))),
+    _Solver("bolt_preload", "Precarga de tornillo (T = K·d·F)", ADV, "bolt_preload", (
+        _p("tightening_torque_n_m", "Par de apriete (o precarga abajo)", "200", "N·m", "decimal", True),
+        _p("preload_n", "Precarga (o par arriba)", "", "N", "decimal", True),
+        _p("nominal_diameter_m", "Diámetro nominal", "0.02", "m"),
+        _p("nut_factor_k", "Factor de tuerca K", "0.2"))),
+    _Solver("roc_cstar", "Cohete ideal desde c*", ROCKET,
+            "ideal_rocket_from_characteristic_velocity", (
+        _p("characteristic_exhaust_velocity_m_s", "c*", "1200", "m/s"),
+        _p("mass_flow_kg_s", "Gasto ṁ", "75", "kg/s"),
+        _p("thrust_coefficient", "Coef. empuje Cf", "1.5"),
+        _p("throat_area_m2", "Garganta At", "0.025", "m²"),
+        _p("gravity_m_s2", "g0", "9.8", "m/s²"))),
+    _Solver("ramjet_isp", "Isp de ramjet desde eficiencia", ROCKET,
+            "ramjet_specific_impulse_from_efficiency", (
+        _p("overall_efficiency", "Eficiencia global η", "0.4"),
+        _p("heat_of_combustion_j_kg", "Calor de combustión", "120000000", "J/kg"),
+        _p("flight_speed_m_s", "Velocidad de vuelo", "1000", "m/s"),
+        _p("gravity_m_s2", "g0", "10", "m/s²"))),
+    _Solver("propellant_burned", "Propelente quemado (F·t/Ve)", ROCKET, "propellant_mass_burned", (
+        _p("thrust_n", "Empuje", "25000000", "N"),
+        _p("exhaust_velocity_m_s", "Vel. escape Ve", "2980", "m/s"),
+        _p("burn_time_s", "Duración", "150", "s"))),
+    _Solver("mass_flow", "Gasto desde empuje e Isp", ROCKET,
+            "mass_flow_from_thrust_and_specific_impulse", (
+        _p("thrust_n", "Empuje", "135000", "N"),
+        _p("specific_impulse_s", "Isp", "183.67", "s"),
+        _p("gravity_m_s2", "g0", "9.8", "m/s²"))),
+    _Solver("delta_v_burnout", "Δv desde masa al quemado", ROCKET, "delta_v_from_burnout_mass", (
+        _p("burnout_mass_kg", "Masa al quemado", "1000", "kg"),
+        _p("propellant_consumed_kg", "Propelente consumido", "720", "kg"),
+        _p("exhaust_velocity_m_s", "Vel. escape", "3000", "m/s"))),
+    _Solver("injector", "Empuje desde inyectores", ROCKET, "injector_thrust", (
+        _p("injector_count", "Nº inyectores", "800", "", "int"),
+        _p("injector_diameter_m", "Ø inyector", "0.004", "m"),
+        _p("discharge_coefficient", "Cd", "0.65"),
+        _p("propellant_density_kg_m3", "Densidad", "1000", "kg/m³"),
+        _p("pressure_difference_pa", "Δp inyectores", "1000000", "Pa"),
+        _p("exhaust_velocity_m_s", "Vel. escape", "1500", "m/s"))),
+    _Solver("conical_cf", "Cf tobera cónica (modelo declarado)", ADV,
+            "conical_nozzle_thrust_coefficient", (
+        _p("expansion_ratio", "Relación de expansión", "10"),
+        _p("gamma", "γ", "1.4"), _p("pe_over_pc", "pe/pc", "0.002"))),
+    _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
+        _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
+        _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
+        _p("nodal_loads_n_m", "Cargas (Fx,Fy,Fz,Mx,My,Mz)", "", "", "mesh"),
+        _p("supports", "Apoyos (6 bool/nodo)", "", "", "mesh"),
+        _p("reference_directions", "Referencias (vacío = auto)", "", "", "mesh", True))),
+    _Solver("truss3d", "Cercha espacial 3D (malla)", ADV, "fem_truss3d_analysis", (
+        _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
+        _p("elements", "Elementos (ni,nj,E,A)", "", "", "mesh"),
+        _p("nodal_forces_n", "Cargas (Fx,Fy,Fz)", "", "", "mesh"),
+        _p("supports", "Apoyos (3 bool/nodo)", "", "", "mesh"))),
+    _Solver("tet4", "Tet4 lineal 3D (malla, patch)", ADV, "fem_tetrahedra_3d", (
+        _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
+        _p("elements", "Elementos (4 nodos)", "", "", "mesh"),
+        _p("youngs_modulus_pa", "E", "200000000000", "Pa"),
+        _p("poisson_ratio", "ν", "0.3"),
+        _p("nodal_forces_n", "Cargas (Fx,Fy,Fz)", "", "", "mesh"),
+        _p("fixed_dofs", "GDL fijos (nodo,gdl)", "", "", "mesh", True))),
+    _Solver("tet10", "Tet10 cuadrático 3D (malla, voladizo)", ADV, "fem_tet10_3d", (
+        _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
+        _p("elements", "Elementos (10 nodos)", "", "", "mesh"),
+        _p("youngs_modulus_pa", "E", "200000000000", "Pa"),
+        _p("poisson_ratio", "ν", "0.3"),
+        _p("nodal_forces_n", "Cargas (Fx,Fy,Fz)", "", "", "mesh"),
+        _p("fixed_nodes", "Nodos fijos", "", "", "mesh", True))),
+    _Solver("hex20", "Hex20 cuadrático 3D (malla, voladizo)", ADV, "fem_hex20_3d", (
+        _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
+        _p("elements", "Elementos (20 nodos)", "", "", "mesh"),
+        _p("youngs_modulus_pa", "E", "200000000000", "Pa"),
+        _p("poisson_ratio", "ν", "0.3"),
+        _p("nodal_forces_n", "Cargas (Fx,Fy,Fz)", "", "", "mesh"),
+        _p("fixed_nodes", "Nodos fijos", "", "", "mesh", True))),
+    _Solver("axisym", "Axisimétrico (r,z) — Lamé", ADV, "fem_axisymmetric_rz", (
+        _p("nodes", "Nodos (r,z)", "", "", "mesh"),
+        _p("elements", "Elementos (4 nodos)", "", "", "mesh"),
+        _p("youngs_modulus_pa", "E", "200000000000", "Pa"),
+        _p("poisson_ratio", "ν", "0.3"),
+        _p("nodal_forces_n", "Cargas (Fr,Fz)", "", "", "mesh"),
+        _p("fixed_dofs", "GDL fijos (nodo,gdl)", "", "", "mesh", True))),
+    _Solver("buckling", "Pandeo FEM de viga (Euler)", ADV, "fem_beam_buckling_load_n", (
+        _p("elements", "Elementos (E,I,L)", "", "", "mesh"),
+        _p("supports", "Apoyos (fix_v,fix_θ)", "", "", "mesh"))),
+)
+
+
+def _fmt_num(v):
+    return repr(float(v))
+
+
+def _preset_frame3d():
+    sect = "200000000000,77000000000,0.002,8e-06,2e-05,1.2e-05"
+    return {
+        "nodes": "((0,0,0),(1,0,0),(2,0,0))",
+        "elements": f"((0,1,{sect}), (1,2,{sect}))",
+        "nodal_loads_n_m": "((0,0,0,0,0,0),(0,0,0,0,0,0),(0,-1000,0,0,0,0))",
+        "supports": "((True,True,True,True,True,True),(False,False,False,False,False,False),(False,False,False,False,False,False))",
+        "reference_directions": "",
+    }
+
+
+def _preset_truss3d():
+    return {
+        "nodes": "((1,0,0),(-1,0,0),(0,1,0))",
+        "elements": "((2,0,200000000000,0.001),(2,1,200000000000,0.001))",
+        "nodal_forces_n": "((0,0,0),(0,0,0),(0,-10000,0))",
+        "supports": "((True,True,True),(True,True,True),(False,False,True))",
+    }
+
+
+def _preset_tet4():
+    nodes = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0),
+             (0, 0, 1), (1, 0, 1), (0, 1, 1), (1, 1, 1)]
+    kuhn = [(0, 1, 3, 7), (0, 1, 5, 7), (0, 2, 3, 7),
+            (0, 2, 6, 7), (0, 4, 5, 7), (0, 4, 6, 7)]
+    forces = [(0, 0, 0)] * 8
+    forces[1] = (1000000 / 3, 0, 0)
+    forces[7] = (1000000 / 3, 0, 0)
+    forces[3] = (1000000 / 6, 0, 0)
+    forces[5] = (1000000 / 6, 0, 0)
+    fixed = ([(nd, 0) for nd in (0, 2, 4, 6)] + [(nd, 1) for nd in (0, 1, 4, 5)]
+             + [(nd, 2) for nd in (0, 1, 2, 3)])
+    return {
+        "nodes": repr(tuple(nodes)),
+        "elements": repr(tuple(kuhn)),
+        "nodal_forces_n": repr(tuple(forces)),
+        "fixed_dofs": repr(tuple(fixed)),
+    }
+
+
+def _preset_axisym():
+    nr, nz, ri, ro, height, pressure = 8, 2, 1.0, 2.0, 2.0, 100e6
+
+    def nid(ir, iz):
+        return iz * (nr + 1) + ir
+
+    nodes = [(ri + (ro - ri) * ir / nr, height * iz / nz)
+             for iz in range(nz + 1) for ir in range(nr + 1)]
+    elements = [(nid(ir, iz), nid(ir + 1, iz), nid(ir + 1, iz + 1), nid(ir, iz + 1))
+                for iz in range(nz) for ir in range(nr)]
+    forces = [(0.0, 0.0)] * len(nodes)
+    elem_h = height / nz
+    for iz in range(nz + 1):
+        trib = elem_h / 2 if iz in (0, nz) else elem_h
+        forces[nid(0, iz)] = (pressure * 2 * math.pi * ri * trib, 0.0)
+    return {
+        "nodes": repr(tuple(nodes)),
+        "elements": repr(tuple(elements)),
+        "nodal_forces_n": repr(tuple(forces)),
+        "fixed_dofs": repr(((nid(0, 0), 1),)),
+    }
+
+
+def _preset_tet10():
+    def nid(ix, iy, iz):
+        return (ix * 2 + iy) * 2 + iz
+
+    kuhn = [(0, 1, 3, 7), (0, 1, 5, 7), (0, 2, 3, 7),
+            (0, 2, 6, 7), (0, 4, 5, 7), (0, 4, 6, 7)]
+    edges = [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)]
+    corner_index = {}
+    nodes = []
+    for ix in range(5):
+        for iy in range(2):
+            for iz in range(2):
+                corner_index[(ix, iy, iz)] = len(nodes)
+                nodes.append((float(ix), 0.5 * iy, 0.5 * iz))
+    mid_index = {}
+
+    def mid_node(c1, c2):
+        key = (min(c1, c2), max(c1, c2))
+        if key not in mid_index:
+            p1, p2 = nodes[key[0]], nodes[key[1]]
+            mid_index[key] = len(nodes)
+            nodes.append(tuple((p1[a] + p2[a]) / 2 for a in range(3)))
+        return mid_index[key]
+
+    elements = []
+    for ix in range(4):
+        local = {(bx, by, bz): corner_index[(ix + bx, by, bz)]
+                 for bx in (0, 1) for by in (0, 1) for bz in (0, 1)}
+
+        def cid(bits, local=local):
+            return local[(bits & 1, (bits >> 1) & 1, (bits >> 2) & 1)]
+
+        for tet in kuhn:
+            corners = [cid(b) for b in tet]
+            elem = list(corners)
+            elem.extend(mid_node(corners[i], corners[j]) for (i, j) in edges)
+            elements.append(tuple(elem))
+    tip = [i for i, p in enumerate(nodes) if p[0] == 4.0]
+    forces = [(0.0, 0.0, 0.0)] * len(nodes)
+    for nd in tip:
+        forces[nd] = (0.0, 0.0, -10000.0 / len(tip))
+    fixed = [i for i, p in enumerate(nodes) if p[0] == 0.0]
+    return {
+        "nodes": repr(tuple(nodes)),
+        "elements": repr(tuple(elements)),
+        "nodal_forces_n": repr(tuple(forces)),
+        "fixed_nodes": repr(tuple(fixed)),
+    }
+
+
+def _preset_hex20():
+    corners = [(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+               (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)]
+    edges = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6),
+             (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
+    node_index = {}
+    nodes = []
+    for ix in range(9):
+        for iy in range(3):
+            for iz in range(3):
+                if (ix % 2) + (iy % 2) + (iz % 2) <= 1:
+                    node_index[(ix, iy, iz)] = len(nodes)
+                    nodes.append((ix * 0.5, iy * 0.25, iz * 0.25))
+    elements = []
+    for ex in range(4):
+        cgrids = [(2 * ex + (sx + 1), sy + 1, sz + 1) for (sx, sy, sz) in corners]
+        elem = [node_index[g] for g in cgrids]
+        for n1, n2 in edges:
+            g1, g2 = cgrids[n1], cgrids[n2]
+            elem.append(node_index[tuple((g1[a] + g2[a]) // 2 for a in range(3))])
+        elements.append(tuple(elem))
+    tip = [v for k, v in node_index.items() if k[0] == 8]
+    forces = [(0.0, 0.0, 0.0)] * len(nodes)
+    for nd in tip:
+        forces[nd] = (0.0, 0.0, -10000.0 / len(tip))
+    fixed = [v for k, v in node_index.items() if k[0] == 0]
+    return {
+        "nodes": repr(tuple(nodes)),
+        "elements": repr(tuple(elements)),
+        "nodal_forces_n": repr(tuple(forces)),
+        "fixed_nodes": repr(tuple(fixed)),
+    }
+
+
+def _preset_buckling():
+    elements = tuple((200000000000, 0.001, 0.25) for _ in range(8))
+    supports = ((True, False),) + ((False, False),) * 7 + ((True, False),)
+    return {"elements": repr(elements), "supports": repr(supports)}
+
+
+_PRESETS = {
+    "frame3d": _preset_frame3d,
+    "truss3d": _preset_truss3d,
+    "tet4": _preset_tet4,
+    "tet10": _preset_tet10,
+    "hex20": _preset_hex20,
+    "axisym": _preset_axisym,
+    "buckling": _preset_buckling,
+}
+
+
+class AeroAdvancedPanel(Panel):
+    """Formularios declarativos sobre los solvers de las capas 11–29."""
+
+    def __init__(self, parent=None):
+        super().__init__("Aeroespacial avanzado — capas 11–29", parent)
+        self.last_result = None
+        self._fields: dict = {}
+        self.combo = QComboBox()
+        self.combo.setAccessibleName("Solver aeroespacial avanzado")
+        for spec in _SOLVERS:
+            self.combo.addItem(spec.title, spec.sid)
+        self.combo.currentIndexChanged.connect(lambda _i: self._rebuild())
+        self.add(self.combo)
+        self._form_host = QWidget()
+        self._form = QFormLayout(self._form_host)
+        self._form.setContentsMargins(0, 0, 0, 0)
+        self.add(self._form_host)
+        self.btn_calc = QPushButton("Calcular")
+        self.btn_calc.setProperty("class", "subtle")
+        self.btn_calc.setAccessibleName("Calcular solver avanzado")
+        self.btn_calc.clicked.connect(self.calculate)
+        self.add(self.btn_calc)
+        self.status = QLabel("EN ESPERA")
+        self.status.setAccessibleName("Estado del cálculo avanzado")
+        apply_status_style(self.status, UiState.IDLE)
+        self.add(self.status)
+        self.result_text = QTextEdit()
+        self.result_text.setReadOnly(True)
+        self.result_text.setMinimumHeight(110)
+        self.result_text.setAccessibleName("Resultado del solver avanzado")
+        self.result_text.setPlaceholderText("El resultado del motor aparecerá aquí.")
+        self.add(self.result_text)
+        self._rebuild()
+
+    def _current_spec(self):
+        sid = self.combo.currentData()
+        return next(s for s in _SOLVERS if s.sid == sid)
+
+    def select_solver(self, sid: str) -> None:
+        idx = self.combo.findData(sid)
+        if idx >= 0 and idx != self.combo.currentIndex():
+            self.combo.setCurrentIndex(idx)
+        elif idx >= 0:
+            self._rebuild()
+
+    def _rebuild(self) -> None:
+        while self._form.count():
+            item = self._form.takeAt(0)
+            widget = item.widget() if item is not None else None
+            if widget is not None:
+                widget.deleteLater()
+        self._fields = {}
+        spec = self._current_spec()
+        preset = _PRESETS.get(spec.sid, lambda: {})()
+        for param in spec.params:
+            label = QLabel(param.label + (f" ({param.unit})" if param.unit else ""))
+            label.setProperty("role", "key")
+            default = preset.get(param.name, param.default)
+            if param.kind in ("mesh", "rows", "pairs"):
+                edit = QPlainTextEdit(default)
+                edit.setMinimumHeight(64)
+                edit.setAccessibleName(param.label)
+            else:
+                edit = QLineEdit(default)
+                edit.setAccessibleName(param.label)
+                edit.returnPressed.connect(self.calculate)
+            label.setBuddy(edit)
+            self._form.addRow(label, edit)
+            self._fields[param.name] = edit
+        self.last_result = None
+        self.result_text.setText("")
+
+    def _field_text(self, name: str) -> str:
+        edit = self._fields[name]
+        if isinstance(edit, QPlainTextEdit):
+            return edit.toPlainText()
+        return edit.text()
+
+    @staticmethod
+    def _convert(param: _Param, text: str):
+        text = text.strip()
+        if param.optional and text == "":
+            return () if param.kind == "mesh" else None
+        if param.kind == "decimal":
+            try:
+                return Decimal(text)
+            except InvalidOperation as exc:
+                raise ValueError(f"{param.label}: número no válido") from exc
+        if param.kind == "int":
+            try:
+                return int(text)
+            except ValueError as exc:
+                raise ValueError(f"{param.label}: entero no válido") from exc
+        if param.kind == "text":
+            return text
+        if param.kind == "bool":
+            low = text.lower()
+            if low in ("true", "1", "sí", "si", "yes"):
+                return True
+            if low in ("false", "0", "no"):
+                return False
+            raise ValueError(f"{param.label}: escribe true/false")
+        if param.kind == "rows":
+            return tuple(text.replace(",", " ").split())
+        if param.kind == "pairs":
+            pairs = []
+            for line in text.replace(";", "\n").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                if ":" not in line:
+                    raise ValueError(f"{param.label}: formato mensaje:código por línea")
+                msg, code = line.split(":", 1)
+                pairs.append((msg.strip(), code.strip()))
+            return tuple(pairs)
+        # mesh
+        return _to_decimal_tree(ast.literal_eval(text))
+
+    def calculate(self) -> None:
+        spec = self._current_spec()
+        try:
+            kwargs = {p.name: self._convert(p, self._field_text(p.name)) for p in spec.params}
+            func = getattr(importlib.import_module(spec.module), spec.attr)
+            result = func(**kwargs)
+        except Exception as exc:  # mensaje del motor, tal cual
+            self.last_result = None
+            self.result_text.setText(f"error: {exc}")
+            apply_status_style(self.status, UiState.ERROR)
+            self.status.setText("ERROR")
+            return
+        self.last_result = result
+        self.result_text.setText(_render(result))
+        apply_status_style(self.status, UiState.SUCCESS)
+        self.status.setText("ÉXITO")

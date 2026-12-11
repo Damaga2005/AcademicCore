@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: MIT
+"""UI del panel avanzado (capas 11–29): cálculo real del motor desde la pantalla.
+
+Offscreen: se instancia AeroAdvancedPanel, se selecciona solver, se pulsa
+Calcular y se contrasta ``last_result`` con valores conocidos; el error del
+motor se muestra como texto «error: …» sin inventar resultados."""
+
+from __future__ import annotations
+
+import os
+from decimal import Decimal as D
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture()
+def panel(qtbot):
+    from academic_core.ui.aero_advanced import AeroAdvancedPanel
+
+    p = AeroAdvancedPanel()
+    qtbot.addWidget(p)
+    return p
+
+
+def test_panel_moc_conservado(panel):
+    panel.select_solver("moc_conserved")
+    panel.calculate()
+    assert panel.last_result is not None
+    r = panel.last_result
+    assert abs(float(r.exit_height_m) / float(r.required_exit_height_m) - 1) < 0.01
+    assert "exit_height_m" in panel.result_text.toPlainText()
+
+
+def test_panel_frame_preset(panel):
+    panel.select_solver("frame3d")
+    panel.calculate()
+    assert panel.last_result is not None
+    vy = float(panel.last_result.displacements[2][1])
+    expected = -1000.0 * 8.0 / (3 * 200e9 * 20e-6)
+    assert abs(vy / expected - 1) < 1e-9
+
+
+def test_panel_error_visible(panel):
+    panel.select_solver("moc_conserved")
+    panel._fields["exit_mach"].setText("abc")
+    panel.calculate()
+    assert panel.last_result is None
+    assert panel.result_text.toPlainText().startswith("error:")
+
+
+def test_orbit_panel_incluye_avanzado(qtbot, tmp_path):
+    os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    from academic_core.ui.aerospace import OrbitPanel
+
+    core = AcademicApp(Settings.load())
+    core.settings.ensure_dirs()
+    panel = OrbitPanel(core)
+    qtbot.addWidget(panel)
+    assert hasattr(panel, "aero_advanced_panel")
+    advanced = panel.aero_advanced_panel
+    advanced.select_solver("truss3d")
+    advanced.calculate()
+    assert advanced.last_result is not None
+    uy = float(advanced.last_result.displacements_m[2][1])
+    assert uy < 0  # el apex desciende con la carga vertical aplicada

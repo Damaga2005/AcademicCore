@@ -385,6 +385,13 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - 'delta_v_from_burnout_mass' (rocket) y 'linear_codeword_from_examples' (satcom, álgebra GF(2) con base de ejemplos): consistencia interna verificada (Δv = Ve·ln(1,72); palabra 0010 → 1100001 por linealidad). **No son validación oficial**: las claves GATE 2019 no fueron accesibles desde el portal del organizador (DNS caído; archivo 2026 sin claves 2019).
 - Ronda 16 de búsqueda negativa para certificación (detalle en el registro); sin cambios de inventario (64 ítems, 44 OFICIAL, 14 pendientes; NO CERTIFICADO).
 
+### Ampliación 30 (2026-12-11): panel «Aeroespacial avanzado» en la UI
+
+- Nuevo 'ui/aero_advanced.py' integrado en OrbitPanel tras el balance de enlace: selector de 42 solvers (MoC planar/axisimétrico/conservado/diagnóstico, enlace y capa física, fatiga/estructuras/uniones, propulsión y FEM de malla frame/cercha/tet4/tet10/hex20/axisimétrico/pandeo) con formularios declarativos por firma; conversión texto→Decimal/int/tuplas en la UI y cálculo siempre en el motor (sin fórmulas en la vista salvo presets de malla editables generados desde los ejemplos de regresión).
+- Errores del motor visibles tal cual ('error: …', estado ERROR); resultado formateado desde el dataclass devuelto (campos con nombre, sin decimales inventados).
+- Tests offscreen: MoC conservado (h/req), preset de pórtico (vy analítico), error visible, e integración en OrbitPanel con la cercha preset.
+- Todo ORACULO como el motor que expone; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
 ### Ampliación 5 (2026-12-10, también sin certificar)
 
 - **Tobera cónica**: CF ideal 1D, factor de divergencia λ=(1+cosθ)/2 y modelo
