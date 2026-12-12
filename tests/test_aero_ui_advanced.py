@@ -987,6 +987,49 @@ def test_globe_arco_y_semieje(panel):
     sma = _semimajor_axis_km(w._track_radii)
     assert min(w._track_radii) / 1000.0 <= sma <= max(w._track_radii) / 1000.0
 
+def test_globe_tiempo_nodo_y_momento_angular(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _head_angular_momentum_km2s,
+        _orbit_period_s,
+        _time_to_ascending_node_s,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    track = [u(math.radians(a)) for a in range(-50, 51, 10)]
+    assert _time_to_ascending_node_s(track, 300.0) == pytest.approx(
+        1500.0, abs=1e-6)
+    full = [u(math.radians(a)) for a in range(0, 371, 10)]
+    assert _time_to_ascending_node_s(full, 300.0) == pytest.approx(
+        0.0, abs=1e-3)
+    sin_nodo = [u(math.radians(a)) for a in range(10, 81, 10)]
+    assert _time_to_ascending_node_s(sin_nodo, 300.0) is None
+    assert _time_to_ascending_node_s(track, None) is None
+    circ = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in (0, 10)]
+    h_esp = (6771000.0 ** 2 * math.sin(math.radians(10.0)) / 300.0) / 1e6
+    assert _head_angular_momentum_km2s(
+        circ, [6771000.0, 6771000.0], 300.0) == pytest.approx(h_esp, rel=1e-12)
+    assert _head_angular_momentum_km2s(circ, [6771000.0, 6771000.0],
+                                       None) is None
+    assert _head_angular_momentum_km2s(circ[:1], [6771000.0], 300.0) is None
+    assert _head_angular_momentum_km2s(circ, [6771000.0, 6771000.0],
+                                       0.0) is None
+    w = _GlobeWidget()
+    per = _orbit_period_s(w.track_points, w._track_step_s)
+    tn = _time_to_ascending_node_s(w.track_points, w._track_step_s)
+    assert tn is not None and 0.0 <= tn < per
+    hm = _head_angular_momentum_km2s(w.track_points, w._track_radii,
+                                     w._track_step_s)
+    assert hm is not None and hm > 0.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
