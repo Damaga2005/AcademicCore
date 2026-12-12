@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tiempo al nodo y momento angular en el globo (125ª capa)
+
+- Tiempo estimado al próximo nodo ascendente (tasa angular media por muestras) y |h| específico de la cabeza desde la primera cuerda en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: longitud de trayectoria y semieje en el globo (124ª capa)
 
 - Longitud de trayectoria por muestras (suma de cuerdas) y semieje aproximado por extremos en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

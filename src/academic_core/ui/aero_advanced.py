@@ -1845,6 +1845,34 @@ def _semimajor_axis_km(radii_m):
         return None
     return (min(radii_m) + max(radii_m)) / 2.0 / 1000.0
 
+
+
+def _time_to_ascending_node_s(track_units, sample_step_s):
+    """Segundos estimados hasta el próximo nodo ascendente suponiendo
+    tasa angular media uniforme: ((360−u) mod 360)/360 · periodo.
+    Estimación por muestras, no predicción de efemérides; None sin
+    argumento de latitud o sin periodo."""
+    u = _argument_of_latitude(track_units)
+    period = _orbit_period_s(track_units, sample_step_s)
+    if u is None or period is None:
+        return None
+    return ((360.0 - u) % 360.0) / 360.0 * period
+
+
+def _head_angular_momentum_km2s(track_units, radii_m, sample_step_s):
+    """|h| específico de la cabeza en km²/s desde la primera cuerda:
+    |p0×p1|/Δt con p_i = r_i·u_i (Δt = paso de muestra conocido).
+    None sin dos muestras/radios alineados o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    p0 = [track_units[0][i] * radii_m[0] for i in range(3)]
+    p1 = [track_units[1][i] * radii_m[1] for i in range(3)]
+    cx = p0[1] * p1[2] - p0[2] * p1[1]
+    cy = p0[2] * p1[0] - p0[0] * p1[2]
+    cz = p0[0] * p1[1] - p0[1] * p1[0]
+    return math.sqrt(cx * cx + cy * cy + cz * cz) / sample_step_s / 1e6
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2246,6 +2274,12 @@ class _GlobeWidget(QWidget):
             _sma = _semimajor_axis_km(self._track_radii)
             if _sma is not None:
                 _summary = _summary + (f"Semieje ≈ {_sma:.0f} km",)
+            _tnode = _time_to_ascending_node_s(self.track_points, getattr(self, "_track_step_s", None))
+            if _tnode is not None:
+                _summary = _summary + (f"Nodo asc. en: {_tnode:.0f} s",)
+            _hmom = _head_angular_momentum_km2s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _hmom is not None:
+                _summary = _summary + (f"h cabeza: {_hmom:.0f} km²/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
