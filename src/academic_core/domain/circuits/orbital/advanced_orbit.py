@@ -2836,7 +2836,9 @@ def _thermal_plate2d_system(nx, ny, dx, dy, kcond, thick, qvol):
 def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
                          conductivity_w_mk: object, thickness_m: object,
                          dirichlet_temperatures_k: tuple = (),
-                         volumetric_heat_w_m3: object = 0
+                         volumetric_heat_w_m3: object = 0,
+                         convection_bc: tuple = (),
+                         radiation_bc: tuple = ()
                          ) -> FemThermalPlate2dResult:
     """FEM térmico 2D estacionario de placa con elementos Q4 bilineales
     en malla rectangular (float declarado, como el FEM de viga del
@@ -2873,25 +2875,93 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
             raise _fail(ControlStatus.INVALID, f"nodo Dirichlet duplicado: {entry!r}")
         fixed[nid(i, j)] = float(_dec(t_raw, "temperatura Dirichlet"))
     stiff, load = _thermal_plate2d_system(nx, ny, dx, dy, kcond, thick, qvol)
+
+    def _node_area(i, j):
+        return dx * (0.5 if i in (0, nx) else 1.0) \
+            * dy * (0.5 if j in (0, ny) else 1.0)
+
+    sigma_rad = 5.670374419e-8  # W/m²K⁴ (constante SI exacta)
+    seen_cv = set()
+    for entry in convection_bc:
+        try:
+            i, j, h_raw, tinf_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID, "convección: tupla (i, j, h, Tinf)")
+        if isinstance(i, bool) or isinstance(j, bool) \
+                or not isinstance(i, int) or not isinstance(j, int) \
+                or not (0 <= i <= nx and 0 <= j <= ny):
+            raise _fail(ControlStatus.INVALID, f"nodo de convección fuera de rango: {entry!r}")
+        if nid(i, j) in seen_cv:
+            raise _fail(ControlStatus.INVALID, f"nodo de convección duplicado: {entry!r}")
+        seen_cv.add(nid(i, j))
+        h_conv = float(_nonneg(h_raw, "h de convección"))
+        tinf = float(_dec(tinf_raw, "Tinf de convección"))
+        area_n = _node_area(i, j)
+        stiff[nid(i, j)][nid(i, j)] += h_conv * area_n
+        load[nid(i, j)] += h_conv * area_n * tinf
+    radiation = {}
+    for entry in radiation_bc:
+        try:
+            i, j, eps_raw, tsur_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID, "radiación: tupla (i, j, ε, Tsur)")
+        if isinstance(i, bool) or isinstance(j, bool) \
+                or not isinstance(i, int) or not isinstance(j, int) \
+                or not (0 <= i <= nx and 0 <= j <= ny):
+            raise _fail(ControlStatus.INVALID, f"nodo de radiación fuera de rango: {entry!r}")
+        if nid(i, j) in radiation:
+            raise _fail(ControlStatus.INVALID, f"nodo de radiación duplicado: {entry!r}")
+        eps = float(_dec(eps_raw, "emisividad"))
+        tsur = float(_dec(tsur_raw, "T de alrededores"))
+        if not 0.0 <= eps <= 1.0 or tsur < 0.0:
+            raise _fail(ControlStatus.INVALID, "radiación: ε en [0,1] y Tsur >= 0")
+        radiation[nid(i, j)] = (eps, tsur, _node_area(i, j))
     temps = [0.0] * n_nodes
     for node, val in fixed.items():
         temps[node] = val
+    for node, (_eps, tsur, _area) in radiation.items():
+        temps[node] = fixed.get(node, tsur)
     free = [i for i in range(n_nodes) if i not in fixed]
-    if free:
-        sub = [[stiff[i][j] for j in free] for i in free]
+
+    def _solve_linear_with(stiff_m, load_v):
+        sub = [[stiff_m[i][j] for j in free] for i in free]
         rhs = []
         for i in free:
-            adj = load[i]
+            adj = load_v[i]
             for j_node, val in fixed.items():
-                adj -= stiff[i][j_node] * val
+                adj -= stiff_m[i][j_node] * val
             rhs.append(adj)
         sol = _solve_linear_float(sub, rhs)
         for node, val in zip(free, sol):
             temps[node] = val
+
+    if free and radiation:
+        converged = False
+        for _it in range(100):
+            stiff_r = [row[:] for row in stiff]
+            load_r = list(load)
+            for node, (eps, tsur, area_n) in radiation.items():
+                tc = temps[node]
+                h_rad = eps * sigma_rad * (tc + tsur) * (tc * tc + tsur * tsur)
+                stiff_r[node][node] += h_rad * area_n
+                load_r[node] += h_rad * area_n * tsur
+            prev = list(temps)
+            _solve_linear_with(stiff_r, load_r)
+            if max(abs(temps[i] - prev[i]) for i in free) < 1e-10:
+                converged = True
+                break
+        if not converged:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "radiación: Picard no converge en 100 iteraciones")
+    elif free:
+        _solve_linear_with(stiff, load)
     reactions = []
     total_reaction = 0.0
     for node in sorted(fixed):
         r = sum(stiff[node][j] * temps[j] for j in range(n_nodes)) - load[node]
+        if node in radiation:
+            eps, tsur, area_n = radiation[node]
+            r -= eps * sigma_rad * area_n * (temps[node] ** 4 - tsur ** 4)
         reactions.append(((node % nxn, node // nxn), r))
         total_reaction += r
     total_generated = qvol * thick * (nx * dx) * (ny * dy)
@@ -2918,6 +2988,8 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
                                    initial_temperatures_k: tuple,
                                    dirichlet_temperatures_k: tuple = (),
                                    volumetric_heat_w_m3: object = 0,
+                                   convection_bc: tuple = (),
+                                   radiation_bc: tuple = (),
                                    duration_s: object, step_s: object
                                    ) -> FemThermalPlate2dTransientResult:
     """Transitorio térmico 2D de placa Q4 (AE-THM-001, capa 88):
@@ -2970,6 +3042,47 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
                         f"nodo Dirichlet duplicado: {entry!r}")
         fixed[nid(i, j)] = float(_dec(t_raw, "temperatura Dirichlet"))
     stiff, load = _thermal_plate2d_system(nx, ny, dx, dy, kcond, thick, qvol)
+
+    def _node_area(i, j):
+        return dx * (0.5 if i in (0, nx) else 1.0) \
+            * dy * (0.5 if j in (0, ny) else 1.0)
+
+    sigma_rad = 5.670374419e-8  # W/m²K⁴ (constante SI exacta)
+    seen_cv = set()
+    for entry in convection_bc:
+        try:
+            i, j, h_raw, tinf_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID, "convección: tupla (i, j, h, Tinf)")
+        if isinstance(i, bool) or isinstance(j, bool) \
+                or not isinstance(i, int) or not isinstance(j, int) \
+                or not (0 <= i <= nx and 0 <= j <= ny):
+            raise _fail(ControlStatus.INVALID, f"nodo de convección fuera de rango: {entry!r}")
+        if nid(i, j) in seen_cv:
+            raise _fail(ControlStatus.INVALID, f"nodo de convección duplicado: {entry!r}")
+        seen_cv.add(nid(i, j))
+        h_conv = float(_nonneg(h_raw, "h de convección"))
+        tinf = float(_dec(tinf_raw, "Tinf de convección"))
+        area_n = _node_area(i, j)
+        stiff[nid(i, j)][nid(i, j)] += h_conv * area_n
+        load[nid(i, j)] += h_conv * area_n * tinf
+    radiation = {}
+    for entry in radiation_bc:
+        try:
+            i, j, eps_raw, tsur_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID, "radiación: tupla (i, j, ε, Tsur)")
+        if isinstance(i, bool) or isinstance(j, bool) \
+                or not isinstance(i, int) or not isinstance(j, int) \
+                or not (0 <= i <= nx and 0 <= j <= ny):
+            raise _fail(ControlStatus.INVALID, f"nodo de radiación fuera de rango: {entry!r}")
+        if nid(i, j) in radiation:
+            raise _fail(ControlStatus.INVALID, f"nodo de radiación duplicado: {entry!r}")
+        eps = float(_dec(eps_raw, "emisividad"))
+        tsur = float(_dec(tsur_raw, "T de alrededores"))
+        if not 0.0 <= eps <= 1.0 or tsur < 0.0:
+            raise _fail(ControlStatus.INVALID, "radiación: ε en [0,1] y Tsur >= 0")
+        radiation[nid(i, j)] = (eps, tsur, _node_area(i, j))
     mass = []
     for j in range(nyn):
         wy = dy * (0.5 if j in (0, ny) else 1.0)
@@ -2987,14 +3100,26 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
         amat = [[stiff[i][j] for j in free] for i in free]
         for a, node in enumerate(free):
             amat[a][a] += mass[node] / dt
+        free_index = {node: a for a, node in enumerate(free)}
         for _step in range(n_steps):
+            rad_diag = {}
+            for node, (eps, tsur, area_n) in radiation.items():
+                if node in free_index:
+                    tc = temps[node]
+                    rad_diag[node] = eps * sigma_rad * (tc + tsur) \
+                        * (tc * tc + tsur * tsur) * area_n
             rhs = []
             for a, node in enumerate(free):
                 adj = load[node] + mass[node] / dt * temps[node]
                 for j_node, val in fixed.items():
                     adj -= stiff[node][j_node] * val
+                if node in rad_diag:
+                    adj += rad_diag[node] * radiation[node][1]
                 rhs.append(adj)
-            sol = _solve_linear_float([row[:] for row in amat], rhs)
+            amat_step = [row[:] for row in amat]
+            for node, coeff in rad_diag.items():
+                amat_step[free_index[node]][free_index[node]] += coeff
+            sol = _solve_linear_float(amat_step, rhs)
             for node, val in zip(free, sol):
                 temps[node] = val
                 if val > peak[node]:
@@ -3003,6 +3128,9 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
     total_reaction = 0.0
     for node in sorted(fixed):
         r = sum(stiff[node][j] * temps[j] for j in range(n_nodes)) - load[node]
+        if node in radiation:
+            eps, tsur, area_n = radiation[node]
+            r -= eps * sigma_rad * area_n * (temps[node] ** 4 - tsur ** 4)
         reactions.append(((node % nxn, node // nxn), r))
         total_reaction += r
     total_generated = qvol * thick * (nx * dx) * (ny * dy)
