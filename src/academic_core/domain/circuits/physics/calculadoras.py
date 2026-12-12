@@ -427,6 +427,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "oscilador_cuantico_armonico": huecos_fisica.oscilador_cuantico_armonico,
     "dinamica_inversa_fuerza_variable": huecos_fisica.dinamica_inversa_fuerza_variable,
     "seidel_desde_traza_paraxial": huecos_fisica.seidel_desde_traza_paraxial,
+    "seidel_desde_geometria": huecos_fisica.seidel_desde_geometria,
     "colision_relativista_creacion": huecos_fisica.colision_relativista_creacion,
     "histeresis_play_preisach_elemental": huecos_fisica.histeresis_play_preisach_elemental,
     "niveles_moleculares_acoplados": huecos_fisica.niveles_moleculares_acoplados,

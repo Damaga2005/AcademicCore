@@ -162,6 +162,7 @@ _EXCEPCIONES: dict[str, str] = {
     "oscilador_cuantico_armonico": "PHY-QNT-001",
     "dinamica_inversa_fuerza_variable": "PHY-MEC-007",
     "seidel_desde_traza_paraxial": "PHY-OPT-001",
+    "seidel_desde_geometria": "PHY-OPT-001",
     "colision_relativista_creacion": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",
     "niveles_moleculares_acoplados": "PHY-ATM-002",

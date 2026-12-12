@@ -1118,3 +1118,94 @@ def niveles_moleculares_distorsion_centrifuga(entrada: dict[str, Any], traza: Tr
         ),
     }
 
+def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Coeficientes de Seidel desde la geometría (trazado paraxial propio, PHY-OPT-001).
+
+    Entradas: radios, índices antes/después y espesores al siguiente
+    elemento por superficie, más alturas y ángulos paraxiales iniciales
+    de los rayos marginal y principal. El trazado se ejecuta aquí:
+    refracción n'u' = n·u − y·Φ con Φ=(n'−n)/R y transferencia
+    y ← y + d·u'. Sumas S_I/S_II/S_III y Petzval con la misma convención
+    que `seidel_desde_traza_paraxial`. Segundo camino: el invariante de
+    Lagrange H = n(ȳ·u − y·ū) se conserva de entrada a salida.
+    La distorsión S_V no se calcula (declarado).
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser una lista de longitud ≥ {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", f"«{clave}» debe ser numérica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
+    y_marg = num(entrada, "altura_marginal_inicial_m")
+    y_prin = num(entrada, "altura_principal_inicial_m")
+    u_marg = num(entrada, "angulo_marginal_inicial_rad")
+    u_prin = num(entrada, "angulo_principal_inicial_rad")
+    if any(r == 0 for r in radios) or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "radios e índices no nulos requeridos en cada superficie")
+    h_entrada = n_antes[0] * (y_prin * u_marg - y_marg * u_prin)
+    s_i = s_ii = s_iii = 0.0
+    petzval = 0.0
+    for j in range(len(radios)):
+        phi = (n_despues[j] - n_antes[j]) / radios[j]
+        u_m2 = (n_antes[j] * u_marg - y_marg * phi) / n_despues[j]
+        u_p2 = (n_antes[j] * u_prin - y_prin * phi) / n_despues[j]
+        delta_m = u_m2 / n_despues[j] - u_marg / n_antes[j]
+        delta_p = u_p2 / n_despues[j] - u_prin / n_antes[j]
+        a_marg = n_antes[j] * u_marg
+        a_prin = n_antes[j] * u_prin
+        s_i -= a_marg * a_marg * y_marg * delta_m
+        s_ii -= a_marg * a_prin * y_marg * 0.5 * (delta_m + delta_p)
+        s_iii -= a_prin * a_prin * y_marg * delta_p
+        petzval += phi / n_despues[j]
+        u_marg, u_prin = u_m2, u_p2
+        if j < len(espesores):
+            y_marg += espesores[j] * u_marg
+            y_prin += espesores[j] * u_prin
+    h_salida = n_despues[-1] * (y_prin * u_marg - y_marg * u_prin)
+    verificado = math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
+    traza.add(
+        kind="metodo", rule="optica.seidel_desde_geometria",
+        label="Trazado paraxial propio y sumas de Seidel",
+        before=f"{len(radios)} superficies desde geometría suministrada, H={h_entrada:.6g}",
+        after=f"S_I={s_i:.6g} m, S_II={s_ii:.6g} m, S_III={s_iii:.6g} m, Petzval={petzval:.6g} 1/m",
+        why="Traza paraxial completo desde radios/indices/espesores; segundo camino: invariante de Lagrange conservado.",
+    )
+    return {
+        "valores": {
+            "S_I_esferica_m": s_i,
+            "S_II_coma_m": s_ii,
+            "S_III_astigmatismo_m": s_iii,
+            "S_IV_petzval_1_m": petzval,
+            "altura_marginal_final_m": y_marg,
+            "angulo_marginal_salida_rad": u_marg,
+            "invariante_lagrange_entrada": h_entrada,
+            "invariante_lagrange_salida": h_salida,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "S_I_esferica_m": "m",
+            "S_II_coma_m": "m",
+            "S_III_astigmatismo_m": "m",
+            "S_IV_petzval_1_m": "1/m",
+            "altura_marginal_final_m": "m",
+            "angulo_marginal_salida_rad": "rad",
+            "invariante_lagrange_entrada": "1",
+            "invariante_lagrange_salida": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_conservado", f"H_in={h_entrada:.6g}, H_out={h_salida:.6g}"),
+        "hipotesis": (
+            ("aproximacion_paraxial", "asumida"),
+            ("geometria_suministrada", "cumplida"),
+            ("sin_distorsion_sv_declarado", "asumida"),
+        ),
+    }
+
