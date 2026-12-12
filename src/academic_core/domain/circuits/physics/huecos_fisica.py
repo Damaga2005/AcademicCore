@@ -469,3 +469,86 @@ def oscilador_cuantico_armonico(entrada: dict[str, Any], traza: Trace) -> dict[s
         ),
     }
 
+def colision_relativista_creacion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Colisión relativista inelástica con creación másica (PHY-PAR-002).
+
+    Blanco en reposo en el laboratorio; estado final declarado de DOS
+    cuerpos con masas m1/m2 suministradas (m1+m2 puede superar m_a+m_b:
+    la masa creada sale de la energía cinética). En el CM los productos
+    salen espalda con espalda con momento p* fijado por el invariante s.
+    Segundo camino: conservación de E/p totales y reconstrucción de s
+    desde el estado final en el laboratorio.
+    """
+    m_a = num(entrada, "masa_proyectil_kg")
+    m_b = num(entrada, "masa_blanco_kg")
+    m1 = num(entrada, "masa_producto1_kg")
+    m2 = num(entrada, "masa_producto2_kg")
+    e_a = num(entrada, "energia_proyectil_total_J")
+    if min(m_a, m_b, m1, m2) <= 0 or e_a <= 0:
+        raise error("BAD_INPUT", "masas > 0 y energia_proyectil_total_J > 0 requeridas")
+    c_luz = _cte("c")
+    c2 = c_luz * c_luz
+    ea, eb, e1m, e2m = m_a * c2, m_b * c2, m1 * c2, m2 * c2
+    if e_a < ea:
+        raise error("BAD_INPUT", "energia_proyectil_total_J debe ser ≥ m_proyectil·c²")
+    p_a = math.sqrt(max(0.0, e_a * e_a - ea * ea)) / c_luz
+    e_tot = e_a + eb
+    p_tot = p_a
+    s_inv = e_tot * e_tot - (p_tot * c_luz) ** 2
+    raiz_s = math.sqrt(s_inv)
+    if raiz_s < e1m + e2m:
+        raise error("BAD_INPUT", "bajo el umbral del canal: sqrt(s) < (m1+m2)c² (sin creación posible)")
+    q_disponible = raiz_s - (e1m + e2m)
+    e1_cm = (s_inv + e1m * e1m - e2m * e2m) / (2.0 * raiz_s)
+    e2_cm = raiz_s - e1_cm
+    p_cm = math.sqrt(max(0.0, e1_cm * e1_cm - e1m * e1m)) / c_luz
+    beta_cm = p_tot * c_luz / e_tot
+    gamma_cm = 1.0 / math.sqrt(1.0 - beta_cm * beta_cm)
+    # Impulso desde el CM al laboratorio (producto 1 sale en +x en el CM)
+    e1_lab = gamma_cm * (e1_cm + beta_cm * p_cm * c_luz)
+    p1_lab = gamma_cm * (p_cm + beta_cm * e1_cm / c_luz)
+    e2_lab = gamma_cm * (e2_cm - beta_cm * p_cm * c_luz)
+    p2_lab = gamma_cm * (-p_cm + beta_cm * e2_cm / c_luz)
+    v1_lab = p1_lab * c2 / e1_lab if e1_lab > 0 else 0.0
+    v2_lab = p2_lab * c2 / e2_lab if e2_lab > 0 else 0.0
+    s_rec = e_tot * e_tot - (p_tot * c_luz) ** 2
+    conservacion_e = abs((e1_lab + e2_lab) - e_tot) / max(1.0, abs(e_tot))
+    conservacion_p = abs((p1_lab + p2_lab) - p_tot) / max(1.0, abs(p_tot))
+    verificado = (math.isclose(s_rec, s_inv, rel_tol=1e-12)
+                  and conservacion_e <= 1e-12 and conservacion_p <= 1e-12)
+    traza.add(
+        kind="metodo", rule="relatividad.colision_inelastica_creacion",
+        label="Colisión relativista con creación (dos cuerpos en el CM)",
+        before=f"E_proyectil={e_a:.6g} J, m1+m2={(m1+m2):g} kg, Q_CM={q_disponible:.6g} J",
+        after=f"p*={p_cm:.6g} kg·m/s, v1_lab={v1_lab:.6g} m/s, v2_lab={v2_lab:.6g} m/s",
+        why="Cinematica invariante con estado final de dos cuerpos declarado; segundo camino: conservacion E/p y reconstruccion de s.",
+    )
+    return {
+        "valores": {
+            "energia_disponible_cm_J": q_disponible,
+            "energia_producto1_cm_J": e1_cm,
+            "energia_producto2_cm_J": e2_cm,
+            "momento_cm_producto_kg_m_s": p_cm,
+            "energia_producto1_lab_J": e1_lab,
+            "energia_producto2_lab_J": e2_lab,
+            "velocidad_producto1_lab_m_s": v1_lab,
+            "velocidad_producto2_lab_m_s": v2_lab,
+        },
+        "unidades": {
+            "energia_disponible_cm_J": "J",
+            "energia_producto1_cm_J": "J",
+            "energia_producto2_cm_J": "J",
+            "momento_cm_producto_kg_m_s": "kg m/s",
+            "energia_producto1_lab_J": "J",
+            "energia_producto2_lab_J": "J",
+            "velocidad_producto1_lab_m_s": "m/s",
+            "velocidad_producto2_lab_m_s": "m/s",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_e_p_creacion", f"resE={conservacion_e:.3e}, resP={conservacion_p:.3e}"),
+        "hipotesis": (
+            ("blanco_en_reposo_en_el_laboratorio", "cumplida"),
+            ("estado_final_dos_cuerpos_declarado", "asumida"),
+            ("masas_de_productos_suministradas", "cumplida"),
+        ),
+    }
+

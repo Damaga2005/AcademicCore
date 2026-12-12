@@ -160,6 +160,7 @@ _EXCEPCIONES: dict[str, str] = {
     "tensor_tensiones_3d_principales": "PHY-FLU-001",
     "aberraciones_seidel_aplicacion": "PHY-OPT-001",
     "oscilador_cuantico_armonico": "PHY-QNT-001",
+    "colision_relativista_creacion": "PHY-PAR-002",
     "regresion_experimental": "PHY-EXP-002",
     "calibracion_instrumento": "PHY-EXP-001",
     "integrador_edo_convergencia": "PHY-CMP-001",

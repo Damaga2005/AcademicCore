@@ -166,3 +166,22 @@ def test_oscilador_cuantico_niveles_e_incertidumbres():
             / r0.valores["incertidumbre_posicion_m"]) == pytest.approx(math.sqrt(5.0))
     assert r2.valores["separacion_entre_niveles_J"] == pytest.approx(
         hbar_lit * omega, rel=1e-9)
+
+def test_colision_con_creacion_conserva_e_p():
+    r = _calc("colision_relativista_creacion")
+    assert r.ok
+    mp = 1.67262192369e-27
+    c = _cte("c")
+    mc2 = mp * c * c
+    # s = 2 m^2 + 2 m E_a = 2 m^2 + 16 m^2 = 18 m^2 (unidades mc^2); Q = sqrt(18)-4 en mc^2
+    q_esp = (math.sqrt(18.0) - 4.0) * mc2
+    assert r.valores["energia_disponible_cm_J"] == pytest.approx(q_esp, rel=1e-9)
+    e_tot_esp = 8.0 * mc2 + mc2
+    assert (r.valores["energia_producto1_lab_J"]
+            + r.valores["energia_producto2_lab_J"]) == pytest.approx(e_tot_esp, rel=1e-12)
+    # Por debajo del umbral del canal: error declarado, no resultado inventado
+    with pytest.raises(Exception):
+        _calc("colision_relativista_creacion", {
+            "masa_proyectil_kg": mp, "masa_blanco_kg": mp,
+            "masa_producto1_kg": mp, "masa_producto2_kg": 3 * mp,
+            "energia_proyectil_total_J": 2.0 * mc2})

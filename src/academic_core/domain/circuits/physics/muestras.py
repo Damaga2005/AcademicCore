@@ -1486,6 +1486,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "oscilador_cuantico_armonico": {"masa_kg": 1e-25, "frecuencia_Hz": 1000000000000.0, "n": 2},
 
+    "colision_relativista_creacion": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "masa_producto1_kg": 1.67262192369e-27, "masa_producto2_kg": 5.017865771070001e-27, "energia_proyectil_total_J": 1.2026220927881005e-09},
+
 }
 
 

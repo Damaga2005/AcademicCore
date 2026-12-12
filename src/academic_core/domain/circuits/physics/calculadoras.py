@@ -425,6 +425,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "tensor_tensiones_3d_principales": huecos_fisica.tensor_tensiones_3d_principales,
     "aberraciones_seidel_aplicacion": huecos_fisica.aberraciones_seidel_aplicacion,
     "oscilador_cuantico_armonico": huecos_fisica.oscilador_cuantico_armonico,
+    "colision_relativista_creacion": huecos_fisica.colision_relativista_creacion,
 }
 
 

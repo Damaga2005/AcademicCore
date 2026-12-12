@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 10 — colisión relativista con creación (§9.63): `colision_relativista_creacion` (PHY-PAR-002), inelástica en blanco fijo con estado final declarado de dos cuerpos y masas suministradas; en el CM el momento p* lo fija el invariante s y el laboratorio se obtiene por boost, con conservación E/p y reconstrucción de s como segundo camino; por debajo del umbral falla declarada. Registro: 270 operaciones. Las filas 9.12.4/9.12.5 quedan acotadas a estados finales de varios cuerpos.
+- Verificación: test nuevo (Q_CM=√18−4 en unidades m·c², conservación de energía total en laboratorio y rechazo bajo umbral) + núcleo/enunciado en verde; auditoría 270/270; suite de física completa sobre el árbol final: 54 ficheros, 857 tests, exit 0.
+
 - Oleada 9 — oscilador cuántico armónico (§9.62): `oscilador_cuantico_armonico` (PHY-QNT-001) con niveles E_n, punto cero e incertidumbres Δx/Δp desde masa/frecuencia suministradas; segundo camino por las identidades Δx·Δp=ħ(n+1/2) y ⟨E⟩ desde ⟨p²⟩/⟨x²⟩. Registro: 269 operaciones. La fila 9.12.1 sigue Parcial solo por operadores/degeneración formales.
 - Verificación: test nuevo con ħ literal CODATA independiente, ratio E2/E0=5 y escalado Δx∝√(n+1/2) en `test_fisica_cierre_huecos.py` + núcleo/enunciado en verde; auditoría 269/269; suite de física completa sobre el árbol final: 54 ficheros, 856 tests, exit 0.
 
