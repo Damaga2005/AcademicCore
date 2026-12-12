@@ -287,6 +287,13 @@ def test_panel_dtn_priority(panel):
     by = {d.bundle_id: d for d in r.deliveries}
     assert by["HIGH"].delivered and not by["LOW"].delivered
 
+def test_panel_launch_mc(panel):
+    panel.select_solver("launch_mc")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.liftoff_count == 120
+    assert r.apogee_std_m > 0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

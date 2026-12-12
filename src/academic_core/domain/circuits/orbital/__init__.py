@@ -544,6 +544,8 @@ from academic_core.domain.circuits.orbital.spacecraft_systems import (  # noqa: 
     monte_carlo_sensitivity,
     LaunchAscentResult,
     launch_ascent_maxq,
+    LaunchAscentMonteCarloResult,
+    launch_ascent_monte_carlo,
 )
 from academic_core.domain.circuits.orbital.moc_nozzle import (  # noqa: E402
     MOC_NOZZLE_VERSION,
@@ -696,7 +698,8 @@ __all__ = [
     "GnssInsResult", "gnss_ins_fusion", "MissionOpsResult", "mission_operations_simulation", "MissionMcResult",
     "mission_monte_carlo_availability", "mission_evidence_export",
     "mission_replay_from_evidence", "SensitivityResult",
-    "monte_carlo_sensitivity", "LaunchAscentResult", "launch_ascent_maxq",
+    "monte_carlo_sensitivity", "LaunchAscentResult", "launch_ascent_maxq", "LaunchAscentMonteCarloResult",
+    "launch_ascent_monte_carlo",
     "Cr3bpResult",
     "cr3bp_collinear_points", "cr3bp_propagate",
     "fatigue_walker_life", "geometry_factor_center_crack_finite_width", "finite_wing_lift_slope_per_rad",
