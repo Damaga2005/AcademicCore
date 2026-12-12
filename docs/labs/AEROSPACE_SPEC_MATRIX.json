@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165360,
+      "bytes": 165364,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "23d1a437537027796fc9ca7c8cc086369dfcaab3cf0f469cd053f1ef5716ef12",
+      "sha256": "8fdf7b5ac5c361c942c031796d7539eac47de04dce23bbb761ffddbc46c5723b",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 16666,
+      "bytes": 16752,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "cbad9a7947fe1baea2d47fde78aa2df2d5ed613e6a3728bbed30b6b1d6938903",
+      "sha256": "5e898c40ecf4bdca0a141df9bc4bc14ded3692c5614297e9e9d4301efc954cce",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 114436,
+      "bytes": 115263,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "0c46ed4fee99735078d0ea5615dd5055a9a182fbc4bddbf0d457c1af2bd09b4a",
+      "sha256": "3dac11cf108b689fc2a5823fd4b8b10063dfa8d0bddbc68b19288c5187743759",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114856,
+      "bytes": 114858,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "5749144e4a33a09cabe9555817b5a537e01dd1021bef24566c68eee7f61ebdf7",
+      "sha256": "b70a72c92041199a4ac6e385dfee04d48f206cf02475fdb9826b516f30a9622a",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -497,7 +497,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); ventanas de visibilidad con bordes refinados por slerp dibujadas sobre la trayectoria (capa 94); sombra de eclipse dibujada (capa 100) y resumen en pantalla pases/sombra (capa 101); plano orbital y punto subsolar dibujados con declinación en el resumen (capa 110); intervalos de eclipse marcados y resumidos en pantalla (capa 111); resumen con próximo pase GS y subpunto en pantalla (capa 114); banda crepuscular a −6° y flecha de rumbo en cabeza (capa 115); nodo ascendente marcado y lectura altitud/velocidad de cabeza (capa 117); nodo descendente, vértice y periodo estimado en el resumen (capa 118); texturas/3D completo: no",
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); ventanas de visibilidad con bordes refinados por slerp dibujadas sobre la trayectoria (capa 94); sombra de eclipse dibujada (capa 100) y resumen en pantalla pases/sombra (capa 101); plano orbital y punto subsolar dibujados con declinación en el resumen (capa 110); intervalos de eclipse marcados y resumidos en pantalla (capa 111); resumen con próximo pase GS y subpunto en pantalla (capa 114); banda crepuscular a −6° y flecha de rumbo en cabeza (capa 115); nodo ascendente marcado y lectura altitud/velocidad de cabeza (capa 117); nodo descendente, vértice y periodo estimado en el resumen (capa 118); círculo de cobertura de la estación y argumento de latitud de la cabeza (capa 119); texturas/3D completo: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-UI-001",
