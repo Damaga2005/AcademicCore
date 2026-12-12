@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 101 (2026-12-12): Oleada 0/Workbench — resumen pases/sombra en el globo (AE-UI-001)
+
+- Helper puro `_pass_eclipse_summary`: líneas de resumen en pantalla con el número de pases GS sobre la estación y su elevación máxima entre ventanas, y la fracción de sombra de eclipse con conteo de muestras; el widget las dibuja en la esquina inferior y sustituyen a la lectura suelta de sombra de la capa 100. Oráculos verificados: formato exacto sobre entradas sintéticas (sin pases, cenit 90°, 2/3 en sombra) y preset ISS (1 pase, elev. máx 8,9°, sombra 0,37 con 7/19). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 100 (2026-12-12): Oleada 0/Workbench — sombra de eclipse en el globo (AE-UI-001)
 
 - Helpers puros `_eclipse_flags`/`_eclipse_fraction`: sombra cilíndrica de la Tierra por muestra (dot(u,−sol) ≥ √(1−(R/r)²), r≤R como sombra) sobre la trayectoria SGP4 con la dirección solar del epoch del TLE; el widget la recomputa al cargar trayectoria y dibuja los arcos en sombra en gris con lectura de fracción en pantalla. Oráculos verificados: casos sintéticos anti-solar/solar/lateral exactos, borde a ±0,001 rad de asin(R/r) correcto, y preset ISS con 7/19 muestras en sombra (0,368). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).

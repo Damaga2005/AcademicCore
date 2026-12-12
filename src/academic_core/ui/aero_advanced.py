@@ -1372,6 +1372,26 @@ def _eclipse_flags(track_units, radii_m, sun_dir, earth_radius_m=6371000.0):
 def _eclipse_fraction(flags):
     return sum(1 for f in flags if f) / len(flags) if flags else 0.0
 
+
+def _pass_eclipse_summary(visibility_windows, eclipse_flags):
+    """Líneas de resumen en pantalla: pases sobre la estación (con la
+    elevación máxima entre ventanas) y sombra de eclipse de la
+    trayectoria cargada."""
+    lines = []
+    if visibility_windows:
+        peak = max(w[3] for w in visibility_windows)
+        lines.append(
+            f"Pases GS: {len(visibility_windows)} (elev. máx {peak:.1f}°)")
+    else:
+        lines.append("Pases GS: 0 en la trayectoria cargada")
+    if eclipse_flags:
+        lines.append(
+            f"Sombra: {_eclipse_fraction(eclipse_flags):.2f} "
+            f"({sum(1 for f in eclipse_flags if f)}/{len(eclipse_flags)} muestras)")
+    else:
+        lines.append("Sombra: —")
+    return tuple(lines)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1669,8 +1689,11 @@ class _GlobeWidget(QWidget):
             self._draw_visible_runs(p, cx, cy, radius, color)
             self._draw_shadow_runs(p, cx, cy, radius)
             p.setPen(QPen(QColor(tokens.secondary), 1))
-            p.drawText(8, int(self.height()) - 8,
-                       f"Sombra: {_eclipse_fraction(getattr(self, '_eclipse_flags', ())):.2f}")
+            _summary = _pass_eclipse_summary(
+                getattr(self, "_visibility_windows", ()),
+                getattr(self, "_eclipse_flags", ()))
+            for _si, _line in enumerate(_summary):
+                p.drawText(8, int(self.height()) - 8 - (len(_summary) - 1 - _si) * 14, _line)
             head = self._rotate(self.track_points[0])
             if head[2] > 0:
                 p.drawEllipse(QPointF(cx + radius * head[0], cy - radius * head[1]), 3, 3)
