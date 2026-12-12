@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: nodo descendente, vértice y periodo en el globo (118ª capa)
+
+- Nodo descendente marcado, latitud extrema y periodo estimado en el resumen del Workbench (helpers puros verificados sobre sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: nodo ascendente y altitud/velocidad en el globo (117ª capa)
 
 - Nodo ascendente marcado y lectura altitud/velocidad de cabeza en el resumen (helpers puros verificados: nodo sintético exacto, cuerda circular exacta, preset ISS realista). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
