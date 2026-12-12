@@ -2125,6 +2125,27 @@ def _escape_speed_km_s(radius_m, mu_km3_s2=398600.4418):
         return None
     return math.sqrt(2.0 * mu_km3_s2 / (radius_m / 1000.0))
 
+
+
+def _semiminor_axis_km(radii_m):
+    """Semieje menor (km) por muestras: a·√(1−e²) con a y e de los
+    radios extremos; None sin radios."""
+    sma_km = _semimajor_axis_km(radii_m)
+    ext = _altitude_extremes(radii_m)
+    if sma_km is None or ext is None:
+        return None
+    return sma_km * math.sqrt(max(0.0, 1.0 - ext[2] * ext[2]))
+
+
+def _focus_offset_km(radii_m):
+    """Desplazamiento focal (km) por muestras: c=a·e con a y e de
+    los radios extremos; None sin radios."""
+    sma_km = _semimajor_axis_km(radii_m)
+    ext = _altitude_extremes(radii_m)
+    if sma_km is None or ext is None:
+        return None
+    return sma_km * ext[2]
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2601,6 +2622,10 @@ class _GlobeWidget(QWidget):
                 _vesc = _escape_speed_km_s(self._track_radii[0])
                 if _vcirc is not None and _vesc is not None:
                     _summary = _summary + (f"v circ/esc: {_vcirc:.2f}/{_vesc:.2f} km/s",)
+            _baxis = _semiminor_axis_km(self._track_radii)
+            _coff = _focus_offset_km(self._track_radii)
+            if _baxis is not None and _coff is not None:
+                _summary = _summary + (f"Semieje menor/foco: {_baxis:.0f}/{_coff:.0f} km",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

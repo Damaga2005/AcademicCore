@@ -1499,6 +1499,31 @@ def test_globe_velocidades_circular_escape(panel):
     ve = _escape_speed_km_s(w._track_radii[0])
     assert vc is not None and ve is not None and ve > vc > 0.0
 
+def test_globe_semiejes_b_y_foco(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _focus_offset_km,
+        _semimajor_axis_km,
+        _semiminor_axis_km,
+    )
+
+    assert _semiminor_axis_km([7200000.0, 10800000.0]) == pytest.approx(
+        9000.0 * math.sqrt(0.96), rel=1e-12)
+    assert _focus_offset_km([7200000.0, 10800000.0]) == pytest.approx(
+        1800.0, abs=1e-9)
+    assert _semiminor_axis_km([6771000.0] * 3) == pytest.approx(6771.0,
+                                                               abs=1e-9)
+    assert _focus_offset_km([6771000.0] * 3) == pytest.approx(0.0, abs=1e-12)
+    assert _semiminor_axis_km([]) is None
+    assert _focus_offset_km([]) is None
+    w = _GlobeWidget()
+    a_iss = _semimajor_axis_km(w._track_radii)
+    b_iss = _semiminor_axis_km(w._track_radii)
+    assert b_iss is not None and 0.0 < b_iss <= a_iss
+    assert _focus_offset_km(w._track_radii) is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
