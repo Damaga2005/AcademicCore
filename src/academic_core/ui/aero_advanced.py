@@ -1779,6 +1779,47 @@ def _station_range_km(station_unit, u, radius_m,
                           - station_unit[i] * earth_radius_m) ** 2
                          for i in range(3))) / 1000.0
 
+
+
+def _station_azimuth_deg(station_unit, u, radius_m,
+                         earth_radius_m=6371000.0):
+    """Acimut (grados [0, 360), desde el norte en sentido horario) del
+    satélite visto desde la estación; None en el cenit (componente
+    horizontal nula) o con la estación en un polo (norte indefinido)."""
+    s = station_unit
+    nz = tuple((1.0 if i == 2 else 0.0) - s[2] * s[i] for i in range(3))
+    nn = math.sqrt(sum(v * v for v in nz))
+    if nn <= 1e-12:
+        return None
+    north = tuple(v / nn for v in nz)
+    east = (north[1] * s[2] - north[2] * s[1],
+            north[2] * s[0] - north[0] * s[2],
+            north[0] * s[1] - north[1] * s[0])
+    rng = tuple(u[i] * radius_m - s[i] * earth_radius_m for i in range(3))
+    rn = sum(rng[i] * north[i] for i in range(3))
+    re_ = sum(rng[i] * east[i] for i in range(3))
+    norm = math.sqrt(sum(v * v for v in rng))
+    if norm <= 0 or math.hypot(rn, re_) <= 1e-12 * norm:
+        return None
+    return math.degrees(math.atan2(re_, rn)) % 360.0
+
+
+def _eclipse_margin_deg(u, radius_m, sun_dir,
+                        earth_radius_m=6371000.0):
+    """Margen angular (grados) al borde de la sombra cilíndrica:
+    ρ−α con α=∠(u, −s) y ρ=asin(R/r). Positivo dentro de la sombra,
+    negativo fuera; None con r≤0 o Sol nulo."""
+    if radius_m <= 0:
+        return None
+    ns = math.sqrt(sum(v * v for v in sun_dir))
+    if ns <= 0:
+        return None
+    d = sum(u[i] * -sun_dir[i] for i in range(3)) / ns
+    alpha = math.degrees(math.acos(max(-1.0, min(1.0, d))))
+    rho = math.degrees(math.asin(max(0.0, min(1.0,
+                                              earth_radius_m / radius_m))))
+    return rho - alpha
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2163,6 +2204,17 @@ class _GlobeWidget(QWidget):
             _pa = _perigee_angles_deg(self.track_points, self._track_radii)
             if _pa is not None and _ext is not None and _ext[2] >= 0.01:
                 _summary = _summary + (f"ω/ν perigeo: {_pa[0]:.0f}°/{_pa[1]:.0f}° (e≥0,01)",)
+            if self.track_points and self._track_radii:
+                _az = _station_azimuth_deg(self._station_unit,
+                                             self.track_points[0],
+                                             self._track_radii[0])
+                if _az is not None:
+                    _summary = _summary + (f"Acimut GS: {_az:.0f}°",)
+                _marg = _eclipse_margin_deg(self.track_points[0],
+                                            self._track_radii[0],
+                                            self._sun_dir)
+                if _marg is not None:
+                    _summary = _summary + (f"Margen sombra: {_marg:+.1f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

@@ -914,6 +914,49 @@ def test_globe_perigeo_omega_nu(panel):
     assert residuo(pa[0], pa[1],
                    _argument_of_latitude(w.track_points)) < 1e-3
 
+def test_globe_acimut_y_margen_sombra(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _eclipse_flags,
+        _eclipse_margin_deg,
+        _station_azimuth_deg,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    c30 = math.cos(math.radians(30.0))
+    s30 = math.sin(math.radians(30.0))
+    assert _station_azimuth_deg(s, (c30, 0.0, s30),
+                                 6771000.0) == pytest.approx(0.0, abs=1e-9)
+    assert _station_azimuth_deg(s, (c30, s30, 0.0),
+                                 6771000.0) == pytest.approx(90.0, abs=1e-9)
+    assert _station_azimuth_deg(s, (c30, 0.0, -s30),
+                                 6771000.0) == pytest.approx(180.0, abs=1e-9)
+    assert _station_azimuth_deg(s, s, 6771000.0) is None
+    assert _station_azimuth_deg((0.0, 0.0, 1.0), (1.0, 0.0, 0.0),
+                                 6771000.0) is None
+    rho = math.degrees(math.asin(6371.0 / 6771.0))
+    assert _eclipse_margin_deg((-1.0, 0.0, 0.0), 6771000.0,
+                               (1.0, 0.0, 0.0)) == pytest.approx(rho, abs=1e-12)
+    assert _eclipse_margin_deg((1.0, 0.0, 0.0), 6771000.0,
+                               (1.0, 0.0, 0.0)) == pytest.approx(rho - 180.0,
+                                                                 abs=1e-12)
+    assert _eclipse_margin_deg((0.0, 1.0, 0.0), 6771000.0,
+                               (1.0, 0.0, 0.0)) == pytest.approx(rho - 90.0,
+                                                                 abs=1e-12)
+    assert _eclipse_margin_deg((1.0, 0.0, 0.0), 0.0, (1.0, 0.0, 0.0)) is None
+    assert _eclipse_margin_deg((1.0, 0.0, 0.0), 6771000.0,
+                               (0.0, 0.0, 0.0)) is None
+    w = _GlobeWidget()
+    az = _station_azimuth_deg(w._station_unit, w.track_points[0],
+                              w._track_radii[0])
+    assert az is None or 0.0 <= az < 360.0
+    mg = _eclipse_margin_deg(w.track_points[0], w._track_radii[0], w._sun_dir)
+    flag = _eclipse_flags([w.track_points[0]], [w._track_radii[0]],
+                          w._sun_dir)[0]
+    assert (mg > 0) == flag
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

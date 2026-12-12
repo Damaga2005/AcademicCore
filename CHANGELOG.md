@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: acimut GS y margen de sombra en el globo (123ª capa)
+
+- Acimut de la cabeza desde la estación (None en cenit/polo) y margen angular a la sombra cilíndrica en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS consistente con el flag de eclipse). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: argumento del perigeo y anomalía verdadera en el globo (122ª capa)
 
 - ω/ν por muestras en el resumen (solo e≥0,01) con la identidad ω+ν≡u como oráculo; `_node_basis` extraído sin cambio de comportamiento. AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
