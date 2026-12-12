@@ -1512,6 +1512,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "trazado_optico_completo": {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.3, "posicion_stop_m": 0.005, "radio_stop_m": 0.01},
 
+    "operadores_momento_angular": {"l": 2, "m": 1},
+
 }
 
 

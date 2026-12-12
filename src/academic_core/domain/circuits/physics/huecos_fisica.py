@@ -1760,3 +1760,79 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         ),
     }
 
+def operadores_momento_angular(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Momento angular orbital: L², Lz y escalera L± (PHY-QNT-001).
+
+    Entradas: l, m enteros suministrados con |m| ≤ l. Valores propios
+    L² = ħ²l(l+1) y Lz = ħm; coeficientes de escalera
+    L±|l,m⟩ = ħ·√(l(l+1)−m(m±1))·|l,m±1⟩.
+    Segundo camino (identidades algebraicas de escalera, sin la fórmula
+    cerrada de L²): L² reconstruido desde Lz² + ½(L+L− + L−L+) con los
+    productos de coeficientes de subida/bajada, y
+    coef_bajar² − coef_subir² = 2m·ħ².
+    """
+    l_crudo = req(entrada, "l")
+    m_crudo = req(entrada, "m")
+    for nombre, valor in (("l", l_crudo), ("m", m_crudo)):
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or int(valor) != valor:
+            raise error("BAD_INPUT", f"«{nombre}» debe ser un entero, llegó {valor!r}")
+    l_cu = int(l_crudo)
+    m_cu = int(m_crudo)
+    if l_cu < 0 or abs(m_cu) > l_cu:
+        raise error("BAD_INPUT", f"se requiere l ≥ 0 y |m| ≤ l (l={l_cu}, m={m_cu})")
+    hbar = _cte("hbar")
+    hbar2 = hbar * hbar
+    l2_val = hbar2 * l_cu * (l_cu + 1)
+    lz_val = hbar * m_cu
+    coef_subir = hbar * math.sqrt(l_cu * (l_cu + 1) - m_cu * (m_cu + 1))
+    coef_bajar = hbar * math.sqrt(l_cu * (l_cu + 1) - m_cu * (m_cu - 1))
+    # Segundo camino: L² = Lz² + ½(L+L− + L−L+) desde los productos de escalera
+    prod_lmas_lmenos = coef_subir * coef_bajar if m_cu < l_cu else 0.0
+    # L+|l,m> ∝ |l,m+1>; L− sobre ése devuelve el factor de bajada desde m+1:
+    if m_cu < l_cu:
+        prod_subir_bajar = coef_subir * (hbar * math.sqrt(l_cu * (l_cu + 1) - (m_cu + 1) * m_cu))
+    else:
+        prod_subir_bajar = 0.0
+    if m_cu > -l_cu:
+        prod_bajar_subir = coef_bajar * (hbar * math.sqrt(l_cu * (l_cu + 1) - (m_cu - 1) * m_cu))
+    else:
+        prod_bajar_subir = 0.0
+    l2_alt = lz_val * lz_val + 0.5 * (prod_subir_bajar + prod_bajar_subir)
+    ident_escalera = coef_bajar * coef_bajar - coef_subir * coef_subir
+    verificado = (math.isclose(l2_val, l2_alt, rel_tol=1e-12)
+                  and math.isclose(ident_escalera, 2.0 * m_cu * hbar2, rel_tol=1e-12, abs_tol=1e-30))
+    traza.add(
+        kind="metodo", rule="cuantica.momento_angular_escalera",
+        label="Momento angular orbital (L², Lz, L±)",
+        before=f"l={l_cu}, m={m_cu}",
+        after=f"L²={l2_val:.6g} (J·s)², Lz={lz_val:.6g} J·s, L+={coef_subir:.6g}",
+        why="Algebra de momento angular; segundo camino: L^2 reconstruido desde productos de escalera.",
+    )
+    return {
+        "valores": {
+            "L2_valor_propio": l2_val,
+            "Lz_valor_propio": lz_val,
+            "coeficiente_Lmas": coef_subir,
+            "coeficiente_Lmenos": coef_bajar,
+            "m_tras_subir": float(m_cu + 1),
+            "m_tras_bajar": float(m_cu - 1),
+            "numero_cuantico_l": float(l_cu),
+            "numero_cuantico_m": float(m_cu),
+        },
+        "unidades": {
+            "L2_valor_propio": "(J s)^2",
+            "Lz_valor_propio": "J s",
+            "coeficiente_Lmas": "J s",
+            "coeficiente_Lmenos": "J s",
+            "m_tras_subir": "1",
+            "m_tras_bajar": "1",
+            "numero_cuantico_l": "1",
+            "numero_cuantico_m": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "identidad_L2_escalera", f"L2={l2_val:.6g}, reconstruido={l2_alt:.6g}"),
+        "hipotesis": (
+            ("momento_angular_orbital_lm_valido", "cumplida"),
+            ("representacion_irreducible_l_fija", "asumida"),
+        ),
+    }
+

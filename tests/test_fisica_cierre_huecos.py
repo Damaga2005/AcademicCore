@@ -488,3 +488,18 @@ def test_trazado_exacto_una_superficie():
     # El principal pasa por el centro del stop (0,0)=vértice: altura 0 al salir
     # (en esta geometría el stop está en el vértice y el rayo va por el eje)
     assert r.valores["altura_principal_salida_m"] == pytest.approx(0.0, abs=1e-15)
+
+def test_momento_angular_l2_m1():
+    r = _calc("operadores_momento_angular")
+    assert r.ok
+    hbar = 1.054571817e-34
+    # l=2,m=1: L2 = 6 hbar^2, Lz = hbar, L+ = hbar*sqrt(6-2)=2 hbar, L- = sqrt(6) hbar
+    assert r.valores["L2_valor_propio"] == pytest.approx(6 * hbar ** 2, rel=1e-9)
+    assert r.valores["Lz_valor_propio"] == pytest.approx(hbar, rel=1e-9)
+    assert r.valores["coeficiente_Lmas"] == pytest.approx(2.0 * hbar, rel=1e-9)
+    assert r.valores["coeficiente_Lmenos"] == pytest.approx(math.sqrt(6.0) * hbar, rel=1e-9)
+    # Extremos: m=l no sube; |m|>l invalido
+    r_top = _calc("operadores_momento_angular", {"l": 3, "m": 3})
+    assert r_top.valores["coeficiente_Lmas"] == pytest.approx(0.0, abs=1e-40)
+    with pytest.raises(Exception):
+        _calc("operadores_momento_angular", {"l": 1, "m": 2})
