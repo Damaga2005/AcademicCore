@@ -1,5 +1,8 @@
 # AerospaceLab — matriz del corte «estado orbital, Lambert y propulsión» (2026-12-06)
 
+> **Sincronización 2026-12-11 (capa 70).** Esta matriz documenta su corte de origen y su evidencia no cambia; el estado vigente del laboratorio (Oleadas 0–6, puertas NO CERTIFICADO 14 + 51, matriz de 35 requisitos) está en `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10 y en `AEROSPACE_SPEC_RECONCILIACION.md`.
+
+
 > **Qué es.** Tercer corte de motor del laboratorio aeroespacial (corte «huecos»), tras «AE transfers» y
 > «AE maniobras». Añade el estado orbital (elipses, apagado, Kepler en el tiempo, hipérbolas,
 > perturbaciones), el problema de Lambert con salida, aproximación y sobrevuelo, y la propulsión de

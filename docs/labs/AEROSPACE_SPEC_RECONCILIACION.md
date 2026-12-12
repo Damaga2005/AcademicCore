@@ -6,6 +6,8 @@
 > 1–38 ya habían cerrado la mayoría de lagunas L1–L30. Este anexo es la
 > reconciliación (Oleada 0) sin reescribir el texto del spec.
 
+> Sincronización documental 2026-12-11 (capa 70): sin cambios de estado por requisito (conteos vigentes: básico 23, implementado 5, ORÁCULO 3, PARCIAL 4, ausente 0); la matriz se regenera tras este anexo.
+
 ## Requisitos §9.30
 
 | ID | Estado | Evidencia |

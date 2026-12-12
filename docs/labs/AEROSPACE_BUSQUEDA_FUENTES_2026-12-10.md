@@ -523,5 +523,13 @@ planar queda documentada en el registro de la capa 69.
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con
 tablas de Eb/N0 requerida por código para PH-03, ejemplos GPS con posición impresa) o
-aceptar que seguirán ORACULO/PARCIAL. Ningún ítem se ha subido de estado sin cifra
-impresa contrastada en un test.
+aceptar que seguirán ORACULO/PARCIAL. Las rondas 17–30 (2026-12-10/11) no aportaron
+ningún par enunciado+clave de alcance exacto para los pendientes (0 promociones); la
+siguiente fuente fechada es GATE 2027 (febrero de 2027; papeles y claves tras su
+publicación) o una fuente oficial aportada por el titular. Ningún ítem se ha subido
+de estado sin cifra impresa contrastada en un test.
+
+Sincronización documental del 2026-12-11 (capa 70): las rondas y veredictos anteriores
+no cambian; las puertas siguen en NO CERTIFICADO (14 + 51). El intento de halo de la
+ronda 30 quedó localizado (bifurcación planar en Ax≈0,0133) pero sin cierre de rama:
+el kernel sigue retirado.

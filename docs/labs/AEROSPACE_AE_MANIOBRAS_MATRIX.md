@@ -1,5 +1,8 @@
 # AerospaceLab — matriz del corte «maniobras» (2026-12-06)
 
+> **Sincronización 2026-12-11 (capa 70).** Esta matriz documenta su corte de origen y su evidencia no cambia; el estado vigente del laboratorio (Oleadas 0–6, puertas NO CERTIFICADO 14 + 51, matriz de 35 requisitos) está en `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10 y en `AEROSPACE_SPEC_RECONCILIACION.md`.
+
+
 > **Qué es.** Segundo corte de motor del laboratorio aeroespacial, tras «AE transfers»
 > ([`AEROSPACE_AE_TRANSFERS_MATRIX.md`](AEROSPACE_AE_TRANSFERS_MATRIX.md)). Añade cambio de plano,
 > maniobra combinada, transferencia de un impulso tangente, bielíptica, escape, esfera de influencia y

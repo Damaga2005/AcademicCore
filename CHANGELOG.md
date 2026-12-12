@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: sincronización documental completa (70ª capa)
+
+- Solo documentación: banners fechados en `AEROSPACE_LAB.md`, ESTADO (ampliación 70), ambas certificaciones, las 4 matrices AE y la conclusión de BÚSQUEDA; índice de anexos en `AEROSPACE_VALIDACION_OFICIAL.md`; notas en reconciliación y catálogo de cobertura. Matriz y reclasificación regeneradas sin cambios de conteo. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 6 comparación SGP4-vs-numérico (69ª capa)
 
 - `sgp4_numerical_comparison`: divergencia Kepler/RK4-J2 contra SGP4 por muestras diarias y regresión nodal numérica vs secular analítica (−34,693° vs −34,772° en 7 días ISS; 21,5 km frente a 4954 km).

@@ -1,13 +1,13 @@
 # AerospaceLab — certificación de A-04, A-05, A-06 y A-07 (inventario canónico)
 
-> **Estado 2026-12-10: NO CERTIFICADO.** La puerta `python tools/aero_cert_gate_a04_a07.py` sale con 1
+> **Estado 2026-12-10, sincronizado el 2026-12-11 (capa 70, solo documental): NO CERTIFICADO.** La puerta `python tools/aero_cert_gate_a04_a07.py` sale con 1
 > mientras haya ítems que no sean OFICIAL o NA. El inventario está en
 > `tools/aero_cert_inventario_a04_a07.py`. Solo cuenta como OFICIAL un examen, libro, clave de
 > respuestas o norma con solución impresa, resuelto por el motor y coincidente (regla 11).
 > Lo publicado no oficial (PH-03) no certifica.
 >
 > Además de la puerta, certificar exige que pasen la suite local y la CI de GitHub. Esta última no
-> se ha ejecutado para este inventario.
+> arranca jobs por billing de la cuenta de GitHub para este inventario (verificado en los runs de merge).
 >
 > Resumen de estado, lo que falta y las limitaciones: `AEROSPACE_ESTADO_Y_LIMITACIONES.md`.
 > La puerta de A-01/A-02/A-03 (`AEROSPACE_CERTIFICACION_A01_A03.md`) es independiente: este
