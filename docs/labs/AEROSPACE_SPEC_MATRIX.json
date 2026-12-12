@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165396,
+      "bytes": 165400,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "ed24cc8ce83a540fe9f8c57a24333b7e703721730eaaae2d445c268fe18d3a2c",
+      "sha256": "f87ffdcad21a3599920a9f22edac10223f0ba899d86bb2397b67f2ed27900de7",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 17335,
+      "bytes": 17425,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "b18d6bc699be6aeaa6690565bf68e367adf0e27d2f26b82748a43064aae8b2d4",
+      "sha256": "0080ecd2adeb3fc2df88ae683fe153c5661825fe30f5dd87c1b32e510d6f5b27",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 122300,
+      "bytes": 123118,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "c4b1b0b115fa3dcc62df99c8d8a8b692c1f8023cccd835f86773464296383bd5",
+      "sha256": "fec899de480d716d1a3847b2f0b31c0ddee035c7f87bf8ae1e97b8afbc6de7d6",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114862,
+      "bytes": 114863,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "ad8d0f2fd1f92b4a510d5190c6d8cd816f5bb3b99fa1b9795d96aa62df044159",
+      "sha256": "30d601bfd3fa3b9c92cfea5e402fe7f7a6cd6668dc4ea6eb935855a86c975bf3",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -497,7 +497,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); ventanas de visibilidad con bordes refinados por slerp dibujadas sobre la trayectoria (capa 94); sombra de eclipse dibujada (capa 100) y resumen en pantalla pases/sombra (capa 101); plano orbital y punto subsolar dibujados con declinación en el resumen (capa 110); intervalos de eclipse marcados y resumidos en pantalla (capa 111); resumen con próximo pase GS y subpunto en pantalla (capa 114); banda crepuscular a −6° y flecha de rumbo en cabeza (capa 115); nodo ascendente marcado y lectura altitud/velocidad de cabeza (capa 117); nodo descendente, vértice y periodo estimado en el resumen (capa 118); círculo de cobertura de la estación y argumento de latitud de la cabeza (capa 119); inclinación y extremos de altitud con marcadores perigeo/apogeo (capa 120); beta orbital, AR del nodo ascendente y alcance inclinado a la estación (capa 121); argumento del perigeo y anomalía verdadera por muestras (guarda e≥0,01) (capa 122); acimut GS y margen de sombra de la cabeza (capa 123); longitud de trayectoria y semieje aproximado por muestras (capa 124); tiempo estimado al nodo ascendente y momento angular de la cabeza (capa 125); anomalía media por muestras (guarda e≥0,01) (capa 126); rev/día y tiempo estimado desde el perigeo (guarda e≥0,01) (capa 127); texturas/3D completo: no",
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); ventanas de visibilidad con bordes refinados por slerp dibujadas sobre la trayectoria (capa 94); sombra de eclipse dibujada (capa 100) y resumen en pantalla pases/sombra (capa 101); plano orbital y punto subsolar dibujados con declinación en el resumen (capa 110); intervalos de eclipse marcados y resumidos en pantalla (capa 111); resumen con próximo pase GS y subpunto en pantalla (capa 114); banda crepuscular a −6° y flecha de rumbo en cabeza (capa 115); nodo ascendente marcado y lectura altitud/velocidad de cabeza (capa 117); nodo descendente, vértice y periodo estimado en el resumen (capa 118); círculo de cobertura de la estación y argumento de latitud de la cabeza (capa 119); inclinación y extremos de altitud con marcadores perigeo/apogeo (capa 120); beta orbital, AR del nodo ascendente y alcance inclinado a la estación (capa 121); argumento del perigeo y anomalía verdadera por muestras (guarda e≥0,01) (capa 122); acimut GS y margen de sombra de la cabeza (capa 123); longitud de trayectoria y semieje aproximado por muestras (capa 124); tiempo estimado al nodo ascendente y momento angular de la cabeza (capa 125); anomalía media por muestras (guarda e≥0,01) (capa 126); rev/día y tiempo estimado desde el perigeo (guarda e≥0,01) (capa 127); tiempos estimados al nodo descendente y al próximo perigeo (guarda e≥0,01) (capa 129); texturas/3D completo: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-UI-001",
