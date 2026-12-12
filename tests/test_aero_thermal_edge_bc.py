@@ -206,6 +206,76 @@ def test_dominio_segmentos():
             **KW, edge_radiation_bc=(("top", D("0.9"), D(300),
                                       (D("1.5"), D(0.5), D(0.5), D(0.5))),))
 
+def test_h_temperatura_1d():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+
+    def f(tf):
+        return 200.0 * (tf - 300.0) - 50.0 * (tf / 400.0) * (400.0 - tf)
+
+    lo, hi = 300.0, 400.0
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        if f(lo) * f(mid) <= 0:
+            hi = mid
+        else:
+            lo = mid
+    t_face_hand = 0.5 * (lo + hi)
+    r = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(400), None, D(1)),))
+    assert float(r.temperatures_k[0][4]) == pytest.approx(
+        t_face_hand, abs=1e-6)
+    for row in r.temperatures_k:
+        assert [float(v) for v in row] == pytest.approx(
+            [float(v) for v in r.temperatures_k[0]], abs=1e-9)
+    const = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(400)),))
+    exp0 = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(400), None, D(0)),))
+    for rc, rz in zip(const.temperatures_k, exp0.temperatures_k):
+        assert [float(v) for v in rc] == pytest.approx(
+            [float(v) for v in rz], abs=1e-12)
+
+
+def test_h_temperatura_balance_y_transitorio():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    conv_var = (("right", D(50), D(400), (D(200), D(0), D(200)), D(1)),)
+    r = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs, edge_convection_bc=conv_var,
+        volumetric_heat_w_m3=D(1000))
+    temps = [[float(v) for v in row] for row in r.temperatures_k]
+    hs = [200.0, 0.0, 200.0]
+    conv_out = sum(
+        hs[j] * (0.5 * (temps[j][4] + temps[j + 1][4]) / 400.0)
+        * 0.25 * 0.01 * ((temps[j][4] + temps[j + 1][4]) / 2.0 - 400.0)
+        for j in range(3))
+    assert float(r.total_reaction_w) + 7.5 == pytest.approx(
+        conv_out, abs=1e-9)
+    init = tuple(tuple(D(350) for _ in range(5)) for _ in range(4))
+    steady = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(400), None, D(1)),))
+    trans = fem_thermal_plate_2d_transient(
+        **KW, density_kg_m3=D(2700), specific_heat_j_kg_k=D(900),
+        initial_temperatures_k=init, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(400), None, D(1)),),
+        duration_s=D(120000), step_s=D(500))
+    err = max(abs(float(trans.temperatures_k[j][i])
+                  - float(steady.temperatures_k[j][i]))
+              for j in range(4) for i in range(5))
+    assert err < 1e-5
+
+
+def test_dominio_h_temperatura():
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d(
+            **KW, edge_convection_bc=(("right", D(50), D(0), None, D(1)),))
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d(
+            **KW, edge_radiation_bc=(("top", D("0.9"), D(0), None, D(1)),))
+
 def test_dominio_lateral():
     with pytest.raises(ControlError):
         fem_thermal_plate_2d(**KW, edge_convection_bc=(("diagonal", D(1), D(300)),))
