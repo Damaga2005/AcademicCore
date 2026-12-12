@@ -1525,6 +1525,44 @@ def _subpoint_label(u):
     eo = "E" if lon >= 0 else "O"
     return f"{abs(lat):.1f}° {ns}, {abs(lon):.1f}° {eo}"
 
+
+def _sun_elevation_circle(sun_dir, elev_deg, segments=36):
+    """Puntos unidad a elevación solar dada: círculo a ángulo
+    (90°−elev) del eje solar, con la misma base del terminador."""
+    s = sun_dir
+    seed = (0.0, 0.0, 1.0) if abs(s[2]) < 0.9 else (1.0, 0.0, 0.0)
+    dot = sum(seed[i] * s[i] for i in range(3))
+    a = tuple(seed[i] - dot * s[i] for i in range(3))
+    na = math.sqrt(sum(v * v for v in a)) or 1.0
+    a = tuple(v / na for v in a)
+    b = (s[1] * a[2] - s[2] * a[1], s[2] * a[0] - s[0] * a[2],
+         s[0] * a[1] - s[1] * a[0])
+    ang = math.radians(90.0 - elev_deg)
+    ca, sa = math.cos(ang), math.sin(ang)
+    pts = []
+    for k in range(segments + 1):
+        t = math.radians(360.0 * k / segments)
+        pts.append(tuple(ca * s[i]
+                         + sa * (math.cos(t) * a[i] + math.sin(t) * b[i])
+                         for i in range(3)))
+    return pts
+
+
+def _head_tangent(track_units):
+    """Tangente unitaria en la cabeza perpendicular al radio (primer
+    par de muestras no degenerado), o None si no hay trayectoria."""
+    if len(track_units) < 2:
+        return None
+    u0 = track_units[0]
+    for u1 in track_units[1:]:
+        diff = tuple(u1[i] - u0[i] for i in range(3))
+        d = sum(diff[i] * u0[i] for i in range(3))
+        tang = tuple(diff[i] - d * u0[i] for i in range(3))
+        norm = math.sqrt(sum(v * v for v in tang))
+        if norm > 1e-12:
+            return tuple(v / norm for v in tang)
+    return None
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1692,17 +1730,7 @@ class _GlobeWidget(QWidget):
                 (cx + radius * h[0], cy - radius * h[1]))
 
     def _terminator_points(self):
-        s = self._sun_dir
-        seed = (0.0, 0.0, 1.0) if abs(s[2]) < 0.9 else (1.0, 0.0, 0.0)
-        dot = sum(seed[i] * s[i] for i in range(3))
-        a = tuple(seed[i] - dot * s[i] for i in range(3))
-        na = math.sqrt(sum(v * v for v in a)) or 1.0
-        a = tuple(v / na for v in a)
-        b = (s[1] * a[2] - s[2] * a[1], s[2] * a[0] - s[0] * a[2],
-             s[0] * a[1] - s[1] * a[0])
-        return [tuple(math.cos(math.radians(10 * k)) * a[i]
-                      + math.sin(math.radians(10 * k)) * b[i] for i in range(3))
-                for k in range(37)]
+        return _sun_elevation_circle(self._sun_dir, 0.0)
 
     def _night_sample_points(self, cx, cy, radius):
         pts = []
@@ -1821,6 +1849,10 @@ class _GlobeWidget(QWidget):
         _term_pen.setStyle(Qt.PenStyle.DashLine)
         p.setPen(_term_pen)
         self._draw_front(p, self._terminator_points(), cx, cy, radius)
+        _tw_pen = QPen(QColor(tokens.secondary), 1)
+        _tw_pen.setStyle(Qt.PenStyle.DotLine)
+        p.setPen(_tw_pen)
+        self._draw_front(p, _sun_elevation_circle(self._sun_dir, -6.0), cx, cy, radius)
         self._draw_night_shading(p, cx, cy, radius)
         self._draw_sun_arrow(p, cx, cy, radius, tokens)
         _sub = self._rotate(self._sun_dir)
@@ -1855,6 +1887,17 @@ class _GlobeWidget(QWidget):
             head = self._rotate(self.track_points[0])
             if head[2] > 0:
                 p.drawEllipse(QPointF(cx + radius * head[0], cy - radius * head[1]), 3, 3)
+            _tang = _head_tangent(self.track_points)
+            _head_r = self._rotate(self.track_points[0])
+            if _tang is not None and _head_r[2] > 0:
+                _tip_src = tuple(self.track_points[0][i] + 0.15 * _tang[i]
+                                 for i in range(3))
+                _tip = self._rotate(_tip_src)
+                p.setPen(QPen(QColor(color), 2))
+                p.drawLine(QPointF(cx + radius * _head_r[0],
+                                   cy - radius * _head_r[1]),
+                           QPointF(cx + radius * _tip[0],
+                                   cy - radius * _tip[1]))
         p.end()
 
 class _PlotWidget(QWidget):

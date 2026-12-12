@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: crepúsculo y rumbo en el globo (115ª capa)
+
+- Banda crepuscular a −6° (helper de círculo de elevación solar; terminador refactorizado sin cambio) y flecha de rumbo en la cabeza (tangente pura verificada). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: próximo pase y subpunto en el globo (114ª capa)
 
 - Resumen del Workbench con próximo pase GS y subpunto de la trayectoria (helpers puros verificados sobre sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
