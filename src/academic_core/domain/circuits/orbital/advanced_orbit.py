@@ -5376,6 +5376,120 @@ def fit_ballistic_coefficient(*, r0_m: tuple, v0_m_s: tuple, mu_m3_s2: object,
     return BallisticFitResult(bc, guess0, rms, max(ctx.abs(v) for v in res),
                               iterations, converged, len(obs))
 
+@dataclass(frozen=True)
+class Sgp4ComparisonResult:
+    samples: int
+    duration_days: int
+    final_div_num_sgp4_km: Decimal
+    max_div_num_sgp4_km: Decimal
+    final_div_kep_sgp4_km: Decimal
+    max_div_kep_sgp4_km: Decimal
+    nodal_regression_num_deg: Decimal
+    nodal_regression_analytic_deg: Decimal
+    sample_divergences: tuple
+
+
+def sgp4_numerical_comparison(*, line1: str, line2: str,
+                              whichconst: str = "wgs72",
+                              duration_days: int = 7,
+                              step_s: object = 60,
+                              sample_every_days: int = 1) -> Sgp4ComparisonResult:
+    """Comparación de modelos contra SGP4 (Oleada 6): desde el estado epoch
+    SGP4 del TLE dado, propaga (a) Kepler analítico y (b) RK4 con gravedad
+    + J2 (sin arrastre: SGP4 sí lo incluye vía Bstar, diferencia declarada)
+    usando las constantes del sistema SGP4 elegido, y mide la divergencia
+    en km contra SGP4 por muestras diarias. La regresión nodal numérica se
+    contrasta con la tasa secular J2 de primer orden."""
+    if not isinstance(line1, str) or not isinstance(line2, str) \
+            or not line1.strip() or not line2.strip():
+        raise _fail(ControlStatus.INVALID, "TLE: líneas 1 y 2 requeridas")
+    if isinstance(duration_days, bool) or not isinstance(duration_days, int) \
+            or duration_days < 1:
+        raise _fail(ControlStatus.INVALID, "duration_days: entero >= 1")
+    if isinstance(sample_every_days, bool) or not isinstance(sample_every_days, int) \
+            or sample_every_days < 1 or duration_days % sample_every_days:
+        raise _fail(ControlStatus.INVALID,
+                    "sample_every_days debe dividir a duration_days")
+    step = _pos(step_s, "paso RK4")
+    from academic_core.domain.circuits.orbital.sgp4 import gravity_constants
+
+    gc = gravity_constants(whichconst)
+    ctx = make_context()
+    mu = ctx.multiply(gc.mu_km3_s2, _D(1000000000))
+    radius = ctx.multiply(gc.radius_earth_km, _D(1000))
+    j2v = gc.j2
+    epoch = sgp4_propagate_tle_lines(line1=line1, line2=line2, dt_s=_D(0),
+                                     whichconst=whichconst)
+    if epoch.decayed:
+        raise _fail(ControlStatus.UNSUPPORTED, "el TLE ya decayó en el epoch")
+    r0 = _vec3(epoch.position_m, "r epoch SGP4")
+    v0 = _vec3(epoch.velocity_m_s, "v epoch SGP4")
+    accel = PerturbedAcceleration(mu_m3_s2=mu, j2=j2v, body_radius_m=radius)
+    seg_s = _D(86400) * Decimal(sample_every_days)
+    n_seg = duration_days // sample_every_days
+    r_num, v_num = r0, v0
+    divs_num = []
+    divs_kep = []
+    omega0 = None
+    r_num_final = r0
+    v_num_final = v0
+    for i in range(1, n_seg + 1):
+        t_i = ctx.multiply(seg_s, Decimal(i))
+        out = rk4_propagate(accel, r_num, v_num, seg_s, step,
+                            ctx.multiply(seg_s, Decimal(i - 1)))
+        r_num = _vec3(out.r_vec_m, "r numérico")
+        v_num = _vec3(out.v_vec_m_s, "v numérico")
+        r_num_final, v_num_final = r_num, v_num
+        sgp4_i = sgp4_propagate_tle_lines(line1=line1, line2=line2, dt_s=t_i,
+                                          whichconst=whichconst)
+        if sgp4_i.decayed:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        f"decayó antes de la muestra {i}")
+        r_sgp4 = _vec3(sgp4_i.position_m, "r SGP4")
+        kep = propagate_state(r0, v0, t_i, mu)
+        r_kep = _vec3(kep.r_vec, "r Kepler")
+        divs_num.append(ctx.divide(_norm(ctx, _sub(ctx, r_num, r_sgp4)), _D(1000)))
+        divs_kep.append(ctx.divide(_norm(ctx, _sub(ctx, r_kep, r_sgp4)), _D(1000)))
+        if i == 1:
+            h0 = _cross(ctx, r0, v0)
+            omega0 = decimal_atan2(h0[0], ctx.minus(h0[1]))
+    # Regresión nodal numérica (desenvolvida con la estimación analítica).
+    h0 = _cross(ctx, r0, v0)
+    hf = _cross(ctx, r_num_final, v_num_final)
+    if omega0 is None:
+        omega0 = decimal_atan2(h0[0], ctx.minus(h0[1]))
+    omega_f = decimal_atan2(hf[0], ctx.minus(hf[1]))
+    # Elementos osculantes epoch para la tasa secular analítica.
+    r_n = _norm(ctx, r0)
+    v2 = _dot(ctx, v0, v0)
+    energy = ctx.subtract(ctx.divide(v2, 2), ctx.divide(mu, r_n))
+    if energy >= 0:
+        raise _fail(ControlStatus.UNSUPPORTED, "estado epoch no elíptico")
+    a_sma = ctx.minus(ctx.divide(mu, ctx.multiply(2, energy)))
+    p_semi = ctx.divide(ctx.multiply(_norm(ctx, h0), _norm(ctx, h0)), mu)
+    cos_i = ctx.divide(h0[2], _norm(ctx, h0))
+    n_mean = decimal_sqrt(ctx.divide(mu, ctx.power(a_sma, 3)))
+    # Ωdot = -(3/2) J2 (Re/p)^2 n cos(i)
+    omega_dot = ctx.minus(ctx.multiply(
+        ctx.multiply(ctx.multiply(_D("1.5"), j2v),
+                     ctx.power(ctx.divide(radius, p_semi), 2)),
+        ctx.multiply(n_mean, cos_i)))
+    total_s = ctx.multiply(_D(86400), Decimal(duration_days))
+    analytic_rad = ctx.multiply(omega_dot, total_s)
+    raw_diff = ctx.subtract(omega_f, omega0)
+    two_pi = ctx.multiply(2, decimal_pi())
+    k_rev = int(ctx.divide(ctx.subtract(analytic_rad, raw_diff), two_pi)
+                .to_integral_value(rounding="ROUND_HALF_EVEN"))
+    numeric_rad = ctx.add(raw_diff, ctx.multiply(two_pi, Decimal(k_rev)))
+    deg = Decimal(180) / decimal_pi()
+    samples = tuple((Decimal(i * sample_every_days), divs_num[i - 1],
+                     divs_kep[i - 1]) for i in range(1, n_seg + 1))
+    return Sgp4ComparisonResult(
+        n_seg, duration_days, divs_num[-1], max(divs_num),
+        divs_kep[-1], max(divs_kep),
+        ctx.multiply(numeric_rad, deg), ctx.multiply(analytic_rad, deg),
+        samples)
+
 # --- Benchmarks de rendimiento/escalabilidad (Oleada 6, float declarado) --------
 D = Decimal
 
