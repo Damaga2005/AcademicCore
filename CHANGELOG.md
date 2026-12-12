@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 9 — oscilador cuántico armónico (§9.62): `oscilador_cuantico_armonico` (PHY-QNT-001) con niveles E_n, punto cero e incertidumbres Δx/Δp desde masa/frecuencia suministradas; segundo camino por las identidades Δx·Δp=ħ(n+1/2) y ⟨E⟩ desde ⟨p²⟩/⟨x²⟩. Registro: 269 operaciones. La fila 9.12.1 sigue Parcial solo por operadores/degeneración formales.
+- Verificación: test nuevo con ħ literal CODATA independiente, ratio E2/E0=5 y escalado Δx∝√(n+1/2) en `test_fisica_cierre_huecos.py` + núcleo/enunciado en verde; auditoría 269/269; suite de física completa sobre el árbol final: 54 ficheros, 856 tests, exit 0.
+
 - Oleada 8 — tensor 3D y Seidel (§9.61): `tensor_tensiones_3d_principales` (solución trigonométrica del desviador, invariantes I1/I2/I3 como segundo camino, von Mises/Tresca) y `aberraciones_seidel_aplicacion` (tercer orden desde coeficientes suministrados, identidad par/impar como segundo camino). Registro: 268 operaciones. La matriz pasa a 25 Cubierto / 8 Parcial (9.6.3 cerrado).
 - Verificación: tests nuevos en `test_fisica_cierre_huecos.py` (uniaxial/cortante puro von Mises=√3τ/diagonal ordenada con invariantes, y Seidel con términos aislados y mezcla) + núcleo/enunciado/sin-defaults en verde; suite de física completa sobre el árbol final: 54 ficheros, 855 tests, exit 0; auditoría 268/268.
 

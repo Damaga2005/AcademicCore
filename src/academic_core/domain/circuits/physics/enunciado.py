@@ -113,6 +113,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "seidel": ("aberraciones_seidel_aplicacion",),
     "coma": ("aberraciones_seidel_aplicacion",),
     "astigmatismo": ("aberraciones_seidel_aplicacion",),
+    "oscilador cuantico": ("oscilador_cuantico_armonico",),
+    "oscilador cuantico armonico": ("oscilador_cuantico_armonico",),
     "colision relativista": ("colision_relativista_conservacion",),
     "espectro acustico": ("espectro_ruido_acustico",),
     "espectro de ruido": ("espectro_ruido_acustico",),

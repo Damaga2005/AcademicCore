@@ -145,3 +145,24 @@ def test_seidel_terminos_aislados_y_borde():
         0.05 + 0.01 * h * h)
     assert mezcla.valores["W_borde_theta0_lambdas"] == pytest.approx(
         0.05 + 0.02 * h + 0.03 * h * h + 0.01 * h * h + 0.015 * h ** 3)
+
+def test_oscilador_cuantico_niveles_e_incertidumbres():
+    hbar_lit = 1.054571817e-34  # CODATA, literal independiente del catalogo
+    masa, frec = 1e-25, 1e12
+    omega = 2.0 * math.pi * frec
+    r0 = _calc("oscilador_cuantico_armonico",
+               {"masa_kg": masa, "frecuencia_Hz": frec, "n": 0})
+    assert r0.ok
+    assert r0.valores["energia_punto_cero_J"] == pytest.approx(
+        0.5 * hbar_lit * omega, rel=1e-9)
+    assert r0.valores["producto_incertidumbre_J_s"] == pytest.approx(
+        0.5 * hbar_lit, rel=1e-9)
+    r2 = _calc("oscilador_cuantico_armonico")
+    assert r2.ok
+    # E2/E0 = 2.5/0.5 = 5 (identidad de ratios, oraculo independiente)
+    assert r2.valores["energia_nivel_J"] / r0.valores["energia_nivel_J"] == pytest.approx(5.0)
+    # dx escala como sqrt(n+1/2): dx2/dx0 = sqrt(5)
+    assert (r2.valores["incertidumbre_posicion_m"]
+            / r0.valores["incertidumbre_posicion_m"]) == pytest.approx(math.sqrt(5.0))
+    assert r2.valores["separacion_entre_niveles_J"] == pytest.approx(
+        hbar_lit * omega, rel=1e-9)

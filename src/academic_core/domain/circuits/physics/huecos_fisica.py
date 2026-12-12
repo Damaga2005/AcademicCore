@@ -407,3 +407,65 @@ def aberraciones_seidel_aplicacion(entrada: dict[str, Any], traza: Trace) -> dic
         ),
     }
 
+def oscilador_cuantico_armonico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Oscilador cuántico armónico: niveles e incertidumbres (PHY-QNT-001).
+
+    E_n = ħω(n+1/2) con ω = 2πν suministrada; Δx = sqrt(ħ(n+1/2)/(mω)) y
+    Δp = sqrt(ħ·m·ω·(n+1/2)). Segundo camino (identidades independientes
+    de la fórmula de E_n): Δx·Δp = ħ(n+1/2) y ⟨E⟩ reconstruida desde
+    ⟨p²⟩/2m + ½mω²⟨x²⟩ con ⟨x²⟩=Δx², ⟨p²⟩=Δp².
+    """
+    masa = num(entrada, "masa_kg")
+    frecu = num(entrada, "frecuencia_Hz")
+    n_crudo = req(entrada, "n")
+    if isinstance(n_crudo, bool) or not isinstance(n_crudo, (int, float)) \
+            or int(n_crudo) != n_crudo or int(n_crudo) < 0:
+        raise error("BAD_INPUT", f"«n» debe ser un entero ≥ 0, llegó {n_crudo!r}")
+    n_nivel = int(n_crudo)
+    if masa <= 0 or frecu <= 0:
+        raise error("BAD_INPUT", "masa_kg y frecuencia_Hz deben ser > 0")
+    hbar = _cte("hbar")
+    omega = 2.0 * math.pi * frecu
+    mitad = n_nivel + 0.5
+    energia = hbar * omega * mitad
+    dx = math.sqrt(hbar * mitad / (masa * omega))
+    dp = math.sqrt(hbar * masa * omega * mitad)
+    producto = dx * dp
+    energia_rec = dp * dp / (2.0 * masa) + 0.5 * masa * omega * omega * dx * dx
+    verificado = (math.isclose(producto, hbar * mitad, rel_tol=1e-12)
+                  and math.isclose(energia_rec, energia, rel_tol=1e-12))
+    traza.add(
+        kind="metodo", rule="cuantica.oscilador_armonico_niveles",
+        label="Oscilador cuántico armónico (niveles e incertidumbres)",
+        before=f"m={masa:g} kg, ν={frecu:g} Hz, n={n_nivel}",
+        after=f"E_n={energia:.6g} J, Δx={dx:.6g} m, Δp={dp:.6g} kg·m/s",
+        why="Autoestados del potencial armónico; segundo camino: identidades Δx·Δp y energía desde <p²>/<x²>.",
+    )
+    return {
+        "valores": {
+            "energia_nivel_J": energia,
+            "energia_nivel_eV": energia / _cte("e"),
+            "separacion_entre_niveles_J": hbar * omega,
+            "energia_punto_cero_J": 0.5 * hbar * omega,
+            "incertidumbre_posicion_m": dx,
+            "incertidumbre_momento_kg_m_s": dp,
+            "producto_incertidumbre_J_s": producto,
+            "numero_cuantico_n": float(n_nivel),
+        },
+        "unidades": {
+            "energia_nivel_J": "J",
+            "energia_nivel_eV": "eV",
+            "separacion_entre_niveles_J": "J",
+            "energia_punto_cero_J": "J",
+            "incertidumbre_posicion_m": "m",
+            "incertidumbre_momento_kg_m_s": "kg m/s",
+            "producto_incertidumbre_J_s": "J s",
+            "numero_cuantico_n": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "identidades_oscilador_cuantico", f"ΔxΔp={producto:.6g}, E_rec={energia_rec:.6g} J"),
+        "hipotesis": (
+            ("potencial_armonico_ideal", "cumplida"),
+            ("autoestado_estacionario", "asumida"),
+        ),
+    }
+
