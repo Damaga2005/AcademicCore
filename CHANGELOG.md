@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: página única «Estado actual» (71ª capa)
+
+- `AEROSPACE_LAB.md` abre con la tabla consolidada: 35 requisitos AE por bucket (implementado y cubierto / con oráculo / parcial con hueco concreto) y tabla de excluidos sin fuente (halo, AP8/AE8, datos reales, PH-15, pendientes sin par oficial). Sin cambios de estado; matriz regenerada. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: sincronización documental completa (70ª capa)
 
 - Solo documentación: banners fechados en `AEROSPACE_LAB.md`, ESTADO (ampliación 70), ambas certificaciones, las 4 matrices AE y la conclusión de BÚSQUEDA; índice de anexos en `AEROSPACE_VALIDACION_OFICIAL.md`; notas en reconciliación y catálogo de cobertura. Matriz y reclasificación regeneradas sin cambios de conteo. Puertas sin cambios (14 + 51).
