@@ -341,6 +341,42 @@ def test_panel_cosim_ops(panel):
     vals = dict(r.variables)
     assert r.converged and vals["payload_power_w"] < 1000.0
 
+def test_globe_huella_geometria(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import _GlobeWidget
+
+    w = _GlobeWidget()
+    assert len(w.track_points) >= 10
+    for idx in (0, len(w.track_points) // 2):
+        u = w.track_points[idx]
+        cos_psi = 6371000.0 / w._track_radii[idx]
+        pts = w._footprint_points(idx)
+        assert len(pts) == 37
+        for p in pts:
+            assert abs(sum(p[i] * u[i] for i in range(3)) - cos_psi) < 1e-12
+            assert abs(math.sqrt(sum(v * v for v in p)) - 1.0) < 1e-12
+
+
+def test_globe_estacion_visible(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import _GlobeWidget
+
+    w = _GlobeWidget()
+    head = w.track_points[0]
+    lat = math.degrees(math.asin(head[2]))
+    lon = math.degrees(math.atan2(head[1], head[0]))
+    w.set_station(lat, lon)
+    assert w._station_visible()
+    seg = w._station_segment(180.0, 180.0, 150.0)
+    assert seg is not None
+    for x, y in seg:
+        assert math.hypot(x - 180.0, y - 180.0) <= 150.0 + 1e-9
+    w.set_station(-lat, lon + 180.0 if lon <= 0 else lon - 180.0)
+    assert not w._station_visible()
+    assert w._station_segment(180.0, 180.0, 150.0) is None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: globo con cobertura y estación terrena (81ª capa)
+
+- El workbench dibuja huellas de horizonte en 5 puntos de la trayectoria y estación GS con LOS visible (helpers puros de geometría esférica; oráculo dot(p,u)=Re/r a 1e-16). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: co-simulación general sectorial (80ª capa)
 
 - `coupled_cosimulation` (Gauss-Seidel amortiguado, fail-closed sin convergencia falsa) + preset `ops_power_thermal_cosimulation` EPS-térmico sobre la ops-sim (oráculo analítico 4/3, divergencia y amortiguación verificadas; preset 834 W/308,3 K consistente). AE-SIM-001 sigue PARCIAL (multi-dominio completo: no). Solver cosim_ops en la UI. Puertas sin cambios (14 + 51).

@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14235,
+      "bytes": 14330,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "6996df658344e114db1c2733b5d2b317b57c1b62083590f5dd76c1cf4f1388d5",
+      "sha256": "933675fed345efb861ffc96321248da7d843e9dd2f90c5afe746c5b2f64d1ac5",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 82025,
+      "bytes": 82839,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "8f45c80ab54f2bf11a298f8c8cde273eab547e31727cf985ca071e164a62a771",
+      "sha256": "9b54976309192f28cf9c8314a574b1546d15d057ecdd7e913938e19dd4a89e1d",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114859,
+      "bytes": 114858,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "a71a7d884272f5b33f4023ceca939d7fa6e3a59bd7fecc4c01cf3d524299bcea",
+      "sha256": "182ba34603a0bbc85314317c4ea7cc0bc84381158c05bdd02e918e3d197cabd5",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -475,7 +475,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52); workbench 3D completo: no",
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); texturas/modelo 3D completo: no",
       "evidence_paths": [],
       "evidence_refs": [],
       "req_id": "AE-UI-001",
