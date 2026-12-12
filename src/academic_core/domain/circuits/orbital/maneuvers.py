@@ -1161,6 +1161,149 @@ def bielliptic_optimize_apogee(*, r1_m: Decimal, r2_m: Decimal,
     return BiellipticOptimizationResult(rb_opt, best.dv_total_m_s,
                                         hohmann.dv_total_m_s, saving, iterations)
 
+@dataclass(frozen=True)
+class TrajectoryCandidate:
+    name: str
+    dv_m_s: Decimal
+    propellant_kg: Decimal
+    rb_optimal_m: Decimal | None
+
+
+@dataclass(frozen=True)
+class TrajectoryOptimizationResult:
+    candidates: tuple
+    best_name: str
+    best_dv_m_s: Decimal
+    best_propellant_kg: Decimal
+    delta_inclination_rad: Decimal
+    hypotheses: tuple
+
+
+def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
+                                 mu_m3_s2: Decimal,
+                                 delta_inclination_rad: Decimal = Decimal(0),
+                                 initial_mass_kg: Decimal,
+                                 isp_s: Decimal
+                                 ) -> TrajectoryOptimizationResult:
+    """Optimización de estrategia de transferencia circular→circular
+    (AE-PRO-002, capa 77): elige el menor Δv (y propelente a igual Isp,
+    m0·(1−exp(−Δv/c))) entre tres candidatos — Hohmann con reparto
+    óptimo del cambio de plano (`hohmann_optimal_plane_split`),
+    bielíptica con el cambio de plano combinado en el apoapsis común
+    (rb optimizado por búsqueda áurea en log₁₀(rb) reutilizando
+    `bielliptic_transfer`; con Δi=0 es la bielíptica del motor) y
+    Edelbaum de baja aceleración (`edelbaum_delta_v`, Δv equivalente de
+    empuje continuo). Impulsivo salvo Edelbaum; sin pérdidas de gravedad
+    ni optimización del tiempo de vuelo (declarado)."""
+    r1 = _pos(r1_m, "r1")
+    r2 = _pos(r2_m, "r2")
+    mu = _pos(mu_m3_s2, "mu")
+    mass = _pos(initial_mass_kg, "masa inicial")
+    isp = _pos(isp_s, "Isp")
+    ctx = make_context()
+    di = _dec(delta_inclination_rad, "Δi")
+    if di < 0 or di > decimal_pi():
+        raise ControlError(ControlStatus.INVALID, "Δi en [0, π]")
+    exhaust = ctx.multiply(isp, Decimal("9.80665"))
+
+    def _prop(dv):
+        return ctx.multiply(mass, ctx.subtract(
+            Decimal(1), (-ctx.divide(dv, exhaust)).exp()))
+
+    candidates = []
+    if r1 == r2:
+        # Degenerado: sin cambio de radio el candidato Hohmann es el
+        # cambio de plano puro a velocidad circular (los kernels
+        # Hohmann rechazan r1 == r2).
+        vc = circular_velocity_m_s(r1, mu)
+        dv_h = ctx.multiply(ctx.multiply(2, vc),
+                            decimal_sin(ctx.divide(di, 2)))
+        candidates.append(TrajectoryCandidate(
+            "hohmann_optimal_split", dv_h, _prop(dv_h), None))
+    else:
+        split = hohmann_optimal_plane_split(r1, r2, mu, di)
+        candidates.append(TrajectoryCandidate(
+            "hohmann_optimal_split", split.dv_total_m_s,
+            _prop(split.dv_total_m_s), None))
+    if di == 0:
+        bo = bielliptic_optimize_apogee(r1_m=r1, r2_m=r2, mu_m3_s2=mu)
+        candidates.append(TrajectoryCandidate(
+            "bielliptic_plane_apogee", bo.dv_total_m_s,
+            _prop(bo.dv_total_m_s), bo.rb_optimal_m))
+    else:
+        cos_di = decimal_cos(di)
+
+        def _total_at(rb_f):
+            if r1 == r2:
+                # El kernel bielíptico rechaza r1 == r2: vis-viva directo
+                # (subir a rb, plano combinado en apoapsis y bajar).
+                mu_f, r_f = float(mu), float(r1)
+                a_sma = 0.5 * (r_f + rb_f)
+                vc = math.sqrt(mu_f / r_f)
+                vp = math.sqrt(mu_f * (2.0 / r_f - 1.0 / a_sma))
+                va = math.sqrt(mu_f * (2.0 / rb_f - 1.0 / a_sma))
+                dv2p = math.sqrt(max(0.0, vp * vp + va * va
+                                     - 2.0 * vp * va * float(cos_di)))
+                return abs(vp - vc) + dv2p + abs(vc - va)
+            bt = bielliptic_transfer(r1, r2, Decimal(str(rb_f)), mu)
+            v1, v2 = float(bt.v1_rb), float(bt.v2_rb)
+            dv2p = math.sqrt(max(0.0, v1 * v1 + v2 * v2
+                                 - 2.0 * v1 * v2 * float(cos_di)))
+            return float(bt.dv1_m_s) + dv2p + float(bt.dv3_m_s)
+
+        lo_rb = float(max(r1, r2))
+        hi_rb = lo_rb * 1.0e4
+        gr = (math.sqrt(5.0) - 1.0) / 2.0
+        a, b = math.log10(lo_rb), math.log10(hi_rb)
+        c_pt = b - gr * (b - a)
+        d_pt = a + gr * (b - a)
+        fc, fd = _total_at(10 ** c_pt), _total_at(10 ** d_pt)
+        for _it in range(200):
+            if b - a < 1e-12:
+                break
+            if fc < fd:
+                b, d_pt, fd = d_pt, c_pt, fc
+                c_pt = b - gr * (b - a)
+                fc = _total_at(10 ** c_pt)
+            else:
+                a, c_pt, fc = c_pt, d_pt, fd
+                d_pt = a + gr * (b - a)
+                fd = _total_at(10 ** d_pt)
+        rb_opt = Decimal(str(10 ** ((a + b) / 2.0)))
+        if r1 == r2:
+            a_sma = ctx.divide(ctx.add(r1, rb_opt), 2)
+            vc = decimal_sqrt(ctx.divide(mu, r1))
+            vp = decimal_sqrt(ctx.multiply(mu, ctx.subtract(
+                ctx.divide(2, r1), ctx.divide(1, a_sma))))
+            va = decimal_sqrt(ctx.multiply(mu, ctx.subtract(
+                ctx.divide(2, rb_opt), ctx.divide(1, a_sma))))
+            dv2p = decimal_sqrt(ctx.subtract(
+                ctx.add(ctx.multiply(vp, vp), ctx.multiply(va, va)),
+                ctx.multiply(ctx.multiply(2, ctx.multiply(vp, va)), cos_di)))
+            total = (abs(vp - vc) + dv2p + abs(vc - va))
+        else:
+            bt = bielliptic_transfer(r1, r2, rb_opt, mu)
+            dv2p = decimal_sqrt(ctx.subtract(
+                ctx.add(ctx.multiply(bt.v1_rb, bt.v1_rb),
+                        ctx.multiply(bt.v2_rb, bt.v2_rb)),
+                ctx.multiply(ctx.multiply(2, ctx.multiply(bt.v1_rb, bt.v2_rb)),
+                             cos_di)))
+            total = bt.dv1_m_s + dv2p + bt.dv3_m_s
+        candidates.append(TrajectoryCandidate(
+            "bielliptic_plane_apogee", total, _prop(total), rb_opt))
+    from academic_core.domain.circuits.orbital.advanced_orbit import \
+        edelbaum_delta_v
+    dv_ed = edelbaum_delta_v(r1_m=r1, r2_m=r2, delta_inclination_rad=di,
+                             mu_m3_s2=mu)
+    candidates.append(TrajectoryCandidate(
+        "edelbaum_low_thrust", dv_ed, _prop(dv_ed), None))
+    best = min(candidates, key=lambda cand: cand.dv_m_s)
+    return TrajectoryOptimizationResult(
+        tuple(candidates), best.name, best.dv_m_s, best.propellant_kg, di,
+        ("circulares inicial/final; impulsivo salvo Edelbaum (empuje continuo, "
+         "Δv equivalente); mismo Isp para comparar propelente; sin pérdidas "
+         "ni optimización del tiempo de vuelo",))
+
 def _solve3f(matrix, rhs):
     aug = [list(matrix[i]) + [rhs[i]] for i in range(3)]
     for col in range(3):

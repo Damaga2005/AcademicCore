@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: optimización de estrategia de transferencia (77ª capa)
+
+- `trajectory_transfer_optimize`: mínimo Δv/propelente entre Hohmann con split óptimo de plano, bielíptica con plano en apoapsis optimizado y Edelbaum (oráculos: mínimo de la tupla, coplanar contra kernels, Δi grande gana bielíptica, igual radio = plano puro a mano). Cierra «optimización de trayectorias: no» de AE-PRO-002 en alcance impulsivo sin pérdidas; pérdidas/ToF: no. Solver traj_opt en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: INS 3D traslacional por ejes (76ª capa)
 
 - `gnss_ins_fusion_3d`: tres ejes del Kalman 1D existente con streams separados (equivalencia por eje verificada bit a bit); deriva INS-only analítica ½·sesgo·T² y fusión muy por debajo de la INS sola en posición y sesgo. Cierra el «INS 3D completo: no» en alcance traslacional; actitud/giroscopios: no. Solver gnss_ins_3d en la UI. Puertas sin cambios (14 + 51).

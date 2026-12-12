@@ -310,6 +310,14 @@ def test_panel_gnss_ins_3d(panel):
     assert all(a < b for a, b in zip(r.final_position_error_m,
                                      r.ins_only_final_error_m))
 
+def test_panel_traj_opt(panel):
+    panel.select_solver("traj_opt")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.best_name == "hohmann_optimal_split"
+    ed = {c.name: c for c in r.candidates}["edelbaum_low_thrust"]
+    assert float(r.best_dv_m_s) < float(ed.dv_m_s)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164696,
+      "bytes": 164735,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "94f749f257e70df22ea520f79e67aa822c9f789a698c30f10a3f55cdf3769d12",
+      "sha256": "e33343bdfa015b9fb3bc42908add54eb6fade4a1380a9601ff93c4675be881ce",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 13729,
+      "bytes": 13890,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "7b3bc5ec706adcb13fa7d777a3791eeb15d9563f4b621e77f0c801a4031e62af",
+      "sha256": "46acb18a73220b31e57a1add92575abce7885c051fdfaa7a288a3f24db87cc42",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 78033,
+      "bytes": 79024,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "3530b6dd277c3495bfd8d4126276c3587afcb5957b221f42a3e885cf356e57b8",
+      "sha256": "9343dc54fdee8955659059cb4415eff0252ef6657e4a1461abed759c63be4d46",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114858,
+      "bytes": 114860,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "1490f65ae0358e3099d89df13c4fd4672d6f5448a585e2a99b0ed11165781a1a",
+      "sha256": "623bbca1728fadd4dd6f6ffd6a4a3c9de0cf487c64290b4f13d662a0096c661e",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -252,9 +252,11 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2); optimización de trayectorias: no",
+      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2) y `trajectory_transfer_optimize` (Hohmann con split óptimo de plano vs bielíptica con plano en apoapsis optimizado vs Edelbaum; propelente a igual Isp; capa 77); pérdidas y tiempo de vuelo: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "trajectory_transfer_optimize"
+      ],
       "req_id": "AE-PRO-002",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"

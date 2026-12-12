@@ -695,6 +695,14 @@ _SOLVERS = (
         _p("r1_m", "Radio inicial", "7000000", "m"),
         _p("r2_m", "Radio final", "140000000", "m"),
         _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"))),
+    _Solver("traj_opt", "Optimizar estrategia de transferencia", MAN,
+            "trajectory_transfer_optimize", (
+        _p("r1_m", "Radio inicial", "7000000", "m"),
+        _p("r2_m", "Radio final", "14000000", "m"),
+        _p("mu_m3_s2", "μ", "398600441800000", "m³/s²"),
+        _p("delta_inclination_rad", "Δi", "0.497", "rad"),
+        _p("initial_mass_kg", "Masa inicial", "1000", "kg"),
+        _p("isp_s", "Isp", "320", "s"))),
     _Solver("porkchop", "Porkchop lambertiano (búsqueda Δv)", MAN,
             "lambert_porkchop_search", (
         _p("mu_m3_s2", "μ (Sol)", "132712440018000000000", "m³/s²"),
@@ -1565,7 +1573,7 @@ _GROUPS = (
                     "delta_v_burnout", "injector", "conical_cf", "launch_ascent", "launch_mc")),
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
                      "cr3bp_points", "cr3bp_prop", "seq_od",
-                     "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "porkchop", "fidelity_benchmark", "fit_ballistic", "performance_benchmark", "sgp4_benchmark")),
+                     "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "traj_opt", "porkchop", "fidelity_benchmark", "fit_ballistic", "performance_benchmark", "sgp4_benchmark")),
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
