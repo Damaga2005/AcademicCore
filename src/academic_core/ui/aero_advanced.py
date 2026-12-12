@@ -2019,6 +2019,26 @@ def _station_range_rate_km_s(station_unit, track_units, radii_m,
     r1 = _station_range_km(station_unit, track_units[1], radii_m[1])
     return (r1 - r0) / sample_step_s
 
+
+
+def _earth_angular_radius_deg(radius_m, earth_radius_m=6371000.0):
+    """Radio angular aparente de la Tierra desde el satélite (grados):
+    asin(R/r); None con r≤0."""
+    if radius_m <= 0:
+        return None
+    return math.degrees(math.asin(max(0.0, min(1.0,
+                                              earth_radius_m / radius_m))))
+
+
+def _satellite_sun_elevation_deg(u, sun_dir):
+    """Elevación del Sol sobre el horizonte local de la muestra
+    (grados): asin(u·s) con s unitario; None con Sol nulo."""
+    ns = math.sqrt(sum(v * v for v in sun_dir))
+    if ns <= 0:
+        return None
+    d = sum(u[i] * sun_dir[i] for i in range(3)) / ns
+    return math.degrees(math.asin(max(-1.0, min(1.0, d))))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2467,6 +2487,13 @@ class _GlobeWidget(QWidget):
             _rr = _station_range_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _rr is not None:
                 _summary = _summary + (f"Vel. radial GS: {_rr:+.2f} km/s",)
+            if self.track_points and self._track_radii:
+                _ear = _earth_angular_radius_deg(self._track_radii[0])
+                if _ear is not None:
+                    _summary = _summary + (f"Radio ang. Tierra: {_ear:.1f}°",)
+                _selev = _satellite_sun_elevation_deg(self.track_points[0], self._sun_dir)
+                if _selev is not None:
+                    _summary = _summary + (f"Elev. solar sat.: {_selev:+.1f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
