@@ -1455,6 +1455,41 @@ def _pass_eclipse_summary(visibility_windows, eclipse_flags):
         lines.append("Sombra: —")
     return tuple(lines)
 
+
+def _orbit_plane_points(track_units, segments=36):
+    """Círculo del plano orbital definido por los dos primeros puntos
+    no colineales de la trayectoria (base ortonormal u0, e2)."""
+    if len(track_units) < 2:
+        return []
+    u0 = track_units[0]
+    other = None
+    for u in track_units[1:]:
+        d = _angular_cos(u0, u)
+        cross = (u0[1] * u[2] - u0[2] * u[1], u0[2] * u[0] - u0[0] * u[2],
+                 u0[0] * u[1] - u0[1] * u[0])
+        if sum(v * v for v in cross) > 1e-18:
+            other = u
+            break
+    if other is None:
+        return []
+    d = _angular_cos(u0, other)
+    e2 = tuple(other[i] - d * u0[i] for i in range(3))
+    n2 = math.sqrt(sum(v * v for v in e2))
+    if n2 <= 0:
+        return []
+    e2 = tuple(v / n2 for v in e2)
+    pts = []
+    for k in range(segments + 1):
+        t = math.radians(360.0 * k / segments)
+        pts.append(tuple(math.cos(t) * u0[i] + math.sin(t) * e2[i]
+                         for i in range(3)))
+    return pts
+
+
+def _solar_declination_deg(sun_dir):
+    z = max(-1.0, min(1.0, sun_dir[2]))
+    return math.degrees(math.asin(z))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1741,12 +1776,20 @@ class _GlobeWidget(QWidget):
             _sx, _sy = cx + radius * _st[0], cy - radius * _st[1]
             p.drawEllipse(QPointF(_sx, _sy), 3, 3)
             p.drawText(int(_sx) + 5, int(_sy), "GS")
+        _plane_pen = QPen(QColor(tokens.secondary), 1)
+        _plane_pen.setStyle(Qt.PenStyle.DashLine)
+        p.setPen(_plane_pen)
+        self._draw_front(p, _orbit_plane_points(self.track_points), cx, cy, radius)
         _term_pen = QPen(QColor(tokens.secondary), 1)
         _term_pen.setStyle(Qt.PenStyle.DashLine)
         p.setPen(_term_pen)
         self._draw_front(p, self._terminator_points(), cx, cy, radius)
         self._draw_night_shading(p, cx, cy, radius)
         self._draw_sun_arrow(p, cx, cy, radius, tokens)
+        _sub = self._rotate(self._sun_dir)
+        if _sub[2] > 0:
+            p.setPen(QPen(QColor(color), 2))
+            p.drawEllipse(QPointF(cx + radius * _sub[0], cy - radius * _sub[1]), 3, 3)
         if self.track_points:
             self._draw_front(p, self.track_points, cx, cy, radius)
             self._draw_visible_runs(p, cx, cy, radius, color)
@@ -1755,6 +1798,8 @@ class _GlobeWidget(QWidget):
             _summary = _pass_eclipse_summary(
                 getattr(self, "_visibility_windows", ()),
                 getattr(self, "_eclipse_flags", ()))
+            _summary = _summary + (
+                f"Decl. solar: {_solar_declination_deg(self._sun_dir):.1f}°",)
             for _si, _line in enumerate(_summary):
                 p.drawText(8, int(self.height()) - 8 - (len(_summary) - 1 - _si) * 14, _line)
             head = self._rotate(self.track_points[0])

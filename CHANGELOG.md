@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: plano orbital y subsolar en el globo (110ª capa)
+
+- Plano orbital en discontinua, punto subsolar y declinación solar en el resumen (helpers puros verificados: normal exacta a 5e-17, declinación −23,44°). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: coeficientes laterales h(T)/ε(T) (109ª capa)
 
 - Leyes de potencia h_i(T)/ε_i(T) por segmento en estacionario (Picard) y transitorio (semiimplícita), con oráculos 1D/balance/equilibrio verificados. Cierra la dependencia de T de AE-THM-001 en alcance de ley de potencias. Puertas sin cambios (14 + 51).
