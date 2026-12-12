@@ -694,6 +694,40 @@ def test_globe_crepusculo_y_tangente(panel):
     wtang = _head_tangent(w.track_points)
     assert abs(sum(wtang[i] * w.track_points[0][i] for i in range(3))) < 1e-12
 
+def test_globe_nodo_ascendente_y_altvel(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _ascending_node_unit,
+        _head_altitude_speed,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    track = [u(math.radians(a)) for a in range(-50, 51, 10)]
+    node = _ascending_node_unit(track)
+    assert abs(node[2]) < 1e-12
+    assert abs(node[0] - 1.0) < 1e-12 and abs(node[1]) < 1e-12
+    desc = [u(math.radians(a)) for a in range(170, 261, 10)]
+    assert _ascending_node_unit(desc) is None
+    assert _ascending_node_unit([(1.0, 0.0, 0.0)]) is None
+    circ = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in (0, 10)]
+    alt, vel = _head_altitude_speed(circ, [6771000.0, 6771000.0], 300.0)
+    assert alt == pytest.approx(400.0, abs=1e-9)
+    assert vel == pytest.approx(
+        2.0 * 6771000.0 * math.sin(math.radians(5.0)) / 300.0 / 1000.0,
+        rel=1e-12)
+    w = _GlobeWidget()
+    w_node = _ascending_node_unit(w.track_points)
+    assert w_node is not None and abs(w_node[2]) < 1e-9
+    assert abs(math.sqrt(sum(v * v for v in w_node)) - 1.0) < 1e-12
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

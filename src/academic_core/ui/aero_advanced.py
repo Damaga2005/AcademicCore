@@ -1563,6 +1563,40 @@ def _head_tangent(track_units):
             return tuple(v / norm for v in tang)
     return None
 
+
+def _ascending_node_unit(track_units):
+    """Primer nodo ascendente (z: − → ≥0) de la trayectoria unitaria,
+    refinado por bisección sobre slerp; None si no hay cruce."""
+    for i in range(len(track_units) - 1):
+        z0, z1 = track_units[i][2], track_units[i + 1][2]
+        if z0 < 0.0 <= z1:
+            lo_f, hi_f = 0.0, 1.0
+            for _ in range(80):
+                mid = 0.5 * (lo_f + hi_f)
+                if _slerp_unit(track_units[i], track_units[i + 1], mid)[2] < 0:
+                    lo_f = mid
+                else:
+                    hi_f = mid
+            return _slerp_unit(track_units[i], track_units[i + 1],
+                               0.5 * (lo_f + hi_f))
+    return None
+
+
+def _head_altitude_speed(track_units, radii_m, step_s,
+                         earth_radius_m=6371000.0):
+    """(altitud_km, velocidad-cuerda_km/s) de la cabeza; la velocidad
+    es la cuerda entre las dos primeras muestras dividida por el paso
+    (None si no hay paso conocido o menos de 2 muestras)."""
+    if not track_units or not radii_m:
+        return None
+    alt_km = (radii_m[0] - earth_radius_m) / 1000.0
+    if step_s is None or len(track_units) < 2:
+        return (alt_km, None)
+    p0 = [track_units[0][i] * radii_m[0] for i in range(3)]
+    p1 = [track_units[1][i] * radii_m[1] for i in range(3)]
+    chord = math.sqrt(sum((p1[i] - p0[i]) ** 2 for i in range(3)))
+    return (alt_km, chord / step_s / 1000.0)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1863,6 +1897,14 @@ class _GlobeWidget(QWidget):
             self._draw_front(p, self.track_points, cx, cy, radius)
             self._draw_visible_runs(p, cx, cy, radius, color)
             self._draw_shadow_runs(p, cx, cy, radius)
+            _node_unit = _ascending_node_unit(self.track_points)
+            if _node_unit is not None:
+                _nr = self._rotate(_node_unit)
+                if _nr[2] > 0:
+                    _nx, _ny = cx + radius * _nr[0], cy - radius * _nr[1]
+                    p.setPen(QPen(QColor(color), 2))
+                    p.drawLine(QPointF(_nx - 5, _ny - 5), QPointF(_nx + 5, _ny + 5))
+                    p.drawLine(QPointF(_nx - 5, _ny + 5), QPointF(_nx + 5, _ny - 5))
             p.setPen(QPen(QColor(color), 2))
             for _a, _b in _eclipse_intervals(getattr(self, "_eclipse_flags", ())):
                 for _mi in (_a, _b - 1):
@@ -1882,6 +1924,16 @@ class _GlobeWidget(QWidget):
                 f"Eclipse: {len(_intervals)} intervalo(s){_step_txt}",
                 _next_pass_line(getattr(self, "_visibility_windows", ())),
                 f"Subpunto: {_subpoint_label(self.track_points[0])}" if self.track_points else "Subpunto: —")
+            _node_unit = _ascending_node_unit(self.track_points)
+            _summary = _summary + (
+                f"Nodo asc.: {_subpoint_label(_node_unit)}" if _node_unit is not None else "Nodo asc.: —",)
+            _hv = _head_altitude_speed(self.track_points, self._track_radii,
+                                       getattr(self, "_track_step_s", None))
+            if _hv is not None:
+                _alt_txt = f"Alt.: {_hv[0]:.0f} km"
+                if _hv[1] is not None:
+                    _alt_txt += f" · {_hv[1]:.2f} km/s"
+                _summary = _summary + (_alt_txt,)
             for _si, _line in enumerate(_summary):
                 p.drawText(8, int(self.height()) - 8 - (len(_summary) - 1 - _si) * 14, _line)
             head = self._rotate(self.track_points[0])
