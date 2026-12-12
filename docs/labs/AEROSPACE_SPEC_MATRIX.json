@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164956,
+      "bytes": 164959,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "ce166fd49ccf19f35ac24930b9e1934aa7fe316485ee683b05c1f27fe5f2d082",
+      "sha256": "7f955884e6792d94a394f80396d668ba29151e2f42a5dccd80e60b6e01779eda",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 15164,
+      "bytes": 15161,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "f3315cce129c3402f2c03922e90f3ed581e8f45128fa0cc511a7dc46cdbba561",
+      "sha256": "73800e95122025d216bbd2aa68e877f2696f386b70e516a2412fb118b190a675",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 91674,
+      "bytes": 92457,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "3dcd03a8b102599ac0d3c4b8edaacb587e22c581aa702ae8f208d743bc47bb2b",
+      "sha256": "4954187711d34150e6b3d621af0dc5c320ecc491af1a6ba73176b409491192d5",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114859,
+      "bytes": 114858,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "d273f9d0a99b58f2e16ec4da1e960fd4a7f726c9b7b2224b7403eb5eab251d1c",
+      "sha256": "a6b85c897a573da52f1195c8ec428e91a3dc96f9d3305a1ae97ca639214a1d0f",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -268,21 +268,22 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42; propagación Decimal `attitude_propagate_decimal` (capa 90) y lazo PD cerrado Decimal `attitude_closed_loop_decimal` (capa 91); MEKF Decimal: no + sizing de rueda (capa 3)",
+      "evidence": "Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42; propagación Decimal `attitude_propagate_decimal` (capa 90) y lazo PD+MEKF Decimal `attitude_closed_loop_decimal`/`attitude_ekf_decimal` (capas 91/92) + sizing de rueda (capa 3)",
       "evidence_paths": [
         "src/academic_core/domain/circuits/orbital/spacecraft_systems.py"
       ],
       "evidence_refs": [
         "src/academic_core/domain/circuits/orbital/spacecraft_systems.py",
         "attitude_propagate_decimal",
-        "attitude_closed_loop_decimal"
+        "attitude_closed_loop_decimal",
+        "attitude_ekf_decimal"
       ],
       "req_id": "AE-GNC-001",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "`attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42) y MEKF de actitud+sesgo `attitude_ekf_closed_loop_simulation` (capa 43; PD Decimal capa 91, MEKF Decimal: no)",
+      "evidence": "`attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42) y MEKF de actitud+sesgo `attitude_ekf_closed_loop_simulation` (capa 43; PD+MEKF Decimal capas 91/92)",
       "evidence_paths": [],
       "evidence_refs": [
         "attitude_closed_loop_simulation",

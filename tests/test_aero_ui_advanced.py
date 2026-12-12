@@ -448,6 +448,13 @@ def test_panel_attitude_pd_decimal(panel):
     assert float(r.final_pointing_error_rad) < float(
         r.initial_pointing_error_rad)
 
+def test_panel_attitude_mekf_decimal(panel):
+    panel.select_solver("attitude_mekf_decimal")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.steps == 120
+    assert float(r.final_estimation_error_rad) < 0.01
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

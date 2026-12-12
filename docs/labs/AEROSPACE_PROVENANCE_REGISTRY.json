@@ -239,19 +239,6 @@
       "in_repo": true,
       "matrix": [
         {
-          "bytes": 91674,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-          "source_id": "estado-limitaciones"
-        }
-      ],
-      "sha256": "3dcd03a8b102599ac0d3c4b8edaacb587e22c581aa702ae8f208d743bc47bb2b"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
           "bytes": 282213,
           "kind": "code",
           "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
@@ -285,6 +272,19 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "490a51953dd20051e6f99204d2d76da42853e79c86ef8ca754216d68131d6765"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 92457,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
+          "source_id": "estado-limitaciones"
+        }
+      ],
+      "sha256": "4954187711d34150e6b3d621af0dc5c320ecc491af1a6ba73176b409491192d5"
     },
     {
       "doc_occurrences": [
@@ -533,6 +533,19 @@
       "sha256": "72e49bdb2174d6eee146821005dc4dab2f20dfecf6e018a9c6ca86cd9ac734e6"
     },
     {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 15161,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
+          "source_id": "reconciliacion"
+        }
+      ],
+      "sha256": "73800e95122025d216bbd2aa68e877f2696f386b70e516a2412fb118b190a675"
+    },
+    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_GATE2026.md",
@@ -570,6 +583,19 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "7bb1331972521a33ceb9da2afcb465ac7b70b9e24c34eba62675ebda3492b570"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 164959,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_LAB.md",
+          "source_id": "spec-maestra"
+        }
+      ],
+      "sha256": "7f955884e6792d94a394f80396d668ba29151e2f42a5dccd80e60b6e01779eda"
     },
     {
       "doc_occurrences": [
@@ -700,6 +726,19 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "a57cb11235018c77a6ccea0bc985df6a1b2c6a841c6dfe9e65154e962ff2f95d"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 114858,
+          "kind": "spec",
+          "path": "docs/labs/COVERAGE_CATALOG.md",
+          "source_id": "catalogo-cobertura"
+        }
+      ],
+      "sha256": "a6b85c897a573da52f1195c8ec428e91a3dc96f9d3305a1ae97ca639214a1d0f"
     },
     {
       "doc_occurrences": [],
@@ -959,19 +998,6 @@
       "in_repo": true,
       "matrix": [
         {
-          "bytes": 164956,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_LAB.md",
-          "source_id": "spec-maestra"
-        }
-      ],
-      "sha256": "ce166fd49ccf19f35ac24930b9e1934aa7fe316485ee683b05c1f27fe5f2d082"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
           "bytes": 5965,
           "kind": "code",
           "path": "src/academic_core/domain/circuits/orbital/bodies.py",
@@ -979,19 +1005,6 @@
         }
       ],
       "sha256": "ce91433f1b4416d45a5ed03d784a73f5791c418818c768ca98b1fc25ce398373"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 114859,
-          "kind": "spec",
-          "path": "docs/labs/COVERAGE_CATALOG.md",
-          "source_id": "catalogo-cobertura"
-        }
-      ],
-      "sha256": "d273f9d0a99b58f2e16ec4da1e960fd4a7f726c9b7b2224b7403eb5eab251d1c"
     },
     {
       "doc_occurrences": [
@@ -1089,19 +1102,6 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "ea9da050f1ece5d8d640781a0e6e94758924d07d064e42a3499507c56a825c1a"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 15164,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-          "source_id": "reconciliacion"
-        }
-      ],
-      "sha256": "f3315cce129c3402f2c03922e90f3ed581e8f45128fa0cc511a7dc46cdbba561"
     },
     {
       "doc_occurrences": [

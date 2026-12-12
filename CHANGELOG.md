@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: MEKF en Decimal (92ª capa)
+
+- `attitude_ekf_decimal`: MEKF error-state 6D espejado en Decimal (acuerdo con el float ~1e-6 en errores de estimación/sesgo con la misma semilla; sin medidas deriva más). Cierra el MEKF Decimal de AE-GNC-002. Solver attitude_mekf_decimal en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: lazo PD cerrado Decimal (91ª capa)
 
 - `attitude_closed_loop_decimal`: ley PD con saturación de rueda espejada en Decimal (acuerdo con el float <1e-12 sin ruido y <1e-3 con sesgo/ruido; error inicial 10° exacto). Cierra el lazo PD Decimal de AE-GNC-001; MEKF Decimal: no. Solver attitude_pd_decimal en la UI. Puertas sin cambios (14 + 51).
