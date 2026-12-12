@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: informe completo de misión (87ª capa)
+
+- `mission_full_report_markdown`: márgenes, detalle por subsistema completo, conteos y anexos de operaciones/enlace/ascenso sobre el informe por modelo (determinista; oráculos manuales y anexos reales verificados). Cierra el informe completo de AE-REP-001 en alcance modelo+sectores; datos reales: no. Solver mission_full_report en el Workbench. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: registro unificado de procedencia (86ª capa)
 
 - `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json`: matriz (16) + SHAs citados en validación/búsqueda (71) = 87 únicos, determinista y reverificado en test. Cierra la procedencia dispersa de AE-SYS-004; los papers externos quedan hash+fuente. Puertas sin cambios (14 + 51).
