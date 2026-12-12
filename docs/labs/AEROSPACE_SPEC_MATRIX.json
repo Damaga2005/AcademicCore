@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164735,
+      "bytes": 164738,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "e33343bdfa015b9fb3bc42908add54eb6fade4a1380a9601ff93c4675be881ce",
+      "sha256": "6f532a3efb16d5bb7cdb9db3a9e2809aa6d7d6b5ea7b4a141ecff9f52f936bce",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 13890,
+      "bytes": 14027,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "46acb18a73220b31e57a1add92575abce7885c051fdfaa7a288a3f24db87cc42",
+      "sha256": "e73a3dd05a0da1d754338e0392d42986dc1c1aa22c26280c6b645d6df7e75ddc",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 79024,
+      "bytes": 79913,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "9343dc54fdee8955659059cb4415eff0252ef6657e4a1461abed759c63be4d46",
+      "sha256": "a3028c674a1b5700aaa31eee7830a73e8d6102983835367498356d31d3ad2205",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114860,
+      "bytes": 114859,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "623bbca1728fadd4dd6f6ffd6a4a3c9de0cf487c64290b4f13d662a0096c661e",
+      "sha256": "7c0171690ef278a1e1edff68853040bb7acd022347e61e2a55e3f51b19239a36",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -221,10 +221,12 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Etapas Tsiolkovsky secuenciales (`rocket.py`); eventos de staging/guiado: no",
+      "evidence": "Etapas Tsiolkovsky secuenciales (`rocket.py`), ascenso multietapa con pérdidas (`multistage_ascent`) y eventos de staging/guiado `ascent_event_sequence` (capa 78); eventos integrados en problemas de enunciado: no",
       "evidence_paths": [],
       "evidence_refs": [
-        "rocket.py"
+        "rocket.py",
+        "multistage_ascent",
+        "ascent_event_sequence"
       ],
       "req_id": "AE-LCH-001",
       "status": "PARCIAL",

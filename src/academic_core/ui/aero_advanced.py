@@ -690,6 +690,13 @@ _SOLVERS = (
         _p("thrust_sigma_rel", "σ empuje", "0.03"),
         _p("rho0_sigma_rel", "σ ρ0", "0.10"),
         _p("cd_area_sigma_rel", "σ Cd·A", "0.05"))),
+    _Solver("ascent_events", "Ascenso: eventos staging/guiado",
+            "academic_core.domain.circuits.orbital.ascent",
+            "ascent_event_sequence", (
+        _p("stages", "Etapas (T,Isp,prop,seca)", "((1800000,280,80000,8000),(300000,320,20000,2000))", "", "mesh"),
+        _p("payload_kg", "Carga útil", "3000", "kg"),
+        _p("pitch_time_s", "Instante del giro", "10", "s"),
+        _p("guidance", "Guiado lineal o None", "None", "", "mesh"))),
     _Solver("bielliptic_opt", "Bielíptica: apogee óptimo", MAN,
             "bielliptic_optimize_apogee", (
         _p("r1_m", "Radio inicial", "7000000", "m"),
@@ -1570,7 +1577,7 @@ _GROUPS = (
                                "bolt_tension", "bolt_shear", "bolt_prying", "bolt_prying_flex",
                                "preloaded_joint", "bolt_preload")),
     ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",
-                    "delta_v_burnout", "injector", "conical_cf", "launch_ascent", "launch_mc")),
+                    "delta_v_burnout", "injector", "conical_cf", "launch_ascent", "launch_mc", "ascent_events")),
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
                      "cr3bp_points", "cr3bp_prop", "seq_od",
                      "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "traj_opt", "porkchop", "fidelity_benchmark", "fit_ballistic", "performance_benchmark", "sgp4_benchmark")),
