@@ -1393,6 +1393,27 @@ def test_globe_tasas_subpunto(panel):
     rates = _subpoint_rates_deg_s(w.track_points, w._track_step_s)
     assert rates is not None
 
+def test_globe_periodo_kepler(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _kepler_period_s,
+        _orbit_period_s,
+    )
+
+    esperado = 2.0 * math.pi * math.sqrt(6771.0 ** 3 / 398600.4418)
+    assert _kepler_period_s([6771000.0] * 3) == pytest.approx(
+        esperado, rel=1e-12)
+    assert _kepler_period_s([]) is None
+    assert _kepler_period_s([0.0]) is None
+    assert _kepler_period_s([6771000.0], 0.0) is None
+    w = _GlobeWidget()
+    kep = _kepler_period_s(w._track_radii)
+    per = _orbit_period_s(w.track_points, w._track_step_s)
+    assert kep is not None and per is not None
+    assert abs(kep - per) / per < 0.01
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -2060,6 +2060,17 @@ def _subpoint_rates_deg_s(track_units, sample_step_s):
     dlon = (lon1 - lon0 + 540.0) % 360.0 - 180.0
     return ((lat1 - lat0) / sample_step_s, dlon / sample_step_s)
 
+
+
+def _kepler_period_s(radii_m, mu_km3_s2=398600.4418):
+    """Periodo kepleriano (s) desde el semieje por muestras:
+    2π√(a³/μ) con μ por defecto 398600,4418 km³/s² (el de los
+    presets de μ de este panel). None sin semieje positivo o μ≤0."""
+    sma_km = _semimajor_axis_km(radii_m)
+    if sma_km is None or sma_km <= 0 or mu_km3_s2 <= 0:
+        return None
+    return 2.0 * math.pi * math.sqrt(sma_km ** 3 / mu_km3_s2)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2518,6 +2529,9 @@ class _GlobeWidget(QWidget):
             _rates = _subpoint_rates_deg_s(self.track_points, getattr(self, "_track_step_s", None))
             if _rates is not None:
                 _summary = _summary + (f"Tasa lat/lon: {_rates[0] * 60:+.2f}/{_rates[1] * 60:+.2f} °/min",)
+            _kep = _kepler_period_s(self._track_radii)
+            if _kep is not None:
+                _summary = _summary + (f"Periodo Kepler: {_kep / 60.0:.1f} min",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
