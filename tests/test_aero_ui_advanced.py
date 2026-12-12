@@ -1179,6 +1179,61 @@ def test_globe_tiempos_eventos_orbitales(panel):
     assert _time_to_perigee_s(w.track_points, w._track_radii,
                               w._track_step_s) is not None
 
+def test_globe_tiempos_apogeo(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _orbit_period_s,
+        _time_since_apogee_s,
+        _time_to_apogee_s,
+    )
+
+    inc = math.radians(51.6)
+    e1 = (1.0, 0.0, 0.0)
+    e2 = (0.0, math.cos(inc), math.sin(inc))
+
+    def dirang(phi_deg):
+        phi = math.radians(phi_deg)
+        return tuple(math.cos(phi) * e1[i] + math.sin(phi) * e2[i]
+                     for i in range(3))
+
+    def build(thetas):
+        tr = [dirang(30.0 + t) for t in thetas]
+        ra = [9000000.0 * (1 - 0.2 ** 2)
+              / (1 + 0.2 * math.cos(math.radians(t))) for t in thetas]
+        return tr, ra
+
+    tr180, ra180 = build(list(range(180, 361, 10))
+                         + list(range(-170, 171, 10)))
+    assert _time_to_apogee_s(tr180, ra180, 300.0) == pytest.approx(
+        0.0, abs=1e-9)
+    assert _time_since_apogee_s(tr180, ra180, 300.0) == pytest.approx(
+        0.0, abs=1e-9)
+    tr0, ra0 = build(list(range(0, 361, 10)))
+    per0 = _orbit_period_s(tr0, 300.0)
+    assert _time_to_apogee_s(tr0, ra0, 300.0) == pytest.approx(
+        per0 / 2.0, rel=1e-12)
+    assert _time_since_apogee_s(tr0, ra0, 300.0) == pytest.approx(
+        per0 / 2.0, rel=1e-12)
+    tr90, ra90 = build(list(range(90, 361, 10)) + list(range(0, 81, 10)))
+    per90 = _orbit_period_s(tr90, 300.0)
+    suma = (_time_to_apogee_s(tr90, ra90, 300.0)
+            + _time_since_apogee_s(tr90, ra90, 300.0))
+    assert suma == pytest.approx(per90, rel=1e-12)
+    assert _time_to_apogee_s(tr90, ra90, None) is None
+    assert _time_since_apogee_s(tr90, ra90, None) is None
+    assert _time_to_apogee_s([(1.0, 0.0, 0.0)],
+                             [7000000.0], 300.0) is None
+    w = _GlobeWidget()
+    per_w = _orbit_period_s(w.track_points, w._track_step_s)
+    ta = _time_to_apogee_s(w.track_points, w._track_radii,
+                           w._track_step_s)
+    ts = _time_since_apogee_s(w.track_points, w._track_radii,
+                              w._track_step_s)
+    assert ta is not None and ts is not None
+    assert ta + ts == pytest.approx(per_w, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

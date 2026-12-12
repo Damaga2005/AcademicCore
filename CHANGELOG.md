@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tiempos al apogeo en el globo (131ª capa)
+
+- Tiempo estimado hasta el próximo apogeo y desde el último apogeo (solo e≥0,01) en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos en ν=0/90/180 y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 100 tareas (130ª capa)
 
 - El óptimo exacto con deadlines sube de 80 a 100 tareas con las cotas/memoización vigentes (estructurado de 100 en 5051 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
