@@ -1710,6 +1710,39 @@ def _altitude_extremes(radii_m, earth_radius_m=6371000.0):
     return ((rmin - earth_radius_m) / 1000.0,
             (rmax - earth_radius_m) / 1000.0, ecc)
 
+
+
+def _beta_angle_deg(sun_dir, track_units):
+    """Ángulo beta orbital en grados: asin(n·s) con n la normal del
+    plano orientada al movimiento y s el Sol unitario (positivo con
+    el Sol al norte del plano); None sin plano o sin Sol."""
+    normal = _orbit_normal(track_units)
+    if normal is None:
+        return None
+    norm_s = math.sqrt(sum(v * v for v in sun_dir))
+    if norm_s <= 0:
+        return None
+    d = sum(normal[i] * sun_dir[i] for i in range(3)) / norm_s
+    return math.degrees(math.asin(max(-1.0, min(1.0, d))))
+
+
+def _raan_deg(track_units):
+    """Ascensión recta del nodo ascendente, atan2(ny, nx) en [0, 360);
+    None sin cruce ascendente."""
+    node = _ascending_node_unit(track_units)
+    if node is None:
+        return None
+    return math.degrees(math.atan2(node[1], node[0])) % 360.0
+
+
+def _station_range_km(station_unit, u, radius_m,
+                      earth_radius_m=6371000.0):
+    """Alcance inclinado (km) entre la estación (unidad × R) y el
+    satélite (unidad × r): |r·u − R·s|."""
+    return math.sqrt(sum((u[i] * radius_m
+                          - station_unit[i] * earth_radius_m) ** 2
+                         for i in range(3))) / 1000.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2083,6 +2116,14 @@ class _GlobeWidget(QWidget):
             if _ext is not None:
                 _summary = _summary + (
                     f"Perigeo/Apogeo: {_ext[0]:.0f}/{_ext[1]:.0f} km (e={_ext[2]:.3f})",)
+            _beta = _beta_angle_deg(self._sun_dir, self.track_points)
+            if _beta is not None:
+                _summary = _summary + (f"Beta: {_beta:.1f}°",)
+            _raan = _raan_deg(self.track_points)
+            if _raan is not None:
+                _summary = _summary + (f"AR nodo: {_raan:.1f}°",)
+            if self.track_points and self._track_radii:
+                _summary = _summary + (f"Alcance GS: {_station_range_km(self._station_unit, self.track_points[0], self._track_radii[0]):.0f} km",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

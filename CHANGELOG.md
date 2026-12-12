@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: beta, AR del nodo y alcance GS en el globo (121ª capa)
+
+- Ángulo beta orbital, ascensión recta del nodo ascendente y alcance inclinado cabeza-estación en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS; alcance ≥ altitud por desigualdad triangular). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: inclinación y extremos orbitales en el globo (120ª capa)
 
 - Inclinación y perigeo/apogeo/excentricidad en el resumen con marcadores sobre la trayectoria (helpers puros verificados: sintéticos exactos y preset ISS realista). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
