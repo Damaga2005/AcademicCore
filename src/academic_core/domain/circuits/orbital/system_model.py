@@ -388,6 +388,151 @@ def mission_report_markdown(model: MissionModel) -> str:
     return "\n".join(lines) + "\n"
 
 
+
+
+def _fine_decimal(value, label):
+    if isinstance(value, bool):
+        raise ControlError(ControlStatus.INVALID, f"{label}: valor no válido")
+    if isinstance(value, Decimal):
+        return value
+    try:
+        return Decimal(str(value))
+    except Exception:
+        raise ControlError(ControlStatus.INVALID, f"{label}: valor no válido")
+
+
+def mission_rollup_from_fine_budgets(*, mission_id, central_body, frame,
+                                     epoch_jd, subsystem_names, dry_mass_kg,
+                                     wet_mass_kg, delta_v_required_m_s,
+                                     eps_inputs=(), thermal_inputs=(),
+                                     propulsion_inputs=(),
+                                     mass_capacity_kg=None,
+                                     power_capacity_w=None,
+                                     link_margin_db=None, link_leg=None,
+                                     required_ebno_db=None) -> MissionRollup:
+    """Rollup con presupuestos finos por subsistema (AE-SYS-003, capa 85):
+    cada campo fino se calcula con su kernel sectorial en vez de
+    teclearse a mano — potencia desde `eps_orbit_power_profile` (media
+    ponderada sol/eclipse de las cargas del perfil, que además valida
+    SOC factible), rechazo térmico desde `thermal_node_network_
+    steady_state` (suma de potencias externas, balance estacionario) y
+    Δv capacidad desde `tsiolkovsky`—. Las tuplas de entradas van
+    alineadas con `subsystem_names` (vacías = sin fino; `None` en una
+    fila = ese campo queda a 0). El margen de enlace puede calcularse
+    con `forward_budget(link_leg)` menos `required_ebno_db` (ambos o
+    ninguno; si se pasa el leg no se acepta también `link_margin_db`)."""
+    from dataclasses import replace as _replace
+
+    names = tuple(subsystem_names)
+    ctx = make_context()
+
+    def _aligned(entries, label):
+        entries = tuple(entries)
+        if len(entries) not in (0, len(names)):
+            raise ControlError(ControlStatus.INVALID,
+                               f"{label}: una entrada por subsistema o ninguna")
+        return entries
+
+    eps_entries = _aligned(eps_inputs, "eps_inputs")
+    th_entries = _aligned(thermal_inputs, "thermal_inputs")
+    prop_entries = _aligned(propulsion_inputs, "propulsion_inputs")
+    margin = link_margin_db
+    if (link_leg is None) != (required_ebno_db is None):
+        raise ControlError(ControlStatus.INVALID,
+                           "link_leg y required_ebno_db van juntos o ninguno")
+    if link_leg is not None:
+        if link_margin_db is not None:
+            raise ControlError(ControlStatus.INVALID,
+                               "pasa link_leg o link_margin_db, no ambos")
+        from academic_core.domain.circuits.satcom.synthesis import \
+            forward_budget
+        budget = forward_budget(link_leg)
+        margin = ctx.subtract(budget.ebno_db,
+                              _fine_decimal(required_ebno_db, "Eb/N0 requerida"))
+    zeros = tuple(Decimal(0) for _ in names)
+    model = _model_from_budgets(
+        mission_id=mission_id, central_body=central_body, frame=frame,
+        epoch_jd=epoch_jd, subsystem_names=names, dry_mass_kg=dry_mass_kg,
+        wet_mass_kg=wet_mass_kg, power_demand_w=zeros,
+        delta_v_capability_m_s=zeros,
+        delta_v_required_m_s=delta_v_required_m_s,
+        mass_capacity_kg=mass_capacity_kg, power_capacity_w=power_capacity_w,
+        link_margin_db=margin)
+    subs = list(model.subsystems)
+    if eps_entries:
+        from academic_core.domain.circuits.orbital.spacecraft_systems import \
+            eps_orbit_power_profile
+        keys = ("orbital_period_s", "eclipse_duration_s",
+                "solar_array_power_w", "load_sun_w", "load_eclipse_w",
+                "battery_capacity_ah", "bus_voltage_v",
+                "depth_of_discharge_limit", "charge_efficiency",
+                "discharge_efficiency", "num_orbits", "initial_soc")
+        for idx, entry in enumerate(eps_entries):
+            if entry is None:
+                continue
+            try:
+                vals = tuple(entry)
+            except TypeError:
+                raise ControlError(ControlStatus.INVALID,
+                                   f"eps de {names[idx]}: tupla de 12")
+            if len(vals) != 12:
+                raise ControlError(ControlStatus.INVALID,
+                                   f"eps de {names[idx]}: tupla de 12")
+            kw = {}
+            for key, v in zip(keys, vals):
+                if key == "num_orbits":
+                    iv = _fine_decimal(v, key)
+                    if iv != iv.to_integral_value():
+                        raise ControlError(ControlStatus.INVALID,
+                                           "num_orbits: entero")
+                    kw[key] = int(iv)
+                else:
+                    kw[key] = _fine_decimal(v, key)
+            eps_orbit_power_profile(**kw)
+            period, eclipse = kw["orbital_period_s"], kw["eclipse_duration_s"]
+            avg = ctx.divide(ctx.add(
+                ctx.multiply(kw["load_sun_w"], ctx.subtract(period, eclipse)),
+                ctx.multiply(kw["load_eclipse_w"], eclipse)), period)
+            subs[idx] = _replace(subs[idx], power_demand_w=avg)
+    if th_entries:
+        from academic_core.domain.circuits.orbital.spacecraft_systems import \
+            thermal_node_network_steady_state
+        for idx, entry in enumerate(th_entries):
+            if entry is None:
+                continue
+            try:
+                n_raw, links, boundaries, external = entry
+            except (TypeError, ValueError):
+                raise ControlError(ControlStatus.INVALID,
+                                   f"térmica de {names[idx]}: tupla de 4")
+            n_val = _fine_decimal(n_raw, "num_nodes")
+            if n_val != n_val.to_integral_value():
+                raise ControlError(ControlStatus.INVALID, "num_nodes: entero")
+            external_dec = tuple(_fine_decimal(v, "potencia externa")
+                                 for v in external)
+            thermal_node_network_steady_state(
+                num_nodes=int(n_val), links=links, boundaries=boundaries,
+                external_power_w=external_dec)
+            rejection = sum(external_dec, Decimal(0))
+            subs[idx] = _replace(subs[idx], thermal_rejection_w=rejection)
+    if prop_entries:
+        from academic_core.domain.circuits.orbital.rocket import tsiolkovsky
+        for idx, entry in enumerate(prop_entries):
+            if entry is None:
+                continue
+            try:
+                m0_raw, mf_raw, ve_raw = entry
+            except (TypeError, ValueError):
+                raise ControlError(ControlStatus.INVALID,
+                                   f"propulsión de {names[idx]}: tupla de 3")
+            burn = tsiolkovsky(_fine_decimal(m0_raw, "masa inicial"),
+                               _fine_decimal(mf_raw, "masa final"),
+                               _fine_decimal(ve_raw, "velocidad de escape"))
+            subs[idx] = _replace(subs[idx],
+                                 delta_v_capability_m_s=burn.delta_v_m_s)
+    model = _replace(model, subsystems=tuple(subs))
+    return mission_rollup(model)
+
 def mission_report_from_budgets(*, mission_id, central_body, frame, epoch_jd,
                                 subsystem_names, dry_mass_kg, wet_mass_kg,
                                 power_demand_w, delta_v_capability_m_s,

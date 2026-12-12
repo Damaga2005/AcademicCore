@@ -552,7 +552,23 @@ _SOLVERS = (
         _p("delta_v_required_m_s", "Δv requerida", "(2500,0)", "", "mesh"),
         _p("mass_capacity_kg", "Capacidad de masa", "1000", "kg"),
         _p("power_capacity_w", "Capacidad de potencia", "2000", "W"),
-        _p("link_margin_db", "Margen de enlace", "3", "dB"))),    _Solver("gnc_ekf", "ADCS con EKF de actitud (MEKF)", SC,
+        _p("link_margin_db", "Margen de enlace", "3", "dB"))),    _Solver("fine_rollup", "Workbench: rollup con presupuestos finos", SYS,
+            "mission_rollup_from_fine_budgets", (
+        _p("mission_id", "ID de misión", "demo-leo", "", "text"),
+        _p("central_body", "Cuerpo central", "Earth", "", "text"),
+        _p("frame", "Marco", "ECI", "", "text"),
+        _p("epoch_jd", "Epoch JD", "2460000.5"),
+        _p("subsystem_names", "Subsistemas", "('bus','payload')", "", "mesh"),
+        _p("dry_mass_kg", "Masas secas", "(100,50)", "", "mesh"),
+        _p("wet_mass_kg", "Masas húmedas", "(150,80)", "", "mesh"),
+        _p("delta_v_required_m_s", "Δv requerida", "(2500,0)", "", "mesh"),
+        _p("eps_inputs", "EPS por subsistema", "((5400,2200,1200,800,600,50,28,0.5,0.95,0.95,3,0.8),None)", "", "mesh"),
+        _p("thermal_inputs", "Térmica por subsistema", "((2,((0,1,2),),((0,2,300),),(0,500)),None)", "", "mesh"),
+        _p("propulsion_inputs", "Propulsión por subsistema", "(None,(200,80,3000))", "", "mesh"),
+        _p("mass_capacity_kg", "Capacidad de masa", "1000", "kg"),
+        _p("power_capacity_w", "Capacidad de potencia", "2000", "W"),
+        _p("link_margin_db", "Margen de enlace", "3", "dB"))),
+    _Solver("gnc_ekf", "ADCS con EKF de actitud (MEKF)", SC,
             "attitude_ekf_closed_loop_simulation", (
         _p("initial_quaternion_wxyz", "q inicial (w,x,y,z)", "(1,0,0,0)", "", "mesh"),
         _p("initial_angular_velocity_rad_s", "ω inicial", "(0,0,0)", "", "mesh"),
@@ -1686,7 +1702,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "fine_rollup", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

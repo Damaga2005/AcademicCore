@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: presupuestos finos en el rollup (85ª capa)
+
+- `mission_rollup_from_fine_budgets`: EPS/térmica/propulsión/enlace calculados por sus kernels e integrados en el rollup (oráculos manuales por campo y margen desde forward_budget verificados). Cierra «presupuestos finos en sus módulos» de AE-SYS-003 en ese alcance. Solver fine_rollup en el Workbench. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: placa térmica 2D Q4 (84ª capa)
 
 - `fem_thermal_plate_2d`: conducción estacionaria 2D Q4 con Dirichlet y generación (reducción 1D exacta y balance de energía verificados). Cierra el «más allá de FEM 1D» de AE-THM-001 en alcance estacionario; transitorio 2D: no. Solver thermal_plate2d en la UI. Puertas sin cambios (14 + 51).

@@ -15,7 +15,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 |---|---|---|---|
 | AE-SYS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `src/academic_core/domain/circuits/orbital/system_model.py` (`MissionModel` versionado, capa 41) y `mission.py`; el Workbench de UI es AE-UI-001 |
 | AE-SYS-002 | Implementado y cubierto | IMPLEMENTADO | `docs/labs/AEROSPACE_SPEC_MATRIX.json` generada por `tools/aero_spec_matrix.py` desde este anexo, con test de reproducibilidad en `tests/test_aero_system_model.py` (capa 41) |
-| AE-SYS-003 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos por subsistema en sus módulos |
+| AE-SYS-003 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos integrados (capa 85) |
 | AE-SYS-004 | Implementado y cubierto | IMPLEMENTADO (básico) | `ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41); SHA de papers GATE en sus docs de validación |
 | AE-ORB-001 | Implementado y cubierto | IMPLEMENTADO | `earth_attitude` (IAU 1980), `calendar_dates`, astrometría A-02; IAU 2000A/2006 ausentes (sin coeficientes en el entorno) |
 | AE-ORB-002 | Implementado y cubierto (oráculo, sin caso oficial) | IMPLEMENTADO (ORACULO) | Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia y optimizador bielíptico `bielliptic_optimize_apogee` (capa 61) y porkchop lambertiano `lambert_porkchop_search` (capa 62) (fu… |
@@ -56,7 +56,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | Requisito (básico) | Falta para completo/profesional | Base en la reconciliación |
 |---|---|---|
 | AE-SYS-001 | Workbench de UI completo e integrado (hoy su UI es AE-UI-001, PARCIAL) | «el Workbench de UI es AE-UI-001» |
-| AE-SYS-003 | Presupuestos finos integrados en el rollup (hoy viven en los módulos por subsistema) | «presupuestos finos por subsistema en sus módulos» |
+| AE-SYS-003 | Cobertura multi-misión del rollup fino y más adaptadores sectoriales (hoy EPS/térmica/propulsión/enlace; capa 85) | «adaptadores finos: capa 85» |
 | AE-SYS-004 | Procedencia en un único registro (hoy: matriz SHA256 + SHA de papers GATE en sus docs) | fila AE-SYS-004 |
 | AE-ORB-005 | Sin hueco «: no» nombrado; alcance actual: desplazamiento B-plane de un encuentro, Δv de norma mínima con verificación no lineal | fila AE-ORB-005 (capa 59) |
 | AE-LCH-002 | Viento y guiado en el ascenso (es AE-LCH-001) y atmósfera realista más allá de la exponencial como datos; la dispersión MC ya está (capa 74) | «viento/guiado: no» (AE-LCH-001) |

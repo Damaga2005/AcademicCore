@@ -1,38 +1,38 @@
 {
   "provenance": [
     {
-      "bytes": 164847,
+      "bytes": 164846,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "f493ef9ccff00c6f675b459e77566f6a940085e23309e0e56a1ad775eabdb898",
+      "sha256": "16246d0d1ef5231107ceaa631df9494bee412e6a7c62fd05948bbaaf1517b205",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14571,
+      "bytes": 14655,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "c6ad605f5833985d803e9e5e02cf9e3276d1448d039b104693a988959ce0c459",
+      "sha256": "90f715edf00452d9039399583066ee6a13bf39c135f28464cad3072756ca8bc5",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 85519,
+      "bytes": 86496,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "681ed429028aa89380d74e093a7d07a99fe8065c15ac452172e6fd50a46b38d4",
+      "sha256": "5c876d7c276500a88c0d71d36bd3ededc07835ed2ccc9086c07ff94add7cc6e1",
       "source_id": "estado-limitaciones"
     },
     {
       "bytes": 114857,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "27371bfbd4c29aa20f2c9037c7e93c975ff67efa08149354de1b87c4503998fb",
+      "sha256": "f1cabf59feb991aab132c758e6e97467b6fe9d2bada33992fab96828a421a2fb",
       "source_id": "catalogo-cobertura"
     },
     {
-      "bytes": 18193,
+      "bytes": 25419,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/system_model.py",
-      "sha256": "9e25016870e62edb77e175988cbcf6b0be87915719f3e676a884ccd23bcd142d",
+      "sha256": "6ceadbac1e9a7b0bafa7961d2d8edbae2d297ea8ed37fbe8ccfe673ef9c8f53d",
       "source_id": "modelo-sistema"
     },
     {
@@ -145,11 +145,12 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "`mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos por subsistema en sus módulos",
+      "evidence": "`mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos integrados desde sectores `mission_rollup_from_fine_budgets` (EPS/térmica/propulsión/enlace calculados; capa 85)",
       "evidence_paths": [],
       "evidence_refs": [
         "mission_rollup",
-        "system_model.py"
+        "system_model.py",
+        "mission_rollup_from_fine_budgets"
       ],
       "req_id": "AE-SYS-003",
       "status": "IMPLEMENTADO (básico)",
