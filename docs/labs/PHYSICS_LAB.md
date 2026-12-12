@@ -6,6 +6,25 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 > **Addendum normativo — 2026-12-11.** Las secciones históricas de este documento conservan el diseño, los inventarios y las decisiones de su fecha de redacción. La **PARTE 9** añade la especificación maestra multidisciplinar vigente de PhysicsLab: amplía el alcance por campos de la física, fija contratos transversales, visualización científica, simulación, verificación y criterios de aceptación. La **ampliación §§9.28–9.45** incorpora auditoría de código, contraste con planes universitarios e industria, ciencia e ingeniería de materiales, física de semiconductores, dispositivos, fotónica, fabricación/litografía, integración avanzada y una matriz corregida de cobertura; no exige prácticas experimentales como condición de cobertura. No convierte automáticamente inventarios, calculadoras ni pruebas históricas en capacidades implementadas, validadas o certificadas. Las cifras de operaciones y bloques de la UI que aparecen en secciones anteriores son fotografías históricas y deberán reconciliarse con el catálogo maestro antes de usarse como métricas actuales.
 
+## Estado actual (2026-12-11) — leer primero
+
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (261 operaciones) y la entrega por oleadas en §9.46–§9.59 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+
+**Vocabulario de esta tabla.** *Cubierto*: implementado con muestra canónica, tests y auditoría 261/261. *Parcial*: implementado con hueco concreto declarado (no cuenta como cubierto). *Excluido*: sin fuente completa en el repo o fuera de alcance declarado; nunca se inventan datos. *Validado externamente*: solo los casos enumerados de la matriz de validación (regla 11), no corrección general.
+
+| Bloque | Estado | Evidencia (resumen) | Hueco / límite declarado |
+|---|---|---|---|
+| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs, inventario PHY) | **Cubierto** | 261 operaciones registradas; `audita_laboratorio_fisica()` 261/261; suite de física 53 ficheros / 845 tests, exit 0 en local (sin CI) | — |
+| Cobertura fundamental por áreas (§9.4–§9.12): mecánica, electromagnetismo, termodinámica, ondas, óptica, fluidos… | **Cubierto o Parcial** (matriz: 18 Cubierto, 14 Parcial, 1 Parcial-Cubierto de 33 filas) | Operaciones con doble camino y sello por familia; detalle fila a fila en la matriz | Ver filas parciales siguientes |
+| Materiales y semiconductores (§9.10.2/§9.30–§9.31): cristalografía, difusión, vacantes, palanca, bandas/DOS, transporte, uniones | **Parcial** | Catálogo canónico Si/Ge/GaAs + oleada 5 (`materiales_avanzados.py`) | Magnetismo de sólidos/histéresis microscópica: hueco. GaN: **excluido** (sin conjunto Nc/Nv/ni/Varshni con fuente) |
+| Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial** | Pozo/túnel, niveles hidrogenoides (Rydberg), conservación relativista | Operadores/degeneración formales y oscilador cuántico: hueco. Espectros moleculares: hueco |
+| Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor 1D FTCS | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
+| Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 21 operaciones, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales y selección de punto/capas 3D: pendiente. Resto de diagramas §9.15.3 (secciones, rayos, celdas) y guardado de proyecto del DCL: pendientes |
+| Validación externa (regla 11, oleada 6) | **22 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 16 oficiales UPC/EAFO, 2 oráculos analíticos, 4 referencias experimentales (PAU) — 22 coinciden, 0 difieren | Muestra finita: predominan electromagnetismo y secundaria técnica. NO01 resuelto (§9.54) |
+| Rankine con vapor real | **Excluido** (NO02) | El motor de ciclos acepta entalpías suministradas (parcial) | Sin tablas de vapor con fuente en el repo; no se inventan propiedades |
+
+**Cómo leer el resto del documento.** §9.1–§9.45 son la especificación (qué debe existir), §9.46–§9.59 el registro fechado de entregas (qué se hizo en cada oleada y sus límites de entonces, con notas de superación donde aplica). Ante cualquier conflicto, prevalecen esta tabla, la matriz de huecos y el inventario.
+
 ## Índice de la ampliación normativa
 
 | Sección | Contenido |
