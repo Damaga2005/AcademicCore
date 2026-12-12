@@ -2093,7 +2093,7 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
     puede transferirse en segmentos que acaban ≤ deadline (None = sin
     deadline); el relleno por tarea en una ordenación dada es el mismo
     de `contact_schedule` con ese tope. Búsqueda branch-and-bound sobre
-    el orden de atención (≤ 30 tareas; `node_budget` acota los nodos:
+    el orden de atención (≤ 40 tareas; `node_budget` acota los nodos:
     si se excede, UNSUPPORTED —nunca se devuelve un subóptimo como
     óptimo—) con objetivo lexicográfico (completadas antes de deadline,
     bits totales) y desempate por tupla de ids."""
@@ -2129,9 +2129,9 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
         if dl is not None and dl < rdy:
             raise _fail(ControlStatus.INVALID, "deadline < instante listo")
         parsed_t.append((tid, sat, vol, rdy, dl))
-    if len(parsed_t) > 30:
+    if len(parsed_t) > 40:
         raise _fail(ControlStatus.UNSUPPORTED,
-                    "óptimo exacto acotado a <= 30 tareas")
+                    "óptimo exacto acotado a <= 40 tareas")
     if isinstance(node_budget, bool) or not isinstance(node_budget, int) \
             or node_budget < 1:
         raise _fail(ControlStatus.INVALID, "node_budget: entero >= 1")
@@ -2199,6 +2199,7 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
             best_key, best_sched, best_order = key_h, sched_h, heuristic
     vol_of = {t[0]: t[2] for t in parsed_t}
     nodes = [0]
+    memo = {}
 
     def dfs(prefix, remaining, station_free, sat_free, segments,
             finishes, leftovers, total, completed):
@@ -2231,6 +2232,19 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
         if comp_ub == best_key[0] and bits_ub == best_key[1] \
                 and prefix > best_order[:len(prefix)]:
             return  # empate solo podría ganar con orden lexicográfico menor
+        def _leq(d0, d1):
+            return all(d0.get(k, Decimal(0)) <= d1.get(k, Decimal(0))
+                       for k in set(d0) | set(d1))
+        entries = memo.get(remaining, [])
+        for sf0, pf0, comp0, bits0, pref0 in entries:
+            if comp0 >= completed and bits0 >= total and pref0 <= prefix \
+                    and _leq(sf0, station_free) and _leq(pf0, sat_free):
+                return  # estado dominado: no puede mejorar el óptimo
+        memo[remaining] = [
+            e for e in entries
+            if not (completed >= e[2] and total >= e[3] and prefix <= e[4]
+                    and _leq(station_free, e[0]) and _leq(sat_free, e[1]))
+        ] + [(dict(station_free), dict(sat_free), completed, total, prefix)]
         if not remaining:
             key = (completed, total)
             if key > best_key or (key == best_key and prefix < best_order):
