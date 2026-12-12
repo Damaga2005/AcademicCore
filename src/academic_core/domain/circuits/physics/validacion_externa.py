@@ -411,6 +411,42 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
                  "epsilon_r": 1.0, "mu_r": 1.0, "potencia_W": 0.001},
         cantidad="lambda_g_cm", esperado=3.75, unidad="cm",
         tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (λg TE10 = 3.75 cm)"),
+    CasoValidacion(
+        id="V43", fuente="UPC Reevaluación EAFO Julio 2025 P1 (material con pérdidas, sensores CH1/CH2)",
+        tipo="oficial", operacion="calculadora_medis_amb_perdues_general",
+        entrada={"modo": "general_semiespacio", "frecuencia_hz": 5.35e9,
+                 "epsilon_r": 1.32, "tan_delta": 1.6969696969696972,
+                 "E0_incidente_V_m": 3838.0, "c": 300000000.0,
+                 "conductividad_S_m": 0.0, "mu_r": 1.0, "n1": 1.0,
+                 "distancia_evaluacion_m": 0.01, "distancia_sensor_m": 0.05},
+        cantidad="n_i", esperado=0.8, unidad="1",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (n_tilde=1.4-j0.8)"),
+    CasoValidacion(
+        id="V44", fuente="UPC Reevaluación EAFO Julio 2025 P3 (prisma triangular, Brewster interno)",
+        tipo="oficial", operacion="calculadora_incidencia_oblicua_i_conductors",
+        entrada={"frecuencia_hz": 2.0e9, "n1": 1.7320508075688772, "n2": 1.0,
+                 "angulo_incidencia_deg": 30.0, "alpha_i_deg": 45.0, "c": 300000000.0,
+                 "tipo_medio_2": "dielectrico", "potencia_incidente_W_m2": 1.0},
+        cantidad="angulo_brewster_deg", esperado=30.0, unidad="deg",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial EAFO (Brewster interno 30°)"),
+    CasoValidacion(
+        id="V45", fuente="UPC Reevaluación EAFO Julio 2026 P1 (barco, entorno acuático 2: eps=64)",
+        tipo="oficial", operacion="calculadora_medis_amb_perdues_general",
+        entrada={"modo": "general_semiespacio", "frecuencia_hz": 100e6,
+                 "epsilon_r": 64.0, "tan_delta": 0.07, "c": 300000000.0,
+                 "conductividad_S_m": 0.0, "mu_r": 1.0, "n1": 1.0,
+                 "E0_incidente_V_m": 10.0, "distancia_evaluacion_m": 0.01,
+                 "distancia_sensor_m": 0.05},
+        cantidad="n_i", esperado=0.28, unidad="1",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (ni = nr·tanδ/2 = 0.28)"),
+    CasoValidacion(
+        id="V46", fuente="UPC Reevaluación EAFO Julio 2026 P2 (láser 620 nm, elíptica RH AR=4)",
+        tipo="oficial", operacion="calculadora_polaritzacio_i_cascada_retardadors",
+        entrada={"k_vec": [0.0, 0.0, 1.0], "impedancia_intrinseca_ohm": 376.99111843077515,
+                 "E_proyecciones_base": {"E1": {"re": 4.0, "im": 0.0}, "E2": {"re": 0.0, "im": -1.0}},
+                 "potencia_media_W_m2": 1964.8758406406835, "escalar_por_potencia": True},
+        cantidad="relacion_axial_AR", esperado=4.0, unidad="1",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial EAFO (relación axial 4)"),
 )
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
