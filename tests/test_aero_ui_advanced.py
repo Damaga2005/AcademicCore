@@ -820,6 +820,54 @@ def test_globe_inclinacion_y_extremos(panel):
     wlo, whi, wecc = _altitude_extremes(w._track_radii)
     assert 400.0 < wlo < 430.0 and 420.0 < whi < 450.0 and wecc < 0.01
 
+def test_globe_beta_raan_y_alcance(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _ascending_node_unit,
+        _beta_angle_deg,
+        _orbit_normal,
+        _raan_deg,
+        _station_range_km,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    track = [u(math.radians(a)) for a in range(-50, 51, 10)]
+    assert _beta_angle_deg((1.0, 0.0, 0.0), track) == pytest.approx(0.0, abs=1e-12)
+    assert _beta_angle_deg((0.0, 0.0, 1.0), track) == pytest.approx(38.4, abs=1e-9)
+    assert _beta_angle_deg(_orbit_normal(track), track) == pytest.approx(90.0, abs=1e-12)
+    assert _beta_angle_deg((1.0, 0.0, 0.0), [(1.0, 0.0, 0.0)]) is None
+    assert _beta_angle_deg((0.0, 0.0, 0.0), track) is None
+    rot = math.radians(40.0)
+    track40 = [(p[0] * math.cos(rot) - p[1] * math.sin(rot),
+                p[0] * math.sin(rot) + p[1] * math.cos(rot), p[2])
+               for p in track]
+    assert _raan_deg(track40) == pytest.approx(40.0, abs=1e-9)
+    assert _raan_deg(track) == pytest.approx(0.0, abs=1e-9)
+    desc = [u(math.radians(a)) for a in range(170, 261, 10)]
+    assert _raan_deg(desc) is None
+    assert _station_range_km((1.0, 0.0, 0.0), (1.0, 0.0, 0.0),
+                             6771000.0) == pytest.approx(400.0, abs=1e-9)
+    assert _station_range_km((1.0, 0.0, 0.0), (-1.0, 0.0, 0.0),
+                             6771000.0) == pytest.approx(13142.0, abs=1e-9)
+    assert _station_range_km((1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
+                             6371000.0) == pytest.approx(
+                                 6371.0 * math.sqrt(2.0), rel=1e-12)
+    w = _GlobeWidget()
+    assert -90.0 <= _beta_angle_deg(w._sun_dir, w.track_points) <= 90.0
+    node = _ascending_node_unit(w.track_points)
+    esperado = math.degrees(math.atan2(node[1], node[0])) % 360.0
+    assert _raan_deg(w.track_points) == pytest.approx(esperado, abs=1e-9)
+    rango = _station_range_km(w._station_unit, w.track_points[0],
+                              w._track_radii[0])
+    assert rango >= (w._track_radii[0] - 6371000.0) / 1000.0 - 1e-9
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
