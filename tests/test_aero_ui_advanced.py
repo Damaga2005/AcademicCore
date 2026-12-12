@@ -592,6 +592,13 @@ def test_panel_ins_strapdown_attitude(panel):
     assert r.final_attitude_error_rad \
         <= r.ins_only_final_attitude_error_rad
 
+def test_panel_ins_observability(panel):
+    panel.select_solver("ins_observability")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.updates == 60
+    assert r.final_std_theta_rad[0] < r.initial_std_theta_rad
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

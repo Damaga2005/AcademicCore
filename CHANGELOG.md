@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: diagnóstico de observabilidad strapdown (105ª capa)
+
+- `strapdown_observability`: covarianza 15D determinista con σ por bloque y criterio declarado (estático Var(θ)=Pθ+Pbg·T² exacto; rotando reduce σθ x/y). Cierra el diagnóstico de observabilidad de AE-GNSS-001. Solver ins_observability en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: EKF strapdown+GNSS con actitud (104ª capa)
 
 - `strapdown_gnss_ekf_attitude`: EKF 15D con corrección δθ en los fixes (posición 0,44 m vs 43,9 m INS-sola; actitud no empeora y mejora en RMS). Cierra la corrección de actitud de AE-GNSS-001. Solver ins_strapdown_attitude en la UI. Puertas sin cambios (14 + 51).
