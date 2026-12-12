@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164605,
+      "bytes": 164659,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "7b412a11fa66b8d9275addf29a8346bec94b569d07dc77a21b336d1a56f6c883",
+      "sha256": "7f0f0faeffa872719529c9a79dcd03dd83b21c0a1097862b74e30c853e7d3833",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 13528,
+      "bytes": 13648,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "d107cd5b6f24cadb5f6ea496f052285b435035efaac0d178e834f14caffa74ad",
+      "sha256": "9dd053a62fc33f7e4aeab31b6d10524207e5bffe59ee4ab7afc2400ec7366132",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 76360,
+      "bytes": 77142,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "ba60f5ba8387e049102bde5a443154cd9d4298320ee473f8ec452d7c25cb5b4d",
+      "sha256": "21cf6320ce6ac75b5dbe402db6d783dd564f3133fece66675c973cf88ba20c9e",
       "source_id": "estado-limitaciones"
     },
     {
       "bytes": 114857,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "69fc42c704a92ba5cdbe830dbc59914c59fb285bbaa6b42e80e51530d23986e6",
+      "sha256": "61fffca539db4388db0e6b6731fe0a8174958684367ed6f38136c84a2e3f50c9",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -373,10 +373,11 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo PAT fino: no",
+      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); dinámica temporal del lazo: no",
       "evidence_paths": [],
       "evidence_refs": [
-        "optical_pat_budget"
+        "optical_pat_budget",
+        "optical_pat_fine_tracking"
       ],
       "req_id": "AE-OPT-001",
       "status": "IMPLEMENTADO (básico)",

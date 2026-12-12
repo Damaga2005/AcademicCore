@@ -1525,6 +1525,57 @@ def optical_pat_budget(*, beamwidth_3db_rad: object, pointing_bias_rad: object,
     return OpticalPatResult(loss, total, positions,
                             ctx.multiply(Decimal(positions), dwell))
 
+@dataclass(frozen=True)
+class OpticalPatFineResult:
+    open_result: object
+    loop_gain: Decimal
+    sensor_floor_rss_rad: Decimal
+    suppressed_error_rad: Decimal
+    closed_total_error_rad: Decimal
+    closed_loss_db: Decimal
+    improvement_db: Decimal
+
+
+def optical_pat_fine_tracking(*, beamwidth_3db_rad: object,
+                              pointing_bias_rad: object,
+                              pointing_jitter_rss_rad: object,
+                              uncertainty_cone_radius_rad: object,
+                              dwell_time_s: object,
+                              overlap_factor: object = 1,
+                              loop_gain: object,
+                              sensor_noise_rss_rad: object = 0,
+                              sensor_bias_rad: object = 0
+                              ) -> OpticalPatFineResult:
+    """Lazo PAT fino tras la adquisición (AE-OPT-001, capa 75): modelo
+    RSS estático declarado — la perturbación de apuntamiento abierta
+    (sesgo+jitter del presupuesto base) se suprime por 1/(1+K) con la
+    ganancia de lazo K como dato, y el error cerrado añade en RSS el
+    suelo del sensor (ruido RSS y sesgo del sensor, datos); la pérdida
+    usa la misma parábola 12·(θ/θ3dB)² del presupuesto base. Sin
+    dinámica temporal del lazo ni fading atmosférico (declarado)."""
+    gain = _nonneg(loop_gain, "ganancia de lazo")
+    sens_noise = _nonneg(sensor_noise_rss_rad, "ruido RSS del sensor")
+    sens_bias = _nonneg(sensor_bias_rad, "sesgo del sensor")
+    open_r = optical_pat_budget(
+        beamwidth_3db_rad=beamwidth_3db_rad,
+        pointing_bias_rad=pointing_bias_rad,
+        pointing_jitter_rss_rad=pointing_jitter_rss_rad,
+        uncertainty_cone_radius_rad=uncertainty_cone_radius_rad,
+        dwell_time_s=dwell_time_s, overlap_factor=overlap_factor)
+    beam = _pos(beamwidth_3db_rad, "anchura 3dB del haz")
+    ctx = make_context()
+    suppressed = ctx.divide(open_r.total_pointing_error_rad,
+                            ctx.add(Decimal(1), gain))
+    floor = decimal_sqrt(ctx.add(ctx.multiply(sens_noise, sens_noise),
+                                 ctx.multiply(sens_bias, sens_bias)))
+    closed = decimal_sqrt(ctx.add(ctx.multiply(suppressed, suppressed),
+                                  ctx.multiply(floor, floor)))
+    ratio = ctx.divide(closed, beam)
+    closed_loss = ctx.multiply(12, ctx.multiply(ratio, ratio))
+    improvement = ctx.subtract(open_r.loss_db, closed_loss)
+    return OpticalPatFineResult(open_r, gain, floor, suppressed, closed,
+                                closed_loss, improvement)
+
 
 @dataclass(frozen=True)
 class GnssInsResult:
