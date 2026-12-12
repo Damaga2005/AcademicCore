@@ -1519,6 +1519,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "rotor_rigido_energetico": {"momento_inercia_kg_m2": 1e-46, "l": 1},
     "particula_caja_3d": {"masa_kg": 9.1093837015e-31, "longitud_x_m": 1e-09, "longitud_y_m": 1e-09, "longitud_z_m": 1e-09, "nx": 2, "ny": 1, "nz": 1},
 
+    "esperanzas_hidrogenoides": {"Z": 1, "n": 1, "l": 0},
+
 }
 
 

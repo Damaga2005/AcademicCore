@@ -120,6 +120,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "rotor rigido": ("rotor_rigido_energetico",),
     "caja 3d": ("particula_caja_3d",),
     "particula en una caja": ("particula_caja_3d",),
+    "valor esperado hidrogenoide": ("esperanzas_hidrogenoides",),
+    "kramers": ("esperanzas_hidrogenoides",),
     "creacion de particulas": ("colision_relativista_creacion",),
     "colision inelastica relativista": ("colision_relativista_creacion",),
     "multicuerpo": ("colision_relativista_multicuerpo",),

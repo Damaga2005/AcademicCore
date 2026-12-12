@@ -541,3 +541,17 @@ def test_caja_3d_energia_y_degeneracion_cubica():
         "longitud_z_m": lado, "nx": 1, "ny": 1, "nz": 1})
     assert r111.valores["degeneracion_enumerada"] == 1.0
     assert r.valores["energia_J"] / r111.valores["energia_J"] == pytest.approx(2.0)
+
+def test_esperanzas_hidrogenoides_1s():
+    r = _calc("esperanzas_hidrogenoides")
+    assert r.ok
+    a0_esp = 5.29177210903e-11  # radio de Bohr literal CODATA
+    # 1s: <r> = 3a0/2, <1/r> = 1/a0, <T> = 13.6 eV (virial: -E1)
+    assert r.valores["radio_bohr_a0_m"] == pytest.approx(a0_esp, rel=1e-6)
+    assert r.valores["r_medio_m"] == pytest.approx(1.5 * a0_esp, rel=1e-6)
+    assert r.valores["uno_sobre_r_medio_1_m"] == pytest.approx(1.0 / a0_esp, rel=1e-6)
+    assert r.valores["energia_nivel_eV"] == pytest.approx(-13.6057, rel=1e-4)
+    assert r.valores["energia_cinetica_media_J"] == pytest.approx(
+        -r.valores["energia_nivel_eV"] * _cte("e"), rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("esperanzas_hidrogenoides", {"Z": 1, "n": 1, "l": 1})

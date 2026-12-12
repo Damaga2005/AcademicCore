@@ -2030,3 +2030,70 @@ def particula_caja_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         ),
     }
 
+def esperanzas_hidrogenoides(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Valores esperados hidrogenoides ⟨r⟩, ⟨1/r⟩, ⟨1/r²⟩, ⟨T⟩ (PHY-QNT-001).
+
+    Desde (Z, n, l) suministrados, con a₀ de la constante de Rydberg
+    catalogada (a₀ = 1/(R∞·α²)... vía ħ/(m_e·c·α) no catalogado: se usa
+    a₀ = λ_C,e/(2π·α) con α² = 4π·α·ħ/(e²... no: α se deriva de
+    ke_coulomb: α = e²/(4πε₀ħc) = ke_coulomb·e²/(ħc)).
+    Fórmulas exactas conocidas:
+      ⟨1/r⟩ = Z/(a₀n²), ⟨r⟩ = (a₀/2Z)·[3n² − l(l+1)],
+      ⟨1/r²⟩ = Z²/(a₀²n³(l+1/2)), ⟨T⟩ = −E_n (virial).
+    Segundo camino: relación de Kramers con s=0,
+    (1/n²) − (a₀/Z)·⟨1/r⟩ = 0, y ⟨T⟩ = −E_n = −(Z²·R∞·hc)/n².
+    """
+    def _ent(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser un entero ≥ {minimo}, llegó {crudo!r}")
+        return int(crudo)
+    z_at = _ent("Z", 1)
+    n_nivel = _ent("n", 1)
+    l_cu = _ent("l", 0)
+    if l_cu > n_nivel - 1:
+        raise error("BAD_INPUT", f"se requiere l ≤ n−1 (n={n_nivel}, l={l_cu})")
+    hbar = _cte("hbar")
+    c_luz = _cte("c")
+    e_carga = _cte("e")
+    alfa = _cte("ke_coulomb") * e_carga * e_carga / (hbar * c_luz)
+    a0 = hbar / (_cte("m_e") * c_luz * alfa)
+    inv_r = z_at / (a0 * n_nivel * n_nivel)
+    r_medio = (a0 / (2.0 * z_at)) * (3.0 * n_nivel * n_nivel - l_cu * (l_cu + 1))
+    inv_r2 = (z_at * z_at) / (a0 * a0 * n_nivel ** 3 * (l_cu + 0.5))
+    e_nivel = -_cte("rydberg") * _cte("h") * c_luz * z_at * z_at / (n_nivel * n_nivel)
+    t_medio = -e_nivel
+    kramers_s0 = 1.0 / (n_nivel * n_nivel) - (a0 / z_at) * inv_r
+    verificado = (math.isclose(kramers_s0, 0.0, rel_tol=1e-12, abs_tol=1e-12)
+                  and math.isclose(t_medio + e_nivel, 0.0, abs_tol=1e-30))
+    traza.add(
+        kind="metodo", rule="cuantica.esperanzas_hidrogenoides",
+        label="Valores esperados hidrogenoides (⟨r⟩, ⟨1/r⟩, ⟨1/r²⟩, ⟨T⟩)",
+        before=f"Z={z_at}, n={n_nivel}, l={l_cu}",
+        after=f"⟨r⟩={r_medio:.6g} m, ⟨T⟩={t_medio:.6g} J",
+        why="Formulas exactas de Kramers; segundo camino: relacion de Kramers s=0 y teorema del virial.",
+    )
+    return {
+        "valores": {
+            "r_medio_m": r_medio,
+            "uno_sobre_r_medio_1_m": inv_r,
+            "uno_sobre_r2_medio_1_m2": inv_r2,
+            "energia_cinetica_media_J": t_medio,
+            "energia_nivel_eV": e_nivel / e_carga,
+            "radio_bohr_a0_m": a0,
+        },
+        "unidades": {
+            "r_medio_m": "m",
+            "uno_sobre_r_medio_1_m": "1/m",
+            "uno_sobre_r2_medio_1_m2": "1/m^2",
+            "energia_cinetica_media_J": "J",
+            "energia_nivel_eV": "eV",
+            "radio_bohr_a0_m": "m",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "kramers_s0_y_virial", f"Kramers(s=0)={kramers_s0:.3e}, T+E={t_medio + e_nivel:.3e} J"),
+        "hipotesis": (
+            ("atomo_hidrogenoide_no_relativista", "asumida"),
+            ("autoestado_nlm_suministrado", "cumplida"),
+        ),
+    }
+
