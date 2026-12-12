@@ -38,7 +38,9 @@ de UW CSE 369** (§3.9): en la primera pasada fallaban cerradas las 17; tras aju
 (nombres de varias letras y subíndices) coinciden las 17. Y **42 casos de exámenes de Georgia
 Tech ECE 2020** (§3.10: 25 expresiones, 11 tablas, 6 mapas, de cinco profesores): en la
 primera pasada no coincidía ninguno; tras ajustar sobre ellos coinciden 37, 3 discrepan
-(marcados «revisar») y 2 fallan cerrados.
+(marcados «revisar») y 2 fallan cerrados. Un **reservado 3** de 4 casos nuevos (GT Fa12 y Fa18
+final, Toronto ECE 241), sin ajustar (§3.11): 0 coinciden, 1 discrepa marcado, 3 fallan
+cerrados.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -603,27 +605,28 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 75 | 68 | 90,7 % | llega |
-| mapas de Karnaugh impresos | 32 | 30 | 93,8 % | llega |
-| esquemas de puertas impresos | 22 | 19 | 86,4 % | llega |
+| expresiones y tablas impresas | 76 | 68 | 89,5 % | llega |
+| mapas de Karnaugh impresos | 34 | 30 | 88,2 % | llega |
+| esquemas de puertas impresos | 23 | 19 | 82,6 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
-| esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
+| esquemas impresos sin ajustar (informativo) | 9 | 6 | 66,7 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
 | casos GT ECE 2020, primera pasada sin ajustar (informativo) | 42 | 0 | 0,0 % |
+| reservado 3 (GT Fa12/Fa18 y Toronto), primera pasada sin ajustar (informativo) | 4 | 0 | 0,0 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 % (falta el manuscrito). Expresiones y
 tablas = MIT (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020
-(25 expresiones y 11 tablas, §3.10); las de UW y GT coinciden **solo después de ajustar sobre
-ellas** (en su primera pasada no coincidía ninguna: filas informativas); sin ellas la fila
-seguiría en 90,9 %. Mapas = MIT y guía (8, §3.2) + UW CSE 369 (18, §3.8) + GT (6, §3.10,
-ajustados); la fila informativa de mapas es la única pasada de
+(25 expresiones y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11); las de UW y GT
+coinciden **solo después de ajustar sobre ellas** (en su primera pasada no coincidía ninguna:
+filas informativas); sin ellas la fila seguiría en 90,9 %. Mapas = MIT y guía (8, §3.2) + UW
+CSE 369 (18, §3.8) + GT (6, §3.10, ajustados) + reservado 3 (2, §3.11, sin soporte); la fila informativa de mapas es la única pasada de
 los 18 de UW antes de ajustar nada (Sp26 y Wi26 fallaban cerrados): con ella sola también
 llegarían (88,9 %), pero son 18 mapas de un mismo curso. Esquemas impresos = MIT (2) +
-UW CSE 369 (18) + reservado 2 (2); esquemas a mano = Wellesley (§3.5). La última fila no es
-un tipo: son los esquemas impresos que **no** se usaron para ajustar el lector (reservado de
-UW salvo Sp24, y el reservado 2); con ellos solos, los esquemas impresos **tampoco** llegarían
-(75 %). Las expresiones y tablas de MIT también se usaron para ajustar reglas. Ninguna de estas
+UW CSE 369 (18) + reservado 2 (2) + reservado 3 (1); esquemas a mano = Wellesley (§3.5). La
+fila «sin ajustar» no es un tipo: son los esquemas impresos que **no** se usaron para ajustar
+el lector (reservado de UW salvo Sp24, el reservado 2 y el del reservado 3); con ellos solos,
+los esquemas impresos **tampoco** llegarían (66,7 %). Las expresiones y tablas de MIT también se usaron para ajustar reglas. Ninguna de estas
 cifras incluye errores silenciosos: en todos los ejercicios oficiales, lo que no coincide falla
 cerrado o sale marcado.
 
@@ -841,9 +844,34 @@ pudo descargar); los mapas resueltos con lazos de las claves.
 Lo que esto NO demuestra: un solo curso más (cinco profesores, el mismo estilo de PDF), a 150
 ppp y recortado a mano; **ningún** caso es evidencia independiente (0 de 42 sin ajustar); las
 reglas nuevas (punto medio, barra pegada, subíndice, llaves) están medidas en estas páginas y
-en los casos sintéticos de su prueba, no en otras tipografías. No llega a «cientos»: con esto,
-los ejercicios oficiales de DL-11 en el alcance son 75 expresiones/tablas, 32 mapas, 22
-esquemas impresos y 4 a mano (133).
+en los casos sintéticos de su prueba, no en otras tipografías. Lo que de verdad dice cómo se
+porta el lector en casos nuevos es §3.11 (0 de 4 sin ajustar).
+
+## 3.11 Reservado 3: casos nuevos, una sola pasada sin ajustar (GT Fa12/Fa18 y Toronto)
+
+Buscados **después** de ajustar con §3.10 y ejecutados una vez, el 2026-12-12, sin tocar el
+motor. Prueba: `tests/test_dl11_validacion_oficial_reservado3.py` (necesita
+`ACADEMICCORE_DL11_RESERVADO3_DIR` con los 3 PDF; `reservado3` en
+`ACADEMICCORE_EXIGIR_EXTERNOS` la hace obligatoria; `digital.yml` los descarga con su
+SHA-256). Dos recortes míos estaban mal (Fa12 incluía el punto final de la frase; los dos
+mapas cortaban la última raya) y se corrigieron en la prueba, no en el motor.
+
+| Caso | Fuente | Tipo | Oficial | Primera pasada (= ahora) |
+|---|---|---|---|---|
+| `gt-fa12-e1-Q3` | GT ECE 2020 Fa12 Quiz I, P3 (`F(A,B,C) = AB̄ + ĀC + ABC̄`) | expresión | `F = m1 + m3 + m4 + m5 + m6` | **discrepa**: nombre leído «FiAv7BuCy» y una «A» leída «is» (tipo de letra a mano alzada); sale para revisar |
+| `gt-fa18-ef-P4` | GT ECE 2020 Fa18 Final, P4 | mapa con cabeceras de producto (`C̄D̄`, `ĀB̄`…) | `ĀB̄D + BD̄ + AD̄ + AB + AC` | **sin soporte**: falla cerrado («hacen falta 2 letras junto a las columnas»); esa forma de rotular no se admite |
+| `gt-fa18-ef-P1` | GT ECE 2020 Fa18 Final, P1 | esquema ANSI (AND, NOR, NAND, inversores) | `F = ¬(¬(A·B̄)·¬(B̄+C)·D)` | **sin soporte**: falla cerrado («G1 (AND) tiene 0 entradas conectadas») |
+| `tor-ece241-07f-Q2` | University of Toronto ECE 241F, final 2007, Q2 | mapa `wx`/`yz` con códigos Gray | `w̄x̄ȳ + wxȳ + yz̄ + w̄xz + wx̄z` (equivalencia) | **sin soporte**: falla cerrado («no se ve qué variables van en las filas y en las columnas»: nombres en minúscula y espaciados) |
+
+Recuento: **en el alcance 4; coinciden 0; discrepan 1 (marcada); sin soporte 3; 0
+silenciosos**. Excluido, con motivo: Toronto 2006 Q1 (mapa de 5 variables: fuera del alcance
+documentado); Toronto 2004 (la función viene como `Σm`, no como figura); UCSD CSE 140 (el
+enunciado da `Σm`; el mapa dibujado es de la solución); UW CSE 370 (la dirección devolvió una
+página HTML, no el PDF).
+
+Lo que esto dice: con casos de fuera, sin ajustar, el lector **no** acertó ninguno de 4, y
+tampoco se equivocó en silencio. Es la cifra que hay que mirar para estimar cómo se porta con
+exámenes nuevos, no las de §3.8–§3.10 (ajustadas).
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
@@ -898,7 +926,7 @@ esquemas impresos y 4 a mano (133).
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
   él, DL-11 **no se acepta**: esquemas a mano 0 %. Lo que sí llega (expresiones y tablas
-  90,7 %, mapas 93,8 % con los de UW y GT, esquemas impresos) llega con ejercicios usados en parte para
+  89,5 %, mapas 88,2 % con los de UW y GT, esquemas impresos 82,6 %) llega con ejercicios usados en parte para
   ajustar; los mapas, sin los de UW, no llegarían (75 %).
 - **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y
   las «fotos» sintéticas de §1.2 (después de añadir las reglas que salieron de ellas); no

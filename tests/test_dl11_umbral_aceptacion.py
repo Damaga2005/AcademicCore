@@ -27,6 +27,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import test_dl11_validacion_oficial as MIT
 import test_dl11_validacion_oficial_gt as GT
 import test_dl11_validacion_oficial_reservado2 as R2
+import test_dl11_validacion_oficial_reservado3 as R3
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -44,17 +45,23 @@ def _tipos() -> dict[str, tuple[int, int]]:
 
     def gt_bien(t):
         return sum(1 for c in gt[t] if c not in GT.DISCREPAN and c not in GT.SIN_SOPORTE)
-    exp = len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) + len(gt["et"])
+    r3 = {t: [c[0] for c in R3.CASOS if c[4] == t] for t in "eks"}
+
+    def r3_bien(t):
+        return sum(1 for c in r3[t] if R3.ESTADO[c] == "coincide")
+    exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) + len(gt["et"])
+           + len(r3["e"]))
     bien_exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) - len(MIT.DISCREPAN)
-                - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE) + gt_bien("et"))
+                - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE) + gt_bien("et") + r3_bien("e"))
     mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
-             + len(UWK.MAPAS) + len(gt["k"]))
+             + len(UWK.MAPAS) + len(gt["k"]) + len(r3["k"]))
     bien_mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
-                  + len(UWK.MAPAS) - len(UWK.DISCREPAN) - len(UWK.SIN_SOPORTE) + gt_bien("k"))
-    impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS))
+                  + len(UWK.MAPAS) - len(UWK.DISCREPAN) - len(UWK.SIN_SOPORTE) + gt_bien("k")
+                  + r3_bien("k"))
+    impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS) + len(r3["s"]))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
-                     + sum(v == "coincide" for v in R2.ESTADO.values()))
+                     + sum(v == "coincide" for v in R2.ESTADO.values()) + r3_bien("s"))
     return {
         "expresiones y tablas impresas": (bien_exp, exp),
         "mapas de Karnaugh impresos": (bien_mapas, mapas),
@@ -65,12 +72,14 @@ def _tipos() -> dict[str, tuple[int, int]]:
 
 def _sin_ajustar() -> tuple[int, int]:
     """Esquemas impresos que no se usaron para ajustar el lector: el reservado de UW salvo
-    Sp24 (se ajustó sobre él) y el reservado 2. Se informa; el umbral se aplica a la fila
+    Sp24 (se ajustó sobre él), el reservado 2 y el esquema del reservado 3. Se informa; el umbral se aplica a la fila
     completa de cada tipo."""
     res = [c[0] for c in UW.ESQUEMAS if c[1] == "reservado" and c[0] != "Sp24"]
     bien = sum(1 for c in res if c not in UW.DISCREPAN and c not in UW.SIN_SOPORTE)
     bien += sum(v == "coincide" for v in R2.ESTADO.values())
-    return bien, len(res) + len(R2.CASOS)
+    r3 = [c[0] for c in R3.CASOS if c[4] == "s"]      # reservado 3: nada ajustado
+    bien += sum(R3.ESTADO[c] == "coincide" for c in r3)
+    return bien, len(res) + len(R2.CASOS) + len(r3)
 
 
 def _mapas_primera_pasada() -> tuple[int, int]:
@@ -121,4 +130,7 @@ def test_matriz_dice_lo_mismo():
     t, b = len(GT.CASOS), GT.PRIMERA_PASADA_COINCIDEN
     assert (f"| casos GT ECE 2020, primera pasada sin ajustar (informativo) | {t} | {b} | "
             f"{_pct(b, t)} % |") in sec
+    t, b = len(R3.CASOS), R3.PRIMERA_PASADA_COINCIDEN
+    assert (f"| reservado 3 (GT Fa12/Fa18 y Toronto), primera pasada sin ajustar (informativo) | "
+            f"{t} | {b} | {_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec
