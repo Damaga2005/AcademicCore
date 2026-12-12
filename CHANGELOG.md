@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: INS 3D traslacional por ejes (76ª capa)
+
+- `gnss_ins_fusion_3d`: tres ejes del Kalman 1D existente con streams separados (equivalencia por eje verificada bit a bit); deriva INS-only analítica ½·sesgo·T² y fusión muy por debajo de la INS sola en posición y sesgo. Cierra el «INS 3D completo: no» en alcance traslacional; actitud/giroscopios: no. Solver gnss_ins_3d en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: lazo PAT fino RSS (75ª capa)
 
 - `optical_pat_fine_tracking`: supresión 1/(1+K) de la perturbación abierta más suelo RSS del sensor como datos, sobre `optical_pat_budget` (oráculo manual y límites K=0/K→∞ verificados; 1,5 → 0,165 dB en el escenario de humo). Cierra el «lazo PAT fino: no» de AE-OPT-001 en alcance RSS estático; dinámica temporal: no. Solver pat_fine en la UI. Puertas sin cambios (14 + 51).

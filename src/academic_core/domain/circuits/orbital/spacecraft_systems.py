@@ -1684,6 +1684,72 @@ def gnss_ins_fusion(*, x0_m: object, v0_m_s: object, true_accel_m_s2: object,
                          abs(state[2] - bias_true),
                          state[0], state[2], updates)
 
+@dataclass(frozen=True)
+class GnssIns3dResult:
+    final_position_error_m: tuple
+    rms_position_error_m: tuple
+    ins_only_final_error_m: tuple
+    bias_estimate_error_m_s2: tuple
+    final_position_m: tuple
+    final_bias_m_s2: tuple
+    updates: int
+
+
+def gnss_ins_fusion_3d(*, x0_m: object, v0_m_s: object,
+                       true_accel_m_s2: object, bias_true_m_s2: object,
+                       accel_noise_std_m_s2: object, gnss_std_m: object,
+                       gnss_every_steps: int, steps: int, dt_s: object,
+                       seed: int = 0,
+                       initial_cov_pos_m2: object = 1,
+                       initial_cov_vel_m2_s2: object = 0.01,
+                       initial_cov_bias_m2_s4: object = 0.01,
+                       bias_random_walk_std: object = 0
+                       ) -> GnssIns3dResult:
+    """Fusión GNSS/INS 3D traslacional (AE-GNSS-001, capa 76): tres ejes
+    [posición, velocidad, sesgo] independientes con la misma dinámica
+    1D de `gnss_ins_fusion`, reutilizada por eje con streams de ruido
+    separados (semilla del eje i: seed + i*1000003, declarado) y fixes
+    GNSS vectoriales con la misma cadencia. INS de traslación por ejes:
+    sin actitud, sin giroscopios ni errores de factor de escala
+    (declarado); la salida es por eje y en el orden (x, y, z), sin
+    velocidad estimada (el kernel 1D tampoco la devuelve)."""
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+
+    def _vec3f(value, label):
+        try:
+            items = tuple(value)
+        except TypeError:
+            raise _fail(ControlStatus.INVALID, f"{label}: tupla de 3")
+        if len(items) != 3:
+            raise _fail(ControlStatus.INVALID, f"{label}: tupla de 3")
+        return tuple(_f(v, label) for v in items)
+
+    x0s = _vec3f(x0_m, "x0")
+    v0s = _vec3f(v0_m_s, "v0")
+    accs = _vec3f(true_accel_m_s2, "aceleración verdadera")
+    biases = _vec3f(bias_true_m_s2, "sesgo verdadero")
+    per_axis = []
+    for axis in range(3):
+        per_axis.append(gnss_ins_fusion(
+            x0_m=x0s[axis], v0_m_s=v0s[axis], true_accel_m_s2=accs[axis],
+            bias_true_m_s2=biases[axis],
+            accel_noise_std_m_s2=accel_noise_std_m_s2,
+            gnss_std_m=gnss_std_m, gnss_every_steps=gnss_every_steps,
+            steps=steps, dt_s=dt_s, seed=seed + axis * 1000003,
+            initial_cov_pos_m2=initial_cov_pos_m2,
+            initial_cov_vel_m2_s2=initial_cov_vel_m2_s2,
+            initial_cov_bias_m2_s4=initial_cov_bias_m2_s4,
+            bias_random_walk_std=bias_random_walk_std))
+    return GnssIns3dResult(
+        tuple(r.final_position_error_m for r in per_axis),
+        tuple(r.rms_position_error_m for r in per_axis),
+        tuple(r.ins_only_final_error_m for r in per_axis),
+        tuple(r.bias_estimate_error_m_s2 for r in per_axis),
+        tuple(r.final_position_m for r in per_axis),
+        tuple(r.final_bias_m_s2 for r in per_axis),
+        per_axis[0].updates)
+
 # --- Simulación integrada de operaciones (Oleada 5, float declarado) ------------
 
 @dataclass(frozen=True)

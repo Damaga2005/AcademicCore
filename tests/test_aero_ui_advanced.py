@@ -302,6 +302,14 @@ def test_panel_pat_fine(panel):
     assert float(r.closed_loss_db) < float(r.open_result.loss_db)
     assert float(r.improvement_db) > 0
 
+def test_panel_gnss_ins_3d(panel):
+    panel.select_solver("gnss_ins_3d")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.updates == 60
+    assert all(a < b for a, b in zip(r.final_position_error_m,
+                                     r.ins_only_final_error_m))
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
