@@ -385,6 +385,14 @@ def test_panel_contact_opt(panel):
     done = {tid for tid, fin in r.schedule.completion_times if fin is not None}
     assert done == {"S1", "S2"}
 
+def test_panel_contact_deadline_opt(panel):
+    panel.select_solver("contact_deadline_opt")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.order == ("S1", "S2", "BIG")
+    fin = dict(r.schedule.completion_times)
+    assert fin["S1"] is not None and fin["BIG"] is None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -1375,6 +1375,162 @@ def contact_schedule_optimal(*, windows: tuple,
             best = (key, perm, sched)
     return ContactOptimalScheduleResult(best[2], best[1], evaluated)
 
+@dataclass(frozen=True)
+class ContactDeadlineOptimalResult:
+    schedule: object
+    order: tuple
+    nodes_explored: int
+
+
+def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
+                                       node_budget: int = 200000
+                                       ) -> ContactDeadlineOptimalResult:
+    """Planificación exacta con deadlines por tarea (AE-GND-001,
+    capa 83): cada tarea (id, satélite, bits, listo, deadline) solo
+    puede transferirse en segmentos que acaban ≤ deadline (None = sin
+    deadline); el relleno por tarea en una ordenación dada es el mismo
+    de `contact_schedule` con ese tope. Búsqueda branch-and-bound sobre
+    el orden de atención (≤ 14 tareas; `node_budget` acota los nodos:
+    si se excede, UNSUPPORTED —nunca se devuelve un subóptimo como
+    óptimo—) con objetivo lexicográfico (completadas antes de deadline,
+    bits totales) y desempate por tupla de ids."""
+    ctx = make_context()
+    parsed_w = []
+    seen_w = set()
+    for wid, station, sat, t0, t1, rate in windows:
+        for label, txt in (("ventana", wid), ("estación", station),
+                           ("satélite", sat)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        if wid in seen_w:
+            raise _fail(ControlStatus.INVALID, f"ventana duplicada: {wid}")
+        seen_w.add(wid)
+        start_v = _dec(t0, "inicio de ventana")
+        end_v = _dec(t1, "fin de ventana")
+        if end_v <= start_v:
+            raise _fail(ControlStatus.INVALID, "ventana con fin <= inicio")
+        parsed_w.append((wid, station, sat, start_v, end_v,
+                         _pos(rate, "tasa de ventana")))
+    parsed_w.sort(key=lambda w: (w[3], w[1], w[2], w[0]))
+    parsed_t = []
+    seen_t = set()
+    for tid, sat, volume, ready, deadline in tasks:
+        if not isinstance(tid, str) or not tid.strip() or tid in seen_t:
+            raise _fail(ControlStatus.INVALID, f"tarea duplicada o sin id: {tid!r}")
+        seen_t.add(tid)
+        if not isinstance(sat, str) or not sat.strip():
+            raise _fail(ControlStatus.INVALID, "satélite: texto no vacío")
+        vol = _nonneg(volume, "volumen de tarea")
+        rdy = _nonneg(ready, "instante listo de la tarea")
+        dl = None if deadline is None else _dec(deadline, "deadline")
+        if dl is not None and dl < rdy:
+            raise _fail(ControlStatus.INVALID, "deadline < instante listo")
+        parsed_t.append((tid, sat, vol, rdy, dl))
+    if len(parsed_t) > 14:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "óptimo exacto acotado a <= 14 tareas")
+    if isinstance(node_budget, bool) or not isinstance(node_budget, int) \
+            or node_budget < 1:
+        raise _fail(ControlStatus.INVALID, "node_budget: entero >= 1")
+    by_id = {t[0]: t for t in parsed_t}
+    input_ids = [t[0] for t in parsed_t]
+
+    def fill(task, station_free, sat_free, segments):
+        tid, sat, vol, rdy, dl = task
+        remaining = vol
+        finish = Decimal(0) if vol == 0 else None
+        for wid, station, wsat, t0, t1, rate in parsed_w:
+            if remaining <= 0:
+                break
+            if wsat != sat:
+                continue
+            start = max(t0, rdy, station_free.get(station, Decimal(0)),
+                        sat_free.get(sat, Decimal(0)))
+            limit = t1 if dl is None else min(t1, dl)
+            if start >= limit:
+                continue
+            cap = ctx.multiply(ctx.subtract(limit, start), rate)
+            xfer = min(remaining, cap)
+            end = ctx.add(start, ctx.divide(xfer, rate))
+            segments.append(ContactSegment(tid, wid, station, sat,
+                                           start, end, xfer))
+            station_free[station] = end
+            sat_free[sat] = end
+            remaining = ctx.subtract(remaining, xfer)
+            if remaining == 0:
+                finish = end
+        return finish, remaining
+
+    def build_result(segments, finishes, leftovers, total):
+        return ContactScheduleResult(
+            tuple(segments),
+            tuple((tid, finishes.get(tid)) for tid in input_ids),
+            tuple((tid, leftovers[tid]) for tid in input_ids
+                  if leftovers[tid] > 0),
+            total)
+
+    def evaluate(order):
+        station_free, sat_free, segments = {}, {}, []
+        finishes, leftovers = {}, {}
+        total = Decimal(0)
+        for tid in order:
+            fin, left = fill(by_id[tid], station_free, sat_free, segments)
+            finishes[tid] = fin
+            leftovers[tid] = left
+            total = ctx.add(total, ctx.subtract(by_id[tid][2], left))
+        completed = sum(1 for v in finishes.values() if v is not None)
+        return (completed, total), build_result(segments, finishes,
+                                                leftovers, total)
+
+    best_key, best_sched = evaluate(tuple(input_ids))
+    best_order = tuple(input_ids)
+    by_deadline = tuple(t[0] for t in sorted(
+        parsed_t, key=lambda t: (t[4] is None,
+                                 t[4] if t[4] is not None else t[3], t[0])))
+    for heuristic in (by_deadline,):
+        key_h, sched_h = evaluate(heuristic)
+        if key_h > best_key or (key_h == best_key and heuristic < best_order):
+            best_key, best_sched, best_order = key_h, sched_h, heuristic
+    vol_of = {t[0]: t[2] for t in parsed_t}
+    nodes = [0]
+
+    def dfs(prefix, remaining, station_free, sat_free, segments,
+            finishes, leftovers, total, completed):
+        nodes[0] += 1
+        if nodes[0] > node_budget:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "presupuesto de nodos B&B excedido")
+        nonlocal best_key, best_sched, best_order
+        comp_ub = completed + len(remaining)
+        bits_ub = total + sum((vol_of[tid] for tid in remaining), Decimal(0))
+        if comp_ub < best_key[0] or (comp_ub == best_key[0]
+                                     and bits_ub < best_key[1]):
+            return
+        if not remaining:
+            key = (completed, total)
+            if key > best_key or (key == best_key and prefix < best_order):
+                best_key = key
+                best_order = prefix
+                best_sched = build_result(list(segments), dict(finishes),
+                                          dict(leftovers), total)
+            return
+        for tid in list(remaining):
+            sf = dict(station_free)
+            pf = dict(sat_free)
+            segs = list(segments)
+            fin, left = fill(by_id[tid], sf, pf, segs)
+            fin2 = dict(finishes)
+            left2 = dict(leftovers)
+            fin2[tid] = fin
+            left2[tid] = left
+            dfs(prefix + (tid,), tuple(x for x in remaining if x != tid),
+                sf, pf, segs, fin2, left2,
+                ctx.add(total, ctx.subtract(vol_of[tid], left)),
+                completed + (1 if fin is not None else 0))
+
+    dfs((), tuple(input_ids), {}, {}, [], {}, {}, Decimal(0), 0)
+    return ContactDeadlineOptimalResult(best_sched, best_order, nodes[0])
+
 
 @dataclass(frozen=True)
 class DtnDelivery:

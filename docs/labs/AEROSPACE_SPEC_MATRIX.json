@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164806,
+      "bytes": 164817,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "5dea3b7d8b2eefc48325249c4d29314ae39deb38ad9e62fa9b8de05adf2037ca",
+      "sha256": "6bb9c892800f265b749621d565fcfe6abb705bafb75f226babbefdc20c41ad90",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14431,
+      "bytes": 14511,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "df11791d9bf4341ebbfffe2949b7a661092a2b0db333703522732e13292624d4",
+      "sha256": "e9319048b96f2fe62bf8356c70e10c829fcaac2794dc19d5639b243898c2bee2",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 83708,
+      "bytes": 84715,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "23e0618ebda6c24d98816f04f9eac20324534b616bae154ff7b77b30b372ab60",
+      "sha256": "5c6b52dea9923de96545651a6acd40d55f4abf5b4dc52829e42a9d434744f154",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114859,
+      "bytes": 114851,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "c18e01a7398831974a3cf7aa30f1672164a2f046a98c11c9c6c3ec171114e57d",
+      "sha256": "aac16b3a1dba83c53ae7e2d7db8d52338fadef6c7df714b18a6463835b6b8635",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -412,12 +412,13 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) y `contact_schedule_optimal` exacto por permutaciones ≤8 tareas (capa 82); deadlines/>8 tareas: no",
+      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) y `contact_schedule_optimal` exacto por permutaciones ≤8 tareas (capa 82); `contact_schedule_deadlines_optimal` B&B con deadlines por tarea ≤14 tareas (capa 83); >14 tareas: no",
       "evidence_paths": [],
       "evidence_refs": [
         "ground.py",
         "contact_schedule",
-        "contact_schedule_optimal"
+        "contact_schedule_optimal",
+        "contact_schedule_deadlines_optimal"
       ],
       "req_id": "AE-GND-001",
       "status": "IMPLEMENTADO (básico)",
