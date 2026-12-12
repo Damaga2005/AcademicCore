@@ -504,6 +504,13 @@ def test_panel_pat_dynamics(panel):
     assert r is not None and r.steps == 4000
     assert 0.0002 < float(r.steady_amplitude_rad) < 0.002  # con ruido de sensor retenido
 
+def test_panel_pat_fading(panel):
+    panel.select_solver("pat_fading")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.weak_regime
+    assert abs(float(r.total_attenuation_db) - 2.4708) < 0.01
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

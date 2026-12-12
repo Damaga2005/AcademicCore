@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: fading atmosférico Rytov (96ª capa)
+
+- `optical_atmospheric_fading`: extinción + turbulencia Rytov de onda plana declarada con promediado de apertura y margen por disponibilidad (oráculos manuales exactos; cero y régimen fuerte verificados). Cierra el fading de AE-OPT-001 en alcance modelo declarado. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: dinámica temporal del lazo PAT (95ª capa)
 
 - `optical_pat_tracking_dynamics`: lazo de primer orden frente a perturbaciones sinusoidales (transferencia analítica y decaimiento DC verificados). Cierra la dinámica temporal de AE-OPT-001; fading atmosférico: no. Solver pat_dynamics en la UI. Puertas sin cambios (14 + 51).
