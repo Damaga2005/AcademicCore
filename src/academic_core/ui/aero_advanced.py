@@ -2255,6 +2255,28 @@ def _eccentric_anomaly_rate_deg_s(track_units, radii_m, sample_step_s):
     d = (e1 - e0 + 540.0) % 360.0 - 180.0
     return d / sample_step_s
 
+
+
+def _argument_of_latitude_rate_deg_s(track_units, sample_step_s):
+    """Tasa del argumento de latitud (°/s) por diferencia finita
+    entre las dos primeras muestras, con la base nodal fija de la
+    trayectoria completa y wrap a [−180, 180) en la diferencia.
+    None sin dos muestras, sin base nodal o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2):
+        return None
+    basis = _node_basis(track_units)
+    if basis is None:
+        return None
+    node, e2 = basis
+
+    def u_of(u):
+        return math.degrees(math.atan2(_angular_cos(u, e2),
+                                       _angular_cos(u, node))) % 360.0
+
+    d = (u_of(track_units[1]) - u_of(track_units[0]) + 540.0) % 360.0 - 180.0
+    return d / sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2751,6 +2773,9 @@ class _GlobeWidget(QWidget):
                 _er = _eccentric_anomaly_rate_deg_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
                 if _er is not None:
                     _summary = _summary + (f"Tasa E: {_er:.4f} °/s",)
+            _urat = _argument_of_latitude_rate_deg_s(self.track_points, getattr(self, "_track_step_s", None))
+            if _urat is not None:
+                _summary = _summary + (f"Tasa u: {_urat:.4f} °/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

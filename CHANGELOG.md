@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasa del argumento de latitud en el globo (159ª capa)
+
+- Tasa del argumento de latitud por diferencia finita con base nodal fija en el resumen del Workbench (helper puro verificado sobre sintéticos exactos incluido el wrap nodal y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 360 tareas (158ª capa)
 
 - El óptimo exacto con deadlines sube de 340 a 360 tareas con las cotas/memoización vigentes (estructurado de 360 en 64981 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
