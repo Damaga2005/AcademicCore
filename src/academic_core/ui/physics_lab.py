@@ -538,28 +538,42 @@ class LienzoRedCristalina(QWidget):
         self.fijar_estructura("fcc")
 
     @classmethod
-    def _posiciones(cls, tipo: str) -> list[tuple[float, float, float]]:
+    def _posiciones(cls, tipo: str, celdas: int = 1) -> list[tuple[float, float, float]]:
         esquinas = [(x, y, z) for x in (0.0, 1.0) for y in (0.0, 1.0) for z in (0.0, 1.0)]
-        if tipo == "sc":
-            return esquinas
         caras = [(0.5, 0.5, 0.0), (0.5, 0.0, 0.5), (0.0, 0.5, 0.5),
                  (0.5, 0.5, 1.0), (0.5, 1.0, 0.5), (1.0, 0.5, 0.5)]
-        if tipo == "bcc":
-            return esquinas + [(0.5, 0.5, 0.5)]
-        fcc = esquinas + caras
-        if tipo == "fcc":
-            return fcc
-        desplazadas = [tuple((c + 0.25) % 1.0 for c in p) for p in fcc]
-        vistos: dict[tuple[float, float, float], None] = {}
-        for p in fcc + desplazadas:
-            vistos[p] = None
-        return list(vistos)
+        if tipo == "sc":
+            base = esquinas
+        elif tipo == "bcc":
+            base = esquinas + [(0.5, 0.5, 0.5)]
+        else:
+            fcc = esquinas + caras
+            if tipo == "fcc":
+                base = fcc
+            else:
+                desplazadas = [tuple((c + 0.25) % 1.0 for c in p) for p in fcc]
+                vistos: dict[tuple[float, float, float], None] = {}
+                for p in fcc + desplazadas:
+                    vistos[p] = None
+                base = list(vistos)
+        if celdas == 1:
+            return base
+        extendidas: dict[tuple[float, float, float], None] = {}
+        for ix in range(celdas):
+            for iy in range(celdas):
+                for iz in range(celdas):
+                    for (x, y, z) in base:
+                        extendidas[(x + ix, y + iy, z + iz)] = None
+        return list(extendidas)
 
-    def fijar_estructura(self, tipo: str) -> None:
+    def fijar_estructura(self, tipo: str, celdas: int = 1) -> None:
         if tipo not in ("sc", "bcc", "fcc", "diamante"):
             raise ValueError(f"estructura no soportada: {tipo!r} (sc, bcc, fcc, diamante)")
+        if isinstance(celdas, bool) or int(celdas) != celdas or not (1 <= int(celdas) <= 4):
+            raise ValueError(f"celdas debe ser un entero en [1, 4], llegó {celdas!r}")
         self.estructura = tipo
-        self.atomos = self._posiciones(tipo)
+        self.celdas = int(celdas)
+        self.atomos = self._posiciones(tipo, int(celdas))
         distancias = sorted(
             math.dist(self.atomos[i], self.atomos[j])
             for i in range(len(self.atomos)) for j in range(i + 1, len(self.atomos)))
@@ -573,11 +587,13 @@ class LienzoRedCristalina(QWidget):
         from PySide6.QtGui import QColor as _QC
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
+        rango = max([max(p) for p in self.atomos] + [1.0])
         escala = min(ancho, alto) * 0.62
+        divisor = rango * 1.45
         OX, OY = ancho * 0.32, alto * 0.72
         def proy(p):
-            return (OX + (p[0] + 0.45 * p[2]) * escala / 1.45,
-                    OY + (-p[1] + 0.45 * p[2]) * escala / 1.45)
+            return (OX + (p[0] + 0.45 * p[2]) * escala / divisor,
+                    OY + (-p[1] + 0.45 * p[2]) * escala / divisor)
         pintor.setPen(QPen(Qt.GlobalColor.black))
         pintor.drawText(8, 20, f"Red {self.estructura}: {len(self.atomos)} átomos en la celda")
         pintor.setPen(QPen(Qt.GlobalColor.gray))
@@ -772,6 +788,76 @@ class LienzoCircuitoSimple(QWidget):
                     pintor.drawEllipse(int(bx) - 5, int(by) - 5, 10, 10)
             pintor.drawText(int(cx + px * 14) - 8, int(cy + py * 14) - 4,
                             f"{etiqueta} {valor:g}")
+        pintor.end()
+
+
+class LienzoExperimento(QWidget):
+    """Esquema de montaje experimental lineal (§9.15.3).
+
+    Elementos del banco (fuente, muestra, detector, lente, pantalla,
+    sensor) suministrados en orden y dibujados sobre la línea del banco
+    con glifos vectoriales declarados y su etiqueta. Es un esquema de
+    disposición, no un modelo óptico/electrónico del montaje.
+    """
+
+    TIPOS = ("fuente", "muestra", "detector", "lente", "pantalla", "sensor")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.elementos: list[tuple[str, str]] = []
+        self.setMinimumSize(360, 220)
+        self.setAccessibleName("Esquema de experimento editable")
+
+    def anadir_elemento(self, tipo: str, etiqueta: str) -> None:
+        if tipo not in self.TIPOS:
+            raise ValueError(
+                f"tipo de elemento no soportado: {tipo!r} (válidos: {', '.join(self.TIPOS)})")
+        self.elementos.append((tipo, str(etiqueta)))
+        self.update()
+
+    def eliminar_elemento(self, indice: int) -> None:
+        del self.elementos[indice]
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        banco_y = int(alto * 0.68)
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.drawLine(16, banco_y, ancho - 16, banco_y)
+        for x_band in range(24, ancho - 16, 28):
+            pintor.drawLine(x_band, banco_y, x_band - 8, banco_y + 10)
+        if not self.elementos:
+            pintor.drawText(20, 28, "sin elementos: añade el primero del banco")
+            pintor.end()
+            return
+        n = len(self.elementos)
+        for i, (tipo, etiqueta) in enumerate(self.elementos):
+            cx = 40 + (ancho - 80) * (i + 0.5) / n
+            if tipo == "fuente":
+                pintor.drawEllipse(int(cx) - 13, banco_y - 34, 26, 26)
+                for dx, dy in ((-9, -12), (0, -16), (9, -12)):
+                    pintor.drawLine(int(cx), banco_y - 16, int(cx + dx), banco_y - 16 + dy)
+            elif tipo == "muestra":
+                pintor.drawRect(int(cx) - 14, banco_y - 34, 28, 34)
+            elif tipo == "detector":
+                pintor.drawRect(int(cx) - 15, banco_y - 26, 30, 26)
+                pintor.drawLine(int(cx) - 15, banco_y - 26, int(cx) + 15, banco_y - 26)
+            elif tipo == "lente":
+                pintor.drawLine(int(cx), banco_y - 44, int(cx), banco_y)
+                for sgn in (1, -1):
+                    pintor.drawLine(int(cx), banco_y + sgn * 44, int(cx) - 6, banco_y + sgn * 34)
+                    pintor.drawLine(int(cx), banco_y + sgn * 44, int(cx) + 6, banco_y + sgn * 34)
+            elif tipo == "pantalla":
+                pintor.drawLine(int(cx), banco_y - 48, int(cx), banco_y)
+                pintor.drawLine(int(cx) - 8, banco_y - 48, int(cx) + 8, banco_y - 48)
+            else:  # sensor
+                pintor.drawRect(int(cx) - 12, banco_y - 22, 24, 22)
+                pintor.drawEllipse(int(cx) - 3, banco_y - 16, 6, 6)
+            pintor.drawText(int(cx) - 18, banco_y + 22, etiqueta)
+            if i + 1 < n:
+                x_sig = 40 + (ancho - 80) * (i + 1.5) / n
+                pintor.drawLine(int(cx) + 16, banco_y - 14, int(x_sig) - 16, banco_y - 14)
         pintor.end()
 
 
@@ -1131,6 +1217,13 @@ class PhysicsLabPanel(QWidget):
         self.combo_estructura_cristal.setCurrentText("fcc")
         self.combo_estructura_cristal.currentTextChanged.connect(self._cambiar_estructura_cristal)
         fila_cristal.addWidget(self.combo_estructura_cristal)
+        fila_cristal.addWidget(QLabel("Celdas/eje:"))
+        self.spin_celdas_cristal = QDoubleSpinBox()
+        self.spin_celdas_cristal.setRange(1.0, 4.0)
+        self.spin_celdas_cristal.setDecimals(0)
+        self.spin_celdas_cristal.setValue(1.0)
+        self.spin_celdas_cristal.valueChanged.connect(self._cambiar_estructura_cristal)
+        fila_cristal.addWidget(self.spin_celdas_cristal)
         fila_cristal.addStretch(1)
         self.lbl_cristal_desc = QLabel(
             "Celda convencional cúbica; enlaces = vecinos más próximos (declarado).")
@@ -1204,6 +1297,35 @@ class PhysicsLabPanel(QWidget):
         lay_circuito.addWidget(self.lienzo_circuito, 1)
         lay_circuito.addWidget(self.lbl_circuito_desc)
         self.pestañas_resultados.addTab(widget_circuito, "Circuito")
+        # Esquema de experimento (§9.15.3): banco lineal de elementos.
+        widget_exp = QWidget()
+        lay_exp = QVBoxLayout(widget_exp)
+        fila_exp_ui = QHBoxLayout()
+        fila_exp_ui.addWidget(QLabel("Elemento:"))
+        self.combo_tipo_experimento = QComboBox()
+        self.combo_tipo_experimento.addItems(LienzoExperimento.TIPOS)
+        fila_exp_ui.addWidget(self.combo_tipo_experimento)
+        fila_exp_ui.addWidget(QLabel("Etiqueta:"))
+        self.edit_etiqueta_experimento = QLineEdit("Láser")
+        fila_exp_ui.addWidget(self.edit_etiqueta_experimento)
+        self.btn_anadir_elemento_exp = QPushButton("Añadir al banco")
+        self.btn_anadir_elemento_exp.clicked.connect(self._anadir_elemento_exp_ui)
+        self.btn_eliminar_elemento_exp = QPushButton("Eliminar del banco")
+        self.btn_eliminar_elemento_exp.clicked.connect(self._eliminar_elemento_exp_ui)
+        fila_exp_ui.addWidget(self.btn_anadir_elemento_exp)
+        fila_exp_ui.addWidget(self.btn_eliminar_elemento_exp)
+        self.lienzo_experimento = LienzoExperimento()
+        self.lista_experimento = QListWidget()
+        self.lista_experimento.setMaximumHeight(84)
+        lay_exp.addLayout(fila_exp_ui)
+        lay_exp.addWidget(self.lista_experimento)
+        lay_exp.addWidget(self.lienzo_experimento, 1)
+        self.pestañas_resultados.addTab(widget_exp, "Experimento")
+        self.lienzo_experimento.anadir_elemento("fuente", "Láser")
+        self.lienzo_experimento.anadir_elemento("muestra", "Muestra")
+        self.lienzo_experimento.anadir_elemento("detector", "Detector")
+        for _tipo, _etq in self.lienzo_experimento.elementos:
+            self.lista_experimento.addItem(f"{_tipo}: {_etq}")
         self.combo_tipo_circuito.setCurrentText("fuente")
         self.spin_valor_circuito.setValue(9.0)
         self.edit_etiqueta_circuito.setText("V1")
@@ -1750,8 +1872,10 @@ class PhysicsLabPanel(QWidget):
         except ValueError:
             return  # selección inválida (p. ej. mismo nivel): sin cambios
     # -- Diagramas §9.15.3: cristal y rayos --
-    def _cambiar_estructura_cristal(self, texto: str) -> None:
-        self.lienzo_cristal.fijar_estructura(texto)
+    def _cambiar_estructura_cristal(self, *_args) -> None:
+        self.lienzo_cristal.fijar_estructura(
+            self.combo_estructura_cristal.currentText(),
+            int(self.spin_celdas_cristal.value()))
 
     def _actualizar_rayos(self, *_args) -> None:
         try:
@@ -1805,3 +1929,16 @@ class PhysicsLabPanel(QWidget):
         if fila >= 0:
             self.tabla_circuito.removeRow(fila)
         self._actualizar_circuito()
+    # -- Esquema de experimento (§9.15.3) --
+    def _anadir_elemento_exp_ui(self) -> None:
+        tipo = self.combo_tipo_experimento.currentText()
+        etiqueta = self.edit_etiqueta_experimento.text().strip() or tipo
+        self.lienzo_experimento.anadir_elemento(tipo, etiqueta)
+        self.lista_experimento.addItem(f"{tipo}: {etiqueta}")
+
+    def _eliminar_elemento_exp_ui(self) -> None:
+        fila = self.lista_experimento.currentRow()
+        if fila < 0:
+            return
+        self.lista_experimento.takeItem(fila)
+        self.lienzo_experimento.eliminar_elemento(fila)

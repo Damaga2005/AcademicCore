@@ -14,7 +14,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 | Bloque | Estado | Evidencia (resumen) | Hueco / límite declarado |
 |---|---|---|---|
-| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs, inventario PHY) | **Cubierto** | 279 operaciones registradas; `audita_laboratorio_fisica()` 279/279; suite de física 60 ficheros / 889 tests, exit 0 en local (sin CI) | — |
+| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs, inventario PHY) | **Cubierto** | 279 operaciones registradas; `audita_laboratorio_fisica()` 279/279; suite de física 61 ficheros / 893 tests, exit 0 en local (sin CI) | — |
 | Cobertura fundamental por áreas (§9.4–§9.12): mecánica, electromagnetismo, termodinámica, ondas, óptica, fluidos… | **Cubierto o Parcial** (matriz re-auditada el 2026-12-11 contra el registro: 25 Cubierto, 2 Cubierto-Parcial, 1 Parcial-Cubierto, 8 Parcial de 36 filas) | Operaciones con doble camino y sello por familia; detalle fila a fila en la matriz | Ver filas parciales siguientes |
 | Materiales y semiconductores (§9.10.2/§9.30–§9.31): cristalografía, difusión, vacantes, palanca, bandas/DOS, transporte, uniones | **Parcial** | Catálogo canónico Si/Ge/GaAs + oleada 5 (`materiales_avanzados.py`) | Magnetismo de sólidos/histéresis microscópica: hueco. GaN: **excluido** (sin conjunto Nc/Nv/ni/Varshni con fuente) |
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial** | Pozo/túnel, niveles hidrogenoides (Rydberg), conservación relativista | Operadores/degeneración formales y oscilador cuántico: hueco. Espectros moleculares: hueco |
@@ -2461,7 +2461,7 @@ La oleada 2 de §9.24 (cerrar lagunas de cobertura fundamental reutilizando el n
 | `semiconductor_canonico` | PHY-MAT-001 | Eg Varshni, Nc/Nv/ni y portadores desde el catálogo canónico de materiales | Ley de acción de masas n·p = ni² (+ contraste con ni de libro) |
 | `banda_parabolica_dos` | PHY-SEM-001 | E(k), velocidad de grupo y DOS de banda parabólica isótropa | v_g por derivada centrada de E(k) |
 
-Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 60 ficheros, 889 tests recogidos; `audita_laboratorio_fisica()` 279/279.
+Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 61 ficheros, 893 tests recogidos; `audita_laboratorio_fisica()` 279/279.
 
 **Ampliación misma oleada (estado sólido y fotónica EAFO):** 7 operaciones más en `physics/estado_solido.py` y `physics/fotonica.py` (registro: 211) — `transporte_semiconductor_canonico` (PHY-SEM-004), `union_pn_canonica` (PHY-DEV-001), `heterounion_bandas` (PHY-SEM-005), `recombinacion_srh` (PHY-SEM-004), `contacto_metal_semiconductor` (PHY-SEM-005), `fibra_dispersion_modal` (PHY-PHO-002) y `enlace_optico_modulado` (PHY-PHO-001) — reutilizando portadores canónicos y el catálogo de materiales. La matriz de huecos §9.4–§9.12 contra `MAPA_PHY` vive en `docs/labs/PHYSICS_GAP_MATRIX.md`: las filas de mecánica/EM/ondas/óptica que siguen Parcial/Hueco (equilibrio general, tensor/precesión, hidrostática de superficies, Darcy, Poisson, destrucción de exergía, ciclos Diesel/Brayton, NTU, dispersión en viga, potencia acústica, instrumentos ópticos, superconductor) quedan planificadas con nombre de operación y se cierran en la siguiente tanda; no se dan por cerradas en esta oleada.
 
@@ -2738,7 +2738,7 @@ Sin operaciones nuevas (279). Quedan de §9.15.3 los diagramas de rayos y redes 
 | `LienzoRedCristalina` | «Cristal» | Celda convencional cúbica (sc 8, bcc 9, fcc 14, diamante 18 posiciones fraccionarias) en proyección de gabinete declarada, con enlaces a vecinos más próximos (distancia mínima ×1,01). Selector de estructura validado |
 | `LienzoRayosOptica` | «Rayos» | Lente delgada desde s, f (signo) y altura suministrados: imagen por 1/s+1/s′=1/f, rayos paralelo→foco, central y focal→paralelo dibujados; si s=f se declara «sin imagen» en vez de dibujar el infinito |
 
-Sin operaciones nuevas (279). Oráculos: conteos atómicos por celda convencional, imagen convergente (s=30 cm, f=10 cm → s′=15 cm, aumento −0,5), divergente virtual y caso s=f sin imagen. Con esto quedan implementados los tipos de diagrama de §9.15.3 trabajados en esta serie (DCL, secciones, niveles, cristal, rayos); fuera quedan otros tipos del apartado (circuitos con enlace a CircuitsLab, esquemas de experimentos/instrumentos, redes cristalinas periódicas extendidas más allá de la celda).
+Sin operaciones nuevas (279). Oráculos: conteos atómicos por celda convencional, imagen convergente (s=30 cm, f=10 cm → s′=15 cm, aumento −0,5), divergente virtual y caso s=f sin imagen. Con esto quedan implementados los tipos de diagrama de §9.15.3 trabajados en esta serie (DCL, secciones, niveles, cristal, rayos); fuera quedan otros tipos del apartado (circuitos con enlace a CircuitsLab, esquemas de experimentos/instrumentos detallados y redes extendidas más allá de superceldas, redes cristalinas periódicas extendidas más allá de la celda).
 
 # 9.75 Matriz de validación externa ampliada a 26 casos (rama `física`, 2026-12-11)
 
@@ -2821,4 +2821,13 @@ Matriz resultante: **46 en alcance (40 oficiales, 2 analíticos, 4 experimentale
 # 9.81 Diagrama de circuito sencillo editable (rama `física`, 2026-12-11)
 
 `LienzoCircuitoSimple` + pestaña «Circuito»: componentes (resistencia, fuente, condensador, bobina) suministrados en tabla Tipo/Valor/Etiqueta y dibujados en orden sobre el lazo rectangular, con símbolos vectoriales declarados (zigzag, placas larga/corta, doble placa y arcos). Validación en el widget (tipo conocido, valor finito); filas inválidas en la tabla se omiten del dibujo sin inventar valores. Es un esquema de dibujo: el análisis eléctrico detallado vive en CircuitsLab, citado como enlace documental sin acoplamiento de código en este corte. Sin operaciones nuevas (279). Verificado por render de los cuatro símbolos y edición completa desde el panel (preset fuente 9 V + resistencia de 100 Ω).
+
+# 9.82 Diagrama de experimento y redes extendidas (rama `física`, 2026-12-11)
+
+| Pieza | Entrega |
+|---|---|
+| `LienzoExperimento` + pestaña «Experimento» | Banco lineal editable (fuente, muestra, detector, lente, pantalla, sensor) con glifos vectoriales declarados sobre la línea del banco y lista sincronizada; preset láser→muestra→detector. Esquema de disposición, no modelo del montaje |
+| Superceldas cristalinas | `LienzoRedCristalina.fijar_estructura(tipo, celdas=1..4)`: réplica N×N×N de la celda convencional sin duplicados en las fronteras, enlaces a vecinos más próximos y pintado reescalado al rango (spin «Celdas/eje» en la pestaña Cristal) |
+
+Sin operaciones nuevas (279). Verificado: conteo independiente del conjunto FCC 2×2×2 por enumeración en el test, validación de tipos/índices en ambos widgets y edición completa desde el panel. Quedan de §9.15.3 los esquemas de circuitos con enlace efectivo a CircuitsLab, los esquemas de experimentos/instrumentos detallados y las redes más allá de 4×4×4.
 
