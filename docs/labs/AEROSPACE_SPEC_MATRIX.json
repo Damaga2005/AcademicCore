@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164739,
+      "bytes": 164806,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "53f723a3226b20d8d237c9cf3d29c131b539abcdd3ef98f6e54052b8f4a52875",
+      "sha256": "5dea3b7d8b2eefc48325249c4d29314ae39deb38ad9e62fa9b8de05adf2037ca",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14330,
+      "bytes": 14431,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "933675fed345efb861ffc96321248da7d843e9dd2f90c5afe746c5b2f64d1ac5",
+      "sha256": "df11791d9bf4341ebbfffe2949b7a661092a2b0db333703522732e13292624d4",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 82839,
+      "bytes": 83708,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "9b54976309192f28cf9c8314a574b1546d15d057ecdd7e913938e19dd4a89e1d",
+      "sha256": "23e0618ebda6c24d98816f04f9eac20324534b616bae154ff7b77b30b372ab60",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114858,
+      "bytes": 114859,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "182ba34603a0bbc85314317c4ea7cc0bc84381158c05bdd02e918e3d197cabd5",
+      "sha256": "c18e01a7398831974a3cf7aa30f1672164a2f046a98c11c9c6c3ec171114e57d",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -412,11 +412,12 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57)",
+      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) y `contact_schedule_optimal` exacto por permutaciones ≤8 tareas (capa 82); deadlines/>8 tareas: no",
       "evidence_paths": [],
       "evidence_refs": [
         "ground.py",
-        "contact_schedule"
+        "contact_schedule",
+        "contact_schedule_optimal"
       ],
       "req_id": "AE-GND-001",
       "status": "IMPLEMENTADO (básico)",
