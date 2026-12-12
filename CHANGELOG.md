@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 60 tareas (116ª capa)
+
+- El óptimo exacto con deadlines sube de 40 a 60 tareas con las cotas/memoización vigentes (estructurado de 56 en 1597 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: crepúsculo y rumbo en el globo (115ª capa)
 
 - Banda crepuscular a −6° (helper de círculo de elevación solar; terminador refactorizado sin cambio) y flecha de rumbo en la cabeza (tangente pura verificada). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
