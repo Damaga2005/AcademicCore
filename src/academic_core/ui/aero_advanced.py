@@ -1957,6 +1957,34 @@ def _time_since_apogee_s(track_units, radii_m, sample_step_s):
         return None
     return ((mean_anom - 180.0) % 360.0) / 360.0 * period
 
+
+
+def _flight_path_angle_deg(track_units, radii_m):
+    """Ángulo de vuelo por cuerda (grados) de la primera muestra:
+    asin((v·u0)/|v|) con v=p1−p0 la cuerda del primer intervalo.
+    Es la dirección media del intervalo (en circular constante
+    vale −Δ/2, no la instantánea 0); None sin dos muestras
+    alineadas o con cuerda nula."""
+    if len(track_units) < 2 or len(radii_m) < 2:
+        return None
+    p0 = [track_units[0][i] * radii_m[0] for i in range(3)]
+    p1 = [track_units[1][i] * radii_m[1] for i in range(3)]
+    v = [p1[i] - p0[i] for i in range(3)]
+    norm = math.sqrt(sum(x * x for x in v))
+    if norm <= 0:
+        return None
+    d = sum(v[i] * track_units[0][i] for i in range(3)) / norm
+    return math.degrees(math.asin(max(-1.0, min(1.0, d))))
+
+
+def _subsolar_label(sun_dir):
+    """Lat/lon del punto subsolar (dirección solar normalizada);
+    None con Sol nulo."""
+    norm = math.sqrt(sum(v * v for v in sun_dir))
+    if norm <= 0:
+        return None
+    return _subpoint_label(tuple(v / norm for v in sun_dir))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2390,6 +2418,12 @@ class _GlobeWidget(QWidget):
                 _tsap = _time_since_apogee_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
                 if _tsap is not None:
                     _summary = _summary + (f"Desde apogeo: {_tsap:.0f} s",)
+            _fpa = _flight_path_angle_deg(self.track_points, self._track_radii)
+            if _fpa is not None:
+                _summary = _summary + (f"Ángulo vuelo: {_fpa:+.1f}°",)
+            _subsol = _subsolar_label(self._sun_dir)
+            if _subsol is not None:
+                _summary = _summary + (f"Subsolar: {_subsol}",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
