@@ -49,6 +49,37 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-UI-001 | Parcial con hueco concreto | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52); workbench 3D comp… |
 | AE-REP-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe reproducible por modelo, capa 42) + docs con SHA256 de la capa 41 |
 
+### Qué falta para que un «básico» sea completo/profesional (capa 72)
+
+«Básico» no es un sello que se quite documentando: significa *motor integrado con el alcance declarado en su fila*. Cada fila de abajo nombra el hueco concreto que separa ese básico de completo, tal como está escrito en `AEROSPACE_SPEC_RECONCILIACION.md` (cláusulas «…: no» o alcance acotado de la evidencia); donde la fila no nombra hueco, se dice así y el salto pendiente es de evidencia, no de función.
+
+| Requisito (básico) | Falta para completo/profesional | Base en la reconciliación |
+|---|---|---|
+| AE-SYS-001 | Workbench de UI completo e integrado (hoy su UI es AE-UI-001, PARCIAL) | «el Workbench de UI es AE-UI-001» |
+| AE-SYS-003 | Presupuestos finos integrados en el rollup (hoy viven en los módulos por subsistema) | «presupuestos finos por subsistema en sus módulos» |
+| AE-SYS-004 | Procedencia en un único registro (hoy: matriz SHA256 + SHA de papers GATE en sus docs) | fila AE-SYS-004 |
+| AE-ORB-005 | Sin hueco «: no» nombrado; alcance actual: desplazamiento B-plane de un encuentro, Δv de norma mínima con verificación no lineal | fila AE-ORB-005 (capa 59) |
+| AE-LCH-002 | Dispersión Monte Carlo del ascenso | «dispersión Monte Carlo: no» |
+| AE-PRO-001 | Tablas oficiales embebidas con procedencia (hoy NASA-7 como dato); cerrar AS-14b/AS-15 desde el enunciado | «tablas oficiales embebidas: no» |
+| AE-PRO-002 | Optimización de trayectorias (hoy Edelbaum + espiral tangencial RK4) | «optimización de trayectorias: no» |
+| AE-GNC-001 | Camino Decimal y segunda vía validada (hoy float declarado) | «(float declarado, capa 42)» |
+| AE-GNC-002 | Sin hueco «: no» nombrado (PD saturado + MEKF con sesgo/ruido ya están); salto pendiente: evidencia oficial | fila AE-GNC-002 |
+| AE-STR-001 | Sin hueco «: no» nombrado; alcance FEM de viga (modos propios, pandeo por autovalores, cargas) | fila AE-STR-001 |
+| AE-STR-002 | Biblioteca de materiales con procedencia (hoy E/ν como datos del llamante) | «materiales como datos E/ν» |
+| AE-EPS-001 | Sin hueco «: no» nombrado; perfil SOC por órbita + red de distribución con arnés I²R según fila | fila AE-EPS-001 |
+| AE-THM-001 | Térmica más allá de red nodal + FEM térmica 1D (hoy 1D declarado) | «FEM térmica 1D» |
+| AE-ENV-001 | Coeficientes AP8/AE8 embebidos desde fuente oficial (hoy tablas suministradas por el llamante) | «coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49» |
+| AE-TEL-001 | Sin hueco funcional «: no» nombrado (incluye cadena regenerativa E2E); falta evidencia oficial E2E (EN-05 sigue pendiente) | fila AE-TEL-001 |
+| AE-TEL-003 | Resto de estándares ACM más allá de DVB-S2X (ETSI TR 102 376-2) | «resto de estándares: no» |
+| AE-OPT-001 | Lazo PAT fino cerrado (hoy presupuesto FSOC + adquisición por barrido) | «lazo PAT fino: no» |
+| AE-GNSS-001 | INS 3D completo (hoy Kalman 1D [posición, velocidad, sesgo]) | «INS 3D completo: no» |
+| AE-NET-001 | QoS y prioridades en DTN (hoy store-and-forward con TTL) | «QoS/prioridades: no» |
+| AE-GND-001 | Planificación de contactos más allá del greedy (hoy greedy sin solapes) | «planificador greedy» |
+| AE-OPS-001 | Sin hueco «: no» nombrado; su límite sistémico es AE-SIM-001 (co-simulación general externa, PARCIAL) | filas AE-OPS-001/AE-SIM-001 |
+| AE-REL-001 | Sin hueco «: no» nombrado; alcance: serie/paralelo, árbol de fallos con cortes mínimos y FMEA tabular RPN | fila AE-REL-001 |
+| AE-REP-001 | Informe desde la misión completa (hoy informe reproducible por MissionModel) | «informe reproducible por modelo» |
+
+Requisitos transversales para hablar de «completo/profesional» en cualquier fila: **(1) evidencia oficial** — un caso de regla 11 por ítem (los 65 pendientes siguen sin par enunciado+clave de alcance exacto; ORÁCULO no es oficial); **(2) precisión** — camino `Decimal` donde hoy hay float declarado (ESTADO §5, «Precisión»); **(3) datos con procedencia embebida** — tablas, coeficientes y mapas versionados en el repo en vez de datos del llamante o caché local (mapas UIT, ESTADO §5); **(4) verificación continua** — CI verde (hoy los jobs no arrancan por billing de la cuenta; la verificación es local dirigida). Ningún básico cambia de estado por esta página: cambia cerrando su hueco, con tests, y regenerando reconciliación y matriz.
 ### Excluido o sin fuente (no «implementado»: falta la pieza o la fuente, y se dice cuál)
 
 | Pieza | Situación | Qué falta exactamente |
