@@ -868,6 +868,52 @@ def test_globe_beta_raan_y_alcance(panel):
                               w._track_radii[0])
     assert rango >= (w._track_radii[0] - 6371000.0) / 1000.0 - 1e-9
 
+def test_globe_perigeo_omega_nu(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _argument_of_latitude,
+        _perigee_angles_deg,
+    )
+
+    inc = math.radians(51.6)
+    e1 = (1.0, 0.0, 0.0)
+    e2 = (0.0, math.cos(inc), math.sin(inc))
+
+    def dirang(phi_deg):
+        phi = math.radians(phi_deg)
+        return tuple(math.cos(phi) * e1[i] + math.sin(phi) * e2[i]
+                     for i in range(3))
+
+    def build(thetas):
+        tr = [dirang(30.0 + t) for t in thetas]
+        ra = [9000000.0 * (1 - 0.2 ** 2)
+              / (1 + 0.2 * math.cos(math.radians(t))) for t in thetas]
+        return tr, ra
+
+    def residuo(omega, nu, u):
+        d = (omega + nu - u) % 360.0
+        return min(d, 360.0 - d)
+
+    tr, ra = build(list(range(-180, 171, 10)))
+    omega, nu = _perigee_angles_deg(tr, ra)
+    assert omega == pytest.approx(30.0, abs=1e-9)
+    assert nu == pytest.approx(180.0, abs=1e-9)
+    assert residuo(omega, nu, _argument_of_latitude(tr)) < 1e-9
+    tr2, ra2 = build(list(range(0, 361, 10)))
+    omega2, nu2 = _perigee_angles_deg(tr2, ra2)
+    assert omega2 == pytest.approx(30.0, abs=1e-9)
+    assert min(nu2, 360.0 - nu2) < 1e-6
+    assert residuo(omega2, nu2, _argument_of_latitude(tr2)) < 1e-9
+    assert _perigee_angles_deg([(1.0, 0.0, 0.0)], [7000000.0]) is None
+    assert _perigee_angles_deg(tr, ra[:3]) is None
+    w = _GlobeWidget()
+    pa = _perigee_angles_deg(w.track_points, w._track_radii)
+    assert pa is not None
+    assert residuo(pa[0], pa[1],
+                   _argument_of_latitude(w.track_points)) < 1e-3
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
