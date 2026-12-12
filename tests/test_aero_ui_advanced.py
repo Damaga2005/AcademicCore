@@ -294,6 +294,14 @@ def test_panel_launch_mc(panel):
     assert r is not None and r.liftoff_count == 120
     assert r.apogee_std_m > 0
 
+def test_panel_pat_fine(panel):
+    panel.select_solver("pat_fine")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None
+    assert float(r.closed_loss_db) < float(r.open_result.loss_db)
+    assert float(r.improvement_db) > 0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -621,6 +621,17 @@ _SOLVERS = (
         _p("uncertainty_cone_radius_rad", "Radio cono incertidumbre", "0.01", "rad"),
         _p("dwell_time_s", "Dwell por posición", "0.1", "s"),
         _p("overlap_factor", "Factor de solape", "1"))),
+    _Solver("pat_fine", "PAT fino (lazo de seguimiento)", SC,
+            "optical_pat_fine_tracking", (
+        _p("beamwidth_3db_rad", "Anchura 3dB del haz", "0.002", "rad"),
+        _p("pointing_bias_rad", "Sesgo de apuntamiento", "0.0005", "rad"),
+        _p("pointing_jitter_rss_rad", "Jitter RSS", "0.0005", "rad"),
+        _p("uncertainty_cone_radius_rad", "Radio cono incertidumbre", "0.01", "rad"),
+        _p("dwell_time_s", "Dwell por posición", "0.1", "s"),
+        _p("overlap_factor", "Factor de solape", "1"),
+        _p("loop_gain", "Ganancia de lazo K", "9"),
+        _p("sensor_noise_rss_rad", "Ruido RSS sensor", "0.0002", "rad"),
+        _p("sensor_bias_rad", "Sesgo sensor", "0.0001", "rad"))),
     _Solver("gnss_ins", "Fusión GNSS/INS 1D (Kalman)", SC, "gnss_ins_fusion", (
         _p("x0_m", "Posición inicial", "0", "m"), _p("v0_m_s", "Velocidad inicial", "0", "m/s"),
         _p("true_accel_m_s2", "Aceleración verdadera", "0.5", "m/s²"),
@@ -1546,7 +1557,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "gnss_ins", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

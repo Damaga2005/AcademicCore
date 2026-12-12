@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: lazo PAT fino RSS (75ª capa)
+
+- `optical_pat_fine_tracking`: supresión 1/(1+K) de la perturbación abierta más suelo RSS del sensor como datos, sobre `optical_pat_budget` (oráculo manual y límites K=0/K→∞ verificados; 1,5 → 0,165 dB en el escenario de humo). Cierra el «lazo PAT fino: no» de AE-OPT-001 en alcance RSS estático; dinámica temporal: no. Solver pat_fine en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: dispersión Monte Carlo del ascenso (74ª capa)
 
 - `launch_ascent_monte_carlo`: semilla fija, factores gaussianos sobre empuje/ρ0/Cd·A reutilizando `launch_ascent_maxq`; estadística de apogeo y Max-Q. Oráculo σ=0 idéntico al determinista (media/min/max/p05/p95 bit a bit, σ=0). Cierra el «dispersión Monte Carlo: no» de AE-LCH-002; viento/guiado sigue en AE-LCH-001. Solver launch_mc en la UI. Puertas sin cambios (14 + 51).
