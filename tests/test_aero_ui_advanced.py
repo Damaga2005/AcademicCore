@@ -463,6 +463,40 @@ def test_panel_material_lib(panel):
     assert abs(float(r.specific_stiffness_m2_s2) - 200e9 / 7850.0) \
         < 1e-6 * (200e9 / 7850.0)
 
+def test_globe_ventanas_oraculo(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _elevation_deg,
+        _visibility_windows,
+    )
+
+    radius = 6771000.0
+    track = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+             for a in range(-60, 61, 10)]
+    wins = _visibility_windows(track, [radius] * len(track),
+                               (1.0, 0.0, 0.0), 300.0)
+    assert len(wins) == 1
+    psi_deg = math.degrees(math.acos(6371000.0 / radius))
+    t0, t1, t_peak, elev_max, n_samples = wins[0]
+    assert t0 == pytest.approx((60.0 - psi_deg) / 10.0 * 300.0, abs=1.0)
+    assert t1 == pytest.approx((60.0 + psi_deg) / 10.0 * 300.0, abs=1.0)
+    assert t_peak == 1800.0 and n_samples == 3
+    assert elev_max == pytest.approx(90.0, abs=1e-6)
+    assert _elevation_deg((1.0, 0.0, 0.0), (1.0, 0.0, 0.0), radius) \
+        == pytest.approx(90.0, abs=1e-9)
+    assert _visibility_windows(track, [radius] * len(track),
+                               (-1.0, 0.0, 0.0), 300.0) == ()
+    w = _GlobeWidget()
+    assert w._visible_flags[0]
+    assert w._visibility_windows and w._visibility_windows[0][0] == 0.0
+    head = w.track_points[0]
+    lat = math.degrees(math.asin(head[2]))
+    lon = math.degrees(math.atan2(head[1], head[0]))
+    w.set_station(-lat, lon + 180.0 if lon <= 0 else lon - 180.0)
+    assert not w._visible_flags[0]
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
