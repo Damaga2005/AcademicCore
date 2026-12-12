@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: mecanización strapdown INS (102ª capa)
+
+- `strapdown_ins_propagate`: mecanización con giros/acel. constantes en cuerpo y gravedad puntual opcional (oráculos analíticos de rotación, identidad y órbita circular verificados). Cierra el strapdown de AE-GNSS-001 en alcance de tasas constantes; fusión EKF strapdown: no. Solver ins_strapdown en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: resumen pases/sombra en el globo (101ª capa)
 
 - Resumen en pantalla del Workbench con pases GS (elevación máxima) y fracción de eclipse (helper puro verificado sobre sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

@@ -569,6 +569,13 @@ def test_globe_resumen_pases_sombra(panel):
     assert lines[0].startswith("Pases GS: 1 (elev. máx ")
     assert lines[1] == "Sombra: 0.37 (7/19 muestras)"
 
+def test_panel_ins_strapdown(panel):
+    panel.select_solver("ins_strapdown")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.steps == 1000
+    assert abs(float(r.final_position_m[1]) - 47.671394) < 1e-3
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

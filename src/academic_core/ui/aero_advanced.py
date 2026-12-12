@@ -775,6 +775,16 @@ _SOLVERS = (
         _p("interferers", "Interferentes (PIRE,pérdida,φ)", "((40,200,3),(40,200,3))", "", "mesh"),
         _p("rain_attenuation_db", "Lluvia (dato)", "0", "dB"),
         _p("required_cn0_dbhz", "C/N0 requerida", "70", "dBHz"))),
+    _Solver("ins_strapdown", "INS strapdown (tasas constantes)", SC,
+            "strapdown_ins_propagate", (
+        _p("initial_position_m", "Posición inicial", "(0,0,0)", "m", "mesh"),
+        _p("initial_velocity_m_s", "Velocidad inicial", "(0,0,0)", "m/s", "mesh"),
+        _p("initial_quaternion_wxyz", "q inicial (w,x,y,z)", "(1,0,0,0)", "", "mesh"),
+        _p("gyro_rate_body_rad_s", "Giro cuerpo", "(0,0,0.5)", "rad/s", "mesh"),
+        _p("accel_body_m_s2", "Acel. cuerpo", "(2,0,0)", "m/s²", "mesh"),
+        _p("duration_s", "Duración", "10", "s"),
+        _p("step_s", "Paso", "0.01", "s"),
+        _p("mu_m3_s2", "μ (0 = sin gravedad)", "0", "m³/s²"))),
     _Solver("acm_profile_select", "ACM con perfil versionado", LP,
             "acm_select_with_profile", (
         _p("available_esno_db", "Es/N0 disponible", "10", "dB"),
@@ -2017,7 +2027,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "dtn_preemptive", "dtn_guaranteed", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "dtn_preemptive", "dtn_guaranteed", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ins_strapdown", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

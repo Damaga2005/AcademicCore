@@ -2799,6 +2799,73 @@ class GnssIns3dResult:
     updates: int
 
 
+
+
+@dataclass(frozen=True)
+class StrapdownResult:
+    final_position_m: tuple
+    final_velocity_m_s: tuple
+    final_quaternion_wxyz: tuple
+    steps: int
+
+
+def strapdown_ins_propagate(*, initial_position_m: tuple,
+                            initial_velocity_m_s: tuple,
+                            initial_quaternion_wxyz: tuple,
+                            gyro_rate_body_rad_s: tuple,
+                            accel_body_m_s2: tuple,
+                            duration_s: object, step_s: object,
+                            mu_m3_s2: object = 0) -> StrapdownResult:
+    """Mecanización strapdown INS (AE-GNSS-001, capa 102): tasas de
+    giro y aceleraciones constantes en ejes cuerpo (tramo único
+    declarado) integradas en RK4 float —la actitud sigue
+    q̇ = ½·q⊗ω con renormalización, la aceleración de medida rota a
+    inercial con R(q) y, si mu > 0, se resta la gravedad puntual
+    −μ·r/|r|³—. Sin modelo de errores de sensor ni fusión (eso es el
+    MEKF/GNSS existente); entrada para verificar la mecanización."""
+    q = _q_norm(tuple(_f(v, "q") for v in initial_quaternion_wxyz))
+    if len(q) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión de 4 componentes")
+    pos = list(_vec3f(initial_position_m, "posición inicial"))
+    vel = list(_vec3f(initial_velocity_m_s, "velocidad inicial"))
+    gyro = _vec3f(gyro_rate_body_rad_s, "tasas de giro")
+    accel_b = _vec3f(accel_body_m_s2, "aceleración en cuerpo")
+    duration = _f(duration_s, "duración")
+    step = _f(step_s, "paso")
+    mu = _f(mu_m3_s2, "μ")
+    if duration < 0 or step <= 0 or mu < 0:
+        raise _fail(ControlStatus.INVALID, "duración >= 0, paso y μ > 0")
+    n_steps, h = _steps(duration, step, "strapdown")
+
+    def deriv(state):
+        qq, pp, vv = state[:4], state[4:7], state[7:10]
+        qd = list(0.5 * v for v in _q_mul(qq, (0.0, gyro[0], gyro[1], gyro[2])))
+        rotated = _q_mul(_q_mul(qq, (0.0, accel_b[0], accel_b[1], accel_b[2])),
+                         _q_conj(qq))
+        acc = [rotated[1], rotated[2], rotated[3]]
+        if mu > 0:
+            r_norm = math.sqrt(sum(v * v for v in pp))
+            if r_norm <= 0:
+                raise _fail(ControlStatus.INVALID, "posición nula con gravedad")
+            gfac = -mu / (r_norm ** 3)
+            acc = [acc[i] + gfac * pp[i] for i in range(3)]
+        return qd + list(vv) + acc
+
+    state = list(q) + pos + vel
+    for _ in range(n_steps):
+        k1 = deriv(state)
+        s2 = [state[i] + 0.5 * h * k1[i] for i in range(10)]
+        k2 = deriv(s2)
+        s3 = [state[i] + 0.5 * h * k2[i] for i in range(10)]
+        k3 = deriv(s3)
+        s4 = [state[i] + h * k3[i] for i in range(10)]
+        k4 = deriv(s4)
+        state = [state[i] + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0
+                 for i in range(10)]
+        state[:4] = list(_q_norm(tuple(state[:4])))
+    return StrapdownResult(tuple(state[4:7]), tuple(state[7:10]),
+                           tuple(state[:4]), n_steps)
+
 def gnss_ins_fusion_3d(*, x0_m: object, v0_m_s: object,
                        true_accel_m_s2: object, bias_true_m_s2: object,
                        accel_noise_std_m_s2: object, gnss_std_m: object,
