@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: intervalos de eclipse en el globo (111ª capa)
+
+- Intervalos de sombra marcados (cruces entrada/salida) y resumidos en pantalla desde las banderas por muestra (helper puro verificado; preset ISS un intervalo 1–7). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: plano orbital y subsolar en el globo (110ª capa)
 
 - Plano orbital en discontinua, punto subsolar y declinación solar en el resumen (helpers puros verificados: normal exacta a 5e-17, declinación −23,44°). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

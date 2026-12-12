@@ -627,6 +627,23 @@ def test_globe_plano_orbital_y_declinacion(panel):
     assert -24.0 < _solar_declination_deg(w._sun_dir) < -23.0
     assert len(_orbit_plane_points(w.track_points)) == 37
 
+def test_globe_intervalos_eclipse(panel):
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _eclipse_intervals,
+    )
+
+    assert _eclipse_intervals(
+        (False, True, True, False, True, False, False)) == ((1, 3), (4, 5))
+    assert _eclipse_intervals(()) == ()
+    assert _eclipse_intervals((True, True)) == ((0, 2),)
+    assert _eclipse_intervals((False, False)) == ()
+    w = _GlobeWidget()
+    intervals = _eclipse_intervals(w._eclipse_flags)
+    assert sum(b - a for a, b in intervals) == sum(w._eclipse_flags)
+    assert intervals == ((1, 8),)
+    assert w._track_step_s == 300.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
