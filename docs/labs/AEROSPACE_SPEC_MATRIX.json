@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164959,
+      "bytes": 165016,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "7f955884e6792d94a394f80396d668ba29151e2f42a5dccd80e60b6e01779eda",
+      "sha256": "a67af431b8fb4a5540e60f2c89c91d211e2d04cc28e2ab69fe3b486d0de2a05e",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 15161,
+      "bytes": 15290,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "73800e95122025d216bbd2aa68e877f2696f386b70e516a2412fb118b190a675",
+      "sha256": "28b23ffbfa83970962227b6ab5d02b5d7f6374f5098e348200be978cfa710870",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 92457,
+      "bytes": 93417,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "4954187711d34150e6b3d621af0dc5c320ecc491af1a6ba73176b409491192d5",
+      "sha256": "5966408bcb25f6fb2f5862024859b47fa3387dd7481376cd6510e45975f259d1",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114858,
+      "bytes": 114859,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "a6b85c897a573da52f1195c8ec428e91a3dc96f9d3305a1ae97ca639214a1d0f",
+      "sha256": "db2e44ba6d744aeaf441ecc0c4830b649df1a3eb76bdb088944e97cbf9629380",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -36,10 +36,10 @@
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 282213,
+      "bytes": 287224,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "41598c31684edf830d526a4220bcd6232105123960a3d3a8c374d384c0cb2ac8",
+      "sha256": "0a79da13ee71e9b34da465e33f600d139cc09fd1276d9496c03527f7724bb7ae",
       "source_id": "motor-orbital-avanzado"
     },
     {
@@ -304,9 +304,12 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Uniones (capas 12/15/18/23/36), materiales como datos E/ν y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
+      "evidence": "Uniones (capas 12/15/18/23/36), biblioteca de materiales con procedencia `MaterialSpec`/`validate_material`/`material_derived_properties` (valores del llamante con fuente citada; capa 93) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
       "evidence_paths": [],
       "evidence_refs": [
+        "MaterialSpec",
+        "validate_material",
+        "material_derived_properties",
         "hinge_deployment_simulation"
       ],
       "req_id": "AE-STR-002",

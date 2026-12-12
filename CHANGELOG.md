@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: biblioteca de materiales con procedencia (93ª capa)
+
+- `MaterialSpec` + validación/derivadas/registro sin tabla embebida (valores del llamante con fuente citada; oráculos manuales verificados). Cierra la biblioteca de AE-STR-002 en alcance de interfaz con procedencia. Solver material_lib en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: MEKF en Decimal (92ª capa)
 
 - `attitude_ekf_decimal`: MEKF error-state 6D espejado en Decimal (acuerdo con el float ~1e-6 en errores de estimación/sesgo con la misma semilla; sin medidas deriva más). Cierra el MEKF Decimal de AE-GNC-002. Solver attitude_mekf_decimal en la UI. Puertas sin cambios (14 + 51).
