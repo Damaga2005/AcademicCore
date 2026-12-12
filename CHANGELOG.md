@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: argumento del perigeo y anomalía verdadera en el globo (122ª capa)
+
+- ω/ν por muestras en el resumen (solo e≥0,01) con la identidad ω+ν≡u como oráculo; `_node_basis` extraído sin cambio de comportamiento. AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: beta, AR del nodo y alcance GS en el globo (121ª capa)
 
 - Ángulo beta orbital, ascensión recta del nodo ascendente y alcance inclinado cabeza-estación en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS; alcance ≥ altitud por desigualdad triangular). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

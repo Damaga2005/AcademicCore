@@ -1653,9 +1653,10 @@ def _orbit_period_s(track_units, sample_step_s):
     return 2.0 * math.pi * sample_step_s / mean_angle
 
 
-def _argument_of_latitude(track_units):
-    """Argumento de latitud de la cabeza (grados [0,360)) desde el nodo
-    ascendente dentro del plano orbital; None sin nodo o sin plano."""
+def _node_basis(track_units):
+    """(nodo ascendente, e2 prograde en el plano orbital) o None.
+    e2 sale de la componente en el plano de la diferencia del par de
+    muestras que cruza el nodo (orientación prograde, no especular)."""
     node = _ascending_node_unit(track_units)
     if node is None or not track_units:
         return None
@@ -1673,10 +1674,45 @@ def _argument_of_latitude(track_units):
     norm = math.sqrt(sum(v * v for v in cand))
     if norm <= 1e-12:
         return None
-    e2 = tuple(v / norm for v in cand)
+    return node, tuple(v / norm for v in cand)
+
+
+def _argument_of_latitude(track_units):
+    """Argumento de latitud de la cabeza (grados [0,360)) desde el nodo
+    ascendente dentro del plano orbital; None sin nodo o sin plano."""
+    basis = _node_basis(track_units)
+    if basis is None:
+        return None
+    node, e2 = basis
     head = track_units[0]
     return math.degrees(math.atan2(_angular_cos(head, e2),
                                    _angular_cos(head, node))) % 360.0
+
+
+def _perigee_angles_deg(track_units, radii_m):
+    """(ω, ν) en grados [0, 360) estimados desde las muestras: ω desde
+    el nodo ascendente hasta la muestra de radio mínimo (perigeo por
+    muestras) y ν desde ahí hasta la cabeza, prograde en el plano
+    (ν con la perpendicular n×p). Identidad algebraica: ω+ν ≡ u.
+    None sin base/normal o con radios desalineados."""
+    if not track_units or len(radii_m) < len(track_units):
+        return None
+    basis = _node_basis(track_units)
+    normal = _orbit_normal(track_units)
+    if basis is None or normal is None:
+        return None
+    node, e2 = basis
+    p = track_units[min(range(len(track_units)),
+                        key=lambda k: radii_m[k])]
+    omega = math.degrees(math.atan2(_angular_cos(p, e2),
+                                    _angular_cos(p, node))) % 360.0
+    q = (normal[1] * p[2] - normal[2] * p[1],
+         normal[2] * p[0] - normal[0] * p[2],
+         normal[0] * p[1] - normal[1] * p[0])
+    head = track_units[0]
+    nu = math.degrees(math.atan2(_angular_cos(head, q),
+                                 _angular_cos(head, p))) % 360.0
+    return (omega, nu)
 
 
 def _orbit_normal(track_units):
@@ -2124,6 +2160,9 @@ class _GlobeWidget(QWidget):
                 _summary = _summary + (f"AR nodo: {_raan:.1f}°",)
             if self.track_points and self._track_radii:
                 _summary = _summary + (f"Alcance GS: {_station_range_km(self._station_unit, self.track_points[0], self._track_radii[0]):.0f} km",)
+            _pa = _perigee_angles_deg(self.track_points, self._track_radii)
+            if _pa is not None and _ext is not None and _ext[2] >= 0.01:
+                _summary = _summary + (f"ω/ν perigeo: {_pa[0]:.0f}°/{_pa[1]:.0f}° (e≥0,01)",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
