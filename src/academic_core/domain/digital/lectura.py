@@ -102,10 +102,16 @@ TEXTOS = {
     "dd.lectura.linea_dos_cosas_bajo": "línea {n}: dos cosas bajo la columna «{texto}»",
     "dd.lectura.hacen_falta_cabecera_menos_2": "hacen falta la cabecera y al menos dos filas",
     "dd.lectura.filas_no_tienen_todas": "las filas no tienen todas el mismo número de columnas",
+    "dd.lectura.cabecera_signo_letra": "la cabecera «{signo}» se toma por la letra «{letra}» (el OCR confunde los dos signos)",
     "dd.lectura.cabecera_no_nombre_senal": "la cabecera «{nombre}» no es un nombre de señal",
     "dd.lectura.cabecera_repite_nombre": "la cabecera repite un nombre",
     "dd.lectura.notacion_terminos": "«{t}» leído como «{n}» (lista de términos: los números entre paréntesis "
                                     "solo pueden ser una lista de mintérminos o maxtérminos)",
+    "dd.lectura.variable_suelta": "«{v}» sale una sola vez y se parece a «{w}», que también sale: ¿letra mal leída?",
+    "dd.lectura.primas_por_forma": "{n} prima(s) «′» vista(s) por su forma (trazo corto arriba) que el OCR había juntado con la letra o el paréntesis de al lado",
+    "dd.lectura.letra_repetida": "el OCR leyó dos veces la misma letra sobre la misma tinta («{t}»): se toma una sola",
+    "dd.lectura.nombres_fuera_esquina": "la esquina está vacía: se toman los nombres de fuera de la rejilla, «{c}» (columnas) y «{f}» (filas)",
+    "dd.lectura.codigos_supuestos": "el mapa no tiene los números de filas y columnas: se supone el orden Gray habitual ({c} en las columnas, {f} en las filas)",
     "dd.lectura.blancos_cero": "el mapa no escribe ningún 0: las celdas en blanco se toman como 0 (marcadas)",
     "dd.lectura.codigo_deducido": "el código {v} de las {que} no se ha leído bien: se deduce «{c}» (el único que "
                                   "completa el código Gray)",
@@ -167,6 +173,7 @@ registrar(TEXTOS)
 UMBRAL_CONFIANZA = 80        # % entero; por debajo, el elemento se marca como dudoso (ámbar)
 
 # Grafías que el OCR devuelve para un mismo signo. Solo signos: nunca letras ni cifras.
+_PRIMAS = frozenset("'’‘`´′")
 _SIGNOS = {"·": "*", "•": "*", "∙": "*", "⋅": "*", "×": "*", "’": "'", "‘": "'",
            "`": "'", "´": "'", "′": "'", "−": "-", "–": "-", "—": "-", "[": "(", "]": ")",
            "{": "(", "}": ")"}
@@ -415,15 +422,41 @@ def _alinear(gs: Sequence[Glifo], columnas: Sequence[tuple[int, int, int, int]],
                 puntos = {(j + 1 if j > k else j) for j in puntos}
                 break
     columnas = cols
-    duenos: list[int | None] = []
+    # una prima «′» es un trazo corto arriba, en su propia columna de tinta; si el OCR la
+    # mete en la caja de la letra de al lado (o del paréntesis), se perdería al juntarla
+    # (medido: «(A′ + B′ + C′)» en Cambria Math de KFUPM COE 202 leído «(A' + B + C)»)
+    altos = sorted(d - b for _a, b, _c, d in columnas)
+    alto_med = altos[len(altos) // 2] if altos else 0
+    medio = sorted(b + d for _a, b, _c, d in columnas)
+    medio_med = Fraction(medio[len(medio) // 2], 2) if medio else 0
+
+    def es_prima(a: int, b: int, c: int, d: int) -> bool:
+        return (5 * (d - b) <= 3 * alto_med and 5 * (c - a) <= 3 * alto_med
+                and d <= medio_med and d - b >= 2 * (c - a) // 3)
+    duenos: list[int | str | None] = []
     for k, (a, _b, c, _d) in enumerate(columnas):
         if k in forzados:
             duenos.append(forzados[k])
             continue
         solape = [(min(g.x1, c) - max(g.x0, a), -i) for i, g in enumerate(gs)]
-        mejor, i = max(solape)
+        # el glifo que mejor **coincide** con el símbolo (solape entre unión), no el que más
+        # lo solapa: una caja ancha del OCR («B» que se come el «+» de al lado, medido en
+        # KFUPM COE 202) no le quita su símbolo al glifo que le corresponde
+        _r, i = max((Fraction(max(0, o), max(gs[-j].x1, c) - min(gs[-j].x0, a)), j)
+                    for o, j in solape)
+        mejor = min(gs[-i].x1, c) - max(gs[-i].x0, a)
         g = gs[-i]
-        if mejor > 0 and (4 * mejor >= 3 * (c - a) or 4 * mejor >= 3 * max(1, g.x1 - g.x0)):
+        if (mejor > 0 and es_prima(*columnas[k]) and g.texto.strip() not in _PRIMAS
+                and (g.texto.strip().isalnum() or g.texto.strip() in "()")
+                and any(j != k and min(g.x1, x1) - max(g.x0, x0) > 0
+                        for j, (x0, _y0, x1, _y1) in enumerate(columnas))):
+            duenos.append("prima")
+            continue
+        otros = sum(1 for o, _j in solape if o > 0)
+        if mejor > 0 and (4 * mejor >= 3 * (c - a) or 4 * mejor >= 3 * max(1, g.x1 - g.x0)
+                          # caja del OCR corrida (letra cursiva): la mitad basta si ningún
+                          # otro glifo toca el símbolo (medido: KFUPM COE 202, Cambria Math)
+                          or (2 * mejor >= c - a and otros == 1)):
             # el símbolo cae dentro del glifo, o el glifo (una caja estrecha del OCR: el
             # «=» de Fa12) cae dentro del símbolo
             duenos.append(-i)
@@ -431,7 +464,7 @@ def _alinear(gs: Sequence[Glifo], columnas: Sequence[tuple[int, int, int, int]],
             duenos.append(None)
         else:
             return None
-    vistos = [d for d in duenos if d is not None]
+    vistos = [d for d in duenos if isinstance(d, int)]
     if vistos != sorted(vistos):
         return None
     sueltas: list[int] = []
@@ -457,6 +490,11 @@ def _alinear(gs: Sequence[Glifo], columnas: Sequence[tuple[int, int, int, int]],
         if i is None:
             nuevos.append(Glifo("·", a, b, c, d, 100, palabra))
             textos.append("*")
+            cajas.append((a, b, c, d))
+        elif i == "prima":
+            # confianza 0: la prima la pone la forma, no el OCR (queda para revisar)
+            nuevos.append(Glifo("'", a, b, c, d, 0, palabra))
+            textos.append("'")
             cajas.append((a, b, c, d))
         elif k and duenos[k - 1] == i:
             a0, b0, c0, d0 = cajas[-1]
@@ -509,6 +547,17 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
                                 elementos=elementos(gs, ts, [b for *_i, b in tramos]))
 
     gs = [g for g in glifos if g.texto.strip()]           # en el orden de lectura del OCR
+    # la misma letra dos veces sobre la misma tinta (solape de más de media letra): el OCR
+    # leyó dos veces un trazo cursivo (medido: «x′» en Times cursiva de KFUPM COE 202,
+    # leída «xX'»). Se queda la primera, y la lectura queda para revisar
+    repetidas = []
+    for i in range(len(gs) - 1, 0, -1):
+        g, h = gs[i - 1], gs[i]
+        t, u = g.texto.strip(), h.texto.strip()
+        if (len(t) == len(u) == 1 and t.isalpha() and t.lower() == u.lower()
+                and 2 * (min(g.x1, h.x1) - max(g.x0, h.x0)) >= min(g.x1 - g.x0, h.x1 - h.x0)):
+            repetidas.append(u)
+            del gs[i]
     textos: list[str] = []
     tramos: list[tuple[int, int, Componente]] = []
     if componentes is not None and not componentes:
@@ -519,6 +568,7 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     conf = min(g.confianza for g in gs)
     dudosos = [_m("dd.lectura.dudoso", texto=g.texto, confianza=_fijo(g.confianza, ".0f"))
                for g in gs if g.confianza < umbral]
+    dudosos += [_m("dd.lectura.letra_repetida", t=_v(t)) for t in repetidas]
     # normalizar grafías
     cambios: list[str] = []
     igual_ = next((i for i, g in enumerate(gs) if g.texto.strip() == "="), None)
@@ -557,7 +607,11 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
             n_antes = len(gs)
             gs, textos, columnas = alineados
             puntos = _puntos_medios(columnas)
-            if len(gs) > n_antes:
+            primas = sum(1 for g in gs if g.texto == "'" and g.confianza == 0)
+            if primas:
+                cambios.append(_m("dd.lectura.primas_por_forma", n=_v(primas)))
+                dudosos.append(_m("dd.lectura.primas_por_forma", n=_v(primas)))
+            if len(gs) - primas > n_antes:
                 cambios.append(_m("dd.lectura.puntos_medios"))
     if componentes and len(columnas) == len(gs):
         for i, t in enumerate(textos):
@@ -726,9 +780,42 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
         sobran = sorted(set().union(*(variables(e) for e in exprs)) - declaradas)
         if sobran:
             avisos.append(_m("dd.lectura.usa_no_estan", v=_v(', '.join(sobran)), nombre=_v(nombre)))
+    dudosos.extend(_variables_sueltas(exprs))
     return LecturaExpresion(texto, nombre, exprs[0], None, len(tramos), tuple(cambios),
                             tuple(dudosos), conf, tuple(exprs), tuple(avisos),
                             elementos(gs, textos, [b for *_i, b in tramos]))
+
+
+#: letras que el OCR confunde entre sí (medido: la «c» cursiva de LaTeX leída «e», LSU EE 2720)
+_PARECIDAS = ({"c", "e"}, {"a", "o"}, {"u", "v"}, {"n", "h"}, {"i", "l", "j"}, {"r", "t"},
+              {"C", "G"}, {"E", "F"}, {"P", "R"}, {"O", "Q", "D"}, {"U", "V"}, {"I", "L", "J"})
+
+
+def _variables_sueltas(exprs) -> list[str]:
+    """Una variable que sale **una sola vez** en la expresión, cuando otra que se le parece
+    sale también, es casi siempre una letra mal leída («(a + be + b'c')(abc')'»: la «c» leída
+    «e»). No se cambia (podría ser de verdad otra variable): se marca para revisar."""
+    from collections import Counter
+
+    from academic_core.domain.digital.boolean.expr import Var
+
+    cuenta: Counter[str] = Counter()
+
+    def recorre(e) -> None:
+        if isinstance(e, Var):
+            cuenta[e.name] += 1
+        for h in e.children:
+            recorre(h)
+    for e in exprs:
+        recorre(e)
+    out = []
+    for v, n in sorted(cuenta.items()):
+        if n != 1:
+            continue
+        otras = [w for g in _PARECIDAS if v in g for w in g if w != v and cuenta.get(w)]
+        if otras:
+            out.append(_m("dd.lectura.variable_suelta", v=_v(v), w=_v(otras[0])))
+    return out
 
 
 #: lo que el OCR hace de un número en una lista de términos (letra por cifra)
@@ -958,6 +1045,9 @@ def leer_tabla_texto(filas: Sequence[Sequence[Ficha]], *,
     return replace(lec, marcadas=m)
 
 
+_SIGNO_LETRA = {"¥": "Y"}
+
+
 def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
                umbral: int = UMBRAL_CONFIANZA) -> LecturaTabla:
     """Tabla de verdad desde la rejilla leída (primera fila: cabecera)."""
@@ -982,6 +1072,13 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
                if c.confianza < umbral]
     marcadas += [(0, k) for k, c in enumerate(filas[0]) if c.confianza < umbral]
     for k, nombre in enumerate(cab):
+        # un signo que el OCR da por una letra de la cabecera (medido: «Y» leída «¥» en una
+        # tabla de Logisim, KTH IE1204): se toma por la letra, marcado
+        if nombre in _SIGNO_LETRA:
+            dudosos.append(_m("dd.lectura.cabecera_signo_letra", signo=_v(nombre),
+                              letra=_v(_SIGNO_LETRA[nombre])))
+            marcadas.append((0, k))
+            cab[k] = nombre = _SIGNO_LETRA[nombre]
         if not nombre or not (nombre[0].isalpha() and nombre.replace("_", "").isalnum()):
             return falla(_m("dd.lectura.cabecera_no_nombre_senal", nombre=_v(nombre)), dudosos=dudosos,
                          conf=conf, donde=(0, k))
@@ -1161,6 +1258,28 @@ def _nombres_de(texto: str) -> tuple[str, ...]:
     return tuple(texto.upper())
 
 
+_GRAY_HABITUAL = {1: ("0", "1"), 2: ("00", "01", "11", "10")}
+
+
+def _sin_numeros(etqs, letras, lados, columnas, filas, top, izda):
+    """Mapa sin números de filas y columnas, con los nombres **en la esquina** de arriba a
+    la izquierda («xy\\zw»: el de las filas a la izquierda y por encima de la rejilla, el de
+    las columnas encima). Entonces (columnas, filas, códigos de columnas, de filas) con el
+    orden Gray habitual (00 01 11 10); si no, ``None``. Los corchetes no son así: sus letras
+    van junto a las filas, no en la esquina."""
+    nc, nf = len(columnas), len(filas)
+    bits = {2: 1, 4: 2}
+    if nc not in bits or nf not in bits:
+        return None
+    arr = [i for i in letras if lados[i] in ("arriba",) and len(_nombres_de(etqs[i].texto)) == bits[nc]]
+    esq = [i for i in letras if lados[i] in ("izquierda", "arriba") and etqs[i].y1 <= top
+           and etqs[i].x1 <= izda and len(_nombres_de(etqs[i].texto)) == bits[nf] and i not in arr]
+    if len(arr) != 1 or len(esq) != 1 or len(letras) != 2:
+        return None
+    return (_nombres_de(etqs[arr[0]].texto), _nombres_de(etqs[esq[0]].texto),
+            _GRAY_HABITUAL[bits[nc]], _GRAY_HABITUAL[bits[nf]])
+
+
 def _completar_gray(cods: dict[int, str], n: int) -> tuple[int, str] | None:
     """Si a una línea de ``n`` códigos le falta **uno** (no se leyó, o se leyó con otro
     largo: «1» por «11») y hay un único código que la deja en código Gray, ese (posición,
@@ -1314,7 +1433,27 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
         cc, cf = tuple(arriba), tuple(izq)      # type: ignore[arg-type]
         trozos = re.findall(r"[A-Za-z]+", rej[0][0].texto)
         if len(trozos) != 2:
-            return falla(_m("dd.lectura.esquina_mapa_no_dice"), (0, 0))
+            # esquina vacía y los nombres fuera de la rejilla: uno encima (columnas) y otro a
+            # la izquierda (filas), con tantas letras como bits; uno solo de cada lado, si
+            # no, se falla (medido: KFUPM COE 202, «c d» y «a b» fuera de una rejilla con
+            # la cabecera dentro). Queda para revisar
+            def fuera(arr: bool, n: int) -> list[str]:
+                out = []
+                for e in etqs:
+                    t = re.sub(r"\s+", "", e.texto)
+                    if not re.fullmatch(r"[A-Za-z]+", t) or len(t) != n:
+                        continue
+                    if (arr and e.y1 <= filas[0][0] and columnas[1][0] <= (e.x0 + e.x1) / 2
+                            <= columnas[-1][1]) or (not arr and e.x1 <= columnas[0][0]
+                                                    and filas[1][0] <= (e.y0 + e.y1) / 2 <= filas[-1][1]):
+                        out.append(t)
+                return out
+            arr_, izq_ = fuera(True, len(cc[0])), fuera(False, len(cf[0]))
+            if not rej[0][0].texto.strip() and len(arr_) == 1 and len(izq_) == 1:
+                trozos = [arr_[0], izq_[0]]
+                dudosos.append(_m("dd.lectura.nombres_fuera_esquina", c=_v(arr_[0]), f=_v(izq_[0])))
+            else:
+                return falla(_m("dd.lectura.esquina_mapa_no_dice"), (0, 0))
         cols, fils = tuple(trozos[0].upper()), tuple(trozos[1].upper())
         if rej[0][0].confianza < umbral:
             dudosos.append(_m("dd.lectura.b.esquina", texto=_v(rej[0][0].texto), confianza=_v(rej[0][0].confianza)))
@@ -1416,6 +1555,12 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
             if isinstance(rc, str) or isinstance(rf, str):
                 return falla(_junto(_m("dd.lectura.no_ven_rotulos_mapa"), rc if isinstance(rc, str) else rf))
             (cols, cc), (fils, cf) = rc, rf
+        elif (sin_numeros := _sin_numeros(etqs, letras, lados, columnas, filas, top, izda)) is not None:
+            # sin los números de filas y columnas (el examen pide escribirlos): los nombres en
+            # la esquina y el orden Gray **habitual** supuesto; siempre para revisar
+            cols, fils, cc, cf = sin_numeros
+            dudosos.append(_m("dd.lectura.codigos_supuestos", c=_v(" ".join(cc)), f=_v(" ".join(cf))))
+            avisos.append(_m("dd.lectura.codigos_supuestos", c=_v(" ".join(cc)), f=_v(" ".join(cf))))
         else:
             # corchetes: letras sueltas a los lados
             una = [i for i in letras if len(etqs[i].texto.rstrip("'")) == 1]

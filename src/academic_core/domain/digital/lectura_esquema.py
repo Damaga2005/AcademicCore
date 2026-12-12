@@ -54,6 +54,8 @@ TEXTOS = {
     "dd.esquema.varios_esquemas": "hay {n} zonas con puertas en la página: recorta la que quieras leer",
     "dd.esquema.sin_marcos": "no se ha encontrado ninguna puerta (ni en rectángulo ni de forma distintiva) ni terminal",
     "dd.esquema.cuerpo_sin_entender": "no se entiende la forma de ({x}, {y}): no es una puerta AND, OR, XOR ni NOT",
+    "dd.esquema.pin_sin_nombre": "el pin de ({x}, {y}) no tiene un único nombre encima",
+    "dd.esquema.bloque_msi": "hay un bloque «{t}» en ({x}, {y}): el lector de esquemas solo entiende puertas, no bloques MSI",
     "dd.esquema.rotulo_sin_entender": "no se entiende el nombre «{t}» de ({x}, {y})",
     "dd.esquema.entrada_negada": "la entrada «{t}» lleva una raya encima: se lee como NOT({t})",
     "dd.esquema.salida_negada": "la salida «{t}» lleva una raya encima: no se admite",
@@ -453,6 +455,11 @@ class _Elem:
     dudoso: bool = False
 
 
+_BLOQUES_MSI = frozenset({"MUX", "DEMUX", "DMUX", "DEC", "DECODER", "ENC", "ENCODER"})
+_ANCHO_PIN = re.compile(r"[xX×]\s?[0-9]{1,2}")
+#: lo que el OCR lee de «x1» dentro del marco de un pin (medido: «x1», «x», «1»)
+_PIN_LEIDO = re.compile(r"[xX×]\s?[0-9]{0,2}|[0-9]{1,2}")
+
 def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                  puntos: Sequence[tuple[int, int, int]], anillos: Sequence[tuple[int, int, int]],
                  grosor: int, *, umbral: int = 0, cuerpos: Sequence[CuerpoE] = (),
@@ -468,7 +475,62 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         return LecturaEsquema(error=_m("dd.esquema.trazo_fino", g=g))
     dudosas: list[str] = []
     elems: list[_Elem] = []
-    for mc in marcos:
+    # pin de Logisim: un marco con la anchura en bits dentro («x1») y el nombre de la señal
+    # encima, como palabra suelta (medido: KTH IE1204). El marco toma ese nombre y la palabra
+    # deja de ser un rótulo; sin un único nombre encima, el marco se queda como está (y la
+    # lectura falla cerrada más abajo si «x1» se repite)
+    rotulos = list(rotulos)
+    # un multiplexor (o decodificador) dibujado como bloque con su nombre: no se lee; mejor
+    # decirlo que fallar después por las redes que no cuadran (medido: KTH IE1204, «MUX»)
+    for ro in rotulos:
+        if ro.texto.upper() in _BLOQUES_MSI:
+            return LecturaEsquema(error=_m("dd.esquema.bloque_msi", t=ro.texto, x=ro.x0, y=ro.y0))
+    nombre_pin: dict[int, RotuloE] = {}
+    for n, mc in enumerate(marcos):
+        if not _PIN_LEIDO.fullmatch(mc.texto.strip()):
+            continue
+        alto = max(1, mc.y1 - mc.y0)
+        encima = [ro for ro in rotulos
+                  if _NOMBRE.match(ro.texto) and not _PIN_LEIDO.fullmatch(ro.texto)
+                  and mc.y0 - alto <= ro.y1 <= mc.y0 + g
+                  and mc.x0 - alto // 2 <= (ro.x0 + ro.x1) // 2 <= mc.x1 + alto // 2]
+        if len(encima) == 1:
+            nombre_pin[n] = encima[0]
+            rotulos.remove(encima[0])
+    if nombre_pin:
+        # con la convención de Logisim a la vista, un pin que se queda sin nombre (ninguno o
+        # varios encima) no se lee como una señal llamada «x1»: falla cerrado
+        for n, mc in enumerate(marcos):
+            if n not in nombre_pin and _PIN_LEIDO.fullmatch(mc.texto.strip()):
+                return LecturaEsquema(error=_m("dd.esquema.pin_sin_nombre", x=mc.x0, y=mc.y0))
+    # el pin de salida (un círculo, que no se ve como marco): su «x1» queda como palabra
+    # suelta («1» si el OCR pierde la «x») con el nombre encima; toma el nombre y su sitio
+    for ro in [r for r in rotulos if _ANCHO_PIN.fullmatch(r.texto) or r.texto == "1"]:
+        alto = max(1, ro.y1 - ro.y0)
+        encima = [o for o in rotulos
+                  if o is not ro and _NOMBRE.match(o.texto) and not _ANCHO_PIN.fullmatch(o.texto)
+                  and ro.y0 - 3 * alto <= o.y1 <= ro.y0
+                  and abs((o.x0 + o.x1) - (ro.x0 + ro.x1)) <= 4 * alto]
+        # el contorno del círculo, visto como trazos cortos alrededor del «x1»
+        cx, cy, radio = (ro.x0 + ro.x1) / 2, (ro.y0 + ro.y1) / 2, 2.5 * alto
+        contorno = [sg for sg in segmentos
+                    if max(abs(sg.x0 - cx), abs(sg.x1 - cx)) <= radio
+                    and max(abs(sg.y0 - cy), abs(sg.y1 - cy)) <= radio]
+        if len(encima) == 1 and len(contorno) >= 3:
+            o = encima[0]
+            rotulos.remove(o)
+            segmentos = [sg for sg in segmentos if sg not in contorno]
+            rotulos[rotulos.index(ro)] = RotuloE(
+                min(sg.x0 for sg in contorno), min(sg.y0 for sg in contorno),
+                max(sg.x1 for sg in contorno), max(sg.y1 for sg in contorno),
+                o.texto, o.confianza, o.raya)
+    for n, mc in enumerate(marcos):
+        if n in nombre_pin:
+            ro = nombre_pin[n]
+            elems.append(_Elem(mc.x0, mc.y0, mc.x1, mc.y1, "terminal", ro.texto, "marco"))
+            if ro.confianza < umbral:
+                dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
+            continue
         forma = simbolo_por_forma(mc.simbolos)
         ocr = _simbolo_ocr(mc.texto)
         # una letra con agujeros (A, B, D…) tiene la forma de «&»: si el OCR lee un nombre,

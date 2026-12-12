@@ -326,3 +326,98 @@ def test_todas_las_listas_de_dos_variables_se_leen():
             lec = L.leer_terminos(_linea(f"F(A,B) = Σm({','.join(map(str, lista))})"))
             assert lec is not None and lec.error is None
             assert _unos(lec, ("A", "B")) == set(lista)
+
+
+# -- reglas añadidas con el reservado 5 ------------------------------------------------------
+
+def _texto_expr(texto):
+    from academic_core.domain.digital.boolean import parse_expr
+    return parse_expr(texto)
+
+
+@pytest.mark.parametrize("texto, marcada", [
+    ("(a + b*e + b'*c')*(a*b*c')'", True),     # medido: la «c» leída «e» (LSU EE 2720)
+    ("a*o + a*b + b", True),                    # «o» una vez, «a» también sale
+    ("A*B + C", False),                         # «C» una vez, nada que se le parezca
+    ("C*E + C*E'", False),                      # las dos salen dos veces
+    ("x*y + x*z + y*z", False),
+])
+def test_variable_suelta_parecida_a_otra(texto, marcada):
+    assert bool(L._variables_sueltas([_texto_expr(texto)])) is marcada
+
+
+def test_variable_suelta_marca_la_lectura_sin_cambiarla():
+    lec = L.leer_expresion(_linea("(a+be+b'c')(abc')'"))
+    assert lec.expr is not None and lec.revisar
+    assert "e" in to_text_(lec.expr)
+
+
+def to_text_(e):
+    from academic_core.domain.digital.boolean import to_text
+    return to_text(e)
+
+
+def test_misma_letra_dos_veces_sobre_la_misma_tinta():
+    gs = [L.Glifo("x", 0, 10, 30, 40, 94, 0), L.Glifo("X", 16, 0, 34, 50, 95, 0),
+          L.Glifo("'", 40, 0, 48, 12, 90, 0), L.Glifo("y", 47, 10, 75, 50, 98, 0)]
+    lec = L.leer_expresion(gs)
+    assert lec.expr is not None and lec.texto.replace(" ", "") == "x'y" and lec.revisar
+    # dos letras iguales **seguidas** (sin solaparse) no se tocan
+    gs = [L.Glifo("x", 0, 10, 30, 40, 94, 0), L.Glifo("x", 32, 10, 62, 40, 95, 0)]
+    assert L.leer_expresion(gs).texto.replace(" ", "") == "xx"
+
+
+def _comps(cajas):
+    return [L.Componente(*c) for c in cajas]
+
+
+def test_primas_juntadas_por_el_ocr_se_ven_por_su_forma():
+    # «(A′ + B′)»: el OCR mete la prima de B en la caja de la B y la última en la del «)»
+    gs = [L.Glifo("(", 0, 13, 15, 58, 98, 0), L.Glifo("A", 26, 17, 54, 49, 98, 0),
+          L.Glifo("'", 59, 13, 67, 27, 98, 0), L.Glifo("+", 82, 21, 110, 51, 99, 0),
+          L.Glifo("B", 145, 13, 176, 49, 99, 0), L.Glifo(")", 180, 13, 206, 57, 90, 0)]
+    comps = _comps([(0, 13, 15, 58), (26, 17, 54, 50), (59, 13, 67, 28), (82, 20, 112, 51),
+                    (137, 17, 164, 50), (168, 13, 176, 28), (192, 13, 206, 58)])
+    lec = L.leer_expresion(gs, comps)
+    assert lec.expr is not None, lec.error
+    assert lec.texto.replace(" ", "") == "(A'+B')" and lec.revisar
+
+
+def test_un_trazo_que_no_es_una_prima_no_se_convierte():
+    # un trozo alto (una «l» partida) no tiene la forma de una prima: sin emparejamiento
+    gs = [L.Glifo("A", 26, 17, 54, 49, 98, 0), L.Glifo("B", 60, 13, 100, 49, 99, 0)]
+    comps = _comps([(26, 17, 54, 50), (60, 17, 84, 50), (88, 13, 96, 50)])
+    lec = L.leer_expresion(gs, comps)
+    assert "'" not in lec.texto
+
+
+def test_nombres_fuera_de_una_rejilla_con_la_cabecera_dentro():
+    cc = cf = GRAY4
+    rej = [[L.Celda("")] + [L.Celda(c) for c in cc]]
+    rej += [[L.Celda(f)] + [L.Celda("1" if (r, k) == (0, 0) else "0") for k in range(4)]
+            for r, f in enumerate(cf)]
+    cols, fils = _tr(5, X0), _tr(5, Y0)
+    et = [_e("c d", X0 + PASO * 2, Y0 - 40), _e("a b", X0 - 60, Y0 + PASO * 3)]
+    lec = L.leer_karnaugh(rej, cols, fils, et)
+    assert lec.tabla is not None, lec.error
+    assert lec.columnas == ("C", "D") and lec.filas == ("A", "B") and lec.revisar
+    # con dos candidatos a un lado no se elige: falla
+    lec = L.leer_karnaugh(rej, cols, fils, et + [_e("xy", X0 + PASO * 3, Y0 - 40)])
+    assert lec.tabla is None
+    # con algo escrito en la esquina que no son nombres, tampoco
+    rej[0][0] = L.Celda("g")
+    assert L.leer_karnaugh(rej, cols, fils, et).tabla is None
+
+
+def test_mapa_sin_numeros_supone_el_orden_gray_habitual():
+    cuerpo = [["0", "1", "0", "0"], ["1", "1", "0", "1"], ["1", "0", "0", "1"], ["0", "1", "1", "0"]]
+    cols, fils = _tr(4, X0), _tr(4, Y0)
+    et = [_e("zw", X0 + 10, Y0 - 70), _e("xy", X0 - 50, Y0 - 30)]
+    lec = L.leer_karnaugh([[L.Celda(v) for v in f] for f in cuerpo], cols, fils, et)
+    assert lec.tabla is not None, lec.error
+    assert lec.codigos_columnas == tuple(GRAY4) and lec.revisar and lec.avisos
+    con = _mapa(cuerpo, ncols="ZW", nfils="XY")
+    assert _valores(lec) == _valores(con)
+    # el nombre de las filas junto a las filas (no en la esquina) no vale: falla
+    et2 = [_e("zw", X0 + 10, Y0 - 70), _e("xy", X0 - 50, Y0 + PASO)]
+    assert L.leer_karnaugh([[L.Celda(v) for v in f] for f in cuerpo], cols, fils, et2).tabla is None

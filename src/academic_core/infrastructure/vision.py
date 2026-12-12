@@ -1277,6 +1277,43 @@ def releer_celda(gris, caja: Caja, lista_blanca: str, *, margen: int = 3,
     return "".join(p.texto for p in ps), min(p.confianza for p in ps)
 
 
+def lineas_de_celda(gris, caja: Caja, *, margen: int = 3) -> list[Caja]:
+    """Las líneas de texto de una celda: tramos de filas con tinta separados por al menos 2
+    filas en blanco (medido: «AB» encima de «01» en cada celda de cabecera, KTH IE1204). Cada
+    una, recortada a su tinta, en coordenadas de la imagen."""
+    _cv2, np = _cv()
+    x0, y0 = caja.x0 + margen, caja.y0 + margen
+    x1, y1 = caja.x1 - margen, caja.y1 - margen
+    if x1 <= x0 or y1 <= y0:
+        return []
+    t = tinta(gris[y0:y1, x0:x1])
+    # la tinta que toca el borde es la rejilla, no texto
+    cs = [c for c in componentes(t, area_min=4)
+          if c.x0 > 0 and c.y0 > 0 and c.x1 < t.shape[1] and c.y1 < t.shape[0]]
+    if not cs:
+        return []
+    filas = np.zeros(t.shape[0], dtype=bool)
+    for c in cs:
+        filas[c.y0:c.y1] = True
+    tramos: list[list[int]] = []
+    blancas = 0
+    for y, hay in enumerate(filas):
+        if hay:
+            if tramos and blancas < 2:
+                tramos[-1][1] = y + 1
+            else:
+                tramos.append([y, y + 1])
+            blancas = 0
+        else:
+            blancas += 1
+    out = []
+    for a, b in tramos:
+        dentro = [c for c in cs if c.y0 >= a and c.y1 <= b]
+        out.append(Caja(x0 + min(c.x0 for c in dentro), y0 + a,
+                        x0 + max(c.x1 for c in dentro), y0 + b))
+    return out
+
+
 def simbolo(gris, caja: Caja, lista_blanca: str, *, margen: int = 4,
             cancelacion: Cancelacion | None = None) -> tuple[str, float]:
     """Un solo signo, recortado con ``margen`` píxeles alrededor y leído con el modo de
@@ -1441,6 +1478,13 @@ def filas_de_texto(gris, *, lista_blanca_cuerpo: str | None = None,
         simb = [c for c in simb if c.alto >= 0.4 * (b - a)]        # fuera «=», «-» sueltos
         # fuera los restos de una raya vertical (uno o dos píxeles de ancho)
         simb = [c for c in simb if c.ancho > max(2, 0.08 * (b - a))]
+        # y el trozo que queda de una raya vertical gris cortada (medido: tablas de verdad de
+        # Logisim en KTH IE1204, el trozo de la cabecera leído «i» o tomado por el símbolo más
+        # alto, que hacía pasar los nombres por subíndices): mucho más alto que ancho y que
+        # los demás símbolos de la fila
+        if len(simb) > 2:
+            med = sorted(c.alto for c in simb)[len(simb) // 2]
+            simb = [c for c in simb if not (6 * c.ancho < c.alto and 5 * c.alto > 6 * med)]
         if n == 0 and simb:
             # el subíndice de un nombre de la cabecera («F(A,B,C)» con «(A,B,C)» pequeño y
             # abajo): no es parte del nombre de la columna

@@ -387,6 +387,40 @@ def _sin_tiras(rejilla):
     return out if out and out[0] else rejilla
 
 
+_LETRAS = string.ascii_letters
+
+
+def _cabecera_con_nombres(gris, rejilla, cancelacion=None):
+    """``{(fila, columna): (texto, confianza)}`` de una cabecera que repite los nombres en cada
+    celda (dos líneas: nombres y código), con los nombres en la esquina («CD AB»: columnas y
+    después filas), o None si la cabecera no tiene esa forma (falla cerrado: no cambia nada)."""
+    if len(rejilla) < 3 or len(rejilla[0]) < 3:
+        return None
+    celdas = [(0, k) for k in range(1, len(rejilla[0]))] + [(r, 0) for r in range(1, len(rejilla))]
+    if any(rejilla[r][k] is None for r, k in celdas):
+        return None
+    nombres: dict[bool, list[str]] = {True: [], False: []}
+    nuevos = {}
+    for r, k in celdas:
+        lineas = V.lineas_de_celda(gris, rejilla[r][k])
+        if len(lineas) != 2:
+            return None
+        leidos = []
+        for linea, lista in zip(lineas, (_LETRAS, "01")):
+            caja = V.Caja(linea.x0 - 3, linea.y0 - 3, linea.x1 + 3, linea.y1 + 3)
+            leidos.append(V.releer_celda(gris, caja, lista, cancelacion=cancelacion))
+        (nom, cn), (cod, cc) = leidos
+        if not re.fullmatch(r"[A-Za-z]{1,3}", nom) or not re.fullmatch(r"[01]{1,3}", cod):
+            return None
+        nombres[r == 0].append(nom.upper())
+        nuevos[(r, k)] = (cod, min(cn, cc))
+    col, fil = set(nombres[True]), set(nombres[False])
+    if len(col) != 1 or len(fil) != 1:
+        return None
+    nuevos[(0, 0)] = (f"{col.pop()} {fil.pop()}", min(c for _t, c in nuevos.values()))
+    return nuevos
+
+
 def _rejilla_completa(rejilla) -> bool:
     return len(rejilla) >= 2 and len(rejilla[0]) >= 2 and not any(c is None for f in rejilla for c in f)
 
@@ -411,6 +445,10 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     if not _rejilla_completa(rejilla):
         rejilla = _sin_tiras(rejilla)
     if not _rejilla_completa(rejilla):
+        # sin las tiras de los rótulos combinados («cd» encima de los códigos, «ab» a su
+        # izquierda: medido en KFUPM COE 202) puede quedar abierta solo la esquina
+        rejilla = _con_esquina(rejilla)
+    if not _rejilla_completa(rejilla):
         lec = L.LecturaKarnaugh(None, (), (), (), (), _m("app.lectura_imagen.no_ve_rejilla_mapa"), (), (), 0)
         return BorradorKarnaugh(lec, (), (), _sha(datos))
     if negro is not None:
@@ -429,6 +467,11 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                 sn, so = valores[r][k][0].strip(), textos[r][k][0].strip()
                 if _VALOR_MAPA.fullmatch(sn) or not (_VALOR_MAPA.fullmatch(so) or not sn):
                     textos[r][k] = valores[r][k]
+    # cabecera con el nombre en cada celda («AB» encima de «01» junto a cada fila, «CD» encima
+    # de «00» sobre cada columna; medido: KTH IE1204): cada línea se lee aparte, y los nombres
+    # pasan a la esquina solo si todas las celdas de la fila (o de la columna) dicen lo mismo
+    for (r, k), leido in (_cabecera_con_nombres(gris, rejilla, cancelacion) or {}).items():
+        textos[r][k] = leido
     _tramo(cancelacion, 35, 70)
     ps = V.rotulos(gris, rejilla, cancelacion=cancelacion)
     _tramo(cancelacion, 70, 75)

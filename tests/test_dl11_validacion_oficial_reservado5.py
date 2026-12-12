@@ -1,4 +1,5 @@
-"""DL-11, regla 11 de AGENTS.md: reservado 5, casos nuevos ejecutados una sola vez sin ajustar.
+"""DL-11, regla 11 de AGENTS.md: reservado 5, casos nuevos; primera pasada sin ajustar y
+después **ajustados**.
 
 Se buscaron **después** de ajustar el lector con el reservado 4
 (``test_dl11_validacion_oficial_reservado4.py``) y se pasaron por el motor una vez, el
@@ -32,7 +33,10 @@ salvo que ``ACADEMICCORE_EXIGIR_EXTERNOS`` incluya ``reservado5``. Tolerancia: n
 
 Resultado de la única pasada: 2 coinciden, 3 discrepan (**una sin marcar**: «c» cursiva de
 LaTeX leída «E» en LSU P1; es el primer error silencioso medido en un ejercicio oficial) y 7
-fallan cerradas. Nada se ha ajustado con ellos.
+fallan cerradas (``SIN_AJUSTAR``). Después, a petición del usuario («Siguen»), el motor se
+**ajustó con estos casos** (``ESTADO``: 8 coinciden, 2 discrepan marcadas, 2 sin soporte; el
+error silencioso de LSU P1 sigue equivocado pero ya sale marcado): desde entonces cuentan como
+ajustados (``AJUSTADOS``); la medida sin ajustar siguiente es la del reservado 6.
 
 Lo que esto NO demuestra: 12 casos de dos cursos no son una muestra representativa; miden
 solo estos recortes, renderizados a 150 ppp.
@@ -81,7 +85,7 @@ CASOS = [
 ]
 
 #: primera (y única) pasada sin ajustar, 2026-12-12; lo que dijo el motor, en el comentario
-ESTADO = {
+SIN_AJUSTAR = {
     "kfupm-coe202-191-Q2a": "sin_soporte",        # «el trazo es muy fino (1 px)…»
     "kfupm-coe202-191-Q2c-i": "coincide",         # (A + C)' + (A' + C')·(A + C)
     "kfupm-coe202-191-Q2c-ii": "coincide",        # A'B' + AB'C' + AB + B'C
@@ -96,6 +100,26 @@ ESTADO = {
     "lsu-ee2720-11-mt2-P2e": "sin_soporte",       # ídem
 }
 PRIMERA_PASADA_COINCIDEN = 2
+#: estado actual, **después de ajustar el motor con estos casos** (2026-12-12): variable
+#: suelta parecida a otra (marca), primas «′» por su forma, letra repetida sobre la misma
+#: tinta, emparejamiento por coincidencia, rejilla con rótulos combinados, nombres fuera de
+#: la esquina y mapas sin números (orden Gray habitual supuesto, marcado)
+ESTADO = {
+    "kfupm-coe202-191-Q2a": "sin_soporte",        # cables en rojo y trazo de 1 px
+    "kfupm-coe202-191-Q2c-i": "coincide",
+    "kfupm-coe202-191-Q2c-ii": "coincide",
+    "kfupm-coe202-191-Q2c-iii": "coincide",       # primas por su forma (marcado)
+    "kfupm-coe202-191-Q3c": "discrepa",           # «x′y» → «XY»: la prima pegada a la «y»; marcado
+    "kfupm-coe202-191-Q4a": "sin_soporte",        # «∑d(1,» leído «Yd,»: el «(1» se pierde
+    "kfupm-coe202-191-Q4b-i": "coincide",         # rótulos combinados y nombres fuera (marcado)
+    "kfupm-coe202-191-Q4b-iii": "coincide",
+    "kfupm-coe202-191-Q4b-iv": "coincide",
+    "lsu-ee2720-11-mt2-P1": "discrepa",           # sigue «e» por «c», pero **ahora marcado**
+    "lsu-ee2720-11-mt2-P2b": "coincide",          # orden Gray habitual supuesto (marcado)
+    "lsu-ee2720-11-mt2-P2e": "coincide",
+}
+#: casos usados para ajustar: ya no son evidencia independiente
+AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
 
 
@@ -137,7 +161,7 @@ def pagina():
 
 def _marcas(c):
     if c[0] in DISCREPAN:
-        return [pytest.mark.xfail(strict=True, reason="discrepa (primera pasada, sin ajustar)")]
+        return [pytest.mark.xfail(strict=True, reason="discrepa (después de ajustar)")]
     return []
 
 
@@ -205,5 +229,9 @@ def test_recuento_reservado5():
     sin = sum(v == "sin_soporte" for v in ESTADO.values())
     print(f"reservado 5: en el alcance {n}; coinciden {bien}; discrepan {mal} ({callada} sin "
           f"marcar); sin soporte {sin}")
-    assert (n, bien, mal, callada, sin) == (12, 2, 3, 1, 7)
-    assert PRIMERA_PASADA_COINCIDEN == bien
+    assert (n, bien, mal, callada, sin) == (12, 8, 2, 0, 2)
+    assert set(SIN_AJUSTAR) == set(ESTADO) == AJUSTADOS
+    primera = list(SIN_AJUSTAR.values())
+    assert (primera.count("coincide"), sum(v.startswith("discrepa") for v in primera),
+            primera.count("discrepa_silenciosa"), primera.count("sin_soporte")) == (2, 3, 1, 7)
+    assert PRIMERA_PASADA_COINCIDEN == primera.count("coincide")
