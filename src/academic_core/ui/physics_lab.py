@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
@@ -401,6 +402,116 @@ class LienzoDCL(QWidget):
         self.update()
 
 
+class LienzoSeccionCapas(QWidget):
+    """Sección por capas (§9.15.3): estratos horizontales proporcionales.
+
+    Datos: lista de (nombre, espesor_relativo>0). El dibujo es proporcional
+    al espesor declarado (escala lineal por la suma); sin materiales de
+    librería: el nombre lo suministra el usuario.
+    """
+
+    _PALETA = ("#8ecae6", "#ffb703", "#90be6d", "#f28482", "#bdb2ff", "#ffc8dd")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.capas: list[tuple[str, float]] = []
+        self.setMinimumSize(320, 200)
+        self.setAccessibleName("Sección por capas editable")
+
+    def anadir_capa(self, nombre: str, espesor: float) -> None:
+        if not (math.isfinite(espesor) and espesor > 0):
+            raise ValueError(f"espesor debe ser finito y > 0, llegó {espesor!r}")
+        self.capas.append((str(nombre), float(espesor)))
+        self.update()
+
+    def eliminar_capa(self, indice: int) -> None:
+        del self.capas[indice]
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        total = sum(e for _n, e in self.capas)
+        if total <= 0:
+            pintor.drawText(10, 24, "sin capas: añade la primera capa")
+            pintor.end()
+            return
+        from PySide6.QtGui import QColor as _QC
+        y = 8.0
+        disponible = alto - 16.0
+        for i, (nombre, espesor) in enumerate(self.capas):
+            h_i = disponible * espesor / total
+            pintor.setBrush(_QC(self._PALETA[i % len(self._PALETA)]))
+            pintor.setPen(QPen(Qt.GlobalColor.black))
+            pintor.drawRect(16, int(y), ancho - 32, max(2, int(h_i)))
+            pintor.drawText(22, int(y + min(h_i, 18.0)), f"{nombre} ({espesor:g})")
+            y += h_i
+        pintor.end()
+
+
+class LienzoNivelesEnergia(QWidget):
+    """Diagrama de niveles de energía con transiciones (§9.15.3).
+
+    Niveles: energías suministradas (eV). Transiciones: pares (i,j)
+    dibujados como flechas entre niveles con su ΔE. Escala vertical
+    lineal declarada entre mínimo y máximo suministrados.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.niveles: list[float] = []
+        self.transiciones: list[tuple[int, int]] = []
+        self.setMinimumSize(320, 220)
+        self.setAccessibleName("Diagrama de niveles de energía editable")
+
+    def anadir_nivel(self, energia_ev: float) -> None:
+        if not math.isfinite(energia_ev):
+            raise ValueError(f"energía no finita: {energia_ev!r}")
+        self.niveles.append(float(energia_ev))
+        self.update()
+
+    def anadir_transicion(self, i: int, j: int) -> None:
+        if not (0 <= i < len(self.niveles) and 0 <= j < len(self.niveles)) or i == j:
+            raise ValueError(f"transición inválida ({i}->{j}) con {len(self.niveles)} niveles")
+        self.transiciones.append((int(i), int(j)))
+        self.update()
+
+    def eliminar_nivel(self, indice: int) -> None:
+        del self.niveles[indice]
+        nuevas = []
+        for a, b in self.transiciones:
+            if a == indice or b == indice:
+                continue
+            nuevas.append((a - 1 if a > indice else a, b - 1 if b > indice else b))
+        self.transiciones = nuevas
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        if not self.niveles:
+            pintor.drawText(10, 24, "sin niveles: añade el primero")
+            pintor.end()
+            return
+        emin, emax = min(self.niveles), max(self.niveles)
+        margen = max(0.1 * (emax - emin), 0.05)
+        emin -= margen
+        emax += margen
+        def y_de(e: float) -> float:
+            return alto - 24 - (e - emin) / (emax - emin) * (alto - 48)
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        for i, e in enumerate(self.niveles):
+            yy = y_de(e)
+            pintor.drawLine(90, int(yy), ancho - 16, int(yy))
+            pintor.drawText(4, int(yy) + 4, f"E{i}={e:g}")
+        for k, (a, b) in enumerate(self.transiciones):
+            x = 110 + (k % 6) * 22
+            ya, yb = y_de(self.niveles[a]), y_de(self.niveles[b])
+            pintor.drawLine(x, int(ya), x, int(yb))
+            pintor.drawText(x + 3, int((ya + yb) / 2), f"{abs(self.niveles[b] - self.niveles[a]):g}")
+        pintor.end()
+
+
 class VistaCampo3DConClic(PlotView3D):
     """PlotView3D con selección por clic (PHY-VIS-003, §9.72).
 
@@ -687,6 +798,73 @@ class PhysicsLabPanel(QWidget):
         lay_incert.addWidget(self.grafica_residuos, 1)
         lay_incert.addWidget(self.lbl_incert_desc)
         self.pestañas_resultados.addTab(widget_incert, "Incertidumbre")
+        # Secciones por capas (§9.15.3): tabla editable + lienzo de estratos.
+        widget_seccion = QWidget()
+        lay_seccion = QVBoxLayout(widget_seccion)
+        self.tabla_capas = QTableWidget(0, 2)
+        self.tabla_capas.setHorizontalHeaderLabels(["Capa", "Espesor (rel)"])
+        self.tabla_capas.itemChanged.connect(self._actualizar_seccion)
+        fila_capa = QHBoxLayout()
+        fila_capa.addWidget(QLabel("Capa:"))
+        self.edit_nombre_capa = QLineEdit("SiO2")
+        fila_capa.addWidget(self.edit_nombre_capa)
+        fila_capa.addWidget(QLabel("Espesor:"))
+        self.spin_espesor_capa = QDoubleSpinBox()
+        self.spin_espesor_capa.setRange(0.1, 100.0)
+        self.spin_espesor_capa.setValue(1.0)
+        fila_capa.addWidget(self.spin_espesor_capa)
+        self.btn_anadir_capa = QPushButton("Añadir capa")
+        self.btn_anadir_capa.clicked.connect(self._anadir_capa_ui)
+        self.btn_eliminar_capa = QPushButton("Eliminar capa")
+        self.btn_eliminar_capa.clicked.connect(self._eliminar_capa_ui)
+        fila_capa.addWidget(self.btn_anadir_capa)
+        fila_capa.addWidget(self.btn_eliminar_capa)
+        self.lienzo_seccion = LienzoSeccionCapas()
+        lay_seccion.addWidget(self.tabla_capas, 1)
+        lay_seccion.addLayout(fila_capa)
+        lay_seccion.addWidget(self.lienzo_seccion, 1)
+        self.pestañas_resultados.addTab(widget_seccion, "Secciones")
+        # Niveles de energía (§9.15.3): energías y transiciones editables.
+        widget_niv = QWidget()
+        lay_niv = QVBoxLayout(widget_niv)
+        fila_niv1 = QHBoxLayout()
+        fila_niv1.addWidget(QLabel("Energía (eV):"))
+        self.spin_nivel_energia = QDoubleSpinBox()
+        self.spin_nivel_energia.setRange(-100.0, 100.0)
+        self.spin_nivel_energia.setDecimals(3)
+        self.spin_nivel_energia.setValue(0.0)
+        fila_niv1.addWidget(self.spin_nivel_energia)
+        self.btn_anadir_nivel_energia = QPushButton("Añadir nivel")
+        self.btn_anadir_nivel_energia.clicked.connect(self._anadir_nivel_ui)
+        self.btn_eliminar_nivel_energia = QPushButton("Eliminar nivel")
+        self.btn_eliminar_nivel_energia.clicked.connect(self._eliminar_nivel_ui)
+        fila_niv1.addWidget(self.btn_anadir_nivel_energia)
+        fila_niv1.addWidget(self.btn_eliminar_nivel_energia)
+        self.lista_niveles_e = QListWidget()
+        self.lista_niveles_e.setMaximumHeight(84)
+        fila_niv2 = QHBoxLayout()
+        fila_niv2.addWidget(QLabel("Transición:"))
+        self.combo_trans_desde = QComboBox()
+        fila_niv2.addWidget(self.combo_trans_desde)
+        fila_niv2.addWidget(QLabel("→"))
+        self.combo_trans_hasta = QComboBox()
+        fila_niv2.addWidget(self.combo_trans_hasta)
+        self.btn_anadir_transicion = QPushButton("Añadir transición")
+        self.btn_anadir_transicion.clicked.connect(self._anadir_transicion_ui)
+        fila_niv2.addWidget(self.btn_anadir_transicion)
+        self.lienzo_niveles = LienzoNivelesEnergia()
+        lay_niv.addLayout(fila_niv1)
+        lay_niv.addWidget(self.lista_niveles_e)
+        lay_niv.addLayout(fila_niv2)
+        lay_niv.addWidget(self.lienzo_niveles, 1)
+        self.pestañas_resultados.addTab(widget_niv, "Niveles")
+        self.lienzo_niveles.anadir_nivel(-3.4)
+        self.lienzo_niveles.anadir_nivel(-1.5)
+        self._sincronizar_widgets_niveles()
+        self._anadir_capa_ui()
+        self.edit_nombre_capa.setText("Si")
+        self.spin_espesor_capa.setValue(5.0)
+        self._anadir_capa_ui()
         self._actualizar_campo3d()
         self._consultar_punto_campo()
         self._anadir_fuerza_dcl("Peso", 0.0, -49.0)
@@ -1158,3 +1336,61 @@ class PhysicsLabPanel(QWidget):
             spin.setValue(max(-10.0, min(10.0, float(valor))))
             spin.blockSignals(False)
         self._consultar_punto_campo()
+    # -- Diagramas §9.15.3: secciones por capas y niveles de energía --
+    def _actualizar_seccion(self, *_args) -> None:
+        capas: list[tuple[str, float]] = []
+        for fila in range(self.tabla_capas.rowCount()):
+            nombre_item = self.tabla_capas.item(fila, 0)
+            esp_item = self.tabla_capas.item(fila, 1)
+            try:
+                espesor = float(esp_item.text()) if esp_item else 0.0
+            except ValueError:
+                continue
+            if espesor > 0:
+                nombre = nombre_item.text() if nombre_item and nombre_item.text() else f"Capa {fila + 1}"
+                capas.append((nombre, espesor))
+        self.lienzo_seccion.capas = capas
+        self.lienzo_seccion.update()
+
+    def _anadir_capa_ui(self) -> None:
+        nombre = self.edit_nombre_capa.text().strip() or f"Capa {self.tabla_capas.rowCount() + 1}"
+        fila = self.tabla_capas.rowCount()
+        self.tabla_capas.insertRow(fila)
+        self.tabla_capas.setItem(fila, 0, QTableWidgetItem(nombre))
+        self.tabla_capas.setItem(fila, 1, QTableWidgetItem(f"{self.spin_espesor_capa.value():.6g}"))
+        self._actualizar_seccion()
+
+    def _eliminar_capa_ui(self) -> None:
+        fila = self.tabla_capas.currentRow()
+        if fila >= 0:
+            self.tabla_capas.removeRow(fila)
+        self._actualizar_seccion()
+
+    def _sincronizar_widgets_niveles(self) -> None:
+        self.lista_niveles_e.clear()
+        etiquetas = []
+        for i, energia in enumerate(self.lienzo_niveles.niveles):
+            etiqueta = f"E{i} = {energia:g} eV"
+            etiquetas.append(etiqueta)
+            self.lista_niveles_e.addItem(etiqueta)
+        for combo in (self.combo_trans_desde, self.combo_trans_hasta):
+            combo.clear()
+            combo.addItems(etiquetas)
+
+    def _anadir_nivel_ui(self) -> None:
+        self.lienzo_niveles.anadir_nivel(self.spin_nivel_energia.value())
+        self._sincronizar_widgets_niveles()
+
+    def _eliminar_nivel_ui(self) -> None:
+        fila = self.lista_niveles_e.currentRow()
+        if fila < 0 or not self.lienzo_niveles.niveles:
+            return
+        self.lienzo_niveles.eliminar_nivel(fila)
+        self._sincronizar_widgets_niveles()
+
+    def _anadir_transicion_ui(self) -> None:
+        try:
+            self.lienzo_niveles.anadir_transicion(
+                self.combo_trans_desde.currentIndex(), self.combo_trans_hasta.currentIndex())
+        except ValueError:
+            return  # selección inválida (p. ej. mismo nivel): sin cambios
