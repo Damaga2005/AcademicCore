@@ -2096,6 +2096,18 @@ def _specific_orbital_energy_km2s2(radii_m, mu_km3_s2=398600.4418):
         return None
     return -mu_km3_s2 / (2.0 * sma_km)
 
+
+
+def _semilatus_rectum_km(track_units, radii_m, sample_step_s,
+                        mu_km3_s2=398600.4418):
+    """Semilato recto estimado (km): p=h²/μ con el |h| por cuerda de
+    la primera muestra; en circular constante vale r·(sinΔ/Δ)² por
+    el sesgo de cuerda de h (declarado). None sin |h| o con μ≤0."""
+    h = _head_angular_momentum_km2s(track_units, radii_m, sample_step_s)
+    if h is None or mu_km3_s2 <= 0:
+        return None
+    return h * h / mu_km3_s2
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2564,6 +2576,9 @@ class _GlobeWidget(QWidget):
                 _eps = _specific_orbital_energy_km2s2(self._track_radii)
                 if _eps is not None:
                     _summary = _summary + (f"Energía espec.: {_eps:.1f} km²/s²",)
+            _paxis = _semilatus_rectum_km(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _paxis is not None:
+                _summary = _summary + (f"Semilato recto: {_paxis:.0f} km",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

@@ -1447,6 +1447,33 @@ def test_globe_vis_viva_y_energia(panel):
     r_km = w._track_radii[0] / 1000.0
     assert eps == pytest.approx(vv * vv / 2.0 - mu / r_km, rel=1e-12)
 
+def test_globe_semilato_recto(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _semimajor_axis_km,
+        _semilatus_rectum_km,
+    )
+
+    mu = 398600.4418
+    period = 2.0 * math.pi * math.sqrt(6771.0 ** 3 / mu)
+    delta = 2.0 * math.pi * 300.0 / period
+    circ = [(math.cos(a), math.sin(a), 0.0) for a in (0.0, delta)]
+    esperado = 6771.0 * (math.sin(delta) / delta) ** 2
+    assert _semilatus_rectum_km(
+        circ, [6771000.0, 6771000.0], 300.0) == pytest.approx(
+            esperado, rel=1e-12)
+    assert _semilatus_rectum_km(circ, [6771000.0] * 2, None) is None
+    assert _semilatus_rectum_km(circ, [6771000.0] * 2, 300.0, 0.0) is None
+    assert _semilatus_rectum_km(circ[:1], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    p_iss = _semilatus_rectum_km(w.track_points, w._track_radii,
+                                 w._track_step_s)
+    a_iss = _semimajor_axis_km(w._track_radii)
+    assert p_iss is not None and a_iss is not None
+    assert abs(p_iss - a_iss) / a_iss < 0.06
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
