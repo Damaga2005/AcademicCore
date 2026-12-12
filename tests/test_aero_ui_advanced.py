@@ -553,6 +553,22 @@ def test_globe_eclipse_oraculo(panel):
         sum(w._eclipse_flags) / len(w._eclipse_flags))
     assert 0.0 < frac < 1.0
 
+def test_globe_resumen_pases_sombra(panel):
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _pass_eclipse_summary,
+    )
+
+    assert _pass_eclipse_summary((), ()) == (
+        "Pases GS: 0 en la trayectoria cargada", "Sombra: —")
+    assert _pass_eclipse_summary(
+        ((0.0, 100.0, 50.0, 90.0, 3),), (True, False, True)) == (
+            "Pases GS: 1 (elev. máx 90.0°)", "Sombra: 0.67 (2/3 muestras)")
+    w = _GlobeWidget()
+    lines = _pass_eclipse_summary(w._visibility_windows, w._eclipse_flags)
+    assert lines[0].startswith("Pases GS: 1 (elev. máx ")
+    assert lines[1] == "Sombra: 0.37 (7/19 muestras)"
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

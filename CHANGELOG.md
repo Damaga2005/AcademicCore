@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: resumen pases/sombra en el globo (101ª capa)
+
+- Resumen en pantalla del Workbench con pases GS (elevación máxima) y fracción de eclipse (helper puro verificado sobre sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: sombra de eclipse en el globo (100ª capa)
 
 - Sombra cilíndrica dibujada sobre la trayectoria con fracción en pantalla (helper puro verificado: bordes ±0,001 rad y preset ISS 7/19). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
