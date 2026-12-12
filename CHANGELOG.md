@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 200 tareas (142ª capa)
+
+- El óptimo exacto con deadlines sube de 180 a 200 tareas con las cotas/memoización vigentes (estructurado de 200 en 20101 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: periodo kepleriano en el globo (141ª capa)
 
 - Periodo kepleriano desde el semieje por muestras (μ de los presets del panel) en el resumen del Workbench (helper puro verificado sobre circular cerrado exacto y consistencia 0,025% con el periodo por muestras en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
