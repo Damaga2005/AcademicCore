@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 160 tareas (138ª capa)
+
+- El óptimo exacto con deadlines sube de 140 a 160 tareas con las cotas/memoización vigentes (estructurado de 160 en 12881 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: radio angular terrestre y elevación solar en el globo (137ª capa)
 
 - Radio angular aparente de la Tierra desde la cabeza y elevación del Sol sobre el horizonte local del satélite en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
