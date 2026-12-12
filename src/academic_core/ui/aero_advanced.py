@@ -2146,6 +2146,33 @@ def _focus_offset_km(radii_m):
         return None
     return sma_km * ext[2]
 
+
+
+def _true_anomaly_rate_deg_s(track_units, radii_m, sample_step_s):
+    """Tasa de anomalía verdadera (°/s) por diferencia finita entre
+    las dos primeras muestras, con el perigeo por muestras (radio
+    mínimo global) y la normal fijos: ν con base (p, n×p) y
+    diferencia con wrap a [−180, 180). None sin dos muestras
+    alineadas, sin normal o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    normal = _orbit_normal(track_units)
+    if normal is None:
+        return None
+    n = min(len(track_units), len(radii_m))
+    p = track_units[min(range(n), key=lambda k: radii_m[k])]
+    q = (normal[1] * p[2] - normal[2] * p[1],
+         normal[2] * p[0] - normal[0] * p[2],
+         normal[0] * p[1] - normal[1] * p[0])
+
+    def nu(u):
+        return math.degrees(math.atan2(_angular_cos(u, q),
+                                       _angular_cos(u, p))) % 360.0
+
+    d = (nu(track_units[1]) - nu(track_units[0]) + 540.0) % 360.0 - 180.0
+    return d / sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2626,6 +2653,10 @@ class _GlobeWidget(QWidget):
             _coff = _focus_offset_km(self._track_radii)
             if _baxis is not None and _coff is not None:
                 _summary = _summary + (f"Semieje menor/foco: {_baxis:.0f}/{_coff:.0f} km",)
+            if _ext is not None and _ext[2] >= 0.01:
+                _nur = _true_anomaly_rate_deg_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+                if _nur is not None:
+                    _summary = _summary + (f"Tasa ν: {_nur:.4f} °/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
