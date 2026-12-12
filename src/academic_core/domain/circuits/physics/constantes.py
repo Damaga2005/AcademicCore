@@ -65,8 +65,10 @@ _reg("G", "constante de gravitacion universal", 6.67430e-11, "N m^2/kg^2", 1.5e-
      "CODATA 2022")
 _reg("m_e", "masa del electron", 9.1093837015e-31, "kg", 2.8e-40,
      "CODATA; valor en uso en las muestras del repo")
-_reg("m_p", "masa del proton", 1.67262192369e-30, "kg", None,
+_reg("m_p", "masa del proton", 1.67262192369e-27, "kg", None,
      "CODATA; valor en uso en el repo")
+_reg("mu_B", "magneton de Bohr", 9.2740100783e-24, "J/T", None,
+     "CODATA 2022; necesario para la magnetización de Brillouin (oleada 7)")
 _reg("g_std", "aceleracion estandar de la gravedad", 9.80665, "m/s^2", 0.0,
      "valor convencional exacto")
 _reg("r_k90", "constante de Von Klitzing (RK-90)", 25812.8076, "ohm", None,

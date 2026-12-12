@@ -211,3 +211,103 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
             ("propiedades_constantes_sin_fuentes", "asumida"),
         ),
     }
+
+def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Calor 2D explícito FTCS en placa rectangular con bordes Dirichlet (PHY-CMP-002).
+
+    Esquema declarado: subpasos con rx+ry = 0.4 (rx = alfa*dt/dx^2), inicial
+    uniforme, bordes constantes por lado. Segundo camino: misma simulación
+    con doble resolución espacial (2Nx-1, 2Ny-1) y comparación en el centro;
+    límite declarado de pasos (< 200000) para no explotar en runtime.
+    """
+    alfa = num(entrada, "difusividad_m2_s")
+    lx = num(entrada, "longitud_x_m")
+    ly = num(entrada, "longitud_y_m")
+    t_inicial = num(entrada, "T_inicial_K")
+    t_izq = num(entrada, "T_borde_izquierda_K")
+    t_der = num(entrada, "T_borde_derecha_K")
+    t_arr = num(entrada, "T_borde_arriba_K")
+    t_abj = num(entrada, "T_borde_abajo_K")
+    t_final = num(entrada, "t_final_s")
+
+    def _entero(clave: str, minimo: int, maximo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) \
+                or int(crudo) != crudo or not (minimo <= int(crudo) <= maximo):
+            raise error("BAD_INPUT", f"«{clave}» debe ser un entero en [{minimo}, {maximo}], llegó {crudo!r}")
+        return int(crudo)
+
+    nx = _entero("n_puntos_x", 5, 61)
+    ny = _entero("n_puntos_y", 5, 61)
+    if alfa <= 0 or lx <= 0 or ly <= 0 or t_final < 0:
+        raise error("BAD_INPUT", "difusividad/longitudes > 0 y t_final >= 0 requeridos")
+
+    def correr(nxp: int, nyp: int) -> list[list[float]]:
+        dx = lx / (nxp - 1)
+        dy = ly / (nyp - 1)
+        temp = [[t_inicial] * nxp for _ in range(nyp)]
+        def aplicar_bordes(m: list[list[float]]) -> None:
+            for j in range(nyp):
+                m[j][0] = t_izq
+                m[j][-1] = t_der
+            for i in range(nxp):
+                m[0][i] = t_abj
+                m[-1][i] = t_arr
+            m[0][0] = 0.5 * (t_izq + t_abj)
+            m[0][-1] = 0.5 * (t_der + t_abj)
+            m[-1][0] = 0.5 * (t_izq + t_arr)
+            m[-1][-1] = 0.5 * (t_der + t_arr)
+        aplicar_bordes(temp)
+        if t_final == 0:
+            return temp
+        dt_max = 0.4 / (alfa * (1.0 / (dx * dx) + 1.0 / (dy * dy)))
+        n_pasos = math.ceil(t_final / dt_max)
+        if n_pasos > 200000:
+            raise error("BAD_INPUT", f"t_final exige {n_pasos} subpasos (> 200000): reduce difusividad o t_final, o baja la resolución")
+        dt = t_final / n_pasos
+        rx = alfa * dt / (dx * dx)
+        ry = alfa * dt / (dy * dy)
+        for _ in range(n_pasos):
+            nueva = [fila[:] for fila in temp]
+            for j in range(1, nyp - 1):
+                for i in range(1, nxp - 1):
+                    nueva[j][i] = temp[j][i] + rx * (temp[j][i - 1] - 2.0 * temp[j][i] + temp[j][i + 1]) \
+                        + ry * (temp[j - 1][i] - 2.0 * temp[j][i] + temp[j + 1][i])
+            aplicar_bordes(nueva)
+            temp = nueva
+        return temp
+
+    perfil = correr(nx, ny)
+    perfil_doble = correr(2 * nx - 1, 2 * ny - 1)
+    cx, cy = nx // 2, ny // 2
+    centro = perfil[cy][cx]
+    centro_doble = perfil_doble[(2 * ny - 1) // 2][(2 * nx - 1) // 2]
+    diff = abs(centro - centro_doble)
+    plano = min(min(f) for f in perfil)
+    techo = max(max(f) for f in perfil)
+    verificado = diff <= 0.01 * max(1.0, abs(centro))
+    traza.add(
+        kind="metodo", rule="simulacion.calor_2d_ftcs",
+        label="Calor 2D explícito FTCS con bordes Dirichlet",
+        before=f"alfa={alfa:g}, L=({lx:g}x{ly:g}) m, N=({nx}x{ny}), t={t_final:g} s",
+        after=f"T_centro={centro:.6g} K (doble resolucion {centro_doble:.6g} K)",
+        why="FTCS 2D con rx+ry=0.4 declarado; segundo camino: doble resolucion espacial.",
+    )
+    return {
+        "valores": {
+            "T_centro_K": centro,
+            "T_centro_doble_resolucion_K": centro_doble,
+            "diferencia_convergencia_K": diff,
+            "T_min_K": plano, "T_max_K": techo,
+        },
+        "unidades": {
+            "T_centro_K": "K", "T_centro_doble_resolucion_K": "K",
+            "diferencia_convergencia_K": "K", "T_min_K": "K", "T_max_K": "K",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "convergencia_doble_resolucion_2d", f"dT_centro={diff:.3e} K"),
+        "hipotesis": (
+            ("esquema_explicito_rx_mas_ry_menor_o_igual_0_5", "cumplida"),
+            ("bordes_dirichlet_constantes", "asumida"),
+            ("propiedades_constantes_sin_fuentes", "asumida"),
+        ),
+    }

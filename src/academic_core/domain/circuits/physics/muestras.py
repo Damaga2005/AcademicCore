@@ -1473,6 +1473,13 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "niveles_atomicos_hidrogenoides": {"Z": 1, "n1": 1, "n2": 2},
     "colision_relativista_conservacion": {"m1_kg": 1.67e-27, "m2_kg": 1.67e-27, "v1_m_s": 150000000.0, "v2_m_s": 0.0},
 
+    # Oleada 7: cierre de huecos (calor 2D, magnetismo de solidos, molecular, umbral, viscoelastico)
+    "simulacion_calor_2d_explicita": {"difusividad_m2_s": 0.0001, "longitud_x_m": 0.1, "longitud_y_m": 0.1, "n_puntos_x": 11, "n_puntos_y": 11, "T_inicial_K": 300.0, "T_borde_izquierda_K": 350.0, "T_borde_derecha_K": 250.0, "T_borde_arriba_K": 300.0, "T_borde_abajo_K": 300.0, "t_final_s": 2000.0},
+    "magnetizacion_langevin_brillouin": {"modo": "langevin", "momento_magnetico_medio_J_T": 5e-22, "B_T": 2.0, "T_K": 20.0, "magnetizacion_saturacion_A_m": 400000.0},
+    "niveles_moleculares_rotovibracionales": {"frecuencia_vibracion_Hz": 6e13, "constante_rotacional_Hz": 3e9, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+    "umbral_produccion_relativista": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "masa_total_productos_kg": 6.69048769476e-27},
+    "viscoelasticidad_kelvin_voigt": {"modulo_elastico_Pa": 1000000000.0, "viscosidad_Pa_s": 100000000000.0, "tension_aplicada_Pa": 10000000.0, "t_s": 100.0},
+
 }
 
 

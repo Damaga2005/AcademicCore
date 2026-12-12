@@ -182,8 +182,10 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "recombinacion_srh", "contacto_metal_semiconductor",
         "superconductor_criticos",
         "cristalografia_reticular", "difusion_arrhenius", "vacantes_concentracion",
+        "magnetizacion_langevin_brillouin", "viscoelasticidad_kelvin_voigt",
         "fracciones_fase_palanca", "masas_efectivas_dos", "cuasi_fermi_no_equilibrio",
         "niveles_atomicos_hidrogenoides", "colision_relativista_conservacion",
+        "niveles_moleculares_rotovibracionales", "umbral_produccion_relativista",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (
         "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",
@@ -201,7 +203,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("21 · Metrología Experimental y Errores", (
         "propagacion_errores", "estadistica_experimental",
         "regresion_experimental", "calibracion_instrumento",
-        "integrador_edo_convergencia", "simulacion_calor_1d_explicita",
+        "integrador_edo_convergencia", "simulacion_calor_1d_explicita", "simulacion_calor_2d_explicita",
     )),
 )
 def paso_html(paso) -> str:

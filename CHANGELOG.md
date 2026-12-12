@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 7 — cierre de huecos de física (§9.60): 5 operaciones nuevas (registro: 266) — calor 2D explícito FTCS con doble resolución, magnetización Langevin/Brillouin de sólidos con promedio de Boltzmann numérico, fluencia Kelvin-Voigt con residuo de EDO, niveles moleculares rotovibracionales armónico/rígidos y umbral relativista de producción en blanco fijo (invariante s como segundo camino)—. La matriz pasa a 24 Cubierto / 9 Parcial (9.9.5 cerrado). Correcciones asociadas: `m_p` figuraba ×10⁻³ sin consumidores (corregido) y `mu_B` añadido al catálogo CODATA.
+- Verificación: `test_fisica_cierre_huecos.py` (8 tests con oráculos independientes: media de bordes estacionaria, L(1) tabulado, B_{1/2}=tanh, ΔE rotovibracional, umbral 6·m_p·c², Kelvin-Voigt en τ) + núcleo/sin-defaults/enunciado en verde; la auditoría cazó un factor de Simpson de más en Langevin y la suite dos fragilidades del test VIS-006 (versión dinámica y cota de humo), corregidos; suite completa final: 54 ficheros, 853 tests, exit 0; auditoría 266/266.
+
 - Matriz de validación externa ampliada a 22 casos (§9.59): 4 oficiales nuevos —Parciales EAFO 20/12/2019 (onda plana 3D) y 05/12/2019 (elíptica AR=3), y Problemes de medis amb pèrdues P2 (muro de piedra) y P3 (semiespacio)—, todos coincidentes a través del motor. No soportados restantes: NO02, NO03, NO04.
 - Verificación: informe del catálogo 22/22 coincidentes (V19–V22 incluidos) y batería de validación + parciales EAFO + medis amb pèrdues + núcleo en verde; suite de física completa sobre el árbol final: 53 ficheros, 845 tests, exit 0 (sin funciones de test nuevas).
 

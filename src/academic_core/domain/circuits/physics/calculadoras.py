@@ -19,6 +19,7 @@ from academic_core.domain.circuits.physics import (
     cinematica_elemental,
     cobertura_clasica,
     fab_fotonica_moderna,
+    huecos_fisica,
     materiales_avanzados,
     oleada2_cierre,
     cobertura_fundamental,
@@ -118,6 +119,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calibracion_instrumento": errores.calibracion_instrumento,
     "integrador_edo_convergencia": simulacion.integrador_edo_convergencia,
     "simulacion_calor_1d_explicita": simulacion.simulacion_calor_1d_explicita,
+    "simulacion_calor_2d_explicita": simulacion.simulacion_calor_2d_explicita,
 
     # 7. Sistemas de Partículas y Centro de Masas (UPC Tema B.1)
     "centro_de_masas_discreto": sistema_particulas.centro_de_masas_discreto,
@@ -416,6 +418,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_fisica_nuclear_i_particules": relativitat_nuclear_particules.calculadora_fisica_nuclear_i_particules,
     "niveles_atomicos_hidrogenoides": fab_fotonica_moderna.niveles_atomicos_hidrogenoides,
     "colision_relativista_conservacion": fab_fotonica_moderna.colision_relativista_conservacion,
+    "magnetizacion_langevin_brillouin": huecos_fisica.magnetizacion_langevin_brillouin,
+    "niveles_moleculares_rotovibracionales": huecos_fisica.niveles_moleculares_rotovibracionales,
+    "umbral_produccion_relativista": huecos_fisica.umbral_produccion_relativista,
+    "viscoelasticidad_kelvin_voigt": huecos_fisica.viscoelasticidad_kelvin_voigt,
 }
 
 
