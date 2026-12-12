@@ -3007,6 +3007,236 @@ def strapdown_gnss_ekf(*, initial_position_m: tuple,
     return StrapdownGnssResult(final_err, rms, ins_err, bias_err,
                                tuple(est_state[4:7]), updates, n_steps)
 
+
+
+@dataclass(frozen=True)
+class StrapdownAttitudeGnssResult:
+    final_position_error_m: float
+    rms_position_error_m: float
+    ins_only_final_error_m: float
+    final_attitude_error_rad: float
+    ins_only_final_attitude_error_rad: float
+    rms_attitude_error_rad: float
+    final_bias_accel_error_m_s2: float
+    final_bias_gyro_error_rad_s: float
+    final_position_m: tuple
+    updates: int
+    steps: int
+
+
+def strapdown_gnss_ekf_attitude(*, initial_position_m: tuple,
+                                initial_velocity_m_s: tuple,
+                                initial_quaternion_wxyz: tuple,
+                                gyro_true_rad_s: tuple,
+                                accel_true_body_m_s2: tuple,
+                                bias_gyro_true_rad_s: tuple = (0, 0, 0),
+                                bias_accel_true_m_s2: tuple = (0, 0, 0),
+                                gyro_noise_std_rad_s: object = 0,
+                                accel_noise_std_m_s2: object = 0,
+                                gnss_std_m: object, gnss_every_steps: int,
+                                duration_s: object, step_s: object,
+                                mu_m3_s2: object = 0,
+                                initial_bias_accel_est_m_s2: tuple = (0, 0, 0),
+                                initial_bias_gyro_est_rad_s: tuple = (0, 0, 0),
+                                initial_cov_pos_m2: object = 1,
+                                initial_cov_vel_m2_s2: object = 0.01,
+                                initial_cov_theta_rad2: object = 0.0025,
+                                initial_cov_bias_m2_s4: object = 0.01,
+                                initial_cov_gyro_bias_rad2_s: object = 2.5e-05,
+                                bias_random_walk_std: object = 0,
+                                gyro_bias_random_walk_std: object = 0,
+                                seed: int = 0) -> StrapdownAttitudeGnssResult:
+    """Fusión strapdown+GNSS con actitud (AE-GNSS-001, capa 104):
+    error-state EKF 15D [δpos, δvel, δθ, δb_accel, δb_gyro] sobre la
+    misma nominal strapdown corregida por ambos sesgos estimados.
+    δvel se acopla a δθ vía R(q̂)·[a_corr]× y a δb_accel vía −R(q̂);
+    δθ sigue −[ω̂]×δθ − δb_gyro (patrón MEKF). Fixes GNSS de posición
+    (Joseph genérico); la actitud se corrige q̂←q̂⊗exp(δθ). Sin
+    medidas de actitud directas: la actitud es observable solo a
+    través del acoplamiento con la aceleración (declarado)."""
+    q0 = _q_norm(tuple(_f(v, "q") for v in initial_quaternion_wxyz))
+    if len(q0) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaternión de 4 componentes")
+    pos0 = _vec3f(initial_position_m, "posición inicial")
+    vel0 = _vec3f(initial_velocity_m_s, "velocidad inicial")
+    gyro_t = _vec3f(gyro_true_rad_s, "giro verdadero")
+    accel_t = _vec3f(accel_true_body_m_s2, "aceleración verdadera")
+    bias_g_t = _vec3f(bias_gyro_true_rad_s, "sesgo gyro verdadero")
+    bias_a_t = _vec3f(bias_accel_true_m_s2, "sesgo accel verdadero")
+    b_a = list(_vec3f(initial_bias_accel_est_m_s2, "sesgo accel estimado inicial"))
+    b_g = list(_vec3f(initial_bias_gyro_est_rad_s, "sesgo gyro estimado inicial"))
+    duration = _f(duration_s, "duración")
+    step = _f(step_s, "paso")
+    mu = _f(mu_m3_s2, "μ")
+    g_std = _f(gyro_noise_std_rad_s, "σ de gyro")
+    a_std = _f(accel_noise_std_m_s2, "σ de acelerómetro")
+    gnss_std = _f(gnss_std_m, "σ GNSS")
+    rw_a = _f(bias_random_walk_std, "σ random walk sesgo accel")
+    rw_g = _f(gyro_bias_random_walk_std, "σ random walk sesgo gyro")
+    if duration < 0 or step <= 0 or mu < 0 or g_std < 0 or a_std < 0 \
+            or gnss_std <= 0 or rw_a < 0 or rw_g < 0:
+        raise _fail(ControlStatus.INVALID,
+                    "duración >= 0, paso/μ/σ válidos, σGNSS > 0")
+    if isinstance(gnss_every_steps, bool) or not isinstance(gnss_every_steps, int) \
+            or gnss_every_steps < 1:
+        raise _fail(ControlStatus.INVALID, "gnss_every_steps: entero >= 1")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    cov_p0 = _f(initial_cov_pos_m2, "P0 posición")
+    cov_v0 = _f(initial_cov_vel_m2_s2, "P0 velocidad")
+    cov_t0 = _f(initial_cov_theta_rad2, "P0 actitud")
+    cov_b0 = _f(initial_cov_bias_m2_s4, "P0 sesgo accel")
+    cov_g0 = _f(initial_cov_gyro_bias_rad2_s, "P0 sesgo gyro")
+    if min(cov_p0, cov_v0, cov_b0, cov_g0) < 0 or cov_t0 <= 0:
+        raise _fail(ControlStatus.INVALID, "covarianzas iniciales no válidas")
+    n_steps, h = _steps(duration, step, "strapdown-EKF-att")
+    rng = random.Random(seed)
+
+    def _rot_vec(q, v):
+        r = _q_mul(_q_mul(q, (0.0, v[0], v[1], v[2])), _q_conj(q))
+        return (r[1], r[2], r[3])
+
+    def _rot_mat(q):
+        cols = [_rot_vec(q, e) for e in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
+                                         (0.0, 0.0, 1.0))]
+        return [[cols[j][i] for j in range(3)] for i in range(3)]
+
+    def deriv(state, gyro, accel_b):
+        qq, pp, vv = state[:4], state[4:7], state[7:10]
+        qd = list(0.5 * v for v in _q_mul(qq, (0.0, gyro[0], gyro[1], gyro[2])))
+        acc = list(_rot_vec(qq, accel_b))
+        if mu > 0:
+            rn = math.sqrt(sum(v * v for v in pp))
+            if rn <= 0:
+                raise _fail(ControlStatus.INVALID, "posición nula con gravedad")
+            gfac = -mu / (rn ** 3)
+            acc = [acc[i] + gfac * pp[i] for i in range(3)]
+        return qd + list(vv) + acc
+
+    def rk4_step(state, gyro, accel_b):
+        k1 = deriv(state, gyro, accel_b)
+        s2 = [state[i] + 0.5 * h * k1[i] for i in range(10)]
+        k2 = deriv(s2, gyro, accel_b)
+        s3 = [state[i] + 0.5 * h * k2[i] for i in range(10)]
+        k3 = deriv(s3, gyro, accel_b)
+        s4 = [state[i] + h * k3[i] for i in range(10)]
+        k4 = deriv(s4, gyro, accel_b)
+        out = [state[i] + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0
+               for i in range(10)]
+        out[:4] = list(_q_norm(tuple(out[:4])))
+        return out
+
+    cov = [[0.0] * 15 for _ in range(15)]
+    for i in range(3):
+        cov[i][i] = cov_p0
+        cov[3 + i][3 + i] = cov_v0
+        cov[6 + i][6 + i] = cov_t0
+        cov[9 + i][9 + i] = cov_b0
+        cov[12 + i][12 + i] = cov_g0
+    true_state = list(q0) + list(pos0) + list(vel0)
+    est_state = list(q0) + list(pos0) + list(vel0)
+    ins_state = list(q0) + list(pos0) + list(vel0)
+    err_sq = 0.0
+    att_sq = 0.0
+    updates = 0
+    for k in range(1, n_steps + 1):
+        gyro_meas = tuple(gyro_t[i] + bias_g_t[i]
+                          + (rng.gauss(0.0, g_std) if g_std > 0 else 0.0)
+                          for i in range(3))
+        accel_meas = tuple(accel_t[i] + bias_a_t[i]
+                            + (rng.gauss(0.0, a_std) if a_std > 0 else 0.0)
+                            for i in range(3))
+        gyro_corr = tuple(gyro_meas[i] - b_g[i] for i in range(3))
+        accel_corr = tuple(accel_meas[i] - b_a[i] for i in range(3))
+        rot = _rot_mat(tuple(est_state[:4]))
+        f_mat = [[0.0] * 15 for _ in range(15)]
+        for i in range(3):
+            f_mat[i][3 + i] = 1.0
+            for j in range(3):
+                f_mat[3 + i][9 + j] = -rot[i][j]
+        vel_theta = _mm(rot, _skew(accel_corr))
+        for i in range(3):
+            for j in range(3):
+                # signo fijado empíricamente: con δθ definido por q_true=q_est⊗exp(δθ)
+                f_mat[3 + i][6 + j] = -vel_theta[i][j]
+        sk_w = _skew(gyro_corr)
+        for i in range(3):
+            for j in range(3):
+                f_mat[6 + i][6 + j] = -sk_w[i][j]
+            f_mat[6 + i][12 + i] = 1.0
+        if mu > 0:
+            pp = est_state[4:7]
+            rn = math.sqrt(sum(v * v for v in pp))
+            if rn > 0:
+                gfac = mu / (rn ** 3)
+                for i in range(3):
+                    for j in range(3):
+                        delta = 1.0 if i == j else 0.0
+                        f_mat[3 + i][j] = gfac * (
+                            3.0 * pp[i] * pp[j] / (rn * rn) - delta)
+        f_dt = [[f_mat[i][j] * h for j in range(15)] for i in range(15)]
+        f2 = _mm(f_dt, f_dt)
+        phi = [[(1.0 if i == j else 0.0) + f_dt[i][j] + 0.5 * f2[i][j]
+                for j in range(15)] for i in range(15)]
+        cov = _mm(phi, _mm(cov, _mt(phi)))
+        for i in range(3):
+            cov[i][i] += a_std ** 2 * h ** 4 / 4.0
+            cov[i][3 + i] += a_std ** 2 * h ** 3 / 2.0
+            cov[3 + i][i] += a_std ** 2 * h ** 3 / 2.0
+            cov[3 + i][3 + i] += a_std ** 2 * h * h
+            cov[6 + i][6 + i] += g_std ** 2 * h * h
+            cov[9 + i][9 + i] += rw_a ** 2 * h
+            cov[12 + i][12 + i] += rw_g ** 2 * h
+        cov = [[0.5 * (cov[i][j] + cov[j][i]) for j in range(15)]
+               for i in range(15)]
+        est_state = rk4_step(est_state, gyro_corr, accel_corr)
+        true_state = rk4_step(true_state, gyro_t, accel_t)
+        ins_state = rk4_step(ins_state, gyro_meas, accel_meas)
+        if k % gnss_every_steps == 0:
+            z = tuple(true_state[4 + i] + rng.gauss(0.0, gnss_std)
+                      for i in range(3))
+            s_mat = [[cov[i][j] + (gnss_std ** 2 if i == j else 0.0)
+                      for j in range(3)] for i in range(3)]
+            s_inv = _inv3(s_mat)
+            p_ht = [[cov[i][j] for j in range(3)] for i in range(15)]
+            gain = _mm(p_ht, s_inv)
+            resid = [z[i] - est_state[4 + i] for i in range(3)]
+            dx = _mv(gain, resid)
+            for i in range(3):
+                est_state[4 + i] += dx[i]
+                est_state[7 + i] += dx[3 + i]
+                b_a[i] += dx[9 + i]
+                b_g[i] += dx[12 + i]
+            est_state[:4] = list(_q_norm(_q_mul(
+                tuple(est_state[:4]), _quat_exp(tuple(dx[6:9])))))
+            a_mat = [[(1.0 if i == j else 0.0)
+                      - (gain[i][j] if j < 3 else 0.0)
+                      for j in range(15)] for i in range(15)]
+            kr = [[gain[i][j] * gnss_std ** 2 for j in range(3)]
+                  for i in range(15)]
+            joseph = _mm(a_mat, _mm(cov, _mt(a_mat)))
+            krk = _mm(kr, _mt(gain))
+            cov = [[0.5 * (joseph[i][j] + krk[i][j] + joseph[j][i] + krk[j][i])
+                    for j in range(15)] for i in range(15)]
+            updates += 1
+        err_sq += sum((est_state[4 + i] - true_state[4 + i]) ** 2
+                      for i in range(3))
+        att_sq += _angle_between(tuple(est_state[:4]),
+                                 tuple(true_state[:4])) ** 2
+    final_err = math.sqrt(sum((est_state[4 + i] - true_state[4 + i]) ** 2
+                              for i in range(3)))
+    ins_err = math.sqrt(sum((ins_state[4 + i] - true_state[4 + i]) ** 2
+                            for i in range(3)))
+    att_final = _angle_between(tuple(est_state[:4]), tuple(true_state[:4]))
+    att_ins = _angle_between(tuple(ins_state[:4]), tuple(true_state[:4]))
+    rms = math.sqrt(err_sq / n_steps) if n_steps else 0.0
+    rms_att = math.sqrt(att_sq / n_steps) if n_steps else 0.0
+    bias_a_err = math.sqrt(sum((b_a[i] - bias_a_t[i]) ** 2 for i in range(3)))
+    bias_g_err = math.sqrt(sum((b_g[i] - bias_g_t[i]) ** 2 for i in range(3)))
+    return StrapdownAttitudeGnssResult(
+        final_err, rms, ins_err, att_final, att_ins, rms_att,
+        bias_a_err, bias_g_err, tuple(est_state[4:7]), updates, n_steps)
+
 def strapdown_ins_propagate(*, initial_position_m: tuple,
                             initial_velocity_m_s: tuple,
                             initial_quaternion_wxyz: tuple,

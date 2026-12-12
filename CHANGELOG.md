@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: EKF strapdown+GNSS con actitud (104ª capa)
+
+- `strapdown_gnss_ekf_attitude`: EKF 15D con corrección δθ en los fixes (posición 0,44 m vs 43,9 m INS-sola; actitud no empeora y mejora en RMS). Cierra la corrección de actitud de AE-GNSS-001. Solver ins_strapdown_attitude en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: fusión strapdown+GNSS EKF (103ª capa)
 
 - `strapdown_gnss_ekf`: error-state 9D [δpos,δvel,δbias] sobre strapdown con Φ acoplada por rotación/gravedad (0,31 m frente a 35,45 m INS-sola rotando; 0,40 m frente a 190,8 m en órbita). Cierra la fusión de AE-GNSS-001 en alcance sin corrección de actitud. Solver ins_strapdown_gnss en la UI. Puertas sin cambios (14 + 51).
