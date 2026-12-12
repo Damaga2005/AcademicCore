@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: ventanas de visibilidad en el globo (94ª capa)
+
+- Ventanas GS sobre la trayectoria SGP4 con bordes slerp refinados y arcos visibles dibujados (oráculo ψ analítico y elevación cenital verificados). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: biblioteca de materiales con procedencia (93ª capa)
 
 - `MaterialSpec` + validación/derivadas/registro sin tabla embebida (valores del llamante con fuente citada; oráculos manuales verificados). Cierra la biblioteca de AE-STR-002 en alcance de interfaz con procedencia. Solver material_lib en la UI. Puertas sin cambios (14 + 51).

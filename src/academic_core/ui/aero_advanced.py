@@ -1244,6 +1244,87 @@ def _latlon_to_unit(lat_deg, lon_deg):
 def _angular_cos(a, b):
     return sum(a[i] * b[i] for i in range(3))
 
+
+def _slerp_unit(u, v, f):
+    dot = max(-1.0, min(1.0, _angular_cos(u, v)))
+    omega = math.acos(dot)
+    if omega < 1e-12:
+        return u
+    so = math.sin(omega)
+    a = math.sin((1.0 - f) * omega) / so
+    b = math.sin(f * omega) / so
+    return tuple(a * u[i] + b * v[i] for i in range(3))
+
+
+def _elevation_deg(station_unit, u, radius_m, earth_radius_m=6371000.0):
+    sat = [u[i] * radius_m for i in range(3)]
+    st = [station_unit[i] * earth_radius_m for i in range(3)]
+    rng = [sat[i] - st[i] for i in range(3)]
+    norm = math.sqrt(sum(v * v for v in rng))
+    if norm <= 0:
+        return 90.0
+    sin_el = sum(rng[i] * station_unit[i] for i in range(3)) / norm
+    return math.degrees(math.asin(max(-1.0, min(1.0, sin_el))))
+
+
+def _visibility_windows(track_units, radii_m, station_unit,
+                        sample_step_s, earth_radius_m=6371000.0):
+    """Ventanas (t0, t1, t_peak, elev_max_deg, n_muestras) en las que el
+    subpunto está sobre el horizonte de la estación; bordes refinados
+    por bisección sobre slerp entre muestras (objetivo cosψ medio de
+    los extremos). Paso de muestra constante como dato."""
+    n = len(track_units)
+    if n == 0:
+        return ()
+    cos_psis = [_horizon_cos_psi(r, earth_radius_m) for r in radii_m]
+    flags = [_angular_cos(station_unit, track_units[i]) >= cos_psis[i]
+             for i in range(n)]
+    windows = []
+    i = 0
+    while i < n:
+        if not flags[i]:
+            i += 1
+            continue
+        start = i
+        while i + 1 < n and flags[i + 1]:
+            i += 1
+        end = i
+        t0 = start * sample_step_s
+        if start > 0:
+            target = 0.5 * (cos_psis[start - 1] + cos_psis[start])
+            lo_f, hi_f = 0.0, 1.0
+            for _ in range(80):
+                mid = 0.5 * (lo_f + hi_f)
+                if _angular_cos(station_unit,
+                                _slerp_unit(track_units[start - 1],
+                                            track_units[start], mid)) < target:
+                    lo_f = mid
+                else:
+                    hi_f = mid
+            t0 = (start - 1 + 0.5 * (lo_f + hi_f)) * sample_step_s
+        t1 = end * sample_step_s
+        if end < n - 1:
+            target = 0.5 * (cos_psis[end] + cos_psis[end + 1])
+            lo_f, hi_f = 0.0, 1.0
+            for _ in range(80):
+                mid = 0.5 * (lo_f + hi_f)
+                if _angular_cos(station_unit,
+                                _slerp_unit(track_units[end],
+                                            track_units[end + 1], mid)) >= target:
+                    lo_f = mid
+                else:
+                    hi_f = mid
+            t1 = (end + 0.5 * (lo_f + hi_f)) * sample_step_s
+        peak_i = max(range(start, end + 1),
+                     key=lambda k: _angular_cos(station_unit,
+                                                track_units[k]))
+        windows.append((t0, t1, peak_i * sample_step_s,
+                        _elevation_deg(station_unit, track_units[peak_i],
+                                       radii_m[peak_i], earth_radius_m),
+                        end - start + 1))
+        i += 1
+    return tuple(windows)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1283,6 +1364,7 @@ class _GlobeWidget(QWidget):
                 self.track_points.append(tuple(v / norm for v in pos))
         except Exception:
             self.track_points = []
+        self._refresh_visibility(sample_step_s=300.0)
         self._timer = QTimer(self)
         self._timer.setInterval(50)
         self._timer.timeout.connect(self._advance)
@@ -1317,6 +1399,7 @@ class _GlobeWidget(QWidget):
         if pts:
             self.track_points = pts
             self._track_radii = radii
+            self._refresh_visibility()
             self.update()
 
     def _footprint_points(self, index=0):
@@ -1329,7 +1412,39 @@ class _GlobeWidget(QWidget):
     def set_station(self, lat_deg, lon_deg):
         self._station_latlon = (float(lat_deg), float(lon_deg))
         self._station_unit = _latlon_to_unit(lat_deg, lon_deg)
+        self._refresh_visibility(sample_step_s=300.0)
         self.update()
+
+    def _refresh_visibility(self, sample_step_s=None):
+        if not self.track_points:
+            self._visible_flags = []
+            self._visibility_windows = ()
+            return
+        radii = self._track_radii or [7000000.0] * len(self.track_points)
+        self._visible_flags = [
+            _angular_cos(self._station_unit, u) >= _horizon_cos_psi(r)
+            for u, r in zip(self.track_points, radii)]
+        self._visibility_windows = (
+            _visibility_windows(self.track_points, radii,
+                                self._station_unit, sample_step_s)
+            if sample_step_s else ())
+
+    def _draw_visible_runs(self, painter, cx, cy, radius, color):
+        pen = QPen(QColor(color), 2)
+        painter.setPen(pen)
+        run = []
+        flags = getattr(self, "_visible_flags", [])
+        for idx, u in enumerate(self.track_points):
+            r = self._rotate(u)
+            visible = idx < len(flags) and flags[idx] and r[2] > 0
+            if visible:
+                run.append((cx + radius * r[0], cy - radius * r[1]))
+            else:
+                if len(run) >= 2:
+                    self._stroke(painter, run, cx, cy, radius)
+                run = []
+        if len(run) >= 2:
+            self._stroke(painter, run, cx, cy, radius)
 
     def _station_visible(self):
         if not self.track_points:
@@ -1478,6 +1593,7 @@ class _GlobeWidget(QWidget):
         self._draw_sun_arrow(p, cx, cy, radius, tokens)
         if self.track_points:
             self._draw_front(p, self.track_points, cx, cy, radius)
+            self._draw_visible_runs(p, cx, cy, radius, color)
             head = self._rotate(self.track_points[0])
             if head[2] > 0:
                 p.drawEllipse(QPointF(cx + radius * head[0], cy - radius * head[1]), 3, 3)
