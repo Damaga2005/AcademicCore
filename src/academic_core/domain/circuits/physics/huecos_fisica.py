@@ -1914,3 +1914,119 @@ def niveles_moleculares_orden_superior(entrada: dict[str, Any], traza: Trace) ->
         ),
     }
 
+def rotor_rigido_energetico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Rotor rígido cuántico: niveles rotacionales y degeneración (PHY-QNT-001).
+
+    E_l = ħ²·l(l+1)/(2I) con I suministrado; degeneración 2l+1.
+    Segundo camino: enumeración explícita de los m = −l..l (conteo) y la
+    identidad de espaciado E_l − E_{l−1} = ħ²·l/I entre niveles consecutivos.
+    """
+    inercia = num(entrada, "momento_inercia_kg_m2")
+    l_crudo = req(entrada, "l")
+    if isinstance(l_crudo, bool) or not isinstance(l_crudo, (int, float)) \
+            or int(l_crudo) != l_crudo or int(l_crudo) < 0:
+        raise error("BAD_INPUT", f"«l» debe ser un entero ≥ 0, llegó {l_crudo!r}")
+    l_cu = int(l_crudo)
+    if inercia <= 0:
+        raise error("BAD_INPUT", "momento_inercia_kg_m2 debe ser > 0")
+    hbar = _cte("hbar")
+    energia = hbar * hbar * l_cu * (l_cu + 1) / (2.0 * inercia)
+    degeneracion = 2 * l_cu + 1
+    conteo_m = sum(1 for _m in range(-l_cu, l_cu + 1))
+    e_anterior = hbar * hbar * (l_cu - 1) * l_cu / (2.0 * inercia) if l_cu >= 1 else 0.0
+    espaciado_esp = hbar * hbar * l_cu / inercia if l_cu >= 1 else energia
+    verificado = (conteo_m == degeneracion
+                  and math.isclose(energia - e_anterior, espaciado_esp, rel_tol=1e-12))
+    traza.add(
+        kind="metodo", rule="cuantica.rotor_rigido",
+        label="Rotor rígido cuántico (niveles rotacionales)",
+        before=f"I={inercia:g} kg·m², l={l_cu}",
+        after=f"E={energia:.6g} J, degeneración={degeneracion}",
+        why="Espectro del rotor libre; segundo camino: enumeracion de m y espaciado entre niveles.",
+    )
+    return {
+        "valores": {
+            "energia_J": energia,
+            "energia_eV": energia / _cte("e"),
+            "degeneracion": float(degeneracion),
+            "espaciado_al_anterior_J": energia - e_anterior,
+            "numero_cuantico_l": float(l_cu),
+        },
+        "unidades": {
+            "energia_J": "J",
+            "energia_eV": "eV",
+            "degeneracion": "1",
+            "espaciado_al_anterior_J": "J",
+            "numero_cuantico_l": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conteo_m_y_espaciado", f"conteo={conteo_m}, degeneración={degeneracion}"),
+        "hipotesis": (
+            ("rotor_rigido_libre", "cumplida"),
+            ("momento_inercia_suministrado", "cumplida"),
+        ),
+    }
+
+
+def particula_caja_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Partícula en caja 3D: nivel (nx,ny,nz) y degeneración (PHY-QNT-001).
+
+    E = (π²ħ²/2m)·(nx²/Lx² + ny²/Ly² + nz²/Lz²) con lados y masa suministrados.
+    Degeneración por enumeración declarada: ternas (a,b,c) de enteros
+    positivos en [1, 2·max(nx,ny,nz)+2] con la misma energía (tol. rel.).
+    Segundo camino: E reconstruida desde Σ p_i²/2m con p_i = πħ·n_i/L_i.
+    """
+    masa = num(entrada, "masa_kg")
+    lx = num(entrada, "longitud_x_m")
+    ly = num(entrada, "longitud_y_m")
+    lz = num(entrada, "longitud_z_m")
+    def _ent(clave: str) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < 1:
+            raise error("BAD_INPUT", f"«{clave}» debe ser un entero ≥ 1, llegó {crudo!r}")
+        return int(crudo)
+    nx, ny, nz = _ent("nx"), _ent("ny"), _ent("nz")
+    if min(masa, lx, ly, lz) <= 0:
+        raise error("BAD_INPUT", "masa y longitudes deben ser > 0")
+    hbar = _cte("hbar")
+    prefactor = (math.pi * hbar) ** 2 / (2.0 * masa)
+    energia = prefactor * (nx * nx / (lx * lx) + ny * ny / (ly * ly) + nz * nz / (lz * lz))
+    px, py, pz = math.pi * hbar * nx / lx, math.pi * hbar * ny / ly, math.pi * hbar * nz / lz
+    energia_alt = (px * px + py * py + pz * pz) / (2.0 * masa)
+    limite = 2 * max(nx, ny, nz) + 2
+    degeneracion = 0
+    for a in range(1, limite + 1):
+        for b in range(1, limite + 1):
+            for c_ in range(1, limite + 1):
+                e_abc = prefactor * (a * a / (lx * lx) + b * b / (ly * ly) + c_ * c_ / (lz * lz))
+                if math.isclose(e_abc, energia, rel_tol=1e-12):
+                    degeneracion += 1
+    verificado = math.isclose(energia, energia_alt, rel_tol=1e-12) and degeneracion >= 1
+    traza.add(
+        kind="metodo", rule="cuantica.particula_caja_3d",
+        label="Partícula en caja 3D (nivel y degeneración)",
+        before=f"n=({nx},{ny},{nz}), L=({lx:g},{ly:g},{lz:g}) m",
+        after=f"E={energia:.6g} J, degeneración (enumerada)={degeneracion}",
+        why="Autoestados del pozo infinito 3D; segundo camino: energia desde sum p_i^2/2m y degeneracion por enumeracion.",
+    )
+    return {
+        "valores": {
+            "energia_J": energia,
+            "energia_eV": energia / _cte("e"),
+            "degeneracion_enumerada": float(degeneracion),
+            "limite_busqueda_degeneracion": float(limite),
+            "nx": float(nx), "ny": float(ny), "nz": float(nz),
+        },
+        "unidades": {
+            "energia_J": "J",
+            "energia_eV": "eV",
+            "degeneracion_enumerada": "1",
+            "limite_busqueda_degeneracion": "1",
+            "nx": "1", "ny": "1", "nz": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "momentos_y_enumeracion", f"E={energia:.6g} J, enumerada={degeneracion}"),
+        "hipotesis": (
+            ("pozo_infinito_3d", "cumplida"),
+            ("degeneracion_por_enumeracion_acotada", "asumida"),
+        ),
+    }
+

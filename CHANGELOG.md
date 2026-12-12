@@ -9,6 +9,9 @@
 - Mecánica: dinámica inversa continua (§9.86): `dinamica_inversa_analitica` (PHY-MEC-007) — F(t)=m·x″(t) desde coeficientes polinómicos suministrados, con la segunda derivada numérica centrada (h=10⁻³·escala, error O(h²·x⁗) declarado) como segundo camino—. La fila 9.4.3 pasa a Cubierto. Registro: 283 operaciones.
 - Verificación: tests nuevos (cuadrática y cúbica exactas: F=4 N y 27 N con energías cinéticas a mano) + cierre de huecos/núcleo en verde; la auditoría cazó la cancelación catastrófica de la segunda derivada numérica con h minúsculo (corregido a h=10⁻³·escala con tol. 10⁻⁴ declarada); auditoría 283/283; suite de física completa sobre el árbol final: 61 ficheros, 899 tests, exit 0.
 
+- Cuántica: rotor rígido y caja 3D (§9.91): `rotor_rigido_energetico` (E_l=ħ²l(l+1)/2I con degeneración 2l+1 por enumeración de m y espaciado entre niveles como segundo camino) y `particula_caja_3d` (E=(π²ħ²/2m)Σn_i²/L_i² con degeneración por enumeración acotada de ternas y Σπ²/2m como segundo camino). Registro: 288 operaciones.
+- Verificación: tests nuevos (l=1 con E=ħ²/I y degeneración 3 por enumeración; cubo (2,1,1) con degeneración 3 por permutación y E(211)/E(111)=2 exacto, con ħ literal independiente) + cierre de huecos/núcleo en verde; auditoría 288/288; suite de física completa sobre el árbol final: 62 ficheros, 907 tests, exit 0.
+
 - Molecular: términos de orden superior y_e/H_e (§9.90): `niveles_moleculares_orden_superior` (PHY-ATM-002) — Dunham truncado con +h·ν_e·y_e(v+½)³ y −h·H_e[J(J+1)]³ suministrados sobre la base x_e/α_e/D_e; segundo camino por suma de los siete términos—. Registro: 286 operaciones.
 - Verificación: test nuevo (R(0) con ΔE/h = ν(1−2x_e+3,25y_e)+2B−3α−4D−8H derivado a mano y términos y_e/H_e aislados) + cierre de huecos/núcleo en verde; auditoría 286/286; suite de física completa sobre el árbol final: 62 ficheros, 905 tests, exit 0.
 

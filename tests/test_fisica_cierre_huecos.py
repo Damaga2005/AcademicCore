@@ -514,3 +514,30 @@ def test_niveles_orden_superior_rama_r():
     assert r.valores["termino_y_e_J"] == pytest.approx(
         _cte("h") * 6e13 * (-0.0002) * (1.5 ** 3 - 0.5 ** 3))
     assert r.valores["termino_H_e_J"] == pytest.approx(-_cte("h") * 0.5 * 8.0)
+
+def test_rotor_rigido_niveles_y_degeneracion():
+    r = _calc("rotor_rigido_energetico")
+    assert r.ok
+    hbar = 1.054571817e-34
+    # l=1: E = hbar^2/I, degeneracion 3, espaciado al anterior = E misma
+    assert r.valores["energia_J"] == pytest.approx(hbar ** 2 / 1e-46, rel=1e-9)
+    assert r.valores["degeneracion"] == 3.0
+    r0 = _calc("rotor_rigido_energetico", {"momento_inercia_kg_m2": 1e-46, "l": 0})
+    assert r0.valores["energia_J"] == 0.0
+    assert r0.valores["degeneracion"] == 1.0
+
+
+def test_caja_3d_energia_y_degeneracion_cubica():
+    r = _calc("particula_caja_3d")
+    assert r.ok
+    hbar = 1.054571817e-34
+    m_e, lado = 9.1093837015e-31, 1e-9
+    e_esp = (math.pi * hbar) ** 2 / (2 * m_e * lado ** 2) * (4 + 1 + 1)
+    assert r.valores["energia_J"] == pytest.approx(e_esp, rel=1e-9)
+    # En cubo, (2,1,1) permuta en 3 formas con la misma energia
+    assert r.valores["degeneracion_enumerada"] == 3.0
+    r111 = _calc("particula_caja_3d", {
+        "masa_kg": m_e, "longitud_x_m": lado, "longitud_y_m": lado,
+        "longitud_z_m": lado, "nx": 1, "ny": 1, "nz": 1})
+    assert r111.valores["degeneracion_enumerada"] == 1.0
+    assert r.valores["energia_J"] / r111.valores["energia_J"] == pytest.approx(2.0)
