@@ -166,6 +166,7 @@ _EXCEPCIONES: dict[str, str] = {
     "seidel_desde_geometria": "PHY-OPT-001",
     "seidel_con_stop_desplazado": "PHY-OPT-001",
     "seidel_stop_desde_posicion": "PHY-OPT-001",
+    "trazado_optico_completo": "PHY-OPT-001",
     "colision_relativista_creacion": "PHY-PAR-002",
     "colision_relativista_multicuerpo": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",

@@ -1510,6 +1510,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "dinamica_inversa_analitica": {"coeficientes_posicion": [5.0, 3.0, 1.0], "masa_kg": 2.0, "t_evaluacion_s": 2.0},
 
+    "trazado_optico_completo": {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.3, "posicion_stop_m": 0.005, "radio_stop_m": 0.01},
+
 }
 
 

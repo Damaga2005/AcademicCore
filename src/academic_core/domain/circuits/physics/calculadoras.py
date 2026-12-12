@@ -431,6 +431,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "seidel_desde_geometria": huecos_fisica.seidel_desde_geometria,
     "seidel_con_stop_desplazado": huecos_fisica.seidel_con_stop_desplazado,
     "seidel_stop_desde_posicion": huecos_fisica.seidel_stop_desde_posicion,
+    "trazado_optico_completo": huecos_fisica.trazado_optico_completo,
     "colision_relativista_creacion": huecos_fisica.colision_relativista_creacion,
     "colision_relativista_multicuerpo": huecos_fisica.colision_relativista_multicuerpo,
     "histeresis_play_preisach_elemental": huecos_fisica.histeresis_play_preisach_elemental,

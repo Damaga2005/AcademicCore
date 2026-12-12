@@ -463,3 +463,28 @@ def test_dinamica_inversa_analitica_cuadratica_y_cubica():
     assert r3.ok
     assert r3.valores["velocidad_m_s"] == pytest.approx(4.75)
     assert r3.valores["fuerza_N"] == pytest.approx(27.0)
+
+def test_trazado_exacto_una_superficie():
+    # Oráculo independiente: intersección recta-esfera resuelta en el test.
+    entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+               "espesores_siguientes_m": [], "distancia_objeto_m": 0.3,
+               "posicion_stop_m": 0.0, "radio_stop_m": 0.01}
+    r = _calc("trazado_optico_completo", entrada)
+    assert r.ok
+    # Rayo marginal: de (-0.3, 0) a (0, 0.01); esfera centro (0.1,0) radio 0.1
+    import math as _m
+    dz, dy = 0.3, 0.01
+    norma = _m.hypot(dz, dy)
+    dz, dy = dz / norma, dy / norma
+    oz, oy = -0.3, 0.0
+    cz = 0.1
+    b = dz * (oz - cz) + dy * oy
+    c_term = (oz - cz) ** 2 + oy * oy - 0.01
+    disc = b * b - c_term
+    ts = [t for t in (-b - _m.sqrt(disc), -b + _m.sqrt(disc)) if t > 1e-12]
+    y_esp = oy + dy * min(ts)
+    assert r.valores["altura_marginal_primera_superficie_m"] == pytest.approx(
+        y_esp, rel=1e-9)
+    # El principal pasa por el centro del stop (0,0)=vértice: altura 0 al salir
+    # (en esta geometría el stop está en el vértice y el rayo va por el eje)
+    assert r.valores["altura_principal_salida_m"] == pytest.approx(0.0, abs=1e-15)

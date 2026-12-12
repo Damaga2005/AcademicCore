@@ -139,6 +139,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "correccion de stop": ("seidel_con_stop_desplazado",),
     "posicion del stop": ("seidel_stop_desde_posicion",),
     "epsilon de stop": ("seidel_stop_desde_posicion",),
+    "trazado exacto": ("trazado_optico_completo",),
+    "rayo marginal": ("trazado_optico_completo",),
     "colision relativista": ("colision_relativista_conservacion",),
     "espectro acustico": ("espectro_ruido_acustico",),
     "espectro de ruido": ("espectro_ruido_acustico",),
