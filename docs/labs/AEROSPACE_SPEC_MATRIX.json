@@ -1,38 +1,38 @@
 {
   "provenance": [
     {
-      "bytes": 164895,
+      "bytes": 164909,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "b7f61ec810014b7d9bfbf534c442ddb6f9ac357c1a4a0db31710bbbb82391321",
+      "sha256": "ab2926cd839dd61a147c6ba6be36863c9461c8e757778e91936f0fecea8c499c",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14755,
+      "bytes": 14840,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "a43344df655248c7e3b9bc7873af2a356bbe2b77380e3ff90bedecdd717a220d",
+      "sha256": "537c82ba2b1dced530d15aca8e11eca5327a63e99cf2e0ca05076790db07fdf7",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 87360,
+      "bytes": 88327,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "090bb1683618c71b07dd2dc8e0bee713a50e5fc53d321ac2c7842e69e03398f1",
+      "sha256": "9f6fe008fa0972879dedc05d8b51c588422b9cfdbffdc69ae94022a695f49725",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114857,
+      "bytes": 114858,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "f1cabf59feb991aab132c758e6e97467b6fe9d2bada33992fab96828a421a2fb",
+      "sha256": "c37335e72501b8c727c52bf554350208e8d0ce895fb12bdde4f412af2a0b8e28",
       "source_id": "catalogo-cobertura"
     },
     {
-      "bytes": 25419,
+      "bytes": 32666,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/system_model.py",
-      "sha256": "6ceadbac1e9a7b0bafa7961d2d8edbae2d297ea8ed37fbe8ccfe673ef9c8f53d",
+      "sha256": "ad19e242f2f3ffc51c0313d68ef0f8f4fba56493fba5f464f919eaf296027dca",
       "source_id": "modelo-sistema"
     },
     {
@@ -490,12 +490,13 @@
       "status_code": "partial"
     },
     {
-      "evidence": "`mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe reproducible por modelo, capa 42) + docs con SHA256 de la capa 41",
+      "evidence": "`mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (capa 42) e informe completo `mission_full_report_markdown` con márgenes, detalle por subsistema y anexos de sectores (capa 87); datos de telemetría real: no",
       "evidence_paths": [],
       "evidence_refs": [
         "mission_report_markdown",
         "mission_report_from_budgets",
-        "system_model.py"
+        "system_model.py",
+        "mission_full_report_markdown"
       ],
       "req_id": "AE-REP-001",
       "status": "IMPLEMENTADO (básico)",

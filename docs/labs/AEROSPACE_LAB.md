@@ -47,7 +47,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-SIM-002 | Implementado y cubierto | IMPLEMENTADO | Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente |
 | AE-VV-001 | Implementado y cubierto | IMPLEMENTADO | Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); benchmark de fidelidad Kepler vs RK4-fuerzas con orác… |
 | AE-UI-001 | Parcial con hueco concreto | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52); cobertura sobre la trayectoria y GS con LOS visible (capa 81); texturas/3D completo: no |
-| AE-REP-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe reproducible por modelo, capa 42) + docs con SHA256 de la capa 41 |
+| AE-REP-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe completo con anexos (capa 87), capa 42) + docs con SHA256 de la capa 41 |
 
 ### Qué falta para que un «básico» sea completo/profesional (capa 72)
 
@@ -77,7 +77,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-GND-001 | Óptimo exacto para >14 tareas (hoy B&B ≤14 con deadlines y presupuesto de nodos, capa 83) | «óptimo acotado: ≤14» |
 | AE-OPS-001 | Sin hueco «: no» nombrado; su límite sistémico es AE-SIM-001 (co-simulación general externa, PARCIAL) | filas AE-OPS-001/AE-SIM-001 |
 | AE-REL-001 | Sin hueco «: no» nombrado; alcance: serie/paralelo, árbol de fallos con cortes mínimos y FMEA tabular RPN | fila AE-REL-001 |
-| AE-REP-001 | Informe desde la misión completa (hoy informe reproducible por MissionModel) | «informe reproducible por modelo» |
+| AE-REP-001 | Informe alimentado con telemetría/datos reales de misión (hoy modelo + anexos de kernels, capa 87) | «datos reales: no» |
 
 Requisitos transversales para hablar de «completo/profesional» en cualquier fila: **(1) evidencia oficial** — un caso de regla 11 por ítem (los 65 pendientes siguen sin par enunciado+clave de alcance exacto; ORÁCULO no es oficial); **(2) precisión** — camino `Decimal` donde hoy hay float declarado (ESTADO §5, «Precisión»); **(3) datos con procedencia embebida** — tablas, coeficientes y mapas versionados en el repo en vez de datos del llamante o caché local (mapas UIT, ESTADO §5); **(4) verificación continua** — CI verde (hoy los jobs no arrancan por billing de la cuenta; la verificación es local dirigida). Ningún básico cambia de estado por esta página: cambia cerrando su hueco, con tests, y regenerando reconciliación y matriz.
 ### Excluido o sin fuente (no «implementado»: falta la pieza o la fuente, y se dice cuál)

@@ -409,6 +409,11 @@ def test_panel_fine_rollup(panel):
     assert abs(float(r.total_power_w) - 718.5185185185185) < 1e-6
     assert float(r.total_thermal_rejection_w) == 500.0
 
+def test_panel_mission_full_report(panel):
+    panel.select_solver("mission_full_report")
+    panel.calculate()
+    assert "Informe completo de misión" in panel.result_text.toPlainText()
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

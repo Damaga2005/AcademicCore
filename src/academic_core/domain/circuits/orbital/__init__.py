@@ -499,6 +499,8 @@ from academic_core.domain.circuits.orbital.system_model import (  # noqa: E402
     mission_rollup_from_fine_budgets,
     mission_report_markdown,
     mission_report_from_budgets,
+    mission_full_report_markdown,
+    mission_full_report_from_budgets,
 )
 from academic_core.domain.circuits.orbital.spacecraft_systems import (  # noqa: E402
     SPACECRAFT_SYSTEMS_VERSION,
@@ -706,7 +708,8 @@ __all__ = [
     "sequential_range_orbit_determination", "SYSTEM_MODEL_VERSION", "Requirement",
     "ProvenanceEntry", "SubsystemBudget", "MissionModel", "MissionRollup",
     "mission_rollup", "mission_model_to_dict", "mission_rollup_from_budgets", "mission_rollup_from_fine_budgets",
-    "mission_report_markdown", "mission_report_from_budgets",
+    "mission_report_markdown", "mission_report_from_budgets", "mission_full_report_markdown",
+    "mission_full_report_from_budgets",
     "SPACECRAFT_SYSTEMS_VERSION", "AttitudeClosedLoopResult",
     "attitude_closed_loop_simulation", "EpsOrbitProfileResult", "eps_orbit_power_profile",
     "ThermalNetworkResult", "thermal_node_network_transient", "ThermalSteadyResult",

@@ -533,6 +533,151 @@ def mission_rollup_from_fine_budgets(*, mission_id, central_body, frame,
     model = _replace(model, subsystems=tuple(subs))
     return mission_rollup(model)
 
+
+
+def mission_full_report_markdown(model: MissionModel, *, ops_result=None,
+                                 link_result=None,
+                                 ascent_sequence=None) -> str:
+    """Informe completo de misión (AE-REP-001, capa 87): extiende el
+    informe por modelo con márgenes de masa/potencia/enlace, detalle
+    completo por subsistema (datos y térmica incluidos), conteo de
+    requisitos por estado y anexos opcionales de sectores ya calculados
+    (operaciones, enlace, secuencia de ascenso), validados por campos.
+    Determinista para unas entradas dadas (sin marcas de tiempo)."""
+    roll = mission_rollup(model)
+
+    def _require(obj, fields, label):
+        if obj is not None and any(not hasattr(obj, f) for f in fields):
+            raise ControlError(ControlStatus.INVALID,
+                               f"anexo {label}: faltan campos {fields}")
+
+    _require(ops_result, ("min_soc", "final_soc", "temp_min_k", "temp_max_k",
+                          "final_mode", "total_downlinked_bits",
+                          "mode_transitions", "fault_events"), "operaciones")
+    _require(link_result, ("direction", "eirp_dbw", "fspl_db", "received_dbw",
+                           "g_over_t_dbk", "cn0_dbhz", "cn_db", "ebno_db"),
+             "enlace")
+    _require(ascent_sequence, ("events", "total_ideal_dv_m_s",
+                               "final_mass_kg"), "ascenso")
+
+    def _margin(value, label):
+        return f"- Margen de {label}: {value}" if value is not None \
+            else f"- Margen de {label}: sin capacidad declarada"
+
+    lines = [
+        f"# Informe completo de misión — {model.name} ({model.mission_id})",
+        "",
+        f"Esquema: {SYSTEM_MODEL_VERSION} | Cuerpo central: "
+        f"{model.central_body} | Marco: {model.frame} | "
+        f"Epoch JD: {model.epoch_jd}",
+        "",
+        "## Resumen de estado",
+        "",
+        f"- Estado del rollup: {'LISTO' if roll.ready else 'CON INCIDENCIAS'}",
+        "- Requisitos por estado: "
+        + ", ".join(f"{status}={count}"
+                    for status, count in roll.requirement_counts),
+        "",
+        "## Presupuestos integrados",
+        "",
+        f"- Masa seca total: {roll.total_dry_mass_kg} kg",
+        f"- Masa húmeda total: {roll.total_wet_mass_kg} kg",
+        _margin(roll.mass_margin_kg, "masa"),
+        f"- Potencia demandada total: {roll.total_power_w} W",
+        _margin(roll.power_margin_w, "potencia"),
+        f"- Δv capacidad total: {roll.total_delta_v_capability_m_s} m/s",
+        f"- Δv requerida total: {roll.total_delta_v_required_m_s} m/s",
+        f"- Margen de Δv: {roll.delta_v_margin_m_s} m/s",
+        f"- Volumen de datos total: {roll.total_data_volume_mbit} Mbit",
+        f"- Rechazo térmico total: {roll.total_thermal_rejection_w} W",
+        _margin(roll.link_margin_db, "enlace (dB)"),
+        "",
+        "## Subsistemas",
+        "",
+    ]
+    for sub in model.subsystems:
+        lines.append(
+            f"- {sub.name}: seca {sub.dry_mass_kg} kg, "
+            f"húmeda {sub.wet_mass_kg} kg, potencia {sub.power_demand_w} W, "
+            f"Δv {sub.delta_v_required_m_s}/{sub.delta_v_capability_m_s} m/s, "
+            f"datos {sub.data_volume_mbit} Mbit, "
+            f"térmica {sub.thermal_rejection_w} W")
+    lines += ["", "## Requisitos y evidencia", ""]
+    if model.requirements:
+        for req in model.requirements:
+            ev = ", ".join(req.evidence) if req.evidence else "sin evidencia"
+            lines.append(f"- {req.req_id} [{req.status}] {ev}")
+    else:
+        lines.append("- sin requisitos declarados en el modelo")
+    lines += ["", "## Procedencia", ""]
+    if model.provenance:
+        for prov in model.provenance:
+            sha = prov.sha256 if prov.sha256 else "sin SHA256"
+            lines.append(f"- {prov.source_id} ({prov.kind}): "
+                         f"{prov.reference} [{sha}]")
+    else:
+        lines.append("- sin procedencia declarada en el modelo")
+    lines += ["", "## Incidencias", ""]
+    if roll.issues:
+        lines.extend(f"- {issue}" for issue in roll.issues)
+    else:
+        lines.append("- ninguna")
+    if ops_result is not None:
+        lines += ["", "## Anexo: operaciones", "",
+                  f"- SOC mínimo: {ops_result.min_soc}",
+                  f"- SOC final: {ops_result.final_soc}",
+                  f"- Temperatura (°K): {ops_result.temp_min_k} .. "
+                  f"{ops_result.temp_max_k}",
+                  f"- Modo final: {ops_result.final_mode}",
+                  f"- Bits descargados: {ops_result.total_downlinked_bits}",
+                  f"- Transiciones de modo: {len(ops_result.mode_transitions)}",
+                  f"- Eventos de fallo: {len(ops_result.fault_events)}"]
+    if link_result is not None:
+        lines += ["", "## Anexo: enlace", "",
+                  f"- Dirección: {link_result.direction}",
+                  f"- EIRP: {link_result.eirp_dbw} dBW",
+                  f"- FSPL: {link_result.fspl_db} dB",
+                  f"- Recibido: {link_result.received_dbw} dBW",
+                  f"- G/T: {link_result.g_over_t_dbk} dB/K",
+                  f"- C/N0: {link_result.cn0_dbhz} dBHz",
+                  f"- C/N: {link_result.cn_db} dB",
+                  f"- Eb/N0: {link_result.ebno_db} dB"]
+    if ascent_sequence is not None:
+        lines += ["", "## Anexo: ascenso (eventos)", "",
+                  f"- Δv ideal total: {ascent_sequence.total_ideal_dv_m_s} m/s",
+                  f"- Masa final: {ascent_sequence.final_mass_kg} kg",
+                  f"- Eventos: {len(ascent_sequence.events)}"]
+        for ev in ascent_sequence.events:
+            lines.append(
+                f"  - t={ev.time_s} s [{ev.kind}] etapa {ev.stage_index}: "
+                f"masa {ev.mass_after_kg} kg, "
+                f"Δv ideal acum. {ev.cumulative_ideal_dv_m_s} m/s")
+    return "\n".join(lines) + "\n"
+
+
+def mission_full_report_from_budgets(*, mission_id, central_body, frame,
+                                     epoch_jd, subsystem_names, dry_mass_kg,
+                                     wet_mass_kg, power_demand_w,
+                                     delta_v_capability_m_s,
+                                     delta_v_required_m_s,
+                                     mass_capacity_kg=None,
+                                     power_capacity_w=None,
+                                     link_margin_db=None,
+                                     ops_result=None, link_result=None,
+                                     ascent_sequence=None) -> str:
+    """Informe completo operable desde filas de presupuesto (Workbench)."""
+    return mission_full_report_markdown(_model_from_budgets(
+        mission_id=mission_id, central_body=central_body, frame=frame,
+        epoch_jd=epoch_jd, subsystem_names=subsystem_names,
+        dry_mass_kg=dry_mass_kg, wet_mass_kg=wet_mass_kg,
+        power_demand_w=power_demand_w,
+        delta_v_capability_m_s=delta_v_capability_m_s,
+        delta_v_required_m_s=delta_v_required_m_s,
+        mass_capacity_kg=mass_capacity_kg, power_capacity_w=power_capacity_w,
+        link_margin_db=link_margin_db),
+        ops_result=ops_result, link_result=link_result,
+        ascent_sequence=ascent_sequence)
+
 def mission_report_from_budgets(*, mission_id, central_body, frame, epoch_jd,
                                 subsystem_names, dry_mass_kg, wet_mass_kg,
                                 power_demand_w, delta_v_capability_m_s,
