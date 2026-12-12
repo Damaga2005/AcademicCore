@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: velocidad radial/transversal en el globo (133ª capa)
+
+- Componentes radial y transversal de la velocidad por cuerda de la cabeza en el resumen del Workbench (helper puro verificado sobre sintéticos cerrados exactos e identidad vr²+vt²=|v|² en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: ángulo de vuelo y subsolar en el globo (132ª capa)
 
 - Ángulo de vuelo por cuerda del primer intervalo (convención media declarada) y lat/lon del punto subsolar en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

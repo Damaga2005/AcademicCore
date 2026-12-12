@@ -1265,6 +1265,38 @@ def test_globe_angulo_vuelo_y_subsolar(panel):
     assert fpa is not None and -180.0 <= fpa <= 180.0
     assert _subsolar_label(w._sun_dir) is not None
 
+def test_globe_velocidad_radial_transversal(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _head_altitude_speed,
+        _head_radial_transverse_km_s,
+    )
+
+    circ = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in (0, 10)]
+    vr, vt = _head_radial_transverse_km_s(circ, [6771000.0, 6771000.0], 300.0)
+    assert vr == pytest.approx(
+        6771000.0 * (math.cos(math.radians(10.0)) - 1.0) / 300.0 / 1000.0,
+        rel=1e-12)
+    assert vt == pytest.approx(
+        6771000.0 * math.sin(math.radians(10.0)) / 300.0 / 1000.0, rel=1e-12)
+    vr2, vt2 = _head_radial_transverse_km_s(
+        [(1.0, 0.0, 0.0)] * 2, [7000000.0, 7100000.0], 300.0)
+    assert vr2 == pytest.approx(100000.0 / 300.0 / 1000.0, rel=1e-12)
+    assert vt2 == pytest.approx(0.0, abs=1e-12)
+    assert _head_radial_transverse_km_s(circ, [6771000.0] * 2, None) is None
+    assert _head_radial_transverse_km_s(circ, [6771000.0] * 2, 0.0) is None
+    assert _head_radial_transverse_km_s(circ[:1], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    rvt = _head_radial_transverse_km_s(w.track_points, w._track_radii,
+                                       w._track_step_s)
+    assert rvt is not None and rvt[1] > 0.0
+    _alt, vel = _head_altitude_speed(w.track_points, w._track_radii,
+                                     w._track_step_s)
+    assert rvt[0] ** 2 + rvt[1] ** 2 == pytest.approx(vel * vel, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
