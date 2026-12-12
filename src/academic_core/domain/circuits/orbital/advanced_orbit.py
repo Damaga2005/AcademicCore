@@ -27,6 +27,7 @@ parámetros del enunciado/modelo): ningún efeméride se inventa aquí.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -5374,4 +5375,99 @@ def fit_ballistic_coefficient(*, r0_m: tuple, v0_m_s: tuple, mu_m3_s2: object,
             break
     return BallisticFitResult(bc, guess0, rms, max(ctx.abs(v) for v in res),
                               iterations, converged, len(obs))
+
+# --- Benchmarks de rendimiento/escalabilidad (Oleada 6, float declarado) --------
+D = Decimal
+
+@dataclass(frozen=True)
+class PerformanceRow:
+    name: str
+    size: int
+    seconds_per_batch: float
+    seconds_per_op: float
+
+
+@dataclass(frozen=True)
+class PerformanceBenchmarkResult:
+    repeats: int
+    rows: tuple
+    kepler_scaling: float
+    rk4_scaling: float
+    fem_scaling: float
+
+
+def engine_performance_benchmark(*, repeats: int = 5) -> PerformanceBenchmarkResult:
+    """Benchmarks de rendimiento/escalabilidad del motor (Oleada 6): tiempos
+    mínimo-de-reps (perf_counter) de cargas representativas — propagación
+    Kepler Decimal, RK4 dos-cuerpos al duplicar pasos, integral de Pc y
+    FEM de viga a dos tamaños — con ratios de escalado al duplicar trabajo.
+    Los tiempos absolutos dependen de la máquina; los ratios son la señal
+    (lineal ~2 al duplicar pasos, ~1 por llamada Kepler)."""
+    if isinstance(repeats, bool) or not isinstance(repeats, int) or repeats < 1:
+        raise _fail(ControlStatus.INVALID, "repeats: entero >= 1")
+    mu = D("398600441800000")
+    r0 = (D(7000000), D(0), D(0))
+    v0 = (D(0), D(7546), D(0))
+
+    def timed(fn):
+        best = math.inf
+        for _ in range(repeats):
+            t0 = time.perf_counter()
+            fn()
+            best = min(best, time.perf_counter() - t0)
+        return best
+
+    def kepler_batch(n):
+        def run():
+            for _ in range(n):
+                propagate_state(r0, v0, D(5000), mu)
+        return run
+
+    accel_2b = PerturbedAcceleration(mu_m3_s2=mu)
+
+    def rk4_batch(step):
+        def run():
+            rk4_propagate(accel_2b, r0, v0, D(5000), step)
+        return run
+
+    cov3 = tuple(tuple(D(1000000) if i == j else D(0) for j in range(3))
+                 for i in range(3))
+
+    def pc_batch():
+        for _ in range(10):
+            collision_probability(
+                relative_position_m=(D(0), D(3000), D(100000)),
+                relative_velocity_m_s=(D(0), D(0), D(-10000)),
+                covariance_primary_m2=cov3, covariance_secondary_m2=cov3,
+                hard_body_radius_m=D(10))
+
+    def fem_batch(n_elem):
+        elems = tuple((D(200000000000), D("8E-6"), D(1)) for _ in range(n_elem))
+        loads = tuple((D(0), D(-1000)) if i == n_elem else (D(0), D(0))
+                      for i in range(n_elem + 1))
+        supports = ((True, True),) + ((False, False),) * n_elem
+
+        def run():
+            fem_beam_analysis(elements=elems, nodal_loads=loads,
+                              supports=supports)
+        return run
+
+    rows = []
+    specs = [
+        ("kepler_propagate", 200, kepler_batch(200)),
+        ("kepler_propagate", 400, kepler_batch(400)),
+        ("rk4_2body_1000steps", 1000, rk4_batch(D(5))),
+        ("rk4_2body_2000steps", 2000, rk4_batch(D("2.5"))),
+        ("collision_probability", 10, pc_batch),
+        ("fem_beam_5elem", 5, fem_batch(5)),
+        ("fem_beam_20elem", 20, fem_batch(20)),
+    ]
+    for name, size, fn in specs:
+        total = timed(fn)
+        rows.append(PerformanceRow(name, size, total, total / size))
+
+    return PerformanceBenchmarkResult(
+        repeats, tuple(rows), rows[1].seconds_per_op / rows[0].seconds_per_op,
+        rows[3].seconds_per_batch / rows[2].seconds_per_batch,
+        rows[6].seconds_per_op / rows[5].seconds_per_op)
 

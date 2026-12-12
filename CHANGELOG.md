@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 6 benchmarks de rendimiento (68ª capa)
+
+- `engine_performance_benchmark`: escalados medidos Kepler ×1,01 por llamada, RK4 ×2,02 al duplicar pasos, FEM ×9,6 de 5 a 20 elementos y Pc a 269 ms/llamada (mínimo de reps, ratios como señal).
+- Solver performance_benchmark en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 6 calibración balística (67ª capa)
 
 - `fit_ballistic_coefficient`: Gauss-Newton/LM sobre altitudes observadas con el modelo directo RK4 del motor; recupera el Bc inyectado (50) con error del 1,1 % y RMS 1,76 m bajo ruido σ=2 m desde guess 80.
