@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: placa térmica 2D Q4 (84ª capa)
+
+- `fem_thermal_plate_2d`: conducción estacionaria 2D Q4 con Dirichlet y generación (reducción 1D exacta y balance de energía verificados). Cierra el «más allá de FEM 1D» de AE-THM-001 en alcance estacionario; transitorio 2D: no. Solver thermal_plate2d en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: óptimo de contactos con deadlines B&B (83ª capa)
 
 - `contact_schedule_deadlines_optimal`: branch-and-bound ≤14 tareas con deadlines por tarea, poda lexicográfica y UNSUPPORTED si excede nodos (contraejemplo y fuerza bruta aleatoria verificados). Cierra deadlines/>8 de AE-GND-001 en ese alcance acotado. Solver contact_deadline_opt en la UI. Puertas sin cambios (14 + 51).

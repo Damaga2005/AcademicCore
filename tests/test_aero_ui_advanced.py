@@ -393,6 +393,14 @@ def test_panel_contact_deadline_opt(panel):
     fin = dict(r.schedule.completion_times)
     assert fin["S1"] is not None and fin["BIG"] is None
 
+def test_panel_thermal_plate2d(panel):
+    panel.select_solver("thermal_plate2d")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None
+    assert [round(float(v), 6) for v in r.temperatures_k[1]] == [
+        300.0, 325.0, 350.0, 375.0, 400.0]
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
