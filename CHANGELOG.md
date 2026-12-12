@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 240 tareas (146ª capa)
+
+- El óptimo exacto con deadlines sube de 220 a 240 tareas con las cotas/memoización vigentes (estructurado de 240 en 28921 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: semilato recto en el globo (145ª capa)
 
 - Semilato recto estimado p=h²/μ desde el momento angular por cuerda (sesgo (sinΔ/Δ)² declarado) en el resumen del Workbench (helper puro verificado sobre circular consistente con Kepler cerrado exacto y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
