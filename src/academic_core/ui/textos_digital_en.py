@@ -2853,6 +2853,11 @@ EN: dict[str, str] = {
     "mensaje.dd.lectura.barra_tapa_solo_parte": "a bar covers only part of «{v}»",
     "mensaje.dd.lectura.cabecera_no_nombre_senal": "the header «{nombre}» is not a signal name",
     "mensaje.dd.lectura.cabecera_repite_nombre": "the header repeats a name",
+    "mensaje.dd.lectura.subindice_en_expresion": "there is a subscript («{t}») in the expression: it cannot be read",
+    "mensaje.dd.lectura.subindice_sin_leer": "the subscript of the name (read «{t}») could not be read: it is left out",
+    "mensaje.dd.lectura.nombre_dudoso": "in the name, «{t}» was read as a single symbol: check it",
+    "mensaje.dd.lectura.punto_medio_leido": "«{t}» → «*» (a dot at mid-height is the AND)",
+    "mensaje.dd.lectura.puntos_medios": "the «·» dots the OCR did not read have been added as «*»",
     "mensaje.dd.lectura.nombre_cambiado": "column «{nombre}» is not a valid variable (one letter "
                                           "and, optionally, a number): it is called {letra}",
     "mensaje.dd.lectura.cabecera_tiene_nombrar_menos": "the header must name at least two columns",

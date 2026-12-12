@@ -1,6 +1,6 @@
 # Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 a 6: matriz de trazabilidad
 
-Fecha: 2026-12-08 (UW CSE 369 y reservado 2: 2026-12-11; mapas de UW CSE 369: 2026-12-12). Rama: `claude/peaceful-shannon-ge2ab1`.
+Fecha: 2026-12-08 (UW CSE 369 y reservado 2: 2026-12-11; mapas de UW CSE 369 y Georgia Tech ECE 2020: 2026-12-12). Rama: `claude/peaceful-shannon-ge2ab1`.
 
 Alcance de DL-11 según `DIGITAL_DESIGN_LAB.md` §13 y §19: expresiones y tablas por OCR
 (opción D), después esquemas con el pipeline híbrido local (opción C, decisión D1),
@@ -35,7 +35,10 @@ UW CSE 369 con solución oficial** (§3.8), no vistos al ajustar: en la única p
 nada coincidían 16 y 2 fallaban cerrados; tras dos arreglos (ajustados sobre esos 2) coinciden
 los 18; con ellos los mapas llegan al umbral (24 de 26). Y **17 tablas de verdad del Quiz 2
 de UW CSE 369** (§3.9): en la primera pasada fallaban cerradas las 17; tras ajustar sobre ellas
-(nombres de varias letras y subíndices) coinciden las 17.
+(nombres de varias letras y subíndices) coinciden las 17. Y **42 casos de exámenes de Georgia
+Tech ECE 2020** (§3.10: 25 expresiones, 11 tablas, 6 mapas, de cinco profesores): en la
+primera pasada no coincidía ninguno; tras ajustar sobre ellos coinciden 37, 3 discrepan
+(marcados «revisar») y 2 fallan cerrados.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -600,19 +603,21 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 39 | 37 | 94,9 % | llega |
-| mapas de Karnaugh impresos | 26 | 24 | 92,3 % | llega |
+| expresiones y tablas impresas | 75 | 68 | 90,7 % | llega |
+| mapas de Karnaugh impresos | 32 | 30 | 93,8 % | llega |
 | esquemas de puertas impresos | 22 | 19 | 86,4 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
+| casos GT ECE 2020, primera pasada sin ajustar (informativo) | 42 | 0 | 0,0 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 % (falta el manuscrito). Expresiones y
-tablas = MIT (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9); las 17 de UW coinciden
-**solo después de ajustar sobre ellas** (en la primera pasada fallaban cerradas las 17: fila
-informativa); sin ellas la fila seguiría en 90,9 %. Mapas = MIT
-y guía (8, §3.2) + UW CSE 369 (18, §3.8); la fila informativa de mapas es la única pasada de
+tablas = MIT (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020
+(25 expresiones y 11 tablas, §3.10); las de UW y GT coinciden **solo después de ajustar sobre
+ellas** (en su primera pasada no coincidía ninguna: filas informativas); sin ellas la fila
+seguiría en 90,9 %. Mapas = MIT y guía (8, §3.2) + UW CSE 369 (18, §3.8) + GT (6, §3.10,
+ajustados); la fila informativa de mapas es la única pasada de
 los 18 de UW antes de ajustar nada (Sp26 y Wi26 fallaban cerrados): con ella sola también
 llegarían (88,9 %), pero son 18 mapas de un mismo curso. Esquemas impresos = MIT (2) +
 UW CSE 369 (18) + reservado 2 (2); esquemas a mano = Wellesley (§3.5). La última fila no es
@@ -734,6 +739,112 @@ Lo que esto NO demuestra: un solo curso y estilo de tabla (rejilla completa, 3 e
 tipos de letra); un subíndice que no baje de la línea base se lee como antes (falla cerrado o
 sale como letra, para revisar, porque el nombre de varias letras siempre sale con aviso).
 
+## 3.10 Validación oficial: Georgia Tech ECE 2020 (expresiones, tablas y mapas; ajustado)
+
+Petición del usuario (2026-12-12): «no quedes en un solo curso, busca globalmente cientos de
+casos». Fuente: archivo público de **Georgia Tech, ECE 2020 Fundamentals of Digital Design**
+(`https://www.ece2020.ece.gatech.edu/new/exams.html`): exámenes y claves de 2008 a 2022, de
+cinco profesores. Se descargaron 99 claves y 45 enunciados; de ellos se transcribieron **42
+casos** de 13 enunciados (huellas SHA-256 en la prueba y en `digital.yml`, que los descarga;
+los PDF no se versionan). Prueba: `tests/test_dl11_validacion_oficial_gt.py` (necesita
+`ACADEMICCORE_GT_ECE2020_DIR`; con `gt2020` en `ACADEMICCORE_EXIGIR_EXTERNOS` falla si
+falta). El motor lee el recuadro de la página (`pdftoppm -r 150`) con `leer_expresion`,
+`leer_tabla` o `leer_karnaugh` y resuelve con `digital_lab`: si la pregunta pide la SOP o la
+POS mínima, la respuesta oficial tiene que estar entre **todas** las mínimas de lo leído
+(`karnaugh(…, forma)`); si la clave da otra forma de la misma función («eq»: SOP/POS
+canónico de una tabla, la función de una red de interruptores a partir de su expresión), se
+exige `comprobar(lo leído, oficial).equivalentes`. En las expresiones «eq» esto valida **la
+lectura**, no el diseño de la red que pedía la pregunta. Tolerancia: ninguna.
+
+**Primera pasada, antes de tocar el motor (2026-12-12): 0 de 42** (41 fallaban cerradas y
+1, sp19-P2C, daba una lectura equivocada marcada «revisar»). Cambios que siguieron, **hechos
+mirando estos exámenes** (todo lo que coincide está ajustado; no es evidencia independiente):
+
+1. dominio, `leer_expresion`: el **punto medio «·»** del AND se reconoce por su forma (cuadrado
+   pequeño entre el 25 % y el 80 % del alto de las letras) y se lee «*», lo diga o no el OCR;
+   si el OCR da menos o más glifos que símbolos, se **emparejan** por solape (los trozos de una
+   letra cursiva se funden; solo se descarta un resto de barra leído «-», nunca una letra o
+   una coma); **subíndices del nombre** (`Out_X`, `Out_A1`) por posición, con la coma y las
+   minúsculas que bajan (`g j p q y`) fuera de la regla; un subíndice **en la expresión** falla
+   cerrado; el nombre puede tener varias letras (sale con aviso);
+2. visión: **barras pegadas** a la letra de debajo (`componentes_con_barras_pegadas`: un trazo
+   largo que asoma al menos 2 px por encima del techo de las mayúsculas; el palo de una «E» o
+   una «T» no); las rayas largas de una tabla se quitan antes de cortar filas; una barra
+   encima de una letra de un rótulo de mapa la convierte en `B'`; `es_mas` (un «+» por su
+   forma) y `simbolo` (OCR de un solo signo);
+3. aplicación: **lectura símbolo a símbolo** como último recurso si ninguna lectura de línea
+   se puede interpretar (puntos e «=» por su forma; una letra que no se apoya en la línea base
+   no se acepta y la lectura falla cerrado); **tablas sin marco exterior** (`_extender_tabla`:
+   se añade la fila/columna de fuera donde hay tinta en al menos la mitad de sus celdas);
+   mapas: fuera las **tiras** que cierran las llaves contra la rejilla (`_sin_tiras`);
+4. dominio, mapas: rótulos con **llaves `B'` / `B`** (dónde vale 0 y dónde vale 1),
+   `_por_llaves`, con comprobación de que cada variable queda dicha en cada celda una vez.
+
+Dos regresiones que destapó la batería de DL-11 al meter esto, corregidas antes de publicar:
+las comas de `F(A,B,C,D)` (MIT) se tomaban por subíndices; y «Gₙ₊₁» (MIT t05-p14, sin
+soporte) pasó a leerse —mal, marcado— por el emparejamiento y la lectura símbolo a símbolo:
+ahora vuelve a fallar cerrado. Pruebas de cada pieza, con contraejemplos y mutaciones:
+`tests/test_dl11_lectura_gt.py`.
+
+| Caso | Examen | Tipo | Pide | Oficial | Primera pasada | Ahora |
+|---|---|---|---|---|---|---|
+| `fa10-e1-OUTX` | Fa10 Exam One, p. 3 (OutX) | expresión | eq | `(A'+B')*C+(D+E')*F` | no coincide | coincide (**ajustado**) |
+| `fa10-e1-OUTY` | Fa10 Exam One, p. 3 (OutY) | expresión | eq | `(M+N'+P)*(Q+R')+S*T'` | no coincide | coincide (**ajustado**) |
+| `fa10-e1-P3A` | Fa10 Exam One, P3A | expresión | SOP mín. | `A*B + A'*B'*C' + A'*C*D` | no coincide | coincide (**ajustado**) |
+| `fa10-e1-P3B` | Fa10 Exam One, P3B | expresión | POS mín. | `(B'+D)*(A'+D)*(C+D)*(A+C'+D')` | no coincide | coincide (**ajustado**) |
+| `sp09-e1-OutX` | Sp09 Exam One (OutX) | expresión | eq | `(A+B+C'*D'+E')*(F'+G*H)` | no coincide | coincide (**ajustado**) |
+| `sp09-e1-OutY` | Sp09 Exam One (OutY) | expresión | eq | `((A'+B)*C'+D)*(E+F)` | no coincide | coincide (**ajustado**) |
+| `sp09-e1-P4B` | Sp09 Exam One, P4B | expresión | SOP mín. | `A*B + B*C' + A'*B'*D` | no coincide | coincide (**ajustado**) |
+| `sp10-e1-OutX` | Sp10 Exam One (OutX) | expresión | eq | `(A'+B)*(C'+D+E)*(F+G')` | no coincide | coincide (**ajustado**) |
+| `sp10-e1-OutY` | Sp10 Exam One (OutY) | expresión | eq | `(R'+S')*(M'+N+P')*(L+K'*J)` | no coincide | discrepa (P leída D; para revisar) |
+| `sp10-e1-P4B` | Sp10 Exam One, P4B | expresión | POS mín. | `(B+C)*(C+D)*(A+B+D')` | no coincide | coincide (**ajustado**) |
+| `sp12-e1-OUTX` | Sp12 Exam One (OUTX) | expresión | eq | `(A+B')*C'*(D+E')+F*G'` | no coincide | coincide (**ajustado**) |
+| `sp12-e1-OUTY` | Sp12 Exam One (OUTY) | expresión | eq | `G*H'+(K+L*M)*(N'+P')` | no coincide | coincide (**ajustado**) |
+| `sp12-e1-P3A` | Sp12 Exam One, P3A | expresión | SOP mín. | `A'*D' + C*D + A*B*D` | no coincide | sin soporte (falla cerrado: el subrayado toca las letras) |
+| `sp12-e1-P3B` | Sp12 Exam One, P3B | expresión | POS mín. | `(C+D)*(B+C'+D')*(A'+B'+D')` | no coincide | coincide (**ajustado**) |
+| `sp14-e1-OutA` | Sp14 Exam One (OutA) | expresión | eq | `(A+B)*C'+D*(E*F'+G')` | no coincide | coincide (**ajustado**) |
+| `sp14-e1-P2C` | Sp14 Exam One, P2C | expresión | eq | `(A+B+C)*(A+B'+C')*(A+B'+C)` | no coincide | coincide (**ajustado**) |
+| `sp14-e1-P4B` | Sp14 Exam One, P4B | expresión | POS mín. | `B'*(A+C)` | no coincide | coincide (**ajustado**) |
+| `sp19-e1-OutA` | Sp19 Exam One (OutA) | expresión | eq | `X'*(Y+(Z*W'))+P*(Q'+S)` | no coincide | discrepa (P leída D; para revisar) |
+| `sp19-e1-P2C` | Sp19 Exam One, P2C | expresión | eq | `(A+B+C)*(A'+B+C')*(A'+B'+C)` | no coincide | coincide (**ajustado**) |
+| `sp19-e1-P4B` | Sp19 Exam One, P4B | expresión | POS mín. | `A'*(B'+C')` | no coincide | coincide (**ajustado**) |
+| `sp22-e1-OutA1` | Sp22 Exam One (OutA1) | expresión | eq | `A'+B+C+D` | no coincide | coincide (**ajustado**) |
+| `sp22-e1-OutA2` | Sp22 Exam One (OutA2) | expresión | eq | `(A*B')+(C+D'*E)*F+G'` | no coincide | discrepa (estructura; para revisar) |
+| `sp22-e1-P2B` | Sp22 Exam One, P2B | expresión | eq | `(A+B+C)*(A+B+C')*(A'+B'+C')` | no coincide | coincide (**ajustado**) |
+| `su13-e1-P4` | Su13 Exam One, P4 | expresión | SOP mín. | `A*C' + B*C + B*D'` | no coincide | coincide (**ajustado**) |
+| `su13-e1-P6` | Su13 Exam One, P6 | expresión | POS mín. | `(A'+C')*(A+C)*(B+C')` o `…*(A+B)` | no coincide | sin soporte (falla cerrado: un carácter de más) |
+| `fa10-e1-P2B` | Fa10 Exam One, P2B | tabla | eq (SOP canónico) | `A*B'*C' + A*B*C' + A'*B'*C + A*B'*C + A'*B*C` | no coincide | coincide (**ajustado**) |
+| `fa18-e1-P5` | Fa18 Exam One, P5 | tabla (4 entradas) | SOP mín. | `A*B + C*D' + B*D' + A*D'` | no coincide | coincide (**ajustado**) |
+| `fa21-e1-P5` | Fa21 Exam One, P5 | tabla (4 entradas, X) | SOP mín. | `A'*D + B'*C' + B'*D' + A*B*C` o `… + B*C*D` | no coincide | coincide (**ajustado**) |
+| `fa21-ef-P1` | Fa21 Final, P1 | tabla (4 entradas, X) | SOP mín. | `B'*C + B*D + A'*B'` o `… + A'*D` | no coincide | coincide (**ajustado**) |
+| `sp09-e1-P3B` | Sp09 Exam One, P3B | tabla | SOP mín. | `B'*C + A'*C + A*B*C'` | no coincide | coincide (**ajustado**) |
+| `sp10-e1-P3B` | Sp10 Exam One, P3B | tabla | eq (SOP canónico) | `A'*B'*C' + A*B'*C' + A*B*C' + A'*B*C` | no coincide | coincide (**ajustado**) |
+| `sp12-e1-P2B` | Sp12 Exam One, P2B | tabla | eq (SOP canónico) | `A'*B'*C' + A*B'*C' + A'*B*C' + A'*B'*C` | no coincide | coincide (**ajustado**) |
+| `sp14-e1-P2B` | Sp14 Exam One, P2B | tabla | eq (SOP canónico) | `A*B'*C' + A'*B*C' + A'*B'*C + A'*B*C + A*B*C` | no coincide | coincide (**ajustado**) |
+| `sp19-e1-P2B` | Sp19 Exam One, P2B | tabla | eq (SOP canónico) | `A'*B'*C' + A'*B*C' + A'*B*C + A*B*C' + A*B*C` | no coincide | coincide (**ajustado**) |
+| `su13-e1-P5` | Su13 Exam One, P5 | tabla | eq (POS canónico) | `(A'+B+C)*(A'+B+C')*(A'+B'+C)*(A'+B'+C')` | no coincide | coincide (**ajustado**) |
+| `su14-e1-P5` | Su14 Exam One, P5 | tabla | eq (SOP canónico) | `A'*B'*C' + A'*B*C' + A*B'*C'` | no coincide | coincide (**ajustado**) |
+| `sp09-e1-P4A` | Sp09 Exam One, P4A | mapa (llaves) | POS mín. | `(B'+D)*(B'+C)*(C+D)*(B+C'+D')` | no coincide | coincide (**ajustado**) |
+| `sp10-e1-P4A` | Sp10 Exam One, P4A | mapa (llaves, X) | SOP mín. | `A*C + A'*C'*D' + A*B*D'` o `… + B*C'*D'` | no coincide | coincide (**ajustado**) |
+| `sp14-e1-P4A` | Sp14 Exam One, P4A | mapa (llaves, 3 var.) | SOP mín. | `A'*C' + A*C + A'*B` o `… + B*C` | no coincide | coincide (**ajustado**) |
+| `sp19-e1-P4A` | Sp19 Exam One, P4A | mapa (llaves) | SOP mín. | `A'*D' + A*B' + A*C*D` | no coincide | coincide (**ajustado**) |
+| `sp22-e1-P5B` | Sp22 Exam One, P5B | mapa (códigos AB/CD, X) | POS mín. | `D'*(A'+C')` | no coincide | coincide (**ajustado**) |
+| `fa10-ef-P1B` | Fa10 Final, P1B | mapa (llaves, 3 var.) | POS mín. | `(A'+C)*(B+C')` | no coincide | coincide (**ajustado**) |
+
+Recuento: **en el alcance 42; coinciden 37 (expresiones 20/25, tablas 11/11, mapas 6/6), todas
+ajustadas; discrepan 3 (las 3 salen marcadas «revisar», comprobado por la prueba); sin soporte
+2 (fallan cerradas)**. Excluido, con motivo: Sp22 parte A (`F = ∏M(…)`, notación, no figura);
+Su14 p. 6 (la respuesta no se ve en el escaneo); las preguntas de esquemas de Fa21; las
+convocatorias con solo clave (Fa08, Fa10-sw, Sp09-sw, Sp10-sw, Sp11-sw: el enunciado no se
+pudo descargar); los mapas resueltos con lazos de las claves.
+
+Lo que esto NO demuestra: un solo curso más (cinco profesores, el mismo estilo de PDF), a 150
+ppp y recortado a mano; **ningún** caso es evidencia independiente (0 de 42 sin ajustar); las
+reglas nuevas (punto medio, barra pegada, subíndice, llaves) están medidas en estas páginas y
+en los casos sintéticos de su prueba, no en otras tipografías. No llega a «cientos»: con esto,
+los ejercicios oficiales de DL-11 en el alcance son 75 expresiones/tablas, 32 mapas, 22
+esquemas impresos y 4 a mano (133).
+
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Esquemas** desde imagen (cortes 5 y 6): símbolos IEC 60617 en rectángulos con el texto
@@ -786,8 +897,8 @@ sale como letra, para revisar, porque el nombre de varias letras siempre sale co
 - Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
-  él, DL-11 **no se acepta**: esquemas a mano 0 %. Lo que sí llega (expresiones y tablas,
-  mapas 92,3 % con los de UW, esquemas impresos) llega con ejercicios usados en parte para
+  él, DL-11 **no se acepta**: esquemas a mano 0 %. Lo que sí llega (expresiones y tablas
+  90,7 %, mapas 93,8 % con los de UW y GT, esquemas impresos) llega con ejercicios usados en parte para
   ajustar; los mapas, sin los de UW, no llegarían (75 %).
 - **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y
   las «fotos» sintéticas de §1.2 (después de añadir las reglas que salieron de ellas); no

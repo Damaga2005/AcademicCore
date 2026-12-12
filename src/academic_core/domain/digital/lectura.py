@@ -104,6 +104,11 @@ TEXTOS = {
     "dd.lectura.filas_no_tienen_todas": "las filas no tienen todas el mismo número de columnas",
     "dd.lectura.cabecera_no_nombre_senal": "la cabecera «{nombre}» no es un nombre de señal",
     "dd.lectura.cabecera_repite_nombre": "la cabecera repite un nombre",
+    "dd.lectura.subindice_en_expresion": "hay un subíndice («{t}») en la expresión: no se sabe leer",
+    "dd.lectura.subindice_sin_leer": "el subíndice del nombre (leído «{t}») no se ha podido leer: se deja fuera",
+    "dd.lectura.nombre_dudoso": "en el nombre, «{t}» se ha leído como un solo símbolo: revísalo",
+    "dd.lectura.punto_medio_leido": "«{t}» → «*» (un punto a media altura es el AND)",
+    "dd.lectura.puntos_medios": "se han añadido como «*» los puntos «·» que el OCR no leyó",
     "dd.lectura.nombre_cambiado": "la columna «{nombre}» no vale como variable (una letra y, si "
                                   "acaso, un número): se llama {letra}",
     "dd.lectura.fila_columna_hay_algo": "fila {r}, columna {v}: hay algo escrito que no se ha podido leer",
@@ -304,6 +309,8 @@ def _barras(componentes: Sequence[Componente]) -> tuple[list[Componente], int | 
     return [c for c in componentes if es_trazo(c) and c.y1 <= techo], int(techo)
 
 
+_RESTOS_DE_BARRA = set("-_~—–")   # lo que lee el OCR en el resto de una barra borrada
+_BAJAN = set(",.;:gjpqy")   # lo que baja de la línea base sin ser un subíndice
 _MINUSCULA_BAJA = set("acemnorsuvwxz")   # minúsculas sin trazo hacia arriba ni abajo
 _COMO_ASTERISCO = {"Y", "X", "K", "7"}   # lo que el OCR da por un «*» (medido: «Y», «7»)
 
@@ -319,6 +326,105 @@ def _columnas(componentes: Sequence[Componente]) -> list[tuple[int, int, int, in
         else:
             out.append([c.x0, c.y0, c.x1, c.y1])
     return [(a, b, c, d) for a, b, c, d in out]
+
+
+def _puntos_medios(columnas: Sequence[tuple[int, int, int, int]]) -> set[int]:
+    """Índices de los símbolos que son un punto pequeño a media altura de las letras
+    (el «·» del AND): más o menos cuadrado, de menos de un tercio del alto de las letras
+    y con el centro entre el 25 % y el 80 % de ese alto."""
+    if len(columnas) < 3:
+        return set()
+    alto_max = max(d - b for _a, b, _c, d in columnas)
+    letras = [(b, d) for _a, b, _c, d in columnas if 2 * (d - b) >= alto_max]
+    techo = _mediana([b for b, _d in letras])
+    base = _mediana([d for _b, d in letras])
+    alto = base - techo
+    if alto <= 0:
+        return set()
+    out = set()
+    for i, (a, b, c, d) in enumerate(columnas):
+        w, h = c - a, d - b
+        if w <= 0 or h <= 0 or 3 * w > alto or 3 * h > alto or w > 2 * h or h > 2 * w:
+            continue
+        centro = Fraction(b + d, 2) - techo
+        if alto / 4 <= centro <= 4 * alto / 5:
+            out.add(i)
+    return out
+
+
+def simbolos_de_linea(componentes: Sequence[Componente]) -> list[tuple[tuple[int, int, int, int], str | None]]:
+    """Los símbolos de una línea de expresión, de izquierda a derecha, para leerlos uno a
+    uno cuando el OCR de la línea entera no se puede interpretar (medido: ECE 2020 de
+    Georgia Tech en Times cursiva, con «+» leído «4» y cajas corridas). Cada símbolo es su
+    caja y lo que su forma ya dice sin OCR: «·» (punto medio), «=» (dos trazos planos uno
+    sobre otro) o None (hay que leerlo). Las barras de negación no son símbolos."""
+    bs = set(_barras(componentes)[0])
+    resto = [c for c in componentes if c not in bs]
+    cols = _columnas(resto)
+    puntos = _puntos_medios(cols)
+    out: list[tuple[tuple[int, int, int, int], str | None]] = []
+    for k, (a, b, c, d) in enumerate(cols):
+        if k in puntos:
+            out.append(((a, b, c, d), "·"))
+            continue
+        dentro = sorted((x for x in resto if a <= x.x0 and x.x1 <= c), key=lambda x: x.y0)
+        if len(dentro) == 2 and all(x.ancho >= 3 * max(x.alto, 1) for x in dentro) \
+                and dentro[0].y1 <= dentro[1].y0 and 2 * abs(dentro[0].ancho - dentro[1].ancho) \
+                <= max(dentro[0].ancho, dentro[1].ancho):
+            out.append(((a, b, c, d), "="))
+            continue
+        out.append(((a, b, c, d), None))
+    return out
+
+
+def _alinear(gs: Sequence[Glifo], columnas: Sequence[tuple[int, int, int, int]],
+             puntos: set[int]) -> tuple[list[Glifo], list[str], list[tuple[int, int, int, int]]] | None:
+    """Empareja los símbolos de la imagen con los glifos del OCR cuando no hay tantos de
+    unos como de otros. Cada símbolo va al glifo que más lo solapa si cae, al menos en
+    sus tres cuartas partes, dentro de él (los trozos de una letra cursiva que se tocan:
+    la «u» de dos trazos); si no, tiene que ser un punto medio, que se lee «*». Cada
+    glifo se queda con símbolos seguidos y con uno al menos. None si no encaja."""
+    duenos: list[int | None] = []
+    for k, (a, _b, c, _d) in enumerate(columnas):
+        solape = [(min(g.x1, c) - max(g.x0, a), -i) for i, g in enumerate(gs)]
+        mejor, i = max(solape)
+        if mejor > 0 and 4 * mejor >= 3 * (c - a):
+            duenos.append(-i)
+        elif k in puntos:
+            duenos.append(None)
+        else:
+            return None
+    vistos = [d for d in duenos if d is not None]
+    if vistos != sorted(vistos):
+        return None
+    for i, g in enumerate(gs):
+        # un glifo sin símbolo propio solo se descarta si es un signo suelto que cae
+        # sobre otro símbolo (restos de una barra borrada leídos «-»); una letra, una
+        # coma o cualquier otro signo no (medido: «Gn+1,» de 6.004 con la coma de más)
+        if i not in vistos and (g.texto.strip() not in _RESTOS_DE_BARRA or not any(
+                min(g.x1, c) > max(g.x0, a) for a, _b, c, _d in columnas)):
+            return None
+    nuevos: list[Glifo] = []
+    textos: list[str] = []
+    cajas: list[tuple[int, int, int, int]] = []
+    palabra = gs[0].palabra if gs else 0
+    for k, (a, b, c, d) in enumerate(columnas):
+        i = duenos[k]
+        if i is None:
+            nuevos.append(Glifo("·", a, b, c, d, 100, palabra))
+            textos.append("*")
+            cajas.append((a, b, c, d))
+        elif k and duenos[k - 1] == i:
+            a0, b0, c0, d0 = cajas[-1]
+            cajas[-1] = (min(a0, a), min(b0, b), max(c0, c), max(d0, d))
+        else:
+            g = gs[i]
+            palabra = g.palabra
+            nuevos.append(g)
+            t = g.texto.strip()
+            textos.append(_SIGNOS.get(t, t))
+            cajas.append((a, b, c, d))
+    return nuevos, textos, cajas
 
 
 def _cubre(barra: Componente, g: Glifo) -> Fraction:
@@ -365,22 +471,55 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
                for g in gs if g.confianza < umbral]
     # normalizar grafías
     cambios: list[str] = []
+    igual_ = next((i for i, g in enumerate(gs) if g.texto.strip() == "="), None)
     for i, g in enumerate(gs):
         t = g.texto.strip()
+        if igual_ is not None and i < igual_ and t == "?":
+            # un símbolo del nombre que no se pudo leer (un subíndice): fuera, en ámbar
+            marcados.add(i)
+            dudosos.append(_m("dd.lectura.subindice_sin_leer", t=_v(t)))
+            textos.append("")
+            continue
+        if len(t) > 1 and igual_ is not None and i < igual_ and t.isalnum() and t.isascii():
+            # en el nombre (antes del «=») un símbolo puede salir de varias letras
+            # (medido: «Out» en cursiva leído «O», «UT»): el nombre no cambia la función
+            marcados.add(i)
+            dudosos.append(_m("dd.lectura.nombre_dudoso", t=_v(t)))
+            textos.append(t)
+            continue
         if len(t) != 1:
             return falla(_m("dd.lectura.ocr_devolvio_como_solo", t=_v(t)), conf=conf,
                          dudosos=dudosos, donde=(i,))
         if t in _SIGNOS:
             cambios.append(f"«{t}» → «{_SIGNOS[t]}»")
             t = _SIGNOS[t]
-        if not (t.isalnum() and t.isascii()) and t not in _PERMITIDOS:
-            return falla(_m("dd.lectura.caracter_no_reconocido_como", t=_v(t)),
-                         conf=conf, dudosos=dudosos, cambios=cambios, donde=(i,))
         textos.append(t)
     # barras y posición de cada glifo
     barras, _techo = _barras(componentes)
     avisos: list[str] = []
     columnas = _columnas([c for c in componentes if c not in barras]) if componentes else []
+    puntos = _puntos_medios(columnas)
+    if componentes and len(columnas) != len(gs):
+        # el OCR se come los «·» pequeños y una letra cursiva puede ser dos trozos que se
+        # tocan (medido: ECE 2020 de Georgia Tech, «A·B» leído «AB», la «u» de «Out»)
+        alineados = _alinear(gs, columnas, puntos)
+        if alineados is not None:
+            n_antes = len(gs)
+            gs, textos, columnas = alineados
+            puntos = _puntos_medios(columnas)
+            if len(gs) > n_antes:
+                cambios.append(_m("dd.lectura.puntos_medios"))
+    if componentes and len(columnas) == len(gs):
+        for i, t in enumerate(textos):
+            if i in puntos and not t.isalnum() and t != "*":
+                # un punto pequeño a media altura es el «·» del AND, diga el OCR lo que
+                # diga («:», «-», «“», «,»…): su forma no deja otra lectura
+                cambios.append(_m("dd.lectura.punto_medio_leido", t=_v(t)))
+                textos[i] = "*"
+    for i, t in enumerate(textos):
+        if t and not (t.isalnum() and t.isascii()) and t not in _PERMITIDOS:
+            return falla(_m("dd.lectura.caracter_no_reconocido_como", t=_v(t)),
+                         conf=conf, dudosos=dudosos, cambios=cambios, donde=(i,))
     if componentes and len(columnas) != len(gs):
         if barras:
             # sin el emparejamiento no se sabe qué tapa cada barra: las cajas por carácter
@@ -420,7 +559,34 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
             # en una «foto»: «B*C» leído «Br e» con 91-98 %, y «Br» es un nombre válido)
             base = _mediana([g.y1 for g, t in zip(gs, textos) if t.isupper()])
             techo = _mediana([g.y0 for g, t in zip(gs, textos) if t.isupper()])
+            igual = next((i for i, t in enumerate(textos) if t == "="), None)
+            def bajo(g, t) -> bool:
+                # pequeño, por debajo de la línea base y sin llegar arriba: un subíndice
+                # (no una coma ni una minúscula con trazo hacia abajo, que también bajan)
+                return (t not in _BAJAN and 4 * (g.y1 - g.y0) <= 3 * alto
+                        and 6 * (g.y1 - base) > alto and 3 * (g.y0 - techo) >= alto)
+            for i in range(1, igual or 0):
+                g, t = gs[i], textos[i]
+                if (textos[i - 1].isalnum() or textos[i - 1].startswith("_")
+                        or (i - 1 in marcados and not textos[i - 1])) and bajo(g, t):
+                    # subíndice del nombre («Out_X», «Out_A1»): abajo, pequeño, tras una letra
+                    if t.isalnum() and t.isascii():
+                        sigue = i - 1 in marcados and not textos[i - 1].isalnum()
+                        textos[i] = ("" if sigue and textos[i - 1] else "_") + t
+                    else:
+                        textos[i] = ""
+                        dudosos.append(_m("dd.lectura.subindice_sin_leer", t=_v(t)))
+                    marcados.add(i)
+            if igual is not None:
+                # un subíndice en la expresión («G_n+1») no se sabe leer: falla cerrado
+                for i in range(igual + 2, len(gs)):
+                    if textos[i].isalnum() and textos[i - 1].isalnum() and bajo(gs[i], textos[i]):
+                        return falla(_m("dd.lectura.subindice_en_expresion", t=_v(textos[i])),
+                                     nbar=len(barras), conf=conf, dudosos=dudosos,
+                                     cambios=cambios, donde=(i,))
             for i, (g, t) in enumerate(zip(gs, textos)):
+                if i in marcados and not t:
+                    continue
                 if (t == "'" and 2 * (g.y1 - g.y0) < alto
                         and 3 * (g.y0 + g.y1 - 2 * techo) > 2 * alto):
                     # un «'» va arriba; a media altura es un punto «·» (medido: «A·B̄»
@@ -554,6 +720,7 @@ def _asignacion(cx) -> str:
 
 
 # -- tabla -----------------------------------------------------------------------------------
+
 
 _CERO = {"0": "0", "O": "0", "o": "0", "Q": None, "D": None}
 _UNO = {"1": "1", "l": "1", "I": "1", "|": "1", "i": None, "!": None}
@@ -745,6 +912,7 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
 
 # -- mapas de Karnaugh (§13.6) -------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Etiqueta:
     """Texto leído **fuera** de la rejilla de un mapa (nombres, códigos ``00``…, letras de
@@ -818,6 +986,46 @@ def _por_corchetes(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, in
     if len(nombres) != k:
         return _m("dd.lectura.dos_letras_iguales_mismo")
     codigos = tuple("".join("1" if i in cubre[v] else "0" for v in nombres) for i in range(n))
+    return nombres, codigos
+
+
+_NEGADA = re.compile(r"[A-Za-z]'")
+
+
+def _por_llaves(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, int]],
+                eje: str) -> tuple[tuple[str, ...], tuple[str, ...]] | str:
+    """Variables y códigos de un lado rotulado con llaves que dicen dónde vale 1 la
+    variable (``B``) **y** dónde vale 0 (``B'``, con barra), como en los exámenes de
+    ECE 2020 de Georgia Tech: ``B̄ B`` sobre las mitades de las columnas y ``D̄ D D̄``
+    debajo. Cada rótulo cubre la celda, o el par de celdas seguidas, cuyo centro tiene más
+    cerca. Cada variable tiene que quedar dicha en cada celda una sola vez (con o sin
+    barra) o, si solo tiene rótulos sin barra, vale 0 donde no la cubren. Devuelve un texto
+    de error si no cuadra."""
+    n = len(tramos)
+    k = n.bit_length() - 1
+    centros = [Fraction(a + b, 2) for a, b in tramos]
+    opciones = [({i}, centros[i]) for i in range(n)]
+    if n > 2:
+        opciones += [({i - 1, i}, (centros[i - 1] + centros[i]) / 2) for i in range(1, n)]
+    unos: dict[str, set[int]] = {}
+    ceros: dict[str, set[int]] = {}
+    for e in etiquetas:
+        c = Fraction(e.x0 + e.x1, 2) if eje == "x" else Fraction(e.y0 + e.y1, 2)
+        cubre = min(opciones, key=lambda o: abs(o[1] - c))[0]
+        v, neg = e.texto[0], e.texto.endswith("'")
+        dest = ceros if neg else unos
+        if dest.get(v, set()) & cubre:
+            return _m("dd.lectura.dos_letras_iguales_mismo")
+        dest.setdefault(v, set()).update(cubre)
+    nombres = tuple(sorted(set(unos) | set(ceros)))
+    if len(nombres) != k:
+        que = "columnas" if eje == "x" else "filas"
+        return _m("dd.lectura.hacen_falta_letras_junto", k=_v(k), que=_palabra(que), n=_v(len(nombres)))
+    for v in nombres:
+        u, z = unos.get(v, set()), ceros.get(v, set())
+        if u & z or (z and u | z != set(range(n))) or not u:
+            return _m("dd.lectura.dos_letras_iguales_mismo")
+    codigos = tuple("".join("1" if i in unos[v] else "0" for v in nombres) for i in range(n))
     return nombres, codigos
 
 
@@ -924,7 +1132,8 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
                         return falla(_m("dd.lectura.dos_codigos_junto_fila", v=_v(k[0] + 1)))
                     cod_f[k[0]] = t
         letras = [i for i, e in enumerate(etqs)
-                  if _LETRAS.fullmatch(e.texto) and lados[i] is not None]
+                  if (_LETRAS.fullmatch(e.texto) or _NEGADA.fullmatch(e.texto))
+                  and lados[i] is not None]
         if cod_c or cod_f:
             if len(cod_c) != len(columnas) or len(cod_f) != len(filas):
                 return falla(_m("dd.lectura.a.hay_codigos_00_01"))
@@ -941,12 +1150,13 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
             cols, fils = ncols, nfils
         else:
             # corchetes: letras sueltas a los lados
-            lc = [etqs[i] for i in letras if len(etqs[i].texto) == 1
-                  and lados[i] in ("arriba", "abajo")]
-            lf = [etqs[i] for i in letras if len(etqs[i].texto) == 1
-                  and lados[i] in ("izquierda", "derecha")]
-            rc = _por_corchetes([replace(e, texto=e.texto.upper()) for e in lc], columnas, "x")
-            rf = _por_corchetes([replace(e, texto=e.texto.upper()) for e in lf], filas, "y")
+            una = [i for i in letras if len(etqs[i].texto.rstrip("'")) == 1]
+            lc = [etqs[i] for i in una if lados[i] in ("arriba", "abajo")]
+            lf = [etqs[i] for i in una if lados[i] in ("izquierda", "derecha")]
+            llaves = any(e.texto.endswith("'") for e in lc + lf)
+            por = _por_llaves if llaves else _por_corchetes
+            rc = por([replace(e, texto=e.texto.upper()) for e in lc], columnas, "x")
+            rf = por([replace(e, texto=e.texto.upper()) for e in lf], filas, "y")
             if isinstance(rc, str) or isinstance(rf, str):
                 return falla(_junto(_m("dd.lectura.no_ven_rotulos_mapa"), rc if isinstance(rc, str) else rf))
             (cols, cc), (fils, cf) = rc, rf

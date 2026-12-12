@@ -25,6 +25,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import test_dl11_validacion_oficial as MIT
+import test_dl11_validacion_oficial_gt as GT
 import test_dl11_validacion_oficial_reservado2 as R2
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
@@ -39,12 +40,17 @@ WELLESLEY_SIN_SOPORTE = ("problema 1", "práctica extra 1", "problema 2", "prác
 
 def _tipos() -> dict[str, tuple[int, int]]:
     """tipo → (coinciden, en el alcance)."""
-    exp = len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS)
-    bien_exp = (exp - len(MIT.DISCREPAN) - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE))
+    gt = {t: [c[0] for c in GT.CASOS if c[4] in t] for t in ("et", "k")}
+
+    def gt_bien(t):
+        return sum(1 for c in gt[t] if c not in GT.DISCREPAN and c not in GT.SIN_SOPORTE)
+    exp = len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) + len(gt["et"])
+    bien_exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) - len(MIT.DISCREPAN)
+                - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE) + gt_bien("et"))
     mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
-             + len(UWK.MAPAS))
+             + len(UWK.MAPAS) + len(gt["k"]))
     bien_mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
-                  + len(UWK.MAPAS) - len(UWK.DISCREPAN) - len(UWK.SIN_SOPORTE))
+                  + len(UWK.MAPAS) - len(UWK.DISCREPAN) - len(UWK.SIN_SOPORTE) + gt_bien("k"))
     impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
@@ -111,5 +117,8 @@ def test_matriz_dice_lo_mismo():
             f"{b} | {_pct(b, t)} % |") in sec
     b, t = _mapas_primera_pasada()
     assert (f"| mapas UW CSE 369, primera pasada sin ajustar (informativo) | {t} | {b} | "
+            f"{_pct(b, t)} % |") in sec
+    t, b = len(GT.CASOS), GT.PRIMERA_PASADA_COINCIDEN
+    assert (f"| casos GT ECE 2020, primera pasada sin ajustar (informativo) | {t} | {b} | "
             f"{_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

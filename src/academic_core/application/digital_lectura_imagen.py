@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import string
 from dataclasses import dataclass, replace
 
 from academic_core.domain.digital import lectura as L
@@ -76,6 +77,9 @@ _CUERPO = "01Xx-|"
 # una línea; si no se puede interpretar, «línea en bruto» como respaldo (lo que lea
 # el respaldo sale siempre con aviso: con él solo hubo lecturas basura sin marcar)
 _PSM = (7, 13)       # lo que puede haber en el cuerpo de una tabla de verdad
+# lo que puede ser un símbolo leído uno a uno (lectura de último recurso de una expresión)
+_LETRAS = string.ascii_letters
+_SIMBOLOS = string.ascii_letters + string.digits + "+()='"
 
 
 @dataclass(frozen=True)
@@ -118,7 +122,8 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     V.exigir()
     gris = V.cargar(datos)
     img, f = V.escalar_para_ocr(gris)
-    comps = [L.Componente(c.x0, c.y0, c.x1, c.y1) for c in V.componentes(V.tinta(img))]
+    comps = [L.Componente(c.x0, c.y0, c.x1, c.y1)
+             for c in V.componentes_con_barras_pegadas(V.tinta(img))]
     # el OCR va sobre la imagen sin barras (con ellas, sus cajas por carácter no sirven)
     limpia = V.borrar(img, [V.Caja(b.x0, b.y0, b.x1, b.y1) for b in L.barras(comps)])
     lecturas = []
@@ -130,6 +135,50 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                      g.palabra) for g in gl], comps, umbral=umbral))
         if lecturas[0].expr is not None:
             break               # el modo principal se pudo interpretar: no hace falta respaldo
+    if all(lec.expr is None for lec in lecturas) and comps:
+        # último recurso: cada símbolo por separado (el OCR de la línea entera falla con
+        # algunas tipografías cursivas: «+» leído «4», cajas corridas, «·» comidos)
+        gl = []
+        comps2 = list(comps)
+        simbolos = L.simbolos_de_linea(comps)
+        iguales = [k for k, (_c, forma) in enumerate(simbolos) if forma == "="]
+        nombre_hasta = iguales[0] if len(iguales) == 1 else 0
+        # la línea base de las letras: una letra o cifra que no se apoya en ella no lo es
+        # (medido: el «•» de 6.004 leído «x», en lo alto de la línea)
+        altos = [y1 - y0 for (_x0, y0, _x1, y1), forma in simbolos if forma is None]
+        grandes = sorted(b for (_a, _y0, _c, b), forma in simbolos
+                         if forma is None and 2 * (b - _y0) >= max(altos, default=0))
+        base = grandes[len(grandes) // 2] if grandes else None
+        alto = max(altos, default=0)
+        for k, ((x0, y0, x1, y1), forma) in enumerate(simbolos):
+            caja = V.Caja(x0, y0, x1, y1)
+            if forma is None and k >= nombre_hasta and V.es_mas(limpia, caja):
+                t, conf = "+", 100.0
+            elif forma is None:
+                # el nombre, antes del único «=»: letras (y cifras tras la primera)
+                lista = (_LETRAS if k == 0 else _LETRAS + "0123456789") if k < nombre_hasta \
+                    else _SIMBOLOS
+                t, conf = V.simbolo(limpia, caja, lista, cancelacion=cancelacion)
+                if len(t) > 1 and len(set(t.upper())) == 1:
+                    t = t[0].upper()        # «Cc», «XxX»: la misma letra repetida
+                if t.isalnum() and base is not None and 4 * (base - y1) > alto:
+                    t = "?"                 # sin leer: la lectura falla cerrado
+            else:
+                t, conf = forma, 100.0
+            if 1 < len(t) <= 3 and k >= nombre_hasta:
+                # dos o tres signos que se tocan («(A»): se reparte la caja a partes iguales
+                # (también en los componentes, para que cada parte sea un símbolo)
+                paso = (x1 - x0) / len(t)
+                barras_ = set(L.barras(comps2))
+                comps2 = [c for c in comps2 if c in barras_
+                          or not (x0 <= c.x0 and c.x1 <= x1 and y0 <= c.y0 and c.y1 <= y1)]
+                for j, ch in enumerate(t):
+                    a, b = x0 + round(j * paso), x0 + round((j + 1) * paso)
+                    gl.append(L.Glifo(ch, a, y0, b, y1, _pct(conf), 0))
+                    comps2.append(L.Componente(a, y0, b - 1, y1))
+                continue
+            gl.append(L.Glifo(t or "?", x0, y0, x1, y1, _pct(conf), 0))
+        lecturas.append(L.leer_expresion(gl, comps2, umbral=umbral))
     _tramo(cancelacion, 90, 100)
     lec = L.elegir_lectura(lecturas)
     # las cajas se midieron en la imagen ampliada para el OCR: se devuelven a la original
@@ -161,16 +210,27 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         return BorradorTabla(lec, tuple(tuple(f.texto for f in fila) for fila in filas),
                              _sha(datos), elementos=elems)
     _tramo(cancelacion, 15, 95)
-    textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
-    # cabecera con subíndices (``In₁``, ``PS₀``): el OCR de la celda entera lee la cifra
-    # pequeña como «i», «j», «o», «;» o «,»; se lee aparte, solo con cifras
-    for k, caja in enumerate(rejilla[0]):
-        if caja is not None:
-            sub = V.subindice(gris, caja, cancelacion=cancelacion)
-            if sub is not None:
-                textos[0][k] = sub
+
+    def leer(rejilla):
+        textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
+        # cabecera con subíndices (``In₁``, ``PS₀``): el OCR de la celda entera lee la cifra
+        # pequeña como «i», «j», «o», «;» o «,»; se lee aparte, solo con cifras
+        for k, caja in enumerate(rejilla[0]):
+            if caja is not None:
+                sub = V.subindice(gris, caja, cancelacion=cancelacion)
+                if sub is not None:
+                    textos[0][k] = sub
+        return textos, L.leer_tabla([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos],
+                                    umbral=umbral)
+    textos, lec = leer(rejilla)
+    if lec.tabla is None:
+        # ¿una tabla sin marco de fuera? (cabecera, última fila o columnas de los lados abiertas)
+        otra = _extender_tabla(gris, rejilla)
+        if otra is not rejilla:
+            textos2, lec2 = leer(otra)
+            if lec2.tabla is not None:
+                rejilla, textos, lec = otra, textos2, lec2
     _tramo(cancelacion, 95, 100)
-    lec = L.leer_tabla([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos], umbral=umbral)
     marcadas = set(lec.marcadas)
     elems = tuple(L.Elemento(t, caja.x0, caja.y0, caja.x1, caja.y1, _pct(c),
                              (r, k) in marcadas or (bool(t.strip()) and _pct(c) < umbral))
@@ -229,6 +289,77 @@ def _huecos_de_tabla(rejilla):
     return out
 
 
+def _extender_tabla(gris, rejilla):
+    """Una tabla dibujada sin el marco de fuera (medido: ECE 2020 de Georgia Tech, rayas
+    solo entre filas y entre columnas): la cabecera, la última fila y las columnas de los
+    lados no quedan cerradas y ``celdas`` no las ve. Se añade una fila arriba y abajo y una
+    columna a cada lado, del tamaño típico, donde en esa franja hay tinta en al menos la
+    mitad de las celdas. Solo para rejillas completas; si no hay nada que añadir, la misma."""
+    if not rejilla or len({len(f) for f in rejilla}) != 1 or any(c is None for f in rejilla for c in f):
+        return rejilla
+    _cv2, _np = V._cv()
+    tin = V.tinta(gris)
+    alto_img, ancho_img = tin.shape[:2]
+    xs = [(min(f[k].x0 for f in rejilla), max(f[k].x1 for f in rejilla)) for k in range(len(rejilla[0]))]
+    ys = [(min(c.y0 for c in f), max(c.y1 for c in f)) for f in rejilla]
+    anchos = sorted(b - a for a, b in xs)
+    altos = sorted(b - a for a, b in ys)
+    cw, rh = anchos[len(anchos) // 2], altos[len(altos) // 2]
+    hueco_x = max(1, min(xs[k + 1][0] - xs[k][1] for k in range(len(xs) - 1))) if len(xs) > 1 else 4
+    hueco_y = max(1, min(ys[k + 1][0] - ys[k][1] for k in range(len(ys) - 1))) if len(ys) > 1 else 4
+
+    def tinta_en(x0, y0, x1, y1) -> bool:
+        x0, y0, x1, y1 = max(0, x0), max(0, y0), min(ancho_img, x1), min(alto_img, y1)
+        if x1 - x0 < 3 or y1 - y0 < 3:
+            return False
+        m = 2      # sin los bordes: allí puede pasar una raya de la rejilla
+        return int(tin[y0 + m:y1 - m, x0 + m:x1 - m].sum()) >= 6
+
+    def con_tinta(cajas) -> bool:
+        return 2 * sum(tinta_en(*c) for c in cajas) >= len(cajas) and any(tinta_en(*c) for c in cajas)
+
+    arriba = (ys[0][0] - hueco_y - rh, ys[0][0] - hueco_y)
+    abajo = (ys[-1][1] + hueco_y, ys[-1][1] + hueco_y + rh)
+    if con_tinta([(a, arriba[0], b, arriba[1]) for a, b in xs]):
+        ys.insert(0, arriba)
+    if con_tinta([(a, abajo[0], b, abajo[1]) for a, b in xs]):
+        ys.append(abajo)
+    izq = (xs[0][0] - hueco_x - cw, xs[0][0] - hueco_x)
+    der = (xs[-1][1] + hueco_x, xs[-1][1] + hueco_x + cw)
+    if con_tinta([(izq[0], a, izq[1], b) for a, b in ys]):
+        xs.insert(0, izq)
+    if con_tinta([(der[0], a, der[1], b) for a, b in ys]):
+        xs.append(der)
+    if len(xs) == len(rejilla[0]) and len(ys) == len(rejilla):
+        return rejilla
+    return [[V.Caja(max(0, a), max(0, c), min(ancho_img, b), min(alto_img, d)) for a, b in xs]
+            for c, d in ys]
+
+
+def _sin_tiras(rejilla):
+    """Fuera las filas y columnas de la rejilla hechas solo de «celdas» que no tienen el
+    tamaño típico (menos del 60 % o más del 160 % de su ancho o alto) o vacías: las llaves que rotulan un mapa
+    (medido: ECE 2020 de Georgia Tech, «B̄» y «B» con una llave encima de cada mitad)
+    cierran contra el borde de la rejilla unas tiras que ``celdas`` toma por celdas."""
+    cajas = [c for f in rejilla for c in f if c is not None]
+    if len(cajas) < 4:
+        return rejilla
+    anchos = sorted(c.ancho for c in cajas)
+    altos = sorted(c.alto for c in cajas)
+    w, h = anchos[len(anchos) // 2], altos[len(altos) // 2]
+
+    def tira(c) -> bool:
+        # estrecha, baja, o del ancho/alto de dos celdas (la llave de una mitad entera)
+        return (c is None or 5 * c.ancho < 3 * w or 5 * c.alto < 3 * h
+                or 5 * c.ancho > 8 * w or 5 * c.alto > 8 * h)
+    filas = [f for f in rejilla if not all(tira(c) for c in f)]
+    if not filas:
+        return rejilla
+    cols = [k for k in range(len(filas[0])) if not all(tira(f[k]) for f in filas)]
+    out = [[f[k] for k in cols] for f in filas]
+    return out if out and out[0] else rejilla
+
+
 def _rejilla_completa(rejilla) -> bool:
     return len(rejilla) >= 2 and len(rejilla[0]) >= 2 and not any(c is None for f in rejilla for c in f)
 
@@ -250,6 +381,8 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         sin_color = _con_esquina(V.celdas(negro))
         if _rejilla_completa(sin_color) or not _rejilla_completa(rejilla):
             rejilla = sin_color
+    if not _rejilla_completa(rejilla):
+        rejilla = _sin_tiras(rejilla)
     if not _rejilla_completa(rejilla):
         lec = L.LecturaKarnaugh(None, (), (), (), (), _m("app.lectura_imagen.no_ve_rejilla_mapa"), (), (), 0)
         return BorradorKarnaugh(lec, (), (), _sha(datos))
@@ -575,6 +708,7 @@ def falta() -> list[str]:
 # Cada operación toma una imagen y devuelve **otra** (PNG, en gris): la pestaña guarda las
 # anteriores para deshacer. La imagen preparada ya no lleva el diseño incrustado (opción E):
 # eso se busca en la imagen tal como se cargó.
+
 
 def _gris(datos: bytes):
     V.exigir()

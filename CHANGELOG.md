@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-12 - Diseño Digital, DL-11: 42 casos oficiales de Georgia Tech ECE 2020
+
+- Más casos, de otra universidad: el archivo público de exámenes y claves de **Georgia Tech ECE 2020** (2008–2022, cinco profesores). 42 casos de 13 enunciados: 25 expresiones impresas (SOP/POS mínimo o la función de una red), 11 tablas de verdad (8 sin rayas de marco, 3 de 4 entradas) y 6 mapas de Karnaugh (5 rotulados con llaves `B̄`/`B`). Nueva prueba `test_dl11_validacion_oficial_gt.py` (el motor lee el recorte y `digital_lab` resuelve; la respuesta oficial tiene que estar entre todas las mínimas, o ser equivalente si la clave da otra forma). **Primera pasada sin tocar nada: 0 de 42** (41 fallaban cerradas, 1 equivocada pero marcada).
+- Cambios, hechos **mirando estos exámenes** (no son evidencia independiente): punto medio «·» del AND por su forma; emparejamiento de símbolos y glifos cuando el OCR da más o menos (solo se descarta un resto de barra «-»); subíndices del nombre (`Out_X`) y fallo cerrado con un subíndice en la expresión; barras de negación pegadas a la letra (`V.componentes_con_barras_pegadas`); lectura símbolo a símbolo de último recurso (`V.simbolo`, `V.es_mas`); tablas sin marco exterior; rayas largas fuera antes de cortar filas; mapas con llaves `B'`/`B` y sin las tiras de las llaves. Ahora: **37 coinciden, 3 discrepan (las 3 marcadas «revisar», comprobado) y 2 fallan cerradas.** Pruebas de cada pieza con contraejemplos y mutaciones en `test_dl11_lectura_gt.py`.
+- Dos regresiones que destapó la batería, corregidas: las comas de `F(A,B,C,D)` de MIT se tomaban por subíndices; `Gₙ₊₁` de MIT (sin soporte) llegó a leerse mal (marcado): vuelve a fallar cerrado.
+- Umbral: expresiones y tablas 68/75 (90,7 %), mapas 30/32 (93,8 %). DL-11 sigue sin aceptarse (esquemas a mano 0/4). `digital.yml` descarga los 13 PDF y exige `gt2020`. No llega a «cientos»: 133 ejercicios oficiales en el alcance en total.
+
 ## 2026-12-12 - Diseño Digital, DL-11: 17 tablas de verdad oficiales de UW CSE 369 (Quiz 2)
 
 - Más casos buscados: la pregunta 2.B del **Quiz 2** de UW CSE 369 (tabla de verdad impresa de una máquina de estados; la solución oficial da las expresiones mínimas de `NS` y `Out`). Nueva prueba `test_dl11_validacion_oficial_uw_tablas.py` (lee la tabla con `leer_tabla`, resuelve cada salida con `digital_lab.karnaugh` y exige la respuesta oficial entre las mínimas). Primera pasada sin tocar nada: **0 de 17, todas fallaban cerradas** (nombres `PS`, `In₁`).

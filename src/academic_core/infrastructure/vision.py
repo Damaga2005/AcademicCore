@@ -162,6 +162,7 @@ class PalabraOCR:
 
 # -- dependencias ----------------------------------------------------------------------------
 
+
 def _cv():
     # OpenCV rechaza al decodificar lo que pase de este número de píxeles (solo si se fija
     # antes de importarlo): así no reserva memoria para una imagen enorme (DL-13 corte 14)
@@ -216,6 +217,7 @@ def exigir() -> None:
 
 
 # -- imagen ----------------------------------------------------------------------------------
+
 
 def _lados_png(datos: bytes) -> tuple[int, int] | None:
     """(ancho, alto) de la cabecera de un PNG, sin decodificar los píxeles."""
@@ -307,6 +309,71 @@ def componentes(binaria, area_min: int = 4) -> list[Caja]:
     _n, _lab, st, _c = cv2.connectedComponentsWithStats(binaria, connectivity=8)
     return [Caja(int(x), int(y), int(x + w), int(y + h))
             for x, y, w, h, a in st[1:] if a >= area_min]
+
+
+def componentes_con_barras_pegadas(binaria) -> list[Caja]:
+    """Componentes de una línea de texto, separando las barras de negación que tocan la
+    letra de debajo (medido: ECE 2020 de Georgia Tech, la barra de una «B̄» cursiva queda
+    a un píxel en diagonal y la «B» sale como un solo componente, sin barra).
+
+    Una barra pegada es un trazo horizontal de al menos el 60 % del alto de las letras,
+    de filas seguidas, que queda entero **por encima** del borde superior típico de las
+    letras (la mediana de sus techos): el palo de arriba de una «E» o una «T» está en ese
+    borde, no encima. Esas filas se quitan de la letra y la barra es su propio componente.
+    Sin barras pegadas, igual que ``componentes``."""
+    _cv2, np = _cv()
+    cajas = componentes(binaria)
+    letras = [c for c in cajas if c.ancho < 3 * max(c.alto, 1) and c.alto >= 3]
+    if len(letras) < 2:
+        return cajas
+    altos = sorted(c.alto for c in letras)
+    alto_max = altos[-1]
+    alto = sorted(c.alto for c in letras if 2 * c.alto >= alto_max)
+    alto_c = alto[len(alto) // 2]
+    # el techo de las mayúsculas (las minúsculas de «Out» no cuentan)
+    cuerpo = sorted(c.y0 for c in letras if 20 * c.alto >= 17 * alto_c)
+    techo = cuerpo[len(cuerpo) // 2]
+    largo = max(4, (6 * alto_c + 9) // 10)
+    b = binaria.copy()
+    nuevas: list[Caja] = []
+    for c in cajas:
+        if c.y0 > techo - 2 or c.alto <= 3 or c.ancho < 3 * max(1, c.alto // 8):
+            continue        # una barra pegada asoma al menos 2 píxeles sobre las demás letras
+        # filas de arriba de la caja con un tramo continuo largo, antes del techo
+        filas = []
+        x_ini = x_fin = None
+        for y in range(c.y0, min(techo + 1, c.y1)):
+            fila = b[y, c.x0:c.x1]
+            mejor = (0, 0, 0)
+            ini = None
+            for x in range(len(fila) + 1):
+                if x < len(fila) and fila[x]:
+                    ini = x if ini is None else ini
+                elif ini is not None:
+                    if x - ini > mejor[0]:
+                        mejor = (x - ini, ini, x)
+                    ini = None
+            # en el techo solo sigue el borde de abajo, deshilachado, de una barra ya vista;
+            # la primera fila puede venir partida (el borde de arriba, antialiasado)
+            if mejor[0] < (largo if y < techo else (largo + 1) // 2) or (y >= techo and not filas):
+                if y == c.y0 and y + 1 < techo:
+                    filas.append(y)
+                    continue
+                break
+            filas.append(y)
+            x_ini = mejor[1] if x_ini is None else min(x_ini, mejor[1])
+            x_fin = mejor[2] if x_fin is None else max(x_fin, mejor[2])
+        if x_ini is None or len(filas) > max(3, alto[len(alto) // 2] // 6):
+            continue
+        y_fin = filas[-1] + 1
+        resto = b[y_fin:c.y1, c.x0:c.x1]
+        if not np.any(resto):
+            continue                    # es una barra suelta: ya era su propio componente
+        b[filas[0]:y_fin, c.x0 + x_ini:c.x0 + x_fin] = 0
+        nuevas.append(Caja(c.x0 + x_ini, filas[0], c.x0 + x_fin, y_fin))
+    if not nuevas:
+        return cajas
+    return componentes(b) + nuevas
 
 
 def alto_de_texto(cajas: list[Caja]) -> float:
@@ -571,6 +638,7 @@ def sin_inclinacion(gris):
 
 # -- tablas ----------------------------------------------------------------------------------
 
+
 def celdas(gris) -> list[list[Caja | None]]:
     """Celdas de una tabla ordenadas en filas y columnas (``None`` donde falta una)."""
     cv2, np = _cv()
@@ -659,6 +727,7 @@ def celdas(gris) -> list[list[Caja | None]]:
 
 
 # -- Tesseract -------------------------------------------------------------------------------
+
 
 def _tesseract(gris, args: list[str], cancelacion: Cancelacion | None,
                tiempo: float = TIEMPO_OCR) -> str:
@@ -858,6 +927,7 @@ def texto_de_celdas(gris, rejilla: list[list[Caja | None]], *,
 
 # -- rótulos alrededor de una rejilla (mapas de Karnaugh) --------------------------------------
 
+
 def _caja_de(rejilla: list[list[Caja | None]]) -> Caja | None:
     cs = [c for f in rejilla for c in f if c is not None]
     if not cs:
@@ -942,6 +1012,9 @@ def rotulos(gris, rejilla: list[list[Caja | None]], *,
              if not ((4 * c.ancho <= c.alto or 4 * c.alto <= c.ancho)
                      and 5 * max(c.ancho, c.alto) > 3 * celda)
              and 6 * c.alto >= celda and c.alto <= 2 * celda and c.ancho <= 4 * celda]
+    # trazos finos y planos más cortos que una celda: candidatos a barra de negación
+    planas = [c for c in componentes(tin, area_min=2)
+              if 3 * c.alto <= c.ancho and 6 * c.alto < celda and c.ancho <= celda]
     # se copian los grises de la imagen (con su borde suavizado) solo donde hay tinta de un
     # rótulo; medido: en blanco y negro puro, Tesseract no veía un «11» que en gris sí lee
     mascara = np.zeros(gris.shape[:2], np.uint8)
@@ -965,11 +1038,18 @@ def rotulos(gris, rejilla: list[list[Caja | None]], *,
         if cancelacion is not None:
             cancelacion.comprobar()
             cancelacion.parte(i, len(grupos))
-        texto, conf = _leer_rotulo(limpia[y0:y1, x0:x1],
-                                   len([c for c in comps if g.contiene(*c.centro)]) == 1,
-                                   cancelacion)
+        miembros = [c for c in comps if g.contiene(*c.centro)]
+        texto, conf = _leer_rotulo(limpia[y0:y1, x0:x1], len(miembros) == 1, cancelacion)
         if not texto:
             continue
+        # barra de negación encima de una letra («B̄» en un mapa con llaves; medido: ECE 2020
+        # de Georgia Tech): un trazo fino y plano justo encima que la cubre en buena parte
+        alto_g = y1 - y0
+        if len(texto) == 1 and texto.isalpha() and any(
+                b.y1 <= y0 and 2 * (y0 - b.y1) <= alto_g
+                and 5 * (min(b.x1, x1) - max(b.x0, x0)) >= 3 * (x1 - x0)
+                and b.ancho <= 3 * (x1 - x0) for b in planas):
+            texto += "'"
         out.append(PalabraOCR(texto, g, conf, (0, 0, 0)))
     return out
 
@@ -1133,6 +1213,43 @@ def releer_celda(gris, caja: Caja, lista_blanca: str, *, margen: int = 3,
     return "".join(p.texto for p in ps), min(p.confianza for p in ps)
 
 
+def simbolo(gris, caja: Caja, lista_blanca: str, *, margen: int = 4,
+            cancelacion: Cancelacion | None = None) -> tuple[str, float]:
+    """Un solo signo, recortado con ``margen`` píxeles alrededor y leído con el modo de
+    «un carácter» de Tesseract (psm 10). Si ese modo no da nada, el de una palabra (8)."""
+    _cv2, np = _cv()
+    alto_img, ancho_img = gris.shape[:2]
+    rec = gris[max(0, caja.y0 - margen):min(alto_img, caja.y1 + margen),
+               max(0, caja.x0 - margen):min(ancho_img, caja.x1 + margen)]
+    if rec.size == 0:
+        return "", 0.0
+    rec = np.pad(rec, 20, constant_values=255)
+    for psm in (10, 8):
+        ps = [p for p in palabras(rec, psm=psm, lista_blanca=lista_blanca,
+                                  cancelacion=cancelacion) if p.texto.strip()]
+        if ps:
+            return "".join(p.texto for p in ps), min(p.confianza for p in ps)
+    return "", 0.0
+
+
+def es_mas(gris, caja: Caja) -> bool:
+    """¿Es un «+» por su forma? Un solo trazo en cruz: caja casi cuadrada, una fila del
+    centro y una columna del centro con tinta en al menos el 80 % de su largo, y poca
+    tinta en total (las letras cursivas que el OCR confunde con «+» no son así)."""
+    _cv2, _np = _cv()
+    rec = tinta(gris)[caja.y0:caja.y1, caja.x0:caja.x1]
+    h, w = rec.shape[:2]
+    if h < 5 or w < 5 or 4 * w < 3 * h or 4 * h < 3 * w:
+        return False
+    if len(componentes(rec, area_min=2)) != 1:
+        return False
+    filas = [int(rec[y].sum()) for y in range(h // 3, h - h // 3 + 1)]
+    cols = [int(rec[:, x].sum()) for x in range(w // 3, w - w // 3 + 1)]
+    if not filas or not cols or 5 * max(filas) < 4 * w or 5 * max(cols) < 4 * h:
+        return False
+    return 20 * int(rec.sum()) <= 9 * w * h
+
+
 def tramos(rejilla: list[list[Caja | None]]) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
     """(columnas, filas): el tramo ``(inicio, fin)`` de cada columna y fila de la rejilla."""
     cols = []
@@ -1147,6 +1264,7 @@ def tramos(rejilla: list[list[Caja | None]]) -> tuple[list[tuple[int, int]], lis
 
 
 # -- tablas de texto (sin rejilla) ------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class Ficha:
@@ -1181,15 +1299,25 @@ def _franjas(perfil, minimo: int) -> list[tuple[int, int]]:
     return out
 
 
+_LETRAS_Y_CIFRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+
 def filas_de_texto(gris, *, lista_blanca_cuerpo: str | None = None,
                    cancelacion: Cancelacion | None = None) -> list[list[Ficha]]:
     """Una tabla escrita como texto (sin rejilla): fichas por fila, en orden.
 
     Las franjas mucho más bajas que el texto (``====``, ``----``) se descartan; el OCR va
     fila a fila (la primera, sin lista blanca; las demás con ``lista_blanca_cuerpo``)."""
-    _cv2, np = _cv()
+    cv2, np = _cv()
     img, f = escalar_para_ocr(gris)
     tin = tinta(img)
+    # fuera las rayas largas: la vertical que separa entradas de salidas y la horizontal
+    # bajo la cabecera (con ellas no hay huecos entre filas; medido: ECE 2020 de Georgia
+    # Tech, «A B C | Out» con una raya de arriba abajo)
+    alto_img, ancho_img = tin.shape[:2]
+    vert = cv2.morphologyEx(tin, cv2.MORPH_OPEN, np.ones((max(15, alto_img // 3), 1), np.uint8))
+    hori = cv2.morphologyEx(tin, cv2.MORPH_OPEN, np.ones((1, max(15, ancho_img // 3)), np.uint8))
+    tin = (tin & ~((vert | hori) > 0)).astype(np.uint8)
     franjas = _franjas(tin.sum(axis=1), 2)
     if not franjas:
         return []
@@ -1218,6 +1346,16 @@ def filas_de_texto(gris, *, lista_blanca_cuerpo: str | None = None,
             else:
                 simb.append(c)
         simb = [c for c in simb if c.alto >= 0.4 * (b - a)]        # fuera «=», «-» sueltos
+        # fuera los restos de una raya vertical (uno o dos píxeles de ancho)
+        simb = [c for c in simb if c.ancho > max(2, 0.08 * (b - a))]
+        if n == 0 and simb:
+            # el subíndice de un nombre de la cabecera («F(A,B,C)» con «(A,B,C)» pequeño y
+            # abajo): no es parte del nombre de la columna
+            grande = max(c.alto for c in simb)
+            base_ = sorted(c.y1 for c in simb if 5 * c.alto >= 4 * grande)
+            base_y = base_[len(base_) // 2]
+            simb = [c for c in simb if not (20 * c.alto < 17 * grande
+                                             and 10 * (c.y1 - base_y) > grande)]
         if not simb:
             continue
         ancho = sorted(c.ancho for c in simb)[len(simb) // 2]
@@ -1251,6 +1389,12 @@ def filas_de_texto(gris, *, lista_blanca_cuerpo: str | None = None,
                 for c in g:
                     rec = np.pad(fila_img[c.y0:c.y1, c.x0:c.x1], 20, constant_values=255)
                     uno = glifos(rec, psm=10, lista_blanca=lista, cancelacion=cancelacion)
+                    if not uno and lista is None:
+                        # una letra sola de la cabecera que el modo «un carácter» no ve
+                        uno = glifos(rec, psm=8, lista_blanca=_LETRAS_Y_CIFRAS,
+                                     cancelacion=cancelacion)
+                    if len(uno) > 1 and len({x.texto.upper() for x in uno}) == 1:
+                        uno = uno[:1]       # «C» y «c» para la misma letra: es una
                     partes.append(uno[0] if len(uno) == 1 else None)
                 if all(partes):
                     t = "".join(x.texto for x in partes)

@@ -215,6 +215,12 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   cambian por letras (te lo dice el aviso) y la tabla sale para revisar; en 17 tablas de
   exámenes resueltos de UW CSE 369, la primera vez no se leyó ninguna (fallaron con el motivo);
   ajustada la lectura con ellas, las 17 dan la respuesta oficial (`DIGITAL_DL11_MATRIX.md` §3.9);
+- exámenes resueltos de Georgia Tech ECE 2020 (otra universidad, cinco profesores): 25
+  expresiones, 11 tablas y 6 mapas. La primera vez no coincidió ninguno; ajustada la lectura con
+  ellos (el punto `·` del AND, barras pegadas a la letra, subíndices del nombre como `Out_X`,
+  tablas sin marco de fuera, mapas rotulados con llaves `B̄`/`B`), 37 dan la respuesta oficial,
+  3 la dan mal pero salen marcadas para revisar y 2 no se leen (`DIGITAL_DL11_MATRIX.md` §3.10).
+  Un subíndice dentro de la expresión (`Gₙ₊₁`) no se lee;
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien
