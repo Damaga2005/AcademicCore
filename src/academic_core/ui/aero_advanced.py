@@ -1020,6 +1020,7 @@ _SOLVERS = (
         _p("convection_bc", "Convección (i,j,h,Tinf)", "()", "", "mesh"),
         _p("radiation_bc", "Radiación (i,j,ε,Tsur)", "()", "", "mesh"),
         _p("edge_convection_bc", "Conv. lateral (arista,h,Tinf)", "()", "", "mesh"),
+        _p("edge_radiation_bc", "Rad. lateral (arista,ε,Tsur)", "()", "", "mesh"),
         _p("duration_s", "Duración", "1000", "s"),
         _p("step_s", "Paso", "50", "s"))),
     _Solver("material_lib", "Materiales: validación + derivadas", ADV,

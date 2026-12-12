@@ -74,6 +74,68 @@ def test_transitorio_lateral_equilibrio():
     assert err < 1e-5
 
 
+def test_transitorio_rad_lateral_equilibrio():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    edge_conv = (("right", D(50), D(300)),)
+    edge_rad = (("top", D("0.9"), D(300)),)
+    steady = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs, edge_convection_bc=edge_conv,
+        edge_radiation_bc=edge_rad, volumetric_heat_w_m3=D(1000))
+    init = tuple(tuple(D(350) for _ in range(5)) for _ in range(4))
+    trans = fem_thermal_plate_2d_transient(
+        **KW, density_kg_m3=D(2700), specific_heat_j_kg_k=D(900),
+        initial_temperatures_k=init, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=edge_conv, edge_radiation_bc=edge_rad,
+        volumetric_heat_w_m3=D(1000), duration_s=D(120000),
+        step_s=D(500))
+    err = max(abs(float(trans.temperatures_k[j][i])
+                  - float(steady.temperatures_k[j][i]))
+              for j in range(4) for i in range(5))
+    assert err < 1e-5
+    temps = [[float(v) for v in row] for row in trans.temperatures_k]
+    conv_out = sum(50.0 * 0.25 * 0.01
+                   * ((temps[j][4] + temps[j + 1][4]) / 2.0 - 300.0)
+                   for j in range(3))
+
+    def seg_rad_lin(t1, t2):
+        tm = 0.5 * (t1 + t2)
+        h = 0.9 * SIGMA * (tm + 300.0) * (tm * tm + 300.0**2)
+        return h * 0.25 * 0.01 * (tm - 300.0)
+
+    rad_out = sum(seg_rad_lin(temps[3][i], temps[3][i + 1])
+                  for i in range(4))
+    assert float(trans.total_final_reaction_w) + 7.5 == pytest.approx(
+        conv_out + rad_out, abs=1e-6)
+
+
+def test_rad_lateral_uniforme_transitorio():
+    init = tuple(tuple(D(350) for _ in range(5)) for _ in range(4))
+    edges = tuple((e, D("0.9"), D(350))
+                  for e in ("left", "right", "bottom", "top"))
+    r = fem_thermal_plate_2d_transient(
+        **KW, density_kg_m3=D(2700), specific_heat_j_kg_k=D(900),
+        initial_temperatures_k=init, edge_radiation_bc=edges,
+        duration_s=D(1000), step_s=D(50))
+    for row in r.temperatures_k:
+        assert all(abs(float(v) - 350.0) < 1e-9 for v in row)
+
+
+def test_dominio_rad_lateral_transitoria():
+    init = tuple(tuple(D(350) for _ in range(5)) for _ in range(4))
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d_transient(
+            **KW, density_kg_m3=D(2700), specific_heat_j_kg_k=D(900),
+            initial_temperatures_k=init,
+            edge_radiation_bc=(("top", D("1.5"), D(300)),),
+            duration_s=D(10), step_s=D(1))
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d_transient(
+            **KW, density_kg_m3=D(2700), specific_heat_j_kg_k=D(900),
+            initial_temperatures_k=init,
+            edge_radiation_bc=(("top", D("0.9"), D(300)),
+                               ("top", D("0.5"), D(300))),
+            duration_s=D(10), step_s=D(1))
+
 def test_dominio_lateral():
     with pytest.raises(ControlError):
         fem_thermal_plate_2d(**KW, edge_convection_bc=(("diagonal", D(1), D(300)),))

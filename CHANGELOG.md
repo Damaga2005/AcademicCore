@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: radiación lateral transitoria (107ª capa)
+
+- Radiación por arista semiimplícita en el transitorio 2D con reacciones del sistema linealizado final (equilibrio estacionario y balance verificados). Cierra la radiación lateral transitoria de AE-THM-001. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: BC laterales continuas en placa 2D (106ª capa)
 
 - Convección/radiación distribuidas por arista (matriz consistente de segmento) en estacionario y convección lateral en transitorio; balance global verificado al dígito. Cierra las BC laterales de AE-THM-001 en alcance estacionario+conv. transitoria. Puertas sin cambios (14 + 51).

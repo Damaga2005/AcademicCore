@@ -3075,6 +3075,7 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
                                    convection_bc: tuple = (),
                                    radiation_bc: tuple = (),
                                    edge_convection_bc: tuple = (),
+                                   edge_radiation_bc: tuple = (),
                                    duration_s: object, step_s: object
                                    ) -> FemThermalPlate2dTransientResult:
     """Transitorio térmico 2D de placa Q4 (AE-THM-001, capa 88):
@@ -3195,6 +3196,33 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
             half_load_e = h_conv * seg_len * thick * tinf / 2.0
             load[na] += half_load_e
             load[nb] += half_load_e
+    edge_rad_segments_t = []
+    for entry in edge_radiation_bc:
+        try:
+            edge_name, eps_raw, tsur_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID,
+                        "radiación lateral: tupla (arista, ε, Tsur)")
+        if any(s[0] == edge_name for s in edge_rad_segments_t):
+            raise _fail(ControlStatus.INVALID,
+                        f"arista de radiación duplicada: {edge_name!r}")
+        eps = float(_dec(eps_raw, "emisividad lateral"))
+        tsur = float(_dec(tsur_raw, "T alrededores lateral"))
+        if not 0.0 <= eps <= 1.0 or tsur < 0.0:
+            raise _fail(ControlStatus.INVALID,
+                        "radiación lateral: ε en [0,1] y Tsur >= 0")
+        if edge_name == "left":
+            segs_e = [(nid(0, j), nid(0, j + 1), dy) for j in range(ny)]
+        elif edge_name == "right":
+            segs_e = [(nid(nx, j), nid(nx, j + 1), dy) for j in range(ny)]
+        elif edge_name == "bottom":
+            segs_e = [(nid(i, 0), nid(i + 1, 0), dx) for i in range(nx)]
+        elif edge_name == "top":
+            segs_e = [(nid(i, ny), nid(i + 1, ny), dx) for i in range(nx)]
+        else:
+            raise _fail(ControlStatus.INVALID, f"arista desconocida: {edge_name!r}")
+        for na, nb, seg_len in segs_e:
+            edge_rad_segments_t.append((edge_name, na, nb, seg_len, eps, tsur))
     mass = []
     for j in range(nyn):
         wy = dy * (0.5 if j in (0, ny) else 1.0)
@@ -3214,6 +3242,12 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
             amat[a][a] += mass[node] / dt
         free_index = {node: a for a, node in enumerate(free)}
         for _step in range(n_steps):
+            edge_terms = []
+            for _ename, na, nb, seg_len, eps_e, tsur_e in edge_rad_segments_t:
+                tm = 0.5 * (temps[na] + temps[nb])
+                h_rad_e = eps_e * sigma_rad * (tm + tsur_e) * (tm * tm + tsur_e * tsur_e)
+                edge_terms.append((na, nb, h_rad_e * seg_len * thick / 6.0,
+                                   h_rad_e * seg_len * thick * tsur_e / 2.0))
             rad_diag = {}
             for node, (eps, tsur, area_n) in radiation.items():
                 if node in free_index:
@@ -3231,18 +3265,47 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
             amat_step = [row[:] for row in amat]
             for node, coeff in rad_diag.items():
                 amat_step[free_index[node]][free_index[node]] += coeff
+            for na, nb, factor_e, half_load_e in edge_terms:
+                if na in free_index:
+                    rhs[free_index[na]] += half_load_e
+                    if nb in fixed:
+                        rhs[free_index[na]] -= factor_e * fixed[nb]
+                    amat_step[free_index[na]][free_index[na]] += 2.0 * factor_e
+                if nb in free_index:
+                    rhs[free_index[nb]] += half_load_e
+                    if na in fixed:
+                        rhs[free_index[nb]] -= factor_e * fixed[na]
+                    amat_step[free_index[nb]][free_index[nb]] += 2.0 * factor_e
+                if na in free_index and nb in free_index:
+                    amat_step[free_index[na]][free_index[nb]] += factor_e
+                    amat_step[free_index[nb]][free_index[na]] += factor_e
             sol = _solve_linear_float(amat_step, rhs)
             for node, val in zip(free, sol):
                 temps[node] = val
                 if val > peak[node]:
                     peak[node] = val
+    stiff_r = [row[:] for row in stiff]
+    load_r = list(load)
+    for node, (eps, tsur, area_n) in radiation.items():
+        tc = temps[node]
+        h_rad = eps * sigma_rad * (tc + tsur) * (tc * tc + tsur * tsur)
+        stiff_r[node][node] += h_rad * area_n
+        load_r[node] += h_rad * area_n * tsur
+    for _ename, na, nb, seg_len, eps_e, tsur_e in edge_rad_segments_t:
+        tm = 0.5 * (temps[na] + temps[nb])
+        h_rad_e = eps_e * sigma_rad * (tm + tsur_e) * (tm * tm + tsur_e * tsur_e)
+        factor_e = h_rad_e * seg_len * thick / 6.0
+        stiff_r[na][na] += 2.0 * factor_e
+        stiff_r[nb][nb] += 2.0 * factor_e
+        stiff_r[na][nb] += factor_e
+        stiff_r[nb][na] += factor_e
+        half_load_e = h_rad_e * seg_len * thick * tsur_e / 2.0
+        load_r[na] += half_load_e
+        load_r[nb] += half_load_e
     reactions = []
     total_reaction = 0.0
     for node in sorted(fixed):
-        r = sum(stiff[node][j] * temps[j] for j in range(n_nodes)) - load[node]
-        if node in radiation:
-            eps, tsur, area_n = radiation[node]
-            r += eps * sigma_rad * area_n * (temps[node] ** 4 - tsur ** 4)
+        r = sum(stiff_r[node][j] * temps[j] for j in range(n_nodes)) - load_r[node]
         reactions.append(((node % nxn, node // nxn), r))
         total_reaction += r
     total_generated = qvol * thick * (nx * dx) * (ny * dy)
