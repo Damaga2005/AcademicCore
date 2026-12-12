@@ -1695,6 +1695,34 @@ def test_globe_tasa_anomalia_excentrica(panel):
                                          w._track_step_s)
     assert rate is not None and 0.0 < rate < 1.0
 
+def test_globe_tasa_argumento_latitud(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _argument_of_latitude_rate_deg_s,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    track = [u(math.radians(a)) for a in range(-50, 51, 10)]
+    assert _argument_of_latitude_rate_deg_s(track, 300.0) == pytest.approx(
+        10.0 / 300.0, rel=1e-12)
+    wrap = [u(math.radians(a)) for a in range(-10, 91, 10)]
+    assert _argument_of_latitude_rate_deg_s(wrap, 300.0) == pytest.approx(
+        10.0 / 300.0, rel=1e-12)
+    sin_nodo = [u(math.radians(a)) for a in range(10, 81, 10)]
+    assert _argument_of_latitude_rate_deg_s(sin_nodo, 300.0) is None
+    assert _argument_of_latitude_rate_deg_s(track, None) is None
+    w = _GlobeWidget()
+    rate = _argument_of_latitude_rate_deg_s(w.track_points,
+                                            w._track_step_s)
+    assert rate is not None and 0.0 < rate < 1.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
