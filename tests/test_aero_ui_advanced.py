@@ -1329,6 +1329,34 @@ def test_globe_elevacion_y_velocidad_radial_gs(panel):
                                   w._track_radii, w._track_step_s)
     assert rr is not None
 
+def test_globe_radio_angular_y_elevacion_solar(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _earth_angular_radius_deg,
+        _satellite_sun_elevation_deg,
+    )
+
+    assert _earth_angular_radius_deg(
+        6771000.0) == pytest.approx(
+            math.degrees(math.asin(6371.0 / 6771.0)), abs=1e-12)
+    assert _earth_angular_radius_deg(6371000.0) == pytest.approx(90.0,
+                                                                 abs=1e-12)
+    assert _earth_angular_radius_deg(0.0) is None
+    u = (1.0, 0.0, 0.0)
+    assert _satellite_sun_elevation_deg(u, u) == pytest.approx(90.0, abs=1e-12)
+    assert _satellite_sun_elevation_deg(
+        u, (0.0, 1.0, 0.0)) == pytest.approx(0.0, abs=1e-12)
+    assert _satellite_sun_elevation_deg(
+        u, (-1.0, 0.0, 0.0)) == pytest.approx(-90.0, abs=1e-12)
+    assert _satellite_sun_elevation_deg(u, (0.0, 0.0, 0.0)) is None
+    w = _GlobeWidget()
+    ear = _earth_angular_radius_deg(w._track_radii[0])
+    assert ear is not None and 0.0 < ear <= 90.0
+    selev = _satellite_sun_elevation_deg(w.track_points[0], w._sun_dir)
+    assert selev is not None and -90.0 <= selev <= 90.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
