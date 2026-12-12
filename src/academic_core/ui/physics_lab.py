@@ -401,6 +401,63 @@ class LienzoDCL(QWidget):
         self.update()
 
 
+class VistaCampo3DConClic(PlotView3D):
+    """PlotView3D con selección por clic (PHY-VIS-003, §9.72).
+
+    Un clic sin arrastre selecciona el vértice visible (curvas/mallas)
+    más cercano al píxel, proyectado con la misma transformación del
+    pintor; el arrastre sigue rotando la cámara (comportamiento heredado).
+    La selección hace snap al vértice: se declara, no es un punto continuo.
+    """
+
+    def __init__(self, title: str = "", parent=None):
+        super().__init__(title, parent)
+        self.al_seleccionar_punto = None
+        self._pos_pulsacion: tuple[float, float] | None = None
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._pos_pulsacion = (event.position().x(), event.position().y())
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().mouseReleaseEvent(event)
+        if self._pos_pulsacion is None:
+            return
+        dx = event.position().x() - self._pos_pulsacion[0]
+        dy = event.position().y() - self._pos_pulsacion[1]
+        self._pos_pulsacion = None
+        if dx * dx + dy * dy > 25.0:
+            return  # fue un arrastre de rotación, no una selección
+        punto = self._punto_mas_cercano(event.position().x(), event.position().y())
+        if punto is not None and self.al_seleccionar_punto is not None:
+            self.al_seleccionar_punto(punto)
+
+    def _punto_mas_cercano(self, x_px: float, y_px: float):
+        marco = self._marco()
+        ancho, alto = self.width(), self.height()
+        if marco is None or ancho < 80 or alto < 80:
+            return None
+        los, his = marco
+        centro = [(a + b) / 2 for a, b in zip(los, his)]
+        radio = max([b - a for a, b in zip(los, his)] + [1e-9]) / 2
+        escala = min(ancho, alto - 30) / 2 / max(radio, 1e-9) * 0.85
+        ox, oy = ancho / 2, 30 + (alto - 30) / 2
+        candidatos = [pt for _n, xs, ys, zs in self.curvas for pt in zip(xs, ys, zs)]
+        candidatos += [pt for _n, _nu, _nv, pts in self.mallas for pt in pts]
+        mejor = None
+        mejor_d2 = None
+        for pt in candidatos:
+            if any(c != c for c in pt):
+                continue
+            sx, sy, _prof = self._proyecta(pt, centro, radio, escala, ox, oy)
+            d2 = (sx - x_px) ** 2 + (sy - y_px) ** 2
+            if mejor_d2 is None or d2 < mejor_d2:
+                mejor, mejor_d2 = pt, d2
+        if mejor is None or mejor_d2 > 40.0 ** 2:
+            return None
+        return (float(mejor[0]), float(mejor[1]), float(mejor[2]))
+
+
 class PhysicsLabPanel(QWidget):
     """Panel principal del Laboratorio de Física de AcademicCore."""
     def __init__(self, app=None, parent=None):
@@ -557,7 +614,8 @@ class PhysicsLabPanel(QWidget):
         # Campo 3D (PHY-VIS-003): reutiliza PlotView3D con líneas radiales.
         widget_campo = QWidget()
         lay_campo = QVBoxLayout(widget_campo)
-        self.vista3d = PlotView3D("Campo de carga puntual")
+        self.vista3d = VistaCampo3DConClic("Campo de carga puntual")
+        self.vista3d.al_seleccionar_punto = self._seleccionar_punto_campo3d
         self._niveles_v: list[float] = [10.0]
         fila_campo = QHBoxLayout()
         fila_campo.addWidget(QLabel("Carga (nC):"))
@@ -1091,3 +1149,12 @@ class PhysicsLabPanel(QWidget):
         self._niveles_v.pop(fila)
         self.lista_niveles.takeItem(fila)
         self._actualizar_campo3d()
+    def _seleccionar_punto_campo3d(self, punto: tuple[float, float, float]) -> None:
+        """Snap del clic 3D a los spins de consulta y refresco de V/E."""
+        for spin, valor in ((self.spin_punto_x, punto[0]),
+                            (self.spin_punto_y, punto[1]),
+                            (self.spin_punto_z, punto[2])):
+            spin.blockSignals(True)
+            spin.setValue(max(-10.0, min(10.0, float(valor))))
+            spin.blockSignals(False)
+        self._consultar_punto_campo()
