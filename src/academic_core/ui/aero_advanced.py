@@ -697,6 +697,16 @@ _SOLVERS = (
         _p("contacts", "Contactos (id,A,B,t0,t1,rate)", "(('c1','A','B',0,10,1),)", "", "mesh"),
         _p("bundles", "Bundles (id,src,dst,bits,listo,ttl,prio)", "(('LOW','A','B',6,0,None,1),('HIGH','A','B',6,0,None,10))", "", "mesh"),
         _p("max_hops", "Saltos máximos", "8", "", "int"))),
+    _Solver("pat_dynamics", "PAT: dinámica del lazo fino", SC,
+            "optical_pat_tracking_dynamics", (
+        _p("beamwidth_3db_rad", "Anchura 3dB del haz", "0.002", "rad"),
+        _p("disturbance_components", "Componentes (freq,amp,fase)", "((2,0.001,0),)", "", "mesh"),
+        _p("loop_bandwidth_hz", "Ancho de banda del lazo", "5", "Hz"),
+        _p("sensor_bias_rad", "Sesgo del sensor", "0.0001", "rad"),
+        _p("sensor_noise_std_rad_s", "σ ruido sensor", "0.001", "rad"),
+        _p("seed", "Semilla", "7", "", "int"),
+        _p("duration_s", "Duración", "20", "s"),
+        _p("step_s", "Paso", "0.005", "s"))),
     _Solver("optical_pat", "PAT óptico (pérdida + adquisición)", SC,
             "optical_pat_budget", (
         _p("beamwidth_3db_rad", "Anchura 3dB del haz", "0.002", "rad"),
@@ -1917,7 +1927,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "pat_dynamics", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

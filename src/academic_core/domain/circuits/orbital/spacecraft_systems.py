@@ -2433,6 +2433,114 @@ class OpticalPatFineResult:
     improvement_db: Decimal
 
 
+
+
+@dataclass(frozen=True)
+class OpticalPatDynamicsResult:
+    residual_rms_rad: Decimal
+    residual_peak_rad: Decimal
+    steady_amplitude_rad: Decimal
+    final_estimate_rad: Decimal
+    loss_db_from_rms: Decimal
+    steps: int
+    samples: tuple
+
+
+def optical_pat_tracking_dynamics(*, beamwidth_3db_rad: object,
+                                  disturbance_components: tuple,
+                                  loop_bandwidth_hz: object,
+                                  sensor_bias_rad: object = 0,
+                                  sensor_noise_std_rad_s: object = 0,
+                                  seed: int = 0,
+                                  duration_s: object, step_s: object
+                                  ) -> OpticalPatDynamicsResult:
+    """Dinámica temporal del lazo PAT fino (AE-OPT-001, capa 95): un
+    eje con perturbación de apuntamiento suma de senoides
+    (freq, amplitud, fase como datos), lazo de primer orden
+    dest/dt = ωc·((d(t)+sesgo+ruido) − est) con ωc = 2π·fc y ruido de
+    medida retenido por paso (semilla determinista); residual =
+    d(t) − est integrado en RK4 Decimal. Función de transferencia de
+    error estacionaria: A·ωd/√(ωd²+ωc²) por seniode y residuo DC que
+    decae como exp(−ωc·t) (verificado en tests). Sin fading
+    atmosférico (declarado)."""
+    from academic_core.domain.circuits.math import decimal_pi, decimal_sin
+
+    ctx = make_context()
+    beam = _pos(beamwidth_3db_rad, "anchura 3dB del haz")
+    fc = _pos(loop_bandwidth_hz, "ancho de banda del lazo")
+    bias = _dec(sensor_bias_rad, "sesgo del sensor")
+    noise_std = _nonneg(sensor_noise_std_rad_s, "σ de ruido del sensor")
+    dur = _dec(duration_s, "duración")
+    stp = _dec(step_s, "paso")
+    if dur <= 0 or stp <= 0:
+        raise _fail(ControlStatus.INVALID, "duración y paso > 0")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    comps = []
+    for entry in disturbance_components:
+        try:
+            f_raw, a_raw, ph_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID,
+                        "componente: tupla (freq, amplitud, fase)")
+        freq = _nonneg(f_raw, "frecuencia")
+        amp = _nonneg(a_raw, "amplitud")
+        phase = _dec(ph_raw, "fase")
+        comps.append((freq, amp, phase))
+    n_steps = int(math.ceil(float(dur) / float(stp)))
+    if n_steps > 2000000:
+        raise _fail(ControlStatus.UNSUPPORTED, "demasiados pasos")
+    dt = ctx.divide(dur, Decimal(n_steps))
+    omega_c = ctx.multiply(ctx.multiply(2, decimal_pi()), fc)
+    rng = random.Random(seed)
+    half = Decimal("0.5")
+
+    def disturbance(t):
+        total = Decimal(0)
+        for freq, amp, phase in comps:
+            arg = ctx.add(ctx.multiply(ctx.multiply(ctx.multiply(2, decimal_pi()), freq), t), phase)
+            total = ctx.add(total, ctx.multiply(amp, decimal_sin(arg)))
+        return total
+
+    est = Decimal(0)
+    samples = []
+    err_sq = Decimal(0)
+    peak = Decimal(0)
+    for k in range(n_steps):
+        t0 = ctx.multiply(Decimal(k), dt)
+        noise = Decimal(str(rng.gauss(0.0, float(noise_std)))) \
+            if noise_std > 0 else Decimal(0)
+        offset = ctx.add(bias, noise)
+
+        def deriv(tt, ee):
+            meas = ctx.add(disturbance(tt), offset)
+            return ctx.multiply(omega_c, ctx.subtract(meas, ee))
+
+        k1 = deriv(t0, est)
+        k2 = deriv(ctx.add(t0, ctx.multiply(half, dt)),
+                   ctx.add(est, ctx.multiply(ctx.multiply(half, dt), k1)))
+        k3 = deriv(ctx.add(t0, ctx.multiply(half, dt)),
+                   ctx.add(est, ctx.multiply(ctx.multiply(half, dt), k2)))
+        k4 = deriv(ctx.add(t0, dt), ctx.add(est, ctx.multiply(dt, k3)))
+        est = ctx.add(est, ctx.multiply(dt, ctx.divide(
+            ctx.add(ctx.add(k1, k4), ctx.multiply(2, ctx.add(k2, k3))), 6)))
+        t_end = ctx.add(t0, dt)
+        resid = ctx.subtract(disturbance(t_end), est)
+        samples.append((t_end, resid))
+        err_sq = ctx.add(err_sq, ctx.multiply(resid, resid))
+        if resid.copy_abs() > peak:
+            peak = resid.copy_abs()
+    rms = decimal_sqrt(ctx.divide(err_sq, Decimal(n_steps)))
+    tail = samples[max(0, len(samples) - max(1, len(samples) // 10)):]
+    steady_amp = ctx.multiply(
+        Decimal("0.5"),
+        ctx.subtract(max(v for _t, v in tail), min(v for _t, v in tail))) \
+        if tail else Decimal(0)
+    ratio = ctx.divide(rms, beam)
+    loss = ctx.multiply(12, ctx.multiply(ratio, ratio))
+    return OpticalPatDynamicsResult(rms, peak, steady_amp, est, loss,
+                                    n_steps, tuple(samples))
+
 def optical_pat_fine_tracking(*, beamwidth_3db_rad: object,
                               pointing_bias_rad: object,
                               pointing_jitter_rss_rad: object,

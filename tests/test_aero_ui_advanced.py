@@ -497,6 +497,13 @@ def test_globe_ventanas_oraculo(panel):
     w.set_station(-lat, lon + 180.0 if lon <= 0 else lon - 180.0)
     assert not w._visible_flags[0]
 
+def test_panel_pat_dynamics(panel):
+    panel.select_solver("pat_dynamics")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.steps == 4000
+    assert 0.0002 < float(r.steady_amplitude_rad) < 0.002  # con ruido de sensor retenido
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
