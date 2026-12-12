@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164738,
+      "bytes": 164739,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "48b3499f1a4a6f9aa556a109bc933f7a4ccb78a84c6c7baf15566292dc08b099",
+      "sha256": "53f723a3226b20d8d237c9cf3d29c131b539abcdd3ef98f6e54052b8f4a52875",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14142,
+      "bytes": 14235,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "398c185df97b4d151ca1cb19d1f8092fbb17f5647e397c8086bc94cc3a0f6770",
+      "sha256": "6996df658344e114db1c2733b5d2b317b57c1b62083590f5dd76c1cf4f1388d5",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 80874,
+      "bytes": 82025,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "156bf7180990091c3175e2e9dd0bb8beb5deaf7dcb505254818dfee9e12ed258",
+      "sha256": "8f45c80ab54f2bf11a298f8c8cde273eab547e31727cf985ca071e164a62a771",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114858,
+      "bytes": 114859,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "054a00bc5aa092b05286196c2dda30b80c27fa7198f974ac00167490b7f3261f",
+      "sha256": "a71a7d884272f5b33f4023ceca939d7fa6e3a59bd7fecc4c01cf3d524299bcea",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -444,9 +444,12 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64); co-simulación general con solvers sectoriales externos: no",
+      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64) y co-simulación general `coupled_cosimulation` + preset EPS-térmico `ops_power_thermal_cosimulation` (capa 80); acoplamiento multi-dominio completo: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "coupled_cosimulation",
+        "ops_power_thermal_cosimulation"
+      ],
       "req_id": "AE-SIM-001",
       "status": "PARCIAL",
       "status_code": "partial"

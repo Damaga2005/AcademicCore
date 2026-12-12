@@ -750,6 +750,22 @@ _SOLVERS = (
         _p("contacts", "Contactos (id,estación,sat,t0,t1,rate)", "(('C1','STA','SAT1',0,3600,1000),)", "", "mesh"),
         _p("faults", "Fallos (t,subsistema,sev,duración)", "()", "", "mesh"),
         _p("telecommands", "Telecomandos (t,acción)", "()", "", "mesh"))),
+    _Solver("cosim_ops", "Co-simulación EPS-térmica (payload)", SC,
+            "ops_power_thermal_cosimulation", (
+        _p("initial_payload_power_w", "Potencia nominal", "1000", "W"),
+        _p("payload_power_floor_w", "Suelo de potencia", "200", "W"),
+        _p("derate_per_k", "Derating por K", "0.02", "1/K"),
+        _p("temp_ref_k", "T referencia", "300", "K"),
+        _p("duration_s", "Duración", "21600", "s"),
+        _p("step_s", "Paso", "60", "s"),
+        _p("orbital_period_s", "Periodo", "5400", "s"),
+        _p("eclipse_duration_s", "Eclipse", "2200", "s"),
+        _p("array_power_w", "Array", "1200", "W"),
+        _p("battery_capacity_wh", "Batería", "30000", "Wh"),
+        _p("initial_soc", "SOC inicial", "0.85"),
+        _p("thermal_capacity_j_k", "Cap. térmica", "80000", "J/K"),
+        _p("thermal_sink_k", "T sumidero", "275", "K"),
+        _p("thermal_k_w_k", "k sumidero", "20", "W/K"))),
     _Solver("mission_mc", "Monte Carlo de misión (disponibilidad)", SC,
             "mission_monte_carlo_availability", (
         _p("num_samples", "Muestras", "12", "", "int"),
@@ -1595,7 +1611,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
