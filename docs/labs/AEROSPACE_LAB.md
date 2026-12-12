@@ -36,7 +36,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-TEL-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `forward_budget` + ACM + FSOC; cadena fuente→red y cadena regenerativa end-to-end `regenerative_transponder_budget` con ACM en ambos enlaces y cuello declarado (capa 57) |
 | AE-TEL-002 | Implementado y cubierto | IMPLEMENTADO | Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada |
 | AE-TEL-003 | Implementado y cubierto | IMPLEMENTADO (básico) | ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: no |
-| AE-TEL-004 | Parcial con hueco concreto | PARCIAL | C/I adyacente (EN-20), disponibilidad por lluvia UIT (A-03, ORACULO) |
+| AE-TEL-004 | Parcial con hueco concreto | PARCIAL | C/I agregado (capa 79) + lluvia UIT (ORACULO); oficial compuesto: no |
 | AE-OPT-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo fino RSS (capa 75) |
 | AE-GNSS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D traslacional (capa 76) |
 | AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico/preemptivo: no |
