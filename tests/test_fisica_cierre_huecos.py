@@ -91,3 +91,57 @@ def test_kelvin_voigt_en_un_tau():
 ])
 def test_enunciado_recomienda_oleada7(texto, esperado):
     assert proponer_borrador(texto).operacion == esperado
+
+def test_tensor_3d_uniaxial_y_cortante_puro():
+    def tens(sxx=0.0, syy=0.0, szz=0.0, sxy=0.0, sxz=0.0, syz=0.0):
+        return _calc("tensor_tensiones_3d_principales", {
+            "sxx_Pa": sxx, "syy_Pa": syy, "szz_Pa": szz,
+            "sxy_Pa": sxy, "sxz_Pa": sxz, "syz_Pa": syz})
+
+    uni = tens(sxx=100e6)
+    assert uni.ok
+    assert uni.valores["tension_principal_max_Pa"] == pytest.approx(100e6, rel=1e-12)
+    assert uni.valores["tension_principal_min_Pa"] == pytest.approx(0.0, abs=1.0)
+    assert uni.valores["tension_von_mises_Pa"] == pytest.approx(100e6, rel=1e-12)
+    assert uni.valores["criterio_tresca_Pa"] == pytest.approx(100e6, rel=1e-12)
+
+    cort = tens(sxy=50e6)  # cortante puro: principales +/-tau, von Mises = sqrt(3)*tau
+    assert cort.ok
+    assert cort.valores["tension_principal_max_Pa"] == pytest.approx(50e6, rel=1e-9)
+    assert cort.valores["tension_principal_min_Pa"] == pytest.approx(-50e6, rel=1e-9)
+    assert cort.valores["tension_von_mises_Pa"] == pytest.approx(
+        math.sqrt(3.0) * 50e6, rel=1e-9)
+
+    diag = tens(sxx=-10.0, syy=30.0, szz=20.0)  # diagonal: ordena descendente
+    assert diag.valores["tension_principal_max_Pa"] == pytest.approx(30.0)
+    assert diag.valores["tension_principal_media_Pa"] == pytest.approx(20.0)
+    assert diag.valores["tension_principal_min_Pa"] == pytest.approx(-10.0)
+    assert diag.valores["presion_hidrostatica_Pa"] == pytest.approx(-40.0 / 3.0)
+
+
+def test_seidel_terminos_aislados_y_borde():
+    base = {"W040_esferica_lambdas": 0.0, "W131_coma_lambdas": 0.0,
+            "W222_astigmatismo_lambdas": 0.0, "W220_curvatura_campo_lambdas": 0.0,
+            "W311_distorsion_lambdas": 0.0, "altura_campo_relativa": 0.5,
+            "longitud_onda_nm": 550.0}
+    solo_coma = _calc("aberraciones_seidel_aplicacion",
+                      dict(base, W131_coma_lambdas=0.04))
+    assert solo_coma.ok
+    assert solo_coma.valores["W_borde_theta0_lambdas"] == pytest.approx(0.02)
+    assert solo_coma.valores["W_borde_theta90_lambdas"] == pytest.approx(0.0, abs=1e-15)
+    assert solo_coma.valores["termino_coma_borde_lambdas"] == pytest.approx(0.02)
+
+    solo_dist = _calc("aberraciones_seidel_aplicacion",
+                      dict(base, W311_distorsion_lambdas=0.08))
+    assert solo_dist.valores["W_borde_theta0_lambdas"] == pytest.approx(0.08 * 0.125)
+    assert solo_dist.valores["W_borde_theta0_nm"] == pytest.approx(0.01 * 550.0)
+
+    mezcla = _calc("aberraciones_seidel_aplicacion", dict(muestras.MUESTRAS[
+        "aberraciones_seidel_aplicacion"]))
+    assert mezcla.ok
+    h = 0.7
+    w90_esp = 0.05 + (0.03 + 0.01) * h * h  # esferica + astig(cos90=0-> solo curvatura) en theta90: W040 + W220 h^2
+    assert mezcla.valores["W_borde_theta90_lambdas"] == pytest.approx(
+        0.05 + 0.01 * h * h)
+    assert mezcla.valores["W_borde_theta0_lambdas"] == pytest.approx(
+        0.05 + 0.02 * h + 0.03 * h * h + 0.01 * h * h + 0.015 * h ** 3)

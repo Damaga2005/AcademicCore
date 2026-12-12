@@ -113,7 +113,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_hidrodinamica_bernoulli_poiseuille", "calculadora_camp_gravitatori_newtonia",
         "elasticidad_deformacion",
         "elasticidad_poisson_corte",
-        "tensor_tensiones_2d", "histeresis_magnetica_puntos", "plasticidad_endurecimiento_puntos",
+        "tensor_tensiones_2d", "tensor_tensiones_3d_principales", "histeresis_magnetica_puntos", "plasticidad_endurecimiento_puntos",
         "fuerza_hidrostatica_plana",
         "tension_superficial_presion",
         "perdida_carga_darcy", "mareas_potencial_efectivo",
@@ -168,7 +168,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("16 · Óptica Geométrica y Matricial ABCD", (
         "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres", "calculadora_optica_matricial_abcd",
         "instrumentos_opticos_aumentos", "aberracion_esferica_lente",
-        "aberracion_cromatica_lente",
+        "aberracion_cromatica_lente", "aberraciones_seidel_aplicacion",
     )),
     ("17 · Óptica Ondulatoria y Polarización", (
         "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster",

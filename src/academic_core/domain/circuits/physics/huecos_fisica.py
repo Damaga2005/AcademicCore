@@ -263,3 +263,147 @@ def viscoelasticidad_kelvin_voigt(entrada: dict[str, Any], traza: Trace) -> dict
             ("modelo_lineal_viscoelastico", "asumida"),
         ),
     }
+
+def tensor_tensiones_3d_principales(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Tensiones principales 3D de un tensor de Cauchy dado por componentes (PHY-FLU-001).
+
+    Entradas: sxx, syy, szz, sxy, sxz, syz (Pa), tensor simétrico declarado.
+    Solución trigonométrica del cúbico característico (desviador) sin
+    librerías externas. Segundo camino: invariantes I1/I2/I3 de las
+    componentes frente a los de las principales obtenidas.
+    """
+    sxx = num(entrada, "sxx_Pa")
+    syy = num(entrada, "syy_Pa")
+    szz = num(entrada, "szz_Pa")
+    sxy = num(entrada, "sxy_Pa")
+    sxz = num(entrada, "sxz_Pa")
+    syz = num(entrada, "syz_Pa")
+    i1 = sxx + syy + szz
+    tr2 = sxx * sxx + syy * syy + szz * szz + 2.0 * (sxy * sxy + sxz * sxz + syz * syz)
+    i2 = 0.5 * (i1 * i1 - tr2)
+    det = (sxx * (syy * szz - syz * syz)
+           - sxy * (sxy * szz - syz * sxz)
+           + sxz * (sxy * syz - syy * sxz))
+    q = i1 / 3.0
+    axx, ayy, azz = sxx - q, syy - q, szz - q
+    traza_dev2 = axx * axx + ayy * ayy + azz * azz + 2.0 * (sxy * sxy + sxz * sxz + syz * syz)
+    p_par = math.sqrt(traza_dev2 / 6.0)
+    if p_par <= 0.0:
+        s1 = s2 = s3 = q
+    else:
+        det_dev = (axx * (ayy * azz - syz * syz)
+                   - sxy * (sxy * azz - syz * sxz)
+                   + sxz * (sxy * syz - ayy * sxz))
+        razon = max(-1.0, min(1.0, det_dev / (2.0 * p_par ** 3)))
+        theta = math.acos(razon) / 3.0
+        lam1 = 2.0 * p_par * math.cos(theta)
+        lam3 = 2.0 * p_par * math.cos(theta + 2.0 * math.pi / 3.0)
+        lam2 = -lam1 - lam3
+        s1, s2, s3 = q + lam1, q + lam2, q + lam3
+    i1_p = s1 + s2 + s3
+    i2_p = s1 * s2 + s2 * s3 + s3 * s1
+    i3_p = s1 * s2 * s3
+    escala = max(1.0, abs(s1), abs(s2), abs(s3))
+    verificado = (abs(i1_p - i1) <= 1e-9 * escala
+                  and abs(i2_p - i2) <= 1e-9 * escala * escala
+                  and abs(i3_p - det) <= 1e-9 * escala ** 3)
+    von_mises = math.sqrt(max(0.0, ((s1 - s2) ** 2 + (s2 - s3) ** 2 + (s3 - s1) ** 2) / 2.0))
+    traza.add(
+        kind="metodo", rule="elasticidad.tensor_3d_principales",
+        label="Tensiones principales 3D (cúbico trigonométrico)",
+        before=f"diag=({sxx:g},{syy:g},{szz:g}) Pa, corte=({sxy:g},{sxz:g},{syz:g}) Pa",
+        after=f"σ=({s1:.6g},{s2:.6g},{s3:.6g}) Pa, von Mises={von_mises:.6g} Pa",
+        why="Solucion trigonometrica del desviador; segundo camino: invariantes I1/I2/I3 desde las principales.",
+    )
+    return {
+        "valores": {
+            "tension_principal_max_Pa": s1,
+            "tension_principal_media_Pa": s2,
+            "tension_principal_min_Pa": s3,
+            "presion_hidrostatica_Pa": -q,
+            "tension_von_mises_Pa": von_mises,
+            "criterio_tresca_Pa": s1 - s3,
+        },
+        "unidades": {
+            "tension_principal_max_Pa": "Pa",
+            "tension_principal_media_Pa": "Pa",
+            "tension_principal_min_Pa": "Pa",
+            "presion_hidrostatica_Pa": "Pa",
+            "tension_von_mises_Pa": "Pa",
+            "criterio_tresca_Pa": "Pa",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "invariantes_principales", f"I1={i1_p:.6g} vs {i1:.6g}, I2={i2_p:.6g} vs {i2:.6g}, I3={i3_p:.6g} vs {det:.6g}"),
+        "hipotesis": (
+            ("tensor_de_cauchy_simetrico_declarado", "cumplida"),
+            ("componentes_en_ausencia_de_momento_volumen", "asumida"),
+        ),
+    }
+
+
+def aberraciones_seidel_aplicacion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Aberraciones de Seidel de tercer orden desde coeficientes suministrados (PHY-OPT-001).
+
+    Coeficientes en ondas (λ): W040 esférica, W131 coma, W222 astigmatismo,
+    W220 curvatura de campo, W311 distorsión. Función de onda:
+    W(ρ,θ) = W040·ρ⁴ + W131·h·ρ³cosθ + W222·h²ρ²cos²θ + W220·h²ρ² + W311·h³ρ·cosθ.
+    Los coeficientes NO se calculan desde la geometría: son datos del diseño.
+    Segundo camino: identidad par/impar W(1,0)−W(1,π) = 2(W131·h + W311·h³).
+    """
+    w040 = num(entrada, "W040_esferica_lambdas")
+    w131 = num(entrada, "W131_coma_lambdas")
+    w222 = num(entrada, "W222_astigmatismo_lambdas")
+    w220 = num(entrada, "W220_curvatura_campo_lambdas")
+    w311 = num(entrada, "W311_distorsion_lambdas")
+    h_campo = num(entrada, "altura_campo_relativa")
+    lam_nm = num(entrada, "longitud_onda_nm")
+    if h_campo < 0 or lam_nm <= 0:
+        raise error("BAD_INPUT", "altura_campo_relativa ≥ 0 y longitud_onda_nm > 0 requeridos")
+
+    def onda(rho: float, theta_rad: float) -> float:
+        cos_t = math.cos(theta_rad)
+        return (w040 * rho ** 4
+                + w131 * h_campo * rho ** 3 * cos_t
+                + w222 * h_campo ** 2 * rho ** 2 * cos_t * cos_t
+                + w220 * h_campo ** 2 * rho ** 2
+                + w311 * h_campo ** 3 * rho * cos_t)
+
+    w0 = onda(1.0, 0.0)
+    w90 = onda(1.0, math.pi / 2.0)
+    w180 = onda(1.0, math.pi)
+    identidad = 2.0 * (w131 * h_campo + w311 * h_campo ** 3)
+    verificado = math.isclose(w0 - w180, identidad, rel_tol=1e-12, abs_tol=1e-15)
+    traza.add(
+        kind="metodo", rule="optica.seidel_tercer_orden",
+        label="Aplicación de coeficientes de Seidel (tercer orden)",
+        before=f"h={h_campo:g}, λ={lam_nm:g} nm, W040={w040:g} λ",
+        after=f"W(1,0)={w0:.6g} λ ({w0 * lam_nm:.6g} nm), W(1,90°)={w90:.6g} λ",
+        why="Suma de Seidel de tercer orden con coeficientes suministrados; segundo camino: identidad par/impar en el borde.",
+    )
+    return {
+        "valores": {
+            "W_borde_theta0_lambdas": w0,
+            "W_borde_theta90_lambdas": w90,
+            "W_borde_theta180_lambdas": w180,
+            "W_borde_theta0_nm": w0 * lam_nm,
+            "termino_coma_borde_lambdas": w131 * h_campo,
+            "termino_astigmatismo_borde_lambdas": w222 * h_campo ** 2,
+            "termino_curvatura_campo_borde_lambdas": w220 * h_campo ** 2,
+            "termino_distorsion_borde_lambdas": w311 * h_campo ** 3,
+        },
+        "unidades": {
+            "W_borde_theta0_lambdas": "1",
+            "W_borde_theta90_lambdas": "1",
+            "W_borde_theta180_lambdas": "1",
+            "W_borde_theta0_nm": "nm",
+            "termino_coma_borde_lambdas": "1",
+            "termino_astigmatismo_borde_lambdas": "1",
+            "termino_curvatura_campo_borde_lambdas": "1",
+            "termino_distorsion_borde_lambdas": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "identidad_par_impar_seidel", f"W0-W180={w0 - w180:.6g}, identidad={identidad:.6g}"),
+        "hipotesis": (
+            ("tercer_orden_seidel_valida", "asumida"),
+            ("coeficientes_suministrados_no_calculados", "cumplida"),
+        ),
+    }
+

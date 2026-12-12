@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 8 — tensor 3D y Seidel (§9.61): `tensor_tensiones_3d_principales` (solución trigonométrica del desviador, invariantes I1/I2/I3 como segundo camino, von Mises/Tresca) y `aberraciones_seidel_aplicacion` (tercer orden desde coeficientes suministrados, identidad par/impar como segundo camino). Registro: 268 operaciones. La matriz pasa a 25 Cubierto / 8 Parcial (9.6.3 cerrado).
+- Verificación: tests nuevos en `test_fisica_cierre_huecos.py` (uniaxial/cortante puro von Mises=√3τ/diagonal ordenada con invariantes, y Seidel con términos aislados y mezcla) + núcleo/enunciado/sin-defaults en verde; suite de física completa sobre el árbol final: 54 ficheros, 855 tests, exit 0; auditoría 268/268.
+
 - Oleada 7 — cierre de huecos de física (§9.60): 5 operaciones nuevas (registro: 266) — calor 2D explícito FTCS con doble resolución, magnetización Langevin/Brillouin de sólidos con promedio de Boltzmann numérico, fluencia Kelvin-Voigt con residuo de EDO, niveles moleculares rotovibracionales armónico/rígidos y umbral relativista de producción en blanco fijo (invariante s como segundo camino)—. La matriz pasa a 24 Cubierto / 9 Parcial (9.9.5 cerrado). Correcciones asociadas: `m_p` figuraba ×10⁻³ sin consumidores (corregido) y `mu_B` añadido al catálogo CODATA.
 - Verificación: `test_fisica_cierre_huecos.py` (8 tests con oráculos independientes: media de bordes estacionaria, L(1) tabulado, B_{1/2}=tanh, ΔE rotovibracional, umbral 6·m_p·c², Kelvin-Voigt en τ) + núcleo/sin-defaults/enunciado en verde; la auditoría cazó un factor de Simpson de más en Langevin y la suite dos fragilidades del test VIS-006 (versión dinámica y cota de humo), corregidos; suite completa final: 54 ficheros, 853 tests, exit 0; auditoría 266/266.
 

@@ -1480,6 +1480,10 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "umbral_produccion_relativista": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "masa_total_productos_kg": 6.69048769476e-27},
     "viscoelasticidad_kelvin_voigt": {"modulo_elastico_Pa": 1000000000.0, "viscosidad_Pa_s": 100000000000.0, "tension_aplicada_Pa": 10000000.0, "t_s": 100.0},
 
+    # Oleada 8: tensor 3D y Seidel
+    "tensor_tensiones_3d_principales": {"sxx_Pa": 100000000.0, "syy_Pa": 50000000.0, "szz_Pa": -20000000.0, "sxy_Pa": 30000000.0, "sxz_Pa": 0.0, "syz_Pa": 10000000.0},
+    "aberraciones_seidel_aplicacion": {"W040_esferica_lambdas": 0.05, "W131_coma_lambdas": 0.02, "W222_astigmatismo_lambdas": 0.03, "W220_curvatura_campo_lambdas": 0.01, "W311_distorsion_lambdas": 0.015, "altura_campo_relativa": 0.7, "longitud_onda_nm": 550.0},
+
 }
 
 

@@ -157,6 +157,8 @@ _EXCEPCIONES: dict[str, str] = {
     "viscoelasticidad_kelvin_voigt": "PHY-MAT-005",
     "niveles_moleculares_rotovibracionales": "PHY-ATM-002",
     "umbral_produccion_relativista": "PHY-PAR-002",
+    "tensor_tensiones_3d_principales": "PHY-FLU-001",
+    "aberraciones_seidel_aplicacion": "PHY-OPT-001",
     "regresion_experimental": "PHY-EXP-002",
     "calibracion_instrumento": "PHY-EXP-001",
     "integrador_edo_convergencia": "PHY-CMP-001",
