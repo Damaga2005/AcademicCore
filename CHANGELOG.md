@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 100 tareas (130ª capa)
+
+- El óptimo exacto con deadlines sube de 80 a 100 tareas con las cotas/memoización vigentes (estructurado de 100 en 5051 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: tiempos a eventos orbitales en el globo (129ª capa)
 
 - Tiempo estimado al próximo nodo descendente y hasta el próximo perigeo (solo e≥0,01) en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
