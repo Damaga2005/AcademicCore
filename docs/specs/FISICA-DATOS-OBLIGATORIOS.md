@@ -1,6 +1,6 @@
 # Física: datos obligatorios, sin valores por defecto
 
-Fecha de creación: 2026-11-18 (tanda D1). Última actualización: 2026-11-18 (tanda D7, física moderna y errores; la matriz de §2 cubre D1 a D7).
+Fecha de creación: 2026-11-18 (tanda D1). Última actualización: 2026-11-18 (tanda D7, física moderna y errores; la matriz de §2 cubre D1 a D7). Reverificado el 2026-12-11 (§5): la puerta global anti-defaults cubre también los módulos posteriores (graficas, simulacion, materiales_avanzados, fab_fotonica_moderna, validacion_externa) y el registro vigente es de 261 operaciones / 845 tests en 53 ficheros.
 
 ## 1. Política
 
@@ -266,3 +266,8 @@ La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el 
 - **Regla 11 en la triangulación multicamino**: la solución oficial (252,017 m) se tomó del test existente; no se ha releído el PDF del examen EAFO 19-01-2026.
 - **Partículas (D7)**: el modo de partículas comprueba solo la conservación de Q, B, L_e y L_μ; no comprueba energía, momento, espín ni extrañeza. Solo admite las partículas de `CATALOGO_PARTICULAS`.
 - **CI no se ha ejecutado**; todo lo anterior es local. La rama se fusionó en `main` a petición del usuario **sin esperar al CI** (2026-11-19). Tampoco se ha verificado el `.exe` en Windows.
+
+## 5. Reverificación del 2026-12-11 (oleadas 1–6 y visualización)
+
+La política de §1 sigue vigente y la puerta global (`test_puerta_global_ningun_fichero_de_fisica_tiene_get_con_valor` en `tests/test_fisica_sin_defaults_moderna.py`) recorre hoy **todos** los ficheros de `physics/` salvo el sobre en `calculadoras.py`, incluidos los módulos creados después de D7: `constantes.py`, `contrato.py`, `corrector.py`, `materiales.py`, `unidades.py`, `inventario.py`, `enunciado.py`, `graficas.py`, `simulacion.py`, `materiales_avanzados.py`, `fab_fotonica_moderna.py` y `validacion_externa.py`. La ablación de la familia errores+cuántica cubre 10 operaciones (las 8 originales más `regresion_experimental` y `calibracion_instrumento` de la oleada 4, que no introducen opcionales: quitar cualquier dato hace fallar). La suite de física recogida el 2026-12-11 es de 53 ficheros y 845 tests, exit 0 (`audita_laboratorio_fisica()` 261/261). Las secciones §2–§4 describen el avance histórico D1–D7 y no se reescriben.
+

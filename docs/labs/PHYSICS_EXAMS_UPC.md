@@ -1,6 +1,6 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 198/198 operaciones con sus muestras canónicas, sin comparar respuestas oficiales; véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
+Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 261/261 operaciones con sus muestras canónicas, sin comparar respuestas oficiales (esa comparación vive en la matriz de validación externa: 22 casos coincidentes, §9.59 de `PHYSICS_LAB.md`); véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---
 
@@ -578,6 +578,8 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ## 5. Auditoría de muestras de las calculadoras (no es certificación)
 
+> **Revisión del 2026-12-11 (vigente).** `audita_laboratorio_fisica()` devuelve 261/261 operaciones y la suite de física recogida es de 53 ficheros / 845 tests (exit 0 en local el 2026-12-11). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 22 casos: 16 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.59 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
+>
 > **Revisión del 2026-12-08.** Este apartado se titulaba «Auditoría y Certificación de las 149 Calculadoras». Comprobado en el código y ejecutado hoy en local:
 >
 > - `audita_laboratorio_fisica()` devuelve ahora `total_operaciones: 198`, `comprobadas: 198`, sin fallos y sin operaciones sin muestra (la cifra de 149 es histórica).

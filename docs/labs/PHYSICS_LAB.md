@@ -252,7 +252,7 @@ La petición (`PeticionFisica`) admite además `convenciones` y `nivel_detalle`.
 
 ## 7. Estado de Implementación — Física General y Aplicada (fases PH-1 a PH-5 y motores generales de §7.15 a §7.30)
 
-Auditado mediante `academic_core.domain.circuits.physics.audita_laboratorio_fisica()`: **198 operaciones comprobadas, 0 fallos (`certifica: True`)**, verificado el 2026-12-11 ejecutando la auditoría. Son las operaciones registradas en `OPERACIONES` contrastadas con su muestra canónica; no constituye una prueba de corrección general..
+Auditado mediante `academic_core.domain.circuits.physics.audita_laboratorio_fisica()`: **261 operaciones comprobadas, 0 fallos (`certifica: True`)**, verificado el 2026-12-11 ejecutando la auditoría (el registro creció desde las 198 de la auditoría de §9.38 con las oleadas 1–6; el catálogo operación a operación vigente es `docs/labs/PHYSICS_INVENTARIO_PHY.md`). Son las operaciones registradas en `OPERACIONES` contrastadas con su muestra canónica; no constituye una prueba de corrección general..
 
 ### 7.1 Catálogo de Operaciones — Parte 1: A. Física de una Partícula (21 calculadoras)
 
@@ -2459,7 +2459,7 @@ La oleada 3 de §9.24 (visualización científica, §9.15) queda implementada so
 - **Helpers** (`physics/graficas.py`): `serie_xy`, `grafica_xy` y `muestrear` (con filtrado de no-finitos) sobre el `Graph`/`Serie` del contrato común, con descripción accesible obligatoria.
 - **Pestaña «Gráfica» en la UI de PhysicsLab**: reutiliza `PlotView` de `ui/lab_view.py` con la descripción textual de la gráfica; se limpia en los caminos de error y se anuncia «este resultado no tiene gráfica» cuando la operación no emite ninguna.
 - **Operaciones con gráfica**: esta tanda añade gráfica a 11 operaciones representativas por familia (oscilador x(t), proceso p-V, onda en cuerda y(x), órbita kepleriana, |psi_n|^2 del pozo, pdf de Maxwell-Boltzmann, frenado en raíles v(t), perfil B(z) de solenoide finito, enfriamiento transitorio T(t), presión hidrostática p(y) y DOS de banda parabólica), que se suman a las 10 que ya emitían (electrostática/capacidad/magnetostática de exámenes UPC): **21 operaciones emiten gráfica** de las 247 registradas.
-- **Límites declarados**: no hay aún editor de DCL ni animaciones temporales (PHY-VIS-002/004), ni visualización 3D de campos (PHY-VIS-003, oleada 3 en el spec §9.15.4 queda para la siguiente tanda de visualización), ni paneles coordinados (PHY-VIS-005); el ciclo de Carnot no emite gráfica porque su entrada no fija volúmenes absolutos (sería inventar el estado inicial).
+- **Límites declarados**: no hay aún editor de DCL ni animaciones temporales (PHY-VIS-002/004), ni visualización 3D de campos (PHY-VIS-003, oleada 3 en el spec §9.15.4 queda para la siguiente tanda de visualización), ni paneles coordinados (PHY-VIS-005); el ciclo de Carnot no emite gráfica porque su entrada no fija volúmenes absolutos (sería inventar el estado inicial). (Superado por §9.52–§9.58: DCL editable con elementos, campo 3D con mallas, animación temporal, paneles coordinados, VIS-006/007 cerradas en su alcance declarado.)
 
 # 9.49 Oleada 4 implementada — experimentación y simulación (rama `física`, 2026-12-11)
 
