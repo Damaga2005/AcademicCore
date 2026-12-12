@@ -1414,6 +1414,39 @@ def test_globe_periodo_kepler(panel):
     assert kep is not None and per is not None
     assert abs(kep - per) / per < 0.01
 
+def test_globe_vis_viva_y_energia(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _head_altitude_speed,
+        _specific_orbital_energy_km2s2,
+        _vis_viva_speed_km_s,
+    )
+
+    mu = 398600.4418
+    assert _vis_viva_speed_km_s(
+        6771000.0, [6771000.0] * 3) == pytest.approx(
+            math.sqrt(mu / 6771.0), rel=1e-12)
+    assert _vis_viva_speed_km_s(
+        7200000.0, [7200000.0, 10800000.0]) == pytest.approx(
+            math.sqrt(mu * (2.0 / 7200.0 - 1.0 / 9000.0)), rel=1e-12)
+    assert _specific_orbital_energy_km2s2(
+        [6771000.0] * 3) == pytest.approx(-mu / (2 * 6771.0), rel=1e-12)
+    assert _vis_viva_speed_km_s(6771000.0, []) is None
+    assert _vis_viva_speed_km_s(0.0, [6771000.0]) is None
+    assert _vis_viva_speed_km_s(6771000.0, [6771000.0], 0.0) is None
+    assert _specific_orbital_energy_km2s2([]) is None
+    w = _GlobeWidget()
+    vv = _vis_viva_speed_km_s(w._track_radii[0], w._track_radii)
+    eps = _specific_orbital_energy_km2s2(w._track_radii)
+    assert vv is not None and eps is not None and eps < 0.0
+    _alt, vel = _head_altitude_speed(w.track_points, w._track_radii,
+                                     w._track_step_s)
+    assert abs(vv - vel) / vel < 0.02
+    r_km = w._track_radii[0] / 1000.0
+    assert eps == pytest.approx(vv * vv / 2.0 - mu / r_km, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

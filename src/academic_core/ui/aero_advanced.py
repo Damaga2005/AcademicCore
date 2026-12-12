@@ -2071,6 +2071,31 @@ def _kepler_period_s(radii_m, mu_km3_s2=398600.4418):
         return None
     return 2.0 * math.pi * math.sqrt(sma_km ** 3 / mu_km3_s2)
 
+
+
+def _vis_viva_speed_km_s(head_radius_m, radii_m,
+                         mu_km3_s2=398600.4418):
+    """Velocidad vis-viva (km/s) en la cabeza: √(μ(2/r−1/a)) con a
+    el semieje por muestras y μ por defecto el de los presets del
+    panel; None sin semieje válido o con radicando ≤0."""
+    sma_km = _semimajor_axis_km(radii_m)
+    if sma_km is None or sma_km <= 0 or mu_km3_s2 <= 0 \
+            or head_radius_m <= 0:
+        return None
+    inside = mu_km3_s2 * (2.0 / (head_radius_m / 1000.0) - 1.0 / sma_km)
+    if inside <= 0:
+        return None
+    return math.sqrt(inside)
+
+
+def _specific_orbital_energy_km2s2(radii_m, mu_km3_s2=398600.4418):
+    """Energía orbital específica (km²/s²) desde el semieje por
+    muestras: −μ/(2a); None sin semieje positivo o con μ≤0."""
+    sma_km = _semimajor_axis_km(radii_m)
+    if sma_km is None or sma_km <= 0 or mu_km3_s2 <= 0:
+        return None
+    return -mu_km3_s2 / (2.0 * sma_km)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2532,6 +2557,13 @@ class _GlobeWidget(QWidget):
             _kep = _kepler_period_s(self._track_radii)
             if _kep is not None:
                 _summary = _summary + (f"Periodo Kepler: {_kep / 60.0:.1f} min",)
+            if self.track_points and self._track_radii:
+                _vv = _vis_viva_speed_km_s(self._track_radii[0], self._track_radii)
+                if _vv is not None:
+                    _summary = _summary + (f"v vis-viva: {_vv:.2f} km/s",)
+                _eps = _specific_orbital_energy_km2s2(self._track_radii)
+                if _eps is not None:
+                    _summary = _summary + (f"Energía espec.: {_eps:.1f} km²/s²",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
