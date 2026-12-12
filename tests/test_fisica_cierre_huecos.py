@@ -447,3 +447,19 @@ def test_stop_en_eje_eps_cero_limit():
         "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.0})
     assert r.valores["S_V_distorsion_m"] == pytest.approx(
         r_cruda.valores["S_V_distorsion_m"], rel=1e-12, abs=1e-30)
+
+def test_dinamica_inversa_analitica_cuadratica_y_cubica():
+    r = _calc("dinamica_inversa_analitica")
+    assert r.ok
+    # x = t^2+3t+5 en t=2: x=15, v=7, a=2, F=2*2=4, Ec=0.5*2*49=49
+    assert r.valores["posicion_m"] == pytest.approx(15.0)
+    assert r.valores["velocidad_m_s"] == pytest.approx(7.0)
+    assert r.valores["fuerza_N"] == pytest.approx(4.0)
+    assert r.valores["energia_cinetica_J"] == pytest.approx(49.0)
+    # Cubica x = t^3-2t en t=1.5: v=3t^2-2=4.75, a=6t=9, F=3*9=27 (m=3)
+    r3 = _calc("dinamica_inversa_analitica", {
+        "coeficientes_posicion": [0.0, -2.0, 0.0, 1.0], "masa_kg": 3.0,
+        "t_evaluacion_s": 1.5})
+    assert r3.ok
+    assert r3.valores["velocidad_m_s"] == pytest.approx(4.75)
+    assert r3.valores["fuerza_N"] == pytest.approx(27.0)

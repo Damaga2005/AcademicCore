@@ -53,7 +53,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_fisica_relativista_especial",
     )),
     ("02 · Dinámica de Newton y Rozamiento", (
-        "leyes_newton", "dinamica_inversa_fuerza_variable", "gravedad_efectiva", "cuna_sin_rozamiento",
+        "leyes_newton", "dinamica_inversa_fuerza_variable", "dinamica_inversa_analitica", "gravedad_efectiva", "cuna_sin_rozamiento",
         "friccion_viscosa_1d", "impulso_y_momento_lineal", "calculadora_dinamica_newton_general",
         "curva_peraltada_rozamiento", "escalera_apoyada_estatica",
         "viga_biapoyada_cargas",

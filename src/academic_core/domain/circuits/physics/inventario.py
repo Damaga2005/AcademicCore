@@ -161,6 +161,7 @@ _EXCEPCIONES: dict[str, str] = {
     "aberraciones_seidel_aplicacion": "PHY-OPT-001",
     "oscilador_cuantico_armonico": "PHY-QNT-001",
     "dinamica_inversa_fuerza_variable": "PHY-MEC-007",
+    "dinamica_inversa_analitica": "PHY-MEC-007",
     "seidel_desde_traza_paraxial": "PHY-OPT-001",
     "seidel_desde_geometria": "PHY-OPT-001",
     "seidel_con_stop_desplazado": "PHY-OPT-001",

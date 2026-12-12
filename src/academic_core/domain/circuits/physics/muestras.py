@@ -1508,6 +1508,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "seidel_stop_desde_posicion": {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002, "superficies_antes_del_stop": 1, "distancia_stop_m": 0.005},
 
+    "dinamica_inversa_analitica": {"coeficientes_posicion": [5.0, 3.0, 1.0], "masa_kg": 2.0, "t_evaluacion_s": 2.0},
+
 }
 
 
