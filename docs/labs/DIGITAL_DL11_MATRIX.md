@@ -28,8 +28,8 @@ de XOR detrás, triángulo de NOT, burbuja a la salida) y los **nombres sueltos*
 extremo libre de un cable, con raya encima (`Ā`, se lee como `NOT(A)`), y la app exporta
 SVG/PNG/PDF con esos símbolos (`estilo="ansi"`) (§1.6, §2, §3.3). No lee manuscritos; no se ha
 medido ninguna foto real; Ollama se ha medido aparte y **no** se usa (§1.5). El umbral de aceptación del §13.5 («umbral acordado»)
-**no** se ha fijado: lo decide la persona responsable; aquí solo se miden y se registran las
-métricas (§1).
+lo fijó el usuario el 2026-12-12 en **80 %** (§3.7): con él, DL-11 **no se acepta** (los mapas
+de Karnaugh y los esquemas a mano no llegan).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -562,6 +562,32 @@ llegan a las puntas del fondo curvo) y el cable de salida de la OR no la toca en
 se ha seguido ajustando sobre este caso. Lo que esto **no** demuestra: 2 casos no son una
 muestra; 0 de 2 coinciden y 0 son silenciosos: el lector no generaliza a estos dos estilos.
 
+## 3.7 Umbral de aceptación (§13.5): 80 %
+
+Decisión del usuario, 2026-12-12: «Un 80%». Cómo se aplica (`tests/test_dl11_umbral_aceptacion.py`
+lo calcula de los catálogos de las pruebas de validación y comprueba esta tabla): por tipo de
+lectura, **coinciden / en el alcance** sobre los ejercicios oficiales; una discrepancia o un
+«sin soporte» cuenta como no resuelto; lo excluido con motivo (fuera del alcance: §3, 6
+expresiones/tablas; §3.2, 1 mapa manuscrito) no cuenta. Un tipo se acepta si llega al 80 %;
+DL-11, solo si llegan todos. Los tipos que no llegan son `xfail` estricto: si un día llegan,
+la prueba falla para cambiarlo a mano.
+
+| Tipo | En el alcance | Coinciden | % | Veredicto |
+|---|---|---|---|---|
+| expresiones y tablas impresas | 22 | 20 | 90,9 % | llega |
+| mapas de Karnaugh impresos | 8 | 5 | 62,5 % | no llega |
+| esquemas de puertas impresos | 22 | 19 | 86,4 % | llega |
+| esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
+| esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
+
+Resultado: DL-11: **no aceptado** con el umbral del 80 %. Esquemas impresos = MIT (2) +
+UW CSE 369 (18) + reservado 2 (2); esquemas a mano = Wellesley (§3.5). La última fila no es
+un tipo: son los esquemas impresos que **no** se usaron para ajustar el lector (reservado de
+UW salvo Sp24, y el reservado 2); con ellos solos, los esquemas impresos **tampoco** llegarían
+(75 %). Las expresiones y tablas de MIT también se usaron para ajustar reglas. Ninguna de estas
+cifras incluye errores silenciosos: en todos los ejercicios oficiales, lo que no coincide falla
+cerrado o sale marcado.
+
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Esquemas** desde imagen (cortes 5 y 6): símbolos IEC 60617 en rectángulos con el texto
@@ -606,8 +632,9 @@ muestra; 0 de 2 coinciden y 0 son silenciosos: el lector no generaliza a estos d
 - **Manuscrito**: 4 fotos de circuitos a mano (Wellesley CS 240, §3.5): las 4 fallan cerradas; no se leen.
 - Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
   letra no se garantiza nada.
-- **Umbral de aceptación** del §13.5: no fijado (lo acuerda la persona responsable). Las
-  cifras de §1 y §3 son medidas, no un aprobado.
+- **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
+  él, DL-11 **no se acepta**: mapas 62,5 % y esquemas a mano 0 %. Lo que sí llega (expresiones
+  y tablas, esquemas impresos) llega con ejercicios usados en parte para ajustar.
 - **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y
   las «fotos» sintéticas de §1.2 (después de añadir las reglas que salieron de ellas); no
   demuestra que no haya lecturas erróneas sin marca en otras imágenes. Las reglas de

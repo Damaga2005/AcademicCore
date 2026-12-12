@@ -6,7 +6,8 @@ no algo calculado con el código que se prueba. Lo que se exige:
 
 - **ninguna lectura errónea sin marcar** («silenciosa»): o coincide con lo dibujado, o sale
   con ``revisar`` (o sin expresión). La tasa de aciertos se **mide y se imprime**; no hay
-  umbral de aceptación inventado (§13: lo acuerda la persona responsable);
+  umbral de aceptación en esta prueba (el del §13.5, 80 %, se aplica a los ejercicios
+  oficiales en ``test_dl11_umbral_aceptacion.py``);
 - las tablas dibujadas (rejilla de líneas, marcos sueltos tipo HTML con cabecera gris y
   tabla escrita como texto) se leen enteras;
 - cancelar mata Tesseract enseguida, el tiempo máximo se cumple, la falta de OpenCV o de

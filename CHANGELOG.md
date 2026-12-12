@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 - Diseño Digital, DL-11: umbral de aceptación del 80 %
+
+- El usuario fija el umbral del §13.5 en **80 %**. Se aplica por tipo de lectura sobre los ejercicios oficiales en el alcance (coinciden / en el alcance; discrepar o no tener soporte cuenta como no resuelto). Nueva prueba `test_dl11_umbral_aceptacion.py`, que lo calcula de los catálogos de validación y comprueba la tabla de `DIGITAL_DL11_MATRIX.md` §3.7.
+- Resultado: expresiones y tablas 20/22 (90,9 %) y esquemas impresos 19/22 (86,4 %) llegan; mapas de Karnaugh 5/8 (62,5 %) y esquemas a mano fotografiados 0/4 no. **DL-11 no se acepta.** Informativo: los esquemas impresos que no se usaron para ajustar dan 6/8 (75 %).
+
 ## 2026-12-11 - Diseño Digital, DL-11: el esquema se busca en la página entera; reservado 2
 
 - `leer_esquema_en_pagina` (aplicación) y `vision_esquema.regiones`: el motor busca él mismo las zonas con dibujo de una página de enunciado y lee la única que tiene puertas; con ninguna o con varias falla cerrado («no se ha encontrado en la página ninguna zona con puertas», «hay N zonas con puertas en la página: recorta la que quieras leer»). Un mapa de Karnaugh (celdas «1» pegadas) y la letra «D» del texto no cuentan como puertas. La validación UW CSE 369 transcribe ahora solo la página entera (antes la prueba ponía la zona).

@@ -1,0 +1,95 @@
+"""DL-11, §13.5 de ``DIGITAL_DESIGN_LAB.md``: umbral de aceptación del reconocimiento.
+
+Decisión del usuario (2026-12-12): **80 %**. Cómo se aplica (``DIGITAL_DL11_MATRIX.md`` §3.7):
+por tipo de lectura, la proporción de ejercicios **oficiales en el alcance** que coinciden con
+la solución oficial; una discrepancia o un «sin soporte» cuenta como no resuelto; lo excluido
+(fuera del alcance, con su motivo) no cuenta. Un tipo se acepta si llega al 80 %; DL-11 solo
+si llegan todos. Las cifras salen de los catálogos de las pruebas de validación (las listas de
+cada prueba), no de una tabla escrita a mano, y la matriz tiene que decir lo mismo.
+
+Un tipo que no llega se marca ``xfail`` estricto: la batería sigue verde, el incumplimiento
+queda a la vista y, si un día llega al umbral, la prueba falla para que se cambie a mano.
+
+Lo que esto NO demuestra: el umbral se mide sobre unos pocos ejercicios, varios de ellos
+usados para ajustar el lector (ver la fila «sin ajustar» de §3.7); no es una exactitud
+general.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+from fractions import Fraction
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import test_dl11_validacion_oficial as MIT
+import test_dl11_validacion_oficial_reservado2 as R2
+import test_dl11_validacion_oficial_uw as UW
+
+UMBRAL = Fraction(80, 100)
+
+#: Wellesley CS 240 (§3.5): 4 fotos de circuitos a mano con solución oficial, medidas una vez
+#: y sin prueba automática; las 4 fallan cerradas
+WELLESLEY_SIN_SOPORTE = ("problema 1", "práctica extra 1", "problema 2", "práctica extra 2")
+
+
+def _tipos() -> dict[str, tuple[int, int]]:
+    """tipo → (coinciden, en el alcance)."""
+    exp = len(MIT.EXPRESIONES) + len(MIT.TABLAS)
+    mapas = len(MIT.MAPAS) + len(MIT.MAPAS_SIN_SOPORTE)
+    impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS))
+    bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
+                     + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
+                     + sum(v == "coincide" for v in R2.ESTADO.values()))
+    return {
+        "expresiones y tablas impresas": (exp - len(MIT.DISCREPAN), exp),
+        "mapas de Karnaugh impresos": (len(MIT.MAPAS), mapas),
+        "esquemas de puertas impresos": (bien_impresos, impresos),
+        "esquemas a mano fotografiados": (0, len(WELLESLEY_SIN_SOPORTE)),
+    }
+
+
+def _sin_ajustar() -> tuple[int, int]:
+    """Esquemas impresos que no se usaron para ajustar el lector: el reservado de UW salvo
+    Sp24 (se ajustó sobre él) y el reservado 2. Se informa; el umbral se aplica a la fila
+    completa de cada tipo."""
+    res = [c[0] for c in UW.ESQUEMAS if c[1] == "reservado" and c[0] != "Sp24"]
+    bien = sum(1 for c in res if c not in UW.DISCREPAN and c not in UW.SIN_SOPORTE)
+    bien += sum(v == "coincide" for v in R2.ESTADO.values())
+    return bien, len(res) + len(R2.CASOS)
+
+
+def _pct(bien: int, total: int) -> str:
+    return f"{Fraction(100 * bien, total):.1f}".replace(".", ",") if total else "—"
+
+
+#: tipos que hoy no llegan al umbral (medido el 2026-12-12)
+NO_LLEGAN = {"mapas de Karnaugh impresos", "esquemas a mano fotografiados"}
+
+
+@pytest.mark.parametrize("tipo", [
+    pytest.param(t, marks=[pytest.mark.xfail(strict=True, reason="no llega al 80 %")]
+                 if t in NO_LLEGAN else []) for t in _tipos()])
+def test_umbral_por_tipo(tipo):
+    bien, total = _tipos()[tipo]
+    assert total > 0
+    assert Fraction(bien, total) >= UMBRAL, f"{tipo}: {bien}/{total}"
+
+
+def test_dl11_no_acepta_mientras_falte_un_tipo():
+    acepta = all(Fraction(b, t) >= UMBRAL for b, t in _tipos().values())
+    assert acepta is (not NO_LLEGAN)
+
+
+def test_matriz_dice_lo_mismo():
+    doc = (pathlib.Path(__file__).resolve().parents[1] / "docs" / "labs"
+           / "DIGITAL_DL11_MATRIX.md").read_text(encoding="utf-8")
+    sec = doc.split("\n## 3.7 ", 1)[1].split("\n## ", 1)[0]
+    for tipo, (bien, total) in _tipos().items():
+        veredicto = "no llega" if tipo in NO_LLEGAN else "llega"
+        assert f"| {tipo} | {total} | {bien} | {_pct(bien, total)} % | {veredicto} |" in sec, tipo
+    b, t = _sin_ajustar()
+    assert f"| esquemas impresos sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |" in sec
+    assert "DL-11: **no aceptado**" in sec
