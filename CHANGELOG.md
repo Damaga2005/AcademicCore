@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: nodo ascendente y altitud/velocidad en el globo (117ª capa)
+
+- Nodo ascendente marcado y lectura altitud/velocidad de cabeza en el resumen (helpers puros verificados: nodo sintético exacto, cuerda circular exacta, preset ISS realista). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 60 tareas (116ª capa)
 
 - El óptimo exacto con deadlines sube de 40 a 60 tareas con las cotas/memoización vigentes (estructurado de 56 en 1597 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
