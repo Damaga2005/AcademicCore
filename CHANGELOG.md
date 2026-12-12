@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: rev/día y tiempo desde el perigeo en el globo (127ª capa)
+
+- Revoluciones/día desde el periodo medio y tiempo estimado desde el último perigeo (solo e≥0,01) en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: anomalía media en el globo (126ª capa)
 
 - Anomalía media de la cabeza desde ν por muestras y e por extremos (solo e≥0,01 en pantalla) en el resumen del Workbench (helper puro verificado sobre sintéticos exactos en ν=0/90/180). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

@@ -1889,6 +1889,27 @@ def _mean_anomaly_deg(track_units, radii_m):
                         ecc + math.cos(nu))
     return math.degrees(e_anom - ecc * math.sin(e_anom)) % 360.0
 
+
+
+def _revolutions_per_day(track_units, sample_step_s):
+    """Revoluciones por día desde el periodo medio por muestras:
+    86400/periodo; None sin periodo."""
+    period = _orbit_period_s(track_units, sample_step_s)
+    if period is None:
+        return None
+    return 86400.0 / period
+
+
+def _time_since_perigee_s(track_units, radii_m, sample_step_s):
+    """Segundos estimados desde el último perigeo suponiendo tasa
+    angular media uniforme: (M mod 360)/360 · periodo. Estimación
+    por muestras; None sin anomalía media o sin periodo."""
+    mean_anom = _mean_anomaly_deg(track_units, radii_m)
+    period = _orbit_period_s(track_units, sample_step_s)
+    if mean_anom is None or period is None:
+        return None
+    return (mean_anom % 360.0) / 360.0 * period
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2301,6 +2322,13 @@ class _GlobeWidget(QWidget):
                                         self._track_radii)
                 if _ma is not None:
                     _summary = _summary + (f"Anomalía media: {_ma:.0f}°",)
+            _rev = _revolutions_per_day(self.track_points, getattr(self, "_track_step_s", None))
+            if _rev is not None:
+                _summary = _summary + (f"Rev/día: {_rev:.1f}",)
+            if _ext is not None and _ext[2] >= 0.01:
+                _tper = _time_since_perigee_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+                if _tper is not None:
+                    _summary = _summary + (f"Desde perigeo: {_tper:.0f} s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
