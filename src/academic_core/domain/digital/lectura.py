@@ -104,6 +104,11 @@ TEXTOS = {
     "dd.lectura.filas_no_tienen_todas": "las filas no tienen todas el mismo número de columnas",
     "dd.lectura.cabecera_no_nombre_senal": "la cabecera «{nombre}» no es un nombre de señal",
     "dd.lectura.cabecera_repite_nombre": "la cabecera repite un nombre",
+    "dd.lectura.notacion_terminos": "«{t}» leído como «{n}» (lista de términos: los números entre paréntesis "
+                                    "solo pueden ser una lista de mintérminos o maxtérminos)",
+    "dd.lectura.blancos_cero": "el mapa no escribe ningún 0: las celdas en blanco se toman como 0 (marcadas)",
+    "dd.lectura.codigo_deducido": "el código {v} de las {que} no se ha leído bien: se deduce «{c}» (el único que "
+                                  "completa el código Gray)",
     "dd.lectura.subindice_en_expresion": "hay un subíndice («{t}») en la expresión: no se sabe leer",
     "dd.lectura.subindice_sin_leer": "el subíndice del nombre (leído «{t}») no se ha podido leer: se deja fuera",
     "dd.lectura.nombre_dudoso": "en el nombre, «{t}» se ha leído como un solo símbolo: revísalo",
@@ -224,6 +229,9 @@ class LecturaExpresion:
     igualdades: tuple[BoolExpr, ...] = ()   # «F = X = Y»: X e Y (expr es la primera)
     avisos: tuple[str, ...] = ()            # tramos que no son iguales, variables de más…
     elementos: tuple[Elemento, ...] = ()    # glifos y barras, para superponerlos
+    #: «F(A,B,C) = Σm(…) + d(…)» si la imagen da la función como lista de términos (con sus
+    #: indiferentes, que ``expr`` no puede llevar); ``expr`` es entonces su SOP canónica
+    funcion: str | None = None
 
     @property
     def revisar(self) -> bool:
@@ -723,6 +731,115 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
                             elementos(gs, textos, [b for *_i, b in tramos]))
 
 
+#: lo que el OCR hace de un número en una lista de términos (letra por cifra)
+_CIFRAS_OCR = str.maketrans({"O": "0", "o": "0", "D": "0", "l": "1", "I": "1", "|": "1", "i": "1",
+                             ".": ","})
+_RHS_TERMINOS = re.compile(r"\s*(?P<s>[^\s(]{0,2}?)\s*(?P<k>[mM])\s*\((?P<lista>[^()]*)\)"
+                           r"(?:\s*\+\s*(?P<sd>[^\s(]{0,2}?)\s*[dD]\s*\((?P<dc>[^()]*)\))?\s*\Z")
+_LHS_TERMINOS = re.compile(r"\W{0,2}?(?P<n>[A-Za-z][A-Za-z0-9_]{0,15})\s*\((?P<vars>[^()]*)\)\s*\Z")
+
+
+def _numeros(texto: str) -> tuple[list[int], bool] | None:
+    """Una lista «0, 1, 3» de enteros (``None`` si no lo es) y si hubo que cambiar letras
+    por cifras."""
+    t = texto.translate(_CIFRAS_OCR).replace(" ", "")
+    cambiado = t != texto.replace(" ", "").replace(".", ",")
+    if not t or not re.fullmatch(r"\d+(,\d+)*", t):
+        return None
+    return [int(x) for x in t.split(",")], cambiado
+
+
+def _subindices_seguidos(nombres: list[str]) -> tuple[list[str], bool]:
+    """Variables con la misma letra y un número («x3, x2, x1, x0»): los números tienen que
+    ser seguidos (0…n-1 o 1…n). Si solo uno rompe la serie y hay un único número que la
+    completa, se corrige (medido: «x₀» leído «X9», Toronto ECE 241 de 2004) y se marca para
+    revisar; si no cuadra de otra forma, se deja y también se marca."""
+    m = [re.fullmatch(r"([A-Z]+)(\d+)", v) for v in nombres]
+    if len(nombres) < 2 or any(x is None for x in m) or len({x.group(1) for x in m}) != 1:
+        return nombres, False
+    nums = [int(x.group(2)) for x in m]
+    arreglos = []
+    for base in (0, 1):
+        serie = set(range(base, base + len(nums)))
+        if set(nums) == serie:
+            return nombres, False
+        fuera = [i for i, k in enumerate(nums) if k not in serie]
+        falta = serie - set(nums)
+        if len(fuera) == 1 and len(falta) == 1:
+            arreglos.append((fuera[0], falta.pop()))
+    # el número que sigue la serie hacia el lado que falta: «x3 x2 x1 ?» pide 0 (si la
+    # serie baja de uno en uno hacia él); con dos arreglos posibles y sin esa pista, nada
+    if len(arreglos) == 2:
+        vecinos = [nums[i] for i in range(len(nums)) if i != arreglos[0][0]]
+        paso = {b - a for a, b in itertools.pairwise(vecinos)}
+        i = arreglos[0][0]
+        if len(paso) == 1 and i in (0, len(nums) - 1):
+            p = paso.pop()
+            esperado = nums[i - 1] + p if i == len(nums) - 1 else nums[1] - p
+            arreglos = [a for a in arreglos if a[1] == esperado]
+    if len(arreglos) == 1:
+        nuevos = list(nombres)
+        nuevos[arreglos[0][0]] = m[0].group(1) + str(arreglos[0][1])
+        return nuevos, True
+    return nombres, True
+
+
+def leer_terminos(glifos: Sequence[Glifo], *, umbral: int = UMBRAL_CONFIANZA) -> LecturaExpresion | None:
+    """Una línea «f(a,b,c) = Σm(0,2,5) + Σd(3,6)» o «F(A,B,C) = ΠM(1,4)»: la función como
+    **lista de términos**. El OCR casi nunca lee el Σ o el Π (sale «E», «©», «U», «2»…), pero
+    la forma ``m(números)`` no puede ser otra cosa: el signo se infiere y se dice (``cambios``).
+    Hace falta la cabecera con las variables (sin ella no se sabe cuántas son ni su orden).
+    ``None`` si la línea no tiene esa forma; una lectura con ``error`` si la tiene pero los
+    números no cuadran (fuera de rango, repetidos)."""
+    from academic_core.domain.digital.boolean.canonical import minterm
+    from academic_core.domain.digital.boolean.expr import Const, Or
+    from academic_core.domain.digital.boolean.parse import (
+        BoolParseError,
+        parse_function,
+    )
+
+    texto = "".join(g.texto for g in glifos)
+    partes = _IGUAL.split(texto)
+    if len(partes) != 2:
+        return None
+    lhs, rhs = _LHS_TERMINOS.fullmatch(partes[0]), _RHS_TERMINOS.fullmatch(partes[1])
+    if lhs is None or rhs is None:
+        return None
+    nombres = [v.strip().upper() for v in re.split(r"[,.]", lhs.group("vars"))]
+    if any(not VAR_RE.fullmatch(v) for v in nombres) or len(set(nombres)) != len(nombres):
+        return None
+    nombres, sub_dudoso = _subindices_seguidos(nombres)
+    lista = _numeros(rhs.group("lista"))
+    dc = _numeros(rhs.group("dc")) if rhs.group("dc") is not None else ([], False)
+    if lista is None or dc is None:
+        return None
+    nombre = f"{lhs.group('n').upper()}({','.join(nombres)})"
+    signo = "Σm" if rhs.group("k") == "m" else "ΠM"
+    funcion = f"{nombre} = {signo}({', '.join(map(str, lista[0]))})"
+    if dc[0]:
+        funcion += f" + d({', '.join(map(str, dc[0]))})"
+    cambios = [_m("dd.lectura.notacion_terminos", t=_v(rhs.group("s") + rhs.group("k")), n=_v(signo))]
+    if rhs.group("dc") is not None:
+        cambios.append(_m("dd.lectura.notacion_terminos", t=_v(rhs.group("sd") + "d"), n=_v("d")))
+    conf = min((g.confianza for g in glifos if g.texto.strip()), default=0)
+    dudosos = tuple(g.texto for g in glifos if g.texto.strip().isalnum() and g.confianza < umbral)
+    if lista[1] or dc[1]:
+        dudosos += (rhs.group("lista"),)       # letras tomadas por cifras: se revisa
+    if sub_dudoso:
+        dudosos += (lhs.group("vars"),)        # un subíndice corregido: se revisa
+    elems = tuple(Elemento(g.texto, g.x0, g.y0, g.x1, g.y1, g.confianza, g.confianza < umbral)
+                  for g in glifos if g.texto.strip())
+    try:
+        spec = parse_function(funcion)
+    except BoolParseError as e:
+        return LecturaExpresion(funcion, nombre, None, str(e), 0, tuple(cambios), dudosos, conf,
+                                elementos=elems)
+    unos = [minterm(i, spec.variables) for i in spec.unos]
+    expr = Const(0) if not unos else unos[0] if len(unos) == 1 else Or(tuple(unos))
+    return LecturaExpresion(funcion, nombre, expr, None, 0, tuple(cambios), dudosos, conf,
+                            elementos=elems, funcion=funcion)
+
+
 def elegir_lectura(lecturas: Sequence[LecturaExpresion]) -> LecturaExpresion:
     """Coteja varias lecturas de la misma imagen (modos de OCR distintos).
 
@@ -1033,6 +1150,36 @@ def _por_corchetes(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, in
 
 
 _NEGADA = re.compile(r"[A-Za-z]'")
+#: nombres con número, como «X1X2» (Toronto ECE 241: «X₁X₂»)
+_NOMBRES_NUM = re.compile(r"(?:[A-Za-z]\d{1,2}){1,2}")
+
+
+def _nombres_de(texto: str) -> tuple[str, ...]:
+    """«AB» → (A, B); «X1X2» → (X1, X2): una letra con su número, si lo lleva."""
+    if _NOMBRES_NUM.fullmatch(texto):
+        return tuple(t.upper() for t in re.findall(r"[A-Za-z]\d{1,2}", texto))
+    return tuple(texto.upper())
+
+
+def _completar_gray(cods: dict[int, str], n: int) -> tuple[int, str] | None:
+    """Si a una línea de ``n`` códigos le falta **uno** (no se leyó, o se leyó con otro
+    largo: «1» por «11») y hay un único código que la deja en código Gray, ese (posición,
+    código). Si no, ``None`` (y la lectura falla como antes)."""
+    if n not in (2, 4):
+        return None
+    largo = 1 if n == 2 else 2
+    buenos = {k: c for k, c in cods.items() if len(c) == largo}
+    if len(buenos) != n - 1 or len(set(buenos.values())) != n - 1:
+        return None
+    k = next(j for j in range(n) if j not in buenos)
+    todos = {"0", "1"} if largo == 1 else {"00", "01", "11", "10"}
+    faltan = todos - set(buenos.values())
+    if len(faltan) != 1:
+        return None
+    c = faltan.pop()
+    if not _es_gray([buenos.get(j, c) for j in range(n)]):
+        return None
+    return k, c
 
 
 def _por_llaves(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, int]],
@@ -1188,9 +1335,24 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
         lados = [lado(i) for i in range(len(etqs))]
         cod_c: dict[int, str] = {}
         cod_f: dict[int, str] = {}
+        # los códigos de un lado van en **una línea**: lo que parece un código fuera de esa
+        # línea (el borde de un recuadro gris leído «1», medido en GT Fa12 Quiz II) no cuenta
+        alineados: set[int] = set()
+        for ejes in (("arriba", "abajo"), ("izquierda", "derecha")):
+            cand = [i for i, e in enumerate(etqs) if lados[i] in ejes and codigo(e.texto) is not None]
+            centro = cy if ejes[0] == "arriba" else cx
+            tam = [(etqs[i].y1 - etqs[i].y0) if ejes[0] == "arriba" else (etqs[i].x1 - etqs[i].x0)
+                   for i in cand]
+            mejor: list[int] = []
+            for i in cand:
+                tol = max(tam) / 2 if tam else 0
+                linea = [j for j in cand if lados[j] == lados[i] and abs(centro[j] - centro[i]) <= tol]
+                if len(linea) > len(mejor):
+                    mejor = linea
+            alineados |= set(mejor)
         for i, e in enumerate(etqs):
             t = codigo(e.texto)
-            if t is None or lados[i] is None:
+            if t is None or lados[i] is None or i not in alineados:
                 continue
             if lados[i] in ("arriba", "abajo"):
                 k = [j for j, (a, b) in enumerate(columnas) if a <= cx[i] <= b]
@@ -1205,9 +1367,30 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
                         return falla(_m("dd.lectura.dos_codigos_junto_fila", v=_v(k[0] + 1)))
                     cod_f[k[0]] = t
         letras = [i for i, e in enumerate(etqs)
-                  if (_LETRAS.fullmatch(e.texto) or _NEGADA.fullmatch(e.texto))
+                  if (_LETRAS.fullmatch(e.texto) or _NEGADA.fullmatch(e.texto)
+                      or _NOMBRES_NUM.fullmatch(e.texto))
                   and lados[i] is not None]
         if cod_c or cod_f:
+            # solo se deduce un código donde **se leyó algo** con forma de código, aunque con
+            # letras por cifras o de otro largo («O1», «1»):
+            # donde no hay nada escrito, faltan códigos y se falla (fallo cerrado)
+            def rastro(arr: bool) -> set[int]:
+                tramos_ = columnas if arr else filas
+                cs = cx if arr else cy
+                return {j for i, e in enumerate(etqs)
+                        if _CODIGO.fullmatch(e.texto.strip().translate(_CIFRAS_OCR))
+                        and lados[i] in (("arriba", "abajo") if arr else ("izquierda", "derecha"))
+                        for j, (a, b) in enumerate(tramos_) if a <= cs[i] <= b}
+            for cods, n, que, arr in ((cod_c, len(columnas), "columnas", True),
+                                      (cod_f, len(filas), "filas", False)):
+                hecho = _completar_gray(cods, n)
+                if hecho is not None and hecho[0] not in cods and hecho[0] not in rastro(arr):
+                    hecho = None
+                if hecho is not None:
+                    k, c = hecho
+                    cods[k] = c
+                    cambios.append(_m("dd.lectura.codigo_deducido", que=_palabra(que), v=_v(k + 1), c=_v(c)))
+                    dudosos.append(_m("dd.lectura.codigo_deducido", que=_palabra(que), v=_v(k + 1), c=_v(c)))
             if len(cod_c) != len(columnas) or len(cod_f) != len(filas):
                 return falla(_m("dd.lectura.a.hay_codigos_00_01"))
             cc = tuple(cod_c[j] for j in range(len(columnas)))
@@ -1215,8 +1398,8 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
             # nombres: el rótulo de letras de ese lado con tantas letras como bits
             def nombres(arr: bool, k: int) -> tuple[str, ...] | None:
                 lados_ = ("arriba", "abajo") if arr else ("izquierda", "derecha")
-                cand = [i for i in letras if len(etqs[i].texto) == k and lados[i] in lados_]
-                return tuple(etqs[cand[0]].texto.upper()) if len(cand) == 1 else None
+                cand = [i for i in letras if len(_nombres_de(etqs[i].texto)) == k and lados[i] in lados_]
+                return _nombres_de(etqs[cand[0]].texto) if len(cand) == 1 else None
             ncols, nfils = nombres(True, len(cc[0])), nombres(False, len(cf[0]))
             if ncols is None or nfils is None:
                 return falla(_m("dd.lectura.no_ve_variables_van"), cc=cc, cf=cf)
@@ -1263,10 +1446,23 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
     conf = min([c.confianza for f in cuerpo for c in f] + [e.confianza for e in etqs] or [0])
     orden = tuple(sorted(nombres_))
     unos, indif = [], []
+    # mapa que solo escribe los unos (y las X): las celdas en blanco son ceros. Solo si
+    # **ninguna** celda dice 0 y alguna dice 1; con un 0 escrito, una celda en blanco es una
+    # lectura perdida y se falla. Cada celda en blanco queda marcada para revisar (medido:
+    # ECE 2020 de Georgia Tech, Fa12, examen 2)
+    leidos = [_valor(c.texto)[0] for f in cuerpo for c in f]
+    blancos_cero = ("0" not in leidos and "1" in leidos
+                    and any(not c.texto.strip() for f in cuerpo for c in f))
+    if blancos_cero:
+        avisos.append(_m("dd.lectura.blancos_cero"))
+        dudosos.append(_m("dd.lectura.blancos_cero"))
     for r, fila in enumerate(cuerpo):
         for k, c in enumerate(fila):
             donde = (r + f0, k + c0)
             v, cambio = _valor(c.texto)
+            if v is None and blancos_cero and not c.texto.strip():
+                marcadas.append(donde)
+                continue
             if v is None:
                 motivo = (_m("dd.lectura.a.celda_vacia") if not c.texto.strip()
                           else f"«{c.texto.strip()}» no es 0, 1 ni X")

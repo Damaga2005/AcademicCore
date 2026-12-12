@@ -126,15 +126,39 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
              for c in V.componentes_con_barras_pegadas(V.tinta(img))]
     # el OCR va sobre la imagen sin barras (con ellas, sus cajas por carácter no sirven)
     limpia = V.borrar(img, [V.Caja(b.x0, b.y0, b.x1, b.y1) for b in L.barras(comps)])
+    # «⊕» por su forma (el OCR lo lee «O», «@», «e»…): se borra antes del OCR y se pone
+    # luego en su sitio, con su caja
+    xors = [V.Caja(c.x0, c.y0, c.x1, c.y1) for c in comps if V.es_xor(img, V.Caja(c.x0, c.y0, c.x1, c.y1))]
+    if xors:
+        limpia = V.borrar(limpia, xors)
     lecturas = []
+    terminos_leidos: list[L.LecturaExpresion] = []
     for i, psm in enumerate(_PSM):
         _tramo(cancelacion, 10 + 80 * i // len(_PSM), 10 + 80 * (i + 1) // len(_PSM))
         gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
-        lecturas.append(L.leer_expresion(
-            [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, _pct(g.confianza),
-                     g.palabra) for g in gl], comps, umbral=umbral))
+        glifos = [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, _pct(g.confianza),
+                          g.palabra) for g in gl]
+        if xors:
+            glifos = sorted(glifos + [L.Glifo("⊕", c.x0, c.y0, c.x1, c.y1, 100, 0) for c in xors],
+                            key=lambda g: g.x0)
+        # «f(a,b,c) = Σm(…) + Σd(…)»: la forma de lista de términos va antes (los números de
+        # la lista no son notación booleana y la lectura normal fallaría)
+        terminos = L.leer_terminos(glifos, umbral=umbral)
+        if terminos is not None:
+            terminos_leidos.append(terminos)
+            if terminos.expr is not None:
+                break
+            continue
+        lecturas.append(L.leer_expresion(glifos, comps, umbral=umbral))
         if lecturas[0].expr is not None:
             break               # el modo principal se pudo interpretar: no hace falta respaldo
+    if terminos_leidos:
+        _tramo(cancelacion, 90, 100)
+        lec = L.elegir_lectura(terminos_leidos)
+        elems = tuple(replace(e, x0=math.floor(e.x0 / f), y0=math.floor(e.y0 / f),
+                              x1=math.ceil(e.x1 / f), y1=math.ceil(e.y1 / f))
+                      for e in lec.elementos)
+        return BorradorExpresion(lec, _sha(datos), elementos=elems)
     if all(lec.expr is None for lec in lecturas) and comps:
         # último recurso: cada símbolo por separado (el OCR de la línea entera falla con
         # algunas tipografías cursivas: «+» leído «4», cajas corridas, «·» comidos)
@@ -152,7 +176,10 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         alto = max(altos, default=0)
         for k, ((x0, y0, x1, y1), forma) in enumerate(simbolos):
             caja = V.Caja(x0, y0, x1, y1)
-            if forma is None and k >= nombre_hasta and V.es_mas(limpia, caja):
+            if forma is None and any(x.x0 <= (x0 + x1) // 2 <= x.x1 and x.y0 <= (y0 + y1) // 2 <= x.y1
+                                     for x in xors):
+                t, conf = "⊕", 100.0
+            elif forma is None and k >= nombre_hasta and V.es_mas(limpia, caja):
                 t, conf = "+", 100.0
             elif forma is None:
                 # el nombre, antes del único «=»: letras (y cifras tras la primera)
@@ -416,6 +443,11 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     # en un mapa, fuera de la esquina, solo hay 0, 1, X y códigos: lo que no lo es se relee
     # con esa lista (medido: «1» leído «4» en letra con remates); lo releído, **con
     # confianza 0**: queda marcado para que lo mire la persona
+    # la celda (0,0) es la esquina de los rótulos solo si la rejilla tiene la cabecera dentro
+    # (filas o columnas en número impar: 2ⁿ celdas más la de los códigos); en una rejilla
+    # solo de valores, con los códigos por fuera, es un valor más (medido: ECE 2020 de
+    # Georgia Tech, Fa12, el «1» de arriba a la izquierda leído «4» y sin releer)
+    con_esquina = len(rejilla) % 2 == 1 or len(rejilla[0]) % 2 == 1
     for r, fila in enumerate(rejilla):
         if cancelacion is not None:
             cancelacion.parte(r, len(rejilla))
@@ -424,7 +456,7 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
             valor = negro is not None and r > 0 and k > 0
             # vacía: solo se relee una celda de valores con lazos quitados (el lazo pudo
             # borrar casi todo el valor; en un mapa limpio, vacía es vacía)
-            if (r, k) == (0, 0) or caja is None or (not t and not valor) or _VALOR_MAPA.fullmatch(t):
+            if ((r, k) == (0, 0) and con_esquina) or caja is None or (not t and not valor) or _VALOR_MAPA.fullmatch(t):
                 continue
             # con lazos de color: primero sin ellos y después en la imagen oscurecida
             intentos = [(img, sg) for img in ((negro, gris) if valor else (gris, negro)
@@ -800,6 +832,16 @@ def confirmar_expresion(texto: str) -> ExpresionConfirmada:
         nombre, partes = partes[0], partes[1:]
     if any(not t for t in partes):
         raise ValueError(_m("app.lectura_imagen.hay_sin_nada_lado"))
+    if len(partes) == 1 and re.match(r"\s*(?:Σ|∑|Π|∏)", partes[0]):
+        # lista de términos «F(A,B) = Σm(…) + d(…)»: el texto va tal cual (con sus
+        # indiferentes) y la expresión es su SOP canónica
+        from academic_core.domain.digital.boolean.canonical import minterm
+        from academic_core.domain.digital.boolean.expr import Const, Or
+        from academic_core.domain.digital.boolean.parse import parse_function
+        spec = parse_function(texto)
+        unos = [minterm(i, spec.variables) for i in spec.unos]
+        expr = Const(0) if not unos else unos[0] if len(unos) == 1 else Or(tuple(unos))
+        return ExpresionConfirmada(nombre, expr, texto.strip())
     exprs = [parse_expr(t) for t in partes]
     for k, e in enumerate(exprs[1:], start=2):
         r = equivalencia(exprs[0], e)

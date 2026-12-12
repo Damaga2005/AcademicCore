@@ -29,6 +29,7 @@ import test_dl11_validacion_oficial_gt as GT
 import test_dl11_validacion_oficial_reservado2 as R2
 import test_dl11_validacion_oficial_reservado3 as R3
 import test_dl11_validacion_oficial_reservado4 as R4
+import test_dl11_validacion_oficial_reservado5 as R5
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -54,21 +55,26 @@ def _tipos() -> dict[str, tuple[int, int]]:
 
     def r4_bien(t):
         return sum(1 for c in r4[t] if R4.ESTADO[c] == "coincide")
+    r5 = {t: [c[0] for c in R5.CASOS if c[4] == t] for t in "eks"}
+
+    def r5_bien(t):
+        return sum(1 for c in r5[t] if R5.ESTADO[c] == "coincide")
     exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) + len(gt["et"])
-           + len(r3["e"]) + len(r4["e"]))
+           + len(r3["e"]) + len(r4["e"]) + len(r5["e"]))
     bien_exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) - len(MIT.DISCREPAN)
                 - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE) + gt_bien("et") + r3_bien("e")
-                + r4_bien("e"))
+                + r4_bien("e") + r5_bien("e"))
     mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
-             + len(UWK.MAPAS) + len(gt["k"]) + len(r3["k"]) + len(r4["k"]))
+             + len(UWK.MAPAS) + len(gt["k"]) + len(r3["k"]) + len(r4["k"]) + len(r5["k"]))
     bien_mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
                   + len(UWK.MAPAS) - len(UWK.DISCREPAN) - len(UWK.SIN_SOPORTE) + gt_bien("k")
-                  + r3_bien("k") + r4_bien("k"))
-    impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS) + len(r3["s"]) + len(r4["s"]))
+                  + r3_bien("k") + r4_bien("k") + r5_bien("k"))
+    impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS) + len(r3["s"]) + len(r4["s"])
+                + len(r5["s"]))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
                      + sum(v == "coincide" for v in R2.ESTADO.values()) + r3_bien("s")
-                     + r4_bien("s"))
+                     + r4_bien("s") + r5_bien("s"))
     return {
         "expresiones y tablas impresas": (bien_exp, exp),
         "mapas de Karnaugh impresos": (bien_mapas, mapas),
@@ -79,16 +85,18 @@ def _tipos() -> dict[str, tuple[int, int]]:
 
 def _sin_ajustar() -> tuple[int, int]:
     """Esquemas impresos que no se usaron para ajustar el lector: el reservado de UW salvo
-    Sp24 (se ajustó sobre él), el reservado 2 y el esquema del reservado 4 (el del reservado
-    3 ya no: se ajustó con él). Se informa; el umbral se aplica a la fila completa de cada
+    Sp24 (se ajustó sobre él), el reservado 2 y el esquema del reservado 5. Los reservados 3 y 4 ya no: se ajustó con
+    ellos (el esquema del 4 sigue sin soporte, pero el motor se cambió mirando ese reservado
+    y cuenta como ajustado). Se informa; el umbral se aplica a la fila completa de cada
     tipo."""
     res = [c[0] for c in UW.ESQUEMAS if c[1] == "reservado" and c[0] != "Sp24"]
     bien = sum(1 for c in res if c not in UW.DISCREPAN and c not in UW.SIN_SOPORTE)
     bien += sum(v == "coincide" for v in R2.ESTADO.values())
     assert all(c[0] in R3.AJUSTADOS for c in R3.CASOS)   # reservado 3: todo ajustado
-    r4 = [c[0] for c in R4.CASOS if c[4] == "s"]           # reservado 4: nada ajustado
-    bien += sum(R4.ESTADO[c] == "coincide" for c in r4)
-    return bien, len(res) + len(R2.CASOS) + len(r4)
+    assert all(c[0] in R4.AJUSTADOS for c in R4.CASOS)   # reservado 4: todo ajustado
+    r5 = [c[0] for c in R5.CASOS if c[4] == "s"]           # reservado 5: nada ajustado
+    bien += sum(R5.ESTADO[c] == "coincide" for c in r5)
+    return bien, len(res) + len(R2.CASOS) + len(r5)
 
 
 def _mapas_primera_pasada() -> tuple[int, int]:
@@ -145,4 +153,7 @@ def test_matriz_dice_lo_mismo():
     t, b = len(R4.CASOS), R4.PRIMERA_PASADA_COINCIDEN
     assert (f"| reservado 4 (GT Fa12 Quiz II, Toronto 2004/2006, UCSD CSE 140), primera pasada "
             f"sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
+    t, b = len(R5.CASOS), R5.PRIMERA_PASADA_COINCIDEN
+    assert (f"| reservado 5 (KFUPM COE 202, LSU EE 2720), primera pasada sin ajustar "
+            f"(informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

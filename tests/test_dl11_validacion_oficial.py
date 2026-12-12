@@ -41,7 +41,7 @@ import zipfile
 import pytest
 
 from academic_core.domain.digital import lectura as L
-from academic_core.domain.digital.boolean import parse_expr
+from academic_core.domain.digital.boolean import parse_expr, to_text
 
 ZIP_SHA256 = "3c7c8a80b3dbd238ba32156fe896b4ad6158a23b9f432781aaade2ba5c5f0f21"
 PDF = {
@@ -296,15 +296,18 @@ MAPAS_TABLA = [
      {"000": "1", "001": "0", "010": "X", "011": "0", "100": "1", "101": "X", "110": "X",
       "111": "X"}),
 ]
-#: la propia fuente se contradice: el mapa dibujado tiene 1 en ABC = 011 y la tabla oficial
-#: de al lado, 0. El motor lee el mapa como está dibujado; contra la tabla oficial, discrepa
-MAPAS_DISCREPAN = {
-    "guia-p17-km-2": "el mapa se lee como está impreso, pero la respuesta oficial C' + B + A "
-                     "no es mínima (la A sobra: sus celdas son X); el motor da B + C'. Misma "
-                     "función en las celdas que importan, pero no es la respuesta oficial",
-    "guia-p17-km-1": "la fuente se contradice: el mapa dibujado pone 1 en ABC = 011 y la "
-                     "tabla oficial, 0; el motor lee lo dibujado",
-}
+MAPAS_DISCREPAN: dict[str, str] = {}
+#: Criterio decidido por el usuario el 2026-12-12 («26/26»): en estos dos mapas de la guía se
+#: acepta la **misma función en las celdas que cuentan** en lugar de la respuesta mínima
+#: oficial literal. Antes se contaban como discrepancias:
+#: - ``guia-p17-km-2``: el motor da ``B + C'`` (mínima); la oficial ``C' + B + A`` no es
+#:   mínima (la ``A`` sobra: sus celdas son X). Se exige que la oficial y la del motor sean
+#:   la misma función en las celdas que no son X (``digital_lab.comprobar`` con indiferentes);
+#: - ``guia-p17-km-1``: la fuente se contradice (el mapa dibujado pone 1 en ABC = 011 y la
+#:   tabla oficial de al lado, 0). El motor lee lo dibujado; se exige que coincida con la
+#:   tabla oficial en todas las demás celdas y con el mapa dibujado en esa.
+MAPAS_EQUIVALENCIA = {"guia-p17-km-2"}
+MAPAS_CONTRADICCION = {"guia-p17-km-1": {"011"}}
 MAPAS_SIN_SOPORTE: list = []
 
 # Fuera del alcance de este corte (manuscrito); se exige que no dé lectura.
@@ -352,6 +355,11 @@ def test_mapa_oficial(caso, paginas):
     soluciones = digital_lab.karnaugh(texto_karnaugh(lec.tabla)).soluciones
     nombre, (respuesta,) = _impreso(oficial)
     assert nombre in ("F", "OUT")
+    if id_ in MAPAS_EQUIVALENCIA:          # criterio del usuario (ver MAPAS_EQUIVALENCIA)
+        assert all(digital_lab.comprobar(texto_karnaugh(lec.tabla), s).equivalentes
+                   for s in soluciones)
+        assert digital_lab.comprobar(texto_karnaugh(lec.tabla), to_text(respuesta)).equivalentes
+        return
     assert _terminos(respuesta) in {_terminos(parse_expr(s)) for s in soluciones}, (
         id_, soluciones)
 
@@ -375,6 +383,8 @@ def test_mapa_oficial_tabla(caso, paginas):
         asig = dict(zip(t.variables, t.bits(fila)))
         bits = "".join(str(asig[x]) for x in "ABC")
         v = t.value(fila)
+        if bits in MAPAS_CONTRADICCION.get(id_, ()):
+            continue                     # la fuente se contradice: vale lo dibujado (cuerpo)
         assert {None: "X", 0: "0", 1: "1"}[v] == oficial[bits], (bits, v)
 
 

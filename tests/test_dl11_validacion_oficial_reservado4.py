@@ -1,9 +1,14 @@
-"""DL-11, regla 11 de AGENTS.md: reservado 4, casos nuevos ejecutados una sola vez sin ajustar.
+"""DL-11, regla 11 de AGENTS.md: reservado 4, casos nuevos; primera pasada sin ajustar y
+después **ajustados**.
 
 Se buscaron **después** de ajustar el lector con el reservado 3
 (``test_dl11_validacion_oficial_reservado3.py``) y se pasaron por el motor una vez, el
-2026-12-12, sin tocarlo después (resultado en ``docs/labs/DIGITAL_DL11_MATRIX.md`` §3.12).
-Son de tres universidades y cuatro cursos; ninguno se había mirado antes de ajustar.
+2026-12-12, sin tocarlo (``SIN_AJUSTAR``: 1 de 12). Después, por petición expresa («mejorar
+el motor, darle muchas formas distintas»), el motor se **ajustó con estos casos**
+(``ESTADO``: 9 de 12): desde entonces cuentan como ajustados (``AJUSTADOS``), no como
+evidencia independiente; la medida sin ajustar siguiente es la del reservado 5
+(resultado en ``docs/labs/DIGITAL_DL11_MATRIX.md`` §3.12).
+Son de tres universidades y cuatro cursos; ninguno se había mirado antes de la primera pasada.
 
 Fuentes (no se versionan; huellas en ``SHA256``):
 - Georgia Tech ECE 2020, Fa12, Quiz II (``fa12-ds-e2.pdf``; clave ``fa12-ds-s2.pdf``):
@@ -91,7 +96,7 @@ CASOS = [
 ]
 
 #: primera (y única) pasada sin ajustar, 2026-12-12; lo que dijo el motor, en el comentario
-ESTADO = {
+SIN_AJUSTAR = {
     "gt-fa12-e2-Q1a": "sin_soporte",          # «el terminal «E» tiene cables a los dos lados»
     "gt-fa12-e2-Q2a": "sin_soporte",          # «dos códigos sobre la columna 3»
     "gt-fa12-e2-Q2b": "coincide",             # W'XY + WX + X'YZ' + XY' (sale para revisar)
@@ -106,6 +111,25 @@ ESTADO = {
     "ucsd-cse140-18s-B-Q5": "sin_soporte",    # «carácter no reconocido…: «@»» (⊕)
 }
 PRIMERA_PASADA_COINCIDEN = 1
+#: estado actual, **después de ajustar el motor con estos casos** (2026-12-12): listas de
+#: términos Σm/ΠM/d, «⊕» por su forma, rótulos con subíndices «X₁X₂», raya diagonal de la
+#: esquina, código Gray deducido, subíndice fuera de serie corregido, celdas en blanco = 0
+ESTADO = {
+    "gt-fa12-e2-Q1a": "sin_soporte",          # decodificador 2-4 (MSI): no se leen esquemas MSI
+    "gt-fa12-e2-Q2a": "coincide",             # celdas en blanco = 0 (marcadas)
+    "gt-fa12-e2-Q2b": "coincide",
+    "tor-ece241-04f-Q3a": "coincide",         # «x₀» leído «X9», corregido a X0 y marcado
+    "tor-ece241-06f-Q1ii-f": "coincide",      # subíndices y diagonal (marcado)
+    "tor-ece241-06f-Q1ii-g": "coincide",      # ídem; código «O1» deducido «01» (marcado)
+    "ucsd-cse140-18s-A-Q3": "coincide",
+    "ucsd-cse140-18s-A-Q4": "coincide",
+    "ucsd-cse140-18s-A-Q5": "discrepa",       # «⊕» visto; la «x» cursiva de LaTeX leída a/v/r/e/t
+    "ucsd-cse140-18s-B-Q3": "coincide",
+    "ucsd-cse140-18s-B-Q4": "coincide",
+    "ucsd-cse140-18s-B-Q5": "discrepa",       # ídem
+}
+#: casos usados para ajustar: ya no son evidencia independiente
+AJUSTADOS = frozenset(ESTADO)
 
 
 def _exigido() -> bool:
@@ -157,7 +181,10 @@ def _leer(caso, pagina):
     png = MIT._recorte(pagina(pdf, pag), zona)
     if tipo == "e":
         lec = LI.leer_expresion(png).lectura
-        return (None if lec.expr is None else _mayus(to_text(lec.expr))), lec
+        if lec.expr is None:
+            return None, lec
+        # una lista de términos «Σm(…) + d(…)» va con sus indiferentes (``funcion``)
+        return _mayus(lec.funcion if lec.funcion else to_text(lec.expr)), lec
     if tipo == "k":
         lec = LI.leer_karnaugh(png).lectura
         return (None if lec.tabla is None else _mayus(LI.texto_karnaugh(lec.tabla))), lec
@@ -178,7 +205,7 @@ def _coincide(texto: str, forma: str, oficiales) -> bool:
 
 def _marcas(c):
     if ESTADO[c[0]] == "discrepa":
-        return [pytest.mark.xfail(strict=True, reason="discrepa (primera pasada)")]
+        return [pytest.mark.xfail(strict=True, reason="discrepa (después de ajustar)")]
     return []
 
 
@@ -239,5 +266,6 @@ def test_recuento_reservado4():
     mal = sum(v == "discrepa" for v in ESTADO.values())
     sin = sum(v == "sin_soporte" for v in ESTADO.values())
     print(f"reservado 4: en el alcance {n}; coinciden {bien}; discrepan {mal}; sin soporte {sin}")
-    assert (n, bien, mal, sin) == (12, 1, 1, 10)
-    assert PRIMERA_PASADA_COINCIDEN == bien
+    assert (n, bien, mal, sin) == (12, 9, 2, 1)
+    assert set(SIN_AJUSTAR) == set(ESTADO) == AJUSTADOS
+    assert PRIMERA_PASADA_COINCIDEN == sum(v == "coincide" for v in SIN_AJUSTAR.values()) == 1

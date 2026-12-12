@@ -209,7 +209,8 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
 - mapas de Karnaugh impresos: de 18 exámenes resueltos de UW CSE 369 (mapas de 4 variables
   con los nombres en corchetes), la primera vez, sin ajustar nada, 16 dieron la respuesta
   oficial y 2 fallaron con el motivo; después de arreglarlo, los 18 la dan. De los 8 mapas de
-  MIT 6.004 y su guía, 6 coinciden y 2 discrepan con la respuesta oficial (`DIGITAL_DL11_MATRIX.md`
+  MIT 6.004 y su guía, coinciden los 8 (2 de ellos solo en las celdas que cuentan: la misma
+  función salvo donde la propia guía se contradice o hay indiferentes) (`DIGITAL_DL11_MATRIX.md`
   §3.2, §3.8);
 - tablas de verdad con nombres de varias letras o con subíndice (`PS`, `In₁`): los nombres se
   cambian por letras (te lo dice el aviso) y la tabla sale para revisar; en 17 tablas de
@@ -226,8 +227,18 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   1 salía mal pero marcado (§3.11); después se ajustó la lectura con ellos y ahora se leen los
   4. Con otros 12 casos nuevos sin ajustar (Georgia Tech, Toronto y UC San Diego), solo 1 sale
   bien: las funciones escritas como `Σm(…)`, el `⊕`, los decodificadores dibujados en un esquema
-  y los mapas de Toronto 2006 no se leen (fallan con el motivo) y una expresión con `⊕` sale mal
-  pero marcada (§3.12). Cuenta con revisar lo leído;
+  y los mapas de Toronto 2006 no se leían (fallaban con el motivo) y una expresión con `⊕` salía
+  mal pero marcada (§3.12). Después se ajustó la lectura con esos 12 y ahora se leen 9: se
+  admiten las listas `F(A,B,C) = Σm(…) + d(…)` y `ΠM(…)` (aunque el OCR no lea el `Σ`), el `⊕`,
+  mapas con rótulos `X₁X₂`, raya en diagonal en la esquina, un código `00/01/11/10` mal leído
+  (se deduce el que falta) y mapas que solo escriben los unos (los huecos se toman como 0). Todo
+  eso sale **marcado para revisar**, y no se ha medido todavía con exámenes nuevos. Siguen sin
+  leerse los decodificadores en un esquema, y la `x` cursiva de los PDF hechos con LaTeX se lee
+  mal (sale marcada). Con otros 12 casos nuevos sin ajustar (KFUPM y LSU), salen bien 2: la
+  letra cursiva (LaTeX, Times), los mapas de rejilla muy fina o sin los números de filas y
+  columnas y un esquema de trazo muy fino no se leen o salen mal, y **una expresión salió mal
+  sin marcar** (una `c` cursiva leída `E`): fíjate sobre todo en que las letras leídas sean las
+  de tu enunciado (§3.13). Cuenta con revisar lo leído;
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien

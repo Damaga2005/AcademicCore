@@ -39,6 +39,7 @@ import itertools
 import os
 import re
 import shutil
+import string
 import subprocess
 import tempfile
 import threading
@@ -1008,10 +1009,29 @@ def rotulos(gris, rejilla: list[list[Caja | None]], *,
     tin[max(0, caja.y0 - m):min(h, caja.y1 + m), max(0, caja.x0 - m):min(w, caja.x1 + m)] = 0
     # raya: cuatro veces más larga que ancha **y** larga (más de 0,6 celdas); un «1» también
     # es fino, pero corto (medido: con solo la proporción se borraban los «1» de «11»)
-    comps = [c for c in componentes(tin)
+    todos = componentes(tin)
+
+    def diagonal(c) -> bool:
+        # la raya en diagonal de la esquina (Toronto ECE 241): grande y casi sin tinta
+        # dentro de su caja (una letra de ese tamaño llena mucho más)
+        if 5 * min(c.ancho, c.alto) < 3 * celda // 2:
+            return False
+        return 5 * int(tin[c.y0:c.y1, c.x0:c.x1].sum()) < max(1, c.ancho * c.alto)
+    comps = [c for c in todos
              if not ((4 * c.ancho <= c.alto or 4 * c.alto <= c.ancho)
                      and 5 * max(c.ancho, c.alto) > 3 * celda)
+             and not diagonal(c)
              and 6 * c.alto >= celda and c.alto <= 2 * celda and c.ancho <= 4 * celda]
+    # subíndices («X₁X₂»): un trozo pequeño pegado abajo a la derecha de un trozo de rótulo
+    subindices: dict[Caja, Caja] = {}
+    for c in todos:
+        if c in comps or not (12 * c.alto >= celda and 6 * c.alto < celda and 3 * c.ancho <= celda):
+            continue
+        dueno = [k for k in comps if 0 <= c.x0 - k.x1 <= max(2, k.alto // 3)
+                 and k.y0 + k.alto // 3 <= (c.y0 + c.y1) // 2 <= k.y1 + c.alto // 2
+                 and k not in subindices]
+        if len(dueno) == 1:
+            subindices[dueno[0]] = c
     # trazos finos y planos más cortos que una celda: candidatos a barra de negación
     planas = [c for c in componentes(tin, area_min=2)
               if 3 * c.alto <= c.ancho and 6 * c.alto < celda and c.ancho <= celda]
@@ -1040,6 +1060,28 @@ def rotulos(gris, rejilla: list[list[Caja | None]], *,
             cancelacion.parte(i, len(grupos))
         miembros = [c for c in comps if g.contiene(*c.centro)]
         texto, conf = _leer_rotulo(limpia[y0:y1, x0:x1], len(miembros) == 1, cancelacion)
+        if miembros and all(c in subindices for c in miembros):
+            # cada letra con su subíndice, leídos por separado (Tesseract no lee «X₁X₂»
+            # entero); el resultado queda **con confianza 0** (dudoso)
+            def solo(k: Caja):
+                # el trozo aislado: con el margen de lectura entraba el subíndice vecino
+                # (medido: «X» leída «yXe» con el «₃» de al lado)
+                aislada = np.full_like(gris, 255)
+                aislada[k.y0:k.y1, k.x0:k.x1] = gris[k.y0:k.y1, k.x0:k.x1]
+                return aislada
+            partes = []
+            for c in sorted(miembros, key=lambda c: c.x0):
+                letra, _cl = simbolo(solo(c), c, string.ascii_uppercase, cancelacion=cancelacion)
+                if len(letra) > 1 and len(set(letra)) == 1:
+                    letra = letra[0]         # «XX»: la misma letra repetida
+                cifra, _cc = simbolo(solo(subindices[c]), subindices[c], "0123456789",
+                                     cancelacion=cancelacion)
+                if len(letra) != 1 or len(cifra) != 1:
+                    partes = []
+                    break
+                partes.append(letra.upper() + cifra)
+            if partes:
+                texto, conf = "".join(partes), 0.0
         if 2 <= len(miembros) <= 4 and (not texto or (texto.isalpha() and len(texto) < len(miembros))):
             # nombres en minúscula («y z» de Toronto ECE 241): con solo mayúsculas se pierde
             # la «y». Se releen con minúsculas; si sale una letra por trozo de tinta, se toma
@@ -1245,6 +1287,12 @@ def simbolo(gris, caja: Caja, lista_blanca: str, *, margen: int = 4,
                max(0, caja.x0 - margen):min(ancho_img, caja.x1 + margen)]
     if rec.size == 0:
         return "", 0.0
+    if caja.alto < 20:
+        # un signo muy pequeño (un subíndice de 8 px) se amplía antes: Tesseract no lee
+        # caracteres de menos de unos 20 px (medido: «X₁X₂» de Toronto ECE 241)
+        cv2_, _np = _cv()
+        f = -(-32 // max(1, caja.alto))
+        rec = cv2_.resize(rec, None, fx=f, fy=f, interpolation=cv2_.INTER_CUBIC)
     rec = np.pad(rec, 20, constant_values=255)
     for psm in (10, 8):
         ps = [p for p in palabras(rec, psm=psm, lista_blanca=lista_blanca,
@@ -1270,6 +1318,29 @@ def es_mas(gris, caja: Caja) -> bool:
     if not filas or not cols or 5 * max(filas) < 4 * w or 5 * max(cols) < 4 * h:
         return False
     return 20 * int(rec.sum()) <= 9 * w * h
+
+
+def es_xor(gris, caja: Caja) -> bool:
+    """¿Es un «⊕» por su forma? Un círculo con una cruz dentro: caja casi cuadrada, un solo
+    trazo, una fila y una columna del centro con tinta de lado a lado, y **cuatro huecos**
+    cerrados (los cuadrantes). El OCR lo lee «O», «@», «e», «G»… (medido: UCSD CSE 140); un
+    «+» no tiene huecos, una «O» tiene uno y un «8» o una «B», dos."""
+    cv2, np = _cv()
+    rec = tinta(gris)[caja.y0:caja.y1, caja.x0:caja.x1]
+    h, w = rec.shape[:2]
+    if h < 7 or w < 7 or 4 * w < 3 * h or 4 * h < 3 * w:
+        return False
+    if len(componentes(rec, area_min=2)) != 1:
+        return False
+    filas = [int(rec[y].sum()) for y in range(h // 3, h - h // 3 + 1)]
+    cols = [int(rec[:, x].sum()) for x in range(w // 3, w - w // 3 + 1)]
+    if not filas or not cols or 10 * max(filas) < 9 * w or 10 * max(cols) < 9 * h:
+        return False
+    fondo = np.pad((rec == 0).astype(np.uint8), 1, constant_values=1)
+    n, lab = cv2.connectedComponents(fondo, connectivity=4)
+    fuera = lab[0, 0]
+    huecos = [k for k in range(1, n) if k != fuera and int((lab == k).sum()) >= 2]
+    return len(huecos) == 4
 
 
 def tramos(rejilla: list[list[Caja | None]]) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:

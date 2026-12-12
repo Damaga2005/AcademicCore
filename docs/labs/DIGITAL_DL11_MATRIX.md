@@ -43,7 +43,17 @@ final, Toronto ECE 241), sin ajustar (§3.11): 0 coinciden, 1 discrepa marcado, 
 cerrados; **después se ajustó el motor con ellos** y hoy coinciden los 4 (ajustados, no
 evidencia independiente). Un **reservado 4** de 12 casos nuevos (GT Fa12 Quiz II, Toronto
 ECE 241 2004 y 2006, UCSD CSE 140), una sola pasada sin ajustar (§3.12): **1 coincide**, 1
-discrepa marcado, 10 fallan cerrados.
+discrepa marcado, 10 fallan cerrados; **después se ajustó el motor con ellos** (petición del
+usuario: «mejorar el motor, darle muchas formas distintas») y hoy coinciden 9, 2 discrepan
+marcados y 1 falla cerrado (ajustados, no evidencia independiente). Formas nuevas: listas de
+términos `Σm(…)`/`ΠM(…)` con `d(…)`, el `⊕` por su forma, rótulos con subíndices («X₁X₂»), la
+raya diagonal de la esquina, un código Gray mal leído deducido, un subíndice fuera de serie
+corregido y mapas que solo escriben los unos (todo marcado para revisar). Los 2 mapas de la
+guía de 6.004 que discrepaban se cuentan como coincidentes por decisión del usuario
+(2026-12-12: «misma función en las celdas que cuentan», §3.2). Un **reservado 5** de 12 casos
+nuevos de dos universidades más (KFUPM COE 202 y LSU EE 2720), buscado después y ejecutado
+una sola vez sin ajustar (§3.13): **2 coinciden**, 3 discrepan (**una sin marcar**: el primer
+error silencioso medido en un ejercicio oficial) y 7 fallan cerrados.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -393,12 +403,12 @@ oficial sea, término a término, una de las soluciones mínimas del motor. Tole
 | t05-p5-km-b | T5 p. 5 (b; corchetes, con X) | `F = CD' + AD' + A'B'C'` | `A'B'C' + AD' + CD'` (para revisar) | coincide |
 | t05-p5-km-c | T5 p. 5 (c; corchetes) | `F = AC' + A'B'` | `A'B' + AC'` (para revisar) | coincide |
 | t05-p5-km-d | T5 p. 5 (d; corchetes) | `F = B'D' + A'B' + A'CD' + AC'D'` | `A'B' + A'CD' + AC'D' + B'D'` (para revisar) | coincide |
-| guia-p17-km-1 | Guía de estudio de lógica digital, p. 17 (lazos de colores, esquina suelta, códigos en color) | tabla `Z` (000→1, 001→0, 010→X, 011→0, 100→1, 101→X, 110→X, 111→X) | lee el mapa **como está dibujado** (`1XX1 / 01XX`, para revisar): 1 en ABC = 011, donde la tabla oficial de al lado dice 0 (la fuente se contradice) | **discrepa** (`xfail` estricto) |
-| guia-p17-km-2 | Guía, p. 17 (lazos de colores) | `OUT = C' + B + A` | lee el mapa como está impreso (`1XX1 / 01XX`, para revisar) y da `B + C'`: la respuesta oficial no es mínima (la A sobra, sus celdas son X); misma función en las celdas que importan, pero no la respuesta oficial | **discrepa** (`xfail` estricto) |
+| guia-p17-km-1 | Guía de estudio de lógica digital, p. 17 (lazos de colores, esquina suelta, códigos en color) | tabla `Z` (000→1, 001→0, 010→X, 011→0, 100→1, 101→X, 110→X, 111→X) | lee el mapa **como está dibujado** (`1XX1 / 01XX`, para revisar): 1 en ABC = 011, donde la tabla oficial de al lado dice 0 (la fuente se contradice) | coincide con el criterio del usuario (2026-12-12): igual que la tabla oficial en las demás celdas y que el mapa dibujado en ABC = 011 (antes, discrepa) |
+| guia-p17-km-2 | Guía, p. 17 (lazos de colores) | `OUT = C' + B + A` | lee el mapa como está impreso (`1XX1 / 01XX`, para revisar) y da `B + C'`: la respuesta oficial no es mínima (la A sobra, sus celdas son X); misma función en las celdas que importan, pero no la respuesta oficial literal | coincide con el criterio del usuario (2026-12-12): misma función en las celdas que no son X (antes, discrepa) |
 | guia-p17-km-3 | Guía, p. 17 (lazos de colores; diagonal suelta con «AB» y «CD» por fuera) | `OUT = B'D' + BD` | `B'D' + BD` (para revisar) | coincide |
 | t05-p2-km | T5 p. 2 | `F = B'C' + AB' + BC` | no lee (mapa **manuscrito**) | fuera del alcance de este corte |
 
-Recuento de mapas: **mapas en el alcance 8; coinciden 6; discrepan 2; sin soporte 0; fuera del alcance 1**. El de fuera **falla cerrado** (la prueba lo exige).
+Recuento de mapas: **mapas en el alcance 8; coinciden 8; discrepan 0; sin soporte 0; fuera del alcance 1** (2 de los 8 con el criterio «misma función en las celdas que cuentan», decidido por el usuario el 2026-12-12). El de fuera **falla cerrado** (la prueba lo exige).
 
 **2026-12-12 («mejora el motor»): los tres mapas de la guía, antes sin soporte, se leen.**
 Capacidades nuevas, genéricas pero medidas y ajustadas **sobre estos tres recortes** (no son
@@ -608,9 +618,9 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 84 | 70 | 83,3 % | llega |
-| mapas de Karnaugh impresos | 37 | 32 | 86,5 % | llega |
-| esquemas de puertas impresos | 24 | 20 | 83,3 % | llega |
+| expresiones y tablas impresas | 90 | 77 | 85,6 % | llega |
+| mapas de Karnaugh impresos | 42 | 37 | 88,1 % | llega |
+| esquemas de puertas impresos | 25 | 20 | 80,0 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 9 | 6 | 66,7 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
@@ -618,26 +628,31 @@ la prueba falla para cambiarlo a mano.
 | casos GT ECE 2020, primera pasada sin ajustar (informativo) | 42 | 0 | 0,0 % |
 | reservado 3 (GT Fa12/Fa18 y Toronto), primera pasada sin ajustar (informativo) | 4 | 0 | 0,0 % |
 | reservado 4 (GT Fa12 Quiz II, Toronto 2004/2006, UCSD CSE 140), primera pasada sin ajustar (informativo) | 12 | 1 | 8,3 % |
+| reservado 5 (KFUPM COE 202, LSU EE 2720), primera pasada sin ajustar (informativo) | 12 | 2 | 16,7 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 % (falta el manuscrito). Expresiones y
 tablas = MIT (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020
 (25 expresiones y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11, ajustada) + reservado 4
-(8 expresiones, §3.12, sin ajustar: 1 coincide); las de UW y GT
+(8 expresiones, §3.12, ajustadas: 6 coinciden) + reservado 5 (6 expresiones, §3.13, sin
+ajustar: 2 coinciden); las de UW, GT y los reservados 3 y 4
 coinciden **solo después de ajustar sobre ellas** (en su primera pasada no coincidía ninguna:
 filas informativas); sin ellas la fila seguiría en 90,9 %. Mapas = MIT y guía (8, §3.2) + UW
 CSE 369 (18, §3.8) + GT (6, §3.10, ajustados) + reservado 3 (2, §3.11, ajustados) + reservado 4
-(3, §3.12, sin ajustar: 0 coinciden); la fila informativa de mapas es la única pasada de
+(3, §3.12, ajustados: coinciden los 3) + reservado 5 (5, §3.13, sin ajustar: ninguno); los 2 de la guía de 6.004 coinciden por el criterio
+del usuario «misma función en las celdas que cuentan» (§3.2); la fila informativa de mapas es la única pasada de
 los 18 de UW antes de ajustar nada (Sp26 y Wi26 fallaban cerrados): con ella sola también
 llegarían (88,9 %), pero son 18 mapas de un mismo curso. Esquemas impresos = MIT (2) +
-UW CSE 369 (18) + reservado 2 (2) + reservado 3 (1, ajustado) + reservado 4 (1, sin ajustar);
+UW CSE 369 (18) + reservado 2 (2) + reservado 3 (1, ajustado) + reservado 4 (1, ajustado: sigue
+sin soporte) + reservado 5 (1, sin ajustar: falla cerrado); la fila llega justo al 80,0 %;
 esquemas a mano = Wellesley (§3.5). La
 fila «sin ajustar» no es un tipo: son los esquemas impresos que **no** se usaron para ajustar
-el lector (reservado de UW salvo Sp24, el reservado 2 y el del reservado 4; el del reservado 3
-ya no, porque se ajustó con él); con ellos solos,
-los esquemas impresos **tampoco** llegarían (66,7 %). Las expresiones y tablas de MIT también se usaron para ajustar reglas. Ninguna de estas
-cifras incluye errores silenciosos: en todos los ejercicios oficiales, lo que no coincide falla
-cerrado o sale marcado. Las filas de los reservados 3 y 4 son las únicas medidas con casos de
-fuera antes de ajustar: **1 de 16** coincidió en su primera pasada.
+el lector (reservado de UW salvo Sp24, el reservado 2 y el del reservado 5; los de los
+reservados 3 y 4 ya no, porque se ajustó con ellos); con ellos solos,
+los esquemas impresos **tampoco** llegarían (66,7 %). Las expresiones y tablas de MIT también se usaron para ajustar reglas. **Un error
+silencioso** en los ejercicios oficiales: LSU EE 2720 P1 del reservado 5 (§3.13), una «c»
+cursiva de LaTeX leída «E» sin marcar; en todos los demás, lo que no coincide falla cerrado o
+sale marcado. Las filas de los reservados 3, 4 y 5 son las únicas medidas con casos de fuera
+antes de ajustar: **3 de 28** coincidieron en su primera pasada.
 
 ## 3.8 Validación oficial de mapas de Karnaugh: UW CSE 369 (reservado)
 
@@ -898,40 +913,81 @@ Lo que esto dice: con casos de fuera, sin ajustar, el lector **no** acertó ning
 tampoco se equivocó en silencio. Que hoy coincidan los 4 solo dice que las reglas nuevas
 sirven para estos 4.
 
-## 3.12 Reservado 4: casos nuevos, una sola pasada sin ajustar (GT, Toronto y UCSD)
+## 3.12 Reservado 4: casos nuevos, primera pasada sin ajustar y después ajustados (GT, Toronto y UCSD)
 
 Buscados **después** de ajustar con el reservado 3 y ejecutados una vez, el 2026-12-12, sin
-tocar el motor después. Tres universidades, cuatro cursos. Prueba:
+tocar el motor (columna «primera pasada»). Después, a petición del usuario, **se ajustó el
+motor con ellos** (columna «ajustado»): desde entonces son casos ajustados, no evidencia
+independiente. Tres universidades, cuatro cursos. Prueba:
 `tests/test_dl11_validacion_oficial_reservado4.py` (necesita `ACADEMICCORE_DL11_RESERVADO4_DIR`
 con los 5 PDF; `reservado4` en `ACADEMICCORE_EXIGIR_EXTERNOS` la hace obligatoria;
 `digital.yml` los descarga con su SHA-256). Las respuestas en minúscula de Toronto y UCSD se
 transcriben en mayúscula, y lo leído se compara con las letras de sus variables en mayúscula
 (notación, no cambia la función). Tolerancia: ninguna.
 
-| Caso | Fuente | Tipo | Oficial | Primera pasada (= ahora) |
-|---|---|---|---|---|
-| `gt-fa12-e2-Q1a` | GT ECE 2020 Fa12 Quiz II, 1a | esquema: decodificador 2-4 y NOR | `Z = C̄` | **sin soporte**: falla cerrado («el terminal «E» tiene cables a los dos lados»): los bloques MSI no se leen |
-| `gt-fa12-e2-Q2a` | ídem, 2a | mapa `WX`/`YZ` con corchetes | todos los implicantes primos: `W̄Ȳ, XȲ, WY, WZ, WX, ȲZ` | **sin soporte**: falla cerrado («dos códigos sobre la columna 3») |
-| `gt-fa12-e2-Q2b` | ídem, 2b | expresión `F = XȲ + WX + X̄YZ̄ + W̄XY` | POS mínima `(X + Y)(X + Z̄)` | **coincide** (sale para revisar) |
-| `tor-ece241-04f-Q3a` | Toronto ECE 241F, final 2004, Q3a | expresión `f(x3,x2,x1,x0) = Σm(…)` | SOP mínima `x̄1x̄0 + x3x̄1 + x2x1x0` | **sin soporte**: falla cerrado (`Σm` y subíndices: «carácter no reconocido…») |
-| `tor-ece241-06f-Q1ii-f` | Toronto ECE 241F, final 2006, Q1(ii) | mapa `X1X2`/`X3X4` con indiferentes | `(x1+x̄3+x̄4)(x̄2+x̄3+x̄4)(x̄2+x4)` (equivalencia en las celdas no indiferentes) | **sin soporte**: falla cerrado («hay códigos solo en parte de las filas o columnas») |
-| `tor-ece241-06f-Q1ii-g` | ídem | ídem | `(x1+x̄3+x̄4)(x̄2+x̄3+x̄4)(x̄1+x3+x̄4)` | **sin soporte**: ídem |
-| `ucsd-cse140-18s-A-Q3` | UCSD CSE 140, sp18, Midterm 1A, Q3 | expresión `Σm(…) + Σd(…)` | las 6 SOP mínimas de la solución | **sin soporte**: falla cerrado (`Σ` leído «©») |
-| `ucsd-cse140-18s-A-Q4` | ídem, Q4 | ídem | las 2 POS mínimas | **sin soporte**: ídem |
-| `ucsd-cse140-18s-A-Q5` | ídem, Q5 | expresión con `⊕` | `f = y` | **discrepa**: los `⊕` se leen como letras; sale para revisar |
-| `ucsd-cse140-18s-B-Q3` | UCSD CSE 140, sp18, Midterm 1B, Q3 | expresión `Σm(…) + Σd(…)` | `bd̄ + ād̄ + āb + b̄c̄d` | **sin soporte**: falla cerrado («2 no es válido: las constantes son 0 y 1») |
-| `ucsd-cse140-18s-B-Q4` | ídem, Q4 | ídem | las 2 POS mínimas | **sin soporte**: ídem («4 no es válido») |
-| `ucsd-cse140-18s-B-Q5` | ídem, Q5 | expresión con `⊕` | `f = x` | **sin soporte**: falla cerrado (`⊕` leído «@») |
+| Caso | Fuente | Tipo | Oficial | Primera pasada | Ajustado (ahora) |
+|---|---|---|---|---|---|
+| `gt-fa12-e2-Q1a` | GT ECE 2020 Fa12 Quiz II, 1a | esquema: decodificador 2-4 y NOR | `Z = C̄` | **sin soporte**: falla cerrado («el terminal «E» tiene cables a los dos lados»): los bloques MSI no se leen | **sin soporte** (igual: no se leen bloques MSI) |
+| `gt-fa12-e2-Q2a` | ídem, 2a | mapa `WX`/`YZ` con corchetes | todos los implicantes primos: `W̄Ȳ, XȲ, WY, WZ, WX, ȲZ` | **sin soporte**: falla cerrado («dos códigos sobre la columna 3») | **coincide**: celdas en blanco = 0 (el mapa no escribe ningún 0), marcadas |
+| `gt-fa12-e2-Q2b` | ídem, 2b | expresión `F = XȲ + WX + X̄YZ̄ + W̄XY` | POS mínima `(X + Y)(X + Z̄)` | **coincide** (sale para revisar) | **coincide** (sale para revisar) |
+| `tor-ece241-04f-Q3a` | Toronto ECE 241F, final 2004, Q3a | expresión `f(x3,x2,x1,x0) = Σm(…)` | SOP mínima `x̄1x̄0 + x3x̄1 + x2x1x0` | **sin soporte**: falla cerrado (`Σm` y subíndices: «carácter no reconocido…») | **coincide**: lista `Σm`; «x₀» leído «X9», corregido a X0 y marcado |
+| `tor-ece241-06f-Q1ii-f` | Toronto ECE 241F, final 2006, Q1(ii) | mapa `X1X2`/`X3X4` con indiferentes | `(x1+x̄3+x̄4)(x̄2+x̄3+x̄4)(x̄2+x4)` (equivalencia en las celdas no indiferentes) | **sin soporte**: falla cerrado («hay códigos solo en parte de las filas o columnas») | **coincide**: rótulos «X₁X₂» con subíndices y raya diagonal; marcado |
+| `tor-ece241-06f-Q1ii-g` | ídem | ídem | `(x1+x̄3+x̄4)(x̄2+x̄3+x̄4)(x̄1+x3+x̄4)` | **sin soporte**: ídem | **coincide**: ídem; el código «O1» se deduce «01» (marcado) |
+| `ucsd-cse140-18s-A-Q3` | UCSD CSE 140, sp18, Midterm 1A, Q3 | expresión `Σm(…) + Σd(…)` | las 6 SOP mínimas de la solución | **sin soporte**: falla cerrado (`Σ` leído «©») | **coincide**: lista `Σm(…) + Σd(…)` |
+| `ucsd-cse140-18s-A-Q4` | ídem, Q4 | ídem | las 2 POS mínimas | **sin soporte**: ídem | **coincide** |
+| `ucsd-cse140-18s-A-Q5` | ídem, Q5 | expresión con `⊕` | `f = y` | **discrepa**: los `⊕` se leen como letras; sale para revisar | **discrepa**: el `⊕` se ve, pero la «x» cursiva de LaTeX se lee a/v/r/e/t; marcado |
+| `ucsd-cse140-18s-B-Q3` | UCSD CSE 140, sp18, Midterm 1B, Q3 | expresión `Σm(…) + Σd(…)` | `bd̄ + ād̄ + āb + b̄c̄d` | **sin soporte**: falla cerrado («2 no es válido: las constantes son 0 y 1») | **coincide** |
+| `ucsd-cse140-18s-B-Q4` | ídem, Q4 | ídem | las 2 POS mínimas | **sin soporte**: ídem («4 no es válido») | **coincide** |
+| `ucsd-cse140-18s-B-Q5` | ídem, Q5 | expresión con `⊕` | `f = x` | **sin soporte**: falla cerrado (`⊕` leído «@») | **discrepa**: ídem; marcado |
 
-Recuento: **en el alcance 12; coinciden 1; discrepan 1 (marcada); sin soporte 10; 0
-silenciosos**. Excluido, con motivo: los mapas dibujados en las soluciones de UCSD (son la
+Recuento de la primera pasada: **en el alcance 12; coinciden 1; discrepan 1 (marcada); sin
+soporte 10; 0 silenciosos**. Ajustado (ahora): **coinciden 9; discrepan 2 (marcadas); sin
+soporte 1; 0 silenciosos** (la prueba comprueba los dos recuentos; el error silencioso medido
+después está en el reservado 5, §3.13). Excluido, con motivo: los mapas dibujados en las soluciones de UCSD (son la
 respuesta, no el enunciado); las demás preguntas de esos exámenes (CMOS, aritmética,
 secuenciales: fuera de DL-11).
 
 Lo que esto dice: con casos de fuera, sin ajustar, el lector acertó **1 de 12** y no se
 equivocó en silencio. Huecos que deja a la vista: `Σm(…)`/`Σd(…)` escritos (6 casos), `⊕` (2),
 bloques MSI en esquemas (1), mapas con códigos fuera de la rejilla en otra tipografía (3).
-**No** se ha ajustado nada con ellos; si se ajusta, pasarán a contarse como ajustados.
+Después se ajustó con ellos (cada forma nueva tiene pruebas propias con contraejemplos y
+mutaciones en `tests/test_dl11_lectura_formas.py`); el 9 de 12 de ahora **no** mide exámenes
+nuevos: para eso hace falta otro reservado sin ajustar.
+
+## 3.13 Reservado 5: casos nuevos, una sola pasada sin ajustar (KFUPM y LSU)
+
+Buscados **después** de ajustar con el reservado 4 y ejecutados una vez, el 2026-12-12, sin
+tocar el motor después. Dos universidades que no estaban en ningún reservado. Prueba:
+`tests/test_dl11_validacion_oficial_reservado5.py` (necesita `ACADEMICCORE_DL11_RESERVADO5_DIR`
+con los 3 PDF; `reservado5` en `ACADEMICCORE_EXIGIR_EXTERNOS` la hace obligatoria;
+`digital.yml` los descarga con su SHA-256). Lectura, comparación y fallo cerrado: los del
+reservado 4. Tolerancia: ninguna.
+
+| Caso | Fuente | Tipo | Oficial | Primera pasada (= ahora) |
+|---|---|---|---|---|
+| `kfupm-coe202-191-Q2a` | KFUPM COE 202, Term 191, Major Exam 1, 2a | esquema ANSI (AND, OR, NOT) | SOP mínima `A' + B' + C` | **sin soporte**: falla cerrado («el trazo es muy fino (1 px)…») |
+| `kfupm-coe202-191-Q2c-i` | ídem, 2c(i) | expresión `F2 = (A + C)′ + (A + C)(A′ + C′)` | `A' + C'` | **coincide** |
+| `kfupm-coe202-191-Q2c-ii` | ídem, 2c(ii) | expresión `F3 = A′B′ + B′C + AB′C′ + AB` | `A + B'` | **coincide** |
+| `kfupm-coe202-191-Q2c-iii` | ídem, 2c(iii) | expresión `F4 = (A′ + B′ + C′)(A + C′)(B + C′)(B′ + C)` | `B'C'` | **discrepa**: se pierden primas; marcado |
+| `kfupm-coe202-191-Q3c` | ídem, 3c | expresión `G(x,y,z) = x'y + xz + yz` (cursiva) | `Σ(2,3,5,7)` | **discrepa**: `X'XY + XZ + YZ`; marcado |
+| `kfupm-coe202-191-Q4a` | ídem, 4a | `f(a,b,c,d) = ∑m(…) + ∑d(…)` dentro de una frase | el mapa (misma función) | **sin soporte**: falla cerrado («2 no es válido…») |
+| `kfupm-coe202-191-Q4b-i/iii/iv` | ídem, 4b | mapa `ab`/`cd` con indiferentes, códigos con espacio («0 0») | primos `ab, ac, ad, bd', cd'`; 2 SOP mínimas; POS `(a + d')(b + c + d)` | **sin soporte** (3 casos): falla cerrado («no se ve la rejilla del mapa») |
+| `lsu-ee2720-11-mt2-P1` | LSU EE 2720, Midterm 2 de 2011, problema 1 | expresión `(a + bc + b′c′)(abc′)′` (LaTeX) | `Σm(0,3,4,5,7)` (mapa de la solución) | **discrepa SIN MARCAR**: `(ABC')'·(A + B'C' + BE)`, la «c» leída «E» |
+| `lsu-ee2720-11-mt2-P2b/e` | ídem, problema 2 | mapa `xy`/`zw` **sin** números de filas y columnas | primos `yw', x'yz', x'z'w, xy'w, y'z'w`; SOP `yw' + xy'w + x'z'w` | **sin soporte** (2 casos): falla cerrado («no se ven los rótulos del mapa…») |
+
+Recuento: **en el alcance 12; coinciden 2; discrepan 3 (2 marcadas y 1 sin marcar); sin
+soporte 7**. Excluido, con motivo: KFUPM 2b (pide el complemento, pregunta que el motor no
+admite como entrada) y 3d (operaciones entre dos funciones); LSU 3–6 (decodificadores y
+multiplexores: piden un circuito MSI).
+
+Lo que esto dice: con casos de fuera, sin ajustar, después de todas las formas añadidas con el
+reservado 4, el lector acertó **2 de 12**, y por primera vez en un ejercicio oficial **se
+equivocó sin avisar** (LSU P1: la `c` cursiva de LaTeX leída `E`, una variable que no está en
+el resto). El error silencioso es `xfail` estricto en `test_las_discrepancias_no_son_silenciosas`.
+Huecos que deja a la vista: letra cursiva de LaTeX y Times (3 casos), mapas con la rejilla de
+trazo fino o sin números (5), un esquema de trazo de 1 px (1), una lista `∑m` dentro de una
+frase (1). **No** se ha ajustado nada con ellos; si se ajusta, pasarán a contarse como
+ajustados.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
@@ -961,10 +1017,10 @@ bloques MSI en esquemas (1), mapas con códigos fuera de la rejilla en otra tipo
   oficiales de UW CSE 369 (§3.9), todas usadas para ajustar (0 de 17 sin ajustar); siempre
   salen para revisar, con los nombres cambiados por letras.
 - **Mapas de Karnaugh** (corte 4): solo impresos, con las celdas recuadradas, 2–4 variables
-  de una letra y rotulados de una de las tres formas de §2. **No** se leen las agrupaciones
+  de una letra (o letra con número, «X1», solo medido en Toronto 2006) y rotulados de una de las tres formas de §2. **No** se leen las agrupaciones
   (lazos) dibujadas como respuesta. Lazos **de colores** encima de las celdas: se quitan
-  (§3.2; 3 oficiales, medidos y ajustados sobre ellos: 1 coincide y 2 discrepan con la
-  respuesta oficial; sintético con lazos punteados, 12 × 2 estilos → §1.3). 18 mapas
+  (§3.2; 3 oficiales, medidos y ajustados sobre ellos: 1 coincide y 2 coinciden solo con el
+  criterio del usuario «misma función en las celdas que cuentan»; sintético con lazos punteados, 12 × 2 estilos → §1.3). 18 mapas
   oficiales de UW CSE 369 (§3.8), de un solo curso y estilo: 16 coincidían sin ajustar y 2
   después de ajustar sobre ellos; lazos **negros**
   encima: no se distinguen de la rejilla ni de los valores (no medidos). Ni manuscritos, ni de 5–6 variables, ni sin rejilla. Los corchetes asignan cada letra a la
@@ -986,16 +1042,26 @@ bloques MSI en esquemas (1), mapas con códigos fuera de la rejilla en otra tipo
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
   él, DL-11 **no se acepta**: esquemas a mano 0 %. Lo que sí llega (expresiones y tablas
-  83,3 %, mapas 86,5 %, esquemas impresos 83,3 %) llega con ejercicios usados en buena parte
-  para ajustar. Con casos de fuera **sin ajustar** (reservados 3 y 4, §3.11 y §3.12) el lector
-  acertó **1 de 16** en la primera pasada: esa es la estimación honesta para exámenes nuevos,
+  85,6 %, mapas 88,1 %, esquemas impresos 80,0 % justo) llega con ejercicios usados en buena parte
+  para ajustar (los mapas incluyen los 2 de la guía con el criterio del usuario). Con casos de
+  fuera **sin ajustar** (reservados 3, 4 y 5, §3.11–§3.13) el lector acertó **3 de 28** en la
+  primera pasada: esa es la estimación honesta para exámenes nuevos,
   no las filas del umbral.
-- **Sin soporte, medido en el reservado 4** (§3.12): funciones escritas como `Σm(…)`/`Σd(…)`,
-  el operador `⊕`, bloques MSI (decodificadores) en un esquema, y mapas de otra tipografía con
-  los códigos fuera de la rejilla (Toronto 2006); todos fallan cerrados o salen marcados.
-- **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y
-  las «fotos» sintéticas de §1.2 (después de añadir las reglas que salieron de ellas); no
-  demuestra que no haya lecturas erróneas sin marca en otras imágenes. Las reglas de
+- **Formas añadidas con el reservado 4** (§3.12; ajustadas sobre esos 12 casos y probadas con
+  casos sintéticos): `Σm(…)`/`ΠM(…)` con `d(…)` (el signo se infiere de la forma `m(números)`),
+  `⊕` por su forma (círculo con cruz, 4 huecos), rótulos de mapa con subíndices «X₁X₂», raya
+  diagonal en la esquina, un código Gray deducido, un subíndice fuera de serie corregido y
+  celdas en blanco = 0 cuando el mapa no escribe ningún 0. **No demostrado** con exámenes
+  nuevos: el reservado 5 (§3.13), sin ajustar, no tenía ninguno de esos casos salvo una lista
+  `∑m` dentro de una frase (falla cerrada); todo sale marcado para revisar. Siguen **sin
+  soporte**: bloques MSI (decodificadores) en un esquema; la «x» cursiva de LaTeX (los `⊕` de
+  UCSD se ven, pero las letras no: discrepan, marcadas).
+- **Errores silenciosos: hay al menos uno.** En el reservado 5 (§3.13), LSU EE 2720 P1, una
+  `c` cursiva de LaTeX se leyó `E` y la lectura salió **sin marcar** (una variable que no
+  aparece en el resto de la expresión ni en una cabecera no levanta sospecha). «0 silenciosas»
+  se había medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y las «fotos»
+  sintéticas de §1.2; nunca demostró que no los hubiera en otras imágenes, y ya no es cierto
+  para los ejercicios oficiales. Las reglas de
   geometría (línea base, alturas, «'» arriba) suponen texto en una línea con mayúsculas. La comprobación
   independiente de las barras (columnas de tinta) no cubre un carácter **sustituido** por
   otro del mismo tamaño (p. ej. «P0» → «PO»): eso solo lo para la confianza o la revisión.
