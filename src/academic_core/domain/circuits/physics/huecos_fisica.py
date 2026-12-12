@@ -1128,7 +1128,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     y ← y + d·u'. Sumas S_I/S_II/S_III y Petzval con la misma convención
     que `seidel_desde_traza_paraxial`. Segundo camino: el invariante de
     Lagrange H = n(ȳ·u − y·ū) se conserva de entrada a salida.
-    La distorsión S_V no se calcula (declarado).
+    S_V aquí es la suma cruda −ΣĀ²ȳΔ(ū/n̄) sin corrección de stop (declarado).
     """
     def _lista(clave: str, minimo: int = 1) -> list[float]:
         crudo = req(entrada, clave)
@@ -1151,7 +1151,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     if any(r == 0 for r in radios) or any(n == 0 for n in n_antes + n_despues):
         raise error("BAD_INPUT", "radios e índices no nulos requeridos en cada superficie")
     h_entrada = n_antes[0] * (y_prin * u_marg - y_marg * u_prin)
-    s_i = s_ii = s_iii = 0.0
+    s_i = s_ii = s_iii = s_v = 0.0
     petzval = 0.0
     for j in range(len(radios)):
         phi = (n_despues[j] - n_antes[j]) / radios[j]
@@ -1164,6 +1164,8 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         s_i -= a_marg * a_marg * y_marg * delta_m
         s_ii -= a_marg * a_prin * y_marg * 0.5 * (delta_m + delta_p)
         s_iii -= a_prin * a_prin * y_marg * delta_p
+        # S_V cruda (convención de este código): -Σ Ā²·ȳ·Δ(ū/n), sin corrección de stop
+        s_v -= a_prin * a_prin * y_prin * delta_p
         petzval += phi / n_despues[j]
         u_marg, u_prin = u_m2, u_p2
         if j < len(espesores):
@@ -1184,6 +1186,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "S_II_coma_m": s_ii,
             "S_III_astigmatismo_m": s_iii,
             "S_IV_petzval_1_m": petzval,
+            "S_V_distorsion_m": s_v,
             "altura_marginal_final_m": y_marg,
             "angulo_marginal_salida_rad": u_marg,
             "invariante_lagrange_entrada": h_entrada,
@@ -1195,6 +1198,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "S_II_coma_m": "m",
             "S_III_astigmatismo_m": "m",
             "S_IV_petzval_1_m": "1/m",
+            "S_V_distorsion_m": "m",
             "altura_marginal_final_m": "m",
             "angulo_marginal_salida_rad": "rad",
             "invariante_lagrange_entrada": "1",
@@ -1205,7 +1209,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         "hipotesis": (
             ("aproximacion_paraxial", "asumida"),
             ("geometria_suministrada", "cumplida"),
-            ("sin_distorsion_sv_declarado", "asumida"),
+            ("sv_cruda_sin_correccion_stop", "asumida"),
         ),
     }
 

@@ -333,3 +333,16 @@ def test_seidel_desde_geometria_dos_superficies():
     assert r.valores["S_III_astigmatismo_m"] == pytest.approx(s3, rel=1e-9)
     assert r.valores["S_IV_petzval_1_m"] == pytest.approx(petz, rel=1e-9)
     assert r.valores["altura_marginal_final_m"] == pytest.approx(y, rel=1e-9)
+
+def test_seidel_sv_superficie_unica():
+    # S_V (convencion del codigo) = -Abar^2 * ybar * delta(u_p/n) en una superficie
+    entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+               "espesores_siguientes_m": [],
+               "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005,
+               "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002}
+    r = _calc("seidel_desde_geometria", entrada)
+    assert r.ok
+    du_p = (0.002 - 0.005 * 5) / 1.5 / 1.5 - 0.002
+    esperado = -(0.002 ** 2) * 0.005 * du_p
+    assert r.valores["S_V_distorsion_m"] == pytest.approx(esperado, rel=1e-12)
+    assert r.valores["S_V_distorsion_m"] > 0  # du_p < 0 en esta superficie convexa

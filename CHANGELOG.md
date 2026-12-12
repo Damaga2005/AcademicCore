@@ -1,5 +1,8 @@
 # Changelog
 
+- Óptica: S_V de distorsión en Seidel desde geometría (§9.71): `seidel_desde_geometria` emite `S_V_distorsion_m` = −ΣĀ²·ȳ·Δ(ū/n̄) en su mismo trazado paraxial, con la convención declarada sin corrección de stop (sustituye el «no se calcula» de §9.70). Sin operaciones nuevas (279).
+- Verificación: test nuevo de superficie única (S_V>0 calculado a mano como −Ā²ȳΔ(ū/n̄) de la refracción paraxial) + `test_fisica_cierre_huecos.py` y núcleo en verde; suite de física completa sobre el árbol final: 56 ficheros, 876 tests, exit 0.
+
 - Óptica: coeficientes de Seidel desde la geometría (§9.70): `seidel_desde_geometria` ejecuta el trazado paraxial propio (refracción y transferencia por superficie) desde radios/índices/espesores suministrados y devuelve S_I/S_II/S_III + Petzval, con el invariante de Lagrange conservado como segundo camino; S_V queda declarado fuera. Registro: 279 operaciones.
 - Verificación: tests nuevos (una superficie reproduce S_I/S_III/Petzval de la operación por trazado suministrado y conserva el invariante de Lagrange; dos superficies contra trazado independiente escrito en el test) + núcleo/enunciado en verde; auditoría 279/279; suite de física completa sobre el árbol final: 56 ficheros, 875 tests, exit 0.
 
