@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: fusión strapdown+GNSS EKF (103ª capa)
+
+- `strapdown_gnss_ekf`: error-state 9D [δpos,δvel,δbias] sobre strapdown con Φ acoplada por rotación/gravedad (0,31 m frente a 35,45 m INS-sola rotando; 0,40 m frente a 190,8 m en órbita). Cierra la fusión de AE-GNSS-001 en alcance sin corrección de actitud. Solver ins_strapdown_gnss en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: mecanización strapdown INS (102ª capa)
 
 - `strapdown_ins_propagate`: mecanización con giros/acel. constantes en cuerpo y gravedad puntual opcional (oráculos analíticos de rotación, identidad y órbita circular verificados). Cierra el strapdown de AE-GNSS-001 en alcance de tasas constantes; fusión EKF strapdown: no. Solver ins_strapdown en la UI. Puertas sin cambios (14 + 51).

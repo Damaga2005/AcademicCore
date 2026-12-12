@@ -576,6 +576,13 @@ def test_panel_ins_strapdown(panel):
     assert r is not None and r.steps == 1000
     assert abs(float(r.final_position_m[1]) - 47.671394) < 1e-3
 
+def test_panel_ins_strapdown_gnss(panel):
+    panel.select_solver("ins_strapdown_gnss")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.updates == 60
+    assert r.final_position_error_m < r.ins_only_final_error_m / 10.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

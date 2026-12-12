@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165207,
+      "bytes": 165199,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "cd74f2745bf1eb8248e196f0b63d290cc4a5b54b622c4cbd334f01892fb89f1e",
+      "sha256": "420e8731a874d254f6a156332b7fecb3caaf7f8b0ed955ec1e2b51095a59bf15",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 15841,
+      "bytes": 15925,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "55e9e33f1bf80f1aef248d34c4fad1f4d0eb72411dd19ef0c0a554d0643e6499",
+      "sha256": "30eb9dc8f0879ba85fce6a27f6dac00a5a5150f62dcece41f625c261d517ca29",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 100797,
+      "bytes": 101672,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "969d1a89d37286c3d4b28a95e96a5fa1b0e67c8473b7038f9ecde110690e4714",
+      "sha256": "3e4f64214507be8c7f01ace470bd4383bbe2c4da192f20b22c711f0af34ad150",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114858,
+      "bytes": 114859,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "5cf4cb4281d086c1912fd27f3c942a0a16278f4dd55c4e17493333d1b720c7fd",
+      "sha256": "bc482b0f5928238204d0f5f8f4803514a200f439857811c21fd2f1f21fe74c9f",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -404,12 +404,13 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); fusión EKF strapdown: no",
+      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); `strapdown_gnss_ekf` fusión error-state 9D sobre la mecanización (capa 103); actitud corregida por GNSS: no",
       "evidence_paths": [],
       "evidence_refs": [
         "gnss_ins_fusion",
         "gnss_ins_fusion_3d",
-        "strapdown_ins_propagate"
+        "strapdown_ins_propagate",
+        "strapdown_gnss_ekf"
       ],
       "req_id": "AE-GNSS-001",
       "status": "IMPLEMENTADO (básico)",
