@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: BC laterales continuas en placa 2D (106ª capa)
+
+- Convección/radiación distribuidas por arista (matriz consistente de segmento) en estacionario y convección lateral en transitorio; balance global verificado al dígito. Cierra las BC laterales de AE-THM-001 en alcance estacionario+conv. transitoria. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: diagnóstico de observabilidad strapdown (105ª capa)
 
 - `strapdown_observability`: covarianza 15D determinista con σ por bloque y criterio declarado (estático Var(θ)=Pθ+Pbg·T² exacto; rotando reduce σθ x/y). Cierra el diagnóstico de observabilidad de AE-GNSS-001. Solver ins_observability en la UI. Puertas sin cambios (14 + 51).
