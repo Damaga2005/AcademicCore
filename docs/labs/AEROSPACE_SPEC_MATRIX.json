@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164298,
+      "bytes": 164492,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "35e7b6c13aec096d6e5202ffb6fec1591cc58cf1f2c4728e66bc008972828ff5",
+      "sha256": "f265c99990a680c1660e2e912ca598946df38038ef4b8122d1a92c0f27790100",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 13271,
+      "bytes": 13408,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "53b61976f398766d5ea69faca3ca083a3a5562d6765a6c554044cf572c5da3a0",
+      "sha256": "59aa6e2752601e8616ad390ddb6a0dfbbeeb8c69a6a2adcec6e3db456ddb5b84",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 74473,
+      "bytes": 75377,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "60a352b184870fc44b4d30bad2d17c1d6d2e3803cb3a7f8bce1a10fa02a149fa",
+      "sha256": "9a4250dfac58fe19ed0ed39ffc2f980ef10021e5c6eff2cbc61a45e59ca080ef",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114859,
+      "bytes": 114851,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "eee30120f02636edfd86d32a25cee19f9e7e9009ae48b95cffcf41be04482747",
+      "sha256": "0c9504de9f56ebb7450dfeefac6f5012972bd545c26ad3aadac74ca10d210c44",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -392,10 +392,11 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57); QoS/prioridades: no",
+      "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico/preemptivo y clases con garantía de tasa: no",
       "evidence_paths": [],
       "evidence_refs": [
-        "dtn_route_bundles"
+        "dtn_route_bundles",
+        "dtn_route_bundles_prioritized"
       ],
       "req_id": "AE-NET-001",
       "status": "IMPLEMENTADO (básico)",

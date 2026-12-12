@@ -39,7 +39,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-TEL-004 | Parcial con hueco concreto | PARCIAL | C/I adyacente (EN-20), disponibilidad por lluvia UIT (A-03, ORACULO) |
 | AE-OPT-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo PAT fino: no |
 | AE-GNSS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D completo: no |
-| AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57); QoS/prioridades: no |
+| AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico/preemptivo: no |
 | AE-GND-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) |
 | AE-OPS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_operations_simulation` timeline con telemetría, telecomandos, fallos inyectados y safe-mode (capa 63, básico) |
 | AE-REL-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45) |
@@ -73,7 +73,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-TEL-003 | Resto de estándares ACM más allá de DVB-S2X (ETSI TR 102 376-2) | «resto de estándares: no» |
 | AE-OPT-001 | Lazo PAT fino cerrado (hoy presupuesto FSOC + adquisición por barrido) | «lazo PAT fino: no» |
 | AE-GNSS-001 | INS 3D completo (hoy Kalman 1D [posición, velocidad, sesgo]) | «INS 3D completo: no» |
-| AE-NET-001 | QoS y prioridades en DTN (hoy store-and-forward con TTL) | «QoS/prioridades: no» |
+| AE-NET-001 | QoS dinámico/preemptivo y clases de servicio con garantía de tasa (hoy prioridad estática offline con desempate por plazo) | «QoS dinámico/preemptivo: no» (capa 73) |
 | AE-GND-001 | Planificación de contactos más allá del greedy (hoy greedy sin solapes) | «planificador greedy» |
 | AE-OPS-001 | Sin hueco «: no» nombrado; su límite sistémico es AE-SIM-001 (co-simulación general externa, PARCIAL) | filas AE-OPS-001/AE-SIM-001 |
 | AE-REL-001 | Sin hueco «: no» nombrado; alcance: serie/paralelo, árbol de fallos con cortes mínimos y FMEA tabular RPN | fila AE-REL-001 |
