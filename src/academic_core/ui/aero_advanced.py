@@ -653,6 +653,17 @@ _SOLVERS = (
         _p("steps", "Pasos totales", "600", "", "int"),
         _p("dt_s", "Paso", "0.1", "s"),
         _p("seed", "Semilla", "7", "", "int"))),
+    _Solver("ci_budget", "Presupuesto C/I agregado", LP,
+            "carrier_interference_budget", (
+        _p("wanted_eirp_dbw", "PIRE deseada", "40", "dBW"),
+        _p("wanted_path_loss_db", "Pérdida deseada", "200", "dB"),
+        _p("rx_gain_on_axis_dbi", "Ganancia RX eje", "40", "dBi"),
+        _p("d_over_lambda", "D/λ", "50"),
+        _p("clear_cn0_dbhz", "C/N0 cielo claro", "80", "dBHz"),
+        _p("bandwidth_hz", "Ancho de banda", "1000000", "Hz"),
+        _p("interferers", "Interferentes (PIRE,pérdida,φ)", "((40,200,3),(40,200,3))", "", "mesh"),
+        _p("rain_attenuation_db", "Lluvia (dato)", "0", "dB"),
+        _p("required_cn0_dbhz", "C/N0 requerida", "70", "dBHz"))),
     _Solver("acm_profile_select", "ACM con perfil versionado", LP,
             "acm_select_with_profile", (
         _p("available_esno_db", "Es/N0 disponible", "10", "dB"),
@@ -1584,7 +1595,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

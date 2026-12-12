@@ -1146,6 +1146,79 @@ class Appendix8Pattern:
     region: str  # "lóbulo principal", "G1", "lóbulos laterales" o "trasero"
 
 
+@dataclass(frozen=True)
+class CarrierInterferenceResult:
+    received_wanted_dbw: Decimal
+    received_wanted_clear_dbw: Decimal
+    interferer_received_dbw: tuple
+    total_interference_dbw: Decimal
+    ci_db: Decimal
+    cn0_clear_dbhz: Decimal
+    cn0_rain_dbhz: Decimal
+    degradation_db: Decimal
+    effective_cn0_dbhz: Decimal
+    meets_required: bool | None
+
+
+def carrier_interference_budget(*, wanted_eirp_dbw: object,
+                                wanted_path_loss_db: object,
+                                rx_gain_on_axis_dbi: object,
+                                d_over_lambda: object,
+                                clear_cn0_dbhz: object,
+                                bandwidth_hz: object,
+                                interferers: tuple,
+                                rain_attenuation_db: object = 0,
+                                required_cn0_dbhz: object = None
+                                ) -> CarrierInterferenceResult:
+    """Presupuesto C/I agregado con satélites adyacentes (AE-TEL-004,
+    capa 79): C = PIRE_d − L_d + G_rx(0) − A_lluvia (dato; la lluvia no
+    atenúa la trayectoria interferente, declarado); cada interferente
+    I_i = PIRE_i − L_i + G_rx(φ_i) con el diagrama S.465-6 de
+    `earth_station_reference_pattern_dbi` (UNSUPPORTED en lóbulo
+    principal, se propaga); I total por suma lineal. C/I = C − I_total
+    y C/(N+I) combinando C/N (desde el C/N0 en cielo claro menos lluvia
+    y el ancho de banda como dato) con C/I vía `combine_ratios_db`.
+    Devuelve también la degradación frente a C/N con lluvia y, si se
+    pasa `required_cn0_dbhz`, si el C/N0 efectivo la cumple."""
+    pd = _dec(wanted_eirp_dbw, "PIRE deseada")
+    ld = _nonneg(wanted_path_loss_db, "pérdida deseada")
+    g0 = _dec(rx_gain_on_axis_dbi, "ganancia RX en eje")
+    dl = _pos(d_over_lambda, "D/λ")
+    cn0 = _dec(clear_cn0_dbhz, "C/N0 en cielo claro")
+    bw = _pos(bandwidth_hz, "ancho de banda")
+    rain = _nonneg(rain_attenuation_db, "atenuación por lluvia")
+    req = None if required_cn0_dbhz is None else _dec(
+        required_cn0_dbhz, "C/N0 requerida")
+    if not interferers:
+        raise _fail(ControlStatus.INVALID, "hace falta al menos un interferente")
+    ctx = make_context()
+    c_clear = ctx.add(ctx.subtract(pd, ld), g0)
+    c = ctx.subtract(c_clear, rain)
+    i_list = []
+    for raw in interferers:
+        try:
+            pi_raw, li_raw, phi_raw = raw
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID,
+                        "interferente: tupla (PIRE, pérdida, φ)")
+        pi = _dec(pi_raw, "PIRE interferente")
+        li = _nonneg(li_raw, "pérdida interferente")
+        g_off = earth_station_reference_pattern_dbi(
+            off_axis_deg=phi_raw, d_over_lambda=dl)
+        i_list.append(ctx.add(ctx.subtract(pi, li), g_off))
+    i_tot = to_db10(sum((from_db10(v) for v in i_list), _D(0)))
+    ci = ctx.subtract(c, i_tot)
+    tenlogb = ctx.multiply(10, ctx.log10(bw))
+    cn0_rain = ctx.subtract(cn0, rain)
+    cn_rain = ctx.subtract(cn0_rain, tenlogb)
+    cn_eff = combine_ratios_db(cn_rain, ci)
+    cn0_eff = ctx.add(cn_eff, tenlogb)
+    degradation = ctx.subtract(cn_rain, cn_eff)
+    meets = None if req is None else bool(cn0_eff >= req)
+    return CarrierInterferenceResult(c, c_clear, tuple(i_list), i_tot, ci,
+                                     cn0, cn0_rain, degradation, cn0_eff,
+                                     meets)
+
 def appendix8_earth_station_pattern(*, off_axis_deg: object, gmax_dbi: object) -> Appendix8Pattern:
     """Diagrama de estación terrena del Apéndice 8 del RR (redes OSG), tal como lo publica la ITU en su biblioteca
     de diagramas (APL), patrón APERR_001V01 (2022-04-28). Solo para Gmax > 9,3 dB.

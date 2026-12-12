@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: presupuesto C/I agregado (79ª capa)
+
+- `carrier_interference_budget`: C/I multiinterferente S.465 con C/(N+I), lluvia como dato y veredicto C/N0 (oráculo manual exacto: C/I 16,9177 dB, C/N0eff 75,1807 dBHz). AE-TEL-004 sigue PARCIAL (sin caso oficial compuesto). Solver ci_budget en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: eventos de staging/guiado (78ª capa)
 
 - `ascent_event_sequence`: ignición, kick de pitch, cambio a tangente lineal, burnout, jettison y final sobre la secuencia de masas del integrador multietapa (oráculo Tsiolkovsky manual + Δv ideal idéntico a `multistage_ascent`). AE-LCH-001 sigue PARCIAL (eventos en enunciados: no). Solver ascent_events en la UI. Puertas sin cambios (14 + 51).

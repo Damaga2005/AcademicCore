@@ -327,6 +327,13 @@ def test_panel_ascent_events(panel):
     assert kinds[-1] == "final"
     assert float(r.final_mass_kg) == 5000.0
 
+def test_panel_ci_budget(panel):
+    panel.select_solver("ci_budget")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.meets_required is True
+    assert 16.9 < float(r.ci_db) < 16.95
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

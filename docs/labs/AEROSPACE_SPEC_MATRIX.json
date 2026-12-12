@@ -4,28 +4,28 @@
       "bytes": 164738,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "6f532a3efb16d5bb7cdb9db3a9e2809aa6d7d6b5ea7b4a141ecff9f52f936bce",
+      "sha256": "48b3499f1a4a6f9aa556a109bc933f7a4ccb78a84c6c7baf15566292dc08b099",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14027,
+      "bytes": 14142,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "e73a3dd05a0da1d754338e0392d42986dc1c1aa22c26280c6b645d6df7e75ddc",
+      "sha256": "398c185df97b4d151ca1cb19d1f8092fbb17f5647e397c8086bc94cc3a0f6770",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 79913,
+      "bytes": 80874,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "a3028c674a1b5700aaa31eee7830a73e8d6102983835367498356d31d3ad2205",
+      "sha256": "156bf7180990091c3175e2e9dd0bb8beb5deaf7dcb505254818dfee9e12ed258",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114859,
+      "bytes": 114858,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "7c0171690ef278a1e1edff68853040bb7acd022347e61e2a55e3f51b19239a36",
+      "sha256": "054a00bc5aa092b05286196c2dda30b80c27fa7198f974ac00167490b7f3261f",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -369,9 +369,11 @@
       "status_code": "basic"
     },
     {
-      "evidence": "C/I adyacente (EN-20), disponibilidad por lluvia UIT (A-03, ORACULO)",
+      "evidence": "`carrier_interference_budget` C/I agregado multiinterferente S.465 con C/(N+I) y lluvia como dato (capa 79) + disponibilidad por lluvia UIT (A-03, ORACULO); caso oficial compuesto: no",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "carrier_interference_budget"
+      ],
       "req_id": "AE-TEL-004",
       "status": "PARCIAL",
       "status_code": "partial"
