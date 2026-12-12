@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasas central y de margen en el globo (167ª capa)
+
+- Tasas del ángulo central GS y del margen al horizonte por diferencia finita en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 440 tareas (166ª capa)
 
 - El óptimo exacto con deadlines sube de 420 a 440 tareas con las cotas/memoización vigentes (estructurado de 440 en 97021 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
