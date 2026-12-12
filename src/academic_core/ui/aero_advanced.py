@@ -2355,6 +2355,35 @@ def _horizon_margin_rate_deg_s(station_unit, track_units, radii_m,
         return None
     return (m1 - m0) / sample_step_s
 
+
+
+def _station_horizontal_distance_km(station_unit, u, radius_m,
+                                    earth_radius_m=6371000.0):
+    """Distancia horizontal (km) estación-cabeza: norma de las
+    componentes norte/este del vector alcance (0 en el cenit);
+    None con la estación en un polo (norte indefinido)."""
+    s = station_unit
+    nz = tuple((1.0 if i == 2 else 0.0) - s[2] * s[i] for i in range(3))
+    nn = math.sqrt(sum(v * v for v in nz))
+    if nn <= 1e-12:
+        return None
+    north = tuple(v / nn for v in nz)
+    east = (north[1] * s[2] - north[2] * s[1],
+            north[2] * s[0] - north[0] * s[2],
+            north[0] * s[1] - north[1] * s[0])
+    rng = tuple(u[i] * radius_m - s[i] * earth_radius_m for i in range(3))
+    rn = sum(rng[i] * north[i] for i in range(3))
+    re_ = sum(rng[i] * east[i] for i in range(3))
+    return math.hypot(rn, re_) / 1000.0
+
+
+def _station_zenith_angle_deg(station_unit, u, radius_m,
+                              earth_radius_m=6371000.0):
+    """Ángulo cenital (grados) de la cabeza desde la estación:
+    90° − elevación."""
+    return 90.0 - _elevation_deg(station_unit, u, radius_m,
+                                 earth_radius_m)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2870,6 +2899,12 @@ class _GlobeWidget(QWidget):
             _hmr = _horizon_margin_rate_deg_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _hmr is not None:
                 _summary = _summary + (f"Tasa margen hor.: {_hmr:+.4f} °/s",)
+            if self.track_points and self._track_radii:
+                _hdist = _station_horizontal_distance_km(self._station_unit, self.track_points[0], self._track_radii[0])
+                if _hdist is not None:
+                    _summary = _summary + (f"Dist. horiz. GS: {_hdist:.0f} km",)
+                _zang = _station_zenith_angle_deg(self._station_unit, self.track_points[0], self._track_radii[0])
+                _summary = _summary + (f"Áng. cenital GS: {_zang:.1f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
