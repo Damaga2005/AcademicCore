@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 400 tareas (162ª capa)
+
+- El óptimo exacto con deadlines sube de 380 a 400 tareas con las cotas/memoización vigentes (estructurado de 400 en 80201 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: tasa de acimut GS en el globo (161ª capa)
 
 - Tasa de acimut GS por diferencia finita (wrap, None en cenit) en el resumen del Workbench (helper puro verificado sobre sintéticos cerrados exactos incluido el cruce por el norte y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

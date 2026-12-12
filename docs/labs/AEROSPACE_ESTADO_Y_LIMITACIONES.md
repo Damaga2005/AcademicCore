@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 162 (2026-12-12): Oleada 3 — B&B exacto hasta 400 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 380 a 400 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 400 tareas (BIG+S1+S2+397 rellenos imposibles) resuelta en 80201 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 161 (2026-12-12): Oleada 0/Workbench — tasa de acimut GS (AE-UI-001)
 
 - Helper puro `_station_azimuth_rate_deg_s` (diferencia finita del acimut GS entre las dos primeras muestras, wrap a [−180,180), None si el acimut es indefinido en alguna); el resumen del globo añade la tasa de acimut con signo. Oráculos verificados: tasas cerradas exactas en sintéticos a lat=30° (lon −10°→10°: 0,111597 °/s; cruce por el norte −2°→2°: 0,023061 °/s), None sin paso válido o en el cenit, y preset ISS realista (0,3097 °/s). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
