@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 6 calibración balística (67ª capa)
+
+- `fit_ballistic_coefficient`: Gauss-Newton/LM sobre altitudes observadas con el modelo directo RK4 del motor; recupera el Bc inyectado (50) con error del 1,1 % y RMS 1,76 m bajo ruido σ=2 m desde guess 80.
+- Solver fit_ballistic en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 6 sensibilidad Monte Carlo (66ª capa)
 
 - `monte_carlo_sensitivity`: correlaciones Pearson/Spearman y regresión centrada de array/carga/SOC₀ contra SOC mínimo y descarga sobre la ops-sim; el array domina (Spearman 0,917) como predice el modelo lineal derivado a mano.
