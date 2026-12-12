@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164909,
+      "bytes": 164927,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "ab2926cd839dd61a147c6ba6be36863c9461c8e757778e91936f0fecea8c499c",
+      "sha256": "b6f9b484e6f39699c56008103d7302e4993def152c213eb072152634c0724ced",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14840,
+      "bytes": 14933,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "537c82ba2b1dced530d15aca8e11eca5327a63e99cf2e0ca05076790db07fdf7",
+      "sha256": "3f792dddd248dec23168c279e1498c0070ad8a969831734175bfff0c559b69ff",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 88327,
+      "bytes": 89056,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "9f6fe008fa0972879dedc05d8b51c588422b9cfdbffdc69ae94022a695f49725",
+      "sha256": "f7acb715e162be22c5c71819d2d95c29481e551b3273f142472ebcf5cf7dfb8e",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114858,
+      "bytes": 114860,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "c37335e72501b8c727c52bf554350208e8d0ce895fb12bdde4f412af2a0b8e28",
+      "sha256": "0580f524513ca2de83dd0227c1bbb8069e47939efc680e1f1274d485316d56e7",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -36,10 +36,10 @@
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 270441,
+      "bytes": 275954,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "417f88668a92e83a56314091a154cbc7f222d07ddc44d9db9e983c99f2eae46b",
+      "sha256": "83e69966b7956a968635dd27b3a66fe9c95f12e3e80b87538c3462204d004962",
       "source_id": "motor-orbital-avanzado"
     },
     {
@@ -322,11 +322,12 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) y placa 2D Q4 estacionaria `fem_thermal_plate_2d` (capa 84)",
+      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) y placa 2D Q4 estacionaria `fem_thermal_plate_2d` (capa 84) y transitorio `fem_thermal_plate_2d_transient` (Euler implícito, masa concentrada; capa 88)",
       "evidence_paths": [],
       "evidence_refs": [
         "thermal_node_network_*",
-        "fem_thermal_plate_2d"
+        "fem_thermal_plate_2d",
+        "fem_thermal_plate_2d_transient"
       ],
       "req_id": "AE-THM-001",
       "status": "IMPLEMENTADO (básico)",

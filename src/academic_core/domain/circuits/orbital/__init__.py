@@ -432,6 +432,8 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     fem_thermal_bar_1d,
     FemThermalPlate2dResult,
     fem_thermal_plate_2d,
+    FemThermalPlate2dTransientResult,
+    fem_thermal_plate_2d_transient,
 )
 from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     BoltTensionGroupResult,
@@ -691,7 +693,8 @@ __all__ = [
     "contour_wall_length_m", "RainflowCycle", "rainflow_cycles", "rainflow_miner_damage",
     "FemBeamResult", "fem_beam_analysis", "beam_max_bending_stress_pa",
     "FemTriangleResult", "fem_triangles_plane_stress", "FemQuadResult",
-    "fem_quads_plane_stress", "FemThermalResult", "fem_thermal_bar_1d", "FemThermalPlate2dResult", "fem_thermal_plate_2d",
+    "fem_quads_plane_stress", "FemThermalResult", "fem_thermal_bar_1d", "FemThermalPlate2dResult", "fem_thermal_plate_2d", "FemThermalPlate2dTransientResult",
+    "fem_thermal_plate_2d_transient",
     "FemHexResult", "fem_hex_plane", "FemThermalTransientResult",
     "fem_thermal_bar_transient", "BoltTensionGroupResult",
     "bolted_joint_tension_group", "bolt_bearing_stress_pa", "FemPlateResult",
