@@ -10,10 +10,12 @@ que consume la UI y `como_texto`).
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 from collections.abc import Callable, Iterable, Sequence
 
 from academic_core.domain.circuits.mathlab.contract import Graph, Serie
+from academic_core.domain.circuits.physics.constantes import valor as _cte
 
 
 def serie_xy(nombre: str, xs: Sequence[float], ys: Sequence[float]) -> Serie:
@@ -282,4 +284,83 @@ def informe_grafica_texto(
         lineas.append("- (ninguna declarada)")
     lineas.append("")
     return "\n".join(lineas)
+
+ELEMENTOS_PROYECTO_VALIDOS: tuple[str, ...] = (
+    "apoyo_simple", "apoyo_fijo", "polea_fija", "restriccion_lisa",
+)
+
+
+def proyecto_dcl_a_texto(
+    fuerzas: Iterable[tuple[str, float, float]], elementos: Iterable[str]
+) -> str:
+    """Serializa el proyecto DCL (fuerzas y elementos) a JSON versionado (§9.15.6)."""
+    datos = {
+        "version": 1,
+        "fuerzas": [
+            {"nombre": str(nombre), "fx": float(fx), "fy": float(fy)}
+            for nombre, fx, fy in fuerzas
+        ],
+        "elementos": [str(e) for e in elementos],
+    }
+    return json.dumps(datos, ensure_ascii=False, indent=2)
+
+
+def proyecto_dcl_desde_texto(
+    texto: str,
+) -> tuple[list[tuple[str, float, float]], list[str]]:
+    """Valida y deserializa un proyecto DCL JSON (versión 1).
+
+    Lanza ValueError con el motivo si el formato no es el declarado:
+    versión soportada, fuerzas numéricas finitas y elementos conocidos.
+    """
+    try:
+        datos = json.loads(texto)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise ValueError(f"proyecto DCL no es JSON válido: {exc}") from None
+    if not isinstance(datos, dict) or datos.get("version") != 1:
+        raise ValueError("proyecto DCL: se requiere version 1")
+    fuerzas_raw = datos.get("fuerzas")
+    elementos_raw = datos.get("elementos")
+    if not isinstance(fuerzas_raw, list) or not isinstance(elementos_raw, list):
+        raise ValueError("proyecto DCL: 'fuerzas' y 'elementos' deben ser listas")
+    fuerzas: list[tuple[str, float, float]] = []
+    for i, f in enumerate(fuerzas_raw):
+        if not isinstance(f, dict):
+            raise ValueError(f"proyecto DCL: fuerzas[{i}] debe ser un objeto")
+        try:
+            fx = float(f["fx"])
+            fy = float(f["fy"])
+            nombre = str(f["nombre"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(f"proyecto DCL: fuerzas[{i}] requiere nombre/fx/fy numéricos") from None
+        if not (math.isfinite(fx) and math.isfinite(fy)):
+            raise ValueError(f"proyecto DCL: fuerzas[{i}] no finitas")
+        fuerzas.append((nombre, fx, fy))
+    elementos: list[str] = []
+    for e in elementos_raw:
+        if e not in ELEMENTOS_PROYECTO_VALIDOS:
+            raise ValueError(
+                f"proyecto DCL: elemento desconocido {e!r} "
+                f"(válidos: {', '.join(ELEMENTOS_PROYECTO_VALIDOS)})")
+        elementos.append(str(e))
+    return fuerzas, elementos
+
+
+def campo_carga_puntual_en(
+    q_c: float, punto: tuple[float, float, float]
+) -> tuple[float, tuple[float, float, float], float]:
+    """Potencial y campo de una carga puntual en un punto (PHY-VIS-003).
+
+    Devuelve (V, (Ex,Ey,Ez), |E|) en SI. En el origen (singular) lanza
+    ValueError: la consulta de punto no inventa un valor en la carga.
+    """
+    x, y, z = (float(punto[0]), float(punto[1]), float(punto[2]))
+    r = math.sqrt(x * x + y * y + z * z)
+    if r <= 0:
+        raise ValueError("punto en la carga (singular): E y V no están definidos")
+    ke = _cte("ke_coulomb")
+    v = ke * q_c / r
+    factor = ke * q_c / (r ** 3)
+    campo = (factor * x, factor * y, factor * z)
+    return v, campo, abs(v) / r
 

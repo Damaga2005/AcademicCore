@@ -41,7 +41,7 @@ from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.lab_view import PlotView, PlotView3D
-from academic_core.domain.circuits.physics.graficas import csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, lineas_campo_carga_puntual, mallas_equipotenciales_carga
+from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_en, csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, lineas_campo_carga_puntual, mallas_equipotenciales_carga, proyecto_dcl_a_texto, proyecto_dcl_desde_texto
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -526,8 +526,14 @@ class PhysicsLabPanel(QWidget):
         self.btn_anadir_fuerza.clicked.connect(lambda: self._anadir_fuerza_dcl())
         self.btn_eliminar_fuerza = QPushButton("Eliminar fuerza seleccionada")
         self.btn_eliminar_fuerza.clicked.connect(self._eliminar_fuerza_dcl)
+        self.btn_guardar_proyecto = QPushButton("Guardar proyecto DCL")
+        self.btn_guardar_proyecto.clicked.connect(self._guardar_proyecto_dcl)
+        self.btn_cargar_proyecto = QPushButton("Cargar proyecto DCL")
+        self.btn_cargar_proyecto.clicked.connect(self._cargar_proyecto_dcl)
         fila_dcl.addWidget(self.btn_anadir_fuerza)
         fila_dcl.addWidget(self.btn_eliminar_fuerza)
+        fila_dcl.addWidget(self.btn_guardar_proyecto)
+        fila_dcl.addWidget(self.btn_cargar_proyecto)
         fila_elem = QHBoxLayout()
         fila_elem.addWidget(QLabel("Elemento:"))
         self.combo_elemento = QComboBox()
@@ -559,10 +565,26 @@ class PhysicsLabPanel(QWidget):
         self.spin_carga.setDecimals(1)
         self.spin_carga.setValue(10.0)
         self.spin_carga.valueChanged.connect(self._actualizar_campo3d)
+        self.spin_carga.valueChanged.connect(self._consultar_punto_campo)
         fila_campo.addWidget(self.spin_carga)
         fila_campo.addStretch(1)
         lay_campo.addLayout(fila_campo)
         lay_campo.addWidget(self.vista3d, 1)
+        # Selección de punto: consulta de V/E de la carga puntual en (x,y,z)
+        fila_punto = QHBoxLayout()
+        fila_punto.addWidget(QLabel("Punto (x, y, z) m:"))
+        self.spin_punto_x = QDoubleSpinBox()
+        self.spin_punto_y = QDoubleSpinBox()
+        self.spin_punto_z = QDoubleSpinBox()
+        for _spin, _valor in ((self.spin_punto_x, 3.0), (self.spin_punto_y, 0.0), (self.spin_punto_z, 0.0)):
+            _spin.setRange(-10.0, 10.0)
+            _spin.setDecimals(2)
+            _spin.setValue(_valor)
+            _spin.valueChanged.connect(self._consultar_punto_campo)
+            fila_punto.addWidget(_spin)
+        lay_campo.addLayout(fila_punto)
+        self.lbl_punto_campo = QLabel("—")
+        lay_campo.addWidget(self.lbl_punto_campo)
         self.lbl_campo_desc = QLabel("—")
         lay_campo.addWidget(self.lbl_campo_desc)
         self.pestañas_resultados.addTab(widget_campo, "Campo 3D")
@@ -578,6 +600,7 @@ class PhysicsLabPanel(QWidget):
         lay_incert.addWidget(self.lbl_incert_desc)
         self.pestañas_resultados.addTab(widget_incert, "Incertidumbre")
         self._actualizar_campo3d()
+        self._consultar_punto_campo()
         self._anadir_fuerza_dcl("Peso", 0.0, -49.0)
         self._anadir_fuerza_dcl("Normal", 0.0, 49.0)
         # Sello de verificación visual: la pill del PageHeader, sin el prefijo «Estado:»,
@@ -951,3 +974,56 @@ class PhysicsLabPanel(QWidget):
         with open(ruta, "w", encoding="utf-8") as fh:
             fh.write(self._construir_informe_html())
         return True
+    # -- Proyecto DCL JSON (§9.15.6) y consulta de punto en Campo 3D (§9.15.4) --
+    def _exportar_proyecto_dcl_a(self, ruta: str) -> bool:
+        texto = proyecto_dcl_a_texto(self._fuerzas_dcl(), list(self.lienzo_dcl.elementos))
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(texto)
+        return True
+
+    def _importar_proyecto_dcl_desde(self, ruta: str) -> bool:
+        try:
+            with open(ruta, encoding="utf-8") as fh:
+                fuerzas, elementos = proyecto_dcl_desde_texto(fh.read())
+        except (OSError, ValueError):
+            return False
+        self.tabla_dcl.setRowCount(0)
+        self.lienzo_dcl.elementos.clear()
+        self.lista_elementos.clear()
+        for nombre, fx, fy in fuerzas:
+            self._anadir_fuerza_dcl(nombre, fx, fy)
+        for tipo in elementos:
+            self.lienzo_dcl.anadir_elemento(tipo)
+            self.lista_elementos.addItem(tipo)
+        self._actualizar_dcl()
+        return True
+
+    def _guardar_proyecto_dcl(self) -> None:
+        ruta, _ = QFileDialog.getSaveFileName(
+            self, "Guardar proyecto DCL", "proyecto_dcl.json", "JSON (*.json)")
+        if ruta and self._exportar_proyecto_dcl_a(ruta):
+            self.lbl_resultante_dcl.setText(f"Proyecto DCL guardado en {ruta}")
+
+    def _cargar_proyecto_dcl(self) -> None:
+        ruta, _ = QFileDialog.getOpenFileName(
+            self, "Cargar proyecto DCL", "", "JSON (*.json)")
+        if not ruta:
+            return
+        if self._importar_proyecto_dcl_desde(ruta):
+            self.lbl_resultante_dcl.setText(f"Proyecto DCL cargado desde {ruta}")
+            self._actualizar_dcl()
+        else:
+            self.lbl_resultante_dcl.setText("Proyecto DCL no válido (sin cambios)")
+
+    def _consultar_punto_campo(self, *_args) -> None:
+        punto = (self.spin_punto_x.value(), self.spin_punto_y.value(), self.spin_punto_z.value())
+        try:
+            v, campo, modulo = campo_carga_puntual_en(self.spin_carga.value() * 1e-9, punto)
+        except ValueError:
+            self.lbl_punto_campo.setText(
+                "Punto en la carga: V y E son singulares (sin valor definible)")
+            return
+        self.lbl_punto_campo.setText(
+            f"Punto ({punto[0]:g}, {punto[1]:g}, {punto[2]:g}) m: "
+            f"V={v:.6g} V, E=({campo[0]:.6g}, {campo[1]:.6g}, {campo[2]:.6g}) V/m, "
+            f"|E|={modulo:.6g} V/m")

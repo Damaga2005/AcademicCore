@@ -1,5 +1,8 @@
 # Changelog
 
+- Visualización: proyecto DCL y consulta de punto (§9.68): guardado/carga de fuerzas y elementos del DCL en JSON versionado y validado (`graficas.proyecto_dcl_a_texto/desde_texto`, botones en la pestaña DCL) y consulta de V/E de la carga puntual en un punto (x,y,z) desde la pestaña Campo 3D (`graficas.campo_carga_puntual_en`, singular declarado en el origen). Sin operaciones nuevas (278).
+- Verificación: `test_fisica_proyecto_dcl.py` (4 tests: ida y vuelta JSON en dominio y por la UI real con resultante restaurada, formatos inválidos rechazados, V/E en (3,0,0) calculados a mano y singular en el origen) + núcleo/visualización 2/campo 3D en verde; suite de física completa sobre el árbol final: 55 ficheros, 869 tests, exit 0.
+
 - Oleada 14 — operadores escalera y distorsión centrífuga (§9.67): `operadores_escalera_armonico` (PHY-QNT-001; coeficientes √n/√(n+1), ⟨x²⟩/⟨p²⟩ y [a,a†] por rutas de escalera que regresan a |n⟩) y `niveles_moleculares_distorsion_centrifuga` (PHY-ATM-002; término −h·D_e[J(J+1)]² suministrado, ΔE por suma de cinco términos). Registro: 278 operaciones.
 - Verificación: tests nuevos (conmutador [a,a†]=1 también para n=0 con a|0⟩=0, ⟨x²⟩ con ħ literal independiente; R(0) con término centrífugo −4hD_e) + núcleo/enunciado en verde; auditoría 278/278; suite de física completa sobre el árbol final: 54 ficheros, 865 tests, exit 0.
 
