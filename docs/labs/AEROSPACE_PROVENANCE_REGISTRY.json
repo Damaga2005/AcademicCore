@@ -92,6 +92,19 @@
       "sha256": "182e80ded2e1772e30a47569a3a09ccaef812604289c4e84df3aa03a38107ba1"
     },
     {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 114860,
+          "kind": "spec",
+          "path": "docs/labs/COVERAGE_CATALOG.md",
+          "source_id": "catalogo-cobertura"
+        }
+      ],
+      "sha256": "193f0fbb265f432bef746cd5f359f1152750721f5cd9d7aa23c573b494d51983"
+    },
+    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_GATE2025.md",
@@ -135,13 +148,13 @@
       "in_repo": true,
       "matrix": [
         {
-          "bytes": 165388,
+          "bytes": 120838,
           "kind": "spec",
-          "path": "docs/labs/AEROSPACE_LAB.md",
-          "source_id": "spec-maestra"
+          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
+          "source_id": "estado-limitaciones"
         }
       ],
-      "sha256": "2a12b77a4fa8b9588a79b55ea7f1097c338da11ae99791ac8399c489ae291f76"
+      "sha256": "26a2984e7d10661d0b71fddb2c5e4eaa5216974ac01190cd5219d181f0e60cf8"
     },
     {
       "doc_occurrences": [
@@ -248,19 +261,6 @@
       "sha256": "3c56f0e09e4beaf45a3a6db8035682ee122315c6f7344693a4e82aedd82af39f"
     },
     {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 17202,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-          "source_id": "reconciliacion"
-        }
-      ],
-      "sha256": "44bcef5be5d7dc503f4a36517d2f25405bb5f0ecec170a0c644b8648a6e21a31"
-    },
-    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_GATE2022.md",
@@ -272,19 +272,6 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "44c54c53eb5c5630842e3266f7b1e50bddad8405deab0b971c7e9cbf9314ea42"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 120217,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-          "source_id": "estado-limitaciones"
-        }
-      ],
-      "sha256": "45c74254a08396c0a4432728c960a162e4325742a0ef9af3a3c5b058e04a2f43"
     },
     {
       "doc_occurrences": [
@@ -637,19 +624,6 @@
       "sha256": "8c09b2d2c120bdae33f60c2a7abff873374d54075ce0dc71060de8a5507bbe2f"
     },
     {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 114857,
-          "kind": "spec",
-          "path": "docs/labs/COVERAGE_CATALOG.md",
-          "source_id": "catalogo-cobertura"
-        }
-      ],
-      "sha256": "932777cacac9644fd07b966e5574fa1b43d8642352d5270e6ba4ab9510fdf6cd"
-    },
-    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md",
@@ -936,6 +910,19 @@
       "sha256": "c06771669161b1268352c9d1f8b5b17cdc36445fdc6dd2adf8b027b97da53b96"
     },
     {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 17261,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
+          "source_id": "reconciliacion"
+        }
+      ],
+      "sha256": "c57abf38a8b632501de4a3f37294183d497e704c8b6be4246192a9d91e7f078f"
+    },
+    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md",
@@ -1044,6 +1031,19 @@
         }
       ],
       "sha256": "d7f064cf9248e196851c37949c04e6f510d50980dd9eb2177b09576a857be401"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 165392,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_LAB.md",
+          "source_id": "spec-maestra"
+        }
+      ],
+      "sha256": "e10d23243c24e8cf067bc0c612e0c856c40d1439934eeca21685c028021b2fde"
     },
     {
       "doc_occurrences": [

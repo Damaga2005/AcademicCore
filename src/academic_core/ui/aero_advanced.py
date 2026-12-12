@@ -1873,6 +1873,22 @@ def _head_angular_momentum_km2s(track_units, radii_m, sample_step_s):
     cz = p0[0] * p1[1] - p0[1] * p1[0]
     return math.sqrt(cx * cx + cy * cy + cz * cz) / sample_step_s / 1e6
 
+
+
+def _mean_anomaly_deg(track_units, radii_m):
+    """Anomalía media de la cabeza (grados [0, 360)) desde ν por
+    muestras y e por extremos: E=atan2(√(1−e²)·sinν, e+cosν) y
+    M=E−e·sinE. None si faltan los ángulos de perigeo o los radios."""
+    pa = _perigee_angles_deg(track_units, radii_m)
+    ext = _altitude_extremes(radii_m)
+    if pa is None or ext is None:
+        return None
+    ecc = ext[2]
+    nu = math.radians(pa[1])
+    e_anom = math.atan2(math.sqrt(max(0.0, 1.0 - ecc * ecc)) * math.sin(nu),
+                        ecc + math.cos(nu))
+    return math.degrees(e_anom - ecc * math.sin(e_anom)) % 360.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2280,6 +2296,11 @@ class _GlobeWidget(QWidget):
             _hmom = _head_angular_momentum_km2s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _hmom is not None:
                 _summary = _summary + (f"h cabeza: {_hmom:.0f} km²/s",)
+            if _ext is not None and _ext[2] >= 0.01:
+                _ma = _mean_anomaly_deg(self.track_points,
+                                        self._track_radii)
+                if _ma is not None:
+                    _summary = _summary + (f"Anomalía media: {_ma:.0f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
