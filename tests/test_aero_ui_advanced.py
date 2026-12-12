@@ -377,6 +377,14 @@ def test_globe_estacion_visible(panel):
     assert not w._station_visible()
     assert w._station_segment(180.0, 180.0, 150.0) is None
 
+def test_panel_contact_opt(panel):
+    panel.select_solver("contact_opt")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.order == ("S1", "S2", "BIG")
+    done = {tid for tid, fin in r.schedule.completion_times if fin is not None}
+    assert done == {"S1", "S2"}
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -1337,6 +1337,44 @@ def contact_schedule(*, windows: tuple, tasks: tuple) -> ContactScheduleResult:
                                  tuple(unscheduled),
                                  sum((s.bits_transferred for s in segments), Decimal(0)))
 
+@dataclass(frozen=True)
+class ContactOptimalScheduleResult:
+    schedule: object
+    order: tuple
+    permutations_evaluated: int
+
+
+def contact_schedule_optimal(*, windows: tuple,
+                             tasks: tuple) -> ContactOptimalScheduleResult:
+    """Planificación exacta de contactos por permutaciones (AE-GND-001,
+    capa 82): busca sobre todas las órdenes de prioridad de las tareas
+    (≤ 8, si no UNSUPPORTED declarado) aplicando la misma regla de
+    relleno por ventanas de `contact_schedule` (serialización estación/
+    satélite idéntica) y elige la lexicográficamente mejor en
+    (tareas completadas, bits totales), con desempate por la tupla de
+    ids más pequeña. Óptimo exacto dentro de ese espacio de órdenes;
+    objetivos con deadlines o > 8 tareas: no."""
+    base = contact_schedule(windows=windows, tasks=tasks)
+    _ = base
+    if len(tasks) > 8:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "óptimo exacto acotado a <= 8 tareas")
+    by_id = {}
+    for task in tasks:
+        by_id[task[0]] = task
+    best = None
+    evaluated = 0
+    for perm in itertools.permutations(by_id.keys()):
+        evaluated += 1
+        sched = contact_schedule(
+            windows=windows, tasks=tuple(by_id[tid] for tid in perm))
+        completed = sum(1 for _tid, fin in sched.completion_times
+                        if fin is not None)
+        key = (completed, sched.total_bits_transferred)
+        if best is None or key > best[0] or (key == best[0] and perm < best[1]):
+            best = (key, perm, sched)
+    return ContactOptimalScheduleResult(best[2], best[1], evaluated)
+
 
 @dataclass(frozen=True)
 class DtnDelivery:

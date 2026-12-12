@@ -604,6 +604,10 @@ _SOLVERS = (
     _Solver("contact_sched", "Planificador de contactos", SC, "contact_schedule", (
         _p("windows", "Ventanas (id,estación,sat,t0,t1,rate)", "(('W1','STA','SAT1',0,100,1000),('W3','STA','SAT1',120,200,500),('W2','STB','SAT1',150,250,2000))", "", "mesh"),
         _p("tasks", "Tareas (id,sat,bits,listo)", "(('T1','SAT1',150000,0),('T2','SAT1',50000,0))", "", "mesh"))),
+    _Solver("contact_opt", "Contactos: óptimo exacto (≤8)", SC,
+            "contact_schedule_optimal", (
+        _p("windows", "Ventanas (id,estación,sat,t0,t1,rate)", "(('W1','STA','SAT',0,10,1),('W2','STA','SAT',10,20,1))", "", "mesh"),
+        _p("tasks", "Tareas (id,sat,bits,listo)", "(('BIG','SAT',15,0),('S1','SAT',10,0),('S2','SAT',10,0))", "", "mesh"))),
     _Solver("dtn_route", "DTN store-and-forward", SC, "dtn_route_bundles", (
         _p("contacts", "Contactos (id,A,B,t0,t1,rate)", "(('c1','A','B',0,100,1000),('c2','B','C',50,200,1000),('c3','A','C',0,10,1000))", "", "mesh"),
         _p("bundles", "Bundles (id,src,dst,bits,listo,ttl)", "(('B1','A','C',50000,0,1000),('B2','A','C',10000,0,1000))", "", "mesh"),
@@ -1668,7 +1672,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: planificación óptima de contactos (82ª capa)
+
+- `contact_schedule_optimal`: exacto por permutaciones ≤8 tareas sobre el relleno greedy (objetivo completadas/bits; contraejemplo BIG vs S1+S2 y fuerza bruta en instancias pequeñas verificados). Cierra el «más allá del greedy» de AE-GND-001 en ese alcance; >8/deadlines: no. Solver contact_opt en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: globo con cobertura y estación terrena (81ª capa)
 
 - El workbench dibuja huellas de horizonte en 5 puntos de la trayectoria y estación GS con LOS visible (helpers puros de geometría esférica; oráculo dot(p,u)=Re/r a 1e-16). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
