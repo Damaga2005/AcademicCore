@@ -2853,6 +2853,8 @@ EN: dict[str, str] = {
     "mensaje.dd.lectura.barra_tapa_solo_parte": "a bar covers only part of «{v}»",
     "mensaje.dd.lectura.cabecera_no_nombre_senal": "the header «{nombre}» is not a signal name",
     "mensaje.dd.lectura.cabecera_repite_nombre": "the header repeats a name",
+    "mensaje.dd.lectura.nombre_cambiado": "column «{nombre}» is not a valid variable (one letter "
+                                          "and, optionally, a number): it is called {letra}",
     "mensaje.dd.lectura.cabecera_tiene_nombrar_menos": "the header must name at least two columns",
     "mensaje.dd.lectura.caracter_no_reconocido_como": "character not recognized as Boolean notation: «{t}»",
     "mensaje.dd.lectura.codigos_no_son_codigo": "the codes of the {eje} ({v}) are not a Gray code of {n} variables",

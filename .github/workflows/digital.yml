@@ -67,7 +67,7 @@ jobs:
           make -s -C "$RUNNER_TEMP/espresso/espresso-src"
           echo "ACADEMICCORE_ESPRESSO=$RUNNER_TEMP/espresso/bin/espresso" >> "$GITHUB_ENV"
           echo "ACADEMICCORE_ESPRESSO_EJEMPLOS=$RUNNER_TEMP/espresso" >> "$GITHUB_ENV"
-          echo "ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex,tesseract,mit6004,uw369,reservado2" >> "$GITHUB_ENV"
+          echo "ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex,tesseract,mit6004,uw369,uw369q2,reservado2" >> "$GITHUB_ENV"
 
       # DL-11: OCR local (Tesseract + idioma eng), páginas de los PDF oficiales (pdftoppm) y
       # fuentes de las imágenes sintéticas; el zip oficial de MIT OCW 6.004 (2009) con su
@@ -111,6 +111,37 @@ jobs:
           done
           sha256sum -c sha256.txt
           echo "ACADEMICCORE_UW_CSE369_DIR=$RUNNER_TEMP/uw369" >> "$GITHUB_ENV"
+
+      # DL-11: tablas de verdad del Quiz 2 de UW CSE 369 (§3.9 de la matriz), no versionadas
+      - name: Download UW CSE 369 Quiz 2 PDFs (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/uw369q2" && cd "$RUNNER_TEMP/uw369q2"
+          cat > sha256.txt <<'FIN'
+            30147da6de80356ac662a069ede8192374c3edd4570202689d2b09d4cb872b6d  CSE369-Au16-Quiz2.pdf
+            f00db2448766429bd0c3daa035e7c988e5317494b82dc32e836cbe75b9a07db0  CSE369-Au20-Quiz2.pdf
+            ec1ea796d86f8857c8dd84fc8579ad64f892014f1fec4b1264611f0551e0c8c6  CSE369-Sp17-Quiz2.pdf
+            d16f1a712cbf4f0740d2cbcfa4c78ce35c3b99685a15e0c06b0bd8e0e7f3a3af  CSE369-Sp18-Quiz2.pdf
+            4b7a51abc47e907aa599f5971f895ac978fd2145d96a85e14fe969b9b15e097f  CSE369-Sp19-Quiz2.pdf
+            badd0c4289b5d19e13df7fdd72024de1438bc15f59a452d21bd48929b8604180  CSE369-Sp20-Quiz2.pdf
+            221c94d51f0491a18d7b4919901afdaba96fa5c7dc947b6862ed06eb4ca8e559  CSE369-Sp21-Quiz2.pdf
+            39bc42e1828bbc6d05c00fa68012b23ee07ab6e170c8142f43488f8d07b75597  CSE369-Sp22-Quiz2.pdf
+            3c253f0209a0545c2fdbc50ef3b30557742e465c6247f721a89c9c26e3a31086  CSE369-Sp23-Quiz2.pdf
+            8dce03fa0aa9bddcbfdd3d9e6146d9babe43ad5d5ff37caf926c8083712c72f8  CSE369-Sp24-Quiz2.pdf
+            87716759d98d610a409e22b9a4e43516a8c6045805b61448dfbbf33cbb2a89c7  CSE369-Sp26-Quiz2.pdf
+            1eb28d7834bad9d9461a91aff00a1ca277df4cb6fda0b9520c9723a8e8151919  CSE369-Wi17-Quiz2.pdf
+            9fef7e1daba7e019ec47215dc406aed4cbafc8ecdba3699822dff121b3d79611  CSE369-Wi18-Quiz2.pdf
+            9d3b52b9a7a5ef825004744f8e1a533cbc03a010328e2b86966e912847d85c35  CSE369-Wi20-Quiz2.pdf
+            8faf33d046780eb060eefd695a029c17e8ac3033632a22084a99bcad09038862  CSE369-Wi22-Quiz2.pdf
+            b36d4f6017647e6f23f5557c7a7968c184117b96e5d0706ae1243dc8aca6d3ed  CSE369-Wi23-Quiz2.pdf
+            197f04c258e39e4ab34fac139de1483747e5872d66fd63a2774ff1680b989531  CSE369-Wi24-Quiz2.pdf
+          FIN
+          for f in $(awk '{print $2}' sha256.txt); do
+            curl -fsSL --retry 4 -o "$f" "https://courses.cs.washington.edu/courses/cse369/quiz_bank/quiz2/$f"
+          done
+          sha256sum -c sha256.txt
+          echo "ACADEMICCORE_UW_CSE369_Q2_DIR=$RUNNER_TEMP/uw369q2" >> "$GITHUB_ENV"
 
       # DL-11 reservado 2 (§3.6 de la matriz): dos PDF de otras universidades, no versionados
       - name: Download DL-11 reserved set 2 (Linux)

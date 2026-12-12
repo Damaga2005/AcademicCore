@@ -33,7 +33,9 @@ lo fijó el usuario el 2026-12-12 en **80 %** (§3.7): con él, DL-11 **no se ac
 esquemas a mano no llegan). Desde el 2026-12-12, además, **18 mapas de Karnaugh de exámenes de
 UW CSE 369 con solución oficial** (§3.8), no vistos al ajustar: en la única pasada sin tocar
 nada coincidían 16 y 2 fallaban cerrados; tras dos arreglos (ajustados sobre esos 2) coinciden
-los 18; con ellos los mapas llegan al umbral (24 de 26).
+los 18; con ellos los mapas llegan al umbral (24 de 26). Y **17 tablas de verdad del Quiz 2
+de UW CSE 369** (§3.9): en la primera pasada fallaban cerradas las 17; tras ajustar sobre ellas
+(nombres de varias letras y subíndices) coinciden las 17.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -598,14 +600,18 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 22 | 20 | 90,9 % | llega |
+| expresiones y tablas impresas | 39 | 37 | 94,9 % | llega |
 | mapas de Karnaugh impresos | 26 | 24 | 92,3 % | llega |
 | esquemas de puertas impresos | 22 | 19 | 86,4 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
+| tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
 
-Resultado: DL-11: **no aceptado** con el umbral del 80 % (falta el manuscrito). Mapas = MIT
+Resultado: DL-11: **no aceptado** con el umbral del 80 % (falta el manuscrito). Expresiones y
+tablas = MIT (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9); las 17 de UW coinciden
+**solo después de ajustar sobre ellas** (en la primera pasada fallaban cerradas las 17: fila
+informativa); sin ellas la fila seguiría en 90,9 %. Mapas = MIT
 y guía (8, §3.2) + UW CSE 369 (18, §3.8); la fila informativa de mapas es la única pasada de
 los 18 de UW antes de ajustar nada (Sp26 y Wi26 fallaban cerrados): con ella sola también
 llegarían (88,9 %), pero son 18 mapas de un mismo curso. Esquemas impresos = MIT (2) +
@@ -670,6 +676,63 @@ Lo que esto NO demuestra: un solo curso y estilo de mapa (4 variables, corchetes
 recortado a mano; los 16 que coincidían sin ajustar son evidencia independiente del ajuste de
 mapas hecho antes, pero no de otros autores, fotos o manuscritos.
 
+## 3.9 Validación oficial de tablas de verdad: UW CSE 369, Quiz 2 (reservado, después ajustado)
+
+Fuente: UW CSE 369, banco de exámenes, **Quiz 2, pregunta 2.B** («Complete the circuit diagram
+below using minimal logic based on the truth table shown below»), 17 convocatorias (Wi26 no
+tiene Quiz 2 en el banco); descarga de
+`https://courses.cs.washington.edu/courses/cse369/quiz_bank/quiz2/CSE369-<conv>-Quiz2.pdf`,
+huellas SHA-256 en la prueba y en `digital.yml`. Respuesta oficial: en el `-soln.pdf`, las
+expresiones mínimas de cada salida junto a sus mapas (a mano o tecleadas; en Sp26 solo los
+lazos de los mapas, de los que se transcriben los términos). Prueba:
+`tests/test_dl11_validacion_oficial_uw_tablas.py`. El motor: `leer_tabla` sobre el recuadro
+de la tabla (página 3, o 4 en Sp26, a 200 ppp) y `digital_lab.karnaugh` sobre cada salida
+(todas las sumas de productos mínimas). La prueba transcribe el recuadro, la tabla impresa
+(nombres y columnas de salida, para comprobar la lectura) y la respuesta oficial; traduce los
+nombres de la respuesta con los `renombres` que da el motor y exige que esté entre sus
+soluciones mínimas. Una prueba sin imagen comprueba la transcripción (cada respuesta oficial
+cuadra con su tabla impresa). Tolerancia: ninguna.
+
+Tablas de 3 entradas (`PS`, `In₁`, `In₀`; en Au16 `PS₁`, `PS₀`, `In`) y 2 o 3 salidas (`NS`,
+`Out`), con X. **Primera pasada, antes de tocar nada (2026-12-12): 0 de 17; las 17 fallaban
+cerradas, ninguna en silencio** (los nombres de varias letras no valen como variable y el
+subíndice se leía «i», «j», «o», «;» o «,»). Cambios que siguieron, **hechos mirando estas
+tablas** (lo que coincide ahora no es evidencia independiente): (1) dominio, `leer_tabla`: un
+nombre de columna que no vale como variable (`PS`, `In1`, `Out`) se cambia por la primera
+letra libre, con aviso (sale para revisar) y la lista `renombres`; (2) visión,
+`V.subindice`: un nombre con subíndice se lee aparte (el subíndice, solo con cifras), si el
+último trozo de tinta es más bajo que las mayúsculas y baja de la línea base; (3) aplicación:
+una celda de la tabla sin cerrar se toma de su fila y su columna (Wi22: la cabecera «Out» sin
+raya a la derecha). Un error de transcripción mío (Wi23, una X leída como 1) lo destapó el
+motor y se corrigió en la prueba, no en el motor.
+
+| Conv. | Columnas impresas (000…111) | Oficial | Primera pasada | Ahora |
+|---|---|---|---|---|
+| Au16 | `NS1` `000110XX` · `NS0` `100000XX` · `Out` `000110XX` | `NS1 = PS1*In' + PS0*In`; `NS0 = PS1'*PS0'*In'`; `Out = PS1*In' + PS0*In` | falla cerrado | coincide (**ajustado**) |
+| Au20 | `NS` `101XX011` · `Out` `110XX011` | `NS = In1 + In0'`; `Out = PS'*In1' + PS*In1` | falla cerrado | coincide (**ajustado**) |
+| Sp17 | `NS` `10X100X1` · `Out` `11X110X0` | `NS = In1 + In0'*PS'`; `Out = PS' + In0'` | falla cerrado | coincide (**ajustado**) |
+| Sp18 | `NS` `0X011X01` · `Out` `0X100X00` | `NS = In0 + PS*In1'`; `Out = PS'*In1*In0'` | falla cerrado | coincide (**ajustado**) |
+| Sp19 | `NS` `X111X010` · `Out` `X000X001` | `NS = PS' + In0'`; `Out = PS*In1*In0` | falla cerrado | coincide (**ajustado**) |
+| Sp20 | `NS` `0X0111X0` · `Out` `X001X000` | `NS = PS*In1' + PS'*In0`; `Out = PS'*In1*In0` | falla cerrado | coincide (**ajustado**) |
+| Sp21 | `NS` `011X011X` · `Out` `100X100X` | `NS = In1 + In0`; `Out = In1'*In0'` | falla cerrado | coincide (**ajustado**) |
+| Sp22 | `NS` `10100101` · `Out` `X010X0X0` | `NS = PS'*In0' + PS*In0`; `Out = In0'` | falla cerrado | coincide (**ajustado**) |
+| Sp23 | `NS` `0X001X10` · `Out` `1X000X01` | `NS = PS*In0'`; `Out = PS'*In1' + PS*In0` | falla cerrado | coincide (**ajustado**) |
+| Sp24 | `NS` `10X0X110` · `Out` `01X0X000` | `NS = In0' + PS*In1'`; `Out = PS'*In1'*In0` | falla cerrado | coincide (**ajustado**) |
+| Sp26 | `NS` `11110011` · `Out` `01011010` | `NS = PS' + In1`; `Out = PS'*In0 + PS*In0'` | falla cerrado | coincide (**ajustado**) |
+| Wi17 | `NS` `010X011X` · `Out` `110X110X` | `NS = In0 + PS*In1`; `Out = In1'` | falla cerrado | coincide (**ajustado**) |
+| Wi18 | `NS` `X010X010` · `Out` `X001X111` | `NS = In0'`; `Out = PS + In1*In0` | falla cerrado | coincide (**ajustado**) |
+| Wi20 | `NS` `010X101X` · `Out` `010X111X` | `NS = PS*In0' + PS'*In0`; `Out = PS + In0` | falla cerrado | coincide (**ajustado**) |
+| Wi22 | `NS` `101XX011` · `Out` `110XX011` | `NS = In1 + In0'`; `Out = PS'*In1' + PS*In1` | falla cerrado | coincide (**ajustado**) |
+| Wi23 | `NS` `01001XX1` · `Out` `0X0101XX` | `NS = PS + In1'*In0`; `Out = In0` | falla cerrado | coincide (**ajustado**) |
+| Wi24 | `NS` `X111X010` · `Out` `X00XX101` | `NS = PS' + In0'`; `Out = PS*In0` | falla cerrado | coincide (**ajustado**) |
+
+Recuento: **en el alcance 17; coinciden 17, todas ajustadas; discrepan 0; sin soporte 0**.
+
+Lo que esto NO demuestra: un solo curso y estilo de tabla (rejilla completa, 3 entradas), a
+200 ppp y recortadas a mano; la regla del subíndice está medida solo en estas cabeceras (dos
+tipos de letra); un subíndice que no baje de la línea base se lee como antes (falla cerrado o
+sale como letra, para revisar, porque el nombre de varias letras siempre sale con aviso).
+
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Esquemas** desde imagen (cortes 5 y 6): símbolos IEC 60617 en rectángulos con el texto
@@ -694,6 +757,9 @@ mapas hecho antes, pero no de otros autores, fotos o manuscritos.
   con confianza alta (p. ej. «out1» → «outl») sale sin marca; el nombre lo revisa la
   persona. La burbuja por tamaño supone el estilo de esta app (punto de pin a la salida).
   Diagramas de estados y cronogramas (§13.6): **sin empezar**.
+- **Tablas de verdad con nombres de varias letras o con subíndice** (`PS`, `In₁`): 17 tablas
+  oficiales de UW CSE 369 (§3.9), todas usadas para ajustar (0 de 17 sin ajustar); siempre
+  salen para revisar, con los nombres cambiados por letras.
 - **Mapas de Karnaugh** (corte 4): solo impresos, con las celdas recuadradas, 2–4 variables
   de una letra y rotulados de una de las tres formas de §2. **No** se leen las agrupaciones
   (lazos) dibujadas como respuesta. Lazos **de colores** encima de las celdas: se quitan

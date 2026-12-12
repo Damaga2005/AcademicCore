@@ -144,7 +144,7 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     """Imagen de una tabla de verdad (cabecera + filas)."""
     V.exigir()
     gris = V.cargar(datos)
-    rejilla = V.celdas(gris)
+    rejilla = _huecos_de_tabla(V.celdas(gris))
     if cancelacion is not None:
         cancelacion.comprobar()
     if len(rejilla) < 3 or len(rejilla[0]) < 2:
@@ -162,6 +162,13 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                              _sha(datos), elementos=elems)
     _tramo(cancelacion, 15, 95)
     textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
+    # cabecera con subíndices (``In₁``, ``PS₀``): el OCR de la celda entera lee la cifra
+    # pequeña como «i», «j», «o», «;» o «,»; se lee aparte, solo con cifras
+    for k, caja in enumerate(rejilla[0]):
+        if caja is not None:
+            sub = V.subindice(gris, caja, cancelacion=cancelacion)
+            if sub is not None:
+                textos[0][k] = sub
     _tramo(cancelacion, 95, 100)
     lec = L.leer_tabla([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos], umbral=umbral)
     marcadas = set(lec.marcadas)
@@ -200,6 +207,26 @@ def _con_esquina(rejilla):
                       max(c.x1 for c in col), max(c.y1 for c in fila))
         rejilla = [[caja] + list(rejilla[0][1:])] + [list(f) for f in rejilla[1:]]
     return rejilla
+
+
+def _huecos_de_tabla(rejilla):
+    """Una celda de una tabla sin cerrar (un borde que no se dibuja; medido: la cabecera
+    «Out» de UW CSE 369 Wi22 no tiene raya a la derecha) se toma de la caja que le dejan su
+    fila y su columna, si las dos tienen otras celdas; lo que haya dentro se lee como en las
+    demás (vacía, sigue fallando cerrado en el dominio)."""
+    if len({len(f) for f in rejilla}) != 1:
+        return rejilla
+    out = [list(f) for f in rejilla]
+    for r, f in enumerate(rejilla):
+        for k, c in enumerate(f):
+            if c is not None:
+                continue
+            col = [g[k] for g in rejilla if g[k] is not None]
+            fila = [x for x in f if x is not None]
+            if len(col) >= 2 and len(fila) >= 2:
+                out[r][k] = V.Caja(min(x.x0 for x in col), min(x.y0 for x in fila),
+                                   max(x.x1 for x in col), max(x.y1 for x in fila))
+    return out
 
 
 def _rejilla_completa(rejilla) -> bool:

@@ -28,6 +28,7 @@ import test_dl11_validacion_oficial as MIT
 import test_dl11_validacion_oficial_reservado2 as R2
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
+import test_dl11_validacion_oficial_uw_tablas as UWT
 
 UMBRAL = Fraction(80, 100)
 
@@ -38,7 +39,8 @@ WELLESLEY_SIN_SOPORTE = ("problema 1", "práctica extra 1", "problema 2", "prác
 
 def _tipos() -> dict[str, tuple[int, int]]:
     """tipo → (coinciden, en el alcance)."""
-    exp = len(MIT.EXPRESIONES) + len(MIT.TABLAS)
+    exp = len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS)
+    bien_exp = (exp - len(MIT.DISCREPAN) - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE))
     mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
              + len(UWK.MAPAS))
     bien_mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
@@ -48,7 +50,7 @@ def _tipos() -> dict[str, tuple[int, int]]:
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
                      + sum(v == "coincide" for v in R2.ESTADO.values()))
     return {
-        "expresiones y tablas impresas": (exp - len(MIT.DISCREPAN), exp),
+        "expresiones y tablas impresas": (bien_exp, exp),
         "mapas de Karnaugh impresos": (bien_mapas, mapas),
         "esquemas de puertas impresos": (bien_impresos, impresos),
         "esquemas a mano fotografiados": (0, len(WELLESLEY_SIN_SOPORTE)),
@@ -103,6 +105,10 @@ def test_matriz_dice_lo_mismo():
         assert f"| {tipo} | {total} | {bien} | {_pct(bien, total)} % | {veredicto} |" in sec, tipo
     b, t = _sin_ajustar()
     assert f"| esquemas impresos sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |" in sec
+    t = len(UWT.TABLAS)
+    b = UWT.PRIMERA_PASADA_COINCIDEN
+    assert (f"| tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | {t} | "
+            f"{b} | {_pct(b, t)} % |") in sec
     b, t = _mapas_primera_pasada()
     assert (f"| mapas UW CSE 369, primera pasada sin ajustar (informativo) | {t} | {b} | "
             f"{_pct(b, t)} % |") in sec

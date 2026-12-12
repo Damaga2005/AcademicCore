@@ -211,6 +211,10 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   oficial y 2 fallaron con el motivo; después de arreglarlo, los 18 la dan. De los 8 mapas de
   MIT 6.004 y su guía, 6 coinciden y 2 discrepan con la respuesta oficial (`DIGITAL_DL11_MATRIX.md`
   §3.2, §3.8);
+- tablas de verdad con nombres de varias letras o con subíndice (`PS`, `In₁`): los nombres se
+  cambian por letras (te lo dice el aviso) y la tabla sale para revisar; en 17 tablas de
+  exámenes resueltos de UW CSE 369, la primera vez no se leyó ninguna (fallaron con el motivo);
+  ajustada la lectura con ellas, las 17 dan la respuesta oficial (`DIGITAL_DL11_MATRIX.md` §3.9);
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien

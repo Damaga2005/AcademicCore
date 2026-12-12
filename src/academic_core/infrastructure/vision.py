@@ -749,6 +749,53 @@ def _columnas_de_tinta(binaria) -> list[tuple[int, int]]:
     return [(a, b) for a, b in tramos]
 
 
+def subindice(gris, caja: Caja, *, cancelacion: Cancelacion | None = None,
+              margen: int = 2) -> tuple[str, float] | None:
+    """Nombre con subíndice numérico (``In₁``, ``PS₀``) en una celda: ``("In1", conf)``.
+
+    El subíndice es el último trozo de tinta, a la derecha de los demás, más bajo que las
+    mayúsculas (como mucho 3/4 de su alto), con la parte de arriba por debajo de ellas y que
+    **baja de la línea base** (medido en las tablas de UW CSE 369: 1–3 px a 200 ppp; una «n»
+    o una «t» final se apoyan en la línea base y no cuentan). El nombre se lee solo con letras
+    y cifras y el subíndice solo con cifras; si alguno no se lee, ``None``. Sin subíndice,
+    ``None``."""
+    _cv2, np = _cv()
+    x0, y0 = caja.x0 + margen, caja.y0 + margen
+    x1, y1 = max(caja.x1 - margen, x0 + 1), max(caja.y1 - margen, y0 + 1)
+    rec = gris[y0:y1, x0:x1]
+    cs = sorted(componentes(tinta(rec)), key=lambda c: c.x0)
+    if len(cs) < 2:
+        return None
+    alto = max(c.alto for c in cs)
+    resto, sub = cs[:-1], cs[-1]
+    base = max(c.y1 for c in resto if 5 * c.alto >= 4 * alto) if any(
+        5 * c.alto >= 4 * alto for c in resto) else None
+    arriba = min(c.y0 for c in resto)
+    if (base is None or 4 * sub.alto > 3 * alto or sub.y1 <= base
+            or 10 * (sub.y0 - arriba) < 3 * alto or sub.x0 < max(c.x1 for c in resto) - 1):
+        return None
+    m = np.full_like(rec, 255)
+    for c in resto:
+        trozo = rec[c.y0:c.y1, c.x0:c.x1]
+        m[c.y0:c.y1, c.x0:c.x1] = np.minimum(m[c.y0:c.y1, c.x0:c.x1], trozo)
+    nombre = m[:, :max(c.x1 for c in resto) + 1]
+    cifra = rec[:, sub.x0:sub.x1 + 1]
+    lecturas = []
+    letras = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    for img, lista, psm in ((nombre, letras, 7), (cifra, "0123456789", 10)):
+        img = np.pad(img, 20, constant_values=255)
+        img = escalar_para_ocr(img)[0]
+        ps = [p for p in palabras(img, psm=psm, lista_blanca=lista, cancelacion=cancelacion)
+              if p.texto.strip()]
+        if not ps:
+            return None
+        lecturas.append(("".join(p.texto for p in ps), min(p.confianza for p in ps)))
+    (texto, c1), (digito, c2) = lecturas
+    if not digito.isdigit() or not texto[:1].isalpha():
+        return None
+    return texto + digito, min(c1, c2)
+
+
 def texto_de_celdas(gris, rejilla: list[list[Caja | None]], *,
                     cancelacion: Cancelacion | None = None,
                     margen: int = 2) -> list[list[tuple[str, float]]]:
