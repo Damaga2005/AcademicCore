@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 142 (2026-12-12): Oleada 3 — B&B exacto hasta 200 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 180 a 200 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 200 tareas (BIG+S1+S2+197 rellenos imposibles) resuelta en 20101 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 141 (2026-12-12): Oleada 0/Workbench — periodo kepleriano (AE-UI-001)
 
 - Helper puro `_kepler_period_s` (2π√(a³/μ) con a el semieje por muestras y μ=398600,4418 km³/s², el de los presets de μ del propio panel); el resumen del globo añade el periodo kepleriano en minutos. Oráculos verificados: valor cerrado exacto a a=6771 km (5544,9 s), None sin semieje positivo o con μ≤0, y consistencia con el periodo por muestras en el preset ISS a 0,025% (5574,3 s frente a 5575,7 s). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
