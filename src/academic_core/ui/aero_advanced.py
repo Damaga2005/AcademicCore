@@ -2277,6 +2277,24 @@ def _argument_of_latitude_rate_deg_s(track_units, sample_step_s):
     d = (u_of(track_units[1]) - u_of(track_units[0]) + 540.0) % 360.0 - 180.0
     return d / sample_step_s
 
+
+
+def _station_azimuth_rate_deg_s(station_unit, track_units, radii_m,
+                                sample_step_s):
+    """Tasa de acimut GS (°/s) por diferencia finita entre las dos
+    primeras muestras (wrap a [−180, 180) en la diferencia); None
+    sin dos muestras/radios, sin paso válido o con acimut
+    indefinido en alguna de las dos."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    az0 = _station_azimuth_deg(station_unit, track_units[0], radii_m[0])
+    az1 = _station_azimuth_deg(station_unit, track_units[1], radii_m[1])
+    if az0 is None or az1 is None:
+        return None
+    d = (az1 - az0 + 540.0) % 360.0 - 180.0
+    return d / sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2776,6 +2794,9 @@ class _GlobeWidget(QWidget):
             _urat = _argument_of_latitude_rate_deg_s(self.track_points, getattr(self, "_track_step_s", None))
             if _urat is not None:
                 _summary = _summary + (f"Tasa u: {_urat:.4f} °/s",)
+            _azr = _station_azimuth_rate_deg_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _azr is not None:
+                _summary = _summary + (f"Tasa acimut GS: {_azr:+.4f} °/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
