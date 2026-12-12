@@ -785,6 +785,22 @@ _SOLVERS = (
         _p("duration_s", "Duración", "10", "s"),
         _p("step_s", "Paso", "0.01", "s"),
         _p("mu_m3_s2", "μ (0 = sin gravedad)", "0", "m³/s²"))),
+    _Solver("ins_strapdown_gnss", "Strapdown+GNSS (EKF 9D)", SC,
+            "strapdown_gnss_ekf", (
+        _p("initial_position_m", "Posición inicial", "(0,0,0)", "m", "mesh"),
+        _p("initial_velocity_m_s", "Velocidad inicial", "(0,0,0)", "m/s", "mesh"),
+        _p("initial_quaternion_wxyz", "q inicial (w,x,y,z)", "(1,0,0,0)", "", "mesh"),
+        _p("gyro_true_rad_s", "Giro verdadero", "(0,0,0.5)", "rad/s", "mesh"),
+        _p("accel_true_body_m_s2", "Acel. verdadera cuerpo", "(2,0,0)", "m/s²", "mesh"),
+        _p("bias_accel_true_m_s2", "Sesgo accel verdadero", "(0.05,-0.03,0.02)", "m/s²", "mesh"),
+        _p("gyro_noise_std_rad_s", "σ gyro", "0.001", "rad/s"),
+        _p("accel_noise_std_m_s2", "σ acelerómetro", "0.02", "m/s²"),
+        _p("gnss_std_m", "σ GNSS", "0.5", "m"),
+        _p("gnss_every_steps", "Fix cada N pasos", "10", "", "int"),
+        _p("duration_s", "Duración", "60", "s"),
+        _p("step_s", "Paso", "0.1", "s"),
+        _p("mu_m3_s2", "μ (0 = sin gravedad)", "0", "m³/s²"),
+        _p("seed", "Semilla", "7", "", "int"))),
     _Solver("acm_profile_select", "ACM con perfil versionado", LP,
             "acm_select_with_profile", (
         _p("available_esno_db", "Es/N0 disponible", "10", "dB"),
@@ -2027,7 +2043,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "dtn_preemptive", "dtn_guaranteed", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ins_strapdown", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "dtn_preemptive", "dtn_guaranteed", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ins_strapdown", "ins_strapdown_gnss", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
