@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: lazo PD cerrado Decimal (91ª capa)
+
+- `attitude_closed_loop_decimal`: ley PD con saturación de rueda espejada en Decimal (acuerdo con el float <1e-12 sin ruido y <1e-3 con sesgo/ruido; error inicial 10° exacto). Cierra el lazo PD Decimal de AE-GNC-001; MEKF Decimal: no. Solver attitude_pd_decimal en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: propagación Decimal del sólido rígido (90ª capa)
 
 - `attitude_propagate_decimal`: cuaternión+−Euler en Decimal con invariantes torque-free y acuerdo 1e-9 con RK4 float independiente. Cierra el camino Decimal de AE-GNC-001 en propagación libre; el lazo cerrado sigue float. Solver attitude_decimal en la UI. Puertas sin cambios (14 + 51).
