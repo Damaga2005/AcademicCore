@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: convección/radiación en placa 2D (89ª capa)
+
+- BC nodales de convección (exacta) y radiación (Picard estacionaria / semiimplícita transitoria) en placa 2D, con balance de energía verificado y equilibrio transitorio↔estacionario. Cierra convección/radiación de AE-THM-001 en alcance nodal de cara. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: transitorio térmico 2D (88ª capa)
 
 - `fem_thermal_plate_2d_transient`: Euler implícito con masa concentrada sobre el ensamblaje Q4 compartido (equilibrio estacionario <1e-6, enfriamiento y parche verificados). Cierra el transitorio 2D de AE-THM-001; convección/radiación: no. Solver thermal_plate2d_tr en la UI. Puertas sin cambios (14 + 51).

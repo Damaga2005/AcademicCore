@@ -422,6 +422,14 @@ def test_panel_thermal_plate2d_tr(panel):
     center = float(r.temperatures_k[1][2])
     assert 350.0 < center < 380.0
 
+def test_panel_thermal_plate2d_bc(panel):
+    panel.select_solver("thermal_plate2d_bc")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None
+    center = float(r.temperatures_k[1][2])
+    assert 300.0 < center < 400.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
