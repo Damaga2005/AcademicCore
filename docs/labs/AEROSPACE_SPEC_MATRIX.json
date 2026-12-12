@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165038,
+      "bytes": 164997,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "becfd044f32062a8224744818171d9050ac2f78c6b707a33fff26af9338361b9",
+      "sha256": "aa4c203fab6ed6f4c018794b84a8a5555287ba334955dd577318f5f428ca85b3",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 15380,
+      "bytes": 15450,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "1bd877d04d1fc969188d2bb2cc6f928a59d2dc38358671cb093ba60df101ba69",
+      "sha256": "6d9b3db8b9d0a513984c8a8932d79b8a40ebac603d558155fea7735b32710311",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 94215,
+      "bytes": 95036,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "751ef7ef456dcf48baa54db86e4e600e53162ffc6ecdde2d0b1a183f42bc3e4e",
+      "sha256": "47a320ff300fd4440f07236ed2ba08b51b68ade1166e08bba5c2c8bfb7e24c09",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114851,
+      "bytes": 114857,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "2987531c81d4b722b9d637e1284c0abdc040123049652276c8a898ba53a18987",
+      "sha256": "e36d65f8536ef6a00ee3664e88a662c823268b074db1beefc1eabe5656df05d6",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -391,11 +391,12 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); dinámica temporal del lazo: no",
+      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); `optical_pat_tracking_dynamics` dinámica temporal de primer orden (capa 95); fading atmosférico: no",
       "evidence_paths": [],
       "evidence_refs": [
         "optical_pat_budget",
-        "optical_pat_fine_tracking"
+        "optical_pat_fine_tracking",
+        "optical_pat_tracking_dynamics"
       ],
       "req_id": "AE-OPT-001",
       "status": "IMPLEMENTADO (básico)",

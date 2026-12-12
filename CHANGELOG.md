@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: dinámica temporal del lazo PAT (95ª capa)
+
+- `optical_pat_tracking_dynamics`: lazo de primer orden frente a perturbaciones sinusoidales (transferencia analítica y decaimiento DC verificados). Cierra la dinámica temporal de AE-OPT-001; fading atmosférico: no. Solver pat_dynamics en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: ventanas de visibilidad en el globo (94ª capa)
 
 - Ventanas GS sobre la trayectoria SGP4 con bordes slerp refinados y arcos visibles dibujados (oráculo ψ analítico y elevación cenital verificados). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

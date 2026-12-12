@@ -37,7 +37,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-TEL-002 | Implementado y cubierto | IMPLEMENTADO | Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada |
 | AE-TEL-003 | Implementado y cubierto | IMPLEMENTADO (básico) | ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: no |
 | AE-TEL-004 | Parcial con hueco concreto | PARCIAL | C/I agregado (capa 79) + lluvia UIT (ORACULO); oficial compuesto: no |
-| AE-OPT-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo fino RSS (capa 75) |
+| AE-OPT-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo fino RSS (capa 75) y dinámica temporal (capa 95); fading atmosférico: no |
 | AE-GNSS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D traslacional (capa 76) |
 | AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico/preemptivo: no |
 | AE-GND-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); greedy (capa 57) y óptimo ≤8 (capa 82) y B&B deadlines ≤14 (capa 83) |
@@ -71,7 +71,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-ENV-001 | Coeficientes AP8/AE8 embebidos desde fuente oficial (hoy tablas suministradas por el llamante) | «coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49» |
 | AE-TEL-001 | Sin hueco funcional «: no» nombrado (incluye cadena regenerativa E2E); falta evidencia oficial E2E (EN-05 sigue pendiente) | fila AE-TEL-001 |
 | AE-TEL-003 | Resto de estándares ACM más allá de DVB-S2X (ETSI TR 102 376-2) | «resto de estándares: no» |
-| AE-OPT-001 | Dinámica temporal del lazo de tracking y fading atmosférico (hoy ganancia RSS estática como dato, capa 75) | «dinámica temporal: no» |
+| AE-OPT-001 | Fading atmosférico (hoy dinámica temporal de primer orden verificada, capa 95) | «fading: no» |
 | AE-GNSS-001 | Actitud, giroscopios e INS strapdown completo (hoy traslación 3D por ejes, capa 76) | «actitud/giroscopios: no» |
 | AE-NET-001 | QoS dinámico/preemptivo y clases de servicio con garantía de tasa (hoy prioridad estática offline con desempate por plazo) | «QoS dinámico/preemptivo: no» (capa 73) |
 | AE-GND-001 | Óptimo exacto para >14 tareas (hoy B&B ≤14 con deadlines y presupuesto de nodos, capa 83) | «óptimo acotado: ≤14» |
