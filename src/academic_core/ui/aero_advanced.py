@@ -1490,6 +1490,22 @@ def _solar_declination_deg(sun_dir):
     z = max(-1.0, min(1.0, sun_dir[2]))
     return math.degrees(math.asin(z))
 
+
+def _eclipse_intervals(flags):
+    """Intervalos (inicio, fin_exclusivo) en índices de muestra donde
+    el satélite está en sombra, desde las banderas por muestra."""
+    intervals = []
+    start = None
+    for idx, flag in enumerate(flags):
+        if flag and start is None:
+            start = idx
+        elif not flag and start is not None:
+            intervals.append((start, idx))
+            start = None
+    if start is not None:
+        intervals.append((start, len(flags)))
+    return tuple(intervals)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1505,6 +1521,7 @@ class _GlobeWidget(QWidget):
         self._last_pos = None
         self._track_radii = []
         self._station_latlon = (40.4168, -3.7038)  # Madrid (preset declarado)
+        self._track_step_s = 300.0
         self._station_unit = _latlon_to_unit(*self._station_latlon)
         try:
             from academic_core.domain.circuits.orbital.ground import sun_position
@@ -1565,6 +1582,7 @@ class _GlobeWidget(QWidget):
         if pts:
             self.track_points = pts
             self._track_radii = radii
+            self._track_step_s = None
             self._refresh_visibility()
             self._refresh_eclipse()
             self.update()
@@ -1794,12 +1812,23 @@ class _GlobeWidget(QWidget):
             self._draw_front(p, self.track_points, cx, cy, radius)
             self._draw_visible_runs(p, cx, cy, radius, color)
             self._draw_shadow_runs(p, cx, cy, radius)
+            p.setPen(QPen(QColor(color), 2))
+            for _a, _b in _eclipse_intervals(getattr(self, "_eclipse_flags", ())):
+                for _mi in (_a, _b - 1):
+                    _mr = self._rotate(self.track_points[_mi])
+                    if _mr[2] > 0:
+                        _mx, _my = cx + radius * _mr[0], cy - radius * _mr[1]
+                        p.drawLine(QPointF(_mx - 4, _my), QPointF(_mx + 4, _my))
+                        p.drawLine(QPointF(_mx, _my - 4), QPointF(_mx, _my + 4))
             p.setPen(QPen(QColor(tokens.secondary), 1))
             _summary = _pass_eclipse_summary(
                 getattr(self, "_visibility_windows", ()),
                 getattr(self, "_eclipse_flags", ()))
+            _intervals = _eclipse_intervals(getattr(self, "_eclipse_flags", ()))
+            _step_txt = f" ({_intervals[0][0] * self._track_step_s:.0f} s)" if _intervals and getattr(self, "_track_step_s", None) else ""
             _summary = _summary + (
-                f"Decl. solar: {_solar_declination_deg(self._sun_dir):.1f}°",)
+                f"Decl. solar: {_solar_declination_deg(self._sun_dir):.1f}°",
+                f"Eclipse: {len(_intervals)} intervalo(s){_step_txt}")
             for _si, _line in enumerate(_summary):
                 p.drawText(8, int(self.height()) - 8 - (len(_summary) - 1 - _si) * 14, _line)
             head = self._rotate(self.track_points[0])
