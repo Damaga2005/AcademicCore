@@ -512,10 +512,11 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                   and ro.y0 - 3 * alto <= o.y1 <= ro.y0
                   and abs((o.x0 + o.x1) - (ro.x0 + ro.x1)) <= 4 * alto]
         # el contorno del círculo, visto como trazos cortos alrededor del «x1»
-        cx, cy, radio = (ro.x0 + ro.x1) / 2, (ro.y0 + ro.y1) / 2, 2.5 * alto
+        # (en coordenadas dobladas, para seguir en enteros: radio de 2,5 veces la letra)
+        cx2, cy2 = ro.x0 + ro.x1, ro.y0 + ro.y1
         contorno = [sg for sg in segmentos
-                    if max(abs(sg.x0 - cx), abs(sg.x1 - cx)) <= radio
-                    and max(abs(sg.y0 - cy), abs(sg.y1 - cy)) <= radio]
+                    if max(abs(2 * sg.x0 - cx2), abs(2 * sg.x1 - cx2)) <= 5 * alto
+                    and max(abs(2 * sg.y0 - cy2), abs(2 * sg.y1 - cy2)) <= 5 * alto]
         if len(encima) == 1 and len(contorno) >= 3:
             o = encima[0]
             rotulos.remove(o)
