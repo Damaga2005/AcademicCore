@@ -578,7 +578,7 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ## 5. Auditoría de muestras de las calculadoras (no es certificación)
 
-> **Revisión del 2026-12-11 (vigente).** `audita_laboratorio_fisica()` devuelve 278/278 operaciones y la suite de física recogida es de 55 ficheros / 869 tests (exit 0 en local el 2026-12-11). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 22 casos: 16 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.59 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
+> **Revisión del 2026-12-11 (vigente).** `audita_laboratorio_fisica()` devuelve 278/278 operaciones y la suite de física recogida es de 56 ficheros / 873 tests (exit 0 en local el 2026-12-11). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 22 casos: 16 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.59 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
 >
 > **Revisión del 2026-12-08.** Este apartado se titulaba «Auditoría y Certificación de las 149 Calculadoras». Comprobado en el código y ejecutado hoy en local:
 >
@@ -602,7 +602,7 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
     'certifica': True
 }
 ```
-La suite de física actual —`tests/test_physics_*.py` y `tests/test_fisica_*.py` (55 ficheros, 869 tests recogidos)— se ejecutó el 2026-12-11 en local con resultado verde (código de salida 0, con 4 tests omitidos). Esta auditoría documental no ejecutó la suite completa del repositorio ni la CI; los tests contrastan los casos catalogados y no prueban la corrección general del motor.
+La suite de física actual —`tests/test_physics_*.py` y `tests/test_fisica_*.py` (56 ficheros, 873 tests recogidos)— se ejecutó el 2026-12-11 en local con resultado verde (código de salida 0, con 4 tests omitidos). Esta auditoría documental no ejecutó la suite completa del repositorio ni la CI; los tests contrastan los casos catalogados y no prueban la corrección general del motor.
 
 ---
 

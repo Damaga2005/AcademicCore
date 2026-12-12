@@ -364,3 +364,116 @@ def campo_carga_puntual_en(
     campo = (factor * x, factor * y, factor * z)
     return v, campo, abs(v) / r
 
+def potencial_cargas_en(
+    cargas: Iterable[tuple[float, tuple[float, float, float]]],
+    punto: tuple[float, float, float],
+) -> float:
+    """Potencial SI de un conjunto de cargas puntuales en un punto (PHY-VIS-003).
+
+    `cargas`: iterable de (Q_C, (x,y,z)). Lanza ValueError si el punto
+    coincide con alguna carga (singular).
+    """
+    px, py, pz = float(punto[0]), float(punto[1]), float(punto[2])
+    ke = _cte("ke_coulomb")
+    total = 0.0
+    for q_c, (cx, cy, cz) in cargas:
+        dx, dy, dz = px - float(cx), py - float(cy), pz - float(cz)
+        r = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if r <= 0:
+            raise ValueError("punto sobre una carga (singular): V no definido")
+        total += ke * float(q_c) / r
+    return total
+
+
+def campo_cargas_en(
+    cargas: Iterable[tuple[float, tuple[float, float, float]]],
+    punto: tuple[float, float, float],
+) -> tuple[float, tuple[float, float, float], float]:
+    """(V, E, |E|) de cargas puntuales en un punto, por superposición SI."""
+    px, py, pz = float(punto[0]), float(punto[1]), float(punto[2])
+    ke = _cte("ke_coulomb")
+    v_total = 0.0
+    ex = ey = ez = 0.0
+    for q_c, (cx, cy, cz) in cargas:
+        dx, dy, dz = px - float(cx), py - float(cy), pz - float(cz)
+        r2 = dx * dx + dy * dy + dz * dz
+        if r2 <= 0:
+            raise ValueError("punto sobre una carga (singular): E no definido")
+        r = math.sqrt(r2)
+        factor = ke * float(q_c) / (r2 * r)
+        ex += factor * dx
+        ey += factor * dy
+        ez += factor * dz
+        v_total += ke * float(q_c) / r
+    modulo = math.sqrt(ex * ex + ey * ey + ez * ez)
+    return v_total, (ex, ey, ez), modulo
+
+
+def _potencial_seguro(cargas, punto) -> float:
+    """Potencial para ray-casting: singularidad tratada como ±valor enorme."""
+    try:
+        return potencial_cargas_en(cargas, punto)
+    except ValueError:
+        return 1.0e30
+
+
+def isosuperficie_potencial_cargas(
+    cargas: Iterable[tuple[float, tuple[float, float, float]]],
+    v0: float,
+    centro: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    n_theta: int = 18,
+    n_phi: int = 24,
+    r_max: float = 8.0,
+    n_muestras: float = 240,
+) -> tuple[str, int, int, tuple[tuple[float, float, float], ...]]:
+    """Isosuperficie V=V0 por ray-casting desde `centro` (PHY-VIS-003).
+
+    Para cada dirección (θ,φ) de una rejilla se busca el primer cruce
+    V(r)−V0=0 barriendo r∈(0, r_max] y se refina por bisección (60
+    iteraciones). Direcciones sin cruce dan puntos NaN (la superficie no
+    existe ahí). Formato mallas de PlotView3D: (nombre, nu, nv, puntos)
+    con nv=n_phi+1 (costura duplicada). Límite declarado: primer cruce
+    desde el centro; superficies que no cortan ningún rayo no aparecen.
+    """
+    lista_cargas = [(float(q), (float(c[0]), float(c[1]), float(c[2]))) for q, c in cargas]
+    if not lista_cargas or n_theta < 2 or n_phi < 3 or r_max <= 0 or n_muestras < 8:
+        raise ValueError("isosuperficie: se requieren cargas, n_theta>=2, n_phi>=3, r_max>0")
+    cx, cy, cz = float(centro[0]), float(centro[1]), float(centro[2])
+    nv = n_phi + 1
+    puntos: list[tuple[float, float, float]] = []
+    nan = float("nan")
+    radios = [r_max * (i + 1) / n_muestras for i in range(int(n_muestras))]
+    for i in range(n_theta):
+        theta = math.pi * i / (n_theta - 1)
+        sin_t, cos_t = math.sin(theta), math.cos(theta)
+        for j in range(nv):
+            phi = 2.0 * math.pi * j / n_phi
+            ux, uy, uz = sin_t * math.cos(phi), sin_t * math.sin(phi), cos_t
+            anterior_r = 0.0
+            anterior_f = _potencial_seguro(lista_cargas, (cx, cy, cz)) - v0
+            hallado = None
+            for r in radios:
+                f = _potencial_seguro(lista_cargas, (cx + ux * r, cy + uy * r, cz + uz * r)) - v0
+                if anterior_f == 0.0:
+                    hallado = anterior_r
+                    break
+                if (anterior_f < 0 < f) or (f < 0 < anterior_f):
+                    lo, hi = anterior_r, r
+                    flo = anterior_f
+                    for _ in range(60):
+                        mid = 0.5 * (lo + hi)
+                        fm = _potencial_seguro(
+                            lista_cargas, (cx + ux * mid, cy + uy * mid, cz + uz * mid)) - v0
+                        if (flo < 0 < fm) or (fm < 0 < flo):
+                            hi = mid
+                        else:
+                            lo, flo = mid, fm
+                    hallado = 0.5 * (lo + hi)
+                    break
+                anterior_r, anterior_f = r, f
+            if hallado is None:
+                puntos.append((nan, nan, nan))
+            else:
+                puntos.append((cx + ux * hallado, cy + uy * hallado, cz + uz * hallado))
+    return (f"equipotencial V={v0:g} V", n_theta, nv, tuple(puntos))
+

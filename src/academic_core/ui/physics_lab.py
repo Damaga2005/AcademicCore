@@ -41,7 +41,7 @@ from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.lab_view import PlotView, PlotView3D
-from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_en, csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, lineas_campo_carga_puntual, mallas_equipotenciales_carga, proyecto_dcl_a_texto, proyecto_dcl_desde_texto
+from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_en, campo_cargas_en, csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, isosuperficie_potencial_cargas, lineas_campo_carga_puntual, mallas_equipotenciales_carga, proyecto_dcl_a_texto, proyecto_dcl_desde_texto
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -558,6 +558,7 @@ class PhysicsLabPanel(QWidget):
         widget_campo = QWidget()
         lay_campo = QVBoxLayout(widget_campo)
         self.vista3d = PlotView3D("Campo de carga puntual")
+        self._niveles_v: list[float] = [10.0]
         fila_campo = QHBoxLayout()
         fila_campo.addWidget(QLabel("Carga (nC):"))
         self.spin_carga = QDoubleSpinBox()
@@ -567,8 +568,37 @@ class PhysicsLabPanel(QWidget):
         self.spin_carga.valueChanged.connect(self._actualizar_campo3d)
         self.spin_carga.valueChanged.connect(self._consultar_punto_campo)
         fila_campo.addWidget(self.spin_carga)
+        self.combo_modo_campo = QComboBox()
+        self.combo_modo_campo.addItems(["Carga puntual", "Dos cargas iguales"])
+        self.combo_modo_campo.currentTextChanged.connect(self._actualizar_campo3d)
+        self.combo_modo_campo.currentTextChanged.connect(self._consultar_punto_campo)
+        fila_campo.addWidget(self.combo_modo_campo)
+        fila_campo.addWidget(QLabel("Separación (m):"))
+        self.spin_sep = QDoubleSpinBox()
+        self.spin_sep.setRange(0.1, 4.0)
+        self.spin_sep.setDecimals(2)
+        self.spin_sep.setValue(1.0)
+        self.spin_sep.valueChanged.connect(self._actualizar_campo3d)
+        self.spin_sep.valueChanged.connect(self._consultar_punto_campo)
+        fila_campo.addWidget(self.spin_sep)
+        fila_campo.addWidget(QLabel("Nivel V (V):"))
+        self.spin_nivel = QDoubleSpinBox()
+        self.spin_nivel.setRange(-2000.0, 2000.0)
+        self.spin_nivel.setDecimals(1)
+        self.spin_nivel.setValue(10.0)
+        fila_campo.addWidget(self.spin_nivel)
+        self.btn_anadir_nivel = QPushButton("Añadir nivel")
+        self.btn_anadir_nivel.clicked.connect(self._anadir_nivel)
+        self.btn_quitar_nivel = QPushButton("Quitar nivel")
+        self.btn_quitar_nivel.clicked.connect(self._quitar_nivel)
+        fila_campo.addWidget(self.btn_anadir_nivel)
+        fila_campo.addWidget(self.btn_quitar_nivel)
         fila_campo.addStretch(1)
         lay_campo.addLayout(fila_campo)
+        self.lista_niveles = QListWidget()
+        self.lista_niveles.setMaximumHeight(64)
+        self.lista_niveles.addItem("10 V")
+        lay_campo.addWidget(self.lista_niveles)
         lay_campo.addWidget(self.vista3d, 1)
         # Selección de punto: consulta de V/E de la carga puntual en (x,y,z)
         fila_punto = QHBoxLayout()
@@ -828,6 +858,20 @@ class PhysicsLabPanel(QWidget):
     # -- PHY-VIS-003: campo 3D de carga puntual --
     def _actualizar_campo3d(self, *_args) -> None:
         q_nc = self.spin_carga.value()
+        if self.combo_modo_campo.currentText() == "Dos cargas iguales":
+            sep = self.spin_sep.value()
+            cargas = [(q_nc * 1e-9, (-sep / 2.0, 0.0, 0.0)),
+                      (q_nc * 1e-9, (sep / 2.0, 0.0, 0.0))]
+            mallas = [isosuperficie_potencial_cargas(cargas, v) for v in self._niveles_v]
+            self.vista3d.set_datos([], list(mallas))
+            niveles_txt = ", ".join(f"{v:g} V" for v in self._niveles_v)
+            self.lbl_campo_desc.setText(
+                f"Dos cargas iguales de {q_nc:.6g} nC separadas {sep:.6g} m: "
+                f"equipotenciales por ray-casting (primer cruce desde el centro) "
+                f"en niveles [{niveles_txt}]. Criterio (§9.15.4): método numérico "
+                "declarado en `graficas.isosuperficie_potencial_cargas`. "
+                "Arrastra para rotar la cámara.")
+            return
         curvas = lineas_campo_carga_puntual(q_nc * 1e-9)
         mallas = mallas_equipotenciales_carga(q_nc * 1e-9)
         self.vista3d.set_datos(list(curvas), list(mallas))
@@ -1017,8 +1061,14 @@ class PhysicsLabPanel(QWidget):
 
     def _consultar_punto_campo(self, *_args) -> None:
         punto = (self.spin_punto_x.value(), self.spin_punto_y.value(), self.spin_punto_z.value())
+        q_carga = self.spin_carga.value() * 1e-9
         try:
-            v, campo, modulo = campo_carga_puntual_en(self.spin_carga.value() * 1e-9, punto)
+            if self.combo_modo_campo.currentText() == "Dos cargas iguales":
+                sep = self.spin_sep.value()
+                v, campo, modulo = campo_cargas_en(
+                    [(q_carga, (-sep / 2.0, 0.0, 0.0)), (q_carga, (sep / 2.0, 0.0, 0.0))], punto)
+            else:
+                v, campo, modulo = campo_carga_puntual_en(q_carga, punto)
         except ValueError:
             self.lbl_punto_campo.setText(
                 "Punto en la carga: V y E son singulares (sin valor definible)")
@@ -1027,3 +1077,17 @@ class PhysicsLabPanel(QWidget):
             f"Punto ({punto[0]:g}, {punto[1]:g}, {punto[2]:g}) m: "
             f"V={v:.6g} V, E=({campo[0]:.6g}, {campo[1]:.6g}, {campo[2]:.6g}) V/m, "
             f"|E|={modulo:.6g} V/m")
+    def _anadir_nivel(self) -> None:
+        nivel = self.spin_nivel.value()
+        if nivel not in self._niveles_v:
+            self._niveles_v.append(nivel)
+            self.lista_niveles.addItem(f"{nivel:g} V")
+        self._actualizar_campo3d()
+
+    def _quitar_nivel(self) -> None:
+        fila = self.lista_niveles.currentRow()
+        if fila < 0 or len(self._niveles_v) <= 1:
+            return
+        self._niveles_v.pop(fila)
+        self.lista_niveles.takeItem(fila)
+        self._actualizar_campo3d()

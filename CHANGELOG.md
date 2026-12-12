@@ -1,5 +1,8 @@
 # Changelog
 
+- Visualización 3D: isosuperficies generales y niveles por capas (§9.69): `graficas.isosuperficie_potencial_cargas` (ray-casting con bisección sobre el potencial de cargas puntuales suministradas, primer cruce declarado) y suma de potenciales/campos por superposición (`potencial_cargas_en`, `campo_cargas_en`); modo «Dos cargas iguales» en Campo 3D con separación y lista de niveles V añadibles/eliminables, y consulta de punto coherente con el modo. Sin operaciones nuevas (278).
+- Verificación: `test_fisica_isosuperficies.py` (4 tests: centro simétrico E=0 y V doble a mano, esfera analítica recuperada en toda la rejilla, |V(p)−V0|<10⁻⁴ en cada punto finito de dos cargas, UI por modos con niveles y consulta) + campo 3D/proyecto/núcleo en verde; suite de física completa sobre el árbol final: 56 ficheros, 873 tests, exit 0.
+
 - Visualización: proyecto DCL y consulta de punto (§9.68): guardado/carga de fuerzas y elementos del DCL en JSON versionado y validado (`graficas.proyecto_dcl_a_texto/desde_texto`, botones en la pestaña DCL) y consulta de V/E de la carga puntual en un punto (x,y,z) desde la pestaña Campo 3D (`graficas.campo_carga_puntual_en`, singular declarado en el origen). Sin operaciones nuevas (278).
 - Verificación: `test_fisica_proyecto_dcl.py` (4 tests: ida y vuelta JSON en dominio y por la UI real con resultante restaurada, formatos inválidos rechazados, V/E en (3,0,0) calculados a mano y singular en el origen) + núcleo/visualización 2/campo 3D en verde; suite de física completa sobre el árbol final: 55 ficheros, 869 tests, exit 0.
 
