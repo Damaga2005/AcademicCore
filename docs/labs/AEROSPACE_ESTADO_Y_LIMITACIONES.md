@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 127 (2026-12-12): Oleada 0/Workbench — rev/día y tiempo desde el perigeo (AE-UI-001)
+
+- Helpers puros `_revolutions_per_day` (86400/periodo medio) y `_time_since_perigee_s` ((M mod 360)/360·periodo, estimación con tasa angular media); el resumen del globo añade las revoluciones/día y, solo con e≥0,01, el tiempo estimado desde el último perigeo. Oráculos verificados: 8,0 rev/día exactos en el circular de 10°/300 s, identidad t=(M/360)·periodo a ν=90° y t=periodo/2 exacto a ν=180°, None sin paso, y preset ISS realista (15,496 rev/día; tiempo desde perigeo definido pero oculto por e=0,0015<0,01). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 126 (2026-12-12): Oleada 0/Workbench — anomalía media (AE-UI-001)
 
 - Helper puro `_mean_anomaly_deg` (E=atan2(√(1−e²)·sinν, e+cosν) y M=E−e·sinE desde ν por muestras y e por extremos); el resumen del globo la muestra solo con e≥0,01, junto a ω/ν. Oráculos verificados: M sintético exacto a ν=90° (67,2354°), ≡0 en el perigeo y 180° en el apogeo con e=0,2 por extremos exacto, None sin muestra válida, y preset ISS con M definida (≈11,3°, oculta en pantalla por e=0,0015<0,01). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
