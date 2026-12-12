@@ -104,7 +104,7 @@ OCR lee «4») sale con confianza 0 a propósito. Son dibujos limpios, no fotos 
 
 **Con lazos de colores encima** (2026-12-12, `test_mapas_con_lazos_de_color_sin_errores_silenciosos`):
 los mismos mapas (Liberation Serif) en color, con 1–3 elipses punteadas de colores que cruzan
-rayas y valores. 12 por estilo: códigos fuera, 0 exactos y 12 marcados (2 con la tabla bien);
+rayas y valores. 12 por estilo: códigos fuera, 0 exactos y 12 marcados (3 con la tabla bien);
 cabecera dentro, 1 exacto y 11 marcados (5 con la tabla bien); **0 silenciosos** en los dos.
 Es decir: no se equivoca sin avisar, pero con lazos encima casi nunca da el mapa entero bien
 (un punto de color sobre un «0» lo rompe, o el lazo que sale de la rejilla tapa un código). Un
