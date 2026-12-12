@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasa de anomalía verdadera en el globo (151ª capa)
+
+- Tasa de anomalía verdadera por diferencia finita con perigeo por muestras fijo (solo e≥0,01 en pantalla) en el resumen del Workbench (helper puro verificado sobre sintéticos excéntricos exactos incluido el wrap por el perigeo y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 280 tareas (150ª capa)
 
 - El óptimo exacto con deadlines sube de 260 a 280 tareas con las cotas/memoización vigentes (estructurado de 280 en 39341 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
