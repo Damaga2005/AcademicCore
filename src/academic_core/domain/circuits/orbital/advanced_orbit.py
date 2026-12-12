@@ -2935,31 +2935,56 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
     seen_edges = set()
     for entry in edge_convection_bc:
         try:
-            edge_name, h_raw, tinf_raw = entry
-        except (TypeError, ValueError):
+            _parts = tuple(entry)
+        except TypeError:
             raise _fail(ControlStatus.INVALID,
-                        "convección lateral: tupla (arista, h, Tinf)")
+                        "convección lateral: tupla (arista, h, Tinf[, h_por_segmento])")
+        if len(_parts) == 3:
+            edge_name, h_raw, tinf_raw = _parts
+            coeffs_raw = None
+        elif len(_parts) == 4:
+            edge_name, h_raw, tinf_raw, coeffs_raw = _parts
+        else:
+            raise _fail(ControlStatus.INVALID,
+                        "convección lateral: tupla (arista, h, Tinf[, h_por_segmento])")
         if edge_name in seen_edges:
             raise _fail(ControlStatus.INVALID,
                         f"arista de convección duplicada: {edge_name!r}")
         seen_edges.add(edge_name)
         h_conv = float(_nonneg(h_raw, "h lateral"))
         tinf = float(_dec(tinf_raw, "Tinf lateral"))
-        for na, nb, seg_len in _edge_segments(edge_name):
-            factor = h_conv * seg_len * thick / 6.0
+        segs_e = _edge_segments(edge_name)
+        if coeffs_raw is None:
+            coeffs_e = [h_conv] * len(segs_e)
+        else:
+            coeffs_e = [float(_nonneg(v, "h por segmento"))
+                        for v in tuple(coeffs_raw)]
+            if len(coeffs_e) != len(segs_e):
+                raise _fail(ControlStatus.INVALID,
+                            "h por segmento: una por segmento de la arista")
+        for (na, nb, seg_len), h_i in zip(segs_e, coeffs_e):
+            factor = h_i * seg_len * thick / 6.0
             stiff[na][na] += 2.0 * factor
             stiff[nb][nb] += 2.0 * factor
             stiff[na][nb] += factor
             stiff[nb][na] += factor
-            half_load = h_conv * seg_len * thick * tinf / 2.0
+            half_load = h_i * seg_len * thick * tinf / 2.0
             load[na] += half_load
             load[nb] += half_load
     for entry in edge_radiation_bc:
         try:
-            edge_name, eps_raw, tsur_raw = entry
-        except (TypeError, ValueError):
+            _parts = tuple(entry)
+        except TypeError:
             raise _fail(ControlStatus.INVALID,
-                        "radiación lateral: tupla (arista, ε, Tsur)")
+                        "radiación lateral: tupla (arista, ε, Tsur[, ε_por_segmento])")
+        if len(_parts) == 3:
+            edge_name, eps_raw, tsur_raw = _parts
+            coeffs_raw = None
+        elif len(_parts) == 4:
+            edge_name, eps_raw, tsur_raw, coeffs_raw = _parts
+        else:
+            raise _fail(ControlStatus.INVALID,
+                        "radiación lateral: tupla (arista, ε, Tsur[, ε_por_segmento])")
         if any(s[0] == edge_name for s in edge_rad_segments):
             raise _fail(ControlStatus.INVALID,
                         f"arista de radiación duplicada: {edge_name!r}")
@@ -2968,8 +2993,18 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
         if not 0.0 <= eps <= 1.0 or tsur < 0.0:
             raise _fail(ControlStatus.INVALID,
                         "radiación lateral: ε en [0,1] y Tsur >= 0")
-        for na, nb, seg_len in _edge_segments(edge_name):
-            edge_rad_segments.append((edge_name, na, nb, seg_len, eps, tsur))
+        segs_e = _edge_segments(edge_name)
+        if coeffs_raw is None:
+            coeffs_e = [eps] * len(segs_e)
+        else:
+            coeffs_e = [float(_dec(v, "emisividad por segmento"))
+                        for v in tuple(coeffs_raw)]
+            if len(coeffs_e) != len(segs_e) \
+                    or any(not 0.0 <= v <= 1.0 for v in coeffs_e):
+                raise _fail(ControlStatus.INVALID,
+                            "ε por segmento: una por segmento en [0,1]")
+        for (na, nb, seg_len), eps_i in zip(segs_e, coeffs_e):
+            edge_rad_segments.append((edge_name, na, nb, seg_len, eps_i, tsur))
     temps = [0.0] * n_nodes
     for node, val in fixed.items():
         temps[node] = val
@@ -3171,10 +3206,18 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
         radiation[nid(i, j)] = (eps, tsur, _node_area(i, j))
     for entry in edge_convection_bc:
         try:
-            edge_name, h_raw, tinf_raw = entry
-        except (TypeError, ValueError):
+            _parts = tuple(entry)
+        except TypeError:
             raise _fail(ControlStatus.INVALID,
-                        "convección lateral: tupla (arista, h, Tinf)")
+                        "convección lateral: tupla (arista, h, Tinf[, h_por_segmento])")
+        if len(_parts) == 3:
+            edge_name, h_raw, tinf_raw = _parts
+            coeffs_raw = None
+        elif len(_parts) == 4:
+            edge_name, h_raw, tinf_raw, coeffs_raw = _parts
+        else:
+            raise _fail(ControlStatus.INVALID,
+                        "convección lateral: tupla (arista, h, Tinf[, h_por_segmento])")
         h_conv = float(_nonneg(h_raw, "h lateral"))
         tinf = float(_dec(tinf_raw, "Tinf lateral"))
         if edge_name == "left":
@@ -3187,22 +3230,38 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
             segs_e = [(nid(i, ny), nid(i + 1, ny), dx) for i in range(nx)]
         else:
             raise _fail(ControlStatus.INVALID, f"arista desconocida: {edge_name!r}")
-        for na, nb, seg_len in segs_e:
-            factor_e = h_conv * seg_len * thick / 6.0
+        if coeffs_raw is None:
+            coeffs_e = [h_conv] * len(segs_e)
+        else:
+            coeffs_e = [float(_nonneg(v, "h por segmento"))
+                        for v in tuple(coeffs_raw)]
+            if len(coeffs_e) != len(segs_e):
+                raise _fail(ControlStatus.INVALID,
+                            "h por segmento: una por segmento de la arista")
+        for (na, nb, seg_len), h_i in zip(segs_e, coeffs_e):
+            factor_e = h_i * seg_len * thick / 6.0
             stiff[na][na] += 2.0 * factor_e
             stiff[nb][nb] += 2.0 * factor_e
             stiff[na][nb] += factor_e
             stiff[nb][na] += factor_e
-            half_load_e = h_conv * seg_len * thick * tinf / 2.0
+            half_load_e = h_i * seg_len * thick * tinf / 2.0
             load[na] += half_load_e
             load[nb] += half_load_e
     edge_rad_segments_t = []
     for entry in edge_radiation_bc:
         try:
-            edge_name, eps_raw, tsur_raw = entry
-        except (TypeError, ValueError):
+            _parts = tuple(entry)
+        except TypeError:
             raise _fail(ControlStatus.INVALID,
-                        "radiación lateral: tupla (arista, ε, Tsur)")
+                        "radiación lateral: tupla (arista, ε, Tsur[, ε_por_segmento])")
+        if len(_parts) == 3:
+            edge_name, eps_raw, tsur_raw = _parts
+            coeffs_raw = None
+        elif len(_parts) == 4:
+            edge_name, eps_raw, tsur_raw, coeffs_raw = _parts
+        else:
+            raise _fail(ControlStatus.INVALID,
+                        "radiación lateral: tupla (arista, ε, Tsur[, ε_por_segmento])")
         if any(s[0] == edge_name for s in edge_rad_segments_t):
             raise _fail(ControlStatus.INVALID,
                         f"arista de radiación duplicada: {edge_name!r}")
@@ -3221,8 +3280,17 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
             segs_e = [(nid(i, ny), nid(i + 1, ny), dx) for i in range(nx)]
         else:
             raise _fail(ControlStatus.INVALID, f"arista desconocida: {edge_name!r}")
-        for na, nb, seg_len in segs_e:
-            edge_rad_segments_t.append((edge_name, na, nb, seg_len, eps, tsur))
+        if coeffs_raw is None:
+            coeffs_e = [eps] * len(segs_e)
+        else:
+            coeffs_e = [float(_dec(v, "emisividad por segmento"))
+                        for v in tuple(coeffs_raw)]
+            if len(coeffs_e) != len(segs_e) \
+                    or any(not 0.0 <= v <= 1.0 for v in coeffs_e):
+                raise _fail(ControlStatus.INVALID,
+                            "ε por segmento: una por segmento en [0,1]")
+        for (na, nb, seg_len), eps_i in zip(segs_e, coeffs_e):
+            edge_rad_segments_t.append((edge_name, na, nb, seg_len, eps_i, tsur))
     mass = []
     for j in range(nyn):
         wy = dy * (0.5 if j in (0, ny) else 1.0)
