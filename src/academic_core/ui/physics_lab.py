@@ -512,6 +512,173 @@ class LienzoNivelesEnergia(QWidget):
         pintor.end()
 
 
+class LienzoRedCristalina(QWidget):
+    """Red cristalina cúbica en proyección de gabinete (§9.15.3).
+
+    Posiciones fraccionarias de la celda convencional declaradas por
+    estructura (sc/bcc/fcc/diamante); enlaces entre vecinos más próximos
+    (distancia mínima del conjunto ×1,01). Proyección: px ∝ x+0,45z,
+    py ∝ −y+0,45z (declarada, sin perspectiva).
+    """
+
+    _BASES = {
+        "sc": [(x, y, z) for x in (0.0, 1.0) for y in (0.0, 1.0) for z in (0.0, 1.0)],
+        "bcc": None,  # se construye abajo: esquinas + centro
+        "fcc": None,  # esquinas + caras
+        "diamante": None,  # fcc + fcc desplazada (1/4,1/4,1/4) sin duplicados
+    }
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.estructura = ""
+        self.atomos: list[tuple[float, float, float]] = []
+        self.enlaces: list[tuple[int, int]] = []
+        self.setMinimumSize(320, 240)
+        self.setAccessibleName("Red cristalina cúbica editable")
+        self.fijar_estructura("fcc")
+
+    @classmethod
+    def _posiciones(cls, tipo: str) -> list[tuple[float, float, float]]:
+        esquinas = [(x, y, z) for x in (0.0, 1.0) for y in (0.0, 1.0) for z in (0.0, 1.0)]
+        if tipo == "sc":
+            return esquinas
+        caras = [(0.5, 0.5, 0.0), (0.5, 0.0, 0.5), (0.0, 0.5, 0.5),
+                 (0.5, 0.5, 1.0), (0.5, 1.0, 0.5), (1.0, 0.5, 0.5)]
+        if tipo == "bcc":
+            return esquinas + [(0.5, 0.5, 0.5)]
+        fcc = esquinas + caras
+        if tipo == "fcc":
+            return fcc
+        desplazadas = [tuple((c + 0.25) % 1.0 for c in p) for p in fcc]
+        vistos: dict[tuple[float, float, float], None] = {}
+        for p in fcc + desplazadas:
+            vistos[p] = None
+        return list(vistos)
+
+    def fijar_estructura(self, tipo: str) -> None:
+        if tipo not in ("sc", "bcc", "fcc", "diamante"):
+            raise ValueError(f"estructura no soportada: {tipo!r} (sc, bcc, fcc, diamante)")
+        self.estructura = tipo
+        self.atomos = self._posiciones(tipo)
+        distancias = sorted(
+            math.dist(self.atomos[i], self.atomos[j])
+            for i in range(len(self.atomos)) for j in range(i + 1, len(self.atomos)))
+        corte = distancias[0] * 1.01 if distancias else 0.0
+        self.enlaces = [(i, j) for i in range(len(self.atomos))
+                        for j in range(i + 1, len(self.atomos))
+                        if math.dist(self.atomos[i], self.atomos[j]) <= corte]
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        from PySide6.QtGui import QColor as _QC
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        escala = min(ancho, alto) * 0.62
+        OX, OY = ancho * 0.32, alto * 0.72
+        def proy(p):
+            return (OX + (p[0] + 0.45 * p[2]) * escala / 1.45,
+                    OY + (-p[1] + 0.45 * p[2]) * escala / 1.45)
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.drawText(8, 20, f"Red {self.estructura}: {len(self.atomos)} átomos en la celda")
+        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        for i, j in self.enlaces:
+            x1, y1 = proy(self.atomos[i])
+            x2, y2 = proy(self.atomos[j])
+            pintor.drawLine(int(x1), int(y1), int(x2), int(y2))
+        orden = sorted(range(len(self.atomos)), key=lambda i: self.atomos[i][2])
+        pintor.setBrush(_QC("#4a7fb5"))
+        for i in orden:
+            x, y = proy(self.atomos[i])
+            pintor.drawEllipse(int(x) - 7, int(y) - 7, 14, 14)
+        pintor.end()
+
+
+class LienzoRayosOptica(QWidget):
+    """Diagrama de rayos de lente delgada (§9.15.3).
+
+    Datos: distancia al objeto s>0, focal f (signo: + convergente) y
+    altura del objeto, suministrados. Imagen por 1/s+1/s'=1/f; rayos:
+    paralelo→foco opuesto, central por el centro y focal→paralelo.
+    Si s=f no hay imagen (rayos de salida paralelos, declarado).
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.distancia_objeto_m = 0.30
+        self.focal_m = 0.10
+        self.altura_objeto_m = 0.04
+        self.setMinimumSize(360, 240)
+        self.setAccessibleName("Diagrama de rayos de lente delgada editable")
+
+    def fijar(self, distancia_objeto_m: float, focal_m: float, altura_objeto_m: float) -> None:
+        if not (math.isfinite(distancia_objeto_m) and distancia_objeto_m > 0):
+            raise ValueError(f"distancia_objeto_m debe ser > 0, llegó {distancia_objeto_m!r}")
+        if not (math.isfinite(focal_m) and focal_m != 0):
+            raise ValueError(f"focal_m debe ser finita y ≠ 0, llegó {focal_m!r}")
+        if not (math.isfinite(altura_objeto_m) and altura_objeto_m != 0):
+            raise ValueError(f"altura_objeto_m debe ser finita y ≠ 0, llegó {altura_objeto_m!r}")
+        self.distancia_objeto_m = float(distancia_objeto_m)
+        self.focal_m = float(focal_m)
+        self.altura_objeto_m = float(altura_objeto_m)
+        self.update()
+
+    def imagen(self) -> dict[str, float] | None:
+        s, f = self.distancia_objeto_m, self.focal_m
+        if math.isclose(s, f):
+            return None
+        s_imagen = f * s / (s - f)
+        aumento = -s_imagen / s
+        return {"distancia_imagen_m": s_imagen, "aumento": aumento,
+                "altura_imagen_m": aumento * self.altura_objeto_m}
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        img = self.imagen()
+        s, f, h_obj = self.distancia_objeto_m, self.focal_m, self.altura_objeto_m
+        xs = [-s, 0.0, abs(f), -abs(f)]
+        if img is not None:
+            xs.append(img["distancia_imagen_m"])
+        span = max(xs) - min(xs) or 1.0
+        escala = (ancho - 90) / span
+        x0 = 60 - min(xs) * escala
+        eje_y = alto * 0.62
+        def PX(x: float) -> float:
+            return x0 + x * escala
+        def PY(y: float) -> float:
+            return eje_y - y * escala
+        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.drawLine(8, int(eje_y), ancho - 8, int(eje_y))
+        # Lente en x=0: convergente (flechas) o divergente (barras)
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.drawLine(int(PX(0.0)), int(eje_y - 70), int(PX(0.0)), int(eje_y + 70))
+        if f > 0:
+            for sgn in (1, -1):
+                pintor.drawLine(int(PX(0.0)), int(eje_y + sgn * 70), int(PX(0.0)) - 6, int(eje_y + sgn * 58))
+                pintor.drawLine(int(PX(0.0)), int(eje_y + sgn * 70), int(PX(0.0)) + 6, int(eje_y + sgn * 58))
+        else:
+            for sgn in (1, -1):
+                pintor.drawLine(int(PX(0.0)) - 6, int(eje_y + sgn * 58), int(PX(0.0)), int(eje_y + sgn * 70))
+                pintor.drawLine(int(PX(0.0)) + 6, int(eje_y + sgn * 58), int(PX(0.0)), int(eje_y + sgn * 70))
+        for fx in (abs(f), -abs(f)):
+            pintor.drawText(int(PX(fx)) - 6, int(eje_y) + 14, "F")
+        # Objeto
+        pintor.drawLine(int(PX(-s)), int(PY(0.0)), int(PX(-s)), int(PY(h_obj)))
+        pintor.drawText(int(PX(-s)) - 14, int(PY(h_obj)) - 4, "objeto")
+        # Rayo central (pasa por el centro sin desviarse)
+        pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(abs(f) * 1.6)), int(PY(-h_obj * abs(f) * 1.6 / s)))
+        # Rayo paralelo -> foco opuesto (o virtual si divergente)
+        pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(0.0)), int(PY(h_obj)))
+        if img is not None:
+            h_img = img["altura_imagen_m"]
+            s_img = img["distancia_imagen_m"]
+            pintor.drawLine(int(PX(0.0)), int(PY(h_obj)), int(PX(s_img)), int(PY(h_img)))
+            pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(s_img)), int(PY(h_img)))
+            pintor.drawLine(int(PX(s_img)), int(PY(0.0)), int(PX(s_img)), int(PY(h_img)))
+            pintor.drawText(int(PX(s_img)) - 10, int(PY(h_img)) - 4, "imagen")
+        pintor.end()
+
+
 class VistaCampo3DConClic(PlotView3D):
     """PlotView3D con selección por clic (PHY-VIS-003, §9.72).
 
@@ -858,6 +1025,54 @@ class PhysicsLabPanel(QWidget):
         lay_niv.addLayout(fila_niv2)
         lay_niv.addWidget(self.lienzo_niveles, 1)
         self.pestañas_resultados.addTab(widget_niv, "Niveles")
+        # Red cristalina y rayos de lente (§9.15.3)
+        widget_cristal = QWidget()
+        lay_cristal = QVBoxLayout(widget_cristal)
+        fila_cristal = QHBoxLayout()
+        fila_cristal.addWidget(QLabel("Estructura:"))
+        self.combo_estructura_cristal = QComboBox()
+        self.combo_estructura_cristal.addItems(["sc", "bcc", "fcc", "diamante"])
+        self.combo_estructura_cristal.setCurrentText("fcc")
+        self.combo_estructura_cristal.currentTextChanged.connect(self._cambiar_estructura_cristal)
+        fila_cristal.addWidget(self.combo_estructura_cristal)
+        fila_cristal.addStretch(1)
+        self.lbl_cristal_desc = QLabel(
+            "Celda convencional cúbica; enlaces = vecinos más próximos (declarado).")
+        self.lienzo_cristal = LienzoRedCristalina()
+        lay_cristal.addLayout(fila_cristal)
+        lay_cristal.addWidget(self.lienzo_cristal, 1)
+        lay_cristal.addWidget(self.lbl_cristal_desc)
+        self.pestañas_resultados.addTab(widget_cristal, "Cristal")
+        widget_rayos = QWidget()
+        lay_rayos = QVBoxLayout(widget_rayos)
+        fila_rayos = QHBoxLayout()
+        fila_rayos.addWidget(QLabel("Distancia al objeto (m):"))
+        self.spin_dist_objeto = QDoubleSpinBox()
+        self.spin_dist_objeto.setRange(0.01, 5.0)
+        self.spin_dist_objeto.setDecimals(3)
+        self.spin_dist_objeto.setValue(0.30)
+        fila_rayos.addWidget(self.spin_dist_objeto)
+        fila_rayos.addWidget(QLabel("Focal (m, + convergente):"))
+        self.spin_focal_rayos = QDoubleSpinBox()
+        self.spin_focal_rayos.setRange(-5.0, 5.0)
+        self.spin_focal_rayos.setDecimals(3)
+        self.spin_focal_rayos.setValue(0.10)
+        fila_rayos.addWidget(self.spin_focal_rayos)
+        fila_rayos.addWidget(QLabel("Altura objeto (m):"))
+        self.spin_altura_objeto = QDoubleSpinBox()
+        self.spin_altura_objeto.setRange(0.005, 1.0)
+        self.spin_altura_objeto.setDecimals(3)
+        self.spin_altura_objeto.setValue(0.04)
+        fila_rayos.addWidget(self.spin_altura_objeto)
+        for _spin in (self.spin_dist_objeto, self.spin_focal_rayos, self.spin_altura_objeto):
+            _spin.valueChanged.connect(self._actualizar_rayos)
+        self.lienzo_rayos = LienzoRayosOptica()
+        self.lbl_rayos_imagen = QLabel("—")
+        lay_rayos.addLayout(fila_rayos)
+        lay_rayos.addWidget(self.lienzo_rayos, 1)
+        lay_rayos.addWidget(self.lbl_rayos_imagen)
+        self.pestañas_resultados.addTab(widget_rayos, "Rayos")
+        self._actualizar_rayos()
         self.lienzo_niveles.anadir_nivel(-3.4)
         self.lienzo_niveles.anadir_nivel(-1.5)
         self._sincronizar_widgets_niveles()
@@ -1394,3 +1609,24 @@ class PhysicsLabPanel(QWidget):
                 self.combo_trans_desde.currentIndex(), self.combo_trans_hasta.currentIndex())
         except ValueError:
             return  # selección inválida (p. ej. mismo nivel): sin cambios
+    # -- Diagramas §9.15.3: cristal y rayos --
+    def _cambiar_estructura_cristal(self, texto: str) -> None:
+        self.lienzo_cristal.fijar_estructura(texto)
+
+    def _actualizar_rayos(self, *_args) -> None:
+        try:
+            self.lienzo_rayos.fijar(
+                self.spin_dist_objeto.value(),
+                self.spin_focal_rayos.value(),
+                self.spin_altura_objeto.value())
+        except ValueError as exc:
+            self.lbl_rayos_imagen.setText(f"Entrada no válida: {exc}")
+            return
+        img = self.lienzo_rayos.imagen()
+        if img is None:
+            self.lbl_rayos_imagen.setText("sin imagen: s = f (rayos de salida paralelos)")
+        else:
+            self.lbl_rayos_imagen.setText(
+                f"s' = {img['distancia_imagen_m'] * 100:g} cm, "
+                f"aumento = {img['aumento']:.6g}, "
+                f"altura imagen = {img['altura_imagen_m'] * 100:g} cm")
