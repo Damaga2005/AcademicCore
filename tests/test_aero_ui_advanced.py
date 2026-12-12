@@ -1119,6 +1119,66 @@ def test_globe_rev_dia_y_tiempo_perigeo(panel):
     assert _time_since_perigee_s(w.track_points, w._track_radii,
                                  w._track_step_s) is not None
 
+def test_globe_tiempos_eventos_orbitales(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _orbit_period_s,
+        _time_since_perigee_s,
+        _time_to_descending_node_s,
+        _time_to_perigee_s,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    track = [u(math.radians(a)) for a in range(-50, 51, 10)]
+    assert _time_to_descending_node_s(track, 300.0) == pytest.approx(
+        6900.0, abs=1e-6)
+    full = [u(math.radians(a)) for a in range(180, 531, 10)]
+    per_full = _orbit_period_s(full, 300.0)
+    td = _time_to_descending_node_s(full, 300.0)
+    assert min(td, per_full - td) < 1e-3
+    sin_nodo = [u(math.radians(a)) for a in range(10, 81, 10)]
+    assert _time_to_descending_node_s(sin_nodo, 300.0) is None
+    assert _time_to_descending_node_s(track, None) is None
+    e1 = (1.0, 0.0, 0.0)
+    e2 = (0.0, math.cos(inc), math.sin(inc))
+
+    def dirang(phi_deg):
+        phi = math.radians(phi_deg)
+        return tuple(math.cos(phi) * e1[i] + math.sin(phi) * e2[i]
+                     for i in range(3))
+
+    def build(thetas):
+        tr = [dirang(30.0 + t) for t in thetas]
+        ra = [9000000.0 * (1 - 0.2 ** 2)
+              / (1 + 0.2 * math.cos(math.radians(t))) for t in thetas]
+        return tr, ra
+
+    tr180, ra180 = build(list(range(180, 361, 10))
+                         + list(range(-170, 171, 10)))
+    assert _time_to_perigee_s(tr180, ra180, 300.0) == pytest.approx(
+        _orbit_period_s(tr180, 300.0) / 2.0, rel=1e-12)
+    tr0, ra0 = build(list(range(0, 361, 10)))
+    assert _time_to_perigee_s(tr0, ra0, 300.0) < 1e-6
+    tr90, ra90 = build(list(range(90, 361, 10)) + list(range(0, 81, 10)))
+    per90 = _orbit_period_s(tr90, 300.0)
+    since90 = _time_since_perigee_s(tr90, ra90, 300.0)
+    assert _time_to_perigee_s(tr90, ra90, 300.0) == pytest.approx(
+        (per90 - since90) % per90, rel=1e-12)
+    assert _time_to_perigee_s(tr180, ra180, None) is None
+    w = _GlobeWidget()
+    per_w = _orbit_period_s(w.track_points, w._track_step_s)
+    tw = _time_to_descending_node_s(w.track_points, w._track_step_s)
+    assert tw is not None and 0.0 <= tw < per_w
+    assert _time_to_perigee_s(w.track_points, w._track_radii,
+                              w._track_step_s) is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
