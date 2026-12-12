@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164659,
+      "bytes": 164696,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "7f0f0faeffa872719529c9a79dcd03dd83b21c0a1097862b74e30c853e7d3833",
+      "sha256": "94f749f257e70df22ea520f79e67aa822c9f789a698c30f10a3f55cdf3769d12",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 13648,
+      "bytes": 13729,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "9dd053a62fc33f7e4aeab31b6d10524207e5bffe59ee4ab7afc2400ec7366132",
+      "sha256": "7b3bc5ec706adcb13fa7d777a3791eeb15d9563f4b621e77f0c801a4031e62af",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 77142,
+      "bytes": 78033,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "21cf6320ce6ac75b5dbe402db6d783dd564f3133fece66675c973cf88ba20c9e",
+      "sha256": "3530b6dd277c3495bfd8d4126276c3587afcb5957b221f42a3e885cf356e57b8",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114857,
+      "bytes": 114858,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "61fffca539db4388db0e6b6731fe0a8174958684367ed6f38136c84a2e3f50c9",
+      "sha256": "1490f65ae0358e3099d89df13c4fd4672d6f5448a585e2a99b0ed11165781a1a",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -384,10 +384,11 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D completo: no",
+      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); actitud/giroscopios: no",
       "evidence_paths": [],
       "evidence_refs": [
-        "gnss_ins_fusion"
+        "gnss_ins_fusion",
+        "gnss_ins_fusion_3d"
       ],
       "req_id": "AE-GNSS-001",
       "status": "IMPLEMENTADO (básico)",

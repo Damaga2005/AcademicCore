@@ -641,6 +641,18 @@ _SOLVERS = (
         _p("gnss_every_steps", "Fix cada N pasos", "10", "", "int"),
         _p("steps", "Pasos totales", "600", "", "int"),
         _p("dt_s", "Paso", "0.1", "s"), _p("seed", "Semilla", "7", "", "int"))),
+    _Solver("gnss_ins_3d", "Fusión GNSS/INS 3D (por ejes)", SC,
+            "gnss_ins_fusion_3d", (
+        _p("x0_m", "Posición inicial", "(0,0,0)", "m", "mesh"),
+        _p("v0_m_s", "Velocidad inicial", "(10,0,5)", "m/s", "mesh"),
+        _p("true_accel_m_s2", "Acel. verdadera", "(0.5,-0.2,0.1)", "m/s²", "mesh"),
+        _p("bias_true_m_s2", "Sesgo verdadero", "(0.05,-0.03,0.02)", "m/s²", "mesh"),
+        _p("accel_noise_std_m_s2", "σ acelerómetro", "0.02", "m/s²"),
+        _p("gnss_std_m", "σ GNSS", "0.5", "m"),
+        _p("gnss_every_steps", "Fix cada N pasos", "10", "", "int"),
+        _p("steps", "Pasos totales", "600", "", "int"),
+        _p("dt_s", "Paso", "0.1", "s"),
+        _p("seed", "Semilla", "7", "", "int"))),
     _Solver("acm_profile_select", "ACM con perfil versionado", LP,
             "acm_select_with_profile", (
         _p("available_esno_db", "Es/N0 disponible", "10", "dB"),
@@ -1557,7 +1569,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "gnss_ins", "gnss_ins_3d", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
