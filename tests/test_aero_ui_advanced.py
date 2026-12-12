@@ -1297,6 +1297,38 @@ def test_globe_velocidad_radial_transversal(panel):
                                      w._track_step_s)
     assert rvt[0] ** 2 + rvt[1] ** 2 == pytest.approx(vel * vel, rel=1e-12)
 
+def test_globe_elevacion_y_velocidad_radial_gs(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _elevation_deg,
+        _station_range_rate_km_s,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    assert _station_range_rate_km_s(
+        s, [s, s], [7000000.0, 7100000.0],
+        300.0) == pytest.approx(100000.0 / 300.0 / 1000.0, rel=1e-12)
+    track = [s, (math.cos(math.radians(10.0)),
+                 math.sin(math.radians(10.0)), 0.0)]
+    r1_esp = math.sqrt(
+        6771000.0 ** 2 + 6371000.0 ** 2
+        - 2 * 6771000.0 * 6371000.0 * math.cos(math.radians(10.0))) / 1000.0
+    assert _station_range_rate_km_s(
+        s, track, [6771000.0, 6771000.0],
+        300.0) == pytest.approx((r1_esp - 400.0) / 300.0, rel=1e-12)
+    assert _station_range_rate_km_s(s, track, [6771000.0] * 2, None) is None
+    assert _station_range_rate_km_s(s, track, [6771000.0] * 2, 0.0) is None
+    assert _station_range_rate_km_s(s, track[:1], [6771000.0], 300.0) is None
+    assert _elevation_deg(s, s, 6771000.0) == pytest.approx(90.0, abs=1e-12)
+    w = _GlobeWidget()
+    el = _elevation_deg(w._station_unit, w.track_points[0], w._track_radii[0])
+    assert -90.0 <= el <= 90.0
+    rr = _station_range_rate_km_s(w._station_unit, w.track_points,
+                                  w._track_radii, w._track_step_s)
+    assert rr is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
