@@ -31,6 +31,7 @@ import test_dl11_validacion_oficial_reservado3 as R3
 import test_dl11_validacion_oficial_reservado4 as R4
 import test_dl11_validacion_oficial_reservado5 as R5
 import test_dl11_validacion_oficial_reservado6 as R6
+import test_dl11_validacion_oficial_reservado7 as R7
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -65,23 +66,28 @@ def _tipos() -> dict[str, tuple[int, int]]:
 
     def r6_bien(t):
         return sum(1 for c in r6[t] if R6.ESTADO[c] == "coincide")
+    r7 = {t: [c[0] for c in R7.CASOS if c[4] == t] for t in "eks"}
+
+    def r7_bien(t):
+        return sum(1 for c in r7[t] if R7.ESTADO[c] == "coincide")
     exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) + len(gt["et"])
-           + len(r3["e"]) + len(r4["e"]) + len(r5["e"]) + len(r6["et"]))
+           + len(r3["e"]) + len(r4["e"]) + len(r5["e"]) + len(r6["et"]) + len(r7["e"]))
     bien_exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) - len(MIT.DISCREPAN)
                 - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE) + gt_bien("et") + r3_bien("e")
-                + r4_bien("e") + r5_bien("e") + r6_bien("et"))
+                + r4_bien("e") + r5_bien("e") + r6_bien("et") + r7_bien("e"))
     mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
              + len(UWK.MAPAS) + len(gt["k"]) + len(r3["k"]) + len(r4["k"]) + len(r5["k"])
-             + len(r6["k"]))
+             + len(r6["k"]) + len(r7["k"]))
     bien_mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
                   + len(UWK.MAPAS) - len(UWK.DISCREPAN) - len(UWK.SIN_SOPORTE) + gt_bien("k")
-                  + r3_bien("k") + r4_bien("k") + r5_bien("k") + r6_bien("k"))
+                  + r3_bien("k") + r4_bien("k") + r5_bien("k") + r6_bien("k")
+                  + r7_bien("k"))
     impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS) + len(r3["s"]) + len(r4["s"])
-                + len(r5["s"]) + len(r6["s"]))
+                + len(r5["s"]) + len(r6["s"]) + len(r7["s"]))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
                      + sum(v == "coincide" for v in R2.ESTADO.values()) + r3_bien("s")
-                     + r4_bien("s") + r5_bien("s") + r6_bien("s"))
+                     + r4_bien("s") + r5_bien("s") + r6_bien("s") + r7_bien("s"))
     return {
         "expresiones y tablas impresas": (bien_exp, exp),
         "mapas de Karnaugh impresos": (bien_mapas, mapas),
@@ -104,6 +110,7 @@ def _sin_ajustar() -> tuple[int, int]:
     assert all(c[0] in R4.AJUSTADOS for c in R4.CASOS)   # reservado 4: todo ajustado
     assert all(c[0] in R5.AJUSTADOS for c in R5.CASOS)   # reservado 5: todo ajustado
     assert all(c[0] in R6.AJUSTADOS for c in R6.CASOS)   # reservado 6: todo ajustado
+    assert all(c[0] in R7.AJUSTADOS for c in R7.CASOS)   # reservado 7: todo ajustado
     return bien, len(res) + len(R2.CASOS)
 
 
@@ -119,8 +126,8 @@ def _pct(bien: int, total: int) -> str:
 
 #: tipos que hoy no llegan al umbral (medido el 2026-12-12; los mapas llegan desde que
 #: entraron los 18 de UW CSE 369). Los esquemas impresos dejaron de llegar al entrar los 4
-#: del reservado 6 (KTH IE1204): dos llevan un multiplexor, que el lector no entiende, y otro
-#: falla cerrado (21/29 = 72,4 %)
+#: del reservado 6 (KTH IE1204); con el multiplexor 2:1 leído quedaban en 23/29 (79,3 %) y con
+#: los 13 del reservado 7 (LSU deberes 3 y KTH 2021-10-27/2022-01-17) en 29/42 (69,0 %)
 NO_LLEGAN = {"esquemas de puertas impresos", "esquemas a mano fotografiados"}
 
 
@@ -169,4 +176,7 @@ def test_matriz_dice_lo_mismo():
     t, b = len(R6.CASOS), R6.PRIMERA_PASADA_COINCIDEN
     assert (f"| reservado 6 (KTH IE1204), primera pasada sin ajustar (informativo) | {t} | {b} | "
             f"{_pct(b, t)} % |") in sec
+    t, b = len(R7.CASOS), R7.PRIMERA_PASADA_COINCIDEN
+    assert (f"| reservado 7 (Bristol COMSM1302, LSU EE 2720 deberes, KTH IE1204 2021-2022), "
+            f"primera pasada sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

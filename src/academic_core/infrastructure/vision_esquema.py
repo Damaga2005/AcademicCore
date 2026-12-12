@@ -161,9 +161,13 @@ def _redondos(b, g: int) -> list:
             continue                      # (una burbuja de negación mide menos de 4 trazos)
         if abs(w - hh) <= max(2, w // 10) and 0.68 * w * hh <= cv2.contourArea(c) <= 0.85 * w * hh:
             redondos.append(V.Caja(x, y, x + w, y + hh))
+    alto, ancho = b.shape
     for c in redondos:
         cx, cy = (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2
         r = (c.x1 - c.x0) / 2 + 1
+        if cx - r < 0 or cy - r < 0 or cx + r > ancho - 1 or cy + r > alto - 1:
+            continue                      # cortado por el borde de la imagen: no se comprueba
+            # (medido: una burbuja grande al pie del recorte, KTH 2021-10-27, daba IndexError)
         borde = [b[round(cy + r * _np.sin(t / 16 * _np.pi)), round(cx + r * _np.cos(t / 16 * _np.pi))]
                  for t in range(32)]
         if sum(int(v) for v in borde) >= 29:
@@ -479,7 +483,8 @@ def _arco(b, g: int, relleno, x0: int, y0: int) -> int | None:
         return None
     # el arco se curva como el fondo; un cable recto detrás, no (medido: una NOR con un
     # cable vertical detrás se leía XNOR)
-    if max(bordes) - min(bordes) < max(2, g) or 2 * (max(xs) - min(xs)) < max(bordes) - min(bordes):
+    # (el fondo de una OR de Logisim apenas se curva: 4 px con trazo de 5, en KTH IE1204)
+    if max(bordes) - min(bordes) < max(2, g // 2 + 1) or 2 * (max(xs) - min(xs)) < max(bordes) - min(bordes):
         return None                      # solo detrás de un fondo curvo
     return int(min(xs)) - g
 

@@ -79,6 +79,8 @@ _CUERPO = "01Xx-|"
 _PSM = (7, 13)       # lo que puede haber en el cuerpo de una tabla de verdad
 # lo que puede ser un símbolo leído uno a uno (lectura de último recurso de una expresión)
 _LETRAS = string.ascii_letters
+#: cómo pasa a la notación del lector un signo leído por su forma
+_GLIFO_LOGICO = {"∨": "|", "∧": "&"}
 _SIMBOLOS = string.ascii_letters + string.digits + "+()='"
 
 
@@ -131,6 +133,18 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     xors = [V.Caja(c.x0, c.y0, c.x1, c.y1) for c in comps if V.es_xor(img, V.Caja(c.x0, c.y0, c.x1, c.y1))]
     if xors:
         limpia = V.borrar(limpia, xors)
+    # «∨ ∧ ¬» por su forma (el OCR los lee «V», «A», «→»…: medido en Bristol COMSM1302): se
+    # borran antes del OCR y se ponen luego como «| & ¬»; la lectura queda marcada
+    logicos = []
+    for c in comps:
+        caja = V.Caja(c.x0, c.y0, c.x1, c.y1)
+        if caja not in xors:
+            sg = V.signo_logico(img, caja)
+            if sg is not None:
+                logicos.append((caja, sg))
+    if logicos:
+        limpia = V.borrar(limpia, [c for c, _sg in logicos])
+    xors_y_logicos = [(c, "⊕") for c in xors] + logicos
     lecturas = []
     terminos_leidos: list[L.LecturaExpresion] = []
     for i, psm in enumerate(_PSM):
@@ -138,9 +152,9 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
         glifos = [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, _pct(g.confianza),
                           g.palabra) for g in gl]
-        if xors:
-            glifos = sorted(glifos + [L.Glifo("⊕", c.x0, c.y0, c.x1, c.y1, 100, 0) for c in xors],
-                            key=lambda g: g.x0)
+        if xors_y_logicos:
+            glifos = sorted(glifos + [L.Glifo(_GLIFO_LOGICO.get(sg, sg), c.x0, c.y0, c.x1, c.y1, 100, 0)
+                                      for c, sg in xors_y_logicos], key=lambda g: g.x0)
         # «f(a,b,c) = Σm(…) + Σd(…)»: la forma de lista de términos va antes (los números de
         # la lista no son notación booleana y la lectura normal fallaría)
         terminos = L.leer_terminos(glifos, umbral=umbral)
@@ -176,9 +190,10 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         alto = max(altos, default=0)
         for k, ((x0, y0, x1, y1), forma) in enumerate(simbolos):
             caja = V.Caja(x0, y0, x1, y1)
-            if forma is None and any(x.x0 <= (x0 + x1) // 2 <= x.x1 and x.y0 <= (y0 + y1) // 2 <= x.y1
-                                     for x in xors):
-                t, conf = "⊕", 100.0
+            dentro = [sg for x, sg in xors_y_logicos
+                      if x.x0 <= (x0 + x1) // 2 <= x.x1 and x.y0 <= (y0 + y1) // 2 <= x.y1]
+            if forma is None and dentro:
+                t, conf = _GLIFO_LOGICO.get(dentro[0], dentro[0]), 100.0
             elif forma is None and k >= nombre_hasta and V.es_mas(limpia, caja):
                 t, conf = "+", 100.0
             elif forma is None:
@@ -208,6 +223,9 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         lecturas.append(L.leer_expresion(gl, comps2, umbral=umbral))
     _tramo(cancelacion, 90, 100)
     lec = L.elegir_lectura(lecturas)
+    if logicos:
+        signos = "".join(sorted({sg for _c, sg in logicos}))
+        lec = replace(lec, avisos=lec.avisos + (L.aviso_signos_por_forma(signos),))
     # las cajas se midieron en la imagen ampliada para el OCR: se devuelven a la original
     elems = tuple(replace(e, x0=math.floor(e.x0 / f), y0=math.floor(e.y0 / f),
                           x1=math.ceil(e.x1 / f), y1=math.ceil(e.y1 / f))

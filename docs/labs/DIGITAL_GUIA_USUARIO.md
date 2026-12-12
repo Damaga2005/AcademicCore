@@ -242,8 +242,14 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   expresión sigue mal leída, pero ya sale marcada. Con 19 casos más de KTH IE1204 sin ajustar
   salían bien 2; tras ajustar con ellos se leen 16: mapas dibujados como tabla con `AB 00` en
   cada celda de cabecera, tablas y esquemas hechos con Logisim (el nombre de cada entrada va
-  encima de su caja `x1`). Los esquemas con un **multiplexor** no se leen: el aviso lo dice
-  (§3.14). Cuenta con revisar lo leído;
+  encima de su caja `x1`). Un **multiplexor de 2 entradas** dibujado como en Logisim (un
+  trapecio con `MUX`) se lee como puertas suponiendo la entrada 0 arriba, y el aviso te pide
+  comprobar ese orden; otros multiplexores y decodificadores no se leen: el aviso lo dice
+  (§3.14). Las expresiones escritas con `∧ ∨ ¬` se leen por la forma de esos signos y siempre
+  salen marcadas; un esquema sin nombre en la salida la llama `Y` y lo avisa. Con 31 casos más
+  de otros tres cursos, sin ajustar, salían bien 5, **3 expresiones salieron mal sin marcar**
+  y una imagen hizo fallar la lectura; tras ajustar con ellos salen bien 22 (§3.15). Cuenta con
+  revisar lo leído;
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien

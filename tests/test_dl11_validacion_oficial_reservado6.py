@@ -41,8 +41,11 @@ salvo que ``ACADEMICCORE_EXIGIR_EXTERNOS`` incluya ``reservado6``. Tolerancia: n
 
 Resultado de la única pasada sin ajustar: 2 coinciden (las dos tablas de 3 variables), 0
 discrepan y 17 fallan cerradas (``SIN_AJUSTAR``). Después, a petición del usuario, el motor se
-**ajustó con estos casos** (``ESTADO``: 16 coinciden, 0 discrepan, 3 sin soporte): desde
-entonces cuentan como ajustados (``AJUSTADOS``) y no hay ninguna medida sin ajustar posterior.
+**ajustó con estos casos** (``ESTADO``: 16 coinciden, 0 discrepan, 3 sin soporte; en una
+segunda ronda, el multiplexor 2:1 de Logisim leído como puertas, el arco trasero de la XOR
+con el fondo casi recto y el círculo de salida con su texto mal leído: 18 coinciden, 1 sin
+soporte): desde entonces cuentan como ajustados (``AJUSTADOS``) y no hay ninguna medida sin
+ajustar posterior.
 
 Lo que esto NO demuestra: 19 casos de un solo curso (los mismos tipos de figura en los cuatro
 exámenes) no son una muestra representativa; miden solo estos recortes, renderizados a 150 ppp.
@@ -140,10 +143,11 @@ PRIMERA_PASADA_COINCIDEN = 2
 #: después de la primera pasada (cortaba la cuarta puerta AND: error de la transcripción)
 ESTADO = {k: "coincide" for k in SIN_AJUSTAR}
 ESTADO.update({
-    "kth-ie1204-2021-04-07-P17": "sin_soporte",    # «la entrada 2 de G14 no está conectada…»
-    "kth-ie1204-2025-01-09-P17": "sin_soporte",    # «hay un bloque «MUX»…»: no se leen
-    "kth-ie1204-2025-04-25-P17": "sin_soporte",    # ídem
+    # puertas de Logisim de 4 y 5 entradas con la barra de extensión (el lado de entrada
+    # alargado más allá del cuerpo): «la entrada 2 de G14 no está conectada…»
+    "kth-ie1204-2021-04-07-P17": "sin_soporte",
 })
+# 2025-01-09 P17 y 2025-04-25 P17 (multiplexor 2:1): segunda ronda de ajuste, ya coinciden
 #: casos usados para ajustar: ya no son evidencia independiente
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -281,7 +285,7 @@ def test_recuento_reservado6():
     sin = sum(v == "sin_soporte" for v in ESTADO.values())
     print(f"reservado 6: en el alcance {n}; coinciden {bien}; discrepan {mal} ({callada} sin "
           f"marcar); sin soporte {sin}")
-    assert (n, bien, mal, callada, sin) == (19, 16, 0, 0, 3)
+    assert (n, bien, mal, callada, sin) == (19, 18, 0, 0, 1)
     assert set(SIN_AJUSTAR) == set(ESTADO) == AJUSTADOS
     primera = list(SIN_AJUSTAR.values())
     assert (primera.count("coincide"), sum(v.startswith("discrepa") for v in primera),

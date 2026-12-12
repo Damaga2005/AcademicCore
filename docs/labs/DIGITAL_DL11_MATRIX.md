@@ -59,8 +59,13 @@ sigue equivocado pero sale marcado). Un **reservado 6** de 19 casos de KTH IE120
 exámenes con solución), buscado después y ejecutado una vez sin ajustar (§3.14): **2
 coinciden**, 0 discrepan y 17 fallan cerrados; después se ajustó con ellos (mapas con «AB 00»
 en cada celda de cabecera, tablas y pines de Logisim): hoy 16 coinciden y 3 esquemas fallan
-cerrados (2 con multiplexor). Con ellos, los **esquemas impresos** bajan a 21/29 (72,4 %) y ya
-no llegan al umbral del 80 %.
+cerrados (2 con multiplexor); en una segunda ronda (multiplexor 2:1 de Logisim leído como
+puertas) coinciden 18 y queda 1 sin soporte. Un **reservado 7** de 31 casos de tres cursos
+(Bristol COMSM1302, con la notación `∧ ∨ ¬`; deberes de LSU EE 2720; KTH 2021-2022 en otro
+estilo de dibujo), ejecutado una vez sin ajustar (§3.15): **5 coinciden**, 9 discrepan (**3 sin
+marcar**), 16 fallan cerrados y **1 excepción**; después se ajustó con ellos: 22 coinciden, 9
+sin soporte. Con ellos, los **esquemas impresos** quedan en 29/42 (69,0 %) y no llegan al
+umbral del 80 %.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -625,9 +630,9 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 94 | 82 | 87,2 % | llega |
-| mapas de Karnaugh impresos | 53 | 53 | 100,0 % | llega |
-| esquemas de puertas impresos | 29 | 21 | 72,4 % | no llega |
+| expresiones y tablas impresas | 106 | 94 | 88,7 % | llega |
+| mapas de Karnaugh impresos | 59 | 57 | 96,6 % | llega |
+| esquemas de puertas impresos | 42 | 29 | 69,0 % | no llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
@@ -637,30 +642,33 @@ la prueba falla para cambiarlo a mano.
 | reservado 4 (GT Fa12 Quiz II, Toronto 2004/2006, UCSD CSE 140), primera pasada sin ajustar (informativo) | 12 | 1 | 8,3 % |
 | reservado 5 (KFUPM COE 202, LSU EE 2720), primera pasada sin ajustar (informativo) | 12 | 2 | 16,7 % |
 | reservado 6 (KTH IE1204), primera pasada sin ajustar (informativo) | 19 | 2 | 10,5 % |
+| reservado 7 (Bristol COMSM1302, LSU EE 2720 deberes, KTH IE1204 2021-2022), primera pasada sin ajustar (informativo) | 31 | 5 | 16,1 % |
 
-Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito y, desde que
-entró el reservado 6, los **esquemas impresos** (72,4 %: dos esquemas de KTH llevan un
-multiplexor, que el lector no entiende, y otro falla cerrado). Expresiones y tablas = MIT
+Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito y los
+**esquemas impresos** (69,0 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
+13 del reservado 7, 6 coinciden y 7 siguen sin soporte). Expresiones y tablas = MIT
 (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020 (25 expresiones
 y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11) + reservado 4 (8 expresiones, §3.12: 6
 coinciden) + reservado 5 (6 expresiones, §3.13: 4 coinciden) + reservado 6 (4 tablas, §3.14:
-coinciden las 4); las de UW, GT y los reservados 3 a 6 coinciden **solo después de ajustar
+coinciden las 4) + reservado 7 (12 expresiones con `∧ ∨ ¬`, §3.15: coinciden las 12); las de
+UW, GT y los reservados 3 a 7 coinciden **solo después de ajustar
 sobre ellas** (filas informativas: su primera pasada). Mapas = MIT y guía (8, §3.2) + UW CSE
 369 (18, §3.8) + GT (6, §3.10) + reservado 3 (2, §3.11) + reservado 4 (3, §3.12) + reservado 5
-(5, §3.13) + reservado 6 (11, §3.14), todos los de GT y los reservados **ajustados**; los 2 de
+(5, §3.13) + reservado 6 (11, §3.14) + reservado 7 (6, §3.15: 4 coinciden), todos los de GT y los reservados **ajustados**; los 2 de
 la guía de 6.004 coinciden por el criterio del usuario «misma función en las celdas que
 cuentan» (§3.2); la fila informativa de mapas es la única pasada de los 18 de UW antes de
 ajustar nada. Esquemas impresos = MIT (2) + UW CSE 369 (18) + reservado 2 (2) + reservado 3
-(1) + reservado 4 (1, sin soporte) + reservado 5 (1, sin soporte) + reservado 6 (4: coincide
-1, 3 sin soporte); esquemas a mano = Wellesley (§3.5). La fila «sin ajustar» no es un tipo:
+(1) + reservado 4 (1, sin soporte) + reservado 5 (1, sin soporte) + reservado 6 (4: coinciden
+3, 1 sin soporte) + reservado 7 (13: 6 coinciden, 7 sin soporte); esquemas a mano = Wellesley (§3.5). La fila «sin ajustar» no es un tipo:
 son los esquemas impresos que **no** se usaron para ajustar el lector (reservado de UW salvo
-Sp24 y el reservado 2; los de los reservados 3 a 6 ya no, porque se ajustó con ellos); con
+Sp24 y el reservado 2; los de los reservados 3 a 7 ya no, porque se ajustó con ellos); con
 ellos solos, los esquemas impresos **tampoco** llegarían (75,0 %). Las expresiones y tablas
 de MIT también se usaron para ajustar reglas. El único **error silencioso** medido en los
 ejercicios oficiales (LSU EE 2720 P1, reservado 5: una «c» cursiva leída «E») sigue
 equivocado, pero desde el ajuste con el reservado 5 sale **marcado**. Las filas de los
-reservados 3 a 6 son las únicas medidas con casos de fuera antes de ajustar: **5 de 47**
-coincidieron en su primera pasada; ahora no queda ninguna medida sin ajustar posterior al
+reservados 3 a 7 son las únicas medidas con casos de fuera antes de ajustar: **10 de 78**
+coincidieron en su primera pasada (el reservado 7 dio además 3 lecturas equivocadas **sin
+marcar** y una excepción, ya corregidas); ahora no queda ninguna medida sin ajustar posterior al
 último ajuste.
 
 ## 3.8 Validación oficial de mapas de Karnaugh: UW CSE 369 (reservado)
@@ -1021,18 +1029,19 @@ una expresión equivalente. Tolerancia: ninguna.
 | 2021-01-12 P17 | esquema de Logisim (pines «x1») | `AD + AB` | sin soporte («x1» dos veces) | **coincide** |
 | 2021-04-07 P5 | tabla de 3 variables | POS `(A + B + C')(A' + B + C)(A' + B' + C')` | coincide | **coincide** |
 | 2021-04-07 P6 (SOP y POS) | mapa con `X` | `B'D' + ABD`; `(B + D')(A + B')(B' + D)` | sin soporte (2) | **coinciden** (2) |
-| 2021-04-07 P17 | esquema de Logisim (12 inversores, 5 AND, 1 OR) | `B'D' + BD` | sin soporte | **sin soporte** («la entrada 2 de G14 no está conectada…») |
-| 2025-01-09 P17 | esquema con un MUX | `A'B' + A'C'D' + B'D' + A'CD + ABD` | sin soporte | **sin soporte** («hay un bloque «MUX»…») |
+| 2021-04-07 P17 | esquema de Logisim (12 inversores, 5 AND, 1 OR) | `B'D' + BD` | sin soporte | **sin soporte** (puertas de 4-5 entradas con barra de extensión: «la entrada 2 de G14 no está conectada…») |
+| 2025-01-09 P17 | esquema con un MUX | `A'B' + A'C'D' + B'D' + A'CD + ABD` | sin soporte | **coincide** (segunda ronda: MUX 2:1 leído como puertas, marcado) |
 | 2025-01-09 P17 (SOP y POS) | mapa (en rojo) | esa SOP (o con `BCD`); POS de 4 términos | sin soporte (2) | **coinciden** (2) |
 | 2025-01-09 P18 (SOP y POS) | mapa (en rojo) | `B'D' + C'D' + A'BD + AB'`; `(A + B + D')(B' + C' + D)(A' + B' + D')` | sin soporte (2) | **coinciden** (2) |
 | 2025-01-09 P18 | tabla de 4 variables (Logisim) | `B'D' + C'D' + A'BD + AB'` | sin soporte («celda vacía») | **coincide** («¥» por «Y», marcado) |
-| 2025-04-25 P17 | esquema con un MUX | `A'BD + AB'D + AC'D` | sin soporte | **sin soporte** (MUX) |
+| 2025-04-25 P17 | esquema con un MUX | `A'BD + AB'D + AC'D` | sin soporte | **coincide** (segunda ronda, marcado) |
 | 2025-04-25 P17 (SOP y POS) | mapa (en rojo) | esa SOP (o con `BC'D`); `(A + B)·D·(A' + B' + C')` | sin soporte (2) | **coinciden** (2) |
 | 2025-04-25 P18 (SOP y POS) | mapa (en rojo) | `A'C' + CD + BD + AB'D'`; `(A + C' + D)(A' + B + C + D')(A' + B' + D)` | sin soporte (2) | **coinciden** (2) |
 | 2025-04-25 P18 | tabla de 4 variables (Logisim) | `A'C' + CD + BD + AB'D'` | sin soporte (cabecera) | **coincide** |
 
 Recuento: en el alcance **19**; primera pasada **2 coinciden, 0 discrepan, 17 sin soporte**;
-ahora, ajustado, **16 coinciden, 0 discrepan, 3 sin soporte**. Ninguna lectura equivocada
+ahora, ajustado, **18 coinciden, 0 discrepan, 1 sin soporte** (16 y 3 tras la primera ronda;
+la segunda, pedida por el usuario: «el lector no entiende multiplexores»). Ninguna lectura equivocada
 salió sin marcar. Corrección de la transcripción después de la primera pasada: el recuadro de
 2021-01-12 P17 cortaba la cuarta puerta AND; se amplió 10 px (no es un cambio del motor; en la
 primera pasada el caso falló cerrado). Excluido, con motivo: problemas 4 (transistores CMOS),
@@ -1050,10 +1059,85 @@ dibujado, que falla cerrado con su motivo en lugar de por las redes. Mutaciones 
 detectadas. El filtro de la raya cortada no tiene prueba sintética (necesita Tesseract): solo
 lo ejercitan las tablas oficiales de 2025.
 
+Segunda ronda de ajuste (multiplexor; pruebas en el mismo archivo): un trapecio con «MUX»
+dentro (Logisim) se reconoce por sus dos lados verticales (el izquierdo más largo), dos cables
+que llegan al izquierdo, uno que sale del derecho y uno vertical que llega al borde de abajo o
+de arriba (la selección); se expande a `NOT`, dos `AND` y una `OR` con la **entrada 0
+arriba** (como Logisim), y la lectura sale **marcada** con un aviso que nombra cada entrada.
+Si falta o sobra algo (tres entradas de datos, sin selección, lado derecho más largo), falla
+cerrado con el motivo de antes; otros bloques («DEC», «DEMUX»…) siguen fallando cerrados.
+Además: el arco trasero de una XOR de Logisim con el fondo casi recto (4 px de curva con trazo
+de 5) ya se reconoce, y el círculo del pin de salida se toma por el contorno que rodea el
+texto por los cuatro lados y un único nombre encima, lea el OCR lo que lea dentro («vo» en
+2025-01-09). Mutaciones: 4 en el MUX (orden de las entradas de datos, lado derecho más corto,
+`len(datos) != 2`, selección al final), 3 detectadas; la que sobrevive (`!= 2` → `< 2`) acaba
+fallando cerrada más adelante por el recuento de pines; la del contorno que rodea el texto,
+detectada; la del arco, detectada por la prueba sintética, que falla sin el cambio.
+
 Lo que esto dice: sin ajustar, el lector acertó 2 de 19 (las dos tablas de 3 variables); todas
-las demás figuras fallaron cerradas, ninguna se leyó mal sin avisar. Al entrar estos esquemas,
-los esquemas impresos **dejaron de llegar** al 80 % (21/29). No queda ninguna medida sin
-ajustar posterior a este ajuste.
+las demás figuras fallaron cerradas, ninguna se leyó mal sin avisar. Que lea estos dos
+multiplexores dice poco de otros: solo el 2:1 de Logisim, con la entrada 0 arriba; no un MUX
+4:1, ni uno con constantes en las entradas, ni otro programa de dibujo (ver §3.15). No queda
+ninguna medida sin ajustar posterior a este ajuste.
+
+## 3.15 Reservado 7: tres cursos, primera pasada sin ajustar y después **ajustados**
+
+Buscados **después** del segundo ajuste del reservado 6 y ejecutados una vez, el 2026-12-12,
+sin tocar el motor; después, a petición del usuario, el motor se **ajustó con ellos**. Fuentes
+(prueba `tests/test_dl11_validacion_oficial_reservado7.py`; necesita
+`ACADEMICCORE_DL11_RESERVADO7_DIR` con los 4 PDF; `reservado7` en
+`ACADEMICCORE_EXIGIR_EXTERNOS` la hace obligatoria; `digital.yml` los descarga con su
+SHA-256):
+
+- **University of Bristol, COMSM1302** (curso nuevo), hoja de laboratorio 1 con soluciones:
+  12 expresiones con la notación `∧ ∨ ¬` (ninguna medida anterior la tenía) y 2 mapas de 5
+  variables (uno partido en `A = 0`/`A = 1` y otro de 4 × 8).
+- **LSU EE 2720**, deberes 3 de 2011 (el curso del reservado 5, otro documento): 9 diagramas
+  de solución, sin nombre en la salida, con trazo fino; 4b-4d solo NAND o solo NOR.
+- **KTH IE1204**, exámenes 2021-10-27 y 2022-01-17 (el curso del reservado 6, otras
+  convocatorias y **otro estilo**: no Logisim): el esquema NOR/NAND del problema 17, un MUX
+  4:1 dibujado sin la palabra «MUX» y con constantes o expresiones en sus entradas, y el mapa
+  del problema 6.
+
+| Grupo | Casos | Primera pasada (sin ajustar) | Ahora (ajustado) |
+|---|---|---|---|
+| Bristol, expresiones `∧ ∨ ¬` | 12 | 1 coincide, 9 discrepan (**3 sin marcar**: «A ∨ B» → `ABV`, «¬A» → `AA`, `AAABCVV`), 2 sin soporte | **12 coinciden** (todas marcadas) |
+| Bristol, mapas de 5 variables | 2 | 2 sin soporte | 2 sin soporte (5 variables) |
+| LSU, diagramas | 9 | 9 sin soporte (4 «no hay ningún terminal de salida») | **4 coinciden** (1a, 2a, 3c, 4a; marcadas), 5 sin soporte (constante «1»; 3a: tres salidas en una red; NAND de 1 entrada; trazo de 1 px) |
+| KTH, esquema NOR/NAND (P17) | 2 | 1 sin soporte, **1 excepción** (`IndexError`) | **2 coinciden** (marcadas) |
+| KTH, MUX 4:1 (P6) | 2 | 2 sin soporte | 2 sin soporte |
+| KTH, mapa (P6, SOP y POS) | 4 | 4 coinciden | 4 coinciden |
+
+Recuento: en el alcance **31**; primera pasada **5 coinciden, 9 discrepan (3 sin marcar), 16
+sin soporte, 1 excepción**; ahora, ajustado, **22 coinciden, 0 discrepan, 9 sin soporte**.
+Excluido, con motivo: el MUX de 8 entradas de LSU (deberes 5: pide numerar entradas, no una
+función), las frases de «propositional logic» de Bristol y el problema 7 de KTH (pide dibujar
+un MUX). En Bristol c1 el OCR lee una «C» de más («… ∧ Cc»): la función coincide (`C·C = C`) y
+la lectura sale marcada por el recuento de símbolos.
+
+Ajustes (pruebas en `tests/test_dl11_lectura_formas_r6.py`):
+- `∨ ∧ ¬` por su forma (`vision.signo_logico`), como ya se hacía con `⊕`: un solo trazo sin
+  huecos (una «A» tiene uno); `∨`/`∧` simétricos, sin remates, con las dos puntas pegadas a los
+  lados y el vértice en el centro (una «V» cursiva no); `¬` con la barra arriba y un gancho a la
+  derecha de al menos un tercio del alto (un «-» no). Se borran antes del OCR y se ponen como
+  `| & ¬`; la lectura sale **siempre marcada** («leídos por su forma»). Pruebas sintéticas de
+  las tres formas y de cinco que no lo son; mutaciones: 3 (hueco, simetría, gancho), las 3
+  detectadas (dos después de añadir los casos `v_torcida` y `-` grueso).
+- Un hueco redondo cortado por el borde de la imagen ya no se comprueba (daba `IndexError`);
+  prueba que reproduce la excepción sin el cambio.
+- Salida sin nombre: si no hay ningún terminal de salida, la **única** puerta cuya salida no
+  entra en otra y tiene un cable suelto a la derecha (más de dos trazos) es la salida, con un
+  nombre libre (`Y`) y un aviso; con dos candidatas, sin cable o con un cable muy corto, falla
+  cerrado. Mutaciones: 2, las 2 detectadas (una después de añadir el caso del cable corto).
+
+Lo que esto dice: sin ajustar, el lector acertó **5 de 31** y, por primera vez desde el
+reservado 5, leyó mal **sin marcar** (3 expresiones en una notación que no conocía) y rompió
+con una excepción en lugar de fallar cerrado. Después de ajustar coincide en 22, pero sobre los
+mismos casos. Sigue sin leer: MUX 4:1 (ni con «MUX» ni sin él), entradas constantes, mapas de
+5 variables, NAND de una entrada, puertas de Logisim con barra de extensión, trazo de 1 px.
+Ninguno de estos esquemas es una captura de Logisim: **los pines de Logisim siguen vistos solo
+en KTH** (reservado 6); de las tres universidades, dos ya estaban en reservados anteriores.
+No queda ninguna medida sin ajustar posterior a este ajuste.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
@@ -1107,12 +1191,12 @@ ajustar posterior a este ajuste.
 - Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
-  él, DL-11 **no se acepta**: esquemas a mano 0 % y esquemas impresos 72,4 % (21/29, desde que
-  entraron los de KTH: multiplexores sin soporte). Lo que sí llega (expresiones y tablas
-  87,2 %, mapas 100,0 %) llega con ejercicios usados en buena parte para ajustar (los mapas
+  él, DL-11 **no se acepta**: esquemas a mano 0 % y esquemas impresos 69,0 % (29/42; de los
+  13 del reservado 7, 7 sin soporte). Lo que sí llega (expresiones y tablas
+  88,7 %, mapas 96,6 %) llega con ejercicios usados en buena parte para ajustar (los mapas
   incluyen los 2 de la guía con el criterio del usuario y los 27 de GT y los reservados,
-  todos ajustados). Con casos de fuera **sin ajustar** (reservados 3 a 6, §3.11–§3.14) el
-  lector acertó **5 de 47** en la primera pasada: esa es la estimación honesta para exámenes
+  todos ajustados). Con casos de fuera **sin ajustar** (reservados 3 a 7, §3.11–§3.15) el
+  lector acertó **10 de 78** en la primera pasada: esa es la estimación honesta para exámenes
   nuevos, no las filas del umbral. Después del último ajuste no hay ninguna medida sin
   ajustar.
 - **Formas añadidas con el reservado 4** (§3.12; ajustadas sobre esos 12 casos y probadas con
@@ -1122,8 +1206,8 @@ ajustar posterior a este ajuste.
   celdas en blanco = 0 cuando el mapa no escribe ningún 0. **No demostrado** con exámenes
   nuevos: el reservado 5 (§3.13), sin ajustar, no tenía ninguno de esos casos salvo una lista
   `∑m` dentro de una frase (falla cerrada); todo sale marcado para revisar. Siguen **sin
-  soporte**: bloques MSI (decodificadores, multiplexores) en un esquema (un bloque rotulado
-  «MUX»/«DEC» falla cerrado con su motivo); la «x» cursiva de LaTeX (los `⊕` de UCSD se ven,
+  soporte**: bloques MSI en un esquema salvo el multiplexor 2:1 de Logisim (§3.14: un bloque
+  rotulado «DEC», un MUX 4:1 o un «MUX» que no cuadra falla cerrado con su motivo); la «x» cursiva de LaTeX (los `⊕` de UCSD se ven,
   pero las letras no: discrepan, marcadas).
 - **Formas añadidas con los reservados 5 y 6** (§3.13, §3.14; ajustadas sobre esos 31 casos y
   probadas con casos construidos): variable suelta parecida a otra (marca), letra repetida

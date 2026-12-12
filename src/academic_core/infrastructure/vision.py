@@ -1380,6 +1380,77 @@ def es_xor(gris, caja: Caja) -> bool:
     return len(huecos) == 4
 
 
+def _tramos_de_fila(fila) -> list[tuple[int, int]]:
+    """Tramos ``(inicio, fin)`` (fin exclusivo) de tinta seguida en una fila."""
+    out, ini = [], None
+    for x, v in enumerate(fila):
+        if v and ini is None:
+            ini = x
+        elif not v and ini is not None:
+            out.append((ini, x))
+            ini = None
+    if ini is not None:
+        out.append((ini, len(fila)))
+    return out
+
+
+def signo_logico(gris, caja: Caja) -> str | None:
+    """«∨», «∧» o «¬» por su forma, o ``None``. El OCR los lee «V», «A», «→», «-»… (medido:
+    Bristol COMSM1302). Un solo trazo sin huecos (una «A» tiene uno).
+
+    - «∨»/«∧»: caja casi cuadrada; arriba (abajo en «∧») dos tramos estrechos pegados a los
+      lados, abajo (arriba) uno en el centro, ninguna fila con más de dos tramos y simétrico:
+      el centro de cada fila de dos tramos cae en el centro de la caja (una «V» cursiva va
+      inclinada y lleva remates).
+    - «¬»: más ancho que alto, una fila de la mitad de arriba con tinta en casi todo el ancho
+      y, debajo, tinta solo junto al lado derecho, al menos un tercio del alto (un «-» no
+      tiene ese gancho)."""
+    cv2, np = _cv()
+    rec = tinta(gris)[caja.y0:caja.y1, caja.x0:caja.x1]
+    h, w = rec.shape[:2]
+    if h < 5 or w < 5 or len(componentes(rec, area_min=2)) != 1:
+        return None
+    fondo = np.pad((rec == 0).astype(np.uint8), 1, constant_values=1)
+    n, lab = cv2.connectedComponents(fondo, connectivity=4)
+    if any(k != lab[0, 0] and int((lab == k).sum()) >= 2 for k in range(1, n)):
+        return None                       # con un hueco
+    filas = [_tramos_de_fila(rec[y]) for y in range(h)]
+    if 2 * w >= 3 * h:
+        # «¬»: barra arriba y gancho a la derecha
+        if not any(10 * (b - a) >= 8 * w for y in range(h // 2 + 1) for a, b in filas[y]):
+            return None
+        # la barra acaba en la última fila con tinta en la parte izquierda
+        fin = max(y for y in range(h) if any(10 * a < 6 * w for a, _b in filas[y]))
+        debajo = [y for y in range(fin + 1, h) if filas[y]]
+        if fin > h // 2 or 3 * len(debajo) < h:
+            return None
+        return "¬"
+    if h < 7 or 10 * w < 6 * h or 10 * w > 14 * h or any(len(f) > 2 for f in filas):
+        return None
+    # las franjas de arriba y de abajo, sin la fila del borde (la punta de un trazo asoma)
+    franja = max(1, h // 8)
+    arriba, abajo = filas[1:1 + franja], filas[h - 1 - franja:h - 1]
+
+    def v_abierta(anchas, estrecha) -> bool:
+        if not all(len(f) == 2 for f in anchas) or not all(len(f) == 1 for f in estrecha):
+            return False
+        if any(5 * f[0][0] > w or 5 * (w - f[1][1]) > w or 3 * (f[0][1] - f[0][0]) > w
+               or 3 * (f[1][1] - f[1][0]) > w for f in anchas):
+            return False
+        return all(abs(f[0][0] + f[0][1] - w) * 3 <= w for f in estrecha)
+
+    if v_abierta(arriba, abajo):
+        signo = "∨"
+    elif v_abierta(abajo, arriba):
+        signo = "∧"
+    else:
+        return None
+    dobles = [f for f in filas if len(f) == 2]
+    if any(abs(f[0][0] + f[1][1] - w) * 4 > w for f in dobles):
+        return None                       # inclinada: una letra cursiva
+    return signo
+
+
 def tramos(rejilla: list[list[Caja | None]]) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
     """(columnas, filas): el tramo ``(inicio, fin)`` de cada columna y fila de la rejilla."""
     cols = []

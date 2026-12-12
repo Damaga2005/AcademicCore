@@ -102,6 +102,7 @@ TEXTOS = {
     "dd.lectura.linea_dos_cosas_bajo": "línea {n}: dos cosas bajo la columna «{texto}»",
     "dd.lectura.hacen_falta_cabecera_menos_2": "hacen falta la cabecera y al menos dos filas",
     "dd.lectura.filas_no_tienen_todas": "las filas no tienen todas el mismo número de columnas",
+    "dd.lectura.signos_por_forma": "«{s}» se han leído por su forma, no por el OCR (notación ∧ ∨ ¬): compruébalo",
     "dd.lectura.cabecera_signo_letra": "la cabecera «{signo}» se toma por la letra «{letra}» (el OCR confunde los dos signos)",
     "dd.lectura.cabecera_no_nombre_senal": "la cabecera «{nombre}» no es un nombre de señal",
     "dd.lectura.cabecera_repite_nombre": "la cabecera repite un nombre",
@@ -290,6 +291,11 @@ class LecturaTabla:
 # -- expresión -------------------------------------------------------------------------------
 
 _CUARTO, _TRES_CUARTOS = Fraction(1, 4), Fraction(3, 4)
+
+
+def aviso_signos_por_forma(signos: str) -> str:
+    """Aviso de una expresión con «∨ ∧ ¬» leídos por su forma (la lectura queda marcada)."""
+    return _m("dd.lectura.signos_por_forma", s=signos)
 
 
 def _mediana(xs) -> Fraction:
