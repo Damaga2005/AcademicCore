@@ -5253,3 +5253,125 @@ def propagation_fidelity_benchmark(*, r0_m: tuple, v0_m_s: tuple,
         ctx.divide(f_fu, km), ctx.divide(m_fu, km), ctx.divide(r_fu_rms, km),
         ctx.divide(_norm(ctx, _sub(ctx, r_fu, r_2b)), km))
 
+@dataclass(frozen=True)
+class BallisticFitResult:
+    ballistic_coefficient_kg_m2: Decimal
+    initial_guess_kg_m2: Decimal
+    rms_residual_m: Decimal
+    max_residual_m: Decimal
+    iterations: int
+    converged: bool
+    observations_used: int
+
+
+def fit_ballistic_coefficient(*, r0_m: tuple, v0_m_s: tuple, mu_m3_s2: object,
+                              observations: tuple, initial_guess_kg_m2: object,
+                              body_radius_m: object,
+                              density_reference_kg_m3: object,
+                              density_reference_altitude_m: object,
+                              density_scale_height_m: object,
+                              step_s: object,
+                              max_iterations: int = 25) -> BallisticFitResult:
+    """Calibración del coeficiente balístico (Oleada 6) por Gauss-Newton
+    sobre altitudes observadas: el modelo directo propaga con la pila de
+    fuerzas del motor (gravedad + arrastre exponencial como datos) por
+    segmentos entre observaciones; el parámetro único Bc se actualiza con
+    jacobiano por diferencias finitas y búsqueda lineal amortiguada.
+    Las observaciones (t_s, altitud_m sobre el radio del cuerpo) son datos;
+    el ruido de observación lo pone el llamante (aquí no se inventa)."""
+    r0 = _vec3(r0_m, "r0")
+    v0 = _vec3(v0_m_s, "v0")
+    mu = _pos(mu_m3_s2, "mu")
+    radius = _pos(body_radius_m, "radio del cuerpo")
+    step = _pos(step_s, "paso")
+    bc = _pos(initial_guess_kg_m2, "Bc inicial")
+    rho_ref = _pos(density_reference_kg_m3, "densidad de referencia")
+    alt_ref = _dec(density_reference_altitude_m, "altitud de referencia")
+    scale_h = _pos(density_scale_height_m, "altura de escala")
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) \
+            or max_iterations < 1:
+        raise _fail(ControlStatus.INVALID, "max_iterations: entero >= 1")
+    obs = []
+    prev_t = None
+    for t_obs, alt_obs in observations:
+        t_v = _pos(t_obs, "tiempo de observación")
+        a_v = _dec(alt_obs, "altitud observada")
+        if prev_t is not None and t_v <= prev_t:
+            raise _fail(ControlStatus.INVALID,
+                        "tiempos de observación estrictamente crecientes")
+        prev_t = t_v
+        obs.append((t_v, a_v))
+    if len(obs) < 3:
+        raise _fail(ControlStatus.INVALID, "se necesitan >= 3 observaciones")
+    ctx = make_context()
+
+    def modeled_altitudes(bc_val):
+        accel = PerturbedAcceleration(
+            mu_m3_s2=mu, ballistic_coefficient_kg_m2=bc_val,
+            density_reference_kg_m3=rho_ref,
+            density_reference_altitude_m=alt_ref,
+            density_scale_height_m=scale_h, body_radius_m=radius)
+        r_cur, v_cur = r0, v0
+        prev = Decimal(0)
+        out = []
+        for t_obs, _a in obs:
+            seg = rk4_propagate(accel, r_cur, v_cur,
+                                ctx.subtract(t_obs, prev), step, prev)
+            r_cur = _vec3(seg.r_vec_m, "r de segmento")
+            v_cur = _vec3(seg.v_vec_m_s, "v de segmento")
+            r_norm = _norm(ctx, r_cur)
+            out.append(ctx.subtract(r_norm, radius))
+            prev = t_obs
+        return out
+
+    def residuals(bc_val):
+        modeled = modeled_altitudes(bc_val)
+        return [ctx.subtract(modeled[i], obs[i][1]) for i in range(len(obs))]
+
+    def rms_of(res):
+        return decimal_sqrt(ctx.divide(
+            sum((ctx.multiply(v, v) for v in res), _D(0)), Decimal(len(res))))
+
+    guess0 = bc
+    res = residuals(bc)
+    rms = rms_of(res)
+    rms_initial = rms
+    converged = False
+    iterations = 0
+    for iterations in range(1, max_iterations + 1):
+        bc_pert = ctx.multiply(bc, _D("1.001"))
+        res_p = residuals(bc_pert)
+        delta_bc = ctx.subtract(bc_pert, bc)
+        jac = [ctx.divide(ctx.subtract(res_p[i], res[i]), delta_bc)
+               for i in range(len(obs))]
+        denom = sum((ctx.multiply(j, j) for j in jac), _D(0))
+        if denom == 0:
+            break
+        numer = sum((ctx.multiply(jac[i], res[i]) for i in range(len(obs))), _D(0))
+        step_bc = ctx.minus(ctx.divide(numer, denom))
+        scale = _D(1)
+        accepted = False
+        for _try in range(12):
+            cand = ctx.add(bc, ctx.multiply(scale, step_bc))
+            if cand <= 0:
+                scale = ctx.divide(scale, 2)
+                continue
+            res_c = residuals(cand)
+            rms_c = rms_of(res_c)
+            if rms_c < rms:
+                rel_change = ctx.abs(ctx.divide(
+                    ctx.multiply(scale, step_bc), bc)) if bc != 0 else _D(1)
+                bc, res, rms = cand, res_c, rms_c
+                accepted = True
+                if rel_change < _D("1E-10"):
+                    converged = True
+                break
+            scale = ctx.divide(scale, 2)
+        if converged:
+            break
+        if not accepted:
+            converged = rms < rms_initial * _D("0.3")
+            break
+    return BallisticFitResult(bc, guess0, rms, max(ctx.abs(v) for v in res),
+                              iterations, converged, len(obs))
+

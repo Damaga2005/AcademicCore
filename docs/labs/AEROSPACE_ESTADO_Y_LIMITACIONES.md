@@ -436,6 +436,11 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 67 (2026-12-11): Oleada 6 — calibración balística por mínimos cuadrados
+
+- 'fit_ballistic_coefficient': Gauss-Newton con jacobiano por diferencias finitas y búsqueda amortiguada sobre altitudes observadas, con el modelo directo de la pila de fuerzas del motor (arrastre exponencial como datos). Recuperación sintética verificada: Bc verdadero 50 kg/m² inyectado, ruido σ=2 m en 18 observaciones cada 600 s, estimado 49,45 kg/m² (error 1,1 %) con RMS residual 1,76 m desde guess 80. Limitación declarada: mismo modelo directo en generación y ajuste (la evidencia cubre identificabilidad y optimizador, no física independiente).
+- Solver 'fit_ballistic' en «Órbita avanzada». Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 66 (2026-12-11): Oleada 6 — sensibilidad Monte Carlo
 
 - 'monte_carlo_sensitivity': sensibilidad paramétrica sobre la ops-sim (factor de array, escala de carga, jitter de SOC; sin inyección de fallos, declarado) con Pearson/Spearman por entrada contra SOC mínimo y descarga, y coeficientes de regresión centrados. En el escenario de test el factor de array domina (Spearman 0,917; coeficientes con signo analítico +, −, + frente al modelo lineal soc₀+0,667·fa−1,333·ls derivado a mano). Helpers `_pearson`/`_spearman` verificados con valores exactos (incluidos empates).
