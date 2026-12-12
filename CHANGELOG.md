@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: Oleada 6 comparación SGP4-vs-numérico (69ª capa)
+
+- `sgp4_numerical_comparison`: divergencia Kepler/RK4-J2 contra SGP4 por muestras diarias y regresión nodal numérica vs secular analítica (−34,693° vs −34,772° en 7 días ISS; 21,5 km frente a 4954 km).
+- Halo: la bifurcación planar quedó localizada (fase vertical 2π en Ax≈0,0133) pero el tiro sigue cayendo a la rama trivial; kernel retirado y documentado. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: Oleada 6 benchmarks de rendimiento (68ª capa)
 
 - `engine_performance_benchmark`: escalados medidos Kepler ×1,01 por llamada, RK4 ×2,02 al duplicar pasos, FEM ×9,6 de 5 a 20 elementos y Pc a 269 ms/llamada (mínimo de reps, ratios como señal).

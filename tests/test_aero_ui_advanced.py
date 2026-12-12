@@ -274,6 +274,12 @@ def test_panel_performance(panel):
     assert r is not None and len(r.rows) == 7
     assert r.rk4_scaling > 1.0
 
+def test_panel_sgp4_benchmark(panel):
+    panel.select_solver("sgp4_benchmark")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and float(r.final_div_num_sgp4_km) < 100.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

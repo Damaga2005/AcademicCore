@@ -436,7 +436,12 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
-### Ampliación 68 (2026-12-11): Oleada 6 — benchmarks de rendimiento/escalabilidad
+### Ampliación 69 (2026-12-11): Oleada 6 — comparación SGP4-vs-numérico
+
+- 'sgp4_numerical_comparison': desde el estado epoch SGP4 de un TLE, propaga Kepler analítico y RK4 con gravedad+J2 (constantes del sistema SGP4 elegido, sin arrastre —declarado—) y mide la divergencia contra SGP4 por muestras diarias, más la regresión nodal numérica frente a la tasa secular J2 analítica. En el ISS a 7 días: numérico a 21,5 km de SGP4 frente a 4954 km del Kepler, y regresión nodal −34,693° numérica frente a −34,772° analítica (0,23 %).
+- Solver 'sgp4_benchmark' en «Órbita avanzada». El nuevo intento halo por bifurcación planar quedó documentado (ronda 30) y el kernel sigue retirado. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
+### Ampliación 68 (2026-12-11): Oleada 6 - benchmarks de rendimiento/escalabilidad
 
 - 'engine_performance_benchmark': tiempos mínimo-de-reps (perf_counter) de cargas representativas con ratios de escalado: Kepler por llamada ×1,01 al duplicar llamadas, RK4 ×2,02 al duplicar pasos (lineal en pasos), FEM de viga ×9,6 por llamada de 5 a 20 elementos (superlineal por la resolución densa) y Pc a 269 ms por llamada en esta máquina (integral Decimal 24×180). Los tiempos absolutos dependen de la máquina; los ratios son la señal.
 - Solver 'performance_benchmark' en «Órbita avanzada». Puertas sin cambios: NO CERTIFICADO (14 + 51).

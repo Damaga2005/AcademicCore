@@ -507,6 +507,18 @@ jacobiano es singular en la bifurcación y el LM se desliza a la solución
 trivial cercana. Sin un guess Richardson de tercer orden verificado por
 residuo, el kernel halo sigue retirado (no se entregan órbitas falsas);
 la familia planar corregida sí queda como técnica reutilizable.
+## Trigésima ronda (2026-12-11): reintento halo por bifurcación planar — localizado el punto, sin cierre de rama
+
+La familia Lyapunov planar se corrigió sin dificultad (Newton amortiguado
+convergió a 1e-12 en todas las amplitudes) y el avance de fase vertical
+sobre ella cruza 2π entre Ax=0,010 (6,20 rad) y Ax=0,015 (6,33 rad):
+bifurcación 1:1 en Ax≈0,0133, como predice la teoría. Pero el tiro halo
+desde ese punto (con Az sembrado y LM con cotas) se desliza igualmente a
+la rama trivial casi vertical (x_amp→0, z antiperiódica): el jacobiano
+es singular exactamente en la bifurcación y el LM prefiere la rama
+trivial cercana. Sin un guess Richardson de tercer orden verificado por
+residuo, el kernel halo sigue retirado; la técnica de continuación
+planar queda documentada en el registro de la capa 69.
 ## Conclusión operativa
 
 Los OFICIAL restantes exigen o bien más minería (papeles GATE con clave, libros con

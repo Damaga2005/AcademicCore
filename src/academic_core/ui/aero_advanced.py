@@ -720,6 +720,13 @@ _SOLVERS = (
     _Solver("performance_benchmark", "Benchmarks de rendimiento", ADV,
             "engine_performance_benchmark", (
         _p("repeats", "Repeticiones (mínimo)", "2", "", "int"),)),
+    _Solver("sgp4_benchmark", "SGP4 vs numérico (7 días)", ADV,
+            "sgp4_numerical_comparison", (
+        _p("line1", "Línea 1 del TLE", "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9000", "", "text"),
+        _p("line2", "Línea 2 del TLE", "2 25544  51.6416 247.4627 0006703  69.9862  25.2906 15.49560530", "", "text"),
+        _p("whichconst", "Constantes (wgs72/wgs84)", "wgs72", "", "text"),
+        _p("duration_days", "Días", "7", "", "int"),
+        _p("step_s", "Paso RK4", "60", "s"))),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -1517,7 +1524,7 @@ _GROUPS = (
                     "delta_v_burnout", "injector", "conical_cf", "launch_ascent")),
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
                      "cr3bp_points", "cr3bp_prop", "seq_od",
-                     "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "porkchop", "fidelity_benchmark", "fit_ballistic", "performance_benchmark")),
+                     "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "porkchop", "fidelity_benchmark", "fit_ballistic", "performance_benchmark", "sgp4_benchmark")),
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
