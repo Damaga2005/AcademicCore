@@ -1797,6 +1797,36 @@ def test_globe_tasa_elevacion_gs(panel):
                                          w._track_radii, w._track_step_s)
     assert rate is not None
 
+def test_globe_angulo_central_y_margen_horizonte(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _central_angle_deg,
+        _elevation_deg,
+        _horizon_margin_deg,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    u30 = (math.cos(math.radians(30.0)), math.sin(math.radians(30.0)), 0.0)
+    assert _central_angle_deg(s, u30) == pytest.approx(30.0, abs=1e-12)
+    assert _central_angle_deg(s, s) == pytest.approx(0.0, abs=1e-12)
+    assert _central_angle_deg(s, (-1.0, 0.0, 0.0)) == pytest.approx(
+        180.0, abs=1e-12)
+    hor = math.degrees(math.acos(6371.0 / 6771.0))
+    assert _horizon_margin_deg(s, s, 6771000.0) == pytest.approx(
+        hor, rel=1e-12)
+    assert _horizon_margin_deg(s, u30, 6771000.0) == pytest.approx(
+        hor - 30.0, rel=1e-12)
+    assert _horizon_margin_deg(s, s, 0.0) is None
+    assert _horizon_margin_deg(s, s, 6371000.0) == pytest.approx(0.0,
+                                                                abs=1e-12)
+    w = _GlobeWidget()
+    mg = _horizon_margin_deg(w._station_unit, w.track_points[0],
+                             w._track_radii[0])
+    el = _elevation_deg(w._station_unit, w.track_points[0], w._track_radii[0])
+    assert mg is not None and (mg > 0) == (el > 0)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

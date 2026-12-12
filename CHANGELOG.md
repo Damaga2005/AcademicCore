@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: ángulo central GS y margen al horizonte (165ª capa)
+
+- Ángulo central estación-cabeza y margen al horizonte geométrico en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y consistencia de signos con la elevación en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 420 tareas (164ª capa)
 
 - El óptimo exacto con deadlines sube de 400 a 420 tareas con las cotas/memoización vigentes (estructurado de 420 en 88411 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
