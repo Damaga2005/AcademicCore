@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165199,
+      "bytes": 165221,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "420e8731a874d254f6a156332b7fecb3caaf7f8b0ed955ec1e2b51095a59bf15",
+      "sha256": "44f7ce59cf776ce862ed12e6d8afdcb7c463e9b2e83a1ebb6044f4ce9ed71cda",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 15925,
+      "bytes": 15975,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "30eb9dc8f0879ba85fce6a27f6dac00a5a5150f62dcece41f625c261d517ca29",
+      "sha256": "8fb424bd8bf71512168d39cb61c7db1808785d9a1b6e0d5f86cb21e11bdbd924",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 101672,
+      "bytes": 102656,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "3e4f64214507be8c7f01ace470bd4383bbe2c4da192f20b22c711f0af34ad150",
+      "sha256": "48895d801d14ea2ae8aa64d17383494d990b85bc587de13fec372728c76eeeb8",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114859,
+      "bytes": 114848,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "bc482b0f5928238204d0f5f8f4803514a200f439857811c21fd2f1f21fe74c9f",
+      "sha256": "a30c9d4748c0cfcfe4789818a533cdea8865566b2f4ceea6974dc051dc838d0a",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -404,13 +404,14 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); `strapdown_gnss_ekf` fusión error-state 9D sobre la mecanización (capa 103); actitud corregida por GNSS: no",
+      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); `strapdown_gnss_ekf` fusión error-state 9D sobre la mecanización (capa 103); `strapdown_gnss_ekf_attitude` EKF 15D con corrección de actitud δθ (capa 104)",
       "evidence_paths": [],
       "evidence_refs": [
         "gnss_ins_fusion",
         "gnss_ins_fusion_3d",
         "strapdown_ins_propagate",
-        "strapdown_gnss_ekf"
+        "strapdown_gnss_ekf",
+        "strapdown_gnss_ekf_attitude"
       ],
       "req_id": "AE-GNSS-001",
       "status": "IMPLEMENTADO (básico)",
