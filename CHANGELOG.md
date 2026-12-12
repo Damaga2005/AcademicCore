@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasas del subpunto en el globo (139ª capa)
+
+- Tasas de latitud/longitud del subpunto por diferencia finita (lon con wrap, límite polar declarado) en el resumen del Workbench (helper puro verificado sobre sintéticos exactos incluido el antimeridiano y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 160 tareas (138ª capa)
 
 - El óptimo exacto con deadlines sube de 140 a 160 tareas con las cotas/memoización vigentes (estructurado de 160 en 12881 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).

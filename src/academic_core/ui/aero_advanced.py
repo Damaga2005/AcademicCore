@@ -2039,6 +2039,27 @@ def _satellite_sun_elevation_deg(u, sun_dir):
     d = sum(u[i] * sun_dir[i] for i in range(3)) / ns
     return math.degrees(math.asin(max(-1.0, min(1.0, d))))
 
+
+
+def _subpoint_rates_deg_s(track_units, sample_step_s):
+    """(dlat/dt, dlon/dt) del subpunto en °/s entre las dos primeras
+    muestras (diferencia finita hacia adelante; dlon con wrap a
+    [−180, 180); sin sentido junto a los polos). None sin dos
+    muestras o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2):
+        return None
+
+    def latlon(u):
+        lat = math.degrees(math.asin(max(-1.0, min(1.0, u[2]))))
+        lon = math.degrees(math.atan2(u[1], u[0]))
+        return lat, lon
+
+    lat0, lon0 = latlon(track_units[0])
+    lat1, lon1 = latlon(track_units[1])
+    dlon = (lon1 - lon0 + 540.0) % 360.0 - 180.0
+    return ((lat1 - lat0) / sample_step_s, dlon / sample_step_s)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2494,6 +2515,9 @@ class _GlobeWidget(QWidget):
                 _selev = _satellite_sun_elevation_deg(self.track_points[0], self._sun_dir)
                 if _selev is not None:
                     _summary = _summary + (f"Elev. solar sat.: {_selev:+.1f}°",)
+            _rates = _subpoint_rates_deg_s(self.track_points, getattr(self, "_track_step_s", None))
+            if _rates is not None:
+                _summary = _summary + (f"Tasa lat/lon: {_rates[0] * 60:+.2f}/{_rates[1] * 60:+.2f} °/min",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
