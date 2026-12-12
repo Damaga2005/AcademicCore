@@ -957,6 +957,36 @@ def test_globe_acimut_y_margen_sombra(panel):
                           w._sun_dir)[0]
     assert (mg > 0) == flag
 
+def test_globe_arco_y_semieje(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _semimajor_axis_km,
+        _track_arc_length_km,
+    )
+
+    circ = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in range(0, 171, 10)]
+    ra = [6771000.0] * len(circ)
+    esperado = 17 * 2 * 6771000.0 * math.sin(math.radians(5.0)) / 1000.0
+    assert _track_arc_length_km(circ, ra) == pytest.approx(esperado, rel=1e-12)
+    assert _track_arc_length_km([(1.0, 0.0, 0.0)],
+                                [7000000.0]) == pytest.approx(0.0, abs=1e-12)
+    assert _track_arc_length_km([], []) is None
+    assert _track_arc_length_km(circ, ra[:3]) is None
+    assert _track_arc_length_km([(1.0, 0.0, 0.0)] * 3,
+                                [7000000.0, 7100000.0,
+                                 7250000.0]) == pytest.approx(250.0, abs=1e-9)
+    assert _semimajor_axis_km([6771000.0, 6900000.0,
+                               6771000.0]) == pytest.approx(6835.5, abs=1e-9)
+    assert _semimajor_axis_km([]) is None
+    w = _GlobeWidget()
+    arc = _track_arc_length_km(w.track_points, w._track_radii)
+    assert arc is not None and arc > 0.0
+    sma = _semimajor_axis_km(w._track_radii)
+    assert min(w._track_radii) / 1000.0 <= sma <= max(w._track_radii) / 1000.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
