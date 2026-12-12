@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: huecos de los «básico» hasta completo (72ª capa)
+
+- `AEROSPACE_LAB.md` («Estado actual») añade la tabla de los 23 IMPLEMENTADO (básico): qué falta en cada uno para completo/profesional, contra la cláusula de alcance de la reconciliación, más los transversales (caso oficial, Decimal, datos con procedencia, CI verde). Sin cambios de estado. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: página única «Estado actual» (71ª capa)
 
 - `AEROSPACE_LAB.md` abre con la tabla consolidada: 35 requisitos AE por bucket (implementado y cubierto / con oráculo / parcial con hueco concreto) y tabla de excluidos sin fuente (halo, AP8/AE8, datos reales, PH-15, pendientes sin par oficial). Sin cambios de estado; matriz regenerada. Puertas sin cambios (14 + 51).

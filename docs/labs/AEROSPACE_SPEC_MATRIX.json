@@ -1,10 +1,10 @@
 {
   "provenance": [
     {
-      "bytes": 159874,
+      "bytes": 164298,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "2ca1658af309c7c91052ed0bb279f85094e70905478bf81d0161ff0ed3eb633b",
+      "sha256": "35e7b6c13aec096d6e5202ffb6fec1591cc58cf1f2c4728e66bc008972828ff5",
       "source_id": "spec-maestra"
     },
     {
@@ -15,10 +15,10 @@
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 73619,
+      "bytes": 74473,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "7d7aaf4d06d94ee00bcb6549b52153eed3b8c0020c9fd8c5152267520534415c",
+      "sha256": "60a352b184870fc44b4d30bad2d17c1d6d2e3803cb3a7f8bce1a10fa02a149fa",
       "source_id": "estado-limitaciones"
     },
     {
