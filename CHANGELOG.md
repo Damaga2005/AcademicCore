@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: coeficientes laterales h(T)/ε(T) (109ª capa)
+
+- Leyes de potencia h_i(T)/ε_i(T) por segmento en estacionario (Picard) y transitorio (semiimplícita), con oráculos 1D/balance/equilibrio verificados. Cierra la dependencia de T de AE-THM-001 en alcance de ley de potencias. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: coeficientes laterales por segmento (108ª capa)
 
 - h/ε variables por segmento de arista en estacionario y transitorio (equivalencia uniforme, balance y equilibrio verificados). Cierra los coeficientes variables por tramo de AE-THM-001. Puertas sin cambios (14 + 51).

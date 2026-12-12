@@ -2933,6 +2933,7 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
 
     edge_rad_segments = []
     seen_edges = set()
+    edge_conv_tempdep = []
     for entry in edge_convection_bc:
         try:
             _parts = tuple(entry)
@@ -2942,11 +2943,15 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
         if len(_parts) == 3:
             edge_name, h_raw, tinf_raw = _parts
             coeffs_raw = None
+            exp_raw = None
         elif len(_parts) == 4:
             edge_name, h_raw, tinf_raw, coeffs_raw = _parts
+            exp_raw = None
+        elif len(_parts) == 5:
+            edge_name, h_raw, tinf_raw, coeffs_raw, exp_raw = _parts
         else:
             raise _fail(ControlStatus.INVALID,
-                        "convección lateral: tupla (arista, h, Tinf[, h_por_segmento])")
+                        "convección lateral: tupla (arista, h, Tinf[, h_por_segmento[, exp]])")
         if edge_name in seen_edges:
             raise _fail(ControlStatus.INVALID,
                         f"arista de convección duplicada: {edge_name!r}")
@@ -2962,7 +2967,13 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
             if len(coeffs_e) != len(segs_e):
                 raise _fail(ControlStatus.INVALID,
                             "h por segmento: una por segmento de la arista")
+        exp_e = 0.0 if exp_raw is None else float(_nonneg(exp_raw, "exponente h(T)"))
+        if exp_e > 0 and tinf <= 0:
+            raise _fail(ControlStatus.INVALID, "h(T) requiere Tinf > 0")
         for (na, nb, seg_len), h_i in zip(segs_e, coeffs_e):
+            if exp_e > 0:
+                edge_conv_tempdep.append((na, nb, seg_len, h_i, tinf, exp_e))
+                continue
             factor = h_i * seg_len * thick / 6.0
             stiff[na][na] += 2.0 * factor
             stiff[nb][nb] += 2.0 * factor
@@ -2980,11 +2991,15 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
         if len(_parts) == 3:
             edge_name, eps_raw, tsur_raw = _parts
             coeffs_raw = None
+            exp_raw = None
         elif len(_parts) == 4:
             edge_name, eps_raw, tsur_raw, coeffs_raw = _parts
+            exp_raw = None
+        elif len(_parts) == 5:
+            edge_name, eps_raw, tsur_raw, coeffs_raw, exp_raw = _parts
         else:
             raise _fail(ControlStatus.INVALID,
-                        "radiación lateral: tupla (arista, ε, Tsur[, ε_por_segmento])")
+                        "radiación lateral: tupla (arista, ε, Tsur[, ε_por_segmento[, exp]])")
         if any(s[0] == edge_name for s in edge_rad_segments):
             raise _fail(ControlStatus.INVALID,
                         f"arista de radiación duplicada: {edge_name!r}")
@@ -3003,14 +3018,17 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
                     or any(not 0.0 <= v <= 1.0 for v in coeffs_e):
                 raise _fail(ControlStatus.INVALID,
                             "ε por segmento: una por segmento en [0,1]")
+        exp_e = 0.0 if exp_raw is None else float(_nonneg(exp_raw, "exponente ε(T)"))
+        if exp_e > 0 and tsur <= 0:
+            raise _fail(ControlStatus.INVALID, "ε(T) requiere Tsur > 0")
         for (na, nb, seg_len), eps_i in zip(segs_e, coeffs_e):
-            edge_rad_segments.append((edge_name, na, nb, seg_len, eps_i, tsur))
+            edge_rad_segments.append((edge_name, na, nb, seg_len, eps_i, tsur, exp_e))
     temps = [0.0] * n_nodes
     for node, val in fixed.items():
         temps[node] = val
     for node, (_eps, tsur, _area) in radiation.items():
         temps[node] = fixed.get(node, tsur)
-    for _ename, na, nb, _seg_len, _eps_e, tsur_e in edge_rad_segments:
+    for _ename, na, nb, _seg_len, _eps_e, tsur_e, _exp_e in edge_rad_segments:
         temps[na] = fixed.get(na, tsur_e)
         temps[nb] = fixed.get(nb, tsur_e)
     free = [i for i in range(n_nodes) if i not in fixed]
@@ -3027,7 +3045,7 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
         for node, val in zip(free, sol):
             temps[node] = val
 
-    if free and (radiation or edge_rad_segments):
+    if free and (radiation or edge_rad_segments or edge_conv_tempdep):
         converged = False
         for _it in range(100):
             stiff_r = [row[:] for row in stiff]
@@ -3037,7 +3055,7 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
                 h_rad = eps * sigma_rad * (tc + tsur) * (tc * tc + tsur * tsur)
                 stiff_r[node][node] += h_rad * area_n
                 load_r[node] += h_rad * area_n * tsur
-            for _ename, na, nb, seg_len, eps_e, tsur_e in edge_rad_segments:
+            for _ename, na, nb, seg_len, eps_e, tsur_e, exp_e in edge_rad_segments:
                 t_mean = 0.5 * (temps[na] + temps[nb])
                 h_rad_e = eps_e * sigma_rad * (t_mean + tsur_e) \
                     * (t_mean * t_mean + tsur_e * tsur_e)
@@ -3049,6 +3067,17 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
                 half_load_e = h_rad_e * seg_len * thick * tsur_e / 2.0
                 load_r[na] += half_load_e
                 load_r[nb] += half_load_e
+            for na, nb, seg_len, h_i, tinf_e, exp_e in edge_conv_tempdep:
+                tm = 0.5 * (temps[na] + temps[nb])
+                h_t = h_i * (max(tm, 0.0) / tinf_e) ** exp_e
+                factor_t = h_t * seg_len * thick / 6.0
+                stiff_r[na][na] += 2.0 * factor_t
+                stiff_r[nb][nb] += 2.0 * factor_t
+                stiff_r[na][nb] += factor_t
+                stiff_r[nb][na] += factor_t
+                half_load_t = h_t * seg_len * thick * tinf_e / 2.0
+                load_r[na] += half_load_t
+                load_r[nb] += half_load_t
             prev = list(temps)
             _solve_linear_with(stiff_r, load_r)
             if max(abs(temps[i] - prev[i]) for i in free) < 1e-10:
@@ -3066,9 +3095,11 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
         h_rad = eps * sigma_rad * (tc + tsur) * (tc * tc + tsur * tsur)
         stiff_r[node][node] += h_rad * area_n
         load_r[node] += h_rad * area_n * tsur
-    for _ename, na, nb, seg_len, eps_e, tsur_e in edge_rad_segments:
+    for _ename, na, nb, seg_len, eps_e, tsur_e, exp_e in edge_rad_segments:
         tm = 0.5 * (temps[na] + temps[nb])
         h_rad_e = eps_e * sigma_rad * (tm + tsur_e) * (tm * tm + tsur_e * tsur_e)
+        if exp_e > 0:
+            h_rad_e *= (max(tm, 0.0) / tsur_e) ** exp_e
         factor_e = h_rad_e * seg_len * thick / 6.0
         stiff_r[na][na] += 2.0 * factor_e
         stiff_r[nb][nb] += 2.0 * factor_e
@@ -3077,6 +3108,17 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
         half_load_e = h_rad_e * seg_len * thick * tsur_e / 2.0
         load_r[na] += half_load_e
         load_r[nb] += half_load_e
+    for na, nb, seg_len, h_i, tinf_e, exp_e in edge_conv_tempdep:
+        tm = 0.5 * (temps[na] + temps[nb])
+        h_t = h_i * (max(tm, 0.0) / tinf_e) ** exp_e
+        factor_t = h_t * seg_len * thick / 6.0
+        stiff_r[na][na] += 2.0 * factor_t
+        stiff_r[nb][nb] += 2.0 * factor_t
+        stiff_r[na][nb] += factor_t
+        stiff_r[nb][na] += factor_t
+        half_load_t = h_t * seg_len * thick * tinf_e / 2.0
+        load_r[na] += half_load_t
+        load_r[nb] += half_load_t
     reactions = []
     total_reaction = 0.0
     for node in sorted(fixed):
@@ -3163,6 +3205,7 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
                         f"nodo Dirichlet duplicado: {entry!r}")
         fixed[nid(i, j)] = float(_dec(t_raw, "temperatura Dirichlet"))
     stiff, load = _thermal_plate2d_system(nx, ny, dx, dy, kcond, thick, qvol)
+    edge_conv_tempdep_t = []
 
     def _node_area(i, j):
         return dx * (0.5 if i in (0, nx) else 1.0) \
@@ -3213,11 +3256,15 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
         if len(_parts) == 3:
             edge_name, h_raw, tinf_raw = _parts
             coeffs_raw = None
+            exp_raw = None
         elif len(_parts) == 4:
             edge_name, h_raw, tinf_raw, coeffs_raw = _parts
+            exp_raw = None
+        elif len(_parts) == 5:
+            edge_name, h_raw, tinf_raw, coeffs_raw, exp_raw = _parts
         else:
             raise _fail(ControlStatus.INVALID,
-                        "convección lateral: tupla (arista, h, Tinf[, h_por_segmento])")
+                        "convección lateral: tupla (arista, h, Tinf[, h_por_segmento[, exp]])")
         h_conv = float(_nonneg(h_raw, "h lateral"))
         tinf = float(_dec(tinf_raw, "Tinf lateral"))
         if edge_name == "left":
@@ -3238,7 +3285,13 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
             if len(coeffs_e) != len(segs_e):
                 raise _fail(ControlStatus.INVALID,
                             "h por segmento: una por segmento de la arista")
+        exp_e = 0.0 if exp_raw is None else float(_nonneg(exp_raw, "exponente h(T)"))
+        if exp_e > 0 and tinf <= 0:
+            raise _fail(ControlStatus.INVALID, "h(T) requiere Tinf > 0")
         for (na, nb, seg_len), h_i in zip(segs_e, coeffs_e):
+            if exp_e > 0:
+                edge_conv_tempdep_t.append((na, nb, seg_len, h_i, tinf, exp_e))
+                continue
             factor_e = h_i * seg_len * thick / 6.0
             stiff[na][na] += 2.0 * factor_e
             stiff[nb][nb] += 2.0 * factor_e
@@ -3257,11 +3310,15 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
         if len(_parts) == 3:
             edge_name, eps_raw, tsur_raw = _parts
             coeffs_raw = None
+            exp_raw = None
         elif len(_parts) == 4:
             edge_name, eps_raw, tsur_raw, coeffs_raw = _parts
+            exp_raw = None
+        elif len(_parts) == 5:
+            edge_name, eps_raw, tsur_raw, coeffs_raw, exp_raw = _parts
         else:
             raise _fail(ControlStatus.INVALID,
-                        "radiación lateral: tupla (arista, ε, Tsur[, ε_por_segmento])")
+                        "radiación lateral: tupla (arista, ε, Tsur[, ε_por_segmento[, exp]])")
         if any(s[0] == edge_name for s in edge_rad_segments_t):
             raise _fail(ControlStatus.INVALID,
                         f"arista de radiación duplicada: {edge_name!r}")
@@ -3289,8 +3346,11 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
                     or any(not 0.0 <= v <= 1.0 for v in coeffs_e):
                 raise _fail(ControlStatus.INVALID,
                             "ε por segmento: una por segmento en [0,1]")
+        exp_e = 0.0 if exp_raw is None else float(_nonneg(exp_raw, "exponente ε(T)"))
+        if exp_e > 0 and tsur <= 0:
+            raise _fail(ControlStatus.INVALID, "ε(T) requiere Tsur > 0")
         for (na, nb, seg_len), eps_i in zip(segs_e, coeffs_e):
-            edge_rad_segments_t.append((edge_name, na, nb, seg_len, eps_i, tsur))
+            edge_rad_segments_t.append((edge_name, na, nb, seg_len, eps_i, tsur, exp_e))
     mass = []
     for j in range(nyn):
         wy = dy * (0.5 if j in (0, ny) else 1.0)
@@ -3311,11 +3371,20 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
         free_index = {node: a for a, node in enumerate(free)}
         for _step in range(n_steps):
             edge_terms = []
-            for _ename, na, nb, seg_len, eps_e, tsur_e in edge_rad_segments_t:
+            for _ename, na, nb, seg_len, eps_e, tsur_e, exp_e in edge_rad_segments_t:
                 tm = 0.5 * (temps[na] + temps[nb])
                 h_rad_e = eps_e * sigma_rad * (tm + tsur_e) * (tm * tm + tsur_e * tsur_e)
+                if exp_e > 0:
+                    h_rad_e *= (max(tm, 0.0) / tsur_e) ** exp_e
+                if exp_e > 0:
+                    h_rad_e *= (max(tm, 0.0) / tsur_e) ** exp_e
                 edge_terms.append((na, nb, h_rad_e * seg_len * thick / 6.0,
                                    h_rad_e * seg_len * thick * tsur_e / 2.0))
+            for na, nb, seg_len, h_i, tinf_e, exp_e in edge_conv_tempdep_t:
+                tm = 0.5 * (temps[na] + temps[nb])
+                h_t = h_i * (max(tm, 0.0) / tinf_e) ** exp_e
+                edge_terms.append((na, nb, h_t * seg_len * thick / 6.0,
+                                   h_t * seg_len * thick * tinf_e / 2.0))
             rad_diag = {}
             for node, (eps, tsur, area_n) in radiation.items():
                 if node in free_index:
@@ -3359,9 +3428,11 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
         h_rad = eps * sigma_rad * (tc + tsur) * (tc * tc + tsur * tsur)
         stiff_r[node][node] += h_rad * area_n
         load_r[node] += h_rad * area_n * tsur
-    for _ename, na, nb, seg_len, eps_e, tsur_e in edge_rad_segments_t:
+    for _ename, na, nb, seg_len, eps_e, tsur_e, exp_e in edge_rad_segments_t:
         tm = 0.5 * (temps[na] + temps[nb])
         h_rad_e = eps_e * sigma_rad * (tm + tsur_e) * (tm * tm + tsur_e * tsur_e)
+        if exp_e > 0:
+            h_rad_e *= (max(tm, 0.0) / tsur_e) ** exp_e
         factor_e = h_rad_e * seg_len * thick / 6.0
         stiff_r[na][na] += 2.0 * factor_e
         stiff_r[nb][nb] += 2.0 * factor_e
@@ -3370,6 +3441,17 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
         half_load_e = h_rad_e * seg_len * thick * tsur_e / 2.0
         load_r[na] += half_load_e
         load_r[nb] += half_load_e
+    for na, nb, seg_len, h_i, tinf_e, exp_e in edge_conv_tempdep_t:
+        tm = 0.5 * (temps[na] + temps[nb])
+        h_t = h_i * (max(tm, 0.0) / tinf_e) ** exp_e
+        factor_t = h_t * seg_len * thick / 6.0
+        stiff_r[na][na] += 2.0 * factor_t
+        stiff_r[nb][nb] += 2.0 * factor_t
+        stiff_r[na][nb] += factor_t
+        stiff_r[nb][na] += factor_t
+        half_load_t = h_t * seg_len * thick * tinf_e / 2.0
+        load_r[na] += half_load_t
+        load_r[nb] += half_load_t
     reactions = []
     total_reaction = 0.0
     for node in sorted(fixed):
