@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 140 tareas (136ª capa)
+
+- El óptimo exacto con deadlines sube de 120 a 140 tareas con las cotas/memoización vigentes (estructurado de 140 en 9871 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: elevación y velocidad radial GS en el globo (135ª capa)
 
 - Elevación con signo de la cabeza desde la estación y velocidad radial GS media del primer intervalo en el resumen del Workbench (helper puro verificado sobre sintéticos cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
