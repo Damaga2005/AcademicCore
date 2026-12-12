@@ -401,6 +401,14 @@ def test_panel_thermal_plate2d(panel):
     assert [round(float(v), 6) for v in r.temperatures_k[1]] == [
         300.0, 325.0, 350.0, 375.0, 400.0]
 
+def test_panel_fine_rollup(panel):
+    panel.select_solver("fine_rollup")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.ready
+    assert abs(float(r.total_power_w) - 718.5185185185185) < 1e-6
+    assert float(r.total_thermal_rejection_w) == 500.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
