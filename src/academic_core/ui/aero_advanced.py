@@ -1002,7 +1002,7 @@ _SOLVERS = (
         _p("volumetric_heat_w_m3", "Generación", "1000", "W/m³"),
         _p("convection_bc", "Convección (i,j,h,Tinf)", "((4,0,50,300),(4,1,50,300),(4,2,50,300),(4,3,50,300))", "", "mesh"),
         _p("radiation_bc", "Radiación (i,j,ε,Tsur)", "((0,3,0.9,300),(1,3,0.9,300),(2,3,0.9,300),(3,3,0.9,300),(4,3,0.9,300))", "", "mesh"),
-        _p("edge_convection_bc", "Conv. lateral (arista,h,Tinf)", "(('right',50,300),)", "", "mesh"),
+        _p("edge_convection_bc", "Conv. lateral (arista,h,Tinf[,h_seg])", "(('right',50,300,(200,0,200)),)", "", "mesh"),
         _p("edge_radiation_bc", "Rad. lateral (arista,ε,Tsur)", "()", "", "mesh"))),
     _Solver("thermal_plate2d_tr", "Placa térmica 2D transitoria", ADV,
             "fem_thermal_plate_2d_transient", (

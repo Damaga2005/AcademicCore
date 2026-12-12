@@ -31,7 +31,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-STR-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `fem_beam_modal_frequencies` (modos propios FEM de viga, capa 42; <0,03 % vs analítico en tests), pandeo FEM por autovalores (capa 26) y cargas FEM |
 | AE-STR-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Uniones (capas 12/15/18/23/36), materiales con procedencia (capa 93) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42) |
 | AE-EPS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución `eps_distribution_network` con arnés I²R (capa 45) |
-| AE-THM-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM 1D y placa 2D Q4 (capa 84) y transitorio+BC conv/rad+laterales (capas 88/89/106/107) |
+| AE-THM-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM 1D y placa 2D Q4 (capa 84) y transitorio+BC conv/rad+laterales (capas 88/89/106/107/108) |
 | AE-ENV-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes externos… |
 | AE-TEL-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `forward_budget` + ACM + FSOC; cadena fuente→red y cadena regenerativa end-to-end `regenerative_transponder_budget` con ACM en ambos enlaces y cuello declarado (capa 57) |
 | AE-TEL-002 | Implementado y cubierto | IMPLEMENTADO | Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada |
@@ -67,7 +67,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-STR-001 | Sin hueco «: no» nombrado; alcance FEM de viga (modos propios, pandeo por autovalores, cargas) | fila AE-STR-001 |
 | AE-STR-002 | Valores de materiales concretos con fuente archivada (hoy registro con procedencia del llamante, capa 93; sin datos embebidos) | «valores archivados: no» |
 | AE-EPS-001 | Sin hueco «: no» nombrado; perfil SOC por órbita + red de distribución con arnés I²R según fila | fila AE-EPS-001 |
-| AE-THM-001 | Coeficientes laterales variables por tramo (hoy uniformes por arista, capa 107) | «h variable: no» |
+| AE-THM-001 | Coeficientes laterales dependientes de la temperatura (hoy constantes por segmento, capa 108) | «h(T): no» |
 | AE-ENV-001 | Coeficientes AP8/AE8 embebidos desde fuente oficial (hoy tablas suministradas por el llamante) | «coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49» |
 | AE-TEL-001 | Sin hueco funcional «: no» nombrado (incluye cadena regenerativa E2E); falta evidencia oficial E2E (EN-05 sigue pendiente) | fila AE-TEL-001 |
 | AE-TEL-003 | Resto de estándares ACM más allá de DVB-S2X (ETSI TR 102 376-2) | «resto de estándares: no» |

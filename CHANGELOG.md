@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: coeficientes laterales por segmento (108ª capa)
+
+- h/ε variables por segmento de arista en estacionario y transitorio (equivalencia uniforme, balance y equilibrio verificados). Cierra los coeficientes variables por tramo de AE-THM-001. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: radiación lateral transitoria (107ª capa)
 
 - Radiación por arista semiimplícita en el transitorio 2D con reacciones del sistema linealizado final (equilibrio estacionario y balance verificados). Cierra la radiación lateral transitoria de AE-THM-001. Puertas sin cambios (14 + 51).
