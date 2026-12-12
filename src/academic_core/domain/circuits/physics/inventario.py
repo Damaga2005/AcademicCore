@@ -277,6 +277,8 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "graficas.muestrear": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-001"),
     "graficas.fotogramas_prefijo": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-004"),
     "graficas.lineas_campo_carga_puntual": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-003"),
+    "graficas.malla_esfera_equipotencial": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-003"),
+    "graficas.mallas_equipotenciales_carga": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-003"),
     "graficas.grafica_con_banda": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-007"),
     "graficas.serie_residuos": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-007"),
     "graficas.csv_de_grafica": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-001"),

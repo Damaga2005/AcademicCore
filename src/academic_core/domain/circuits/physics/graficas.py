@@ -175,3 +175,47 @@ def csv_de_grafica(graph: Graph) -> str:
             lineas.append(f"{x:.17g},{y:.17g}")
     return "\n".join(lineas) + "\n"
 
+def malla_esfera_equipotencial(
+    radio: float, n_lat: int = 10, n_lon: int = 14,
+    centro: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> tuple[str, int, int, tuple[tuple[float, float, float], ...]]:
+    """Malla esférica equipotencial parametrizada para `PlotView3D` (PHY-VIS-003).
+
+    Formato mallas: (nombre, nu, nv, puntos) con nu*nv puntos en orden
+    fila a fila (latitud × longitud, con la costura longitudinal cerrada
+    duplicando el primer meridiano). Todos los puntos están a distancia
+    `radio` del centro: para una carga puntual son superficies V = cte.
+    """
+    if radio <= 0 or n_lat < 2 or n_lon < 3:
+        raise ValueError("malla_esfera_equipotencial: radio>0, n_lat>=2, n_lon>=3")
+    cx, cy, cz = (float(c) for c in centro)
+    puntos: list[tuple[float, float, float]] = []
+    for i in range(n_lat):
+        lat = -math.pi / 2.0 + math.pi * i / (n_lat - 1)
+        cos_lat = math.cos(lat)
+        for j in range(n_lon):
+            lon = 2.0 * math.pi * j / (n_lon - 1)
+            puntos.append((
+                cx + radio * cos_lat * math.cos(lon),
+                cy + radio * cos_lat * math.sin(lon),
+                cz + radio * math.sin(lat),
+            ))
+    return (f"equipotencial r={radio:g} m", n_lat, n_lon, tuple(puntos))
+
+
+def mallas_equipotenciales_carga(
+    q_c: float,
+    radios: Sequence[float] = (1.5, 3.0, 4.5),
+    n_lat: int = 10,
+    n_lon: int = 14,
+) -> tuple[tuple[str, int, int, tuple[tuple[float, float, float], ...]], ...]:
+    """Esferas equipotenciales de una carga puntual (misma geometría para ±Q).
+
+    Devuelve una malla por radio; con q_c == 0 no hay campo y se devuelve
+    tupla vacía (V≡0 no define superficies). El valor de V en cada esfera
+    es k·Q/r y su signo lo da Q, declarado en la UI.
+    """
+    if q_c == 0.0:
+        return ()
+    return tuple(malla_esfera_equipotencial(float(r), n_lat, n_lon) for r in radios)
+

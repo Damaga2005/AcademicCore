@@ -1,5 +1,8 @@
 # Changelog
 
+- Mallas equipotenciales 3D (§9.56): `graficas.malla_esfera_equipotencial` y `graficas.mallas_equipotenciales_carga` parametrizan las esferas V=cte de la carga puntual en el formato `mallas` de `PlotView3D`; la pestaña «Campo 3D» las dibuja junto a las líneas de campo (Q=0 → escena vacía) declarando V=kQ/r. §9.56 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_campo3d_mallas.py` (3 tests: geometría exacta por radio y costura, radios/Q=0 en dominio y escena UI con render no vacío) + visualización 2 y núcleo en verde; suite de física completa sobre el árbol final: 51 ficheros, 837 tests, exit 0.
+
 - Matriz de validación externa ampliada a 18 casos (§9.55): 3 oficiales EAFO nuevos (Final 17/01/2020 P1 Brewster, P2 guía y P3 mar), 2 referencias experimentales PAU (H-alfa de Bohr y altura geoestacionaria) y 1 oráculo analítico PAU (tiro parabólico), todos coincidentes a través del motor; el informe incluye `tol_abs` por caso. No soportados restantes: NO02, NO03, NO04.
 - Verificación: informe del catálogo 18/18 coincidentes (V13–V18 incluidos) y batería de validación + EAFO + PAU + núcleo en verde; suite de física completa sobre el árbol final: 50 ficheros, 834 tests, exit 0 (sin funciones de test nuevas).
 

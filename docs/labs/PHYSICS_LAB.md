@@ -2442,7 +2442,7 @@ La oleada 2 de §9.24 (cerrar lagunas de cobertura fundamental reutilizando el n
 | `semiconductor_canonico` | PHY-MAT-001 | Eg Varshni, Nc/Nv/ni y portadores desde el catálogo canónico de materiales | Ley de acción de masas n·p = ni² (+ contraste con ni de libro) |
 | `banda_parabolica_dos` | PHY-SEM-001 | E(k), velocidad de grupo y DOS de banda parabólica isótropa | v_g por derivada centrada de E(k) |
 
-Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 50 ficheros, 834 tests recogidos; `audita_laboratorio_fisica()` 261/261.
+Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 51 ficheros, 837 tests recogidos; `audita_laboratorio_fisica()` 261/261.
 
 **Ampliación misma oleada (estado sólido y fotónica EAFO):** 7 operaciones más en `physics/estado_solido.py` y `physics/fotonica.py` (registro: 211) — `transporte_semiconductor_canonico` (PHY-SEM-004), `union_pn_canonica` (PHY-DEV-001), `heterounion_bandas` (PHY-SEM-005), `recombinacion_srh` (PHY-SEM-004), `contacto_metal_semiconductor` (PHY-SEM-005), `fibra_dispersion_modal` (PHY-PHO-002) y `enlace_optico_modulado` (PHY-PHO-001) — reutilizando portadores canónicos y el catálogo de materiales. La matriz de huecos §9.4–§9.12 contra `MAPA_PHY` vive en `docs/labs/PHYSICS_GAP_MATRIX.md`: las filas de mecánica/EM/ondas/óptica que siguen Parcial/Hueco (equilibrio general, tensor/precesión, hidrostática de superficies, Darcy, Poisson, destrucción de exergía, ciclos Diesel/Brayton, NTU, dispersión en viga, potencia acústica, instrumentos ópticos, superconductor) quedan planificadas con nombre de operación y se cierran en la siguiente tanda; no se dan por cerradas en esta oleada.
 
@@ -2554,4 +2554,14 @@ Se amplía `physics/validacion_externa.py` transcribiendo casos adicionales ya p
 | V18 | PAU tiro parabólico 45° | analítico | alcance = v0²·sin(2θ)/g = 40,816 m |
 
 Matriz resultante: **18 en alcance (12 oficiales, 2 analíticos, 4 experimentales), 18 coincidentes, 0 difieren**; no soportados restantes NO02–NO04. El informe `ejecutar_validacion_externa()` incluye ahora también `tol_abs` por caso y la batería admite tolerancia absoluta pura (V15). Sigue siendo una muestra finita: predominan electromagnetismo/educación secundaria técnica; no prueba corrección general.
+
+# 9.56 Mallas equipotenciales 3D en la escena de carga puntual (rama `física`, 2026-12-11)
+
+La escena «Campo 3D» suma ahora las superficies equipotenciales de la carga puntual como mallas reales de `PlotView3D` (sombreado por normales y orden de pintor ya existentes):
+
+- `graficas.malla_esfera_equipotencial(radio, n_lat, n_lon, centro)`: esfera parametrizada latitud×longitud con costura cerrada, en el formato mallas (nombre, nu, nv, puntos); todos los puntos a distancia exacta `radio` del centro (verificado en test).
+- `graficas.mallas_equipotenciales_carga(q)`: una esfera por radio de escena (1,5 / 3,0 / 4,5 m) para cualquier Q≠0 —misma geometría, el signo de V lo da Q y se declara en la UI—; con Q=0 devuelve tupla vacía (V≡0 no define superficies).
+- UI: `_actualizar_campo3d` pasa curvas y mallas a `set_datos`; la etiqueta declara V=kQ/r por esfera y el criterio de dibujo de §9.15.4. Render comprobado en test (pixmap no vacío, sin OpenGL).
+
+Límites declarados: solo equipotenciales esféricas de carga puntual (sin isosuperficies de campos generales, sin cortes/clipping ni selección de punto con consulta de magnitud todavía).
 

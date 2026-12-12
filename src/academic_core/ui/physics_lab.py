@@ -40,7 +40,7 @@ from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.lab_view import PlotView, PlotView3D
-from academic_core.domain.circuits.physics.graficas import csv_de_grafica, fotogramas_prefijo, lineas_campo_carga_puntual
+from academic_core.domain.circuits.physics.graficas import csv_de_grafica, fotogramas_prefijo, lineas_campo_carga_puntual, mallas_equipotenciales_carga
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -739,7 +739,8 @@ class PhysicsLabPanel(QWidget):
     def _actualizar_campo3d(self, *_args) -> None:
         q_nc = self.spin_carga.value()
         curvas = lineas_campo_carga_puntual(q_nc * 1e-9)
-        self.vista3d.set_datos(list(curvas), [])
+        mallas = mallas_equipotenciales_carga(q_nc * 1e-9)
+        self.vista3d.set_datos(list(curvas), list(mallas))
         if q_nc > 0:
             sentido = "saliente (Q > 0)"
         elif q_nc < 0:
@@ -747,7 +748,9 @@ class PhysicsLabPanel(QWidget):
         else:
             sentido = "sin líneas (Q = 0)"
         self.lbl_campo_desc.setText(
-            f"Carga {q_nc:.6g} nC: líneas de campo radiales {sentido}. "
+            f"Carga {q_nc:.6g} nC: líneas de campo radiales {sentido} y "
+            "mallas equipotenciales esféricas (r = 1.5, 3.0, 4.5 m de escena; "
+            "V = kQ/r en cada una, con el signo de Q). "
             "Criterio de dibujo (§9.15.4): densidad y escala de escena "
             "normalizadas, no magnitudes físicas; escena radial 1–5 m. "
             "Arrastra para rotar la cámara."
