@@ -587,9 +587,12 @@ def celdas(gris) -> list[list[Caja | None]]:
     borde = cv2.dilate((grad > umbral).astype(np.uint8), np.ones((5, 5), np.uint8))
     _n, _lab, st, _c = cv2.connectedComponentsWithStats((1 - borde).astype(np.uint8),
                                                        connectivity=4)
-    zonas = [Caja(int(x), int(y), int(x + cw), int(y + ch))
-             for x, y, cw, ch, _a in st[1:]
-             if x > 0 and y > 0 and x + cw < w and y + ch < h and cw >= 4 and ch >= 4]
+    # con los píxeles de cada zona (el hueco entre el marco de la tabla y sus celdas es un
+    # anillo: pocos píxeles para su caja; una celda, aunque tenga letras, está casi llena)
+    pixeles = {Caja(int(x), int(y), int(x + cw), int(y + ch)): int(a)
+               for x, y, cw, ch, a in st[1:]
+               if x > 0 and y > 0 and x + cw < w and y + ch < h and cw >= 4 and ch >= 4}
+    zonas = list(pixeles)
     # una celda partida por una diagonal (la esquina «AB\\CD» de un mapa de Karnaugh): dos
     # zonas con casi la misma caja son una sola celda
     unidas: list[Caja] = []
@@ -604,6 +607,7 @@ def celdas(gris) -> list[list[Caja | None]]:
                     and 2 * ix * iy >= min(az, ao):
                 unidas[i] = Caja(min(z.x0, o.x0), min(z.y0, o.y0), max(z.x1, o.x1),
                                  max(z.y1, o.y1))
+                pixeles[unidas[i]] = pixeles.get(z, 0) + pixeles.get(o, 0)
                 break
         else:
             unidas.append(z)
@@ -611,9 +615,14 @@ def celdas(gris) -> list[list[Caja | None]]:
     # fuera las que contienen el centro de otra (el hueco entre la tabla y sus celdas)
     # (un agujero diminuto dentro de una celda, como el que dejan dos «1» que se tocan por
     # la base, no cuenta: medido, quitaba la celda «11» de un mapa de Karnaugh)
+    # (y el hueco de un «0» grande —un mapa impreso a 200 ppp con letra de 30 px— tampoco: la
+    # celda que lo rodea está casi llena; el hueco que se quita es un anillo, con menos de la
+    # mitad de los píxeles de su caja. Medido: sin esto se perdían las celdas con «0» de los
+    # mapas de UW CSE 369 Sp26 y Wi26)
     zonas = [z for z in zonas
              if not any(o is not z and z.contiene(*o.centro) and o.ancho * o.alto
-                        < z.ancho * z.alto and min(o.ancho, o.alto) >= 8 for o in zonas)]
+                        < z.ancho * z.alto and min(o.ancho, o.alto) >= 8 for o in zonas)
+             or 2 * pixeles.get(z, 0) > z.ancho * z.alto]
     if not zonas:
         return []
     grande = max(z.ancho * z.alto for z in zonas)
@@ -830,6 +839,20 @@ def _leer_rotulo(rec, un_trazo: bool, cancelacion: Cancelacion | None) -> tuple[
                                       cancelacion=cancelacion) if p.texto.strip()]
             if ps:
                 lecturas.append(("".join(p.texto for p in ps), min(p.confianza for p in ps)))
+    if not lecturas:
+        # letra grande (más del doble de lo que lee mejor Tesseract): reducida, a su tamaño
+        # preferido y con las mismas dos lecturas; medido: la «B» de 54 px (letra de palo
+        # seco) del mapa de UW CSE 369 Sp26 no salía a su tamaño y reducida se lee
+        alto = alto_de_texto(componentes(tinta(rec)))
+        if alto and alto > 1.5 * ALTO_TEXTO_OCR:
+            f = ALTO_TEXTO_OCR / alto
+            red = _cv2.resize(rec, None, fx=f, fy=f, interpolation=_cv2.INTER_AREA)
+            for psm in modos:
+                ps = [p for p in palabras(red, psm=psm, lista_blanca=_ROTULO,
+                                          cancelacion=cancelacion) if p.texto.strip()]
+                if ps:
+                    lecturas.append(("".join(p.texto for p in ps),
+                                     min(p.confianza for p in ps)))
     if not lecturas:
         return "", 0.0
     texto, conf = lecturas[0]

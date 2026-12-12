@@ -1,6 +1,6 @@
 # Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 a 6: matriz de trazabilidad
 
-Fecha: 2026-12-08 (UW CSE 369 y reservado 2: 2026-12-11). Rama: `claude/peaceful-shannon-ge2ab1`.
+Fecha: 2026-12-08 (UW CSE 369 y reservado 2: 2026-12-11; mapas de UW CSE 369: 2026-12-12). Rama: `claude/peaceful-shannon-ge2ab1`.
 
 Alcance de DL-11 según `DIGITAL_DESIGN_LAB.md` §13 y §19: expresiones y tablas por OCR
 (opción D), después esquemas con el pipeline híbrido local (opción C, decisión D1),
@@ -29,8 +29,11 @@ de XOR detrás, triángulo de NOT, burbuja a la salida) y los **nombres sueltos*
 extremo libre de un cable, con raya encima (`Ā`, se lee como `NOT(A)`), y la app exporta
 SVG/PNG/PDF con esos símbolos (`estilo="ansi"`) (§1.6, §2, §3.3). No lee manuscritos; no se ha
 medido ninguna foto real; Ollama se ha medido aparte y **no** se usa (§1.5). El umbral de aceptación del §13.5 («umbral acordado»)
-lo fijó el usuario el 2026-12-12 en **80 %** (§3.7): con él, DL-11 **no se acepta** (los mapas
-de Karnaugh y los esquemas a mano no llegan).
+lo fijó el usuario el 2026-12-12 en **80 %** (§3.7): con él, DL-11 **no se acepta** (los
+esquemas a mano no llegan). Desde el 2026-12-12, además, **18 mapas de Karnaugh de exámenes de
+UW CSE 369 con solución oficial** (§3.8), no vistos al ajustar: en la única pasada sin tocar
+nada coincidían 16 y 2 fallaban cerrados; tras dos arreglos (ajustados sobre esos 2) coinciden
+los 18; con ellos los mapas llegan al umbral (24 de 26).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -596,18 +599,76 @@ la prueba falla para cambiarlo a mano.
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
 | expresiones y tablas impresas | 22 | 20 | 90,9 % | llega |
-| mapas de Karnaugh impresos | 8 | 6 | 75,0 % | no llega |
+| mapas de Karnaugh impresos | 26 | 24 | 92,3 % | llega |
 | esquemas de puertas impresos | 22 | 19 | 86,4 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
+| mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 
-Resultado: DL-11: **no aceptado** con el umbral del 80 %. Esquemas impresos = MIT (2) +
+Resultado: DL-11: **no aceptado** con el umbral del 80 % (falta el manuscrito). Mapas = MIT
+y guía (8, §3.2) + UW CSE 369 (18, §3.8); la fila informativa de mapas es la única pasada de
+los 18 de UW antes de ajustar nada (Sp26 y Wi26 fallaban cerrados): con ella sola también
+llegarían (88,9 %), pero son 18 mapas de un mismo curso. Esquemas impresos = MIT (2) +
 UW CSE 369 (18) + reservado 2 (2); esquemas a mano = Wellesley (§3.5). La última fila no es
 un tipo: son los esquemas impresos que **no** se usaron para ajustar el lector (reservado de
 UW salvo Sp24, y el reservado 2); con ellos solos, los esquemas impresos **tampoco** llegarían
 (75 %). Las expresiones y tablas de MIT también se usaron para ajustar reglas. Ninguna de estas
 cifras incluye errores silenciosos: en todos los ejercicios oficiales, lo que no coincide falla
 cerrado o sale marcado.
+
+## 3.8 Validación oficial de mapas de Karnaugh: UW CSE 369 (reservado)
+
+Fuente: University of Washington, CSE 369 *Introduction to Digital Design*, banco de exámenes,
+Quiz 1, **pregunta 2** («Find the minimum sum-of-products solution for the K-map shown
+below»), las mismas 18 convocatorias y los mismos PDF de enunciado (mismas huellas SHA-256)
+que §3.4; respuesta oficial en el `-soln.pdf` de cada una (manuscrita o tecleada, con los
+lazos dibujados; transcrita a mano en la prueba, viendo el PDF renderizado porque el texto
+extraído sale roto). Prueba: `tests/test_dl11_validacion_oficial_uw_karnaugh.py`. El motor:
+`leer_karnaugh` sobre el recuadro del mapa (página 2, o 3 en Sp26 y Wi26, a 200 ppp) y
+`digital_lab.karnaugh` sobre lo leído (todas las sumas de productos mínimas). La prueba
+transcribe el recuadro, las 16 celdas impresas (para comprobar la lectura), los rótulos y la
+respuesta oficial (las dos, cuando la clave da «or»), y exige las mismas celdas y que cada
+respuesta oficial sea una de las soluciones mínimas del motor. Tolerancia: ninguna.
+
+Mapas de 4 variables con los nombres en corchetes/rayas (A y B en columnas, C y D en filas) y
+X en varias celdas. **Reservado**: no se miraron al ajustar el lector de mapas; se ejecutaron
+una vez, sin tocar nada (2026-12-12).
+
+| Conv. | Oficial | Primera pasada (sin ajustar) | Ahora |
+|---|---|---|---|
+| Au16 | `C'D + A'D + BD` | coincide | coincide |
+| Au20 | `B'D' + B'C + AC` | coincide | coincide |
+| Sp17 | `AB' + B'D + ACD'` | coincide | coincide |
+| Sp18 | `AD + B'C + BC'D` | coincide | coincide |
+| Sp19 | `B'D' + BC + A'BD` | coincide | coincide |
+| Sp20 | `CD' + BC + A'BD` | coincide | coincide |
+| Sp21 | `CD + A'D + AB'D'` | coincide | coincide |
+| Sp22 | `A'C' + B'D' + A'BD` | coincide | coincide |
+| Sp23 | `C'D' + B'C' + BCD` | coincide | coincide |
+| Sp24 | `BD' + A'B'C + AC'D'` o `… + AB'C'` (las dos) | coincide | coincide |
+| Sp26 | `A'B' + CD'` | falla cerrado («no se ve la rejilla») | coincide (**ajustado**) |
+| Wi17 | `A'B' + B'C + B'D'` | coincide | coincide |
+| Wi18 | `C'D + BD' + AB'D` | coincide | coincide |
+| Wi20 | `C'D + A'D + B'D` | coincide | coincide |
+| Wi22 | `B'D' + B'C + AC` | coincide | coincide |
+| Wi23 | `BD + AC + B'D'` | coincide | coincide |
+| Wi24 | `C'D' + A'C + BCD` | coincide | coincide |
+| Wi26 | `B'C + ACD + ABC'` («one possible solution») | falla cerrado («no se ve la rejilla») | coincide (**ajustado**) |
+
+Recuento: **en el alcance 18; coinciden 18 (16 sin ajustar + 2 ajustados); discrepan 0; sin
+soporte 0**; ningún error silencioso en la primera pasada (los 2 que no coincidían fallaban
+cerrados). Sp26 y Wi26 están hechos con otro programa (letra de palo seco de 30 px, «0» con
+un hueco grande). Arreglos, medidos y ajustados **sobre esos dos** (no son evidencia
+independiente): (1) `V.celdas` quitaba toda celda que contenía el centro de otra zona mayor de
+8 px, para quitar el hueco entre el marco y las celdas; con letra grande, el hueco del «0»
+pasa de 8 px y se perdían las celdas con «0»; ahora solo se quita la zona que además es un
+anillo (menos de la mitad de los píxeles de su caja); (2) un rótulo de más de 48 px que no se
+lee a su tamaño ni ampliado se lee reducido a 32 px (la «B» de Sp26). Después de los arreglos,
+las pruebas de lectura de DL-11 y la batería digital siguen en verde (§1).
+
+Lo que esto NO demuestra: un solo curso y estilo de mapa (4 variables, corchetes), a 200 ppp y
+recortado a mano; los 16 que coincidían sin ajustar son evidencia independiente del ajuste de
+mapas hecho antes, pero no de otros autores, fotos o manuscritos.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
@@ -637,7 +698,9 @@ cerrado o sale marcado.
   de una letra y rotulados de una de las tres formas de §2. **No** se leen las agrupaciones
   (lazos) dibujadas como respuesta. Lazos **de colores** encima de las celdas: se quitan
   (§3.2; 3 oficiales, medidos y ajustados sobre ellos: 1 coincide y 2 discrepan con la
-  respuesta oficial; sintético con lazos punteados, 12 × 2 estilos → §1.3); lazos **negros**
+  respuesta oficial; sintético con lazos punteados, 12 × 2 estilos → §1.3). 18 mapas
+  oficiales de UW CSE 369 (§3.8), de un solo curso y estilo: 16 coincidían sin ajustar y 2
+  después de ajustar sobre ellos; lazos **negros**
   encima: no se distinguen de la rejilla ni de los valores (no medidos). Ni manuscritos, ni de 5–6 variables, ni sin rejilla. Los corchetes asignan cada letra a la
   celda o par de celdas **seguidas** más cercano: un corchete partido entre los dos bordes no
   se entiende (falla cerrado). Mapas fotografiados: **no medidos**. Las variables «O», «I» y
@@ -656,8 +719,9 @@ cerrado o sale marcado.
 - Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
-  él, DL-11 **no se acepta**: mapas 75 % (6/8) y esquemas a mano 0 %. Lo que sí llega (expresiones
-  y tablas, esquemas impresos) llega con ejercicios usados en parte para ajustar.
+  él, DL-11 **no se acepta**: esquemas a mano 0 %. Lo que sí llega (expresiones y tablas,
+  mapas 92,3 % con los de UW, esquemas impresos) llega con ejercicios usados en parte para
+  ajustar; los mapas, sin los de UW, no llegarían (75 %).
 - **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y
   las «fotos» sintéticas de §1.2 (después de añadir las reglas que salieron de ellas); no
   demuestra que no haya lecturas erróneas sin marca en otras imágenes. Las reglas de

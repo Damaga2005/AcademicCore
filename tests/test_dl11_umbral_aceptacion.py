@@ -27,6 +27,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import test_dl11_validacion_oficial as MIT
 import test_dl11_validacion_oficial_reservado2 as R2
 import test_dl11_validacion_oficial_uw as UW
+import test_dl11_validacion_oficial_uw_karnaugh as UWK
 
 UMBRAL = Fraction(80, 100)
 
@@ -38,8 +39,10 @@ WELLESLEY_SIN_SOPORTE = ("problema 1", "práctica extra 1", "problema 2", "prác
 def _tipos() -> dict[str, tuple[int, int]]:
     """tipo → (coinciden, en el alcance)."""
     exp = len(MIT.EXPRESIONES) + len(MIT.TABLAS)
-    mapas = len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
-    bien_mapas = len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
+    mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
+             + len(UWK.MAPAS))
+    bien_mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
+                  + len(UWK.MAPAS) - len(UWK.DISCREPAN) - len(UWK.SIN_SOPORTE))
     impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
@@ -62,12 +65,19 @@ def _sin_ajustar() -> tuple[int, int]:
     return bien, len(res) + len(R2.CASOS)
 
 
+def _mapas_primera_pasada() -> tuple[int, int]:
+    """Mapas de UW CSE 369 (reservado) en la única pasada antes de ajustar nada: los que
+    cambiaron después (``UWK.SIN_AJUSTAR``) no coincidían. Se informa."""
+    return len(UWK.MAPAS) - len(UWK.SIN_AJUSTAR), len(UWK.MAPAS)
+
+
 def _pct(bien: int, total: int) -> str:
     return f"{Fraction(100 * bien, total):.1f}".replace(".", ",") if total else "—"
 
 
-#: tipos que hoy no llegan al umbral (medido el 2026-12-12)
-NO_LLEGAN = {"mapas de Karnaugh impresos", "esquemas a mano fotografiados"}
+#: tipos que hoy no llegan al umbral (medido el 2026-12-12; los mapas llegan desde que
+#: entraron los 18 de UW CSE 369)
+NO_LLEGAN = {"esquemas a mano fotografiados"}
 
 
 @pytest.mark.parametrize("tipo", [
@@ -93,4 +103,7 @@ def test_matriz_dice_lo_mismo():
         assert f"| {tipo} | {total} | {bien} | {_pct(bien, total)} % | {veredicto} |" in sec, tipo
     b, t = _sin_ajustar()
     assert f"| esquemas impresos sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |" in sec
+    b, t = _mapas_primera_pasada()
+    assert (f"| mapas UW CSE 369, primera pasada sin ajustar (informativo) | {t} | {b} | "
+            f"{_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

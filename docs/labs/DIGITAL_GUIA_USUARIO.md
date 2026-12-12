@@ -206,6 +206,11 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
 - en 240 lecturas sintéticas, ninguna salió equivocada sin marca;
 - en ejercicios resueltos de MIT 6.004, 20 lecturas coinciden con lo impreso, 2 discrepan y
   6 no se leen;
+- mapas de Karnaugh impresos: de 18 exámenes resueltos de UW CSE 369 (mapas de 4 variables
+  con los nombres en corchetes), la primera vez, sin ajustar nada, 16 dieron la respuesta
+  oficial y 2 fallaron con el motivo; después de arreglarlo, los 18 la dan. De los 8 mapas de
+  MIT 6.004 y su guía, 6 coinciden y 2 discrepan con la respuesta oficial (`DIGITAL_DL11_MATRIX.md`
+  §3.2, §3.8);
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien

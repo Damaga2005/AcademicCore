@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-12 - Diseño Digital, DL-11: 18 mapas de Karnaugh oficiales de UW CSE 369
+
+- Buscados más casos: la **pregunta 2** del Quiz 1 de UW CSE 369 («Find the minimum sum-of-products solution for the K-map shown below»), en los mismos 18 PDF de enunciado que los esquemas, con la respuesta oficial en cada `-soln.pdf`. Nueva prueba `test_dl11_validacion_oficial_uw_karnaugh.py` (exige las 16 celdas impresas y que cada respuesta oficial esté entre las soluciones mínimas del motor). **Reservado**: ejecutado una vez antes de tocar nada: **16 de 18 coincidían; 2 (Sp26, Wi26) fallaban cerrados; 0 silenciosos.**
+- Arreglos, ajustados sobre esos 2: `V.celdas` ya no quita una celda porque tenga dentro el hueco de un «0» grande (solo quita la zona que es un anillo); un rótulo grande que no se lee a su tamaño se lee reducido. Ahora coinciden los 18.
+- Umbral del 80 %: mapas 24/26 (92,3 %), **llegan**; informativo, primera pasada de UW sin ajustar 16/18 (88,9 %). DL-11 **sigue sin aceptarse** (esquemas a mano 0/4). Un solo curso y estilo de mapa: no demuestra otros autores, fotos ni manuscritos.
+
 ## 2026-12-12 - Diseño Digital, DL-11: mapas de Karnaugh con lazos de colores encima
 
 - `leer_karnaugh` lee mapas con **lazos de colores** dibujados encima: `V.solo_negro` quita lo coloreado (con su borde y sus motas) y recose las rayas de la rejilla; `V.oscuro` lee códigos y nombres de color; la esquina sin cerrar se toma de su fila y su columna; `V.esquina_libre` lee la diagonal suelta con los nombres por fuera de la rejilla; un valor roto por un lazo se relee sin él (confianza 0, para revisar).
