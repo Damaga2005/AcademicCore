@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: próximo pase y subpunto en el globo (114ª capa)
+
+- Resumen del Workbench con próximo pase GS y subpunto de la trayectoria (helpers puros verificados sobre sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B con memoización hasta 40 tareas (113ª capa)
 
 - Dominancia de estados en el B&B con deadlines: límite exacto de 30 a 40 tareas (estructurado de 36 en 667 nodos; aleatorio duro falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
