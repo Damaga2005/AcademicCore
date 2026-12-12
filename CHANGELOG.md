@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: transitorio térmico 2D (88ª capa)
+
+- `fem_thermal_plate_2d_transient`: Euler implícito con masa concentrada sobre el ensamblaje Q4 compartido (equilibrio estacionario <1e-6, enfriamiento y parche verificados). Cierra el transitorio 2D de AE-THM-001; convección/radiación: no. Solver thermal_plate2d_tr en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: informe completo de misión (87ª capa)
 
 - `mission_full_report_markdown`: márgenes, detalle por subsistema completo, conteos y anexos de operaciones/enlace/ascenso sobre el informe por modelo (determinista; oráculos manuales y anexos reales verificados). Cierra el informe completo de AE-REP-001 en alcance modelo+sectores; datos reales: no. Solver mission_full_report en el Workbench. Puertas sin cambios (14 + 51).

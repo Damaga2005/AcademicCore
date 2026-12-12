@@ -414,6 +414,14 @@ def test_panel_mission_full_report(panel):
     panel.calculate()
     assert "Informe completo de misión" in panel.result_text.toPlainText()
 
+def test_panel_thermal_plate2d_tr(panel):
+    panel.select_solver("thermal_plate2d_tr")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.steps_executed == 20
+    center = float(r.temperatures_k[1][2])
+    assert 350.0 < center < 380.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

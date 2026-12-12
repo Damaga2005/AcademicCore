@@ -2802,6 +2802,37 @@ class FemThermalPlate2dResult:
     total_reaction_w: float
 
 
+def _thermal_plate2d_system(nx, ny, dx, dy, kcond, thick, qvol):
+    """Ensambla rigidez Q4 y carga por generación uniforme (float)."""
+    nxn, nyn = nx + 1, ny + 1
+    n_nodes = nxn * nyn
+
+    def nid(i, j):
+        return j * nxn + i
+
+    stiff = [[0.0] * n_nodes for _ in range(n_nodes)]
+    load = [0.0] * n_nodes
+    a2, b2 = dx * dx, dy * dy
+    s_sum = a2 + b2
+    factor = kcond * thick / (6.0 * dx * dy)
+    ke = [[factor * 2.0 * s_sum, factor * (a2 - 2.0 * b2),
+           -factor * s_sum, factor * (b2 - 2.0 * a2)],
+          [factor * (a2 - 2.0 * b2), factor * 2.0 * s_sum,
+           factor * (b2 - 2.0 * a2), -factor * s_sum],
+          [-factor * s_sum, factor * (b2 - 2.0 * a2),
+           factor * 2.0 * s_sum, factor * (a2 - 2.0 * b2)],
+          [factor * (b2 - 2.0 * a2), -factor * s_sum,
+           factor * (a2 - 2.0 * b2), factor * 2.0 * s_sum]]
+    elem_load = qvol * thick * dx * dy / 4.0
+    for j in range(ny):
+        for i in range(nx):
+            nodes = [nid(i, j), nid(i + 1, j), nid(i + 1, j + 1), nid(i, j + 1)]
+            for a in range(4):
+                load[nodes[a]] += elem_load
+                for b in range(4):
+                    stiff[nodes[a]][nodes[b]] += ke[a][b]
+    return stiff, load
+
 def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
                          conductivity_w_mk: object, thickness_m: object,
                          dirichlet_temperatures_k: tuple = (),
@@ -2841,27 +2872,7 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
         if nid(i, j) in fixed:
             raise _fail(ControlStatus.INVALID, f"nodo Dirichlet duplicado: {entry!r}")
         fixed[nid(i, j)] = float(_dec(t_raw, "temperatura Dirichlet"))
-    stiff = [[0.0] * n_nodes for _ in range(n_nodes)]
-    load = [0.0] * n_nodes
-    a2, b2 = dx * dx, dy * dy
-    s_sum = a2 + b2
-    factor = kcond * thick / (6.0 * dx * dy)
-    ke = [[factor * 2.0 * s_sum, factor * (a2 - 2.0 * b2),
-           -factor * s_sum, factor * (b2 - 2.0 * a2)],
-          [factor * (a2 - 2.0 * b2), factor * 2.0 * s_sum,
-           factor * (b2 - 2.0 * a2), -factor * s_sum],
-          [-factor * s_sum, factor * (b2 - 2.0 * a2),
-           factor * 2.0 * s_sum, factor * (a2 - 2.0 * b2)],
-          [factor * (b2 - 2.0 * a2), -factor * s_sum,
-           factor * (a2 - 2.0 * b2), factor * 2.0 * s_sum]]
-    elem_load = qvol * thick * dx * dy / 4.0
-    for j in range(ny):
-        for i in range(nx):
-            nodes = [nid(i, j), nid(i + 1, j), nid(i + 1, j + 1), nid(i, j + 1)]
-            for a in range(4):
-                load[nodes[a]] += elem_load
-                for b in range(4):
-                    stiff[nodes[a]][nodes[b]] += ke[a][b]
+    stiff, load = _thermal_plate2d_system(nx, ny, dx, dy, kcond, thick, qvol)
     temps = [0.0] * n_nodes
     for node, val in fixed.items():
         temps[node] = val
@@ -2888,6 +2899,117 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
                  for j in range(nyn))
     return FemThermalPlate2dResult(rows, tuple(reactions), total_generated,
                                    total_reaction)
+
+@dataclass(frozen=True)
+class FemThermalPlate2dTransientResult:
+    temperatures_k: tuple
+    peak_temperatures_k: tuple
+    steps_executed: int
+    total_generated_w: float
+    final_reactions_w: tuple
+    total_final_reaction_w: float
+
+
+def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
+                                   dy_m: object, conductivity_w_mk: object,
+                                   thickness_m: object,
+                                   density_kg_m3: object,
+                                   specific_heat_j_kg_k: object,
+                                   initial_temperatures_k: tuple,
+                                   dirichlet_temperatures_k: tuple = (),
+                                   volumetric_heat_w_m3: object = 0,
+                                   duration_s: object, step_s: object
+                                   ) -> FemThermalPlate2dTransientResult:
+    """Transitorio térmico 2D de placa Q4 (AE-THM-001, capa 88):
+    backward Euler con masa concentrada diagonal (área nodal
+    compartida), rigidez del estacionario `_thermal_plate2d_system`,
+    Dirichlet constantes en el tiempo y paso ajustado a duration/n.
+    Devuelve temperaturas finales, pico por nodo (incluye el inicial),
+    pasos ejecutados y reacciones finales en Dirichlet."""
+    if isinstance(nx, bool) or not isinstance(nx, int) or not 1 <= nx <= 20:
+        raise _fail(ControlStatus.INVALID, "nx: entero en [1, 20]")
+    if isinstance(ny, bool) or not isinstance(ny, int) or not 1 <= ny <= 20:
+        raise _fail(ControlStatus.INVALID, "ny: entero en [1, 20]")
+    dx = float(_pos(dx_m, "paso x"))
+    dy = float(_pos(dy_m, "paso y"))
+    kcond = float(_pos(conductivity_w_mk, "conductividad"))
+    thick = float(_pos(thickness_m, "espesor"))
+    rho = float(_pos(density_kg_m3, "densidad"))
+    chet = float(_pos(specific_heat_j_kg_k, "calor específico"))
+    qvol = float(_dec(volumetric_heat_w_m3, "generación volumétrica"))
+    dur = float(_pos(duration_s, "duración"))
+    dt_in = float(_pos(step_s, "paso de tiempo"))
+    nxn, nyn = nx + 1, ny + 1
+    n_nodes = nxn * nyn
+
+    def nid(i, j):
+        return j * nxn + i
+
+    try:
+        init_rows = tuple(tuple(row) for row in initial_temperatures_k)
+    except TypeError:
+        raise _fail(ControlStatus.INVALID, "temperaturas iniciales: filas")
+    if len(init_rows) != nyn or any(len(r) != nxn for r in init_rows):
+        raise _fail(ControlStatus.INVALID,
+                    "temperaturas iniciales: forma (ny+1)x(nx+1)")
+    temps = [float(_dec(v, "temperatura inicial"))
+             for row in init_rows for v in row]
+    fixed = {}
+    for entry in dirichlet_temperatures_k:
+        try:
+            i, j, t_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID, "Dirichlet: tupla (i, j, T)")
+        if isinstance(i, bool) or isinstance(j, bool) \
+                or not isinstance(i, int) or not isinstance(j, int) \
+                or not (0 <= i <= nx and 0 <= j <= ny):
+            raise _fail(ControlStatus.INVALID,
+                        f"nodo Dirichlet fuera de rango: {entry!r}")
+        if nid(i, j) in fixed:
+            raise _fail(ControlStatus.INVALID,
+                        f"nodo Dirichlet duplicado: {entry!r}")
+        fixed[nid(i, j)] = float(_dec(t_raw, "temperatura Dirichlet"))
+    stiff, load = _thermal_plate2d_system(nx, ny, dx, dy, kcond, thick, qvol)
+    mass = []
+    for j in range(nyn):
+        wy = dy * (0.5 if j in (0, ny) else 1.0)
+        for i in range(nxn):
+            wx = dx * (0.5 if i in (0, nx) else 1.0)
+            mass.append(rho * chet * thick * wx * wy)
+    n_steps = max(1, math.ceil(dur / dt_in - 1e-12))
+    dt = dur / n_steps
+    free = [i for i in range(n_nodes) if i not in fixed]
+    peak = list(temps)
+    for node, val in fixed.items():
+        temps[node] = val
+        peak[node] = max(peak[node], val)
+    if free:
+        amat = [[stiff[i][j] for j in free] for i in free]
+        for a, node in enumerate(free):
+            amat[a][a] += mass[node] / dt
+        for _step in range(n_steps):
+            rhs = []
+            for a, node in enumerate(free):
+                adj = load[node] + mass[node] / dt * temps[node]
+                for j_node, val in fixed.items():
+                    adj -= stiff[node][j_node] * val
+                rhs.append(adj)
+            sol = _solve_linear_float([row[:] for row in amat], rhs)
+            for node, val in zip(free, sol):
+                temps[node] = val
+                if val > peak[node]:
+                    peak[node] = val
+    reactions = []
+    total_reaction = 0.0
+    for node in sorted(fixed):
+        r = sum(stiff[node][j] * temps[j] for j in range(n_nodes)) - load[node]
+        reactions.append(((node % nxn, node // nxn), r))
+        total_reaction += r
+    total_generated = qvol * thick * (nx * dx) * (ny * dy)
+    return FemThermalPlate2dTransientResult(
+        tuple(tuple(temps[nid(i, j)] for i in range(nxn)) for j in range(nyn)),
+        tuple(tuple(peak[nid(i, j)] for i in range(nxn)) for j in range(nyn)),
+        n_steps, total_generated, tuple(reactions), total_reaction)
 
 # --- FEM 3D hexaédrico trilineal, térmico transitorio 1D y tornillos a tracción ----------------
 
