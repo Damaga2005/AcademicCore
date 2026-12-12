@@ -664,6 +664,36 @@ def test_globe_proximo_pase_y_subpunto(panel):
         "Próximo pase GS: en curso hasta ")
     assert _subpoint_label(w.track_points[0]) == "51.3° N, 14.0° O"
 
+def test_globe_crepusculo_y_tangente(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _head_tangent,
+        _sun_elevation_circle,
+    )
+
+    sun = (1.0, 0.0, 0.0)
+    pts = _sun_elevation_circle(sun, -6.0)
+    assert len(pts) == 37
+    for p in pts:
+        assert abs(sum(p[i] * sun[i] for i in range(3))
+                   - math.sin(math.radians(-6.0))) < 1e-12
+        assert abs(math.sqrt(sum(v * v for v in p)) - 1.0) < 1e-12
+    term = _sun_elevation_circle(sun, 0.0)
+    assert max(abs(sum(p[i] * sun[i] for i in range(3)))
+               for p in term) < 1e-12
+    track = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+             for a in (0, 10, 20)]
+    tang = _head_tangent(track)
+    assert abs(sum(tang[i] * track[0][i] for i in range(3))) < 1e-12
+    assert abs(math.sqrt(sum(v * v for v in tang)) - 1.0) < 1e-12
+    assert _head_tangent([(1.0, 0.0, 0.0)]) is None
+    w = _GlobeWidget()
+    assert w._terminator_points() == _sun_elevation_circle(w._sun_dir, 0.0)
+    wtang = _head_tangent(w.track_points)
+    assert abs(sum(wtang[i] * w.track_points[0][i] for i in range(3))) < 1e-12
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
