@@ -341,6 +341,41 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
                  "mu_r": 1.0, "modo_operacion": "TE10", "potencia_W": 0.001},
         cantidad="lambda_g_cm", esperado=6.51, unidad="cm",
         tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (λg TE10 ≈ 6.51 cm)"),
+    CasoValidacion(
+        id="V35", fuente="UPC Reevaluación EAFO Julio 2021 P1 (cascada de retardadores, elíptica RH)",
+        tipo="oficial", operacion="calculadora_polaritzacio_i_cascada_retardadors",
+        entrada={"k_vec": [0.0, 0.0, 1.0], "impedancia_intrinseca_ohm": 376.99111843077515,
+                 "E_proyecciones_base": {"E1": {"re": 1.7320508075688772, "im": 0.0},
+                                         "E2": {"re": 0.0, "im": -1.0}},
+                 "potencia_media_W_m2": 8.5, "escalar_por_potencia": True,
+                 "elementos_opticos": [{"tipo": "retardador", "desfase_deg": 90.0,
+                                        "eje_rapido_deg": 0.0}]},
+        cantidad="relacion_axial_AR", esperado=1.7320508075688772, unidad="1",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial EAFO (AR=√3)"),
+    CasoValidacion(
+        id="V36", fuente="UPC Reevaluación EAFO Junio 2022 P2 (onda 12 GHz sobre n=√3, Brewster)",
+        tipo="oficial", operacion="calculadora_incidencia_oblicua_i_conductors",
+        entrada={"frecuencia_hz": 12.0e9, "n1": 1.0, "n2": 1.7320508075688772,
+                 "angulo_incidencia_deg": 60.0, "alpha_i_deg": 30.0, "c": 300000000.0,
+                 "tipo_medio_2": "dielectrico", "potencia_incidente_W_m2": 1.0},
+        cantidad="angulo_brewster_deg", esperado=60.0, unidad="deg",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial EAFO (θB=60°)"),
+    CasoValidacion(
+        id="V37", fuente="UPC Reevaluación EAFO Junio 2022 P3 (guía 5×2 cm TE10 a 5 GHz)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "a_m": 0.05, "b_m": 0.02,
+                 "frecuencia_hz": 5.0e9, "modo_operacion": "TE10", "c": 300000000.0,
+                 "epsilon_r": 1.0, "mu_r": 1.0, "potencia_W": 0.001},
+        cantidad="beta_rad_m", esperado=83.78, unidad="rad/m",
+        tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (β TE10)"),
+    CasoValidacion(
+        id="V38", fuente="UPC Reevaluación EAFO Julio 2025 P2 (guía TM11 4×1.83 cm a 10 GHz)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "a_m": 0.04, "b_m": 0.0183,
+                 "frecuencia_hz": 10.0e9, "modo_operacion": "TM11", "c": 300000000.0,
+                 "epsilon_r": 1.0, "mu_r": 1.0, "potencia_W": 0.001},
+        cantidad="lambda_g_cm", esperado=6.88, unidad="cm",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (λg TM11 ≈ 6.88 cm)"),
 )
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.

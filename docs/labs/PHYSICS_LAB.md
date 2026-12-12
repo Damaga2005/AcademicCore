@@ -20,7 +20,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial** | Pozo/túnel, niveles hidrogenoides (Rydberg), conservación relativista | Operadores/degeneración formales y oscilador cuántico: hueco. Espectros moleculares: hueco |
 | Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor 1D FTCS | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
 | Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 21 operaciones, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina y rayos (§9.52–§9.74) |
-| Validación externa (regla 11, oleada 6) | **34 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 28 oficiales UPC/EAFO, 2 oráculos analíticos, 4 referencias experimentales (PAU) — 34 coinciden, 0 difieren (§9.75–§9.77) | Muestra finita: predominan electromagnetismo y secundaria técnica. NO01 resuelto (§9.54) |
+| Validación externa (regla 11, oleada 6) | **38 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 32 oficiales UPC/EAFO, 2 oráculos analíticos, 4 referencias experimentales (PAU) — 38 coinciden, 0 difieren (§9.75–§9.78) | Muestra finita: predominan electromagnetismo y secundaria técnica. NO01 resuelto (§9.54) |
 | Rankine con vapor real | **Excluido** (NO02) | El motor de ciclos acepta entalpías suministradas (parcial) | Sin tablas de vapor con fuente en el repo; no se inventan propiedades |
 
 **Cómo leer el resto del documento.** §9.1–§9.45 son la especificación (qué debe existir), §9.46–§9.59 el registro fechado de entregas (qué se hizo en cada oleada y sus límites de entonces, con notas de superación donde aplica). Ante cualquier conflicto, prevalecen esta tabla, la matriz de huecos y el inventario.
@@ -2778,4 +2778,17 @@ Cuatro casos oficiales adicionales desde las reevaluaciones EAFO 2021–2023 del
 | V34 | UPC Reevaluación EAFO Julio 2021 P2 (guía 5×3 cm, TE10) | λg = 6,51 cm a 5,5 GHz |
 
 Matriz resultante: **34 en alcance (28 oficiales, 2 analíticos, 4 experimentales), 34 coincidentes, 0 difieren**; no soportados restantes NO02/NO03/NO04. Sin operaciones ni tests nuevos (279 / 886).
+
+# 9.78 Matriz de validación externa ampliada a 38 casos (rama `física`, 2026-12-11)
+
+Cuatro casos oficiales adicionales desde las reevaluaciones EAFO 2021–2025 del repo:
+
+| Caso | Fuente | Cantidad validada |
+|---|---|---|
+| V35 | UPC Reevaluación EAFO Julio 2021 P1 (cascada de retardadores) | AR = √3 |
+| V36 | UPC Reevaluación EAFO Junio 2022 P2 (12 GHz, n=√3) | θ_Brewster = 60° |
+| V37 | UPC Reevaluación EAFO Junio 2022 P3 (guía 5×2 cm TE10) | β = 83,78 rad/m |
+| V38 | UPC Reevaluación EAFO Julio 2025 P2 (guía TM11) | λg = 6,88 cm |
+
+Matriz resultante: **38 en alcance (32 oficiales, 2 analíticos, 4 experimentales), 38 coincidentes, 0 difieren**; no soportados restantes NO02/NO03/NO04. Sin operaciones ni tests nuevos (279 / 886).
 

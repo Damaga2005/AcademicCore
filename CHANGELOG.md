@@ -6,6 +6,9 @@
 - Óptica: coeficientes de Seidel desde la geometría (§9.70): `seidel_desde_geometria` ejecuta el trazado paraxial propio (refracción y transferencia por superficie) desde radios/índices/espesores suministrados y devuelve S_I/S_II/S_III + Petzval, con el invariante de Lagrange conservado como segundo camino; S_V queda declarado fuera. Registro: 279 operaciones.
 - Verificación: tests nuevos (una superficie reproduce S_I/S_III/Petzval de la operación por trazado suministrado y conserva el invariante de Lagrange; dos superficies contra trazado independiente escrito en el test) + núcleo/enunciado en verde; auditoría 279/279; suite de física completa sobre el árbol final: 56 ficheros, 875 tests, exit 0.
 
+- Matriz de validación externa ampliada a 38 casos (§9.78): 4 oficiales nuevos —Reevaluaciones EAFO Julio 2021 P1 (cascada, AR=√3), Junio 2022 P2 (Brewster 60°) y P3 (β TE10 83,78 rad/m) y Julio 2025 P2 (λg TM11 6,88 cm)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
+- Verificación: informe del catálogo 38/38 coincidentes (V35–V38 incluidos) y batería de validación + reevaluaciones EAFO + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
+
 - Matriz de validación externa ampliada a 34 casos (§9.77): 4 oficiales nuevos —Reevaluaciones EAFO Julio 2021 P3 (nieve n_r=2,2) y P2 (λg TE10 6,51 cm), Junio 2023 P2 (E0 pico 144 V/m) y P3 (α suelo 303 Np/m)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
 - Verificación: informe del catálogo 34/34 coincidentes (V31–V34 incluidos) y batería de validación + reevaluaciones EAFO + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
 
