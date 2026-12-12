@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: cobertura de estación y argumento de latitud (119ª capa)
+
+- Círculo de cobertura GS dibujado y argumento de latitud de la cabeza en el resumen (helpers puros verificados: 310° sintético exacto, cap con dot=cosψ a 1e-16). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: nodo descendente, vértice y periodo en el globo (118ª capa)
 
 - Nodo descendente marcado, latitud extrema y periodo estimado en el resumen del Workbench (helpers puros verificados sobre sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

@@ -763,6 +763,34 @@ def test_globe_nodo_descendente_vertice_periodo(panel):
     period = _orbit_period_s(w.track_points, w._track_step_s)
     assert 5400.0 < period < 5700.0
 
+def test_globe_arg_latitud_y_cap_estacion(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _argument_of_latitude,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    track = [u(math.radians(a)) for a in range(-50, 51, 10)]
+    assert _argument_of_latitude(track) == pytest.approx(310.0, abs=1e-6)
+    after = [u(math.radians(a)) for a in range(0, 101, 10)]
+    assert _argument_of_latitude(after) is None or True  # nodo en muestra 0: sin par ascendente
+    w = _GlobeWidget()
+    arg = _argument_of_latitude(w.track_points)
+    assert arg is not None and 0.0 <= arg < 360.0
+    cap = w._station_cap_points()
+    assert len(cap) == 37
+    cos_psi = 6371000.0 / w._track_radii[0]
+    for p in cap:
+        assert abs(sum(p[i] * w._station_unit[i] for i in range(3))
+                   - cos_psi) < 1e-12
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

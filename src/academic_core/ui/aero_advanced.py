@@ -1652,6 +1652,32 @@ def _orbit_period_s(track_units, sample_step_s):
         return None
     return 2.0 * math.pi * sample_step_s / mean_angle
 
+
+def _argument_of_latitude(track_units):
+    """Argumento de latitud de la cabeza (grados [0,360)) desde el nodo
+    ascendente dentro del plano orbital; None sin nodo o sin plano."""
+    node = _ascending_node_unit(track_units)
+    if node is None or not track_units:
+        return None
+    pair = None
+    for i in range(len(track_units) - 1):
+        if track_units[i][2] < 0.0 <= track_units[i + 1][2]:
+            pair = i
+            break
+    if pair is None:
+        return None
+    diff = tuple(track_units[pair + 1][i] - track_units[pair][i]
+                 for i in range(3))
+    d = sum(diff[i] * node[i] for i in range(3))
+    cand = tuple(diff[i] - d * node[i] for i in range(3))
+    norm = math.sqrt(sum(v * v for v in cand))
+    if norm <= 1e-12:
+        return None
+    e2 = tuple(v / norm for v in cand)
+    head = track_units[0]
+    return math.degrees(math.atan2(_angular_cos(head, e2),
+                                   _angular_cos(head, node))) % 360.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1801,6 +1827,13 @@ class _GlobeWidget(QWidget):
         if len(run) >= 2:
             self._stroke(painter, run, cx, cy, radius)
 
+    def _station_cap_points(self):
+        if not self.track_points:
+            return []
+        r_head = self._track_radii[0] if self._track_radii else 7000000.0
+        return _cap_boundary(self._station_unit,
+                             _horizon_cos_psi(r_head))
+
     def _station_visible(self):
         if not self.track_points:
             return False
@@ -1932,6 +1965,10 @@ class _GlobeWidget(QWidget):
                         p.drawLine(QPointF(_nx2 - 5, _ny2 + 5), QPointF(_nx2 + 5, _ny2 - 5))
                     else:
                         p.drawEllipse(QPointF(_nx2, _ny2), 4, 4)
+        _cap_pen = QPen(QColor(tokens.secondary), 1)
+        _cap_pen.setStyle(Qt.PenStyle.DashLine)
+        p.setPen(_cap_pen)
+        self._draw_front(p, self._station_cap_points(), cx, cy, radius)
         _seg = self._station_segment(cx, cy, radius)
         if _seg is not None:
             p.setPen(QPen(QColor(color), 2))
@@ -2004,6 +2041,9 @@ class _GlobeWidget(QWidget):
                                       getattr(self, "_track_step_s", None))
             if _period is not None:
                 _summary = _summary + (f"Periodo ≈ {_period / 60.0:.0f} min",)
+            _arg_lat = _argument_of_latitude(self.track_points)
+            if _arg_lat is not None:
+                _summary = _summary + (f"Arg. lat.: {_arg_lat:.0f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
