@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: MIT
+"""BC laterales continuas en placa 2D (capa 106, AE-THM-001).
+
+Oráculos: reducción 1D exacta con convección lateral derecha
+(perfil lineal y T de cara por balance k/L frente a h), balance
+global Σreacciones + generación = conv_out + rad_out linealizada
+calculado desde las temperaturas devueltas, y equilibrio
+transitorio→estacionario con convección lateral.
+"""
+
+from __future__ import annotations
+
+import pytest
+from decimal import Decimal as D
+
+from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.orbital.advanced_orbit import (
+    fem_thermal_plate_2d,
+    fem_thermal_plate_2d_transient,
+)
+
+KW = dict(nx=4, ny=3, dx_m=D("0.25"), dy_m=D("0.25"),
+          conductivity_w_mk=D(200), thickness_m=D("0.01"))
+SIGMA = 5.670374419e-8
+
+
+def _seg_rad_lin(t1, t2, eps=0.9, tsur=300.0):
+    tm = 0.5 * (t1 + t2)
+    h = eps * SIGMA * (tm + tsur) * (tm * tm + tsur * tsur)
+    return h * 0.25 * 0.01 * (tm - tsur)
+
+
+def test_lateral_1d_exacta():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    r = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(400)),))
+    t_face = (200.0 * 300.0 + 50.0 * 400.0) / (200.0 + 50.0)
+    expected = [300.0 + (t_face - 300.0) * i / 4.0 for i in range(5)]
+    for row in r.temperatures_k:
+        assert [float(v) for v in row] == pytest.approx(expected, abs=1e-9)
+
+
+def test_balance_lateral():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    r = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(300)),),
+        edge_radiation_bc=(("top", D("0.9"), D(300)),),
+        volumetric_heat_w_m3=D(1000))
+    temps = [[float(v) for v in row] for row in r.temperatures_k]
+    conv_out = sum(50.0 * 0.25 * 0.01
+                   * ((temps[j][4] + temps[j + 1][4]) / 2.0 - 300.0)
+                   for j in range(3))
+    rad_out = sum(_seg_rad_lin(temps[3][i], temps[3][i + 1])
+                  for i in range(4))
+    assert float(r.total_reaction_w) + 7.5 == pytest.approx(
+        conv_out + rad_out, abs=1e-9)
+
+
+def test_transitorio_lateral_equilibrio():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    edge = (("right", D(50), D(400)),)
+    init = tuple(tuple(D(350) for _ in range(5)) for _ in range(4))
+    steady = fem_thermal_plate_2d(**KW, dirichlet_temperatures_k=dirs,
+                                  edge_convection_bc=edge)
+    trans = fem_thermal_plate_2d_transient(
+        **KW, density_kg_m3=D(2700), specific_heat_j_kg_k=D(900),
+        initial_temperatures_k=init, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=edge, duration_s=D(120000), step_s=D(500))
+    err = max(abs(float(trans.temperatures_k[j][i])
+                  - float(steady.temperatures_k[j][i]))
+              for j in range(4) for i in range(5))
+    assert err < 1e-5
+
+
+def test_dominio_lateral():
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d(**KW, edge_convection_bc=(("diagonal", D(1), D(300)),))
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d(
+            **KW, edge_radiation_bc=(("top", D("1.5"), D(300)),))
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d(
+            **KW, edge_convection_bc=(("right", D(1), D(300)),
+                                      ("right", D(2), D(300))))

@@ -1001,7 +1001,9 @@ _SOLVERS = (
         _p("dirichlet_temperatures_k", "Dirichlet (i,j,T)", "((0,0,300),(0,1,300),(0,2,300),(0,3,300))", "", "mesh"),
         _p("volumetric_heat_w_m3", "Generación", "1000", "W/m³"),
         _p("convection_bc", "Convección (i,j,h,Tinf)", "((4,0,50,300),(4,1,50,300),(4,2,50,300),(4,3,50,300))", "", "mesh"),
-        _p("radiation_bc", "Radiación (i,j,ε,Tsur)", "((0,3,0.9,300),(1,3,0.9,300),(2,3,0.9,300),(3,3,0.9,300),(4,3,0.9,300))", "", "mesh"))),
+        _p("radiation_bc", "Radiación (i,j,ε,Tsur)", "((0,3,0.9,300),(1,3,0.9,300),(2,3,0.9,300),(3,3,0.9,300),(4,3,0.9,300))", "", "mesh"),
+        _p("edge_convection_bc", "Conv. lateral (arista,h,Tinf)", "(('right',50,300),)", "", "mesh"),
+        _p("edge_radiation_bc", "Rad. lateral (arista,ε,Tsur)", "()", "", "mesh"))),
     _Solver("thermal_plate2d_tr", "Placa térmica 2D transitoria", ADV,
             "fem_thermal_plate_2d_transient", (
         _p("nx", "Elementos x", "4", "", "int"),
@@ -1017,6 +1019,7 @@ _SOLVERS = (
         _p("volumetric_heat_w_m3", "Generación", "0", "W/m³"),
         _p("convection_bc", "Convección (i,j,h,Tinf)", "()", "", "mesh"),
         _p("radiation_bc", "Radiación (i,j,ε,Tsur)", "()", "", "mesh"),
+        _p("edge_convection_bc", "Conv. lateral (arista,h,Tinf)", "()", "", "mesh"),
         _p("duration_s", "Duración", "1000", "s"),
         _p("step_s", "Paso", "50", "s"))),
     _Solver("material_lib", "Materiales: validación + derivadas", ADV,
