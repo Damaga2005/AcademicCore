@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: registro unificado de procedencia (86ª capa)
+
+- `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json`: matriz (16) + SHAs citados en validación/búsqueda (71) = 87 únicos, determinista y reverificado en test. Cierra la procedencia dispersa de AE-SYS-004; los papers externos quedan hash+fuente. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: presupuestos finos en el rollup (85ª capa)
 
 - `mission_rollup_from_fine_budgets`: EPS/térmica/propulsión/enlace calculados por sus kernels e integrados en el rollup (oráculos manuales por campo y margen desde forward_budget verificados). Cierra «presupuestos finos en sus módulos» de AE-SYS-003 en ese alcance. Solver fine_rollup en el Workbench. Puertas sin cambios (14 + 51).
