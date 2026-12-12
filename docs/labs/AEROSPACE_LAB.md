@@ -29,7 +29,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-GNC-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float; Decimal capa 90/91/92) + sizing de rueda (capa 3) |
 | AE-GNC-002 | Implementado y cubierto | IMPLEMENTADO (básico) | `attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42) y MEKF de actitud+sesgo `attitude_ekf_closed_loop_simulation` (capa 43) |
 | AE-STR-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `fem_beam_modal_frequencies` (modos propios FEM de viga, capa 42; <0,03 % vs analítico en tests), pandeo FEM por autovalores (capa 26) y cargas FEM |
-| AE-STR-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Uniones (capas 12/15/18/23/36), materiales como datos E/ν y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42) |
+| AE-STR-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Uniones (capas 12/15/18/23/36), materiales con procedencia (capa 93) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42) |
 | AE-EPS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución `eps_distribution_network` con arnés I²R (capa 45) |
 | AE-THM-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM 1D y placa 2D Q4 (capa 84) y transitorio+BC conv/rad (capa 88/89) |
 | AE-ENV-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes externos… |
@@ -65,7 +65,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-GNC-001 | Caso oficial ADCS (hoy PD+MEKF Decimal verificados contra la vía float, capa 92) | «oficial: no» |
 | AE-GNC-002 | Sin hueco «: no» nombrado (PD saturado + MEKF con sesgo/ruido ya están); salto pendiente: evidencia oficial | fila AE-GNC-002 |
 | AE-STR-001 | Sin hueco «: no» nombrado; alcance FEM de viga (modos propios, pandeo por autovalores, cargas) | fila AE-STR-001 |
-| AE-STR-002 | Biblioteca de materiales con procedencia (hoy E/ν como datos del llamante) | «materiales como datos E/ν» |
+| AE-STR-002 | Valores de materiales concretos con fuente archivada (hoy registro con procedencia del llamante, capa 93; sin datos embebidos) | «valores archivados: no» |
 | AE-EPS-001 | Sin hueco «: no» nombrado; perfil SOC por órbita + red de distribución con arnés I²R según fila | fila AE-EPS-001 |
 | AE-THM-001 | BC laterales continuas de cara lateral (hoy BC nodales de cara con área compartida, capa 89) | «BC laterales: no» |
 | AE-ENV-001 | Coeficientes AP8/AE8 embebidos desde fuente oficial (hoy tablas suministradas por el llamante) | «coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49» |
