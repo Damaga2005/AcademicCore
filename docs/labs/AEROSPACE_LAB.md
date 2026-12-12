@@ -26,7 +26,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-LCH-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60); dispersión Monte Carlo (capa 74) |
 | AE-PRO-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01) |
 | AE-PRO-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Edelbaum + espiral RK4 tangencial (capa 2); optimización de estrategia (capa 77) |
-| AE-GNC-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float; Decimal capa 90) + sizing de rueda (capa 3) |
+| AE-GNC-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float; Decimal capa 90/91) + sizing de rueda (capa 3) |
 | AE-GNC-002 | Implementado y cubierto | IMPLEMENTADO (básico) | `attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42) y MEKF de actitud+sesgo `attitude_ekf_closed_loop_simulation` (capa 43) |
 | AE-STR-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `fem_beam_modal_frequencies` (modos propios FEM de viga, capa 42; <0,03 % vs analítico en tests), pandeo FEM por autovalores (capa 26) y cargas FEM |
 | AE-STR-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Uniones (capas 12/15/18/23/36), materiales como datos E/ν y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42) |
@@ -62,7 +62,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-LCH-002 | Viento y guiado en el ascenso (es AE-LCH-001) y atmósfera realista más allá de la exponencial como datos; la dispersión MC ya está (capa 74) | «viento/guiado: no» (AE-LCH-001) |
 | AE-PRO-001 | Tablas oficiales embebidas con procedencia (hoy NASA-7 como dato); cerrar AS-14b/AS-15 desde el enunciado | «tablas oficiales embebidas: no» |
 | AE-PRO-002 | Pérdidas (gravedad/arrastre) y optimización del tiempo de vuelo (hoy impulsivo sin pérdidas, Δv/propelente; capa 77) | «pérdidas/ToF: no» |
-| AE-GNC-001 | Lazo cerrado PD/MEKF en Decimal (hoy propagación Decimal verificada capa 90; el lazo sigue float) | «Decimal: capa 90» |
+| AE-GNC-001 | MEKF en Decimal (hoy PD cerrado Decimal capa 91; la estimación sigue float) | «MEKF Decimal: no» |
 | AE-GNC-002 | Sin hueco «: no» nombrado (PD saturado + MEKF con sesgo/ruido ya están); salto pendiente: evidencia oficial | fila AE-GNC-002 |
 | AE-STR-001 | Sin hueco «: no» nombrado; alcance FEM de viga (modos propios, pandeo por autovalores, cargas) | fila AE-STR-001 |
 | AE-STR-002 | Biblioteca de materiales con procedencia (hoy E/ν como datos del llamante) | «materiales como datos E/ν» |

@@ -1020,6 +1020,208 @@ def attitude_propagate_decimal(*, initial_quaternion_wxyz: tuple,
          "del cuaternión por paso; sin rueda de reacción ni control "
          "(eso es el lazo float existente)",))
 
+
+
+@dataclass(frozen=True)
+class AttitudeClosedLoopDecimalResult:
+    final_quaternion_wxyz: tuple
+    final_angular_velocity_rad_s: tuple
+    final_wheel_momentum_nms: tuple
+    initial_pointing_error_rad: Decimal
+    final_pointing_error_rad: Decimal
+    max_applied_torque_n_m: Decimal
+    saturated_steps: int
+    steps: int
+
+
+def attitude_closed_loop_decimal(*, initial_quaternion_wxyz: tuple,
+                                 initial_angular_velocity_rad_s: tuple,
+                                 target_quaternion_wxyz: tuple,
+                                 principal_moments_kg_m2: tuple,
+                                 duration_s: object, step_s: object,
+                                 kp_n_m_rad: object, kd_n_m_s_rad: object,
+                                 wheel_torque_max_n_m: object,
+                                 wheel_momentum_capacity_nms: object,
+                                 gyro_bias_rad_s: tuple = (0, 0, 0),
+                                 gyro_noise_std_rad_s: object = 0,
+                                 external_torque_n_m: tuple = (0, 0, 0),
+                                 seed: int = 0
+                                 ) -> AttitudeClosedLoopDecimalResult:
+    """Lazo PD cerrado en Decimal (AE-GNC-001/002, capa 91): espejo
+    Decimal de `attitude_closed_loop_simulation` — misma ley (error de
+    cuaternión con signo, par saturado por rueda y capacidad de
+    momento, gyro con sesgo y ruido determinista con la misma secuencia
+    de sorteos), misma integración RK4 con renormalización por paso y
+    conocimiento de actitud ideal declarado. El MEKF sigue en float."""
+    from academic_core.domain.circuits.math import decimal_atan2
+
+    ctx = make_context()
+
+    def _dvals(value, label, count):
+        try:
+            items = tuple(value)
+        except TypeError:
+            raise _fail(ControlStatus.INVALID, f"{label}: tupla de {count}")
+        if len(items) != count:
+            raise _fail(ControlStatus.INVALID, f"{label}: tupla de {count}")
+        out = []
+        for v in items:
+            if isinstance(v, bool):
+                raise _fail(ControlStatus.INVALID, f"{label}: valor no válido")
+            if isinstance(v, Decimal):
+                out.append(v)
+            elif isinstance(v, int):
+                out.append(Decimal(v))
+            elif isinstance(v, float):
+                out.append(Decimal(str(v)))
+            else:
+                raise _fail(ControlStatus.INVALID, f"{label}: valor no válido")
+        return tuple(out)
+
+    def _d1(value, label):
+        return _dvals((value,), label, 1)[0]
+
+    def _q_norm(q):
+        n = decimal_sqrt(sum((ctx.multiply(v, v) for v in q), Decimal(0)))
+        if n <= 0:
+            raise _fail(ControlStatus.INVALID, "cuaternión nulo")
+        return tuple(ctx.divide(v, n) for v in q)
+
+    def _q_mul(a, b):
+        return (
+            ctx.subtract(ctx.subtract(ctx.subtract(
+                ctx.multiply(a[0], b[0]), ctx.multiply(a[1], b[1])),
+                ctx.multiply(a[2], b[2])), ctx.multiply(a[3], b[3])),
+            ctx.add(ctx.add(ctx.subtract(ctx.multiply(a[0], b[1]),
+                                         ctx.multiply(a[3], b[2])),
+                            ctx.multiply(a[1], b[0])),
+                    ctx.multiply(a[2], b[3])),
+            ctx.add(ctx.add(ctx.subtract(ctx.multiply(a[0], b[2]),
+                                         ctx.multiply(a[1], b[3])),
+                            ctx.multiply(a[2], b[0])),
+                    ctx.multiply(a[3], b[1])),
+            ctx.add(ctx.add(ctx.subtract(ctx.multiply(a[0], b[3]),
+                                         ctx.multiply(a[1], b[2])),
+                            ctx.multiply(a[3], b[0])),
+                    ctx.multiply(a[2], b[1])),
+        )
+
+    def _q_conj(q):
+        return (q[0], ctx.minus(q[1]), ctx.minus(q[2]), ctx.minus(q[3]))
+
+    def _pointing_error(q, q_tgt):
+        err = _q_mul(_q_conj(q_tgt), q)
+        vec_n = decimal_sqrt(sum((ctx.multiply(err[i], err[i])
+                                  for i in (1, 2, 3)), Decimal(0)))
+        return ctx.multiply(2, decimal_atan2(vec_n, err[0].copy_abs()))
+
+    q = _q_norm(_dvals(initial_quaternion_wxyz, "q", 4))
+    q_tgt = _q_norm(_dvals(target_quaternion_wxyz, "q objetivo", 4))
+    omega = list(_d3 := _dvals(initial_angular_velocity_rad_s, "ω inicial", 3))
+    inertia = _dvals(principal_moments_kg_m2, "momentos principales", 3)
+    if any(v <= 0 for v in inertia):
+        raise _fail(ControlStatus.INVALID, "momentos principales > 0")
+    bias = _dvals(gyro_bias_rad_s, "sesgo de gyro", 3)
+    tau_ext = _dvals(external_torque_n_m, "par exterior", 3)
+    dur = _d1(duration_s, "duración")
+    stp = _d1(step_s, "paso")
+    kp = _d1(kp_n_m_rad, "kp")
+    kd = _d1(kd_n_m_s_rad, "kd")
+    if kp < 0 or kd < 0:
+        raise _fail(ControlStatus.INVALID, "ganancias PD >= 0")
+    tau_max = _d1(wheel_torque_max_n_m, "par máximo de rueda")
+    mom_cap = _d1(wheel_momentum_capacity_nms, "capacidad de momento")
+    noise_std = _d1(gyro_noise_std_rad_s, "σ de gyro")
+    if tau_max <= 0 or mom_cap <= 0 or noise_std < 0:
+        raise _fail(ControlStatus.INVALID, "límites de rueda > 0 y σ >= 0")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    if dur < 0 or stp <= 0:
+        raise _fail(ControlStatus.INVALID, "duración >= 0 y paso > 0")
+    n_steps = int(math.ceil(float(dur) / float(stp))) if dur > 0 else 0
+    if n_steps > 2000000:
+        raise _fail(ControlStatus.UNSUPPORTED, "ADCS: demasiados pasos")
+    dt = ctx.divide(dur, Decimal(n_steps)) if n_steps else Decimal(0)
+    rng = random.Random(seed)
+    wheel_h = [Decimal(0), Decimal(0), Decimal(0)]
+    err0 = _pointing_error(q, q_tgt)
+    max_torque = Decimal(0)
+    saturated = 0
+
+    def control_torque(qs, ws, meas_offset):
+        qerr = _q_mul(_q_conj(q_tgt), qs)
+        sign = Decimal(1) if qerr[0] >= 0 else Decimal(-1)
+        e_vec = tuple(ctx.multiply(ctx.multiply(2, sign), qerr[i])
+                      for i in (1, 2, 3))
+        w_meas = tuple(ctx.add(ws[i], ctx.add(bias[i], meas_offset[i]))
+                       for i in range(3))
+        tau = []
+        sat = False
+        for i in range(3):
+            cmd = ctx.subtract(ctx.minus(ctx.multiply(kp, e_vec[i])),
+                               ctx.multiply(kd, w_meas[i]))
+            applied = max(-tau_max, min(tau_max, cmd))
+            if applied != cmd:
+                sat = True
+            if dt > 0:
+                h_new = ctx.subtract(wheel_h[i], ctx.multiply(applied, dt))
+                if h_new > mom_cap:
+                    applied = ctx.divide(ctx.subtract(wheel_h[i], mom_cap), dt)
+                    sat = True
+                elif h_new < -mom_cap:
+                    applied = ctx.divide(ctx.add(wheel_h[i], mom_cap), dt)
+                    sat = True
+            tau.append(applied)
+        return tuple(tau), sat
+
+    def deriv(state, meas_offset):
+        qs, ws = state[:4], state[4:7]
+        tau, _sat = control_torque(qs, ws, meas_offset)
+        qd = [ctx.multiply(Decimal("0.5"), v)
+              for v in _q_mul(qs, (Decimal(0), ws[0], ws[1], ws[2]))]
+        iw = [ctx.multiply(inertia[i], ws[i]) for i in range(3)]
+        cross = [
+            ctx.subtract(ctx.multiply(ws[1], iw[2]), ctx.multiply(ws[2], iw[1])),
+            ctx.subtract(ctx.multiply(ws[2], iw[0]), ctx.multiply(ws[0], iw[2])),
+            ctx.subtract(ctx.multiply(ws[0], iw[1]), ctx.multiply(ws[1], iw[0])),
+        ]
+        wd = [ctx.divide(ctx.subtract(ctx.add(tau[i], tau_ext[i]), cross[i]),
+                         inertia[i]) for i in range(3)]
+        return qd + wd
+
+    state = list(q) + omega
+    half = Decimal("0.5")
+    for _step in range(n_steps):
+        meas_offset = tuple(
+            Decimal(str(rng.gauss(0.0, float(noise_std)))) for _ in range(3)) \
+            if noise_std > 0 else (Decimal(0), Decimal(0), Decimal(0))
+        tau_first, sat0 = control_torque(tuple(state[:4]),
+                                         tuple(state[4:7]), meas_offset)
+        max_torque = max(max_torque, max(abs(v) for v in tau_first))
+        if sat0:
+            saturated += 1
+        k1 = deriv(state, meas_offset)
+        s2 = [ctx.add(state[i], ctx.multiply(ctx.multiply(half, dt), k1[i]))
+              for i in range(7)]
+        k2 = deriv(s2, meas_offset)
+        s3 = [ctx.add(state[i], ctx.multiply(ctx.multiply(half, dt), k2[i]))
+              for i in range(7)]
+        k3 = deriv(s3, meas_offset)
+        s4 = [ctx.add(state[i], ctx.multiply(dt, k3[i])) for i in range(7)]
+        k4 = deriv(s4, meas_offset)
+        state = [ctx.add(state[i], ctx.multiply(dt, ctx.divide(
+            ctx.add(ctx.add(k1[i], k4[i]),
+                    ctx.multiply(2, ctx.add(k2[i], k3[i]))), 6)))
+            for i in range(7)]
+        state[:4] = list(_q_norm(tuple(state[:4])))
+        for i in range(3):
+            wheel_h[i] = ctx.subtract(wheel_h[i],
+                                      ctx.multiply(tau_first[i], dt))
+    q_final = _q_norm(tuple(state[:4]))
+    return AttitudeClosedLoopDecimalResult(
+        q_final, tuple(state[4:7]), tuple(wheel_h), err0,
+        _pointing_error(q_final, q_tgt), max_torque, saturated, n_steps)
+
 def attitude_ekf_closed_loop_simulation(*, initial_quaternion_wxyz: tuple,
                                         initial_angular_velocity_rad_s: tuple,
                                         target_quaternion_wxyz: tuple,
