@@ -2309,6 +2309,25 @@ def _station_elevation_rate_deg_s(station_unit, track_units, radii_m,
     el1 = _elevation_deg(station_unit, track_units[1], radii_m[1])
     return (el1 - el0) / sample_step_s
 
+
+
+def _central_angle_deg(a, b):
+    """Ángulo central (grados) entre dos direcciones unidad."""
+    d = sum(a[i] * b[i] for i in range(3))
+    return math.degrees(math.acos(max(-1.0, min(1.0, d))))
+
+
+def _horizon_margin_deg(station_unit, u, radius_m,
+                        earth_radius_m=6371000.0):
+    """Margen al horizonte geométrico (grados): ψ_hor−ψ con
+    ψ_hor=acos(R/r) y ψ el ángulo central estación-cabeza.
+    Positivo sobre el horizonte; None con r≤0."""
+    if radius_m <= 0:
+        return None
+    psi_hor = math.degrees(math.acos(max(0.0, min(1.0,
+                                                  earth_radius_m / radius_m))))
+    return psi_hor - _central_angle_deg(station_unit, u)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2814,6 +2833,10 @@ class _GlobeWidget(QWidget):
             _elr = _station_elevation_rate_deg_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _elr is not None:
                 _summary = _summary + (f"Tasa elev. GS: {_elr:+.4f} °/s",)
+            if self.track_points and self._track_radii:
+                _psi = _central_angle_deg(self._station_unit, self.track_points[0])
+                _hmarg = _horizon_margin_deg(self._station_unit, self.track_points[0], self._track_radii[0])
+                _summary = _summary + (f"Ángulo central GS: {_psi:.1f}°", f"Margen horizonte: {_hmarg:+.1f}°")
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
