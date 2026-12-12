@@ -1858,6 +1858,49 @@ def test_globe_tasas_central_y_margen(panel):
         w._station_unit, w.track_points, w._track_radii,
         w._track_step_s) is not None
 
+def test_globe_distancia_horizontal_y_cenital(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _elevation_deg,
+        _station_horizontal_distance_km,
+        _station_zenith_angle_deg,
+    )
+
+    def u_latlon(lat_deg, lon_deg):
+        la, lo = math.radians(lat_deg), math.radians(lon_deg)
+        return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo),
+                math.sin(la))
+
+    s = (1.0, 0.0, 0.0)
+    assert _station_horizontal_distance_km(
+        s, u_latlon(30.0, 0.0),
+        6771000.0) == pytest.approx(6771000.0 * 0.5 / 1000.0, rel=1e-12)
+    esp10 = math.sqrt(
+        (6771000.0 * math.sin(math.radians(30.0))) ** 2
+        + (6771000.0 * math.cos(math.radians(30.0))
+           * math.sin(math.radians(10.0))) ** 2) / 1000.0
+    assert _station_horizontal_distance_km(
+        s, u_latlon(30.0, 10.0), 6771000.0) == pytest.approx(esp10, rel=1e-12)
+    assert _station_horizontal_distance_km(s, s, 6771000.0) == pytest.approx(
+        0.0, abs=1e-12)
+    assert _station_horizontal_distance_km(
+        (0.0, 0.0, 1.0), u_latlon(30.0, 0.0), 6771000.0) is None
+    assert _station_zenith_angle_deg(s, s, 6771000.0) == pytest.approx(
+        0.0, abs=1e-12)
+    u30 = u_latlon(30.0, 0.0)
+    assert _station_zenith_angle_deg(
+        s, u30, 6771000.0) == pytest.approx(
+            90.0 - _elevation_deg(s, u30, 6771000.0), rel=1e-12)
+    w = _GlobeWidget()
+    assert _station_horizontal_distance_km(
+        w._station_unit, w.track_points[0],
+        w._track_radii[0]) is not None
+    zang = _station_zenith_angle_deg(w._station_unit, w.track_points[0],
+                                     w._track_radii[0])
+    assert 0.0 <= zang <= 180.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
