@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 480 tareas (170ª capa)
+
+- El óptimo exacto con deadlines sube de 460 a 480 tareas con las cotas/memoización vigentes (estructurado de 480 en 115441 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: distancia horizontal y cenital GS en el globo (169ª capa)
 
 - Distancia horizontal estación-cabeza y ángulo cenital en el resumen del Workbench (helpers puros verificados sobre sintéticos cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
