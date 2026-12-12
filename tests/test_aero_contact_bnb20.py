@@ -402,9 +402,23 @@ def test_estructurado_440_tareas():
     assert r.order[:3] == ("S1", "S2", "BIG")
     assert r.nodes_explored < 106000
 
-def test_cota_440_tareas():
+def test_estructurado_460_tareas():
+    windows = (("W1", "STA", "SAT", D(0), D(10), D(1)),
+               ("W2", "STA", "SAT", D(10), D(20), D(1)))
+    tasks = (("BIG", "SAT", D(15), D(0), D(20)),
+             ("S1", "SAT", D(10), D(0), D(10)),
+             ("S2", "SAT", D(10), D(0), D(20))) \
+        + tuple((f"F{i}", "SAT", D(30), D(0), D(20)) for i in range(1, 458))
+    r = contact_schedule_deadlines_optimal(windows=windows, tasks=tasks)
+    fin = dict(r.schedule.completion_times)
+    assert fin["S1"] == D(10) and fin["S2"] == D(20)
+    assert r.schedule.total_bits_transferred == D(20)
+    assert r.order[:3] == ("S1", "S2", "BIG")
+    assert r.nodes_explored < 115000
+
+def test_cota_460_tareas():
     windows = (("W1", "STA", "SAT", D(0), D(10), D(1)),)
-    tasks = tuple((f"T{i}", "SAT", D(1), D(0), D(10)) for i in range(441))
+    tasks = tuple((f"T{i}", "SAT", D(1), D(0), D(10)) for i in range(461))
     with pytest.raises(ControlError) as exc:
         contact_schedule_deadlines_optimal(windows=windows, tasks=tasks)
     assert exc.value.status == ControlStatus.UNSUPPORTED
