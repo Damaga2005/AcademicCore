@@ -1,5 +1,7 @@
 # AerospaceLab — estado, lo que falta y limitaciones (2026-12-08)
 
+> **Sincronización documental 2026-12-11 (capa 70).** Recuentos y puertas verificados sin cambios tras la capa 69: NO CERTIFICADO (A-01…A-03: 51/151; A-04…A-07: 14/64); detalle por capa en §10 (ampliaciones 65–69: fidelidad, sensibilidad, calibración balística, benchmarks y SGP4-vs-numérico). La CI de GitHub sigue sin arrancar jobs por billing de la cuenta; la verificación vigente es local (pytest dirigido + ambas puertas). Esta capa no toca motor ni inventarios.
+
 > Resumen honesto del estado del laboratorio aeroespacial al integrar la rama `claude/inspiring-bardeen-vnri8p`
 > en `main`. Rige AGENTS.md: sin evidencia no hay afirmación. Este documento **no certifica nada**. La puerta
 > de certificación de A-01, A-02 y A-03 sigue en **NO CERTIFICADO**.
@@ -12,7 +14,7 @@
 | ¿Está implementado todo el inventario de A-01/A-02/A-03? | Sí, en el sentido de que **no queda ningún HUECO**. Cada ítem tiene código y tests. 7 ítems siguen PARCIAL (§4). |
 | ¿Está validado todo con exámenes oficiales? | **No.** 87 ítems son OFICIAL. Los 51 restantes tienen solo fuente publicada no oficial, oráculos internos o una validación parcial. |
 | ¿Cubre todo el laboratorio? | **No.** El inventario certificable solo abarca A-01 (mecánica orbital y propulsión), A-02 (Tierra, visibilidad y astrometría) y A-03 (propagación y antenas UIT). A-04 a A-07 (balance de enlace, ruido, capa física y diagramas de enlace) están ESPECIFICADO/PARCIAL en `COVERAGE_CATALOG.md` y, desde 2026-12-10, tienen inventario y puerta propios (`AEROSPACE_CERTIFICACION_A04_A07.md`), también en **NO CERTIFICADO** (14 pendientes de 64). |
-| ¿Pasa la suite? | La suite completa `-k "aero or orbital"` **no se ha re-ejecutado en la sesión 2026-12-10** (la corrida histórica de 2026-12-08 dio 4105 pasan / 158 xfail antes de los últimos commits de entonces). En esta sesión se ejecutaron las suites dirigidas de cada capa (ver §8): todas en verde. La CI de GitHub no se ha ejecutado (sin push autorizado). |
+| ¿Pasa la suite? | La suite completa `-k "aero or orbital"` **no se ha re-ejecutado en la sesión 2026-12-10** (la corrida histórica de 2026-12-08 dio 4105 pasan / 158 xfail antes de los últimos commits de entonces). En esta sesión se ejecutaron las suites dirigidas de cada capa (ver §8): todas en verde. La CI de GitHub no arranca jobs por billing de la cuenta (verificado en los runs de merge; la verificación es local dirigida, §8/§10). |
 
 ## 2. Cómo leer los estados
 
@@ -436,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 70 (2026-12-11): sincronización documental de todos los docs aero
+
+- Solo documentación, sin código ni inventarios: banner fechado en `AEROSPACE_LAB.md` (la especificación remite el estado vigente a este §10 y a la reconciliación), cabeceras de `AEROSPACE_CERTIFICACION_A01_A03.md` y `_A04_A07.md` (CI: jobs no arrancados por billing, ya no «no ejecutada»), las 4 matrices `AEROSPACE_AE_*_MATRIX.md` (su corte y su evidencia no cambian), conclusión de `AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md` (rondas 17–30 sin promociones; GATE 2027 como siguiente fuente fechada), índice de anexos en `AEROSPACE_VALIDACION_OFICIAL.md`, y notas en este ESTADO, en la reconciliación y en `COVERAGE_CATALOG.md`. Los anexos `AEROSPACE_VALIDACION_OFICIAL_*.md` son registros fechados de evidencia y no se reescriben: quedan catalogados desde el doc principal. `AEROSPACE_SPEC_MATRIX.json` y `AEROSPACE_PENDIENTES_RECLASIFICACION.md` se regeneran sin cambios de conteo. Puertas: NO CERTIFICADO (14 + 51).
 ### Ampliación 69 (2026-12-11): Oleada 6 — comparación SGP4-vs-numérico
 
 - 'sgp4_numerical_comparison': desde el estado epoch SGP4 de un TLE, propaga Kepler analítico y RK4 con gravedad+J2 (constantes del sistema SGP4 elegido, sin arrastre —declarado—) y mide la divergencia contra SGP4 por muestras diarias, más la regresión nodal numérica frente a la tasa secular J2 analítica. En el ISS a 7 días: numérico a 21,5 km de SGP4 frente a 4954 km del Kepler, y regresión nodal −34,693° numérica frente a −34,772° analítica (0,23 %).
