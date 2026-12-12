@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 280 tareas (150ª capa)
+
+- El óptimo exacto con deadlines sube de 260 a 280 tareas con las cotas/memoización vigentes (estructurado de 280 en 39341 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: semieje menor y foco en el globo (149ª capa)
 
 - Semieje menor b=a√(1−e²) y desplazamiento focal c=a·e por muestras en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

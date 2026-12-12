@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 150 (2026-12-12): Oleada 3 — B&B exacto hasta 280 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 260 a 280 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 280 tareas (BIG+S1+S2+277 rellenos imposibles) resuelta en 39341 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 149 (2026-12-12): Oleada 0/Workbench — semieje menor y foco (AE-UI-001)
 
 - Helpers puros `_semiminor_axis_km` (a·√(1−e²)) y `_focus_offset_km` (c=a·e) con a/e por radios extremos; el resumen del globo añade semieje menor y desplazamiento focal por muestras. Oráculos verificados: b=8818,16 km y c=1800 km exactos en el sintético a=9000/e=0,2, circular b=r/c=0 exactos, None sin radios, y preset ISS casi circular (b=6794,93 km, c=10,27 km). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
