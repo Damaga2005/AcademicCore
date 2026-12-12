@@ -24,6 +24,9 @@
 - Matriz de validación externa ampliada a 26 casos (§9.75): 4 oficiales nuevos —Parciales EAFO 13/11/2019 (elíptica AR=3) y 03/11/2020 (k=161,27 rad/m) y Problemes de medis amb pèrdues P1 (túnel, d=4,81 m) y P4 (piel 75,7 µm a 88,4 MHz)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
 - Verificación: informe del catálogo 26/26 coincidentes (V23–V26 incluidos) y batería de validación + parciales EAFO + medis amb pèrdues + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
 
+- Visualización: diagrama de circuito sencillo (§9.81): `LienzoCircuitoSimple` dibuja resistencia/fuente/condensador/bobina en un lazo desde la tabla editable Tipo/Valor/Etiqueta (validación en el widget; filas inválidas omitidas), con pestaña «Circuito» y enlace documental a CircuitsLab sin acoplamiento de código. Sin operaciones nuevas (279).
+- Verificación: `test_fisica_diagrama_circuito.py` (3 tests: validación del widget y render de los cuatro símbolos, preset fuente/resistencia y edición por controles del panel, fila inválida omitida sin inventar valores) + diagramas/núcleo en verde; suite de física completa sobre el árbol final: 60 ficheros, 889 tests, exit 0.
+
 - Visualización: red cristalina y rayos (§9.74): `LienzoRedCristalina` (celda convencional sc/bcc/fcc/diamante con enlaces a vecinos más próximos, proyección de gabinete declarada) y `LienzoRayosOptica` (lente delgada con imagen 1/s+1/s′=1/f, divergente virtual y caso s=f declarado sin imagen), con pestañas «Cristal» y «Rayos» sincronizadas. Sin operaciones nuevas (279).
 - Verificación: `test_fisica_diagramas_rayos_cristal.py` (3 tests: conteos 8/9/14/18 por celda convencional y enlaces, imagen convergente s′=15 cm/aumento −0,5, divergente virtual y s=f sin imagen, integración en panel) + diagramas/núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0.
 

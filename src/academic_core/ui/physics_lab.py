@@ -679,6 +679,102 @@ class LienzoRayosOptica(QWidget):
         pintor.end()
 
 
+TIPOS_COMPONENTE_CIRCUITO: tuple[str, ...] = (
+    "resistencia", "fuente", "condensador", "bobina",
+)
+
+
+class LienzoCircuitoSimple(QWidget):
+    """Esquema de circuito sencillo en lazo (§9.15.3).
+
+    Componentes (tipo, etiqueta, valor) suministrados/editados en la tabla
+    vecina, colocados en orden sobre el perímetro rectangular del lazo.
+    Símbolos vectoriales declarados: resistencia en zigzag, fuente como
+    placas larga/corta, condensador de dos placas y bobina como arcos.
+    Es un dibujo esquemático: el cálculo eléctrico detallado vive en
+    CircuitsLab (enlace documental, sin acoplamiento de código).
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.componentes: list[tuple[str, str, float]] = []
+        self.setMinimumSize(360, 240)
+        self.setAccessibleName("Esquema de circuito sencillo editable")
+
+    def anadir_componente(self, tipo: str, etiqueta: str, valor: float) -> None:
+        if tipo not in TIPOS_COMPONENTE_CIRCUITO:
+            raise ValueError(
+                f"tipo de componente no soportado: {tipo!r} "
+                f"(válidos: {', '.join(TIPOS_COMPONENTE_CIRCUITO)})")
+        if not math.isfinite(valor):
+            raise ValueError(f"valor no finito: {valor!r}")
+        self.componentes.append((tipo, str(etiqueta), float(valor)))
+        self.update()
+
+    def eliminar_componente(self, indice: int) -> None:
+        del self.componentes[indice]
+        self.update()
+
+    def _punto_en_perimetro(self, fraccion: float, ancho: int, alto: int):
+        x0, y0, x1, y1 = 44.0, 44.0, ancho - 44.0, alto - 44.0
+        lados = [(x1 - x0, 0.0), (0.0, y1 - y0), (-(x1 - x0), 0.0), (0.0, -(y1 - y0))]
+        perimetro = sum(math.hypot(dx, dy) for dx, dy in lados)
+        distancia = (fraccion % 1.0) * perimetro
+        x, y = x0, y0
+        for dx, dy in lados:
+            tramo = math.hypot(dx, dy)
+            if distancia <= tramo:
+                t = distancia / tramo if tramo else 0.0
+                return (x + dx * t, y + dy * t, dx / tramo if tramo else 1.0, dy / tramo if tramo else 0.0)
+            distancia -= tramo
+            x += dx
+            y += dy
+        return (x0, y0, 1.0, 0.0)
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.drawRect(44, 44, ancho - 88, alto - 88)
+        if not self.componentes:
+            pintor.drawText(54, 64, "sin componentes: añade el primero")
+            pintor.end()
+            return
+        n = len(self.componentes)
+        for i, (tipo, etiqueta, valor) in enumerate(self.componentes):
+            cx, cy, tx, ty = self._punto_en_perimetro((i + 0.5) / n, ancho, alto)
+            px, py = -ty, tx  # normal
+            lon = 15.0
+            if tipo == "resistencia":
+                puntos = []
+                pasos = 6
+                for k in range(pasos + 1):
+                    s = -lon + 2.0 * lon * k / pasos
+                    amp = 6.0 if k % 2 == 1 else 0.0
+                    puntos.append((cx + tx * s + px * amp, cy + ty * s + py * amp))
+                for k in range(pasos):
+                    pintor.drawLine(int(puntos[k][0]), int(puntos[k][1]),
+                                    int(puntos[k + 1][0]), int(puntos[k + 1][1]))
+            elif tipo == "fuente":
+                for desplazamiento, mitad in ((-3.0, 10.0), (3.0, 5.0)):
+                    bx, by = cx + tx * desplazamiento, cy + ty * desplazamiento
+                    pintor.drawLine(int(bx - px * mitad), int(by - py * mitad),
+                                    int(bx + px * mitad), int(by + py * mitad))
+            elif tipo == "condensador":
+                for desplazamiento in (-3.0, 3.0):
+                    bx, by = cx + tx * desplazamiento, cy + ty * desplazamiento
+                    pintor.drawLine(int(bx - px * 9), int(by - py * 9),
+                                    int(bx + px * 9), int(by + py * 9))
+            elif tipo == "bobina":
+                for k in range(4):
+                    s = -lon + (k + 0.5) * (2.0 * lon / 4.0)
+                    bx, by = cx + tx * s, cy + ty * s
+                    pintor.drawEllipse(int(bx) - 5, int(by) - 5, 10, 10)
+            pintor.drawText(int(cx + px * 14) - 8, int(cy + py * 14) - 4,
+                            f"{etiqueta} {valor:g}")
+        pintor.end()
+
+
 class VistaCampo3DConClic(PlotView3D):
     """PlotView3D con selección por clic (PHY-VIS-003, §9.72).
 
@@ -1072,6 +1168,50 @@ class PhysicsLabPanel(QWidget):
         lay_rayos.addWidget(self.lienzo_rayos, 1)
         lay_rayos.addWidget(self.lbl_rayos_imagen)
         self.pestañas_resultados.addTab(widget_rayos, "Rayos")
+        # Esquema de circuito sencillo (§9.15.3): tabla editable + lazo dibujado.
+        # El cálculo eléctrico detallado vive en CircuitsLab (enlace documental).
+        widget_circuito = QWidget()
+        lay_circuito = QVBoxLayout(widget_circuito)
+        self.tabla_circuito = QTableWidget(0, 3)
+        self.tabla_circuito.setHorizontalHeaderLabels(["Tipo", "Valor", "Etiqueta"])
+        self.tabla_circuito.itemChanged.connect(self._actualizar_circuito)
+        fila_circuito = QHBoxLayout()
+        fila_circuito.addWidget(QLabel("Tipo:"))
+        self.combo_tipo_circuito = QComboBox()
+        self.combo_tipo_circuito.addItems(TIPOS_COMPONENTE_CIRCUITO)
+        fila_circuito.addWidget(self.combo_tipo_circuito)
+        fila_circuito.addWidget(QLabel("Valor:"))
+        self.spin_valor_circuito = QDoubleSpinBox()
+        self.spin_valor_circuito.setRange(-10000.0, 10000.0)
+        self.spin_valor_circuito.setDecimals(2)
+        self.spin_valor_circuito.setValue(100.0)
+        fila_circuito.addWidget(self.spin_valor_circuito)
+        fila_circuito.addWidget(QLabel("Etiqueta:"))
+        self.edit_etiqueta_circuito = QLineEdit("R1")
+        fila_circuito.addWidget(self.edit_etiqueta_circuito)
+        self.btn_anadir_componente = QPushButton("Añadir componente")
+        self.btn_anadir_componente.clicked.connect(self._anadir_componente_ui)
+        self.btn_eliminar_componente = QPushButton("Eliminar componente")
+        self.btn_eliminar_componente.clicked.connect(self._eliminar_componente_ui)
+        fila_circuito.addWidget(self.btn_anadir_componente)
+        fila_circuito.addWidget(self.btn_eliminar_componente)
+        self.lienzo_circuito = LienzoCircuitoSimple()
+        self.lbl_circuito_desc = QLabel(
+            "Esquema en lazo (profundidad de detalle de dibujo, no de cálculo): "
+            "el análisis eléctrico completo vive en CircuitsLab.")
+        lay_circuito.addWidget(self.tabla_circuito, 1)
+        lay_circuito.addLayout(fila_circuito)
+        lay_circuito.addWidget(self.lienzo_circuito, 1)
+        lay_circuito.addWidget(self.lbl_circuito_desc)
+        self.pestañas_resultados.addTab(widget_circuito, "Circuito")
+        self.combo_tipo_circuito.setCurrentText("fuente")
+        self.spin_valor_circuito.setValue(9.0)
+        self.edit_etiqueta_circuito.setText("V1")
+        self._anadir_componente_ui()
+        self.combo_tipo_circuito.setCurrentText("resistencia")
+        self.spin_valor_circuito.setValue(100.0)
+        self.edit_etiqueta_circuito.setText("R1")
+        self._anadir_componente_ui()
         self._actualizar_rayos()
         self.lienzo_niveles.anadir_nivel(-3.4)
         self.lienzo_niveles.anadir_nivel(-1.5)
@@ -1630,3 +1770,38 @@ class PhysicsLabPanel(QWidget):
                 f"s' = {img['distancia_imagen_m'] * 100:g} cm, "
                 f"aumento = {img['aumento']:.6g}, "
                 f"altura imagen = {img['altura_imagen_m'] * 100:g} cm")
+    # -- Esquema de circuito sencillo (§9.15.3) --
+    def _actualizar_circuito(self, *_args) -> None:
+        componentes: list[tuple[str, str, float]] = []
+        for fila in range(self.tabla_circuito.rowCount()):
+            tipo_item = self.tabla_circuito.item(fila, 0)
+            valor_item = self.tabla_circuito.item(fila, 1)
+            etiqueta_item = self.tabla_circuito.item(fila, 2)
+            tipo = tipo_item.text() if tipo_item else ""
+            if tipo not in TIPOS_COMPONENTE_CIRCUITO:
+                continue
+            try:
+                valor = float(valor_item.text()) if valor_item else 0.0
+            except ValueError:
+                continue
+            if not math.isfinite(valor):
+                continue
+            etiqueta = etiqueta_item.text() if etiqueta_item and etiqueta_item.text() else tipo
+            componentes.append((tipo, etiqueta, valor))
+        self.lienzo_circuito.componentes = componentes
+        self.lienzo_circuito.update()
+
+    def _anadir_componente_ui(self) -> None:
+        fila = self.tabla_circuito.rowCount()
+        self.tabla_circuito.insertRow(fila)
+        etiqueta = self.edit_etiqueta_circuito.text().strip() or self.combo_tipo_circuito.currentText()
+        self.tabla_circuito.setItem(fila, 0, QTableWidgetItem(self.combo_tipo_circuito.currentText()))
+        self.tabla_circuito.setItem(fila, 1, QTableWidgetItem(f"{self.spin_valor_circuito.value():.6g}"))
+        self.tabla_circuito.setItem(fila, 2, QTableWidgetItem(etiqueta))
+        self._actualizar_circuito()
+
+    def _eliminar_componente_ui(self) -> None:
+        fila = self.tabla_circuito.currentRow()
+        if fila >= 0:
+            self.tabla_circuito.removeRow(fila)
+        self._actualizar_circuito()
