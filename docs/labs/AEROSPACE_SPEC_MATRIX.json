@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164997,
+      "bytes": 165108,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "aa4c203fab6ed6f4c018794b84a8a5555287ba334955dd577318f5f428ca85b3",
+      "sha256": "63bbb60b1c305fd28505026f0e35eb03fdd3003fba3018d3e6cfed8a1752e8e6",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 15450,
+      "bytes": 15514,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "6d9b3db8b9d0a513984c8a8932d79b8a40ebac603d558155fea7735b32710311",
+      "sha256": "cf7bd6edaebd09c20b6c7ed8097163dea8c35ff4f005562b2a4b7575dc778bf7",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 95036,
+      "bytes": 95906,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "47a320ff300fd4440f07236ed2ba08b51b68ade1166e08bba5c2c8bfb7e24c09",
+      "sha256": "e2ee1064d11ff001520550a44e152b8125737e63e8175b20060b3ebc9f09a725",
       "source_id": "estado-limitaciones"
     },
     {
       "bytes": 114857,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "e36d65f8536ef6a00ee3664e88a662c823268b074db1beefc1eabe5656df05d6",
+      "sha256": "cfac7e933b1a8afa9c5e4d8735ba7da8cd83a4fc8fb4831e4433289f7cc66d16",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -391,12 +391,13 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); `optical_pat_tracking_dynamics` dinámica temporal de primer orden (capa 95); fading atmosférico: no",
+      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); `optical_pat_tracking_dynamics` dinámica temporal de primer orden (capa 95) y `optical_atmospheric_fading` (Rytov declarado; capa 96); fading validado con datos: no",
       "evidence_paths": [],
       "evidence_refs": [
         "optical_pat_budget",
         "optical_pat_fine_tracking",
-        "optical_pat_tracking_dynamics"
+        "optical_pat_tracking_dynamics",
+        "optical_atmospheric_fading"
       ],
       "req_id": "AE-OPT-001",
       "status": "IMPLEMENTADO (básico)",

@@ -707,6 +707,14 @@ _SOLVERS = (
         _p("seed", "Semilla", "7", "", "int"),
         _p("duration_s", "Duración", "20", "s"),
         _p("step_s", "Paso", "0.005", "s"))),
+    _Solver("pat_fading", "PAT: fading atmosférico (Rytov)", SC,
+            "optical_atmospheric_fading", (
+        _p("wavelength_m", "Longitud de onda", "0.00000155", "m"),
+        _p("path_length_m", "Camino atmosférico", "1000", "m"),
+        _p("cn2_m_m23", "Cn²", "1E-14", "m^-2/3"),
+        _p("optical_depth", "Profundidad óptica τ", "0.5"),
+        _p("aperture_diameter_m", "Diámetro apertura RX", "0.4", "m"),
+        _p("availability", "Disponibilidad", "0.999", "", "decimal", True))),
     _Solver("optical_pat", "PAT óptico (pérdida + adquisición)", SC,
             "optical_pat_budget", (
         _p("beamwidth_3db_rad", "Anchura 3dB del haz", "0.002", "rad"),
@@ -1927,7 +1935,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "pat_dynamics", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
