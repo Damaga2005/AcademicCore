@@ -1985,6 +1985,25 @@ def _subsolar_label(sun_dir):
         return None
     return _subpoint_label(tuple(v / norm for v in sun_dir))
 
+
+
+def _head_radial_transverse_km_s(track_units, radii_m, sample_step_s):
+    """(v_r, v_t) en km/s por cuerda del primer intervalo: componentes
+    de v=p1−p0 paralela/perpendicular a u0 divididas por el paso.
+    Dirección media del intervalo, como el ángulo de vuelo por
+    cuerda; None sin dos muestras/radios o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    p0 = [track_units[0][i] * radii_m[0] for i in range(3)]
+    p1 = [track_units[1][i] * radii_m[1] for i in range(3)]
+    v = [p1[i] - p0[i] for i in range(3)]
+    dot = sum(v[i] * track_units[0][i] for i in range(3))
+    norm2 = sum(x * x for x in v)
+    vt2 = max(0.0, norm2 - dot * dot)
+    return (dot / sample_step_s / 1000.0,
+            math.sqrt(vt2) / sample_step_s / 1000.0)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2424,6 +2443,9 @@ class _GlobeWidget(QWidget):
             _subsol = _subsolar_label(self._sun_dir)
             if _subsol is not None:
                 _summary = _summary + (f"Subsolar: {_subsol}",)
+            _rvt = _head_radial_transverse_km_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _rvt is not None:
+                _summary = _summary + (f"Vr/Vt cuerda: {_rvt[0]:+.2f}/{_rvt[1]:.2f} km/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
