@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B con memoización hasta 40 tareas (113ª capa)
+
+- Dominancia de estados en el B&B con deadlines: límite exacto de 30 a 40 tareas (estructurado de 36 en 667 nodos; aleatorio duro falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B de contactos hasta 30 tareas (112ª capa)
 
 - El óptimo exacto con deadlines sube de 20 a 30 tareas con las cotas de capacidad vigentes (estructurado de 26 en 352 nodos con óptimo conocido; aleatorio de 24 falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
