@@ -1474,6 +1474,31 @@ def test_globe_semilato_recto(panel):
     assert p_iss is not None and a_iss is not None
     assert abs(p_iss - a_iss) / a_iss < 0.06
 
+def test_globe_velocidades_circular_escape(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _circular_speed_km_s,
+        _escape_speed_km_s,
+    )
+
+    mu = 398600.4418
+    assert _circular_speed_km_s(6771000.0) == pytest.approx(
+        math.sqrt(mu / 6771.0), rel=1e-12)
+    assert _escape_speed_km_s(6771000.0) == pytest.approx(
+        math.sqrt(2.0 * mu / 6771.0), rel=1e-12)
+    assert _escape_speed_km_s(
+        6771000.0) / _circular_speed_km_s(6771000.0) == pytest.approx(
+            math.sqrt(2.0), rel=1e-12)
+    assert _circular_speed_km_s(0.0) is None
+    assert _escape_speed_km_s(-1.0) is None
+    assert _circular_speed_km_s(6771000.0, 0.0) is None
+    w = _GlobeWidget()
+    vc = _circular_speed_km_s(w._track_radii[0])
+    ve = _escape_speed_km_s(w._track_radii[0])
+    assert vc is not None and ve is not None and ve > vc > 0.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

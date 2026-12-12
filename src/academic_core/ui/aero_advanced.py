@@ -2108,6 +2108,23 @@ def _semilatus_rectum_km(track_units, radii_m, sample_step_s,
         return None
     return h * h / mu_km3_s2
 
+
+
+def _circular_speed_km_s(radius_m, mu_km3_s2=398600.4418):
+    """Velocidad circular (km/s) a ese radio: √(μ/r) con r en km y
+    μ por defecto el de los presets del panel; None con r≤0 o μ≤0."""
+    if radius_m <= 0 or mu_km3_s2 <= 0:
+        return None
+    return math.sqrt(mu_km3_s2 / (radius_m / 1000.0))
+
+
+def _escape_speed_km_s(radius_m, mu_km3_s2=398600.4418):
+    """Velocidad de escape (km/s) a ese radio: √(2μ/r); None con
+    r≤0 o μ≤0."""
+    if radius_m <= 0 or mu_km3_s2 <= 0:
+        return None
+    return math.sqrt(2.0 * mu_km3_s2 / (radius_m / 1000.0))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2579,6 +2596,11 @@ class _GlobeWidget(QWidget):
             _paxis = _semilatus_rectum_km(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _paxis is not None:
                 _summary = _summary + (f"Semilato recto: {_paxis:.0f} km",)
+            if self.track_points and self._track_radii:
+                _vcirc = _circular_speed_km_s(self._track_radii[0])
+                _vesc = _escape_speed_km_s(self._track_radii[0])
+                if _vcirc is not None and _vesc is not None:
+                    _summary = _summary + (f"v circ/esc: {_vcirc:.2f}/{_vesc:.2f} km/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
