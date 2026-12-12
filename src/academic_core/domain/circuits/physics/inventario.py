@@ -282,6 +282,8 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "graficas.grafica_con_banda": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-007"),
     "graficas.serie_residuos": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-007"),
     "graficas.csv_de_grafica": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-001"),
+    "graficas.huella_grafica": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-006"),
+    "graficas.informe_grafica_texto": ("src/academic_core/domain/circuits/physics/graficas.py", "PHY-VIS-006"),
     "validacion_externa.CasoValidacion": ("src/academic_core/domain/circuits/physics/validacion_externa.py", "PHY-VAL-001"),
     "validacion_externa.ejecutar_validacion_externa": ("src/academic_core/domain/circuits/physics/validacion_externa.py", "PHY-VAL-001"),
     "latex_fisica.dato": ("src/academic_core/domain/circuits/physics/latex_fisica.py", "PHY-VIS-001"),

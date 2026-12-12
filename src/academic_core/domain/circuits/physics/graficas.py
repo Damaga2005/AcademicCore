@@ -9,6 +9,7 @@ que consume la UI y `como_texto`).
 
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Callable, Iterable, Sequence
 
@@ -218,4 +219,67 @@ def mallas_equipotenciales_carga(
     if q_c == 0.0:
         return ()
     return tuple(malla_esfera_equipotencial(float(r), n_lat, n_lon) for r in radios)
+
+def huella_grafica(graph: Graph) -> str:
+    """Huella determinista (sha256) de los datos de una gráfica (PHY-VIS-006).
+
+    Arnés de snapshot de regresión visual a nivel de datos: misma entrada
+    numérica -> misma huella en cualquier máquina; cualquier cambio en
+    ejes, descripción, nombres o puntos la altera. No es una captura de
+    píxeles (fuentes/render) ni una prueba de corrección física.
+    """
+    h = hashlib.sha256()
+    h.update(graph.x_label.encode("utf-8"))
+    h.update(graph.y_label.encode("utf-8"))
+    h.update(graph.description.encode("utf-8"))
+    for serie in graph.series:
+        h.update(serie.name.encode("utf-8"))
+        for x, y in zip(serie.xs, serie.ys):
+            h.update(f"{x:.17g},{y:.17g};".encode("utf-8"))
+    return h.hexdigest()
+
+
+def informe_grafica_texto(
+    graph: Graph,
+    operacion: str,
+    metodo: str,
+    unidades: dict[str, str] | None = None,
+    hipotesis: Iterable[tuple[str, str]] = (),
+    fuente: str = "PhysicsLab (cálculo local)",
+    version: str = "",
+) -> str:
+    """Bloque de informe completo de una gráfica (§9.15.6, PHY-VIS-006).
+
+    Incluye figura (descripción accesible y ejes), series con conteo de
+    puntos y unidades conocidas, método/sello, hipótesis, fuente y versión.
+    """
+    unidades = unidades or {}
+    lineas = [
+        f"# Informe de gráfica — {operacion}",
+        "",
+        f"- Fuente: {fuente}",
+        f"- Versión: {version}",
+        f"- Método (sello de verificación): {metodo}",
+        "",
+        "## Figura",
+        "",
+        graph.description,
+        f"- Ejes: x = {graph.x_label} · y = {graph.y_label}",
+        "",
+        "## Series",
+        "",
+    ]
+    for serie in graph.series:
+        unidad = unidades[serie.name] if serie.name in unidades else ""
+        sufijo = f" ({unidad})" if unidad else ""
+        lineas.append(f"- {serie.name}: {len(serie.xs)} puntos{sufijo}")
+    lineas += ["", "## Hipótesis", ""]
+    hip = list(hipotesis)
+    if hip:
+        for nombre, estado in hip:
+            lineas.append(f"- {nombre}: {estado}")
+    else:
+        lineas.append("- (ninguna declarada)")
+    lineas.append("")
+    return "\n".join(lineas)
 

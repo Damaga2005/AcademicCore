@@ -10,11 +10,12 @@ las 198 operaciones físicas registradas del catálogo de AcademicCore:
 - Vista de resultados con magnitudes, unidades del Sistema Internacional e hipótesis validadas.
 """
 from __future__ import annotations
+import base64
 import html
 import json
 import math
 from typing import Any
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QBuffer, QPoint, Qt, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QPainter, QPdfWriter, QPen, QShortcut
 from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
@@ -40,7 +41,7 @@ from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.lab_view import PlotView, PlotView3D
-from academic_core.domain.circuits.physics.graficas import csv_de_grafica, fotogramas_prefijo, lineas_campo_carga_puntual, mallas_equipotenciales_carga
+from academic_core.domain.circuits.physics.graficas import csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, lineas_campo_carga_puntual, mallas_equipotenciales_carga
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -500,7 +501,8 @@ class PhysicsLabPanel(QWidget):
         # Exportación de figuras/datos (§9.15.6): vectorial SVG/PDF, raster PNG, CSV.
         fila_exp = QHBoxLayout()
         for _fmt, _txt in (("svg", "Exportar SVG"), ("pdf", "Exportar PDF"),
-                           ("png", "Exportar PNG"), ("csv", "Exportar CSV")):
+                           ("png", "Exportar PNG"), ("csv", "Exportar CSV"),
+                           ("informe", "Informe HTML")):
             _btn = QPushButton(_txt)
             _btn.clicked.connect(lambda _ok=False, f=_fmt: self._exportar_grafica(f))
             fila_exp.addWidget(_btn)
@@ -883,11 +885,14 @@ class PhysicsLabPanel(QWidget):
         return False
 
     def _exportar_grafica(self, formato: str) -> None:
+        extension = "html" if formato == "informe" else formato
         ruta, _ = QFileDialog.getSaveFileName(
-            self, f"Exportar gráfica ({formato.upper()})", f"grafica.{formato}")
+            self, f"Exportar gráfica ({formato.upper()})", f"grafica.{extension}")
         if not ruta:
             return
-        if self._renderizar_grafica_a(ruta, formato):
+        ok = (self._exportar_informe_a(ruta) if formato == "informe"
+              else self._renderizar_grafica_a(ruta, formato))
+        if ok:
             self.lbl_grafica_desc.setText(f"Gráfica exportada a {ruta}")
         else:
             self.lbl_grafica_desc.setText("No hay gráfica exportable para este resultado")
@@ -903,3 +908,43 @@ class PhysicsLabPanel(QWidget):
             return
         self.lista_elementos.takeItem(fila)
         self.lienzo_dcl.eliminar_elemento(fila)
+    # -- Informe completo (§9.15.6): figura + pie + método + unidades + hipótesis --
+    def _construir_informe_html(self) -> str:
+        res = self._resultado_actual
+        if res is None or res.grafica is None:
+            return ("<!doctype html><html><head><meta charset='utf-8'></head>"
+                    "<body><p>Sin resultado con gráfica para informar.</p></body></html>")
+        buffer = QBuffer()
+        self.grafica.grab().save(buffer, "PNG")
+        b64 = base64.b64encode(bytes(buffer.data().data())).decode("ascii")
+        texto = informe_grafica_texto(
+            res.grafica, res.operacion,
+            f"{res.sello.method}: {res.sello.detail}",
+            dict(res.unidades), list(res.hipotesis),
+            fuente="PhysicsLab (motor general, cálculo local)",
+            version=f"registro de {len(calculadoras.OPERACIONES)} operaciones",
+        )
+        filas = "".join(
+            f"<tr><td>{html.escape(k)}</td><td>{html.escape(str(v))}</td>"
+            f"<td>{html.escape(res.unidades.get(k, '—'))}</td></tr>"
+            for k, v in res.valores.items())
+        return (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            f"<title>Informe — {html.escape(res.operacion)}</title></head><body>"
+            f"<h1>Informe — {html.escape(res.operacion)}</h1>"
+            f"<img alt='{html.escape(res.grafica.x_label)} frente a "
+            f"{html.escape(res.grafica.y_label)}' "
+            f"src='data:image/png;base64,{b64}'>"
+            f"<p><i>Figura: {html.escape(res.grafica.describe())}</i></p>"
+            f"<pre>{html.escape(texto)}</pre>"
+            "<table border='1' cellpadding='5'>"
+            "<tr><th>Magnitud</th><th>Valor</th><th>Unidades</th></tr>"
+            f"{filas}</table></body></html>"
+        )
+
+    def _exportar_informe_a(self, ruta: str) -> bool:
+        if self._resultado_actual is None or self._grafica_actual is None:
+            return False
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(self._construir_informe_html())
+        return True

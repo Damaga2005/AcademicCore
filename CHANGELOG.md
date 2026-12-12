@@ -1,5 +1,8 @@
 # Changelog
 
+- VIS-006 cerrada en su alcance declarado (§9.58): informe completo exportable en HTML con figura embebida, método, unidades, hipótesis, fuente y versión (`graficas.informe_grafica_texto`); arnés de snapshots de regresión visual por huella sha256 de datos (`graficas.huella_grafica`) con dos golden masters; y humo de rendimiento de muestreo/auditoría con cotas generosas.
+- Verificación: `test_fisica_vis006.py` (5 tests: huella estable/sensible, dos golden masters, informe de texto, informe HTML real con figura embebida y humo de rendimiento) + visualización 3 y núcleo en verde; la primera corrida completa cazó un `.get` con defecto en el helper (puerta anti-defaults), corregido; suite final sobre el árbol: 53 ficheros, 845 tests, exit 0.
+
 - Elementos DCL avanzados (§9.15.3, §9.57): `LienzoDCL` dibuja y valida apoyos simple/fijo, polea fija y restricción lisa añadibles/eliminables desde la pestaña DCL; son símbolos geométricos que no alteran ΣF (las reacciones se introducen como fuerzas). §9.57 de `PHYSICS_LAB.md`.
 - Verificación: `test_fisica_dcl_avanzado.py` (3 tests: validación y dibujo de los 4 tipos con render, alta/baja desde la UI y resultante inalterada por los elementos) + visualización 2 y núcleo en verde; suite de física completa sobre el árbol final: 52 ficheros, 840 tests, exit 0.
 
