@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: ángulo de vuelo y subsolar en el globo (132ª capa)
+
+- Ángulo de vuelo por cuerda del primer intervalo (convención media declarada) y lat/lon del punto subsolar en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: tiempos al apogeo en el globo (131ª capa)
 
 - Tiempo estimado hasta el próximo apogeo y desde el último apogeo (solo e≥0,01) en el resumen del Workbench (helpers puros verificados sobre sintéticos exactos en ν=0/90/180 y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

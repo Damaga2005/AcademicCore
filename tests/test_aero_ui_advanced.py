@@ -1234,6 +1234,37 @@ def test_globe_tiempos_apogeo(panel):
     assert ta is not None and ts is not None
     assert ta + ts == pytest.approx(per_w, rel=1e-12)
 
+def test_globe_angulo_vuelo_y_subsolar(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _flight_path_angle_deg,
+        _subsolar_label,
+    )
+
+    circ = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in (0, 10)]
+    assert _flight_path_angle_deg(
+        circ, [6771000.0, 6771000.0]) == pytest.approx(-5.0, abs=1e-12)
+    assert _flight_path_angle_deg(
+        [(1.0, 0.0, 0.0)] * 2,
+        [7000000.0, 7100000.0]) == pytest.approx(90.0, abs=1e-12)
+    assert _flight_path_angle_deg(
+        [(1.0, 0.0, 0.0)] * 2,
+        [7100000.0, 7000000.0]) == pytest.approx(-90.0, abs=1e-12)
+    assert _flight_path_angle_deg(circ[:1], [6771000.0]) is None
+    assert _flight_path_angle_deg([(1.0, 0.0, 0.0)] * 2,
+                                  [7000000.0, 7000000.0]) is None
+    assert _subsolar_label((1.0, 0.0, 0.0)) == "0.0° N, 0.0° E"
+    assert _subsolar_label((0.0, 0.0, 1.0)).startswith("90.0° N")
+    assert _subsolar_label((0.0, 0.0, -2.0)).startswith("90.0° S")
+    assert _subsolar_label((0.0, 0.0, 0.0)) is None
+    w = _GlobeWidget()
+    fpa = _flight_path_angle_deg(w.track_points, w._track_radii)
+    assert fpa is not None and -180.0 <= fpa <= 180.0
+    assert _subsolar_label(w._sun_dir) is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
