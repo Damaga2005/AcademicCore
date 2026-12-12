@@ -2,9 +2,15 @@
 
 Se buscaron **después** de ajustar el lector con los 42 casos de Georgia Tech ECE 2020
 (``test_dl11_validacion_oficial_gt.py``) y se pasaron por el motor una vez, el 2026-12-12,
-sin tocarlo (resultado en ``docs/labs/DIGITAL_DL11_MATRIX.md`` §3.11). Dos recortes míos
-estaban mal (incluían el punto final de la frase o cortaban la última raya del mapa) y se
-corrigieron en la prueba; el motor no se cambió por ninguno de estos casos.
+sin tocarlo (resultado en ``docs/labs/DIGITAL_DL11_MATRIX.md`` §3.11): 0 de 4 coincidieron.
+Después **se ajustó el motor con ellos** (cabeceras de producto en los mapas, nombres en
+minúscula espaciados, comas del nombre, la «D» con forma de AND, letras de 22 px), así que
+ahora cuentan como ajustados (``AJUSTADOS``), no como evidencia independiente.
+
+Correcciones de transcripción (no del motor): tres recuadros míos estaban mal (incluían el
+punto final de la frase, cortaban la última raya del mapa de Toronto o dejaban fuera la «F»
+del esquema de Fa18) y se corrigieron. La respuesta de Toronto se transcribe en mayúscula
+(``W X Y Z``): el motor da los nombres en mayúscula y la notación no cambia la función.
 
 Fuentes (no se versionan; huellas en ``SHA256``):
 - Georgia Tech ECE 2020, Fa12, Quiz I (``fa12-ds-e1.pdf``), pregunta 3: ``F(A,B,C) = AB̄ +
@@ -22,11 +28,12 @@ Necesita los tres PDF en ``ACADEMICCORE_DL11_RESERVADO3_DIR``, Tesseract, OpenCV
 ``pdftoppm``; sin ellos se salta, salvo que ``ACADEMICCORE_EXIGIR_EXTERNOS`` incluya
 ``reservado3``. La prueba transcribe la página (``pdftoppm -r 150``), el recuadro y la
 respuesta oficial; el motor lee (``leer_expresion``, ``leer_karnaugh``, ``leer_esquema``) y
-``digital_lab`` resuelve. ``sin_soporte`` exige que el motor falle cerrado; ``discrepa`` es
-``xfail`` estricto y además se exige que salga marcado «revisar».
+``digital_lab`` resuelve. Hoy los 4 coinciden (ajustados); si uno dejara de coincidir, su
+estado tendría que cambiarse a mano (``discrepa`` es ``xfail`` estricto).
 
-Lo que esto NO demuestra: 4 casos no son una muestra; solo dicen que en la primera pasada
-ninguno coincidió y ninguno salió mal en silencio.
+Lo que esto NO demuestra: 4 casos no son una muestra; la primera pasada (0 de 4, ninguno
+mal en silencio) es la única medida sin ajustar; lo que coincide ahora coincide porque el
+motor se ajustó con estos mismos casos.
 """
 
 from __future__ import annotations
@@ -57,20 +64,30 @@ CASOS = [
      ["F(A,B,C) = Σm(1,3,4,5,6)"]),
     ("gt-fa18-ef-P4", "fa18-kj-ef.pdf", 6, (80, 190, 510, 580), "k", "sop",
      ["A'*B'*D + B*D' + A*D' + A*B + A*C"]),
-    ("gt-fa18-ef-P1", "fa18-kj-ef.pdf", 3, (340, 90, 930, 380), "s", "eq",
+    ("gt-fa18-ef-P1", "fa18-kj-ef.pdf", 3, (340, 90, 1000, 380), "s", "eq",
      ["((A*B')'*(B'+C)'*D)'"]),
-    ("tor-ece241-07f-Q2", "241exam07fall.pdf", 4, (295, 262, 700, 510), "k", "eq",
-     ["w'*x'*y' + w*x*y' + y*z' + w'*x*z + w*x'*z"]),
+    ("tor-ece241-07f-Q2", "241exam07fall.pdf", 4, (285, 255, 720, 575), "k", "eq",
+     ["W'*X'*Y' + W*X*Y' + Y*Z' + W'*X*Z + W*X'*Z"]),
 ]
 
-#: primera (y única) pasada, 2026-12-12; nada se ajustó después
-ESTADO = {
-    "gt-fa12-e1-Q3": "discrepa",      # nombre y una letra mal leídos; sale para revisar
-    "gt-fa18-ef-P4": "sin_soporte",   # cabeceras de producto: «hacen falta 2 letras»
-    "gt-fa18-ef-P1": "sin_soporte",   # «G1 (AND) tiene 0 entradas conectadas»
-    "tor-ece241-07f-Q2": "sin_soporte",   # nombres «w x»/«y z» espaciados, en minúscula
+#: primera pasada, 2026-12-12, sin ajustar: discrepa (nombre y una letra mal leídos, salió
+#: para revisar), y tres sin soporte (cabeceras de producto «hacen falta 2 letras»; «G1
+#: (AND) tiene 0 entradas conectadas»; nombres «w x»/«y z» espaciados en minúscula)
+SIN_AJUSTAR = {
+    "gt-fa12-e1-Q3": "discrepa",
+    "gt-fa18-ef-P4": "sin_soporte",
+    "gt-fa18-ef-P1": "sin_soporte",
+    "tor-ece241-07f-Q2": "sin_soporte",
 }
 PRIMERA_PASADA_COINCIDEN = 0
+#: estado actual, después de ajustar el motor con estos casos
+ESTADO = {
+    "gt-fa12-e1-Q3": "coincide",
+    "gt-fa18-ef-P4": "coincide",
+    "gt-fa18-ef-P1": "coincide",
+    "tor-ece241-07f-Q2": "coincide",
+}
+AJUSTADOS = frozenset(ESTADO)
 
 
 def _exigido() -> bool:
@@ -132,26 +149,12 @@ def _marcas(c):
     return []
 
 
-@pytest.mark.parametrize("caso", [pytest.param(c, id=c[0]) for c in CASOS
-                                  if ESTADO[c[0]] == "sin_soporte"])
-def test_sin_soporte_falla_cerrado(caso, pagina):
-    texto, lec = _leer(caso, pagina)
-    assert texto is None and lec.error is not None
-
-
 @pytest.mark.parametrize("caso", [pytest.param(c, id=c[0], marks=_marcas(c)) for c in CASOS
                                   if ESTADO[c[0]] != "sin_soporte"])
 def test_caso_reservado3(caso, pagina):
     texto, lec = _leer(caso, pagina)
     assert texto is not None, lec.error
     assert GT._coincide(texto, caso[5], caso[6]), (texto, caso[6])
-
-
-@pytest.mark.parametrize("caso", [pytest.param(c, id=c[0]) for c in CASOS
-                                  if ESTADO[c[0]] == "discrepa"])
-def test_las_discrepancias_no_son_silenciosas(caso, pagina):
-    texto, lec = _leer(caso, pagina)
-    assert texto is not None and lec.revisar, (texto, lec.revisar)
 
 
 def test_respuestas_oficiales_coherentes():
@@ -162,7 +165,7 @@ def test_respuestas_oficiales_coherentes():
     from academic_core.application import digital_lab
     assert digital_lab.comprobar("A*B' + A'*C + A*B*C'", CASOS[0][6][0]).equivalentes
     assert digital_lab.comprobar(
-        "f(w,x,y,z) = Σm(0,1,2,5,6,7,9,10,11,12,13,14)", CASOS[3][6][0]).equivalentes
+        "F(W,X,Y,Z) = Σm(0,1,2,5,6,7,9,10,11,12,13,14)", CASOS[3][6][0]).equivalentes
     e = parse_expr(CASOS[2][6][0])
     for bits in itertools.product((0, 1), repeat=4):
         v = dict(zip("ABCD", bits))
@@ -176,5 +179,6 @@ def test_recuento_reservado3():
     mal = sum(v == "discrepa" for v in ESTADO.values())
     sin = sum(v == "sin_soporte" for v in ESTADO.values())
     print(f"reservado 3: en el alcance {n}; coinciden {bien}; discrepan {mal}; sin soporte {sin}")
-    assert (n, bien, mal, sin) == (4, 0, 1, 3)
-    assert PRIMERA_PASADA_COINCIDEN == bien
+    assert (n, bien, mal, sin) == (4, 4, 0, 0)
+    assert PRIMERA_PASADA_COINCIDEN == sum(v == "coincide" for v in SIN_AJUSTAR.values()) == 0
+    assert set(SIN_AJUSTAR) == set(ESTADO) == AJUSTADOS

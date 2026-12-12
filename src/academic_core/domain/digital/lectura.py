@@ -383,12 +383,41 @@ def _alinear(gs: Sequence[Glifo], columnas: Sequence[tuple[int, int, int, int]],
     unos como de otros. Cada símbolo va al glifo que más lo solapa si cae, al menos en
     sus tres cuartas partes, dentro de él (los trozos de una letra cursiva que se tocan:
     la «u» de dos trazos); si no, tiene que ser un punto medio, que se lee «*». Cada
-    glifo se queda con símbolos seguidos y con uno al menos. None si no encaja."""
+    glifo se queda con símbolos seguidos y con uno al menos. None si no encaja.
+
+    Al revés también: dos letras seguidas del OCR que caen enteras dentro de una sola
+    columna de tinta (se solapan en x: «ĀC» del Quiz I de Fa12 de ECE 2020, letra de
+    trazo redondo) parten la columna por donde empieza la segunda."""
+    cols = list(columnas)
+    forzados: dict[int, int] = {}
+    for i in range(len(gs) - 1):
+        g, h = gs[i], gs[i + 1]
+        if not (g.texto.strip().isalnum() and h.texto.strip().isalnum()):
+            continue
+        for k, (a, b, c, d) in enumerate(cols):
+            dentro = all(4 * (min(x.x1, c) - max(x.x0, a)) >= 3 * max(1, x.x1 - x.x0)
+                         for x in (g, h))
+            # cada trozo, al menos media letra, y la segunda sigue tras la primera (una
+            # letra metida dentro de otra es un glifo de más, no dos letras seguidas)
+            if (dentro and a < h.x0 < c and k not in forzados and g.x0 < h.x0 and g.x1 <= h.x1
+                    and 2 * (h.x0 - a) >= g.x1 - g.x0 and 2 * (c - h.x0) >= h.x1 - h.x0):
+                cols[k:k + 1] = [(a, b, h.x0, d), (h.x0, b, c, d)]
+                forzados = {(j + 1 if j > k else j): v for j, v in forzados.items()}
+                forzados[k], forzados[k + 1] = i, i + 1
+                puntos = {(j + 1 if j > k else j) for j in puntos}
+                break
+    columnas = cols
     duenos: list[int | None] = []
     for k, (a, _b, c, _d) in enumerate(columnas):
+        if k in forzados:
+            duenos.append(forzados[k])
+            continue
         solape = [(min(g.x1, c) - max(g.x0, a), -i) for i, g in enumerate(gs)]
         mejor, i = max(solape)
-        if mejor > 0 and 4 * mejor >= 3 * (c - a):
+        g = gs[-i]
+        if mejor > 0 and (4 * mejor >= 3 * (c - a) or 4 * mejor >= 3 * max(1, g.x1 - g.x0)):
+            # el símbolo cae dentro del glifo, o el glifo (una caja estrecha del OCR: el
+            # «=» de Fa12) cae dentro del símbolo
             duenos.append(-i)
         elif k in puntos:
             duenos.append(None)
@@ -397,7 +426,14 @@ def _alinear(gs: Sequence[Glifo], columnas: Sequence[tuple[int, int, int, int]],
     vistos = [d for d in duenos if d is not None]
     if vistos != sorted(vistos):
         return None
+    sueltas: list[int] = []
     for i, g in enumerate(gs):
+        if i not in vistos and g.texto.strip() in (",", ".") and any(
+                min(g.x1, c) > max(g.x0, a) and (g.x0 < a or g.x1 > c) for a, _b, c, _d in columnas):
+            # una coma pegada a la letra de al lado (misma columna de tinta; medido: «A,»
+            # del Quiz I de Fa12 de ECE 2020): se queda, con su caja del OCR
+            sueltas.append(i)
+            continue
         # un glifo sin símbolo propio solo se descarta si es un signo suelto que cae
         # sobre otro símbolo (restos de una barra borrada leídos «-»); una letra, una
         # coma o cualquier otro signo no (medido: «Gn+1,» de 6.004 con la coma de más)
@@ -424,6 +460,12 @@ def _alinear(gs: Sequence[Glifo], columnas: Sequence[tuple[int, int, int, int]],
             t = g.texto.strip()
             textos.append(_SIGNOS.get(t, t))
             cajas.append((a, b, c, d))
+    for i in sueltas:
+        g = gs[i]
+        k = sum(1 for c in cajas if (c[0] + c[2]) < (g.x0 + g.x1))
+        nuevos.insert(k, g)
+        textos.insert(k, g.texto.strip())
+        cajas.insert(k, (g.x0, g.y0, g.x1, g.y1))
     return nuevos, textos, cajas
 
 
@@ -651,8 +693,9 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     texto = "".join(partes)
     trozos = [t.strip() for t in _IGUAL.split(texto)]
     nombre = None
-    if len(trozos) >= 2 and _NOMBRE.fullmatch(trozos[0]):
-        nombre, trozos = trozos[0], trozos[1:]
+    if len(trozos) >= 2 and _NOMBRE.fullmatch(re.sub(r"\s+", "", trozos[0])):
+        # (los espacios del nombre no cuentan: «F(A, B,C)», un hueco tras la coma)
+        nombre, trozos = re.sub(r"\s+", "", trozos[0]), trozos[1:]
     if any(not t for t in trozos):
         return falla(_m("dd.lectura.a.hay_sin_nada_lado"), texto, len(tramos), cambios, dudosos,
                      conf)
@@ -1029,6 +1072,36 @@ def _por_llaves(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, int]]
     return nombres, codigos
 
 
+_PRODUCTO = re.compile(r"(?:[A-Za-z]'?){2,4}")
+
+
+def _por_productos(etiquetas: Sequence[Etiqueta], tramos: Sequence[tuple[int, int]],
+                   eje: str) -> tuple[tuple[str, ...], tuple[str, ...]] | str:
+    """Variables y códigos de un lado rotulado con **un producto por fila o columna**
+    (``C̄D̄  C̄D  CD  CD̄``, como en el final de Fa18 de ECE 2020 de Georgia Tech): cada
+    rótulo cae dentro de una sola celda y dice el valor de cada variable (con «'», 0).
+    Todos con las mismas variables, en el mismo orden, y uno por celda; si no, un texto de
+    error."""
+    por_celda: dict[int, list[tuple[str, bool]]] = {}
+    for e in etiquetas:
+        c = Fraction(e.x0 + e.x1, 2) if eje == "x" else Fraction(e.y0 + e.y1, 2)
+        k = [j for j, (a, b) in enumerate(tramos) if a <= c <= b]
+        if len(k) != 1 or k[0] in por_celda:
+            return _m("dd.lectura.dos_letras_iguales_mismo")
+        por_celda[k[0]] = [(m.group(1).upper(), m.group(2) == "'")
+                           for m in re.finditer(r"([A-Za-z])('?)", e.texto)]
+    if set(por_celda) != set(range(len(tramos))):
+        que = "columnas" if eje == "x" else "filas"
+        return _m("dd.lectura.hacen_falta_letras_junto", k=_v(len(tramos)), que=_palabra(que),
+                  n=_v(len(por_celda)))
+    nombres = tuple(v for v, _n in por_celda[0])
+    if len(set(nombres)) != len(nombres) or any(
+            tuple(v for v, _n in por_celda[j]) != nombres for j in por_celda):
+        return _m("dd.lectura.dos_letras_iguales_mismo")
+    return nombres, tuple("".join("0" if n else "1" for _v_, n in por_celda[j])
+                          for j in range(len(tramos)))
+
+
 def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[int, int]],
                   filas: Sequence[tuple[int, int]], etiquetas: Sequence[Etiqueta] = (), *,
                   salida: str = "F", umbral: int = UMBRAL_CONFIANZA) -> LecturaKarnaugh:
@@ -1148,6 +1221,18 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
             if ncols is None or nfils is None:
                 return falla(_m("dd.lectura.no_ve_variables_van"), cc=cc, cf=cf)
             cols, fils = ncols, nfils
+        elif any(_PRODUCTO.fullmatch(etqs[i].texto) and "'" in etqs[i].texto
+                 for i in range(len(etqs)) if lados[i] is not None):
+            # un producto por fila y por columna («C̄D̄ C̄D CD CD̄»)
+            pc = [etqs[i] for i in range(len(etqs)) if _PRODUCTO.fullmatch(etqs[i].texto)
+                  and lados[i] in ("arriba", "abajo")]
+            pf = [etqs[i] for i in range(len(etqs)) if _PRODUCTO.fullmatch(etqs[i].texto)
+                  and lados[i] in ("izquierda", "derecha")]
+            rc = _por_productos(pc, columnas, "x")
+            rf = _por_productos(pf, filas, "y")
+            if isinstance(rc, str) or isinstance(rf, str):
+                return falla(_junto(_m("dd.lectura.no_ven_rotulos_mapa"), rc if isinstance(rc, str) else rf))
+            (cols, cc), (fils, cf) = rc, rf
         else:
             # corchetes: letras sueltas a los lados
             una = [i for i in letras if len(etqs[i].texto.rstrip("'")) == 1]

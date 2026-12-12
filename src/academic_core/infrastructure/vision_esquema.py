@@ -400,7 +400,9 @@ def _forma(relleno, x0: int, y0: int, w: int, h: int) -> Forma:
 def _pequenas(b, g: int):
     """Componentes pequeñas (letras, rayas de negación): ni cables ni puertas."""
     cv2, _np = V._cv()
-    lim = max(10 * g, 20)
+    # letras de 22 px con trazo 2 (medido: final de Fa18 de ECE 2020); el inversor más
+    # pequeño medido mide 28 px con ese trazo
+    lim = max(11 * g, 22)
     n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
     out = []
     for k in range(1, n):
@@ -766,6 +768,15 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         # una letra pegada a su cable con el umbral alto (medido: «B——» en MIT 6.004) se
         # busca también con el normal, si mide lo que las demás letras
         lab, pequenas = _letras_pegadas(b, g, lab, pequenas)
+        # un «cuerpo» al que no le llega ningún cable por la izquierda (ni tinta pegada a su
+        # fondo) es una letra con forma de puerta (la «D» de una entrada; medido: final de
+        # Fa18 de ECE 2020), no una puerta: toda puerta tiene al menos una entrada
+        def con_entrada(cu) -> bool:
+            k = cu.caja
+            x = max(0, k.x0 - 3 * g)
+            return bool(np.any(b[max(0, k.y0):k.y1 + 1, x:max(x + 1, k.x0 - 1)]))
+        if len(cuerpos) >= 2:
+            cuerpos = [cu for cu in cuerpos if con_entrada(cu)]
     # un marco que encierra otros marcos o puertas es el recuadro de la figura, no un elemento
     marcos_c = [c for c in marcos_c
                 if not any(o is not c and c.x0 <= o.x0 and o.x1 <= c.x1 and c.y0 <= o.y0 and o.y1 <= c.y1

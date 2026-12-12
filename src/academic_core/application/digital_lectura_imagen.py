@@ -453,6 +453,11 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     # (después de las relecturas: un código mal leído ya se ha corregido)
     cabecera = (all(re.fullmatch(r"[01]{1,2}", textos[0][k][0].strip()) for k in range(1, len(textos[0])))
                 and all(re.fullmatch(r"[01]{1,2}", f[0][0].strip()) for f in textos[1:]))
+    # y que sean de verdad códigos Gray (medido: un mapa con valores «0 1 1 0» en la primera
+    # fila y «0 1 1 1» en la primera columna, final de Fa18 de ECE 2020, se tomaba por
+    # cabecera y la esquina se llenaba con los rótulos de fuera)
+    cabecera = cabecera and L._es_gray([textos[0][k][0].strip() for k in range(1, len(textos[0]))]) \
+        and L._es_gray([f[0][0].strip() for f in textos[1:]])
     if cabecera and not re.fullmatch(r"\s*[A-Za-z]+\s+[A-Za-z]+\s*", textos[0][0][0]):
         # la diagonal suelta, con los nombres por fuera de la rejilla
         libre = V.esquina_libre(negro if negro is not None else gris, cols[1][0], fils[1][0],

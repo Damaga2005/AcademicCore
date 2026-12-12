@@ -255,3 +255,87 @@ def test_tabla_sin_marco_exterior(np):
     vacia[60:70, 76:86] = 0
     vacia[90:100, 76:86] = 0
     assert LI._extender_tabla(vacia, dentro) == dentro
+
+
+# -- piezas añadidas al ajustar con el reservado 3 (Fa12, Fa18, Toronto 2007) --------------------
+
+def _producto(v_col, v_fil, valores):
+    """Mapa 4×4 con un producto por columna y por fila (``C'D' C'D CD CD'``) y su lectura."""
+    gray = ("00", "01", "11", "10")
+    tramos = [(100 + 40 * k, 140 + 40 * k) for k in range(4)]
+
+    def rot(vs, cod):
+        return "".join(v + ("" if b == "1" else "'") for v, b in zip(vs, cod))
+    et = [_e(rot(v_col, c), a + 5, b - 5, 70, 80) for (a, b), c in zip(tramos, gray)]
+    et += [L.Etiqueta(rot(v_fil, c), 40, a + 12, 80, a + 28) for (a, _b), c in zip(tramos, gray)]
+    celdas = [[L.Celda(valores(f + c), 95) for c in gray] for f in gray]
+    return L.leer_karnaugh(celdas, tramos, tramos, et)
+
+
+def test_mapa_con_un_producto_por_celda():
+    # F = 1 en las celdas con A=1 o D=0 (la función no importa: se compara con la oráculo)
+    lec = _producto("CD", "AB", lambda bits: "1" if bits[0] == "1" or bits[3] == "0" else "0")
+    assert lec.tabla is not None, lec.error
+    from academic_core.application import digital_lab
+    from academic_core.application import digital_lectura_imagen as LI
+    assert digital_lab.comprobar(LI.texto_karnaugh(lec.tabla), "A + D'").equivalentes
+
+
+def test_productos_que_no_cuadran_fallan_cerrado():
+    tramos = [(0, 40), (40, 80), (80, 120), (120, 160)]
+    bien = [_e("C'D'", 5, 35), _e("C'D", 45, 75), _e("CD", 85, 115), _e("CD'", 125, 155)]
+    assert L._por_productos(bien, tramos, "x") == (("C", "D"), ("00", "01", "11", "10"))
+    # mutaciones: falta una celda; dos rótulos en la misma; variables en otro orden; una
+    # variable repetida; un rótulo que pisa dos celdas
+    for mal in (bien[:3], bien[:3] + [_e("CD", 90, 110)],
+                bien[:3] + [_e("D'C", 125, 155)], bien[:3] + [_e("CC'", 125, 155)],
+                bien[:2] + [_e("CD", 70, 90), bien[3]]):
+        assert isinstance(L._por_productos(mal, tramos, "x"), str), mal
+
+
+def test_alinear_parte_una_columna_con_dos_letras():
+    """«ĀC» de Fa12: dos letras del OCR dentro de una sola columna de tinta."""
+    gs = [_g("A", 0, 14), _g("C", 12, 26), _g("+", 34, 48)]
+    cols = [(0, T, 26, T + H), (34, T, 48, T + H)]
+    out = L._alinear(gs, cols, set())
+    assert out is not None
+    _gs, textos, cajas = out
+    assert textos == ["A", "C", "+"] and cajas[0] == (0, T, 12, T + H) and cajas[1][0] == 12
+    # contraejemplo: una sola letra en la columna no la parte
+    out = L._alinear([_g("A", 0, 26), gs[2]], cols, set())
+    assert out is not None and out[1] == ["A", "+"]
+    # mutación: la segunda letra metida dentro de la primera no parte la columna (una
+    # astilla de 2 px no es una letra) y el glifo de más no encaja
+    assert L._alinear([_g("A", 0, 26), _g("C", 2, 20), gs[2]], cols, set()) is None
+
+
+def test_alinear_conserva_la_coma_pegada():
+    """«A,» de Fa12: la coma comparte columna de tinta con la letra y no se pierde."""
+    gs = [_g("A", 0, 14), _g(",", 14, 22, T + 24, T + H + 4), _g("B", 30, 44)]
+    cols = [(0, T, 19, T + H + 4), (30, T, 44, T + H)]     # la coma asoma por la derecha
+    out = L._alinear(gs, cols, set())
+    assert out is not None and out[1] == ["A", ",", "B"], out
+    # contraejemplos: una coma sin tinta debajo (fuera de toda columna), o metida entera
+    # dentro de la columna de una letra (un glifo de más), no encajan
+    for x0, x1 in ((22, 26), (2, 10)):
+        gs[1] = _g(",", x0, x1, T + 24, T + H + 4)
+        assert L._alinear(gs, cols, set()) is None, (x0, x1)
+
+
+def test_nombre_con_espacio_tras_la_coma():
+    gs, comps = _linea("F(A,B)", "A+B")
+    gs = [L.Glifo(" " + g.texto if g.texto == "B" and i < 6 else g.texto, g.x0, g.y0, g.x1, g.y1,
+                  g.confianza, g.palabra) for i, g in enumerate(gs)]
+    lec = L.leer_expresion(gs, comps)
+    assert lec.nombre == "F(A,B)" and lec.expr is not None, lec
+
+
+def test_letra_de_22_px_es_pequena_y_un_inversor_de_28_no(np):
+    from academic_core.infrastructure import vision_esquema as VE
+    b = np.zeros((80, 120), np.uint8)
+    b[10:32, 10:12] = 1                  # una letra de 22 px de alto, trazo 2
+    b[10:12, 10:24] = 1
+    b[40:68, 60:88] = 1                  # un bloque de 28 px (lo que mide un inversor)
+    _lab, peq = VE._pequenas(b, 2)
+    altos = sorted(c.y1 - c.y0 for _k, c in peq)
+    assert altos == [22], altos

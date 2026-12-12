@@ -221,9 +221,13 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   tablas sin marco de fuera, mapas rotulados con llaves `B̄`/`B`), 37 dan la respuesta oficial,
   3 la dan mal pero salen marcadas para revisar y 2 no se leen (`DIGITAL_DL11_MATRIX.md` §3.10).
   Un subíndice dentro de la expresión (`Gₙ₊₁`) no se lee. Con 4 casos nuevos que no se usaron
-  para ajustar (otra vez Georgia Tech y la Universidad de Toronto), ninguno salió bien: 3 no se
-  leen (mapas con cabeceras `C̄D̄` o nombres en minúscula, un esquema) y 1 sale mal pero marcado
-  (§3.11). Cuenta con revisar lo leído;
+  para ajustar (otra vez Georgia Tech y la Universidad de Toronto), ninguno salió bien la
+  primera vez: 3 no se leían (mapas con cabeceras `C̄D̄` o nombres en minúscula, un esquema) y
+  1 salía mal pero marcado (§3.11); después se ajustó la lectura con ellos y ahora se leen los
+  4. Con otros 12 casos nuevos sin ajustar (Georgia Tech, Toronto y UC San Diego), solo 1 sale
+  bien: las funciones escritas como `Σm(…)`, el `⊕`, los decodificadores dibujados en un esquema
+  y los mapas de Toronto 2006 no se leen (fallan con el motivo) y una expresión con `⊕` sale mal
+  pero marcada (§3.12). Cuenta con revisar lo leído;
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien

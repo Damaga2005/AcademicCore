@@ -40,7 +40,10 @@ Tech ECE 2020** (§3.10: 25 expresiones, 11 tablas, 6 mapas, de cinco profesores
 primera pasada no coincidía ninguno; tras ajustar sobre ellos coinciden 37, 3 discrepan
 (marcados «revisar») y 2 fallan cerrados. Un **reservado 3** de 4 casos nuevos (GT Fa12 y Fa18
 final, Toronto ECE 241), sin ajustar (§3.11): 0 coinciden, 1 discrepa marcado, 3 fallan
-cerrados.
+cerrados; **después se ajustó el motor con ellos** y hoy coinciden los 4 (ajustados, no
+evidencia independiente). Un **reservado 4** de 12 casos nuevos (GT Fa12 Quiz II, Toronto
+ECE 241 2004 y 2006, UCSD CSE 140), una sola pasada sin ajustar (§3.12): **1 coincide**, 1
+discrepa marcado, 10 fallan cerrados.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -605,30 +608,36 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 76 | 68 | 89,5 % | llega |
-| mapas de Karnaugh impresos | 34 | 30 | 88,2 % | llega |
-| esquemas de puertas impresos | 23 | 19 | 82,6 % | llega |
+| expresiones y tablas impresas | 84 | 70 | 83,3 % | llega |
+| mapas de Karnaugh impresos | 37 | 32 | 86,5 % | llega |
+| esquemas de puertas impresos | 24 | 20 | 83,3 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 9 | 6 | 66,7 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
 | casos GT ECE 2020, primera pasada sin ajustar (informativo) | 42 | 0 | 0,0 % |
 | reservado 3 (GT Fa12/Fa18 y Toronto), primera pasada sin ajustar (informativo) | 4 | 0 | 0,0 % |
+| reservado 4 (GT Fa12 Quiz II, Toronto 2004/2006, UCSD CSE 140), primera pasada sin ajustar (informativo) | 12 | 1 | 8,3 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 % (falta el manuscrito). Expresiones y
 tablas = MIT (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020
-(25 expresiones y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11); las de UW y GT
+(25 expresiones y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11, ajustada) + reservado 4
+(8 expresiones, §3.12, sin ajustar: 1 coincide); las de UW y GT
 coinciden **solo después de ajustar sobre ellas** (en su primera pasada no coincidía ninguna:
 filas informativas); sin ellas la fila seguiría en 90,9 %. Mapas = MIT y guía (8, §3.2) + UW
-CSE 369 (18, §3.8) + GT (6, §3.10, ajustados) + reservado 3 (2, §3.11, sin soporte); la fila informativa de mapas es la única pasada de
+CSE 369 (18, §3.8) + GT (6, §3.10, ajustados) + reservado 3 (2, §3.11, ajustados) + reservado 4
+(3, §3.12, sin ajustar: 0 coinciden); la fila informativa de mapas es la única pasada de
 los 18 de UW antes de ajustar nada (Sp26 y Wi26 fallaban cerrados): con ella sola también
 llegarían (88,9 %), pero son 18 mapas de un mismo curso. Esquemas impresos = MIT (2) +
-UW CSE 369 (18) + reservado 2 (2) + reservado 3 (1); esquemas a mano = Wellesley (§3.5). La
+UW CSE 369 (18) + reservado 2 (2) + reservado 3 (1, ajustado) + reservado 4 (1, sin ajustar);
+esquemas a mano = Wellesley (§3.5). La
 fila «sin ajustar» no es un tipo: son los esquemas impresos que **no** se usaron para ajustar
-el lector (reservado de UW salvo Sp24, el reservado 2 y el del reservado 3); con ellos solos,
+el lector (reservado de UW salvo Sp24, el reservado 2 y el del reservado 4; el del reservado 3
+ya no, porque se ajustó con él); con ellos solos,
 los esquemas impresos **tampoco** llegarían (66,7 %). Las expresiones y tablas de MIT también se usaron para ajustar reglas. Ninguna de estas
 cifras incluye errores silenciosos: en todos los ejercicios oficiales, lo que no coincide falla
-cerrado o sale marcado.
+cerrado o sale marcado. Las filas de los reservados 3 y 4 son las únicas medidas con casos de
+fuera antes de ajustar: **1 de 16** coincidió en su primera pasada.
 
 ## 3.8 Validación oficial de mapas de Karnaugh: UW CSE 369 (reservado)
 
@@ -853,25 +862,76 @@ Buscados **después** de ajustar con §3.10 y ejecutados una vez, el 2026-12-12,
 motor. Prueba: `tests/test_dl11_validacion_oficial_reservado3.py` (necesita
 `ACADEMICCORE_DL11_RESERVADO3_DIR` con los 3 PDF; `reservado3` en
 `ACADEMICCORE_EXIGIR_EXTERNOS` la hace obligatoria; `digital.yml` los descarga con su
-SHA-256). Dos recortes míos estaban mal (Fa12 incluía el punto final de la frase; los dos
-mapas cortaban la última raya) y se corrigieron en la prueba, no en el motor.
+SHA-256). Recortes míos que estaban mal (Fa12 incluía el punto final de la frase; los dos
+mapas cortaban la última raya; el de Toronto cortaba la última fila y el esquema de Fa18
+dejaba fuera la «F») se corrigieron en la prueba: son correcciones de transcripción. La
+respuesta de Toronto se transcribe en mayúscula (notación).
+
+**Después de la primera pasada se ajustó el motor con estos 4 casos** (2026-12-12; regla de
+AGENTS.md: lo ajustado se declara): mapas rotulados con un producto por fila o columna
+(`C̄D̄ C̄D CD CD̄`, con una barra sobre cada letra); nombres de mapa en minúscula y
+espaciados (se releen con minúsculas y quedan en mayúscula **con confianza 0**, para
+revisar); la cabecera de un mapa exige códigos Gray (un mapa con valores 0/1 en la primera
+fila se tomaba por cabecera); en las expresiones, dos letras dentro de una sola columna de
+tinta parten la columna y una coma pegada a la letra de al lado se conserva; el nombre
+`F(A, B,C)` admite espacios; en los esquemas, las letras de 22 px son letras (antes, 20 px como
+mucho) y un «cuerpo» con forma de puerta al que no le llega ningún cable por la izquierda
+(la «D» de una entrada) no es una puerta. Pruebas de cada regla, con contraejemplos y
+mutaciones: `tests/test_dl11_lectura_gt.py`.
+
+| Caso | Fuente | Tipo | Oficial | Primera pasada | Ahora (ajustado) |
+|---|---|---|---|---|---|
+| `gt-fa12-e1-Q3` | GT ECE 2020 Fa12 Quiz I, P3 (`F(A,B,C) = AB̄ + ĀC + ABC̄`) | expresión | `F = m1 + m3 + m4 + m5 + m6` | **discrepa**: nombre leído «FiAv7BuCy» y una «A» leída «is» (tipo de letra a mano alzada); sale para revisar | coincide: `F(A,B,C) = A(B)' + (A)'C + AB(C)'` |
+| `gt-fa18-ef-P4` | GT ECE 2020 Fa18 Final, P4 | mapa con cabeceras de producto (`C̄D̄`, `ĀB̄`…) | `ĀB̄D + BD̄ + AD̄ + AB + AC` | **sin soporte**: falla cerrado («hacen falta 2 letras junto a las columnas»); esa forma de rotular no se admite | coincide (sale para revisar: rótulos con confianza baja) |
+| `gt-fa18-ef-P1` | GT ECE 2020 Fa18 Final, P1 | esquema ANSI (AND, NOR, NAND, inversores) | `F = ¬(¬(A·B̄)·¬(B̄+C)·D)` | **sin soporte**: falla cerrado («G1 (AND) tiene 0 entradas conectadas») | coincide: `NAND(NOT(AND(A, B̄)), NOR(B̄, C), D)` |
+| `tor-ece241-07f-Q2` | University of Toronto ECE 241F, final 2007, Q2 | mapa `wx`/`yz` con códigos Gray | `w̄x̄ȳ + wxȳ + yz̄ + w̄xz + wx̄z` (equivalencia) | **sin soporte**: falla cerrado («no se ve qué variables van en las filas y en las columnas»: nombres en minúscula y espaciados) | coincide (sale para revisar: nombres con confianza 0) |
+
+Recuento de la primera pasada: **en el alcance 4; coinciden 0; discrepan 1 (marcada); sin
+soporte 3; 0 silenciosos**. Hoy, ajustados: **coinciden 4 de 4** (ajustados; no cuentan como
+evidencia independiente). Excluido, con motivo: Toronto 2006 Q1(i) (mapa de 5 variables: fuera
+del alcance documentado); UW CSE 370 (la dirección devolvió una página HTML, no el PDF).
+Toronto 2004 y UCSD CSE 140, que aquí se excluyeron porque la función viene escrita como
+`Σm(…)`, entran en el reservado 4 (§3.12) **como expresiones impresas en el alcance**: leer
+`Σm(…)` de una imagen es leer una expresión impresa, y el lector no lo admite.
+
+Lo que esto dice: con casos de fuera, sin ajustar, el lector **no** acertó ninguno de 4, y
+tampoco se equivocó en silencio. Que hoy coincidan los 4 solo dice que las reglas nuevas
+sirven para estos 4.
+
+## 3.12 Reservado 4: casos nuevos, una sola pasada sin ajustar (GT, Toronto y UCSD)
+
+Buscados **después** de ajustar con el reservado 3 y ejecutados una vez, el 2026-12-12, sin
+tocar el motor después. Tres universidades, cuatro cursos. Prueba:
+`tests/test_dl11_validacion_oficial_reservado4.py` (necesita `ACADEMICCORE_DL11_RESERVADO4_DIR`
+con los 5 PDF; `reservado4` en `ACADEMICCORE_EXIGIR_EXTERNOS` la hace obligatoria;
+`digital.yml` los descarga con su SHA-256). Las respuestas en minúscula de Toronto y UCSD se
+transcriben en mayúscula, y lo leído se compara con las letras de sus variables en mayúscula
+(notación, no cambia la función). Tolerancia: ninguna.
 
 | Caso | Fuente | Tipo | Oficial | Primera pasada (= ahora) |
 |---|---|---|---|---|
-| `gt-fa12-e1-Q3` | GT ECE 2020 Fa12 Quiz I, P3 (`F(A,B,C) = AB̄ + ĀC + ABC̄`) | expresión | `F = m1 + m3 + m4 + m5 + m6` | **discrepa**: nombre leído «FiAv7BuCy» y una «A» leída «is» (tipo de letra a mano alzada); sale para revisar |
-| `gt-fa18-ef-P4` | GT ECE 2020 Fa18 Final, P4 | mapa con cabeceras de producto (`C̄D̄`, `ĀB̄`…) | `ĀB̄D + BD̄ + AD̄ + AB + AC` | **sin soporte**: falla cerrado («hacen falta 2 letras junto a las columnas»); esa forma de rotular no se admite |
-| `gt-fa18-ef-P1` | GT ECE 2020 Fa18 Final, P1 | esquema ANSI (AND, NOR, NAND, inversores) | `F = ¬(¬(A·B̄)·¬(B̄+C)·D)` | **sin soporte**: falla cerrado («G1 (AND) tiene 0 entradas conectadas») |
-| `tor-ece241-07f-Q2` | University of Toronto ECE 241F, final 2007, Q2 | mapa `wx`/`yz` con códigos Gray | `w̄x̄ȳ + wxȳ + yz̄ + w̄xz + wx̄z` (equivalencia) | **sin soporte**: falla cerrado («no se ve qué variables van en las filas y en las columnas»: nombres en minúscula y espaciados) |
+| `gt-fa12-e2-Q1a` | GT ECE 2020 Fa12 Quiz II, 1a | esquema: decodificador 2-4 y NOR | `Z = C̄` | **sin soporte**: falla cerrado («el terminal «E» tiene cables a los dos lados»): los bloques MSI no se leen |
+| `gt-fa12-e2-Q2a` | ídem, 2a | mapa `WX`/`YZ` con corchetes | todos los implicantes primos: `W̄Ȳ, XȲ, WY, WZ, WX, ȲZ` | **sin soporte**: falla cerrado («dos códigos sobre la columna 3») |
+| `gt-fa12-e2-Q2b` | ídem, 2b | expresión `F = XȲ + WX + X̄YZ̄ + W̄XY` | POS mínima `(X + Y)(X + Z̄)` | **coincide** (sale para revisar) |
+| `tor-ece241-04f-Q3a` | Toronto ECE 241F, final 2004, Q3a | expresión `f(x3,x2,x1,x0) = Σm(…)` | SOP mínima `x̄1x̄0 + x3x̄1 + x2x1x0` | **sin soporte**: falla cerrado (`Σm` y subíndices: «carácter no reconocido…») |
+| `tor-ece241-06f-Q1ii-f` | Toronto ECE 241F, final 2006, Q1(ii) | mapa `X1X2`/`X3X4` con indiferentes | `(x1+x̄3+x̄4)(x̄2+x̄3+x̄4)(x̄2+x4)` (equivalencia en las celdas no indiferentes) | **sin soporte**: falla cerrado («hay códigos solo en parte de las filas o columnas») |
+| `tor-ece241-06f-Q1ii-g` | ídem | ídem | `(x1+x̄3+x̄4)(x̄2+x̄3+x̄4)(x̄1+x3+x̄4)` | **sin soporte**: ídem |
+| `ucsd-cse140-18s-A-Q3` | UCSD CSE 140, sp18, Midterm 1A, Q3 | expresión `Σm(…) + Σd(…)` | las 6 SOP mínimas de la solución | **sin soporte**: falla cerrado (`Σ` leído «©») |
+| `ucsd-cse140-18s-A-Q4` | ídem, Q4 | ídem | las 2 POS mínimas | **sin soporte**: ídem |
+| `ucsd-cse140-18s-A-Q5` | ídem, Q5 | expresión con `⊕` | `f = y` | **discrepa**: los `⊕` se leen como letras; sale para revisar |
+| `ucsd-cse140-18s-B-Q3` | UCSD CSE 140, sp18, Midterm 1B, Q3 | expresión `Σm(…) + Σd(…)` | `bd̄ + ād̄ + āb + b̄c̄d` | **sin soporte**: falla cerrado («2 no es válido: las constantes son 0 y 1») |
+| `ucsd-cse140-18s-B-Q4` | ídem, Q4 | ídem | las 2 POS mínimas | **sin soporte**: ídem («4 no es válido») |
+| `ucsd-cse140-18s-B-Q5` | ídem, Q5 | expresión con `⊕` | `f = x` | **sin soporte**: falla cerrado (`⊕` leído «@») |
 
-Recuento: **en el alcance 4; coinciden 0; discrepan 1 (marcada); sin soporte 3; 0
-silenciosos**. Excluido, con motivo: Toronto 2006 Q1 (mapa de 5 variables: fuera del alcance
-documentado); Toronto 2004 (la función viene como `Σm`, no como figura); UCSD CSE 140 (el
-enunciado da `Σm`; el mapa dibujado es de la solución); UW CSE 370 (la dirección devolvió una
-página HTML, no el PDF).
+Recuento: **en el alcance 12; coinciden 1; discrepan 1 (marcada); sin soporte 10; 0
+silenciosos**. Excluido, con motivo: los mapas dibujados en las soluciones de UCSD (son la
+respuesta, no el enunciado); las demás preguntas de esos exámenes (CMOS, aritmética,
+secuenciales: fuera de DL-11).
 
-Lo que esto dice: con casos de fuera, sin ajustar, el lector **no** acertó ninguno de 4, y
-tampoco se equivocó en silencio. Es la cifra que hay que mirar para estimar cómo se porta con
-exámenes nuevos, no las de §3.8–§3.10 (ajustadas).
+Lo que esto dice: con casos de fuera, sin ajustar, el lector acertó **1 de 12** y no se
+equivocó en silencio. Huecos que deja a la vista: `Σm(…)`/`Σd(…)` escritos (6 casos), `⊕` (2),
+bloques MSI en esquemas (1), mapas con códigos fuera de la rejilla en otra tipografía (3).
+**No** se ha ajustado nada con ellos; si se ajusta, pasarán a contarse como ajustados.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
@@ -926,8 +986,13 @@ exámenes nuevos, no las de §3.8–§3.10 (ajustadas).
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
   él, DL-11 **no se acepta**: esquemas a mano 0 %. Lo que sí llega (expresiones y tablas
-  89,5 %, mapas 88,2 % con los de UW y GT, esquemas impresos 82,6 %) llega con ejercicios usados en parte para
-  ajustar; los mapas, sin los de UW, no llegarían (75 %).
+  83,3 %, mapas 86,5 %, esquemas impresos 83,3 %) llega con ejercicios usados en buena parte
+  para ajustar. Con casos de fuera **sin ajustar** (reservados 3 y 4, §3.11 y §3.12) el lector
+  acertó **1 de 16** en la primera pasada: esa es la estimación honesta para exámenes nuevos,
+  no las filas del umbral.
+- **Sin soporte, medido en el reservado 4** (§3.12): funciones escritas como `Σm(…)`/`Σd(…)`,
+  el operador `⊕`, bloques MSI (decodificadores) en un esquema, y mapas de otra tipografía con
+  los códigos fuera de la rejilla (Toronto 2006); todos fallan cerrados o salen marcados.
 - **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y
   las «fotos» sintéticas de §1.2 (después de añadir las reglas que salieron de ellas); no
   demuestra que no haya lecturas erróneas sin marca en otras imágenes. Las reglas de

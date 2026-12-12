@@ -1040,6 +1040,16 @@ def rotulos(gris, rejilla: list[list[Caja | None]], *,
             cancelacion.parte(i, len(grupos))
         miembros = [c for c in comps if g.contiene(*c.centro)]
         texto, conf = _leer_rotulo(limpia[y0:y1, x0:x1], len(miembros) == 1, cancelacion)
+        if 2 <= len(miembros) <= 4 and (not texto or (texto.isalpha() and len(texto) < len(miembros))):
+            # nombres en minúscula («y z» de Toronto ECE 241): con solo mayúsculas se pierde
+            # la «y». Se releen con minúsculas; si sale una letra por trozo de tinta, se toma
+            # en mayúscula, **con confianza 0** (dudoso)
+            rec = np.pad(limpia[y0:y1, x0:x1], 20, constant_values=255)
+            ps = [q for q in palabras(rec, psm=7, lista_blanca=_LETRAS_Y_CIFRAS,
+                                      cancelacion=cancelacion) if q.texto.strip()]
+            alt = "".join(q.texto for q in ps).replace(" ", "")
+            if alt.isalpha() and len(alt) == len(miembros):
+                texto, conf = alt.upper(), 0.0
         if not texto:
             continue
         # barra de negación encima de una letra («B̄» en un mapa con llaves; medido: ECE 2020
@@ -1050,6 +1060,18 @@ def rotulos(gris, rejilla: list[list[Caja | None]], *,
                 and 5 * (min(b.x1, x1) - max(b.x0, x0)) >= 3 * (x1 - x0)
                 and b.ancho <= 3 * (x1 - x0) for b in planas):
             texto += "'"
+        elif 2 <= len(texto) <= 4 and texto.isalpha() and len(miembros) == len(texto):
+            # un producto con barras sobre cada letra («C̄D̄» de un mapa; medido: final de
+            # Fa18 de ECE 2020): cada barra cubre una letra, no más de una y media
+            letras_ = sorted(miembros, key=lambda c: c.x0)
+            nuevo = ""
+            for ch, c in zip(texto, letras_):
+                nuevo += ch
+                if any(b.y1 <= c.y0 and 2 * (c.y0 - b.y1) <= alto_g
+                       and 5 * (min(b.x1, c.x1) - max(b.x0, c.x0)) >= 3 * c.ancho
+                       and 2 * b.ancho <= 3 * max(c.ancho, 1) + 4 for b in planas):
+                    nuevo += "'"
+            texto = nuevo
         out.append(PalabraOCR(texto, g, conf, (0, 0, 0)))
     return out
 
