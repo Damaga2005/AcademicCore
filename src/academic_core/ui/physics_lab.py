@@ -862,6 +862,94 @@ class LienzoExperimento(QWidget):
         pintor.end()
 
 
+class LienzoCicloPV(QWidget):
+    """Diagrama de ciclo p-V editable (§9.15.3).
+
+    Estados suministrados (etiqueta, p_Pa, V_m3) unidos por procesos
+    clasificados desde los extremos: isobara (p cte), isócora (V cte),
+    isoterma (pV cte) o adiabática (p·V^γ cte, γ suministrado); si el
+    ciclo se cierra, el último proceso vuelve al primer estado.
+    Escalas lineales declaradas por los máximos suministrados.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.estados: list[tuple[str, float, float]] = []
+        self.gamma = 1.4
+        self.cerrar_ciclo = False
+        self.setMinimumSize(360, 240)
+        self.setAccessibleName("Diagrama de ciclo p-V editable")
+
+    def fijar(self, estados, gamma: float, cerrar_ciclo: bool) -> None:
+        limpios: list[tuple[str, float, float]] = []
+        for etiqueta, presion, volumen in estados:
+            presion = float(presion)
+            volumen = float(volumen)
+            if not (math.isfinite(presion) and math.isfinite(volumen)) or presion <= 0 or volumen <= 0:
+                raise ValueError(f"estado {etiqueta!r} con p/V no positivos o no finitos")
+            limpios.append((str(etiqueta), presion, volumen))
+        if len(limpios) < 2:
+            raise ValueError("el diagrama necesita al menos 2 estados")
+        if not (math.isfinite(gamma) and gamma >= 1.0):
+            raise ValueError(f"gamma debe ser finito y ≥ 1, llegó {gamma!r}")
+        self.estados = limpios
+        self.gamma = float(gamma)
+        self.cerrar_ciclo = bool(cerrar_ciclo)
+        self.update()
+
+    def clasificar_proceso(self, a, b) -> str:
+        _ea, pa, va = a
+        _eb, pb, vb = b
+        tol = 1e-9
+        if math.isclose(presion_a := pa, pb, rel_tol=tol) and not math.isclose(va, vb, rel_tol=tol):
+            return "isobara"
+        if math.isclose(va, vb, rel_tol=tol) and not math.isclose(pa, pb, rel_tol=tol):
+            return "isocora"
+        if math.isclose(pa * va, pb * vb, rel_tol=1e-9):
+            return "isoterma"
+        if math.isclose(pa * va ** self.gamma, pb * vb ** self.gamma, rel_tol=1e-9):
+            return "adiabatica"
+        return "proceso"
+
+    def procesos(self) -> list[str]:
+        pares = list(zip(self.estados, self.estados[1:]))
+        if self.cerrar_ciclo and len(self.estados) > 2:
+            pares.append((self.estados[-1], self.estados[0]))
+        return [self.clasificar_proceso(a, b) for a, b in pares]
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        pintor.drawText(8, 18, "p (Pa) frente a V (m³) — escalas lineales declaradas")
+        if len(self.estados) < 2:
+            pintor.drawText(10, 44, "sin estados suficientes")
+            pintor.end()
+            return
+        p_max = max(p for _e, p, _v in self.estados) * 1.1
+        v_max = max(v for _e, _p, v in self.estados) * 1.1
+        x0, y0 = 54.0, alto - 30.0
+        span_x, span_y = ancho - 74.0, alto - 70.0
+        def PX(v: float) -> float:
+            return x0 + v / v_max * span_x
+        def PY(p: float) -> float:
+            return y0 - p / p_max * span_y
+        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.drawLine(int(x0), int(y0), int(x0 + span_x), int(y0))
+        pintor.drawLine(int(x0), int(y0), int(x0), int(y0 - span_y))
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pares = list(zip(self.estados, self.estados[1:]))
+        if self.cerrar_ciclo and len(self.estados) > 2:
+            pares.append((self.estados[-1], self.estados[0]))
+        for (ea, pa, va), (eb, pb, vb) in pares:
+            pintor.drawLine(int(PX(va)), int(PY(pa)), int(PX(vb)), int(PY(pb)))
+            tipo = self.clasificar_proceso((ea, pa, va), (eb, pb, vb))
+            pintor.drawText(int((PX(va) + PX(vb)) / 2) - 14, int((PY(pa) + PY(pb)) / 2) - 4, tipo)
+        for etiqueta, presion, volumen in self.estados:
+            pintor.drawEllipse(int(PX(volumen)) - 4, int(PY(presion)) - 4, 8, 8)
+            pintor.drawText(int(PX(volumen)) + 6, int(PY(presion)) - 4, etiqueta)
+        pintor.end()
+
+
 class VistaCampo3DConClic(PlotView3D):
     """PlotView3D con selección por clic (PHY-VIS-003, §9.72).
 
@@ -1322,6 +1410,56 @@ class PhysicsLabPanel(QWidget):
         lay_exp.addWidget(self.lista_experimento)
         lay_exp.addWidget(self.lienzo_experimento, 1)
         self.pestañas_resultados.addTab(widget_exp, "Experimento")
+        # Diagrama de ciclo p-V (§9.15.3): estados editables + procesos clasificados.
+        widget_ciclo = QWidget()
+        lay_ciclo = QVBoxLayout(widget_ciclo)
+        self.tabla_estados = QTableWidget(0, 3)
+        self.tabla_estados.setHorizontalHeaderLabels(["Estado", "p (Pa)", "V (m3)"])
+        self.tabla_estados.itemChanged.connect(self._actualizar_ciclo)
+        fila_ciclo = QHBoxLayout()
+        fila_ciclo.addWidget(QLabel("p (Pa):"))
+        self.spin_p_estado = QDoubleSpinBox()
+        self.spin_p_estado.setRange(1000.0, 10000000.0)
+        self.spin_p_estado.setDecimals(0)
+        self.spin_p_estado.setValue(100000.0)
+        fila_ciclo.addWidget(self.spin_p_estado)
+        fila_ciclo.addWidget(QLabel("V (m3):"))
+        self.spin_v_estado = QDoubleSpinBox()
+        self.spin_v_estado.setRange(0.0001, 10.0)
+        self.spin_v_estado.setDecimals(4)
+        self.spin_v_estado.setValue(0.001)
+        fila_ciclo.addWidget(self.spin_v_estado)
+        self.btn_anadir_estado = QPushButton("Añadir estado")
+        self.btn_anadir_estado.clicked.connect(self._anadir_estado_ui)
+        self.btn_eliminar_estado = QPushButton("Eliminar estado")
+        self.btn_eliminar_estado.clicked.connect(self._eliminar_estado_ui)
+        fila_ciclo.addWidget(self.btn_anadir_estado)
+        fila_ciclo.addWidget(self.btn_eliminar_estado)
+        fila_ciclo.addWidget(QLabel("γ:"))
+        self.spin_gamma_ciclo = QDoubleSpinBox()
+        self.spin_gamma_ciclo.setRange(1.0, 2.0)
+        self.spin_gamma_ciclo.setDecimals(2)
+        self.spin_gamma_ciclo.setValue(1.4)
+        self.spin_gamma_ciclo.valueChanged.connect(self._actualizar_ciclo)
+        fila_ciclo.addWidget(self.spin_gamma_ciclo)
+        self.chk_cerrar_ciclo = QCheckBox("Cerrar el ciclo")
+        self.chk_cerrar_ciclo.toggled.connect(self._actualizar_ciclo)
+        fila_ciclo.addWidget(self.chk_cerrar_ciclo)
+        self.lienzo_ciclo = LienzoCicloPV()
+        self.lbl_ciclo_procesos = QLabel("—")
+        lay_ciclo.addWidget(self.tabla_estados, 1)
+        lay_ciclo.addLayout(fila_ciclo)
+        lay_ciclo.addWidget(self.lienzo_ciclo, 1)
+        lay_ciclo.addWidget(self.lbl_ciclo_procesos)
+        self.pestañas_resultados.addTab(widget_ciclo, "Ciclo")
+        for _etq, _pres, _vol in (("1", 100000.0, 0.001), ("2", 100000.0, 0.002), ("3", 200000.0, 0.001)):
+            _fila = self.tabla_estados.rowCount()
+            self.tabla_estados.insertRow(_fila)
+            self.tabla_estados.setItem(_fila, 0, QTableWidgetItem(_etq))
+            self.tabla_estados.setItem(_fila, 1, QTableWidgetItem(f"{_pres:g}"))
+            self.tabla_estados.setItem(_fila, 2, QTableWidgetItem(f"{_vol:g}"))
+        self.chk_cerrar_ciclo.setChecked(True)
+        self._actualizar_ciclo()
         self.lienzo_experimento.anadir_elemento("fuente", "Láser")
         self.lienzo_experimento.anadir_elemento("muestra", "Muestra")
         self.lienzo_experimento.anadir_elemento("detector", "Detector")
@@ -1943,3 +2081,39 @@ class PhysicsLabPanel(QWidget):
             return
         self.lista_experimento.takeItem(fila)
         self.lienzo_experimento.eliminar_elemento(fila)
+    # -- Diagrama de ciclo p-V (§9.15.3) --
+    def _actualizar_ciclo(self, *_args) -> None:
+        estados: list[tuple[str, float, float]] = []
+        for fila in range(self.tabla_estados.rowCount()):
+            etiqueta_item = self.tabla_estados.item(fila, 0)
+            etiqueta = etiqueta_item.text() if etiqueta_item and etiqueta_item.text() else str(fila + 1)
+            try:
+                presion = float(self.tabla_estados.item(fila, 1).text())
+                volumen = float(self.tabla_estados.item(fila, 2).text())
+            except (AttributeError, TypeError, ValueError):
+                continue
+            estados.append((etiqueta, presion, volumen))
+        try:
+            self.lienzo_ciclo.fijar(
+                estados, self.spin_gamma_ciclo.value(), self.chk_cerrar_ciclo.isChecked())
+        except ValueError:
+            self.lbl_ciclo_procesos.setText(
+                "Estados no válidos (se requieren ≥2 con p, V > 0)")
+            return
+        procesos = self.lienzo_ciclo.procesos()
+        self.lbl_ciclo_procesos.setText(
+            "Procesos: " + " → ".join(procesos) if procesos else "sin procesos")
+
+    def _anadir_estado_ui(self) -> None:
+        fila = self.tabla_estados.rowCount()
+        self.tabla_estados.insertRow(fila)
+        self.tabla_estados.setItem(fila, 0, QTableWidgetItem(str(fila + 1)))
+        self.tabla_estados.setItem(fila, 1, QTableWidgetItem(f"{self.spin_p_estado.value():.6g}"))
+        self.tabla_estados.setItem(fila, 2, QTableWidgetItem(f"{self.spin_v_estado.value():.6g}"))
+        self._actualizar_ciclo()
+
+    def _eliminar_estado_ui(self) -> None:
+        fila = self.tabla_estados.currentRow()
+        if fila >= 0:
+            self.tabla_estados.removeRow(fila)
+        self._actualizar_ciclo()
