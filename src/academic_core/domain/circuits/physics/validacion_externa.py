@@ -129,13 +129,21 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
         cantidad="lambda_max_metros", esperado=5.0e-7, unidad="m",
         tol_rel=1e-2, tol_abs=0.0,
         nota_tolerancia="referencia publicada redonda (~500 nm); T efectiva solar de entrada"),
+    CasoValidacion(
+        id="V12", fuente="UPC Parcial 03/04/2019 P2 (esfera con densidad rho(r)=a*r^2, a=5, R=8 cm)",
+        tipo="oficial", operacion="calculadora_electrostatica_continua_simetries",
+        entrada={"simetria": "esferica", "radio_exterior_m": 0.08,
+                 "radio_interior_m": 0.0,
+                 "perfil": {"tipo": "potencia", "n": 2.0, "a": 5.0},
+                 "r_eval_m": 0.08},
+        cantidad="carga_total_Q", esperado=4.1177e-5, unidad="C",
+        tol_rel=1e-3, tol_abs=0.0,
+        nota_tolerancia="oficial a 5 cifras; el motor acepta «a» dentro de perfil (rho=a·r^n)"),
 )
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
 # Se cuentan aparte y nunca como resueltos (regla 11).
 CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = (
-    {"id": "NO01", "fuente": "UPC Parcial 03/04/2019 P2 (esfera rho(r)=a*r^2)",
-     "motivo": "PARCIAL: el motor exige el perfil normalizado (rho_0); la reparametrización rho_0=a*R^2 la hace hoy el test, no el motor"},
     {"id": "NO02", "fuente": "Ciclo Rankine con vapor real (tablas de vapor)",
      "motivo": "SIN SOPORTE DECLARADO: no hay tablas de propiedades con fuente en el repo; el motor solo acepta entalpías suministradas"},
     {"id": "NO03", "fuente": "Semiconductor GaN canónico (PHY-MAT-001)",

@@ -184,8 +184,9 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
     usa_Q = "carga_total_Q" in entrada and simetria in ("esferica", "cilindrica")
     if usa_Q:
         rho_0 = a_coef = 0.0  # se fijan abajo a partir de Q
-    elif "a" in entrada:
-        a_coef = num(entrada, "a")
+    elif "a" in entrada or "a" in perfil:
+        # Forma del enunciado: rho(r) = a·r^n (a en la raíz o dentro de «perfil»).
+        a_coef = num_en((entrada, "a"), (perfil, "a"))
         rho_0 = a_coef * (R_ext**n_exp)
     else:
         try:

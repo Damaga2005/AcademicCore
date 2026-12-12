@@ -17,7 +17,7 @@ from academic_core.domain.circuits.physics import validacion_externa as VE
 def test_informe_coincide_en_todos_los_casos_en_alcance():
     inf = VE.ejecutar_validacion_externa()
     assert (inf["en_alcance"], inf["coinciden"], inf["difieren"],
-            inf["sin_valor_o_error"], inf["no_soportados"]) == (11, 11, 0, 0, 4)
+            inf["sin_valor_o_error"], inf["no_soportados"]) == (12, 12, 0, 0, 3)
     for fila in inf["detalle"]:
         assert fila["estado"] == "coincide", fila
         assert fila["motor"] is not None and fila["fuente"] and fila["operacion"]
@@ -26,17 +26,17 @@ def test_informe_coincide_en_todos_los_casos_en_alcance():
 
 def test_catalogo_trazable_y_clasificado():
     ids = [c.id for c in VE.CASOS_VALIDACION]
-    assert len(ids) == len(set(ids)) == 11
+    assert len(ids) == len(set(ids)) == 12
     por_tipo = {}
     for c in VE.CASOS_VALIDACION:
         assert c.fuente and c.cantidad and c.nota_tolerancia and c.tol_rel > 0
         por_tipo[c.tipo] = por_tipo.get(c.tipo, 0) + 1
-    assert por_tipo == {"oficial": 8, "analitico": 1, "experimental": 2}
+    assert por_tipo == {"oficial": 9, "analitico": 1, "experimental": 2}
 
 
 def test_no_soportados_declarados_nunca_cuentan_como_resueltos():
     ids_ns = {c["id"] for c in VE.CASOS_NO_SOPORTADOS}
-    assert ids_ns == {"NO01", "NO02", "NO03", "NO04"}
+    assert ids_ns == {"NO02", "NO03", "NO04"}
     for c in VE.CASOS_NO_SOPORTADOS:
         assert any(k in c["motivo"] for k in ("PARCIAL", "SIN", "FUERA"))
     ids_ok = {f["id"] for f in VE.ejecutar_validacion_externa()["detalle"]}
@@ -84,6 +84,26 @@ def test_un_mismatch_hace_fallar_el_informe(monkeypatch):
         if c.id == "V02" else c for c in VE.CASOS_VALIDACION)
     monkeypatch.setattr(VE, "CASOS_VALIDACION", alterados)
     inf = VE.ejecutar_validacion_externa()
-    assert inf["difieren"] == 1 and inf["coinciden"] == 10
+    assert inf["difieren"] == 1 and inf["coinciden"] == 11
     fila = next(f for f in inf["detalle"] if f["id"] == "V02")
     assert fila["estado"] == "difiere"
+
+def test_no01_resuelto_directo_con_a_en_perfil():
+    # NO01 cerrado: el enunciado da rho = a*r^n y el motor lo acepta tal
+    # cual dentro de «perfil», sin reparametrizar a rho_0 en el test.
+    entrada = {"simetria": "esferica", "radio_exterior_m": 0.08,
+               "radio_interior_m": 0.0,
+               "perfil": {"tipo": "potencia", "n": 2.0, "a": 5.0},
+               "r_eval_m": 0.08}
+    r = calcular({"operacion": "calculadora_electrostatica_continua_simetries",
+                  "entrada": entrada})
+    assert r.ok
+    assert r.valores["carga_total_Q"] == pytest.approx(4.1177e-5, rel=1e-3)
+    # La forma con «a» en la raíz da el mismo resultado (equivalencia)
+    r2 = calcular({"operacion": "calculadora_electrostatica_continua_simetries",
+                   "entrada": {"simetria": "esferica", "radio_exterior_m": 0.08,
+                               "radio_interior_m": 0.0, "a": 5.0, "n": 2.0,
+                               "r_eval_m": 0.08}})
+    assert r2.ok
+    assert r2.valores["carga_total_Q"] == pytest.approx(
+        r.valores["carga_total_Q"], rel=1e-12)

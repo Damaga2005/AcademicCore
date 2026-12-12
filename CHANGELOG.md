@@ -1,5 +1,8 @@
 # Changelog
 
+- Caso NO01 resuelto (validación externa): `calculadora_electrostatica_continua_simetries` acepta ahora el coeficiente `a` dentro de `perfil` (ρ=a·rⁿ tal como viene en el enunciado), sin reparametrizar a rho_0 fuera del motor; el Parcial UPC 03/04/2019 P2 pasa a caso V12 «oficial» coincidente de la matriz (12/12). No soportados restantes: NO02, NO03, NO04. §9.54 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_validacion_externa.py` (7 tests, informe 12/12 con V12 y puerta fail-closed) + motores de exámenes y núcleo en verde; suite de física completa sobre el árbol final: 50 ficheros, 834 tests, exit 0.
+
 - Visualización de incertidumbre/residuos y exportación (PHY-VIS-007, §9.15.6): `graficas.grafica_con_banda` y `graficas.serie_residuos`; la regresión experimental emite ahora datos + ajuste con banda ±1σ de la media + residuos reales; pestaña «Incertidumbre» en la UI con ambas vistas; botones de exportación SVG/PDF/PNG/CSV de la gráfica actual (`graficas.csv_de_grafica` con metadatos). §9.53 de `PHYSICS_LAB.md`.
 - Verificación: `test_fisica_visualizacion3.py` (4 tests: helpers de banda/residuos, regresión con oráculo OLS independiente, CSV con metadatos y panel con exportación real a SVG/PDF/PNG/CSV) + oleada 4/núcleo/visualización 2 en verde; suite de física completa sobre el árbol final: 50 ficheros, 833 tests, exit 0.
 
