@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: propagación Decimal del sólido rígido (90ª capa)
+
+- `attitude_propagate_decimal`: cuaternión+−Euler en Decimal con invariantes torque-free y acuerdo 1e-9 con RK4 float independiente. Cierra el camino Decimal de AE-GNC-001 en propagación libre; el lazo cerrado sigue float. Solver attitude_decimal en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: convección/radiación en placa 2D (89ª capa)
 
 - BC nodales de convección (exacta) y radiación (Picard estacionaria / semiimplícita transitoria) en placa 2D, con balance de energía verificado y equilibrio transitorio↔estacionario. Cierra convección/radiación de AE-THM-001 en alcance nodal de cara. Puertas sin cambios (14 + 51).
