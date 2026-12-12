@@ -360,7 +360,10 @@ def test_mapa_oficial(caso, paginas):
     pytest.param(c, id=c[0], marks=[pytest.mark.xfail(strict=True, reason=MAPAS_DISCREPAN[c[0]])]
                  if c[0] in MAPAS_DISCREPAN else []) for c in MAPAS_TABLA])
 def test_mapa_oficial_tabla(caso, paginas):
-    from academic_core.application.digital_lectura_imagen import leer_karnaugh, rejilla_karnaugh
+    from academic_core.application.digital_lectura_imagen import (
+        leer_karnaugh,
+        rejilla_karnaugh,
+    )
     id_, pdf, pag, zona, cols, fils, celdas, oficial = caso
     lec = leer_karnaugh(_recorte(paginas(pdf, pag), zona)).lectura
     assert lec.tabla is not None, (id_, lec.error)
