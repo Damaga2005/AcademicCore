@@ -2540,3 +2540,18 @@ El caso parcial NO01 (UPC Parcial 03/04/2019 P2) queda resuelto directamente por
 - Nota de honestidad: el `~1.07e-2 J` de energía que citaba el docstring histórico del test de motores es inconsistente con su propia fórmula analítica (que da ≈105,8 J y coincide con el motor); por eso V12 valida Q_total y no esa cifra.
 - Test dedicado `test_no01_resuelto_directo_con_a_en_perfil`: entrada en forma de enunciado y equivalencia con la forma `a` en raíz.
 
+# 9.55 Matriz de validación externa ampliada a 18 casos (rama `física`, 2026-12-11)
+
+Se amplía `physics/validacion_externa.py` transcribiendo casos adicionales ya presentes en los tests de exámenes del repo (entrada directa del enunciado, sin derivar datos):
+
+| Casos nuevos | Fuente | Tipo | Cantidad validada |
+|---|---|---|---|
+| V13 | UPC EAFO Final 17/01/2020 P2 (guía 3 modos, 15 GHz) | oficial | dimension_a_cm = 2,50 cm |
+| V14 | UPC EAFO Final 17/01/2020 P3 (mar, eps=81, sigma=4) | oficial | alpha = 80,4 Np/m |
+| V15 | UPC EAFO Final 17/01/2020 P1 (Brewster n=√2) | oficial | angulo_brewster_deg = 54,7356 (tol. abs. 0,01°) |
+| V16 | PAU modelo de Bohr 3→2 | experimental | λ(H-alfa) = 656,3 nm |
+| V17 | PAU satélite geoestacionario | experimental | altura GEO = 35786 km |
+| V18 | PAU tiro parabólico 45° | analítico | alcance = v0²·sin(2θ)/g = 40,816 m |
+
+Matriz resultante: **18 en alcance (12 oficiales, 2 analíticos, 4 experimentales), 18 coincidentes, 0 difieren**; no soportados restantes NO02–NO04. El informe `ejecutar_validacion_externa()` incluye ahora también `tol_abs` por caso y la batería admite tolerancia absoluta pura (V15). Sigue siendo una muestra finita: predominan electromagnetismo/educación secundaria técnica; no prueba corrección general.
+

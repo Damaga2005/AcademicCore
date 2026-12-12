@@ -1,5 +1,8 @@
 # Changelog
 
+- Matriz de validación externa ampliada a 18 casos (§9.55): 3 oficiales EAFO nuevos (Final 17/01/2020 P1 Brewster, P2 guía y P3 mar), 2 referencias experimentales PAU (H-alfa de Bohr y altura geoestacionaria) y 1 oráculo analítico PAU (tiro parabólico), todos coincidentes a través del motor; el informe incluye `tol_abs` por caso. No soportados restantes: NO02, NO03, NO04.
+- Verificación: informe del catálogo 18/18 coincidentes (V13–V18 incluidos) y batería de validación + EAFO + PAU + núcleo en verde; suite de física completa sobre el árbol final: 50 ficheros, 834 tests, exit 0 (sin funciones de test nuevas).
+
 - Caso NO01 resuelto (validación externa): `calculadora_electrostatica_continua_simetries` acepta ahora el coeficiente `a` dentro de `perfil` (ρ=a·rⁿ tal como viene en el enunciado), sin reparametrizar a rho_0 fuera del motor; el Parcial UPC 03/04/2019 P2 pasa a caso V12 «oficial» coincidente de la matriz (12/12). No soportados restantes: NO02, NO03, NO04. §9.54 de `PHYSICS_LAB.md`.
 - Verificación: `test_fisica_validacion_externa.py` (7 tests, informe 12/12 con V12 y puerta fail-closed) + motores de exámenes y núcleo en verde; suite de física completa sobre el árbol final: 50 ficheros, 834 tests, exit 0.
 

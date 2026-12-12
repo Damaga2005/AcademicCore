@@ -139,6 +139,58 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
         cantidad="carga_total_Q", esperado=4.1177e-5, unidad="C",
         tol_rel=1e-3, tol_abs=0.0,
         nota_tolerancia="oficial a 5 cifras; el motor acepta «a» dentro de perfil (rho=a·r^n)"),
+    CasoValidacion(
+        id="V13", fuente="UPC EAFO Final 17/01/2020 P2 (guía rectangular, 3 modos a 15 GHz)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "frecuencia_hz": 15.0e9,
+                 "lambda_gA_m": 0.0333, "lambda_gB_m": 0.0557,
+                 "num_modos_propagandose": 3, "c": 300000000.0,
+                 "epsilon_r": 1.0, "mu_r": 1.0},
+        cantidad="dimension_a_cm", esperado=2.50, unidad="cm",
+        tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO a 3 cifras"),
+    CasoValidacion(
+        id="V14", fuente="UPC EAFO Final 17/01/2020 P3 (penetración en mar, eps=81, sigma=4 S/m)",
+        tipo="oficial", operacion="calculadora_medis_amb_perdues_general",
+        entrada={"modo": "general_semiespacio", "frecuencia_hz": 1.5e9,
+                 "epsilon_r": 81.0, "conductividad_S_m": 4.0,
+                 "E0_incidente_V_m": 79.0, "c": 300000000.0, "tan_delta": 0.0,
+                 "mu_r": 1.0, "n1": 1.0, "distancia_evaluacion_m": 0.01,
+                 "distancia_sensor_m": 0.05},
+        cantidad="alpha_atenuacion_Np_m", esperado=80.4, unidad="Np/m",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO a 3 cifras"),
+    CasoValidacion(
+        id="V15", fuente="UPC EAFO Final 17/01/2020 P1 (incidencia oblicua n=sqrt(2), Brewster)",
+        tipo="oficial", operacion="calculadora_incidencia_oblicua_i_conductors",
+        entrada={"frecuencia_hz": 1.5e9, "n1": 1.0, "n2": 1.4142135623730951,
+                 "angulo_incidencia_deg": 45.0, "alpha_i_deg": 45.0,
+                 "potencia_incidente_W_m2": 4.0, "c": 300000000.0,
+                 "tipo_medio_2": "dielectrico"},
+        cantidad="angulo_brewster_deg", esperado=54.7356, unidad="deg",
+        tol_rel=0.0, tol_abs=0.01, nota_tolerancia="oficial EAFO (atan(n2/n1))"),
+    CasoValidacion(
+        id="V16", fuente="PAU (bachillerato) modelo de Bohr: transición 3→2 (H-alfa)",
+        tipo="experimental", operacion="calculadora_fisica_nuclear_i_particules",
+        entrada={"modo": "bohr_atomo", "n_inicial": 3, "n_final": 2},
+        cantidad="longitud_onda_foton_nm", esperado=656.3, unidad="nm",
+        tol_rel=1e-2, tol_abs=0.0,
+        nota_tolerancia="longitud publicada de H-alfa (~656.3 nm)"),
+    CasoValidacion(
+        id="V17", fuente="PAU (bachillerato) satélite geoestacionario",
+        tipo="experimental", operacion="calculadora_camp_gravitatori_newtonia",
+        entrada={"modo": "geoestacionario", "m_satelite_kg": 2000.0,
+                 "G": 6.6743e-11, "M_central_kg": 5.9722e+24,
+                 "R_cuerpo_m": 6371000.0, "periodo_sideral_s": 86164.09},
+        cantidad="altura_geoestacionaria_km", esperado=35786.0, unidad="km",
+        tol_rel=2e-2, tol_abs=0.0,
+        nota_tolerancia="altura GEO publicada (~35786 km)"),
+    CasoValidacion(
+        id="V18", fuente="PAU (bachillerato) tiro parabólico 45° (v0=20 m/s, g=9.8)",
+        tipo="analitico", operacion="calculadora_cinematica_mru_mrua_parabolico",
+        entrada={"modo": "tiro_parabolico", "v0": 20.0, "angulo_deg": 45.0,
+                 "x0": 0.0, "y0": 0.0, "g": 9.8, "t": 1.444},
+        cantidad="alcance_maximo_x_max_m", esperado=40.816326530612244, unidad="m",
+        tol_rel=1e-3, tol_abs=0.0,
+        nota_tolerancia="oráculo analítico de manual: v0²·sin(2θ)/g"),
 )
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
@@ -166,7 +218,8 @@ def ejecutar_validacion_externa() -> dict[str, Any]:
             "id": caso.id, "fuente": caso.fuente, "tipo": caso.tipo,
             "operacion": caso.operacion, "cantidad": caso.cantidad,
             "unidad": caso.unidad, "esperado": caso.esperado,
-            "tol_rel": caso.tol_rel, "nota_tolerancia": caso.nota_tolerancia,
+            "tol_rel": caso.tol_rel, "tol_abs": caso.tol_abs,
+            "nota_tolerancia": caso.nota_tolerancia,
             "motor": None, "dif_rel": None, "estado": "sin_valor",
         }
         try:
